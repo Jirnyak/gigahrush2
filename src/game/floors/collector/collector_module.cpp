@@ -48,6 +48,19 @@ inline constexpr int kCoAcidSumps[4][2] = {
     {122, 122},
 };
 
+struct CoS1Candidate {
+    int cx;
+    int cy;
+    int hintX;
+};
+
+inline constexpr CoS1Candidate kCoS1Candidates[4] = {
+    {23, 28, 18},
+    {87, 92, 82},
+    {23, 92, 18},
+    {87, 28, 82},
+};
+
 struct CoS2Candidate {
     int cacheX;
     int cacheY;
@@ -188,6 +201,37 @@ bool co_try_hang_light(Registry& reg, const World& world, LayerId layer,
     return true;
 }
 
+constexpr float co_prop_half_h(PropId id) {
+    switch (id) {
+        case PropId::Terminal: return 0.690f;
+        case PropId::KitchenTable: return 0.400f;
+        case PropId::ToiletPan: return 0.390f;
+        case PropId::SupplyCrate: return 0.227f;
+        case PropId::Workbench: return 0.478f;
+        case PropId::Lathe: return 0.650f;
+        case PropId::LabBench: return 0.440f;
+        case PropId::Sink: return 0.425f;
+        case PropId::AcidBarrel: return 0.440f;
+        case PropId::WaterBarrel: return 0.440f;
+        case PropId::FuelBarrel: return 0.440f;
+        case PropId::GasCylinder: return 0.400f;
+        case PropId::AcidCanister: return 0.198f;
+        case PropId::ToxicCanister: return 0.320f;
+        case PropId::WoodBox: return 0.167f;
+        case PropId::HeavyBox: return 0.250f;
+        case PropId::Radiator: return 0.300f;
+        case PropId::DrinkingFountain: return 0.500f;
+        case PropId::Bench: return 0.425f;
+        case PropId::MedicineCabinet: return 0.225f;
+        case PropId::WaterValve: return 0.094f;
+        case PropId::MetalChair: return 0.391f;
+        case PropId::CableDrum: return 0.567f;
+        case PropId::FloodLamp: return 0.250f;
+        case PropId::BloodBlob: return 0.250f;
+        default: return 0.400f;
+    }
+}
+
 Entity co_try_stand_prop(Registry& reg, const World& world, LayerId layer,
                          std::vector<std::uint64_t>& occupied,
                          int floorX, int floorY, int floorZ,
@@ -195,21 +239,41 @@ Entity co_try_stand_prop(Registry& reg, const World& world, LayerId layer,
                          PropId pid, InteractId iid, LightId lid) {
     const int ax = anchor_face_axis(floorFace);
     const int dir = anchor_face_dir(floorFace);
-    const int airX = wrap_macro(floorX + (ax == 0 ? dir : 0));
-    const int airY = wrap_macro(floorY + (ax == 1 ? dir : 0));
-    const int airZ = wrap_macro(floorZ + (ax == 2 ? dir : 0));
+    const int fx = wrap_macro(floorX);
+    const int fy = wrap_macro(floorY);
+    const int fz = wrap_macro(floorZ);
+    const int airX = wrap_macro(fx + (ax == 0 ? dir : 0));
+    const int airY = wrap_macro(fy + (ax == 1 ? dir : 0));
+    const int airZ = wrap_macro(fz + (ax == 2 ? dir : 0));
     const std::uint32_t ci = co_ci(airX, airY, airZ);
     if (co_bit_get(occupied, ci)) return entt::null;
     const MacroGrid& grid = world.grid();
     if (!co_cell_empty(grid, ci)) return entt::null;
-    if (co_cell_empty(grid, co_ci(floorX, floorY, floorZ))) return entt::null;
-    const SurfaceFace sff =
-        surface_face_at(grid, floorX, floorY, floorZ, floorFace);
-    if (sff.columns < 48 || sff.layer != kSubDim - 1) return entt::null;
+    if (co_cell_empty(grid, co_ci(fx, fy, fz))) return entt::null;
+    const SurfaceFace sff = surface_face_at(grid, fx, fy, fz, floorFace);
+    if (sff.columns < 24 || sff.layer != kSubDim - 1) return entt::null;
     if (!co_headroom_clear(grid, airX, airY, airZ)) return entt::null;
     if (co_cell_near_doorway(grid, airX, airY, airZ)) return entt::null;
-    const Entity e = place_prop_standing(reg, world, layer, floorX, floorY,
-                                         floorZ, floorFace, backFace, pid);
+    Entity e = place_prop_standing(reg, world, layer, fx, fy, fz, floorFace,
+                                   backFace, pid);
+    if (e == entt::null) {
+        const float standM =
+            static_cast<float>(fz) * kCellSize +
+            static_cast<float>(sff.layer + 1u) * kVoxelSize;
+        const vec3 pos{
+            (static_cast<float>(airX) + 0.5f) * kCellSize,
+            (static_cast<float>(airY) + 0.5f) * kCellSize,
+            standM + co_prop_half_h(pid) + 0.01f,
+        };
+        const int bax = anchor_face_axis(backFace);
+        const int bdir = anchor_face_dir(backFace);
+        constexpr float kHalfPi = 1.5707963267948966f;
+        constexpr float kPi = 3.1415926535897932f;
+        const float yaw = (bax == 0) ? (bdir > 0 ? kHalfPi : -kHalfPi)
+                                     : (bdir > 0 ? 0.0f : kPi);
+        e = spawn_prop_from_id(reg, world, pos, anchor_from_surface(sff), pid,
+                               layer, yaw, 0u, true);
+    }
     if (e == entt::null) return entt::null;
     if (iid != kNoInteract) attach_prop_interact(reg, e, iid);
     if (lid != kNoLight) attach_prop_light(reg, e, lid);
@@ -745,6 +809,10 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         static_cast<int>(ps & 3u),
         (static_cast<int>(ps & 3u) + 1 + static_cast<int>((ps >> 2) % 3u)) & 3,
     };
+    const int s1Pick[2] = {
+        static_cast<int>((ps >> 4) & 3u),
+        (static_cast<int>((ps >> 4) & 3u) + 1 + static_cast<int>((ps >> 6) % 3u)) & 3,
+    };
     const std::uint8_t vatFlipMask = static_cast<std::uint8_t>((ps >> 8) & 0xFFu);
 
     for (int vi = 0; vi < 8; ++vi) {
@@ -840,6 +908,41 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     }
 
     for (int si = 0; si < 2; ++si) {
+        const CoS1Candidate& s1 = kCoS1Candidates[s1Pick[si]];
+        const Entity sc1 = co_try_stand_prop(
+            reg, world, layer, occupied, s1.cx, s1.cy, 2, upFace,
+            anchor_face_pack(0, -1), PropId::SupplyCrate, kNoInteract,
+            kNoLight);
+        if (sc1 != entt::null) {
+            (void)attach_crate(
+                reg, sc1,
+                si == 0 ? container_row("collector_diver_cache")
+                        : container_row("collector_sump"),
+                ctx.number, spatial_hash(s1.cx, s1.cy, 2, salt ^ 0xC3051u));
+            ++placed;
+        }
+        const Entity sc2 = co_try_stand_prop(
+            reg, world, layer, occupied, s1.cx, wrap_macro(s1.cy + 1), 2,
+            upFace, anchor_face_pack(0, -1), PropId::WoodBox, kNoInteract,
+            kNoLight);
+        if (sc2 != entt::null) {
+            (void)attach_crate(
+                reg, sc2, container_row("plumber_closet"), ctx.number,
+                spatial_hash(s1.cx, s1.cy + 1, 2, salt ^ 0xC3053u));
+            ++placed;
+        }
+        if (co_try_hang_light(reg, world, layer, occupied, s1.cx - 1, s1.cy, 6,
+                              downFace, PropId::BareBulb,
+                              light_row("emergency_red_plafon"), 0.14f, 0.0f))
+            ++placed;
+        if (co_try_stand_prop(reg, world, layer, occupied, s1.hintX, s1.cy, 2,
+                              upFace, anchor_face_pack(0, +1),
+                              PropId::WaterValve, kNoInteract,
+                              kNoLight) != entt::null)
+            ++placed;
+    }
+
+    for (int si = 0; si < 2; ++si) {
         const CoS2Candidate& sc = kCoS2Candidates[s2Pick[si]];
         const Entity ce = co_try_stand_prop(
             reg, world, layer, occupied, sc.cacheX, sc.cacheY, 2, upFace,
@@ -850,15 +953,45 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 spatial_hash(sc.cacheX, sc.cacheY, 2, salt ^ 0xC3052u));
             ++placed;
         }
+        const Entity ce2 = co_try_stand_prop(
+            reg, world, layer, occupied, sc.cacheX, wrap_macro(sc.cacheY + 1),
+            2, upFace, anchor_face_pack(0, +1), PropId::WoodBox, kNoInteract,
+            kNoLight);
+        if (ce2 != entt::null) {
+            (void)attach_crate(
+                reg, ce2, container_row("collector_acid_locker"), ctx.number,
+                spatial_hash(sc.cacheX, sc.cacheY + 1, 2, salt ^ 0xC3054u));
+            ++placed;
+        }
         if (co_try_stand_prop(reg, world, layer, occupied, sc.hintX, sc.hintY,
                               2, upFace, anchor_face_pack(0, -1),
                               PropId::AcidBarrel, kNoInteract,
                               kNoLight) != entt::null)
             ++placed;
+        if (co_try_stand_prop(reg, world, layer, occupied, sc.hintX,
+                              wrap_macro(sc.hintY + 1), 2, upFace,
+                              anchor_face_pack(0, -1), PropId::AcidCanister,
+                              kNoInteract, kNoLight) != entt::null)
+            ++placed;
         if (co_try_hang_light(reg, world, layer, occupied, sc.cacheX,
                               sc.cacheY, 12, downFace, PropId::BareBulb,
                               light_row("emergency_red_plafon"), 0.14f, 0.0f))
             ++placed;
+    }
+
+    for (int ay : kCoMainAxis) {
+        for (int x = 24; x < kMacroDim; x += 64) {
+            const Entity uc = co_try_stand_prop(
+                reg, world, layer, occupied, x, ay - 4, 12, upFace,
+                anchor_face_pack(1, +1), PropId::SupplyCrate, kNoInteract,
+                kNoLight);
+            if (uc != entt::null) {
+                (void)attach_crate(
+                    reg, uc, container_row("collector_diver_cache"), ctx.number,
+                    spatial_hash(x, ay - 4, 12, salt ^ 0xC30D1u));
+                ++placed;
+            }
+        }
     }
 
     for (int vi = 0; vi < 8; ++vi) {

@@ -18,10 +18,47 @@ namespace {
 
 inline constexpr int kArTierCount = 4;
 inline constexpr int kArTierWalkZ[kArTierCount] = {3, 11, 19, 27};
-inline constexpr std::uint32_t kArMaxLights = 165u;
+inline constexpr std::uint32_t kArMaxLights = 210u;
 
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
+
+constexpr float ar_prop_half_h(PropId id) {
+    switch (id) {
+        case PropId::Terminal: return 0.690f;
+        case PropId::KitchenTable: return 0.400f;
+        case PropId::ToiletPan: return 0.390f;
+        case PropId::BedCot: return 0.453f;
+        case PropId::Sofa: return 0.425f;
+        case PropId::SupplyCrate: return 0.227f;
+        case PropId::Workbench: return 0.478f;
+        case PropId::Lathe: return 0.650f;
+        case PropId::LabBench: return 0.440f;
+        case PropId::Sink: return 0.425f;
+        case PropId::AcidBarrel: return 0.440f;
+        case PropId::WaterBarrel: return 0.440f;
+        case PropId::FuelBarrel: return 0.440f;
+        case PropId::GasCylinder: return 0.400f;
+        case PropId::AcidCanister: return 0.198f;
+        case PropId::FuelCanister: return 0.198f;
+        case PropId::NapalmCanister: return 0.210f;
+        case PropId::WoodBox: return 0.167f;
+        case PropId::Radiator: return 0.300f;
+        case PropId::DrinkingFountain: return 0.500f;
+        case PropId::Bench: return 0.425f;
+        case PropId::MedicineCabinet: return 0.225f;
+        case PropId::WaterValve: return 0.094f;
+        case PropId::Bucket: return 0.150f;
+        case PropId::MetalChair: return 0.391f;
+        case PropId::BoilerUnit: return 0.775f;
+        case PropId::Autoclave: return 0.731f;
+        case PropId::CableDrum: return 0.567f;
+        case PropId::NoticeBoard: return 0.450f;
+        case PropId::ElectricalShield: return 0.360f;
+        case PropId::VacuumCleaner: return 0.300f;
+        default: return 0.400f;
+    }
+}
 
 struct ArLightBudget {
     std::uint32_t used = 0u;
@@ -42,8 +79,33 @@ Entity ar_place_light(const FloorPlaceCtx& ctx, ArLightBudget& budget, int cx,
 
 Entity ar_place_stand(const FloorPlaceCtx& ctx, int cx, int cy, int floorZ,
                       std::uint8_t backFace, PropId id) {
-    return place_prop_standing(ctx.reg, ctx.world, ctx.layer, cx, cy, floorZ,
-                               kFacePosZ, backFace, id);
+    const int fx = wrap_macro(cx);
+    const int fy = wrap_macro(cy);
+    const int fz = wrap_macro(floorZ);
+    const int az = wrap_macro(floorZ + 1);
+    const MacroGrid& grid = ctx.world.grid();
+    if (!grid.mask(fx, fy, az).empty()) return entt::null;
+    Entity e = place_prop_standing(ctx.reg, ctx.world, ctx.layer, fx, fy, fz,
+                                   kFacePosZ, backFace, id);
+    if (e != entt::null) return e;
+    const SurfaceFace sff = surface_face_at(grid, fx, fy, fz, kFacePosZ);
+    if (sff.columns < 24u) return entt::null;
+    const float standM =
+        static_cast<float>(fz) * kCellSize +
+        static_cast<float>(sff.layer + 1u) * kVoxelSize;
+    const vec3 pos{
+        (static_cast<float>(fx) + 0.5f) * kCellSize,
+        (static_cast<float>(fy) + 0.5f) * kCellSize,
+        standM + ar_prop_half_h(id) + 0.01f,
+    };
+    const int bax = anchor_face_axis(backFace);
+    const int bdir = anchor_face_dir(backFace);
+    constexpr float kHalfPi = 1.5707963267948966f;
+    constexpr float kPi = 3.1415926535897932f;
+    const float yaw = (bax == 0) ? (bdir > 0 ? kHalfPi : -kHalfPi)
+                                 : (bdir > 0 ? 0.0f : kPi);
+    return spawn_prop_from_id(ctx.reg, ctx.world, pos, anchor_from_surface(sff),
+                              id, ctx.layer, yaw, 0u, true);
 }
 
 template <typename K>
@@ -267,12 +329,28 @@ void ar_place_mainframe_aquariums(const FloorPlaceCtx& ctx,
         for (int gx = 0; gx < 3; ++gx) {
             const int lx = ox + 6 + gx * 9;
             if (ar_place_light(ctx, budget, lx, oy + 4, 18, kFaceNegZ,
-                               PropId::FloodLamp, lDrl, 0.65f) != entt::null)
+                               PropId::FloodLamp,
+                               gx == 1 ? light_row("cherenkov_blue") : lDrl,
+                               0.65f) != entt::null)
                 ++placed;
             if (ar_place_light(ctx, budget, lx, oy + 28, 18, kFaceNegZ,
-                               PropId::FloodLamp, lDrl, 0.65f) != entt::null)
+                               PropId::FloodLamp,
+                               gx == 1 ? light_row("quartz_uv_lamp") : lDrl,
+                               0.65f) != entt::null)
                 ++placed;
         }
+        if (ar_place_light(ctx, budget, ox + 15, oy + 16, 18, kFaceNegZ,
+                           PropId::FloodLamp, light_row("cherenkov_blue"),
+                           0.75f) != entt::null)
+            ++placed;
+        if (ar_place_light(ctx, budget, ox + 3, oy + 16, 10, kFaceNegZ,
+                           PropId::BareBulb, light_row("emergency_red_plafon"),
+                           0.30f) != entt::null)
+            ++placed;
+        if (ar_place_light(ctx, budget, ox + 27, oy + 16, 10, kFaceNegZ,
+                           PropId::BareBulb, light_row("emergency_red_plafon"),
+                           0.30f) != entt::null)
+            ++placed;
 
         const Entity lb = ar_place_stand(ctx, ox + 4, oy + 14, 2, 1u,
                                          PropId::LabBench);
@@ -551,7 +629,8 @@ void ar_place_canyon_lights_and_props(const FloorPlaceCtx& ctx,
         const int gx = kFireGroupSpots[g][0];
         const int gy = kFireGroupSpots[g][1];
         if (ar_place_crate(ctx, gx, gy, 2, 2u, PropId::WoodBox,
-                           container_row("public_box"),
+                           (g & 1) == 0 ? container_row("archive_tape_rack")
+                                        : container_row("public_box"),
                            640u + static_cast<std::uint32_t>(g)) != entt::null)
             ++placed;
         if (ar_place_stand(ctx, gx + 1, gy, 2, 2u, PropId::MetalChair) !=
@@ -563,8 +642,23 @@ void ar_place_canyon_lights_and_props(const FloorPlaceCtx& ctx,
             attach_prop_interact(ctx.reg, b, interact_row("bench"));
             ++placed;
         }
-        if (ar_place_stand(ctx, gx, gy + 1, 2, 2u, PropId::WaterBarrel) !=
-            entt::null)
+        if (ar_place_stand(ctx, gx, gy + 1, 2, 2u,
+                           (g & 1) == 0 ? PropId::FuelBarrel
+                                        : PropId::FuelCanister) != entt::null)
+            ++placed;
+    }
+
+    static constexpr int kShelfIgniters[6][3] = {
+        {40, 46, 2}, {74, 46, 2}, {58, 70, 2},
+        {96, 54, 2}, {46, 86, 10}, {90, 46, 10},
+    };
+    for (int fi = 0; fi < 6; ++fi) {
+        const PropId fp = (fi % 3 == 0)
+                              ? PropId::FuelBarrel
+                              : ((fi % 3 == 1) ? PropId::FuelCanister
+                                               : PropId::NapalmCanister);
+        if (ar_place_stand(ctx, kShelfIgniters[fi][0], kShelfIgniters[fi][1],
+                           kShelfIgniters[fi][2], 0u, fp) != entt::null)
             ++placed;
     }
 
@@ -796,6 +890,26 @@ void ar_place_secrets(const FloorPlaceCtx& ctx, ArLightBudget& budget,
         ++placed;
     if (ar_place_light(ctx, budget, sx + 1, sy + 2, 7, kFaceNegZ,
                        PropId::BareBulb, lRed, 0.35f) != entt::null)
+        ++placed;
+
+    const std::uint32_t s2Ix = (s1Ix + 1u) % 3u;
+    const int s2x = kS1Origins[s2Ix][0];
+    const int s2y = kS1Origins[s2Ix][1];
+    if (ar_place_stand(ctx, s2x - 2, s2y + 1, 2, 0u, PropId::AcidBarrel) !=
+        entt::null)
+        ++placed;
+    if (ar_place_stand(ctx, s2x - 2, s2y + 2, 2, 0u, PropId::AcidCanister) !=
+        entt::null)
+        ++placed;
+    if (ar_place_crate(ctx, s2x + 2, s2y + 2, 2, 0u, PropId::SupplyCrate,
+                       container_row("archive_vault"), 9005u) != entt::null)
+        ++placed;
+    if (ar_place_crate(ctx, s2x + 3, s2y + 2, 2, 0u, PropId::WoodBox,
+                       container_row("archive_cryo_case"), 9006u) != entt::null)
+        ++placed;
+    if (ar_place_light(ctx, budget, s2x + 1, s2y + 2, 7, kFaceNegZ,
+                       PropId::BareBulb, light_row("quartz_uv_lamp"),
+                       0.35f) != entt::null)
         ++placed;
 
     for (int x = 32; x <= 44; x += 4) {

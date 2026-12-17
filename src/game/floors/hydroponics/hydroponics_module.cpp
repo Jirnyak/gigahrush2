@@ -16,9 +16,41 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr std::uint32_t kHpMaxLights = 165u;
+inline constexpr std::uint32_t kHpMaxLights = 195u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
+
+constexpr float hp_prop_half_h(PropId id) {
+    switch (id) {
+        case PropId::Terminal: return 0.690f;
+        case PropId::KitchenTable: return 0.400f;
+        case PropId::ToiletPan: return 0.390f;
+        case PropId::Sofa: return 0.425f;
+        case PropId::SupplyCrate: return 0.227f;
+        case PropId::Workbench: return 0.478f;
+        case PropId::LabBench: return 0.440f;
+        case PropId::Sink: return 0.425f;
+        case PropId::AcidBarrel: return 0.440f;
+        case PropId::WaterBarrel: return 0.440f;
+        case PropId::GasCylinder: return 0.400f;
+        case PropId::AcidCanister: return 0.198f;
+        case PropId::ToxicCanister: return 0.320f;
+        case PropId::WoodBox: return 0.167f;
+        case PropId::Radiator: return 0.300f;
+        case PropId::DrinkingFountain: return 0.500f;
+        case PropId::Bench: return 0.425f;
+        case PropId::MedicineCabinet: return 0.225f;
+        case PropId::WaterValve: return 0.094f;
+        case PropId::Bucket: return 0.150f;
+        case PropId::ReagentSack: return 0.044f;
+        case PropId::MetalChair: return 0.391f;
+        case PropId::Autoclave: return 0.731f;
+        case PropId::CableDrum: return 0.567f;
+        case PropId::NoticeBoard: return 0.450f;
+        case PropId::ElectricalShield: return 0.360f;
+        default: return 0.400f;
+    }
+}
 
 struct HpLightBudget {
     std::uint32_t used = 0u;
@@ -38,8 +70,33 @@ Entity hp_place_light(const FloorPlaceCtx& ctx, HpLightBudget& budget, int cx,
 
 Entity hp_place_stand(const FloorPlaceCtx& ctx, int cx, int cy, int floorZ,
                       std::uint8_t backFace, PropId id) {
-    return place_prop_standing(ctx.reg, ctx.world, ctx.layer, cx, cy, floorZ,
-                               kFacePosZ, backFace, id);
+    const int fx = wrap_macro(cx);
+    const int fy = wrap_macro(cy);
+    const int fz = wrap_macro(floorZ);
+    const int az = wrap_macro(floorZ + 1);
+    const MacroGrid& grid = ctx.world.grid();
+    if (!grid.mask(fx, fy, az).empty()) return entt::null;
+    Entity e = place_prop_standing(ctx.reg, ctx.world, ctx.layer, fx, fy, fz,
+                                   kFacePosZ, backFace, id);
+    if (e != entt::null) return e;
+    const SurfaceFace sff = surface_face_at(grid, fx, fy, fz, kFacePosZ);
+    if (sff.columns < 24u) return entt::null;
+    const float standM =
+        static_cast<float>(fz) * kCellSize +
+        static_cast<float>(sff.layer + 1u) * kVoxelSize;
+    const vec3 pos{
+        (static_cast<float>(fx) + 0.5f) * kCellSize,
+        (static_cast<float>(fy) + 0.5f) * kCellSize,
+        standM + hp_prop_half_h(id) + 0.01f,
+    };
+    const int bax = anchor_face_axis(backFace);
+    const int bdir = anchor_face_dir(backFace);
+    constexpr float kHalfPi = 1.5707963267948966f;
+    constexpr float kPi = 3.1415926535897932f;
+    const float yaw = (bax == 0) ? (bdir > 0 ? kHalfPi : -kHalfPi)
+                                 : (bdir > 0 ? 0.0f : kPi);
+    return spawn_prop_from_id(ctx.reg, ctx.world, pos, anchor_from_surface(sff),
+                              id, ctx.layer, yaw, 0u, true);
 }
 
 template <typename K>
@@ -283,6 +340,14 @@ void hp_place_domes(const FloorPlaceCtx& ctx, HpLightBudget& budget,
         if (hp_place_light(ctx, budget, d.midX + 2, d.midY + 2, 20, kFaceNegZ,
                            PropId::BareBulb, lDuty, 1.5f) != entt::null)
             ++placed;
+        if (hp_place_light(ctx, budget, d.midX - 7, d.midY + 7, 7, kFaceNegZ,
+                           PropId::BareBulb, light_row("emergency_red_plafon"),
+                           0.20f) != entt::null)
+            ++placed;
+        if (hp_place_crate(ctx, d.midX - 7, d.midY + 7, 2, 2u,
+                           PropId::SupplyCrate, container_row("hydro_nii_bench"),
+                           355u + static_cast<std::uint32_t>(i)) != entt::null)
+            ++placed;
 
         const Entity lb =
             hp_place_stand(ctx, d.midX - 1, d.midY - 1, 2, 3u, PropId::LabBench);
@@ -458,25 +523,21 @@ void hp_place_domes(const FloorPlaceCtx& ctx, HpLightBudget& budget,
                                610u + static_cast<std::uint32_t>(i * 8 + ci)) !=
                 entt::null)
                 ++placed;
-            if (hp_place_stand(ctx, cx + 1, cy, 10, 0u,
-                               (ci == 0) ? PropId::GasCylinder
-                                         : ((ci == 1) ? PropId::AcidCanister
-                                                      : ((ci == 2)
-                                                             ? PropId::CableDrum
-                                                             : PropId::ReagentSack))) !=
-                entt::null)
-                ++placed;
+            if ((ci & 1) == 0) {
+                if (hp_place_stand(ctx, cx + 1, cy, 10, 0u,
+                                   (ci == 0) ? PropId::GasCylinder
+                                             : PropId::CableDrum) != entt::null)
+                    ++placed;
+            }
             if (hp_place_stand(ctx, cx - 1, cy, 10, 1u,
                                (ci & 1) == 0 ? PropId::MetalChair
                                              : PropId::WaterValve) != entt::null)
                 ++placed;
-            if (hp_place_crate(ctx, cx - 2, cy, 10, 1u, PropId::WoodBox,
+            if (ci == 0 &&
+                hp_place_crate(ctx, cx - 2, cy, 10, 1u, PropId::WoodBox,
                                container_row("public_box"),
                                630u + static_cast<std::uint32_t>(i * 8 + ci)) !=
-                entt::null)
-                ++placed;
-            if (hp_place_stand(ctx, cx + 2, cy, 10, 0u, PropId::Bucket) !=
-                entt::null)
+                    entt::null)
                 ++placed;
         }
 
@@ -730,6 +791,29 @@ void hp_place_service_and_secret_s1(const FloorPlaceCtx& ctx,
         ++placed;
     if (hp_place_light(ctx, budget, sx + 2, sy + 4, 7, kFaceNegZ,
                        PropId::BareBulb, lUv, 0.30f) != entt::null)
+        ++placed;
+
+    const std::uint32_t s2Ix = (s1Ix + 1u) % 3u;
+    const int s2x = kS1Origins[s2Ix][0];
+    const int s2y = kS1Origins[s2Ix][1];
+    if (hp_place_stand(ctx, s2x - 2, s2y + 3, 2, 0u, PropId::AcidBarrel) !=
+        entt::null)
+        ++placed;
+    if (hp_place_stand(ctx, s2x - 2, s2y + 4, 2, 0u, PropId::AcidCanister) !=
+        entt::null)
+        ++placed;
+    if (hp_place_crate(ctx, s2x + 4, s2y + 4, 2, 0u, PropId::SupplyCrate,
+                       container_row("safe"), 9411u) != entt::null)
+        ++placed;
+    if (hp_place_crate(ctx, s2x + 5, s2y + 4, 2, 0u, PropId::MedicineCabinet,
+                       container_row("hydro_sanitary_lock"), 9412u) != entt::null)
+        ++placed;
+    if (hp_place_crate(ctx, s2x + 4, s2y + 5, 2, 0u, PropId::WoodBox,
+                       container_row("hydro_nii_bench"), 9413u) != entt::null)
+        ++placed;
+    if (hp_place_light(ctx, budget, s2x + 2, s2y + 4, 7, kFaceNegZ,
+                       PropId::BareBulb, light_row("emergency_red_plafon"),
+                       0.30f) != entt::null)
         ++placed;
 }
 
