@@ -9,7 +9,15 @@ hair,resident_m,m_combover,,36,255,,3,зачёс — после 35
 hair,resident_m,m_short,,0,255,,4,коротко
 hair,resident_m,m_bald,,41,255,,3,лысина — после 40
 hair,resident_m,m_long,,0,44,,2,длинные — до 45
+head,resident_m,head,,0,255,m_ushanka,0,ушанка требует 3D-голову head_ushanka
+head,resident_m,head,,0,255,m_gasmask,0,противогаз требует 3D-голову head_gasmask
+head,resident_m,head,,0,255,m_cap,0,кепка требует 3D-голову head_cap
+head,resident_m,head,,0,255,m_helmet,0,каска СШ-68 требует 3D-голову head_helmet
 head,resident_m,head,,0,255,,1,
+head,resident_m,head_round,,0,255,m_ushanka,0,ушанка требует 3D-голову head_ushanka
+head,resident_m,head_round,,0,255,m_gasmask,0,противогаз требует 3D-голову head_gasmask
+head,resident_m,head_round,,0,255,m_cap,0,кепка требует 3D-голову head_cap
+head,resident_m,head_round,,0,255,m_helmet,0,каска СШ-68 требует 3D-голову head_helmet
 head,resident_m,head_round,,0,255,,1,
 outfit,resident_f,f_robe,Liquidators,0,255,,0.5,
 outfit,resident_f,f_robe,,0,255,,4,халат
@@ -23,7 +31,9 @@ hair,resident_f,f_perm,,36,255,,3,химия — после 35
 hair,resident_f,f_platok,,46,255,,4,косынка — после 45 чаще
 hair,resident_f,f_platok,,16,45,,0.7,косынка — взрослым реже
 head,resident_f,head,,0,255,f_curls,0,кудри не ложатся на голову без пучка
+head,resident_f,head,,0,255,f_kerchief,0,косынка требует 3D-голову head_kerchief
 head,resident_f,head,,0,255,,3,
+head,resident_f,head_bun,,0,255,f_kerchief,0,косынка требует 3D-голову head_kerchief
 head,resident_f,head_bun,,0,255,,1,голова с пучком
 outfit,resident_m,m_work,Scientists,16,255,,6,лабораторная спецовка учёных
 outfit,resident_m,m_shirt,Scientists,0,255,,3,рубашка научного сотрудника
@@ -65,3 +75,30 @@ outfit,resident_f,f_bazaar,Wild,16,255,,3,торговка базара — ст
 outfit,resident_f,f_lift,Own,16,255,,2,дежурная лифта — служебный пиджак с красной повязкой
 outfit,resident_f,f_lift,Scientists,16,255,,2,дежурная лифта — служебный пиджак с красной повязкой
 outfit,resident_f,f_rags,Wild,16,255,,4,дикая — лоскутная куртка и обмотки
+outfit,resident_m,m_ozk,Scientists,16,255,,2,ОЗК — прорезиненный плащ со шпеньками
+outfit,resident_m,m_ozk,Own,16,255,,2,ОЗК — прорезиненный плащ со шпеньками
+outfit,resident_m,m_depot,Own,16,255,,3,дебаркадер — промасленная стёганая фуфайка с сигнальным кантом
+outfit,resident_m,m_depot,Wild,16,255,,3,дебаркадер — промасленная стёганая фуфайка с сигнальным кантом
+outfit,resident_m,m_metro,Own,16,255,,2,метро — синий китель со светлыми пуговицами
+outfit,resident_m,m_metro,Scientists,16,255,,2,метро — синий китель со светлыми пуговицами
+outfit,resident_m,m_rags,Wild,16,255,,4,дикий — грубовязаный свитер с заплатками мешковины
+hair,resident_m,m_ushanka,Own,16,255,,2.5,3D-ушанка — свои
+hair,resident_m,m_ushanka,Wild,16,255,,2,3D-ушанка — дикие
+hair,resident_m,m_gasmask,Scientists,16,255,,2.5,3D-противогаз ГП-5 — учёные
+hair,resident_m,m_gasmask,Own,16,255,,1.5,3D-противогаз ГП-5 — свои
+hair,resident_m,m_cap,Own,16,255,,2.5,3D-кепка — свои
+hair,resident_m,m_cap,Wild,16,255,,2,3D-кепка — дикие
+hair,resident_m,m_cap,Cultists,16,255,,2,3D-кепка — культисты
+hair,resident_m,m_helmet,Own,16,255,,2,3D-каска СШ-68 — свои
+hair,resident_m,m_helmet,Scientists,16,255,,1.5,3D-каска СШ-68 — учёные
+head,resident_m,head_ushanka,,0,255,m_ushanka,1,3D-ушанка
+head,resident_m,head_gasmask,,0,255,m_gasmask,1,3D-противогаз ГП-5
+head,resident_m,head_cap,,0,255,m_cap,1,3D-кепка
+head,resident_m,head_helmet,,0,255,m_helmet,1,3D-каска СШ-68
+hair,resident_f,f_kerchief,Own,16,255,,2.5,3D-косынка — свои
+hair,resident_f,f_kerchief,Wild,16,255,,2,3D-косынка — дикие
+hair,resident_f,f_kerchief,Scientists,16,255,,2,3D-косынка — санчасть и учёные
+head,resident_f,head_kerchief,,0,255,f_kerchief,1,3D-косынка
+head,resident_f,head_platok,Own,16,255,f_platok,6,3D-платок — свои
+head,resident_f,head_platok,Wild,16,255,f_platok,6,3D-платок — дикие
+head,resident_f,head_platok,Cultists,16,255,f_platok,6,3D-платок — культистки
