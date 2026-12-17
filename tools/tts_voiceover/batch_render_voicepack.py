@@ -283,6 +283,28 @@ def _clear_align_hooks():
 if torch.cuda.is_available():
     torch.cuda.set_per_process_memory_fraction(float(cfg.get("vram_frac", 0.97)))
 
+# MEM FIX (2026-12-18): the 6 GB card OOM'd mid-chunk ("5.79 GiB allocated by PyTorch", rc=1) and the pipeline silently packed a
+# partial voice_en.vpk. The S3 speech tokenizer, CAMPPlus speaker encoder and VoiceEncoder are used ONLY inside
+# prepare_conditionals() (once per reference voice). Compute every reference's conditionals up-front, then park those three
+# modules on CPU. Output is identical (same computations, just earlier); it frees the VRAM that long dialogue clips need.
+def _mb():
+    return torch.cuda.memory_allocated() / 2**20 if torch.cuda.is_available() else 0.0
+_m0 = _mb()
+with torch.no_grad():
+    for _rw in sorted({j["ref_wav"] for j in jobs}):
+        model.prepare_conditionals(_rw, exaggeration=0.5)
+        cond_cache[_rw] = model.conds
+model.ve.to("cpu")
+model.s3gen.tokenizer.to("cpu")
+model.s3gen.speaker_encoder.to("cpu")
+# S3Token2Mel.device reads next(self.tokenizer.parameters()).device, whereas .dtype reads self.flow.
+# Point .device to self.flow (which stays on CUDA) so s3gen.forward keeps ref_dict on GPU.
+type(model.s3gen).device = property(lambda self: next(self.flow.parameters()).device)
+gc.collect()
+if torch.cuda.is_available():
+    torch.cuda.empty_cache()
+print(f"[ChatterboxV3] conditionals for {len(cond_cache)} refs cached; GPU alloc {_m0:.0f} -> {_mb():.0f} MB after parking tokenizer/VE/CAMPPlus on CPU", flush=True)
+
 results = []
 try:
     for idx, j in enumerate(jobs):
@@ -302,8 +324,15 @@ try:
         cfg_w = max(0.35, min(0.65, float(j["cfg_weight"])))
 
         if ref_wav not in cond_cache:
-            model.prepare_conditionals(ref_wav, exaggeration=exag)
-            cond_cache[ref_wav] = model.conds
+            model.ve.to("cuda")
+            model.s3gen.tokenizer.to("cuda")
+            model.s3gen.speaker_encoder.to("cuda")
+            with torch.no_grad():
+                model.prepare_conditionals(ref_wav, exaggeration=exag)
+                cond_cache[ref_wav] = model.conds
+            model.ve.to("cpu")
+            model.s3gen.tokenizer.to("cpu")
+            model.s3gen.speaker_encoder.to("cpu")
         model.conds = cond_cache[ref_wav]
 
         for attempt in range(max_retries):
@@ -672,9 +701,12 @@ th{{background:#181b1f}} audio{{height:30px;width:220px}}
     out_html.write_text(doc, encoding="utf-8")
 
 
-def save_vpk_and_manifest(lang: str, engine: str, records: list[dict]) -> tuple[int, float]:
+def save_vpk_and_manifest(lang: str, engine: str, records: list[dict], expected_total: int = 0) -> tuple[int, float]:
     vpk_path = PACK_DIR / f"voice_{lang}.vpk"
     n_packed, mb = pack_gh2vpk1(vpk_path, lang, records)
+    is_complete = (n_packed >= expected_total) if expected_total > 0 else True
+    if expected_total > 0 and n_packed < expected_total:
+        print(f"[WARN INCOMPLETE PACK] voice_{lang}.vpk has {n_packed}/{expected_total} clips!", flush=True)
     meta_path = PACK_DIR / f"voice_{lang}.vpk.json"
     meta_path.write_text(
         json.dumps(
@@ -684,6 +716,8 @@ def save_vpk_and_manifest(lang: str, engine: str, records: list[dict]) -> tuple[
                 "lang": lang,
                 "engine": engine,
                 "count": n_packed,
+                "expected_total": expected_total or n_packed,
+                "complete": is_complete,
                 "size_mb": round(mb, 3),
                 "entries": [
                     {
@@ -805,14 +839,22 @@ def run_render_chunked(
             encoding="utf-8",
         )
         print(f"[CHUNK {c_idx+1}/{n_chunks}] {engine}/{lang} ({len(chunk)} clips)...", flush=True)
-        # Watchdog-guarded Popen: leaves 20% CPU free via WORKER_FLAGS & detects >=240s zero-progress stall
-        for attempt_chunk in range(2):
+        # Watchdog-guarded Popen with true retry on rc != 0 / stall:
+        # retries only unrendered clips; skips a single poison clip only after 2 consecutive zero-progress crashes.
+        by_id: dict[str, dict] = {}
+        skipped_poison_ids: set[str] = set()
+        chunk_log = job_dir / f"log_{engine}_{lang}_c{c_idx:03d}.log"
+        no_progress_fails = 0
+        max_sub_runs = max(8, len(chunk) // 5 + 4)
+        for attempt_chunk in range(max_sub_runs):
             todo_sub = [
                 r for r in chunk
-                if not (Path(r["ogg_path"]).exists() and Path(r["ogg_path"]).stat().st_size > 512)
+                if r["id"] not in skipped_poison_ids
+                and not (Path(r["ogg_path"]).exists() and Path(r["ogg_path"]).stat().st_size > 512)
             ]
             if not todo_sub:
                 break
+            done_before = sum(1 for r in chunk if Path(r["ogg_path"]).exists() and Path(r["ogg_path"]).stat().st_size > 512)
             sub_job_json = job_dir / f"job_{engine}_{lang}_c{c_idx:03d}.json"
             sub_job_json.write_text(
                 json.dumps(
@@ -822,40 +864,94 @@ def run_render_chunked(
                 ),
                 encoding="utf-8",
             )
-            proc = subprocess.Popen([str(vpy), "-c", worker_src, str(sub_job_json)], creationflags=WORKER_FLAGS)
-            last_activity = time.time()
-            last_sig = None
-            stalled = False
-            while proc.poll() is None:
-                time.sleep(15)
-                done_now = sum(1 for r in chunk if Path(r["ogg_path"]).exists() and Path(r["ogg_path"]).stat().st_size > 512)
-                raw_now = sum(1 for r in chunk if Path(r["raw_wav"]).exists())
-                res_m = res_json.stat().st_mtime if res_json.exists() else 0.0
-                sig = (done_now, raw_now, round(res_m, 1))
-                if sig != last_sig:
-                    last_sig = sig
-                    last_activity = time.time()
-                elif time.time() - last_activity > 240:
-                    print(f"[WATCHDOG] Chunk {c_idx+1} stalled >240s at {done_now}/{len(chunk)}; restarting chunk worker!", flush=True)
-                    proc.kill()
-                    proc.wait(timeout=10)
-                    stalled = True
-                    break
-            if not stalled:
-                if proc.returncode != 0:
-                    print(f"[WARN] Chunk {c_idx+1} exited rc={proc.returncode}; salvaging completed clips and continuing", flush=True)
+            if res_json.exists():
+                try:
+                    res_json.unlink()
+                except OSError:
+                    pass
+            with chunk_log.open("a", encoding="utf-8") as log_f:
+                log_f.write(f"\n--- chunk {c_idx+1}/{n_chunks} sub-run {attempt_chunk+1} ({len(todo_sub)} todo) ---\n")
+                log_f.flush()
+                proc = subprocess.Popen(
+                    [str(vpy), "-c", worker_src, str(sub_job_json)],
+                    stdout=log_f,
+                    stderr=subprocess.STDOUT,
+                    creationflags=WORKER_FLAGS,
+                )
+                last_activity = time.time()
+                last_sig = None
+                stalled = False
+                while proc.poll() is None:
+                    time.sleep(15)
+                    done_now = sum(1 for r in chunk if Path(r["ogg_path"]).exists() and Path(r["ogg_path"]).stat().st_size > 512)
+                    raw_now = sum(1 for r in chunk if Path(r["raw_wav"]).exists())
+                    res_m = res_json.stat().st_mtime if res_json.exists() else 0.0
+                    sig = (done_now, raw_now, round(res_m, 1))
+                    if sig != last_sig:
+                        last_sig = sig
+                        last_activity = time.time()
+                    elif time.time() - last_activity > 240:
+                        print(f"[WATCHDOG] Chunk {c_idx+1} stalled >240s at {done_now}/{len(chunk)}; restarting chunk worker!", flush=True)
+                        proc.kill()
+                        proc.wait(timeout=10)
+                        stalled = True
+                        break
+
+            if res_json.exists():
+                try:
+                    for x in json.loads(res_json.read_text(encoding="utf-8")):
+                        by_id[x["id"]] = x
+                except Exception:
+                    pass
+
+            done_after = sum(1 for r in chunk if Path(r["ogg_path"]).exists() and Path(r["ogg_path"]).stat().st_size > 512)
+            remaining = len(chunk) - done_after - len(skipped_poison_ids)
+            if not stalled and proc.returncode == 0 and remaining <= 0:
                 break
 
-        by_id = {}
-        if res_json.exists():
-            try:
-                res_list = json.loads(res_json.read_text(encoding="utf-8"))
-                by_id = {x["id"]: x for x in res_list}
-                for x in res_list:
-                    if not x.get("ok", False):
-                        flagged_all.append(x)
-            except Exception:
-                pass
+            made_progress = done_after > done_before
+            if made_progress:
+                no_progress_fails = 0
+                print(
+                    f"[RETRY] Chunk {c_idx+1} sub-run {attempt_chunk+1} exited rc={proc.returncode} (stalled={stalled}) "
+                    f"after +{done_after - done_before} clips ({done_after}/{len(chunk)}); retrying {remaining} remaining...",
+                    flush=True,
+                )
+            else:
+                no_progress_fails += 1
+                err_tail = ""
+                try:
+                    lines = chunk_log.read_text(encoding="utf-8", errors="replace").splitlines()
+                    err_tail = " | ".join(ln.strip() for ln in lines[-5:] if ln.strip())
+                except Exception:
+                    pass
+                print(
+                    f"[RETRY] Chunk {c_idx+1} sub-run {attempt_chunk+1} failed with 0 progress "
+                    f"(rc={proc.returncode}, stalled={stalled}, fail#{no_progress_fails}): {err_tail}",
+                    flush=True,
+                )
+                if no_progress_fails >= 2:
+                    poison = todo_sub[0]
+                    skipped_poison_ids.add(poison["id"])
+                    no_progress_fails = 0
+                    flagged_all.append({
+                        "id": poison["id"],
+                        "voice_id": poison["voice_id"],
+                        "situation": poison["situation"],
+                        "energy": poison["energy"],
+                        "text": poison["text"],
+                        "ogg_path": poison["ogg_path"],
+                        "ok": False,
+                        "attempts": 0,
+                        "reasons": [f"worker_crash_rc{proc.returncode}"],
+                        "metrics": {},
+                        "duration": 0.0,
+                    })
+                    print(f"[SKIP POISON] Skipping {poison['id']} after 2 consecutive zero-progress worker crashes; continuing chunk", flush=True)
+
+        for x in by_id.values():
+            if not x.get("ok", False):
+                flagged_all.append(x)
 
         for rec in chunk:
             ogg_p = Path(rec["ogg_path"])
@@ -874,8 +970,8 @@ def run_render_chunked(
         if progress_cb:
             progress_cb(len(cached_records), total_target, len(flagged_all))
         if checkpoint_every_chunks > 0 and ((c_idx + 1) % checkpoint_every_chunks == 0):
-            n_p, mb_p = save_vpk_and_manifest(lang, engine, cached_records)
-            print(f"[CHECKPOINT VPK] voice_{lang}.vpk: {n_p} clips, {mb_p:.2f} MB", flush=True)
+            n_p, mb_p = save_vpk_and_manifest(lang, engine, cached_records, expected_total=total_target)
+            print(f"[CHECKPOINT VPK] voice_{lang}.vpk: {n_p}/{total_target} clips, {mb_p:.2f} MB", flush=True)
 
     return cached_records
 
@@ -930,8 +1026,12 @@ def main() -> int:
             chunk_size=args.chunk_size, limit=args.limit, max_retries=args.max_retries,
         )
 
-    n_packed, mb = save_vpk_and_manifest(args.lang, args.engine, records)
+    n_packed, mb = save_vpk_and_manifest(args.lang, args.engine, records, expected_total=len(manifest) if args.limit <= 0 else min(args.limit, len(manifest)))
     print(f"[PACK GH2VPK1] voice_{args.lang}.vpk: {n_packed} clips, {mb:.2f} MB")
+    expected = len(manifest) if args.limit <= 0 else min(args.limit, len(manifest))
+    if not args.pack_only and n_packed < expected:
+        print(f"[ERROR] Incomplete render: {n_packed}/{expected} clips", flush=True)
+        return 2
     return 0
 
 
