@@ -338,10 +338,46 @@ void sync_mouse_capture(GameUiDispatchCtx& ctx, bool on) {
     giga::app::sync_mouse_capture(ctx.input, ctx.window, on);
 }
 
+BloknetProcEventKind map_chron_verb_to_proc(game::VerbId v) noexcept {
+    if (v == game::kVerbKill) return BloknetProcEventKind::ChronicleKill;
+    if (v == game::kVerbStrike) return BloknetProcEventKind::ChronicleStrike;
+    if (v == game::kVerbRob) return BloknetProcEventKind::ChronicleRob;
+    if (v == game::kVerbHeal) return BloknetProcEventKind::ChronicleHeal;
+    if (v == game::kVerbToilet) return BloknetProcEventKind::ChronicleToilet;
+    return BloknetProcEventKind::None;
+}
+
+BloknetProcEventKind map_macro_kind_to_proc(game::MacroEventKind k) noexcept {
+    switch (k) {
+        case game::MacroEventKind::DeathAccident:
+            return BloknetProcEventKind::MacroAccident;
+        case game::MacroEventKind::Migration:
+            return BloknetProcEventKind::MacroMigration;
+        case game::MacroEventKind::Birth:
+            return BloknetProcEventKind::MacroBirth;
+        case game::MacroEventKind::Marriage:
+            return BloknetProcEventKind::MacroMarriage;
+        case game::MacroEventKind::YearTurned:
+            return BloknetProcEventKind::MacroYearTurn;
+        case game::MacroEventKind::DeathOldAge:
+        case game::MacroEventKind::LevelMilestone:
+        case game::MacroEventKind::None:
+            break;
+    }
+    return BloknetProcEventKind::None;
+}
+
 BloknetLiveSnap make_bloknet_snap(const GameUiDispatchCtx& ctx) {
     BloknetLiveSnap sn{};
     sn.floor = ctx.currentFloor;
     sn.simTick = ctx.simTick;
+    const std::uint32_t startSeed =
+        ctx.streamer.floor_seed_of(ctx.registry, game::kStartFloorNumber);
+    sn.runSeed =
+        startSeed != 0u
+            ? startSeed
+            : ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor);
+    if (sn.runSeed == 0u) sn.runSeed = 0x51ed270bu;
     const auto ph = static_cast<game::SamosborPhase>(ctx.samosbor.phase);
     sn.samosborWarning = (ph == game::SamosborPhase::Warning);
     sn.samosborActive = (ph == game::SamosborPhase::Active);
@@ -371,8 +407,42 @@ BloknetLiveSnap make_bloknet_snap(const GameUiDispatchCtx& ctx) {
         if (const game::Fact* f = ctx.chron.nth(live - 1u - i)) {
             char line[192] = {};
             if (game::fact_line(*f, ctx.pool, ctx.simTick, line, sizeof line) >
-                0)
+                0) {
                 sn.chronicleLines[sn.chronicleCount++] = line;
+                if (sn.procEventCount < BloknetProcInput::kMaxEvents) {
+                    const BloknetProcEventKind ek =
+                        map_chron_verb_to_proc(f->kind);
+                    if (ek != BloknetProcEventKind::None) {
+                        BloknetProcEvent& pe =
+                            sn.procEvents[sn.procEventCount++];
+                        pe.kind = ek;
+                        pe.floor = static_cast<int>(f->floor);
+                        pe.tick = f->tick;
+                        pe.seq = f->seq;
+                        pe.factSummary = line;
+                    }
+                }
+            }
+        }
+    }
+    const std::uint32_t mLive = ctx.chron.macro_live();
+    for (std::uint32_t i = 0;
+         i < mLive && sn.procEventCount < BloknetProcInput::kMaxEvents; ++i) {
+        if (const game::MacroEvent* me = ctx.chron.macro_nth(mLive - 1u - i)) {
+            const BloknetProcEventKind ek = map_macro_kind_to_proc(me->kind);
+            if (ek == BloknetProcEventKind::None) continue;
+            char mline[192] = {};
+            if (game::macro_event_line(*me, ctx.pool, mline, sizeof mline) >
+                0u) {
+                BloknetProcEvent& pe = sn.procEvents[sn.procEventCount++];
+                pe.kind = ek;
+                pe.floor = static_cast<int>(me->floor);
+                pe.auxFloor = static_cast<int>(me->auxFloor);
+                pe.tick = me->simTick;
+                pe.seq = mLive - i;
+                pe.param = static_cast<std::uint32_t>(me->param);
+                pe.factSummary = mline;
+            }
         }
     }
     sn.safeNoFlicker = ui_runtime_config().safeNoFlicker;

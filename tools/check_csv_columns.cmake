@@ -174,6 +174,7 @@ set(GIGA_CSV_COVERED
     "networks.csv"
     "poses.csv"
     "speech_grammar.csv"
+    "bloknet_grammar.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -533,13 +534,16 @@ set(GIGA_CSV_COLUMNS
     "networks.csv:max_hops:LIVE:.maxHops"
     "networks.csv:name_ru:LIVE:kNetworkNamesRu"
     "networks.csv:note:GEN:вывод параметров домена — комментарий строки в заголовке"
-    "speech_grammar.csv:id:GEN:ASCII-ключ клаузы грамматики речи (задел локализации S27.4)"
-    "speech_grammar.csv:slot:LIVE:GrammarSlot"
-    "speech_grammar.csv:tag:LIVE:GrammarTag"
-    "speech_grammar.csv:faction:LIVE:kSpeechGrammarAnyFaction"
-    "speech_grammar.csv:psi_band:LIVE:.psiBand"
-    "speech_grammar.csv:ru:LIVE:kSpeechGrammarRu"
     "speech_grammar.csv:note:GEN:авторское пояснение клаузы — в код не идёт"
+    "bloknet_grammar.csv:id:GEN:ключ строки грамматики Хрущнета — уникальность и порядок в gen_bloknet_grammar.py"
+    "bloknet_grammar.csv:slot:LIVE:.slot"
+    "bloknet_grammar.csv:topic:LIVE:.topic"
+    "bloknet_grammar.csv:archetype:LIVE:.archetype"
+    "bloknet_grammar.csv:board:LIVE:.board"
+    "bloknet_grammar.csv:floor_filter:LIVE:.floorFilter"
+    "bloknet_grammar.csv:weight:LIVE:.weight"
+    "bloknet_grammar.csv:text_ru:LIVE:.textRu"
+    "bloknet_grammar.csv:note:GEN:довод строки грамматики — комментарий в таблице"
 )
 
 # Разбиение строк, переживающее `;` И `[ ]`. Перенесено из check_source_rules.cmake,

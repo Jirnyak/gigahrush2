@@ -1,5 +1,7 @@
 #pragma once
 
+#include "app/bloknet_proc.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -47,6 +49,9 @@ struct BloknetLiveSnap {
     std::size_t chronicleCount = 0;
     float psi01 = 1.0f;
     bool safeNoFlicker = false;
+    std::uint32_t runSeed = 0x51ed270bu;
+    std::array<BloknetProcEvent, BloknetProcInput::kMaxEvents> procEvents{};
+    std::size_t procEventCount = 0;
 };
 
 enum class BloknetScopeFilter : std::uint8_t {

@@ -719,7 +719,8 @@ if(GIGA_BUILD_TESTS)
         PASS_REGULAR_EXPRESSION "16310/16310 checks passed"
     )
     # Пин запекается при конфигурации: после его правки — cmake -S . -B build, иначе ctest судит старым.
-    add_executable(game_test tests/game_test.cpp)
+    add_executable(game_test tests/game_test.cpp
+        src/app/bloknet_proc.cpp src/app/bloknet_grammar_table.cpp)
     target_link_libraries(game_test PRIVATE giga_game)
     # Пропуск через стену модулей этажей: тесты модулей зовут их функции.
     target_compile_definitions(game_test PRIVATE GIGA_FLOOR_SEAM)

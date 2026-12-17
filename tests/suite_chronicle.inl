@@ -1,5 +1,8 @@
+#include "app/bloknet_proc.h"
 #include "game/chronicle.h"
+#include "game/floor_kind.h"
 #include "game/save.h"
+#include <unordered_set>
 
 namespace chronicle_suite {
 
@@ -339,6 +342,240 @@ static void test_chronicle_line_is_a_view() {
     CHECK(std::strstr(lineReborn, "забытый") != nullptr);
 }
 
+static void test_procedural_bloknet_sut() {
+    static_assert(kBloknetGrammarCount >= 500u, "bloknet grammar floor");
+    std::size_t bakedRows = 0u;
+    for (std::uint16_t sz : kBloknetSlotSize) bakedRows += sz;
+    CHECK(bakedRows == kBloknetGrammarCount);
+
+    const std::string_view cyrSample = "Сводка по #15 Скотобойне и #20 Криосводу: гермодверь держит.";
+    int badTrunc = 0;
+    for (std::size_t cap = 0u; cap <= cyrSample.size(); ++cap) {
+        const std::string_view cut = bloknet_proc_truncate_utf8(cyrSample, cap);
+        CHECK_LOOP(badTrunc, cut.size() <= cap && bloknet_proc_valid_utf8(cut));
+    }
+    CHECK(badTrunc == 0);
+
+    BloknetProcInput base{};
+    base.runSeed = 0x12345678u;
+    base.currentFloor = 6;
+    base.simTick = 1000u;
+    const std::uint64_t k0 = bloknet_proc_dirty_key(base);
+    BloknetProcInput sameShift = base;
+    sameShift.simTick = 2000u;
+    CHECK(bloknet_proc_dirty_key(sameShift) == k0);
+    BloknetProcInput nextShift = base;
+    nextShift.simTick = kShiftTicks + 1000u;
+    CHECK(bloknet_proc_dirty_key(nextShift) != k0);
+    BloknetProcInput otherFloor = base;
+    otherFloor.currentFloor = 15;
+    CHECK(bloknet_proc_dirty_key(otherFloor) != k0);
+
+    std::vector<BloknetProcPost> runA;
+    std::vector<BloknetProcPost> runB;
+    bloknet_proc_generate(base, runA);
+    bloknet_proc_generate(base, runB);
+    int badDet = (runA.size() != runB.size() || runA.empty()) ? 1 : 0;
+    for (std::size_t i = 0u; i < runA.size() && badDet == 0; ++i) {
+        if (runA[i].id != runB[i].id || runA[i].title != runB[i].title ||
+            runA[i].body != runB[i].body || runA[i].authorTag != runB[i].authorTag) {
+            ++badDet;
+        }
+    }
+    CHECK(badDet == 0);
+
+    std::unordered_set<std::string> uniqueOps;
+    std::size_t totalOps = 0u;
+    int badUtf8 = 0;
+    int badEmpty = 0;
+    int badPlaceholder = 0;
+    int badIdRange = 0;
+    int badIdCollision = 0;
+    int badReplyGraph = 0;
+    int badTopicCoherence = 0;
+    int badRefLink = 0;
+
+    std::vector<BloknetProcPost> posts;
+    for (std::uint32_t s = 0u; s < 140u; ++s) {
+        BloknetProcInput in{};
+        in.runSeed = 0x9e3779b9u ^ (s * 2654435761u);
+        in.currentFloor = kFloorClaims[s % kFloorClaimCount].number;
+        in.simTick = static_cast<std::uint64_t>(s % 32u) * kShiftTicks + 512u;
+        in.samosborWarning = (s % 11u == 1u);
+        in.samosborActive = (s % 13u == 2u);
+        in.samosborAftermath = (s % 17u == 3u);
+        in.samosborCount = static_cast<std::uint16_t>(s % 7u);
+        in.powerOutages = (s % 9u == 0u) ? (1u + (s % 3u)) : 0u;
+        in.waterBreaches = (s % 10u == 0u) ? (1u + (s % 2u)) : 0u;
+        in.psi01 = (s % 7u == 0u) ? 0.22f : ((s % 5u == 0u) ? 0.42f : 0.92f);
+
+        if (s % 2u == 0u) {
+            BloknetProcEvent& ev = in.events[in.eventCount++];
+            static constexpr BloknetProcEventKind kKinds[8] = {
+                BloknetProcEventKind::ChronicleKill,
+                BloknetProcEventKind::ChronicleStrike,
+                BloknetProcEventKind::ChronicleRob,
+                BloknetProcEventKind::ChronicleHeal,
+                BloknetProcEventKind::MacroAccident,
+                BloknetProcEventKind::MacroMigration,
+                BloknetProcEventKind::MacroBirth,
+                BloknetProcEventKind::MacroYearTurn,
+            };
+            ev.kind = kKinds[(s / 2u) % 8u];
+            ev.floor = kFloorClaims[(s + 5u) % kFloorClaimCount].number;
+            ev.tick = in.simTick;
+            ev.seq = 100u + s;
+            ev.param = 1u + (s % 5u);
+            ev.factSummary = "Событие сектора: патруль доложил о контакте у шлюза";
+        }
+
+        bloknet_proc_generate(in, posts);
+        std::unordered_set<std::uint32_t> snapIds;
+        for (const BloknetProcPost& p : posts) {
+            CHECK_LOOP(badIdRange,
+                       p.id >= kBloknetProcIdBase && p.id <= kBloknetProcIdMax);
+            CHECK_LOOP(badIdCollision, snapIds.insert(p.id).second);
+            CHECK_LOOP(badUtf8, bloknet_proc_valid_utf8(p.title) &&
+                                    bloknet_proc_valid_utf8(p.body) &&
+                                    bloknet_proc_valid_utf8(p.authorTag) &&
+                                    bloknet_proc_valid_utf8(p.floorTag));
+            CHECK_LOOP(badEmpty, !p.body.empty() && !p.authorTag.empty() &&
+                                     !p.floorTag.empty() &&
+                                     (p.parentId != 0u || !p.title.empty()));
+            const bool hasBrace =
+                p.title.find('{') != std::string::npos ||
+                p.title.find('}') != std::string::npos ||
+                p.body.find('{') != std::string::npos ||
+                p.body.find('}') != std::string::npos;
+            CHECK_LOOP(badPlaceholder, !hasBrace);
+        }
+
+        for (const BloknetProcPost& op : posts) {
+            if (op.parentId != 0u) continue;
+            ++totalOps;
+            uniqueOps.insert(op.title + "\n" + op.body);
+            std::uint32_t repCnt = 0u;
+            std::unordered_set<std::uint32_t> threadIds;
+            threadIds.insert(op.id);
+            for (const BloknetProcPost& r : posts) {
+                if (r.parentId != op.id) continue;
+                ++repCnt;
+                threadIds.insert(r.id);
+                CHECK_LOOP(badTopicCoherence,
+                           r.topic == op.topic && r.board == op.board);
+            }
+            CHECK_LOOP(badReplyGraph, repCnt >= 2u && repCnt <= 5u);
+            for (const BloknetProcPost& r : posts) {
+                if (r.parentId != op.id) continue;
+                std::size_t pos = 0u;
+                bool sawRef = false;
+                while ((pos = r.body.find(">>", pos)) != std::string::npos) {
+                    pos += 2u;
+                    std::uint32_t refId = 0u;
+                    std::size_t digits = 0u;
+                    while (pos < r.body.size() && r.body[pos] >= '0' &&
+                           r.body[pos] <= '9') {
+                        refId = refId * 10u + static_cast<std::uint32_t>(r.body[pos] - '0');
+                        ++pos;
+                        ++digits;
+                    }
+                    if (digits > 0u) {
+                        sawRef = true;
+                        CHECK_LOOP(badRefLink, threadIds.count(refId) == 1u);
+                    }
+                }
+                CHECK_LOOP(badRefLink, sawRef);
+            }
+        }
+    }
+
+    CHECK(totalOps >= 500u);
+    CHECK(badUtf8 == 0);
+    CHECK(badEmpty == 0);
+    CHECK(badPlaceholder == 0);
+    CHECK(badIdRange == 0);
+    CHECK(badIdCollision == 0);
+    CHECK(badReplyGraph == 0);
+    CHECK(badTopicCoherence == 0);
+    CHECK(badRefLink == 0);
+    CHECK(uniqueOps.size() * 100u >= totalOps * 95u);
+
+    std::size_t calmOps = 0u;
+    std::size_t calmMad = 0u;
+    std::size_t hotOps = 0u;
+    std::size_t hotMad = 0u;
+    for (std::uint32_t s = 0u; s < 100u; ++s) {
+        BloknetProcInput calm{};
+        calm.runSeed = 0x55aa1100u + s * 7919u;
+        calm.currentFloor = 6;
+        calm.simTick = static_cast<std::uint64_t>(s) * kShiftTicks;
+        calm.psi01 = 1.0f;
+        bloknet_proc_generate(calm, posts);
+        for (const BloknetProcPost& p : posts) {
+            if (p.parentId != 0u) continue;
+            ++calmOps;
+            if (p.isMadness) ++calmMad;
+        }
+
+        BloknetProcInput hot = calm;
+        hot.currentFloor = -2;
+        hot.samosborActive = true;
+        hot.psi01 = 0.20f;
+        bloknet_proc_generate(hot, posts);
+        for (const BloknetProcPost& p : posts) {
+            if (p.parentId != 0u) continue;
+            ++hotOps;
+            if (p.isMadness) ++hotMad;
+        }
+    }
+    CHECK(calmOps > 0u && calmMad * 100u >= calmOps * 2u &&
+          calmMad * 100u <= calmOps * 18u);
+    CHECK(hotOps > 0u && hotMad * 100u > hotOps * 25u &&
+          hotMad * 100u < hotOps * 75u);
+
+    NpcPool pool;
+    pool.init();
+    const NpcId a = pool.spawn();
+    const NpcId b = pool.spawn();
+    pool.faction(a) = static_cast<std::uint16_t>(Faction::Liquidators);
+    pool.faction(b) = static_cast<std::uint16_t>(Faction::Wild);
+    pool.set_name(a, "Борис", "Кротов");
+    pool.set_name(b, "Глеб", "Сыч");
+    Chronicle ch;
+    ch.init();
+    const std::uint64_t evTick = 3ull * kShiftTicks + 400u;
+    CHECK(ch.file(evTick, kVerbKill, a, b, 15, 9u));
+    char fline[192] = {};
+    (void)fact_line(*ch.nth(0), pool, evTick + 125u, fline, sizeof fline);
+
+    BloknetProcInput liveIn{};
+    liveIn.runSeed = 0x77771234u;
+    liveIn.currentFloor = 20;
+    liveIn.simTick = evTick + 125u;
+    liveIn.events[0].kind = BloknetProcEventKind::ChronicleKill;
+    liveIn.events[0].floor = 15;
+    liveIn.events[0].tick = evTick;
+    liveIn.events[0].seq = 1u;
+    liveIn.events[0].factSummary = fline;
+    liveIn.eventCount = 1u;
+    bloknet_proc_generate(liveIn, posts);
+
+    bool foundFloor15Event = false;
+    bool foundFloor20Shift = false;
+    for (const BloknetProcPost& p : posts) {
+        if (p.parentId != 0u) continue;
+        if (p.floorTag == "ЭТ-15" && p.body.find("Борис Кротов") != std::string::npos &&
+            p.title.find("[Y0 S03]") != std::string::npos) {
+            foundFloor15Event = true;
+        }
+        if (p.floorTag == "ЭТ-20") {
+            foundFloor20Shift = true;
+        }
+    }
+    CHECK(foundFloor15Event);
+    CHECK(foundFloor20Shift);
+}
+
 } // namespace chronicle_suite
 
 static void test_chronicle_all() {
@@ -349,4 +586,5 @@ static void test_chronicle_all() {
     chronicle_suite::test_chronicle_self_truncates();
     chronicle_suite::test_chronicle_save_rebuilds_chains();
     chronicle_suite::test_chronicle_line_is_a_view();
+    chronicle_suite::test_procedural_bloknet_sut();
 }
