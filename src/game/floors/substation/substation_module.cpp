@@ -18,7 +18,7 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr std::uint32_t kSubMaxLights = 216u;
+inline constexpr std::uint32_t kSubMaxLights = 256u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
 
@@ -300,6 +300,7 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubPlaceState& st,
     const LightId lDrl = light_row("drl_fluorescent");
     const LightId lWeld = light_row("welding_floodlight");
     const LightId lUv = light_row("quartz_uv_lamp");
+    const LightId lCherenkov = light_row("cherenkov_blue");
     const LightId lEmerg = light_row("emergency_red_plafon");
 
     static constexpr int kBankCoords[8][2] = {
@@ -351,12 +352,12 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubPlaceState& st,
             ++placed;
 
         if (sub_place_light(ctx, st, bx, by, 44, kFaceNegZ, PropId::FloodLamp,
-                            (i & 1) == 0 ? lUv : lWeld, 1.8f, ph) !=
+                            (i & 1) == 0 ? lCherenkov : lWeld, 1.8f, ph) !=
             entt::null)
             ++placed;
 
         if (sub_place_light(ctx, st, bx, 48, 14, kFaceNegZ, PropId::BareBulb,
-                            (i & 1) == 0 ? lEmerg : lUv, 0.35f, ph) !=
+                            (i & 1) == 0 ? lEmerg : lCherenkov, 0.35f, ph) !=
             entt::null)
             ++placed;
 
@@ -442,6 +443,35 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubPlaceState& st,
         if (sub_place_light(ctx, st, 48, y, 44, kFaceNegZ, PropId::FloodLamp,
                             (ph & 1u) == 0u ? lUv : lDrl, 1.4f, ph) !=
             entt::null)
+            ++placed;
+    }
+
+    static constexpr int kAcidVatPts[4][2] = {
+        {61, 37}, {61, 58}, {90, 37}, {90, 58},
+    };
+    for (int vi = 0; vi < 4; ++vi) {
+        const int vx = kAcidVatPts[vi][0];
+        const int vy = kAcidVatPts[vi][1];
+        const int sideY = (vy < 48) ? (vy + 4) : (vy - 3);
+        if (sub_place_light(ctx, st, vx, vy, 44, kFaceNegZ, PropId::FloodLamp,
+                            lCherenkov, 1.6f,
+                            static_cast<std::uint8_t>(vi & 3)) != entt::null)
+            ++placed;
+        if (sub_place_light(ctx, st, vx, sideY, 14, kFaceNegZ, PropId::BareBulb,
+                            (vi & 1) == 0 ? lCherenkov : lEmerg, 0.30f,
+                            static_cast<std::uint8_t>(vi & 3)) != entt::null)
+            ++placed;
+        if (sub_place_stand(ctx, st, vx - 3, vy, 2, 0u, PropId::AcidBarrel) !=
+            entt::null)
+            ++placed;
+        if (sub_place_stand(ctx, st, vx + 4, vy, 2, 1u,
+                            PropId::ElectricalShield) != entt::null)
+            ++placed;
+        if (sub_place_crate(ctx, st, vx + 4, vy + 2, 2, 1u, PropId::SupplyCrate,
+                            (vi & 1) == 0
+                                ? container_row("substation_hv_locker")
+                                : container_row("weapon_crate"),
+                            395u + static_cast<std::uint32_t>(vi)) != entt::null)
             ++placed;
     }
 }
@@ -656,8 +686,14 @@ void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
     if (sub_place_crate(ctx, st, 54, 27, 14, 0u, PropId::WoodBox,
                         container_row("switchboard_box"), 424u) != entt::null)
         ++placed;
-    if (sub_place_light(ctx, st, 45, 27, 19, kFaceNegZ, PropId::BareBulb, lDrl,
-                        0.30f, 0u) != entt::null)
+    if (sub_place_crate(ctx, st, 45, 29, 14, 3u, PropId::SupplyCrate,
+                        container_row("weapon_crate"), 425u) != entt::null)
+        ++placed;
+    if (sub_place_crate(ctx, st, 51, 29, 14, 3u, PropId::SupplyCrate,
+                        container_row("reactor_core_safe"), 426u) != entt::null)
+        ++placed;
+    if (sub_place_light(ctx, st, 45, 27, 19, kFaceNegZ, PropId::BareBulb,
+                        light_row("cherenkov_blue"), 0.30f, 0u) != entt::null)
         ++placed;
     if (sub_place_light(ctx, st, 51, 27, 19, kFaceNegZ, PropId::BareBulb, lUv,
                         0.30f, 1u) != entt::null)
@@ -769,10 +805,13 @@ void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
         entt::null)
         ++placed;
     if (sub_place_crate(ctx, st, sx + 7, sy + 5, 2, 0u, PropId::SupplyCrate,
-                        container_row("safe"), 9203u) != entt::null)
+                        container_row("reactor_core_safe"), 9203u) != entt::null)
+        ++placed;
+    if (sub_place_crate(ctx, st, sx + 5, sy + 7, 2, 0u, PropId::SupplyCrate,
+                        container_row("weapon_crate"), 9204u) != entt::null)
         ++placed;
     if (sub_place_light(ctx, st, sx + 5, sy + 6, 8, kFaceNegZ, PropId::BareBulb,
-                        lUv, 0.30f, 2u) != entt::null)
+                        light_row("cherenkov_blue"), 0.30f, 2u) != entt::null)
         ++placed;
 }
 
@@ -862,7 +901,7 @@ void sub_place_guard_post_and_s3_room(const FloorPlaceCtx& ctx,
         entt::null)
         ++placed;
     if (sub_place_crate(ctx, st, 59, 48, 0, 0u, PropId::WoodBox,
-                        container_row("safe"), 9510u) != entt::null)
+                        container_row("reactor_core_safe"), 9510u) != entt::null)
         ++placed;
     if (sub_place_crate(ctx, st, 62, 47, 0, 0u, PropId::WoodBox,
                         container_row("substation_cable_drum"), 9511u) !=
@@ -877,7 +916,7 @@ void sub_place_guard_post_and_s3_room(const FloorPlaceCtx& ctx,
         entt::null)
         ++placed;
     if (sub_place_crate(ctx, st, 44, 28, 2, 0u, PropId::WoodBox,
-                        container_row("safe"), 9521u) != entt::null)
+                        container_row("weapon_crate"), 9521u) != entt::null)
         ++placed;
     if (sub_place_stand(ctx, st, 43, 25, 2, 3u, PropId::Crowbar) != entt::null)
         ++placed;

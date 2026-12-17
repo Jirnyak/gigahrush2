@@ -24,7 +24,7 @@ inline constexpr FloorSpec kClinic_labRules{
     FloorKind::Clinic_lab, "ClinicLab", 44, {1, 2, 1, 5, 2}, 0.38f, 22, 60
 };
 
-inline constexpr std::uint32_t kClinic_labGenVersion = 6;
+inline constexpr std::uint32_t kClinic_labGenVersion = 7;
 
 inline constexpr int kClinicLabGalleryZ = 9;
 inline constexpr int kClinicLabSluiceZ = 13;

@@ -16,7 +16,7 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr std::uint32_t kLabMaxLights = 300u;
+inline constexpr std::uint32_t kLabMaxLights = 330u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
 
@@ -49,6 +49,8 @@ inline bool lab_cell_empty(const MacroGrid& grid, std::uint32_t ci) {
 constexpr float lab_prop_half_h(PropId id) {
     switch (id) {
         case PropId::Terminal: return 0.690f;
+        case PropId::ElectricalShield: return 0.459f;
+        case PropId::GasCylinder: return 0.400f;
         case PropId::KitchenTable: return 0.400f;
         case PropId::ToiletPan: return 0.390f;
         case PropId::SupplyCrate: return 0.227f;
@@ -341,6 +343,8 @@ void lab_place_cameras(const FloorPlaceCtx& ctx, LabLightState& st,
     }
 
     const LightId lDrl = light_row("drl_fluorescent");
+    const LightId lCherenkov = light_row("cherenkov_blue");
+    const LightId lWeld = light_row("welding_floodlight");
     const InteractId iLab = interact_row("lab_bench");
     const InteractId iTerm = interact_row("terminal");
     const LightId lTerm = light_row("terminal");
@@ -388,15 +392,42 @@ void lab_place_cameras(const FloorPlaceCtx& ctx, LabLightState& st,
     if (lab_place_crate(ctx, st, 60, 68, 2, 3u, PropId::MedicineCabinet,
                         container_row("med_cabinet"), 162u) != entt::null)
         ++placed;
+    if (lab_place_crate(ctx, st, 68, 60, 2, 1u, PropId::SupplyCrate,
+                        container_row("weapon_crate"), 163u) != entt::null)
+        ++placed;
     if (lab_place_stand(ctx, st, 66, 68, 2, 3u, PropId::WaterBarrel) !=
         entt::null)
         ++placed;
     for (int lx : {56, 70}) {
         for (int ly : {56, 70}) {
+            const LightId lid =
+                (lx == ly) ? lCherenkov
+                           : ((lx > ly) ? lWeld : lDrl);
             if (lab_place_light(ctx, st, lx, ly, 16, kFaceNegZ,
-                                PropId::FloodLamp, lDrl, 0.35f) != entt::null)
+                                PropId::FloodLamp, lid, 0.35f) != entt::null)
                 ++placed;
         }
+    }
+
+    static constexpr int kVatCenters[4][2] = {
+        {62, 81}, {62, 44}, {44, 62}, {81, 62},
+    };
+    for (int vi = 0; vi < 4; ++vi) {
+        const int vx = kVatCenters[vi][0];
+        const int vy = kVatCenters[vi][1];
+        if (lab_place_light(ctx, st, vx, vy, 16, kFaceNegZ, PropId::FloodLamp,
+                            (vi & 1) == 0 ? lCherenkov : lWeld, 0.35f) !=
+            entt::null)
+            ++placed;
+        if (lab_place_stand(ctx, st, vi < 2 ? (vx - 3) : vx,
+                            vi < 2 ? vy : (vy - 3), 2, 0u,
+                            PropId::AcidBarrel) != entt::null)
+            ++placed;
+        if (lab_place_stand(ctx, st, vi < 2 ? (vx + 4) : vx,
+                            vi < 2 ? vy : (vy + 4), 2, 1u,
+                            (vi & 1) == 0 ? PropId::ElectricalShield
+                                          : PropId::GasCylinder) != entt::null)
+            ++placed;
     }
 }
 
@@ -539,6 +570,9 @@ void lab_place_labs_and_wings(const FloorPlaceCtx& ctx, LabLightState& st,
     if (lab_place_stand(ctx, st, 56, 17, 2, 2u, PropId::MetalChair) !=
         entt::null)
         ++placed;
+    if (lab_place_stand(ctx, st, 60, 17, 2, 2u, PropId::ElectricalShield) !=
+        entt::null)
+        ++placed;
     const Entity oSink = lab_place_stand(ctx, st, 70, 17, 2, 2u, PropId::Sink);
     if (oSink != entt::null) {
         attach_prop_interact(ctx.reg, oSink, iSink);
@@ -596,6 +630,9 @@ void lab_place_labs_and_wings(const FloorPlaceCtx& ctx, LabLightState& st,
     }
     if (lab_place_crate(ctx, st, 18, 111, 2, 0u, PropId::SupplyCrate,
                         container_row("military_locker"), 231u) != entt::null)
+        ++placed;
+    if (lab_place_crate(ctx, st, 17, 117, 2, 0u, PropId::SupplyCrate,
+                        container_row("weapon_crate"), 233u) != entt::null)
         ++placed;
     if (lab_place_crate(ctx, st, 14, 110, 2, 0u, PropId::WoodBox,
                         container_row("kitchen_cupboard"), 232u) != entt::null)
@@ -688,6 +725,10 @@ void lab_place_gallery_and_secrets(const FloorPlaceCtx& ctx, LabLightState& st,
         if (lab_place_crate(ctx, st, 56, 100, 8, 2u, PropId::SupplyCrate,
                             container_row("nii_locker"), 314u) != entt::null)
             ++placed;
+        if (lab_place_crate(ctx, st, 61, 103, 8, 3u, PropId::SupplyCrate,
+                            container_row("archive_cryo_case"), 316u) !=
+            entt::null)
+            ++placed;
         if (lab_place_stand(ctx, st, 54, 101, 8, 2u, PropId::MetalChair) !=
             entt::null)
             ++placed;
@@ -728,6 +769,9 @@ void lab_place_gallery_and_secrets(const FloorPlaceCtx& ctx, LabLightState& st,
                             lDrl, 0.25f) != entt::null)
             ++placed;
         if (lab_place_light(ctx, st, 53, 96, 12, kFaceNegZ, PropId::FloodLamp,
+                            light_row("cherenkov_blue"), 0.25f) != entt::null)
+            ++placed;
+        if (lab_place_light(ctx, st, 57, 96, 12, kFaceNegZ, PropId::FloodLamp,
                             lUv, 0.25f) != entt::null)
             ++placed;
         if (lab_place_light(ctx, st, 60, 96, 12, kFaceNegZ, PropId::BareBulb,
@@ -772,6 +816,9 @@ void lab_place_gallery_and_secrets(const FloorPlaceCtx& ctx, LabLightState& st,
         ++placed;
     if (lab_place_crate(ctx, st, 111, 61, 8, 1u, PropId::SupplyCrate,
                         container_row("clinic_bio_locker"), 322u) != entt::null)
+        ++placed;
+    if (lab_place_crate(ctx, st, 110, 65, 8, 1u, PropId::SupplyCrate,
+                        container_row("reactor_core_safe"), 323u) != entt::null)
         ++placed;
     if (lab_place_light(ctx, st, 108, 62, 13, kFaceNegZ, PropId::BareBulb,
                         lEmerg, 0.2f) != entt::null)
@@ -825,11 +872,23 @@ void lab_place_s2(const FloorPlaceCtx& ctx, LabLightState& st,
                         PropId::SupplyCrate,
                         container_row("clinic_bio_locker"), 332u) != entt::null)
         ++placed;
+    if (lab_place_crate(ctx, st, s2.x1 - 2, midY + 2, 2, 0u,
+                        PropId::SupplyCrate,
+                        container_row("reactor_core_safe"), 333u) != entt::null)
+        ++placed;
+    if (lab_place_crate(ctx, st, s2.x0 + 2, midY + 2, 2, 0u,
+                        PropId::SupplyCrate,
+                        container_row("weapon_crate"), 334u) != entt::null)
+        ++placed;
     if (lab_place_stand(ctx, st, s2.x0 + 2, s2.y1 - 2, 2, 1u,
                         PropId::AcidBarrel) != entt::null)
         ++placed;
     if (lab_place_light(ctx, st, s2.x0 + 4, midY + 1, 8, kFaceNegZ,
                         PropId::BareBulb, lEmerg, 0.25f) != entt::null)
+        ++placed;
+    if (lab_place_light(ctx, st, s2.x1 - 2, midY + 1, 8, kFaceNegZ,
+                        PropId::BareBulb, light_row("cherenkov_blue"), 0.25f) !=
+        entt::null)
         ++placed;
 }
 

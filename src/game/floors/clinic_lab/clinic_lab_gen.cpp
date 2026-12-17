@@ -36,6 +36,15 @@ inline constexpr std::uint64_t kLabLeafX = lab_rect_mask(0, 0, 0, 7);
 inline constexpr std::uint64_t kLabLeafY = lab_rect_mask(0, 7, 0, 0);
 inline constexpr std::uint64_t kLabThinX = lab_rect_mask(3, 4, 0, 7);
 inline constexpr std::uint64_t kLabThinY = lab_rect_mask(0, 7, 3, 4);
+inline constexpr std::uint64_t kLabBandW = lab_rect_mask(6, 7, 0, 7);
+inline constexpr std::uint64_t kLabBandE = lab_rect_mask(0, 1, 0, 7);
+inline constexpr std::uint64_t kLabBandS = lab_rect_mask(0, 7, 6, 7);
+inline constexpr std::uint64_t kLabBandN = lab_rect_mask(0, 7, 0, 1);
+inline constexpr std::uint64_t kLabRailW = lab_rect_mask(0, 0, 0, 7);
+inline constexpr std::uint64_t kLabRailE = lab_rect_mask(7, 7, 0, 7);
+inline constexpr std::uint64_t kLabRailS = lab_rect_mask(0, 7, 0, 0);
+inline constexpr std::uint64_t kLabRailN = lab_rect_mask(0, 7, 7, 7);
+inline constexpr std::uint64_t kLabPost2x2 = lab_rect_mask(3, 4, 3, 4);
 
 struct LabMats {
     CellType concrete;
@@ -57,6 +66,7 @@ struct LabMats {
     CellType asphalt;
     CellType rubber;
     CellType rubble_glass;
+    CellType neon_tube;
 };
 
 const LabMats& lab_mats() {
@@ -80,6 +90,7 @@ const LabMats& lab_mats() {
         material_row("asphalt"),
         material_row("rubber"),
         material_row("rubble_glass"),
+        material_row("neon_tube"),
     };
     return m;
 }
@@ -159,6 +170,21 @@ inline constexpr ClinicRect kLabS2Cands[3] = {
     {110, 110, 122, 122},
 };
 
+inline constexpr ClinicRect kLabAcidVats[4] = {
+    {61, 80, 64, 83},
+    {61, 43, 64, 46},
+    {43, 61, 46, 64},
+    {80, 61, 83, 64},
+};
+
+inline bool lab_in_acid_vat_pad(int x, int y) {
+    for (const ClinicRect& v : kLabAcidVats) {
+        if (x >= v.x0 - 1 && x <= v.x1 + 1 && y >= v.y0 - 1 && y <= v.y1 + 1)
+            return true;
+    }
+    return false;
+}
+
 }
 
 ClinicRect clinic_lab_s2(int number, std::uint32_t seed) {
@@ -219,7 +245,9 @@ void lab_stamp_base(MacroGrid& g, SubField<CellType>& sm, int number,
             const bool bloodBasin = (x >= 84 && x <= 90 && y >= 84 && y <= 90);
             const bool bloodBasinWall =
                 bloodBasin && (x == 84 || x == 90 || y == 84 || y == 90);
-            put_cell(g, sm, x, y, 0, acidBasin ? m.asphalt : m.concrete);
+            const bool acidVatPad = lab_in_acid_vat_pad(x, y);
+            put_cell(g, sm, x, y, 0,
+                     (acidBasin || acidVatPad) ? m.asphalt : m.concrete);
 
             const bool collector = lab_in_collector_zone(x, y) &&
                                    !((x % 8) == 0 && (y % 8) == 0);
@@ -252,14 +280,15 @@ void lab_stamp_base(MacroGrid& g, SubField<CellType>& sm, int number,
                     break;
                 }
             }
+            const bool acidFloor = s2AcidPad || wingAcidPad || acidVatPad;
             CellType floor0 =
                 lab_in_hall(x, y) ? m.terrazzo : m.dirty_concrete;
-            if (s2AcidPad || wingAcidPad) floor0 = m.rubber;
+            if (acidFloor) floor0 = m.rubber;
             else if (inFoyer) floor0 = foyerAxis ? m.terrazzo : m.white_tile;
 
             for (int wz = 0; wz < 7; ++wz)
                 put_bits(g, sm, x, y, 2, wz, kLabAllBits,
-                         (s2AcidPad || wingAcidPad) ? m.asphalt : m.concrete);
+                         acidFloor ? m.asphalt : m.concrete);
             put_bits(g, sm, x, y, 2, 7, kLabAllBits, floor0);
         }
     }
@@ -310,12 +339,18 @@ void lab_stamp_base(MacroGrid& g, SubField<CellType>& sm, int number,
                     }
                     if (isCorner) {
                         put_cell(g, sm, x, y, z, m.tin);
+                        if (z == 5 || z == 6)
+                            put_bits(g, sm, x, y, z, 4, kLabPost2x2,
+                                     m.neon_tube);
                         continue;
                     }
                     const std::uint64_t pane = onXWall ? kLabThinX : kLabThinY;
                     for (int wz = 0; wz < kSubDim; ++wz)
                         put_bits(g, sm, x, y, z, wz, pane,
-                                 (z == 3 && wz < 2) ? m.white_tile : m.glass);
+                                 (z == 3 && wz < 2) ? m.white_tile
+                                                    : ((z == 8 && wz == 6)
+                                                           ? m.neon_tube
+                                                           : m.glass));
                 }
             }
         }
@@ -385,6 +420,58 @@ void lab_stamp_base(MacroGrid& g, SubField<CellType>& sm, int number,
                      wz == 3 ? m.tin : m.white_tile);
             put_bits(g, sm, 70, 63 + d, 3, wz, kLabAllBits,
                      wz == 3 ? m.tin : m.white_tile);
+        }
+    }
+
+    for (const ClinicRect& v : kLabAcidVats) {
+        for (int x = v.x0 - 1; x <= v.x1 + 1; ++x) {
+            for (int wz = 0; wz <= 1; ++wz) {
+                put_bits(g, sm, x, v.y0 - 1, 3, wz, kLabRailS, m.rubber);
+                put_bits(g, sm, x, v.y1 + 1, 3, wz, kLabRailN, m.rubber);
+            }
+        }
+        for (int y = v.y0 - 1; y <= v.y1 + 1; ++y) {
+            for (int wz = 0; wz <= 1; ++wz) {
+                put_bits(g, sm, v.x0 - 1, y, 3, wz, kLabRailW, m.rubber);
+                put_bits(g, sm, v.x1 + 1, y, 3, wz, kLabRailE, m.rubber);
+            }
+        }
+        for (int y = v.y0; y <= v.y1; ++y) {
+            for (int x = v.x0; x <= v.x1; ++x) {
+                const bool corner =
+                    ((x == v.x0 || x == v.x1) && (y == v.y0 || y == v.y1));
+                const bool border =
+                    (x == v.x0 || x == v.x1 || y == v.y0 || y == v.y1);
+                if (corner) {
+                    for (int z = 3; z <= 6; ++z) {
+                        put_cell(g, sm, x, y, z, m.tin);
+                        if (z == 4 || z == 5) {
+                            for (int wz = 2; wz <= 5; ++wz)
+                                put_bits(g, sm, x, y, z, wz, kLabPost2x2,
+                                         m.neon_tube);
+                        }
+                    }
+                } else if (border) {
+                    const std::uint64_t pane =
+                        (x == v.x0) ? kLabBandW
+                                    : ((x == v.x1)
+                                           ? kLabBandE
+                                           : ((y == v.y0) ? kLabBandS
+                                                          : kLabBandN));
+                    for (int z = 3; z <= 5; ++z) {
+                        for (int wz = 0; wz < kSubDim; ++wz) {
+                            const bool hoop = (z == 3 && wz == 0) ||
+                                              (z == 5 && wz == 7);
+                            put_bits(g, sm, x, y, z, wz, pane,
+                                     hoop ? m.rubber : m.glass);
+                        }
+                    }
+                    put_cell(g, sm, x, y, 6, m.tin);
+                } else {
+                    put_bits(g, sm, x, y, 6, 0, kLabAllBits, m.glass);
+                    put_bits(g, sm, x, y, 6, 1, kLabAllBits, m.glass);
+                }
+            }
         }
     }
 }
@@ -472,7 +559,10 @@ void lab_stamp_structure(MacroGrid& g, SubField<CellType>& sm) {
                 const int py = wrap_macro(hy + dy);
                 if (lab_in_lift_shaft(px, py)) continue;
                 put_cell(g, sm, px, py, 6, m.painted_concrete);
-                put_bits(g, sm, px, py, 6, 0, kLabAllBits, m.white_tile);
+                put_bits(g, sm, px, py, 6, 0, kLabAllBits,
+                         (dx == 0 || dy == 0) && ((dx + dy) & 1) == 0
+                             ? m.neon_tube
+                             : m.white_tile);
                 put_cell(g, sm, px, py, 7, m.concrete);
             }
         }
@@ -684,7 +774,9 @@ void lab_stamp_gallery_rails(MacroGrid& g, SubField<CellType>& sm) {
         for (int z = 10; z <= 11; ++z) {
             for (int wz = 0; wz < kSubDim; ++wz)
                 put_bits(g, sm, x, 99, z, wz, lab_rect_mask(0, 7, 6, 7),
-                         mullion ? m.tin : m.glass);
+                         mullion ? m.tin
+                                 : ((z == 11 && wz == 7) ? m.neon_tube
+                                                         : m.glass));
         }
         for (int y = 94; y <= 98; ++y) {
             put_bits(g, sm, x, y, 8, 6, kLabAllBits, m.concrete);
@@ -763,6 +855,20 @@ void clinic_lab_apply_rules(World& world, int number, const FloorSpec&,
                 for (int sy = 0; sy < kSubDim; ++sy)
                     for (int sx = 0; sx < kSubDim; ++sx)
                         put_atom(world, x, y, 1, sx, sy, sz, m.blood);
+        }
+    }
+
+    for (const ClinicRect& v : kLabAcidVats) {
+        for (int y = v.y0 + 1; y <= v.y1 - 1; ++y) {
+            for (int x = v.x0 + 1; x <= v.x1 - 1; ++x) {
+                for (int z = 3; z <= 4; ++z) {
+                    const int szHi = (z == 3) ? kSubDim : 6;
+                    for (int sz = 0; sz < szHi; ++sz)
+                        for (int sy = 0; sy < kSubDim; ++sy)
+                            for (int sx = 0; sx < kSubDim; ++sx)
+                                put_atom(world, x, y, z, sx, sy, sz, m.acid);
+                }
+            }
         }
     }
 }

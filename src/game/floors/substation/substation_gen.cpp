@@ -59,6 +59,10 @@ inline constexpr std::uint64_t kSubLipW = sub_rect_mask(0, 1, 0, 7);
 inline constexpr std::uint64_t kSubLipE = sub_rect_mask(6, 7, 0, 7);
 inline constexpr std::uint64_t kSubLipS = sub_rect_mask(0, 7, 0, 1);
 inline constexpr std::uint64_t kSubLipN = sub_rect_mask(0, 7, 6, 7);
+inline constexpr std::uint64_t kSubBandW = sub_rect_mask(6, 7, 0, 7);
+inline constexpr std::uint64_t kSubBandE = sub_rect_mask(0, 1, 0, 7);
+inline constexpr std::uint64_t kSubBandS = sub_rect_mask(0, 7, 6, 7);
+inline constexpr std::uint64_t kSubBandN = sub_rect_mask(0, 7, 0, 1);
 
 inline constexpr std::uint8_t kSubStepH[32] = {
     0,  0,  1,  1,  2,  2,  3,  3,  4,  4,  5,  5,  6,  6,  7,  7,
@@ -83,6 +87,8 @@ struct SubMats {
     CellType fuel;
     CellType water;
     CellType plaster;
+    CellType acid;
+    CellType neon_tube;
 };
 
 const SubMats& sub_mats() {
@@ -104,6 +110,8 @@ const SubMats& sub_mats() {
         material_row("fuel"),
         material_row("water"),
         material_row("plaster"),
+        material_row("acid"),
+        material_row("neon_tube"),
     };
     return m;
 }
@@ -156,6 +164,12 @@ inline constexpr SubRect kSubWaterZones[4] = {
     {35, 51, 39, 53},
     {83, 43, 87, 45},
     {95, 51, 99, 53},
+};
+inline constexpr SubRect kSubAcidVats[4] = {
+    {60, 36, 63, 39},
+    {60, 57, 63, 60},
+    {89, 36, 92, 39},
+    {89, 57, 92, 60},
 };
 inline constexpr SubRect kSubSecretS2Cands[3] = {
     {96, 96, 106, 106},
@@ -225,6 +239,14 @@ inline bool sub_on_water_curb(int x, int y) {
     return false;
 }
 
+inline bool sub_in_acid_vat_pad(int x, int y) {
+    for (const SubRect& v : kSubAcidVats) {
+        if (x >= v.x0 - 1 && x <= v.x1 + 1 && y >= v.y0 - 1 && y <= v.y1 + 1)
+            return true;
+    }
+    return false;
+}
+
 inline bool sub_is_s3_hatch(int x, int y) {
     return (x == 35 && y == 48) || (x == 62 && y == 45) ||
            (x == 56 && y == 26) || (x == 56 && y == 12) ||
@@ -277,11 +299,13 @@ void sub_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm, int number,
     const SubMats& m = sub_mats();
     for (int y = 0; y < kSubDimG; ++y) {
         for (int x = 0; x < kSubDimG; ++x) {
-            put_cell(g, sm, x, y, 0, m.concrete);
+            const bool acidPad = sub_in_acid_vat_pad(x, y);
+            put_cell(g, sm, x, y, 0, acidPad ? m.asphalt : m.concrete);
 
             const bool subCavity = sub_in_s3_subfloor(x, y);
             if (!subCavity) {
-                put_cell(g, sm, x, y, 1, m.dirty_concrete);
+                put_cell(g, sm, x, y, 1,
+                         acidPad ? m.asphalt : m.dirty_concrete);
             } else {
                 if ((x == 36 && y == 48) || (x == 62 && y == 46) ||
                     (x == 56 && y == 27) || (x == 56 && y == 13) ||
@@ -324,10 +348,13 @@ void sub_stamp_base_strata(MacroGrid& g, SubField<CellType>& sm, int number,
             }
 
             for (int wz = 0; wz < 7; ++wz)
-                put_bits(g, sm, x, y, 2, wz, kSubAllBits, m.concrete);
+                put_bits(g, sm, x, y, 2, wz, kSubAllBits,
+                         acidPad ? m.asphalt : m.concrete);
 
             CellType surf = m.concrete;
-            if (sub_on_water_curb(x, y) || sub_is_rubber_walkway(x, y)) {
+            if (acidPad) {
+                surf = m.rubber;
+            } else if (sub_on_water_curb(x, y) || sub_is_rubber_walkway(x, y)) {
                 surf = m.rubber_floor;
             } else if (sub_in_ew_hall(y) || sub_in_ns_hall(x)) {
                 surf = ((x + y) & 3) == 0 ? m.dirty_concrete : m.concrete;
@@ -446,6 +473,7 @@ void sub_stamp_transformer_banks_and_cables(MacroGrid& g,
                     put_bits(g, sm, x, by, 20, wz, kSubPost2x2, m.ceramic);
                     put_bits(g, sm, x, by, 36, wz, kSubPost2x2, m.ceramic);
                 }
+                put_bits(g, sm, x, by, 19, 2, kSubPost2x2, m.neon_tube);
             }
         }
     }
@@ -549,6 +577,10 @@ void sub_stamp_hub_galleries_and_shelters(MacroGrid& g,
                 const int px = (p & 1) == 0 ? h.gallery.x0 : h.gallery.x1;
                 const int py = (p & 2) == 0 ? h.gallery.y0 : h.gallery.y1;
                 put_cell(g, sm, px, py, z, m.concrete);
+                if (z == 5 || z == 6) {
+                    put_bits(g, sm, px, py, z, 3, kSubPost4x4, m.neon_tube);
+                    put_bits(g, sm, px, py, z, 4, kSubPost4x4, m.neon_tube);
+                }
             }
         }
         for (int y = h.shelter.y0; y <= h.shelter.y1; ++y) {
@@ -768,6 +800,21 @@ void substation_apply_rules(World& world, int number, const FloorSpec&,
             }
         }
     }
+
+    const CellType acid = sub_mats().acid;
+    for (const SubRect& v : kSubAcidVats) {
+        for (int y = v.y0 + 1; y <= v.y1 - 1; ++y) {
+            for (int x = v.x0 + 1; x <= v.x1 - 1; ++x) {
+                for (int z = 3; z <= 4; ++z) {
+                    const int szHi = (z == 3) ? kSubDim : 6;
+                    for (int sz = 0; sz < szHi; ++sz)
+                        for (int sy = 0; sy < kSubDim; ++sy)
+                            for (int sx = 0; sx < kSubDim; ++sx)
+                                put_atom(world, x, y, z, sx, sy, sz, acid);
+                }
+            }
+        }
+    }
 }
 
 void sub_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
@@ -869,6 +916,68 @@ void sub_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
                     put_cell(g, sm, x, y, z,
                              z == kSubCatwalkZ1 ? m.painted_concrete
                                                 : m.concrete);
+                }
+            }
+            if (y == 30 && x >= 42 && x <= 54) {
+                put_bits(g, sm, x, y, kSubCatwalkZ1 + 2, 3, kSubRailN,
+                         m.neon_tube);
+            }
+        }
+    }
+
+    for (const SubRect& v : kSubAcidVats) {
+        for (int x = v.x0 - 1; x <= v.x1 + 1; ++x) {
+            for (int wz = 0; wz <= 1; ++wz) {
+                put_bits(g, sm, x, v.y0 - 1, 3, wz, kSubRailS, m.rubber);
+                put_bits(g, sm, x, v.y1 + 1, 3, wz, kSubRailN, m.rubber);
+            }
+        }
+        for (int y = v.y0 - 1; y <= v.y1 + 1; ++y) {
+            for (int wz = 0; wz <= 1; ++wz) {
+                put_bits(g, sm, v.x0 - 1, y, 3, wz, kSubRailW, m.rubber);
+                put_bits(g, sm, v.x1 + 1, y, 3, wz, kSubRailE, m.rubber);
+            }
+        }
+        for (int y = v.y0; y <= v.y1; ++y) {
+            for (int x = v.x0; x <= v.x1; ++x) {
+                const bool corner =
+                    ((x == v.x0 || x == v.x1) && (y == v.y0 || y == v.y1));
+                const bool border =
+                    (x == v.x0 || x == v.x1 || y == v.y0 || y == v.y1);
+                if (corner) {
+                    for (int z = 3; z <= 7; ++z) {
+                        put_cell(g, sm, x, y, z,
+                                 (z == 5) ? m.ceramic : m.tin);
+                        if (z == 4 || z == 6) {
+                            for (int wz = 2; wz <= 5; ++wz)
+                                put_bits(g, sm, x, y, z, wz, kSubPost2x2,
+                                         m.neon_tube);
+                        }
+                    }
+                    for (int z = 8; z <= 13; ++z)
+                        for (int wz = 0; wz < kSubDim; ++wz)
+                            put_bits(g, sm, x, y, z, wz, kSubPost2x2,
+                                     (z & 1) == 0 ? m.pipe_metal : m.ceramic);
+                } else if (border) {
+                    const std::uint64_t pane =
+                        (x == v.x0) ? kSubBandW
+                                    : ((x == v.x1)
+                                           ? kSubBandE
+                                           : ((y == v.y0) ? kSubBandS
+                                                          : kSubBandN));
+                    for (int z = 3; z <= 6; ++z) {
+                        for (int wz = 0; wz < kSubDim; ++wz) {
+                            const bool hoop = (z == 3 && wz == 0) ||
+                                              (z == 5 && wz == 0) ||
+                                              (z == 6 && wz == 7);
+                            put_bits(g, sm, x, y, z, wz, pane,
+                                     hoop ? m.rubber : m.glass);
+                        }
+                    }
+                    put_cell(g, sm, x, y, 7, m.tin);
+                } else {
+                    put_bits(g, sm, x, y, 7, 0, kSubAllBits, m.glass);
+                    put_bits(g, sm, x, y, 7, 1, kSubAllBits, m.glass);
                 }
             }
         }

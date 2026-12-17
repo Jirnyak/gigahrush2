@@ -793,7 +793,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     const std::uint8_t downFace = anchor_face_pack(gf.axis, -gf.upSign);
     constexpr float kHalfPi = 1.5707963267948966f;
     std::uint32_t placed = 0u;
-    std::uint32_t lightBudget = 320u;
+    std::uint32_t lightBudget = 360u;
 
     struct WallFixtureSpec {
         PropId pid;
@@ -844,7 +844,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 attach_crate(reg, ce, container_row("conduit_liquidator_drop"), ctx.number, cseed);
                 break;
             case 3u:
-                attach_crate(reg, ce, container_row("switchboard_box"), ctx.number, cseed);
+                attach_crate(reg, ce, container_row("substation_hv_locker"), ctx.number, cseed);
                 break;
             case 4u:
                 attach_crate(reg, ce, container_row("conduit_airlock_cache"), ctx.number, cseed);
@@ -853,7 +853,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 attach_crate(reg, ce, container_row("workshop_cabinet"), ctx.number, cseed);
                 break;
             case 6u:
-                attach_crate(reg, ce, container_row("technical_closet"), ctx.number, cseed);
+                attach_crate(reg, ce, container_row("reactor_core_safe"), ctx.number, cseed);
                 break;
             default:
                 attach_crate(reg, ce, container_row("contraband_stash"), ctx.number, cseed);
@@ -955,8 +955,17 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 wrap_macro(secretS2Y + 1), 2, upFace, anchor_face_pack(0, -1),
                 PropId::WoodBox, kNoInteract, kNoLight);
             s2Drop != entt::null) {
-            attach_crate(reg, s2Drop, container_row("conduit_liquidator_drop"),
+            attach_crate(reg, s2Drop, container_row("reactor_core_safe"),
                          ctx.number, salt ^ 0x52A2u);
+            ++placed;
+        }
+        if (const Entity s2Arm = bl_try_stand_prop(
+                reg, world, layer, occupied, wrap_macro(rot + tA + gap + 3),
+                wrap_macro(secretS2Y + 1), 2, upFace, anchor_face_pack(0, -1),
+                PropId::SupplyCrate, kNoInteract, kNoLight);
+            s2Arm != entt::null) {
+            attach_crate(reg, s2Arm, container_row("weapon_crate"),
+                         ctx.number, salt ^ 0x52A3u);
             ++placed;
         }
         if (const Entity te = bl_try_stand_prop(
@@ -1065,13 +1074,15 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                   cxMid, cy, boomZ, downFace,
                                   PropId::FloodLamp,
                                   (ci & 1) == 0 ? light_row("welding_floodlight")
-                                                : light_row("quartz_uv_lamp"),
+                                                : light_row("cherenkov_blue"),
                                   0.22f, 0.0f))
                 ++placed;
             if (bl_try_hang_light(reg, world, layer, occupied, lightBudget,
                                   wrap_macro(rot + tA + 1), cy, boomZ, downFace,
                                   PropId::FloodLamp,
-                                  light_row("welding_floodlight"), 0.22f, 0.0f))
+                                  (ci & 1) == 0 ? light_row("cherenkov_blue")
+                                                : light_row("welding_floodlight"),
+                                  0.22f, 0.0f))
                 ++placed;
 
             if (bl_try_stand_prop(reg, world, layer, occupied, cxMid, cy,
@@ -1090,11 +1101,11 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     PropId::SupplyCrate, kNoInteract, kNoLight);
                 ce != entt::null) {
                 if (ci == 3) {
-                    attach_crate(reg, ce, container_row("blame_relay_pod"),
+                    attach_crate(reg, ce, container_row("reactor_core_safe"),
                                  ctx.number, salt ^ 0xC301u);
                 } else if (ci == 2) {
                     attach_crate(reg, ce,
-                                 container_row("conduit_liquidator_drop"),
+                                 container_row("weapon_crate"),
                                  ctx.number, salt ^ 0xC201u);
                 } else {
                     attach_blame_crate(
@@ -1206,7 +1217,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             if (bl_try_hang_light(reg, world, layer, occupied, lightBudget, bx,
                                   by, bz, downFace, PropId::FloodLamp,
                                   (bi & 1) == 0 ? light_row("welding_floodlight")
-                                                : light_row("quartz_uv_lamp"),
+                                                : light_row("cherenkov_blue"),
                                   0.22f, 0.0f))
                 ++placed;
             const int midStep = gap / 2 + 1;

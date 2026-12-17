@@ -17,7 +17,7 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr std::uint32_t kCryoMaxLights = 240u;
+inline constexpr std::uint32_t kCryoMaxLights = 264u;
 
 inline std::uint32_t cryo_ci(int x, int y, int z) {
     return static_cast<std::uint32_t>(
@@ -76,6 +76,7 @@ enum CryoCratePreset : std::uint8_t {
     kCryoCrateDeconCase = 17,
     kCryoCrateCryoSafe = 18,
     kCryoCrateArchiveCryo = 19,
+    kCryoCrateReactorSafe = 20,
 };
 
 void cryo_attach_crate_preset(Registry& reg, Entity e, CryoCratePreset preset,
@@ -157,6 +158,10 @@ void cryo_attach_crate_preset(Registry& reg, Entity e, CryoCratePreset preset,
             (void)attach_crate(reg, e, container_row("archive_cryo_case"),
                                floorNumber, seed);
             break;
+        case kCryoCrateReactorSafe:
+            (void)attach_crate(reg, e, container_row("reactor_core_safe"),
+                               floorNumber, seed);
+            break;
         default:
             break;
     }
@@ -203,6 +208,7 @@ bool cryo_try_hang_light(CryoPlaceState& st, int supX, int supY, int supZ,
 constexpr float cryo_prop_half_h(PropId id) {
     switch (id) {
         case PropId::Terminal: return 0.690f;
+        case PropId::ElectricalShield: return 0.459f;
         case PropId::KitchenTable: return 0.400f;
         case PropId::ToiletPan: return 0.390f;
         case PropId::BedCot: return 0.453f;
@@ -547,6 +553,14 @@ void cryo_place_atrium_and_vertical(CryoPlaceState& st) {
                               223u);
     (void)cryo_try_stand_prop(st, 48, 50, 8, fNegY, PropId::WoodBox,
                               kNoInteract, kNoLight, kCryoCrateCryoSafe, 224u);
+    (void)cryo_try_stand_prop(st, 50, 46, 8, fNegX, PropId::SupplyCrate,
+                              kNoInteract, kNoLight, kCryoCrateWeaponCrate,
+                              239u);
+    (void)cryo_try_stand_prop(st, 46, 50, 8, fPosX, PropId::SupplyCrate,
+                              kNoInteract, kNoLight, kCryoCrateReactorSafe,
+                              240u);
+    (void)cryo_try_stand_prop(st, 46, 46, 8, fPosY, PropId::ElectricalShield,
+                              kNoInteract, kNoLight, kCryoCrateNone, 241u);
 
     (void)cryo_try_stand_prop(st, 31, 40, 8, fPosX, PropId::CableDrum,
                               kNoInteract, kNoLight, kCryoCrateNone, 225u);
@@ -714,11 +728,13 @@ void cryo_place_wings_and_halls(CryoPlaceState& st) {
                                   lEmerg, 0.16f);
         (void)cryo_try_hang_light(st, cx - 5, cy + 5, 8, PropId::BareBulb,
                                   lQuartz, 0.16f);
+        (void)cryo_try_hang_light(st, cx, cy, 8, PropId::FloodLamp,
+                                  light_row("cherenkov_blue"), 0.18f);
 
-        (void)cryo_try_stand_prop(st, cx, cy - 2, 2, fPosY,
+        (void)cryo_try_stand_prop(st, cx, cy - 3, 2, fPosY,
                                   PropId::HospitalGurney, kNoInteract, kNoLight,
                                   kCryoCrateNone, bs + 1u);
-        (void)cryo_try_stand_prop(st, cx, cy + 2, 2, fNegY,
+        (void)cryo_try_stand_prop(st, cx, cy + 3, 2, fNegY,
                                   PropId::HospitalGurney, kNoInteract, kNoLight,
                                   kCryoCrateNone, bs + 2u);
         (void)cryo_try_stand_prop(st, cx - 6, cy, 2, fPosX, PropId::Autoclave,
@@ -744,6 +760,15 @@ void cryo_place_wings_and_halls(CryoPlaceState& st) {
                                           : PropId::ToxicCanister,
                                   kNoInteract, kNoLight, kCryoCrateNone,
                                   bs + 11u);
+        (void)cryo_try_stand_prop(st, cx + 3, cy - 4, 2, fNegX,
+                                  PropId::AcidBarrel, kNoInteract, kNoLight,
+                                  kCryoCrateNone, bs + 12u);
+        (void)cryo_try_stand_prop(st, cx + 3, cy - 6, 2, fPosY,
+                                  PropId::SupplyCrate, kNoInteract, kNoLight,
+                                  kCryoCrateWeaponCrate, bs + 13u);
+        (void)cryo_try_stand_prop(st, cx + 3, cy + 6, 2, fNegY,
+                                  PropId::SupplyCrate, kNoInteract, kNoLight,
+                                  kCryoCrateReactorSafe, bs + 14u);
         (void)cryo_try_stand_prop(st, cx - 6, cy + 6, 2, fPosX, PropId::Bucket,
                                   kNoInteract, kNoLight, kCryoCrateNone,
                                   bs + 8u);
@@ -972,6 +997,12 @@ void cryo_place_corridors_and_secrets(CryoPlaceState& st) {
     (void)cryo_try_stand_prop(st, 103, 62, 2, fPosY, PropId::SupplyCrate,
                               kNoInteract, kNoLight, kCryoCrateArchiveCryo,
                               516u);
+    (void)cryo_try_stand_prop(st, 104, 63, 2, fNegX, PropId::SupplyCrate,
+                              kNoInteract, kNoLight, kCryoCrateReactorSafe,
+                              517u);
+    (void)cryo_try_stand_prop(st, 102, 63, 2, fPosX, PropId::SupplyCrate,
+                              kNoInteract, kNoLight, kCryoCrateWeaponCrate,
+                              518u);
 
     for (int i = 0; i < 3; ++i) {
         const CryoRect& c = kCryoS3Cabinets[i];
