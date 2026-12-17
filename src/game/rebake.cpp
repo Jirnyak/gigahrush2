@@ -488,12 +488,17 @@ void RebakeScheduler::swap_sections(std::uint8_t sections, std::uint64_t simTick
 
 bool RebakeScheduler::set_network_node_enabled(std::uint16_t nodeId,
                                                bool enabled,
-                                               std::uint64_t simTick) {
+                                               std::uint64_t simTick,
+                                               NoiseField* noise,
+                                               LayerId layer,
+                                               std::uint32_t actor) {
     if (nodeId < networkTopo_.nodes.size())
         networkTopo_.nodes[nodeId].enabled = enabled ? 1u : 0u;
     if (!network_.built()) return false;
     const auto t0 = Clock::now();
-    if (!network_set_node_enabled(network_, nodeId, enabled, simTick)) return false;
+    if (!network_set_node_enabled(network_, nodeId, enabled, simTick, noise,
+                                  layer, actor))
+        return false;
     std::fprintf(stderr, "[сеть] рубильник %u: %s, ветка %.3f мс MAIN\n",
                  static_cast<unsigned>(nodeId), enabled ? "вкл" : "выкл",
                  ms_between(t0, Clock::now()));

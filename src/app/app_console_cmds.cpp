@@ -770,16 +770,13 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
             const bool toggled = game::door_toggle_at(
                 ctx.stack.layer(ctx.activeLayer), ctx.doors, ctx.focus.portal,
                 ctx.reg, ctx.activeLayer, ctx.doorDirty, ctx.nav.network(),
-                ctx.simTick);
-            if (toggled) {
-                game::noise_publish(
-                    ctx.noiseField, ctx.activeLayer, fp.centre,
-                    game::sound_noise(game::SoundRow::Door),
-                    game::noise_actor_token(static_cast<std::uint32_t>(
-                        entt::to_integral(ctx.player))));
-            } else if (game::door_in_hermetic_zone(
-                           ctx.stack.layer(ctx.activeLayer), fp) &&
-                       game::door_closed(ctx.stack.layer(ctx.activeLayer), fp)) {
+                ctx.simTick, &ctx.noiseField,
+                game::noise_actor_token(static_cast<std::uint32_t>(
+                    entt::to_integral(ctx.player))));
+            if (!toggled &&
+                game::door_in_hermetic_zone(
+                    ctx.stack.layer(ctx.activeLayer), fp) &&
+                game::door_closed(ctx.stack.layer(ctx.activeLayer), fp)) {
                 if (ctx.deedNote && ctx.deedNoteCap > 0) {
                     std::snprintf(ctx.deedNote, ctx.deedNoteCap,
                                   "Гермодверь обесточена — проверьте щиток");
@@ -875,9 +872,12 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                     ctx.focus.kind == game::InteractKind::LiftCall) {
                     const auto* dr = ctx.reg.try_get<game::DoorRef>(aimed);
                     if (dr && dr->group < ctx.doors.list.size()) {
-                        game::door_open(ctx.stack.layer(ctx.activeLayer),
-                                        ctx.doors.list[dr->group],
-                                        ctx.doorDirty);
+                        game::door_open(
+                            ctx.stack.layer(ctx.activeLayer),
+                            ctx.doors.list[dr->group], ctx.doorDirty,
+                            ctx.activeLayer, &ctx.noiseField,
+                            game::noise_actor_token(static_cast<std::uint32_t>(
+                                entt::to_integral(ctx.player))));
                         handled = true;
                         std::fprintf(stderr,
                                      "[lift] called — door group %u opens\n",
@@ -893,6 +893,15 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                     if (ia != nullptr &&
                         game::interact_craft_station(ia->row) !=
                             game::kNoInteract) {
+                        if (game::interact_def(ia->row).kind ==
+                            game::InteractKind::Terminal) {
+                            game::noise_publish(
+                                ctx.noiseField, ctx.activeLayer, ctx.focus.pos,
+                                game::sound_noise(game::SoundRow::TerminalKey),
+                                game::noise_actor_token(
+                                    static_cast<std::uint32_t>(
+                                        entt::to_integral(ctx.player))));
+                        }
                         ctx.shell.window = UiWindow::Craft;
                         sync_mouse_capture(ctx.input, ctx.window, false);
                         handled = true;
@@ -903,6 +912,11 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                     ctx.tellerEntity = aimed;
                     ctx.shell.window = UiWindow::Teller;
                     sync_mouse_capture(ctx.input, ctx.window, false);
+                    game::noise_publish(
+                        ctx.noiseField, ctx.activeLayer, ctx.focus.pos,
+                        game::sound_noise(game::SoundRow::TerminalKey),
+                        game::noise_actor_token(static_cast<std::uint32_t>(
+                            entt::to_integral(ctx.player))));
                     handled = true;
                 }
                 if (!handled && aimedEnt &&
@@ -912,6 +926,11 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                                        ctx.shell.playing() &&
                                            ctx.shell.window == UiWindow::None &&
                                            !ctx.showConsole);
+                    game::noise_publish(
+                        ctx.noiseField, ctx.activeLayer, ctx.focus.pos,
+                        game::sound_noise(game::SoundRow::TerminalKey),
+                        game::noise_actor_token(static_cast<std::uint32_t>(
+                            entt::to_integral(ctx.player))));
                     handled = true;
                 }
                 if (!handled && aimedEnt &&
@@ -960,8 +979,12 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                     if (swId != game::kNoNetworkNode &&
                         swId < nf->nodes.size()) {
                         const bool wasEnabled = nf->nodes[swId].enabled != 0u;
-                        if (ctx.nav.set_network_node_enabled(swId, !wasEnabled,
-                                                             ctx.simTick)) {
+                        if (ctx.nav.set_network_node_enabled(
+                                swId, !wasEnabled, ctx.simTick, &ctx.noiseField,
+                                ctx.activeLayer,
+                                game::noise_actor_token(
+                                    static_cast<std::uint32_t>(
+                                        entt::to_integral(ctx.player))))) {
                             handled = true;
                             if (ctx.deedNote && ctx.deedNoteCap > 0) {
                                 std::snprintf(
@@ -974,9 +997,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                                                    ctx.lightBridge.lampTable,
                                                    ctx.nav.network(),
                                                    ctx.simTick);
-                            game::noise_publish(
-                                ctx.noiseField, ctx.activeLayer, ppos,
-                                game::sound_noise(game::SoundRow::Door), 0);
                         }
                     }
                 }
@@ -1102,6 +1122,11 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
         if (nrC != nullptr && ctx.pool.valid(nrC->id)) {
             const game::InteractId bench =
                 craft_station_under_aim(ctx.reg, ctx.focus);
+            const vec3 craftPos = ctx.reg.get<Transform>(ctx.player).pos;
+            game::NoiseField* craftNoise =
+                ctx.activeLayer != kInvalidLayer ? &ctx.noiseField : nullptr;
+            const std::uint32_t craftActor = game::noise_actor_token(
+                static_cast<std::uint32_t>(entt::to_integral(ctx.player)));
             game::Inventory& cinv = ctx.pool.inventory(nrC->id);
             if (creq.kind == CraftUiRequest::Kind::Craft) {
                 const game::ItemId id = game::item_of_row(creq.recipeId);
@@ -1110,15 +1135,19 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                     const char* stName = bench == game::kNoInteract
                                              ? "Голыми руками"
                                              : game::interact_def(bench).prompt;
+                    bool sounded = false;
                     for (std::uint8_t q = 0; q < creq.count; ++q) {
-                        const game::CraftResult res =
-                            game::craft_item(ctx.crafting, cinv, id, bench);
+                        const game::CraftResult res = game::craft_item(
+                            ctx.crafting, cinv, id, bench,
+                            sounded ? nullptr : craftNoise, ctx.activeLayer,
+                            craftPos, craftActor);
                         std::fprintf(
                             stderr,
                             "[крафт] сборка %s у «%s»: %s, списано %u\n",
                             itemName, stName, game::craft_fail_text(res.fail),
                             res.spent);
                         if (res.fail == game::CraftFail::None) {
+                            sounded = true;
                             ++ctx.crafted;
                             game::sync_armour(ctx.reg, ctx.pool, ctx.player);
                         } else {
@@ -1135,7 +1164,8 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                 if (!isEquipped && game::item_valid(scrapItem)) {
                     const game::DisassembleResult dres = game::craft_disassemble(
                         ctx.crafting, cinv, static_cast<int>(creq.slot), bench,
-                        static_cast<std::uint32_t>(ctx.simTick));
+                        static_cast<std::uint32_t>(ctx.simTick), craftNoise,
+                        ctx.activeLayer, craftPos, craftActor);
                     char axes[160] = "";
                     std::size_t at = 0;
                     for (std::size_t i = 0; i < game::kCraftMaterials; ++i) {
@@ -1244,8 +1274,13 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
         if (nrR != nullptr && ctx.pool.valid(nrR->id) &&
             rslot < game::kInvSlots) {
             game::Inventory& pinv = ctx.pool.inventory(nrR->id);
-            const game::RepairResult rr =
-                game::craft_repair_item(ctx.crafting, pinv, rslot, rstation);
+            const vec3 repPos = ctx.reg.get<Transform>(ctx.player).pos;
+            const game::RepairResult rr = game::craft_repair_item(
+                ctx.crafting, pinv, rslot, rstation,
+                ctx.activeLayer != kInvalidLayer ? &ctx.noiseField : nullptr,
+                ctx.activeLayer, repPos,
+                game::noise_actor_token(static_cast<std::uint32_t>(
+                    entt::to_integral(ctx.player))));
             char line[128];
             if (rr.ok) {
                 std::snprintf(line, sizeof line,

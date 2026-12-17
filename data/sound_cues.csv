@@ -20,3 +20,20 @@ shoot,nosin_rifle,bolt,start,700,и вперёд — патрон дослан
 reload,nosin_rifle,bolt,start,100,болтовая: затвор открыт под обойму
 reload,nosin_rifle,mag_in,end,350,патроны вдавлены из обоймы
 reload,nosin_rifle,bolt,end,0,затвор закрыт — тик контакта окна
+meal,,eat,start,0,жевание еды при начале трапезы (любой паёк или место)
+sip,,drink,start,0,глотки воды при начале питья (фляга или раковина)
+heal,,med_bandage,start,0,перевязка и наложение бинта при начале лечения
+shoot,chizh3_shotgun,pump_rack,start,220,передёргивание помпового цевья ЧИЖ-3 после выстрела
+shoot,chizh3_shotgun,casing,start,340,звон гильзы 12/70 о пол после отвода цевья
+reload,chizh3_shotgun,mag_in,start,350,досылание патронов в трубчатый магазин помпы
+reload,chizh3_shotgun,pump_rack,end,0,передёргивание цевья по завершении перезарядки помпы
+shoot,ak47,casing,end,0,звон стреляной гильзы 7.62×39 о пол
+shoot,eralashnikov_auto,casing,end,0,звон стреляной гильзы 7.62×39 о пол
+shoot,tanev_svt40,casing,end,0,звон стреляной гильзы 7.62×54R о пол
+shoot,moskvin_rifle,casing,end,0,звон стреляной гильзы 7.62×54R о пол
+shoot,nosin_rifle,casing,start,600,выброс гильзы 7.62×54R при отходе затвора
+shoot,rb91_auto_shotgun,casing,end,0,звон стреляной гильзы 12/70 о пол
+shoot,makarov,shot,start,0,выстрел ПМ 9×18
+shoot,makarov,casing,end,0,звон стреляной гильзы 9×18 о бетон
+shoot,tt_pistol,shot,start,0,выстрел ТТ-33 7.62×25
+shoot,tt_pistol,casing,end,0,звон стреляной гильзы 7.62×25 о бетон

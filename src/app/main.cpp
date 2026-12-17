@@ -2096,11 +2096,13 @@ int main(int argc, char** argv) {
                 const auto profCombatT0 = prof_now();
                 const game::StainSink woundStain{&stack.layer(activeLayer), &stainDirty};
                 game::SwingLog swingLog;
-                game::swing_step(reg, pool, &bus, activeLayer, simTick,
-                                 &stack.layer(activeLayer).grid(), &combatCarves,
-                                 &particleBursts,
-                                 &stack.layer(activeLayer).gravity(), &boiWindow,
-                                 &woundStain, &swingLog, &noiseField);
+                game::swing_step(
+                    reg, pool, &bus, activeLayer, simTick,
+                    &stack.layer(activeLayer).grid(), &combatCarves,
+                    &particleBursts, &stack.layer(activeLayer).gravity(),
+                    &boiWindow, &woundStain, &swingLog, &noiseField,
+                    stack.layer(activeLayer).subfields().find<CellType>(
+                        kSubMaterialName));
                 for (std::uint32_t si = 0; si < swingLog.count; ++si) {
                     const game::SwingRecord& sr = swingLog.rec[si];
                     if (sr.self != player) continue;

@@ -10,6 +10,8 @@
 
 namespace giga::game {
 
+struct NoiseField;
+
 struct SessionStart {
     Entity session = entt::null;
     std::uint8_t said = kProgramNoSaid;
@@ -43,10 +45,11 @@ SessionStart session_start(Registry& reg, NpcPool& pool, ProgramId program,
                            const Entity* bodies, std::uint8_t n, std::uint32_t seed);
 
 SessionActResult session_act(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat,
-                             std::uint8_t move, std::uint64_t nowTick = 0);
+                             std::uint8_t move, std::uint64_t nowTick = 0,
+                             NoiseField* noise = nullptr);
 
 std::uint8_t session_move(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat,
-                          std::uint8_t move);
+                          std::uint8_t move, NoiseField* noise = nullptr);
 
 std::uint8_t session_ai_pick(const Registry& reg, const NpcPool& pool, Entity session,
                              std::uint8_t seat);

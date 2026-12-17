@@ -31,6 +31,8 @@
 namespace giga {
 struct CarveScratch;  // world/destruct.h — слив предложения карва
 struct CarveResult;
+template <typename T>
+class SubField;
 } // namespace giga
 
 namespace giga::game {
@@ -347,7 +349,8 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                          BoiTally* boi = nullptr,
                          const StainSink* stain = nullptr,
                          SwingLog* log = nullptr,
-                         NoiseField* noise = nullptr);
+                         NoiseField* noise = nullptr,
+                         const SubField<CellType>* subMat = nullptr);
 
 // Current/maximum HP of an entity, wherever its HP lives. Returns false if it
 // holds none. For HUD and tests.
@@ -357,6 +360,7 @@ bool entity_health(const Registry& reg, const NpcPool& pool, Entity e,
 struct MatterExposure {
     float debt = 0.0f;      // HP после брони, ещё не нанесённые
     float elapsed = 0.25f;
+    float coughCd = 0.0f;
 };
 
 std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,

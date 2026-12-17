@@ -12,7 +12,7 @@
 
 namespace giga::game {
 
-inline constexpr std::size_t kSoundCueCount = 21u;
+inline constexpr std::size_t kSoundCueCount = 38u;
 
 enum class CueFrom : std::uint8_t { Start, End };
 
@@ -23,10 +23,10 @@ struct SoundCue {
     CueFrom from;
 };
 
-inline constexpr std::size_t kSoundCueActions = 2u;
+inline constexpr std::size_t kSoundCueActions = 18u;
 static_assert(kSoundCueActions <= kActionCount, "sound_cue_table.h is stale against actions.csv");
 
-inline constexpr std::array<std::uint16_t, kSoundCueActions + 1> kSoundCueBegin = {0u, 15u, 21u};
+inline constexpr std::array<std::uint16_t, kSoundCueActions + 1> kSoundCueBegin = {0u, 27u, 35u, 35u, 35u, 35u, 35u, 35u, 36u, 37u, 37u, 37u, 37u, 37u, 37u, 37u, 37u, 37u, 38u};
 
 inline constexpr std::array<SoundCue, kSoundCueCount> kSoundCues = {{
     // shoot *: выстрел — первый тик окна спуска; ствол без своих строк звучит ПМ
@@ -59,6 +59,30 @@ inline constexpr std::array<SoundCue, kSoundCueCount> kSoundCues = {{
     {253u, 450u, SoundRow::Bolt, CueFrom::Start},
     // shoot nosin_rifle: и вперёд — патрон дослан
     {253u, 700u, SoundRow::Bolt, CueFrom::Start},
+    // shoot chizh3_shotgun: передёргивание помпового цевья ЧИЖ-3 после выстрела
+    {87u, 220u, SoundRow::PumpRack, CueFrom::Start},
+    // shoot chizh3_shotgun: звон гильзы 12/70 о пол после отвода цевья
+    {87u, 340u, SoundRow::Casing, CueFrom::Start},
+    // shoot ak47: звон стреляной гильзы 7.62×39 о пол
+    {4u, 0u, SoundRow::Casing, CueFrom::End},
+    // shoot eralashnikov_auto: звон стреляной гильзы 7.62×39 о пол
+    {130u, 0u, SoundRow::Casing, CueFrom::End},
+    // shoot tanev_svt40: звон стреляной гильзы 7.62×54R о пол
+    {402u, 0u, SoundRow::Casing, CueFrom::End},
+    // shoot moskvin_rifle: звон стреляной гильзы 7.62×54R о пол
+    {240u, 0u, SoundRow::Casing, CueFrom::End},
+    // shoot nosin_rifle: выброс гильзы 7.62×54R при отходе затвора
+    {253u, 600u, SoundRow::Casing, CueFrom::Start},
+    // shoot rb91_auto_shotgun: звон стреляной гильзы 12/70 о пол
+    {325u, 0u, SoundRow::Casing, CueFrom::End},
+    // shoot makarov: выстрел ПМ 9×18
+    {226u, 0u, SoundRow::Shot, CueFrom::Start},
+    // shoot makarov: звон стреляной гильзы 9×18 о бетон
+    {226u, 0u, SoundRow::Casing, CueFrom::End},
+    // shoot tt_pistol: выстрел ТТ-33 7.62×25
+    {412u, 0u, SoundRow::Shot, CueFrom::Start},
+    // shoot tt_pistol: звон стреляной гильзы 7.62×25 о бетон
+    {412u, 0u, SoundRow::Casing, CueFrom::End},
     // reload *: любой ствол без своих строк: магазин вынут
     {0u, 150u, SoundRow::MagOut, CueFrom::Start},
     // reload *: магазин вставлен — до контакта, который его набивает
@@ -71,6 +95,16 @@ inline constexpr std::array<SoundCue, kSoundCueCount> kSoundCues = {{
     {253u, 350u, SoundRow::MagIn, CueFrom::End},
     // reload nosin_rifle: затвор закрыт — тик контакта окна
     {253u, 0u, SoundRow::Bolt, CueFrom::End},
+    // reload chizh3_shotgun: досылание патронов в трубчатый магазин помпы
+    {87u, 350u, SoundRow::MagIn, CueFrom::Start},
+    // reload chizh3_shotgun: передёргивание цевья по завершении перезарядки помпы
+    {87u, 0u, SoundRow::PumpRack, CueFrom::End},
+    // meal *: жевание еды при начале трапезы (любой паёк или место)
+    {0u, 0u, SoundRow::Eat, CueFrom::Start},
+    // sip *: глотки воды при начале питья (фляга или раковина)
+    {0u, 0u, SoundRow::Drink, CueFrom::Start},
+    // heal *: перевязка и наложение бинта при начале лечения
+    {0u, 0u, SoundRow::MedBandage, CueFrom::Start},
 }};
 
 } // namespace giga::game

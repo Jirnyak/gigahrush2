@@ -6,9 +6,11 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/fast_travel.h"
+#include "game/noise.h"
 #include "game/prop_system.h"
 #include "world/anchor.h"
 #include "world/destruct.h"
+#include "world/material_props.h"
 #include "world/medium.h"
 #include "world/stain.h"
 #include "world/subfield.h"
@@ -314,9 +316,10 @@ namespace {
 
 // Закрыть: материя полотна в каждый СВОБОДНЫЙ субвоксель ФОРМЫ (allow) —
 // чужая материя (косяки, вода) не трогается, полотно обтекает её честно.
-void stamp_group(World& w, const MaskGroup& g,
+bool stamp_group(World& w, const MaskGroup& g,
                  std::vector<std::uint32_t>& dirty) {
     const bool hermetic = door_has_hermetic_trait(g);
+    bool anyWrote = false;
     for (const MaskCell& mc : g.cells) {
         if (mc.ci >= kMacroCells) continue;
         int cx = 0, cy = 0, cz = 0;
@@ -333,16 +336,19 @@ void stamp_group(World& w, const MaskGroup& g,
             wrote = true;
         }
         if (wrote) {
+            anyWrote = true;
             if (w.grid().types()[mc.ci] == kCellAir)
                 w.grid().set_cell(cx, cy, cz, g.mat);
             medium_recount(w, mc.ci, pg);
             dirty.push_back(mc.ci);
         }
     }
+    return anyWrote;
 }
 
-void clear_group(World& w, const MaskGroup& g,
+bool clear_group(World& w, const MaskGroup& g,
                  std::vector<std::uint32_t>& dirty) {
+    bool anyWrote = false;
     const SubField<CellType>* f =
         w.subfields().find<CellType>(kSubMaterialName);
     SubField<StainRGB>* stains =
@@ -370,6 +376,7 @@ void clear_group(World& w, const MaskGroup& g,
             wrote = true;
         }
         if (wrote) {
+            anyWrote = true;
             if (sp && sp[0] == StainRGB{}) {
                 if (stains->collapse_if_uniform(mc.ci, nullptr) &&
                     stains->pages_in_use() == 0u) {
@@ -382,6 +389,23 @@ void clear_group(World& w, const MaskGroup& g,
             dirty.push_back(mc.ci);
         }
     }
+    return anyWrote;
+}
+
+void door_publish_sound(const World& w, const MaskGroup& g, bool closing,
+                        LayerId layer, NoiseField* noise,
+                        std::uint32_t actor) {
+    if (noise == nullptr) return;
+    const bool hermetic = door_in_hermetic_zone(w, g) ||
+                          (g.mat < kMatCount && kMatHardness[g.mat] == 65535u);
+    const bool heavyMetal =
+        g.mat < kMatCount && kMatDensity[g.mat] >= 2500.0f;
+    SoundRow row = SoundRow::Door;
+    if (hermetic)
+        row = closing ? SoundRow::HermeticSlam : SoundRow::SteelDoorCreak;
+    else if (heavyMetal && !closing)
+        row = SoundRow::SteelDoorCreak;
+    noise_publish(*noise, layer, g.centre, sound_noise(row), actor);
 }
 
 } // namespace
@@ -447,17 +471,20 @@ bool door_powered(const World& w, const NetworkField* network, const MaskGroup& 
 bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
                     const Registry& reg, LayerId layer,
                     std::vector<std::uint32_t>& dirty,
-                    const NetworkField* network, std::uint64_t simTick) {
+                    const NetworkField* network, std::uint64_t simTick,
+                    NoiseField* noise, std::uint32_t actor) {
     if (id >= doors.list.size()) return false;
     const MaskGroup& g = doors.list[id];
     if (g.mechanism) return false;
     if (!door_powered(w, network, g, simTick)) return false;
     if (door_closed(w, g)) {
-        clear_group(w, g, dirty);
+        if (clear_group(w, g, dirty))
+            door_publish_sound(w, g, false, layer, noise, actor);
         return true;
     }
     if (body_in_portal(g, reg, layer)) return false; // не замуровываем
-    stamp_group(w, g, dirty);
+    if (stamp_group(w, g, dirty))
+        door_publish_sound(w, g, true, layer, noise, actor);
     return true;
 }
 
@@ -465,23 +492,29 @@ std::uint32_t door_toggle_near(World& w, Doors& doors, const Registry& reg,
                                LayerId layer, const vec3& pos,
                                std::vector<std::uint32_t>& dirty,
                                const NetworkField* network,
-                               std::uint64_t simTick) {
+                               std::uint64_t simTick,
+                               NoiseField* noise, std::uint32_t actor) {
     const std::uint32_t id = door_query_near(doors, pos);
-    return door_toggle_at(w, doors, id, reg, layer, dirty, network, simTick)
+    return door_toggle_at(w, doors, id, reg, layer, dirty, network, simTick,
+                          noise, actor)
                ? id
                : kNoPortal;
 }
 
 bool door_close(World& w, const MaskGroup& g, const Registry& reg,
-                LayerId layer, std::vector<std::uint32_t>& dirty) {
+                LayerId layer, std::vector<std::uint32_t>& dirty,
+                NoiseField* noise, std::uint32_t actor) {
     if (body_in_portal(g, reg, layer)) return false;
-    stamp_group(w, g, dirty);
+    if (stamp_group(w, g, dirty))
+        door_publish_sound(w, g, true, layer, noise, actor);
     return true;
 }
 
 void door_open(World& w, const MaskGroup& g,
-               std::vector<std::uint32_t>& dirty) {
-    clear_group(w, g, dirty);
+               std::vector<std::uint32_t>& dirty,
+               LayerId layer, NoiseField* noise, std::uint32_t actor) {
+    if (clear_group(w, g, dirty))
+        door_publish_sound(w, g, false, layer, noise, actor);
 }
 
 void dress_lift_portals(Registry& reg, World& w, const Doors& doors,

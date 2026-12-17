@@ -18,6 +18,8 @@ class World;
 
 namespace giga::game {
 
+struct NoiseField;
+
 inline constexpr std::uint32_t kNoPortal = 0xFFFFFFFFu;
 inline constexpr int kDoorBinShift = 2; // 4 клетки = 8 м (> дальности открытия)
 inline constexpr int kDoorBinDim = kMacroDim >> kDoorBinShift;
@@ -58,19 +60,26 @@ bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
                     const Registry& reg, LayerId layer,
                     std::vector<std::uint32_t>& dirty,
                     const NetworkField* network = nullptr,
-                    std::uint64_t simTick = 0u);
+                    std::uint64_t simTick = 0u,
+                    NoiseField* noise = nullptr,
+                    std::uint32_t actor = 0u);
 std::uint32_t door_toggle_near(World& w, Doors& doors, const Registry& reg,
                                LayerId layer, const vec3& pos,
                                std::vector<std::uint32_t>& dirty,
                                const NetworkField* network = nullptr,
-                               std::uint64_t simTick = 0u);
+                               std::uint64_t simTick = 0u,
+                               NoiseField* noise = nullptr,
+                               std::uint32_t actor = 0u);
 
 // Механизм-API (лифт): прямое закрытие/открытие группы.
 // door_close отказывает (false), если в проёме тело.
 bool door_close(World& w, const MaskGroup& g, const Registry& reg,
-                LayerId layer, std::vector<std::uint32_t>& dirty);
+                LayerId layer, std::vector<std::uint32_t>& dirty,
+                NoiseField* noise = nullptr, std::uint32_t actor = 0u);
 void door_open(World& w, const MaskGroup& g,
-               std::vector<std::uint32_t>& dirty);
+               std::vector<std::uint32_t>& dirty,
+               LayerId layer = 0u, NoiseField* noise = nullptr,
+               std::uint32_t actor = 0u);
 
 void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                         const LiftEntrances& lifts, LayerId layer,
