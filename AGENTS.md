@@ -4,8 +4,12 @@
 > Every agent (and spawned subagent) working on GigaHrush 2 MUST read the following canonical documents before initiating non-trivial architectural, gameplay, or code modifications:
 > 0. [BASIS.md](BASIS.md) — **ЧЕРТЁЖ ЯДРА: читается первым после кода** (владелец 2026-12-17:
 >    «это первое, что все видят после самого кода и структуры ядра … архитектура, блюпринт,
->    самый широкий, покрывающий всё»). 32 системы базиса, их форма и границы; где чертёж
+>    самый широкий, покрывающий всё»). 34 системы базиса, их форма и границы; где чертёж
 >    расходится с другим документом — прав чертёж, где с кодом — это долг кода.
+>    Рядом с ним [GAME.md](GAME.md) — игра к выпуску: постулаты мира, тон и путь игрока
+>    (владелец 2026-12-17: «пафос … как Вархаммер, то есть без сатиры и кривляний … внутри
+>    себя он серьёзен в своём гигабезумии»). Его читает каждый, кто пишет строку с колонкой
+>    `ru`: текст игрока пишется изнутри мира всерьёз.
 > 1. [AGENTS.md](AGENTS.md) (Operational mandates, DOD/ECS rules, no-exceptions invariant)
 > 2. [README.md](README.md) (Graf Irnyak / Klaus Schwab Architectural Manifesto & World Invariants)
 > 3. [jirnyak.md](jirnyak.md) (Purge Mandate & Data-Driven Content Boundaries)
