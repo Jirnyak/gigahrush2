@@ -124,17 +124,6 @@ inline SubMask cryo_wall_section(int axis) {
     return m;
 }
 
-inline bool cryo_in_lift_shaft(int x, int y) {
-    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
-        std::uint8_t hx8 = 0u, hy8 = 0u;
-        fast_hub_cell(hub, hx8, hy8);
-        const int dx = cryo_abs(wrap_delta(static_cast<int>(hx8), x, kCryoDim));
-        const int dy = cryo_abs(wrap_delta(static_cast<int>(hy8), y, kCryoDim));
-        if (dx <= kFastShaftR && dy <= kFastShaftR) return true;
-    }
-    return false;
-}
-
 inline bool cryo_in_lift_vestibule(int x, int y, int z) {
     if (!((z >= 3 && z <= 7) || (z >= 9 && z <= 13))) return false;
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {

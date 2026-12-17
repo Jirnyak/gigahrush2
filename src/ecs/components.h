@@ -80,9 +80,9 @@ struct Controller {
     vec3 wishDir{0, 0, 0};
     bool fly = false;
     bool run = false;
-    bool crouch = false;
     float yaw = 0.0f;    // radians, around the gravity frame's up
     float pitch = 0.0f;  // radians, clamped to +/- ~89 deg
+    bool crouch = false;
 };
 
 struct SelfIntegrating {};

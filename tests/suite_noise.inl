@@ -1410,6 +1410,7 @@ static void test_noise_decoy_throw_distracts() {
     CHECK(decoyHeard && decoyRow == SoundRow::CanClatter && decoyDb > kHearingFloorDb &&
           reg.valid(can) && !reg.all_of<ChargeArmed>(can));
 
+    reg.get<Look>(player).dir = vec3{-1.0f, 0.0f, 0.0f};
     ZoneNav zn;
     zone_fixture::arm_zones_one(zn);
     FactionRelations rel = kBaseFactionMatrix;

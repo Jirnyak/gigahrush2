@@ -76,6 +76,7 @@ std::uint8_t silhouette_for_sex(std::uint8_t sexCode) {
                       : sexCode == SexFemale ? 'f'
                                              : '\0';
     for (std::uint8_t s = 0; s < kSilhouetteCount; ++s) {
+        if (kSilhouettes[s].planForm != FormId::Humanoid) continue;
         const char who = kSilhouettes[s].wearerSex;
         if (who == '\0' || who == want) return s;
     }

@@ -14,7 +14,8 @@ int main() {
 
     // Fill to the active target with a realistic age spread so both mortality and
     // births fire every tick; vary floor/faction so the columns aren't uniform.
-    const std::uint32_t target = kNpcActiveTarget;
+    constexpr std::uint32_t target = 950000u;
+    static_assert(target < kNpcPoolSize);
     for (std::uint32_t i = 0; i < target; ++i) {
         NpcId id = pool.spawn();
         if (id == kInvalidNpc) break;

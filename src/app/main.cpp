@@ -1842,6 +1842,7 @@ int main(int argc, char** argv) {
                         samosborDamage = static_cast<std::int16_t>(
                             samosborDamage + sctx.observedDmg);
                     }
+                }
                 if (reg.valid(player)) {
                     if (auto* ctl_ = reg.try_get<Controller>(player)) {
                         const float sm =

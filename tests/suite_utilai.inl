@@ -143,7 +143,7 @@ static void test_utilai_all() {
         score_verbs(p, fresh, a);
         score_verbs(p, fresh, b);
         // Purity: same inputs, same output, bit for bit. No stored RNG, no clock.
-        for (int i = 0; i < kVerbCount; ++i) CHECK(a[i] == b[i]);
+        for (std::size_t i = 0; i < kVerbCount; ++i) CHECK(a[i] == b[i]);
 
         // Every score is inside the band the reference clamps to.
         for (std::size_t d = 0; d < kDecisionVerbCount; ++d) {
@@ -177,7 +177,7 @@ static void test_utilai_all() {
 
     {
         float s[kVerbCount];
-        for (int i = 0; i < kVerbCount; ++i) s[i] = 0.0f;
+        for (std::size_t i = 0; i < kVerbCount; ++i) s[i] = 0.0f;
 
         // No valid incumbent -> raw argmax.
         s[kVerbWork] = 30.0f;
@@ -190,7 +190,7 @@ static void test_utilai_all() {
         s[kVerbSocial] = 30.0f + kSwitchMargin + 0.5f;
         CHECK(select_verb(s, kVerbWork) == kVerbSocial);
 
-        for (int i = 0; i < kVerbCount; ++i) s[i] = 0.0f;
+        for (std::size_t i = 0; i < kVerbCount; ++i) s[i] = 0.0f;
         s[kVerbWork] = 55.0f;
         s[kVerbFlee] = 57.0f;                       // выше, но внутри порога
         CHECK(s[kVerbFlee] > s[kVerbWork]);
@@ -200,7 +200,7 @@ static void test_utilai_all() {
         // же ответ даёт мирное «общаться» с тем же счётом.
         s[kVerbFlee] = 55.0f + kSwitchMargin + 0.5f;
         CHECK(select_verb(s, kVerbWork) == kVerbFlee);
-        for (int i = 0; i < kVerbCount; ++i) s[i] = 0.0f;
+        for (std::size_t i = 0; i < kVerbCount; ++i) s[i] = 0.0f;
         s[kVerbWork] = 55.0f;
         s[kVerbSocial] = 55.0f + kSwitchMargin + 0.5f;
         CHECK(select_verb(s, kVerbSocial) == kVerbSocial);
@@ -226,7 +226,7 @@ static void test_utilai_all() {
         }
 
         // Ties favour the lower index, which is why the enum order is frozen.
-        for (int i = 0; i < kVerbCount; ++i) s[i] = 42.0f;
+        for (std::size_t i = 0; i < kVerbCount; ++i) s[i] = 42.0f;
         CHECK(select_verb_raw(s) == 0);
 
         // The stickiness curve's stated band.

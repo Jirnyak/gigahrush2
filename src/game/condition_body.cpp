@@ -156,6 +156,7 @@ bool body_answer(const BodyView& v, const CondAtom& a, Entity who, ItemId ctxIte
         case CondAtomKind::BodyRungEnd:
         case CondAtomKind::Relation:
         case CondAtomKind::Deed:
+        case CondAtomKind::ChronicleFloor:
         case CondAtomKind::Count:
             break;
     }

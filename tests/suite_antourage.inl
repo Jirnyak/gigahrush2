@@ -335,7 +335,11 @@ static void test_antourage_detached_pipe_falls_and_lands() {
         bake_antourage(wp, 0, 1337u, bp);
         const AntourageInstance* pipe = nullptr;
         for (const AntourageInstance& it : bp.instances)
-            if (it.shape != kShapeBox) { pipe = &it; break; }
+            if (it.shape != kShapeBox &&
+                (it.scale.x > 1.5f || it.scale.y > 1.5f || it.scale.z > 1.5f)) {
+                pipe = &it;
+                break;
+            }
         CHECK(pipe != nullptr);
         const AntourageInstance target = *pipe;
         CHECK(antourage_alive(wp, target));
