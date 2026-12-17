@@ -88,8 +88,10 @@ KNOWN_CONSOLE_VERBS = frozenset({
     "bloknet",
 })
 
-# Verified floor numbers claimed in data/floors.csv
-VALID_FLOORS = frozenset({4, 5, 6})
+# Verified floor numbers claimed in data/floors.csv (all 20 playable floors)
+VALID_FLOORS = frozenset({
+    -2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20
+})
 
 # Default warning thresholds for automated visual regression triage
 WARN_BLACK_PCT = 65.0
@@ -270,7 +272,302 @@ SHOWCASE_MATRIX: Tuple[ShowcaseShot, ...] = (
     ),
 )
 
-SHOT_BY_ID: Dict[str, ShowcaseShot] = {s.shot_id: s for s in SHOWCASE_MATRIX}
+ALL20_HERO_MATRIX: Tuple[ShowcaseShot, ...] = (
+    ShowcaseShot(
+        shot_id="hero_f-2_reactor",
+        floor=-2,
+        floor_name="reactor",
+        title="Floor -2 (Reactor) — BShU Upper Control Ring Over Cherenkov Core",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 34 48 14; look 0.00 -0.18; wait 30; pos",
+        inspect_focus=(
+            "Upper BShU observation ring (z=14) looking east through glazed control portal into "
+            "Cherenkov-lit reactor core (48,48): glowing coolant moat, cooling conduits, upper "
+            "flank cover, and cold-vs-emergency light contrast."
+        ),
+    ),
+    ShowcaseShot(
+        shot_id="hero_f-1_metro",
+        floor=-1,
+        floor_name="metro",
+        title="Floor -1 (Metro) — Station Platform, Abandoned Train Cars & Tunnel Red",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 14 22 3; look 0.28 -0.04; wait 30; pos",
+        inspect_focus=(
+            "Marble south platform (x=14, y=22, z=3) looking ENE across tracks and abandoned "
+            "metro cars toward opposite platform and red-lit tunnel mouth: clear depth >24m, "
+            "warm sodium/DRL platform vs red emergency tunnel contrast."
+        ),
+    ),
+    ShowcaseShot(
+        shot_id="hero_f1_conduit",
+        floor=1,
+        floor_name="conduit",
+        title="Floor 1 (Conduit) — Mid-Tier Catwalk & Glazed Methane Aquarium",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 26 24 13; look -0.35 -0.10; wait 30; pos",
+        inspect_focus=(
+            "Elevated steel catwalk (z=13, y=24) overlooking glazed gas aquarium (28..42, 10..22): "
+            "layered pipes, industrial rails, caisson depth >22m, and glowing gas pockets behind glass."
+        ),
+    ),
+    ShowcaseShot(
+        shot_id="hero_f2_depot",
+        floor=2,
+        floor_name="depot",
+        title="Floor 2 (Depot) — Overhead Crane Gantry Over Brick Track Nave",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 28 48 20; look 0.04 -0.22; wait 30; pos",
+        inspect_focus=(
+            "High crown gantry (z=20, y=48) sweeping east down the vaulted brick repair nave: "
+            "receding inspection pits, water/fuel shimmer below, crane rails, sodium vs DRL depth."
+        ),
+    ),
+    ShowcaseShot(
+        shot_id="hero_f3_collector",
+        floor=3,
+        floor_name="collector",
+        title="Floor 3 (Collector) — Elevated Canal Catwalk Into Flooded Rotunda",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 36 44 13; look 0.30 -0.18; wait 30; pos",
+        inspect_focus=(
+            "Upper steel catwalk (z=13, y=44) looking ENE into the flooded vaulted rotunda (48,48): "
+            "diagonal rotunda bridges, submerged drainage canals, pipe arches, warm/cold light split."
+        ),
+    ),
+    ShowcaseShot(
+        shot_id="hero_f4_padic",
+        floor=4,
+        floor_name="padic",
+        title="Floor 4 (Padic) — Multi-Storey Stairwell & Lit Residential Hallway",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 28 16 21; look 0.06 -0.04; wait 30; pos",
+        inspect_focus=(
+            "Residential storey (z=21) corridor & stairwell vista: worn terrazzo, painted Soviet "
+            "panel walls, warm stair bulb vs cold DRL contrast, zero clipping."
+        ),
+    ),
+    ShowcaseShot(
+        shot_id="hero_f5_blame",
+        floor=5,
+        floor_name="blame",
+        title="Floor 5 (Blame) — Megastructure Abyss Vista & Cantilevered Galleries",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 38 48 23; give flashlight 1; equip flashlight rmb; look -0.20 0.10; wait 40; pos",
+        inspect_focus=(
+            "Elevated town deck (z=23) overlooking cyclopean concrete/brick megastructure shaft, "
+            "cantilevered galleries, red/cyan beacons, and abyss depth >40m."
+        ),
+    ),
+    ShowcaseShot(
+        shot_id="hero_f6_khrushi",
+        floor=6,
+        floor_name="khrushi",
+        title="Floor 6 (Khrushi) — Courtyard Street, Lit Windows & S1 Kiosk Approach",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 15 32 3; look 0.60 0.12; wait 30; pos",
+        inspect_focus=(
+            "Unobstructed Soviet courtyard street vista (z=3): 10-storey panel/brick facades, "
+            "warm porch bulbs vs cold stairwells, streetlamps, overhead wires, clear sky depth."
+        ),
+    ),
+    ShowcaseShot(
+        shot_id="hero_f7_boiler",
+        floor=7,
+        floor_name="boiler",
+        title="Floor 7 (Boiler) — Mid-Tier Catwalk Facing 20m Central Boiler Furnace",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 28 38 15; look 0.45 -0.05; wait 30; pos",
+        inspect_focus=(
+            "West catwalk (z=15) looking NE toward the monumental central boiler cylinder (48,48): "
+            "glowing firebox slits, spiral ramp, diagonal shields below, warm sodium vs blue shadows."
+        ),
+    ),
+    ShowcaseShot(
+        shot_id="hero_f8_archive",
+        floor=8,
+        floor_name="archive",
+        title="Floor 8 (Archive) — Tier-2 Computer Hall Balcony Over Server Aquarium",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 26 24 11; look 0.00 -0.16; wait 30; pos",
+        inspect_focus=(
+            "Upper catwalk rim (z=11) inside West EVM Aquarium (24..54, 8..40) looking east across "
+            "receding magnetic-tape racks, glazed server walls, and cold/amber telemetry lighting."
+        ),
+    ),
+    ShowcaseShot(
+        shot_id="hero_f9_hydroponics",
+        floor=9,
+        floor_name="hydroponics",
+        title="Floor 9 (Hydroponics) — Central Greenhouse Catwalk Over Bio-Terraces",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 28 43 11; look 0.08 -0.16; wait 30; pos",
+        inspect_focus=(
+            "Elevated glass-railed catwalk (z=11, y=43) cutting east across Dome 0 (22..64, 22..64): "
+            "layered irrigated soil beds below, glazed greenhouse ribs, quartz UV vs warm grow lights."
+        ),
+    ),
+    ShowcaseShot(
+        shot_id="hero_f12_infirmary",
+        floor=12,
+        floor_name="infirmary",
+        title="Floor 12 (Infirmary) — Tier-2 Quarantine Atrium & Glazed Isolation Boxes",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 33 44 11; look 0.05 -0.18; wait 30; pos",
+        inspect_focus=(
+            "Balcony rim (z=11, x=33) overlooking West Quarantine Atrium well (34..54, 34..54): "
+            "stacked glazed isolation wards, alcohol spills below, sterile quartz UV vs emergency red."
+        ),
+    ),
+    ShowcaseShot(
+        shot_id="hero_f13_substation",
+        floor=13,
+        floor_name="substation",
+        title="Floor 13 (Substation) — High-Voltage Catwalk & 52m Transformer Vault",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 32 48 15; look 0.05 -0.14; wait 30; pos",
+        inspect_focus=(
+            "Elevated steel catwalk (z=15, y=48) looking east across the soaring transformer hall: "
+            "overhead busbars, vertical cable conduits, massive transformers below, welding/sodium contrast."
+        ),
+    ),
+    ShowcaseShot(
+        shot_id="hero_f14_bazaar",
+        floor=14,
+        floor_name="bazaar",
+        title="Floor 14 (Bazaar) — Multi-Tier Shanghai Market Well & Warm Stall Glow",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 36 46 13; look 0.05 -0.22; wait 30; pos",
+        inspect_focus=(
+            "Tier-3 market balcony (z=13, x=36) overlooking the multi-storey well (38..54, 38..54): "
+            "stacked merchant stalls, glazed displays, plaster/rust backwalls, warm amber bustle."
+        ),
+    ),
+    ShowcaseShot(
+        shot_id="hero_f15_slaughterhouse",
+        floor=15,
+        floor_name="slaughterhouse",
+        title="Floor 15 (Slaughterhouse) — High Catwalk Over Suspended Acid Vats",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 48 24 18; look 1.57 -0.22; wait 30; pos",
+        inspect_focus=(
+            "High axial catwalk (z=18, x=48) looking north down the vaulted butcher nave: "
+            "suspended glass-bottom acid vats flanked by red beacons, Cherenkov underglow, floor troughs."
+        ),
+    ),
+    ShowcaseShot(
+        shot_id="hero_f16_clinic_lab",
+        floor=16,
+        floor_name="clinic_lab",
+        title="Floor 16 (Clinic Lab) — Observation Gallery Over Glazed Vivarium",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 51 101 9; look -1.25 -0.16; wait 30; pos",
+        inspect_focus=(
+            "North observation gallery (z=9, clear of parapet/ward walls) looking SSE into the "
+            "vivarium hall: breakable glass quarantine chambers, central fortified triage post, "
+            "sterile quartz UV vs breached red alarm glow."
+        ),
+    ),
+    ShowcaseShot(
+        shot_id="hero_f17_vent_tower",
+        floor=17,
+        floor_name="vent_tower",
+        title="Floor 17 (Vent Tower) — Upper Ring Balcony Facing Giant Exhaust Turbine",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 52 64 27; look 0.00 -0.14; wait 30; pos",
+        inspect_focus=(
+            "Tier-3 inner ring catwalk (z=27, x=52, y=64) looking east across the central exhaust "
+            "shaft (64,64): huge turbine blades, multi-tier rings above and below, red/UV depth."
+        ),
+    ),
+    ShowcaseShot(
+        shot_id="hero_f18_laundry",
+        floor=18,
+        floor_name="laundry",
+        title="Floor 18 (Laundry) — Upper Drying Deck Over Steam Cross & Acid Lofts",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 63 40 13; look 1.57 -0.12; wait 30; pos",
+        inspect_focus=(
+            "Upper steel deck (z=13, x=63) looking north down the central drainage cross toward "
+            "elevated glass steam chambers and acid tanks: sodium bridge pools, vertical depth >30m."
+        ),
+    ),
+    ShowcaseShot(
+        shot_id="hero_f19_cantina",
+        floor=19,
+        floor_name="cantina",
+        title="Floor 19 (Cantina) — Grand Dining Hall, Serving Counters & Hot Kitchen",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 25 40 3; look 0.00 -0.04; wait 30; pos",
+        inspect_focus=(
+            "West entrance of the grand Soviet dining hall (z=3, x=25, y=40 — clear of tables, "
+            "columns at 30/50, and western barriers at y=35/45) looking east across checkered tiles, "
+            "dining tables, serving counters (x=56), glazed pass-through, and warm sodium kitchen glow."
+        ),
+    ),
+    ShowcaseShot(
+        shot_id="hero_f20_cryo_vault",
+        floor=20,
+        floor_name="cryo_vault",
+        title="Floor 20 (Cryo Vault) — Tier-2 Ring Over Glazed Pressurized Cryo-Tanks",
+        category="hero_all20",
+        frames=240,
+        mip_skip=0,
+        exec_script="goto 33 48 9; look 0.05 -0.14; wait 30; pos",
+        inspect_focus=(
+            "West Tier-2 atrium ring (z=9, x=33, y=48) looking east across the central cryo atrium "
+            "(48,48): breakable glass-walled pressurized cryo-tanks with pipe hoops, BShU island, "
+            "Cherenkov blue vs pulsing red corner beacons."
+        ),
+    ),
+)
+
+ALL_SHOTS_MATRIX: Tuple[ShowcaseShot, ...] = SHOWCASE_MATRIX + ALL20_HERO_MATRIX
+SHOT_BY_ID: Dict[str, ShowcaseShot] = {s.shot_id: s for s in ALL_SHOTS_MATRIX}
+
+SHOT_SETS: Dict[str, Tuple[ShowcaseShot, ...]] = {
+    "core9": SHOWCASE_MATRIX,
+    "all20": ALL20_HERO_MATRIX,
+    "full": ALL_SHOTS_MATRIX,
+}
 
 
 @dataclass
@@ -895,18 +1192,28 @@ def write_reports(
     return json_path, md_path
 
 
-def parse_shot_selection(spec: str) -> List[ShowcaseShot]:
-    """Parse `--shots all` or comma-separated shot IDs."""
+def parse_shot_selection(spec: str, shot_set: Optional[str] = None) -> List[ShowcaseShot]:
+    """Parse `--set <core9|all20|full>` and `--shots all` or comma-separated shot IDs."""
     cleaned = spec.strip()
+    if shot_set:
+        key = shot_set.strip().lower()
+        if key not in SHOT_SETS:
+            valid_sets = ", ".join(sorted(SHOT_SETS))
+            raise ValueError(f"Unknown set '{shot_set}'. Valid sets: {valid_sets}")
+        base = SHOT_SETS[key]
+        if not cleaned or cleaned.lower() == "all":
+            return list(base)
     if not cleaned or cleaned.lower() == "all":
         return list(SHOWCASE_MATRIX)
+    if cleaned.lower() in SHOT_SETS:
+        return list(SHOT_SETS[cleaned.lower()])
     selected: List[ShowcaseShot] = []
     for token in cleaned.split(","):
         sid = token.strip()
         if not sid:
             continue
         if sid not in SHOT_BY_ID:
-            valid = ", ".join(s.shot_id for s in SHOWCASE_MATRIX)
+            valid = ", ".join(s.shot_id for s in ALL_SHOTS_MATRIX)
             raise ValueError(f"Unknown shot '{sid}'. Valid shots: {valid}")
         selected.append(SHOT_BY_ID[sid])
     if not selected:
@@ -936,17 +1243,29 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Path to gigahrush2.exe / gigahrush2 binary (auto-detected if omitted).",
     )
     parser.add_argument(
+        "--set",
+        dest="shot_set",
+        choices=("core9", "all20", "full"),
+        default=None,
+        help=(
+            "Named capture preset: 'core9' (legacy 9-shot F4/F5/F6 + VRAM/CRT QA), "
+            "'all20' (all 20 playable floors Steam hero camera tour), or 'full' (all 29 shots). "
+            "Defaults to 'core9' when omitted."
+        ),
+    )
+    parser.add_argument(
         "--shots",
         default="all",
         help=(
-            "Comma-separated shot IDs to run, or 'all' (default: all 9 showcase shots). "
+            "Comma-separated shot IDs to run, preset name ('core9', 'all20', 'full'), "
+            "or 'all' (uses --set if given, else legacy 9 showcase shots). "
             "Use --list to see all shot IDs."
         ),
     )
     parser.add_argument(
         "--list",
         action="store_true",
-        help="List all 9 showcase shots with floors, mip skip, and --exec commands, then exit.",
+        help="List showcase shots (for --set if given, or both core9 and all20 sets), then exit.",
     )
     parser.add_argument(
         "--out",
@@ -1001,14 +1320,31 @@ def build_arg_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def print_shot_list() -> None:
-    print(f"GigaHrush 2 Visual QA Showcase Matrix ({len(SHOWCASE_MATRIX)} shots):")
+def print_shot_list(shot_set: Optional[str] = None) -> None:
+    if shot_set:
+        matrix = SHOT_SETS[shot_set]
+        print(f"GigaHrush 2 Visual QA Showcase Set '{shot_set}' ({len(matrix)} shots):")
+        for idx, s in enumerate(matrix, 1):
+            print(
+                f"  {idx:2d}. {s.shot_id:<26} F{s.floor:<3} ({s.floor_name:<14}) "
+                f"mip={s.mip_skip} frames={s.frames}  | {s.title}"
+            )
+            print(f"      --exec \"{s.exec_script}\"")
+        return
+    print(f"GigaHrush 2 Visual QA Showcase Matrix — core9 ({len(SHOWCASE_MATRIX)} shots):")
     for idx, s in enumerate(SHOWCASE_MATRIX, 1):
         print(
-            f"  {idx}. {s.shot_id:<24} F{s.floor} ({s.floor_name:<7}) "
+            f"  {idx:2d}. {s.shot_id:<26} F{s.floor:<3} ({s.floor_name:<14}) "
             f"mip={s.mip_skip} frames={s.frames}  | {s.title}"
         )
-        print(f"     --exec \"{s.exec_script}\"")
+        print(f"      --exec \"{s.exec_script}\"")
+    print(f"\nGigaHrush 2 Steam Hero Tour — all20 ({len(ALL20_HERO_MATRIX)} shots, use --set all20):")
+    for idx, s in enumerate(ALL20_HERO_MATRIX, 1):
+        print(
+            f"  {idx:2d}. {s.shot_id:<26} F{s.floor:<3} ({s.floor_name:<14}) "
+            f"mip={s.mip_skip} frames={s.frames}  | {s.title}"
+        )
+        print(f"      --exec \"{s.exec_script}\"")
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -1016,11 +1352,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     if args.list:
-        print_shot_list()
+        print_shot_list(args.shot_set)
         return 0
 
     try:
-        shots = parse_shot_selection(args.shots)
+        shots = parse_shot_selection(args.shots, args.shot_set)
     except ValueError as exc:
         sys.stderr.write(f"capture_showcase: {exc}\n")
         return 2
@@ -1085,7 +1421,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 2
 
     if args.dry_run:
-        print(f"[DRY-RUN] Validated {len(shots)}/{len(SHOWCASE_MATRIX)} showcase specs (0 errors).")
+        print(f"[DRY-RUN] Validated {len(shots)}/{len(ALL_SHOTS_MATRIX)} showcase specs (0 errors).")
         print(f"[DRY-RUN] Executable: {exe_path}")
         print(f"[DRY-RUN] Output dir: {out_dir}")
         for idx, s in enumerate(shots, 1):
