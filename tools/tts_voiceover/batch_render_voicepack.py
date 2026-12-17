@@ -230,6 +230,9 @@ try:
         if (idx + 1) % 10 == 0 or idx == len(jobs) - 1:
             res_path.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
             print(f"  [F5 {idx+1}/{len(jobs)}] {j['id']} ({j['voice_id']}) dur={dur:.2f}s cps={best_metrics.get('cps',0):.1f} qa={'OK' if best_ok else best_reasons} ({dt:.2f}s)", flush=True)
+        _cd = float(cfg.get("cooldown_sec", 0.0) or 0.0)
+        if _cd > 0.0:
+            time.sleep(_cd)
 finally:
     del model, vocoder
     gc.collect()
@@ -420,6 +423,9 @@ try:
             res_path.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
             _mem = (torch.cuda.max_memory_allocated() / 2**20, torch.cuda.memory_reserved() / 2**20) if torch.cuda.is_available() else (0, 0)
             print(f"  [CB {idx+1}/{len(jobs)}] {j['id']} ({j['voice_id']}) dur={dur:.2f}s cps={best_metrics.get('cps',0):.1f} qa={'OK' if best_ok else best_reasons} ({dt:.2f}s) peakMB={_mem[0]:.0f} resMB={_mem[1]:.0f}", flush=True)
+        _cd = float(cfg.get("cooldown_sec", 0.0) or 0.0)
+        if _cd > 0.0:
+            time.sleep(_cd)
 finally:
     del model
     gc.collect()
@@ -550,20 +556,26 @@ def collect_manifest(
     items: list[dict] = []
 
     ru_speech_gender: dict[int, str] = {}
+    ru_speech_text: dict[int, str] = {}
     ru_speech_path = repo_root / "data" / "speech_lines.csv"
     if ru_speech_path.exists():
         with ru_speech_path.open("r", encoding="utf-8", newline="") as f:
             for idx, r in enumerate(csv.DictReader(f)):
-                ru_speech_gender[idx] = detect_ru_speaker_gender(r.get("text_ru") or "")
+                t_ru = (r.get("text_ru") or "").strip()
+                ru_speech_text[idx] = t_ru
+                ru_speech_gender[idx] = detect_ru_speaker_gender(t_ru)
 
     ru_dlg_gender: dict[int, str] = {}
+    ru_dlg_text: dict[int, str] = {}
     ru_dlg_path = repo_root / "data" / "dialogue_nodes.csv"
     if ru_dlg_path.exists():
         with ru_dlg_path.open("r", encoding="utf-8", newline="") as f:
             for idx, r in enumerate(csv.DictReader(f)):
-                ru_dlg_gender[idx] = detect_ru_speaker_gender(r.get("ru") or "")
+                t_ru = (r.get("ru") or "").strip()
+                ru_dlg_text[idx] = t_ru
+                ru_dlg_gender[idx] = detect_ru_speaker_gender(t_ru)
 
-    # 1) Crowd barks & speech_lines (1,937 lines)
+    # 1) Crowd barks & speech_lines (dynamic — scales to 10,000+ rows without hardcoding)
     if source in ("speech", "all"):
         p = ru_speech_path if lang == "ru" else (repo_root / "assets" / "lore" / "speech_lines_en.csv")
         col = "text_ru" if lang == "ru" else "text_en"
@@ -576,6 +588,7 @@ def collect_manifest(
                 sit = (r.get("situation") or "AMBIENT").strip().upper()
                 fac = (r.get("faction") or "ANY").strip().upper()
                 req_gender = ru_speech_gender.get(row_idx, "any")
+                src_ru = ru_speech_text.get(row_idx, txt if lang == "ru" else "")
                 stable_id = f"sp_{sit.lower()}_{fac.lower()}_{row_idx:04d}"
                 vrow = stable_voice_for(fac, stable_id, pools, required_gender=req_gender)
                 prof = SITUATION_PROFILES.get(sit, SITUATION_PROFILES["AMBIENT"])
@@ -585,6 +598,8 @@ def collect_manifest(
                     "id": stable_id,
                     "clip_key": fnv1a64(clip_key_str),
                     "clip_key_str": clip_key_str,
+                    "text_hash": hex(fnv1a64(txt)),
+                    "text_ru_hash": hex(fnv1a64(src_ru)) if src_ru else hex(fnv1a64(txt)),
                     "lang": lang,
                     "faction": fac,
                     "situation": sit,
@@ -601,7 +616,7 @@ def collect_manifest(
                     "text": txt,
                 })
 
-    # 2) Dialogue nodes (1,404 non-slot lines with situation-matched emotions!)
+    # 2) Dialogue nodes (non-slot lines with situation-matched emotions!)
     if source in ("dialogue", "all"):
         p = ru_dlg_path if lang == "ru" else (repo_root / "assets" / "lore" / "dialogue_nodes_en.csv")
         col = "ru" if lang == "ru" else "en"
@@ -614,6 +629,7 @@ def collect_manifest(
                 fac = (r.get("voice") or "ANY").strip().upper() or "ANY"
                 nid = (r.get("id") or f"node_{row_idx:04d}").strip()
                 req_gender = ru_dlg_gender.get(row_idx, "any")
+                src_ru = ru_dlg_text.get(row_idx, txt if lang == "ru" else "")
                 stable_id = f"dlg_{nid}_{fac.lower()}_{row_idx:04d}"
                 vrow = stable_voice_for(fac, stable_id, pools, required_gender=req_gender)
                 sit = dialogue_situation_for(nid, fac, txt)
@@ -624,6 +640,8 @@ def collect_manifest(
                     "id": stable_id,
                     "clip_key": fnv1a64(clip_key_str),
                     "clip_key_str": clip_key_str,
+                    "text_hash": hex(fnv1a64(txt)),
+                    "text_ru_hash": hex(fnv1a64(src_ru)) if src_ru else hex(fnv1a64(txt)),
                     "lang": lang,
                     "faction": fac,
                     "situation": sit,
@@ -640,7 +658,7 @@ def collect_manifest(
                     "text": txt,
                 })
 
-    # 3) Samosbor PA, Lift Stations, Radio & Tape Glitch (72 lines RU + EN)
+    # 3) Samosbor PA, Lift Stations, Radio & Tape Glitch (RU + EN)
     pa_path = repo_root / "assets" / "lore" / "samosbor_pa_lines.csv"
     if source in ("pa", "all") and pa_path.exists():
         col = "text_ru" if lang == "ru" else "text_en"
@@ -649,6 +667,7 @@ def collect_manifest(
                 txt = (r.get(col) or "").strip()
                 if not txt:
                     continue
+                src_ru = (r.get("text_ru") or "").strip() or txt
                 pid = r["id"].strip()
                 vid = r["voice_id"].strip()
                 cat = (r.get("category") or "").strip().lower()
@@ -666,6 +685,8 @@ def collect_manifest(
                     "id": pid,
                     "clip_key": fnv1a64(clip_key_str),
                     "clip_key_str": clip_key_str,
+                    "text_hash": hex(fnv1a64(txt)),
+                    "text_ru_hash": hex(fnv1a64(src_ru)),
                     "lang": lang,
                     "faction": vrow["faction"],
                     "situation": sit,
@@ -839,45 +860,76 @@ th{{background:#181b1f}} audio{{height:30px;width:220px}}
     out_html.write_text(doc, encoding="utf-8")
 
 
-def save_vpk_and_manifest(lang: str, engine: str, records: list[dict], expected_total: int = 0) -> tuple[int, float]:
-    vpk_path = PACK_DIR / f"voice_{lang}.vpk"
+def save_vpk_and_manifest(
+    lang: str,
+    engine: str,
+    records: list[dict],
+    expected_total: int = 0,
+    pack_suffix: str = "",
+) -> tuple[int, float]:
+    suf = f"_{pack_suffix.lstrip('_')}" if (pack_suffix or "").strip() else ""
+    vpk_path = PACK_DIR / f"voice_{lang}{suf}.vpk"
     n_packed, mb = pack_gh2vpk1(vpk_path, lang, records)
     is_complete = (n_packed >= expected_total) if expected_total > 0 else True
     if expected_total > 0 and n_packed < expected_total:
-        print(f"[WARN INCOMPLETE PACK] voice_{lang}.vpk has {n_packed}/{expected_total} clips!", flush=True)
-    meta_path = PACK_DIR / f"voice_{lang}.vpk.json"
-    meta_path.write_text(
+        print(f"[WARN INCOMPLETE PACK] {vpk_path.name} has {n_packed}/{expected_total} clips!", flush=True)
+
+    by_text_hash: dict[str, dict] = {}
+    entries = []
+    for r in records:
+        th_ru = r.get("text_ru_hash") or hex(fnv1a64(r.get("text", "")))
+        th = r.get("text_hash") or hex(fnv1a64(r.get("text", "")))
+        ck_hex = hex(r["clip_key"])
+        entries.append({
+            "id": r["id"],
+            "clip_key": ck_hex,
+            "text_hash": th,
+            "text_ru_hash": th_ru,
+            "voice_id": r["voice_id"],
+            "voice_idx": r["voice_idx"],
+            "gender": r["gender"],
+            "gender_tag": r["gender_tag"],
+            "situation": r["situation"],
+            "energy": r["energy"],
+            "emotion_key": r.get("emotion_key", ""),
+            "ref_id": r.get("ref_id", ""),
+            "duration": r.get("duration", 0.0),
+            "sha16": r.get("sha16", ""),
+        })
+        if th_ru not in by_text_hash:
+            by_text_hash[th_ru] = {
+                "clip_key": ck_hex,
+                "clip_id": r["id"],
+                "voice_id": r["voice_id"],
+                "voice_idx": r["voice_idx"],
+                "gender_tag": r["gender_tag"],
+            }
+
+    meta_path = PACK_DIR / f"voice_{lang}{suf}.vpk.json"
+    schema_used = CACHE_SCHEMA_EMO_VER if any(r.get("ref_id") for r in records) else CACHE_SCHEMA_VER
+    meta_tmp = meta_path.with_suffix(".tmp")
+    meta_tmp.write_text(
         json.dumps(
             {
                 "magic": "GH2VPK1",
-                "schema": CACHE_SCHEMA_VER,
+                "schema": schema_used,
                 "lang": lang,
                 "engine": engine,
+                "pack_name": vpk_path.name,
                 "count": n_packed,
                 "expected_total": expected_total or n_packed,
                 "complete": is_complete,
                 "size_mb": round(mb, 3),
-                "entries": [
-                    {
-                        "id": r["id"],
-                        "clip_key": hex(r["clip_key"]),
-                        "voice_id": r["voice_id"],
-                        "voice_idx": r["voice_idx"],
-                        "gender": r["gender"],
-                        "gender_tag": r["gender_tag"],
-                        "situation": r["situation"],
-                        "energy": r["energy"],
-                        "duration": r.get("duration", 0.0),
-                        "sha16": r.get("sha16", ""),
-                    }
-                    for r in records
-                ],
+                "by_text_hash_count": len(by_text_hash),
+                "by_text_hash": by_text_hash,
+                "entries": entries,
             },
             ensure_ascii=False,
             indent=2,
         ),
         encoding="utf-8",
     )
+    meta_tmp.replace(meta_path)
     return n_packed, mb
 
 
@@ -895,6 +947,10 @@ def run_render_chunked(
     whisper_post: bool = False,
     whisper_hide_blend: float = 0.65,
     whisper_fear_blend: float = 0.38,
+    pack_suffix: str = "",
+    stall_timeout_sec: int = 600,
+    cooldown_sec: float = 0.0,
+    before_chunk_cb=None,
 ) -> list[dict]:
     ref_index = load_ref_index(cast)
     todo_jobs = []
@@ -990,12 +1046,14 @@ def run_render_chunked(
 
     n_chunks = (len(todo_jobs) + chunk_size - 1) // chunk_size
     for c_idx in range(n_chunks):
+        if before_chunk_cb:
+            before_chunk_cb(c_idx, n_chunks)
         chunk = todo_jobs[c_idx * chunk_size : (c_idx + 1) * chunk_size]
         job_json = job_dir / f"job_{engine}_{lang}_c{c_idx:03d}.json"
         res_json = job_dir / f"res_{engine}_{lang}_c{c_idx:03d}.json"
         job_json.write_text(
             json.dumps(
-                {"engine": engine, "lang": lang, "max_retries": max_retries, "jobs": chunk, "result_json": str(res_json)},
+                {"engine": engine, "lang": lang, "max_retries": max_retries, "cooldown_sec": cooldown_sec, "jobs": chunk, "result_json": str(res_json)},
                 ensure_ascii=False,
                 indent=2,
             ),
@@ -1021,7 +1079,7 @@ def run_render_chunked(
             sub_job_json = job_dir / f"job_{engine}_{lang}_c{c_idx:03d}.json"
             sub_job_json.write_text(
                 json.dumps(
-                    {"engine": engine, "lang": lang, "max_retries": max_retries, "jobs": todo_sub, "result_json": str(res_json)},
+                    {"engine": engine, "lang": lang, "max_retries": max_retries, "cooldown_sec": cooldown_sec, "jobs": todo_sub, "result_json": str(res_json)},
                     ensure_ascii=False,
                     indent=2,
                 ),
@@ -1053,8 +1111,8 @@ def run_render_chunked(
                     if sig != last_sig:
                         last_sig = sig
                         last_activity = time.time()
-                    elif time.time() - last_activity > 240:
-                        print(f"[WATCHDOG] Chunk {c_idx+1} stalled >240s at {done_now}/{len(chunk)}; restarting chunk worker!", flush=True)
+                    elif time.time() - last_activity > stall_timeout_sec:
+                        print(f"[WATCHDOG] Chunk {c_idx+1} stalled >{stall_timeout_sec}s at {done_now}/{len(chunk)}; restarting chunk worker!", flush=True)
                         proc.kill()
                         proc.wait(timeout=10)
                         stalled = True
@@ -1133,8 +1191,8 @@ def run_render_chunked(
         if progress_cb:
             progress_cb(len(cached_records), total_target, len(flagged_all))
         if checkpoint_every_chunks > 0 and ((c_idx + 1) % checkpoint_every_chunks == 0):
-            n_p, mb_p = save_vpk_and_manifest(lang, engine, cached_records, expected_total=total_target)
-            print(f"[CHECKPOINT VPK] voice_{lang}.vpk: {n_p}/{total_target} clips, {mb_p:.2f} MB", flush=True)
+            n_p, mb_p = save_vpk_and_manifest(lang, engine, cached_records, expected_total=total_target, pack_suffix=pack_suffix)
+            print(f"[CHECKPOINT VPK] voice_{lang}{('_' + pack_suffix.lstrip('_')) if pack_suffix else ''}.vpk: {n_p}/{total_target} clips, {mb_p:.2f} MB", flush=True)
 
     return cached_records
 
@@ -1161,6 +1219,24 @@ def main() -> int:
         "--whisper-post",
         action="store_true",
         help="Apply v2 LPC whisper post-blend (hp=280Hz) on HIDE (0.65) and FEAR (0.38) clips.",
+    )
+    ap.add_argument(
+        "--pack-suffix",
+        type=str,
+        default="",
+        help="Optional VPK suffix (e.g. 'v2' -> packs/voice_ru_v2.vpk) so existing packs are never overwritten.",
+    )
+    ap.add_argument(
+        "--stall-timeout",
+        type=int,
+        default=600,
+        help="Watchdog zero-progress stall timeout per chunk worker in seconds (default 600s = 10 min).",
+    )
+    ap.add_argument(
+        "--cooldown-sec",
+        type=float,
+        default=0.0,
+        help="Optional micro-pause (seconds) between rendered clips to reduce sustained laptop AC/GPU power draw.",
     )
     args = ap.parse_args()
 
@@ -1228,11 +1304,16 @@ def main() -> int:
             manifest, args.engine, args.lang, cast,
             chunk_size=args.chunk_size, limit=args.limit, max_retries=args.max_retries,
             emotion_bank=emotion_bank, whisper_post=args.whisper_post,
+            pack_suffix=args.pack_suffix, stall_timeout_sec=args.stall_timeout,
+            cooldown_sec=args.cooldown_sec,
         )
 
-    n_packed, mb = save_vpk_and_manifest(args.lang, args.engine, records, expected_total=len(manifest) if args.limit <= 0 else min(args.limit, len(manifest)))
-    print(f"[PACK GH2VPK1] voice_{args.lang}.vpk: {n_packed} clips, {mb:.2f} MB")
     expected = len(manifest) if args.limit <= 0 else min(args.limit, len(manifest))
+    n_packed, mb = save_vpk_and_manifest(
+        args.lang, args.engine, records, expected_total=expected, pack_suffix=args.pack_suffix
+    )
+    suf = f"_{args.pack_suffix.lstrip('_')}" if args.pack_suffix else ""
+    print(f"[PACK GH2VPK1] voice_{args.lang}{suf}.vpk: {n_packed}/{expected} clips, {mb:.2f} MB")
     if not args.pack_only and n_packed < expected:
         print(f"[ERROR] Incomplete render: {n_packed}/{expected} clips", flush=True)
         return 2

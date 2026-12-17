@@ -40,10 +40,15 @@ def set_low_impact_cpu(keep_free_frac: float = 0.20, torch_threads: int = 4) -> 
     keep_free = max(2, int(math.ceil(n_cpu * keep_free_frac)))
     use_cores = max(2, n_cpu - keep_free)
     # PERF (2026-12-17): on hybrid i7-12700H (6P+8E = 20 logical) BELOW_NORMAL threads get steered to slow E-cores and
-    # the launch-bound TTS decode loop crawls (~1.4x slower measured). Pin workers to the 12 P-core logical CPUs at
-    # NORMAL priority; E-cores (12..19) stay free for OS / browser / background ASR.
+    # the launch-bound TTS decode loop crawls (~1.4x slower measured). Pin workers to P-core logical CPUs at NORMAL
+    # priority; E-cores (12..19) stay free for OS / browser / Wi-Fi.
+    # PowerGuard eco mode (`GH2_ECO_CPU=1`): cap to 8 P-core threads (0..7) to shave 30-40W peak CPU+GPU draw and
+    # avoid laptop AC adapter OCP trips during unattended overnight runs.
+    eco_cpu = os.environ.get("GH2_ECO_CPU", "").strip().lower() in ("1", "true", "yes")
     if n_cpu >= 20:
-        use_cores = 12
+        use_cores = 8 if eco_cpu else 12
+    elif eco_cpu:
+        use_cores = max(2, min(use_cores, 8))
     if os.name == "nt":
         try:
             k32 = ctypes.windll.kernel32
@@ -298,6 +303,64 @@ RU_F5_CUSTOM_DICT = {
     "замков": "замк+ов",
     "замку": "замк+у",
     "замком": "замк+ом",
+    # Wave 6Y / 62G / 7 domain additions (audited across 3,761+ RU lines)
+    "переход": "перех+од",
+    "перехода": "перех+ода",
+    "переходе": "перех+оде",
+    "переходу": "перех+оду",
+    "переходом": "перех+одом",
+    "обком": "обк+ом",
+    "обкома": "обк+ома",
+    "обкоме": "обк+оме",
+    "обкому": "обк+ому",
+    "партком": "партк+ом",
+    "парткома": "партк+ома",
+    "парткоме": "партк+оме",
+    "парткому": "партк+ому",
+    "макарыч": "мак+арыч",
+    "макарыча": "мак+арыча",
+    "макарычем": "мак+арычем",
+    "щиток": "щит+ок",
+    "щитка": "щитк+а",
+    "щитке": "щитк+е",
+    "стояк": "сто+як",
+    "стояка": "стояк+а",
+    "стояке": "стояк+е",
+    "стояку": "стояк+у",
+    "дежурка": "деж+урка",
+    "дежурке": "деж+урке",
+    "дежурку": "деж+урку",
+    "комендатура": "комендат+ура",
+    "комендатуры": "комендат+уры",
+    "комендатуре": "комендат+уре",
+    "комендатуру": "комендат+уру",
+    "спецотдел": "спецотд+ел",
+    "спецотдела": "спецотд+ела",
+    "спецотделе": "спецотд+еле",
+    "спецспирт": "спецсп+ирт",
+    "спецспиртом": "спецсп+иртом",
+    "лифтовик": "лифтов+ик",
+    "лифтовика": "лифтов+ика",
+    "главком": "главк+ом",
+    "горком": "горк+ом",
+    "горкома": "горк+ома",
+    "райком": "райк+ом",
+    "райкома": "райк+ома",
+    "завхоз": "завх+оз",
+    "завхоза": "завх+оза",
+    "завхозу": "завх+озу",
+    "начмед": "начм+ед",
+    "начмеда": "начм+еда",
+    "санпропускник": "санпропускн+ик",
+    "гермолюк": "гермол+юк",
+    "гермолюка": "гермол+юка",
+    "гермозатвор": "гермозатв+ор",
+    "гермозатвора": "гермозатв+ора",
+    "гермопост": "гермоп+ост",
+    "гермопоста": "гермопост+а",
+    "теплотрасса": "теплотр+асса",
+    "теплотрассы": "теплотр+ассы",
+    "теплотрассе": "теплотр+ассе",
 }
 RU_F5_HOMOGRAPH_DICT = RU_F5_CUSTOM_DICT
 
@@ -750,18 +813,24 @@ def encode_opus_48k(
     filters.append("alimiter=limit=0.95:attack=2:release=25")
     filters.append("afade=t=in:st=0:d=0.005,areverse,afade=t=in:st=0:d=0.015,areverse")
 
+    tmp_ogg = dst_ogg.with_name(dst_ogg.name + ".tmp.ogg")
     cmd = [
         imageio_ffmpeg.get_ffmpeg_exe(),
         "-y", "-hide_banner", "-loglevel", "error", "-threads", "2",
         "-i", str(src_wav),
         "-af", ",".join(filters),
         "-c:a", "libopus", "-ar", "48000", "-ac", "1", "-b:a", "28k", "-vbr", "on", "-frame_duration", "20",
-        str(dst_ogg),
+        str(tmp_ogg),
     ]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
+        tmp_ogg.unlink(missing_ok=True)
         print(f"[FFMPEG ERR] {src_wav.name} ({dsp}): {r.stderr.strip()}")
         return False, 0.0
+    if not tmp_ogg.exists() or tmp_ogg.stat().st_size < 256:
+        tmp_ogg.unlink(missing_ok=True)
+        return False, 0.0
+    tmp_ogg.replace(dst_ogg)
     try:
         dur = float(sf.info(str(dst_ogg)).duration)
     except Exception:
