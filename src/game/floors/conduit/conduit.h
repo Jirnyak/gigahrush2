@@ -24,7 +24,7 @@ inline constexpr FloorSpec kConduitRules{
     FloorKind::Conduit, "Conduit", 56, {1, 5, 2, 1, 2}, 0.68f, 22, 60
 };
 
-inline constexpr std::uint32_t kConduitGenVersion = 8;
+inline constexpr std::uint32_t kConduitGenVersion = 9;
 
 void conduit_declare_rules(World& world, int number, const FloorSpec& spec,
                            std::uint32_t seed);

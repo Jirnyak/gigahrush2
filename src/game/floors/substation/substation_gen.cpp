@@ -363,7 +363,9 @@ void sub_stamp_transformer_banks_and_cables(MacroGrid& g,
                 const bool lip =
                     (dx == -5 || dx == 5 || dy == -4 || dy == 4);
                 if (!lip) continue;
-                const bool stepGap = (dy == 0 && (dx == -5 || dx == 5));
+                const bool stepGap =
+                    (dy == 0 && (dx == -5 || dx == 5)) ||
+                    (dx == 0 && dy == (b.cy == 38 ? 4 : -4));
                 if (stepGap) continue;
                 for (int wz = 0; wz < 3; ++wz)
                     put_bits(g, sm, b.cx + dx, b.cy + dy, 3, wz, kSubAllBits,
@@ -477,6 +479,31 @@ void sub_stamp_catwalks(MacroGrid& g, SubField<CellType>& sm) {
                         for (int rz = 0; rz < 4; ++rz)
                             put_bits(g, sm, x, y, wzLevel, rz, kSubRailE,
                                      rz == 3 ? m.pipe_metal : m.rust);
+                    }
+                }
+            }
+        }
+        if (wzLevel == kSubCatwalkZ1) {
+            const int flankXs[2] = {0, 96};
+            for (int y = 28; y <= 68; ++y) {
+                for (int baseX : flankXs) {
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        const int x = wrap_macro(baseX + dx);
+                        if (sub_in_any_lift_shaft(x, y) ||
+                            sub_in_stair_well(x, y))
+                            continue;
+                        put_bits(g, sm, x, y, slabZ, 6, kSubAllBits, m.rust);
+                        put_bits(g, sm, x, y, slabZ, 7, kSubAllBits, m.tread);
+                        if (dx == -1 && (y % 6) != 0) {
+                            for (int rz = 0; rz < 4; ++rz)
+                                put_bits(g, sm, x, y, wzLevel, rz, kSubRailW,
+                                         rz == 3 ? m.pipe_metal : m.rust);
+                        }
+                        if (dx == 1 && (y % 6) != 0) {
+                            for (int rz = 0; rz < 4; ++rz)
+                                put_bits(g, sm, x, y, wzLevel, rz, kSubRailE,
+                                         rz == 3 ? m.pipe_metal : m.rust);
+                        }
                     }
                 }
             }

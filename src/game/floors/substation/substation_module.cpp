@@ -1,12 +1,14 @@
 #include "game/floors/substation/substation.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
-#include "core/rng.h"
 #include "core/math.h"
+#include "core/rng.h"
 #include "core/wrap.h"
+#include "world/anchor.h"
 #include "world/materials.h"
 #include "world/surface.h"
 #include "world/types.h"
@@ -16,37 +18,144 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr std::uint32_t kSubMaxLights = 168u;
+inline constexpr std::uint32_t kSubMaxLights = 196u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
 
-struct SubLightState {
+struct SubPlaceState {
+    std::vector<std::uint64_t> occupied;
     std::uint32_t used = 0u;
 };
 
-Entity sub_place_light(const FloorPlaceCtx& ctx, SubLightState& st, int cx,
+inline std::uint32_t sub_ci(int x, int y, int z) {
+    return static_cast<std::uint32_t>(
+        macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z)));
+}
+
+inline bool sub_bit_get(const std::vector<std::uint64_t>& bits,
+                        std::uint32_t ci) {
+    const std::size_t w = static_cast<std::size_t>(ci) >> 6;
+    return w < bits.size() && ((bits[w] >> (ci & 63u)) & 1ull) != 0ull;
+}
+
+inline void sub_bit_set(std::vector<std::uint64_t>& bits, std::uint32_t ci) {
+    const std::size_t w = static_cast<std::size_t>(ci) >> 6;
+    if (w < bits.size()) bits[w] |= 1ull << (ci & 63u);
+}
+
+inline bool sub_cell_empty(const MacroGrid& grid, std::uint32_t ci) {
+    return grid.types()[ci] == kCellAir || grid.masks()[ci].empty();
+}
+
+constexpr float sub_prop_half_h(PropId id) {
+    switch (id) {
+        case PropId::Terminal: return 0.690f;
+        case PropId::ElectricalShield: return 0.459f;
+        case PropId::KitchenTable: return 0.400f;
+        case PropId::ToiletPan: return 0.390f;
+        case PropId::SupplyCrate: return 0.227f;
+        case PropId::FuelBarrel: return 0.440f;
+        case PropId::Workbench: return 0.478f;
+        case PropId::Lathe: return 0.650f;
+        case PropId::Sofa: return 0.356f;
+        case PropId::Sink: return 0.425f;
+        case PropId::AcidBarrel: return 0.440f;
+        case PropId::Crowbar: return 0.083f;
+        case PropId::GasCylinder: return 0.400f;
+        case PropId::AcidCanister: return 0.198f;
+        case PropId::FuelCanister: return 0.228f;
+        case PropId::WaterBarrel: return 0.434f;
+        case PropId::WoodBox: return 0.167f;
+        case PropId::Radiator: return 0.300f;
+        case PropId::DrinkingFountain: return 0.500f;
+        case PropId::Bench: return 0.425f;
+        case PropId::MedicineCabinet: return 0.225f;
+        case PropId::WaterValve: return 0.094f;
+        case PropId::NoticeBoard: return 0.425f;
+        case PropId::MetalChair: return 0.391f;
+        case PropId::PowerTransformer: return 0.985f;
+        case PropId::CableDrum: return 0.567f;
+        case PropId::SignDanger6000v: return 0.180f;
+        case PropId::SignHighVoltage: return 0.308f;
+        default: return 0.400f;
+    }
+}
+
+Entity sub_place_light(const FloorPlaceCtx& ctx, SubPlaceState& st, int cx,
                        int cy, int cz, std::uint8_t face, PropId prop,
                        LightId lid, float dropM, std::uint8_t) {
     if (st.used >= kSubMaxLights || lid == kNoLight) return entt::null;
-    const Entity e = place_prop_hanging(ctx.reg, ctx.world, ctx.layer, cx, cy,
-                                        cz, face, prop, dropM, 0.0f);
+    const int ax = anchor_face_axis(face);
+    const int dir = anchor_face_dir(face);
+    const int wx = wrap_macro(cx);
+    const int wy = wrap_macro(cy);
+    const int wz = wrap_macro(cz);
+    const int airX = wrap_macro(wx + (ax == 0 ? dir : 0));
+    const int airY = wrap_macro(wy + (ax == 1 ? dir : 0));
+    const int airZ = wrap_macro(wz + (ax == 2 ? dir : 0));
+    const std::uint32_t ci = sub_ci(airX, airY, airZ);
+    if (sub_bit_get(st.occupied, ci)) return entt::null;
+    const MacroGrid& grid = ctx.world.grid();
+    if (!sub_cell_empty(grid, ci)) return entt::null;
+    const Entity e = place_prop_hanging(ctx.reg, ctx.world, ctx.layer, wx, wy,
+                                        wz, face, prop, dropM, 0.0f);
     if (e == entt::null) return entt::null;
     attach_prop_light(ctx.reg, e, lid);
+    sub_bit_set(st.occupied, ci);
     ++st.used;
     return e;
 }
 
-Entity sub_place_stand(const FloorPlaceCtx& ctx, int cx, int cy, int floorZ,
-                       std::uint8_t backFace, PropId id) {
-    return place_prop_standing(ctx.reg, ctx.world, ctx.layer, cx, cy, floorZ,
-                               kFacePosZ, backFace, id);
+Entity sub_place_stand(const FloorPlaceCtx& ctx, SubPlaceState& st, int cx,
+                       int cy, int floorZ, std::uint8_t backFace, PropId id) {
+    const int fx = wrap_macro(cx);
+    const int fy = wrap_macro(cy);
+    const int fz = wrap_macro(floorZ);
+    const int az = wrap_macro(fz + 1);
+    const std::uint32_t ci = sub_ci(fx, fy, az);
+    if (sub_bit_get(st.occupied, ci)) return entt::null;
+    const MacroGrid& grid = ctx.world.grid();
+    if (!sub_cell_empty(grid, ci)) return entt::null;
+    if (sub_cell_empty(grid, sub_ci(fx, fy, fz))) return entt::null;
+    const SurfaceFace sff = surface_face_at(grid, fx, fy, fz, kFacePosZ);
+    if (sff.columns < 16u) return entt::null;
+    const float halfH = sub_prop_half_h(id);
+    if (fz >= 2 && halfH > 0.55f) {
+        const SubMask& up = grid.mask(fx, fy, wrap_macro(az + 1));
+        if ((up.words[0] | up.words[1] | up.words[2] | up.words[3]) != 0ull)
+            return entt::null;
+    }
+    Entity e = place_prop_standing(ctx.reg, ctx.world, ctx.layer, fx, fy, fz,
+                                   kFacePosZ, backFace, id);
+    if (e == entt::null) {
+        const float standM =
+            static_cast<float>(fz) * kCellSize +
+            static_cast<float>(sff.layer + 1u) * kVoxelSize;
+        const vec3 pos{
+            (static_cast<float>(fx) + 0.5f) * kCellSize,
+            (static_cast<float>(fy) + 0.5f) * kCellSize,
+            standM + halfH + 0.01f,
+        };
+        const int bax = anchor_face_axis(backFace);
+        const int bdir = anchor_face_dir(backFace);
+        constexpr float kHalfPi = 1.5707963267948966f;
+        constexpr float kPi = 3.1415926535897932f;
+        const float yaw = (bax == 0) ? (bdir > 0 ? kHalfPi : -kHalfPi)
+                                     : (bdir > 0 ? 0.0f : kPi);
+        e = spawn_prop_from_id(ctx.reg, ctx.world, pos,
+                               anchor_from_surface(sff), id, ctx.layer, yaw,
+                               0u, true);
+    }
+    if (e == entt::null) return entt::null;
+    sub_bit_set(st.occupied, ci);
+    return e;
 }
 
 template <typename K>
-Entity sub_place_crate(const FloorPlaceCtx& ctx, int cx, int cy, int floorZ,
-                       std::uint8_t backFace, PropId id, K ckind,
-                       std::uint32_t salt) {
-    const Entity e = sub_place_stand(ctx, cx, cy, floorZ, backFace, id);
+Entity sub_place_crate(const FloorPlaceCtx& ctx, SubPlaceState& st, int cx,
+                       int cy, int floorZ, std::uint8_t backFace, PropId id,
+                       K ckind, std::uint32_t salt) {
+    const Entity e = sub_place_stand(ctx, st, cx, cy, floorZ, backFace, id);
     if (e == entt::null) return entt::null;
     attach_crate(
         ctx.reg, e, ckind, ctx.number,
@@ -76,13 +185,13 @@ Entity sub_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
                               0u, true);
 }
 
-void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubLightState& st,
+void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubPlaceState& st,
                                  std::uint32_t& placed) {
     const LightId lRed = light_row("lift_beacon_red");
     const LightId lCyan = light_row("lift_beacon_cyan");
     const LightId lWeld = light_row("welding_floodlight");
     const LightId lDrl = light_row("drl_fluorescent");
-    const LightId lSodium = light_row("sodium_depot_lamp");
+    const LightId lUv = light_row("quartz_uv_lamp");
     const LightId lEmerg = light_row("emergency_red_plafon");
     const LightId lTerm = light_row("terminal");
     const InteractId iTerm = interact_row("terminal");
@@ -110,13 +219,14 @@ void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubLightState& st,
             ++placed;
 
         if (sub_place_light(ctx, st, hx - 4, hy + 4, 26, kFaceNegZ,
-                            PropId::FloodLamp, lSodium, 1.4f,
+                            PropId::FloodLamp,
+                            (hub & 1) == 0 ? lUv : lEmerg, 1.4f,
                             static_cast<std::uint8_t>((hub + 1) & 3)) !=
             entt::null)
             ++placed;
 
         const Entity term =
-            sub_place_stand(ctx, hx + 4, hy - 3, 2, 3u, PropId::Terminal);
+            sub_place_stand(ctx, st, hx + 4, hy - 3, 2, 3u, PropId::Terminal);
         if (term != entt::null) {
             attach_prop_interact(ctx.reg, term, iTerm);
             if (st.used < kSubMaxLights && lTerm != kNoLight) {
@@ -126,11 +236,11 @@ void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubLightState& st,
             ++placed;
         }
 
-        if (sub_place_stand(ctx, hx - 4, hy - 4, 2, 1u,
+        if (sub_place_stand(ctx, st, hx - 4, hy - 4, 2, 1u,
                             PropId::ElectricalShield) != entt::null)
             ++placed;
 
-        const Entity fnt = sub_place_stand(ctx, hx + 5, hy + 4, 2, 0u,
+        const Entity fnt = sub_place_stand(ctx, st, hx + 5, hy + 4, 2, 0u,
                                            PropId::DrinkingFountain);
         if (fnt != entt::null) {
             attach_prop_interact(ctx.reg, fnt, iFountain);
@@ -138,7 +248,7 @@ void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubLightState& st,
         }
 
         const Entity bn =
-            sub_place_stand(ctx, hx - 5, hy + 4, 2, 1u, PropId::Bench);
+            sub_place_stand(ctx, st, hx - 5, hy + 4, 2, 1u, PropId::Bench);
         if (bn != entt::null) {
             attach_prop_interact(ctx.reg, bn, iBench);
             ++placed;
@@ -150,30 +260,30 @@ void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubLightState& st,
         if (sub_place_wall_prop(ctx, hx + 1, hy - 1, 4, 2u,
                                 PropId::SignDanger6000v) != entt::null)
             ++placed;
-        if (sub_place_stand(ctx, hx + 4, hy - 2, 2, 3u, PropId::MetalChair) !=
-            entt::null)
+        if (sub_place_stand(ctx, st, hx + 4, hy - 2, 2, 3u,
+                            PropId::MetalChair) != entt::null)
             ++placed;
-        if (sub_place_stand(ctx, hx - 4, hy + 2, 2, 1u, PropId::Radiator) !=
-            entt::null)
+        if (sub_place_stand(ctx, st, hx - 4, hy + 2, 2, 1u,
+                            PropId::Radiator) != entt::null)
             ++placed;
-        if (sub_place_stand(ctx, hx + 5, hy - 4, 2, 0u, PropId::NoticeBoard) !=
-            entt::null)
+        if (sub_place_stand(ctx, st, hx + 5, hy - 4, 2, 0u,
+                            PropId::NoticeBoard) != entt::null)
             ++placed;
-        if (sub_place_stand(ctx, hx - 4, hy - 2, 2, 1u, PropId::WaterValve) !=
-            entt::null)
+        if (sub_place_stand(ctx, st, hx - 4, hy - 2, 2, 1u,
+                            PropId::WaterValve) != entt::null)
             ++placed;
-        if (sub_place_stand(ctx, hx + 5, hy + 2, 2, 0u,
+        if (sub_place_stand(ctx, st, hx + 5, hy + 2, 2, 0u,
                             PropId::SignHighVoltage) != entt::null)
             ++placed;
 
         const int shX = (hub == 0 || hub == 2) ? (hx - 9) : (hx + 9);
         const int shY = hy;
-        if (sub_place_crate(ctx, shX, shY, 2, 0u, PropId::SupplyCrate,
+        if (sub_place_crate(ctx, st, shX, shY, 2, 0u, PropId::SupplyCrate,
                             container_row("shelter_reserve"),
                             110u + static_cast<std::uint32_t>(hub)) !=
             entt::null)
             ++placed;
-        if (sub_place_crate(ctx, shX + 1, shY, 2, 0u, PropId::WoodBox,
+        if (sub_place_crate(ctx, st, shX + 1, shY, 2, 0u, PropId::WoodBox,
                             container_row("substation_relay_rack"),
                             120u + static_cast<std::uint32_t>(hub)) !=
             entt::null)
@@ -185,12 +295,12 @@ void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubLightState& st,
     }
 }
 
-void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubLightState& st,
+void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubPlaceState& st,
                                    std::uint32_t& placed) {
-    const LightId lSodium = light_row("sodium_depot_lamp");
+    const LightId lDrl = light_row("drl_fluorescent");
     const LightId lWeld = light_row("welding_floodlight");
     const LightId lUv = light_row("quartz_uv_lamp");
-    const LightId lDuty = light_row("duty_lantern");
+    const LightId lEmerg = light_row("emergency_red_plafon");
 
     static constexpr int kBankCoords[8][2] = {
         {12, 38}, {44, 38}, {76, 38}, {108, 38},
@@ -201,31 +311,34 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubLightState& st,
         const int by = kBankCoords[i][1];
         const std::uint8_t ph = static_cast<std::uint8_t>(i & 3);
 
-        if (sub_place_stand(ctx, bx + 6, by, 2, 0u, PropId::PowerTransformer) !=
-            entt::null)
+        if (sub_place_stand(ctx, st, bx + 6, by, 2, 0u,
+                            PropId::PowerTransformer) != entt::null)
             ++placed;
-        if (sub_place_stand(ctx, bx - 6, by + 1, 2, 1u, PropId::CableDrum) !=
-            entt::null)
+        if (sub_place_stand(ctx, st, bx - 6, by + 1, 2, 1u,
+                            PropId::CableDrum) != entt::null)
             ++placed;
-        if (sub_place_stand(ctx, bx - 6, by - 2, 2, 1u, PropId::FuelBarrel) !=
-            entt::null)
+        if (sub_place_stand(ctx, st, bx - 6, by - 2, 2, 1u,
+                            PropId::FuelBarrel) != entt::null)
             ++placed;
-        if (sub_place_stand(ctx, bx + 6, by + 2, 2, 0u,
+        if (sub_place_stand(ctx, st, bx + 6, by + 2, 2, 0u,
                             PropId::ElectricalShield) != entt::null)
             ++placed;
-        if (sub_place_stand(ctx, bx + 6, by - 3, 2, 0u, PropId::CableDrum) !=
-            entt::null)
+        if ((i & 1) == 0) {
+            if (sub_place_stand(ctx, st, bx + 7, by + 3, 2, 0u,
+                                PropId::WaterBarrel) != entt::null)
+                ++placed;
+        } else {
+            if (sub_place_stand(ctx, st, bx - 6, by + 3, 2, 1u,
+                                PropId::FuelCanister) != entt::null)
+                ++placed;
+        }
+        if (sub_place_stand(ctx, st, bx + 7, by + 2, 2, 0u,
+                            PropId::WaterValve) != entt::null)
             ++placed;
-        if (sub_place_stand(ctx, bx - 6, by + 3, 2, 1u, PropId::FuelCanister) !=
-            entt::null)
+        if (sub_place_stand(ctx, st, bx - 7, by - 1, 2, 1u,
+                            PropId::Radiator) != entt::null)
             ++placed;
-        if (sub_place_stand(ctx, bx + 7, by + 2, 2, 0u, PropId::WaterValve) !=
-            entt::null)
-            ++placed;
-        if (sub_place_stand(ctx, bx - 7, by - 1, 2, 1u, PropId::Radiator) !=
-            entt::null)
-            ++placed;
-        if (sub_place_stand(ctx, bx - 7, by + 2, 2, 1u,
+        if (sub_place_stand(ctx, st, bx - 7, by + 2, 2, 1u,
                             (i & 1) == 0 ? PropId::SignHighVoltage
                                          : PropId::SignDanger6000v) !=
             entt::null)
@@ -238,20 +351,21 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubLightState& st,
             ++placed;
 
         if (sub_place_light(ctx, st, bx, by, 44, kFaceNegZ, PropId::FloodLamp,
-                            (i & 1) == 0 ? lSodium : lWeld, 1.8f, ph) !=
+                            (i & 1) == 0 ? lUv : lWeld, 1.8f, ph) !=
             entt::null)
             ++placed;
 
         if (sub_place_light(ctx, st, bx, 48, 14, kFaceNegZ, PropId::BareBulb,
-                            (i & 1) == 0 ? lDuty : lUv, 0.35f, ph) != entt::null)
+                            (i & 1) == 0 ? lEmerg : lUv, 0.35f, ph) !=
+            entt::null)
             ++placed;
 
-        if (sub_place_crate(ctx, bx + 7, by - 2, 2, 0u, PropId::SupplyCrate,
+        if (sub_place_crate(ctx, st, bx + 7, by - 2, 2, 0u, PropId::SupplyCrate,
                             (i & 1) == 0 ? container_row("substation_hv_locker")
                                          : container_row("substation_cable_drum"),
                             300u + static_cast<std::uint32_t>(i)) != entt::null)
             ++placed;
-        if (sub_place_crate(ctx, bx - 7, by - 3, 2, 1u, PropId::WoodBox,
+        if (sub_place_crate(ctx, st, bx - 7, by - 3, 2, 1u, PropId::WoodBox,
                             container_row("switchboard_box"),
                             330u + static_cast<std::uint32_t>(i)) != entt::null)
             ++placed;
@@ -261,45 +375,62 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubLightState& st,
     for (int ci = 0; ci < 2; ++ci) {
         const int fz = catFloorZs[ci];
         for (int x = 12; x < kMacroDim; x += 24) {
-            if (sub_place_stand(ctx, x, 48, fz, 2u, PropId::CableDrum) !=
-                entt::null)
-                ++placed;
-            if (sub_place_stand(ctx, x + 2, 48, fz, 2u,
+            if (ci == 0) {
+                if (sub_place_stand(ctx, st, x, 48, fz, 2u,
+                                    PropId::CableDrum) != entt::null)
+                    ++placed;
+            }
+            if (sub_place_stand(ctx, st, x + 2, 48, fz, 2u,
                                 (ci == 0) ? PropId::ElectricalShield
                                           : PropId::GasCylinder) != entt::null)
                 ++placed;
-            if (sub_place_crate(ctx, x + 4, 48, fz, 2u, PropId::WoodBox,
+            if (sub_place_crate(ctx, st, x + 4, 48, fz, 2u, PropId::WoodBox,
                                 (ci == 0) ? container_row("substation_cable_drum")
                                           : container_row("switchboard_box"),
                                 360u + static_cast<std::uint32_t>(ci * 16 + x)) !=
                 entt::null)
                 ++placed;
-            if (sub_place_stand(ctx, x + 6, 48, fz, 2u, PropId::MetalChair) !=
-                entt::null)
+        }
+    }
+
+    for (int bi = 0; bi < 8; ++bi) {
+        const SubTransformerBank& b = kSubBanks[bi];
+        const int edgeY = (b.cy == 38) ? 30 : 66;
+        if ((bi & 1) == 0) {
+            if (sub_place_stand(ctx, st, b.cx - 5, edgeY, 14, 0u,
+                                PropId::FuelBarrel) != entt::null)
+                ++placed;
+        } else {
+            if (sub_place_stand(ctx, st, b.cx + 5, 48, 14, 2u,
+                                PropId::GasCylinder) != entt::null)
                 ++placed;
         }
     }
 
-    for (const SubTransformerBank& b : kSubBanks) {
-        const int edgeY = (b.cy == 38) ? 30 : 66;
-        if (sub_place_stand(ctx, b.cx - 5, edgeY, 14, 0u,
-                            PropId::FuelBarrel) != entt::null)
+    const int flankXs[2] = {0, 96};
+    for (int fi = 0; fi < 2; ++fi) {
+        const int fx = flankXs[fi];
+        if (sub_place_crate(ctx, st, fx, 40, 14, 0u, PropId::WoodBox,
+                            container_row("substation_hv_locker"),
+                            390u + static_cast<std::uint32_t>(fi)) != entt::null)
             ++placed;
-        if (sub_place_stand(ctx, b.cx + 5, edgeY, 14, 2u,
-                            PropId::GasCylinder) != entt::null)
+        if (sub_place_stand(ctx, st, fx, 56, 14, 0u, PropId::FuelCanister) !=
+            entt::null)
             ++placed;
-        if (sub_place_stand(ctx, b.cx + 5, 48, 14, 2u,
-                            PropId::FuelBarrel) != entt::null)
+        if (sub_place_light(ctx, st, fx, 48, 26, kFaceNegZ, PropId::BareBulb,
+                            lEmerg, 0.45f, static_cast<std::uint8_t>(fi)) !=
+            entt::null)
             ++placed;
     }
 
     for (int x = 8; x < kMacroDim; x += 16) {
         const std::uint8_t ph = static_cast<std::uint8_t>((x >> 4) & 3);
+        const LightId sideLid = ((x & 16) == 0) ? lDrl : lEmerg;
         if (sub_place_light(ctx, st, x, 30, 26, kFaceNegZ, PropId::BareBulb,
-                            lSodium, 0.6f, ph) != entt::null)
+                            sideLid, 0.6f, ph) != entt::null)
             ++placed;
         if (sub_place_light(ctx, st, x, 66, 26, kFaceNegZ, PropId::BareBulb,
-                            lSodium, 0.6f, ph) != entt::null)
+                            sideLid, 0.6f, ph) != entt::null)
             ++placed;
         if (sub_place_light(ctx, st, x, 48, 44, kFaceNegZ, PropId::FloodLamp,
                             lWeld, 1.5f, ph) != entt::null)
@@ -309,13 +440,14 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubLightState& st,
         if (y >= 28 && y <= 68) continue;
         const std::uint8_t ph = static_cast<std::uint8_t>((y / 20) & 3);
         if (sub_place_light(ctx, st, 48, y, 44, kFaceNegZ, PropId::FloodLamp,
-                            lSodium, 1.4f, ph) != entt::null)
+                            (ph & 1u) == 0u ? lUv : lDrl, 1.4f, ph) !=
+            entt::null)
             ++placed;
     }
 }
 
 void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
-                                       SubLightState& st,
+                                       SubPlaceState& st,
                                        std::uint32_t& placed) {
     const LightId lDrl = light_row("drl_fluorescent");
     const LightId lUv = light_row("quartz_uv_lamp");
@@ -332,93 +464,106 @@ void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
     const InteractId iBench = interact_row("bench");
     const InteractId iSofa = interact_row("sofa");
 
-    const Entity lathe = sub_place_stand(ctx, 102, 14, 2, 3u, PropId::Lathe);
+    const Entity lathe = sub_place_stand(ctx, st, 102, 14, 2, 3u, PropId::Lathe);
     if (lathe != entt::null) {
         attach_prop_interact(ctx.reg, lathe, iLathe);
         ++placed;
     }
-    const Entity wb = sub_place_stand(ctx, 106, 14, 2, 3u, PropId::Workbench);
+    const Entity wb =
+        sub_place_stand(ctx, st, 106, 14, 2, 3u, PropId::Workbench);
     if (wb != entt::null) {
         attach_prop_interact(ctx.reg, wb, iWb);
         ++placed;
     }
-    if (sub_place_stand(ctx, 104, 16, 2, 3u, PropId::MetalChair) != entt::null)
-        ++placed;
-    if (sub_place_stand(ctx, 108, 16, 2, 3u, PropId::CableDrum) != entt::null)
-        ++placed;
-    if (sub_place_stand(ctx, 100, 12, 2, 2u, PropId::Radiator) != entt::null)
-        ++placed;
-    if (sub_place_stand(ctx, 112, 12, 2, 2u, PropId::ElectricalShield) !=
+    if (sub_place_stand(ctx, st, 104, 16, 2, 3u, PropId::MetalChair) !=
         entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 112, 18, 2, 3u, PropId::NoticeBoard) != entt::null)
+    if (sub_place_stand(ctx, st, 108, 16, 2, 3u, PropId::CableDrum) !=
+        entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 100, 18, 2, 3u, PropId::WaterBarrel) != entt::null)
+    if (sub_place_stand(ctx, st, 100, 12, 2, 2u, PropId::Radiator) != entt::null)
         ++placed;
-    if (sub_place_crate(ctx, 110, 14, 2, 3u, PropId::SupplyCrate,
+    if (sub_place_stand(ctx, st, 112, 12, 2, 2u, PropId::ElectricalShield) !=
+        entt::null)
+        ++placed;
+    if (sub_place_stand(ctx, st, 112, 18, 2, 3u, PropId::NoticeBoard) !=
+        entt::null)
+        ++placed;
+    if (sub_place_stand(ctx, st, 100, 18, 2, 3u, PropId::WaterBarrel) !=
+        entt::null)
+        ++placed;
+    if (sub_place_crate(ctx, st, 110, 14, 2, 3u, PropId::SupplyCrate,
                         container_row("workshop_cabinet"), 401u) != entt::null)
         ++placed;
     if (sub_place_light(ctx, st, 106, 15, 9, kFaceNegZ, PropId::BareBulb, lDrl,
                         0.3f, 0u) != entt::null)
         ++placed;
 
-    const Entity tp = sub_place_stand(ctx, 10, 104, 2, 1u, PropId::ToiletPan);
+    const Entity tp =
+        sub_place_stand(ctx, st, 10, 104, 2, 1u, PropId::ToiletPan);
     if (tp != entt::null) {
         attach_prop_interact(ctx.reg, tp, iToilet);
         ++placed;
     }
-    const Entity sk = sub_place_stand(ctx, 12, 104, 2, 1u, PropId::Sink);
+    const Entity sk = sub_place_stand(ctx, st, 12, 104, 2, 1u, PropId::Sink);
     if (sk != entt::null) {
         attach_prop_interact(ctx.reg, sk, iSink);
         ++placed;
     }
     const Entity df =
-        sub_place_stand(ctx, 14, 104, 2, 1u, PropId::DrinkingFountain);
+        sub_place_stand(ctx, st, 14, 104, 2, 1u, PropId::DrinkingFountain);
     if (df != entt::null) {
         attach_prop_interact(ctx.reg, df, iFountain);
         ++placed;
     }
-    if (sub_place_stand(ctx, 10, 108, 2, 1u, PropId::Radiator) != entt::null)
+    if (sub_place_stand(ctx, st, 10, 108, 2, 1u, PropId::Radiator) != entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 12, 108, 2, 1u, PropId::WaterValve) != entt::null)
-        ++placed;
-    if (sub_place_stand(ctx, 18, 108, 2, 1u, PropId::WaterBarrel) !=
+    if (sub_place_stand(ctx, st, 12, 108, 2, 1u, PropId::WaterValve) !=
         entt::null)
         ++placed;
-    if (sub_place_crate(ctx, 16, 104, 2, 0u, PropId::MedicineCabinet,
+    if (sub_place_stand(ctx, st, 18, 108, 2, 1u, PropId::WaterBarrel) !=
+        entt::null)
+        ++placed;
+    if (sub_place_crate(ctx, st, 16, 104, 2, 0u, PropId::MedicineCabinet,
                         container_row("med_cabinet"), 409u) != entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 16, 112, 2, 0u, PropId::NoticeBoard) != entt::null)
+    if (sub_place_stand(ctx, st, 16, 112, 2, 0u, PropId::NoticeBoard) !=
+        entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 10, 112, 2, 1u, PropId::MetalChair) != entt::null)
+    if (sub_place_stand(ctx, st, 10, 112, 2, 1u, PropId::MetalChair) !=
+        entt::null)
         ++placed;
-    if (sub_place_crate(ctx, 14, 110, 2, 0u, PropId::WoodBox,
-                        container_row("substation_relay_rack"), 402u) != entt::null)
+    if (sub_place_crate(ctx, st, 14, 110, 2, 0u, PropId::WoodBox,
+                        container_row("substation_relay_rack"), 402u) !=
+        entt::null)
         ++placed;
     if (sub_place_light(ctx, st, 13, 107, 9, kFaceNegZ, PropId::BareBulb, lDrl,
                         0.3f, 1u) != entt::null)
         ++placed;
 
-    if (sub_place_stand(ctx, 82, 106, 2, 0u, PropId::PowerTransformer) !=
+    if (sub_place_stand(ctx, st, 82, 106, 2, 0u, PropId::PowerTransformer) !=
         entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 79, 102, 2, 1u, PropId::PowerTransformer) !=
+    if (sub_place_stand(ctx, st, 79, 102, 2, 1u, PropId::PowerTransformer) !=
         entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 86, 104, 2, 0u, PropId::CableDrum) != entt::null)
-        ++placed;
-    if (sub_place_stand(ctx, 86, 108, 2, 0u, PropId::FuelBarrel) != entt::null)
-        ++placed;
-    if (sub_place_stand(ctx, 79, 112, 2, 1u, PropId::ElectricalShield) !=
+    if (sub_place_stand(ctx, st, 86, 104, 2, 0u, PropId::CableDrum) !=
         entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 82, 114, 2, 3u, PropId::Radiator) != entt::null)
-        ++placed;
-    if (sub_place_stand(ctx, 86, 114, 2, 3u, PropId::SignHighVoltage) !=
+    if (sub_place_stand(ctx, st, 86, 108, 2, 0u, PropId::FuelBarrel) !=
         entt::null)
         ++placed;
-    if (sub_place_crate(ctx, 84, 112, 2, 0u, PropId::SupplyCrate,
-                        container_row("substation_hv_locker"), 403u) != entt::null)
+    if (sub_place_stand(ctx, st, 79, 112, 2, 1u, PropId::ElectricalShield) !=
+        entt::null)
+        ++placed;
+    if (sub_place_stand(ctx, st, 82, 114, 2, 3u, PropId::Radiator) != entt::null)
+        ++placed;
+    if (sub_place_stand(ctx, st, 86, 114, 2, 3u, PropId::SignHighVoltage) !=
+        entt::null)
+        ++placed;
+    if (sub_place_crate(ctx, st, 84, 112, 2, 0u, PropId::SupplyCrate,
+                        container_row("substation_hv_locker"), 403u) !=
+        entt::null)
         ++placed;
     if (sub_place_light(ctx, st, 82, 107, 9, kFaceNegZ, PropId::BareBulb, lDrl,
                         0.3f, 2u) != entt::null)
@@ -430,10 +575,10 @@ void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
     for (int ci = 0; ci < 4; ++ci) {
         const int cx = kCells[ci][0];
         const int cy = kCells[ci][1];
-        if (sub_place_stand(ctx, cx, cy, 2, 0u, PropId::PowerTransformer) !=
+        if (sub_place_stand(ctx, st, cx, cy, 2, 0u, PropId::PowerTransformer) !=
             entt::null)
             ++placed;
-        if (sub_place_stand(ctx, cx + 2, cy, 2, 0u,
+        if (sub_place_stand(ctx, st, cx + 2, cy, 2, 0u,
                             PropId::ElectricalShield) != entt::null)
             ++placed;
         if (sub_place_wall_prop(ctx, cx - 2, cy, 5, 1u,
@@ -442,13 +587,10 @@ void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
         if (sub_place_wall_prop(ctx, cx - 2, cy + 1, 5, 1u,
                                 PropId::SignDanger6000v) != entt::null)
             ++placed;
-        if (sub_place_stand(ctx, cx - 2, cy + 2, 2, 1u, PropId::CableDrum) !=
-            entt::null)
+        if (sub_place_stand(ctx, st, cx - 2, cy - 2, 2, 1u,
+                            PropId::FuelBarrel) != entt::null)
             ++placed;
-        if (sub_place_stand(ctx, cx - 2, cy - 2, 2, 1u, PropId::FuelBarrel) !=
-            entt::null)
-            ++placed;
-        if (sub_place_crate(ctx, cx + 3, cy + 1, 2, 0u, PropId::WoodBox,
+        if (sub_place_crate(ctx, st, cx + 3, cy + 1, 2, 0u, PropId::WoodBox,
                             container_row("substation_cable_drum"),
                             404u + static_cast<std::uint32_t>(ci)) !=
             entt::null)
@@ -464,7 +606,7 @@ void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
     for (int di = 0; di < 2; ++di) {
         const int tx = 44 + di * 6;
         const Entity dt =
-            sub_place_stand(ctx, tx, 27, 14, 2u, PropId::Terminal);
+            sub_place_stand(ctx, st, tx, 27, 14, 2u, PropId::Terminal);
         if (dt != entt::null) {
             attach_prop_interact(ctx.reg, dt, iTerm);
             if (st.used < kSubMaxLights && lTerm != kNoLight) {
@@ -473,54 +615,51 @@ void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
             }
             ++placed;
         }
-        if (sub_place_stand(ctx, tx, 28, 14, 3u, PropId::MetalChair) !=
+        if (sub_place_stand(ctx, st, tx, 28, 14, 3u, PropId::MetalChair) !=
             entt::null)
             ++placed;
     }
     const Entity dTbl =
-        sub_place_stand(ctx, 47, 27, 14, 2u, PropId::KitchenTable);
+        sub_place_stand(ctx, st, 47, 27, 14, 2u, PropId::KitchenTable);
     if (dTbl != entt::null) {
         attach_prop_interact(ctx.reg, dTbl, iTable);
         ++placed;
     }
-    if (sub_place_stand(ctx, 42, 26, 14, 2u, PropId::Radiator) != entt::null)
+    if (sub_place_stand(ctx, st, 42, 26, 14, 2u, PropId::Radiator) != entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 54, 26, 14, 2u, PropId::NoticeBoard) != entt::null)
-        ++placed;
-    if (sub_place_stand(ctx, 52, 28, 14, 3u, PropId::ElectricalShield) !=
+    if (sub_place_stand(ctx, st, 54, 26, 14, 2u, PropId::NoticeBoard) !=
         entt::null)
         ++placed;
-    if (sub_place_crate(ctx, 42, 28, 14, 1u, PropId::SupplyCrate,
+    if (sub_place_stand(ctx, st, 52, 28, 14, 3u, PropId::ElectricalShield) !=
+        entt::null)
+        ++placed;
+    if (sub_place_crate(ctx, st, 42, 28, 14, 1u, PropId::SupplyCrate,
                         container_row("substation_relay_rack"), 421u) !=
         entt::null)
         ++placed;
-    if (sub_place_crate(ctx, 54, 28, 14, 0u, PropId::WoodBox,
+    if (sub_place_crate(ctx, st, 54, 28, 14, 0u, PropId::WoodBox,
                         container_row("substation_hv_locker"), 422u) !=
         entt::null)
         ++placed;
-    if (sub_place_crate(ctx, 53, 29, 14, 2u, PropId::SupplyCrate,
+    if (sub_place_crate(ctx, st, 53, 29, 14, 2u, PropId::SupplyCrate,
                         container_row("substation_hv_locker"), 423u) !=
         entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 46, 28, 14, 0u, PropId::MetalChair) != entt::null)
+    if (sub_place_stand(ctx, st, 43, 26, 14, 2u, PropId::Radiator) != entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 49, 28, 14, 0u, PropId::MetalChair) != entt::null)
-        ++placed;
-    if (sub_place_stand(ctx, 43, 26, 14, 2u, PropId::Radiator) != entt::null)
-        ++placed;
-    if (sub_place_stand(ctx, 50, 26, 14, 2u, PropId::NoticeBoard) !=
+    if (sub_place_stand(ctx, st, 50, 26, 14, 2u, PropId::NoticeBoard) !=
         entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 48, 29, 14, 3u, PropId::WaterValve) !=
+    if (sub_place_stand(ctx, st, 48, 29, 14, 3u, PropId::WaterValve) !=
         entt::null)
         ++placed;
-    if (sub_place_crate(ctx, 54, 27, 14, 0u, PropId::WoodBox,
+    if (sub_place_crate(ctx, st, 54, 27, 14, 0u, PropId::WoodBox,
                         container_row("switchboard_box"), 424u) != entt::null)
         ++placed;
     if (sub_place_light(ctx, st, 45, 27, 19, kFaceNegZ, PropId::BareBulb, lDrl,
                         0.30f, 0u) != entt::null)
         ++placed;
-    if (sub_place_light(ctx, st, 51, 27, 19, kFaceNegZ, PropId::BareBulb, lDuty,
+    if (sub_place_light(ctx, st, 51, 27, 19, kFaceNegZ, PropId::BareBulb, lUv,
                         0.30f, 1u) != entt::null)
         ++placed;
 
@@ -531,35 +670,32 @@ void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
         const int wx = kWingPosts[wi][0];
         const int wy = kWingPosts[wi][1];
         const Entity wTbl =
-            sub_place_stand(ctx, wx, wy, 2, 2u, PropId::KitchenTable);
+            sub_place_stand(ctx, st, wx, wy, 2, 2u, PropId::KitchenTable);
         if (wTbl != entt::null) {
             attach_prop_interact(ctx.reg, wTbl, iTable);
             ++placed;
         }
-        if (sub_place_stand(ctx, wx - 1, wy, 2, 0u, PropId::MetalChair) !=
-            entt::null)
-            ++placed;
-        if (sub_place_stand(ctx, wx + 1, wy, 2, 1u, PropId::MetalChair) !=
+        if (sub_place_stand(ctx, st, wx - 1, wy, 2, 0u, PropId::MetalChair) !=
             entt::null)
             ++placed;
         const Entity wSeat =
-            sub_place_stand(ctx, wx + 3, wy + 2, 2, 3u,
+            sub_place_stand(ctx, st, wx + 3, wy + 2, 2, 3u,
                             (wi & 1) == 0 ? PropId::Bench : PropId::Sofa);
         if (wSeat != entt::null) {
             attach_prop_interact(ctx.reg, wSeat, (wi & 1) == 0 ? iBench : iSofa);
             ++placed;
         }
-        if (sub_place_stand(ctx, wx - 3, wy + 2, 2, 3u, PropId::Radiator) !=
+        if (sub_place_stand(ctx, st, wx - 3, wy + 2, 2, 3u, PropId::Radiator) !=
             entt::null)
             ++placed;
-        if (sub_place_stand(ctx, wx, wy + 3, 2, 3u, PropId::NoticeBoard) !=
+        if (sub_place_stand(ctx, st, wx, wy + 3, 2, 3u, PropId::NoticeBoard) !=
             entt::null)
             ++placed;
-        if (sub_place_stand(ctx, wx - 3, wy - 2, 2, 2u,
+        if (sub_place_stand(ctx, st, wx - 3, wy - 2, 2, 2u,
                             PropId::ElectricalShield) != entt::null)
             ++placed;
         if (sub_place_crate(
-                ctx, wx + 3, wy - 2, 2, 2u,
+                ctx, st, wx + 3, wy - 2, 2, 2u,
                 (wi & 1) == 0 ? PropId::SupplyCrate : PropId::WoodBox,
                 (wi == 2) ? container_row("military_locker")
                           : ((wi & 1) == 0 ? container_row("guard_locker")
@@ -569,12 +705,12 @@ void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
     }
 
     for (int x = 38; x <= 54; x += 4) {
-        if (sub_place_stand(ctx, x, 48, 0, 2u,
-                            ((x & 4) == 0) ? PropId::CableDrum
-                                           : PropId::ElectricalShield) !=
-            entt::null)
-            ++placed;
-        if (sub_place_crate(ctx, x + 1, 49, 0, 3u, PropId::WoodBox,
+        if ((x & 4) != 0) {
+            if (sub_place_stand(ctx, st, x, 48, 0, 2u,
+                                PropId::ElectricalShield) != entt::null)
+                ++placed;
+        }
+        if (sub_place_crate(ctx, st, x + 1, 49, 0, 3u, PropId::WoodBox,
                             ((x & 4) == 0)
                                 ? container_row("substation_cable_drum")
                                 : container_row("switchboard_box"),
@@ -586,20 +722,18 @@ void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
             ++placed;
     }
     for (int y = 30; y <= 42; y += 6) {
-        if (sub_place_stand(ctx, 56, y, 0, 0u, PropId::CableDrum) != entt::null)
-            ++placed;
-        if (sub_place_crate(ctx, 57, y, 0, 0u, PropId::WoodBox,
+        if (sub_place_crate(ctx, st, 57, y, 0, 0u, PropId::WoodBox,
                             container_row("substation_cable_drum"),
                             9080u + static_cast<std::uint32_t>(y)) != entt::null)
             ++placed;
     }
 
-    if (sub_place_crate(ctx, 61, 48, 0, 0u, PropId::SupplyCrate,
-                        container_row("substation_hv_locker"), 9101u) != entt::null)
-        ++placed;
-    if (sub_place_crate(ctx, 61, 49, 0, 0u, PropId::WoodBox,
-                        container_row("safe"), 9102u) !=
+    if (sub_place_crate(ctx, st, 61, 48, 0, 0u, PropId::SupplyCrate,
+                        container_row("substation_hv_locker"), 9101u) !=
         entt::null)
+        ++placed;
+    if (sub_place_crate(ctx, st, 61, 49, 0, 0u, PropId::WoodBox,
+                        container_row("safe"), 9102u) != entt::null)
         ++placed;
     if (sub_place_light(ctx, st, 60, 48, 2, kFaceNegZ, PropId::BareBulb, lRed,
                         0.15f, 3u) != entt::null)
@@ -613,26 +747,28 @@ void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
     const int sx = kS2Origins[s2Ix][0];
     const int sy = kS2Origins[s2Ix][1];
 
-    if (sub_place_stand(ctx, sx - 2, sy + 5, 2, 0u, PropId::AcidBarrel) !=
+    if (sub_place_stand(ctx, st, sx - 2, sy + 5, 2, 0u, PropId::AcidBarrel) !=
         entt::null)
         ++placed;
-    if (sub_place_stand(ctx, sx - 2, sy + 6, 2, 0u, PropId::AcidCanister) !=
+    if (sub_place_stand(ctx, st, sx - 2, sy + 6, 2, 0u, PropId::AcidCanister) !=
         entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 22, 20, 2, 0u, PropId::CableDrum) != entt::null)
+    if (sub_place_light(ctx, st, sx - 2, sy + 5, 26, kFaceNegZ,
+                        PropId::BareBulb, lRed, 1.2f, 2u) != entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 21, 20, 2, 0u, PropId::FuelBarrel) != entt::null)
+    if (sub_place_stand(ctx, st, 21, 20, 2, 0u, PropId::FuelBarrel) !=
+        entt::null)
         ++placed;
 
-    if (sub_place_crate(ctx, sx + 5, sy + 5, 2, 0u, PropId::SupplyCrate,
+    if (sub_place_crate(ctx, st, sx + 5, sy + 5, 2, 0u, PropId::SupplyCrate,
                         container_row("substation_relay_rack"), 9201u) !=
         entt::null)
         ++placed;
-    if (sub_place_crate(ctx, sx + 6, sy + 5, 2, 0u, PropId::WoodBox,
+    if (sub_place_crate(ctx, st, sx + 6, sy + 5, 2, 0u, PropId::WoodBox,
                         container_row("substation_cable_drum"), 9202u) !=
         entt::null)
         ++placed;
-    if (sub_place_crate(ctx, sx + 7, sy + 5, 2, 0u, PropId::SupplyCrate,
+    if (sub_place_crate(ctx, st, sx + 7, sy + 5, 2, 0u, PropId::SupplyCrate,
                         container_row("safe"), 9203u) != entt::null)
         ++placed;
     if (sub_place_light(ctx, st, sx + 5, sy + 6, 8, kFaceNegZ, PropId::BareBulb,
@@ -640,15 +776,13 @@ void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
         ++placed;
 }
 
-void sub_place_s3_arms(const FloorPlaceCtx& ctx, SubLightState& st,
+void sub_place_s3_arms(const FloorPlaceCtx& ctx, SubPlaceState& st,
                        std::uint32_t& placed) {
     const LightId lDuty = light_row("duty_lantern");
     const LightId lRed = light_row("emergency_red_plafon");
 
     for (int y = 10; y <= 22; y += 4) {
-        if (sub_place_stand(ctx, 55, y, 0, 0u, PropId::CableDrum) != entt::null)
-            ++placed;
-        if (sub_place_crate(ctx, 57, y, 0, 0u, PropId::WoodBox,
+        if (sub_place_crate(ctx, st, 57, y, 0, 0u, PropId::WoodBox,
                             container_row("substation_cable_drum"),
                             9300u + static_cast<std::uint32_t>(y)) !=
             entt::null)
@@ -659,15 +793,17 @@ void sub_place_s3_arms(const FloorPlaceCtx& ctx, SubLightState& st,
             entt::null)
             ++placed;
     }
-    if (sub_place_stand(ctx, 56, 18, 0, 0u, PropId::ElectricalShield) !=
+    if (sub_place_stand(ctx, st, 56, 18, 0, 0u, PropId::ElectricalShield) !=
         entt::null)
         ++placed;
 
     for (int y = 54; y <= 82; y += 4) {
-        if (sub_place_stand(ctx, 45, y, 0, 1u, PropId::CableDrum) !=
-            entt::null)
-            ++placed;
-        if (sub_place_crate(ctx, 47, y, 0, 0u, PropId::WoodBox,
+        if ((y & 7) == 6) {
+            if (sub_place_stand(ctx, st, 45, y, 0, 1u, PropId::CableDrum) !=
+                entt::null)
+                ++placed;
+        }
+        if (sub_place_crate(ctx, st, 47, y, 0, 0u, PropId::WoodBox,
                             container_row("substation_cable_drum"),
                             9400u + static_cast<std::uint32_t>(y)) !=
             entt::null)
@@ -678,7 +814,7 @@ void sub_place_s3_arms(const FloorPlaceCtx& ctx, SubLightState& st,
             entt::null)
             ++placed;
     }
-    if (sub_place_stand(ctx, 46, 70, 0, 0u, PropId::ElectricalShield) !=
+    if (sub_place_stand(ctx, st, 46, 70, 0, 0u, PropId::ElectricalShield) !=
         entt::null)
         ++placed;
     if (sub_place_light(ctx, st, 46, 78, 2, kFaceNegZ, PropId::BareBulb, lRed,
@@ -687,49 +823,48 @@ void sub_place_s3_arms(const FloorPlaceCtx& ctx, SubLightState& st,
 }
 
 void sub_place_guard_post_and_s3_room(const FloorPlaceCtx& ctx,
-                                      SubLightState& st,
+                                      SubPlaceState& st,
                                       std::uint32_t& placed) {
     const LightId lDrl = light_row("drl_fluorescent");
     const LightId lUv = light_row("quartz_uv_lamp");
     const InteractId iTable = interact_row("kitchen_table");
 
     const Entity gTbl =
-        sub_place_stand(ctx, 31, 99, 2, 0u, PropId::KitchenTable);
+        sub_place_stand(ctx, st, 31, 99, 2, 0u, PropId::KitchenTable);
     if (gTbl != entt::null) {
         attach_prop_interact(ctx.reg, gTbl, iTable);
         ++placed;
     }
-    if (sub_place_stand(ctx, 29, 99, 2, 0u, PropId::MetalChair) != entt::null)
-        ++placed;
-    if (sub_place_stand(ctx, 33, 99, 2, 0u, PropId::MetalChair) != entt::null)
-        ++placed;
-    if (sub_place_stand(ctx, 29, 102, 2, 3u, PropId::NoticeBoard) !=
+    if (sub_place_stand(ctx, st, 29, 99, 2, 0u, PropId::MetalChair) !=
         entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 35, 102, 2, 3u, PropId::Radiator) != entt::null)
+    if (sub_place_stand(ctx, st, 33, 99, 2, 0u, PropId::MetalChair) !=
+        entt::null)
         ++placed;
-    if (sub_place_crate(ctx, 36, 99, 2, 1u, PropId::SupplyCrate,
+    if (sub_place_stand(ctx, st, 29, 102, 2, 3u, PropId::NoticeBoard) !=
+        entt::null)
+        ++placed;
+    if (sub_place_stand(ctx, st, 35, 102, 2, 3u, PropId::Radiator) != entt::null)
+        ++placed;
+    if (sub_place_crate(ctx, st, 36, 99, 2, 1u, PropId::SupplyCrate,
                         container_row("guard_locker"), 9501u) != entt::null)
         ++placed;
-    if (sub_place_crate(ctx, 36, 101, 2, 1u, PropId::SupplyCrate,
-                        container_row("military_locker"), 9502u) !=
-        entt::null)
+    if (sub_place_crate(ctx, st, 36, 101, 2, 1u, PropId::SupplyCrate,
+                        container_row("military_locker"), 9502u) != entt::null)
         ++placed;
     if (sub_place_light(ctx, st, 32, 100, 44, kFaceNegZ, PropId::FloodLamp,
                         lDrl, 1.8f, 0u) != entt::null)
         ++placed;
 
-    if (sub_place_stand(ctx, 60, 46, 0, 0u, PropId::CableDrum) != entt::null)
+    if (sub_place_stand(ctx, st, 60, 46, 0, 0u, PropId::CableDrum) != entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 62, 50, 0, 2u, PropId::ElectricalShield) !=
+    if (sub_place_stand(ctx, st, 62, 50, 0, 2u, PropId::ElectricalShield) !=
         entt::null)
         ++placed;
-    if (sub_place_crate(ctx, 59, 48, 0, 0u, PropId::WoodBox,
+    if (sub_place_crate(ctx, st, 59, 48, 0, 0u, PropId::WoodBox,
                         container_row("safe"), 9510u) != entt::null)
         ++placed;
-    if (sub_place_stand(ctx, 59, 50, 0, 2u, PropId::CableDrum) != entt::null)
-        ++placed;
-    if (sub_place_crate(ctx, 62, 47, 0, 0u, PropId::WoodBox,
+    if (sub_place_crate(ctx, st, 62, 47, 0, 0u, PropId::WoodBox,
                         container_row("substation_cable_drum"), 9511u) !=
         entt::null)
         ++placed;
@@ -737,12 +872,14 @@ void sub_place_guard_post_and_s3_room(const FloorPlaceCtx& ctx,
                         0.15f, 1u) != entt::null)
         ++placed;
 
-    if (sub_place_crate(ctx, 43, 28, 2, 0u, PropId::SupplyCrate,
+    if (sub_place_crate(ctx, st, 43, 28, 2, 0u, PropId::SupplyCrate,
                         container_row("substation_hv_locker"), 9520u) !=
         entt::null)
         ++placed;
-    if (sub_place_crate(ctx, 44, 28, 2, 0u, PropId::WoodBox,
+    if (sub_place_crate(ctx, st, 44, 28, 2, 0u, PropId::WoodBox,
                         container_row("safe"), 9521u) != entt::null)
+        ++placed;
+    if (sub_place_stand(ctx, st, 43, 25, 2, 3u, PropId::Crowbar) != entt::null)
         ++placed;
     if (sub_place_light(ctx, st, 43, 27, 8, kFaceNegZ, PropId::BareBulb,
                         light_row("emergency_red_plafon"), 0.25f, 2u) !=
@@ -754,7 +891,10 @@ void sub_place_guard_post_and_s3_room(const FloorPlaceCtx& ctx,
 
 std::uint32_t substation_place(const FloorPlaceCtx& ctx) {
     if (ctx.rooms.size() < 8u) return 0u;
-    SubLightState st;
+    SubPlaceState st{
+        std::vector<std::uint64_t>(kMacroCells / 64u, 0ull),
+        0u,
+    };
     std::uint32_t placed = 0u;
     sub_place_hubs_and_shelters(ctx, st, placed);
     sub_place_cathedral_machinery(ctx, st, placed);

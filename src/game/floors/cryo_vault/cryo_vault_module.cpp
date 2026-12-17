@@ -138,7 +138,7 @@ void cryo_attach_crate_preset(Registry& reg, Entity e, CryoCratePreset preset,
                                seed);
             break;
         case kCryoCrateCoreSafe:
-            (void)attach_crate(reg, e, container_row("reactor_core_safe"),
+            (void)attach_crate(reg, e, container_row("cryo_vault_safe"),
                                floorNumber, seed);
             break;
         case kCryoCrateTechCloset:
@@ -146,7 +146,7 @@ void cryo_attach_crate_preset(Registry& reg, Entity e, CryoCratePreset preset,
                                floorNumber, seed);
             break;
         case kCryoCrateDeconCase:
-            (void)attach_crate(reg, e, container_row("reactor_decon_case"),
+            (void)attach_crate(reg, e, container_row("archive_cryo_case"),
                                floorNumber, seed);
             break;
         case kCryoCrateCryoSafe:
