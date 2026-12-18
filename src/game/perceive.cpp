@@ -254,9 +254,7 @@ bool perceive_sees(const Registry& reg, const MacroGrid& grid,
     const float rawSightM =
         obsBase.sightM *
         std::max(0.0f, body_quantity(reg, observer, Quantity::SightRange, tick));
-    const float sightM = std::isfinite(rawSightM)
-                             ? std::min(kMaxSightRangeM, rawSightM)
-                             : 0.0f;
+    const float sightM = std::isfinite(rawSightM) ? rawSightM : 0.0f;
     const float fovCos = effective_fov_cos(
         obsBase.fovCos, body_quantity(reg, observer, Quantity::SightFov, tick));
     if (fovCos > 1.0f || !(sightM > 0.0f)) return false;
@@ -344,12 +342,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         }
     }
 
-    const std::size_t bodyCount = bodies.size();
-    const std::size_t startIdx =
-        bodyCount > 0u ? static_cast<std::size_t>((tick * 131ull) % bodyCount)
-                       : 0u;
-    for (std::size_t bodyStep = 0u; bodyStep < bodyCount; ++bodyStep) {
-        const Body& self = bodies[(startIdx + bodyStep) % bodyCount];
+    for (const Body& self : bodies) {
         const Entity e = self.e;
         const vec3& pos = self.pos;
         const MobRef* mr = self.mr;
@@ -365,9 +358,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         const float rawSightM =
             base.sightM *
             std::max(0.0f, body_quantity(reg, e, Quantity::SightRange, tick));
-        const float sightM = std::isfinite(rawSightM)
-                                 ? std::min(kMaxSightRangeM, rawSightM)
-                                 : 0.0f;
+        const float sightM = std::isfinite(rawSightM) ? rawSightM : 0.0f;
         const float fovCos = effective_fov_cos(
             base.fovCos, body_quantity(reg, e, Quantity::SightFov, tick));
         const Look* look = reg.try_get<const Look>(e);
@@ -375,9 +366,6 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         if (blind) ++out.blind;
 
         Senses& sen = reg.get_or_emplace<Senses>(e);
-        const Entity prevFoe = sen.foe;
-        const float prevFoeDist = sen.foeDist;
-        const std::uint8_t prevVisible = sen.visible;
         sen.foe = entt::null;
         sen.foeDist = -1.0f;
         sen.visible = 0;
@@ -402,7 +390,6 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         vec3 bestBearing{0.0f, 0.0f, 0.0f};
 
         if (!blind) {
-            bool hitBudget = false;
             auto check_candidate = [&](const Body& other) {
                 const Entity t = other.e;
                 if (t == e) return;
@@ -435,10 +422,6 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                     if (d2 > effSight * effSight) return;
                 }
                 ++out.pairsCone;
-                if (out.rays >= kMaxSightRaysPerTick) {
-                    hitBudget = true;
-                    return;
-                }
                 ++out.rays;
                 const vec3 at{eye.x + bx, eye.y + by, eye.z + bz};
                 const float trMed = sight_transmittance(grid, subMat, eye, at);
@@ -469,35 +452,18 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                 const int cx = bucket_coord(pos.x);
                 const int cy = bucket_coord(pos.y);
                 const int cz = bucket_coord(pos.z);
-                for (int dz = -radCells; dz <= radCells && !hitBudget; ++dz)
-                    for (int dy = -radCells; dy <= radCells && !hitBudget; ++dy)
-                        for (int dx = -radCells; dx <= radCells && !hitBudget; ++dx) {
+                for (int dz = -radCells; dz <= radCells; ++dz)
+                    for (int dy = -radCells; dy <= radCells; ++dy)
+                        for (int dx = -radCells; dx <= radCells; ++dx) {
                             std::uint32_t idx =
                                 bucketHead[bucket_index(cx + dx, cy + dy, cz + dz)];
-                            while (idx != ~std::uint32_t{0} && !hitBudget) {
+                            while (idx != ~std::uint32_t{0}) {
                                 check_candidate(bodies[idx]);
                                 idx = bucketNext[idx];
                             }
                         }
             } else {
-                for (const Body& other : bodies) {
-                    check_candidate(other);
-                    if (hitBudget) break;
-                }
-            }
-            if (hitBudget) {
-                ++out.budgetHit;
-                if (sen.foe == entt::null && prevFoe != entt::null &&
-                    reg.valid(prevFoe) && !reg.any_of<Dead, Corpse>(prevFoe)) {
-                    const Transform* pt = reg.try_get<const Transform>(prevFoe);
-                    if (pt != nullptr && pt->layer == layer) {
-                        sen.foe = prevFoe;
-                        sen.foeDist = prevFoeDist;
-                        sen.visible = prevVisible;
-                        const vec3 prevEye = eye_of(reg, prevFoe, pt->pos, gf);
-                        bestBearing = wrap_delta3(eye, prevEye, kWorldExtent);
-                    }
-                }
+                for (const Body& other : bodies) check_candidate(other);
             }
         }
 
