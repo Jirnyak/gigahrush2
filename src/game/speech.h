@@ -195,7 +195,7 @@ inline bool speech_banter_enqueue(SpeechBanterQueue& q, NpcId targetNpc,
         return false;
     const std::uint32_t lo = targetNpc < partnerNpc ? targetNpc : partnerNpc;
     const std::uint32_t hi = targetNpc < partnerNpc ? partnerNpc : targetNpc;
-    const std::uint32_t ph = (lo * 2654435761u) ^ (hi * 2246822519u) | 1u;
+    const std::uint32_t ph = ((lo * 2654435761u) ^ (hi * 2246822519u)) | 1u;
     for (std::size_t i = 0; i < kSpeechBanterCap; ++i) {
         if (q.pairHash[i] == ph && nowTick < q.pairUntilTick[i]) return false;
         if (q.slots[i].active != 0u && q.slots[i].targetNpc == targetNpc)

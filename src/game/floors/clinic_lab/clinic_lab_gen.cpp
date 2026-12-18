@@ -44,7 +44,6 @@ inline constexpr std::uint64_t kLabRailW = lab_rect_mask(0, 0, 0, 7);
 inline constexpr std::uint64_t kLabRailE = lab_rect_mask(7, 7, 0, 7);
 inline constexpr std::uint64_t kLabRailS = lab_rect_mask(0, 7, 0, 0);
 inline constexpr std::uint64_t kLabRailN = lab_rect_mask(0, 7, 7, 7);
-inline constexpr std::uint64_t kLabPost2x2 = lab_rect_mask(3, 4, 3, 4);
 
 struct LabMats {
     CellType concrete;
