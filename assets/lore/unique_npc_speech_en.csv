@@ -1,0 +1,601 @@
+id,character_id,voice_id,situation,when,on_verb,after_verb,prio,flags,emotion,reply_tag,text_en
+unpc_olga_001,olga_medic,unique_olga_medic,SOCIAL,in_medbay,,drink,3,OncePerFloor|ExpectReply,relief,wake_up,"Awake at last. Easy, do not jump up or your head will spin. Mug is on the nightstand, drink some water first."
+unpc_olga_002,olga_medic,unique_olga_medic,SOCIAL,in_medbay,,store,3,OncePerFloor,neutral,wake_locker,"Evac team carried you in here, nobody else made it off that wing. Your gear is stacked in the end locker."
+unpc_olga_003,olga_medic,unique_olga_medic,SOCIAL,in_medbay,,eat,2,,neutral,wake_cantina,"Once your legs hold, walk down the hall to the canteen. You need hot broth right now, not heroics."
+unpc_olga_004,olga_medic,unique_olga_medic,SOCIAL,in_medbay,,sleep,2,,neutral,wake_rest,"That cot stays yours for now, catch your breath. Just keep muddy boots off the sheet, nobody here has time for laundry."
+unpc_olga_005,olga_medic,unique_olga_medic,SOCIAL,in_medbay,,work,2,ExpectReply,question,first_errand,"Back on your feet a bit? Stop by my desk then, got an errand on this floor. Sitting still after what happened only makes it worse."
+unpc_olga_006,olga_medic,unique_olga_medic,AMBIENT,in_medbay,,,1,,neutral,floor0_life,"Ordinary residential floor here, they just kept my clinic near the entry. Tenants bicker and slam doors, at least they are breathing."
+unpc_olga_007,olga_medic,unique_olga_medic,SOCIAL,no_water_bottle,,drink,2,ExpectReply,question,check_water,"Your lips are cracked dry and you have no canteen on you. Drop by the kitchen near the lift, there is boiled water in the tank."
+unpc_olga_008,olga_medic,unique_olga_medic,SOCIAL,has_water_bottle,,,1,,relief,good_water,"Carrying water with you, smart habit. After a gas wave, kidneys are the first thing to fail on everyone."
+unpc_olga_009,olga_medic,unique_olga_medic,WOUNDED,in_medbay,heal,,3,,pain,treat_player,"Sit on the stool, hold still. Let me see that shoulder... needs stitches, where on earth were you going like this?"
+unpc_olga_010,olga_medic,unique_olga_medic,SOCIAL,has_ai2_medkit,,heal,2,,relief,see_ai2,Saved an orange medkit? Good on you. Just do not waste the painkiller unless a bone actually snaps.
+unpc_olga_011,olga_medic,unique_olga_medic,SOCIAL,deed_healer,,heal,3,,relief,praise_healer,"Heard you bandaged that guy in the hall instead of walking past. Thank you, two hands are never enough for a whole floor."
+unpc_olga_012,olga_medic,unique_olga_medic,SOCIAL,deed_killer,,,2,,neutral,judge_killer,"That is someone else's blood on your cuff, I can tell at a glance. Not my place to judge, just leave the gun outside my door."
+unpc_olga_013,olga_medic,unique_olga_medic,SOCIAL,deed_robber,,,2,,threat,scold_robber,"Tenants say gear is vanishing from lockers. If I find out you are digging through their bags, do not come asking me for gauze."
+unpc_olga_014,olga_medic,unique_olga_medic,SOCIAL,no_gasmask,,trade,2,ExpectReply,question,warn_mask,"Heading to the lower landings without a mask? Stop acting foolish, get even an old respirator or I am pumping your lungs again."
+unpc_olga_015,olga_medic,unique_olga_medic,SOCIAL,wearing_gasmask,,,1,,neutral,mask_fit,"Pull the mask off inside my office, let your skin breathe. The bridge of your nose is rubbed raw already."
+unpc_olga_016,olga_medic,unique_olga_medic,SOCIAL,no_spare_filter,,trade,2,,neutral,warn_filter,"Keep a spare canister in your pack at all times. Wet charcoal gives no warning, your throat just turns sweet."
+unpc_olga_017,olga_medic,unique_olga_medic,SOCIAL,has_gasmask_filter,,,1,,relief,good_filter,"Found a dry filter? Good, wrap it tight so the pipe dampness does not ruin it."
+unpc_olga_018,olga_medic,unique_olga_medic,SOCIAL,has_ammonia,,fulfil,2,,relief,need_ammonia,"Brought the ammonia ampoules unbroken? Hand them over quick, a fitter from the morning shift is still half out from the smoke."
+unpc_olga_019,olga_medic,unique_olga_medic,SOCIAL,has_psi_stabilizer,,fulfil,3,,relief,psi_serum,"Stabilizer from the institute? Did not think you would get it out. Folks downstairs are talking to the pipes, this will save them."
+unpc_olga_020,olga_medic,unique_olga_medic,SOCIAL,has_anti_spore_inhaler_2,,fulfil,2,,relief,spore_inhalers,"Two inhalers, both seals intact. Put them on the desk, I will call the laundry crew in before their lungs clog up."
+unpc_olga_021,olga_medic,unique_olga_medic,HIDE,samosbor_warning,,shelter,3,Whisper|ExpectReply,panic,siren_warning,"Hear that? It is howling... Drop everything, run for the far airlock, I will grab the stretcher!"
+unpc_olga_022,olga_medic,unique_olga_medic,FOG,in_hermetic_samosbor,,shelter,3,Whisper,fear,hermetic_wait,"Quiet now, breathe steady, save the air. The bolt holds, let the walls crack outside, we will sit it out."
+unpc_olga_023,olga_medic,unique_olga_medic,AFTER,samosbor_aftermath,,heal,3,ExpectReply,aftermath,after_wave,"All-clear sounded... Wait, do not unbolt it yet, let the dust settle. Then we check the flats to see who made it."
+unpc_olga_024,olga_medic,unique_olga_medic,WOUNDED,in_toxic_gas_unmasked,,heal,3,Loud,panic,gas_cough,"Khh... Stings the eyes! Wet a rag and press it to your face, get out of this wing!"
+unpc_olga_025,olga_medic,unique_olga_medic,WOUNDED,in_acid_unprotected,,heal,3,Loud,pain,acid_burn,"Stay out of that puddle, it eats boots in a second! Pour water over it if any touched your skin!"
+unpc_olga_026,olga_medic,unique_olga_medic,COMBAT,,strike,combat,3,Loud,shout,combat_defend,"Keep that away from my door! I am patching people up in here, not running a shooting range!"
+unpc_olga_027,olga_medic,unique_olga_medic,FEAR,,flee,safety,2,,fear,fear_retreat,"Back, fall back toward the clinic! Do not drop the bandage box, we will not find another!"
+unpc_olga_028,olga_medic,unique_olga_medic,SLEEP,,,sleep,1,,sleepy,tired_shift,Third day running with barely any sleep... Eyes are shutting on me and three dressings still wait on the table.
+unpc_olga_029,olga_medic,unique_olga_medic,THIRST,,,drink,1,,thirst,dry_throat,"Kettle went cold again, I would settle for lukewarm water. This dust tears up my throat."
+unpc_olga_030,olga_medic,unique_olga_medic,HUNGER,,,eat,1,,hunger,missed_meal,"Not a crumb since morning. If you head to the canteen, ask Aunt Valya whether any porridge is left."
+unpc_olga_031,olga_medic,unique_olga_medic,WORK,in_medbay,,work,1,,work,sort_meds,"Iodine at the bottom, half a bottle of alcohol left, yet plenty of gauze. Great way to run a ward."
+unpc_olga_032,olga_medic,unique_olga_medic,SOCIAL,partner_friendly,,social,2,ExpectReply,relief,friendly_chat,"Stopped by to check in? Sit down, catch your breath a minute. Glad to see real color back in your face."
+unpc_olga_033,olga_medic,unique_olga_medic,SOCIAL,partner_trusted,,social,3,,neutral,trusted_confide,"Know how many they hauled in after that night? Eight floors went silent at once. Tenants whisper, and I dread thinking why."
+unpc_olga_034,olga_medic,unique_olga_medic,SOCIAL,high_reputation_ally,,heal,3,,relief,ally_care,"For you I will always keep a clean bandage and hot tea aside. Do not vanish for too long, all right?"
+unpc_olga_035,olga_medic,unique_olga_medic,SOCIAL,veteran_lv5,,,2,,neutral,notice_growth,"You have hardened up since that day on my cot. Different look in your eyes now, steadier step in the halls."
+unpc_olga_036,olga_medic,unique_olga_medic,SOCIAL,veteran_lv10,,,2,,neutral,deep_warning,"If the deep sectors are pulling you in, listen closely. Never trust silence on the lower floors, it is worse than any siren."
+unpc_olga_037,olga_medic,unique_olga_medic,SOCIAL,perk_field_paramedic,,heal,3,,relief,fellow_medic,"You have steady hands, clean bandaging too. Want to stay on as my assistant? Kidding, I can tell you will not sit still."
+unpc_olga_038,olga_medic,unique_olga_medic,SOCIAL,armed_firearm_rifle,,,2,,neutral,see_rifle,Rifle on your shoulder... Must be getting ugly out there. Check the safety before you walk around neighbors.
+unpc_olga_039,olga_medic,unique_olga_medic,SOCIAL,holding_flashlight,,,1,,neutral,see_lamp,"Working flashlight, good. Half the bulbs in the old wing burned out and the electrician has been stalling for three days."
+unpc_olga_040,olga_medic,unique_olga_medic,SOCIAL,in_kitchen,,eat,1,,neutral,kitchen_meet,Followed the smell of soup too? Grab a bowl before the shift crew scrapes the pot clean.
+unpc_olga_041,olga_medic,unique_olga_medic,SOCIAL,,social,,0,ExpectReply,question,ask_yakov,"If you want to figure out what happened that night, find Yakov Davidovich. The old man grumbles, yet he knows the passages better than anyone."
+unpc_olga_042,olga_medic,unique_olga_medic,SOCIAL,,,trade,0,,neutral,mention_bazaar,"The broker at the Bazaar skin-flints everybody, yet antibiotics only turn up through him lately. Haggle hard, do not be shy."
+unpc_olga_043,olga_medic,unique_olga_medic,SOCIAL,has_note_infirmary,,social,2,,fear,infirmary_note,"Where did you get a page from the old infirmary? Let me see... Lord, I knew half these names myself."
+unpc_olga_044,olga_medic,unique_olga_medic,SOCIAL,has_samosbor_schedule,,,2,,question,schedule_ask,Got hold of an alert schedule? Fat lot of good it does when an unscheduled wave hits whenever it pleases.
+unpc_olga_045,olga_medic,unique_olga_medic,SOCIAL,has_veretar_sand,,,3,,fear,sand_warn,"Do not open that pouch in here! Once that white sand hits your lungs, no inhaler on earth pulls it back out."
+unpc_olga_046,olga_medic,unique_olga_medic,SOCIAL,wearing_cultist_robe,,,2,,question,cult_robe,"What on earth are you wearing? Stay clear of those quiet ones, they smile gently and then neighbors vanish from the halls."
+unpc_olga_047,olga_medic,unique_olga_medic,SOCIAL,wearing_liquidator_armor,,,2,,neutral,liq_suit,"Solid suit, thick lining. You sweat buckets inside it though, take salt or your calves will lock up."
+unpc_olga_048,olga_medic,unique_olga_medic,AMBIENT,,,,0,,neutral,idle_1,Someone smashed a glass in the tavern around the corner again. They will be in here with sliced palms any minute now.
+unpc_olga_049,olga_medic,unique_olga_medic,AMBIENT,,,,0,,neutral,idle_2,"Cold draft blowing straight from the shaft, I should wedge the hall door shut before the whole wing catches a chill."
+unpc_olga_050,olga_medic,unique_olga_medic,AMBIENT,,,,0,,work,idle_3,"Where did I set those scissors down? They were right on the ledge a second ago, my memory is shot."
+unpc_olga_051,olga_medic,unique_olga_medic,AMBIENT,,,,0,,neutral,idle_4,Lamp over my desk has been blinking since dawn. My eyes ache trying to read small print.
+unpc_olga_052,olga_medic,unique_olga_medic,SOCIAL,,fulfil,,2,,relief,quest_done,"Thank you kindly, you really pulled us through. Take supplies from the shelf and do not argue, you need them more downstairs."
+unpc_olga_053,olga_medic,unique_olga_medic,SOCIAL,,heal,,1,,neutral,after_heal,"Done, tied off. Keep weight off that arm for a day, pop those stitches and I am sewing it raw next time."
+unpc_olga_054,olga_medic,unique_olga_medic,SOCIAL,partner_hostile,,,2,,threat,hostile_ban,"Get out of my clinic. With blood on your hands and malice in your eyes, we have nothing to talk about."
+unpc_olga_055,olga_medic,unique_olga_medic,SOCIAL,deed_clean_hands,,,2,,relief,clean_hands,Rare these days to meet someone who has not sold out a neighbor for a crust of bread. Stay that way.
+unpc_olga_056,olga_medic,unique_olga_medic,SOCIAL,has_radio,,,1,,question,ask_radio,Does that radio still work? Picking up anything from the upper floors or just dead static?
+unpc_olga_057,olga_medic,unique_olga_medic,RELIEF,,,toilet,1,,neutral,wash_hands,"Going to wash my hands with soap, water is freezing yet at least it runs clear today."
+unpc_olga_058,olga_medic,unique_olga_medic,SOCIAL,samosbor_recent,,,2,,aftermath,post_wave_care,Halls always feel eerie after a wave passes. Ears ringing at all? Drink plenty of water either way.
+unpc_olga_059,olga_medic,unique_olga_medic,SOCIAL,in_storage,,store,1,,work,storage_check,Sorting through the old crates hoping a few rolls of gauze turned up. Barely a month of stock left.
+unpc_olga_060,olga_medic,unique_olga_medic,SOCIAL,,,social,0,ExpectReply,question,farewell_care,"Heading back to the lift? Got matches and a bandage at least? Watch your head, miracles rarely strike twice."
+unpc_yakov_001,yakov_guide,unique_yakov_guide,SOCIAL,,,social,2,OncePerFloor|ExpectReply,question,meet_yakov,"Ah, you are the one Olga pulled back from the brink? Have a seat, do not stand like a post. Yakov Davidovich, been rooted here forever."
+unpc_yakov_002,yakov_guide,unique_yakov_guide,SOCIAL,,,social,1,,neutral,world_size,"Nobody remembers where Gigahrush starts or where the roof sits. My grandfather was born here, I will die here, and the halls keep stretching."
+unpc_yakov_003,yakov_guide,unique_yakov_guide,SOCIAL,,,social,2,ExpectReply,question,hint_eight,"Strange night that was, lad. Eight living floors hit inside an hour, without the usual pipe groan beforehand. Did you hear any ringing?"
+unpc_yakov_004,yakov_guide,unique_yakov_guide,SOCIAL,partner_friendly,,social,2,,neutral,hint_shift,"Years back a wave rolled straight along the seams. This time it bent sideways like a draft... Maybe the vents collapsed, maybe worse."
+unpc_yakov_005,yakov_guide,unique_yakov_guide,SOCIAL,partner_trusted,,social,3,,whisper,hint_stranger,"Hold on, let me tell you quietly. A week before the trouble, some researcher came through, polite, carrying a case. Kept asking about dampers in the Crossing."
+unpc_yakov_006,yakov_guide,unique_yakov_guide,SOCIAL,has_note_blame,,social,3,,question,note_crossing,"Well now... A relay cipher from the Crossing! Where did you dig it up? Neat hand, not local, someone was rewriting circuits right before the surge."
+unpc_yakov_007,yakov_guide,unique_yakov_guide,SOCIAL,has_relay_diagram,,fulfil,3,,relief,relay_clue,Look at that... See those draft marks? Like the dampers tripped out of sequence... We ought to check old logs in the archive for leads.
+unpc_yakov_008,yakov_guide,unique_yakov_guide,SOCIAL,has_archive_permit,,social,2,,neutral,archive_advice,"Got an archive pass? Just do not breathe on the shelves, the keeper is touchy, yet he has forty years of logs bound tight."
+unpc_yakov_009,yakov_guide,unique_yakov_guide,SOCIAL,,,patrol,1,,neutral,crossing_lore,"You can cut through the Crossing, works like old sewers between tiers. Guard your lamp and check overhead, the ceiling moves sometimes."
+unpc_yakov_010,yakov_guide,unique_yakov_guide,SOCIAL,,,patrol,1,,neutral,padic_lore,"Stairs in the Stairwell twist on you if you sprint in the dark. Walk slow, count the steps, and ignore voices calling behind doors."
+unpc_yakov_011,yakov_guide,unique_yakov_guide,SOCIAL,holding_flashlight,,,1,,neutral,lamp_tip,"Good lamp, steady beam. On far landings do not flash it straight ahead first, listen to who is breathing there."
+unpc_yakov_012,yakov_guide,unique_yakov_guide,SOCIAL,holding_crowbar,,,1,,relief,crowbar_tip,"Crowbar in hand, now you are talking. Pries a stuck door loose and cools down a beast when your clips run dry."
+unpc_yakov_013,yakov_guide,unique_yakov_guide,SOCIAL,has_fog_detector,,,2,,neutral,detector_tip,Fog detector is a clever box. Slow clicks mean you still have time; solid rattle means drop your pack and bolt for a blast door.
+unpc_yakov_014,yakov_guide,unique_yakov_guide,SOCIAL,has_samosbor_schedule,,,2,,neutral,schedule_lore,"Scheduled waves get posted ahead, folks even have time to turn off the kettle. The word unscheduled makes old knees shake."
+unpc_yakov_015,yakov_guide,unique_yakov_guide,SOCIAL,has_gas_sample_ampoule,,,2,,question,ampoule_tip,"Do not carry that glass vial loose in a pocket, you will crush it in a scramble. Scientists pay well for it, yet it stains skin for weeks if it cracks."
+unpc_yakov_016,yakov_guide,unique_yakov_guide,SOCIAL,has_blueprint_t3,,,3,,whisper,blueprint_awe,"Oh... Old blueprints from the deep tiers! Do not flash those at the Bazaar, lad, folks will corner you in the first dead end for that folder."
+unpc_yakov_017,yakov_guide,unique_yakov_guide,SOCIAL,in_kitchen,,eat,1,,relief,tea_story,"Tea is weak today, at least the boiling water is honest. Sit, warm your fingers on the mug, I will tell you which lower wings stayed dry."
+unpc_yakov_018,yakov_guide,unique_yakov_guide,SOCIAL,in_workshop,,craft,1,,neutral,workshop_lore,"Old Soviet iron in this workshop, hit it with a sledgehammer and it still runs. Not like these wire contraptions people rig up now."
+unpc_yakov_019,yakov_guide,unique_yakov_guide,SOCIAL,has_dice,,social,2,ExpectReply,question,dice_game,"Bone die rattling in your pocket? Let us toss a quick round while it is quiet. No sleight of hand, I hear it by the click."
+unpc_yakov_020,yakov_guide,unique_yakov_guide,SOCIAL,partner_broke,,,1,,neutral,broke_advice,"Pockets empty? Happens to all of us. Take a small errand from Olga or the board, earns bread and a filter in one shift."
+unpc_yakov_021,yakov_guide,unique_yakov_guide,HIDE,samosbor_warning,,shelter,3,Whisper|ExpectReply,fear,yakov_siren,"There she goes... Do not bolt blind, cut through the right doorway, that bolt has not jammed yet!"
+unpc_yakov_022,yakov_guide,unique_yakov_guide,FOG,in_hermetic_samosbor,,shelter,3,Whisper,fear,yakov_fog,"Hear it scraping on the iron... Let it scrape. Whatever you do, never answer a knock, even if it calls in your neighbor's voice."
+unpc_yakov_023,yakov_guide,unique_yakov_guide,AFTER,samosbor_aftermath,,,2,,aftermath,yakov_after,"Passed us by again. Knees ache when the air shifts, getting too old for sprints like that. You in one piece?"
+unpc_yakov_024,yakov_guide,unique_yakov_guide,COMBAT,,strike,combat,3,Loud,shout,yakov_fight,"Get behind the pillar, fool! Do not rush it head-on, hit its legs or hold the choke!"
+unpc_yakov_025,yakov_guide,unique_yakov_guide,FEAR,,flee,safety,2,,fear,yakov_flee,"No, not that way, eyes blinked in the dark! Turn back, ease out quiet!"
+unpc_yakov_026,yakov_guide,unique_yakov_guide,WOUNDED,,heal,,3,,pain,yakov_hurt,"Ugh... Clipped my ribs, wretched thing. Hand me a bandage, lad, cannot reach it myself, hands are shaking."
+unpc_yakov_027,yakov_guide,unique_yakov_guide,SOCIAL,veteran_lv5,,,2,,relief,yakov_respect,"Looking at you, no accident you made it out. You move quiet across floors, skip stupid brawls, you will last."
+unpc_yakov_028,yakov_guide,unique_yakov_guide,SOCIAL,veteran_lv10,,,3,,neutral,yakov_deep,"You have pushed deeper than most ever do. Down there people are scarce, just wall voices and old machines. Never go down tired."
+unpc_yakov_029,yakov_guide,unique_yakov_guide,SOCIAL,has_note_khrushi,,,2,,neutral,note_khrushi,"Scrap from Khrushi? Oh, I know that cubby under the stairs. Old folks hid salt there when rations got cut."
+unpc_yakov_030,yakov_guide,unique_yakov_guide,SOCIAL,has_note_boiler,,,2,,neutral,note_boiler,Boiler room report... Valves blow down there all the time and the fitter takes the fall. Never step into that steam without a mask.
+unpc_yakov_031,yakov_guide,unique_yakov_guide,SOCIAL,has_note_padic,,,2,,whisper,note_padic,"Chalk marks from the Stairwell? Cultists love scribbling on walls, yet do not laugh it off. Sometimes chalk leads straighter than a map."
+unpc_yakov_032,yakov_guide,unique_yakov_guide,SOCIAL,deed_killer,,,2,,neutral,yakov_killer,"See you learned not to ask twice. Soft folks do not last in these halls, yet turning feral is way too easy too."
+unpc_yakov_033,yakov_guide,unique_yakov_guide,SOCIAL,deed_clean_hands,,,2,,relief,yakov_clean,"Clean hands are rare inside Gigahrush. Watch yourself, few of your kind left."
+unpc_yakov_034,yakov_guide,unique_yakov_guide,SOCIAL,wearing_veretar_lens,,,3,,whisper,yakov_lens,Take that glass off when you talk to me. Sends a chill down my spine like something is looking straight through me.
+unpc_yakov_035,yakov_guide,unique_yakov_guide,SOCIAL,has_valve_tag,,,2,,neutral,valve_tag,"Heat-main valve tag! Stubborn sort, are you not, I have not climbed down there in ten years, damp to the bone."
+unpc_yakov_036,yakov_guide,unique_yakov_guide,SOCIAL,has_rail_pass,,,2,,neutral,rail_pass,"Rail depot pass still good? Cold still blows down those tracks and diesel pools in the pits, do not drop a match."
+unpc_yakov_037,yakov_guide,unique_yakov_guide,SOCIAL,has_contraband_manifest,,,3,,whisper,manifest_warn,"Tuck that folder deep! Institute papers like silence, and the folks whose signatures sit inside hate witnesses."
+unpc_yakov_038,yakov_guide,unique_yakov_guide,SOCIAL,in_hermetic,,,1,,relief,hermetic_calm,Easier to breathe in a sealed room even if the walls press in. At least you know the floor stays solid under your boots.
+unpc_yakov_039,yakov_guide,unique_yakov_guide,SOCIAL,smart_4,,social,2,,neutral,smart_talk,"Sharp head on your shoulders, you catch details. Watch the elevator plaques across floors then, numbers skip for a reason."
+unpc_yakov_040,yakov_guide,unique_yakov_guide,SOCIAL,cha_4,,social,2,,relief,cha_talk,"You know how to talk to folks. A steady word buys more than a magazine around here, especially at someone else's post."
+unpc_yakov_041,yakov_guide,unique_yakov_guide,SOCIAL,,,social,0,,neutral,party_opinion,"Folks gossip about the Party, yet hunting for villains there is foolish. They sit way up top, our floors are just lines in a ledger."
+unpc_yakov_042,yakov_guide,unique_yakov_guide,SOCIAL,,,social,0,,neutral,bandit_opinion,"No sense picking fights with bandits on the landing. Simple folk: spot weakness and they take your boots, spot steel and they step back."
+unpc_yakov_043,yakov_guide,unique_yakov_guide,SOCIAL,,,social,0,,whisper,lift_story,"Remember an old rule: if a lift opens with the button bulb dead and wet iron smell coming out, do not step inside."
+unpc_yakov_044,yakov_guide,unique_yakov_guide,SOCIAL,,,social,0,,neutral,zombie_story,"Walkers still mumble the last words they spoke before turning. Do not pity them, lad, nothing of your neighbor is left in that throat."
+unpc_yakov_045,yakov_guide,unique_yakov_guide,AMBIENT,,,,0,,neutral,yakov_idle1,"Legs ache by evening, wish I had a basin of hot water. Good luck finding hot water around here."
+unpc_yakov_046,yakov_guide,unique_yakov_guide,AMBIENT,,,,0,,neutral,yakov_idle2,"Hear the pipes singing again? Relax, they just bled pressure on the upper tier."
+unpc_yakov_047,yakov_guide,unique_yakov_guide,AMBIENT,,,,0,,neutral,yakov_idle3,"Hole in my pocket, dropped another match. Ought to borrow thread from the neighbor."
+unpc_yakov_048,yakov_guide,unique_yakov_guide,AMBIENT,,,,0,,neutral,yakov_idle4,"Getting old, mixing up names, yet I could walk every bend in this wing blindfolded."
+unpc_yakov_049,yakov_guide,unique_yakov_guide,HUNGER,,,eat,1,,hunger,yakov_hunger,Could use a slice of rye bread with salt. Tinned rations give me nothing but heartburn.
+unpc_yakov_050,yakov_guide,unique_yakov_guide,THIRST,,,drink,1,,thirst,yakov_thirst,"Mouth feels like sandpaper, going for a drink before a line forms at the tank."
+unpc_yakov_051,yakov_guide,unique_yakov_guide,SLEEP,,,sleep,1,,sleepy,yakov_sleep,"Time to lie down an hour. At my age, skipping sleep turns the brain to soup."
+unpc_yakov_052,yakov_guide,unique_yakov_guide,WORK,,,work,1,,work,yakov_map,Sketching bypass doorways from memory before it fades. Folks coming after us will need it.
+unpc_yakov_053,yakov_guide,unique_yakov_guide,SOCIAL,partner_hostile,,,2,,threat,yakov_hostile,"Foolish coming at me with that temper. I may be old, yet I know these halls better than you think, back off."
+unpc_yakov_054,yakov_guide,unique_yakov_guide,SOCIAL,high_reputation_ally,,social,3,,relief,yakov_ally,"Drop by more often, nice to talk with someone sensible. If you find more papers from the Crossing, bring them straight here."
+unpc_yakov_055,yakov_guide,unique_yakov_guide,SOCIAL,,fulfil,,2,,relief,yakov_thanks,"Good lad, you brought it! Take your share, I never stay in debt, and I saved a solid tip for you."
+unpc_yakov_056,yakov_guide,unique_yakov_guide,SOCIAL,has_frozen_slime_core,,,2,,question,yakov_cryo,Hauled that thing out of the Cryovault? Keep it off the radiator or it thaws and tenants kick us both out.
+unpc_yakov_057,yakov_guide,unique_yakov_guide,SOCIAL,armed_firearm_shotgun,,,1,,neutral,yakov_shotgun,"Shotgun is honest in a tight hall. Watch your ears though, concrete bounce leaves you deaf for a minute."
+unpc_yakov_058,yakov_guide,unique_yakov_guide,SOCIAL,in_storage,,store,1,,neutral,yakov_storage,"Solid chests here, locks built to last. Stash your spares, overloaded legs never outrun a siren downstairs."
+unpc_yakov_059,yakov_guide,unique_yakov_guide,SOCIAL,samosbor_recent,,,2,,aftermath,yakov_postwave,"After every wave the corridors shift a hair, like the block shrugged. Recheck familiar doors, lad."
+unpc_yakov_060,yakov_guide,unique_yakov_guide,SOCIAL,,,social,0,ExpectReply,question,yakov_farewell,"Where are you headed now? Downward or toward the archives? Tread soft either way, heavy boots draw company fast."
+unpc_victor_001,victor_antagonist,unique_victor_antagonist,SOCIAL,,,social,3,OncePerFloor|ExpectReply,neutral,victor_intro,"Hold on. Keep your weapon up if it helps, I know why you followed my trail. Sit down if you want plain facts without fairy tales."
+unpc_victor_002,victor_antagonist,unique_victor_antagonist,SOCIAL,,,social,3,OncePerFloor,neutral,victor_apology,"I did not know your people were on those eight floors. I had to vent the wave into a side collector, I never checked who lived there."
+unpc_victor_003,victor_antagonist,unique_victor_antagonist,SOCIAL,,,social,3,ExpectReply,neutral,victor_equals,"Yet you survived and walked all the way here on your own. That says plenty, so we talk as equals without needless blood."
+unpc_victor_004,victor_antagonist,unique_victor_antagonist,SOCIAL,,,social,3,,neutral,victor_motive,I am looking for a way to outlast Samosbor and never die inside it. Sounds absurd? Live in concrete forty years and you stop laughing.
+unpc_victor_005,victor_antagonist,unique_victor_antagonist,SOCIAL,,,social,2,,neutral,victor_no_grudge,I hold no grudge against you. Fighting someone who crossed the lower tunnels and stayed sharp does me zero good.
+unpc_victor_006,victor_antagonist,unique_victor_antagonist,SOCIAL,,,social,2,ExpectReply,question,victor_choice,"Want to shoot, shoot, that is your call. Think first though: kill me here and you will not make sense of half the notes on this desk."
+unpc_victor_007,victor_antagonist,unique_victor_antagonist,SOCIAL,,,social,2,,neutral,victor_method,"You cannot destroy a wave, yet you can phase-shift it through old relays. I tested the math on a live loop, the numbers held."
+unpc_victor_008,victor_antagonist,unique_victor_antagonist,SOCIAL,,,social,2,,neutral,victor_detached,"You are angry, naturally. I am no maniac and no enemy of the people, just doing work the institutes lack the nerve to touch."
+unpc_victor_009,victor_antagonist,unique_victor_antagonist,SOCIAL,smart_4,,social,3,,neutral,victor_smart,"I see you follow schematics. Look here: cell walls collapse under direct fog exposure, yet hold shape under a counter-frequency."
+unpc_victor_010,victor_antagonist,unique_victor_antagonist,SOCIAL,smart_6,,social,3,,relief,victor_peer,"Rare to meet someone I do not have to talk down to. Take a copy of the numbers, verify them yourself at the lower nodes."
+unpc_victor_011,victor_antagonist,unique_victor_antagonist,SOCIAL,cha_4,,trade,2,ExpectReply,question,victor_deal,"I appreciate a calm tone. We can settle this like adults: you take the papers you came for, I move to another tier and stay out of your way."
+unpc_victor_012,victor_antagonist,unique_victor_antagonist,SOCIAL,cha_6,,social,3,,neutral,victor_respect,"Persuasive. Fine, I will leave you the log with the switching points. I have outgrown it anyway, I am moving further in."
+unpc_victor_013,victor_antagonist,unique_victor_antagonist,SOCIAL,has_relay_diagram,,social,3,,neutral,victor_sees_relay,So you already went through the Crossing if you have that diagram. Figured that folder flooded a week ago.
+unpc_victor_014,victor_antagonist,unique_victor_antagonist,SOCIAL,has_note_blame,,social,2,,neutral,victor_sees_cipher,My cipher. Left it sloppy on the panel while rushing before the airlock dropped. Explains how you tracked me.
+unpc_victor_015,victor_antagonist,unique_victor_antagonist,SOCIAL,has_blueprint_t3,,trade,3,ExpectReply,question,victor_blueprint,"Deep blueprints in your pack? Interesting. If you care to deal, I will trade the lower airlock keys for them."
+unpc_victor_016,victor_antagonist,unique_victor_antagonist,SOCIAL,has_gas_sample_ampoule,,social,2,,neutral,victor_ampoule,"Gas sample from the singing halls. Fragile stuff, yet you cannot calculate density drift without it."
+unpc_victor_017,victor_antagonist,unique_victor_antagonist,SOCIAL,has_veretar_sand,,social,3,,neutral,victor_sand,White sand... Keep it away from water. That is what remains of people who pushed deeper without a phase screen.
+unpc_victor_018,victor_antagonist,unique_victor_antagonist,SOCIAL,has_psi_stabilizer,,social,2,,neutral,victor_psi,"Institute stabilizer quiets the shakes for an hour, nothing more. Masks the symptom, whereas I want the whole answer."
+unpc_victor_019,victor_antagonist,unique_victor_antagonist,SOCIAL,has_frozen_slime_core,,social,2,,neutral,victor_slime,Frozen core. Living tissue that stays intact when a floor rewrites itself... That is where my math began.
+unpc_victor_020,victor_antagonist,unique_victor_antagonist,SOCIAL,armed_firearm_rifle,,,2,,neutral,victor_rifle,"Rifle held steady, finger off the trigger. Good discipline, means we can speak without theatrics."
+unpc_victor_021,victor_antagonist,unique_victor_antagonist,SOCIAL,holding_gauss,,,3,,neutral,victor_gauss,Railgun? Curious where you pulled that from. Arguments end quickly in a hallway with one of those.
+unpc_victor_022,victor_antagonist,unique_victor_antagonist,SOCIAL,holding_plasma,,,3,,neutral,victor_plasma,"Magnetic emitter burns cells faster than you can blink. Still, a persuasive argument at close range."
+unpc_victor_023,victor_antagonist,unique_victor_antagonist,SOCIAL,veteran_lv10,,,2,,neutral,victor_vet,Your gear and stride tell me you are no tourist down here. All the less reason to waste strength on each other.
+unpc_victor_024,victor_antagonist,unique_victor_antagonist,SOCIAL,deed_killer,,,2,,neutral,victor_killer,"You have plenty of bodies on your ledger too, we both know it. Only difference is you pulled a trigger up close while I threw a switch."
+unpc_victor_025,victor_antagonist,unique_victor_antagonist,SOCIAL,deed_clean_hands,,,2,,question,victor_clean,Made it all the way here without killing anyone? Rare restraint. Really going to break your own rule right now?
+unpc_victor_026,victor_antagonist,unique_victor_antagonist,SOCIAL,willful_4,,,2,,neutral,victor_will,The lower whispers did not crack you. Most people's eyes start darting within half an hour down here.
+unpc_victor_027,victor_antagonist,unique_victor_antagonist,SOCIAL,wearing_seam_heart_clamp,,,3,,neutral,victor_clamp,"Chest clamp... Bold choice. Tolerance creeps up quietly, yet it keeps your pulse steadier than any medkit."
+unpc_victor_028,victor_antagonist,unique_victor_antagonist,SOCIAL,wearing_veretar_lens,,,3,,neutral,victor_lens,Wearing the lens? Then you see for yourself that the floors do not shift at random. You and I are looking at the same truth.
+unpc_victor_029,victor_antagonist,unique_victor_antagonist,SOCIAL,,,social,1,,neutral,victor_party,The Party? They could not care less about my work while reports keep moving upstairs. Huge machine where the left hand never reads what the right signs.
+unpc_victor_030,victor_antagonist,unique_victor_antagonist,SOCIAL,,,social,1,,neutral,victor_cult,"Cultists sense the rhythm accurately, then turn it into prayer. Pointless to pray at physics when you can measure it."
+unpc_victor_031,victor_antagonist,unique_victor_antagonist,SOCIAL,,,social,1,,neutral,victor_liq,"Liquidators hold doors and die on schedule. I respect their grit, yet a bolted bulkhead solves nothing for good."
+unpc_victor_032,victor_antagonist,unique_victor_antagonist,COMBAT,,strike,combat,3,Loud,threat,victor_combat1,"A fight after all. Pity, pointless waste of ammunition and time!"
+unpc_victor_033,victor_antagonist,unique_victor_antagonist,COMBAT,,combat,combat,3,Loud,command,victor_combat2,You chose this path yourself! Keep clear of the firing lane if you want to stay alive!
+unpc_victor_034,victor_antagonist,unique_victor_antagonist,COMBAT,,strike,combat,2,,threat,victor_combat3,"Easy... Stay put, I have no reason to finish you off, just step back!"
+unpc_victor_035,victor_antagonist,unique_victor_antagonist,WOUNDED,,heal,,3,,pain,victor_hurt1,"Tch... Clean shot. Pierced the shoulder, artery intact, let us wrap this up."
+unpc_victor_036,victor_antagonist,unique_victor_antagonist,WOUNDED,,heal,,3,,pain,victor_hurt2,"Stings, I will grant you that... Underestimated you, my mistake."
+unpc_victor_037,victor_antagonist,unique_victor_antagonist,FEAR,,flee,safety,2,,fear,victor_retreat,"Poor position, pulling back to the bulkhead. No sense continuing here."
+unpc_victor_038,victor_antagonist,unique_victor_antagonist,HIDE,samosbor_warning,,shelter,3,Whisper,neutral,victor_siren,"Siren. Five minutes till loop compression. Get inside a blast room, the wave will end our argument out here."
+unpc_victor_039,victor_antagonist,unique_victor_antagonist,FOG,in_hermetic_samosbor,,shelter,3,Whisper,neutral,victor_fog,Listen to that hum. Pitch drifts like living breath. That is what I am trying to capture on clean tape.
+unpc_victor_040,victor_antagonist,unique_victor_antagonist,AFTER,samosbor_aftermath,,,2,,aftermath,victor_after,"Wave cleared. Give the gauges a minute to settle before opening the door, residual gas still lingers outside."
+unpc_victor_041,victor_antagonist,unique_victor_antagonist,WORK,in_work_room,,work,2,,work,victor_work1,"Do not touch the terminal leads, three hundred volts live. Notes sit on the left if you can read plots."
+unpc_victor_042,victor_antagonist,unique_victor_antagonist,WORK,,,work,1,,work,victor_work2,"Recalculating humidity drift... Yes, off by two percent, needs manual correction."
+unpc_victor_043,victor_antagonist,unique_victor_antagonist,WORK,,,craft,1,,work,victor_work3,Solder turned brittle in the cold. Going to have to twist the copper leads straight.
+unpc_victor_044,victor_antagonist,unique_victor_antagonist,AMBIENT,,,,0,,neutral,victor_idle1,People fear the dark when pressure drops are what kill them. Darkness alone never hurt anyone.
+unpc_victor_045,victor_antagonist,unique_victor_antagonist,AMBIENT,,,,0,,neutral,victor_idle2,Notebook is nearly full and clean paper is extinct on these floors. Margins will have to do.
+unpc_victor_046,victor_antagonist,unique_victor_antagonist,AMBIENT,,,,0,,neutral,victor_idle3,"Odd, my watch lost four minutes right after crossing the shaft. Worth logging."
+unpc_victor_047,victor_antagonist,unique_victor_antagonist,AMBIENT,,,,0,,neutral,victor_idle4,Quiet has held for an hour. Means the creatures drifted toward the next section.
+unpc_victor_048,victor_antagonist,unique_victor_antagonist,THIRST,,,drink,1,,thirst,victor_thirst,"Running low on water, need to boil some over charcoal. Dehydration ruins focus faster than fatigue."
+unpc_victor_049,victor_antagonist,unique_victor_antagonist,HUNGER,,,eat,1,,hunger,victor_hunger,"Ration tastes like cardboard, yet holds enough calories for two shifts. I will eat on the move."
+unpc_victor_050,victor_antagonist,unique_victor_antagonist,SLEEP,,,sleep,1,,sleepy,victor_sleep,"Four hours of sleep on schedule, otherwise I start flipping signs in the equations."
+unpc_victor_051,victor_antagonist,unique_victor_antagonist,SOCIAL,partner_hostile,,,2,,threat,victor_hostile,"If you came to settle a score, skip the speeches. Make your move."
+unpc_victor_052,victor_antagonist,unique_victor_antagonist,SOCIAL,partner_friendly,,social,2,,neutral,victor_truce,"Sensible choice. Grudges will not raise the dead, while live data still serves us both."
+unpc_victor_053,victor_antagonist,unique_victor_antagonist,SOCIAL,has_contraband_manifest,,social,2,,neutral,victor_manifest,Institute manifest? Former colleagues still burying their cull lists. Exactly why I left to work alone.
+unpc_victor_054,victor_antagonist,unique_victor_antagonist,SOCIAL,has_fog_detector,,,1,,neutral,victor_det,Factory calibration on your detector drifts in the deep tiers. Shift the dial half a tick left.
+unpc_victor_055,victor_antagonist,unique_victor_antagonist,SOCIAL,wearing_gasmask,,,1,,neutral,victor_mask,"Respirator blocks gas, not memory drift. Keep checking what day it is."
+unpc_victor_056,victor_antagonist,unique_victor_antagonist,SOCIAL,,trade,,2,,neutral,victor_trade,"Fair trade, carrying surplus slows me down. Take it and go your way."
+unpc_victor_057,victor_antagonist,unique_victor_antagonist,SOCIAL,,fulfil,,2,,relief,victor_docs,Folder is yours. Everything I logged on the eight floors and the lower loop sits inside. The rest is on you.
+unpc_victor_058,victor_antagonist,unique_victor_antagonist,SOCIAL,in_toxic_gas,,shelter,2,,neutral,victor_gas,"Concentration is climbing. Seal your valve and move higher, talking here is pointless."
+unpc_victor_059,victor_antagonist,unique_victor_antagonist,SOCIAL,,,social,1,,neutral,victor_final_note,"If you reach the real bottom, you will understand why I never looked back. An ordinary body does not last an hour down there."
+unpc_victor_060,victor_antagonist,unique_victor_antagonist,SOCIAL,,,social,0,ExpectReply,question,victor_parting,"Asked everything? I will not hold you then. Should we cross paths downstairs, I hope we are both smart enough not to shoot first."
+unpc_party_001,party_official,unique_party_official,SOCIAL,in_work_room,,work,3,OncePerFloor|ExpectReply,command,party_intro,"Come in, comrade. Shut the door tight. Surname, assigned sector, and purpose of your visit?"
+unpc_party_002,party_official,unique_party_official,SOCIAL,in_work_room,,work,2,,neutral,party_order,"The Secretariat operates on schedule despite disruptions below. Order holds Gigahrush together, not corridor rumors."
+unpc_party_003,party_official,unique_party_official,SOCIAL,,,work,2,ExpectReply,command,party_cabinet,"Take the form from my desk and deliver it to office one hundred four one tier up. Door plaques are posted, find it yourself."
+unpc_party_004,party_official,unique_party_official,SOCIAL,,,social,2,,neutral,party_leadership,"Where the Central Committee convenes is above your clearance. The Leader issued the directive, our duty is carrying it out on the ground."
+unpc_party_005,party_official,unique_party_official,SOCIAL,,,social,2,,neutral,party_reality,"Think the Party has an easy time balancing supply across thousands of floors? Some pull an honest shift, others steal, and we clean up daily."
+unpc_party_006,party_official,unique_party_official,SOCIAL,,,social,2,,neutral,party_eight_floors,"The report on those eight floors went upstairs as an unscheduled breach. No conspiracy, just severed lines and total sector loss."
+unpc_party_007,party_official,unique_party_official,SOCIAL,has_archive_permit,,work,2,,neutral,party_permit,"Clearance is valid, signature legible. Proceed to the archive wing, though removing files unlogged costs your ration card."
+unpc_party_008,party_official,unique_party_official,SOCIAL,has_samosbor_schedule,,work,2,,neutral,party_schedule,Scheduled alert timetable is approved two shifts ahead. Post a copy by the lift so tenants stop crowding the hall.
+unpc_party_009,party_official,unique_party_official,SOCIAL,has_contraband_manifest,,fulfil,3,,threat,party_manifest,Where did you get an Institute internal ledger? Place that folder on the desk at once. Both the director and courier answer for leaks.
+unpc_party_010,party_official,unique_party_official,SOCIAL,has_blueprint_t3,,fulfil,3,,command,party_blueprint,Deep-tier blueprints belong in Special Registry. Hand over the folder and I will sign your restricted-tier pass and bonus myself.
+unpc_party_011,party_official,unique_party_official,SOCIAL,cha_4,,social,2,,neutral,party_cha4,"You speak clearly, comrade, without needless fuss. Capable people like you are exactly what this office is short on."
+unpc_party_012,party_official,unique_party_official,SOCIAL,cha_6,,social,3,,relief,party_cha6,"Fair enough. I will sign the pass out of turn, though full accountability for the sector goes under your name."
+unpc_party_013,party_official,unique_party_official,SOCIAL,veteran_lv5,,work,2,,neutral,party_vet5,Your file already shows completed assignments. I can trust you with a tougher beat where ordinary tenants fold.
+unpc_party_014,party_official,unique_party_official,SOCIAL,veteran_lv10,,work,3,,neutral,party_vet10,Your service record reached the ministry board. Keep delivering like this and your promotion clears without delay.
+unpc_party_015,party_official,unique_party_official,SOCIAL,deed_clean_hands,,,2,,relief,party_clean,"Not a single citation and a clean record. Rare discipline in times like these, comrade."
+unpc_party_016,party_official,unique_party_official,SOCIAL,deed_robber,,,2,,threat,party_robber,A complaint came in regarding theft of tenant property. One more incident and your pass gets revoked across the stack.
+unpc_party_017,party_official,unique_party_official,SOCIAL,deed_killer,,,2,,neutral,party_killer,"The log attributes lethal force to your name. If it was self-defense on duty, file a written report."
+unpc_party_018,party_official,unique_party_official,SOCIAL,armed_firearm_rifle,,,2,,command,party_weapon,"Keep firearms slung across your back inside the Secretariat. This is not the front line, observe regulations."
+unpc_party_019,party_official,unique_party_official,SOCIAL,wearing_liquidator_armor,,,2,,neutral,party_liq_armor,"Liquidator gear? Good, means I can assign you to a fouled tier without wasting time on requisition."
+unpc_party_020,party_official,unique_party_official,SOCIAL,wearing_cultist_robe,,,2,,threat,party_cult_robe,"What sort of shroud is that, citizen? Leave cult rags in the Stairwell, they have no place in a Soviet office."
+unpc_party_021,party_official,unique_party_official,HIDE,samosbor_warning,,shelter,3,Whisper|ExpectReply,command,party_siren,Unscheduled alert. Take the ledger and proceed to the blast shelter without panic or crowding!
+unpc_party_022,party_official,unique_party_official,FOG,in_hermetic_samosbor,,shelter,3,Whisper,neutral,party_fog,"Remain calm, comrades. Standard bulkhead, filtration holds, it will pass inside ten minutes."
+unpc_party_023,party_official,unique_party_official,AFTER,samosbor_aftermath,,work,3,,aftermath,party_after,"All-clear confirmed. Exit single file, tier wardens run roll call immediately and submit casualty lists."
+unpc_party_024,party_official,unique_party_official,COMBAT,,strike,combat,3,Loud,shout,party_combat1,"Assault on a state official! Guards, seal the hallway, fire to stop!"
+unpc_party_025,party_official,unique_party_official,COMBAT,,combat,combat,3,Loud,command,party_combat2,"Step back! Drop your weapon at once, you are violating sector statutes!"
+unpc_party_026,party_official,unique_party_official,FEAR,,flee,safety,2,,fear,party_flee,"Guards! Pull everyone behind the bulkhead, we have a breach!"
+unpc_party_027,party_official,unique_party_official,WOUNDED,,heal,,3,,pain,party_hurt,"Hit... Get a medic in here! Do not leave the files, secure the briefcase!"
+unpc_party_028,party_official,unique_party_official,WORK,in_work_room,,work,1,,work,party_work1,Thirteen ledgers awaiting signature and the ink went thick. Have to initial in pencil.
+unpc_party_029,party_official,unique_party_official,WORK,in_work_room,,work,1,,work,party_work2,"Boiler supply got trimmed from upstairs again... How I am supposed to keep pipes running without spares, only the ministry knows."
+unpc_party_030,party_official,unique_party_official,WORK,,,work,1,,work,party_work3,"Time to audit the substation logs. If power drops mid-shift again, both our heads roll."
+unpc_party_031,party_official,unique_party_official,SOCIAL,partner_friendly,,social,2,,neutral,party_friendly,"You are dependable, comrade. Speaking plainly: it is a mess upstairs right now, so we keep order down here ourselves."
+unpc_party_032,party_official,unique_party_official,SOCIAL,partner_trusted,,social,3,,neutral,party_trusted,"Between us, I saw a minister in person once in twenty years. Yet if we drop our own hands, these floors turn feral inside a week."
+unpc_party_033,party_official,unique_party_official,SOCIAL,high_reputation_ally,,work,3,,relief,party_ally,"For your service, the Secretariat grants you access to restricted stock. Use it wisely, comrade."
+unpc_party_034,party_official,unique_party_official,SOCIAL,partner_hostile,,,2,,threat,party_hostile,Audience is over. Leave this office before I summon a liquidator patrol.
+unpc_party_035,party_official,unique_party_official,SOCIAL,has_valve_tag,,fulfil,2,,relief,party_valve,"Heat-main tag received. Logging completion, collect your ration at the issue window."
+unpc_party_036,party_official,unique_party_official,SOCIAL,has_rail_pass,,,1,,neutral,party_rail,"Rail depot pass checks out. Things are rough down at the depot lately though, bring escort."
+unpc_party_037,party_official,unique_party_official,SOCIAL,has_ammo_coupon_9mm,,trade,2,,neutral,party_coupon,Ammunition voucher is properly filled. Quartermaster will issue one box against your signature.
+unpc_party_038,party_official,unique_party_official,SOCIAL,has_liquidator_ration_3,,fulfil,2,,relief,party_rations,"Three ration packs returned to inventory. Books balanced, your bonus posts today."
+unpc_party_039,party_official,unique_party_official,SOCIAL,has_starter_coil,,fulfil,2,,relief,party_coil,Starter coil delivered on time. Boiler exhaust goes back online before next shift.
+unpc_party_040,party_official,unique_party_official,SOCIAL,partner_citizen,,social,1,,neutral,party_to_cit,Tenant complaints are taken in writing. Water returns as soon as maintenance seals the burst.
+unpc_party_041,party_official,unique_party_official,SOCIAL,partner_liquidator,,work,1,,command,party_to_liq,"Comrade trooper, report airlock status. Has ammunition been replenished in full?"
+unpc_party_042,party_official,unique_party_official,SOCIAL,partner_scientist,,work,1,,neutral,party_to_sci,The Institute is requesting reagents above quota again. Justify the burn rate and I will sign the voucher.
+unpc_party_043,party_official,unique_party_official,SOCIAL,,fulfil,,2,,relief,party_done,"Assignment completed accurately and on time. Commendation goes in your file, collect payment at the table."
+unpc_party_044,party_official,unique_party_official,AMBIENT,,,,0,,neutral,party_idle1,"Wall clock runs two minutes fast. Need a technician in here, schedules cannot drift."
+unpc_party_045,party_official,unique_party_official,AMBIENT,,,,0,,neutral,party_idle2,"Discipline begins with a swept stairwell and a latched bolt. Simple truth, forgotten daily."
+unpc_party_046,party_official,unique_party_official,AMBIENT,,,,0,,neutral,party_idle3,Phone in the next branch is dead again. Either the wire rotted or Samosbor severed the trunk.
+unpc_party_047,party_official,unique_party_official,AMBIENT,,,,0,,neutral,party_idle4,Ministry dispatch is two days overdue. We proceed under standing orders.
+unpc_party_048,party_official,unique_party_official,HUNGER,,,eat,1,,hunger,party_hunger,Lunch hour passed long ago. Going for a hot meal before my stomach gives out.
+unpc_party_049,party_official,unique_party_official,THIRST,,,drink,1,,thirst,party_thirst,A glass of strong tea would help right now. Air in this office is bone dry.
+unpc_party_050,party_official,unique_party_official,SLEEP,,,sleep,1,,sleepy,party_sleep,Handing watch to the relief clerk and turning in. Paperwork will still be here at dawn.
+unpc_party_051,party_official,unique_party_official,SOCIAL,in_kitchen,,eat,1,,neutral,party_kitchen,"Even officials eat from the same pot, comrade. Have a seat, bench is open."
+unpc_party_052,party_official,unique_party_official,SOCIAL,in_hermetic,,,1,,neutral,party_hermetic,"Seal inspected, valve working. Blast rooms like this save entire shifts."
+unpc_party_053,party_official,unique_party_official,SOCIAL,no_gasmask,,,2,,command,party_nomask,Entering technical tiers without a respirator is prohibited. Draw your gear from supply.
+unpc_party_054,party_official,unique_party_official,SOCIAL,has_radio,,,1,,neutral,party_radio,Keep the civil defense channel clear. Idle chatter jams alert broadcasts.
+unpc_party_055,party_official,unique_party_official,SOCIAL,in_storage,,store,1,,work,party_storage,"Warehouse inventory is sloppy. Have to count crates by hand tomorrow, piece by piece."
+unpc_party_056,party_official,unique_party_official,SOCIAL,samosbor_recent,,,2,,aftermath,party_postwave,After a wave we restore power and comms first. Personal disputes can wait.
+unpc_party_057,party_official,unique_party_official,SOCIAL,partner_broke,,,1,,neutral,party_broke,Short on funds? The order board always holds paid assignments. Pull honest work and you will not starve.
+unpc_party_058,party_official,unique_party_official,SOCIAL,has_note_archive,,social,2,,neutral,party_arch_note,"Loss inventory from the archive... Yes, that shift never turned up. Turn the sheet in at the registry."
+unpc_party_059,party_official,unique_party_official,SOCIAL,,,social,0,,neutral,party_motto,Gigahrush stands as long as every person holds their post. Remember that when you ride the shaft.
+unpc_party_060,party_official,unique_party_official,SOCIAL,,,work,0,ExpectReply,command,party_dismiss,"Any questions on the assignment? If everything is clear, carry on, comrade."
+unpc_liqcmd_001,liq_commander,unique_liq_commander,SOCIAL,,,patrol,3,OncePerFloor,command,cmd_march,Comrades! Our hour has come. Our Leader gave the order. Purge Gigahrush of this filth!
+unpc_liqcmd_002,liq_commander,unique_liq_commander,SOCIAL,,,social,2,OncePerFloor|ExpectReply,neutral,cmd_intro,"Halt. Keep your papers stowed, I can tell by your eyes you are no looter. Need passage or looking for a sweep order?"
+unpc_liqcmd_003,liq_commander,unique_liq_commander,HIDE,samosbor_warning,,shelter,3,Whisper|ExpectReply,fear,cmd_quiet,"Quiet. I hear something... Freeze, everyone. Hear that hum coming from the vent shaft?"
+unpc_liqcmd_004,liq_commander,unique_liq_commander,FOG,samosbor_active,,shelter,3,Loud,shout,cmd_seal,"Dog the blast doors! Anyone late past three seconds stays outside, I am not burying a whole post for one straggler!"
+unpc_liqcmd_005,liq_commander,unique_liq_commander,FOG,in_hermetic_samosbor,,shelter,3,Whisper,command,cmd_inside,"Check valves, muzzles on the doorway. If the bolt gives, burst fire low, conserve mags!"
+unpc_liqcmd_006,liq_commander,unique_liq_commander,AFTER,samosbor_aftermath,,patrol,3,Loud,aftermath,cmd_after,All-clear. First and second with me to sweep the corridor. Rest of you hold the airlock five minutes flat.
+unpc_liqcmd_007,liq_commander,unique_liq_commander,COMBAT,,combat,combat,3,Loud,shout,cmd_fire1,"Open fire! Do not let them bunch up, pin them to the wall!"
+unpc_liqcmd_008,liq_commander,unique_liq_commander,COMBAT,,strike,combat,3,Loud,command,cmd_fire2,"Reloading, cover the doorway! Civilians, face down on the floor!"
+unpc_liqcmd_009,liq_commander,unique_liq_commander,COMBAT,,combat,combat,3,Loud,shout,cmd_fire3,"Heavy beast on the left! Hold grenades or the pipe blows, aimed shots only!"
+unpc_liqcmd_010,liq_commander,unique_liq_commander,COMBAT,,combat,combat,2,Loud,command,cmd_fire4,Hold the line! Give one step back and they slaughter the whole living wing!
+unpc_liqcmd_011,liq_commander,unique_liq_commander,WOUNDED,,heal,,3,Loud,pain,cmd_hurt1,"Clipped me... Nothing, armor took the brunt. Cinched tight and shut up, fight is not over!"
+unpc_liqcmd_012,liq_commander,unique_liq_commander,WOUNDED,,heal,,3,,pain,cmd_hurt2,"Visor cracked, losing seal... Pass a spare mask, I am not leaving this post!"
+unpc_liqcmd_013,liq_commander,unique_liq_commander,FEAR,,flee,safety,2,Loud,command,cmd_fallback,"Fall back to the spare airlock! Stop bunching up, haul the wounded between you!"
+unpc_liqcmd_014,liq_commander,unique_liq_commander,SOCIAL,no_gasmask,,trade,2,ExpectReply,command,cmd_nomask,"Where are you going unmasked, trooper? Air already tastes sweet past that corner, turn around and gear up."
+unpc_liqcmd_015,liq_commander,unique_liq_commander,SOCIAL,wearing_gasmask,,,1,,neutral,cmd_mask_ok,"Valve clean, tight seal on that mask. Good to see someone actually read the manual."
+unpc_liqcmd_016,liq_commander,unique_liq_commander,SOCIAL,wearing_liquidator_armor,,patrol,2,,relief,cmd_armor,"Wearing our suit. Put that armor on and you carry the standard, never turn it on tenants."
+unpc_liqcmd_017,liq_commander,unique_liq_commander,SOCIAL,wearing_heavy_armor,,,2,,neutral,cmd_heavy,"Heavy assault rig... Built for clearing nests, though stairs will chew your lungs up fast."
+unpc_liqcmd_018,liq_commander,unique_liq_commander,SOCIAL,no_spare_filter,,,2,,command,cmd_nofilter,Not letting you past the lock without a spare filter. I have no desire to haul your body out of gas.
+unpc_liqcmd_019,liq_commander,unique_liq_commander,SOCIAL,has_gasmask_filter,,fulfil,2,,relief,cmd_got_filter,"Brought a dry filter? Good, the boys downstairs are chewing charcoal dust. I will get it to them, you earned credit."
+unpc_liqcmd_020,liq_commander,unique_liq_commander,SOCIAL,armed_firearm_rifle,,,2,,neutral,cmd_rifle,"Clean rifle, mag seated right. Easier holding a doorway with someone like you beside me."
+unpc_liqcmd_021,liq_commander,unique_liq_commander,SOCIAL,armed_firearm_shotgun,,,1,,neutral,cmd_shotgun,"Shotgun drops a beast cold up close. Just do not blast buckshot at a blast door, ricochets shred friendlies."
+unpc_liqcmd_022,liq_commander,unique_liq_commander,SOCIAL,armed_firearm_pistol,,,1,,neutral,cmd_pistol,"Going downstairs with just a pistol? Brave, yet foolish. Against a Concrete-eater that pea-shooter bounces right off."
+unpc_liqcmd_023,liq_commander,unique_liq_commander,SOCIAL,holding_liquidator_axe,,,2,,relief,cmd_axe,"Emergency axe on your hip. Right tool for the job, splits locks and saves rounds."
+unpc_liqcmd_024,liq_commander,unique_liq_commander,SOCIAL,partner_friendly,,social,2,,neutral,cmd_friendly,"I could take you on recon, you do not flinch at the first scrape. Need rounds, ask my quartermaster."
+unpc_liqcmd_025,liq_commander,unique_liq_commander,SOCIAL,partner_trusted,,social,3,,whisper,cmd_confide,"Truth be told, this war never ends. We clear a floor and next week a wave drives fresh horrors in. Yet if we walk away, nobody lives past dawn."
+unpc_liqcmd_026,liq_commander,unique_liq_commander,SOCIAL,high_reputation_ally,,patrol,3,,relief,cmd_ally,"Every post on our line knows your name. Walk through without inspection, trooper, you earned your stripe."
+unpc_liqcmd_027,liq_commander,unique_liq_commander,SOCIAL,partner_hostile,,,2,,threat,cmd_hostile,Muzzle down and step back before I give the fire order. You are not welcome on this post.
+unpc_liqcmd_028,liq_commander,unique_liq_commander,SOCIAL,deed_robber,,,2,,threat,cmd_robber,I despise looters worse than monsters. Catch you cracking someone else's crate and I put you against the wall myself.
+unpc_liqcmd_029,liq_commander,unique_liq_commander,SOCIAL,deed_healer,,,2,,relief,cmd_healer,"Heard you patched one of my wounded in the hall. Thanks, trooper, the squad owes you one."
+unpc_liqcmd_030,liq_commander,unique_liq_commander,SOCIAL,veteran_lv5,,,2,,neutral,cmd_vet5,"Smelled enough powder already, shows right away. Check the board, got a heavier sweep up."
+unpc_liqcmd_031,liq_commander,unique_liq_commander,SOCIAL,veteran_lv10,,,2,,relief,cmd_vet10,"Fighters at your level can be counted on one hand across the whole stack. Stay sharp deep down, even black liquidators lose their minds there."
+unpc_liqcmd_032,liq_commander,unique_liq_commander,SOCIAL,perk_samosbor_vet,,,2,,relief,cmd_sam_vet,"Rode out the wave and kept your head straight. Good steel, cannot survive this job without it."
+unpc_liqcmd_033,liq_commander,unique_liq_commander,SOCIAL,in_nest_room,,combat,3,Loud,command,cmd_nest,"Nest right ahead! Cut the noise, enter in pairs, shoot into the light!"
+unpc_liqcmd_034,liq_commander,unique_liq_commander,SOCIAL,in_toxic_gas,,shelter,2,,command,cmd_gas,"Gas hugging the floor! Do not crouch, keep your head high and push for the airlock!"
+unpc_liqcmd_035,liq_commander,unique_liq_commander,SOCIAL,in_acid_unprotected,,safety,2,Loud,shout,cmd_acid,"Acid! Take the catwalk around, it burns boots straight to meat!"
+unpc_liqcmd_036,liq_commander,unique_liq_commander,SOCIAL,has_decon_fluid_2,,fulfil,2,,relief,cmd_decon,"Hauled both decon jugs? Good work, we will flush the collector stairs before dark."
+unpc_liqcmd_037,liq_commander,unique_liq_commander,SOCIAL,has_liquidator_ration_3,,fulfil,2,,relief,cmd_rations,"Black rations accounted for. One headache off my plate before inspection, thanks."
+unpc_liqcmd_038,liq_commander,unique_liq_commander,SOCIAL,has_radio,,,2,,neutral,cmd_radio,"If your radio picks up Third Company's old callsign, do not answer. Third Company vanished last year."
+unpc_liqcmd_039,liq_commander,unique_liq_commander,SOCIAL,wearing_copper_anchor_belt,,,2,,neutral,cmd_belt,"Found a copper anchor belt? Heavy strap, yet it keeps your boots planted when a blast hits."
+unpc_liqcmd_040,liq_commander,unique_liq_commander,SOCIAL,,,social,1,,whisper,cmd_black_liq,"Spot one of ours in a torn black suit with a wheezing radio, do not call his name. Shoot first, nothing of him is left inside."
+unpc_liqcmd_041,liq_commander,unique_liq_commander,WORK,,,patrol,1,,work,cmd_patrol1,"Sector sweep clear. Bolts need grease, squealing loud enough to wake the whole floor."
+unpc_liqcmd_042,liq_commander,unique_liq_commander,WORK,,,work,1,,work,cmd_patrol2,"Going to scrub this bolt carrier, carbon from yesterday crusted solid."
+unpc_liqcmd_043,liq_commander,unique_liq_commander,WORK,in_workshop,,craft,1,,work,cmd_craft,"Stock worked loose, tightening the screw while things stay quiet."
+unpc_liqcmd_044,liq_commander,unique_liq_commander,AMBIENT,,,,0,,neutral,cmd_idle1,Fourth day on post. Rubber seal feels grafted onto my face by now.
+unpc_liqcmd_045,liq_commander,unique_liq_commander,AMBIENT,,,,0,,neutral,cmd_idle2,Gigadrill rumbling somewhere down below... Or another landing caved in. Used to it by now.
+unpc_liqcmd_046,liq_commander,unique_liq_commander,AMBIENT,,,,0,,neutral,cmd_idle3,Relief is half an hour late. Sending a two-man pair to check the lift landing.
+unpc_liqcmd_047,liq_commander,unique_liq_commander,AMBIENT,,,,0,,neutral,cmd_idle4,Good quiet on a floor is rare. Enjoy it while the bulbs stay steady.
+unpc_liqcmd_048,liq_commander,unique_liq_commander,HUNGER,,,eat,1,,hunger,cmd_hunger,"Wish I could warm up a tin of stew, cold fat barely goes down anymore."
+unpc_liqcmd_049,liq_commander,unique_liq_commander,THIRST,,,drink,1,,thirst,cmd_thirst,Mouth tastes like rubber and powder. Could use a swig of water.
+unpc_liqcmd_050,liq_commander,unique_liq_commander,SLEEP,,,sleep,1,,sleepy,cmd_sleep,"Grabbing two hours sitting up, rifle across my knees. Wake me the second a sensor chirps."
+unpc_liqcmd_051,liq_commander,unique_liq_commander,SOCIAL,,fulfil,,2,,relief,cmd_done,"Job done clean. Take your ammo and pay, glad to work with someone solid."
+unpc_liqcmd_052,liq_commander,unique_liq_commander,SOCIAL,strong_4,,,2,,neutral,cmd_strong,Built sturdy. You could brace a cracked door with your shoulder if a latch snaps.
+unpc_liqcmd_053,liq_commander,unique_liq_commander,SOCIAL,enduring_4,,,2,,neutral,cmd_end,"Steady lungs, not even wheezing after a sprint. Cut out for long sweeps."
+unpc_liqcmd_054,liq_commander,unique_liq_commander,SOCIAL,in_medbay,,heal,1,,neutral,cmd_medbay,Olga is chewing me out again for digging out shrapnel myself. No time to lie on cots.
+unpc_liqcmd_055,liq_commander,unique_liq_commander,SOCIAL,in_hermetic,,,1,,neutral,cmd_herm,"Airlock works, holds pressure. Keep this corner in mind when the siren starts."
+unpc_liqcmd_056,liq_commander,unique_liq_commander,SOCIAL,samosbor_recent,,,2,,aftermath,cmd_postwave,Always sweep ceilings and vents after a wave. Small ones love hiding behind grates.
+unpc_liqcmd_057,liq_commander,unique_liq_commander,SOCIAL,has_fog_detector,,,1,,neutral,cmd_det,"Got a detector on you, good. Watch the needle over your eyes, fog rolls in clear at first."
+unpc_liqcmd_058,liq_commander,unique_liq_commander,SOCIAL,has_ai2_medkit,,,1,,neutral,cmd_medkit,Medkit in your pocket? Keep it on your left side so you can reach it if your right arm takes a hit.
+unpc_liqcmd_059,liq_commander,unique_liq_commander,SOCIAL,partner_citizen,,social,1,,neutral,cmd_cit,"Civilian, stay behind the post line unless you have business. Creatures are restless today."
+unpc_liqcmd_060,liq_commander,unique_liq_commander,SOCIAL,,,patrol,0,ExpectReply,command,cmd_farewell,Heading into the wing? Check your chamber and guard your back. Come back breathing.
+unpc_arch_001,archive_keeper,unique_archive_keeper,SOCIAL,in_work_room,,work,3,OncePerFloor|ExpectReply,neutral,arch_intro,"Wipe your boots at the threshold, you are dragging damp onto my shelves! Which file number and who signed your pass?"
+unpc_arch_002,archive_keeper,unique_archive_keeper,SOCIAL,has_archive_permit,,social,3,,neutral,arch_permit_ok,"Signature is real, ink fresh. Step to row three, keep your fingers off the reels, I will pull them myself."
+unpc_arch_003,archive_keeper,unique_archive_keeper,SOCIAL,,,social,2,ExpectReply,question,arch_no_permit,No pass means you stop at the counter. Think this is a public library? Thirty years of ledgers sit back here.
+unpc_arch_004,archive_keeper,unique_archive_keeper,SOCIAL,partner_trusted,,social,3,,whisper,arch_cut_off,"We used to hold deep charts from before the great sector shift... Hold on. No, I am barred from speaking past folder three, drop it."
+unpc_arch_005,archive_keeper,unique_archive_keeper,SOCIAL,has_note_archive,,fulfil,3,,relief,arch_lost_shift,"That is the lost night-shift manifest! Where did you find it? That gap sat open on my rack for three years, drove me mad."
+unpc_arch_006,archive_keeper,unique_archive_keeper,SOCIAL,has_relay_diagram,,social,3,,neutral,arch_relay,"Let me see that relay sheet closer... Hmm, old design bureau stencil. Dampers like this do not belong in living wings."
+unpc_arch_007,archive_keeper,unique_archive_keeper,SOCIAL,has_blueprint_t3,,fulfil,3,,relief,arch_bp3,"Deep blueprints without a single crease! Do not roll them up for heaven's sake, lay them flat on the cloth. I will pay well."
+unpc_arch_008,archive_keeper,unique_archive_keeper,SOCIAL,has_blueprint_t1,,fulfil,2,,neutral,arch_bp1,"Basic repair drawings, spine still intact. Useful for the index, take your pay."
+unpc_arch_009,archive_keeper,unique_archive_keeper,SOCIAL,has_contraband_manifest,,social,3,,whisper,arch_manifest,Hide that Institute manifest under your coat! Caught with it in my hall and they lock me up along with the racks.
+unpc_arch_010,archive_keeper,unique_archive_keeper,SOCIAL,has_note_blame,,social,3,,whisper,arch_crossing_note,"Cipher from the Crossing... Odd, a quiet visitor requested matching codes a week before those eight floors went dark. Never gave a name."
+unpc_arch_011,archive_keeper,unique_archive_keeper,SOCIAL,perk_archive_sysop,,work,3,,relief,arch_sysop,"Ah, a computer operator! Finally someone who does not mistake magnetic tape for twine. Take a look at the transport, it keeps chewing edges."
+unpc_arch_012,archive_keeper,unique_archive_keeper,SOCIAL,smart_4,,social,2,,neutral,arch_smart,"Quick mind, no need to spell everything out. Check index letter B, old shaft surveys sit there."
+unpc_arch_013,archive_keeper,unique_archive_keeper,SOCIAL,in_storage,,work,2,,work,arch_humidity,"Hear the paper crackle? Once damp creeps in, this entire archive turns to pulp inside a month."
+unpc_arch_014,archive_keeper,unique_archive_keeper,SOCIAL,,,social,1,,whisper,arch_tapes,"At night the reels in the back cabinet twitch half a turn by themselves. Do not listen, lad, voices trapped on tape bring only trouble."
+unpc_arch_015,archive_keeper,unique_archive_keeper,SOCIAL,,,social,1,,neutral,arch_monsters,"Hear a typewriter clatter and chewed tape down the aisle, kill your lamp and back off. Those things hunger for fresh paper and warm fingers."
+unpc_arch_016,archive_keeper,unique_archive_keeper,SOCIAL,holding_flashlight,,,1,,neutral,arch_lamp,"Keep that beam out of my eyes, dust makes them water enough already. Point it at the shelves."
+unpc_arch_017,archive_keeper,unique_archive_keeper,SOCIAL,armed_firearm_shotgun,,,2,,threat,arch_no_shotgun,A shotgun between my stacks?! Fire that in here and you shred ten years of records! Sling it behind your back right now!
+unpc_arch_018,archive_keeper,unique_archive_keeper,SOCIAL,in_fire,,safety,3,Loud,panic,arch_fire,"Fire! The paper goes up in a second! Smother it, grab sand, everything will burn!"
+unpc_arch_019,archive_keeper,unique_archive_keeper,HIDE,samosbor_warning,,shelter,3,Whisper|ExpectReply,panic,arch_siren,"Siren... Damn, I left the cabinets unlocked! Help shove the index drawer shut and run for the blast room!"
+unpc_arch_020,archive_keeper,unique_archive_keeper,FOG,in_hermetic_samosbor,,shelter,3,Whisper,fear,arch_fog,Just pray the slab over the vault holds... Hear my shelves crashing out there? Decades of labor turning to dust...
+unpc_arch_021,archive_keeper,unique_archive_keeper,AFTER,samosbor_aftermath,,work,2,,aftermath,arch_after,"Wave passed. Half a day ahead scooping scattered index cards off wet concrete. Still alive, I suppose that counts."
+unpc_arch_022,archive_keeper,unique_archive_keeper,COMBAT,,strike,combat,3,Loud,shout,arch_combat,Help! Monster in the vault! Drive it off the cabinets!
+unpc_arch_023,archive_keeper,unique_archive_keeper,FEAR,,flee,safety,2,,fear,arch_flee,"It came out behind the rack! Take the side door, move!"
+unpc_arch_024,archive_keeper,unique_archive_keeper,WOUNDED,,heal,,3,,pain,arch_hurt,"Ah... Sliced my shoulder, blood is dripping on the files! Press gauze here, keep it off the pages!"
+unpc_arch_025,archive_keeper,unique_archive_keeper,WORK,in_work_room,,work,1,,work,arch_work1,"Folder four-twelve present, four-thirteen walked off again. Folks have zero conscience."
+unpc_arch_026,archive_keeper,unique_archive_keeper,WORK,,,work,1,,work,arch_work2,"Glue dried out, spine splitting apart. Stitching it with thread like the old days."
+unpc_arch_027,archive_keeper,unique_archive_keeper,WORK,,,work,1,,work,arch_work3,Dusting the reels with a soft rag before the read head quits tomorrow.
+unpc_arch_028,archive_keeper,unique_archive_keeper,AMBIENT,,,,0,,neutral,arch_idle1,Khh... Dry air down here scrapes the throat by night. Keeps mold off the paper at least.
+unpc_arch_029,archive_keeper,unique_archive_keeper,AMBIENT,,,,0,,neutral,arch_idle2,"Glasses slipping again. Temple held together with wire, need to trade for a fresh frame."
+unpc_arch_030,archive_keeper,unique_archive_keeper,AMBIENT,,,,0,,neutral,arch_idle3,"All those people passing through these floors, leaving nothing behind except two lines in a ledger."
+unpc_arch_031,archive_keeper,unique_archive_keeper,AMBIENT,,,,0,,neutral,arch_idle4,Someone dropped a cigarette butt by the archive door again. Catch them and I walk the complaint straight to the Secretariat.
+unpc_arch_032,archive_keeper,unique_archive_keeper,HUNGER,,,eat,1,,hunger,arch_hunger,"Could chew a dry rusk, far from the ledgers though, crumbs bring mice."
+unpc_arch_033,archive_keeper,unique_archive_keeper,THIRST,,,drink,1,,thirst,arch_thirst,"Need a mug of water, paper dust glues my tongue to the roof of my mouth."
+unpc_arch_034,archive_keeper,unique_archive_keeper,SLEEP,,,sleep,1,,sleepy,arch_sleep,"Lines are doubling on me. Taking an hour on the cot, keep it down."
+unpc_arch_035,archive_keeper,unique_archive_keeper,SOCIAL,partner_friendly,,social,2,,relief,arch_friendly,"You handle things neat, no torn edges, no mess. I can crack open a locked drawer for you."
+unpc_arch_036,archive_keeper,unique_archive_keeper,SOCIAL,high_reputation_ally,,social,3,,relief,arch_ally,First visitor in years who actually cares about floor history instead of scrap. Ask whatever you need.
+unpc_arch_037,archive_keeper,unique_archive_keeper,SOCIAL,partner_hostile,,,2,,threat,arch_hostile,"Out of my reading room! Not a single slip from me, get lost."
+unpc_arch_038,archive_keeper,unique_archive_keeper,SOCIAL,deed_robber,,,2,,threat,arch_robber,"Keep your hands where I can see them! I know your habits, pocket one sheet and I call security."
+unpc_arch_039,archive_keeper,unique_archive_keeper,SOCIAL,has_note_boiler,,social,2,,neutral,arch_boiler_note,"Boiler report? Goes in folder three, nobody ever keeps the heating logs straight."
+unpc_arch_040,archive_keeper,unique_archive_keeper,SOCIAL,has_note_collector,,social,2,,neutral,arch_coll_note,Collector walker's note! Amazing the paper survived down in that acid.
+unpc_arch_041,archive_keeper,unique_archive_keeper,SOCIAL,has_note_hydro,,social,2,,neutral,arch_hydro_note,"Hydroponics quarantine order. Yes, they bricked three greenhouses shut after that spill."
+unpc_arch_042,archive_keeper,unique_archive_keeper,SOCIAL,has_note_substation,,social,2,,neutral,arch_sub_note,"Substation log... Look, voltage spike one minute flat before the alarm. Adding it to the summary."
+unpc_arch_043,archive_keeper,unique_archive_keeper,SOCIAL,has_note_depot,,social,2,,neutral,arch_depot_note,"Depot waybill, still sporting violet stamp ink. Nice specimen, leave me a copy."
+unpc_arch_044,archive_keeper,unique_archive_keeper,SOCIAL,has_circuit_board,,trade,2,,relief,arch_board,"Relay board intact? Our mainframe just burned a trace, let us swap, I will treat you right."
+unpc_arch_045,archive_keeper,unique_archive_keeper,SOCIAL,has_gas_sample_ampoule,,fulfil,2,,neutral,arch_ampoule,Set the glass vial on the desk corner away from my folders. I will pass the numbers straight to the biologist.
+unpc_arch_046,archive_keeper,unique_archive_keeper,SOCIAL,has_samosbor_schedule,,social,2,,neutral,arch_sched,Alert schedule matches last month to the minute. Except the days a wave walks in unannounced.
+unpc_arch_047,archive_keeper,unique_archive_keeper,SOCIAL,has_epoxy_kit,,trade,1,,neutral,arch_epoxy,"Epoxy kit? Handy stuff, need to seal a crack in the duct before condensation drips on the reels."
+unpc_arch_048,archive_keeper,unique_archive_keeper,SOCIAL,has_duct_tape_2,,trade,1,,neutral,arch_tape,"Blue tape holds everything together, even frayed rack wiring. I will take both rolls if you spare them."
+unpc_arch_049,archive_keeper,unique_archive_keeper,SOCIAL,veteran_lv5,,,2,,neutral,arch_vet5,Walk these floors a while longer and you will see why we hoard every scrap. Human memory runs short.
+unpc_arch_050,archive_keeper,unique_archive_keeper,SOCIAL,veteran_lv10,,,2,,whisper,arch_vet10,You have been where floor numbers stop matching the registry. Tell me about it later if you come back sane.
+unpc_arch_051,archive_keeper,unique_archive_keeper,SOCIAL,,fulfil,,2,,relief,arch_thanks,"Logged into registry, all intact. Here is your pay, drop by if you uncover more old sheets."
+unpc_arch_052,archive_keeper,unique_archive_keeper,SOCIAL,wearing_cultist_robe,,,2,,neutral,arch_cult,"Cultists rarely visit here. Paper means nothing to them, they press their ears to the concrete."
+unpc_arch_053,archive_keeper,unique_archive_keeper,SOCIAL,partner_scientist,,social,1,,neutral,arch_sci,"Colleague, sign the checkout sheet before you claim you never borrowed that folder again."
+unpc_arch_054,archive_keeper,unique_archive_keeper,SOCIAL,in_water,,,2,,threat,arch_wet,"Water is pouring off you! Stay on the bare concrete by the door, keep wet boots off the racks!"
+unpc_arch_055,archive_keeper,unique_archive_keeper,SOCIAL,in_smoke,,,2,,fear,arch_smoke,"Smoke drifting from the hall! Check the vent damper, soot ruins magnetic tape for good!"
+unpc_arch_056,archive_keeper,unique_archive_keeper,SOCIAL,has_veretar_sand,,,2,,fear,arch_sand,Get that white sand off my desk! Spill it in the card drawers and we sweep it till retirement.
+unpc_arch_057,archive_keeper,unique_archive_keeper,SOCIAL,cha_4,,social,2,,neutral,arch_cha,"Smooth talker. Fine, you can browse the old binder, right here in front of me, nothing leaves the room."
+unpc_arch_058,archive_keeper,unique_archive_keeper,SOCIAL,samosbor_recent,,,1,,aftermath,arch_postwave,After every wave I recount the bottom drawers. Sometimes folders show up that were not there yesterday.
+unpc_arch_059,archive_keeper,unique_archive_keeper,SOCIAL,,,social,0,,neutral,arch_lore,"They say the archive used to span three wings, now half lies flooded and caved in. Nobody knows what sits there."
+unpc_arch_060,archive_keeper,unique_archive_keeper,SOCIAL,,,work,0,ExpectReply,question,arch_bye,"Copied what you needed? Pull the door until it clicks, we have no use for drafts in here."
+unpc_baz_001,bazaar_broker,unique_bazaar_broker,SOCIAL,,,trade,3,OncePerFloor|ExpectReply,neutral,baz_intro,"Well step up, goods do not bite. Just keep cracked bulbs in your pocket, barely shoved out one joker yesterday."
+unpc_baz_002,bazaar_broker,unique_bazaar_broker,SOCIAL,,trade,trade,2,ExpectReply,question,baz_haggle1,"For that price I might let you sniff a canteen cap. Toss in a box of rounds or a tin of stew, then we talk."
+unpc_baz_003,bazaar_broker,unique_bazaar_broker,SOCIAL,partner_broke,,,2,,neutral,baz_broke,"Empty pockets and hungry eyes... No credit, pal, half the floor already owes me from last shift. Bring even tape and we deal."
+unpc_baz_004,bazaar_broker,unique_bazaar_broker,SOCIAL,cha_4,,trade,2,,relief,baz_cha4,"You sure know how to shave a price down, drives me nuts. Fine, knocking a few rubles off, just do not tell everyone I went soft."
+unpc_baz_005,bazaar_broker,unique_bazaar_broker,SOCIAL,cha_6,,trade,3,,relief,baz_cha6,"With a tongue like yours you ought to run your own stall. Take it near cost, you will be back next week anyway."
+unpc_baz_006,bazaar_broker,unique_bazaar_broker,SOCIAL,has_gasmask_filter,,trade,2,ExpectReply,question,baz_filter,"Ho, a dry respirator filter! Seal intact? Sell it to me and I pay top ruble, got a line to the stairs asking for them."
+unpc_baz_007,bazaar_broker,unique_bazaar_broker,SOCIAL,no_gasmask,,trade,2,,neutral,baz_sell_mask,"Strolling the floors unmasked? Bold lad. Got one intact respirator under the counter, will not go cheap though."
+unpc_baz_008,bazaar_broker,unique_bazaar_broker,SOCIAL,has_technical_spirit_2,,fulfil,2,,relief,baz_spirit,"Two clean jugs of spirit! Did not water it down on the way? Let me smell... Honest goods, take your pay plus rounds on top."
+unpc_baz_009,bazaar_broker,unique_bazaar_broker,SOCIAL,has_blueprint_t3,,trade,3,ExpectReply,whisper,baz_bp3,"Easy, hide that folder! For deep blueprints I will unload half my stockroom. Keep quiet near liquidators or they seize it."
+unpc_baz_010,bazaar_broker,unique_bazaar_broker,SOCIAL,has_homemade_ammo_manual,,fulfil,2,,relief,baz_manual,"Hand-loading manual! The machinist has been pestering me all week for this. Take your coin, and ammo runs cheaper for you now."
+unpc_baz_011,bazaar_broker,unique_bazaar_broker,SOCIAL,has_ammo_coupon_9mm,,trade,2,,neutral,baz_coupon,"Official nine-millimeter voucher? I take those, swap them with the quartermaster for sugar later. Hand it over."
+unpc_baz_012,bazaar_broker,unique_bazaar_broker,SOCIAL,has_ai2_medkit,,trade,2,,neutral,baz_ai2,"Orange medkits always hold value. If you are not burning it yourself, drop it on the counter and I buy it fast."
+unpc_baz_013,bazaar_broker,unique_bazaar_broker,SOCIAL,has_contraband_manifest,,trade,3,,whisper,baz_manifest,"Institute leak manifest? Hmm... Hot paper, yet I know a buyer upstairs who trades a sack of rounds for it."
+unpc_baz_014,bazaar_broker,unique_bazaar_broker,SOCIAL,has_frozen_slime_core,,trade,2,,question,baz_slime,"Get that icy muck off my counter, ruining my cardboard! Wait... How much do scientists pay for it? Let me look."
+unpc_baz_015,bazaar_broker,unique_bazaar_broker,SOCIAL,has_veretar_sand,,trade,2,,fear,baz_sand,"White sand?! Nope, take that stuff to cultists or eggheads, I am not keeping it behind my counter."
+unpc_baz_016,bazaar_broker,unique_bazaar_broker,SOCIAL,has_epoxy_kit,,trade,1,,neutral,baz_epoxy,"Epoxy with hardener? Buying right away, fitters practically sell their souls for it."
+unpc_baz_017,bazaar_broker,unique_bazaar_broker,SOCIAL,has_cleaning_kit,,trade,1,,neutral,baz_clean,"Brush and soda move quick, especially after a pipe bursts down the hall."
+unpc_baz_018,bazaar_broker,unique_bazaar_broker,SOCIAL,has_water_bottle,,,1,,neutral,baz_water,"Clean water? Hang onto it, downstairs folks charge more for a canteen than a pistol."
+unpc_baz_019,bazaar_broker,unique_bazaar_broker,SOCIAL,armed_firearm_rifle,,,2,,neutral,baz_rifle,"Serious piece on that sling. I stock rounds for it, just quit clacking the bolt near my stall, spooks customers."
+unpc_baz_020,bazaar_broker,unique_bazaar_broker,SOCIAL,holding_gauss,,,3,,question,baz_gauss,"Look at that hardware... Where did you dig up a rig like that? Ever decide to sell, call me first, I will pay gold!"
+unpc_baz_021,bazaar_broker,unique_bazaar_broker,SOCIAL,partner_friendly,,trade,2,,relief,baz_friendly,"A regular walks in! I will not palm junk off on you, check the top shelf for fresh stock."
+unpc_baz_022,bazaar_broker,unique_bazaar_broker,SOCIAL,partner_trusted,,trade,3,,whisper,baz_rumor,"Hear the word? Someone left a whole crate of rations downstairs when the siren blew. Quiet though, you heard nothing from me."
+unpc_baz_023,bazaar_broker,unique_bazaar_broker,SOCIAL,high_reputation_ally,,trade,3,,relief,baz_ally,Separate ledger and under-the-counter stock for you. Pays well to stay tight with a reliable supplier.
+unpc_baz_024,bazaar_broker,unique_bazaar_broker,SOCIAL,partner_hostile,,,2,,threat,baz_hostile,Step off my stall before my boys carry you out. Business with you is finished.
+unpc_baz_025,bazaar_broker,unique_bazaar_broker,SOCIAL,deed_robber,,,2,,threat,baz_robber,"Hey, hands above the wood! I watch slick fingers like yours like a hawk, break your knuckles over a coin."
+unpc_baz_026,bazaar_broker,unique_bazaar_broker,SOCIAL,deed_killer,,,2,,neutral,baz_killer,"Could not care less who you stripped it off, long as buckshot did not ruin the stitching. Lay it out."
+unpc_baz_027,bazaar_broker,unique_bazaar_broker,SOCIAL,has_dice,,social,2,ExpectReply,question,baz_dice,"Feel like rolling bone? Ten rubles a throw, fair warning though, I read dice in my sleep."
+unpc_baz_028,bazaar_broker,unique_bazaar_broker,HIDE,samosbor_warning,,shelter,3,Whisper|ExpectReply,panic,baz_siren,"Dammit, siren! Grab the ammo box, I got the stew chest, run for the blast room!"
+unpc_baz_029,bazaar_broker,unique_bazaar_broker,FOG,in_hermetic_samosbor,,shelter,3,Whisper,fear,baz_fog,"Just hope my stall survives out there... Who kicked my sack? Sit still, we all wait for all-clear!"
+unpc_baz_030,bazaar_broker,unique_bazaar_broker,AFTER,samosbor_aftermath,,trade,2,,aftermath,baz_after,All-clear! Demand for bandages and filters is about to spike. Step up before the shelves clear out!
+unpc_baz_031,bazaar_broker,unique_bazaar_broker,COMBAT,,strike,combat,3,Loud,shout,baz_combat1,"Robbery! Nail him, boys, do not let him run off with the goods!"
+unpc_baz_032,bazaar_broker,unique_bazaar_broker,COMBAT,,combat,combat,3,Loud,threat,baz_combat2,"Thought a merchant had no teeth?! Eat buckshot, bastard!"
+unpc_baz_033,bazaar_broker,unique_bazaar_broker,FEAR,,flee,safety,2,,fear,baz_flee,"Forget the stock, pick it up later! Run for the guards!"
+unpc_baz_034,bazaar_broker,unique_bazaar_broker,WOUNDED,,heal,,3,,pain,baz_hurt,Ough... Shot my shoulder! Two medkits to whoever drags me to Olga!
+unpc_baz_035,bazaar_broker,unique_bazaar_broker,WORK,,,work,1,,work,baz_work1,"Counting up... Twelve tins of beef, eight condensed milk, one bulged. Palming the bulged one off on bandits, they never check."
+unpc_baz_036,bazaar_broker,unique_bazaar_broker,WORK,,,work,1,,work,baz_work2,"Scale sits fifty grams off again, fine by me since it leans my way."
+unpc_baz_037,bazaar_broker,unique_bazaar_broker,WORK,in_storage,,store,1,,work,baz_work3,Damp under the counter turned my salt to brick. Gotta lift the crate onto planks.
+unpc_baz_038,bazaar_broker,unique_bazaar_broker,AMBIENT,,,,0,,neutral,baz_idle1,"Folks browse, poke everything, nobody buys. Slow shift today."
+unpc_baz_039,bazaar_broker,unique_bazaar_broker,AMBIENT,,,,0,,neutral,baz_idle2,Heard sugar doubled upstairs? My prices climb tomorrow too.
+unpc_baz_040,bazaar_broker,unique_bazaar_broker,AMBIENT,,,,0,,neutral,baz_idle3,"Liquidators shaking down the gate again... No sweat, they still crawl back to me for tobacco."
+unpc_baz_041,bazaar_broker,unique_bazaar_broker,AMBIENT,,,,0,,neutral,baz_idle4,"Good stock sells itself, though shouting twice never hurts."
+unpc_baz_042,bazaar_broker,unique_bazaar_broker,HUNGER,,,eat,1,,hunger,baz_hunger,"Hate eating my own stock, yet my gut is growling. Cracking one tin of sprats will not bankrupt me."
+unpc_baz_043,bazaar_broker,unique_bazaar_broker,THIRST,,,drink,1,,thirst,baz_thirst,Talked myself hoarse haggling. Somebody pour me hot water!
+unpc_baz_044,bazaar_broker,unique_bazaar_broker,SLEEP,,,sleep,1,,sleepy,baz_sleep,Shutting the stall for two hours. Anyone touches the chest while I nap loses fingers.
+unpc_baz_045,bazaar_broker,unique_bazaar_broker,SOCIAL,,fulfil,,2,,relief,baz_done,"Clean work without wasted chatter! Take your coin and pick from the shelf, earned it."
+unpc_baz_046,bazaar_broker,unique_bazaar_broker,SOCIAL,veteran_lv5,,trade,2,,neutral,baz_vet5,"Notice you walk back alive from lower floors. Bring rare instruments here, I pay better than eggheads with less lecturing."
+unpc_baz_047,bazaar_broker,unique_bazaar_broker,SOCIAL,veteran_lv10,,trade,2,,relief,baz_vet10,"Seasoned walker now. Dig up intact optics or relays in the deep, bring them straight to me."
+unpc_baz_048,bazaar_broker,unique_bazaar_broker,SOCIAL,has_pump_impeller,,trade,2,,neutral,baz_impeller,"Pump impeller? Heavy chunk, yet stokers pay three rations for it. Set it down."
+unpc_baz_049,bazaar_broker,unique_bazaar_broker,SOCIAL,has_manometer,,trade,1,,neutral,baz_mano,"Pressure gauge with unbroken glass! Do not ding it on the edge, buying right now."
+unpc_baz_050,bazaar_broker,unique_bazaar_broker,SOCIAL,has_alkali_powder_3,,trade,2,,neutral,baz_alkali,"Three dry bags of alkali? Laundry crew is stalled without them, I will pay fair."
+unpc_baz_051,bazaar_broker,unique_bazaar_broker,SOCIAL,has_decon_fluid_2,,trade,2,,neutral,baz_decon,"Heavy jugs, wild demand though. Slide them under the counter, we split fair."
+unpc_baz_052,bazaar_broker,unique_bazaar_broker,SOCIAL,has_flashlight,,trade,1,,neutral,baz_lamp,"Working lamp never goes to waste. Battery alive? Fine, I will flip it anyway."
+unpc_baz_053,bazaar_broker,unique_bazaar_broker,SOCIAL,wearing_liquidator_armor,,trade,1,,neutral,baz_liq,"Always glad to see liquidators, you folks actually pay. Fresh filters in, stock up."
+unpc_baz_054,bazaar_broker,unique_bazaar_broker,SOCIAL,wearing_cultist_robe,,trade,1,,neutral,baz_cult,"Got candles and chalk, just skip the sermon at my counter, you scare off regulars."
+unpc_baz_055,bazaar_broker,unique_bazaar_broker,SOCIAL,has_radio,,trade,1,,neutral,baz_radio,Radio working? Word on the wire says lead is climbing. Buy now before I mark it up.
+unpc_baz_056,bazaar_broker,unique_bazaar_broker,SOCIAL,in_kitchen,,eat,1,,neutral,baz_kitchen,"Porridge is cheap in the canteen, unlike my rations. Sit down, let us talk shop."
+unpc_baz_057,bazaar_broker,unique_bazaar_broker,SOCIAL,samosbor_recent,,trade,2,,neutral,baz_postwave,"Waves always wash odd gear onto upper stairs. Find anything decent, bring it my way first."
+unpc_baz_058,bazaar_broker,unique_bazaar_broker,SOCIAL,has_starter_coil,,trade,2,,neutral,baz_coil,Starter coil?! Electricians will tear your arm off for that! Let us bargain like grownups.
+unpc_baz_059,bazaar_broker,unique_bazaar_broker,SOCIAL,,,trade,0,,neutral,baz_pitch,"Stew, gauze, filters, rounds! Honest weight, fresh stock, step up!"
+unpc_baz_060,bazaar_broker,unique_bazaar_broker,SOCIAL,,,trade,0,ExpectReply,question,baz_bye,"Got everything? Take care then, do not get jumped around the corner, otherwise who buys my stock next week?"
+unpc_band_001,bandit_boss,unique_bandit_boss,SOCIAL,,,rob,3,OncePerFloor|ExpectReply,threat,band_intro,Hold it. Where are you marching so briskly across my landing? Drop the toll or turn right back.
+unpc_band_002,bandit_boss,unique_bandit_boss,SOCIAL,,,social,2,,neutral,band_rules,"No fuss and no whining. I have no use for your life, yet everybody crossing this tier pays for the peace."
+unpc_band_003,bandit_boss,unique_bandit_boss,SOCIAL,partner_broke,,,2,,threat,band_broke,Pockets dry? Then why wander in here broke? No coin means you work it off hauling from the lower vault.
+unpc_band_004,bandit_boss,unique_bandit_boss,SOCIAL,strong_4,,social,2,,neutral,band_strong,"Broad shoulders, steady eyes. Fine, we can talk straight without wasting breath on threats."
+unpc_band_005,bandit_boss,unique_bandit_boss,SOCIAL,strong_6,,social,3,,neutral,band_respect,"Well now... Tangling with you in a tight hall would cost half my crew. Walk on through, just leave my boys alone."
+unpc_band_006,bandit_boss,unique_bandit_boss,SOCIAL,cha_4,,social,2,ExpectReply,question,band_cha4,"Steady tongue, not shaking either. Go ahead then, tell me what I gain letting you walk free?"
+unpc_band_007,bandit_boss,unique_bandit_boss,SOCIAL,cha_6,,trade,3,,relief,band_cha6,"Makes solid sense. Deal, lane is open, and bring goods from locked tiers and we split honest."
+unpc_band_008,bandit_boss,unique_bandit_boss,SOCIAL,armed_firearm_rifle,,,2,,neutral,band_rifle,"Dip that barrel a touch, pal. I get twitchy too, one slip and we both regret it."
+unpc_band_009,bandit_boss,unique_bandit_boss,SOCIAL,armed_firearm_shotgun,,,2,,neutral,band_shotgun,"Nice scattergun. Keep it tucked inside the den, comes handy if you run a job with us."
+unpc_band_010,bandit_boss,unique_bandit_boss,SOCIAL,wearing_heavy_armor,,,2,,neutral,band_armor,"Serious plating, foolish picking a brawl with that. State your business plain."
+unpc_band_011,bandit_boss,unique_bandit_boss,SOCIAL,wearing_liquidator_armor,,,2,,threat,band_liq_suit,Liquidator rig? Either you took the wrong floor or stripped it off a stiff. Sure hope it is the second.
+unpc_band_012,bandit_boss,unique_bandit_boss,SOCIAL,deed_killer,,social,2,,neutral,band_killer,"Got blood on your ledger, I smell it a mile off. Easier working with your kind, you do not squeal when things heat up."
+unpc_band_013,bandit_boss,unique_bandit_boss,SOCIAL,deed_robber,,social,2,,relief,band_robber,"Fellow hustler, eh? Keep those hands to yourself in my den though, rats go straight down the lift shaft."
+unpc_band_014,bandit_boss,unique_bandit_boss,SOCIAL,deed_clean_hands,,,2,,neutral,band_clean,"All spotless, huh... How did you even survive down to this tier, quiet one? Try not to snap."
+unpc_band_015,bandit_boss,unique_bandit_boss,SOCIAL,deed_brawler,,,2,,neutral,band_brawler,"Like swinging fists? Useful habit when aimed right. Stop by later, got a debtor on the next landing."
+unpc_band_016,bandit_boss,unique_bandit_boss,SOCIAL,veteran_lv5,,work,2,,neutral,band_vet5,"Your name is getting around the floors. Got a dirty job, pays in rounds and spirit. In or out?"
+unpc_band_017,bandit_boss,unique_bandit_boss,SOCIAL,veteran_lv10,,social,3,,neutral,band_vet10,"Did not expect you back breathing from the deep. Respect, pull up a crate, grab a swig."
+unpc_band_018,bandit_boss,unique_bandit_boss,SOCIAL,partner_friendly,,social,2,,relief,band_friendly,"Come on in, all ours here. Told my boys to leave you alone, still keep out of their personal crates."
+unpc_band_019,bandit_boss,unique_bandit_boss,SOCIAL,partner_trusted,,trade,3,,whisper,band_trusted,"Good as my word: liquidators rotate shift at six tomorrow, left airlock post stays empty ten minutes. Use it."
+unpc_band_020,bandit_boss,unique_bandit_boss,SOCIAL,high_reputation_ally,,trade,3,,relief,band_ally,"Good doing business with you, never flaked once. Nobody on this landing lays a finger on you, my word."
+unpc_band_021,bandit_boss,unique_bandit_boss,SOCIAL,partner_hostile,,combat,3,Loud,threat,band_hostile,"Lost every ounce of sense showing your face here?! Drop him, boys, no talking!"
+unpc_band_022,bandit_boss,unique_bandit_boss,COMBAT,,strike,combat,3,Loud,shout,band_combat1,"Flank him, pin him to the concrete! Do not let him reload!"
+unpc_band_023,bandit_boss,unique_bandit_boss,COMBAT,,combat,combat,3,Loud,shout,band_combat2,Hit him close! Show him who owns this landing!
+unpc_band_024,bandit_boss,unique_bandit_boss,COMBAT,,combat,combat,2,Loud,threat,band_combat3,"Step out from that corner, coward! Your mags will run dry soon enough!"
+unpc_band_025,bandit_boss,unique_bandit_boss,WOUNDED,,heal,,3,Loud,pain,band_hurt1,"Bastard... Tagged my side! Cover me while I tie this off, then I gut him!"
+unpc_band_026,bandit_boss,unique_bandit_boss,WOUNDED,,heal,,3,,pain,band_hurt2,"Khh... Hit hard. Toss a bandage, quit standing around!"
+unpc_band_027,bandit_boss,unique_bandit_boss,FEAR,,flee,safety,2,Loud,fear,band_flee,"Bail out! That thing will butcher us all, bolt past the grate!"
+unpc_band_028,bandit_boss,unique_bandit_boss,HIDE,samosbor_warning,,shelter,3,Whisper|ExpectReply,panic,band_siren,"Siren blew! Leave the crates, sprint for our bunker, keep outsiders locked out!"
+unpc_band_029,bandit_boss,unique_bandit_boss,FOG,in_hermetic_samosbor,,shelter,3,Whisper,fear,band_fog,"Shut up, all of you! Stop tapping your boot, hear something testing the handle outside?!"
+unpc_band_030,bandit_boss,unique_bandit_boss,AFTER,samosbor_aftermath,,rob,2,,aftermath,band_after,"Went quiet. Move out first before liquidators wake up, scoop whatever tenants dropped."
+unpc_band_031,bandit_boss,unique_bandit_boss,SOCIAL,has_technical_spirit_2,,trade,2,,relief,band_spirit,"Clean spirit? Now you are talking! Set it down for the boys, I will scoop out rounds for you."
+unpc_band_032,bandit_boss,unique_bandit_boss,SOCIAL,has_liquidator_ration_3,,trade,2,,relief,band_rations,"Black liquidator rations! Fat haul, Bazaar pays half a counter for those."
+unpc_band_033,bandit_boss,unique_bandit_boss,SOCIAL,has_blueprint_t3,,rob,3,,threat,band_bp3,What folder is sticking out of your pack? Let me see... Folks pay steep for blueprints like that.
+unpc_band_034,bandit_boss,unique_bandit_boss,SOCIAL,has_dice,,social,2,ExpectReply,question,band_dice,"Brave enough for bone? Lose and you do not whine, boots or gun stay on the table."
+unpc_band_035,bandit_boss,unique_bandit_boss,SOCIAL,holding_wrench,,,1,,neutral,band_wrench,"Heavy wrench, turns bolts or cracks skulls when cornered."
+unpc_band_036,bandit_boss,unique_bandit_boss,SOCIAL,holding_crowbar,,,1,,neutral,band_hold_crowbar,"Lower that iron, quit waving it near my face. I am no padlock."
+unpc_band_037,bandit_boss,unique_bandit_boss,SOCIAL,holding_bolt_cutter,,,2,,relief,band_cutter,"Bolt cutters! Serious tool right there, opens any locked stockroom."
+unpc_band_038,bandit_boss,unique_bandit_boss,SOCIAL,agile_4,,work,2,,neutral,band_agile,"Quiet step, boots do not even squeak. Need someone like you to clean a vault without noise."
+unpc_band_039,bandit_boss,unique_bandit_boss,SOCIAL,fast_4,,,2,,neutral,band_fast,Quick on your feet. Outrun a patrol while they are still fixing their helmets.
+unpc_band_040,bandit_boss,unique_bandit_boss,SOCIAL,,,social,1,,neutral,band_party,"Party pushes papers upstairs, down here one rule holds: loaded gun and thicker door makes right."
+unpc_band_041,bandit_boss,unique_bandit_boss,SOCIAL,,,social,1,,neutral,band_bazaar,"We leave the Bazaar broker alone, moves our stock. Everybody hauling around him gets checked tight."
+unpc_band_042,bandit_boss,unique_bandit_boss,SOCIAL,,fulfil,,2,,relief,band_done,"Delivered? Now that is how we work. Take your cut, I never short someone who pulls weight."
+unpc_band_043,bandit_boss,unique_bandit_boss,AMBIENT,,,,0,,neutral,band_idle1,One of the rookies scattered brass in the corner again. Gotta cuff them so they stop leaving trails.
+unpc_band_044,bandit_boss,unique_bandit_boss,AMBIENT,,,,0,,neutral,band_idle2,Smokes turned to sawdust lately. Time to shake proper tobacco out of the Bazaar.
+unpc_band_045,bandit_boss,unique_bandit_boss,AMBIENT,,,,0,,neutral,band_idle3,Lost two of mine on the lower landing yesterday. Either monsters got them or they ran off with ferals.
+unpc_band_046,bandit_boss,unique_bandit_boss,AMBIENT,,,,0,,neutral,band_idle4,Lights blinking means patrol is messing with the substation again. Sit tight.
+unpc_band_047,bandit_boss,unique_bandit_boss,HUNGER,,,eat,1,,hunger,band_hunger,Starving and the pot holds thin broth. Who was on food detail today?
+unpc_band_048,bandit_boss,unique_bandit_boss,THIRST,,,drink,1,,thirst,band_thirst,"Throat raw from smoke, toss that canteen over."
+unpc_band_049,bandit_boss,unique_bandit_boss,SLEEP,,,sleep,1,,sleepy,band_sleep,"Catching an hour in the corner. You two watch the door, sleep through patrol and I tear your heads off."
+unpc_band_050,bandit_boss,unique_bandit_boss,WORK,,,patrol,1,,work,band_work1,Checking the vault locks. My boys get greedy when nobody watches.
+unpc_band_051,bandit_boss,unique_bandit_boss,WORK,,,work,1,,work,band_work2,"Topping off the mag full, barely scraped by on three rounds yesterday."
+unpc_band_052,bandit_boss,unique_bandit_boss,SOCIAL,partner_wild,,social,1,,threat,band_wild,Ferals edging near our hall again. Tell yours: step past the line and we shoot without calling.
+unpc_band_053,bandit_boss,unique_bandit_boss,SOCIAL,wearing_cultist_robe,,,1,,neutral,band_cult,Weird quiet lot. No point shooting you and nothing to rob except candles. Keep moving.
+unpc_band_054,bandit_boss,unique_bandit_boss,SOCIAL,has_ai2_medkit,,trade,1,,neutral,band_med,"Got a spare medkit? One of mine is wheezing on a cot, I will pay honest, not rob it."
+unpc_band_055,bandit_boss,unique_bandit_boss,SOCIAL,no_gasmask,,,1,,neutral,band_nomask,"You will not get far unmasked, drop dead in the first corner and I am too lazy to strip your boots."
+unpc_band_056,bandit_boss,unique_bandit_boss,SOCIAL,in_storage,,store,1,,threat,band_stor,"Why are you circling our crates? Look with your eyes, keep hands off."
+unpc_band_057,bandit_boss,unique_bandit_boss,SOCIAL,samosbor_recent,,,2,,neutral,band_postwave,"Folks sit jumpy right after a wave, best hour to collect debts."
+unpc_band_058,bandit_boss,unique_bandit_boss,SOCIAL,has_radio,,,1,,neutral,band_radio,"Turn that radio down, squealing across the whole wing. Trying to lead liquidators straight to us?"
+unpc_band_059,bandit_boss,unique_bandit_boss,SOCIAL,,trade,,1,,neutral,band_deal_ok,"Agreed on price, good enough. Quick deal makes fewer enemies."
+unpc_band_060,bandit_boss,unique_bandit_boss,SOCIAL,,,social,0,ExpectReply,question,band_bye,"We done here? Move along then, clear the hall. And remember whose landing this is."
+unpc_cult_001,cult_preacher,unique_cult_preacher,SOCIAL,,,social,3,OncePerFloor|ExpectReply,hypnotic,cult_intro,"No rush, dear friend. Sit by the wall, slip off that heavy pack. Feel how warm and quiet the concrete sits today?"
+unpc_cult_002,cult_preacher,unique_cult_preacher,SOCIAL,,,social,2,,hypnotic,cult_calm,"Folks sprint up stairs, strike each other, bolt iron ten ways. Yet the block simply breathes beside us like an old mother."
+unpc_cult_003,cult_preacher,unique_cult_preacher,SOCIAL,wearing_cultist_robe,,social,3,,relief,cult_robe_kin,"You put on plain cloth and stopped fearing the draft. Welcome home, brother, the seat by the candle is yours."
+unpc_cult_004,cult_preacher,unique_cult_preacher,SOCIAL,willful_4,,social,2,,hypnotic,cult_will,"Still mind you carry, steady too. Whispers past the seam do not knock you down, you listen without screaming."
+unpc_cult_005,cult_preacher,unique_cult_preacher,SOCIAL,willful_6,,social,3,,whisper,cult_will6,"Step closer... You have heard the empty shafts sing down below, have you not? Not cruel at all, just calling an old name."
+unpc_cult_006,cult_preacher,unique_cult_preacher,SOCIAL,has_veretar_sand,,fulfil,3,,hypnotic,cult_sand,"White sand in your palms... Gentle, keep it out of the draft. That is the memory of those who stayed in the quiet forever."
+unpc_cult_007,cult_preacher,unique_cult_preacher,SOCIAL,wearing_veretar_lens,,social,3,,whisper,cult_lens,"Through that lens you see where walls grow thin as paper. Do not stare too long, your eyes will start seeing other rooms."
+unpc_cult_008,cult_preacher,unique_cult_preacher,SOCIAL,wearing_seam_heart_clamp,,social,3,,hypnotic,cult_clamp,"Your heart beats in step with the pipes now. Nights do not feel cold anymore, do they?"
+unpc_cult_009,cult_preacher,unique_cult_preacher,SOCIAL,has_note_padic,,social,2,,whisper,cult_chalk,"Chalk marks from the Stairwell... We leave them for folks lost in the dark, so the door opens the right way."
+unpc_cult_010,cult_preacher,unique_cult_preacher,SOCIAL,has_psi_stabilizer,,,2,,neutral,cult_psi,"Scientists inject that cloudy serum to plug their ears. Pity them, shouting into quiet when silence asks only listening."
+unpc_cult_011,cult_preacher,unique_cult_preacher,SOCIAL,armed_firearm_rifle,,,2,,hypnotic,cult_weapon,"Lower that iron, dear friend. Loud shots startle the hall, walls shudder till morning and shut out the warmth."
+unpc_cult_012,cult_preacher,unique_cult_preacher,SOCIAL,holding_flashlight,,,1,,whisper,cult_lamp,"Dim that lamp, stings the eyes. Faces look truer in half-light, and the floor feels steadier."
+unpc_cult_013,cult_preacher,unique_cult_preacher,SOCIAL,no_gasmask,,,1,,hypnotic,cult_nomask,"Breathing bare-faced... Good. Rubber separates a person from the block, without it you feel the air turn right away."
+unpc_cult_014,cult_preacher,unique_cult_preacher,SOCIAL,wearing_gasmask,,,1,,hypnotic,cult_mask,"Hiding behind glass, yet your eyes still show the weariness. Take it off, air here is clear with just a trace of sweet."
+unpc_cult_015,cult_preacher,unique_cult_preacher,SOCIAL,deed_healer,,social,2,,relief,cult_healer,You mended another's pain without asking coin. The block remembers kind hands and steadies them on slick steps.
+unpc_cult_016,cult_preacher,unique_cult_preacher,SOCIAL,deed_killer,,,2,,hypnotic,cult_killer,"You hurried many souls toward the exit. Do not fear, I do not judge, though their voices will trail behind you awhile."
+unpc_cult_017,cult_preacher,unique_cult_preacher,SOCIAL,deed_clean_hands,,,2,,relief,cult_clean,"Your palms are clean, free of bitter anger. Sit beside me awhile, brings peace when gentle folks visit."
+unpc_cult_018,cult_preacher,unique_cult_preacher,SOCIAL,partner_friendly,,social,2,,relief,cult_friendly,"I knew you would return. Kettle sits warm on the radiator, pour yourself a mug, make yourself at home."
+unpc_cult_019,cult_preacher,unique_cult_preacher,SOCIAL,partner_trusted,,social,3,,whisper,cult_trusted,"You asked about those eight floors you came from. They did not vanish out of malice... Someone pulled the air against the grain, and the block closed its palm."
+unpc_cult_020,cult_preacher,unique_cult_preacher,SOCIAL,high_reputation_ally,,social,3,,hypnotic,cult_ally,"Now you hear the quiet between heartbeats. Whenever the weight grows too heavy, come to the chapel, we will keep you warm."
+unpc_cult_021,cult_preacher,unique_cult_preacher,SOCIAL,partner_hostile,,,2,,whisper,cult_hostile,Leave before your own anger scalds you. We do not invite those who walk in shouting with iron.
+unpc_cult_022,cult_preacher,unique_cult_preacher,HIDE,samosbor_warning,,shelter,3,Whisper|ExpectReply,hypnotic,cult_siren,"Hear the call? The turning is near. Close your eyes, do not bolt blindly, walk gently past the threshold as fog descends."
+unpc_cult_023,cult_preacher,unique_cult_preacher,FOG,in_hermetic_samosbor,,shelter,3,Whisper,hypnotic,cult_fog,"Do not fight the hum outside, dear friend. Rest your brow on the cool iron, breathe slow, and fear slips away."
+unpc_cult_024,cult_preacher,unique_cult_preacher,AFTER,samosbor_aftermath,,,2,,aftermath,cult_after,"The turning passed, the hall made itself anew. Come see which doors the block opened for us today."
+unpc_cult_025,cult_preacher,unique_cult_preacher,COMBAT,,strike,combat,3,,threat,cult_combat1,Why shatter the quiet? Have to put you to sleep before you wake the lower walls!
+unpc_cult_026,cult_preacher,unique_cult_preacher,COMBAT,,combat,combat,2,,hypnotic,cult_combat2,"Hush now, hush... Stop thrashing, pain fades quick once you lie against the concrete."
+unpc_cult_027,cult_preacher,unique_cult_preacher,FEAR,,flee,safety,2,Whisper,fear,cult_flee,"Something hungry comes, deaf to prayer... Slip into the dark, not a sound!"
+unpc_cult_028,cult_preacher,unique_cult_preacher,WOUNDED,,heal,,3,,pain,cult_hurt,"Warm blood running... Sit beside me, bind my arm, too soon for me to join the wall."
+unpc_cult_029,cult_preacher,unique_cult_preacher,AMBIENT,,,,0,,hypnotic,cult_idle1,"Radiator is dry, no water since two winters back, yet touch it and it glows warm. Alive."
+unpc_cult_030,cult_preacher,unique_cult_preacher,AMBIENT,,,,0,,whisper,cult_idle2,"Kettle clinking behind that wall, though no flat sits on the other side. Let them have their tea."
+unpc_cult_031,cult_preacher,unique_cult_preacher,AMBIENT,,,,0,,hypnotic,cult_idle3,Candle burns steady without soot. Means the shift will pass gently today.
+unpc_cult_032,cult_preacher,unique_cult_preacher,AMBIENT,,,,0,,whisper,cult_idle4,"Tread soft, dear one. The lower landings sleep light."
+unpc_cult_033,cult_preacher,unique_cult_preacher,HUNGER,,,eat,1,,hunger,cult_hunger,"Crust of bread and a pinch of salt, the body asks nothing more."
+unpc_cult_034,cult_preacher,unique_cult_preacher,THIRST,,,drink,1,,thirst,cult_thirst,"Water tastes faintly sweet today, like rain none of us ever saw."
+unpc_cult_035,cult_preacher,unique_cult_preacher,SLEEP,,,sleep,1,,sleepy,cult_sleep,Lying down by the warm pipe. Dreams sometimes show floors no lift ever reaches.
+unpc_cult_036,cult_preacher,unique_cult_preacher,WORK,,,work,1,,work,cult_work1,"Trimming wicks and sweeping chalk by the threshold. Guests appreciate neatness, even uninvited ones."
+unpc_cult_037,cult_preacher,unique_cult_preacher,WORK,,,work,1,,work,cult_work2,Drawing a quiet sign by the doorway so stray trouble passes on by.
+unpc_cult_038,cult_preacher,unique_cult_preacher,SOCIAL,,fulfil,,2,,relief,cult_done,"Thank you, kind soul. Take what you need, we hoard nothing here, each takes by need."
+unpc_cult_039,cult_preacher,unique_cult_preacher,SOCIAL,veteran_lv5,,,2,,hypnotic,cult_vet5,"You walked the dark a long time, and it left its scent on you. Our people recognize their own."
+unpc_cult_040,cult_preacher,unique_cult_preacher,SOCIAL,veteran_lv10,,,3,,whisper,cult_vet10,"Where you descend, words no longer exist. Only whispers and countless eyes remain. Never answer them by name."
+unpc_cult_041,cult_preacher,unique_cult_preacher,SOCIAL,in_nest_room,,,2,Whisper,hypnotic,cult_nest,"Hush... They sleep here. Keep light out of the corner, glide along the wall like shadows."
+unpc_cult_042,cult_preacher,unique_cult_preacher,SOCIAL,in_hermetic,,,1,,hypnotic,cult_herm,"People love thick doors, thinking iron brings quiet. Yet the hum still rises straight through the floor."
+unpc_cult_043,cult_preacher,unique_cult_preacher,SOCIAL,in_medbay,,heal,1,,neutral,cult_medbay,"Olga is a kind woman, mending bodies as best she can. Shame gauze cannot wrap a tired spirit."
+unpc_cult_044,cult_preacher,unique_cult_preacher,SOCIAL,in_kitchen,,eat,1,,neutral,cult_kitchen,"Warm by the stove. Let us sit quiet while the soup cools, words get in the way."
+unpc_cult_045,cult_preacher,unique_cult_preacher,SOCIAL,has_spore_print,,social,2,,hypnotic,cult_spore,Spore pattern... See how it mirrors our floor plan? Everything down here grows from one drawing.
+unpc_cult_046,cult_preacher,unique_cult_preacher,SOCIAL,has_fog_detector,,,1,,neutral,cult_det,"Why carry that clicking box? When fog nears, your teeth feel the chill before any needle moves."
+unpc_cult_047,cult_preacher,unique_cult_preacher,SOCIAL,has_radio,,,1,,whisper,cult_radio,"Switch off the radio, hear someone weeping in the static? Let them sleep."
+unpc_cult_048,cult_preacher,unique_cult_preacher,SOCIAL,has_samosbor_schedule,,,2,,hypnotic,cult_sched,The Party writes numbers on paper as if time can be nailed to a wall. Samosbor laughs softly and arrives early.
+unpc_cult_049,cult_preacher,unique_cult_preacher,SOCIAL,partner_liquidator,,social,1,,hypnotic,cult_liq,"Your shoulders ache under that armor, soldier. Rest by the radiator a minute, we will tell no one."
+unpc_cult_050,cult_preacher,unique_cult_preacher,SOCIAL,partner_scientist,,social,1,,hypnotic,cult_sci,"Always measuring with rulers and clocks. Try listening to the wall bare-eared once, you will hear more."
+unpc_cult_051,cult_preacher,unique_cult_preacher,SOCIAL,samosbor_recent,,,2,,whisper,cult_postwave,"After a wave, stray warmth lingers in the corners. Do not rush to sweep, let the block settle."
+unpc_cult_052,cult_preacher,unique_cult_preacher,SOCIAL,in_toxic_gas,,,2,,hypnotic,cult_gas,"Sweet air... Still harsh on your chest, step toward a clear doorway, do not force yourself."
+unpc_cult_053,cult_preacher,unique_cult_preacher,SOCIAL,has_water_bottle,,,1,,neutral,cult_water,Share a sip with a weary soul and your canteen will not run dry.
+unpc_cult_054,cult_preacher,unique_cult_preacher,SOCIAL,partner_broke,,,1,,relief,cult_broke,"Paper money gives no warmth here. If you are hungry, take bread from the table, nobody asks coin."
+unpc_cult_055,cult_preacher,unique_cult_preacher,SOCIAL,cha_4,,social,2,,hypnotic,cult_cha,Gentle voice you have. Good voice for speaking with those who fear the dark.
+unpc_cult_056,cult_preacher,unique_cult_preacher,SOCIAL,,,social,0,,whisper,cult_echo,"If you hear your own name behind a shut door, do not answer. You are already here, only an old echo stands there."
+unpc_cult_057,cult_preacher,unique_cult_preacher,SOCIAL,,,social,0,,hypnotic,cult_lift,"The lift carries folks up and down, yet nobody knows where it travels when the car rides empty."
+unpc_cult_058,cult_preacher,unique_cult_preacher,SOCIAL,,,social,0,,hypnotic,cult_sleep_lore,"Folks dread sleeping in the hall, afraid of waking elsewhere. Are we not always inside the same house?"
+unpc_cult_059,cult_preacher,unique_cult_preacher,SOCIAL,,,social,0,,whisper,cult_matka,"Deep down a chorus sings, many voices inside one body. Frightening only at first, while you cling to an old name."
+unpc_cult_060,cult_preacher,unique_cult_preacher,SOCIAL,,,social,0,ExpectReply,hypnotic,cult_bye,"Moving on? Step softly, do not slam the doors. We will leave a candle lit by the threshold should you return."
+unpc_pa_001,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_warning,samosbor,shelter,3,Loud,pa,pa_canon_unsched,Unscheduled Samosbor is hereby declared. All personnel take shelter immediately per instructions.
+unpc_pa_002,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_warning,samosbor,shelter,3,Loud,pa,pa_canon_gas,Avoid bio-organic gas. Seal all blast doors. Await the all-clear signal.
+unpc_pa_003,pa_samosbor_v3,unique_pa_samosbor_v3,PA,siren_howling,samosbor,shelter,3,Loud,pa,pa_siren_1,Attention sector residents. Pressure drop detected in adjacent wings. Proceed immediately to sealed zones.
+unpc_pa_004,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_active,samosbor,shelter,3,Loud,pa,pa_active_1,Samosbor in active phase. Entry into public corridors is strictly prohibited. Keep all bolts locked.
+unpc_pa_005,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_active,samosbor,shelter,3,Loud,pa,pa_active_2,Repeat: do not open blast doors for knocking or vocal pleas prior to the official all-clear signal.
+unpc_pa_006,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_aftermath,samosbor_end,patrol,3,Loud,pa,pa_after_1,Samosbor all-clear is declared. Unseal chambers strictly after verifying air quality gauges.
+unpc_pa_007,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_aftermath,samosbor_end,work,3,Loud,pa,pa_after_2,Emergency crews and liquidators commence wing sweeps and sanitary clearing of corridors.
+unpc_pa_008,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_warning,samosbor,shelter,3,Loud,pa,pa_timer_60,One minute remaining until main airlock closure. Personnel remaining in corridors are struck from roll.
+unpc_pa_009,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_warning,samosbor,shelter,3,Loud,pa,pa_timer_30,"Thirty seconds until automatic blast-door lock. Do not obstruct doorways, maintain order."
+unpc_pa_010,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_warning,samosbor,shelter,3,Loud,pa,pa_mask_order,"Citizens, bring respirators to ready status. Verify mask seal tightness and valve integrity."
+unpc_pa_011,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_active,samosbor,shelter,3,Loud,pa,pa_breach_1,Attention. Seal breach recorded on the lower tier. Liquidator posts assume firing positions.
+unpc_pa_012,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_active,samosbor,shelter,3,Loud,pa,pa_breach_2,Biological activity detected near the main lift shaft. Elevator cars placed on emergency halt.
+unpc_pa_013,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_warning,samosbor,shelter,2,Loud,pa,pa_planned,Attention. Scheduled Samosbor begins in five minutes per shift timetable. Please occupy shelters early.
+unpc_pa_014,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_aftermath,samosbor_end,heal,2,Loud,pa,pa_med_call,Persons injured by gas or thermal burns report immediately to the floor duty clinic.
+unpc_pa_015,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_recent,,,2,Loud,pa,pa_post_1,Attention residents. Water supply and far-wing lighting disruptions may follow wave passage.
+unpc_pa_016,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_recent,,work,2,Loud,pa,pa_post_2,Report all slab collapses and foreign sounds from vent shafts to the post commander.
+unpc_pa_017,pa_samosbor_v3,unique_pa_samosbor_v3,PA,in_toxic_gas,,shelter,2,Loud,pa,pa_gas_zone,Attention. Toxic gas levels exceeded in the adjoining sector. Entry without respirator prohibited.
+unpc_pa_018,pa_samosbor_v3,unique_pa_samosbor_v3,PA,in_acid,,safety,2,Loud,pa,pa_acid_zone,Corrosive spill recorded in the collector branch. Passage permitted solely in protective suits.
+unpc_pa_019,pa_samosbor_v3,unique_pa_samosbor_v3,PA,in_fire,,safety,2,Loud,pa,pa_fire_zone,Fire alarm in the technical wing. Personnel shut off gas mains and clear exit routes.
+unpc_pa_020,pa_samosbor_v3,unique_pa_samosbor_v3,PA,in_methane,,safety,2,Loud,pa,pa_methane,Attention. Methane buildup in lower hallways. Open flame and firearm discharge strictly forbidden.
+unpc_pa_021,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,work,1,Loud,pa,pa_shift_start,"Citizens, day shift commences. Duty posts sign for issued equipment and verify communications."
+unpc_pa_022,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,sleep,1,Loud,pa,pa_shift_night,Night lighting schedule begins. Movement between floors without service orders is restricted.
+unpc_pa_023,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_party_1,Central Committee directive: safeguard blast bulkheads. Damaging a bolt constitutes sabotage.
+unpc_pa_024,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_party_2,Comrade residents. Timely reporting of missing neighbors accelerates sanitary brigade response.
+unpc_pa_025,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_party_3,Party reminder: unauthorized opening of sealed doorways carries ration forfeiture and eviction.
+unpc_pa_026,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_party_4,Ministry order: all recovered blueprints and magnetic tapes must be surrendered to the nearest archive.
+unpc_pa_027,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,work,1,Loud,pa,pa_party_5,Volunteers are called for combined liquidator detachments. Enhanced rations and priority clearance guaranteed.
+unpc_pa_028,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_lift_1,"Attention passengers. Do not force elevator doors open. In case of jamming, await maintenance."
+unpc_pa_029,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_lift_2,Attention. West shaft switched to freight operation. Passenger transport temporarily suspended.
+unpc_pa_030,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_lift_3,Reminder: entering a car with a dark floor indicator is strictly forbidden. Report false calls to security.
+unpc_pa_031,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_water_1,Technical notice. Hot water supply in the living wing is suspended pending boiler main repair.
+unpc_pa_032,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,drink,1,Loud,pa,pa_water_2,Sanitary warning: drinking raw drainage water threatens life. Boil all water before consumption.
+unpc_pa_033,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,eat,1,Loud,pa,pa_canteen,Hot meal distribution has begun in the sector canteen per roster. Maintain orderly line.
+unpc_pa_034,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_power_1,Attention. Brief power switches to backup substation loops may occur. Remain calm.
+unpc_pa_035,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_power_2,Duty electricians report immediately to the east-wing distribution panel.
+unpc_pa_036,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_quarantine_1,Sanitary quarantine declared in hydroponics. Removal of plant samples without clearance is prohibited.
+unpc_pa_037,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_quarantine_2,Individuals showing auditory hallucinations or memory lapses must report immediately to the clinic.
+unpc_pa_038,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_curfew,Reminder: loitering near freight airlocks is prohibited. Present papers on first patrol demand.
+unpc_pa_039,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_blackout,Emergency lighting failure in the lower wing. Use personal lamps and stay close to walls.
+unpc_pa_040,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_drill,"Alert system check. This is a drill signal... Repeat... Alert confirmed, everyone to shelter!"
+unpc_pa_041,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_evac_1,Sector zero evac teams prepare to receive survivors from upper wings. Clear passage to the clinic.
+unpc_pa_042,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_evac_2,Contact with eight adjoining floors has ceased. Access to those shafts is closed by headquarters order.
+unpc_pa_043,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_filter_check,Civil defense reminder: charcoal canister life halves in damp air. Replace filters on schedule.
+unpc_pa_044,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_contraband,Unlawful trade in ministry gear and ammunition is prosecuted under sector statute.
+unpc_pa_045,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_cult_ban,Warning: unauthorized chalk markings on load-bearing walls and airlock doors are forbidden.
+unpc_pa_046,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_crossing,Passage through technical Crossing levels is restricted to armed squads and repair details.
+unpc_pa_047,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_cryo,Attention Cryovault sector. Chamber temperatures dropped below norm. Entry without thermal gear prohibited.
+unpc_pa_048,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_archive_sec,Reminder: smoking and open flame near archive vaults are strictly prohibited.
+unpc_pa_049,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_radio_freq,Broadcast line check... Reception steady. All posts confirm readiness on reserve frequency.
+unpc_pa_050,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_giga_drill,Attention. Gigadrill operation on lower tiers may cause slab vibration. Remain calm.
+unpc_pa_051,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_search_wanted,Attention security posts. Detain immediately any unknown individuals tampering with relay panels.
+unpc_pa_052,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_glitch_1,Attention... Repeat... Floor missing from registry... Remain in place pending number verification.
+unpc_pa_053,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_glitch_2,"All-clear declared... Error... Alert remains active. Do not open blast doors, repeat, do not open."
+unpc_pa_054,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_glitch_3,"Citizens, sector clock reads... sync failure. Continue shift per internal schedule."
+unpc_pa_055,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_combat_sec,Gunfire reported in residential corridor. Nearest liquidator patrol respond to restore order.
+unpc_pa_056,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_nest_alert,Hostile organism cluster detected in abandoned wing. Residents stay within lit zones.
+unpc_pa_057,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_vent_check,Ventilation switched to closed loop. Do not open air grates or break seals.
+unpc_pa_058,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_sanitation,Sanitation reminds: leaving deceased bodies in walkways is prohibited. Report locations to duty desk.
+unpc_pa_059,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_discipline,Comrades. Your vigilance and adherence to instructions preserve life across the entire floor.
+unpc_pa_060,pa_samosbor_v3,unique_pa_samosbor_v3,PA,,,,1,Loud,pa,pa_goodnight,Current shift concluded without incident. Duty posts heighten watch at elevator landings.
