@@ -32,9 +32,9 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     // [12] street_lamp
     PropDef{ 2000, 0, 0, 2, 33, 0, 260, 205, 350, 111, 0 },
     // [13] lift_button
-    PropDef{ 800, 0, 0, 0, 32, 0, 33, 130, 170, 70, 0 },
+    PropDef{ 800, 0, 0, 0, 32, 0, 130, 33, 170, 70, 0 },
     // [14] lift_panel
-    PropDef{ 2500, 0, 0, 0, 33, 0, 41, 260, 560, 71, 0 },
+    PropDef{ 2500, 0, 0, 0, 33, 0, 260, 41, 560, 71, 0 },
     // [15] workbench
     PropDef{ 120000, 0, 0, 0, 29, 0, 1526, 662, 955, 129, 0 },
     // [16] lathe

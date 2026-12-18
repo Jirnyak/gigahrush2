@@ -1202,9 +1202,6 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
     const int hookZ = kKhrushiGroundCoord + ((kKhrushiPoleTopH - 1) >> 3);
     for (std::size_t pi = 0u; pi < poles.size(); ++pi) {
         const KhrushiPole& p = poles[pi];
-        const int coord = p.dx != 0 ? static_cast<int>(p.y) : static_cast<int>(p.x);
-        const bool posSide = p.dx > 0 || p.dy > 0;
-        if ((coord & 8) != 0 || ((coord & 16) == 0) != posSide) continue;
         if (const Entity sl = place_prop_hanging(
                 reg, world, layer, p.x + p.dx, p.y + p.dy, hookZ, downFace,
                 PropId::StreetLamp, 0.2f);
