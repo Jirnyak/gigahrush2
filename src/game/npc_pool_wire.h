@@ -37,15 +37,15 @@ inline constexpr std::uint8_t kPoolFlagNames = 1u << 0;
 inline constexpr std::uint8_t kPoolFlagRelations = 1u << 1;
 
 // Фиксированная часть строки: flags 1 + faction 2 + мозг u8 (ключ modules.csv, после фракции, offset 3)
-// + hp 2 + floor 2 + cx/cy/cz 3 + heightMm 2 + age 1 + sex 1 + rpg 64 + gen 2 + account 4 + needs 15 + inv.
+// + hp 2 + floor 2 + cx/cy/cz 3 + heightMm 2 + age 1 + sex 1 + look 4 + rpg 64 + gen 2 + account 4 + needs 15 + inv.
 inline constexpr std::size_t kPoolBrainWire = 1;
 inline constexpr std::size_t kPoolNeedsOff =
-    1 + 2 + kPoolBrainWire + 2 + 2 + 3 + 2 + 1 + 1 + kRpgRowWire + 2 + 4;
+    1 + 2 + kPoolBrainWire + 2 + 2 + 3 + 2 + 1 + 1 + 4 + kRpgRowWire + 2 + 4;
 inline constexpr std::size_t kPoolFixedWire = kPoolNeedsOff + kNeedsWire;
 inline constexpr std::size_t kPoolInvOff = kPoolFixedWire;
 inline constexpr std::size_t kPoolRowWire = kPoolFixedWire + kInvRowWire;
-static_assert(kPoolNeedsOff == 85u && kPoolInvOff == 100u &&
-              kPoolRowWire == 612u, "строка пула v53 — 612 Б с мозгом, без имён");
+static_assert(kPoolNeedsOff == 89u && kPoolInvOff == 104u &&
+              kPoolRowWire == 616u, "строка пула v54 — 616 Б с мозгом и зерном облика, без имён");
 
 // Хвост имён: только когда стоит kPoolFlagNames (2 × kNameLen)
 inline constexpr std::size_t kPoolNamesTailWire = 2 * static_cast<std::size_t>(kNameLen);

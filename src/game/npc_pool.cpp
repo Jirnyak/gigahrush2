@@ -46,6 +46,7 @@ void NpcPool::init() {
 
     drop_column(age_);
     drop_column(sex_);
+    drop_column(look_);
     drop_column(rpg_);
     drop_column(account_);
 
@@ -88,6 +89,7 @@ void NpcPool::init() {
 void NpcPool::grow_live_columns(std::uint32_t rows) {
     grow_column(age_, rows);
     grow_column(sex_, rows);
+    grow_column(look_, rows);
     grow_column(rpg_, rows);
     grow_column(account_, rows);
     grow_column(gen_, rows);
@@ -219,6 +221,7 @@ void NpcPool::reset_row(NpcId id) {
 
     if (id < age_.size()) age_[id] = 0;
     if (id < sex_.size()) sex_[id] = SexUnset;
+    if (id < look_.size()) look_[id] = 0;
     if (id < rpg_.size()) rpg_[id] = RpgStats{};
     if (id < account_.size()) account_[id] = 0;
 
@@ -239,6 +242,7 @@ NpcId NpcPool::spawn() {
         flags_[id] = NpcAlive;
         ++alive_;
         floor_[id] = kNoFloorLabel;
+        look_[id] = id;
         return id;
     }
 
@@ -249,6 +253,7 @@ NpcId NpcPool::spawn() {
     ++alive_;
     // Нулевой хвост читался бы этажом 0 — настоящим; до set_floor() запись ни на каком этаже
     floor_[id] = kNoFloorLabel;
+    look_[id] = id;
     return id;
 }
 
@@ -405,7 +410,8 @@ std::size_t NpcPool::resident_bytes() const {
     return column_bytes(flags_) + column_bytes(faction_) + column_bytes(hp_) +
            column_bytes(floor_) + column_bytes(cx_) +
            column_bytes(cy_) + column_bytes(cz_) + column_bytes(heightMm_) +
-           column_bytes(age_) + column_bytes(sex_) + column_bytes(rpg_) +
+           column_bytes(age_) + column_bytes(sex_) + column_bytes(look_) +
+           column_bytes(rpg_) +
            column_bytes(account_) + column_bytes(gen_) +
            column_bytes(nextFree_) + column_bytes(slotInBucket_) + buckets +
            name_.resident_bytes() + surname_.resident_bytes() +
@@ -518,6 +524,7 @@ void NpcPool::save_rows(std::vector<std::uint8_t>& out) const {
         put_u16(out, heightMm_[id]);
         put_u8(out, id < age_.size() ? age_[id] : 0);
         put_u8(out, id < sex_.size() ? sex_[id] : SexUnset);
+        put_u32(out, id < look_.size() ? look_[id] : id);
         const RpgStats rs = id < rpg_.size() ? rpg_[id] : RpgStats{};
         put_u32(out, rs.xp);
         put_u16(out, rs.psi);
@@ -606,6 +613,7 @@ bool NpcPool::load_rows(const std::uint8_t* bytes, std::size_t n) {
         heightMm_[id] = r.u16();
         age_[id] = r.u8();
         sex_[id] = r.u8();
+        look_[id] = r.u32();
         RpgStats& rs = rpg_[id];
         rs.xp = r.u32();
         rs.psi = r.u16();
