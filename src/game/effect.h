@@ -1,18 +1,13 @@
 #pragma once
 
 #include <cstdint>
-#include <type_traits>
 
 #include "ecs/registry.h"
+#include "game/effect_slots.h"
 #include "game/effect_table.h"
 #include "game/quantity.h"
 
 namespace giga::game {
-
-struct EffectSlots {
-    std::uint64_t until[kEffectCount] = {};
-};
-static_assert(std::is_trivially_copyable_v<EffectSlots>);
 
 bool effect_apply(Registry& reg, Entity e, EffectId id, std::uint64_t tick);
 

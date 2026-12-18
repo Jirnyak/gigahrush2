@@ -5,7 +5,9 @@
 
 #include "ecs/components.h"
 #include "game/body_frame.h"
+#include "game/effect_slots.h"
 #include "game/equip.h"
+#include "game/item_table.h"
 #include "game/light_vis_bake.h"
 #include "game/npc_pool.h"
 #include "game/npc_ref.h"
@@ -85,7 +87,11 @@ bool body_answer(const BodyView& v, const CondAtom& a, Entity who, ItemId ctxIte
         }
         case CondAtomKind::Attr: {
             if (a.arg >= kAttrCount) return false;
-            if (const RpgStats* r = v.reg->try_get<RpgStats>(who)) out = r->attr[a.arg];
+            if (const RpgStats* r = v.reg->try_get<RpgStats>(who)) {
+                EffectMask held;
+                body_held(*v.reg, &v, who, v.tick != nullptr ? *v.tick : ~std::uint64_t{0}, held);
+                out = static_cast<std::int32_t>(held_quantity(r, held, attr_quantity(a.arg)));
+            }
             return true;
         }
         case CondAtomKind::Level: {
@@ -179,6 +185,27 @@ bool cond_holds_body(const BodyView& v, CondId cond, Entity self) {
 const BodyView* body_view_of(const Registry& reg) {
     const BodyView* const* p = reg.ctx().find<const BodyView*>();
     return p != nullptr ? *p : nullptr;
+}
+
+void body_held(const Registry& reg, const BodyView* view, Entity e, std::uint64_t tick,
+               EffectMask& held) {
+    if (const RpgStats* rs = reg.try_get<const RpgStats>(e)) perk_effects(*rs, held);
+    if (const EffectSlots* s = reg.try_get<const EffectSlots>(e))
+        for (std::size_t i = 0; i < kEffectCount; ++i)
+            if (tick < s->until[i]) effect_mask_add(held, static_cast<EffectId>(i));
+    if (view == nullptr || view->pool == nullptr) return;
+    const NpcRef* ref = reg.try_get<const NpcRef>(e);
+    const Equipped* eq = reg.try_get<const Equipped>(e);
+    if (ref == nullptr || eq == nullptr || !npc_ref_current(*view->pool, *ref) ||
+        !view->pool->alive(ref->id))
+        return;
+    const Inventory& inv = view->pool->inventory(ref->id);
+    for (std::size_t r = 0; r < kPersonSlots; ++r) {
+        const int idx = equipped_intact_index(inv, *eq, slot_of_row(r));
+        if (idx < 0) continue;
+        for (const EffectId id : item_effects(inv.slots[idx].item))
+            if (id < kEffectCount && kEffectTable[id].durTicks == 0) effect_mask_add(held, id);
+    }
 }
 
 }

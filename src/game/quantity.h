@@ -28,6 +28,14 @@ enum class Quantity : std::uint8_t {
     Hearing,
     Visibility,
     Noise,
+    Str,
+    Agi,
+    Int,
+    Cha,
+    Wil,
+    End,
+    Vit,
+    Spd,
     Count
 };
 inline constexpr std::size_t kQuantityCount =
@@ -51,6 +59,14 @@ constexpr bool quantity_is_bar(Quantity q) {
         case Quantity::Hearing:
         case Quantity::Visibility:
         case Quantity::Noise:
+        case Quantity::Str:
+        case Quantity::Agi:
+        case Quantity::Int:
+        case Quantity::Cha:
+        case Quantity::Wil:
+        case Quantity::End:
+        case Quantity::Vit:
+        case Quantity::Spd:
         case Quantity::Count:
             return false;
         case Quantity::Hp:
@@ -63,11 +79,22 @@ constexpr bool quantity_is_bar(Quantity q) {
     return false;
 }
 
+constexpr bool quantity_is_attr(Quantity q) {
+    return q >= Quantity::Str && q < Quantity::Count;
+}
+constexpr std::size_t quantity_attr(Quantity q) {
+    return static_cast<std::size_t>(q) - static_cast<std::size_t>(Quantity::Str);
+}
+constexpr Quantity attr_quantity(std::size_t a) {
+    return static_cast<Quantity>(static_cast<std::size_t>(Quantity::Str) + a);
+}
+
 enum class EffectOp : std::uint8_t {
     Pct,
     Inv,
     Root,
     Bar,
+    Add,
     Count
 };
 
@@ -81,6 +108,7 @@ constexpr float op_factor(EffectOp op, float v, float units) {
             return 1.0f / (1.0f + v * units);
         case EffectOp::Root:
         case EffectOp::Bar:
+        case EffectOp::Add:
         case EffectOp::Count:
             return 1.0f;
     }

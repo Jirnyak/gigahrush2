@@ -15,6 +15,7 @@ namespace giga::game {
 class NpcPool;
 struct LightVisBake;
 struct LampTable;
+struct EffectMask;
 
 struct BodyView {
     const Registry* reg = nullptr;
@@ -34,5 +35,8 @@ bool body_answer(const BodyView& v, const CondAtom& a, Entity who, ItemId ctxIte
 bool cond_holds_body(const BodyView& v, CondId cond, Entity self);
 
 const BodyView* body_view_of(const Registry& reg);
+
+void body_held(const Registry& reg, const BodyView* view, Entity e, std::uint64_t tick,
+               EffectMask& held);
 
 }

@@ -271,6 +271,14 @@ bool effect_land_needs(Registry& reg, NpcPool& pool, Entity e, NpcId id,
         case Quantity::Hearing:
         case Quantity::Visibility:
         case Quantity::Noise:
+        case Quantity::Str:
+        case Quantity::Agi:
+        case Quantity::Int:
+        case Quantity::Cha:
+        case Quantity::Wil:
+        case Quantity::End:
+        case Quantity::Vit:
+        case Quantity::Spd:
         case Quantity::Count:
             return false;
     }

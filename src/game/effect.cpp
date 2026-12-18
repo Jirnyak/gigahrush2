@@ -29,12 +29,17 @@ consteval bool effect_rows_lawful() {
             (d.value < -32767.0f || d.value > 32767.0f ||
              d.value != static_cast<float>(static_cast<int>(d.value))))
             return false;
+        if (d.op == EffectOp::Add &&
+            (!quantity_is_attr(d.quantity) || d.when != kNoCond || d.per != kPerNone ||
+             d.value != static_cast<float>(static_cast<int>(d.value))))
+            return false;
+        if (d.op != EffectOp::Add && quantity_is_attr(d.quantity)) return false;
     }
     return true;
 }
 static_assert(effect_rows_lawful(),
               "effects.csv: bar — только в величину-бар, мгновенно, без условия, HP целым в int16; "
-              "pct и inv — только в множитель");
+              "pct и inv — только в множитель; add — только в атрибут, целым, без условия и per");
 
 } // namespace
 
@@ -73,42 +78,21 @@ void effect_restore(Registry& reg, Entity e, const EffectSlots& slots,
 }
 
 float body_quantity(const Registry& reg, Entity e, Quantity q, std::uint64_t tick) {
-    if (q >= Quantity::Count || !reg.valid(e)) return 1.0f;
-    EffectMask held;
-    const RpgStats* rs = reg.try_get<const RpgStats>(e);
-    if (rs != nullptr) perk_effects(*rs, held);
-    if (const EffectSlots* s = reg.try_get<const EffectSlots>(e))
-        for (std::size_t i = 0; i < kEffectCount; ++i)
-            if (tick < s->until[i]) effect_mask_add(held, static_cast<EffectId>(i));
+    if (q >= Quantity::Count || !reg.valid(e)) return quantity_is_attr(q) ? 0.0f : 1.0f;
     const BodyView* view = body_view_of(reg);
-    if (view != nullptr && view->pool != nullptr) {
-        const NpcRef* ref = reg.try_get<const NpcRef>(e);
-        const Equipped* eq = reg.try_get<const Equipped>(e);
-        if (ref != nullptr && eq != nullptr && npc_ref_current(*view->pool, *ref) &&
-            view->pool->alive(ref->id)) {
-            const Inventory& inv = view->pool->inventory(ref->id);
-            for (std::size_t r = 0; r < kPersonSlots; ++r) {
-                const int idx = equipped_intact_index(inv, *eq, slot_of_row(r));
-                if (idx < 0) continue;
-                for (const EffectId id : item_effects(inv.slots[idx].item))
-                    if (id < kEffectCount && kEffectTable[id].durTicks == 0)
-                        effect_mask_add(held, id);
-            }
-        }
-    }
-    float k = rs != nullptr ? sheet_laws(*rs, q) : 1.0f;
+    EffectMask held;
+    body_held(reg, view, e, tick, held);
     for (std::size_t w = 0; w < std::size(held.bits); ++w)
         for (std::uint64_t bits = held.bits[w]; bits != 0; bits &= bits - 1u) {
-            const EffectId id =
-                static_cast<EffectId>(w * 64u + static_cast<std::size_t>(std::countr_zero(bits)));
-            const float f = effect_factor(id, q);
-            if (f == 1.0f) continue;
-            const CondId when = kEffectTable[id].when;
-            if (when != kNoCond && (view == nullptr || !cond_holds_body(*view, when, e)))
+            const std::size_t bit = static_cast<std::size_t>(std::countr_zero(bits));
+            const EffectDef& d = kEffectTable[w * 64u + bit];
+            if (d.when == kNoCond || d.quantity != q ||
+                (d.op != EffectOp::Pct && d.op != EffectOp::Inv))
                 continue;
-            k *= f;
+            if (view == nullptr || !cond_holds_body(*view, d.when, e))
+                held.bits[w] &= ~(std::uint64_t{1} << bit);
         }
-    return std::isfinite(k) && k >= 0.0f ? k : 1.0f;
+    return held_quantity(reg.try_get<const RpgStats>(e), held, q);
 }
 
 std::uint16_t body_e3(const Registry& reg, Entity e, Quantity q, std::uint64_t tick) {

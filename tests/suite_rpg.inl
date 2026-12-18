@@ -53,8 +53,10 @@ static void test_rpg_derived() {
     CHECK(max_psi(zero) == 100);
     CHECK(max_hp(zero) == 100);
     bool lawsIdle = true;
-    for (std::size_t q = 0; q < kQuantityCount; ++q)
-        lawsIdle = lawsIdle && sheet_quantity(zero, static_cast<Quantity>(q)) == 1.0f;
+    for (std::size_t q = 0; q < kQuantityCount; ++q) {
+        const Quantity qq = static_cast<Quantity>(q);
+        lawsIdle = lawsIdle && sheet_quantity(zero, qq) == (quantity_is_attr(qq) ? 0.0f : 1.0f);
+    }
     CHECK(lawsIdle);
 
     r = neutral_rpg(1);
@@ -66,28 +68,28 @@ static void test_rpg_derived() {
 
     r = neutral_rpg(1);
     r.attr[static_cast<std::size_t>(Attr::Str)] = 10;
-    const std::uint16_t heavyE3 = sheet_e3(r, Quantity::Heavycooldown);
+    const std::uint16_t heavyE3 = quantity_e3(sheet_quantity(r, Quantity::Heavycooldown));
     CHECK(heavy_cooldown_e3(heavyE3, kHeavyWeaponCooldownMs - 1) == 1000);
     CHECK(heavy_cooldown_e3(heavyE3, kHeavyWeaponCooldownMs) == heavyE3);
 }
 
 static void test_rpg_melee_and_psi() {
     RpgStats r = neutral_rpg(1);
-    CHECK(melee_damage(r, kInvalidItem, 999, sheet_e3(r, Quantity::Melee)) == 1);      // bare hands at level 1: 1, not 999
-    CHECK(melee_damage(r, item_of_row(1), 25, sheet_e3(r, Quantity::Melee)) == 25);      // armed at level 1: no level bonus
+    CHECK(melee_damage(r, kInvalidItem, 999, quantity_e3(sheet_quantity(r, Quantity::Melee))) == 1);      // bare hands at level 1: 1, not 999
+    CHECK(melee_damage(r, item_of_row(1), 25, quantity_e3(sheet_quantity(r, Quantity::Melee))) == 25);      // armed at level 1: no level bonus
 
     r = neutral_rpg(10);
-    CHECK(melee_damage(r, kInvalidItem, 999, sheet_e3(r, Quantity::Melee)) == 10);     // bare hands: the level
-    CHECK(melee_damage(r, item_of_row(1), 25, sheet_e3(r, Quantity::Melee)) == 34);      // 25 + 9
+    CHECK(melee_damage(r, kInvalidItem, 999, quantity_e3(sheet_quantity(r, Quantity::Melee))) == 10);     // bare hands: the level
+    CHECK(melee_damage(r, item_of_row(1), 25, quantity_e3(sheet_quantity(r, Quantity::Melee))) == 34);      // 25 + 9
 
     // STR then multiplies whichever branch produced the base.
     r.attr[static_cast<std::size_t>(Attr::Str)] = 20;   // x1.20
-    CHECK(melee_damage(r, item_of_row(1), 25, sheet_e3(r, Quantity::Melee)) == 41);      // round(34 * 1.20) = 40.8 -> 41
-    CHECK(melee_damage(r, kInvalidItem, 0, sheet_e3(r, Quantity::Melee)) == 12);       // round(10 * 1.20)
+    CHECK(melee_damage(r, item_of_row(1), 25, quantity_e3(sheet_quantity(r, Quantity::Melee))) == 41);      // round(34 * 1.20) = 40.8 -> 41
+    CHECK(melee_damage(r, kInvalidItem, 0, quantity_e3(sheet_quantity(r, Quantity::Melee))) == 12);       // round(10 * 1.20)
 
     // A zero-damage weapon still gets the level bonus, and never goes negative.
     r = neutral_rpg(5);
-    CHECK(melee_damage(r, item_of_row(1), 0, sheet_e3(r, Quantity::Melee)) == 4);
+    CHECK(melee_damage(r, item_of_row(1), 0, quantity_e3(sheet_quantity(r, Quantity::Melee))) == 4);
 
 }
 
@@ -200,7 +202,7 @@ static void test_rpg_award_and_spend() {
     // The INT multiplier applies to the awarded amount, once.
     r = neutral_rpg(1);
     r.attr[static_cast<std::size_t>(Attr::Int)] = 10;
-    const std::uint16_t xpMult = sheet_e3(r, Quantity::Xp);
+    const std::uint16_t xpMult = quantity_e3(sheet_quantity(r, Quantity::Xp));
     a = award_xp(r, 1000);
     CHECK(a.granted == (1000u * xpMult + 500u) / 1000u);
     CHECK(a.granted > 1000);              // INT is a bonus, not a tax
@@ -686,12 +688,12 @@ static void test_rpg_combat_wire() {
         // weaponId 0 = bare hands sentinel — same as combat.cpp heldWeapon default.
         const std::int16_t expectDmg =
             melee_damage(rs, kInvalidItem, static_cast<std::int16_t>(fist.dmg),
-                         sheet_e3(rs, Quantity::Melee));
+                         quantity_e3(sheet_quantity(rs, Quantity::Melee)));
         // Fists CD is 340 < kHeavyWeaponCooldownMs (650) → STR heavy mult = 1000.
         // Only AGI shortens the swing.
-        const std::uint32_t agiE3 = sheet_e3(rs, Quantity::Cooldown);
+        const std::uint32_t agiE3 = quantity_e3(sheet_quantity(rs, Quantity::Cooldown));
         const std::uint32_t strE3 =
-            heavy_cooldown_e3(sheet_e3(rs, Quantity::Heavycooldown), fist.cooldownMs);
+            heavy_cooldown_e3(quantity_e3(sheet_quantity(rs, Quantity::Heavycooldown)), fist.cooldownMs);
         CHECK(strE3 == 1000u);   // light weapon gate
         const std::uint32_t expectCd =
             (static_cast<std::uint32_t>(fist.cooldownMs) * agiE3 * strE3) /
@@ -800,7 +802,7 @@ static void test_rpg_combat_wire() {
         reg.emplace<PlayerRanged>(
             shooter, PlayerRanged{{GunHand{gun}, GunHand{}}, 0, 0});
 
-        const std::uint32_t agiE3 = sheet_e3(rs, Quantity::Cooldown);
+        const std::uint32_t agiE3 = quantity_e3(sheet_quantity(rs, Quantity::Cooldown));
         const std::uint32_t expectCd =
             (static_cast<std::uint32_t>(def->cooldownMs) * agiE3) / 1000u;
         CHECK(agiE3 < 1000u);
