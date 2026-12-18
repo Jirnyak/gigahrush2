@@ -94,6 +94,7 @@ economy             L7   # кошелёк рана
 door_crowd          L7   # тело у двери: житель открывает закрытую сам
 demand              L7
 effect              L7   # слоты эффектов на теле и чтение величины (S29, S34 Б4–Б6)
+effect_slots        L7   # слоты эффектов со сроком на теле — тип, его читают свёртка величины и условие
 elevator            L7   # переезд тела
 embody              L7   # мост запись ↔ тело
 embody_player       L7   # take_camera / embody_as_player / embody_settled (S33 п.4)

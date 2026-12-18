@@ -86,6 +86,16 @@ void npc_spend_perks(RpgStats& r, std::uint32_t seed, const PerkMask& allowed);
 static_assert(std::is_trivially_copyable_v<RpgStats>);
 
 static_assert(kPerNone >= kAttrCount);
+static_assert(static_cast<std::size_t>(Quantity::Count) - static_cast<std::size_t>(Quantity::Str) ==
+              kAttrCount);
+static_assert(attr_quantity(static_cast<std::size_t>(Attr::Str)) == Quantity::Str &&
+              attr_quantity(static_cast<std::size_t>(Attr::Agi)) == Quantity::Agi &&
+              attr_quantity(static_cast<std::size_t>(Attr::Int)) == Quantity::Int &&
+              attr_quantity(static_cast<std::size_t>(Attr::Cha)) == Quantity::Cha &&
+              attr_quantity(static_cast<std::size_t>(Attr::Wil)) == Quantity::Wil &&
+              attr_quantity(static_cast<std::size_t>(Attr::End)) == Quantity::End &&
+              attr_quantity(static_cast<std::size_t>(Attr::Vit)) == Quantity::Vit &&
+              attr_quantity(static_cast<std::size_t>(Attr::Spd)) == Quantity::Spd);
 
 struct EffectMask {
     std::uint64_t bits[(kEffectCount + 63) / 64] = {};
@@ -94,12 +104,11 @@ inline void effect_mask_add(EffectMask& m, EffectId id) {
     if (id < kEffectCount) m.bits[id >> 6] |= std::uint64_t{1} << (id & 63u);
 }
 void perk_effects(const RpgStats& r, EffectMask& m);
-float effect_factor(EffectId id, Quantity q);
+float held_quantity(const RpgStats* r, const EffectMask& held, Quantity q);
 
 float sheet_laws(const RpgStats& r, Quantity q);
 float sheet_quantity(const RpgStats& r, Quantity q);
 std::uint16_t quantity_e3(float k);
-std::uint16_t sheet_e3(const RpgStats& r, Quantity q);
 
 inline constexpr std::uint32_t kCarryBaseG = 64000;
 std::uint32_t carry_capacity_g(float carryQ);

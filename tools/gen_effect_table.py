@@ -23,6 +23,10 @@ CSV — правда, сгенерированный заголовок комм
 строка с ним — закон листа «за очко», множитель op(значение × очки); носитель —
 сам лист (`sheet_quantity@src/game/rpg.cpp`), другой носитель её не называет.
 Операция `inv` — делитель 1/(1 + значение): убывающий закон не доходит до нуля.
+Операция `add` — сложение в атрибут (величины `str` … `spd`, восемь атрибутов листа):
+действующий атрибут — база листа плюс сложения носителей (перк, вещь, состояние),
+его читают все — законы листа «за очко» и условие. Значение целое, без `when` и без
+`per`; в атрибут другой операции нет.
 
 Номер строки — производное порядка CSV; ссылаются на строку по `id`
 (`hit_effects`/`aura_effects` в data/mobs.csv, `effects` в data/perks.csv). Номер
@@ -133,6 +137,11 @@ def main():
             if op_name == "inv" and value <= 0.0:
                 die("%s: inv %r — a divisor 1/(1+v) lowers by a positive v; a rise "
                     "is pct" % (eid, value_text))
+            if (op_name == "add") != (q_name in attrs):
+                die("%s: add goes into an attribute (%s) and an attribute takes only add, "
+                    "got %s into %r" % (eid, ", ".join(attrs), op_name, q_name))
+            if op_name == "add" and value != int(value):
+                die("%s: add %r — an attribute moves by whole points" % (eid, value_text))
             q_cpp = quantities[q_name]
         dur_text = (r["dur_ms"] or "").strip()
         if op_name == "bar" and dur_text:
@@ -158,6 +167,9 @@ def main():
         if when and op_name == "root":
             die("%s: root is laid once by effect_apply and is not folded, a when-condition "
                 "would never be read" % eid)
+        if when and op_name == "add":
+            die("%s: an effect that moves an attribute carries no when — every reader of "
+                "the attribute, a condition too, reads one value" % eid)
         why = cond_rows.check(conds, when, cond_rows.EFFECT) if when else None
         if why:
             die("%s: when %s" % (eid, why))

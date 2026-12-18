@@ -91,6 +91,8 @@ void perk_effects(const RpgStats& r, EffectMask& m) {
         }
 }
 
+namespace {
+
 float effect_factor(EffectId id, Quantity q) {
     if (id >= kEffectCount) return 1.0f;
     const EffectDef& d = kEffectTable[id];
@@ -102,25 +104,60 @@ float effect_factor(EffectId id, Quantity q) {
     return f > 0.0f ? f : 0.0f;
 }
 
-float sheet_laws(const RpgStats& r, Quantity q) {
+void held_attrs(const RpgStats* r, const EffectMask& held, float out[kAttrCount]) {
+    for (std::size_t a = 0; a < kAttrCount; ++a)
+        out[a] = r != nullptr ? static_cast<float>(r->attr[a]) : 0.0f;
+    for (std::size_t w = 0; w < std::size(held.bits); ++w)
+        for (std::uint64_t bits = held.bits[w]; bits != 0; bits &= bits - 1u) {
+            const EffectDef& d =
+                kEffectTable[w * 64u + static_cast<std::size_t>(std::countr_zero(bits))];
+            if (d.op == EffectOp::Add && quantity_is_attr(d.quantity))
+                out[quantity_attr(d.quantity)] += d.value;
+        }
+    for (std::size_t a = 0; a < kAttrCount; ++a)
+        if (!(out[a] >= 0.0f)) out[a] = 0.0f;
+}
+
+float laws_at(const float attrs[kAttrCount], Quantity q) {
     float k = 1.0f;
     for (const EffectDef& d : kEffectTable)
         if (d.per < kAttrCount && d.quantity == q)
-            k *= op_factor(d.op, d.value, static_cast<float>(r.attr[d.per]));
+            k *= op_factor(d.op, d.value, attrs[d.per]);
     return k;
 }
 
+} // namespace
+
+float held_quantity(const RpgStats* r, const EffectMask& held, Quantity q) {
+    float attrs[kAttrCount];
+    held_attrs(r, held, attrs);
+    if (quantity_is_attr(q)) return attrs[quantity_attr(q)];
+    float k = r != nullptr ? laws_at(attrs, q) : 1.0f;
+    for (std::size_t w = 0; w < std::size(held.bits); ++w)
+        for (std::uint64_t bits = held.bits[w]; bits != 0; bits &= bits - 1u)
+            k *= effect_factor(
+                static_cast<EffectId>(w * 64u + static_cast<std::size_t>(std::countr_zero(bits))), q);
+    return std::isfinite(k) && k >= 0.0f ? k : 1.0f;
+}
+
+float sheet_laws(const RpgStats& r, Quantity q) {
+    EffectMask held;
+    perk_effects(r, held);
+    float attrs[kAttrCount];
+    held_attrs(&r, held, attrs);
+    return laws_at(attrs, q);
+}
+
 float sheet_quantity(const RpgStats& r, Quantity q) {
-    float k = sheet_laws(r, q);
     EffectMask held;
     perk_effects(r, held);
     for (std::size_t w = 0; w < std::size(held.bits); ++w)
         for (std::uint64_t bits = held.bits[w]; bits != 0; bits &= bits - 1u) {
-            const EffectId id =
-                static_cast<EffectId>(w * 64u + static_cast<std::size_t>(std::countr_zero(bits)));
-            if (kEffectTable[id].when == kNoCond) k *= effect_factor(id, q);
+            const std::size_t bit = static_cast<std::size_t>(std::countr_zero(bits));
+            if (kEffectTable[w * 64u + bit].when != kNoCond)
+                held.bits[w] &= ~(std::uint64_t{1} << bit);
         }
-    return std::isfinite(k) && k >= 0.0f ? k : 1.0f;
+    return held_quantity(&r, held, q);
 }
 
 // Зажим в u16, а не перенос: переполненный множитель читался бы как дебафф
@@ -131,7 +168,7 @@ std::uint16_t quantity_e3(float k) {
     return static_cast<std::uint16_t>(r > 65535 ? 65535 : r);
 }
 
-std::uint16_t sheet_e3(const RpgStats& r, Quantity q) {
+static std::uint16_t sheet_e3(const RpgStats& r, Quantity q) {
     return quantity_e3(sheet_quantity(r, q));
 }
 
