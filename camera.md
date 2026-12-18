@@ -7,7 +7,7 @@ The camera is **not a component of a body**: it is a separate entity with
 - **Code:** [src/sim/camera.h](src/sim/camera.h) /
   [camera.cpp](src/sim/camera.cpp); the anchor pass — [src/sim/anchor.h](src/sim/anchor.h)
 - **Test:** `tests/world_test.cpp` (`test_camera_component_is_movable`)
-- **Plan:** `markoaudit/plans/core-closure.md` Р17 (camera = view, not body) and Б25 (frame,
+- **Plan:** `history/core-closure.md` Р17 (camera = view, not body) and Б25 (frame,
   anchor, driver, pose)
 
 ## Model

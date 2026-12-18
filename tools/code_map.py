@@ -29,7 +29,7 @@ STD_CALLS = {"size", "push_back", "empty", "begin", "end", "data", "clear", "res
              "assign", "at", "swap", "test", "set", "reset", "any", "none", "all", "flip", "c_str",
              "length", "substr", "append", "rbegin", "rend"}
 CPP_WORDS = {"if", "for", "while", "switch", "return"}
-DOOR_DOCS = ["CANON.md", "AGENTS.md", "markoaudit/plans/core-closure.md",
+DOOR_DOCS = ["CANON.md", "AGENTS.md", "markoaudit/plans/basis-cut-2026-12-17.md",
              "markoaudit/plans/module-language.md", "markoaudit/plans/ladder.md",
              "markoaudit/plans/effects.md", "markoaudit/plans/shooter.md",
              "markoaudit/plans/items-as-props.md"]

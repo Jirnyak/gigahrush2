@@ -31,7 +31,7 @@
 >    расхождения; записан со слов владельца 2026-08-17/19; S12 комнаты, S13 решение
 >    агента, S14 контейнер, S15 время — 2026-08-20; S32 вещь и навес — 2026-11-30;
 >    S33 ЛЕСТНИЦА — закон зависимости всего ядра, 2026-12-01; S34 БАЗИС ЯДРА — замыкание
->    форм, аттрактор всех работ, 2026-12-02 — `markoaudit/plans/core-closure.md`; S35 КАРТА ЯДРА И
+>    форм, аттрактор всех работ, 2026-12-02 — архив `history/core-closure.md`; S35 КАРТА ЯДРА И
 >    ЗАМОК — три рода слов, четыре вида модулей, мозг у каждого тела, 2026-12-06. Любой код сверяется с ним;
 >    решения по эпикам — в markoaudit/plans/)
 > 7. [CONTINUE.md](CONTINUE.md) (Промт-эстафета большой чистки: метод, состояние,
@@ -120,9 +120,9 @@
 > **ДОГОВОР ЯДРА И РОЯ (владелец, 2026-12-06; CANON S35; поправка того же дня на запрос
 > владельца «ослабить для роя с минимальным риском» — оболочка и пин) — читают все агенты обеих
 > сторон до первого коммита.** Ядро — структура, рой — объём: внутри строк и модулей полная
-> свобода; файлы ядра правятся по чертежу (п. 6). Карта — [markoaudit/plans/core-closure.md](markoaudit/plans/core-closure.md)
-> §00: что закон, что строка, что модуль, и состояние каждой системы — «стоит» или
-> *(строится)*. Рой пишет только в «стоит» и в оболочку.
+> свобода; файлы ядра правятся по чертежу (п. 6). Карта — [BASIS.md](BASIS.md): что закон, что
+> строка, что модуль; долг кода перед чертежом — его раздел 8 и очередь
+> [markoaudit/plans/basis-cut-2026-12-17.md](markoaudit/plans/basis-cut-2026-12-17.md).
 > 1. **Класс файла** — `tools/core_boundary.txt`, гейт ctest `core_lock`: `open` — рою свободно
 >    (строки `data/*.csv`, тела модулей `src/game/floors/`, `src/game/programs/`, ассеты);
 >    `shell` — рою открыт, кроме `src/app/main.cpp` (монолит, в нём работают линии А и Б) и
@@ -152,7 +152,8 @@
 >    `CMakeLists.txt` (окончание `0 failures` не трогается; после правки — `cmake -S . -B build`)
 >    и называет ведущему тест.
 > 5. **План по ядру — довод, а не очередь** (владелец 2026-12-10): очередь ядра одна —
->    `markoaudit/plans/core-closure.md`; план или идея по ядру несётся хозяину ядра обоснованной
+>    `markoaudit/plans/basis-cut-2026-12-17.md` (`core-closure.md` — архив в `history/`, живое из
+>    него — раздел П очереди, владелец 2026-12-18); план или идея по ядру несётся хозяину ядра обоснованной
 >    математически, технически и системно, с проверкой «не решают ли это почти целиком уже
 >    существующие системы» (закон базиса). `Docs/` — заметки marko, не план и не канон; линии
 >    их не читают, кроме одной сверки каждой новой пачки линией А только на чтение: дыры ядра —
@@ -507,16 +508,10 @@ each one**. Correctness first; speed is a side effect of not backtracking.
 
 ## Build
 
-> **CI IS DOWN EVERYWHERE since ~2026-09-28 — BILLING, not code.** Both `Jirnyak`
-> and the `TENEVIKS` mirror answer every push with "recent account payments have
-> failed or your spending limit needs to be increased", so the run fails in 3 s
-> without starting. Consequence you must carry: **the Windows/MSVC leg verifies
-> nothing right now**, and a green `ctest` in a commit means exactly one machine
-> (macOS, Release). Anything platform-shaped — a new pinned count, a `size_t`
-> narrowing, `__builtin_*` — is unverified until billing is restored. Check
-> `gh run view <id>`, not `gh run list`: a billing stop is indistinguishable from
-> a red test in the list. Details and the checklist for the first green run:
-> [CONTINUE.md](CONTINUE.md) §Ветка и пуши.
+> **CI (GitHub Actions) не используется и не вернётся (владелец, 2026-12-18: «не используется
+> никогда, его больше не будет»).** Единственный гейт — зелёный локальный `ctest` того же дерева в
+> том же коммите; зелёный `ctest` значит одну машину (macOS, Release). Платформенное (пин счёта,
+> сужение `size_t`, `__builtin_*`) проверяет только сборка на Windows, когда её кто-то запускает.
 
 macOS / Homebrew (primary, and the mechanical enforcer of the no-throw rule) —
 see [README.md](README.md) for dependency install:

@@ -6,7 +6,7 @@
 > [src/game/dialogue_door.h](src/game/dialogue_door.h), таблица
 > `src/game/dialogue_table.h` (кодоген `tools/gen_dialogue_table.py`); окно —
 > [src/render/conversation_ui.h](src/render/conversation_ui.h). Форма, стены генератора и
-> решения — `markoaudit/plans/core-closure.md` §Б13.
+> решения — `history/core-closure.md` §Б13.
 
 ## Закон
 
@@ -48,7 +48,7 @@
 ## Бартер — сделка, не магазин
 
 > Действующий закон сделки после З1в-3 (рубль не особенный, номинал столбцом, сделка без
-> сдачи) — `markoaudit/plans/core-closure.md` §Б12; текст ниже описывает экран, а про рубли
+> сдачи) — `history/core-closure.md` §Б12; текст ниже описывает экран, а про рубли
 > и спред местами отстал.
 
 Политика экрана обыска ([inventory.md]), не отдельное окно. Обе стороны —
