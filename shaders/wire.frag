@@ -18,16 +18,9 @@ layout(location = 0) out vec4 outColor;
 void main() {
     vec3 albedo = safe_pow3(vColor, kGamma);
     vec3 irr, bounce;
-    dressing_light_with_bounce(vWorldPos, vec3(0.0), 0.0, albedo, pc.torus.x,
-                               pc.fog.w, irr, bounce);
-    vec3 toCam = pc.camPos.xyz - vWorldPos;
-    float dSq = dot(toCam, toCam);
-    float distFade = 1.0 - smoothstep(10.0, 32.0, dSq * inversesqrt(max(dSq, 1e-6)));
-    vec3 sheathSpec = min(irr, vec3(1.8)) * vec3(0.075, 0.080, 0.088);
-    vec3 darkOutline = vec3(0.010, 0.012, 0.014) * fog_biome_tint(pc.fog.w) * distFade;
-    vec3 lit = albedo * (bounce + irr * kCylinderAvg) + sheathSpec + darkOutline;
-    lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy,
-                       pc.torus.x, pc.fog.w);
+    dressing_light_with_bounce(vWorldPos, vec3(0.0), 0.0, albedo, pc.torus.x, irr, bounce);
+    vec3 lit = albedo * (bounce + irr * kCylinderAvg);
+    lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy);
     outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y),
                     1.0);
 }

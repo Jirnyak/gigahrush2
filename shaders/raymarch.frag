@@ -30,7 +30,6 @@ layout(set = 0, binding = 5) uniform MarchUbo {
 layout(set = 0, binding = 6, std430) readonly buffer OccBuf { uint uOcc[]; };
 layout(set = 0, binding = 7, std430) readonly buffer StainIdxBuf { uint uStainIdx[]; }; // 1/cell
 layout(set = 0, binding = 8, std430) readonly buffer StainPool { uint uStainPool[]; };  // 512 u32/page (RGBA8)
-layout(set = 0, binding = 9, std430) readonly buffer ShieldBuf { uint uShield[]; };
 
 layout(push_constant) uniform Push {
     mat4 viewProj;
@@ -172,23 +171,6 @@ vec3 sub_stain(uint ci, ivec3 s) {
     uint w = uStainPool[pg * 512u + bit];
     return vec3(float(w & 0xFFu), float((w >> 8) & 0xFFu),
                 float((w >> 16) & 0xFFu)) * (1.0 / 255.0);
-}
-
-const uint kRmCells = kMacroDimU * kMacroDimU * kMacroDimU;
-const uint kShieldBitsWords = kRmCells >> 5u;
-const uint kShieldIdxOff = kShieldBitsWords;
-const uint kShieldPoolOff = kShieldIdxOff + (kRmCells >> 1u);
-const uint kShieldNone = 0xFFFFu;
-const uint kShieldFull = 0xFFFEu;
-
-bool sub_shielded(uint ci, ivec3 s) {
-    if (((uShield[ci >> 5u] >> (ci & 31u)) & 1u) == 0u) return false;
-    uint w = uShield[kShieldIdxOff + (ci >> 1u)];
-    uint slot = (ci & 1u) != 0u ? (w >> 16u) & 0xFFFFu : w & 0xFFFFu;
-    if (slot == kShieldNone) return false;
-    if (slot == kShieldFull) return true;
-    uint bit = uint(s.x) | (uint(s.y) << 3u) | (uint(s.z) << 6u);
-    return ((uShield[kShieldPoolOff + slot * 16u + (bit >> 5u)] >> (bit & 31u)) & 1u) != 0u;
 }
 
 // Solidity of one sub-voxel by GLOBAL (unwrapped) sub coordinates — the AO taps.
@@ -579,7 +561,7 @@ float giga_shadow(vec3 p, vec3 dirToLight, float dist) {
 }
 
 void surface_env_and_spec(vec3 P, vec3 N, vec3 V, float specPow,
-                          float wrapPeriod, float fogFlags,
+                          float wrapPeriod,
                           out vec3 outEnv, out vec3 outSpec) {
     uint cellIdx = light_cell_index(P + N * 0.35);
     uint n = min(uGridCells[cellIdx].count, 6u);
@@ -614,8 +596,7 @@ void surface_env_and_spec(vec3 P, vec3 N, vec3 V, float specPow,
             }
         }
     }
-    vec3 floorTint = vec3(0.036, 0.039, 0.044) * fog_biome_tint(fogFlags);
-    outEnv = max(envSum, floorTint);
+    outEnv = envSum;
     outSpec = specSum;
 }
 
@@ -675,7 +656,7 @@ vec3 shade_glass(vec3 bgLit, vec3 rd, vec3 pGlass, vec3 nGlass, uint glassMat,
     vec3 glassEnv = vec3(0.08);
     vec3 glassSpec = vec3(0.0);
     if ((skip & kSkipRmLit) == 0u)
-        surface_env_and_spec(pGlass, glassN, -rd, 72.0, pc.torus.x, pc.fog.w,
+        surface_env_and_spec(pGlass, glassN, -rd, 72.0, pc.torus.x,
                              glassEnv, glassSpec);
     vec3 paneLit = glassAlb * (glassEnv * 0.52 + vec3(0.004)) * mix(1.0, 0.18, frameRim);
     vec3 reflCol = ((glassEnv * 0.65 + vec3(0.006, 0.009, 0.011)) * fresnel
@@ -685,7 +666,7 @@ vec3 shade_glass(vec3 bgLit, vec3 rd, vec3 pGlass, vec3 nGlass, uint glassMat,
     return bgLit * (trans * sodaTint) + paneLit * (1.0 - trans) + reflCol;
 }
 
-vec3 gas_volume_light(vec3 P, vec3 rd, float wrapPeriod, float fogFlags) {
+vec3 gas_volume_light(vec3 P, vec3 rd, float wrapPeriod) {
     uint cellIdx = light_cell_index(P);
     uint n = min(uGridCells[cellIdx].count, 4u);
     vec3 sum = vec3(0.0);
@@ -706,8 +687,7 @@ vec3 gas_volume_light(vec3 P, vec3 rd, float wrapPeriod, float fogFlags) {
         float fwd = 0.58 + 0.42 * max(dot(rd, L), 0.0);
         sum += lt.colorIntensity.rgb * (lt.colorIntensity.w * a * a * cone * fwd);
     }
-    vec3 floorTint = vec3(0.036, 0.039, 0.044) * fog_biome_tint(fogFlags);
-    return max(sum, floorTint);
+    return sum;
 }
 
 vec3 shade_medium_and_liquid(vec3 lit, EyeMedium m, vec3 ro, vec3 rd,
@@ -733,11 +713,11 @@ vec3 shade_medium_and_liquid(vec3 lit, EyeMedium m, vec3 ro, vec3 rd,
         float ndotv = clamp(dot(nLiq, -rd), 0.0, 1.0);
         float oneMinus = 1.0 - ndotv;
         fresnel = 0.025 + 0.975 * (oneMinus * oneMinus * oneMinus * oneMinus * oneMinus);
-        surface_env_and_spec(pLiq, nLiq, -rd, 112.0, pc.torus.x, pc.fog.w,
+        surface_env_and_spec(pLiq, nLiq, -rd, 112.0, pc.torus.x,
                              envLight, liqSpec);
     } else if (gasT >= 0.0 && (skip & kSkipRmLit) == 0u) {
         vec3 pGas = ro + rd * (gasT + 0.35);
-        envLight = max(fallbackEnv * 0.45, gas_volume_light(pGas, rd, pc.torus.x, pc.fog.w));
+        envLight = max(fallbackEnv * 0.45, gas_volume_light(pGas, rd, pc.torus.x));
     }
     vec3 outCol = eye_medium_apply(lit, m, envLight);
     if (liqHit && (skip & kSkipRmLit) == 0u) {
@@ -797,7 +777,7 @@ void main() {
                                    : 1.0;
                 if ((skip & kSkipRmFog) == 0u)
                     miss = eye_transmit(miss, pOp, pc.camPos.xyz, pc.fog.y,
-                                        gl_FragCoord.xy, pc.torus.x, pc.fog.w);
+                                        gl_FragCoord.xy);
                 outColor = vec4(eye_encode(miss, pOp, pc.camPos.xyz, pc.fog.x,
                                            pc.fog.y),
                                 1.0);
@@ -811,7 +791,7 @@ void main() {
                                gGlassDepth, skip);
             if ((skip & kSkipRmFog) == 0u)
                 miss = eye_transmit(miss, pGlass, pc.camPos.xyz, pc.fog.y,
-                                    gl_FragCoord.xy, pc.torus.x, pc.fog.w);
+                                    gl_FragCoord.xy);
             outColor = vec4(eye_encode(miss, pGlass, pc.camPos.xyz, pc.fog.x,
                                        pc.fog.y),
                             1.0);
@@ -846,25 +826,12 @@ void main() {
     vec3 albedo = look.albedo;
     vec3 n = look.n;
     float surfRough = look.roughness;
-    bool shielded = (skip & kSkipRmMat) == 0u && sub_shielded(h.ci, h.sub);
-    if (shielded) {
-        vec3 awS = abs(h.n);
-        vec2 sp = awS.z > 0.5 ? vWorldPos.xy : (awS.x > 0.5 ? vWorldPos.yz : vWorldPos.xz);
-        vec2 plateE = abs(fract(sp * 0.5) - 0.5);
-        float shFade = 1.0 - smoothstep(10.0, 26.0, h.t);
-        float weld = smoothstep(0.460, 0.496, max(plateE.x, plateE.y)) * shFade;
-        float bevel = smoothstep(0.425, 0.460, max(plateE.x, plateE.y)) * (1.0 - weld) * shFade;
-        albedo = mix(albedo, albedo * vec3(0.86, 0.90, 0.94), 0.18)
-               * (1.0 - 0.22 * weld) * (1.0 + 0.14 * bevel);
-        surfRough = min(surfRough, mix(0.46, 0.30, bevel));
-    }
 
     float d = max(h.t, 0.0);
     vec3 V = -rd;
 
     float specPow, specIntensity;
     spec_terms(surfRough, specPow, specIntensity);
-    if (shielded) specIntensity *= 1.35;
 
     vec3 directDiffuse = vec3(0.0), directSpec = vec3(0.0);
     if ((skip & kSkipRmLit) == 0u) {
@@ -885,7 +852,7 @@ void main() {
     }
 
     vec3 amb = (skip & kSkipRmLit) == 0u
-                   ? bounce_light(vWorldPos, n, albedo, pc.torus.x, pc.fog.w)
+                   ? bounce_light(vWorldPos, n, albedo, pc.torus.x)
                    : vec3(0.0);
 
     float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
@@ -895,20 +862,9 @@ void main() {
     float irrRef = max(irrLum, max(irr.r, max(irr.g, irr.b)) * 0.72);
     irr *= 1.0 / (1.0 + max(irrRef - 1.8, 0.0) * 0.30);
     vec3 lit = albedo * irr + directSpec * aoDirect;
-    if (shielded && (skip & kSkipRmLit) == 0u) {
-        float shNdotV = clamp(dot(n, V), 0.0, 1.0);
-        float shRim = (1.0 - shNdotV) * (1.0 - shNdotV) * (1.0 - shNdotV);
-        lit += (amb * ao + directDiffuse * (0.35 * aoDirect))
-             * vec3(0.10, 0.12, 0.15) * shRim;
-    }
 
     lit += albedo * kMatEmissive[mid];
 
-    if ((skip & kSkipRmLit) == 0u) {
-        float ndv = clamp(dot(n, V), 0.0, 1.0);
-        float rimW = (1.0 - ndv) * (1.0 - ndv);
-        lit += vec3(0.016, 0.020, 0.026) * fog_biome_tint(pc.fog.w) * (rimW * ao);
-    }
 
     float timeSec = ub.timeParams.x;
 
@@ -916,7 +872,7 @@ void main() {
         vec3 pGlass = ro + rd * gGlassT;
         if ((skip & kSkipRmFog) == 0u)
             lit = eye_transmit(lit, vWorldPos, pGlass, max(pc.fog.y - gGlassT, 0.0),
-                               gl_FragCoord.xy, pc.torus.x, pc.fog.w);
+                               gl_FragCoord.xy);
         float bgFog = distance_fog(length(vWorldPos - pc.camPos.xyz), pc.fog.x, pc.fog.y);
         lit *= 1.0 - bgFog;
         lit = shade_medium_and_liquid(lit, gMedium, ro, rd, gLiqHit, gLiqT, gLiqN,
@@ -925,13 +881,13 @@ void main() {
                            gGlassDepth, skip);
         if ((skip & kSkipRmFog) == 0u)
             lit = eye_transmit(lit, pGlass, pc.camPos.xyz, pc.fog.y,
-                               gl_FragCoord.xy, pc.torus.x, pc.fog.w);
+                               gl_FragCoord.xy);
         outColor = vec4(eye_encode(lit, pGlass, pc.camPos.xyz, pc.fog.x, pc.fog.y),
                         1.0);
     } else {
         if ((skip & kSkipRmFog) == 0u)
             lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y,
-                               gl_FragCoord.xy, pc.torus.x, pc.fog.w);
+                               gl_FragCoord.xy);
 
         if ((skip & kSkipRmMed) == 0u) {
             lit = shade_medium_and_liquid(lit, gMedium, ro, rd, gLiqHit, gLiqT, gLiqN,

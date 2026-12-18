@@ -125,7 +125,6 @@ vec3 look_albedo(uint layer, out uint outSlot) {
 }
 
 const float kSlotRough[9] = float[9](0.50, 0.62, 0.72, 0.85, 0.87, 0.46, 0.28, 0.14, 0.54);
-const float kSlotMetal[9] = float[9](0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.65, 0.00, 0.15);
 
 const uint kSkipMeshMat = 1u << 6u;
 const uint kSkipMeshLit = 1u << 7u;
@@ -152,15 +151,12 @@ void main() {
         albedo = safe_pow3(look_albedo(lookLayer, lookSlot), kGamma);
 
     float roughness = look.roughness;
-    float metalness = smoothstep(0.38, 0.22, roughness) * 0.40;
     if (hasAtlas) {
         if (lookSlot >= 1u && lookSlot <= 8u) {
             roughness = kSlotRough[lookSlot];
-            metalness = kSlotMetal[lookSlot];
         } else {
             float albL = clamp(dot(albedo, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
             roughness = clamp(look.roughness * mix(1.15, 0.85, sqrt(albL)), 0.14, 0.96);
-            metalness = smoothstep(0.40, 0.24, roughness) * 0.45;
         }
     }
 
@@ -170,15 +166,8 @@ void main() {
     float d = dSq * invD;
     vec3 V = toCam * invD;
 
-    float ndotv = clamp(dot(n_shading, V), 0.0, 1.0);
-    float oneMinusV = 1.0 - ndotv;
-    float rimPow = oneMinusV * oneMinusV * oneMinusV;
-    float fresnel5 = rimPow * oneMinusV * oneMinusV;
-
     float specPow, specIntensity;
     spec_terms(roughness, specPow, specIntensity);
-    float fresnelSpec = 1.0 + fresnel5 * mix(1.4, 0.25, roughness);
-    vec3 specTint = mix(vec3(1.0), albedo * 1.45 + vec3(0.10), metalness);
 
     vec3 directDiffuse = vec3(0.0), directSpec = vec3(0.0);
     if ((skip & kSkipMeshLit) == 0u)
@@ -186,42 +175,16 @@ void main() {
                       d, pc.fog.x, directDiffuse, directSpec);
 
     vec3 amb = (skip & kSkipMeshLit) == 0u
-                   ? bounce_light(vWorldPos, n_shading, albedo, pc.torus.x, pc.fog.w)
+                   ? bounce_light(vWorldPos, n_shading, albedo, pc.torus.x)
                    : vec3(0.0);
 
     float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
     float aoDirect = mix(1.0, ao, pc.torus.y);
-    float upFactor = clamp(n_shading.z * 0.5 + 0.5, 0.0, 1.0);
-    float hemi = 0.78 + 0.22 * upFactor;
-    vec3 ambHemi = amb * (ao * hemi);
-
-    vec3 irr = ambHemi + directDiffuse * aoDirect;
+    vec3 irr = amb * ao + directDiffuse * aoDirect;
     float irrLum = dot(irr, vec3(0.2126, 0.7152, 0.0722));
     float irrRef = max(irrLum, max(irr.r, max(irr.g, irr.b)) * 0.72);
     irr *= 1.0 / (1.0 + max(irrRef - 1.8, 0.0) * 0.30);
-    float diffKeep = 1.0 - metalness * 0.55;
-    vec3 lit = albedo * (irr * diffKeep)
-             + directSpec * specTint * (aoDirect * fresnelSpec);
-
-    if ((skip & kSkipMeshLit) == 0u) {
-        vec3 envEnergy = min(ambHemi + directDiffuse * (0.45 * aoDirect), vec3(1.6));
-        float rimStrength = mix(0.26, 0.10, roughness);
-        vec3 rimColor = mix(albedo + vec3(0.12), vec3(1.0), 0.35 + 0.35 * metalness);
-        float envGloss = (1.0 - roughness * 0.72) * (0.20 + 0.45 * metalness);
-        lit += envEnergy * (rimColor * (rimPow * rimStrength) + specTint * (fresnel5 * envGloss));
-        if (hasAtlas && lookSlot == 1u)
-            lit += min(directDiffuse, vec3(1.2)) * (vec3(0.14, 0.045, 0.025) * aoDirect * (0.35 + 0.65 * oneMinusV));
-        {
-            float envLum = dot(envEnergy, vec3(0.2126, 0.7152, 0.0722));
-            float darkNeed = 1.0 - smoothstep(0.02, 0.18, envLum);
-            float distFade = mix(1.0, 0.35, smoothstep(12.0, 36.0, d));
-            vec3 bodyRimTint = mix(vec3(0.14, 0.17, 0.19) * fog_biome_tint(pc.fog.w),
-                                   albedo * 0.55 + vec3(0.08), 0.42);
-            float rimK = (pc.fog.z > 0.5) ? 0.125 : 0.078;
-            float rimUp = 0.58 + 0.42 * upFactor;
-            lit += bodyRimTint * (rimPow * darkNeed * distFade * ao * rimK * rimUp);
-        }
-    }
+    vec3 lit = albedo * irr + directSpec * aoDirect;
 
     float timeSec = pc.torus.w;
     bool safeNoFlicker = fog_safe_no_flicker(pc.fog.w);
@@ -229,8 +192,7 @@ void main() {
     lit += lamp_glow(timeSec, safeNoFlicker);
 
     if ((skip & kSkipMeshFog) == 0u)
-        lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy,
-                           pc.torus.x, pc.fog.w);
+        lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy);
     if ((skip & kSkipMeshMed) == 0u)
         lit = eye_medium_apply(lit, eye_medium_march(pc.camPos.xyz, vWorldPos), amb);
     outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y),

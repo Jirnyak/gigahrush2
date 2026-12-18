@@ -168,24 +168,6 @@ void pace_frame_to_cap() noexcept {
     nextDeadline += interval;
 }
 
-std::uint32_t floor_biome_fog_id(int floorNum) noexcept {
-    switch (floorNum) {
-    case 5: return 1u;
-    case 7:
-    case 2: return 2u;
-    case 3:
-    case 9: return 3u;
-    case -2:
-    case 12: return 4u;
-    case 15:
-    case 1: return 5u;
-    case 8:
-    case 13:
-    case -1: return 6u;
-    default: return 0u;
-    }
-}
-
 }
 
 void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx) {
@@ -819,9 +801,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     ctx.renderer.vignetteAmp = ctx.style.vignetteAmp * uiVignette;
     ctx.renderer.gammaLift = std::clamp(ctx.style.gammaLift * uiGamma, 0.70f, 1.45f);
     ctx.renderer.safeNoFlicker = noFlicker;
-    const std::uint32_t fogFlags =
-        (noFlicker ? 1u : 0u) |
-        (floor_biome_fog_id(ctx.currentFloor) << 1u);
+    const std::uint32_t fogFlags = noFlicker ? 1u : 0u;
     push.fog = vec4{kWorldExtent * kFogStartFrac * march_fog_mul(),
                     kWorldExtent * kFogEndFrac * march_fog_mul(),
                     march_measure_mode(), static_cast<float>(fogFlags)};
