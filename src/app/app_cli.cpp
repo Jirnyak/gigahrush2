@@ -54,6 +54,12 @@ CliOptions parse_cli_args(int argc, char** argv) {
                 o.shotFrames = v > 0 ? v : 1;
             else
                 std::fprintf(stderr, "[cli] invalid --frames value ignored\n");
+        } else if (a == "--step" && i + 1 < argc) {
+            int v = 0;
+            if (parse_int_arg(argv[++i], v) && v >= 1 && v <= 8)
+                o.shotStep = v;
+            else
+                std::fprintf(stderr, "[cli] invalid --step value ignored (1..8)\n");
         } else if (a == "--ride" && i + 1 < argc) {
             int v = 0;
             if (parse_int_arg(argv[++i], v))

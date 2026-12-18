@@ -295,6 +295,7 @@ int main(int argc, char** argv) {
         giga::app::parse_cli_args(argc, argv);
     const char* shotPath = cli.shotPath;
     int shotFrames = cli.shotFrames;
+    const int shotStep = cli.shotStep;
     const int shotRide = cli.shotRide;
     const int shotLift = cli.shotLift;
     const bool shotLiftWanted = cli.shotLiftWanted;
@@ -1407,6 +1408,7 @@ int main(int argc, char** argv) {
         };
         giga::app::step_focus_pick(consoleState, consoleShellCtx);
         if (frameDt > 0.1f) frameDt = 0.1f;
+        if (shotStep > 0) frameDt = static_cast<float>(shotStep) * kSimDt;
         giga::app::refresh_console_ctx(consoleShellCtx);
         giga::app::poll_sdl_events(consoleShellCtx);
         giga::app::step_exec_and_console_requests(consoleShellCtx);
@@ -1531,7 +1533,9 @@ int main(int argc, char** argv) {
         if (shell.sim_frozen() || shotState.playerDiedEarly) {
             simAccum = 0.0f;
         } else {
-            simAccum += frameDt;
+            // полшага сверху: N вычитаний kSimDt во float иначе дают то N-1, то N+1 тиков
+            simAccum = shotStep > 0 ? (static_cast<float>(shotStep) + 0.5f) * kSimDt
+                                    : simAccum + frameDt;
             World& activeWorld = stack.layer(activeLayer);
             const Field<float>* danger = activeWorld.fields().find<float>("danger");
             const MacroGrid& activeGrid = activeWorld.grid();

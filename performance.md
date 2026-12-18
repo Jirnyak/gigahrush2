@@ -221,6 +221,12 @@ at different `--frames` and a subtraction give the honest per-frame number.
 `/usr/bin/sample <pid>` on a long `--shot` run names the hot function in seconds
 and is the cheapest way to tell "my change is slow" from "this build is slow".
 
+**Опорный кадр для проб вида** — `--shot … --frames 8 --step 4 --floor 5 --no-hud --no-sound`.
+`--step N` (1…8) даёт каждому кадру ровно N тиков симуляции; без него число тиков берётся с
+настенных часов, и кадр под нагрузкой не повторяется (2026-12-18: три прогона — три файла,
+59–71 % пикселей). С флагом три прогона побитово равны. Время кадра с `--step` не замеряют: оно
+больше не игровое.
+
 ## Слоты тика между прогонами НЕ сравниваются, если изменилась загрузка
 
 Замер 2026-11-12, M2 Pro (8 быстрых ядер + 4 энергоэффективных), геометрия
