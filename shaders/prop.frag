@@ -128,7 +128,6 @@ const float kSlotRough[9] = float[9](0.50, 0.62, 0.72, 0.85, 0.87, 0.46, 0.28, 0
 
 const uint kSkipMeshMat = 1u << 6u;
 const uint kSkipMeshLit = 1u << 7u;
-const uint kSkipMeshFog = 1u << 8u;
 const uint kSkipMeshMed = 1u << 9u;
 
 void main() {
@@ -191,8 +190,6 @@ void main() {
 
     lit += lamp_glow(timeSec, safeNoFlicker);
 
-    if ((skip & kSkipMeshFog) == 0u)
-        lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy);
     if ((skip & kSkipMeshMed) == 0u)
         lit = eye_medium_apply(lit, eye_medium_march(pc.camPos.xyz, vWorldPos), amb);
     outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y),

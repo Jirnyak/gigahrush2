@@ -36,7 +36,6 @@ void main() {
     vec3 hotTint = mix(albedo, vec3(1.0, 0.94, 0.80), hotCore * 0.72);
     vec3 lit = albedo * (bounce + irr * kSphereAvg)
              + hotTint * (vMisc.x * (1.0 + 1.15 * hotCore));
-    lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy);
     outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y),
                     alpha);
 }

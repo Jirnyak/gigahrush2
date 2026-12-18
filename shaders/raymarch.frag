@@ -199,7 +199,6 @@ const uint kSkipRmMed     = 1u << 1u;
 const uint kSkipRmAo      = 1u << 2u;
 const uint kSkipRmMat     = 1u << 3u;
 const uint kSkipRmLit     = 1u << 4u;
-const uint kSkipRmFog     = 1u << 5u;
 const uint kSkipHalfLight = 1u << 13u;
 
 uint skip_mask() {
@@ -775,9 +774,6 @@ void main() {
                 gl_FragDepth = abs(clipOp.w) > 1e-6
                                    ? clamp(clipOp.z / clipOp.w, 0.0, 1.0)
                                    : 1.0;
-                if ((skip & kSkipRmFog) == 0u)
-                    miss = eye_transmit(miss, pOp, pc.camPos.xyz, pc.fog.y,
-                                        gl_FragCoord.xy);
                 outColor = vec4(eye_encode(miss, pOp, pc.camPos.xyz, pc.fog.x,
                                            pc.fog.y),
                                 1.0);
@@ -789,9 +785,6 @@ void main() {
             vec3 pGlass = ro + rd * gGlassT;
             miss = shade_glass(miss, rd, pGlass, gGlassN, gGlassMat, gGlassT,
                                gGlassDepth, skip);
-            if ((skip & kSkipRmFog) == 0u)
-                miss = eye_transmit(miss, pGlass, pc.camPos.xyz, pc.fog.y,
-                                    gl_FragCoord.xy);
             outColor = vec4(eye_encode(miss, pGlass, pc.camPos.xyz, pc.fog.x,
                                        pc.fog.y),
                             1.0);
@@ -865,30 +858,19 @@ void main() {
 
     lit += albedo * kMatEmissive[mid];
 
-
     float timeSec = ub.timeParams.x;
 
     if (gGlassHit && (skip & kSkipRmMed) == 0u) {
         vec3 pGlass = ro + rd * gGlassT;
-        if ((skip & kSkipRmFog) == 0u)
-            lit = eye_transmit(lit, vWorldPos, pGlass, max(pc.fog.y - gGlassT, 0.0),
-                               gl_FragCoord.xy);
         float bgFog = distance_fog(length(vWorldPos - pc.camPos.xyz), pc.fog.x, pc.fog.y);
         lit *= 1.0 - bgFog;
         lit = shade_medium_and_liquid(lit, gMedium, ro, rd, gLiqHit, gLiqT, gLiqN,
                                       gGasT, timeSec, skip, amb);
         lit = shade_glass(lit, rd, pGlass, gGlassN, gGlassMat, gGlassT,
                            gGlassDepth, skip);
-        if ((skip & kSkipRmFog) == 0u)
-            lit = eye_transmit(lit, pGlass, pc.camPos.xyz, pc.fog.y,
-                               gl_FragCoord.xy);
         outColor = vec4(eye_encode(lit, pGlass, pc.camPos.xyz, pc.fog.x, pc.fog.y),
                         1.0);
     } else {
-        if ((skip & kSkipRmFog) == 0u)
-            lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y,
-                               gl_FragCoord.xy);
-
         if ((skip & kSkipRmMed) == 0u) {
             lit = shade_medium_and_liquid(lit, gMedium, ro, rd, gLiqHit, gLiqT, gLiqN,
                                           gGasT, timeSec, skip, amb);

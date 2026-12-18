@@ -22,10 +22,8 @@ inline constexpr std::uint32_t kSkipRmMed     = 1u << 1u;
 inline constexpr std::uint32_t kSkipRmAo      = 1u << 2u;
 inline constexpr std::uint32_t kSkipRmMat     = 1u << 3u;
 inline constexpr std::uint32_t kSkipRmLit     = 1u << 4u;
-inline constexpr std::uint32_t kSkipRmFog     = 1u << 5u;
 inline constexpr std::uint32_t kSkipMeshMat   = 1u << 6u;
 inline constexpr std::uint32_t kSkipMeshLit   = 1u << 7u;
-inline constexpr std::uint32_t kSkipMeshFog   = 1u << 8u;
 inline constexpr std::uint32_t kSkipMeshMed   = 1u << 9u;
 inline constexpr std::uint32_t kSkipCull      = 1u << 10u;
 inline constexpr std::uint32_t kSkipCullTest  = 1u << 11u;
@@ -42,9 +40,9 @@ inline std::uint32_t raster_skip_mask() noexcept {
         constexpr SkipToken kTokens[] = {
             {"rm_sub", kSkipRmSub},       {"rm_med", kSkipRmMed},
             {"rm_ao", kSkipRmAo},         {"rm_mat", kSkipRmMat},
-            {"rm_lit", kSkipRmLit},       {"rm_fog", kSkipRmFog},
+            {"rm_lit", kSkipRmLit},
             {"mesh_mat", kSkipMeshMat},   {"mesh_lit", kSkipMeshLit},
-            {"mesh_fog", kSkipMeshFog},   {"mesh_med", kSkipMeshMed},
+            {"mesh_med", kSkipMeshMed},
             {"cull", kSkipCull},          {"cull_test", kSkipCullTest},
             {"post", kSkipPost},          {"halflight", kSkipHalfLight},
             {"crt", kSkipCrt},
