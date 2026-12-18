@@ -354,7 +354,7 @@ static void test_rpg_born_with_the_row() {
             r.attrPoints == 0 && r.xp == 0 && r.psi == max_psi(r))
             ++full;
         if (r.level > 1) ++veterans;
-        // Здоровье строки — формула её листа, полное (`give_sheet`).
+        // Здоровье строки — формула её листа, полное (`birth_record`).
         if (pool.max_hp(id) == static_cast<std::int16_t>(max_hp(r)) &&
             pool.hp(id) == pool.max_hp(id))
             ++hpBySheet;

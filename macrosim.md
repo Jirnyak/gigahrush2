@@ -7,7 +7,7 @@
 > `pool.set_recycling(true)` (`src/app/main.cpp`). Ссылки на master_prompt §7 — мертвы (файл удалён).
 
 > **Status: NPC pool built ([npcs.md](npcs.md)); macro tick built — demographic
-> core (aging + old-age mortality + reserve-drawn births with `give_sheet`), the
+> core (aging + old-age mortality + reserve-drawn births through the birth door `birth_record`), the
 > budgeted-cursor migration pass (#10c), the faction relation matrix (#10d-i +
 > live witness drift in `witness_step`), and the budgeted social pass that grows
 > the relationship graph (#10d-ii).** Economy passes still pending. Game layer,
@@ -103,7 +103,7 @@ never in code branches):
   extra scan. A per-capita `birthRate` plus a gentle catch-up toward
   `targetPopulation` sets the expected count; deterministic rounding (floor + a
   probabilistic carry) turns it into whole newborns, allocated from the free
-  list/reserve (`pool.set_floor`, `give_sheet(pool, baby, random_rpg(1, baby))`)
+  list/reserve (`birth_record(pool, baby, b)` with `b.sheet = random_rpg(1, baby)`)
   and inheriting a living parent's floor/faction so they appear where people
   actually live.
 

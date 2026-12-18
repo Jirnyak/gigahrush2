@@ -403,7 +403,8 @@ static void test_macrosim_all() {
         const NpcId storyElder = 0u;
         const NpcId storyChild = 500u;
         pool.age(storyElder) = 99u;
-        give_sheet(pool, storyElder, random_rpg(1u, storyElder));
+        pool.rpg(storyElder) = random_rpg(1u, storyElder);
+        pool.hp(storyElder) = pool.max_hp(storyElder);
         const std::int32_t startElderAcc = pool.account(storyElder);
         const std::uint32_t startElderPerks = perks_taken(pool.rpg(storyElder));
         pool.set_story(storyElder, true);

@@ -595,22 +595,26 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
             lastVisitUnits_[baby] = nextClockUnits;
             seenGen_[baby] = pool.generation(baby);
             traveling_[baby] = 0;
-            pool.age(baby) = 0;
             const std::uint32_t babyRoll = hash3(baby, t32, sBaby);
-            pool.sex(baby) = (hash3(t32, k, sBaby) & 1u) ? SexFemale : SexMale;
-            pool.height_mm(baby) =
-                height_for_age(static_cast<std::uint8_t>(0), babyRoll);
-            pool.set_floor(baby, pool.floor(parent));
-            pool.cx(baby) = pool.cx(parent);
-            pool.cy(baby) = pool.cy(parent);
-            pool.cz(baby) = pool.cz(parent);
-            pool.faction(baby) = pool.faction(parent);
-            pool.brain(baby) = pool.brain(parent); // мозг наследуется с домом
-            give_sheet(pool, baby, random_rpg(1, baby));
+            RecordBirth b;
+            b.sex = (hash3(t32, k, sBaby) & 1u) ? SexFemale : SexMale;
+            b.heightMm = height_for_age(static_cast<std::uint8_t>(0), babyRoll);
+            b.floor = pool.floor(parent);
+            b.cx = pool.cx(parent);
+            b.cy = pool.cy(parent);
+            b.cz = pool.cz(parent);
+            b.look = baby;
+            b.faction = pool.faction(parent);
+            b.brain = pool.brain(parent); // мозг наследуется с домом
+            b.sheet = random_rpg(1, baby);
+            std::array<char, kNameLen> parentSur{};
             if (assignNames) {
-                const std::array<char, kNameLen> parentSur = pool.surname(parent);
-                assign_npc_name(pool, baby, babyRoll, parentSur.data());
+                parentSur = pool.surname(parent);
+                const NameRoll nm = roll_name(b.sex, babyRoll, parentSur.data());
+                b.name = nm.name;
+                b.surname = nm.surname;
             }
+            birth_record(pool, baby, b);
             if (params.familyRatePerYear > 0.0f) {
                 link_newborn_family(pool, baby, parent, spouse);
             }

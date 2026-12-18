@@ -3,7 +3,7 @@
 > **Сверка 2026-12-01 (HEAD `799597b5`):** переиспользование слотов пула ВЗВЕДЕНО —
 > `pool.set_recycling(true)` (`src/app/main.cpp`). В `NpcPool` больше нет `level_`,
 > `role_` и `attrs_` — у каждой записи теперь живая анкета `rpg_` (`RpgStats`,
-> 12 Б, единая для игрока и толпы; `give_sheet`, `deed_xp_step`, `rank_census`,
+> 12 Б, единая для игрока и толпы; `birth_record`, `deed_xp_step`, `rank_census`,
 > сейв `v31`). Игрок и NPC делят походку (закон Фруда: ≈`3.06` / `6.12` м/с у опорного тела, своё — по росту и тяжести, `guide_step`),
 > выстрел (`ranged_step`), утоление нужд (`serve_start`/`serve_step`) и путь
 > смерти (S7; труп — `RagdollRoll`-проп с `Container`).
@@ -156,7 +156,7 @@ Every record — player and NPC alike — carries the character-sheet fields in
   ([src/game/rpg.h](src/game/rpg.h)) for every record in `NpcPool` (`pool.rpg(id)`,
   `pool.level(id)`). The old `level_` (1 B) and `role_` (`RoleId`) columns are
   deleted (`src/game/role.h` is gone). Cold and embodied sheets are seeded via
-  `give_sheet` (`population.h`), earn XP from `EventType::Deed` via `deed_xp_step`
+  the birth door `birth_record` (`population.h`), earn XP from `EventType::Deed` via `deed_xp_step`
   (`src/game/xp.h`), and feed `rank_census` (`xp_total + inventory_value`).
   Starting pockets are rolled through `loot_profile_pick` + `loot_query_of` +
   `loot_roll` + `record_wealth` ([src/game/loot_roll.h](src/game/loot_roll.h),
@@ -222,7 +222,7 @@ left live.
 
 Seeding lives in [src/game/population.h](src/game/population.h):
 `seed_floor_from_spec(pool, floor, spec, seed)` bump-allocates `spec.population`
-records with deterministic demographics, `give_sheet`, and `seed_pocket`
+records with deterministic demographics through the birth door `birth_record`, and `seed_pocket`
 (`data/loot_profiles.csv`) and **returns the record chosen as the player candidate** —
 which becomes the player only once `embody_as_player` flips its bit. The floor
 streamer ([floors.md](floors.md)) calls `seed_module_once` **once** per module,
