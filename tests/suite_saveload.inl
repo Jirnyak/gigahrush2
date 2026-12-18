@@ -1316,7 +1316,7 @@ void snapshot_restores_the_row_not_the_body() {
     pool.init();
     const NpcId id = pool.spawn();
     pool.height_mm(id) = 1750;
-    pool.rpg(id) = RpgStats{};
+    pool.rpg(id) = neutral_rpg();
     pool.hp(id) = 100;
     pool.cx(id) = 11;
     pool.cy(id) = 22;
@@ -1444,8 +1444,8 @@ void candidate_slot_recycled() {
         // The blank row a bare id would have handed the camera. hp lives in the record,
         // not on the entity, so these ARE the numbers the player would have played with.
         CHECK(pool.hp(newborn) == 0);
-        // Максимум вычисляемый: чистый лист даёт 100, а не ноль ([npcs.md]).
-        CHECK(pool.max_hp(newborn) == 100);
+        // Максимум вычисляемый: чистый лист даёт максимум листа, а не ноль ([npcs.md]).
+        CHECK(pool.max_hp(newborn) == static_cast<std::int16_t>(max_hp(RpgStats{})));
         CHECK(pool.age(newborn) == 0);
 
         NpcId playerId = kInvalidNpc;

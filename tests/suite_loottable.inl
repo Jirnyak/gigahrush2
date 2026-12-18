@@ -147,8 +147,8 @@ static void test_loottable_all() {
         CHECK(carried == item_def(heaviestId).massG +
                              60u * item_def(lightestId).massG);
         CHECK(carried > item_def(heaviestId).massG); // the 60 actually counted
-        RpgStats weak{};
-        RpgStats strong{};
+        RpgStats weak = neutral_rpg();
+        RpgStats strong = neutral_rpg();
         strong.attr[static_cast<std::size_t>(Attr::Str)] = 8;
         CHECK(carry_capacity_g(weak) == kCarryBaseG);
         CHECK(carry_capacity_g(strong) > carry_capacity_g(weak));
@@ -203,7 +203,7 @@ static void test_loottable_all() {
         RpgStats str8{};
         str8.attr[static_cast<std::size_t>(Attr::Str)] = 8;
         const std::uint32_t load = 80000; // 80 kg
-        CHECK(encumbrance_of(load, carry_capacity_g(RpgStats{})).overloaded);
+        CHECK(encumbrance_of(load, carry_capacity_g(neutral_rpg())).overloaded);
         CHECK(!encumbrance_of(load, carry_capacity_g(str8)).overloaded);
     }
 

@@ -471,9 +471,10 @@ static void test_npcpool_all() {
         CHECK(!pool.embodied(reborn));
         CHECK(!pool.is_player(reborn));            // NpcPlayer must not come back
         CHECK(pool.faction(reborn) == 0);
-        // Максимум — вычисляемый ([npcs.md]): у чистого листа это 100, не ноль;
+        // Максимум — вычисляемый ([npcs.md]): у чистого листа это максимум листа, не ноль;
         // ноль остаётся только у hp.
-        CHECK(pool.hp(reborn) == 0 && pool.max_hp(reborn) == 100);
+        CHECK(pool.hp(reborn) == 0 &&
+              pool.max_hp(reborn) == static_cast<std::int16_t>(max_hp(RpgStats{})));
         CHECK(pool.cx(reborn) == 0 && pool.cy(reborn) == 0 && pool.cz(reborn) == 0);
         CHECK(pool.height_mm(reborn) == 0);
         CHECK(pool.inventory(reborn).empty());
@@ -489,7 +490,7 @@ static void test_npcpool_all() {
         // ни очков, ни атрибутов покойного.
         CHECK(pool.level(reborn) == 1);
         CHECK(pool.rpg(reborn).xp == 0u && pool.rpg(reborn).psi == 100u);
-        CHECK(pool.rpg(reborn).attrPoints == 0u && pool.rpg(reborn).attr[2] == 0u);
+        CHECK(pool.rpg(reborn).attrPoints == 0u && pool.rpg(reborn).attr[2] == kAttrBase);
         CHECK(pool.name(reborn)[0] == '\0');
         CHECK(pool.surname(reborn)[0] == '\0');
         CHECK(pool.relations(reborn)[0].target == kInvalidNpc);

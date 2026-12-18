@@ -406,7 +406,7 @@ void survives_the_body_swap() {
 
     const NpcId id = pool.spawn();
     pool.hp(id) = 100;
-    pool.rpg(id) = RpgStats{};
+    pool.rpg(id) = neutral_rpg();
     pool.height_mm(id) = 1750;
     pool.cz(id) = 1;
     Entity body = embody_as_player(reg, pool, id, 0);
@@ -449,7 +449,7 @@ void the_whole_floor_lives_on_one_clock() {
     CHECK(playerId != kInvalidNpc && pool.count() == 64u);
     for (NpcId i = 0; i < pool.count(); ++i) {
         pool.hp(i) = 100;
-        pool.rpg(i) = RpgStats{};
+        pool.rpg(i) = neutral_rpg();
         if (i != playerId) embody(reg, pool, i, 0);
     }
     CHECK(embody_as_player(reg, pool, playerId, 0) != entt::null);
@@ -468,7 +468,7 @@ void the_whole_floor_lives_on_one_clock() {
         Registry r2;
         const NpcId stranger = p2.spawn();
         p2.hp(stranger) = 100;
-        p2.rpg(stranger) = RpgStats{};
+        p2.rpg(stranger) = neutral_rpg();
         CHECK(embody_as_player(r2, p2, stranger, 0) != entt::null);
         needs_step(r2, p2, 0, kRefPeriod);
         const Needs rolled = needs_roll_resident(giga::hash_u32(stranger + 1u));

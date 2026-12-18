@@ -221,7 +221,7 @@ void flee_quit_claims_an_exit() {
         const NpcId id = pool.spawn();
         pool.faction(id) = static_cast<std::uint16_t>(Faction::Citizens);
         pool.hp(id) = 100;
-        pool.rpg(id) = RpgStats{};
+        pool.rpg(id) = neutral_rpg();
         const Entity e = embody(reg, pool, id, 0u);
         reg.get<Transform>(e).pos = centre(21, fy, fz);
         CHECK(ai_init(reg, 0u) == 1u);
