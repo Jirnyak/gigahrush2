@@ -9,8 +9,6 @@
 
 namespace giga {
 
-inline constexpr const char* kSubMaterialName = "sub_material";
-
 // Absolute sub-voxel grid: 128 cells x 8 = 1024 per axis, a power of two, so
 // toroidal wrap is a mask.
 inline constexpr int kSubGridDim = kMacroDim * kSubDim;

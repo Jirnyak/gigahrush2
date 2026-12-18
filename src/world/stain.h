@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "core/math.h"
+#include "world/field_names.h"
 #include "world/material_props.h"
 
 namespace giga {
@@ -18,7 +19,6 @@ struct StainRGB {
     }
 };
 
-inline constexpr const char* kStainFieldName = "stain";
 inline constexpr std::size_t kStainPageBudget = 16384u;
 
 inline constexpr StainRGB stain_of(CellType mat, std::uint8_t deposit) {
