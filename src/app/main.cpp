@@ -611,7 +611,9 @@ int main(int argc, char** argv) {
     bool fxCensusLive = false;
     float cubeMs = 0.0f;
     float bodyMs = 0.0f;
-    std::uint64_t simTick = 0;
+    game::WorldPassport passport{};
+    if (cli.hasWorldSeed) passport.seed = cli.worldSeed;
+    std::uint64_t& simTick = passport.tick;
     std::uint32_t meleeHits = 0;
     std::uint32_t heardMobs = 0;
     game::PerceiveTick perceiveTick{};
@@ -724,6 +726,8 @@ int main(int argc, char** argv) {
         .chron = chron,
         .triggers = triggers,
         .macroSim = macroSim,
+        .macroParams = macroParams,
+        .passport = passport,
         .macroStats = macroStats,
         .factionRel = factionRel,
         .relTick = relTick,
@@ -760,6 +764,8 @@ int main(int argc, char** argv) {
         .currentFloor = currentFloor,
         .currentSpec = currentSpec,
         .startFloor = startFloor,
+        .hasCliSeed = cli.hasWorldSeed,
+        .cliSeed = cli.worldSeed,
         .simTick = simTick,
         .simAccum = simAccum,
         .autoStand = autoStand,

@@ -21,6 +21,7 @@
 #include "app/app_prof_stats.h"
 #include "app/crash_log.h"
 #include "app/settings_ui.h"
+#include "core/rng.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/ai.h"
@@ -106,7 +107,7 @@ SlotMetaInfo build_slot_meta(const SaveBridgeCtx& ctx,
     meta.maxHp = static_cast<int>(snap.player.maxHp);
     meta.accountRub = camera_account(ctx.reg, ctx.pool, ctx.player);
     meta.samosborCycles = ctx.samosborCycles;
-    meta.simTick = snap.simTick;
+    meta.simTick = snap.passport.tick;
     meta.timestampSec = static_cast<std::int64_t>(std::time(nullptr));
     std::snprintf(meta.reason, sizeof meta.reason, "%s",
                   (reasonTag && reasonTag[0] != '\0') ? reasonTag : "run");
@@ -292,7 +293,7 @@ bool fill_run_state(SaveBridgeCtx& ctx) {
         ctx.runState.ranged = game::PlayerRanged{};
     }
     ctx.runState.kills = ctx.kills;
-    ctx.runState.simTick = ctx.simTick;
+    ctx.runState.passport = ctx.passport;
     if (const auto* act = ctx.reg.try_get<const game::Acting>(ctx.player))
         ctx.runState.acting = *act;
     else
@@ -538,14 +539,15 @@ void clear_transient_ui_and_world(SaveBridgeCtx& ctx, LiftRideState& lift) {
 }
 
 void register_and_seed_modules(SaveBridgeCtx& ctx) {
+    std::fprintf(stderr, "[world] сид мира %u\n", ctx.passport.seed);
     ctx.streamer.init(ctx.stack, 0);
     for (int f = game::kMinFloor; f <= game::kMaxFloor; ++f) {
         const game::FloorDef* def = floor_catalog().claimed(f);
         if (!def) continue;
-        const std::uint32_t fseed =
-            1337u ^ (static_cast<std::uint32_t>(f) * 0x9e3779b9u);
-        ctx.streamer.add_module(ctx.registry, f, def->kind, fseed);
+        ctx.streamer.add_module(ctx.registry, f, def->kind,
+                                game::world_floor_seed(ctx.passport.seed, f));
     }
+    ctx.macroParams.seed = game::world_macro_seed(ctx.passport.seed);
     ctx.macroSim.set_floors_from(ctx.registry);
     game::FloorStreamer* streamerPtr = &ctx.streamer;
     game::FloorRegistry* registryPtr = &ctx.registry;
@@ -875,6 +877,18 @@ bool start_lift_ride(SaveBridgeCtx& ctx, LiftRideState& lift, int dst, int hub,
     return true;
 }
 
+namespace {
+
+std::uint32_t roll_world_seed(const SaveBridgeCtx& ctx) {
+    if (ctx.hasCliSeed) return ctx.cliSeed;
+    const std::uint64_t t = static_cast<std::uint64_t>(
+        std::chrono::system_clock::now().time_since_epoch().count());
+    return hash_u32(static_cast<std::uint32_t>(t) ^
+                    hash_u32(static_cast<std::uint32_t>(t >> 32)));
+}
+
+} // namespace
+
 void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
                       bool enterPlaying) {
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand,
@@ -923,6 +937,7 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     ctx.stack = LevelStack{};
     ctx.registry = game::FloorRegistry{};
     ctx.streamer = game::FloorStreamer{};
+    if (wipeSlot) ctx.passport.seed = roll_world_seed(ctx);
     register_and_seed_modules(ctx);
 
     ctx.currentFloor = ctx.startFloor;
@@ -1125,15 +1140,24 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.runState = in;
     mask_churn_report(ctx.prof.maskChurn, ctx.prof.maskChurnFloor);
     ctx.bus.clear();
-    ctx.simTick = ctx.runState.simTick;
+    ctx.simTick = ctx.runState.passport.tick;
     const int savedFloor = ctx.runState.player.floorNumber;
     const vec3 savedPos = ctx.runState.player.pos;
     const vec3 savedLook = ctx.runState.player.look;
     std::uint8_t scx = 0, scy = 0, scz = 0;
     game::macro_cell_of(savedPos, scx, scy, scz);
 
+    ctx.streamer.keep_only(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
+                           ctx.currentFloor);
     ctx.streamer.unload(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
                         ctx.currentFloor);
+    if (ctx.runState.passport.seed != ctx.passport.seed) {
+        ctx.passport.seed = ctx.runState.passport.seed;
+        ctx.stack = LevelStack{};
+        ctx.registry = game::FloorRegistry{};
+        ctx.streamer = game::FloorStreamer{};
+        register_and_seed_modules(ctx);
+    }
     ctx.pool.init();
     if (!ctx.runState.poolBlob.empty() &&
         ctx.pool.load_rows(ctx.runState.poolBlob.data(),
@@ -1193,7 +1217,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     {
         SlotMetaInfo loadedMeta{};
         if (slot_read_meta(ctx.floorIo.saveSlot, loadedMeta) &&
-            loadedMeta.simTick == ctx.runState.simTick) {
+            loadedMeta.simTick == ctx.runState.passport.tick) {
             ctx.samosborCycles = loadedMeta.samosborCycles;
         }
     }
