@@ -322,6 +322,7 @@ const char* floor_title_ru(game::FloorKind kind) {
         case game::FloorKind::Cantina:        return "Столовая";
         case game::FloorKind::Clinic_lab:     return "Закрытый корпус";
         case game::FloorKind::Cryo_vault:     return "Криосвод";
+        case game::FloorKind::Hub_zero:
         case game::FloorKind::Count:          break;
     }
     return "Сектор";
@@ -1225,6 +1226,7 @@ FloorRaidDossier floor_raid_dossier(game::FloorKind kind) {
                     "Противогаз ИП-4, химзащита, лом для штукатурки; не пробивать стекло баков.",
                     "Техблок с сейфом БЩУ, фармсейфом, арсеналом, шкафом ликвидации, кислотным проходом и нишей второго яруса.",
                     "Терминал Хрущнета, Лаборатория, Токарка, Верстак, Койки.", true};
+        case game::FloorKind::Hub_zero:
         case game::FloorKind::Count:
             break;
     }

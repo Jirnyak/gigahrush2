@@ -513,6 +513,7 @@ const char* floor_name_short(int floorNo) noexcept {
             case game::FloorKind::Cantina:        return "СТОЛОВАЯ";
             case game::FloorKind::Clinic_lab:     return "ЗАКРЫТЫЙ КОРПУС";
             case game::FloorKind::Cryo_vault:     return "КРИОСВОД";
+            case game::FloorKind::Hub_zero:
             case game::FloorKind::Count:          break;
         }
     }

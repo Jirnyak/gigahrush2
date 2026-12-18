@@ -48,9 +48,6 @@ static void test_catalog_floor_exists_only_by_claim() {
     }
     CHECK(unclaimed == kFloorSlots - static_cast<int>(kFloorClaimCount)); // обход действительно прошёл весь ряд
     CHECK(phantom == 0);
-    CHECK(cat.claimed(0) == nullptr);
-    CHECK(cat.claimed(10) == nullptr);
-    CHECK(cat.claimed(-30) == nullptr);
 }
 
 static void test_floorcatalog_all() {

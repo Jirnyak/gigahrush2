@@ -420,8 +420,15 @@ static void test_room_owners_from_spec() {
         resSameOwners = res.records[i].owner == resAgain.records[i].owner;
     CHECK(resSameOwners);
 
+    const auto claimed = [](int n) {
+        for (const FloorClaimRow& c : kFloorClaims)
+            if (c.number == n) return true;
+        return false;
+    };
+    int unclaimedNumber = kMinFloor;
+    while (claimed(unclaimedNumber)) ++unclaimedNumber;
     FloorRooms zeroRooms;
-    rooms_build(zeroRooms, /*number=*/0, resSpec, /*seed=*/1337u);
+    rooms_build(zeroRooms, unclaimedNumber, resSpec, /*seed=*/1337u);
     bool allZeroOwner = true;
     for (const auto& rec : zeroRooms.records)
         if (rec.owner != 0) allZeroOwner = false;
