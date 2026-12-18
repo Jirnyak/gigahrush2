@@ -25,7 +25,7 @@ layout(set = 1, binding = 0, std430) readonly buffer PointLightBuffer {
     uint uPointLightCount;
     uint uCellOverflow;   // атомарный счёт переливших клеток пишет light_grid.comp
     uint uReserved1;
-    uint uShadowRayOverride; // 0 = авто-ступени 4/2/1; иначе бюджет лучей surface_light
+    uint uShadowRayOverride; // 0 = все лампы клетки; иначе бюджет лучей surface_light
     PointLight uPointLights[];
 };
 

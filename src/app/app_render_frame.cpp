@@ -595,8 +595,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             if (kPresenceDbg && (st.presenceDbgFrame++ % 120u) == 0u)
                 giga::presence_report();
         }
-        if (!ctx.shotPath)
-            ctx.lightGrid.set_adaptive_shadow_budget(ctx.renderer.gpu_frame_ms());
         ctx.lightGrid.update_and_dispatch(cmd);
         if (ctx.prof.carveT.carved) ctx.prof.carveT.lgridMs = carve_ms_since(ctLg);
     }

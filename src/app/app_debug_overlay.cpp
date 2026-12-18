@@ -175,20 +175,19 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
         const std::uint32_t ovPeak = ctx.lightGrid->cell_overflow_peak();
         const std::uint32_t drop = ctx.lightGrid->overflow_dropped();
         const std::uint32_t bPeak = ctx.lightGrid->dyn_bucket_peak_occupancy();
-        const std::uint32_t shBud = ctx.lightGrid->adaptive_shadow_budget();
         const bool warn = ov > 0u || drop > 0u || bPeak >= gpu::kDynBucketSlots;
         if (warn)
             ImGui::TextColored(
                 drop > 0u ? crt::kDanger : crt::kAmber,
-                "light-grid: %u (%u+%u dyn) | ov %u (peak %u, %u f) | drop %u | bkt %u/%u | sh %u | skip %u",
+                "light-grid: %u (%u+%u dyn) | ov %u (peak %u, %u f) | drop %u | bkt %u/%u | skip %u",
                 totalL, statL, dynL, ov, ovPeak, ctx.lightGrid->overflow_frames(),
-                drop, bPeak, gpu::kDynBucketSlots, shBud,
+                drop, bPeak, gpu::kDynBucketSlots,
                 ctx.lightGrid->dispatches_skipped());
         else
             ImGui::Text(
-                "light-grid: %u (%u+%u dyn) | ov %u (peak %u, %u f) | drop %u | bkt %u/%u | sh %u | skip %u",
+                "light-grid: %u (%u+%u dyn) | ov %u (peak %u, %u f) | drop %u | bkt %u/%u | skip %u",
                 totalL, statL, dynL, ov, ovPeak, ctx.lightGrid->overflow_frames(),
-                drop, bPeak, gpu::kDynBucketSlots, shBud,
+                drop, bPeak, gpu::kDynBucketSlots,
                 ctx.lightGrid->dispatches_skipped());
     } else {
         ImGui::TextUnformatted("light-grid: - (not wired)");

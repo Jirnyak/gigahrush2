@@ -154,9 +154,6 @@ public:
     // Кадры, когда dispatch light_grid.comp пропущен по битовой маске живости:
     // счётчик полезен для [gpu-shot] — лишний dispatch виден как отставание skips
     uint32_t dispatches_skipped() const noexcept { return dispatchesSkipped_; }
-    void set_adaptive_shadow_budget(float gpuMs) noexcept;
-    void reset_adaptive_shadow_budget() noexcept;
-    uint32_t adaptive_shadow_budget() const noexcept { return adaptiveShadowBudget_; }
 
 private:
     bool create_buffers() noexcept;
@@ -205,11 +202,6 @@ private:
     uint32_t overflowFrames_ = 0;
     uint32_t dispatchesSkipped_ = 0;
     uint32_t dynBucketPeak_ = 0;
-    uint32_t adaptiveShadowBudget_ = 0;
-    float shadowPidIntegral_ = 0.0f;
-    float shadowPidPrevErr_ = 0.0f;
-    uint32_t shadowStepHold_ = 0;
-    uint32_t shadowTier_ = 0;
     uint32_t bakedGen_ = 0;
     bool bakedUploadPending_ = false;
     bool staticTableDirty_ = true;

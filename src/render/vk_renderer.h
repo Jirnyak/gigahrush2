@@ -139,7 +139,6 @@ struct VulkanRenderer {
     bool end_frame(SDL_Window* window);
 
     VkCommandBuffer current_cmd() const { return cmd[currentFrame]; }
-    float gpu_frame_ms() const { return timer.supported() ? timer.frame_ms() : 0.0f; }
 
     // Копию пишет следующий end_frame до present: после vkQueuePresentKHR образ свопчейна не наш
     void request_capture(VkBuffer dst, VkExtent2D extent) {
