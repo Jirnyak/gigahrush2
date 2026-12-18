@@ -6,6 +6,8 @@
 
 #include "core/wrap.h"
 #include "game/noise.h"
+#include "world/destruct.h"
+#include "world/world.h"
 
 namespace giga::game {
 
@@ -671,8 +673,8 @@ std::uint16_t network_find_switch_near(const NetworkField& field,
     return bestId;
 }
 
-std::size_t network_take_breaches(NetworkField& field, NetworkBreach* out,
-                                  std::size_t cap) {
+static std::size_t network_take_breaches(NetworkField& field, NetworkBreach* out,
+                                         std::size_t cap) {
     if (out == nullptr || cap == 0u || field.breachCount == 0u) return 0u;
     const std::size_t count =
         std::min<std::size_t>(field.breachCount, kMaxNetworkBreaches);
@@ -684,6 +686,32 @@ std::size_t network_take_breaches(NetworkField& field, NetworkBreach* out,
                      rem * sizeof(NetworkBreach));
     field.breachCount = static_cast<std::uint16_t>(rem);
     return take;
+}
+
+int network_leak_step(NetworkField& field, World& world,
+                      std::vector<std::uint32_t>& wetCells) {
+    if (!field.built()) return 0;
+    NetworkBreach breaches[kLeakBreachesPerTick]{};
+    const std::size_t n =
+        network_take_breaches(field, breaches, kLeakBreachesPerTick);
+    int budget = kLeakAtomsPerTick;
+    for (std::size_t i = 0; i < n && budget > 0; ++i) {
+        const NetworkBreach& b = breaches[i];
+        if (b.breachMode != static_cast<std::uint8_t>(NetworkBreachMode::Leak) ||
+            b.material == kCellAir || b.material >= kMatCount || b.atomsPerSec == 0u)
+            continue;
+        int cx = 0;
+        int cy = 0;
+        int cz = 0;
+        network_cell_coords(b.ci, cx, cy, cz);
+        const vec3 centre{(static_cast<float>(cx) + 0.5f) * kCellSize,
+                          (static_cast<float>(cy) + 0.5f) * kCellSize,
+                          (static_cast<float>(cz) + 0.5f) * kCellSize};
+        const int want = std::min(static_cast<int>(b.atomsPerSec), budget);
+        const int poured = pour_matter(world, centre, b.material, want, wetCells);
+        if (poured > 0) budget -= poured;
+    }
+    return kLeakAtomsPerTick - budget;
 }
 
 std::size_t network_take_outages(NetworkField& field, NetworkOutage* out,

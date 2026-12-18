@@ -669,13 +669,12 @@ void network_system_end_to_end() {
         network_take_outages(*s.network_mut(), outages, 8u);
     CHECK(outageGot >= 1u);
 
-    NetworkBreach breaches[8]{};
-    const std::size_t cutBreachGot =
-        network_take_breaches(*s.network_mut(), breaches, 8u);
-    CHECK(cutBreachGot == 1u);
-    CHECK(breaches[0].ci == cutCi);
-    CHECK(breaches[0].breachMode ==
+    std::vector<std::uint32_t> pourDirty;
+    CHECK(s.network()->breachCount == 1u);
+    CHECK(s.network()->breaches[0].ci == cutCi);
+    CHECK(s.network()->breaches[0].breachMode ==
           static_cast<std::uint8_t>(NetworkBreachMode::Cut));
+    (void)network_leak_step(*s.network_mut(), w, pourDirty);
 
     const std::uint32_t pipeCi =
         static_cast<std::uint32_t>(macro_index(21, 20, 5));
@@ -685,27 +684,16 @@ void network_system_end_to_end() {
     const std::uint64_t ep4 = s.network()->epoch;
     CHECK(ep4 > ep3);
     CHECK(!network_cell_powered(*s.network(), NetworkDomain::Water, 22, 20, 5, tick0));
-    const std::size_t waterBreachGot =
-        network_take_breaches(*s.network_mut(), breaches, 8u);
-    CHECK(waterBreachGot == 1u);
-    CHECK(breaches[0].ci == pipeCi);
-    CHECK(breaches[0].domain == static_cast<std::uint8_t>(NetworkDomain::Water));
-    CHECK(breaches[0].breachMode ==
+    const NetworkBreach& leak = s.network()->breaches[0];
+    CHECK(s.network()->breachCount == 1u);
+    CHECK(leak.ci == pipeCi);
+    CHECK(leak.domain == static_cast<std::uint8_t>(NetworkDomain::Water));
+    CHECK(leak.breachMode ==
           static_cast<std::uint8_t>(NetworkBreachMode::Leak));
-    CHECK(breaches[0].material == material_row("water"));
-    CHECK(breaches[0].atomsPerSec > 0u);
+    CHECK(leak.material == material_row("water"));
+    CHECK(leak.atomsPerSec > 0u);
 
-    int bx = 0;
-    int by = 0;
-    int bz = 0;
-    network_cell_coords(breaches[0].ci, bx, by, bz);
-    const vec3 leakPos{(static_cast<float>(bx) + 0.5f) * kCellSize,
-                       (static_cast<float>(by) + 0.5f) * kCellSize,
-                       (static_cast<float>(bz) + 0.5f) * kCellSize};
-    std::vector<std::uint32_t> pourDirty;
-    const int poured = pour_matter(w, leakPos, breaches[0].material,
-                                   static_cast<int>(breaches[0].atomsPerSec),
-                                   pourDirty);
+    const int poured = network_leak_step(*s.network_mut(), w, pourDirty);
     CHECK(poured > 0);
     CHECK(!pourDirty.empty());
     CHECK((medium_level_at(w, pipeCi) & 0xFFFFu) > waterBefore);

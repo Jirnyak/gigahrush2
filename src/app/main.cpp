@@ -1570,34 +1570,8 @@ int main(int argc, char** argv) {
                     }
                     prof_add(kProfBigDebt, profBigDebtT0);
                 }
-                if (game::NetworkField* nf = nav.network_mut();
-                    nf != nullptr && nf->built()) {
-                    game::NetworkBreach breaches[16]{};
-                    const std::size_t nBreaches =
-                        game::network_take_breaches(*nf, breaches, 16u);
-                    int atomBudget = 128;
-                    for (std::size_t bi = 0; bi < nBreaches && atomBudget > 0; ++bi) {
-                        const game::NetworkBreach& b = breaches[bi];
-                        if (b.breachMode !=
-                                static_cast<std::uint8_t>(game::NetworkBreachMode::Leak) ||
-                            b.material == kCellAir || b.material >= kMatCount ||
-                            b.atomsPerSec == 0u)
-                            continue;
-                        int bx = 0;
-                        int by = 0;
-                        int bz = 0;
-                        game::network_cell_coords(b.ci, bx, by, bz);
-                        const vec3 cellCenter{
-                            (static_cast<float>(bx) + 0.5f) * kCellSize,
-                            (static_cast<float>(by) + 0.5f) * kCellSize,
-                            (static_cast<float>(bz) + 0.5f) * kCellSize};
-                        const int want =
-                            std::min(static_cast<int>(b.atomsPerSec), atomBudget);
-                        const int poured = giga::pour_matter(
-                            activeWorld, cellCenter, b.material, want, excretedCells);
-                        if (poured > 0) atomBudget -= poured;
-                    }
-                }
+                if (game::NetworkField* nf = nav.network_mut(); nf != nullptr)
+                    (void)game::network_leak_step(*nf, activeWorld, excretedCells);
                 if (showConsole || shell.window != UiWindow::None) {
                     if (reg.valid(player))
                         if (auto* c = reg.try_get<Controller>(player))

@@ -205,8 +205,11 @@ std::uint16_t network_find_switch_near(const NetworkField& field,
                                        const vec3& pos, float maxDistM,
                                        NetworkDomain domain = NetworkDomain::Power);
 
-std::size_t network_take_breaches(NetworkField& field, NetworkBreach* out,
-                                  std::size_t cap);
+inline constexpr std::size_t kLeakBreachesPerTick = 16u;
+inline constexpr int kLeakAtomsPerTick = 128;
+
+int network_leak_step(NetworkField& field, World& world,
+                      std::vector<std::uint32_t>& wetCells);
 
 std::size_t network_take_outages(NetworkField& field, NetworkOutage* out,
                                  std::size_t cap);
