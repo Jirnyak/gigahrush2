@@ -45,7 +45,6 @@ class ParticleBridgeState;
 
 struct RenderStyleParams {
     float scanlineAmp = 1.0f;
-    float grainAmp = 1.0f;
     float aberrationAmp = 1.0f;
     float vignetteAmp = 1.0f;
     float gammaLift = 1.0f;

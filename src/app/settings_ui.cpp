@@ -31,8 +31,6 @@ constexpr float kBtnW = 240.0f;
 constexpr float kSensMin = 0.0004f;
 constexpr float kSensMax = 0.0100f;
 constexpr float kSensDef = 0.0025f;
-constexpr float kGrainMax = 0.040f;
-constexpr float kGrainDef = 0.014f;
 constexpr float kAberrationMax = 0.010f;
 constexpr float kGammaMin = -0.30f;
 constexpr float kGammaMax = 0.40f;
@@ -553,9 +551,6 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
         }
         if (g_runtimeCfg.crtVignetteEnabled)
             hover_tip("Мягко затемняет углы кадра, собирая взгляд на центре коридора.");
-        if (slider_pct("Зерно плёнки", &g_runtimeCfg.crtGrain, kGrainMax, kGrainDef))
-            req.uiChanged = true;
-        hover_tip("Мелкая рябь убирает ступеньки цвета в темноте и тумане.");
         if (slider_pct("Хроматическая аберрация", &g_runtimeCfg.crtAberration,
                        kAberrationMax, crt::CrtConfigLimits::kChromaticAberrationDef))
             req.uiChanged = true;
@@ -612,7 +607,6 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
         g_runtimeCfg.crtScanlines = true;
         g_runtimeCfg.crtScanline = crt::CrtConfigLimits::kScanlineDef;
         g_runtimeCfg.crtCurvature = crt::CrtConfigLimits::kCurvatureDef;
-        g_runtimeCfg.crtGrain = kGrainDef;
         g_runtimeCfg.crtAberration = crt::CrtConfigLimits::kChromaticAberrationDef;
         g_runtimeCfg.crtVignetteEnabled = true;
         g_runtimeCfg.crtVignette = crt::CrtConfigLimits::kVignetteDef;
@@ -786,7 +780,6 @@ void reset_gfx_defaults(SettingsCtx& c, SettingsRequest& req) {
     g_runtimeCfg.crtScanlines = true;
     g_runtimeCfg.crtScanline = crt::CrtConfigLimits::kScanlineDef;
     g_runtimeCfg.crtCurvature = crt::CrtConfigLimits::kCurvatureDef;
-    g_runtimeCfg.crtGrain = kGrainDef;
     g_runtimeCfg.crtAberration =
         crt::CrtConfigLimits::kChromaticAberrationDef;
     g_runtimeCfg.crtVignetteEnabled = true;
@@ -903,9 +896,6 @@ bool ui_cfg_load(const char* uiCfgPath, UiConfig& out, bool applyHud) {
         } else if (match_key(p, "crt_scanlines_on", rest) && parse_bool_flag(rest, bv)) {
             out.crtScanlines = bv;
             out.hasExtended = true;
-        } else if (match_key(p, "crt_grain", rest) && parse_float_finite(rest, fv)) {
-            out.crtGrain = std::clamp(fv, 0.0f, kGrainMax);
-            out.hasExtended = true;
         } else if (match_key(p, "crt_aberration", rest) && parse_float_finite(rest, fv)) {
             out.crtAberration = std::clamp(fv, 0.0f, kAberrationMax);
             out.hasExtended = true;
@@ -967,7 +957,6 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
         merged.gammaLift = g_runtimeCfg.gammaLift;
         merged.safeNoFlicker = g_runtimeCfg.safeNoFlicker;
         merged.crtScanlines = g_runtimeCfg.crtScanlines;
-        merged.crtGrain = g_runtimeCfg.crtGrain;
         merged.crtAberration = g_runtimeCfg.crtAberration;
         merged.crtVignetteEnabled = g_runtimeCfg.crtVignetteEnabled;
         merged.colorblindMode = g_runtimeCfg.colorblindMode;
@@ -1031,7 +1020,7 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
               (std::fprintf(
                    f,
                    "mouse_sens %.5f\ninvert_y %d\nui_scale %.2f\ngamma_lift %.3f\n"
-                   "safe_no_flicker %d\ncrt_scanlines_on %d\ncrt_grain %.4f\n"
+                   "safe_no_flicker %d\ncrt_scanlines_on %d\n"
                    "crt_aberration %.5f\ncrt_vignette_on %d\ncolorblind_mode %d\n"
                    "fps_cap %d\npause_on_focus_lost %d\ngamepad_deadzone %.3f\n"
                    "gamepad_sens %.3f\nwatch_mode %d\ndeath_mode %d\n",
@@ -1041,7 +1030,6 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
                    static_cast<double>(std::clamp(merged.gammaLift, kGammaMin, kGammaMax)),
                    merged.safeNoFlicker ? 1 : 0,
                    merged.crtScanlines ? 1 : 0,
-                   static_cast<double>(std::clamp(merged.crtGrain, 0.0f, kGrainMax)),
                    static_cast<double>(std::clamp(merged.crtAberration, 0.0f, kAberrationMax)),
                    merged.crtVignetteEnabled ? 1 : 0,
                    std::clamp(merged.colorblindMode, 0, 3),

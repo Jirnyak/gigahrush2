@@ -102,12 +102,10 @@ struct VulkanRenderer {
     float vignettePower = crt::CrtConfigLimits::kVignetteDef;
     float phosphorWash = crt::CrtConfigLimits::kPhosphorWashDef;
     float scanlineAmp = 1.0f;
-    float grainAmp = 1.0f;
     float aberrationAmp = 1.0f;
     float vignetteAmp = 1.0f;
     float gammaLift = 1.0f;
     float psi01 = 1.0f;
-    float impactPulse = 0.0f;
     bool safeNoFlicker = false;
     bool shotCleanMode = false;
 

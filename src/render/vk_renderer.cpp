@@ -849,9 +849,6 @@ void VulkanRenderer::begin_post_pass() {
     const float effScanAmp = shotCleanMode ? 0.0f : std::clamp(scanlineAmp, 0.0f, 2.0f);
     const float effAberAmp = shotCleanMode ? 0.0f : std::clamp(aberrationAmp, 0.0f, 2.0f);
     const float effVigAmp = std::clamp(vignetteAmp, 0.0f, 2.0f);
-    const float effGrainAmp = (shotCleanMode || safeNoFlicker)
-                                  ? 0.0f
-                                  : std::clamp(grainAmp, 0.0f, 2.0f);
     const float effGamma = std::clamp(gammaLift, 0.70f, 1.45f);
     const std::uint32_t styleFlags =
         (safeNoFlicker ? 1u : 0u) | (shotCleanMode ? 2u : 0u);
@@ -869,16 +866,14 @@ void VulkanRenderer::begin_post_pass() {
     push.resolution[1] = vp.height;
     push.resolution[2] = vp.width > 0.0f ? 1.0f / vp.width : 0.0f;
     push.resolution[3] = vp.height > 0.0f ? 1.0f / vp.height : 0.0f;
-    push.style0[0] = effGrainAmp;
+    push.style0[0] = 0.0f;
     push.style0[1] = effGamma;
     push.style0[2] = std::clamp(psi01, 0.0f, 1.0f);
     push.style0[3] = static_cast<float>(styleFlags);
     push.style1[0] = (crtActive && effScanAmp > 0.01f) ? 1.0f : 0.0f;
     push.style1[1] = effAberAmp;
     push.style1[2] = 0.0f;
-    push.style1[3] = (shotCleanMode || safeNoFlicker)
-                         ? 0.0f
-                         : std::clamp(impactPulse, 0.0f, 1.0f);
+    push.style1[3] = 0.0f;
     vkCmdPushConstants(c, postLayout_, VK_SHADER_STAGE_FRAGMENT_BIT, 0,
                        sizeof(PostPush), &push);
     vkCmdDraw(c, 3, 1, 0, 0);

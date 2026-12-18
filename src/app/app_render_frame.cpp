@@ -94,7 +94,6 @@ struct CombatPulseState {
     float recoilKickVel = 0.0f;
     float recoilRoll = 0.0f;
     float recoilRollVel = 0.0f;
-    float impactPulse = 0.0f;
     std::uint32_t recoilSignFlip = 0u;
     ShotEmitStamp muzzleRing[16]{};
     std::uint32_t muzzleCursor = 0u;
@@ -324,8 +323,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                                    26.0f, dt);
             step_critically_damped(g_combatPulse.recoilRoll, g_combatPulse.recoilRollVel,
                                    22.0f, dt);
-            g_combatPulse.impactPulse *= std::exp(-dt * 14.0f);
-            if (g_combatPulse.impactPulse < 1e-4f) g_combatPulse.impactPulse = 0.0f;
             if (const auto* act = ctx.reg.try_get<const game::Acting>(ctx.player)) {
                 for (int h = 0; h < 2; ++h) {
                     const game::ActSlot hs =
@@ -346,8 +343,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                         g_combatPulse.recoilRollVel =
                             std::clamp(g_combatPulse.recoilRollVel + side * 0.28f * imp * jitter,
                                        -0.55f, 0.55f);
-                        g_combatPulse.impactPulse =
-                            std::min(1.0f, g_combatPulse.impactPulse + 0.52f * safeScale);
                         const float flashDur = safeMode ? 0.045f : 0.060f;
                         if (g_combatPulse.muzzleFlashSec < flashDur) {
                             g_combatPulse.muzzleFlashSec = flashDur;
@@ -374,8 +369,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                         g_combatPulse.recoilRollVel =
                             std::clamp(g_combatPulse.recoilRollVel + side * 0.26f * heft,
                                        -0.48f, 0.48f);
-                        g_combatPulse.impactPulse =
-                            std::min(1.0f, g_combatPulse.impactPulse + 0.34f * heft);
                     } else if (game::act_busy(w, ctx.simTick) &&
                                w.action == game::kActHurl &&
                                w.startTick != g_combatPulse.lastHurlStart[h] &&
@@ -388,8 +381,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                         g_combatPulse.recoilRollVel =
                             std::clamp(g_combatPulse.recoilRollVel + side * 0.40f * safeScale,
                                        -0.55f, 0.55f);
-                        g_combatPulse.impactPulse =
-                            std::min(1.0f, g_combatPulse.impactPulse + 0.24f * safeScale);
                     } else if (w.action == game::kActReload && w.applied != 0u &&
                                w.startTick != g_combatPulse.lastReloadDoneStart[h]) {
                         g_combatPulse.lastReloadDoneStart[h] = w.startTick;
@@ -435,8 +426,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                 g_combatPulse.recoilRollVel =
                     std::clamp(g_combatPulse.recoilRollVel + brSign * 0.85f * breach * safeScale,
                                -0.65f, 0.65f);
-                g_combatPulse.impactPulse =
-                    std::min(1.0f, g_combatPulse.impactPulse + 0.72f * breach * safeScale);
                 if (breach >= 0.45f) {
                     g_combatPulse.muzzleFlashSec =
                         std::max(g_combatPulse.muzzleFlashSec, 0.085f);
@@ -458,8 +447,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                 g_combatPulse.recoilRollVel =
                     std::clamp(g_combatPulse.recoilRollVel + side * 0.48f * safeScale,
                                -0.65f, 0.65f);
-                g_combatPulse.impactPulse =
-                    std::min(1.0f, g_combatPulse.impactPulse + 0.45f * safeScale);
             }
             g_combatPulse.recoilKick = std::clamp(g_combatPulse.recoilKick, -0.04f, 0.075f);
             g_combatPulse.recoilRoll = std::clamp(g_combatPulse.recoilRoll, -0.045f, 0.045f);
@@ -587,7 +574,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             g_combatPulse.recoilKickVel = 0.0f;
             g_combatPulse.recoilRoll = 0.0f;
             g_combatPulse.recoilRollVel = 0.0f;
-            g_combatPulse.impactPulse = 0.0f;
         }
         {
             static const bool kPresenceDbg =
@@ -841,7 +827,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     const bool isShot = (ctx.shotPath != nullptr && *ctx.shotPath != '\0');
     const giga::UiConfig& uic = giga::ui_runtime_config();
     const float uiScanline = uic.crtScanlines ? 1.0f : 0.0f;
-    const float uiGrain = std::clamp(uic.crtGrain / 0.014f, 0.0f, 3.0f);
     const float uiAberration = std::clamp(
         uic.crtAberration / giga::crt::CrtConfigLimits::kChromaticAberrationDef,
         0.0f, 4.0f);
@@ -850,10 +835,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     const bool noFlicker = ctx.style.safeNoFlicker || uic.safeNoFlicker;
     ctx.renderer.shotCleanMode = isShot;
     ctx.renderer.psi01 = psi01;
-    ctx.renderer.impactPulse =
-        (isShot || noFlicker) ? 0.0f : g_combatPulse.impactPulse;
     ctx.renderer.scanlineAmp = isShot ? 0.0f : (ctx.style.scanlineAmp * uiScanline);
-    ctx.renderer.grainAmp = ctx.style.grainAmp * uiGrain;
     ctx.renderer.aberrationAmp = ctx.style.aberrationAmp * uiAberration;
     ctx.renderer.vignetteAmp = ctx.style.vignetteAmp * uiVignette;
     ctx.renderer.gammaLift = std::clamp(ctx.style.gammaLift * uiGamma, 0.70f, 1.45f);

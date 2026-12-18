@@ -50,7 +50,6 @@ struct UiConfig {
     float gammaLift = 0.0f;
     bool safeNoFlicker = false;
     bool crtScanlines = true;
-    float crtGrain = 0.014f;
     float crtAberration = crt::CrtConfigLimits::kChromaticAberrationDef;
     bool crtVignetteEnabled = true;
     int colorblindMode = 0;
