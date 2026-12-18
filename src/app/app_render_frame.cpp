@@ -463,8 +463,14 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             }
             g_combatPulse.recoilKick = std::clamp(g_combatPulse.recoilKick, -0.04f, 0.075f);
             g_combatPulse.recoilRoll = std::clamp(g_combatPulse.recoilRoll, -0.045f, 0.045f);
+            static vec3 sLastPlayerMuzzlePos{0.0f, 0.0f, 0.0f};
+            static bool sHasPlayerMuzzlePos = false;
             if (ctx.verletPass.ready() && ctx.activeLayer != kInvalidLayer) {
-                game::ParticleBurstQueue muzzleBursts;
+                gpu::GpuParticle muzzleFx[64];
+                std::uint32_t muzzleCount = 0u;
+                auto push_fx = [&](const gpu::GpuParticle& p) {
+                    if (muzzleCount < 64u) muzzleFx[muzzleCount++] = p;
+                };
                 auto shootView = ctx.reg.view<const game::Acting, const Transform>(
                     entt::exclude<game::Dead, game::Corpse>);
                 for (auto se : shootView) {
@@ -482,7 +488,12 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                         const vec3 fwd = (lk != nullptr && dot(lk->dir, lk->dir) > 1e-6f)
                                              ? normalize(lk->dir)
                                              : vec3{1.0f, 0.0f, 0.0f};
-                        vec3 mPos = wrap_pos(tr.pos + fwd * 0.70f, kWorldExtent);
+                        const vec3 upRef = std::fabs(dot(fwd, ctx.worldUp)) > 0.96f
+                                               ? vec3{1.0f, 0.0f, 0.0f}
+                                               : ctx.worldUp;
+                        const vec3 right = normalize(cross(fwd, upRef));
+                        const vec3 up = normalize(cross(right, fwd));
+                        vec3 mPos = wrap_pos(tr.pos + fwd * 0.72f, kWorldExtent);
                         if (const BodyParts* bp = ctx.reg.try_get<const BodyParts>(se);
                             bp != nullptr && bp->count > 0u) {
                             for (std::uint8_t i = bp->count; i > 0u; --i) {
@@ -490,35 +501,86 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                                 if (part.matId == 0u) continue;
                                 mPos = wrap_pos(
                                     part.pos +
-                                        quat_rotate(part.q, vec3{part.half.x + 0.08f, 0.0f, 0.0f}),
+                                        quat_rotate(part.q, vec3{part.half.x + 0.05f, 0.0f, 0.01f}),
                                     kWorldExtent);
                                 break;
                             }
                         }
-                        const std::uint32_t mSeed =
-                            static_cast<std::uint32_t>(w.startTick) ^
-                            static_cast<std::uint32_t>(entt::to_integral(se));
-                        muzzleBursts.push(mPos, fwd * 0.55f + ctx.worldUp * 0.25f,
-                                          game::particle_row("dust"), 4u,
-                                          material_row("smoke"), mSeed);
-                        if (!safeMode)
-                            muzzleBursts.push(mPos, fwd * 1.15f, game::particle_row("spark"),
-                                              3u, 0u, mSeed ^ 0x9E3779B9u);
+                        if (se == ctx.player) {
+                            sLastPlayerMuzzlePos = mPos;
+                            sHasPlayerMuzzlePos = true;
+                        }
+                        std::uint32_t rng =
+                            (static_cast<std::uint32_t>(w.startTick) ^
+                             static_cast<std::uint32_t>(entt::to_integral(se))) *
+                                0x9E3779B9u +
+                            1u;
+                        auto next_signed = [&rng]() -> float {
+                            rng ^= rng << 13;
+                            rng ^= rng >> 17;
+                            rng ^= rng << 5;
+                            return static_cast<float>(static_cast<std::int32_t>(rng) >> 8) *
+                                   (1.0f / 8388608.0f);
+                        };
+                        for (int k = 0; k < 2; ++k) {
+                            gpu::GpuParticle wisp{};
+                            const float life = 0.20f + 0.06f * (next_signed() * 0.5f + 0.5f);
+                            const vec3 wp =
+                                wrap_pos(mPos + fwd * (0.045f + 0.035f * static_cast<float>(k)) +
+                                             right * (next_signed() * 0.014f) +
+                                             up * (next_signed() * 0.010f),
+                                         kWorldExtent);
+                            const vec3 wv = fwd * (2.8f + 0.9f * static_cast<float>(k)) +
+                                            up * (0.42f + 0.18f * (next_signed() * 0.5f + 0.5f)) +
+                                            right * (next_signed() * 0.32f);
+                            wisp.posLife = vec4{wp.x, wp.y, wp.z, life};
+                            wisp.velTotal = vec4{wv.x, wv.y, wv.z, 1.55f};
+                            wisp.colorSize =
+                                vec4{0.58f, 0.56f, 0.52f, 0.026f + 0.006f * static_cast<float>(k)};
+                            wisp.phys = vec4{-0.12f, 0.86f, 0.0f, 0.0f};
+                            push_fx(wisp);
+                        }
+                        if (!safeMode) {
+                            gpu::GpuParticle core{};
+                            const vec3 cp = wrap_pos(mPos + fwd * 0.03f, kWorldExtent);
+                            const vec3 cv = fwd * 1.15f;
+                            core.posLife = vec4{cp.x, cp.y, cp.z, 0.030f};
+                            core.velTotal = vec4{cv.x, cv.y, cv.z, 0.046f};
+                            core.colorSize = vec4{1.0f, 0.78f, 0.36f, 0.048f};
+                            core.phys = vec4{0.0f, 0.90f, 0.0f, 225.0f};
+                            push_fx(core);
+                            for (int k = 0; k < 2; ++k) {
+                                gpu::GpuParticle jet{};
+                                const vec3 jp = wrap_pos(mPos + fwd * 0.055f, kWorldExtent);
+                                const vec3 jv = fwd * (4.4f + 1.1f * static_cast<float>(k)) +
+                                                right * (next_signed() * 0.55f) +
+                                                up * (next_signed() * 0.45f);
+                                jet.posLife =
+                                    vec4{jp.x, jp.y, jp.z, 0.038f + 0.008f * static_cast<float>(k)};
+                                jet.velTotal = vec4{jv.x, jv.y, jv.z, 0.068f};
+                                jet.colorSize = vec4{1.0f, 0.68f, 0.24f, 0.015f};
+                                jet.phys = vec4{0.15f, 0.92f, 0.0f, 235.0f};
+                                push_fx(jet);
+                            }
+                        }
                     }
                 }
-                if (muzzleBursts.count > 0u)
-                    ctx.particleBridge.drain_particle_bursts(ctx.verletPass, muzzleBursts);
+                if (muzzleCount > 0u) ctx.verletPass.spawn_particles(muzzleFx, muzzleCount);
             }
             if (g_combatPulse.muzzleFlashSec > 0.0f &&
                 g_combatPulse.muzzleFlashDur > 0.0f) {
                 const float f = std::clamp(
                     g_combatPulse.muzzleFlashSec / g_combatPulse.muzzleFlashDur,
                     0.0f, 1.0f);
-                const vec3 muzzlePos = wrap_pos(
-                    ctx.camMat.eye + ctx.camMat.forward * 0.65f, kWorldExtent);
+                const vec3 muzzlePos =
+                    sHasPlayerMuzzlePos
+                        ? sLastPlayerMuzzlePos
+                        : wrap_pos(ctx.camMat.eye + ctx.camMat.forward * 0.75f, kWorldExtent);
                 ctx.lightGrid.add_light(muzzlePos, g_combatPulse.muzzleRadiusM,
                                         g_combatPulse.muzzleColor,
                                         g_combatPulse.muzzlePower * f * f);
+            } else {
+                sHasPlayerMuzzlePos = false;
             }
         } else {
             g_combatPulse.recoilKick = 0.0f;

@@ -166,13 +166,13 @@ Entity lab_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
 void lab_place_foyers(const FloorPlaceCtx& ctx, LabLightState& st,
                       std::uint32_t& placed) {
     const LightId beacons[2] = {light_row("lift_beacon_red"),
-                                light_row("lift_beacon_cyan")};
+                                light_row("drl_fluorescent")};
     const LightId companions[4] = {light_row("drl_fluorescent"),
-                                   light_row("quartz_uv_lamp"),
+                                   light_row("bunker_cage_lamp"),
                                    light_row("sodium_depot_lamp"),
-                                   light_row("bunker_cage_lamp")};
+                                   light_row("duty_lantern")};
     const LightId lTerm = light_row("terminal");
-    const LightId lEmerg = light_row("emergency_red_plafon");
+    const LightId lDuty = light_row("duty_lantern");
     const InteractId iTerm = interact_row("terminal");
     const InteractId iBench = interact_row("bench");
 
@@ -245,14 +245,15 @@ void lab_place_foyers(const FloorPlaceCtx& ctx, LabLightState& st,
             entt::null)
             ++placed;
         if (lab_place_light(ctx, st, hx + 2, hy + 4, 6, kFaceNegZ,
-                            PropId::BareBulb, lEmerg, 0.18f) != entt::null)
+                            PropId::BareBulb, lDuty, 0.18f) != entt::null)
             ++placed;
     }
 }
 
 void lab_place_cameras(const FloorPlaceCtx& ctx, LabLightState& st,
                        std::uint32_t& placed) {
-    const LightId lUv = light_row("quartz_uv_lamp");
+    const LightId lDrlCam = light_row("drl_fluorescent");
+    const LightId lDutyCam = light_row("duty_lantern");
     const LightId lRed = light_row("emergency_red_plafon");
     const InteractId iToilet = interact_row("toilet_pan");
 
@@ -306,7 +307,7 @@ void lab_place_cameras(const FloorPlaceCtx& ctx, LabLightState& st,
                 ++placed;
         } else {
             if (lab_place_light(ctx, st, c.cx, c.cy, 9, kFaceNegZ,
-                                PropId::BareBulb, lUv, 0.35f) != entt::null)
+                                PropId::BareBulb, lDrlCam, 0.35f) != entt::null)
                 ++placed;
             if (lab_place_stand(ctx, st, c.cx - 3, c.cy + 4, 2, 1u,
                                 PropId::ReagentSack) != entt::null)
@@ -331,7 +332,7 @@ void lab_place_cameras(const FloorPlaceCtx& ctx, LabLightState& st,
                     entt::null)
                     ++placed;
                 if (lab_place_light(ctx, st, c.cx + 1, c.cy - 4, 9, kFaceNegZ,
-                                    PropId::BareBulb, lRed, 0.30f) !=
+                                    PropId::BareBulb, lDutyCam, 0.30f) !=
                     entt::null)
                     ++placed;
                 if (lab_place_wall_prop(ctx, c.cx + 3, c.cy - kClinicCameraHalf,
@@ -665,6 +666,15 @@ void lab_place_gallery_and_secrets(const FloorPlaceCtx& ctx, LabLightState& st,
             ++placed;
         if (lab_place_light(ctx, st, x, 102, 12, kFaceNegZ, PropId::BareBulb,
                             lDrl, 0.35f) != entt::null)
+            ++placed;
+    }
+    static constexpr int kRampLts[4][2] = {
+        {19, 44}, {108, 44}, {44, 19}, {44, 108},
+    };
+    for (int ri = 0; ri < 4; ++ri) {
+        if (lab_place_light(ctx, st, kRampLts[ri][0], kRampLts[ri][1], 11,
+                            kFaceNegZ, PropId::BareBulb, lDuty, 0.25f) !=
+            entt::null)
             ++placed;
     }
 

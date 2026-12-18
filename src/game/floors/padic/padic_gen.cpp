@@ -34,7 +34,6 @@ struct PadicMats {
     CellType fuel;
     CellType glass;
     CellType lino;
-    CellType neon_tube;
     CellType painted_concrete;
     CellType painted_wood;
     CellType parquet;
@@ -70,7 +69,6 @@ const PadicMats& mats() {
         material_row("fuel"),
         material_row("glass"),
         material_row("lino"),
-        material_row("neon_tube"),
         material_row("painted_concrete"),
         material_row("painted_wood"),
         material_row("parquet"),
@@ -664,7 +662,7 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
                         put_bits(g, sm, x, y, b + 1, wz, thin, mats().plaster);
                     }
                 }
-                put_bits(g, sm, x, y, b + 2, 0, thin, mats().neon_tube);
+                put_bits(g, sm, x, y, b + 2, 0, thin, mats().tin);
                 for (int wz = 1; wz < 6; ++wz)
                     put_bits(g, sm, x, y, b + 2, wz, pat, mats().painted_concrete);
                 put_bits(g, sm, x, wrap_macro(y - 1), b, 0,
@@ -696,7 +694,7 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
                         put_bits(g, sm, x, y, b + 1, wz, thin, mats().rust);
                     }
                 }
-                put_bits(g, sm, x, y, b + 2, 0, thin, mats().neon_tube);
+                put_bits(g, sm, x, y, b + 2, 0, thin, mats().tin);
                 for (int wz = 1; wz < 6; ++wz)
                     put_bits(g, sm, x, y, b + 2, wz, pat, mats().dirty_concrete);
                 put_bits(g, sm, x, wrap_macro(y - 1), b, 0,
@@ -820,13 +818,13 @@ void stamp_walls(MacroGrid& g, SubField<CellType>& sm, const Plan& p, int b,
             const int cx = static_cast<int>(hx);
             const int cy = static_cast<int>(hy);
             put_bits(g, sm, wrap_macro(cx + 4), cy, b + 2, 5, kWallX3,
-                     mats().neon_tube);
+                     mats().tin);
             put_bits(g, sm, wrap_macro(cx - 4), cy, b + 2, 5, kWallX3,
-                     mats().neon_tube);
+                     mats().tin);
             put_bits(g, sm, cx, wrap_macro(cy + 4), b + 2, 5, kWallY3,
-                     mats().neon_tube);
+                     mats().tin);
             put_bits(g, sm, cx, wrap_macro(cy - 4), b + 2, 5, kWallY3,
-                     mats().neon_tube);
+                     mats().tin);
         }
     }
 }

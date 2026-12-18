@@ -1215,16 +1215,16 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
     }
 
     const LightId hubPrimary[4] = {
-        light_row("lift_beacon_cyan"),
+        light_row("drl_fluorescent"),
         light_row("sodium_depot_lamp"),
-        light_row("quartz_uv_lamp"),
+        light_row("duty_lantern"),
         light_row("lift_beacon_red"),
     };
     const LightId hubSecondary[4] = {
+        light_row("duty_lantern"),
+        light_row("duty_lantern"),
         light_row("drl_fluorescent"),
         light_row("duty_lantern"),
-        light_row("quartz_uv_lamp"),
-        light_row("emergency_red_plafon"),
     };
     for (int nj = 0; nj < kLatticeDim; ++nj) {
         for (int ni = 0; ni < kLatticeDim; ++ni) {
@@ -1296,8 +1296,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                                 : light_row("duty_lantern"));
             ++count;
         }
-        for (int s : {0, 4}) {
-            if (s == 4 && (di & 1u) != 0u) continue;
+        for (int s : {0, 2, 4, 6}) {
             const int ceilH = s * kRise + kRise - 2;
             const int cz = kKhrushiGroundCoord + (ceilH >> 3);
             if (const Entity sb = place_prop_hanging(
@@ -1305,8 +1304,10 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     0.45f);
                 sb != entt::null) {
                 const LightId stairLid = s == 0
-                    ? light_row("drl_fluorescent")
-                    : light_row("bare_bulb");
+                    ? light_row("duty_lantern")
+                    : ((s == 4 && (di & 1u) == 0u)
+                           ? light_row("bunker_cage_lamp")
+                           : light_row("padic_stair_bulb"));
                 attach_prop_light(reg, sb, stairLid);
                 ++count;
             }
@@ -2162,7 +2163,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         return entt::null;
     };
 
-    constexpr std::uint32_t kKhMaxRoomLamps = 80u;
+    constexpr std::uint32_t kKhMaxRoomLamps = 150u;
     for (std::size_t i = 0; i < ctx.rooms.size(); ++i) {
         const RoomId id = static_cast<RoomId>(i + 1);
         const auto declared = ctx.rooms.room_declared(id);
@@ -2188,20 +2189,20 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     wantLamp = (lh % (lowStorey ? 2u : 3u)) == 0u;
                     roomLid = light_row("bunker_cage_lamp");
                 } else if (declared[kVerbSocial] > 0) {
-                    wantLamp = (lh % (lowStorey ? 3u : 11u)) == 0u;
+                    wantLamp = (lh % (lowStorey ? 2u : 7u)) == 0u;
                     roomLid = light_row("flat_bulb");
                 } else if (declared[kVerbEat] > 0) {
-                    wantLamp = (lh % (lowStorey ? 5u : 17u)) == 0u;
+                    wantLamp = (lh % (lowStorey ? 3u : 11u)) == 0u;
                     roomLid = (lh & 8u) != 0u ? light_row("drl_fluorescent")
                                               : light_row("flat_bulb");
                 } else if (declared[kVerbSleep] > 0) {
-                    wantLamp = (lh % (lowStorey ? 6u : 23u)) == 0u;
+                    wantLamp = (lh % (lowStorey ? 4u : 15u)) == 0u;
                     roomLid = light_row("flat_bulb");
                 } else if (declared[kVerbToilet] > 0) {
-                    wantLamp = (lh % (lowStorey ? 7u : 29u)) == 0u;
+                    wantLamp = (lh % (lowStorey ? 5u : 19u)) == 0u;
                     roomLid = light_row("bunker_cage_lamp");
                 } else if (declared[kVerbStore] > 0) {
-                    wantLamp = (lh % (lowStorey ? 9u : 37u)) == 0u;
+                    wantLamp = (lh % (lowStorey ? 7u : 25u)) == 0u;
                     roomLid = light_row("duty_lantern");
                 }
             }

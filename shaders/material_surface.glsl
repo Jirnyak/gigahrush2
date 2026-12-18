@@ -471,7 +471,7 @@ const vec3 kMatAlbedo[89] = vec3[89](
     vec3(0.343, 0.166, 0.035),  // 13 rust
     vec3(0.175, 0.084, 0.050),  // 14 rubble
     vec3(0.230, 0.280, 0.250),  // 15 pipe_metal
-    vec3(0.250, 0.950, 0.850),  // 16 neon_tube
+    vec3(0.620, 0.820, 0.780),  // 16 neon_tube
     vec3(0.620, 0.700, 0.720),  // 17 glass
     vec3(0.350, 0.550, 0.250),  // 18 toxic_gas
     vec3(0.090, 0.090, 0.100),  // 19 asphalt
@@ -519,7 +519,7 @@ const vec3 kMatAlbedo[89] = vec3[89](
     vec3(0.279, 0.147, 0.076),  // 61 rubble_tread
     vec3(0.292, 0.141, 0.030),  // 62 rubble_rust
     vec3(0.196, 0.238, 0.212),  // 63 rubble_pipe_metal
-    vec3(0.212, 0.807, 0.722),  // 64 rubble_neon_tube
+    vec3(0.527, 0.697, 0.663),  // 64 rubble_neon_tube
     vec3(0.527, 0.595, 0.612),  // 65 rubble_glass
     vec3(0.076, 0.076, 0.085),  // 66 rubble_asphalt
     vec3(0.289, 0.306, 0.323),  // 67 rubble_door_steel
@@ -566,7 +566,7 @@ const float kMatRoughness[89] = float[89](
     0.50,  // 16 neon_tube
     0.26,  // 17 glass
     0.50,  // 18 toxic_gas
-    0.50,  // 19 asphalt
+    0.88,  // 19 asphalt
     0.50,  // 20 door_steel
     0.50,  // 21 door_hermetic
     0.50,  // 22 urine
@@ -613,7 +613,7 @@ const float kMatRoughness[89] = float[89](
     0.52,  // 63 rubble_pipe_metal
     0.50,  // 64 rubble_neon_tube
     0.26,  // 65 rubble_glass
-    0.50,  // 66 rubble_asphalt
+    0.88,  // 66 rubble_asphalt
     0.50,  // 67 rubble_door_steel
     0.50,  // 68 rubble_door_hermetic
     0.50,  // 69 rubble_tnt
@@ -1116,7 +1116,7 @@ const float kMatEmissive[89] = float[89](
     0.000,  // 13 rust
     0.000,  // 14 rubble
     0.000,  // 15 pipe_metal
-    1.600,  // 16 neon_tube
+    1.150,  // 16 neon_tube
     0.000,  // 17 glass
     0.105,  // 18 toxic_gas
     0.000,  // 19 asphalt

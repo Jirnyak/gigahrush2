@@ -39,9 +39,17 @@ from table_count import write_count_header
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "speech_lines.csv")
+META_CSV_PATH = os.path.join(REPO, "assets", "lore", "speech_causal_meta.csv")
 COND_CSV_PATH = os.path.join(REPO, "data", "conditions.csv")
 VERB_CSV_PATH = os.path.join(REPO, "data", "verbs.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "speech_table.cpp")
+
+FLAG_BITS = {
+    "Loud": 1,
+    "Whisper": 2,
+    "ExpectReply": 4,
+    "OncePerFloor": 8,
+}
 
 # Число реплик — производное строк (CANON S34, З1): генератор пишет его в
 # speech_count.h (`kSpeechLineCount`), рукописного пина нет.
@@ -102,11 +110,59 @@ def load_id_map(path):
     return out
 
 
+def fnv1a64(text):
+    h = 0xCBF29CE484222325
+    for b in text.encode("utf-8"):
+        h ^= b
+        h = (h * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return h
+
+
+def parse_flags(raw, line_no):
+    s = (raw or "").strip()
+    if not s:
+        return 0
+    if s.isdigit():
+        v = int(s)
+        if v > 255:
+            die("line %d: invalid flags %r (expected 0..255)" % (line_no, s))
+        return v
+    mask = 0
+    for tok in s.split("|"):
+        t = tok.strip()
+        if not t:
+            continue
+        if t not in FLAG_BITS:
+            die("line %d: unknown flag %r (expected %s)" % (line_no, t, "|".join(FLAG_BITS)))
+        mask |= FLAG_BITS[t]
+    return mask
+
+
+def load_sidecar_meta():
+    if not os.path.exists(META_CSV_PATH):
+        return {}
+    out = {}
+    with open(META_CSV_PATH, encoding="utf-8", newline="") as fh:
+        for line_no, r in enumerate(csv.DictReader(fh), start=2):
+            idx_raw = (r.get("row_idx") or "").strip()
+            if not idx_raw.isdigit():
+                die("speech_causal_meta line %d: invalid row_idx %r" % (line_no, idx_raw))
+            idx = int(idx_raw)
+            if idx in out:
+                die("speech_causal_meta line %d: duplicate row_idx %d" % (line_no, idx))
+            out[idx] = r
+    return out
+
+
 def main():
     cond_ids = load_id_map(COND_CSV_PATH)
     verb_ids = load_id_map(VERB_CSV_PATH)
+    sidecar = load_sidecar_meta()
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
+    if sidecar and len(sidecar) != len(rows):
+        die("speech_causal_meta.csv row count %d != speech_lines.csv row count %d"
+            % (len(sidecar), len(rows)))
 
     seen_text = {}
     parsed = []
@@ -153,11 +209,24 @@ def main():
                 % (line_no, seen_text[text]))
         seen_text[text] = line_no
 
-        when_name = (r.get("when") or "").strip()
-        verb_name = (r.get("on_verb") or "").strip()
-        after_name = (r.get("after_verb") or "").strip()
-        prio_raw = (r.get("prio") or "").strip()
-        flags_raw = (r.get("flags") or "").strip()
+        sc = sidecar.get(i)
+        if sc is not None:
+            exp_hash = hex(fnv1a64(text))
+            got_hash = (sc.get("text_hash") or "").strip()
+            if got_hash != exp_hash:
+                die("line %d: speech_causal_meta text_hash mismatch (%r != %r)"
+                    % (line_no, got_hash, exp_hash))
+
+        when_name = ((r.get("when") or "").strip() or
+                     ((sc.get("when") or "").strip() if sc is not None else ""))
+        verb_name = ((r.get("on_verb") or "").strip() or
+                     ((sc.get("on_verb") or "").strip() if sc is not None else ""))
+        after_name = ((r.get("after_verb") or "").strip() or
+                      ((sc.get("after_verb") or "").strip() if sc is not None else ""))
+        prio_raw = ((r.get("prio") or "").strip() or
+                    ((sc.get("prio") or "").strip() if sc is not None else ""))
+        flags_raw = ((r.get("flags") or "").strip() or
+                     ((sc.get("flags") or "").strip() if sc is not None else ""))
 
         if when_name:
             if when_name not in cond_ids:
@@ -191,13 +260,9 @@ def main():
         else:
             prio = 0
 
-        if flags_raw:
-            if not flags_raw.isdigit() or int(flags_raw) > 255:
-                die("line %d: invalid flags %r (expected 0..255)"
-                    % (line_no, flags_raw))
-            flags = int(flags_raw)
-        else:
-            flags = 0
+        flags = parse_flags(flags_raw, line_no)
+        if sit == "HIDE" and (flags & FLAG_BITS["Loud"]) != 0:
+            die("line %d: HIDE line must not carry Loud flag" % line_no)
 
         is_cond = 0 if (when_id != 0xFFFF or verb_id != 0xFF) else 1
         slot = ANY_SLOT if fac == "ANY" else FACTIONS.index(fac)

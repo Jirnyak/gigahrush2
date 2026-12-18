@@ -346,16 +346,16 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const int ly1 = static_cast<int>(b0.y) + static_cast<int>(b0.sx) - 2;
             const int hubIdx = (b0.y >= 64 ? 2 : 0) + (b0.x >= 64 ? 1 : 0);
             const LightId hubPrim[4] = {
-                light_row("lift_beacon_cyan"),
+                light_row("drl_fluorescent"),
                 light_row("sodium_depot_lamp"),
-                light_row("quartz_uv_lamp"),
+                light_row("bunker_cage_lamp"),
                 light_row("lift_beacon_red"),
             };
             const LightId hubSec[4] = {
+                light_row("duty_lantern"),
+                light_row("duty_lantern"),
                 light_row("drl_fluorescent"),
                 light_row("duty_lantern"),
-                light_row("quartz_uv_lamp"),
-                light_row("emergency_red_plafon"),
             };
             if (co_try_hang_light(reg, world, layer, occupied, lx0, ly0, ceilZ,
                                   downFace, PropId::BareBulb,
@@ -850,16 +850,16 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     }
 
     const LightId coHubPrim[4] = {
-        light_row("lift_beacon_cyan"),
+        light_row("drl_fluorescent"),
         light_row("sodium_depot_lamp"),
-        light_row("quartz_uv_lamp"),
+        light_row("bunker_cage_lamp"),
         light_row("lift_beacon_red"),
     };
     const LightId coHubSec[4] = {
+        light_row("duty_lantern"),
+        light_row("duty_lantern"),
         light_row("drl_fluorescent"),
         light_row("duty_lantern"),
-        light_row("quartz_uv_lamp"),
-        light_row("emergency_red_plafon"),
     };
     for (int ay : kCoLiftAxis) {
         for (int ax : kCoLiftAxis) {
@@ -1045,6 +1045,26 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 break;
             }
         }
+    }
+
+    static constexpr int kCoStairPos[4][2] = {
+        {22, 15}, {86, 15}, {22, 79}, {86, 79},
+    };
+    for (int si = 0; si < 4; ++si) {
+        const int sx0 = kCoStairPos[si][0];
+        const int sy0 = kCoStairPos[si][1];
+        if (co_try_hang_light(reg, world, layer, occupied, sx0 + 6, sy0 + 1, 8,
+                              downFace, PropId::BareBulb,
+                              light_row("duty_lantern"), 0.14f, 0.0f))
+            ++placed;
+        if (co_try_hang_light(reg, world, layer, occupied, sx0 + 1, sy0 + 1, 10,
+                              downFace, PropId::BareBulb,
+                              light_row("bunker_cage_lamp"), 0.14f, 0.0f))
+            ++placed;
+        if (co_try_hang_light(reg, world, layer, occupied, sx0 + 6, sy0 + 1, 12,
+                              downFace, PropId::BareBulb,
+                              light_row("duty_lantern"), 0.14f, 0.0f))
+            ++placed;
     }
 
     return placed;

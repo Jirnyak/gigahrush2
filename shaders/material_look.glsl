@@ -27,6 +27,11 @@ float seam(vec2 uv) {
     return smoothstep(0.44, 0.5, m);
 }
 
+float uv_vnoise(vec2 uv, float freq) {
+    float per = max(floor(freq * float(GIGA_MACRO_DIM) + 0.5), 1.0);
+    return vnoise_pn(uv * (per / float(GIGA_MACRO_DIM)), vec2(per));
+}
+
 float surface(uint id, vec2 uv, vec3 P, float px, float g, bool isHorizontal) {
     uint fam = kMatFamily[id];
     float sigma = kMatSurface[id].x;
@@ -43,7 +48,7 @@ float surface(uint id, vec2 uv, vec3 P, float px, float g, bool isHorizontal) {
     }
 
     if (fam == kFamPlaster) {
-        float stain = vnoise(uv * pitch);
+        float stain = uv_vnoise(uv, pitch);
         float n = (g - 0.5) * kNormGrain * 0.78 + (stain - 0.5) * kNormNoise * 0.62;
         if (!isHorizontal) {
             return mottle(sigma, n) * (1.0 - 0.22 * seam(uv) * resolved(px, 1.0));
@@ -52,23 +57,29 @@ float surface(uint id, vec2 uv, vec3 P, float px, float g, bool isHorizontal) {
     }
 
     if (fam == kFamPlank) {
-        float row = floor(uv.y * pitch);
-        float along = uv.x * 5.0 + hash21(vec2(row, 7.0)) * 3.0;
-        float tone = hash21(vec2(floor(along), row)) - 0.5;
-        float streak = vnoise(vec2(uv.x * 40.0, uv.y * pitch * 8.0)) - 0.5;
+        float pRows = max(floor(pitch * float(GIGA_MACRO_DIM) + 0.5), 1.0);
+        float qPitch = pRows / float(GIGA_MACRO_DIM);
+        float pCols = 5.0 * float(GIGA_MACRO_DIM);
+        float row = floor(uv.y * qPitch);
+        float along = uv.x * 5.0 + hash21_pn(vec2(row, 7.0), vec2(pRows, 16.0)) * 3.0;
+        float tone = hash21_pn(vec2(floor(along), row), vec2(pCols, pRows)) - 0.5;
+        float streak = vnoise_pn(vec2(uv.x * 40.0, uv.y * qPitch * 8.0),
+                                 vec2(40.0 * float(GIGA_MACRO_DIM), pRows * 8.0)) - 0.5;
         float n = tone * kNormHash * 0.85 + streak * kNormNoise * 0.53;
-        float jAcross = smoothstep(0.42, 0.5, abs(fract(uv.y * pitch) - 0.5))
-                      * resolved(px, pitch);
+        float jAcross = smoothstep(0.42, 0.5, abs(fract(uv.y * qPitch) - 0.5))
+                      * resolved(px, qPitch);
         float jAlong = smoothstep(0.46, 0.5, abs(fract(along) - 0.5))
                      * resolved(px, 5.0);
         return mottle(sigma, n) * (1.0 - 0.34 * jAcross - 0.20 * jAlong);
     }
 
     if (fam == kFamTile) {
-        vec2 q = uv * pitch;
-        float tone = hash21(floor(q)) - 0.5;
+        float pPer = max(floor(pitch * float(GIGA_MACRO_DIM) + 0.5), 1.0);
+        float qPitch = pPer / float(GIGA_MACRO_DIM);
+        vec2 q = uv * qPitch;
+        float tone = hash21_pn(floor(q), vec2(pPer)) - 0.5;
         vec2 e = abs(fract(q) - 0.5);
-        float grout = smoothstep(0.42, 0.5, max(e.x, e.y)) * resolved(px, pitch);
+        float grout = smoothstep(0.42, 0.5, max(e.x, e.y)) * resolved(px, qPitch);
         float n = tone * kNormHash * 0.88 + (g - 0.5) * kNormGrain * 0.47;
         return mottle(sigma, n) * (1.0 - 0.30 * grout);
     }
@@ -94,8 +105,8 @@ float surface(uint id, vec2 uv, vec3 P, float px, float g, bool isHorizontal) {
     }
 
     if (fam == kFamRust) {
-        float lo = vnoise(uv * pitch);
-        float hi = vnoise(uv * pitch * 2.85);
+        float lo = uv_vnoise(uv, pitch);
+        float hi = uv_vnoise(uv, pitch * 2.85);
         float mask = smoothstep(0.42, 0.62, lo * 0.65 + hi * 0.35);
         float n = -(mask - kMeanMask) * kNormMask * 0.92
                 + (g - 0.5) * kNormGrain * 0.55 * (0.45 + 0.85 * mask);
@@ -103,11 +114,13 @@ float surface(uint id, vec2 uv, vec3 P, float px, float g, bool isHorizontal) {
     }
 
     if (fam == kFamRubble) {
-        float warp = vnoise(uv * 2.3);
-        vec2 q = uv * pitch + warp * 2.5;
-        float chunk = hash21(floor(q)) - 0.5;
+        float warp = uv_vnoise(uv, 2.3);
+        float pPer = max(floor(pitch * float(GIGA_MACRO_DIM) + 0.5), 1.0);
+        float qPitch = pPer / float(GIGA_MACRO_DIM);
+        vec2 q = uv * qPitch + warp * 2.5;
+        float chunk = hash21_pn(floor(q), vec2(pPer)) - 0.5;
         vec2 e = abs(fract(q) - 0.5);
-        float crack = smoothstep(0.36, 0.5, max(e.x, e.y)) * resolved(px, pitch);
+        float crack = smoothstep(0.36, 0.5, max(e.x, e.y)) * resolved(px, qPitch);
         float n = chunk * kNormHash * 0.90 + (g - 0.5) * kNormGrain * 0.44;
         return mottle(sigma, n) * (1.0 - 0.32 * crack);
     }
@@ -135,38 +148,43 @@ float surface_height(uint fam, vec2 uv, vec3 P, float pitch, float g, bool isHor
         return -grout;
     }
     if (fam == kFamPlank) {
-        float row = floor(uv.y * pitch);
-        float along = uv.x * 5.0 + hash21(vec2(row, 7.0)) * 3.0;
-        float jAcross = smoothstep(0.42, 0.5, abs(fract(uv.y * pitch) - 0.5));
+        float pRows = max(floor(pitch * float(GIGA_MACRO_DIM) + 0.5), 1.0);
+        float qPitch = pRows / float(GIGA_MACRO_DIM);
+        float row = floor(uv.y * qPitch);
+        float along = uv.x * 5.0 + hash21_pn(vec2(row, 7.0), vec2(pRows, 16.0)) * 3.0;
+        float jAcross = smoothstep(0.42, 0.5, abs(fract(uv.y * qPitch) - 0.5));
         float jAlong = smoothstep(0.46, 0.5, abs(fract(along) - 0.5));
-        float streak = vnoise(vec2(uv.x * 40.0, uv.y * pitch * 8.0));
+        float streak = vnoise_pn(vec2(uv.x * 40.0, uv.y * qPitch * 8.0),
+                                 vec2(40.0 * float(GIGA_MACRO_DIM), pRows * 8.0));
         return -0.6 * jAcross - 0.4 * jAlong + 0.2 * streak;
     }
     if (fam == kFamPlaster) {
-        float stain = vnoise(uv * pitch);
+        float stain = uv_vnoise(uv, pitch);
         if (isHorizontal) {
             vec2 slabDist = abs(fract(P.xy * 0.5) - 0.5);
             float slabSeam = smoothstep(0.46, 0.50, max(slabDist.x, slabDist.y));
             return stain * 0.5 + g * 0.25 - 0.5 * slabSeam;
         }
         float s = seam(uv);
-        float wearArea = smoothstep(0.42, 0.65, vnoise(uv * 1.5));
-        float chipNoise = vnoise(uv * 14.0) * 0.70 + vnoise(uv * 42.0) * 0.30;
+        float wearArea = smoothstep(0.42, 0.65, uv_vnoise(uv, 1.5));
+        float chipNoise = uv_vnoise(uv, 14.0) * 0.70 + uv_vnoise(uv, 42.0) * 0.30;
         float peeled = wearArea * smoothstep(0.55, 0.62, chipNoise);
-        float fineGrit = (g - 0.5) * 0.18 + vnoise(uv * 48.0) * 0.08;
-        float cracks = -0.20 * smoothstep(0.46, 0.52, abs(vnoise(uv * 18.0) - 0.5));
+        float fineGrit = (g - 0.5) * 0.18 + uv_vnoise(uv, 48.0) * 0.08;
+        float cracks = -0.20 * smoothstep(0.46, 0.52, abs(uv_vnoise(uv, 18.0) - 0.5));
         return peeled * 0.16 + fineGrit + cracks - 0.24 * s;
     }
     if (fam == kFamRust) {
-        float lo = vnoise(uv * pitch);
-        float hi = vnoise(uv * pitch * 2.85);
+        float lo = uv_vnoise(uv, pitch);
+        float hi = uv_vnoise(uv, pitch * 2.85);
         float mask = smoothstep(0.42, 0.62, lo * 0.65 + hi * 0.35);
         return -mask + 0.3 * (g - 0.5) * mask;
     }
     if (fam == kFamRubble) {
-        float warp = vnoise(uv * 2.3);
-        vec2 q = uv * pitch + warp * 2.5;
-        float chunk = hash21(floor(q)) - 0.5;
+        float warp = uv_vnoise(uv, 2.3);
+        float pPer = max(floor(pitch * float(GIGA_MACRO_DIM) + 0.5), 1.0);
+        float qPitch = pPer / float(GIGA_MACRO_DIM);
+        vec2 q = uv * qPitch + warp * 2.5;
+        float chunk = hash21_pn(floor(q), vec2(pPer)) - 0.5;
         vec2 e = abs(fract(q) - 0.5);
         float crack = smoothstep(0.36, 0.5, max(e.x, e.y));
         return chunk * (1.0 - crack) - 0.8 * crack;
@@ -182,7 +200,8 @@ vec3 apply_chroma(vec3 albedo, uint id, vec2 uv, float pitch) {
     float chroma_sig = kMatSurface[id].z;
     if (chroma_sig > 0.001) {
         vec3 chroma_axis = kMatChromaAxis[id];
-        float n_chroma = vnoise(uv * pitch * 0.7 + vec2(17.3, 31.7));
+        float per = max(floor(pitch * 0.7 * float(GIGA_MACRO_DIM) + 0.5), 1.0);
+        float n_chroma = vnoise_pn(uv * (per / float(GIGA_MACRO_DIM)) + vec2(17.3, 31.7), vec2(per));
         float z_chroma = (n_chroma - 0.5) * kNormNoise;
         vec3 ex = z_chroma * chroma_sig * chroma_axis
                 - 0.5 * chroma_sig * chroma_sig * chroma_axis * chroma_axis;
@@ -226,36 +245,42 @@ void face_frame(int axis, vec3 P, vec3 nGeom, vec3 dpX, vec3 dpY,
 }
 
 #ifdef GIGA_ALBEDO_ARRAY
-void sample_hex_tap(vec2 p, vec2 gx, vec2 gy, float layer, vec2 cellId,
+void sample_hex_tap(vec2 p, vec2 gx, vec2 gy, float layer, uvec2 cellKey,
                     uint fam, out vec3 alb, out vec3 mapN, out float rough) {
-    mat2 M;
+    uint ch = hash_u32(cellKey.x ^ hash_u32(cellKey.y + 0x9e3779b9u));
+    vec2 rh = vec2(float(ch & 0xFFFFu), float(ch >> 16u)) * (1.0 / 65536.0);
+    mat2 M = mat2(1.0, 0.0, 0.0, 1.0);
     vec2 off = vec2(0.0);
+    float toneMod = 1.0;
+    float roughMod = 1.0;
     if (fam == kFamPlank) {
-        float sx = hash21(cellId + vec2(13.7, 41.3)) < 0.5 ? 1.0 : -1.0;
-        off.x = hash21(cellId);
-        M = mat2(sx, 0.0, 0.0, 1.0);
+        off.x = floor(rh.x * 4.0) * 0.25;
+        toneMod = 0.95 + rh.y * 0.10;
+        roughMod = 0.95 + float((ch >> 8u) & 255u) * (0.10 / 255.0);
     } else if (fam == kFamRibbed) {
-        float sy = hash21(cellId + vec2(13.7, 41.3)) < 0.5 ? 1.0 : -1.0;
-        off.y = hash21(cellId);
-        M = mat2(1.0, 0.0, 0.0, sy);
+        off.y = floor(rh.y * 4.0) * 0.25;
+        toneMod = 0.95 + rh.x * 0.10;
+        roughMod = 0.92 + float((ch >> 8u) & 255u) * (0.16 / 255.0);
     } else if (fam == kFamTile || fam == kFamTread) {
-        vec2 rh = hash22(cellId + vec2(17.3, 53.9));
-        vec2 sg = vec2(rh.x < 0.5 ? 1.0 : -1.0, rh.y < 0.5 ? 1.0 : -1.0);
-        M = mat2(sg.x, 0.0, 0.0, sg.y);
+        off = floor(rh * 4.0) * 0.25;
+        uint ch2 = hash_u32(ch ^ 0x85ebca6bu);
+        toneMod = 0.95 + float(ch2 & 255u) * (0.10 / 255.0);
+        roughMod = 0.94 + float((ch2 >> 8u) & 255u) * (0.12 / 255.0);
     } else {
-        off = hash22(cellId);
-        uint q = uint(floor(hash21(cellId + vec2(37.1, 91.7)) * 4.0)) & 3u;
+        off = rh;
+        uint q = hash_u32(ch ^ 0x517cc1b7u) & 7u;
         float sgn = (q & 2u) != 0u ? -1.0 : 1.0;
-        M = (q & 1u) != 0u ? mat2(0.0, sgn, -sgn, 0.0)
-                           : mat2(sgn, 0.0, 0.0, sgn);
+        float mir = (q & 4u) != 0u ? -1.0 : 1.0;
+        M = (q & 1u) != 0u ? mat2(0.0, sgn, -sgn * mir, 0.0)
+                           : mat2(sgn, 0.0, 0.0, sgn * mir);
     }
     vec2 uvK = M * p + off;
     vec2 gxK = M * gx;
     vec2 gyK = M * gy;
-    alb = textureGrad(uAlbedo, vec3(uvK, layer), gxK, gyK).rgb;
+    alb = textureGrad(uAlbedo, vec3(uvK, layer), gxK, gyK).rgb * toneMod;
     mapN = textureGrad(uNormal, vec3(uvK, layer), gxK, gyK).xyz * 2.0 - 1.0;
-    mapN.xy = M * mapN.xy;
-    rough = textureGrad(uRoughness, vec3(uvK, layer), gxK, gyK).r;
+    mapN.xy = transpose(M) * mapN.xy;
+    rough = textureGrad(uRoughness, vec3(uvK, layer), gxK, gyK).r * roughMod;
 }
 
 void sample_plane_pbr(uint t, uint fam, float bumpScale, vec2 uv,
@@ -267,26 +292,27 @@ void sample_plane_pbr(uint t, uint fam, float bumpScale, vec2 uv,
     vec2 gx = duvX * tile;
     vec2 gy = duvY * tile;
 
-    const mat2 kToHex = mat2(1.0, 0.0, -0.57735027, 1.15470054);
-    vec2 h = kToHex * (p * 1.15);
-    vec2 i = floor(h);
+    vec2 h = vec2(uv.x - 0.5 * uv.y, uv.y);
+    ivec2 iv = ivec2(floor(h));
     vec2 f = fract(h);
-    vec2 v0, v1, v2;
+    ivec2 v0, v1, v2;
     vec3 bw;
     if (f.x + f.y < 1.0) {
-        v0 = i;
-        v1 = i + vec2(1.0, 0.0);
-        v2 = i + vec2(0.0, 1.0);
+        v0 = iv;
+        v1 = iv + ivec2(1, 0);
+        v2 = iv + ivec2(0, 1);
         bw = vec3(1.0 - f.x - f.y, f.x, f.y);
     } else {
-        v0 = i + vec2(1.0, 1.0);
-        v1 = i + vec2(1.0, 0.0);
-        v2 = i + vec2(0.0, 1.0);
+        v0 = iv + ivec2(1, 1);
+        v1 = iv + ivec2(1, 0);
+        v2 = iv + ivec2(0, 1);
         bw = vec3(f.x + f.y - 1.0, 1.0 - f.y, 1.0 - f.x);
     }
     bw = max(bw, vec3(0.0));
     vec3 w = bw * bw;
-    w *= w;
+    bool structured = (fam == kFamTile || fam == kFamTread ||
+                       fam == kFamPlank || fam == kFamRibbed);
+    if (structured) w *= w;
     float wTotal = max(w.x + w.y + w.z, 1e-5);
     w /= wTotal;
 
@@ -298,11 +324,13 @@ void sample_plane_pbr(uint t, uint fam, float bumpScale, vec2 uv,
 
     for (int k = 0; k < 3; ++k) {
         float wk = w[k];
-        if (wk <= 0.004) continue;
-        vec2 vk = (k == 0) ? v0 : ((k == 1) ? v1 : v2);
+        if (wk <= 0.01) continue;
+        ivec2 vk = (k == 0) ? v0 : ((k == 1) ? v1 : v2);
+        uvec2 ck = uvec2(uint(2 * vk.x + vk.y) & kTorusMeterMask,
+                         uint(vk.y) & kTorusCellMask);
         vec3 ak, nk;
         float rk;
-        sample_hex_tap(p, gx, gy, layer, vk, fam, ak, nk, rk);
+        sample_hex_tap(p, gx, gy, layer, ck, fam, ak, nk, rk);
         accAlb += ak * wk;
         accN += nk * wk;
         accR += rk * wk;
@@ -331,8 +359,23 @@ MatLook material_look(uint mat, vec3 baseDisplay, vec3 P, vec3 nGeom) {
     uint id = min(mat, kMatSurfaceCount - 1u);
     vec3 nG = safe_normalize(nGeom, vec3(0.0, 0.0, 1.0));
     vec3 aw = abs(nG);
+    const float kSubCell = GIGA_CELL_SIZE / float(GIGA_SUB_DIM);
     vec3 dpX = dFdx(P);
     vec3 dpY = dFdy(P);
+    float nJumpX = abs(dot(dpX, nG));
+    float nJumpY = abs(dot(dpY, nG));
+    dpX -= nG * dot(dpX, nG);
+    dpY -= nG * dot(dpY, nG);
+    float dpX2 = dot(dpX, dpX);
+    float dpY2 = dot(dpY, dpY);
+    float maxX = (nJumpX > 0.05 && nJumpY <= 0.05)
+                     ? min(max(sqrt(dpY2) * 2.0, 0.01), kSubCell)
+                     : kSubCell;
+    float maxY = (nJumpY > 0.05 && nJumpX <= 0.05)
+                     ? min(max(sqrt(dpX2) * 2.0, 0.01), kSubCell)
+                     : kSubCell;
+    if (dpX2 > maxX * maxX) dpX *= maxX * inversesqrt(dpX2);
+    if (dpY2 > maxY * maxY) dpY *= maxY * inversesqrt(dpY2);
 
     int domAxis = (aw.z >= aw.x && aw.z >= aw.y) ? 2 : (aw.x >= aw.y ? 0 : 1);
     vec2 uv, duvX, duvY;
@@ -384,11 +427,19 @@ MatLook material_look(uint mat, vec3 baseDisplay, vec3 P, vec3 nGeom) {
             worldN = safe_normalize(worldN, nG);
         }
 
+        float mLo = vnoise3_p(P * 0.25, (kTorusMetersU >> 2u) - 1u) - 0.5;
+        float mHi = vnoise3_p(P, kTorusMeterMask) - 0.5;
+        float macro = mLo * 0.65 + mHi * 0.35;
+        float albMod = 1.0 + macro * 0.30;
+        vec3 weatherTint = vec3(1.0 + mLo * 0.05, 1.0 + mLo * 0.02, 1.0 - mLo * 0.05);
+
         vec3 texMean = max(kTexMeanLin[t], vec3(1e-4));
-        o.albedo = clamp(base * (texRgb / texMean), vec3(0.0), vec3(1.0));
-        o.n = worldN;
+        o.albedo = clamp(base * (texRgb / texMean) * albMod * weatherTint, vec3(0.0), vec3(1.0));
+        o.n = safe_normalize(mix(nG, worldN, clamp(0.90 + mHi * 0.24, 0.72, 1.0)), nG);
         float roughMean = max(textureLod(uRoughness, vec3(0.5, 0.5, float(t)), 16.0).r, 0.05);
-        o.roughness = clamp(kMatRoughness[id] * (rough / roughMean), 0.05, 0.98);
+        float rAmp = (fam == kFamTread || fam == kFamRibbed || fam == kFamRust) ? 0.28 : 0.16;
+        float rMod = 1.0 + (mHi * 0.60 - mLo * 0.40) * rAmp;
+        o.roughness = clamp(kMatRoughness[id] * (rough / roughMean) * rMod, 0.05, 0.98);
         return o;
     }
 #endif

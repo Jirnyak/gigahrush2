@@ -3,6 +3,69 @@
 
 const float kGamma = GIGA_GAMMA;
 
+const uint kTorusCells = uint(GIGA_MACRO_DIM);
+const uint kTorusCellMask = kTorusCells - 1u;
+const uint kTorusMetersU = kTorusCells * uint(GIGA_CELL_SIZE);
+const uint kTorusMeterMask = kTorusMetersU - 1u;
+const float kTorusMeters = float(GIGA_MACRO_DIM) * GIGA_CELL_SIZE;
+
+uint hash_u32(uint x) {
+    x ^= x >> 15u;
+    x *= 0x2c1b3c6du;
+    x ^= x >> 12u;
+    return x;
+}
+
+float hash21_p(ivec2 id, uint mask) {
+    uvec2 u = uvec2(id) & mask;
+    uint h = hash_u32(u.x ^ hash_u32(u.y + 0x9e3779b9u));
+    return float(h >> 8u) * (1.0 / 16777216.0);
+}
+
+vec2 hash22_p(ivec2 id, uint mask) {
+    uvec2 u = uvec2(id) & mask;
+    uint h = hash_u32(u.x ^ hash_u32(u.y + 0x9e3779b9u));
+    return vec2(float(h & 0xFFFFu), float(h >> 16u)) * (1.0 / 65536.0);
+}
+
+float vnoise_p(vec2 p, uint mask) {
+    ivec2 i0 = ivec2(floor(p));
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    uvec2 u0 = uvec2(i0) & mask;
+    uvec2 u1 = (u0 + 1u) & mask;
+    uint hy0 = hash_u32(u0.y + 0x9e3779b9u);
+    uint hy1 = hash_u32(u1.y + 0x9e3779b9u);
+    float a = float(hash_u32(u0.x ^ hy0) >> 8u);
+    float b = float(hash_u32(u1.x ^ hy0) >> 8u);
+    float c = float(hash_u32(u0.x ^ hy1) >> 8u);
+    float d = float(hash_u32(u1.x ^ hy1) >> 8u);
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y) * (1.0 / 16777216.0);
+}
+
+float vnoise3_p(vec3 p, uint mask) {
+    ivec3 i0 = ivec3(floor(p));
+    vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    uvec3 u0 = uvec3(i0) & mask;
+    uvec3 u1 = (u0 + 1u) & mask;
+    uint hz0 = hash_u32(u0.z + 0x9e3779b9u);
+    uint hz1 = hash_u32(u1.z + 0x9e3779b9u);
+    uint hy00 = hash_u32(u0.y ^ hz0);
+    uint hy10 = hash_u32(u1.y ^ hz0);
+    uint hy01 = hash_u32(u0.y ^ hz1);
+    uint hy11 = hash_u32(u1.y ^ hz1);
+    float x00 = mix(float(hash_u32(u0.x ^ hy00) >> 8u),
+                    float(hash_u32(u1.x ^ hy00) >> 8u), f.x);
+    float x10 = mix(float(hash_u32(u0.x ^ hy10) >> 8u),
+                    float(hash_u32(u1.x ^ hy10) >> 8u), f.x);
+    float x01 = mix(float(hash_u32(u0.x ^ hy01) >> 8u),
+                    float(hash_u32(u1.x ^ hy01) >> 8u), f.x);
+    float x11 = mix(float(hash_u32(u0.x ^ hy11) >> 8u),
+                    float(hash_u32(u1.x ^ hy11) >> 8u), f.x);
+    return mix(mix(x00, x10, f.y), mix(x01, x11, f.y), f.z) * (1.0 / 16777216.0);
+}
+
 float hash21(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
     q += dot(q, q.yzx + 33.33);
@@ -26,8 +89,24 @@ float vnoise(vec2 p) {
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+float hash21_pn(vec2 i, vec2 per) {
+    return hash21(floor(mod(i + 0.5, per)));
+}
+
+float vnoise_pn(vec2 p, vec2 per) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21_pn(i, per);
+    float b = hash21_pn(i + vec2(1.0, 0.0), per);
+    float c = hash21_pn(i + vec2(0.0, 1.0), per);
+    float d = hash21_pn(i + vec2(1.0, 1.0), per);
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
 float grain(vec2 uv) {
-    return vnoise(uv * 26.0) * 0.62 + vnoise(uv * 97.0) * 0.38;
+    return vnoise_p(uv * 32.0, (kTorusCells << 5u) - 1u) * 0.62
+         + vnoise_p(uv * float(GIGA_MACRO_DIM), (kTorusCells * kTorusCells) - 1u) * 0.38;
 }
 
 float mottle(float sigma, float n) {

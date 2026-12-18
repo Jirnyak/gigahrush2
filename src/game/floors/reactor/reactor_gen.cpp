@@ -589,7 +589,6 @@ void rea_stamp_stairs_and_traps(MacroGrid& g, SubField<CellType>& sm,
     const CellType pipe = rea_mats().pipe_metal;
     const CellType brick = rea_mats().brick;
     const CellType plaster = rea_mats().plaster;
-    const CellType neon = rea_mats().neon_tube;
     const CellType rubble = rea_mats().rubble;
     const CellType rust = rea_mats().rust;
 
@@ -682,7 +681,7 @@ void rea_stamp_stairs_and_traps(MacroGrid& g, SubField<CellType>& sm,
             put_sub(g, sm, kReaCoreX, kReaCoreY, 2, sx + dg[0], sy, sz, tin);
             if ((s & 7) == 0)
                 put_sub(g, sm, kReaCoreX, kReaCoreY, 2, sx, sy + dg[1], sz + 1,
-                        neon);
+                        tin);
         }
         for (int d = 8; d <= 12; ++d) {
             const int bx = kReaCoreX + dg[0] * d;
@@ -738,7 +737,8 @@ void rea_stamp_stairs_and_traps(MacroGrid& g, SubField<CellType>& sm,
                 const CellType tm = z == 5 ? tin : (dy == 0 ? pipe : dconc);
                 put_cell(g, sm, sx0, kReaAuxY + dy, z, tm);
             }
-            put_bits(g, sm, sx0 + side, kReaAuxY + dy, 3, 7, kReaAllBits, neon);
+            put_bits(g, sm, sx0 + side, kReaAuxY + dy, 3, 7, kReaAllBits,
+                     pipe);
         }
     }
     for (int step = 0; step < 88; ++step) {
@@ -877,8 +877,8 @@ void rea_stamp_sleeve_collapse(MacroGrid& g, SubField<CellType>& sm,
             put_bits(g, sm, x, 14, 6, wz, kReaEdgeY0, rea_mats().pipe_metal);
             put_bits(g, sm, x, 18, 6, wz, kReaEdgeY7, rea_mats().pipe_metal);
         }
-        put_bits(g, sm, x, 14, 4, 6, kReaEdgeY0, rea_mats().neon_tube);
-        put_bits(g, sm, x, 18, 4, 6, kReaEdgeY7, rea_mats().neon_tube);
+        put_bits(g, sm, x, 14, 4, 6, kReaEdgeY0, rea_mats().tin);
+        put_bits(g, sm, x, 18, 4, 6, kReaEdgeY7, rea_mats().tin);
         const bool rib = (x == 31 || x == 35 || x == 39 || x == 43);
         if (rib) {
             for (int y = 14; y <= 18; ++y) {

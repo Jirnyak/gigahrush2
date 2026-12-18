@@ -95,7 +95,6 @@ struct ArMats {
     CellType rubble_wood;
     CellType water;
     CellType acid;
-    CellType neon_tube;
 };
 
 const ArMats& ar_mats() {
@@ -123,7 +122,6 @@ const ArMats& ar_mats() {
         material_row("rubble_wood"),
         material_row("water"),
         material_row("acid"),
-        material_row("neon_tube"),
     };
     return m;
 }
@@ -439,10 +437,10 @@ void ar_stamp_aquarium(MacroGrid& g, SubField<CellType>& sm, const ArRect& r) {
             const std::uint64_t rm =
                 (x == r.x0 + 2 || x == r.x1 - 2) ? kArGlassX : kArGlassY;
             for (int wz = 0; wz < 4; ++wz) {
-                const bool neonRail = (wz == 2) && (((x + y) & 3) == 0);
+                const bool tinRail = (wz == 2) && (((x + y) & 3) == 0);
                 put_bits(g, sm, x, y, 11, wz, rm,
                          wz == 3 ? m.tin
-                                 : (neonRail ? m.neon_tube : m.glass));
+                                 : (tinRail ? m.pipe_metal : m.glass));
             }
         }
     }
@@ -466,7 +464,7 @@ void ar_stamp_aquarium(MacroGrid& g, SubField<CellType>& sm, const ArRect& r) {
                             put_cell(g, sm, cx, cy, z, mat);
                         }
                         put_bits(g, sm, cx, cy, 6, 4,
-                                 dy == 0 ? kArWallS2 : kArWallN2, m.neon_tube);
+                                 dy == 0 ? kArWallS2 : kArWallN2, m.tin);
                         for (int z = 9; z <= 16; ++z) {
                             if (dx == 1 && dy == 0) {
                                 for (int wz = 0; wz < kSubDim; ++wz)
@@ -507,7 +505,7 @@ void ar_stamp_aquarium(MacroGrid& g, SubField<CellType>& sm, const ArRect& r) {
                 put_bits(g, sm, rx, ry, 4, wz, rimMask[ri], m.glass);
             put_bits(g, sm, rx, ry, 4, 7, rimMask[ri], m.rubber);
             put_bits(g, sm, rx, ry, 5, 0, rimMask[ri], m.rubber);
-            put_bits(g, sm, rx, ry, 5, 1, rimMask[ri], m.neon_tube);
+            put_bits(g, sm, rx, ry, 5, 1, rimMask[ri], m.rubber);
         }
         for (int sy : {-1, 1}) {
             for (int sx : {-1, 1}) {
@@ -551,9 +549,9 @@ void ar_stamp_hub_foyers_and_shelters(MacroGrid& g, SubField<CellType>& sm) {
                 const int px = (p & 1) == 0 ? x0 : x1;
                 const int py = (p & 2) == 0 ? y0 : y1;
                 for (int wz = 0; wz < kSubDim; ++wz) {
-                    const bool neonBand = (z == 6) && (wz == 3 || wz == 4);
+                    const bool trimBand = (z == 6) && (wz == 3 || wz == 4);
                     put_bits(g, sm, px, py, z, wz, kArPost4x4,
-                             neonBand ? m.neon_tube : m.concrete);
+                             trimBand ? m.tin : m.concrete);
                 }
             }
         }

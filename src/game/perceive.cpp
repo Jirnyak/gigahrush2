@@ -508,8 +508,16 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         if (n == nullptr) continue;
         ++out.heard;
         sen.heardDb = static_cast<std::uint8_t>(std::clamp(std::lround(se.heardDb), 1L, 255L));
-        if (immobile || human) continue;
+        if (human) continue;
         if (!(se.heardDb > kInvestigateDb)) continue;
+        const Steer* prevSteer = reg.try_get<const Steer>(e);
+        const bool fleeing = prevSteer != nullptr &&
+                             prevSteer->rank == SteerRank::Flee &&
+                             stamp - prevSteer->tick <= static_cast<std::uint32_t>(kPerceivePeriod);
+        if (!blind && !fleeing && finite3(se.apparentPos)) {
+            reg.emplace_or_replace<Aim>(e, Aim{se.apparentPos, stamp});
+        }
+        if (immobile) continue;
         const float dist = se.pathM;
         const vec3 apparentPos = se.apparentPos;
         if (dist <= kInvestigateArriveRadius) {

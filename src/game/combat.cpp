@@ -838,13 +838,17 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
                      charge_radius_m(b.explosiveG), b.src,
                      static_cast<DamageChannel>(b.ch), tick, seed, carves,
                      particles);
+            const std::uint32_t actorTok = noise_actor_token(
+                static_cast<std::uint32_t>(entt::to_integral(b.src)));
             if (noise != nullptr && b.fillMatId < kMaterialStepCount)
                 noise_publish(*noise, layer, b.at,
                               sound_noise_energy(kMaterialBlast[b.fillMatId],
                                                  static_cast<float>(b.explosiveG) *
                                                      kTntJoulePerGram),
-                              noise_actor_token(
-                                  static_cast<std::uint32_t>(entt::to_integral(b.src))));
+                              actorTok);
+            if (noise != nullptr && carves != nullptr && carves->count > carvesBefore)
+                noise_publish(*noise, layer, b.at,
+                              sound_noise(SoundRow::BlastDebris), actorTok);
             const CellType prod =
                 b.fillAtoms > 0 && b.fillMatId != 0
                     ? material_blast_product(b.fillMatId)

@@ -21,7 +21,7 @@ inline constexpr GravityRegime kBlameGravity = GravityRegime::NegZ;
 inline constexpr int kBlameGroundCoord = 3;
 
 
-inline constexpr std::uint32_t kBlameGenVersion = 15;
+inline constexpr std::uint32_t kBlameGenVersion = 16;
 
 void blame_declare_rules(World& world, int number, std::uint32_t seed);
 

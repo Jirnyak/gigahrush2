@@ -32,7 +32,7 @@ inline constexpr vec3 kMaterial[kMatCount] = {
     {0.343f, 0.166f, 0.035f},  // 13 rust
     {0.175f, 0.084f, 0.050f},  // 14 rubble
     {0.230f, 0.280f, 0.250f},  // 15 pipe_metal
-    {0.250f, 0.950f, 0.850f},  // 16 neon_tube
+    {0.620f, 0.820f, 0.780f},  // 16 neon_tube
     {0.620f, 0.700f, 0.720f},  // 17 glass
     {0.350f, 0.550f, 0.250f},  // 18 toxic_gas
     {0.090f, 0.090f, 0.100f},  // 19 asphalt
@@ -80,7 +80,7 @@ inline constexpr vec3 kMaterial[kMatCount] = {
     {0.279f, 0.147f, 0.076f},  // 61 rubble_tread
     {0.292f, 0.141f, 0.030f},  // 62 rubble_rust
     {0.196f, 0.238f, 0.212f},  // 63 rubble_pipe_metal
-    {0.212f, 0.807f, 0.722f},  // 64 rubble_neon_tube
+    {0.527f, 0.697f, 0.663f},  // 64 rubble_neon_tube
     {0.527f, 0.595f, 0.612f},  // 65 rubble_glass
     {0.076f, 0.076f, 0.085f},  // 66 rubble_asphalt
     {0.289f, 0.306f, 0.323f},  // 67 rubble_door_steel

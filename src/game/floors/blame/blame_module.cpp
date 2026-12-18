@@ -793,7 +793,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     const std::uint8_t downFace = anchor_face_pack(gf.axis, -gf.upSign);
     constexpr float kHalfPi = 1.5707963267948966f;
     std::uint32_t placed = 0u;
-    std::uint32_t lightBudget = 360u;
+    std::uint32_t lightBudget = 460u;
 
     struct WallFixtureSpec {
         PropId pid;
@@ -1050,8 +1050,8 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                   wrap_macro(walkZ + 1),
                                   anchor_face_pack(0, +1), PropId::BareBulb,
                                   (pi & 1) == 0
-                                      ? light_row("lift_beacon_red")
-                                      : light_row("cherenkov_blue"),
+                                      ? light_row("duty_lantern")
+                                      : light_row("bunker_cage_lamp"),
                                   0.18f, 0.0f))
                 ++placed;
             if (bl_try_stand_prop(reg, world, layer, occupied,
@@ -1332,9 +1332,9 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     }
 
     const LightId hubAxisLight[4] = {
-        light_row("lift_beacon_cyan"),
+        light_row("drl_fluorescent"),
         light_row("sodium_depot_lamp"),
-        light_row("quartz_uv_lamp"),
+        light_row("duty_lantern"),
         light_row("lift_beacon_red"),
     };
     std::uint32_t sanBlocks = 0u;
@@ -1419,7 +1419,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 hang_lobby_ceil(cx - 2, cy + 2, PropId::BareBulb,
                                 light_row("duty_lantern"), yaw, false);
             }
-        } else if ((band & 3) == 0 && (isLiftNode || (rh & 1u) == 0u)) {
+        } else if ((band & 1) == 0 && (isLiftNode || (rh & 1u) == 0u)) {
             hang_lobby_ceil(cx + 2, cy - 2, PropId::BareBulb,
                             isLiftNode ? hubAxisLight[liftHub & 3]
                                        : light_row("bunker_cage_lamp"),
@@ -1915,7 +1915,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     static constexpr int kHorizDir[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     constexpr std::uint32_t kStrata = 8u;
     constexpr std::uint32_t kStratumPropsCap = 44u;
-    constexpr std::uint32_t kStratumLightsCap = 10u;
+    constexpr std::uint32_t kStratumLightsCap = 16u;
 
     const CellType* types = grid.types().data();
     const SubMask* masks = grid.masks().data();

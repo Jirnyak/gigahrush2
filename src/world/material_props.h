@@ -838,7 +838,7 @@ inline constexpr float kMatAlbedoR[kMatCount] = {
     0.343f,  // 13 rust
     0.175f,  // 14 rubble
     0.230f,  // 15 pipe_metal
-    0.250f,  // 16 neon_tube
+    0.620f,  // 16 neon_tube
     0.620f,  // 17 glass
     0.350f,  // 18 toxic_gas
     0.090f,  // 19 asphalt
@@ -886,7 +886,7 @@ inline constexpr float kMatAlbedoR[kMatCount] = {
     0.279f,  // 61 rubble_tread
     0.292f,  // 62 rubble_rust
     0.196f,  // 63 rubble_pipe_metal
-    0.212f,  // 64 rubble_neon_tube
+    0.527f,  // 64 rubble_neon_tube
     0.527f,  // 65 rubble_glass
     0.076f,  // 66 rubble_asphalt
     0.289f,  // 67 rubble_door_steel
@@ -929,7 +929,7 @@ inline constexpr float kMatAlbedoG[kMatCount] = {
     0.166f,  // 13 rust
     0.084f,  // 14 rubble
     0.280f,  // 15 pipe_metal
-    0.950f,  // 16 neon_tube
+    0.820f,  // 16 neon_tube
     0.700f,  // 17 glass
     0.550f,  // 18 toxic_gas
     0.090f,  // 19 asphalt
@@ -977,7 +977,7 @@ inline constexpr float kMatAlbedoG[kMatCount] = {
     0.147f,  // 61 rubble_tread
     0.141f,  // 62 rubble_rust
     0.238f,  // 63 rubble_pipe_metal
-    0.807f,  // 64 rubble_neon_tube
+    0.697f,  // 64 rubble_neon_tube
     0.595f,  // 65 rubble_glass
     0.076f,  // 66 rubble_asphalt
     0.306f,  // 67 rubble_door_steel
@@ -1020,7 +1020,7 @@ inline constexpr float kMatAlbedoB[kMatCount] = {
     0.035f,  // 13 rust
     0.050f,  // 14 rubble
     0.250f,  // 15 pipe_metal
-    0.850f,  // 16 neon_tube
+    0.780f,  // 16 neon_tube
     0.720f,  // 17 glass
     0.250f,  // 18 toxic_gas
     0.100f,  // 19 asphalt
@@ -1068,7 +1068,7 @@ inline constexpr float kMatAlbedoB[kMatCount] = {
     0.076f,  // 61 rubble_tread
     0.030f,  // 62 rubble_rust
     0.212f,  // 63 rubble_pipe_metal
-    0.722f,  // 64 rubble_neon_tube
+    0.663f,  // 64 rubble_neon_tube
     0.612f,  // 65 rubble_glass
     0.085f,  // 66 rubble_asphalt
     0.323f,  // 67 rubble_door_steel

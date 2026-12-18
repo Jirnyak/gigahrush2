@@ -170,6 +170,176 @@ void pose_input(const Registry& reg, const NpcPool& pool, const GravityFrame& gf
     }
 }
 
+float smoothstep_f(float a, float b, float x) {
+    if (b <= a) return x >= b ? 1.0f : 0.0f;
+    const float t = std::fmax(0.0f, std::fmin(1.0f, (x - a) / (b - a)));
+    return t * t * (3.0f - 2.0f * t);
+}
+
+float bell_f(float center, float halfW, float x) {
+    if (!(halfW > 0.0f)) return 0.0f;
+    const float d = std::fabs(x - center) / halfW;
+    if (d >= 1.0f) return 0.0f;
+    const float t = 1.0f - d;
+    return t * t * (3.0f - 2.0f * t);
+}
+
+void apply_reload_pose(FormId form, const PoseInput& in, JointAngles& angles) {
+    std::uint8_t reloadSock = kFormNoSocket;
+    for (std::uint8_t s = 0; s < kMaxFormSockets; ++s) {
+        if (in.act.hand[s].active && in.act.hand[s].action == kActReload) {
+            reloadSock = s;
+            break;
+        }
+    }
+    if (reloadSock == kFormNoSocket) return;
+
+    const float u = std::fmax(
+        0.0f, std::fmin(1.0f, static_cast<float>(in.act.hand[reloadSock].phaseE3) * 0.001f));
+    const float enter = smoothstep_f(0.00f, 0.09f, u);
+    const float exit = 1.0f - smoothstep_f(0.90f, 1.00f, u);
+    const float env = enter * exit;
+    if (!(env > 1e-4f)) return;
+
+    bool otherBusy = false;
+    for (std::size_t r = 0; r < kPersonSlots; ++r) {
+        if (in.held[r] == kInvalidItem) continue;
+        const std::uint8_t s = slot_seg(slot_of_row(r)).socket;
+        if (s != kFormNoSocket && s != reloadSock) otherBusy = true;
+    }
+    for (std::uint8_t s = 0; s < kMaxFormSockets; ++s) {
+        if (s != reloadSock && in.act.hand[s].active) otherBusy = true;
+    }
+    const bool useOffhand = !otherBusy;
+    const float lp = in.act.lookPitch;
+    const float lpClamped = std::fmax(-0.55f, std::fmin(0.65f, lp));
+
+    const float stripDip = bell_f(0.11f, 0.06f, u);
+    const float seatJolt = bell_f(0.64f, 0.06f, u);
+    const float boltTug = bell_f(0.84f, 0.055f, u);
+
+    const FormDef& fd = form_def(form);
+    float reloadSide = 1.0f;
+    for (std::uint16_t i = 0; i < fd.count; ++i) {
+        const FormSegDef& sd = kFormSegs[fd.first + i];
+        if (sd.partRole == FormRole::Grasp && sd.socket == reloadSock) {
+            reloadSide = sd.jy > 0.0f ? 1.0f : (sd.jy < 0.0f ? -1.0f : 1.0f);
+            break;
+        }
+    }
+
+    for (std::uint16_t i = 0; i < fd.count; ++i) {
+        const FormSegDef& sd = kFormSegs[fd.first + i];
+        if (sd.parent == kFormNoParent) continue;
+        if (sd.partRole == FormRole::Grasp && sd.socket == reloadSock) {
+            const float inward = -reloadSide;
+            const float cantRaise =
+                smoothstep_f(0.00f, 0.14f, u) * (1.0f - smoothstep_f(0.86f, 1.00f, u));
+            const float sway = 0.025f * std::sin(u * 12.56637f) * cantRaise;
+            const float wantPitch = -1.38f - lp - 0.14f * cantRaise + 0.055f * stripDip -
+                                    0.11f * seatJolt + 0.085f * boltTug + sway;
+            const float wantYaw =
+                inward * (0.30f * cantRaise + 0.04f * seatJolt - 0.09f * boltTug);
+            angles.pitch[i] = angles.pitch[i] + (wantPitch - angles.pitch[i]) * env;
+            angles.yaw[i] = angles.yaw[i] + (wantYaw - angles.yaw[i]) * env;
+        } else if (useOffhand && sd.partRole == FormRole::Grasp && sd.socket != kFormNoSocket &&
+                   sd.socket != reloadSock) {
+            const float side = sd.jy > 0.0f ? 1.0f : (sd.jy < 0.0f ? -1.0f : -reloadSide);
+            const float inward = -side;
+            float wantPitch = angles.pitch[i];
+            float wantYaw = angles.yaw[i];
+            if (u < 0.22f) {
+                const float tReach = smoothstep_f(0.00f, 0.09f, u);
+                const float tPull = smoothstep_f(0.10f, 0.22f, u);
+                const float pMag = -1.36f - lpClamped;
+                const float pDrop = -0.72f - 0.35f * lpClamped;
+                const float yMag = inward * 0.44f;
+                const float yDrop = inward * 0.16f;
+                const float pMid = angles.pitch[i] + (pMag - angles.pitch[i]) * tReach;
+                const float yMid = angles.yaw[i] + (yMag - angles.yaw[i]) * tReach;
+                wantPitch = pMid + (pDrop - pMid) * tPull;
+                wantYaw = yMid + (yDrop - yMid) * tPull;
+            } else if (u < 0.55f) {
+                const float tDown = smoothstep_f(0.22f, 0.35f, u);
+                const float tUp = smoothstep_f(0.41f, 0.55f, u);
+                const float pDrop = -0.72f - 0.35f * lpClamped;
+                const float pPouch = -0.44f - 0.18f * lpClamped;
+                const float pBring = -1.34f - lpClamped;
+                const float yDrop = inward * 0.16f;
+                const float yPouch = -inward * 0.14f;
+                const float yBring = inward * 0.42f;
+                const float p1 = pDrop + (pPouch - pDrop) * tDown;
+                const float y1 = yDrop + (yPouch - yDrop) * tDown;
+                wantPitch = p1 + (pBring - p1) * tUp;
+                wantYaw = y1 + (yBring - y1) * tUp;
+            } else if (u < 0.78f) {
+                const float tSeat = smoothstep_f(0.55f, 0.64f, u);
+                const float tShift = smoothstep_f(0.70f, 0.78f, u);
+                const float pBring = -1.34f - lpClamped;
+                const float pSeat = -1.52f - lpClamped;
+                const float pBoltPrep = -1.44f - lpClamped;
+                const float yBring = inward * 0.42f;
+                const float ySeat = inward * 0.46f;
+                const float yBoltPrep = inward * 0.34f;
+                const float p1 = pBring + (pSeat - pBring) * tSeat;
+                const float y1 = yBring + (ySeat - yBring) * tSeat;
+                wantPitch = p1 + (pBoltPrep - p1) * tShift;
+                wantYaw = y1 + (yBoltPrep - y1) * tShift;
+            } else {
+                const float tRack = smoothstep_f(0.78f, 0.85f, u);
+                const float tRet = smoothstep_f(0.87f, 1.00f, u);
+                const float pBoltPrep = -1.44f - lpClamped;
+                const float pRack = -1.10f - lpClamped;
+                const float yBoltPrep = inward * 0.34f;
+                const float yRack = inward * 0.10f;
+                const float p1 = pBoltPrep + (pRack - pBoltPrep) * tRack;
+                const float y1 = yBoltPrep + (yRack - yBoltPrep) * tRack;
+                wantPitch = p1 + (angles.pitch[i] - p1) * tRet;
+                wantYaw = y1 + (angles.yaw[i] - y1) * tRet;
+            }
+            angles.pitch[i] = wantPitch;
+            angles.yaw[i] = wantYaw;
+        } else if (sd.partRole == FormRole::Rigid) {
+            angles.pitch[i] = 0.05f * env;
+            angles.yaw[i] = -reloadSide * 0.06f * env;
+        } else if (sd.partRole == FormRole::Sense) {
+            angles.pitch[i] = 0.07f * env;
+        }
+    }
+}
+
+void apply_reload_prop_frame(const PoseInput& in, FormId form, std::uint8_t socket, Frame& at) {
+    if (socket >= kMaxFormSockets || !in.act.hand[socket].active ||
+        in.act.hand[socket].action != kActReload)
+        return;
+    const float u = std::fmax(
+        0.0f, std::fmin(1.0f, static_cast<float>(in.act.hand[socket].phaseE3) * 0.001f));
+    const float cantEnv =
+        smoothstep_f(0.00f, 0.14f, u) * (1.0f - smoothstep_f(0.86f, 1.00f, u));
+    const float stripDip = bell_f(0.11f, 0.055f, u);
+    const float seatJolt = bell_f(0.64f, 0.055f, u);
+    const float boltTug = bell_f(0.84f, 0.050f, u);
+
+    float side = 1.0f;
+    const FormDef& fd = form_def(form);
+    for (std::uint16_t i = 0; i < fd.count; ++i) {
+        const FormSegDef& sd = kFormSegs[fd.first + i];
+        if (sd.partRole == FormRole::Grasp && sd.socket == socket) {
+            side = sd.jy > 0.0f ? 1.0f : (sd.jy < 0.0f ? -1.0f : 1.0f);
+            break;
+        }
+    }
+
+    const float roll = side * (0.62f * cantEnv - 0.10f * seatJolt + 0.08f * boltTug);
+    const float pitch = -0.14f * cantEnv - 0.07f * seatJolt + 0.08f * boltTug;
+    const vec3 localShift{-0.028f * boltTug, 0.0f, 0.022f * seatJolt - 0.012f * stripDip};
+    if (dot(localShift, localShift) > 1e-10f)
+        at.pos = wrap_pos(at.pos + quat_rotate(at.q, localShift), kWorldExtent);
+    const quat qRoll{std::sin(0.5f * roll), 0.0f, 0.0f, std::cos(0.5f * roll)};
+    const quat qPitch{0.0f, std::sin(0.5f * pitch), 0.0f, std::cos(0.5f * pitch)};
+    at.q = quat_normalize(quat_mul(at.q, quat_mul(qRoll, qPitch)));
+}
+
 void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entity e,
                const Transform& tr, FormId form, const vec3& half, std::uint64_t tick,
                BodyPoseTick& out) {
@@ -180,10 +350,12 @@ void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entit
     const FormDef& def = form_def(form);
     const PoseDrive* drive = reg.try_get<const PoseDrive>(e);
     JointAngles angles{};
-    if (drive != nullptr && drive->count == def.count)
+    if (drive != nullptr && drive->count == def.count) {
         angles = drive->at;
-    else
+    } else {
         form_pose_targets(form, in.scale, in.gait, in.act, angles);
+        apply_reload_pose(form, in, angles);
+    }
     float handKick[kMaxFormSockets]{};
     for (std::size_t r = 0; r < kPersonSlots; ++r) {
         if (held[r] == kInvalidItem) continue;
@@ -244,6 +416,7 @@ void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entit
         Frame at;
         if (!body_slot_frame(reg, e, gf, slot, at)) continue;
         const std::uint8_t socket = slot_seg(slot).socket;
+        apply_reload_prop_frame(in, form, socket, at);
         const float kick = socket < kMaxFormSockets ? handKick[socket] : 0.0f;
         if (kick > 0.0f) {
             const float backM = std::fmin(0.055f, 0.038f * kick);
@@ -292,6 +465,7 @@ PoseDriveTick pose_drive_step(Registry& reg, const NpcPool& pool, const LevelSta
         pose_input(reg, pool, gf, e, form, view.get<const AABB>(e).half, tick, in);
         JointAngles target;
         form_pose_targets(form, in.scale, in.gait, in.act, target);
+        apply_reload_pose(form, in, target);
         PoseDrive& d = reg.get_or_emplace<PoseDrive>(e);
         if (d.count != def.count) {
             d.at = target;

@@ -34,7 +34,6 @@ struct CollectorMats {
     CellType fuel;
     CellType glass;
     CellType lino;
-    CellType neon_tube;
     CellType painted_concrete;
     CellType pipe_metal;
     CellType plaster;
@@ -64,7 +63,6 @@ const CollectorMats& mats() {
         material_row("fuel"),
         material_row("glass"),
         material_row("lino"),
-        material_row("neon_tube"),
         material_row("painted_concrete"),
         material_row("pipe_metal"),
         material_row("plaster"),
@@ -1077,9 +1075,12 @@ void stamp_suspended_vats(MacroGrid& g, SubField<CellType>& sm,
                     put_cell(g, sm, x, y, 12, frameMat);
                 } else {
                     if (du == 0 && dv == 0) {
-                        if (!cracked)
+                        if (!cracked) {
                             put_bits(g, sm, x, y, 12, 6, kAllBits,
                                      mats().glass);
+                            put_bits(g, sm, x, y, 12, 7, kAllBits,
+                                     isAcid ? mats().plastic : mats().glass);
+                        }
                     } else {
                         put_bits(g, sm, x, y, 12, 6, kAllBits, mats().glass);
                         put_bits(g, sm, x, y, 12, 7, kAllBits,

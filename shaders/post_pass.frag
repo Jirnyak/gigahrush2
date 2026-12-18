@@ -40,14 +40,14 @@ float ign_grain(vec2 p) {
 }
 
 vec3 filmic_scurve3(vec3 v) {
-    vec3 t = v * (v + vec3(0.032)) / (v + vec3(0.040)) * 1.10;
+    vec3 t = v * (vec3(1.0) + vec3(0.65) / (vec3(1.0) + v * 22.0)) * 1.06;
     return t / (vec3(1.0) + max(t - vec3(0.72), vec3(0.0)) * 0.42);
 }
 
 vec3 filmic_grade(vec3 disp, float psiSevere) {
     vec3 lin = disp * disp;
     float lum = dot(lin, kRec709);
-    float u = (lum + 0.032) / (lum + 0.040) * 1.10;
+    float u = (1.0 + 0.65 / (1.0 + lum * 22.0)) * 1.06;
     float scale = u / (1.0 + max(lum * u - 0.72, 0.0) * 0.42);
     vec3 perCh = filmic_scurve3(lin);
     vec3 graded = mix(perCh, lin * scale, 0.75);

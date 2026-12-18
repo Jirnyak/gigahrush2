@@ -66,7 +66,6 @@ struct LabMats {
     CellType asphalt;
     CellType rubber;
     CellType rubble_glass;
-    CellType neon_tube;
 };
 
 const LabMats& lab_mats() {
@@ -90,7 +89,6 @@ const LabMats& lab_mats() {
         material_row("asphalt"),
         material_row("rubber"),
         material_row("rubble_glass"),
-        material_row("neon_tube"),
     };
     return m;
 }
@@ -339,9 +337,6 @@ void lab_stamp_base(MacroGrid& g, SubField<CellType>& sm, int number,
                     }
                     if (isCorner) {
                         put_cell(g, sm, x, y, z, m.tin);
-                        if (z == 5 || z == 6)
-                            put_bits(g, sm, x, y, z, 4, kLabPost2x2,
-                                     m.neon_tube);
                         continue;
                     }
                     const std::uint64_t pane = onXWall ? kLabThinX : kLabThinY;
@@ -349,7 +344,7 @@ void lab_stamp_base(MacroGrid& g, SubField<CellType>& sm, int number,
                         put_bits(g, sm, x, y, z, wz, pane,
                                  (z == 3 && wz < 2) ? m.white_tile
                                                     : ((z == 8 && wz == 6)
-                                                           ? m.neon_tube
+                                                           ? m.tin
                                                            : m.glass));
                 }
             }
@@ -444,11 +439,10 @@ void lab_stamp_base(MacroGrid& g, SubField<CellType>& sm, int number,
                     (x == v.x0 || x == v.x1 || y == v.y0 || y == v.y1);
                 if (corner) {
                     for (int z = 3; z <= 6; ++z) {
-                        put_cell(g, sm, x, y, z, m.tin);
-                        if (z == 4 || z == 5) {
-                            for (int wz = 2; wz <= 5; ++wz)
-                                put_bits(g, sm, x, y, z, wz, kLabPost2x2,
-                                         m.neon_tube);
+                        put_cell(g, sm, x, y, z, m.asphalt);
+                        if (z == 3) {
+                            put_bits(g, sm, x, y, z, 0, kLabAllBits, m.rubber);
+                            put_bits(g, sm, x, y, z, 1, kLabAllBits, m.rubber);
                         }
                     }
                 } else if (border) {
@@ -460,13 +454,13 @@ void lab_stamp_base(MacroGrid& g, SubField<CellType>& sm, int number,
                                                           : kLabBandN));
                     for (int z = 3; z <= 5; ++z) {
                         for (int wz = 0; wz < kSubDim; ++wz) {
-                            const bool hoop = (z == 3 && wz == 0) ||
+                            const bool hoop = (z == 3 && wz <= 1) ||
                                               (z == 5 && wz == 7);
                             put_bits(g, sm, x, y, z, wz, pane,
                                      hoop ? m.rubber : m.glass);
                         }
                     }
-                    put_cell(g, sm, x, y, 6, m.tin);
+                    put_cell(g, sm, x, y, 6, m.asphalt);
                 } else {
                     put_bits(g, sm, x, y, 6, 0, kLabAllBits, m.glass);
                     put_bits(g, sm, x, y, 6, 1, kLabAllBits, m.glass);
@@ -561,7 +555,7 @@ void lab_stamp_structure(MacroGrid& g, SubField<CellType>& sm) {
                 put_cell(g, sm, px, py, 6, m.painted_concrete);
                 put_bits(g, sm, px, py, 6, 0, kLabAllBits,
                          (dx == 0 || dy == 0) && ((dx + dy) & 1) == 0
-                             ? m.neon_tube
+                             ? m.tin
                              : m.white_tile);
                 put_cell(g, sm, px, py, 7, m.concrete);
             }
@@ -775,7 +769,7 @@ void lab_stamp_gallery_rails(MacroGrid& g, SubField<CellType>& sm) {
             for (int wz = 0; wz < kSubDim; ++wz)
                 put_bits(g, sm, x, 99, z, wz, lab_rect_mask(0, 7, 6, 7),
                          mullion ? m.tin
-                                 : ((z == 11 && wz == 7) ? m.neon_tube
+                                 : ((z == 11 && wz == 7) ? m.tin
                                                          : m.glass));
         }
         for (int y = 94; y <= 98; ++y) {

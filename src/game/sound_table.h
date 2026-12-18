@@ -8,7 +8,7 @@
 
 namespace giga::game {
 
-inline constexpr std::uint8_t kSoundCount = 82u;
+inline constexpr std::uint8_t kSoundCount = 86u;
 inline constexpr std::uint8_t kSoundPartialMax = 8u;
 inline constexpr std::uint8_t kSoundTakeMax = 16u;
 
@@ -95,6 +95,10 @@ enum class SoundRow : std::uint8_t {
     MechPm,
     Pouch,
     StepCloth,
+    ImpactConcrete,
+    ImpactMetal,
+    ImpactWood,
+    ImpactGlass,
     Count
 };
 
@@ -288,6 +292,14 @@ inline constexpr SoundDef kSoundDefs[kSoundCount] = {
     {"pouch", 74.0f, 1300u, 6u, 5u, {"weapons/pouch_01.wav", "weapons/pouch_02.wav", "weapons/pouch_03.wav", "weapons/pouch_04.wav", "weapons/pouch_05.wav"}, 380.0f, 1.0f, 0.12f, 180.0f, 500u, 0.05f, 1.5f, 0.0f, 1u, {{1.0f, 0.06f, 40.0f}}},
     // body: шорох одежды и снаряжения при ходьбе поверх шага (16 дублей)
     {"step_cloth", 58.0f, 600u, 6u, 16u, {"body/cloth_01.wav", "body/cloth_02.wav", "body/cloth_03.wav", "body/cloth_04.wav", "body/cloth_05.wav", "body/cloth_06.wav", "body/cloth_07.wav", "body/cloth_08.wav", "body/cloth_09.wav", "body/cloth_10.wav", "body/cloth_11.wav", "body/cloth_12.wav", "body/cloth_13.wav", "body/cloth_14.wav", "body/cloth_15.wav", "body/cloth_16.wav"}, 320.0f, 1.0f, 0.1f, 140.0f, 400u, 0.06f, 2.0f, 0.0f, 1u, {{1.0f, 0.05f, 35.0f}}},
+    // melee: удар пули или обломка по бетону, кирпичу и асфальту: сухой щелчок и крошка, 66 дБА при 120 Дж (пуля АК ~69 дБ, туша ~74 дБ)
+    {"impact_concrete", 66.0f, 320u, 2u, 3u, {"sfx/melee_concrete_01.wav", "sfx/melee_concrete_02.wav", "sfx/melee_concrete_03.wav"}, 180.0f, 0.85f, 0.14f, 32.0f, 220u, 0.06f, 1.8f, 120.0f, 2u, {{1.0f, 0.22f, 24.0f}, {2.6f, 0.12f, 14.0f}}},
+    // melee: удар пули или обломка по стали, трубе и бронелисту: сухой металлический рикошет, 70 дБА при 120 Дж (пуля АК ~73 дБ)
+    {"impact_metal", 70.0f, 380u, 2u, 3u, {"sfx/melee_metal_01.wav", "sfx/melee_metal_02.wav", "sfx/melee_metal_03.wav"}, 760.0f, 0.98f, 0.09f, 20.0f, 260u, 0.06f, 1.8f, 120.0f, 3u, {{1.0f, 0.22f, 70.0f}, {2.76f, 0.14f, 42.0f}, {5.4f, 0.08f, 22.0f}}},
+    // melee: удар пули или обломка по доске, паркету и пластику: короткий деревянный треск, 64 дБА при 120 Дж (пуля АК ~67 дБ)
+    {"impact_wood", 64.0f, 320u, 2u, 3u, {"sfx/wood_break_01.wav", "sfx/wood_break_02.wav", "sfx/wood_break_03.wav"}, 220.0f, 0.9f, 0.14f, 42.0f, 240u, 0.06f, 1.8f, 120.0f, 3u, {{1.0f, 0.2f, 36.0f}, {2.5f, 0.12f, 20.0f}, {4.2f, 0.07f, 12.0f}}},
+    // melee: удар пули или обломка по стеклу, лампе и кафелю: резкий хруст и осыпь, 72 дБА при 100 Дж (пуля АК ~76 дБ)
+    {"impact_glass", 72.0f, 450u, 2u, 4u, {"sfx/glass_shatter_01.wav", "sfx/glass_shatter_02.wav", "sfx/glass_shatter_03.wav", "sfx/glass_shatter_04.wav"}, 1950.0f, 0.95f, 0.18f, 70.0f, 340u, 0.06f, 1.8f, 100.0f, 4u, {{1.0f, 0.2f, 55.0f}, {1.73f, 0.16f, 40.0f}, {2.9f, 0.12f, 28.0f}, {4.3f, 0.08f, 18.0f}}},
 };
 
 inline const SoundDef& sound_def(SoundRow r) {
@@ -392,94 +404,94 @@ inline constexpr SoundRow kMaterialStep[kMaterialStepCount] = {
 
 inline constexpr SoundRow kMaterialImpact[kMaterialStepCount] = {
     SoundRow::Count,  // air
-    SoundRow::BodyFall,  // concrete
+    SoundRow::ImpactConcrete,  // concrete
     SoundRow::BodyFall,  // soil
     SoundRow::Count,  // water
-    SoundRow::BodyFall,  // slab_tan
-    SoundRow::BodyFall,  // door
-    SoundRow::BodyFall,  // hub_pad
-    SoundRow::BodyFall,  // plaster
-    SoundRow::BodyFall,  // parquet
-    SoundRow::BodyFall,  // shop_shutter
-    SoundRow::BodyFall,  // lino
-    SoundRow::BodyFall,  // factory_wall
-    SoundRow::BodyFall,  // tread
-    SoundRow::BodyFall,  // rust
-    SoundRow::BodyFall,  // rubble
-    SoundRow::BodyFall,  // pipe_metal
-    SoundRow::BodyFall,  // neon_tube
-    SoundRow::BodyFall,  // glass
+    SoundRow::ImpactConcrete,  // slab_tan
+    SoundRow::ImpactMetal,  // door
+    SoundRow::ImpactConcrete,  // hub_pad
+    SoundRow::ImpactConcrete,  // plaster
+    SoundRow::ImpactWood,  // parquet
+    SoundRow::ImpactMetal,  // shop_shutter
+    SoundRow::ImpactConcrete,  // lino
+    SoundRow::ImpactMetal,  // factory_wall
+    SoundRow::ImpactMetal,  // tread
+    SoundRow::ImpactMetal,  // rust
+    SoundRow::ImpactConcrete,  // rubble
+    SoundRow::ImpactMetal,  // pipe_metal
+    SoundRow::ImpactGlass,  // neon_tube
+    SoundRow::ImpactGlass,  // glass
     SoundRow::Count,  // toxic_gas
-    SoundRow::BodyFall,  // asphalt
-    SoundRow::BodyFall,  // door_steel
-    SoundRow::BodyFall,  // door_hermetic
+    SoundRow::ImpactConcrete,  // asphalt
+    SoundRow::ImpactMetal,  // door_steel
+    SoundRow::ImpactMetal,  // door_hermetic
     SoundRow::Count,  // urine
     SoundRow::Count,  // acid
     SoundRow::Count,  // smoke
     SoundRow::Count,  // blood
     SoundRow::Count,  // fire
     SoundRow::Count,  // fuel
-    SoundRow::BodyFall,  // tnt
-    SoundRow::BodyFall,  // wood
+    SoundRow::ImpactWood,  // tnt
+    SoundRow::ImpactWood,  // wood
     SoundRow::BodyFall,  // fabric
-    SoundRow::BodyFall,  // ceramic
-    SoundRow::BodyFall,  // plastic
-    SoundRow::BodyFall,  // tin
+    SoundRow::ImpactGlass,  // ceramic
+    SoundRow::ImpactWood,  // plastic
+    SoundRow::ImpactMetal,  // tin
     SoundRow::Count,  // methane
     SoundRow::Count,  // alcohol
     SoundRow::Count,  // napalm
     SoundRow::BodyFall,  // flesh
     SoundRow::BodyFall,  // rubber
     SoundRow::BodyFall,  // skin
-    SoundRow::BodyFall,  // brick
-    SoundRow::BodyFall,  // terrazzo
-    SoundRow::BodyFall,  // dirty_concrete
-    SoundRow::BodyFall,  // ceramic_tile
+    SoundRow::ImpactConcrete,  // brick
+    SoundRow::ImpactConcrete,  // terrazzo
+    SoundRow::ImpactConcrete,  // dirty_concrete
+    SoundRow::ImpactGlass,  // ceramic_tile
     SoundRow::BodyFall,  // burlap
-    SoundRow::BodyFall,  // painted_concrete
-    SoundRow::BodyFall,  // painted_wood
+    SoundRow::ImpactConcrete,  // painted_concrete
+    SoundRow::ImpactWood,  // painted_wood
     SoundRow::BodyFall,  // rubber_floor
-    SoundRow::BodyFall,  // asbestos_slate
-    SoundRow::BodyFall,  // white_ceramic_tile
-    SoundRow::BodyFall,  // wallpaper
-    SoundRow::BodyFall,  // rubble_concrete
+    SoundRow::ImpactConcrete,  // asbestos_slate
+    SoundRow::ImpactGlass,  // white_ceramic_tile
+    SoundRow::ImpactConcrete,  // wallpaper
+    SoundRow::ImpactConcrete,  // rubble_concrete
     SoundRow::BodyFall,  // rubble_soil
-    SoundRow::BodyFall,  // rubble_slab_tan
-    SoundRow::BodyFall,  // rubble_door
-    SoundRow::BodyFall,  // rubble_hub_pad
-    SoundRow::BodyFall,  // rubble_plaster
-    SoundRow::BodyFall,  // rubble_parquet
-    SoundRow::BodyFall,  // rubble_shop_shutter
-    SoundRow::BodyFall,  // rubble_lino
-    SoundRow::BodyFall,  // rubble_factory_wall
-    SoundRow::BodyFall,  // rubble_tread
-    SoundRow::BodyFall,  // rubble_rust
-    SoundRow::BodyFall,  // rubble_pipe_metal
-    SoundRow::BodyFall,  // rubble_neon_tube
-    SoundRow::BodyFall,  // rubble_glass
-    SoundRow::BodyFall,  // rubble_asphalt
-    SoundRow::BodyFall,  // rubble_door_steel
-    SoundRow::BodyFall,  // rubble_door_hermetic
-    SoundRow::BodyFall,  // rubble_tnt
-    SoundRow::BodyFall,  // rubble_wood
+    SoundRow::ImpactConcrete,  // rubble_slab_tan
+    SoundRow::ImpactMetal,  // rubble_door
+    SoundRow::ImpactConcrete,  // rubble_hub_pad
+    SoundRow::ImpactConcrete,  // rubble_plaster
+    SoundRow::ImpactWood,  // rubble_parquet
+    SoundRow::ImpactMetal,  // rubble_shop_shutter
+    SoundRow::ImpactConcrete,  // rubble_lino
+    SoundRow::ImpactMetal,  // rubble_factory_wall
+    SoundRow::ImpactMetal,  // rubble_tread
+    SoundRow::ImpactMetal,  // rubble_rust
+    SoundRow::ImpactMetal,  // rubble_pipe_metal
+    SoundRow::ImpactGlass,  // rubble_neon_tube
+    SoundRow::ImpactGlass,  // rubble_glass
+    SoundRow::ImpactConcrete,  // rubble_asphalt
+    SoundRow::ImpactMetal,  // rubble_door_steel
+    SoundRow::ImpactMetal,  // rubble_door_hermetic
+    SoundRow::ImpactWood,  // rubble_tnt
+    SoundRow::ImpactWood,  // rubble_wood
     SoundRow::BodyFall,  // rubble_fabric
-    SoundRow::BodyFall,  // rubble_ceramic
-    SoundRow::BodyFall,  // rubble_plastic
-    SoundRow::BodyFall,  // rubble_tin
+    SoundRow::ImpactGlass,  // rubble_ceramic
+    SoundRow::ImpactWood,  // rubble_plastic
+    SoundRow::ImpactMetal,  // rubble_tin
     SoundRow::BodyFall,  // rubble_flesh
     SoundRow::BodyFall,  // rubble_rubber
     SoundRow::BodyFall,  // rubble_skin
-    SoundRow::BodyFall,  // rubble_brick
-    SoundRow::BodyFall,  // rubble_terrazzo
-    SoundRow::BodyFall,  // rubble_dirty_concrete
-    SoundRow::BodyFall,  // rubble_ceramic_tile
+    SoundRow::ImpactConcrete,  // rubble_brick
+    SoundRow::ImpactConcrete,  // rubble_terrazzo
+    SoundRow::ImpactConcrete,  // rubble_dirty_concrete
+    SoundRow::ImpactGlass,  // rubble_ceramic_tile
     SoundRow::BodyFall,  // rubble_burlap
-    SoundRow::BodyFall,  // rubble_painted_concrete
-    SoundRow::BodyFall,  // rubble_painted_wood
+    SoundRow::ImpactConcrete,  // rubble_painted_concrete
+    SoundRow::ImpactWood,  // rubble_painted_wood
     SoundRow::BodyFall,  // rubble_rubber_floor
-    SoundRow::BodyFall,  // rubble_asbestos_slate
-    SoundRow::BodyFall,  // rubble_white_ceramic_tile
-    SoundRow::BodyFall,  // rubble_wallpaper
+    SoundRow::ImpactConcrete,  // rubble_asbestos_slate
+    SoundRow::ImpactGlass,  // rubble_white_ceramic_tile
+    SoundRow::ImpactConcrete,  // rubble_wallpaper
 };
 
 inline constexpr SoundRow kMaterialBlast[kMaterialStepCount] = {

@@ -22,7 +22,7 @@ inline constexpr GravityRegime kPadicGravity = GravityRegime::NegZ;
 inline constexpr int kPadicGroundCoord = 3;
 
 
-inline constexpr std::uint32_t kPadicGenVersion = 13;
+inline constexpr std::uint32_t kPadicGenVersion = 14;
 
 void padic_declare_rules(World& world, int number, std::uint32_t seed);
 

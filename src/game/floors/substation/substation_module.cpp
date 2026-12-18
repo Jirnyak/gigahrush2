@@ -18,7 +18,7 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr std::uint32_t kSubMaxLights = 256u;
+inline constexpr std::uint32_t kSubMaxLights = 310u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
 
@@ -188,10 +188,10 @@ Entity sub_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
 void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubPlaceState& st,
                                  std::uint32_t& placed) {
     const LightId lRed = light_row("lift_beacon_red");
-    const LightId lCyan = light_row("lift_beacon_cyan");
+    const LightId lDuty = light_row("duty_lantern");
     const LightId lWeld = light_row("welding_floodlight");
     const LightId lDrl = light_row("drl_fluorescent");
-    const LightId lUv = light_row("quartz_uv_lamp");
+    const LightId lCage = light_row("bunker_cage_lamp");
     const LightId lEmerg = light_row("emergency_red_plafon");
     const LightId lTerm = light_row("terminal");
     const InteractId iTerm = interact_row("terminal");
@@ -206,7 +206,7 @@ void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubPlaceState& st,
 
         if (sub_place_light(ctx, st, hx + 4, hy, 26, kFaceNegZ,
                             PropId::FloodLamp,
-                            (hub & 1) == 0 ? lRed : lCyan, 1.2f,
+                            (hub & 1) == 0 ? lRed : lDuty, 1.2f,
                             static_cast<std::uint8_t>(hub & 3)) !=
             entt::null)
             ++placed;
@@ -220,7 +220,7 @@ void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubPlaceState& st,
 
         if (sub_place_light(ctx, st, hx - 4, hy + 4, 26, kFaceNegZ,
                             PropId::FloodLamp,
-                            (hub & 1) == 0 ? lUv : lEmerg, 1.4f,
+                            (hub & 1) == 0 ? lCage : lDuty, 1.4f,
                             static_cast<std::uint8_t>((hub + 1) & 3)) !=
             entt::null)
             ++placed;
@@ -299,7 +299,7 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubPlaceState& st,
                                    std::uint32_t& placed) {
     const LightId lDrl = light_row("drl_fluorescent");
     const LightId lWeld = light_row("welding_floodlight");
-    const LightId lUv = light_row("quartz_uv_lamp");
+    const LightId lDuty = light_row("duty_lantern");
     const LightId lCherenkov = light_row("cherenkov_blue");
     const LightId lEmerg = light_row("emergency_red_plafon");
 
@@ -357,7 +357,7 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubPlaceState& st,
             ++placed;
 
         if (sub_place_light(ctx, st, bx, 48, 14, kFaceNegZ, PropId::BareBulb,
-                            (i & 1) == 0 ? lEmerg : lCherenkov, 0.35f, ph) !=
+                            (i & 1) == 0 ? lDuty : lDrl, 0.35f, ph) !=
             entt::null)
             ++placed;
 
@@ -441,7 +441,7 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubPlaceState& st,
         if (y >= 28 && y <= 68) continue;
         const std::uint8_t ph = static_cast<std::uint8_t>((y / 20) & 3);
         if (sub_place_light(ctx, st, 48, y, 44, kFaceNegZ, PropId::FloodLamp,
-                            (ph & 1u) == 0u ? lUv : lDrl, 1.4f, ph) !=
+                            (ph & 1u) == 0u ? lDuty : lDrl, 1.4f, ph) !=
             entt::null)
             ++placed;
     }
@@ -458,7 +458,7 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubPlaceState& st,
                             static_cast<std::uint8_t>(vi & 3)) != entt::null)
             ++placed;
         if (sub_place_light(ctx, st, vx, sideY, 14, kFaceNegZ, PropId::BareBulb,
-                            (vi & 1) == 0 ? lCherenkov : lEmerg, 0.30f,
+                            (vi & 1) == 0 ? lDrl : lDuty, 0.30f,
                             static_cast<std::uint8_t>(vi & 3)) != entt::null)
             ++placed;
         if (sub_place_stand(ctx, st, vx - 3, vy, 2, 0u, PropId::AcidBarrel) !=

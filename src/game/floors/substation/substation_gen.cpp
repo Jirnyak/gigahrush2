@@ -88,7 +88,6 @@ struct SubMats {
     CellType water;
     CellType plaster;
     CellType acid;
-    CellType neon_tube;
 };
 
 const SubMats& sub_mats() {
@@ -111,7 +110,6 @@ const SubMats& sub_mats() {
         material_row("water"),
         material_row("plaster"),
         material_row("acid"),
-        material_row("neon_tube"),
     };
     return m;
 }
@@ -473,7 +471,7 @@ void sub_stamp_transformer_banks_and_cables(MacroGrid& g,
                     put_bits(g, sm, x, by, 20, wz, kSubPost2x2, m.ceramic);
                     put_bits(g, sm, x, by, 36, wz, kSubPost2x2, m.ceramic);
                 }
-                put_bits(g, sm, x, by, 19, 2, kSubPost2x2, m.neon_tube);
+                put_bits(g, sm, x, by, 19, 2, kSubPost2x2, m.ceramic);
             }
         }
     }
@@ -578,8 +576,8 @@ void sub_stamp_hub_galleries_and_shelters(MacroGrid& g,
                 const int py = (p & 2) == 0 ? h.gallery.y0 : h.gallery.y1;
                 put_cell(g, sm, px, py, z, m.concrete);
                 if (z == 5 || z == 6) {
-                    put_bits(g, sm, px, py, z, 3, kSubPost4x4, m.neon_tube);
-                    put_bits(g, sm, px, py, z, 4, kSubPost4x4, m.neon_tube);
+                    put_bits(g, sm, px, py, z, 3, kSubPost4x4, m.tin);
+                    put_bits(g, sm, px, py, z, 4, kSubPost4x4, m.tin);
                 }
             }
         }
@@ -918,7 +916,7 @@ void sub_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
             }
             if (y == 30 && x >= 42 && x <= 54) {
                 put_bits(g, sm, x, y, kSubCatwalkZ1 + 2, 3, kSubRailN,
-                         m.neon_tube);
+                         m.pipe_metal);
             }
         }
     }
@@ -944,12 +942,12 @@ void sub_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
                     (x == v.x0 || x == v.x1 || y == v.y0 || y == v.y1);
                 if (corner) {
                     for (int z = 3; z <= 7; ++z) {
-                        put_cell(g, sm, x, y, z,
-                                 (z == 5) ? m.ceramic : m.tin);
-                        if (z == 4 || z == 6) {
-                            for (int wz = 2; wz <= 5; ++wz)
-                                put_bits(g, sm, x, y, z, wz, kSubPost2x2,
-                                         m.neon_tube);
+                        put_cell(g, sm, x, y, z, m.asphalt);
+                        if (z == 3) {
+                            put_bits(g, sm, x, y, z, 0, kSubAllBits, m.rubber);
+                            put_bits(g, sm, x, y, z, 1, kSubAllBits, m.rubber);
+                        } else if (z == 5) {
+                            put_bits(g, sm, x, y, z, 0, kSubAllBits, m.rubber);
                         }
                     }
                     for (int z = 8; z <= 13; ++z)
@@ -965,14 +963,14 @@ void sub_stamp_diagonals_and_detail(MacroGrid& g, SubField<CellType>& sm,
                                                           : kSubBandN));
                     for (int z = 3; z <= 6; ++z) {
                         for (int wz = 0; wz < kSubDim; ++wz) {
-                            const bool hoop = (z == 3 && wz == 0) ||
+                            const bool hoop = (z == 3 && wz <= 1) ||
                                               (z == 5 && wz == 0) ||
                                               (z == 6 && wz == 7);
                             put_bits(g, sm, x, y, z, wz, pane,
                                      hoop ? m.rubber : m.glass);
                         }
                     }
-                    put_cell(g, sm, x, y, 7, m.tin);
+                    put_cell(g, sm, x, y, 7, m.asphalt);
                 } else {
                     put_bits(g, sm, x, y, 7, 0, kSubAllBits, m.glass);
                     put_bits(g, sm, x, y, 7, 1, kSubAllBits, m.glass);

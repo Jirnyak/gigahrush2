@@ -216,7 +216,7 @@ int ld_pick_collapsed_m(int number, std::uint32_t seed) {
 void ld_place_hubs(const FloorPlaceCtx& ctx, LdLightBudget& budget,
                    std::uint32_t& placed) {
     const LightId lBeacons[kFastHubsPerFloor] = {
-        light_row("lift_beacon_red"), light_row("lift_beacon_cyan"),
+        light_row("lift_beacon_red"), light_row("duty_lantern"),
         light_row("sodium_depot_lamp"), light_row("drl_fluorescent"),
     };
     const LightId lEmerg = light_row("emergency_red_plafon");

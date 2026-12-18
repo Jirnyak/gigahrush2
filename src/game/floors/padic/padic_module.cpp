@@ -650,16 +650,16 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     };
 
     const LightId hubPrimary[4] = {
-        light_row("lift_beacon_red"),
-        light_row("lift_beacon_cyan"),
         light_row("padic_stair_bulb"),
-        light_row("sodium_depot_lamp"),
+        light_row("duty_lantern"),
+        light_row("padic_stair_bulb"),
+        light_row("lift_beacon_red"),
     };
     const LightId hubSecondary[4] = {
+        light_row("duty_lantern"),
+        light_row("bunker_cage_lamp"),
         light_row("drl_fluorescent"),
         light_row("duty_lantern"),
-        light_row("quartz_uv_lamp"),
-        light_row("emergency_red_plafon"),
     };
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hx = 0u, hy = 0u;
@@ -669,13 +669,24 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         if (hang_lamp(cx + 2, cy, 5, PropId::BareBulb, 0.25f,
                       hubPrimary[hub & 3]))
             ++count;
+        if (hang_lamp(cx - 2, cy, 5, PropId::BareBulb, 0.25f,
+                      light_row("duty_lantern")))
+            ++count;
         if (hang_lamp(cx, cy + 2, 5, PropId::BareBulb, 0.25f,
                       hubSecondary[hub & 3]))
             ++count;
         for (int b = 0; b <= kLastBase; b += kStorey) {
-            const int bz = b + 1;
-            if (hang_lamp(cx + 1, cy + 1, bz, PropId::PadicStairBulb, 0.3f,
-                          hubPrimary[hub & 3]))
+            const int storeyIdx = b / kStorey;
+            if (b == 3) continue;
+            if (b != 0 && (storeyIdx & 1) == 0) continue;
+            const int ceilZ = b + 2;
+            const int ox = ((storeyIdx >> 1) & 1) == 0 ? 2 : -2;
+            const LightId lobbyLid = b <= 30
+                ? light_row("bunker_cage_lamp")
+                : ((storeyIdx & 3) == 1 ? light_row("padic_stair_bulb")
+                                        : light_row("duty_lantern"));
+            if (hang_lamp(cx + ox, cy, ceilZ, PropId::PadicStairBulb, 0.25f,
+                          lobbyLid))
                 ++count;
         }
         for (int b : {3, 12, 24, 36}) {
@@ -761,17 +772,18 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     }
 
     std::uint32_t mouthFountains = 0;
-    constexpr std::uint32_t kPadicMaxStairLamps = 128u;
+    constexpr std::uint32_t kPadicMaxStairLamps = 260u;
     std::uint32_t stairLamps = 0;
     for (int b = 0; b <= kLastBase; b += kStorey) {
         const int storeyIdx = b / kStorey;
         const bool basement = b <= 35;
         const bool attic = b >= 90;
         const LightId mouthLid = basement
-            ? ((storeyIdx & 1) == 0 ? light_row("emergency_red_plafon")
+            ? ((storeyIdx % 4) == 0 ? light_row("emergency_red_plafon")
                                     : light_row("bunker_cage_lamp"))
             : (attic ? light_row("drl_fluorescent")
-                     : light_row("padic_stair_bulb"));
+                     : ((storeyIdx & 1) == 0 ? light_row("duty_lantern")
+                                             : light_row("padic_stair_bulb")));
         for (int bj = 0; bj < kLatticeDim; ++bj) {
             for (int bi = 0; bi < kLatticeDim; ++bi) {
                 if (((bi + bj) & 1) != 0) continue;
@@ -781,33 +793,16 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 const int sy = by + 1;
 
                 const int airZ = b + 1;
-                if ((b <= 36 && (storeyIdx & 1) == 0) || (storeyIdx % 3) == 0 || b == 3) {
+                if (b == 3 || (storeyIdx & 1) == 0) {
                     if (stairLamps < kPadicMaxStairLamps &&
                         try_spawn_bulb(sx, by, airZ, mouthLid)) {
                         ++count;
                         ++stairLamps;
                     }
-                    if (((bi + bj + storeyIdx) & 1) == 0 &&
-                        stairLamps < kPadicMaxStairLamps) {
-                        if (try_spawn_bulb(sx, sy + 1, airZ,
-                                           basement ? light_row("quartz_uv_lamp")
-                                                    : (attic ? light_row("duty_lantern")
-                                                             : light_row("drl_fluorescent")))) {
-                            ++count;
-                            ++stairLamps;
-                        }
-                    }
                 }
                 if (b == 3 && stairLamps < kPadicMaxStairLamps &&
                     try_spawn_bulb(sx, sy, airZ,
                                    light_row("padic_stair_bulb"))) {
-                    ++count;
-                    ++stairLamps;
-                }
-                if (storeyIdx % 3 == 1 && stairLamps < kPadicMaxStairLamps &&
-                    try_spawn_bulb(sx + 2, sy, airZ,
-                                   basement ? light_row("duty_lantern")
-                                            : light_row("drl_fluorescent"))) {
                     ++count;
                     ++stairLamps;
                 }
@@ -1033,7 +1028,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     }
     for (int b = 0; b <= kLastBase; b += kStorey) {
         const int storeyIdx = b / kStorey;
-        if ((storeyIdx % 4) != 1 && b != 3 && b != 21 && b != 45 && b != 69)
+        if ((storeyIdx % 3) != 1 && b != 0 && b != 3 && b != 6 && b != 21)
             continue;
         const LightId cLidA = b <= 35
             ? (b == 21 ? light_row("padic_stair_bulb")
@@ -1058,7 +1053,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     count += corridorLamps;
 
     std::uint32_t roomLamps = 0, burntLamps = 0;
-    constexpr std::uint32_t kPadicMaxRoomLamps = 210u;
+    constexpr std::uint32_t kPadicMaxRoomLamps = 260u;
     for (std::size_t i = 0; i < ctx.rooms.size(); ++i) {
         const RoomId id = static_cast<RoomId>(i + 1);
         const auto rboxes = ctx.rooms.room_boxes(id);
@@ -1070,7 +1065,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         const std::uint32_t lh = hash_u32(ctx.seed ^ 0x4C414D50u ^
                       (static_cast<std::uint32_t>(i + 1) * 0x9E3779B9u));
         const std::uint32_t mod =
-            (bx.z <= 24u || (decl[kVerbToilet] > 0 && bx.z <= 48u)) ? 7u : 19u;
+            (bx.z <= 24u || (decl[kVerbToilet] > 0 && bx.z <= 48u)) ? 5u : 13u;
         if (roomLamps >= kPadicMaxRoomLamps || (lh % mod) != 0u) {
             ++burntLamps;
             continue;

@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
+#include <cstring>
 
 #include "world/field.h"
 #include "world/material_props.h"
@@ -34,11 +36,10 @@ inline std::uint8_t medium_harm_channel(std::uint32_t h) {
 }
 
 inline Field<std::uint32_t>& medium_harm_field(World& w) {
-    return w.fields().get_or_create<std::uint32_t>(kMediumHarmField);
+    return w.get_or_create_medium_harm();
 }
 inline const std::uint32_t* medium_harm_data(const World& w) {
-    const Field<std::uint32_t>* f =
-        w.fields().find<std::uint32_t>(kMediumHarmField);
+    const Field<std::uint32_t>* f = w.cached_medium_harm();
     return f ? f->data().data() : nullptr;
 }
 
@@ -49,24 +50,22 @@ inline constexpr std::uint32_t kWetQuanta = 8;
 // Нижние 16 бит — кванты жидкости клетки (0..512), верхние — кванты газа
 // (не воздуха). Один u32 — одно поле, одна запись на клетку.
 inline Field<std::uint32_t>& medium_level_field(World& w) {
-    return w.fields().get_or_create<std::uint32_t>(kMediumLevelField);
+    return w.get_or_create_medium_level();
 }
 
 // Прямой массив уровней для горячих потребителей (спавн: до 98k кандидатов
 // на загрузке этажа) — nullptr, пока автомат ничего не вернул швом.
 inline const std::uint32_t* medium_level_data(const World& w) {
-    const Field<std::uint32_t>* f =
-        w.fields().find<std::uint32_t>(kMediumLevelField);
+    const Field<std::uint32_t>* f = w.cached_medium_level();
     return f ? f->data().data() : nullptr;
 }
 
 inline Field<std::uint8_t>& medium_mobile_field(World& w) {
-    return w.fields().get_or_create<std::uint8_t>(kMediumMobileField);
+    return w.get_or_create_medium_mobile();
 }
 
 inline const std::uint8_t* medium_mobile_data(const World& w) {
-    const Field<std::uint8_t>* f =
-        w.fields().find<std::uint8_t>(kMediumMobileField);
+    const Field<std::uint8_t>* f = w.cached_medium_mobile();
     return f ? f->data().data() : nullptr;
 }
 
@@ -77,29 +76,68 @@ struct MediumDigest {
     std::uint32_t harm = 0; // урон клетки, упаковка medium_harm_pack
 };
 
+inline constexpr std::uint8_t kMedFlagLiquid = 1u << 0;
+inline constexpr std::uint8_t kMedFlagGas = 1u << 1;
+inline constexpr std::uint8_t kMedFlagMobile = 1u << 2;
+inline constexpr std::uint8_t kMedFlagHarm = 1u << 3;
+
+inline constexpr std::array<std::uint8_t, kMatCount> make_medium_mat_flags() {
+    std::array<std::uint8_t, kMatCount> f{};
+    for (std::size_t t = 1; t < kMatCount; ++t) {
+        std::uint8_t bits = 0u;
+        const auto ph = static_cast<MatPhase>(kMatPhase[t]);
+        if (ph == MatPhase::Liquid) bits |= kMedFlagLiquid;
+        else if (ph == MatPhase::Gas) bits |= kMedFlagGas;
+        if (kMatFlow[t] > 0.0f || kMatDiffusion[t] > 0.0f)
+            bits |= kMedFlagMobile;
+        if (kMatDamageChannel[t] < kMediumHarmChannels &&
+            kMatDamageMhps[t] > 0u)
+            bits |= kMedFlagHarm;
+        f[t] = bits;
+    }
+    return f;
+}
+
+inline constexpr std::array<std::uint8_t, kMatCount> kMediumMatFlags =
+    make_medium_mat_flags();
+
 // Страничная клетка: правда — атомы страницы.
 inline MediumDigest medium_digest_page(const CellType* page) {
     MediumDigest d;
     if (!page) return d;
     std::uint32_t harm[kMediumHarmChannels] = {};
-    for (int b = 0; b < kSubVoxels; ++b) {
-        const CellType m = page[b];
-        if (m == kCellAir) continue; // воздух подвижен, но не ИСТОЧНИК хода
-        const MatPhase ph = material_phase(m);
-        if (ph == MatPhase::Liquid) ++d.liq;
-        else if (ph == MatPhase::Gas) ++d.gas;
-        if (material_is_medium(m)) d.mobile = true;
-        const std::uint8_t ch = material_damage_channel(m);
-        if (ch < kMediumHarmChannels) harm[ch] += material_damage_mhps(m);
+    bool anyHarm = false;
+    static_assert(sizeof(CellType) == 2 && (kSubVoxels % 4) == 0 &&
+                      kCellAir == 0,
+                  "4-atom u64 air-skip requires 2-byte CellType and zero air");
+    for (int i = 0; i < kSubVoxels; i += 4) {
+        std::uint64_t w = 0;
+        std::memcpy(&w, page + i, sizeof(w));
+        if (w == 0ull) continue;
+        for (int k = 0; k < 4; ++k) {
+            const CellType m = page[i + k];
+            if (m == kCellAir) continue;
+            const std::uint8_t fl = m < kMatCount ? kMediumMatFlags[m] : 0u;
+            if (fl == 0u) continue;
+            if (fl & kMedFlagLiquid) ++d.liq;
+            else if (fl & kMedFlagGas) ++d.gas;
+            if (fl & kMedFlagMobile) d.mobile = true;
+            if (fl & kMedFlagHarm) {
+                harm[kMatDamageChannel[m]] += kMatDamageMhps[m];
+                anyHarm = true;
+            }
+        }
     }
-    int best = -1;
-    for (int c = 0; c < kMediumHarmChannels; ++c)
-        if (harm[c] > 0u && (best < 0 || harm[c] > harm[best])) best = c;
-    if (best >= 0)
-        d.harm = medium_harm_pack(
-            (harm[best] + static_cast<std::uint32_t>(kSubVoxels) / 2u) /
-                static_cast<std::uint32_t>(kSubVoxels),
-            static_cast<std::uint8_t>(best));
+    if (anyHarm) {
+        int best = -1;
+        for (int c = 0; c < kMediumHarmChannels; ++c)
+            if (harm[c] > 0u && (best < 0 || harm[c] > harm[best])) best = c;
+        if (best >= 0)
+            d.harm = medium_harm_pack(
+                (harm[best] + static_cast<std::uint32_t>(kSubVoxels) / 2u) /
+                    static_cast<std::uint32_t>(kSubVoxels),
+                static_cast<std::uint8_t>(best));
+    }
     return d;
 }
 
@@ -119,8 +157,7 @@ inline MediumDigest medium_digest_uniform(CellType t, const SubMask& m) {
 
 inline std::uint32_t medium_level_at(const World& w, std::size_t ci) {
     if (ci >= kMacroCells) return 0u;
-    const Field<std::uint32_t>* f =
-        w.fields().find<std::uint32_t>(kMediumLevelField);
+    const Field<std::uint32_t>* f = w.cached_medium_level();
     return f ? f->data()[ci] : 0u;
 }
 
@@ -164,15 +201,11 @@ inline void medium_recount(World& w, std::size_t ci, const CellType* page) {
 
 inline void medium_recount_if_present(World& w, std::size_t ci) {
     if (ci >= kMacroCells) return;
-    Field<std::uint32_t>* lf =
-        w.fields().find<std::uint32_t>(kMediumLevelField);
-    Field<std::uint8_t>* mf =
-        w.fields().find<std::uint8_t>(kMediumMobileField);
-    Field<std::uint32_t>* hf =
-        w.fields().find<std::uint32_t>(kMediumHarmField);
-    if (!lf && !mf && !hf) return;
-    const SubField<CellType>* sm =
-        w.subfields().find<CellType>("sub_material");
+    if (!w.has_any_medium_field()) return;
+    Field<std::uint32_t>* lf = w.cached_medium_level();
+    Field<std::uint8_t>* mf = w.cached_medium_mobile();
+    Field<std::uint32_t>* hf = w.cached_medium_harm();
+    const SubField<CellType>* sm = w.cached_sub_material();
     const CellType* page = (sm && sm->paged(ci)) ? sm->page(ci) : nullptr;
     const MediumDigest d =
         page ? medium_digest_page(page)

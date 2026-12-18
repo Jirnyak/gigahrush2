@@ -21,7 +21,7 @@ inline constexpr GravityRegime kCryo_vaultGravity = GravityRegime::NegZ;
 inline constexpr int kCryo_vaultGroundCoord = 3;
 
 
-inline constexpr std::uint32_t kCryo_vaultGenVersion = 8;
+inline constexpr std::uint32_t kCryo_vaultGenVersion = 9;
 
 inline constexpr int kCryoAtriumCx = 48;
 inline constexpr int kCryoAtriumCy = 48;

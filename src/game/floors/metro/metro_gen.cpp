@@ -29,7 +29,6 @@ struct MetMats {
     CellType door_steel;
     CellType glass;
     CellType lino;
-    CellType neon_tube;
     CellType painted_concrete;
     CellType pipe_metal;
     CellType plaster;
@@ -56,7 +55,6 @@ const MetMats& met_mats() {
         material_row("door_steel"),
         material_row("glass"),
         material_row("lino"),
-        material_row("neon_tube"),
         material_row("painted_concrete"),
         material_row("pipe_metal"),
         material_row("plaster"),
@@ -411,7 +409,6 @@ void met_stamp_tubing_and_tracks(MacroGrid& g, SubField<CellType>& sm) {
     const CellType rubber = met_mats().rubber;
     const CellType dconc = met_mats().dirty_concrete;
     const CellType tin = met_mats().tin;
-    const CellType neon = met_mats().neon_tube;
     const CellType herm = met_mats().door_hermetic;
     const CellType conc = met_mats().concrete;
 
@@ -501,7 +498,8 @@ void met_stamp_tubing_and_tracks(MacroGrid& g, SubField<CellType>& sm) {
                     put_bits(g, sm, x, st.yPlatN1 - 2, 6, 7, kMetEdgeY7, pipe);
                 }
                 if ((x & 7) == 4) {
-                    put_bits(g, sm, x, yBase + 4, 14, 2, kMetChandelierX, neon);
+                    put_bits(g, sm, x, yBase + 4, 14, 2, kMetChandelierX,
+                             met_mats().glass);
                     put_bits(g, sm, x, yBase + 4, 14, 3, kMetChandelierX, tin);
                     for (int wz = 4; wz < kSubDim; ++wz)
                         put_bits(g, sm, x, yBase + 4, 14, wz, kMetConduit2x2,
@@ -580,7 +578,6 @@ void met_stamp_subway_cars(MacroGrid& g, SubField<CellType>& sm,
     const CellType herm = met_mats().door_hermetic;
     const CellType glass = met_mats().glass;
     const CellType tin = met_mats().tin;
-    const CellType neon = met_mats().neon_tube;
     const CellType rust = met_mats().rust;
 
     for (std::size_t ci = 0u; ci < 6u; ++ci) {
@@ -631,7 +628,7 @@ void met_stamp_subway_cars(MacroGrid& g, SubField<CellType>& sm,
                     put_bits(g, sm, x, y, 5, 2, kMetAllBits, tin);
                     put_bits(g, sm, x, y, 5, 3, kMetAllBits, tin);
                     if (dx == 4) {
-                        put_bits(g, sm, x, y, 5, 1, kMetChandelierX, neon);
+                        put_bits(g, sm, x, y, 5, 1, kMetChandelierX, glass);
                     }
                 }
             }

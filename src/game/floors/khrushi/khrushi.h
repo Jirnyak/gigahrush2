@@ -23,7 +23,7 @@ inline constexpr GravityRegime kKhrushiGravity = GravityRegime::NegZ;
 inline constexpr int kKhrushiGroundCoord = 3;
 
 
-inline constexpr std::uint32_t kKhrushiGenVersion = 16;
+inline constexpr std::uint32_t kKhrushiGenVersion = 17;
 
 inline constexpr int kKhrushiSlabZ = 2;
 

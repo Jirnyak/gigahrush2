@@ -71,7 +71,6 @@ struct CryoMats {
     CellType asphalt;
     CellType terrazzo;
     CellType rubble;
-    CellType neon_tube;
 };
 
 const CryoMats& cryo_mats() {
@@ -97,7 +96,6 @@ const CryoMats& cryo_mats() {
         material_row("asphalt"),
         material_row("terrazzo"),
         material_row("rubble"),
-        material_row("neon_tube"),
     };
     return m;
 }
@@ -351,15 +349,15 @@ void cryo_stamp_shell_and_floors(MacroGrid& g, SubField<CellType>& sm) {
             } else if (cryo_in_rect(x, y, kCryoAtrium)) {
                 const bool centerPath =
                     ((x >= 47 && x <= 49) || (y >= 47 && y <= 49));
-                const bool guideStrip =
+                const bool centerAxis =
                     ((x == 48 && (y <= 45 || y >= 51)) ||
                      (y == 48 && (x <= 45 || x >= 51))) &&
                     ((x + y) & 1) == 0;
                 const bool grid = ((x & 7) == 0) || ((y & 7) == 0);
-                topMat = guideStrip
-                    ? m.neon_tube
+                topMat = centerAxis
+                    ? m.terrazzo
                     : (centerPath ? m.tread
-                                  : (grid ? m.white_tile : m.rubber_floor));
+                                  : (grid ? m.slab_tan : m.rubber_floor));
             } else if (cryo_in_lift_vestibule(x, y, 3)) {
                 topMat = m.terrazzo;
             } else if (cryo_in_deep_hall_interior(x, y, 3) ||
@@ -387,16 +385,52 @@ void cryo_stamp_shell_and_floors(MacroGrid& g, SubField<CellType>& sm) {
                     touches = true;
                 if (!touches && z > 8 && z < kCryoCapLoZ - 1) continue;
                 CellType mat = m.concrete;
+                const bool ribCol = (((x - kCryoAtriumCx) & 3) == 0) &&
+                                    (((y - kCryoAtriumCy) & 3) == 0);
+                const bool wallStripe =
+                    (((x - kCryoAtriumCx) & 3) == 0) ||
+                    (((y - kCryoAtriumCy) & 3) == 0);
                 if (z == 8) {
                     mat = m.painted_concrete;
                 } else if (touches) {
-                    if (z == 4 || z == 10) mat = m.painted_concrete;
+                    if (z == 3) mat = wallStripe ? m.tin : m.dirty_concrete;
+                    else if (z == 4 || z == 10) mat = m.painted_concrete;
+                    else if (z == 5 || z == 11)
+                        mat = wallStripe ? m.slab_tan : m.concrete;
                     else if (z == 6 || z == 12 || z == 16) mat = m.tin;
+                    else if (z == 7 || z == 13 || z == 17)
+                        mat = ribCol ? m.pipe_metal : m.dirty_concrete;
                     else mat = m.dirty_concrete;
                 }
                 put_cell(g, sm, x, y, z, mat);
                 if (z == 8 && cryo_is_open(x, y, 9))
                     put_bits(g, sm, x, y, 8, 7, kCryoAllBits, m.tread);
+            }
+        }
+    }
+
+    for (int z = 3; z < kCryoCapLoZ; ++z) {
+        for (int c = kCryoAtrium.x0 + 2; c <= kCryoAtrium.x1 - 2; c += 4) {
+            if (cryo_abs(c - kCryoAtriumCx) <= 2) continue;
+            const CellType ribMat =
+                (z == 3 || z == 8 || z == 14) ? m.tin : m.pipe_metal;
+            for (int wz = 0; wz < kSubDim; ++wz) {
+                if (cryo_is_open(c, kCryoAtrium.y0, z) &&
+                    !cryo_is_open(c, kCryoAtrium.y0 - 1, z))
+                    put_bits(g, sm, c, kCryoAtrium.y0, z, wz, kCryoEdgeY0,
+                             ribMat);
+                if (cryo_is_open(c, kCryoAtrium.y1, z) &&
+                    !cryo_is_open(c, kCryoAtrium.y1 + 1, z))
+                    put_bits(g, sm, c, kCryoAtrium.y1, z, wz, kCryoEdgeY7,
+                             ribMat);
+                if (cryo_is_open(kCryoAtrium.x0, c, z) &&
+                    !cryo_is_open(kCryoAtrium.x0 - 1, c, z))
+                    put_bits(g, sm, kCryoAtrium.x0, c, z, wz, kCryoEdgeX0,
+                             ribMat);
+                if (cryo_is_open(kCryoAtrium.x1, c, z) &&
+                    !cryo_is_open(kCryoAtrium.x1 + 1, c, z))
+                    put_bits(g, sm, kCryoAtrium.x1, c, z, wz, kCryoEdgeX7,
+                             ribMat);
             }
         }
     }
@@ -410,6 +444,16 @@ void cryo_stamp_shell_and_floors(MacroGrid& g, SubField<CellType>& sm) {
                      ((y - kCryoAtriumCy) & 3) == 0);
                 put_cell(g, sm, x, y, z, rib ? m.tin : m.concrete);
             }
+    }
+    for (int y = kCryoAtrium.y0 + 1; y <= kCryoAtrium.y1 - 1; ++y) {
+        for (int x = kCryoAtrium.x0 + 1; x <= kCryoAtrium.x1 - 1; ++x) {
+            const bool girder =
+                (((x - kCryoAtriumCx) & 7) == 0) ||
+                (((y - kCryoAtriumCy) & 7) == 0);
+            if (!girder) continue;
+            put_bits(g, sm, x, y, kCryoCapLoZ - 1, 6, kCryoAllBits, m.rust);
+            put_bits(g, sm, x, y, kCryoCapLoZ - 1, 7, kCryoAllBits, m.tin);
+        }
     }
 }
 
@@ -460,8 +504,8 @@ void cryo_stamp_vestibule_architecture(MacroGrid& g, SubField<CellType>& sm) {
                 put_bits(g, sm, ax, ay, 13, wz, kCryoAllBits, m.tin);
             }
             if (s == 0) {
-                put_bits(g, sm, ax, ay, 7, 4, kCryoConduit2x2, m.neon_tube);
-                put_bits(g, sm, ax, ay, 13, 4, kCryoConduit2x2, m.neon_tube);
+                put_bits(g, sm, ax, ay, 7, 4, kCryoConduit2x2, m.pipe_metal);
+                put_bits(g, sm, ax, ay, 13, 4, kCryoConduit2x2, m.pipe_metal);
             }
         }
         for (int p : {-3, 3}) {
@@ -538,11 +582,12 @@ void cryo_stamp_tanks(MacroGrid& g, SubField<CellType>& sm) {
 
                 if (corner) {
                     for (int z = 3; z <= 6; ++z) {
-                        put_cell(g, sm, x, y, z, m.tin);
-                        if (z == 4 || z == 5) {
-                            for (int wz = 2; wz <= 5; ++wz)
-                                put_bits(g, sm, x, y, z, wz, kCryoConduit2x2,
-                                         m.neon_tube);
+                        put_cell(g, sm, x, y, z, m.asphalt);
+                        if (z == 3) {
+                            put_bits(g, sm, x, y, z, 0, kCryoAllBits, m.rubber);
+                            put_bits(g, sm, x, y, z, 1, kCryoAllBits, m.rubber);
+                        } else if (z == 5) {
+                            put_bits(g, sm, x, y, z, 0, kCryoAllBits, m.rubber);
                         }
                     }
                 } else if (border) {
@@ -560,19 +605,20 @@ void cryo_stamp_tanks(MacroGrid& g, SubField<CellType>& sm) {
                                                           : kCryoEdgeY7));
                     for (int z = 3; z <= 6; ++z) {
                         for (int wz = 0; wz < kSubDim; ++wz) {
-                            const bool hoop = (z == 3 && wz == 0) ||
+                            const bool hoop = (z == 3 && wz <= 1) ||
                                               (z == 5 && wz == 0) ||
                                               (z == 6 && wz == 7);
                             put_bits(g, sm, x, y, z, wz, pane,
                                      hoop ? m.rubber : m.glass);
                         }
                     }
-                    put_bits(g, sm, x, y, 3, 0, rib, m.pipe_metal);
-                    put_bits(g, sm, x, y, 6, 7, rib, m.pipe_metal);
+                    put_bits(g, sm, x, y, 3, 0, rib, m.rubber);
+                    put_bits(g, sm, x, y, 3, 1, rib, m.asphalt);
+                    put_bits(g, sm, x, y, 6, 7, rib, m.rubber);
                 }
 
                 if (border) {
-                    put_cell(g, sm, x, y, 7, m.tin);
+                    put_cell(g, sm, x, y, 7, m.asphalt);
                 } else {
                     put_bits(g, sm, x, y, 7, 0, kCryoAllBits, m.glass);
                     put_bits(g, sm, x, y, 7, 1, kCryoAllBits, m.glass);
@@ -593,7 +639,7 @@ void cryo_stamp_tanks(MacroGrid& g, SubField<CellType>& sm) {
                 for (int wz = 0; wz <= 3; ++wz)
                     put_bits(g, sm, x, y, 3, wz, kCryoAllBits,
                              wz == 3 ? m.tin : m.painted_concrete);
-                put_bits(g, sm, x, y, 3, 4, kCryoConduit2x2, m.neon_tube);
+                put_bits(g, sm, x, y, 3, 4, kCryoConduit2x2, m.pipe_metal);
             }
         }
     };
@@ -656,7 +702,7 @@ void cryo_stamp_bulkheads_and_halls(MacroGrid& g, SubField<CellType>& sm) {
                     put_cell(g, sm, cx + d, cy + k, z, m.glass);
                     for (int wz = 0; wz < kSubDim; ++wz)
                         put_bits(g, sm, cx + d, cy + k, z, wz, kCryoConduit2x2,
-                                 m.neon_tube);
+                                 m.pipe_metal);
                 }
                 put_cell(g, sm, cx + d, cy + k, 6, m.glass);
                 put_cell(g, sm, cx + d, cy + k, 7, m.tin);
@@ -683,14 +729,12 @@ void cryo_stamp_bulkheads_and_halls(MacroGrid& g, SubField<CellType>& sm) {
                     (x == dv.x0 || x == dv.x1 || y == dv.y0 || y == dv.y1);
                 if (corner) {
                     for (int z = 3; z <= 5; ++z) {
-                        put_cell(g, sm, x, y, z, m.tin);
-                        if (z == 4) {
-                            for (int wz = 2; wz <= 5; ++wz)
-                                put_bits(g, sm, x, y, z, wz, kCryoConduit2x2,
-                                         m.neon_tube);
+                        put_cell(g, sm, x, y, z, m.asphalt);
+                        if (z == 3) {
+                            put_bits(g, sm, x, y, z, 0, kCryoAllBits, m.rubber);
                         }
                     }
-                    put_cell(g, sm, x, y, 6, m.tin);
+                    put_cell(g, sm, x, y, 6, m.asphalt);
                 } else if (border) {
                     const std::uint64_t pane =
                         (x == dv.x0) ? kCryoBandX67
@@ -700,13 +744,13 @@ void cryo_stamp_bulkheads_and_halls(MacroGrid& g, SubField<CellType>& sm) {
                                                             : kCryoBandY01));
                     for (int z = 3; z <= 5; ++z) {
                         for (int wz = 0; wz < kSubDim; ++wz) {
-                            const bool hoop = (z == 3 && wz == 0) ||
+                            const bool hoop = (z == 3 && wz <= 1) ||
                                               (z == 5 && wz == 7);
                             put_bits(g, sm, x, y, z, wz, pane,
                                      hoop ? m.rubber : m.glass);
                         }
                     }
-                    put_cell(g, sm, x, y, 6, m.tin);
+                    put_cell(g, sm, x, y, 6, m.asphalt);
                 } else {
                     put_bits(g, sm, x, y, 6, 0, kCryoAllBits, m.glass);
                     put_bits(g, sm, x, y, 6, 1, kCryoAllBits, m.glass);
@@ -720,8 +764,8 @@ void cryo_stamp_bulkheads_and_halls(MacroGrid& g, SubField<CellType>& sm) {
         put_cell(g, sm, px, 105, 4, m.glass);
         put_cell(g, sm, px, 105, 5, m.glass);
         for (int wz = 0; wz < kSubDim; ++wz) {
-            put_bits(g, sm, px, 105, 4, wz, kCryoConduit2x2, m.neon_tube);
-            put_bits(g, sm, px, 105, 5, wz, kCryoConduit2x2, m.neon_tube);
+            put_bits(g, sm, px, 105, 4, wz, kCryoConduit2x2, m.pipe_metal);
+            put_bits(g, sm, px, 105, 5, wz, kCryoConduit2x2, m.pipe_metal);
         }
         put_cell(g, sm, px, 105, 6, m.tin);
         for (int wz = 0; wz < kSubDim; ++wz)
@@ -734,7 +778,7 @@ void cryo_stamp_bulkheads_and_halls(MacroGrid& g, SubField<CellType>& sm) {
     for (int x = 42; x <= 55; ++x) {
         put_bits(g, sm, x, 104, 6, 4, kCryoEdgeY0, m.pipe_metal);
         put_bits(g, sm, x, 104, 6, 5, kCryoEdgeY0, m.tin);
-        put_bits(g, sm, x, 104, 5, 3, kCryoEdgeY0, m.neon_tube);
+        put_bits(g, sm, x, 104, 5, 3, kCryoEdgeY0, m.rust);
     }
 
     stamp_box_walls(kCryoPlantRooms[0], m.painted_concrete, 3, 7,
@@ -771,8 +815,7 @@ void cryo_stamp_decks_and_bridges(MacroGrid& g, SubField<CellType>& sm) {
                             (x == kCryoBshuDeck.x0 || x == kCryoBshuDeck.x1 ||
                              y == kCryoBshuDeck.y0 || y == kCryoBshuDeck.y1);
                         if (bshuRim)
-                            put_bits(g, sm, x, y, 8, 5, kCryoAllBits,
-                                     m.neon_tube);
+                            put_bits(g, sm, x, y, 8, 5, kCryoAllBits, m.tin);
                     }
                 }
             }

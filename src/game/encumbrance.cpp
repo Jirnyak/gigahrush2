@@ -219,11 +219,22 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
                                           ? sole_step(*world, pos, box->half)
                                           : SoundRow::Count;
                 if (step != SoundRow::Count) {
-                    NoiseProfile np = sound_noise(step);
-                    np.levelDb += 20.0f * std::log10(eff.noiseMult);
-                    noise_publish(*noiseField, layer, pos, np,
-                                  noise_actor_token(
-                                      static_cast<std::uint32_t>(entt::to_integral(e))));
+                    const float noiseQ = body_quantity(reg, e, Quantity::Noise, tick);
+                    const float noiseScale = eff.noiseMult * (noiseQ > 0.0f ? noiseQ : 0.0f);
+                    if (noiseScale > 0.0f) {
+                        const std::uint32_t actorTok = noise_actor_token(
+                            static_cast<std::uint32_t>(entt::to_integral(e)));
+                        const float deltaDb = 20.0f * std::log10(noiseScale);
+                        NoiseProfile np = sound_noise(step);
+                        np.levelDb += deltaDb;
+                        noise_publish(*noiseField, layer, pos, np, actorTok);
+                        NoiseProfile cloth = sound_noise(SoundRow::StepCloth);
+                        const float clothDb = cloth.levelDb + deltaDb;
+                        const float capDb = np.levelDb - 3.0f;
+                        cloth.levelDb = clothDb < capDb ? clothDb : capDb;
+                        if (cloth.levelDb > 0.0f)
+                            noise_publish(*noiseField, layer, pos, cloth, actorTok);
+                    }
                 }
             }
         }

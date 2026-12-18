@@ -17,7 +17,7 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr std::uint32_t kCryoMaxLights = 264u;
+inline constexpr std::uint32_t kCryoMaxLights = 360u;
 
 inline std::uint32_t cryo_ci(int x, int y, int z) {
     return static_cast<std::uint32_t>(
@@ -344,16 +344,16 @@ bool cryo_place_wall_fixture(CryoPlaceState& st, int wx, int wy, int wz,
 
 void cryo_place_vestibules(CryoPlaceState& st) {
     const LightId hubPrimary[4] = {
-        light_row("lift_beacon_cyan"),
-        light_row("cherenkov_blue"),
-        light_row("quartz_uv_lamp"),
+        light_row("drl_fluorescent"),
+        light_row("sodium_depot_lamp"),
+        light_row("drl_fluorescent"),
         light_row("lift_beacon_red"),
     };
     const LightId hubSecondary[4] = {
-        light_row("emergency_red_plafon"),
-        light_row("quartz_uv_lamp"),
-        light_row("cherenkov_blue"),
-        light_row("emergency_red_plafon"),
+        light_row("duty_lantern"),
+        light_row("bunker_cage_lamp"),
+        light_row("duty_lantern"),
+        light_row("duty_lantern"),
     };
     const LightId lDuty = light_row("duty_lantern");
     const LightId lTerm = light_row("terminal");
@@ -459,7 +459,8 @@ void cryo_place_vestibules(CryoPlaceState& st) {
 }
 
 void cryo_place_atrium_and_vertical(CryoPlaceState& st) {
-    const LightId lQuartz = light_row("quartz_uv_lamp");
+    const LightId lDuty = light_row("duty_lantern");
+    const LightId lCage = light_row("bunker_cage_lamp");
     const LightId lCherenkov = light_row("cherenkov_blue");
     const LightId lDrl = light_row("drl_fluorescent");
     const LightId lWeld = light_row("welding_floodlight");
@@ -478,7 +479,7 @@ void cryo_place_atrium_and_vertical(CryoPlaceState& st) {
     for (int i = 0; i < 4; ++i) {
         (void)cryo_try_hang_light(st, kDrainPts[i][0], kDrainPts[i][1], 5,
                                   PropId::BareBulb,
-                                  (i & 1) == 0 ? lCherenkov : lEmerg, 0.14f);
+                                  (i & 1) == 0 ? lDuty : lCage, 0.14f);
     }
     (void)cryo_try_stand_prop(st, 47, 32, 2, fPosX, PropId::WaterValve,
                               kNoInteract, kNoLight, kCryoCrateNone, 201u);
@@ -525,9 +526,8 @@ void cryo_place_atrium_and_vertical(CryoPlaceState& st) {
                                   lEmerg, 0.16f);
     }
 
-    (void)cryo_try_hang_light(st, 46, 46, 8, PropId::FloodLamp, lQuartz, 0.16f);
-    (void)cryo_try_hang_light(st, 50, 50, 8, PropId::FloodLamp, lCherenkov,
-                              0.16f);
+    (void)cryo_try_hang_light(st, 46, 46, 8, PropId::FloodLamp, lDrl, 0.16f);
+    (void)cryo_try_hang_light(st, 50, 50, 8, PropId::FloodLamp, lDuty, 0.16f);
 
     static constexpr int kRingLts[8][2] = {
         {32, 32}, {48, 32}, {64, 32}, {64, 48},
@@ -536,10 +536,20 @@ void cryo_place_atrium_and_vertical(CryoPlaceState& st) {
     for (int i = 0; i < 8; ++i) {
         (void)cryo_try_hang_light(st, kRingLts[i][0], kRingLts[i][1], 8,
                                   PropId::BareBulb,
-                                  (i & 1) == 0 ? lCherenkov : lEmerg, 0.16f);
+                                  (i & 1) == 0 ? lDrl : lDuty, 0.16f);
         (void)cryo_try_hang_light(st, kRingLts[i][0], kRingLts[i][1], 14,
                                   PropId::BareBulb,
-                                  (i & 1) == 0 ? lQuartz : lEmerg, 0.16f);
+                                  (i & 1) == 0 ? lDrl : lCage, 0.16f);
+    }
+
+    static constexpr int kRampLts[8][3] = {
+        {36, 33, 8}, {43, 33, 8}, {60, 63, 8}, {53, 63, 8},
+        {33, 36, 8}, {33, 43, 8}, {63, 60, 8}, {63, 53, 8},
+    };
+    for (int i = 0; i < 8; ++i) {
+        (void)cryo_try_hang_light(st, kRampLts[i][0], kRampLts[i][1],
+                                  kRampLts[i][2], PropId::BareBulb,
+                                  (i & 1) == 0 ? lDuty : lCage, 0.16f);
     }
 
     (void)cryo_try_stand_prop(st, 48, 46, 8, fPosY, PropId::Terminal, iTerm,
@@ -591,7 +601,7 @@ void cryo_place_atrium_and_vertical(CryoPlaceState& st) {
                               0.20f);
     (void)cryo_try_hang_light(st, 33, 48, 19, PropId::BareBulb, lDrl, 0.20f);
     (void)cryo_try_hang_light(st, 63, 48, 19, PropId::BareBulb, lDrl, 0.20f);
-    (void)cryo_try_hang_light(st, 48, 48, 19, PropId::FloodLamp, lQuartz,
+    (void)cryo_try_hang_light(st, 48, 48, 19, PropId::FloodLamp, lWeld,
                               0.22f);
 
     (void)cryo_try_stand_prop(st, 48, 33, 14, fPosY, PropId::Terminal, iTerm,
@@ -659,8 +669,8 @@ void cryo_place_wings_and_halls(CryoPlaceState& st) {
     (void)cryo_place_wall_fixture(st, 46, 23, 4, fPosY, PropId::SignQuarantine,
                                   0.040f, 0.28f, kCryoCrateNone, 306u);
 
-    (void)cryo_try_hang_light(st, 45, 70, 8, PropId::BareBulb, lQuartz, 0.16f);
-    (void)cryo_try_hang_light(st, 51, 70, 8, PropId::BareBulb, lEmerg, 0.16f);
+    (void)cryo_try_hang_light(st, 45, 70, 8, PropId::BareBulb, lDrl, 0.16f);
+    (void)cryo_try_hang_light(st, 51, 70, 8, PropId::BareBulb, lDuty, 0.16f);
     (void)cryo_try_stand_prop(st, 44, 69, 2, fPosY, PropId::ToiletPan, iToilet,
                               kNoLight, kCryoCrateNone, 310u);
     (void)cryo_try_stand_prop(st, 46, 69, 2, fPosY, PropId::Sink, iSink,
@@ -721,13 +731,13 @@ void cryo_place_wings_and_halls(CryoPlaceState& st) {
         const std::uint32_t bs = 350u + static_cast<std::uint32_t>(hi) * 20u;
 
         (void)cryo_try_hang_light(st, cx - 5, cy - 5, 8, PropId::FloodLamp,
-                                  lQuartz, 0.18f);
+                                  lDrl, 0.18f);
         (void)cryo_try_hang_light(st, cx + 5, cy + 5, 8, PropId::FloodLamp,
                                   lDrl, 0.18f);
         (void)cryo_try_hang_light(st, cx + 5, cy - 5, 8, PropId::BareBulb,
-                                  lEmerg, 0.16f);
+                                  lDuty, 0.16f);
         (void)cryo_try_hang_light(st, cx - 5, cy + 5, 8, PropId::BareBulb,
-                                  lQuartz, 0.16f);
+                                  lDuty, 0.16f);
         (void)cryo_try_hang_light(st, cx, cy, 8, PropId::FloodLamp,
                                   light_row("cherenkov_blue"), 0.18f);
 
@@ -778,14 +788,13 @@ void cryo_place_wings_and_halls(CryoPlaceState& st) {
     }
 
     {
-        const LightId lCherenkov = light_row("cherenkov_blue");
-        (void)cryo_try_hang_light(st, 44, 105, 8, PropId::FloodLamp, lCherenkov,
+        (void)cryo_try_hang_light(st, 44, 105, 8, PropId::FloodLamp, lDrl,
                                   0.18f);
-        (void)cryo_try_hang_light(st, 49, 105, 8, PropId::FloodLamp, lQuartz,
+        (void)cryo_try_hang_light(st, 49, 105, 8, PropId::FloodLamp, lDrl,
                                   0.18f);
         (void)cryo_try_hang_light(st, 46, 104, 8, PropId::BareBulb, lDuty,
                                   0.16f);
-        (void)cryo_try_hang_light(st, 54, 105, 8, PropId::BareBulb, lEmerg,
+        (void)cryo_try_hang_light(st, 54, 105, 8, PropId::BareBulb, lSodium,
                                   0.16f);
         (void)cryo_try_stand_prop(st, 44, 106, 2, fNegY, PropId::LabBench, iLab,
                                   kNoLight, kCryoCrateNone, 391u);
@@ -960,19 +969,16 @@ void cryo_place_corridors_and_secrets(CryoPlaceState& st) {
     (void)cryo_try_stand_prop(st, 29, 26, 8, fNegY, PropId::GasCylinder,
                               kNoInteract, kNoLight, kCryoCrateNone, 505u);
 
-    const LightId lGalBlue = light_row("cherenkov_blue");
-    (void)cryo_try_hang_light(st, 22, 58, 12, PropId::BareBulb, lGalBlue,
-                              0.16f);
-    (void)cryo_try_hang_light(st, 27, 59, 12, PropId::BareBulb, lEmerg, 0.16f);
+    (void)cryo_try_hang_light(st, 22, 58, 12, PropId::BareBulb, lDrl, 0.16f);
+    (void)cryo_try_hang_light(st, 27, 59, 12, PropId::BareBulb, lCage, 0.16f);
     (void)cryo_try_stand_prop(st, 24, 58, 8, fPosY, PropId::SupplyCrate,
                               kNoInteract, kNoLight, kCryoCrateArchiveCryo,
                               506u);
     (void)cryo_try_stand_prop(st, 27, 58, 8, fPosY, PropId::GasCylinder,
                               kNoInteract, kNoLight, kCryoCrateNone, 507u);
 
-    (void)cryo_try_hang_light(st, 70, 58, 12, PropId::BareBulb, lGalBlue,
-                              0.16f);
-    (void)cryo_try_hang_light(st, 75, 59, 12, PropId::BareBulb, lEmerg, 0.16f);
+    (void)cryo_try_hang_light(st, 70, 58, 12, PropId::BareBulb, lDrl, 0.16f);
+    (void)cryo_try_hang_light(st, 75, 59, 12, PropId::BareBulb, lCage, 0.16f);
     (void)cryo_try_stand_prop(st, 72, 58, 8, fPosY, PropId::SupplyCrate,
                               kNoInteract, kNoLight, kCryoCrateCryoSafe, 508u);
     (void)cryo_try_stand_prop(st, 75, 58, 8, fPosY, PropId::GasCylinder,

@@ -105,7 +105,7 @@ public:
             }
             pageOf_[ci] = p;
             T* v = pages_[p].v;
-            for (int i = 0; i < kSubVoxels; ++i) v[i] = base;
+            std::fill_n(v, kSubVoxels, base);
             return v;
         }
         return pages_[p].v;
@@ -122,6 +122,8 @@ public:
 
     static bool is_page_uniform(const T* v) {
         const T first = v[0];
+        if (!(v[kSubVoxels - 1] == first) || !(v[kSubVoxels / 2] == first))
+            return false;
         if constexpr (sizeof(T) == 2 &&
                       std::has_unique_object_representations_v<T> &&
                       (kSubVoxels % 4) == 0) {

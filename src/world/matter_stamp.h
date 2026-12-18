@@ -1,4 +1,6 @@
 #pragma once
+#include <algorithm>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 
@@ -21,27 +23,58 @@ inline void put_bits(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
     x = wrap_macro(x);
     y = wrap_macro(y);
     const std::size_t ci = macro_index(x, y, z);
-    SubMask& m = g.mask(x, y, z);
-    const CellType cur = g.cell(x, y, z);
+    SubMask& m = g.masks_mut()[ci];
+    const CellType cur = g.types()[ci];
     CellType* page = sm.page(ci);
     if (!page && cur == kCellAir && m.empty()) {
-        g.set_cell(x, y, z, mat);
+        g.types_mut()[ci] = mat;
     } else if (page || cur != mat) {
         CellType* pg = page;
         if (!pg) {
             pg = sm.ensure_page(ci, cur);
             const bool uniformMedium = m.empty() && material_is_medium(cur);
-            if (!m.full() && !uniformMedium)
-                for (int i = 0; i < kSubVoxels; ++i)
-                    if (!m.test(i)) pg[i] = kCellAir;
+            if (!m.full() && !uniformMedium) {
+                if (m.empty()) {
+                    if (cur != kCellAir) std::fill_n(pg, kSubVoxels, kCellAir);
+                } else {
+                    for (int layer = 0; layer < kSubDim; ++layer) {
+                        std::uint64_t inv = ~m.words[layer];
+                        if (inv == 0ull) continue;
+                        const int baseBit = layer * 64;
+                        if (inv == ~std::uint64_t{0}) {
+                            std::fill_n(pg + baseBit, 64, kCellAir);
+                        } else {
+                            while (inv != 0ull) {
+                                const int i = std::countr_zero(inv);
+                                inv &= inv - 1ull;
+                                pg[baseBit + i] = kCellAir;
+                            }
+                        }
+                    }
+                }
+            }
         }
-        for (int i = 0; i < 64; ++i)
-            if ((bits >> i) & 1u) pg[wz * 64 + i] = mat;
+        CellType* dst = pg + wz * 64;
+        if (bits == ~std::uint64_t{0}) {
+            std::fill_n(dst, 64, mat);
+        } else {
+            std::uint64_t b = bits;
+            while (b != 0ull) {
+                const int i = std::countr_zero(b);
+                b &= b - 1ull;
+                dst[i] = mat;
+            }
+        }
     }
     m.words[wz] |= bits;
-    if (m.full() && sm.paged(ci)) {
-        CellType uniform{};
-        if (sm.collapse_if_uniform(ci, &uniform)) g.set_cell(x, y, z, uniform);
+    if (m.full()) {
+        if (CellType* pg = sm.page(ci)) {
+            if (pg[0] == mat && pg[kSubVoxels - 1] == mat) {
+                CellType uniform{};
+                if (sm.collapse_if_uniform(ci, &uniform))
+                    g.types_mut()[ci] = uniform;
+            }
+        }
     }
 }
 
@@ -50,8 +83,20 @@ inline void put_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
     if (z < 0 || z >= kMacroDim || mat == kCellAir || mat >= kMatCount ||
         material_phase(mat) != MatPhase::Solid)
         return;
-    for (int wz = 0; wz < kSubDim; ++wz)
-        put_bits(g, sm, x, y, z, wz, ~std::uint64_t{0}, mat);
+    x = wrap_macro(x);
+    y = wrap_macro(y);
+    const std::size_t ci = macro_index(x, y, z);
+    SubMask& m = g.masks_mut()[ci];
+    if (CellType* pg = sm.page(ci)) {
+        if (sm.remote(ci)) {
+            std::fill_n(pg, kSubVoxels, mat);
+            m.set_all();
+            return;
+        }
+        sm.drop_page(ci);
+    }
+    g.types_mut()[ci] = mat;
+    m.set_all();
 }
 
 inline void put_sub(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,

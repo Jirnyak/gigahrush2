@@ -376,11 +376,11 @@ void ar_place_mainframe_aquariums(const FloorPlaceCtx& ctx,
                            0.75f) != entt::null)
             ++placed;
         if (ar_place_light(ctx, budget, ox + 3, oy + 16, 10, kFaceNegZ,
-                           PropId::BareBulb, light_row("emergency_red_plafon"),
+                           PropId::BareBulb, light_row("duty_lantern"),
                            0.30f) != entt::null)
             ++placed;
         if (ar_place_light(ctx, budget, ox + 27, oy + 16, 10, kFaceNegZ,
-                           PropId::BareBulb, light_row("emergency_red_plafon"),
+                           PropId::BareBulb, light_row("duty_lantern"),
                            0.30f) != entt::null)
             ++placed;
 

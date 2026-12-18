@@ -111,6 +111,55 @@ void speech_remember(SpeechMemory& mem, std::size_t slot, std::uint32_t tag,
     mem.last[slot] = idx;
 }
 
+bool speech_once_used(const SpeechMemory& mem, std::int16_t floorZ,
+                      std::uint16_t idx) {
+    if (mem.onceFloorZ != floorZ || mem.onceFloorCount == 0u) return false;
+    const std::size_t n = mem.onceFloorCount < kSpeechOnceFloorCap
+                              ? mem.onceFloorCount
+                              : kSpeechOnceFloorCap;
+    for (std::size_t i = 0; i < n; ++i)
+        if (mem.onceFloor[i] == idx) return true;
+    return false;
+}
+
+void speech_once_mark(SpeechMemory& mem, std::int16_t floorZ, std::uint16_t idx) {
+    if (mem.onceFloorZ != floorZ) {
+        mem.onceFloorZ = floorZ;
+        mem.onceFloorCursor = 0u;
+        mem.onceFloorCount = 0u;
+    }
+    const std::size_t pos = mem.onceFloorCursor % kSpeechOnceFloorCap;
+    mem.onceFloor[pos] = idx;
+    mem.onceFloorCursor =
+        static_cast<std::uint8_t>((pos + 1u) % kSpeechOnceFloorCap);
+    if (mem.onceFloorCount < kSpeechOnceFloorCap) ++mem.onceFloorCount;
+}
+
+bool speech_gate_before_speak(const SpeechMemory& mem, const SpeechContext& ctx,
+                              SpeechSituation s, const CondCtx& cond,
+                              std::uint16_t idx) {
+    const SpeechMeta& m = kSpeechMeta[idx];
+    if (s == SpeechSituation::Hide && (m.flags & kSpeechFlagLoud) != 0u)
+        return false;
+    const bool criticalHp =
+        ctx.maxHp > 0 && static_cast<std::int32_t>(ctx.hp) * 100 <=
+                             static_cast<std::int32_t>(ctx.maxHp) * 35;
+    if ((s == SpeechSituation::Fear || criticalHp) &&
+        (m.afterVerb == kVerbStrike || m.afterVerb == kVerbCombat))
+        return false;
+    if ((m.flags & kSpeechFlagExpectReply) != 0u) {
+        const bool hasPartner = cond.partner != entt::null;
+        const bool lowPsi =
+            ctx.maxPsi > 0 && static_cast<std::uint32_t>(ctx.psi) * 100u <
+                                  static_cast<std::uint32_t>(ctx.maxPsi) * 40u;
+        if (!hasPartner && !lowPsi) return false;
+    }
+    if ((m.flags & kSpeechFlagOncePerFloor) != 0u &&
+        speech_once_used(mem, ctx.floorZ, idx))
+        return false;
+    return true;
+}
+
 std::uint16_t speech_cond_count(SpeechSituation s, std::uint8_t factionSlot) {
     const std::size_t si = static_cast<std::size_t>(s);
     const std::size_t fi = factionSlot;
@@ -121,6 +170,7 @@ std::uint16_t speech_cond_count(SpeechSituation s, std::uint8_t factionSlot) {
 
 std::uint16_t speech_pick_conditional(const SpeechMemory& mem, std::size_t slot,
                                       std::uint32_t tag, NpcId speaker,
+                                      const SpeechContext& ctx,
                                       SpeechSituation s, std::uint16_t faction,
                                       std::uint32_t seed, const CondCtx& cond,
                                       std::uint8_t triggerVerb) {
@@ -152,6 +202,7 @@ std::uint16_t speech_pick_conditional(const SpeechMemory& mem, std::size_t slot,
             const SpeechMeta& m = kSpeechMeta[idx];
             if (static_cast<int>(m.prio) < bestPrio) break;
             if (m.onVerb != triggerVerb) continue;
+            if (!speech_gate_before_speak(mem, ctx, s, cond, idx)) continue;
             if (m.when != kNoCond && !cond_eval(cond, m.when)) continue;
             if (static_cast<int>(m.prio) > bestPrio) {
                 bestPrio = static_cast<int>(m.prio);
@@ -171,6 +222,67 @@ std::uint16_t speech_pick_conditional(const SpeechMemory& mem, std::size_t slot,
         }
     }
     return bestFresh != kSpeechNoLine ? bestFresh : bestAny;
+}
+
+NpcId speech_find_banter_partner(const CondCtx& cond, const NpcPool& pool,
+                                 NpcId speaker, std::uint8_t speakerVoice) {
+    if (cond.view == nullptr || cond.view->body.reg == nullptr)
+        return kInvalidNpc;
+    const Registry& reg = *cond.view->body.reg;
+    if (!reg.valid(cond.self)) return kInvalidNpc;
+    const Transform* selfTr = reg.try_get<const Transform>(cond.self);
+    if (selfTr == nullptr) return kInvalidNpc;
+    const float maxD2 = kSpeechRange * kSpeechRange;
+    NpcId bestDiffVoice = kInvalidNpc;
+    float bestDiffD2 = maxD2;
+    NpcId bestSameVoice = kInvalidNpc;
+    float bestSameD2 = maxD2;
+    for (auto e : reg.view<const NpcRef, const Transform>()) {
+        if (e == cond.self || e == cond.partner) continue;
+        if (reg.any_of<Dead, Corpse>(e)) continue;
+        const Transform& t = reg.get<const Transform>(e);
+        if (t.layer != selfTr->layer) continue;
+        const NpcId nid = reg.get<const NpcRef>(e).id;
+        if (nid == kInvalidNpc || nid == speaker || !pool.valid(nid)) continue;
+        const float dx = wrap_delta_f(selfTr->pos.x, t.pos.x, kWorldExtent);
+        const float dy = wrap_delta_f(selfTr->pos.y, t.pos.y, kWorldExtent);
+        const float dz = wrap_delta_f(selfTr->pos.z, t.pos.z, kWorldExtent);
+        const float d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 >= maxD2) continue;
+        const std::uint8_t v = speech_voice_identity(pool, nid).voiceIdx;
+        if (v != speakerVoice) {
+            if (d2 < bestDiffD2) {
+                bestDiffD2 = d2;
+                bestDiffVoice = nid;
+            }
+        } else if (d2 < bestSameD2) {
+            bestSameD2 = d2;
+            bestSameVoice = nid;
+        }
+    }
+    return bestDiffVoice != kInvalidNpc ? bestDiffVoice : bestSameVoice;
+}
+
+void speech_record_post_say(SpeechMemory& mem, const NpcPool& pool,
+                            NpcId speaker, const SpeechContext& ctx,
+                            const CondCtx* cond, std::uint16_t idx,
+                            std::uint32_t seed, std::uint8_t hop) {
+    if (idx >= kSpeechLineCount) return;
+    const SpeechMeta& m = kSpeechMeta[idx];
+    if ((m.flags & kSpeechFlagOncePerFloor) != 0u)
+        speech_once_mark(mem, ctx.floorZ, idx);
+    if ((m.flags & kSpeechFlagExpectReply) != 0u &&
+        m.afterVerb != kVerbNone && cond != nullptr && cond->view != nullptr &&
+        cond->view->body.tick != nullptr && hop < kSpeechBanterMaxHops) {
+        const std::uint8_t myVoice =
+            speech_voice_identity(pool, speaker).voiceIdx;
+        const NpcId listener =
+            speech_find_banter_partner(*cond, pool, speaker, myVoice);
+        if (listener != kInvalidNpc) {
+            speech_banter_enqueue(mem.banter, listener, speaker, m.afterVerb,
+                                  *cond->view->body.tick, hop, seed);
+        }
+    }
 }
 
 } // namespace
@@ -366,14 +478,24 @@ const char* speech_say(SpeechMemory& mem, const NpcPool& pool, NpcId speaker,
             static_cast<std::size_t>(speaker) & (kSpeechMemorySlots - 1u);
         const std::uint32_t tag = static_cast<std::uint32_t>(speaker) + 1u;
         const std::uint16_t cidx = speech_pick_conditional(
-            mem, slot, tag, speaker, s, fac, seed, *cond, triggerVerb);
+            mem, slot, tag, speaker, ctx, s, fac, seed, *cond, triggerVerb);
         if (cidx != kSpeechNoLine) {
             speech_remember(mem, slot, tag, cidx);
+            speech_record_post_say(
+                mem, pool, speaker, ctx, cond, cidx, seed,
+                triggerVerb == kVerbNone ? 0u : 1u);
             if (outIndex != nullptr) *outIndex = cidx;
             return speech_text(cidx);
         }
     }
-    return speech_say(mem, speaker, s, fac, seed, outIndex);
+    std::uint16_t fbIdx = kSpeechNoLine;
+    const char* line = speech_say(mem, speaker, s, fac, seed, &fbIdx);
+    if (cond != nullptr) {
+        speech_record_post_say(mem, pool, speaker, ctx, cond, fbIdx, seed,
+                               triggerVerb == kVerbNone ? 0u : 1u);
+    }
+    if (outIndex != nullptr) *outIndex = fbIdx;
+    return line;
 }
 
 namespace {

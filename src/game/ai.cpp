@@ -5,9 +5,11 @@
 #include <vector>
 
 #include "core/math.h"
+#include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/embody.h"
+#include "game/event_bus.h"
 #include "game/guide.h"
 #include "game/look.h"
 #include "game/mob_spawn.h"
@@ -35,6 +37,11 @@ namespace giga::game {
 
 namespace {
 
+constexpr std::uint8_t kAlarmNoiseDb = 85u;
+
+inline bool finite3(const vec3& v) {
+    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
 
 // clampScore: NaN -> 0, else clamp to [0, 100].
 inline float clamp_score(float s) {
@@ -492,6 +499,23 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
     if (!cfg.enabled) return out;
 
     const bool useMem = (mem != nullptr) && cfg.memory;
+    const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
+    if (useMem) {
+        if (bus != nullptr) {
+            const std::size_t evN = bus->size();
+            const Event* evs = bus->events();
+            for (std::size_t i = 0; i < evN; ++i) {
+                if (evs[i].type == EventType::NpcDied && evs[i].a != kInvalidNpc)
+                    mem->forget(evs[i].a);
+            }
+        }
+        auto deadView = reg.view<const NpcRef, const Corpse>();
+        for (auto de : deadView) {
+            const NpcRef& dnr = deadView.get<const NpcRef>(de);
+            if (dnr.id < mem->rows() && !pool.alive(dnr.id))
+                mem->forget(dnr.id);
+        }
+    }
     const GravityFrame gf =
         steer_frame_of(world != nullptr ? &world->gravity() : nullptr);
     const auto tangent = [&gf](float x, float y, float z) {
@@ -516,6 +540,10 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
 
         const NpcId id = view.get<const NpcRef>(e).id;
         if (!pool.valid(id)) continue;
+        if (reg.all_of<Dead>(e)) {
+            if (useMem) mem->forget(id);
+            continue;
+        }
         ++out.considered;
         const std::uint32_t idSeed = identity_seed(id);
 
@@ -534,15 +562,28 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
             const float frac = maxHp > 0.0f ? lost / maxHp : 1.0f;
             if (ai_remember_cell(*mem, id, FactThreat, cx, cy, cz, frac, now))
                 ++out.remembered;
+            if (const Offence* off = reg.try_get<const Offence>(e);
+                off != nullptr && reg.valid(off->who)) {
+                if (const NpcRef* onr = reg.try_get<const NpcRef>(off->who);
+                    onr != nullptr && pool.valid(onr->id) && onr->id != id) {
+                    if (mem->remember(id, fact_of_verb(kVerbCombat), onr->id, 1.0f, now))
+                        ++out.remembered;
+                }
+            }
         }
         brain.lastHp = hpNow;
 
+        const Senses* senNow = reg.try_get<const Senses>(e);
+        const bool alarmHeard =
+            senNow != nullptr && senNow->heardDb >= kAlarmNoiseDb &&
+            stamp - senNow->tick <= static_cast<std::uint32_t>(kPerceivePeriod * 2u);
         bool wantReplan = now >= static_cast<double>(brain.nextDecisionAt);
         if (!wantReplan && brain.currentVerb != kVerbCombat &&
             brain.currentVerb != kVerbFlee && brain.currentVerb != kVerbSafety) {
-            if (const Senses* sen = reg.try_get<const Senses>(e);
-                sen != nullptr && sen->foe != entt::null && reg.valid(sen->foe) &&
-                !reg.any_of<Dead, Corpse>(sen->foe))
+            if (senNow != nullptr && senNow->foe != entt::null && reg.valid(senNow->foe) &&
+                !reg.any_of<Dead, Corpse>(senNow->foe))
+                wantReplan = true;
+            else if (alarmHeard)
                 wantReplan = true;
             else if (const Offence* off = reg.try_get<const Offence>(e);
                      off != nullptr && tick >= off->tick &&
@@ -569,17 +610,25 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
             const bool selfMelee = (equipped_melee(inv, eq) != kInvalidItem);
             p.armed = selfRanged || selfMelee;
             Entity foeEnt = entt::null;
-            if (const Senses* sen = reg.try_get<const Senses>(e)) {
-                p.visibleHostiles = static_cast<float>(sen->visible);
-                p.threatDistance = sen->foeDist;
-                if (sen->heardDb > 0u)
-                    p.gunfire = giga::clamp01((static_cast<float>(sen->heardDb) - kInvestigateDb) /
+            if (senNow != nullptr) {
+                p.visibleHostiles = static_cast<float>(senNow->visible);
+                p.threatDistance = senNow->foeDist;
+                if (senNow->heardDb > 0u)
+                    p.gunfire = giga::clamp01((static_cast<float>(senNow->heardDb) - kInvestigateDb) /
                                               (kPainDb - kInvestigateDb));
-                if (sen->foe != entt::null && reg.valid(sen->foe) &&
-                    !reg.any_of<Dead, Corpse>(sen->foe)) {
-                    foeEnt = sen->foe;
+                if (senNow->foe != entt::null && reg.valid(senNow->foe) &&
+                    !reg.any_of<Dead, Corpse>(senNow->foe)) {
+                    foeEnt = senNow->foe;
                     if (reg.all_of<MobRef>(foeEnt))
                         p.monster = 1.0f;
+                } else if (alarmHeard) {
+                    if (const Aim* aim = reg.try_get<const Aim>(e);
+                        aim != nullptr &&
+                        stamp - aim->tick <= static_cast<std::uint32_t>(kPerceivePeriod * 2u) &&
+                        finite3(aim->point)) {
+                        p.threatDistance =
+                            length(wrap_delta3(tr.pos, aim->point, kWorldExtent));
+                    }
                 }
             }
             if (foeEnt != entt::null) {
@@ -627,6 +676,32 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
                 if (sev >= kMemDangerRecordUnit &&
                     ai_remember_cell(*mem, id, FactThreat, cx, cy, cz, sev, now))
                     ++out.remembered;
+                if (foeEnt != entt::null) {
+                    if (const NpcRef* fnr = reg.try_get<const NpcRef>(foeEnt);
+                        fnr != nullptr && pool.valid(fnr->id) && fnr->id != id) {
+                        if (mem->remember(id, fact_of_verb(kVerbCombat), fnr->id, 0.85f, now))
+                            ++out.remembered;
+                    }
+                    if (const Transform* ft = reg.try_get<const Transform>(foeEnt);
+                        ft != nullptr && ft->layer == layer && finite3(ft->pos)) {
+                        const int fcx = wrap_macro(static_cast<int>(std::floor(ft->pos.x / kCellSize)));
+                        const int fcy = wrap_macro(static_cast<int>(std::floor(ft->pos.y / kCellSize)));
+                        const int fcz = wrap_macro(static_cast<int>(std::floor(ft->pos.z / kCellSize)));
+                        if (ai_remember_cell(*mem, id, FactThreat, fcx, fcy, fcz, 0.85f, now))
+                            ++out.remembered;
+                    }
+                } else if (alarmHeard && p.gunfire >= kMemDangerRecordUnit) {
+                    if (const Aim* aim = reg.try_get<const Aim>(e);
+                        aim != nullptr &&
+                        stamp - aim->tick <= static_cast<std::uint32_t>(kPerceivePeriod * 2u) &&
+                        finite3(aim->point)) {
+                        const int scx = wrap_macro(static_cast<int>(std::floor(aim->point.x / kCellSize)));
+                        const int scy = wrap_macro(static_cast<int>(std::floor(aim->point.y / kCellSize)));
+                        const int scz = wrap_macro(static_cast<int>(std::floor(aim->point.z / kCellSize)));
+                        if (ai_remember_cell(*mem, id, FactThreat, scx, scy, scz, p.gunfire, now))
+                            ++out.remembered;
+                    }
+                }
             }
         }
         brain.stateTimer += dt;
@@ -648,6 +723,19 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
                     owned = true;
                 }
             }
+            if (!owned && senNow != nullptr && senNow->foe != entt::null &&
+                reg.valid(senNow->foe) && !reg.any_of<Dead, Corpse>(senNow->foe)) {
+                if (const Transform* ft = reg.try_get<const Transform>(senNow->foe);
+                    ft != nullptr && ft->layer == layer && finite3(ft->pos)) {
+                    const vec3 fromFoe = wrap_delta3(ft->pos, tr.pos, kWorldExtent);
+                    const vec3 away = tangent(fromFoe.x, fromFoe.y, fromFoe.z);
+                    const float d2 = away.x * away.x + away.y * away.y + away.z * away.z;
+                    if (d2 > 1e-8f) {
+                        dir = away * (1.0f / std::sqrt(d2));
+                        owned = true;
+                    }
+                }
+            }
             if (!owned && haveRecall && recall.haveAway) {
                 // след — данные (x, y): проекция на плоскость хода может обнулить его; ноль не берём — тело бы замерло
                 const vec3 away = tangent(recall.awayX, recall.awayY, 0.0f);
@@ -656,6 +744,23 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
                     dir = away * (1.0f / std::sqrt(d2));
                     owned = true;
                     viaMemory = true;
+                }
+            }
+            if (!owned) {
+                if (const Aim* aim = reg.try_get<const Aim>(e);
+                    aim != nullptr &&
+                    stamp - aim->tick <= static_cast<std::uint32_t>(kSimHz) * 3u &&
+                    finite3(aim->point)) {
+                    const vec3 fromNoise = wrap_delta3(aim->point, tr.pos, kWorldExtent);
+                    const vec3 away = tangent(fromNoise.x, fromNoise.y, fromNoise.z);
+                    const float d2 = away.x * away.x + away.y * away.y + away.z * away.z;
+                    if (d2 > 1e-8f) {
+                        dir = away * (1.0f / std::sqrt(d2));
+                        owned = true;
+                    } else {
+                        dir = look_birth_dir(gf, idSeed);
+                        owned = true;
+                    }
                 }
             }
         }
@@ -717,6 +822,28 @@ PatrolTick ai_patrol_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         if (steer_claimed_by_stronger(reg, e, SteerRank::Patrol, tick)) continue;
         // после отказа по токену: знаменатель доли прибытий — тела, которых вёл бы проход, а не чужой арбитраж
         ++out.considered;
+
+        const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
+        if (const Senses* sen = reg.try_get<const Senses>(e);
+            sen != nullptr && sen->foe == entt::null &&
+            sen->heardDb >= kAlarmNoiseDb &&
+            stamp - sen->tick <= static_cast<std::uint32_t>(kPerceivePeriod)) {
+            if (const Aim* aim = reg.try_get<const Aim>(e);
+                aim != nullptr && stamp - aim->tick < kAimFreshTicks &&
+                finite3(aim->point)) {
+                const vec3 toSound = wrap_delta3(tr.pos, aim->point, kWorldExtent);
+                const float d2 = dot(toSound, toSound);
+                Target inspect = target_hold();
+                if (d2 > kInvestigateArriveRadius * kInvestigateArriveRadius) {
+                    (void)steer_pursue(reg, e, &zones, gf, ground, tr.pos,
+                                       toSound, toSound, kErrandSpeed,
+                                       SteerRank::Patrol, inspect);
+                }
+                ++out.walking;
+                steer_claim(reg, e, tick, SteerRank::Patrol, inspect);
+                continue;
+            }
+        }
 
         const int cx = wrap_macro(static_cast<int>(std::floor(tr.pos.x / kCellSize)));
         const int cy = wrap_macro(static_cast<int>(std::floor(tr.pos.y / kCellSize)));

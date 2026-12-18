@@ -14,7 +14,7 @@ namespace giga::game {
 using EffectId = std::uint16_t;
 inline constexpr EffectId kNoEffect = 0xFFFFu;
 inline constexpr std::uint8_t kPerNone = 0xFF;
-inline constexpr std::size_t kEffectCount = 264;
+inline constexpr std::size_t kEffectCount = 676;
 
 struct EffectDef {
     Quantity quantity;
@@ -290,6 +290,418 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Visibility, EffectOp::Inv, 0.03f, 0u, kNoCond, 1},  // agi_vis: 1/(1+0.03*agi)
     EffectDef{Quantity::SightRange, EffectOp::Pct, 0.02f, 0u, kNoCond, 2},  // int_sight: 1+0.02*int
     EffectDef{Quantity::Hearing, EffectOp::Pct, 0.03f, 0u, kNoCond, 4},  // wil_hearing: 1+0.03*wil
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_corridor_runner_2_fleet_2: перк corridor_runner_2: свой эффект (выделен из fleet_2)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_calm_breath_1_steady_aim: перк calm_breath_1: свой эффект (выделен из steady_aim)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_calm_breath_2_steady_aim_2: перк calm_breath_2: свой эффект (выделен из steady_aim_2)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_iron_grip_1_steady_aim: перк iron_grip_1: свой эффект (выделен из steady_aim)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_iron_grip_2_steady_aim_2: перк iron_grip_2: свой эффект (выделен из steady_aim_2)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_iron_grip_3_steady_aim_3: перк iron_grip_3: свой эффект (выделен из steady_aim_3)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_heavy_stride_2_siphon_grip_2: перк heavy_stride_2: свой эффект (выделен из siphon_grip_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_heavy_stride_3_siphon_grip_3: перк heavy_stride_3: свой эффект (выделен из siphon_grip_3)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_ballistics_1_steady_aim: перк ballistics_1: свой эффект (выделен из steady_aim)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_ballistics_2_steady_aim_2: перк ballistics_2: свой эффект (выделен из steady_aim_2)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_ballistics_3_steady_aim_3: перк ballistics_3: свой эффект (выделен из steady_aim_3)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_route_sense_1_fleet: перк route_sense_1: свой эффект (выделен из fleet)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_route_sense_1_field_study: перк route_sense_1: свой эффект (выделен из field_study)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_route_sense_2_fleet_2: перк route_sense_2: свой эффект (выделен из fleet_2)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_route_sense_2_field_study_2: перк route_sense_2: свой эффект (выделен из field_study_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_storm_trooper_2_fleet_2: перк storm_trooper_2: свой эффект (выделен из fleet_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_stalker_1_fleet: перк stalker_1: свой эффект (выделен из fleet)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_stalker_1_steady_aim: перк stalker_1: свой эффект (выделен из steady_aim)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_stalker_1_field_study: перк stalker_1: свой эффект (выделен из field_study)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_stalker_2_fleet_2: перк stalker_2: свой эффект (выделен из fleet_2)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_stalker_2_steady_aim_2: перк stalker_2: свой эффект (выделен из steady_aim_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_stalker_2_lantern_step: перк stalker_2: свой эффект (выделен из lantern_step)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_guard_veteran_1_steady_aim: перк guard_veteran_1: свой эффект (выделен из steady_aim)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_guard_veteran_1_fleet: перк guard_veteran_1: свой эффект (выделен из fleet)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.16f, 0u, kNoCond, kPerNone},  // pk_stair_climber_1_smuggler_stride: перк stair_climber_1: свой эффект (выделен из smuggler_stride)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_stair_climber_1_fleet: перк stair_climber_1: свой эффект (выделен из fleet)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_stair_climber_1_lantern_step: перк stair_climber_1: свой эффект (выделен из lantern_step)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_stair_climber_2_fleet_2: перк stair_climber_2: свой эффект (выделен из fleet_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_stair_climber_3_fleet_3: перк stair_climber_3: свой эффект (выделен из fleet_3)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_pipe_walker_1_fleet: перк pipe_walker_1: свой эффект (выделен из fleet)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_pipe_walker_2_fleet_2: перк pipe_walker_2: свой эффект (выделен из fleet_2)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_trigger_discipline_1_steady_aim: перк trigger_discipline_1: свой эффект (выделен из steady_aim)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_trigger_discipline_2_steady_aim_2: перк trigger_discipline_2: свой эффект (выделен из steady_aim_2)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_trigger_discipline_3_steady_aim_3: перк trigger_discipline_3: свой эффект (выделен из steady_aim_3)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_brace_wall_1_steady_aim: перк brace_wall_1: свой эффект (выделен из steady_aim)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_brace_wall_2_steady_aim_2: перк brace_wall_2: свой эффект (выделен из steady_aim_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_flood_runner_1_swim: перк flood_runner_1: свой эффект (выделен из swim)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_flood_runner_2_swim_2: перк flood_runner_2: свой эффект (выделен из swim_2)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_calm_breath_3_steady_aim_3: перк calm_breath_3: свой эффект (выделен из steady_aim_3)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_route_sense_3_fleet_3: перк route_sense_3: свой эффект (выделен из fleet_3)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_route_sense_3_field_study_3: перк route_sense_3: свой эффект (выделен из field_study_3)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_guard_veteran_2_steady_aim_2: перк guard_veteran_2: свой эффект (выделен из steady_aim_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_guard_veteran_2_fleet_2: перк guard_veteran_2: свой эффект (выделен из fleet_2)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_guard_veteran_3_steady_aim_3: перк guard_veteran_3: свой эффект (выделен из steady_aim_3)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_guard_veteran_3_fleet_3: перк guard_veteran_3: свой эффект (выделен из fleet_3)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_storm_trooper_3_brawler_tempo_2: перк storm_trooper_3: свой эффект (выделен из brawler_tempo_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.3f, 0u, kNoCond, kPerNone},  // pk_storm_trooper_3_build_glass_sprint: перк storm_trooper_3: свой эффект (выделен из build_glass_sprint)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, -0.16f, 0u, kNoCond, kPerNone},  // pk_storm_trooper_3_build_glass_cost: перк storm_trooper_3: свой эффект (выделен из build_glass_cost)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_stalker_3_fleet_3: перк stalker_3: свой эффект (выделен из fleet_3)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_stalker_3_steady_aim_3: перк stalker_3: свой эффект (выделен из steady_aim_3)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_amphibious_scout_1_swim_2: перк amphibious_scout_1: свой эффект (выделен из swim_2)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_amphibious_scout_1_steady_aim: перк amphibious_scout_1: свой эффект (выделен из steady_aim)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_amphibious_scout_2_swim_3: перк amphibious_scout_2: свой эффект (выделен из swim_3)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_amphibious_scout_2_steady_aim_2: перк amphibious_scout_2: свой эффект (выделен из steady_aim_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_siphon_diver_1_swim_2: перк siphon_diver_1: свой эффект (выделен из swim_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_siphon_diver_1_fleet: перк siphon_diver_1: свой эффект (выделен из fleet)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_siphon_diver_2_swim_3: перк siphon_diver_2: свой эффект (выделен из swim_3)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_siphon_diver_2_fleet_2: перк siphon_diver_2: свой эффект (выделен из fleet_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.16f, 0u, kNoCond, kPerNone},  // pk_sector_courier_1_smuggler_stride: перк sector_courier_1: свой эффект (выделен из smuggler_stride)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_sector_courier_2_pack_mule_2: перк sector_courier_2: свой эффект (выделен из pack_mule_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, -0.14f, 0u, kNoCond, kPerNone},  // pk_flank_shooter_1_build_sniper_cost: перк flank_shooter_1: свой эффект (выделен из build_sniper_cost)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_flank_shooter_2_steady_aim_2: перк flank_shooter_2: свой эффект (выделен из steady_aim_2)
+    EffectDef{Quantity::Cooldown, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_flank_shooter_2_build_juggernaut_cost: перк flank_shooter_2: свой эффект (выделен из build_juggernaut_cost)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.55f, 0u, kNoCond, kPerNone},  // pk_suppression_line_1_build_sniper_brace: перк suppression_line_1: свой эффект (выделен из build_sniper_brace)
+    EffectDef{Quantity::Speed, EffectOp::Pct, -0.14f, 0u, kNoCond, kPerNone},  // pk_suppression_line_1_build_sniper_cost: перк suppression_line_1: свой эффект (выделен из build_sniper_cost)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.32f, 0u, kNoCond, kPerNone},  // pk_suppression_line_2_build_rapid_burst: перк suppression_line_2: свой эффект (выделен из build_rapid_burst)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_suppression_line_2_steady_aim_2: перк suppression_line_2: свой эффект (выделен из steady_aim_2)
+    EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.24f, 0u, kNoCond, kPerNone},  // pk_suppression_line_2_build_mule_cost: перк suppression_line_2: свой эффект (выделен из build_mule_cost)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 28, kPerNone},  // pk_breach_point_1_hermetic_fortitude_2: перк breach_point_1: свой эффект (выделен из hermetic_fortitude_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // pk_breach_point_1_hermetic_breach_force: перк breach_point_1: свой эффект (выделен из hermetic_breach_force)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_breach_point_2_fleet_2: перк breach_point_2: свой эффект (выделен из fleet_2)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_breach_point_2_steady_aim_2: перк breach_point_2: свой эффект (выделен из steady_aim_2)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_chem_walker_1_gasmask_seal: перк chem_walker_1: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_chem_walker_1_chem_suit_brace: перк chem_walker_1: свой эффект (выделен из chem_suit_brace)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_chem_walker_3_fleet: перк chem_walker_3: свой эффект (выделен из fleet)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_chem_liquidator_1_chem_suit_brace: перк chem_liquidator_1: свой эффект (выделен из chem_suit_brace)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_chem_liquidator_3_steady_aim: перк chem_liquidator_3: свой эффект (выделен из steady_aim)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_samosbor_vet_1_gasmask_seal: перк samosbor_vet_1: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_samosbor_vet_1_fleet: перк samosbor_vet_1: свой эффект (выделен из fleet)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_samosbor_vet_2_gasmask_seal_2: перк samosbor_vet_2: свой эффект (выделен из gasmask_seal_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_samosbor_vet_2_chem_suit_brace: перк samosbor_vet_2: свой эффект (выделен из chem_suit_brace)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_samosbor_vet_3_gasmask_seal_3: перк samosbor_vet_3: свой эффект (выделен из gasmask_seal_3)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_samosbor_vet_3_chem_suit_brace_2: перк samosbor_vet_3: свой эффект (выделен из chem_suit_brace_2)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_samosbor_vet_3_steady_aim: перк samosbor_vet_3: свой эффект (выделен из steady_aim)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_plumber_mech_1_swim: перк plumber_mech_1: свой эффект (выделен из swim)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_plumber_mech_1_gasmask_seal: перк plumber_mech_1: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_plumber_mech_2_swim_2: перк plumber_mech_2: свой эффект (выделен из swim_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_plumber_mech_2_chem_suit_brace: перк plumber_mech_2: свой эффект (выделен из chem_suit_brace)
+    EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.24f, 0u, kNoCond, kPerNone},  // pk_smuggler_1_build_mule_cost: перк smuggler_1: свой эффект (выделен из build_mule_cost)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_smuggler_2_pack_mule_2: перк smuggler_2: свой эффект (выделен из pack_mule_2)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_smuggler_2_gasmask_seal: перк smuggler_2: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Speed, EffectOp::Pct, -0.14f, 0u, kNoCond, kPerNone},  // pk_smuggler_2_build_sniper_cost: перк smuggler_2: свой эффект (выделен из build_sniper_cost)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // pk_smuggler_3_smuggler_pack: перк smuggler_3: свой эффект (выделен из smuggler_pack)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.3f, 0u, kNoCond, kPerNone},  // pk_smuggler_3_build_glass_sprint: перк smuggler_3: свой эффект (выделен из build_glass_sprint)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, -0.16f, 0u, kNoCond, kPerNone},  // pk_smuggler_3_build_glass_cost: перк smuggler_3: свой эффект (выделен из build_glass_cost)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 26, kPerNone},  // pk_quiet_scout_1_smoke_crouch: перк quiet_scout_1: свой эффект (выделен из smoke_crouch)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_quiet_scout_2_steady_aim_2: перк quiet_scout_2: свой эффект (выделен из steady_aim_2)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_quiet_scout_3_steady_aim_3: перк quiet_scout_3: свой эффект (выделен из steady_aim_3)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_quiet_scout_3_gasmask_seal: перк quiet_scout_3: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_night_walker_1_fleet: перк night_walker_1: свой эффект (выделен из fleet)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_night_walker_1_lantern_step: перк night_walker_1: свой эффект (выделен из lantern_step)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_night_walker_2_fleet_2: перк night_walker_2: свой эффект (выделен из fleet_2)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_night_walker_2_steady_aim: перк night_walker_2: свой эффект (выделен из steady_aim)
+    EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.24f, 0u, kNoCond, kPerNone},  // pk_sapper_1_build_mule_cost: перк sapper_1: свой эффект (выделен из build_mule_cost)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_sapper_2_steady_aim_2: перк sapper_2: свой эффект (выделен из steady_aim_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_sapper_2_chem_suit_brace: перк sapper_2: свой эффект (выделен из chem_suit_brace)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_quartermaster_1_gasmask_seal: перк quartermaster_1: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_quartermaster_2_gasmask_seal_2: перк quartermaster_2: свой эффект (выделен из gasmask_seal_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_quartermaster_2_fleet: перк quartermaster_2: свой эффект (выделен из fleet)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_iron_nerve_1_cold_mind_3: перк iron_nerve_1: свой эффект (выделен из cold_mind_3)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_iron_nerve_2_steady_aim_2: перк iron_nerve_2: свой эффект (выделен из steady_aim_2)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_iron_nerve_2_gasmask_seal: перк iron_nerve_2: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_iron_nerve_3_steady_aim_3: перк iron_nerve_3: свой эффект (выделен из steady_aim_3)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_iron_nerve_3_fleet: перк iron_nerve_3: свой эффект (выделен из fleet)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_shaft_digger_1_swim: перк shaft_digger_1: свой эффект (выделен из swim)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_shaft_digger_1_fleet: перк shaft_digger_1: свой эффект (выделен из fleet)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_shaft_digger_2_swim_2: перк shaft_digger_2: свой эффект (выделен из swim_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_shaft_digger_2_fleet_2: перк shaft_digger_2: свой эффект (выделен из fleet_2)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_shaft_digger_2_gasmask_seal: перк shaft_digger_2: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_duty_electrician_2_lantern_step: перк duty_electrician_2: свой эффект (выделен из lantern_step)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_duty_electrician_3_cold_mind: перк duty_electrician_3: свой эффект (выделен из cold_mind)
+    EffectDef{Quantity::Spread, EffectOp::Pct, 0.28f, 0u, kNoCond, kPerNone},  // pk_pipefitter_1_build_berserk_cost: перк pipefitter_1: свой эффект (выделен из build_berserk_cost)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_pipefitter_2_siphon_grip: перк pipefitter_2: свой эффект (выделен из siphon_grip)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_pipefitter_2_ration_discipline: перк pipefitter_2: свой эффект (выделен из ration_discipline)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 24, kPerNone},  // pk_samosbor_responder_2_gas_endurance: перк samosbor_responder_2: свой эффект (выделен из gas_endurance)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_samosbor_responder_3_chem_suit_brace: перк samosbor_responder_3: свой эффект (выделен из chem_suit_brace)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.4f, 0u, kNoCond, kPerNone},  // pk_hoarder_keeper_1_build_mule_haul: перк hoarder_keeper_1: свой эффект (выделен из build_mule_haul)
+    EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.24f, 0u, kNoCond, kPerNone},  // pk_hoarder_keeper_1_build_mule_cost: перк hoarder_keeper_1: свой эффект (выделен из build_mule_cost)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_hoarder_keeper_2_pack_mule_2: перк hoarder_keeper_2: свой эффект (выделен из pack_mule_2)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_hoarder_keeper_2_ration_discipline: перк hoarder_keeper_2: свой эффект (выделен из ration_discipline)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_hoarder_keeper_3_pack_mule_3: перк hoarder_keeper_3: свой эффект (выделен из pack_mule_3)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_hoarder_keeper_3_field_study: перк hoarder_keeper_3: свой эффект (выделен из field_study)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_lantern_patrol_1_lantern_step: перк lantern_patrol_1: свой эффект (выделен из lantern_step)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // pk_lantern_patrol_2_smoke_aim: перк lantern_patrol_2: свой эффект (выделен из smoke_aim)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_lantern_patrol_2_cold_mind: перк lantern_patrol_2: свой эффект (выделен из cold_mind)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // pk_lantern_patrol_3_smoke_aim_2: перк lantern_patrol_3: свой эффект (выделен из smoke_aim_2)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // pk_guard_marksman_1_quick_hands: перк guard_marksman_1: свой эффект (выделен из quick_hands)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 28, kPerNone},  // pk_guard_marksman_1_hermetic_aim: перк guard_marksman_1: свой эффект (выделен из hermetic_aim)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 28, kPerNone},  // pk_guard_marksman_2_guard_cadence: перк guard_marksman_2: свой эффект (выделен из guard_cadence)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // pk_guard_marksman_2_smoke_aim: перк guard_marksman_2: свой эффект (выделен из smoke_aim)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // pk_guard_marksman_3_quick_hands_2: перк guard_marksman_3: свой эффект (выделен из quick_hands_2)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 28, kPerNone},  // pk_guard_marksman_3_guard_cadence_2: перк guard_marksman_3: свой эффект (выделен из guard_cadence_2)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_field_paramedic_2_field_study: перк field_paramedic_2: свой эффект (выделен из field_study)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_field_paramedic_2_cold_mind: перк field_paramedic_2: свой эффект (выделен из cold_mind)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_field_paramedic_3_iron_constitution_2: перк field_paramedic_3: свой эффект (выделен из iron_constitution_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.3f, 0u, 39, kPerNone},  // pk_mine_digger_1_crowbar_brace: перк mine_digger_1: свой эффект (выделен из crowbar_brace)
+    EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.24f, 0u, kNoCond, kPerNone},  // pk_mine_digger_1_build_mule_cost: перк mine_digger_1: свой эффект (выделен из build_mule_cost)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 24, kPerNone},  // pk_mine_digger_2_gas_endurance: перк mine_digger_2: свой эффект (выделен из gas_endurance)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_mine_digger_2_siphon_grip: перк mine_digger_2: свой эффект (выделен из siphon_grip)
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // pk_mine_digger_3_heavy_blow_rhythm: перк mine_digger_3: свой эффект (выделен из heavy_blow_rhythm)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_mine_digger_3_pack_mule: перк mine_digger_3: свой эффект (выделен из pack_mule)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_resilient_tenant_1_iron_constitution: перк resilient_tenant_1: свой эффект (выделен из iron_constitution)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_resilient_tenant_1_ration_discipline: перк resilient_tenant_1: свой эффект (выделен из ration_discipline)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 28, kPerNone},  // pk_resilient_tenant_2_hermetic_fortitude: перк resilient_tenant_2: свой эффект (выделен из hermetic_fortitude)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_resilient_tenant_2_ration_discipline_2: перк resilient_tenant_2: свой эффект (выделен из ration_discipline_2)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_resilient_tenant_3_iron_constitution_2: перк resilient_tenant_3: свой эффект (выделен из iron_constitution_2)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_resilient_tenant_3_cold_mind: перк resilient_tenant_3: свой эффект (выделен из cold_mind)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_resilient_tenant_3_ration_discipline_3: перк resilient_tenant_3: свой эффект (выделен из ration_discipline_3)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 41, kPerNone},  // pk_field_surgeon_1_medbay_study: перк field_surgeon_1: свой эффект (выделен из medbay_study)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 41, kPerNone},  // pk_field_surgeon_1_medbay_care: перк field_surgeon_1: свой эффект (выделен из medbay_care)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_field_surgeon_1_field_study: перк field_surgeon_1: свой эффект (выделен из field_study)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 41, kPerNone},  // pk_field_surgeon_2_medbay_vitality: перк field_surgeon_2: свой эффект (выделен из medbay_vitality)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_field_surgeon_2_cold_mind: перк field_surgeon_2: свой эффект (выделен из cold_mind)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // pk_field_surgeon_2_quick_hands: перк field_surgeon_2: свой эффект (выделен из quick_hands)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 41, kPerNone},  // pk_field_surgeon_3_medbay_care_2: перк field_surgeon_3: свой эффект (выделен из medbay_care_2)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_field_surgeon_3_iron_constitution: перк field_surgeon_3: свой эффект (выделен из iron_constitution)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // pk_sanitar_runner_1_siren_sprint: перк sanitar_runner_1: свой эффект (выделен из siren_sprint)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 41, kPerNone},  // pk_sanitar_runner_2_medbay_care: перк sanitar_runner_2: свой эффект (выделен из medbay_care)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_sanitar_runner_2_ration_discipline: перк sanitar_runner_2: свой эффект (выделен из ration_discipline)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // pk_sanitar_runner_3_siren_sprint_2: перк sanitar_runner_3: свой эффект (выделен из siren_sprint_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_sanitar_runner_3_fleet: перк sanitar_runner_3: свой эффект (выделен из fleet)
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.35f, 0u, kNoCond, kPerNone},  // pk_block_bruiser_1_build_berserk_edge: перк block_bruiser_1: свой эффект (выделен из build_berserk_edge)
+    EffectDef{Quantity::Spread, EffectOp::Pct, 0.28f, 0u, kNoCond, kPerNone},  // pk_block_bruiser_1_build_berserk_cost: перк block_bruiser_1: свой эффект (выделен из build_berserk_cost)
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.45f, 0u, kNoCond, kPerNone},  // pk_block_bruiser_2_build_heavy_crush: перк block_bruiser_2: свой эффект (выделен из build_heavy_crush)
+    EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.24f, 0u, kNoCond, kPerNone},  // pk_block_bruiser_2_build_mule_cost: перк block_bruiser_2: свой эффект (выделен из build_mule_cost)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_block_bruiser_3_siphon_grip: перк block_bruiser_3: свой эффект (выделен из siphon_grip)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_block_bruiser_3_iron_constitution_2: перк block_bruiser_3: свой эффект (выделен из iron_constitution_2)
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.45f, 0u, kNoCond, kPerNone},  // pk_crowbar_master_1_build_heavy_crush: перк crowbar_master_1: свой эффект (выделен из build_heavy_crush)
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.32f, 0u, 39, kPerNone},  // pk_crowbar_master_1_crowbar_leverage: перк crowbar_master_1: свой эффект (выделен из crowbar_leverage)
+    EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.24f, 0u, kNoCond, kPerNone},  // pk_crowbar_master_1_build_mule_cost: перк crowbar_master_1: свой эффект (выделен из build_mule_cost)
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.32f, 0u, 39, kPerNone},  // pk_crowbar_master_2_crowbar_leverage_2: перк crowbar_master_2: свой эффект (выделен из crowbar_leverage_2)
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // pk_crowbar_master_2_heavy_blow_rhythm: перк crowbar_master_2: свой эффект (выделен из heavy_blow_rhythm)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_crowbar_master_2_siphon_grip: перк crowbar_master_2: свой эффект (выделен из siphon_grip)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.3f, 0u, 39, kPerNone},  // pk_crowbar_master_3_crowbar_brace: перк crowbar_master_3: свой эффект (выделен из crowbar_brace)
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // pk_crowbar_master_3_heavy_blow_rhythm_2: перк crowbar_master_3: свой эффект (выделен из heavy_blow_rhythm_2)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.3f, 0u, 38, kPerNone},  // pk_wrench_rigger_2_wrench_tempo: перк wrench_rigger_2: свой эффект (выделен из wrench_tempo)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_wrench_rigger_2_siphon_grip: перк wrench_rigger_2: свой эффект (выделен из siphon_grip)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_wrench_rigger_2_brawler_tempo: перк wrench_rigger_2: свой эффект (выделен из brawler_tempo)
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.32f, 0u, 38, kPerNone},  // pk_wrench_rigger_3_wrench_swing_2: перк wrench_rigger_3: свой эффект (выделен из wrench_swing_2)
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // pk_wrench_rigger_3_heavy_blow_rhythm: перк wrench_rigger_3: свой эффект (выделен из heavy_blow_rhythm)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_armory_tuner_1_workshop_knack: перк armory_tuner_1: свой эффект (выделен из workshop_knack)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // pk_armory_tuner_1_quick_hands: перк armory_tuner_1: свой эффект (выделен из quick_hands)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_armory_tuner_1_steady_aim: перк armory_tuner_1: свой эффект (выделен из steady_aim)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // pk_armory_tuner_2_quick_hands_2: перк armory_tuner_2: свой эффект (выделен из quick_hands_2)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_armory_tuner_2_steady_aim_2: перк armory_tuner_2: свой эффект (выделен из steady_aim_2)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_armory_tuner_2_workshop_focus: перк armory_tuner_2: свой эффект (выделен из workshop_focus)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_armory_tuner_3_workshop_knack_2: перк armory_tuner_3: свой эффект (выделен из workshop_knack_2)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // pk_armory_tuner_3_quick_hands_3: перк armory_tuner_3: свой эффект (выделен из quick_hands_3)
+    EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_armory_tuner_3_steady_aim_3: перк armory_tuner_3: свой эффект (выделен из steady_aim_3)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_supply_porter_1_pack_mule: перк supply_porter_1: свой эффект (выделен из pack_mule)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 48, kPerNone},  // pk_supply_porter_1_storage_pack_haul: перк supply_porter_1: свой эффект (выделен из storage_pack_haul)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_supply_porter_1_ration_discipline: перк supply_porter_1: свой эффект (выделен из ration_discipline)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_supply_porter_2_ration_discipline_2: перк supply_porter_2: свой эффект (выделен из ration_discipline_2)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // pk_supply_porter_2_smuggler_pack: перк supply_porter_2: свой эффект (выделен из smuggler_pack)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_supply_porter_3_pack_mule_2: перк supply_porter_3: свой эффект (выделен из pack_mule_2)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_supply_porter_3_ration_discipline_3: перк supply_porter_3: свой эффект (выделен из ration_discipline_3)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.16f, 0u, kNoCond, kPerNone},  // pk_supply_porter_3_smuggler_stride: перк supply_porter_3: свой эффект (выделен из smuggler_stride)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_gusl_trooper_3_chem_suit_brace: перк gusl_trooper_3: свой эффект (выделен из chem_suit_brace)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_visor_stalker_1_gasmask_seal: перк visor_stalker_1: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_visor_stalker_2_gasmask_seal_2: перк visor_stalker_2: свой эффект (выделен из gasmask_seal_2)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_visor_stalker_3_gasmask_seal_3: перк visor_stalker_3: свой эффект (выделен из gasmask_seal_3)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_ascetic_dweller_2_ration_discipline_2: перк ascetic_dweller_2: свой эффект (выделен из ration_discipline_2)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, -0.16f, 0u, kNoCond, kPerNone},  // pk_ascetic_dweller_2_build_glass_cost: перк ascetic_dweller_2: свой эффект (выделен из build_glass_cost)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_ascetic_dweller_3_cold_mind_3: перк ascetic_dweller_3: свой эффект (выделен из cold_mind_3)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.55f, 0u, kNoCond, kPerNone},  // pk_beam_gunner_1_build_sniper_brace: перк beam_gunner_1: свой эффект (выделен из build_sniper_brace)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.28f, 0u, 37, kPerNone},  // pk_beam_gunner_1_lantern_aim: перк beam_gunner_1: свой эффект (выделен из lantern_aim)
+    EffectDef{Quantity::Speed, EffectOp::Pct, -0.14f, 0u, kNoCond, kPerNone},  // pk_beam_gunner_1_build_sniper_cost: перк beam_gunner_1: свой эффект (выделен из build_sniper_cost)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_beam_gunner_2_lantern_step: перк beam_gunner_2: свой эффект (выделен из lantern_step)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 26, kPerNone},  // pk_smoke_hunter_1_smoke_crouch: перк smoke_hunter_1: свой эффект (выделен из smoke_crouch)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // pk_smoke_hunter_2_smoke_breath: перк smoke_hunter_2: свой эффект (выделен из smoke_breath)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // pk_smoke_hunter_2_smoke_aim: перк smoke_hunter_2: свой эффект (выделен из smoke_aim)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // pk_smoke_hunter_3_smoke_aim_2: перк smoke_hunter_3: свой эффект (выделен из smoke_aim_2)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.35f, 0u, 28, kPerNone},  // pk_hermetic_monk_1_build_hermetic_calm: перк hermetic_monk_1: свой эффект (выделен из build_hermetic_calm)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 28, kPerNone},  // pk_hermetic_monk_2_hermetic_fortitude: перк hermetic_monk_2: свой эффект (выделен из hermetic_fortitude)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 28, kPerNone},  // pk_hermetic_monk_3_hermetic_ration_2: перк hermetic_monk_3: свой эффект (выделен из hermetic_ration_2)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 28, kPerNone},  // pk_hermetic_monk_3_hermetic_fortitude_2: перк hermetic_monk_3: свой эффект (выделен из hermetic_fortitude_2)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.32f, 0u, kNoCond, kPerNone},  // pk_airlock_sentry_1_build_rapid_burst: перк airlock_sentry_1: свой эффект (выделен из build_rapid_burst)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 28, kPerNone},  // pk_airlock_sentry_1_guard_cadence: перк airlock_sentry_1: свой эффект (выделен из guard_cadence)
+    EffectDef{Quantity::Spread, EffectOp::Pct, 0.28f, 0u, kNoCond, kPerNone},  // pk_airlock_sentry_1_build_berserk_cost: перк airlock_sentry_1: свой эффект (выделен из build_berserk_cost)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 28, kPerNone},  // pk_airlock_sentry_2_hermetic_aim: перк airlock_sentry_2: свой эффект (выделен из hermetic_aim)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 28, kPerNone},  // pk_airlock_sentry_2_hermetic_fortitude: перк airlock_sentry_2: свой эффект (выделен из hermetic_fortitude)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 28, kPerNone},  // pk_airlock_sentry_3_hermetic_aim_2: перк airlock_sentry_3: свой эффект (выделен из hermetic_aim_2)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 28, kPerNone},  // pk_airlock_sentry_3_guard_cadence_2: перк airlock_sentry_3: свой эффект (выделен из guard_cadence_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // pk_airlock_sentry_3_hermetic_breach_force: перк airlock_sentry_3: свой эффект (выделен из hermetic_breach_force)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // pk_siren_evader_2_siren_sprint: перк siren_evader_2: свой эффект (выделен из siren_sprint)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 29, kPerNone},  // pk_siren_evader_3_fog_dash_2: перк siren_evader_3: свой эффект (выделен из fog_dash_2)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.24f, 0u, 29, kPerNone},  // pk_fog_observer_1_siren_composure: перк fog_observer_1: свой эффект (выделен из siren_composure)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // pk_fog_observer_1_siren_mind: перк fog_observer_1: свой эффект (выделен из siren_mind)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 29, kPerNone},  // pk_fog_observer_2_fog_dash: перк fog_observer_2: свой эффект (выделен из fog_dash)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.24f, 0u, 29, kPerNone},  // pk_fog_observer_3_siren_composure_2: перк fog_observer_3: свой эффект (выделен из siren_composure_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 29, kPerNone},  // pk_fog_breacher_1_fog_dash: перк fog_breacher_1: свой эффект (выделен из fog_dash)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.28f, 0u, 29, kPerNone},  // pk_fog_breacher_2_siren_reflex: перк fog_breacher_2: свой эффект (выделен из siren_reflex)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 29, kPerNone},  // pk_fog_breacher_3_fog_dash_2: перк fog_breacher_3: свой эффект (выделен из fog_dash_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 19, kPerNone},  // pk_sump_wader_1_water_wade_brace: перк sump_wader_1: свой эффект (выделен из water_wade_brace)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 19, kPerNone},  // pk_sump_wader_2_cold_water_tolerance: перк sump_wader_2: свой эффект (выделен из cold_water_tolerance)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_sump_wader_2_swim: перк sump_wader_2: свой эффект (выделен из swim)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 19, kPerNone},  // pk_sump_wader_3_water_wade_brace_2: перк sump_wader_3: свой эффект (выделен из water_wade_brace_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_sump_wader_3_swim_2: перк sump_wader_3: свой эффект (выделен из swim_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.28f, 0u, 24, kPerNone},  // pk_gas_scavenger_2_gas_breakout: перк gas_scavenger_2: свой эффект (выделен из gas_breakout)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 24, kPerNone},  // pk_gas_scavenger_2_gas_endurance: перк gas_scavenger_2: свой эффект (выделен из gas_endurance)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_gas_scavenger_3_gasmask_seal: перк gas_scavenger_3: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_archive_scholar_1_field_study: перк archive_scholar_1: свой эффект (выделен из field_study)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // pk_archive_scholar_1_smuggler_pack: перк archive_scholar_1: свой эффект (выделен из smuggler_pack)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_archive_scholar_1_ration_discipline: перк archive_scholar_1: свой эффект (выделен из ration_discipline)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_archive_scholar_2_field_study_2: перк archive_scholar_2: свой эффект (выделен из field_study_2)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_archive_scholar_2_cold_mind: перк archive_scholar_2: свой эффект (выделен из cold_mind)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_archive_scholar_3_field_study_3: перк archive_scholar_3: свой эффект (выделен из field_study_3)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_archive_scholar_3_cold_mind_2: перк archive_scholar_3: свой эффект (выделен из cold_mind_2)
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.45f, 0u, kNoCond, kPerNone},  // pk_heavy_breaker_1_build_heavy_crush: перк heavy_breaker_1: свой эффект (выделен из build_heavy_crush)
+    EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.24f, 0u, kNoCond, kPerNone},  // pk_heavy_breaker_1_build_mule_cost: перк heavy_breaker_1: свой эффект (выделен из build_mule_cost)
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // pk_heavy_breaker_2_heavy_blow_rhythm_2: перк heavy_breaker_2: свой эффект (выделен из heavy_blow_rhythm_2)
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.35f, 0u, kNoCond, kPerNone},  // pk_heavy_breaker_2_build_berserk_edge: перк heavy_breaker_2: свой эффект (выделен из build_berserk_edge)
+    EffectDef{Quantity::Speed, EffectOp::Pct, -0.14f, 0u, kNoCond, kPerNone},  // pk_heavy_breaker_2_build_sniper_cost: перк heavy_breaker_2: свой эффект (выделен из build_sniper_cost)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.35f, 0u, kNoCond, kPerNone},  // pk_heavy_breaker_3_build_juggernaut_hp: перк heavy_breaker_3: свой эффект (выделен из build_juggernaut_hp)
+    EffectDef{Quantity::Cooldown, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_heavy_breaker_3_build_juggernaut_cost: перк heavy_breaker_3: свой эффект (выделен из build_juggernaut_cost)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // pk_rapid_operator_1_quick_hands: перк rapid_operator_1: свой эффект (выделен из quick_hands)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_rapid_operator_1_brawler_tempo: перк rapid_operator_1: свой эффект (выделен из brawler_tempo)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // pk_rapid_operator_2_quick_hands_2: перк rapid_operator_2: свой эффект (выделен из quick_hands_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_rapid_operator_2_fleet: перк rapid_operator_2: свой эффект (выделен из fleet)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // pk_rapid_operator_3_quick_hands_3: перк rapid_operator_3: свой эффект (выделен из quick_hands_3)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_rapid_operator_3_fleet_2: перк rapid_operator_3: свой эффект (выделен из fleet_2)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 19, kPerNone},  // pk_damp_survivor_1_cold_water_tolerance: перк damp_survivor_1: свой эффект (выделен из cold_water_tolerance)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_damp_survivor_1_swim: перк damp_survivor_1: свой эффект (выделен из swim)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_damp_survivor_1_iron_constitution: перк damp_survivor_1: свой эффект (выделен из iron_constitution)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_damp_survivor_2_iron_constitution_2: перк damp_survivor_2: свой эффект (выделен из iron_constitution_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 19, kPerNone},  // pk_damp_survivor_2_water_wade_brace: перк damp_survivor_2: свой эффект (выделен из water_wade_brace)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_damp_survivor_2_swim_2: перк damp_survivor_2: свой эффект (выделен из swim_2)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_damp_survivor_3_iron_constitution_3: перк damp_survivor_3: свой эффект (выделен из iron_constitution_3)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_damp_survivor_3_siphon_grip: перк damp_survivor_3: свой эффект (выделен из siphon_grip)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 19, kPerNone},  // pk_damp_survivor_3_water_carry: перк damp_survivor_3: свой эффект (выделен из water_carry)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 37, kPerNone},  // pk_tunnel_warden_1_flashlight_snap: перк tunnel_warden_1: свой эффект (выделен из flashlight_snap)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_tunnel_warden_2_lantern_step: перк tunnel_warden_2: свой эффект (выделен из lantern_step)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 28, kPerNone},  // pk_tunnel_warden_2_hermetic_aim: перк tunnel_warden_2: свой эффект (выделен из hermetic_aim)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 37, kPerNone},  // pk_tunnel_warden_3_flashlight_snap_2: перк tunnel_warden_3: свой эффект (выделен из flashlight_snap_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_tunnel_warden_3_lantern_step_2: перк tunnel_warden_3: свой эффект (выделен из lantern_step_2)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // pk_demolition_rigger_1_smoke_breath: перк demolition_rigger_1: свой эффект (выделен из smoke_breath)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 26, kPerNone},  // pk_demolition_rigger_2_smoke_snap: перк demolition_rigger_2: свой эффект (выделен из smoke_snap)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // pk_demolition_rigger_2_siren_sprint: перк demolition_rigger_2: свой эффект (выделен из siren_sprint)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // pk_demolition_rigger_2_smoke_breath_2: перк demolition_rigger_2: свой эффект (выделен из smoke_breath_2)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // pk_demolition_rigger_3_smoke_aim: перк demolition_rigger_3: свой эффект (выделен из smoke_aim)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // pk_hermetic_sapper_1_hermetic_breach_force: перк hermetic_sapper_1: свой эффект (выделен из hermetic_breach_force)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 28, kPerNone},  // pk_hermetic_sapper_1_hermetic_fortitude: перк hermetic_sapper_1: свой эффект (выделен из hermetic_fortitude)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.3f, 0u, 39, kPerNone},  // pk_hermetic_sapper_2_crowbar_brace: перк hermetic_sapper_2: свой эффект (выделен из crowbar_brace)
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.3f, 0u, 22, kPerNone},  // pk_hermetic_sapper_2_suit_gauntlet: перк hermetic_sapper_2: свой эффект (выделен из suit_gauntlet)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 22, kPerNone},  // pk_hermetic_sapper_2_harness_rig: перк hermetic_sapper_2: свой эффект (выделен из harness_rig)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // pk_hermetic_sapper_3_hermetic_breach_force_2: перк hermetic_sapper_3: свой эффект (выделен из hermetic_breach_force_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_hermetic_sapper_3_chem_suit_brace: перк hermetic_sapper_3: свой эффект (выделен из chem_suit_brace)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.26f, 0u, 22, kPerNone},  // pk_hermetic_sapper_3_suit_plating: перк hermetic_sapper_3: свой эффект (выделен из suit_plating)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 41, kPerNone},  // pk_triage_orderly_1_medbay_calm: перк triage_orderly_1: свой эффект (выделен из medbay_calm)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_triage_orderly_1_cold_mind: перк triage_orderly_1: свой эффект (выделен из cold_mind)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // pk_triage_orderly_1_quick_hands: перк triage_orderly_1: свой эффект (выделен из quick_hands)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 41, kPerNone},  // pk_triage_orderly_2_medbay_vitality: перк triage_orderly_2: свой эффект (выделен из medbay_vitality)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 41, kPerNone},  // pk_triage_orderly_2_medbay_care: перк triage_orderly_2: свой эффект (выделен из medbay_care)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 41, kPerNone},  // pk_triage_orderly_3_medbay_study: перк triage_orderly_3: свой эффект (выделен из medbay_study)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 21, kPerNone},  // pk_quarantine_medic_1_mask_quick_hands: перк quarantine_medic_1: свой эффект (выделен из mask_quick_hands)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_quarantine_medic_1_gasmask_seal: перк quarantine_medic_1: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 24, kPerNone},  // pk_quarantine_medic_1_gas_vitality: перк quarantine_medic_1: свой эффект (выделен из gas_vitality)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 24, kPerNone},  // pk_quarantine_medic_2_gas_endurance: перк quarantine_medic_2: свой эффект (выделен из gas_endurance)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_quarantine_medic_2_gasmask_seal_2: перк quarantine_medic_2: свой эффект (выделен из gasmask_seal_2)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 21, kPerNone},  // pk_quarantine_medic_2_mask_detachment: перк quarantine_medic_2: свой эффект (выделен из mask_detachment)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 41, kPerNone},  // pk_quarantine_medic_3_medbay_care_2: перк quarantine_medic_3: свой эффект (выделен из medbay_care_2)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.3f, 0u, 24, kPerNone},  // pk_quarantine_medic_3_gas_nerve: перк quarantine_medic_3: свой эффект (выделен из gas_nerve)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_switchboard_tech_1_workshop_focus: перк switchboard_tech_1: свой эффект (выделен из workshop_focus)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_switchboard_tech_1_workshop_knack: перк switchboard_tech_1: свой эффект (выделен из workshop_knack)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_switchboard_tech_1_cold_mind: перк switchboard_tech_1: свой эффект (выделен из cold_mind)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 37, kPerNone},  // pk_switchboard_tech_2_lantern_calm: перк switchboard_tech_2: свой эффект (выделен из lantern_calm)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_switchboard_tech_2_workshop_knack_2: перк switchboard_tech_2: свой эффект (выделен из workshop_knack_2)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.28f, 0u, 53, kPerNone},  // pk_switchboard_tech_2_solder_precision: перк switchboard_tech_2: свой эффект (выделен из solder_precision)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.28f, 0u, 37, kPerNone},  // pk_switchboard_tech_3_lantern_aim: перк switchboard_tech_3: свой эффект (выделен из lantern_aim)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_switchboard_tech_3_cold_mind_2: перк switchboard_tech_3: свой эффект (выделен из cold_mind_2)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_grid_lineman_1_bench_belt: перк grid_lineman_1: свой эффект (выделен из bench_belt)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_grid_lineman_1_workshop_knack: перк grid_lineman_1: свой эффект (выделен из workshop_knack)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 38, kPerNone},  // pk_grid_lineman_2_wrench_snap: перк grid_lineman_2: свой эффект (выделен из wrench_snap)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_grid_lineman_2_lantern_step: перк grid_lineman_2: свой эффект (выделен из lantern_step)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_grid_lineman_3_pack_mule_2: перк grid_lineman_3: свой эффект (выделен из pack_mule_2)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_grid_lineman_3_workshop_knack_2: перк grid_lineman_3: свой эффект (выделен из workshop_knack_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.3f, 0u, kNoCond, kPerNone},  // pk_shaft_smuggler_1_build_glass_sprint: перк shaft_smuggler_1: свой эффект (выделен из build_glass_sprint)
+    EffectDef{Quantity::Force, EffectOp::Pct, -0.15f, 0u, kNoCond, kPerNone},  // pk_shaft_smuggler_1_build_ascetic_cost: перк shaft_smuggler_1: свой эффект (выделен из build_ascetic_cost)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.4f, 0u, kNoCond, kPerNone},  // pk_shaft_smuggler_2_build_mule_haul: перк shaft_smuggler_2: свой эффект (выделен из build_mule_haul)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.4f, 0u, kNoCond, kPerNone},  // pk_shaft_smuggler_2_build_ascetic_fast: перк shaft_smuggler_2: свой эффект (выделен из build_ascetic_fast)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, -0.16f, 0u, kNoCond, kPerNone},  // pk_shaft_smuggler_2_build_glass_cost: перк shaft_smuggler_2: свой эффект (выделен из build_glass_cost)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.16f, 0u, kNoCond, kPerNone},  // pk_shaft_smuggler_3_smuggler_stride_2: перк shaft_smuggler_3: свой эффект (выделен из smuggler_stride_2)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // pk_shaft_smuggler_3_smuggler_pack: перк shaft_smuggler_3: свой эффект (выделен из smuggler_pack)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 36, kPerNone},  // pk_shaft_smuggler_3_siren_grab: перк shaft_smuggler_3: свой эффект (выделен из siren_grab)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 26, kPerNone},  // pk_black_courier_1_smoke_snap: перк black_courier_1: свой эффект (выделен из smoke_snap)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.16f, 0u, kNoCond, kPerNone},  // pk_black_courier_1_smuggler_stride: перк black_courier_1: свой эффект (выделен из smuggler_stride)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // pk_black_courier_1_smuggler_pack: перк black_courier_1: свой эффект (выделен из smuggler_pack)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 36, kPerNone},  // pk_black_courier_2_siren_thrift: перк black_courier_2: свой эффект (выделен из siren_thrift)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 36, kPerNone},  // pk_black_courier_2_siren_grab: перк black_courier_2: свой эффект (выделен из siren_grab)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 26, kPerNone},  // pk_black_courier_3_smoke_snap_2: перк black_courier_3: свой эффект (выделен из smoke_snap_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 26, kPerNone},  // pk_black_courier_3_smoke_crouch: перк black_courier_3: свой эффект (выделен из smoke_crouch)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.26f, 0u, 22, kPerNone},  // pk_hazard_trooper_2_suit_plating: перк hazard_trooper_2: свой эффект (выделен из suit_plating)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 22, kPerNone},  // pk_hazard_trooper_3_harness_rig: перк hazard_trooper_3: свой эффект (выделен из harness_rig)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.28f, 0u, 24, kPerNone},  // pk_decon_vanguard_1_gas_breakout: перк decon_vanguard_1: свой эффект (выделен из gas_breakout)
+    EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.24f, 0u, kNoCond, kPerNone},  // pk_decon_vanguard_1_build_mule_cost: перк decon_vanguard_1: свой эффект (выделен из build_mule_cost)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 29, kPerNone},  // pk_decon_vanguard_2_samosbor_grit: перк decon_vanguard_2: свой эффект (выделен из samosbor_grit)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 24, kPerNone},  // pk_decon_vanguard_2_gas_vitality: перк decon_vanguard_2: свой эффект (выделен из gas_vitality)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 24, kPerNone},  // pk_decon_vanguard_2_gas_endurance: перк decon_vanguard_2: свой эффект (выделен из gas_endurance)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.28f, 0u, 29, kPerNone},  // pk_decon_vanguard_3_siren_reflex: перк decon_vanguard_3: свой эффект (выделен из siren_reflex)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.3f, 0u, 24, kPerNone},  // pk_decon_vanguard_3_gas_nerve: перк decon_vanguard_3: свой эффект (выделен из gas_nerve)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 28, kPerNone},  // pk_ledger_clerk_1_hermetic_ration: перк ledger_clerk_1: свой эффект (выделен из hermetic_ration)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // pk_ledger_clerk_1_hermetic_pack: перк ledger_clerk_1: свой эффект (выделен из hermetic_pack)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_ledger_clerk_2_cold_mind: перк ledger_clerk_2: свой эффект (выделен из cold_mind)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_ledger_clerk_3_field_study: перк ledger_clerk_3: свой эффект (выделен из field_study)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // pk_protocol_reader_1_siren_mind: перк protocol_reader_1: свой эффект (выделен из siren_mind)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 28, kPerNone},  // pk_protocol_reader_1_hermetic_ration: перк protocol_reader_1: свой эффект (выделен из hermetic_ration)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // pk_protocol_reader_1_hermetic_pack: перк protocol_reader_1: свой эффект (выделен из hermetic_pack)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 28, kPerNone},  // pk_protocol_reader_2_hermetic_calm: перк protocol_reader_2: свой эффект (выделен из hermetic_calm)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 28, kPerNone},  // pk_protocol_reader_2_hermetic_ration_2: перк protocol_reader_2: свой эффект (выделен из hermetic_ration_2)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // pk_protocol_reader_2_hermetic_study: перк protocol_reader_2: свой эффект (выделен из hermetic_study)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // pk_protocol_reader_3_siren_mind_2: перк protocol_reader_3: свой эффект (выделен из siren_mind_2)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 28, kPerNone},  // pk_protocol_reader_3_hermetic_calm_2: перк protocol_reader_3: свой эффект (выделен из hermetic_calm_2)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.24f, 0u, 29, kPerNone},  // pk_protocol_reader_3_siren_composure: перк protocol_reader_3: свой эффект (выделен из siren_composure)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.35f, 0u, kNoCond, kPerNone},  // pk_pit_brawler_1_build_juggernaut_hp: перк pit_brawler_1: свой эффект (выделен из build_juggernaut_hp)
+    EffectDef{Quantity::Speed, EffectOp::Pct, -0.14f, 0u, kNoCond, kPerNone},  // pk_pit_brawler_1_build_sniper_cost: перк pit_brawler_1: свой эффект (выделен из build_sniper_cost)
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.35f, 0u, kNoCond, kPerNone},  // pk_pit_brawler_2_build_berserk_edge: перк pit_brawler_2: свой эффект (выделен из build_berserk_edge)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_pit_brawler_2_iron_constitution_2: перк pit_brawler_2: свой эффект (выделен из iron_constitution_2)
+    EffectDef{Quantity::Spread, EffectOp::Pct, 0.28f, 0u, kNoCond, kPerNone},  // pk_pit_brawler_2_build_berserk_cost: перк pit_brawler_2: свой эффект (выделен из build_berserk_cost)
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // pk_pit_brawler_3_heavy_blow_rhythm_3: перк pit_brawler_3: свой эффект (выделен из heavy_blow_rhythm_3)
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.35f, 0u, kNoCond, kPerNone},  // pk_corridor_grappler_1_build_berserk_edge: перк corridor_grappler_1: свой эффект (выделен из build_berserk_edge)
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.3f, 0u, 26, kPerNone},  // pk_corridor_grappler_1_smoke_brawl: перк corridor_grappler_1: свой эффект (выделен из smoke_brawl)
+    EffectDef{Quantity::Spread, EffectOp::Pct, 0.28f, 0u, kNoCond, kPerNone},  // pk_corridor_grappler_1_build_berserk_cost: перк corridor_grappler_1: свой эффект (выделен из build_berserk_cost)
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // pk_corridor_grappler_2_heavy_blow_rhythm: перк corridor_grappler_2: свой эффект (выделен из heavy_blow_rhythm)
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.3f, 0u, 39, kPerNone},  // pk_corridor_grappler_3_crowbar_tempo: перк corridor_grappler_3: свой эффект (выделен из crowbar_tempo)
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_iron_fist_2_brawler_knuckle_2: перк iron_fist_2: свой эффект (выделен из brawler_knuckle_2)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_iron_fist_3_brawler_tempo_2: перк iron_fist_3: свой эффект (выделен из brawler_tempo_2)
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // pk_iron_fist_3_heavy_blow_rhythm_2: перк iron_fist_3: свой эффект (выделен из heavy_blow_rhythm_2)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 19, kPerNone},  // pk_flood_stalker_1_water_aim: перк flood_stalker_1: свой эффект (выделен из water_aim)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.26f, 0u, 19, kPerNone},  // pk_flood_stalker_1_water_snap: перк flood_stalker_1: свой эффект (выделен из water_snap)
+    EffectDef{Quantity::Speed, EffectOp::Pct, -0.14f, 0u, kNoCond, kPerNone},  // pk_flood_stalker_1_build_sniper_cost: перк flood_stalker_1: свой эффект (выделен из build_sniper_cost)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 19, kPerNone},  // pk_flood_stalker_2_water_carry: перк flood_stalker_2: свой эффект (выделен из water_carry)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_flood_stalker_2_swim: перк flood_stalker_2: свой эффект (выделен из swim)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 19, kPerNone},  // pk_flood_stalker_3_water_wade_brace: перк flood_stalker_3: свой эффект (выделен из water_wade_brace)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.26f, 0u, 19, kPerNone},  // pk_collector_diver_1_water_snap: перк collector_diver_1: свой эффект (выделен из water_snap)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 19, kPerNone},  // pk_collector_diver_1_cold_water_tolerance: перк collector_diver_1: свой эффект (выделен из cold_water_tolerance)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 21, kPerNone},  // pk_collector_diver_2_mask_stride: перк collector_diver_2: свой эффект (выделен из mask_stride)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_collector_diver_2_swim_2: перк collector_diver_2: свой эффект (выделен из swim_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 19, kPerNone},  // pk_collector_diver_2_water_wade_brace: перк collector_diver_2: свой эффект (выделен из water_wade_brace)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_collector_diver_3_gasmask_seal_2: перк collector_diver_3: свой эффект (выделен из gasmask_seal_2)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 19, kPerNone},  // pk_collector_diver_3_water_aim: перк collector_diver_3: свой эффект (выделен из water_aim)
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // pk_boiler_stoker_2_heavy_blow_rhythm: перк boiler_stoker_2: свой эффект (выделен из heavy_blow_rhythm)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 51, kPerNone},  // pk_acid_diver_2_fos_lantern_stride: перк acid_diver_2: свой эффект (выделен из fos_lantern_stride)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 24, kPerNone},  // pk_acid_diver_2_gas_vitality: перк acid_diver_2: свой эффект (выделен из gas_vitality)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_acid_diver_2_chem_suit_brace: перк acid_diver_2: свой эффект (выделен из chem_suit_brace)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 40, kPerNone},  // pk_archive_sysop_1_workshop_thrift: перк archive_sysop_1: свой эффект (выделен из workshop_thrift)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.28f, 0u, 53, kPerNone},  // pk_archive_sysop_2_solder_precision: перк archive_sysop_2: свой эффект (выделен из solder_precision)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_archive_sysop_2_workshop_focus: перк archive_sysop_2: свой эффект (выделен из workshop_focus)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_archive_sysop_2_cold_mind: перк archive_sysop_2: свой эффект (выделен из cold_mind)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 48, kPerNone},  // pk_archive_sysop_3_storage_pack_haul: перк archive_sysop_3: свой эффект (выделен из storage_pack_haul)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // pk_aftermath_looter_2_smuggler_pack: перк aftermath_looter_2: свой эффект (выделен из smuggler_pack)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_aftermath_looter_2_field_study_2: перк aftermath_looter_2: свой эффект (выделен из field_study_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_aftermath_looter_2_lantern_step: перк aftermath_looter_2: свой эффект (выделен из lantern_step)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_aftermath_looter_3_pack_mule_2: перк aftermath_looter_3: свой эффект (выделен из pack_mule_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.32f, 0u, 55, kPerNone},  // pk_sector_warden_1_heavy_plate_brace: перк sector_warden_1: свой эффект (выделен из heavy_plate_brace)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 51, kPerNone},  // pk_sector_warden_2_fos_lantern_aim: перк sector_warden_2: свой эффект (выделен из fos_lantern_aim)
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.34f, 0u, 52, kPerNone},  // pk_sector_warden_3_bolt_cutter_breach: перк sector_warden_3: свой эффект (выделен из bolt_cutter_breach)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_pistol_sidearm_1_siphon_grip: перк pistol_sidearm_1: свой эффект (выделен из siphon_grip)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_pistol_sidearm_2_brawler_tempo: перк pistol_sidearm_2: свой эффект (выделен из brawler_tempo)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 28, kPerNone},  // pk_assault_ak_2_guard_cadence: перк assault_ak_2: свой эффект (выделен из guard_cadence)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_assault_ak_2_iron_constitution: перк assault_ak_2: свой эффект (выделен из iron_constitution)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_hightech_emitter_1_cold_mind: перк hightech_emitter_1: свой эффект (выделен из cold_mind)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.3f, 0u, 46, kPerNone},  // pk_hightech_emitter_2_archive_terminal_psi: перк hightech_emitter_2: свой эффект (выделен из archive_terminal_psi)
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
@@ -557,6 +969,418 @@ inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
     "agi_vis",
     "int_sight",
     "wil_hearing",
+    "pk_corridor_runner_2_fleet_2",
+    "pk_calm_breath_1_steady_aim",
+    "pk_calm_breath_2_steady_aim_2",
+    "pk_iron_grip_1_steady_aim",
+    "pk_iron_grip_2_steady_aim_2",
+    "pk_iron_grip_3_steady_aim_3",
+    "pk_heavy_stride_2_siphon_grip_2",
+    "pk_heavy_stride_3_siphon_grip_3",
+    "pk_ballistics_1_steady_aim",
+    "pk_ballistics_2_steady_aim_2",
+    "pk_ballistics_3_steady_aim_3",
+    "pk_route_sense_1_fleet",
+    "pk_route_sense_1_field_study",
+    "pk_route_sense_2_fleet_2",
+    "pk_route_sense_2_field_study_2",
+    "pk_storm_trooper_2_fleet_2",
+    "pk_stalker_1_fleet",
+    "pk_stalker_1_steady_aim",
+    "pk_stalker_1_field_study",
+    "pk_stalker_2_fleet_2",
+    "pk_stalker_2_steady_aim_2",
+    "pk_stalker_2_lantern_step",
+    "pk_guard_veteran_1_steady_aim",
+    "pk_guard_veteran_1_fleet",
+    "pk_stair_climber_1_smuggler_stride",
+    "pk_stair_climber_1_fleet",
+    "pk_stair_climber_1_lantern_step",
+    "pk_stair_climber_2_fleet_2",
+    "pk_stair_climber_3_fleet_3",
+    "pk_pipe_walker_1_fleet",
+    "pk_pipe_walker_2_fleet_2",
+    "pk_trigger_discipline_1_steady_aim",
+    "pk_trigger_discipline_2_steady_aim_2",
+    "pk_trigger_discipline_3_steady_aim_3",
+    "pk_brace_wall_1_steady_aim",
+    "pk_brace_wall_2_steady_aim_2",
+    "pk_flood_runner_1_swim",
+    "pk_flood_runner_2_swim_2",
+    "pk_calm_breath_3_steady_aim_3",
+    "pk_route_sense_3_fleet_3",
+    "pk_route_sense_3_field_study_3",
+    "pk_guard_veteran_2_steady_aim_2",
+    "pk_guard_veteran_2_fleet_2",
+    "pk_guard_veteran_3_steady_aim_3",
+    "pk_guard_veteran_3_fleet_3",
+    "pk_storm_trooper_3_brawler_tempo_2",
+    "pk_storm_trooper_3_build_glass_sprint",
+    "pk_storm_trooper_3_build_glass_cost",
+    "pk_stalker_3_fleet_3",
+    "pk_stalker_3_steady_aim_3",
+    "pk_amphibious_scout_1_swim_2",
+    "pk_amphibious_scout_1_steady_aim",
+    "pk_amphibious_scout_2_swim_3",
+    "pk_amphibious_scout_2_steady_aim_2",
+    "pk_siphon_diver_1_swim_2",
+    "pk_siphon_diver_1_fleet",
+    "pk_siphon_diver_2_swim_3",
+    "pk_siphon_diver_2_fleet_2",
+    "pk_sector_courier_1_smuggler_stride",
+    "pk_sector_courier_2_pack_mule_2",
+    "pk_flank_shooter_1_build_sniper_cost",
+    "pk_flank_shooter_2_steady_aim_2",
+    "pk_flank_shooter_2_build_juggernaut_cost",
+    "pk_suppression_line_1_build_sniper_brace",
+    "pk_suppression_line_1_build_sniper_cost",
+    "pk_suppression_line_2_build_rapid_burst",
+    "pk_suppression_line_2_steady_aim_2",
+    "pk_suppression_line_2_build_mule_cost",
+    "pk_breach_point_1_hermetic_fortitude_2",
+    "pk_breach_point_1_hermetic_breach_force",
+    "pk_breach_point_2_fleet_2",
+    "pk_breach_point_2_steady_aim_2",
+    "pk_chem_walker_1_gasmask_seal",
+    "pk_chem_walker_1_chem_suit_brace",
+    "pk_chem_walker_3_fleet",
+    "pk_chem_liquidator_1_chem_suit_brace",
+    "pk_chem_liquidator_3_steady_aim",
+    "pk_samosbor_vet_1_gasmask_seal",
+    "pk_samosbor_vet_1_fleet",
+    "pk_samosbor_vet_2_gasmask_seal_2",
+    "pk_samosbor_vet_2_chem_suit_brace",
+    "pk_samosbor_vet_3_gasmask_seal_3",
+    "pk_samosbor_vet_3_chem_suit_brace_2",
+    "pk_samosbor_vet_3_steady_aim",
+    "pk_plumber_mech_1_swim",
+    "pk_plumber_mech_1_gasmask_seal",
+    "pk_plumber_mech_2_swim_2",
+    "pk_plumber_mech_2_chem_suit_brace",
+    "pk_smuggler_1_build_mule_cost",
+    "pk_smuggler_2_pack_mule_2",
+    "pk_smuggler_2_gasmask_seal",
+    "pk_smuggler_2_build_sniper_cost",
+    "pk_smuggler_3_smuggler_pack",
+    "pk_smuggler_3_build_glass_sprint",
+    "pk_smuggler_3_build_glass_cost",
+    "pk_quiet_scout_1_smoke_crouch",
+    "pk_quiet_scout_2_steady_aim_2",
+    "pk_quiet_scout_3_steady_aim_3",
+    "pk_quiet_scout_3_gasmask_seal",
+    "pk_night_walker_1_fleet",
+    "pk_night_walker_1_lantern_step",
+    "pk_night_walker_2_fleet_2",
+    "pk_night_walker_2_steady_aim",
+    "pk_sapper_1_build_mule_cost",
+    "pk_sapper_2_steady_aim_2",
+    "pk_sapper_2_chem_suit_brace",
+    "pk_quartermaster_1_gasmask_seal",
+    "pk_quartermaster_2_gasmask_seal_2",
+    "pk_quartermaster_2_fleet",
+    "pk_iron_nerve_1_cold_mind_3",
+    "pk_iron_nerve_2_steady_aim_2",
+    "pk_iron_nerve_2_gasmask_seal",
+    "pk_iron_nerve_3_steady_aim_3",
+    "pk_iron_nerve_3_fleet",
+    "pk_shaft_digger_1_swim",
+    "pk_shaft_digger_1_fleet",
+    "pk_shaft_digger_2_swim_2",
+    "pk_shaft_digger_2_fleet_2",
+    "pk_shaft_digger_2_gasmask_seal",
+    "pk_duty_electrician_2_lantern_step",
+    "pk_duty_electrician_3_cold_mind",
+    "pk_pipefitter_1_build_berserk_cost",
+    "pk_pipefitter_2_siphon_grip",
+    "pk_pipefitter_2_ration_discipline",
+    "pk_samosbor_responder_2_gas_endurance",
+    "pk_samosbor_responder_3_chem_suit_brace",
+    "pk_hoarder_keeper_1_build_mule_haul",
+    "pk_hoarder_keeper_1_build_mule_cost",
+    "pk_hoarder_keeper_2_pack_mule_2",
+    "pk_hoarder_keeper_2_ration_discipline",
+    "pk_hoarder_keeper_3_pack_mule_3",
+    "pk_hoarder_keeper_3_field_study",
+    "pk_lantern_patrol_1_lantern_step",
+    "pk_lantern_patrol_2_smoke_aim",
+    "pk_lantern_patrol_2_cold_mind",
+    "pk_lantern_patrol_3_smoke_aim_2",
+    "pk_guard_marksman_1_quick_hands",
+    "pk_guard_marksman_1_hermetic_aim",
+    "pk_guard_marksman_2_guard_cadence",
+    "pk_guard_marksman_2_smoke_aim",
+    "pk_guard_marksman_3_quick_hands_2",
+    "pk_guard_marksman_3_guard_cadence_2",
+    "pk_field_paramedic_2_field_study",
+    "pk_field_paramedic_2_cold_mind",
+    "pk_field_paramedic_3_iron_constitution_2",
+    "pk_mine_digger_1_crowbar_brace",
+    "pk_mine_digger_1_build_mule_cost",
+    "pk_mine_digger_2_gas_endurance",
+    "pk_mine_digger_2_siphon_grip",
+    "pk_mine_digger_3_heavy_blow_rhythm",
+    "pk_mine_digger_3_pack_mule",
+    "pk_resilient_tenant_1_iron_constitution",
+    "pk_resilient_tenant_1_ration_discipline",
+    "pk_resilient_tenant_2_hermetic_fortitude",
+    "pk_resilient_tenant_2_ration_discipline_2",
+    "pk_resilient_tenant_3_iron_constitution_2",
+    "pk_resilient_tenant_3_cold_mind",
+    "pk_resilient_tenant_3_ration_discipline_3",
+    "pk_field_surgeon_1_medbay_study",
+    "pk_field_surgeon_1_medbay_care",
+    "pk_field_surgeon_1_field_study",
+    "pk_field_surgeon_2_medbay_vitality",
+    "pk_field_surgeon_2_cold_mind",
+    "pk_field_surgeon_2_quick_hands",
+    "pk_field_surgeon_3_medbay_care_2",
+    "pk_field_surgeon_3_iron_constitution",
+    "pk_sanitar_runner_1_siren_sprint",
+    "pk_sanitar_runner_2_medbay_care",
+    "pk_sanitar_runner_2_ration_discipline",
+    "pk_sanitar_runner_3_siren_sprint_2",
+    "pk_sanitar_runner_3_fleet",
+    "pk_block_bruiser_1_build_berserk_edge",
+    "pk_block_bruiser_1_build_berserk_cost",
+    "pk_block_bruiser_2_build_heavy_crush",
+    "pk_block_bruiser_2_build_mule_cost",
+    "pk_block_bruiser_3_siphon_grip",
+    "pk_block_bruiser_3_iron_constitution_2",
+    "pk_crowbar_master_1_build_heavy_crush",
+    "pk_crowbar_master_1_crowbar_leverage",
+    "pk_crowbar_master_1_build_mule_cost",
+    "pk_crowbar_master_2_crowbar_leverage_2",
+    "pk_crowbar_master_2_heavy_blow_rhythm",
+    "pk_crowbar_master_2_siphon_grip",
+    "pk_crowbar_master_3_crowbar_brace",
+    "pk_crowbar_master_3_heavy_blow_rhythm_2",
+    "pk_wrench_rigger_2_wrench_tempo",
+    "pk_wrench_rigger_2_siphon_grip",
+    "pk_wrench_rigger_2_brawler_tempo",
+    "pk_wrench_rigger_3_wrench_swing_2",
+    "pk_wrench_rigger_3_heavy_blow_rhythm",
+    "pk_armory_tuner_1_workshop_knack",
+    "pk_armory_tuner_1_quick_hands",
+    "pk_armory_tuner_1_steady_aim",
+    "pk_armory_tuner_2_quick_hands_2",
+    "pk_armory_tuner_2_steady_aim_2",
+    "pk_armory_tuner_2_workshop_focus",
+    "pk_armory_tuner_3_workshop_knack_2",
+    "pk_armory_tuner_3_quick_hands_3",
+    "pk_armory_tuner_3_steady_aim_3",
+    "pk_supply_porter_1_pack_mule",
+    "pk_supply_porter_1_storage_pack_haul",
+    "pk_supply_porter_1_ration_discipline",
+    "pk_supply_porter_2_ration_discipline_2",
+    "pk_supply_porter_2_smuggler_pack",
+    "pk_supply_porter_3_pack_mule_2",
+    "pk_supply_porter_3_ration_discipline_3",
+    "pk_supply_porter_3_smuggler_stride",
+    "pk_gusl_trooper_3_chem_suit_brace",
+    "pk_visor_stalker_1_gasmask_seal",
+    "pk_visor_stalker_2_gasmask_seal_2",
+    "pk_visor_stalker_3_gasmask_seal_3",
+    "pk_ascetic_dweller_2_ration_discipline_2",
+    "pk_ascetic_dweller_2_build_glass_cost",
+    "pk_ascetic_dweller_3_cold_mind_3",
+    "pk_beam_gunner_1_build_sniper_brace",
+    "pk_beam_gunner_1_lantern_aim",
+    "pk_beam_gunner_1_build_sniper_cost",
+    "pk_beam_gunner_2_lantern_step",
+    "pk_smoke_hunter_1_smoke_crouch",
+    "pk_smoke_hunter_2_smoke_breath",
+    "pk_smoke_hunter_2_smoke_aim",
+    "pk_smoke_hunter_3_smoke_aim_2",
+    "pk_hermetic_monk_1_build_hermetic_calm",
+    "pk_hermetic_monk_2_hermetic_fortitude",
+    "pk_hermetic_monk_3_hermetic_ration_2",
+    "pk_hermetic_monk_3_hermetic_fortitude_2",
+    "pk_airlock_sentry_1_build_rapid_burst",
+    "pk_airlock_sentry_1_guard_cadence",
+    "pk_airlock_sentry_1_build_berserk_cost",
+    "pk_airlock_sentry_2_hermetic_aim",
+    "pk_airlock_sentry_2_hermetic_fortitude",
+    "pk_airlock_sentry_3_hermetic_aim_2",
+    "pk_airlock_sentry_3_guard_cadence_2",
+    "pk_airlock_sentry_3_hermetic_breach_force",
+    "pk_siren_evader_2_siren_sprint",
+    "pk_siren_evader_3_fog_dash_2",
+    "pk_fog_observer_1_siren_composure",
+    "pk_fog_observer_1_siren_mind",
+    "pk_fog_observer_2_fog_dash",
+    "pk_fog_observer_3_siren_composure_2",
+    "pk_fog_breacher_1_fog_dash",
+    "pk_fog_breacher_2_siren_reflex",
+    "pk_fog_breacher_3_fog_dash_2",
+    "pk_sump_wader_1_water_wade_brace",
+    "pk_sump_wader_2_cold_water_tolerance",
+    "pk_sump_wader_2_swim",
+    "pk_sump_wader_3_water_wade_brace_2",
+    "pk_sump_wader_3_swim_2",
+    "pk_gas_scavenger_2_gas_breakout",
+    "pk_gas_scavenger_2_gas_endurance",
+    "pk_gas_scavenger_3_gasmask_seal",
+    "pk_archive_scholar_1_field_study",
+    "pk_archive_scholar_1_smuggler_pack",
+    "pk_archive_scholar_1_ration_discipline",
+    "pk_archive_scholar_2_field_study_2",
+    "pk_archive_scholar_2_cold_mind",
+    "pk_archive_scholar_3_field_study_3",
+    "pk_archive_scholar_3_cold_mind_2",
+    "pk_heavy_breaker_1_build_heavy_crush",
+    "pk_heavy_breaker_1_build_mule_cost",
+    "pk_heavy_breaker_2_heavy_blow_rhythm_2",
+    "pk_heavy_breaker_2_build_berserk_edge",
+    "pk_heavy_breaker_2_build_sniper_cost",
+    "pk_heavy_breaker_3_build_juggernaut_hp",
+    "pk_heavy_breaker_3_build_juggernaut_cost",
+    "pk_rapid_operator_1_quick_hands",
+    "pk_rapid_operator_1_brawler_tempo",
+    "pk_rapid_operator_2_quick_hands_2",
+    "pk_rapid_operator_2_fleet",
+    "pk_rapid_operator_3_quick_hands_3",
+    "pk_rapid_operator_3_fleet_2",
+    "pk_damp_survivor_1_cold_water_tolerance",
+    "pk_damp_survivor_1_swim",
+    "pk_damp_survivor_1_iron_constitution",
+    "pk_damp_survivor_2_iron_constitution_2",
+    "pk_damp_survivor_2_water_wade_brace",
+    "pk_damp_survivor_2_swim_2",
+    "pk_damp_survivor_3_iron_constitution_3",
+    "pk_damp_survivor_3_siphon_grip",
+    "pk_damp_survivor_3_water_carry",
+    "pk_tunnel_warden_1_flashlight_snap",
+    "pk_tunnel_warden_2_lantern_step",
+    "pk_tunnel_warden_2_hermetic_aim",
+    "pk_tunnel_warden_3_flashlight_snap_2",
+    "pk_tunnel_warden_3_lantern_step_2",
+    "pk_demolition_rigger_1_smoke_breath",
+    "pk_demolition_rigger_2_smoke_snap",
+    "pk_demolition_rigger_2_siren_sprint",
+    "pk_demolition_rigger_2_smoke_breath_2",
+    "pk_demolition_rigger_3_smoke_aim",
+    "pk_hermetic_sapper_1_hermetic_breach_force",
+    "pk_hermetic_sapper_1_hermetic_fortitude",
+    "pk_hermetic_sapper_2_crowbar_brace",
+    "pk_hermetic_sapper_2_suit_gauntlet",
+    "pk_hermetic_sapper_2_harness_rig",
+    "pk_hermetic_sapper_3_hermetic_breach_force_2",
+    "pk_hermetic_sapper_3_chem_suit_brace",
+    "pk_hermetic_sapper_3_suit_plating",
+    "pk_triage_orderly_1_medbay_calm",
+    "pk_triage_orderly_1_cold_mind",
+    "pk_triage_orderly_1_quick_hands",
+    "pk_triage_orderly_2_medbay_vitality",
+    "pk_triage_orderly_2_medbay_care",
+    "pk_triage_orderly_3_medbay_study",
+    "pk_quarantine_medic_1_mask_quick_hands",
+    "pk_quarantine_medic_1_gasmask_seal",
+    "pk_quarantine_medic_1_gas_vitality",
+    "pk_quarantine_medic_2_gas_endurance",
+    "pk_quarantine_medic_2_gasmask_seal_2",
+    "pk_quarantine_medic_2_mask_detachment",
+    "pk_quarantine_medic_3_medbay_care_2",
+    "pk_quarantine_medic_3_gas_nerve",
+    "pk_switchboard_tech_1_workshop_focus",
+    "pk_switchboard_tech_1_workshop_knack",
+    "pk_switchboard_tech_1_cold_mind",
+    "pk_switchboard_tech_2_lantern_calm",
+    "pk_switchboard_tech_2_workshop_knack_2",
+    "pk_switchboard_tech_2_solder_precision",
+    "pk_switchboard_tech_3_lantern_aim",
+    "pk_switchboard_tech_3_cold_mind_2",
+    "pk_grid_lineman_1_bench_belt",
+    "pk_grid_lineman_1_workshop_knack",
+    "pk_grid_lineman_2_wrench_snap",
+    "pk_grid_lineman_2_lantern_step",
+    "pk_grid_lineman_3_pack_mule_2",
+    "pk_grid_lineman_3_workshop_knack_2",
+    "pk_shaft_smuggler_1_build_glass_sprint",
+    "pk_shaft_smuggler_1_build_ascetic_cost",
+    "pk_shaft_smuggler_2_build_mule_haul",
+    "pk_shaft_smuggler_2_build_ascetic_fast",
+    "pk_shaft_smuggler_2_build_glass_cost",
+    "pk_shaft_smuggler_3_smuggler_stride_2",
+    "pk_shaft_smuggler_3_smuggler_pack",
+    "pk_shaft_smuggler_3_siren_grab",
+    "pk_black_courier_1_smoke_snap",
+    "pk_black_courier_1_smuggler_stride",
+    "pk_black_courier_1_smuggler_pack",
+    "pk_black_courier_2_siren_thrift",
+    "pk_black_courier_2_siren_grab",
+    "pk_black_courier_3_smoke_snap_2",
+    "pk_black_courier_3_smoke_crouch",
+    "pk_hazard_trooper_2_suit_plating",
+    "pk_hazard_trooper_3_harness_rig",
+    "pk_decon_vanguard_1_gas_breakout",
+    "pk_decon_vanguard_1_build_mule_cost",
+    "pk_decon_vanguard_2_samosbor_grit",
+    "pk_decon_vanguard_2_gas_vitality",
+    "pk_decon_vanguard_2_gas_endurance",
+    "pk_decon_vanguard_3_siren_reflex",
+    "pk_decon_vanguard_3_gas_nerve",
+    "pk_ledger_clerk_1_hermetic_ration",
+    "pk_ledger_clerk_1_hermetic_pack",
+    "pk_ledger_clerk_2_cold_mind",
+    "pk_ledger_clerk_3_field_study",
+    "pk_protocol_reader_1_siren_mind",
+    "pk_protocol_reader_1_hermetic_ration",
+    "pk_protocol_reader_1_hermetic_pack",
+    "pk_protocol_reader_2_hermetic_calm",
+    "pk_protocol_reader_2_hermetic_ration_2",
+    "pk_protocol_reader_2_hermetic_study",
+    "pk_protocol_reader_3_siren_mind_2",
+    "pk_protocol_reader_3_hermetic_calm_2",
+    "pk_protocol_reader_3_siren_composure",
+    "pk_pit_brawler_1_build_juggernaut_hp",
+    "pk_pit_brawler_1_build_sniper_cost",
+    "pk_pit_brawler_2_build_berserk_edge",
+    "pk_pit_brawler_2_iron_constitution_2",
+    "pk_pit_brawler_2_build_berserk_cost",
+    "pk_pit_brawler_3_heavy_blow_rhythm_3",
+    "pk_corridor_grappler_1_build_berserk_edge",
+    "pk_corridor_grappler_1_smoke_brawl",
+    "pk_corridor_grappler_1_build_berserk_cost",
+    "pk_corridor_grappler_2_heavy_blow_rhythm",
+    "pk_corridor_grappler_3_crowbar_tempo",
+    "pk_iron_fist_2_brawler_knuckle_2",
+    "pk_iron_fist_3_brawler_tempo_2",
+    "pk_iron_fist_3_heavy_blow_rhythm_2",
+    "pk_flood_stalker_1_water_aim",
+    "pk_flood_stalker_1_water_snap",
+    "pk_flood_stalker_1_build_sniper_cost",
+    "pk_flood_stalker_2_water_carry",
+    "pk_flood_stalker_2_swim",
+    "pk_flood_stalker_3_water_wade_brace",
+    "pk_collector_diver_1_water_snap",
+    "pk_collector_diver_1_cold_water_tolerance",
+    "pk_collector_diver_2_mask_stride",
+    "pk_collector_diver_2_swim_2",
+    "pk_collector_diver_2_water_wade_brace",
+    "pk_collector_diver_3_gasmask_seal_2",
+    "pk_collector_diver_3_water_aim",
+    "pk_boiler_stoker_2_heavy_blow_rhythm",
+    "pk_acid_diver_2_fos_lantern_stride",
+    "pk_acid_diver_2_gas_vitality",
+    "pk_acid_diver_2_chem_suit_brace",
+    "pk_archive_sysop_1_workshop_thrift",
+    "pk_archive_sysop_2_solder_precision",
+    "pk_archive_sysop_2_workshop_focus",
+    "pk_archive_sysop_2_cold_mind",
+    "pk_archive_sysop_3_storage_pack_haul",
+    "pk_aftermath_looter_2_smuggler_pack",
+    "pk_aftermath_looter_2_field_study_2",
+    "pk_aftermath_looter_2_lantern_step",
+    "pk_aftermath_looter_3_pack_mule_2",
+    "pk_sector_warden_1_heavy_plate_brace",
+    "pk_sector_warden_2_fos_lantern_aim",
+    "pk_sector_warden_3_bolt_cutter_breach",
+    "pk_pistol_sidearm_1_siphon_grip",
+    "pk_pistol_sidearm_2_brawler_tempo",
+    "pk_assault_ak_2_guard_cadence",
+    "pk_assault_ak_2_iron_constitution",
+    "pk_hightech_emitter_1_cold_mind",
+    "pk_hightech_emitter_2_archive_terminal_psi",
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
@@ -824,6 +1648,418 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Ловкость: незаметность",
     "Интеллект: дальность зрения",
     "Воля: острота слуха",
+    "Тень задымления: скорость 1",
+    "Выдох на мушке: разброс",
+    "Ровный пульс Шва: разброс",
+    "Мёртвая кисть: разброс",
+    "Гаситель отдачи: разброс",
+    "Жёсткий упор: разброс",
+    "Чугунный шаг: хват",
+    "Таранный корпус: хват 1",
+    "Поправка на дальность: разброс",
+    "Расчёт очереди: разброс",
+    "Дальняя поправка: разброс",
+    "Знаток стыков: скорость 1",
+    "Знаток стыков: опыт",
+    "Обходчик проёмов: скорость",
+    "Обходчик проёмов: опыт",
+    "Штурмовой рывок: скорость",
+    "Разведчик ярусов: скорость",
+    "Разведчик ярусов: разброс",
+    "Разведчик ярусов: опыт",
+    "Чистильщик под лучом: скорость 1",
+    "Чистильщик под лучом: разброс",
+    "Чистильщик под лучом: скорость 2",
+    "Караульный секции: разброс",
+    "Караульный секции: скорость",
+    "Ходок чёрных лестниц: скорость 1",
+    "Ходок чёрных лестниц: скорость 2",
+    "Ходок чёрных лестниц: скорость 3",
+    "Вьючный марш: скорость",
+    "Несбиваемый темп: скорость",
+    "Ход по трубам: скорость",
+    "Мокрый обходчик: скорость",
+    "Короткая отсечка: разброс",
+    "Серия в точку: разброс",
+    "Ровный спуск: разброс",
+    "Упор в бетон: разброс 1",
+    "Шлюзовая стойка: разброс",
+    "Подвальный ход: скорость",
+    "Резкий выпад в воде: скорость",
+    "Ледяная задержка: разброс",
+    "Хозяин чёрных ходов: скорость",
+    "Хозяин чёрных ходов: опыт",
+    "Ветеран тамбура: разброс",
+    "Ветеран тамбура: скорость",
+    "Старшина сектора: разброс",
+    "Старшина сектора: скорость",
+    "Огненный навал: откат",
+    "Огненный навал: скорость",
+    "Огненный навал: здоровье",
+    "Призрак переходов: скорость",
+    "Призрак переходов: разброс 1",
+    "Шлюзовой стрелок: скорость",
+    "Шлюзовой стрелок: разброс",
+    "Охотник подтоплений: скорость",
+    "Охотник подтоплений: разброс",
+    "Коллекторный рывок: скорость 1",
+    "Коллекторный рывок: скорость 2",
+    "Прорыв по сливу: скорость 1",
+    "Прорыв по сливу: скорость 2",
+    "Связной сектора: скорость",
+    "Скрытый вьюк: ноша",
+    "Вкопанный стрелок: скорость",
+    "Стальной упор: разброс 1",
+    "Стальной упор: откат",
+    "Часовой гермы: разброс",
+    "Часовой гермы: скорость",
+    "Огневой вал: откат",
+    "Огневой вал: разброс",
+    "Огневой вал: расход",
+    "Первый у гермы: здоровье",
+    "Первый у гермы: хват",
+    "Штурм затвора: скорость",
+    "Штурм затвора: разброс",
+    "Клапан ИП-4: расход 1",
+    "Клапан ИП-4: хват",
+    "Сросся с резиной: скорость",
+    "Топор аварийки: хват",
+    "Штурмовое звено: разброс",
+    "Ветеран Самосбора: расход",
+    "Ветеран Самосбора: скорость",
+    "Подгонка ГУСЛ: расход",
+    "Подгонка ГУСЛ: хват",
+    "Переживший блок: расход",
+    "Переживший блок: хват",
+    "Переживший блок: разброс",
+    "Трубный обходчик: скорость",
+    "Трубный обходчик: расход",
+    "Аварийная бригада: скорость",
+    "Аварийная бригада: хват",
+    "Вьючный вол: расход",
+    "Газовый челнок: ноша",
+    "Газовый челнок: расход",
+    "Газовый челнок: скорость",
+    "Прорыв с мешком: ноша",
+    "Прорыв с мешком: скорость",
+    "Прорыв с мешком: здоровье",
+    "Хозяин копоти: скорость",
+    "Выстрел из дыма: разброс",
+    "Дозорный без следа: разброс 1",
+    "Дозорный без следа: расход",
+    "Ночной обходчик: скорость 1",
+    "Ночной обходчик: скорость 2",
+    "Ствол по лучу: скорость",
+    "Ствол по лучу: разброс",
+    "Подрывник швов: расход",
+    "Расчёт заряда: разброс",
+    "Расчёт заряда: хват",
+    "Завхоз блока: расход",
+    "Разноска по постам: расход",
+    "Разноска по постам: скорость",
+    "Холодный пульс: пси 1",
+    "Выдержка в тумане: разброс",
+    "Выдержка в тумане: расход",
+    "Стальной рассудок: разброс",
+    "Стальной рассудок: скорость",
+    "Шахтный обходчик: скорость 1",
+    "Шахтный обходчик: скорость 2",
+    "Рейдер приямков: скорость 1",
+    "Рейдер приямков: скорость 2",
+    "Рейдер приямков: расход",
+    "Дежурный по фазе: скорость",
+    "Старший электромонтёр: пси",
+    "Ключ наизготовку: разброс",
+    "Крепкая задвижка: хват",
+    "Крепкая задвижка: расход",
+    "Дыхание в буре: расход",
+    "Командир ликвидации: хват",
+    "Вьючный склад: ноша 1",
+    "Вьючный склад: расход",
+    "Учёт пайка: ноша",
+    "Учёт пайка: расход",
+    "Матёрый кладовщик: ноша",
+    "Матёрый кладовщик: опыт",
+    "Шаг по лучу: скорость",
+    "Глаз в задымлении: разброс",
+    "Глаз в задымлении: пси",
+    "Старший дозорный: разброс",
+    "Уставная отсечка: откат",
+    "Уставная отсечка: разброс",
+    "Оборона гермопоста: откат",
+    "Оборона гермопоста: разброс",
+    "Инструктор караула: откат 1",
+    "Инструктор караула: откат 2",
+    "Клинический холод: опыт",
+    "Клинический холод: пси 1",
+    "Дежурный фельдшер: здоровье",
+    "Лом проходчика: хват",
+    "Лом проходчика: расход",
+    "Упор на завале: расход",
+    "Упор на завале: хват",
+    "Хозяин нижних шахт: тяжёлый удар",
+    "Хозяин нижних шахт: ноша",
+    "Стойкий жилец: здоровье",
+    "Стойкий жилец: расход",
+    "Малый паёк гермы: здоровье",
+    "Малый паёк гермы: расход",
+    "Старожил блока: здоровье",
+    "Старожил блока: пси",
+    "Старожил блока: расход",
+    "Скальпель и журнал: опыт 1",
+    "Скальпель и журнал: расход",
+    "Скальпель и журнал: опыт 2",
+    "Выдержка перевязки: здоровье",
+    "Выдержка перевязки: пси",
+    "Выдержка перевязки: откат",
+    "Старший хирург: расход",
+    "Старший хирург: здоровье",
+    "Выезд по сирене: скорость",
+    "Санитарный марш: расход 1",
+    "Санитарный марш: расход 2",
+    "Срочный добег: скорость 1",
+    "Срочный добег: скорость 2",
+    "Слепая ярость: ближний бой",
+    "Слепая ярость: разброс",
+    "Молот пролёта: тяжёлый удар",
+    "Молот пролёта: расход",
+    "Кулак вышибалы: хват",
+    "Кулак вышибалы: здоровье",
+    "Рычаг лома: тяжёлый удар",
+    "Рычаг лома: ближний бой",
+    "Рычаг лома: расход",
+    "Продолжение рук: ближний бой",
+    "Продолжение рук: тяжёлый удар",
+    "Продолжение рук: хват",
+    "Взлом заваренных: хват",
+    "Взлом заваренных: тяжёлый удар 2",
+    "Перехват задвижки: откат 1",
+    "Перехват задвижки: хват",
+    "Перехват задвижки: откат 2",
+    "Бригадир котельной: ближний бой",
+    "Бригадир котельной: тяжёлый удар",
+    "Заводской затвор: опыт",
+    "Заводской затвор: откат",
+    "Заводской затвор: разброс",
+    "Пристрелка цеха: откат",
+    "Пристрелка цеха: разброс",
+    "Пристрелка цеха: пси",
+    "Мастер оружейки: опыт",
+    "Мастер оружейки: откат",
+    "Мастер оружейки: разброс",
+    "Завскладом блока: ноша 1",
+    "Завскладом блока: ноша 2",
+    "Завскладом блока: расход",
+    "Обвязка цеха: расход",
+    "Обвязка цеха: ноша 2",
+    "Обозник ярусов: ноша",
+    "Обозник ярусов: расход",
+    "Обозник ярусов: скорость",
+    "Штурмовик ГУСЛ: хват",
+    "Мутное стекло: расход",
+    "Вдох через клапан: расход",
+    "Невозмутимый в ИП-4: расход",
+    "Обожжённый ум: расход",
+    "Обожжённый ум: здоровье",
+    "Холод гермозоны: пси 2",
+    "Вкопанный луч: разброс 1",
+    "Вкопанный луч: разброс 2",
+    "Вкопанный луч: скорость",
+    "Перехват в темноте: скорость",
+    "Низкий шаг в гари: скорость",
+    "Глаз по вспышке: расход",
+    "Глаз по вспышке: разброс",
+    "Хозяин сгоревших: разброс",
+    "Тишина за створкой: пси 1",
+    "Пост за засовом: здоровье",
+    "Сторож шлюза: расход",
+    "Сторож шлюза: здоровье",
+    "Очередь у косяка: откат 1",
+    "Очередь у косяка: откат 2",
+    "Очередь у косяка: разброс",
+    "Оборона убежища: разброс",
+    "Оборона убежища: здоровье",
+    "Комендант шлюза: разброс",
+    "Комендант шлюза: откат",
+    "Комендант шлюза: хват",
+    "Прорыв сквозь туман: скорость 1",
+    "Непойманный беглец: скорость",
+    "Взгляд в фиолет: пси 1",
+    "Взгляд в фиолет: пси 2",
+    "Палец под гул: скорость",
+    "Летописец аномалии: пси",
+    "Глаз бури: скорость",
+    "Бросок сквозь газ: откат",
+    "Штурмовик очага: скорость",
+    "Опора в затопе: хват",
+    "Ледяной приямок: расход",
+    "Ледяной приямок: скорость",
+    "Обходчик коллектора: хват",
+    "Обходчик коллектора: скорость",
+    "Выход из хлора: скорость",
+    "Выход из хлора: расход",
+    "Сталкер газовых швов: расход 2",
+    "Бирки и наценка: опыт",
+    "Бирки и наценка: ноша",
+    "Бирки и наценка: расход",
+    "Трезвая опись: опыт",
+    "Трезвая опись: пси",
+    "Хранитель картотеки: опыт",
+    "Хранитель картотеки: пси",
+    "Кувалдный мах: тяжёлый удар",
+    "Кувалдный мах: расход",
+    "Взломщик швов: тяжёлый удар",
+    "Взломщик швов: ближний бой",
+    "Взломщик швов: скорость",
+    "Крушитель плит: здоровье",
+    "Крушитель плит: откат",
+    "Чистый спуск: откат 1",
+    "Чистый спуск: откат 2",
+    "Ответный огонь: откат",
+    "Ответный огонь: скорость",
+    "Без задержки: откат",
+    "Без задержки: скорость",
+    "Сырость в костях: расход",
+    "Сырость в костях: скорость",
+    "Сырость в костях: здоровье",
+    "Мокрый переход: здоровье",
+    "Мокрый переход: хват",
+    "Мокрый переход: скорость",
+    "Кремень подвалов: здоровье",
+    "Кремень подвалов: хват",
+    "Кремень подвалов: ноша",
+    "Выписка Веретара: откат",
+    "Обходчик шлюза: скорость",
+    "Обходчик шлюза: разброс",
+    "Связист перегонов: откат",
+    "Связист перегонов: скорость",
+    "Чиркнул и ушёл: расход",
+    "Отход сквозь дым: откат",
+    "Отход сквозь дым: скорость",
+    "Отход сквозь дым: расход",
+    "Старший подрывник: разброс",
+    "Створка сдаёт: хват",
+    "Створка сдаёт: здоровье",
+    "Рычаг в ГУСЛ: хват",
+    "Рычаг в ГУСЛ: ближний бой",
+    "Рычаг в ГУСЛ: ноша",
+    "Мастер подрыва шлюзов: хват 1",
+    "Мастер подрыва шлюзов: хват 2",
+    "Мастер подрыва шлюзов: здоровье",
+    "Стол сортировки: пси 1",
+    "Стол сортировки: пси 2",
+    "Стол сортировки: откат",
+    "Дежурный санитар: здоровье",
+    "Дежурный санитар: расход",
+    "Старший санитар: опыт",
+    "Карантинный кордон: откат",
+    "Карантинный кордон: расход",
+    "Карантинный кордон: здоровье",
+    "Выход в хлор: расход 1",
+    "Выход в хлор: расход 2",
+    "Выход в хлор: пси",
+    "Врач очага: расход",
+    "Врач очага: пси",
+    "Холодный ум щитка: пси 1",
+    "Холодный ум щитка: опыт",
+    "Холодный ум щитка: пси 2",
+    "Кабель под лучом: пси",
+    "Кабель под лучом: опыт",
+    "Кабель под лучом: откат",
+    "Главный электрик: разброс",
+    "Главный электрик: пси 2",
+    "Смена у щитка: ноша",
+    "Смена у щитка: опыт",
+    "Линейный обход: откат",
+    "Линейный обход: скорость 1",
+    "Старший линейщик: ноша",
+    "Старший линейщик: опыт",
+    "Бегун чёрных лестниц: скорость",
+    "Бегун чёрных лестниц: хват",
+    "Чёрный спуск: ноша",
+    "Чёрный спуск: расход",
+    "Чёрный спуск: здоровье",
+    "Неуловимый возчик: скорость",
+    "Неуловимый возчик: ноша 1",
+    "Неуловимый возчик: ноша 2",
+    "Лёгкий ход: откат",
+    "Лёгкий ход: скорость",
+    "Лёгкий ход: ноша",
+    "Тревожный сбор: расход",
+    "Тревожный сбор: ноша",
+    "Ходок дымовых шахт: откат",
+    "Ходок дымовых шахт: скорость",
+    "Стойка ОВБ: здоровье",
+    "Ветеран штурмроты: ноша",
+    "Прицел в хлоре: скорость",
+    "Прицел в хлоре: расход",
+    "Передовой тумана: здоровье 1",
+    "Передовой тумана: здоровье 2",
+    "Передовой тумана: расход",
+    "Боец передовой: откат",
+    "Боец передовой: пси",
+    "Хранитель описей: расход",
+    "Хранитель описей: ноша",
+    "Учёт под лучом: пси",
+    "Старший архивариус: опыт 2",
+    "Чтец сводок: пси",
+    "Чтец сводок: расход",
+    "Чтец сводок: ноша",
+    "Режим убежища: пси",
+    "Режим убежища: расход",
+    "Режим убежища: опыт",
+    "Твёрдый устав: пси 1",
+    "Твёрдый устав: пси 2",
+    "Твёрдый устав: пси 3",
+    "Шкура ямы: здоровье",
+    "Шкура ямы: скорость",
+    "Кровавый размен: ближний бой",
+    "Кровавый размен: здоровье",
+    "Кровавый размен: разброс",
+    "Несгибаемый внизу: тяжёлый удар",
+    "Первый удар мой: ближний бой 1",
+    "Первый удар мой: ближний бой 2",
+    "Первый удар мой: разброс",
+    "Напор под волну: тяжёлый удар",
+    "Крушитель стыков: тяжёлый удар",
+    "Удар по лучу: ближний бой 2",
+    "Мастер рукопашной: откат",
+    "Мастер рукопашной: тяжёлый удар",
+    "Тир по пояс в воде: разброс",
+    "Тир по пояс в воде: откат",
+    "Тир по пояс в воде: скорость",
+    "Вынос из затопа: ноша",
+    "Вынос из затопа: скорость",
+    "Хозяин мокрых ярусов: хват",
+    "Глубинный водолаз: откат",
+    "Глубинный водолаз: расход",
+    "Рейд в ИП-4: скорость 1",
+    "Рейд в ИП-4: скорость 2",
+    "Рейд в ИП-4: хват",
+    "Старшина водолазов: расход",
+    "Старшина водолазов: разброс",
+    "Закалка котлов: тяжёлый удар",
+    "Стойкость электролита: скорость",
+    "Стойкость электролита: здоровье",
+    "Стойкость электролита: хват",
+    "Оператор ЭВМ: расход",
+    "Шум магнитных лент: откат",
+    "Шум магнитных лент: пси 1",
+    "Шум магнитных лент: пси 2",
+    "Мастер перфокарт: ноша",
+    "Тёплый след: ноша",
+    "Тёплый след: опыт",
+    "Тёплый след: скорость",
+    "Вскрыватель складов: ноша",
+    "Боец перешейка: хват",
+    "Разгрузка пластин: разброс",
+    "Страж глубинных швов: ближний бой",
+    "Табельный ПМ: хват",
+    "Быстрый добор: откат 2",
+    "Прорыв в броне: откат",
+    "Прорыв в броне: здоровье",
+    "Магнитный фокус: пси",
+    "Разгон шины: пси",
 }};
 
 } // namespace giga::game

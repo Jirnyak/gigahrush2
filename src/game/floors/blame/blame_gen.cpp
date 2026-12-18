@@ -32,7 +32,6 @@ struct BlameMats {
     CellType glass;
     CellType lino;
     CellType methane;
-    CellType neon_tube;
     CellType pipe_metal;
     CellType plaster;
     CellType rubber;
@@ -62,7 +61,6 @@ const BlameMats& mats() {
         material_row("glass"),
         material_row("lino"),
         material_row("methane"),
-        material_row("neon_tube"),
         material_row("pipe_metal"),
         material_row("plaster"),
         material_row("rubber"),
@@ -809,7 +807,7 @@ void stamp_buttress_ribs(MacroGrid& g, SubField<CellType>& sm, const Plan& p) {
                          mats().dirty_concrete);
                 if ((step & 3) == 1)
                     put_bits(g, sm, x, y, wrap_macro(z - 2), 1, kThinX34,
-                             mats().neon_tube);
+                             mats().tin);
             }
         }
     }
@@ -893,7 +891,7 @@ void stamp_cranes_and_hanging_cages(MacroGrid& g, SubField<CellType>& sm,
             put_bits(g, sm, x, cy + 1, boomZ, 7, kBracketBeamY, pipe);
             if ((x & 1) == 0)
                 put_bits(g, sm, x, cy, boomZ, 5, kBracketBeamY,
-                         mats().neon_tube);
+                         mats().tin);
         }
 
         const int cageZ0 = boomZ - 7;
@@ -962,12 +960,8 @@ void stamp_cranes_and_hanging_cages(MacroGrid& g, SubField<CellType>& sm,
                     put_bits(g, sm, px, py, tankZ0, 1, kAllBits, botMat);
                     const bool rim = (dx == 0 || dx == 2 || dy == 0 || dy == 2);
                     if (rim) {
-                        const bool corner =
-                            (dx == 0 || dx == 2) && (dy == 0 || dy == 2);
                         for (int dz = 0; dz < 3; ++dz) {
-                            const CellType wm =
-                                dz == 2 ? (corner ? mats().neon_tube : rub)
-                                        : glass;
+                            const CellType wm = dz == 2 ? rub : glass;
                             const int wzHi = dz == 2 ? 2 : kSubDim;
                             for (int wz = (dz == 0 ? 2 : 0); wz < wzHi; ++wz)
                                 put_bits(g, sm, px, py, tankZ0 + dz, wz,
@@ -1007,16 +1001,12 @@ void stamp_cranes_and_hanging_cages(MacroGrid& g, SubField<CellType>& sm,
                     const int py = wrap_macro(btY + dy);
                     const bool center = (dx == 1 && dy == 1);
                     const bool rim = (dx == 0 || dx == 2 || dy == 0 || dy == 2);
-                    const bool corner =
-                        (dx == 0 || dx == 2) && (dy == 0 || dy == 2);
                     const CellType botMat = center ? glass : rub;
                     put_bits(g, sm, px, py, btZ0, 0, kAllBits, botMat);
                     put_bits(g, sm, px, py, btZ0, 1, kAllBits, botMat);
                     if (rim) {
                         for (int dz = 0; dz < 3; ++dz) {
-                            const CellType wm =
-                                dz == 2 ? (corner ? mats().neon_tube : rub)
-                                        : glass;
+                            const CellType wm = dz == 2 ? rub : glass;
                             const int wzHi = dz == 2 ? 2 : kSubDim;
                             for (int wz = (dz == 0 ? 2 : 0); wz < wzHi; ++wz)
                                 put_bits(g, sm, px, py, btZ0 + dz, wz,
@@ -1147,8 +1137,8 @@ void stamp_secret_barriers(MacroGrid& g, SubField<CellType>& sm, const Plan& p) 
         put_bits(g, sm, r + p.tA, p.secretS1Y + 2, 3, wz,
                  0x0000000000000003ull, mats().pipe_metal);
     }
-    put_bits(g, sm, r + p.tA, p.secretS1Y + 1, 5, 6, kEdgeX0, mats().neon_tube);
-    put_bits(g, sm, r + p.tA, p.secretS1Y + 2, 5, 6, kEdgeX0, mats().neon_tube);
+    put_bits(g, sm, r + p.tA, p.secretS1Y + 1, 5, 6, kEdgeX0, mats().pipe_metal);
+    put_bits(g, sm, r + p.tA, p.secretS1Y + 2, 5, 6, kEdgeX0, mats().pipe_metal);
 
     const int s2x = r + p.tA + p.gap + 1;
     for (int dy = 0; dy < 2; ++dy) {
@@ -1171,9 +1161,9 @@ void stamp_secret_barriers(MacroGrid& g, SubField<CellType>& sm, const Plan& p) 
                  wz == 3 ? mats().pipe_metal : mats().rubber);
     }
     put_bits(g, sm, r + p.tA + p.gap, p.secretS2Y, 5, 6, kEdgeX0,
-             mats().neon_tube);
+             mats().pipe_metal);
     put_bits(g, sm, r + p.tA + p.gap, p.secretS2Y + 1, 5, 6, kEdgeX0,
-             mats().neon_tube);
+             mats().pipe_metal);
 
     put_bits(g, sm, r + p.tA, p.secretS1Y + 1, 3, 0, 0x0024420000244200ull,
              mats().rubble_glass);
@@ -1292,7 +1282,7 @@ void stamp_abyss_perches(MacroGrid& g, SubField<CellType>& sm, Sculpt& s,
                 put_bits(g, sm, wrap_macro(faceX + 1), dy, walkZ, wz, kEdgeX7,
                          wz == 3 ? mats().pipe_metal : mats().rust);
             put_bits(g, sm, wrap_macro(faceX + 1), dy, walkZ, 4, kEdgeX7,
-                     mats().neon_tube);
+                     mats().tin);
         }
     }
 }
@@ -1586,7 +1576,7 @@ void pour_hanging_acid_and_gas(World& world, const Plan& p) {
         for (int dz = 0; dz <= 1; ++dz) {
             const int z = wrap_macro(tankZ0 + dz);
             const int szLo = dz == 0 ? 2 : 0;
-            const int szHi = dz == 0 ? kSubDim : 7;
+            const int szHi = dz == 0 ? kSubDim : 6;
             for (int sz = szLo; sz < szHi; ++sz) {
                 for (int sy = 0; sy < kSubDim; ++sy) {
                     for (int sx = 0; sx < kSubDim; ++sx) {
