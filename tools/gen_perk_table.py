@@ -4,7 +4,9 @@
 ПЕРК (CANON S34 Б8, владелец 2026-12-02): строка — НОСИТЕЛЬ, она называет по имени
 до трёх стоячих эффектов (`data/effects.csv`, пустой срок — «пока держит
 источник»); ранг — отдельная строка с `prev` (имя более ранней строки); `weight`
-— относительный вес выбора перка телом без игрока (рождение и уровень);
+— относительный вес выбора перка телом без игрока (рождение и уровень); пустой
+`weight` — перк дарёный: очков не стоит, в выбор не входит, кладёт его только дверь
+рождения, поэтому без `prev` и `requires` и сам ничьим `prev` не бывает;
 `requires` — имя строки data/conditions.csv, без которой перк не взять.
 
 Номер строки = номер бита маски `RpgStats::perks` и едет в сейв строкой пула;
@@ -70,6 +72,7 @@ def main():
             (len(rows), PERK_ID_SENTINEL, PERK_ID_SENTINEL))
 
     index, defs, ids, names = {}, [], [], []
+    gifted = set()
     for i, r in enumerate(rows):
         pid = (r["id"] or "").strip()
         if not re.fullmatch(r"[a-z][a-z0-9_]*", pid):
@@ -82,6 +85,8 @@ def main():
         prev = (r["prev"] or "").strip()
         if prev and prev not in index:
             die("%s: prev %r is not an EARLIER row of perks.csv" % (pid, prev))
+        if prev and prev in gifted:
+            die("%s: prev %r is a gifted perk; a gift has no ranks" % (pid, prev))
         fx_text = (r["effects"] or "").strip()
         fx = [t.strip() for t in fx_text.split("|")] if fx_text else []
         if not fx:
@@ -100,13 +105,21 @@ def main():
             if t not in standing:
                 die("%s: effect %r has a window; a perk holds its effects, "
                     "dur_ms must be empty" % (pid, t))
-        try:
-            weight = int((r["weight"] or "").strip())
-        except ValueError:
-            die("%s: weight %r is not an integer" % (pid, r["weight"]))
-        if not (0 <= weight <= 0xFFFF):
-            die("%s: weight %d out of u16" % (pid, weight))
+        weight_text = (r["weight"] or "").strip()
         need_tok = (r["requires"] or "").strip()
+        is_gift = not weight_text
+        if is_gift:
+            weight = 0
+            if prev or need_tok:
+                die("%s: a gifted perk (empty weight) has no prev and no requires" % pid)
+            gifted.add(pid)
+        else:
+            try:
+                weight = int(weight_text)
+            except ValueError:
+                die("%s: weight %r is not an integer" % (pid, r["weight"]))
+            if not (0 <= weight <= 0xFFFF):
+                die("%s: weight %d out of u16" % (pid, weight))
         why = cond_rows.check(conds, need_tok, cond_rows.PERK) if need_tok else None
         if why:
             die("%s: requires %s" % (pid, why))
@@ -114,9 +127,10 @@ def main():
         index[pid] = i
         slots = [str(effect_index[t]) for t in fx] + ["kNoEffect"] * (EFFECTS_MAX - len(fx))
         note = (r["note"] or "").strip()
-        defs.append("    PerkDef{{%s}, %s, %du, %s},  // %s%s"
+        defs.append("    PerkDef{{%s}, %s, %du, %s, %s},  // %s%s"
                     % (", ".join(slots), str(index[prev]) if prev else "kNoPerk",
-                       weight, need, pid, (": " + note) if note else ""))
+                       weight, need, "true" if is_gift else "false",
+                       pid, (": " + note) if note else ""))
         ids.append("    %s," % cpp_string(pid))
         names.append("    %s," % cpp_string(name))
 
@@ -146,6 +160,7 @@ def main():
             "    PerkId prev;\n"
             "    std::uint16_t weight;\n"
             "    CondId need;\n"
+            "    bool gifted;\n"
             "};\n"
             "\n"
             "inline constexpr std::array<PerkDef, kPerkCount> kPerkTable = {{\n"

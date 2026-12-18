@@ -93,7 +93,7 @@ PathResult run_path(bool viaPrebuild, int number, std::uint32_t seed,
     snapshot_floor(stack.layer(r.layer), number, out.snap);
     out.player = playerId;
     out.poolCount = pool.count();
-    const AntourageBake* ab = stream.antourage_at(reg, number);
+    const AntourageBake* ab = stream.antourage_at_layer(reg, r.layer);
     CHECK(ab != nullptr);
     if (ab != nullptr) {
         out.antInstances = ab->instances.size();

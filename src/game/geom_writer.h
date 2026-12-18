@@ -42,9 +42,8 @@ enum GeomDebt : std::uint16_t {
     kDebtRebake = 1u << 4,
     kDebtAnchors = 1u << 5,
     kDebtBodies = 1u << 6,
-    kDebtAntourage = 1u << 7,
 };
-inline constexpr std::uint16_t kDebtAll = 0x00FFu;
+inline constexpr std::uint16_t kDebtAll = 0x007Fu;
 
 struct GeomWriterRow {
     GeomWriter who;
@@ -76,7 +75,7 @@ constexpr std::uint16_t geom_debt(const GeomWriterRow& r) {
     if (r.bodySolid) return kDebtRebake | kDebtBodies;
     if (!r.fromGpu) d |= kDebtMirror | kDebtMedium;
     if (r.mask) d |= kDebtRebake | kDebtDiffusion;
-    if (r.statics) d |= kDebtEmitters | kDebtAnchors | kDebtAntourage;
+    if (r.statics) d |= kDebtEmitters | kDebtAnchors;
     if (r.mask || r.statics) d |= kDebtBodies;
     return d;
 }

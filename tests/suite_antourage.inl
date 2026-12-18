@@ -206,20 +206,29 @@ static void test_antourage_isotropy() {
     CHECK(!same_bake(bakes[0], bakes[4]));
 }
 
+static std::uint32_t judge_anchors(World& w, AntourageBake& b,
+                                   const std::vector<std::uint32_t>& dirty,
+                                   ParticleBurstQueue& q, std::uint32_t seed,
+                                   std::vector<DetachedPiece>* fell = nullptr) {
+    Registry reg;
+    EventBus bus;
+    return anchor_validate_step(reg, w, 0, bus, dirty, &q, seed, nullptr, &b, fell);
+}
+
 static void test_antourage_carve_drops_the_wire() {
     World w;
     generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
     AntourageBake bake;
     bake_antourage(w, 0, 1337u, bake);
+    antourage_index_anchors(w, bake);
     CHECK(!bake.wires.empty());
 
-    // A wire whose two anchors are DIFFERENT cells, so one carve cuts one end.
     const WireChain* pick = nullptr;
     for (const WireChain& c : bake.wires)
         if (c.a0.cx != c.a1.cx || c.a0.cy != c.a1.cy || c.a0.cz != c.a1.cz) { pick = &c; break; }
     CHECK(pick != nullptr);
-    const WireChain wire = *pick;
-    CHECK(wire_live_pins(w, wire) == wire.pinMask);
+    const WireChain& wire = *pick;
+    CHECK(wire_live_pins(wire) == wire.pinMask);
 
     CarveOp op{};
     op.x = wire.p[0].x;
@@ -235,24 +244,14 @@ static void test_antourage_carve_drops_the_wire() {
     // THE DISCRIMINATOR: the cell is still nominally solid...
     CHECK(w.grid().cell(wire.a0.cx, wire.a0.cy, wire.a0.cz) != kCellAir);
 
-    // ...and yet the column the wire hung from is gone, so THAT end lets go.
-    const std::uint8_t pins = wire_live_pins(w, wire);
+    ParticleBurstQueue bursts;
+    judge_anchors(w, bake, res.dirtyCells, bursts, 11u);
+    const std::uint8_t pins = wire_live_pins(wire);
     CHECK((pins & 1u) == 0u);
-    // ...while the far anchor still holds it: a cut end lets go, it does not
-    // delete the chain ([antourage.md] partial death).
-    CHECK(antourage_alive(w, wire));
+    CHECK(antourage_alive(wire));
     std::fprintf(stderr,
                  "[antourage] 0.6 m carve at the pin: cell still solid, "
                  "pins %02X -> %02X\n", wire.pinMask, pins);
-
-    // And the carve's own dirty list reports the severed end to the caller, so
-    // the debris burst and the GPU re-pack happen on the same op.
-    ParticleBurstQueue bursts;
-    antourage_carve_step(w, bake, res.dirtyCells.data(), res.dirtyCells.size(),
-                         bursts, 11u);
-    // The far end still holds this chain, so IT sheds nothing yet; whatever else
-    // that blast severed is free to report.
-    CHECK(antourage_alive(w, wire));
 }
 
 static void test_antourage_fall_clock() {
@@ -333,6 +332,7 @@ static void test_antourage_detached_pipe_falls_and_lands() {
         generate_floor(wp, 0, floor_spec(FloorKind::Padic), 1337u);
         AntourageBake bp;
         bake_antourage(wp, 0, 1337u, bp);
+        antourage_index_anchors(wp, bp);
         const AntourageInstance* pipe = nullptr;
         for (const AntourageInstance& it : bp.instances)
             if (it.shape != kShapeBox &&
@@ -341,8 +341,8 @@ static void test_antourage_detached_pipe_falls_and_lands() {
                 break;
             }
         CHECK(pipe != nullptr);
-        const AntourageInstance target = *pipe;
-        CHECK(antourage_alive(wp, target));
+        const AntourageInstance& target = *pipe;
+        CHECK(antourage_alive(target));
         // Shoot the pipe itself with the console/weapon radius.
         CarveOp op{};
         op.x = target.pos.x; op.y = target.pos.y; op.z = target.pos.z;
@@ -353,13 +353,11 @@ static void test_antourage_detached_pipe_falls_and_lands() {
         CarveResult res2;
         carve_sphere(wp, op, sc, res2);
         CHECK(!res2.dirtyCells.empty());
-        // Its clamp column is gone, so the piece is dead...
-        CHECK(!antourage_alive(wp, target));
-        // ...and the very same op hands it over as a falling body.
         ParticleBurstQueue q3;
         std::vector<DetachedPiece> fell3;
-        const std::uint32_t dead3 = antourage_carve_step(
-            wp, bp, res2.dirtyCells.data(), res2.dirtyCells.size(), q3, 3u, &fell3);
+        const std::uint32_t dead3 =
+            judge_anchors(wp, bp, res2.dirtyCells, q3, 3u, &fell3);
+        CHECK(!antourage_alive(target));
         CHECK(dead3 > 0);
         CHECK(!fell3.empty());
         std::fprintf(stderr,
@@ -367,26 +365,23 @@ static void test_antourage_detached_pipe_falls_and_lands() {
                      dead3);
     }
 
-    // And a carve hands severed legs over instead of dropping them on the floor
-    // of the void: the same op that reports a death fills the falling list.
     World w2;
     generate_floor(w2, 0, floor_spec(FloorKind::Padic), 1337u);
     AntourageBake b2;
     bake_antourage(w2, 0, 1337u, b2);
+    antourage_index_anchors(w2, b2);
     const AntourageInstance victim = b2.instances.front();
     w2.grid().set_cell(victim.a0.cx, victim.a0.cy, victim.a0.cz, kCellAir);
-    const std::uint32_t dirty = static_cast<std::uint32_t>(
-        macro_index(victim.a0.cx, victim.a0.cy, victim.a0.cz));
+    const std::vector<std::uint32_t> dirty{static_cast<std::uint32_t>(
+        macro_index(victim.a0.cx, victim.a0.cy, victim.a0.cz))};
     ParticleBurstQueue bursts;
     std::vector<DetachedPiece> fell;
-    const std::uint32_t dead =
-        antourage_carve_step(w2, b2, &dirty, 1, bursts, 5u, &fell);
+    const std::uint32_t dead = judge_anchors(w2, b2, dirty, bursts, 5u, &fell);
     CHECK(dead > 0);
-    CHECK(fell.size() == dead);       // one body per severed rigid piece
+    CHECK(fell.size() == dead);
     CHECK(fell[0].life > 0.0f);
-    // Passing no list is still legal — headless callers keep their silence.
     ParticleBurstQueue q2;
-    antourage_carve_step(w2, b2, &dirty, 1, q2, 5u);
+    CHECK(judge_anchors(w2, b2, dirty, q2, 5u) == 0);
 }
 
 static void test_pipes_hug_and_branch() {
@@ -625,33 +620,30 @@ static void test_antourage_all() {
     CHECK(w.grid().types() == w2.grid().types());
 
     {
+        antourage_index_anchors(w, bake);
         const AntourageInstance& victim = bake.instances.front();
-        CHECK(antourage_alive(w, victim));
+        CHECK(antourage_alive(victim));
         ParticleBurstQueue bursts;
-        // A dirty list that names an untouched cell kills nobody.
-        const std::uint32_t innocent = static_cast<std::uint32_t>(
-            macro_index(victim.a0.cx, victim.a0.cy, wrap_macro(victim.a0.cz + 4)));
-        CHECK(antourage_carve_step(w, bake, &innocent, 1, bursts, 7u) == 0);
+        const std::vector<std::uint32_t> innocent{static_cast<std::uint32_t>(
+            macro_index(victim.a0.cx, victim.a0.cy, wrap_macro(victim.a0.cz + 4)))};
+        CHECK(judge_anchors(w, bake, innocent, bursts, 7u) == 0);
         CHECK(bursts.count == 0);
 
         w.grid().set_cell(victim.a0.cx, victim.a0.cy, victim.a0.cz, kCellAir);
-        const std::uint32_t dirty = static_cast<std::uint32_t>(
-            macro_index(victim.a0.cx, victim.a0.cy, victim.a0.cz));
-        CHECK(!antourage_alive(w, victim));
-        const std::uint32_t dead =
-            antourage_carve_step(w, bake, &dirty, 1, bursts, 7u);
-        CHECK(dead > 0);  // at least the victim; anchor cells are shared
-        // One burst per severed piece, up to the queue's bounded ring.
+        const std::vector<std::uint32_t> dirty{static_cast<std::uint32_t>(
+            macro_index(victim.a0.cx, victim.a0.cy, victim.a0.cz))};
+        const std::uint32_t dead = judge_anchors(w, bake, dirty, bursts, 7u);
+        CHECK(!antourage_alive(victim));
+        CHECK(dead > 0);
         CHECK(bursts.count > 0 && bursts.count <= dead);
         std::fprintf(stderr, "[antourage] carve severed %u piece(s)\n", dead);
 
         ParticleBurstQueue again;
         const int nx = wrap_macro(victim.a1.cx + 1);
         w.grid().set_cell(nx, victim.a1.cy, victim.a1.cz, kCellAir);
-        const std::uint32_t dirty2 = static_cast<std::uint32_t>(
-            macro_index(nx, victim.a1.cy, victim.a1.cz));
-        const std::uint32_t dead2 =
-            antourage_carve_step(w, bake, &dirty2, 1, again, 9u);
+        const std::vector<std::uint32_t> dirty2{static_cast<std::uint32_t>(
+            macro_index(nx, victim.a1.cy, victim.a1.cz))};
+        const std::uint32_t dead2 = judge_anchors(w, bake, dirty2, again, 9u);
         for (std::uint16_t i = 0; i < again.count; ++i)
             CHECK(again.items[i].pos.x != victim.pos.x ||
                   again.items[i].pos.y != victim.pos.y ||
@@ -664,33 +656,34 @@ static void test_antourage_all() {
         generate_floor(w3, 0, floor_spec(FloorKind::Padic), 1337u);
         AntourageBake b3;
         bake_antourage(w3, 0, 1337u, b3);
+        antourage_index_anchors(w3, b3);
         CHECK(!b3.wires.empty());
-        const WireChain wire = b3.wires.front();
-        CHECK(wire_live_pins(w3, wire) == wire.pinMask); // intact
-        CHECK(antourage_alive(w3, wire));
+        const WireChain& wire = b3.wires.front();
+        CHECK(wire_live_pins(wire) == wire.pinMask);
+        CHECK(antourage_alive(wire));
 
         w3.grid().set_cell(wire.a0.cx, wire.a0.cy, wire.a0.cz, kCellAir);
-        const std::uint8_t halfPins = wire_live_pins(w3, wire);
-        CHECK((halfPins & 1u) == 0u);                    // that end let go
-        CHECK((halfPins >> (kWirePoints - 1)) & 1u);     // this one still holds
-        CHECK(antourage_alive(w3, wire));         // still hanging
         ParticleBurstQueue q;
         const vec3 mid = wire.p[kWirePoints / 2];
-        const std::uint32_t cut0 = static_cast<std::uint32_t>(
-            macro_index(wire.a0.cx, wire.a0.cy, wire.a0.cz));
-        antourage_carve_step(w3, b3, &cut0, 1, q, 3u);
+        const std::vector<std::uint32_t> cut0{static_cast<std::uint32_t>(
+            macro_index(wire.a0.cx, wire.a0.cy, wire.a0.cz))};
+        judge_anchors(w3, b3, cut0, q, 3u);
+        const std::uint8_t halfPins = wire_live_pins(wire);
+        CHECK((halfPins & 1u) == 0u);
+        CHECK((halfPins >> (kWirePoints - 1)) & 1u);
+        CHECK(antourage_alive(wire));
         for (std::uint16_t i = 0; i < q.count; ++i)
             CHECK(q.items[i].pos.x != mid.x || q.items[i].pos.y != mid.y ||
                   q.items[i].pos.z != mid.z);
         const std::uint16_t afterFirst = q.count;
 
         w3.grid().set_cell(wire.a1.cx, wire.a1.cy, wire.a1.cz, kCellAir);
-        CHECK(wire_live_pins(w3, wire) == 0u);
-        CHECK(!antourage_alive(w3, wire));
-        const std::uint32_t cut1 = static_cast<std::uint32_t>(
-            macro_index(wire.a1.cx, wire.a1.cy, wire.a1.cz));
-        CHECK(antourage_carve_step(w3, b3, &cut1, 1, q, 4u) > 0);
-        CHECK(q.count > afterFirst); // the chain finally shed its debris
+        const std::vector<std::uint32_t> cut1{static_cast<std::uint32_t>(
+            macro_index(wire.a1.cx, wire.a1.cy, wire.a1.cz))};
+        CHECK(judge_anchors(w3, b3, cut1, q, 4u) > 0);
+        CHECK(wire_live_pins(wire) == 0u);
+        CHECK(!antourage_alive(wire));
+        CHECK(q.count > afterFirst);
 
         // Cloth: one corner cut leaves the other half of the top row pinned.
         // Pick a sheet the two carves above did not already touch.
@@ -702,15 +695,21 @@ static void test_antourage_all() {
                 break;
             }
         CHECK(intact != nullptr);
-        const ClothSheet sheet = *intact;
-        CHECK(cloth_live_pins(w3, sheet) == sheet.pinMask);
+        const ClothSheet& sheet = *intact;
+        CHECK(cloth_live_pins(sheet) == sheet.pinMask);
         w3.grid().set_cell(sheet.a0.cx, sheet.a0.cy, sheet.a0.cz, kCellAir);
-        const std::uint32_t halfSheet = cloth_live_pins(w3, sheet);
-        CHECK((halfSheet & 0x0Fu) == 0u);   // left half of the top row let go
-        CHECK((halfSheet & 0xF0u) != 0u);   // right half still holds
-        CHECK(antourage_alive(w3, sheet));
+        judge_anchors(w3, b3, {static_cast<std::uint32_t>(
+                                  macro_index(sheet.a0.cx, sheet.a0.cy, sheet.a0.cz))},
+                      q, 5u);
+        const std::uint32_t halfSheet = cloth_live_pins(sheet);
+        CHECK((halfSheet & 0x0Fu) == 0u);
+        CHECK((halfSheet & 0xF0u) != 0u);
+        CHECK(antourage_alive(sheet));
         w3.grid().set_cell(sheet.a1.cx, sheet.a1.cy, sheet.a1.cz, kCellAir);
-        CHECK(cloth_live_pins(w3, sheet) == 0u);
-        CHECK(!antourage_alive(w3, sheet));
+        judge_anchors(w3, b3, {static_cast<std::uint32_t>(
+                                  macro_index(sheet.a1.cx, sheet.a1.cy, sheet.a1.cz))},
+                      q, 6u);
+        CHECK(cloth_live_pins(sheet) == 0u);
+        CHECK(!antourage_alive(sheet));
     }
 }

@@ -57,7 +57,7 @@ public:
 
     void merge_ecs_prop_meshes(
         const Registry& reg, LayerId layer, gpu::PropPass& propPass,
-        const game::AntourageBake* ab, const World& world,
+        const game::AntourageBake* ab,
         std::vector<vec3>* dripEmitters = nullptr,
         const std::vector<game::DetachedPiece>* falling = nullptr);
 

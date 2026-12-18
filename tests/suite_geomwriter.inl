@@ -89,11 +89,10 @@ static void test_geomwriter_all() {
         GeomWriter who;
         std::uint16_t debt;
     };
-    // Полный долг перед всеми восемью получателями.
     constexpr std::uint16_t kFull = kDebtAll;
     // Конверсия суда: маска стоит, статика стала подвижной.
     constexpr std::uint16_t kJudge = kDebtMirror | kDebtMedium | kDebtEmitters |
-                                     kDebtAnchors | kDebtAntourage | kDebtBodies;
+                                     kDebtAnchors | kDebtBodies;
     const Want want[] = {
         {GeomWriter::Carve, kFull},
         {GeomWriter::Door, kFull},
@@ -134,16 +133,13 @@ static void test_geomwriter_all() {
         // ТОЛЬКО оно. Мутация: записать автомату `fromGpu = false`.
         CHECK(((d & (kDebtMirror | kDebtMedium)) != 0) == !r.fromGpu);
         CHECK(((d & kDebtAnchors) != 0) == r.statics);
-        CHECK(((d & kDebtAntourage) != 0) == r.statics);
         CHECK(((d & kDebtEmitters) != 0) == r.statics);
         // Спящее тело будит любая запись, после которой опора могла уйти.
         CHECK(((d & kDebtBodies) != 0) == (r.mask || r.statics));
-        // За пределы восьми получателей долг не выходит.
         CHECK((d & ~kDebtAll) == 0);
     }
-    // Слагаемых восемь, и у каждого свой бит.
     constexpr std::uint16_t kEvery = kDebtEmitters | kDebtMirror | kDebtMedium |
                                      kDebtDiffusion | kDebtRebake | kDebtAnchors |
-                                     kDebtBodies | kDebtAntourage;
+                                     kDebtBodies;
     static_assert(kEvery == kDebtAll, "маска «всего долга» разошлась со слагаемыми");
 }
