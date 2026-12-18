@@ -191,8 +191,8 @@ void body_held(const Registry& reg, const BodyView* view, Entity e, std::uint64_
                EffectMask& held) {
     if (const RpgStats* rs = reg.try_get<const RpgStats>(e)) perk_effects(*rs, held);
     if (const EffectSlots* s = reg.try_get<const EffectSlots>(e))
-        for (std::size_t i = 0; i < kEffectCount; ++i)
-            if (tick < s->until[i]) effect_mask_add(held, static_cast<EffectId>(i));
+        for (std::size_t i = 0; i < kTimedEffectCount; ++i)
+            if (tick < s->until[i]) effect_mask_add(held, kTimedEffects[i]);
     if (view == nullptr || view->pool == nullptr) return;
     const NpcRef* ref = reg.try_get<const NpcRef>(e);
     const Equipped* eq = reg.try_get<const Equipped>(e);

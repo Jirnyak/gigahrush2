@@ -42,7 +42,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 55u; // паспорт мира первой секцией: сид и тик (Ф1)
+inline constexpr std::uint32_t kSaveVersion = 56u; // слоты эффектов тела: только строки со сроком
 
 std::size_t item_dict_wire_bytes();
 
@@ -108,7 +108,7 @@ static_assert(kRangedWire == 16);
 inline constexpr std::size_t kCombatSaveWire =
     1 + kRangedWire + 4 + kActingWire;  // hasRanged + ranged + kills + занятость
 static_assert(kCombatSaveWire == 75);
-inline constexpr std::size_t kEffectWire = kEffectCount * 8; // until u64 на строку
+inline constexpr std::size_t kEffectWire = kTimedEffectCount * 8; // until u64 на строку со сроком
 inline constexpr std::size_t kSamosborWire =
     8 + 4 + 4 + 4 + 4 + 2 + 1 + 1 + 1;  // lastBeatTick, beatTotalMs, phaseMs, phaseTotalMs, activeMs, count, phase, variant, sealed
 static_assert(kSamosborWire == 29);

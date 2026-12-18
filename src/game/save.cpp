@@ -269,7 +269,7 @@ void visit_acting(Ar& ar, A& a) {
 
 template <class Ar, class S>
 void visit_effects(Ar& ar, S& s) {
-    for (std::size_t i = 0; i < kEffectCount; ++i) ar.u64(s.until[i]);
+    for (std::size_t i = 0; i < kTimedEffectCount; ++i) ar.u64(s.until[i]);
 }
 
 template <class Ar, class S>

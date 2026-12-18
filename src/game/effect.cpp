@@ -61,20 +61,18 @@ bool effect_apply(Registry& reg, Entity e, EffectId id, std::uint64_t tick) {
         d.durTicks > maxTick - tick ? maxTick : tick + d.durTicks;
     if (d.op == EffectOp::Root) lock_until<MoveLock>(reg, e, until);
     EffectSlots& s = reg.get_or_emplace<EffectSlots>(e);
-    if (until > s.until[id]) s.until[id] = until;
+    std::uint64_t& slot = s.until[kEffectTimedSlot[id]];
+    if (until > slot) slot = until;
     return true;
 }
 
 void effect_restore(Registry& reg, Entity e, const EffectSlots& slots,
                     std::uint64_t tick) {
     if (!reg.valid(e) || reg.any_of<Dead, Corpse>(e)) return;
-    EffectSlots clean = slots;
-    for (std::size_t i = 0; i < kEffectCount; ++i) {
-        if (kEffectTable[i].durTicks == 0) clean.until[i] = 0;
-        if (tick < clean.until[i] && kEffectTable[i].op == EffectOp::Root)
-            lock_until<MoveLock>(reg, e, clean.until[i]);
-    }
-    reg.emplace_or_replace<EffectSlots>(e, clean);
+    for (std::size_t i = 0; i < kTimedEffectCount; ++i)
+        if (tick < slots.until[i] && kEffectTable[kTimedEffects[i]].op == EffectOp::Root)
+            lock_until<MoveLock>(reg, e, slots.until[i]);
+    reg.emplace_or_replace<EffectSlots>(e, slots);
 }
 
 float body_quantity(const Registry& reg, Entity e, Quantity q, std::uint64_t tick) {
@@ -112,7 +110,7 @@ std::uint16_t body_max_psi(const Registry& reg, Entity e, std::uint64_t tick) {
 }
 
 bool effects_any(const EffectSlots& s, std::uint64_t tick) {
-    for (std::size_t i = 0; i < kEffectCount; ++i)
+    for (std::size_t i = 0; i < kTimedEffectCount; ++i)
         if (tick < s.until[i]) return true;
     return false;
 }

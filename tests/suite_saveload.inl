@@ -122,7 +122,7 @@ SaveState busy_run() {
     st.ranged.hits = 11u;
     st.kills = 99u;
 
-    for (std::size_t i = 0; i < kEffectCount; ++i)
+    for (std::size_t i = 0; i < kTimedEffectCount; ++i)
         st.effects.until[i] = 5'000'000'200ull + i * 7u;
 
     // (v20: секции контейнеров/трупов/обломков живут в floor_<N>.sav v3 —
@@ -200,7 +200,7 @@ void same_run(const SaveState& a, const SaveState& b) {
     CHECK(a.kills == b.kills);
 
     int badEffects = 0;
-    for (std::size_t i = 0; i < kEffectCount; ++i)
+    for (std::size_t i = 0; i < kTimedEffectCount; ++i)
         CHECK_LOOP(badEffects, a.effects.until[i] == b.effects.until[i]);
     CHECK(badEffects == 0);
 
