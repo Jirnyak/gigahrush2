@@ -835,7 +835,7 @@ static void test_npcpool_all() {
             NpcPool pool;
             pool.init();
             pool.set_recycling(recycle);
-            seed_floor_population(pool, 0, kSeeded, 1234u);
+            seed_uniform(pool, 0, kSeeded, 1234u);
 
             MacroSim sim;
             sim.init();

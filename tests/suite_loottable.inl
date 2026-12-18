@@ -211,7 +211,7 @@ static void test_loottable_all() {
         NpcPool pool;
         pool.init();
         Registry reg;
-        seed_floor_population(pool, /*floor=*/0, /*n=*/4, /*seed=*/3u);
+        seed_uniform(pool, /*floor=*/0, /*n=*/4, /*seed=*/3u);
         const NpcId id = 0;
         Entity e = embody(reg, pool, id, 0);
         CHECK(e != entt::null);

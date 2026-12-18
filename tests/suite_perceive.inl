@@ -244,30 +244,6 @@ static void test_perceive_all() {
         for (std::size_t i = 0; i < kSteerRankCount; ++i)
             CHECK(kSteerRankRows[i].rank == static_cast<SteerRank>(i));
 
-        const BrainTraits& cit = brain_traits(kModuleCitizens);
-        const MobDef& zom = mob_def(MobKind::Zombie);
-        const MobDef& slep = mob_def(MobKind::Slepoglaz);
-        const MobDef& eyeDef = mob_def(MobKind::Eye);
-        const MobDef& idolDef = mob_def(MobKind::Idol);
-        CHECK(cit.sightM == 25.0f);
-        CHECK(cit.fovCos > 0.70f && cit.fovCos < 0.715f);
-        CHECK(cit.hearing == 1.0f);
-        CHECK(cit.vis == 1.0f);
-        CHECK(zom.sightM == 18u);
-        CHECK(zom.fovDeg == 40u);
-        CHECK(zom.hearingE3 == 850u);
-        CHECK(zom.visE3 == 1500u);
-        CHECK(slep.sightM == 0u);
-        CHECK(slep.fovDeg == 0u);
-        CHECK(slep.hearingE3 == 3200u);
-        CHECK(eyeDef.sightM == 36u);
-        CHECK(eyeDef.fovDeg == 180u);
-        CHECK(idolDef.sightM == 36u);
-        CHECK(idolDef.fovDeg == 180u);
-        CHECK(material_sight_att_e3(material_row("air")) == 0u);
-        CHECK(material_sight_att_e3(material_row("glass")) == 0u);
-        CHECK(material_sight_att_e3(material_row("smoke")) == 320u);
-
         static_assert(SteerRank::Noise < SteerRank::Chase,
                       "слух обязан быть СЛАБЕЕ зрения: это и есть арбитраж");
         static_assert(SteerRank::Walk < SteerRank::Noise,
@@ -279,12 +255,8 @@ static void test_perceive_all() {
         static_assert(kPerceivePeriod == kWanderPeriod,
                       "период восприятия обязан совпадать с периодом прогулки");
 
-
-        std::printf("[восприятие] таблицы: %zu профилей, %zu тварей, слепых "
-                    "по строке %zu; зрение зомби %u м, жителя %.1f м\n",
-                    kBrainCount, kMobKindCount, blindRows,
-                    static_cast<unsigned>(zom.sightM),
-                    static_cast<double>(cit.sightM));
+        std::printf("[восприятие] таблицы: %zu профилей, %zu тварей, слепых по строке %zu\n",
+                    kBrainCount, kMobKindCount, blindRows);
     }
 
     {

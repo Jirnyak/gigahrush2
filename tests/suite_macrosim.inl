@@ -66,7 +66,7 @@ static void test_macrosim_all() {
         for (int i = 0; i < 5; ++i) {
             // 800 per floor, seeded as one contiguous id run each — the invariant the
             // social probe leans on ([macro_sim.cpp] kSocialProbeSpan).
-            seed_floor_population(pool, static_cast<int>(kStack[i]), 800u,
+            seed_uniform(pool, static_cast<int>(kStack[i]), 800u,
                                   100u + static_cast<std::uint32_t>(i));
         }
         CHECK(pool.count() == 4000u);
@@ -131,8 +131,8 @@ static void test_macrosim_all() {
             a.init();
             b.init();
             for (int i = 0; i < 5; ++i) {
-                seed_floor_population(a, static_cast<int>(kStack[i]), 400u, 7u + static_cast<std::uint32_t>(i));
-                seed_floor_population(b, static_cast<int>(kStack[i]), 400u, 7u + static_cast<std::uint32_t>(i));
+                seed_uniform(a, static_cast<int>(kStack[i]), 400u, 7u + static_cast<std::uint32_t>(i));
+                seed_uniform(b, static_cast<int>(kStack[i]), 400u, 7u + static_cast<std::uint32_t>(i));
             }
             CHECK(a.count() == b.count());
 
@@ -163,7 +163,7 @@ static void test_macrosim_all() {
             NpcPool c;
             c.init();
             for (int i = 0; i < 5; ++i) {
-                seed_floor_population(c, static_cast<int>(kStack[i]), 400u, 7u + static_cast<std::uint32_t>(i));
+                seed_uniform(c, static_cast<int>(kStack[i]), 400u, 7u + static_cast<std::uint32_t>(i));
             }
             MacroSim sc;
             sc.init();
@@ -194,7 +194,7 @@ static void test_macrosim_all() {
             NpcPool pool;
             pool.init();
             for (int i = 0; i < 5; ++i) {
-                seed_floor_population(pool, static_cast<int>(kStack[i]), per,
+                seed_uniform(pool, static_cast<int>(kStack[i]), per,
                                       21u + static_cast<std::uint32_t>(i));
             }
             MacroSim sim;
@@ -247,7 +247,7 @@ static void test_macrosim_all() {
         // any drift in count()/alive() here would be this block's own fault.
         NpcPool pool;
         pool.init();
-        seed_floor_population(pool, -50, 200u, 909u);
+        seed_uniform(pool, -50, 200u, 909u);
         CHECK(pool.count() == 200u);
         CHECK(pool.floor(0) == -50);
         CHECK(pool.floor(0) < 0);
@@ -307,7 +307,7 @@ static void test_macrosim_all() {
     { // ---- 6. the reserve floor stops births, and SAYS it stopped them ----
         NpcPool pool;
         pool.init();
-        seed_floor_population(pool, 0, 2000u, 55u);
+        seed_uniform(pool, 0, 2000u, 55u);
         MacroSim sim;
         sim.init();
 
@@ -397,7 +397,7 @@ static void test_macrosim_all() {
         pool.set_recycling(true);
         const std::int16_t kWorldFloors[3] = {-14, 0, 6};
         for (int i = 0; i < 3; ++i) {
-            seed_floor_population(pool, static_cast<int>(kWorldFloors[i]), 400u,
+            seed_uniform(pool, static_cast<int>(kWorldFloors[i]), 400u,
                                   700u + static_cast<std::uint32_t>(i));
         }
         const NpcId storyElder = 0u;
@@ -487,8 +487,8 @@ static void test_macrosim_all() {
     {
         NpcPool poolA;
         poolA.init();
-        seed_floor_population(poolA, 0, 3000u, 111u);
-        seed_floor_population(poolA, 6, 3000u, 222u);
+        seed_uniform(poolA, 0, 3000u, 111u);
+        seed_uniform(poolA, 6, 3000u, 222u);
         const std::int16_t kTwo[2] = {0, 6};
 
         MacroSim simA;
@@ -557,7 +557,7 @@ static void test_macrosim_all() {
 
         NpcPool poolChunk;
         poolChunk.init();
-        seed_floor_population(poolChunk, 0, kNpcLazyChunk - 6u, 777u);
+        seed_uniform(poolChunk, 0, kNpcLazyChunk - 6u, 777u);
         MacroSim simChunk;
         simChunk.init();
         MacroParams pChunk{};
@@ -594,7 +594,7 @@ static void test_macrosim_all() {
 
         NpcPool poolTrA;
         poolTrA.init();
-        seed_floor_population(poolTrA, 0, 200u, 321u);
+        seed_uniform(poolTrA, 0, 200u, 321u);
         const std::int16_t kPair[2] = {0, 6};
         MacroSim simTrA;
         simTrA.init();

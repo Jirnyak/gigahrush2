@@ -105,8 +105,6 @@ inline const char* mob_token(MobKind k) {
     return i < kMobKindCount ? kMobTokens[i] : "?";
 }
 
-MobKind mob_kind_from_token(const char* token);
-
 inline constexpr int kFloorZSpan = 50;      // |z| at which the curve saturates
 inline constexpr int kMobBudgetCap = 4096;  // shared live-actor pool
 

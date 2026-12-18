@@ -157,8 +157,8 @@ static void test_samosbor2_all() {
         // candidate set is now the pool's per-floor bucket, floor-disjoint.
         NpcPool pool;
         pool.init();
-        seed_floor_population(pool, /*floor=*/-50, /*n=*/12, /*seed=*/3u);
-        seed_floor_population(pool, /*floor=*/0, /*n=*/8, /*seed=*/4u);
+        seed_uniform(pool, /*floor=*/-50, /*n=*/12, /*seed=*/3u);
+        seed_uniform(pool, /*floor=*/0, /*n=*/8, /*seed=*/4u);
 
         const std::vector<NpcId>& deep = pool.floor_bucket(-50);
         CHECK(deep.size() == 12u);
@@ -194,7 +194,7 @@ static void test_samosbor2_all() {
         Registry reg;
         NpcPool pool;
         pool.init();
-        seed_floor_population(pool, /*floor=*/-50, /*n=*/40, /*seed=*/11u);
+        seed_uniform(pool, /*floor=*/-50, /*n=*/40, /*seed=*/11u);
         FloorRooms fr;
         rooms_declare(fr, -50, spec, 11u);
         const LayerId layer = 0;
@@ -262,7 +262,7 @@ static void test_samosbor2_all() {
             Registry reg;
             NpcPool pool;
             pool.init();
-            seed_floor_population(pool, /*floor=*/-50, /*n=*/40, /*seed=*/21u);
+            seed_uniform(pool, /*floor=*/-50, /*n=*/40, /*seed=*/21u);
             FloorRooms fr;
             rooms_declare(fr, -50, spec, 11u);
             // The crowd is pool embodiment too: seven residents parked 30 m out.
@@ -292,7 +292,7 @@ static void test_samosbor2_all() {
             Registry reg;
             NpcPool pool;
             pool.init();
-            seed_floor_population(pool, /*floor=*/-50, /*n=*/40, /*seed=*/22u);
+            seed_uniform(pool, /*floor=*/-50, /*n=*/40, /*seed=*/22u);
             FloorRooms fr;
             rooms_declare(fr, -50, spec, 11u);
             for (NpcId id = 0; id < 3; ++id) {
@@ -379,7 +379,7 @@ static void test_samosbor2_all() {
         // bodies it must NOT touch: only tagged FogSpawn records go.
         NpcPool pool;
         pool.init();
-        seed_floor_population(pool, /*floor=*/-50, /*n=*/40, /*seed=*/77u);
+        seed_uniform(pool, /*floor=*/-50, /*n=*/40, /*seed=*/77u);
         std::uint32_t residents = 0;
         for (NpcId id = 0; id < 24; ++id)
             if (embody(reg, pool, id, layer) != entt::null) ++residents;

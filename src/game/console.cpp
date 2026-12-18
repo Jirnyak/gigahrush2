@@ -90,16 +90,14 @@ bool parse_u32(const char* s, std::uint32_t& out) {
     return true;
 }
 
-} // namespace
-
-// Declared in mob_table.h; here because mob_table.cpp is generated and must
-// stay hand-edit-free. Linear over 69 rows, runs on a typed command only.
 MobKind mob_kind_from_token(const char* token) {
     if (!token || !*token) return MobKind::Count;
     for (std::size_t i = 0; i < kMobKindCount; ++i)
         if (text_eq(token, kMobTokens[i])) return static_cast<MobKind>(i);
     return MobKind::Count;
 }
+
+} // namespace
 
 bool Console::add(const ConsoleCommand& cmd) {
     if (!cmd.name || !*cmd.name || !cmd.run) return false;

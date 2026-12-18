@@ -444,7 +444,7 @@ void the_whole_floor_lives_on_one_clock() {
     pool.init();
     Registry reg;
 
-    const NpcId playerId = seed_floor_population(pool, /*floor=*/0, /*n=*/64,
+    const NpcId playerId = seed_uniform(pool, /*floor=*/0, /*n=*/64,
                                                  /*seed=*/5u);
     CHECK(playerId != kInvalidNpc && pool.count() == 64u);
     for (NpcId i = 0; i < pool.count(); ++i) {

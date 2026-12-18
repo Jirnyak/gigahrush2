@@ -152,6 +152,16 @@ static void nav_lattice(const MacroGrid& g, GravityRegime r, StandField& out) {
     out.build(g, stand_box(body_half_of(kDefaultHeightMm)), r);
 }
 
+static NpcId seed_uniform(NpcPool& pool, int floor, std::uint32_t n, std::uint32_t seed) {
+    FloorSpec uniform{};
+    uniform.name = "uniform";
+    uniform.population = n;
+    for (std::size_t f = 0; f < kSocietyCount; ++f) uniform.factionMix[f] = 1;
+    uniform.minAge = 1;
+    uniform.maxAge = 100;
+    return seed_floor_from_spec(pool, floor, uniform, seed);
+}
+
 // Прогон кадра: дрен триггеров (строки самосбора рождаются в set_floor)
 // + тик-проекция машины — замена шагу, детектировавшему границы самому.
 struct TriggerWalk {
@@ -1587,7 +1597,7 @@ static void test_fog_arrives_from_the_pool() {
     Registry reg;
     NpcPool pool;
     pool.init();
-    seed_floor_population(pool, /*floor=*/-50, /*n=*/40, /*seed=*/9u);
+    seed_uniform(pool, /*floor=*/-50, /*n=*/40, /*seed=*/9u);
     CHECK(pool.count() >= 40u);
 
     FloorRooms& fr = reg.ctx().emplace<FloorRooms>();
@@ -1677,7 +1687,7 @@ static void test_wander_moves_the_crowd() {
     NpcPool pool;
     pool.init();
     Registry reg;
-    NpcId first = seed_floor_population(pool, /*floor=*/0, /*n=*/120, /*seed=*/9u);
+    NpcId first = seed_uniform(pool, /*floor=*/0, /*n=*/120, /*seed=*/9u);
     CHECK(first != kInvalidNpc);
 
     FloorRooms zoneRooms;
@@ -2571,7 +2581,7 @@ static void test_footsteps_from_physics() {
     Registry reg;
     LevelStack stack;
     const LayerId layer = stack.push_layer();
-    seed_floor_population(pool, /*floor=*/0, /*n=*/4, /*seed=*/3u);
+    seed_uniform(pool, /*floor=*/0, /*n=*/4, /*seed=*/3u);
     NoiseField nf;
     Entity bodies[4];
     for (int i = 0; i < 4; ++i) {
