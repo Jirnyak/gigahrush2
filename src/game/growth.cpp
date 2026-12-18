@@ -12,7 +12,7 @@ namespace giga::game {
 PerkMask perks_allowed(const CondCtx& ctx) {
     PerkMask m;
     for (PerkId p = 0; p < kPerkCount; ++p)
-        if (cond_eval(ctx, kPerkTable[p].need)) perk_add(m, p);
+        if (!kPerkTable[p].gifted && cond_eval(ctx, kPerkTable[p].need)) perk_add(m, p);
     return m;
 }
 

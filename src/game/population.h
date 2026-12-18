@@ -24,6 +24,7 @@ struct RecordBirth {
     std::uint16_t faction = 0;
     std::uint8_t brain = 0;
     RpgStats sheet{};
+    PerkMask gifts{};
     const char* name = nullptr;
     const char* surname = nullptr;
 };

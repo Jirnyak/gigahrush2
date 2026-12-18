@@ -158,8 +158,12 @@ void birth_record(NpcPool& pool, NpcId id, const RecordBirth& b) {
     pool.look(id) = b.look;
     pool.faction(id) = b.faction;
     pool.brain(id) = b.brain;
-    pool.rpg(id) = b.sheet;
-    pool.hp(id) = static_cast<std::int16_t>(max_hp(b.sheet));
+    RpgStats& sheet = pool.rpg(id);
+    sheet = b.sheet;
+    for (PerkId p = 0; p < kPerkCount; ++p)
+        if (kPerkTable[p].gifted && perk_in(b.gifts, p))
+            sheet.perks[p >> 5] |= 1u << (p & 31u);
+    pool.hp(id) = static_cast<std::int16_t>(max_hp(sheet));
     if (b.name != nullptr || b.surname != nullptr)
         pool.set_name(id, b.name, b.surname);
 }
