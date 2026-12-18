@@ -188,7 +188,7 @@ static void barter_condition_travels() {
 static void barter_crowd_has_pockets() {
     NpcPool pool;
     pool.init();
-    seed_floor_population(pool, /*floor=*/-26, /*n=*/200, /*seed=*/77u);
+    seed_uniform(pool, /*floor=*/-26, /*n=*/200, /*seed=*/77u);
 
     std::uint32_t withGoods = 0, withCash = 0, armedOrWearable = 0;
     std::int64_t cashTotal = 0;
@@ -227,7 +227,7 @@ static void barter_crowd_has_pockets() {
     // Deterministic: the same seed builds the same pockets, coin for coin.
     NpcPool again;
     again.init();
-    seed_floor_population(again, -26, 200, 77u);
+    seed_uniform(again, -26, 200, 77u);
     bool identical = true;
     for (NpcId id = 0; id < 200; ++id)
         if (std::memcmp(&pool.inventory(id), &again.inventory(id),

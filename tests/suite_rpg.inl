@@ -1014,7 +1014,7 @@ static void test_gait_one_law_for_every_body() {
     NpcPool pool;
     pool.init();
     Registry reg;
-    seed_floor_population(pool, /*floor=*/0, /*n=*/4, /*seed=*/3u);
+    seed_uniform(pool, /*floor=*/0, /*n=*/4, /*seed=*/3u);
     const NpcId ra = 0, rb = 1, rc = 2, rd = 3;
     // Опорный рост у всех четырёх: здесь судится вода и бег, а не рост —
     // шаг своего роста держит проверка закона Фруда выше и `test_pace_…`.
@@ -1094,7 +1094,7 @@ static void test_pace_one_door_for_every_body() {
     NpcPool pool;
     pool.init();
     Registry reg;
-    seed_floor_population(pool, /*floor=*/0, /*n=*/4, /*seed=*/3u);
+    seed_uniform(pool, /*floor=*/0, /*n=*/4, /*seed=*/3u);
     const NpcId ta = 0, tb = 1;
     // A — своего (засеянного) роста: темп обязан нести его шаг; B — опорного,
     // чтобы «незасеянная строка — норма» читалась ровно единицей.

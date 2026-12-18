@@ -14,9 +14,6 @@ NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
 void seed_pocket(NpcPool& pool, NpcId id, int floor, const FloorSpec& spec,
                  std::uint32_t r);
 
-NpcId seed_floor_population(NpcPool& pool, int floor, std::uint32_t n,
-                            std::uint32_t seed);
-
 void give_sheet(NpcPool& pool, NpcId id, const RpgStats& sheet);
 
 void assign_npc_name(NpcPool& pool, NpcId id, std::uint32_t r,

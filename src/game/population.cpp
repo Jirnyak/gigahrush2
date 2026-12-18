@@ -186,16 +186,4 @@ void give_sheet(NpcPool& pool, NpcId id, const RpgStats& sheet) {
     pool.hp(id) = static_cast<std::int16_t>(max_hp(sheet));
 }
 
-NpcId seed_floor_population(NpcPool& pool, int floor, std::uint32_t n,
-                            std::uint32_t seed) {
-    FloorSpec uniform{};
-    uniform.name = "uniform";
-    uniform.population = n;
-    for (std::size_t f = 0; f < kSocietyCount; ++f) uniform.factionMix[f] = 1;
-    uniform.hostility = 0.0f;
-    uniform.minAge = 1;
-    uniform.maxAge = 100;
-    return seed_floor_from_spec(pool, floor, uniform, seed);
-}
-
 } // namespace giga::game

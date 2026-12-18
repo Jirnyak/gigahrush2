@@ -88,7 +88,7 @@ inline DriveResult drive_two_cycles(const giga::World& w, int floorZ,
     NpcPool pool;
     pool.init();
     const std::uint32_t floorSeed = 0x5A303B0Du;
-    seed_floor_population(pool, static_cast<std::int16_t>(floorZ), 40u, floorSeed);
+    seed_uniform(pool, static_cast<std::int16_t>(floorZ), 40u, floorSeed);
     FloorRooms rooms;
     rooms_declare(rooms, floorZ, floor_spec(FloorKind::Padic), floorSeed);
     const LayerId layer = 0;

@@ -84,33 +84,6 @@ void rooms_bin_ceil_raise(FloorRooms& fr, RoomId id) {
     }
 }
 
-void rooms_bin_ceil_raise(FloorRooms& fr, const Room& r) {
-    if (fr.binCeil.empty() || r.boxCount == 0) return;
-    const std::uint32_t end = r.boxFirst + r.boxCount;
-    if (end > fr.boxes.size()) return;
-    for (std::uint32_t b = r.boxFirst; b < end; ++b) {
-        const RoomBox& box = fr.boxes[b];
-        const int bx0 = box.x >> kRoomBinShift;
-        const int by0 = box.y >> kRoomBinShift;
-        const int bz0 = box.z >> kRoomBinShift;
-        const int bx1 = (box.x + box.sx - 1) >> kRoomBinShift;
-        const int by1 = (box.y + box.sy - 1) >> kRoomBinShift;
-        const int bz1 = (box.z + box.sz - 1) >> kRoomBinShift;
-        for (int bz = bz0; bz <= bz1; ++bz)
-            for (int by = by0; by <= by1; ++by)
-                for (int bx = bx0; bx <= bx1; ++bx) {
-                    std::int32_t* ceil =
-                        &fr.binCeil[room_bin_index(bx, by, bz) * kVerbCount];
-                    for (std::size_t v = 0; v < kVerbCount; ++v) {
-                        const std::int32_t offer =
-                            static_cast<std::int32_t>(r.declared[v]) +
-                            r.supply[v];
-                        if (offer > ceil[v]) ceil[v] = offer;
-                    }
-                }
-    }
-}
-
 Room FloorRooms::room(RoomId id) const noexcept {
     Room r{};
     if (id == kNoRoom || id > features.size()) return r;

@@ -186,7 +186,6 @@ RoomId room_declare(FloorRooms& fr, const RoomBox* boxes, int boxCount,
 std::array<std::int32_t, kVerbCount>& room_ensure_supply(FloorRooms& fr, RoomId id);
 
 void rooms_bin_ceil_raise(FloorRooms& fr, RoomId id);
-void rooms_bin_ceil_raise(FloorRooms& fr, const Room& r);
 
 RoomId room_at(const FloorRooms& fr, int x, int y, int z);
 
