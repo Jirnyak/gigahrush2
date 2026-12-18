@@ -5,8 +5,9 @@
 до трёх стоячих эффектов (`data/effects.csv`, пустой срок — «пока держит
 источник»); ранг — отдельная строка с `prev` (имя более ранней строки); `weight`
 — относительный вес выбора перка телом без игрока (рождение и уровень); пустой
-`weight` — перк дарёный: очков не стоит, в выбор не входит, кладёт его только дверь
-рождения, поэтому без `prev` и `requires` и сам ничьим `prev` не бывает;
+`weight` — перк дарёный: вне маски покупаемых `kPerkBuyable`, очков не стоит, в выбор
+не входит; ставит его та же `take_perk` по маске дара, поэтому без `prev` и
+`requires` и сам ничьим `prev` не бывает;
 `requires` — имя строки data/conditions.csv, без которой перк не взять.
 
 Номер строки = номер бита маски `RpgStats::perks` и едет в сейв строкой пула;
@@ -73,6 +74,7 @@ def main():
 
     index, defs, ids, names = {}, [], [], []
     gifted = set()
+    buyable = [0] * (MASK_BITS // 32)
     for i, r in enumerate(rows):
         pid = (r["id"] or "").strip()
         if not re.fullmatch(r"[a-z][a-z0-9_]*", pid):
@@ -127,10 +129,11 @@ def main():
         index[pid] = i
         slots = [str(effect_index[t]) for t in fx] + ["kNoEffect"] * (EFFECTS_MAX - len(fx))
         note = (r["note"] or "").strip()
-        defs.append("    PerkDef{{%s}, %s, %du, %s, %s},  // %s%s"
+        if not is_gift:
+            buyable[i >> 5] |= 1 << (i & 31)
+        defs.append("    PerkDef{{%s}, %s, %du, %s},  // %s%s"
                     % (", ".join(slots), str(index[prev]) if prev else "kNoPerk",
-                       weight, need, "true" if is_gift else "false",
-                       pid, (": " + note) if note else ""))
+                       weight, need, pid, (": " + note) if note else ""))
         ids.append("    %s," % cpp_string(pid))
         names.append("    %s," % cpp_string(name))
 
@@ -160,12 +163,14 @@ def main():
             "    PerkId prev;\n"
             "    std::uint16_t weight;\n"
             "    CondId need;\n"
-            "    bool gifted;\n"
             "};\n"
             "\n"
             "inline constexpr std::array<PerkDef, kPerkCount> kPerkTable = {{\n"
             % (len(rows), EFFECTS_MAX))
         fh.write("\n".join(defs))
+        fh.write("\n}};\n\n")
+        fh.write("inline constexpr std::array<std::uint32_t, %d> kPerkBuyable = {{\n" % len(buyable))
+        fh.write("\n".join("    0x%08Xu," % w for w in buyable))
         fh.write("\n}};\n\n")
         fh.write("inline constexpr std::array<const char*, kPerkCount> kPerkIds = {{\n")
         fh.write("\n".join(ids))

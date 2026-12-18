@@ -56,12 +56,16 @@ static_assert(sizeof(RpgStats) == 64, "RpgStats must stay a tight POD");
 static_assert(kAttrCount == 8, "инициализатор attr перечисляет восемь баз");
 GIGA_PO2(sizeof(RpgStats));
 static_assert(kPerkCount <= kPerkWords * 32);
+static_assert(kPerkBuyable.size() == kPerkWords);
 
 // перк на уровнях 1, 3, 5 …: (уровень + 1) / 2, к 100-му — 50 перков
 inline constexpr std::uint8_t kPerkEveryLevels = 2;
 
 inline bool has_perk(const RpgStats& r, PerkId p) {
     return p < kPerkCount && ((r.perks[p >> 5] >> (p & 31u)) & 1u) != 0;
+}
+inline bool perk_buyable(PerkId p) {
+    return p < kPerkCount && ((kPerkBuyable[p >> 5] >> (p & 31u)) & 1u) != 0;
 }
 struct PerkMask {
     std::uint32_t bits[kPerkWords] = {};
