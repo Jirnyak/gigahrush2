@@ -413,7 +413,7 @@ void arrive_upload(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl,
         ctx.particleBridge.merge_ecs_prop_meshes(
             ctx.reg, nl, ctx.propPass,
             ctx.streamer.antourage_at_layer(ctx.registry, nl),
-            ctx.stack.layer(nl), &ctx.dripEmitters);
+            &ctx.dripEmitters);
         ctx.particleBridge.upload_wires(
             ctx.verletPass, ctx.streamer.antourage_at_layer(ctx.registry, nl));
         ctx.particleBridge.upload_cloths(
@@ -607,7 +607,7 @@ void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
             ctx.particleBridge.merge_ecs_prop_meshes(
                 ctx.reg, l0, ctx.propPass,
                 ctx.streamer.antourage_at_layer(ctx.registry, l0),
-                ctx.stack.layer(l0), &ctx.dripEmitters);
+                &ctx.dripEmitters);
             ctx.particleBridge.upload_wires(
                 ctx.verletPass,
                 ctx.streamer.antourage_at_layer(ctx.registry, l0));
@@ -1274,7 +1274,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
         ctx.particleBridge.merge_ecs_prop_meshes(
             ctx.reg, nl, ctx.propPass,
             ctx.streamer.antourage_at_layer(ctx.registry, nl),
-            ctx.stack.layer(nl), &ctx.dripEmitters);
+            &ctx.dripEmitters);
         ctx.particleBridge.upload_wires(
             ctx.verletPass, ctx.streamer.antourage_at_layer(ctx.registry, nl));
         ctx.particleBridge.upload_cloths(

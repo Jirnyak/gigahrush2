@@ -206,7 +206,6 @@ void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx) {
         (ctx.verletPass.chain_count() > 0 || ctx.verletPass.sheet_count() > 0)) {
         if (const game::AntourageBake* ab =
                 ctx.streamer.antourage_at_layer(ctx.registry, ctx.activeLayer)) {
-            const World& wg = ctx.stack.layer(ctx.activeLayer);
             if (ctx.verletPass.chain_count() > 0) {
                 if (ctx.wireClockReset || st.wireFallFloor != ctx.currentFloor ||
                     st.wireFallLayer != ctx.activeLayer ||
@@ -219,7 +218,7 @@ void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx) {
                 st.wirePinsFrame.reserve(ab->wires.size());
                 st.wireAliveFrame.reserve(ab->wires.size());
                 for (std::size_t wi = 0; wi < ab->wires.size(); ++wi) {
-                    const std::uint8_t m = game::wire_live_pins(wg, ab->wires[wi]);
+                    const std::uint8_t m = game::wire_live_pins(ab->wires[wi]);
                     st.wirePinsFrame.push_back(m);
                     st.wireAliveFrame.push_back(
                         st.wireFall.step(wi, m != 0u, ctx.frameDt) ? 1u : 0u);
@@ -238,7 +237,7 @@ void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx) {
                 st.clothAliveFrame.reserve(ab->cloths.size());
                 for (std::size_t si = 0; si < ab->cloths.size(); ++si) {
                     const std::uint32_t m =
-                        game::cloth_live_pins(wg, ab->cloths[si]);
+                        game::cloth_live_pins(ab->cloths[si]);
                     st.clothPinsFrame.push_back(m);
                     st.clothAliveFrame.push_back(
                         st.clothFall.step(si, m != 0u, ctx.frameDt) ? 1u : 0u);
@@ -548,8 +547,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             ctx.particleBridge.merge_ecs_prop_meshes(
                 ctx.reg, ctx.activeLayer, ctx.propPass,
                 ctx.streamer.antourage_at_layer(ctx.registry, ctx.activeLayer),
-                ctx.stack.layer(ctx.activeLayer), &ctx.dripEmitters,
-                &ctx.antourageFalling);
+                &ctx.dripEmitters, &ctx.antourageFalling);
             const float psMs = carve_ms_since(ctPs);
             ctx.prof.carveT.propSkinMs += psMs;
             ctx.prof.frameMark.propSkinMs += psMs;
@@ -727,8 +725,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     if (ctx.prof.carveT.carved) {
         const CarveTiming& ct = ctx.prof.carveT;
         const float compSum = ct.sphereMs + ct.lightMatMs + ct.mirrorMarkMs +
-                              ct.diffMs + ct.patchMs + ct.partMs + ct.anchorMs +
-                              ct.antrMs;
+                              ct.diffMs + ct.patchMs + ct.partMs + ct.anchorMs;
         ctx.prof.frameMark.carveMs =
             ct.siteMs + ct.propSkinMs + ct.lgridMs + ct.flushMs;
         std::fprintf(
@@ -736,7 +733,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             "[carve] total %.2f ms (%zu cells): light_mat %.2f, "
             "prop_skin %.2f, mirror_mark %.2f, "
             "mirror_flush %.2f, lgrid %.2f, sphere %.2f, diff %.2f, "
-            "patch %.2f, anchor %.2f, antr %.2f, part %.2f, "
+            "patch %.2f, anchor %.2f, part %.2f, "
             "unmeasured %.2f\n",
             static_cast<double>(ct.siteMs + ct.propSkinMs + ct.lgridMs +
                                 ct.flushMs),
@@ -746,7 +743,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             static_cast<double>(ct.flushMs), static_cast<double>(ct.lgridMs),
             static_cast<double>(ct.sphereMs), static_cast<double>(ct.diffMs),
             static_cast<double>(ct.patchMs), static_cast<double>(ct.anchorMs),
-            static_cast<double>(ct.antrMs), static_cast<double>(ct.partMs),
+            static_cast<double>(ct.partMs),
             static_cast<double>(ct.siteMs - compSum));
     }
     ctx.prof.carveT = CarveTiming{};

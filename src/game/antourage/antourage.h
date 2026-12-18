@@ -14,6 +14,9 @@ class MacroGrid;
 
 namespace giga::game {
 
+inline constexpr std::uint8_t kLooseA0 = 1u;
+inline constexpr std::uint8_t kLooseA1 = 2u;
+
 inline constexpr int kWirePoints = 8;
 struct WireChain {
     vec3 p[kWirePoints];       // rest pose, world units
@@ -22,6 +25,7 @@ struct WireChain {
     // бит i — точка i закреплена: 0x81 — оба конца (провод), 0x01 — только верх (полоса-занавеска)
     std::uint8_t pinMask = 0x81;
     std::uint8_t matId = 0;
+    std::uint8_t loose = 0;
 };
 
 inline constexpr int kClothW = 8;
@@ -35,6 +39,7 @@ struct ClothSheet {
     // Bit i pins point i. Default: the whole top row hangs, the rest swings.
     std::uint32_t pinMask = 0xFFu;
     std::uint8_t matId = 0;
+    std::uint8_t loose = 0;
 };
 
 struct AntourageInstance {
@@ -44,13 +49,24 @@ struct AntourageInstance {
     float yaw = 0.0f;             // Z-axis yaw
     std::uint8_t shape = 0;
     std::uint8_t matId = 0;
+    std::uint8_t loose = 0;
     SubVoxelAnchor a0, a1;
+};
+
+enum class AntourageKind : std::uint8_t { Piece, Wire, Cloth };
+
+struct AntourageEnd {
+    std::uint32_t cell = 0;
+    std::uint32_t index = 0;
+    AntourageKind kind = AntourageKind::Piece;
+    std::uint8_t bits = 0;
 };
 
 struct AntourageBake {
     std::vector<AntourageInstance> instances;
     std::vector<WireChain> wires;
     std::vector<ClothSheet> cloths;
+    std::vector<AntourageEnd> ends;
     std::uint32_t pipeCells = 0;   // cells the pipe walker traversed (stats)
 };
 
@@ -66,12 +82,14 @@ inline constexpr float kPipeRadius = 0.30f;
 void bake_antourage(const World& w, int number, unsigned seed,
                     AntourageBake& out);
 
-bool antourage_alive(const World& w, const AntourageInstance& it);
-bool antourage_alive(const World& w, const WireChain& c);
-bool antourage_alive(const World& w, const ClothSheet& s);
+void antourage_index_anchors(const World& w, AntourageBake& b);
 
-std::uint8_t wire_live_pins(const World& w, const WireChain& c);
-std::uint32_t cloth_live_pins(const World& w, const ClothSheet& s);
+bool antourage_alive(const AntourageInstance& it);
+bool antourage_alive(const WireChain& c);
+bool antourage_alive(const ClothSheet& s);
+
+std::uint8_t wire_live_pins(const WireChain& c);
+std::uint32_t cloth_live_pins(const ClothSheet& s);
 
 inline constexpr float kAntourageFallSec = 8.0f;
 
@@ -113,11 +131,9 @@ struct DetachedPiece {
 void antourage_detach_step(const World& w, std::vector<DetachedPiece>& pieces,
                            float dt);
 
-std::uint32_t antourage_carve_step(const World& w, const AntourageBake& bake,
-                                   const std::uint32_t* dirtyCells,
-                                   std::size_t dirtyCount,
-                                   ParticleBurstQueue& bursts,
-                                   std::uint32_t seed,
-                                   std::vector<DetachedPiece>* fell = nullptr);
+std::uint32_t antourage_anchor_step(const World& w, AntourageBake& b,
+                                    std::uint32_t cell, ParticleBurstQueue* bursts,
+                                    std::uint32_t seed,
+                                    std::vector<DetachedPiece>* fell);
 
 } // namespace giga::game

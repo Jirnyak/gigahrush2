@@ -1,5 +1,6 @@
 #include "game/antourage/antourage.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "core/rng.h"
@@ -613,128 +614,158 @@ void antourage_detach_step(const World& w, std::vector<DetachedPiece>& pieces,
     }
 }
 
-static bool anchor_gone(const World& w, const SubVoxelAnchor& a) {
-    return !anchor_alive(w, a);
-}
-
-
-bool antourage_alive(const World& w, const AntourageInstance& it) {
-    return !anchor_gone(w, it.a0) && !anchor_gone(w, it.a1);
-}
-std::uint8_t wire_live_pins(const World& w, const WireChain& c) {
-    std::uint8_t m = c.pinMask;
-    if (anchor_gone(w, c.a0)) m &= ~std::uint8_t{1u};
-    if (anchor_gone(w, c.a1))
-        m &= static_cast<std::uint8_t>(~(1u << (kWirePoints - 1)));
-    return m;
-}
-
-std::uint32_t cloth_live_pins(const World& w, const ClothSheet& s) {
-    std::uint32_t m = s.pinMask;
-    // The top row splits between the two corner cells it hangs from.
-    constexpr std::uint32_t kLeft = (1u << (kClothW / 2)) - 1u;      // 0x0F
-    constexpr std::uint32_t kRight = ((1u << kClothW) - 1u) & ~kLeft; // 0xF0
-    if (anchor_gone(w, s.a0)) m &= ~kLeft;
-    if (anchor_gone(w, s.a1)) m &= ~kRight;
-    return m;
-}
-
-bool antourage_alive(const World& w, const WireChain& c) {
-    return wire_live_pins(w, c) != 0u;
-}
-bool antourage_alive(const World& w, const ClothSheet& s) {
-    return cloth_live_pins(w, s) != 0u;
-}
-
 namespace {
 
-
-bool anchor_died(const World& w, const std::uint32_t* dirty, std::size_t n,
-                 const SubVoxelAnchor& a) {
-    if (!anchor_gone(w, a)) return false;
-    const std::uint32_t key = static_cast<std::uint32_t>(
+std::uint32_t anchor_cell(const SubVoxelAnchor& a) {
+    return static_cast<std::uint32_t>(
         macro_index(wrap_macro(a.cx), wrap_macro(a.cy), wrap_macro(a.cz)));
-    for (std::size_t i = 0; i < n; ++i)
-        if (dirty[i] == key) return true;
-    return false;
 }
 
-// умерла ЭТИМ карвом, а не раньше: иначе давно мёртвая деталь сорила бы обломками от каждого карва
-bool pair_died(const World& w, const std::uint32_t* dirty, std::size_t n,
-               const SubVoxelAnchor& a0, const SubVoxelAnchor& a1) {
-    const bool d0 = anchor_died(w, dirty, n, a0);
-    const bool d1 = anchor_died(w, dirty, n, a1);
-    if (!d0 && !d1) return false;
-    if (!d0 && anchor_gone(w, a0)) return false; // already dead
-    if (!d1 && anchor_gone(w, a1)) return false;
+bool same_anchor(const SubVoxelAnchor& a, const SubVoxelAnchor& b) {
+    return anchor_cell(a) == anchor_cell(b) && a.face == b.face &&
+           a.subX == b.subX && a.subY == b.subY && a.subZ == b.subZ;
+}
+
+std::uint8_t& loose_of(AntourageBake& b, const AntourageEnd& e) {
+    switch (e.kind) {
+    case AntourageKind::Wire: return b.wires[e.index].loose;
+    case AntourageKind::Cloth: return b.cloths[e.index].loose;
+    case AntourageKind::Piece: break;
+    }
+    return b.instances[e.index].loose;
+}
+
+template <class T>
+void index_pair(std::vector<AntourageEnd>& out, const std::vector<T>& rows,
+                AntourageKind kind) {
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        const T& r = rows[i];
+        const std::uint32_t idx = static_cast<std::uint32_t>(i);
+        if (same_anchor(r.a0, r.a1)) {
+            out.push_back({anchor_cell(r.a0), idx, kind,
+                           static_cast<std::uint8_t>(kLooseA0 | kLooseA1)});
+            continue;
+        }
+        out.push_back({anchor_cell(r.a0), idx, kind, kLooseA0});
+        out.push_back({anchor_cell(r.a1), idx, kind, kLooseA1});
+    }
+}
+
+const SubVoxelAnchor& end_anchor(const AntourageBake& b, const AntourageEnd& e) {
+    const bool first = (e.bits & kLooseA0) != 0;
+    switch (e.kind) {
+    case AntourageKind::Wire: return first ? b.wires[e.index].a0 : b.wires[e.index].a1;
+    case AntourageKind::Cloth: return first ? b.cloths[e.index].a0 : b.cloths[e.index].a1;
+    case AntourageKind::Piece: break;
+    }
+    return first ? b.instances[e.index].a0 : b.instances[e.index].a1;
+}
+
+bool let_go(const World& w, AntourageBake& b, const AntourageEnd& e,
+            ParticleBurstQueue* bursts, std::uint32_t seed,
+            std::vector<DetachedPiece>* fell) {
+    std::uint8_t& loose = loose_of(b, e);
+    if ((loose & e.bits) == e.bits) return false;
+    auto fall = [&](vec3 at) { return normalize(w.gravity().at(at)) * 0.4f; };
+    const std::uint32_t i = e.index;
+    if (e.kind == AntourageKind::Wire) {
+        WireChain& c = b.wires[i];
+        const bool was = antourage_alive(c);
+        loose |= e.bits;
+        if (!was || antourage_alive(c)) return false;
+        const vec3 mid = c.p[kWirePoints / 2];
+        if (bursts != nullptr)
+            bursts->push(mid, fall(mid), particle_row("debris"), 3, c.matId,
+                         seed ^ 0x5A303B0Du ^ i * 0x9E3779B9u);
+        return true;
+    }
+    if (e.kind == AntourageKind::Cloth) {
+        ClothSheet& s = b.cloths[i];
+        const bool was = antourage_alive(s);
+        loose |= e.bits;
+        if (!was || antourage_alive(s)) return false;
+        const vec3 mid = s.p[kClothPoints / 2];
+        if (bursts != nullptr)
+            bursts->push(mid, fall(mid), particle_row("dust"), 4, s.matId,
+                         seed ^ 0x7C0FFEE1u ^ i * 0x9E3779B9u);
+        return true;
+    }
+    AntourageInstance& it = b.instances[i];
+    const bool was = antourage_alive(it);
+    loose |= e.bits;
+    if (!was) return false;
+    if (bursts != nullptr)
+        bursts->push(it.pos, fall(it.pos), particle_row("debris"), 4, it.matId,
+                     seed ^ i * 0x9E3779B9u);
+    if (fell != nullptr) {
+        const std::uint32_t h = hash_u32(seed ^ i * 0x27220A95u);
+        DetachedPiece d{};
+        d.pos = it.pos;
+        d.scale = it.scale;
+        d.vel = normalize(fall(it.pos)) * 0.6f;
+        vec_add(d.vel, anchor_face_axis(it.a0.face),
+                static_cast<float>(anchor_face_dir(it.a0.face)) * 0.45f);
+        d.yaw = it.yaw;
+        d.spin = (static_cast<float>(h & 255u) / 255.0f - 0.5f) * 2.4f;
+        d.life = kAntourageFallSec;
+        d.shape = it.shape;
+        d.matId = it.matId;
+        fell->push_back(d);
+    }
     return true;
 }
 
 } // namespace
 
-std::uint32_t antourage_carve_step(const World& w, const AntourageBake& bake,
-                                   const std::uint32_t* dirtyCells,
-                                   std::size_t dirtyCount,
-                                   ParticleBurstQueue& bursts,
-                                   std::uint32_t seed,
-                                   std::vector<DetachedPiece>* fell) {
-    if (dirtyCells == nullptr || dirtyCount == 0) return 0;
-    auto fall = [&](vec3 at) { return normalize(w.gravity().at(at)) * 0.4f; };
+void antourage_index_anchors(const World& w, AntourageBake& b) {
+    b.ends.clear();
+    b.ends.reserve(2u * (b.instances.size() + b.wires.size() + b.cloths.size()));
+    index_pair(b.ends, b.instances, AntourageKind::Piece);
+    index_pair(b.ends, b.wires, AntourageKind::Wire);
+    index_pair(b.ends, b.cloths, AntourageKind::Cloth);
+    std::sort(b.ends.begin(), b.ends.end(),
+              [](const AntourageEnd& x, const AntourageEnd& y) {
+                  return x.cell < y.cell;
+              });
+    for (const AntourageEnd& e : b.ends)
+        if (!anchor_alive(w, end_anchor(b, e))) loose_of(b, e) |= e.bits;
+}
+
+std::uint32_t antourage_anchor_step(const World& w, AntourageBake& b,
+                                    std::uint32_t cell, ParticleBurstQueue* bursts,
+                                    std::uint32_t seed,
+                                    std::vector<DetachedPiece>* fell) {
+    auto it = std::lower_bound(
+        b.ends.begin(), b.ends.end(), cell,
+        [](const AntourageEnd& e, std::uint32_t c) { return e.cell < c; });
     std::uint32_t dead = 0;
-    for (std::size_t i = 0; i < bake.instances.size(); ++i) {
-        const AntourageInstance& it = bake.instances[i];
-        if (!pair_died(w, dirtyCells, dirtyCount, it.a0, it.a1))
-            continue;
-        ++dead;
-        bursts.push(it.pos, fall(it.pos), particle_row("debris"), 4, it.matId,
-                    seed ^ static_cast<std::uint32_t>(i) * 0x9E3779B9u);
-        // ...and the leg itself does not blink out: it drops, tumbles and lies
-        // there for as long as a severed chain does ([antourage.h] FallClock).
-        if (fell != nullptr) {
-            const std::uint32_t h =
-                hash_u32(seed ^ static_cast<std::uint32_t>(i) * 0x27220A95u);
-            DetachedPiece d{};
-            d.pos = it.pos;
-            d.scale = it.scale;
-            // A nudge off the wall it hugged, so it visibly lets go instead of
-            // sliding straight down the surface, plus a lazy tumble.
-            d.vel = normalize(fall(it.pos)) * 0.6f;
-            vec_add(d.vel, anchor_face_axis(it.a0.face),
-                    static_cast<float>(anchor_face_dir(it.a0.face)) * 0.45f);
-            d.yaw = it.yaw;
-            d.spin = (static_cast<float>(h & 255u) / 255.0f - 0.5f) * 2.4f;
-            d.life = kAntourageFallSec;
-            d.shape = it.shape;
-            d.matId = it.matId;
-            fell->push_back(d);
-        }
-    }
-    for (std::size_t i = 0; i < bake.wires.size(); ++i) {
-        const WireChain& c = bake.wires[i];
-        const bool cut =
-            anchor_died(w, dirtyCells, dirtyCount, c.a0) ||
-            anchor_died(w, dirtyCells, dirtyCount, c.a1);
-        if (!cut || antourage_alive(w, c)) continue;
-        ++dead;
-        const vec3 mid = c.p[kWirePoints / 2];
-        bursts.push(mid, fall(mid), particle_row("debris"), 3,
-                    c.matId, seed ^ 0x5A303B0Du ^
-                                 static_cast<std::uint32_t>(i) * 0x9E3779B9u);
-    }
-    for (std::size_t i = 0; i < bake.cloths.size(); ++i) {
-        const ClothSheet& s = bake.cloths[i];
-        const bool cut =
-            anchor_died(w, dirtyCells, dirtyCount, s.a0) ||
-            anchor_died(w, dirtyCells, dirtyCount, s.a1);
-        if (!cut || antourage_alive(w, s)) continue;
-        ++dead;
-        // Canvas tears into dust, not chunks.
-        const vec3 mid = s.p[kClothPoints / 2];
-        bursts.push(mid, fall(mid), particle_row("dust"), 4, s.matId,
-                    seed ^ 0x7C0FFEE1u ^
-                        static_cast<std::uint32_t>(i) * 0x9E3779B9u);
+    for (; it != b.ends.end() && it->cell == cell; ++it) {
+        if (anchor_alive(w, end_anchor(b, *it))) continue;
+        if (let_go(w, b, *it, bursts, seed, fell)) ++dead;
     }
     return dead;
 }
+
+bool antourage_alive(const AntourageInstance& it) { return it.loose == 0; }
+
+std::uint8_t wire_live_pins(const WireChain& c) {
+    std::uint8_t m = c.pinMask;
+    if ((c.loose & kLooseA0) != 0) m &= ~std::uint8_t{1u};
+    if ((c.loose & kLooseA1) != 0)
+        m &= static_cast<std::uint8_t>(~(1u << (kWirePoints - 1)));
+    return m;
+}
+
+std::uint32_t cloth_live_pins(const ClothSheet& s) {
+    std::uint32_t m = s.pinMask;
+    constexpr std::uint32_t kLeft = (1u << (kClothW / 2)) - 1u;      // 0x0F
+    constexpr std::uint32_t kRight = ((1u << kClothW) - 1u) & ~kLeft; // 0xF0
+    if ((s.loose & kLooseA0) != 0) m &= ~kLeft;
+    if ((s.loose & kLooseA1) != 0) m &= ~kRight;
+    return m;
+}
+
+bool antourage_alive(const WireChain& c) { return wire_live_pins(c) != 0u; }
+bool antourage_alive(const ClothSheet& s) { return cloth_live_pins(s) != 0u; }
 
 } // namespace giga::game

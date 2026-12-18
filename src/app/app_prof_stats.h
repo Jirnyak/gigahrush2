@@ -33,7 +33,6 @@ struct CarveTiming {
     float patchMs = 0.0f;
     float partMs = 0.0f;
     float anchorMs = 0.0f;
-    float antrMs = 0.0f;
     float siteMs = 0.0f;
     float propSkinMs = 0.0f;
     float lgridMs = 0.0f;
