@@ -6,25 +6,25 @@ namespace giga {
 
 const std::array<std::uint16_t, kBloknetSlotCount> kBloknetSlotOffset = {{
     0u, // FloorTag
-    20u, // FloorNom
-    40u, // FloorLoc
-    60u, // FloorGen
-    80u, // Author
-    121u, // EventPrefix
-    137u, // Title
-    227u, // OpLead
-    309u, // OpDetail
-    416u, // OpClose
-    476u, // ReplyMain
-    634u, // ReplyQuip
-    695u, // MadGlitch
+    21u, // FloorNom
+    42u, // FloorLoc
+    63u, // FloorGen
+    84u, // Author
+    125u, // EventPrefix
+    141u, // Title
+    231u, // OpLead
+    313u, // OpDetail
+    420u, // OpClose
+    480u, // ReplyMain
+    638u, // ReplyQuip
+    699u, // MadGlitch
 }};
 
 const std::array<std::uint16_t, kBloknetSlotCount> kBloknetSlotSize = {{
-    20u, // FloorTag
-    20u, // FloorNom
-    20u, // FloorLoc
-    20u, // FloorGen
+    21u, // FloorTag
+    21u, // FloorNom
+    21u, // FloorLoc
+    21u, // FloorGen
     41u, // Author
     16u, // EventPrefix
     90u, // Title
@@ -39,6 +39,7 @@ const std::array<std::uint16_t, kBloknetSlotCount> kBloknetSlotSize = {{
 const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = {{
     {BloknetSlot::FloorTag, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, -2, 100u, "ЭТ--2"},
     {BloknetSlot::FloorTag, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, -1, 100u, "ЭТ--1"},
+    {BloknetSlot::FloorTag, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 0, 100u, "ЭТ-00"},
     {BloknetSlot::FloorTag, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 1, 100u, "ЭТ-01"},
     {BloknetSlot::FloorTag, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 2, 100u, "ЭТ-02"},
     {BloknetSlot::FloorTag, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 3, 100u, "ЭТ-03"},
@@ -59,6 +60,7 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::FloorTag, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 20, 100u, "ЭТ-20"},
     {BloknetSlot::FloorNom, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, -2, 100u, "#-2 Реактор"},
     {BloknetSlot::FloorNom, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, -1, 100u, "#-1 Метро"},
+    {BloknetSlot::FloorNom, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 0, 100u, "#0 Нулевой"},
     {BloknetSlot::FloorNom, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 1, 100u, "#1 Глубинный ствол"},
     {BloknetSlot::FloorNom, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 2, 100u, "#2 Депо"},
     {BloknetSlot::FloorNom, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 3, 100u, "#3 Коллектор"},
@@ -79,6 +81,7 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::FloorNom, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 20, 100u, "#20 Криосвод"},
     {BloknetSlot::FloorLoc, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, -2, 100u, "на #-2 Реакторе"},
     {BloknetSlot::FloorLoc, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, -1, 100u, "в #-1 Метро"},
+    {BloknetSlot::FloorLoc, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 0, 100u, "на #0 Нулевом"},
     {BloknetSlot::FloorLoc, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 1, 100u, "в #1 Глубинном стволе"},
     {BloknetSlot::FloorLoc, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 2, 100u, "в #2 Депо"},
     {BloknetSlot::FloorLoc, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 3, 100u, "в #3 Коллекторе"},
@@ -99,6 +102,7 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::FloorLoc, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 20, 100u, "в #20 Криосводе"},
     {BloknetSlot::FloorGen, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, -2, 100u, "с #-2 Реактора"},
     {BloknetSlot::FloorGen, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, -1, 100u, "из #-1 Метро"},
+    {BloknetSlot::FloorGen, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 0, 100u, "с #0 Нулевого"},
     {BloknetSlot::FloorGen, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 1, 100u, "из #1 Глубинного ствола"},
     {BloknetSlot::FloorGen, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 2, 100u, "из #2 Депо"},
     {BloknetSlot::FloorGen, BloknetTopic::Any, BloknetArchetype::Any, BloknetProcBoard::Any, 3, 100u, "из #3 Коллектора"},

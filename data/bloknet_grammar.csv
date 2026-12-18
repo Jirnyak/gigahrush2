@@ -1,6 +1,7 @@
 id,slot,topic,archetype,board,floor_filter,weight,text_ru,note
 ftag_m2,FloorTag,Any,Any,Any,-2,100,ЭТ--2,тег этажа -2
 ftag_m1,FloorTag,Any,Any,Any,-1,100,ЭТ--1,тег этажа -1
+ftag_00,FloorTag,Any,Any,Any,0,100,ЭТ-00,тег этажа 0
 ftag_01,FloorTag,Any,Any,Any,1,100,ЭТ-01,тег этажа 1
 ftag_02,FloorTag,Any,Any,Any,2,100,ЭТ-02,тег этажа 2
 ftag_03,FloorTag,Any,Any,Any,3,100,ЭТ-03,тег этажа 3
@@ -21,6 +22,7 @@ ftag_19,FloorTag,Any,Any,Any,19,100,ЭТ-19,тег этажа 19
 ftag_20,FloorTag,Any,Any,Any,20,100,ЭТ-20,тег этажа 20
 fnom_m2,FloorNom,Any,Any,Any,-2,100,#-2 Реактор,именительный падеж -2
 fnom_m1,FloorNom,Any,Any,Any,-1,100,#-1 Метро,именительный падеж -1
+fnom_00,FloorNom,Any,Any,Any,0,100,#0 Нулевой,именительный падеж 0
 fnom_01,FloorNom,Any,Any,Any,1,100,#1 Глубинный ствол,именительный падеж 1
 fnom_02,FloorNom,Any,Any,Any,2,100,#2 Депо,именительный падеж 2
 fnom_03,FloorNom,Any,Any,Any,3,100,#3 Коллектор,именительный падеж 3
@@ -41,6 +43,7 @@ fnom_19,FloorNom,Any,Any,Any,19,100,#19 Столовая,именительны�
 fnom_20,FloorNom,Any,Any,Any,20,100,#20 Криосвод,именительный падеж 20
 floc_m2,FloorLoc,Any,Any,Any,-2,100,на #-2 Реакторе,предложный падеж -2
 floc_m1,FloorLoc,Any,Any,Any,-1,100,в #-1 Метро,предложный падеж -1
+floc_00,FloorLoc,Any,Any,Any,0,100,на #0 Нулевом,предложный падеж 0
 floc_01,FloorLoc,Any,Any,Any,1,100,в #1 Глубинном стволе,предложный падеж 1
 floc_02,FloorLoc,Any,Any,Any,2,100,в #2 Депо,предложный падеж 2
 floc_03,FloorLoc,Any,Any,Any,3,100,в #3 Коллекторе,предложный падеж 3
@@ -61,6 +64,7 @@ floc_19,FloorLoc,Any,Any,Any,19,100,в #19 Столовой,предложный
 floc_20,FloorLoc,Any,Any,Any,20,100,в #20 Криосводе,предложный падеж 20
 fgen_m2,FloorGen,Any,Any,Any,-2,100,с #-2 Реактора,родительный падеж -2
 fgen_m1,FloorGen,Any,Any,Any,-1,100,из #-1 Метро,родительный падеж -1
+fgen_00,FloorGen,Any,Any,Any,0,100,с #0 Нулевого,родительный падеж 0
 fgen_01,FloorGen,Any,Any,Any,1,100,из #1 Глубинного ствола,родительный падеж 1
 fgen_02,FloorGen,Any,Any,Any,2,100,из #2 Депо,родительный падеж 2
 fgen_03,FloorGen,Any,Any,Any,3,100,из #3 Коллектора,родительный падеж 3
