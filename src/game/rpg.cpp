@@ -189,14 +189,14 @@ RpgStats random_rpg(std::uint8_t level, std::uint32_t seed) {
 PerkMask perk_free_mask() {
     PerkMask m;
     for (PerkId p = 0; p < kPerkCount; ++p)
-        if (kPerkTable[p].need == kNoCond && !kPerkTable[p].gifted) perk_add(m, p);
+        if (kPerkTable[p].need == kNoCond && perk_buyable(p)) perk_add(m, p);
     return m;
 }
 
 std::uint32_t perks_taken(const RpgStats& r) {
     std::uint32_t n = 0;
-    for (PerkId p = 0; p < kPerkCount; ++p)
-        n += has_perk(r, p) && !kPerkTable[p].gifted ? 1u : 0u;
+    for (std::size_t w = 0; w < kPerkWords; ++w)
+        n += static_cast<std::uint32_t>(std::popcount(r.perks[w] & kPerkBuyable[w]));
     return n;
 }
 
@@ -207,7 +207,8 @@ std::uint32_t perk_points(const RpgStats& r) {
 }
 
 bool take_perk(RpgStats& r, PerkId p, const PerkMask& allowed) {
-    if (!perk_in(allowed, p) || has_perk(r, p) || perk_points(r) == 0) return false;
+    if (!perk_in(allowed, p) || has_perk(r, p)) return false;
+    if (perk_buyable(p) && perk_points(r) == 0) return false;
     const PerkId prev = kPerkTable[p].prev;
     if (prev != kNoPerk && !has_perk(r, prev)) return false;
     r.perks[p >> 5] |= 1u << (p & 31u);
