@@ -58,10 +58,8 @@ void seed_pocket(NpcPool& pool, NpcId id, int floor, const FloorSpec& spec,
     pool.account(id) = pocket_fill(pool.faction(id), floor, spec.name, r, pool.inventory(id));
 }
 
-void assign_npc_name(NpcPool& pool, NpcId id, std::uint32_t r,
-                     const char* inheritSurname) {
-    if (!pool.valid(id)) return;
-    const std::uint8_t sex = pool.sex(id);
+NameRoll roll_name(std::uint8_t sex, std::uint32_t r,
+                   const char* inheritSurname) {
     const std::uint32_t nr = hash_u32(r ^ 0x4e414d45u);
     const std::uint32_t sr = hash_u32(nr ^ 0x5355524eu);
     const std::span<const std::uint16_t> firsts =
@@ -84,7 +82,7 @@ void assign_npc_name(NpcPool& pool, NpcId id, std::uint32_t r,
         const NameRow& sur = kNameTable[kSurnames[sr % kSurnames.size()]];
         lastName = sex == SexFemale ? sur.ruF : sur.ruM;
     }
-    pool.set_name(id, firstName, lastName);
+    return NameRoll{firstName, lastName};
 }
 
 std::uint16_t height_for_age(std::uint8_t age, std::uint32_t jitter) {
@@ -126,20 +124,20 @@ NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
 
         std::uint32_t r = hash_u32(seed ^ (i * 0x9e3779b9u));
 
-        pool.set_floor(id, static_cast<std::int16_t>(floor));
-        std::uint8_t age =
-            static_cast<std::uint8_t>(ageLo + static_cast<int>(r % static_cast<std::uint32_t>(ageSpan)));
-        pool.age(id) = age;
-        const std::uint8_t sex = (r & 0x100u) ? SexFemale : SexMale;
-        pool.sex(id) = sex;
-        assign_npc_name(pool, id, r);
-        pool.height_mm(id) = height_for_age(age, hash_u32(r));
-
-        give_sheet(pool, id,
-                   random_rpg(static_cast<std::uint8_t>(1 + (r % 10u)), id));
-        pool.faction(id) = sample_faction(spec.factionMix, hash_u32(r ^ 0x51ed270bu));
+        RecordBirth b;
+        b.floor = static_cast<std::int16_t>(floor);
+        b.age = static_cast<std::uint8_t>(ageLo + static_cast<int>(r % static_cast<std::uint32_t>(ageSpan)));
+        b.sex = (r & 0x100u) ? SexFemale : SexMale;
+        const NameRoll nm = roll_name(b.sex, r);
+        b.name = nm.name;
+        b.surname = nm.surname;
+        b.heightMm = height_for_age(b.age, hash_u32(r));
+        b.look = id;
+        b.sheet = random_rpg(static_cast<std::uint8_t>(1 + (r % 10u)), id);
+        b.faction = sample_faction(spec.factionMix, hash_u32(r ^ 0x51ed270bu));
 // Мозг — из профиля спавна, а не из фракции. Пока у анкеты нет своего поля, профиль берётся той же строкой factionMix (порядок строк modules.csv зеркалит прежний kFactionTraits).
-        pool.brain(id) = static_cast<std::uint8_t>(pool.faction(id));
+        b.brain = static_cast<std::uint8_t>(b.faction);
+        birth_record(pool, id, b);
         seed_pocket(pool, id, floor, spec, r);
         ++placed;
     }
@@ -148,11 +146,22 @@ NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
     return mid != kInvalidNpc ? mid : last;
 }
 
-void give_sheet(NpcPool& pool, NpcId id, const RpgStats& sheet) {
+void birth_record(NpcPool& pool, NpcId id, const RecordBirth& b) {
     if (!pool.valid(id)) return;
-    pool.rpg(id) = sheet;
-    // Полный HP от листа: максимум вычисляется на чтении ([npcs.md])
-    pool.hp(id) = static_cast<std::int16_t>(max_hp(sheet));
+    pool.set_floor(id, b.floor);
+    pool.cx(id) = b.cx;
+    pool.cy(id) = b.cy;
+    pool.cz(id) = b.cz;
+    pool.age(id) = b.age;
+    pool.sex(id) = b.sex;
+    pool.height_mm(id) = b.heightMm;
+    pool.look(id) = b.look;
+    pool.faction(id) = b.faction;
+    pool.brain(id) = b.brain;
+    pool.rpg(id) = b.sheet;
+    pool.hp(id) = static_cast<std::int16_t>(max_hp(b.sheet));
+    if (b.name != nullptr || b.surname != nullptr)
+        pool.set_name(id, b.name, b.surname);
 }
 
 } // namespace giga::game
