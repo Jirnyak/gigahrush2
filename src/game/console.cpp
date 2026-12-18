@@ -27,7 +27,7 @@
 #include "game/floor_crates.h"
 #include "game/floor_registry.h"
 #include "game/floor_spec.h"
-#include "game/growth.h"
+#include "game/condition.h"
 #include "game/look.h"
 #include "game/loot.h"
 #include "game/mob_spawn.h"

@@ -45,7 +45,7 @@
 #include "game/floor_spec.h"
 #include "game/floor_stream.h"
 #include "game/focus.h"
-#include "game/growth.h"
+#include "game/condition.h"
 #include "game/interactor.h"
 #include "game/item_instance.h"
 #include "game/item_need.h"

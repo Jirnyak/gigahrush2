@@ -420,18 +420,11 @@ static void test_rpg_one_door_of_embodiment() {
     RpgStats expect = before;
     std::int16_t hp = pool.hp(killerId);
     (void)award_xp(expect, xp_for_npc_kill(liveLevel), &hp);
-    if (!pool.is_player(killerId))
-        npc_spend_attrs(expect, hash2(killerId, expect.level), &hp);
     reg.emplace<Dead>(victim, Dead{killer, 0});
     CHECK(finalize_deaths(reg, deathStack, pool, bus, 1) == 1u);
     // Опыт кладёт дверь деяний (verbs-xp О2), а не сама смерть.
     (void)deed_xp_step(reg, pool, bus);
-    const CondView view{{&reg, &pool, nullptr}};
-    growth_step(reg, pool, bus, view);
     bus.clear();
-    if (!pool.is_player(killerId))
-        npc_spend_perks(expect, hash2(killerId, expect.level),
-                        perks_allowed({.view = &view, .self = killer}));
     const RpgStats* ks = reg.try_get<const RpgStats>(killer);
     const bool credited =
         ks != nullptr && std::memcmp(ks, &expect, sizeof(RpgStats)) == 0;

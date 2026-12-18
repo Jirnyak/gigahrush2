@@ -4,6 +4,7 @@
 #include "game/condition_body.h"
 #include "game/condition_table.h"
 #include "game/inventory.h"
+#include "game/rpg.h"
 
 namespace giga::game {
 
@@ -28,5 +29,7 @@ struct CondCtx {
 };
 
 bool cond_eval(const CondCtx& ctx, CondId id);
+
+PerkMask perks_allowed(const CondCtx& ctx);
 
 }

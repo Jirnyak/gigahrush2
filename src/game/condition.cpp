@@ -91,4 +91,11 @@ bool cond_eval(const CondCtx& c, CondId id) {
     return true;
 }
 
+PerkMask perks_allowed(const CondCtx& ctx) {
+    PerkMask m;
+    for (PerkId p = 0; p < kPerkCount; ++p)
+        if (perk_buyable(p) && cond_eval(ctx, kPerkTable[p].need)) perk_add(m, p);
+    return m;
+}
+
 }

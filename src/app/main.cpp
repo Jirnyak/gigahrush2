@@ -97,7 +97,6 @@
 #include "game/economy.h"
 #include "game/craft.h"
 #include "game/condition.h"
-#include "game/growth.h"
 #include "game/container.h"
 #include "game/combat.h"
 #include "game/effect.h"
@@ -1265,7 +1264,6 @@ int main(int argc, char** argv) {
                 __TIME__});
 
         (void)game::deed_xp_step(reg, pool, bus);
-        game::growth_step(reg, pool, bus, condView);
 
         giga::app::process_save_and_run_requests(saveCtx, liftRide);
         if (consoleCtx.propsChanged) {

@@ -72,7 +72,7 @@
 #include "world/surface.h"
 #include "game/witness.h"
 #include "game/xp.h"
-#include "game/growth.h"
+#include "game/condition.h"
 #include "game/speech.h"
 #include "game/door.h"
 #include "game/door_crowd.h"
