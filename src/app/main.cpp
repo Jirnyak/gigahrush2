@@ -1157,18 +1157,6 @@ int main(int argc, char** argv) {
         project_god_onto_body(); // Б4: тело могло смениться с прошлого кадра
         bool propPassNeedsRebuild = false;
 
-        const auto antourage_carve_step_here =
-            [&](const std::vector<std::uint32_t>& dirty,
-                std::uint32_t seed) -> bool {
-            const game::AntourageBake* ab =
-                streamer.antourage_at_layer(registry, activeLayer);
-            if (ab == nullptr || dirty.empty()) return false;
-            return game::antourage_carve_step(stack.layer(activeLayer), *ab,
-                                              dirty.data(), dirty.size(),
-                                              particleBursts, seed,
-                                              &antourageFalling) > 0;
-        };
-
         const auto geometry_changed =
             [&](game::GeomWriter who, LayerId layer,
                 const std::vector<std::uint32_t>& cells, std::uint32_t seed,
@@ -1226,9 +1214,10 @@ int main(int argc, char** argv) {
                                        simTick);
             lap(&CarveTiming::patchMs);
             if (live && (debt & game::kDebtAnchors) != 0 &&
-                game::anchor_validate_step(reg, w, layer, bus, cells,
-                                           &particleBursts, seed,
-                                           &excretedCells) > 0)
+                game::anchor_validate_step(
+                    reg, w, layer, bus, cells, &particleBursts, seed,
+                    &excretedCells, streamer.antourage_at_layer(registry, layer),
+                    &antourageFalling) > 0)
                 propPassNeedsRebuild = true;
             // Спящие тела над ушедшей опорой просыпаются: труп на плите
             // падает вместе с ней, а не висит до первого толчка.
@@ -1236,10 +1225,6 @@ int main(int argc, char** argv) {
                 woken = rigid_wake_dirty_cells(reg, layer, cells.data(),
                                                cells.size());
             lap(&CarveTiming::anchorMs);
-            if (live && (debt & game::kDebtAntourage) != 0 &&
-                antourage_carve_step_here(cells, seed))
-                propPassNeedsRebuild = true;
-            lap(&CarveTiming::antrMs);
             return woken;
         };
 

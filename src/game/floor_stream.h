@@ -121,13 +121,7 @@ public:
         return reg.layer_at(number) != kInvalidLayer;
     }
 
-    // The resident floor's antourage bake (wire chains etc.), or null when the
-    // floor is cold. Render-side consumers only.
-    const AntourageBake* antourage_at(const FloorRegistry& reg, int number) const;
-    // Same, keyed by the RESIDENT layer — what a render feeder that only knows
-    // its LayerId asks.
-    const AntourageBake* antourage_at_layer(const FloorRegistry& reg,
-                                            LayerId layer) const;
+    AntourageBake* antourage_at_layer(const FloorRegistry& reg, LayerId layer) const;
 
     const StreamerDiagnostics& diagnostics() const { return diag_; }
     std::size_t free_slot_count() const { return freeSlots_.size(); }

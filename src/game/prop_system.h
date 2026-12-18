@@ -55,6 +55,8 @@ struct PropMesh {
 
 struct FloorRooms;
 struct Room;
+struct AntourageBake;
+struct DetachedPiece;
 
 struct PendingDetachedProp {
     Entity entity;
@@ -230,7 +232,9 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                                    const std::vector<std::uint32_t>& dirtyCells,
                                    ParticleBurstQueue* bursts = nullptr,
                                    std::uint32_t seed = 0,
-                                   std::vector<std::uint32_t>* matterDirty = nullptr);
+                                   std::vector<std::uint32_t>* matterDirty = nullptr,
+                                   AntourageBake* antourage = nullptr,
+                                   std::vector<DetachedPiece>* fell = nullptr);
 
 } // namespace giga::game
 

@@ -261,6 +261,7 @@ std::unique_ptr<AntourageBake> FloorStreamer::build_world_half(
     auto ab = std::make_unique<AntourageBake>();
     bake_antourage(w, number, seed, *ab);
     floor_antourage_extra(w, number, floor_spec(kind), seed, *ab);
+    antourage_index_anchors(w, *ab);
     return ab;
 }
 
@@ -450,15 +451,8 @@ void FloorStreamer::add_body(const FloorRegistry& reg, int number, Entity e) {
     if (m != kInvalidModule && e != entt::null) modules_[m].bodies.push_back(e);
 }
 
-const AntourageBake* FloorStreamer::antourage_at(const FloorRegistry& reg,
-                                                 int number) const {
-    ModuleId m = reg.module_at(number);
-    if (m == kInvalidModule) return nullptr;
-    return antourage_[m].get();
-}
-
-const AntourageBake* FloorStreamer::antourage_at_layer(const FloorRegistry& reg,
-                                                       LayerId layer) const {
+AntourageBake* FloorStreamer::antourage_at_layer(const FloorRegistry& reg,
+                                                 LayerId layer) const {
     const ModuleId m = reg.module_on_layer(layer);
     if (m == kInvalidModule) return nullptr;
     return antourage_[m].get();

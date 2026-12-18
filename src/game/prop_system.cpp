@@ -1,4 +1,5 @@
 #include "game/prop_system.h"
+#include "game/antourage/antourage.h"
 #include "ecs/components.h"
 #include "game/room.h"
 #include "game/verb_table.h"
@@ -360,7 +361,9 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                                    LayerId layer, EventBus& bus,
                                    const std::vector<std::uint32_t>& dirtyCells,
                                    ParticleBurstQueue* bursts, std::uint32_t seed,
-                                   std::vector<std::uint32_t>* matterDirty)
+                                   std::vector<std::uint32_t>* matterDirty,
+                                   AntourageBake* antourage,
+                                   std::vector<DetachedPiece>* fell)
 {
     if (dirtyCells.empty()) return 0;
 
@@ -376,6 +379,7 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
     AnchorBins& ab = anchor_bins(reg);
     if (ab.dirty) rebuild_anchor_bins(reg, ab);
     auto view = reg.view<Transform, SubVoxelAnchor, PropFallMode>();
+    std::uint32_t letGo = 0;
     for (const std::uint32_t key : dirtyKeys) {
         if (key >= kMacroCells) continue;
         const int cx = static_cast<int>(key & 127u);
@@ -387,10 +391,7 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                 // страховка членством во view.
                 if (!view.contains(entity)) return;
                 const auto& anchor = view.get<SubVoxelAnchor>(entity);
-                const AnchorUV uv = anchor_face_uv(anchor.face, anchor.subX,
-                                                   anchor.subY, anchor.subZ);
-                if (anchor_alive(world, cx, cy, cz, anchor.face, uv.u, uv.v))
-                    return;
+                if (anchor_alive(world, anchor)) return;
                 const auto& tr = view.get<Transform>(entity);
                 const int fAxis = anchor_face_axis(anchor.face);
                 const float fDir =
@@ -401,6 +402,8 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                 detached.push_back({entity, view.get<PropFallMode>(entity),
                                     tr.pos, n});
             });
+        if (antourage != nullptr)
+            letGo += antourage_anchor_step(world, *antourage, key, bursts, seed, fell);
     }
 
     for (std::size_t i = 0; i < detached.size(); ++i) {
@@ -445,7 +448,7 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
     }
     for (Entity le : severedLinks) reg.destroy(le);
 
-    return static_cast<std::uint32_t>(detached.size());
+    return static_cast<std::uint32_t>(detached.size()) + letGo;
 }
 
 namespace {
