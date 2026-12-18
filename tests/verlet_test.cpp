@@ -400,7 +400,7 @@ void test_shards(gpu::VulkanDevice& dev, gpu::VerletPass& pass) {
     for (int i = 0; i < 2; ++i) {
         CHECK(pr[i].cur.z >= 9.99f);
         CHECK(pr[i].cur.z <= 10.6f);
-        CHECK(pr[i].prev.w <= 0.0f);
+        CHECK(pr[i].prev.w > 0.0f); // ещё жива (3 − 2 с)
     }
     // Констрейнт держит длину пары (±15% — солвер после посадки).
     const float dx = pr[1].cur.x - pr[0].cur.x;
