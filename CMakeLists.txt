@@ -43,6 +43,7 @@ endif()
 
 option(GIGA_ASAN "Build with Address + UB sanitizers" OFF)
 option(GIGA_BUILD_TESTS "Build the engine unit tests" ON)
+option(GIGA_CORE_ONLY "Только ядро: giga_core, giga_game, их тесты и гейты — без оболочки, шейдеров, Vulkan, SDL, ImGui и KTX" OFF)
 
 if(NOT MSVC)
     add_compile_options($<$<CONFIG:Release>:-O3> $<$<CONFIG:RelWithDebInfo>:-O2>)
@@ -163,6 +164,7 @@ if(TARGET EnTT)
     endif()
 endif()
 
+if(NOT GIGA_CORE_ONLY)
 FetchContent_Declare(imgui
     GIT_REPOSITORY https://github.com/ocornut/imgui.git
     GIT_TAG v1.91.5 GIT_SHALLOW TRUE)
@@ -230,10 +232,12 @@ endif()
 
 # Threads is a CORE dependency: the nav bake job system (src/core/jobs.h) fans
 # its 64 per-node BFS across std::thread. Found here so giga_core can link it.
+endif()
 find_package(Threads REQUIRED)
 
 # SDL3: prefer a system install (Homebrew), otherwise build it from source.
 # Windows has no system SDL3, so FetchContent is the normal path there.
+if(NOT GIGA_CORE_ONLY)
 find_package(SDL3 QUIET CONFIG)
 if(NOT SDL3_FOUND)
     message(STATUS "SDL3 not found on the system — fetching from source.")
@@ -286,6 +290,7 @@ set(IMGUI_SOURCES
 # дерево уже платило (enable_testing() стоял внутри if(GIGA_BUILD_TESTS), и
 # ctest печатал зелёные 8/8 на бинарниках прошлой сборки). Пропавший тест не
 # виден в отчёте; красный — виден.
+endif()
 find_package(Python3 COMPONENTS Interpreter)
 
 # ---- Лестница компилятором (CANON S33) -------------------------------------
@@ -364,6 +369,7 @@ set_property(SOURCE ${GIGA_FLOOR_SEAM_SOURCES} APPEND PROPERTY COMPILE_DEFINITIO
 # enforced. Rule 9 of tools/check_source_rules.cmake bans the literals from
 # shaders/, so this block is the ONLY source. Parsing failures are FATAL on
 # purpose: a silent default here would be a fifth copy of the number.
+if(NOT GIGA_CORE_ONLY)
 file(READ ${CMAKE_SOURCE_DIR}/src/world/types.h _giga_types_h)
 if(NOT _giga_types_h MATCHES "kMacroDim = ([0-9]+)")
     message(FATAL_ERROR "cannot parse kMacroDim out of src/world/types.h — the "
@@ -648,6 +654,7 @@ endif()
 
 # ---- Packaging, install layout, WIN32 subsystem, CPack & B6 CPUID guard ----
 include(cmake/GigaPackaging.cmake)
+endif()
 
 # ---- Tests ----------------------------------------------------------------
 # enable_testing() СТОИТ СНАРУЖИ `if(GIGA_BUILD_TESTS)` — и это не стиль, а
@@ -665,6 +672,7 @@ enable_testing()
 
 if(GIGA_BUILD_TESTS)
     # Пин — число исполненных CHECK, а не код возврата: иначе молча выпавшая проверка не видна.
+    if(NOT GIGA_CORE_ONLY)
     add_executable(world_test tests/world_test.cpp src/render/prop_pass.cpp src/render/prop_mesh.cpp src/render/mesh_pack_data.cpp src/render/vk_buffer.cpp src/render/mem_tally.cpp src/render/vk_common.cpp)
     target_link_libraries(world_test PRIVATE giga_core Vulkan::Vulkan)
 
@@ -719,6 +727,7 @@ if(GIGA_BUILD_TESTS)
         PASS_REGULAR_EXPRESSION "16310/16310 checks passed"
     )
     # Пин запекается при конфигурации: после его правки — cmake -S . -B build, иначе ctest судит старым.
+    endif()
     add_executable(game_test tests/game_test.cpp
         src/app/bloknet_proc.cpp src/app/bloknet_grammar_table.cpp)
     target_link_libraries(game_test PRIVATE giga_game)
@@ -905,7 +914,7 @@ if(GIGA_BUILD_TESTS)
     # то, что прибор не ослеп (файлов трёхзначно, модулей двузначно и больше).
     # Доска ядра (правило board): линкер мерится по объектным файлам этой сборки через nm;
     # у MSVC объектов .o и nm нет — там судятся только писатели, и пин это допускает.
-    if(MSVC)
+    if(MSVC OR GIGA_CORE_ONLY)
         set(_giga_board_build "")
         set(_giga_board_pin "board=off writers=[0-9]+/[0-9]+")
     else()
@@ -986,8 +995,11 @@ if(GIGA_BUILD_TESTS)
     target_link_libraries(macro_bench PRIVATE giga_game)
     giga_target_flags(macro_bench OFF)
 
-    foreach(_giga_above world_test medium_test verlet_test game_test xray_map
-            sim_bench rigid_bench perceive_bench macro_bench)
+    set(_giga_above_all game_test xray_map sim_bench rigid_bench perceive_bench macro_bench)
+    if(NOT GIGA_CORE_ONLY)
+        list(APPEND _giga_above_all world_test medium_test verlet_test)
+    endif()
+    foreach(_giga_above IN LISTS _giga_above_all)
         target_link_libraries(${_giga_above} PRIVATE giga_src)
     endforeach()
 endif()
