@@ -8,9 +8,9 @@
 
 namespace giga::game {
 
-inline constexpr std::uint8_t kSoundCount = 72u;
+inline constexpr std::uint8_t kSoundCount = 82u;
 inline constexpr std::uint8_t kSoundPartialMax = 8u;
-inline constexpr std::uint8_t kSoundTakeMax = 12u;
+inline constexpr std::uint8_t kSoundTakeMax = 16u;
 
 enum class SoundRow : std::uint8_t {
     Shot,
@@ -85,6 +85,16 @@ enum class SoundRow : std::uint8_t {
     ShotPlasma,
     ShotGauss,
     ShotEnergyHeavy,
+    MagOutAk,
+    MagInAk,
+    BoltAk,
+    MechAk,
+    MagOutPm,
+    MagInPm,
+    BoltPm,
+    MechPm,
+    Pouch,
+    StepCloth,
     Count
 };
 
@@ -185,7 +195,7 @@ inline constexpr SoundDef kSoundDefs[kSoundCount] = {
     // siren: Печать Шва: инфразвуковой биологический и тектонический рёв 40–180 Гц, 132 дБ на 1 м, давит на грудь даже за двойной гермой
     {"siren_seal", 132.0f, 5500u, 7u, 3u, {"siren/siren_seal_01.wav", "siren/siren_seal_02.wav", "siren/siren_seal_03.wav"}, 62.0f, 0.68f, 0.22f, 1400.0f, 3050u, 0.03f, 1.2f, 0.0f, 3u, {{1.0f, 0.65f, 2000.0f}, {1.5f, 0.32f, 1500.0f}, {2.4f, 0.18f, 1100.0f}}},
     // melee: сухой металлический щелчок пустого бойка по патроннику: 58 дБА на 1 м (~25 м в тишине архива), чёткий ВЧ-транзиент 2–8 кГц
-    {"dry_fire", 58.0f, 500u, 2u, 3u, {"weapons/dry_fire_01.wav", "weapons/dry_fire_02.wav", "weapons/dry_fire_03.wav"}, 2400.0f, 0.95f, 0.04f, 8.0f, 45u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.18f, 6.0f}, {2.1f, 0.12f, 4.0f}}},
+    {"dry_fire", 58.0f, 500u, 2u, 1u, {"weapons/dry_fire_01.wav"}, 2400.0f, 0.95f, 0.04f, 8.0f, 45u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.18f, 6.0f}, {2.1f, 0.12f, 4.0f}}},
     // melee: взрыв армированного стекла (витрины, карантинные боксы и баки): 98 дБА на 1 м (разбитая витрина 95–102 дБ), яркий рассыпной звон 1.5–10 кГц
     {"glass_shatter", 98.0f, 2200u, 2u, 4u, {"sfx/glass_shatter_01.wav", "sfx/glass_shatter_02.wav", "sfx/glass_shatter_03.wav", "sfx/glass_shatter_04.wav"}, 1850.0f, 0.94f, 0.26f, 180.0f, 950u, 0.05f, 1.8f, 0.0f, 4u, {{1.0f, 0.24f, 90.0f}, {1.73f, 0.22f, 70.0f}, {2.9f, 0.18f, 55.0f}, {4.3f, 0.12f, 40.0f}}},
     // melee: глухой удар пули или удара по кевлару и стальной бронепластине: 92 дБА на 1 м, плотный НЧ-толчок и задемпфированный звон пластины
@@ -258,6 +268,26 @@ inline constexpr SoundDef kSoundDefs[kSoundCount] = {
     {"shot_gauss", 144.0f, 3400u, 1u, 0u, {}, 2100.0f, 0.45f, 0.34f, 42.0f, 290u, 0.03f, 1.0f, 0.0f, 4u, {{0.08f, 0.46f, 110.0f}, {1.0f, 0.38f, 45.0f}, {2.4f, 0.26f, 25.0f}, {5.2f, 0.18f, 14.0f}}},
     // weapon_fire: импульс тяжёлых опытных установок (синтез): низкий басовый провал и плазменный сброс, 146 дБ на 1 м
     {"shot_energy_heavy", 146.0f, 3600u, 1u, 0u, {}, 680.0f, 0.32f, 0.28f, 95.0f, 360u, 0.03f, 1.2f, 0.0f, 4u, {{0.25f, 0.48f, 180.0f}, {1.0f, 0.36f, 110.0f}, {2.1f, 0.24f, 65.0f}, {4.4f, 0.16f, 30.0f}}},
+    // melee: отстёгивание стального рожка АК-47
+    {"mag_out_ak", 66.0f, 600u, 2u, 1u, {"weapons/mag_out_ak_01.wav"}, 1100.0f, 1.0f, 0.036f, 6.0f, 50u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.07f, 9.0f}, {2.76f, 0.06f, 5.0f}}},
+    // melee: подбивка и щелчок рожка АК-47
+    {"mag_in_ak", 67.0f, 600u, 2u, 1u, {"weapons/mag_in_ak_01.wav"}, 420.0f, 1.0f, 0.05f, 5.0f, 70u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.09f, 18.0f}, {2.3f, 0.07f, 9.0f}}},
+    // melee: двухтактное передёргивание затворной рамы АК-47
+    {"bolt_ak", 76.0f, 1300u, 2u, 1u, {"weapons/bolt_ak_01.wav"}, 650.0f, 0.92f, 0.06f, 12.0f, 110u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.08f, 28.0f}, {1.9f, 0.07f, 14.0f}}},
+    // melee: механический лязг затворной рамы АК-47 при выстреле
+    {"mech_ak", 82.0f, 250u, 2u, 1u, {"weapons/mech_ak_01.wav"}, 950.0f, 1.0f, 0.04f, 8.0f, 60u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.12f, 20.0f}, {2.5f, 0.08f, 10.0f}}},
+    // melee: сброс и выход магазина ПМ
+    {"mag_out_pm", 62.0f, 500u, 2u, 1u, {"weapons/mag_out_pm_01.wav"}, 1250.0f, 1.0f, 0.03f, 6.0f, 45u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.06f, 8.0f}, {2.6f, 0.05f, 5.0f}}},
+    // melee: вставка магазина ПМ в рукоять
+    {"mag_in_pm", 63.0f, 600u, 2u, 1u, {"weapons/mag_in_pm_01.wav"}, 520.0f, 1.0f, 0.04f, 5.0f, 65u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.08f, 15.0f}, {2.4f, 0.06f, 8.0f}}},
+    // melee: откат и досыл затвора ПМ
+    {"bolt_pm", 73.0f, 850u, 2u, 1u, {"weapons/bolt_pm_01.wav"}, 780.0f, 0.95f, 0.05f, 10.0f, 95u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.07f, 22.0f}, {2.1f, 0.06f, 11.0f}}},
+    // melee: механический ход кожуха-затвора ПМ при выстреле
+    {"mech_pm", 78.0f, 250u, 2u, 1u, {"weapons/mech_pm_01.wav"}, 1100.0f, 1.0f, 0.035f, 8.0f, 55u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.1f, 15.0f}, {2.4f, 0.07f, 8.0f}}},
+    // body: шорох подсумка и перехват магазина при перезарядке (5 дублей)
+    {"pouch", 74.0f, 1300u, 6u, 5u, {"weapons/pouch_01.wav", "weapons/pouch_02.wav", "weapons/pouch_03.wav", "weapons/pouch_04.wav", "weapons/pouch_05.wav"}, 380.0f, 1.0f, 0.12f, 180.0f, 500u, 0.05f, 1.5f, 0.0f, 1u, {{1.0f, 0.06f, 40.0f}}},
+    // body: шорох одежды и снаряжения при ходьбе поверх шага (16 дублей)
+    {"step_cloth", 58.0f, 600u, 6u, 16u, {"body/cloth_01.wav", "body/cloth_02.wav", "body/cloth_03.wav", "body/cloth_04.wav", "body/cloth_05.wav", "body/cloth_06.wav", "body/cloth_07.wav", "body/cloth_08.wav", "body/cloth_09.wav", "body/cloth_10.wav", "body/cloth_11.wav", "body/cloth_12.wav", "body/cloth_13.wav", "body/cloth_14.wav", "body/cloth_15.wav", "body/cloth_16.wav"}, 320.0f, 1.0f, 0.1f, 140.0f, 400u, 0.06f, 2.0f, 0.0f, 1u, {{1.0f, 0.05f, 35.0f}}},
 };
 
 inline const SoundDef& sound_def(SoundRow r) {

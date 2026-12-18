@@ -12,7 +12,7 @@
 
 namespace giga::game {
 
-inline constexpr std::size_t kSoundCueCount = 57u;
+inline constexpr std::size_t kSoundCueCount = 86u;
 
 enum class CueFrom : std::uint8_t { Start, End };
 
@@ -26,7 +26,7 @@ struct SoundCue {
 inline constexpr std::size_t kSoundCueActions = 18u;
 static_assert(kSoundCueActions <= kActionCount, "sound_cue_table.h is stale against actions.csv");
 
-inline constexpr std::array<std::uint16_t, kSoundCueActions + 1> kSoundCueBegin = {0u, 42u, 54u, 54u, 54u, 54u, 54u, 54u, 55u, 56u, 56u, 56u, 56u, 56u, 56u, 56u, 56u, 56u, 57u};
+inline constexpr std::array<std::uint16_t, kSoundCueActions + 1> kSoundCueBegin = {0u, 49u, 83u, 83u, 83u, 83u, 83u, 83u, 84u, 85u, 85u, 85u, 85u, 85u, 85u, 85u, 85u, 85u, 86u};
 
 inline constexpr std::array<SoundCue, kSoundCueCount> kSoundCues = {{
     // shoot *: выстрел в первый тик спуска: ствол без своих строк звучит как ПМ
@@ -64,9 +64,9 @@ inline constexpr std::array<SoundCue, kSoundCueCount> kSoundCues = {{
     // shoot conscripts_doublebarrel: двустволка: залп 137 дБ из двух зарядов 12/70
     {100u, 0u, SoundRow::ShotDoublebarrel, CueFrom::Start},
     // shoot nosin_rifle: болтовая винтовка: стебель затвора назад после выстрела
-    {253u, 450u, SoundRow::Bolt, CueFrom::Start},
+    {253u, 450u, SoundRow::BoltAk, CueFrom::Start},
     // shoot nosin_rifle: болтовая винтовка: затвор вперёд, патрон дослан
-    {253u, 700u, SoundRow::Bolt, CueFrom::Start},
+    {253u, 700u, SoundRow::BoltAk, CueFrom::Start},
     // shoot chizh3_shotgun: передёргивание помпового цевья ЧИЖ-3 после выстрела
     {87u, 220u, SoundRow::PumpRack, CueFrom::Start},
     // shoot chizh3_shotgun: звон гильзы 12/70 о пол после отвода цевья
@@ -113,20 +113,40 @@ inline constexpr std::array<SoundCue, kSoundCueCount> kSoundCues = {{
     {436u, 0u, SoundRow::ShotSmg, CueFrom::Start},
     // shoot nagant: тугой выстрел нагана
     {243u, 0u, SoundRow::ShotSmg, CueFrom::Start},
+    // shoot ak47: механический откат рамы АК-47 сразу за выстрелом
+    {4u, 48u, SoundRow::MechAk, CueFrom::Start},
+    // shoot makarov: звонкий ход кожуха-затвора ПМ сразу за выстрелом
+    {226u, 36u, SoundRow::MechPm, CueFrom::Start},
+    // shoot tt_pistol: ход кожуха-затвора ТТ сразу за выстрелом
+    {412u, 36u, SoundRow::MechPm, CueFrom::Start},
+    // shoot ppsh: механика затвора ППШ
+    {280u, 32u, SoundRow::MechPm, CueFrom::Start},
+    // shoot eralashnikov_auto: механика рамы автомата Ералашникова
+    {130u, 48u, SoundRow::MechAk, CueFrom::Start},
+    // shoot rpl23_lmg: механика РПЛ-23
+    {337u, 48u, SoundRow::MechAk, CueFrom::Start},
+    // shoot machinegun: механика ленты/затвора ПКМ
+    {223u, 48u, SoundRow::MechAk, CueFrom::Start},
     // reload *: любой ствол без своих строк: магазин вынут
-    {0u, 150u, SoundRow::MagOut, CueFrom::Start},
+    {0u, 100u, SoundRow::MagOutAk, CueFrom::Start},
+    // reload *: доставание свежего магазина из подсумка
+    {0u, 240u, SoundRow::Pouch, CueFrom::Start},
     // reload *: магазин вставлен до контакта, который его набивает
-    {0u, 300u, SoundRow::MagIn, CueFrom::End},
+    {0u, 320u, SoundRow::MagInAk, CueFrom::End},
     // reload *: затвор дослан в тик контакта окна
-    {0u, 0u, SoundRow::Bolt, CueFrom::End},
+    {0u, 0u, SoundRow::BoltAk, CueFrom::End},
     // reload nosin_rifle: болтовая винтовка: затвор открыт под обойму
-    {253u, 100u, SoundRow::Bolt, CueFrom::Start},
+    {253u, 100u, SoundRow::BoltAk, CueFrom::Start},
+    // reload nosin_rifle: болтовая винтовка: доставание обоймы из подсумка
+    {253u, 240u, SoundRow::Pouch, CueFrom::Start},
     // reload nosin_rifle: болтовая винтовка: патроны вдавлены из обоймы
-    {253u, 350u, SoundRow::MagIn, CueFrom::End},
+    {253u, 350u, SoundRow::MagInAk, CueFrom::End},
     // reload nosin_rifle: болтовая винтовка: затвор закрыт в тик контакта окна
-    {253u, 0u, SoundRow::Bolt, CueFrom::End},
+    {253u, 0u, SoundRow::BoltAk, CueFrom::End},
+    // reload chizh3_shotgun: доставание патронов 12 кал из подсумка
+    {87u, 180u, SoundRow::Pouch, CueFrom::Start},
     // reload chizh3_shotgun: досылание патронов в трубчатый магазин помпы
-    {87u, 350u, SoundRow::MagIn, CueFrom::Start},
+    {87u, 360u, SoundRow::MagInPm, CueFrom::Start},
     // reload chizh3_shotgun: передёргивание цевья по завершении перезарядки помпы
     {87u, 0u, SoundRow::PumpRack, CueFrom::End},
     // reload plasma: плазмаган: сброс и подзарядка конденсаторного блока
@@ -137,6 +157,44 @@ inline constexpr std::array<SoundCue, kSoundCueCount> kSoundCues = {{
     {160u, 200u, SoundRow::ElectricArc, CueFrom::Start},
     // reload gauss: рельсотрон: фиксация кассеты энергоячеек
     {160u, 0u, SoundRow::Bolt, CueFrom::End},
+    // reload ak47: отстёгивание стального рожка АК-47
+    {4u, 100u, SoundRow::MagOutAk, CueFrom::Start},
+    // reload ak47: доставание свежего рожка АК из подсумка
+    {4u, 240u, SoundRow::Pouch, CueFrom::Start},
+    // reload ak47: подбивка и щелчок рожка АК-47
+    {4u, 680u, SoundRow::MagInAk, CueFrom::Start},
+    // reload ak47: двухтактный затвор АК-47 до контакта досылания
+    {4u, 420u, SoundRow::BoltAk, CueFrom::End},
+    // reload makarov: сброс и выход магазина ПМ
+    {226u, 90u, SoundRow::MagOutPm, CueFrom::Start},
+    // reload makarov: доставание магазина ПМ из подсумка/кобуры
+    {226u, 200u, SoundRow::Pouch, CueFrom::Start},
+    // reload makarov: вставка и дожим магазина ПМ
+    {226u, 470u, SoundRow::MagInPm, CueFrom::Start},
+    // reload makarov: передёргивание затвора ПМ до контакта досылания
+    {226u, 280u, SoundRow::BoltPm, CueFrom::End},
+    // reload tt_pistol: сброс магазина ТТ
+    {412u, 90u, SoundRow::MagOutPm, CueFrom::Start},
+    // reload tt_pistol: доставание магазина ТТ из кобуры/подсумка
+    {412u, 220u, SoundRow::Pouch, CueFrom::Start},
+    // reload tt_pistol: вставка магазина ТТ
+    {412u, 560u, SoundRow::MagInPm, CueFrom::Start},
+    // reload tt_pistol: досыл затвора ТТ
+    {412u, 260u, SoundRow::BoltPm, CueFrom::End},
+    // reload ppsh: отсоединение бубна/рожка ППШ
+    {280u, 120u, SoundRow::MagOutPm, CueFrom::Start},
+    // reload ppsh: доставание магазина ППШ из подсумка
+    {280u, 320u, SoundRow::Pouch, CueFrom::Start},
+    // reload ppsh: подбивка магазина ППШ
+    {280u, 750u, SoundRow::MagInPm, CueFrom::Start},
+    // reload ppsh: взвод затвора ППШ
+    {280u, 280u, SoundRow::BoltPm, CueFrom::End},
+    // reload conscripts_doublebarrel: доставание патронов 12 кал для двустволки
+    {100u, 200u, SoundRow::Pouch, CueFrom::Start},
+    // reload conscripts_doublebarrel: вкладка патронов в патронник двустволки
+    {100u, 560u, SoundRow::MagInPm, CueFrom::Start},
+    // reload conscripts_doublebarrel: закрытие стволов двустволки
+    {100u, 0u, SoundRow::PumpRack, CueFrom::End},
     // meal *: жевание еды при начале трапезы (любой паёк или место)
     {0u, 0u, SoundRow::Eat, CueFrom::Start},
     // sip *: глотки воды при начале питья (фляга или раковина)

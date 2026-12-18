@@ -1,7 +1,8 @@
 action,item,sound,from,at_ms,note
-reload,,mag_out,start,150,любой ствол без своих строк: магазин вынут
-reload,,mag_in,end,300,"магазин вставлен до контакта, который его набивает"
-reload,,bolt,end,0,затвор дослан в тик контакта окна
+reload,,mag_out_ak,start,100,любой ствол без своих строк: магазин вынут
+reload,,pouch,start,240,доставание свежего магазина из подсумка
+reload,,mag_in_ak,end,320,"магазин вставлен до контакта, который его набивает"
+reload,,bolt_ak,end,0,затвор дослан в тик контакта окна
 shoot,,shot,start,0,выстрел в первый тик спуска: ствол без своих строк звучит как ПМ
 shoot,ak47,shot_762x39,start,0,автоматный патрон 7.62×39
 shoot,eralashnikov_auto,shot_762x39,start,0,автоматный патрон 7.62×39
@@ -19,17 +20,19 @@ shoot,rb91_auto_shotgun,shot_shell,start,0,дробь 12/70
 shoot,granit4u_belt_shotgun,shot_shell,start,0,дробь 12/70
 shoot,pushkin_shotgun,shot_shell,start,0,дробь 12/70
 shoot,conscripts_doublebarrel,shot_doublebarrel,start,0,двустволка: залп 137 дБ из двух зарядов 12/70
-shoot,nosin_rifle,bolt,start,450,болтовая винтовка: стебель затвора назад после выстрела
-shoot,nosin_rifle,bolt,start,700,"болтовая винтовка: затвор вперёд, патрон дослан"
-reload,nosin_rifle,bolt,start,100,болтовая винтовка: затвор открыт под обойму
-reload,nosin_rifle,mag_in,end,350,болтовая винтовка: патроны вдавлены из обоймы
-reload,nosin_rifle,bolt,end,0,болтовая винтовка: затвор закрыт в тик контакта окна
+shoot,nosin_rifle,bolt_ak,start,450,болтовая винтовка: стебель затвора назад после выстрела
+shoot,nosin_rifle,bolt_ak,start,700,"болтовая винтовка: затвор вперёд, патрон дослан"
+reload,nosin_rifle,bolt_ak,start,100,болтовая винтовка: затвор открыт под обойму
+reload,nosin_rifle,pouch,start,240,болтовая винтовка: доставание обоймы из подсумка
+reload,nosin_rifle,mag_in_ak,end,350,болтовая винтовка: патроны вдавлены из обоймы
+reload,nosin_rifle,bolt_ak,end,0,болтовая винтовка: затвор закрыт в тик контакта окна
 meal,,eat,start,0,жевание еды при начале трапезы (любой паёк или место)
 sip,,drink,start,0,глотки воды при начале питья (фляга или раковина)
 heal,,med_bandage,start,0,перевязка и наложение бинта при начале лечения
 shoot,chizh3_shotgun,pump_rack,start,220,передёргивание помпового цевья ЧИЖ-3 после выстрела
 shoot,chizh3_shotgun,casing,start,340,звон гильзы 12/70 о пол после отвода цевья
-reload,chizh3_shotgun,mag_in,start,350,досылание патронов в трубчатый магазин помпы
+reload,chizh3_shotgun,pouch,start,180,доставание патронов 12 кал из подсумка
+reload,chizh3_shotgun,mag_in_pm,start,360,досылание патронов в трубчатый магазин помпы
 reload,chizh3_shotgun,pump_rack,end,0,передёргивание цевья по завершении перезарядки помпы
 shoot,ak47,casing,end,0,звон стреляной гильзы 7.62×39 о пол
 shoot,eralashnikov_auto,casing,end,0,звон стреляной гильзы 7.62×39 о пол
@@ -56,3 +59,29 @@ reload,plasma,electric_arc,start,180,плазмаган: сброс и подз�
 reload,plasma,mag_in,end,0,плазмаган: защёлка энергоячейки
 reload,gauss,electric_arc,start,200,рельсотрон: высоковольтный заряд шины
 reload,gauss,bolt,end,0,рельсотрон: фиксация кассеты энергоячеек
+shoot,ak47,mech_ak,start,48,механический откат рамы АК-47 сразу за выстрелом
+reload,ak47,mag_out_ak,start,100,отстёгивание стального рожка АК-47
+reload,ak47,pouch,start,240,доставание свежего рожка АК из подсумка
+reload,ak47,mag_in_ak,start,680,подбивка и щелчок рожка АК-47
+reload,ak47,bolt_ak,end,420,двухтактный затвор АК-47 до контакта досылания
+shoot,makarov,mech_pm,start,36,звонкий ход кожуха-затвора ПМ сразу за выстрелом
+reload,makarov,mag_out_pm,start,90,сброс и выход магазина ПМ
+reload,makarov,pouch,start,200,доставание магазина ПМ из подсумка/кобуры
+reload,makarov,mag_in_pm,start,470,вставка и дожим магазина ПМ
+reload,makarov,bolt_pm,end,280,передёргивание затвора ПМ до контакта досылания
+shoot,tt_pistol,mech_pm,start,36,ход кожуха-затвора ТТ сразу за выстрелом
+reload,tt_pistol,mag_out_pm,start,90,сброс магазина ТТ
+reload,tt_pistol,pouch,start,220,доставание магазина ТТ из кобуры/подсумка
+reload,tt_pistol,mag_in_pm,start,560,вставка магазина ТТ
+reload,tt_pistol,bolt_pm,end,260,досыл затвора ТТ
+shoot,ppsh,mech_pm,start,32,механика затвора ППШ
+reload,ppsh,mag_out_pm,start,120,отсоединение бубна/рожка ППШ
+reload,ppsh,pouch,start,320,доставание магазина ППШ из подсумка
+reload,ppsh,mag_in_pm,start,750,подбивка магазина ППШ
+reload,ppsh,bolt_pm,end,280,взвод затвора ППШ
+shoot,eralashnikov_auto,mech_ak,start,48,механика рамы автомата Ералашникова
+shoot,rpl23_lmg,mech_ak,start,48,механика РПЛ-23
+shoot,machinegun,mech_ak,start,48,механика ленты/затвора ПКМ
+reload,conscripts_doublebarrel,pouch,start,200,доставание патронов 12 кал для двустволки
+reload,conscripts_doublebarrel,mag_in_pm,start,560,вкладка патронов в патронник двустволки
+reload,conscripts_doublebarrel,pump_rack,end,0,закрытие стволов двустволки
