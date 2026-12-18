@@ -18,7 +18,6 @@ struct FloorSpec;
 struct ItemInstances;
 struct NetworkTopology;
 class RebakeScheduler;
-struct SamosborState;
 } // namespace game
 } // namespace giga
 
@@ -27,11 +26,7 @@ namespace giga::app {
 struct FrameMark;
 class LightBridgeState;
 
-// Самосбор сжимает дальность тумана, а не красит его: туман в чёрное прячет шов тора
-inline constexpr float kSamosborFogSqueeze = 0.34f;
-
 const game::FloorCatalog& floor_catalog();
-float samosbor_fog_scale(const game::SamosborState& st);
 const game::FloorSpec* spec_for_floor(int number);
 game::FloorKind kind_for_floor(int number);
 

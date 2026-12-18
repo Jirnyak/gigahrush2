@@ -2686,7 +2686,6 @@ int main(int argc, char** argv) {
             .streamer = streamer,
             .nav = nav,
             .doors = doors,
-            .samosbor = samosbor,
             .prof = g_prof,
             .lightBridge = g_lightBridge,
             .particleBridge = particleBridge,

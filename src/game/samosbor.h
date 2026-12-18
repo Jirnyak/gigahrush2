@@ -221,7 +221,6 @@ inline constexpr std::size_t kSamosborBeatTextCap = 160;
 
 SamosborBeat samosbor_beat(const SamosborState& st);
 bool samosbor_beat_text(const SamosborState& st, char* out, std::size_t cap);
-float samosbor_beat_pulse01(const SamosborState& st);
 
 // Дверь samosbor_phase: строки триггеров форсируют удар фазы; машина
 // состояния меняется ТОЛЬКО этой дверью и тик-проекцией step_floor.

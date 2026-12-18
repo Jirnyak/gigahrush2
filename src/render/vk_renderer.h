@@ -98,7 +98,6 @@ struct VulkanRenderer {
 
     bool crtEnabled = true;
     bool stereo3d = false;
-    float samosborPulse = 0.0f;
     float chromaticAberration = crt::CrtConfigLimits::kChromaticAberrationDef;
     float crtCurvature = crt::CrtConfigLimits::kCurvatureDef;
     float scanlineIntensity = crt::CrtConfigLimits::kScanlineDef;

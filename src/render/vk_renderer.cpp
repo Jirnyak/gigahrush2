@@ -858,7 +858,7 @@ void VulkanRenderer::begin_post_pass() {
     const bool crtActive =
         crtEnabled && !stereo3d && !shotCleanMode && ((skip & kSkipCrt) == 0u);
     push.params0[0] = static_cast<float>(SDL_GetTicks()) / 1000.0f;
-    push.params0[1] = std::clamp(samosborPulse, 0.0f, 1.0f);
+    push.params0[1] = 0.0f;
     push.params0[2] = crtActive ? 1.0f : 0.0f;
     push.params0[3] = chromaticAberration * effAberAmp;
     push.params1[0] = crtActive ? crtCurvature : 0.0f;

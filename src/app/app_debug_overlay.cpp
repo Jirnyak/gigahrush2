@@ -584,7 +584,6 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
 
     {
         const auto ph = static_cast<game::SamosborPhase>(ctx.samosbor.phase);
-        const float fogScale = samosbor_fog_scale(ctx.samosbor);
         const bool danger = ph == game::SamosborPhase::Warning ||
                             ph == game::SamosborPhase::Active;
         if (danger)
@@ -600,9 +599,9 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
                         game::samosbor_phase_name(ph),
                         ctx.samosbor.phaseMs * 0.001f,
                         ph == game::SamosborPhase::Idle ? "to warning" : "left");
-        ImGui::Text("duty here %.1f%% | cycles %u | fog x%.2f | took %d hp",
+        ImGui::Text("duty here %.1f%% | cycles %u | took %d hp",
                     game::samosbor_duty01(ctx.currentFloor) * 100.0f,
-                    ctx.samosborCycles, fogScale, ctx.samosborDamage);
+                    ctx.samosborCycles, ctx.samosborDamage);
         if (ctx.elevDiagLine && ctx.elevDiagLine[0] &&
             ctx.simTick >= ctx.elevDiagAt &&
             ctx.simTick - ctx.elevDiagAt < 8u * kSimHz)

@@ -63,21 +63,6 @@ vec3 fog_biome_tint(float fogFlags) {
     return kBiomeAirTint[min(id, 6u)];
 }
 
-float samosbor_fog_flicker(float fog, float pulse, float timeSec, vec3 worldPos,
-                           bool safeNoFlicker) {
-    if (safeNoFlicker) return fog;
-    float p = clamp(pulse, 0.0, 1.0);
-    if (p <= 1e-4) return fog;
-    float amp = mix(0.10, 0.22, smoothstep(0.35, 0.90, p));
-    float wave = 0.65 * sin(timeSec * 3.1 + worldPos.x * 0.22 + worldPos.y * 0.19)
-               + 0.35 * sin(timeSec * 1.7 - worldPos.z * 0.18);
-    return clamp(fog * (1.0 + p * amp * wave), 0.0, 1.0);
-}
-
-float samosbor_fog_flicker(float fog, float pulse, float timeSec, vec3 worldPos) {
-    return samosbor_fog_flicker(fog, pulse, timeSec, worldPos, false);
-}
-
 vec3 wrap_nearest(vec3 d, float period) {
     if (period <= 0.0) return d;
     return d - period * floor(d * (1.0 / period) + 0.5);
@@ -322,15 +307,14 @@ float march_volumetric_fog_jittered(
     vec3 rayOrigin,
     vec3 rayDir,
     float maxDist,
-    float jitter,
-    float samosborPulse
+    float jitter
 ) {
     if (maxDist <= 0.0) return 1.0;
     const int kNumSteps = 12;
     const float kInvNumSteps = 1.0 / float(kNumSteps);
     const float kFogOpaqueDepth = 4.6051702; // -ln(0.01): порог пропускания < 1%
     float stepSize = maxDist * kInvNumSteps;
-    float kAbsorption = 0.035 * (1.0 + clamp(samosborPulse, 0.0, 1.0) * 3.5);
+    const float kAbsorption = 0.035;
     float scale = kFogBaseDensity * kAbsorption * stepSize;
     float rawCap = kFogOpaqueDepth / max(scale, 1e-6);
     float rawDepth = 0.0;
@@ -349,23 +333,20 @@ float march_volumetric_fog(
     vec3 rayOrigin,
     vec3 rayDir,
     float maxDist,
-    vec2 fragCoord,
-    float samosborPulse
+    vec2 fragCoord
 ) {
     return march_volumetric_fog_jittered(
-        rayOrigin, rayDir, maxDist, ign_jitter(fragCoord), samosborPulse);
+        rayOrigin, rayDir, maxDist, ign_jitter(fragCoord));
 }
 
 vec3 volumetric_inscatter(vec3 rayOrigin, vec3 rayDir, float maxDist,
-                            float jitter, float samosborPulse,
-                            float wrapPeriod, float fogFlags) {
+                            float jitter, float wrapPeriod, float fogFlags) {
     const int kScatterSteps = 5;
     const float invSteps = 1.0 / float(kScatterSteps);
     float d = min(maxDist, 48.0);
     if (d <= 0.25) return vec3(0.0);
     float dStep = d * invSteps;
     vec3 acc = vec3(0.0);
-    float densBoost = 1.0 + clamp(samosborPulse, 0.0, 1.0) * 1.35;
     for (int i = 0; i < kScatterSteps; ++i) {
         float u = (float(i) + jitter) * invSteps;
         float sampleDist = d * (u * u);
@@ -396,11 +377,11 @@ vec3 volumetric_inscatter(vec3 rayOrigin, vec3 rayDir, float maxDist,
         }
     }
     vec3 airTint = mix(vec3(1.0), fog_biome_tint(fogFlags), 0.35);
-    return min(acc * airTint * (0.13 * densBoost), vec3(0.42));
+    return min(acc * airTint * 0.13, vec3(0.42));
 }
 
 vec3 eye_transmit(vec3 lit, vec3 P, vec3 camPos, float fogEnd, vec2 fragCoord,
-                  float samosborPulse, float wrapPeriod, float fogFlags) {
+                  float wrapPeriod, float fogFlags) {
     vec3 v = P - camPos;
     float dSq = dot(v, v);
     if (dSq <= 1e-8) return lit;
@@ -408,34 +389,15 @@ vec3 eye_transmit(vec3 lit, vec3 P, vec3 camPos, float fogEnd, vec2 fragCoord,
     float d = min(dSq * invD, fogEnd);
     vec3 rd = v * invD;
     float jitter = ign_jitter(fragCoord);
-    float tr = march_volumetric_fog_jittered(camPos, rd, d, jitter, samosborPulse);
+    float tr = march_volumetric_fog_jittered(camPos, rd, d, jitter);
     vec3 insc = volumetric_inscatter(camPos, rd, d, fract(jitter + 0.61803399),
-                                     samosborPulse, wrapPeriod, fogFlags);
+                                     wrapPeriod, fogFlags);
     return lit * tr + insc;
 }
 
-vec3 eye_transmit(vec3 lit, vec3 P, vec3 camPos, float fogEnd, vec2 fragCoord,
-                  float samosborPulse) {
-    return eye_transmit(lit, P, camPos, fogEnd, fragCoord, samosborPulse,
-                        float(kLightGridDim) * kLightGridCell, 0.0);
-}
-
-vec3 eye_fog_color(float samosborPulse) {
-    float p = clamp(samosborPulse, 0.0, 1.0);
-    return mix(vec3(0.0), vec3(0.14, 0.02, 0.19), p);
-}
-
-vec3 eye_encode(vec3 lit, vec3 P, vec3 camPos, float fogStart, float fogEnd,
-                float samosborPulse, float timeSec, float fogFlags) {
+vec3 eye_encode(vec3 lit, vec3 P, vec3 camPos, float fogStart, float fogEnd) {
     float fog = distance_fog(length(P - camPos), fogStart, fogEnd);
-    fog = samosbor_fog_flicker(fog, samosborPulse, timeSec, P,
-                               fog_safe_no_flicker(fogFlags));
-    return display_encode(mix(lit, eye_fog_color(samosborPulse), fog));
-}
-
-vec3 eye_encode(vec3 lit, vec3 P, vec3 camPos, float fogStart, float fogEnd,
-                float samosborPulse, float timeSec) {
-    return eye_encode(lit, P, camPos, fogStart, fogEnd, samosborPulse, timeSec, 0.0);
+    return display_encode(lit * (1.0 - fog));
 }
 #endif // GIGA_VOLUMETRIC_GRID_BINDINGS
 

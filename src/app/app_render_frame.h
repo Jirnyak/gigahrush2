@@ -21,7 +21,6 @@ struct Doors;
 class FloorRegistry;
 class FloorStreamer;
 class RebakeScheduler;
-struct SamosborState;
 }
 namespace gpu {
 class GpuCullPass;
@@ -90,7 +89,6 @@ struct RenderFrameCtx {
     game::FloorStreamer& streamer;
     game::RebakeScheduler& nav;
     const game::Doors& doors;
-    const game::SamosborState& samosbor;
 
     AppProfState& prof;
     LightBridgeState& lightBridge;

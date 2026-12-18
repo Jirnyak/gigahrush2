@@ -30,7 +30,6 @@
 #include "game/floor_stream.h"
 #include "game/rebake.h"
 #include "game/rpg.h"
-#include "game/samosbor.h"
 #include "render/body_instances.h"
 #include "render/crt_style.h"
 #include "render/gpu_cull_pass.h"
@@ -185,25 +184,6 @@ std::uint32_t floor_biome_fog_id(int floorNum) noexcept {
     case -1: return 6u;
     default: return 0u;
     }
-}
-
-float compute_samosbor_pulse(const game::SamosborState& st) noexcept {
-    const float p = game::samosbor_phase01(st);
-    const auto phase = static_cast<game::SamosborPhase>(st.phase);
-    if (phase == game::SamosborPhase::Warning) {
-        const float beat = game::samosbor_beat_pulse01(st);
-        return std::clamp(0.35f * p * (0.70f + 0.30f * beat), 0.0f, 0.35f);
-    }
-    if (phase == game::SamosborPhase::Active) {
-        if (st.sealed) return 1.0f;
-        const float in_ = p < 0.2f ? p / 0.2f : 1.0f;
-        float base = 0.65f + 0.20f * in_;
-        if (p > 0.7f) base = std::max(base, 0.85f + 0.15f * ((p - 0.7f) / 0.3f));
-        return std::clamp(base, 0.65f, 1.0f);
-    }
-    if (phase == game::SamosborPhase::Aftermath)
-        return std::clamp(0.65f * (1.0f - p), 0.0f, 0.65f);
-    return 0.0f;
 }
 
 }
@@ -598,8 +578,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
         st.fallingWasActive = fallingActive;
     }
 
-    const float cullFogEnd =
-        kWorldExtent * kFogEndFrac * samosbor_fog_scale(ctx.samosbor);
+    const float cullFogEnd = kWorldExtent * kFogEndFrac;
     ctx.bodiesCollected = 0;
     if (!skip_pass("bodies"))
         ctx.bodiesCollected = gpu::collect_body_instances(
@@ -812,8 +791,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     }
     push.viewProj = mat4_mul(ctx.camMat.proj, frameView);
     push.camPos = vec4{ctx.camMat.eye.x, ctx.camMat.eye.y, ctx.camMat.eye.z, 0.0f};
-    const float fogScale = samosbor_fog_scale(ctx.samosbor);
-    const float samosborPulse = compute_samosbor_pulse(ctx.samosbor);
     float psi01 = 1.0f;
     if (ctx.player != entt::null && ctx.reg.valid(ctx.player)) {
         if (const auto* rs = ctx.reg.try_get<const game::RpgStats>(ctx.player)) {
@@ -832,7 +809,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     const float uiVignette = uic.crtVignetteEnabled ? 1.0f : 0.0f;
     const float uiGamma = std::clamp(1.0f + uic.gammaLift, 0.70f, 1.45f);
     const bool noFlicker = ctx.style.safeNoFlicker || uic.safeNoFlicker;
-    ctx.renderer.samosborPulse = samosborPulse;
     ctx.renderer.shotCleanMode = isShot;
     ctx.renderer.psi01 = psi01;
     ctx.renderer.impactPulse =
@@ -846,10 +822,10 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     const std::uint32_t fogFlags =
         (noFlicker ? 1u : 0u) |
         (floor_biome_fog_id(ctx.currentFloor) << 1u);
-    push.fog = vec4{kWorldExtent * kFogStartFrac * fogScale * march_fog_mul(),
-                    kWorldExtent * kFogEndFrac * fogScale * march_fog_mul(),
+    push.fog = vec4{kWorldExtent * kFogStartFrac * march_fog_mul(),
+                    kWorldExtent * kFogEndFrac * march_fog_mul(),
                     march_measure_mode(), static_cast<float>(fogFlags)};
-    push.torus = vec4{kWorldExtent, ctx.aoDirect, samosborPulse, currentTimeSec};
+    push.torus = vec4{kWorldExtent, ctx.aoDirect, 0.0f, currentTimeSec};
 
     const std::uint32_t eyeCount =
         ctx.stereoFrame ? static_cast<std::uint32_t>(gpu::kStereoEyes) : 1u;

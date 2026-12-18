@@ -27,8 +27,7 @@ void main() {
     vec3 darkOutline = vec3(0.010, 0.012, 0.014) * fog_biome_tint(pc.fog.w) * distFade;
     vec3 lit = albedo * (bounce + irr * kCylinderAvg) + sheathSpec + darkOutline;
     lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy,
-                       pc.torus.z, pc.torus.x, pc.fog.w);
-    outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,
-                               pc.torus.z, pc.torus.w, pc.fog.w),
+                       pc.torus.x, pc.fog.w);
+    outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y),
                     1.0);
 }

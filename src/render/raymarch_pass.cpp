@@ -24,7 +24,7 @@ namespace {
 // Зеркало блока MarchUbo в shaders/raymarch.frag (std140): поле здесь без поля там ломает чтение
 struct MarchUbo {
     mat4 invViewProj;
-    vec4 timeParams; // x = timeSec, y = samosborPulse
+    vec4 timeParams; // x = timeSec, z = skip mask
 };
 // mat4 64 Б + timeParams 16 Б = 80 Б.
 static_assert(sizeof(MarchUbo) == 80, "MarchUbo must match the shader block");
@@ -796,7 +796,7 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
             cachedViewProj_[f][e] = pushes[e].viewProj;
             uboValid_[f][e] = true;
         }
-        u->timeParams = vec4{pushes[e].torus.w, pushes[e].torus.z,
+        u->timeParams = vec4{pushes[e].torus.w, 0.0f,
                              static_cast<float>(skipMask), 0.0f};
 
         // Прямоугольник глаза в полурезной цели — вывод в [stereo_layout.h].
@@ -848,7 +848,7 @@ void RaymarchPass::record(VkCommandBuffer cmd, std::uint32_t frameIndex,
         cachedViewProj_[f][e] = push.viewProj;
         uboValid_[f][e] = true;
     }
-    u->timeParams = vec4{push.torus.w, push.torus.z,
+    u->timeParams = vec4{push.torus.w, 0.0f,
                          static_cast<float>(raster_skip_mask()), 0.0f};
 
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);

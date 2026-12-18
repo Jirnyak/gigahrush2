@@ -35,8 +35,7 @@ void main() {
              + envEnergy * (albedo + vec3(0.14)) * (sheen * 0.22);
     lit = max(mix(lit, vec3(0.0), isnan(lit)), vec3(0.0));
     lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy,
-                       pc.torus.z, pc.torus.x, pc.fog.w);
-    outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,
-                               pc.torus.z, pc.torus.w, pc.fog.w),
+                       pc.torus.x, pc.fog.w);
+    outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y),
                     1.0);
 }

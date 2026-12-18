@@ -25,7 +25,7 @@ layout(set = 0, binding = 3, std430) readonly buffer PoolBuf { uint uPagePool[];
 layout(set = 0, binding = 4, std430) readonly buffer ClassBuf { uint uClass[]; };    // 4 cells/uint
 layout(set = 0, binding = 5) uniform MarchUbo {
     mat4 invViewProj;
-    vec4 timeParams; // x = timeSec, y = samosborPulse, z = GIGA_SKIP mask
+    vec4 timeParams; // x = timeSec, z = GIGA_SKIP mask
 } ub;
 layout(set = 0, binding = 6, std430) readonly buffer OccBuf { uint uOcc[]; };
 layout(set = 0, binding = 7, std430) readonly buffer StainIdxBuf { uint uStainIdx[]; }; // 1/cell
@@ -782,9 +782,8 @@ void main() {
 #else
     const uint skip = skip_mask();
     if (!h.ok) {
-        float samosborPulse = ub.timeParams.y;
         float timeSec = ub.timeParams.x;
-        vec3 miss = eye_fog_color(samosborPulse);
+        vec3 miss = vec3(0.0);
         if (gMedium.depth > 0.0) {
             miss = shade_medium_and_liquid(miss, gMedium, ro, rd,
                                            gLiqHit && (skip & kSkipRmMed) == 0u,
@@ -798,11 +797,9 @@ void main() {
                                    : 1.0;
                 if ((skip & kSkipRmFog) == 0u)
                     miss = eye_transmit(miss, pOp, pc.camPos.xyz, pc.fog.y,
-                                        gl_FragCoord.xy, samosborPulse,
-                                        pc.torus.x, pc.fog.w);
+                                        gl_FragCoord.xy, pc.torus.x, pc.fog.w);
                 outColor = vec4(eye_encode(miss, pOp, pc.camPos.xyz, pc.fog.x,
-                                           pc.fog.y, samosborPulse, timeSec,
-                                           pc.fog.w),
+                                           pc.fog.y),
                                 1.0);
                 return;
             }
@@ -814,11 +811,9 @@ void main() {
                                gGlassDepth, skip);
             if ((skip & kSkipRmFog) == 0u)
                 miss = eye_transmit(miss, pGlass, pc.camPos.xyz, pc.fog.y,
-                                    gl_FragCoord.xy, samosborPulse,
-                                    pc.torus.x, pc.fog.w);
+                                    gl_FragCoord.xy, pc.torus.x, pc.fog.w);
             outColor = vec4(eye_encode(miss, pGlass, pc.camPos.xyz, pc.fog.x,
-                                       pc.fog.y, samosborPulse, timeSec,
-                                       pc.fog.w),
+                                       pc.fog.y),
                             1.0);
             gl_FragDepth = 1.0;
             return;
@@ -915,40 +910,35 @@ void main() {
         lit += vec3(0.016, 0.020, 0.026) * fog_biome_tint(pc.fog.w) * (rimW * ao);
     }
 
-    float samosborPulse = ub.timeParams.y;
     float timeSec = ub.timeParams.x;
-    bool safeNoFlicker = fog_safe_no_flicker(pc.fog.w);
 
     if (gGlassHit && (skip & kSkipRmMed) == 0u) {
         vec3 pGlass = ro + rd * gGlassT;
         if ((skip & kSkipRmFog) == 0u)
             lit = eye_transmit(lit, vWorldPos, pGlass, max(pc.fog.y - gGlassT, 0.0),
-                               gl_FragCoord.xy, samosborPulse, pc.torus.x, pc.fog.w);
+                               gl_FragCoord.xy, pc.torus.x, pc.fog.w);
         float bgFog = distance_fog(length(vWorldPos - pc.camPos.xyz), pc.fog.x, pc.fog.y);
-        bgFog = samosbor_fog_flicker(bgFog, samosborPulse, timeSec, vWorldPos, safeNoFlicker);
-        lit = mix(lit, eye_fog_color(samosborPulse), bgFog);
+        lit *= 1.0 - bgFog;
         lit = shade_medium_and_liquid(lit, gMedium, ro, rd, gLiqHit, gLiqT, gLiqN,
                                       gGasT, timeSec, skip, amb);
         lit = shade_glass(lit, rd, pGlass, gGlassN, gGlassMat, gGlassT,
                            gGlassDepth, skip);
         if ((skip & kSkipRmFog) == 0u)
             lit = eye_transmit(lit, pGlass, pc.camPos.xyz, pc.fog.y,
-                               gl_FragCoord.xy, samosborPulse, pc.torus.x, pc.fog.w);
-        outColor = vec4(eye_encode(lit, pGlass, pc.camPos.xyz, pc.fog.x, pc.fog.y,
-                                   samosborPulse, timeSec, pc.fog.w),
+                               gl_FragCoord.xy, pc.torus.x, pc.fog.w);
+        outColor = vec4(eye_encode(lit, pGlass, pc.camPos.xyz, pc.fog.x, pc.fog.y),
                         1.0);
     } else {
         if ((skip & kSkipRmFog) == 0u)
             lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y,
-                               gl_FragCoord.xy, samosborPulse, pc.torus.x, pc.fog.w);
+                               gl_FragCoord.xy, pc.torus.x, pc.fog.w);
 
         if ((skip & kSkipRmMed) == 0u) {
             lit = shade_medium_and_liquid(lit, gMedium, ro, rd, gLiqHit, gLiqT, gLiqN,
                                           gGasT, timeSec, skip, amb);
         }
 
-        outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,
-                                   samosborPulse, timeSec, pc.fog.w),
+        outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y),
                         1.0);
     }
 #endif // GIGA_LIGHT_HALF else-ветка (полный кадр)
