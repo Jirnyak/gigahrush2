@@ -355,6 +355,25 @@ MoltenVK) игра идёт рывками на открытых местах и
 `[gpu-shot] raster`, `[gpu-shot] frame`, `[cpu-shot] wall`. Прогон этой же команды на дискретной
 карте закрывает последний неустановленный пункт.
 
+### Просьба: прогон на дискретной карте
+
+К тем, у кого сборка на Windows с дискретной видеокартой (marko1olo и его агенты, kodoku3d): нужен
+тот же замер на вашей машине — он покажет, во сколько раз дискретная карта быстрее на той же сцене
+и том же коммите. Сборка Release от `main` не старше `9407ef1e3`, окно по умолчанию 1280×720,
+посторонняя нагрузка на видеокарту снята. Пять прогонов:
+
+```
+build-win\gigahrush2.exe --shot a1.png --frames 200 --floor 6 --no-hud --no-sound
+build-win\gigahrush2.exe --shot a2.png --frames 200 --floor 6 --no-hud --no-sound
+build-win\gigahrush2.exe --shot a3.png --frames 200 --floor 6 --no-hud --no-sound
+build-win\gigahrush2.exe --shot down.png --frames 200 --floor 6 --no-hud --no-sound --exec "look 0 -1.5"
+build-win\gigahrush2.exe --shot up.png --frames 200 --floor 6 --no-hud --no-sound --exec "look 0 1.5"
+```
+
+Из вывода каждого прогона — четыре строки: `[report] GPU:`, `[render] swapchain`,
+`[gpu-shot] raster`, `[gpu-shot] frame`. Результат — таблицей в этот раздел или в тело коммита.
+Числа Mac для сравнения: вдоль улицы raster 41–53 мс, в землю 14 мс, в небо 33 мс.
+
 ## Connections
 
 Shapes [voxels.md](voxels.md) (dense SoA grid), [fields.md](fields.md) (dense
