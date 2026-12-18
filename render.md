@@ -217,14 +217,16 @@ ImGui draws sharp on top.
 ## Distance fog — fades to black
 
 Depth fog is a **render-only** effect (no sim state). Fragment colour is
-`mix(lit, black, fog)` where `fog` ramps `0→1` (`smoothstep`) between `fog.x`
-and `fog.y` (world-space distance from the camera), plus Beer-Lambert volumetric
-extinction (`march_volumetric_fog` in `volumetric_fog.glsl`). Distance is derived
-**per-fragment** from `vWorldPos`. Current tuning (in [main.cpp](src/app/main.cpp)):
+`lit · (1 − fog)` where `fog` ramps `0→1` (`smoothstep`) between `fog.x`
+and `fog.y` (world-space distance from the camera) — `eye_encode` in
+`volumetric_fog.glsl`, the only distance law. There is no constant-density air
+haze: attenuation and scattering in a volume come only from the medium (matter)
+of the cell. Distance is derived **per-fragment** from `vWorldPos`. Current
+tuning (in [app_render_frame.cpp](src/app/app_render_frame.cpp)):
 
 | Knob | Value | Why |
 |------|-------|-----|
-| fog start | `0.30 · kWorldExtent` (~76.8 m ≈ 38 cells) | detail stays crisp up close |
+| fog start | `0.25 · kWorldExtent` (64 m = 32 cells, `kFogStartFrac` in [types.h](src/world/types.h)) | detail stays crisp up close |
 | fog end / render radius | `0.50 · kWorldExtent` (128 m = **64 cells**) | full black exactly at the minimal-image radius |
 | clear colour | black `(0,0,0)` | fogged geometry blends into the void with no visible horizon |
 | far plane | `kWorldExtent` ([camera.cpp](src/sim/camera.cpp)) | just covers the ±half window diagonal; tighter = better depth precision |

@@ -89,6 +89,8 @@ vec3 body_push(vec3 np, float per) {
     return np;
 }
 
+const float kContactLifeS = 0.12;
+
 void particle_point(uint i) {
     const uint pi = i - kParticleBase;
     vec4 cur = eb.p[i].cur;
@@ -117,7 +119,7 @@ void particle_point(uint i) {
             pos[a] = cur[a] + disp[a];
         } else {
             newPrev[a] = cur[a] + disp[a] * phys.z;
-            if (phys.z <= 0.0) life = min(life, 0.12);
+            if (phys.z <= 0.0) life = min(life, kContactLifeS);
         }
     }
     // Wrap the pair TOGETHER — the implied velocity must survive the seam.
@@ -140,8 +142,10 @@ void shard_point(uint i) {
     vec3 disp = (cur.xyz - prev.xyz) * exp(-el.e[e].w * rhoScale * dt) +
                 pc.grav.xyz * dt * dt;
     vec3 np = body_push(cur.xyz + disp, pc.sim.z);
+    vec3 landed = world_land(cur.xyz, np);
+    if (any(notEqual(landed, np))) life = min(life, kContactLifeS);
     eb.p[i].prev = vec4(cur.xyz, life);
-    eb.p[i].cur = vec4(world_land(cur.xyz, np), cur.w);
+    eb.p[i].cur = vec4(landed, cur.w);
 }
 
 void phase_points(uint gid) {

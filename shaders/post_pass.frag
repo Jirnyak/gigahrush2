@@ -98,7 +98,6 @@ void main() {
     vec2 uv = vUv;
     bool crtOn = (pc.params0.z > 0.5);
     float tSec = sanitize_param(pc.params0.x, 0.0, 1e6);
-    float samosbor = sanitize_param(pc.params0.y, 0.0, 1.0);
     uint styleFlags = uint(max(pc.style0.w, 0.0) + 0.5);
     bool safeNoFlicker = (styleFlags & 1u) != 0u;
     bool shotClean = (styleFlags & 2u) != 0u;
@@ -125,12 +124,11 @@ void main() {
     float caStrength = (crtOn && !shotClean) ? sanitize_param(pc.params0.w, 0.0, 0.25) : 0.0;
     vec2 toCenter = uv - vec2(0.5);
     float centerDist2 = dot(toCenter, toCenter);
-    float samCa = (safeNoFlicker || shotClean) ? 0.0 : (samosbor * 0.012) * smoothstep(0.16, 0.50, centerDist2);
     float psiWave = 0.65 + 0.35 * sin(tSec * 2.2);
     float psiCa = psiStress * (0.008 + 0.012 * psiSevere) * psiWave
                 * smoothstep(0.12, 0.55, centerDist2);
     float impactCa = impactPulse * 0.010 * smoothstep(0.10, 0.52, centerDist2);
-    float caOffset = caStrength * centerDist2 + (samCa + psiCa) * min(abAmp, 1.5) + impactCa;
+    float caOffset = caStrength * centerDist2 + psiCa * min(abAmp, 1.5) + impactCa;
     if (caOffset > 1e-6) {
         vec2 uvR = clamp(uv + toCenter * caOffset, vec2(0.001), vec2(0.999));
         vec2 uvB = clamp(uv - toCenter * caOffset, vec2(0.001), vec2(0.999));
@@ -224,18 +222,8 @@ void main() {
         col += vec3(0.08, 0.015, 0.13) * (psiSevere * edgeZone * 0.22) * edgeMask;
     }
 
-    if (samosbor > 0.001) {
-        float edgeZone = smoothstep(0.35, 1.15, r2);
-        float pulseWave = safeNoFlicker
-                              ? 0.85
-                              : (0.78 + 0.22 * sin(tSec * (2.0 + 1.5 * samosbor)));
-        float samVig = samosbor * pulseWave * edgeZone;
-        col *= 1.0 - 0.36 * samVig;
-        col += vec3(0.24, 0.02, 0.16) * (samVig * 0.32) * edgeMask;
-    }
-
     float userGrain = sanitize_param(pc.style0.x, 0.0, 2.0);
-    float baseGrain = crtOn ? 0.014 : (samosbor > 0.001 ? 0.010 * samosbor : 0.0);
+    float baseGrain = crtOn ? 0.014 : 0.0;
     float grainAmp = (safeNoFlicker || shotClean) ? 0.0 : (baseGrain * userGrain + 0.008 * psiSevere * userGrain);
     if (grainAmp > 1e-5) {
         float framePhase = mod(floor(tSec * 24.0), 4096.0);

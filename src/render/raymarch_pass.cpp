@@ -24,7 +24,7 @@ namespace {
 // Зеркало блока MarchUbo в shaders/raymarch.frag (std140): поле здесь без поля там ломает чтение
 struct MarchUbo {
     mat4 invViewProj;
-    vec4 timeParams; // x = timeSec, y = samosborPulse
+    vec4 timeParams; // x = timeSec, z = skip mask
 };
 // mat4 64 Б + timeParams 16 Б = 80 Б.
 static_assert(sizeof(MarchUbo) == 80, "MarchUbo must match the shader block");
@@ -172,9 +172,9 @@ bool RaymarchPass::init(VulkanDevice& dev, VkRenderPass renderPass,
 }
 
 bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
-    constexpr std::uint32_t kBindIds[10] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
-    VkDescriptorSetLayoutBinding b[10]{};
-    for (std::uint32_t i = 0; i < 10; ++i) {
+    constexpr std::uint32_t kBindIds[9] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
+    VkDescriptorSetLayoutBinding b[9]{};
+    for (std::uint32_t i = 0; i < 9; ++i) {
         b[i].binding = kBindIds[i];
         b[i].descriptorType = kBindIds[i] == 5
                                   ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER
@@ -185,7 +185,7 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
 
     VkDescriptorSetLayoutCreateInfo li{};
     li.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    li.bindingCount = 10;
+    li.bindingCount = 9;
     li.pBindings = b;
     VK_TRY(vkCreateDescriptorSetLayout(dev_->device, &li, nullptr, &setLayout_));
 
@@ -310,9 +310,7 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
             bi[slot][7].range = VoxelMirror::kStainIdxBytes;
             bi[slot][8].buffer = mirror.stain_pool_buffer();
             bi[slot][8].range = VoxelMirror::kStainPoolBytes;
-            bi[slot][9].buffer = mirror.shield_buffer();
-            bi[slot][9].range = VoxelMirror::kShieldTotalBytes;
-            for (std::uint32_t k = 6; k <= 9; ++k) {
+            for (std::uint32_t k = 6; k <= 8; ++k) {
                 VkWriteDescriptorSet& wr = w[wn++];
                 wr.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
                 wr.dstSet = sets_[f][eye];
@@ -796,7 +794,7 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
             cachedViewProj_[f][e] = pushes[e].viewProj;
             uboValid_[f][e] = true;
         }
-        u->timeParams = vec4{pushes[e].torus.w, pushes[e].torus.z,
+        u->timeParams = vec4{pushes[e].torus.w, 0.0f,
                              static_cast<float>(skipMask), 0.0f};
 
         // Прямоугольник глаза в полурезной цели — вывод в [stereo_layout.h].
@@ -848,7 +846,7 @@ void RaymarchPass::record(VkCommandBuffer cmd, std::uint32_t frameIndex,
         cachedViewProj_[f][e] = push.viewProj;
         uboValid_[f][e] = true;
     }
-    u->timeParams = vec4{push.torus.w, push.torus.z,
+    u->timeParams = vec4{push.torus.w, 0.0f,
                          static_cast<float>(raster_skip_mask()), 0.0f};
 
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);

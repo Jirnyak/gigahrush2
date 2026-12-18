@@ -517,7 +517,7 @@ bool samosbor_beat_text(const SamosborState& st, char* out, std::size_t cap) {
     }
 }
 
-float samosbor_beat_pulse01(const SamosborState& st) {
+static float samosbor_beat_pulse01(const SamosborState& st) {
     const SamosborBeat b = samosbor_beat(st);
     if (b == SamosborBeat::None) return 0.0f;
     const std::uint32_t period =

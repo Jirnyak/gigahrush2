@@ -80,7 +80,7 @@ const BlameMats& mats() {
 
 inline constexpr int kDim = kMacroDim;
 inline constexpr std::uint64_t kAllBits = ~std::uint64_t{0};
-inline constexpr std::uint64_t kGrateBars = 0xFF81A58181A581FFull;
+inline constexpr std::uint64_t kGrateBars = 0x5555555555555555ull;
 inline constexpr std::uint64_t kCable2x2 = 0x0000001818000000ull;
 inline constexpr std::uint64_t kThinX34 = 0x1818181818181818ull;
 inline constexpr std::uint64_t kThinX01 = 0x0303030303030303ull;

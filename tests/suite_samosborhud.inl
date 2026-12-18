@@ -305,7 +305,7 @@ static void test_samosborhud_all() {
              left > static_cast<std::uint32_t>(kSimStepMs);
              left -= static_cast<std::uint32_t>(kSimStepMs)) {
             win.phaseMs = left;
-            const float p = samosbor_beat_pulse01(win);
+            const float p = samosbor_alarm(win).pulse;
             if (p > prev) {
                 wasRising = true;
             } else if (wasRising && p < prev) {

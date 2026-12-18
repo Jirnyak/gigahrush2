@@ -31,15 +31,11 @@ void main() {
 
     vec3 albedo = safe_pow3(vColor, kGamma);
     vec3 irr, bounce;
-    dressing_light_with_bounce(vWorldPos, vec3(0.0), 0.0, albedo, pc.torus.x,
-                               pc.fog.w, irr, bounce);
+    dressing_light_with_bounce(vWorldPos, vec3(0.0), 0.0, albedo, pc.torus.x, irr, bounce);
     float hotCore = isHot * (1.0 - smoothstep(0.0, 0.55, r));
     vec3 hotTint = mix(albedo, vec3(1.0, 0.94, 0.80), hotCore * 0.72);
     vec3 lit = albedo * (bounce + irr * kSphereAvg)
              + hotTint * (vMisc.x * (1.0 + 1.15 * hotCore));
-    lit = eye_transmit(lit, vWorldPos, pc.camPos.xyz, pc.fog.y, gl_FragCoord.xy,
-                       pc.torus.z, pc.torus.x, pc.fog.w);
-    outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y,
-                               pc.torus.z, pc.torus.w, pc.fog.w),
+    outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y),
                     alpha);
 }

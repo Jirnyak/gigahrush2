@@ -26,7 +26,6 @@
 #include "game/rebake.h"
 #include "game/room.h"
 #include "game/room_supply.h"
-#include "game/samosbor.h"
 #include "game/wander.h"
 #include "render/gpu_light_grid.h"
 #include "sim/physics.h"
@@ -47,23 +46,6 @@ const game::FloorCatalog& floor_catalog() {
     }();
     (void)ok;
     return cat;
-}
-
-float samosbor_fog_scale(const game::SamosborState& st) {
-    const float p = game::samosbor_phase01(st);
-    if (st.phase == static_cast<std::uint8_t>(game::SamosborPhase::Warning)) {
-        const float ease = 0.35f * p + 0.65f * p * p;
-        const float beat = game::samosbor_beat_pulse01(st);
-        return std::clamp(1.0f - 0.22f * ease * (0.85f + 0.15f * beat), 0.78f,
-                          1.0f);
-    }
-    if (st.phase == static_cast<std::uint8_t>(game::SamosborPhase::Active)) {
-        const float in_ = p < 0.2f ? p / 0.2f : 1.0f;
-        return 0.78f - (0.78f - kSamosborFogSqueeze) * in_;
-    }
-    if (st.phase == static_cast<std::uint8_t>(game::SamosborPhase::Aftermath))
-        return kSamosborFogSqueeze + (1.0f - kSamosborFogSqueeze) * p;
-    return 1.0f;
 }
 
 const game::FloorSpec* spec_for_floor(int number) {
