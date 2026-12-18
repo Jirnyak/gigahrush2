@@ -244,10 +244,6 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
                     ctx.verletPass.chain_count(),
                     hudAb ? hudAb->cloths.size() : std::size_t{0},
                     ctx.verletPass.sheet_count());
-        ImGui::Text("particles: %u alive / %u spawned | %zu drip emitters",
-                    ctx.verletPass.particle_alive_count(),
-                    ctx.verletPass.particle_spawned_total(),
-                    ctx.dripEmitters.size());
     }
     std::int16_t php = 0, pmax = 0;
     if (game::entity_health(ctx.reg, ctx.pool, ctx.player, php, pmax) &&
