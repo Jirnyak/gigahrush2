@@ -175,6 +175,7 @@ set(GIGA_CSV_COVERED
     "poses.csv"
     "speech_grammar.csv"
     "bloknet_grammar.csv"
+    "names.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -539,6 +540,11 @@ set(GIGA_CSV_COLUMNS
     "networks.csv:max_hops:LIVE:.maxHops"
     "networks.csv:name_ru:WRITEONLY:kNetworkNamesRu"
     "networks.csv:note:GEN:вывод параметров домена — комментарий строки в заголовке"
+    "names.csv:id:GEN:ascii-имя строки — по нему строку называют таблицы и авторские записи"
+    "names.csv:part:GEN:раскладывает номера строк по массивам kFirstNamesMale, kFirstNamesFemale и kSurnames"
+    "names.csv:ru_m:LIVE:.ruM"
+    "names.csv:ru_f:LIVE:.ruF"
+    "names.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     "speech_grammar.csv:id:GEN:ASCII-ключ клаузы грамматики речи (задел локализации S27.4)"
     "speech_grammar.csv:slot:LIVE:GrammarSlot"
     "speech_grammar.csv:tag:LIVE:GrammarTag"

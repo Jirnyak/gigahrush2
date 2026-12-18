@@ -148,6 +148,7 @@ container_kind      T
 proj_speed          T    # единица скорости снаряда стволов и мобов
 condition_atom      T    # словарь атомов и ролей условия (S34 Б10)
 condition_table     T    # кодоген gen_condition_table: строки conditions.csv
+name_table          T    # кодоген gen_name_table: имена и фамилии names.csv
 dialogue_door       T    # словарь дверей ответа, их итогов и слотов текста (S34 Б13)
 dialogue_table      T    # кодоген gen_dialogue_table: узлы, ответы, входы (S34 Б13)
 program_table       T    # кодоген gen_program_table: программы, числа модулей, имена ходов и итогов
