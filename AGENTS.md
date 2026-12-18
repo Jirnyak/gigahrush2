@@ -545,9 +545,17 @@ see [README.md](README.md) for dependency install:
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j
-ctest --test-dir build --output-on-failure --no-tests=error
+cmake --build build -j8
+ctest --test-dir build -j4 --output-on-failure --no-tests=error
 ```
+
+**Число после `-j` обязательно.** Генератор здесь — Unix Makefiles, и голое `-j` значит «без
+предела»: `make` пускает сотни компиляций `-O3` разом, и машина встаёт. Ставь число
+производительных ядер (`sysctl -n hw.perflevel0.physicalcpu`; у владельца 8 из 12). `ctest`
+гоняй параллельно: гейты друг от друга не зависят. Замер 2026-12-18 (M2 Pro, Release, LTO):
+`ctest` подряд — 186 с, `ctest -j4` — 81 с, все 12 зелёные; из 186 с на `game_test` уходит
+76, на `tables_fresh` 52, на `medium_test` 21, на `csv_columns` 19. Правка одного файла
+`src/game`: сборка `game_test` — 21 с, перелинковка остальных шести программ — ещё 11 с.
 
 Windows / MSVC + Ninja + LunarG Vulkan SDK — entry point is
 [tools/win/README.md](tools/win/README.md), which carries the prerequisites and
