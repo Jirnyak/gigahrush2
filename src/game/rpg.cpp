@@ -189,13 +189,14 @@ RpgStats random_rpg(std::uint8_t level, std::uint32_t seed) {
 PerkMask perk_free_mask() {
     PerkMask m;
     for (PerkId p = 0; p < kPerkCount; ++p)
-        if (kPerkTable[p].need == kNoCond) perk_add(m, p);
+        if (kPerkTable[p].need == kNoCond && !kPerkTable[p].gifted) perk_add(m, p);
     return m;
 }
 
 std::uint32_t perks_taken(const RpgStats& r) {
     std::uint32_t n = 0;
-    for (PerkId p = 0; p < kPerkCount; ++p) n += has_perk(r, p) ? 1u : 0u;
+    for (PerkId p = 0; p < kPerkCount; ++p)
+        n += has_perk(r, p) && !kPerkTable[p].gifted ? 1u : 0u;
     return n;
 }
 
