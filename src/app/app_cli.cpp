@@ -68,6 +68,14 @@ CliOptions parse_cli_args(int argc, char** argv) {
             } else {
                 std::fprintf(stderr, "[cli] invalid --floor value ignored\n");
             }
+        } else if (a == "--seed" && i + 1 < argc) {
+            int v = 0;
+            if (parse_int_arg(argv[++i], v)) {
+                o.worldSeed = static_cast<std::uint32_t>(v);
+                o.hasWorldSeed = true;
+            } else {
+                std::fprintf(stderr, "[cli] invalid --seed value ignored\n");
+            }
         } else if (a == "--lift" && i + 1 < argc) {
             int v = 0;
             if (parse_int_arg(argv[++i], v)) {

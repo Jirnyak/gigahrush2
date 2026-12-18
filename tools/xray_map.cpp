@@ -26,6 +26,7 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
+#include "game/world_passport.h"
 #include "game/ai.h"
 #include "game/elevator.h"
 #include "game/embody.h"
@@ -57,9 +58,8 @@ using namespace giga::game;
 
 namespace {
 
-// Тот же посев, что в main.cpp: один этаж — один сид, вариация по номеру.
 std::uint32_t floor_seed_like_main(int floorNumber) {
-    return 1337u ^ (static_cast<std::uint32_t>(floorNumber) * 0x9e3779b9u);
+    return giga::game::world_floor_seed(giga::game::kDefaultWorldSeed, floorNumber);
 }
 
 // ---------------------------------------------------------------------------

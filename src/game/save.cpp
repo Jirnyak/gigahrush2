@@ -710,12 +710,12 @@ static_assert(kFastTravelWire == 32);
 // widening kFloorSlots changes the struct and would silently change the format.
 static_assert(FastTravelState::wire_bytes() == kFastTravelWire);
 static_assert(kSaveFixedWire ==
-              kClockWire + kLedgerWire + kPlayerWire + kCraftingWire +
+              kPassportWire + kLedgerWire + kPlayerWire + kCraftingWire +
                   kCombatSaveWire + kEffectWire + kSamosborWire +
                   kFastTravelWire);
 static_assert(kFactionWire == 36);
 static_assert(kSaveHeaderWire + kSaveFixedWire + kFactionWire ==
-              832 + kCraftingWire + kEffectWire); // 76 + 720 + 36
+              836 + kCraftingWire + kEffectWire); // 76 + 724 + 36
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 
@@ -727,7 +727,8 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
                                 st.triggerJournal.size()) -
                  kSaveHeaderWire);
     Writer bw(body);
-    bw.u64(st.simTick);
+    bw.u32(st.passport.seed);
+    bw.u64(st.passport.tick);
     visit_ledger(bw, st.ledger);
     visit_player(bw, st.player);
     {
@@ -896,7 +897,8 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         }
     }
     Reader r(bytes + kSaveHeaderWire, baseFixed);
-    r.u64(tmp.simTick);
+    r.u32(tmp.passport.seed);
+    r.u64(tmp.passport.tick);
     visit_ledger(r, tmp.ledger);
     if (!unpack_run_meta_u16(tmp.ledger, h.runMeta))
         return fail(SaveError::LayoutMismatch);

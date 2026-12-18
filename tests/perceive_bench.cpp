@@ -8,6 +8,7 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
+#include "game/world_passport.h"
 #include "game/embody.h"
 #include "game/faction.h"
 #include "game/faction_relations.h"
@@ -230,7 +231,7 @@ int main(int argc, char** argv) {
     const FloorKind kind = def->kind;
     const FloorSpec& spec = floor_spec(kind);
     generate_floor(stack.layer(ground), floor, spec,
-                   1337u ^ (static_cast<std::uint32_t>(floor) * 0x9e3779b9u));
+                   world_floor_seed(kDefaultWorldSeed, floor));
     std::printf("модуль этажа %d: вид %d\n", floor, static_cast<int>(kind));
     const World& world = stack.layer(ground);
     const GravityFrame gf = steer_frame_of(&world.gravity());

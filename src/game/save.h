@@ -27,6 +27,7 @@
 #include "game/fast_travel.h"
 #include "game/desire.h"
 #include "game/item_instance.h"
+#include "game/world_passport.h"
 #include "world/anchor.h"
 #include "world/destruct.h"
 #include "world/level_stack.h"
@@ -41,7 +42,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 54u; // зерно облика в строке пула (Ф3в)
+inline constexpr std::uint32_t kSaveVersion = 55u; // паспорт мира первой секцией: сид и тик (Ф1)
 
 std::size_t item_dict_wire_bytes();
 
@@ -115,11 +116,11 @@ inline constexpr std::size_t kFastTravelWire = 32;
 inline constexpr std::size_t kCorpseRecWire = 2 + 36 + 2 + 7 + kInventoryWire; // 559
 // 2 (floor) + 3 * 12 (pos/half/colour) + 3 * 4 (масса и контакт) + 1 (сфера) = 51
 inline constexpr std::size_t kDebrisRecWire = 2 + 36 + 12 + 1;        // 51
-inline constexpr std::size_t kClockWire = 8; // simTick u64
+inline constexpr std::size_t kPassportWire = 4 + 8; // сид u32, тик u64
 inline constexpr std::size_t kSaveFixedWire =
-    kClockWire + kLedgerWire + kPlayerWire + kCraftingWire +
+    kPassportWire + kLedgerWire + kPlayerWire + kCraftingWire +
     kCombatSaveWire + kEffectWire + kSamosborWire + kFastTravelWire;
-static_assert(kSaveFixedWire == 720 + kCraftingWire + kEffectWire,
+static_assert(kSaveFixedWire == 724 + kCraftingWire + kEffectWire,
               "kSaveFixedWire поехал — сверь слагаемые выше и бампни "
               "kSaveVersion в той же правке");
 
@@ -259,7 +260,7 @@ struct PlayerSnapshot {
 };
 
 struct SaveState {
-    std::uint64_t simTick = 0;
+    WorldPassport passport{};
     RunLedger ledger{};
     PlayerSnapshot player{};
     CraftingState craft{};

@@ -16,6 +16,7 @@
 #include "game/item_table.h"
 #include "game/npc_pool.h"
 #include "game/save.h"
+#include "game/world_passport.h"
 #include "sim/camera.h"
 #include "world/level_stack.h"
 
@@ -102,6 +103,8 @@ struct SaveBridgeCtx {
     game::Chronicle& chron;
     game::TriggerSystem& triggers;
     game::MacroSim& macroSim;
+    game::MacroParams& macroParams;
+    game::WorldPassport& passport;
     game::MacroStats& macroStats;
     game::FactionRelations& factionRel;
     game::RelationTick& relTick;
@@ -142,6 +145,8 @@ struct SaveBridgeCtx {
     int& currentFloor;
     const game::FloorSpec*& currentSpec;
     int startFloor = 0;
+    bool hasCliSeed = false;
+    std::uint32_t cliSeed = 0;
     std::uint64_t& simTick;
     float& simAccum;
     bool autoStand = false;
