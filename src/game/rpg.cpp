@@ -200,7 +200,7 @@ std::uint32_t perks_taken(const RpgStats& r) {
 }
 
 std::uint32_t perk_points(const RpgStats& r) {
-    const std::uint32_t granted = r.level / kPerkEveryLevels;
+    const std::uint32_t granted = (static_cast<std::uint32_t>(r.level) + 1u) / kPerkEveryLevels;
     const std::uint32_t taken = perks_taken(r);
     return granted > taken ? granted - taken : 0u;
 }

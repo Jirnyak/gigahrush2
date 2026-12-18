@@ -37,7 +37,7 @@ Entity armed_resident(Registry& reg, NpcPool& pool, ItemId gun,
                       const RangedDef& def, std::uint16_t ammo) {
     const NpcId id = pool.spawn();
     pool.hp(id) = 100;
-    pool.rpg(id) = RpgStats{};
+    pool.rpg(id) = neutral_rpg();
     pool.height_mm(id) = 1750;
     Inventory& inv = pool.inventory(id);
     inv.slots[0] = ItemSlot{gun, 1};

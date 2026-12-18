@@ -34,6 +34,7 @@ inline constexpr std::array<const char*, kAttrCount> kAttrTag = [] {
     return out;
 }();
 inline constexpr std::uint32_t kStartAttrPoints = kAttrCount;
+inline constexpr std::uint8_t kAttrBase = 1;
 
 std::uint32_t xp_for_level(std::uint8_t level);
 
@@ -47,14 +48,16 @@ struct RpgStats {
     std::uint16_t psi = 100;       // 4  current; max is derived
     std::uint8_t level = 1;        // 6
     std::uint8_t attrPoints = 0;   // 7  unspent
-    std::uint8_t attr[kAttrCount] = {};  // 8  восемь байт со смещения 8 — одно слово u64
+    std::uint8_t attr[kAttrCount] = {kAttrBase, kAttrBase, kAttrBase, kAttrBase,
+                                     kAttrBase, kAttrBase, kAttrBase, kAttrBase};
     std::uint32_t perks[kPerkWords] = {};
 };
 static_assert(sizeof(RpgStats) == 64, "RpgStats must stay a tight POD");
+static_assert(kAttrCount == 8, "инициализатор attr перечисляет восемь баз");
 GIGA_PO2(sizeof(RpgStats));
 static_assert(kPerkCount <= kPerkWords * 32);
 
-// перк каждый 2-й уровень (манифест, схема Fallout/Underrail): к 100-му — 50 перков
+// перк на уровнях 1, 3, 5 …: (уровень + 1) / 2, к 100-му — 50 перков
 inline constexpr std::uint8_t kPerkEveryLevels = 2;
 
 inline bool has_perk(const RpgStats& r, PerkId p) {

@@ -25,7 +25,7 @@ static Entity make_body(Registry& reg, NpcPool& pool, const vec3& pos,
                         NpcId& idOut) {
     const NpcId id = pool.spawn();
     pool.hp(id) = 100;
-    pool.rpg(id) = RpgStats{};
+    pool.rpg(id) = neutral_rpg();
     const Entity e = embody(reg, pool, id, kLayer);
     reg.get<Transform>(e).pos = pos;
     Needs& n = pool.needs(id);
@@ -509,7 +509,7 @@ static Entity make_human(Registry& reg, NpcPool& pool, const vec3& pos,
                          NpcId& idOut) {
     const NpcId id = pool.spawn();
     pool.hp(id) = 100;
-    pool.rpg(id) = RpgStats{};
+    pool.rpg(id) = neutral_rpg();
     const Entity e = embody_as_player(reg, pool, id, kLayer);
     reg.get<Transform>(e).pos = pos;
     Needs& n = pool.needs(id);

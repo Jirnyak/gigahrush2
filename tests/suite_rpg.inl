@@ -44,26 +44,27 @@ static void test_rpg_derived() {
     CHECK(r.level == 1);
     CHECK(r.xp == 0);
     CHECK(r.attrPoints == 0);
-    CHECK(r.attr[0] == 0 && r.attr[1] == 0 && r.attr[2] == 0 && r.attr[3] == 0 &&
-          r.attr[4] == 0 && r.attr[5] == 0 && r.attr[6] == 0 && r.attr[7] == 0);
-    // A fresh character starts at full PSI, and with no WIL that is exactly base.
-    CHECK(r.psi == 100);
-    CHECK(max_psi(r) == 100);
-    CHECK(max_hp(r) == 100);
+    bool atBase = true;
+    for (const std::uint8_t a : r.attr) atBase = atBase && a == kAttrBase;
+    CHECK(atBase);
+    CHECK(r.psi == max_psi(r));
 
+    const RpgStats zero = neutral_rpg();
+    CHECK(max_psi(zero) == 100);
+    CHECK(max_hp(zero) == 100);
     bool lawsIdle = true;
     for (std::size_t q = 0; q < kQuantityCount; ++q)
-        lawsIdle = lawsIdle && sheet_quantity(r, static_cast<Quantity>(q)) == 1.0f;
+        lawsIdle = lawsIdle && sheet_quantity(zero, static_cast<Quantity>(q)) == 1.0f;
     CHECK(lawsIdle);
 
-    r = fresh_rpg(1);
+    r = neutral_rpg(1);
     for (std::uint8_t& a : r.attr) a = kRpgAttributeCap;
     bool lawsAlive = true;
     for (std::size_t q = 0; q < kQuantityCount; ++q)
         lawsAlive = lawsAlive && sheet_quantity(r, static_cast<Quantity>(q)) > 0.0f;
     CHECK(lawsAlive);
 
-    r = fresh_rpg(1);
+    r = neutral_rpg(1);
     r.attr[static_cast<std::size_t>(Attr::Str)] = 10;
     const std::uint16_t heavyE3 = sheet_e3(r, Quantity::Heavycooldown);
     CHECK(heavy_cooldown_e3(heavyE3, kHeavyWeaponCooldownMs - 1) == 1000);
@@ -71,11 +72,11 @@ static void test_rpg_derived() {
 }
 
 static void test_rpg_melee_and_psi() {
-    RpgStats r = fresh_rpg(1);
+    RpgStats r = neutral_rpg(1);
     CHECK(melee_damage(r, kInvalidItem, 999, sheet_e3(r, Quantity::Melee)) == 1);      // bare hands at level 1: 1, not 999
     CHECK(melee_damage(r, item_of_row(1), 25, sheet_e3(r, Quantity::Melee)) == 25);      // armed at level 1: no level bonus
 
-    r = fresh_rpg(10);
+    r = neutral_rpg(10);
     CHECK(melee_damage(r, kInvalidItem, 999, sheet_e3(r, Quantity::Melee)) == 10);     // bare hands: the level
     CHECK(melee_damage(r, item_of_row(1), 25, sheet_e3(r, Quantity::Melee)) == 34);      // 25 + 9
 
@@ -85,7 +86,7 @@ static void test_rpg_melee_and_psi() {
     CHECK(melee_damage(r, kInvalidItem, 0, sheet_e3(r, Quantity::Melee)) == 12);       // round(10 * 1.20)
 
     // A zero-damage weapon still gets the level bonus, and never goes negative.
-    r = fresh_rpg(5);
+    r = neutral_rpg(5);
     CHECK(melee_damage(r, item_of_row(1), 0, sheet_e3(r, Quantity::Melee)) == 4);
 
 }
@@ -146,7 +147,7 @@ static void test_rpg_xp_sources() {
 
 static void test_rpg_award_and_spend() {
     // One level-up at exactly the threshold, with the remainder carried.
-    RpgStats r = fresh_rpg(1);
+    RpgStats r = neutral_rpg(1);
     std::int16_t hp = 100;
     XpAward a = award_xp(r, 100, &hp);
     CHECK(a.granted == 100);
@@ -158,7 +159,7 @@ static void test_rpg_award_and_spend() {
     CHECK(r.attrPoints == 1);             // exactly one point per level
 
     // One XP short of the next level does nothing but bank it.
-    r = fresh_rpg(1);
+    r = neutral_rpg(1);
     a = award_xp(r, 99);
     CHECK(a.levelsGained == 0);
     CHECK(r.level == 1);
@@ -170,34 +171,34 @@ static void test_rpg_award_and_spend() {
 
     // MULTIPLE levels from one award, which is the loop the reference uses and the
     // easiest thing to write as a single `if`. 100 + 145 + 210 = 455 = level 4.
-    r = fresh_rpg(1);
+    r = neutral_rpg(1);
     a = award_xp(r, 455);
     CHECK(a.levelsGained == 3);
     CHECK(r.level == 4);
     CHECK(r.xp == 0);
     CHECK(r.attrPoints == 3);
     // One XP over, and the surplus is banked toward level 5.
-    r = fresh_rpg(1);
+    r = neutral_rpg(1);
     a = award_xp(r, 456);
     CHECK(r.level == 4);
     CHECK(r.xp == 1);
 
     // A level-up raises max HP and credits the DIFFERENCE to current HP — not a full heal. Level 1->2
     // with 0 STR adds exactly 1 max HP (derived from the sheet — the maxHp column is gone, v52).
-    r = fresh_rpg(1);
+    r = neutral_rpg(1);
     hp = 40;
     award_xp(r, 100, &hp);
     CHECK(hp == 41);                      // +1, NOT refilled to 101
 
     // PSI, by contrast, IS refilled on level-up — the reference's one exception.
-    r = fresh_rpg(1);
+    r = neutral_rpg(1);
     r.psi = 3;
     award_xp(r, 100);
     CHECK(r.psi == max_psi(r));
     CHECK(r.psi == 101);
 
     // The INT multiplier applies to the awarded amount, once.
-    r = fresh_rpg(1);
+    r = neutral_rpg(1);
     r.attr[static_cast<std::size_t>(Attr::Int)] = 10;
     const std::uint16_t xpMult = sheet_e3(r, Quantity::Xp);
     a = award_xp(r, 1000);
@@ -205,7 +206,7 @@ static void test_rpg_award_and_spend() {
     CHECK(a.granted > 1000);              // INT is a bonus, not a tax
 
     // A zero award changes nothing at all.
-    r = fresh_rpg(3);
+    r = neutral_rpg(3);
     const std::uint32_t xpBefore = r.xp;
     a = award_xp(r, 0);
     CHECK(a.granted == 0);
@@ -213,7 +214,7 @@ static void test_rpg_award_and_spend() {
     CHECK(r.xp == xpBefore);
     CHECK(r.level == 3);
 
-    r = fresh_rpg(kRpgLevelCap);
+    r = neutral_rpg(kRpgLevelCap);
     a = award_xp(r, 1000000);
     CHECK(a.atCap);
     CHECK(a.levelsGained == 0);
@@ -222,7 +223,7 @@ static void test_rpg_award_and_spend() {
     CHECK(r.level == kRpgLevelCap);
 
     // A huge award cannot push past the cap, and must terminate rather than spin.
-    r = fresh_rpg(1);
+    r = neutral_rpg(1);
     a = award_xp(r, 0xFFFFFFFFu);
     CHECK(r.level == kRpgLevelCap);
     CHECK(r.xp == 0);
@@ -230,12 +231,12 @@ static void test_rpg_award_and_spend() {
 
     // ---- spending points ----
     // No points: refused, nothing mutated.
-    r = fresh_rpg(1);
+    r = neutral_rpg(1);
     CHECK(!spend_attr_point(r, Attr::Str));
     CHECK(r.attr[static_cast<std::size_t>(Attr::Str)] == 0);
 
     // VIT spend re-derives max HP and credits the gain.
-    r = fresh_rpg(1);
+    r = neutral_rpg(1);
     r.attrPoints = 3;
     hp = 50;
     CHECK(spend_attr_point(r, Attr::Vit, &hp));
@@ -244,7 +245,7 @@ static void test_rpg_award_and_spend() {
     CHECK(hp >= 50);                      // credited, never reduced
 
     // WIL spend raises max PSI and credits the gain to current PSI.
-    r = fresh_rpg(50);                    // level 50 -> base psi 149
+    r = neutral_rpg(50);                    // level 50 -> base psi 149
     r.attrPoints = 1;
     r.psi = 10;
     const std::uint16_t psiMaxBefore = max_psi(r);
@@ -253,7 +254,7 @@ static void test_rpg_award_and_spend() {
     CHECK(r.psi == 10 + (max_psi(r) - psiMaxBefore));
 
     // STR spend touches neither HP nor PSI.
-    r = fresh_rpg(10);
+    r = neutral_rpg(10);
     r.attrPoints = 1;
     r.psi = 7;
     hp = 60;
@@ -262,21 +263,21 @@ static void test_rpg_award_and_spend() {
     CHECK(r.psi == 7);
 
     // Spending is refused at the attribute cap, and the point is NOT consumed.
-    r = fresh_rpg(1);
+    r = neutral_rpg(1);
     r.attrPoints = 5;
     r.attr[static_cast<std::size_t>(Attr::Str)] = kRpgAttributeCap;
     CHECK(!spend_attr_point(r, Attr::Str));
     CHECK(r.attrPoints == 5);
 
     // Attr::Count is not a spendable attribute.
-    r = fresh_rpg(1);
+    r = neutral_rpg(1);
     r.attrPoints = 1;
     CHECK(!spend_attr_point(r, Attr::Count));
     CHECK(r.attrPoints == 1);
 
     // Every granted point is spendable, and exactly once: level to 4 for 3 points,
     // spend all 3, then be refused.
-    r = fresh_rpg(1);
+    r = neutral_rpg(1);
     award_xp(r, 455);
     CHECK(r.attrPoints == 3);
     CHECK(spend_attr_point(r, Attr::Str));
@@ -287,13 +288,14 @@ static void test_rpg_award_and_spend() {
 }
 
 static void test_rpg_random_build() {
+    constexpr int kBaseSum = static_cast<int>(kAttrCount) * kAttrBase;
     // random_rpg spends exactly (8 + level-1) points and nothing else.
     for (int lv = 1; lv <= 40; ++lv) {
         const RpgStats r = random_rpg(static_cast<std::uint8_t>(lv), 0xC0FFEEu);
         int spent = 0;
         for (const std::uint8_t v : r.attr) spent += v;
         CHECK(r.level == lv);
-        CHECK(spent == static_cast<int>(kStartAttrPoints) + lv - 1);
+        CHECK(spent == kBaseSum + static_cast<int>(kStartAttrPoints) + lv - 1);
         CHECK(r.attrPoints == 0);         // rolled builds have nothing unspent
         CHECK(r.xp == 0);
         CHECK(r.psi == max_psi(r));
@@ -329,7 +331,7 @@ static void test_rpg_random_build() {
     CHECK(capped.level == kRpgLevelCap);
     int cappedSum = 0;
     for (const std::uint8_t v : capped.attr) cappedSum += v;
-    CHECK(cappedSum == static_cast<int>(kStartAttrPoints) + 254);
+    CHECK(cappedSum == kBaseSum + static_cast<int>(kStartAttrPoints) + 254);
 }
 
 static void test_rpg_born_with_the_row() {
@@ -348,7 +350,7 @@ static void test_rpg_born_with_the_row() {
         int spent = 0;
         for (const std::uint8_t v : r.attr) spent += v;
         if (r.level >= 1 && r.level <= 10 &&
-            spent == static_cast<int>(kStartAttrPoints) + r.level - 1 &&
+            spent == static_cast<int>(kAttrCount * kAttrBase + kStartAttrPoints) + r.level - 1 &&
             r.attrPoints == 0 && r.xp == 0 && r.psi == max_psi(r))
             ++full;
         if (r.level > 1) ++veterans;
@@ -529,7 +531,7 @@ static void test_rpg_kill_awards_xp() {
     // path from the HP-in-the-pool path, which the branch below covers.
     const Entity killer = reg.create();
     reg.emplace<Transform>(killer, Transform{vec3{10.0f, 10.0f, 4.0f}, layer});
-    reg.emplace<RpgStats>(killer, fresh_rpg(1));
+    reg.emplace<RpgStats>(killer, neutral_rpg(1));
 
     // A Tvar, level 1: authored base 50 XP, and 50 < 100 so ONE kill must bank XP
     // without levelling — the level-up branch is exercised separately below.
@@ -588,7 +590,7 @@ static void test_rpg_kill_awards_xp() {
     // Level SCALES the award through the wiring: a level-5 Tvar is worth 94, not 50.
     const Entity killer2 = reg.create();
     reg.emplace<Transform>(killer2, Transform{vec3{40.0f, 40.0f, 4.0f}, layer});
-    reg.emplace<RpgStats>(killer2, fresh_rpg(1));
+    reg.emplace<RpgStats>(killer2, neutral_rpg(1));
     const Entity mob5 = reg.create();
     reg.emplace<Transform>(mob5, Transform{vec3{41.0f, 40.0f, 4.0f}, layer});
     reg.emplace<MobRef>(mob5, MobRef{static_cast<std::uint8_t>(MobKind::Tvar), 5,
@@ -612,7 +614,7 @@ static void test_rpg_combat_wire() {
 
         const NpcId sid = pool.spawn();
         pool.hp(sid) = 100;
-        pool.rpg(sid) = RpgStats{};
+        pool.rpg(sid) = neutral_rpg();
 
         const Entity self = reg.create();
         Transform st;
@@ -655,7 +657,7 @@ static void test_rpg_combat_wire() {
 
         const NpcId sid = pool.spawn();
         pool.hp(sid) = 100;
-        pool.rpg(sid) = RpgStats{};
+        pool.rpg(sid) = neutral_rpg();
 
         const Entity self = reg.create();
         Transform st;
@@ -668,7 +670,7 @@ static void test_rpg_combat_wire() {
         cam.pitch = 0.0f;
         reg.emplace<Controller>(self, cam);
 
-        RpgStats rs = fresh_rpg(10);
+        RpgStats rs = neutral_rpg(10);
         rs.attr[static_cast<std::size_t>(Attr::Str)] = 20;
         rs.attr[static_cast<std::size_t>(Attr::Agi)] = 20;
         reg.emplace<RpgStats>(self, rs);
@@ -713,7 +715,7 @@ static void test_rpg_combat_wire() {
 
         const NpcId sid = pool.spawn();
         pool.hp(sid) = 100;
-        pool.rpg(sid) = RpgStats{};
+        pool.rpg(sid) = neutral_rpg();
 
         ItemId gun = kInvalidItem;
         const RangedDef* def = nullptr;
@@ -761,7 +763,7 @@ static void test_rpg_combat_wire() {
 
         const NpcId sid = pool.spawn();
         pool.hp(sid) = 100;
-        pool.rpg(sid) = RpgStats{};
+        pool.rpg(sid) = neutral_rpg();
 
         ItemId gun = kInvalidItem;
         const RangedDef* def = nullptr;
@@ -791,7 +793,7 @@ static void test_rpg_combat_wire() {
         cam.pitch = 0.0f;
         reg.emplace<Controller>(shooter, cam);
 
-        RpgStats rs = fresh_rpg(10);
+        RpgStats rs = neutral_rpg(10);
         rs.attr[static_cast<std::size_t>(Attr::Agi)] = 20;
         reg.emplace<RpgStats>(shooter, rs);
 
@@ -885,7 +887,7 @@ static void test_capability_seam() {
     CHECK(capability_e3(nullptr, static_cast<std::uint8_t>(kVerbCount)) == 1000u);
     CHECK(capability(nullptr, 255u) == 1.0f);
 
-    const RpgStats low = fresh_rpg(1);
+    const RpgStats low = neutral_rpg(1);
     const RpgStats high = random_rpg(50, 42u);
     CHECK(capability_e3(&high, 255u) == 1000u);
     CHECK(capability(&high, 255u) == 1.0f);
@@ -908,11 +910,11 @@ static void test_xp_one_door_of_deeds() {
     const auto person = [&](const vec3& at, std::uint8_t level, NpcId& id) {
         id = pool.spawn();
         pool.hp(id) = 50;
-        pool.rpg(id) = RpgStats{};
+        pool.rpg(id) = neutral_rpg();
         const Entity e = reg.create();
         reg.emplace<Transform>(e, Transform{at, 0});
         reg.emplace<NpcRef>(e, NpcRef{id});
-        reg.emplace<RpgStats>(e, fresh_rpg(level));
+        reg.emplace<RpgStats>(e, neutral_rpg(level));
         return e;
     };
     const auto tvar = [&](const vec3& at, Entity killer) {
@@ -1035,7 +1037,7 @@ static void test_gait_one_law_for_every_body() {
         n.food = kNeedMax;
         n.water = water0[i];
         n.sleep = kNeedMax;
-        reg.get<RpgStats>(es[i]) = RpgStats{};   // ловкость 0 — темп 1
+        reg.get<RpgStats>(es[i]) = neutral_rpg();   // ловкость 0 — темп 1
         pool.inventory(ids[i]).clear();
         reg.get<GravityAffected>(es[i]).grounded = true;
     }
@@ -1126,7 +1128,7 @@ static void test_pace_one_door_for_every_body() {
     pool.inventory(ta).slots[0] = ItemSlot{hid, n};
     // B: часы не пошли, лист пуст, сумка пуста.
     pool.needs(tb).seeded = 0;
-    reg.get<RpgStats>(b) = RpgStats{};
+    reg.get<RpgStats>(b) = neutral_rpg();
     pool.inventory(tb).clear();
 
     for (std::uint64_t t = 0; t < kEncumbrancePeriod; ++t)  // каждый — один визит
@@ -1198,7 +1200,7 @@ static void test_rank_census_xp_plus_value() {
     std::uint32_t closedOk = 0;
     for (int lv = 1; lv <= 255; ++lv) {
         if (lv >= 2) sum += xp_for_level(static_cast<std::uint8_t>(lv));
-        RpgStats r = fresh_rpg(1);
+        RpgStats r = neutral_rpg(1);
         r.level = static_cast<std::uint8_t>(lv);
         r.xp = 7;
         if (xp_total(r) == sum + 7u) ++closedOk;
@@ -1213,7 +1215,7 @@ static void test_rank_census_xp_plus_value() {
     const NpcId body = pool.spawn();   // воплощён: живой лист выше строки
     const NpcId poor = pool.spawn();   // новичок без ничего
     for (NpcId id : {vet, rich, body, poor}) {
-        pool.rpg(id) = fresh_rpg(1);
+        pool.rpg(id) = neutral_rpg(1);
         pool.inventory(id).clear();
     }
     pool.rpg(vet).level = 6;
@@ -1224,7 +1226,7 @@ static void test_rank_census_xp_plus_value() {
     pool.inventory(rich).slots[0] = ItemSlot{dear, 1};
     const Entity e = reg.create();
     reg.emplace<NpcRef>(e, NpcRef{body, pool.generation(body)});
-    RpgStats live = fresh_rpg(1);
+    RpgStats live = neutral_rpg(1);
     live.level = 9;                    // строка ещё 1-го — свёртки не было
     reg.emplace<RpgStats>(e, live);
     pool.set_embodied(body, true);

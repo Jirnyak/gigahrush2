@@ -587,9 +587,9 @@ static void test_samosbor2_all() {
         CHECK(residentId != kInvalidNpc);
         CHECK(camId != kInvalidNpc);
         pool.hp(residentId) = 100;
-        pool.rpg(residentId) = RpgStats{};
+        pool.rpg(residentId) = neutral_rpg();
         pool.hp(camId) = 100;
-        pool.rpg(camId) = RpgStats{};
+        pool.rpg(camId) = neutral_rpg();
         const Entity resE = embody(reg, pool, residentId, layer);
         const Entity camE = embody_as_player(reg, pool, camId, layer);
         CHECK(resE != entt::null);

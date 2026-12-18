@@ -100,6 +100,7 @@ static void test_eventsweb_all() {
 
         NpcId pid = pool.spawn();
         pool.hp(pid) = 30000;
+        pool.rpg(pid) = neutral_rpg();
         Entity player = embody_as_player(reg, pool, pid, layer);
         const vec3 ppos = reg.get<Transform>(player).pos;
         const float base = kRunSpeedMps;
@@ -156,6 +157,7 @@ static void test_eventsweb_all() {
 
         NpcId pid = pool.spawn();
         pool.hp(pid) = 30000;
+        pool.rpg(pid) = neutral_rpg();
         Entity player = embody_as_player(reg, pool, pid, layer);
         const vec3 ppos = reg.get<Transform>(player).pos;
         const float base = kRunSpeedMps;
@@ -191,7 +193,7 @@ static void test_eventsweb_all() {
 
         NpcId pid = pool.spawn();
         pool.hp(pid) = 100;
-        pool.rpg(pid) = RpgStats{};
+        pool.rpg(pid) = neutral_rpg();
         Entity me = embody_as_player(reg, pool, pid, layer);
         const std::span<const EffectId> web = web_fx();
         EffectId slowRow = kNoEffect;
@@ -218,7 +220,7 @@ static void test_eventsweb_all() {
 
         NpcId rid = pool.spawn();
         pool.hp(rid) = 100;
-        pool.rpg(rid) = RpgStats{};
+        pool.rpg(rid) = neutral_rpg();
         Entity res = embody(reg, pool, rid, layer);
         CHECK(!reg.all_of<Controller>(res));
         CHECK(!reg.all_of<MobRef>(res));

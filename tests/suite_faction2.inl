@@ -93,7 +93,7 @@ static void test_faction2_all() {
         // Герой новой игры — «Свои» (Ш3): его деяния гнут строку «Своих».
         pool.faction(pid) = static_cast<std::uint16_t>(Faction::Own);
         pool.hp(pid) = 100;
-        pool.rpg(pid) = RpgStats{};
+        pool.rpg(pid) = neutral_rpg();
         Entity player = embody_as_player(reg, pool, pid, kLayer);
         reg.get<Transform>(player).pos = home;
 
@@ -499,7 +499,7 @@ static void test_faction2_all() {
             CHECK(item_valid(vest));
             const NpcId nid = pool.spawn();
             pool.hp(nid) = 100;
-            pool.rpg(nid) = RpgStats{};
+            pool.rpg(nid) = neutral_rpg();
             const Entity body = embody(reg, pool, nid, dropLayer);
             reg.get<Transform>(body).pos = vec3{20.0f, 20.0f, 10.0f};
             Inventory& inv = pool.inventory(nid);

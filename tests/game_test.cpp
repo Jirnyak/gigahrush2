@@ -152,6 +152,14 @@ static void nav_lattice(const MacroGrid& g, GravityRegime r, StandField& out) {
     out.build(g, stand_box(body_half_of(kDefaultHeightMm)), r);
 }
 
+static RpgStats neutral_rpg(std::uint8_t level = 1) {
+    RpgStats r;
+    for (std::uint8_t& a : r.attr) a = 0;
+    r.level = clamp_rpg_level(level);
+    r.psi = max_psi(r);
+    return r;
+}
+
 static NpcId seed_uniform(NpcPool& pool, int floor, std::uint32_t n, std::uint32_t seed) {
     FloorSpec uniform{};
     uniform.name = "uniform";
@@ -1819,7 +1827,7 @@ static void test_damage_reports_applied_not_raw() {
     Registry reg;
     NpcId id = pool.spawn();
     pool.hp(id) = 100;
-    pool.rpg(id) = RpgStats{};
+    pool.rpg(id) = neutral_rpg();
     Entity e = embody(reg, pool, id, 0);
 
     DamageResult r = apply_damage(reg, pool, e, 30, DamageChannel::Kinetic,
@@ -2711,7 +2719,7 @@ static void test_player_shoots() {
     // singleton, so this is exactly how the game does it.
     NpcId sid = pool.spawn();
     pool.hp(sid) = 100;
-    pool.rpg(sid) = RpgStats{};
+    pool.rpg(sid) = neutral_rpg();
 
     ItemId gun = kInvalidItem;
     for (const ItemId i : item_rows())
@@ -2868,7 +2876,7 @@ static void test_player_shoots() {
         const NpcId civId = pool.spawn();
         reg.emplace<NpcRef>(civ, NpcRef{civId});
         pool.hp(civId) = 100;
-        pool.rpg(civId) = RpgStats{};
+        pool.rpg(civId) = neutral_rpg();
         const std::int16_t civHp0 = pool.hp(civId);
         CHECK(civHp0 > 0);
         Entity pShot = reg.create();
@@ -4143,7 +4151,7 @@ static void test_stream_migration_reembodies() {
 
     NpcId newcomer = pool.spawn();
     pool.height_mm(newcomer) = 1700;
-    pool.rpg(newcomer) = RpgStats{}; pool.hp(newcomer) = 100;
+    pool.rpg(newcomer) = neutral_rpg(); pool.hp(newcomer) = 100;
     pool.set_floor(newcomer, 0);                 // migrated IN
     NpcId emigrant = lo;                         // the first seeded resident
     pool.set_floor(emigrant, 1);                 // migrated OUT
@@ -4495,7 +4503,7 @@ static void test_wave3a_regressions() {
         const NpcId heirId = pool.spawn();
         pool.set_floor(heirId, 0);
         pool.hp(heirId) = 100;
-        pool.rpg(heirId) = RpgStats{};
+        pool.rpg(heirId) = neutral_rpg();
         const Entity corpse = ecs.create();
         ecs.emplace<Transform>(corpse, Transform{vec3{13.0f, 13.0f, 9.0f}, lid});
         ecs.emplace<AABB>(corpse, AABB{vec3{0.4f, 0.4f, 0.9f}});

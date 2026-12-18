@@ -39,7 +39,7 @@ inline Entity make_body(Registry& reg, NpcPool& pool, int cx, int cy, int cz,
     pool.faction(id) = static_cast<std::uint16_t>(f);
     pool.brain(id) = static_cast<std::uint8_t>(f);
     pool.hp(id) = 100;
-    pool.rpg(id) = RpgStats{};
+    pool.rpg(id) = neutral_rpg();
     const Entity e = embody(reg, pool, id, kLayer);
     reg.get<Transform>(e).pos =
         vec3{(static_cast<float>(cx) + 0.5f) * kCellSize,
