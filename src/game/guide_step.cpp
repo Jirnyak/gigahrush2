@@ -47,7 +47,7 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             p.stalled = false;
             return;
         }
-        const Climb* c = reg.try_get<Climb>(e);
+        const Climb* c = reg.try_get<const Climb>(e);
         float slow = speed;
         if (c != nullptr && c->rate > 0.0f && c->rate < slow) slow = c->rate;
         if (slow <= 0.0f) return;

@@ -1,5 +1,6 @@
 #include "game/encumbrance.h"
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -24,6 +25,10 @@ namespace giga::game {
 static_assert(kMaterialStepCount == kMatCount, "шаг называет каждое вещество — таблица шага по materials.csv");
 
 namespace {
+
+constexpr float kStepMinSpeedMps = 0.35f;
+constexpr float kStepRefMassKg = 70.0f;
+constexpr float kStepMinMassKg = 10.0f;
 
 SoundRow sole_step(const World& w, const vec3& pos, const vec3& half) {
     const vec3 up = w.gravity().up_vector();
@@ -220,14 +225,28 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
                                           : SoundRow::Count;
                 if (step != SoundRow::Count) {
                     const float noiseQ = body_quantity(reg, e, Quantity::Noise, tick);
-                    const float noiseScale = eff.noiseMult * (noiseQ > 0.0f ? noiseQ : 0.0f);
+                    const float safeNoiseQ =
+                        (std::isfinite(noiseQ) && noiseQ > 0.0f) ? noiseQ : 0.0f;
+                    const float noiseScale = eff.noiseMult * safeNoiseQ;
                     if (noiseScale > 0.0f) {
                         const std::uint32_t actorTok = noise_actor_token(
                             static_cast<std::uint32_t>(entt::to_integral(e)));
-                        const float deltaDb = 20.0f * std::log10(noiseScale);
+                        const float vTan = std::sqrt(vt2);
+                        const float speedRatio =
+                            std::max(vTan, kStepMinSpeedMps) / kWalkSpeedMps;
+                        const float totalKg = view.get<Mass>(e).kg;
+                        const float massRatio =
+                            std::max(std::isfinite(totalKg) ? totalKg : kStepRefMassKg,
+                                     kStepMinMassKg) /
+                            kStepRefMassKg;
+                        const float deltaDb =
+                            30.0f * std::log10(speedRatio) +
+                            15.0f * std::log10(massRatio) +
+                            20.0f * std::log10(noiseScale);
                         NoiseProfile np = sound_noise(step);
                         np.levelDb += deltaDb;
-                        noise_publish(*noiseField, layer, pos, np, actorTok);
+                        if (np.levelDb > 0.0f)
+                            noise_publish(*noiseField, layer, pos, np, actorTok);
                         NoiseProfile cloth = sound_noise(SoundRow::StepCloth);
                         const float clothDb = cloth.levelDb + deltaDb;
                         const float capDb = np.levelDb - 3.0f;

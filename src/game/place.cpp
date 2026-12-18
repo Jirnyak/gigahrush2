@@ -210,39 +210,6 @@ int place_target_cell(const FloorRooms& fr, RoomId id, int cx, int cy, int cz,
     return best;
 }
 
-static int place_target_cell(const FloorRooms& fr, const Room& r, int cx, int cy, int cz,
-                      int& tx, int& ty, int& tz) {
-    if (r.boxCount == 0) return -1;
-    const bool useAnchors =
-        !fr.boxAnchors.empty() && fr.boxAnchors.size() == fr.boxes.size();
-    int best = -1;
-    for (std::uint32_t b = 0; b < r.boxCount; ++b) {
-        const std::size_t bi = static_cast<std::size_t>(r.boxFirst) + b;
-        if (bi >= fr.boxes.size()) break; // пул боксов короче заявки — не UB
-        int ox = 0, oy = 0, oz = 0;
-        if (useAnchors) {
-            const RoomTargetAnchor& anc = fr.boxAnchors[bi];
-            if (!anc.valid) continue;
-            ox = anc.cx;
-            oy = anc.cy;
-            oz = anc.cz;
-        } else {
-            const RoomBox& box = fr.boxes[bi];
-            ox = wrap_macro(box.x + box.sx / 2);
-            oy = wrap_macro(box.y + box.sy / 2);
-            oz = wrap_macro(box.z + box.sz / 2); // без якорей — центр бокса (без Z-up)
-        }
-        const int d = cell_dist_l1(cx, cy, cz, ox, oy, oz);
-        if (best < 0 || d < best) {
-            best = d;
-            tx = ox;
-            ty = oy;
-            tz = oz;
-        }
-    }
-    return best;
-}
-
 std::int32_t place_crowd_cost(const FloorRooms& fr, RoomId id,
                               int cx, int cy, int cz) {
     if (id == kNoRoom || id > fr.records.size()) return 0;
@@ -258,18 +225,6 @@ std::int32_t place_crowd_cost(const FloorRooms& fr, RoomId id,
     return static_cast<std::int32_t>(excess) * kRoomCrowdCostPerExtra;
 }
 
-static std::int32_t place_crowd_cost(const FloorRooms& fr, const Room& r,
-                              int cx, int cy, int cz) {
-    // Фасад Room передан по значению — найти RoomId из указателя нельзя,
-    // поиск живого переполнения всегда идёт через overload по RoomId.
-    (void)fr;
-    (void)r;
-    (void)cx;
-    (void)cy;
-    (void)cz;
-    return 0;
-}
-
 void rooms_occupants_rebuild(FloorRooms& fr, const Registry& reg,
                              LayerId layer) {
     rooms_occupants_clear(fr);
@@ -283,7 +238,7 @@ void rooms_occupants_rebuild(FloorRooms& fr, const Registry& reg,
                                   cell_of_metres(tr.pos.y),
                                   cell_of_metres(tr.pos.z));
         if (at != kNoRoom) room_occupant_add(fr, at, +1);
-        const ErrandPlan* plan = reg.try_get<ErrandPlan>(e);
+        const ErrandPlan* plan = reg.try_get<const ErrandPlan>(e);
         if (plan != nullptr && plan->room != kNoRoom && plan->room != at)
             room_occupant_add(fr, plan->room, +1);
     }
@@ -294,13 +249,6 @@ std::int32_t place_cost(const FloorRooms& fr, RoomId id, int cx, int cy, int cz)
     const int cells = place_target_cell(fr, id, cx, cy, cz, tx, ty, tz);
     if (cells < 0) return 0;
     return cells * kPlacePathCostPerCell + place_crowd_cost(fr, id, cx, cy, cz);
-}
-
-std::int32_t place_cost(const FloorRooms& fr, const Room& r, int cx, int cy, int cz) {
-    int tx = 0, ty = 0, tz = 0;
-    const int cells = place_target_cell(fr, r, cx, cy, cz, tx, ty, tz);
-    if (cells < 0) return 0;
-    return cells * kPlacePathCostPerCell + place_crowd_cost(fr, r, cx, cy, cz);
 }
 
 namespace {
@@ -430,6 +378,13 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
         if (decider_of(reg, e) != Decider::Resident) continue;
         if (steer_claimed_by_stronger(reg, e, SteerRank::Errand, tick))
             continue;
+        const AiBrain& brain = view.get<const AiBrain>(e);
+        if (brain.currentVerb < kVerbCount) {
+            const VerbSteer vs = kVerbSteer[brain.currentVerb];
+            if (vs == VerbSteer::Away || vs == VerbSteer::Pursue ||
+                vs == VerbSteer::ToZone)
+                continue;
+        }
 
         const NpcId id = view.get<const NpcRef>(e).id;
         if (!pool.valid(id)) continue;
@@ -539,7 +494,7 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
             ++out.idle;
             continue;
         }
-        const AABB* box = reg.try_get<AABB>(e);
+        const AABB* box = reg.try_get<const AABB>(e);
         const vec3 half = box != nullptr ? box->half : vec3{0.4f, 0.4f, 0.4f};
         const SteerStep st = steer_to_zone(
             *zones, gf, ground, tr.pos, half, cx, cy, cz, myZone, plan.room,

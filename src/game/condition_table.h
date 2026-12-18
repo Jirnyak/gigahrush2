@@ -12,7 +12,7 @@ namespace giga::game {
 
 using CondId = std::uint16_t;
 inline constexpr CondId kNoCond = 0xFFFFu;
-inline constexpr std::size_t kCondCount = 154;
+inline constexpr std::size_t kCondCount = 204;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
@@ -169,6 +169,56 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 187u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_homemade_ammo_manual: в сумке есть инструкция кустарных патронов
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 275u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_plasma: в слоте хвата держится магнитоплазменный излучатель
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 160u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_gauss: в слоте хвата держится рельсотрон Гаусса
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 10, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // str_10: сила не ниже 10: порог для старших силовых перков
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 10, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // agi_10: ловкость не ниже 10: порог для старших перков ловкости
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 10, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // int_10: интеллект не ниже 10: порог для старших инженерных перков
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 3, 10, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // cha_10: харизма не ниже 10: порог для старших перков влияния и торга
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 4, 10, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // wil_10: воля не ниже 10: порог для старших волевых перков
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 5, 10, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // end_10: выносливость не ниже 10: порог для старших перков выносливости
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 6, 10, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // vit_10: живучесть не ниже 10: порог для старших перков живучести
+    CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 7, 10, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // spd_10: скорость не ниже 10: порог для старших перков скорости
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // lv3: уровень не ниже 3: второй ярус перков
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 5, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 4, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv5_agile_4: уровень 5 и выше; ловкость не ниже 4
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 4, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv3_agile_4: уровень 3 и выше; ловкость не ниже 4
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 7, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 6, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv7_agile_6: уровень 7 и выше; ловкость не ниже 6
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 7, 2, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv3_fast_2: уровень 3 и выше; скорость не ниже 2
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 2, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv3_smart_2: уровень 3 и выше; интеллект не ниже 2
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 4, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv3_strong_4: уровень 3 и выше; сила не ниже 4
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 7, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 6, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv7_strong_6: уровень 7 и выше; сила не ниже 6
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 4, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv3_smart_4: уровень 3 и выше; интеллект не ниже 4
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 7, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 6, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv7_smart_6: уровень 7 и выше; интеллект не ниже 6
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 4, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 4, ObjectRef{}}, CondAtom{}}},  // lv3_str_agi_4: уровень 3 и выше; сила не ниже 4, ловкость не ниже 4
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 4, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 4, ObjectRef{}}, CondAtom{}}},  // lv3_agi_int_4: уровень 3 и выше; ловкость не ниже 4, интеллект не ниже 4
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 5, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 2, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv5_strong_2: уровень 5 и выше; сила не ниже 2
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 5, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 4, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv5_strong_4: уровень 5 и выше; сила не ниже 4
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 2, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv3_agile: уровень 3 и выше; ловкость не ниже 2
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 2, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv3_strong_2: уровень 3 и выше; сила не ниже 2
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 7, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 7, 6, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv7_fast_6: уровень 7 и выше; скорость не ниже 6
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 2, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 2, ObjectRef{}}, CondAtom{}}},  // lv3_agi_int_2: уровень 3 и выше; ловкость не ниже 2, интеллект не ниже 2
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 5, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 4, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 4, ObjectRef{}}, CondAtom{}}},  // lv5_agi_int_4: уровень 5 и выше; ловкость не ниже 4, интеллект не ниже 4
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 2, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 2, ObjectRef{}}, CondAtom{}}},  // lv3_str_agi_2: уровень 3 и выше; сила не ниже 2, ловкость не ниже 2
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 5, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 4, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 4, ObjectRef{}}, CondAtom{}}},  // lv5_str_agi_4: уровень 5 и выше; сила не ниже 4, ловкость не ниже 4
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 3, 4, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv3_cha_4: уровень 3 и выше; харизма не ниже 4
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 6, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv3_strong_6: уровень 3 и выше; сила не ниже 6
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 5, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 4, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv5_smart_4: уровень 5 и выше; интеллект не ниже 4
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 3, ObjectRef{}}, CondAtom{}}},  // lv3_str_int_3: уровень 3 и выше; сила не ниже 3, интеллект не ниже 3
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 5, 2, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv3_enduring_2: уровень 3 и выше; выносливость не ниже 2
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 4, 2, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv3_willful_2: уровень 3 и выше; воля не ниже 2
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 5, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 4, 4, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv5_willful_4: уровень 5 и выше; воля не ниже 4
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 5, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 5, 4, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv5_enduring_4: уровень 5 и выше; выносливость не ниже 4
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 5, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 6, 4, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv5_vital_4: уровень 5 и выше; живучесть не ниже 4
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 7, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 6, 6, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv7_vital_6: уровень 7 и выше; живучесть не ниже 6
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 5, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 1, 2, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 2, ObjectRef{}}, CondAtom{}}},  // lv5_agi_int_2: уровень 5 и выше; ловкость не ниже 2, интеллект не ниже 2
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 7, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 4, 6, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv7_willful_6: уровень 7 и выше; воля не ниже 6
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 6, 2, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv3_vital_2: уровень 3 и выше; живучесть не ниже 2
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 5, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 7, 4, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv5_fast_4: уровень 5 и выше; скорость не ниже 4
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 7, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 5, 6, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv7_enduring_6: уровень 7 и выше; выносливость не ниже 6
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 7, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 3, 6, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv7_cha_6: уровень 7 и выше; харизма не ниже 6
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 5, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 6, 3, ObjectRef{}}, CondAtom{}}},  // lv3_end_vit_3: уровень 3 и выше; выносливость не ниже 3, живучесть не ниже 3
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 4, 3, ObjectRef{}}, CondAtom{}}},  // lv3_int_wil_3: уровень 3 и выше; интеллект не ниже 3, воля не ниже 3
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 3, 2, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv3_cha_2: уровень 3 и выше; харизма не ниже 2
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 5, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 4, 3, ObjectRef{}}, CondAtom{}}},  // lv5_int_wil_3: уровень 5 и выше; интеллект не ниже 3, воля не ниже 3
+    CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 3, ObjectRef{}}, CondAtom{CondAtomKind::Attr, CondRole::Self, false, 2, 6, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // lv3_smart_6: уровень 3 и выше; интеллект не ниже 6
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
@@ -326,6 +376,56 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "has_homemade_ammo_manual",
     "holding_plasma",
     "holding_gauss",
+    "str_10",
+    "agi_10",
+    "int_10",
+    "cha_10",
+    "wil_10",
+    "end_10",
+    "vit_10",
+    "spd_10",
+    "lv3",
+    "lv5_agile_4",
+    "lv3_agile_4",
+    "lv7_agile_6",
+    "lv3_fast_2",
+    "lv3_smart_2",
+    "lv3_strong_4",
+    "lv7_strong_6",
+    "lv3_smart_4",
+    "lv7_smart_6",
+    "lv3_str_agi_4",
+    "lv3_agi_int_4",
+    "lv5_strong_2",
+    "lv5_strong_4",
+    "lv3_agile",
+    "lv3_strong_2",
+    "lv7_fast_6",
+    "lv3_agi_int_2",
+    "lv5_agi_int_4",
+    "lv3_str_agi_2",
+    "lv5_str_agi_4",
+    "lv3_cha_4",
+    "lv3_strong_6",
+    "lv5_smart_4",
+    "lv3_str_int_3",
+    "lv3_enduring_2",
+    "lv3_willful_2",
+    "lv5_willful_4",
+    "lv5_enduring_4",
+    "lv5_vital_4",
+    "lv7_vital_6",
+    "lv5_agi_int_2",
+    "lv7_willful_6",
+    "lv3_vital_2",
+    "lv5_fast_4",
+    "lv7_enduring_6",
+    "lv7_cha_6",
+    "lv3_end_vit_3",
+    "lv3_int_wil_3",
+    "lv3_cha_2",
+    "lv5_int_wil_3",
+    "lv3_smart_6",
 }};
 
 } // namespace giga::game

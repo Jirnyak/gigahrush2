@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "core/rng.h"
+#include "core/wrap.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
 #include "game/combat.h"
@@ -232,9 +233,10 @@ public:
     // Non-expired traces in `id`'s row at `now`. Telemetry and tests; O(kMemSlots).
     std::uint32_t live_traces(NpcId id, double now) const;
 
-    // Drop every trace for one record (death, or an explicit forget). Cheap and
-    // allocation-free; does NOT shrink the column.
-    void forget(NpcId id);
+    void forget(NpcId id) {
+        if (id >= rows_.size()) return;
+        rows_[id] = MemoryRow{};
+    }
 
     // Rows the column currently covers. 0 until the first remember().
     std::uint32_t rows() const { return static_cast<std::uint32_t>(rows_.size()); }
@@ -250,8 +252,6 @@ public:
     std::uint32_t evictions() const { return evictions_; }
 
 private:
-    void ensure(NpcId id);
-
     std::vector<MemoryRow> rows_;
     std::uint32_t writes_ = 0;
     std::uint32_t coalesced_ = 0;
@@ -353,9 +353,22 @@ inline float stickiness_amount(float stateTimer) {
 
 void score_verbs(const Perception& p, const Needs& needs, float out[kVerbCount]);
 
-std::uint8_t select_verb_raw(const float scores[kVerbCount]);
+inline std::uint8_t select_verb_raw(const float scores[kVerbCount]) {
+    std::uint8_t best = 0;
+    for (std::uint8_t i = 1; i < kVerbCount; ++i) {
+        if (scores[i] > scores[best]) best = i;
+    }
+    return best;
+}
 
-std::uint8_t select_verb(const float scores[kVerbCount], std::uint8_t current);
+inline std::uint8_t select_verb(const float scores[kVerbCount],
+                                std::uint8_t current) {
+    const std::uint8_t best = select_verb_raw(scores);
+    if (current >= kVerbCount) return best;
+    if (best == current) return current;
+    if (scores[best] > scores[current] + kSwitchMargin) return best;
+    return current;
+}
 
 struct AiConfig {
     bool enabled = false;
@@ -439,7 +452,13 @@ struct BoiCensus {
 };
 BoiCensus boi_census(const Registry& reg, const NpcPool& pool, LayerId layer);
 
-bool ai_remember_cell(AiMemory& mem, NpcId id, std::uint8_t kind, int cx, int cy,
-                      int cz, float strength01, double now);
+inline bool ai_remember_cell(AiMemory& mem, NpcId id, std::uint8_t kind, int cx, int cy,
+                             int cz, float strength01, double now) {
+    if (fact_is_actor(kind)) return false;
+    return mem.remember(
+        id, kind,
+        mem_pack_cell(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz)),
+        strength01, now);
+}
 
 } // namespace giga::game

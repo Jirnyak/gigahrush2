@@ -18,6 +18,9 @@ src/world/                  core
 src/ecs/                    core
 src/sim/                    core
 src/game/                   core
+src/game/brains/            open
+src/game/brains/brain_registry.h core
+src/game/brains/brain_registry.cpp core
 src/game/floors/            open
 src/game/programs/          open
 src/app/                    shell

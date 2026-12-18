@@ -8,6 +8,9 @@
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/brains/beast_brain.h"
+#include "game/brains/brain_registry.h"
+#include "game/brains/resident_brain.h"
 #include "game/embody.h"
 #include "game/event_bus.h"
 #include "game/guide.h"
@@ -38,6 +41,52 @@ namespace giga::game {
 namespace {
 
 constexpr std::uint8_t kAlarmNoiseDb = 85u;
+
+void ensure_builtin_brains() {
+    static const bool registered = [] {
+        register_resident_brain();
+        register_beast_brain();
+        return true;
+    }();
+    (void)registered;
+}
+
+const BrainModuleDesc* resolve_resident_brain(std::uint8_t brainId) {
+    ensure_builtin_brains();
+    const std::size_t idx = static_cast<std::size_t>(brainId) < kBrainCount
+                                ? static_cast<std::size_t>(brainId)
+                                : kBrainCount - 1;
+    if (const BrainModuleDesc* exact = brain_find(kBrainIds[idx])) return exact;
+    return brain_find("resident");
+}
+
+struct BrainDriverCtx {
+    Registry* reg = nullptr;
+    const ZoneNav* zones = nullptr;
+    GravityFrame gf{};
+    SteerGround ground{};
+};
+
+bool driver_steer_pursue(void* raw, Entity self, const vec3& pos,
+                         const vec3& toTarget, const vec3& bearing,
+                         float speed, SteerRank rank, Target& out) {
+    const auto* c = static_cast<const BrainDriverCtx*>(raw);
+    return steer_pursue(*c->reg, self, c->zones, c->gf, c->ground, pos,
+                        toTarget, bearing, speed, rank, out);
+}
+
+bool driver_steer_quit(void* raw, Entity self, SteerRank rank, RoomId here) {
+    const auto* c = static_cast<const BrainDriverCtx*>(raw);
+    return steer_quit(*c->reg, self, rank, here);
+}
+
+RoomId driver_steer_exit(void* raw, Entity self, const vec3& pos,
+                         RoomId from, const vec3& want) {
+    const auto* c = static_cast<const BrainDriverCtx*>(raw);
+    if (c->zones == nullptr) return kNoRoom;
+    return steer_exit_toward(*c->reg, self, *c->zones, c->gf, c->ground,
+                             pos, from, want);
+}
 
 inline bool finite3(const vec3& v) {
     return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
@@ -280,38 +329,18 @@ void score_verbs(const Perception& p, const Needs& needs,
     }
 }
 
-std::uint8_t select_verb_raw(const float scores[kVerbCount]) {
-    std::uint8_t best = 0;
-    for (std::uint8_t i = 1; i < kVerbCount; ++i) {
-        if (scores[i] > scores[best]) best = i; // strict > => ties favour lower i
-    }
-    return best;
-}
-
-std::uint8_t select_verb(const float scores[kVerbCount],
-                         std::uint8_t current) {
-    const std::uint8_t best = select_verb_raw(scores);
-    if (current >= kVerbCount) return best; // no valid current (kVerbNone)
-    if (best == current) return current;
-    if (scores[best] > scores[current] + kSwitchMargin) return best;
-    return current;
-}
-
-void AiMemory::ensure(NpcId id) {
-    if (id < rows_.size()) return;
-    std::size_t want = rows_.empty() ? static_cast<std::size_t>(kMemChunk)
-                                     : rows_.size() * 2;
-    while (want <= static_cast<std::size_t>(id)) want *= 2;
-    if (want > static_cast<std::size_t>(kNpcPoolSize))
-        want = static_cast<std::size_t>(kNpcPoolSize);
-    rows_.resize(want); // MemoryRow default-constructs to all-FactNone == empty
-}
-
 bool AiMemory::remember(NpcId id, std::uint8_t kind, std::uint32_t payload,
                         float strength01, double now) {
     if (kind == FactNone || kind >= kFactKindCount) return false;
     if (id >= kNpcPoolSize) return false; // the column can never cover it
-    ensure(id);
+    if (id >= rows_.size()) {
+        std::size_t want = rows_.empty() ? static_cast<std::size_t>(kMemChunk)
+                                         : rows_.size() * 2;
+        while (want <= static_cast<std::size_t>(id)) want *= 2;
+        if (want > static_cast<std::size_t>(kNpcPoolSize))
+            want = static_cast<std::size_t>(kNpcPoolSize);
+        rows_.resize(want);
+    }
 
     MemoryRow& row = rows_[id];
     const float t = static_cast<float>(now);
@@ -364,20 +393,6 @@ std::uint32_t AiMemory::live_traces(NpcId id, double now) const {
         ++n;
     }
     return n;
-}
-
-void AiMemory::forget(NpcId id) {
-    if (id >= rows_.size()) return;
-    rows_[id] = MemoryRow{};
-}
-
-bool ai_remember_cell(AiMemory& mem, NpcId id, std::uint8_t kind, int cx, int cy,
-                      int cz, float strength01, double now) {
-    if (fact_is_actor(kind)) return false;
-    return mem.remember(
-        id, kind,
-        mem_pack_cell(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz)),
-        strength01, now);
 }
 
 MemoryRecall ai_recall(const AiMemory& mem, NpcId id, int cx, int cy, int cz,
@@ -518,16 +533,18 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
     }
     const GravityFrame gf =
         steer_frame_of(world != nullptr ? &world->gravity() : nullptr);
-    const auto tangent = [&gf](float x, float y, float z) {
-        return steer_tangent(gf, x, y, z);
-    };
     // Земля сторожа края — та же, что возьмёт писатель: выход упёршегося
     // бегства судится той же дверью шага ([game/guide.h] `steer_exit_toward`).
     const SteerGround ground =
         steer_ground_of(&grid, world != nullptr ? &world->gravity() : nullptr);
+    BrainDriverCtx driverCtx{&reg, zones, gf, ground};
+    const BrainWorldView worldView{
+        gf, ground, zones, &grid, layer, tick, now, dt, &driverCtx,
+        &driver_steer_pursue, &driver_steer_quit, &driver_steer_exit, nullptr};
     MemoryRecall recall;
 
     steer_pool_warm(reg);
+    (void)reg.storage<BrainWordState>();
     // СКОРОСТИ В ВИДЕ НЕТ: бегство заявляет ПЕЛЕНГ, пишет `guide_step`.
     auto view = reg.view<AiBrain, const NpcRef, const Transform>();
     for (auto e : view) {
@@ -563,7 +580,9 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
             if (ai_remember_cell(*mem, id, FactThreat, cx, cy, cz, frac, now))
                 ++out.remembered;
             if (const Offence* off = reg.try_get<const Offence>(e);
-                off != nullptr && reg.valid(off->who)) {
+                off != nullptr && off->tick != kNoTick &&
+                tick >= off->tick && tick - off->tick <= kPerceivePeriod * 2u &&
+                reg.valid(off->who)) {
                 if (const NpcRef* onr = reg.try_get<const NpcRef>(off->who);
                     onr != nullptr && pool.valid(onr->id) && onr->id != id) {
                     if (mem->remember(id, fact_of_verb(kVerbCombat), onr->id, 1.0f, now))
@@ -604,7 +623,7 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
             p.hp = static_cast<float>(hpNow);
             p.maxHp = static_cast<float>(pool.max_hp(id));
             p.danger = dangerHere;
-            const Equipped* eq = reg.try_get<Equipped>(e);
+            const Equipped* eq = reg.try_get<const Equipped>(e);
             const Inventory& inv = pool.inventory(id);
             const bool selfRanged = loaded_gun(inv, eq) != kInvalidItem;
             const bool selfMelee = (equipped_melee(inv, eq) != kInvalidItem);
@@ -706,95 +725,57 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
         }
         brain.stateTimer += dt;
 
-        vec3 dir{0.0f, 0.0f, 0.0f};
-        bool owned = false;
-        bool viaMemory = false;
-        // Класс исполнения — колонка steer из verbs.csv, не switch по enum'у:
-        // away — поведение прежнего switch по IntentFlee.
-        if (brain.currentVerb < kVerbCount &&
-            kVerbSteer[brain.currentVerb] == VerbSteer::Away) {
-            if (!owned && danger != nullptr) {
-                // Down the gradient: the field is danger, so safety is -grad.
-                const vec3 g = diffusion_gradient(*danger, grid, cx, cy, cz);
-                const vec3 away = tangent(-g.x, -g.y, -g.z);
-                const float d2 = away.x * away.x + away.y * away.y + away.z * away.z;
-                if (d2 > kMinFleeGrad2) {
-                    dir = away * (1.0f / std::sqrt(d2));
-                    owned = true;
-                }
-            }
-            if (!owned && senNow != nullptr && senNow->foe != entt::null &&
-                reg.valid(senNow->foe) && !reg.any_of<Dead, Corpse>(senNow->foe)) {
-                if (const Transform* ft = reg.try_get<const Transform>(senNow->foe);
-                    ft != nullptr && ft->layer == layer && finite3(ft->pos)) {
-                    const vec3 fromFoe = wrap_delta3(ft->pos, tr.pos, kWorldExtent);
-                    const vec3 away = tangent(fromFoe.x, fromFoe.y, fromFoe.z);
-                    const float d2 = away.x * away.x + away.y * away.y + away.z * away.z;
-                    if (d2 > 1e-8f) {
-                        dir = away * (1.0f / std::sqrt(d2));
-                        owned = true;
-                    }
-                }
-            }
-            if (!owned && haveRecall && recall.haveAway) {
-                // след — данные (x, y): проекция на плоскость хода может обнулить его; ноль не берём — тело бы замерло
-                const vec3 away = tangent(recall.awayX, recall.awayY, 0.0f);
-                const float d2 = away.x * away.x + away.y * away.y + away.z * away.z;
-                if (d2 > 1e-8f) {
-                    dir = away * (1.0f / std::sqrt(d2));
-                    owned = true;
-                    viaMemory = true;
-                }
-            }
-            if (!owned) {
-                if (const Aim* aim = reg.try_get<const Aim>(e);
-                    aim != nullptr &&
-                    stamp - aim->tick <= static_cast<std::uint32_t>(kSimHz) * 3u &&
-                    finite3(aim->point)) {
-                    const vec3 fromNoise = wrap_delta3(aim->point, tr.pos, kWorldExtent);
-                    const vec3 away = tangent(fromNoise.x, fromNoise.y, fromNoise.z);
-                    const float d2 = away.x * away.x + away.y * away.y + away.z * away.z;
-                    if (d2 > 1e-8f) {
-                        dir = away * (1.0f / std::sqrt(d2));
-                        owned = true;
-                    } else {
-                        dir = look_birth_dir(gf, idSeed);
-                        owned = true;
-                    }
-                }
-            }
-        }
-
-
         ++out.byVerb[brain.currentVerb < kVerbCount
                            ? brain.currentVerb
                            : static_cast<std::uint8_t>(kVerbWander)];
 
-        RoomId fleeExit = kNoRoom;
-        if (owned && zones != nullptr) {
-            const RoomId mine = zone_of_body(*zones, cx, cy, cz);
-            if (steer_quit(reg, e, SteerRank::Flee, mine)) {
-                fleeExit = steer_exit_toward(reg, e, *zones, gf, ground, tr.pos,
-                                             mine, dir);
-                if (fleeExit == kNoRoom) owned = false;
+        BrainRequest req;
+        const BrainModuleDesc* brainMod = resolve_resident_brain(pool.brain(id));
+        if (brainMod != nullptr && brainMod->decide != nullptr &&
+            brain.currentVerb < kVerbCount &&
+            kVerbSteer[brain.currentVerb] == VerbSteer::Away) {
+            BrainBodyView body;
+            body.pos = tr.pos;
+            body.idSeed = idSeed;
+            body.brainProfileId = pool.brain(id);
+            body.currentVerb = brain.currentVerb;
+            body.stateTimer = brain.stateTimer;
+            body.myZone = zones != nullptr ? zone_of_body(*zones, cx, cy, cz) : kNoRoom;
+            if (danger != nullptr) {
+                body.dangerGrad = diffusion_gradient(*danger, grid, cx, cy, cz);
+                body.hasDangerGrad = true;
             }
+            if (senNow != nullptr && senNow->foe != entt::null &&
+                reg.valid(senNow->foe) && !reg.any_of<Dead, Corpse>(senNow->foe)) {
+                if (const Transform* ft = reg.try_get<const Transform>(senNow->foe);
+                    ft != nullptr && ft->layer == layer && finite3(ft->pos)) {
+                    body.foePos = ft->pos;
+                    body.hasFoe = true;
+                }
+            }
+            if (haveRecall && recall.haveAway) {
+                body.memoryAway = vec3{recall.awayX, recall.awayY, 0.0f};
+                body.hasMemoryAway = true;
+            }
+            if (const Aim* aim = reg.try_get<const Aim>(e);
+                aim != nullptr && finite3(aim->point)) {
+                body.aimPoint = aim->point;
+                body.hasAim = true;
+                body.aimFresh =
+                    stamp - aim->tick <= static_cast<std::uint32_t>(kSimHz) * 3u;
+            }
+            BrainWordState& words = reg.get_or_emplace<BrainWordState>(e);
+            brainMod->decide(worldView, body, e, words, req);
         }
 
-        if (!owned) {
+        if (!req.hasSteer) {
             ++out.wanderOwned;
             continue;
         }
 
         ++out.aiOwned;
-        if (viaMemory) ++out.memoryFled;
-        // Скорость бегства — политика исполнителя, не колонка: kFleeSpeed у flee и safety, дела — шагом.
-        const float speed = (brain.currentVerb == kVerbFlee ||
-                             brain.currentVerb == kVerbSafety)
-                                ? kFleeSpeed
-                                : kErrandSpeed;
-        steer_claim(reg, e, tick, SteerRank::Flee,
-                    fleeExit != kNoRoom ? target_zone(fleeExit, speed)
-                                        : target_dir(dir, speed));
+        if (req.viaMemory) ++out.memoryFled;
+        steer_claim(reg, e, tick, req.steerRank, req.steerTarget);
     }
     return out;
 }
@@ -886,7 +867,7 @@ PatrolTick ai_patrol_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             ++out.repicked;
         }
 
-        const AABB* box = reg.try_get<AABB>(e);
+        const AABB* box = reg.try_get<const AABB>(e);
         const SteerStep st = steer_to_zone(
             zones, gf, ground, tr.pos,
             box != nullptr ? box->half : vec3{0.4f, 0.4f, 0.4f}, cx, cy, cz,
@@ -1045,8 +1026,13 @@ std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
     const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
     const GravityFrame gf = steer_frame_of(gravity);
     const SteerGround ground = steer_ground_of(grid, gravity);
+    BrainDriverCtx driverCtx{&reg, zones, gf, ground};
+    const BrainWorldView worldView{
+        gf, ground, zones, grid, layer, tick, 0.0, 0.0f, &driverCtx,
+        &driver_steer_pursue, &driver_steer_quit, &driver_steer_exit, nullptr};
     steer_pool_warm(reg);
     (void)reg.storage<HandTrigger>();
+    (void)reg.storage<BrainWordState>();
     std::uint32_t triggered = 0;
     auto view = reg.view<const AiBrain, const NpcRef, const Transform,
                          const Senses, const Aim, const Equipped>();
@@ -1063,133 +1049,88 @@ std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
         if (stamp - view.get<const Aim>(e).tick >= kAimFreshTicks) continue;
         const NpcId id = view.get<const NpcRef>(e).id;
         if (!pool.valid(id) || !pool.alive(id)) continue;
+        const Transform* ft = reg.try_get<const Transform>(foe);
+        if (ft == nullptr || ft->layer != layer) continue;
+
+        const BrainModuleDesc* brainMod = resolve_resident_brain(pool.brain(id));
+        if (brainMod == nullptr || brainMod->combat == nullptr) continue;
+
         const Inventory& inv = pool.inventory(id);
         const Equipped& eq = view.get<const Equipped>(e);
-        std::uint8_t gunSockets = 0;
-        std::uint8_t readyGunSockets = 0;
-        bool reloading = false;
+        const vec3 pos = view.get<const Transform>(e).pos;
+
+        BrainBodyView body;
+        body.pos = pos;
+        body.eye = body_eye_at(reg, e, pos, gf);
+        body.foePos = ft->pos;
+        body.foeEye = body_eye_at(reg, foe, ft->pos, gf);
+        body.hasFoe = true;
+        body.brainProfileId = pool.brain(id);
+        body.currentVerb = brain.currentVerb;
+        body.stateTimer = brain.stateTimer;
+        const float maxHp = static_cast<float>(pool.max_hp(id));
+        body.hpFrac = maxHp > 0.0f
+                          ? giga::clamp01(static_cast<float>(pool.hp(id)) / maxHp)
+                          : 1.0f;
+        body.myZone = zones != nullptr
+                          ? zone_of_body(*zones, cell_of_metres(pos.x),
+                                         cell_of_metres(pos.y), cell_of_metres(pos.z))
+                          : kNoRoom;
+        if (const Look* lk = reg.try_get<const Look>(e)) {
+            body.lookDir = lk->dir;
+            body.hasLook = true;
+        }
+
         const Acting* act = reg.try_get<const Acting>(e);
         for (int h = 0; h < 2; ++h) {
             const ItemId it = equipped_hand(inv, eq, h == 1);
-            if (hand_verb(it) == HandVerb::Shoot && gun_loaded(inv, it)) {
-                gunSockets = static_cast<std::uint8_t>(gunSockets | (1u << h));
+            const HandVerb hv = hand_verb(it);
+            if (hv == HandVerb::Shoot && gun_loaded(inv, it)) {
+                body.gunSockets = static_cast<std::uint8_t>(body.gunSockets | (1u << h));
                 const ActSlot hs = h == 1 ? ActSlot::HandR : ActSlot::HandL;
-                if (act != nullptr && acting_what(*act, hs, tick) == kActReload)
-                    reloading = true;
-                else
-                    readyGunSockets = static_cast<std::uint8_t>(readyGunSockets | (1u << h));
+                if (act != nullptr && acting_what(*act, hs, tick) == kActReload) {
+                    body.reloading = true;
+                } else {
+                    body.readyGunSockets =
+                        static_cast<std::uint8_t>(body.readyGunSockets | (1u << h));
+                    const RangedDef* rd = ranged_for_item(it);
+                    if (rd != nullptr && rd->cooldownMs <= 160u &&
+                        brain.stateTimer >= 0.28f) {
+                        const float phase = std::fmod(brain.stateTimer - 0.28f, 0.93f);
+                        if (phase >= 0.55f) body.rapidGunInBurst = true;
+                    }
+                }
+            } else if (hv == HandVerb::Swing) {
+                body.meleeSockets = static_cast<std::uint8_t>(body.meleeSockets | (1u << h));
+                body.meleeReach =
+                    std::max(body.meleeReach, melee_reach(hand_melee(&inv, &eq, h == 1)));
             }
         }
-        if (gunSockets != 0) {
-            const Transform* ft = reg.try_get<const Transform>(foe);
-            if (ft == nullptr || ft->layer != layer) continue;
-            const vec3 pos = view.get<const Transform>(e).pos;
-            const vec3 toFoe = wrap_delta3(pos, ft->pos, kWorldExtent);
-            const float dist2 = dot(toFoe, toFoe);
-            if (readyGunSockets == 0 && reloading) {
-                Target reloadMove = target_hold();
-                if (dist2 <= 2.2f * 2.2f) {
-                    const vec3 back = steer_tangent(gf, -toFoe.x, -toFoe.y, -toFoe.z);
-                    const float bLen = length(back);
-                    if (bLen > 1e-4f)
-                        reloadMove = target_dir(back * (1.0f / bLen), kWalkSpeedMps);
-                }
-                (void)steer_claim(reg, e, tick, SteerRank::Fight, reloadMove);
-                continue;
-            }
-            const vec3 eye = body_eye_at(reg, e, pos, gf);
-            const vec3 foeEye = body_eye_at(reg, foe, ft->pos, gf);
-            const vec3 toFoeEye = wrap_delta3(eye, foeEye, kWorldExtent);
+
+        if (body.gunSockets != 0u) {
+            const vec3 toFoeEye = wrap_delta3(body.eye, body.foeEye, kWorldExtent);
             const float eyeDist = length(toFoeEye);
-            if (grid != nullptr && eyeDist > 0.25f && sight_blocked(*grid, eye, eye + toFoeEye)) {
-                Target walk = target_hold();
-                if (!steer_pursue(reg, e, zones, gf, ground, pos, toFoe, toFoe,
-                                  kRunSpeedMps, SteerRank::Fight, walk)) {
-                    const RoomId here =
-                        zones != nullptr
-                            ? zone_of_body(*zones, cell_of_metres(pos.x),
-                                           cell_of_metres(pos.y), cell_of_metres(pos.z))
-                            : kNoRoom;
-                    if (steer_quit(reg, e, SteerRank::Fight, here)) continue;
-                }
-                steer_claim(reg, e, tick, SteerRank::Fight, walk);
-                continue;
-            }
-            if (eyeDist > 0.35f) {
+            body.losBlocked =
+                grid != nullptr && eyeDist > 0.25f &&
+                sight_blocked(*grid, body.eye, body.eye + toFoeEye);
+            if (!body.losBlocked && eyeDist > 0.35f) {
                 const vec3 dirEye = toFoeEye * (1.0f / eyeDist);
-                vec3 sideDir{0.0f, 0.0f, 0.0f};
-                if (friendly_in_line_of_fire(reg, pool, layer, e, id, foe, eye,
-                                             dirEye, eyeDist, gf, sideDir)) {
-                    const Target move = dot(sideDir, sideDir) > 1e-4f
-                                            ? target_dir(sideDir, kWalkSpeedMps)
-                                            : target_hold();
-                    (void)steer_claim(reg, e, tick, SteerRank::Fight, move);
-                    continue;
-                }
-                if (const Look* lk = reg.try_get<const Look>(e);
-                    lk != nullptr &&
-                    !looking_at(lk->dir, toFoeEye.x, toFoeEye.y, toFoeEye.z, 0.90f)) {
-                    (void)steer_claim(reg, e, tick, SteerRank::Fight, target_hold());
-                    continue;
-                }
+                body.friendlyBlockingFire = friendly_in_line_of_fire(
+                    reg, pool, layer, e, id, foe, body.eye, dirEye, eyeDist, gf,
+                    body.friendlyAvoidDir);
             }
-            constexpr float kAimTelegraphSec = 0.28f;
-            if (brain.stateTimer < kAimTelegraphSec) {
-                (void)steer_claim(reg, e, tick, SteerRank::Fight, target_hold());
-                continue;
-            }
-            bool inBurstPause = false;
-            for (int h = 0; h < 2; ++h) {
-                if ((readyGunSockets & (1u << h)) == 0u) continue;
-                const RangedDef* rd = ranged_for_item(equipped_hand(inv, eq, h == 1));
-                if (rd != nullptr && rd->cooldownMs <= 160u) {
-                    const float fireTime = brain.stateTimer - kAimTelegraphSec;
-                    const float phase = std::fmod(fireTime, 0.93f);
-                    if (phase >= 0.55f) inBurstPause = true;
-                }
-            }
-            if (inBurstPause) {
-                (void)steer_claim(reg, e, tick, SteerRank::Fight, target_hold());
-                continue;
-            }
-            if (!steer_claim(reg, e, tick, SteerRank::Fight, target_hold())) continue;
-            hand_trigger(reg, e, tick, readyGunSockets);
+        }
+
+        BrainWordState& words = reg.get_or_emplace<BrainWordState>(e);
+        BrainRequest req;
+        brainMod->combat(worldView, body, e, words, req);
+
+        if (!req.hasSteer) continue;
+        if (!steer_claim(reg, e, tick, req.steerRank, req.steerTarget)) continue;
+        if (req.triggerSockets != 0u) {
+            hand_trigger(reg, e, tick, req.triggerSockets);
             ++triggered;
-            continue;
         }
-        std::uint8_t sockets = 0;
-        {
-            const Transform* ft = reg.try_get<const Transform>(foe);
-            if (ft == nullptr || ft->layer != layer) continue;
-            float reach = 0.0f;
-            for (int h = 0; h < 2; ++h)
-                if (hand_verb(equipped_hand(inv, eq, h == 1)) == HandVerb::Swing) {
-                    sockets = static_cast<std::uint8_t>(sockets | (1u << h));
-                    reach = std::max(reach, melee_reach(hand_melee(&inv, &eq, h == 1)));
-                }
-            if (sockets == 0) continue;
-            const vec3 pos = view.get<const Transform>(e).pos;
-            const vec3 toFoe = wrap_delta3(pos, ft->pos, kWorldExtent);
-            if (toFoe.x * toFoe.x + toFoe.y * toFoe.y + toFoe.z * toFoe.z >
-                reach * reach) {
-                Target walk = target_hold();
-                if (!steer_pursue(reg, e, zones, gf, ground, pos, toFoe, toFoe,
-                                  kRunSpeedMps, SteerRank::Fight, walk)) {
-                    const RoomId here =
-                        zones != nullptr
-                            ? zone_of_body(*zones, cell_of_metres(pos.x),
-                                           cell_of_metres(pos.y), cell_of_metres(pos.z))
-                            : kNoRoom;
-                    if (steer_quit(reg, e, SteerRank::Fight, here)) continue;
-                }
-                // пеленг упёрся без отказа дозора — держать место: заявка, пропущенная на тик, рвёт деяние и списывает цену заново
-                steer_claim(reg, e, tick, SteerRank::Fight, walk);
-                continue;
-            }
-        }
-        if (!steer_claim(reg, e, tick, SteerRank::Fight, target_hold())) continue;
-        hand_trigger(reg, e, tick, sockets);
-        ++triggered;
     }
     return triggered;
 }
@@ -1203,19 +1144,19 @@ BoiCensus boi_census(const Registry& reg, const NpcPool& pool, LayerId layer) {
         const NpcId id = view.get<const NpcRef>(e).id;
         if (!pool.valid(id) || !pool.alive(id)) continue;
         ++out.bodies;
-        const Offence* off = reg.try_get<Offence>(e);
+        const Offence* off = reg.try_get<const Offence>(e);
         if (off != nullptr) ++out.offended;
-        if (const Senses* s = reg.try_get<Senses>(e);
+        if (const Senses* s = reg.try_get<const Senses>(e);
             s != nullptr && s->foe != entt::null && reg.valid(s->foe) &&
             !reg.any_of<Dead, Corpse>(s->foe)) {
             ++out.seeFoe;
             if (off != nullptr && off->who == s->foe) ++out.foeIsOffender;
         }
-        if (const AiBrain* b = reg.try_get<AiBrain>(e);
+        if (const AiBrain* b = reg.try_get<const AiBrain>(e);
             b != nullptr && b->currentVerb == kVerbCombat)
             ++out.fight;
         const Inventory& inv = pool.inventory(id);
-        const Equipped* eq = reg.try_get<Equipped>(e);
+        const Equipped* eq = reg.try_get<const Equipped>(e);
         if (loaded_gun(inv, eq) != kInvalidItem) {
             ++out.gunLoaded;
         } else if (equipped_ranged(inv, eq) != kInvalidItem) {

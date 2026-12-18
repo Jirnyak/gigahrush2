@@ -33,7 +33,6 @@ std::int32_t place_interest(const FloorRooms& fr, RoomId id,
 int place_target_cell(const FloorRooms& fr, RoomId id, int cx, int cy, int cz,
                       int& tx, int& ty, int& tz);
 
-std::int32_t place_cost(const FloorRooms& fr, const Room& r, int cx, int cy, int cz);
 std::int32_t place_cost(const FloorRooms& fr, RoomId id, int cx, int cy, int cz);
 
 // Лишнее тело стоит как путь в один бин: kPlacePathCostPerCell (1) × 8 клеток

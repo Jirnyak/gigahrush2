@@ -14,7 +14,7 @@ namespace giga::game {
 using EffectId = std::uint16_t;
 inline constexpr EffectId kNoEffect = 0xFFFFu;
 inline constexpr std::uint8_t kPerNone = 0xFF;
-inline constexpr std::size_t kEffectCount = 676;
+inline constexpr std::size_t kEffectCount = 733;
 
 struct EffectDef {
     Quantity quantity;
@@ -702,6 +702,63 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_assault_ak_2_iron_constitution: перк assault_ak_2: свой эффект (выделен из iron_constitution)
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_hightech_emitter_1_cold_mind: перк hightech_emitter_1: свой эффект (выделен из cold_mind)
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.3f, 0u, 46, kPerNone},  // pk_hightech_emitter_2_archive_terminal_psi: перк hightech_emitter_2: свой эффект (выделен из archive_terminal_psi)
+    EffectDef{Quantity::Cha, EffectOp::Add, 1.0f, 0u, kNoCond, kPerNone},  // origin_add_cha: дарёный перк начала: +1 к харизме
+    EffectDef{Quantity::End, EffectOp::Add, 1.0f, 0u, kNoCond, kPerNone},  // origin_add_end: дарёный перк начала: +1 к выносливости
+    EffectDef{Quantity::Vit, EffectOp::Add, 1.0f, 0u, kNoCond, kPerNone},  // origin_add_vit: дарёный перк начала: +1 к живучести
+    EffectDef{Quantity::Int, EffectOp::Add, 1.0f, 0u, kNoCond, kPerNone},  // origin_add_int: дарёный перк начала: +1 к интеллекту
+    EffectDef{Quantity::Str, EffectOp::Add, 1.0f, 0u, kNoCond, kPerNone},  // origin_add_str: дарёный перк начала: +1 к силе
+    EffectDef{Quantity::Agi, EffectOp::Add, 1.0f, 0u, kNoCond, kPerNone},  // origin_add_agi: дарёный перк начала: +1 к ловкости
+    EffectDef{Quantity::Wil, EffectOp::Add, 1.0f, 0u, kNoCond, kPerNone},  // origin_add_wil: дарёный перк начала: +1 к воле
+    EffectDef{Quantity::Spd, EffectOp::Add, 1.0f, 0u, kNoCond, kPerNone},  // origin_add_spd: дарёный перк начала: +1 к скорости
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.35f, 0u, kNoCond, kPerNone},  // t10_str_carry: перк порога 10 (сила): +35% переносимого веса
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.3f, 0u, kNoCond, kPerNone},  // t10_str_melee: перк порога 10 (сила): +30% ближнего урона
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.45f, 0u, kNoCond, kPerNone},  // t10_agi_spread: перк порога 10 (ловкость): -31% разброса стрельбы
+    EffectDef{Quantity::Noise, EffectOp::Inv, 0.35f, 0u, kNoCond, kPerNone},  // t10_agi_noise: перк порога 10 (ловкость): -26% шумности шагов
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.32f, 0u, kNoCond, kPerNone},  // t10_int_xp: перк порога 10 (интеллект): +32% опыта за деяния
+    EffectDef{Quantity::SightRange, EffectOp::Pct, 0.28f, 0u, kNoCond, kPerNone},  // t10_int_sight: перк порога 10 (интеллект): +28% дальности зрения
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.25f, 0u, kNoCond, kPerNone},  // t10_cha_xp: перк порога 10 (харизма): +25% опыта за дела и поручения
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, kNoCond, kPerNone},  // t10_cha_upkeep: перк порога 10 (харизма): -23% расхода еды и воды
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.4f, 0u, kNoCond, kPerNone},  // t10_wil_psi: перк порога 10 (воля): +40% запаса ПСИ
+    EffectDef{Quantity::Hearing, EffectOp::Pct, 0.28f, 0u, kNoCond, kPerNone},  // t10_wil_hearing: перк порога 10 (воля): +28% остроты слуха
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.42f, 0u, kNoCond, kPerNone},  // t10_end_upkeep: перк порога 10 (выносливость): -30% расхода еды и воды
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, kNoCond, kPerNone},  // t10_end_force: перк порога 10 (выносливость): +28% силы ног и хвата
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.38f, 0u, kNoCond, kPerNone},  // t10_vit_hp: перк порога 10 (живучесть): +38% запаса здоровья
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.28f, 0u, kNoCond, kPerNone},  // t10_vit_heavy: перк порога 10 (живучесть): -22% отката тяжёлого удара
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.28f, 0u, kNoCond, kPerNone},  // t10_spd_speed: перк порога 10 (скорость): +28% скорости хода
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, kNoCond, kPerNone},  // t10_spd_cd: перк порога 10 (скорость): -20% отката удара и выстрела
+    EffectDef{Quantity::Noise, EffectOp::Inv, 0.22f, 0u, kNoCond, kPerNone},  // stealth_noise_1: перк скрытности: -18% шумности шагов
+    EffectDef{Quantity::Noise, EffectOp::Inv, 0.22f, 0u, kNoCond, kPerNone},  // stealth_noise_2: ранг 2 перка скрытности: ещё -18% шумности шагов
+    EffectDef{Quantity::Noise, EffectOp::Inv, 0.25f, 0u, kNoCond, kPerNone},  // stealth_noise_3: ранг 3 перка скрытности: ещё -20% шумности шагов
+    EffectDef{Quantity::Visibility, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // stealth_vis_1: перк скрытности: -17% заметности в коридоре
+    EffectDef{Quantity::Visibility, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // stealth_vis_2: ранг 2 перка скрытности: ещё -17% заметности в коридоре
+    EffectDef{Quantity::Visibility, EffectOp::Inv, 0.24f, 0u, kNoCond, kPerNone},  // stealth_vis_3: ранг 3 перка скрытности: ещё -19% заметности в коридоре
+    EffectDef{Quantity::SightRange, EffectOp::Pct, 0.16f, 0u, kNoCond, kPerNone},  // stealth_sight_1: перк восприятия: +16% дальности зрения
+    EffectDef{Quantity::SightRange, EffectOp::Pct, 0.16f, 0u, kNoCond, kPerNone},  // stealth_sight_2: ранг 2 перка восприятия: ещё +16% дальности зрения
+    EffectDef{Quantity::SightRange, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // stealth_sight_3: ранг 3 перка восприятия: ещё +20% дальности зрения
+    EffectDef{Quantity::SightFov, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // stealth_fov_1: перк восприятия: +15% ширины угла обзора
+    EffectDef{Quantity::SightFov, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // stealth_fov_2: ранг 2 перка восприятия: ещё +15% ширины угла обзора
+    EffectDef{Quantity::SightFov, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // stealth_fov_3: ранг 3 перка восприятия: ещё +18% ширины угла обзора
+    EffectDef{Quantity::Hearing, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // stealth_hear_1: перк восприятия: +18% остроты слуха сквозь стены
+    EffectDef{Quantity::Hearing, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // stealth_hear_2: ранг 2 перка восприятия: ещё +18% остроты слуха
+    EffectDef{Quantity::Hearing, EffectOp::Pct, 0.22f, 0u, kNoCond, kPerNone},  // stealth_hear_3: ранг 3 перка восприятия: ещё +22% остроты слуха
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.1f, 0u, 46, kPerNone},  // origin_trait_clerk: дарёный перк начала: +10% опыта у терминала и на посту
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.14f, 0u, 21, kPerNone},  // origin_trait_liquidator: дарёный перк начала: -12% трат еды и воды в противогазе ИП-4
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 28, kPerNone},  // origin_trait_resident: дарёный перк начала: -11% трат еды и воды в гермозоне
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.12f, 0u, 40, kPerNone},  // origin_trait_labtech: дарёный перк начала: +12% запаса ПСИ в мастерской и у приборов
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.12f, 0u, kNoCond, kPerNone},  // origin_trait_worker: дарёный перк начала: +12% переносимого веса
+    EffectDef{Quantity::Noise, EffectOp::Inv, 0.14f, 0u, kNoCond, kPerNone},  // origin_trait_thief: дарёный перк начала: -12% шумности шагов
+    EffectDef{Quantity::Hearing, EffectOp::Pct, 0.12f, 0u, kNoCond, kPerNone},  // origin_trait_novice: дарёный перк начала: +12% остроты слуха
+    EffectDef{Quantity::Visibility, EffectOp::Inv, 0.14f, 0u, kNoCond, kPerNone},  // origin_trait_stray: дарёный перк начала: -12% заметности в коридорах
+    EffectDef{Quantity::Noise, EffectOp::Inv, 0.25f, 0u, kNoCond, kPerNone},  // hyb_ghost_noise: билд-перк лазутчика: -20% шумности шагов
+    EffectDef{Quantity::Visibility, EffectOp::Inv, 0.22f, 0u, kNoCond, kPerNone},  // hyb_ghost_vis: билд-перк лазутчика: -18% заметности
+    EffectDef{Quantity::SightRange, EffectOp::Pct, 0.22f, 0u, kNoCond, kPerNone},  // hyb_sentry_sight: билд-перк разведчика: +22% дальности зрения
+    EffectDef{Quantity::SightFov, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // hyb_sentry_fov: билд-перк разведчика: +20% угла обзора
+    EffectDef{Quantity::Hearing, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // hyb_sentry_hear: билд-перк разведчика: +20% остроты слуха
+    EffectDef{Quantity::Noise, EffectOp::Inv, 0.25f, 0u, kNoCond, kPerNone},  // hyb_ambush_noise: билд-перк засады: -20% шумности шагов
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.24f, 0u, kNoCond, kPerNone},  // hyb_ambush_melee: билд-перк засады: +24% ближнего урона
+    EffectDef{Quantity::Visibility, EffectOp::Inv, 0.32f, 0u, kNoCond, kPerNone},  // hyb_blind_vis: старший билд-перк лазутчика: -24% заметности
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.16f, 0u, kNoCond, kPerNone},  // hyb_blind_speed: старший билд-перк лазутчика: +16% скорости хода
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.22f, 0u, kNoCond, kPerNone},  // hyb_blind_cd: старший билд-перк лазутчика: -18% отката удара и выстрела
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
@@ -1381,6 +1438,63 @@ inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{
     "pk_assault_ak_2_iron_constitution",
     "pk_hightech_emitter_1_cold_mind",
     "pk_hightech_emitter_2_archive_terminal_psi",
+    "origin_add_cha",
+    "origin_add_end",
+    "origin_add_vit",
+    "origin_add_int",
+    "origin_add_str",
+    "origin_add_agi",
+    "origin_add_wil",
+    "origin_add_spd",
+    "t10_str_carry",
+    "t10_str_melee",
+    "t10_agi_spread",
+    "t10_agi_noise",
+    "t10_int_xp",
+    "t10_int_sight",
+    "t10_cha_xp",
+    "t10_cha_upkeep",
+    "t10_wil_psi",
+    "t10_wil_hearing",
+    "t10_end_upkeep",
+    "t10_end_force",
+    "t10_vit_hp",
+    "t10_vit_heavy",
+    "t10_spd_speed",
+    "t10_spd_cd",
+    "stealth_noise_1",
+    "stealth_noise_2",
+    "stealth_noise_3",
+    "stealth_vis_1",
+    "stealth_vis_2",
+    "stealth_vis_3",
+    "stealth_sight_1",
+    "stealth_sight_2",
+    "stealth_sight_3",
+    "stealth_fov_1",
+    "stealth_fov_2",
+    "stealth_fov_3",
+    "stealth_hear_1",
+    "stealth_hear_2",
+    "stealth_hear_3",
+    "origin_trait_clerk",
+    "origin_trait_liquidator",
+    "origin_trait_resident",
+    "origin_trait_labtech",
+    "origin_trait_worker",
+    "origin_trait_thief",
+    "origin_trait_novice",
+    "origin_trait_stray",
+    "hyb_ghost_noise",
+    "hyb_ghost_vis",
+    "hyb_sentry_sight",
+    "hyb_sentry_fov",
+    "hyb_sentry_hear",
+    "hyb_ambush_noise",
+    "hyb_ambush_melee",
+    "hyb_blind_vis",
+    "hyb_blind_speed",
+    "hyb_blind_cd",
 }};
 
 inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
@@ -2060,6 +2174,63 @@ inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{
     "Прорыв в броне: здоровье",
     "Магнитный фокус: пси",
     "Разгон шины: пси",
+    "Служба в секретариате: харизма",
+    "Казарменная выправка: выносливость",
+    "Коммунальная закалка: живучесть",
+    "Лабораторный учёт: интеллект",
+    "Цеховые руки: сила",
+    "Притонная сноровка: ловкость",
+    "Тихое послушание: воля",
+    "Бег нижних пролётов: скорость",
+    "Опора перекрытий: ноша",
+    "Опора перекрытий: удар",
+    "Невидимый спуск: разброс",
+    "Невидимый спуск: тишина",
+    "Чертёжный взгляд: опыт",
+    "Чертёжный взгляд: зоркость",
+    "Вес подписи: опыт",
+    "Вес подписи: снабжение",
+    "Непробиваемый рассудок: пси",
+    "Непробиваемый рассудок: слух",
+    "Бесконечная смена: расход",
+    "Бесконечная смена: упор",
+    "Сплошной бетон: здоровье",
+    "Сплошной бетон: размах",
+    "Сквозняк шахты: шаг",
+    "Сквозняк шахты: темп",
+    "Мягкий шаг 1: тишина",
+    "Мягкий шаг 2: тишина",
+    "Мягкий шаг 3: тишина",
+    "Слиться со стеной 1: тень",
+    "Слиться со стеной 2: тень",
+    "Слиться со стеной 3: тень",
+    "Дальний глаз 1: дальность",
+    "Дальний глаз 2: дальность",
+    "Дальний глаз 3: дальность",
+    "Боковое зрение 1: обзор",
+    "Боковое зрение 2: обзор",
+    "Боковое зрение 3: обзор",
+    "Тонкий слух 1: слух",
+    "Тонкий слух 2: слух",
+    "Тонкий слух 3: слух",
+    "Служба в секретариате: учёт",
+    "Казарменная выправка: клапан",
+    "Коммунальная закалка: тамбур",
+    "Лабораторный учёт: стойка",
+    "Цеховые руки: ноша",
+    "Притонная сноровка: шаг",
+    "Тихое послушание: слух",
+    "Бег нижних пролётов: тень",
+    "Призрак пролёта: тишина",
+    "Призрак пролёта: силуэт",
+    "Часовой темноты: дальность",
+    "Часовой темноты: обзор",
+    "Часовой темноты: слух",
+    "Удар из тени: тишина",
+    "Удар из тени: удар",
+    "Слепая зона: тень",
+    "Слепая зона: шаг",
+    "Слепая зона: перехват",
 }};
 
 } // namespace giga::game

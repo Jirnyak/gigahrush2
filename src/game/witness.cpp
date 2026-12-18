@@ -132,14 +132,12 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         bool anyWitness = false;
         const SoundRow deedSound = kVerbSound[verb];
         const float deedDb = deedSound < SoundRow::Count ? sound_def(deedSound).levelDb : 0.0f;
+        const float rawActorNoise = body_quantity(reg, actor, Quantity::Noise, tick);
         const float actorNoise =
-            std::max(0.0f, body_quantity(reg, actor, Quantity::Noise, tick));
+            (std::isfinite(rawActorNoise) && rawActorNoise > 0.0f) ? rawActorNoise : 0.0f;
+        const bool hasDeedSound = deedDb > 0.0f && actorNoise > 0.0f;
         const float effDeedDb =
-            (deedDb > 0.0f && actorNoise > 0.0f)
-                ? (deedDb + 20.0f * std::log10(actorNoise))
-                : 0.0f;
-        const float baseHearM =
-            effDeedDb > 0.0f ? sound_free_range_m(effDeedDb) : 0.0f;
+            hasDeedSound ? (deedDb + 20.0f * std::log10(actorNoise)) : 0.0f;
         auto view = reg.view<const NpcRef, const Transform>();
         for (auto w : view) {
             if (w == actor) continue;
@@ -158,16 +156,21 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             if (!std::isfinite(dist2)) continue;
 
             bool perceived = false;
-            if (baseHearM > 0.0f) {
+            if (hasDeedSound) {
+                const float rawWitHear =
+                    brain_traits(pool.brain(wid)).hearing *
+                    body_quantity(reg, w, Quantity::Hearing, tick);
                 const float witHear =
-                    std::max(0.0f, brain_traits(pool.brain(wid)).hearing *
-                                       body_quantity(reg, w, Quantity::Hearing, tick));
-                const float hearM = baseHearM * witHear;
-                if (hearM > 0.0f && dist2 <= hearM * hearM)
-                    perceived = sound_eval_point(sound, world.grid(), subMat,
-                                                 deedPos, tr.pos, effDeedDb,
-                                                 witHear, kBodyBandHz)
-                                    .audible;
+                    (std::isfinite(rawWitHear) && rawWitHear > 0.0f) ? rawWitHear : 0.0f;
+                if (witHear > 0.0f) {
+                    const float hearM = sound_free_range_m(
+                        effDeedDb + 20.0f * std::log10(witHear));
+                    if (hearM > 0.0f && dist2 <= hearM * hearM)
+                        perceived = sound_eval_point(sound, world.grid(), subMat,
+                                                     deedPos, tr.pos, effDeedDb,
+                                                     witHear, kBodyBandHz)
+                                        .audible;
+                }
             }
             if (!perceived) {
                 perceived = perceive_sees(reg, world.grid(), w, actor, deedPos,

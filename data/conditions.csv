@@ -115,7 +115,7 @@ wearing_seam_heart_clamp,worn:self:seam_heart_clamp:1,на теле Сердеч
 wearing_veretar_lens,worn:self:veretar_lens:1,на теле Глазница Веретара — Дар Шва
 wearing_copper_anchor_belt,worn:self:copper_anchor_belt:1,на теле Медный Якорь Ликвидатора — Дар Шва
 has_contraband_manifest,bag:self:nii_contraband_manifest:1,в сумке есть ведомость утечки НИИ для контрабандной доставки
-samosbor_recent,chroniclefloor:world:samosbor:1,факт самосбора в плавающем окне летописи ЭТОГО этажа (Б27 В2): сирена-навес воет, пока окно свежо
+samosbor_recent,chroniclefloor:world:samosbor:1,факт самосбора в плавающем окне летописи ЭТОГО этажа (Б27 В2): сирена-навес воет
 siren_howling,chroniclefloor:world:samosbor:1|!chroniclefloor:world:samosbor_end:1,сирена-навес (Б27 В2): «самосбор начался» свеж и «отгулял» ещё нет
 cha_4,attr:self:cha:4,харизма не ниже 4: закрытые контрабандные сделки и выкуп долгов
 cha_6,attr:self:cha:6,харизма не ниже 6: перехват фракционных ордеров и мирный отвод патруля
@@ -153,3 +153,53 @@ has_ammo_coupon_9mm,bag:self:ammo_coupon_9mm:1,в сумке есть патро
 has_homemade_ammo_manual,bag:self:homemade_ammo_instruction:1,в сумке есть инструкция кустарных патронов
 holding_plasma,worn:self:plasma:1,в слоте хвата держится магнитоплазменный излучатель
 holding_gauss,worn:self:gauss:1,в слоте хвата держится рельсотрон Гаусса
+str_10,attr:self:str:10,сила не ниже 10: порог для старших силовых перков
+agi_10,attr:self:agi:10,ловкость не ниже 10: порог для старших перков ловкости
+int_10,attr:self:int:10,интеллект не ниже 10: порог для старших инженерных перков
+cha_10,attr:self:cha:10,харизма не ниже 10: порог для старших перков влияния и торга
+wil_10,attr:self:wil:10,воля не ниже 10: порог для старших волевых перков
+end_10,attr:self:end:10,выносливость не ниже 10: порог для старших перков выносливости
+vit_10,attr:self:vit:10,живучесть не ниже 10: порог для старших перков живучести
+spd_10,attr:self:spd:10,скорость не ниже 10: порог для старших перков скорости
+lv3,level:self::3,уровень не ниже 3: второй ярус перков
+lv5_agile_4,level:self::5|attr:self:agi:4,уровень 5 и выше; ловкость не ниже 4
+lv3_agile_4,level:self::3|attr:self:agi:4,уровень 3 и выше; ловкость не ниже 4
+lv7_agile_6,level:self::7|attr:self:agi:6,уровень 7 и выше; ловкость не ниже 6
+lv3_fast_2,level:self::3|attr:self:spd:2,уровень 3 и выше; скорость не ниже 2
+lv3_smart_2,level:self::3|attr:self:int:2,уровень 3 и выше; интеллект не ниже 2
+lv3_strong_4,level:self::3|attr:self:str:4,уровень 3 и выше; сила не ниже 4
+lv7_strong_6,level:self::7|attr:self:str:6,уровень 7 и выше; сила не ниже 6
+lv3_smart_4,level:self::3|attr:self:int:4,уровень 3 и выше; интеллект не ниже 4
+lv7_smart_6,level:self::7|attr:self:int:6,уровень 7 и выше; интеллект не ниже 6
+lv3_str_agi_4,level:self::3|attr:self:str:4|attr:self:agi:4,"уровень 3 и выше; сила не ниже 4, ловкость не ниже 4"
+lv3_agi_int_4,level:self::3|attr:self:agi:4|attr:self:int:4,"уровень 3 и выше; ловкость не ниже 4, интеллект не ниже 4"
+lv5_strong_2,level:self::5|attr:self:str:2,уровень 5 и выше; сила не ниже 2
+lv5_strong_4,level:self::5|attr:self:str:4,уровень 5 и выше; сила не ниже 4
+lv3_agile,level:self::3|attr:self:agi:2,уровень 3 и выше; ловкость не ниже 2
+lv3_strong_2,level:self::3|attr:self:str:2,уровень 3 и выше; сила не ниже 2
+lv7_fast_6,level:self::7|attr:self:spd:6,уровень 7 и выше; скорость не ниже 6
+lv3_agi_int_2,level:self::3|attr:self:agi:2|attr:self:int:2,"уровень 3 и выше; ловкость не ниже 2, интеллект не ниже 2"
+lv5_agi_int_4,level:self::5|attr:self:agi:4|attr:self:int:4,"уровень 5 и выше; ловкость не ниже 4, интеллект не ниже 4"
+lv3_str_agi_2,level:self::3|attr:self:str:2|attr:self:agi:2,"уровень 3 и выше; сила не ниже 2, ловкость не ниже 2"
+lv5_str_agi_4,level:self::5|attr:self:str:4|attr:self:agi:4,"уровень 5 и выше; сила не ниже 4, ловкость не ниже 4"
+lv3_cha_4,level:self::3|attr:self:cha:4,уровень 3 и выше; харизма не ниже 4
+lv3_strong_6,level:self::3|attr:self:str:6,уровень 3 и выше; сила не ниже 6
+lv5_smart_4,level:self::5|attr:self:int:4,уровень 5 и выше; интеллект не ниже 4
+lv3_str_int_3,level:self::3|attr:self:str:3|attr:self:int:3,"уровень 3 и выше; сила не ниже 3, интеллект не ниже 3"
+lv3_enduring_2,level:self::3|attr:self:end:2,уровень 3 и выше; выносливость не ниже 2
+lv3_willful_2,level:self::3|attr:self:wil:2,уровень 3 и выше; воля не ниже 2
+lv5_willful_4,level:self::5|attr:self:wil:4,уровень 5 и выше; воля не ниже 4
+lv5_enduring_4,level:self::5|attr:self:end:4,уровень 5 и выше; выносливость не ниже 4
+lv5_vital_4,level:self::5|attr:self:vit:4,уровень 5 и выше; живучесть не ниже 4
+lv7_vital_6,level:self::7|attr:self:vit:6,уровень 7 и выше; живучесть не ниже 6
+lv5_agi_int_2,level:self::5|attr:self:agi:2|attr:self:int:2,"уровень 5 и выше; ловкость не ниже 2, интеллект не ниже 2"
+lv7_willful_6,level:self::7|attr:self:wil:6,уровень 7 и выше; воля не ниже 6
+lv3_vital_2,level:self::3|attr:self:vit:2,уровень 3 и выше; живучесть не ниже 2
+lv5_fast_4,level:self::5|attr:self:spd:4,уровень 5 и выше; скорость не ниже 4
+lv7_enduring_6,level:self::7|attr:self:end:6,уровень 7 и выше; выносливость не ниже 6
+lv7_cha_6,level:self::7|attr:self:cha:6,уровень 7 и выше; харизма не ниже 6
+lv3_end_vit_3,level:self::3|attr:self:end:3|attr:self:vit:3,"уровень 3 и выше; выносливость не ниже 3, живучесть не ниже 3"
+lv3_int_wil_3,level:self::3|attr:self:int:3|attr:self:wil:3,"уровень 3 и выше; интеллект не ниже 3, воля не ниже 3"
+lv3_cha_2,level:self::3|attr:self:cha:2,уровень 3 и выше; харизма не ниже 2
+lv5_int_wil_3,level:self::5|attr:self:int:3|attr:self:wil:3,"уровень 5 и выше; интеллект не ниже 3, воля не ниже 3"
+lv3_smart_6,level:self::3|attr:self:int:6,уровень 3 и выше; интеллект не ниже 6

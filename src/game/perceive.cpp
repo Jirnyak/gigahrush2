@@ -251,9 +251,12 @@ bool perceive_sees(const Registry& reg, const MacroGrid& grid,
     const SenseBase obsBase =
         sense_base_of(pool, reg.try_get<const MobRef>(observer),
                       reg.try_get<const NpcRef>(observer));
-    const float sightM =
+    const float rawSightM =
         obsBase.sightM *
         std::max(0.0f, body_quantity(reg, observer, Quantity::SightRange, tick));
+    const float sightM = std::isfinite(rawSightM)
+                             ? std::min(kMaxSightRangeM, rawSightM)
+                             : 0.0f;
     const float fovCos = effective_fov_cos(
         obsBase.fovCos, body_quantity(reg, observer, Quantity::SightFov, tick));
     if (fovCos > 1.0f || !(sightM > 0.0f)) return false;
@@ -278,7 +281,9 @@ bool perceive_sees(const Registry& reg, const MacroGrid& grid,
     if (lightVis != nullptr && lamps != nullptr && lightVis->valid()) {
         const float lPos = light_at(*lightVis, *lamps, grid, targetPos);
         const float lEye = light_at(*lightVis, *lamps, grid, targetEye);
-        effSight = maxSight * perceive_light_factor(std::max(lPos, lEye));
+        const float lightSight =
+            maxSight * perceive_light_factor(std::max(lPos, lEye));
+        effSight = std::min(maxSight, std::max(lightSight, kSightCloseFloorM));
         if (d2 > effSight * effSight) return false;
     }
     const vec3 at{eye.x + delta.x, eye.y + delta.y, eye.z + delta.z};
@@ -339,7 +344,12 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         }
     }
 
-    for (const Body& self : bodies) {
+    const std::size_t bodyCount = bodies.size();
+    const std::size_t startIdx =
+        bodyCount > 0u ? static_cast<std::size_t>((tick * 131ull) % bodyCount)
+                       : 0u;
+    for (std::size_t bodyStep = 0u; bodyStep < bodyCount; ++bodyStep) {
+        const Body& self = bodies[(startIdx + bodyStep) % bodyCount];
         const Entity e = self.e;
         const vec3& pos = self.pos;
         const MobRef* mr = self.mr;
@@ -352,9 +362,12 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         ++out.bodies;
 
         const SenseBase base = sense_base_of(&pool, mr, nr);
-        const float sightM =
+        const float rawSightM =
             base.sightM *
             std::max(0.0f, body_quantity(reg, e, Quantity::SightRange, tick));
+        const float sightM = std::isfinite(rawSightM)
+                                 ? std::min(kMaxSightRangeM, rawSightM)
+                                 : 0.0f;
         const float fovCos = effective_fov_cos(
             base.fovCos, body_quantity(reg, e, Quantity::SightFov, tick));
         const Look* look = reg.try_get<const Look>(e);
@@ -362,6 +375,9 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         if (blind) ++out.blind;
 
         Senses& sen = reg.get_or_emplace<Senses>(e);
+        const Entity prevFoe = sen.foe;
+        const float prevFoeDist = sen.foeDist;
+        const std::uint8_t prevVisible = sen.visible;
         sen.foe = entt::null;
         sen.foeDist = -1.0f;
         sen.visible = 0;
@@ -386,6 +402,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         vec3 bestBearing{0.0f, 0.0f, 0.0f};
 
         if (!blind) {
+            bool hitBudget = false;
             auto check_candidate = [&](const Body& other) {
                 const Entity t = other.e;
                 if (t == e) return;
@@ -412,10 +429,16 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                     const float lf = target_light_factor(
                         &reg, grid, *lightVis, *lamps, lampsHash, period, t,
                         other.pos, other.eye);
-                    effSight = maxSight * lf;
+                    const float lightSight = maxSight * lf;
+                    effSight =
+                        std::min(maxSight, std::max(lightSight, kSightCloseFloorM));
                     if (d2 > effSight * effSight) return;
                 }
                 ++out.pairsCone;
+                if (out.rays >= kMaxSightRaysPerTick) {
+                    hitBudget = true;
+                    return;
+                }
                 ++out.rays;
                 const vec3 at{eye.x + bx, eye.y + by, eye.z + bz};
                 const float trMed = sight_transmittance(grid, subMat, eye, at);
@@ -441,23 +464,40 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
             };
 
             const float searchR = sightM * maxVisInLayer;
-            const int radCells = static_cast<int>(std::floor(searchR / kBucketM)) + 1;
+            const int radCells = static_cast<int>(std::ceil(searchR / kBucketM));
             if (useBuckets && radCells < kBucketDim / 2) {
                 const int cx = bucket_coord(pos.x);
                 const int cy = bucket_coord(pos.y);
                 const int cz = bucket_coord(pos.z);
-                for (int dz = -radCells; dz <= radCells; ++dz)
-                    for (int dy = -radCells; dy <= radCells; ++dy)
-                        for (int dx = -radCells; dx <= radCells; ++dx) {
+                for (int dz = -radCells; dz <= radCells && !hitBudget; ++dz)
+                    for (int dy = -radCells; dy <= radCells && !hitBudget; ++dy)
+                        for (int dx = -radCells; dx <= radCells && !hitBudget; ++dx) {
                             std::uint32_t idx =
                                 bucketHead[bucket_index(cx + dx, cy + dy, cz + dz)];
-                            while (idx != ~std::uint32_t{0}) {
+                            while (idx != ~std::uint32_t{0} && !hitBudget) {
                                 check_candidate(bodies[idx]);
                                 idx = bucketNext[idx];
                             }
                         }
             } else {
-                for (const Body& other : bodies) check_candidate(other);
+                for (const Body& other : bodies) {
+                    check_candidate(other);
+                    if (hitBudget) break;
+                }
+            }
+            if (hitBudget) {
+                ++out.budgetHit;
+                if (sen.foe == entt::null && prevFoe != entt::null &&
+                    reg.valid(prevFoe) && !reg.any_of<Dead, Corpse>(prevFoe)) {
+                    const Transform* pt = reg.try_get<const Transform>(prevFoe);
+                    if (pt != nullptr && pt->layer == layer) {
+                        sen.foe = prevFoe;
+                        sen.foeDist = prevFoeDist;
+                        sen.visible = prevVisible;
+                        const vec3 prevEye = eye_of(reg, prevFoe, pt->pos, gf);
+                        bestBearing = wrap_delta3(eye, prevEye, kWorldExtent);
+                    }
+                }
             }
         }
 
@@ -496,9 +536,10 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
             continue;
         }
 
+        const float rawHear =
+            base.hearing * body_quantity(reg, e, Quantity::Hearing, tick);
         const float hearMult =
-            std::max(0.0f, base.hearing *
-                               body_quantity(reg, e, Quantity::Hearing, tick));
+            (std::isfinite(rawHear) && rawHear > 0.0f) ? rawHear : 0.0f;
         if (hearMult <= 0.0f) continue;
         const std::uint32_t listenerActor =
             noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e)));

@@ -29,6 +29,9 @@ struct LampTable;
 
 inline constexpr float kLightDarkFloor = 0.12f;
 inline constexpr float kLightHalfSat = 0.30f;
+inline constexpr float kSightCloseFloorM = 1.75f;
+inline constexpr float kMaxSightRangeM = 48.0f;
+inline constexpr std::uint32_t kMaxSightRaysPerTick = 256u;
 
 inline float perceive_light_factor(float light) {
     if (!std::isfinite(light) || !(light > 0.0f)) return kLightDarkFloor;
@@ -70,6 +73,7 @@ struct PerceiveTick {
     std::uint32_t claimNoise = 0; // заявок рангом Noise
     std::uint32_t offended = 0;
     std::uint32_t turned = 0;
+    std::uint32_t budgetHit = 0;
 };
 
 PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,

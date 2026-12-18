@@ -1,5 +1,6 @@
 #include "world/los.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "world/macro_grid.h"
@@ -188,10 +189,12 @@ float sight_transmittance(const MacroGrid& grid,
         !std::isfinite(b.x) || !std::isfinite(b.y) || !std::isfinite(b.z))
         return 0.0f;
     const vec3 d{b.x - a.x, b.y - a.y, b.z - a.z};
+    const float rayLen = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
     ivec3 sv{static_cast<int>(std::floor(a.x / kVoxelSize)),
              static_cast<int>(std::floor(a.y / kVoxelSize)),
              static_cast<int>(std::floor(a.z / kVoxelSize))};
 
+    enum class MacroMode : std::uint8_t { Sub, Opaque, Uniform };
     const SubMask* masks = grid.masks().data();
     const CellType* types = grid.types().data();
     std::size_t lastCi = ~std::size_t{0};
@@ -199,14 +202,13 @@ float sight_transmittance(const MacroGrid& grid,
     const SubMask* lastPinned = nullptr;
     const CellType* lastPage = nullptr;
     CellType lastType = kCellAir;
+    MacroMode lastMode = MacroMode::Sub;
+    std::uint16_t lastUniformAtt = 0u;
     float tau = 0.0f;
     constexpr float kCutoffTau = 3.0f;
+    const float invVoxelRay = rayLen / kVoxelSize;
 
-    auto step_voxel = [&](const ivec3& v) -> bool {
-        int cx, cy, cz, sx, sy, sz;
-        split_sub(v.x, cx, sx);
-        split_sub(v.y, cy, sy);
-        split_sub(v.z, cz, sz);
+    auto load_cell = [&](int cx, int cy, int cz) {
         const std::size_t ci =
             macro_index(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz));
         if (ci != lastCi) {
@@ -215,7 +217,42 @@ float sight_transmittance(const MacroGrid& grid,
             lastType = types[ci];
             lastPinned = grid.pinned(ci);
             lastPage = subMat != nullptr ? subMat->page(ci) : nullptr;
+            if (lastPage == nullptr && lastPinned == nullptr) {
+                if (lastMask->empty()) {
+                    if (lastType == kCellAir ||
+                        material_phase(lastType) == MatPhase::Solid) {
+                        lastMode = MacroMode::Uniform;
+                        lastUniformAtt = 0u;
+                    } else {
+                        const std::uint16_t att = material_sight_att_e3(lastType);
+                        lastMode = att == kSightOpaqueAtt ? MacroMode::Opaque
+                                                          : MacroMode::Uniform;
+                        lastUniformAtt = att;
+                    }
+                } else if (lastType != kCellAir) {
+                    const std::uint16_t att = material_sight_att_e3(lastType);
+                    if (att == 0u) {
+                        lastMode = MacroMode::Uniform;
+                        lastUniformAtt = 0u;
+                    } else if (att == kSightOpaqueAtt && lastMask->full()) {
+                        lastMode = MacroMode::Opaque;
+                        lastUniformAtt = kSightOpaqueAtt;
+                    } else {
+                        lastMode = MacroMode::Sub;
+                        lastUniformAtt = 0u;
+                    }
+                } else {
+                    lastMode = MacroMode::Sub;
+                    lastUniformAtt = 0u;
+                }
+            } else {
+                lastMode = MacroMode::Sub;
+                lastUniformAtt = 0u;
+            }
         }
+    };
+
+    auto eval_voxel = [&](int sx, int sy, int sz, float segSub) -> bool {
         const int bit = sub_bit(sx, sy, sz);
         const bool solid = lastMask->test(bit);
         const bool pinned = !solid && lastPinned != nullptr && lastPinned->test(bit);
@@ -224,8 +261,8 @@ float sight_transmittance(const MacroGrid& grid,
             if (mat == kCellAir) return false;
             const std::uint16_t att = material_sight_att_e3(mat);
             if (att == kSightOpaqueAtt) return false;
-            if (att > 0u) {
-                tau += static_cast<float>(att) * 0.001f;
+            if (att > 0u && segSub > 0.0f) {
+                tau += static_cast<float>(att) * 0.001f * segSub;
                 if (tau >= kCutoffTau) return false;
             }
             return true;
@@ -233,15 +270,24 @@ float sight_transmittance(const MacroGrid& grid,
         if (mat != kCellAir && material_phase(mat) != MatPhase::Solid) {
             const std::uint16_t att = material_sight_att_e3(mat);
             if (att == kSightOpaqueAtt) return false;
-            if (att > 0u) {
-                tau += static_cast<float>(att) * 0.001f;
+            if (att > 0u && segSub > 0.0f) {
+                tau += static_cast<float>(att) * 0.001f * segSub;
                 if (tau >= kCutoffTau) return false;
             }
         }
         return true;
     };
 
-    if (!step_voxel(sv)) return 0.0f;
+    if (!(rayLen > 1e-6f)) {
+        int cx, cy, cz, sx, sy, sz;
+        split_sub(sv.x, cx, sx);
+        split_sub(sv.y, cy, sy);
+        split_sub(sv.z, cz, sz);
+        load_cell(cx, cy, cz);
+        if (lastMode == MacroMode::Opaque) return 0.0f;
+        if (lastMode == MacroMode::Uniform) return 1.0f;
+        return eval_voxel(sx, sy, sz, 0.0f) ? 1.0f : 0.0f;
+    }
 
     ivec3 stepDir{0, 0, 0};
     vec3 tMax{0.0f, 0.0f, 0.0f};
@@ -265,8 +311,63 @@ float sight_transmittance(const MacroGrid& grid,
         axis(tDelta, i) = kVoxelSize / std::fabs(di);
     }
 
+    float tEnter = 0.0f;
     const int guard = 3 * kMacroDim * kSubDim + 3;
     for (int i = 0; i < guard; ++i) {
+        int cx, cy, cz, sx, sy, sz;
+        split_sub(sv.x, cx, sx);
+        split_sub(sv.y, cy, sy);
+        split_sub(sv.z, cz, sz);
+        load_cell(cx, cy, cz);
+
+        if (lastMode == MacroMode::Opaque) return 0.0f;
+        if (lastMode == MacroMode::Uniform) {
+            const int macroC[3] = {cx, cy, cz};
+            int exitAxis = -1;
+            float tMacro = kNever;
+            for (int k = 0; k < 3; ++k) {
+                const int sd = axis(stepDir, k);
+                if (sd == 0) continue;
+                const int exitSub =
+                    sd > 0 ? (macroC[k] + 1) * kSubDim : macroC[k] * kSubDim;
+                const float tm =
+                    (static_cast<float>(exitSub) * kVoxelSize - axis(a, k)) /
+                    axis(d, k);
+                if (tm < tMacro) {
+                    tMacro = tm;
+                    exitAxis = k;
+                }
+            }
+            const float tExit = tMacro < 1.0f ? tMacro : 1.0f;
+            const float dt = tExit > tEnter ? (tExit - tEnter) : 0.0f;
+            if (lastUniformAtt > 0u && dt > 0.0f) {
+                tau += static_cast<float>(lastUniformAtt) * 0.001f *
+                       (dt * invVoxelRay);
+                if (tau >= kCutoffTau) return 0.0f;
+            }
+            if (exitAxis < 0 || tMacro > 1.0f) break;
+            for (int k = 0; k < 3; ++k) {
+                const int sd = axis(stepDir, k);
+                if (sd == 0) continue;
+                int nextSub = 0;
+                if (k == exitAxis) {
+                    nextSub = sd > 0 ? (macroC[k] + 1) * kSubDim
+                                     : (macroC[k] * kSubDim - 1);
+                } else {
+                    const float pAt = axis(a, k) + axis(d, k) * tMacro;
+                    const int raw = static_cast<int>(std::floor(pAt / kVoxelSize));
+                    nextSub = std::clamp(raw, macroC[k] * kSubDim,
+                                         (macroC[k] + 1) * kSubDim - 1);
+                }
+                axis(sv, k) = nextSub;
+                const float boundary =
+                    static_cast<float>(sd > 0 ? nextSub + 1 : nextSub) * kVoxelSize;
+                axis(tMax, k) = (boundary - axis(a, k)) / axis(d, k);
+            }
+            if (tMacro > tEnter) tEnter = tMacro;
+            continue;
+        }
+
         int stepAxis = 0;
         float best = axis(tMax, 0);
         for (int k = 1; k < 3; ++k) {
@@ -275,10 +376,13 @@ float sight_transmittance(const MacroGrid& grid,
                 stepAxis = k;
             }
         }
+        const float tExit = best < 1.0f ? best : 1.0f;
+        const float dt = tExit > tEnter ? (tExit - tEnter) : 0.0f;
+        if (!eval_voxel(sx, sy, sz, dt * invVoxelRay)) return 0.0f;
         if (best > 1.0f) break;
         axis(sv, stepAxis) += axis(stepDir, stepAxis);
+        if (best > tEnter) tEnter = best;
         axis(tMax, stepAxis) += axis(tDelta, stepAxis);
-        if (!step_voxel(sv)) return 0.0f;
     }
     return tau <= 0.0f ? 1.0f : std::exp(-tau);
 }
