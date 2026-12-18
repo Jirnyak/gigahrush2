@@ -1536,11 +1536,8 @@ int main(int argc, char** argv) {
             const Field<float>* danger = activeWorld.fields().find<float>("danger");
             const MacroGrid& activeGrid = activeWorld.grid();
             {
-                vec3 eyes[giga::kMaxPresenceCenters];
-                std::uint32_t nEyes = 0;
-                for (auto [pe, ptr, pctl] : reg.view<const Transform, const Controller>().each())
-                    if (nEyes < giga::kMaxPresenceCenters) eyes[nEyes++] = ptr.pos;
-                giga::presence_set_centers(eyes, nEyes);
+                const CameraMatrices bubble = compute_camera(reg, 1.0f);
+                giga::presence_set_centers(&bubble.eye, bubble.valid ? 1u : 0u);
             }
             game::lamp_levels_step(reg, activeLayer, g_lampTable,
                                    nav.network(), simTick);
