@@ -1737,6 +1737,7 @@ int main(int argc, char** argv) {
                             streamer.floor_seed_of(registry, currentFloor),
                             currentFloor, simTick, simTick + 1ull,
                             &triggerSamosborDrain, &bus);
+                    triggerSamosborDrain = game::SamosborTransition{};
                     if (tr_.activeEnded && !autoStand && !shotPath &&
                         reg.valid(player) && reg.all_of<Controller>(player)) {
                         samosborAutosaveWanted = true;
