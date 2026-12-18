@@ -89,10 +89,6 @@ struct VerletDrawPush {
 static_assert(sizeof(CubePush) + sizeof(VerletDrawPush) <= 128,
               "must fit the 128-byte guaranteed push range");
 
-// GIGA_PARTICLE_PIN is set (main gates the nondeterministic burst writers
-// and injects one fixed-seed synthetic burst instead — pin protocol).
-bool particle_pin_active();
-
 inline constexpr std::uint32_t kMaxPushBodies = 512;
 
 class VerletPass {
@@ -131,11 +127,6 @@ public:
 
     void spawn_shards(const GpuParticle* items, std::uint32_t count,
                       std::uint32_t seed);
-    void gather_shard(std::uint32_t slot, VerletPoint out[kShardPoints]) const;
-
-    // Live-particle census off the mapped pool (HUD/diagnostic cadence).
-    std::uint32_t particle_alive_count() const;
-    std::uint32_t particle_spawned_total() const { return particleSpawned_; }
 
     void record_sim(VkCommandBuffer cmd, float dt, vec3 gravity);
 
@@ -157,7 +148,6 @@ public:
 
     void gather_chain(std::uint32_t idx, GpuWireChain* out) const;
     void gather_sheet(std::uint32_t idx, GpuClothSheet* out) const;
-    void gather_particle(std::uint32_t slot, VerletPoint* out) const;
 
 private:
     // Pin bookkeeping per bank (sims since upload, upload ordinal, dump latch).
@@ -176,8 +166,6 @@ private:
         return wireCount_ * static_cast<std::uint32_t>(kWireChainPoints);
     }
 
-    void maybe_particle_pin_dump(); // GIGA_PARTICLE_PIN, migrated intact
-
     VulkanDevice* dev_ = nullptr;
     VulkanBuffer points_; // persistent, host-visible: the ONE pool
     VulkanBuffer elems_;  // persistent, host-visible: the element table
@@ -188,11 +176,8 @@ private:
     std::uint32_t clothCount_ = 0;
     std::uint32_t particleCursor_ = 0;
     std::uint32_t shardCursor_ = 0;
-    std::uint32_t particleSpawned_ = 0;
-    std::uint32_t particleSims_ = 0;
     float particleMaxLife_ = 0.0f;
     float shardMaxLife_ = 0.0f;
-    bool particlePinDumped_ = false;
     BankPin wirePin_;
     BankPin clothPin_;
 

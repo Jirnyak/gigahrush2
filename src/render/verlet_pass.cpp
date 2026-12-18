@@ -96,16 +96,6 @@ int verlet_pin_sims() {
     return n;
 }
 
-// GIGA_PARTICLE_PIN=N — twin counter for the particle bank (see
-// maybe_particle_pin_dump); migrated with the ParticlePass merge.
-int particle_pin_sims() {
-    static const int n = [] {
-        const char* e = std::getenv("GIGA_PARTICLE_PIN");
-        return e != nullptr ? std::atoi(e) : 0;
-    }();
-    return n;
-}
-
 std::uint64_t fnv1a(const void* data, std::size_t bytes, std::uint64_t h) {
     const auto* p = static_cast<const std::uint8_t*>(data);
     for (std::size_t i = 0; i < bytes; ++i) {
@@ -116,8 +106,6 @@ std::uint64_t fnv1a(const void* data, std::size_t bytes, std::uint64_t h) {
 }
 
 } // namespace
-
-bool particle_pin_active() { return particle_pin_sims() > 0; }
 
 bool VerletPass::init(VulkanDevice* dev, VkRenderPass renderPass,
                       const char* shaderDir, VkBuffer masksBuffer,
@@ -551,7 +539,7 @@ void VerletPass::write_cloth_alive(const std::uint8_t* flags,
 
 void VerletPass::upload_bodies(const vec4* bodies, std::uint32_t count) {
     if (!bodies_.mapped) return;
-    if (verlet_pin_sims() > 0 || particle_pin_sims() > 0) {
+    if (verlet_pin_sims() > 0) {
         bodyCount_ = 0;
         return;
     }
@@ -602,14 +590,6 @@ void VerletPass::gather_sheet(std::uint32_t idx, GpuClothSheet* out) const {
     }
 }
 
-void VerletPass::gather_particle(std::uint32_t slot, VerletPoint* out) const {
-    if (out == nullptr) return;
-    *out = VerletPoint{};
-    if (!points_.mapped || slot >= kRootParticles) return;
-    *out = static_cast<const VerletPoint*>(
-        points_.mapped)[kParticlePointBase + slot];
-}
-
 void VerletPass::maybe_pin_dump(BankPin& s, const char* tag,
                                 std::uint32_t elemBase,
                                 std::uint32_t pointBase, std::uint32_t count,
@@ -656,22 +636,17 @@ void VerletPass::maybe_pin_dump(BankPin& s, const char* tag,
 void VerletPass::record_sim(VkCommandBuffer cmd, float dt, vec3 gravity) {
     if (simPipeline_ == VK_NULL_HANDLE) return;
     static const bool noWireSim = std::getenv("GIGA_WIRE_NOSIM") != nullptr;
-    static const bool noParticleSim =
-        std::getenv("GIGA_PARTICLE_NOSIM") != nullptr;
     const bool doAntourage =
         !noWireSim && (wireCount_ > 0 || clothCount_ > 0);
-    const bool pinParticles = particle_pin_sims() > 0;
-    const bool runParticles =
-        !noParticleSim && (particleMaxLife_ > 0.0f || pinParticles);
-    const bool runShards = !noParticleSim && shardMaxLife_ > 0.0f;
+    const bool runParticles = particleMaxLife_ > 0.0f;
+    const bool runShards = shardMaxLife_ > 0.0f;
     if (!doAntourage && !runParticles && !runShards) return;
 
-    if (verlet_pin_sims() > 0 || pinParticles) dt = 1.0f / 60.0f;
+    if (verlet_pin_sims() > 0) dt = 1.0f / 60.0f;
 
     maybe_pin_dump(wirePin_, "wire", 0, 0, wireCount_, kWireChainPoints);
     maybe_pin_dump(clothPin_, "cloth", wireCount_, cloth_point_base(),
                    clothCount_, kClothGridPoints);
-    maybe_particle_pin_dump();
 
     const std::uint32_t antouragePoints =
         cloth_point_base() + clothCount_ * kClothGridPoints;
@@ -715,7 +690,6 @@ void VerletPass::record_sim(VkCommandBuffer cmd, float dt, vec3 gravity) {
         vkCmdPushConstants(cmd, simLayout_, VK_SHADER_STAGE_COMPUTE_BIT, 0,
                            sizeof(VerletPush), &pp);
         vkCmdDispatch(cmd, (kRootParticles + 63u) / 64u, 1, 1);
-        ++particleSims_;
     }
     if (runShards) {
         VerletPush pp = p;
@@ -792,7 +766,6 @@ void VerletPass::spawn_particles(const GpuParticle* items,
         return;
     auto* pts = static_cast<VerletPoint*>(points_.mapped);
     auto* aux = static_cast<VerletParticleAux*>(aux_.mapped);
-    particleSpawned_ += count;
     for (std::uint32_t k = 0; k < count; ++k) {
         const GpuParticle& s = items[k];
         if (!std::isfinite(s.posLife.x) || !std::isfinite(s.posLife.y) ||
@@ -889,49 +862,6 @@ void VerletPass::spawn_shards(const GpuParticle* items, std::uint32_t count,
     }
 }
 
-void VerletPass::gather_shard(std::uint32_t slot,
-                              VerletPoint out[kShardPoints]) const {
-    if (out == nullptr) return;
-    out[0] = VerletPoint{};
-    out[1] = VerletPoint{};
-    if (!points_.mapped || slot >= kRootShards) return;
-    const auto* pts = static_cast<const VerletPoint*>(points_.mapped);
-    out[0] = pts[kShardPointBase + slot * kShardPoints];
-    out[1] = pts[kShardPointBase + slot * kShardPoints + 1];
-}
-
-std::uint32_t VerletPass::particle_alive_count() const {
-    if (!points_.mapped) return 0;
-    const auto* pts = static_cast<const VerletPoint*>(points_.mapped);
-    std::uint32_t n = 0;
-    for (std::uint32_t i = 0; i < kRootParticles; ++i)
-        if (pts[kParticlePointBase + i].prev.w > 0.0f) ++n;
-    return n;
-}
-
-// GIGA_PARTICLE_PIN=N — migrated intact from the dead ParticlePass: curve of
-// alive counts every 100 sims plus an FNV-1a hash of alive positions at N.
-void VerletPass::maybe_particle_pin_dump() {
-    const int pin = particle_pin_sims();
-    if (pin <= 0 || particlePinDumped_ || particleSims_ == 0) return;
-    const bool checkpoint = (particleSims_ % 100u) == 0u;
-    const bool final = particleSims_ >= static_cast<std::uint32_t>(pin);
-    if (!checkpoint && !final) return;
-    vkDeviceWaitIdle(dev_->device);
-    const auto* pts = static_cast<const VerletPoint*>(points_.mapped);
-    std::uint32_t alive = 0;
-    std::uint64_t h = 1469598103934665603ull; // FNV-1a offset basis
-    for (std::uint32_t i = 0; i < kRootParticles; ++i) {
-        const VerletPoint& q = pts[kParticlePointBase + i];
-        if (q.prev.w <= 0.0f) continue;
-        ++alive;
-        h = fnv1a(&q.cur, sizeof(float) * 3, h);
-    }
-    std::fprintf(stderr, "[particle-pin] sims=%u alive=%u fnv=%016llx\n",
-                 particleSims_, alive, static_cast<unsigned long long>(h));
-    if (final) particlePinDumped_ = true;
-}
-
 void VerletPass::record_draw_wires(VkCommandBuffer cmd, const CubePush& push,
                                    VkDescriptorSet lightSet) {
     if (wireDrawPipeline_ == VK_NULL_HANDLE || wireCount_ == 0) return;
@@ -994,7 +924,7 @@ void VerletPass::record_draw_particles(VkCommandBuffer cmd,
                                        const CubePush& push,
                                        VkDescriptorSet lightSet) {
     if (particleDrawPipeline_ == VK_NULL_HANDLE ||
-        (particleMaxLife_ <= 0.0f && particle_pin_sims() <= 0))
+        particleMaxLife_ <= 0.0f)
         return;
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
                       particleDrawPipeline_);
@@ -1047,11 +977,8 @@ void VerletPass::destroy() {
     bodyCount_ = 0;
     particleCursor_ = 0;
     shardCursor_ = 0;
-    particleSpawned_ = 0;
-    particleSims_ = 0;
     particleMaxLife_ = 0.0f;
     shardMaxLife_ = 0.0f;
-    particlePinDumped_ = false;
     wirePin_ = {};
     clothPin_ = {};
     wireStage_.clear();

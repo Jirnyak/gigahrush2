@@ -611,7 +611,9 @@ int main(int argc, char** argv) {
     bool fxCensusLive = false;
     float cubeMs = 0.0f;
     float bodyMs = 0.0f;
-    std::uint64_t simTick = 0;
+    game::WorldPassport passport{};
+    if (cli.hasWorldSeed) passport.seed = cli.worldSeed;
+    std::uint64_t& simTick = passport.tick;
     std::uint32_t meleeHits = 0;
     std::uint32_t heardMobs = 0;
     game::PerceiveTick perceiveTick{};
@@ -724,6 +726,8 @@ int main(int argc, char** argv) {
         .chron = chron,
         .triggers = triggers,
         .macroSim = macroSim,
+        .macroParams = macroParams,
+        .passport = passport,
         .macroStats = macroStats,
         .factionRel = factionRel,
         .relTick = relTick,
@@ -760,6 +764,8 @@ int main(int argc, char** argv) {
         .currentFloor = currentFloor,
         .currentSpec = currentSpec,
         .startFloor = startFloor,
+        .hasCliSeed = cli.hasWorldSeed,
+        .cliSeed = cli.worldSeed,
         .simTick = simTick,
         .simAccum = simAccum,
         .autoStand = autoStand,
@@ -2227,48 +2233,7 @@ int main(int argc, char** argv) {
                                        static_cast<std::uint32_t>(
                                            dripTmp.size()));
                 }
-                static const char* particleDbg =
-                    std::getenv("GIGA_PARTICLE_DBG");
-                if (particleDbg != nullptr && (simTick % 15u) == 0u &&
-                    reg.valid(player)) {
-                    int dk = std::atoi(particleDbg);
-                    if (dk < 0 || dk >= game::kParticleKindCount)
-                        dk = static_cast<int>(game::particle_row("spark"));
-                    const auto& camT = reg.get<Controller>(player);
-                    const vec3 fw = camera_forward(
-                        camT.yaw, camT.pitch,
-                        steer_frame_of(&stack.layer(reg.get<Transform>(player).layer)
-                                            .gravity()));
-                    const vec3 pp = reg.get<Transform>(player).pos;
-                    particleBursts.push(
-                        vec3{pp.x + fw.x * 3.0f, pp.y + fw.y * 3.0f,
-                             pp.z + 1.2f + fw.z * 3.0f},
-                        vec3{0.0f, 0.0f, 1.0f},
-                        static_cast<game::ParticleKind>(dk), 12,
-                        material_row("rust"),
-                        static_cast<std::uint32_t>(simTick));
-                }
-                if (gpu::particle_pin_active())
-                    particleBursts.clear();
-                else
-                    particleBridge.drain_particle_bursts(verletPass, particleBursts);
-                static bool particlePinInjected = false;
-                if (gpu::particle_pin_active() && !particlePinInjected &&
-                    reg.valid(player)) {
-                    particlePinInjected = true;
-                    static std::vector<gpu::GpuParticle> pinTmp;
-                    pinTmp.clear();
-                    const vec3 pp = reg.get<Transform>(player).pos;
-                    const auto& def = game::kParticleTable[static_cast<int>(
-                        game::particle_row("debris"))];
-                    giga::app::ParticleBridgeState::pack_particles(
-                        pinTmp, vec3{pp.x, pp.y, pp.z + 1.2f},
-                        vec3{0.0f, 0.0f, 1.0f}, def,
-                        kMaterial[material_row("rust")], 64, 0xC0FFEEu);
-                    verletPass.spawn_particles(pinTmp.data(),
-                                       static_cast<std::uint32_t>(
-                                           pinTmp.size()));
-                }
+                particleBridge.drain_particle_bursts(verletPass, particleBursts);
 
 
 

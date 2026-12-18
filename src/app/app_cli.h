@@ -37,6 +37,8 @@ struct CliOptions {
     bool windowFront = false;
     bool cliSoundSet = false;
     bool cliSound = false;
+    bool hasWorldSeed = false;
+    std::uint32_t worldSeed = 0;
 };
 
 CliOptions parse_cli_args(int argc, char** argv);

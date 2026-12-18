@@ -714,7 +714,7 @@ if(GIGA_BUILD_TESTS)
     giga_target_flags(verlet_test OFF)
     add_test(NAME verlet_test COMMAND verlet_test)
     set_tests_properties(verlet_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "125/125 checks passed")
+        PASS_REGULAR_EXPRESSION "100/100 checks passed")
     set_tests_properties(world_test PROPERTIES
         PASS_REGULAR_EXPRESSION "16310/16310 checks passed"
     )

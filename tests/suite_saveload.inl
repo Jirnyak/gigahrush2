@@ -76,7 +76,8 @@ constexpr std::size_t kOffRowFp = 52;
 SaveState busy_run() {
     SaveState st;
 
-    st.simTick = 5'000'000'123ull;            // past u32, on purpose
+    st.passport.seed = 0xC0FFEE11u;
+    st.passport.tick = 5'000'000'123ull;      // past u32, on purpose
     st.ledger.deepestFloor = -50;             // THE reason the field is signed
     st.ledger.deepestBand = economy_band(-50);
 
@@ -154,7 +155,7 @@ SaveState busy_run() {
 }
 
 void same_run(const SaveState& a, const SaveState& b) {
-    CHECK(a.simTick == b.simTick);
+    CHECK(a.passport.tick == b.passport.tick && a.passport.seed == b.passport.seed);
     CHECK(a.ledger.deepestFloor == b.ledger.deepestFloor);
     CHECK(a.ledger.deepestBand == b.ledger.deepestBand);
 
@@ -699,8 +700,8 @@ void rejects_the_rest() {
 
     std::vector<std::uint8_t> forged = good;
     // deepestFloor's least-significant byte: the first field after the clock.
-    forged[kSaveHeaderWire + kClockWire] =
-        static_cast<std::uint8_t>(forged[kSaveHeaderWire + kClockWire] ^ 0x01u);
+    forged[kSaveHeaderWire + kPassportWire] =
+        static_cast<std::uint8_t>(forged[kSaveHeaderWire + kPassportWire] ^ 0x01u);
     SaveState tampered;
     CHECK(!save_read(forged.data(), forged.size(), tampered, &err));
     CHECK(err == SaveError::BadChecksum);
@@ -2330,7 +2331,7 @@ void item_table_remap_on_growth_and_reorder() {
     const std::uint32_t oldDeletedRow = oldCount;
 
     SaveState st;
-    st.simTick = 123456ull;
+    st.passport.tick = 123456ull;
     st.player.inv.slots[0] = ItemSlot{item_of_row(oldRowA), 3u, 42u};
     st.player.inv.slots[1] = ItemSlot{item_of_row(oldRowB), 5u, 77u};
     st.player.inv.slots[2] = ItemSlot{
@@ -2364,7 +2365,7 @@ void item_table_remap_on_growth_and_reorder() {
     save_write(st, raw);
 
     const std::size_t craftOff =
-        kSaveHeaderWire + kClockWire + kLedgerWire + kPlayerWire;
+        kSaveHeaderWire + kPassportWire + kLedgerWire + kPlayerWire;
     const std::size_t dictOff = raw.size() - item_dict_wire_bytes();
     const std::size_t oldKnownWords = (static_cast<std::size_t>(oldCount) + 63u) / 64u;
     std::vector<std::uint64_t> oldKnown(oldKnownWords, 0ull);
