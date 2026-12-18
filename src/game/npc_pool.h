@@ -319,6 +319,8 @@ public:
     std::uint8_t   age(NpcId id) const { return age_[id]; }
     std::uint8_t&  sex(NpcId id)     { return sex_[id]; }
     std::uint8_t   sex(NpcId id) const { return sex_[id]; }
+    std::uint32_t& look(NpcId id)       { return look_[id]; }
+    std::uint32_t  look(NpcId id) const { return look_[id]; }
     std::uint16_t& height_mm(NpcId id) { return heightMm_[id]; }
     std::uint16_t  height_mm(NpcId id) const { return heightMm_[id]; }
     RpgStats&       rpg(NpcId id)       { return rpg_[id]; }
@@ -401,6 +403,7 @@ private:
     std::vector<std::uint8_t>  cx_, cy_, cz_;  // macro cell within the floor
     std::vector<std::uint8_t>  age_;    // LIVE — years, 1..100
     std::vector<std::uint8_t>  sex_;    // LIVE — NpcSex code (0 = unset)
+    std::vector<std::uint32_t> look_;
     std::vector<std::uint16_t> heightMm_; // stature in mm; drives embodied AABB
     std::vector<RpgStats>      rpg_;
     std::vector<std::int32_t>  account_;
