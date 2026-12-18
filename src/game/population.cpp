@@ -1,4 +1,5 @@
 #include <cstring>
+#include <span>
 
 #include "core/rng.h"
 #include "game/population.h"
@@ -6,6 +7,7 @@
 #include "game/loot_roll.h"
 
 #include "game/item_table.h"
+#include "game/name_table.h"
 
 namespace giga::game {
 
@@ -27,52 +29,16 @@ std::uint16_t sample_faction(const std::uint8_t mix[kSocietyCount],
     return static_cast<std::uint16_t>(kSocietyCount - 1);
 }
 
-constexpr const char* kFirstNamesMale[] = {
-    "Иван",     "Пётр",     "Сергей",   "Алексей",
-    "Дмитрий",  "Николай",  "Андрей",   "Виктор",
-    "Михаил",   "Борис",    "Геннадий", "Леонид",
-    "Фёдор",    "Юрий",     "Вадим",    "Артём",
-    "Василий",  "Григорий", "Евгений",  "Анатолий",
-    "Владимир", "Валерий",  "Игорь",    "Олег",
-    "Павел",    "Роман",    "Степан",   "Семён",
-    "Аркадий",  "Виталий",  "Георгий",  "Илья",
-};
-constexpr const char* kFirstNamesFemale[] = {
-    "Анна",      "Мария",     "Елена",    "Ольга",
-    "Наталья",   "Татьяна",   "Ирина",    "Светлана",
-    "Галина",    "Любовь",    "Зинаида",  "Нина",
-    "Вера",      "Людмила",   "Тамара",   "Клара",
-    "Надежда",   "Валентина", "Екатерина","Лариса",
-    "Раиса",     "Лидия",     "Зоя",      "Таисия",
-    "Антонина",  "Клавдия",   "Нинель",   "Римма",
-    "Майя",      "Алла",      "Евгения",  "Маргарита",
-};
-constexpr const char* kSurnamesMale[] = {
-    "Петров",   "Иванов",   "Сидоров",  "Смирнов",
-    "Кузнецов", "Волков",   "Морозов",  "Козлов",
-    "Соколов",  "Зайцев",   "Павлов",   "Семёнов",
-    "Голубев",  "Беляев",   "Громов",   "Круглов",
-    "Фёдоров",  "Васильев", "Михайлов", "Новиков",
-    "Попов",    "Лебедев",  "Егоров",   "Орлов",
-    "Макаров",  "Никитин",  "Захаров",  "Тихонов",
-    "Борисов",  "Степанов", "Яковлев",  "Сорокин",
-};
-constexpr const char* kSurnamesFemale[] = {
-    "Петрова",   "Иванова",   "Сидорова",  "Смирнова",
-    "Кузнецова", "Волкова",   "Морозова",  "Козлова",
-    "Соколова",  "Зайцева",   "Павлова",   "Семёнова",
-    "Голубева",  "Беляева",   "Громова",   "Круглова",
-    "Фёдорова",  "Васильева", "Михайлова", "Новикова",
-    "Попова",    "Лебедева",  "Егорова",   "Орлова",
-    "Макарова",  "Никитина",  "Захарова",  "Тихонова",
-    "Борисова",  "Степанова", "Яковлева",  "Сорокина",
-};
-constexpr std::uint32_t kFirstNameCount = 32u;
-constexpr std::uint32_t kSurnameCount = 32u;
-static_assert(sizeof(kFirstNamesMale) / sizeof(kFirstNamesMale[0]) == kFirstNameCount);
-static_assert(sizeof(kFirstNamesFemale) / sizeof(kFirstNamesFemale[0]) == kFirstNameCount);
-static_assert(sizeof(kSurnamesMale) / sizeof(kSurnamesMale[0]) == kSurnameCount);
-static_assert(sizeof(kSurnamesFemale) / sizeof(kSurnamesFemale[0]) == kSurnameCount);
+constexpr bool names_fit() {
+    for (const NameRow& row : kNameTable)
+        for (const char* form : {row.ruM, row.ruF}) {
+            std::size_t n = 0;
+            while (form[n] != '\0') ++n;
+            if (n + 1 > static_cast<std::size_t>(kNameLen)) return false;
+        }
+    return true;
+}
+static_assert(names_fit(), "форма имени в names.csv длиннее столбца имени пула");
 
 std::int32_t pocket_fill(std::uint16_t faction, int floor, const char* module,
                          std::uint32_t r, Inventory& inv) {
@@ -98,22 +64,25 @@ void assign_npc_name(NpcPool& pool, NpcId id, std::uint32_t r,
     const std::uint8_t sex = pool.sex(id);
     const std::uint32_t nr = hash_u32(r ^ 0x4e414d45u);
     const std::uint32_t sr = hash_u32(nr ^ 0x5355524eu);
-    const char* firstName =
-        (sex == SexFemale ? kFirstNamesFemale : kFirstNamesMale)
-            [nr % kFirstNameCount];
+    const std::span<const std::uint16_t> firsts =
+        sex == SexFemale ? std::span<const std::uint16_t>(kFirstNamesFemale)
+                         : std::span<const std::uint16_t>(kFirstNamesMale);
+    const NameRow& first = kNameTable[firsts[nr % firsts.size()]];
+    const char* firstName = sex == SexFemale ? first.ruF : first.ruM;
     const char* lastName = nullptr;
     if (inheritSurname != nullptr && inheritSurname[0] != '\0') {
-        for (std::uint32_t i = 0; i < kSurnameCount; ++i) {
-            if (std::strcmp(inheritSurname, kSurnamesMale[i]) == 0 ||
-                std::strcmp(inheritSurname, kSurnamesFemale[i]) == 0) {
-                lastName = (sex == SexFemale ? kSurnamesFemale : kSurnamesMale)[i];
+        for (const std::uint16_t row : kSurnames) {
+            const NameRow& sur = kNameTable[row];
+            if (std::strcmp(inheritSurname, sur.ruM) == 0 ||
+                std::strcmp(inheritSurname, sur.ruF) == 0) {
+                lastName = sex == SexFemale ? sur.ruF : sur.ruM;
                 break;
             }
         }
         if (lastName == nullptr) lastName = inheritSurname;
     } else {
-        lastName = (sex == SexFemale ? kSurnamesFemale : kSurnamesMale)
-                       [sr % kSurnameCount];
+        const NameRow& sur = kNameTable[kSurnames[sr % kSurnames.size()]];
+        lastName = sex == SexFemale ? sur.ruF : sur.ruM;
     }
     pool.set_name(id, firstName, lastName);
 }
