@@ -1,11 +1,11 @@
 # Планы — порядок и зависимости
 
-> **АКТУАЛЬНЫЕ ЖИВЫЕ ПЛАНЫ (сверено по `HEAD 7f83af17`, 2026-12-09; живая очередь и статусы — в [core-closure](core-closure.md) и [NEXT_SESSION.md](../../NEXT_SESSION.md))**
+> **АКТУАЛЬНЫЕ ЖИВЫЕ ПЛАНЫ (сверено по `HEAD 7f83af17`, 2026-12-09; живая очередь и статусы — в [core-closure](../../history/core-closure.md) и [NEXT_SESSION.md](../../NEXT_SESSION.md))**
 > Сводная панель прогресса, 11 находок «ЦЕННОЕ», живой воркфлоу и дорожная карта до EA: [MASTER_PLAN_INDEX_AND_WORKFLOW](../../Docs/MASTER_PLAN_INDEX_AND_WORKFLOW.md).
 > **Пост-ядровые библии дальнего горизонта (`0.2–1.0+`, в `Docs/`, не трекер статусов):**
 > [Акустика](../../Docs/FUTURE_PLAN_ACOUSTIC_WORLD_SOUND_FIELD_AND_HORROR_AUDIO.md) · [Биомеханика и бой](../../Docs/FUTURE_PLAN_BIOMECHANICS_TRAUMA_HANDS_AND_TACTICAL_COMBAT.md) · [Кооп](../../Docs/FUTURE_PLAN_COOP_LISTEN_SERVER_AND_NETCODE.md) · [Гравитация и Блейм](../../Docs/FUTURE_PLAN_GRAVITY_TORUS_ANOMALIES_AND_BLAME_ARCHITECTURE.md) · [Инфраструктура и сети](../../Docs/FUTURE_PLAN_INFRASTRUCTURE_POWER_ENGINEERING_AND_SHELTER.md) · [Речь и макросим](../../Docs/FUTURE_PLAN_LIVING_SPEECH_HISTORY_AND_MACROSIM_WORLD.md) · [Моды, локаль и 1.0](../../Docs/FUTURE_PLAN_MODDING_WORKSHOP_LOCALE_AND_1_0.md).
 
-> ## 00. БАЗИС ЯДРА — ЗАМЫКАНИЕ ФОРМ — [core-closure](core-closure.md) (CANON S34, владелец 2026-12-02)
+> ## 00. БАЗИС ЯДРА — ЗАМЫКАНИЕ ФОРМ — [core-closure](../../history/core-closure.md) (CANON S34, владелец 2026-12-02)
 >
 > Аттрактор всех работ: 19 элементов базиса (время, адрес, величина, эффект, носитель,
 > действие, перк, деяние, условие, желание-квест, сделка, диалог, население этажа,

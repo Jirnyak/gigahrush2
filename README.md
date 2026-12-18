@@ -116,13 +116,13 @@
 **Authority, in order.** [AGENTS.md](AGENTS.md) (hard rules, working method, `tools/core_boundary.txt` & `tools/core_lock.txt`) →
 [CANON.md](CANON.md) (**эталон замысла, S1–S35** — всё судится относительно него, включая **S33 Лестница**: ациклический граф ступеней ядра и `src/game/` от каркаса `L0` к фракциям `L8` под гейтом `ctest ladder`, **S34 Базис**, **S35 Замок**)
 → the live code map `python3 tools/code_map.py` (code as it IS, derived from the include graph, never stored) →
-[markoaudit/plans/core-closure.md](markoaudit/plans/core-closure.md) (the single live core queue & status tracker), [NEXT_SESSION.md](NEXT_SESSION.md), [markoaudit/plans/INDEX.md](markoaudit/plans/INDEX.md), and [CONTINUE.md](CONTINUE.md).
+[markoaudit/plans/basis-cut-2026-12-17.md](markoaudit/plans/basis-cut-2026-12-17.md) (the single live core queue; the old `core-closure.md` is archived in `history/`), [NEXT_SESSION.md](NEXT_SESSION.md), [markoaudit/plans/INDEX.md](markoaudit/plans/INDEX.md), and [CONTINUE.md](CONTINUE.md).
 [problems.md](problems.md) is the defect registry (§1–§90; §90 fixes the release-stage workflow and partner roles: Jirnyak — core, marko — release/content/assets/QA; audio and music — Kodoku, partner since 2026-12-10).
 
 **Floor modules (`src/game/floors/`):** 6 modules — `collector` (floor #3), `padic` (floor #4, stairwell / подъезд — NOT p-adic geometry), `blame` (floor #5), `khrushi` (floor #6, start floor), `boiler` (floor #7), `archive` (floor #8). Each compiles behind its own `#if !defined(GIGA_FLOOR_SELF_<name>) && !defined(GIGA_FLOOR_SEAM)` wall and may name only the words of `tools/module_words.txt` (`source_rules` gate `е2`). The core seeds nothing: lamps, stations, crates and networks are the module's own output (CANON S34 p.10).
 
 **Historical design snapshot (`2026-08-09`, ARCHIVED — DO NOT treat as current code):**
-These 20 early August files predate S33–S35, `save v50`, `networks.csv`, `StandField`, `SoundField`, and removal of `possess` — always verify claims against `src/`, `data/*.csv`, `tools/code_map.py`, and `markoaudit/plans/core-closure.md`:
+These 20 early August files predate S33–S35, `save v50`, `networks.csv`, `StandField`, `SoundField`, and removal of `possess` — always verify claims against `src/`, `data/*.csv`, `tools/code_map.py`, and `markoaudit/plans/basis-cut-2026-12-17.md`:
 
 | Document | Scope |
 |---|---|
