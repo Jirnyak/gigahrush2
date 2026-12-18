@@ -5,13 +5,10 @@
 
 #include "core/math.h"
 #include "core/wrap.h"
-#include "game/brains/brain_registry.h"
 #include "game/guide.h"
 #include "world/types.h"
 
 namespace giga::game {
-
-namespace {
 
 void beast_decide(const BrainWorldView& world,
                   const BrainBodyView& body,
@@ -93,16 +90,6 @@ void beast_decide(const BrainWorldView& world,
     out.hasSteer = true;
     out.steerRank = SteerRank::Walk;
     out.steerTarget = target_zone(body.wanderZone, body.moveSpeed);
-}
-
-} // namespace
-
-void register_beast_brain() {
-    (void)brain_register(BrainModuleDesc{
-        "beast",
-        &beast_decide,
-        nullptr,
-    });
 }
 
 } // namespace giga::game

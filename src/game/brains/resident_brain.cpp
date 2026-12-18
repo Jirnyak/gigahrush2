@@ -6,7 +6,6 @@
 #include "core/math.h"
 #include "core/wrap.h"
 #include "game/body_const.h"
-#include "game/brains/brain_registry.h"
 #include "game/guide.h"
 #include "game/look.h"
 #include "game/verb_table.h"
@@ -50,6 +49,8 @@ Target backpedal_target(const GravityFrame& gf, const vec3& toFoe,
     }
     return target_hold();
 }
+
+} // namespace
 
 void resident_decide(const BrainWorldView& world,
                      const BrainBodyView& body,
@@ -252,16 +253,6 @@ void resident_combat(const BrainWorldView& world,
     out.steerRank = SteerRank::Fight;
     out.steerTarget = target_hold();
     out.triggerSockets = body.meleeSockets;
-}
-
-} // namespace
-
-void register_resident_brain() {
-    (void)brain_register(BrainModuleDesc{
-        "resident",
-        &resident_decide,
-        &resident_combat,
-    });
 }
 
 } // namespace giga::game

@@ -105,15 +105,4 @@ using BrainDecideFn = void (*)(const BrainWorldView& world,
                                BrainWordState& state,
                                BrainRequest& out);
 
-struct BrainModuleDesc {
-    const char* id = nullptr;
-    BrainDecideFn decide = nullptr;
-    BrainDecideFn combat = nullptr;
-};
-
-inline constexpr std::size_t kMaxBrainModules = 32;
-
-bool brain_register(const BrainModuleDesc& desc);
-const BrainModuleDesc* brain_find(const char* id);
-
 } // namespace giga::game

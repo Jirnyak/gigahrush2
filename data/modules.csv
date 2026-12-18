@@ -1,7 +1,7 @@
-id,name,duty_e3,sociability_e3,risk_e3,panic_e3,drive_patrol_e3,drive_work_e3,sight_m,fov_deg,hearing_e3,vis_e3,note
-citizens,Жильцы,550,480,320,500,80,500,25,45,1000,1000,"профиль мозга; значения — строка Citizens прежней kFactionTraits (ai.h, a83991f) — паритет скоринга Б28"
-liquidators,Ликвидаторы,820,480,740,220,820,500,25,45,1000,1000,профиль мозга; строка Liquidators kFactionTraits
-cultists,Культисты,620,320,600,350,580,500,25,45,1000,1000,профиль мозга; строка Cultists kFactionTraits
-scientists,Учёные,740,480,320,500,80,500,25,45,1000,1000,профиль мозга; строка Scientists kFactionTraits
-wild,Дикие,550,250,600,350,420,500,25,45,1000,1000,профиль мозга; строка Wild kFactionTraits
-own,Свои,550,480,320,500,80,500,25,45,1000,1000,"профиль мозга; строка Own kFactionTraits; ключ — moduleId, фракция чертами не занимается (Б28 §5.2)"
+id,name,duty_e3,sociability_e3,risk_e3,panic_e3,drive_patrol_e3,drive_work_e3,sight_m,fov_deg,hearing_e3,vis_e3,note,module
+citizens,Жильцы,550,480,320,500,80,500,25,45,1000,1000,"профиль мозга; значения — строка Citizens прежней kFactionTraits (ai.h, a83991f) — паритет скоринга Б28",resident
+liquidators,Ликвидаторы,820,480,740,220,820,500,25,45,1000,1000,профиль мозга; строка Liquidators kFactionTraits,resident
+cultists,Культисты,620,320,600,350,580,500,25,45,1000,1000,профиль мозга; строка Cultists kFactionTraits,resident
+scientists,Учёные,740,480,320,500,80,500,25,45,1000,1000,профиль мозга; строка Scientists kFactionTraits,resident
+wild,Дикие,550,250,600,350,420,500,25,45,1000,1000,профиль мозга; строка Wild kFactionTraits,resident
+own,Свои,550,480,320,500,80,500,25,45,1000,1000,"профиль мозга; строка Own kFactionTraits; ключ — moduleId, фракция чертами не занимается (Б28 §5.2)",resident

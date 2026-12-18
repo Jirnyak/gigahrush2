@@ -8,9 +8,7 @@
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
-#include "game/brains/beast_brain.h"
-#include "game/brains/brain_registry.h"
-#include "game/brains/resident_brain.h"
+#include "game/brain_modules.h"
 #include "game/embody.h"
 #include "game/event_bus.h"
 #include "game/guide.h"
@@ -41,24 +39,6 @@ namespace giga::game {
 namespace {
 
 constexpr std::uint8_t kAlarmNoiseDb = 85u;
-
-void ensure_builtin_brains() {
-    static const bool registered = [] {
-        register_resident_brain();
-        register_beast_brain();
-        return true;
-    }();
-    (void)registered;
-}
-
-const BrainModuleDesc* resolve_resident_brain(std::uint8_t brainId) {
-    ensure_builtin_brains();
-    const std::size_t idx = static_cast<std::size_t>(brainId) < kBrainCount
-                                ? static_cast<std::size_t>(brainId)
-                                : kBrainCount - 1;
-    if (const BrainModuleDesc* exact = brain_find(kBrainIds[idx])) return exact;
-    return brain_find("resident");
-}
 
 struct BrainDriverCtx {
     Registry* reg = nullptr;
@@ -730,8 +710,8 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
                            : static_cast<std::uint8_t>(kVerbWander)];
 
         BrainRequest req;
-        const BrainModuleDesc* brainMod = resolve_resident_brain(pool.brain(id));
-        if (brainMod != nullptr && brainMod->decide != nullptr &&
+        const BrainModuleRow& brainMod = brain_module(pool.brain(id));
+        if (brainMod.decide != nullptr &&
             brain.currentVerb < kVerbCount &&
             kVerbSteer[brain.currentVerb] == VerbSteer::Away) {
             BrainBodyView body;
@@ -765,7 +745,7 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
                     stamp - aim->tick <= static_cast<std::uint32_t>(kSimHz) * 3u;
             }
             BrainWordState& words = reg.get_or_emplace<BrainWordState>(e);
-            brainMod->decide(worldView, body, e, words, req);
+            brainMod.decide(worldView, body, e, words, req);
         }
 
         if (!req.hasSteer) {
@@ -1052,8 +1032,8 @@ std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
         const Transform* ft = reg.try_get<const Transform>(foe);
         if (ft == nullptr || ft->layer != layer) continue;
 
-        const BrainModuleDesc* brainMod = resolve_resident_brain(pool.brain(id));
-        if (brainMod == nullptr || brainMod->combat == nullptr) continue;
+        const BrainModuleRow& brainMod = brain_module(pool.brain(id));
+        if (brainMod.combat == nullptr) continue;
 
         const Inventory& inv = pool.inventory(id);
         const Equipped& eq = view.get<const Equipped>(e);
@@ -1123,7 +1103,7 @@ std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
 
         BrainWordState& words = reg.get_or_emplace<BrainWordState>(e);
         BrainRequest req;
-        brainMod->combat(worldView, body, e, words, req);
+        brainMod.combat(worldView, body, e, words, req);
 
         if (!req.hasSteer) continue;
         if (!steer_claim(reg, e, tick, req.steerRank, req.steerTarget)) continue;

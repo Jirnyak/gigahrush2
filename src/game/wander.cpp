@@ -8,8 +8,7 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/ai.h"
-#include "game/brains/beast_brain.h"
-#include "game/brains/brain_registry.h"
+#include "game/brain_modules.h"
 #include "game/embody.h"
 #include "game/guide.h"
 #include "game/mob_table.h"
@@ -117,15 +116,6 @@ bool wander_steer_stalled(void* raw, Entity self, RoomId target) {
     return steer_stalled(*c->reg, self, target);
 }
 
-const BrainModuleDesc* resolve_beast_brain() {
-    static const bool registered = [] {
-        register_beast_brain();
-        return true;
-    }();
-    (void)registered;
-    return brain_find("beast");
-}
-
 } // namespace
 
 WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
@@ -142,7 +132,6 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
     const BrainWorldView worldView{
         gf, ground, &zones, &grid, layer, tick, 0.0, 0.0f, &driverCtx,
         &wander_steer_pursue, &wander_steer_quit, nullptr, &wander_steer_stalled};
-    const BrainModuleDesc* beastMod = resolve_beast_brain();
 
     const std::uint32_t phase = static_cast<std::uint32_t>(tick % kWanderPeriod);
 
@@ -210,7 +199,9 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
         const AABB* box = reg.try_get<const AABB>(e);
         const vec3 half = box != nullptr ? box->half : vec3{0.4f, 0.4f, 0.4f};
 
-        if (mr != nullptr && beastMod != nullptr && beastMod->decide != nullptr) {
+        const BrainDecideFn mobDecide =
+            mr != nullptr ? mob_brain_module(mr->kind).decide : nullptr;
+        if (mobDecide != nullptr) {
             BrainBodyView body;
             body.pos = tr.pos;
             body.half = half;
@@ -233,7 +224,7 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
             BrainWordState localState{};
             localState.words[1] = static_cast<std::uint32_t>(wt.zone);
             BrainRequest req;
-            beastMod->decide(worldView, body, e, localState, req);
+            mobDecide(worldView, body, e, localState, req);
 
             if (req.edgeFail) {
                 ++out.edge;
