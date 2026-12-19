@@ -41,7 +41,6 @@ struct FastTravelState;
 struct FloorColumn;
 class FloorRegistry;
 struct FloorRooms;
-struct FloorSpec;
 class FloorStreamer;
 struct Focus;
 struct ItemInstances;
@@ -85,7 +84,6 @@ struct GameUiDispatchCtx {
     Entity player = entt::null;
     LayerId activeLayer = kInvalidLayer;
     int currentFloor = 0;
-    const game::FloorSpec* currentSpec = nullptr;
     std::uint64_t simTick = 0;
     float frameDt = 0.0f;
     int fbw = 0;

@@ -2,14 +2,12 @@
 
 #include <cstdint>
 
-#include "game/floor_spec.h"
+#include "game/floor_kind.h"
 #include "game/npc_pool.h"
 
 namespace giga::game {
 
-// floor — знаковый int: метки этажей бывают отрицательными (kMinFloor = -127)
-NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
-                           std::uint32_t seed);
+NpcId seed_floor(NpcPool& pool, const FloorClaimRow& row, std::uint32_t seed);
 
 struct RecordBirth {
     std::int16_t floor = kNoFloorLabel;

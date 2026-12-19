@@ -11,7 +11,6 @@
 #include "app/app_floor_setup.h"
 #include "app/app_paths.h"
 #include "game/floor_kind.h"
-#include "game/floor_spec.h"
 
 namespace giga::app {
 

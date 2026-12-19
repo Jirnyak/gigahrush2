@@ -43,7 +43,6 @@
 #include "game/fast_travel.h"
 #include "game/floor_gen.h"
 #include "game/floor_registry.h"
-#include "game/floor_spec.h"
 #include "game/item_instance.h"
 #include "game/look_step.h"
 #include "game/macro_sim.h"
@@ -170,13 +169,12 @@ void stop_spatial_audio(SaveBridgeCtx& ctx) {
 }
 
 void dress_lift_portals(SaveBridgeCtx& ctx, LayerId nl) {
-    const game::FloorSpec* sp = spec_for_floor(ctx.currentFloor);
-    if (sp == nullptr) return;
+    const game::FloorRow* row = ctx.tower.floors.at(ctx.currentFloor);
+    if (row == nullptr) return;
     ctx.doorDirtyBuiltLayer = nl;
     game::floor_dress_lift_portals(
-        ctx.reg, ctx.stack.layer(nl), ctx.doors, ctx.currentFloor, *sp,
-        ctx.tower.floors.seed_of(ctx.currentFloor), nl,
-        ctx.doorDirtyBuilt);
+        ctx.reg, ctx.stack.layer(nl), ctx.doors, ctx.currentFloor, row->kind,
+        row->seed, nl, ctx.doorDirtyBuilt);
 }
 
 game::FloorModuleKey module_key_for(const SaveBridgeCtx& ctx, int floorNo) {
@@ -314,7 +312,6 @@ LayerId arrive_head(SaveBridgeCtx& ctx, game::RideResult ride, int landHub) {
     const LayerId pl = ctx.reg.get<const Transform>(ctx.player).layer;
     game::noise_clear(ctx.noiseField);
     stop_spatial_audio(ctx);
-    ctx.currentSpec = spec_for_floor(ctx.currentFloor);
     ctx.activeLayer = pl;
     crash_log_set_floor_seed(
         ctx.tower.floors.seed_of(ctx.currentFloor));
@@ -326,7 +323,7 @@ LayerId arrive_head(SaveBridgeCtx& ctx, game::RideResult ride, int landHub) {
 void arrive_settle(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl,
                    std::uint64_t tick) {
     game::rooms_declare(
-        ctx.floorRooms, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
+        ctx.floorRooms, ctx.currentFloor, kind_for_floor(ctx.currentFloor),
         ctx.tower.floors.seed_of(ctx.currentFloor));
     game::rooms_bake_anchors(ctx.floorRooms, ctx.stack.layer(nl));
     lift.arrivedRestored = floor_entity_half(ctx, nl, ctx.currentFloor, tick);
@@ -348,7 +345,7 @@ void arrive_doors_nav(SaveBridgeCtx& ctx, const LiftRideState& lift, LayerId nl,
     report_floor_places(ctx.reg, ctx.floorRooms, nl, ctx.currentFloor);
     const auto tD1 = std::chrono::steady_clock::now();
     game::floor_declare_doors(
-        ctx.doors, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
+        ctx.doors, ctx.currentFloor, kind_for_floor(ctx.currentFloor),
         ctx.tower.floors.seed_of(ctx.currentFloor));
     const auto tD2 = std::chrono::steady_clock::now();
     if (!lift.arrivedRestored) dress_lift_portals(ctx, nl);
@@ -434,12 +431,9 @@ game::RideResult lift_swap(SaveBridgeCtx& ctx, LiftRideState& lift, int dst,
             lift.cargo, &ctx.noiseField))
         return ride;
     leave_current_floor(ctx, lift, fromLayer);
-    const game::FloorSpec* fromSpec = ctx.currentSpec;
     ctx.currentFloor = dst;
-    ctx.currentSpec = spec_for_floor(dst);
     arrive_refresh(ctx, lift, dstLayer);
     ctx.currentFloor = fromFloor;
-    ctx.currentSpec = fromSpec;
     ride = ctx.streamer.cabin_arrive(
         ctx.stack, ctx.registry, ctx.reg, ctx.pool, lift.cargo, dst, hub,
         lift_cabin_coord(ctx.tower.floors, dst, hub), &ctx.noiseField);
@@ -526,7 +520,6 @@ void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
         ctx.stack, ctx.registry, ctx.reg, ctx.pool, floorNo, playerId);
     ctx.player = start.player;
     ctx.currentFloor = floorNo;
-    ctx.currentSpec = spec_for_floor(floorNo);
     crash_log_set_floor_seed(
         ctx.tower.floors.seed_of(ctx.currentFloor));
     if (ctx.player != entt::null) {
@@ -547,7 +540,7 @@ void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
         game::rooms_supply_rebuild(ctx.floorRooms, ctx.reg, l0);
         report_floor_places(ctx.reg, ctx.floorRooms, l0, ctx.currentFloor);
         game::floor_declare_doors(
-            ctx.doors, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
+            ctx.doors, ctx.currentFloor, kind_for_floor(ctx.currentFloor),
             ctx.tower.floors.seed_of(ctx.currentFloor));
         if (!lift.arrivedRestored) dress_lift_portals(ctx, l0);
         begin_floor_nav(ctx.stack.layer(l0), ctx.currentFloor, ctx.nav,
@@ -1004,7 +997,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
         std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
         return;
     }
-    if (!spec_for_floor(in.player.floorNumber)) {
+    if (!game::floor_claim(in.player.floorNumber)) {
         if (ctx.saveLine && ctx.saveLineCap > 0)
             std::snprintf(ctx.saveLine, ctx.saveLineCap,
                           "загрузка отклонена: этаж %d не зарегистрирован",
@@ -1072,7 +1065,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     const game::LoadResult lr = ctx.streamer.ensure_loaded(
         ctx.stack, ctx.registry, ctx.reg, ctx.pool, savedFloor, pid);
     ctx.currentFloor = savedFloor;
-    ctx.currentSpec = spec_for_floor(ctx.currentFloor);
     const LayerId nl = lr.layer;
     ctx.activeLayer = nl;
     ctx.player = pid != game::kInvalidNpc
@@ -1145,14 +1137,14 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.triggers.set_floor(static_cast<std::int16_t>(ctx.currentFloor),
                            ctx.simTick);
     game::rooms_declare(
-        ctx.floorRooms, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
+        ctx.floorRooms, ctx.currentFloor, kind_for_floor(ctx.currentFloor),
         ctx.tower.floors.seed_of(ctx.currentFloor));
     game::rooms_bake_anchors(ctx.floorRooms, ctx.stack.layer(nl));
     arrive_settle(ctx, lift, nl, ctx.simTick);
     game::rooms_supply_rebuild(ctx.floorRooms, ctx.reg, nl);
     report_floor_places(ctx.reg, ctx.floorRooms, nl, ctx.currentFloor);
     game::floor_declare_doors(
-        ctx.doors, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
+        ctx.doors, ctx.currentFloor, kind_for_floor(ctx.currentFloor),
         ctx.tower.floors.seed_of(ctx.currentFloor));
     if (!lift.arrivedRestored) dress_lift_portals(ctx, nl);
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand,
@@ -1364,7 +1356,6 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
         }
         const LayerId nl = lr.layer;
         ctx.currentFloor = dstFloor;
-        ctx.currentSpec = spec_for_floor(dstFloor);
         ctx.activeLayer = nl;
         ctx.fastTravel.unlock(dstFloor);
         game::record_floor(ctx.ledger, dstFloor);

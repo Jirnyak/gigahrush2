@@ -67,7 +67,7 @@ void FloorStreamer::free_slot(LayerId slot) {
 std::unique_ptr<FloorRooms> FloorStreamer::declare_zones(
     int number, FloorKind kind, std::uint32_t seed) const {
     auto zones = std::make_unique<FloorRooms>();
-    rooms_build(*zones, number, floor_spec(kind), seed);
+    rooms_build(*zones, number, kind, seed);
     return zones;
 }
 
@@ -179,14 +179,14 @@ std::unique_ptr<AntourageBake> FloorStreamer::build_world_half(
     World& w, int number, FloorKind kind, std::uint32_t seed) const {
     const auto t0 = std::chrono::steady_clock::now();
     scrub_world_slot(w);
-    floor_declare_rules(w, number, floor_spec(kind), seed);
+    floor_declare_rules(w, number, kind, seed);
 
     const auto t1 = std::chrono::steady_clock::now();
     const bool restored = restore_ && restore_(w, number);
     const auto t2 = std::chrono::steady_clock::now();
     if (!restored) {
-        generate_floor(w, number, floor_spec(kind), seed);
-        floor_apply_rules(w, number, floor_spec(kind), seed);
+        generate_floor(w, number, kind, seed);
+        floor_apply_rules(w, number, kind, seed);
     }
     const auto t3 = std::chrono::steady_clock::now();
     const auto t4 = t3;
@@ -214,7 +214,7 @@ std::unique_ptr<AntourageBake> FloorStreamer::build_world_half(
 
     auto ab = std::make_unique<AntourageBake>();
     bake_antourage(w, number, seed, *ab);
-    floor_antourage_extra(w, number, floor_spec(kind), seed, *ab);
+    floor_antourage_extra(w, number, kind, seed, *ab);
     antourage_index_anchors(w, *ab);
     return ab;
 }
@@ -252,7 +252,7 @@ LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
     bodies_[m].clear();
     const std::unique_ptr<FloorRooms> zones =
         declare_zones(number, row->kind, row->seed);
-    stamp_protection(stack.layer(slot), *zones, number, floor_spec(row->kind),
+    stamp_protection(stack.layer(slot), *zones, number, row->kind,
                      row->seed);
     embody_crowd(ecs, pool, stack.layer(slot), *zones, number, *row, bodies_[m],
                  slot, playerId, out.player);
@@ -291,7 +291,7 @@ bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
         const auto t0 = std::chrono::steady_clock::now();
         auto bake = build_world_half(w, num, kind, seed);
         auto zones = declare_zones(num, kind, seed);
-        stamp_protection(w, *zones, num, floor_spec(kind), seed);
+        stamp_protection(w, *zones, num, kind, seed);
         prebuildWorldMs_ = std::chrono::duration<float, std::milli>(
                                std::chrono::steady_clock::now() - t0)
                                .count();
@@ -331,7 +331,7 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
     std::unique_ptr<FloorRooms> zones = std::move(prebuildZones_);
     if (!zones) {
         zones = declare_zones(number, row.kind, row.seed);
-        stamp_protection(stack.layer(slot), *zones, number, floor_spec(row.kind),
+        stamp_protection(stack.layer(slot), *zones, number, row.kind,
                          row.seed);
     }
     prebuildZones_.reset();

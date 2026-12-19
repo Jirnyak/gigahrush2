@@ -13,7 +13,6 @@ class World;
 namespace game {
 struct Doors;
 struct FloorRooms;
-struct FloorSpec;
 struct ItemInstances;
 struct NetworkTopology;
 class RebakeScheduler;
@@ -25,7 +24,6 @@ namespace giga::app {
 struct FrameMark;
 class LightBridgeState;
 
-const game::FloorSpec* spec_for_floor(int number);
 game::FloorKind kind_for_floor(int number);
 
 void npc_title(const game::NpcPool& pool, game::NpcId id, char* out,

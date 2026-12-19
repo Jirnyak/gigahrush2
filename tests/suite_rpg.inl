@@ -8,7 +8,7 @@
 #include "game/embody.h"
 #include "game/embody_player.h"
 #include "game/event_bus.h"
-#include "game/floor_spec.h"
+#include "game/floor_kind.h"
 #include "game/npc_pool.h"
 #include "game/population.h"
 #include "game/rpg.h"
@@ -24,7 +24,7 @@ static void test_rpg_one_door_of_embodiment() {
     bus.init();
     Registry reg;
     const NpcId cand =
-        seed_floor_from_spec(pool, 0, floor_spec(FloorKind::Padic), 91u);
+        seed_floor(pool, kFloorClaims[0], 91u);
     CHECK(cand != kInvalidNpc);
     if (cand == kInvalidNpc) return;
 
@@ -96,7 +96,7 @@ static void test_rpg_sheet_rides_the_row_save() {
     pool.init();
     Registry reg;
     const NpcId cand =
-        seed_floor_from_spec(pool, 0, floor_spec(FloorKind::Padic), 91u);
+        seed_floor(pool, kFloorClaims[0], 91u);
     CHECK(cand != kInvalidNpc);
     if (cand == kInvalidNpc) return;
     const Entity p = embody_as_player(reg, pool, cand, 0);

@@ -16,7 +16,6 @@ struct CraftingState;
 struct FloorColumn;
 class FloorRegistry;
 struct FloorRooms;
-struct FloorSpec;
 class FloorStreamer;
 class MacroSim;
 struct MacroStats;
@@ -47,7 +46,6 @@ struct DebugOverlayCtx {
     Entity player = entt::null;
     LayerId activeLayer = kInvalidLayer;
     int currentFloor = 0;
-    const game::FloorSpec* currentSpec = nullptr;
     std::uint64_t simTick = 0;
     float frameDt = 0.0f;
     int fbw = 0;

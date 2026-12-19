@@ -6,7 +6,7 @@
 #include "core/math.h"
 #include "core/tick.h"
 #include "ecs/registry.h"
-#include "game/floor_spec.h"
+#include "game/floor_kind.h"
 #include "game/mob_ref.h"
 #include "game/mob_table.h"
 #include "world/level_stack.h"

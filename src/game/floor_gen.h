@@ -7,7 +7,7 @@
 #include "ecs/registry.h"
 #include "game/fast_travel.h"
 #include "game/floor_seam.h"
-#include "game/floor_spec.h"
+#include "game/floor_kind.h"
 #include "game/room.h"
 #include "world/gravity.h"
 #include "world/level_stack.h"
@@ -20,21 +20,21 @@ class MacroGrid;
 
 namespace giga::game {
 
-void floor_declare_rules(World& world, int number, const FloorSpec& spec,
+void floor_declare_rules(World& world, int number, FloorKind kind,
                          unsigned seed);
 
-void generate_floor(World& world, int number, const FloorSpec& spec,
+void generate_floor(World& world, int number, FloorKind kind,
                     unsigned seed);
 
-void floor_apply_rules(World& world, int number, const FloorSpec& spec,
+void floor_apply_rules(World& world, int number, FloorKind kind,
                        unsigned seed);
 
 std::uint32_t module_gen_version(FloorKind kind);
 
 struct FloorRooms;
-void rooms_declare(FloorRooms& rooms, int number, const FloorSpec& spec,
+void rooms_declare(FloorRooms& rooms, int number, FloorKind kind,
                    unsigned seed);
-void rooms_build(FloorRooms& rooms, int number, const FloorSpec& spec,
+void rooms_build(FloorRooms& rooms, int number, FloorKind kind,
                  unsigned seed);
 
 // одна на весь столб: поездка садит тело на kArrivalCoord — модуль обязан держать тут ходовую клетку
@@ -43,20 +43,20 @@ inline constexpr int kFloorArrivalCoord = 3;
 LiftEntrance lift_entrance(FloorKind kind, int number, int node, unsigned seed);
 
 void stamp_protection(World& world, const FloorRooms& rooms, int number,
-                      const FloorSpec& spec, unsigned seed);
+                      FloorKind kind, unsigned seed);
 
 struct Doors;
-void floor_declare_doors(Doors& doors, int number, const FloorSpec& spec,
+void floor_declare_doors(Doors& doors, int number, FloorKind kind,
                          unsigned seed);
 void floor_dress_lift_portals(Registry& reg, World& w, const Doors& doors,
-                              int number, const FloorSpec& spec, unsigned seed,
+                              int number, FloorKind kind, unsigned seed,
                               LayerId layer, std::vector<std::uint32_t>& dirty);
 
 std::uint32_t floor_place_content(const FloorPlaceCtx& ctx);
 
 struct AntourageBake;
 void floor_antourage_extra(const World& world, int number,
-                           const FloorSpec& spec, unsigned seed,
+                           FloorKind kind, unsigned seed,
                            AntourageBake& out);
 
 } // namespace giga::game

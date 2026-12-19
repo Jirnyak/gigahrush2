@@ -64,13 +64,11 @@ static std::size_t kind_row(FloorKind kind) {
     return k >= static_cast<std::size_t>(FloorKind::Count) ? 0 : k;
 }
 
-static std::size_t kind_row(const FloorSpec& spec) { return kind_row(spec.kind); }
 
-const FloorSpec& floor_spec(FloorKind kind) { return kFloorModules[kind_row(kind)].rules; }
 
-void floor_declare_rules(World& world, int number, const FloorSpec& spec,
+void floor_declare_rules(World& world, int number, FloorKind kind,
                          unsigned seed) {
-    kFloorModules[kind_row(spec)].declareRules(world, number, seed);
+    kFloorModules[kind_row(kind)].declareRules(world, number, seed);
 }
 
 static LiftEntrances floor_lift_entrances(FloorKind kind, int number, unsigned seed) {
@@ -80,58 +78,58 @@ static LiftEntrances floor_lift_entrances(FloorKind kind, int number, unsigned s
     return out;
 }
 
-static std::uint32_t floor_doorways(int number, const FloorSpec& spec, unsigned seed,
+static std::uint32_t floor_doorways(int number, FloorKind kind, unsigned seed,
                                     std::vector<Doorway>& out);
 
-void floor_declare_doors(Doors& doors, int number, const FloorSpec& spec,
+void floor_declare_doors(Doors& doors, int number, FloorKind kind,
                          unsigned seed) {
     std::vector<Doorway> ways;
-    floor_doorways(number, spec, seed, ways);
-    door_declare(doors, ways, floor_lift_entrances(spec.kind, number, seed),
-                 kFloorModules[kind_row(spec)].doorMaterial);
+    floor_doorways(number, kind, seed, ways);
+    door_declare(doors, ways, floor_lift_entrances(kind, number, seed),
+                 kFloorModules[kind_row(kind)].doorMaterial);
 }
 
 void floor_dress_lift_portals(Registry& reg, World& w, const Doors& doors,
-                              int number, const FloorSpec& spec, unsigned seed,
+                              int number, FloorKind kind, unsigned seed,
                               LayerId layer, std::vector<std::uint32_t>& dirty) {
-    dress_lift_portals(reg, w, doors, floor_lift_entrances(spec.kind, number, seed),
+    dress_lift_portals(reg, w, doors, floor_lift_entrances(kind, number, seed),
                        layer, dirty);
 }
 
-static std::uint32_t floor_doorways(int number, const FloorSpec& spec, unsigned seed,
+static std::uint32_t floor_doorways(int number, FloorKind kind, unsigned seed,
                              std::vector<Doorway>& out) {
-    return kFloorModules[kind_row(spec)].doorways(number, seed, out);
+    return kFloorModules[kind_row(kind)].doorways(number, seed, out);
 }
 
 std::uint32_t module_gen_version(FloorKind kind) {
     return kFloorModules[kind_row(kind)].genVersion;
 }
 
-static void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
+static void stamp_lift_pillars(World& world, int number, FloorKind kind,
                                unsigned seed);
 
-void generate_floor(World& world, int number, const FloorSpec& spec,
+void generate_floor(World& world, int number, FloorKind kind,
                     unsigned seed) {
-    kFloorModules[kind_row(spec)].generate(world, number, seed);
+    kFloorModules[kind_row(kind)].generate(world, number, seed);
     // Лифтовые столбы — поверх любого модуля (вывод у stamp_lift_pillars).
-    stamp_lift_pillars(world, number, spec, seed);
+    stamp_lift_pillars(world, number, kind, seed);
 }
 
 
-void rooms_build(FloorRooms& rooms, int number, const FloorSpec& spec,
+void rooms_build(FloorRooms& rooms, int number, FloorKind kind,
                  unsigned seed) {
     rooms_reset(rooms);
-    (void)kFloorModules[kind_row(spec)].rooms(number, seed, rooms);
+    (void)kFloorModules[kind_row(kind)].rooms(number, seed, rooms);
 }
 
-void rooms_declare(FloorRooms& rooms, int number, const FloorSpec& spec,
+void rooms_declare(FloorRooms& rooms, int number, FloorKind kind,
                    unsigned seed) {
     rooms_reset(rooms);
     const std::uint32_t n =
-        kFloorModules[kind_row(spec)].rooms(number, seed, rooms);
+        kFloorModules[kind_row(kind)].rooms(number, seed, rooms);
     std::size_t cells = 0;
     for (const RoomFeature& f : rooms.features) cells += f.cells;
-    std::printf("[rooms] %s floor %d: %u rooms, %zu cells\n", spec.name, number,
+    std::printf("[rooms] %s floor %d: %u rooms, %zu cells\n", kFloorKindNames[kind_row(kind)], number,
                 n, cells);
     if (rooms.overlapCells != 0 || rooms.refused != 0)
         std::printf("[rooms] WARN floor %d: overlap=%u cells, refused=%u "
@@ -351,18 +349,18 @@ static void stamp_protection(World& world, const FloorRooms& rooms,
 }
 
 void stamp_protection(World& world, const FloorRooms& rooms, int number,
-                      const FloorSpec& spec, unsigned seed) {
+                      FloorKind kind, unsigned seed) {
     std::vector<Doorway> ways;
-    floor_doorways(number, spec, seed, ways);
+    floor_doorways(number, kind, seed, ways);
     stamp_protection(world, rooms, ways);
 }
 
-static void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
+static void stamp_lift_pillars(World& world, int number, FloorKind kind,
                         unsigned seed) {
     const GravityFrame frame = steer_frame_of(&world.gravity());
     MacroGrid& g = world.grid();
     SubField<CellType>& sm = world.get_or_create_sub_material();
-    const CellType shaft = kFloorModules[kind_row(spec)].shaftMaterial;
+    const CellType shaft = kFloorModules[kind_row(kind)].shaftMaterial;
     for (int node = 0; node < kFastHubsPerFloor; ++node) {
         std::uint8_t ca8 = 0, cb8 = 0;
         fast_hub_cell(node, ca8, cb8);
@@ -382,7 +380,7 @@ static void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
                     put_cell(g, sm, c[0], c[1], c[2],
                              ia == 1 && ib == 1 ? kCellAir : shaft);
                 }
-        const LiftEntrance e = lift_entrance(spec.kind, number, node, seed);
+        const LiftEntrance e = lift_entrance(kind, number, node, seed);
         int ent[3];
         frame_cell(frame, ca + kLiftSideStep[e.side][0],
                    cb + kLiftSideStep[e.side][1], e.h, ent);
@@ -397,9 +395,9 @@ static void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
     }
 }
 
-void floor_apply_rules(World& world, int number, const FloorSpec& spec,
+void floor_apply_rules(World& world, int number, FloorKind kind,
                        unsigned seed) {
-    kFloorModules[kind_row(spec)].applyRules(world, number, seed);
+    kFloorModules[kind_row(kind)].applyRules(world, number, seed);
 }
 
 std::uint32_t floor_place_content(const FloorPlaceCtx& ctx) {
@@ -409,14 +407,14 @@ std::uint32_t floor_place_content(const FloorPlaceCtx& ctx) {
                          std::chrono::steady_clock::now() - t0)
                          .count();
     std::printf("[content] %s floor %d: %u вещей поставил модуль, %.0f ms\n",
-                floor_spec(ctx.kind).name, ctx.number, n, ms);
+                kFloorKindNames[kind_row(ctx.kind)], ctx.number, n, ms);
     return n;
 }
 
 void floor_antourage_extra(const World& world, int number,
-                           const FloorSpec& spec, unsigned seed,
+                           FloorKind kind, unsigned seed,
                            AntourageBake& out) {
-    if (AntourageExtraFunc fn = kFloorModules[kind_row(spec)].antourage)
+    if (AntourageExtraFunc fn = kFloorModules[kind_row(kind)].antourage)
         fn(world, number, seed, out);
 }
 

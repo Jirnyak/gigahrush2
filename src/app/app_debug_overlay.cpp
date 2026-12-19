@@ -27,7 +27,6 @@
 #include "game/faction.h"
 #include "game/faction_relations.h"
 #include "game/floor_column.h"
-#include "game/floor_spec.h"
 #include "game/floor_stream.h"
 #include "game/item_charge.h"
 #include "game/item_table.h"
@@ -616,9 +615,10 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
                 ctx.propPass.dynamic_count(),
                 ctx.propPass.culled_count(gpu::MeshSet::Dynamic),
                 ctx.pool.alive(), ctx.pool.count(), ctx.pool.capacity());
+    const game::FloorClaimRow* claim = game::floor_claim(ctx.currentFloor);
     ImGui::Text("floor %d: %s (target pop %u, seed %u)", ctx.currentFloor,
-                ctx.currentSpec ? ctx.currentSpec->name : "?",
-                ctx.currentSpec ? ctx.currentSpec->population : 64u,
+                claim ? game::kFloorKindNames[static_cast<std::size_t>(claim->kind)] : "?",
+                claim ? claim->population : 0u,
                 ctx.floors.seed_of(ctx.currentFloor));
     if (ctx.macroSim.tick() == 0u) {
         ImGui::Text("society: warming up (first macro tick at %.1f s)",

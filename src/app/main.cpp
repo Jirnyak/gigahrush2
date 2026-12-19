@@ -82,7 +82,6 @@
 #include "game/keybind.h"
 #include "game/floor_gen.h"
 #include "game/floor_registry.h"
-#include "game/floor_spec.h"
 #include "game/floor_stream.h"
 #include "game/macro_sim.h"
 #include "game/mob_spawn.h"
@@ -243,7 +242,6 @@ inline void regrow_check(World& w, gpu::VoxelMirror& mirror, const char* where,
                             where, tick);
 }
 
-using giga::app::spec_for_floor;
 using giga::app::finish_floor_nav;
 using giga::app::read_bytes_file;
 using giga::app::slot_occupied;
@@ -555,7 +553,6 @@ int main(int argc, char** argv) {
 
     int& currentFloor = core.floor.number;
     currentFloor = startFloor;
-    const game::FloorSpec* currentSpec = nullptr;
 
     game::Doors& doors = core.floor.doors;
     std::vector<std::uint32_t>& doorDirty = core.floor.doorDirty;
@@ -724,7 +721,6 @@ int main(int argc, char** argv) {
         .player = player,
         .activeLayer = activeLayer,
         .currentFloor = currentFloor,
-        .currentSpec = currentSpec,
         .startFloor = startFloor,
         .hasCliSeed = cli.hasWorldSeed,
         .cliSeed = cli.worldSeed,
@@ -2087,7 +2083,6 @@ int main(int argc, char** argv) {
                 .player = player,
                 .activeLayer = activeLayer,
                 .currentFloor = currentFloor,
-                .currentSpec = currentSpec,
                 .simTick = simTick,
                 .frameDt = frameDt,
                 .fbw = fbw,

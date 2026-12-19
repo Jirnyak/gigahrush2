@@ -41,7 +41,6 @@ struct InputDeath;
 struct FastTravelState;
 class FloorRegistry;
 struct FloorRooms;
-struct FloorSpec;
 struct ItemInstances;
 class MacroSim;
 struct MacroStats;
@@ -142,7 +141,6 @@ struct SaveBridgeCtx {
     Entity& player;
     LayerId& activeLayer;
     int& currentFloor;
-    const game::FloorSpec*& currentSpec;
     int startFloor = 0;
     bool hasCliSeed = false;
     std::uint32_t cliSeed = 0;

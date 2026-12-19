@@ -10,7 +10,6 @@
 #include "game/elevator.h"
 #include "game/floor_column.h"
 #include "game/floor_registry.h"
-#include "game/floor_spec.h"
 #include "game/npc_pool.h"
 #include "game/room.h"
 #include "world/level_stack.h"

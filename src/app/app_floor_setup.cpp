@@ -15,7 +15,6 @@
 #include "game/door.h"
 #include "game/faction.h"
 #include "game/floor_gen.h"
-#include "game/floor_spec.h"
 #include "game/interactor.h"
 #include "game/item_instance.h"
 #include "game/mob_spawn.h"
@@ -31,11 +30,6 @@
 #include "world/world.h"
 
 namespace giga::app {
-
-const game::FloorSpec* spec_for_floor(int number) {
-    const game::FloorClaimRow* claim = game::floor_claim(number);
-    return claim ? &game::floor_spec(claim->kind) : nullptr;
-}
 
 game::FloorKind kind_for_floor(int number) {
     const game::FloorClaimRow* claim = game::floor_claim(number);
@@ -80,10 +74,10 @@ std::uint32_t place_floor_content(Registry& reg, const World& world,
                                   const game::FloorRooms& rooms,
                                   std::uint64_t tick,
                                   game::NetworkTopology* network) {
-    const game::FloorSpec* spec = spec_for_floor(floorNumber);
-    if (!spec) return 0u;
+    const game::FloorClaimRow* claim = game::floor_claim(floorNumber);
+    if (!claim) return 0u;
     return game::floor_place_content(game::FloorPlaceCtx{
-        reg, world, rooms, spec->kind, layer, floorNumber, padicSeed, tick, network});
+        reg, world, rooms, claim->kind, layer, floorNumber, padicSeed, tick, network});
 }
 
 void report_floor_places(const Registry& reg, const game::FloorRooms& rooms,

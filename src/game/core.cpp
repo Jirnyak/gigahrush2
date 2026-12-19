@@ -19,7 +19,6 @@
 #include "game/door_crowd.h"
 #include "game/elevator.h"
 #include "game/equip_light.h"
-#include "game/floor_spec.h"
 #include "game/impact.h"
 #include "game/input_steer.h"
 #include "game/loot.h"
@@ -716,8 +715,7 @@ std::uint32_t world_birth(Tower& t, std::uint32_t worldSeed) {
     for (std::uint32_t i = 0; i < col.count; ++i) {
         const int n = col.numbers[i];
         FloorRow& row = col.rows[n - kMinFloor];
-        const NpcId mid = seed_floor_from_spec(t.pool, n, floor_spec(row.kind),
-                                               row.seed ^ kPopSeedSalt);
+        const NpcId mid = seed_floor(t.pool, *floor_claim(n), row.seed ^ kPopSeedSalt);
         row.candidate = mid == kInvalidNpc ? kInvalidHandle : t.pool.handle(mid);
     }
     const std::uint32_t seeded = static_cast<std::uint32_t>(t.pool.count() - before);

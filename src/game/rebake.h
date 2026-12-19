@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "game/door.h"
-#include "game/floor_spec.h"
+#include "game/floor_kind.h"
 #include "game/network.h"
 #include "game/sound_field.h"
 #include "game/zone_nav.h"

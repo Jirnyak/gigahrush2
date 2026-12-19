@@ -244,12 +244,10 @@ def main():
         mrows += ("    FloorModuleRow{FloorKind::%s, generate_%s_floor, %s_declare_rules,\n"
                   "                   %s_apply_rules, %s_rooms, %s_doorways, %s_place,\n"
                   "                   %s, k%sGravity, k%sGenVersion, k%sGroundCoord,\n"
-                  "                   FloorSpec{FloorKind::%s, \"%s\", %d, {%s}, %sf, %d, %d},\n"
                   "                   material_row(\"%s\"), material_row(\"%s\")},\n"
                   % (M, m, m, m, m, m, m,
                      ("%s_bake_antourage" % m) if antourage[m] else "nullptr", M, M, M,
-                     M, m, specs[m][0], ", ".join(str(w) for w in specs[m][1]), specs[m][2],
-                     specs[m][3], specs[m][4], doors[m], shafts[m]))
+                     doors[m], shafts[m]))
     modules_h = (hdr + "#pragma once\n\n"
                  "#if !defined(GIGA_FLOOR_SEAM)\n"
                  "#error \"floor_modules.h — шов регистрации модулей этажей, его включает только шов\"\n"
@@ -275,7 +273,6 @@ def main():
                  "    GravityRegime gravity;\n"
                  "    std::uint32_t genVersion;\n"
                  "    int groundCoord;\n"
-                 "    FloorSpec rules;\n"
                  "    CellType doorMaterial;\n"
                  "    CellType shaftMaterial;\n"
                  "};\n\n"

@@ -36,7 +36,7 @@
 #include "game/floor_registry.h"
 #include "game/faction_relations.h"
 #include "game/prey.h"
-#include "game/floor_spec.h"
+#include "game/floor_kind.h"
 #include "game/mob_table.h"
 #include "game/item_charge.h"
 #include "game/item_table.h"
@@ -174,16 +174,16 @@ static std::size_t solid_cells(const World& w) {
 static void test_floor_gen() {
     World a;
     World b;
-    generate_floor(a, 5, floor_spec(FloorKind::Padic), 1u);
-    generate_floor(b, 99, floor_spec(FloorKind::Padic), 7u); // dirty b first
-    generate_floor(b, 5, floor_spec(FloorKind::Padic), 1u);
+    generate_floor(a, 5, FloorKind::Padic, 1u);
+    generate_floor(b, 99, FloorKind::Padic, 7u); // dirty b first
+    generate_floor(b, 5, FloorKind::Padic, 1u);
     CHECK(a.grid().types() == b.grid().types());
     CHECK(solid_cells(a) > 0);
 
     // The floor NUMBER is folded into the seed, so a sibling residential floor
     // gets a different layout from the same world seed.
     World c;
-    generate_floor(c, 6, floor_spec(FloorKind::Padic), 1u);
+    generate_floor(c, 6, FloorKind::Padic, 1u);
     CHECK(a.grid().types() != c.grid().types());
 }
 
@@ -273,7 +273,7 @@ static void test_elevator() {
 
 static void test_fast_travel() {
     World shaftWorld;
-    generate_floor(shaftWorld, 0, floor_spec(FloorKind::Padic), 4242u);
+    generate_floor(shaftWorld, 0, FloorKind::Padic, 4242u);
     const MacroGrid& g = shaftWorld.grid();
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t cx = 0, cy = 0;
@@ -379,13 +379,13 @@ static void test_footsteps_from_physics() {
     Registry reg;
     LevelStack stack;
     const LayerId layer = stack.push_layer();
-    FloorSpec uniform{};
-    uniform.name = "uniform";
+    FloorClaimRow uniform = kFloorClaims[0];
+    uniform.number = 0;
     uniform.population = 4;
-    for (std::size_t f = 0; f < kSocietyCount; ++f) uniform.factionMix[f] = 1;
-    uniform.minAge = 1;
-    uniform.maxAge = 100;
-    seed_floor_from_spec(pool, 0, uniform, 3u);
+    for (std::size_t f = 0; f < kSocietyCount; ++f) uniform.mix[f] = 1;
+    uniform.ageLo = 1;
+    uniform.ageHi = 100;
+    seed_floor(pool, uniform, 3u);
     NoiseField nf;
     Entity bodies[4];
     for (int i = 0; i < 4; ++i) {
@@ -445,7 +445,7 @@ static void test_footsteps_from_physics() {
 static void test_grenade() {
     LevelStack stack;
     LayerId layer = stack.push_layer();
-    generate_floor(stack.layer(layer), 1, floor_spec(FloorKind::Padic), 5u);
+    generate_floor(stack.layer(layer), 1, FloorKind::Padic, 5u);
     for (int z = 20; z <= 24; ++z)
         for (int y = 16; y <= 24; ++y)
             for (int x = 16; x <= 30; ++x)

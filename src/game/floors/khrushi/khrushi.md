@@ -57,10 +57,10 @@
 - `data/floors.csv` — строка `6,khrushi,1,…`: номер этажа, старт, лифт, двери, население 380,
   доли фракций, опасность и возраст. Из неё `tools/gen_floor_table.py` пишет `FloorKind::Khrushi`
   и заявку номера 6 (`kFloorClaims` в `floor_kind.h`) и строку `kFloorModules` в
-  `floor_modules.h`; правила этажа отдаёт `floor_spec(kind)`.
+  `floor_modules.h`; начальные условия этажа — строка `kFloorClaims`.
 - `floor_gen.cpp` — зовёт модуль по строке `kFloorModules`: функции модуля (в том числе
   `place` → `khrushi_place`, `antourage` → `khrushi_bake_antourage`), гравитация, версия
-  генерации, земля, правила этажа `FloorSpec`, материалы двери и шахты.
+  генерации, земля, материалы двери и шахты.
 - `floor_kind.h` — строка `kFloorClaims` заявляет номер 6 (`floor_claim(6)`);
   стартовый этаж — столбец `start` той же строки (`kStartFloorNumber == 6`). (Паттерны этажей и запасной Residential снесены 2026-11-29.)
 - ~~`role.h`~~ — снесён 2026-11-08 (ролей в игре нет).

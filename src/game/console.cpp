@@ -25,7 +25,7 @@
 #include "game/fast_travel.h"
 #include "game/floor_crates.h"
 #include "game/floor_registry.h"
-#include "game/floor_spec.h"
+#include "game/floor_kind.h"
 #include "game/condition.h"
 #include "game/look.h"
 #include "game/loot.h"
@@ -1866,14 +1866,13 @@ bool cmd_npc(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         put(out, cap, "npc: у этажа нет модуля");
         return false;
     }
-    FloorSpec spec = floor_spec(claim->kind);
-    spec.population = 1;
-    for (std::uint8_t& m : spec.factionMix) m = 0;
-    spec.factionMix[f < kSocietyCount ? f : 0] = 1;
+    FloorClaimRow one = *claim;
+    one.population = 1;
+    for (std::uint8_t& m : one.mix) m = 0;
+    one.mix[f < kSocietyCount ? f : 0] = 1;
     NpcPool& pool = *ctx.pool;
-    const NpcId id = seed_floor_from_spec(
-        pool, ctx.currentFloor, spec,
-        static_cast<std::uint32_t>(ctx.tick) * 0x9e3779b9u ^ 0x6e7063u);
+    const NpcId id = seed_floor(
+        pool, one, static_cast<std::uint32_t>(ctx.tick) * 0x9e3779b9u ^ 0x6e7063u);
     if (id == kInvalidNpc) {
         put(out, cap, "npc: пул записей полон");
         return false;

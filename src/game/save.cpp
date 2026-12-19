@@ -2016,10 +2016,9 @@ void floor_file_write(const World& w, int floorNumber,
         } else if (valid_module_key_for_delta(key)) {
             World base;
             const FloorKind fk = static_cast<FloorKind>(key->kind);
-            const FloorSpec& spec = floor_spec(fk);
-            floor_declare_rules(base, floorNumber, spec, key->seed);
-            generate_floor(base, floorNumber, spec, key->seed);
-            floor_apply_rules(base, floorNumber, spec, key->seed);
+            floor_declare_rules(base, floorNumber, fk, key->seed);
+            generate_floor(base, floorNumber, fk, key->seed);
+            floor_apply_rules(base, floorNumber, fk, key->seed);
             settle_uniform_pages(base);
             snapshot_floor(w, floorNumber, geo, &base);
         } else {
@@ -2161,10 +2160,9 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
         if (!valid_module_key_for_delta(&fileKey))
             return fail(SaveError::ModuleChanged);
         const FloorKind fk = static_cast<FloorKind>(kind);
-        const FloorSpec& spec = floor_spec(fk);
-        floor_declare_rules(w, snapFloor, spec, seed);
-        generate_floor(w, snapFloor, spec, seed);
-        floor_apply_rules(w, snapFloor, spec, seed);
+        floor_declare_rules(w, snapFloor, fk, seed);
+        generate_floor(w, snapFloor, fk, seed);
+        floor_apply_rules(w, snapFloor, fk, seed);
         settle_uniform_pages(w);
         if (!apply_floor_snapshot(w, p + geoOff, left, floorOut, &w))
             return fail(SaveError::SizeMismatch);

@@ -44,7 +44,6 @@
 #include "game/floor_gen.h"
 #include "game/floor_column.h"
 #include "game/floor_registry.h"
-#include "game/floor_spec.h"
 #include "game/floor_stream.h"
 #include "game/focus.h"
 #include "game/condition.h"
@@ -275,8 +274,8 @@ const char* floor_title_ru(game::FloorKind kind) {
 }
 
 const char* floor_title_for_no(int floorNo) {
-    const game::FloorSpec* sp = spec_for_floor(floorNo);
-    return sp ? floor_title_ru(sp->kind) : "";
+    const game::FloorClaimRow* claim = game::floor_claim(floorNo);
+    return claim ? floor_title_ru(claim->kind) : "";
 }
 
 const char* bind_key_name(const game::KeybindTable& binds, const char* action) {
@@ -1068,12 +1067,11 @@ void draw_journal_modal(GameUiDispatchCtx& ctx) {
     std::array<JournalFloorEntry, game::kFloorClaimCount> floorEntries{};
     std::size_t floorEntryN = 0;
     for (int f : sortedFloors) {
-        if (ctx.registry.module_at(f) == game::kInvalidModule) continue;
-        const game::FloorSpec* fsp = spec_for_floor(f);
-        const game::FloorKind fk = fsp ? fsp->kind : game::FloorKind::Khrushi;
+        const game::FloorRow* row = ctx.floors.at(f);
+        if (row == nullptr) continue;
         JournalFloorEntry& fe = floorEntries[floorEntryN++];
         fe.number = f;
-        fe.title = floor_title_ru(fk);
+        fe.title = floor_title_ru(row->kind);
         fe.current = (f == ctx.currentFloor);
         fe.visited = fe.current || ctx.fastTravel.unlocked(f);
     }
@@ -2830,7 +2828,6 @@ void draw_game_ui_dispatch(GameUiDispatchCtx& ctx) {
             .player = ctx.player,
             .activeLayer = ctx.activeLayer,
             .currentFloor = ctx.currentFloor,
-            .currentSpec = ctx.currentSpec,
             .simTick = ctx.simTick,
             .frameDt = ctx.frameDt,
             .fbw = ctx.fbw,

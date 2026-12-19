@@ -52,10 +52,13 @@ std::int32_t pocket_fill(std::uint16_t faction, int floor, const char* module,
 
 } // namespace
 
-static void seed_pocket(NpcPool& pool, NpcId id, int floor, const FloorSpec& spec,
+static void seed_pocket(NpcPool& pool, NpcId id, const FloorClaimRow& row,
                         std::uint32_t r) {
     if (!pool.valid(id)) return;
-    pool.account(id) = pocket_fill(pool.faction(id), floor, spec.name, r, pool.inventory(id));
+    pool.account(id) =
+        pocket_fill(pool.faction(id), row.number,
+                    kFloorKindNames[static_cast<std::size_t>(row.kind)], r,
+                    pool.inventory(id));
 }
 
 NameRoll roll_name(std::uint8_t sex, std::uint32_t r,
@@ -105,18 +108,17 @@ std::uint16_t height_for_age(std::uint8_t age, std::uint32_t jitter) {
     return static_cast<std::uint16_t>(mm);
 }
 
-NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
-                           std::uint32_t seed) {
+NpcId seed_floor(NpcPool& pool, const FloorClaimRow& row, std::uint32_t seed) {
     NpcId mid = kInvalidNpc;
     NpcId last = kInvalidNpc;
     std::uint32_t placed = 0;
-    const std::uint32_t midIdx = spec.population / 2u;
+    const std::uint32_t midIdx = row.population / 2u;
 
-    int ageLo = spec.minAge < 1 ? 1 : spec.minAge;
-    int ageHi = spec.maxAge < ageLo ? ageLo : spec.maxAge;
+    int ageLo = row.ageLo < 1 ? 1 : row.ageLo;
+    int ageHi = row.ageHi < ageLo ? ageLo : row.ageHi;
     int ageSpan = ageHi - ageLo + 1;
 
-    for (std::uint32_t i = 0; i < spec.population; ++i) {
+    for (std::uint32_t i = 0; i < row.population; ++i) {
         NpcId id = pool.spawn();
         if (id == kInvalidNpc) break;
         if (placed == midIdx) mid = id;
@@ -125,7 +127,7 @@ NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
         std::uint32_t r = hash_u32(seed ^ (i * 0x9e3779b9u));
 
         RecordBirth b;
-        b.floor = static_cast<std::int16_t>(floor);
+        b.floor = static_cast<std::int16_t>(row.number);
         b.age = static_cast<std::uint8_t>(ageLo + static_cast<int>(r % static_cast<std::uint32_t>(ageSpan)));
         b.sex = (r & 0x100u) ? SexFemale : SexMale;
         const NameRoll nm = roll_name(b.sex, r);
@@ -134,10 +136,10 @@ NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
         b.heightMm = height_for_age(b.age, hash_u32(r));
         b.look = id;
         b.sheet = random_rpg(static_cast<std::uint8_t>(1 + (r % 10u)), id);
-        b.faction = sample_faction(spec.factionMix, hash_u32(r ^ 0x51ed270bu));
+        b.faction = sample_faction(row.mix, hash_u32(r ^ 0x51ed270bu));
         b.brain = static_cast<std::uint8_t>(b.faction);
         birth_record(pool, id, b);
-        seed_pocket(pool, id, floor, spec, r);
+        seed_pocket(pool, id, row, r);
         ++placed;
     }
 
