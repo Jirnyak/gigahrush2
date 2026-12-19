@@ -830,7 +830,7 @@ void generate_infirmary_floor(World& world, int number, std::uint32_t seed) {
         st->clear();
     for (int z = 0; z < kInfDim; ++z)
         for (int y = 0; y < kInfDim; ++y)
-            for (int x = 0; x < kInfDim; ++x) g.clear_cell(x, y, z);
+            for (int x = 0; x < kInfDim; ++x) put_cell(g, sm, x, y, z, kCellAir);
 
     const InfRect sv = inf_pick_vault(number, seed);
     sm.reserve_pages(240000);

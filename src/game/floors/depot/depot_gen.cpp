@@ -1029,7 +1029,7 @@ void generate_depot_floor(World& world, int number, std::uint32_t seed) {
         st->clear();
     for (int z = 0; z < kDim; ++z)
         for (int y = 0; y < kDim; ++y)
-            for (int x = 0; x < kDim; ++x) g.clear_cell(x, y, z);
+            for (int x = 0; x < kDim; ++x) put_cell(g, sm, x, y, z, kCellAir);
 
     const DepotPlan plan = build_depot_plan(seed, number);
     sm.reserve_pages(240000);

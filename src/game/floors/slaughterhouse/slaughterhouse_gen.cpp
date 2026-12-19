@@ -1197,7 +1197,7 @@ void generate_slaughterhouse_floor(World& world, int number, std::uint32_t seed)
         st->clear();
     for (int z = 0; z < kSlaDim; ++z)
         for (int y = 0; y < kSlaDim; ++y)
-            for (int x = 0; x < kSlaDim; ++x) g.clear_cell(x, y, z);
+            for (int x = 0; x < kSlaDim; ++x) put_cell(g, sm, x, y, z, kCellAir);
 
     const SlaPlan plan = sla_build_plan(seed, number);
     sm.reserve_pages(240000);

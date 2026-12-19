@@ -1413,7 +1413,7 @@ void generate_hub_zero_floor(World& world, int, std::uint32_t seed) {
         st->clear();
     for (int z = 0; z < kMacroDim; ++z)
         for (int y = 0; y < kMacroDim; ++y)
-            for (int x = 0; x < kMacroDim; ++x) g.clear_cell(x, y, z);
+            for (int x = 0; x < kMacroDim; ++x) put_cell(g, sm, x, y, z, kCellAir);
 
     sm.reserve_pages(240000);
     hz_stamp_base_strata(g, sm);

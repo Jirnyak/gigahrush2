@@ -629,7 +629,7 @@ void stamp_sculpt(MacroGrid& g, SubField<CellType>& sm, Sculpt& s) {
     for (int z = 0; z < kDim; ++z)
         for (int y = 0; y < kDim; ++y)
             for (int x = 0; x < kDim; ++x) {
-                g.clear_cell(x, y, z);
+                put_cell(g, sm, x, y, z, kCellAir);
                 const CellType v = s.at(x, y, z);
                 if (v != kCellAir) put_cell(g, sm, x, y, z, v);
             }

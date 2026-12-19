@@ -906,7 +906,7 @@ void generate_bazaar_floor(World& world, int number, std::uint32_t seed) {
         st->clear();
     for (int z = 0; z < kBazDim; ++z)
         for (int y = 0; y < kBazDim; ++y)
-            for (int x = 0; x < kBazDim; ++x) g.clear_cell(x, y, z);
+            for (int x = 0; x < kBazDim; ++x) put_cell(g, sm, x, y, z, kCellAir);
 
     const BazRect s1 = baz_pick_s1(number, seed);
     sm.reserve_pages(240000);

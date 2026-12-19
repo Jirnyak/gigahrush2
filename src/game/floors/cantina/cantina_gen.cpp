@@ -796,7 +796,7 @@ void generate_cantina_floor(World& world, int number, std::uint32_t seed) {
     sm.reserve_pages(240000);
     for (int z = 0; z < kDim; ++z)
         for (int y = 0; y < kDim; ++y)
-            for (int x = 0; x < kDim; ++x) g.clear_cell(x, y, z);
+            for (int x = 0; x < kDim; ++x) put_cell(g, sm, x, y, z, kCellAir);
     ca_stamp_base_and_cellar(g, sm);
     ca_stamp_hall_walls(g, sm, lay);
     ca_stamp_kitchen_block(g, sm);

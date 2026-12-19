@@ -990,7 +990,7 @@ void generate_substation_floor(World& world, int number, std::uint32_t seed) {
         st->clear();
     for (int z = 0; z < kSubDimG; ++z)
         for (int y = 0; y < kSubDimG; ++y)
-            for (int x = 0; x < kSubDimG; ++x) g.clear_cell(x, y, z);
+            for (int x = 0; x < kSubDimG; ++x) put_cell(g, sm, x, y, z, kCellAir);
 
     const SubRect s2 = sub_pick_s2(number, seed);
     sm.reserve_pages(240000);

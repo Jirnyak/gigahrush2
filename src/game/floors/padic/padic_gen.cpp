@@ -1022,7 +1022,7 @@ void generate_padic_floor(World& world, int number, std::uint32_t seed) {
         st->clear();
     for (int z = 0; z < kMacroDim; ++z)
         for (int y = 0; y < kMacroDim; ++y)
-            for (int x = 0; x < kMacroDim; ++x) g.clear_cell(x, y, z);
+            for (int x = 0; x < kMacroDim; ++x) put_cell(g, sm, x, y, z, kCellAir);
 
     Plan p;
     build_plan(p, seed, number);

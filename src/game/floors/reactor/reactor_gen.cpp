@@ -1092,7 +1092,7 @@ void generate_reactor_floor(World& world, int number, std::uint32_t seed) {
         st->clear();
     for (int z = 0; z < kReaDimG; ++z)
         for (int y = 0; y < kReaDimG; ++y)
-            for (int x = 0; x < kReaDimG; ++x) g.clear_cell(x, y, z);
+            for (int x = 0; x < kReaDimG; ++x) put_cell(g, sm, x, y, z, kCellAir);
 
     sm.reserve_pages(240000);
     rea_stamp_shell_and_floors(g, sm, lay.s1Idx);

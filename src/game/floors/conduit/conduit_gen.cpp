@@ -914,7 +914,7 @@ void generate_conduit_floor(World& world, int number, std::uint32_t seed) {
         st->clear();
     for (int z = 0; z < kCnDim; ++z)
         for (int y = 0; y < kCnDim; ++y)
-            for (int x = 0; x < kCnDim; ++x) g.clear_cell(x, y, z);
+            for (int x = 0; x < kCnDim; ++x) put_cell(g, sm, x, y, z, kCellAir);
 
     const CnRect s2 = cn_pick_s2(number, seed);
     sm.reserve_pages(240000);

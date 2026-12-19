@@ -1362,7 +1362,7 @@ void generate_boiler_floor(World& world, int number, std::uint32_t seed) {
     sm.reserve_pages(240000);
     for (int z = 0; z < kDim; ++z)
         for (int y = 0; y < kDim; ++y)
-            for (int x = 0; x < kDim; ++x) g.clear_cell(x, y, z);
+            for (int x = 0; x < kDim; ++x) put_cell(g, sm, x, y, z, kCellAir);
     stamp_base_strata_and_vault(g, sm);
 
     stamp_cylinder_boiler(g, sm, kMainBoilerX, kMainBoilerY, 56, 44, 28, 20, 34,

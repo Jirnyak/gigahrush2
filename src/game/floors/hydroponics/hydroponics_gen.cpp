@@ -934,7 +934,7 @@ void generate_hydroponics_floor(World& world, int number, std::uint32_t seed) {
         st->clear();
     for (int z = 0; z < kHpDim; ++z)
         for (int y = 0; y < kHpDim; ++y)
-            for (int x = 0; x < kHpDim; ++x) g.clear_cell(x, y, z);
+            for (int x = 0; x < kHpDim; ++x) put_cell(g, sm, x, y, z, kCellAir);
 
     const HpRect s1 = hp_pick_s1(number, seed);
     const HpRect s2 = hp_pick_s2(number, seed);

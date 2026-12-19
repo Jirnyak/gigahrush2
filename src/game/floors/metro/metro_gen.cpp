@@ -965,7 +965,7 @@ void generate_metro_floor(World& world, int number, std::uint32_t seed) {
         st->clear();
     for (int z = 0; z < kMetDimG; ++z)
         for (int y = 0; y < kMetDimG; ++y)
-            for (int x = 0; x < kMetDimG; ++x) g.clear_cell(x, y, z);
+            for (int x = 0; x < kMetDimG; ++x) put_cell(g, sm, x, y, z, kCellAir);
 
     sm.reserve_pages(240000);
     met_stamp_rock_and_vault(g, sm, lay);

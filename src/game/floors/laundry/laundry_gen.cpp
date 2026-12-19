@@ -883,7 +883,7 @@ void generate_laundry_floor(World& world, int number, std::uint32_t seed) {
         st->clear();
     for (int z = 0; z < kLdDim; ++z)
         for (int y = 0; y < kLdDim; ++y)
-            for (int x = 0; x < kLdDim; ++x) g.clear_cell(x, y, z);
+            for (int x = 0; x < kLdDim; ++x) put_cell(g, sm, x, y, z, kCellAir);
 
     const LdRect s1 = ld_pick_s1(number, seed);
     const LaundryRect s2 = ld_pick_s2(number, seed);

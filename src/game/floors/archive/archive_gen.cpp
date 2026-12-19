@@ -1043,7 +1043,7 @@ void generate_archive_floor(World& world, int number, std::uint32_t seed) {
         st->clear();
     for (int z = 0; z < kArDim; ++z)
         for (int y = 0; y < kArDim; ++y)
-            for (int x = 0; x < kArDim; ++x) g.clear_cell(x, y, z);
+            for (int x = 0; x < kArDim; ++x) put_cell(g, sm, x, y, z, kCellAir);
 
     const ArRect s1 = ar_pick_s1(number, seed);
     const ArRect s2 = ar_pick_s2(number, seed);

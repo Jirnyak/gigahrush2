@@ -1141,7 +1141,7 @@ void generate_cryo_vault_floor(World& world, int, std::uint32_t) {
         st->clear();
     for (int z = 0; z < kCryoDim; ++z)
         for (int y = 0; y < kCryoDim; ++y)
-            for (int x = 0; x < kCryoDim; ++x) g.clear_cell(x, y, z);
+            for (int x = 0; x < kCryoDim; ++x) put_cell(g, sm, x, y, z, kCellAir);
 
     sm.reserve_pages(200000);
     cryo_stamp_shell_and_floors(g, sm);
