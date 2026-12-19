@@ -3,11 +3,12 @@
 #include <limits>
 
 #include "game/item_charge.h"
-#include "game/vendor.h"
 
 namespace giga::game {
 
 namespace {
+
+constexpr float kBuyMult = 1.15f;
 
 constexpr std::uint16_t e3(float mult) {
     if (!(mult > 0.0f)) return 0u;
@@ -66,10 +67,10 @@ bool place_taken(Inventory& to, const ItemSlot* items, int n) {
 } // namespace
 
 BarterTerms barter_terms_for(Faction who) {
-    const VendorKind kind = vendor_kind_for(who);
+    const std::size_t f = static_cast<std::size_t>(who);
     BarterTerms t;
     t.chargeMultE3 = e3(kBuyMult);
-    t.payMultE3 = e3(kSellMult[static_cast<std::size_t>(kind)]);
+    t.payMultE3 = kFactionSellMultE3[f < kFactionCount ? f : static_cast<std::size_t>(Faction::Citizens)];
     return t;
 }
 

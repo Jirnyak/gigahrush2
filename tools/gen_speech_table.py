@@ -68,10 +68,12 @@ SITUATION_ENUM = {
     "AFTER": "After", "SOCIAL": "Social", "WORK": "Work",
 }
 
-# Order MUST match `enum class Faction` in src/game/faction.h. ANY is the wildcard
-# slot and sorts LAST within a situation, which is what lets the runtime treat
-# (specific, wildcard) as two ranges in a fixed order.
-FACTIONS = ["CITIZENS", "LIQUIDATORS", "CULTISTS", "SCIENTISTS", "WILD"]
+# Societies of data/factions.csv in row order — the order of `enum class Faction`.
+# ANY is the wildcard slot and sorts LAST within a situation, which is what lets
+# the runtime treat (specific, wildcard) as two ranges in a fixed order.
+with open(os.path.join(REPO, "data", "factions.csv"), encoding="utf-8", newline="") as _fh:
+    FACTIONS = list(r["id"].strip().upper() for r in csv.DictReader(_fh)
+                    if r["society"].strip() == "1")
 ANY_SLOT = len(FACTIONS)
 
 # Longest line the HUD renders without truncating; `rumour_text` documents 160 as

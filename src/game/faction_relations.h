@@ -25,7 +25,7 @@ struct FactionRelations {
     // Shift a pair by `delta`, both ways, clamped. Returns the new value.
     std::int8_t add_mutual(std::uint8_t a, std::uint8_t b, int delta);
 };
-static_assert(sizeof(FactionRelations) == 36);
+static_assert(sizeof(FactionRelations) == kRelFactionCount * kRelFactionCount);
 
 extern const FactionRelations kBaseFactionMatrix;
 

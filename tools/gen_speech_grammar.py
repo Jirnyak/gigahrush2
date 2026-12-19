@@ -44,8 +44,10 @@ TAG_ENUM = {
     "ALARM": "Alarm", "NEED": "Need", "ANY": "Any",
 }
 
-# Order MUST match enum class Faction in src/game/faction.h; ANY sorts last.
-FACTIONS = ["CITIZENS", "LIQUIDATORS", "CULTISTS", "SCIENTISTS", "WILD", "OWN"]
+# Every row of data/factions.csv in row order — the order of enum class Faction;
+# ANY sorts last.
+with open(os.path.join(REPO, "data", "factions.csv"), encoding="utf-8", newline="") as _fh:
+    FACTIONS = list(r["id"].strip().upper() for r in csv.DictReader(_fh))
 ANY_FACTION = len(FACTIONS)
 FACTION_SLOTS = ANY_FACTION + 1
 

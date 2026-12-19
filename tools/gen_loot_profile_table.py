@@ -17,7 +17,8 @@
 Столбцы:
     id           — имя строки, ASCII snake_case, уникально (по нему ссылаются);
     faction      — имя `Faction` или ПУСТО: строку не выбирают по фракции, а
-                   называют по `id` (моб, ящик); тогда и `module` пуст; (Citizens/Liquidators/Cultists/Scientists/Wild);
+                   называют по `id` (моб, ящик); тогда и `module` пуст; имя — `id` строки-общества
+                   data/factions.csv в виде перечислителя (citizens → Citizens);
     module       — пусто или имя модуля этажа: значение `module` строки data/floors.csv;
     budget_pct   — бюджет выдачи в процентах капа денежной полосы этажа;
     items_min    — сколько предметов выдача кладёт не меньше (если бюджет
@@ -46,8 +47,11 @@ CSV_PATH = os.path.join(REPO, "data", "loot_profiles.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "loot_profile_table.h")
 ITEMS_CSV = os.path.join(REPO, "data", "items.csv")
 FLOORS_CSV = os.path.join(REPO, "data", "floors.csv")
+FACTIONS_CSV = os.path.join(REPO, "data", "factions.csv")
 
-FACTIONS = ["Citizens", "Liquidators", "Cultists", "Scientists", "Wild"]
+with open(FACTIONS_CSV, encoding="utf-8", newline="") as _fh:
+    FACTIONS = list("".join(p.capitalize() for p in r["id"].strip().split("_"))
+                    for r in csv.DictReader(_fh) if r["society"].strip() == "1")
 # Порядок — `ItemCategory` в [game/item_table.h]; гейт ниже сверяет длину.
 CATS = ["misc", "weapon", "food", "medicine", "ammo", "tool", "drink", "key",
         "note"]

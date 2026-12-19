@@ -803,6 +803,8 @@ _giga_csv_vs_header("data/conditions.csv" "src/game/condition_table.h"
     "kCondCount[ \t]*=[ \t]*([0-9]+)" "condition")
 _giga_csv_vs_header("data/names.csv" "src/game/name_table.h"
     "kNameRowCount[ \t]*=[ \t]*([0-9]+)" "name")
+_giga_csv_vs_header("data/factions.csv" "src/game/faction.h"
+    "kFactionCount[ \t]*=[ \t]*([0-9]+)" "faction")
 # Желания (S34 Б11): номер строки едет в сейве строкой таблицы желаний.
 _giga_csv_vs_header("data/quests.csv" "src/game/quest_table.h"
     "kQuestCount[ \t]*=[ \t]*([0-9]+)" "quest")

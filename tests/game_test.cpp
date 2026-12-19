@@ -12,7 +12,6 @@
 #include "game/barter.h"
 #include "game/conversation.h"
 #include "game/sound_cue.h"
-#include "game/vendor.h"
 #include "game/container.h"
 #include "game/core.h"
 #include "game/floor_crates.h"

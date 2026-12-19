@@ -163,7 +163,7 @@ object_ref          T    # адрес объекта: род + номер (S34 �
 look_table          T    # кодоген gen_look_table: «кто что носит» (И5в+г)
 damage_channel      T    # словарь каналов урона: номер, не закон
 effect_table        T    # кодоген gen_effect_table: строки effects.csv (S34 Б5)
-faction             T    # словарь: номер, имя, цвет — не состояние
+faction             T    # кодоген gen_faction_table: строки factions.csv и пары faction_relations.csv — не состояние
 floor_spec          T    # начальные условия этажа: строка data/floors.csv
 floor_kind          T    # кодоген gen_floor_table: виды модулей и заявки этажей по строкам floors.csv
 interact_table      T
@@ -197,7 +197,6 @@ design_plan_table   T    # кодоген gen_design_plan_table: строки п
 anomaly_table       T    # кодоген gen_anomaly_table: реестр аномалий anomalies.csv — режим, тексты
 sound_table         T    # кодоген gen_sound_table: строки sounds.csv — род, громкость, жизнь шума, тембр
 sound_cue_table     T    # кодоген gen_sound_cue_table: строки sound_cues.csv — звук, действие, предмет, момент
-vendor              T    # курс по номеру фракции
 verb_table          T
 weapon_table        T
 
