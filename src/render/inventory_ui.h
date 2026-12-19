@@ -33,7 +33,6 @@ struct InvUiState {
     bool focusOther = false;  // Tab: чья сетка держит курсор
     int activeTab = 0;        // 0 = Рюкзак, 1 = Лист и навыки
     bool perksOnlyAvailable = true;
-    int perkCategory = 0;
     char perkFilter[48] = "";
     int sortMode = 0;         // 0=Категория, 1=Вес, 2=Цена
 };

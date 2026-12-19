@@ -72,25 +72,8 @@ const char* craft_fail_ru(game::CraftFail f) {
     return "Недоступно";
 }
 
-void disassemble_yield_range(game::ItemId id, std::uint32_t* lo, std::uint32_t* hi) {
-    std::uint32_t cost[game::kCraftMaterials] = {};
-    game::craft_cost(id, cost);
-    for (std::size_t i = 0; i < game::kCraftMaterials; ++i) {
-        lo[i] = cost[i] / 2u;
-        hi[i] = (cost[i] + 1u) / 2u;
-    }
-}
-
-bool item_is_gift_of_seam(game::ItemId id) {
-    static const char* kGiftIds[] = {"seam_heart_clamp", "veretar_lens", "copper_anchor_belt"};
-    const char* idStr = game::kItemIdStrs[static_cast<std::size_t>(game::item_row(id)) - 1];
-    for (const char* gift : kGiftIds)
-        if (text_eq(idStr, gift)) return true;
-    return false;
-}
-
 bool disassemble_needs_confirm(game::ItemId id) {
-    return game::item_is_document(id) || item_is_gift_of_seam(id);
+    return game::item_is_document(id);
 }
 
 inline constexpr std::uint8_t kCatAny = 0xFFu;
@@ -669,34 +652,6 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                 }
                 const BatchLimits& lim = uiState.cachedBatch;
                 const int maxBatch = lim.maxBatch;
-                std::uint64_t matRubOne = 0;
-                for (std::size_t i = 0; i < game::kCraftMaterials; ++i)
-                    matRubOne += static_cast<std::uint64_t>(cost[i]) * game::kCraftAxisPrice[i];
-                const std::uint64_t matRubTotal = matRubOne * static_cast<std::uint64_t>(qty);
-                const std::int64_t itemValTotal =
-                    static_cast<std::int64_t>(game::item_def(id).value) * static_cast<std::int64_t>(qty);
-                const std::int64_t diffVal = itemValTotal - static_cast<std::int64_t>(matRubTotal);
-                ImGui::PushTextWrapPos(0.0f);
-                if (matRubTotal == 0u) {
-                    ImGui::TextColored(crt::kPhosphor, "Цена предмета: %lld ₽",
-                                       static_cast<long long>(itemValTotal));
-                } else if (diffVal > 0) {
-                    ImGui::TextColored(crt::kPhosphor,
-                                       "Узлы: %" PRIu64 " ₽  |  Цена: %lld ₽  (ВЫГОДНО +%lld ₽)",
-                                       matRubTotal, static_cast<long long>(itemValTotal),
-                                       static_cast<long long>(diffVal));
-                } else if (diffVal < 0) {
-                    ImGui::TextColored(crt::kAmber,
-                                       "Узлы: %" PRIu64 " ₽  |  Цена: %lld ₽  (ПЕРЕПЛАТА +%lld ₽)",
-                                       matRubTotal, static_cast<long long>(itemValTotal),
-                                       static_cast<long long>(-diffVal));
-                } else {
-                    ImGui::TextColored(crt::kPhosphorDim,
-                                       "Узлы: %" PRIu64 " ₽  |  Цена: %lld ₽  (в ноль)",
-                                       matRubTotal, static_cast<long long>(itemValTotal));
-                }
-                ImGui::PopTextWrapPos();
-                ImGui::Separator();
 
                 ImGui::Text("Нужные узлы:");
                 int matRows = 0;
@@ -932,25 +887,12 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                     }
 
                     if (!canDis) ImGui::EndDisabled();
-                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) &&
+                    if (protectedItem &&
+                        ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) &&
                         game::craft_cost_total(s.item) > 0u) {
-                        std::uint32_t dLo[game::kCraftMaterials] = {};
-                        std::uint32_t dHi[game::kCraftMaterials] = {};
-                        disassemble_yield_range(s.item, dLo, dHi);
                         ImGui::BeginTooltip();
-                        ImGui::TextColored(crt::kAmber, "Выход с разбора:");
-                        for (std::size_t i = 0; i < game::kCraftMaterials; ++i) {
-                            if (dLo[i] == 0u && dHi[i] == 0u) continue;
-                            if (dLo[i] == dHi[i])
-                                ImGui::Text("%s: +%u", game::kCraftAxisNames[i], dLo[i]);
-                            else
-                                ImGui::Text("%s: +%u..%u", game::kCraftAxisNames[i], dLo[i], dHi[i]);
-                        }
-                        if (protectedItem) {
-                            ImGui::Separator();
-                            ImGui::TextColored(crt::kDanger,
-                                               "Редкая вещь: перед разбором попросит подтвердить.");
-                        }
+                        ImGui::TextColored(crt::kDanger,
+                                           "Редкая вещь: перед разбором попросит подтвердить.");
                         ImGui::EndTooltip();
                     }
                 }
@@ -967,28 +909,11 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                     ImGui::CloseCurrentPopup();
                     ImGui::EndPopup();
                 } else {
-                    const bool psGift = item_is_gift_of_seam(ps.item);
                     ImGui::Text("«%s», 1 шт.", game::item_name(ps.item));
                     ImGui::TextDisabled("Узлы обратно в целую вещь не сложатся.");
-                    std::uint32_t pLo[game::kCraftMaterials] = {};
-                    std::uint32_t pHi[game::kCraftMaterials] = {};
-                    disassemble_yield_range(ps.item, pLo, pHi);
                     ImGui::Separator();
-                    ImGui::Text("Получите узлы:");
-                    for (std::size_t i = 0; i < game::kCraftMaterials; ++i) {
-                        if (pLo[i] == 0u && pHi[i] == 0u) continue;
-                        if (pLo[i] == pHi[i])
-                            ImGui::Text("  %s: +%u", game::kCraftAxisNames[i], pLo[i]);
-                        else
-                            ImGui::Text("  %s: +%u..%u", game::kCraftAxisNames[i], pLo[i], pHi[i]);
-                    }
-                    ImGui::Separator();
-                    if (psGift)
-                        ImGui::TextColored(crt::kDanger,
-                                           "Дар Шва. Шва не отпускает своё дважды.");
-                    else
-                        ImGui::TextColored(crt::kDanger,
-                                           "Записка сгорит целиком, а с ней и нить.");
+                    ImGui::TextColored(crt::kDanger,
+                                       "Записка сгорит целиком, а с ней и нить.");
                     if (ImGui::Button("Разобрать") &&
                         req.kind == CraftUiRequest::Kind::None) {
                         req.kind = CraftUiRequest::Kind::Disassemble;

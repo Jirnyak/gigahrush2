@@ -241,34 +241,6 @@ ItemBadges classify_item_badges(ItemId id) {
     return b;
 }
 
-int item_rarity_tier(ItemId id, const ItemBadges& badges) {
-    if (!game::item_valid(id)) return 0;
-    if (badges.gift) return 3;
-    const std::int32_t v = game::item_def(id).value;
-    if (v >= 15000) return 3;
-    if (v >= 2000) return 2;
-    if (v >= 350 || badges.science) return 1;
-    return 0;
-}
-
-ImU32 rarity_tint_bg(int tier) {
-    switch (tier) {
-        case 3: return IM_COL32(42, 16, 56, 210);
-        case 2: return IM_COL32(36, 28, 8, 205);
-        case 1: return IM_COL32(8, 30, 32, 205);
-        default: return crt::kCellBgU32;
-    }
-}
-
-ImU32 rarity_accent_col(int tier) {
-    switch (tier) {
-        case 3: return IM_COL32(204, 118, 255, 255);
-        case 2: return IM_COL32(246, 202, 74, 255);
-        case 1: return IM_COL32(88, 224, 212, 255);
-        default: return crt::kPhosphorDimU32;
-    }
-}
-
 enum class ItemGlyphKind : std::uint8_t {
     Pistol,
     AssaultRifle,
@@ -1065,15 +1037,14 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
         const bool broken = filled && is_broken_gear(s);
         const bool emptyGun = filled && is_discharged_gun(s.item, s.charge);
         const ItemBadges badges = filled ? classify_item_badges(s.item) : ItemBadges{};
-        const int tier = filled ? item_rarity_tier(s.item, badges) : 0;
 
-        dl->AddRectFilled(a, b, filled ? rarity_tint_bg(tier) : crt::kCellBgU32);
+        dl->AddRectFilled(a, b, crt::kCellBgU32);
         for (float y = a.y + 3.0f; y < b.y; y += 4.0f)
             dl->AddRectFilled(ImVec2(a.x, y), ImVec2(b.x, y + 1.0f),
                               crt::kScanlineU32);
 
-        ImU32 edgeCol = filled && tier > 0 ? rarity_accent_col(tier) : crt::kCellEdgeU32;
-        float edgeW = filled && tier > 0 ? 1.25f : 1.0f;
+        ImU32 edgeCol = crt::kCellEdgeU32;
+        float edgeW = 1.0f;
         if (selected) {
             edgeCol = crt::kPhosphorU32;
             edgeW = 2.0f;
@@ -1137,7 +1108,7 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
 
         if (!filled) continue;
 
-        ImU32 glyphCol = tier > 0 ? rarity_accent_col(tier) : crt::kPhosphorDimU32;
+        ImU32 glyphCol = crt::kPhosphorDimU32;
         if (broken) glyphCol = crt::kDangerU32;
         else if (emptyGun) glyphCol = crt::kAmberU32;
         else if (selected || equipped) glyphCol = crt::kPhosphorU32;
@@ -1406,56 +1377,6 @@ void format_cond_ru(game::CondId cid, char* out, std::size_t cap) {
     }
 }
 
-int classify_perk_category(game::PerkId p) {
-    const game::PerkDef& pd = game::kPerkTable[p];
-    bool combat = false;
-    bool survival = false;
-    bool env = false;
-    bool craftCarry = false;
-    for (const game::EffectId eid : pd.effects) {
-        if (eid >= game::kEffectCount) continue;
-        const game::EffectDef& ef = game::kEffectTable[eid];
-        if (ef.when < game::kCondCount) {
-            for (const game::CondAtom& a : game::kCondTable[ef.when].atoms) {
-                if (a.kind == game::CondAtomKind::Medium ||
-                    a.kind == game::CondAtomKind::Room ||
-                    a.kind == game::CondAtomKind::Anomaly ||
-                    a.kind == game::CondAtomKind::Worn) {
-                    if (a.kind == game::CondAtomKind::Worn &&
-                        (a.obj.id == 453u || a.obj.id == 451u))
-                        craftCarry = true;
-                    else
-                        env = true;
-                } else if (a.kind == game::CondAtomKind::Offers &&
-                           (a.arg == 19 || a.arg == 4 || a.arg == 7)) {
-                    craftCarry = true;
-                }
-            }
-        }
-        switch (ef.quantity) {
-            case game::Quantity::Carry:
-            case game::Quantity::Xp:
-                craftCarry = true;
-                break;
-            case game::Quantity::Melee:
-            case game::Quantity::Spread:
-            case game::Quantity::Cooldown:
-            case game::Quantity::Heavycooldown:
-            case game::Quantity::Force:
-                combat = true;
-                break;
-            default:
-                survival = true;
-                break;
-        }
-    }
-    if (env) return 3;
-    if (craftCarry) return 4;
-    if (combat) return 1;
-    if (survival) return 2;
-    return 2;
-}
-
 void format_perk_effects_ru(const game::PerkDef& pd, char* out, std::size_t cap) {
     if (!out || cap == 0) return;
     out[0] = '\0';
@@ -1567,12 +1488,6 @@ void draw_character_sheet(InvUiState& st, const InvUiPolicy& policy, InvUiReques
         ImGui::TextColored(crt::kAmber, "ПЕРКИ (%u ВЗЯТО | ДОСТУПНО ОЧКОВ: %u)",
                            static_cast<unsigned>(game::perks_taken(rs)),
                            static_cast<unsigned>(perkPts));
-        static constexpr const char* kCats[] = {
-            "Все", "Бой", "Выживание", "Среда и аномалии", "Груз и Ремесло"};
-        const float innerW = std::max(180.0f, ImGui::GetContentRegionAvail().x);
-        ImGui::SetNextItemWidth(std::min(200.0f, innerW * 0.48f));
-        ImGui::Combo("##perk_cat", &st.perkCategory, kCats, 5);
-        ImGui::SameLine();
         ImGui::Checkbox("Доступные сейчас", &st.perksOnlyAvailable);
         ImGui::SetNextItemWidth(-FLT_MIN);
         ImGui::InputTextWithHint("##perk_search", "Поиск перка...", st.perkFilter,
@@ -1589,8 +1504,6 @@ void draw_character_sheet(InvUiState& st, const InvUiPolicy& policy, InvUiReques
                 const bool availableNow = !taken && prevOk && condOk;
 
                 if (st.perksOnlyAvailable && !availableNow && !taken) continue;
-                if (st.perkCategory != 0 && classify_perk_category(p) != st.perkCategory)
-                    continue;
 
                 const char* pName = game::kPerkNames[p];
                 char effBuf[256] = {};
