@@ -244,13 +244,6 @@ def main():
         fh.write("const std::array<PropDef, kPropCount> kPropTable = {{\n")
         fh.write("\n".join(defs))
         fh.write("\n}};\n\n")
-        fh.write("// Display names. Cyrillic; suites assert non-empty / lead bytes.\n")
-        fh.write("const std::array<const char*, kPropCount> kPropNames = {{\n")
-        for sid, name in names:
-            # Escape backslash and quote in name.
-            esc = name.replace("\\", "\\\\").replace('"', '\\"')
-            fh.write('    "%s",  // %s\n' % (esc, sid))
-        fh.write("}};\n\n")
         fh.write("const std::array<const char*, kPropCount> kPropIds = {{\n")
         for sid, _name in names:
             fh.write('    "%s",\n' % sid)
@@ -344,7 +337,6 @@ inline std::uint16_t prop_blast_eq_g(const PropDef& d) {
 
 // Generated from data/props.csv by tools/gen_prop_table.py.
 extern const std::array<PropDef, kPropCount> kPropTable;
-extern const std::array<const char*, kPropCount> kPropNames;
 extern const std::array<const char*, kPropCount> kPropIds;
 
 inline bool prop_valid(PropId id) {
@@ -353,10 +345,6 @@ inline bool prop_valid(PropId id) {
 
 inline const PropDef& prop_def(PropId id) {
     return kPropTable[static_cast<std::size_t>(id)];
-}
-
-inline const char* prop_name(PropId id) {
-    return prop_valid(id) ? kPropNames[static_cast<std::size_t>(id)] : "";
 }
 
 inline const char* prop_id_str(PropId id) {

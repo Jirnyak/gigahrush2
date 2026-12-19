@@ -205,7 +205,6 @@ inline std::uint16_t prop_blast_eq_g(const PropDef& d) {
 
 // Generated from data/props.csv by tools/gen_prop_table.py.
 extern const std::array<PropDef, kPropCount> kPropTable;
-extern const std::array<const char*, kPropCount> kPropNames;
 extern const std::array<const char*, kPropCount> kPropIds;
 
 inline bool prop_valid(PropId id) {
@@ -214,10 +213,6 @@ inline bool prop_valid(PropId id) {
 
 inline const PropDef& prop_def(PropId id) {
     return kPropTable[static_cast<std::size_t>(id)];
-}
-
-inline const char* prop_name(PropId id) {
-    return prop_valid(id) ? kPropNames[static_cast<std::size_t>(id)] : "";
 }
 
 inline const char* prop_id_str(PropId id) {
