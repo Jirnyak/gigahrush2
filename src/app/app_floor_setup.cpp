@@ -4,11 +4,11 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <vector>
 
 #include "app/app_light_bridge.h"
 #include "app/app_prof_stats.h"
+#include "core/text.h"
 #include "ecs/components.h"
 #include "game/ai.h"
 #include "game/container.h"
@@ -65,26 +65,6 @@ game::FloorKind kind_for_floor(int number) {
     return def->kind;
 }
 
-namespace {
-
-std::size_t utf8_trim_incomplete(char* s, std::size_t len) noexcept {
-    if (!s || len == 0u) return 0u;
-    const unsigned char last = static_cast<unsigned char>(s[len - 1u]);
-    if (last < 0x80u) return len;
-    std::size_t i = len - 1u;
-    while (i > 0u && (static_cast<unsigned char>(s[i]) & 0xC0u) == 0x80u) --i;
-    const unsigned char lead = static_cast<unsigned char>(s[i]);
-    std::size_t need = 0u;
-    if ((lead & 0xE0u) == 0xC0u) need = 2u;
-    else if ((lead & 0xF0u) == 0xE0u) need = 3u;
-    else if ((lead & 0xF8u) == 0xF0u) need = 4u;
-    if (need > 0u && len - i == need) return len;
-    s[i] = '\0';
-    return i;
-}
-
-}
-
 void npc_title(const game::NpcPool& pool, game::NpcId id, char* out,
                std::size_t cap) {
     if (!out || cap == 0) return;
@@ -104,7 +84,7 @@ void npc_title(const game::NpcPool& pool, game::NpcId id, char* out,
         std::snprintf(out, cap, "%s · %s", hasFirst ? first : last, fac);
     else
         std::snprintf(out, cap, "%s", fac);
-    utf8_trim_incomplete(out, std::strlen(out));
+    out[utf8_fit(out)] = '\0';
 }
 
 // Легаси-заселение снесено (Б14/З11): refresh_floor_mobs удалён. Жителей воплощает
@@ -160,7 +140,7 @@ void report_floor_places(const Registry& reg, const game::FloorRooms& rooms,
             at += w;
         }
     }
-    utf8_trim_incomplete(line, std::strlen(line));
+    line[utf8_fit(line)] = '\0';
     std::fprintf(stderr, "%s; ящиков %u\n", line, crates);
 }
 

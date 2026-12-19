@@ -1,4 +1,5 @@
 #include "render/intro_ui.h"
+#include "core/text.h"
 #include "render/crt_style.h"
 
 #include <algorithm>
@@ -102,31 +103,6 @@ void layout_word(const Glyph* word, int n, float cellPx, float originX,
                             originY + (row * kSuper + sy) * cellPx));
             }
     }
-}
-
-std::size_t utf8_codepoint_count(const char* s) {
-    if (!s) return 0;
-    std::size_t n = 0;
-    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(s);
-         *p != 0u; ++p) {
-        if ((*p & 0xC0u) != 0x80u) ++n;
-    }
-    return n;
-}
-
-std::size_t utf8_prefix_bytes(const char* s, std::size_t maxCodepoints) {
-    if (!s || maxCodepoints == 0) return 0;
-    std::size_t cp = 0;
-    const unsigned char* p = reinterpret_cast<const unsigned char*>(s);
-    while (*p != 0u) {
-        if ((*p & 0xC0u) != 0x80u) {
-            if (cp == maxCodepoints) break;
-            ++cp;
-        }
-        ++p;
-    }
-    return static_cast<std::size_t>(
-        p - reinterpret_cast<const unsigned char*>(s));
 }
 
 ImU32 with_alpha(ImU32 col, std::uint8_t a) {
@@ -308,11 +284,11 @@ void draw_evm86_briefing(ImDrawList* dl, float w, float h, float phaseTime,
         const BootLine& bl = kLines[i];
         if (phaseTime < bl.startSec) break;
         const char* body = narrow ? bl.compactText : bl.fullText;
-        const std::size_t totalCp = utf8_codepoint_count(body);
+        const std::size_t totalCp = utf8_count(body);
         const float dtLine = phaseTime - bl.startSec;
         const std::size_t shownCp = std::min<std::size_t>(
             totalCp, static_cast<std::size_t>(dtLine * bl.charsPerSec));
-        const std::size_t bytes = utf8_prefix_bytes(body, shownCp);
+        const std::size_t bytes = utf8_prefix(body, shownCp);
 
         const ImVec2 tagSz = ImGui::CalcTextSize(bl.tag);
         dl->AddText(ImVec2(textX, curY), bl.tagCol, bl.tag);

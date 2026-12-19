@@ -6,7 +6,6 @@
 #include <cfloat>
 #include <cstddef>
 #include <cstdio>
-#include <cstring>
 #include <utility>
 
 namespace giga {
@@ -39,26 +38,6 @@ struct ConsoleUiRefs {
     int* histPos;
 };
 
-std::size_t utf8_trim_incomplete(char* s, std::size_t len) {
-    if (len == 0) return 0;
-    const unsigned char last = static_cast<unsigned char>(s[len - 1]);
-    if ((last & 0x80u) == 0u) return len;
-    if ((last & 0xC0u) == 0xC0u) {
-        s[len - 1] = '\0';
-        return len - 1;
-    }
-    std::size_t i = len - 1;
-    while (i > 0 && (static_cast<unsigned char>(s[i]) & 0xC0u) == 0x80u) --i;
-    const unsigned char lead = static_cast<unsigned char>(s[i]);
-    std::size_t need = 0;
-    if ((lead & 0xE0u) == 0xC0u) need = 2;
-    else if ((lead & 0xF0u) == 0xE0u) need = 3;
-    else if ((lead & 0xF8u) == 0xF0u) need = 4;
-    if (need > 0 && len - i == need) return len;
-    s[i] = '\0';
-    return i;
-}
-
 int ConsoleInputCallback(ImGuiInputTextCallbackData* data) {
     ConsoleUiRefs& ui = *static_cast<ConsoleUiRefs*>(data->UserData);
     if (data->EventFlag == ImGuiInputTextFlags_CallbackCharFilter)
@@ -73,13 +52,14 @@ int ConsoleInputCallback(ImGuiInputTextCallbackData* data) {
             --ws;
         char lcp[256];
         std::snprintf(lcp, sizeof lcp, "%s", cands[0]);
-        std::size_t lcpLen = utf8_trim_incomplete(lcp, std::strlen(lcp));
+        std::size_t lcpLen = utf8_fit(lcp);
+        lcp[lcpLen] = '\0';
         for (std::uint32_t i = 1; i < count; ++i) {
             if (!cands[i]) continue;
             std::size_t j = 0;
             while (j < lcpLen && cands[i][j] == lcp[j]) ++j;
-            lcp[j] = '\0';
-            lcpLen = utf8_trim_incomplete(lcp, j);
+            lcpLen = utf8_fit({lcp, j});
+            lcp[lcpLen] = '\0';
         }
         data->DeleteChars(ws, data->BufTextLen - ws);
         data->InsertChars(ws, lcp);
@@ -99,7 +79,7 @@ int ConsoleInputCallback(ImGuiInputTextCallbackData* data) {
                 if (w <= 0) break;
                 const std::size_t step = static_cast<std::size_t>(w);
                 if (step >= sizeof(listed) - pos) {
-                    pos = utf8_trim_incomplete(listed, sizeof(listed) - 1u);
+                    pos = utf8_fit({listed, sizeof(listed) - 1u});
                     break;
                 }
                 pos += step;
@@ -218,13 +198,12 @@ void draw_console_ui(bool* p_open,
         if (inputBuf[0]) {
             char cmdEcho[512];
             std::snprintf(cmdEcho, sizeof cmdEcho, "> %s", inputBuf);
-            const std::size_t echoLen = utf8_trim_incomplete(cmdEcho, std::strlen(cmdEcho));
+            const std::size_t echoLen = utf8_fit(cmdEcho);
             push_capped(log, std::string(cmdEcho, echoLen), kMaxConsoleLog);
             char outMsg[1024] = {};
             con.exec(ctx, inputBuf, outMsg, sizeof outMsg);
             if (outMsg[0]) {
-                const std::size_t outLen =
-                    utf8_trim_incomplete(outMsg, std::strlen(outMsg));
+                const std::size_t outLen = utf8_fit(outMsg);
                 if (outLen > 0u)
                     push_capped(log, std::string(outMsg, outLen), kMaxConsoleLog);
             }
@@ -235,7 +214,7 @@ void draw_console_ui(bool* p_open,
                     const char* help = c.help ? c.help : "";
                     char helpLine[512];
                     std::snprintf(helpLine, sizeof helpLine, "  %s — %s", usage, help);
-                    const std::size_t hl = utf8_trim_incomplete(helpLine, std::strlen(helpLine));
+                    const std::size_t hl = utf8_fit(helpLine);
                     push_capped(log, std::string(helpLine, hl), kMaxConsoleLog);
                 }
             }

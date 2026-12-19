@@ -23,6 +23,7 @@
 #include "app/settings_ui.h"
 #include "app/ui_shell.h"
 #include "core/rng.h"
+#include "core/text.h"
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
@@ -111,22 +112,6 @@ std::uint8_t lift_cabin_coord(const game::FloorStreamer& streamer,
 }
 
 namespace {
-
-std::size_t utf8_trim_incomplete(char* s, std::size_t len) noexcept {
-    if (!s || len == 0u) return 0u;
-    const unsigned char last = static_cast<unsigned char>(s[len - 1u]);
-    if (last < 0x80u) return len;
-    std::size_t i = len - 1u;
-    while (i > 0u && (static_cast<unsigned char>(s[i]) & 0xC0u) == 0x80u) --i;
-    const unsigned char lead = static_cast<unsigned char>(s[i]);
-    std::size_t need = 0u;
-    if ((lead & 0xE0u) == 0xC0u) need = 2u;
-    else if ((lead & 0xF0u) == 0xE0u) need = 3u;
-    else if ((lead & 0xF8u) == 0xF0u) need = 4u;
-    if (need > 0u && len - i == need) return len;
-    s[i] = '\0';
-    return i;
-}
 
 void remap_slot_index(std::uint8_t& ref, const int (&oldToNew)[game::kInvSlots]) noexcept {
     if (ref < game::kInvSlots) {
@@ -270,7 +255,7 @@ void format_slot_meta(int slot, char* out, std::size_t cap) {
         std::snprintf(out, cap, " · Эт.%d · %d/%d ЗДР · %d ₽%s%s",
                       meta.floor, meta.hp, meta.maxHp,
                       static_cast<int>(meta.accountRub), timePart, deathTag);
-        utf8_trim_incomplete(out, std::strlen(out));
+        out[utf8_fit(out)] = '\0';
         return;
     }
     if (slot_occupied(slot)) {
@@ -443,7 +428,7 @@ game::ConvContext build_conv_ctx(GameUiDispatchCtx& ctx) {
 void exec_console_cmd(GameUiDispatchCtx& ctx, const char* line) {
     char msg[512] = {};
     ctx.console.exec(ctx.consoleCtx, line, msg, sizeof msg);
-    const std::size_t len = utf8_trim_incomplete(msg, std::strlen(msg));
+    const std::size_t len = utf8_fit(msg);
     if (ctx.showConsole && len > 0u) ctx.consoleLog.emplace_back(msg, len);
 }
 
@@ -475,7 +460,7 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
             else
                 std::snprintf(interactBuf, sizeof interactBuf, "[%s]  %s",
                               bind_key_name(ctx.binds, "interact"), what);
-            utf8_trim_incomplete(interactBuf, std::strlen(interactBuf));
+            interactBuf[utf8_fit(interactBuf)] = '\0';
             hctx.interactPrompt = interactBuf;
         } else if (const game::NetworkField* nf = ctx.nav.network();
                    nf != nullptr && nf->built()) {
@@ -488,7 +473,7 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
                               nf->nodes[swId].enabled != 0u
                                   ? "Щиток: обесточить линию"
                                   : "Щиток: подать питание");
-                utf8_trim_incomplete(interactBuf, std::strlen(interactBuf));
+                interactBuf[utf8_fit(interactBuf)] = '\0';
                 hctx.interactPrompt = interactBuf;
             }
         }
@@ -1304,7 +1289,7 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                 else
                     std::snprintf(downLabel, sizeof downLabel,
                                   "▼ ВНИЗ (конечная)##dn");
-                utf8_trim_incomplete(downLabel, std::strlen(downLabel));
+                downLabel[utf8_fit(downLabel)] = '\0';
                 char upLabel[192];
                 if (dstUp != ctx.currentFloor)
                     std::snprintf(upLabel, sizeof upLabel,
@@ -1313,7 +1298,7 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                 else
                     std::snprintf(upLabel, sizeof upLabel,
                                   "▲ ВВЕРХ (конечная)##up");
-                utf8_trim_incomplete(upLabel, std::strlen(upLabel));
+                upLabel[utf8_fit(upLabel)] = '\0';
 
                 ImGui::BeginDisabled(cabin < 0 || !cabinPower ||
                                      dstDown == ctx.currentFloor);
@@ -1366,7 +1351,7 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                                   f == game::kStartFloorNumber ? "[СТАРТ] " : "",
                                   badge,
                                   f, floor_title_for_no(f), f);
-                    utf8_trim_incomplete(row, std::strlen(row));
+                    row[utf8_fit(row)] = '\0';
                     const bool canJump = !isHere && (unlocked || isAdj) && cabin >= 0 && cabinPower;
                     ImGui::PushStyleColor(
                         ImGuiCol_Text,
@@ -2317,7 +2302,7 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                 char contLabel[96];
                 std::snprintf(contLabel, sizeof contLabel,
                               "Продолжить (Слот %d)", continueSlot);
-                utf8_trim_incomplete(contLabel, std::strlen(contLabel));
+                contLabel[utf8_fit(contLabel)] = '\0';
                 ImGui::PushStyleColor(ImGuiCol_Text, crt::kPhosphor);
                 if (ImGui::Button(contLabel, btn)) {
                     ctx.saveSlot = continueSlot;
@@ -2408,7 +2393,7 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                     format_slot_meta(s, meta, sizeof meta);
                     char label[224];
                     std::snprintf(label, sizeof label, "Слот %d%s##load_%d", s, meta, s);
-                    utf8_trim_incomplete(label, std::strlen(label));
+                    label[utf8_fit(label)] = '\0';
                     ImGui::BeginDisabled(deadRun);
                     if (ImGui::Button(label, ImVec2(slotBtnW, 0.0f))) {
                         ctx.saveSlot = s;
@@ -2530,7 +2515,7 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                     char label[224];
                     std::snprintf(label, sizeof label, "Слот %d%s##new_%d", s,
                                   occ ? meta : " (свободен)", s);
-                    utf8_trim_incomplete(label, std::strlen(label));
+                    label[utf8_fit(label)] = '\0';
                     if (ImGui::Button(label, ImVec2(newBtnW, 0.0f))) {
                         if (occ) {
                             pendingOverwriteSlot = s;

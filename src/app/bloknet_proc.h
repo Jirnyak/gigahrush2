@@ -68,10 +68,6 @@ struct BloknetProcPost {
     std::string body;
 };
 
-bool bloknet_proc_valid_utf8(std::string_view sv) noexcept;
-std::string_view bloknet_proc_truncate_utf8(std::string_view sv,
-                                            std::size_t maxBytes) noexcept;
-std::uint64_t bloknet_proc_dirty_key(const BloknetProcInput& in) noexcept;
 std::uint64_t bloknet_proc_dirty_key_raw(std::uint32_t runSeed, int currentFloor,
                                          std::uint64_t simTick,
                                          std::uint32_t powerOutages,

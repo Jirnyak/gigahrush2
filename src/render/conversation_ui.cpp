@@ -1,4 +1,5 @@
 #include "render/conversation_ui.h"
+#include "core/text.h"
 #include "render/crt_style.h"
 
 #include <algorithm>
@@ -10,24 +11,6 @@
 namespace giga {
 
 namespace {
-std::size_t utf8_clamp_len(const char* s, std::size_t maxBytes) {
-    const std::size_t rawLen = std::strlen(s);
-    if (rawLen <= maxBytes) return rawLen;
-    std::size_t len = maxBytes;
-    if (len == 0) return 0;
-    const unsigned char last = static_cast<unsigned char>(s[len - 1]);
-    if ((last & 0x80u) == 0u) return len;
-    if ((last & 0xC0u) == 0xC0u) return len - 1;
-    std::size_t i = len - 1;
-    while (i > 0 && (static_cast<unsigned char>(s[i]) & 0xC0u) == 0x80u) --i;
-    const unsigned char lead = static_cast<unsigned char>(s[i]);
-    std::size_t need = 0;
-    if ((lead & 0xE0u) == 0xC0u) need = 2;
-    else if ((lead & 0xF0u) == 0xE0u) need = 3;
-    else if ((lead & 0xF8u) == 0xF0u) need = 4;
-    return (need > 0 && len - i == need) ? len : i;
-}
-
 bool crt_button(const char* label, const ImVec4& accent,
                 const ImVec2& size = ImVec2(0.0f, 0.0f)) {
     ImGui::PushStyleColor(ImGuiCol_Border, accent);
@@ -48,8 +31,7 @@ void draw_speaker_header(const char* header) {
     }
     const std::size_t nameBytes = static_cast<std::size_t>(sep - header);
     char nameBuf[256];
-    const std::size_t take =
-        utf8_clamp_len(header, std::min(nameBytes, sizeof(nameBuf) - 1u));
+    const std::size_t take = utf8_fit(header, std::min(nameBytes, sizeof(nameBuf) - 1u));
     std::memcpy(nameBuf, header, take);
     nameBuf[take] = '\0';
     const char* faction = sep + kSepBytes;
@@ -95,7 +77,7 @@ void format_option_line(std::size_t idx, const game::ConvOption& opt, char* out,
     const std::size_t reserve = badgeLen + 1u;
     const std::size_t availBytes =
         cap > prefixBytes + reserve ? cap - prefixBytes - reserve : 0u;
-    const std::size_t take = utf8_clamp_len(optText, availBytes);
+    const std::size_t take = utf8_fit(optText, availBytes);
     if (take > 0u) std::memcpy(out + prefixBytes, optText, take);
     std::size_t endPos = prefixBytes + take;
     if (badgeLen > 0u && endPos + badgeLen < cap) {

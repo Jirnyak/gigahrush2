@@ -2,6 +2,7 @@
 
 #include "core/calendar.h"
 #include "core/rng.h"
+#include "core/text.h"
 #include "game/floor_kind.h"
 
 #include <algorithm>
@@ -406,7 +407,7 @@ void append_madness_glitch(std::string& body, const ExpandCtx& ctx,
             while (!tail.empty() && tail.front() == ' ') tail.remove_prefix(1u);
         }
         if (tail.size() >= 6u && tail.size() <= 72u &&
-            bloknet_proc_valid_utf8(tail)) {
+            tail.find('\0') == std::string_view::npos && utf8_valid(tail)) {
             const std::string tailCopy(tail);
             if (body.size() >= 3u && body.compare(body.size() - 3u, 3u, "...") == 0) {
                 body.push_back(' ');
@@ -707,62 +708,6 @@ void emit_procedural_thread(const BloknetProcInput& in,
 
 }
 
-bool bloknet_proc_valid_utf8(std::string_view sv) noexcept {
-    std::size_t i = 0u;
-    while (i < sv.size()) {
-        const auto b0 = static_cast<unsigned char>(sv[i]);
-        if (b0 == 0x00u) return false;
-        if (b0 <= 0x7Fu) {
-            ++i;
-            continue;
-        }
-        if (b0 >= 0xC2u && b0 <= 0xDFu) {
-            if (i + 1u >= sv.size()) return false;
-            const auto b1 = static_cast<unsigned char>(sv[i + 1u]);
-            if ((b1 & 0xC0u) != 0x80u) return false;
-            i += 2u;
-            continue;
-        }
-        if (b0 >= 0xE0u && b0 <= 0xEFu) {
-            if (i + 2u >= sv.size()) return false;
-            const auto b1 = static_cast<unsigned char>(sv[i + 1u]);
-            const auto b2 = static_cast<unsigned char>(sv[i + 2u]);
-            if ((b1 & 0xC0u) != 0x80u || (b2 & 0xC0u) != 0x80u) return false;
-            if (b0 == 0xE0u && b1 < 0xA0u) return false;
-            if (b0 == 0xEDu && b1 > 0x9Fu) return false;
-            i += 3u;
-            continue;
-        }
-        if (b0 >= 0xF0u && b0 <= 0xF4u) {
-            if (i + 3u >= sv.size()) return false;
-            const auto b1 = static_cast<unsigned char>(sv[i + 1u]);
-            const auto b2 = static_cast<unsigned char>(sv[i + 2u]);
-            const auto b3 = static_cast<unsigned char>(sv[i + 3u]);
-            if ((b1 & 0xC0u) != 0x80u || (b2 & 0xC0u) != 0x80u ||
-                (b3 & 0xC0u) != 0x80u) {
-                return false;
-            }
-            if (b0 == 0xF0u && b1 < 0x90u) return false;
-            if (b0 == 0xF4u && b1 > 0x8Fu) return false;
-            i += 4u;
-            continue;
-        }
-        return false;
-    }
-    return true;
-}
-
-std::string_view bloknet_proc_truncate_utf8(std::string_view sv,
-                                            std::size_t maxBytes) noexcept {
-    if (sv.size() <= maxBytes) return sv;
-    std::size_t cut = maxBytes;
-    while (cut > 0u &&
-           (static_cast<unsigned char>(sv[cut]) & 0xC0u) == 0x80u) {
-        --cut;
-    }
-    return sv.substr(0u, cut);
-}
-
 std::uint64_t bloknet_proc_dirty_key_raw(std::uint32_t runSeed, int currentFloor,
                                          std::uint64_t simTick,
                                          std::uint32_t powerOutages,
@@ -789,12 +734,6 @@ std::uint64_t bloknet_proc_dirty_key_raw(std::uint32_t runSeed, int currentFloor
         h = fnv_mix_sv(h, ev.factSummary);
     }
     return h;
-}
-
-std::uint64_t bloknet_proc_dirty_key(const BloknetProcInput& in) noexcept {
-    return bloknet_proc_dirty_key_raw(
-        in.runSeed, in.currentFloor, in.simTick, in.powerOutages,
-        in.waterBreaches, in.psi01, in.events.data(), in.eventCount);
 }
 
 std::uint32_t bloknet_proc_madness_pct(int floorNo, float psi01) noexcept {

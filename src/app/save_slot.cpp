@@ -9,6 +9,7 @@
 #include <system_error>
 
 #include "app/app_paths.h"
+#include "core/text.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -370,22 +371,6 @@ bool slot_write_clean_exit(int slot, const std::vector<std::uint8_t>& runBytes) 
 
 namespace {
 
-std::size_t utf8_trim_incomplete(char* s, std::size_t len) noexcept {
-    if (!s || len == 0u) return 0u;
-    const unsigned char last = static_cast<unsigned char>(s[len - 1u]);
-    if (last < 0x80u) return len;
-    std::size_t i = len - 1u;
-    while (i > 0u && (static_cast<unsigned char>(s[i]) & 0xC0u) == 0x80u) --i;
-    const unsigned char lead = static_cast<unsigned char>(s[i]);
-    std::size_t need = 0u;
-    if ((lead & 0xE0u) == 0xC0u) need = 2u;
-    else if ((lead & 0xF0u) == 0xE0u) need = 3u;
-    else if ((lead & 0xF8u) == 0xF0u) need = 4u;
-    if (need > 0u && len - i == need) return len;
-    s[i] = '\0';
-    return i;
-}
-
 bool parse_i64_strict(const std::string& s, std::int64_t& out) noexcept {
     if (s.empty()) return false;
     const unsigned char c0 = static_cast<unsigned char>(s[0]);
@@ -444,7 +429,7 @@ void sanitize_reason(const char* src, char* dst, std::size_t cap) noexcept {
         }
     }
     dst[outLen] = '\0';
-    utf8_trim_incomplete(dst, outLen);
+    dst[utf8_fit({dst, outLen})] = '\0';
     if (dst[0] == '\0') std::snprintf(dst, cap, "run");
 }
 
@@ -533,7 +518,7 @@ bool slot_read_meta(int slot, SlotMetaInfo& out) {
                 if (parse_i64_strict(val, ts)) out.timestampSec = ts;
             } else if (key == "reason") {
                 std::snprintf(out.reason, sizeof out.reason, "%s", val.c_str());
-                utf8_trim_incomplete(out.reason, std::strlen(out.reason));
+                out.reason[utf8_fit(out.reason)] = '\0';
             } else if (key == "death_mode") {
                 std::uint32_t m = 0u;
                 if (parse_u32_strict(val, m))

@@ -13,22 +13,6 @@ namespace giga {
 
 namespace {
 
-std::size_t utf8_trim_incomplete(char* s, std::size_t len) noexcept {
-    if (!s || len == 0u) return 0u;
-    const unsigned char last = static_cast<unsigned char>(s[len - 1u]);
-    if (last < 0x80u) return len;
-    std::size_t i = len - 1u;
-    while (i > 0u && (static_cast<unsigned char>(s[i]) & 0xC0u) == 0x80u) --i;
-    const unsigned char lead = static_cast<unsigned char>(s[i]);
-    std::size_t need = 0u;
-    if ((lead & 0xE0u) == 0xC0u) need = 2u;
-    else if ((lead & 0xF0u) == 0xE0u) need = 3u;
-    else if ((lead & 0xF8u) == 0xF0u) need = 4u;
-    if (need > 0u && len - i == need) return len;
-    s[i] = '\0';
-    return i;
-}
-
 const char* station_name(game::InteractId st) {
     return st == game::kNoInteract ? "Полевой (вручную)" : game::interact_def(st).prompt;
 }
@@ -671,8 +655,8 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                         if (w > 0) {
                             const std::size_t step = static_cast<std::size_t>(w);
                             if (step >= sizeof missSummary - missPos) {
-                                missPos = utf8_trim_incomplete(
-                                    missSummary, sizeof missSummary - 1u);
+                                missPos = utf8_fit({missSummary, sizeof missSummary - 1u});
+                                missSummary[missPos] = '\0';
                             } else {
                                 missPos += step;
                             }

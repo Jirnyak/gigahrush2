@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "core/rng.h"
+#include "core/text.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/ai.h"
@@ -603,30 +604,6 @@ std::uint8_t pick_rhythm(std::uint16_t faction, bool urgent, std::uint8_t madnes
     return 6u;
 }
 
-std::size_t utf8_safe_prefix(const char* s, std::size_t maxBytes) {
-    std::size_t n = 0;
-    while (n < maxBytes && s[n] != '\0') {
-        const unsigned char b = static_cast<unsigned char>(s[n]);
-        std::size_t seq = 1;
-        if (b < 0x80u) seq = 1;
-        else if ((b & 0xE0u) == 0xC0u) seq = 2;
-        else if ((b & 0xF0u) == 0xE0u) seq = 3;
-        else if ((b & 0xF8u) == 0xF0u) seq = 4;
-        else break;
-        if (n + seq > maxBytes) break;
-        bool ok = true;
-        for (std::size_t k = 1; k < seq; ++k) {
-            if ((static_cast<unsigned char>(s[n + k]) & 0xC0u) != 0x80u) {
-                ok = false;
-                break;
-            }
-        }
-        if (!ok) break;
-        n += seq;
-    }
-    return n;
-}
-
 bool append_clause(char* out, std::size_t cap, std::size_t& pos, std::uint16_t clauseIdx) {
     if (clauseIdx >= kSpeechGrammarCount) return false;
     const char* text = kSpeechGrammarRu[clauseIdx];
@@ -636,7 +613,7 @@ bool append_clause(char* out, std::size_t cap, std::size_t& pos, std::uint16_t c
     const std::size_t sepLen = (pos > 0) ? std::strlen(sep) : 0u;
 
     if (pos == 0) {
-        const std::size_t fit = utf8_safe_prefix(text, cap - 1u);
+        const std::size_t fit = utf8_fit(text, cap - 1u);
         if (fit == 0) return false;
         std::memcpy(out, text, fit);
         pos = fit;
@@ -864,7 +841,7 @@ std::size_t speech_compose(SpeechMemory& mem, NpcId speaker,
 
     if (pos == 0) {
         const char* fb = speech_say(mem, speaker, sit, faction, seed);
-        const std::size_t fit = utf8_safe_prefix(fb, cap - 1u);
+        const std::size_t fit = utf8_fit(fb, cap - 1u);
         std::memcpy(out, fb, fit);
         pos = fit;
         out[pos] = '\0';

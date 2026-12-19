@@ -1,6 +1,7 @@
 #include "app/bloknet_ui.h"
 
 #include "app/app_paths.h"
+#include "core/text.h"
 #include "game/floor_kind.h"
 #include "render/crt_style.h"
 #include "render/imgui_layer.h"
@@ -254,96 +255,6 @@ bool parse_condition_tag(std::string_view tag, FeedEntryKind& out) {
     return false;
 }
 
-std::size_t utf8_clamp_bytes(const char* s, std::size_t maxBytes) noexcept {
-    if (!s || maxBytes == 0u) return 0u;
-    std::size_t pos = 0u;
-    while (s[pos] != '\0') {
-        const unsigned char b = static_cast<unsigned char>(s[pos]);
-        std::size_t step = 1u;
-        if ((b & 0x80u) == 0u) step = 1u;
-        else if ((b & 0xE0u) == 0xC0u) step = 2u;
-        else if ((b & 0xF0u) == 0xE0u) step = 3u;
-        else if ((b & 0xF8u) == 0xF0u) step = 4u;
-        if (pos + step > maxBytes) break;
-        bool intact = true;
-        for (std::size_t k = 1u; k < step; ++k) {
-            if ((static_cast<unsigned char>(s[pos + k]) & 0xC0u) != 0x80u) {
-                intact = false;
-                break;
-            }
-        }
-        if (!intact) break;
-        pos += step;
-    }
-    return pos;
-}
-
-std::size_t utf8_codepoint_count(std::string_view sv) noexcept {
-    std::size_t n = 0u;
-    for (char ch : sv) {
-        if ((static_cast<unsigned char>(ch) & 0xC0u) != 0x80u) ++n;
-    }
-    return n;
-}
-
-std::size_t utf8_prefix_bytes_n(std::string_view sv, std::size_t maxCodepoints) noexcept {
-    if (maxCodepoints == 0u) return 0u;
-    std::size_t cp = 0u;
-    std::size_t i = 0u;
-    while (i < sv.size()) {
-        const unsigned char b = static_cast<unsigned char>(sv[i]);
-        if ((b & 0xC0u) != 0x80u) {
-            if (cp == maxCodepoints) break;
-            ++cp;
-        }
-        ++i;
-    }
-    return i;
-}
-
-bool is_valid_utf8(std::string_view sv) {
-    std::size_t i = 0;
-    while (i < sv.size()) {
-        const auto b0 = static_cast<unsigned char>(sv[i]);
-        if (b0 == 0x00u) return false;
-        if (b0 <= 0x7Fu) {
-            ++i;
-            continue;
-        }
-        if (b0 >= 0xC2u && b0 <= 0xDFu) {
-            if (i + 1 >= sv.size()) return false;
-            const auto b1 = static_cast<unsigned char>(sv[i + 1]);
-            if ((b1 & 0xC0u) != 0x80u) return false;
-            i += 2;
-            continue;
-        }
-        if (b0 >= 0xE0u && b0 <= 0xEFu) {
-            if (i + 2 >= sv.size()) return false;
-            const auto b1 = static_cast<unsigned char>(sv[i + 1]);
-            const auto b2 = static_cast<unsigned char>(sv[i + 2]);
-            if ((b1 & 0xC0u) != 0x80u || (b2 & 0xC0u) != 0x80u) return false;
-            if (b0 == 0xE0u && b1 < 0xA0u) return false;
-            if (b0 == 0xEDu && b1 > 0x9Fu) return false;
-            i += 3;
-            continue;
-        }
-        if (b0 >= 0xF0u && b0 <= 0xF4u) {
-            if (i + 3 >= sv.size()) return false;
-            const auto b1 = static_cast<unsigned char>(sv[i + 1]);
-            const auto b2 = static_cast<unsigned char>(sv[i + 2]);
-            const auto b3 = static_cast<unsigned char>(sv[i + 3]);
-            if ((b1 & 0xC0u) != 0x80u || (b2 & 0xC0u) != 0x80u || (b3 & 0xC0u) != 0x80u)
-                return false;
-            if (b0 == 0xF0u && b1 < 0x90u) return false;
-            if (b0 == 0xF4u && b1 > 0x8Fu) return false;
-            i += 4;
-            continue;
-        }
-        return false;
-    }
-    return true;
-}
-
 std::string trim_copy(std::string_view sv) {
     std::size_t b = 0;
     while (b < sv.size() && (sv[b] == ' ' || sv[b] == '\t' || sv[b] == '\r' || sv[b] == '\n'))
@@ -589,7 +500,7 @@ bool contains_post_id(const std::vector<BloknetPost>& posts, std::uint32_t id) {
 template <typename Fn>
 void for_each_tsv_line(std::string_view raw, std::string_view headerPrefix, Fn&& fn) {
     const std::string_view text = strip_utf8_bom(raw);
-    if (!is_valid_utf8(text)) return;
+    if (text.find('\0') != std::string_view::npos || !utf8_valid(text)) return;
 
     std::size_t pos = 0;
     bool firstLine = true;
@@ -1263,7 +1174,7 @@ void draw_sector_summary(const std::string& text, bool safeNoFlicker) {
         s_revealStart = ImGui::GetTime();
     }
 
-    const std::size_t totalCp = utf8_codepoint_count(text);
+    const std::size_t totalCp = utf8_count(text);
     const double fullTime =
         static_cast<double>(totalCp) / kTeletypeCharsPerSec;
     const double elapsed = safeNoFlicker
@@ -1273,7 +1184,7 @@ void draw_sector_summary(const std::string& text, bool safeNoFlicker) {
         (elapsed >= fullTime)
             ? totalCp
             : static_cast<std::size_t>(elapsed * kTeletypeCharsPerSec);
-    const std::size_t shownBytes = utf8_prefix_bytes_n(text, shownCp);
+    const std::size_t shownBytes = utf8_prefix(text, shownCp);
     if (shownBytes == 0u) return;
 
     const float lineH = ImGui::GetTextLineHeightWithSpacing();
@@ -1776,8 +1687,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                     std::snprintf(leftMeta, sizeof leftMeta, "[%s]",
                                   board_name(op->board));
                 }
-                const std::size_t safeLeft =
-                    utf8_clamp_bytes(leftMeta, sizeof(leftMeta) - 1u);
+                const std::size_t safeLeft = utf8_fit(leftMeta, sizeof(leftMeta) - 1u);
                 leftMeta[safeLeft] = '\0';
 
                 const char* tagText = nullptr;
