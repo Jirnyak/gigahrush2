@@ -34,11 +34,95 @@ constexpr FurniturePair kPadicFurniture[] = {
     {PropId::Sink, interact_row("sink")},
     {PropId::KitchenTable, interact_row("kitchen_table")},
 };
-static_assert(std::size(kPadicFurniture) <= kMaxStandSpots,
-              "строк мебели больше, чем мест отдаёт room_stand_spots за один "
-              "обход комнаты: либо режь список, либо поднимай kMaxStandSpots");
 
-bool spot_near_doorway(const MacroGrid& grid, const StandSpot& s) {
+struct PadicStandSpot {
+    std::int16_t cx = 0, cy = 0, cz = 0;
+    std::uint8_t floorFace = 0;
+    std::uint8_t backFace = 0;
+};
+
+constexpr int kPadicStandSpots = 8;
+
+int padic_stand_spots(const World& world, const FloorRooms& rooms, RoomId id,
+                      std::uint32_t salt, PadicStandSpot* out) {
+    const auto boxes = rooms.room_boxes(id);
+    if (boxes.empty() || rooms.roomAt.empty()) return 0;
+    const MacroGrid& grid = world.grid();
+    GravityFrame frames[kMaxGravityFrames];
+    const int nFrames = gravity_frames(world.gravity(), frames);
+    bool tangent[3] = {false, false, false};
+    for (int i = 0; i < nFrames; ++i) {
+        tangent[frames[i].tanA] = true;
+        tangent[frames[i].tanB] = true;
+    }
+    std::uint32_t score[kPadicStandSpots];
+    int n = 0;
+    for (const RoomBox& b : boxes)
+        for (int dz = 0; dz < b.sz; ++dz)
+            for (int dy = 0; dy < b.sy; ++dy)
+                for (int dx = 0; dx < b.sx; ++dx) {
+                    const int c[3] = {b.x + dx, b.y + dy, b.z + dz};
+                    const int wx = wrap_macro(c[0]);
+                    const int wy = wrap_macro(c[1]);
+                    const int wz = wrap_macro(c[2]);
+                    if (rooms.roomAt[macro_index(wx, wy, wz)] != id) continue;
+                    if (grid.mask(c[0], c[1], c[2]).full()) continue;
+                    const std::uint32_t sc = spatial_hash(wx, wy, wz, salt);
+                    int at = n;
+                    while (at > 0 && score[at - 1] > sc) --at;
+                    if (at >= kPadicStandSpots) continue;
+                    int up = -1;
+                    for (int i = 0; i < nFrames && up < 0; ++i) {
+                        int s[3] = {c[0], c[1], c[2]};
+                        s[frames[i].axis] -= frames[i].upSign;
+                        if (grid.cell(s[0], s[1], s[2]) == kCellAir) continue;
+                        const SurfaceFace f = surface_face_at(
+                            grid, s[0], s[1], s[2],
+                            anchor_face_pack(frames[i].axis, frames[i].upSign));
+                        if (f.columns > 0 && anchor_alive(world, anchor_from_surface(f)))
+                            up = i;
+                    }
+                    if (up < 0) continue;
+                    const int upAxis = frames[up].axis;
+                    const int upSign = frames[up].upSign;
+                    std::uint8_t walls[6];
+                    std::uint32_t nWalls = 0;
+                    for (int a = 0; a < 3; ++a) {
+                        if (a == upAxis || !tangent[a]) continue;
+                        for (int sg = -1; sg <= 1; sg += 2) {
+                            int w[3] = {c[0], c[1], c[2]};
+                            w[a] += sg;
+                            if (grid.cell(w[0], w[1], w[2]) == kCellAir) continue;
+                            if (surface_face_at(grid, w[0], w[1], w[2],
+                                                anchor_face_pack(a, -sg))
+                                    .columns == 0)
+                                continue;
+                            walls[nWalls++] = anchor_face_pack(a, -sg);
+                        }
+                    }
+                    if (nWalls == 0) continue;
+                    for (int k = n < kPadicStandSpots ? n : kPadicStandSpots - 1; k > at; --k) {
+                        score[k] = score[k - 1];
+                        out[k] = out[k - 1];
+                    }
+                    score[at] = sc;
+                    int sup[3] = {c[0], c[1], c[2]};
+                    sup[upAxis] -= upSign;
+                    out[at] = PadicStandSpot{static_cast<std::int16_t>(sup[0]),
+                                             static_cast<std::int16_t>(sup[1]),
+                                             static_cast<std::int16_t>(sup[2]),
+                                             anchor_face_pack(upAxis, upSign),
+                                             walls[(sc >> 16) % nWalls]};
+                    if (n < kPadicStandSpots) ++n;
+                }
+    return n;
+}
+
+static_assert(std::size(kPadicFurniture) <= kPadicStandSpots,
+              "строк мебели больше, чем мест отдаёт padic_stand_spots за один "
+              "обход комнаты: либо режь список, либо поднимай kPadicStandSpots");
+
+bool spot_near_doorway(const MacroGrid& grid, const PadicStandSpot& s) {
     const int upAxis = anchor_face_axis(s.floorFace);
     const int upDir = anchor_face_dir(s.floorFace);
     if (upAxis != 2 || upDir <= 0) return false;
@@ -55,7 +139,7 @@ bool spot_near_doorway(const MacroGrid& grid, const StandSpot& s) {
     return false;
 }
 
-int pick_clear_spots(const MacroGrid& grid, StandSpot* spots, int n) {
+int pick_clear_spots(const MacroGrid& grid, PadicStandSpot* spots, int n) {
     int clear = 0;
     for (int i = 0; i < n; ++i) {
         if (!spot_near_doorway(grid, spots[i])) {
@@ -1445,7 +1529,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     }
 
     const std::uint32_t salt = ctx.seed ^ 0x70616469u;
-    StandSpot spots[kMaxStandSpots];
+    PadicStandSpot spots[kPadicStandSpots];
     std::uint32_t crates = 0;
     std::uint32_t furnished = 0;
     std::uint32_t noSpot = 0, wanted = 0;
@@ -1457,15 +1541,14 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
             if (interact_fits_room(f.interact, declared)) ++want;
         if (want > 0) {
             wanted += static_cast<std::uint32_t>(want);
-            const int n = room_stand_spots(world, ctx.rooms, id, salt, spots,
-                                           kMaxStandSpots);
+            const int n = padic_stand_spots(world, ctx.rooms, id, salt, spots);
             (void)pick_clear_spots(grid, spots, n);
             if (n == 0) ++noSpot;
             int si = 0;
             for (const FurniturePair& f : kPadicFurniture) {
                 if (si >= n) break;
                 if (!interact_fits_room(f.interact, declared)) continue;
-                const StandSpot& s = spots[si];
+                const PadicStandSpot& s = spots[si];
                 if (const Entity ef = padic_stand(
                         reg, world, layer, s.cx, s.cy, s.cz, s.floorFace,
                         s.backFace, f.prop);
@@ -1482,7 +1565,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
             const bool closet = declared[kVerbSleep] > 0 && (ch & 15u) == 0u;
             const bool communal = declared[kVerbEat] >= 24;
             if (si < n && (kitchen || closet || communal)) {
-                const StandSpot& s = spots[si];
+                const PadicStandSpot& s = spots[si];
                 if (const Entity ec = padic_stand(
                         reg, world, layer, s.cx, s.cy, s.cz, s.floorFace,
                         s.backFace, PropId::SupplyCrate);
@@ -1498,7 +1581,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 }
             }
             if (si < n && communal) {
-                const StandSpot& s = spots[si];
+                const PadicStandSpot& s = spots[si];
                 if (padic_stand(reg, world, layer, s.cx, s.cy, s.cz,
                                 s.floorFace, s.backFace,
                                 PropId::WaterBarrel) != entt::null) {
@@ -1509,7 +1592,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
             }
             if (si < n && (declared[kVerbEat] > 0 || declared[kVerbSleep] > 0) &&
                 (ch & 3u) == 1u) {
-                const StandSpot& s = spots[si];
+                const PadicStandSpot& s = spots[si];
                 if (padic_stand(reg, world, layer, s.cx, s.cy, s.cz,
                                 s.floorFace, s.backFace,
                                 PropId::MetalChair) != entt::null) {
@@ -1520,7 +1603,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
             }
             if (si < n && (declared[kVerbEat] > 0 || declared[kVerbSleep] > 0) &&
                 (ch & 3u) == 2u) {
-                const StandSpot& s = spots[si];
+                const PadicStandSpot& s = spots[si];
                 if (padic_stand(reg, world, layer, s.cx, s.cy, s.cz,
                                 s.floorFace, s.backFace,
                                 PropId::MetalChair) != entt::null) {
@@ -1530,7 +1613,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 }
             }
             if (si < n && declared[kVerbToilet] > 0 && (ch & 3u) == 0u) {
-                const StandSpot& s = spots[si];
+                const PadicStandSpot& s = spots[si];
                 if (const Entity mc = padic_stand(
                         reg, world, layer, s.cx, s.cy, s.cz, s.floorFace,
                         s.backFace, PropId::MedicineCabinet);
@@ -1543,7 +1626,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 }
             }
             if (si < n && declared[kVerbSleep] > 0 && (ch & 7u) != 0u) {
-                const StandSpot& s = spots[si];
+                const PadicStandSpot& s = spots[si];
                 if (padic_stand(reg, world, layer, s.cx, s.cy, s.cz,
                                 s.floorFace, s.backFace,
                                 PropId::Radiator) != entt::null) {
@@ -1559,9 +1642,8 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
             salt ^ (static_cast<std::uint32_t>(id) * 0x9E3779B9u));
         const int wantStrip = (rh & 8u) == 0u ? 2 : 1;
         wanted += static_cast<std::uint32_t>(wantStrip);
-        const int n = room_stand_spots(world, ctx.rooms, id,
-                                       salt ^ 0x53544F52u, spots,
-                                       kMaxStandSpots);
+        const int n =
+            padic_stand_spots(world, ctx.rooms, id, salt ^ 0x53544F52u, spots);
         const int clear = pick_clear_spots(grid, spots, n);
         if (clear == 0) {
             ++noSpot;
@@ -1608,7 +1690,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         };
         const int limit = std::min(wantStrip, clear);
         for (int si = 0; si < limit; ++si) {
-            const StandSpot& s = spots[si];
+            const PadicStandSpot& s = spots[si];
             if (const Entity ef = padic_stand(
                     reg, world, layer, s.cx, s.cy, s.cz, s.floorFace,
                     s.backFace, stripItems[si].prop);

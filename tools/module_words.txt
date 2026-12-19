@@ -74,12 +74,9 @@ prop_net_node                # padic
 
 # --- game/prop_system.h
 PropOf                       # padic
-StandSpot                    # khrushi,padic
 attach_prop_interact         # khrushi,padic
 interact_fits_room           # khrushi,padic
-kMaxStandSpots               # khrushi,padic
 put_prop                     # infirmary
-room_stand_spots             # khrushi,padic
 
 # --- game/prop_table.h
 PropId                       # blame,khrushi,padic
