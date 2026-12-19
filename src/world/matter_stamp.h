@@ -5,77 +5,100 @@
 #include <cstdint>
 
 #include "core/wrap.h"
-#include "world/destruct.h"
 #include "world/macro_grid.h"
 #include "world/material_props.h"
 #include "world/subfield.h"
 #include "world/types.h"
+#include "world/world.h"
 
 namespace giga {
 
-inline void put_bits(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
-                     int wz, std::uint64_t bits, CellType mat) {
-    if (bits == 0 || z < 0 || z >= kMacroDim || wz < 0 || wz >= kSubDim)
+inline CellType* matter_page(MacroGrid& g, SubField<CellType>& sm, std::size_t ci) {
+    if (CellType* pg = sm.page(ci)) return pg;
+    const CellType cur = g.types()[ci];
+    const SubMask& m = g.masks()[ci];
+    CellType* pg = sm.ensure_page(ci, cur);
+    if (m.full() || (m.empty() && material_is_medium(cur))) return pg;
+    if (m.empty()) {
+        if (cur != kCellAir) std::fill_n(pg, kSubVoxels, kCellAir);
+        return pg;
+    }
+    for (int layer = 0; layer < kSubDim; ++layer) {
+        std::uint64_t inv = ~m.words[layer];
+        if (inv == 0ull) continue;
+        const int baseBit = layer * 64;
+        if (inv == ~std::uint64_t{0}) {
+            std::fill_n(pg + baseBit, 64, kCellAir);
+            continue;
+        }
+        while (inv != 0ull) {
+            const int i = std::countr_zero(inv);
+            inv &= inv - 1ull;
+            pg[baseBit + i] = kCellAir;
+        }
+    }
+    return pg;
+}
+
+inline void matter_row_medium(MacroGrid& g, SubField<CellType>& sm, std::size_t ci,
+                              int layer, std::uint64_t bits, CellType mat) {
+    SubMask& m = g.masks_mut()[ci];
+    CellType* pg = sm.page(ci);
+    if (!pg) {
+        const CellType cur = g.types()[ci];
+        if (m.empty() ? (material_is_medium(cur) ? cur : kCellAir) == mat
+                      : mat == kCellAir && (m.words[layer] & bits) == 0ull)
+            return;
+        pg = matter_page(g, sm, ci);
+    }
+    CellType* dst = pg + layer * 64;
+    for (std::uint64_t b = bits; b != 0ull; b &= b - 1ull) dst[std::countr_zero(b)] = mat;
+    m.words[layer] &= ~bits;
+    if (m.empty() && pg[0] == mat && pg[kSubVoxels - 1] == mat) {
+        CellType uniform{};
+        if (sm.collapse_if_uniform(ci, &uniform)) g.types_mut()[ci] = uniform;
+    }
+}
+
+inline void matter_row(MacroGrid& g, SubField<CellType>& sm, std::size_t ci, int layer,
+                       std::uint64_t bits, CellType mat) {
+    if (bits == 0ull || mat >= kMatCount) return;
+    if (mat == kCellAir || material_phase(mat) != MatPhase::Solid) {
+        matter_row_medium(g, sm, ci, layer, bits, mat);
         return;
-    if (mat == kCellAir || mat >= kMatCount ||
-        material_phase(mat) != MatPhase::Solid)
-        return;
-    x = wrap_macro(x);
-    y = wrap_macro(y);
-    const std::size_t ci = macro_index(x, y, z);
+    }
     SubMask& m = g.masks_mut()[ci];
     const CellType cur = g.types()[ci];
     CellType* page = sm.page(ci);
     if (!page && cur == kCellAir && m.empty()) {
         g.types_mut()[ci] = mat;
     } else if (page || cur != mat) {
-        CellType* pg = page;
-        if (!pg) {
-            pg = sm.ensure_page(ci, cur);
-            const bool uniformMedium = m.empty() && material_is_medium(cur);
-            if (!m.full() && !uniformMedium) {
-                if (m.empty()) {
-                    if (cur != kCellAir) std::fill_n(pg, kSubVoxels, kCellAir);
-                } else {
-                    for (int layer = 0; layer < kSubDim; ++layer) {
-                        std::uint64_t inv = ~m.words[layer];
-                        if (inv == 0ull) continue;
-                        const int baseBit = layer * 64;
-                        if (inv == ~std::uint64_t{0}) {
-                            std::fill_n(pg + baseBit, 64, kCellAir);
-                        } else {
-                            while (inv != 0ull) {
-                                const int i = std::countr_zero(inv);
-                                inv &= inv - 1ull;
-                                pg[baseBit + i] = kCellAir;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        CellType* dst = pg + wz * 64;
+        CellType* dst = matter_page(g, sm, ci) + layer * 64;
         if (bits == ~std::uint64_t{0}) {
             std::fill_n(dst, 64, mat);
         } else {
-            std::uint64_t b = bits;
-            while (b != 0ull) {
-                const int i = std::countr_zero(b);
-                b &= b - 1ull;
-                dst[i] = mat;
-            }
+            for (std::uint64_t b = bits; b != 0ull; b &= b - 1ull) dst[std::countr_zero(b)] = mat;
         }
     }
-    m.words[wz] |= bits;
+    m.words[layer] |= bits;
     if (m.full()) {
         if (CellType* pg = sm.page(ci)) {
             if (pg[0] == mat && pg[kSubVoxels - 1] == mat) {
                 CellType uniform{};
-                if (sm.collapse_if_uniform(ci, &uniform))
-                    g.types_mut()[ci] = uniform;
+                if (sm.collapse_if_uniform(ci, &uniform)) g.types_mut()[ci] = uniform;
             }
         }
     }
+}
+
+inline void put_bits(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
+                     int wz, std::uint64_t bits, CellType mat) {
+    if (z < 0 || z >= kMacroDim || wz < 0 || wz >= kSubDim)
+        return;
+    if (mat == kCellAir || mat >= kMatCount ||
+        material_phase(mat) != MatPhase::Solid)
+        return;
+    matter_row(g, sm, macro_index(wrap_macro(x), wrap_macro(y), z), wz, bits, mat);
 }
 
 inline void put_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
@@ -111,8 +134,10 @@ inline void put_sub(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
 
 inline void put_atom(World& w, int cx, int cy, int cz, int sx, int sy, int sz,
                      CellType mat) {
-    (void)write_matter_atom(w, cx, cy, cz, sx, sy, sz, mat,
-                            MatterWriteMode::Replace, nullptr);
+    const int ax = cx * kSubDim + sx, ay = cy * kSubDim + sy, az = cz * kSubDim + sz;
+    matter_row(w.grid(), w.get_or_create_sub_material(),
+               macro_index(wrap_macro(ax >> 3), wrap_macro(ay >> 3), wrap_macro(az >> 3)),
+               az & 7, std::uint64_t{1} << ((ax & 7) + (ay & 7) * kSubDim), mat);
 }
 
 } // namespace giga
