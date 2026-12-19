@@ -440,6 +440,89 @@ Entity sla_try_stand_crate(Registry& reg, const World& world, LayerId layer,
     return e;
 }
 
+struct SlaStandSpot {
+    std::int16_t cx = 0, cy = 0, cz = 0;
+    std::uint8_t floorFace = 0;
+    std::uint8_t backFace = 0;
+};
+
+constexpr int kSlaStandSpots = 8;
+
+int sla_stand_spots(const World& world, const FloorRooms& rooms, RoomId id,
+                    std::uint32_t salt, SlaStandSpot* out) {
+    const auto boxes = rooms.room_boxes(id);
+    if (boxes.empty() || rooms.roomAt.empty()) return 0;
+    const MacroGrid& grid = world.grid();
+    GravityFrame frames[kMaxGravityFrames];
+    const int nFrames = gravity_frames(world.gravity(), frames);
+    bool tangent[3] = {false, false, false};
+    for (int i = 0; i < nFrames; ++i) {
+        tangent[frames[i].tanA] = true;
+        tangent[frames[i].tanB] = true;
+    }
+    std::uint32_t score[kSlaStandSpots];
+    int n = 0;
+    for (const RoomBox& b : boxes)
+        for (int dz = 0; dz < b.sz; ++dz)
+            for (int dy = 0; dy < b.sy; ++dy)
+                for (int dx = 0; dx < b.sx; ++dx) {
+                    const int c[3] = {b.x + dx, b.y + dy, b.z + dz};
+                    const int wx = wrap_macro(c[0]);
+                    const int wy = wrap_macro(c[1]);
+                    const int wz = wrap_macro(c[2]);
+                    if (rooms.roomAt[macro_index(wx, wy, wz)] != id) continue;
+                    if (grid.mask(c[0], c[1], c[2]).full()) continue;
+                    const std::uint32_t sc = spatial_hash(wx, wy, wz, salt);
+                    int at = n;
+                    while (at > 0 && score[at - 1] > sc) --at;
+                    if (at >= kSlaStandSpots) continue;
+                    int up = -1;
+                    for (int i = 0; i < nFrames && up < 0; ++i) {
+                        int s[3] = {c[0], c[1], c[2]};
+                        s[frames[i].axis] -= frames[i].upSign;
+                        if (grid.cell(s[0], s[1], s[2]) == kCellAir) continue;
+                        const SurfaceFace f = surface_face_at(
+                            grid, s[0], s[1], s[2],
+                            anchor_face_pack(frames[i].axis, frames[i].upSign));
+                        if (f.columns > 0 && anchor_alive(world, anchor_from_surface(f)))
+                            up = i;
+                    }
+                    if (up < 0) continue;
+                    const int upAxis = frames[up].axis;
+                    const int upSign = frames[up].upSign;
+                    std::uint8_t walls[6];
+                    std::uint32_t nWalls = 0;
+                    for (int a = 0; a < 3; ++a) {
+                        if (a == upAxis || !tangent[a]) continue;
+                        for (int sg = -1; sg <= 1; sg += 2) {
+                            int w[3] = {c[0], c[1], c[2]};
+                            w[a] += sg;
+                            if (grid.cell(w[0], w[1], w[2]) == kCellAir) continue;
+                            if (surface_face_at(grid, w[0], w[1], w[2],
+                                                anchor_face_pack(a, -sg))
+                                    .columns == 0)
+                                continue;
+                            walls[nWalls++] = anchor_face_pack(a, -sg);
+                        }
+                    }
+                    if (nWalls == 0) continue;
+                    for (int k = n < kSlaStandSpots ? n : kSlaStandSpots - 1; k > at; --k) {
+                        score[k] = score[k - 1];
+                        out[k] = out[k - 1];
+                    }
+                    score[at] = sc;
+                    int sup[3] = {c[0], c[1], c[2]};
+                    sup[upAxis] -= upSign;
+                    out[at] = SlaStandSpot{static_cast<std::int16_t>(sup[0]),
+                                           static_cast<std::int16_t>(sup[1]),
+                                           static_cast<std::int16_t>(sup[2]),
+                                           anchor_face_pack(upAxis, upSign),
+                                           walls[(sc >> 16) % nWalls]};
+                    if (n < kSlaStandSpots) ++n;
+                }
+    return n;
+}
+
 std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     Registry& reg = ctx.reg;
     const World& world = ctx.world;
@@ -548,17 +631,16 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 ++placed;
         }
 
-        StandSpot spots[kMaxStandSpots];
-        const int nSpots = room_stand_spots(world, ctx.rooms, id,
-                                            rh ^ 0x51ED270Bu, spots,
-                                            kMaxStandSpots);
+        SlaStandSpot spots[kSlaStandSpots];
+        const int nSpots =
+            sla_stand_spots(world, ctx.rooms, id, rh ^ 0x51ED270Bu, spots);
         int used = 0;
 
         for (const SlaFurnSpec& fs : kSlaVerbFurn) {
             if (used >= nSpots) break;
             if (!interact_fits_room(fs.interact, decl)) continue;
             for (int si = used; si < nSpots; ++si) {
-                const StandSpot& sp = spots[si];
+                const SlaStandSpot& sp = spots[si];
                 if (sla_try_stand_prop(reg, world, layer, occupied, sp.cx,
                                        sp.cy, sp.cz, sp.floorFace, sp.backFace,
                                        fs.prop, fs.interact,
@@ -573,7 +655,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
 
         if (isButcherDock && lowTier) {
             if (used < nSpots) {
-                const StandSpot& sp = spots[used];
+                const SlaStandSpot& sp = spots[used];
                 if (sla_try_stand_prop(reg, world, layer, occupied, sp.cx,
                                        sp.cy, sp.cz, sp.floorFace, sp.backFace,
                                        PropId::Workbench,
@@ -584,7 +666,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 }
             }
             if (used < nSpots) {
-                const StandSpot& sp = spots[used];
+                const SlaStandSpot& sp = spots[used];
                 if (sla_try_stand_prop(reg, world, layer, occupied, sp.cx,
                                        sp.cy, sp.cz, sp.floorFace, sp.backFace,
                                        PropId::Lathe, interact_row("lathe"),
@@ -594,7 +676,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 }
             }
             if (used < nSpots) {
-                const StandSpot& sp = spots[used];
+                const SlaStandSpot& sp = spots[used];
                 if (sla_try_stand_crate(reg, world, layer, occupied, ctx.number,
                                         rh ^ 0x51A0701u, sp.cx, sp.cy, sp.cz,
                                         sp.floorFace, sp.backFace,
@@ -613,7 +695,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                    PropId::GasCylinder, PropId::BloodBlob,
                                    PropId::ElectricalShield};
             for (int ki = 0; ki < 5 && used < nSpots; ++ki) {
-                const StandSpot& sp = spots[used];
+                const SlaStandSpot& sp = spots[used];
                 Entity ce = entt::null;
                 if (ki == 0)
                     ce = sla_try_stand_crate(reg, world, layer, occupied,
@@ -673,7 +755,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                    PropId::KitchenTable, PropId::MetalChair,
                                    PropId::MetalChair};
             for (int ki = 0; ki < 5 && used < nSpots; ++ki) {
-                const StandSpot& sp = spots[used];
+                const SlaStandSpot& sp = spots[used];
                 const InteractId iid =
                     ki == 0 ? interact_row("bench")
                             : (ki == 2 ? interact_row("kitchen_table")
@@ -687,7 +769,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 }
             }
             if (used < nSpots) {
-                const StandSpot& sp = spots[used];
+                const SlaStandSpot& sp = spots[used];
                 if (sla_try_stand_crate(reg, world, layer, occupied, ctx.number,
                                         rh ^ 0x51A0702u, sp.cx, sp.cy, sp.cz,
                                         sp.floorFace, sp.backFace,
@@ -699,7 +781,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 }
             }
             if (used < nSpots) {
-                const StandSpot& sp = spots[used];
+                const SlaStandSpot& sp = spots[used];
                 const int bAx = anchor_face_axis(sp.backFace);
                 const int bDir = anchor_face_dir(sp.backFace);
                 const int wx = wrap_macro(sp.cx - (bAx == 0 ? bDir : 0));
@@ -717,7 +799,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                    PropId::ToiletPan, PropId::Sink,
                                    PropId::Radiator};
             for (int ki = 0; ki < 5 && used < nSpots; ++ki) {
-                const StandSpot& sp = spots[used];
+                const SlaStandSpot& sp = spots[used];
                 const InteractId iid =
                     ki % 2 == 0 ? interact_row("toilet_pan")
                                 : interact_row("sink");
@@ -730,7 +812,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 }
             }
             if (used < nSpots) {
-                const StandSpot& sp = spots[used];
+                const SlaStandSpot& sp = spots[used];
                 const int bAx = anchor_face_axis(sp.backFace);
                 const int bDir = anchor_face_dir(sp.backFace);
                 const int wx = wrap_macro(sp.cx - (bAx == 0 ? bDir : 0));
@@ -744,7 +826,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     ++placed;
                 }
                 if (used + 1 < nSpots) {
-                    const StandSpot& sp2 = spots[used + 1];
+                    const SlaStandSpot& sp2 = spots[used + 1];
                     const int bAx2 = anchor_face_axis(sp2.backFace);
                     const int bDir2 = anchor_face_dir(sp2.backFace);
                     const int wx2 = wrap_macro(sp2.cx - (bAx2 == 0 ? bDir2 : 0));
@@ -758,7 +840,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         }
 
         if (used < nSpots) {
-            const StandSpot& sp = spots[used];
+            const SlaStandSpot& sp = spots[used];
             PropId pid = PropId::LabBench;
             InteractId iid = interact_row("lab_bench");
             LightId lid = kNoLight;
@@ -778,7 +860,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         }
 
         if (used < nSpots) {
-            const StandSpot& sp = spots[used];
+            const SlaStandSpot& sp = spots[used];
             const PropId cratePid =
                 (rh & 1u) == 0u ? PropId::SupplyCrate : PropId::WoodBox;
             const Entity ce = sla_try_stand_prop(
@@ -796,7 +878,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         }
 
         if (used < nSpots) {
-            const StandSpot& sp = spots[used];
+            const SlaStandSpot& sp = spots[used];
             PropId clPid = PropId::HospitalGurney;
             switch ((rh >> 3) % 4u) {
                 case 0u: clPid = PropId::HospitalGurney; break;
@@ -813,7 +895,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         }
 
         if (used < nSpots) {
-            const StandSpot& sp = spots[used];
+            const SlaStandSpot& sp = spots[used];
             const int bAx = anchor_face_axis(sp.backFace);
             const int bDir = anchor_face_dir(sp.backFace);
             const int ax = sp.cx;
