@@ -14,7 +14,7 @@ struct FloorRow {
     std::uint32_t seed = 0;
     NpcHandle candidate = kInvalidHandle;
     std::uint32_t mobs = 0;
-    float tier = 0.0f;
+    std::uint8_t tier = 0;
 };
 
 struct FloorColumn {

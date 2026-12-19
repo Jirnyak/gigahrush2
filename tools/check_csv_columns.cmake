@@ -389,7 +389,7 @@ set(GIGA_CSV_COLUMNS
     "floors.csv:shaft:LIVE:shaftMaterial"
     "floors.csv:population:LIVE:.population"
     "floors.csv:mix:LIVE:.mix"
-    "floors.csv:danger:LIVE:->danger"
+    "floors.csv:tier:LIVE:->tier"
     "floors.csv:mobs:LIVE:->mobs"
     "floors.csv:age_lo:LIVE:.ageLo"
     "floors.csv:age_hi:LIVE:.ageHi"

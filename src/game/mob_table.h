@@ -11,9 +11,6 @@
 
 namespace giga::game {
 
-// HP-banded, DERIVED — the reference authors no tier field anywhere.
-enum class MobTier : std::uint8_t { Trash, Light, Medium, Heavy, Elite, Boss, Count };
-
 enum class AiFlag : std::uint32_t {
     None     = 0u,
     Ranged   = 1u << 0,
@@ -50,7 +47,7 @@ struct MobDef {
     std::uint16_t minRangeMm;      // 18  dead zone; inside it a ranged kind closes
     std::uint16_t windupMs;        // 20  telegraph before the shot leaves
     std::uint8_t kind;             // 22  MobKind; must equal the row index
-    std::uint8_t tier;             // 23  MobTier, derived
+    std::uint8_t tier;             // 23  тир строки 0..255
     std::uint8_t projType;         // 24  ProjType
     std::uint8_t packMode;         // 25  MobPackMode
     std::uint8_t packMin;          // 26  1..8

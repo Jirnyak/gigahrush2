@@ -87,10 +87,10 @@ struct FloorClaimRow {
     int number;
     std::uint32_t population;
     std::uint32_t mobs;
-    float danger;
     FloorKind kind;
     std::uint8_t ageLo;
     std::uint8_t ageHi;
+    std::uint8_t tier;
     std::uint8_t mix[kSocietyCount];
 };
 static_assert(kSocietyCount == 5, "mix columns follow Faction up to Own");
@@ -98,27 +98,27 @@ static_assert(sizeof(FloorClaimRow) == 24, "FloorClaimRow: 24 bytes");
 
 inline constexpr std::size_t kFloorClaimCount = 21;
 inline constexpr std::array<FloorClaimRow, kFloorClaimCount> kFloorClaims = {{
-    FloorClaimRow{4, 10u, 60u, 1.00f, FloorKind::Padic, 20, 80, {0, 0, 1, 0, 9}},
-    FloorClaimRow{5, 24u, 48u, 0.80f, FloorKind::Blame, 16, 70, {1, 1, 2, 1, 5}},
-    FloorClaimRow{6, 380u, 22u, 0.10f, FloorKind::Khrushi, 1, 90, {7, 1, 1, 0, 1}},
-    FloorClaimRow{7, 96u, 27u, 0.45f, FloorKind::Boiler, 20, 65, {3, 4, 1, 1, 1}},
-    FloorClaimRow{3, 48u, 33u, 0.55f, FloorKind::Collector, 18, 60, {2, 4, 1, 1, 3}},
-    FloorClaimRow{8, 64u, 7u, 0.12f, FloorKind::Archive, 18, 60, {2, 3, 2, 2, 1}},
-    FloorClaimRow{2, 80u, 29u, 0.48f, FloorKind::Depot, 20, 62, {3, 4, 1, 1, 2}},
-    FloorClaimRow{9, 84u, 17u, 0.28f, FloorKind::Hydroponics, 18, 64, {3, 2, 1, 4, 1}},
-    FloorClaimRow{1, 56u, 41u, 0.68f, FloorKind::Conduit, 22, 60, {1, 5, 2, 1, 2}},
-    FloorClaimRow{12, 78u, 20u, 0.34f, FloorKind::Infirmary, 18, 66, {3, 2, 1, 4, 1}},
-    FloorClaimRow{13, 66u, 26u, 0.44f, FloorKind::Substation, 22, 60, {2, 5, 1, 2, 1}},
-    FloorClaimRow{14, 92u, 13u, 0.22f, FloorKind::Bazaar, 18, 72, {6, 1, 2, 1, 1}},
-    FloorClaimRow{15, 58u, 28u, 0.46f, FloorKind::Slaughterhouse, 20, 64, {1, 3, 2, 2, 3}},
-    FloorClaimRow{-1, 82u, 22u, 0.36f, FloorKind::Metro, 18, 66, {4, 3, 1, 1, 2}},
-    FloorClaimRow{-2, 52u, 29u, 0.48f, FloorKind::Reactor, 24, 64, {1, 3, 1, 5, 1}},
-    FloorClaimRow{17, 96u, 30u, 0.50f, FloorKind::Vent_tower, 20, 65, {3, 4, 1, 1, 1}},
-    FloorClaimRow{18, 62u, 23u, 0.38f, FloorKind::Laundry, 18, 64, {3, 4, 1, 1, 2}},
-    FloorClaimRow{19, 110u, 18u, 0.30f, FloorKind::Cantina, 18, 70, {6, 3, 1, 1, 1}},
-    FloorClaimRow{16, 44u, 23u, 0.38f, FloorKind::Clinic_lab, 22, 60, {1, 2, 1, 5, 2}},
-    FloorClaimRow{20, 36u, 27u, 0.45f, FloorKind::Cryo_vault, 24, 58, {1, 3, 1, 4, 2}},
-    FloorClaimRow{0, 320u, 3u, 0.05f, FloorKind::Hub_zero, 16, 85, {6, 2, 1, 1, 1}},
+    FloorClaimRow{4, 10u, 60u, FloorKind::Padic, 20, 80, 255, {0, 0, 1, 0, 9}},
+    FloorClaimRow{5, 24u, 48u, FloorKind::Blame, 16, 70, 204, {1, 1, 2, 1, 5}},
+    FloorClaimRow{6, 380u, 22u, FloorKind::Khrushi, 1, 90, 26, {7, 1, 1, 0, 1}},
+    FloorClaimRow{7, 96u, 27u, FloorKind::Boiler, 20, 65, 115, {3, 4, 1, 1, 1}},
+    FloorClaimRow{3, 48u, 33u, FloorKind::Collector, 18, 60, 140, {2, 4, 1, 1, 3}},
+    FloorClaimRow{8, 64u, 7u, FloorKind::Archive, 18, 60, 31, {2, 3, 2, 2, 1}},
+    FloorClaimRow{2, 80u, 29u, FloorKind::Depot, 20, 62, 122, {3, 4, 1, 1, 2}},
+    FloorClaimRow{9, 84u, 17u, FloorKind::Hydroponics, 18, 64, 71, {3, 2, 1, 4, 1}},
+    FloorClaimRow{1, 56u, 41u, FloorKind::Conduit, 22, 60, 173, {1, 5, 2, 1, 2}},
+    FloorClaimRow{12, 78u, 20u, FloorKind::Infirmary, 18, 66, 87, {3, 2, 1, 4, 1}},
+    FloorClaimRow{13, 66u, 26u, FloorKind::Substation, 22, 60, 112, {2, 5, 1, 2, 1}},
+    FloorClaimRow{14, 92u, 13u, FloorKind::Bazaar, 18, 72, 56, {6, 1, 2, 1, 1}},
+    FloorClaimRow{15, 58u, 28u, FloorKind::Slaughterhouse, 20, 64, 117, {1, 3, 2, 2, 3}},
+    FloorClaimRow{-1, 82u, 22u, FloorKind::Metro, 18, 66, 92, {4, 3, 1, 1, 2}},
+    FloorClaimRow{-2, 52u, 29u, FloorKind::Reactor, 24, 64, 122, {1, 3, 1, 5, 1}},
+    FloorClaimRow{17, 96u, 30u, FloorKind::Vent_tower, 20, 65, 128, {3, 4, 1, 1, 1}},
+    FloorClaimRow{18, 62u, 23u, FloorKind::Laundry, 18, 64, 97, {3, 4, 1, 1, 2}},
+    FloorClaimRow{19, 110u, 18u, FloorKind::Cantina, 18, 70, 77, {6, 3, 1, 1, 1}},
+    FloorClaimRow{16, 44u, 23u, FloorKind::Clinic_lab, 22, 60, 97, {1, 2, 1, 5, 2}},
+    FloorClaimRow{20, 36u, 27u, FloorKind::Cryo_vault, 24, 58, 115, {1, 3, 1, 4, 2}},
+    FloorClaimRow{0, 320u, 3u, FloorKind::Hub_zero, 16, 85, 13, {6, 2, 1, 1, 1}},
 }};
 
 constexpr const FloorClaimRow* floor_claim(int number) {

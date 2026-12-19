@@ -24,8 +24,9 @@ namespace giga::game {
 
 namespace {
 
-vec3 tier_color(MobTier tier, std::uint32_t jitterKey) {
-    static const vec3 kTierHue[static_cast<std::size_t>(MobTier::Count)] = {
+vec3 tier_color(std::uint8_t tier, std::uint32_t jitterKey) {
+    constexpr std::size_t kHues = 6;
+    static const vec3 kTierHue[kHues] = {
         {0.30f, 0.26f, 0.22f}, // Trash  — near-black; chaff should barely register
         {0.42f, 0.30f, 0.18f}, // Light  — dark olive
         {0.56f, 0.26f, 0.15f}, // Medium — dark rust
@@ -33,9 +34,7 @@ vec3 tier_color(MobTier tier, std::uint32_t jitterKey) {
         {0.90f, 0.31f, 0.36f}, // Elite  — signal red
         {1.00f, 0.58f, 0.52f}, // Boss   — red-shifted near-white, unmistakable
     };
-    std::size_t i = static_cast<std::size_t>(tier);
-    if (i >= static_cast<std::size_t>(MobTier::Count)) i = 0;
-    vec3 c = kTierHue[i];
+    vec3 c = kTierHue[static_cast<std::size_t>(tier) * kHues / 256u];
     std::uint32_t h = hash_u32(jitterKey);
     float j = (static_cast<float>(h & 0xFFu) / 255.0f - 0.5f) * 0.14f;
     return vec3{clamp01(c.x + j), clamp01(c.y + j), clamp01(c.z + j)};
@@ -99,7 +98,6 @@ Entity emplace_mob(Registry& reg, const World* world, LayerId layer,
                    MobKind kind, const MobDef& def, std::uint8_t level,
                    int cx, int cy, int cz, std::uint32_t headHash,
                    std::uint8_t packId, std::uint64_t tick) {
-    const MobTier tier = static_cast<MobTier>(def.tier);
     const vec3 half = mob_half_extents(def);
     const std::uint16_t hp = mob_hp_at_level(def.hp, level);
 
@@ -116,7 +114,7 @@ Entity emplace_mob(Registry& reg, const World* world, LayerId layer,
         reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
         reg.emplace<WanderTarget>(e, WanderTarget{kNoRoom, 0, packId});
     }
-    reg.emplace<Renderable>(e, Renderable{tier_color(tier, headHash)});
+    reg.emplace<Renderable>(e, Renderable{tier_color(def.tier, headHash)});
     if (def.silhouette < kSilhouetteCount) {
         const SilhouetteDef& sd = kSilhouettes[def.silhouette];
         reg.emplace<BodyPlan>(e, BodyPlan{sd.planForm});
