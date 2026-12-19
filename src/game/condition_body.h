@@ -22,7 +22,6 @@ struct BodyView {
     const NpcPool* pool = nullptr;
     const std::uint64_t* tick = nullptr;
     const std::uint32_t* liveLayer = nullptr;
-    const std::uint32_t* anomalies = nullptr;
     const LevelStack* stack = nullptr;
     const LightVisBake* lightVis = nullptr;
     const LampTable* lamps = nullptr;

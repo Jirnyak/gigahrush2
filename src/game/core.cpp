@@ -10,7 +10,7 @@
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
-#include "game/anomaly_table.h"
+#include "game/anomaly_modules.h"
 #include "game/design_plan_table.h"
 #include "game/body_pose.h"
 #include "game/body_pose_step.h"
@@ -89,18 +89,62 @@ void step_lamp_levels(Core& c) {
                      c.floor.nav.network(), tick_of(c));
 }
 
+bool anomaly_runs_here(const Fact& r, int floor, std::uint64_t now) {
+    return r.kind == kVerbAnomaly && r.floor == floor &&
+           r.thing.kind == ObjectKind::Anomaly && r.thing.id < kAnomalyCount &&
+           r.cell < kMacroCells && fact_running(r, now);
+}
+
+// поле слота мира переживает смену этажа в нём: чужие клетки стираются целиком
+void anomaly_field_wipe(ActiveFloor& f, World& w) {
+    AnomalyClaims& cl = f.anomalyClaims;
+    Field<std::uint8_t>* field = w.cached_anomaly();
+    if (f.anomalyLayer != f.layer || f.anomalyFloor != f.number) {
+        if (field != nullptr) field->fill(0);
+        f.anomalyLayer = f.layer;
+        f.anomalyFloor = f.number;
+    } else if (field != nullptr) {
+        std::uint8_t* cells = field->data().data();
+        for (std::uint32_t i = 0; i < cl.count; ++i) cells[cl.cells[i]] = 0;
+    }
+    cl.count = 0;
+    cl.refused = 0;
+}
+
 void step_anomalies(Core& c) {
     ActiveFloor& f = c.floor;
+    AnomalyTally& t = f.tally.anomaly;
+    t = AnomalyTally{};
+    World& w = world_of(c);
+    anomaly_field_wipe(f, w);
     const Chronicle& ch = c.tower.chron;
     const std::uint64_t now = tick_of(c);
-    std::uint32_t mask = 0;
+    AnomalyClaims& cl = f.anomalyClaims;
     for (std::uint32_t i = 0; i < ch.plan_live(); ++i) {
         const Fact& r = *ch.plan_nth(i);
-        if (r.kind != kVerbAnomaly || r.floor != f.number) continue;
-        if (r.thing.kind != ObjectKind::Anomaly || r.thing.id >= kAnomalyCount) continue;
-        if (fact_running(r, now)) mask |= std::uint32_t{1} << r.thing.id;
+        if (!anomaly_runs_here(r, f.number, now)) continue;
+        if (t.running == 0) {
+            cl.field = w.get_or_create_anomaly().data().data();
+            cl.cells = f.anomalyCells.data();
+        }
+        AnomalyCall a;
+        a.tick = now;
+        a.elapsed = now - r.tick;
+        a.left = r.duration == kFactForever ? ~std::uint64_t{0}
+                                            : r.tick + r.duration - now;
+        a.cell = r.cell;
+        a.amount = r.amount;
+        a.seed = hash3(hash_u32(static_cast<std::uint32_t>(r.tick ^ (r.tick >> 32))),
+                       static_cast<std::uint32_t>(r.floor), r.cell);
+        a.floor = f.number;
+        a.row = static_cast<std::uint8_t>(r.thing.id);
+        a.claims = &cl;
+        anomaly_module(r.thing.id)(a);
+        t.rows |= std::uint32_t{1} << r.thing.id;
+        ++t.running;
     }
-    f.anomalies = mask;
+    t.claimed = cl.count;
+    t.refused = cl.refused;
 }
 
 void step_noise(Core& c) {
@@ -460,7 +504,7 @@ std::uint32_t design_plan_cast(Tower& t, std::uint64_t shift) {
             r.floor = static_cast<std::int16_t>(fl.number);
             r.thing = ObjectRef{row.objectKind, 0, r.floor, row.objectId};
             r.cell = hash2(h, 0x43454C4Cu) % static_cast<std::uint32_t>(kMacroCells);
-            r.amount = h;
+            r.amount = row.planAmount;
             if (t.chron.plan(r)) ++cast;
         }
     }

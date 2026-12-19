@@ -123,6 +123,21 @@ public:
         sync_fields();
         return ref;
     }
+    Field<std::uint8_t>* cached_anomaly() {
+        if (slots_.fieldsCount != fields_.count()) sync_fields();
+        return slots_.anomaly;
+    }
+    const Field<std::uint8_t>* cached_anomaly() const {
+        if (slots_.fieldsCount == fields_.count()) return slots_.anomaly;
+        return fields_.find<std::uint8_t>(kAnomalyField);
+    }
+    Field<std::uint8_t>& get_or_create_anomaly() {
+        if (slots_.fieldsCount != fields_.count()) sync_fields();
+        if (slots_.anomaly) return *slots_.anomaly;
+        Field<std::uint8_t>& ref = fields_.get_or_create<std::uint8_t>(kAnomalyField);
+        sync_fields();
+        return ref;
+    }
     bool has_any_medium_field() {
         if (slots_.fieldsCount != fields_.count()) sync_fields();
         return slots_.medLevel || slots_.medMobile || slots_.medHarm;
@@ -137,6 +152,7 @@ private:
         Field<std::uint32_t>* medLevel = nullptr;
         Field<std::uint8_t>* medMobile = nullptr;
         Field<std::uint32_t>* medHarm = nullptr;
+        Field<std::uint8_t>* anomaly = nullptr;
     };
 
     void invalidate_slots() {
@@ -147,6 +163,7 @@ private:
         slots_.medLevel = nullptr;
         slots_.medMobile = nullptr;
         slots_.medHarm = nullptr;
+        slots_.anomaly = nullptr;
     }
     void sync_subfields() {
         slots_.subMat = subfields_.find<CellType>(kSubMaterialName);
@@ -157,6 +174,7 @@ private:
         slots_.medLevel = fields_.find<std::uint32_t>(kMediumLevelField);
         slots_.medMobile = fields_.find<std::uint8_t>(kMediumMobileField);
         slots_.medHarm = fields_.find<std::uint32_t>(kMediumHarmField);
+        slots_.anomaly = fields_.find<std::uint8_t>(kAnomalyField);
         slots_.fieldsCount = fields_.count();
     }
 

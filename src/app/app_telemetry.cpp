@@ -926,14 +926,18 @@ void telemetry_plan_print(const game::Core& core, std::uint32_t& anomaliesPrinte
                      static_cast<unsigned long long>(now), core.floor.tally.lotsCast,
                      ch.plan_live(), floor, here);
     }
-    if (core.floor.anomalies != anomaliesPrinted) {
-        anomaliesPrinted = core.floor.anomalies;
+    const game::AnomalyTally& an = core.floor.tally.anomaly;
+    if (an.rows != anomaliesPrinted || (an.running != 0 && (now & 255u) == 0)) {
+        anomaliesPrinted = an.rows;
         std::fprintf(stderr, "[anomaly] tick=%llu этаж=%d идут:",
                      static_cast<unsigned long long>(now), floor);
         for (std::uint32_t a = 0; a < game::kAnomalyCount; ++a)
-            if ((anomaliesPrinted >> a & 1u) != 0)
+            if ((an.rows >> a & 1u) != 0)
                 std::fprintf(stderr, " %s", game::kAnomalies[a].id);
-        std::fprintf(stderr, "%s\n", anomaliesPrinted == 0 ? " ничего" : "");
+        if (an.running == 0)
+            std::fprintf(stderr, " ничего\n");
+        else
+            std::fprintf(stderr, " клеток=%u отказов=%u\n", an.claimed, an.refused);
     }
 }
 

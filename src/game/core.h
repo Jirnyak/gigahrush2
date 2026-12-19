@@ -5,6 +5,7 @@
 
 #include "ecs/registry.h"
 #include "game/ai.h"
+#include "game/anomalies/anomaly_window.h"
 #include "game/antourage/antourage.h"
 #include "game/chronicle.h"
 #include "game/combat.h"
@@ -90,6 +91,13 @@ struct InputDeath {
     char name[2 * kNameLen + 2] = {};
 };
 
+struct AnomalyTally {
+    std::uint32_t rows = 0;
+    std::uint32_t running = 0;
+    std::uint32_t claimed = 0;
+    std::uint32_t refused = 0;
+};
+
 struct FloorTally {
     PerceiveTick perceive{};
     LookTick look{};
@@ -116,6 +124,7 @@ struct FloorTally {
     std::uint32_t lotsCast = 0;
     std::uint32_t planBegun = 0;
     CarveTally carve{};
+    AnomalyTally anomaly{};
     DeathCauses deathCauses{};
     InputDeath inputDeath{};
     int needsHpLost = 0;
@@ -157,7 +166,10 @@ struct ActiveFloor {
 
     int number = 0;
     LayerId layer = kInvalidLayer;
-    std::uint32_t anomalies = 0;
+    AnomalyClaims anomalyClaims{};
+    std::vector<std::uint32_t> anomalyCells = std::vector<std::uint32_t>(kAnomalyClaimBudget);
+    LayerId anomalyLayer = kInvalidLayer;
+    int anomalyFloor = 0;
     Entity player = entt::null;
     bool witnessHold = false;
 
@@ -202,9 +214,9 @@ struct Core {
     CondView condView;
 
     Core() {
-        condView.body = {&floor.reg,   &tower.pool,      &tower.passport.tick,
-                         &floor.layer, &floor.anomalies, &floor.stack,
-                         &floor.nav.light_vis(), &floor.lights.table};
+        condView.body = {&floor.reg,   &tower.pool,  &tower.passport.tick,
+                         &floor.layer, &floor.stack, &floor.nav.light_vis(),
+                         &floor.lights.table};
         condView.chron = &tower.chron;
         condView.rel = &tower.factionRel;
         floor.reg.ctx().emplace<const BodyView*>(&condView.body);

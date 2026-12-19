@@ -353,6 +353,13 @@ foreach(_floor_dir IN LISTS GIGA_FLOOR_MODULE_DIRS)
             COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>")
     endif()
 endforeach()
+# Тела модулей аномалий: предупреждение — ошибка сборки, как у модулей этажей.
+file(GLOB_RECURSE GIGA_ANOMALY_MODULE_SOURCES CONFIGURE_DEPENDS
+    ${CMAKE_SOURCE_DIR}/src/game/anomalies/*.cpp)
+if(GIGA_ANOMALY_MODULE_SOURCES)
+    set_property(SOURCE ${GIGA_ANOMALY_MODULE_SOURCES} APPEND PROPERTY
+        COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>")
+endif()
 # Шов — РОВНО эти два файла, и обе строки закреплены дословно в source_rules:
 # расширить шов (дать ещё одному файлу общего кода видеть модули) — решение,
 # которое видно в дифе гейта, а не тихая строка в CMake.
@@ -885,7 +892,7 @@ if(GIGA_BUILD_TESTS)
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_csv_columns.cmake)
     set_tests_properties(csv_columns PROPERTIES
         PASS_REGULAR_EXPRESSION
-        "GIGA_CSV_COLUMNS=PASS covered=34/49 columns=315 live=249 gen=52 writeonly=6 dead=8")
+        "GIGA_CSV_COLUMNS=PASS covered=34/49 columns=317 live=251 gen=52 writeonly=6 dead=8")
 
     # ПОЛНОТА КОНТУРА СТРОКИ МИРА. Разделение труда: ЗАКОН формы типа судит
     # компилятор (`GIGA_ROW@src/core/row_law.h` — vector/string/map/unique_ptr/

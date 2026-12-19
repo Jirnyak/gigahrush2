@@ -1,8 +1,8 @@
-id,when,chance_e3,floors,verb,object,duration_s,note
-samosbor_classic,shift,240,all,anomaly,anomaly:classic,120,типовой самосбор: раз в смену на каждом этаже с шансом 240 из 1000 мир ставит в план аномалию classic на две минуты
-samosbor_wet,shift,80,all,anomaly,anomaly:wet,130,тяжёлый влажный самосбор: реже типового и чуть дольше
-samosbor_electric,shift,64,all,anomaly,anomaly:electric,114,озоновый пробой
-samosbor_meat,shift,56,all,anomaly,anomaly:meat,138,красный биологический: самый долгий из частых
-samosbor_maronary,shift,16,all,anomaly,anomaly:maronary,98,маронарий: редкий и короткий
-samosbor_istotit,shift,12,all,anomaly,anomaly:istotit,110,истотит: самый редкий
-samosbor_veretar,shift,16,all,anomaly,anomaly:veretar,115,веретар: редкий
+id,when,chance_e3,floors,verb,object,duration_s,amount,note
+samosbor_classic,shift,240,all,anomaly,anomaly:classic,120,24,типовой самосбор: раз в смену на каждом этаже с шансом 240 из 1000 мир ставит в план аномалию classic на две минуты
+samosbor_wet,shift,80,all,anomaly,anomaly:wet,130,28,тяжёлый влажный самосбор: реже типового и чуть дольше
+samosbor_electric,shift,64,all,anomaly,anomaly:electric,114,20,озоновый пробой
+samosbor_meat,shift,56,all,anomaly,anomaly:meat,138,26,красный биологический: самый долгий из частых
+samosbor_maronary,shift,16,all,anomaly,anomaly:maronary,98,16,маронарий: редкий и короткий
+samosbor_istotit,shift,12,all,anomaly,anomaly:istotit,110,18,истотит: самый редкий
+samosbor_veretar,shift,16,all,anomaly,anomaly:veretar,115,20,веретар: редкий

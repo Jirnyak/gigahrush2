@@ -19,6 +19,7 @@ struct DesignPlanRow {
     std::uint32_t planSeed;
     std::uint32_t durationTicks;
     std::uint32_t objectId;
+    std::uint32_t planAmount;
     std::uint16_t chanceE3;
     std::int16_t planFloor;
     VerbId planVerb;
@@ -28,13 +29,13 @@ struct DesignPlanRow {
 
 inline constexpr std::size_t kDesignPlanCount = 7;
 inline constexpr std::array<DesignPlanRow, kDesignPlanCount> kDesignPlan = {{
-    {0xCD26A996u, 120u * kSimHz, 0u, 240, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_classic
-    {0xCE7810AEu, 130u * kSimHz, 1u, 80, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_wet
-    {0x905EAB2Du, 114u * kSimHz, 2u, 64, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_electric
-    {0xCAC6EC5Du, 138u * kSimHz, 3u, 56, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_meat
-    {0x2A1F8D77u, 98u * kSimHz, 4u, 16, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_maronary
-    {0xE983FA68u, 110u * kSimHz, 5u, 12, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_istotit
-    {0x44FF26D9u, 115u * kSimHz, 6u, 16, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_veretar
+    {0xCD26A996u, 120u * kSimHz, 0u, 24u, 240, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_classic
+    {0xCE7810AEu, 130u * kSimHz, 1u, 28u, 80, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_wet
+    {0x905EAB2Du, 114u * kSimHz, 2u, 20u, 64, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_electric
+    {0xCAC6EC5Du, 138u * kSimHz, 3u, 26u, 56, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_meat
+    {0x2A1F8D77u, 98u * kSimHz, 4u, 16u, 16, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_maronary
+    {0xE983FA68u, 110u * kSimHz, 5u, 18u, 12, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_istotit
+    {0x44FF26D9u, 115u * kSimHz, 6u, 20u, 16, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_veretar
 }};
 
 } // namespace giga::game

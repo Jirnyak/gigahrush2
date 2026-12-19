@@ -134,11 +134,20 @@ bool body_answer(const BodyView& v, const CondAtom& a, Entity who, ItemId ctxIte
             return true;
         }
         case CondAtomKind::Anomaly: {
-            if (v.anomalies == nullptr || !on_live_layer(v, who)) return false;
-            const std::uint32_t mask =
-                a.arg < kAnomalyModeBase ? std::uint32_t{1} << a.arg
-                                         : kAnomalyModeMask[a.arg - kAnomalyModeBase];
-            out = (*v.anomalies & mask) != 0 ? 1 : 0;
+            if (v.stack == nullptr || !on_live_layer(v, who)) return false;
+            const Transform& tr = v.reg->get<Transform>(who);
+            if (!v.stack->valid(tr.layer)) return false;
+            const Field<std::uint8_t>* field = v.stack->layer(tr.layer).cached_anomaly();
+            if (field == nullptr) return true;
+            const std::uint8_t here = field->at(cell_of_metres(tr.pos.x),
+                                                cell_of_metres(tr.pos.y),
+                                                cell_of_metres(tr.pos.z));
+            if (here == 0) return true;
+            const std::uint32_t row = here - 1u;
+            out = a.arg < kAnomalyModeBase
+                      ? (row == a.arg ? 1 : 0)
+                      : static_cast<std::int32_t>(
+                            kAnomalyModeMask[a.arg - kAnomalyModeBase] >> row & 1u);
             return true;
         }
         case CondAtomKind::Medium: {

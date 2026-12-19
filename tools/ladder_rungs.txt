@@ -95,6 +95,9 @@ programs/tape_decrypt L7   # модуль программы: расшифров
 programs/relay_logic L7    # модуль программы: релейная логика
 programs/signal_tuner L7   # модуль программы: настройка сигнала
 programs/valve_balance L7  # модуль программы: балансировка давления
+anomalies/anomaly_window L7 # окно модуля аномалии: вход вызова и слова
+anomaly_modules     L7   # кодоген gen_anomaly_table: манифест модулей аномалий по строкам anomalies.csv
+anomalies/samosbor/samosbor L7 # модуль аномалии: самосбор — волна из клетки рождения
 economy             L7   # кошелёк рана
 door_crowd          L7   # тело у двери: житель открывает закрытую сам
 demand              L7
@@ -191,7 +194,7 @@ prop_verb           T    # глагол вещи: аргмакс строки п
 quantity            T    # словарь величин тела и операций эффекта (S34 Б4)
 ranged_table        T
 design_plan_table   T    # кодоген gen_design_plan_table: строки плана мира design_plan.csv — когда, шанс, этажи, глагол, объект, длительность
-anomaly_table       T    # кодоген gen_anomaly_table: реестр аномалий anomalies.csv — режим, вес жребия, тексты
+anomaly_table       T    # кодоген gen_anomaly_table: реестр аномалий anomalies.csv — режим, тексты
 sound_table         T    # кодоген gen_sound_table: строки sounds.csv — род, громкость, жизнь шума, тембр
 sound_cue_table     T    # кодоген gen_sound_cue_table: строки sound_cues.csv — звук, действие, предмет, момент
 vendor              T    # курс по номеру фракции

@@ -13,7 +13,7 @@ enum class AnomalyMode : std::uint8_t { Called, Permanent, Count };
 inline constexpr std::size_t kAnomalyModeCount = 2;
 
 inline constexpr std::size_t kAnomalyCount = 7;
-static_assert(kAnomalyCount <= 32, "маска идущих аномалий этажа — u32");
+static_assert(kAnomalyCount <= 32, "учёт идущих аномалий этажа — u32");
 // номер режима в аргументе условия идёт сразу за номерами строк
 inline constexpr std::uint32_t kAnomalyModeBase = 32;
 
