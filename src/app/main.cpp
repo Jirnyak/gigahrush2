@@ -1565,22 +1565,14 @@ int main(int argc, char** argv) {
                 game::core_tick_rows(core, game::FloorStep::Controller,
                                      game::FloorStep::InputSteer);
                 prof_add(kProfController, profCtlT0);
-                // Самосбор — до ходоков и физики: печать бьёт до finalize_deaths, спавн попадает в физику тика
-                // Переходы кадра приходят из дрена — машина их только публикует
+                game::core_tick_rows(core, game::FloorStep::Anomaly,
+                                     game::FloorStep::Anomaly);
                 {
-                    const game::SamosborTransition tr_ =
-                        game::samosbor_step_floor(
-                            samosbor,
-                            streamer.floor_seed_of(registry, currentFloor),
-                            currentFloor, simTick, simTick + 1ull,
-                            &core.floor.samosborDrain, &bus);
-                    core.floor.samosborDrain = game::SamosborTransition{};
+                    const game::SamosborTransition& tr_ =
+                        core.floor.tally.samosborTr;
                     if (tr_.activeEnded && !autoStand && !shotPath &&
                         reg.valid(player) && reg.all_of<Controller>(player)) {
                         samosborAutosaveWanted = true;
-                    }
-                    if (tr_.cycleEnded) {
-                        ++samosborCycles;
                     }
                     if (tr_.warningBegan || tr_.activeBegan || tr_.activeEnded ||
                         tr_.cycleEnded) {
@@ -1598,83 +1590,19 @@ int main(int argc, char** argv) {
                                      tr_.activeEnded ? "ENDED " : "",
                                      tr_.cycleEnded ? "CYCLE " : "");
                     }
-                    {
-                        const game::FogTickReport fog = game::samosbor_fog_tick(
-                            reg, pool, activeWorld, floorRooms, samosbor, tr_,
-                            activeLayer, player, currentFloor,
-                            game::danger_for_hostility(
-                                spec_for_floor(currentFloor)->hostility),
-                            simTick);
-                        if (fog.arrived != 0 || fog.folded != 0) {
-                            std::fprintf(stderr,
-                                         "[fog] tick=%llu floor=%d +%u -%u "
-                                         "target=%u headroom=%u "
-                                         "wanted=%u\n",
-                                         static_cast<unsigned long long>(simTick),
-                                         currentFloor,
-                                         static_cast<unsigned>(fog.arrived),
-                                         static_cast<unsigned>(fog.folded),
-                                         static_cast<unsigned>(fog.target),
-                                         static_cast<unsigned>(fog.headroom),
-                                         static_cast<unsigned>(fog.wanted));
-                        }
-                    }
-
-                    if (tr_.sealed) {
-                        struct SealApplyCtx {
-                            Registry* reg;
-                            game::NpcPool* pool;
-                            const World* world;
-                            std::uint64_t tick;
-                            Entity observed;
-                            std::int16_t observedDmg;
-                        } sctx{&reg, &pool, &activeWorld, simTick, player, 0};
-                        auto seal_hit = [](Entity target, std::int16_t hpDmg,
-                                           std::int16_t psiDmg, void* user) {
-                            auto* c = static_cast<SealApplyCtx*>(user);
-                            const game::DamageResult dr = game::apply_damage(
-                                *c->reg, *c->pool, target, hpDmg,
-                                game::DamageChannel::Kinetic, game::kWorldActor,
-                                &c->world->grid(), nullptr,
-                                &c->world->gravity(), 0u, nullptr, c->tick);
-                            if (target == c->observed)
-                                c->observedDmg = static_cast<std::int16_t>(
-                                    c->observedDmg + dr.applied);
-                            if (dr.hit && psiDmg > 0) {
-                                if (auto* rpg = c->reg->try_get<game::RpgStats>(target)) {
-                                    const std::uint16_t loss =
-                                        static_cast<std::uint16_t>(psiDmg);
-                                    rpg->psi = rpg->psi > loss
-                                                   ? static_cast<std::uint16_t>(
-                                                         rpg->psi - loss)
-                                                   : 0u;
-                                }
-                            }
-                        };
-                        game::SamosborSealReport sr_;
-                        const auto var =
-                            static_cast<game::SamosborVariant>(samosbor.variant);
-                        for (auto e : reg.view<const game::NpcRef, const Transform>()) {
-                            if (reg.any_of<game::Dead, game::Corpse, game::MobRef>(e))
-                                continue;
-                            const Transform& tr = reg.get<const Transform>(e);
-                            if (tr.layer != activeLayer) continue;
-                            game::samosbor_seal_body(
-                                activeWorld, floorRooms, doors.list, doors.lift,
-                                game::door_closed, tr.pos, var, sr_, seal_hit, e,
-                                &sctx);
-                        }
-                        for (auto e : reg.view<const game::MobRef, const Transform>()) {
-                            if (reg.any_of<game::Dead, game::Corpse>(e)) continue;
-                            const Transform& tr = reg.get<const Transform>(e);
-                            if (tr.layer != activeLayer) continue;
-                            game::samosbor_seal_body(
-                                activeWorld, floorRooms, doors.list, doors.lift,
-                                game::door_closed, tr.pos, var, sr_, seal_hit, e,
-                                &sctx);
-                        }
-                        samosborDamage = static_cast<std::int16_t>(
-                            samosborDamage + sctx.observedDmg);
+                    const game::FogTickReport& fog = core.floor.tally.fog;
+                    if (fog.arrived != 0 || fog.folded != 0) {
+                        std::fprintf(stderr,
+                                     "[fog] tick=%llu floor=%d +%u -%u "
+                                     "target=%u headroom=%u "
+                                     "wanted=%u\n",
+                                     static_cast<unsigned long long>(simTick),
+                                     currentFloor,
+                                     static_cast<unsigned>(fog.arrived),
+                                     static_cast<unsigned>(fog.folded),
+                                     static_cast<unsigned>(fog.target),
+                                     static_cast<unsigned>(fog.headroom),
+                                     static_cast<unsigned>(fog.wanted));
                     }
                 }
                 if (reg.valid(player)) {

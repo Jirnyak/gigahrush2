@@ -23,6 +23,7 @@
 #include "game/item_instance.h"
 #include "game/look_step.h"
 #include "game/macro_sim.h"
+#include "game/mob_spawn.h"
 #include "game/needs.h"
 #include "game/network.h"
 #include "game/noise.h"
@@ -91,6 +92,8 @@ struct FloorTally {
     std::uint32_t heardMobs = 0;
     std::uint32_t deaths = 0;
     std::uint32_t crowdDead = 0;
+    SamosborTransition samosborTr{};
+    FogTickReport fog{};
     std::uint32_t samosborCycles = 0;
     std::int16_t samosborDamage = 0;
     int needsHpLost = 0;
@@ -195,6 +198,7 @@ enum class FloorStep : std::uint8_t {
     AiEquip,
     Controller,
     InputSteer,
+    Anomaly,
     AiFight,
     Patrol,
     Serve,
