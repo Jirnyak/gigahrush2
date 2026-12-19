@@ -33,7 +33,6 @@ enum class DeathScreenCause : std::uint8_t {
     Monster,
     Human,
     Resident,
-    Samosbor,
 };
 
 inline const char* death_cause_label_ru(DeathScreenCause cause) {
@@ -43,7 +42,6 @@ inline const char* death_cause_label_ru(DeathScreenCause cause) {
     case DeathScreenCause::Monster:   return "Растерзан тварью";
     case DeathScreenCause::Human:     return "Погиб в схватке";
     case DeathScreenCause::Resident:  return "Убит жильцом сектора";
-    case DeathScreenCause::Samosbor:  return "Поглощён Самосбором";
     case DeathScreenCause::Unknown:   break;
     }
     return "Причина не установлена";

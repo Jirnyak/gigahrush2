@@ -20,8 +20,6 @@ static void test_chronicle_kinds_are_data() {
     CHECK(fact_kind_remembered(kVerbStrike));
     CHECK(fact_kind_remembered(kVerbKill));
     CHECK(fact_kind_remembered(kVerbRob));
-    CHECK(fact_kind_remembered(kVerbSamosbor));
-    CHECK(fact_kind_remembered(kVerbSamosborEnd));
     // Пятнадцать нулей: «мир этого не помнит» — и это ОТКАЗ, а не молчание.
     Chronicle ch;
     ch.init();
@@ -401,10 +399,6 @@ static void test_procedural_bloknet_sut() {
         in.runSeed = 0x9e3779b9u ^ (s * 2654435761u);
         in.currentFloor = kFloorClaims[s % kFloorClaimCount].number;
         in.simTick = static_cast<std::uint64_t>(s % 32u) * kShiftTicks + 512u;
-        in.samosborWarning = (s % 11u == 1u);
-        in.samosborActive = (s % 13u == 2u);
-        in.samosborAftermath = (s % 17u == 3u);
-        in.samosborCount = static_cast<std::uint16_t>(s % 7u);
         in.powerOutages = (s % 9u == 0u) ? (1u + (s % 3u)) : 0u;
         in.waterBreaches = (s % 10u == 0u) ? (1u + (s % 2u)) : 0u;
         in.psi01 = (s % 7u == 0u) ? 0.22f : ((s % 5u == 0u) ? 0.42f : 0.92f);
@@ -519,7 +513,6 @@ static void test_procedural_bloknet_sut() {
 
         BloknetProcInput hot = calm;
         hot.currentFloor = -2;
-        hot.samosborActive = true;
         hot.psi01 = 0.20f;
         bloknet_proc_generate(hot, posts);
         for (const BloknetProcPost& p : posts) {

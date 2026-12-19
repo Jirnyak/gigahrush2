@@ -6,7 +6,7 @@
 //   2. zones:  Semantic room zoning (Corridors, Living, Kitchen, Bath, Social, HQ, etc.)
 //   3. pop:    NPC population heatmap & discrete intent/faction markers
 //   4. nav:    Geodesic distance field & flow vector lines to elevator hubs
-//   5. danger: Perimeter radiation (1500-5000 uSv/h), Veretar toxicity & Samosbor gradient
+//   5. danger: gas field
 //   6. props:  Light fixtures, doors (open/shut/locked), workbenches, terminals, crates
 
 #include <algorithm>
@@ -44,7 +44,6 @@
 #include "game/npc_pool.h"
 #include "game/prop_system.h"
 #include "game/room.h"      // НАСТОЯЩИЕ комнаты: roomAt = раскраска клеток
-#include "game/samosbor.h"
 #include "world/destruct.h"
 #include "world/gravity.h"
 #include "world/lattice.h"
@@ -954,29 +953,14 @@ void render_mode_danger(Image& img, WorldContext& ctx, const ToolOptions& opt) {
     // 1. Base structure
     render_mode_struct(img, ctx, opt);
 
-    // 2. Depth Samosbor threat
-    float duty = samosbor_duty01(ctx.loadedFloor);
-    for (std::uint32_t py = 0; py < img.height; ++py) {
-        for (std::uint32_t px = 0; px < img.width; ++px) {
-            // Ambient Samosbor purple haze
-            img.blend_pixel(px, py, 74, 20, 140, duty * 0.4f);
-        }
-    }
-
     // Тор: периметра НЕТ — мир замкнут по всем осям, «радиационное кольцо
     // на краю карты» форка вместе с центром (256,256) удалено как идеология
-    // мира-блинчика. Опасность здесь — самосбор и газ, не край света.
+    // мира-блинчика. Опасность здесь — газ, не край света.
     // Hazard legend
     int legX = 14, legY = static_cast<int>(img.height) - 100;
     img.fill_rect(legX, legY, 340, 90, 3, 7, 10, 0.85f);
     img.draw_rect(legX, legY, 340, 90, 255, 23, 68);
     img.draw_string(legX + 8, legY + 6, "HAZARD & RADIATION PROFILE:", 255, 23, 68, 1);
-
-    char samBuf[128];
-    std::snprintf(samBuf, sizeof(samBuf),
-                  "Samosbor Duty Cycle: %.1f%% (floor %+d)",
-                  duty * 100.0f, ctx.loadedFloor);
-    img.draw_string(legX + 8, legY + 24, samBuf, 213, 0, 249, 1);
 
     img.draw_string(legX + 8, legY + 40, "Gas Field: toxic shaft seed (kGasField)", 255, 234, 0, 1);
     img.draw_string(legX + 8, legY + 56, "Torus: no perimeter, no edge radiation", 92, 214, 255, 1);

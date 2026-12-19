@@ -29,9 +29,9 @@ enum class SpeechSituation : std::uint8_t {
     Wounded,     // hp below kSpeechWoundedHpFrac / IntentHeal
     Fear,        // IntentFlee / IntentSafety — running from the danger field
     Combat,      // IntentCombat / IntentFactionAssault
-    Hide,        // SamosborPhase::Warning — the siren is going
-    Fog,         // SamosborPhase::Active — it is happening now
-    After,       // SamosborPhase::Aftermath
+    Hide,
+    Fog,
+    After,
     Social,      // IntentSocial
     Work,        // IntentWork / IntentPatrol
     Count
@@ -248,8 +248,6 @@ const char* speech_text(std::uint16_t index);
 struct SpeechContext {
     // Глагол вместо IntentId; kVerbNone — «назначенного нет».
     std::uint8_t verb = kVerbNone;
-    // `SamosborPhase`. 0 == Idle, which is what a caller with no clock should pass.
-    std::uint8_t samosborPhase = 0;
     std::int16_t hp = 1;
     std::int16_t maxHp = 1;
     Needs needs{};
@@ -277,8 +275,7 @@ struct SpeechComposeInfo {
     bool echoed = false;
 };
 
-SpeechContext speech_context(const Registry& reg, const NpcPool& pool, NpcId speaker,
-                             std::uint8_t samosborPhase);
+SpeechContext speech_context(const Registry& reg, const NpcPool& pool, NpcId speaker);
 
 SpeechSituation speech_situation(const SpeechContext& c);
 

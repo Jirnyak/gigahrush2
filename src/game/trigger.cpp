@@ -16,7 +16,6 @@
 #include "game/noise.h"
 #include "game/npc_ref.h"
 #include "game/room.h"
-#include "game/samosbor.h"
 #include "game/session.h"
 #include "game/trigger_table.h"
 #include "world/destruct.h"
@@ -32,20 +31,6 @@ namespace {
 std::uint16_t args_u16(const TriggerRow& r, std::size_t at) {
     return static_cast<std::uint16_t>(static_cast<std::uint16_t>(r.args[at]) |
                                       static_cast<std::uint16_t>(r.args[at + 1]) << 8);
-}
-
-std::uint32_t args_u32(const TriggerRow& r, std::size_t at) {
-    return static_cast<std::uint32_t>(r.args[at]) |
-           (static_cast<std::uint32_t>(r.args[at + 1]) << 8) |
-           (static_cast<std::uint32_t>(r.args[at + 2]) << 16) |
-           (static_cast<std::uint32_t>(r.args[at + 3]) << 24);
-}
-
-void put_u32(std::uint8_t* p, std::uint32_t v) {
-    p[0] = static_cast<std::uint8_t>(v & 0xFFu);
-    p[1] = static_cast<std::uint8_t>((v >> 8) & 0xFFu);
-    p[2] = static_cast<std::uint8_t>((v >> 16) & 0xFFu);
-    p[3] = static_cast<std::uint8_t>((v >> 24) & 0xFFu);
 }
 
 // Тик последнего срабатывания строки — nullptr, если строка ещё не стреляла
@@ -72,25 +57,6 @@ bool where_holds(const TriggerCtx& ctx, const TriggerRow& r) {
     switch (static_cast<TriggerWhere>(r.where)) {
         case TriggerWhere::None: return true;
         case TriggerWhere::Floor: return r.anchor.floor == ctx.floor;
-        case TriggerWhere::Noise: {
-            if (ctx.noise == nullptr || ctx.emitterPos == nullptr ||
-                r.radiusCells == 0)
-                return false;
-            const int ax = cell_of_metres(ctx.emitterPos->x);
-            const int ay = cell_of_metres(ctx.emitterPos->y);
-            const int az = cell_of_metres(ctx.emitterPos->z);
-            for (const Noise& n : ctx.noise->slot) {
-                if (n.id == 0u || n.ttlMs == 0u) continue;
-                if (static_cast<LayerId>(n.layer) != ctx.layer) continue;
-                const int dx = wrap_delta(cell_of_metres(n.x), ax, kMacroDim);
-                const int dy = wrap_delta(cell_of_metres(n.y), ay, kMacroDim);
-                const int dz = wrap_delta(cell_of_metres(n.z), az, kMacroDim);
-                const int d2 = dx * dx + dy * dy + dz * dz;
-                if (d2 <= static_cast<int>(r.radiusCells) * static_cast<int>(r.radiusCells))
-                    return true;
-            }
-            return false;
-        }
         default: return false;
     }
 }
@@ -104,93 +70,22 @@ bool cond_holds(const TriggerCtx& ctx, const TriggerRow& r) {
     return cond_eval(c, r.condId);
 }
 
-// id дефолтной строки — хеш параметров: стабилен между запусками, работает
-// ключом журнала повторов. Имя строке не нужно: строка рождена сидом.
-std::uint32_t schedule_row_id(std::uint32_t floorSeed, int floorZ,
-                              std::uint64_t slot, SamosborBeat beat) {
-    const std::uint32_t zU = static_cast<std::uint32_t>(floorZ);
-    const std::uint32_t sLo = static_cast<std::uint32_t>(slot);
-    const std::uint32_t sHi = static_cast<std::uint32_t>(slot >> 32);
-    const std::uint32_t b = static_cast<std::uint32_t>(beat) ^ 0x5A303B0Du;
-    return hash3(hash2(hash2(hash2(floorSeed, zU), sLo), sHi), b, 0x01000193u);
-}
-
-TriggerRow schedule_row(std::uint32_t floorSeed, int floorZ, std::uint64_t slot,
-                        const SamosborWave& w, SamosborBeat beat,
-                        std::uint64_t atTick) {
-    TriggerRow r;
-    r.id = schedule_row_id(floorSeed, floorZ, slot, beat);
-    r.atTick = atTick;
-    r.source = static_cast<std::uint8_t>(TriggerSource::At);
-    r.where = static_cast<std::uint8_t>(TriggerWhere::Floor);
-    r.anchor = ObjectRef{ObjectKind::None, 0, static_cast<std::int16_t>(floorZ), 0u};
-    r.condId = kNoCond;
-    r.door = static_cast<std::uint8_t>(TriggerDoor::SamosborPhase);
-    r.repeat = static_cast<std::uint8_t>(TriggerRepeat::Once);
-    r.enabled = 1;
-    r.args[kTriggerArgsSamosborBeat] = static_cast<std::uint8_t>(beat);
-    r.args[kTriggerArgsSamosborVariant] = static_cast<std::uint8_t>(w.variant);
-    put_u32(&r.args[kTriggerArgsSamosborWarnMs], w.warnMs);
-    put_u32(&r.args[kTriggerArgsSamosborActiveMs], w.activeMs);
-    put_u32(&r.args[kTriggerArgsSamosborAfterMs], w.afterMs);
-    return r;
-}
-
-std::size_t trigger_samosbor_rows(std::uint32_t floorSeed, int floorZ,
-                                  std::uint64_t slot, TriggerRow* out,
-                                  std::size_t cap) {
-    SamosborWave w;
-    samosbor_wave(floorSeed, floorZ, slot, w);
-    if (!w.hasWave) return 0;
-    std::size_t n = 0;
-    if (n < cap)
-        out[n++] = schedule_row(floorSeed, floorZ, slot, w, SamosborBeat::Warning,
-                                w.waveStartTick);
-    if (n < cap)
-        out[n++] = schedule_row(floorSeed, floorZ, slot, w, SamosborBeat::Impact,
-                                w.activeStartTick);
-    if (n < cap)
-        out[n++] = schedule_row(floorSeed, floorZ, slot, w, SamosborBeat::Seal,
-                                w.sealTick);
-    if (n < cap)
-        out[n++] = schedule_row(floorSeed, floorZ, slot, w, SamosborBeat::Clear,
-                                w.activeEndTick);
-    if (n < cap)
-        out[n++] = schedule_row(floorSeed, floorZ, slot, w, SamosborBeat::CycleEnd,
-                                w.cycleEndTick);
-    return n;
-}
-
 } // namespace
 
 void TriggerSystem::init() {
     rowsCount_ = 0;
     journalCount_ = 0;
     floorZ_ = 0;
-    floorSeed_ = 0;
-    scheduledThrough_ = 0;
     lastDrainTick_ = 0;
 }
 
-void TriggerSystem::set_floor(std::int16_t floorZ, std::uint32_t floorSeed,
-                              std::uint64_t simTick) {
+void TriggerSystem::set_floor(std::int16_t floorZ, std::uint64_t simTick) {
     floorZ_ = floorZ;
-    floorSeed_ = floorSeed;
     lastDrainTick_ = simTick;
     rowsCount_ = 0;
-    // Общие строки ядра — первыми; модульные догружаются в хвост (порядок
     for (const TriggerRow& core : kTriggerTable) {
         if (rowsCount_ >= kTriggerRowsMax) break;
         rows_[rowsCount_++] = core;
-    }
-    scheduledThrough_ = simTick & ~kSamosborSlotMask;
-    extend_schedule(floorSeed, simTick);
-    // История свёрнута в синк: границы волн, уже прошедшие к загрузке, машина
-    // не проигрывает — они помечены прожитыми.
-    for (std::size_t i = kTriggerTableCount; i < rowsCount_; ++i) {
-        if (rows_[i].source == static_cast<std::uint8_t>(TriggerSource::At) &&
-            rows_[i].atTick <= simTick)
-            mark_fired(rows_[i].id, rows_[i].atTick);
     }
 }
 
@@ -203,24 +98,6 @@ bool TriggerSystem::add_row(const TriggerRow& row) {
     }
     rows_[rowsCount_++] = row;
     return true;
-}
-
-void TriggerSystem::extend_schedule(std::uint32_t floorSeed, std::uint64_t simTick) {
-    // Тики порождают триггеры: горизонт строк дотягивается до текущего слота.
-    // Слот, ушедший в прошлое целиком, не хранится — история свёрнута в проекцию.
-    TriggerRow buf[8];
-    while (scheduledThrough_ <= simTick) {
-        const std::uint64_t slot = scheduledThrough_ >> kSamosborSlotShift;
-        const std::size_t n = trigger_samosbor_rows(floorSeed, floorZ_, slot, buf, 8);
-        const bool past =
-            ((slot + 1ull) << kSamosborSlotShift) <= simTick;
-        if (!past) {
-            for (std::size_t i = 0; i < n; ++i) {
-                if (!add_row(buf[i])) return; // переполнение — не молча
-            }
-        } // ушедший слот не хранится вовсе: история свернута в проекцию машины
-        scheduledThrough_ += kSamosborSlotTicks;
-    }
 }
 
 void TriggerSystem::mark_fired(std::uint32_t rowId, std::uint64_t tick) {
@@ -241,7 +118,6 @@ void TriggerSystem::mark_fired(std::uint32_t rowId, std::uint64_t tick) {
 }
 
 void TriggerSystem::drain(const TriggerCtx& ctx, TriggerDrainReport& rep) {
-    extend_schedule(floorSeed_, ctx.simTick);
     // Горячий дрен — по снапшоту пачки: двери могут публиковать в шину
     // свободно, события за снапшотом не съедаются собственным выходом.
     if (ctx.bus != nullptr) {
@@ -316,35 +192,6 @@ void TriggerSystem::fire(const TriggerCtx& ctx, const TriggerRow& r,
     if (static_cast<TriggerRepeat>(r.repeat) != TriggerRepeat::Every)
         mark_fired(r.id, fireTick);
     switch (static_cast<TriggerDoor>(r.door)) {
-        case TriggerDoor::SamosborPhase: {
-            if (ctx.samosbor == nullptr) break;
-            const auto beat = static_cast<SamosborBeat>(r.args[kTriggerArgsSamosborBeat]);
-            const auto variant =
-                static_cast<SamosborVariant>(r.args[kTriggerArgsSamosborVariant]);
-            const SamosborTransition tr = samosbor_force_phase(
-                *ctx.samosbor, beat, variant,
-                args_u32(r, kTriggerArgsSamosborWarnMs),
-                args_u32(r, kTriggerArgsSamosborActiveMs),
-                args_u32(r, kTriggerArgsSamosborAfterMs), fireTick);
-            // from — фаза ДО кадра: первый удар дрена её запоминает (шаг
-            // начнётся уже после смены фазы и сам её не увидит)
-            if (rep.samosbor.steps == 0) rep.samosbor.from = tr.from;
-            rep.samosbor.steps += tr.steps;
-            rep.samosbor.warningBegan |= tr.warningBegan;
-            rep.samosbor.activeBegan |= tr.activeBegan;
-            rep.samosbor.sealed |= tr.sealed;
-            rep.samosbor.activeEnded |= tr.activeEnded;
-            rep.samosbor.cycleEnded |= tr.cycleEnded;
-            rep.samosbor.changed = rep.samosbor.steps != 0;
-            break;
-        }
-        case TriggerDoor::SoundNow: {
-            if (ctx.noise == nullptr || ctx.emitterPos == nullptr) break;
-            const auto row = static_cast<SoundRow>(r.args[kTriggerArgsSoundRow]);
-            noise_publish(*ctx.noise, ctx.layer, *ctx.emitterPos,
-                          sound_noise(row), kNoiseAnonActor);
-            break;
-        }
         case TriggerDoor::FileFact: {
             if (ctx.chron == nullptr) break;
             ctx.chron->file(ctx.simTick,
@@ -503,26 +350,6 @@ std::uint32_t vent_gas_near(World& w, const vec3& pos, std::vector<std::uint32_t
     return found ? vent_gas_box(w, bx, by, bz, 3, 2, dirtyCells) : 0u;
 }
 
-SamosborForecast forecast_next_wave(std::uint32_t floorSeed, int floorZ, std::uint64_t simTick) {
-    SamosborForecast out{};
-    out.capturedTick = simTick;
-    out.floor = static_cast<std::int16_t>(floorZ);
-    const std::uint64_t baseSlot = simTick >> kSamosborSlotShift;
-    constexpr std::uint64_t kMaxSlot = (~std::uint64_t{0}) >> kSamosborSlotShift;
-    for (std::uint64_t i = 0; i <= 16ull && baseSlot < kMaxSlot && i < kMaxSlot - baseSlot; ++i) {
-        SamosborWave w;
-        samosbor_wave(floorSeed, floorZ, baseSlot + i, w);
-        if (!w.hasWave || simTick >= w.activeEndTick) continue;
-        out.nextWaveTick = w.waveStartTick;
-        out.activeStartTick = w.activeStartTick;
-        out.activeEndTick = w.activeEndTick;
-        out.variant = w.variant;
-        out.valid = true;
-        return out;
-    }
-    return out;
-}
-
 void emit_program_noise(const ProgramWorldCtx& ctx, SoundRow row, float dbBoost,
                         ProgramConsequenceReport& rep) {
     if (ctx.noise == nullptr || ctx.layer == kInvalidLayer || row == SoundRow::Count) return;
@@ -642,16 +469,8 @@ ProgramConsequenceReport program_apply_session_consequence(const ProgramWorldCtx
                 primaryHit = rep.gasAtomsVented > 0u || rep.doorOpened || rep.networkToggled;
                 break;
             }
-            case ProgramEffectKind::SignalIntel: {
-                const SamosborForecast f =
-                    forecast_next_wave(ctx.floorSeed, ctx.floor, ctx.simTick);
-                if (f.valid) {
-                    if (ctx.state != nullptr) ctx.state->forecast = f;
-                    rep.forecastRecorded = true;
-                    primaryHit = true;
-                }
+            case ProgramEffectKind::SignalIntel:
                 break;
-            }
             case ProgramEffectKind::TapeAccess: {
                 const Entity unlocked = container_unlock_near(
                     *ctx.reg, ctx.layer, ctx.pos, ctx.targetContainer, ctx.bus);
@@ -721,35 +540,6 @@ ProgramConsequenceReport program_apply_session_consequence(const ProgramWorldCtx
     return rep;
 }
 
-std::size_t program_format_forecast_ru(const SamosborForecast& f,
-                                       std::uint64_t nowTick, char* out,
-                                       std::size_t cap) {
-    if (out == nullptr || cap == 0u || !f.valid) return 0u;
-    const char* vName = samosbor_variant_name_ru(f.variant);
-    int w = 0;
-    if (nowTick < f.nextWaveTick) {
-        const std::uint64_t remSec =
-            ((f.nextWaveTick - nowTick) * static_cast<std::uint64_t>(kSimStepMs) + 999ull) /
-            1000ull;
-        w = std::snprintf(out, cap, "Пеленг (этаж %d): %s через %llu:%02llu",
-                          static_cast<int>(f.floor), vName,
-                          static_cast<unsigned long long>(remSec / 60ull),
-                          static_cast<unsigned long long>(remSec % 60ull));
-    } else if (nowTick < f.activeEndTick) {
-        const std::uint64_t remSec =
-            ((f.activeEndTick - nowTick) * static_cast<std::uint64_t>(kSimStepMs) + 999ull) /
-            1000ull;
-        w = std::snprintf(out, cap, "Пеленг (этаж %d): %s идёт, ещё %llu с",
-                          static_cast<int>(f.floor), vName,
-                          static_cast<unsigned long long>(remSec));
-    } else {
-        w = std::snprintf(out, cap, "Пеленг (этаж %d): волна %s прошла",
-                          static_cast<int>(f.floor), vName);
-    }
-    if (w < 0) { out[0] = '\0'; return 0u; }
-    return static_cast<std::size_t>(w) < cap ? static_cast<std::size_t>(w) : cap - 1u;
-}
-
 std::size_t program_format_report_ru(const ProgramConsequenceReport& rep,
                                      char* out, std::size_t cap) {
     if (out == nullptr || cap == 0u) return 0u;
@@ -780,10 +570,7 @@ std::size_t program_format_report_ru(const ProgramConsequenceReport& rep,
                                : std::snprintf(out, cap, "Манометры встали в норму, трасса держит."));
                 break;
             case ProgramEffectKind::SignalIntel:
-                w = std::snprintf(out, cap,
-                                  rep.forecastRecorded
-                                      ? "Пеленг пойман: окно Самосбора в Журнале и Хрущнете."
-                                      : "Частота поймана, эфир чистый.");
+                w = std::snprintf(out, cap, "Частота поймана, эфир чистый.");
                 break;
             case ProgramEffectKind::TapeAccess:
                 w = std::snprintf(out, cap,

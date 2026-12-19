@@ -55,7 +55,6 @@
 #include "game/rebake.h"
 #include "game/room.h"
 #include "game/room_supply.h"
-#include "game/samosbor.h"
 #include "game/session.h"
 #include "game/settle.h"
 #include "game/trigger.h"
@@ -89,16 +88,6 @@ bool is_safe_hub_floor(const SaveBridgeCtx& ctx) {
     return sp != nullptr && sp->hostility <= 0.25f;
 }
 
-bool player_is_sheltered_now(const SaveBridgeCtx& ctx) {
-    if (!ctx.reg.valid(ctx.player)) return false;
-    const Transform* tr = ctx.reg.try_get<const Transform>(ctx.player);
-    if (!tr || tr->layer == kInvalidLayer || !ctx.stack.valid(tr->layer))
-        return false;
-    return game::body_is_sheltered(ctx.stack.layer(tr->layer), ctx.floorRooms,
-                                   ctx.doors.list, ctx.doors.lift,
-                                   &game::door_closed, tr->pos);
-}
-
 SlotMetaInfo build_slot_meta(const SaveBridgeCtx& ctx,
                              const game::SaveState& snap,
                              const char* reasonTag) {
@@ -107,7 +96,6 @@ SlotMetaInfo build_slot_meta(const SaveBridgeCtx& ctx,
     meta.hp = static_cast<int>(snap.player.hp);
     meta.maxHp = static_cast<int>(snap.player.maxHp);
     meta.accountRub = camera_account(ctx.reg, ctx.pool, ctx.player);
-    meta.samosborCycles = ctx.samosborCycles;
     meta.simTick = snap.passport.tick;
     meta.timestampSec = static_cast<std::int64_t>(std::time(nullptr));
     std::snprintf(meta.reason, sizeof meta.reason, "%s",
@@ -167,7 +155,6 @@ void mark_run_dead_on_disk(SaveBridgeCtx& ctx, LiftRideState& lift) {
         meta.hp = 0;
         meta.maxHp = 0;
         meta.accountRub = 0;
-        meta.samosborCycles = ctx.samosborCycles;
         meta.simTick = ctx.simTick;
         meta.timestampSec = static_cast<std::int64_t>(std::time(nullptr));
         meta.watchMode = watch_mode_enabled();
@@ -303,7 +290,6 @@ bool fill_run_state(SaveBridgeCtx& ctx) {
         ctx.runState.effects = *fx;
     else
         ctx.runState.effects = game::EffectSlots{};
-    ctx.runState.samosbor = ctx.samosbor;
     ctx.runState.fastTravel = ctx.fastTravel;
     game::sheets_to_rows(ctx.reg, ctx.pool);
     ctx.pool.save_rows(ctx.runState.poolBlob);
@@ -337,15 +323,8 @@ LayerId arrive_head(SaveBridgeCtx& ctx, game::RideResult ride, int landHub) {
     ctx.currentFloor = ride.floor;
     if (landHub >= 0) ctx.fastTravel.unlock(ctx.currentFloor);
     game::record_floor(ctx.ledger, ctx.currentFloor);
-    game::samosbor_sync_floor(
-        ctx.samosbor,
-        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor),
-        ctx.currentFloor, ctx.simTick);
-    // Загрузка этажа рождает дефолтные самосборные строки от floorSeed (В4)
-    ctx.triggers.set_floor(
-        static_cast<std::int16_t>(ctx.currentFloor),
-        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor),
-        ctx.simTick);
+    ctx.triggers.set_floor(static_cast<std::int16_t>(ctx.currentFloor),
+                           ctx.simTick);
     const LayerId pl = ctx.reg.get<const Transform>(ctx.player).layer;
     diffusion_driver_on_floor_built(ctx.diffusionDriver, ctx.stack.layer(pl),
                                     pl);
@@ -689,21 +668,14 @@ bool save_run_now(SaveBridgeCtx& ctx, LiftRideState& lift,
             ctx.runState.player.maxHp > 0 &&
             static_cast<int>(ctx.runState.player.hp) * 100 <=
                 static_cast<int>(ctx.runState.player.maxHp) * 35;
-        const bool sheltered = player_is_sheltered_now(ctx);
-        const bool underSamosbor =
-            static_cast<game::SamosborPhase>(ctx.samosbor.phase) ==
-                game::SamosborPhase::Active &&
-            !sheltered;
-        const bool unsafeCorridor = !is_safe_hub_floor(ctx) && !sheltered;
-        if (hasRun && (manualProtected || criticallyHurt || underSamosbor ||
-                       unsafeCorridor)) {
+        const bool unsafeFloor = !is_safe_hub_floor(ctx);
+        if (hasRun && (manualProtected || criticallyHurt || unsafeFloor)) {
             std::fprintf(
                 stderr,
                 "[save] CleanExit записан в clean_exit.sav; основной run.sav "
-                "слота %d защищён (manual=%d hurt=%d samosbor=%d unsafe=%d)\n",
+                "слота %d защищён (manual=%d hurt=%d unsafe=%d)\n",
                 ctx.floorIo.saveSlot, manualProtected ? 1 : 0,
-                criticallyHurt ? 1 : 0, underSamosbor ? 1 : 0,
-                unsafeCorridor ? 1 : 0);
+                criticallyHurt ? 1 : 0, unsafeFloor ? 1 : 0);
             crash_log_breadcrumb("save", "clean_exit_guarded");
             return true;
         }
@@ -950,18 +922,9 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     game::record_floor(ctx.ledger, ctx.currentFloor);
     ctx.simTick = 0;
     ctx.simAccum = 0.0f;
-    ctx.samosbor = game::SamosborState{};
-    game::samosbor_sync_floor(
-        ctx.samosbor,
-        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor),
-        ctx.currentFloor, ctx.simTick);
     ctx.triggers.init();
-    ctx.triggers.set_floor(
-        static_cast<std::int16_t>(ctx.currentFloor),
-        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor),
-        ctx.simTick);
-    ctx.samosborCycles = 0;
-    ctx.samosborDamage = 0;
+    ctx.triggers.set_floor(static_cast<std::int16_t>(ctx.currentFloor),
+                           ctx.simTick);
     ctx.fastTravel = game::FastTravelState{};
     ctx.fastTravel.unlock(ctx.startFloor);
     game::craft_init(ctx.crafting);
@@ -971,7 +934,6 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     ctx.lastPlayerDeathCause = DeathScreenCause::Unknown;
     ctx.reincarnateWanted = false;
     ctx.runStartAutosaveWanted = false;
-    ctx.samosborAutosaveWanted = false;
     ctx.pauseMenuReturnWanted = false;
     ctx.activeLayer = kInvalidLayer;
     ctx.floorNetwork.clear();
@@ -1203,8 +1165,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     }
     ctx.crafting = ctx.runState.craft;
     ctx.kills = ctx.runState.kills;
-    ctx.samosborCycles = 0;
-    ctx.samosborDamage = 0;
     ctx.deaths = 0;
     ctx.playerDeaths = ctx.ledger.deathCount;
     ctx.lastPlayerDeathCause = DeathScreenCause::Unknown;
@@ -1215,13 +1175,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.scrapped = 0;
     ctx.recipesLearned = 0;
     ctx.needsHpLost = 0;
-    {
-        SlotMetaInfo loadedMeta{};
-        if (slot_read_meta(ctx.floorIo.saveSlot, loadedMeta) &&
-            loadedMeta.simTick == ctx.runState.passport.tick) {
-            ctx.samosborCycles = loadedMeta.samosborCycles;
-        }
-    }
     game::record_floor(ctx.ledger, ctx.currentFloor);
     crash_log_set_floor_seed(
         ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
@@ -1247,7 +1200,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
         game::effect_restore(ctx.reg, ctx.player, ctx.runState.effects,
                              ctx.simTick);
     }
-    ctx.samosbor = ctx.runState.samosbor;
     ctx.fastTravel = ctx.runState.fastTravel;
     // Журнал повторов — вторая правда сейва (В1): восстановить до рождения
     // строк этажа, чтобы прожитые once-строки не выстрелили заново
@@ -1268,12 +1220,8 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     }
     game::noise_clear(ctx.noiseField);
     stop_spatial_audio(ctx);
-    // Строки этажа рождаются и здесь: сейв вернул журнал повторов, дефолтные
-    // самосборные строки от floorSeed отмечают прожитые границы в журнале
-    ctx.triggers.set_floor(
-        static_cast<std::int16_t>(ctx.currentFloor),
-        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor),
-        ctx.simTick);
+    ctx.triggers.set_floor(static_cast<std::int16_t>(ctx.currentFloor),
+                           ctx.simTick);
     game::rooms_declare(
         ctx.floorRooms, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
         ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
@@ -1376,7 +1324,6 @@ void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
         lift.swapLayer = kInvalidLayer;
         ctx.floorIo.clear_pending_restore();
     }
-    ctx.samosborAutosaveWanted = false;
     ctx.runStartAutosaveWanted = false;
     clear_transient_ui_and_world(ctx, lift);
 
@@ -1501,14 +1448,8 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
         ctx.activeLayer = nl;
         ctx.fastTravel.unlock(dstFloor);
         game::record_floor(ctx.ledger, dstFloor);
-        game::samosbor_sync_floor(
-            ctx.samosbor,
-            ctx.streamer.floor_seed_of(ctx.registry, dstFloor),
-            dstFloor, ctx.simTick);
-        ctx.triggers.set_floor(
-            static_cast<std::int16_t>(dstFloor),
-            ctx.streamer.floor_seed_of(ctx.registry, dstFloor),
-            ctx.simTick);
+        ctx.triggers.set_floor(static_cast<std::int16_t>(dstFloor),
+                               ctx.simTick);
         game::noise_clear(ctx.noiseField);
         stop_spatial_audio(ctx);
 
@@ -1603,43 +1544,20 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
     if (ctx.saveWanted && lift.phase == LiftRide::Idle) {
         ctx.saveWanted = false;
         bool watchBlocked = false;
-        if (!ctx.autoStand && !ctx.shotPath && watch_mode_enabled()) {
-            const bool sheltered = player_is_sheltered_now(ctx);
-            const bool safeHub = is_safe_hub_floor(ctx);
-            const auto sbPhase =
-                static_cast<game::SamosborPhase>(ctx.samosbor.phase);
-            if (sbPhase == game::SamosborPhase::Active && !sheltered) {
-                watchBlocked = true;
-                const char* msg =
-                    "ВАХТА: запись под Самосбором запрещена — укройтесь за "
-                    "гермодверью или в лифте. Снять Вахту: Настройки → Игра";
-                if (ctx.saveLine && ctx.saveLineCap > 0)
-                    std::snprintf(ctx.saveLine, ctx.saveLineCap, "%s", msg);
-                if (ctx.deedNote && ctx.deedNoteCap > 0)
-                    std::snprintf(ctx.deedNote, ctx.deedNoteCap, "%s", msg);
-                ctx.saveLineAt = ctx.simTick;
-                ctx.deedNoteAt = ctx.simTick;
-                std::fprintf(
-                    stderr,
-                    "[save] ВАХТА: F5 отклонён (этаж %d, Самосбор Active, "
-                    "вне укрытия)\n",
-                    ctx.currentFloor);
-            } else if (!safeHub && !sheltered) {
-                watchBlocked = true;
-                const char* msg =
-                    "ВАХТА: запись только за гермодверью, в лифте или в "
-                    "опорном блоке (Хрущи, Рынок, Метро). Снять Вахту: Настройки → Игра";
-                if (ctx.saveLine && ctx.saveLineCap > 0)
-                    std::snprintf(ctx.saveLine, ctx.saveLineCap, "%s", msg);
-                if (ctx.deedNote && ctx.deedNoteCap > 0)
-                    std::snprintf(ctx.deedNote, ctx.deedNoteCap, "%s", msg);
-                ctx.saveLineAt = ctx.simTick;
-                ctx.deedNoteAt = ctx.simTick;
-                std::fprintf(
-                    stderr,
-                    "[save] ВАХТА: F5 отклонён (опасный этаж %d, вне укрытия)\n",
-                    ctx.currentFloor);
-            }
+        if (!ctx.autoStand && !ctx.shotPath && watch_mode_enabled() &&
+            !is_safe_hub_floor(ctx)) {
+            watchBlocked = true;
+            const char* msg =
+                "ВАХТА: запись только на безопасном этаже — в опорном блоке "
+                "(Хрущи, Рынок, Метро). Снять Вахту: Настройки → Игра";
+            if (ctx.saveLine && ctx.saveLineCap > 0)
+                std::snprintf(ctx.saveLine, ctx.saveLineCap, "%s", msg);
+            if (ctx.deedNote && ctx.deedNoteCap > 0)
+                std::snprintf(ctx.deedNote, ctx.deedNoteCap, "%s", msg);
+            ctx.saveLineAt = ctx.simTick;
+            ctx.deedNoteAt = ctx.simTick;
+            std::fprintf(stderr, "[save] ВАХТА: F5 отклонён (опасный этаж %d)\n",
+                         ctx.currentFloor);
         }
         if (!watchBlocked) {
             if (save_run_now(ctx, lift, AutosaveReason::Manual)) {
@@ -1705,12 +1623,6 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
         ctx.reg.all_of<Controller>(ctx.player)) {
         ctx.runStartAutosaveWanted = false;
         (void)save_run_now(ctx, lift, AutosaveReason::RunStart);
-    }
-    if (ctx.samosborAutosaveWanted && lift.phase == LiftRide::Idle &&
-        ctx.shell.playing() && ctx.reg.valid(ctx.player) &&
-        ctx.reg.all_of<Controller>(ctx.player)) {
-        ctx.samosborAutosaveWanted = false;
-        (void)save_run_now(ctx, lift, AutosaveReason::SamosborEnd);
     }
     if (ctx.pendingTeleport != game::ConsoleContext::kNoRequest) {
         const int dst = ctx.pendingTeleport;

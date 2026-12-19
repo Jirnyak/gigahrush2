@@ -62,7 +62,6 @@
 #include "game/rebake.h"
 #include "game/room.h"
 #include "game/rpg.h"
-#include "game/samosbor.h"
 #include "game/session.h"
 #include "game/trigger.h"
 #include "input/input.h"
@@ -269,20 +268,10 @@ void format_slot_meta(int slot, char* out, std::size_t cap) {
             deathTag = " [ПЕРЕСЕЛЕНИЕ]";
         else if (meta.deathMode == static_cast<std::uint8_t>(game::DeathMode::IronMan))
             deathTag = " [ОДНА ЖИЗНЬ]";
-        if (meta.samosborCycles > 0u) {
-            std::snprintf(out, cap, " · Эт.%d · %d/%d ЗДР · %d ₽%s · %s · СБ:%u%s",
-                          meta.floor, meta.hp, meta.maxHp,
-                          static_cast<int>(meta.accountRub),
-                          timePart, watchTag,
-                          static_cast<unsigned>(meta.samosborCycles),
-                          deathTag);
-        } else {
-            std::snprintf(out, cap, " · Эт.%d · %d/%d ЗДР · %d ₽%s · %s%s",
-                          meta.floor, meta.hp, meta.maxHp,
-                          static_cast<int>(meta.accountRub),
-                          timePart, watchTag,
-                          deathTag);
-        }
+        std::snprintf(out, cap, " · Эт.%d · %d/%d ЗДР · %d ₽%s · %s%s",
+                      meta.floor, meta.hp, meta.maxHp,
+                      static_cast<int>(meta.accountRub), timePart, watchTag,
+                      deathTag);
         utf8_trim_incomplete(out, std::strlen(out));
         return;
     }
@@ -294,7 +283,6 @@ void format_slot_meta(int slot, char* out, std::size_t cap) {
 const char* save_reason_label_ru(const char* tag) {
     if (std::strcmp(tag, "manual") == 0) return "F5";
     if (std::strcmp(tag, "run_start") == 0) return "начало вахты";
-    if (std::strcmp(tag, "samosbor_end") == 0) return "после Самосбора";
     if (std::strcmp(tag, "clean_exit") == 0) return "выход из игры";
     if (std::strcmp(tag, "lift_arrival") == 0) return "прибытие лифта";
     return tag;
@@ -384,21 +372,6 @@ BloknetLiveSnap make_bloknet_snap(const GameUiDispatchCtx& ctx) {
             ? startSeed
             : ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor);
     if (sn.runSeed == 0u) sn.runSeed = 0x51ed270bu;
-    const auto ph = static_cast<game::SamosborPhase>(ctx.samosbor.phase);
-    sn.samosborWarning = (ph == game::SamosborPhase::Warning);
-    sn.samosborActive = (ph == game::SamosborPhase::Active);
-    sn.samosborAftermath = (ph == game::SamosborPhase::Aftermath);
-    sn.samosborCount = ctx.samosbor.count;
-    const game::SamosborAlarm al = game::samosbor_alarm(ctx.samosbor);
-    if (al.on && al.text[0] != '\0') sn.samosborAlarmText = al.text;
-    char forecastLine[192] = {};
-    if (ctx.programWorld.forecast.valid &&
-        game::program_format_forecast_ru(ctx.programWorld.forecast, ctx.simTick,
-                                         forecastLine, sizeof forecastLine) > 0u) {
-        if (sn.samosborAlarmText.empty()) sn.samosborAlarmText = forecastLine;
-        if (sn.chronicleCount < BloknetLiveSnap::kMaxChronicleLines)
-            sn.chronicleLines[sn.chronicleCount++] = forecastLine;
-    }
     if (const game::NetworkField* nf = ctx.nav.network();
         nf != nullptr && nf->built()) {
         for (std::uint16_t i = 0; i < nf->outageCount; ++i) {
@@ -1266,17 +1239,9 @@ void draw_journal_modal(GameUiDispatchCtx& ctx) {
     char chronBufs[kMaxChron][192] = {};
     const char* chronPtrs[kMaxChron] = {};
     std::size_t chronN = 0;
-    if (ctx.programWorld.forecast.valid &&
-        game::program_format_forecast_ru(ctx.programWorld.forecast, ctx.simTick,
-                                         chronBufs[chronN],
-                                         sizeof chronBufs[chronN]) > 0u) {
-        chronPtrs[chronN] = chronBufs[chronN];
-        ++chronN;
-    }
     const std::uint32_t liveChron = ctx.chron.live();
-    const std::size_t remChron = kMaxChron - chronN;
     const std::uint32_t takeChron =
-        liveChron < remChron ? liveChron : static_cast<std::uint32_t>(remChron);
+        liveChron < kMaxChron ? liveChron : static_cast<std::uint32_t>(kMaxChron);
     for (std::uint32_t i = 0; i < takeChron; ++i) {
         if (const game::Fact* f = ctx.chron.nth(liveChron - 1u - i)) {
             if (game::fact_line(*f, ctx.pool, ctx.simTick, chronBufs[chronN],
@@ -1321,7 +1286,6 @@ void draw_journal_modal(GameUiDispatchCtx& ctx) {
     jctx.chronicleCount = chronN;
     jctx.floors = floorEntries.data();
     jctx.floorCount = floorEntryN;
-    jctx.samosborCount = ctx.samosbor.count;
 
     if (!journal_ui_draw(ctx.journalRows.data(), ctx.journalRows.size(), &jctx)) {
         ctx.shell.close_window();
@@ -2809,7 +2773,7 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                 ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::min(520.0f, maxWinW - 32.0f));
                 if (wm)
                     ImGui::TextDisabled(
-                        "Запись работает за гермодверью, в лифте и в опорных блоках (Хрущи, Рынок, Метро).");
+                        "Запись работает только на безопасном этаже — в опорных блоках (Хрущи, Рынок, Метро).");
                 else
                     ImGui::TextDisabled(
                         "Свободная запись: F5 срабатывает в любом месте этажа.");
@@ -2986,7 +2950,7 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                 ImGui::CalcTextSize(actBuf).x,
                 ImGui::CalcTextSize(invBuf).x,
                 ImGui::CalcTextSize(saveBuf).x,
-                ImGui::CalcTextSize("Самосбор").x,
+                ImGui::CalcTextSize("Хрущнет").x,
             });
             const float keyColW = std::clamp(maxKeyW + 18.0f, 120.0f, hintW * 0.38f);
             if (ImGui::BeginTable("##hint_rows", 2,
@@ -3007,8 +2971,6 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                 hint_row("Хрущнет",
                          "Блокнет и доски стояка — на терминалах; программы ЭВМ — в разговоре с жильцом");
                 hint_row(invBuf, "Рюкзак (клик — надеть) / книжка и навыки / нужда");
-                hint_row("Самосбор",
-                         "При сирене укройтесь в кабине лифта (закройте створку) или в гермоотсеке");
                 hint_row(saveBuf, "Быстрая запись / загрузка / пауза");
                 ImGui::EndTable();
             }
@@ -3235,10 +3197,6 @@ void draw_loading_frame(gpu::VulkanRenderer& renderer, gpu::ImGuiLayer& hud,
         ImGui::PushStyleColor(ImGuiCol_PlotHistogram, crt::kPhosphor);
         ImGui::ProgressBar(p, ImVec2(barW, 14.0f), "");
         ImGui::PopStyleColor();
-        ImGui::Spacing();
-        ImGui::TextColored(
-            crt::kPhosphorDim,
-            "Совет: услышав сирену Самосбора, закройтесь в кабине лифта или гермоотсеке.");
         ImGui::PopTextWrapPos();
         ImGui::End();
     }
@@ -3278,9 +3236,6 @@ void draw_game_ui_dispatch(GameUiDispatchCtx& ctx) {
             .registry = ctx.registry,
             .nav = ctx.nav,
             .floorRooms = ctx.floorRooms,
-            .samosbor = ctx.samosbor,
-            .samosborCycles = ctx.samosborCycles,
-            .samosborDamage = ctx.samosborDamage,
             .needs = ctx.needs,
             .needsHpLost = ctx.needsHpLost,
             .meleeHits = ctx.meleeHits,

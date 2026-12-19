@@ -38,13 +38,8 @@ struct BloknetLiveSnap {
 
     int floor = 0;
     std::uint64_t simTick = 0;
-    bool samosborWarning = false;
-    bool samosborActive = false;
-    bool samosborAftermath = false;
-    std::uint16_t samosborCount = 0;
     std::uint32_t powerOutages = 0;
     std::uint32_t waterBreaches = 0;
-    std::string samosborAlarmText;
     std::array<std::string, kMaxChronicleLines> chronicleLines{};
     std::size_t chronicleCount = 0;
     float psi01 = 1.0f;

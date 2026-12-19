@@ -5,11 +5,9 @@
 #include <cstdint>
 
 #include "core/math.h"
-#include "game/anomaly_table.h"
 #include "game/condition.h"
 #include "game/event_bus.h"
 #include "game/program_window.h"
-#include "game/samosbor.h"
 #include "game/sound_table.h"
 #include "game/trigger_row.h"
 #include "world/level_stack.h"
@@ -42,19 +40,12 @@ struct TriggerCtx {
     Chronicle* chron = nullptr;
     NoiseField* noise = nullptr;
     const CondView* view = nullptr; // cond_eval общий с Б26
-    SamosborState* samosbor = nullptr;
-    // якорь навеса этажа (сирена): клетка ближайшего хаба; where=Noise и
-    // дверь sound_now издают отсюда
-    const vec3* emitterPos = nullptr;
     LayerId layer = kInvalidLayer;
     std::int16_t floor = 0;
     std::uint64_t simTick = 0;
 };
 
-// Итог дрена: какие переходы самосбора случились (главному циклу — автосейв,
-// счёт циклов, печать) и сколько строк выстрелило.
 struct TriggerDrainReport {
-    SamosborTransition samosbor;
     std::uint32_t fired = 0;
 };
 
@@ -66,10 +57,7 @@ class TriggerSystem {
 public:
     void init();
 
-    // Загрузка этажа: общие строки ядра + дефолтные самосборные от floorSeed;
-    // границы, уже прошедшие к simTick, помечены прожитыми — история в синке.
-    void set_floor(std::int16_t floorZ, std::uint32_t floorSeed,
-                   std::uint64_t simTick);
+    void set_floor(std::int16_t floorZ, std::uint64_t simTick);
 
     // Строки модуля этажа: тот же словарь колонок, дверь — из словаря API.
     bool add_row(const TriggerRow& row);
@@ -98,7 +86,6 @@ public:
 
 private:
     bool repeat_opens(const TriggerRow& r, std::uint64_t now) const;
-    void extend_schedule(std::uint32_t floorSeed, std::uint64_t simTick);
     void dispatch_bus(const TriggerCtx& ctx, const Event& e,
                       TriggerDrainReport& rep);
     void dispatch_cold(const TriggerCtx& ctx, TriggerDrainReport& rep);
@@ -110,25 +97,12 @@ private:
     std::size_t rowsCount_ = 0;
     std::size_t journalCount_ = 0;
     std::int16_t floorZ_ = 0;
-    std::uint32_t floorSeed_ = 0;
-    std::uint64_t scheduledThrough_ = 0; // старт слота, до которого строки рождены
     std::uint64_t lastDrainTick_ = 0;
 };
 
 inline constexpr std::size_t kProgramRecordMax = 64u;
 inline constexpr std::uint64_t kProgramFailCooldownTicks = 625u;
 inline constexpr std::uint16_t kProgramNoNetworkNode = 0xFFFFu;
-
-struct SamosborForecast {
-    std::uint64_t capturedTick = 0;
-    std::uint64_t nextWaveTick = 0;
-    std::uint64_t activeStartTick = 0;
-    std::uint64_t activeEndTick = 0;
-    std::int16_t floor = 0;
-    SamosborVariant variant = SamosborVariant::Classic;
-    bool valid = false;
-};
-static_assert(std::is_trivially_copyable_v<SamosborForecast>);
 
 struct ProgramTerminalRecord {
     std::uint32_t carrierKey = 0u;
@@ -142,7 +116,6 @@ static_assert(std::is_trivially_copyable_v<ProgramTerminalRecord>);
 struct ProgramWorldState {
     std::array<ProgramTerminalRecord, kProgramRecordMax> records = {};
     std::size_t recordCount = 0u;
-    SamosborForecast forecast{};
     std::uint32_t winsApplied = 0u;
     std::uint32_t failsApplied = 0u;
     std::uint32_t idempotentSkips = 0u;
@@ -185,7 +158,6 @@ struct ProgramConsequenceReport {
     std::uint16_t networkNodeId = kProgramNoNetworkNode;
     std::uint32_t gasAtomsVented = 0u;
     bool doorOpened = false;
-    bool forecastRecorded = false;
     bool containerUnlocked = false;
     Entity unlockedContainer = entt::null;
     bool chronicleFiled = false;
@@ -250,10 +222,6 @@ inline bool program_terminal_on_cooldown(const ProgramWorldState& st, std::int16
 ProgramConsequenceReport program_apply_session_consequence(const ProgramWorldCtx& ctx,
                                                            Entity session,
                                                            std::uint8_t actorSeat = 0);
-
-std::size_t program_format_forecast_ru(const SamosborForecast& f,
-                                       std::uint64_t nowTick, char* out,
-                                       std::size_t cap);
 
 std::size_t program_format_report_ru(const ProgramConsequenceReport& rep,
                                      char* out, std::size_t cap);

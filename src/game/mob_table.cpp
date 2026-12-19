@@ -906,16 +906,6 @@ const std::array<const char*, kMobKindCount> kMobTokens = {{
     "gnome",
 }};
 
-// --- Depth curve: the samosbor schedule's one depth input ---------------
-// (The legacy spawn budgets that once shared this block went with the
-// per-breed spawner — Б14/З11: жителей выдаёт макропоп, не таблица.)
-
-float mob_depth01(int floorZ) {
-    int a = floorZ < 0 ? -floorZ : floorZ;
-    if (a >= kFloorZSpan) return 1.0f;
-    return static_cast<float>(a) / static_cast<float>(kFloorZSpan);
-}
-
 std::uint16_t mob_hp_at_level(std::uint16_t baseHp, std::uint8_t level) {
     const std::uint8_t lv = level < 1 ? 1 : (level > 12 ? 12 : level);
     const float hp = static_cast<float>(baseHp) *

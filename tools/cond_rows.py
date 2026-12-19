@@ -24,7 +24,9 @@ PERKS_CSV = os.path.join(REPO, "data", "perks.csv")
 VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
 FACTION_H = os.path.join(REPO, "src", "game", "faction.h")
 ROOM_H = os.path.join(REPO, "src", "game", "room.h")
-SAMOSBOR_H = os.path.join(REPO, "src", "game", "samosbor.h")
+ANOMALIES_CSV = os.path.join(REPO, "data", "anomalies.csv")
+ANOMALY_MODES = ("called", "permanent")
+ANOMALY_MODE_BASE = 32
 MATERIALS_CSV = os.path.join(REPO, "data", "materials.csv")
 
 EXPECTED_COLS = ["id", "atoms", "note"]
@@ -83,13 +85,18 @@ def load():
                 enumerate(enum_members(open(FACTION_H, encoding="utf-8").read(), "Faction"))}
     room_tags = {m.group(1).lower(): int(m.group(2)) for m in re.finditer(
         r"kRoomTag(\w+)\s*=\s*1u\s*<<\s*(\d+)", open(ROOM_H, encoding="utf-8").read())}
-    phases = {p.lower(): i for i, p in enumerate(
-        enum_members(open(SAMOSBOR_H, encoding="utf-8").read(), "SamosborPhase"))}
+    with open(ANOMALIES_CSV, encoding="utf-8", newline="") as fh:
+        phases = {(r["id"] or "").strip(): i for i, r in enumerate(csv.DictReader(fh))}
+    if len(phases) > ANOMALY_MODE_BASE or set(phases) & set(ANOMALY_MODES):
+        raise CondError("anomalies.csv: more than %d rows or a row named as a mode"
+                        % ANOMALY_MODE_BASE)
+    for k, mode in enumerate(ANOMALY_MODES):
+        phases[mode] = ANOMALY_MODE_BASE + k
     with open(MATERIALS_CSV, encoding="utf-8", newline="") as fh:
         materials = {(r["name"] or "").strip(): int((r["id"] or "").strip())
                      for r in csv.DictReader(fh)}
     if not room_tags or not phases or not factions:
-        raise CondError("room tags, samosbor phases or factions not found in the headers")
+        raise CondError("room tags, anomalies or factions not found in the sources")
 
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
@@ -220,7 +227,8 @@ NAMED = {
     "faction": lambda it, pk, vb, rm, fa, rt, ph, mt: (fa, 1, 1, "a Faction of faction.h"),
     "room": lambda it, pk, vb, rm, fa, rt, ph, mt: (rt, 1, 1, "a kRoomTag of room.h"),
     "offers": lambda it, pk, vb, rm, fa, rt, ph, mt: (vb, 1, 1, "an id in data/verbs.csv"),
-    "samosbor": lambda it, pk, vb, rm, fa, rt, ph, mt: (ph, 1, 1, "a SamosborPhase"),
+    "anomaly": lambda it, pk, vb, rm, fa, rt, ph, mt: (
+        ph, 1, 1, "an id in data/anomalies.csv or a mode (called, permanent)"),
     "medium": lambda it, pk, vb, rm, fa, rt, ph, mt: (
         mt, 1, 3, "a name in data/materials.csv"),
     "light": lambda it, pk, vb, rm, fa, rt, ph, mt: (None, 1, 2**31 - 2, ""),

@@ -105,12 +105,7 @@ inline const char* mob_token(MobKind k) {
     return i < kMobKindCount ? kMobTokens[i] : "?";
 }
 
-inline constexpr int kFloorZSpan = 50;      // |z| at which the curve saturates
 inline constexpr int kMobBudgetCap = 4096;  // shared live-actor pool
-
-// clamp(|z| / 50, 0, 1) — the samosbor schedule's one depth input (safe_depth01,
-// базис Б2). The spawn budgets that once read it went with the legacy spawner.
-float mob_depth01(int floorZ);
 
 std::uint16_t mob_hp_at_level(std::uint16_t baseHp, std::uint8_t level);
 

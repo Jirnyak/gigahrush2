@@ -295,7 +295,7 @@ void tab_accessibility(SettingsCtx&, SettingsRequest& req) {
         req.uiChanged = true;
     }
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
-    ImGui::TextDisabled("Убирает строб Самосбора, мерцание ламп, резкие ПСИ-вспышки и приглушает вспышку урона.");
+    ImGui::TextDisabled("Убирает мерцание ламп, резкие ПСИ-вспышки и приглушает вспышку урона.");
     ImGui::PopTextWrapPos();
 
     if (ImGui::Checkbox("Авто-пауза при сворачивании (Alt-Tab)", &g_runtimeCfg.pauseOnFocusLost)) {
@@ -641,14 +641,14 @@ void tab_game(SettingsCtx&, SettingsRequest& req) {
     const float hintWrap = std::min(560.0f, availW);
 
     ImGui::TextColored(crt::kPhosphor, "ВАХТА И ЗАПИСЬ");
-    if (ImGui::Checkbox("Режим Вахты (запись только в укрытиях)",
+    if (ImGui::Checkbox("Режим Вахты (запись только на безопасных этажах)",
                         &g_runtimeCfg.watchMode)) {
         req.uiChanged = true;
     }
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
     ImGui::TextDisabled(
         g_runtimeCfg.watchMode
-            ? "По уставу: F5 сохраняет только за гермодверью, в лифте или в опорном блоке. Во время Самосбора сохранить нельзя."
+            ? "По уставу: F5 сохраняет только на безопасном этаже — в опорном блоке (Хрущи, Рынок, Метро)."
             : "Свободная запись: F5 сработает в любом месте, даже посреди боя.");
     ImGui::PopTextWrapPos();
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);

@@ -462,7 +462,6 @@ bool slot_write_meta(int slot, const SlotMetaInfo& meta) {
         "hp=%d\n"
         "max_hp=%d\n"
         "account_rub=%d\n"
-        "samosbor_cycles=%u\n"
         "sim_tick=%llu\n"
         "timestamp=%lld\n"
         "reason=%s\n"
@@ -472,7 +471,6 @@ bool slot_write_meta(int slot, const SlotMetaInfo& meta) {
         "death_count=%u\n",
         slot, meta.floor, meta.hp, meta.maxHp,
         static_cast<int>(meta.accountRub),
-        static_cast<unsigned>(meta.samosborCycles),
         static_cast<unsigned long long>(meta.simTick),
         static_cast<long long>(meta.timestampSec),
         cleanReason, meta.watchMode ? 1 : 0,
@@ -528,9 +526,6 @@ bool slot_read_meta(int slot, SlotMetaInfo& out) {
             } else if (key == "account_rub") {
                 std::int32_t rub = 0;
                 if (parse_i32_strict(val, rub)) out.accountRub = rub;
-            } else if (key == "samosbor_cycles") {
-                std::uint32_t cyc = 0;
-                if (parse_u32_strict(val, cyc)) out.samosborCycles = cyc;
             } else if (key == "sim_tick") {
                 std::uint64_t tk = 0;
                 if (parse_u64_strict(val, tk)) out.simTick = tk;

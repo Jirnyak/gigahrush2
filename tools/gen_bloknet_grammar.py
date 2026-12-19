@@ -81,9 +81,6 @@ EVENT_PREFIX_IDS = [
     "ev_mbirth",
     "ev_mmar",
     "ev_myear",
-    "ev_samw",
-    "ev_sama",
-    "ev_samf",
     "ev_pwr",
     "ev_wtr",
 ]

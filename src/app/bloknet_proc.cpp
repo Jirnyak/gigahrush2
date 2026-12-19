@@ -232,9 +232,7 @@ void expand_text(std::string_view tmpl, const ExpandCtx& ctx,
     }
 }
 
-BloknetProcBoard board_for_topic(BloknetTopic topic, bool isMadness,
-                                 bool samosborHot) noexcept {
-    if (isMadness && samosborHot) return BloknetProcBoard::Samosbor;
+BloknetProcBoard board_for_topic(BloknetTopic topic) noexcept {
     switch (topic) {
         case BloknetTopic::Samosbor: return BloknetProcBoard::Samosbor;
         case BloknetTopic::Combat:   return BloknetProcBoard::Liquidator;
@@ -250,10 +248,6 @@ BloknetProcBoard board_for_topic(BloknetTopic topic, bool isMadness,
 
 BloknetTopic topic_for_event(BloknetProcEventKind kind) noexcept {
     switch (kind) {
-        case BloknetProcEventKind::SamosborWarning:
-        case BloknetProcEventKind::SamosborActive:
-        case BloknetProcEventKind::SamosborAftermath:
-            return BloknetTopic::Samosbor;
         case BloknetProcEventKind::ChronicleKill:
         case BloknetProcEventKind::ChronicleStrike:
             return BloknetTopic::Combat;
@@ -315,15 +309,7 @@ BloknetArchetype op_archetype_for_topic(BloknetTopic topic, bool isMadness,
     return BloknetArchetype::Resident;
 }
 
-BloknetTopic pick_shift_topic(int floorNo, const BloknetProcInput& in,
-                              std::uint32_t rng) noexcept {
-    if (in.samosborActive || in.samosborWarning) {
-        const std::uint32_t r = rng % 100u;
-        if (r < 45u) return BloknetTopic::Samosbor;
-        if (r < 65u) return BloknetTopic::Anomaly;
-        if (r < 82u) return BloknetTopic::Hazard;
-        return BloknetTopic::Combat;
-    }
+BloknetTopic pick_shift_topic(int floorNo, std::uint32_t rng) noexcept {
     if (floorNo == 14 || floorNo == 19) {
         const std::uint32_t r = rng % 100u;
         if (r < 50u) return BloknetTopic::Trade;
@@ -462,20 +448,15 @@ void emit_procedural_thread(const BloknetProcInput& in,
                             std::string_view eventSummary,
                             std::uint32_t eventCount,
                             std::uint32_t threadSeed,
-                            bool forcePin,
                             std::array<std::uint32_t, kMaxThreadsPerSnap>& usedBases,
                             std::size_t& usedCount,
                             std::vector<BloknetProcPost>& out) {
     const int floorNo = normalize_floor(rawFloor);
-    const std::uint32_t madPct = bloknet_proc_madness_pct(
-        floorNo, in.psi01, in.samosborWarning, in.samosborActive,
-        in.samosborAftermath);
+    const std::uint32_t madPct = bloknet_proc_madness_pct(floorNo, in.psi01);
     const bool opMadness = (hash2(threadSeed, 0x101u) % 100u) < madPct;
     const BloknetArchetype opArch =
         op_archetype_for_topic(topic, opMadness, hash2(threadSeed, 0x102u));
-    const BloknetProcBoard defaultBoard =
-        board_for_topic(topic, opMadness,
-                        in.samosborActive || in.samosborWarning);
+    const BloknetProcBoard defaultBoard = board_for_topic(topic);
 
     char dateBuf[32] = {};
     (void)calendar_date_text(eventTick, dateBuf, sizeof dateBuf);
@@ -512,7 +493,6 @@ void emit_procedural_thread(const BloknetProcInput& in,
     op.board = defaultBoard;
     op.topic = topic;
     op.archetype = opArch;
-    op.pinned = forcePin;
     op.isMadness = opMadness;
     op.floorTag = std::string(ctx.floorTag);
 
@@ -667,7 +647,6 @@ void emit_procedural_thread(const BloknetProcInput& in,
         rep.board = board;
         rep.topic = topic;
         rep.archetype = repArch;
-        rep.pinned = false;
         rep.isMadness = repMad;
 
         const bool sameFloorReply = (hash2(rSeed, 0x305u) % 100u) < 70u;
@@ -786,25 +765,15 @@ std::string_view bloknet_proc_truncate_utf8(std::string_view sv,
 
 std::uint64_t bloknet_proc_dirty_key_raw(std::uint32_t runSeed, int currentFloor,
                                          std::uint64_t simTick,
-                                         bool samosborWarning,
-                                         bool samosborActive,
-                                         bool samosborAftermath,
-                                         std::uint16_t samosborCount,
                                          std::uint32_t powerOutages,
                                          std::uint32_t waterBreaches,
                                          float psi01,
                                          const BloknetProcEvent* events,
                                          std::size_t eventCount) noexcept {
-    std::uint8_t phase = 0u;
-    if (samosborActive) phase = 2u;
-    else if (samosborWarning) phase = 1u;
-    else if (samosborAftermath) phase = 3u;
     std::uint64_t h = 1469598103934665603ull;
     h = fnv_mix_u64(h, runSeed);
     h = fnv_mix_u64(h, static_cast<std::uint64_t>(currentFloor));
     h = fnv_mix_u64(h, calendar_shift(simTick));
-    h = fnv_mix_u64(h, phase);
-    h = fnv_mix_u64(h, samosborCount);
     h = fnv_mix_u64(h, powerOutages);
     h = fnv_mix_u64(h, waterBreaches);
     h = fnv_mix_u64(h, psi_stage_of(psi01));
@@ -824,24 +793,16 @@ std::uint64_t bloknet_proc_dirty_key_raw(std::uint32_t runSeed, int currentFloor
 
 std::uint64_t bloknet_proc_dirty_key(const BloknetProcInput& in) noexcept {
     return bloknet_proc_dirty_key_raw(
-        in.runSeed, in.currentFloor, in.simTick, in.samosborWarning,
-        in.samosborActive, in.samosborAftermath, in.samosborCount,
-        in.powerOutages, in.waterBreaches, in.psi01, in.events.data(),
-        in.eventCount);
+        in.runSeed, in.currentFloor, in.simTick, in.powerOutages,
+        in.waterBreaches, in.psi01, in.events.data(), in.eventCount);
 }
 
-std::uint32_t bloknet_proc_madness_pct(int floorNo, float psi01,
-                                       bool samosborWarning,
-                                       bool samosborActive,
-                                       bool samosborAftermath) noexcept {
+std::uint32_t bloknet_proc_madness_pct(int floorNo, float psi01) noexcept {
     std::uint32_t pct = 7u;
     if (is_deep_or_anomalous_floor(normalize_floor(floorNo))) pct += 6u;
     const std::uint8_t psiStage = psi_stage_of(psi01);
     if (psiStage == 1u) pct += 18u;
     else if (psiStage >= 2u) pct += 35u;
-    if (samosborActive) pct += 28u;
-    else if (samosborWarning) pct += 15u;
-    else if (samosborAftermath) pct += 10u;
     return std::clamp(pct, 5u, 55u);
 }
 
@@ -855,20 +816,7 @@ void bloknet_proc_generate(const BloknetProcInput& in,
     const std::uint64_t shift = calendar_shift(in.simTick);
     const std::uint32_t shiftLo = static_cast<std::uint32_t>(shift);
 
-    if (in.samosborActive || in.samosborWarning || in.samosborAftermath) {
-        const BloknetProcEventKind sk =
-            in.samosborActive ? BloknetProcEventKind::SamosborActive
-                              : (in.samosborWarning
-                                     ? BloknetProcEventKind::SamosborWarning
-                                     : BloknetProcEventKind::SamosborAftermath);
-        const std::uint32_t tSeed = hash3(
-            in.runSeed, shiftLo ^ (static_cast<std::uint32_t>(in.samosborCount) << 16u),
-            static_cast<std::uint32_t>(sk) + 0x9001u);
-        emit_procedural_thread(in, in.currentFloor, in.simTick,
-                               BloknetTopic::Samosbor, sk, {},
-                               static_cast<std::uint32_t>(in.samosborCount),
-                               tSeed, true, usedBases, usedCount, out);
-    } else if (in.powerOutages > 0u || in.waterBreaches > 0u) {
+    if (in.powerOutages > 0u || in.waterBreaches > 0u) {
         const bool isPower = in.powerOutages >= in.waterBreaches;
         const BloknetProcEventKind hk = isPower
                                             ? BloknetProcEventKind::PowerOutage
@@ -879,7 +827,7 @@ void bloknet_proc_generate(const BloknetProcInput& in,
             static_cast<std::uint32_t>(hk) + 0x9020u);
         emit_procedural_thread(in, in.currentFloor, in.simTick,
                                BloknetTopic::Hazard, hk, {}, cnt,
-                               tSeed, false, usedBases, usedCount, out);
+                               tSeed, usedBases, usedCount, out);
     }
 
     const std::size_t nEv = std::min(in.eventCount, BloknetProcInput::kMaxEvents);
@@ -894,7 +842,7 @@ void bloknet_proc_generate(const BloknetProcInput& in,
             static_cast<std::uint32_t>(ev.floor + 64) ^ shiftLo);
         const std::uint64_t evTick = ev.tick != 0ull ? ev.tick : in.simTick;
         emit_procedural_thread(in, ev.floor, evTick, evTopic, ev.kind,
-                               ev.factSummary, ev.param, tSeed, false,
+                               ev.factSummary, ev.param, tSeed,
                                usedBases, usedCount, out);
         ++emittedEvents;
     }
@@ -902,21 +850,21 @@ void bloknet_proc_generate(const BloknetProcInput& in,
     const std::uint32_t curShiftSeed0 =
         hash3(in.runSeed, shiftLo, static_cast<std::uint32_t>(in.currentFloor + 100));
     const BloknetTopic curTopic0 =
-        pick_shift_topic(normalize_floor(in.currentFloor), in,
+        pick_shift_topic(normalize_floor(in.currentFloor),
                          hash2(curShiftSeed0, 0x501u));
     emit_procedural_thread(in, in.currentFloor, in.simTick, curTopic0,
                            BloknetProcEventKind::None, {}, 0u, curShiftSeed0,
-                           false, usedBases, usedCount, out);
+                           usedBases, usedCount, out);
 
     const std::uint32_t curShiftSeed1 =
         hash3(in.runSeed, shiftLo ^ 0x4b1d23u, 0x7711u);
     const int remoteFloor1 =
         pick_sector_floor(hash2(curShiftSeed1, 0x502u), normalize_floor(in.currentFloor));
     const BloknetTopic remoteTopic1 =
-        pick_shift_topic(remoteFloor1, in, hash2(curShiftSeed1, 0x503u));
+        pick_shift_topic(remoteFloor1, hash2(curShiftSeed1, 0x503u));
     emit_procedural_thread(in, remoteFloor1, in.simTick, remoteTopic1,
                            BloknetProcEventKind::None, {}, 0u, curShiftSeed1,
-                           false, usedBases, usedCount, out);
+                           usedBases, usedCount, out);
 
     const std::uint64_t prevShift = shift > 0ull ? (shift - 1ull) : 0ull;
     const std::uint64_t prevTick =
@@ -926,10 +874,10 @@ void bloknet_proc_generate(const BloknetProcInput& in,
     const int remoteFloor2 =
         pick_sector_floor(hash2(prevShiftSeed, 0x504u), remoteFloor1);
     const BloknetTopic remoteTopic2 =
-        pick_shift_topic(remoteFloor2, in, hash2(prevShiftSeed, 0x505u));
+        pick_shift_topic(remoteFloor2, hash2(prevShiftSeed, 0x505u));
     emit_procedural_thread(in, remoteFloor2, prevTick, remoteTopic2,
                            BloknetProcEventKind::None, {}, 0u, prevShiftSeed,
-                           false, usedBases, usedCount, out);
+                           usedBases, usedCount, out);
 }
 
 }

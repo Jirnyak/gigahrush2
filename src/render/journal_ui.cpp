@@ -166,11 +166,6 @@ void draw_chronicle_tab(const JournalContext* ctx) {
         ImGui::TextColored(crt::kPhosphorDim, "В этой смене записей пока нет.");
         return;
     }
-    if (ctx->samosborCount > 0u) {
-        ImGui::TextColored(crt::kAmber, "Пережито волн Самосбора в этой смене: %u",
-                           static_cast<std::uint32_t>(ctx->samosborCount));
-        ImGui::Separator();
-    }
     if (!ctx->chronicleLines || ctx->chronicleCount == 0u) {
         ImGui::TextColored(crt::kPhosphorDim, "Записей за смену пока нет.");
         ImGui::Spacing();
@@ -321,7 +316,7 @@ void draw_reference(const JournalContext* ctx) {
     ImGui::TextWrapped("• Поручения: поговорите с жильцом или ликвидатором [F] → «ЗАДАНИЕ». Готовые дела подсвечены янтарём.");
     ImGui::TextWrapped("• Тайники в стенах: вскрывайте свежую штукатурку со щелью света ломом; ржавую жесть рядом с бочкой протравит кислота.");
     ImGui::TextWrapped("• Лифты и ориентиры: цвет маяков и труб под потолком ведёт к одной из четырёх шахт. Пустое табло кабины и запах озона выдают Псевдолифт — не заходите внутрь.");
-    ImGui::TextWrapped("• Самосбор: при сирене бегите в кабину лифта (закройте створку) или за гермодверь. В газе и спорах спасают исправный ИП-4 и химзащита.");
+    ImGui::TextWrapped("• Газ: в отравленном воздухе спасают исправный ИП-4 и химзащита.");
     ImGui::TextWrapped("• Обмен и верстаки: читайте наводки на терминале ЭВМ-86, собирайте схемы и улики (весят 20 г, дорого берут на Рынке на 14-м этаже) и чините снаряжение на верстаках.");
 }
 

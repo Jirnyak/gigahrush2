@@ -13,7 +13,6 @@
 #include "game/needs_step.h"
 #include "game/population.h"
 #include "game/room.h"
-#include "game/samosbor.h"
 #include "game/save.h"
 #include "game/wander.h"
 #include "game/zone_nav.h"
@@ -97,8 +96,6 @@ static void run_soak_3000_ticks_with_save_cycle() {
     CHECK(player != entt::null);
     CHECK(wander_init(reg, layer) > 0u);
 
-    SamosborState sam;
-    samosbor_sync_floor(sam, kSeed, kFloorNumber, 0ull);
     EventBus bus;
     CarveScratch scratch;
     CarveResult carveRes;
@@ -114,8 +111,6 @@ static void run_soak_3000_ticks_with_save_cycle() {
                           Registry& curReg, NpcPool& curPool) {
         World& curW = curStack.layer(curLayer);
         for (std::uint64_t tick = fromTick; tick < toTick; ++tick) {
-            (void)samosbor_step_floor(sam, kSeed, kFloorNumber, tick, tick + 1ull);
-
             const WanderTick wt =
                 wander_step(curReg, curW.grid(), curPool, zn, curLayer, tick,
                             &curW.gravity());
@@ -180,7 +175,6 @@ static void run_soak_3000_ticks_with_save_cycle() {
     CHECK(!floorBytes.empty());
 
     SaveState saved;
-    saved.samosbor = sam;
     pool.save_rows(saved.poolBlob);
     std::vector<std::uint8_t> runBytes;
     save_write(saved, runBytes);
@@ -210,7 +204,6 @@ static void run_soak_3000_ticks_with_save_cycle() {
     pool2.init();
     pool2.set_recycling(true);
     CHECK(pool2.load_rows(loaded.poolBlob.data(), loaded.poolBlob.size()));
-    sam = loaded.samosbor;
 
     Registry reg2;
     for (NpcId id : pool2.floor_bucket(kFloorNumber)) {

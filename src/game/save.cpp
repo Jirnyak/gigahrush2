@@ -9,7 +9,6 @@
 #include "core/tick.h"
 #include "ecs/components.h"
 #include "game/action_table.h"
-#include "game/anomaly_table.h"
 #include "game/appearance.h"
 #include "game/body_pose.h"
 #include "game/container.h"
@@ -271,20 +270,6 @@ template <class Ar, class S>
 void visit_effects(Ar& ar, S& s) {
     for (std::size_t i = 0; i < kTimedEffectCount; ++i) ar.u64(s.until[i]);
 }
-
-template <class Ar, class S>
-void visit_samosbor(Ar& ar, S& s) {
-    ar.u64(s.lastBeatTick);
-    ar.u32(s.beatTotalMs);
-    ar.u32(s.phaseMs);
-    ar.u32(s.phaseTotalMs);
-    ar.u32(s.activeMs);
-    ar.u16(s.count);
-    ar.u8(s.phase);
-    ar.u8(s.variant);
-    ar.b8(s.sealed);
-}
-
 
 template <class Ar, class F>
 void visit_fact(Ar& ar, F& f) {
@@ -659,8 +644,6 @@ std::uint32_t row_table_fingerprint() {
     for (std::size_t i = 0; i < kActionCount; ++i) h = fnv1a_cstr(h, kActionIds[i]);
     for (std::size_t i = 0; i < kVerbCount; ++i) h = fnv1a_cstr(h, kVerbIds[i]);
     for (std::size_t i = 0; i < kPersonSlots; ++i) h = fnv1a_cstr(h, slot_name(slot_of_row(i)));
-    for (std::size_t i = 0; i < kSamosborVariantCount; ++i)
-        h = fnv1a_cstr(h, kSamosborVariantNames[i]);
     return h;
 }
 
@@ -704,18 +687,16 @@ static_assert(kInventoryWire == 64 * 8);
 static_assert(kRangedWire == 16);
 static_assert(kCombatSaveWire == 75); // + kActingWire 54 (три окна по 18 Б)
 static_assert(kActingWire == 54);
-static_assert(kSamosborWire == 29);
 static_assert(kFastTravelWire == 32);
 // The wire size and the runtime footprint of the unlock set must not drift apart:
 // widening kFloorSlots changes the struct and would silently change the format.
 static_assert(FastTravelState::wire_bytes() == kFastTravelWire);
 static_assert(kSaveFixedWire ==
               kPassportWire + kLedgerWire + kPlayerWire + kCraftingWire +
-                  kCombatSaveWire + kEffectWire + kSamosborWire +
-                  kFastTravelWire);
+                  kCombatSaveWire + kEffectWire + kFastTravelWire);
 static_assert(kFactionWire == 36);
 static_assert(kSaveHeaderWire + kSaveFixedWire + kFactionWire ==
-              836 + kCraftingWire + kEffectWire); // 76 + 724 + 36
+              807 + kCraftingWire + kEffectWire); // 76 + 695 + 36
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 
@@ -741,7 +722,6 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     bw.u32(st.kills);
     visit_acting(bw, st.acting);
     visit_effects(bw, st.effects);
-    visit_samosbor(bw, st.samosbor);
     for (std::size_t i = 0; i < kFastTravelWire; ++i) bw.u8(st.fastTravel.raw()[i]);
     body.insert(body.end(), st.poolBlob.begin(), st.poolBlob.end());
     body.insert(body.end(), st.macroBlob.begin(), st.macroBlob.end());
@@ -940,7 +920,6 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     r.u32(tmp.kills);
     visit_acting(r, tmp.acting);
     visit_effects(r, tmp.effects);
-    visit_samosbor(r, tmp.samosbor);
     for (std::size_t i = 0; i < kFastTravelWire; ++i) r.u8(tmp.fastTravel.raw()[i]);
     {
         const std::uint8_t* pool = bytes + kSaveHeaderWire + r.at();

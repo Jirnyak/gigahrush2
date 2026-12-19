@@ -6,71 +6,38 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <type_traits>
 
 namespace giga::game {
 
-enum class SamosborVariant : std::uint8_t {
-    Classic = 0,
-    Wet = 1,
-    Electric = 2,
-    Meat = 3,
-    Maronary = 4,
-    Istotit = 5,
-    Veretar = 6,
-    Count
+enum class AnomalyMode : std::uint8_t { Called, Permanent, Count };
+inline constexpr std::size_t kAnomalyModeCount = 2;
+
+inline constexpr std::size_t kAnomalyCount = 7;
+static_assert(kAnomalyCount <= 32, "маска идущих аномалий этажа — u32");
+// номер режима в аргументе условия идёт сразу за номерами строк
+inline constexpr std::uint32_t kAnomalyModeBase = 32;
+
+struct AnomalyDef {
+    const char* id;
+    const char* nameRu;
+    const char* effectRu;
+    AnomalyMode mode;
+    std::uint8_t lotWeight;
 };
-inline constexpr std::size_t kSamosborVariantCount = 7u;
-inline constexpr std::uint32_t kSamosborWeightTotal = 121u;
 
-struct SamosborVariantDef {
-    std::uint8_t variant;
-    std::uint8_t weight;
-    std::uint8_t durationMultX100;
-    std::uint8_t spawnMultX100;
-    std::int8_t  sealDeltaSec;
-};
-static_assert(sizeof(SamosborVariantDef) == 5 && alignof(SamosborVariantDef) == 1);
-static_assert(std::is_trivially_copyable_v<SamosborVariantDef>);
-
-inline constexpr std::array<SamosborVariantDef, kSamosborVariantCount> kSamosborVariants = {{
-    {0, 60, 100, 100, 0},  // основная волна: густой фиолетовый туман заливает коридоры с первой секунды при штатном запасе времени до закрытия герм
-    {1, 20, 108, 105, 2},  // сырой паводок: волна держится дольше обычной
-    {2, 16, 95, 100, 4},  // сухой разряд: в воздухе пахнет сваркой
-    {3, 14, 115, 118, 0},  // мясной прилив: бетон теплеет под ладонью
-    {4, 4, 82, 78, -2},  // редкий сдвиг памяти: собственная сумка и инструмент выглядят незнакомыми
-    {5, 3, 92, 52, 3},  // редкая нехватка укрытий: тварей выходит почти вдвое меньше
-    {6, 4, 96, 78, -1},  // редкое исчезновение: там
+inline constexpr std::array<AnomalyDef, kAnomalyCount> kAnomalies = {{
+    {"classic", "Типовой (ГОСТ-С)", "фиолетовый туман жжёт лёгкие, твари лезут из всех щелей", AnomalyMode::Called, 60},
+    {"wet", "Тяжёлый влажный", "пол мокрый от конденсата, каждый шаг разносится далеко", AnomalyMode::Called, 20},
+    {"electric", "Озоновый пробой", "лампы лопаются с треском, воздух режет озоном, гермы падают раньше", AnomalyMode::Called, 16},
+    {"meat", "Красный биологический", "стены теплеют и потеют бурой сыростью, тварей заметно больше", AnomalyMode::Called, 14},
+    {"maronary", "Маронарий", "знакомые вещи в руках кажутся чужими, волна проходит короче", AnomalyMode::Called, 4},
+    {"istotit", "Истотит", "гермы срываются раньше, за дверью теснее, чем людей в коридоре", AnomalyMode::Called, 3},
+    {"veretar", "Веретар", "вещи и люди исчезают без следа, оставляя тёплый белый песок", AnomalyMode::Called, 4},
 }};
 
-inline constexpr std::array<const char*, kSamosborVariantCount> kSamosborVariantNames = {{
-    "classic",
-    "wet",
-    "electric",
-    "meat",
-    "maronary",
-    "istotit",
-    "veretar",
-}};
-
-inline constexpr std::array<const char*, kSamosborVariantCount> kSamosborVariantNamesRu = {{
-    "Типовой (ГОСТ-С)",
-    "Тяжёлый влажный",
-    "Озоновый пробой",
-    "Красный биологический",
-    "Маронарий",
-    "Истотит",
-    "Веретар",
-}};
-
-inline constexpr std::array<const char*, kSamosborVariantCount> kSamosborVariantEffectRu = {{
-    "фиолетовый туман жжёт лёгкие, твари лезут из всех щелей",
-    "пол мокрый от конденсата, каждый шаг разносится далеко",
-    "лампы лопаются с треском, воздух режет озоном, гермы падают раньше",
-    "стены теплеют и потеют бурой сыростью, тварей заметно больше",
-    "знакомые вещи в руках кажутся чужими, волна проходит короче",
-    "гермы срываются раньше, за дверью теснее, чем людей в коридоре",
-    "вещи и люди исчезают без следа, оставляя тёплый белый песок",
+inline constexpr std::array<std::uint32_t, kAnomalyModeCount> kAnomalyModeMask = {{
+    0x0000007Fu,
+    0x00000000u,
 }};
 
 } // namespace giga::game

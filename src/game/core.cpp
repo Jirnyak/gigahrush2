@@ -66,56 +66,17 @@ void step_supply(Core& c) {
     rooms_supply_step(c.floor.rooms, c.floor.bus);
 }
 
-// сирена звучит из кабины хаба, ближайшего к телу с вводом
-vec3 siren_pos(Core& c) {
-    vec3 pos{0.0f, 0.0f, 0.0f};
-    if (!c.floor.reg.valid(c.floor.player)) return pos;
-    const Transform* pt = c.floor.reg.try_get<const Transform>(c.floor.player);
-    if (pt == nullptr) return pos;
-    pos = pt->pos;
-    const GravityFrame gf = steer_frame_of(&world_of(c).gravity());
-    const auto axis = [&](int a) {
-        return cell_of_metres(a == 0 ? pt->pos.x : (a == 1 ? pt->pos.y : pt->pos.z));
-    };
-    const int pa = axis(gf.tanA);
-    const int pb = axis(gf.tanB);
-    const int ph = axis(gf.axis);
-    int nh = -1;
-    int bestD2 = 1 << 30;
-    for (int hi = 0; hi < kFastHubsPerFloor; ++hi) {
-        std::uint8_t hx = 0u, hy = 0u;
-        fast_hub_cell(hi, hx, hy);
-        const int da = wrap_delta(pa, static_cast<int>(hx), kMacroDim);
-        const int db = wrap_delta(pb, static_cast<int>(hy), kMacroDim);
-        const int d2 = da * da + db * db;
-        if (d2 < bestD2) {
-            bestD2 = d2;
-            nh = hi;
-        }
-    }
-    if (nh < 0) return pos;
-    const CabinCell hc =
-        lift_cabin_cell(gf, nh, static_cast<std::uint8_t>(wrap_macro(ph)));
-    return vec3{(static_cast<float>(hc.cx) + 0.5f) * kCellSize,
-                (static_cast<float>(hc.cy) + 0.5f) * kCellSize,
-                (static_cast<float>(hc.cz) + 0.5f) * kCellSize};
-}
-
 void step_triggers(Core& c) {
-    const vec3 siren = siren_pos(c);
     TriggerCtx tctx;
     tctx.bus = &c.floor.bus;
     tctx.chron = &c.tower.chron;
     tctx.noise = &c.floor.noise;
     tctx.view = &c.condView;
-    tctx.samosbor = &c.floor.samosbor;
-    tctx.emitterPos = &siren;
     tctx.layer = c.floor.layer;
     tctx.floor = static_cast<std::int16_t>(c.floor.number);
     tctx.simTick = tick_of(c);
     TriggerDrainReport report{};
     c.floor.triggers.drain(tctx, report);
-    c.floor.samosborDrain = report.samosbor;
 }
 
 void step_bus_clear(Core& c) { c.floor.bus.clear(); }
@@ -192,69 +153,6 @@ void step_controller(Core& c) {
 void step_input_steer(Core& c) {
     (void)input_steer_step(c.floor.reg, c.floor.layer, &world_of(c).gravity(),
                            tick_of(c));
-}
-
-const FloorClaimRow* claim_of(int number) {
-    for (const FloorClaimRow& r : kFloorClaims)
-        if (r.number == number) return &r;
-    return nullptr;
-}
-
-struct SealCtx {
-    Core* core;
-    const World* world;
-    std::int16_t observed;
-};
-
-void seal_hit(Entity target, std::int16_t hpDmg, std::int16_t, void* user) {
-    SealCtx* s = static_cast<SealCtx*>(user);
-    ActiveFloor& f = s->core->floor;
-    const DamageResult dr = apply_damage(
-        f.reg, s->core->tower.pool, target, hpDmg, DamageChannel::Kinetic,
-        kWorldActor, &s->world->grid(), nullptr, &s->world->gravity(), 0u, nullptr,
-        tick_of(*s->core));
-    if (target == f.player)
-        s->observed = static_cast<std::int16_t>(s->observed + dr.applied);
-}
-
-void seal_bodies(Core& c) {
-    ActiveFloor& f = c.floor;
-    const World& w = world_of(c);
-    SealCtx ctx{&c, &w, 0};
-    SamosborSealReport rep;
-    const SamosborVariant var = static_cast<SamosborVariant>(f.samosbor.variant);
-    const auto seal = [&](Entity e, const Transform& tr) {
-        if (tr.layer != f.layer) return;
-        samosbor_seal_body(w, f.rooms, f.doors.list, f.doors.lift, door_closed,
-                           tr.pos, var, rep, seal_hit, e, &ctx);
-    };
-    for (auto e : f.reg.view<const NpcRef, const Transform>()) {
-        if (f.reg.any_of<Dead, Corpse, MobRef>(e)) continue;
-        seal(e, f.reg.get<const Transform>(e));
-    }
-    for (auto e : f.reg.view<const MobRef, const Transform>()) {
-        if (f.reg.any_of<Dead, Corpse>(e)) continue;
-        seal(e, f.reg.get<const Transform>(e));
-    }
-    f.tally.samosborDamage =
-        static_cast<std::int16_t>(f.tally.samosborDamage + ctx.observed);
-}
-
-void step_anomaly(Core& c) {
-    ActiveFloor& f = c.floor;
-    FloorTally& t = f.tally;
-    const std::uint64_t tick = tick_of(c);
-    t.samosborTr = samosbor_step_floor(
-        f.samosbor, c.streamer.floor_seed_of(c.tower.registry, f.number), f.number,
-        tick, tick + 1ull, &f.samosborDrain, &f.bus);
-    f.samosborDrain = SamosborTransition{};
-    if (t.samosborTr.cycleEnded) ++t.samosborCycles;
-    const FloorClaimRow* claim = claim_of(f.number);
-    t.fog = samosbor_fog_tick(
-        f.reg, c.tower.pool, world_of(c), f.rooms, f.samosbor, t.samosborTr,
-        f.layer, f.player, f.number,
-        danger_for_hostility(claim != nullptr ? claim->danger : 0.0f), tick);
-    if (t.samosborTr.sealed) seal_bodies(c);
 }
 
 void step_ai_fight(Core& c) {
@@ -561,7 +459,6 @@ constexpr FloorStepRow kFloorSteps[] = {
     {FloorStep::AiEquip, "ai_equip", step_ai_equip},
     {FloorStep::Controller, "controller", step_controller},
     {FloorStep::InputSteer, "input_steer", step_input_steer},
-    {FloorStep::Anomaly, "anomaly", step_anomaly},
     {FloorStep::AiFight, "ai_fight", step_ai_fight},
     {FloorStep::Patrol, "patrol", step_patrol},
     {FloorStep::Serve, "serve", step_serve},

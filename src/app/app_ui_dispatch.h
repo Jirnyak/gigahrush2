@@ -54,7 +54,6 @@ struct ProgramWorldState;
 class RebakeScheduler;
 struct RelationTick;
 struct RunLedger;
-struct SamosborState;
 class TriggerSystem;
 }
 namespace gpu {
@@ -115,9 +114,6 @@ struct GameUiDispatchCtx {
     game::Doors& doors;
     const game::FloorRooms& floorRooms;
     const game::Focus& focus;
-    const game::SamosborState& samosbor;
-    std::uint32_t samosborCycles = 0;
-    std::int16_t samosborDamage = 0;
     const game::NeedsTick& needs;
     int needsHpLost = 0;
     std::uint32_t meleeHits = 0;

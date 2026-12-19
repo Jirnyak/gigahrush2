@@ -212,13 +212,35 @@ void draw_crt_frame_and_scan(ImDrawList* dl, float w, float h, float clockSec,
 
 void draw_evm86_briefing(ImDrawList* dl, float w, float h, float phaseTime,
                          float clockSec, bool assembled) {
+    struct BootLine {
+        float startSec;
+        float charsPerSec;
+        ImU32 tagCol;
+        const char* tag;
+        const char* fullText;
+        const char* compactText;
+    };
+    static constexpr BootLine kLines[] = {
+        {0.25f, 52.0f, crt::kPhosphorU32, "[OK] ",
+         "КОНТУР БАШНИ: 20 ЭТАЖЕЙ (ОТ РЕАКТОРА -2 ДО КРИОСВОДА 20)",
+         "КОНТУР: ЭТАЖИ ОТ -2 ДО 20"},
+        {0.90f, 52.0f, crt::kPhosphorU32, "[OK] ",
+         "ГЕРМОЗАТВОРЫ И ЛИФТЫ 6-ГО ЭТАЖА (ХРУЩИ) В РАБОТЕ",
+         "ГЕРМОЗАТВОРЫ И ЛИФТЫ ГОТОВЫ"},
+        {2.25f, 44.0f, crt::kPhosphorU32, "> ",
+         "ВАХТА ПРИНЯТА. В ГАЗЕ ДЕРЖИТ ИП-4, БЕРЕГИТЕ ПАТРОНЫ И СХРОН.",
+         "ВАХТА ПРИНЯТА. БЕРЕГИТЕ ИП-4 И СХРОН."},
+    };
+    constexpr int kLineCount = static_cast<int>(sizeof kLines / sizeof kLines[0]);
+
     const bool narrow = w < 680.0f;
     const float pad = std::clamp(std::min(w, h) * 0.022f, 10.0f, 22.0f);
     const float boxW =
         std::clamp(w * 0.72f, std::min(340.0f, std::max(220.0f, w - 24.0f)), 780.0f);
     const float lineH = std::max(16.0f, ImGui::GetTextLineHeightWithSpacing());
     const float barH = lineH + 6.0f;
-    const float minNeedH = barH + 28.0f + lineH * 4.0f + 8.0f;
+    const float minNeedH =
+        barH + 28.0f + lineH * static_cast<float>(kLineCount) + 8.0f;
     const float boxH = std::clamp(minNeedH, 132.0f, std::max(132.0f, h * 0.30f));
     const float boxX = (w - boxW) * 0.5f;
     // Оставляем зазор до y = 0.68 * h для подписи интро из app_ui_dispatch.cpp
@@ -272,40 +294,17 @@ void draw_evm86_briefing(ImDrawList* dl, float w, float h, float phaseTime,
         dl->AddRectFilled(ImVec2(sx0, progY), ImVec2(sx0 + segW, progY + 5.0f), sc);
     }
 
-    struct BootLine {
-        float startSec;
-        float charsPerSec;
-        ImU32 tagCol;
-        const char* tag;
-        const char* fullText;
-        const char* compactText;
-    };
-    static constexpr BootLine kLines[] = {
-        {0.25f, 52.0f, crt::kPhosphorU32, "[OK] ",
-         "КОНТУР БАШНИ: 20 ЭТАЖЕЙ (ОТ РЕАКТОРА -2 ДО КРИОСВОДА 20)",
-         "КОНТУР: ЭТАЖИ ОТ -2 ДО 20"},
-        {0.90f, 52.0f, crt::kPhosphorU32, "[OK] ",
-         "ГЕРМОЗАТВОРЫ И ЛИФТЫ 6-ГО ЭТАЖА (ХРУЩИ) В РАБОТЕ",
-         "ГЕРМОЗАТВОРЫ И ЛИФТЫ ГОТОВЫ"},
-        {1.55f, 50.0f, crt::kAmberU32, "[!!] ",
-         "САМОСБОР: ПО СИРЕНЕ УКРОЙТЕСЬ ЗА ГЕРМОДВЕРЬЮ ИЛИ В ЛИФТЕ",
-         "САМОСБОР: ЗАДРАЙТЕ ГЕРМОДВЕРЬ!"},
-        {2.25f, 44.0f, crt::kPhosphorU32, "> ",
-         "ВАХТА ПРИНЯТА. В ГАЗЕ ДЕРЖИТ ИП-4, БЕРЕГИТЕ ПАТРОНЫ И СХРОН.",
-         "ВАХТА ПРИНЯТА. БЕРЕГИТЕ ИП-4 И СХРОН."},
-    };
-
     dl->PushClipRect(ImVec2(p0.x + 8.0f, progY + 10.0f),
                      ImVec2(p1.x - 8.0f, p1.y - 6.0f), true);
 
     float curY = progY + 14.0f;
     const float textX = p0.x + 12.0f;
     int activeIdx = -1;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < kLineCount; ++i) {
         if (phaseTime >= kLines[i].startSec) activeIdx = i;
     }
 
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < kLineCount; ++i) {
         const BootLine& bl = kLines[i];
         if (phaseTime < bl.startSec) break;
         const char* body = narrow ? bl.compactText : bl.fullText;
@@ -317,10 +316,9 @@ void draw_evm86_briefing(ImDrawList* dl, float w, float h, float phaseTime,
 
         const ImVec2 tagSz = ImGui::CalcTextSize(bl.tag);
         dl->AddText(ImVec2(textX, curY), bl.tagCol, bl.tag);
-        const ImU32 bodyCol =
-            (i == 2) ? crt::kAmberU32
-                     : (i == 3 ? crt::kPhosphorU32
-                               : IM_COL32(190, 245, 198, 240));
+        const ImU32 bodyCol = i + 1 == kLineCount
+                                  ? crt::kPhosphorU32
+                                  : IM_COL32(190, 245, 198, 240);
         if (bytes > 0) {
             dl->AddText(ImVec2(textX + tagSz.x, curY), bodyCol, body,
                         body + bytes);

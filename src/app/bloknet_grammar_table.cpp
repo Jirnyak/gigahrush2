@@ -11,13 +11,13 @@ const std::array<std::uint16_t, kBloknetSlotCount> kBloknetSlotOffset = {{
     63u, // FloorGen
     84u, // Author
     125u, // EventPrefix
-    141u, // Title
-    231u, // OpLead
-    313u, // OpDetail
-    420u, // OpClose
-    480u, // ReplyMain
-    638u, // ReplyQuip
-    699u, // MadGlitch
+    138u, // Title
+    228u, // OpLead
+    310u, // OpDetail
+    417u, // OpClose
+    477u, // ReplyMain
+    635u, // ReplyQuip
+    696u, // MadGlitch
 }};
 
 const std::array<std::uint16_t, kBloknetSlotCount> kBloknetSlotSize = {{
@@ -26,7 +26,7 @@ const std::array<std::uint16_t, kBloknetSlotCount> kBloknetSlotSize = {{
     21u, // FloorLoc
     21u, // FloorGen
     41u, // Author
-    16u, // EventPrefix
+    13u, // EventPrefix
     90u, // Title
     82u, // OpLead
     107u, // OpDetail
@@ -173,9 +173,6 @@ const std::array<BloknetGrammarRow, kBloknetGrammarCount> kBloknetGrammarRows = 
     {BloknetSlot::EventPrefix, BloknetTopic::Floor, BloknetArchetype::Any, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "{date} Запись поквартирной книги {floor_loc}: {event}"},
     {BloknetSlot::EventPrefix, BloknetTopic::Floor, BloknetArchetype::Any, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "{date} Весть из жилой секции {floor_loc}: {event}"},
     {BloknetSlot::EventPrefix, BloknetTopic::Anomaly, BloknetArchetype::Any, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "{date} Смена годового цикла стояка: {event}"},
-    {BloknetSlot::EventPrefix, BloknetTopic::Samosbor, BloknetArchetype::Any, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "{date} ЭКСТРЕННЫЙ ЦИРКУЛЯР: нарастает фон Самосбора {floor_loc}."},
-    {BloknetSlot::EventPrefix, BloknetTopic::Samosbor, BloknetArchetype::Any, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "{date} БОЕВАЯ ТРЕВОГА: активная волна Самосбора {floor_loc}!"},
-    {BloknetSlot::EventPrefix, BloknetTopic::Samosbor, BloknetArchetype::Any, BloknetProcBoard::Samosbor, kBloknetAnyFloor, 100u, "{date} РАЗБОР ПОСЛЕ ВОЛНЫ {floor_loc}. Пережито волн: {count}."},
     {BloknetSlot::EventPrefix, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "{date} Диспетчерская по току {floor_loc}. Обесточено узлов: {count}."},
     {BloknetSlot::EventPrefix, BloknetTopic::Hazard, BloknetArchetype::Any, BloknetProcBoard::Zhek, kBloknetAnyFloor, 100u, "{date} Аварийный сигнал по воде {floor_loc}. Прорывов на линии: {count}."},
     {BloknetSlot::Title, BloknetTopic::Any, BloknetArchetype::Madness, BloknetProcBoard::Bred, kBloknetAnyFloor, 100u, "[ПОМЕХА {freq} кГц] {floor_nom} — дверь уже открыта изнутри"},

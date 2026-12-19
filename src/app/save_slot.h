@@ -9,16 +9,14 @@ namespace giga::app {
 enum class AutosaveReason : std::uint8_t {
     Manual = 0,
     RunStart,
-    SamosborEnd,
     CleanExit,
 };
 
 inline const char* autosave_reason_tag(AutosaveReason reason) {
     switch (reason) {
-    case AutosaveReason::Manual:      return "run";
-    case AutosaveReason::RunStart:    return "run_start";
-    case AutosaveReason::SamosborEnd: return "samosbor_end";
-    case AutosaveReason::CleanExit:   return "clean_exit";
+    case AutosaveReason::Manual:    return "run";
+    case AutosaveReason::RunStart:  return "run_start";
+    case AutosaveReason::CleanExit: return "clean_exit";
     }
     return "run";
 }
@@ -28,7 +26,6 @@ struct SlotMetaInfo {
     int hp = 0;
     int maxHp = 0;
     std::int32_t accountRub = 0;
-    std::uint32_t samosborCycles = 0;
     std::uint64_t simTick = 0;
     std::int64_t timestampSec = 0;
     char reason[32]{};

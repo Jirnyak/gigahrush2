@@ -130,14 +130,6 @@ SaveState busy_run() {
 
     st.factions.add_mutual(0, 4, +30);
 
-    st.samosbor.phaseMs = 4123u;
-    st.samosbor.phaseTotalMs = 15000u;
-    st.samosbor.activeMs = 9876u;
-    st.samosbor.count = 3u;
-    st.samosbor.phase = 2u;    // Active
-    st.samosbor.variant = 5u;
-    st.samosbor.sealed = true;
-
     st.facts.push_back(Fact{100u, 7u, kFactNone, 11u, 12u, -50, 1234u,
                             kVerbKill, {}});
     st.facts.push_back(Fact{100u, 8u, kFactNone, 13u, kInvalidNpc, 3, 1u,
@@ -212,13 +204,6 @@ void same_run(const SaveState& a, const SaveState& b) {
     CHECK(a.macroBlob == b.macroBlob);
     CHECK(std::memcmp(a.factions.v, b.factions.v, sizeof(a.factions.v)) == 0);
 
-    CHECK(a.samosbor.phaseMs == b.samosbor.phaseMs);
-    CHECK(a.samosbor.phaseTotalMs == b.samosbor.phaseTotalMs);
-    CHECK(a.samosbor.activeMs == b.samosbor.activeMs);
-    CHECK(a.samosbor.count == b.samosbor.count);
-    CHECK(a.samosbor.phase == b.samosbor.phase);
-    CHECK(a.samosbor.variant == b.samosbor.variant);
-    CHECK(a.samosbor.sealed == b.samosbor.sealed);
     CHECK(a.fastTravel.unlocked_count() == b.fastTravel.unlocked_count());
     for (int f = kMinFloor; f <= kMaxFloor; ++f)
         if (a.fastTravel.unlocked(f) != b.fastTravel.unlocked(f)) {
@@ -558,12 +543,10 @@ void weak_check_vs_strong_check() {
     for (std::size_t i = 0; i < kActionCount; ++i) rowNames.push_back(kActionIds[i]);
     for (std::size_t i = 0; i < kVerbCount; ++i) rowNames.push_back(kVerbIds[i]);
     for (std::size_t i = 0; i < kPersonSlots; ++i) rowNames.push_back(slot_name(slot_of_row(i)));
-    for (std::size_t i = 0; i < kSamosborVariantCount; ++i)
-        rowNames.push_back(kSamosborVariantNames[i]);
     const std::uint32_t rowFp = row_table_fingerprint();
     CHECK(fnv_names(rowNames.data(), rowNames.size()) == rowFp);
     std::vector<const char*> rowVerbShifted = rowNames;
-    rowVerbShifted[rowNames.size() - 1u - kSamosborVariantCount] = "renamed_slot";
+    rowVerbShifted[rowNames.size() - 1u] = "renamed_slot";
     CHECK(fnv_names(rowVerbShifted.data(), rowVerbShifted.size()) != rowFp);
 
     const std::uint32_t real = item_table_fingerprint();

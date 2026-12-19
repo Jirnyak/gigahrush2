@@ -1,3 +1,4 @@
+#include "game/anomaly_table.h"
 #include "game/condition_body.h"
 
 #include <cmath>
@@ -132,9 +133,12 @@ bool body_answer(const BodyView& v, const CondAtom& a, Entity who, ItemId ctxIte
                 out = room_offers(*fr, room, static_cast<VerbId>(a.arg)) ? 1 : 0;
             return true;
         }
-        case CondAtomKind::Samosbor: {
-            if (v.samosborPhase == nullptr || !on_live_layer(v, who)) return false;
-            out = *v.samosborPhase == a.arg ? 1 : 0;
+        case CondAtomKind::Anomaly: {
+            if (v.anomalies == nullptr || !on_live_layer(v, who)) return false;
+            const std::uint32_t mask =
+                a.arg < kAnomalyModeBase ? std::uint32_t{1} << a.arg
+                                         : kAnomalyModeMask[a.arg - kAnomalyModeBase];
+            out = (*v.anomalies & mask) != 0 ? 1 : 0;
             return true;
         }
         case CondAtomKind::Medium: {

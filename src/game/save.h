@@ -23,7 +23,6 @@
 #include "game/combat.h"
 #include "game/container.h"
 #include "game/effect.h"
-#include "game/samosbor.h"
 #include "game/fast_travel.h"
 #include "game/desire.h"
 #include "game/item_instance.h"
@@ -42,7 +41,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 56u; // слоты эффектов тела: только строки со сроком
+inline constexpr std::uint32_t kSaveVersion = 57u; // состояние самосбора из сейва снято
 
 std::size_t item_dict_wire_bytes();
 
@@ -109,9 +108,6 @@ inline constexpr std::size_t kCombatSaveWire =
     1 + kRangedWire + 4 + kActingWire;  // hasRanged + ranged + kills + занятость
 static_assert(kCombatSaveWire == 75);
 inline constexpr std::size_t kEffectWire = kTimedEffectCount * 8; // until u64 на строку со сроком
-inline constexpr std::size_t kSamosborWire =
-    8 + 4 + 4 + 4 + 4 + 2 + 1 + 1 + 1;  // lastBeatTick, beatTotalMs, phaseMs, phaseTotalMs, activeMs, count, phase, variant, sealed
-static_assert(kSamosborWire == 29);
 inline constexpr std::size_t kFastTravelWire = 32;
 inline constexpr std::size_t kCorpseRecWire = 2 + 36 + 2 + 7 + kInventoryWire; // 559
 // 2 (floor) + 3 * 12 (pos/half/colour) + 3 * 4 (масса и контакт) + 1 (сфера) = 51
@@ -119,8 +115,8 @@ inline constexpr std::size_t kDebrisRecWire = 2 + 36 + 12 + 1;        // 51
 inline constexpr std::size_t kPassportWire = 4 + 8; // сид u32, тик u64
 inline constexpr std::size_t kSaveFixedWire =
     kPassportWire + kLedgerWire + kPlayerWire + kCraftingWire +
-    kCombatSaveWire + kEffectWire + kSamosborWire + kFastTravelWire;
-static_assert(kSaveFixedWire == 724 + kCraftingWire + kEffectWire,
+    kCombatSaveWire + kEffectWire + kFastTravelWire;
+static_assert(kSaveFixedWire == 695 + kCraftingWire + kEffectWire,
               "kSaveFixedWire поехал — сверь слагаемые выше и бампни "
               "kSaveVersion в той же правке");
 
@@ -269,7 +265,6 @@ struct SaveState {
     std::uint32_t kills = 0;
     Acting acting{};
     EffectSlots effects{};
-    SamosborState samosbor{};
     FastTravelState fastTravel{};
     std::vector<std::uint8_t> poolBlob;
     std::vector<std::uint8_t> macroBlob;

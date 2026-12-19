@@ -10,9 +10,7 @@
 namespace giga::game {
 
 enum class TriggerDoor : std::uint8_t {
-    SamosborPhase = 0,
-    SoundNow,
-    FileFact,
+    FileFact = 0,
     Count
 };
 
@@ -23,7 +21,6 @@ enum class TriggerRepeat : std::uint8_t { Every = 0, Once, Cooldown };
 enum class TriggerWhere : std::uint8_t {
     None = 0,
     Floor,
-    Noise,
 };
 
 inline constexpr std::size_t kTriggerArgsBytes = 16;
@@ -52,13 +49,6 @@ struct TriggerRow {
 };
 GIGA_ROW_BYTES(TriggerRow, 72);
 
-inline constexpr std::size_t kTriggerArgsSamosborBeat = 0;
-inline constexpr std::size_t kTriggerArgsSamosborVariant = 1;
-inline constexpr std::size_t kTriggerArgsSamosborWarnMs = 4;
-inline constexpr std::size_t kTriggerArgsSamosborActiveMs = 8;
-inline constexpr std::size_t kTriggerArgsSamosborAfterMs = 12;
-inline constexpr std::size_t kTriggerArgsSoundRow = 0;
-inline constexpr std::size_t kTriggerArgsSoundSource = 1;
 inline constexpr std::size_t kTriggerArgsFactVerb = 0;
 
 constexpr std::uint32_t trigger_row_id(const char* name) {

@@ -17,16 +17,11 @@
               для poll:/at: — пусто
   cond      — имя data/conditions.csv (пусто — безусловный); субъект строки —
               мир: условие говорит только ролью world, тела у строки нет
-  where     — пусто (весь активный этаж) | floor:<n> | noise:<клетки>
-              шум опрашивается по локальности клеточного тора (В6)
+  where     — пусто (весь активный этаж) | floor:<n>
   target    — пусто | item:<id>|room:<id>|ctxitem:<id>|zone:<id>|spawn:<id>|interactor:<id>
   door      — перечислитель TriggerDoor в snake_case (двери — API, В7)
   args      — аргументы двери:
               file_fact:      verb=<id data/verbs.csv>
-              sound_now:      sound=<SoundRow snake>; источник шума приписывает
-                              сама строка таблицы звуков (NoiseSource snd.kind)
-              samosbor_phase: beat=<SamosborBeat snake>,variant=<id anomalies.csv>,
-                              warn_ms=N,active_ms=N,after_ms=N
   repeat    — once | every | cooldown:<тиков>
   enabled   — 0/1
 
@@ -43,9 +38,6 @@ import cond_rows
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "triggers.csv")
 EVENT_BUS_H = os.path.join(REPO, "src", "game", "event_bus.h")
-SOUND_TABLE_H = os.path.join(REPO, "src", "game", "sound_table.h")
-NOISE_H = os.path.join(REPO, "src", "game", "noise.h")
-SAMOSBOR_H = os.path.join(REPO, "src", "game", "samosbor.h")
 VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "trigger_table.h")
 
@@ -73,8 +65,7 @@ def enum_members(path, name):
         die("%s: enum class %s not found" % (os.path.basename(path), name))
     body = re.sub(r"//[^\n]*", "", m.group(1))
     members = [t.split("=")[0].strip() for t in body.split(",") if t.strip()]
-    # Count — сентинель, всегда последний; None остаётся в списке: его индекс
-    # значим для значений перечисления (SamosborBeat::Warning == 1 и т.п.)
+    # Count — сентинель, всегда последний; None остаётся в списке: его индекс значим
     return [t for t in members if t != "Count"]
 
 
@@ -100,12 +91,6 @@ def kv_list(text, row_id, what):
 
 def main():
     events = enum_members(EVENT_BUS_H, "EventType")
-    sounds = enum_members(SOUND_TABLE_H, "SoundRow")
-    beats = enum_members(SAMOSBOR_H, "SamosborBeat")
-    with open(os.path.join(REPO, "data", "anomalies.csv"),
-              encoding="utf-8", newline="") as fh:
-        variant_id = {r["id"].strip(): i
-                      for i, r in enumerate(csv.DictReader(fh))}
     try:
         conds, _, _ = cond_rows.load()
     except cond_rows.CondError as e:
@@ -181,12 +166,8 @@ def main():
                     "the where column" % rid)
             if where_text.startswith("floor:"):
                 where, floor_n = "Floor", int(where_text[6:])
-            elif where_text.startswith("noise:"):
-                where, radius = "Noise", int(where_text[6:])
-                if radius <= 0:
-                    die("%s: noise radius must be positive" % rid)
             else:
-                die("%s: where %r is not floor:<n> or noise:<cells>" % (rid, where_text))
+                die("%s: where %r is not floor:<n>" % (rid, where_text))
 
         target_text = (row["target"] or "").strip()
         target = "ObjectRef{}"
@@ -216,34 +197,6 @@ def main():
                 die("%s: verb %r is not an id in data/verbs.csv" % (rid, args["verb"]))
             v = verb_id[args["verb"]]
             arg_bytes[0], arg_bytes[1] = v & 0xFF, (v >> 8) & 0xFF
-        elif door == "SoundNow":
-            if set(args) != {"sound"}:
-                die("%s: sound_now args are sound=<SoundRow>" % rid)
-            snd = camel(args["sound"])
-            if snd not in sounds:
-                die("%s: sound %r is not a SoundRow (%s)"
-                    % (rid, args["sound"], ", ".join(snake(s) for s in sounds)))
-            arg_bytes[0] = sounds.index(snd)
-        elif door == "SamosborPhase":
-            need = {"beat", "variant", "warn_ms", "active_ms", "after_ms"}
-            if set(args) != need:
-                die("%s: samosbor_phase args are %s"
-                    % (rid, ",".join(sorted(need))))
-            beat = camel(args["beat"])
-            if beat not in beats:
-                die("%s: beat %r is not a SamosborBeat (%s)"
-                    % (rid, args["beat"], ", ".join(snake(b) for b in beats)))
-            if args["variant"] not in variant_id:
-                die("%s: variant %r is not an id in data/anomalies.csv"
-                    % (rid, args["variant"]))
-            arg_bytes[0] = beats.index(beat)
-            arg_bytes[1] = variant_id[args["variant"]]
-            for i, key in ((4, "warn_ms"), (8, "active_ms"), (12, "after_ms")):
-                ms = int(args[key])
-                arg_bytes[i] = ms & 0xFF
-                arg_bytes[i + 1] = (ms >> 8) & 0xFF
-                arg_bytes[i + 2] = (ms >> 16) & 0xFF
-                arg_bytes[i + 3] = (ms >> 24) & 0xFF
         else:
             die("%s: door %s takes no args yet — wire the door first" % (rid, door))
 

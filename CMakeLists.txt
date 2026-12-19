@@ -736,7 +736,7 @@ if(GIGA_BUILD_TESTS)
     giga_target_flags(game_test OFF)
     add_test(NAME game_test COMMAND game_test)
     set_tests_properties(game_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "game_test: 84095 checks, 0 failures")
+        PASS_REGULAR_EXPRESSION "game_test: 81346 checks, 0 failures")
 
 
 
@@ -818,7 +818,7 @@ if(GIGA_BUILD_TESTS)
     # deferred пинится точно: иначе новая отложка «подключать не надо» проходит зелёной.
     set_tests_properties(wired PROPERTIES
         PASS_REGULAR_EXPRESSION
-        "GIGA_WIRED=PASS entry_points=[0-9][0-9] deferred=2 stale_rows=0")
+        "GIGA_WIRED=PASS entry_points=[0-9][0-9] deferred=1 stale_rows=0")
 
     # Закоммиченная таблица обязана совпадать со своим генератором. Третий
     # текстовый гейт той же формы — компилятора не требует, живёт на голом
@@ -885,7 +885,7 @@ if(GIGA_BUILD_TESTS)
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_csv_columns.cmake)
     set_tests_properties(csv_columns PROPERTIES
         PASS_REGULAR_EXPRESSION
-        "GIGA_CSV_COLUMNS=PASS covered=33/48 columns=311 live=247 gen=52 writeonly=4 dead=8")
+        "GIGA_CSV_COLUMNS=PASS covered=33/48 columns=308 live=242 gen=51 writeonly=7 dead=8")
 
     # ПОЛНОТА КОНТУРА СТРОКИ МИРА. Разделение труда: ЗАКОН формы типа судит
     # компилятор (`GIGA_ROW@src/core/row_law.h` — vector/string/map/unique_ptr/

@@ -91,7 +91,6 @@
 #include "game/needs_step.h"
 #include "game/network.h"
 #include "game/speech.h"
-#include "game/samosbor.h"
 #include "game/trigger.h"
 #include "game/barter.h"
 #include "game/conversation.h"
@@ -597,9 +596,6 @@ int main(int argc, char** argv) {
     std::uint64_t& simTick = passport.tick;
     std::uint32_t& meleeHits = core.floor.tally.meleeHits;
     std::uint32_t& heardMobs = core.floor.tally.heardMobs;
-    game::SamosborState& samosbor = core.floor.samosbor;
-    std::uint32_t& samosborCycles = core.floor.tally.samosborCycles;
-    std::int16_t& samosborDamage = core.floor.tally.samosborDamage;
     game::SaveState runState;
     const char* speechLine = nullptr;
     game::SpeechSituation speechSit = game::SpeechSituation::Ambient;
@@ -622,7 +618,6 @@ int main(int argc, char** argv) {
     std::uint32_t playerDeaths = 0;
     DeathScreenCause lastPlayerDeathCause = DeathScreenCause::Unknown;
     bool runStartAutosaveWanted = false;
-    bool samosborAutosaveWanted = false;
     bool pauseMenuReturnWanted = false;
     char saveLine[96] = {};
     std::uint64_t saveLineAt = 0;
@@ -711,7 +706,6 @@ int main(int argc, char** argv) {
         .doors = doors,
         .floorRooms = floorRooms,
         .floorNetwork = floorNetwork,
-        .samosbor = samosbor,
         .fastTravel = fastTravel,
         .crafting = crafting,
         .itemInstances = g_itemInstances,
@@ -760,8 +754,6 @@ int main(int argc, char** argv) {
         .antourageFalling = antourageFalling,
         .mediumLayer = mediumLayer,
         .lastCamMat = lastCamMat,
-        .samosborCycles = samosborCycles,
-        .samosborDamage = samosborDamage,
         .kills = kills,
         .deaths = deaths,
         .playerDeaths = playerDeaths,
@@ -803,7 +795,6 @@ int main(int argc, char** argv) {
         .newRunRetargetIntro = newRunRetargetIntro,
         .reincarnateWanted = reincarnateWanted,
         .runStartAutosaveWanted = runStartAutosaveWanted,
-        .samosborAutosaveWanted = samosborAutosaveWanted,
         .pauseMenuReturnWanted = pauseMenuReturnWanted,
         .pendingTeleport = pendingTeleport,
         .pendingLandHub = pendingLandHub,
@@ -873,9 +864,6 @@ int main(int argc, char** argv) {
 
     gpu::write_device_report(device, "после подъёма пассов");
 
-    game::samosbor_sync_floor(
-        samosbor, streamer.floor_seed_of(registry, currentFloor), currentFloor,
-        simTick);
     game::CondView& condView = core.condView;
     game::record_floor(ledger, currentFloor);
     shell.screen = autoStand ? AppScreen::Playing : AppScreen::Intro;
@@ -1563,46 +1551,6 @@ int main(int argc, char** argv) {
                 game::core_tick_rows(core, game::FloorStep::Controller,
                                      game::FloorStep::InputSteer);
                 prof_add(kProfController, profCtlT0);
-                game::core_tick_rows(core, game::FloorStep::Anomaly,
-                                     game::FloorStep::Anomaly);
-                {
-                    const game::SamosborTransition& tr_ =
-                        core.floor.tally.samosborTr;
-                    if (tr_.activeEnded && !autoStand && !shotPath &&
-                        reg.valid(player) && reg.all_of<Controller>(player)) {
-                        samosborAutosaveWanted = true;
-                    }
-                    if (tr_.warningBegan || tr_.activeBegan || tr_.activeEnded ||
-                        tr_.cycleEnded) {
-                        std::fprintf(stderr,
-                                     "[samosbor] tick=%llu floor=%d phase=%u variant=%u "
-                                     "count=%u cycles=%u %s%s%s%s\n",
-                                     static_cast<unsigned long long>(simTick),
-                                     currentFloor,
-                                     static_cast<unsigned>(samosbor.phase),
-                                     static_cast<unsigned>(samosbor.variant),
-                                     static_cast<unsigned>(samosbor.count),
-                                     static_cast<unsigned>(samosborCycles),
-                                     tr_.warningBegan ? "WARNING " : "",
-                                     tr_.activeBegan ? "ACTIVE " : "",
-                                     tr_.activeEnded ? "ENDED " : "",
-                                     tr_.cycleEnded ? "CYCLE " : "");
-                    }
-                    const game::FogTickReport& fog = core.floor.tally.fog;
-                    if (fog.arrived != 0 || fog.folded != 0) {
-                        std::fprintf(stderr,
-                                     "[fog] tick=%llu floor=%d +%u -%u "
-                                     "target=%u headroom=%u "
-                                     "wanted=%u\n",
-                                     static_cast<unsigned long long>(simTick),
-                                     currentFloor,
-                                     static_cast<unsigned>(fog.arrived),
-                                     static_cast<unsigned>(fog.folded),
-                                     static_cast<unsigned>(fog.target),
-                                     static_cast<unsigned>(fog.headroom),
-                                     static_cast<unsigned>(fog.wanted));
-                    }
-                }
                 if (reg.valid(player)) {
                     if (auto* ctl_ = reg.try_get<Controller>(player)) {
                         const float sm =
@@ -1982,8 +1930,8 @@ int main(int argc, char** argv) {
                         const game::NpcId talker = game::nearest_speaker(
                             reg, activeLayer, earTr->pos, player);
                         if (talker != game::kInvalidNpc) {
-                            const game::SpeechContext sc = game::speech_context(
-                                reg, pool, talker, samosbor.phase);
+                            const game::SpeechContext sc =
+                                game::speech_context(reg, pool, talker);
                             Entity talkerEnt = entt::null;
                             for (auto e : reg.view<const game::NpcRef>()) {
                                 if (reg.get<const game::NpcRef>(e).id == talker) {
@@ -2050,31 +1998,26 @@ int main(int argc, char** argv) {
                 g_prof.handDrops += core.floor.tally.handDrops;
                 const game::InputDeath& inputDeath = core.floor.tally.inputDeath;
                 if (inputDeath.died) {
-                    if (inputDeath.cause == game::DeathCause::World &&
-                        game::samosbor_active(samosbor)) {
-                        lastPlayerDeathCause = DeathScreenCause::Samosbor;
-                    } else {
-                        switch (inputDeath.cause) {
-                        case game::DeathCause::Attrition:
-                            lastPlayerDeathCause = DeathScreenCause::Attrition;
-                            break;
-                        case game::DeathCause::World:
-                            lastPlayerDeathCause = DeathScreenCause::World;
-                            break;
-                        case game::DeathCause::Monster:
-                            lastPlayerDeathCause = DeathScreenCause::Monster;
-                            break;
-                        case game::DeathCause::Human:
-                            lastPlayerDeathCause = DeathScreenCause::Human;
-                            break;
-                        case game::DeathCause::Resident:
-                            lastPlayerDeathCause = DeathScreenCause::Resident;
-                            break;
-                        case game::DeathCause::Unknown:
-                        case game::DeathCause::Count:
-                            lastPlayerDeathCause = DeathScreenCause::Unknown;
-                            break;
-                        }
+                    switch (inputDeath.cause) {
+                    case game::DeathCause::Attrition:
+                        lastPlayerDeathCause = DeathScreenCause::Attrition;
+                        break;
+                    case game::DeathCause::World:
+                        lastPlayerDeathCause = DeathScreenCause::World;
+                        break;
+                    case game::DeathCause::Monster:
+                        lastPlayerDeathCause = DeathScreenCause::Monster;
+                        break;
+                    case game::DeathCause::Human:
+                        lastPlayerDeathCause = DeathScreenCause::Human;
+                        break;
+                    case game::DeathCause::Resident:
+                        lastPlayerDeathCause = DeathScreenCause::Resident;
+                        break;
+                    case game::DeathCause::Unknown:
+                    case game::DeathCause::Count:
+                        lastPlayerDeathCause = DeathScreenCause::Unknown;
+                        break;
                     }
                 }
                 if (simTick % 250u == 0u) {
@@ -2189,9 +2132,6 @@ int main(int argc, char** argv) {
                 .doors = doors,
                 .floorRooms = floorRooms,
                 .focus = g_focus,
-                .samosbor = samosbor,
-                .samosborCycles = samosborCycles,
-                .samosborDamage = samosborDamage,
                 .needs = needs,
                 .needsHpLost = needsHpLost,
                 .meleeHits = meleeHits,

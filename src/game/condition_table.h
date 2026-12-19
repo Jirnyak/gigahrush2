@@ -44,14 +44,14 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 24, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_smoke: хотя бы одна из трёх выборок тела в дыму
     CondDef{{CondAtom{CondAtomKind::Medium, CondRole::Self, false, 24, 1, ObjectRef{}}, CondAtom{CondAtomKind::Worn, CondRole::Self, true, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 196u}}, CondAtom{}, CondAtom{}}},  // in_smoke_unmasked: тело в дыму без противогаза ИП-4
     CondDef{{CondAtom{CondAtomKind::Room, CondRole::Self, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_hermetic: тело находится в гермозоне
-    CondDef{{CondAtom{CondAtomKind::Samosbor, CondRole::Self, false, 2, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_active: на этаже идёт активная фаза самосбора
+    CondDef{{CondAtom{CondAtomKind::Anomaly, CondRole::Self, false, 32, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_active: на этаже идёт вызываемая аномалия (самосбор)
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 5, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // enduring_2: выносливость не ниже 2
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 5, 4, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // enduring_4: выносливость не ниже 4
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 6, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // vital_2: живучесть не ниже 2
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 6, 4, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // vital_4: живучесть не ниже 4
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 4, 2, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // willful_2: воля не ниже 2
     CondDef{{CondAtom{CondAtomKind::Attr, CondRole::Self, false, 4, 4, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // willful_4: воля не ниже 4
-    CondDef{{CondAtom{CondAtomKind::Samosbor, CondRole::Self, false, 1, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_warning: на этаже воет сирена предупреждения самосбора
+    CondDef{{CondAtom{CondAtomKind::Anomaly, CondRole::Self, false, 32, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_warning: на этаже идёт вызываемая аномалия; сирена станет своей строкой аномалий — тогда условие назовёт её
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 142u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_flashlight: в слоте инструмента держится фонарик
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 434u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_wrench: в руках гаечный ключ слесаря
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 110u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_crowbar: в руках тяжёлый лом
@@ -64,7 +64,7 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 4, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_work_room: тело находится в рабочей комнате (терминал или пост)
     CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 1, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_kitchen: тело находится на кухне или у плиты
     CondDef{{CondAtom{CondAtomKind::Offers, CondRole::Self, false, 7, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_storage: тело находится в кладовой или хранилище
-    CondDef{{CondAtom{CondAtomKind::Samosbor, CondRole::Self, false, 3, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_aftermath: на этаже идёт фаза отбоя после самосбора
+    CondDef{{CondAtom{CondAtomKind::Anomaly, CondRole::Self, false, 32, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // samosbor_aftermath: на этаже идёт вызываемая аномалия; фазы отбоя у аномалии нет
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 446u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_pipe_wrench: в руках тяжёлый трубный ключ слесаря
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 453u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_bunker_lantern: в слоте инструмента аккумуляторный фонарь ФОС
     CondDef{{CondAtom{CondAtomKind::Worn, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 448u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // holding_bolt_cutter: в руках аварийный болторез
@@ -96,7 +96,7 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 399u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_substrate: в сумке есть мешок субстрата
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 457u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_starter_coil: в сумке есть пускатель ПМЕ-211
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::Item, 0, 0, 355u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // has_veretar_sand: в сумке есть герметичный белый песок Веретара
-    CondDef{{CondAtom{CondAtomKind::Room, CondRole::Self, false, 0, 1, ObjectRef{}}, CondAtom{CondAtomKind::Samosbor, CondRole::Self, false, 2, 1, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // in_hermetic_samosbor: тело в гермозоне во время активного самосбора
+    CondDef{{CondAtom{CondAtomKind::Room, CondRole::Self, false, 0, 1, ObjectRef{}}, CondAtom{CondAtomKind::Anomaly, CondRole::Self, false, 32, 1, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // in_hermetic_samosbor: тело в гермозоне во время вызываемой аномалии (самосбора)
     CondDef{{CondAtom{CondAtomKind::Room, CondRole::Self, false, 1, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // in_nest_room: тело находится в комнате с логовом тварей
     CondDef{{CondAtom{CondAtomKind::Faction, CondRole::Partner, false, 4, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_wild: собеседник из диких
     CondDef{{CondAtom{CondAtomKind::Relation, CondRole::Partner, false, 0, 20, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_friendly: собеседник относится дружелюбно (отношение не ниже 20)

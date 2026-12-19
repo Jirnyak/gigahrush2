@@ -80,17 +80,10 @@ int psi_stage_of(float psi01) noexcept {
 enum class FeedEntryKind : std::uint8_t {
     Lore = 0,
     Fallback,
-    SamosborActiveAlarm,
-    SamosborActiveDefault,
-    SamosborWarningAlarm,
-    SamosborWarningDefault,
-    SamosborAftermathAlarm,
-    SamosborAftermathDefault,
     PowerOutage,
     WaterBreach,
     ChronicleOp,
     ChronicleReply,
-    SamosborSurvived,
 };
 
 struct FeedTemplate {
@@ -127,9 +120,7 @@ struct LiveTemplateVars {
     std::uint32_t count = 0;
     std::uint32_t powerOutages = 0;
     std::uint32_t waterBreaches = 0;
-    std::uint16_t samosborCount = 0;
     std::uint32_t opId = 0;
-    std::string_view alarmText;
     std::string_view chronicle0;
     std::string_view chronicleLine;
 };
@@ -180,10 +171,6 @@ BloknetProcInput make_proc_input(const BloknetLiveSnap& snap) {
     in.runSeed = snap.runSeed;
     in.currentFloor = snap.floor;
     in.simTick = snap.simTick;
-    in.samosborWarning = snap.samosborWarning;
-    in.samosborActive = snap.samosborActive;
-    in.samosborAftermath = snap.samosborAftermath;
-    in.samosborCount = snap.samosborCount;
     in.powerOutages = snap.powerOutages;
     in.waterBreaches = snap.waterBreaches;
     in.psi01 = snap.psi01;
@@ -253,17 +240,10 @@ bool parse_condition_tag(std::string_view tag, FeedEntryKind& out) {
     static constexpr Entry kMap[] = {
         {"lore", FeedEntryKind::Lore},
         {"fallback", FeedEntryKind::Fallback},
-        {"samosbor_active_alarm", FeedEntryKind::SamosborActiveAlarm},
-        {"samosbor_active_default", FeedEntryKind::SamosborActiveDefault},
-        {"samosbor_warning_alarm", FeedEntryKind::SamosborWarningAlarm},
-        {"samosbor_warning_default", FeedEntryKind::SamosborWarningDefault},
-        {"samosbor_aftermath_alarm", FeedEntryKind::SamosborAftermathAlarm},
-        {"samosbor_aftermath_default", FeedEntryKind::SamosborAftermathDefault},
         {"power_outage", FeedEntryKind::PowerOutage},
         {"water_breach", FeedEntryKind::WaterBreach},
         {"chronicle_op", FeedEntryKind::ChronicleOp},
         {"chronicle_reply", FeedEntryKind::ChronicleReply},
-        {"samosbor_survived", FeedEntryKind::SamosborSurvived},
     };
     for (const Entry& e : kMap) {
         if (tag == e.name) {
@@ -799,12 +779,8 @@ void expand_placeholders(std::string_view tmpl, const LiveTemplateVars& vars, st
             append_u32_text(out, vars.powerOutages);
         } else if (key == "water_breaches") {
             append_u32_text(out, vars.waterBreaches);
-        } else if (key == "samosbor_count") {
-            append_u32_text(out, static_cast<std::uint32_t>(vars.samosborCount));
         } else if (key == "op_id") {
             append_u32_text(out, vars.opId);
-        } else if (key == "alarm_text") {
-            out.append(vars.alarmText);
         } else if (key == "chronicle_0") {
             out.append(vars.chronicle0);
         } else if (key == "chronicle_line") {
@@ -910,7 +886,6 @@ void build_live_posts(const BloknetLiveSnap& snap, const FeedArchiveCache& cache
     char flTagBuf[24];
     format_floor_tag(snap.floor, flTagBuf, sizeof flTagBuf);
 
-    // ПСИ-газлайтинг: при psi01 < 0.50 подмешиваем 1-2 фантомных поста от имени самого игрока
     const int psiStage = psi_stage_of(snap.psi01);
     if (psiStage >= 1) {
         BloknetPost ghost1{};
@@ -964,33 +939,6 @@ void build_live_posts(const BloknetLiveSnap& snap, const FeedArchiveCache& cache
     vars.floorTag = flTagBuf;
     vars.powerOutages = snap.powerOutages;
     vars.waterBreaches = snap.waterBreaches;
-    vars.samosborCount = snap.samosborCount;
-    vars.alarmText = snap.samosborAlarmText;
-
-    const bool hasAlarm = !snap.samosborAlarmText.empty();
-    if (snap.samosborActive) {
-        vars.count = static_cast<std::uint32_t>(snap.samosborCount);
-        emit_live_kind(cache,
-                       hasAlarm ? FeedEntryKind::SamosborActiveAlarm
-                                : FeedEntryKind::SamosborActiveDefault,
-                       1u, vars, out);
-    } else if (snap.samosborWarning) {
-        vars.count = static_cast<std::uint32_t>(snap.samosborCount);
-        emit_live_kind(cache,
-                       hasAlarm ? FeedEntryKind::SamosborWarningAlarm
-                                : FeedEntryKind::SamosborWarningDefault,
-                       1u, vars, out);
-    } else if (snap.samosborAftermath) {
-        vars.count = static_cast<std::uint32_t>(snap.samosborCount);
-        emit_live_kind(cache,
-                       hasAlarm ? FeedEntryKind::SamosborAftermathAlarm
-                                : FeedEntryKind::SamosborAftermathDefault,
-                       1u, vars, out);
-    } else if (snap.samosborCount > 0u) {
-        vars.count = static_cast<std::uint32_t>(snap.samosborCount);
-        emit_live_kind(cache, FeedEntryKind::SamosborSurvived,
-                       static_cast<std::uint32_t>(snap.samosborCount), vars, out);
-    }
 
     if (snap.powerOutages > 0u) {
         vars.count = snap.powerOutages;
@@ -1047,13 +995,8 @@ bool live_cache_matches(const LiveSnapCache& cache, const BloknetLiveSnap& snap,
     if (cache.procDirtyKey != procKey) return false;
     const BloknetLiveSnap& p = cache.prev;
     if (p.floor != snap.floor ||
-        p.samosborWarning != snap.samosborWarning ||
-        p.samosborActive != snap.samosborActive ||
-        p.samosborAftermath != snap.samosborAftermath ||
-        p.samosborCount != snap.samosborCount ||
         p.powerOutages != snap.powerOutages ||
         p.waterBreaches != snap.waterBreaches ||
-        p.samosborAlarmText != snap.samosborAlarmText ||
         psi_stage_of(p.psi01) != psi_stage_of(snap.psi01)) {
         return false;
     }
@@ -1069,22 +1012,16 @@ bool live_cache_matches(const LiveSnapCache& cache, const BloknetLiveSnap& snap,
 bool update_live_cache(LiveSnapCache& cache, const BloknetLiveSnap& snap,
                        const FeedArchiveCache& feedCache) {
     const std::uint64_t procKey = bloknet_proc_dirty_key_raw(
-        snap.runSeed, snap.floor, snap.simTick, snap.samosborWarning,
-        snap.samosborActive, snap.samosborAftermath, snap.samosborCount,
-        snap.powerOutages, snap.waterBreaches, snap.psi01,
-        snap.procEvents.data(), snap.procEventCount);
+        snap.runSeed, snap.floor, snap.simTick, snap.powerOutages,
+        snap.waterBreaches, snap.psi01, snap.procEvents.data(),
+        snap.procEventCount);
     if (live_cache_matches(cache, snap, procKey)) return false;
     const BloknetProcInput procInput = make_proc_input(snap);
     cache.initialized = true;
     cache.procDirtyKey = procKey;
     cache.prev.floor = snap.floor;
-    cache.prev.samosborWarning = snap.samosborWarning;
-    cache.prev.samosborActive = snap.samosborActive;
-    cache.prev.samosborAftermath = snap.samosborAftermath;
-    cache.prev.samosborCount = snap.samosborCount;
     cache.prev.powerOutages = snap.powerOutages;
     cache.prev.waterBreaches = snap.waterBreaches;
-    cache.prev.samosborAlarmText = snap.samosborAlarmText;
     cache.prev.psi01 = snap.psi01;
     cache.prev.safeNoFlicker = snap.safeNoFlicker;
     const std::size_t nChron =
@@ -1106,7 +1043,6 @@ bool update_live_cache(LiveSnapCache& cache, const BloknetLiveSnap& snap,
         post.authorTag = std::move(pp.authorTag);
         post.title = std::move(pp.title);
         post.body = std::move(pp.body);
-        post.pinned = pp.pinned;
         post.liveSynth = true;
         cache.posts.push_back(std::move(post));
     }
@@ -1121,11 +1057,6 @@ bool update_live_cache(LiveSnapCache& cache, const BloknetLiveSnap& snap,
         if (!firstSum) cache.summaryText += "  ·  ";
         cache.summaryText += line;
         firstSum = false;
-    }
-    if (snap.samosborCount > 0u) {
-        if (!firstSum) cache.summaryText += "  ·  ";
-        cache.summaryText += "Пережили самосборов за смену: ";
-        append_u32_text(cache.summaryText, snap.samosborCount);
     }
     return true;
 }
@@ -1263,16 +1194,12 @@ void render_post_body(std::string_view body,
     }
 }
 
-void render_post_card(const BloknetPost& post, bool isOp,
-                      const BloknetLiveSnap& snap, BloknetUiState& state,
+void render_post_card(const BloknetPost& post, bool isOp, BloknetUiState& state,
                       const std::vector<const BloknetPost*>& allPosts) {
     ImGui::PushID(static_cast<int>(post.id));
     if (!isOp) ImGui::Indent(16.0f);
 
-    const ImVec4 idColor =
-        (post.liveSynth && snap.samosborActive && post.board == BloknetBoard::Samosbor)
-            ? crt::kDanger
-            : (post.liveSynth ? crt::kAmber : crt::kPhosphor);
+    const ImVec4 idColor = post.liveSynth ? crt::kAmber : crt::kPhosphor;
 
     ImGui::AlignTextToFramePadding();
     const float cardSp = ImGui::GetStyle().ItemSpacing.x;
@@ -1299,10 +1226,7 @@ void render_post_card(const BloknetPost& post, bool isOp,
         meta_chip(crt::kPhosphorDim, flBuf);
     }
     if (post.pinned) {
-        meta_chip(snap.samosborActive && post.board == BloknetBoard::Samosbor
-                      ? crt::kDanger
-                      : crt::kAmber,
-                  "[ВАЖНОЕ]");
+        meta_chip(crt::kAmber, "[ВАЖНОЕ]");
     }
     if (post.userAuthored) {
         meta_chip(crt::kAmber, "[ВАША ЗАПИСЬ]");
@@ -1327,11 +1251,7 @@ void render_post_card(const BloknetPost& post, bool isOp,
     }
 
     if (isOp && !post.title.empty()) {
-        const ImVec4 titleCol =
-            (post.liveSynth && snap.samosborActive && post.board == BloknetBoard::Samosbor)
-                ? crt::kDanger
-                : crt::kAmber;
-        ImGui::PushStyleColor(ImGuiCol_Text, titleCol);
+        ImGui::PushStyleColor(ImGuiCol_Text, crt::kAmber);
         ImGui::TextWrapped("%s", post.title.c_str());
         ImGui::PopStyleColor();
     }
@@ -1563,11 +1483,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
     } else if (snap.psi01 < 0.50f) {
         hdr_chip(crt::kAmber, "| ПОМЕХИ УЗЛА");
     }
-    if (snap.samosborActive) {
-        hdr_chip(crt::kDanger, "| [!] САМОСБОР");
-    } else if (snap.samosborWarning) {
-        hdr_chip(crt::kAmber, "| [!] СИРЕНА");
-    } else if (snap.powerOutages > 0u || snap.waterBreaches > 0u) {
+    if (snap.powerOutages > 0u || snap.waterBreaches > 0u) {
         char avBuf[80];
         std::snprintf(avBuf, sizeof avBuf, "| АВАРИИ: ЭЛ %u / ВОДА %u",
                       static_cast<std::uint32_t>(snap.powerOutages),
@@ -1630,12 +1546,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
             rowTabX = btnW;
         }
         const bool active = (state.activeBoard == b);
-        const ImVec4 col =
-            active ? crt::kAmber
-                   : ((b == BloknetBoard::Samosbor &&
-                       (snap.samosborActive || snap.samosborWarning))
-                          ? crt::kDanger
-                          : crt::kPhosphor);
+        const ImVec4 col = active ? crt::kAmber : crt::kPhosphor;
         if (crt_button(label, col)) {
             state.activeBoard = b;
         }
@@ -1869,11 +1780,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                 }
 
                 const ImVec4 titleCol =
-                    (op->liveSynth && snap.samosborActive &&
-                     op->board == BloknetBoard::Samosbor)
-                        ? crt::kDanger
-                        : (isSel ? crt::kAmber
-                                 : (op->pinned ? crt::kAmber : crt::kPhosphor));
+                    (isSel || op->pinned) ? crt::kAmber : crt::kPhosphor;
 
                 ImGui::SetCursorPos(ImVec2(cardStart.x + kCardPadX, cardStart.y + kCardPadY));
                 ImGui::PushStyleColor(ImGuiCol_Text, titleCol);
@@ -1896,24 +1803,15 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                 leftMeta[safeLeft] = '\0';
 
                 const char* tagText = nullptr;
-                ImVec4 tagCol = crt::kAmber;
-                if (op->liveSynth && snap.samosborActive &&
-                    op->board == BloknetBoard::Samosbor) {
-                    tagText = "[ТРЕВОГА]";
-                    tagCol = crt::kDanger;
-                } else if (op->liveSynth && op->pinned) {
+                if (op->liveSynth && op->pinned) {
                     tagText = "[СВОДКА]";
-                    tagCol = crt::kAmber;
                 } else if (op->liveSynth && op->id >= kBloknetProcIdBase &&
                            op->id <= kBloknetProcIdMax) {
                     tagText = "[ЭФИР]";
-                    tagCol = crt::kAmber;
                 } else if (op->pinned) {
                     tagText = "[ВАЖНОЕ]";
-                    tagCol = crt::kAmber;
                 } else if (op->userAuthored) {
                     tagText = "[ВАША]";
-                    tagCol = crt::kAmber;
                 }
 
                 char repBuf[32];
@@ -1930,7 +1828,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                     if (curX + 6.0f + tagW <= maxLeftX) {
                         curX += 6.0f;
                         ImGui::SetCursorPos(ImVec2(curX, metaY));
-                        ImGui::TextColored(tagCol, "%s", tagText);
+                        ImGui::TextColored(crt::kAmber, "%s", tagText);
                         curX += tagW;
                     }
                 }
@@ -2005,7 +1903,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                 ImGui::TextColored(crt::kPhosphorDim,
                                    "Выберите ветку слева или заведите новую.");
             } else {
-                render_post_card(*selectedOp, true, snap, state, s_allPosts);
+                render_post_card(*selectedOp, true, state, s_allPosts);
                 if (s_view.cachedRepliesFor != selectedOp->id) {
                     s_view.cachedRepliesFor = selectedOp->id;
                     s_view.replies.clear();
@@ -2020,7 +1918,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                               });
                 }
                 for (const BloknetPost* rep : s_view.replies) {
-                    render_post_card(*rep, false, snap, state, s_allPosts);
+                    render_post_card(*rep, false, state, s_allPosts);
                 }
             }
             s_feedScrollY = ImGui::GetScrollY();

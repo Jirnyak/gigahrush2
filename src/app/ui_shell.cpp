@@ -15,8 +15,6 @@ namespace {
 
 const char* death_tip_ru(DeathScreenCause cause) {
     switch (cause) {
-    case DeathScreenCause::Samosbor:
-        return "СОВЕТ: услышали сирену — бегите в кабину лифта (закройте створку) или за гермодверь.";
     case DeathScreenCause::Attrition:
         return "СОВЕТ: следите за едой, водой и сном — берите пайки в ящиках и пейте у фонтанчиков.";
     case DeathScreenCause::World:
@@ -29,7 +27,7 @@ const char* death_tip_ru(DeathScreenCause cause) {
     case DeathScreenCause::Unknown:
         break;
     }
-    return "СОВЕТ: обыщите ближайшие ящики, проверьте наводки в Хрущнете и держите путь к герме.";
+    return "СОВЕТ: обыщите ближайшие ящики и проверьте наводки в Хрущнете.";
 }
 
 }

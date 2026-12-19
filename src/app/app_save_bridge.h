@@ -51,7 +51,6 @@ struct NoiseField;
 class RebakeScheduler;
 struct RelationTick;
 struct RunLedger;
-struct SamosborState;
 }
 namespace gpu {
 class GpuMediumPass;
@@ -114,7 +113,6 @@ struct SaveBridgeCtx {
     game::Doors& doors;
     game::FloorRooms& floorRooms;
     game::NetworkTopology& floorNetwork;
-    game::SamosborState& samosbor;
     game::FastTravelState& fastTravel;
     game::CraftingState& crafting;
     game::ItemInstances& itemInstances;
@@ -169,8 +167,6 @@ struct SaveBridgeCtx {
     LayerId& mediumLayer;
     CameraMatrices& lastCamMat;
 
-    std::uint32_t& samosborCycles;
-    std::int16_t& samosborDamage;
     std::uint32_t& kills;
     std::uint32_t& deaths;
     std::uint32_t& playerDeaths;
@@ -213,7 +209,6 @@ struct SaveBridgeCtx {
     bool& newRunRetargetIntro;
     bool& reincarnateWanted;
     bool& runStartAutosaveWanted;
-    bool& samosborAutosaveWanted;
     bool& pauseMenuReturnWanted;
     int& pendingTeleport;
     int& pendingLandHub;

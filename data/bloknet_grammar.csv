@@ -134,9 +134,6 @@ ev_mmig,EventPrefix,Floor,Any,Bred,ANY,100,{date} Журнал лифтовой 
 ev_mbirth,EventPrefix,Floor,Any,Bred,ANY,100,{date} Запись поквартирной книги {floor_loc}: {event},префикс рождения макросима
 ev_mmar,EventPrefix,Floor,Any,Bred,ANY,100,{date} Весть из жилой секции {floor_loc}: {event},префикс брака макросима
 ev_myear,EventPrefix,Anomaly,Any,Bred,ANY,100,{date} Смена годового цикла стояка: {event},префикс нового года макросима
-ev_samw,EventPrefix,Samosbor,Any,Samosbor,ANY,100,{date} ЭКСТРЕННЫЙ ЦИРКУЛЯР: нарастает фон Самосбора {floor_loc}.,префикс предупреждения Самосбора
-ev_sama,EventPrefix,Samosbor,Any,Samosbor,ANY,100,{date} БОЕВАЯ ТРЕВОГА: активная волна Самосбора {floor_loc}!,префикс активного Самосбора
-ev_samf,EventPrefix,Samosbor,Any,Samosbor,ANY,100,{date} РАЗБОР ПОСЛЕ ВОЛНЫ {floor_loc}. Пережито волн: {count}.,префикс последствий Самосбора
 ev_pwr,EventPrefix,Hazard,Any,Zhek,ANY,100,{date} Диспетчерская по току {floor_loc}. Обесточено узлов: {count}.,префикс отключения питания
 ev_wtr,EventPrefix,Hazard,Any,Zhek,ANY,100,{date} Аварийный сигнал по воде {floor_loc}. Прорывов на линии: {count}.,префикс прорыва воды
 ti_sam_01,Title,Samosbor,Any,Samosbor,ANY,100,{floor_nom}: сирена пошла с перебоем — кто успел закрыть герму?,заголовок Самосбор

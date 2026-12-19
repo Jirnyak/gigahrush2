@@ -170,64 +170,18 @@ static NpcId seed_uniform(NpcPool& pool, int floor, std::uint32_t n, std::uint32
     return seed_floor_from_spec(pool, floor, uniform, seed);
 }
 
-// Прогон кадра: дрен триггеров (строки самосбора рождаются в set_floor)
-// + тик-проекция машины — замена шагу, детектировавшему границы самому.
-struct TriggerWalk {
-    TriggerSystem triggers;
-    EventBus bus;
-    NoiseField noise;
-    const vec3 anchor{1.0f, 1.0f, 1.0f};
-
-    void birth(int floorZ, std::uint32_t seed, std::uint64_t tick = 0) {
-        triggers.init();
-        bus.init(); // публикации шага идут в эту шину — как в кадре игры
-        triggers.set_floor(static_cast<std::int16_t>(floorZ), seed, tick);
-    }
-
-    SamosborTransition frame(SamosborState& st, std::uint32_t seed, int floorZ,
-                             std::uint64_t t, std::uint64_t t1,
-                             Chronicle* chron = nullptr) {
-        // заглушка CondView: условию сирены нужны только chron и tick
-        std::uint64_t nowTick = t;
-        const std::uint32_t liveLayer = 0u;
-        CondView view;
-        view.chron = chron;
-        view.body.tick = &nowTick;
-        view.body.liveLayer = &liveLayer;
-        TriggerCtx c;
-        c.bus = &bus;
-        c.chron = chron;
-        c.noise = &noise;
-        c.view = &view;
-        c.samosbor = &st;
-        c.emitterPos = &anchor;
-        c.layer = 0;
-        c.floor = static_cast<std::int16_t>(floorZ);
-        c.simTick = t;
-        TriggerDrainReport rep{};
-        triggers.drain(c, rep);
-        // Порядок кадра игры: дрен до bus.clear(); публикации шага
-        // читает дрен следующего кадра.
-        bus.clear();
-        return samosbor_step_floor(st, seed, floorZ, t, t1, &rep.samosbor, &bus);
-    }
-};
-
 #include "suite_props_game.inl"
 #include "suite_needs.inl"
 #include "suite_noise.inl"
 #include "suite_packs.inl"
-#include "suite_samosbor.inl"
 #include "suite_antourage.inl"
 #include "suite_saveload.inl"
 #include "suite_persist.inl"
 #include "suite_macrosim.inl"
 #include "suite_perceive.inl"
-#include "suite_samosborhud.inl"
 #include "suite_eventsweb.inl"
 #include "suite_barter.inl"
 #include "suite_npcpool.inl"
-#include "suite_samosbor2.inl"
 #include "suite_faction2.inl"
 #include "suite_chronicle.inl"
 #include "suite_action.inl"
@@ -1503,17 +1457,7 @@ static void test_mob_table() {
     CHECK(sborka.hp == 8 && sborka.dmg == 3 && sborka.speedMmps == 5700);
 }
 
-static void test_mob_depth_and_hp() {
-    // Depth drives the samosbor schedule now (the spawn V-budget went with the
-    // legacy spawner); the curve itself keeps its shape and saturation.
-    CHECK(mob_depth01(0) == 0.0f);
-    CHECK(mob_depth01(25) == 0.5f);
-    CHECK(mob_depth01(50) == 1.0f);
-    CHECK(mob_depth01(127) == 1.0f);   // saturated past kFloorZSpan
-    CHECK(mob_depth01(-50) == mob_depth01(50));  // mirror floors, one curve
-
-    // A level-1 instance sits at exactly its authored base HP — that is why the
-    // samosbor HP curve was chosen over the design-floor one.
+static void test_mob_hp_at_level() {
     CHECK(mob_hp_at_level(100, 1) == 100);
     CHECK(mob_hp_at_level(100, 12) == 232);   // 100 * (1 + 0.12*11)
     CHECK(mob_hp_at_level(100, 200) == mob_hp_at_level(100, 12)); // clamped
@@ -1579,107 +1523,6 @@ static void test_pickup_respects_stack_max() {
     CHECK(got.placed == cap);
     CHECK(got.destroyed);
     CHECK(!reg.valid(drop));
-}
-
-// Легаси-переборный спавн снесён (Б14/З11): SUT умерли с кодом.
-// Мостик макропоп ⇄ активный этаж — фог: воплощение из пула (В1а).
-static void test_fog_arrives_from_the_pool() {
-    // Local fixtures: the tick must run on a wave-shaped Active state, and the
-    // usual mid-phase transition is "nothing crossed".
-    const auto make_active = [] {
-        SamosborState st{};
-        st.phase = static_cast<std::uint8_t>(SamosborPhase::Active);
-        st.variant = static_cast<std::uint8_t>(SamosborVariant::Classic);
-        st.activeMs = 60u * 1000u;
-        st.phaseMs = 45u * 1000u;
-        st.phaseTotalMs = 60u * 1000u;
-        st.sealed = false;
-        return st;
-    };
-    const auto quiet_tr = [] { return SamosborTransition{}; };
-
-    World w;
-    const FloorSpec& spec = floor_spec(FloorKind::Padic);
-    generate_floor(w, -50, spec, 11u);
-
-    Registry reg;
-    NpcPool pool;
-    pool.init();
-    seed_uniform(pool, /*floor=*/-50, /*n=*/40, /*seed=*/9u);
-    CHECK(pool.count() >= 40u);
-
-    FloorRooms& fr = reg.ctx().emplace<FloorRooms>();
-    rooms_declare(fr, -50, spec, 11u);
-
-    const vec3 anchor{(64.0f + 0.5f) * kCellSize, (64.0f + 0.5f) * kCellSize,
-                      3.5f * kCellSize};
-    const std::uint8_t danger = danger_for_hostility(spec.hostility);
-    const SamosborState act = make_active();
-    const std::uint64_t t0 = kFogSpawnPeriodTicks;
-
-    // Inactive and off-cadence states are no-ops (the 249-of-250 branch).
-    SamosborState idle{};
-    const FogTickReport off = samosbor_fog_tick_at(
-        reg, pool, w, fr, idle, quiet_tr(), 0, anchor, -50, danger, t0);
-    CHECK(!off.censused && off.arrived == 0u && off.folded == 0u);
-    const FogTickReport skipped = samosbor_fog_tick_at(
-        reg, pool, w, fr, act, quiet_tr(), 0, anchor, -50, danger, t0 + 1u);
-    CHECK(!skipped.censused && skipped.arrived == 0u);
-
-    // On cadence: arrivals come FROM THE POOL, not from a table roster.
-    const FogTickReport fog = samosbor_fog_tick_at(
-        reg, pool, w, fr, act, quiet_tr(), 0, anchor, -50, danger, t0);
-    CHECK(fog.censused);
-    CHECK(fog.arrived > 0u);
-    CHECK(fog.arrived <= fog.target);
-    CHECK(count_layer_fog_records(reg, 0) == fog.arrived);
-    std::uint32_t totalArrived = fog.arrived;
-
-    // Every arrival is a pool body (NpcRef), standing in the annulus, tagged.
-    int badArrival = 0;
-    for (auto e : reg.view<const FogSpawn, const Transform>()) {
-        const NpcRef& ref = reg.get<const NpcRef>(e);
-        CHECK_LOOP(badArrival, npc_ref_current(pool, ref));
-        CHECK_LOOP(badArrival, pool.embodied(ref.id));
-        CHECK_LOOP(badArrival, pool.floor(ref.id) == -50);
-        const vec3& p = reg.get<const Transform>(e).pos;
-        const float d = wrap_dist2(anchor, p, kWorldExtent);
-        CHECK_LOOP(badArrival, d <= kThreatOuterRadiusM * kThreatOuterRadiusM);
-    }
-    CHECK(badArrival == 0);
-
-    // The pressure converges on the target; a tick past it spawns nobody.
-    for (std::uint32_t k = 2; k <= 12; ++k) {
-        const FogTickReport rep = samosbor_fog_tick_at(
-            reg, pool, w, fr, act, quiet_tr(), 0, anchor, -50, danger,
-            kFogSpawnPeriodTicks * k);
-        CHECK(rep.census.withinOuter <= fog.target);
-        totalArrived += rep.arrived;
-        if (rep.census.withinOuter == fog.target) {
-            const FogTickReport quiet = samosbor_fog_tick_at(
-                reg, pool, w, fr, act, quiet_tr(), 0, anchor, -50, danger,
-                kFogSpawnPeriodTicks * (k + 1u));
-            CHECK(quiet.wanted == 0 && quiet.arrived == 0u);
-            break;
-        }
-    }
-
-    // A phase edge is the A-life exit: tagged records fold back into the pool.
-    SamosborTransition ended;
-    ended.changed = true;
-    ended.steps = 1;
-    ended.activeEnded = true;
-    const std::uint32_t before = pool.count();
-    const FogTickReport cleared = samosbor_fog_tick_at(
-        reg, pool, w, fr, act, ended, 0, anchor, -50, danger,
-        kFogSpawnPeriodTicks * 13u);
-    CHECK(cleared.folded == totalArrived);
-    CHECK(cleared.arrived == 0u);
-    CHECK(count_layer_fog_records(reg, 0) == 0u);
-    CHECK(pool.count() == before);   // records survive the fold, nothing died
-    for (std::uint32_t id = 0; id < pool.count(); ++id)
-        if (pool.alive(static_cast<NpcId>(id)))
-            CHECK(!pool.embodied(static_cast<NpcId>(id)));
 }
 
 static void test_wander_moves_the_crowd() {
@@ -4553,7 +4396,7 @@ static void test_wave3a_regressions() {
 
 int main() {
     // Unbuffered stdio so redirected CI/agent runs show suite progress live
-    // instead of looking hung at the first long suite (npcpool/samosbor2).
+    // instead of looking hung at the first long suite (npcpool).
     setvbuf(stdout, nullptr, _IONBF, 0);
     setvbuf(stderr, nullptr, _IONBF, 0);
     test_inventory();
@@ -4575,8 +4418,7 @@ int main() {
     test_elevator_cabin_all();
     test_nav_realfloor();
     test_mob_table();
-    test_mob_depth_and_hp();
-    test_fog_arrives_from_the_pool();
+    test_mob_hp_at_level();
     test_spawn_door_gives_legs();
     test_pickup_respects_stack_max();
     test_wander_moves_the_crowd();
@@ -4604,7 +4446,6 @@ int main() {
     test_noise_all();
     test_sound_field_all();
     test_packs_all();
-    test_samosbor_all();
     test_pipes_hug_and_branch();
     test_antourage_all();
     test_antourage_carve_drops_the_wire();
@@ -4616,11 +4457,9 @@ int main() {
     test_persist_all();
     test_macrosim_all();
     test_perceive_all();
-    test_samosborhud_all();
     test_eventsweb_all();
     test_barter_all();
     test_npcpool_all();
-    test_samosbor2_all();
     test_faction2_all();
     test_chronicle_all();
     test_action_all();

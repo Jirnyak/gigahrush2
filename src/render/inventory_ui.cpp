@@ -1365,10 +1365,8 @@ void format_cond_atom_ru(const game::CondAtom& a, char* out, std::size_t cap) {
             std::snprintf(out, cap, "%s",
                           a.arg == 0 ? "в гермозоне" : "в особой зоне");
             break;
-        case game::CondAtomKind::Samosbor:
-            if (a.arg == 1) std::snprintf(out, cap, "при сирене");
-            else if (a.arg == 2) std::snprintf(out, cap, "при Самосборе");
-            else if (a.arg == 3) std::snprintf(out, cap, "при отбое");
+        case game::CondAtomKind::Anomaly:
+            std::snprintf(out, cap, "при аномалии");
             break;
         case game::CondAtomKind::Worn: {
             const game::ItemId it = game::item_of_row(a.obj.id);
@@ -1421,7 +1419,7 @@ int classify_perk_category(game::PerkId p) {
             for (const game::CondAtom& a : game::kCondTable[ef.when].atoms) {
                 if (a.kind == game::CondAtomKind::Medium ||
                     a.kind == game::CondAtomKind::Room ||
-                    a.kind == game::CondAtomKind::Samosbor ||
+                    a.kind == game::CondAtomKind::Anomaly ||
                     a.kind == game::CondAtomKind::Worn) {
                     if (a.kind == game::CondAtomKind::Worn &&
                         (a.obj.id == 453u || a.obj.id == 451u))
@@ -1570,7 +1568,7 @@ void draw_character_sheet(InvUiState& st, const InvUiPolicy& policy, InvUiReques
                            static_cast<unsigned>(game::perks_taken(rs)),
                            static_cast<unsigned>(perkPts));
         static constexpr const char* kCats[] = {
-            "Все", "Бой", "Выживание", "Среда и Самосбор", "Груз и Ремесло"};
+            "Все", "Бой", "Выживание", "Среда и аномалии", "Груз и Ремесло"};
         const float innerW = std::max(180.0f, ImGui::GetContentRegionAvail().x);
         ImGui::SetNextItemWidth(std::min(200.0f, innerW * 0.48f));
         ImGui::Combo("##perk_cat", &st.perkCategory, kCats, 5);

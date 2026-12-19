@@ -23,7 +23,6 @@
 #include "game/item_instance.h"
 #include "game/look_step.h"
 #include "game/macro_sim.h"
-#include "game/mob_spawn.h"
 #include "game/needs.h"
 #include "game/network.h"
 #include "game/noise.h"
@@ -35,7 +34,6 @@
 #include "game/prop_system.h"
 #include "game/rebake.h"
 #include "game/room.h"
-#include "game/samosbor.h"
 #include "game/serve.h"
 #include "game/trigger.h"
 #include "game/wander.h"
@@ -118,10 +116,6 @@ struct FloorTally {
     CarveTally carve{};
     DeathCauses deathCauses{};
     InputDeath inputDeath{};
-    SamosborTransition samosborTr{};
-    FogTickReport fog{};
-    std::uint32_t samosborCycles = 0;
-    std::int16_t samosborDamage = 0;
     int needsHpLost = 0;
 };
 
@@ -154,7 +148,6 @@ struct ActiveFloor {
     RebakeScheduler nav;
     Doors doors;
     NetworkTopology network;
-    SamosborState samosbor{};
     AiConfig aiCfg;
     AiMemory aiMem;
     DiffusionDriver diffusion;
@@ -162,8 +155,8 @@ struct ActiveFloor {
 
     int number = 0;
     LayerId layer = kInvalidLayer;
+    std::uint32_t anomalies = 0;
     Entity player = entt::null;
-    SamosborTransition samosborDrain{};
     bool witnessHold = false;
 
     std::vector<std::uint32_t> doorDirty;
@@ -207,8 +200,8 @@ struct Core {
     CondView condView;
 
     Core() {
-        condView.body = {&floor.reg,   &tower.pool,           &tower.passport.tick,
-                         &floor.layer, &floor.samosbor.phase, &floor.stack,
+        condView.body = {&floor.reg,   &tower.pool,      &tower.passport.tick,
+                         &floor.layer, &floor.anomalies, &floor.stack,
                          &floor.nav.light_vis(), &floor.lights.table};
         condView.chron = &tower.chron;
         condView.rel = &tower.factionRel;
@@ -236,7 +229,6 @@ enum class FloorStep : std::uint8_t {
     AiEquip,
     Controller,
     InputSteer,
-    Anomaly,
     AiFight,
     Patrol,
     Serve,

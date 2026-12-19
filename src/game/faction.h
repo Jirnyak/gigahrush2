@@ -23,10 +23,6 @@ static_assert(kFactionCount == 6, "five societies and the player's own faction")
 inline constexpr std::size_t kSocietyCount = static_cast<std::size_t>(Faction::Own);
 inline constexpr std::uint8_t kFactionOwn = static_cast<std::uint8_t>(Faction::Own);
 
-// Reserved for danger, never for a society: samosbor's own colour. Kept here so
-// it is visible next to the faction hues and cannot be reused by accident.
-inline constexpr vec3 kSamosborRed{0.902f, 0.306f, 0.361f};  // #e64e5c
-
 inline vec3 faction_color(std::uint16_t faction, std::uint32_t jitterKey) {
     static const vec3 kFactionHue[kFactionCount] = {
         {0.290f, 0.745f, 0.569f},  // Citizens    #4abe91 green-teal

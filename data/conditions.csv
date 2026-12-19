@@ -28,14 +28,14 @@ in_toxic_gas_unmasked,medium:self:toxic_gas:1|!worn:self:ip4_gasmask:1,тело 
 in_smoke,medium:self:smoke:1,хотя бы одна из трёх выборок тела в дыму
 in_smoke_unmasked,medium:self:smoke:1|!worn:self:ip4_gasmask:1,тело в дыму без противогаза ИП-4
 in_hermetic,room:self:hermetic:1,тело находится в гермозоне
-samosbor_active,samosbor:self:active:1,на этаже идёт активная фаза самосбора
+samosbor_active,anomaly:self:called:1,на этаже идёт вызываемая аномалия (самосбор)
 enduring_2,attr:self:end:2,выносливость не ниже 2
 enduring_4,attr:self:end:4,выносливость не ниже 4
 vital_2,attr:self:vit:2,живучесть не ниже 2
 vital_4,attr:self:vit:4,живучесть не ниже 4
 willful_2,attr:self:wil:2,воля не ниже 2
 willful_4,attr:self:wil:4,воля не ниже 4
-samosbor_warning,samosbor:self:warning:1,на этаже воет сирена предупреждения самосбора
+samosbor_warning,anomaly:self:called:1,на этаже идёт вызываемая аномалия; сирена станет своей строкой аномалий — тогда условие назовёт её
 holding_flashlight,worn:self:flashlight:1,в слоте инструмента держится фонарик
 holding_wrench,worn:self:wrench:1,в руках гаечный ключ слесаря
 holding_crowbar,worn:self:crowbar:1,в руках тяжёлый лом
@@ -48,7 +48,7 @@ in_methane,medium:self:methane:1,хотя бы одна из трёх выбор
 in_work_room,offers:self:work:1,тело находится в рабочей комнате (терминал или пост)
 in_kitchen,offers:self:eat:1,тело находится на кухне или у плиты
 in_storage,offers:self:store:1,тело находится в кладовой или хранилище
-samosbor_aftermath,samosbor:self:aftermath:1,на этаже идёт фаза отбоя после самосбора
+samosbor_aftermath,anomaly:self:called:1,на этаже идёт вызываемая аномалия; фазы отбоя у аномалии нет
 holding_pipe_wrench,worn:self:pipe_wrench:1,в руках тяжёлый трубный ключ слесаря
 holding_bunker_lantern,worn:self:bunker_hand_lantern:1,в слоте инструмента аккумуляторный фонарь ФОС
 holding_bolt_cutter,worn:self:heavy_bolt_cutter:1,в руках аварийный болторез
@@ -80,7 +80,7 @@ has_spore_print,bag:self:spore_print:1,в сумке есть споровый �
 has_substrate,bag:self:substrate_sack:1,в сумке есть мешок субстрата
 has_starter_coil,bag:self:magnetic_starter_coil:1,в сумке есть пускатель ПМЕ-211
 has_veretar_sand,bag:self:sealed_veretar_sand:1,в сумке есть герметичный белый песок Веретара
-in_hermetic_samosbor,room:self:hermetic:1|samosbor:self:active:1,тело в гермозоне во время активного самосбора
+in_hermetic_samosbor,room:self:hermetic:1|anomaly:self:called:1,тело в гермозоне во время вызываемой аномалии (самосбора)
 in_nest_room,room:self:nest:1,тело находится в комнате с логовом тварей
 partner_wild,faction:partner:wild:1,собеседник из диких
 partner_friendly,relation:partner::20,собеседник относится дружелюбно (отношение не ниже 20)

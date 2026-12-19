@@ -26,7 +26,6 @@ struct PlaceTick;
 class RebakeScheduler;
 struct RelationTick;
 struct RunLedger;
-struct SamosborState;
 }
 namespace gpu {
 class GpuCullPass;
@@ -68,9 +67,6 @@ struct DebugOverlayCtx {
     const game::FloorRegistry& registry;
     const game::RebakeScheduler& nav;
     const game::FloorRooms& floorRooms;
-    const game::SamosborState& samosbor;
-    std::uint32_t samosborCycles = 0;
-    std::int16_t samosborDamage = 0;
     const game::NeedsTick& needs;
     int needsHpLost = 0;
     std::uint32_t meleeHits = 0;

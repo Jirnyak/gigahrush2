@@ -158,7 +158,7 @@ void say_node(const ConvContext& ctx, const ConvState& st) {
                 if (ctx.speech != nullptr) {
                     char barkBuf[kSpeechComposeCap] = {};
                     SpeechContext sc = (ctx.reg != nullptr)
-                                           ? speech_context(*ctx.reg, *ctx.pool, ctx.npc, 0u)
+                                           ? speech_context(*ctx.reg, *ctx.pool, ctx.npc)
                                            : SpeechContext{};
                     if (ctx.reg == nullptr) {
                         sc.hp = ctx.pool->hp(ctx.npc);

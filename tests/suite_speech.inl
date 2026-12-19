@@ -7,7 +7,6 @@
 #include "game/ai.h"
 #include "game/embody.h"
 #include "game/needs.h"
-#include "game/samosbor.h"
 
 namespace speech_t {
 
@@ -248,21 +247,6 @@ void test_situation_ladder() {
         CHECK(c.needs.seeded == 0);
     }
 
-    // The siren outranks everyone, including a body that is starving, fighting and
-    // nearly dead. Nobody gossips through a siren.
-    {
-        SpeechContext c;
-        c.verb = kVerbCombat;
-        c.hp = 1;
-        c.maxHp = 100;
-        c.needs.seeded = 1;
-        c.needs.food = 0.0f;
-        c.samosborPhase = static_cast<std::uint8_t>(SamosborPhase::Warning);
-        CHECK(speech_situation(c) == SpeechSituation::Hide);
-        c.samosborPhase = static_cast<std::uint8_t>(SamosborPhase::Active);
-        CHECK(speech_situation(c) == SpeechSituation::Fog);
-    }
-
     // Events in progress, then states.
     {
         SpeechContext c;
@@ -297,16 +281,6 @@ void test_situation_ladder() {
         c.maxHp = 0;  // no pool at all must not divide-by-zero into Wounded
         c.hp = 0;
         CHECK(speech_situation(c) == SpeechSituation::Ambient);
-    }
-
-    // Aftermath sits below being hurt and above the needs.
-    {
-        SpeechContext c;
-        c.samosborPhase = static_cast<std::uint8_t>(SamosborPhase::Aftermath);
-        CHECK(speech_situation(c) == SpeechSituation::After);
-        c.hp = 1;
-        c.maxHp = 100;
-        CHECK(speech_situation(c) == SpeechSituation::Wounded);
     }
 
     // The committed intent owns the needs mapping — speech reads the DECISION rather
@@ -466,22 +440,15 @@ void test_pool_entry() {
     reg.emplace<AiBrain>(ea, brain);
 
     {
-        const SpeechContext c = speech_context(reg, pool, a, 0u);
+        const SpeechContext c = speech_context(reg, pool, a);
         CHECK(c.verb == kVerbSocial);           // read off the embodied entity
         CHECK(c.hp == 100 && c.maxHp == 100);      // read off the pool columns
-        CHECK(c.samosborPhase == 0);
         CHECK(speech_situation(c) == SpeechSituation::Social);
-    }
-    {
-        // The phase argument is what makes the samosbor kinds reachable at all.
-        const SpeechContext c = speech_context(
-            reg, pool, a, static_cast<std::uint8_t>(SamosborPhase::Warning));
-        CHECK(speech_situation(c) == SpeechSituation::Hide);
     }
     {
         // A record with no embodied entity (brain dormant, or not yet embodied) gets
         // kVerbNone and falls through to the pool state — here, low HP.
-        const SpeechContext c = speech_context(reg, pool, b, 0u);
+        const SpeechContext c = speech_context(reg, pool, b);
         CHECK(c.verb == kVerbNone);
         CHECK(c.hp == 10 && c.maxHp == 100);
         CHECK(speech_situation(c) == SpeechSituation::Wounded);
@@ -490,7 +457,7 @@ void test_pool_entry() {
         // The pool's survival clock travels into the context, `seeded` included — so a
         // freshly spawned record does NOT read as starving.
         pool.needs(a) = needs_roll(1234u);
-        const SpeechContext c = speech_context(reg, pool, a, 0u);
+        const SpeechContext c = speech_context(reg, pool, a);
         CHECK(c.needs.seeded == pool.needs(a).seeded);
         CHECK(c.needs.food == pool.needs(a).food);
     }
@@ -560,11 +527,6 @@ void test_procedural_grammar() {
                     ctx.maxPsi = 100u;
                     ctx.floorZ = kFloors[fl];
                     ctx.envFlags = kEnvCases[e];
-                    if (pi == 3 && e == 0) {
-                        ctx.samosborPhase = static_cast<std::uint8_t>(SamosborPhase::Active);
-                    } else if (pi == 1 && e == 1) {
-                        ctx.samosborPhase = static_cast<std::uint8_t>(SamosborPhase::Warning);
-                    }
                     for (std::uint32_t s = 0; s < 16u; ++s) {
                         SpeechMemory mem;
                         char buf[kSpeechComposeCap] = {};
@@ -643,17 +605,13 @@ void test_procedural_grammar() {
             ctx.psi = 10;
             ctx.maxPsi = 100;
             ctx.floorZ = -2;
-            ctx.samosborPhase = static_cast<std::uint8_t>(SamosborPhase::Active);
             char buf[kSpeechComposeCap] = {};
             SpeechComposeInfo info{};
             const std::size_t n = speech_compose(
                 mem, static_cast<NpcId>(900 + k), ctx, f,
                 static_cast<std::uint32_t>(0xDEADu + k * 53u + f * 17u),
                 buf, sizeof(buf), &info);
-            if (n == 0u || n >= sizeof(buf) || utf8_lead_bytes(buf) <= 0 ||
-                info.situation != SpeechSituation::Fog) {
-                ++seamBad;
-            }
+            if (n == 0u || n >= sizeof(buf) || utf8_lead_bytes(buf) <= 0) ++seamBad;
             if (info.madness == 3u) ++seamMad3;
             if (info.rhythm >= 7u) ++seamShiftHits;
             if (info.echoed) ++seamEchoHits;

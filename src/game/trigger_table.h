@@ -12,16 +12,14 @@
 
 namespace giga::game {
 
-inline constexpr std::size_t kTriggerTableCount = 3;
+inline constexpr std::size_t kTriggerTableCount = 0;
 static_assert(kTriggerTableCount <= kTriggerRowsMax,
               "общих строк ядра больше горячего этажа — расширь "
               "kTriggerRowsMax осознанно");
 
 // Порядок строк — порядок проверки: общие первыми, модульные в хвост.
 inline constexpr std::array<TriggerRow, kTriggerTableCount> kTriggerTable = {{
-    TriggerRow{.atTick = 0u, .id = 0x19CE3EC8u, .pollPeriod = 0u, .anchor = ObjectRef{ObjectKind::None, 0, 0, 0u}, .cooldownTicks = 0u, .condId = 0xFFFFu, .radiusCells = 0u, .source = static_cast<std::uint8_t>(TriggerSource::Bus), .eventType = static_cast<std::uint8_t>(EventType::SamosborPhase), .filterMask = 0x01u, .where = static_cast<std::uint8_t>(TriggerWhere::None), .door = static_cast<std::uint8_t>(TriggerDoor::FileFact), .repeat = static_cast<std::uint8_t>(TriggerRepeat::Every), .enabled = 1u, .filterA = 1u, .filterB = 0u, .filterC = 0u, .args = {0x18, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},  // samosbor_fact
-    TriggerRow{.atTick = 0u, .id = 0x1597EBDEu, .pollPeriod = 0u, .anchor = ObjectRef{ObjectKind::None, 0, 0, 0u}, .cooldownTicks = 0u, .condId = 0xFFFFu, .radiusCells = 0u, .source = static_cast<std::uint8_t>(TriggerSource::Bus), .eventType = static_cast<std::uint8_t>(EventType::SamosborPhase), .filterMask = 0x01u, .where = static_cast<std::uint8_t>(TriggerWhere::None), .door = static_cast<std::uint8_t>(TriggerDoor::FileFact), .repeat = static_cast<std::uint8_t>(TriggerRepeat::Every), .enabled = 1u, .filterA = 4u, .filterB = 0u, .filterC = 0u, .args = {0x19, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},  // samosbor_end_fact
-    TriggerRow{.atTick = 0u, .id = 0xAE3B2763u, .pollPeriod = 125u, .anchor = ObjectRef{ObjectKind::None, 0, 0, 0u}, .cooldownTicks = 0u, .condId = 0x75u, .radiusCells = 0u, .source = static_cast<std::uint8_t>(TriggerSource::Poll), .eventType = static_cast<std::uint8_t>(EventType::None), .filterMask = 0x00u, .where = static_cast<std::uint8_t>(TriggerWhere::None), .door = static_cast<std::uint8_t>(TriggerDoor::SoundNow), .repeat = static_cast<std::uint8_t>(TriggerRepeat::Every), .enabled = 1u, .filterA = 0u, .filterB = 0u, .filterC = 0u, .args = {0x21, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},  // floor_siren
+
 }};
 
 } // namespace giga::game

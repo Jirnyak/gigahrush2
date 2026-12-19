@@ -123,7 +123,6 @@ perceive            L7
 place               L7   # решение агента (S13)
 player_command      L7   # команда телу от корня ввода
 ranged_pick         L7
-samosbor            L7   # мир-актор над телами
 serve               L7   # дверь утоления
 serve_step          L7   # проход serve_step и serve_busy (S33 п.4)
 settle              L7   # доселение (S26)
@@ -191,7 +190,7 @@ trigger_table       T    # кодоген gen_trigger_table: строки trigge
 prop_verb           T    # глагол вещи: аргмакс строки пропа по глаголам деяния
 quantity            T    # словарь величин тела и операций эффекта (S34 Б4)
 ranged_table        T
-anomaly_table       T    # кодоген gen_anomaly_table: виды аномалий anomalies.csv — вес, длительность, угроза, Печать, тексты
+anomaly_table       T    # кодоген gen_anomaly_table: реестр аномалий anomalies.csv — режим, вес жребия, тексты
 sound_table         T    # кодоген gen_sound_table: строки sounds.csv — род, громкость, жизнь шума, тембр
 sound_cue_table     T    # кодоген gen_sound_cue_table: строки sound_cues.csv — звук, действие, предмет, момент
 vendor              T    # курс по номеру фракции

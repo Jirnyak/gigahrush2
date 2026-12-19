@@ -35,7 +35,6 @@ struct JournalContext {
     std::size_t chronicleCount = 0;
     const JournalFloorEntry* floors = nullptr;
     std::size_t floorCount = 0;
-    std::uint16_t samosborCount = 0;
 };
 
 bool journal_ui_draw(const JournalRow* rows, std::size_t n,

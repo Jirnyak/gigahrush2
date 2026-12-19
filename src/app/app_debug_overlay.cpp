@@ -45,7 +45,6 @@
 #include "game/rebake.h"
 #include "game/room.h"
 #include "game/rpg.h"
-#include "game/samosbor.h"
 #include "game/sound_field.h"
 #include "game/speech.h"
 #include "game/weapon_table.h"
@@ -578,25 +577,6 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
     }
 
     {
-        const auto ph = static_cast<game::SamosborPhase>(ctx.samosbor.phase);
-        const bool danger = ph == game::SamosborPhase::Warning ||
-                            ph == game::SamosborPhase::Active;
-        if (danger)
-            ImGui::TextColored(
-                crt::kDanger, "SAMOSBOR %s  %s  %.0f%%  (%.1f s left)",
-                game::samosbor_phase_name(ph),
-                game::samosbor_variant_name(
-                    static_cast<game::SamosborVariant>(ctx.samosbor.variant)),
-                game::samosbor_phase01(ctx.samosbor) * 100.0f,
-                ctx.samosbor.phaseMs * 0.001f);
-        else
-            ImGui::Text("samosbor %s  (%.0f s %s)",
-                        game::samosbor_phase_name(ph),
-                        ctx.samosbor.phaseMs * 0.001f,
-                        ph == game::SamosborPhase::Idle ? "to warning" : "left");
-        ImGui::Text("duty here %.1f%% | cycles %u | took %d hp",
-                    game::samosbor_duty01(ctx.currentFloor) * 100.0f,
-                    ctx.samosborCycles, ctx.samosborDamage);
         if (ctx.elevDiagLine && ctx.elevDiagLine[0] &&
             ctx.simTick >= ctx.elevDiagAt &&
             ctx.simTick - ctx.elevDiagAt < 8u * kSimHz)

@@ -10,7 +10,6 @@
 #include "game/condition.h"
 #include "game/embody.h"
 #include "game/needs.h"
-#include "game/samosbor.h"
 #include "game/speech_grammar_table.h"
 #include "world/types.h"
 
@@ -18,11 +17,6 @@ namespace giga::game {
 
 // Глагольные ситуации идут через колонку speech_group (verbs.csv); порядок
 // ситуаций стережёт сверка с SITUATIONS генератора speech-таблицы.
-static_assert(static_cast<std::uint8_t>(SamosborPhase::Idle) == 0 &&
-                  static_cast<std::uint8_t>(SamosborPhase::Warning) == 1 &&
-                  static_cast<std::uint8_t>(SamosborPhase::Active) == 2 &&
-                  static_cast<std::uint8_t>(SamosborPhase::Aftermath) == 3,
-              "speech_situation maps SamosborPhase by value; samosbor.h reordered it");
 
 namespace {
 
@@ -310,10 +304,8 @@ const char* speech_text(std::uint16_t index) {
     return kSpeechText[index];
 }
 
-SpeechContext speech_context(const Registry& reg, const NpcPool& pool, NpcId speaker,
-                             std::uint8_t samosborPhase) {
+SpeechContext speech_context(const Registry& reg, const NpcPool& pool, NpcId speaker) {
     SpeechContext c;
-    c.samosborPhase = samosborPhase;
 
     NpcPool& p = const_cast<NpcPool&>(pool);
     if (p.valid(speaker)) {
@@ -326,8 +318,6 @@ SpeechContext speech_context(const Registry& reg, const NpcPool& pool, NpcId spe
         const std::int16_t fl = p.floor(speaker);
         c.floorZ = (fl == kNoFloorLabel) ? 0 : fl;
     }
-    if (samosborPhase == static_cast<std::uint8_t>(SamosborPhase::Aftermath))
-        c.envFlags |= SpeechEnvPostRaid;
 
     // The committed verb lives on the embodied entity, not the record. One linear
     // pass over the embodied set, at most once per kSpeechCooldownTicks.
@@ -340,11 +330,6 @@ SpeechContext speech_context(const Registry& reg, const NpcPool& pool, NpcId spe
 }
 
 SpeechSituation speech_situation(const SpeechContext& c) {
-    if (c.samosborPhase == static_cast<std::uint8_t>(SamosborPhase::Warning))
-        return SpeechSituation::Hide;
-    if (c.samosborPhase == static_cast<std::uint8_t>(SamosborPhase::Active))
-        return SpeechSituation::Fog;
-
     // Глагольные ситуации — из колонки speech_group (verbs.csv). Порядок прежний:
     // бой/бегство раньше крови, кровь раньше нужд; none/неизвестный глагол — вниз.
     const bool haveVerb = c.verb < kVerbCount;
@@ -361,10 +346,6 @@ SpeechSituation speech_situation(const SpeechContext& c) {
         static_cast<float>(c.hp) <=
             static_cast<float>(c.maxHp) * kSpeechWoundedHpFrac)
         return SpeechSituation::Wounded;
-
-    // 4. The fog has been and gone.
-    if (c.samosborPhase == static_cast<std::uint8_t>(SamosborPhase::Aftermath))
-        return SpeechSituation::After;
 
     // 5. Needs, from the committed verb first. Позиция прежнего switch по
     // IntentId — ДО severity-фолбэка, поэтому нужды НЕ в speech_group.
@@ -517,10 +498,6 @@ std::uint8_t compute_madness(const SpeechContext& ctx, std::uint16_t faction) {
             : 1.0f;
     const bool deep =
         (ctx.floorZ != kNoFloorLabel) && (ctx.floorZ <= -2 || ctx.floorZ >= 15);
-    const bool activeFog =
-        ctx.samosborPhase == static_cast<std::uint8_t>(SamosborPhase::Active);
-    const bool warnFog =
-        ctx.samosborPhase == static_cast<std::uint8_t>(SamosborPhase::Warning);
     const bool cult = faction == static_cast<std::uint16_t>(Faction::Cultists);
     const bool wild = faction == static_cast<std::uint16_t>(Faction::Wild);
 
@@ -529,12 +506,9 @@ std::uint8_t compute_madness(const SpeechContext& ctx, std::uint16_t faction) {
     else if (psiFrac < 0.35f) m = 2;
     else if (psiFrac < 0.60f) m = 1;
 
-    if (activeFog) m = std::max(m, 2) + ((m >= 2 || cult || deep) ? 1 : 0);
-    else if (warnFog) m = std::max(m, 1);
-
-    if (deep && m < 2 && (psiFrac < 0.80f || cult || warnFog || activeFog)) ++m;
-    if (cult && m == 0 && (deep || warnFog || activeFog || psiFrac < 0.75f)) m = 1;
-    if (wild && m == 0 && (psiFrac < 0.55f || activeFog)) m = 1;
+    if (deep && m < 2 && (psiFrac < 0.80f || cult)) ++m;
+    if (cult && m == 0 && (deep || psiFrac < 0.75f)) m = 1;
+    if (wild && m == 0 && psiFrac < 0.55f) m = 1;
     if (m > 3) m = 3;
     return static_cast<std::uint8_t>(m);
 }
