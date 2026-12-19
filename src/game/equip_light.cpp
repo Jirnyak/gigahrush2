@@ -73,6 +73,9 @@ void equip_lamps_step(const Registry& reg, const NpcPool& pool, LayerId layer,
                              ? std::cos(static_cast<float>(ld.coneDeg) * (3.14159265f / 180.0f))
                              : kLampOmni;
             h.flicker = ld.flicker;
+            h.seed = static_cast<std::uint32_t>(entt::to_integral(e)) *
+                         static_cast<std::uint32_t>(kEquipSlotCount) +
+                     static_cast<std::uint32_t>(r);
             out.push_back(h);
         }
     }

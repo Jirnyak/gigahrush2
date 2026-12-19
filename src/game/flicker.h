@@ -3,8 +3,6 @@
 #include <cmath>
 #include <cstdint>
 
-#include "core/math.h"
-
 namespace giga::game {
 
 enum class FlickerProfile : std::uint8_t {
@@ -26,35 +24,33 @@ inline float flicker_hash11(float p) {
     return out;
 }
 
-inline float flicker_factor(FlickerProfile profile, const vec3& pos, float t) {
-    if (!std::isfinite(t) || !std::isfinite(pos.x) || !std::isfinite(pos.y) ||
-        !std::isfinite(pos.z))
-        return 1.0f;
+inline float flicker_factor(FlickerProfile profile, std::uint32_t seed, float t) {
+    if (!std::isfinite(t)) return 1.0f;
     const float safeT = t < 0.0f ? 0.0f : t;
+    const float ph = flicker_hash11(
+        static_cast<float>(static_cast<std::uint16_t>(seed ^ (seed >> 16u))));
+    const float rad = 6.2831853f * ph;
     float out = 1.0f;
     switch (profile) {
         case FlickerProfile::Mains: {
-            const float flick =
-                std::sin(safeT * 12.0f + pos.x * 1.7f + pos.z * 2.3f) * 0.18f;
-            const float phase =
-                safeT * 47.0f + pos.x * 3.1f + pos.z * 5.7f;
+            const float flick = std::sin(safeT * 12.0f + rad) * 0.18f;
+            const float phase = safeT * 47.0f + ph;
             if (!std::isfinite(phase)) return 1.0f;
             const float micro = phase - std::floor(phase);
             out = 1.0f + flick + (micro < 0.07f ? -0.50f : 0.0f);
             break;
         }
         case FlickerProfile::Arc: {
-            const float stepTime =
-                std::floor(safeT * 22.0f + (pos.x + pos.z) * 3.0f);
+            const float stepTime = std::floor(safeT * 22.0f + ph);
             const float stoch =
-                1.0f + ((flicker_hash11(stepTime) >= 0.20f ? 1.0f : 0.0f) - 1.0f) * 0.30f;
-            const float hum = 1.0f + 0.06f * std::sin(safeT * 377.0f + pos.x);
+                1.0f + ((flicker_hash11(stepTime + ph) >= 0.20f ? 1.0f : 0.0f) - 1.0f) * 0.30f;
+            const float hum = 1.0f + 0.06f * std::sin(safeT * 377.0f + rad);
             out = stoch * hum;
             break;
         }
         case FlickerProfile::Pulse: {
-            const float b = 1.0f + 0.28f * std::sin(safeT * 2.2f + pos.x + pos.z) +
-                            0.10f * std::cos(safeT * 4.3f + (pos.x + pos.z) * 1.7f);
+            const float b = 1.0f + 0.28f * std::sin(safeT * 2.2f + rad) +
+                            0.10f * std::cos(safeT * 4.3f + 1.7f * rad);
             if (!std::isfinite(b)) return 1.0f;
             out = b > 0.05f ? b : 0.05f;
             break;

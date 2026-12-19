@@ -131,7 +131,7 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
             (safeNoFlicker
                  ? 1.0f
                  : game::flicker_factor(
-                       static_cast<game::FlickerProfile>(h.flicker), h.pos,
+                       static_cast<game::FlickerProfile>(h.flicker), h.seed,
                        timeSec));
         const bool isSpot = h.cosOuter > -1.5f;
         const std::uint8_t tier = isSpot ? 0u : 1u;
@@ -157,8 +157,8 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
             (safeNoFlicker
                  ? 1.0f
                  : game::flicker_factor(
-                       static_cast<game::FlickerProfile>(ld.flicker), tr.pos,
-                       timeSec));
+                       static_cast<game::FlickerProfile>(ld.flicker),
+                       static_cast<std::uint32_t>(entt::to_integral(e)), timeSec));
         const std::uint64_t key =
             (1ull << 56u) | (1ull << 48u) |
             static_cast<std::uint64_t>(entt::to_integral(e));
@@ -241,7 +241,7 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
                     float d2 = 0.0f;
                     if (light_reaches_view(pos, pl.radiusM, d2)) {
                         intensity =
-                            baseLevel * game::flicker_factor(prof, pos, timeSec);
+                            baseLevel * game::flicker_factor(prof, pl.slot, timeSec);
                     }
                 }
                 grid.set_static_intensity(pl.slot, intensity);
@@ -259,8 +259,8 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
                 safeNoFlicker
                     ? 1.0f
                     : game::flicker_factor(
-                          static_cast<game::FlickerProfile>(pl.flicker), pos,
-                          timeSec);
+                          static_cast<game::FlickerProfile>(pl.flicker),
+                          static_cast<std::uint32_t>(entt::to_integral(e)), timeSec);
             const std::uint8_t tier =
                 is_priority_beacon(pl.lightId) ? 1u : 2u;
             const std::uint64_t key =

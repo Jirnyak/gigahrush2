@@ -48,6 +48,7 @@ struct HandLamp {
     float level = 0.0f;
     float cosOuter = kLampOmni;
     std::uint8_t flicker = 0;
+    std::uint32_t seed = 0;
 };
 
 struct LampTable {
