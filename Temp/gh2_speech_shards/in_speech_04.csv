@@ -1,0 +1,1061 @@
+row_idx,text_hash,situation,faction,text_ru,text_en
+3180,0x8341dd3d4738c9af,SLEEP,WILD,"Лёг бы прямо за бочками на пару часов, да пол ледяной тянет в спину...","I'd crash behind those drums for two hours, only cold slab cuts straight to spine..."
+3181,0x26905d535aa4a93,SLEEP,WILD,"Ты дежуришь первым, а я придавлю массу, через смену поменяемся, без обмана.","You pull first watch while I catch shut-eye; swap clean at turn, zero tricks."
+3182,0x7bd22ad2f12821d0,SLEEP,WILD,Вторые сутки на ногах и крепком чифире... руки уже подрагивают на спуске.,Second day straight on my feet and bitter tea... trigger finger keeps twitching.
+3183,0xf5a7e14a732ea20,SLEEP,WILD,Сил нет тащить этот тяжёлый мешок дальше... скину железо в сухой уголок.,Zero juice left hauling this heavy sack farther... dumping scrap in a dry nook.
+3184,0x7a5ff950443f7d50,SLEEP,WILD,"Опять кто-то храпит на весь туннель, хоть шапкой рот затыкай!",Somebody snoring loud enough to wake the whole tunnel; stuff a cap in it!
+3185,0x563129fe05f3000f,SLEEP,WILD,"Вздремну у тёплой трубы минут двадцать, крикни, если фонарь вдали покажется.",Catching twenty minutes by the warm riser; yell soon as lantern glare hits tracks.
+3186,0x68971db0e76a4973,RELIEF,WILD,"Ну и повезло же! И шкура цела, и полные карманы железа вынесли с пролёта!",Sweet luck! Kept our hides in one piece and hauled packed pockets off the span!
+3187,0x3087a059a5eacf3e,RELIEF,WILD,Наряд прошёл мимо и даже не заметил нашу дыру в перегородке! Живём дальше!,Patrol marched clean past without spotting our hole in the wall! Still breathing!
+3188,0x2d7c56d4e103cd2d,RELIEF,WILD,"Отдышались, пацаны? Тогда вытряхиваем пыль из ушей и идём делить добычу.","Caught your wind, boys? Shake concrete dust out and let's split the haul."
+3189,0x4e5f46df1f994cf3,RELIEF,WILD,Дверь выстояла до самого отбоя! Не зря мы туда рельс кусок подсунули!,Door held solid till all-clear! Smart move jamming that rail iron under the frame!
+3190,0x32a0187c9890714a,RELIEF,WILD,Свежий воздух пошёл с шахты! Снимай мокрую тряпку и доставай зажигалку.,Clean air pulling down the shaft! Drop damp rags and flick your lighter out.
+3191,0xfd91dd73356d7ac3,RELIEF,WILD,Кровотечение наконец встало! Замотай потуже изолентой и двигаем наверх.,Bleeding finally quit! Tape that rag tight and let's climb before crowds wake.
+3192,0xca08896cf80cd14e,RELIEF,WILD,Проскочили за герму прямо перед носом патруля... знатно вышло!,Slipped past the blast leaf under guards noses... slickest run!
+3193,0xe6b4cb3fd0f79a54,WOUNDED,WILD,"Тварь когтем полоснула по груди! Перетяни чем угодно, хоть ремнём от сумки!","Thing raked claws down my ribs! Bind it with anything, even a pack strap!"
+3194,0x243339557d8dbf50,WOUNDED,WILD,"Патрон в плечо зашёл глубоко... не давай мне отрубиться, тащи в угол!","Slug punched deep in my shoulder... keep me awake, haul me into the alcove!"
+3195,0x15036e219c0aacbe,WOUNDED,WILD,"Ох, сука, об ржавую трубу руку распорол! Нет ли бинта или чистой тряпки?!","Damn, tore my arm wide on rusted pipe iron! Got gauze or clean cloth?!"
+3196,0x44d96e72ab455ae3,WOUNDED,WILD,"Стекло попало в лицо, правый глаз ничего не видит! Веди за рукав отсюда!","Glass sprayed my face, right eye's pitch black! Lead me out by the sleeve!"
+3197,0x8fe3064af141caca,WOUNDED,WILD,"Хром на ногу не встать... прикрой меня за тем ящиком, сам не уйду!","Can't drop weight on this ankle... cover me behind that crate, I'm stuck!"
+3198,0x3dac36179a18c6bc,WOUNDED,WILD,Жжёт спину от брызг кислоты! Лей воду из фляги прямо сверху!,Acid splashes eat my spine raw! Dump canteen water straight down my back!
+3199,0x7c57b8402cf204a7,WOUNDED,WILD,"Дышать нечем, рёбра треснули после удара... брось тяжесть, бери мои патроны.","Can't pull breath, ribs cracked clean... dump junk and grab my spare rounds."
+3200,0xc4c4eb6b317a30ad,WOUNDED,WILD,"Если сдохну тут в пролёте, мой ствол отдай брату на Базаре, не барыге!","Drop cold in this span, hand my piece to my brother at Market, not some dealer!"
+3201,0x4887689508abaf2b,FEAR,WILD,"Не по графику сирена!! Внеплановый полез изо всех щелей, рвём к стали!!","Off-schedule horn!! Unscheduled filth pouring out everywhere, run for steel!!"
+3202,0x7724b4d9057b0448,FEAR,WILD,Кто-то в темноте перекусил наш стальной трос на ловушке... уходим отсюда!,Something in the dark snapped our steel trip cable clean... bail right now!
+3203,0x74df096e2be73043,FEAR,WILD,"Над головой хрипит не человек... туши лампы и не смотри вверх, быстро!","Thing wheezing overhead ain't human... kill lamps and quit staring up, move!"
+3204,0x7df47c81ecc03a35,FEAR,WILD,"Сзади кто-то заварил обратный проход, пока мы ящик вскрывали!! Мы в мешке!",Somebody welded our exit shut while we pried that crate!! We're boxed in!
+3205,0x7845689c3817b751,FEAR,WILD,"Полы под сапогами гудят так, будто снизу тяжёлая машина поднимается...",Deck under my boots hums like heavy iron machinery climbing straight up...
+3206,0x178d71295e569506,FEAR,WILD,Фонарь сам моргнул и погас на новой батарее! Бежим к лифтовому тамбуру!,Lantern blinked dead on a fresh cell! Sprint back to the lift vestibule!
+3207,0x4c55b9289f8406bc,FEAR,WILD,Ты видел эти белые следы без пальцев у нашей кладовки?! Там кто-то сидит!,See those pale prints with missing toes outside our pantry?! Something's inside!
+3208,0xdc73a238f7e6c16,FEAR,WILD,За стеной впустую завыли сразу три сирены... валим на верхний горизонт!,Three sirens started howling out past the wall at once... bolt upstairs!
+3209,0x694bed6cba90a83f,COMBAT,WILD,"Выворачивай карманы и бросай рюкзак на пол! Живой уйдёшь, скажешь спасибо!","Empty your pockets and dump that pack on concrete! Walk away breathing, call it fair!"
+3210,0xec5b5b0a3ab8ef9a,COMBAT,WILD,"Заходи с правого фланга! Пока он смотрит в угол, бей в затылок трубой!","Circle right flank! While he watches that bend, crack his skull with pipe!"
+3211,0xefb6bb6191873369,COMBAT,WILD,"У него ствол заклинил, рвите вперёд, пока не перезарядил!!",His gun jammed dead; rush forward before he clears that chamber!!
+3212,0xdf36499a93414847,COMBAT,WILD,Ликвидаторы на подходе!! Бей по фонарям и отходи к дренажной канаве!,Liquidators rolling up!! Shoot their lamps out and fade toward the drain trench!
+3213,0x14640c14088b174,COMBAT,WILD,"Бей прямо в стеклянный бак над головой твари, пусть в кислоте утонет!",Blast that overhead glass acid drum right above it; drown the thing raw!
+3214,0x1bd38726fafcfdd8,COMBAT,WILD,"Нас не возьмёшь дешёвым окликом! Лови свинец, гнида в форме!","Won't scare us with cheap guard shouts! Eat lead, uniformed dog!"
+3215,0xf0b0b626457dabe5,COMBAT,WILD,"Держи проход картечью, никто не сунется в нашу кладовую за просто так!",Hold the doorway with buckshot; nobody strips our locker for free!
+3216,0x471c00a058ae44c5,COMBAT,WILD,Огонь по бочкам с соляркой! Перекроем им дорогу горящей стеной!,Light up those diesel drums! Seal their advance behind a wall of fire!
+3217,0x77c36c0859ab36a7,HIDE,WILD,"Ш-ш-ш! Наряд идёт по маршу, ныряй за железный контейнер и не дыши!",Shh! Patrol clomping up stairs; dive behind the iron bin and kill breathing!
+3218,0x66003de70f87715d,HIDE,WILD,Волна вот-вот накроет пролёт! Кидай тяжёлый лом и лезь в вентиляцию!,Wave's seconds from choking this span! Drop heavy iron and climb into vents!
+3219,0x488fcd760e2184b4,HIDE,WILD,"Если дверь на реле захлопнется без нас, сгорим снаружи... быстрей ползи!","Relay door slams ahead of us, we cook outside... crawl faster!"
+3220,0x216303edbde79823,HIDE,WILD,Туши папиросу об ладонь! Дымок в коридоре выдает жильцов лучше фонаря!,Snub that smoke out on your palm! Tobacco scent tips patrols faster than lamps!
+3221,0xf9e8ad61209ece9,HIDE,WILD,"Сидим в темноте за шкафом, пусть твари и патруль сами перегрызутся в холле.",Sit dead quiet in the dark behind lockers; let beasts chew guards in the hall.
+3222,0x35de1ffa96b8738,HIDE,WILD,"Никто не открывает замок ни под каким криком! Клин вбит, сидим тихо!","Nobody touches that bolt for any screaming outside! Wedge holds, shut up!"
+3223,0xde90535d3389bc54,HIDE,WILD,"Заприте решётку на проволоку и притворитесь, что комната пустая давно!",Twist wire across the grille and make this room look abandoned months back!
+3224,0x5415c734e29fa00c,HIDE,WILD,"Слышишь звон ключей коменданта? На корточки за трубы, пока свет мимо не ушёл!",Hear the warden's keys jingle? Crouch behind risers till his lamp sweeps clear!
+3225,0x2d1874b288a0af,FOG,WILD,"Мгла пошла через щель!! Суй мокрую куртку под порог, задыхаемся же!","Mist creeping under the sill!! Jam your wet coat down the gap, we're choking!"
+3226,0xd7eda4ee66ddebd7,FOG,WILD,"Мой фильтр пробило насквозь! У кого запасная коробка есть, отдам всё!","My filter punched clean through! Spare can anybody, take my whole bag!"
+3227,0x791ceff60b97058b,FOG,WILD,Там кто-то в тумане хрипит прямо под дверью... не пускать никого!,Somebody's rasping straight outside our hinge in fog... open for nobody!
+3228,0xce283cd0d55a8f22,FOG,WILD,"Если эта фиолетовая гадость проест резину, полезем вверх по сухой шахте!","Purple rot chews through this gasket, we climb straight up dry cable shafts!"
+3229,0xb6fdaaa4f1799b53,FOG,WILD,"Держись ближе к полу, тут воздух чище... да не толкай меня в спину!","Hug low to concrete, air pulls cleaner down here... quit shoving my back!"
+3230,0xb32d3df4e01d6e95,FOG,WILD,"Кто высунет нос в пролёт до отбоя, обратно пойдет уже без сапог!","Stick your nose out before all-clear, crawl back without boots on your feet!"
+3231,0x2d39c015d861d8af,FOG,WILD,Сидим как крысы в жестянке... и ни одна сволочь сверху нам не поможет.,Crammed like rats inside a tin can... zero help coming from up top either.
+3232,0xc77bb4c16d7fb498,FOG,WILD,Не отвечай на голос из-за стекла! Все наши давно уже по ту сторону...,Never answer voices past the pane! Everybody we knew died months back...
+3233,0x66dea0db572d306e,AFTER,WILD,"Зелёная мигнула! Вылезай, первыми снимем брошенные стволы с павших!",Green light blinked! Move first to strip dropped irons off the dead!
+3234,0xb26bc7ff5e0cb1d0,AFTER,WILD,"Гляди под сапоги: бурая жижа ещё дымится после волны, обойдём по бордюру.","Watch your boots: brown sludge still steams post-wave, hug the dry curb."
+3235,0x23f5b5d2eda9cdfd,AFTER,WILD,На перекрёстке у лифта лежит целый труп с фомкой... проверь карманы тихо!,Fresh body sits by the lift crossing with a prybar... check pockets quiet!
+3236,0x3bb513b59079f1ab,AFTER,WILD,"Волна выбила дверь в закрытую кладовку напротив! Заглянем, пока охрана спит?",Wave blew open the locked pantry across the way! Peek in while guards sleep?
+3237,0xc45ac4559ab3ee09,AFTER,WILD,"Соберите рассыпанные патроны с бетона, каждая гильза сейчас на счету.",Scoop loose rounds off the deck; every brass casing counts double right now.
+3238,0xd66bbde377940781,AFTER,WILD,Откуда в нашем углу взялась эта грязная фляга? Я её вчера тут не видел...,Where'd that muddy canteen appear from in our corner? Never saw it yesterday...
+3239,0xae973fd421a5d5e6,AFTER,WILD,"Тьфу, вся одежда воняет сладкой дрянью... надо бы хоть робу вытрясти.","Pah, every coat stinks of sweet rot... gotta shake dust off before rolling out."
+3240,0xa567306df85e620c,AFTER,WILD,Ушли наши конкуренты или остались в коридоре лежать? Пойдем глянем...,Did our rivals bolt clear or drop cold in the hall? Let's go take a peek...
+3241,0xe14e360856e66fdd,SOCIAL,WILD,"Знаешь, кто сейчас на Базаре платит живые деньги за целые платы архива?",Know who down at the Market drops honest rubles for intact archive boards?
+3242,0xf0a9178e1b8bcce8,SOCIAL,WILD,У тебя пачка девятки не завалялась? Поменяю на чистый фильтр без вопросов.,Got a box of nine-mil kicking around? Swap straight for a dry filter can.
+3243,0x2f46b4eb8a3a9699,SOCIAL,WILD,"Не лезь к нашим точкам у Депо, и мы не тронем твою торговлю у кассы.",Stay clear of our Depot spots and we leave your booth trade alone.
+3244,0xd3ee9dbcca22f86d,SOCIAL,WILD,"Партия пусть пугает жильцов наверху, здесь внизу платит тот, у кого ствол.",Let the Party spook soft flats upstairs; down below whoever carries lead rules.
+3245,0x5febc491a1fb19b9,SOCIAL,WILD,"Слышал байку про сейф под турбинами? Говорят, оттуда даже в броне не выходят.",Hear tales on the under-turbine safe? Word is folks vanish in full armor.
+3246,0xdc643d3edc1de99c,SOCIAL,WILD,За пару мотков синей изоленты покажу сухой обход мимо караула в коллекторе.,Two rolls of blue tape buys you a dry crawlway past Collector guard posts.
+3247,0xde4fa6f1bf4863a3,SOCIAL,WILD,"Не верь этим лаборантам в белом — сдашь им пробу, а они тебя спишут следом.","Never trust lab rats in white coats; hand over samples, they write you off next."
+3248,0x6b72466d73a2d929,SOCIAL,WILD,Хороший лом сейчас дороже пистолета: открывает тихо и патронов не просит.,A solid crowbar beats pistols lately: cracks plaster silent and drinks zero ammo.
+3249,0x6a6c7bcf5827cb72,WORK,WILD,"Обматываю цевьё обреза проволокой, чтобы при отдаче не треснуло.",Binding wire round this sawn-off stock so recoil won't split wood.
+3250,0xe71dcebfe80d0a83,WORK,WILD,Перебираю найденные замки и ищу отмычкой слабые штифты на запас.,"Picking through scavenged locks, feeling weak tumbler pins for future runs."
+3251,0x637135d9b5f3f15d,WORK,WILD,Скручиваю медные клеммы с битого шкафа — к вечеру на Базаре уйдут мигом.,Unbolting copper lugs off a wrecked cabinet; Market stalls snap them fast.
+3252,0x89a63b95d36d579,WORK,WILD,Вплавляю кусок свинца в рукоять дубинки... по крепкой каске само то пойдет.,Pouring lead core into a club grip... hits right against tough guard helmets.
+3253,0x6c358987240655ec,WORK,WILD,"Перематываю лямку рюкзака бечёвкой — порвётся в беге, будет беда.","Lashing a frayed pack strap with twine; snap mid-sprint, finished."
+3254,0x34de56e14009f66a,WORK,WILD,Отчищаю ржавчину с ножа мелким песком и капелькой машинного масла.,Scouring red rust off this blade using fine grit and a drop of motor oil.
+3255,0xad7ffd5618b99ba5,WORK,WILD,"Прячу сухую пачку спичек в промасленную клеёнку, чтобы не отсырела в лазах.",Sealing dry matches inside oiled tarp so damp tunnels never kill the heads.
+3256,0x4d9fdfc07af65b24,WORK,WILD,Подпиливаю заусенец на подавателе — клинит на шестом патроне.,Filing a burr on this follower; jams dead on round six.
+3257,0x54cc90587f610dbd,AMBIENT,ANY,Указом политотдела с завтрашнего дня проверяют все пропуска подряд.,"By PolBureau order, every pass gets checked tomorrow, no exceptions."
+3258,0x3296972c08390efa,AMBIENT,ANY,Вождь велел держать порядок крепче бетона — за самовол пощады нет.,Leader ordered discipline tighter than concrete; desertion draws zero mercy.
+3259,0xad3b937a5810adfa,AMBIENT,ANY,"Четвёртую смену люди уходят на Гигабур, а обратно ни одного письма.",Fourth watch straight crews march down Gigadrill with zero letters back.
+3260,0x93b4e7183c53fecd,AMBIENT,ANY,"Говорят, министр спустился вниз, а двери за ним сразу заварили.","Rumor claims a minister rode downstairs, and guards welded doors behind."
+3261,0x705192cf56da3e15,AMBIENT,ANY,"Союз стоит, пока крутятся насосы и держат замки — других гарантий нет.",Union stands while pumps turn and deadbolts hold; zero other guarantees.
+3262,0xde114a281826306,AMBIENT,ANY,Трудовую береги пуще паспорта: без штампа на раздаче откажут.,Guard your labor stamp tighter than cash; serving lines turn back unmarked hands.
+3263,0x1787a8d618b1a949,AMBIENT,ANY,Не жди похвалы сверху: чисто отработал — просто вычеркнут не тебя.,"Quit expecting praise upstairs; pull clean watches, stay off loss ink."
+3264,0x33a4732e71f9a878,AMBIENT,ANY,Опять в коридоре тянет жжёной изоляцией... чей кабель снова искрит на марше?,Burnt wire stench down the hall again... whose cable is arcing across the stairs?
+3265,0x83da62be3d5a554e,HUNGER,ANY,На складе пищеблока снова переучёт — ужин перенесли на ночную смену.,Mess stores locked for audit again; evening meal pushed straight to night watch.
+3266,0x2790a9cd0c955eb3,HUNGER,ANY,Без горячей похлёбки на холоде силы вытекают из ног за два часа...,"Without warm broth in this chill, strength drains clean out of your knees in two hours..."
+3267,0x67258ad4f2bd4afe,HUNGER,ANY,Паёк урезали до конца месяца — береги теперь каждую крошку.,Commandant trimmed rations till month end; guard every single crumb.
+3268,0x9be1ef48d670d24,HUNGER,ANY,"Одной рукой держишь фонарь, второй ищешь, чем забить пустое брюхо.",One hand holds lantern while the other hunts scraps for an empty gut.
+3269,0x21a0416132edbce7,HUNGER,ANY,"Кто-нибудь видел, куда унесли ящик старых концентратов из общей кладовой?",Anyone catch who hauled off that crate of ration paste from shared storage?
+3270,0x45e3fe0da4fcabd,HUNGER,ANY,Размоченные галеты с солью — вся наша радость на сегодняшнем дежурстве.,Water-soaked biscuits with coarse salt make our entire feast on watch tonight.
+3271,0x2f05bf4b42773383,HUNGER,ANY,"Не завидую тому, кто полез в обход на голодный желудок без куска хлеба.",Don't envy anybody starting rounds on an empty stomach without dry bread.
+3272,0xe493a93bd2383a6,THIRST,ANY,Питьевая линия сухая — насосы внизу перевели на тушение пожара.,Drinking line went bone dry; pumps shifted downstairs to fight fires.
+3273,0xbaaa29a7a25fa80a,THIRST,ANY,Каждый глоток воды сейчас на вес чистого патрона — не расплескай по дороге.,Every swallow of clean water equals one brass round now; spill none walking.
+3274,0x1cf292906bd235ae,THIRST,ANY,"Сухость в горле мешает даже крикнуть в темноту, чтобы свои не перепутали...",Parched throat chokes off shouting in the dark so our own squad stays warned...
+3275,0x834fb131502663ef,THIRST,ANY,На Базаре вода пошла в цене выше солярки и дешёвых фильтров!,Clean water at the Market just climbed past diesel and cheap filters in price!
+3276,0x782204115151598c,THIRST,ANY,"Добраться бы до чистой бочки у саншлюза, хоть лицо и губы отмыть от пыли.",Reach one clean water drum by decon just to scrub concrete grit off my lips.
+3277,0x4cd22f84ae59f25c,THIRST,ANY,Не заглатывай холодный конденсат залпом — зубы ломит и живот крутит.,Don't gulp icy pipe condensation straight; locks teeth and cramps your gut.
+3278,0xbc952aa5267330af,THIRST,ANY,Есть у кого хоть полкружки кипятка согреться после холодного лифта?,Anybody got half a mug of boiled water to warm up after that freezing lift?
+3279,0x8cb4256fa6991e65,SLEEP,ANY,"Заступать на вторую вахту подряд запрещено, но людей всё равно не хватает.","Pulling double watches breaks rules, yet too few living hands remain on roll."
+3280,0x59c2a98f294d13ac,SLEEP,ANY,"Глаза слипаются так, что лампу от пустого глазка уже не отличишь...",Eyes stick shut so heavy you can't tell an overhead lamp from a peephole...
+3281,0xb2f5b71ac0c53145,SLEEP,ANY,Прислониться к тёплому кожуху мотора и закрыть глаза хоть на десять минут...,Lean against warm motor casing and shut eyes for ten quiet minutes...
+3282,0xac6afff0f2d40018,SLEEP,ANY,"Шум вентиляторов давит на череп, зато хоть слышно, что воздух ещё крутят.","Blower drone hammers your skull, at least proving clean air still turns."
+3283,0x2892250e1eada44c,SLEEP,ANY,После смены в химкостюме даже твёрдая лавка кажется периной.,After a shift inside chem gear even bare benches feel like featherbeds.
+3284,0xcbe361aa4a390d43,SLEEP,ANY,Буди меня строго по часам — проспать утренний пересчёт равно списанию.,Wake me sharp by the clock; sleeping past roll count equals getting struck off.
+3285,0xfac26d03f3a53441,SLEEP,ANY,Кто-то в соседней комнате стонет во сне от этих проклятых ночных тревог.,Somebody next door keeps groaning in their sleep from these nightly alarms.
+3286,0x7028a31f75d86bf6,RELIEF,ANY,"Волна откатилась, все шлюзы целы! Слава дисциплине и крепкой стали!","Wave pulled back, every airlock held! Praise strict discipline and solid steel!"
+3287,0xd23cea68859838c2,RELIEF,ANY,Отбой подтверждён по узлу связи! Наконец можно снять маску.,All-clear verified on node comms! Time to drop masks and breathe free.
+3288,0xc25430d7507a9648,RELIEF,ANY,Удалось дотянуть до чистого поста без единого сломанного засова!,Made a clean post without one single busted deadbolt along the way!
+3289,0x79127e23dd655813,RELIEF,ANY,Лампа над дверью горит ровным зелёным — на этот раз пронесло мимо.,Door indicator holds steady green; this wave drifted straight past us.
+3290,0x23cd3265699a9ce5,RELIEF,ANY,"Отогрелись, перевязались и пересчитали патроны — жить ещё можно, товарищи!","Warmed hands, wrapped cuts, counted shells; still standing upright, folks!"
+3291,0xae742c80d3aab7d0,RELIEF,ANY,"Шум за переборкой стих окончательно, давление на манометре выровнялось.",Rumble past the bulkhead died completely; gauge pressure sits clean again.
+3292,0xf991df4544a49e89,RELIEF,ANY,"Какая же тишина благодатная после того, как умолкнет ревун Самосбора...",Sweet mercy how peaceful concrete turns once the Samosbor horn cuts dead...
+3293,0xdd76125c5b8fe45c,WOUNDED,ANY,"Руку зажало тяжёлым полотном! Поднимите клин, кость сейчас хрустнет!",Steel leaf pinned my arm flat! Pry that wedge up before bone snaps clean!
+3294,0xbe2ed79fc57e42b7,WOUNDED,ANY,"Кровь не останавливается, жгут сполз! Помоги затянуть потуже!","Bleed won't quit, tourniquet slipped! Help me wrench this strap tighter!"
+3295,0xf9c948d023b8bdac,WOUNDED,ANY,Осколок прошёл по касательной под каску — всё в глазах плывет красным!,Shrapnel grazed right under my helmet rim; everything swims thick red!
+3296,0xa139443397421cb1,WOUNDED,ANY,"Грудную клетку сдавило от волны... вдохнуть не могу, снимите ремень!","Wave blast crushed my chest... can't draw breath, undo my harness straps!"
+3297,0x87e3ed0964f5372,WOUNDED,ANY,"Химический ожог на кисти! Смывайте немедленно, кожа слезает чулком!",Chem burn across my hand! Flush it now before skin peels straight off!
+3298,0x7e8364339dd64075,WOUNDED,ANY,"Сломал палец об железную защёлку, но бинт закончился ещё утром...","Broke a finger wrenching that steel catch, and gauze ran out by morning..."
+3299,0x48def30fd100473,WOUNDED,ANY,"До санчасти доберёмся вместе, только не отпускай мою руку на лестнице!",We make the Infirmary together; just keep holding my arm up the stairs!
+3300,0x4ab4171f9fc55da2,WOUNDED,ANY,"В глазах темнеет после укола... проследи, чтобы дверь не открывали.",Vision's graying out after that shot... make sure nobody pulls the latch.
+3301,0x90461c9b510ee5b9,FEAR,ANY,Внимание!! Внеплановый заход пошёл по всем ярусам одновременно!!,Attention!! Unscheduled surge hit across every tier together!!
+3302,0xb38d43028a30a473,FEAR,ANY,Откуда этот ровный отсчёт чисел из сломанного громкоговорителя?!,Where is that flat countdown voice coming from inside a dead speaker?!
+3303,0xd466a555d190e82d,FEAR,ANY,"Лифтовая дверь открылась сама без кнопки, а в кабине висит серый туман...",Lift doors slid open uncalled with gray mist hanging thick inside the cab...
+3304,0xa79c79543de9457c,FEAR,ANY,Кто-то переписал все номера ячеек в коридоре чужим почерком за ночь!,Somebody renumbered every door down this hall overnight in strange chalk!
+3305,0x55f43c92326ae8a4,FEAR,ANY,"Бегите! Вон та тварь не боится ни света фонаря, ни выстрела!",Run! That shape doesn't flinch at lantern glare or rifle fire!
+3306,0x9e1e917356711f6d,FEAR,ANY,Почему в трубе отопления вдруг раздался глухой стук изнутри?!,Why did heavy knocking suddenly sound from inside the heating pipe?!
+3307,0x35645cc23cc9a2c4,FEAR,ANY,"Запаха дыма ещё нет, но кошка скребётся в стальную дверь как бешенная!","Zero haze smell yet, only that cat keeps clawing steel like mad!"
+3308,0x7cd4e9efc3a19ad,FEAR,ANY,"Приказ о полной эвакуации сектора? Нет, лифты уже заблокированы сверху!!","Order to evacuate the sector? No, lifts already locked dead from above!!"
+3309,0x21f57035d1040316,COMBAT,ANY,На нас напали! Занимай укрытия у бетонных колонн и отвечай огнём!,We're hit! Take cover behind concrete pillars and return fire!
+3310,0x8182805d6ed670e3,COMBAT,ANY,"В упор бей, не давай этому зверю прыгнуть на горло!","Fire point-blank, keep that beast off our throats!"
+3311,0x72d0c374d53a06d5,COMBAT,ANY,"Держим проход вдвоём — ты кроешь правый щит, я левую лестницу!",Hold the crossing in pairs: cover that right panel while I watch left stairs!
+3312,0x1758320c098ebaf7,COMBAT,ANY,"Бросай железо на пол, пока вся охрана этажа не сбежалась на выстрелы!",Drop your hardware flat before floor guards swarm onto these gunshots!
+3313,0x923bc2e47243559b,COMBAT,ANY,"Цель уходит в вентиляцию! Закрывай проём огнём, не дай уйти!","Target's slipping into the vent shaft! Suppress that opening, pin it down!"
+3314,0x19204938899cd1e0,COMBAT,ANY,Над головой висит бак с кислотой — бей прямо по подвесу!!,Acid drum hangs right overhead; shoot clean through the steel sling!!
+3315,0x90c0e511c987895a,COMBAT,ANY,"Патроны на исходе! Переходим на ломы, ключи и ножи!","Magazines running dry! Switch straight to prybars, wrenches, and blades!"
+3316,0xe17174a3f61faf2c,COMBAT,ANY,Не смей стрелять в сторону газовых труб! Разнесёшь весь пролёт в щепки!,Don't shoot toward ceiling gas lines! Blow this whole span into gravel!
+3317,0xc37b48a3531a1725,HIDE,ANY,Внеплановый Самосбор!! Бросить инструмент и задраить внутренние двери!!,Unscheduled Samosbor!! Drop all tools and dog inner blast doors shut!!
+3318,0x12bd8a78e5b31b09,HIDE,ANY,Автоматика запирания сработает через пять секунд — прочь с перекрёстков!,Auto-lock relays trip in five seconds; clear every hallway crossing now!
+3319,0x20843395dc2c8ee4,HIDE,ANY,Гасите свет в окнах! Пусть коридор останется пустым и тёмным!,Kill every window lamp! Leave the outer corridor blind and empty!
+3320,0x10569fe19dfee9d4,HIDE,ANY,"Все за гермодверь, кто остался в проходе — бегом к ближайшему шлюзу!","Everybody behind steel; anyone caught in halls, sprint for the nearest lock!"
+3321,0x7100e15d5c5910cf,HIDE,ANY,Закрутите маховик до отказа и вставьте деревянный клин снизу!,Crank that wheel till it stops dead and jam an oak wedge underneath!
+3322,0xb5cb187c0bd6ee69,HIDE,ANY,"Сидеть молча! Любой стук по трубам сейчас привлечёт то, что в темноте!",Sit dead silent! Any clank on pipes now draws whatever moves in dark!
+3323,0x1e4c3a199bd3473b,HIDE,ANY,Отойдите от смотрового стекла и проверьте резину уплотнителя по всему краю!,Step back from peepholes and check door rubber gaskets all round the frame!
+3324,0x860df6734b9e4b92,HIDE,ANY,Не держите створку ради опоздавших — приказ комендатуры один для всех!,Never hold the leaf for stragglers; commandant orders stand equal for all!
+3325,0x798500fa3a539ee3,FOG,ANY,Волна в коридоре! По приказу Партии замки держать до сигнала отбоя!,Wave inside the hall! By Party order keep locks sealed until all-clear!
+3326,0xb1e7d4888275733e,FOG,ANY,Фиолетовая взвесь лезет в вытяжку! Закройте решётки мокрыми тряпками!,Purple haze pushing down exhaust! Pack wet rags tight over every grille!
+3327,0x48db7121d485c292,FOG,ANY,"Никто не отпирает засов, даже если снаружи просит о помощи знакомый голос!","Nobody touches that bolt, even if a familiar voice begs outside the steel!"
+3328,0x9707bbd47c2540c0,FOG,ANY,Дышите редко и через фильтр! Запас воздуха в камере ограничен!,Pull shallow breaths through your filter! Air inside this bay runs short!
+3329,0x90413be83632c643,FOG,ANY,Оно скребётся снаружи прямо по металлу... не подходите к дверному глазку!,Claws scraping straight across outer steel... keep clear of the peephole!
+3330,0xb9137ab6ba9b854b,FOG,ANY,"Падает аварийное напряжение — лампы сейчас погаснут, приготовьте фонари!","Backup voltage sinking fast; ceiling bulbs are about to drop, ready lanterns!"
+3331,0xf07be5211c77ad4f,FOG,ANY,"Не верьте зелёному табло, пока не услышите голос дежурного по радиоточке!",Never trust a green door lamp till the duty hand clears you over radio!
+3332,0x92dba00fd7a0b3e5,FOG,ANY,"Фильтр свистит? Сразу ставь свежую коробку, второго шанса в тумане не будет!",Canister whistling? Swap a dry one straight in; haze gives zero second tries!
+3333,0x724dfef72f460881,AFTER,ANY,"Объявляется отбой по сектору! Нарядам начать обход, жильцам ждать.",Sector all-clear declared. Squads sweep spans while residents wait inside.
+3334,0x59061a9134b0d80a,AFTER,ANY,Бурую слизь голыми руками не трогать! Ждите сапёров со щёлочью!,Keep bare hands off brown slime! Wait for sappers hauling lye!
+3335,0xe1fdf3ead2114e25,AFTER,ANY,"Сверьте список ячейки: кого не оказалось на месте, доложите старшему смены.",Check room rosters tight: call any missing heads straight to shift lead.
+3336,0x95112b9035052c13,AFTER,ANY,Проветривайте пролёты осторожно — в низких канавах ещё стоит тяжёлый газ.,Vent spans slowly; heavy sour gas still settles deep inside floor trenches.
+3337,0x7045f8f6a625103c,AFTER,ANY,"Чьи двери заклинило перепадом давления, подайте заявку на лом у дежурного.","Whose blast door jammed from pressure swings, flag duty for crowbar relief."
+3338,0x889cb2424ea25060,AFTER,ANY,Вчерашняя вахта ушла с пролёта... только каски у шахты остались.,Yesterday's span watch vanished... nothing left but helmets by shaft.
+3339,0xf4abf2f894a17cff,AFTER,ANY,Пора прибирать битое стекло и возвращать сменные инструменты на верстак.,Time to sweep shattered glass clear and stack shop wrenches back on benches.
+3340,0x82d5ab42f5c4e8ba,AFTER,ANY,Проверяйте уплотнители сейчас — внеплановая волна не ждёт срока.,Inspect seals now; next unscheduled surge might hit ahead of clock.
+3341,0x5c133b95370ff490,SOCIAL,ANY,Приказ Союза ясен каждому: каждый работает свою норму и держит свой пролёт.,Union orders stay plain to all: pull your daily quota and hold your span.
+3342,0xa68d720a4f6c7d9e,SOCIAL,ANY,"Ты не подскажешь, какой номер допуска нужен, чтобы пройти к нижним турбинам?",Know what clearance tier lets you past gates toward the lower turbines?
+3343,0x2d372c47a9fcc048,SOCIAL,ANY,Откуда у тебя такой добротный фонарь? Выменял на Базаре или в архиве нашёл?,Where'd you pull a heavy lantern like that? Traded Market or found in archive?
+3344,0x7b2bf3d0c0386846,SOCIAL,ANY,"Вся жизнь проходит между сменой, очередью на кухню и сиреной Самосбора.","Whole life ticks by between watches, kitchen queues, and Samosbor sirens."
+3345,0x613897086f5b260f,SOCIAL,ANY,Кто вообще видел живого министра за эти десять лет?! Сомневаюсь...,Anyone laid eyes on a living minister these ten years?! Doubt it...
+3346,0xa38229715543d268,SOCIAL,ANY,"Если хочешь прожить дольше месяца, носи с собой мел, воду и крепкий лом.","Want to see next month alive, carry chalk, clean water, and an iron crowbar."
+3347,0x6aa2764f1e6dbc56,SOCIAL,ANY,За лишние вопросы про закрытые этажи в комендатуре быстро снимают с пайка.,Asking too many questions on locked floors drops your name off ration lists fast.
+3348,0xe879ad1b5b69080d,SOCIAL,ANY,"Партия обещала открыть верх, да никто лифта выше двадцатого не видел.","Party promised upper tiers open, yet no lift ever climbed past twenty."
+3349,0xf7e679e63bf66009,WORK,ANY,Продление смены по указу центра — затягивай хомут на трубе и не ворчи.,Watch extended by central decree; cinch that pipe clamp tight and drop whining.
+3350,0xe146c319dae316e,WORK,ANY,Крутим вентиль вдвоём — эта старая задвижка прикипела насмерть.,Heave that valve in pairs; old steel threads seized for solo hands.
+3351,0xc492734a2dce8f0b,WORK,ANY,"Зачищаю медные контакты наждачкой, пока аварийный ток не погасил весь этаж.",Sanding oxidized copper contacts before backup current drops the entire landing.
+3352,0x58ed1065cbdc5a0d,WORK,ANY,Меняю пробитую прокладку из толстой резины на дверной коробке шлюза.,Swapping cracked heavy rubber gasket strip along the airlock door frame.
+3353,0xa947899ff31c6678,WORK,ANY,Разбираю сгоревший редуктор на болты — на верстаке пригодится каждый винт.,Stripping a burned gearbox for spare bolts; workbench uses every clean thread.
+3354,0xa7fc7457a83e35c5,WORK,ANY,"Сверяем смены по табелю комендатуры, чтобы никого не забыть снаружи.",Checking watch turns on the roster so nobody stays locked outside.
+3355,0x3e3a285a09998749,WORK,ANY,"Тянем новый кабель поверх старого короба, прежний давно сгнил в воде.",Pulling fresh wire above the old conduit box; lower trunk rotted flat in floodwater.
+3356,0x103b76e35f16b480,WORK,ANY,Закрепи инструмент на поясе перед выходом: уронишь ключ в яму — другого нет.,"Lash tools tight to your belt before stepping out; drop a wrench in pits, it's gone."
+3357,0x492dda293076415b,HIDE,CITIZENS,"Тише, дыши в рукав, кто-то с тяжёлыми сапогами встал прямо за углом.","Quiet, breathe into your sleeve, heavy boots just stopped around the corner."
+3358,0x37ffe2c2a9dc935d,HIDE,CITIZENS,"Свет потуши! Луч по плитке скользнул, сейчас нас с лестницы заметят.","Kill that light! The beam swept the tile, they will spot us from the stairs."
+3359,0x10efa00350b1e8ca,HIDE,CITIZENS,"Не кашляй, ради бога, по коридору чужой ходит и двери дёргает.","Don't cough, for god's sake, someone is walking the hall trying every handle."
+3360,0x71fc3c035fcba9e5,HIDE,CITIZENS,Ты слышишь этот скрежет за шкафом? Пригнись и не шевели локтем.,Hear that scraping behind the cabinet? Duck low and keep your elbows in.
+3361,0x8d958bdd2f8811c5,HIDE,CITIZENS,"Убери фонарь в карман, стекло блеснуло прямо в тёмный проём!","Pocket your flashlight, the lens just glinted straight into the dark doorway!"
+3362,0x5db84c82329e075,HIDE,CITIZENS,"Тс-с... шаги стихли у самого порога, будто принюхивается кто.","Shh... footsteps stopped right at the threshold, like something is sniffing."
+3363,0xd2d28a59a0a41460,HIDE,CITIZENS,"Замри за колонной, я сам видел тень у лифтовой решётки.","Freeze behind the pillar, I saw a shadow by the elevator grate myself."
+3364,0xb41c6c431eba732f,HIDE,CITIZENS,"Подожди вылезать, слышишь, как по битому стеклу кто-то крадётся?","Wait before crawling out, can you hear someone creeping over broken glass?"
+3365,0x25b029fe29d180bc,HIDE,CITIZENS,"Ныряй под стол и молчи, пока этот луч мимо нашей двери не уйдёт.","Under the table, stay silent until that beam sweeps past our door."
+3366,0x7d407e59200cb94c,HIDE,CITIZENS,"Только бы половица не скрипнула, обойдёт пролёт, тогда и рванём.","Hope this floorboard holds, once it clears the landing we make a run."
+3367,0x8224c62785c39c9c,HIDE,CITIZENS,"Вон там, у трубы, тень шевельнулась? Или у меня уже в глазах плывёт?",Did a shadow just move by that pipe? Or are my eyes playing tricks?
+3368,0xb3cf46c6a36c5833,HIDE,CITIZENS,"Зажми рот ладонью, пахнет сырой псиной, совсем близко зверь стоит.","Clamp your mouth shut, smells like wet hound, the beast is right outside."
+3369,0xb74d64fa56dd4571,FEAR,CITIZENS,"Господи, вся стена в свежей крови... кто здесь только что был?","God, the whole wall is slick with fresh blood... who was just here?"
+3370,0x71cea1542ceb8ec0,FEAR,CITIZENS,"Глянь на пол, сапог оторванный валяется! Надо уносить отсюда ноги!","Look on the floor, a torn boot! We need to get out of here now!"
+3371,0x6fe0a4dfcbc104,FEAR,CITIZENS,"Там в темноте кто-то хрипит, нет, это точно не человек, бежим!","Something is wheezing in the dark, no, that is not human, run!"
+3372,0x88cb2689b885b6e1,FEAR,CITIZENS,"Эй, сосед, ты чего не встаёшь? Боже мой, у него же шеи нет...","Hey, neighbor, why won't you get up? Oh god, his neck is gone..."
+3373,0xf807bc96b01d058d,FEAR,CITIZENS,"Лампа погасла сама, а из подсобки потянуло тухлятиной, назад!","The bulb died on its own and rot is pouring from the closet, back up!"
+3374,0x828f2641a36b0cd1,FEAR,CITIZENS,"Оно ползёт по потолку над проёмом! Уходи с коридора, быстро!","It is crawling across the ceiling over the frame! Get off the corridor, fast!"
+3375,0xe1dcf94ec90e0cd9,FEAR,CITIZENS,"Дверь выдрана с петлями наружу, будто консервную банку вскрыли.","Door was ripped outward off its hinges, peeled like a tin can."
+3376,0x71f33148f3a5c6a2,FEAR,CITIZENS,Кто там стучит с той стороны переборки? Там же глухой бетон!,Who is knocking from behind that bulkhead? That is solid concrete!
+3377,0x9e75af8451e0752c,FEAR,CITIZENS,Слышишь этот мокрый шлепок в темноте? Оно к нам сюда заворачивает!,Hear that wet slap in the dark? It is turning straight down our hall!
+3378,0x689798b11e89c8da,FEAR,CITIZENS,"Труп ещё тёплый, мы опоздали на минуту, уходим, пока оно рядом!","Body is still warm, we missed it by a minute, move while we can!"
+3379,0x2bf120acb634d195,FEAR,CITIZENS,"Назад к лифту, там целая стая по трубам спускается прямо на нас!","Back to the lift, a whole pack is climbing down the pipes onto us!"
+3380,0xe19d36266da93ea7,FEAR,CITIZENS,"Не смотри в ту щель, оттуда глаза блестят! Хватай сумку и беги!","Don't look into that crack, eyes are shining back! Grab your bag and run!"
+3381,0x7bccf63811c1dc03,COMBAT,CITIZENS,"Бей его чем попало, не давай к двери пролезть!","Hit it with whatever you have, keep it away from the doorway!"
+3382,0xd314e9515f2c81ec,COMBAT,CITIZENS,"Осторожно, зелёная бочка рядом с ним! Пробьёшь — нас всех кислотой зальёт!",Watch the green barrel next to him! Punch it and acid floods us all!
+3383,0x97fdc51b000ffc92,COMBAT,CITIZENS,"Заклинило, чёрт! Прикрой проход, я патрон выдерну!","Jammed, damn it! Hold the hall while I yank this shell out!"
+3384,0xe6e980e08be0e57d,COMBAT,CITIZENS,"Свои, свои, не пали по мне! Глаза разуй, чуть плечо не снёс!","Friendly, friendly, stop shooting at me! Open your eyes, nearly took my shoulder!"
+3385,0xca14453b8f30284,COMBAT,CITIZENS,"Второй справа заходит через кухню, отрежь ему дорогу!","Second one is flanking right through the kitchen, cut him off!"
+3386,0x73058e29b86dd6e2,COMBAT,CITIZENS,"Не стреляй в баллон у стены, рванёт так, что перекрытие рухнет!","Don't shoot the gas cylinder on the wall, it will drop the whole ceiling!"
+3387,0xb7c5d4f8fb706d8d,COMBAT,CITIZENS,"Пусто, все патроны вышли! Кидай ему в рожу что под рукой!","Dry, out of rounds! Throw whatever is near right in its face!"
+3388,0x87c78c56356d4ddc,COMBAT,CITIZENS,"Сюда не лезь, я проход держу! Обойди его через боковую дверь!","Stay clear, I have the gap! Circle around through the side room!"
+3389,0x4ddec2d8c53e6190,COMBAT,CITIZENS,"Газ из пробитой трубы пошёл, отходи в сторону, задохнёмся!","Gas is hissing from the cracked pipe, fall back or we choke!"
+3390,0xfe26369d8cc7ab3c,COMBAT,CITIZENS,"Стой, не маши стволом перед носом, в своих же попадёшь!","Stop waving that barrel in my face, you will hit one of ours!"
+3391,0xc013ffd43b5ff57b,COMBAT,CITIZENS,"Лупи по лапам, не пускай эту дрянь внутрь комнаты!","Smash its legs, don't let that filth inside the room!"
+3392,0x95911aa3dab3d2,COMBAT,CITIZENS,"Перезаряжаюсь, две секунды! Не подпускай его к порогу!","Reloading, two seconds! Keep it off the threshold!"
+3393,0x4f72be9fa613eebe,WOUNDED,CITIZENS,"А-ах, кость хрустнула... на ногу вообще встать не могу!","Agh, heard the bone snap... I can't put weight on this leg at all!"
+3394,0xb913c048f58a48ef,WOUNDED,CITIZENS,"Кислота на рукав попала, жжёт до мяса! Сними с меня куртку!","Acid on my sleeve, burning to the meat! Rip this coat off me!"
+3395,0x3ab144cb5c726a3b,WOUNDED,CITIZENS,"Кто-нибудь, дайте бинт... кровь хлещет, в глазах уже темно.","Somebody, a bandage... blood won't stop, everything is going black."
+3396,0xa79b1629d41f7a29,WOUNDED,CITIZENS,"Бок вспороло, дышать больно! Дотащите меня хоть до скамейки!","My side is torn open, hurts to breathe! Drag me to the bench at least!"
+3397,0xbe72ea483a43e0d9,WOUNDED,CITIZENS,"Ожог по всему лицу, ничего не вижу! Где стена, за что схватиться?","Burns all across my face, I can't see! Where is the wall, give me a hand!"
+3398,0x1f4d28669152c2ef,WOUNDED,CITIZENS,"Не бросайте меня здесь, я доползу, только руку подайте!","Don't leave me here, I can crawl, just reach down and pull!"
+3399,0x673d82563523e69d,WOUNDED,CITIZENS,"Жгут перетяни выше колена, умоляю, сейчас сознание потеряю.","Tie a strap above my knee, please, I am fading out right now."
+3400,0xa0bc3d0ceed7ce59,WOUNDED,CITIZENS,"Ребро сломано, каждый вдох как нож! Помогите до медпоста дойти!","Cracked a rib, every breath feels like a knife! Help me to the medpost!"
+3401,0xbd70307254e16b05,WOUNDED,CITIZENS,"Рука висит плетью, не держит ничего... дайте тряпку чистую!","Arm is hanging dead, can't grip a thing... hand me a clean rag!"
+3402,0xa3e9dde013577e82,WOUNDED,CITIZENS,"Осколком плечо посекло, не могу идти быстро, прикройте меня!","Shrapnel tore my shoulder, I can't run fast, stay between us!"
+3403,0xa78cc97d1cf12404,WOUNDED,CITIZENS,"Горло обжёг паром, хриплю... воды бы хоть глоток, люди.","Steam scorched my throat, barely wheezing... just one sip of water, please."
+3404,0xf177cf8dc7918eb1,FOG,CITIZENS,"Внеплановый! Без предупреждения пошёл, бросай вещи и к герме!","Unscheduled surge! No warning at all, drop the bags and run for the seal!"
+3405,0x2774b2852f573c90,FOG,CITIZENS,"Пустите внутрь, я с шестой квартиры! Не закрывайте перед носом!","Let me in, I live in flat six! Don't slam it in my face!"
+3406,0x745d58631f0bc080,FOG,CITIZENS,"С ума сошли, там ещё старик бежит! Подержите маховик три секунды!","Are you crazy, an old man is still running! Hold the wheel three seconds!"
+3407,0x902769b9a304df9a,FOG,CITIZENS,"Захлопывай немедленно, фиолетовый дым уже под порогом стелется!","Slam it now, purple mist is already crawling under the sill!"
+3408,0x624cb8b2f8c880e,FOG,CITIZENS,"Куда ты его тащишь, он уже наглотался! Открой шлюз — все ляжем!","Why drag him in, he breathed it already! Crack the airlock and we all die!"
+3409,0xd5170fc15f313492,FOG,CITIZENS,"Ревун не смолкает, свет красный мигает, бегом в ближайший тамбур!","Horn won't stop, red warning lamp is spinning, sprint for the nearest airlock!"
+3410,0x79ddb17a1a1691a1,FOG,CITIZENS,"Маску натягивай, в носу уже кислотой дерёт! Не жди никого!","Mask on, acid is already biting my nose! Don't wait for anyone!"
+3411,0x7b71688a2d727137,FOG,CITIZENS,"Крути штурвал до упора, слышишь, как снаружи в сталь скребутся?","Crank the wheel tight, hear them clawing at the steel outside?"
+3412,0x7263a83da6eb83a,FOG,CITIZENS,"Помоги толкнуть створку, заело от перекоса! Сейчас нас накроет!","Put your weight on the door, frame is warped! It is about to hit us!"
+3413,0x7c109bcaa25cf0ff,FOG,CITIZENS,"Никого больше не впускать, туман в коридоре густой как кисель!","No one else gets in, the fog out there is thick as porridge!"
+3414,0x1f8a5f6dddf7d48b,FOG,CITIZENS,"Держи дверь плечом, я засов кидаю! Только бы уплотнитель выдержал!","Hold the leaf with your shoulder, I am throwing the bolt! Hope the gasket holds!"
+3415,0x4397736fe1111aa9,AFTER,CITIZENS,Эй... кто живой за перегородкой? Отзовитесь хоть стуком!,Hey... anyone alive behind the partition? Knock if you can hear me!
+3416,0x7ec98fadfb476f41,AFTER,CITIZENS,"Стихло вроде, но ты погоди крутить замок, вдруг там ещё сидит кто.","Went quiet, wait before turning the wheel, something might still sit outside."
+3417,0x6961ada6cf44ebd4,AFTER,CITIZENS,"Колька? Тоня? Где вы, черти, откликнитесь же кто-нибудь!","Kolya? Tonya? Where are you, answer me somebody!"
+3418,0x93da27ea28ba70a8,AFTER,CITIZENS,"Господи, вся лестница белой пылью засыпана, а перил вообще нет.","God, the whole stairwell is dusted in white grit, and the railings are gone."
+3419,0xfff7ada7e50b4159,AFTER,CITIZENS,"Нас в тамбуре пятеро было, а в коридоре ни одного голоса не слышно...","Five of us made the airlock, and not a single voice answers in the hall..."
+3420,0xe5b140da32d6f489,AFTER,CITIZENS,"Руки трясутся так, что ключ в скважину не попадает, пронесло нас.","Hands shaking so bad the key misses the lock, we made it through."
+3421,0x4bc22053781b7347,AFTER,CITIZENS,"Воздух сначала понюхай у щели, прежде чем настежь распахивать.",Smell the gap first before throwing the steel wide open.
+3422,0xefb9318be88124a5,AFTER,CITIZENS,"Смотри, на месте соседней двери теперь голый бетон стоит.","Look, where the neighbor's door used to be is just bare concrete now."
+3423,0x793bb8ddeaeae5f6,AFTER,CITIZENS,"Окно в холле внутрь выдавило, вся одежда в серой слизи... живы и ладно.","Hall window bowed inward, clothes coated in gray slime... alive is enough."
+3424,0x25c943f641c7f9c9,AFTER,CITIZENS,"Молчат все на пролёте. Пошли проверим, может, кого завалило в углу.",Whole landing is silent. Let's check if anyone got trapped in the corner.
+3425,0x48067162c6f168a7,AMBIENT,CITIZENS,"Партия опять нормы пайка пересмотрела, а наверх жаловаться некому.","The Party cut ration norms again, and nobody upstairs takes complaints."
+3426,0x4d8d88cd318666c3,AMBIENT,CITIZENS,"Говорят, за Переходом целые этажи стоят пустые со светом и теплом.",Word is past the Crossing whole tiers sit empty with lights and heat.
+3427,0x1f5f650f847cadce,AMBIENT,CITIZENS,"Лифтовая шахта с утра воет, будто там трос вот-вот лопнет пополам.",Lift shaft has been howling since dawn like the cable is about to snap.
+3428,0x5249fe3b0a573971,AMBIENT,CITIZENS,"Фильтров свежих на этаже не достать, хоть марлю мокрую к лицу вяжи.","Can't find fresh filters on this floor, might as well tie wet gauze on."
+3429,0x1b2d3dcfe7d304ae,AMBIENT,CITIZENS,"Слышал, Вождь новый приказ спустил? Опять будут нижние пролёты чистить.",Heard the Leader sent a new directive down? Lower landings get swept again.
+3430,0x95681b7a99682df9,AMBIENT,CITIZENS,"Лампы через одну перегорели, а в темноте жить уже сил нет никаких.","Every second bulb is dead, and living in the dark is wearing everyone thin."
+3431,0xeba90cf1b368460d,SOCIAL,CITIZENS,Ты откуда такой чистый вылез? У нас на пролёте чужим веры мало.,Where did you crawl out so clean? Strangers get little trust on this landing.
+3432,0xb838d8e5e8eb5135,SOCIAL,CITIZENS,"За просто так я тебе про нижний шлюз не расскажу, спички есть?",I won't tell you about the lower airlock for free. Got any matches?
+3433,0x28d6401de94367a,SOCIAL,CITIZENS,"Не стой над душой, вижу я, как ты на мой рюкзак косишься.","Don't hover over me, I see you eyeing my pack."
+3434,0xd01927579c03f35d,SOCIAL,CITIZENS,"Если на рынок пойдёшь, скажи меняле, что я долг к вечеру занесу.",Headed to the market? Tell the trader I will square my tab by evening.
+3435,0x349cdf53d21987a7,SOCIAL,CITIZENS,"Помочь? А ты мне чем отплатишь, красивыми словами сыт не будешь.","Help you? With what in return, warm words don't fill a belly."
+3436,0x72aabcdfb876d005,WORK,CITIZENS,"Вторую смену этот проклятый вентиль кручу, а резьба вся слизана.",Second shift wrestling this cursed valve and the threads are stripped flat.
+3437,0x553baf22835c4ad1,WORK,CITIZENS,"Свет опять моргнул, как я в такой темноте провода скручивать должен?","Lights flickered again, how am I supposed to splice wire in the dark?"
+3438,0xd58eaa0a406e16fc,WORK,CITIZENS,"Таскаешь эти ящики до хруста в пояснице, а в награду одна похлёбка.","Haul crates till your spine cracks, and all you get is watery broth."
+3439,0x16ecd2525f657764,WORK,CITIZENS,"Ключ сорвался, все костяшки в кровь сбил, ну что за железо гнилое!","Wrench slipped, skinned every knuckle raw, rotten scrap metal!"
+3440,0x385de628b7286527,WORK,CITIZENS,"Если фильтр в вытяжке не сменить к ночи, тут дышать станет нечем.","If nobody swaps the exhaust filter before night, nobody here breathes."
+3441,0x9e60123c67ce40e9,HUNGER,CITIZENS,"Живот к спине прилип, хоть бы сухарь какой в кармане завалялся...","Belly's stuck to my spine, wish I had even one dry crust in my pocket..."
+3442,0x654a7628ab779b42,HUNGER,CITIZENS,Опять пустой кипяток на ужин? Я так до конца смены ноги протяну.,Plain hot water for supper again? I will drop before shift end.
+3443,0xf4fe3cda8e3c27a,HUNGER,CITIZENS,"Тушёнкой откуда-то потянуло, или я уже с голодухи с ума схожу?",Do I smell canned meat somewhere? Or is hunger messing with my head?
+3444,0x5d8981d23cf4b4c7,HUNGER,CITIZENS,"Последнюю корку ещё утром сжевал, теперь в глазах мушки пляшут.","Chewed my last heel of bread at dawn, spots are dancing in my eyes."
+3445,0x9cee187a6f4f8b4d,THIRST,CITIZENS,"Язык к нёбу прилип, слова вымолвить трудно... есть хоть глоток воды?","Tongue stuck to my roof, hard to talk... got even one swallow of water?"
+3446,0x99d05aa3f8a1ff04,THIRST,CITIZENS,"В кране одна ржавая пена шипит, а пить хочется до звона в ушах.","Tap only spits rusty foam, and my throat is ringing dry."
+3447,0xb787589139cc78a2,THIRST,CITIZENS,"Фляга пустая звенит с самого обеда, горло как наждаком содрало.","Canteen's been rattling empty since noon, feels like sandpaper inside."
+3448,0x4dc6661d5c350de4,THIRST,CITIZENS,"Хоть конденсат со стены слизывай, сил нет терпеть эту сушь.","About ready to lick condensation off the concrete, can't take this dryness."
+3449,0xbd81433a574ebc42,SLEEP,CITIZENS,"Глаза сами слипаются, вторые сутки стоя дремлю у самой двери...","Eyes shutting on their own, been dozing upright by the door two days..."
+3450,0x9a42e9e13f491a2b,SLEEP,CITIZENS,"Мне бы хоть час на сухом матрасе вытянуться, голова как чугунная.","Give me one hour flat on a dry mattress, my head feels like cast iron."
+3451,0xbffe32378790b407,SLEEP,CITIZENS,"Боюсь засыпать, когда сирена в любую минуту может сорваться.",Afraid to drift off when the siren could scream any minute.
+3452,0x20ae3e18d490e390,SLEEP,CITIZENS,"Ноги подкашиваются от недосыпа, сейчас прямо на бетоне свалюсь.","Knees buckling from no sleep, about to collapse right on the slab."
+3453,0x1c0a8c741009a3eb,RELIEF,CITIZENS,"Фух... вроде отлегло, сердце наконец перестало в горле стучать.","Whew... ease off, heart finally stopped hammering in my throat."
+3454,0x737ad252713e7d1,RELIEF,CITIZENS,"Тепло-то как у трубы, пальцы наконец гнуться начали.","Warm by the steam pipe, my fingers are finally bending again."
+3455,0xa9224498ed44e96c,RELIEF,CITIZENS,"Живы, целы и под крышей, чего ещё в этом доме просить.","Alive, whole, and under a roof, what more can you ask in this block."
+3456,0x10d95cfc273b304b,RELIEF,CITIZENS,"Можно хоть сапоги скинуть на пять минут, отдохнуть по-человечески.",At least I can kick my boots off five minutes and breathe like a human.
+3457,0xd1b493153b478e41,HIDE,LIQUIDATORS,"Гаси фонарь, живо! Снизу чужой луч по стене гуляет.","Kill your lamp, now! Strange beam is sweeping the lower wall."
+3458,0xa55d45055df26d73,HIDE,LIQUIDATORS,"Пригнись за плиту, не брякай магазинами, слышишь шаги по воде?","Crouch behind the slab, don't rattle your mags, hear boots in water?"
+3459,0x3cd232d2adf0231b,HIDE,LIQUIDATORS,"Замри, дыши через клапан ровно, кто-то в дальнем проёме принюхивается.","Freeze, keep valve breathing steady, something is sniffing the far frame."
+3460,0x134e1506497bbfd,HIDE,LIQUIDATORS,"Ствол ниже, мушка блестит под лампой! Дай ему пройти мимо.","Drop your muzzle, front sight caught the bulb! Let it walk past."
+3461,0x609277c981132899,HIDE,LIQUIDATORS,"Тихо... кто-то в обход пошёл, сапоги по щебню хрустнули.","Quiet... someone circled wide, boots just crunched on rubble."
+3462,0x12208e3645d43f0f,HIDE,LIQUIDATORS,"Не дёргай затвор сейчас, звук на весь ярус разнесёт.","Don't rack that bolt now, the clack carries across the whole tier."
+3463,0x606393cf4450fd76,HIDE,LIQUIDATORS,"К стене жмись, в простреле тень мелькнула, свой или чужой?","Hug the wall, shadow crossed the lane, friendly or stray?"
+3464,0x4007be85c0139005,HIDE,LIQUIDATORS,"Проверь тёмный карман слева, мне показалось, там кто-то кашлянул.","Check that dark recess left, thought I heard a cough in there."
+3465,0xcd1cadef7cbf178f,HIDE,LIQUIDATORS,"Задержи дыхание, маска свистит как чайник, нас по звуку снимут.","Hold your breath, your mask whistles like a kettle, we'll get spotted."
+3466,0x5e9500a5cee48083,HIDE,LIQUIDATORS,"Ни звука, ждём, пока караул свернёт за угол... тогда выходим.","Not a sound, wait till that patrol turns the bend... then we move."
+3467,0x8e88ea30cb0b1ce6,HIDE,LIQUIDATORS,"Убери локоть из полосы света! Хочешь, чтобы нас тут гранатой накрыли?",Pull your elbow out of the light strip! Want a grenade dropped on us?
+3468,0x8bfc56a0258443d,HIDE,LIQUIDATORS,"Слышишь шорох сверху по венткоробу? Не поднимай голову, притворись камнем.","Hear scratching up in the air duct? Keep your head down, stay still."
+3469,0xb5760e94fd0dd47,FEAR,LIQUIDATORS,"Чёрт, всю разведгруппу положили... и ни одной гильзы на полу...","Hell, the whole recon team is down... and not one brass casing on the floor..."
+3470,0x77932897c2fde9f2,FEAR,LIQUIDATORS,"Смотри, бронепластина разорвана как фольга! Что за тварь тут прошла?","Look, armor plate ripped like tin foil! What kind of thing passed here?"
+3471,0x8ae05db764818dea,FEAR,LIQUIDATORS,"Свежая кровь с потолка капает прямо на каску, отходим к шлюзу!","Fresh blood dripping from the ceiling onto my helmet, back to the lock!"
+3472,0x130bc2e487e6eb72,FEAR,LIQUIDATORS,"Рация шипит, а вместо голоса нашего сержанта там кто-то булькает...","Radio is static, and instead of our sergeant's voice something gurgles..."
+3473,0x17cae106bf604bec,FEAR,LIQUIDATORS,"Три этажа пройдено, а трупы все без глаз, мне это не нравится.",Three tiers cleared and every corpse has no eyes. I don't like this.
+3474,0xc3ed35e47da98427,FEAR,LIQUIDATORS,Тихо! Сзади по коридору что-то тяжёлое на локтях тащится!,Quiet! Something heavy is dragging itself on elbows down the hall behind us!
+3475,0xf4ecda12dbbf8cf8,FEAR,LIQUIDATORS,"Фонарь выхватил тварь у самых труб, назад, перегруппировка к двери!","Beam caught a shape right by the pipes, pull back, reform at the door!"
+3476,0xdc3ee11eae275637,FEAR,LIQUIDATORS,"Шлем с трещиной и маска пустая, а тела нигде нет... гляди в оба!","Cracked helmet and empty mask, no body anywhere... watch every corner!"
+3477,0x3ec735592ae8a307,FEAR,LIQUIDATORS,"Из темноты нечленораздельный шёпот идёт, аж зубы сводит, держи строй!","Wordless muttering out of the dark sets my teeth on edge, hold formation!"
+3478,0xde7361b9e37d9c56,FEAR,LIQUIDATORS,"Там в углу наш пулемётчик лежит, весь белым песком засыпан.","Our gunner is lying in that corner, dusted head to toe in white sand."
+3479,0x2ec49ea68320fefc,FEAR,LIQUIDATORS,Дверь караулки выгнута внутрь! Кто мог промять такую сталь?,Guardhouse door bowed inward! What has the strength to bend that steel?
+3480,0x3dd5bd7f1b01f411,FEAR,LIQUIDATORS,"Не подходи к тому провалу, оттуда тянет гнилью и теплом...","Stay off that drop, warm rot is rising straight out of it..."
+3481,0x2b19bceda44e432e,COMBAT,LIQUIDATORS,"Затвор закусило! Прикрой сектор, перебиваю задержку!",Bolt jammed! Hold the lane while I clear this stoppage!
+3482,0xec314bca65108cc5,COMBAT,LIQUIDATORS,"Не бей по кислотной бочке! Разорвёт прямо на нас, костюмы прожжёт!",Don't hit the acid drum! Pop that and it eats right through our suits!
+3483,0xeb11491b643e5047,COMBAT,LIQUIDATORS,"С фланга заходит, слева от колонны! Переноси огонь туда!",Flanking left off the pillar! Shift fire over there now!
+3484,0xd861383ea45806e6,COMBAT,LIQUIDATORS,"Куда палишь, дурак?! Свой на линии, чуть каску не снял!","Watch your muzzle, fool! Friendly in the line, nearly clipped my lid!"
+3485,0x224b72376c63969c,COMBAT,LIQUIDATORS,"Магазин пустой, меняю! Держи проём, не давай им сблизиться!","Mag dry, swapping! Hold the frame, don't let them close!"
+3486,0xf359e962f6629016,COMBAT,LIQUIDATORS,"Баллон с газом у них за спиной! Бей по крану, выжжем всех разом!","Gas tank behind them! Shoot the valve, burn the lot at once!"
+3487,0xff92dd1cdb01a8aa,COMBAT,LIQUIDATORS,Огонь по команде! Не трать очередь в пустой бетон!,Fire on order! Stop chewing bare concrete with full bursts!
+3488,0x869ead738d6f0928,COMBAT,LIQUIDATORS,"Вторая пара, обход через правый шлюз! Зажимайте гада в клещи!","Second pair, push through the right lock! Pin the bastard in a vise!"
+3489,0xc1dab6866ad12ed9,COMBAT,LIQUIDATORS,"Ложись, граната пошла! Уши закрой, сейчас плитка посыплется!","Down, frag out! Cover your ears, tile is about to rain!"
+3490,0x46ded40033402ee,COMBAT,LIQUIDATORS,"Травит газовую трубу, отход на две клетки! Не суйся в облако!","Gas pipe ruptured, step back two spans! Stay out of the cloud!"
+3491,0xfa96ed99e083417a,COMBAT,LIQUIDATORS,"На штык не лезь, она бронированная! Бей в стык под лапами!","Forget the bayonet, its hide is thick! Aim for the joints underneath!"
+3492,0xb7097547c7dfd458,COMBAT,LIQUIDATORS,"Держим проход по приказу! Ни шагу назад, пока смена не выйдет!",Hold the breach by order! Not one step back till the shift clears!
+3493,0xdaed543bf09d9241,WOUNDED,LIQUIDATORS,"Плечо пробило насквозь, приклад не держу, давай жгут сюда!","Shoulder punched clean through, can't brace the stock, pass a tourniquet!"
+3494,0x569c30b100e08a55,WOUNDED,LIQUIDATORS,"Костюм прожгло кислотой до бедра, сука, горит! Смывай водой!","Acid burned through my suit to the thigh, damn it burns! Flood it!"
+3495,0x1ccf14ebabef0e2,WOUNDED,LIQUIDATORS,"Голень хрустнула, не добегу сам, тащи за лямку бронежилета!","Shin snapped, can't run on my own, drag me by the vest strap!"
+3496,0xd4c4ccc896458727,WOUNDED,LIQUIDATORS,"Кровью захлёбываюсь, в лёгкое зацепило... не бросай ствол, бери мой!","Choking on blood, clipped a lung... don't drop the rifle, take mine!"
+3497,0xd0e750182f8d2f38,WOUNDED,LIQUIDATORS,"Ожог по рукам, пальцы не разгибаются, затяни мне бинт покрепче!","Burns across both hands, fingers locked stiff, cinch my wrap tighter!"
+3498,0xdc281c3d550d118d,WOUNDED,LIQUIDATORS,"В глазах муть от контузии, не слышу слева, прикрой фланг!","Head swimming from blast shock, deaf on the left, watch my side!"
+3499,0x110d29f1262b59a0,WOUNDED,LIQUIDATORS,"Живот посекло, держусь пока, аптечку дай, времени почти нет.","Gut clipped, still upright for now, medkit, running out of time."
+3500,0x8305e1c1d77f7cd7,WOUNDED,LIQUIDATORS,"Резина маски лопнула, хлебнул газа... кашляю кровью, веди к шлюзу!","Mask rubber split, swallowed gas... coughing red, guide me to the lock!"
+3501,0xd3d87b58cf3dce6e,WOUNDED,LIQUIDATORS,"Рёбра в щепки, вдохнуть не могу, подстрахуй, пока отползаю!","Ribs cracked, can't pull air, cover me while I crawl back!"
+3502,0xdc49b6c3f363e228,WOUNDED,LIQUIDATORS,"Броня выдержала, а ключица ушла, одной рукой стрелять буду!","Plate held, collarbone gave. I'll shoot one-handed if I have to!"
+3503,0x500702e53a5d4583,WOUNDED,LIQUIDATORS,"Не ори над ухом, жив я, перевяжи ногу и пошли дальше!","Quit shouting in my ear, I'm alive, bind my leg and keep moving!"
+3504,0xf0dc0b7a16ee7008,FOG,LIQUIDATORS,Внеплановый самосбор! Приказ Вождя — задраить гермы без промедления!,"Unscheduled Samosbor! Leader's order, dog the blast doors with zero delay!"
+3505,0x67525397b7e0c172,FOG,LIQUIDATORS,"Отойди от штурвала, штатский! Срок истёк, закрываю люк сейчас!","Hands off the wheel, civilian! Time is up, I'm sealing the hatch now!"
+3506,0xbb8ff1d47d3ececd,FOG,LIQUIDATORS,"Кто не успел за порог, тот списан! Не держи створку, всех погубишь!",Anyone outside the sill is written off! Drop the leaf or we all die!
+3507,0x707fa6630ab88bf9,FOG,LIQUIDATORS,"Маски проверить, клапаны зажать! Туман уже в соседний пролёт зашёл!","Check masks, pinch valves! Fog is already flooding the next landing!"
+3508,0xaab98e1d5a239f60,FOG,LIQUIDATORS,"Гражданских вглубь отсека, бойцы к двери! Впускаем только своих с поста!","Civilians to the back, troopers on the door! Only our post gets inside!"
+3509,0xabf67dd210cbc305,FOG,LIQUIDATORS,"Ревун рвёт уши, свет упал! Бегом к переборке, бросай тяжёлый груз!","Horn splitting our ears, power died! Sprint for the bulkhead, drop heavy gear!"
+3510,0x27cd2b62532794b3,FOG,LIQUIDATORS,"У него фильтр треснул, не пускай его с открытым шлюзом! Крути замок!","His filter is cracked, don't crack the lock for him! Crank the bolt!"
+3511,0xaf89dee4bd4940c6,FOG,LIQUIDATORS,"Последняя секунда, залетайте! Всё, клин вниз, герма пошла на засов!","Last second, get in! Done, pin down, blast door locking!"
+3512,0x54a8755e2927625d,FOG,LIQUIDATORS,"Дым фиолетовый прёт из решёток! Снимай предохранитель, ждём прорыва!","Purple haze boiling out of the grates! Safeties off, expect a breach!"
+3513,0x4261c254315ad894,FOG,LIQUIDATORS,"Отставить панику в строю! Маховик вдвоём жмём, перекосило раму!","Cut the panic in ranks! Two men on the wheel, the frame warped!"
+3514,0xbdb6d0fbbf5048e7,FOG,LIQUIDATORS,"Снаружи стучат, но газ уже в коридоре, отказ на открытие, держим шлюз!","Knocking outside, but gas is already in the hall, seal stays shut!"
+3515,0x8b8224a41f17194e,AFTER,LIQUIDATORS,"Отбой прошёл. Перекличка по номерам, кто в строю остался?","All clear sounded. Sound off by number, who is still standing?"
+3516,0xa5e87e07cb895186,AFTER,LIQUIDATORS,"Створку пока не дёргай, проверь датчик воздуха на щели.","Don't yank the leaf yet, check the air gauge along the seam."
+3517,0xde088a322e22246,AFTER,LIQUIDATORS,"Первый, второй... третьего нет. Значит, остался на той стороне.","One, two... three is missing. Stayed on the far side then."
+3518,0xfe7382642b9d9169,AFTER,LIQUIDATORS,"Стволы на изготовку, открываю засов медленно, мало ли что прилипло.","Rifles up, cracking the bolt slow, no telling what clung to the steel."
+3519,0xebebc71a0700ab84,AFTER,LIQUIDATORS,"Плиты снова сместились, проход на лестницу завален наглухо.","Slabs shifted again, stairwell passage is choked solid."
+3520,0x3627f3cdfd13eb59,AFTER,LIQUIDATORS,"Тихо как в морге, выходим двойками, спину друг другу кроем.","Quiet as a morgue, move out in pairs, cover each other's backs."
+3521,0xa32d04f7222333f0,AFTER,LIQUIDATORS,"Жильцы в углу, живые? Вставайте, пора коридор разгребать.","Tenants in the corner, breathing? Get up, time to clear the hall."
+3522,0xa94098344a9dfd7e,AFTER,LIQUIDATORS,"Выдыхай, смена... выжили сегодня, завтра снова в ту же мясорубку.","Exhale, squad... lived through today, back into the grinder tomorrow."
+3523,0xf0dc253813a3fd30,AFTER,LIQUIDATORS,"Кто-то ещё дышит под завалом у шахты? Отзовись, вытащим!","Anyone breathing under the rubble by the shaft? Call out, we'll dig!"
+3524,0xc82f44db55249437,AFTER,LIQUIDATORS,"Осмотрели пролёт, чисто вроде, но сапоги в какой-то бурой дряни.","Landing checked, looks clear, boots coated in brown muck though."
+3525,0xe8bb465362bf24cc,AMBIENT,LIQUIDATORS,"Партия прислала новый наряд на зачистку, опять двое суток без сна.","Party sent a fresh sweep order down, another two days without sleep."
+3526,0x7b29f2d3c5067d32,AMBIENT,LIQUIDATORS,"Союз держится на гермах и на наших плечах, больше надеяться не на кого.","The Union stands on blast doors and our shoulders, nobody else holds it."
+3527,0x823ca5804ec90fcd,AMBIENT,LIQUIDATORS,"Вождь отдал приказ держать нижние шахты, обсуждать тут нечего.","The Leader ordered the lower shafts held, nothing left to debate."
+3528,0x150d1c44a851f802,AMBIENT,LIQUIDATORS,"Фильтры на складе старые выдали, уголь внутри как песок сыплется.","Quartermaster issued old filters, carbon rattles like sand inside."
+3529,0x38cf1e318f2a292b,AMBIENT,LIQUIDATORS,"Слышал, на верхнем Переходе целая рота пропала без единого выстрела?",Heard a whole company vanished at the upper Crossing without a shot?
+3530,0x34d1616772d9d986,AMBIENT,LIQUIDATORS,"Лифты скрипят всё хуже, скоро пешком по шахтам лазить придётся.","Lifts groan louder every week, soon we'll climb the shafts on foot."
+3531,0xcff77ffb0afe6e84,SOCIAL,LIQUIDATORS,"Пропуск покажи сначала, потом уже вопросы задавай.","Pass first, questions after."
+3532,0x1565b4eb9f925e6b,SOCIAL,LIQUIDATORS,"Не суйся под руку, штатский, тут не рынок, а боевой пост.","Stay off my elbow, civilian, this is a duty post, not a market."
+3533,0x43b296301e3d842c,SOCIAL,LIQUIDATORS,Патроны лишние есть? Тогда можем поговорить про дорогу вниз.,Got spare rounds? Then we can talk about the lower route.
+3534,0x82a1d8eb7c63d7e1,SOCIAL,LIQUIDATORS,"Ты с какого яруса пришёл? На тебе копоть свежая, как с пожара.",Which tier did you climb off? Fresh soot on your coat like a fire.
+3535,0x8c12ea4fb53752f7,SOCIAL,LIQUIDATORS,Я тебя предупредил один раз: за линию щита без допуска не шагнёшь.,Told you once already: nobody crosses the shield line without clearance.
+3536,0x549f10f6f8ea62cd,WORK,LIQUIDATORS,"Затвор опять грязью забило, хоть каждый час его в керосине мой.","Bolt gummed up with grit again, needs kerosene every hour."
+3537,0x5b163a2d90b9757f,WORK,LIQUIDATORS,"Лампа над постом сдохла, а электрика со вчерашнего дня не дозовёшься.","Post lamp blew out, and the wire tech hasn't shown since yesterday."
+3538,0x59059af4a148c1aa,WORK,LIQUIDATORS,"Ремни на броне плечи до крови стёрли, а снимать на посту нельзя.","Plate straps chewed my shoulders raw, can't drop armor on watch."
+3539,0x26fbde37018c43a4,WORK,LIQUIDATORS,"Проверяю пломбы на гермоклапанах, третья уже кем-то свёрнута.","Checking bulkhead seals, third one already pried loose by someone."
+3540,0x590350eb27a50e0c,WORK,LIQUIDATORS,"Фильтр на исходе, дышать тяжело, а подмену с утра не прислали.","Filter's nearly spent, hard to pull air, relief still hasn't arrived."
+3541,0xb0264e8653e3664,HUNGER,LIQUIDATORS,"Сухпай каменный, зубы сломаешь, но хоть что-то в желудке лежит.","Ration bar's hard as brick, breaks teeth, still fills the gut."
+3542,0x782a9f2f7e8dc856,HUNGER,LIQUIDATORS,"С утра ни крошки во рту, от голода прицел уже плывёт слегка...","Not a crumb since dawn, hunger's making my front sight swim..."
+3543,0xdf4a629c06428d9b,HUNGER,LIQUIDATORS,Кухня опять паёк урезала? Сами бы в этом костюме побегали!,Kitchen cut portions again? Let them run patrol in heavy hazmat!
+3544,0x8526eeca67271562,HUNGER,LIQUIDATORS,"Горячей бы каши ложку, от холодных галет уже тошнит.","Kill for one hot spoon of porridge, cold hardtack turns my stomach."
+3545,0xd845e4133ebc4fd6,THIRST,LIQUIDATORS,"Под маской пот ручьём, а фляга сухая с полудня, дай глоток!","Sweat pouring under this hood, canteen bone dry since noon, pass water!"
+3546,0x7b2c3ed17f3f435f,THIRST,LIQUIDATORS,"Рот пересох так, что команду хрипом отдаю, нужна вода.","Throat so dry I croak out orders, need a drink."
+3547,0xdeb1d4661a9324c1,THIRST,LIQUIDATORS,"Спиртом жажду не собьёшь, а чистой воды на посту ни капли.","Spirit won't kill thirst, and there isn't a drop of clean water on post."
+3548,0x3fd7655786729840,THIRST,LIQUIDATORS,"Пойду хоть из бачка нацежу, иначе в броне сдохну от сушняка.","Gonna draw from the cistern anyway, or I'll drop dry in this suit."
+3549,0x768841c471d08aa6,SLEEP,LIQUIDATORS,"Третья смена подряд без койки, глаза режет как от сварки...","Third shift straight off the bunk, eyes burning like arc flash..."
+3550,0x16b98213df3b675b,SLEEP,LIQUIDATORS,"Сейчас прямо стоя на посту вырублюсь, подмени хоть на полчаса.","About to drop asleep standing watch, cover me half an hour."
+3551,0x8a52e58fbef60931,SLEEP,LIQUIDATORS,"В башке звон от недосыпа, мерещится, будто тени по стене ходят.","Head ringing from no sleep, swearing I see shadows walk the concrete."
+3552,0x74225d7560084b1f,SLEEP,LIQUIDATORS,"Спим по очереди, а толку мало — ревун всё равно каждые сутки рвёт.","We sleep in turns, little good it does when the horn tears every night."
+3553,0x41b58e6402b64e7d,RELIEF,LIQUIDATORS,"Снял каску, аж затылок задышал, ну, пронесло и эту смену.","Helmet off, neck finally breathes, made it through one more shift."
+3554,0x3a6002fd7e203730,RELIEF,LIQUIDATORS,"Боекомплект целый, руки на месте, можно наконец присесть.","Ammo intact, hands attached, time to sit down for once."
+3555,0x105e8e3a09811970,RELIEF,LIQUIDATORS,"Тихо в секторе, манометр держит норму, перекур, бойцы.","Sector quiet, gauge holds steady, smoke break, boys."
+3556,0x63d747ea5052dc3,RELIEF,LIQUIDATORS,"Хорошо, когда за спиной стальная переборка, а не пустая темнота.",Good feeling having solid steel behind your back instead of open dark.
+3557,0xcb45e8066db7ee0,HIDE,CULTISTS,"Тс-с... опусти ладонь на стену и не дыши, они пройдут мимо нас.","Shh... press your palm to the wall and stop breathing, they will pass."
+3558,0x2dc6c964eaa58073,HIDE,CULTISTS,"Погаси огонёк, милый, свет режет глаза коридору и зовёт чужие сапоги.","Snuff that little flame, dear, light stings the hall and calls heavy boots."
+3559,0xde018d5c90d57623,HIDE,CULTISTS,"Слышишь, кто-то шаркает за трубой? Сиди ровно, пусть сначала пройдёт.","Hear someone shuffling behind the pipe? Sit still, let them go first."
+3560,0x6ed48d8e8932243d,HIDE,CULTISTS,"Тень у порога вытянулась длиннее обычного, прижмись к углу, тихо.","The shadow by the sill stretched longer than usual, hug the corner, quiet."
+3561,0xcf1efbc6b2c752f3,HIDE,CULTISTS,"Не стучи зубами, от этого по плите мелкая дрожь идёт.","Stop chattering your teeth, it sends a tiny tremor down the concrete."
+3562,0x9ba2418b1c136e67,HIDE,CULTISTS,"Чужой луч пробежал по потолку, видишь? Они ищут тех, кто громко дышит.","Strange beam swept the ceiling, see? They hunt the ones who breathe loud."
+3563,0xb7cf3eea20ae2954,HIDE,CULTISTS,"Замри рядом со мной, в этом простенке нас даже собаки не учуют.","Freeze right beside me, not even hounds will catch our scent in this nook."
+3564,0xce48c5d4ebc0cd22,HIDE,CULTISTS,Кто-то остановился за дверью и принюхивается... постой минутку молча.,Someone stopped outside the door sniffing... stand silent a minute.
+3565,0xa18196af8540e7c1,HIDE,CULTISTS,"Не шурши одеждой, прошу тебя, наверху уже прислушались к нам.","Don't rustle your coat, please, someone above just paused to listen."
+3566,0x77ce72166d5aaae7,HIDE,CULTISTS,"Видишь, пыль осыпалась с балки? Над нами кто-то крадётся по темноте.",See dust trickling off the beam? Someone is creeping in the dark overhead.
+3567,0xc6febee2f85d0f3f,HIDE,CULTISTS,"Прячь лицо в воротник, не смотри прямо на фонарь, а то откликнешься.","Bury your face in your collar, don't look at the beam or it calls back."
+3568,0xa9d61091a9e4737,HIDE,CULTISTS,"Тише, тише, шаги свернули к шахте, подождём ещё три вдоха.","Hush, hush, boots turned toward the shaft, wait three more breaths."
+3569,0x178d4fdb9b607066,FEAR,CULTISTS,"Погоди, почему на полу чужая кровь, она же совсем холодная?","Wait, why is there strange blood on the tile, and why is it ice cold?"
+3570,0xe94aaea8887116f0,FEAR,CULTISTS,Стена вдруг задрожала не в такт... здесь кто-то чужой прошёл только что!,The wall just shivered out of rhythm... something wrong walked past here!
+3571,0xb9cb2f0c2a7e378e,FEAR,CULTISTS,"Смотри, этот человек лежит с открытыми глазами, а дыхания нет.","Look, this man is lying with open eyes, and there is no breath left."
+3572,0x418e7460284a598e,FEAR,CULTISTS,"Ты слышишь шёпот из вентиля? Нет, это не наш, уходи от решётки!","Hear that muttering from the vent? No, not ours, step off the grate!"
+3573,0x3b2997ed4691357f,FEAR,CULTISTS,"Дверь перекосило внутрь, коридор сердитый, нам тут нельзя оставаться!","Door warped inward, this corridor is angry tonight, we cannot stay here!"
+3574,0xd2849a7c98d28129,FEAR,CULTISTS,"В темноте кто-то хрипит в три горла, пойдём скорее на другой пролёт!","Something is wheezing with three throats in the dark, get to the next tier!"
+3575,0xe2189c63187128b6,FEAR,CULTISTS,"Откуда этот едкий запах? Бетон остыл за секунду, беги к лестнице!","Where is that sour stench coming from? Concrete went cold in a second, run!"
+3576,0x513af438af85f748,FEAR,CULTISTS,"Тень от шкафа шевельнулась сама, когда лампа погасла... отойди назад!",The locker shadow moved on its own when the bulb died... back away!
+3577,0x4663ef8b196c11c9,FEAR,CULTISTS,"Кто-то стучит изнутри пустой трубы, нет, не открывай ей!","Someone is tapping inside the hollow pipe, no, don't open it!"
+3578,0x2aeec4485ad79f5b,FEAR,CULTISTS,"Ботинки стоят ровно у порога, а хозяина нигде нет, не наступай туда!","Boots lined neatly by the sill, owner gone, don't step over them!"
+3579,0x3edff119a2991f7b,FEAR,CULTISTS,"Оно ползёт из тёмного угла, не трогает стен, будто чужое всему дому!","It is crawling out of the dark corner, avoiding the walls like an intruder!"
+3580,0x2b439001a82fdde,FEAR,CULTISTS,"Слышишь этот влажный хруст за переборкой? Уходим, пока оно не вышло!",Hear that wet crunch behind the partition? Leave before it steps out!
+3581,0x6bc80b1c58431074,COMBAT,CULTISTS,"Не пускай его в наш коридор, гони обратно к лестнице!","Keep him out of our hallway, drive him back to the stairs!"
+3582,0xa45bd2fc2e152c50,COMBAT,CULTISTS,"Осторожно, не пробей зелёную бочку, кислота сожжёт и нас и пол!","Careful, don't puncture that green drum, acid burns both us and the slab!"
+3583,0xf6230a3843c3ca42,COMBAT,CULTISTS,"Осечка, дай мне секунду перещёлкнуть, не подпускай его близко!","Misfire, give me a second to cycle it, keep him off me!"
+3584,0x95eb76a10e61750e,COMBAT,CULTISTS,"Постой, ты по своему бьёшь! Ослеп в темноте, опусти руку!","Hold on, you're hitting your own! Blind in the dark, drop your arm!"
+3585,0x1a9ff7cce16f1b66,COMBAT,CULTISTS,"Он заходит сбоку через кладовку, перекрой ему проём сейчас!","He's slipping sideways through the pantry, plug that doorway now!"
+3586,0x5177fb8a58b6714b,COMBAT,CULTISTS,"Не трогай газовый баллон у трубы, если полыхнёт — потолок сложит!","Leave the gas tank by the pipe alone, one spark drops the ceiling!"
+3587,0x5c0709498b0dd3d8,COMBAT,CULTISTS,"Пустой магазин! Бей чем достанешь, не давай ему кричать здесь!","Empty mag! Strike with whatever reaches, stop him screaming in here!"
+3588,0xbcc13f3b58c53869,COMBAT,CULTISTS,"Отходи от пробитого шланга, едкий газ стелется по самым ногам!","Step off the ruptured hose, bitter gas is pooling around our boots!"
+3589,0x5659e1e5f04d8991,COMBAT,CULTISTS,"Не бей в лоб, обойди вокруг колонны, я отвлеку его у двери!","Don't charge head on, circle the pillar, I'll hold his eye at the door!"
+3590,0xa7f333d3b9d938e,COMBAT,CULTISTS,"Слишком громко стреляешь, сейчас со всего яруса сбегутся, тише!","Too loud with that gun, you'll wake the whole tier, keep it down!"
+3591,0xc05f072701def446,COMBAT,CULTISTS,"Прижми его к стене, не давай вырваться в главный проход!","Pin him against the masonry, don't let him break into the main hall!"
+3592,0x12f2c517d65147a8,COMBAT,CULTISTS,"Перезаряжу быстро, подержи порог, он уже лезет через край!","Reloading fast, hold the sill, he is already climbing through!"
+3593,0x6eb1142e195647a2,WOUNDED,CULTISTS,"Ай... рука не слушается, будто кость внутри пополам разошлась...","Ah... my arm won't obey, feels like the bone split clean in two..."
+3594,0xd505450fbf455eca,WOUNDED,CULTISTS,"Кислота проела рясу до кожи, жжёт, помоги смыть, пока не поздно!","Acid ate my robe down to skin, it burns, help wash it off fast!"
+3595,0x31be745cdaf9e13d,WOUNDED,CULTISTS,"Кровь тёплая течёт по ребрам, в глазах круги... дай тряпку чистую.","Warm blood running down my ribs, dark rings in my eyes... clean rag, please."
+3596,0xdfbc96740c1a807b,WOUNDED,CULTISTS,"Бок разодрало, каждый шаг как иголкой в сердце, придержи меня!","My side is torn open, every step stabs my chest, steady me!"
+3597,0xff013fd55fea2438,WOUNDED,CULTISTS,"Ожог по щеке, пар обдал... ничего не вижу, веди меня за локоть!","Scalded across the cheek by steam... I can't see, guide me by the elbow!"
+3598,0xafb7128743431a09,WOUNDED,CULTISTS,"Не оставляй меня в этом холодном проходе, дотяни хоть до тёплой трубы.","Don't leave me in this cold hall, pull me at least to the warm pipe."
+3599,0x32c6da5ab8b78ead,WOUNDED,CULTISTS,"Перетяни ногу выше раны, умоляю, пол уже качается подо мной.","Bind my leg above the cut, please, the floor is tilting under me."
+3600,0xfbe5c0f9df13c586,WOUNDED,CULTISTS,"Дышу с хрипом, ребро ушло внутрь, мне бы бинт и присесть у стенки.","Wheezing hard, rib pushed inward. I need a wrap and a wall to lean on."
+3601,0x7efd9d6e1d987856,WOUNDED,CULTISTS,"Пальцы онемели от боли, выронил всё... не уходи, побудь рядом!","Fingers numb from pain, dropped everything... don't leave, stay close!"
+3602,0xe19762667cef07f0,WOUNDED,CULTISTS,"Осколок в плече сидит глубоко, не дойду сам до перевязки.","Splinter buried deep in my shoulder, can't reach dressing on my own."
+3603,0x7b78a7d08a6c11d9,WOUNDED,CULTISTS,"Кровь капает на плиты, нехорошо это, помоги зажать рану!","Blood dripping on the slabs, that isn't right, help me press it shut!"
+3604,0xd17786d926b1c1c2,FOG,CULTISTS,"Внеплановая перемена идёт! Забыли предупредить, скорее за стальную дверь!","Unscheduled shift coming! They forgot to warn us, behind the steel door now!"
+3605,0x6ef9c01789643c1d,FOG,CULTISTS,"Откройте нам, мы тихие, не будем шуметь! Не оставляйте в тумане!","Open for us, we are quiet, we won't make noise! Don't leave us in the mist!"
+3606,0xfae4a062edb8a6f7,FOG,CULTISTS,"Не держи створку ради чужого, фиолетовая мгла уже у наших ног!","Don't hold the leaf for a stranger, purple haze is already at our heels!"
+3607,0xd84f6bf1e396c92,FOG,CULTISTS,"Крути колесо, милый, слышишь, как воздух за дверью стал густым?","Turn the wheel, dear, can you feel the air turning thick outside?"
+3608,0x22244fc7a770ea1a,FOG,CULTISTS,"Закрой глаза и беги к шлюзу, сейчас стены снова местами поменяются!","Shut your eyes and sprint for the lock, the walls are about to trade places!"
+3609,0x608a12059199e77c,FOG,CULTISTS,"У него маска сорвана, пустишь его — туман следом в комнату затечёт!","His mask is ripped, let him in and the fog pours straight inside!"
+3610,0xe8933e4406592ed8,FOG,CULTISTS,"Ревун кричит слишком резко, аж зубы болят, быстрее в герму!","The horn screams too sharp, makes my teeth ache, inside the seal, quick!"
+3611,0xde2845b97808e67b,FOG,CULTISTS,"Не бросай старика на лестнице, три шага осталось, протяни ему руку!","Don't leave the old man on the stairs, three steps left, reach out!"
+3612,0xbef4ebcee3abf33,FOG,CULTISTS,"Задвижку опускай, снаружи уже скребутся в металл, тише, мы внутри.","Drop the bar, something is already scratching the steel, hush, we're inside."
+3613,0xb7e31c9446f5226,FOG,CULTISTS,"Надевай маску, воздух стал сладким и горьким, сейчас лёгкие сожжёт!","Mask on, air turned sweet and bitter, it will scorch your lungs!"
+3614,0xf052769a786b0281,FOG,CULTISTS,"Слишком тесно у порога, проходите вглубь, я сам закрою засов!","Too crowded at the sill, move deeper in, I'll throw the bolt myself!"
+3615,0xcd1134b0eb85abfb,AFTER,CULTISTS,"Стихло, слышишь, как плиты медленно остывают после волны?","Quiet again, can you hear the slabs cooling slow after the wave?"
+3616,0xc75150a0f64d38ea,AFTER,CULTISTS,"Кто остался за стенкой? Постучи два раза, если ещё дышишь...",Anyone left behind the partition? Tap twice if you are still breathing...
+3617,0xc4998df9e3bf7b51,AFTER,CULTISTS,"Погоди открывать настежь, пусть чужой воздух уйдёт по шахтам.","Wait before throwing it wide, let the strange air drain down the shafts."
+3618,0x5ee963b3b45da2f2,AFTER,CULTISTS,"Смотри, вместо нашей кухни теперь узкий коридор без конца.","Look, where our kitchen stood is just a narrow hallway with no end."
+3619,0x575c10e1569678cd,AFTER,CULTISTS,"Все целы? Посчитай наших по головам, двое не откликаются.","Everyone whole? Count our heads, two aren't answering back."
+3620,0xdd5599a62cb1fe0a,AFTER,CULTISTS,"Ладони дрожат, а на полу лежит тонкий белый песок, не трогай его.","Palms shaking, and thin white sand covers the tile, don't touch it."
+3621,0x3be54077f17d71ba,AFTER,CULTISTS,"Тишина какая мягкая стала после крика, выходи осторожно, шаг за шагом.","Such a soft hush after all that screaming, step out slow, one foot first."
+3622,0x695b91d324c972cc,AFTER,CULTISTS,"Кто-то оставил кружку посреди холла, хотя раньше тут стоял стол.",Someone left a tin mug mid-hall where a table stood yesterday.
+3623,0xa1b32f2cb5552c76,AFTER,CULTISTS,"Живые отзовитесь шёпотом, не кричите, пролёт ещё не успокоился.","If you live, whisper back, don't shout, the landing hasn't settled yet."
+3624,0x4c3e46053ef671e5,AFTER,CULTISTS,"Пронесло нас сегодня, пойдём посмотрим, кого завалило у шахты.","Spared again tonight, let's go check who got pinned by the shaft."
+3625,0x7193b03d361512ec,AMBIENT,CULTISTS,"Партия пишет графики на бумаге, а бетон всё равно дышит по-своему.","The Party writes schedules on paper, yet concrete breathes on its own."
+3626,0xfa2fd05ac188b735,AMBIENT,CULTISTS,Слышал про Переход на дальних этажах? Там двери открываются сами.,Heard of the Crossing on the far tiers? Doors open by themselves there.
+3627,0x4aefe6c2eb76a5d2,AMBIENT,CULTISTS,"Лифтовая шахта сегодня поёт низко, будто зовёт кого-то вниз.","Lift shaft is humming low today, like it's calling someone downward."
+3628,0x208cb693761ec4e4,AMBIENT,CULTISTS,"Вождь далеко наверху, а тёплая стена вот она, прямо под ладонью.","The Leader is far upstairs, while the warm wall is right beneath my palm."
+3629,0xb1ba1b5e39073bfd,AMBIENT,CULTISTS,"Лампы гаснут одна за другой, так даже спокойнее, глаза не режет.","Bulbs go dark one by one, easier on the eyes that way."
+3630,0xfe369db041f63650,AMBIENT,CULTISTS,"Фильтры кончаются у всех, скоро научимся дышать тише и реже.","Filters are running thin for all of us, soon we'll learn to breathe less."
+3631,0x43e39f42151b2dec,SOCIAL,CULTISTS,"Ты чего так резко дышишь? Постой секунду, поговорим спокойно.","Why are you breathing so sharp? Stand a moment, let's speak gently."
+3632,0xe9e5646408ee28e7,SOCIAL,CULTISTS,Зачем пришёл с тяжёлым лицом? Ищешь кого или просто сбился с пролёта?,Why come here with such a hard face? Looking for someone or just lost?
+3633,0xb7675ce6ca4e2acc,SOCIAL,CULTISTS,"Я подскажу короткий ход, если оставишь мне свечу или чистую тряпку.",I'll show you the quiet shortcut if you leave me a candle or clean cloth.
+3634,0xcace2d1c320922e,SOCIAL,CULTISTS,"Не держи руку на поясе, у нас здесь на гостей не кидаются.","Take your hand off your belt, nobody lunges at guests here."
+3635,0x7649a73979ef4b7b,SOCIAL,CULTISTS,Ты вроде был на этом этаже в прошлую смену... или я путаю лица?,Weren't you on this floor last shift... or am I mixing faces?
+3636,0x5c56667ef341deb5,WORK,CULTISTS,"Подкручиваю хомут на тёплой трубе, чтобы не капало на проход.",Tightening the clamp on the warm pipe so it stops dripping on the walkway.
+3637,0x71ad7d209c405621,WORK,CULTISTS,"Свечу ставлю поглубже в нишу, сквозняк из шахты всё тушит.","Setting the candle deeper in the niche, shaft draft keeps blowing it out."
+3638,0xd71f8043ceb057e6,WORK,CULTISTS,"Убираю битое стекло с порога, чтобы никто в темноте не порезался.",Sweeping broken glass off the sill so nobody cuts a boot in the dark.
+3639,0x1e3bdb3329553b36,WORK,CULTISTS,"Фильтр пересыпаю из двух старых в один, может, ещё смену протянет.","Pouring two old filter cans into one, maybe it lasts another shift."
+3640,0xa5f64a121ca2614d,WORK,CULTISTS,"Тяжёлый ящик, спина ноет, помог бы кто дотащить до угла.","Heavy crate, my back aches, could someone help drag it to the corner?"
+3641,0x6e2c7f08ba1d47ec,HUNGER,CULTISTS,"Желудок пустой урчит так громко, аж неловко в тихом коридоре.","Empty stomach growling so loud, awkward in a quiet hall."
+3642,0xe020b430f12d777a,HUNGER,CULTISTS,"Сухарик бы хоть один пожевать, с утра на одной воде держусь.","Wish I had one dry biscuit to chew, been running on plain water since dawn."
+3643,0xa0f1c3e154c03b9c,HUNGER,CULTISTS,"Голод делает голову лёгкой и странной, пора раздобыть крупы.","Hunger makes the head light and strange, time to find some grain."
+3644,0x9cf8bcbb6d3121,HUNGER,CULTISTS,Поделился бы кто горстью каши? Я за это тихий путь покажу.,Anyone spare a handful of groats? I'll show a quiet route in return.
+3645,0x8fef425ce16ede7f,THIRST,CULTISTS,"Губы пересохли до трещин, в горле сухой песок... воды бы глоток.","Lips cracked raw, dry sand in my throat... just a swallow of water."
+3646,0x22496a6c31076fab,THIRST,CULTISTS,"Из крана только воздух шипит, надо идти к нижнему баку с кружкой.","Tap only hisses air, have to walk down to the lower cistern with a mug."
+3647,0x239ab32ad363402b,THIRST,CULTISTS,"Пить хочется так, что шёпот срывается на хрип, нет лишней фляги?","So thirsty my whisper breaks to a rasp, got a spare canteen?"
+3648,0xbd00a103c6b2b15d,THIRST,CULTISTS,"Сыро кругом, а чистой воды не найдёшь, хоть капли с трубы лови.","Damp everywhere, yet not a clean drop to drink, might catch pipe drips."
+3649,0x261795aa2c0781f4,SLEEP,CULTISTS,"Сон клонит к самой плите, прилягу тут у батареи на полчаса.","Sleep pulling me right to the floor, I'll curl by the radiator half an hour."
+3650,0x6caaf695056d36c5,SLEEP,CULTISTS,"Вторые сутки глаза не смыкаю, тени уже разговаривать начинают...","Two days without shutting my eyes, shadows are starting to murmur..."
+3651,0xa929990abe5e8890,SLEEP,CULTISTS,"Голова тяжёлая, мысли путаются, надо найти тихий угол поспать.","Head feels heavy, thoughts tangling, need a quiet corner to rest."
+3652,0x280be3d49ee29e2f,SLEEP,CULTISTS,"Усни хоть на минуту, а проснёшься — коридор уже другой.",Sleep one minute here and you wake to a different corridor.
+3653,0xb8cbd4cf1e3b3239,RELIEF,CULTISTS,"Вот и славно, сердце улеглось, можно дышать полной грудью.","There now, heart settled down, I can pull a full breath again."
+3654,0x8a6fc3cbf2b6e82b,RELIEF,CULTISTS,"Тёплая стена за спиной, тихий свет... редкая минута покоя.","Warm wall behind my spine, soft glow... rare minute of peace."
+3655,0xe2d3913b1d0713,RELIEF,CULTISTS,"Отпустила тревога, даже пальцы перестали мёрзнуть.","Tension eased off, even my fingers stopped freezing stiff."
+3656,0x8fe1df1cdeacb3e3,RELIEF,CULTISTS,"Хорошо посидеть в тишине, когда никто не стучит и не зовёт.",Good to sit in stillness when nobody is knocking or calling.
+3657,0x8a33ba12b9e64a95,HIDE,SCIENTISTS,"Выключите прибор, диод мигает на весь пролёт! Нас сейчас увидят!","Kill that meter, the diode is blinking down the whole hall! They'll spot us!"
+3658,0xe728cef0d9135d06,HIDE,SCIENTISTS,"Тише... чьи-то шаги в мокром коридоре, и шаг явно не человеческий.","Quiet... footsteps in the wet corridor, and that stride isn't human."
+3659,0x50eac46b7d3a6d94,HIDE,SCIENTISTS,Не звените склянками в сумке! За углом луч фонаря прошёл по плитке.,Stop clinking vials in your bag! A flashlight beam just crossed the tile.
+3660,0xc51aaf6fd4671d24,HIDE,SCIENTISTS,"Пригнитесь за стойкой, кажется, оно улавливает наш запах сквозь щель.","Duck behind the rack, I think it is catching our scent through the gap."
+3661,0xadfe7b2eeef599d9,HIDE,SCIENTISTS,"Замрите, не двигайте локтем! Тень у дальней двери только что сместилась.","Freeze, don't shift your elbow! The shadow by the far door just moved."
+3662,0x81a0c593f9db1b68,HIDE,SCIENTISTS,"Дышите через нос, клапан хрипит... дайте ему пройти мимо лаборатории.","Breathe through your nose, the valve wheezes... let it walk past the lab."
+3663,0x1c6b6e5534d31993,HIDE,SCIENTISTS,"Слышите цокот по кафелю? Спрячьтесь глубже, у нас даже оружия толком нет.","Hear claws clicking on tile? Get deeper in, we barely have weapons."
+3664,0xed65b271413b5032,HIDE,SCIENTISTS,"Уберите свет, отражение в стекле выдаёт нас с первого взгляда!","Kill the light, reflections off the glass give us away at first glance!"
+3665,0xf562e4a53023d485,HIDE,SCIENTISTS,Подождите выходить... кто-то остановился у вытяжки и слушает коридор.,Wait before stepping out... something paused by the vent listening.
+3666,0x4eff2537b44a37dd,HIDE,SCIENTISTS,"Не кашляйте сейчас, ради бога! Оно стоит буквально в пяти шагах.","Don't cough now, for god's sake! It is standing five paces away."
+3667,0x2551699853383847,HIDE,SCIENTISTS,"Видите силуэт в темноте у шахты? Замрём, пока не спустится ниже.",See that shape in the dark by the shaft? Hold still until it drops lower.
+3668,0xe650813c0d3de26c,HIDE,SCIENTISTS,"Прижмите чемодан к груди, чтобы защёлки не стукнули, тихо!","Press the case to your chest so the latches don't clack, hush!"
+3669,0x32c61274521d1f4b,FEAR,SCIENTISTS,"Боже, это же наш лаборант, его будто вывернуло наизнанку!","God, that's our lab tech, looks like he was turned inside out!"
+3670,0x71da3d0ab26fb554,FEAR,SCIENTISTS,"Кровь на полу ещё дымится, а датчики показывают полный ноль! Бежим!",Blood on the floor is still steaming and every gauge reads zero! Run!
+3671,0xe9b66be78f1ff544,FEAR,SCIENTISTS,Охрана! Где охрана?! В тёмном шлюзе кто-то хрипит и скребётся!,Guards! Where are the guards?! Something is wheezing and clawing in the lock!
+3672,0x4964057a5a7a01cc,FEAR,SCIENTISTS,"Смотрите, манометр зашкалил за красную черту без всякого пара! Уходим!","Look, pressure spiked past the red line with no steam! Get out!"
+3673,0x3841547e382ec7e1,FEAR,SCIENTISTS,"Из решётки идёт нечленораздельный шёпот, это не помеха связи, назад!","Wordless muttering out of the grate, that is no radio static, back off!"
+3674,0x8235a10093f214f5,FEAR,SCIENTISTS,"Стекло камеры разбито изнутри, а следы уходят прямо по потолку!","Chamber glass smashed from inside, and the tracks climb straight up the ceiling!"
+3675,0x69c69cf83881415f,FEAR,SCIENTISTS,Кто там дышит в темноте за стеллажом? У него нет теплового следа!,What is breathing behind that shelf in the dark? Zero heat reading!
+3676,0xbfd2a56cc224025b,FEAR,SCIENTISTS,"Чёрт, на полу разорванный халат и свежий след когтей по стали!","Hell, shredded coat on the tile and fresh claw gouges straight through steel!"
+3677,0x7563114c02ad6955,FEAR,SCIENTISTS,"Лампы погасли синхронно, давление падает... здесь сейчас будет прорыв!","Bulbs died together, pressure dropping fast... something is about to break!"
+3678,0xd8ddf64b356e9a99,FEAR,SCIENTISTS,"Не подходите к трупу, из него сочится бурая пена! Отойдите к выходу!","Stay off the corpse, brown foam is oozing out of it! Back to the exit!"
+3679,0x2274d8aed7f1b232,FEAR,SCIENTISTS,"Оно заметило мой фонарь! Бросаю папку, бежим к лифту немедленно!","It saw my beam! Dropping the folder, sprint for the lift right now!"
+3680,0x523decc46e1bdbdd,FEAR,SCIENTISTS,Слышите этот влажный стук за дверью? Замок долго не выдержит!,Hear that wet thudding against the door? That latch won't hold long!
+3681,0x82088d5fab463310,COMBAT,SCIENTISTS,"Не стреляйте в зелёную бочку, там концентрированная кислота, сгорим все!","Don't shoot the green drum, that's raw acid, it will melt us all!"
+3682,0x6848f7e457829f02,COMBAT,SCIENTISTS,"Заело, не передёргивается! Прикройте меня, я сейчас достану патрон!","Jammed, slide won't cycle! Keep it off me while I clear the chamber!"
+3683,0xcf0eab5f21be441c,COMBAT,SCIENTISTS,"Вы куда целитесь?! Чуть мне ухо не прострелили, смотрите на линию!","Where are you aiming?! Nearly clipped my ear, watch your line!"
+3684,0x9c1fc2c234fe6559,COMBAT,SCIENTISTS,"Внимание, баллон со сжатым газом рядом с ним! Отойдите от трубы!","Watch out, pressurized gas tank right beside it! Clear the pipe!"
+3685,0xee7e744575576c0c,COMBAT,SCIENTISTS,"Оно обходит справа через бокс! Перекройте ему дверь, скорее!","Flanking right through the chamber! Shut that door on it, fast!"
+3686,0xd0cb9629d55e6882,COMBAT,SCIENTISTS,"Патроны кончились, пустой барабан! Бейте чем тяжёлым, отгоните его!","Dry cylinder, out of shells! Grab something heavy and drive it back!"
+3687,0xef313e56c85eee84,COMBAT,SCIENTISTS,"Газ пошёл из пробитого вентиля, дышать нечем! Отступаем в холл!","Gas pouring off the busted valve, can't breathe! Fall back to the hall!"
+3688,0x57a34676a0a899ce,COMBAT,SCIENTISTS,"Не бейте в лоб, у него плотный хитин! Цельтесь по суставам!","Skip head-on shots, thick hide! Hit the joints underneath!"
+3689,0x8511ed50e71bfd70,COMBAT,SCIENTISTS,"Осторожно, пробирки с реактивом на столе! Уведите драку к выходу!","Careful, reagent flasks on that bench! Pull the fight toward the exit!"
+3690,0x589f0b12d55ccd64,COMBAT,SCIENTISTS,"Я перезаряжаю, секунду! Не дайте ему опрокинуть стойку на нас!","Reloading, one second! Don't let it topple that rack onto us!"
+3691,0xe29c9a67d286847b,COMBAT,SCIENTISTS,"Фланг открыт, второй ползёт из-под стеллажа! Огонь туда!","Flank wide open, second one crawling under the shelf! Fire there!"
+3692,0x50ac743c9d2d56c6,COMBAT,SCIENTISTS,"Оттяните его от электрощита, если замкнёт — останемся в темноте!","Pull it off the breaker panel, one short and we fight blind!"
+3693,0x6397495adec1e9d8,WOUNDED,SCIENTISTS,"А-ах, прожгло кислотой сквозь перчатку! Воды, срочно нейтрализовать!","Agh, acid ate straight through my glove! Water, neutralize it now!"
+3694,0x2f60dea1b216aa57,WOUNDED,SCIENTISTS,"Перелом со смещением, слышу хруст, не могу ступить на ногу!","Open break, I heard it snap, can't put weight on this leg!"
+3695,0x2107fb45fae84a33,WOUNDED,SCIENTISTS,"Артериальное, сука, фонтаном бьёт! Жгут выше локтя, быстрее!","Arterial hit, damn it, pumping fast! Tourniquet above the elbow, now!"
+3696,0xde2c032493570106,WOUNDED,SCIENTISTS,"Обожгло лицо и глаза, ничего не различаю... дайте руку, выведите меня!","Scalded across my face and eyes, can't see a shape... grab my hand!"
+3697,0xced09e411ebb1a23,WOUNDED,SCIENTISTS,"Рёбра хрустнули, воздуха не хватает, есть у кого целый бинт?","Ribs cracked, can't draw air, does anyone have a clean bandage?"
+3698,0x33bc677ac4f3f639,WOUNDED,SCIENTISTS,"Плечо распорото до кости, теряю кровь, помогите дойти до санпоста!","Shoulder laid open to the bone, losing blood, help me to the medpost!"
+3699,0xdc973eed0a6936ce,WOUNDED,SCIENTISTS,"В ушах звенит, кружится всё, не бросайте меня на этом ярусе!","Ears ringing, whole room spinning, don't leave me on this tier!"
+3700,0xeabcb27ba21d9e84,WOUNDED,SCIENTISTS,"Руку задело, не могу закрутить клапан маски... затяните за меня!","Hand's clipped, can't twist my mask valve tight... cinch it for me!"
+3701,0xf50769d788c15f30,WOUNDED,SCIENTISTS,"Рана грязная, заражение пойдёт через час, нужен антисептик и бинт!","Dirty cut, sepsis sets in inside an hour, need antiseptic and gauze!"
+3702,0x6590fd7bcdf9b9ef,WOUNDED,SCIENTISTS,"Хлебнул едкого дыма, горло дерёт до крови, прикройте, пока ползу!","Swallowed caustic smoke, coughing raw blood, cover me while I crawl!"
+3703,0xcc92cb614f22efd3,WOUNDED,SCIENTISTS,"Потерял очки, всё плывёт, бок горит огнём, где дверь в тамбур?!","Lost my glasses, everything blurred, side burning, where is the airlock?!"
+3704,0x3bddd7382c690ce2,FOG,SCIENTISTS,"Внеплановый самосбор! В графике его не было, бросайте приборы и к герме!","Unscheduled Samosbor! Not on the chart, drop the gear and run for the seal!"
+3705,0x744ce08052dceb02,FOG,SCIENTISTS,"Откройте шлюз, у меня в сумке критические пробы! Пустите меня внутрь!","Open the lock, I have vital samples in this case! Let me inside!"
+3706,0x64f7b896ce1f73f3,FOG,SCIENTISTS,"Не смейте открывать дверь, концентрация тумана за порогом смертельна!","Don't dare crack that door, fog density outside is lethal right now!"
+3707,0x78bbff57696018bd,FOG,SCIENTISTS,"Ревун пошёл без предсигнала, датчики сошли с ума... бегом в укрытие!","Horn blew with no pre-signal, gauges went haywire... sprint for cover!"
+3708,0x781c4435f0ae7916,FOG,SCIENTISTS,"Он без маски бежит, впустите его — занесёт взвесь прямо в отсек!","He has no mask, let him through and he drags the mist right in!"
+3709,0xbe20a38025cc93,FOG,SCIENTISTS,"Фильтр накручивайте плотнее, биогаз разъедает слизистую за секунды!","Twist your filters tight, bio-gas strips throat tissue in seconds!"
+3710,0x77e6baa9f7979ea,FOG,SCIENTISTS,Крутите маховик до щелчка! Туман уже в соседнем зале клубится!,Crank the wheel till it clicks! Fog is already boiling in the next room!
+3711,0xbf520837fe7c850b,FOG,SCIENTISTS,"Отойдите от стекла, перепад давления сейчас выбьет раму внутрь!","Back from the glass, pressure drop is about to blow the pane inward!"
+3712,0xa3270d03614f7ac4,FOG,SCIENTISTS,"Подождите три секунды, коллега с чемоданом на подходе! Держите дверь!","Hold three seconds, colleague with the case is nearly here! Hold the leaf!"
+3713,0xffcac54cace167e1,FOG,SCIENTISTS,"Задраивайте немедленно, снаружи уже твари по стеклу скребутся!","Dog it shut now, creatures are already clawing the viewport outside!"
+3714,0xca6e381a3397e98e,FOG,SCIENTISTS,"Заклинило задвижку, навалитесь вдвоём! Сейчас газ пойдёт сквозь щель!","Bolt jammed, throw both shoulders on it! Gas is seeping through the gap!"
+3715,0x16292f77fca9f5e9,AFTER,SCIENTISTS,"Волна спала... но не открывайте шлюз, пока я не сниму пробу у порога.",Wave dropped... don't crack the seal until I test the air at the sill.
+3716,0x16d602ace152a574,AFTER,SCIENTISTS,"Коллеги, перекличка! Кто уцелел в северном крыле, отзовитесь!","Colleagues, sound off! Anyone alive in the north wing, call back!"
+3717,0x4ef1dbd2801d3b9c,AFTER,SCIENTISTS,"Тишина подозрительная, даже насосы встали, кто-нибудь слышит меня?","Too quiet, even the pumps stopped, can anyone hear me out there?"
+3718,0xb85562eda8026511,AFTER,SCIENTISTS,"Смотрите, вместо стенда с приборами теперь глухая кирпичная кладка.","Look, where the instrument bench stood is solid brickwork now."
+3719,0x775a249ed98ab46d,AFTER,SCIENTISTS,"Весь пол в сухом белом песке, руками не трогать! Выходим осторожно.","Whole floor dusted in dry white sand, don't touch it! Step out careful."
+3720,0xb783d0d5fc1a391f,AFTER,SCIENTISTS,"Двое не вернулись к герме... боюсь, они остались в коридоре.",Two never made the bulkhead... afraid they stayed in the corridor.
+3721,0x844c375e447779ee,AFTER,SCIENTISTS,"Счётчик наконец упал до фона, но запах в коридоре всё ещё кислый.","Counter dropped back to baseline, yet the hall still reeks sour."
+3722,0x7b47bfd52c14723,AFTER,SCIENTISTS,"Руки ходуном ходят, даже карандаш не держится, живы, и то чудо.","Hands shaking too hard to hold a pencil, alive is luck enough."
+3723,0x21967e33e83de7fc,AFTER,SCIENTISTS,"Дверь перекосило намертво, придётся выходить через аварийный люк.","Door warped shut solid, we'll have to climb out the emergency hatch."
+3724,0xd3b404729e5c567a,AFTER,SCIENTISTS,"Проверьте фильтры, у половины уголь спекло в камень после этой волны.","Check your canisters, half the carbon baked to stone during that wave."
+3725,0x2bd7aa9d3e61f9a4,AMBIENT,SCIENTISTS,"Партия требует отчёты по графику, а приборы на этаже разваливаются.",The Party demands reports on schedule while every meter here falls apart.
+3726,0xada60954d956df6a,AMBIENT,SCIENTISTS,"Говорят, за дальним Переходом законы тяготения сбиваются набок.",Rumor says past the far Crossing gravity tilts sideways off the floor.
+3727,0x217b147a4d679924,AMBIENT,SCIENTISTS,"В лифтовой шахте странный сквозняк, будто снизу тянет холодом льда.","Strange draft down the lift shaft today, icy cold rising from below."
+3728,0x2f66c2c1c99132d7,AMBIENT,SCIENTISTS,"Свежих фильтров не завозили месяц, скоро придётся чистить старые.","No fresh filters shipped in a month, soon we'll scrub old ones dry."
+3729,0x14df3bb5a7ec019e,AMBIENT,SCIENTISTS,"Вождь утвердил допуск только для закрытых отделов, нам крохи достаются.","The Leader keeps clearance locked to closed divisions, we get scraps."
+3730,0x8673cba72096e3d4,AMBIENT,SCIENTISTS,"Лампы в боксе мигают так, что глаза слезятся к середине смены.",Chamber lights flicker so bad my eyes water halfway through the shift.
+3731,0x99934dfd0313fde,SOCIAL,SCIENTISTS,"Не дышите на шкалу, отойдите на шаг. Ну, что вы принесли?","Stop breathing on the dial, step back a pace. Well, what did you bring?"
+3732,0x1db7c3d905c3a372,SOCIAL,SCIENTISTS,За пустые слухи платить не стану. Есть целая ампула или схема?,I won't pay for empty gossip. Do you have a sealed ampoule or chart?
+3733,0xeee1519d91c160cf,SOCIAL,SCIENTISTS,"Посторонитесь, вы закрываете свет, я не вижу маркировку.","Step aside, you're blocking the light and I can't read the stamp."
+3734,0x87971f491a33c3f4,SOCIAL,SCIENTISTS,Откуда у вас эта деталь? Её списали с нижнего реактора ещё зимой.,Where did you get that part? It was scrapped off the deep reactor in winter.
+3735,0xdf6963553469ec5e,SOCIAL,SCIENTISTS,"Если спуститесь за пробой в коллектор, рассчитаюсь чистым спиртом.",Climb down to the collector for a sample and I'll pay in clean spirit.
+3736,0xd1d5947972310301,WORK,SCIENTISTS,"Опять контакт окислился, весь замер пошёл насмарку из-за провода!","Contact corroded again, whole reading ruined over one rotten wire!"
+3737,0x4bf8cebb0398267e,WORK,SCIENTISTS,"Свет просел ровно в момент калибровки, ну кто так сеть тянет?!","Voltage dipped right at calibration, who wired this trunk line?!"
+3738,0xda35bd9e893faa3d,WORK,SCIENTISTS,"Пальцы коченеют, а в этом корпусе отопление давно срезали.","Fingers going stiff, heating in this wing was cut off ages ago."
+3739,0x181a6c8386af128a,WORK,SCIENTISTS,"Три часа кручу редуктор, а стрелка всё равно залипла на красном.",Three hours turning this regulator and the needle still hugs red.
+3740,0x8fc73f710757770f,WORK,SCIENTISTS,"Без нового фильтра в вытяжку я реактив открывать не стану, жить хочу.","Not cracking this reagent without a fresh hood filter, I like breathing."
+3741,0x14dc61e6eaba3a72,HUNGER,SCIENTISTS,"Забыл пообедать с утра, теперь в голове звенит и руки подрагивают.","Skipped lunch since morning, head ringing and hands starting to shake."
+3742,0xf90b02c630689060,HUNGER,SCIENTISTS,"Хоть банку кильки бы найти, на одном кофе желудок сводит судорогой.","Even a tin of sprats would do, black coffee is knotting my gut."
+3743,0x295b1a117da8c068,HUNGER,SCIENTISTS,"Сахар в крови упал, расчёт плывёт перед глазами, пора поесть.","Blood sugar dropped, figures blurring on the page, need food."
+3744,0xe67542d54d6a179d,HUNGER,SCIENTISTS,Опять выдали чёрствый хлеб вместо пайка? Так долго не протянешь.,Stale heel of bread again instead of a ration? Won't last long on this.
+3745,0xe28fc23de626b795,THIRST,SCIENTISTS,"Обезвоживание уже чувствуется, во рту сухо как в печи, воды бы.","Dehydration kicking in, mouth dry as a kiln, need water."
+3746,0x2b9ccf2406ef857e,THIRST,SCIENTISTS,"В лаборатории только дистиллят и спирт, а питьевую воду всю выпили.","Only distilled water and spirit in the lab, drinking jug ran empty."
+3747,0x6ea643f28c81ea0e,THIRST,SCIENTISTS,"Горло пересохло до хрипоты, нет ли у вас чистой фляги на глоток?","Throat rasping raw, any chance you have a clean canteen to spare?"
+3748,0x5e6b445ff4c5a8ea,THIRST,SCIENTISTS,С такой сухостью воздуха без воды и полсмены не выстоишь.,"Air this dry, nobody makes half a shift without a swallow."
+3749,0xa8300241085696f7,SLEEP,SCIENTISTS,"Сорок часов без сна на дежурстве, буквы в журнале уже двоятся...","Forty hours awake on duty, lines in the logbook are doubling..."
+3750,0x1283995d96724399,SLEEP,SCIENTISTS,"Усну прямо над микроскопом, если сейчас хоть на час не прилягу.",About to pass out over the scope unless I lie down one hour.
+3751,0xdf002728071e0457,SLEEP,SCIENTISTS,"Голова гудит от усталости, а подмены из санчасти всё нет и нет.","Head throbbing from fatigue, and relief from the clinic still hasn't come."
+3752,0x9b6000875f057ca4,SLEEP,SCIENTISTS,"Кофе больше не берёт, глаза сами закрываются прямо на ходу.","Coffee stopped working hours ago, eyes dropping shut while walking."
+3753,0x89b7bd1008c2fbac,RELIEF,SCIENTISTS,"Слава богу, показатели выровнялись, можно наконец снять маску.","Thank god, readings leveled out, I can finally pull this mask off."
+3754,0x245c847568472736,RELIEF,SCIENTISTS,"Все склянки целы, сам живой, редкое везение на этом ярусе.","Every flask intact, still breathing, rare stretch of luck on this tier."
+3755,0x519fa13173cc62c,RELIEF,SCIENTISTS,"Тишина в зале, воздух чистый, хоть пять минут перевести дух.","Hall quiet, air clean, five minutes to catch a decent breath."
+3756,0x27058d8d895950bb,RELIEF,SCIENTISTS,"Пульс наконец спустился к норме, аж руки перестали трястись.","Pulse finally came down to normal, even my fingers stopped shaking."
+3757,0xd186ab7c63960047,HIDE,WILD,"Фонарь гаси, балбес! Вон луч по бетону прошёл, нас сейчас накроют!","Kill that lamp, idiot! Beam just crossed the concrete, we'll get caught!"
+3758,0x35ca473b709f538f,HIDE,WILD,"Присядь за ящик и не сопи, слышишь, сапоги по луже хлюпают?","Crouch behind the crate and shut up, hear boots splashing in puddles?"
+3759,0xf90afe8fd2609820,HIDE,WILD,"Замри, чёрт! Кто-то за перегородкой остановился и носом водит...","Freeze, damn it! Someone paused behind the wall sniffing the air..."
+3760,0x8198b28cac166c8a,HIDE,WILD,"Не греми железом в кармане, нам эта драка вообще ни к чему сейчас.","Quit rattling metal in your pocket, we don't want this fight right now."
+3761,0x91dbf9564c5d9a9b,HIDE,WILD,"Тс-с, тень в тёмном углу шевельнулась! Видишь или мне мерещится?","Shh, shadow moved in the dark corner! You see it or am I losing it?"
+3762,0xd4d9a15bdb9d4476,HIDE,WILD,"Вниз башку, свет от лестницы прямо на нас падает! Не высовывайся.","Heads down, stairwell light hits right here! Stay out of sight."
+3763,0xe2e84696219c9de4,HIDE,WILD,"Подожди вылезать, слышишь, как кто-то затвором щёлкнул за дверью?","Wait before crawling out, hear someone rack a bolt behind that door?"
+3764,0x1713b330e0e0ccc3,HIDE,WILD,"Дыши тише, дурак, в этой тишине твой кашель на два пролёта слышно!","Breathe softer, fool, your cough carries two landings in this quiet!"
+3765,0x67026daf20a747a9,HIDE,WILD,"Сюда за бочку жмись, пускай эти в касках сначала мимо пройдут.","Tuck behind this drum, let the helmets walk past first."
+3766,0x7037414c328ab2ab,HIDE,WILD,"Глянь, пыль сверху сыплется... на балке кто-то притаился, тихо!","Look, dust trickling from above... someone's perched on the beam, hush!"
+3767,0xfc56160fc421b83b,HIDE,WILD,"Убери нож обратно, лезвие блеснуло! Спалимся раньше времени!","Put that blade away, steel just glinted! You'll blow our cover!"
+3768,0x3d9b699f327430d2,HIDE,WILD,"Молчи и не дёргайся... обойдёт коридор, тогда его и накроем сзади.","Shut up and hold still... let him clear the hall, then we jump him."
+3769,0xbec010435cfad3f9,FEAR,WILD,"Твою мать, вон наш пацан лежит, кто его так на куски порвал?!","Damn it, that's our kid on the floor, what tore him up like that?!"
+3770,0x9b0c3ab0151e40a1,FEAR,WILD,"Валим отсюда, вся стена в свежей кровище! Оно ещё рядом где-то!","Get out, whole wall is drenched in fresh blood! It is still close!"
+3771,0x8d06b5d7486e9522,FEAR,WILD,"Слышишь, в темноте кто-то хрипит и когтями по бетону скребёт?!",Hear something wheezing and scraping claws on concrete in the dark?!
+3772,0xa3fcc2622c19d23,FEAR,WILD,"Не полезу я туда, там фонарь валяется включённый, а хозяина нету!","Not going in there, flashlight sitting lit on the floor and no owner!"
+3773,0x38d779b7bc55dde1,FEAR,WILD,"Чёрт, дверь стальную как бумагу выгнуло, да ну его нахрен, уходим!","Hell, steel door bent like paper, forget this, we are leaving!"
+3774,0xa907dcf22a0c1f46,FEAR,WILD,"Лампа сдохла сама, и вонь пошла тухлая! Бегом к лифту, пацаны!","Bulb died on its own and rot hit the air! Sprint for the lift, boys!"
+3775,0xf6e3342e84bca466,FEAR,WILD,"Оно из-под трубы вылезло прямо перед носом! Разбегаемся, сука!","It crawled right out under the pipe! Scatter, damn it, scatter!"
+3776,0xf659552a7ec41392,FEAR,WILD,"Глаза из щели на меня смотрят... ты тоже видишь?! Назад, быстро!","Eyes staring straight out of that crack... you see them?! Back up, fast!"
+3777,0x884650978adfe515,FEAR,WILD,"Сверху по потолку что-то ползёт и капает слизью, сваливаем!","Something creeping across the ceiling dripping slime, bail out!"
+3778,0xf34e3101b39caec8,FEAR,WILD,"Труп ещё дымится, а ни одной пули вокруг, беги, пока живой!","Corpse still steaming and not one bullet hole, run while you breathe!"
+3779,0xe143d54f338a7265,FEAR,WILD,"Из решётки шёпот идёт, слов не разобрать, аж мурашки... валим!",Wordless muttering out of the grate gives me the chills... move!
+3780,0x1cd7ff503930df49,FEAR,WILD,"За углом целая стая скребётся, нам тут не отбиться! Уносим ноги!","Whole pack scratching around the corner, we can't hold this! Run!"
+3781,0x38f4884dbe4c3cc4,COMBAT,WILD,"Клинит, зараза! Прикрой меня, пока гильзу выковыриваю!","Jammed, rotten piece! Cover me while I dig this casing out!"
+3782,0xf4c5b042d269a46b,COMBAT,WILD,"Не пали в зелёную бочку, дурак! Кислотой обдаст — кожу до кости снимет!","Don't shoot the green drum, fool! Acid splash strips skin to bone!"
+3783,0x7db132879d52507d,COMBAT,WILD,"Заходи сбоку через проём, бей его со спины, чего стоишь?!","Circle wide through the side frame, hit his back, why are you standing?!"
+3784,0xcb442e1f03ecd916,COMBAT,WILD,"Своих не кроши, слепой! Чуть башку мне не снёс, смотри куда бьёшь!","Quit spraying our own, blind idiot! Nearly took my head off!"
+3785,0x4aa40bd555c26b94,COMBAT,WILD,"Баллон у него за спиной, бей по вентилю, спалим гада к чертям!","Gas tank behind his back, shoot the valve, roast the bastard whole!"
+3786,0x8efae731723b2416,COMBAT,WILD,"Пусто, все патроны сжёг! Хватай арматуру, добиваем вручную!","Dry, burned every shell! Grab rebar, finish him up close!"
+3787,0x1b3dd8cf0852146d,COMBAT,WILD,"Газ травит из пробитой трубы, отваливаем в коридор, сейчас ляжем!","Gas hissing from the busted pipe, back into the hall or we drop!"
+3788,0x4a135b047b8caff,COMBAT,WILD,"Отрежь ему ход к лестнице, не давай сбежать с нашей сумкой!","Cut off the stairwell, don't let him bolt with our pack!"
+3789,0xa08428792491899,COMBAT,WILD,"Перезаряжаюсь, две секунды! Не пускай его на шаг, руби в упор!","Reloading, two seconds! Keep him off my face, swing hard!"
+3790,0xdcbe49ae361ac536,COMBAT,WILD,"Не лезь в лоб, у него броня толстая! По ногам бей, вали на пол!","Don't trade straight on, heavy plate! Hit his legs, drop him flat!"
+3791,0xe19a7c6517f68597,COMBAT,WILD,"Осторожно, граната под ногами! Прыгай за угол, сейчас рванёт!","Watch out, grenade at our boots! Dive round the corner, now!"
+3792,0xfe0ab265ceb8fdaa,COMBAT,WILD,"Окружай его с двух дверей, пускай не знает, куда ствол крутить!","Pinch him from both doors, make him guess which way to aim!"
+3793,0xb5c04b7baafa19a5,WOUNDED,WILD,"Сука, ногу перебило, кость торчит... вытащите меня отсюда!","Damn it, leg snapped, bone showing... pull me out of here!"
+3794,0xdd936907a147b5d6,WOUNDED,WILD,"Кислотой обожгло спину, шкура слезает! Воды лей, горит всё!","Acid burned my back, skin peeling off! Dump water, it's on fire!"
+3795,0x3846eb7eb5c03bc,WOUNDED,WILD,"Кровью заливает глаза, не вижу ни черта, кинь бинт, браток!","Blood flooding my eyes, can't see a thing, toss a wrap, pal!"
+3796,0xc72bfebab7afafde,WOUNDED,WILD,"Бок проткнуло насквозь, дышать больно, не бросайте меня здесь!","Side punched clean through, hurts to breathe, don't leave me here!"
+3797,0x691909f30ff96994,WOUNDED,WILD,"Ожог по рукам, ствол выронил, забирай пушку, только тащи меня!","Hands scorched raw, dropped my gun, take the piece, just drag me!"
+3798,0x647338ea7e214e41,WOUNDED,WILD,"Жгут давай, сейчас от крови отъеду... слышишь, не оставляй меня!","Tourniquet now, bleeding out fast... hear me, don't walk off!"
+3799,0xac5a6b6b7104aa4f,WOUNDED,WILD,"Ребро сломал, аж хрустнуло, помоги до угла доползти, а?","Cracked a rib, heard it pop, help me crawl to the corner, yeah?"
+3800,0x6f61aca470652187,WOUNDED,WILD,"Плечо разворотило, рука не поднимается, прикрой, пока отхожу!","Shoulder torn wide, arm won't lift, cover me while I pull back!"
+3801,0x9e4d1d808e87ac1e,WOUNDED,WILD,"Газом траванулся, кашляю до рвоты, где выход, веди меня!","Swallowed gas, coughing till I gag, where's the door, guide me!"
+3802,0x43647c39dff60f3f,WOUNDED,WILD,"Осколок в колене сидит, не побегу я, отдай аптечку, сволочь!","Shrapnel stuck in my knee, can't run, hand over that kit, bastard!"
+3803,0xcaf69de75470ade1,WOUNDED,WILD,"Всё плывёт перед глазами, сил нет, перевяжи хоть грязной тряпкой!","Everything swimming, no strength left, tie even a dirty rag on it!"
+3804,0xc21d5f93da2322d9,FOG,WILD,"Ревун сорвался без отсчёта! Кидай мешок на бетон, рвём к стальному люку!","Horn blew with zero countdown! Dump the sack on concrete, sprint for steel!"
+3805,0xa6990a6fa880ca75,FOG,WILD,"Открой, гад, я свой! Не смей захлопывать дверь перед носом!","Open up, bastard, I'm one of ours! Don't slam steel in my face!"
+3806,0xf6e15b38f98e98f9,FOG,WILD,"Захлопывай к чертям, фиолетовая дрянь уже по ногам стелется!","Slam it shut, purple filth is already pooling round our boots!"
+3807,0x4dbbd887ec6e09,FOG,WILD,"Кого ты ждёшь, он уже сдох в коридоре! Крути колесо, нас накроет!","Who you waiting on, he's dead in the hall! Spin the wheel before it hits!"
+3808,0x80bbf0d742633b80,FOG,WILD,"Маску на рожу натягивай, горло уже режет! Не тащи этот ящик!","Mask on your face, throat's burning already! Drop that crate!"
+3809,0xb00c4e4b3a8b5440,FOG,WILD,"Слышишь, ревун орёт, красный свет мигает? Кто последний, тот труп!","Hear the horn screaming, red warning light flashing? Last man in dies!"
+3810,0xb39617d5fbe14490,FOG,WILD,"Пусти меня внутрь, я тебе все патроны отдам, только не закрывай!","Let me inside, I'll hand over every round I own, just hold the door!"
+3811,0x80d4bb869a25429,FOG,WILD,"У него фильтр порван, не пускай его в отсек, всех потравит!","His filter is ripped, keep him out of the lock or he kills us all!"
+3812,0xb7c4feb2f804eb64,FOG,WILD,"Навались на створку, заклинило ржавую! Сейчас твари в щель полезут!","Throw your weight on the leaf, rusted stuck! Things will squeeze through!"
+3813,0xda604272fe3fe21c,FOG,WILD,"Держи засов, снаружи ломятся! Плевать кто там, до отбоя не открою!","Hold the bar, somebody's pounding outside! Stay shut till all clear!"
+3814,0x1c1de5ddc5b77600,FOG,WILD,"Бегом в шлюз, бросай сумку! Живой ещё наберёшь, а мёртвому не надо!","Sprint for the lock, drop the bag! Alive you scavenge more, dead gets none!"
+3815,0x17fd5a597c075c78,AFTER,WILD,"Эй, живые есть за стенкой? Постучи, если дышишь ещё!","Hey, anyone breathing behind the wall? Knock if you made it!"
+3816,0x1ad3e36fb10ce9df,AFTER,WILD,"Не дёргай замок сразу, погоди, вдруг там тварь под дверью сидит.","Don't yank the latch right off, wait, something might crouch outside."
+3817,0x83831ec75c96bf88,AFTER,WILD,"Косой? Рыжий? Вы где, пацаны, неужто всех в проходе накрыло...","Squint? Red? Where are you boys, did the hall really take everyone..."
+3818,0x7a80165ce53a7b2a,AFTER,WILD,"Охренеть, всю лестницу снесло, а вместо стены дыра в темноту.","Hell, whole stairs vanished, just a black drop where the wall stood."
+3819,0x8c569f12dc08a7d2,AFTER,WILD,"Руки трясутся так, что сигарету не прикурить, ну и волна была.","Hands shaking too bad to light a smoke, rough wave this time."
+3820,0x9491116e2cd9d12b,AFTER,WILD,"Тихо как на кладбище... пошли глянем, что после мёртвых осталось.",Quiet as a graveyard... let's see what the dead left behind.
+3821,0x60fc29d67b1f66db,AFTER,WILD,"Воздух ещё горький у порога, маску пока не скидывай, успеешь.","Air still tastes bitter by the gap, keep your mask on a bit longer."
+3822,0x78f8817787d3527,AFTER,WILD,"На полу белый песок какой-то, не наступай, обойди по краю!","White sand scattered on the tile, don't step in it, hug the edge!"
+3823,0xd9220449fdf04b18,AFTER,WILD,"Половина наших в коридоре осталась, даже крика не было.","Half our crew stayed in the hall, didn't even hear a scream."
+3824,0x66fb6d6f327a6676,AFTER,WILD,"Фух, пронесло нас, держи нож наготове, выходим по одному.","Whew, missed us, keep your blade ready, step out one by one."
+3825,0x9c4b607b29de0342,AMBIENT,WILD,"Партия опять рейды на нижние ярусы гонит, скоро негде спрятаться.","Party keeps sending sweeps down the lower tiers, nowhere left to hide."
+3826,0x593b4c1a1f4c056,AMBIENT,WILD,"Травят байки про Переход наверху, где жратвы валом и охраны нет.",Folks spin yarns about an upper Crossing with full tins and no guards.
+3827,0xb059f92de3b553d0,AMBIENT,WILD,"Лифтовая шахта грохочет с утра, того и гляди кабина вниз улетит.","Lift shaft rattling loud since dawn, cable sounds ready to drop the car."
+3828,0x9d18c58b701780ef,AMBIENT,WILD,"Фильтр целый сейчас дороже ствола, а на рынке одни пустышки.","A clean filter costs more than a gun now, and the market sells duds."
+3829,0xe00bb5730f9d9f3e,AMBIENT,WILD,"Вождь там наверху приказы штампует, а мы тут крыс в темноте делим.",The Leader stamps orders upstairs while we fight over rats in the dark.
+3830,0xa59e52d242e7f41e,AMBIENT,WILD,"Свет на нашем пролёте давно сдох, зато в потёмках чужим сложнее.","Lights died on our landing ages ago, makes it harder for outsiders though."
+3831,0x3902e39459c9c2bd,SOCIAL,WILD,"Стой, куда прёшь? За проход по нашему пролёту платить положено.","Hold up, where you headed? Passing through our landing costs a toll."
+3832,0xa6d62d783d4fddd8,SOCIAL,WILD,"Чё в рюкзаке звенит, покажи? Не дергайся, по-хорошему разойдёмся.","What's clinking in that pack, show me? Stay calm and we split clean."
+3833,0xc89cc4daa098b604,SOCIAL,WILD,"У нас даром даже дорогу к лифту не подскажут, выкладывай товар.","Nobody points out the lift for free here, lay something down."
+3834,0x642200a4e6541f80,SOCIAL,WILD,"Рожа у тебя незнакомая, не от ликвидаторов ли ты спустился?","Never seen your face before, didn't climb down from the suits, did you?"
+3835,0x2599cecf862f136,SOCIAL,WILD,"Отвали от моего ящика, пока я тебе пальцы крышкой не прищемил.",Step off my crate before I slam the lid across your knuckles.
+3836,0x1bd0b3a64c9b831a,WORK,WILD,"Замок этот проклятый второй час ковыряю, отмычка уже гнётся!","Been picking this cursed lock two hours, tension wrench is bending!"
+3837,0x56c7824d4e53fc40,WORK,WILD,"Фонарь садится, а батарейку новую хрен где выменяешь без драки.","Flashlight fading out, and you can't trade for fresh cells without a fight."
+3838,0xfb2441d74aeb8952,WORK,WILD,"Тащи этот мешок тише, грохочешь так, что весь этаж сбежится!","Drag that sack quieter, you're loud enough to wake the whole floor!"
+3839,0x6a6de27c98754647,WORK,WILD,"Нож совсем затупился о жесть, надо хоть об ступеньку подточить.","Blade went dull prying tin, gotta hone it on a concrete step."
+3840,0x8a330d4d8473b84,WORK,WILD,"Фильтр перематываю изолентой, травит по краю, зараза.","Taping this filter housing shut, leaking round the rim, damn thing."
+3841,0xbbe311b5e9bf0002,HUNGER,WILD,"Кишки марш играют, третьи сутки на одних сухарях и воде...","Guts playing a march, three days on dry crusts and plain water..."
+3842,0x81c536865a235fc6,HUNGER,WILD,"Жрать охота до злости, аж глаза темнеют, есть хоть консерва?","So hungry I'm seeing black spots, got even one tin to spare?"
+3843,0xdd60e10df4544e03,HUNGER,WILD,Кто последнюю банку с нычки стянул?! Узнаю — ноги переломаю!,Who lifted the last can from my stash?! Find out and I'll break legs!
+3844,0x37f0659f1e0e49f9,HUNGER,WILD,"От голода руки трясутся, скоро крысу сырую грызть начнём.","Hands shaking from empty belly, about to chew a raw rat soon."
+3845,0xbfadb041abf26685,THIRST,WILD,"Во рту сухо как в золе, слюны нет... дай глотнуть, не жмись!","Mouth dry as ash, zero spit left... pass a swallow, don't hoard it!"
+3846,0x3b1a1b80a0840634,THIRST,WILD,"Вода в трубе кислая, пить нельзя, а горло уже комом встало.","Pipe water's sour, can't drink it, throat feels knotted tight."
+3847,0x4c3168f805b64be,THIRST,WILD,"Фляга пустая со вчерашнего дня, за кружку воды сейчас нож отдам.","Canteen empty since yesterday, I'd trade a knife for one clean mug."
+3848,0x20a44a0a1c2b9640,THIRST,WILD,"Хоть бы дождь тут шёл, сдохнешь от жажды раньше, чем от пули.","Wish it rained in here, you die of thirst sooner than a bullet."
+3849,0x665a07d1fa691e12,SLEEP,WILD,"Третью ночь вполглаза дремлю, чуть скрипнет — сразу за нож...","Third night sleeping half an eye open, every creak I grab my blade..."
+3850,0x619ddb523ea80d45,SLEEP,WILD,"Рубит на ходу, аж колени мягкие, где бы залечь, чтоб не прирезали?","Dropping on my feet, knees soft, where can you sleep without getting cut?"
+3851,0x6457f59de95261e0,SLEEP,WILD,"Глаза песком засыпало, а спать на этом пролёте — верная крышка.","Eyes gritty like sand, yet nodding off on this tier is a death wish."
+3852,0xb41edcb20ff55a20,SLEEP,WILD,"Голова свинцовая от недосыпа, мерещится, будто кто за спиной дышит.","Head heavy as lead from no sleep, swearing somebody breathes behind me."
+3853,0xf7c60973e1e74a78,RELIEF,WILD,"Фух, ушли вроде, можно наконец выдохнуть и нож убрать.","Whew, think they moved on, finally exhale and sheath the blade."
+3854,0x1fa6e3cb16f11e32,RELIEF,WILD,"Сухо, тихо и живот не сводит, редкий день без беды.","Dry floor, quiet air, belly not cramping, rare shift with no trouble."
+3855,0x2f9bba43660a5abd,RELIEF,WILD,Присесть в тёмном углу без шума — вот и всё наше счастье.,"Sitting quiet in a dark corner with nobody hunting you, that's plenty."
+3856,0xe01e30fa9b259a4f,RELIEF,WILD,"Целые остались и карман не пустой, поживём ещё, черти.","Still in one piece and pockets not empty, we'll scrape by another day."
+3857,0xc94e8a4837d11f46,HIDE,ANY,"Тише, кто-то встал прямо за поворотом и слушает наш коридор.","Quiet, someone stopped right around the bend listening down our hall."
+3858,0xc2a771c72f5fd46c,HIDE,ANY,Выключи свет немедленно! Луч скользнул по полу прямо к лестнице.,Kill the light at once! The beam swept the floor toward the stairs.
+3859,0x605bab2ed26fc4bd,HIDE,ANY,"Не дыши так громко, шаги замедлились ровно возле нашей двери...","Don't breathe so loud, footsteps just slowed right outside our door..."
+3860,0x15c10da9e411f700,HIDE,ANY,"Прижмись к углу за трубой, чужой фонарь сейчас заглянет в проём.","Hug the corner behind the pipe, a strange flashlight is about to sweep in."
+3861,0x5788dc5eb3a41a8f,HIDE,ANY,"Замри и не шевели ботинком, под ногами битое стекло хрустит!","Freeze and keep your boot still, broken glass is crunching underfoot!"
+3862,0x44e8d2344778c422,HIDE,ANY,"Слышишь, кто-то в темноте принюхивается? Сидим смирно, не выходим.","Hear something sniffing in the dark? Stay put, don't step out."
+3863,0xb4f914e67ca0fa9d,HIDE,ANY,"Тень на стене дрогнула, видел? Жди, пока силуэт уйдёт вниз.","Shadow on the wall twitched, see that? Wait till the shape heads down."
+3864,0x8ccd32dcc673338d,HIDE,ANY,"Не кашляй сейчас, сожми зубы! Вон они уже по соседнему маршу идут.","Don't cough now, clench your teeth! They are already on the next landing."
+3865,0x248126c2113fa910,HIDE,ANY,"Убери железо с колен, звякнешь — нас накроют в три секунды.","Lift that metal off your knees, one clink and they pin us in seconds."
+3866,0x4b6a0a14467d2448,HIDE,ANY,"Подожди высовываться... мне показалось, там кто-то замер за шкафом.",Hold before leaning out... thought I saw someone freeze behind the cabinet.
+3867,0x2b8b53b5d3928eb5,HIDE,ANY,"Гаси спичку, запах дыма на весь пролёт тянет! Тише, ради бога!","Snuff that match, smoke carries down the whole corridor! Quiet, please!"
+3868,0xd564a067aed4ebc9,HIDE,ANY,"Вон там, у дальней колонны, кто-то стоит в темноте, не двигайся.","Over by the far pillar, someone is standing in the dark, stay still."
+3869,0x3f793e112c807797,FEAR,ANY,"Господи, пол залит свежей кровью, кто тут прошёл минуту назад?!","God, the floor is soaked in fresh blood, what came through a minute ago?!"
+3870,0xdf7f233e8dceef88,FEAR,ANY,"Смотри, человек лежит лицом вниз, а рядом ни гильз, ни оружия.","Look, a body lying face down, no brass casings, no weapon nearby."
+3871,0xedf05fdd95a0d128,FEAR,ANY,"Слышишь этот мокрый хрип за углом? Уходим отсюда, пока не поздно!",Hear that wet wheeze around the bend? Get out before it is too late!
+3872,0xb204f3045f5a34fb,FEAR,ANY,"Свет сам погас по всему пролёту, и повеяло сырым мясом, назад!","Lights died down the whole landing at once, and raw meat hit the air, back!"
+3873,0xf67f0759410ba9b5,FEAR,ANY,"Из вентиляции идёт шёпот без слов, аж холодом по спине, бежим!","Wordless muttering out of the vent, ice down my spine, let's run!"
+3874,0x7d9d5b1be4518f6e,FEAR,ANY,Дверь стальная вырвана наружу с куском бетона! Кто это сделал?!,Steel door ripped outward with chunks of concrete! What did that?!
+3875,0xb822ee9a072b41f4,FEAR,ANY,Там в темноте что-то ползёт прямо по потолку! Уходи с коридора!,Something crawling straight across the ceiling in the dark! Clear the hall!
+3876,0x68392e29b5875937,FEAR,ANY,"Чей-то фонарь валяется на плитке, луч светит в стену, а вокруг пусто...","Someone's lamp sitting lit on the tile, shining on bare wall, nobody here..."
+3877,0x639879b945d4463f,FEAR,ANY,"Боже мой, из щели смотрят бледные глаза, хватай вещи и уноси ноги!","Oh god, pale eyes staring through the crack, grab your pack and bolt!"
+3878,0xee6a6c582f1b35cb,FEAR,ANY,"Кто-то стучит изнутри замурованной стены, слышишь?! Отойди оттуда!","Someone is knocking inside the bricked-up wall, hear that?! Step away!"
+3879,0xf41fc4c6fe3f273f,FEAR,ANY,"Стая в дальнем конце коридора, они нас учуяли! Бегом к лифту!","Pack at the far end of the hall, they caught our scent! Sprint for the lift!"
+3880,0x7c32e108f7738611,FEAR,ANY,"Не трогай труп, из-под куртки белая пыль сыплется, отходим!","Don't touch the body, white dust is pouring out under the coat, back off!"
+3881,0x875adc5e2d4e3299,COMBAT,ANY,"Заклинило! Прикрой меня секунду, выдерну перекошенный патрон!",Jammed! Cover me one second while I yank this crooked round clear!
+3882,0x6f132eca84ad5438,COMBAT,ANY,"Не стреляй в зелёную бочку рядом с ним, кислотой весь пролёт зальёт!","Don't shoot the green drum beside him, acid will flood the whole corridor!"
+3883,0x94a6e34b042b33ad,COMBAT,ANY,"Свой на линии огня! Куда палишь, опусти ствол, чуть не задел!","Friendly in your sights! Watch your muzzle, nearly clipped me!"
+3884,0xc40cd6a241c3af3f,COMBAT,ANY,"Обходит сбоку через соседнюю дверь, отрежь ему проход сейчас!","Flanking through the side doorway, cut off his angle right now!"
+3885,0xe8898bada5c46c82,COMBAT,ANY,"Осторожно, газовый баллон у стены! Бей аккуратно, иначе всё обрушит!",Watch the gas tank by the wall! Shoot clean or it drops the slab!
+3886,0x5ccf32051268f45e,COMBAT,ANY,"Патроны вышли, пусто! Хватай лом или нож, добивай вплотную!","Out of rounds, dry! Grab a bar or knife, finish it close!"
+3887,0x14491227172a5ee1,COMBAT,ANY,"Трубу пробило, газ пошёл по полу! Отступай назад, задохнёмся!","Pipe ruptured, gas pooling across the floor! Fall back or we choke!"
+3888,0x5ace1a03b53095cd,COMBAT,ANY,"Перезаряжаюсь, две секунды! Не давай ему прижать нас к стене!","Reloading, two seconds! Don't let it pin us flat against the wall!"
+3889,0x690fc922df5b3367,COMBAT,ANY,"Бей по ногам, верх у него прикрыт! Вали его на плитку!","Aim for the legs, upper torso is armored! Drop it onto the tile!"
+3890,0xef26ae21f43a6525,COMBAT,ANY,"Сюда не лезь, я держу проём! Зайди ему за спину через угол!","Stay clear, I hold the doorway! Circle around his back off the corner!"
+3891,0x8cdb6c47204e163,COMBAT,ANY,"Граната пошла, пригнись за переборку! Сейчас осколки полетят!","Frag out, duck behind the bulkhead! Shrapnel is coming!"
+3892,0xf2312e471dee13ec,COMBAT,ANY,"Не давай ему скрыться в темноте, дожимай, пока под лучом!","Don't let it slip into the dark, press it while the beam holds!"
+3893,0x3d2c85bbb0989775,WOUNDED,ANY,"А-ах, ногу подломило, кость хрустнула, сам уже не встану!","Agh, leg buckled under me, heard the bone snap, can't stand alone!"
+3894,0x744cc2127efb34f3,WOUNDED,ANY,"Кислота попала на кожу, жжёт невыносимо! Лей воду, быстрее!","Acid hit bare skin, burning unbearable! Pour water on it, fast!"
+3895,0x7f635cf5fd4946cb,WOUNDED,ANY,"Кто-нибудь, бинт дайте... кровь хлещет, в глазах всё темнеет.","Somebody, pass a bandage... bleeding heavy, everything turning dark."
+3896,0x86f83aeba0229d1d,WOUNDED,ANY,"Ожог по рукам и лицу, ничего не вижу... выведите меня к двери!","Burns across my hands and face, can't see... guide me to the door!"
+3897,0xe6e5f697b672f895,WOUNDED,ANY,"Бок распороло глубоко, каждый вдох как огонь, не бросайте меня!","Side laid wide open, every breath burns like fire, don't leave me!"
+3898,0x733c2e73e97a9d76,WOUNDED,ANY,"Жгут наложи выше локтя, умоляю, сейчас сознание потеряю.","Tourniquet above the elbow, please, about to pass out right now."
+3899,0x2ebcd556f9e67c0b,WOUNDED,ANY,"Ребро сломано, дышать тяжело, помогите добраться до укрытия!","Rib snapped, hard to pull air, help me reach cover!"
+3900,0x92431dc394e39149,WOUNDED,ANY,"Плечо пробило, рука не держит... прикрой, пока отползаю назад!","Shoulder punched through, arm won't hold... cover me while I crawl!"
+3901,0x43db71374408f121,WOUNDED,ANY,"Хлебнул едкого дыма, горло рвёт кашлем, где ближайший шлюз?","Swallowed caustic smoke, coughing my lungs out, where is the airlock?"
+3902,0x2f585edd4cfc565a,WOUNDED,ANY,"Осколок засел в бедре, не могу бежать, тащите меня за плечи!","Shrapnel lodged in my thigh, can't run, drag me by the shoulders!"
+3903,0xaf330db20984453,WOUNDED,ANY,"Всё плывёт кругом, сил нет совсем, перевяжи хоть чем-нибудь!","Whole room spinning, zero strength left, bind it with any rag!"
+3904,0x2fc2f9899220ef38,FOG,ANY,"Внеплановый самосбор! Ревун пошёл без предупреждения, бегом к герме!","Unscheduled Samosbor! Horn went off with zero warning, sprint for the seal!"
+3905,0x8e10e1e3edecf19,FOG,ANY,"Держите створку, я уже на лестнице! Не закрывайте меня в тумане!","Hold the leaf, I'm already on the stairs! Don't lock me out in the mist!"
+3906,0x54c7247e21fd1ff2,FOG,ANY,"Закрывай немедленно, фиолетовая мгла уже за порогом клубится!","Close it now, purple haze is already rolling right outside the sill!"
+3907,0x6625fd5b600feae0,FOG,ANY,"Нельзя открывать ради одного, у него маска сорвана — все задохнёмся!","Can't crack it for one man with a ripped mask, we'll all choke inside!"
+3908,0xefa07d021d9b3103,FOG,ANY,"Маски на лицо, клапаны проверить! Туман валит прямо из решёток!","Masks on, check your valves! Fog is boiling straight out of the grates!"
+3909,0x79aa9985918cc68a,FOG,ANY,"Помоги навалиться на колесо, перекосило раму! Сейчас нас накроет!","Put your weight on the wheel, frame warped! It is about to hit us!"
+3910,0x8ed5796bd1d6a2e2,FOG,ANY,"Бросай тяжёлую сумку на полу, иначе до стальной двери не добежишь!",Drop that heavy pack on the floor or you'll never reach steel alive!
+3911,0x4456b84cd83cc6f5,FOG,ANY,"Снаружи кто-то скребётся в железо, не открывай, сидим до отбоя!","Something clawing the iron outside, stay shut until all clear!"
+3912,0x24fe867472173446,FOG,ANY,"Там старик упал у самого поворота, подхвати его, успеем ещё!","Old man went down at the bend, grab his arm, we still have seconds!"
+3913,0xc62db524835f7bba,FOG,ANY,"Свет красный бьёт по глазам, воздух стал горьким, в тамбур, живо!","Red strobe blinding us, air turning bitter, into the lock, move!"
+3914,0xaaf17e1f868627f6,FOG,ANY,"Засов до упора вниз! Всё, кто не успел — остался в коридоре.","Bolt all the way down! Done, whoever missed it stays in the hall."
+3915,0x9b0e389a1631fa1d,AFTER,ANY,"Стихло вроде... эй, кто живой за дверью, отзовитесь хоть стуком!","Went quiet... hey, anyone alive behind the door, knock if you can!"
+3916,0x7f6d52685d9d623b,AFTER,ANY,"Подожди открывать настежь, сначала понюхай воздух у щели.","Wait before throwing it wide, check the air along the crack first."
+3917,0x4603cba39930dba1,AFTER,ANY,"Кто уцелел на пролёте? Откликнитесь по именам, не молчите!","Who made it on this landing? Call out your names, don't stay silent!"
+3918,0x3c9786eff59a9cc7,AFTER,ANY,"Весь коридор перестроило, там вчера была лестница, а теперь стена.","Whole corridor rearranged, stairs stood there yesterday, bare wall now."
+3919,0xc29aac8158daa2f0,AFTER,ANY,"Белая пыль лежит ровным слоем на полу, не трогай голыми руками.","White grit covering the floor in a flat layer, don't touch it bare-handed."
+3920,0xbf1a24bc986c05d3,AFTER,ANY,"Руки трясутся так, что штурвал не удержать... неужто пронесло?",Hands shaking too bad to grip the wheel... did we really slip past?
+3921,0x6e7bc56af3fc76eb,AFTER,ANY,"В тамбуре тихо, а снаружи ни шагов, ни голосов, выходим двойками.","Quiet in the airlock, zero steps or voices outside, move out in pairs."
+3922,0xe4c678f3f9da81fd,AFTER,ANY,"Смотри, герму напротив вырвало с корнем, туда лучше не заходить.","Look, the blast door opposite was torn out roots and all, skip that room."
+3923,0x7f7a8f25864cd988,AFTER,ANY,"Воздух ещё пахнет гарью и озоном, маску снимать пока рановато.","Air still reeks of soot and ozone, too soon to pull masks off."
+3924,0x962b1a0d8616e043,AFTER,ANY,"Посчитайтесь все, кто внутри. Одного не хватает, остался на марше.","Count heads inside. Short by one, stayed out on the landing."
+3925,0x1fe7f28ddaf1f6b4,AMBIENT,ANY,"Партия прислала новый приказ сверху, а на нижних ярусах света всё меньше.","The Party sent fresh orders down, yet the lower tiers grow darker each week."
+3926,0xf80a8fd202cac95c,AMBIENT,ANY,"Слыхал, за Переходом этажи тянутся без конца, и никто не дошёл до края?","Heard past the Crossing tiers stretch without end, nobody ever found an edge?"
+3927,0xa6da3979ea16a4fb,AMBIENT,ANY,"Лифтовая шахта гудит с самого утра, будто тросы на последнем издыхании.",Lift shaft humming since dawn like the cables are on their last strands.
+3928,0x51f883617cd7356b,AMBIENT,ANY,"Свежий фильтр сейчас на вес золота, а дышать этим воздухом уже невмочь.","A clean filter is worth gold now, and breathing this air is getting rough."
+3929,0x72a8e8e34a602109,AMBIENT,ANY,"Вождь держит Союз в ежовых рукавицах, иначе всё развалится за неделю.","The Leader holds the Union with an iron grip, or it all crumbles in a week."
+3930,0xa2190799648684ac,AMBIENT,ANY,"Лампы горят через две, скоро придётся на ощупь по стенам ходить.","Only every third bulb works, soon we'll walk these walls by touch alone."
+3931,0x185ba7e7ed1c2b22,SOCIAL,ANY,"Куда так спешишь? Постой секунду, расскажи, что там на верхнем марше.","Where's the rush? Hold a second, tell me what's going on up the next flight."
+3932,0xd1efb2017607edcb,SOCIAL,ANY,У нас на пролёте чужакам с порога не верят. По делу пришёл?,Strangers don't earn trust at the sill on this tier. Here on business?
+3933,0xd0c983b281f0c682,SOCIAL,ANY,"Если есть спички или лишний фильтр, подскажу сухой обход до шахты.",Got matches or a spare filter? I'll show a dry bypass to the shaft.
+3934,0x37dda17313ab6d6d,SOCIAL,ANY,"Не стой за спиной, встань так, чтобы я твои руки видел.","Don't stand behind my back, step where I can see both hands."
+3935,0x4b49e84293d13aab,SOCIAL,ANY,Ты не с нижних пролётов поднялся? Сапоги все в серой жиже.,Just climb up from the lower runs? Your boots are caked in gray muck.
+3936,0x991b02dfdd78a475,WORK,ANY,"Опять гайка прикипела намертво, сейчас ключ пополам сломаю!","Nut seized solid again, about to snap this wrench straight in half!"
+3937,0xf626670a35eed43c,WORK,ANY,"Свет мигает прямо над головой, глаза уже болят в темноте копаться.","Bulb flickering right overhead, eyes already ache working in the dark."
+3938,0x234bda5b65c36166,WORK,ANY,"Ящики тяжёлые как свинец, спина гудит, а смена ещё не кончилась.","Crates heavy as lead, spine groaning, and the shift isn't half over."
+3939,0x12fa7b6f69b763b5,WORK,ANY,"Надо заслонку смазать, иначе при тревоге её всем этажом не провернём.","Gotta grease this damper, or the whole floor won't budge it on alarm."
+3940,0x166cff8a3cbaab00,WORK,ANY,"Пальцы озябли так, что болт не удержать, ну и холод сегодня.","Fingers stiff with cold, can't even grip a bolt, rough chill today."
+3941,0xfa61d6641b1bc1b2,HUNGER,ANY,"Желудок сводит с утра, хоть бы кусок хлеба чёрствого раздобыть.","Stomach knotting since dawn, wish I could find even a stale crust."
+3942,0xb0bbfeee26df9ce4,HUNGER,ANY,Опять на одном кипятке всю смену тянуть? Сил уже нет совсем.,Running a whole shift on plain hot water again? No strength left in me.
+3943,0x25f8a7c32b7ffa1a,HUNGER,ANY,"От голода в глазах темнеет, пора искать, где консервы выменять.","Hunger making my sight dim, time to trade for a tin of food."
+3944,0x6f1e77f41f592a15,HUNGER,ANY,"Запахло кашей из-за угла, или мне уже на пустой желудок кажется?","Did I just smell porridge round the corner, or is an empty gut lying?"
+3945,0x12fef493b39888bb,THIRST,ANY,"Во рту пересохло так, что язык не ворочается, нет глотка воды?","Mouth so dry my tongue barely turns, got a swallow of water?"
+3946,0x21e1df33dbaf2a98,THIRST,ANY,"Фляга пустая с полудня, а из труб одна мутная жижа капает.","Canteen dry since noon, and the pipes only drip muddy sludge."
+3947,0x484f894ab522a7ba,THIRST,ANY,"Горло дерёт от пыли и сухости, хоть каплю чистой воды найти бы.","Throat raw from dust and dry air, kill for one clean drop of water."
+3948,0x8f4a6684d4b135c3,THIRST,ANY,"Без воды к вечеру свалюсь прямо в коридоре, надо дойти до бака.","Without water I'll fold in the hall by evening, gotta reach the cistern."
+3949,0xdd74abf590a6b2d0,SLEEP,ANY,"Глаза сами закрываются, вторые сутки без нормального сна...","Eyes dropping shut on their own, two days without decent sleep..."
+3950,0xb84c9989355b518,SLEEP,ANY,"Колени мягкие от усталости, прилечь бы хоть на час в тихом углу.","Knees soft from exhaustion, wish I could curl up one hour somewhere quiet."
+3951,0x6d9c48b11178f596,SLEEP,ANY,"Голова чугунная, мысли вязнут, только бы не проспать сирену.","Head feels cast iron, thoughts dragging, just don't sleep through a siren."
+3952,0xf7fdc4bb325d563d,SLEEP,ANY,"Стоя уже качаюсь, так долго без отдыха человек не выдержит.","Swaying upright already, nobody lasts long without a proper bunk."
+3953,0x43f33350f8ce394a,RELIEF,ANY,"Фух, вроде обошлось, сердце наконец перестало биться в висках.","Whew, looks like we slipped past, heart finally stopped pounding my temples."
+3954,0xbac9fd8c707d38ef,RELIEF,ANY,"Тихо, сухо и свет горит — редкая передышка в этом бетоне.","Quiet, dry, and a bulb working, rare breather in all this concrete."
+3955,0x395b420742ea070e,RELIEF,ANY,Можно ремень ослабить на пять минут и спокойно перевести дух.,Time to loosen my belt five minutes and catch a steady breath.
+3956,0xcb6f77eed690546e,RELIEF,ANY,"Живые остались, ноги целы, значит, до завтра ещё дотянем.","Still breathing, legs intact, guess we'll make it till tomorrow."
+3957,0x5d379f33ff47ba91,AMBIENT,ANY,Слышишь этот визг тросов в шахте? Неужели кабину опять сорвало с тормоза?,Hear those cables shrieking in the shaft? Did the lift cab slip its brake again?
+3958,0x1b46dc65a9dfb530,AMBIENT,ANY,"Ртутная лампа на потолке сгорела с хлопком, теперь полкоридора в сизой мгле.","Overhead mercury lamp popped dead, left half the hallway in gray gloom."
+3959,0x555ee0076220ae94,AMBIENT,ANY,"С нижних пролётов тянет кислым озоном, будто где-то дуга коротит без конца.",Sour ozone drifting from lower spans like an arc fault burning nonstop.
+3960,0xa69ff3ec16982a3b,AMBIENT,ANY,Кто-то выпустил очередь из автомата на два яруса ниже... и сразу тихо стало.,Someone ripped an automatic burst two tiers down... then everything went dead mute.
+3961,0x438852dcb7a1c3c7,AMBIENT,ANY,Из вентиляционной шахты бьёт бледный зелёный свет... откуда он там вообще?,Pale green glow spilling out of the air shaft... where on earth is that coming from?
+3962,0x28eb6411d3754b79,AMBIENT,ANY,На бетонной колонне свежие борозды от когтей выше человеческого роста.,Fresh claw gouges carved into that concrete pillar higher than a tall man.
+3963,0x6e12a35eeb3888e8,AMBIENT,ANY,"За переборкой хлопнул одиночный выстрел Макарова, эхо долго не уходило.",Single Makarov crack echoed past the bulkhead and lingered down the hall.
+3964,0xd304b928d9117854,AMBIENT,ANY,"Кислый едкий запах в переходе разъедает горло, хоть нос воротником закрывай.","Biting acid vapor in the passage strips your throat, better pull your collar high."
+3965,0xcd76bd6a17385684,SOCIAL,ANY,"Стой, ты откуда на наш этаж поднялся? Лицо чужое, а сапоги в серой пыли.","Hold up, where'd you climb onto our floor from? Strange face and gray-dusted boots."
+3966,0x71e5d900cdc3910f,SOCIAL,ANY,"Слушай, у тебя запасного фонаря нет? Моя батарея сдохла прямо на полпути.","Listen, got a spare flashlight on you? My battery died halfway down the hall."
+3967,0x7dc65d325d918858,SOCIAL,ANY,"Не подходи так близко к моему рюкзаку, тут каждый сам за своё отвечает.","Keep back from my pack, everybody watches their own gear around here."
+3968,0xe6f4d6159a4b256e,SOCIAL,ANY,Это ты внизу с дробовика палил? Половина этажа чуть со страху не поседела.,Was that you firing buckshot downstairs? Half the floor nearly turned gray.
+3969,0xb3396e7f8ae0f307,SOCIAL,ANY,"Погрейся у теплоузла, если не вор, только байки про Переход на ночь не трави.","Warm up by the heat plant if you aren't a thief, just skip Span tales tonight."
+3970,0x75287459c63fa581,SOCIAL,ANY,Чей это пустой рожок под лавкой валяется? Хоть бы убирали за собой!,Whose empty magazine is lying under the bench? Clean up after yourselves!
+3971,0x396f0fed75d0f665,SOCIAL,ANY,"Не нравится мне этот приезжий... шагает тихо, а взгляд по углам бегает.",Don't like the look of that newcomer... treads quiet while eyes scan every corner.
+3972,0xa7e3fc05d0abea7b,SOCIAL,ANY,"Спирт на обмен есть? Только чистый, а не ту сивуху с нижнего склада.","Got spirits to trade? Clean stuff only, not that rotgut from the lower depot."
+3973,0xe105c1107d61e918,WORK,ANY,"Трос лебёдки разлохматился до проволоки, ещё один подъём и лопнет.","Hoist cable frayed down to bare strands, one more lift and it snaps clean."
+3974,0xe9ad64e7faf5e0f9,WORK,ANY,"Выкручиваю перегоревшую ртутную колбу, а патрон весь обуглился изнутри.",Twisting out a blown mercury bulb while the socket's charred black inside.
+3975,0xe5edd81039d65ab7,WORK,ANY,Маховик на гермодвери заклинил намертво — поможешь вдвоём сорвать с места?,Blast door wheel locked solid; lend a shoulder so we can break it loose?
+3976,0x31e6f8ea0e57c96,WORK,ANY,"Перебираю старый дыхательный фильтр, внутри одна мокрая каша вместо угля.","Cracking open a spent rebreather canister, wet sludge inside instead of charcoal."
+3977,0xc89df57ed5dc1045,WORK,ANY,"Оттираю едкую слизь с петель, пока металл окончательно не сожрало.",Scrubbing caustic slime off the hinges before it chews the steel clean away.
+3978,0x1110b14a82e9979,WORK,ANY,"Разбираю заклинивший затвор, песок с нижнего яруса забился в каждую щель.","Stripping a jammed bolt, grit from the lower tier packed every single groove."
+3979,0x2e769eb3cbc563d3,WORK,ANY,"Прячу сухой порох в стеклянную банку, в сырости всё гибнет за сутки.","Sealing dry powder inside a glass jar, dampness ruins everything here overnight."
+3980,0x939f12436a241e49,HUNGER,ANY,"Вскрыл старый паёк, а оттуда зелёная вонь ударила! Как это вообще есть?",Popped an old ration tin and green stench hit my face! Who can eat this?
+3981,0x6eeba08f4500363d,HUNGER,ANY,"Желудок скрутило так, что даже протухшая крупа уже не кажется страшной.",Belly knotted so tight even sour grain doesn't look half bad anymore.
+3982,0x24e0686467b2cb03,HUNGER,ANY,"От этого консервного жира одна изжога, а ничего другого на этаже нет.","That tinned lard gives nothing but heartburn, yet nothing else exists up here."
+3983,0x68a0e2b9c8971da3,HUNGER,ANY,Жую сухую корку и запиваю тёплой мутью... дожить бы до новой раздачи.,Chewing dry crust washed down with warm silt... just make it to next issue.
+3984,0xac77722c8e06ff56,HUNGER,ANY,"Кто утащил последнюю банку шпрот из ящика?! Поймаю, руки переломаю!",Who swiped the last sprat tin from the crate?! Catch 'em and I'll snap wrists!
+3985,0x39990ffdb83685a3,HUNGER,ANY,После долгой смены в пустом брюхе одна злоба гуляет.,Nothing rattling inside an empty gut after a long shift except pure spite.
+3986,0x38684c827f1a5a47,HUNGER,ANY,"Хоть бы кусок солёного сала раздобыть, сил уже нет крупу пустую глотать.","Wish I could score a slab of salt pork, sick of swallowing plain boiled oats."
+3987,0xb8ebb27e37510ef,THIRST,ANY,Из крана идёт бурая муть с хлопьями... неужели придётся пить эту дрянь?,Tap's spitting brown silt and flakes... do I really have to drink this filth?
+3988,0xf4841b65aef7f761,THIRST,ANY,"От запаха кислоты и озона рот сушит, как после пожара в котельной.",Acid fumes and ozone dry your mouth raw like a boiler room blaze.
+3989,0xe288537baf42dd82,THIRST,ANY,"Флягу тряхнул, а там пара капель на донышке гремит, обидно до чёртиков.","Shook the canteen and only two drops rattle inside, infuriating."
+3990,0x66f2a85fbdbd55ff,THIRST,ANY,"Кипячу мутную воду с трубы третий раз, всё равно на зубах песок скрипит.",Boiled that murky pipe water three times and grit still grinds on my teeth.
+3991,0xd765dc431a2aa048,THIRST,ANY,"У кого-нибудь чистый кипяток остался? Горло дерёт так, что кашляю кровью.",Anyone got clean boiled water left? Throat's so raw I'm coughing red.
+3992,0x26e3e2b4685c20cd,THIRST,ANY,"Дыхательный мешок пересох внутри, каждый вдох как горячим пеплом обжигает.","Breathing bag dried bone dry inside, every pull scorches like hot ash."
+3993,0x2459f0a39fb0ab4e,THIRST,ANY,"Последний глоток отдал раненому у лестницы, теперь сам еле язык ворочаю.","Gave my last swig to a wounded guy by the stairs, now I can barely speak."
+3994,0x8962f6e061eb1571,SLEEP,ANY,"Лифтовый трос скрежещет всю ночь за стеной, как тут вообще глаза сомкнуть?","Lift cable screeched behind the wall all night, how's anyone supposed to sleep?"
+3995,0x6c6268adc44e3467,SLEEP,ANY,"Кто занял мою койку у теплоузла?! Я два часа очередь держал, вставай давай!","Who took my bunk by the heat plant?! I held that spot two hours, get up!"
+3996,0xb45119321b6177d3,SLEEP,ANY,"Веки сами закрываются, а гул ртутной лампы сверлит прямо в висок.",Eyelids dropping shut while that mercury lamp buzz bores straight into my temple.
+3997,0x48a455d6bd0cb4bc,SLEEP,ANY,"Только прилёг на топчан, как в соседнем пролёте грохнул дробовик!",Barely hit the plank bunk before a shotgun boomed next span!
+3998,0x3e9b495e554d7b4a,SLEEP,ANY,"Холодный пот от этих снов про нижний Переход, лучше уж сидя дремать.","Cold sweats from dreaming about the Lower Span, better off dozing upright."
+3999,0x3cc8d98c8eb5e277,SLEEP,ANY,"Проваливаюсь на ходу, ещё шаг и лбом об железный косяк приложусь.","Blacking out on my feet, one more step and I'll slam headfirst into steel."
+4000,0xe3058060bd7195b0,SLEEP,ANY,"Разбуди меня через пару часов, только не хватай за плечо резко, ударю сдуру.","Wake me in two hours, just don't yank my shoulder or I'll swing blind."
+4001,0x52de0b515a4b70d2,HIDE,ANY,Слышишь шипение плазмы за углом?! Ныряй в нишу и не высовывайся!,Hear plasma hissing round the corner?! Dive into that alcove and stay low!
+4002,0x58b38f8a91197969,HIDE,ANY,"Закрывай герму! Засов тугой, навалитесь вдвоём, оно уже в конце пролёта!","Shut the blast door! Bolt's tight, push together, it's already down the span!"
+4003,0xc1b7b7be9afad1ab,HIDE,ANY,"Свет погаси немедленно! Ртутная лампа сдохла — и хорошо, в тени не заметит.","Kill your lamp now! Mercury bulb died, good, it won't spot us in shadow."
+4004,0x3a99ebf96dfc2d95,HIDE,ANY,"Прижмись к трубе и задержи дыхание... слышишь, как когти по кафелю стучат?",Hug the pipe and hold your breath... hear claws tapping across the tile?
+4005,0xe017a51db45e6ab5,HIDE,ANY,"Не трогай этот затвор, щелчок на весь коридор разнесётся!","Hands off that bolt, one metallic click carries down the whole hall!"
+4006,0x649f64183bdc2c5f,HIDE,ANY,"Обойма пустая, драться нечем, переждём тут за железным шкафом.","Magazine's dry, nothing left to fight with, wait it out behind this steel locker."
+4007,0x76172eba30666b4c,HIDE,ANY,"Кто чиркает спичкой в темноте?! Хочешь, чтобы на огонь тварь сбежалась?",Who's striking a match in the dark?! Want every beast rushing the flame?
+4008,0x4f1b7b7e0918cd51,HIDE,ANY,"Тише! Зелёное сияние ползёт под дверью, отвернись и не смотри в щель!","Quiet! Green glow creeping under the sill, turn away and stay off the crack!"
+4009,0x8a624eb7769e7a0b,FOG,ANY,"Фильтр захлебнулся, в маске сладкая гарь! Быстрей к шлюзу, иначе сгорим!","Filter choked, sweet fumes inside my mask! Sprint for the lock or we burn!"
+4010,0xabef689b0089d424,FOG,ANY,"Гермодверь заела на полхода! Бей ломом по петле, туман уже в лицо валит!","Blast door jammed halfway! Hammer the hinge, fog's pouring straight in our faces!"
+4011,0xeec67a60de7eef9f,FOG,ANY,"Внимание, внеплановая волна! Отойдите от шахт и заприте переборки!","Attention, unscheduled wave! Clear every shaft and bolt your bulkheads!"
+4012,0xb0a76e28712a158a,FOG,ANY,Кислота из тумана жжёт кожу прямо через рукав! Беги вверх по лестнице!,Acid mist burning skin straight through my sleeve! Climb the stairs now!
+4013,0x494d131fd02711ff,FOG,ANY,"Не жди лифт, тросы уже гудят от перегруза! Рви к ближней герме пешком!","Forget the lift, cables are already groaning! Sprint for the nearest seal on foot!"
+4014,0x9da5051992f7dbeb,FOG,ANY,Регенеративный патрон шипит и греет грудь... сколько минут ещё протянет?,Rebreather canister hissing hot on my chest... how many minutes left in it?
+4015,0x6cc6bbda2d3ae831,FOG,ANY,Дым выбил свет на всём пролёте! Держись за стену правой рукой и не вставай!,Fog killed power down the whole span! Keep your right hand on concrete and move!
+4016,0xb9ccd7464dd0aaa5,FOG,ANY,"Прячьте еду и воду в герметичный ящик, туман всё открытое в труху превратит!","Seal food and water inside a tight crate, fog turns open rations into sludge!"
+4017,0xe0449badd075b064,AFTER,ANY,"Сирена стихла, но озоном тянет так густо, что волосы на руках дыбом встали.","Siren faded, yet ozone hangs so thick the hairs on my arms stand straight up."
+4018,0xb3dc5e09daf617a9,AFTER,ANY,Смотри на стену у лифта... эти оплавленные следы раньше тут были?,Look at the wall by the lift... were those melted gouges there before?
+4019,0x957712f134bcd7a5,AFTER,ANY,"Две лампы лопнули, кругом битое стекло и едкие лужи — под ноги гляди!","Two lamps burst, broken glass and caustic puddles everywhere, watch your boots!"
+4020,0x5f73ed38a442023c,AFTER,ANY,"Кто выжил после волны, подберите стреляные гильзы и проверьте задвижки.","Survivors from the wave, sweep spent brass and inspect every bulkhead latch."
+4021,0x72c8e8f65fc50898,AFTER,ANY,От старой гермы одна покорёженная рама осталась... чем её так вывернуло?,Nothing left of the old blast door but a twisted frame... what bent steel like that?
+4022,0x974929b2a92a74cb,AFTER,ANY,"Из шахты снова тянет сырым холодом, но хотя бы дышать можно без маски.","Damp chill drifting from the shaft again, least we can breathe without masks."
+4023,0x3c37a18e23055267,AFTER,ANY,"Смена из нижнего крыла на перекличку не вышла... видно, опять никого.",Lower-wing shift missed roll call... looks like nobody made it out again.
+4024,0xbfdb25b8acfb62bb,AFTER,ANY,"Потрогай засов осторожно, после разряда металл может ещё током шарахнуть.","Test the bolt careful, metal can still bite with leftover charge after a surge."
+4025,0x98b05e65d6558238,FEAR,ANY,Слышал этот треск гаусса за стеной?! Что там за пушка бетон насквозь шьёт?!,Hear that gauss crack past the wall?! What kind of gun punches straight through concrete?!
+4026,0xb5786e0b4f401df6,FEAR,ANY,Лифтовые тросы лопнули один за другим... кабина летит вниз прямо над нами!,Lift cables snapping one by one... cab's plummeting straight down the shaft!
+4027,0xec6d4a3c0d73588d,FEAR,ANY,"Фильтр сдох наглухо, в горле кислый жар! Кто-нибудь, дайте запасной патрон!","Filter died flat, sour heat in my throat! Somebody toss me a spare canister!"
+4028,0xbd9e548258b13de3,FEAR,ANY,"Из-под решётки бьёт лиловый свет, и кто-то дышит прямо в затылок!",Violet light pouring through the grate and something's breathing down my neck!
+4029,0x51e2130704bc20cb,FEAR,ANY,"Заклинило затвор на самом нужном выстреле! Назад, отходим к лестнице!","Bolt jammed right on the killing shot! Back up, fall back to the stairs!"
+4030,0x9cd64e2113e7d56e,FEAR,ANY,"Там в Переходе нет пола, одна чёрная пустота и скрежет снизу!","No floor out in the Span, just black drop and scraping noises climbing up!"
+4031,0x4e9a2c4f23bdbf9a,FEAR,ANY,"Все пустые обоймы на полу, а оно даже не замедлилось! Бежим!!",Empty mags scattered all over the floor and it didn't even slow down! Run!!
+4032,0xa67b6e3aac99edec,FEAR,ANY,"Стены загудели, как натянутая струна — сейчас перекрытие вниз уйдёт!","Walls humming tight like a pulled wire, the whole slab's about to drop!"
+4033,0x3132810c5b5ecbe4,COMBAT,ANY,"Берегись, у него плазма! Уходи с прямой линии, сожжёт вместе с укрытием!","Watch out, he's got plasma! Clear the lane or it'll melt straight through cover!"
+4034,0x8b4f94a34945a286,COMBAT,ANY,"Магазин пустой! Перекинь обойму от автомата, живо!","Mag's dry! Toss me a rifle magazine, move!"
+4035,0xa80ee3cb70d75ebc,COMBAT,ANY,В упор с дробовика бей! Только так эту шкуру пробьёшь!,Give it buckshot point-blank! Only thing that punches through that hide!
+4036,0xa3b865ef11dab184,COMBAT,ANY,"Осторожно, в проходе кислота разлита — обходи по сухому краю!","Watch it, acid pooled across the lane, skirt the dry edge!"
+4037,0xae1e653e5c644a68,COMBAT,ANY,"Слышишь свист зарядки гаусса?! Ложись за бетонную балку, сейчас бахнет!","Hear that gauss whine charging?! Hit the deck behind the beam, incoming!"
+4038,0xcc6ad60a959fe9eb,COMBAT,ANY,С Макарова по нему стрелять — только злить! Бери лом или дробь!,Shooting a Makarov at it just makes it mad! Grab a crowbar or shells!
+4039,0xef081169bceb7730,COMBAT,ANY,"Сбивай ртутную лампу над ним, пусть в темноте ослепнет!","Shoot out the mercury lamp overhead, blind it in the dark!"
+4040,0xb7e2125a44f69677,COMBAT,ANY,"Ствол перегрелся и плюётся искрами! Отойди в сторону, прикрою ножом!","Barrel's overheated and spitting sparks! Step clear, I'll hold with steel!"
+4041,0xf8343427823b6ca4,WOUNDED,ANY,"Плазмой бок обожгло, мясо шипит... воды чистой нет, хоть тряпку дай!","Plasma scorched my ribs, skin's sizzling... no clean water, at least hand a rag!"
+4042,0x64449388160bc644,WOUNDED,ANY,"Кислота попала в сапог! Сдирай быстрее, ступню до кости съест!",Acid sloshed into my boot! Rip it off now before it eats to the bone!
+4043,0xce1780656796e8c6,WOUNDED,ANY,"Дробью посекло ноги... не встану сам, тащи за шиворот к герме!","Buckshot shredded my calves... can't stand, drag me by the collar to the seal!"
+4044,0x9ff8c1d735f483a7,WOUNDED,ANY,"Осколок ртутной лампы прямо в плечо вошёл, кровь хлещет!","Shard of blown mercury glass buried straight in my shoulder, bleeding bad!"
+4045,0x92a41dc0e90774aa,WOUNDED,ANY,"Разрядом от щитка тряхнуло так, что пальцы не разгибаются!",Arc from the panel jolted me so hard my fingers won't uncurl!
+4046,0xb1e866fe3e4e544a,WOUNDED,ANY,"Обойма пустая и рука пробита, помоги хотя бы жгут затянуть!","Mag's empty and arm's punched through, help me cinch this tourniquet!"
+4047,0xf29505c6127cbff7,WOUNDED,ANY,"Отдача гаусса чуть ключицу выбила, ещё и пулей цепануло!","Gauss kick nearly popped my collarbone, then a stray round clipped me too!"
+4048,0x81256ba80c90b5a,WOUNDED,ANY,"Надышался едким паром у пробоины, грудь рвёт, не могу бежать!","Inhaled caustic steam by the breach, lungs tearing, can't run!"
+4049,0x55c3059ebe2ab7d4,RELIEF,ANY,"Засов всё-таки поддался, закрутили наглухо! Хоть дух переведём.",Bolt finally gave way and locked tight! Time to catch our breath.
+4050,0x335d12fd3e74ffa,RELIEF,ANY,"Наконец-то чистый воздух без этой озоновой гари, лёгкие аж поют.","Clean air at last without that ozone sting, lungs feel brand new."
+4051,0x99df81570b705d51,RELIEF,ANY,Удалось выменять целый фильтр и сухую обойму — до следующей смены хватит.,"Managed to barter a fresh filter and dry mag, enough to last next shift."
+4052,0x7e64f6bf821b2961,RELIEF,ANY,"Тросы в шахте затихли, лампа светит ровно, можно и передохнуть.","Shaft cables quieted down and the bulb holds steady, safe to rest."
+4053,0xe50a6889f883afa4,RELIEF,ANY,"Повезло, что банка попалась свежая, а не вздутая, хоть поел по-человечески.","Lucky this tin turned out fresh instead of swollen, finally ate like a human."
+4054,0x9647abfed8ade60b,RELIEF,ANY,"Выстрелы внизу затихли... кажется, отбились ребята, слава труду.",Gunfire downstairs died away... sounds like our folks held them off.
+4055,0x532d0ef62804944,RELIEF,ANY,"Ноги отогрелись у теплоузла, и страх понемногу отпускает.",Feet thawed by the heat plant and the cold dread is finally easing off.
+4056,0xab5831a82b313a3b,RELIEF,ANY,"Ствол почистил, воду прокипятил, дверь на запоре — вот и ладно.","Rifle cleaned, water boiled, latch dropped tight, good enough for tonight."
+4057,0x5971f50ec7d433ff,AMBIENT,CITIZENS,"Говорят, если в шахте синий огонь мигнул трижды, в тот пролёт не ходи.","Folks say if a blue spark blinks thrice in the shaft, skip that span."
+4058,0x952508e8fafcb86c,AMBIENT,CITIZENS,"Сосед опять свою лампу скрутил на ночь, будто мы за свет не скидывались.",Neighbor unscrewed his mercury bulb for the night again like we didn't chip in.
+4059,0xec77d1789bf7a0ce,AMBIENT,CITIZENS,Третью смену с нижнего яруса никто не поднялся... на доске даже имена стёрли.,Third shift down below never came back up... they even wiped the names off the board.
+4060,0xcfc6609bdbe7fbf3,AMBIENT,CITIZENS,"Лифтовый трос так воет в стене, аж у кота шерсть дыбом встаёт.",Lift cable howls so loud inside the wall even the cat's fur stands straight up.
+4061,0x484fad78aa2f2888,AMBIENT,CITIZENS,Кто у теплоузла травил байки про стены в Переходе? Теперь бабы спать боятся.,Who told living-wall Span yarns by the heat plant? Nobody's sleeping now.
+4062,0x813258ced65fbeb6,AMBIENT,CITIZENS,"Над нашей дверью снова чьи-то царапины свежие, а дежурный плечами пожимает.",Fresh scratch marks right over our door again and the warden just shrugs.
+4063,0x4f55b00aba6286b6,AMBIENT,CITIZENS,"С утра с нижней лестницы дробовик грохотал, и до сих пор порохом несёт.",Shotgun boomed on the lower stairwell at dawn and cordite still hangs here.
+4064,0xc39add40ce1061ff,AMBIENT,CITIZENS,"Старики учат: увидел на полу рыжий налёт, плюнь через плечо и обойди.","Old-timers say spot orange dust on concrete, spit sideways and take the bypass."
+4065,0x8cffcb17eabb9169,SOCIAL,CITIZENS,Ты чей будешь? На нашем пролёте чужие без дела долго не гуляют.,Who do you belong to? Strangers without business don't linger on our span.
+4066,0xd7decb52373c72f,SOCIAL,CITIZENS,"Верни мой фонарь, Гриша! Брал на пять минут, а таскаешь второй день!","Give back my lamp, Grisha! Borrowed it five minutes two days ago!"
+4067,0x88e8e76730e3dc53,SOCIAL,CITIZENS,"Койку у тёплой трубы я ещё с обеда заняла, ищи себе другой угол, умник!","I claimed this cot by the warm pipe at noon, go find another corner, smartass!"
+4068,0xa9a348cea4319ece,SOCIAL,CITIZENS,"Ты на спирт не косись, это на компресс деду, а не тебе горло полоскать!","Quit eyeing that spirits bottle, it's for grandpa's rub, not your throat!"
+4069,0x51f8a5137e91fabe,SOCIAL,CITIZENS,"Садись к теплоузлу, послушай, что вчера ребята из-под Перехода принесли.",Pull up by the heat plant and hear what the boys brought back from the Span.
+4070,0x9eb0019a63978d67,SOCIAL,CITIZENS,"Опять у соседа гремит железо в три часа ночи — он там танк, что ли, собирает?",Neighbor banging iron at three in the morning again; building a tank in there?
+4071,0xa4e13319d9eeb2,SOCIAL,CITIZENS,"Не носи пустые гильзы в дом, примета плохая: беду на порог притянешь.","Don't bring spent brass indoors, bad luck, drags trouble straight to the sill."
+4072,0xb263f8566b4a6604,SOCIAL,CITIZENS,"Поделишься парой капель спирта для примуса, а я тебе свежий сухарь отломлю?",Spare two drops of alcohol for my stove and I'll break you a fresh rusk?
+4073,0x12f2d8bd1fe2da7a,WORK,CITIZENS,"Смазываю засов на гермодвери старым жиром, а то вчера еле провернули втроём.","Greasing our blast latch with old lard, took three of us to crank it yesterday."
+4074,0xa576bbb3c63d6dd0,WORK,CITIZENS,"Перематываю провод на общем фонаре, сосед опять его дверью пережал, растяпа.","Taping the shared lamp cord again, clumsy neighbor pinched it in the door."
+4075,0x7a382dbb9e8bd801,WORK,CITIZENS,"Процеживаю бурую воду через три слоя марли, иначе чайник насквозь зарастёт.",Straining brown tap water through three layers of gauze or the kettle crusts shut.
+4076,0xe888d230e8e68d1e,WORK,CITIZENS,"Откручиваю треснувший плафон над входом, пока он кому-нибудь на темя не упал.",Pulling a cracked glass dome off the entry before it drops on somebody's crown.
+4077,0x1598c96b1701ffd7,WORK,CITIZENS,"Перебираю запасы в кладовке: две банки вздулись, придётся выбросить в шахту.","Sorting pantry tins: two swelled up tight, gotta chuck them down the chute."
+4078,0x42364bd55971a4da,WORK,CITIZENS,"Набиваю щель под порогом мокрой ветошью, с коридора уже кислым паром тянет.","Stuffing wet rags under the door gap, sour steam's already creeping from the hall."
+4079,0xb0a2670b1e93f7bb,WORK,CITIZENS,"Латаю старый ремень на маске, новый в этом месяце всё равно не выдадут.","Stitching an old mask strap back together, zero chance they issue new ones."
+4080,0xb84f79cb538667,WORK,CITIZENS,"Выношу битое стекло от сгоревшей лампы, чтобы дети босиком не порезались.",Sweeping shattered mercury glass clear so the kids don't slice bare feet.
+4081,0x9a675c4efe688ea8,HUNGER,CITIZENS,"Открыли последний паёк, а каша внутри кислая, как уксус... чем детей кормить?",Cracked our last ration tin and the porridge turned sour as vinegar... what now?
+4082,0xd1999cbc21a0a05e,HUNGER,CITIZENS,"Сосед вчера хвастался тушёнкой, а сегодня соль клянчит, вот балабол.","Neighbor bragged about canned beef yesterday, begging us for salt today, big mouth."
+4083,0xc4a61396a3ebde6e,HUNGER,CITIZENS,"От этого прогорклого жира в банках уже живот колет, а хлеба так и не подвезли.","Rancid tin lard knots my gut, and the bread cart still hasn't shown."
+4084,0xf1187d3792fc84da,HUNGER,CITIZENS,"Разделили три галеты на пятерых — ну и пир на весь мир, прямо как в праздник!","Split three hardtack crackers five ways, what a grand holiday feast!"
+4085,0xc3c51d3e0b10e1fe,HUNGER,CITIZENS,"Если сегодня на раздаче опять дадут пустую свеклу, я повару всю душу выну.","If the mess hands out plain boiled beets again, I'm chewing the cook's ear off."
+4086,0xf9551b9c72817e27,HUNGER,CITIZENS,С голодухи мерещится запах жареной картошки... откуда ей здесь взяться?,Starving so hard I swear I smell fried potatoes... where would those come from?
+4087,0xaa929aef27d8beaa,HUNGER,CITIZENS,Кто обгрыз мой сухарь на полке?! Мышь бы так ровно ножом не отрезала!,Who nibbled my hardtack on the shelf?! No mouse slices clean with a knife!
+4088,0xd6ece6b3f9924561,HUNGER,CITIZENS,"Мужик со смены пришёл голодный, как волк, а у нас в кастрюле одно донышко.",Husband came off shift hungry as a wolf and our pot's scraped to bare tin.
+4089,0xef79413635cf6524,THIRST,CITIZENS,"Из трубы пошла рыжая муть с запахом железа — хоть рот не полощи, противно!","Pipe's spitting rusty sludge reeking of iron, foul enough to gag you!"
+4090,0x5ffc8b65d79202b7,THIRST,CITIZENS,"Сосед опять полбака на стирку слил! Пить нечего, а он рубахи трёт!",Neighbor drained half the tank for laundry again! Nothing to drink and he washes shirts!
+4091,0xb78a95acce23c2c2,THIRST,CITIZENS,"После озонового выброса в горле першит так, что три кружки подряд бы выпила.",Ozone flare left my throat so raw I could down three mugs straight.
+4092,0xba8734493f0b502f,THIRST,CITIZENS,"Вода в чайнике мутная, как лужа в депо, но кипяток есть кипяток.","Kettle water looks murky as a depot puddle, still boiled is boiled."
+4093,0x5e943949eb5bdbc0,THIRST,CITIZENS,Где мой бидон чистой воды?! Только отвернулась к плите — уже увели!,Where's my jug of clean water?! Turned toward the stove one second and it vanished!
+4094,0x643769c0ebf594d9,THIRST,CITIZENS,"Дайте хоть полстакана отстоянной, у старухи таблетку запить нечем.","Spare half a glass of settled water, grandma needs to swallow her pill."
+4095,0x8215c9f33f40cd18,THIRST,CITIZENS,От этого сухого пара с теплоузла губы в кровь трескаются.,Dry steam off the heat plant cracks your lips till they bleed.
+4096,0x4cab817028d89177,THIRST,CITIZENS,Кран шипит воздухом с самого утра — неужели насос внизу опять сдох?,Tap's been hissing empty air since dawn; did the lower pump die again?
+4097,0x9881b74456df069f,SLEEP,CITIZENS,"Спорили за койку полчаса, а теперь никто уснуть не может от визга тросов.","Fought over the bunk half an hour, now nobody sleeps through those screeching cables."
+4098,0x2538e3ad48c409d9,SLEEP,CITIZENS,"Как автомат в коридоре строчит, малый сразу просыпается и к стенке жмётся.","Soon as a rifle chatters in the hall, the boy wakes crying and hugs the wall."
+4099,0xb2712ba6ec4d879,SLEEP,CITIZENS,"Погаси свой фонарик, Миша! В глаза светит, дай людям пару часов поспать!","Click off that flashlight, Misha! Shining right in our eyes, let folks sleep!"
+4100,0xd32af86a090be151,SLEEP,CITIZENS,"Легла на топчан в сапогах, чтобы на тревогу не искать их в темноте.",Lay down on the bunk with my boots laced so I'm not hunting them on siren.
+4101,0x41c3dcac2758101f,SLEEP,CITIZENS,"Снилось, будто за стеной лифт едет вниз без конца, проснулась вся в дрожи.","Dreamed an elevator kept plunging straight down behind the wall, woke shaking."
+4102,0x82ad9c345ea2838c,SLEEP,CITIZENS,"Сосед храпит так, что гермодверь вибрирует, пойду подушкой в него кину.","Neighbor snores loud enough to rattle the blast door, about to chuck a pillow."
+4103,0x5bbda2a227cfea89,SLEEP,CITIZENS,"Глаза сами закрываются... а ухо всё ловит, не щёлкнул ли замок в прихожей.",Eyes drooping shut... while my ear keeps waiting for the hall latch to click.
+4104,0xa0727f42759d11c6,SLEEP,CITIZENS,"Если до утра не высплюсь, завтра на смене пальцы под пресс суну сдуру.","If I don't catch sleep by dawn, I'll feed my own fingers into the press tomorrow."
+4105,0xf693a6428f9e6a3a,HIDE,CITIZENS,"Валите за герму! Замок тугой, крути сильней, снаружи уже выстрелы стихли!","Pile behind the blast door! Latch is stiff, crank harder, gunfire outside just stopped!"
+4106,0xf99ded40c868806b,HIDE,CITIZENS,Выключи фонарь и спрячь в карман! Сквозь щель любой луч видно издалека!,Kill the lamp and pocket it! Any beam leaks straight through that gap!
+4107,0x74bee31e204cb114,HIDE,CITIZENS,Тс-с... слышите шипение за дверью? Будто кислота по железу течёт!,Shh... hear that sizzling outside the door? Sounds like acid eating steel!
+4108,0xb8b04888b589f39f,HIDE,CITIZENS,"Не открывай, даже если голос знакомый зовёт! Старики говорили — это обман!",Don't open even if a familiar voice begs! Old-timers warned us it mimics folks!
+4109,0x776156033bb72d03,HIDE,CITIZENS,"Двигайтесь вглубь комнаты, от смотрового окошка отойдите все!","Shuffle deep into the room, everybody clear of the little viewport!"
+4110,0xb92992cdbf75051a,HIDE,CITIZENS,"Зажмите рот собаке, если залает — нас всех тут переломает!","Clamp the dog's muzzle shut, one bark and we're all dead in here!"
+4111,0xab8f6647a1b1dc23,HIDE,CITIZENS,"Слышишь, как когти скребут по бетону? Только бы наша задвижка выдержала...",Hear claws raking concrete? Please let our old slide bolt hold...
+4112,0x3836d48758afe89,FOG,CITIZENS,"Герму заклинило! Мужики, тащите лом, дым уже под ноги стелется!","Blast door jammed! Men, bring a crowbar, fog's already pooling at our boots!"
+4113,0xcb9287bff5a13759,FOG,CITIZENS,"Фильтр у деда старый, травит по краю! Прижми тряпку и бежим в тамбур!",Grandpa's old filter is leaking round the rim! Press a cloth tight and run!
+4114,0x300c95ce007a17c7,FOG,CITIZENS,"Ртутные лампы лопаются одна за другой! Глаза закрывайте, в укрытие!","Mercury lamps bursting one after another! Shield your eyes, into shelter!"
+4115,0xd961b22a69853782,FOG,CITIZENS,"Вода в кране закипела и пошёл едкий пар! Бросай кастрюли, к шлюзу!","Tap water's boiling into caustic steam! Ditch the pots, run for the lock!"
+4116,0x3eb2688b0a1680ef,FOG,CITIZENS,Кто оставил дверь на лестницу нараспашку?! Сейчас весь подъезд траванёт!,Who left the stairwell door wide open?! It'll gas the whole block!
+4117,0xd0aef83961f09d2f,FOG,CITIZENS,"Не беги к лифту, дурак, там шахта вся фиолетовым дымом забита!","Stay off the lift, fool, the whole shaft's choked solid with purple smoke!"
+4118,0x5dab8d415453ed69,FOG,CITIZENS,"Держите детей за руки, в этой мути шаг отпустишь и не найдёшь больше!","Grip the kids' hands tight, let go one step in this haze and they're gone!"
+4119,0x80cd04b46a815bcd,AFTER,CITIZENS,"Отбой дали, но кислый дух хоть топор вешай — окна бы открыть, да нет их.","All-clear rang, yet sour stench hangs thick enough to slice; wish we had windows."
+4120,0xe8c9655f7b64575b,AFTER,CITIZENS,"Посмотри на потолок... ртутная трубка вся чёрная, и света в коридоре нет.",Look up at the ceiling... mercury tube burned black and the hall's pitch dark.
+4121,0x79c6b3b561abe4c9,AFTER,CITIZENS,"У соседей с краю дверь сорвало с петель, внутри пусто и вещи разбросаны.","Corner neighbors' door ripped clean off its hinges, room's empty and tossed."
+4122,0x2578ef8a59439f51,AFTER,CITIZENS,"Чей это пустой автомат у лестницы лежит? Не трогай руками, зови ликвидаторов!","Whose empty rifle is lying by the stairs? Don't touch it, call the Liquidators!"
+4123,0x146c0a5a9d3ecb05,AFTER,CITIZENS,"На бетоне ожоги, как от плазмы, и пахнет горелой проводкой на весь пролёт.",Concrete's scarred like plasma burns and fried wiring stinks up the whole span.
+4124,0x4bff84f662ebf075,AFTER,CITIZENS,"Хлеб в шкафу серым налётом пошёл после волны, придётся корку срезать.","Bread in the locker turned gray with dust after the surge, gotta carve the crust."
+4125,0xf37d1bd48068feb6,AFTER,CITIZENS,Считай живых по квартирам! Кто видел старика с четвёртой комнаты?,Count heads door by door! Anybody spot the old man from room four?
+4126,0x7830b4bf10c2e1ad,AFTER,CITIZENS,"Тросы в шахте перестали выть, но кабина так и не приехала на вызов.","Shaft cables stopped howling, yet the cab still never answered the button."
+4127,0x35d8a35144da2ff3,FEAR,CITIZENS,"Из-под лифтовой двери светится зелёным! Не подходи туда, уводи детей!","Green glow leaking under the lift door! Stay back, get the kids away!"
+4128,0xa6b3e12c72c7130f,FEAR,CITIZENS,"Пропавшая смена... я клянусь, я только что слышала голос мужа из шахты!",The vanished shift... I swear I just heard my husband calling out of the shaft!
+4129,0x25172a206566216d,FEAR,CITIZENS,"Стрельба прямо за стеной и треск, как молния бьёт! Куда нам бежать?!",Gunfire right past the wall and cracks like indoor lightning! Where do we run?!
+4130,0x6ececb658903c76,FEAR,CITIZENS,"Гермодверь не крутится! Заржавела намертво, мы тут в ловушке заперты!","Blast wheel won't turn! Seized dead shut, we're trapped in a box!"
+4131,0xf1fd4a8e871158c0,FEAR,CITIZENS,"Смотри, на свежей стене след ладони в полметра! Это не человек!","Look, a half-meter handprint stamped into concrete! No human left that!"
+4132,0xdb30cc119fe8410b,FEAR,CITIZENS,"Озоном ударило так, что зубы заныли! Сейчас прорвёт переборку!",Ozone hit so sharp my teeth ache! Bulkhead's about to blow open!
+4133,0xdac862c55a592c10,FEAR,CITIZENS,"Говорят, из Перехода сегодня ночью ползуны поднялись прямо до жилого крыла!",Word is crawlers climbed straight out of the Span into the flats last night!
+4134,0x261975a0f2b84258,FEAR,CITIZENS,"Лампа мигнула, и в конце коридора кто-то длинный проскользнул без звука!",Bulb blinked and something way too tall slipped past the far hall dead silent!
+4135,0x9388f804f3f745dd,COMBAT,CITIZENS,"Бей его монтировкой по башке, не давай в комнату пролезть!","Crack its skull with the prybar, keep it out of our room!"
+4136,0xb869879556559d1,COMBAT,CITIZENS,"У кого Макаров остался?! Стреляй, оно уже порог переступило!","Who's still got a Makarov?! Shoot, it's already crossing the sill!"
+4137,0x80f9caf1ace519a8,COMBAT,CITIZENS,"Кидай кипяток ему в морду, пока мужики с топорами подбегут!",Splash boiling water in its face till the men get here with axes!
+4138,0xef2220861721c095,COMBAT,CITIZENS,"Отойди от проёма, я сейчас дробью вдоль коридора дам!","Clear the doorway, I'm sending buckshot straight down the hall!"
+4139,0xb005f47bf5f0284e,COMBAT,CITIZENS,"Дверью его прижимай, прижимай! Зовите охрану с поста, живей!","Pin it with the door, shove harder! Yell for the checkpoint guards, move!"
+4140,0x37f3ceecd6636470,COMBAT,CITIZENS,"Не лезь с голыми руками, хватай железную ножку от койки!","Don't rush it bare-handed, grab that iron cot leg!"
+4141,0x3cd7eadc5867296b,COMBAT,CITIZENS,"Отходим к теплоузлу, там хоть светло и спину прикрыть можно!","Fall back to the heat plant, least it's lit and we can guard our backs!"
+4142,0x9b4f8664bbf13f58,WOUNDED,CITIZENS,"Обварило кислым паром из трубы! Тащите чистую воду, лицо горит!","Caustic pipe steam scalded me! Bring clean water, my face is burning!"
+4143,0xe0940387a48cb53c,WOUNDED,CITIZENS,"Порезало стеклом от взорвавшейся лампы, вся ладонь в крови!",Glass from that popped bulb sliced my whole palm open!
+4144,0x23409566ce8af1f7,WOUNDED,CITIZENS,"Помогите встать, меня отбросило взрывом прямо об железную дверь!","Help me up, blast threw me straight into the steel door!"
+4145,0x84cc86dc80b4a090,WOUNDED,CITIZENS,"Плечо вывихнула, пока герму крутила, хоть вой от боли!","Popped my shoulder cranking that blast wheel, hurts like blazes!"
+4146,0x63e6a0a30f69195d,WOUNDED,CITIZENS,"Спиртом полейте рану, потерплю, только бы заражение не пошло!","Pour spirits over the cut, I'll bite down, just stop it turning septic!"
+4147,0x405053f9da5f5da3,WOUNDED,CITIZENS,"Зацепило когтем через ватник... глянь, глубоко распороло?","Claw tore straight through my padded coat... look, how deep is it?"
+4148,0x3beab5279f5c5ded,WOUNDED,CITIZENS,"Голова раскалывается от ушиба, доведите меня до нашей койки!","Skull's splitting from the knock, walk me back to our bunk!"
+4149,0xaf5ac7d52eff53d8,RELIEF,CITIZENS,Сосед наконец фонарь вернул с новой батарейкой — бывает же чудо!,"Neighbor actually returned my lamp with a fresh battery, miracles happen!"
+4150,0x7dfdab36439a340a,RELIEF,CITIZENS,"Из крана пошла прозрачная вода, хоть чаю заварим на весь подъезд.","Clear water's running from the tap at last, let's brew real tea for the landing."
+4151,0x4c4f99f3cf6a9fb6,RELIEF,CITIZENS,"Поставили новую ртутную лампу, сразу тени по углам пропали, легче дышать.","Screwed in a fresh mercury lamp, chased every corner shadow right away."
+4152,0x2c3fc5b1dca686cc,RELIEF,CITIZENS,Ликвидаторы отогнали тварь обратно в шахту... дай им бог крепких рук.,Liquidators drove that beast back down the shaft... bless their steady hands.
+4153,0x72518429f5c39c13,RELIEF,CITIZENS,"У теплоузла тепло и сухо, и байки сегодня смешные, а не жуткие.","Warm and dry by the heat plant, and tonight's stories are funny instead of grim."
+4154,0x17fd6158d3566aad,RELIEF,CITIZENS,"Паёк попался свежий, не вздутый — сегодня хоть дети сытые спать лягут.","Ration tin turned out fresh and flat, least the kids go to bed full tonight."
+4155,0x8f98b9e09d79c7c7,RELIEF,CITIZENS,"Койку отстояла, дверь на засове, тросы молчат — можно и выспаться.","Kept my bunk, bolt's thrown, cables quiet, maybe I'll actually sleep."
+4156,0x80dabee35e3d47b2,RELIEF,CITIZENS,"Слава труду, обошлось без потерь... пойду поблагодарю дежурного за кипяток.",Good thing nobody got hurt... gonna go thank the warden for hot water.
+4157,0x9980b66eecc71367,AMBIENT,LIQUIDATORS,"Слыхал, взвод разведки ушёл за Переход и бросил на лестнице все рации?",Hear recon pushed past the Span and left every single radio on the stairs?
+4158,0x7cfdf67ea8ebf7b0,AMBIENT,LIQUIDATORS,"На каске свежая вмятина от рикошета, а новую со склада обещают через цикл.",Fresh ricochet dent in my helmet and supply says new ones come next cycle.
+4159,0x9e83011c45699cbf,AMBIENT,LIQUIDATORS,"От плазменного следа на бетоне до сих пор жаром пышет, хоть руки грей.",That plasma scar on concrete still radiates enough heat to warm your palms.
+4160,0xfcbdcadc4a31134b,AMBIENT,LIQUIDATORS,"Кто оставил три пустых рожка у бойницы? Оружие любит счёт, а не бардак.","Who dumped three empty mags by the firing slit? Steel demands order, not slop."
+4161,0xd54b5860e8fb2ed3,AMBIENT,LIQUIDATORS,Вчерашний патруль видел странное белое свечение в глубине грузовой шахты.,Last night's patrol spotted eerie white light pulsing deep inside the freight shaft.
+4162,0xef334b354fdfb2b9,AMBIENT,LIQUIDATORS,"Штабные верят в графики, а мы верим в полный магазин и исправный клапан.",Desk officers trust timetables; we trust full magazines and clean valves.
+4163,0xc2e38bf032c40113,AMBIENT,LIQUIDATORS,"Калашников не подвёл за пять циклов, чего не скажешь про новую оптику.","My Kalashnikov held true five full cycles, more than I can say for new optics."
+4164,0x718ae7ab4f887ee6,AMBIENT,LIQUIDATORS,Гражданские снова разносят байки про тени у теплоузла... паникёры хреновые.,Residents spinning ghost yarns round the heat plant again... jumpy lot.
+4165,0x2c018cccfc37e18b,SOCIAL,LIQUIDATORS,"Убери свой Макаров в кобуру, пока на посту не пришлось ствол отбирать.",Holster that Makarov before I confiscate it right here at the gate.
+4166,0xf1746845009f2ea6,SOCIAL,LIQUIDATORS,Откуда у тебя армейский подсумок? С нашего бойца снял или на Базаре купил?,Where'd you get an army ammo pouch? Stripped our dead or bought it at Market?
+4167,0x4ed4659f0c2d9dd8,SOCIAL,LIQUIDATORS,"Обойма сухая? Дай гляну на капсюли, сырые патроны в бою хуже пустого ствола.","Mag kept dry? Let me check the primers, damp brass kills faster than empty steel."
+4168,0x5103557dc1bcb7b1,SOCIAL,LIQUIDATORS,"К гауссу без допуска не лезь, там конденсатор до сих пор под зарядом.","Stay clear of that gauss rig without clearance, capacitor still holds live charge."
+4169,0xaae753649f31e52e,SOCIAL,LIQUIDATORS,"За спирт на дежурстве снимаю три суточных пайка, ясно доложил?","Caught drinking spirits on watch costs three days' rations, understood?"
+4170,0xcfb3bd89f637d161,SOCIAL,LIQUIDATORS,"Ты из тех, кто с нижнего яруса выбрался? Расскажи старшему, что видел у люка.",You climb out of the lower tier? Tell the sergeant what you saw by that hatch.
+4171,0xa6347788f8d30dfd,SOCIAL,LIQUIDATORS,"Хватит спорить за койку, через десять минут всё равно тревожный обход.","Quit bickering over bunks, alert patrol marches out in ten minutes anyway."
+4172,0x3f1484e4e4c9a765,SOCIAL,LIQUIDATORS,Поделишься свежей батареей для луча? Моя села прямо на посту.,Got a fresh cell for my barrel light? Mine died flat right on watch.
+4173,0x19af8b3e2ff98e05,WORK,LIQUIDATORS,"Вычищаю кислый нагар из коробки, после вчерашнего боя сталь почернела.","Scrubbing caustic fouling out of the receiver, yesterday's clash blackened the steel."
+4174,0xb8b5cff8a6b3a866,WORK,LIQUIDATORS,"Травлю прикипевшую гайку на редукторе, иначе манометр сорвёт при пуске.",Loosening a seized regulator nut before pressure blows the gauge clean off.
+4175,0xa116baf9ce8be3cd,WORK,LIQUIDATORS,"Скручиваю раздутую гильзу из патронника, проклятый брак с прошлой партии.","Prying a swollen brass casing out of the chamber, cursed bad batch."
+4176,0xcdd1fc2cfecfaaf8,WORK,LIQUIDATORS,"Проверяю трос на подъёмнике, чтобы ящик с патронами не рухнул вниз.",Checking hoist tension so our ammo pallet doesn't plunge straight down the well.
+4177,0x3ac048ceb683d150,WORK,LIQUIDATORS,"Завариваю трещину на раме гермозатвора, вчерашний взрыв выгнул сталь дугой.","Welding a hairline crack on the blast frame, yesterday's blast bowed the plate."
+4178,0x9cee06c8a0807627,WORK,LIQUIDATORS,"Прозваниваю катушку гаусса перед выходом: пробьёт в руках, кисти оторвёт.",Testing the gauss coil before deployment: shorts in your grip and fingers are gone.
+4179,0x6fdefa9329cb4641,WORK,LIQUIDATORS,"Набиваю обоймы через одну трассерами, в темноте хоть видно, куда летит.",Loading tracers every few rounds so we actually see hits down dark halls.
+4180,0x8e025870dcaa3d13,WORK,LIQUIDATORS,"Осматриваю швы химкостюма под яркой лампой, один прокол и дышать нечем.","Checking hazmat seams under bright light, one pinhole ruins the whole suit."
+4181,0x490ac987dcd92972,HUNGER,LIQUIDATORS,"Вздутая банка тушёнки шипит, как змея... ну и кто нам этот тухляк отгрузил?",Swollen beef tin hissing like a viper... who signed off on this rotten crate?
+4182,0xb8a12c6573b657da,HUNGER,LIQUIDATORS,"Жёсткий сухарь чуть зуб не сломал, зато на три часа голод глушит.","Rock-hard rusk nearly chipped a molar, still kills hunger for three hours."
+4183,0x277b209bd416c922,HUNGER,LIQUIDATORS,"Каша в термосе остыла в комок, а разогреть даже на горелке негде.",Thermos gruel turned into a cold brick and nowhere safe to fire a stove.
+4184,0xebc41fa3a7fb37f9,HUNGER,LIQUIDATORS,"От пустого желудка прицел гуляет, надо бы на привале хоть сала сжевать.","Empty belly makes the front sight sway, need a strip of fatback on break."
+4185,0x86843cc2c8dfea28,HUNGER,LIQUIDATORS,"Старшина урезал мясную норму до конца недели, держимся на перловке.","Quartermaster slashed meat rations till week's end, running strictly on barley."
+4186,0x5aafe2b2bdea7593,HUNGER,LIQUIDATORS,У кого в вещмешке лишняя галета завалялась? После обхода аж подташнивает.,Anyone carrying a spare cracker in their pack? Post-sweep nausea's kicking in.
+4187,0x5fdfa8d62ef997f6,HUNGER,LIQUIDATORS,Сволочи на складе опять подсунули прогорклый концентрат вместо сухпая.,Depot clerks dumped rancid soup bricks on us instead of proper combat rations.
+4188,0xd78695532b231cc1,THIRST,LIQUIDATORS,"Из казарменного крана идёт рыжая пена... этим только сапоги мыть, а не пить!","Barracks tap's coughing rusty foam... good for washing boots, not drinking!"
+4189,0xd57e46e9088c2934,THIRST,LIQUIDATORS,"Озоновый дух высушил нёбо до скрипа, дай фляжку смочить горло.","Ozone fumes baked my palate dry, toss a canteen so I can wet my throat."
+4190,0x4280ed884c0c846a,THIRST,LIQUIDATORS,"Старый регенеративный патрон гонит горячий воздух, пить хочется зверски.","Worn rebreather canister pumps parched hot air, thirst is brutal."
+4191,0x7fb6656cf0a32ae8,THIRST,LIQUIDATORS,"В канистре на посту осталось на два пальца, растягиваем до вечерней смены.","Two fingers left in the checkpoint jug, stretching it out till evening relief."
+4192,0xe08e1cd25fe2607f,THIRST,LIQUIDATORS,После долгой перестрелки во рту привкус гари и сухой извести.,Long firefight leaves nothing in your mouth but cordite ash and dry lime.
+4193,0xd731b2ff3919ff8e,THIRST,LIQUIDATORS,"Таблетка для обеззараживания горчит так, что слёзы выступают, но пить надо.","Purification tablet tastes bitter enough to bring tears, drink it anyway."
+4194,0xe135a22c959a2633,THIRST,LIQUIDATORS,Куда подевалась наша бочка питьевой?! Опять хозвзвод на свой этаж уволок?,Where'd our drinking drum go?! Did logistics drag it to their floor again?
+4195,0x43c8721fca7a9bc6,SLEEP,LIQUIDATORS,"Каска давит на виски, шинель сырая... хоть бы на два часа в казарму упасть.","Helmet clamping my temples, greatcoat damp... give me two hours on a bunk."
+4196,0xa533ab6abdf6914e,SLEEP,LIQUIDATORS,После ночной зачистки у Перехода закрываешь глаза и снова видишь те вспышки.,"After a night sweep near the Span, shut your eyes and those muzzle flashes return."
+4197,0x437b0104f60686e4,SLEEP,LIQUIDATORS,Прислонился плечом к бетонной опоре и чуть не отрубился прямо с автоматом.,Leaned my shoulder on a concrete pillar and nearly blacked out holding my rifle.
+4198,0xf6bbd7e8dcd17277,SLEEP,LIQUIDATORS,"Бойцы дремлют по очереди на ящиках с дробью, нормальных коек не хватает.","Troopers taking turns dozing on buckshot crates, never enough proper cots."
+4199,0xd7b7ff0d4ee989e2,SLEEP,LIQUIDATORS,Сколько ещё до отбоя дежурства? У меня уже мушка перед глазами расплывается.,How long till watch rotates? Front sight's already blurring double on me.
+4200,0x151e4e06be4661d,SLEEP,LIQUIDATORS,"Не трогай спящего пулемётчика, он только что из-под обвала живым вылез.","Leave that gunner sleeping, he just crawled out from under a ceiling collapse."
+4201,0xb07caa08120a79ab,SLEEP,LIQUIDATORS,"Зубы стучат с усталости, вторые сутки стоим без нормального отдыха.","Teeth chattering from exhaustion, forty hours standing with zero real rest."
+4202,0x8c30b7f5fbaac4f6,HIDE,LIQUIDATORS,"Снять оптику! Затаились за колоннами, пускаем цель на ближний шаг!","Kill every sight glow! Tuck behind pillars, let the target walk in close!"
+4203,0x22e54b0841c6d260,HIDE,LIQUIDATORS,"Ни звука затвором! Пропустим передовую тварь, ударим по хвосту стаи!","Keep bolts silent! Let the lead beast walk past, hit the tail of the pack!"
+4204,0x8ee42213d1cc79fd,HIDE,LIQUIDATORS,"Выхлоп маски придержи ладонью, оно ловит любой резкий свист в темноте!","Cup your palm over the exhaust valve, it tracks any sharp hiss in the dark!"
+4205,0xc27837c99a865810,HIDE,LIQUIDATORS,"Кто звякнул обоймой о броник?! Замерли все, оно повернуло голову сюда!","Who clinked a mag against armor?! Freeze, everyone, it just turned our way!"
+4206,0xed9fda3fefccd96,HIDE,LIQUIDATORS,"Плазма перегрета, уходим в боковой отсек на остывание — тихо, без топота!","Plasma rig's overheated, slip into the side bay to cool down, light boots!"
+4207,0x951ab6a874d6e2db,HIDE,LIQUIDATORS,Закрыть заслонку без лязга! Пусть в главном пролёте ищет ветер!,Ease the blast gate shut without clanking! Let it hunt empty air out there!
+4208,0x64e8fe0d37b105ab,HIDE,LIQUIDATORS,"У нас по полмагазина на брата, в лоб не вывезем, переждём в слепой нише.","Half a mag apiece, we lose a head-on fight, hold tight in this blind niche."
+4209,0x3a9194b1ff601d08,HIDE,LIQUIDATORS,"Отключи налобник, дубина! По твоему лучу нас из-за угла снимут!","Kill that headlamp, bonehead! They'll trace your beam round the corner!"
+4210,0x57ad20c7f71323fb,FOG,LIQUIDATORS,Кислый фронт прорвал верхний люк! Всем перейти на изолирующий контур!,Acid front breached the upper hatch! Everyone switch to closed-loop air!
+4211,0xf95295ef3e40850b,FOG,LIQUIDATORS,"Регенерация на нуле, мешок сдувается! Пробиваемся к шлюзу коротким рывком!","Canister's spent, air bag collapsing! Short sprint to the airlock, move!"
+4212,0xdea142d4e6697bfa,FOG,LIQUIDATORS,"Дверь заела на перекосе! Бейте прикладами по клину, иначе все тут поляжем!",Door bound crooked! Hammer the wedge with rifle stocks or we all choke here!
+4213,0x37a9afacc3ff8ec7,FOG,LIQUIDATORS,"Тросы в шахте оборвало волной! Отойти от проёма лифта, прикрыть фланги!",Surge snapped the lift cables! Clear the shaft doors and guard the flanks!
+4214,0x46e1c5ff001dc4a6,FOG,LIQUIDATORS,Озон искрит прямо на броне! Сбросить железный хлам и в тамбур бегом!,Ozone sparking straight off our plates! Dump loose iron and sprint inside!
+4215,0xf44c8bb1a78aa7cb,FOG,LIQUIDATORS,"Кто потерял ориентир в дыму?! Иди на мой красный маячок, не отставай!","Lost your bearings in the haze?! Lock onto my red strobe, stay tight!"
+4216,0x1e47c1bc9bbfa980,FOG,LIQUIDATORS,"Кислота разъедает уплотнитель шлема! Две минуты до разгерметизации, марш!","Acid eating my helmet seal! Two minutes till breach, double time!"
+4217,0x8c38e479183ecf24,FOG,LIQUIDATORS,Огонь не открывать в плотном газе — искра рванёт весь отсек!,"Hold fire in thick gas, one muzzle spark blows this whole bay!"
+4218,0x5581b6209a872cdc,AFTER,LIQUIDATORS,"Отбой! Осмотреть стволы, протереть линзы от налёта, пересчитать бойцов!","All clear! Inspect barrels, wipe lenses clean of grit, count every trooper!"
+4219,0x5f17682f36d57528,AFTER,LIQUIDATORS,От третьего отделения остались лишь оплавленная каска и пустой подсумок.,All left of third squad is a melted helmet and an empty ammo pouch.
+4220,0x948a86fc5667ad8d,AFTER,LIQUIDATORS,"Гильзы собрали, пробоину закрыли сталью, до следующей волны выдержит.","Policed brass, patched the breach with steel plate, holds till next surge."
+4221,0xdbda34f2a4a91a62,AFTER,LIQUIDATORS,"Прибор показал чистый воздух, но озоновый привкус ещё час не выветрится.","Meter reads clear air, yet that ozone bite won't fade for another hour."
+4222,0x8d035309fca79dcd,AFTER,LIQUIDATORS,Проверьте люки в полу! После выброса твари часто отсиживаются в стоках.,Check every floor hatch! Beasts love hiding down in drains after a surge.
+4223,0xb0bb5e1e2d7fb95d,AFTER,LIQUIDATORS,"Кто из гражданских выжил, стройтесь у поста — раненых пропускать первыми.","Surviving residents line up by the gate, wounded step forward first."
+4224,0xf0633bdddfd592d8,AFTER,LIQUIDATORS,Тяжёлая зачистка вышла... даже старый автомат едва не закипел в руках.,Rough sweep... even my old rifle nearly cooked off in my grip.
+4225,0x82fb95f2cfe35c77,AFTER,LIQUIDATORS,"Убрали завал у гермозатвора, проход на нижний ярус снова под контролем.","Cleared rubble off the blast gate, lane to the lower tier stands secured."
+4226,0xa76b30ac635d876c,FEAR,LIQUIDATORS,"Гаусс его не пробил?! Отходим к шлюзу, обычной сталью мы это не возьмём!","A gauss slug didn't pierce it?! Fall back to the lock, steel won't stop it!"
+4227,0x32ef8f75a4a816ad,FEAR,LIQUIDATORS,"Обоймы пустые у всего звена! Запрашиваю подмогу, нас зажали у шахты!","Whole squad's dry on mags! Calling backup, pinned tight against the shaft!"
+4228,0x2e7a323724273709,FEAR,LIQUIDATORS,Это свечение из Перехода жжёт глаза даже сквозь тёмный щиток! Назад!,That glow from the Span burns straight through tinted visors! Pull back!
+4229,0x997eed4e9d8f5442,FEAR,LIQUIDATORS,"Фильтр прогорел насквозь, дышу кислым дымом! Прикройте, выхожу из боя!","Filter burned clean through, breathing acid fumes! Cover me, pulling out!"
+4230,0xaaed145e6b903e0b,FEAR,LIQUIDATORS,Оно сожрало плазменный разряд и поползло быстрее! Валим с этого пролёта!,It soaked a plasma bolt and sped up! Evacuate this span right now!
+4231,0x12b9fae287e13ad6,FEAR,LIQUIDATORS,Гермодверь гнётся под ударами снаружи! Что там вообще ломится?!,Heavy blast plate bowing under hits from outside! What on earth is ramming it?!
+4232,0x52703fab0d111932,FEAR,LIQUIDATORS,"Связист молчит, лампы лопнули по крылу, нас отрезали от верхнего поста!","Radioman's dead, every lamp popped down the wing, we're cut off from HQ!"
+4233,0x4a3fddc5a5258cd3,FEAR,LIQUIDATORS,"Затвор заклинил наперекос, а оно уже в трёх шагах! Отступаем, живей!","Bolt jammed crooked and it's three paces off! Fall back, move!"
+4234,0xbaaa8d643a402f15,COMBAT,LIQUIDATORS,"Залп из дробовиков по проёму! Сбивай его с ног, пока не прыгнуло!",Shotgun volley into the frame! Knock it off its legs before it lunges!
+4235,0xa00f1eb8ff6503de,COMBAT,LIQUIDATORS,"Заряжаю гаусс! Всем с линии огня, сейчас пробью насквозь!","Charging gauss! Clear the firing lane, punching clean through!"
+4236,0x22856764e9b655be,COMBAT,LIQUIDATORS,"Автоматчики, держите правый сектор! Не дайте им обойти через венткамеру!","Riflemen, lock down the right lane! Keep them out of the vent bay!"
+4237,0x64fdfcf22e511c83,COMBAT,LIQUIDATORS,"Плазму на перегрев не выводи, бей короткими импульсами по центру!","Watch plasma heat, short crisp pulses straight into center mass!"
+4238,0xeeb9aa5b06b75f07,COMBAT,LIQUIDATORS,"Обойма вышла! Перехожу на Макаров, прикрой перезарядку!","Mag spent! Drawing my Makarov, cover while I reload!"
+4239,0x8ae2b19f77312176,COMBAT,LIQUIDATORS,"Жги кислотным баком, бей прямо по вентилю за его спиной!","Pop that acid tank behind it, shoot straight into the valve!"

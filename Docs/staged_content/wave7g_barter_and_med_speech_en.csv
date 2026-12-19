@@ -1,0 +1,601 @@
+situation,faction,text_en
+AMBIENT,CITIZENS,The notice board asks for spare lightbulbs in exchange for dried bread again.
+AMBIENT,CITIZENS,That dealer in section five now demands two meat tins for one rubber tourniquet!
+AMBIENT,CITIZENS,"Someone next door has been coughing nonstop since dawn, rattling the whole wall."
+AMBIENT,CITIZENS,Half the stairwell still has ears ringing nonstop since the surge two days back.
+AMBIENT,CITIZENS,That spliced bulb from the trader burned out in two hours... what a crook.
+AMBIENT,CITIZENS,Word is our fitter handed over his last rebreather cartridge to cover old debts.
+AMBIENT,CITIZENS,The corridor smells like scorched wiring and sour industrial spirit again.
+AMBIENT,CITIZENS,Old woman down the hall keeps checking the lift board for her missing ration slip.
+HUNGER,CITIZENS,Yesterday a trader charged me a full box of bullets for half a stale loaf!
+HUNGER,CITIZENS,"Debtor swore he would bring grain by dawn, then slipped down to the lower span..."
+HUNGER,CITIZENS,"Belly twists from watery soup, and decent rations take heavy barter now."
+HUNGER,CITIZENS,Seen anyone on the board trading canned food for half-dead batteries?
+HUNGER,CITIZENS,"Smoke from yesterday makes my gorge rise, still gotta force food down somehow."
+HUNGER,CITIZENS,Speculators bought up every meat tin on the span to jack prices before alert.
+HUNGER,CITIZENS,Empty gut and zero sleep have black spots dancing right across my vision.
+THIRST,CITIZENS,Traded two bulbs for a flask of boiled water and it reeks of kerosene!
+THIRST,CITIZENS,"Throat scratches raw from the mist, would kill for one sip of warm plain tea."
+THIRST,CITIZENS,Got clean water to rinse with? Industrial spirit dries my lips worse...
+THIRST,CITIZENS,"Neighbor borrowed half a canteen last night, swearing he would pay it back."
+THIRST,CITIZENS,"Coughing tears my chest dry and raw, not a single drop left in my flask!"
+THIRST,CITIZENS,"Trader sells cloudy sludge as spring water, though flakes float in the light."
+THIRST,CITIZENS,"Dying of thirst, and that sour acid taste still clings inside my mouth..."
+SLEEP,CITIZENS,"Third night awake on nerves, hearing voices behind the plaster again..."
+SLEEP,CITIZENS,"Impossible to sleep on bare boards: shut my eyes, my ears start ringing."
+SLEEP,CITIZENS,"Loaned a neighbor my sleeping pills, now I sit wide awake with red eyes."
+SLEEP,CITIZENS,"Bulb over the bunk buzzes all night, that glare has half fried my brain."
+SLEEP,CITIZENS,How do any of you sleep when every pipe moans inside your skull after a surge?
+SLEEP,CITIZENS,"Sand in my eyes, hands shaking, mixing up yesterday's shift with today's."
+SLEEP,CITIZENS,"Soon as I doze off a minute, violet smoke pours under the door in my dreams..."
+RELIEF,CITIZENS,"Acid burn stopped blistering under the salve, my arm should last till dawn!"
+RELIEF,CITIZENS,Managed to trade an old torch for a sealed rebreather pack with zero cheating.
+RELIEF,CITIZENS,Debtor paid back two ammo packs and tossed a bandage roll on top...
+RELIEF,CITIZENS,Coughed up black phlegm from the mist and finally drew a deep breath.
+RELIEF,CITIZENS,"Ringing in my head is fading down, hearing normal corridor steps again."
+RELIEF,CITIZENS,Thank god that spliced tourniquet held its seam and stopped the bleeding.
+RELIEF,CITIZENS,Dealer played fair for once: clean spirit and intact stoppers on every vial.
+WOUNDED,CITIZENS,Acid splashed straight onto my shin! Pour clean spirit and cut my trouser leg!
+WOUNDED,CITIZENS,"Cinch the tourniquet on the run, filthy thing slashed right above my elbow!"
+WOUNDED,CITIZENS,"Homemade bandage came loose mid-stride, bright blood soaking into my boot!"
+WOUNDED,CITIZENS,"Need sterile gauze and peroxide fast, burning filth got straight into the cut!"
+WOUNDED,CITIZENS,"Splinter wedged under my collarbone, hurts to breathe, help me reach triage!"
+WOUNDED,CITIZENS,Anyone carrying a full medkit? Lad is passing out on his feet from blood loss!
+WOUNDED,CITIZENS,"Alkali ate my palm raw to the meat, wrap a rag tight till we reach water!"
+WOUNDED,CITIZENS,"Ignore the torn sleeve, pull that tourniquet tighter and press down hard!"
+FEAR,CITIZENS,Am I losing it or is someone in the empty locker using our debtor's voice?
+FEAR,CITIZENS,Hear that thin whine inside your head? That is how surge psychosis starts...
+FEAR,CITIZENS,"Corridor splits double in front of me, cannot tell who is real anymore?!"
+FEAR,CITIZENS,Who pinned a notice on the board with my name and tomorrow's date of death?!
+FEAR,CITIZENS,"After that flash, wall shadows keep shifting even with the bulb burned out!"
+FEAR,CITIZENS,Scared to sleep in this corner: feels like live smoke still crawls inside...
+FEAR,CITIZENS,"That rigged valve on the mask hisses both ways, we are all going to choke!"
+FEAR,CITIZENS,Why am I holding somebody's IOU note that I never signed in my life?!
+COMBAT,CITIZENS,"Load those damp rounds anyway, half might misfire, pin it against the wall!"
+COMBAT,CITIZENS,"Club that swindler with the grip, he sold us empty cartridges before a fight!"
+COMBAT,CITIZENS,"Ears ring like a church bell, keep smashing its claws, do not let it close in!"
+COMBAT,CITIZENS,Hurl that spirit bottle at its snout and strike a match on the run!
+COMBAT,CITIZENS,"Quit wasting fresh shells, swing the prybar, every round costs triple now!"
+COMBAT,CITIZENS,"Brace the door with your shoulder, acid burned my left arm, cannot hold iron!"
+COMBAT,CITIZENS,"Rat! Paying back his debt with lead in our backs, block him at the stairwell!"
+COMBAT,CITIZENS,"Drag the wounded man behind the crate, clamp his leg moving and fire back!"
+HIDE,CITIZENS,Clamp a hand over your mouth so this rotten cough stays quiet in the closet!
+HIDE,CITIZENS,"Do not flick that rigged lighter in the dark, sparks bring both of them here."
+HIDE,CITIZENS,"Wrap your knee dead silent under the desk, one loud groan, we are done!"
+HIDE,CITIZENS,"Sit still even with ears buzzing from the surge, debt hunters are outside..."
+HIDE,CITIZENS,"Fold that ration foil into your pocket, quit crinkling paper by the threshold!"
+HIDE,CITIZENS,"Breathe through a damp rag, collapse dust turns every breath into a wheeze."
+HIDE,CITIZENS,"Stand stone still, pray these hallucinations keep quiet in the dark..."
+HIDE,CITIZENS,"Tuck that medkit under your coat! Spot the cross, will they jump us here?"
+FOG,CITIZENS,Where is a spare rebreather?! That crooked dealer sold me spent charcoal!
+FOG,CITIZENS,"Sprint to the lock! Coughing blood already, mist torches your lungs in seconds!"
+FOG,CITIZENS,Soak a rag in spirit and press tight if your mask gasket leaks along the edge!
+FOG,CITIZENS,"Leave that crate of goods behind, overload slows you and locks you outside!"
+FOG,CITIZENS,"Purple rings are spinning in my eyes from the gas, grab my hand to the door!"
+FOG,CITIZENS,"Rigged soldered mask split right across my nose bridge, spare valve quick!"
+FOG,CITIZENS,Who left empty bottles underfoot by the airlock?! Going to trip running!
+FOG,CITIZENS,Stay close in the smoke! Half our folks lost their wits after last surge...
+AFTER,CITIZENS,"Count who still has tourniquets and peroxide, wounded are coming down here!"
+AFTER,CITIZENS,"Whew... coughing black soot till my eyes water, yet the partition held clean."
+AFTER,CITIZENS,"Look at the board: half the names crossed out, nobody left to collect..."
+AFTER,CITIZENS,"Anyone else deafened by the pressure wave? Speak up, can barely make out words!"
+AFTER,CITIZENS,"Acid residue settled along the railings, keep bare hands off the iron!"
+AFTER,CITIZENS,Better check our hidden spirit stash before scavs pry up the floorboards.
+AFTER,CITIZENS,"That homemade bolt bent like a bow, lucky the main latch stayed shut!"
+AFTER,CITIZENS,"Catch your breath a minute and check your wrap, blood bled through again."
+SOCIAL,CITIZENS,"Say, got any dry rusks or spare lightbulbs to trade for a clean tourniquet?"
+SOCIAL,CITIZENS,"Do not buy spirit from that crook: cuts it with sludge, blinds you!"
+SOCIAL,CITIZENS,Drop a clean bandage at my mother's flat and I wipe your old debt clean.
+SOCIAL,CITIZENS,See the new note by the stairs? Trading an intact filter for a hot-water bag.
+SOCIAL,CITIZENS,"Check this seam: riveted the helmet myself off an old tank, holds solid!"
+SOCIAL,CITIZENS,"Your ears humming too after last night's surge, or did it just hit me hard?"
+SOCIAL,CITIZENS,"Spare two sips for this cough, chest torn up, I pay you back after watch."
+SOCIAL,CITIZENS,Where did our debtor from tier three vanish? Did he really crawl down dark halls?
+WORK,CITIZENS,Taping a copper tube onto my mask until fresh cartridges arrive.
+WORK,CITIZENS,Heating the needle over a match to stitch this torn boot edge with heavy thread.
+WORK,CITIZENS,"Pouring pure spirit into small vials, trading them for food tomorrow."
+WORK,CITIZENS,Scraping corrosion off dead bulbs — maybe one still catches off a battery.
+WORK,CITIZENS,Copying the debtor list into a notebook so nobody worms out later...
+WORK,CITIZENS,"Soaking rags in soda water ahead of time, only thing that saves acid burns."
+WORK,CITIZENS,"Straightening a bent chute with pliers, makeshift patching is worse than plague..."
+WORK,CITIZENS,Sorting damp shells across dry newsprint — half belong straight in the bin.
+AMBIENT,LIQUIDATORS,Quartermasters stashed the good rebreathers in back and issued us junk again.
+AMBIENT,LIQUIDATORS,"Barracks coughing has not stopped since last sweep, may as well gate the door!"
+AMBIENT,LIQUIDATORS,Someone tacked an IOU on the post board offering thirty rounds for medicine.
+AMBIENT,LIQUIDATORS,Sergeant ordered us to seize bootleg spirit before the squad blinds itself.
+AMBIENT,LIQUIDATORS,"Welds on my chest plate hold on sheer prayers, cursed makeshift scrap..."
+AMBIENT,LIQUIDATORS,"Spotter's hands have been shaking since dawn's surge, yet he swears he is fit."
+AMBIENT,LIQUIDATORS,Another peddler is walking tiers buying tourniquets off recruits for pennies.
+AMBIENT,LIQUIDATORS,"The post needs intact bulbs, otherwise you miss shadows right inside your lane."
+HUNGER,LIQUIDATORS,"Trading a box of service rounds for two meat tins, starved sick right now."
+HUNGER,LIQUIDATORS,"Supply clerk hoarded all the beef till next week, feeding us stale crusts..."
+HUNGER,LIQUIDATORS,Debtor in second platoon swore to bring rations two watches ago!
+HUNGER,LIQUIDATORS,"Gut cramps under the rig hard enough to hurt breathing, and mess is locked."
+HUNGER,LIQUIDATORS,Seen Market vendors demanding a whole oxygen cartridge for one cold meal pack?
+HUNGER,LIQUIDATORS,"Cannot stomach food after a gas watch, even knowing you need strength."
+HUNGER,LIQUIDATORS,"A starving sentry shoots crooked, and half his sight swims anyway."
+THIRST,LIQUIDATORS,Thick smoke leaves a bitterness in your throat that plain water barely cuts.
+THIRST,LIQUIDATORS,"Slug punched my canteen last fight, sitting dry until relief shows up."
+THIRST,LIQUIDATORS,"Cannot drink industrial spirit off the hose, kid, trying to go blind on post?!"
+THIRST,LIQUIDATORS,"Rear rats hauled water in a rusted jerrycan, one sip turns your stomach!"
+THIRST,LIQUIDATORS,Swapping a spare lamp bulb for a full canteen of clean boiled water.
+THIRST,LIQUIDATORS,Coughed so hard on corridor dust that sparks popped straight out my eyes.
+THIRST,LIQUIDATORS,"Lips split bleeding under the mask, gave my flask to my partner at dawn..."
+SLEEP,LIQUIDATORS,"Ever since that blast, lying down makes it sound like someone whispers close."
+SLEEP,LIQUIDATORS,"Two days awake on the cordon, seeing shapes move across bare concrete."
+SLEEP,LIQUIDATORS,Zero sleep again: ears shriek since the blast like a grinding lathe.
+SLEEP,LIQUIDATORS,Who swiped my sleep tabs out the footlocker?! I traded a shift for those!
+SLEEP,LIQUIDATORS,"Holding guard on pure reflex, brain keeps shutting off mid-stride..."
+SLEEP,LIQUIDATORS,Lack of sleep mixes my squad's callsigns up with voices from dark shafts.
+SLEEP,LIQUIDATORS,"If I do not shut my eyes in an hour, my muzzle will wander half a hall."
+RELIEF,LIQUIDATORS,"Spare tourniquet caught high above the tear, trooper reached triage alive!"
+RELIEF,LIQUIDATORS,Squeezed a crate of fresh rebreathers out of supply for our breach squad!
+RELIEF,LIQUIDATORS,"Washed the acid off before bone, skin blistered ugly yet the arm stays whole."
+RELIEF,LIQUIDATORS,"Ringing in my ears finally quit, at least I hear the sergeant's orders clear."
+RELIEF,LIQUIDATORS,Makeshift suit patch held off alkali steam without springing one pinhole!
+RELIEF,LIQUIDATORS,"Debtor paid back the ammo crate with interest, sets the post up for a week!"
+RELIEF,LIQUIDATORS,"Cleared the smoke out my chest in clean draft, head sharpened right back up."
+WOUNDED,LIQUIDATORS,"Acid ate straight through my glove and skin! Dump water over my hand, fast!"
+WOUNDED,LIQUIDATORS,"Wrap a tourniquet round my shin moving, caught a clean shot by the lift!"
+WOUNDED,LIQUIDATORS,"Field pack tore filthy! Toss clean gauze from your rig, bleeding out!"
+WOUNDED,LIQUIDATORS,"Close frag blew my ears out, hearing nothing! Point where to crawl?"
+WOUNDED,LIQUIDATORS,"Homemade bolt latch blew back in my face, whole cheek burned raw and bloody!"
+WOUNDED,LIQUIDATORS,"Jam a pad onto my ribs and drag me round the corner, leaving a trail here!"
+WOUNDED,LIQUIDATORS,Who took the last painkiller shot from the pack?! Leg feels torn apart!
+WOUNDED,LIQUIDATORS,"Cannot draw breath past these ribs, bind my chest tight till we reach our lines!"
+FEAR,LIQUIDATORS,Mask hisses by my temple and nobody in the squad holds a spare filter!
+FEAR,LIQUIDATORS,Ever since the surge I see my dead partner in every doorway... step back!
+FEAR,LIQUIDATORS,Who swapped live rounds out for dummy brass inside the arms locker?!
+FEAR,LIQUIDATORS,"Skull feels split open by this hum, like something scratches inside my helmet!"
+FEAR,LIQUIDATORS,"That rigged barrel turned cherry red, about to burst right in my hands!"
+FEAR,LIQUIDATORS,"Coughing blood nonstop since the lower shaft, did I inhale that filth?!"
+FEAR,LIQUIDATORS,"Where is the medic?! Sergeant's eyes went glassy, he is yelling at bare wall!"
+FEAR,LIQUIDATORS,Every bulb down the hall popped at once — we stand blind right before the nest!
+COMBAT,LIQUIDATORS,"Fire! Blast those rigged buckshot shells anyway, keep them off point-blank!"
+COMBAT,LIQUIDATORS,"Dump acid across their hides, slugs bounce straight off that armor into ceilings!"
+COMBAT,LIQUIDATORS,Head rings from gunfire! Will you cover the doorway while I swap mags?
+COMBAT,LIQUIDATORS,"Do not pinch ammo now, we will settle supply debts back at post somehow!"
+COMBAT,LIQUIDATORS,Pitch the spirit bottle under that beast's feet and touch it off with a shot!
+COMBAT,LIQUIDATORS,"Clamp your wound with the off hand and pull the trigger, no other cover here!"
+COMBAT,LIQUIDATORS,"Swing the stock, round jammed inside a crooked makeshift mag..."
+COMBAT,LIQUIDATORS,"Shoot out the lamp and slip into smoke, bastard aims cleaner than us up close!"
+HIDE,LIQUIDATORS,"Quiet, stop rustling gauze and choke down that cough, they walk overhead."
+HIDE,LIQUIDATORS,"Bite down and hold that wrap silent, one scream pulls the whole pack here!"
+HIDE,LIQUIDATORS,"Kill that cracked helmet lamp, it strobes clear down the whole dark hall!"
+HIDE,LIQUIDATORS,Freeze tight to the pipe even with your temples hammering from the surge.
+HIDE,LIQUIDATORS,"Do not rack that rigged carbine bolt, its spring shrieks like a wagon wheel!"
+HIDE,LIQUIDATORS,"Whoever wheezes inside their mask, pause behind the pillar, mute the valve!"
+HIDE,LIQUIDATORS,"Hug the corner and shake off those visions, ahead sits a patrol not ghosts!"
+HIDE,LIQUIDATORS,"Hide bloodstains under your coat hem and breathe shallow, steps are outside!"
+FOG,LIQUIDATORS,"Swap your rebreather pack now, mist round the bend already sears eyes and throat!"
+FOG,LIQUIDATORS,"Who hoarded a spare oxygen cartridge? Crack it open now, mist is close!"
+FOG,LIQUIDATORS,"Anyone with torn mask rubber, wrap the seam tight in spirit-soaked gauze!"
+FOG,LIQUIDATORS,"Do not drop the med crate on the stairs, our last tourniquets sit inside!"
+FOG,LIQUIDATORS,"Keep eyes off the purple hall during surge, those voices rot your mind..."
+FOG,LIQUIDATORS,Where is the duty man with keys?! Half our company stands unmasked in the lock!
+FOG,LIQUIDATORS,"Move, trooper! Choking on that cough — I am hauling you behind the seal!"
+FOG,LIQUIDATORS,"Acid stink cut straight through the filter, which means charcoal is spent!"
+AFTER,LIQUIDATORS,"Flush acid burns, inspect masks, and report ammo counts to the sergeant!"
+AFTER,LIQUIDATORS,Half the squad has ringing ears and nausea post-surge — hold formation anyway!
+AFTER,LIQUIDATORS,Any medics make it through? Three of ours sit shredded without tourniquets!
+AFTER,LIQUIDATORS,Sweep the posts and gather dropped bulbs plus any intact rebreather packs.
+AFTER,LIQUIDATORS,Surge scrambled the lad's words badly... do not leave him wandering solo!
+AFTER,LIQUIDATORS,Wash acid slime off your rig straps or your harness rots apart by morning.
+AFTER,LIQUIDATORS,Now we see why that peddler rushed off rotted bandages before alert...
+AFTER,LIQUIDATORS,Caught your breath? Pour a swig of clean water and rewrap slipped dressings!
+SOCIAL,LIQUIDATORS,"Your makeshift gun will jam on the first shot, want me to tune it?"
+SOCIAL,LIQUIDATORS,Got an extra tourniquet or peroxide bottle? I pay a full box of service ammo!
+SOCIAL,LIQUIDATORS,"Do not bring forged vouchers to our supply clerk, he skins cheats alive!"
+SOCIAL,LIQUIDATORS,Heard the board seeks someone able to rebuild valves on old gas masks?
+SOCIAL,LIQUIDATORS,Three nights after that sweep I keep waking to klaxons that are dead silent.
+SOCIAL,LIQUIDATORS,"Careful pouring spirit near open flame, last reliefman burned both sleeves off!"
+SOCIAL,LIQUIDATORS,"Speak louder and stand closer, left ear is stone deaf since that frag blast."
+SOCIAL,LIQUIDATORS,"Settle your ammo debt before watch, I pull strings for a storage pass."
+WORK,LIQUIDATORS,Filing down this makeshift bolt until it stops catching brass casings.
+WORK,LIQUIDATORS,"Replacing tourniquets in the squad kit, old rubber cracked along every fold."
+WORK,LIQUIDATORS,"Filling flasks with fresh neutralizer, acid sludge finishes you without it."
+WORK,LIQUIDATORS,"Hammering a dent out of the armor plate, hope the welded seam stays intact."
+WORK,LIQUIDATORS,"Counting spent filters on the desk, someone walked off with half to barter!"
+WORK,LIQUIDATORS,"Swabbing the bore with spirit and rags, cheap powder fouling sets like stone."
+WORK,LIQUIDATORS,"Wiring a spare contact onto the helmet lamp, blind down the shaft otherwise."
+WORK,LIQUIDATORS,Boiling old bandages clean in soda water — no fresh rolls coming for a week.
+AMBIENT,CULTISTS,"In our cell folks share wax and clean gauze without haggling, take your need."
+AMBIENT,CULTISTS,Peddlers in the hall would sell their own kin for one round... hollow greed.
+AMBIENT,CULTISTS,Hear that ringing inside your ears post-surge? Is the house still speaking?
+AMBIENT,CULTISTS,"Novice has coughed blood since dawn, yet refuses to pull off his torn mask."
+AMBIENT,CULTISTS,Acid burns across your hands linger far longer than cuts from rusty iron...
+AMBIENT,CULTISTS,Someone pinned a note by our sill: will repay my debt if I live past shift.
+AMBIENT,CULTISTS,"A candle burns softer than any broken bulb, gentler on worn-out eyes."
+AMBIENT,CULTISTS,"Folks chase spirit and ammo day and night, then end up lying empty-handed..."
+HUNGER,CULTISTS,"Market demands a full pack of lead for one bread crust now, poor souls."
+HUNGER,CULTISTS,"Debtor never brought the promised grain, probably dropped from hunger himself."
+HUNGER,CULTISTS,Starve three straight days and even pipe water starts sounding like speech.
+HUNGER,CULTISTS,"Share dry rusks with an ailing brother, would not your burden grow lighter?"
+HUNGER,CULTISTS,"Thin broth tastes bitter with smoke, no room for a merchant's greed right now."
+HUNGER,CULTISTS,"Our cell gave the last ration tin to the wounded, living on hot water alone."
+HUNGER,CULTISTS,"Why do dark shadows dance before my eyes after fasting this long, mentor?"
+THIRST,CULTISTS,"Never drink industrial spirit even in despair, light in your eyes goes dead..."
+THIRST,CULTISTS,"Gas leaves your throat raw for days, if only we had a spoon of honey or warm water..."
+THIRST,CULTISTS,Clean vault water soothes the burn better than Market swill bought for scrap.
+THIRST,CULTISTS,"Someone cracked our clay flask on the sill, leaving everyone dry now."
+THIRST,CULTISTS,"Coughing wrings the spirit bone dry, only one cloudy drop left in the jug."
+THIRST,CULTISTS,"Let me wet the sick man's lips with clean water, acid fever burns him up."
+THIRST,CULTISTS,Trader asked two tourniquets for one bottle of water — we walked out silent.
+SLEEP,CULTISTS,"Awake three shifts straight, shut my eyes and violet haze fills every dream."
+SLEEP,CULTISTS,"Do not fear that ringing in your skull before sleep, wait it out in stillness."
+SLEEP,CULTISTS,"Exhaustion makes the novice see double, speaking softly to an empty bench..."
+SLEEP,CULTISTS,A warm palm on the brow calms delirium better than pills off lower stalls.
+SLEEP,CULTISTS,"Bulb overhead buzzes and breaks our rhythm, time to kill it and rest."
+SLEEP,CULTISTS,How do you bear sleepless nights when footsteps never cease behind the wall?
+SLEEP,CULTISTS,"Dry grit burns under my eyelids, still cannot drop my head on door watch..."
+RELIEF,CULTISTS,Flushed the burn clean and wrapped fresh gauze — fever finally broke down.
+RELIEF,CULTISTS,A kind soul turned up and handed over an intact rebreather without greed.
+RELIEF,CULTISTS,Breathing eased steady and that black cough faded after resting by warm pipes.
+RELIEF,CULTISTS,"Homemade clamp held the bleeding mid-flight, our wounded brother will live."
+RELIEF,CULTISTS,Roaring in my head settled like dust on the sill — steady slab hum returns.
+RELIEF,CULTISTS,"Settled an old debt without malice or threats, even left two intact bulbs."
+RELIEF,CULTISTS,Clean gauze and a drop of oil soothed every patch the acid had touched.
+WOUNDED,CULTISTS,"Do not scream, brother... clamp the tourniquet moving till we reach warm light."
+WOUNDED,CULTISTS,"Acid burned through my sleeve straight to the elbow, pour water and rip cloth!"
+WOUNDED,CULTISTS,"Blood soaks past the wrap every step, hand me fresh gauze from the sack!"
+WOUNDED,CULTISTS,Pain and fever blacken my sight — keep hold of my hand down these stairs!
+WOUNDED,CULTISTS,"Shattered makeshift lamp sliced my palm open, bind it tight..."
+WOUNDED,CULTISTS,"Coughing rips my chest cut open, help me reach that warm corner by the wall!"
+WOUNDED,CULTISTS,"Shard grazed my neck — press clean cloth tight and breathe slow, zero fear."
+WOUNDED,CULTISTS,"Never leave a wounded man unbandaged in the dark, bring spirit at least!"
+FEAR,CULTISTS,That ringing never fades even in dead calm — like a stranger whispers inside...
+FEAR,CULTISTS,Why do I see our brother's face on yours when he vanished down lower spans?
+FEAR,CULTISTS,Shadows along the ceiling stay put after the surge even with candles lit!
+FEAR,CULTISTS,Torn filter wheezes in my chest — air turned sweet and cuts straight down!
+FEAR,CULTISTS,Why did that peddler bring bloodstained bandages claiming they were washed?!
+FEAR,CULTISTS,Hands shake from sleeplessness so bad I cannot bring match to wick...
+FEAR,CULTISTS,Hear that ragged wheeze beyond the sill? Someone late to the lock is dying.
+FEAR,CULTISTS,"Acid trail on the floor hisses on its own, though nobody stands in here!"
+COMBAT,CULTISTS,"Strike hard from the flank, keep it from tearing our medic apart on the sill!"
+COMBAT,CULTISTS,Flash that bare bulb straight in its eyes and burn it back with spirit!
+COMBAT,CULTISTS,"Ears drone from shouting, hold the doorway anyway, keep them off the sick!"
+COMBAT,CULTISTS,"Fire that damp round anyway, just drive carrion off our gauze crate!"
+COMBAT,CULTISTS,Shield the wounded man with your shoulder while I pull this rigged blade!
+COMBAT,CULTISTS,"Splash lamp fuel into its jaws, flame settles a beast faster than shouting!"
+COMBAT,CULTISTS,"Press that cut in your side, brother, and swing iron — nowhere left to retreat!"
+COMBAT,CULTISTS,"Stop that thief from ripping a rebreather off a living man, drop him!"
+HIDE,CULTISTS,"Muffle that dry cough into your coat, strangers stand right near our door."
+HIDE,CULTISTS,"Kill the bulb and tuck bandages under wool, white cloth draws eyes in dark."
+HIDE,CULTISTS,"Do not strike a match to bandage now, bear the pain quiet behind the pillar..."
+HIDE,CULTISTS,Sit stone still even as phantom voices pound inside your temples post-surge.
+HIDE,CULTISTS,Cradle that spirit bottle inside your coat so glass stays off brass buckles.
+HIDE,CULTISTS,Sink deeper in the niche until debt hunters clear down the stairwell.
+HIDE,CULTISTS,"Freeze in the corner and steady your breath, your mask wheezes like bellows."
+HIDE,CULTISTS,Wait silent till that cough settles — noise draws beasts and scavengers alike.
+FOG,CULTISTS,"Grab clean rags and spirit, cover faces for everyone caught without masks!"
+FOG,CULTISTS,Do not shut the burned old man outside — drag him in before the bolt drops!
+FOG,CULTISTS,"Purple mist burns skin straight through wool, move deeper inside the chapel!"
+FOG,CULTISTS,Swallowed mist running? Rinse your mouth with clean water and stay quiet!
+FOG,CULTISTS,Homemade cartridge soaked through with sweat and choked — swap it right now!
+FOG,CULTISTS,"Look away from the mist if voices call... shut your eyes, walk steady."
+FOG,CULTISTS,"Haul that tourniquet box behind the bulkhead, we will need all of it!"
+FOG,CULTISTS,"Breath catches in your chest... grip my shoulder, I will guide you to lock."
+AFTER,CULTISTS,Lay the burn victims beside warm pipes and hand out clean water and gauze.
+AFTER,CULTISTS,"Help residents wash acid off their skin, nobody ought to suffer alone."
+AFTER,CULTISTS,"Ears will ring long after the surge, yet we endured another shift intact."
+AFTER,CULTISTS,Check whether anyone sitting right against the lock edge lost their mind.
+AFTER,CULTISTS,"List who needs tourniquets and bulbs, we will share from our own reserve."
+AFTER,CULTISTS,Cough eases by dusk once we air out the corner and sip warm broth.
+AFTER,CULTISTS,"Wipe makeshift masks with clean spirit, caustic dust settled on the rubber."
+AFTER,CULTISTS,"Whoever came out whole — carry water to the door, wounded wait in the hall."
+SOCIAL,CULTISTS,"Take clean gauze and a couple tourniquets freely, zero debts or slips owed."
+SOCIAL,CULTISTS,Do not bargain with that lift peddler — he sells damp rounds at triple price.
+SOCIAL,CULTISTS,"If surge nightmares rob your sleep, come sit in candle silence with us."
+SOCIAL,CULTISTS,Have a spare bulb by chance? Darkness fell right over our bandaging table.
+SOCIAL,CULTISTS,Hear the posting by the shaft? Help tend the sick for one fresh rebreather.
+SOCIAL,CULTISTS,"Keep dirty hands off that burn, wait right here while I fetch clean salve."
+SOCIAL,CULTISTS,Why hoard debt slips? Tomorrow's surge washes them away anyway...
+SOCIAL,CULTISTS,"Keep your voice down, two surge survivors just fell asleep without screaming."
+WORK,CULTISTS,Washing old gauze in warm solution and drying it by the pipe for newcomers.
+WORK,CULTISTS,Pouring clean spirit into thick vials so they hold up in the dark.
+WORK,CULTISTS,Packing a homemade mask cartridge tight with felt and crushed charcoal.
+WORK,CULTISTS,"Swapping dressing on a burned shoulder, skin stays dry, healing fine!"
+WORK,CULTISTS,"Coaxing a broken bulb filament together, might still serve night bandaging."
+WORK,CULTISTS,"Updating the aid board: folks sorely need clean water, wraps, sleep tabs."
+WORK,CULTISTS,"Calming a brother after delirium, warm water and steady talk cure best."
+WORK,CULTISTS,"Sealing a crack on the mask hose with raw pitch, should hold for now."
+AMBIENT,SCIENTISTS,"Pure lab spirit vanished overnight, someone siphoned it off to barter!"
+AMBIENT,SCIENTISTS,Notice board offers two lead cartridges just for one intact mercury thermometer.
+AMBIENT,SCIENTISTS,Half the lab assistants report ear ringing and insomnia since the surge...
+AMBIENT,SCIENTISTS,"That homemade meter drifts half a scale, yet cost us a full ration tin."
+AMBIENT,SCIENTISTS,Who left the burn ointment uncapped on the bench? Active oil evaporated away!
+AMBIENT,SCIENTISTS,Our archivist is having memory blackouts again after handling lower samples.
+AMBIENT,SCIENTISTS,New batch rebreathers reek of damp oilcloth — sloppy glue job on the seals.
+AMBIENT,SCIENTISTS,Whole wing has that dry rasping cough like someone packed glass wool inside.
+HUNGER,SCIENTISTS,"Cannot run titrations on an empty gut, fingers shake right over the flask!"
+HUNGER,SCIENTISTS,Peddler demanded a rare reagent for one biscuit pack! Lost all shame?
+HUNGER,SCIENTISTS,Debtor promised condensed milk from upper spans and brought empty excuses.
+HUNGER,SCIENTISTS,"Stomach growls louder than the exhaust fan, half a day left before rations."
+HUNGER,SCIENTISTS,"Bootleg starch glucose turned out bitter, at least it keeps legs moving."
+HUNGER,SCIENTISTS,Seen anyone on the board swapping clean test tubes for a hot meal?
+HUNGER,SCIENTISTS,"Hunger nausea mixes with formalin fumes, about to pass out right here..."
+THIRST,SCIENTISTS,"Do not mix bottles: left holds distilled water, right holds harsh spirit!"
+THIRST,SCIENTISTS,"Throat burns raw after yesterday's gas, need water mixed with baking soda..."
+THIRST,SCIENTISTS,Crooked trader sold us peroxide labeled as clean water in a jerrycan!
+THIRST,SCIENTISTS,Gotta drink even cloudy boiled tap or dehydration will start delirium.
+THIRST,SCIENTISTS,"Borrowed half a cup of water from triage, now I owe them two spare bulbs."
+THIRST,SCIENTISTS,"Everybody in the bay has dry mouths, voices cracking mid-sentence."
+THIRST,SCIENTISTS,How long can we keep brewing dregs? Bring clean water for a proper pot!
+SLEEP,SCIENTISTS,Forty hours awake: watching formulas crawl straight off the screen...
+SLEEP,SCIENTISTS,"Since the surge, silence hums steady like a motor bolted to my ear."
+SLEEP,SCIENTISTS,Sleep schedule broke completely: shut eyes and blue mist creeps under doors.
+SLEEP,SCIENTISTS,Anyone carry leftover sedatives or bromide? I will trade a spare scope lens!
+SLEEP,SCIENTISTS,"Sleep loss makes me confuse acids with bases, time to drop work and lie down."
+SLEEP,SCIENTISTS,Skull buzzes like someone packed vibrating fine sand right behind my eyes...
+SLEEP,SCIENTISTS,"Debtor never brought caffeine from the Market, running on sheer spite now."
+RELIEF,SCIENTISTS,"Soda compress stopped the burn along my neck, skin stayed unbroken!"
+RELIEF,SCIENTISTS,Finally traded with techs for two sealed tourniquets and clean wound spirit.
+RELIEF,SCIENTISTS,That rigged meter built from a dead bulb actually calibrated clean to zero!
+RELIEF,SCIENTISTS,"Cough eased off after a steam rinse, can finally breathe inside the bay."
+RELIEF,SCIENTISTS,Temple ringing faded after three hours rest — zero lingering surge damage.
+RELIEF,SCIENTISTS,"Held the bandage pack to the lamp: seal held tight, nobody cheated us!"
+RELIEF,SCIENTISTS,Offloaded spare reagents for a full ammo belt and one intact medical kit.
+WOUNDED,SCIENTISTS,"Ampoule cracked mid-stride and soaked my knee in acid! Neutralizer, quick!"
+WOUNDED,SCIENTISTS,"Lock a tourniquet above my elbow now, blood is dripping onto clean samples!"
+WOUNDED,SCIENTISTS,"Vial shard stuck deep in my palm, clamp gauze over it, do not yank!"
+WOUNDED,SCIENTISTS,Alkali vapor scorched my eyes! Lead me by the hand to the nearest water tap!
+WOUNDED,SCIENTISTS,Who sold us this rotted gauze?! It falls to mush right across the wound!
+WOUNDED,SCIENTISTS,Hold an alcohol pad tight to my shoulder — bleeding out fast on the move!
+WOUNDED,SCIENTISTS,Spilled reagent burns straight to bone! Hand me painkillers right now!
+WOUNDED,SCIENTISTS,"Choking inside a cracked mask, chest rattling... do not leave me here!"
+FEAR,SCIENTISTS,"After that flash, I swear my own meters are whispering back and forth..."
+FEAR,SCIENTISTS,Why do violet grids hang in my sight when air meters read dead clear?!
+FEAR,SCIENTISTS,Rigged rebreather started leaking sharp smoke — did they pack it empty?!
+FEAR,SCIENTISTS,"Lab tech's hands turned blue from choking, cannot remember his own name!"
+FEAR,SCIENTISTS,I paid that debt yesterday... why is the voucher back on my desk?!
+FEAR,SCIENTISTS,Ear ringing spikes whenever I near the lock — am I hallucinating already?
+FEAR,SCIENTISTS,Industrial spirit in the flask turned bright green! Keep it off cuts and mouths!
+FEAR,SCIENTISTS,Cough will not stop for two days — what if spores already rooted inside?
+COMBAT,SCIENTISTS,Splash that acid mix across its eyes before it leaps onto the bench!
+COMBAT,SCIENTISTS,"Half the rounds we bought off that crook are damp — fire point-blank, hit clean!"
+COMBAT,SCIENTISTS,"Head rings from the blast, still holding the left lane with my sidearm!"
+COMBAT,SCIENTISTS,"Throw the rigged spirit incendiary under its claws, burn it right here!"
+COMBAT,SCIENTISTS,"Bound the cut one-handed running, fire back and slip behind the steel cabinet!"
+COMBAT,SCIENTISTS,"Grab that whole medkit off the desk, settle up later — hit that thing now!"
+COMBAT,SCIENTISTS,"Smoke blinds my eyes with tears, aim slightly below that red glint in the corner!"
+COMBAT,SCIENTISTS,Do not let that scavenger haul off our tourniquet and spirit crate — shoot low!
+HIDE,SCIENTISTS,"Clap a hand over your mouth, that chemical cough carries past three bulkheads!"
+HIDE,SCIENTISTS,Kill the indicator lamp! Did that crook solder it sloppy to strobe in dark?
+HIDE,SCIENTISTS,"Swallow that burn pain silent under the bench, one squeak brings it here!"
+HIDE,SCIENTISTS,"Quit clinking spirit vials inside your bag, one chime and we are finished."
+HIDE,SCIENTISTS,Breathe through an alcohol pad or settling dust forces a loud cough out.
+HIDE,SCIENTISTS,"Sit still even if phantom steps creep behind, just ringing from the surge..."
+HIDE,SCIENTISTS,"Wrap your finger blind in the dark, strike one match and they sweep us!"
+HIDE,SCIENTISTS,Press against the locker while those crooks split stolen crates outside our door!
+FOG,SCIENTISTS,Slap a rebreather on fast! That rigged peddler cartridge just bled straight through!
+FOG,SCIENTISTS,"Grab the medkit and neutralizer, surge is pushing raw acid down the deck!"
+FOG,SCIENTISTS,Do not leave gauze and tourniquets behind — folks will kill for them after surge!
+FOG,SCIENTISTS,Whose head is spinning with phantom shadows? Grab my coat hem and sprint to lock!
+FOG,SCIENTISTS,Spirit in your pack could catch off surge sparks — seal every canteen tight!
+FOG,SCIENTISTS,"Choking... wet haze clogged the filter dead, tear this rotten valve off!"
+FOG,SCIENTISTS,Homemade mask strap snapped running! Does anyone carry a roll of tape?!
+FOG,SCIENTISTS,"First vapor already doubles my sight, run faster, the bulkhead is sealing!"
+AFTER,SCIENTISTS,Check spirit and soda stock: how many vials survived the surge?
+AFTER,SCIENTISTS,"Washed the forearm burn in time, though skin will peel in strips anyway."
+AFTER,SCIENTISTS,"Head ringing kills your balance, lean on the wall a minute till it clears."
+AFTER,SCIENTISTS,Pin a med shortage list on the board: zero tourniquets or iodine left now.
+AFTER,SCIENTISTS,"Tech rambles about stranger faces in the glass after mist, lay him down..."
+AFTER,SCIENTISTS,"That rigged wrap barely clings to your arm, get proper gauze from triage."
+AFTER,SCIENTISTS,"Sooty cough lingers, though instruments confirm air inside the bay cleared."
+AFTER,SCIENTISTS,"Our debtor cannot run far now, let us go collect those stolen batteries!"
+SOCIAL,SCIENTISTS,"Selling clean medical spirit for wounds, spare me those moldy bread crusts!"
+SOCIAL,SCIENTISTS,Got an intact high-watt bulb on you? I will trade a full pack of tourniquets.
+SOCIAL,SCIENTISTS,Do not trust that lift peddler: he washes used gauze and rewraps it!
+SOCIAL,SCIENTISTS,"Ears still feel full of buzzing needles since the surge, or did yours clear?"
+SOCIAL,SCIENTISTS,Patch up my meter for a pair of batteries? My hands shake bad from that burn.
+SOCIAL,SCIENTISTS,Hear the posting by the canteen? Full ration crate for one intact rebreather.
+SOCIAL,SCIENTISTS,"Get two hours sleep in our corner, red-eyed exhaustion kills faster than mist."
+SOCIAL,SCIENTISTS,When are you repaying those reagents? We have nothing left to flush burns!
+WORK,SCIENTISTS,"Calibrating this meter after repair, crook swapped parts inside again!"
+WORK,SCIENTISTS,"Mixing fresh acid-burn wash, the old jar turned cloudy with sediment."
+WORK,SCIENTISTS,Rolling clean gauze and cotton into sterile packs ahead of the next surge.
+WORK,SCIENTISTS,"Logging wing debts in the ledger: who took spirit, wraps, and bulbs out."
+WORK,SCIENTISTS,Soldering a hairline bulb lead while my ears still drone from last watch.
+WORK,SCIENTISTS,Checking old filters against the lamp — half show dust and hairline cracks.
+WORK,SCIENTISTS,Applying fresh salve gauze onto my palm before raw skin crusts over hard.
+WORK,SCIENTISTS,Pinning a barter slip on the board: need peroxide in trade for live rounds.
+AMBIENT,WILD,Board by the passage posts a shell bounty: whoever catches the rat keeps kit!
+AMBIENT,WILD,Peddler on the lower stairs dumped damp ammo and bolted before dawn!
+AMBIENT,WILD,"Guy coughed blood all night since the shaft, filter probably rotted out..."
+AMBIENT,WILD,Anyone got two working bulbs? Pitch dark inside our hole after that scrap.
+AMBIENT,WILD,"Rigged sawed-off holds on baling wire, still hits solid point-blank!"
+AMBIENT,WILD,"Since the mist two days back, two of ours still mutter in their sleep..."
+AMBIENT,WILD,Tourniquets doubled at the flea market — one rubber band costs a full ration!
+AMBIENT,WILD,"Somebody swiped the spirit bottle from my stash again, catch him and break fingers!"
+HUNGER,WILD,Exchanger demands ten rounds for one rotten sprat tin! Lost his mind?
+HUNGER,WILD,"Debtor swore to bring canned beef two days ago, then dove into lower pipes."
+HUNGER,WILD,Gut twists so hard from hunger I could roast trap rats over industrial spirit.
+HUNGER,WILD,Whose pack rattles with rusks? Trade you a lockpick with zero extra talk!
+HUNGER,WILD,"Empty gut and zero sleep fogged my skull up, cannot even hold a steady sight."
+HUNGER,WILD,"Speculators bought every scrap of grain on the floor, sitting fat behind locks..."
+HUNGER,WILD,"Smoke makes grease smell sickening, still legs give out without real food."
+THIRST,WILD,"Do not drink that cloudy spirit with grit, fool — your eyes burn out by dawn!"
+THIRST,WILD,"Chem smoke tears my throat raw, pass a swig from your flask, quit hoarding!"
+THIRST,WILD,"I owe you a matchbox for water, pay it straight back after the next run."
+THIRST,WILD,Bought a canteen off that peddler and foul sour sludge sat inside instead!
+THIRST,WILD,"Dry throat after running, barely talk... where is a tap with clean water?"
+THIRST,WILD,"Coughed down the dark stairwell, barely jammed my hat over my mouth."
+THIRST,WILD,"Trading an intact bulb for a full bottle of boiled water, dying of thirst here."
+SLEEP,WILD,Awake two straight days — either debt collectors knock or my ears shriek nonstop...
+SLEEP,WILD,Close my eyes on a crate and swear someone is picking our lock!
+SLEEP,WILD,"Sleep loss rots my brain, pipe shadows look alive and reach straight for me."
+SLEEP,WILD,Got a sleep pill or stiff drink? Ear ringing kills every chance of rest.
+SLEEP,WILD,"Borrowed two hours sleep off my partner, he sits watching the entry armed now."
+SLEEP,WILD,"Eyes red as a rabbit's, I will miss clean unless I lie down one hour."
+SLEEP,WILD,Surge dreams hit so ugly I would rather sit awake clutching steel in the dark...
+RELIEF,WILD,Swapped a busted drill for two intact rebreathers — sucker never noticed!
+RELIEF,WILD,"Rigged shotgun held firing, crooked weld along the barrel and all..."
+RELIEF,WILD,"Wrapped the acid burn in damp soda in time, saved my hide and back on the run!"
+RELIEF,WILD,"Filthy tourniquet saved my leg moving, still gotta scrub that cut with spirit."
+RELIEF,WILD,Finally cleared the smoke out my chest and that ringing in my left ear quit!
+RELIEF,WILD,Cornered the debtor by the lift: coughed up rounds plus an intact medkit!
+RELIEF,WILD,Quick-soldered bulb glows bright enough to light up the whole stash hole!
+WOUNDED,WILD,"Acid splashed straight down my arm! Dump water from your canteen, burns deep!"
+WOUNDED,WILD,"Tie my shin moving with an old shirt anyway, leaving a red trail on concrete!"
+WOUNDED,WILD,Where is a tourniquet?! Buckshot tore under my rib — clamp rag and drag me!
+WOUNDED,WILD,"Rigged breech spat powder in my face! Wipe my eyes with a rag, blind!"
+WOUNDED,WILD,"Hand over your last bandage, double your cut! You would not leave me here?"
+WOUNDED,WILD,"Point-blank blast popped my ears, head swimming — cover my back moving!"
+WOUNDED,WILD,"Tore my knee on rusty rebar in the dark, cinch a belt tight above the wound!"
+WOUNDED,WILD,"Gulp watered spirit and grit your teeth, digging that splinter out right now!"
+FEAR,WILD,Feels like the whole floor sways under my boots: gas sickness or collapse?!
+FEAR,WILD,Hear that shrill whistle inside your skull? Two of ours jumped after wave...
+FEAR,WILD,Rebreather smells like burnt rubber! Did that crooked peddler pack ash inside?!
+FEAR,WILD,Who smeared our debt notice across the board written in fresh blood?!
+FEAR,WILD,"Voices behind the pipe call my name... stay back, nobody lives down there!"
+FEAR,WILD,"Bulb died and an acid vial cracked inside my pack, hissing in dark!"
+FEAR,WILD,"Spitting blood coughing now, eyes blurred — how do we even reach upper halls?!"
+FEAR,WILD,Round misfired twice in a row! That dirty trader set us up to die!
+COMBAT,WILD,"Toss that spirit into the corner and shoot the glass, roast them alive!"
+COMBAT,WILD,"Shoot that debtor in the legs, he is bolting to the lift with our wrap crate!"
+COMBAT,WILD,"Blast left my ears dead hollow, still holding the hall — hug the frame and strike!"
+COMBAT,WILD,"Rigged breech jammed reloading, cover me while I pry this casing out!"
+COMBAT,WILD,Worry about bandages later — put that bastard down in the doorway right now!
+COMBAT,WILD,"Splash acid across their snouts, melts flesh instant up close!"
+COMBAT,WILD,"Smash the lamp opposite, we know every pipe blind while it blinds them cold!"
+COMBAT,WILD,Snatch that medkit off the body moving and strike the flank — break out now!
+HIDE,WILD,"Swallow that cough, idiot! Armed squad stands three paces off with lights!"
+HIDE,WILD,"Tie your cut silent in pitch dark, drip blood on tile and they track us!"
+HIDE,WILD,"Put that cracked bulb away, loose glass chimes clear down a dead hall!"
+HIDE,WILD,Crouch in the corner and breathe slow even if your ears roar from the blast...
+HIDE,WILD,"Keep that rigged lighter pocketed, raw fuel reeks a mile down the wind!"
+HIDE,WILD,"Hug that spirit flask under your coat, let crooks hunt each other without us."
+HIDE,WILD,Pray sleep madness keeps my mouth shut right now... sit still as stone!
+HIDE,WILD,Press cloth over your mouth against caustic dust and wait till steps fade.
+FOG,WILD,Rip that dead filter off and borrow a mask — this mist sears throats bloody!
+FOG,WILD,Who left tourniquets and peroxide by the locker?! Grab the pack and run!
+FOG,WILD,Mist makes my eyes stream and shadows drift... haul my collar to the lock!
+FOG,WILD,Acid film eats boots mid-run! Leap those puddles and keep sprinting!
+FOG,WILD,Peddler locked himself inside the seal alone! Bust that latch with a prybar!
+FOG,WILD,"Choking mid-sprint, coughing turns me inside out — crank that gate open!"
+FOG,WILD,Dump that crate of stolen bulbs or drop dead one pace short of the sill!
+FOG,WILD,Rigged mask valve popped loose! Clamp your palm over the hose and dive in!
+AFTER,WILD,Check through the mist — any intact rebreathers left on bodies by the door?
+AFTER,WILD,"Skin on my face stings after the surge, flush with spirit and water now!"
+AFTER,WILD,"Half our crew got ringing ears and nausea, time to hit empty rooms anyway."
+AFTER,WILD,Pin a fresh note on the board: tourniquets and live ammo traded for beef.
+AFTER,WILD,Our crooked trader dropped dead right by the lock holding a full med sack!
+AFTER,WILD,Wrap that hand burn in wet rags and help drag this crate to our stash.
+AFTER,WILD,Coughing black soot now — must have swallowed plenty of mist out there...
+AFTER,WILD,"Lad snapped after the surge, yelling at a pipe: shut him up fast!"
+SOCIAL,WILD,"Listen, bring two tourniquets and a box of ammo tomorrow to clear your debt!"
+SOCIAL,WILD,Wanna buy clean high-proof spirit off me? Not like that market swindler's junk.
+SOCIAL,WILD,Got a rebreather pack? I will trade two whole lamps and fresh batteries.
+SOCIAL,WILD,"Your makeshift patch breaks in a scrap, let me rivet it properly!"
+SOCIAL,WILD,"Still hearing voices in the dark since yesterday's surge, or did yours quit?"
+SOCIAL,WILD,Tell the pack boss dealers doubled prices on bandages and peroxide.
+SOCIAL,WILD,Sleeping on pins three shifts straight — got pills to stop these hands shaking?
+SOCIAL,WILD,Look at that slip by the stairs: someone wants a medic for a bag of ammo.
+WORK,WILD,"Packing a homemade shell with clipped wire, hope it stays off bursting the bore."
+WORK,WILD,"Taping cracked hoses along the mask tight, zero spares around anyway."
+WORK,WILD,"Counting cut spirit and pills on the desk, all goes up for barter tomorrow."
+WORK,WILD,Scraping rust off a lifted knife and gluing clean gauze round the handle.
+WORK,WILD,Trimming rotted rubber off a tourniquet — what stays still wraps an arm.
+WORK,WILD,Scratching an IOU in charcoal on the board: ammo debt paid after next shift.
+WORK,WILD,Heating a bent bulb socket over the torch: maybe the lead catches back?
+WORK,WILD,Stretching thick burn salve with clean lard so it lasts across the whole den.
+AMBIENT,ANY,"Not one clean sheet stays on the notice board, folks tore them for trades..."
+AMBIENT,ANY,Another row round the corner over an unpaid tourniquet and damp ammo packs.
+AMBIENT,ANY,"Half the floor walks around red-eyed, nobody slept after last night's alert."
+AMBIENT,ANY,"Oddly enough, that makeshift pipe patch holds steam tighter than factory work."
+AMBIENT,ANY,Coughing echoes down the hall as if the shaft never pulled all that gas out.
+AMBIENT,ANY,Speculators jacked prices on clean spirit and lightbulbs right before shift!
+AMBIENT,ANY,High whine stays trapped in ears across the floor since that surge...
+AMBIENT,ANY,Triage complains gauze only covers the worst acid burns right now.
+HUNGER,ANY,Peddler asks two intact rebreathers just for one standard meat tin!
+HUNGER,ANY,Empty stomach cramps hard while our debtor keeps spinning tales about tomorrow.
+HUNGER,ANY,"After a gas alert you cannot force food down, even as your knees buckle."
+HUNGER,ANY,Where did rusks from the shelf go? Somebody hauled them to market again!
+HUNGER,ANY,Hunger plus sleeplessness left walls swaying straight across my vision...
+HUNGER,ANY,Board carries a swap: trading painkiller tabs for one proper hot bowl of soup.
+HUNGER,ANY,"Unless I scrape up grain by dawn, gotta sell my spare helmet for a ration."
+THIRST,ANY,"Smoke scraped my throat raw, need one sip of warm water badly..."
+THIRST,ANY,Know anyone trading a clean canteen free of diesel taste around here?
+THIRST,ANY,Crook poured watered spirit in a bottle and swore it came clean and pure!
+THIRST,ANY,"Cough breaks my breath every step, and there is nothing left to drink here..."
+THIRST,ANY,Gave away my last headache pill for half a mug of cloudy boiled water.
+THIRST,ANY,"Lips white from dryness and grit, yet the working pump sits three spans off."
+THIRST,ANY,Where do we get soda wash when not one drop of drinking water remains?
+SLEEP,ANY,Third shift without sleep — hearing footsteps behind me in empty air.
+SLEEP,ANY,Lie down in a corner and post-surge ear ringing jerks you straight upright!
+SLEEP,ANY,Got any sleeping pills? Ready to trade a clean bulb for tonight.
+SLEEP,ANY,Exhaustion blurs sight: doorframes bend like wet cardboard...
+SLEEP,ANY,"Relief owed me three hours sleep since Monday, then vanished in the shaft."
+SLEEP,ANY,Every surge nightmare repeats one hall where every gas mask sits punctured...
+SLEEP,ANY,"Have not shut my eyes since alert, hands shake too hard to work a lock..."
+RELIEF,ANY,"Fresh tourniquet caught high above the elbow, lad kept his blood on the floor!"
+RELIEF,ANY,"Finally swapped that rigged pack for a sealed rebreather, breathing clean!"
+RELIEF,ANY,"Wash killed the acid burn quick, barely any blisters raised on the skin."
+RELIEF,ANY,"That cursed whining in my ears quit, whole corridor sounds clear again."
+RELIEF,ANY,Debtor brought clean gauze and two boxes of dry rounds right before watch.
+RELIEF,ANY,Makeshift latch held all night though everyone swore it would snap!
+RELIEF,ANY,Cough finally cleared after solid sleep — got enough strength for a long hike.
+WOUNDED,ANY,Cinch a tourniquet round my leg moving! Blood pours out the torn trouser!
+WOUNDED,ANY,Acid chewed my sleeve down to meat — dump clean water or spirit right now!
+WOUNDED,ANY,"Gauze slipped off my shoulder running, help press it down till triage!"
+WOUNDED,ANY,"Where is an intact medkit?! Blast scrambled his wits, help me out!"
+WOUNDED,ANY,"Palm burn sears like fire, cannot flex a finger... need salve now!"
+WOUNDED,ANY,"Damp round burst the breech! Shrapnel in my cheek, clamp gauze fast!"
+WOUNDED,ANY,"Cannot breathe past chest pain, coughing blood now — drag me round the corner!"
+WOUNDED,ANY,"Hand over painkillers from your bag, I pay back double — leg went dead numb!"
+FEAR,ANY,Mask lets a sweet smell slip past — did the filter die right mid-stride?!
+FEAR,ANY,"Stranger's voice knocks inside my head post-surge... wait, do you hear it too?"
+FEAR,ANY,"After that flash, dead folks from two weeks back keep walking down the hall!"
+FEAR,ANY,Who pinned a casualty roll with our names before the siren even blew?!
+FEAR,ANY,"Homemade torch leaks raw fuel fumes, about to blow right beside my face!"
+FEAR,ANY,Barely see out my left eye after that acid splash — am I going blind?!
+FEAR,ANY,Whole gauze reserve soaked inside a chemical puddle — what wraps cuts now?!
+FEAR,ANY,"Knees weak from sleeplessness, cannot tell which door leads out?!"
+COMBAT,ANY,"Fire even half-empty mags, stop that crook hauling off our med crate!"
+COMBAT,ANY,Splash spirit across its snout and spark it off with a shot before it pounces!
+COMBAT,ANY,"Head rings from the shot, keep covering the doorway — wounded crawls to seal!"
+COMBAT,ANY,"Burn sears my shoulder, grip that prybar two-handed and drive it off triage!"
+COMBAT,ANY,"Rigged barrel shoots crooked, fire point-blank at its legs down the hall!"
+COMBAT,ANY,"Pin the cut against wall and swing your stock, zero rounds left anywhere!"
+COMBAT,ANY,"Splash acid off that vial onto its armor, slugs just bounce uselessly!"
+COMBAT,ANY,"Keep that debtor from locking the bulkhead behind him, smash the latch!"
+HIDE,ANY,"Bury that cough in your sleeve, one wheeze gives us away in a heartbeat!"
+HIDE,ANY,"Kill that flickering bulb, it buzzes and beams straight through the crack!"
+HIDE,ANY,Cinch the tourniquet silent behind crates: one groan drags them right here!
+HIDE,ANY,Sit stone still even with ears chiming wild since the explosion...
+HIDE,ANY,Tuck spirit bottles inside rags so glass stays quiet on every breath!
+HIDE,ANY,"Breathe shallow through wet gauze, harsh dust forces coughs right near it!"
+HIDE,ANY,"Ignore the chatter inside your head, live troops walk outside — wait hidden!"
+HIDE,ANY,"Tuck white gauze beneath your jacket and duck behind the wall, steps close in."
+FOG,ANY,"Put on even a makeshift filter, mist round the bend eats eyes and throats!"
+FOG,ANY,"Grab the medkit and water jugs, skin peels off without flushing after surge!"
+FOG,ANY,"Drop that heavy trade sack on the deck, ditch debt goods and sprint to seal!"
+FOG,ANY,Dizzy from the fumes? Grip my belt and keep running right behind!
+FOG,ANY,"Dirty peddler sold a rotted filter, strap snapped right across my nose!"
+FOG,ANY,"Smoke turns everything violet and blurry, lead me by hand toward the door!"
+FOG,ANY,"Choking every step from coughing... hold the lock open, two paces left!"
+FOG,ANY,"Hold spirit vials tight in pockets running, spill them near sparks and burn!"
+AFTER,ANY,"Grab clean gauze and tourniquets off the table, burn victims coming up!"
+AFTER,ANY,Wash acid dust off your skin right now before deep sores break out!
+AFTER,ANY,Every second person hears whistling ears post-surge — speak sharp and close!
+AFTER,ANY,"Anyone holding steady wits, watch over folks raving against the wall."
+AFTER,ANY,Check debt lists on the board — acid washed half those notes clean away.
+AFTER,ANY,"Makeshift filter survived the surge, though charcoal crumbled into black dust."
+AFTER,ANY,Clear your lungs good in fresh draft and take a sip of clean water.
+AFTER,ANY,Peddler by the stairs saved his medkits: ready to gouge prices again?
+SOCIAL,ANY,What are you asking today for an intact rebreather and clean bandage roll?
+SOCIAL,ANY,Do not run debts with the lower post crew — they swing fists over pennies.
+SOCIAL,ANY,Help solder a bulb back? My hands refuse to obey after that burn...
+SOCIAL,ANY,"Ear hum stays brutal after a sleepless watch, got any headache pills on you?"
+SOCIAL,ANY,See that posting on the board? Full ration and tourniquet for clean spirit.
+SOCIAL,ANY,"Your makeshift patch holds till dawn, after that hunt up a real fitter."
+SOCIAL,ANY,Heard the market crook sold empty brass instead of live shells yesterday?
+SOCIAL,ANY,"Scrub that cut with spirit bold, otherwise filth turns it septic by dawn."
+WORK,ANY,Wrapping an old tourniquet in tape and stitching the buckle till spares come.
+WORK,ANY,"Scrubbing glass spirit vials clean with hot water, grit, and baking soda."
+WORK,ANY,Drying damp shells across a warm pipe so they quit misfiring mid-fight.
+WORK,ANY,"Sorting gauze, salve, and pain tabs across clean pockets of the pack."
+WORK,ANY,"Twisting an old bulb contact with pliers, might flicker alive by dusk."
+WORK,ANY,Pinning debt tallies and barter rates on the board to stop endless arguments.
+WORK,ANY,Stitching makeshift gauze and cotton masks for folks lacking real filters.
+WORK,ANY,"Copying clinic requests: folks desperately need water, sleep tabs, iodine."

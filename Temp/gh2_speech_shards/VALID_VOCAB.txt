@@ -1,0 +1,247 @@
+# GIGAHRUSH 2 — VALID VOCABULARY FOR CAUSAL SPEECH & DIALOGUE TAGGING
+# ZERO INVENTED IDS ALLOWED! Every non-empty value MUST appear verbatim below.
+
+## 1. FLAGS BITMASK (pipe-separated names OR integer 0..15; output pipe-separated names or empty)
+# Output format in CSV `flags` column: empty OR pipe-separated subset of:
+Loud         = 1  (bit 0: shouts, combat yells, loud alarms, panic screams — FORBIDDEN in HIDE!)
+Whisper      = 2  (bit 1: hushed warnings, secrets, stealth/HIDE, nest/lair, cult whispers — 44 dB)
+ExpectReply  = 4  (bit 2: questions '?', callouts, checks, banter prompts expecting neighbor reply)
+OncePerFloor = 8  (bit 3: rare unique floor lore, specific named anecdotes, unique rumors)
+
+## 2. PRIORITY (`prio`, integer 0..3)
+0 = general background/ambient/need/routine line with no specific condition/event trigger
+1 = room/environment/darkness/tool/wear/weather/routine state trigger
+2 = partner/faction/armor/weapon/reputation/deed/banter-reply trigger
+3 = acute lethal hazard (gas/acid/fire/methane/samosbor active) OR acute witnessed event (kill/strike/rob/combat/flee)
+
+## 3. INTENSITY (`intensity`, integer 1..3)
+1 = calm / hushed / tired / routine / dry
+2 = tense / firm / urgent / irritated / questioning / strained
+3 = extreme / screaming / panicked / agony / roaring command / deadly threat
+
+## 4. VALID EMOTIONS (17 TTS V2 acted keys — MUST pick exactly one!)
+neutral, shout, panic, fear, pain, sleepy, question, aftermath, hunger, thirst, relief, work, pa, hypnotic, whisper, threat, command
+
+## 5. VALID VERBS (`on_verb` and `after_verb` — from data/verbs.csv, 26 total; empty if none)
+# NOTE: 'warn', 'alarm', 'calm', 'threaten', 'insult', 'steal' DO NOT EXIST in verbs.csv!
+# Use REAL verbs: safety (warn/caution), combat (alarm/fight/threat), shelter (samosbor/hide/hermetic),
+# flee (panic/run), social (banter/question/calm/reassure), trade (barter/deal/debt), heal (med/aid),
+# kill/strike/rob (violence/crime/witness), work/patrol/craft/store, eat/drink/sleep/toilet,
+# samosbor/samosbor_end, nest/hunt/haul/profit/fulfil/wander.
+  sleep          | спать | speech_group=none | канон S13.5
+  eat            | есть | speech_group=none | канон S13.5
+  drink          | пить | speech_group=none | реф npc_utility: жажда чуть острее голода
+  toilet         | сортир | speech_group=none | канон S13.5; цена S19 — облегчение ВНЕ уместной комнаты (уместность зануляет)
+  work           | работать | speech_group=work | канон S13.5
+  heal           | лечиться | speech_group=care | реф: боль не терпит; цена S19 — лечение ДРУГОГО на глазах
+  trade          | торговать | speech_group=none | реф NPC_UTILITY_INTENT_PATIENCE
+  store          | хранить | speech_group=none | плановое дело — как работа
+  social         | общаться | speech_group=smalltalk | реф NPC_UTILITY_INTENT_PATIENCE
+  shelter        | укрыться | speech_group=none | канон S13.5 — не терпит вовсе
+  patrol         | обходить | speech_group=work | канон S13.5
+  wander         | шататься | speech_group=none | канон S13.5 — никогда не срочно и никогда не ноль
+  nest           | логово | speech_group=none | мобье: тяга домой уступает угрозам
+  hunt           | охотиться | speech_group=none | голод хищника
+  haul           | нести добычу | speech_group=none | донести важнее прогулки но уступает угрозе
+  profit         | нажива | speech_group=none | ценность — глагол (S12.3); шкала как у торговли
+  strike         | ударить | speech_group=none | деяние S19; rel = kill/5 (пять ударов = цена убийства); patience не читается — д
+  kill           | убить | speech_group=none | деяние S19; rel = прежний kKillRelationDelta — матрица гнётся как раньше но ТОЛЬ
+  rob            | обобрать | speech_group=none | деяние S19; rel = kill/2; продюсер — сделка без согласия (S14.2 при посадке)
+  craft          | мастерить | speech_group=none | интеракция-навес (2026-11-07): предоставляют станки/терминал; станция — сам наве
+  fulfil         | исполнить желание | speech_group=none | деяние: желание заказчика исполнено; цена опыта — строка quests.csv (как у убийс
+  safety         | безопасность | speech_group=fear | модуляция Б28: глагол со строки CSV, весовая формула — код (план §2); пеленг не 
+  combat         | бой | speech_group=alarm | модуляция Б28; факты памяти о враге (бывш. MemFoe) — 900 с
+  flee           | бежать | speech_group=fear | модуляция Б28: градиент поля опасности; речь — fear (бывш. IntentFlee/IntentSafe
+  samosbor       | самосбор | speech_group=none | факт начала самосбора в летописи этажа (Б27): сирена-навес читает плавающее окно
+  samosbor_end   | самосбор отгулял | speech_group=none | факт конца самосбора в ленте этажа (Б27): гасит сирену-навес; окно памяти — сама
+
+## 6. VALID CONDITIONS (`when` — from data/conditions.csv, 154 total; empty if none)
+  own_item                     | bag:self:@item:1                           | предмет этого навеса (ключ своего замка) в сумке у открывающего
+  agile                        | attr:self:agi:2                            | ловкость не ниже 2
+  has_wanted                   | bag:self:@item:@n                          | у исполнителя в сумке столько штук цели желания сколько оно просит
+  has_dice                     | bag:self:dice_bone:1                       | игральная кость в сумке у говорящего
+  partner_has_dice             | bag:partner:dice_bone:1                    | игральная кость в сумке у собеседника
+  partner_broke                | !bag:partner:ruble:1                       | у собеседника нет ни рубля
+  agile_4                      | attr:self:agi:4                            | ловкость не ниже 4
+  agile_6                      | attr:self:agi:6                            | ловкость не ниже 6
+  strong_2                     | attr:self:str:2                            | сила не ниже 2
+  strong_4                     | attr:self:str:4                            | сила не ниже 4
+  strong_6                     | attr:self:str:6                            | сила не ниже 6
+  smart_2                      | attr:self:int:2                            | интеллект не ниже 2
+  smart_4                      | attr:self:int:4                            | интеллект не ниже 4
+  smart_6                      | attr:self:int:6                            | интеллект не ниже 6
+  str_agi_2                    | attr:self:str:2|attr:self:agi:2            | сила и ловкость не ниже 2
+  str_agi_4                    | attr:self:str:4|attr:self:agi:4            | сила и ловкость не ниже 4
+  agi_int_2                    | attr:self:agi:2|attr:self:int:2            | ловкость и интеллект не ниже 2
+  agi_int_4                    | attr:self:agi:4|attr:self:int:4            | ловкость и интеллект не ниже 4
+  str_int_3                    | attr:self:str:3|attr:self:int:3            | сила и интеллект не ниже 3
+  in_water                     | medium:self:water:2                        | по пояс в воде: из трёх выборок тела (ноги середина глаза) в воде не меньше
+  no_gasmask                   | !worn:self:ip4_gasmask:1                   | на теле нет надетого противогаза ИП-4: газовые и споровые эффекты бьют в по
+  wearing_gasmask              | worn:self:ip4_gasmask:1                    | на теле надет противогаз ИП-4
+  wearing_liquidator_armor     | worn:self:armor_liquidator:1               | на теле надета броня ликвидатора
+  no_chem_gear                 | !worn:self:ip4_gasmask:1|!worn:self:armor_liquidator:1 | у тела нет ни противогаза ИП-4 ни брони ликвидатора
+  in_toxic_gas                 | medium:self:toxic_gas:1                    | хотя бы одна из трёх выборок тела в удушливом газе
+  in_toxic_gas_unmasked        | medium:self:toxic_gas:1|!worn:self:ip4_gasmask:1 | тело в удушливом газе без противогаза ИП-4
+  in_smoke                     | medium:self:smoke:1                        | хотя бы одна из трёх выборок тела в дыму
+  in_smoke_unmasked            | medium:self:smoke:1|!worn:self:ip4_gasmask:1 | тело в дыму без противогаза ИП-4
+  in_hermetic                  | room:self:hermetic:1                       | тело находится в гермозоне
+  samosbor_active              | samosbor:self:active:1                     | на этаже идёт активная фаза самосбора
+  enduring_2                   | attr:self:end:2                            | выносливость не ниже 2
+  enduring_4                   | attr:self:end:4                            | выносливость не ниже 4
+  vital_2                      | attr:self:vit:2                            | живучесть не ниже 2
+  vital_4                      | attr:self:vit:4                            | живучесть не ниже 4
+  willful_2                    | attr:self:wil:2                            | воля не ниже 2
+  willful_4                    | attr:self:wil:4                            | воля не ниже 4
+  samosbor_warning             | samosbor:self:warning:1                    | на этаже воет сирена предупреждения самосбора
+  holding_flashlight           | worn:self:flashlight:1                     | в слоте инструмента держится фонарик
+  holding_wrench               | worn:self:wrench:1                         | в руках гаечный ключ слесаря
+  holding_crowbar              | worn:self:crowbar:1                        | в руках тяжёлый лом
+  in_workshop                  | offers:self:craft:1                        | тело находится в комнате с верстаком или мастерской
+  in_medbay                    | offers:self:heal:1                         | тело находится в комнате медпоста или санитарного пункта
+  in_acid                      | medium:self:acid:1                         | хотя бы одна из трёх выборок тела в кислоте
+  in_acid_unprotected          | medium:self:acid:1|!worn:self:armor_liquidator:1 | тело в кислоте без бронекомбинезона ликвидатора
+  in_fire                      | medium:self:fire:1                         | хотя бы одна из трёх выборок тела в открытом огне
+  in_methane                   | medium:self:methane:1                      | хотя бы одна из трёх выборок тела в облаке метана
+  in_work_room                 | offers:self:work:1                         | тело находится в рабочей комнате (терминал или пост)
+  in_kitchen                   | offers:self:eat:1                          | тело находится на кухне или у плиты
+  in_storage                   | offers:self:store:1                        | тело находится в кладовой или хранилище
+  samosbor_aftermath           | samosbor:self:aftermath:1                  | на этаже идёт фаза отбоя после самосбора
+  holding_pipe_wrench          | worn:self:pipe_wrench:1                    | в руках тяжёлый трубный ключ слесаря
+  holding_bunker_lantern       | worn:self:bunker_hand_lantern:1            | в слоте инструмента аккумуляторный фонарь ФОС
+  holding_bolt_cutter          | worn:self:heavy_bolt_cutter:1              | в руках аварийный болторез
+  holding_soldering_iron       | worn:self:soldering_iron:1                 | в руках паяльник ЭПСН-40
+  wearing_cultist_robe         | worn:self:armor_cultist:1                  | на теле надета ряса культиста
+  wearing_heavy_armor          | worn:self:armor_heavy:1                    | на теле надета тяжёлая штурмовая броня
+  has_archive_permit           | bag:self:archive_access_permit:1           | в сумке есть допуск в архив
+  has_valve_tag                | bag:self:valve_tag:1                       | в сумке есть бирка вентиля теплотрассы
+  has_diver_tag                | bag:self:diver_route_tag:1                 | в сумке есть бирка водолазного маршрута
+  has_manometer                | bag:self:manometer:1                       | в сумке есть манометр давления
+  has_circuit_board            | bag:self:circuit_board:1                   | в сумке есть микросхема с реле
+  has_pump_impeller            | bag:self:pump_impeller:1                   | в сумке есть крыльчатка насоса
+  partner_citizen              | faction:partner:citizens:1                 | собеседник из жильцов
+  partner_liquidator           | faction:partner:liquidators:1              | собеседник из ликвидаторов
+  partner_cultist              | faction:partner:cultists:1                 | собеседник из культистов
+  partner_scientist            | faction:partner:scientists:1               | собеседник из научных
+  cha_2                        | attr:self:cha:2                            | харизма не ниже 2
+  int_wil_3                    | attr:self:int:3|attr:self:wil:3            | интеллект и воля не ниже 3
+  end_vit_3                    | attr:self:end:3|attr:self:vit:3            | выносливость и живучесть не ниже 3
+  has_ai2_medkit               | bag:self:ai2_medkit:1                      | в сумке есть аптечка АИ-2
+  has_ammonia                  | bag:self:ammonia_ampoules:1                | в сумке есть ампулы нашатыря
+  has_epoxy_kit                | bag:self:epoxy_resin_kit:1                 | в сумке есть комплект эпоксидки ЭДП
+  has_radio                    | worn:self:radio:1                          | в руках полевая рация
+  has_fog_detector             | worn:self:fog_detector:1                   | в руках детектор тумана
+  has_samosbor_schedule        | bag:self:samosbor_alarm_schedule:1         | в сумке есть график тревог ГО
+  has_rail_pass                | bag:self:rail_depot_pass:1                 | в сумке есть пропуск в путевое депо
+  has_rail_switch              | bag:self:rail_switch_handle:1              | в сумке есть рукоять стрелочного перевода
+  has_spore_print              | bag:self:spore_print:1                     | в сумке есть споровый слепок
+  has_substrate                | bag:self:substrate_sack:1                  | в сумке есть мешок субстрата
+  has_starter_coil             | bag:self:magnetic_starter_coil:1           | в сумке есть пускатель ПМЕ-211
+  has_veretar_sand             | bag:self:sealed_veretar_sand:1             | в сумке есть герметичный белый песок Веретара
+  in_hermetic_samosbor         | room:self:hermetic:1|samosbor:self:active:1 | тело в гермозоне во время активного самосбора
+  in_nest_room                 | room:self:nest:1                           | тело находится в комнате с логовом тварей
+  partner_wild                 | faction:partner:wild:1                     | собеседник из диких
+  partner_friendly             | relation:partner::20                       | собеседник относится дружелюбно (отношение не ниже 20)
+  partner_trusted              | relation:partner::50                       | собеседник доверяет говорящему (отношение не ниже 50)
+  partner_hostile              | !relation:partner::-10                     | собеседник враждебен (отношение ниже -10)
+  deed_healer                  | deed:self:heal:1                           | летопись помнит помощь лечением другому телу
+  deed_killer                  | deed:self:kill:1                           | летопись помнит убийство другого тела
+  deed_robber                  | deed:self:rob:1                            | летопись помнит грабёж или кражу
+  deed_brawler                 | deed:self:strike:1                         | летопись помнит драку или нападение
+  deed_clean_hands             | !deed:self:kill:1|!deed:self:rob:1         | чистая летопись без убийств и грабежа
+  veteran_lv5                  | level:self::5                              | уровень говорящего не ниже 5
+  veteran_lv10                 | level:self::10                             | уровень говорящего не ниже 10
+  perk_samosbor_vet            | perk:self:samosbor_vet_1:1                 | у тела взят перк Ветеран Самосбора 1
+  perk_acid_diver              | perk:self:acid_diver_1:1                   | у тела взят перк Дренажный водолаз 1
+  perk_archive_sysop           | perk:self:archive_sysop_1:1                | у тела взят перк Оператор ЭВМ 1
+  perk_boiler_stoker           | perk:self:boiler_stoker_1:1                | у тела взят перк Кочегар теплоузла 1
+  perk_field_paramedic         | perk:self:field_paramedic_1:1              | у тела взят перк Врач-фельдшер 1
+  has_note_khrushi             | bag:self:note_khrushi_stair_stash:1        | в сумке есть записка жильца Хрущей
+  has_note_boiler              | bag:self:note_boiler_valve_sabotage:1      | в сумке есть рапорт смены Котельной
+  has_note_archive             | bag:self:note_archive_missing_shift:1      | в сумке есть опись потерь Архива
+  has_note_collector           | bag:self:note_collector_acid_bypass:1      | в сумке есть заметка обходчика Коллектора
+  has_note_hydro               | bag:self:note_hydro_quarantine_order:1     | в сумке есть приказ карантина Гидропоники
+  has_note_infirmary           | bag:self:note_infirmary_box2:1             | в сумке есть журнал приёма Санчасти
+  has_note_substation          | bag:self:note_substation_arc_log:1         | в сумке есть журнал дуги Подстанции
+  has_note_depot               | bag:self:note_depot_dead_drop:1            | в сумке есть накладная Депо
+  has_note_padic               | bag:self:note_padic_cult_chalk:1           | в сумке есть меловая памятка Падика
+  has_note_blame               | bag:self:note_blame_relay_cipher:1         | в сумке есть шифровка реле Перехода
+  high_reputation_ally         | relation:partner::70                       | собеседник своих принимает по высшему разряду (отношение не ниже 70) — редк
+  holding_axe                  | worn:self:axe:1                            | в руках пожарный топор
+  holding_liquidator_axe       | worn:self:liquidator_axe:1                 | в руках тяжёлый топор аварийной группы
+  wearing_seam_heart_clamp     | worn:self:seam_heart_clamp:1               | на теле Сердечный Зажим Шва — Дар Шва
+  wearing_veretar_lens         | worn:self:veretar_lens:1                   | на теле Глазница Веретара — Дар Шва
+  wearing_copper_anchor_belt   | worn:self:copper_anchor_belt:1             | на теле Медный Якорь Ликвидатора — Дар Шва
+  has_contraband_manifest      | bag:self:nii_contraband_manifest:1         | в сумке есть ведомость утечки НИИ для контрабандной доставки
+  samosbor_recent              | chroniclefloor:world:samosbor:1            | факт самосбора в плавающем окне летописи ЭТОГО этажа (Б27 В2): сирена-навес
+  siren_howling                | chroniclefloor:world:samosbor:1|!chroniclefloor:world:samosbor_end:1 | сирена-навес (Б27 В2): «самосбор начался» свеж и «отгулял» ещё нет
+  cha_4                        | attr:self:cha:4                            | харизма не ниже 4: закрытые контрабандные сделки и выкуп долгов
+  cha_6                        | attr:self:cha:6                            | харизма не ниже 6: перехват фракционных ордеров и мирный отвод патруля
+  fast_2                       | attr:self:spd:2                            | скорость не ниже 2: рывок в закрывающийся шлюз и уход из засады
+  fast_4                       | attr:self:spd:4                            | скорость не ниже 4: обгон волны на переходе и приоритетный сбор на отбое
+  fast_6                       | attr:self:spd:6                            | скорость не ниже 6: рекордный проход сквозь аварийные шлюзы
+  willful_6                    | attr:self:wil:6                            | воля не ниже 6: полная выдержка у старых швов и при ношении Даров Шва
+  enduring_6                   | attr:self:end:6                            | выносливость не ниже 6: марш сквозь газ кислоту и глубокий минус без срыва
+  vital_6                      | attr:self:vit:6                            | живучесть не ниже 6: устойчивость организма в очагах биозаражения вивария
+  has_frozen_slime_core        | bag:self:frozen_slime_core:1               | в сумке есть замороженное ядро слизи из Криосвода
+  has_psi_stabilizer           | bag:self:psi_stabilizer:1                  | в сумке есть ПСИ-стабилизатор НИИ для вывода из срыва
+  has_anti_spore_inhaler_2     | bag:self:anti_spore_inhaler:2              | в сумке не меньше двух противоспоровых ингаляторов
+  has_relay_diagram            | bag:self:relay_diagram:1                   | в сумке есть схема реле перепада давления с Вентбашни или из Перехода
+  has_decon_fluid_2            | bag:self:decon_fluid:2                     | в сумке не меньше двух канистр обеззараживающей жидкости
+  has_alkali_powder_3          | bag:self:alkali_powder:3                   | в сумке не меньше трёх пакетов щёлочной присыпки из Прачечной
+  has_liquidator_ration_3      | bag:self:liquidator_ration:3               | в сумке не меньше трёх чёрных сухпаев ликвидатора из Столовой
+  has_technical_spirit_2       | bag:self:technical_spirit:2                | в сумке не меньше двух бутылей технического спирта
+  has_gasmask_filter           | bag:self:gasmask_filter:1                  | в сумке есть сухой сменный фильтр противогаза ИП-4
+  has_gas_sample_ampoule       | bag:self:gas_sample_ampoule:1              | в сумке есть запаянная ампула газовой пробы из Перехода или Вивария
+  has_blueprint_t3             | bag:self:blueprint_t3_folder:1             | в сумке есть закрытая папка глубинных чертежей из Криосвода или Реактора
+  armed_firearm_pistol         | worn:self:makarov:1                        | в слоте хвата держится пистолет ПМ или револьвер
+  armed_firearm_shotgun        | worn:self:shotgun:1                        | в слоте хвата держится обрез или дробовик
+  armed_firearm_rifle          | worn:self:ak47:1                           | в слоте хвата держится нарезной автомат
+  armed_firearm_karkaroff      | worn:self:karkarov_pistol:1                | в слоте хвата держится пистолет Каркарова
+  armed_firearm_chizh          | worn:self:chizh3_shotgun:1                 | в слоте хвата держится помповый дробовик ЧИЖ-3
+  armed_firearm_eralash        | worn:self:eralashnikov_auto:1              | в слоте хвата держится автомат Ералашникова
+  no_spare_filter              | !bag:self:gasmask_filter:1                 | в сумке нет запасного сухого фильтра для ИП-4
+  has_water_bottle             | bag:self:water:1                           | в сумке есть бутылка чистой воды
+  no_water_bottle              | !bag:self:water:1|!bag:self:filtered_water:1 | в сумке нет ни обычной ни фильтрованной воды
+  has_flashlight               | bag:self:flashlight:1                      | в сумке есть фонарик
+  has_duct_tape_2              | bag:self:duct_tape:2                       | в сумке не меньше двух мотков изоленты
+  has_cleaning_kit             | bag:self:cleaning_kit:1                    | в сумке есть чистящий комплект
+  has_blueprint_t1             | bag:self:blueprint_t1_folder:1             | в сумке есть папка чертежей базового ремонта
+  has_ammo_coupon_9mm          | bag:self:ammo_coupon_9mm:1                 | в сумке есть патронный корешок на девять миллиметров
+  has_homemade_ammo_manual     | bag:self:homemade_ammo_instruction:1       | в сумке есть инструкция кустарных патронов
+  holding_plasma               | worn:self:plasma:1                         | в слоте хвата держится магнитоплазменный излучатель
+  holding_gauss                | worn:self:gauss:1                          | в слоте хвата держится рельсотрон Гаусса
+
+## 7. VALID ACTOR ARCHETYPES (`actor_archetype` — from Docs/voiceover/voice_cast.csv, 28 total)
+  cit_m_tired            | CITIZENS     | m 48 | low_baritone    | heavy_sigh_drawl     | dsp=dry
+  cit_f_sharp            | CITIZENS     | f 39 | sharp_mezzo     | clipped_impatient    | dsp=dry
+  cit_m_old              | CITIZENS     | m 67 | aged_bass       | slow_suspicious      | dsp=dry
+  cit_f_elder            | CITIZENS     | f 71 | thin_alto       | lamenting_singsong   | dsp=dry
+  cit_m_young            | CITIZENS     | m 22 | light_tenor     | fast_hesitant        | dsp=dry
+  cit_f_warm             | CITIZENS     | f 31 | chest_mezzo     | gentle_anxious       | dsp=dry
+  cit_m_trader           | CITIZENS     | m 53 | warm_baritone   | sly_unhurried        | dsp=dry
+  liq_m_cmd              | LIQUIDATORS  | m 44 | deep_baritone   | military_staccato    | dsp=gasmask
+  liq_m_grit             | LIQUIDATORS  | m 32 | rough_tenor     | urgent_panting       | dsp=gasmask
+  liq_f_sgt              | LIQUIDATORS  | f 38 | low_contralto   | blunt_command        | dsp=gasmask
+  liq_m_rookie           | LIQUIDATORS  | m 23 | high_tenor      | rushed_adrenaline    | dsp=gasmask
+  liq_f_medic            | LIQUIDATORS  | f 42 | steady_mezzo    | brisk_practical      | dsp=dry
+  sci_m_nervous          | SCIENTISTS   | m 36 | nasal_tenor     | frantic_patter       | dsp=dry
+  sci_f_dry              | SCIENTISTS   | f 45 | cool_mezzo      | clinical_even        | dsp=dry
+  sci_m_prof             | SCIENTISTS   | m 66 | velvet_bass     | deliberate_academic  | dsp=dry
+  sci_f_intern           | SCIENTISTS   | f 25 | bright_soprano  | rapid_startled       | dsp=dry
+  sci_m_cynic            | SCIENTISTS   | m 50 | mid_baritone    | deadpan_drawl        | dsp=dry
+  cul_m_hush             | CULTISTS     | m 42 | soft_baritone   | hypnotic_slow        | dsp=dry
+  cul_f_hush             | CULTISTS     | f 33 | airy_soprano    | floating_detached    | dsp=dry
+  cul_m_elder            | CULTISTS     | m 73 | frail_baritone  | halting_pauses       | dsp=dry
+  cul_f_seer             | CULTISTS     | f 55 | deep_alto       | lullaby_cadence      | dsp=dry
+  cul_m_zealot           | CULTISTS     | m 28 | fragile_tenor   | breathless_rapt      | dsp=dry
+  wld_m_raspy            | WILD         | m 35 | harsh_baritone  | ragged_bark          | dsp=dry
+  wld_f_feral            | WILD         | f 28 | fierce_alto     | jagged_snarl         | dsp=dry
+  wld_m_twitch           | WILD         | m 21 | reedy_tenor     | paranoid_jitter      | dsp=dry
+  wld_f_croon            | WILD         | f 47 | gritty_contralto | predatory_mocking    | dsp=dry
+  pa_soviet_announcer    | ANY          | m 52 | resonant_bass   | formal_steady        | dsp=pa_horn
+  pa_metro_dispatcher    | ANY          | f 46 | nasal_alto      | intercom_clipped     | dsp=pa_horn
+
+## 8. REPLY TAGS (`reply_tag` — closed semantic banter chain tag, empty or one of 16 tags)
+  hazard_gas, hazard_fire, hazard_dark, samosbor_alert, hermetic_check,
+  guard_challenge, threat_standoff, crime_witness, medic_help, trade_offer,
+  food_water_ask, shift_check, rumor_floor, cult_whisper, radio_signal, general_banter

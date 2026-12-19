@@ -1,0 +1,1061 @@
+row_idx,text_hash,situation,faction,text_ru,text_en
+1060,0xf2a93784903a1c6d,FEAR,ANY,Слышишь? За решёткой кто-то дышит прямо в трубу и будто ждёт ответа...,"Hear that? Someone behind the grate is breathing straight into the pipe, waiting..."
+1061,0xf4364a45249d89e,FEAR,ANY,"Свежий труп у лифта, ещё тёплый! Стрелок где-то рядом за углом!","Fresh body by the lift, still warm! Shooter's hiding close round the corner!"
+1062,0x36f898c404d3786d,FEAR,ANY,"Свежие гильзы на полу рассыпаны, ещё порохом несёт! Кто тут стрелял?!","Fresh brass casings scattered on the floor, still reeks of powder! Who shot?!"
+1063,0xa95a5236eeb026a8,FEAR,ANY,Кровь капает сквозь решётку прямо сверху! Отойди из-под настила!,Blood's dripping straight down through the grate above! Step off the catwalk!
+1064,0xbc1b9136bbc8b17b,FEAR,ANY,"В Блокнете висит пост от моего имени, а я к терминалу три дня не подходил...","Bloknet shows a post under my name, and I haven't touched a terminal in three days..."
+1065,0xc83b21977d3be9f6,FEAR,ANY,ПСИ-фон теперь и через терминал пробивает? Даже отдохнуть спокойно негде!,Psy-static punches straight through terminals now? Nowhere left to catch a breath!
+1066,0xe2e303520fd6e543,FEAR,ANY,"Труба криоконтура треснула! Белый пар стелется по полу, ноги вязнут!","Cryo loop pipe split open! White vapor's hugging the floor, legs are seizing!"
+1067,0x5736b5141df5a3ca,FEAR,ANY,Чья это тень на стене без человека?! Бежим к свету!,Whose shadow is that on the wall with nobody standing there?! Run for light!
+1068,0x615bc64fe35e0f8e,FEAR,ANY,"Я не трус, но в эту дыру без нормального фонаря и автомата не полезу!","Ain't no coward, but I'm not crawling down that hole without a rifle and real lamp!"
+1069,0xa85b5136bd574e55,FEAR,ANY,Что-то тяжёлое упало на том конце пролёта... пригнись и не свети!,Something heavy dropped at the far end of the hall... get low and kill your beam!
+1070,0x9ceb5c9e6f1b2899,FEAR,ANY,"Ой, мамочки... за моей спиной только что кто-то ледяной рукой провёл!","Oh god, an icy hand just brushed straight across my back!"
+1071,0xafe62109633e9e19,FEAR,ANY,Не отставай от меня! Потеряешься в этой мгле — потом вообще не найдём!,Stay right behind me! Get lost in this murk and nobody ever finds you!
+1072,0xd015dce7ad80d1ba,FEAR,ANY,Держи дверь! Что-то снаружи пытается провернуть засов!,Hold the door! Something outside is trying to force the latch!
+1073,0xefcef802d5a9b4f,COMBAT,CITIZENS,На помощь!,Help! Over here!
+1074,0x4443ec5b7f4add99,COMBAT,CITIZENS,Лом держи!,Grab the crowbar!
+1075,0x979f69c78421853f,COMBAT,CITIZENS,Не подходи!,Stay back!
+1076,0xc2c2aadc455ad2b,COMBAT,CITIZENS,Помогите! Убивают!,Help! They're killing us!
+1077,0x7e06d5f95eef450c,COMBAT,CITIZENS,"Отойди от наших пайков, гад! Не отдам последнюю крупу!","Get away from our rations, bastard! You're not taking our last grain!"
+1078,0x8a68767e1975a139,COMBAT,CITIZENS,"Не трогай герму, здесь наши дети и старики сидят!",Don't touch the blast door! We've got kids and old folks in here!
+1079,0xcaae6c3d940479dd,COMBAT,CITIZENS,"Клянусь чем хочешь, мы совсем пустые — нечего у нас забирать!","I swear, we've got nothing left! Nothing worth taking!"
+1080,0x8be43b61f3801710,COMBAT,CITIZENS,"Убирайтесь отсюда, нет у нас никаких запасов!","Get out of here, we don't have any supplies left!"
+1081,0xbbcd4dc66bb0b0b2,COMBAT,CITIZENS,"Мужики, умоляю вас, только не стреляйте рядом с кухней!","Men, I'm begging you, don't shoot near the kitchen!"
+1082,0x8346c2901e7134a0,COMBAT,CITIZENS,"Не трогай наш медкабинет, там последние бинты на весь блок лежат!",Leave the med room alone! Those are the last bandages on the block!
+1083,0xbdcebabed470a085,COMBAT,CITIZENS,Это наша вода и наш угол — убирайтесь обратно в свою шахту!,That's our water and our corner! Crawl back down your shaft!
+1084,0xb93afa60707b8a9b,COMBAT,CITIZENS,"Не стреляй по насосам, без воды весь жилой этаж к утру загнётся!",Don't shoot the pumps! Without water the whole floor dies by morning!
+1085,0xbb339df81e7a1860,COMBAT,CITIZENS,Вон из нашего крыла! Здесь чужих с оружием никто не звал!,Get out of our wing! Nobody invited armed strangers here!
+1086,0x1415209c0fbe05d6,COMBAT,CITIZENS,"Помогите, тут по своим стреляют!! Ломом бей его, пока перезаряжает!","Help, he's shooting our own! Hit him with the crowbar while he reloads!"
+1087,0xbeff760408e0836b,COMBAT,CITIZENS,На помощь! Патруль! Да уберите ж вы этого психа от моей двери!,Help! Patrol! Get this lunatic away from my door!
+1088,0xf85389641bf3caec,COMBAT,CITIZENS,"Лом у меня тяжёлый! Не подходи ближе, зашибу ведь не глядя!",This crowbar's heavy! Come closer and I'll swing blind!
+1089,0x793359731daae84b,COMBAT,CITIZENS,"Эй, кто там живой за углом?! Помогайте, нас тут прижали!","Hey, anyone alive around that corner? Help us, we're pinned down!"
+1090,0xe0d9f5f78fe6ec57,COMBAT,CITIZENS,"Дверь на соплях держится! Подпирай ящиком, иначе всех перебьют!",The door's barely holding! Jam a crate under it or we're dead!
+1091,0xe01c6308eb017b61,COMBAT,CITIZENS,"Отойди от меня! Труба стальная, приложу — костей не соберёшь!","Back off! This pipe's solid steel, I'll shatter your ribs!"
+1092,0x31e69cb7e500d22b,COMBAT,CITIZENS,Спасайте! Меня за ногу в темноту тянет!,Save me! Something's dragging my leg into the dark!
+1093,0x8f9ff95789b5af3f,COMBAT,CITIZENS,"Сосед, вылезай скорее с топором! Поодиночке нас тут передушат!","Neighbor, bring your axe! They'll strangle us one by one!"
+1094,0x6297fc3e6bc01a7c,COMBAT,CITIZENS,"Куртку забери, сапоги сними, только не стреляй, прошу!","Take my coat, take my boots, just don't shoot, please!"
+1095,0x7c1e68876899d010,COMBAT,CITIZENS,"Оно из щели в полу лезет! Бейте по башке, не давайте вылезти!","It's crawling out of the floor crack! Smash its head, keep it down!"
+1096,0x344e0107c2794db3,COMBAT,CITIZENS,Ты чего на меня скалишься?! Шаг вперёд — и ломом между глаз получишь!,Why're you baring your teeth at me? One step and you get iron between the eyes!
+1097,0xe2c085f8fc72d198,COMBAT,CITIZENS,"Прочь от раздаточной! Это наш хлеб и наша каша, твари!","Away from the mess counter! That's our bread and porridge, you animals!"
+1098,0xa3be09d2f6fca18,COMBAT,CITIZENS,"Бабы и дети — назад за перегородку! Мужики, держите проём!","Women and kids behind the partition! Men, hold the doorway!"
+1099,0x4658694ece23fe54,COMBAT,CITIZENS,"Пригнись, сейчас рванёт баллон у двери! Ложись на бетон!","Duck, that gas tank by the door's gonna blow! Hit the concrete!"
+1100,0x808a58787fb601,COMBAT,CITIZENS,"Бей его табуретом по рукам, выбивай обрез!!","Smash his hands with the stool, knock that sawed-off loose!"
+1101,0x83bcc3ab9b0bcc1d,COMBAT,CITIZENS,"Я тебе за сына всю морду в кровь разобью, сволочь!!","I'll bash your face bloody for my boy, you bastard!"
+1102,0xa0bc5d58c8cdc62b,COMBAT,LIQUIDATORS,Оружие на пол!,Weapon on the floor!
+1103,0xf1027fd224cbfcba,COMBAT,LIQUIDATORS,Ствол брось!,Drop the iron!
+1104,0x1ed4d455fae6a583,COMBAT,LIQUIDATORS,К стене! Живо!,Against the wall! Move!
+1105,0x5f0aa57ebcc0a546,COMBAT,LIQUIDATORS,Прикрывай! Перезаряжаю!,Cover me! Reloading!
+1106,0x421c9bfaf7145350,COMBAT,LIQUIDATORS,Ложись! Огонь!,Down! Open fire!
+1107,0x19ae21dfa1e67142,COMBAT,LIQUIDATORS,"Оружие на пол, руки за голову! Работает отряд ликвидации!","Weapons down, hands behind your head! Liquidation squad!"
+1108,0x6d986dbfef27e95a,COMBAT,LIQUIDATORS,Левый угол зачищен! Проверяйте двери и ниши!,Left corner clear! Check the doors and alcoves!
+1109,0xe9a472133f7f01b3,COMBAT,LIQUIDATORS,"Бей короткими очередями, береги казённые патроны!",Short bursts only! Save your state-issue rounds!
+1110,0xb87040e1a0129e4a,COMBAT,LIQUIDATORS,"Отходи мне за спину, я прикрою этот проём!","Fall back behind me, I'll cover this doorway!"
+1111,0xd8047104e1fb6080,COMBAT,LIQUIDATORS,"Фильтры вниз, маски на лицо! Сейчас дым пойдёт!","Filters locked, masks on! Smoke's coming through!"
+1112,0xa1eea3c35f5d5f03,COMBAT,LIQUIDATORS,"Цель опознана как враждебная — огонь на поражение, быстро!","Armed threat confirmed! Fire for effect, move!"
+1113,0xfbbb7696b2c20b9a,COMBAT,LIQUIDATORS,Прижать огнём к стене! Гранату в проём — берегись осколков!,"Pin them to the wall! Frag in the doorway, watch shrapnel!"
+1114,0x6f9ecab5799068c6,COMBAT,LIQUIDATORS,"Прорыв у котельной! Прикрывай задвижку, не дай залить проход паром!","Breach by the boiler room! Cover that valve, don't let steam flood the hall!"
+1115,0x7932830c759d9c16,COMBAT,LIQUIDATORS,Перекрыть центральную лестницу! Не пускать никого к гермодвери!,Seal the main stairwell! Keep everyone off the blast door!
+1116,0x9d0b27d5acea61cf,COMBAT,LIQUIDATORS,Вход в машзал заблокировать! По стойкам с аппаратурой не стрелять!,Block the machine hall entry! Do not shoot the control racks!
+1117,0x1b7533a48888c4fa,COMBAT,LIQUIDATORS,"Он не бросил ствол! Огонь на поражение, держать дистанцию!","He didn't drop the gun! Shoot to kill, hold your distance!"
+1118,0xc071420a06575188,COMBAT,LIQUIDATORS,"Стену пробивают! Отходим за несущую колонну, живо!","They're breaching the wall! Behind the load column, move!"
+1119,0xd821d23b7205ffd6,COMBAT,LIQUIDATORS,"Стоять, сука! Руки из карманов вынул, лицом к бетону!","Freeze, damn you! Hands out of your pockets, face the concrete!"
+1120,0xf6567859fcdf1800,COMBAT,LIQUIDATORS,Пропуск на свет! Дёрнешься к поясу — спишу в расход на месте!,Pass in the light! Reach for your belt and I drop you here!
+1121,0x4a00da1ee7a73e46,COMBAT,LIQUIDATORS,"Наряд, держи сектор! Не давай ему нырнуть в боковой тамбур!","Detail, hold the sector! Don't let him slip into the side airlock!"
+1122,0xdec946c00e7c8b05,COMBAT,LIQUIDATORS,"Боевая тревога! Перекрыть коридор, никого не выпускать!","Combat alert! Lock down the corridor, nobody gets out!"
+1123,0x2346f979af463bbd,COMBAT,LIQUIDATORS,"Левый фланг прикрой! Я пошёл к пролёту, ты держишь угол!","Cover the left flank! I'm pushing the landing, you hold the corner!"
+1124,0x5d3c3a8a93922892,COMBAT,LIQUIDATORS,"Комендатура! Бросай железо на бетон, быстро!","Commandant detail! Drop your steel on the concrete, now!"
+1125,0x733f00faf36f0366,COMBAT,LIQUIDATORS,Держим подход к герме! Пускать только по сменной бирке!,Hold the blast door approach! Shift tags only!
+1126,0xaca1f06b87ee463e,COMBAT,LIQUIDATORS,"Двойка отходит, я крою огнём! Увидел вспышку — падай на пол!","Two's pulling back, I'm laying fire! See a muzzle flash, hit the deck!"
+1127,0x2e0753bb39e45b61,COMBAT,LIQUIDATORS,Сектор не бросать! Кто отступит без команды — под трибунал пойдёт!,Hold the line! Anyone retreats without orders faces tribunal!
+1128,0x63fb714c6f894683,COMBAT,LIQUIDATORS,Куда руки потянул?! Медленно поднимай на уровень глаз!,Where are those hands going? Raise them slow to eye level!
+1129,0x22196a0f1ca240d3,COMBAT,LIQUIDATORS,"Зажали на входе! Огонь по вспышкам, под ноги по бакам не бей!","Pinned at the entry! Shoot the flashes, watch the tanks by your feet!"
+1130,0x1457576200ff713f,COMBAT,LIQUIDATORS,"Перезаряжаюсь! Прикрой на три секунды, не давай ему высунуться!","Swapping mags! Cover me for three seconds, keep his head down!"
+1131,0xf31ed93ce270e952,COMBAT,LIQUIDATORS,"Этого живьём брать, остальные — на убой! Заходи с фланга!","Take that one alive, drop the rest! Sweep the flank!"
+1132,0xa18b336472e59df0,COMBAT,CULTISTS,"Изыди, неверная плоть!","Be gone, faithless flesh."
+1133,0xe3bbd6c4e6f9aadb,COMBAT,CULTISTS,"Замуруем эту падаль в бетон, только не пачкайте чистые швы!","Wall this carrion into concrete, gently now, don't stain the clean seams."
+1134,0x5c8fb813630c658a,COMBAT,CULTISTS,Тихо ложись на холодный пол — твой крик только пугает детей!,Lie down quietly on the cold floor. Your shouting only frightens the children.
+1135,0x76a2d4a971cc758a,COMBAT,CULTISTS,"Кто поднял руку на порог с мелом, сам станет его частью!",Who raises a hand to the chalked threshold becomes part of it.
+1136,0x2a502b3e114fc325,COMBAT,CULTISTS,"Вылез из чужой секции с железом? Значит, здесь и останешься лежать!",Came from another section bearing iron? Then here is where you lie down.
+1137,0xc322a03d735076be,COMBAT,CULTISTS,Нечистая нога не переступит черту у нашей двери — гоните их к шахте!,No unclean boot crosses our line. Shepherd them gently back to the shaft.
+1138,0x34c4554af34814fe,COMBAT,CULTISTS,"Не пролейте горячую кровь у котлов, отгоните чужака подальше в темноту!",Spill no hot blood by the boilers. Lead the stranger back into the dark.
+1139,0xff4912c95fc56498,COMBAT,CULTISTS,Вы принесли громкий бой в тихий пролёт — теперь камень спросит с вас!,You brought loud strife into a quiet span. Now the stone will answer.
+1140,0x8776ee5d65494dfe,COMBAT,CULTISTS,Шум забрал твой разум! Брось железо на пол и остынь!,Noise has stolen your mind. Lay the iron down and grow cool.
+1141,0x5e133d226c9b5664,COMBAT,CULTISTS,"Стена видит всё, что ты делаешь... не заставляй её закрывать твою дверь!",The wall sees all you do... do not make it shut your door.
+1142,0x6410242a2c8bd32f,COMBAT,CULTISTS,"Отойди от тёплого стыка, пока я не разбил тебе руки доской!","Step back from the warm joint, before I break your hands with this plank."
+1143,0xa62223216a681f4d,COMBAT,CULTISTS,"Не кощунствуй над старыми трубами! Стой, где стоишь, дурак!","Do not profane the old pipes. Stand still where you are, fool."
+1144,0xae43f3a8695a708b,COMBAT,CULTISTS,"Мы не хотим твоей смерти, мы просто отводим беду от порога!",We do not wish your death. We only turn trouble from the threshold.
+1145,0x83018c13b5e60a56,COMBAT,CULTISTS,Куда прёшь в грязных сапогах?! Снимай обувь или катись назад!,"Where do you tread in filthy boots? Take them off, or turn back."
+1146,0xee1fd90ebf4dd431,COMBAT,CULTISTS,Ваш грохот разбудил нижний марш! Ложись на бетон и замолчи!,Your clamor has woken the lower stair. Lie on the concrete and hush.
+1147,0xc9e637aabb0f3c40,COMBAT,CULTISTS,Не смей стрелять в старом коридоре — штукатурка на всех нас обрушится!,Do not fire in the old hall. The plaster will come down on us all.
+1148,0x307f9a31b1f17307,COMBAT,CULTISTS,Прочь от порога!,Leave the threshold.
+1149,0x320c6ab6c20fcec2,COMBAT,CULTISTS,Оставь железо!,Lay down the iron.
+1150,0x187a4a6929d9a645,COMBAT,CULTISTS,Ляг на бетон!,Rest upon the concrete.
+1151,0x2f3eccd6c110e3fa,COMBAT,CULTISTS,"Отдай ружьё по-доброму, громкий выстрел только злит тишину!",Give up the rifle kindly. A loud shot only angers the stillness.
+1152,0x6ad7207d06710bf0,COMBAT,CULTISTS,"Кто сломал свечу у входа, тот сам свет от себя отвернул!",Who breaks the candle at the entry turns the light away from himself.
+1153,0xe38eec75e0e87a18,COMBAT,CULTISTS,"Бей тупым краем, чтобы не забрызгать чистый косяк!","Strike with the blunt edge, so we do not spatter the clean doorframe."
+1154,0x53378883dff36c81,COMBAT,CULTISTS,"Не тронь спящего в углу, он никому из вас зла не делал!",Do not wake the sleeper in the corner. He has done none of you harm.
+1155,0x9de6afe4742da681,COMBAT,CULTISTS,"Возвращайся в свой шумный этаж, здесь таким гостям не рады!",Return to your noisy floor. Guests like you are not welcome here.
+1156,0x5db56a34b43f2eeb,COMBAT,CULTISTS,"Уйди прочь от нашей батареи, пока я вилы из кладовки не принёс!","Step away from our radiator, before I fetch the pitchfork from storage."
+1157,0x7adaa36a8782d970,COMBAT,CULTISTS,Сам ты позвал беду своим выстрелом... теперь держись!,You called trouble with your own gunshot... now endure it.
+1158,0xfb088b04e84955bb,COMBAT,CULTISTS,"Опусти ствол вниз, железный язык здесь никого не убедит!",Lower the barrel. An iron tongue persuades no one here.
+1159,0xea5972a4a9d4d174,COMBAT,CULTISTS,"Плита тебя не держит, слышишь?! Беги отсюда, пока под ногами целое!","The slab won't hold you, listen. Go now, while the floor stays whole."
+1160,0xda4fdbb734aa5475,COMBAT,SCIENTISTS,Контейнер прикройте!,Shield the canister!
+1161,0xe3f6ca0bf9ddfb15,COMBAT,SCIENTISTS,Охрана! Сюда!,Security! Over here!
+1162,0x702d26b6968c863d,COMBAT,SCIENTISTS,Назад! Не стрелять!,Stand back! Hold your fire!
+1163,0xa6f8dcbfcd3214a1,COMBAT,SCIENTISTS,Образец под угрозой уничтожения! Защищайте стальной контейнер!,The specimen's at risk! Protect the steel containment drum!
+1164,0x27a02bb8d83649be,COMBAT,SCIENTISTS,"Не цельтесь в живой биоматериал, стреляйте строго по нижним конечностям!","Don't aim at the live tissue, shoot strictly for the lower limbs!"
+1165,0xfb8224e90be50d32,COMBAT,SCIENTISTS,Нападение на исследовательскую группу! Открыть огонь по инструкции!,Research team under attack! Open fire per protocol!
+1166,0xf2fe548dd415ad82,COMBAT,SCIENTISTS,"Охрана лабблока, прикройте шкафы с пробами! Бейте по ногам!","Lab security, cover the sample cabinets! Aim for the legs!"
+1167,0xda2b295931d010d3,COMBAT,SCIENTISTS,"Мне нужны его ткани целыми для отчёта комиссии, не рвите гранатами!",I need the tissue intact for the board report! No grenades!
+1168,0x36123987e8c0bc4b,COMBAT,SCIENTISTS,Агрессивный контакт! Держите дистанцию и защищайте измерительный стенд!,Aggressive contact! Keep distance and shield the test rig!
+1169,0x61071008663ede5e,COMBAT,SCIENTISTS,"Осторожнее у стеклянных трубок! Стреляйте ниже, не бейте по приборам!","Careful near the glass tubing! Shoot low, miss the instruments!"
+1170,0x6270d07e9aea1c29,COMBAT,SCIENTISTS,Прикройте чемодан с ампулами! Не подпускайте их к рабочему столу!,Guard the ampoule case! Keep them off the workbench!
+1171,0x66ead4fc2393b09d,COMBAT,SCIENTISTS,Прекратите пальбу возле газовых баллонов — мы все на воздух взлетим!,Stop shooting near the gas cylinders! You'll blow us sky-high!
+1172,0x55b2210aba4d0566,COMBAT,SCIENTISTS,"Охрана! У субъекта огнестрел, срочно заблокируйте отсек с аппаратурой!","Guards! Subject has a firearm, seal the equipment bay right now!"
+1173,0x4db4973ed67a74c2,COMBAT,SCIENTISTS,"Кто-нибудь спасите аналитический бокс, он дороже нас всех вместе взятых!","Someone save the analyzer unit, it costs more than all of us combined!"
+1174,0xfb79cb31571d068d,COMBAT,SCIENTISTS,Не дёргайся! Оценку ситуации даю простую: отступаем в тамбур!,Don't twitch! Assessment is simple: fall back to the airlock!
+1175,0x1e3cd775da8af55d,COMBAT,SCIENTISTS,"Сначала выносите приборы! Меня заберёте потом, если руки останутся!",Carry the instruments out first! Come back for me if you've hands left!
+1176,0xce8bc70ca500b238,COMBAT,SCIENTISTS,"Стойте на месте! Образец ещё шевелится, я не брошу журнал наблюдений!","Stay put! The specimen's still moving, I won't leave the logbook!"
+1177,0xae164ac8cca1ec3c,COMBAT,SCIENTISTS,Не подходи к приборной стойке! Она стоит три годовых бюджета отдела!,Stay off the instrument rack! That's three annual department budgets!
+1178,0x2c5bb33a45cc0eab,COMBAT,SCIENTISTS,Уносите спектрометр за дверь! Он один нас всех переживёт!,Get the spectrometer behind the door! That machine'll outlive us all!
+1179,0x15b0d60228127e1f,COMBAT,SCIENTISTS,"Стой там, где стоишь! Одно резкое движение — и я спускаю затвор!",Hold right there! One sudden move and I pull the bolt!
+1180,0x4df8b24b27dfbb9e,COMBAT,SCIENTISTS,Уберите грязные руки от пульта! Все немедленно отойдите за стеклянный бокс!,Keep your filthy hands off the console! Everyone behind the glass bay now!
+1181,0x42e1c82f7941902a,COMBAT,SCIENTISTS,"Образец вырвался из камеры!! Стреляйте на поражение, к лифтам не пускать!","Specimen breached the chamber! Shoot to kill, keep it off the lifts!"
+1182,0x90c776c0ca317708,COMBAT,SCIENTISTS,"Прикройте меня, пока я снимаю магнитные ленты с самописца!",Cover me while I pull the magnetic tapes off the recorder!
+1183,0x26fa7c0ac72b30,COMBAT,SCIENTISTS,"Да стреляйте же в эту тварь, она сейчас кабель питания перегрызёт!","Shoot that thing already, it's chewing through the power cable!"
+1184,0x6fb1e154ace27a62,COMBAT,SCIENTISTS,"Коллега, берите огнетушитель и бейте по морде, пока я патроны заряжаю!","Colleague, grab the extinguisher and bash its face while I load!"
+1185,0x730fc3966d886ded,COMBAT,SCIENTISTS,Не дайте им разбить сосуд Дьюара! Жидкий азот зальёт весь проход!,Don't let them shatter the Dewar! Liquid nitrogen will flood the hall!
+1186,0x3647be175b7d0ad3,COMBAT,SCIENTISTS,Зафиксируйте нападавшего в проёме и вызывайте санитаров с носилками!,Pin the attacker in the doorway and call the orderlies with stretchers!
+1187,0x42792bd1910f1c4e,COMBAT,SCIENTISTS,"Я учёный, а не мишень! Подойдёшь ещё на шаг — получишь кислотой из колбы!","I'm a researcher, not a target! One more step and you get flask acid!"
+1188,0x3d172107cfc066a1,COMBAT,WILD,Пушку брось!,Drop the piece!
+1189,0xdbac99cb1c174d,COMBAT,WILD,Вали его!,Put him down!
+1190,0x6779dc9797938ae8,COMBAT,WILD,"Сдохни, падла!","Die, you rat!"
+1191,0xff4ef18c38d760a1,COMBAT,WILD,Ноги делай!,Run for it!
+1192,0x959370f5b9439e19,COMBAT,WILD,"Снимай свежий противогаз и бросай на пол, может, тогда живым уйдёшь!",Peel off that fresh mask and drop it! Maybe you walk out breathing!
+1193,0xd9e59c5008a4471e,COMBAT,WILD,"Консервы, патроны и спички на бетон, быстро, пока я добрый!","Tins, shells, and matches on the concrete! Now, while I'm feeling nice!"
+1194,0x7e0432e5ccce3529,COMBAT,WILD,"Вали его, братва, у него фильтр свежий и куртка целая!","Drop him, boys! Fresh filter and a clean coat on that one!"
+1195,0x1b6c9bcdd9193e5e,COMBAT,WILD,Флягу и аптечку кидай на пол — и ползи обратно в свою дыру!,"Toss the flask and medkit down, then crawl back into your hole!"
+1196,0x4ea579c395c4ca02,COMBAT,WILD,"Режь их в темноте, не трать зря хорошие патроны!",Carve them in the dark! Don't waste good shells!
+1197,0xfaa95396e656c664,COMBAT,WILD,Сбросил мешок — пошёл дальше целым! Других уговоров не будет!,Drop the pack and walk away whole! You won't get asked twice!
+1198,0x8ef42eb61a4791c1,COMBAT,WILD,"Не тянись к поясу, фраер — здесь стреляют раньше лишнего вопроса!","Keep off that belt, sucker! Around here we shoot before asking!"
+1199,0x39e286254e2ee1cc,COMBAT,WILD,"Чужак на нашем пролёте! Бей его по ногам, берём только сухое!","Stray on our landing! Clip his legs, we only take dry goods!"
+1200,0x37a6db55aa34a1af,COMBAT,WILD,"Скидывай его с мостика прямо вниз в колодец, пусть до утра летит!",Tip him off the catwalk down the shaft! Let him fall till morning!
+1201,0xf5d5545aa16479ff,COMBAT,WILD,Разбивай фонарь над головой — в потёмках мы их тёпленькими возьмём!,Smash the lamp overhead! We'll take them warm in the dark!
+1202,0xd081e41ea1e770ef,COMBAT,WILD,Разговор короткий: бросай оружие и выворачивай карманы!,Keep it short: drop your iron and turn out those pockets!
+1203,0x30027e23c7190695,COMBAT,WILD,"Пали по бочке рядом с ними, пусть сами в этом огне попляшут!",Shoot the drum beside them! Let them dance in their own fire!
+1204,0x6e2c8cf8343c15e2,COMBAT,WILD,"Глуши его, пацаны! Забирай сапоги, пока не остыли!","Crack his skull, boys! Grab those boots while they're still warm!"
+1205,0xfe69f44acd6dcb8e,COMBAT,WILD,"Стой, урод! Фонарь опусти в пол и руки покажи!","Freeze, freak! Point that lamp at the floor and show your hands!"
+1206,0xdd07f38024167dad,COMBAT,WILD,"Мой мешок, понял?! Отдай, а то кишки на трубу намотаю!","That pack's mine, hear me? Hand it over or I'll spool your guts on a pipe!"
+1207,0xa2d09baf852afedc,COMBAT,WILD,"Убегать надумал?! Отсюда один выход, и я как раз в нём стою!","Thinking of running? One way out, and I'm standing right in it!"
+1208,0x1b7b1a32e949772f,COMBAT,WILD,"Фильтр у тебя грязный, зато нож острый — ну-ка, иди сюда!","Your filter's foul, but that knife looks sharp! Come over here!"
+1209,0x4270c9689ea3242e,COMBAT,WILD,"С дороги, хромой! Не то и вторую ногу на лестнице оставишь!","Out of the way, gimpy! Or leave your other leg on these stairs!"
+1210,0x61a242b7511f15ca,COMBAT,WILD,"Бей по стеклу над ними, пусть сами в своём едком дыму покашляют!",Smash the glass above them! Let them choke on their own sour smoke!
+1211,0x1bcc0a93e386aa4d,COMBAT,WILD,"Попался, голубчик! А ну выкладывай, чего из низов притащил!","Gotcha, sweetie! Spill what you dragged up from the lower levels!"
+1212,0xfaa0c4ff9abe7fe9,COMBAT,WILD,Напугал ежа голым задом! У меня в обрезе ещё два патрона картечи!,Think that scares me? Still got two buckshot shells in this sawed-off!
+1213,0x3042c49108198936,COMBAT,WILD,"Заходи с бокового лаза, я его тут на углу держу!","Slip through the side crawlway, I've got him pinned on the corner!"
+1214,0x7f7366e8f438221e,COMBAT,WILD,"Не подходи к нашим бочкам, падла, спалю вместе с сапогами!","Stay off our drums, scum, or I'll roast you boots and all!"
+1215,0xaecef9431b5211ad,COMBAT,WILD,"Отдай сумку по-тихому — и иди себе с богом, пока башка на плечах!",Give up the bag quiet and walk off while your head's still attached!
+1216,0x8f3e49df9872e482,COMBAT,WILD,"Стреляй, сука, мажешь всё равно! Щас я до тебя с ножом дотянусь!","Shoot then, bitch, you're missing anyway! Wait till my blade reaches you!"
+1217,0x7b09c3df045d220a,COMBAT,ANY,Ложись!,Get down!
+1218,0xa62c73862150ccdd,COMBAT,ANY,Угол держи!,Hold that corner!
+1219,0x1cba569cef146600,COMBAT,ANY,Меняю магазин!,Changing mags!
+1220,0xf6368100f9dde9a0,COMBAT,ANY,Граната! В укрытие!,Grenade! Take cover!
+1221,0x91ba5607c4fb7d96,COMBAT,ANY,Бей по ногам!,Shoot for the legs!
+1222,0x2198f72f8a7b622c,COMBAT,ANY,"Стреляй или убирайся отсюда, третьего тут не дано!","Shoot or get out, there's no third option here!"
+1223,0x1a9de8c3a4b5e3ee,COMBAT,ANY,"Держи правый угол, я прикрою центр прохода!","Hold the right corner, I'll watch the middle!"
+1224,0x32a42cb27c8ffc1d,COMBAT,ANY,Свои по краям прижмитесь! Не лупите вдоль длинного коридора!,Hug the walls! Don't spray blindly down the long hall!
+1225,0xb52f09ffe1fac3f1,COMBAT,ANY,"Бей по жёлтой бочке у стены, пусть сами в солярке горят!",Hit that yellow drum by the wall! Let them burn in diesel!
+1226,0x153fa61fb2415eae,COMBAT,ANY,Не жмись в открытом проёме! Отходи к углу и бей короткими!,Don't bunch in the open doorway! Step back and fire short bursts!
+1227,0xc5ef92a60e2bb6ce,COMBAT,ANY,"Вырубай рубильник в щитке, в темноте разберёмся!","Kill the breaker in that box, we'll sort them in the dark!"
+1228,0x7d0336df8fd5658e,COMBAT,ANY,Падай за бетонную тумбу! Они обходят с боковой лестницы!,Drop behind the concrete pillar! They're flanking off the side stairs!
+1229,0x3de793fdd388f3ef,COMBAT,ANY,Стреляй по ногам и держи угол — не давай им сблизиться!,Aim low and hold the corner! Don't let them close the gap!
+1230,0x868b3c53d27c782,COMBAT,ANY,"Не бей по бакам с мазутом, дурак! Сгорим тут вместе с потолком!","Don't shoot the fuel drums, idiot! You'll roast us with the ceiling!"
+1231,0xddb463136b4d093a,COMBAT,ANY,"Скидывай их с эстакады прямо вниз, не давай подняться!","Knock them straight off the gantry, don't let them climb up!"
+1232,0xf0bd4df41434a3ff,COMBAT,ANY,Не сбивайтесь в одну кучу в дверях — рассредоточьтесь по углам!,Quit crowding the doorway! Spread out to the corners!
+1233,0x61f694cdf1379c44,COMBAT,ANY,"Патрон кончился! Прикройте на пару секунд, меняю магазин!",Dry! Cover me two seconds while I swap mags!
+1234,0x2310436e5c4b0651,COMBAT,ANY,"Граната пошла!! Всем на пол, закройте уши!","Frag out! Hit the floor, cover your ears!"
+1235,0x4137b1e1d4bced0a,COMBAT,ANY,"Отсекай второго, пока первый за ящик прячется!",Cut off the second one while the first ducks behind that crate!
+1236,0x1d10194d5a12ce91,COMBAT,ANY,"Да кто там из-за трубы высовывается?! Получай, сволочь!","Who's peeking past that pipe? Eat this, bastard!"
+1237,0xf5dfb6bae5cf41e8,COMBAT,ANY,"Не высовывай башку на свет, там снайпер на том конце сидит!",Keep your head out of the light! Rifleman watching from the far end!
+1238,0x5fcd20ddf21a054c,COMBAT,ANY,"Дымом заволокло весь пролёт! Смотрите в оба, могут сбоку зайти!",Smoke's choking the whole landing! Watch both flanks!
+1239,0xfea7a0b1973c7464,COMBAT,ANY,"В рукопашную лезут!! Бери лом или приклад, отбиваем проход!","They're rushing us! Crowbar or rifle butt, hold the passage!"
+1240,0xd74243d0c2251bb5,COMBAT,ANY,"Пробивайте дверь с двух сторон, у них там боезапас кончается!",Breach the door from both sides! They're running dry in there!
+1241,0xda797b674b794922,COMBAT,ANY,"Помогите! Зажали в тупике, нужен огонь на подавление!",Help! Pinned in a dead end! Need suppressing fire!
+1242,0x3e82478fa8a31669,COMBAT,ANY,Ложись! Поверх нас очередь прошла — штукатурка в глаза сыпется!,Down! Burst went right over us! Plaster's in my eyes!
+1243,0xca1c450950388da3,COMBAT,ANY,"Бейте по фонарям на касках, ослепляйте их!","Smash their helmet lamps, blind them!"
+1244,0xf3850a0aab278666,COMBAT,ANY,"Кто слева крадётся?! Стоять, я вижу тень за колонной!",Who's creeping on the left? Freeze! I see a shadow behind that pillar!
+1245,0xe65ef86d946f40eb,COMBAT,ANY,"Не подпускай ближе десяти шагов — если прыгнет, не отмашешься!","Keep them ten paces back! If they lunge, you won't shake them off!"
+1246,0x5a30a2c94ae20c78,COMBAT,ANY,"Держи оборону у лифта, назад отступать всё равно уже некуда!",Hold the lift! Nowhere left to run anyway!
+1247,0xeb82cb41176b2643,COMBAT,ANY,"Отходи по одному к лестничной клетке, я держу прострел!","Back to the stairwell one by one, I'm covering the lane!"
+1248,0x7d02907ca674972f,COMBAT,ANY,Хорошо пошло! Ещё немного нажмём — и побегут как миленькие!,That rattled them! Push a little harder and they'll break!
+1249,0xcdbd0eb729f726ed,COMBAT,ANY,Оружие клинит от этой проклятой сырости... у кого лишний нож есть?!,Damn damp jammed my gun... anyone got a spare knife?
+1250,0x4bcdabdd9c3677e3,HIDE,CITIZENS,Быстрее в блок! Засов!,Inside the block! Bolt the door!
+1251,0x28cfa145525ee272,HIDE,CITIZENS,Двери задраивай! Не пускать больше никого!,Dog the hatches! Nobody else gets in!
+1252,0x27353a9bc4037dfe,HIDE,CITIZENS,"Щели мокрой тряпкой затыкай, туман уже в коридоре!",Stuff wet rags in the cracks! The fog's already in the hall!
+1253,0xaad5ef90a0d35fa5,HIDE,CITIZENS,Тихо! Не дыши так громко!,Shh! Don't breathe so loud!
+1254,0xea6916b6d043f189,HIDE,CITIZENS,"Если лампа замигает, падайте на пол и не шевелитесь","If the lamp flickers, drop flat and don't move a muscle."
+1255,0x46102feea38767e1,HIDE,CITIZENS,"Головы пересчитали? Закрывай клин, никого больше не ждём!",Everyone accounted for? Drop the wedge! We wait for nobody!
+1256,0xa34239a356ab10e8,HIDE,CITIZENS,"Бросай сумку у колонки и бегом внутрь, створка уже идёт!",Leave your bag by the pipe and get inside! The leaf's already sliding!
+1257,0x43813c356639579,HIDE,CITIZENS,Фонари погасили все?! В темноту и к дальней стенке!,"All lamps out! Into the dark, backs to the far wall!"
+1258,0x7aa9abc72638d2f7,HIDE,CITIZENS,"Пустите! Я свой, с соседнего пролёта! Откройте, не звери же!","Let me in! I'm from the next landing! Open up, don't be monsters!"
+1259,0xa29f1e762b5c51f2,HIDE,CITIZENS,"Уплотнитель зажевало! Навалитесь плечом вдвоём, иначе затянет внутрь!","The gasket's pinched! Two shoulders on it, or the draft pulls us open!"
+1260,0x88d0d2d809e10395,HIDE,CITIZENS,"Отойди от клина! За дверью уже не люди стучат, слышишь?!",Step away from the wedge! That isn't people knocking anymore!
+1261,0xd6afde9e555462c,HIDE,CITIZENS,Тс-с... не шевелись! Кто-то скребёт с той стороны стали,Shh... don't move. Something's scratching the other side of the steel.
+1262,0xb309ef8f22fabb15,HIDE,CITIZENS,"Фонарь выруби, идиот!! На свет всякая дрянь лезет!","Kill that flashlight, idiot! Everything crawls toward light!"
+1263,0x6cec584b9cf863da,HIDE,CITIZENS,"Положи тряпку под порог, чтобы тяга пыль не несла",Press a rag under the sill so the draft stops blowing dust in.
+1264,0x9db858a25698291a,HIDE,CITIZENS,"Молчим все... даже если зовёт голосом соседа, не открывать!","Stay silent... even if it uses your neighbor's voice, don't open!"
+1265,0x4bbebf1504c24e,HIDE,CITIZENS,"Ребёнку рот рукой прикрой, только тихо... чтобы не всплакнул сейчас","Cover the child's mouth gently... don't let him cry, not right now."
+1266,0x70e19bfaf8d3b27,HIDE,CITIZENS,"Под стол забирайся и сиди не дыша, пока лампа не позеленеет",Crawl under the table and hold your breath until the lamp turns green.
+1267,0x7a08223e5e6cd2bb,HIDE,CITIZENS,"В шкаф залезай, ноги подбери и защёлку изнутри держи!","Get in the locker, tuck your knees, hold the latch from inside!"
+1268,0x85f81d4b0cde80c5,HIDE,CITIZENS,К двери не подходи!,Stay back from the door!
+1269,0x23609edcab4c99cb,HIDE,CITIZENS,"Прижмись спиной к сухому углу, там сквозняка меньше","Press your back to the dry corner, less draft over there."
+1270,0xc32d8c77785a14b4,HIDE,CITIZENS,"Кто кашлять надумает — уткнись лицом в шапку, не шуми!",Need to cough? Bury your face in your cap and stay quiet!
+1271,0x4260c7d23d4d1d63,HIDE,CITIZENS,"Господи, только бы старый засов выдержал этот напор...","Please God, just let this old bolt hold against the pressure..."
+1272,0x84e7e217140f9b01,HIDE,LIQUIDATORS,Лямки подтянуть! Клин под дверь!,Cinch those straps! Wedge under the door!
+1273,0xac246152bde0bce7,HIDE,LIQUIDATORS,"Замки проверить! Стволы к груди, радиомолчание!","Check the locks! Barrels to your chest, radio silence!"
+1274,0xbcf586f66f60b437,HIDE,LIQUIDATORS,Тревога! Задраить тамбур-шлюз немедленно!,Surge alert! Dog the airlock bulkhead immediately!
+1275,0x9d385de09f82027c,HIDE,LIQUIDATORS,Держать периметр внутри укрытия! Ни звука!,Hold the interior perimeter! Not a sound!
+1276,0x91960efc3a8be89e,HIDE,LIQUIDATORS,"Кто первый запаникует, пойдёт под трибунал после отбоя!",First one to panic faces tribunal after the all-clear!
+1277,0xa68cf9e85337bcc8,HIDE,LIQUIDATORS,"Прилегание по кругу проверить! Клин забит, ждём зелёный сигнал!","Check the seal ring! Wedge is seated, wait for green!"
+1278,0xa8e4a2c6eff6dae3,HIDE,LIQUIDATORS,"Вторая группа, в верхний шлюз живо! Люки на засов!","Second team, upper lock, move! Dog the hatches!"
+1279,0xfc0677df02634ae2,HIDE,LIQUIDATORS,Последний вошёл — закрываю! Опоздавших по уставу не ждём!,"Last man in, sealing! Regulations say nobody waits!"
+1280,0xd066dd24f4c1b6f7,HIDE,LIQUIDATORS,"Травит с краю! Кто без маски — к противоположной стене, быстро!","Leak on the rim! Anyone without a mask, far wall, move!"
+1281,0x9c74ba6e56db2ac8,HIDE,LIQUIDATORS,Засов сел плотно... перезарядиться и от смотрового глазка не отходить,Bolt's seated tight... reload and keep eyes on the viewport.
+1282,0x764d801ef201a56e,HIDE,LIQUIDATORS,Посторонних в отсек не впускать — хоть самого коменданта с ордером!,No outsiders inside. Not even the commandant with signed orders.
+1283,0x9591486736699a70,HIDE,LIQUIDATORS,Тишина в помещении! Говорить только шёпотом и строго по делу,"Silence in the bay. Whisper only, and strictly on duty."
+1284,0x4e3ed2e2c0008bb1,HIDE,LIQUIDATORS,"В криошлюз, бегом! Замок промерзает, дожимай плечом до щелчка!","Cold lock, move! Latch is icing up, shoulder it till it clicks!"
+1285,0xa51a5ffe9c321055,HIDE,LIQUIDATORS,Свет долой!,Kill the lights!
+1286,0x813b413531dfe4e9,HIDE,LIQUIDATORS,Всем на пол! Маски плотнее!,Everyone down! Check your mask seals!
+1287,0xb7914106a31ec548,HIDE,LIQUIDATORS,"Сверху по коробу кто-то ползёт... стволы на потолок, но не палить зря!","Something's crawling inside the duct above... aim up, hold fire."
+1288,0xfe4432de17187761,HIDE,LIQUIDATORS,"Фильтр смени заранее, в тесноте потом руку не провернёшь","Swap your canister now, won't have room to twist it once we pack in."
+1289,0xe4e47c48ac6381df,HIDE,LIQUIDATORS,"Не клацай затвором почём зря, металл в тишине далеко слышно","Quit working that bolt, steel carries far in dead air."
+1290,0xbbf5382a8ad701ae,HIDE,LIQUIDATORS,Глаза не закрывать! Считаем про себя до отбоя и слушаем стык,Keep your eyes open! Count seconds silently and watch the seam.
+1291,0x4aec9b0f0bbcc1a6,HIDE,LIQUIDATORS,"Оставь щель у ящика на всякий случай, если придётся отступать в вентиляцию",Leave clearance by that crate in case we bail through the vent.
+1292,0x471ba99b33774dcd,HIDE,LIQUIDATORS,Кто дверь толкнёт без пароля — стреляем сразу поверх клина,"Anyone pushes that door without the countersign, fire over the wedge."
+1293,0x536f2f24f72a3bc4,HIDE,LIQUIDATORS,Продержались бы эти двадцать минут... потом сами выйдем и зачистим,Just hold out these twenty minutes... then we sweep the hall.
+1294,0xf65008b28dba5081,HIDE,CULTISTS,Свечу гаси! За косяк!,"Snuff the candle. Behind the frame, softly."
+1295,0x55cbf149f2dfa868,HIDE,CULTISTS,"Не дыши у решётки, камень бережёт только тихих...",Do not breathe by the grate. Stone keeps only the quiet ones...
+1296,0x9a8a90393f3ec06e,HIDE,CULTISTS,"Спрячьте записки за пазуху, по вентиляции уже ползёт холод",Tuck the notes inside your coats. Cold already creeps down the ducts.
+1297,0xda529d737c979daf,HIDE,CULTISTS,"Прижми уплотнитель плечом и держи засов обеими руками, брат","Press the seal with your shoulder and hold the bolt with both hands, brother."
+1298,0x88bb68057fe3dc50,HIDE,CULTISTS,Свет погасить немедленно! Темнота укроет нас от лишних глаз,Put out the light at once. Darkness hides us from stray eyes.
+1299,0x6d56c0efae7a02f6,HIDE,CULTISTS,"Замрите у тёплой стены... пока мы молчим, бетон нас не выдаст","Go still against the warm wall... while we keep silent, concrete will not betray us."
+1300,0xdcf7a59a638d8842,HIDE,CULTISTS,"За притолоку скорее! Там прохладно, зато никто не заглянет","Behind the lintel now. It is cool there, and no one peers inside."
+1301,0x11d3cbd03fd9cae6,HIDE,CULTISTS,"Прижмитесь к углу и задержите дыхание, пока волна не пройдёт мимо",Press into the corner and hold your breath until the Surge passes by.
+1302,0x13afd3d5b7f2e05f,HIDE,CULTISTS,Не отпирай на знакомый голос... мёртвые всегда зовут ласковее живых,Never unbolt for a known voice... the dead always call gentler than the living.
+1303,0xcf592a7a8505b2bc,HIDE,CULTISTS,Засов сел на место... дышим носом и не считаем удары снаружи,The bolt is home... breathe through the nose and do not count the knocks.
+1304,0xe60ff8103c6ac334,HIDE,CULTISTS,"Сиди смирно в тени, оно понюхает щель и уйдёт на нижний пролёт",Sit meekly in the shadow. It will sniff the crack and drift downstairs.
+1305,0x81ea15a2538e1f6d,HIDE,CULTISTS,Молитесь совсем без звука — скрежет за порогом идёт на живой голос,Pray without a sound. What scrapes outside hunts the living voice.
+1306,0x311241ffef694958,HIDE,CULTISTS,"Створка — тот же шов, а шов раньше времени тревожить нельзя","The door leaf is just a seam, and a seam must not be woken early."
+1307,0xebafbd45547da9fb,HIDE,CULTISTS,Тс-с! Прячься!,Hush now. Hide.
+1308,0x445e374666dac79,HIDE,CULTISTS,"Сложи руки на коленях и не смотри на дверную ручку, даже если дёрнется","Fold your hands in your lap and do not watch the handle, even if it turns."
+1309,0xcb12917e42f534e0,HIDE,CULTISTS,"Возьми кусок соли в рот, чтобы не пересохло и не закашляться","Hold a pinch of salt on your tongue, so your throat won't tickle and cough."
+1310,0xd50f02dfa15bb0e3,HIDE,CULTISTS,"Не пугайся холода от пола... сейчас главное, чтобы сверху не услышали",Do not fear the cold floor... all that matters is they do not hear from above.
+1311,0xb15a87375109d708,HIDE,CULTISTS,Глаза закрой и думай о тихом хлебе — страх пахнет сильнее пота,Shut your eyes and think of quiet bread. Fear smells sharper than sweat.
+1312,0x59f2725a249571cf,HIDE,CULTISTS,"Если кто-то тронет твое плечо в темноте, сосчитай своих сперва шёпотом","If fingers touch your shoulder in the dark, count your own in a whisper first."
+1313,0xb8a9e371ce6bb4d,HIDE,CULTISTS,Свои не скребутся ногтями по железу... сиди и жди ровного звонка,Our own do not scratch nails across iron... sit and wait for the steady bell.
+1314,0x6e084a82140716d3,HIDE,CULTISTS,"В этой нише нас трое поместится, только сапоги под себя убери","Three of us fit in this alcove, just tuck your boots beneath you."
+1315,0x45a446d83c12fde5,HIDE,CULTISTS,"Пускай ломится в соседнюю пустую бытовку, а наш угол обойдёт",Let it beat on the empty utility room next door and pass our corner by.
+1316,0x186512d7f06d0b5e,HIDE,SCIENTISTS,Закрыть автоклавы! Пломбируй тубусы!,Seal the autoclaves! Tag the tubes!
+1317,0x8372824701d4923c,HIDE,SCIENTISTS,Задраить лабораторный отсек! Давление держится в норме!,Dog the lab bulkhead! Pressure's still holding nominal!
+1318,0xcdf66bf6a71cdd7c,HIDE,SCIENTISTS,Вытяжку на подпор! Пробы в сейф!,Positive pressure on the hoods! Samples in the safe!
+1319,0xe2ebfb2e3dd07f41,HIDE,SCIENTISTS,"Аварийный запор активирован! Посторонних внутрь не брать, мест нет!","Emergency lock engaged! No outsiders inside, zero capacity!"
+1320,0x7c0c38ab4c8cce2d,HIDE,SCIENTISTS,"Фиксируйте показания по минутам, пока переборка ещё держит!",Log readings minute by minute while the bulkhead still holds!
+1321,0xa4f49762bddaf058,HIDE,SCIENTISTS,"Автоматику на ручной стопор — все внутрь, журнал в герметичный ящик!","Override to manual stop! Everyone inside, logbook in the sealed case!"
+1322,0xbffad3227a215923,HIDE,SCIENTISTS,Убирайте магнитные ленты в сейф и запирайте тамбур изнутри!,Lock the mag tapes in the safe and bolt the airlock from inside!
+1323,0x22a207555b28207e,HIDE,SCIENTISTS,"Пломбируй склянки, выключай осциллографы и садись под стол!","Cap the vials, kill the scopes, and get under the bench!"
+1324,0x85b9539275e40572,HIDE,SCIENTISTS,"Кто-то стучит в смотровое окно! Это не наш сменщик, не трогай рычаг!","Someone's tapping the viewport! That's not our relief shift, hands off the lever!"
+1325,0xebde41a9f795728e,HIDE,SCIENTISTS,Пульс под сто сорок... записываю в блокнот: сильная вибрация снаружи,Pulse near a hundred and forty... logging heavy external vibration.
+1326,0x492ec23281fb12f8,HIDE,SCIENTISTS,"Скрежет металла по стеклу — похоже на механическое воздействие, молчим!","Metal scraping glass... looks like mechanical contact, stay quiet!"
+1327,0xc4e0d21a7dccc464,HIDE,SCIENTISTS,"Спорить о прочности засова некогда, держим раму вдвоём!","No time to debate bolt shear strength, brace the frame with me!"
+1328,0xe89ecb90ada98547,HIDE,SCIENTISTS,"Здесь, конечно, безопаснее, чем в коридоре... по крайней мере, статистически","Safer in here than the corridor, certainly... statistically speaking."
+1329,0xb2e276685f176aa0,HIDE,SCIENTISTS,"Сядьте за стальной шкаф! Приборы переживут, а нам прятаться надо","Get behind the steel cabinet! The gear will survive, we have to hide!"
+1330,0xd32a53dea7f3bad7,HIDE,SCIENTISTS,Очки не блестят в темноте? Уберите лицо от щели у порога!,Are my glasses glinting in the dark? Keep your face away from the sill crack!
+1331,0xb753a5efbfcd6bb9,HIDE,SCIENTISTS,"Надеюсь, резервный аккумулятор протянет до конца цикла без отключения...",Hope the backup battery lasts the full cycle without dropping out...
+1332,0x9d85c2802cd5eeca,HIDE,SCIENTISTS,"Если герметизация нарушится, сразу надеваем запасные маски из ящика","If the seal fails, grab the spare masks from the crate immediately."
+1333,0xaef37bcd0a396718,HIDE,SCIENTISTS,"Коллега, перестаньте щёлкать ручкой! Нервы у всех на пределе!","Colleague, stop clicking that pen! Everyone's nerves are frayed!"
+1334,0xd27c1e193ed64960,HIDE,SCIENTISTS,"Тише! Слышите, частота гула изменилась на октаву... оно близко",Quiet! Hear that? The hum pitched down an octave... it's close.
+1335,0x73475502a5e12198,HIDE,SCIENTISTS,"Не включайте карманный фонарь, даже чтобы сверить часы!","Don't click your pocket torch, not even to check your watch!"
+1336,0x8bb5de7faf693af1,HIDE,SCIENTISTS,Прикройте вентиляционную решётку папкой и придавите её ящиком с гирями,Cover the vent grille with a binder and weigh it down with the calibration weights.
+1337,0x75fe733bd952e102,HIDE,SCIENTISTS,Только бы эти проклятые ампулы в кармане от дрожи не разбились...,Just don't let these damned pocket ampoules shatter from my shaking...
+1338,0xb9a460ad30cd588d,HIDE,WILD,В угол! Рот заткни!,In the corner! Shut your trap!
+1339,0xe8b4aa1035647e9e,HIDE,WILD,"Хабар в кучу, сами по щелям!",Pile the haul! Everybody into the cracks!
+1340,0x521918a8cbaea939,HIDE,WILD,"Кто хоть пикнет — вылетит в коридор первым, понятно?!","Anyone makes a peep, I toss you into the hall first! Got it?"
+1341,0x508cd1daef2ee3a,HIDE,WILD,"Дверь чем-нибудь подоприте, пускай оно бетон грызёт!",Jam something under the door! Let it chew concrete instead!
+1342,0xb93f8d0fc4277f19,HIDE,WILD,"Туши фонарь, олух! Услышит дыхание — вскроет как консерву!","Kill that light, moron! Hears us breathing and it'll pry us like a tin!"
+1343,0xdc762f4189d8d427,HIDE,WILD,"Кто не успел добежать за створку — его проблемы, закрывай!","Who didn't make the blast door, tough luck! Shut it!"
+1344,0x335afe8b85b89874,HIDE,WILD,Забивайся под верстак и рот шапкой прикрой — за стеной уже гудит!,Crawl under the workbench and bite your cap! The wall's humming already!
+1345,0xbbee2fcbfef8196e,HIDE,WILD,"Прыгай в сухой короб над трубами! Там и туман, и патруль не увидят!",Hop in the dry duct above the pipes! Keeps out the Fog and the patrol!
+1346,0x50c7bf2ef810e186,HIDE,WILD,"Прячься за железный шкаф и не дыши, пока зелёная не зажжётся!",Duck behind the iron locker and don't breathe till the green light hits!
+1347,0xc16b53146bcd6c3b,HIDE,WILD,"Места на троих, а нас пятеро... лишний баул выбрасывай за порог!",Room for three and we're five... chuck the extra pack outside!
+1348,0xa054269ccdd7adc9,HIDE,WILD,"Замри, крыса! Щас волна пройдёт — пойдём коридор обчищать","Hold still, rat! Once the Surge passes, we'll pick the hall clean."
+1349,0xe2c59f01a32ff17a,HIDE,WILD,"Теснота собачья, да лучше в тесноте, чем хлором лёгкие выплюнуть","Tight as a dog kennel, sure, better than coughing lungs out in chlorine."
+1350,0xe979c3d9bbb006ff,HIDE,WILD,"Кто громко сопит в углу — будет воду последним пить, сука!","Whoever's wheezing in the corner drinks last from the jug, bastard!"
+1351,0x2accec622c0f7481,HIDE,WILD,"Стучат вежливо, говоришь? Свои? Гони эту дурь из башки и молчи!","Polite knocking, you say? One of ours? Drop that rot and shut up!"
+1352,0x37fabe3383b5c3d6,HIDE,WILD,Нож наготове! Если проломят — бей в щель!,"Knife ready! If they crack the frame, stab right through the gap!"
+1353,0xd3809708e4900bb9,HIDE,WILD,За шкаф! Быстро!,Behind the locker! Move!
+1354,0xea5d240f1e209afa,HIDE,WILD,"Заткнись на хрен, я слушаю — ушли сапоги дальше или у двери стоят!","Shut the hell up, I'm listening if those boots walked on or stopped outside!"
+1355,0x4999703d9fb3a199,HIDE,WILD,"Вон за теми бочками лаз в подпол... лезь туда, я прикрою фанерой","Crawlspace behind those drums... get in, I'll slide the plywood over."
+1356,0x9664bc0a8bca6ae3,HIDE,WILD,"Если кто-то ломится к нам, сиди тише воды, пускай мимо проскочат","If someone rattles the latch, play dead till they clear off."
+1357,0x81bd394b99b74bc0,HIDE,WILD,"Не шурши пакетом с сухарями, урод, потом пожрёшь!","Quit crinkling that cracker wrapper, idiot! Eat later!"
+1358,0xcb814d05022a85c8,HIDE,WILD,"Отползай глубже под лестницу, там тень густая, не разглядят","Slide deeper under the stairs, shadow's thick enough they'll miss us."
+1359,0x132579ca2953c96,HIDE,WILD,"Хоть бы этот гнилой засов не подвёл, пока они по коридору шарят...",Just hope this rotten latch holds while they prowl the hall...
+1360,0x611dab8b7fd7a8c,HIDE,ANY,К герме! Быстро!,To the blast door! Fast!
+1361,0xc8277fb6c988e3f7,HIDE,ANY,Фонари гаси!,Lamps out!
+1362,0xbcead53ee44e0099,HIDE,ANY,Засов держи!,Hold the bolt!
+1363,0xdcd82a6e0e3f7ee4,HIDE,ANY,"Щели затыкай наглухо, ни миллиметра не оставляй!",Plug every gap tight! Leave zero clearance!
+1364,0xfe8b88886404d417,HIDE,ANY,Если за порогом поскребутся голосом матери — зажми уши и молчи!,"If something scratches outside in your mother's voice, clamp your ears and hush!"
+1365,0xfac52eb8cfa074d0,HIDE,ANY,"Туман попёр из труб!! Всем на пол, лица в пол!","Fog's pouring out the pipes! Hit the deck, faces down!"
+1366,0xcddd398c569b8116,HIDE,ANY,"Держи уплотнитель плечом и молись, чтобы цикл был коротким...",Lean into the gasket and pray it's a short cycle...
+1367,0xed3c696bed2ae31a,HIDE,ANY,Отбой строго по зелёной лампе! На любой стук не открывать!,Wait for the green lamp! Never open for knocking!
+1368,0x822056acc8ba89cf,HIDE,ANY,"Даже самые смелые за минуту до сирены проверяют, где ближайшая герма",Even the boldest check where the nearest seal is a minute before the siren.
+1369,0x850974c6f392a379,HIDE,ANY,"Бросай тяжёлый мешок, дурак, не добежишь! Жить останешься — новое найдёшь!","Drop that heavy pack, fool, you won't make it! Stay alive, find another!"
+1370,0xb96dffdfdab71e56,HIDE,ANY,"Клин забит плотно — теперь не кашлять, не светить и не шевелиться","Wedge is hammered tight. No coughing, no lights, no moving."
+1371,0x83e85b5b9e5ca0e6,HIDE,ANY,"Ревун пошёл! Все в укрытие, клин в паз и ни единого лишнего звука!","Klaxon's up! Into cover, wedge in the slot, not a single sound!"
+1372,0x8896e54bec9fa573,HIDE,ANY,"Кто не успел сюда — беги к соседнему отсеку, наша дверь уже закрывается!","Still outside? Run for the next bay, our bulkhead's closing!"
+1373,0x588fa813ef4cbc0c,HIDE,ANY,В котельной гаси горелку и в тамбур живо — волна уже по шахте идёт!,Kill the boiler burner and get in the airlock! Surge is already up the shaft!
+1374,0x65e509a95ce82b48,HIDE,ANY,"Стойки обесточить, дверь на засов — оно уже на нашем пролёте!","Cut power to the racks, bolt the door! It's on our landing already!"
+1375,0x77a1e6e3fe0456bc,HIDE,ANY,"Кости по полу тихонько катаем, чтобы не думать про вой за дверью...",Roll the dice softly on the floor so we don't hear the howling outside...
+1376,0xbabc23af8d6bd57e,HIDE,ANY,"Играем без крика: за стальной дверью слышат куда лучше, чем мы здесь",Play silent: whatever's past that steel hears sharper than we do.
+1377,0xd383eb4793f105ca,HIDE,ANY,Высунешь нос раньше зелёного света — назад уже никто не впустит,Step out before the green lamp and nobody lets you back inside.
+1378,0xb1524754c5aa62ed,HIDE,ANY,Пригнись за ящиками! Фонари с перекрёстка прямо в нашу сторону светят!,Duck behind the crates! Beams from the junction are sweeping right at us!
+1379,0xb2baf05e0b5e2cec,HIDE,ANY,"Не дыши... кажется, тень только что прямо мимо окна проскользнула",Don't breathe... a shadow just slid past the window.
+1380,0x4f11571fb9e85801,HIDE,ANY,"Залезем под трубы в углу, там нас с прохода вообще не видно","Crawl under the corner pipes, nobody can spot us from the hall."
+1381,0xc6907bb619b3218a,HIDE,ANY,"Спрячь белую тряпку под куртку, в потёмках за километр светится!",Tuck that white rag inside your coat! Glows a mile off in the dark!
+1382,0xa610613e584bff26,HIDE,ANY,"Сидим в темноте как кроты... хоть бы кто-нибудь тихо шепнул, сколько ещё ждать",Sitting like moles in the dark... wish someone knew how long till all-clear.
+1383,0xe21ff8c6c5935554,HIDE,ANY,"Если крышка люка звякнет — всё, пропали мы с потрохами","If that hatch lid clinks once, we're dead meat."
+1384,0xb23c93f94bb4a59c,HIDE,ANY,"Руки не дрожите, чёрт возьми... воткни уже этот клин до конца!","Steady hands, damn it... jam that wedge all the way home!"
+1385,0x4bf3e74377d1c269,FOG,CITIZENS,Маски натянули?!,Masks on yet?
+1386,0xe0207ba83aec2e46,FOG,CITIZENS,К щели не лезь!,Stay off the crack!
+1387,0x1873ab6d7ff14f2b,FOG,CITIZENS,Детей в угол! К стене!,Kids in the corner! Against the wall!
+1388,0xdf9a973d62ace140,FOG,CITIZENS,"Под дверь мокрую тряпку запихай, сквозь порог уже тянет!",Shove a wet rag under the door! It's seeping under the sill!
+1389,0x8b1f70fd61808590,FOG,CITIZENS,"К замку не подходите близко, пока зелёная лампа не загорится!",Keep back from the lock until the green bulb comes on!
+1390,0x38302e344357fa99,FOG,CITIZENS,Чуете?! Сладковатым потянуло из-под порога... молчите все!,Smell that? Sweet draft under the door... everybody quiet!
+1391,0x761b2e474b253534,FOG,CITIZENS,"Ой господи, снаружи по железу скребёт... не дышите так громко!","Oh God, it's clawing the iron outside... don't breathe so loud!"
+1392,0x4c5f0e5bf790a583,FOG,CITIZENS,"Если эта старая дверь не выдержит, куда бежать-то? За ней же шахта!","If this old door gives way, where do we run? There's only the shaft!"
+1393,0x12889b39fb572604,FOG,CITIZENS,Слышите?! Прямо в замочную скважину кто-то сипло сопит!,Hear that? Something's wheezing right into the keyhole!
+1394,0x35498407d8ff8656,FOG,CITIZENS,В горле першит до слёз... у всех маски плотно натянуты?,My throat burns till my eyes water... everyone's mask tight?
+1395,0xd890931ac5796090,FOG,CITIZENS,"Не жди отбоя в коридоре, дурак! Беги к тамбуру, пока створка не села!","Don't wait out there, fool! Sprint for the airlock before the leaf drops!"
+1396,0xbce81abd9e9410d2,FOG,CITIZENS,Сирена воет! Бросай баулы и давай скорее к железной двери!,Siren's wailing! Drop the bags and get to the steel door!
+1397,0xf5c8ba5636181e41,FOG,CITIZENS,"Йодом воняет так, аж глаза щиплет... скорее в закрытый шлюз!","Reeks of iodine, stings the eyes... inside the sealed lock, hurry!"
+1398,0x913542fd681642ca,FOG,CITIZENS,"Свет потух, а фиолетовый дым уже прямо по ногам стелется, господи...","Lights died, and violet smoke's already pooling around our boots, God..."
+1399,0x1f80d70f2ea5cd8d,FOG,CITIZENS,Не открывай! Не смотри в глазок!,Don't open! Don't look through the peephole!
+1400,0xa2c749b91de6a2ef,FOG,CITIZENS,"Вода в кружке мелкой рябью пошла — значит, эта гадость уже у двери",Water in the mug's rippling... means that filth is right at the door.
+1401,0xe469e4cfe6a88160,FOG,CITIZENS,"Кто платок потерял, бери мой запасной и мочи из фляги скорее!","Lost your scarf? Take my spare and soak it from the flask, quick!"
+1402,0x140df82a1305d3e5,FOG,CITIZENS,"Голова кружится от этой сладости... дышите неглубоко, бабы!","That sweet stench makes my head spin... shallow breaths, women!"
+1403,0xdf8cfa602abfa029,FOG,CITIZENS,"Скребут... прямо по нашей двери скребут, как когтями по жести!",Scratching... scraping right across our door like claws on tin!
+1404,0xcaffd0a62730e669,FOG,CITIZENS,"Не отвечай! Это не дядя Коля зовёт, он ещё вчера на смену не вышел!","Don't answer! That's not Uncle Kolya calling, he missed his shift yesterday!"
+1405,0xcd3f1c423dcfbbb8,FOG,CITIZENS,"Девочка моя, закрой ушки ладошками и смотри только на маму...","Sweetheart, cover your ears and look only at mama..."
+1406,0x552022626cd74643,FOG,CITIZENS,"Уплотнитель по краю пузырится! Держите клин всем весом, мужики!","The rim gasket's bubbling! Put your weight on that wedge, men!"
+1407,0x4da814b80e84c08,FOG,CITIZENS,Сколько ещё эта мгла за окном висеть будет? Второй час ведь стоим!,How long is that haze gonna hang outside? We've stood here two hours!
+1408,0x43f7253becd6b9a8,FOG,LIQUIDATORS,Маски! Быстро!,Masks on! Move!
+1409,0x8901cd9bfad3dd5d,FOG,LIQUIDATORS,Травит! Держи клин!,She's leaking! Hold the wedge!
+1410,0x95d86f048b53d95e,FOG,LIQUIDATORS,Рации на ноль! Перекличка глазами!,Radios off! Eye contact roll call!
+1411,0x1efac0a261307668,FOG,LIQUIDATORS,"Туман густой, стволы вниз! По теням без опознания не палить!","Thick fog, muzzles down! No blind firing at shadows!"
+1412,0x3858e36ec479252a,FOG,LIQUIDATORS,"Маски плотнее к лицу прижмите, ждём, пока за дверью всё уляжется",Seat your masks tight. Wait until it settles outside.
+1413,0x6cc1058e252a289c,FOG,LIQUIDATORS,"По коридору глухая тишина, держим засов до зелёного сигнала",Dead quiet in the hall. Hold the bolt till the green lamp.
+1414,0x16aeb867308a4944,FOG,LIQUIDATORS,Клапан на маске уже инеем схватило... дотерпеть бы до конца волны,Frost's seizing the mask valve... just hold out past the Surge.
+1415,0x6e036dc429d852f5,FOG,LIQUIDATORS,К проёму ни шагу! Пусть хоть ломом снаружи бьют — приказ не открывать!,"Off the doorway! Even if they pry it with iron, orders say stay shut!"
+1416,0x911127227ecf4654,FOG,LIQUIDATORS,"Створка гудит как колокол, аж в зубах отдаёт... держим стальной клин!",Door leaf's ringing like a bell in my teeth... hold the steel wedge!
+1417,0xa5e743770bf9d1dc,FOG,LIQUIDATORS,Туман пошёл! Герму на засов!,Fog's rolling! Bolt the blast door!
+1418,0xa666cc45d5de4cd7,FOG,LIQUIDATORS,"Противогазы надели все?! Коридор списан, держим внутренний контур!","Gas masks sealed? Corridor's written off, hold the inner perimeter!"
+1419,0x5c259d9e88b54e4f,FOG,LIQUIDATORS,Живо к шлюзу! Кто без маски остался — в середину отсека!,"To the airlock! Anyone without a mask, center of the bay!"
+1420,0xcef8957b295d032b,FOG,LIQUIDATORS,Опять эта фиолетовая дрянь полезла... закручивай вентиль на максимум!,Violet filth's seeping again... crank that intake valve shut!
+1421,0xa6389d4d77b15831,FOG,LIQUIDATORS,"Не суетись под рукой, шагом двигай к двери — все успеем войти","Quit shoving, steady pace to the seal! Everyone gets inside!"
+1422,0x4847aca14caa9f75,FOG,LIQUIDATORS,Маски! Все в укрытие!,Mask up! Everyone into shelter!
+1423,0x55d2217c5dc7e4ff,FOG,LIQUIDATORS,Фильтр свистит на вдохе — готовь запасную коробку прямо в темноте,Filter's whistling on inhale! Ready your spare canister in the dark!
+1424,0x29de58b6aca75299,FOG,LIQUIDATORS,"Сквозь эту муть фонарь на два шага не пробивает, как в молоке",Lamp won't cut two paces through this murk. Thick as milk.
+1425,0x15bdb318d6a63dd8,FOG,LIQUIDATORS,"Запах сладкий и металлический — классика, сейчас попрут твари с нижних",Sweet copper stink. Textbook. Things from below'll rush any second.
+1426,0xf874f0c484e61f72,FOG,LIQUIDATORS,"Кто-то кашляет за перегородкой?! Проверь, свой ли фильтр не пробило",Someone coughing past the partition? Check your buddy's canister!
+1427,0xd821015a4e483cab,FOG,LIQUIDATORS,"Дверной глазок заволокло изнутри — ни чёрта не разглядеть, что в холле",Viewport frosted over from inside. Can't see a damn thing in the hall.
+1428,0x824a3e3b20d7d56f,FOG,LIQUIDATORS,"Под ногами железо ледяное стало от тумана... двигайся, чтобы не околеть",Deck steel went ice cold from the Fog... keep flexing so you don't freeze.
+1429,0x4fc64b9e3470dc85,FOG,LIQUIDATORS,"Боец, не спи у засова! Как зелёная мигнёт — сразу снимаем клин и на выход","Stay sharp on that bolt! Soon as green blinks, pull the wedge and move."
+1430,0xf62a03b12da73534,FOG,LIQUIDATORS,"Если мгла прорвёт резину, бьём по аварийному клапану и отходим к лифтам","If the haze eats through the rubber, hit the dump valve and fall back to the lifts."
+1431,0x1fc93632fb6cd312,FOG,CULTISTS,Тише! Оно у двери!,Hush. It is at the door.
+1432,0x19bf397009fb58c0,FOG,CULTISTS,Свечу погаси!,Pinch out the candle.
+1433,0x1ca527c377a8bf9a,FOG,CULTISTS,Не шевелись! Комнаты меняются местами!,Stand still. The rooms are changing places.
+1434,0x4541498d8e90e976,FOG,CULTISTS,"Тс-с... скребут снаружи по железу. Помолчим, и оно пройдёт мимо","Shh... nails on the iron outside. Keep still, and it will pass."
+1435,0xe9c53eaaee6bd4dd,FOG,CULTISTS,"Не отвечай на стук, кто бы там ни звал тебя твоим же голосом","Do not answer the knock, though it calls you in your own voice."
+1436,0x1e6302584de4fe1d,FOG,CULTISTS,"Слышишь, под дверью свечка сама собой погасла? Значит, уже у порога",See how the floor candle went out by itself? It stands at the threshold.
+1437,0x2aa25b793e33febf,FOG,CULTISTS,"За стеной вдруг тихо стало, как под водой... волна совсем близко",All at once the far wall went quiet as deep water... the Surge is near.
+1438,0xaf63b5c20087a71f,FOG,CULTISTS,"Гляди, ручка сама повернулась, но засов держит — не отводи глаз","Look, the handle turned alone, yet the bolt holds. Do not blink."
+1439,0xdd29c39a555e4844,FOG,CULTISTS,"За дверью называют имена из старого списка... молчи, слышишь меня?!","Outside they are reading names off the old roster... stay silent, hear me."
+1440,0x39ad0db18908ebb9,FOG,CULTISTS,"Бетон поёт низко и протяжно... заходи скорее в комнату, не стой в пролёте!","The concrete hums low and long... step inside, do not linger on the landing."
+1441,0xf4977e536a7a2ee7,FOG,CULTISTS,"Воздух стал сладким и тяжёлым — задержи дыхание, скоро уйдёт дальше","The air grew sweet and heavy. Hold your breath, it passes soon."
+1442,0xe7da88ad74a5a917,FOG,CULTISTS,Это просто перемена мест... запрись изнутри и не мешай коридору,Only the shifting of rooms... lock from within and do not hinder the hall.
+1443,0x24148e3cf0afa00f,FOG,CULTISTS,"Йодом запахло сквозь щель? Хорошо, что мы успели прикрыть створку вовремя",Iodine through the seam? Good thing we drew the door leaf in time.
+1444,0xf44fb42dbc63e7ba,FOG,CULTISTS,"Тяжёлый воздух давит сверху... сядь на пол, у самого низа дышится легче","Heavy air presses from above... sit on the floor, lower down breathes easier."
+1445,0x639f950511271c3f,FOG,CULTISTS,Молчи! Оно слушает дыхание!,Quiet. It listens for breath.
+1446,0x7daeb0f5310de5e4,FOG,CULTISTS,"Пока туман стелется по этажу, старые замки сами отпираются, если не клинить","While the Fog crawls the floor, old locks unlatch themselves unless wedged."
+1447,0x25ccd9f00487f679,FOG,CULTISTS,Не гляди в щёлку на этот фиолетовый свет — глаза потом три дня болят,Do not peer through the crack at that violet glow. Your eyes will ache for three days.
+1448,0xcba16b1d7fcba6c3,FOG,CULTISTS,"Те, кто остались снаружи, уже не постучат в нашу дверь по-человечески",Those left outside will not knock on our door like people anymore.
+1449,0xdf811c14a35a0701,FOG,CULTISTS,"Тёплая стена греет нас, пока белая муть грызёт железо в коридоре",The warm wall shelters us while white haze gnaws the iron outside.
+1450,0x952c80396bf7e66c,FOG,CULTISTS,"Держи руку соседа в полной темноте, чтобы в тишине не потерять себя","Hold your neighbor's hand in the dark, lest the silence misplace you."
+1451,0xc620f8571444a3c4,FOG,CULTISTS,Липкая роса выступает на холодном замке... не касайся её голым пальцем,Sticky dew beads on the cold latch... never touch it with bare fingers.
+1452,0x21848b73ec41fdae,FOG,CULTISTS,"Прошлый раз за дверью плакал ребёнок, а когда открыли — там был только пар","Last time a child wept outside, and when we opened, only steam stood there."
+1453,0x3b3ea6e57a38560a,FOG,CULTISTS,"Когда мгла уляжется, первым делом перекрести порог сухим мелом","When the haze settles, first draw dry chalk across the threshold."
+1454,0x910f1338d0a0fb07,FOG,SCIENTISTS,Клапан закрыли?!,Did you shut the valve?
+1455,0x5e9e015b2589a277,FOG,SCIENTISTS,Прибор зашкалил! Считаем по часам!,Meter's pegged! Count by wristwatch!
+1456,0xdab40e43e2b2a76e,FOG,SCIENTISTS,Самописец сдох на пике волны! Время запомнили?! Пишите прямо на руку!,Plotter died at peak Surge! Mark the time! Write it on your sleeve!
+1457,0x36a30c461b3d94db,FOG,SCIENTISTS,Сквозняк пропал мгновенно — убирайте склянки в сейф и отходите от стыка!,"Draft dropped to zero instantly! Vials in the safe, step off the seam!"
+1458,0x9bad96412e57a811,FOG,SCIENTISTS,"Свет стал вязким, интересно, какая тут оптическая плотность взвеси?",Light's gone viscous. Wonder what the optical density of this aerosol is...
+1459,0x3b957dba20e5ad85,FOG,SCIENTISTS,"Вся аппаратура в перегрузе, сидим тихо и бережём кислород",Every gauge is overloaded! Sit still and conserve oxygen!
+1460,0x9f01f4ec2f92a07a,FOG,SCIENTISTS,Вытяжку перекрыли вовремя?! Активный фон прёт прямо сквозь щель!,Did we shut the exhaust in time? Active mist is pushing through the crack!
+1461,0x9866ef48b1280452,FOG,SCIENTISTS,"Сквозь резину сочится фиолетовая муть, ставьте фильтр на максимум!",Violet haze is weeping past the rubber! Crank the scrubbers to max!
+1462,0x7451bbd45d8edc83,FOG,SCIENTISTS,"Давление падает прямо на глазах! Проверьте замок, дверь же травит!","Pressure's dropping fast! Check the latch, the seal's bleeding!"
+1463,0xbb47849ea94c28f0,FOG,SCIENTISTS,Концентрация озона подскочила втрое! Кто последний проверял клапан?!,Ozone tripled! Who checked the intake valve last?
+1464,0x416ce412b43c90ba,FOG,SCIENTISTS,"Без паники, коллеги! Сначала полная герметизация, а замеры запишем потом!","No panic, colleagues! Full containment first, log the curves later!"
+1465,0x7bb5d12923e1b7a4,FOG,SCIENTISTS,Йодом пахнет всё сильнее! Хватайте полевой журнал и бегом в шлюз!,Iodine's spiking! Grab the field binder and get into the airlock!
+1466,0x88263947a89cb77d,FOG,SCIENTISTS,"У меня датчик с ума сошёл, но я без металлического ящика не уйду!","My dosimeter's gone haywire, but I'm not leaving the steel case behind!"
+1467,0x3563e2bf147e6813,FOG,SCIENTISTS,Фиксирую кристаллизацию влаги прямо на стекле смотрового окна...,Observing moisture crystallizing straight onto the viewport glass...
+1468,0xe15d12e16f4fdefd,FOG,SCIENTISTS,Не вдыхайте эту сладкую примесь без респиратора — отёк лёгких за три минуты!,Don't breathe that sweet vapor unfiltered! Pulmonary edema in three minutes!
+1469,0xc23a0cc063453b54,FOG,SCIENTISTS,Слышите характерное потрескивание статики? Это ионизация тумана на подходе!,Hear that static crackle? The aerosol's ionizing as it rolls in!
+1470,0x55918d9289dabd2b,FOG,SCIENTISTS,Стеклянные колбы вибрируют в штативе... акустический резонанс с волной!,Glass flasks are humming in the rack... acoustic resonance with the Surge!
+1471,0x9791ecfb1390619f,FOG,SCIENTISTS,"Кто из практикантов остался снаружи?! Нет, открывать сейчас нельзя!","Which intern's still outside? No, we cannot unseal right now!"
+1472,0x409073cb53112626,FOG,SCIENTISTS,Дышим строго по счётчику — запас воздуха в баллонах рассчитан на час,Breathe by the gauge! Tank reserves give us one hour at most!
+1473,0x8b9ec5492771ae6c,FOG,SCIENTISTS,Аномальная дымка преломляет луч фонаря под острым углом... поразительно!,This haze bends the torch beam at an acute angle... extraordinary!
+1474,0xdd765f418371b316,FOG,SCIENTISTS,"Если индикаторная бумажка посинеет, сразу переходите на изолирующий режим!","If the test strip turns blue, switch straight to closed-circuit air!"
+1475,0x6bd013a029e51f1b,FOG,SCIENTISTS,"Тишина, как в барокамере... только сердце в висках стучит, как маятник",Quiet as a pressure chamber... just my pulse hammering like a pendulum.
+1476,0x737014343ca1e636,FOG,WILD,В тамбур! Живо!,Into the airlock! Move!
+1477,0x877845bbc03996a4,FOG,WILD,Задохнёмся! Бегом!,We'll choke! Run!
+1478,0x552fa4b39976f59f,FOG,WILD,Сумку к груди! Не дыши!,Hug your bag! Don't breathe!
+1479,0xe9924ed62ebd695,FOG,WILD,"Сладким из шахты потянуло! Бросай тяжёлое железо, дуй к двери!","Sweet stink from the shaft! Drop the heavy scrap, run for the door!"
+1480,0x4dd3ef047874ec67,FOG,WILD,"Бычок туши об сапог, идиот!! Пусть эта гадость мимо нашей каморки проползёт!","Stub that smoke on your boot, moron! Let that filth crawl past our cubby!"
+1481,0x88b58b9d5a99ae6,FOG,WILD,"Кому щас барахло дороже собственной шкуры, тот сам в тумане и сдохнет","Care more about junk than your hide, go choke in the Fog yourself!"
+1482,0x5ed1538c03bc9d91,FOG,WILD,Прижмись спиной к тёплому баку и заткнись... переждём как-нибудь,Back against the warm tank and shut up... we'll ride it out.
+1483,0x91ddde9b61483670,FOG,WILD,"Сиди тихо, как мышь под полом — там уже кто-то по коридору шоркает",Quiet as a rat under the floorboards! Something's shuffling out there!
+1484,0xe1f499b007a8dfd5,FOG,WILD,"Кто сейчас чихнёт — сам пойдёт проверять, прошёл туман или ещё висит!",Anyone sneezes right now goes outside to check if the Fog's cleared!
+1485,0xe11c9fe77f9428b1,FOG,WILD,"Ревун пошёл! Кидай ящики, ломись к железной двери!",Siren's screaming! Dump the crates and scramble for the iron door!
+1486,0x2d4adf476527c1d1,FOG,WILD,"Йодом прёт со всех щелей! Бегом к шлюзу, пацаны, не то сгорим!","Iodine's pouring through every crack! To the lock, boys, or we burn!"
+1487,0x72feaad9d743a8e3,FOG,WILD,"Сирена орёт, а ты копаешься?! Потом заберёшь свой чёртов хлам!",Siren's howling and you're still rummaging? Grab your junk later!
+1488,0x7c1ab423045c4203,FOG,WILD,"Опять озон в носу свербит... похоже, ночевать придётся прямо в тесном тамбуре",Ozone's stinging my nose again... looks like we're sleeping in this cramped lock.
+1489,0x9b65ee6cd0a65d15,FOG,WILD,"Дуй к двери, чего встал как вкопанный?! Она ждать не будет!",Move to the door! What're you gawking at? It won't wait for you!
+1490,0x8670bd72f3e3f8b0,FOG,WILD,Респиратор на морду! Живо!,Slap that respirator on! Now!
+1491,0x8914bced6df9066e,FOG,WILD,"Чужой кашляет за дверью... пустим или ну его к лешему, чтоб не травил?","Stray coughing outside... let him in, or leave him so he doesn't leak gas?"
+1492,0x3e3224e362cad6e2,FOG,WILD,"Фильтр старый, еле тянет — ещё десять минут и сдохну без воздуха",Old filter's choking up... ten more minutes and I'm out of air.
+1493,0xb3f417de96324f10,FOG,WILD,Кто в моём кармане в темноте шарит?! Руку оттяпаю прямо по локоть!,Who's digging in my pocket in the dark? I'll hack your arm off at the elbow!
+1494,0x1e0499805d02b455,FOG,WILD,"Слышишь, туман как живой шипит за порогом... не подходи к замку!",Hear that Fog hissing outside like it's alive? Stay off the lock!
+1495,0x92a272e98c275d86,FOG,WILD,"Да сгинь ты уже, проклятая мгла, у нас вода в флягах кончается!","Drop dead already, damned haze! Our flasks are running dry!"
+1496,0x4c0dea7842f50ee8,FOG,WILD,"Чёрт, нащупать бы стену в этом киселе — ни зги не видно за шагом!","Damn, can't even feel a wall in this soup! Blind past one step!"
+1497,0xc52694d0979d209e,FOG,WILD,"Пацаны, если дверь сорвёт — рвём в вентиляционный колодец на ощупь","Boys, if the door blows, feel your way into the air shaft!"
+1498,0x6bcc1ecc1b98faf3,FOG,WILD,Запарился в этом респираторе сидеть... скоро там зелёный сигнал дадут?!,Baking alive inside this mask... when's that green light coming on?
+1499,0x279c808110c599d9,FOG,ANY,Кто там дышит?!,Who's breathing over there?
+1500,0x9b4274dfbeb2abc7,FOG,ANY,В шлюз! Скорее!,Into the airlock! Hurry!
+1501,0x32c53226015a1a40,FOG,ANY,Не дёргайся! Сиди как мебель!,Don't twitch! Sit still as furniture!
+1502,0xeb5c680d072f7edf,FOG,ANY,Погоди... тут же минуту назад глухая стена была! Откуда этот проём?!,Wait... that was blank concrete a minute ago! Where'd this doorway come from?
+1503,0x51c72e25b88b7b03,FOG,ANY,"Дышим через мокрую тряпку, у кого фильтра нет — и молчим до отбоя","No filter? Breathe through a wet rag, and stay silent till all-clear."
+1504,0x39b7f909c6bd8554,FOG,ANY,Снаружи будто тяжёлые ящики кто-то переставляет... жуть какая берёт,Sounds like someone's dragging heavy crates outside... gives me the creeps.
+1505,0x1145dc269346f58d,FOG,ANY,"Держись за железный поручень, под сапогами пол какой-то мягкий стал!",Grab the iron rail! The floor just went soft under my boots!
+1506,0xafa9512fe8bd24e9,FOG,ANY,"Слушай старые трубы, а не голоса за дверью — голоса сейчас нагло врут","Listen to the old pipes, not the voices outside. Voices lie right now."
+1507,0x39dd512e173fee2,FOG,ANY,Туман прямо по стальным петлям лижет снаружи... хоть бы дверь выдержала!,Fog's licking straight along the steel hinges outside... hope the door holds!
+1508,0x529475b104405fe0,FOG,ANY,Фиолетовая муть уже лезет под порогом! Затыкайте щель тряпками скорее!,"Violet haze is creeping under the sill! Cram rags in the gap, fast!"
+1509,0x35de1e7847fffa91,FOG,ANY,"Не крутись лишний раз, не жги зря последний кислород в тесноте","Stop squirming, don't burn up the last oxygen in this box!"
+1510,0xe4a789cfafbf7040,FOG,ANY,"Порог вроде держит, даже не свистит... потерпим ещё немного","Sill seems tight, not even whistling... hang on a bit longer."
+1511,0xce89484fd02defc4,FOG,ANY,"Туман с горячим паром смешался, хоть глаз выколи — на вытянутую руку пусто!",Fog mixed with hot steam! Can't see my own hand at arm's length!
+1512,0x103e9cad48cd360a,FOG,ANY,На стекле иней фиолетовый выступил... не трогай замок голыми руками!,Violet frost's crusting the glass... don't touch that lock bare-handed!
+1513,0x73a42582ced809df,FOG,ANY,"Скребёт прямо под дверью!! Тихо все, к засову вообще не подходить!","Scraping right beneath the door! Shut up, stay clear of the bolt!"
+1514,0x22262c35c7799091,FOG,ANY,Вентиляция на всас пошла — всю эту гадость прямо под дверь затягивает!,Vents reversed intake! It's sucking that poison straight under the door!
+1515,0x24a94d34299370e8,FOG,ANY,Закрой лицо тряпкой! Живо!,Tie a rag over your face! Move!
+1516,0xf01ea8f69e1394bc,FOG,ANY,Тс-с! За дверью кто-то стоит!,Shh! Someone's standing outside the door!
+1517,0x4a463fcdf1145f81,FOG,ANY,"Сладкий вкус на губах появился... бегом к маске, пока в горле не запершило!",Tasting sweet on my lips... get to a mask before it hits your throat!
+1518,0xa8e9efb9cd6b1861,FOG,ANY,"Ничего не вижу впереди... ты где?! Дай руку, не потеряйся в этом тумане!",Can't see a thing ahead... where are you? Grab my hand in this Fog!
+1519,0xded4e50e5bfd61d9,FOG,ANY,Лампочка над дверью еле тлеет красным... всё остальное мгла сожрала,Door bulb's barely glowing red... the haze swallowed everything else.
+1520,0x3f7ad64795e1ccc9,FOG,ANY,Слышите шипение? Будто масло на сковородке по всему коридору шкворчит,Hear that hissing? Like oil spitting in a pan down the whole hall.
+1521,0x9ddf6a78fd06ebe0,FOG,ANY,Долго ещё стоять взаперти? У меня уже ноги от тесноты затекли напрочь,How much longer locked in here? My legs went dead numb ten minutes ago.
+1522,0xed7066fb5370a7f1,FOG,ANY,Не срывай клин раньше сигнала! Полгода назад так целый подъезд положили,Never pull the wedge before the bell! Killed a whole stairwell six months back.
+1523,0xfaafc1bc374f407f,FOG,ANY,Вода из-под двери потекла тёмная и густая... поднимайте вещи выше с пола!,Dark thick water's seeping under the door... lift your gear off the floor!
+1524,0x944544b6c7ce9e78,FOG,ANY,Хорошо хоть мы впятером успели... вон на том пролёте никто не добежал,At least the five of us made it... nobody on that far landing did.
+1525,0x1e0728400ac6412e,FOG,ANY,"Дыши ровно, не паникуй — паника воздух съедает быстрее любого бега","Breathe steady, don't panic. Panic burns air faster than sprinting."
+1526,0xfb8f31eb66bfc670,AFTER,CITIZENS,"Сначала пересчитай своих, потом вещи собирай","Count your own first, then pack your bags."
+1527,0x708c5651541497b8,AFTER,CITIZENS,"Кровь на полу ещё не высохла, а от коменданта опять ни слова","Floor's still wet with blood, and not a peep from the warden."
+1528,0x7197abd6669bfbcc,AFTER,CITIZENS,"Живые все?! Сначала перекличка по семьям, потом уже вода и чай","Everyone alive? Family roll call first, tea and water after."
+1529,0x3fe29c7c903e4f6e,AFTER,CITIZENS,"На площадке свежая липкая слизь, обходите по сухому краю, не топчите!","Fresh slime on the landing. Stick to the dry edge, don't track it."
+1530,0x5a3a3875ae09e9ce,AFTER,CITIZENS,"Проверьте списки у дежурного, после каждой волны кто-нибудь пропадает?",Check the duty clerk's lists. Somebody always goes missing after a Surge.
+1531,0x8dcb057c6a773c8a,AFTER,CITIZENS,"Кто-то не добежал до двери... сапоги у порога стоят, а человека нет","Someone didn't make the door. Boots by the sill, nobody in 'em."
+1532,0x58b9cf7bb62c5609,AFTER,CITIZENS,"Ещё один не успел до гермы, накройте его хоть курткой, смотреть тошно","Another one caught outside the bulkhead. Toss a coat over him, makes my stomach turn."
+1533,0xe1d4b05db042070,AFTER,CITIZENS,"Вон покойник прямо в проходе лежит, и никто не убирает, завтра мы так же",Dead man right in the hallway and nobody moves him. Tomorrow that's us.
+1534,0x483591edb7a245ed,AFTER,CITIZENS,"Жетон с него сняли и всё, до свидания! Вот и вся их память о человеке",Took his tag and walked off. That's all a person's worth around here.
+1535,0x9bd837465069354c,AFTER,CITIZENS,"Хлором от бедняги несёт, значит, задохнулся уже у самой закрытой двери",Reeks of chlorine. Poor soul choked right up against the shut seal.
+1536,0x90d6ef2aaa8fba88,AFTER,CITIZENS,"Выжили, слава богу! Хоть бы вода после этой волны пошла в кранах","Made it through, thank God. Maybe the taps will run now the Surge's passed."
+1537,0x314445e929c421f8,AFTER,CITIZENS,"Не трогай чужой рюкзак у стены, вдруг хозяин просто за угол вышел?",Leave that pack by the wall alone. Might be whoever owns it just stepped round the corner.
+1538,0x8da3baf6ec9f325a,AFTER,CITIZENS,"Стены опять мокрые насквозь, придётся солью посыпать, иначе плесень пойдёт",Walls are weeping straight through again. Scatter salt on 'em before the mold sets in.
+1539,0x14c6ae6b83f00a13,AFTER,CITIZENS,"Уф, пронесло! Ноги до сих пор трясутся, дайте хоть присесть на ящик","Whew, dodged that one. Legs are still jelly, let me sit on a crate a minute."
+1540,0x9fe9cbc89b37aab6,AFTER,CITIZENS,Кто видел мальчишку с четвёртого марша? Он перед сиреной за водой пошёл!,Anyone seen the boy from the fourth flight? Went for water right before the siren.
+1541,0x267efa88bde0186d,AFTER,CITIZENS,"Лампочку над входом разбило, теперь в коридор хоть с лучиной выходи",Bulb above the entry's smashed. Might as well carry a pine splinter down this hall.
+1542,0x8300e6e713c6b63a,AFTER,CITIZENS,"Воздух вроде прояснился, только воняет палёным мясом и мокрым железом","Air's clearing up, sort of. Still stinks of burnt meat and wet iron."
+1543,0xefff1afe7c38951b,AFTER,CITIZENS,"Помогите оттащить тело в сторону к шахте, дети же мимо ходят!",Help me drag the body over by the shaft. Kids gotta walk past here.
+1544,0x49ebf754082712e2,AFTER,CITIZENS,"У меня руки так дрожат, что защёлку на двери с третьего раза откинула",Hands shook so bad it took me three tries to throw the latch.
+1545,0xd7f8e1c8052c4a2d,AFTER,CITIZENS,"Проверь замок на бытовке, после волны все двери опять перекосило",Check the utility room lock. Every Surge warps the frames out of true.
+1546,0xbfae1da865157ae3,AFTER,CITIZENS,"Слава тебе господи, все наши целы! Сейчас кипяточку согреем","Thank heaven all ours are whole. Come on, let's get the kettle going."
+1547,0x8fa94d2f9d4b662f,AFTER,CITIZENS,"Отдышались? Ну, берите тряпки, надо проход от фиолетовой жижи отмыть","Caught your breath? Grab a rag then, we gotta scrub this purple muck off the hall."
+1548,0xe4726a24751ef45c,AFTER,LIQUIDATORS,"Сначала зачищаем проход от слизи, потом уже спрашиваем фамилии","Clear the passage of slime first, ask names second."
+1549,0xcac961b0345b755,AFTER,LIQUIDATORS,"Оружие изъять в опись, стреляные гильзы до осмотра не трогать!",Bag the weapons for inventory. Don't touch spent casings till inspection.
+1550,0xa78b65859a9adc0a,AFTER,LIQUIDATORS,"Осматриваем стыки и вентиляцию, без доклада пост не оставлять!",Check every seam and vent duct. Nobody leaves post without reporting in.
+1551,0x3f8b15950239eaa,AFTER,LIQUIDATORS,"Слизь выгорела, но фильтр забит насквозь — меняем коробки прямо сейчас","Slime burned off, filter's choked solid. Swap canisters right now."
+1552,0x2f0e6ce40769fcd4,AFTER,LIQUIDATORS,"Осмотреть подвесные шлюзы и машинный зал, доложить об утечках по рации!",Inspect the suspended airlocks and turbine hall. Radio in any leaks.
+1553,0xc9932f51e07e2d35,AFTER,LIQUIDATORS,"Смени фильтр, проверь засов и доложи о свежих завалах наверх!","Swap your filter, test the deadbolt, and report fresh collapses upstairs."
+1554,0x8df91e10db57c2ab,AFTER,LIQUIDATORS,"Убираем гильзы, записываем потери в вахтовую книгу, смена продолжается","Sweep the casings, log the casualties in the watch book. Shift's not over."
+1555,0xaea2dd7f6373cfec,AFTER,LIQUIDATORS,"Двухсотый прямо на перекрёстке... жетон снять, отметить в наряд-листе","Body right at the junction. Pull the tag, mark it on the roster."
+1556,0xfacd355b4d8f1882,AFTER,LIQUIDATORS,Тело не трогать до санобработки! Плёнка на коже ещё не остыла,Hands off the corpse till decon! That film on the skin hasn't cooled yet.
+1557,0xaa3807f27c4862aa,AFTER,LIQUIDATORS,"Опись ведём строго по порядку: жетон, обувь, содержимое карманов","Inventory by the book: dog tag, boots, then pocket contents."
+1558,0x3bb6a25b3f9c00fc,AFTER,LIQUIDATORS,"Волна ушла, считаем личный состав, меняем коробки и выходим в коридор","Surge's clear. Headcount, fresh canisters, then out into the corridor."
+1559,0x67161a8de944e5a2,AFTER,LIQUIDATORS,"Боец, проверь угол за шахтой: после тумана там всегда кто-то прячется","Trooper, check behind the shaft. Somebody always tucks in there after the Fog."
+1560,0x3ccff556ec8c4d9c,AFTER,LIQUIDATORS,"Связь с третьим ярусом восстановилась? Передайте, что наш блок уцелел",Comms up with the third tier yet? Tell 'em our block held.
+1561,0xf0c6e0dbad2731f9,AFTER,LIQUIDATORS,Свежий пролом в переборке у лестницы... кто там с той стороны ломился?,Fresh breach in the stairwell bulkhead. Who was hammering from that side?
+1562,0xaa6e4cd7ebf976a,AFTER,LIQUIDATORS,"Лицо у этого белое как мел, даже фильтр не открутил... жаль парня","Face's white as chalk, didn't even unscrew his filter. Shame about the kid."
+1563,0x68b8cda97418c4e2,AFTER,LIQUIDATORS,"Ботинки протрите от фиолетовой дряни, не тащите её в чистый тамбур!",Wipe that purple filth off your boots. Don't track it into the clean vestibule.
+1564,0x2dc369817ccad7c5,AFTER,LIQUIDATORS,"Живы, черти? Ну, отряхнулись, стволы на плечо и пошли сектор проверять","Still kicking, you bastards? Dust off, sling rifles, let's walk the sector."
+1565,0xb8b65cb10a489f95,AFTER,LIQUIDATORS,"Кто первый высунулся, проверяет тягу по коридору и подпор в шлюзе",First man out checks corridor draft and airlock pressure.
+1566,0x50f3884f27ca2f44,AFTER,LIQUIDATORS,Гильз насыпано как на стрельбище! Кто тут воевал перед самой сиреной?,Shells everywhere like a firing range. Who was shooting right before the siren?
+1567,0xe8df80ae52ee1f2,AFTER,LIQUIDATORS,"Не расслабляться после отбоя! Самосбор уходит, а мародёры вылезают сразу","Stay sharp after all-clear! Samosbor pulls back, scavs crawl straight out."
+1568,0x763e55612383f970,AFTER,LIQUIDATORS,"Замки клинит после каждой волны, дайте лом сюда, петлю поправить",Latches jam after every Surge. Hand me the crowbar to true this hinge.
+1569,0xd20ac2d07fc53a64,AFTER,LIQUIDATORS,"Флягу проверь и спать заваливайся, если смена подошла — выдохлись все",Check your canteen and hit the bunk once relief arrives. We're spent.
+1570,0xcef2fcd83e28ac0c,AFTER,CULTISTS,"Кто первым вернулся, тот пусть подержит дверь следующему путнику",Whoever came back first ought to hold the door for the next wanderer.
+1571,0x3f868eb62fe3f4c8,AFTER,CULTISTS,"Камень надолго запомнит того, кто первым выстрелил в тишине",Stone keeps a long memory for the first one to fire a shot in the quiet.
+1572,0xfecc95196cd1be77,AFTER,CULTISTS,"Соседний пролёт за углом пустой, не ходи туда, пока свежий мел не высох",Next landing round the bend is empty. Stay clear till the fresh chalk dries.
+1573,0x62831dc6727095fb,AFTER,CULTISTS,"Оставь корку хлеба у порога: тем, кто не дошёл до двери, она уже не нужна",Leave a crust of bread at the sill. Those who missed the door won't need it now.
+1574,0xe38e92bed9e8b1d5,AFTER,CULTISTS,"Волна ушла вниз, а на старых картах опять проступили чужие комнаты","The Surge sank downward, and strange rooms bled back onto the old maps."
+1575,0x30a984ffce24c60b,AFTER,CULTISTS,"Обновите белую черту у косяка, старая линия совсем осыпалась за ночь",Redraw the white chalk by the jamb. The old line flaked away overnight.
+1576,0xf68c47cf394e0b85,AFTER,CULTISTS,"Стык остыл, а у шахты свежая лужа: кто-то сегодня заплатил дважды?","The seam has cooled, yet a fresh puddle sits by the shaft. Did someone pay twice today?"
+1577,0xff6b466e3016ed75,AFTER,CULTISTS,Бетон принял его ровно и тихо... не бери с покойника ничего без соли,Concrete took him quiet and level. Take nothing from the dead without salt.
+1578,0xb0c80d14b060b733,AFTER,CULTISTS,"Не тащите тело за ноги по чистому полу, возьмите за плечи с уважением",Do not drag him by the heels over a clean floor. Lift by the shoulders with care.
+1579,0x93fe7619598f1475,AFTER,CULTISTS,"Отмывать порог надо было до рассвета, а не после чужой беды","The threshold should have been washed before dawn, not after someone's grief."
+1580,0x2ac594ba8c737488,AFTER,CULTISTS,"Посиди немного у тёплой трубы, не вскакивай сразу, дай тишине осесть","Sit a while by the warm pipe. Don't rush up yet, let the quiet settle."
+1581,0x1afa2ccb1b7d611d,AFTER,CULTISTS,"Лицо спокойное у старика... видно, ушёл во сне ещё до того, как завыло",Old man's face is peaceful. Must have slipped away in his sleep before the sirens.
+1582,0x428d76b0c34181fc,AFTER,CULTISTS,Кто-то оставил горящую свечу на пустом ящике... свои ещё вернутся?,Someone left a lit candle on an empty crate. Are their own still coming back?
+1583,0x142b03226b117ede,AFTER,CULTISTS,"Посмотри, дверь сама приоткрылась без скрипа, значит, нам разрешили выйти","Look, the door eased ajar without a squeak. We are permitted to step out."
+1584,0xf6ebfb5f18dfc373,AFTER,CULTISTS,"Не наступай на бурые разводы у плинтуса, они ещё помнят горячий шаг",Do not step on the brown stains by the skirting. They still remember a warm stride.
+1585,0x5a96566f423e1ead,AFTER,CULTISTS,"Имя погибшего запишем углём на балке, чтобы не затерялось в бумагах",Write the dead man's name in charcoal on the beam so paper won't lose him.
+1586,0x18195dc99e7e98,AFTER,CULTISTS,"Сырость уходит обратно в подпол, сегодня пронесло мимо нашего порога",Dampness slips back down to the crawlspace. Today it passed our sill by.
+1587,0xd594913e9bc1c078,AFTER,CULTISTS,"Вдохни глубже и поблагодари крепкий засов, он до утра нас сберёг",Breathe deep and thank the stout deadbolt. It kept us safe till morning.
+1588,0x2546858484e2f925,AFTER,CULTISTS,"Чужие сапоги стоят у лестницы без хозяина... не надевай их, пропащий путь","Masterless boots sitting by the stairs. Do not put them on, that road leads nowhere."
+1589,0xc4810eba0c32008e,AFTER,CULTISTS,"Тёплая тишина после бури всегда сладкая, как первая вода после поста","Warm stillness after the storm is always sweet, like first water after a fast."
+1590,0x81b6de8af8bde65d,AFTER,CULTISTS,Проверьте углы со свечой! Вдруг кто-то раненый под лавку закатился?,Search the corners by candlelight. Someone hurt might have rolled under a bench.
+1591,0x3a091c30af1ab487,AFTER,CULTISTS,"Не ругай тех, кто не успел войти, у каждого свой час и своя дверь",Do not scold those who missed entry. Each soul has its hour and its own door.
+1592,0x7b84da1026d4daf6,AFTER,SCIENTISTS,"Повторяющийся след на стене! Это уже не случайность, а устойчивый образец","A recurring trace on the wall. That is no longer chance, that is a stable sample."
+1593,0xd423dba4bd35720a,AFTER,SCIENTISTS,"Показания на бумагу, сапоги в известь, и только потом общий отчёт","Readings onto paper, boots into limewash, and only then the full report."
+1594,0xe5292b694a89de40,AFTER,SCIENTISTS,"Соберите белый налёт со створки в пробирку, пока влажность не упала!",Scrape the white residue off the leaf into a vial before humidity drops.
+1595,0xb48b48ff782b1864,AFTER,SCIENTISTS,После волны на бетоне следы кристаллизации: журнал и пинцет на стол!,"Crystallization tracks on the concrete after the Surge. Logbook and forceps, now."
+1596,0x4ef2318625e66c06,AFTER,SCIENTISTS,"После отбоя на холодных трубках свежий кристалл, берите пробы скорее!",Fresh crystal growth on the cold tubes after all-clear. Collect samples immediately.
+1597,0x78c0b358df4b4c8e,AFTER,SCIENTISTS,"Снимите стерильный мазок с косяка, пока конденсат ещё не испарился",Take a sterile swab off the jamb before the condensation evaporates.
+1598,0x86f4380fa96cdae9,AFTER,SCIENTISTS,"Воздух после волны слишком едкий, замерьте остаточный фон перед выходом",Post-Surge air is far too caustic. Measure residual background before stepping out.
+1599,0xa1cab9b4455fe897,AFTER,SCIENTISTS,"Свежее тело... характерный ожог слизистой, похоже на тяжёлый хлорный пар","Fresh cadaver. Characteristic mucosal burn, consistent with heavy chlorine vapor."
+1600,0x370d4a98b0b08299,AFTER,SCIENTISTS,"Точную причину даст только вскрытие, хотя кого оно здесь интересует?","Only an autopsy gives the exact cause, though who around here still cares?"
+1601,0x9838957b09725ec5,AFTER,SCIENTISTS,"Химический ожог на кистях, значит, бедняга схватился за горячий засов",Chemical burns on both palms. Poor devil grabbed a superheated bolt.
+1602,0x6246e83eb0efee02,AFTER,SCIENTISTS,"В журнале запишем как объект, человеком назовём позже, когда отойду от шока",Log it as a specimen for now. We will call him a man once the shock wears off.
+1603,0x34d1e9f514b140b2,AFTER,SCIENTISTS,"На стекле криокамеры иней лёг странным узором, это точно не обычный мороз",Frost on the cryo-chamber glass formed a peculiar lattice. Not ordinary ice.
+1604,0x41e01fbc2a0e34eb,AFTER,SCIENTISTS,"Кто выжил? Отмечайтесь в табеле, надо обновить список дежурных лаборантов",Who survived? Sign the attendance sheet so we can update the duty lab roster.
+1605,0xc3dc7f56feb64446,AFTER,SCIENTISTS,"Приборы вроде уцелели, только стрелка на барометре загнулась к чертям","Instruments held together, though the barometer needle bent all to hell."
+1606,0xeeb170a26265fbcc,AFTER,SCIENTISTS,"Удивительно низкий остаточный фон, и совершенно дикая влажность в воздухе","Remarkably low residual reading, and absurdly high airborne moisture."
+1607,0x690ada53c6a31540,AFTER,SCIENTISTS,"Соберите обломки разбитых колб, пока кто-нибудь сапог себе не прорезал",Sweep up the shattered flasks before someone slices through a boot sole.
+1608,0xca8b6c15e821fc59,AFTER,SCIENTISTS,"Интересно, куда исчез весь металл с того шкафа? Растворился без следа!",Where did all the metal on that cabinet vanish to? Dissolved without a trace.
+1609,0x221913d2461663a2,AFTER,SCIENTISTS,"Коллега, у вас руки трясутся, давайте я сам перелью пробу в тубус","Colleague, your hands are trembling. Let me decant the sample into the tube."
+1610,0x6a4373a7db74211f,AFTER,SCIENTISTS,"Проверьте изоляцию кабеля, прежде чем включать общий рубильник",Inspect the cable insulation before throwing the main breaker.
+1611,0x65b1e07379ef619a,AFTER,SCIENTISTS,"Похоже, эта волна прошла на полчаса быстрее предыдущей? Надо сверить график",This Surge cleared half an hour faster than the last. Check the chart.
+1612,0xb406b76f640a6f40,AFTER,SCIENTISTS,"Уберите покойника с дороги, а то мы об него ящик со спектрометром уроним",Move the body out of the aisle before we trip and drop the spectrometer crate.
+1613,0x76567f2ad5651599,AFTER,SCIENTISTS,Не трогайте розовый кристалл голыми руками! Только щипцами и в баночку!,"Do not touch that pink crystal bare-handed! Tongs only, straight into the jar."
+1614,0x3b5a7bd871a35961,AFTER,WILD,"Вылезай глядеть, что плохо лежит, пока комендатура списки сверяет!",Crawl out and see what's lying loose while the wardens check their lists.
+1615,0x7e627d51a23604d7,AFTER,WILD,"Туман схлынул, пора проверить, кого там на мосту без присмотра бросили",Fog's receded. Time to check who got left unattended out on the bridge.
+1616,0xa80e72d542f6b3d7,AFTER,WILD,"Тихо стало... выходи проверять ящики, пока патруль у щитовой возится",Gone quiet. Slip out and rifle the crates while patrol fiddles with the panel.
+1617,0xfd1bb764202cecd4,AFTER,WILD,"Кто после отбоя первый на лестницу выскочил, того и свежие аптечки!",First one onto the stairs after all-clear claims the fresh medkits.
+1618,0xaa00202175bf792b,AFTER,WILD,"Отбой дали! Бегом в котельную и машзал, пока охрана перекличку ведёт!",All-clear sounded! Run the boiler room and turbine hall before guards do roll call.
+1619,0x21584628a409a1dc,AFTER,WILD,"Народ только двери отпирает, самое время обнести ничейные полки на углу",Folks are barely unbolting doors. Prime time to strip unclaimed corner shelves.
+1620,0x31d573702ed65e38,AFTER,WILD,"Пока патрульные трупы считают, мы успеем вскрыть дальнюю подсобку","While the patrol counts stiffs, we can pry open that far storeroom."
+1621,0xb819717222896dae,AFTER,WILD,"Опа, жмурик лежит! Глянь, может, фильтр свежий или патрон в кармане завалялся?","Whoa, fresh stiff! Check his pockets for a clean filter or stray rounds."
+1622,0xc46a3a8525c95e16,AFTER,WILD,"Сапоги у него глянь какие крепкие! Держите меня, пока я не разулся!",Look at those sturdy boots on him. Hold me back before I lace 'em up myself.
+1623,0xf7f1f70b157bd286,AFTER,WILD,"Пусто в карманах у бедолаги... ну и ладно, в следующий раз повезёт","Pockets picked clean on this poor sap. Oh well, better luck next round."
+1624,0x17ba57958c45ebbd,AFTER,WILD,"Отвернулся на минуту за бинтом, а уже кто-то сумку увёл — во люди!",Turned my back one minute for a bandage and somebody lifted my bag. Animals!
+1625,0xfb681239e06cee41,AFTER,WILD,"Зелёная лампа горит! Кто первый из тамбура вылетел, того и добыча!",Green lamp's lit! First out the airlock takes the prize.
+1626,0xe6b2bc3017d203a4,AFTER,WILD,"Пронесло, черти! Живые вроде все? Пошли курить и добычу делить","Missed us again, bastards! Everybody breathing? Let's smoke and split the haul."
+1627,0x732b2e90b62c6cd4,AFTER,WILD,"Вон за трубой кто-то сумку уронил, пока бежал... пойдём посмотрим, чья?",Somebody dropped a satchel behind that pipe running blind. Let's see whose.
+1628,0x3e6e3c272d9147af,AFTER,WILD,"Фу, воняет кислотой от этого бедолаги, даже в карманы лезть неохота","Ugh, this stiff reeks of acid. Not sticking my hands in those pockets."
+1629,0xd281d253ac10c23c,AFTER,WILD,Стенку как выгнуло волной — прямо новый проход в склад открылся!,Surge bowed the wall clean inward. Opened a brand-new cut straight into storage.
+1630,0xefb83aff2829f4fd,AFTER,WILD,"Кто живой остался? Вылезай из-под лавок, лампа зажглась!","Anybody still alive? Crawl out from under the benches, the lamp's back on!"
+1631,0x7788e4745136d671,AFTER,WILD,"Фонарь у покойника ещё горит тускло! Забираем, батарейки пригодятся","Corpse's flashlight is still glowing dim. Grab it, batteries always pay."
+1632,0x9c349a754d70f079,AFTER,WILD,"Если патруль спросит, чего мы тут шарим, скажем, что ищем пропавшего брата","Patrol asks what we're poking around for, say we're looking for a missing brother."
+1633,0xc7196c2bb2038b48,AFTER,WILD,"Хватит трястись в углу! Всё закончилось, выходи разминать ноги","Quit shaking in the corner! Over and done, get up and stretch your legs."
+1634,0x3fd7dc9eb2262863,AFTER,WILD,"Возьми ломик с собой, после волны половину старых замков намертво заклинило",Bring a prybar along. Half these old locks seize dead shut after a Surge.
+1635,0xe82d284167c221ae,AFTER,WILD,Быстро же мы пересидели! В тот раз чуть с голоду не сдохли за дверью,Sat that one out quick! Last time we nearly starved behind the bulkhead.
+1636,0xe5a31c41013848cb,AFTER,ANY,"После отбоя сначала засов на выходе проверь, а потом уже людей ищи","After all-clear, test the exit bolt first, then go looking for people."
+1637,0x687bcdb9cb59a7cb,AFTER,ANY,"Волна ушла, а список укрытых опять на два имени не сошёлся?","Surge passed, and the shelter roll's short two names again?"
+1638,0xa989c4c1648570c7,AFTER,ANY,"После сирены я любому шороху верю, даже если это мой собственный рукав","After a siren I jump at any rustle, even my own sleeve brushing the wall."
+1639,0xeec270a8f8bdd02d,AFTER,ANY,"Чужая дверь может вывести прямо на твой коридор, номер всегда сверяй!",A strange door can open straight onto your own hall. Always check the numbers.
+1640,0x3bcf92c5d50b8198,AFTER,ANY,"Отбой прозвучал, а у плинтуса ещё фиолетовая слизь блестит... не наступай!","All-clear rang, yet purple slime still gleams along the skirting. Watch your step."
+1641,0x7dabc5db0e0b7d72,AFTER,ANY,На потолке лишний люк появился после волны! Обходите это место стороной,An extra hatch appeared in the ceiling after the Surge. Give that spot a wide berth.
+1642,0x7486aa6be2e9bb03,AFTER,ANY,"Свет мигнул и вернулся, только в соседнем подъезде стало подозрительно тихо","Lights blinked and came back, though the next stairwell went awful quiet."
+1643,0xa9a82744cdd84e5,AFTER,ANY,"Отбой дали, а воздух ещё кислый до першения — открой створку на сквозняк","All-clear's sounded, yet the air still bites your throat. Crack the leaf for a draft."
+1644,0x244fabe5f0e4b4ee,AFTER,ANY,Проверяй задвижку и замок: после тумана старые ключи часто не входят,Test the bolt and keyhole. Old keys often won't seat after the Fog.
+1645,0xdfe5bc10ea965811,AFTER,ANY,"Сперва проверь манометр и трубы, волна часто рвёт старые стыки на изгибе",Check the gauge and piping first. The Surge loves tearing old elbow joints.
+1646,0x1077952f07f75eda,AFTER,ANY,"Отбой прошёл, а в нижнем коллекторе уровень жижи поднялся на ступеньку","All-clear passed, yet sludge in the lower drain rose another step."
+1647,0xfa771d33045e0bcb,AFTER,ANY,"Рано спешить на выход! Сначала проверь петли, замки и понюхай воздух","Don't rush the exit yet. Check hinges and locks first, and sniff the air."
+1648,0xf798e5c2f76e339c,AFTER,ANY,"Все целы? Посмотрите по сторонам, никого под ящиками не придавило?","Everyone whole? Look around, nobody pinned under the fallen crates?"
+1649,0x2465c3367abe51fc,AFTER,ANY,"Фух... дышите свободно, респираторы можно чуть ослабить, воздух чистый","Whew. Breathe easy, you can loosen your masks a bit. Air's clean."
+1650,0xa0a209981d179bfb,AFTER,ANY,"Что-то тихо слишком на пролётах после такой бури, будто все вымерли?",Too quiet out on the landings after a storm like that. Like everybody vanished.
+1651,0xb3dfff159bd7f24a,AFTER,ANY,"Под ногами хрустит то ли стекло, то ли соль — смотри, не порежь подошву",Either glass or salt crunching underfoot. Careful not to slice your soles.
+1652,0x4944613272f081d2,AFTER,ANY,"Ну вот, дожили до ещё одного отбоя! Пойдём хоть чаю вскипятим?","Well, lived to see another all-clear. Come on, let's put the tea on."
+1653,0x8fc4321e6e7b693f,AFTER,ANY,"Кто курить хочет — подальше от газовой трубы, после волны везде травит!","Want a smoke, stay clear of the gas mains. Everything leaks after a Surge!"
+1654,0x4773bbab45a852cd,AFTER,ANY,"У меня в ушах до сих пор этот проклятый вой сирены звенит, как живой",That cursed siren howl is still ringing inside my skull like a live thing.
+1655,0xa51587b056371776,AFTER,ANY,"Убери клин аккуратно, а то дверь от перекоса может на тебя с петель упасть","Ease that wedge out slow, or the warped door'll drop right off its hinges onto you."
+1656,0xa4f6f0e65d55cc24,AFTER,ANY,"Погибших потом посчитаем, сначала дотащите раненых до ближайшего санпоста",Count the dead later. Drag the wounded to the nearest aid post first.
+1657,0x93b6518727b38b3f,AFTER,ANY,Вода пошла из крана или опять ржавый воздух шипит? Надо проверить,"Water running from the tap, or just rusty air hissing again? Gotta check."
+1658,0xa6a7a2b19e382fa5,AFTER,ANY,"Слышите? Соседи за стеной живые, стучат трубой — отстучите им в ответ!","Hear that? Neighbors past the wall are alive, tapping the pipe. Tap back!"
+1659,0x55c4ddb0f29eca31,AFTER,ANY,"Хорошо, что не высунулись раньше времени, вон в проходе ещё дымится след","Good thing we didn't poke out early. Look, the trail in the hall's still smoking."
+1660,0xd0b50e3419a9ee74,AFTER,ANY,"Стряхни пыль с куртки и пойдём, нам ещё пол-этажа до смены обойти надо",Brush the dust off your coat and move. Half a floor left to walk before shift change.
+1661,0x6bd35ae65c037b62,SOCIAL,CITIZENS,"Старшая секции тебя не в должники записала, а в тех, на кого можно положиться",Block matron didn't put you down for debt. She put you down as reliable.
+1662,0x26b394f2d9c2a767,SOCIAL,CITIZENS,"Общий ящик открывают только при людях, чтобы потом лишних разговоров не было","Shared crate only gets opened with witnesses, so nobody starts wagging tongues."
+1663,0x3e108d6a4dd7c4a7,SOCIAL,CITIZENS,"Принесёшь в санпост бинтов и угля, весь этаж тебя запомнит добром","Bring bandages and charcoal to the aid post, and the whole floor'll remember you kindly."
+1664,0x6ddab31675fe84cb,SOCIAL,CITIZENS,Поможешь соседке дотащить бидон с водой — в тревогу тебе дверь придержат,"Help a neighbor haul her water can, and folks'll hold the door for you at siren."
+1665,0xddb047c15b24c5ac,SOCIAL,CITIZENS,"У нас в пролёте праздных без дела не любят, а с прямыми руками милости просим","Our landing's got no time for idlers, though anyone handy is welcome enough."
+1666,0xcf4fe324b7ff7521,SOCIAL,CITIZENS,"Держи связь с котельной и медблоком, тогда даже в холода перезимуем спокойно","Keep tight with the boiler room and medbay, and we'll ride out the cold just fine."
+1667,0x650995b4550f9007,SOCIAL,CITIZENS,"Спрячь оружие за спину, ради бога! Тут дети за тонкой перегородкой сидят","Sling that gun behind your back, for pity's sake! There's kids behind thin drywall."
+1668,0x986d26aa78317c09,SOCIAL,CITIZENS,"Убери ствол с глаз! Мы вчера еле живыми отсиделись, не пугай народ зря","Put that barrel away! We barely scraped through yesterday, quit spooking folks."
+1669,0xbf4af105786ffc21,SOCIAL,CITIZENS,Поделишься глотком чистой воды? Со вчерашнего дня из трубы одна ржавая пена,Got a sip of clean water to spare? Pipe's spat nothing but rusty foam since yesterday.
+1670,0x807d98be43781cdc,SOCIAL,CITIZENS,Спирт лишний есть? Отдам крепкий фонарь и свежую домашнюю котлету,Got spare alcohol? I'll trade a solid flashlight and a fresh pan-fried patty.
+1671,0x364aa0a873826f7d,SOCIAL,CITIZENS,"Старый фильтр от маски не выбрасывай... отдай мне, я уголь дома прожарю","Don't chuck that spent mask filter. Hand it here, I'll roast the charcoal at home."
+1672,0x7bb84283bd03b38f,SOCIAL,CITIZENS,"Не слышал, что там в Блокнете пишут? Опять одни объявления о пропавших...",Heard what's on Bloknet lately? Nothing but missing notices all over again.
+1673,0x7a4038a460f31cff,SOCIAL,CITIZENS,"Поменяю щепотку махорки на крупную соль — отдаю дёшево, просто в супе пусто","Trade a pinch of rough tobacco for coarse salt. Going cheap, soup's bare tonight."
+1674,0x8d34fea3e4ce9c80,SOCIAL,CITIZENS,"Сосед, одолжи пару сухих спичек, завтра верну полкоробка с раздачи","Neighbor, spot me a couple dry matches. I'll pay back half a box off tomorrow's ration."
+1675,0x1a0c5375e3bf3828,SOCIAL,CITIZENS,"Обменяю две восковые свечи на целый фильтр... честно, без всякого подвоха","Swap two wax candles for an unbroken filter. Straight deal, no tricks."
+1676,0xdfcb32168c8a8ed4,SOCIAL,CITIZENS,"Не верь всему, что пишут на стенах — вчера звали за хлебом, а там завал","Don't trust half the chalk on the walls. Yesterday it promised bread, led straight to rubble."
+1677,0xbfa58a33ff76e329,SOCIAL,CITIZENS,"Повар на верхнем этаже брагу в подвале прячет, за медь охотно наливает",Cook upstairs stashes home-brew in the cellar. Pours plenty if you bring copper.
+1678,0xaa497ec64003a52e,SOCIAL,CITIZENS,"Заходи погреться к трубе, чайник вскипел, всем по глотку хватит","Step by the pipe and thaw out. Kettle's boiled, enough for everyone to wet a whistle."
+1679,0xf69d15117af0dd84,SOCIAL,CITIZENS,"Видел вчера твоего племянника у прачечной, живой он, не переживай так","Saw your nephew over by the washhouse yesterday. Alive and well, quit fretting."
+1680,0x210d36a425baf2b4,SOCIAL,CITIZENS,"Не бери крупу у того одноглазого на рынке, он туда бетонной пыли подмешивает",Don't buy grain off that one-eyed bloke at the market. Cuts it with concrete dust.
+1681,0x3d89418b105cff28,SOCIAL,CITIZENS,У тебя иголка с крепкой ниткой не найдётся? Сапог по шву совсем разошёлся,You wouldn't have a needle and stout thread? Boot seam's split clean open.
+1682,0x7ac273840839b35,SOCIAL,CITIZENS,"Слушай, если пойдёшь на нижний марш, присмотри за старухой у восьмой двери","Hey, if you're heading down a flight, look in on the old woman by flat eight."
+1683,0xa13593c0eb318825,SOCIAL,CITIZENS,"Спасибо тебе, добрый человек... без твоей соли кашу хоть выбрасывай","Bless you, kind soul. Without your salt, that porridge wasn't fit for troughs."
+1684,0x4db42e9240911196,SOCIAL,CITIZENS,"Тихо, не говори при всех, где ты этот тубус нашёл — ночью же утащат","Hush, don't blurt out where you found that canister. Somebody'll swipe it come dark."
+1685,0xadd6bfc6991c25ba,SOCIAL,CITIZENS,"Заходи как-нибудь после отбоя, жена оладьи из жмыха спечёт, посидим","Drop by after an all-clear sometime. Wife fries press-cake fritters, we'll sit a spell."
+1686,0x2181ab73c20c803b,SOCIAL,LIQUIDATORS,"Свои идут впереди — ствол опусти в пол, а глаза держи по углам","Friendlies up front: muzzle to the deck, eyes on the corners."
+1687,0x68c23b0d33cd756,SOCIAL,LIQUIDATORS,"Порядок у нас простой: сперва точный доклад, потом фильтр и смена","Simple rule around here: clean report first, fresh filter and relief second."
+1688,0x10d71e92af52297d,SOCIAL,LIQUIDATORS,Если таскаешь целые коробки к маскам и не мутишь с пропусками — сработаемся,"Bring intact filter tins and play straight with passes, and we'll get along fine."
+1689,0x5fecf1239116a9eb,SOCIAL,LIQUIDATORS,"Документы и фильтр в полном порядке? Проходи, не создавай пробку на марше","Papers and canister in order? Move through, don't bottleneck the landing."
+1690,0xcae725944d902891,SOCIAL,LIQUIDATORS,"Служба простая: кто порядок в пролёте не рушит, того мы в беде прикроем","Plain duty: keep the peace in the stairwell, and we'll back you when things go south."
+1691,0x2cb89cf38ced9442,SOCIAL,LIQUIDATORS,"Идёшь на нижние ярусы — перепроверь допуск, свежий фильтр и фонарь!","Heading to lower tiers? Double-check clearance, fresh canister, and lamp."
+1692,0xdfb43e8dd5913b6b,SOCIAL,LIQUIDATORS,"Держи пропуск сухим, а длинный язык за зубами — у нас болтунов не любят",Keep your pass dry and your mouth shut. Nobody here cares for chatterboxes.
+1693,0xc397386c29dcfffa,SOCIAL,LIQUIDATORS,"Убери ствол с прицела, живо! В жилом пролёте палец на спуске не держат!","Drop that muzzle, now! You don't ride a trigger inside residential flats."
+1694,0x6666ecb11dc5780f,SOCIAL,LIQUIDATORS,"Бумаги на свет, сам не дёргайся — и руки из глубоких карманов вынь!","Papers into the light, stand steady, and get those hands out of deep pockets."
+1695,0xf80decfc6416ab7a,SOCIAL,LIQUIDATORS,"Оружие за спину, гражданин! Повторного предупреждения больше не будет","Weapon slung, citizen! There won't be a second warning."
+1696,0x1a8eac07158ffd0e,SOCIAL,LIQUIDATORS,"Откуда вышел и что тяжёлое в ранце? Смена нервная, шутить не советую","Where'd you step out from, and what's weighing down that pack? Rough shift, don't joke."
+1697,0x3d35196555830bbe,SOCIAL,LIQUIDATORS,"Твоя смена спокойно прошла? Завидую, у нас в коллекторе всю ночь палили",Quiet watch for you? Lucky bastard. Down in the drain they were firing all night.
+1698,0x128090e08f4d76bb,SOCIAL,LIQUIDATORS,"Пропуск на просвет покажи... ничего личного, старшина три шкуры сдерёт","Hold the pass to the lamp. Nothing personal, sergeant'll skin us alive."
+1699,0x21e95d8fb6d967c0,SOCIAL,LIQUIDATORS,"Вахтёра у шлюза обмануть не пытайся: он не спит, он по шагам всех знает","Don't try slipping one past the airlock guard. Never sleeps, knows every bootstep."
+1700,0x2dbe51f416a9354c,SOCIAL,LIQUIDATORS,"Наряд мимо прошёл и только глянул — значит, у нас всё чисто по бумагам",Patrol walked past and barely glanced. Means our paperwork checks out clean.
+1701,0x5a6b9b2077b8eded,SOCIAL,LIQUIDATORS,С тебя причитается: в утреннем рапорте я тебя вообще не упоминал,You owe me one. Left your name clear out of the morning watch log.
+1702,0x7243f0335b0af3e8,SOCIAL,LIQUIDATORS,"Кто держит давление в котельной в норме, тот на этаже вообще на вес золота",Anyone keeping boiler pressure steady is worth his weight in brass on this floor.
+1703,0xe4cd6bef467e037c,SOCIAL,LIQUIDATORS,Почини тягу на вентбашне — и в жилом блоке перестанет затягивать угар,"Fix the draft at the vent tower, and the flats'll stop choking on fumes."
+1704,0xc9b73b6e0850fbe9,SOCIAL,LIQUIDATORS,"После зачистки стоков неси дезинфекцию прямо в санчасть, врачи заждались","Once the drains are scrubbed, haul decon straight to sickbay. Medics are waiting."
+1705,0xc501feb255766402,SOCIAL,LIQUIDATORS,Курить есть? Весь табак ещё на прошлой смене промок в канаве,Got a smoke? Soaked my whole pouch in a ditch last watch.
+1706,0xec201f0e4e2daf12,SOCIAL,LIQUIDATORS,"Не суйся без спроса к реакторной двери, там дежурные стреляют без окрика",Keep clear of the reactor bulkhead without orders. Sentry there shoots without hailing.
+1707,0x4bf001cf966f8c99,SOCIAL,LIQUIDATORS,"Крепко ты того мародёра на лестнице скрутил, командир оценит",Clean takedown on that scav in the stairwell. Section chief'll take note.
+1708,0x2b0231ffae049d77,SOCIAL,LIQUIDATORS,"Если увидишь брошенный ящик с маркировкой — не трогай руками, зови сапёра","Spot an abandoned stenciled crate, keep hands off and call ordnance."
+1709,0x1ce4af56b6ddde7d,SOCIAL,LIQUIDATORS,"Ладно, иди с богом, только на обратном пути через наш пост загляни","Alright, on your way then. Just check back through our post on the return."
+1710,0x651d7cb065048957,SOCIAL,CULTISTS,"Добрые люди помогают молча, чтобы потом не торговаться за спасибо","Gentle folk lend a hand in silence, so nobody has to haggle over gratitude."
+1711,0xc618f7858958ccb8,SOCIAL,CULTISTS,"Не кричи у стыков, здесь слушают не только живые уши, но и те, кто за стеной",Keep your voice low by the seams. Living ears aren't the only ones behind the wall.
+1712,0x67ba8a22cd597af7,SOCIAL,CULTISTS,"Принёс свечу или сухую ветошь? Садись ближе к батарее, места всем хватит","Brought a candle or dry rags? Sit closer to the radiator, there's room for all."
+1713,0x905baa6dc7e814f7,SOCIAL,CULTISTS,Верх и низ связаны одной старой трубой: поможешь там — отзовётся и здесь,"Upper and lower tiers share one old pipe. Help out there, and it answers here."
+1714,0xd22db52238d83767,SOCIAL,CULTISTS,"Кто делится коркой без лишнего крика, всегда найдёт себе место у стены",Whoever shares a crust without clamor always keeps a warm spot against the wall.
+1715,0x77fe127b0a5c179c,SOCIAL,CULTISTS,"Громкое железо в руках кричит за тебя... опусти ствол, и тебя не заметят",Loud iron in your grip shouts ahead of you. Lower the barrel and go unnoticed.
+1716,0x68702e9194fac8cd,SOCIAL,CULTISTS,"В нашу тихую секцию со взведённым курком не заходят, убери ствол за спину",No one enters our quiet wing with a cocked hammer. Sling that barrel behind your back.
+1717,0xabcbcb288be97786,SOCIAL,CULTISTS,Мокрый фильтр в кармане не спасёт... дай щепотку сухой золы на просушку,A damp filter in your pocket won't hold... pass a pinch of dry ash for the seal.
+1718,0x8a47bf2d0ba8bff2,SOCIAL,CULTISTS,"Не лей воду мимо кружки, внизу без чистой фляги и двух пролётов не пройдёшь",Stop wasting water past your cup. Below this landing you won't last two flights dry.
+1719,0x6e3875f870ebb65,SOCIAL,CULTISTS,"У нас тихо стало с утра... а когда слишком тихо, надо бы оглянуться вокруг","Went still around dawn. When it grows too quiet, best look slowly over your shoulder."
+1720,0x7e11950ac9c2c9ea,SOCIAL,CULTISTS,"Дай немного белого мела — я тебе две свежих свечи взамен отдам, по-братски","Spare a lump of white chalk, and I'll give two fresh tapers back, brother to brother."
+1721,0x13c3a90158e898e9,SOCIAL,CULTISTS,"Слышишь, как бетон остывает перед темнотой? Значит, не оглох ещё",Hear the concrete cooling before dark settles? Good. Your ears haven't closed yet.
+1722,0x6df9ea93d33a8b7e,SOCIAL,CULTISTS,"Кто несёт старую папку из ледяных хранилищ, того сам холод не торопит",Whoever carries an old ledger from the Cold Vault isn't hurried by frost.
+1723,0xb47c5bf91298c912,SOCIAL,CULTISTS,"Пустая консервная банка на нитке бережёт сон вернее, чем громкий выстрел",An empty tin on a string guards sleep truer than any gunshot.
+1724,0x2c3605faba57df81,SOCIAL,CULTISTS,"Не спеши судить того, кто молчит у лифта — может, он просто голос бережёт",Be slow to judge the quiet one by the lift. Maybe he's only saving his voice.
+1725,0xa6fe2a357df44eee,SOCIAL,CULTISTS,"Ты откуда пришёл с такими чистыми глазами? Давно наверху не бывал, видать",Where did you wander in from with eyes that clear? Been a long while since you saw topside.
+1726,0x82cc70da2b243680,SOCIAL,CULTISTS,"Попей тёплого кипятка из термоса, дорога по мостам холодная была, поди",Sip warm water from the thermos. Crossing those bridges must have chilled you through.
+1727,0x5019f6e0950e582c,SOCIAL,CULTISTS,"Не оставляй за собой мокрые следы у алтаря, присядь переобуться у косяка",Leave no wet prints near the shrine. Sit by the jamb and change your boots first.
+1728,0xc112aa457c9309f2,SOCIAL,CULTISTS,"Встретишь потерянного ребёнка в тупике, выведи его к нашей двери за руку","Find a stray child in a dead end, take their hand and lead them to our door."
+1729,0x73c9bc682deb034a,SOCIAL,CULTISTS,"Мы не держим зла на стрелков, им просто очень страшно в полной тишине",We hold no grudge against riflemen. They are only frightened of full silence.
+1730,0xbc6e5ace6c1571c8,SOCIAL,CULTISTS,"Возьми это зеркальце на переходе, оно заранее покажет, кто за углом",Carry this little mirror down the passage. It shows who waits round the bend.
+1731,0xf0f22ec8987032e0,SOCIAL,CULTISTS,"Благодарю тебя, путник, пусть под сапогом камень всегда будет твёрдым","Thank you, traveler. May the stone beneath your sole stay firm and kind."
+1732,0xbd976d9e816be389,SOCIAL,CULTISTS,"Посиди с нами пять минут перед дорогой, спешка ещё никого до дома не довела",Sit with us five minutes before setting out. Haste never brought anyone home.
+1733,0xaa93e86928da8cfd,SOCIAL,SCIENTISTS,"Точное наблюдение ценнее паники, если паника не бежит быстрее нас","A precise observation beats panic, provided panic does not outrun us."
+1734,0xaf3d4f82fcb12ece,SOCIAL,SCIENTISTS,"Комиссия ждёт сухой отчёт, а находит только промокшие от сырости журналы","The board expects a crisp summary and gets nothing but damp, warped logbooks."
+1735,0x9a295780a971b1a7,SOCIAL,SCIENTISTS,Видел свежую слизь на нижних ярусах? Опиши цвет и запах без выдумок,Observed fresh residue on lower tiers? Describe hue and odor without embellishment.
+1736,0xde0005b80ed9d813,SOCIAL,SCIENTISTS,"Нам не слухи нужны, а точный номер пролёта и температура у вытяжки",We have no use for rumors. Give us the exact bay number and exhaust temperature.
+1737,0xfb64ef265ddf7241,SOCIAL,SCIENTISTS,"Найдёшь целую магнитную ленту или пробирку, неси сразу к нам наверх","Should you recover an intact reel or vial, bring it straight upstairs to us."
+1738,0x8bddb6fa2e6b8b45,SOCIAL,SCIENTISTS,"Принёс целую пробу с пломбой? Заходи, клади на стол",Brought a sample with its seal intact? Step inside and set it on the bench.
+1739,0xb5f0974ed4e3c2c8,SOCIAL,SCIENTISTS,Опустите железо стволом вниз! Вы фон сбиваете и людей пугаете!,Point that hardware toward the floor! You are skewing baseline readings and alarming staff.
+1740,0xabcf9982d4cc3b8c,SOCIAL,SCIENTISTS,"Без спецдопуска к лабораторному шкафу не подходите, инструкция строгая",Do not approach the reagent cabinet without clearance. Protocol is strict.
+1741,0x444668edb41b54ed,SOCIAL,SCIENTISTS,Что показывают приборы? Как обычно: интересно и до жути страшно,"What do the dials read? As usual: fascinating, and thoroughly terrifying."
+1742,0x8d62f46cc69e9f0c,SOCIAL,SCIENTISTS,"Не задерживайте, прошу: если я бегу с тубусом, это не зарядка","Please do not detain me. If I am jogging with a sample tube, it is not for exercise."
+1743,0xd4bb4ed56e477bbc,SOCIAL,SCIENTISTS,"Вы откуда? От куртки пахнет коридором, где мы замеров не брали",Where did you come from? Your coat smells of a corridor we have not surveyed.
+1744,0x325f2a82ae7ccd36,SOCIAL,SCIENTISTS,"Читали утреннюю сводку? Показатели ползут вниз, но пока медленно","Read the morning bulletin? Metrics are creeping downward, though far too slowly."
+1745,0xe246bacba165348e,SOCIAL,SCIENTISTS,"Здравствуйте, коллега, не задержу — у меня проба в термостате остывает","Good day, colleague. Cannot linger, my culture in the incubator is cooling."
+1746,0xb6789ae43edd8b75,SOCIAL,SCIENTISTS,Умеете ленты со сдвигом читать? В машзале вас оторвут с руками,Know how to read skewed data tapes? The turbine hall would snatch you right up.
+1747,0x81b899351e0b68ed,SOCIAL,SCIENTISTS,Запаянная ампула с нижнего моста на архивном этаже дороже автомата,A sealed ampoule from the lower archive bridge outweighs a rifle in value.
+1748,0x8c3ecac7807aba08,SOCIAL,SCIENTISTS,"Не выкидывайте пружины и батареи, в мастерской из них дело выйдет",Do not discard springs or batteries. The workshop can put them to good use.
+1749,0x9a7cdabc2da6958c,SOCIAL,SCIENTISTS,"Слушайте, вам случайно не попадался синий справочник в коридоре?","Excuse me, did you happen to spot a blue reference manual out in the corridor?"
+1750,0x505472ff69e6187,SOCIAL,SCIENTISTS,За хорошую катушку медного провода наша группа отдаст два фильтра,"For a sound spool of copper wire, our team will trade two fresh canisters."
+1751,0x51389dc32d70ab2,SOCIAL,SCIENTISTS,"Спасибо за помощь, редко встретишь человека, который не трясёт пробирку",Thank you for assisting. Rare to meet someone who does not shake a test vial.
+1752,0xaae2f5679b227914,SOCIAL,SCIENTISTS,"Соблюдайте тишину у стены, мы записываем акустический фон шахты",Maintain silence along the wall. We are recording the shaft's acoustic baseline.
+1753,0x92bf1a1e75537a79,SOCIAL,SCIENTISTS,"Отметьте мелом тёплые участки пола, если встретите по пути",Mark any warm floor patches in chalk if you come across them on your route.
+1754,0x634b4625545b9e2e,SOCIAL,SCIENTISTS,"Простите за бардак на столе, третий день некогда чайник вскипятить",Forgive the clutter on the bench. Three days now with no time to boil a kettle.
+1755,0x1418f844ac72d473,SOCIAL,SCIENTISTS,"Не пейте воду из этого крана без кипячения, там солей выше крыши",Do not drink from that tap unboiled. Mineral salinity is off the charts.
+1756,0x240d217d023cebfa,SOCIAL,WILD,"Еду ставь на видное место, а глупые вопросы держи крепче при себе","Put food out in plain sight, and keep your dumb questions pinned behind your teeth."
+1757,0xda9aff8a0a32980e,SOCIAL,WILD,"Не заглядывай ко мне в мешок, если не готов заплатить за любопытство",Quit peeking inside my sack unless you're ready to pay for snooping.
+1758,0xb4e41bf35b613d32,SOCIAL,WILD,Не шарься по чужим тайникам — тогда и твой собственный замок до утра доживёт,"Stay out of other folks' stashes, and maybe your own padlock lasts till dawn."
+1759,0x1ad83df3f684d7f3,SOCIAL,WILD,"Есть спирт или сухие патроны? Садись, поговорим, а пустому тут делать нечего",Got spirits or dry rounds? Sit down and talk. Empty pockets don't buy bench space.
+1760,0x3637d113d84c312a,SOCIAL,WILD,"Кто с умом живёт — берёт дёшево в подвалах, а толкает втридорога на Базаре",Smart folks buy cheap in the cellars and move it triple price up at the Market.
+1761,0x3c1112de1d71ef8a,SOCIAL,WILD,"Убери ствол с глаз долой, если не хочешь тратить последний патрон в потолок",Tuck that iron out of sight unless you fancy wasting your last round in the ceiling.
+1762,0xb076a5b6a8487180,SOCIAL,WILD,"На нашей толкучке сперва товар на ящик кладут, а руки на виду держат — понял?","Our swap meet works one way: goods on the crate first, hands where I see 'em. Clear?"
+1763,0x8fb89d560ab51fd5,SOCIAL,WILD,"Есть спирт, целый фильтр или дробь? За бумажные расписки никто уже не торгует","Got alcohol, an intact filter, or buckshot? Nobody trades for paper slips anymore."
+1764,0x7a398b85c9b79a70,SOCIAL,WILD,"Спирт остался? Налью за него патронов — сухих, ни одной осечки за месяц!","Still holding alcohol? I'll pour you dry shells for it, not one misfire all month."
+1765,0xf807275e6a5d2368,SOCIAL,WILD,"Воду продаю недорого: весь бак мой, правда, наливал я её у соседа ночью","Water going cheap! Whole tank's mine, never mind whose tap I drained last night."
+1766,0x42b3a12505bc62a4,SOCIAL,WILD,Свежие фильтры нужны всем живым... ты вроде ещё живой? Давай меняться!,Everybody breathing needs fresh filters. You look mostly breathing. Let's deal.
+1767,0x76c4373c697bb9b6,SOCIAL,WILD,"Хочешь знать, что на Блокнете болтают? Могу пересказать за пару галет",Want the chatter off Bloknet? I'll spill the latest for a couple hardtack biscuits.
+1768,0xec24081c06a29533,SOCIAL,WILD,Меняю крепкие сапоги на чистую флягу — честный обмен без всякого обмана,"Stout boots for a clean canteen. Square swap, zero crooked business."
+1769,0xfb3d0619dab91178,SOCIAL,WILD,"У меня добро с самых нижних пролётов, а хочу всего лишь тушёнки и воды","Got salvage straight off the bottom flights, and all I'm asking is stew and water."
+1770,0xaa6c8b2ad7e5d951,SOCIAL,WILD,"У кого тяжёлый лом и быстрые ноги, тот на Барахолке никогда пустым не ходит",Heavy crowbar and quick boots mean you never walk empty-handed to the Market.
+1771,0x2ecd921582bd467e,SOCIAL,WILD,"Хочешь патронов, тряси подвал за столовой и тащи добро к торговцам","Want ammo, shake down the cellar past the canteen and haul what's left to traders."
+1772,0x2cb347be279333c0,SOCIAL,WILD,"Не жмись в углу, подходи к огоньку, только руки из карманов достань","Quit hugging the corner, step by the fire. Just pull both hands out of your coat."
+1773,0xa3c0802661e9b301,SOCIAL,WILD,"Чё, браток, принёс чего с перехода или опять порожняком гуляешь?","Well, pal, bring anything back from the crossing, or strolling empty again?"
+1774,0xec1522e77b027fdd,SOCIAL,WILD,"Ты парень неглупый, давай вместе завтра в котельную за трубами слазаем?",You look sharp enough. Want to hit the boiler room tomorrow and strip copper pipes?
+1775,0xf88bb02779e76927,SOCIAL,WILD,"За этот помятый нож я тебе и корки сухаря не дам, неси что поновее",Wouldn't give you a moldy rusk for that bent blade. Bring something with an edge.
+1776,0x3978d44746ba6b0b,SOCIAL,WILD,"Хорошая у тебя куртка, прочная... не продаёшь случайно? Дам консерву сверху",Tough jacket you've got there. Selling by any chance? I'll throw in a tin on top.
+1777,0xc9d4c88f10cc8a5d,SOCIAL,WILD,На нашем участке правила короткие: не лезь в чужое и не ври своим,Rules on our stretch are short: keep off others' gear and don't lie to your own.
+1778,0xcf3f0bc83a4e986d,SOCIAL,WILD,"Проходи мимо, если менять нечего — воздух тут зря не сотрясай",Keep walking if you've got nothing to trade. Stop wasting breath around here.
+1779,0x189d0abab274cbc0,SOCIAL,WILD,"Запомни мою рожу и не суйся за ту дверь ночью, целее будешь","Remember this mug and stay clear of that doorway after dark, keeps your hide whole."
+1780,0xf3a5d4fdbb791b79,SOCIAL,ANY,"Ты и воду таскал, и герму в беде держал... редкая нынче привычка у людей",Hauled water and held the blast door when it mattered. Rare habit in folks these days.
+1781,0xa4e375ec36ba3362,SOCIAL,ANY,"Про твою помощь говорят у общего склада, а не только шепчутся по углам","People talk up your help over at the main depot, not just muttering in corners."
+1782,0x6be36ca93f91ab54,SOCIAL,ANY,"Тебе можно верить хотя бы до следующей переборки, и то больше других","You can be trusted at least as far as the next bulkhead, which beats most here."
+1783,0x58b31f0fac8503d7,SOCIAL,ANY,"С тобой можно спокойно говорить на свету, а не жаться по шкафам",Easy talking with you out under the lamps instead of ducking into lockers.
+1784,0x45d32d3f59017144,SOCIAL,ANY,"Я тебя в лицо не знаю, так что ствол держи в пол и руки на свету","Don't know your face, so keep that gun pointed down and both hands in light."
+1785,0x3ea60153e931b0a5,SOCIAL,ANY,С пустой флягой и мокрым фильтром с этажа лучше не уходи — в шахте добьёт,"Don't step off this landing with an empty flask and damp filter, the shaft finishes what thirst starts."
+1786,0xa65b511864d42d9c,SOCIAL,ANY,"Если завоет ревун у лифта, заскочи за герму первым, чужого крика не жди","If the lift siren starts wailing, beat everyone behind the blast door and ignore knocking."
+1787,0xe4f9053abf9a3d1f,SOCIAL,ANY,"Хорошего слесаря в блоке ценят выше командира, трубы ошибок не прощают",A sharp fitter outranks any commander in the Block. Pipes never forgive mistakes.
+1788,0xcdd8eae0ee910099,SOCIAL,ANY,"С хорошим мастером люди зимуют спокойно, а без него мёрзнут","With a real tradesman, folks winter in peace. Without one, everybody freezes."
+1789,0xec6149a9027bbc6,SOCIAL,ANY,"Добротный инструмент в долг не дают, только под честный залог на смену","Good tools don't go out on credit. Square deposit for the shift, nothing less."
+1790,0x3d7acc76ae72d8c6,SOCIAL,ANY,"В тесном проходе не толкайся, у всех сумки тяжёлые и нервы на взводе",Quit shoving in the narrow passage. Everybody's hauling dead weight on raw nerves.
+1791,0x5cacd7b11fe9c17c,SOCIAL,ANY,"Принесёшь крыльчатку с нижнего яруса, в котельной встретят как родного","Haul an impeller up from the lower tier, and the boiler crew'll treat you like kin."
+1792,0xee4ff18bc2337ec9,SOCIAL,ANY,Честный слесарь с полным набором ключей здесь дороже любого начальника,An honest mechanic with a full wrench roll beats any brass hat down here.
+1793,0xe4b627cf839b7f4c,SOCIAL,ANY,"Здорово, земляк! Как там обстановка на соседнем марше, тихо или опять воет?","Afternoon, neighbor. How's the next flight looking, calm or howling again?"
+1794,0x861f3e3f399b7173,SOCIAL,ANY,"Отойди к стенке, дай с тяжёлым ящиком пройти — руки уже отваливаются!","Flatten against the wall, let me squeeze this crate past! Arms are falling off."
+1795,0xd0ee33d0658fedb1,SOCIAL,ANY,Спичка не найдётся прикурить? Отсырели все к чёрту в этой сырости,Got a match for a light? Every last one of mine went limp in this damp.
+1796,0xb6de7736eac6df41,SOCIAL,ANY,"Не знаешь случайно, на верхнем пролёте раздача ещё не закрылась?",You happen to know if the ration window upstairs is still open?
+1797,0x1b354fd61fe59a30,SOCIAL,ANY,"Будь добр, придержи дверь секунду, я только ботинок перешнурую","Be a pal and prop that door a second, just gotta relace my boot."
+1798,0x2b38dae5ea5b8049,SOCIAL,ANY,"Эй, не гони лошадей! Все туда успеем, давай по очереди через мостик","Easy there, no stampede! We'll all make it across the bridge one at a time."
+1799,0x34a8dc59005fd803,SOCIAL,ANY,"Ладно, бывай, смотри под ноги у шахты — там решётка совсем сгнила","Take care then. Watch your footing by the shaft, that grating's rotted straight through."
+1800,0x3251249faf14d56c,SOCIAL,ANY,"Слушай, ты того парня в синей куртке давно видел? Обещал вернуться к вечеру","Say, seen that fellow in the blue jacket lately? Swore he'd be back by nightfall."
+1801,0x369e46cd914399b7,SOCIAL,ANY,"Помоги приподнять этот шкаф, пожалуйста — одному пупок надорвать можно","Give us a lift with this cabinet, will you? Bust a gut trying it solo."
+1802,0x9000dd7414f6e911,SOCIAL,ANY,"Не серчай, если что не так сказал... смена тяжёлая, башка не варит совсем","Don't take offense if I snapped earlier. Brutal shift, head's pure porridge."
+1803,0x7050e513731d4c35,WORK,CITIZENS,"Наша смена к утру кончится, а вот очередь за водой никуда не денется","Our shift ends by morning, though that water line ain't going anywhere."
+1804,0xaf52105a1b86fd82,WORK,CITIZENS,"Латаем петли на двери, пока не завыло — потом уже поздно махать руками будет",Patching door hinges before the sirens blow. Too late to flail around once it starts.
+1805,0xee3a3159070aab1b,WORK,CITIZENS,"Подгоним полотно плотнее до сигнала, иначе ночью сквозняк всех выстудит","Shimming the door leaf tight before alarm, else the night draft freezes us solid."
+1806,0xf45da2546ac41e7f,WORK,CITIZENS,"Кто таскает воду к котлу, тому на кухне лишний половник похлёбки",Anyone hauling buckets to the boiler gets an extra ladle of stew from the kitchen.
+1807,0x33180acba994094f,WORK,CITIZENS,"Промываем сетки фильтров после мути, а то чай как грязная вода","Rinsing the mesh strainers after that silt, otherwise tea tastes like ditchwater."
+1808,0x7e33e6ca0212edd7,WORK,CITIZENS,"Подкрасим косяк, подтянем винты, без живых рук тут всё развалится","Touch up the jamb, snug the screws. Without living hands this whole block falls apart."
+1809,0x3925152c8e139e9,WORK,CITIZENS,"Замазываем трещину на кухне, а то сквозь неё ветер из шахты тянет",Caulking the kitchen crack before shaft draft freezes our soup right in the pot.
+1810,0x56d99ea88918ae82,WORK,CITIZENS,"Сегодня моё дежурство у трубы, сиди тихо и слушай, не потекло ли где",My turn watching the main pipe tonight. Sit still and listen for drips.
+1811,0x7f611e5d492c5340,WORK,CITIZENS,"Списки пайков снова пересчитал: двое лишних пришли, а крошек не прибавилось","Recounted the ration roll again: two extra mouths showed up, not a crumb more bread."
+1812,0x1eeebbe99fb46bde,WORK,CITIZENS,"Весь пролёт труб обошёл с ключом, ни капли, ни свиста, редкость какая",Walked the whole pipe bay wrench in hand. Not one drip or whistle. Ain't that rare.
+1813,0x1810ff593edfde14,WORK,CITIZENS,"В прачечной ветошь выжимаем с утра до ночи, сухая тряпка дороже мыла",Wringing rags at the washhouse dawn to dusk. A dry cloth's worth more than soap.
+1814,0x3ffabcb0fd57953b,WORK,CITIZENS,"Мотаю марлю на фильтры, перед сиреной каждая коробка на счету",Wrapping gauze round filter cores. Every last canister counts before the horn.
+1815,0x89a2b9ba4a941f2d,WORK,CITIZENS,"Гвозди старые выпрямляю на досуге, в хозяйстве всё пригодится",Hammering bent nails straight when I get a breather. Nothing goes to waste here.
+1816,0xf5e0229e515c5c93,WORK,CITIZENS,Какой дурак опять ключ на шестнадцать унёс и на место не положил?!,Which halfwit walked off with the sixteen wrench and left the peg bare again?!
+1817,0x9cf3a08831906f5f,WORK,CITIZENS,"Проветрим хоть кладовку, пока тихо, а то сыростью задохнуться можно","Air out the pantry while it's calm, or the mildew'll choke us all."
+1818,0xcbbbe0a85659edbe,WORK,CITIZENS,"Проверил фонарь в тамбуре: лампочка живая, просто провод отпал","Checked the vestibule lamp: bulb's fine, lead just shook loose."
+1819,0x5aeff6e349decaf,WORK,CITIZENS,"Надо два ящика к запасной двери перенести, пока спина совсем не отвалилась",Gotta haul two crates to the side bulkhead before my lower back snaps clean.
+1820,0xf3e1eeb6f37f73f6,WORK,CITIZENS,"Топлю буржуйку обрезками досок, пусть хоть дети в тепле поужинают сегодня",Feeding scrap slats to the stove so at least the kids eat supper warm tonight.
+1821,0x6c3a1b057b56adc8,WORK,CITIZENS,Свечи переливаем из старых огарков в жестяную банку — на два вечера хватит,Melting candle stubs down into a tin can. Should stretch us two more evenings.
+1822,0x45de8616079f044c,WORK,CITIZENS,"Если не смазать дверную ось маслом сейчас, завтра её и втроём не сдвинем","Don't grease that door pin now, three of us won't budge it come tomorrow."
+1823,0x68b9c33d17fe0469,WORK,CITIZENS,Сортирую крупу от камешков... глаза уже устали при этой тусклой лампочке,Picking grit out of the groats. Eyes are shot under this miserable dim bulb.
+1824,0xf53bf041ed354035,WORK,CITIZENS,"Подметай проход скорее, а то после обхода вся грязь под ногами хрустит","Sweep the hall quick, whole landing crunches underfoot after patrol marched through."
+1825,0x1ac719b7fbac7979,WORK,LIQUIDATORS,"Пломбу со щитка снял, подпор воздуха проверил — иду дальше по маршруту","Pulled the panel seal, checked positive pressure. Moving on down the route."
+1826,0xfa40a9649bf13c,WORK,LIQUIDATORS,Суточная сводка по сектору полностью готова и занесена в вахтовый журнал,Daily sector summary's complete and entered in the watch log.
+1827,0x38845026239fe812,WORK,LIQUIDATORS,"Щитовую осмотрели, предохранители свежие, аварийный фонарь стоит на зарядке","Switchroom checked, fuses fresh, emergency lamp's sitting on the charger."
+1828,0xd4a4ea993254dbdc,WORK,LIQUIDATORS,"Заварить решётку и сбить накипь с петель, иначе дверь не закроется","Weld that grate and chip scale off the hinges, else the door won't seat."
+1829,0x7624366eacc7ef03,WORK,LIQUIDATORS,"Проверь манометр и смени прокладку на клапане, пока на этаже тихо",Check the pressure gauge and swap that valve gasket while the floor's quiet.
+1830,0xe7b03fddf120efb2,WORK,LIQUIDATORS,Завариваем пробоину шлюза и засыпаем кислотную лужу свежей известью,Welding the airlock breach and dumping fresh lime over that acid pool.
+1831,0x43ea0bbefde725aa,WORK,LIQUIDATORS,"Зачистить клеммы, проверить тягу и смазать стальные клинья до сирены!","Scrub the terminals, test the draft, and grease steel wedges before the siren!"
+1832,0x9372e8f82f6ca4ea,WORK,LIQUIDATORS,Сверяем табель и пломбы: в реакторный отсек пускаем строго по списку,Verify roster and lead seals. Entry to the reactor bay is strictly by list.
+1833,0xdddff2757a80b5e3,WORK,LIQUIDATORS,"Документы, карманы, цель прохода... живее, не задерживай наряд!","Papers, pockets, stated business. Move it, don't stall the detail!"
+1834,0x85ce6565e301ac52,WORK,LIQUIDATORS,"Идёт плановый обход сектора, кто движется навстречу — пропуск на виду!",Scheduled sector sweep underway. Oncoming traffic keeps passes visible!
+1835,0x9b62cb265d85c276,WORK,LIQUIDATORS,"Разбираем завал у лестницы: тяжёлый хлам к стене, проход свободным","Clearing the stairwell collapse: stack heavy scrap by the wall, keep lanes open."
+1836,0x48c25b8390fbd14e,WORK,LIQUIDATORS,"Механики на щитках спорят на табак, кто быстрее шины переключит",Switchboard techs are betting tobacco over who jumps the busbars fastest.
+1837,0x379668ecf0c9e309,WORK,LIQUIDATORS,"В машзале считыватель лент гудит до утра, с сонной головой не садись",Tape reader in the turbine hall hums till dawn. Don't sit at it half-asleep.
+1838,0x5cd3f8044f424076,WORK,LIQUIDATORS,"Протираю затвор насухо после ледяных камер, густая смазка там встаёт",Wiping the bolt dry after the Cold Vault. Heavy grease freezes solid in there.
+1839,0xbdec68a085a4fbd4,WORK,LIQUIDATORS,"Снаряжаю запасной магазин, с грязными патронами в прорыв соваться нельзя",Loading a spare mag. Never push a breach with fouled brass.
+1840,0x40756bd782add42b,WORK,LIQUIDATORS,"Надо подтянуть ремни на костюме, а то на бегу болтается как на пугале","Gotta cinch these suit straps down, flops like a scarecrow at a sprint."
+1841,0x529b10833e3ea595,WORK,LIQUIDATORS,"Проверяем изоляцию кабеля вдоль марша, ещё одна искра и замкнёт",Checking cable sheathing along the flight. One more arc and the whole line shorts.
+1842,0xe59a6e2e6c834d22,WORK,LIQUIDATORS,"Боец, не стой столбом! Помоги накинуть эту крышку люка на место","Trooper, quit standing like a post! Help drop this hatch cover back into place."
+1843,0xacdf60e0f36fbcdb,WORK,LIQUIDATORS,"Фильтры на складе пересчитали, запас ровно на двое суток тревоги",Counted canisters in depot. Stock holds exactly two days under alert.
+1844,0x1b8b57f53cc80d03,WORK,LIQUIDATORS,"Ставлю растяжку в боковом тупике, своим передай, чтобы туда не лезли",Setting a tripwire in the side dead-end. Pass word so ours stay clear.
+1845,0x5ad471d958d45797,WORK,LIQUIDATORS,"Чищу оптику фонаря от жирной копоти, иначе на двадцати шагах уже слепой","Scrubbing greasy soot off the lamp lens, else you're blind past twenty paces."
+1846,0x27bf4cd484041ba1,WORK,LIQUIDATORS,"Надо бы сменить дежурного у входа в котельную, мужик уже четвёртый час стоит",Need to relieve the sentry at the boiler room door. Guy's been standing four hours.
+1847,0x9e267b0b4eb7aeab,WORK,CULTISTS,Спокойный труд тоже держит закрытую дверь — ничуть не хуже долгой молитвы,"Steady work holds a shut door fast, no worse than any long prayer."
+1848,0xdba8df5b2e4ce938,WORK,CULTISTS,"Воск ложится ровно, стык сухой... пока руки заняты делом, страх не цепляется","Wax lays smooth, seam is dry. While hands stay busy, fear finds no purchase."
+1849,0xb5cb56e9e16bc2ad,WORK,CULTISTS,"Мел быстро крошится, но белую черту у порога надо обновить до самой ночи","Chalk crumbles fast, yet the white line at the sill must be renewed before dark."
+1850,0xc63b217212f7e2f2,WORK,CULTISTS,"Стяни засов проволокой, тихая работа спасёт вернее громкого крика",Bind the bolt with wire. Quiet labor saves truer than loud shouting.
+1851,0x76fa2a116ef57529,WORK,CULTISTS,"Переписываем старые ведомости на чистую бумагу, пока чернила не застыли",Copying old ledgers onto fresh sheets before the ink thickens.
+1852,0xd3f18b3701cb17f1,WORK,CULTISTS,Размеренная работа за верстаком держит ум крепче пустых споров,Measured work at the bench anchors the mind firmer than hollow arguments.
+1853,0x1f6a9f1e2629cd0c,WORK,CULTISTS,"Свечи посчитаны, мел на косяке обновлён, вечерняя смена идёт чередом","Tapers counted, chalk refreshed on the jamb, evening watch turns as it ought."
+1854,0x16de366d77b35d71,WORK,CULTISTS,"Обошёл дальние стыки со свечой, только один угол сырой, остальные держат","Walked the far seams by candlelight. Only one corner weeps, the rest hold tight."
+1855,0x8178559ae069243d,WORK,CULTISTS,"Хлеб раздал по очереди, терпеливая очередь у нас тоже как служба",Dealt the bread in turn. Standing a patient line is its own kind of service here.
+1856,0xd16668450e58f96a,WORK,CULTISTS,"Записываю имена ушедших в толстую тетрадку, чтобы не стёрлись из памяти",Writing the departed names in a thick notebook so memory keeps them whole.
+1857,0xaa3664883ca5fc63,WORK,CULTISTS,"Подметаю каменный пол перед ужином, чистый порог радует глаза",Sweeping the stone floor before supper. A clean sill gladdens the eye.
+1858,0x3ccf5b26c51cfe51,WORK,CULTISTS,"Связываю сухие лучины бечёвкой, мало ли, когда свет снова погаснет",Tying dry splints with twine. No telling when the lamps will go out again.
+1859,0x9af7b25f2307fc26,WORK,CULTISTS,"Смазываю петли жиром, чтобы дверь предупреждала шёпотом, а не визгом","Greasing the hinges with tallow so the door warns with a whisper, not a shriek."
+1860,0x169bc8d403a9a11b,WORK,CULTISTS,"Шью заплату на старый ватник, пока нитка идёт ровно, на сердце спокойно","Stitching a patch onto an old padded coat. While thread runs even, heart stays calm."
+1861,0x77ad51b5a490fbcf,WORK,CULTISTS,"Укладываю поленья в углу вдоль сухой трубы, пусть просохнут до холодов",Stacking firewood along the dry pipe in the corner to season before the freeze.
+1862,0xace13fcd0f1135b2,WORK,CULTISTS,Перебираю аптечные склянки и переклеиваю отсыревшие бумажки на них,Sorting medicine phials and pasting fresh labels where damp loosened the old ones.
+1863,0x1e16c97234f44a85,WORK,CULTISTS,"Вытираю конденсат со стекла фонаря мягким платком, не спеша","Wiping mist from the lantern glass with a soft cloth, unhurried."
+1864,0x3e3c721623ee5fae,WORK,CULTISTS,"Счищаю налёт с чугунного крюка мелким песком, чтобы рука не пачкалась",Scouring scale off the cast-iron hook with fine sand so hands stay clean.
+1865,0xb19f3e63a20c2e69,WORK,CULTISTS,"Не торопись кончать дело, ровный ритм рук успокаивает беспокойный дом",Do not rush to finish. Steady rhythm of hands soothes a restless house.
+1866,0x6daba77a5f2805f9,WORK,CULTISTS,"Подложил деревянный клин под шаткий стол, теперь хоть писать удобно стало",Slipped a wooden shim under the wobbly table. At least writing feels steady now.
+1867,0x1fe237f6abbcb0c1,WORK,CULTISTS,Проверим замок на подсобке и пойдём пить горячую воду со всеми,"Let us check the storeroom lock, then go drink hot water with everyone else."
+1868,0xf354fe99263ec401,WORK,CULTISTS,Каждая аккуратно заделанная трещина отгоняет холод на целый лишний вечер,Every neatly sealed crack holds back the chill for one more evening.
+1869,0xe0a8f2e4de20aa1c,WORK,SCIENTISTS,Полученные данные крайне неоднозначны... а в наших условиях это всегда плохо,"The obtained data remain highly ambiguous, which in our conditions always means trouble."
+1870,0x69486861cc59ad14,WORK,SCIENTISTS,Калибрую стенд сразу после скачка фазы — корпус прибора всё ещё тёплый,Calibrating the rig right after a phase spike. Instrument casing is still warm.
+1871,0xb5817fd3ee8478d2,WORK,SCIENTISTS,"Автоклав гудит ровно, раствор не закипел — значит, дежурство прошло не зря","Autoclave hums steady, solution has not boiled over. This watch was not wasted."
+1872,0xd54812ae5503c709,WORK,SCIENTISTS,"Калибруем газоанализатор на чистом воздухе, пока дверь плотно закрыта",Zeroing the gas analyzer on clean air while the bulkhead remains sealed tight.
+1873,0x9ca7c99cecd42e39,WORK,SCIENTISTS,"Заносим пробы в опись, без строгого учёта завтра опять траванёмся",Logging samples into the ledger. Without strict accounting we poison ourselves tomorrow.
+1874,0xec401bc51169f65b,WORK,SCIENTISTS,Сверяем ленты ЭВМ и регулируем манометры для всей жилой ветки,Cross-checking mainframe tapes and tuning pressure gauges for the whole living wing.
+1875,0x7d505b0a6f2d1881,WORK,SCIENTISTS,"Проверим индикатором фазу на щите и настроим датчик, пока вокруг тихо",Test panel phase with the probe and trim the sensor while the sector is quiet.
+1876,0x830ceb1dd6f1f623,WORK,SCIENTISTS,"Смешивать кровь с кислотой в боксе запрещено, сразу пойдёт хлор!",Mixing blood and acid inside the hood is forbidden. Chlorine evolves instantly.
+1877,0xead5d5953a1afcfe,WORK,SCIENTISTS,"Суточные замеры сведены в таблицу, вывод привычный и неутешительный",Daily readings are tabulated. Conclusion is the usual dismal one.
+1878,0xf474328194ff1b47,WORK,SCIENTISTS,"Приборы осмотрены полностью: два живы, третий держится на честном слове","Instruments inspected in full: two functional, third running on sheer stubbornness."
+1879,0xb7c767e90771082f,WORK,SCIENTISTS,"Ношу закрытые пробы со стыка бережнее, чем собственную трудовую книжку",I carry sealed seam samples more carefully than my own work record book.
+1880,0x8e69d020332e4d8e,WORK,SCIENTISTS,"Перфоленту зажевало в приёмнике, сдвигай маску влево и не торопи ввод!",Punch tape jammed in the reader! Shift the mask left and stop rushing input.
+1881,0x1a7b508e3487f2b5,WORK,SCIENTISTS,"На релейном щитке дёрнешь тумблер, и шины питания перекинет крестом",Flip that toggle on the relay board and it cross-switches both power buses.
+1882,0x15ecb66219ec4dc6,WORK,SCIENTISTS,"Пеленгатор берёт чистую волну только тогда, когда все три ручки сведены",Direction finder locks a clean carrier only when all three dials converge.
+1883,0x20ceb451eec86cd4,WORK,SCIENTISTS,"Сверяю остаток реагентов с холодной камерой, без мороза всё протухнет",Reconciling reagent stock against the Cold Vault. Everything spoils without frost.
+1884,0xfbdf1d1c3848e370,WORK,SCIENTISTS,"Записываю барограф, давление падает ровно на два миллиметра в час",Recording the barograph. Pressure drops exactly two millimeters every hour.
+1885,0x5913b4d2569e5e97,WORK,SCIENTISTS,"Оттираю линзы спиртом, от копоти в микроскопе ничего не видно",Swabbing lenses with alcohol. Soot leaves nothing visible through the microscope.
+1886,0x9f9a60329d063260,WORK,SCIENTISTS,Перепаиваю отвалившийся контакт на термопаре — паяльник еле греет от сети,Resoldering a loose thermocouple lead. Soldering iron barely heats off this grid.
+1887,0x6782f32ec881137b,WORK,SCIENTISTS,"Нужно пронумеровать свежие ампулы краской, пока бумажные ярлыки не размокли",Must label fresh ampoules in paint before paper tags turn to pulp.
+1888,0x4c5e1e0758273199,WORK,SCIENTISTS,Настраиваю баланс аналитических весов — тут даже сквозняк от двери мешает,Zeroing the analytical balance. Even a doorway draft skews the beam.
+1889,0xea12718997e954ab,WORK,SCIENTISTS,"Переливаю дистиллят в герметичную колбу, чтобы споры из воздуха не попали",Transferring distillate to a sealed flask so airborne spores cannot contaminate it.
+1890,0xfc8edbc7212535ac,WORK,SCIENTISTS,"Проверьте по схеме, какой именно рубильник питает насос в криоконтуре",Verify on the schematic which breaker feeds the cryo-loop pump.
+1891,0xc946a96e0c65e09b,WORK,WILD,"Платят нормальной пайкой — работаю, кинут — уйду с инструментом","Pay decent rations, I work. Short me once, I walk out with the tools."
+1892,0x3398a87be0bcf44,WORK,WILD,"Токарный станок визжит, искра летит, значит, мастерская при деле","Lathe's screaming, sparks flying. Means the workshop's earning its keep."
+1893,0x26654048aa953b67,WORK,WILD,"Точи кончик лома по-тихому, тупым железом гнилой замок не возьмёшь",Grind that prybar tip quiet. Blunt iron won't crack a rusted padlock.
+1894,0x523332c9e0e27812,WORK,WILD,"Переберу патроны и проверю клапан, пока наряд сверху не спустился",Sort my shells and test that valve before the patrol drops down from upstairs.
+1895,0x265191a81fd01967,WORK,WILD,"Нарезаю ключ от архивного шкафа, дело тонкое, не стой под рукой!","Filing a key for the archive cabinet. Delicate work, quit hovering over my elbow!"
+1896,0xf55f180597f21f5e,WORK,WILD,"Напильник шуршит, тиски держат мёртво, к вечеру ещё отмычка выйдет","File rasps, vise bites dead solid. By dusk I'll have another pick ready."
+1897,0x794d7a009f37ddfe,WORK,WILD,"На толкучке сегодня тихо, самое время перебрать патроны по весу",Swap meet's dead slow today. Right time to sort brass by grain weight.
+1898,0xc6cf8f93630cb562,WORK,WILD,"Весь улов перебрал: откровенный хлам в печку, полезное в мешок","Sorted the whole haul: dead junk into the stove, usable scrap in the sack."
+1899,0x8bf2af7157fe2e44,WORK,WILD,"Обошёл свой участок по кругу, тихо пока, но к вечеру придут гости","Walked my perimeter loop. Quiet now, though company'll show up by dark."
+1900,0x408de769f4f9530f,WORK,WILD,"Пересчитал дробь дважды, оба раза вышло мало, надо к токарю идти","Counted shot twice, came up short both times. Gotta visit the lathe man."
+1901,0x161a861461b03f17,WORK,WILD,На приёмнике крути три ручки: поймал волну и рубли твои!,Spin all three knobs on that receiver: catch the band and the rubles are yours!
+1902,0x1cc637e4c27a9ea2,WORK,WILD,"Поспорил со слесарями на вентили, проиграл соль, зато понял схему","Bet fitters over valve routing, lost my salt, walked away knowing the pipes."
+1903,0xbdbe0d75322d047f,WORK,WILD,"Точу болторез в углу, замки в криокамерах сами не откроются",Honing bolt cutters in the corner. Cold Vault locks won't pop themselves open.
+1904,0xe6fb3521a585ad1d,WORK,WILD,"Смазываю старый обрез маслом, в такой сырости железо мигом рыжеет",Oiling the old sawn-off. Iron turns rust-red overnight in damp like this.
+1905,0x25e5e5f641d3a893,WORK,WILD,"Клепаю подошву сапога медной проволокой, до следующей недели протянет",Riveting my boot sole with copper wire. Should hold out till next week.
+1906,0xf5183ef8697f2d1c,WORK,WILD,"Наматываю изоленту на рукоять ножа, чтобы в мокрой ладони не скользил",Wrapping tape round the knife grip so it stays put in a wet palm.
+1907,0x8fd7a86290be441c,WORK,WILD,"Забиваю доской дыру в стене, хватит чужим глазам в берлогу пялиться",Boarding up that wall hole. Done letting stray eyes peek into my den.
+1908,0xad7eb3d2bf9dc7c8,WORK,WILD,"Выпрямляю гнутую ложку молотком, не с пола же консервы выгребать",Hammering a bent spoon flat. Ain't scooping tin meat off bare concrete.
+1909,0x6b56154db4326b96,WORK,WILD,"Сушу порох над кожухом турбины, только бы не прозевать, пока не вспыхнул",Drying powder atop the turbine casing. Better not blink before it flashes.
+1910,0x8dc22b156ad1d63a,WORK,WILD,"Прикручиваю фонарь проволокой к каске, руки в лазах должны быть свободны",Wiring my torch onto the helmet. Gotta keep both hands free in crawlspaces.
+1911,0xcad0c9b014ec2395,WORK,WILD,Взвешиваю медные клеммы на руке — на Базаре за этот кулёк пару банок дадут,Hefting copper lugs in my palm. Market'll trade two tins easy for this sack.
+1912,0x27d99e5554305649,WORK,WILD,Паяю треснувший котелок оловом... на бегу без горячей кружки совсем тоска,Patching a split mess tin with solder. Rough running without one hot mug.
+1913,0xf8d97d8e909102d,WORK,ANY,"Цех держится на ходу, пока в него несут чистый металл, воду и живые руки","Shop keeps turning only so long as clean metal, water, and living hands feed it."
+1914,0x16fdbb90ee2f15db,WORK,ANY,"Станки дают продукцию куда медленнее, чем очередь внизу её разбирает",Lathes turn out parts way slower than the queue downstairs strips them bare.
+1915,0x3e84c7159fcbe054,WORK,ANY,"Конвейер идёт ровно! Это не хороший знак, просто смена ещё не кончилась","Line's running smooth! Ain't a good omen, shift just hasn't ended yet."
+1916,0x522bee2b36dc87e0,WORK,ANY,Старший строго велел не соваться к паровому рукаву без толстых рукавиц,Foreman swore he'd tan anyone touching that steam hose without thick mitts.
+1917,0x1454b7001b9ee11d,WORK,ANY,"Новенький спросил, где кнопка стоп, ему молча показали журнал травм",Rookie asked where the stop switch sits. They pointed silently at the injury book.
+1918,0xc5afa9353d87d256,WORK,ANY,"Возле силового щитка сперва ищи сухой настил под ноги, потом лезь к фазе","Around high-voltage boards, find dry duckboards first, reach for live lugs second."
+1919,0x324d94567e7bdfa4,WORK,ANY,"Труба стучит ровно, продолжаем вахту, пойдёт рывками — кроем вентиль!","Pipe knocks steady, stay on watch. Starts bucking, crank that valve shut!"
+1920,0x87edb992e978d69a,WORK,ANY,"Изолента кончилась, держим контакты на сухой тряпке и добром слове",Out of tape. Holding those contacts together with dry cloth and kind prayers.
+1921,0x1c89b9cc6bb129d1,WORK,ANY,"Пакля сухая, графитная смазка под рукой, успеем стянуть фланец до тревоги?","Oakum's dry, graphite grease ready. Can we bolt this flange tight before alarm?"
+1922,0xd271e238bb522d18,WORK,ANY,"Пока мотор крутит ровно и масло не горит, наша смена держит этаж на плаву","Long as the motor spins true and oil stays cool, our shift keeps this floor afloat."
+1923,0xeb3330f88ff324a2,WORK,ANY,"Не роняй ключ в приямок, другого такого на весь пролёт нет!","Don't drop that wrench down the sump, won't find another on the whole landing!"
+1924,0x3a4120e8020c91b2,WORK,ANY,"Крутим гайки на фланце: пока пакля держит, кипяток в коридор не пойдёт","Wrenching down flange nuts. While the packing holds, scalding water stays out of the hall."
+1925,0xe9c874102cc25b26,WORK,ANY,"Меняем крыльчатку на насосе, иначе к ночи затопит оба нижних яруса по колено",Swapping the pump impeller before both lower tiers flood knee-deep by nightfall.
+1926,0xa132f35b43bddbee,WORK,ANY,"Перепаиваем плату терминала... пальцы стынут на сквозняке, но схема живая","Resoldering the terminal board. Fingers numb in the draft, though the circuit lives."
+1927,0xda11b991276de15,WORK,ANY,"Подмотай резьбу паклей погуще, чтобы при резком скачке давления не сорвало",Wrap those threads thicker with tow so a pressure spike doesn't blow the joint.
+1928,0x8cc314619fddc823,WORK,ANY,Кто опять унёс ножовку по металлу с верстака и не положил на крючок?!,Who walked off with the hacksaw off the bench and left the hook empty again?!
+1929,0x97b8e5316a0efc56,WORK,ANY,"Подержи фонарь чуть левее, мне в этой тени ни одна клемма не видна","Angle that lamp a touch left, can't see a single lug in this shadow."
+1930,0xa5560be65967c302,WORK,ANY,"Принеси пару горстей сухого песка к щитку на случай, если изоляция задымится",Fetch two scoops of dry sand by the breaker box in case that sheathing smokes.
+1931,0x19dddfd0630b78d9,WORK,ANY,"Надо прочистить сливную решётку, а то мусор забил её намертво за ночь","Gotta clear the drain grate, trash choked it solid overnight."
+1932,0xbd2b664336fb0047,WORK,ANY,"Ох, и тяжёлая же эта стальная задвижка... давайте вчетвером навалимся разом","Blast, this steel gate valve weighs a ton. Four of us heave together on three."
+1933,0x76abc78f991ae118,WORK,ANY,"Затяни хомут на шланге как следует, не хватало ещё давление потерять",Cinch that hose clamp down proper. Last thing we need is losing pressure.
+1934,0xf0ce995780395b88,WORK,ANY,"Пойду проверю реле на соседнем пролёте, пока тихо — заодно и ноги разомну",Going to check the relay next landing over while it's calm. Stretches the legs too.
+1935,0x3b2bae7f3152ab8a,WORK,ANY,"Если гайка прикипела насмерть, капни немного керосина и подожди пять минут","Nut seized dead, drip a little kerosene on it and give it five minutes."
+1936,0x1f82eb14b55f7748,WORK,ANY,"Хватит перекуривать, мужики, через час смена придёт, а полщита разобрано","Smoke break's over, lads. Relief arrives in an hour and half the board's apart."
+1937,0xf174c07203420e8c,HIDE,ANY,Внеплановый Самосбор! Немедленно займите укрытия по инструкции!,Unscheduled Samosbor! Take shelter immediately per instructions!
+1938,0x8011a2b4378bdab6,HIDE,ANY,Приказ комендатуры: при внеплановой тревоге шлюзы не держат ни секунды!,"Commandant order: on unscheduled alert, airlocks never hold a second!"
+1939,0x399418feb8f1db31,FOG,ANY,"Внимание, приказ о полной герметизации! Выход в пролёт запрещён!","Attention, full sealing order! Exiting into the span is prohibited!"
+1940,0x9961c2e21a4a7005,FOG,ANY,Штаб сектора закрыл коридор на изоляцию. Соблюдайте полную тишину!,Sector headquarters placed this hall under isolation. Keep silence!
+1941,0xbc460bb83668a8f9,AFTER,ANY,Отбой тревоги по приказу Партии! Без допуска за створку не шагать.,Alert cleared by Party order! Do not step past the leaf without pass.
+1942,0xdcda51063b64db3a,WORK,ANY,Приказом центра смена продлена. Отказ от вахты равен саботажу!,"By central decree, watch is extended. Refusing duty counts as sabotage!"
+1943,0x9e8dfa9cc4f34a4e,COMBAT,LIQUIDATORS,"Товарищи, строй не ломать! Пролёт держим до последнего патрона!","Squad, hold formation! We keep this span until our last round!"
+1944,0x4a4b0d3778887cf5,COMBAT,LIQUIDATORS,"Приказ Вождя и штаба: ни шагу от гермодвери, дави огнём!","Order of Leader and HQ: not one step off that blast door, suppress!"
+1945,0x813590e7b20ea97d,COMBAT,LIQUIDATORS,"Во имя Союза и Партии, отсекай прорыв от жилого крыла!","For the Union and the Party, cut that breach off from residential wing!"
+1946,0xb6d4e2bd7e951e08,HIDE,LIQUIDATORS,"Товарищи, проверка клиньев! Нарушителей устава в шлюз не пускать!","Troopers, check door wedges! Keep order violators clear of the lock!"
+1947,0xe09e088af926c7b1,FOG,LIQUIDATORS,"Стоим смирно за сталью, товарищи! Пост не сдавать до команды!","Stand fast behind steel, troopers! Hold your post until command!"
+1948,0xd360c06e277f8658,AMBIENT,LIQUIDATORS,"Вышла разнарядка на Гигабур... добровольцев мало, берут по приписке.","Dispatch order dropped for Gigadrill... few volunteers, conscripts go."
+1949,0x30d270cde45b6a95,AMBIENT,LIQUIDATORS,"Успехи смены впишем в отчёт Партии, а потери вычеркнем молча.","We log shift gains in the Party report, and cross losses silently."
+1950,0x67f33afc6472a0e3,AFTER,LIQUIDATORS,"Отряд на перекличку! Кто не откликнулся, выбывает из ведомости.",Squad to roll call! Anybody silent gets struck from the ledger.
+1951,0x64577e492b7bd5c1,FEAR,CITIZENS,"Тише... опять внеплановый объявили, а по графику ещё сутки тишины!","Keep quiet... unscheduled again, with a full day left on schedule!"
+1952,0xc0c1a731093d798e,FEAR,CITIZENS,"Смена ушла вниз к Гигабуру, и с утра даже лифт не вызывался...","Shift rode down toward Gigadrill, and lift hasn't pinged since dawn..."
+1953,0xe61e6c6b4bafc074,AMBIENT,CITIZENS,"Говорят, живого министра видел лишь дежурный наверху... да и тот врёт.",Word is only the upstairs duty hand saw a living minister... lying.
+1954,0x1e291f287c4b205a,SOCIAL,CITIZENS,"Всю жизнь тянем нормы Союза, а Вождя никто и на фото не разглядел.","Pulling quotas for Union all our lives, yet nobody saw a Leader photo."
+1955,0x814d717e79007d17,HIDE,CITIZENS,Снова внеплановый! Бросай инструмент и беги к тамбуру до ревуна!,Unscheduled again! Drop tools and run for the vestibule before horn!
+1956,0x2e27d840d7c6b8e6,FEAR,SCIENTISTS,Папки по Гигабуру изъяли без расписки... прорыв ушёл гораздо глубже.,Gigadrill files pulled without receipt... breach ran way deeper.
+1957,0xec2bfe971fb37c76,AMBIENT,ANY,Смена уходит вниз молча — никто не хочет тянуть жребий на дальний обход.,Relief shift heads downstairs silent; nobody wants to draw the far beat.
+1958,0xd88c40050c0b6c81,AMBIENT,ANY,На щитке комендатуры опять красная пометка... чей пролёт сняли с пайка?,Another red mark on the commandant board... whose span lost rations?
+1959,0x3da46463b4ea8c4b,AMBIENT,ANY,"В радиоточке один сухой треск, а по бумаге связь работает исправно.","Wall speaker gives nothing but dry static, yet logs claim clear signal."
+1960,0x429e52bc840ffd29,AMBIENT,ANY,"Сверху пришёл запечатанный пакет без обратного штемпеля, все молчат.",A sealed packet came down with no return stamp; everybody stays quiet.
+1961,0xd7a4a97895a34703,AMBIENT,ANY,"Кому досталась крайняя койка у двери, тот первый слышит звон защёлки.",Whoever gets the cot closest to the door hears the latch rattle first.
+1962,0xe3545d917d721901,AMBIENT,ANY,"Никто в секторе давно не помнит, какой сегодня месяц снаружи.",Nobody in the whole sector remembers what month it is outside anymore.
+1963,0xf65f99977b6bb1c8,SOCIAL,ANY,Не спорь с дежурным у решётки: приказ спустили сверху без правок.,Don't argue with the guard by the grate; brass sent orders unedited.
+1964,0x46e89295da241aee,SOCIAL,ANY,"Кто вчера ушёл в обход без бирки, того даже в ведомости не ищут.",Whoever walked rounds yesterday unbadged doesn't even get logged lost.
+1965,0x54dcbd69f89f44d4,SOCIAL,ANY,За лишний разговор у кассы нынче списывают с очереди на тёплое место.,Loose talk by the payout booth costs your spot on the warm-bunk list.
+1966,0x976fd76dea3ffc6,SOCIAL,ANY,"Бумагу с новым допуском выдали под роспись, да читать в ней нечего.","They issued the new clearance slip on signature, though nothing's inside."
+1967,0xf871631e9336afe2,WORK,ANY,"Держим напор на насосах до пересменки, иначе нижний ярус уйдёт под ил.",Hold pump pressure till shift change or the lower tier drowns in silt.
+1968,0x667c3c9cc7490d83,WORK,ANY,"Норма выработки поднята решением узла, перекуры сократить вдвое.",Output quota raised by node decree; cut smoke breaks straight in half.
+1969,0x9c0d2f6c28cc56ae,WORK,ANY,"Кто бросит верстак до гудка смены, пойдёт чистить дренажный лоток.",Anybody leaving the bench before shift horn gets drain-trough scrub duty.
+1970,0x26f5dd983a1b4349,WORK,ANY,"Пломбу на ящике с инструментом проверь дважды, за пропажу спросят строго.",Check the toolbox lead seal twice; missing wrenches draw harsh charges.
+1971,0xc7f56778e146225f,HUNGER,ANY,Вместо вечерней каши дали по сухому брикету без кипятка...,"Issued dry ration bricks instead of evening porridge, zero hot water..."
+1972,0xc1bade592337cc0f,HUNGER,ANY,"Пайка едва хватает до середины вахты, а до столовой три пролёта.","Rations barely last halfway through watch, and the mess sits three spans off."
+1973,0x802aab509319ab89,HUNGER,ANY,"Опять урезали норму крупы — говорят, грузовой лифт встал в стволе.",Cut the groat ration again; word is the freight cage jammed in the shaft.
+1974,0x6a5b46e64c18f5b8,THIRST,ANY,Фонтанчик у лифта шипит пустым воздухом с самого утра.,Drink fountain by the lift has hissed empty air since morning bell.
+1975,0x7721a11f62c13a94,THIRST,ANY,"Воду по графику пустят только к ночи, глоток во фляге береги.",Scheduled water stays shut till nightfall; nurse the sip in your flask.
+1976,0x16af63b8a6844665,THIRST,ANY,После этой ржавой жижи из крана во рту вкус старых гвоздей.,This rusty faucet sludge leaves your mouth tasting like chewed iron nails.
+1977,0xed561c1d3da8899,SLEEP,ANY,"Третью ночь спим вповалку у тёплого короба, глаза режет от пыли.",Third straight night bunking by the warm duct; dust stings our eyes.
+1978,0xf7b49e8641363804,SLEEP,ANY,"Сирена под утро сорвала сон, теперь вся смена ходит как сонная.",Pre-dawn horn tore sleep in half; whole shift walks like dead weight.
+1979,0x3232ca60f67f8145,RELIEF,ANY,"Свет в лампе наконец выровнялся, аж плечи сами опустились...",Lamp glow finally leveled out; my shoulders dropped all on their own...
+1980,0x7cded41a20e64765,RELIEF,ANY,Добрались до сухой комнаты с целым засовом — хоть дух переведём.,Made a dry room with an intact bolt; time to catch one honest breath.
+1981,0x16350e2ba94784f,WOUNDED,ANY,"Перевяжите кто-нибудь ногу, кровь уже до сапога промочила!",Somebody bind this leg; blood's soaked clean down to my boot sole!
+1982,0xd13b85934771e03d,WOUNDED,ANY,Плечо жжёт огнём после осколка... до санпоста сам не дойду.,Shoulder burns like hot coals from shrapnel... won't reach med post solo.
+1983,0xded011faa5887fbe,FEAR,ANY,"Тише! Внеплановый заход пошёл без гудка, датчики врут!","Quiet! Unscheduled surge rolled in silent, every wall gauge is lying!"
+1984,0xf7c99faeb42aa1f3,FEAR,ANY,Почему в соседнем пролёте все голоса оборвались в одну секунду?!,Why did every voice in the next span cut off in the same heartbeat?!
+1985,0xdd9f9566665f4aa4,FEAR,ANY,"Свет мигнул три раза, а ревун молчит... беги к ближайшей герме!",Lights blinked three times and the horn stays silent... bolt for steel!
+1986,0xb5174d3d3d6cfc4e,HIDE,ANY,Внимание! Внеплановый Самосбор! Немедленно закройте переборки!,Attention! Unscheduled Samosbor! Dog every bulkhead shut at once!
+1987,0x54a05721af4631d1,HIDE,ANY,"Бросай груз в проходе, до автоматического затвора остались секунды!",Drop cargo in the hall; seconds left before auto-latches slam shut!
+1988,0x2dfd9dd58d170912,FOG,ANY,По приказу комендатуры створки не отпирать ни под каким предлогом!,"By commandant order, unlock no door leaf under any excuse whatever!"
+1989,0xe6954c10834c787d,FOG,ANY,"Держитесь подальше от смотрового стекла, волна бьёт снаружи в раму!",Stay back from observation panes; the wave is pounding the frame!
+1990,0xc2c86ffd49d79437,AFTER,ANY,Всем сменам проверить уплотнители и доложить в диспетчерскую о потерях!,All watches inspect rubber seals and call losses in to dispatch!
+1991,0x82d54c3e39582ca9,COMBAT,ANY,"Не подпускай эту тварь к дверному клину, бей в упор!",Keep that thing off the door wedge; fire point-blank!
+1992,0x2b941f9d5a3262c8,AMBIENT,CITIZENS,"Мы детей поближе к тёплой трубе уложили, там хоть сквозняк не достаёт.",Put the kids down closer to the warm pipe where the hall draft misses.
+1993,0x71846c0c8844e0ad,AMBIENT,CITIZENS,Сосед сверху ушёл за справкой на восьмой и сдал ключи старшему...,Upstairs neighbor rode to Eighth for a permit and left his keys behind...
+1994,0xdeceb7cfdc4e0b05,AMBIENT,CITIZENS,"Никто в доме не видел живого министра, только портрет в красном углу.","Nobody here ever saw a living minister, just a framed print on the wall."
+1995,0xe817ff4371d680d9,AMBIENT,CITIZENS,"На кухне бабы делят остаток соли ложками, чтобы на неделю хватило.",Kitchen women portion out the last salt by spoonfuls to stretch a week.
+1996,0xa9b4c6fcde399c6b,AMBIENT,CITIZENS,"Если старший опять урежет паёк за недобор, как до выходного тянуть?","If the warden trims rations again for low output, how do we make Sunday?"
+1997,0x6098c3d9c63b2a14,SOCIAL,CITIZENS,"Сосед, ты лампочку на площадке не выкручивал? У нас опять темнота.","Neighbor, didn't pull the landing bulb, did you? Pitch dark out again."
+1998,0x717d15826974a625,SOCIAL,CITIZENS,"Слыхал, в старом архиве ищут добровольцев с ясным почерком на перепись?",Heard the Archive wants neat-handed volunteers for a block roll count?
+1999,0xc141b0edf0e1f016,SOCIAL,CITIZENS,"Если пойдёшь на Базар, спроси там сухую паклю и кусок хозяйственного мыла.","Heading to the Market, ask round for dry oakum and a bar of lye soap."
+2000,0x6a5067a3f6b7cdf,SOCIAL,CITIZENS,"Смеётся тот, кто тёплую койку выбил... а нам опять у порога дежурить.",Easy to crack jokes with a warm bunk... we pull door watch all night again.
+2001,0x18f7b3844ced0d32,WORK,CITIZENS,Перебрали весь ящик пуговиц да тряпок — латаем детскую одежду к холодам.,Sorted the whole tin of buttons and scraps; patching kids coats for frost.
+2002,0x5b093571de2d1129,WORK,CITIZENS,"Мою пол щёлочью после волны, чтобы подошвы к бетону не прилипали.",Scrubbing the hall with lye after the wave so boots quit sticking flat.
+2003,0xf7fd6c0fecf78efa,WORK,CITIZENS,"Натирай паз гермодвери мылом с маслом, иначе при затворе клин застрянет.",Rub soap and axle oil into the door groove so the wedge won't bind.
+2004,0xd26303c4144ab9ae,HUNGER,CITIZENS,С утра одна луковица на троих и кипяток с сухарной крошкой...,One onion split three ways since dawn plus boiled water with crumbs...
+2005,0x192462c2a55fab7f,HUNGER,CITIZENS,Хоть бы банку сгущёнки с кухни дали детям — совсем худые стали.,Wish the kitchen would issue one tin of sweet milk for the skinny kids.
+2006,0x4734a1238cfbd2bb,HUNGER,CITIZENS,"Забыли уже, когда горячий суп без запаха солярки ели.",Forgot the last time we ate hot soup that didn't taste of diesel fumes.
+2007,0xa6ba1f63468529de,THIRST,CITIZENS,"У нас во фляге полстакана на всю комнату, бережём на ночь.","Half a cup left in the canteen for our whole room, saving it for night."
+2008,0x8d1ad0dfe950b421,THIRST,CITIZENS,"Даже в чайнике одна накипь осталась, горло пересохло до хрипоты.",Nothing but scale crust left in the kettle; my throat's dry as chalk.
+2009,0xe8f1688e029664db,SLEEP,CITIZENS,"Ляг на час, я пока у щели посижу и за табло погляжу.",Catch an hour of sleep; I'll watch the door seam and eye the panel.
+2010,0xdeba177926d2793c,SLEEP,CITIZENS,Сниться перестало совсем — только стук насоса в стене всю ночь.,"Stopped dreaming altogether, just pump thuds inside concrete all night."
+2011,0xe46cbb81fd37ded5,RELIEF,CITIZENS,"Зелёная лампа загорелась! Мужики, можно засов потихоньку отпускать!","Green lamp lit up! Folks, we can ease the deadbolt back nice and slow!"
+2012,0x49685294205c43b6,RELIEF,CITIZENS,"Слава богу, дверь выстояла и никого из наших в пролёте не оставило.",Thank god the door held solid and left nobody from ours out in the span.
+2013,0x5ab9d40306ebec6d,WOUNDED,CITIZENS,"Ребёнок об осколок порезался, дайте чистый бинт, ради бога!",Kid cut himself on glass shards; give us clean gauze for pity's sake!
+2014,0xd808da9ba75ad7ab,WOUNDED,CITIZENS,"Спину прихватило, пока тяжёлый шкаф к двери тащили... не разогнуться!",Blew my back hauling that heavy locker to the door... can't straighten up!
+2015,0x6b393c62ebf028a7,FEAR,CITIZENS,"Внеплановый!! Опять пошёл внеплановый раньше срока, куда же нам бежать?!","Unscheduled!! Rolled out ahead of schedule again, where do we run?!"
+2016,0xf43afb8a49667e7e,FEAR,CITIZENS,"Там кто-то в пустом лифте плачет, а на этаже ведь ни души!","Someone's crying inside the empty lift cab, and not a soul lives here!"
+2017,0x8d4940b52fe07cef,FEAR,CITIZENS,"У соседа дверь опечатана, а за ней шаги туда-сюда всю ночь!","Neighbor's door sits sealed shut, yet steps pace behind it all night!"
+2018,0x4c607a3201f343e7,HIDE,CITIZENS,Заприте детей в дальней каморке и погасите фонарь у порога!,Shut the children in the back closet and kill the lamp by the sill!
+2019,0xa5bc4560fb46b859,HIDE,CITIZENS,"Быстрее, створка пошла вниз! Не держи ящик, бросай на бетон!","Move, the blast leaf is dropping! Let go of that crate, drop it!"
+2020,0x5b4acc2d48ef55a7,FOG,CITIZENS,"Мочите тряпки у кого есть вода, сладким уже через косяк тянет!",Soak rags if you've got water; sweet stink's seeping past the jamb!
+2021,0x14438d74f148cf1e,FOG,CITIZENS,"Кто бы ни стучал именем брата — молчите все, он с прошлой смены не вышел!","Whoever knocks in your brother's voice, stay mute; his watch never came back!"
+2022,0x9b91190efb399a36,AFTER,CITIZENS,"Выходите осторожно, под ногами бурая слизь и стекло битое...",Step out slow; brown slime and shattered glass cover the deck...
+2023,0x522af4ffb72ab1d7,AFTER,CITIZENS,"Из шестой ячейки никто не отзывается, позовите наряд со щитом...",Nobody answers from cell six; fetch a shielded squad over here...
+2024,0xb5bec8ca51f76380,COMBAT,CITIZENS,"Помогите, у нас кроме лома и ножа ничего нет, оно дверь ломает!","Help, all we have is a crowbar and knife and it's smashing the door!"
+2025,0x83ca9b1a0f2847fe,COMBAT,CITIZENS,"Бей гадину по башке трубой, не пускай к жилым комнатам!","Crack that beast over the skull with a pipe, keep it off our bunks!"
+2026,0x92a7dd381b248259,AMBIENT,CITIZENS,Снова тащат куда-то ящики без бирок... опять Союз переброску затеял?,Hauling unlabeled crates again... Union running another transfer?
+2027,0xe3f450e8664bc833,AMBIENT,LIQUIDATORS,"Товарищи, проверьте резьбу на маске: в тумане крутить будет поздно.","Troopers, check canister threads now; too late once haze hits the span."
+2028,0x85e1ad558047712f,AMBIENT,LIQUIDATORS,"Приказ Вождя прост и суров: держи свой рубеж, пока сменяет наряд.",The Leader's order stays blunt and hard: hold your post till relief arrives.
+2029,0x45afd403cb67d9db,AMBIENT,LIQUIDATORS,Вчера двое ушли с колонной к Гигабуру... назад вернулась только пустая фляга.,Two marched with the Gigadrill column yesterday... only an empty flask returned.
+2030,0xfa5b7caedb6d94a2,AMBIENT,LIQUIDATORS,В штабе Партии сказали ясно: уступать пролёт значит отдать весь этаж.,Party HQ spelled it clear: yielding one span means losing the whole floor.
+2031,0x4960a7f2ed5b1848,SOCIAL,LIQUIDATORS,"Курсант, поправь ремень на каске — в низком лазе зацепишь за трубу.","Cadet, tighten your helmet strap; low crawlspace pipes catch loose gear."
+2032,0x80cbe3c0708df794,SOCIAL,LIQUIDATORS,После вахты сдай гильзы в опись и проверь подсумок у сержанта.,"After watch, log spent brass into inventory and show your pouches."
+2033,0x31316206dac04dff,SOCIAL,LIQUIDATORS,Нас учили служить Союзу без лишних вопросов: дали приказ — выполняем.,"Trained to serve the Union without backtalk: order drops, we carry it."
+2034,0xd0aae32992af0af7,WORK,LIQUIDATORS,"Промажь ось гермозатвора графиткой, чтобы в тревогу не прикипела.",Coat the blast-door spindle in graphite so it never seizes mid-alarm.
+2035,0x97a07a82aa8efe24,WORK,LIQUIDATORS,Выставили маяки вдоль пролёта и пробили шурф на резервную ветку.,Staged signal lamps down the span and tapped a bypass toward the spare wing.
+2036,0x150fe404aea216a,WORK,LIQUIDATORS,"Оттираем бурый налёт с обтюраторов масок, пока на посту передышка.",Scrubbing brown film off mask gaskets while the post holds quiet.
+2037,0x858de47b1b7a0de5,HUNGER,LIQUIDATORS,На марше не до тёплого обеда — грызи сухарь и гляди в сектор.,No hot chow on patrol; chew hardtack and keep eyes down the hall.
+2038,0xdf279c0617246d33,HUNGER,LIQUIDATORS,Усиленный паёк выдают только перед спуском в глубокие выработки.,Double rations issue only before dropping into deep workings.
+2039,0x13e71de64a63b029,THIRST,LIQUIDATORS,"По глотку на звено, остаток воды пойдёт на промывку глаз после хлора.",One sip per squad; rest of the water stays for flushing chlorine eyes.
+2040,0x29d382b1b76b67b7,THIRST,LIQUIDATORS,"В противогазе глотка пересыхает мигом, терпи до чистого шлюза.",Throat turns to sandpaper inside a gas mask; hold out till a clean lock.
+2041,0xf086e1358c9167c0,SLEEP,LIQUIDATORS,Спать с автоматом на груди: сменщик разбудит через пару часов.,Sleep with your rifle across your chest; relief shakes you in two hours.
+2042,0x4ea94cb5019b88db,SLEEP,LIQUIDATORS,"После тройной зачистки веки свинцовые, хоть спички вставляй...","After three straight sweeps my eyelids weigh like lead, barely stay open..."
+2043,0x2689fc666f5acec0,RELIEF,LIQUIDATORS,"Шлюз держит давление, потерь в звене нет — живы, товарищи!",Airlock holds steady pressure and zero squad losses; alive and kicking!
+2044,0xd53beadfe182285a,RELIEF,LIQUIDATORS,"Зачистка прошла без срыва затворов, сдаём пост следующей смене.",Sweep cleared cleanly without blown seals; handing post to relief watch.
+2045,0xb2d3d160750e56b3,WOUNDED,LIQUIDATORS,"Боец ранен! Прикрой левый угол, тащу его за стальную дверь!","Trooper down! Cover the left corner, dragging him behind steel!"
+2046,0x95d1431715f13a01,WOUNDED,LIQUIDATORS,Жгут выше колена и прижми бинтом! Строй не бросать!,Tourniquet above the knee and press gauze tight! Never break rank!
+2047,0x5ca2e09fd8aedb25,WOUNDED,LIQUIDATORS,Маска треснула и кислотой обожгло лицо... дайте свежий фильтр!,Mask lens cracked and acid bit my face... hand over a fresh filter!
+2048,0x2fc58c6d094d6e04,FEAR,LIQUIDATORS,Штабная рация молчит... неужто весь верхний пояс закрыло внеплановым?!,HQ radio died... did an unscheduled wave seal off the whole upper belt?!
+2049,0xa882fef3e0654b0e,FEAR,LIQUIDATORS,Даже ветеран отступил от шахты — там внизу что-то большее проснулось!,Even the veteran backed away from that shaft; something bigger woke below!
+2050,0x1d678e8941d612af,HIDE,LIQUIDATORS,"Товарищи! По директиве Партии закрываем сектор, чужих за створку не брать!",All hands! By Party directive we seal this span; leave outsiders clear!
+2051,0xd91b045d2cecfb11,HIDE,LIQUIDATORS,Быстро клин под нижнюю петлю! Автоматика сегодня не держит напор!,Drive the wedge under that lower hinge! Auto-latches fail under surge today!
+2052,0xe4f75e15f49c125b,FOG,LIQUIDATORS,"Патрон в патронник, стволы на уровень двери! Не моргать, товарищи!","Round chambered, muzzles on the door seam! Nobody blinks right now!"
+2053,0xf07154d37b81a5ab,FOG,LIQUIDATORS,За сталью Союз держится твёрдо! Не отступать и не вскрывать засов!,Behind steel the Union stands firm! Hold fast and never pop that latch!
+2054,0xbe432503bc89c457,AFTER,LIQUIDATORS,"Звено в линию, фонари вперёд! Осматриваем ниши после волны!","Squad in line, lanterns forward! Sweep every alcove after the wave!"
+2055,0x1f897112fd675b03,AFTER,LIQUIDATORS,Запишите фамилии не вернувшихся в журнал Партии без лишних слов.,Enter missing names into the Party ledger without wasted chatter.
+2056,0x4db773dea34a4d1f,COMBAT,LIQUIDATORS,"Огонь короткими, товарищи! За Вождя и жилой пояс, не пускай их к лифту!","Short bursts, squad! Hold for the Leader and the belt, keep them off lifts!"
+2057,0x18ec80e8acf1f914,COMBAT,LIQUIDATORS,"Граната пошла, ложись за колонну! Прикрой перезарядку!","Frag out, drop behind the pillar! Cover my reload!"
+2058,0x2c96e888d4071be0,COMBAT,LIQUIDATORS,"По бакам не бить, там кислота над головой! Целься ровно в тушу!",Hold fire off the overhead acid tanks! Aim straight at center mass!
+2059,0xd2ba06b40162ed67,COMBAT,LIQUIDATORS,"Это тварь из нижних шахт! Патронов не жалеть, давим огнём!","Thing crawled up from deep shafts! Don't spare rounds, pin it down!"
+2060,0x36ed4b08e0a63863,COMBAT,LIQUIDATORS,За нами жёны и смена в тамбуре! Ни шагу назад с этого перекрёстка!,Families and relief sit behind us in the lock! Zero steps off this crossing!
+2061,0x77cf30467b08b8b1,AMBIENT,LIQUIDATORS,Повесили приказ политотдела на щит: самовольный отход равен измене.,PolBureau pinned orders on the board: deserting post counts as treason.
+2062,0x172f0d09e928c636,AMBIENT,SCIENTISTS,Без третьего допуска даже не открывай шкаф с лентами нижнего узла.,Don't even crack the lower-node tape cabinet without tier-three clearance.
+2063,0xaacabb656180af93,AMBIENT,SCIENTISTS,Мои выкладки по частоте срываются ровно за минуту до каждого внепланового.,My frequency curves break clean one minute before every unscheduled wave.
+2064,0xddd97cd6b9fe99ad,AMBIENT,SCIENTISTS,Приказ из министерства пришёл пустым бланком с одной красной печатью.,Ministry order arrived as a blank sheet bearing one red stamp alone.
+2065,0xff643e45c91e87d7,SOCIAL,SCIENTISTS,"Коллега, сверьте ваш барограф с моим — у меня шкала ушла в ноль.","Colleague, compare your barograph with mine; my needle dropped flat to zero."
+2066,0x6f1f9071e1ab2e0b,SOCIAL,SCIENTISTS,"Говорят, комиссия сверху забрала все пробы с линии Гигабура ночью.",Word is brass pulled every Gigadrill core sample upstairs overnight.
+2067,0x8d9010a63c908756,SOCIAL,SCIENTISTS,Осторожнее с терминалом: старые сектора картотеки не открываются без кода.,Careful at the terminal; old index sectors stay locked without a passkey.
+2068,0xe6a3876044b7e6d,WORK,SCIENTISTS,"Записываю отклонения ПСИ в чистую тетрадь, перфолента опять рвётся.",Logging psi drift in a clean ledger; paper punch tape keeps tearing.
+2069,0xd2d8f8175bfe9830,WORK,SCIENTISTS,Промываю стеклянные колбы дистиллятом: малейшая пыль портит титр.,Rinsing glass flasks in distilled water; stray dust ruins the assay.
+2070,0xec88afa5216a1f0d,WORK,SCIENTISTS,"Пересчитываю поправку давления по таблице допуска, ошибка растёт.",Recalculating pressure offset off the clearance chart; error keeps climbing.
+2071,0xc6a0f838848c3a97,HUNGER,SCIENTISTS,"Четвёртый час над пробирками без единой крошки во рту, руки дрожат...",Four hours over test tubes without a single crumb; my hands are shaking...
+2072,0x75449967d4b11fc1,HUNGER,SCIENTISTS,Забыл отметить карточку в столовой до закрытия — придётся жевать галеты.,Missed stamping my mess card before close; stuck chewing stale hardtack.
+2073,0xb904cddcd92d9524,THIRST,SCIENTISTS,"Пить техническую воду из градирни строго запрещено, а чистой нет.","Drinking cooling-tower feed is strictly forbidden, and clean water's gone."
+2074,0xbf766fa16f34b81c,THIRST,SCIENTISTS,"От сухого воздуха изолятора в горле першит, даже слова вязнут.",Dry quarantine air scrapes my throat raw till words snag coming out.
+2075,0xc4669bcd87b62989,SLEEP,SCIENTISTS,Сутки у стойки ЭВМ — цифры уже плывут перед глазами в одну строку.,Twenty-four hours at the mainframe; digits blur straight into one line.
+2076,0xad933085019bce3,SLEEP,SCIENTISTS,"Лягу на жёсткую лавку на полчаса, разбудите при скачке напряжения.",Taking the hard bench for half an hour; wake me on any voltage spike.
+2077,0x5b36de55f537b6d7,RELIEF,SCIENTISTS,Контур давления стабилизировался! Все образцы в сейфе остались целы.,Pressure loop stabilized! Every sample inside the safe survived intact.
+2078,0x6b0c2a2d85271830,RELIEF,SCIENTISTS,Слава точным приборам — успели перекрыть вытяжку до пика концентрации.,Thank solid gauges we shut exhaust louvers right before peak density.
+2079,0xfbdf692f7d8951e,WOUNDED,SCIENTISTS,"Осколок пробирки вошёл в ладонь, и туда попала эта жижа!! Промывайте!",Glass splinter punched my palm with that sludge!! Flush it right now!
+2080,0xad8410fac0470027,WOUNDED,SCIENTISTS,Кислотный ожог по предплечью! Быстро соду или гель из аптечки!,"Acid burn up my forearm! Baking soda or burn gel from the kit, fast!"
+2081,0xfe3181dcd58a9f5e,FEAR,SCIENTISTS,"Кривая на самописце рисует не синус, а чьи-то слова... это сбой датчика?!","Chart pen isn't tracing a sine wave, it looks like letters... sensor fault?!"
+2082,0xb93b6dd56c65a5d4,FEAR,SCIENTISTS,Температура за гермодверью упала ниже нормы вдвое за три секунды!,Heat outside the blast door halved past baseline in three flat seconds!
+2083,0xdcb3f2962f531f61,HIDE,SCIENTISTS,Бросай склянки и в шлюз! Внеплановый заход на три минуты раньше!,"Drop the reagents, into the decon lock! Surge hit three minutes early!"
+2084,0x36dda3664e6a4c57,HIDE,SCIENTISTS,Не открывайте вентиляцию! Забирайте журнал наблюдений и за переборку!,Leave vents shut! Grab the observation log and get behind steel!
+2085,0x1df65fb0563ebd37,FOG,SCIENTISTS,Оптическая плотность тумана за стеклом растёт — отсчёт по секундам!,Optical density outside the pane is climbing; count seconds manually!
+2086,0xfe455ecbe3cecc44,FOG,SCIENTISTS,"Люди в коридоре молчат, а приборы фиксируют шаги прямо у двери...",Hall stays dead quiet while gauges pick up footsteps right by the door...
+2087,0x774ad583dc5d7126,AFTER,SCIENTISTS,"Снимите соскоб с дверной рамы до того, как ликвидаторы сожгут слизь!",Scrape a sample off the jamb before Liquidators torch all the slime!
+2088,0xad79a6e1e2c59eb0,AFTER,SCIENTISTS,"Фиксируем остаточный ПСИ-фон после отбоя, показатели не совпадают с нормой.",Logging residual psi field post-wave; readings refuse to match baseline.
+2089,0x73c8c6f81982eeb0,COMBAT,SCIENTISTS,"Оно пробило изолятор! Стреляйте в особь, берегите стеклянные баки!","It breached quarantine! Shoot the specimen, keep fire off glass tanks!"
+2090,0x77afc9e44c9e1360,COMBAT,SCIENTISTS,"Прикройте отход к архивному шлюзу, я забираю магнитную кассету!",Cover our pull back to the archive airlock; I'm saving the data reel!
+2091,0xc5b1462be33ff8d,COMBAT,SCIENTISTS,"Не подпускай его к приборам! Бей в корпус, у меня только пистолет!","Keep it clear of the instruments! Hit center mass, I've only got a sidearm!"
+2092,0x241f1e2589873029,AMBIENT,SCIENTISTS,"Данные по нижним ярусам засекречены Партией, нам выдают лишь обрезки.",Lower-tier metrics stay sealed by Party order; we only see cut scraps.
+2093,0xb1400468a4ad530f,WORK,SCIENTISTS,Меняю уголь в хроматографе — старый почернел ещё вчера.,Swapping charcoal in the analyzer; old bed turned pitch-black yesterday.
+2094,0xd7f17ed7e9643d5,AMBIENT,CULTISTS,"Прислушайся: в толстом бетоне старая арматура поёт совсем не так, как люди.",Listen close: inside thick concrete old rebar sings unlike human throats.
+2095,0x4981f33d91b7c077,AMBIENT,CULTISTS,"Когда объявили внеплановый, лампы погасли сами, чтобы не мешать гостю.","When the unscheduled hour came, lamps dimmed themselves out of respect."
+2096,0x94f4ab131e7818e9,AMBIENT,CULTISTS,"Люди строят Союз вверх, а корни блока давно ушли ниже самого Гигабура.",Folks build the Union upward while roots of the Block sank past Gigadrill.
+2097,0xe630b8b20d0c3472,SOCIAL,CULTISTS,Поделись свечой с тихим соседом — громкие крикуны до утра не доживают.,Share a candle with your quiet neighbor; loud talkers never see dawn.
+2098,0xd112ac653875b8e2,SOCIAL,CULTISTS,"Не стирай мел со старого косяка, по нему свои находят тёплый угол.",Leave chalk marks on the old jamb; ours use them to find warm corners.
+2099,0xc61a75e040aeb7fe,SOCIAL,CULTISTS,"Бумага допуска пуста, а живой голос из вентиляции называет имена верно.",Clearance paper stays blank while the vent voice gets every name right.
+2100,0xc95f3f96d9ceb58,WORK,CULTISTS,"Обновляем соляной круг у порога, чтобы чужой шаг прошёл стороной.",Tracing fresh salt by the threshold so stray footsteps pass us right by.
+2101,0xca923d21a1ce2e10,WORK,CULTISTS,Затираем трещину в стене мокрой извёсткой — бетон просит покоя.,Smoothing wet lime over the wall crack; concrete asks for quiet.
+2102,0xae9388ebfedbce48,WORK,CULTISTS,"Собираем огарки в жестянку, чистый свет бережём для ночной молитвы.",Gathering candle stubs in a tin; clean flame stays saved for night vigil.
+2103,0x172c19c8f876a62b,HUNGER,CULTISTS,Пост перед туманом очищает слух — сытому не разобрать шёпота стен.,Fasting before the haze sharpens your ears; full bellies miss the wall hum.
+2104,0x9447189d1908437d,HUNGER,CULTISTS,"Сухая корка с солью держит тело ровно, большего нам и не нужно.",Dry crust with salt keeps the body upright; more than that weighs us down.
+2105,0x7a20fb7b20e7bbe0,THIRST,CULTISTS,Дождись капли с холодного свода — она чище воды из ржавого крана.,Wait for drops off the cold vault; cleaner than rust-red pipe water.
+2106,0xc915d0d8fc8b13aa,THIRST,CULTISTS,"Сдержи жажду до конца вахты, горячка уйдёт вместе с шумом труб.",Hold your thirst till watch ends; fever fades once pipe rumble dies.
+2107,0x344ddfa09922d284,SLEEP,CULTISTS,"Сон на голой плите открывает двери, которых нет на бумажных планах.",Sleeping on bare concrete opens doors missing from paper blueprints.
+2108,0xab8fcf143dd9875c,SLEEP,CULTISTS,"Закрой глаза, но не выпускай засов из ладони до самого рассвета.","Shut your eyes, yet keep your palm resting on the bolt until dawn."
+2109,0xc3c04e1dca046a2c,RELIEF,CULTISTS,"Дыхание за переборкой стихло — значит, наш угол сегодня принят в милость.",Breathing beyond the bulkhead faded; our corner found mercy tonight.
+2110,0xa154323c2f94e7e3,RELIEF,CULTISTS,"Бетон остыл до тёплого покоя, свеча горит ровно и не дымит.",Concrete cooled into quiet warmth; candle flame burns steady without smoke.
+2111,0x3d81805722212e7f,WOUNDED,CULTISTS,"Кровь не проливай на чистый стык, прижми тряпку и терпи молча.",Keep blood off clean concrete seams; press the rag tight and bear it mute.
+2112,0x464eee546ec518f9,WOUNDED,CULTISTS,"Боль зовёт тех, кто бродит в темноте... зажми рану крепче!",Pain calls out to shapes pacing the dark... press that wound shut!
+2113,0x6a40436b6c8216a5,FEAR,CULTISTS,"Стены сдвигаются не по часу! Не ходи в ту дверь, она стала чужой!","Walls are shifting off the clock! Stay out of that door, it turned strange!"
+2114,0xfcc68d14c651ef36,FEAR,CULTISTS,"Голос из трубы зовёт без пауз... это не наш брат, бегите вглубь!","Voice in the pipe calls nonstop... that isn't our kin, get back inside!"
+2115,0xc2a8d8c3a2bc93c,HIDE,CULTISTS,Тушите фитили! Внеплановый час требует полной темноты и немоты!,Snuff every wick! The unscheduled hour demands total dark and silence!
+2116,0x534d8a7f047b4676,HIDE,CULTISTS,Заприте старую дверь и сядьте вдоль внутренней стенки без шороха!,Latch the old door and sit along the inner wall without a rustle!
+2117,0x771113a4ade3c997,FOG,CULTISTS,"Слушай, как фиолетовый дым поёт в замочной скважине... ни звука в ответ!",Hear purple smoke humming through the keyhole... zero sound back!
+2118,0xe6b492e63df86245,FOG,CULTISTS,"Никто не должен смотреть в коридор, пока комнаты меняют имена!",Nobody looks out into the hall while rooms are trading names!
+2119,0x40a121164f7e529e,AFTER,CULTISTS,Пороговый мел почернел... перешагни осторожно и не оглядывайся назад.,Threshold chalk turned black... step across slow and never look back.

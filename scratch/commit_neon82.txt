@@ -1,0 +1,24 @@
+fix(этажи, свет, пропы): Волна 9 ч.3 — починка ориентации настенных пропов 20/20 этажей, Р18-света холлов, neon_tube 3->0, depot/boiler геометрии
+
+1. Стенд и проверка:
+- Windows 11; прогнаны структурные проверки перед обрывом сессии:
+  * check_source_rules.cmake: PASS (files_scanned=585, GIGA_MODULE_WORDS used=64, GIGA_CONTENT_WALL=0)
+  * code_map.py --numbers: writers=201/201 (0 роста)
+  * Статический линт 43 файлов: hub_zero=0, comments=0, neon_tube=0, bad_words=0
+- ЧЕСТНАЯ ПОМЕТКА: по прямой команде владельца запушено сразу без полного прогона сборки MSVC/ctest (лимит квоты 1%). Конфликтов с origin/main 64d647e5 нет (origin правил только blame.md/khrushi.md).
+
+2. Суть правок (43 файла, строго внутри src/game/floors/<20 этажей>/; hub_zero и data/floors.csv не тронуты):
+- [20/20 этажей, *_module.cpp + *.h, бамп k*GenVersion]:
+  * Группа A (archive, bazaar, clinic_lab, conduit, hydroponics, infirmary, laundry, substation): добавлены проверки пустой клетки и columns>=32, реальное смещение recess+halfDepth и точный yaw для +eY/-eY моделей; на bazaar, infirmary, substation таблички выведены из шахты лифта наружу (face 2u -> 3u).
+  * Группа B (blame, boiler, cantina, collector, cryo_vault, depot, khrushi, metro, padic, reactor, slaughterhouse, vent_tower): исправлен yaw по лицевой оси .glb (+eY/-eY); в padic починен мёртвый спавн NoticeBoard у лифта (пустая клетка -> стена nwy=cy-2).
+- [Р18 освещение]: добавлены низкие дежурные фонари на шахтах z=5 на 6 этажах с высокими потолками (bazaar, substation, hydroponics, archive, conduit, reactor), южная лампа и 100% стартовых лестниц b=3 на padic, нечётные ярусы лифтовых узлов на blame.
+- [reactor_gen.cpp]: полностью вырезан neon_tube (3 -> 0, заменён на glass).
+- [boiler_gen.cpp, depot_gen.cpp]: вырезаны висящие диагональные обрывки/консоли из плейтеста giga18; в boiler добавлен водный резервуар в башне-котле z=6..18 с 4 стеклянными люками; в depot поставлены колонны z=3..12 и подняты кронштейны.
+- [Находка для Линии А/Б в ядре]: src/game/prop_system.h:30 (prop_wall_yaw) не учитывает anchor_face_dir(face) — из-за этого 50% ядерных LiftButton/LiftPanel на гранях -X и +Y повернуты лицом в бетон.
+
+3. Доказательства (ДО -> ПОСЛЕ):
+- Перевёрнутые/висящие настенные пропы в модулях 20 этажей: ~50% -> 0% (по математике item_frame + quat_about_z).
+- neon_tube в src/game/floors/: 3 -> 0.
+- k*GenVersion поднят во всех 20 изменённых модулях; немых ящиков 0; writers=201/201.
+
+P.S. Опус 5.5, все 20 этажей почищены, k*GenVersion бампнут, neon_tube обнулён, а бонусом тебе бесплатная находка в ядре: prop_wall_yaw в src/game/prop_system.h:30 не смотрит знак anchor_face_dir(face) и поворачивает половину ядерных кнопок лифта лицом в бетон — поправь одной строкой и закрой жалобу Жирняка из плейтеста. Пушим без ctest на 1% квоты — протри монокль и прогони у себя.
