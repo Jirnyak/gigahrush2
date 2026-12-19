@@ -58,6 +58,94 @@ constexpr float kKhHalfPi = 1.5707963267948966f;
 constexpr float kKhPi = 3.1415926535897932f;
 constexpr float kKhPropPadM = 0.15f;
 
+Entity kh_put(Registry& reg, const World& world, LayerId layer, const vec3& pos,
+              const SubVoxelAnchor& anchor, PropId id, float yaw) {
+    return anchor_alive(world, anchor)
+               ? put_prop(reg, layer, id, anchor, pos, quat_about_z(yaw))
+               : entt::null;
+}
+
+Entity kh_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
+                int floorCy, int floorCz, std::uint8_t floorFace,
+                std::uint8_t backFace, PropId id) {
+    if (floorFace >= 6 || backFace >= 6) return entt::null;
+    const int upAxis = anchor_face_axis(floorFace);
+    const int upSign = anchor_face_dir(floorFace);
+    const int backAxis = anchor_face_axis(backFace);
+    const int backDir = anchor_face_dir(backFace);
+    if (upAxis == backAxis) return entt::null;
+    const MacroGrid& grid = world.grid();
+    const SurfaceFace sff = surface_face_at(grid, floorCx, floorCy, floorCz, floorFace);
+    if (sff.columns == 0) return entt::null;
+    const int floorAt[3] = {floorCx, floorCy, floorCz};
+    int at[3] = {floorCx, floorCy, floorCz};
+    at[upAxis] += upSign;
+    int wc[3] = {at[0], at[1], at[2]};
+    wc[backAxis] -= backDir;
+    const SurfaceFace sfw = surface_face_at(grid, wc[0], wc[1], wc[2], backFace);
+    if (sfw.columns == 0) return entt::null;
+    const auto& d = prop_def(id);
+    const float depth = static_cast<float>(d.sizeYMm) * 0.001f;
+    const float slide = 0.5f * kCellSize - (0.5f * depth + 0.02f);
+    const int floorEdge = upSign > 0 ? sff.layer + 1 : sff.layer;
+    const float standM = static_cast<float>(floorAt[upAxis]) * kCellSize +
+                         static_cast<float>(floorEdge) * kVoxelSize;
+    const float wallRecess =
+        static_cast<float>(backDir > 0 ? kSubDim - 1 - sfw.layer : sfw.layer) * kVoxelSize;
+    vec3 pos{(static_cast<float>(at[0]) + 0.5f) * kCellSize,
+             (static_cast<float>(at[1]) + 0.5f) * kCellSize,
+             (static_cast<float>(at[2]) + 0.5f) * kCellSize};
+    vec_axis(pos, backAxis) += static_cast<float>(-backDir) * (slide + wallRecess);
+    vec_axis(pos, upAxis) =
+        standM + static_cast<float>(upSign) *
+                     (0.5f * static_cast<float>(d.sizeZMm) * 0.001f + 0.01f);
+    const SubVoxelAnchor anchor = anchor_from_surface(sff);
+    if (!anchor_alive(world, anchor)) return entt::null;
+    vec3 up{};
+    vec_axis(up, upAxis) = static_cast<float>(upSign);
+    vec3 back{};
+    vec_axis(back, backAxis) = static_cast<float>(-backDir);
+    return put_prop(reg, layer, id, anchor, pos, quat_from_basis(cross(back, up), back, up));
+}
+
+quat kh_orient_on_face(std::uint8_t face, float spin) {
+    if (face >= 6 || !std::isfinite(spin)) return quat{};
+    const int axis = anchor_face_axis(face);
+    const float dir = static_cast<float>(anchor_face_dir(face));
+    quat tilt{};
+    constexpr float kHalfPi = 1.5707963267948966f;
+    if (axis == 2) {
+        if (dir < 0.0f) tilt = quat{1.0f, 0.0f, 0.0f, 0.0f};
+    } else {
+        const float a = (axis == 0 ? dir : -dir) * kHalfPi * 0.5f;
+        tilt = axis == 0 ? quat{0.0f, std::sin(a), 0.0f, std::cos(a)}
+                         : quat{std::sin(a), 0.0f, 0.0f, std::cos(a)};
+    }
+    return quat_mul(tilt, quat_about_z(spin));
+}
+
+Entity kh_hang(Registry& reg, const World& world, LayerId layer, int supCx, int supCy,
+               int supCz, std::uint8_t hangFace, PropId id, float dropM,
+               float yaw = 0.0f) {
+    if (hangFace >= 6 || !std::isfinite(dropM) || !std::isfinite(yaw)) return entt::null;
+    const SurfaceFace sf = surface_face_at(world.grid(), supCx, supCy, supCz, hangFace);
+    if (sf.columns == 0) return entt::null;
+    const int axis = anchor_face_axis(hangFace);
+    const int dir = anchor_face_dir(hangFace);
+    const int sup[3] = {supCx, supCy, supCz};
+    const int edge = dir > 0 ? sf.layer + 1 : sf.layer;
+    const float faceM = static_cast<float>(sup[axis]) * kCellSize +
+                        static_cast<float>(edge) * kVoxelSize;
+    vec3 pos{(static_cast<float>(supCx) + 0.5f) * kCellSize,
+             (static_cast<float>(supCy) + 0.5f) * kCellSize,
+             (static_cast<float>(supCz) + 0.5f) * kCellSize};
+    vec_axis(pos, axis) = faceM + static_cast<float>(dir) * dropM;
+    const SubVoxelAnchor anchor = anchor_from_surface(sf);
+    if (!anchor_alive(world, anchor)) return entt::null;
+    return put_prop(reg, layer, id, anchor, pos,
+                    kh_orient_on_face(anchor_face_pack(axis, -dir), yaw));
+}
+
 struct KhPlacedBox {
     float px = 0.0f;
     float py = 0.0f;
@@ -635,8 +723,8 @@ std::uint32_t kh_place_compact_room(
         if (!kh_room_keeps_passable(scratch, grid, rcells, hFloor, cand))
             continue;
         const SubVoxelAnchor anc = kh_floor_sub_anchor(grid, cx, cy, floorCz, pos[0], pos[1], sff);
-        if (const Entity ef = spawn_prop_from_id(
-                reg, world, vec3{pos[0], pos[1], pos[2]}, anc, f.prop, layer, yaw);
+        if (const Entity ef = kh_put(
+                reg, world, layer, vec3{pos[0], pos[1], pos[2]}, anc, f.prop, yaw);
             ef != entt::null) {
             attach_prop_interact(reg, ef, f.interact);
             placedBoxes.push_back(cand);
@@ -1202,7 +1290,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
     const int hookZ = kKhrushiGroundCoord + ((kKhrushiPoleTopH - 1) >> 3);
     for (std::size_t pi = 0u; pi < poles.size(); ++pi) {
         const KhrushiPole& p = poles[pi];
-        if (const Entity sl = place_prop_hanging(
+        if (const Entity sl = kh_hang(
                 reg, world, layer, p.x + p.dx, p.y + p.dy, hookZ, downFace,
                 PropId::StreetLamp, 0.2f);
             sl != entt::null) {
@@ -1234,7 +1322,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             const int hubIdx = (nj / 2) * 2 + (ni / 2);
             const int bx0 = wrap_macro(rc - kFastLobbyR);
             const int by0 = wrap_macro(cc - kFastLobbyR);
-            if (const Entity b0 = place_prop_hanging(
+            if (const Entity b0 = kh_hang(
                     reg, world, layer, bx0, by0, kKhrushiGroundCoord, upFace,
                     PropId::BareBulb, 0.08f);
                 b0 != entt::null) {
@@ -1247,7 +1335,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             if (isLiftHub) {
                 const int bx1 = wrap_macro(rc + kFastLobbyR);
                 const int by1 = wrap_macro(cc + kFastLobbyR);
-                if (const Entity b1 = place_prop_hanging(
+                if (const Entity b1 = kh_hang(
                         reg, world, layer, bx1, by1, kKhrushiGroundCoord,
                         upFace, PropId::BareBulb, 0.08f);
                     b1 != entt::null) {
@@ -1256,7 +1344,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 }
                 const int bx2 = wrap_macro(rc - kFastLobbyR);
                 const int by2 = wrap_macro(cc + kFastLobbyR);
-                if (const Entity b2 = place_prop_hanging(
+                if (const Entity b2 = kh_hang(
                         reg, world, layer, bx2, by2, kKhrushiGroundCoord,
                         upFace, PropId::BareBulb, 0.08f);
                     b2 != entt::null) {
@@ -1266,7 +1354,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             } else if (((ni + nj) & 1) != 0) {
                 const int bnx = wrap_macro(rc + kFastLobbyR);
                 const int bny = wrap_macro(cc - kFastLobbyR);
-                if (const Entity bn = place_prop_hanging(
+                if (const Entity bn = kh_hang(
                         reg, world, layer, bnx, bny, kKhrushiGroundCoord,
                         upFace, PropId::BareBulb, 0.08f);
                     bn != entt::null) {
@@ -1286,7 +1374,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         const KhrushiEntrance& e = doors[di];
         const int cxOut = wrap_macro(static_cast<int>(e.x) + static_cast<int>(e.dx));
         const int cyOut = wrap_macro(static_cast<int>(e.y) + static_cast<int>(e.dy));
-        if (const Entity pb = place_prop_hanging(
+        if (const Entity pb = kh_hang(
                 reg, world, layer, cxOut, cyOut, kKhrushiGroundCoord + 1,
                 downFace, PropId::BareBulb, 0.16f);
             pb != entt::null) {
@@ -1299,7 +1387,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         for (int s : {0, 2, 4, 6}) {
             const int ceilH = s * kRise + kRise - 2;
             const int cz = kKhrushiGroundCoord + (ceilH >> 3);
-            if (const Entity sb = place_prop_hanging(
+            if (const Entity sb = kh_hang(
                     reg, world, layer, e.x, e.y, cz, downFace, PropId::BareBulb,
                     0.45f);
                 sb != entt::null) {
@@ -1341,7 +1429,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 surface_face_at(grid, px, py, kKhrushiSlabZ, upFace).columns <
                     56)
                 return;
-            const Entity pe = place_prop_standing(
+            const Entity pe = kh_stand(
                 reg, world, layer, px, py, kKhrushiSlabZ, upFace, yardFace,
                 kit[k]);
             if (pe == entt::null) return;
@@ -1367,7 +1455,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             if (!court_busy(c1) && grid.mask(cx1, cy1, kKhrushiGroundCoord).empty() &&
                 grid.mask(cx1, cy1, kKhrushiGroundCoord + 1).empty() &&
                 surface_face_at(grid, cx1, cy1, kKhrushiSlabZ, upFace).columns >= 56) {
-                if (const Entity ce = place_prop_standing(
+                if (const Entity ce = kh_stand(
                         reg, world, layer, cx1, cy1, kKhrushiSlabZ, upFace,
                         anchor_face_pack(1, +1), PropId::SupplyCrate);
                     ce != entt::null) {
@@ -1387,7 +1475,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     grid.mask(tx, ty, kKhrushiGroundCoord).empty() &&
                     grid.mask(tx, ty, kKhrushiGroundCoord + 1).empty() &&
                     surface_face_at(grid, tx, ty, kKhrushiSlabZ, upFace).columns >= 56) {
-                    if (const Entity te = place_prop_standing(
+                    if (const Entity te = kh_stand(
                             reg, world, layer, tx, ty, kKhrushiSlabZ, upFace,
                             anchor_face_pack(1, -1), PropId::Terminal);
                         te != entt::null) {
@@ -1404,7 +1492,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     grid.mask(bx, by, kKhrushiGroundCoord).empty() &&
                     grid.mask(bx, by, kKhrushiGroundCoord + 1).empty() &&
                     surface_face_at(grid, bx, by, kKhrushiSlabZ, upFace).columns >= 56) {
-                    if (const Entity be = place_prop_standing(
+                    if (const Entity be = kh_stand(
                             reg, world, layer, bx, by, kKhrushiSlabZ, upFace,
                             anchor_face_pack(1, -1), PropId::Lathe);
                         be != entt::null) {
@@ -1420,7 +1508,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     grid.mask(wx, wy, kKhrushiGroundCoord).empty() &&
                     grid.mask(wx, wy, kKhrushiGroundCoord + 1).empty() &&
                     surface_face_at(grid, wx, wy, kKhrushiSlabZ, upFace).columns >= 56) {
-                    if (const Entity we = place_prop_standing(
+                    if (const Entity we = kh_stand(
                             reg, world, layer, wx, wy, kKhrushiSlabZ, upFace,
                             anchor_face_pack(0, +1), PropId::Workbench);
                         we != entt::null) {
@@ -1436,7 +1524,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     grid.mask(sx, sy, kKhrushiGroundCoord).empty() &&
                     grid.mask(sx, sy, kKhrushiGroundCoord + 1).empty() &&
                     surface_face_at(grid, sx, sy, kKhrushiSlabZ, upFace).columns >= 56) {
-                    if (const Entity se = place_prop_standing(
+                    if (const Entity se = kh_stand(
                             reg, world, layer, sx, sy, kKhrushiSlabZ, upFace,
                             anchor_face_pack(0, -1), PropId::WoodBox);
                         se != entt::null) {
@@ -1453,7 +1541,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     grid.mask(stx, sty, kKhrushiGroundCoord).empty() &&
                     grid.mask(stx, sty, kKhrushiGroundCoord + 1).empty() &&
                     surface_face_at(grid, stx, sty, kKhrushiSlabZ, upFace).columns >= 56) {
-                    if (const Entity ste = place_prop_standing(
+                    if (const Entity ste = kh_stand(
                             reg, world, layer, stx, sty, kKhrushiSlabZ, upFace,
                             anchor_face_pack(1, -1), PropId::SupplyCrate);
                         ste != entt::null) {
@@ -1471,10 +1559,10 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     grid.mask(cdx, cdy, kKhrushiGroundCoord).empty() &&
                     grid.mask(cdx, cdy, kKhrushiGroundCoord + 1).empty() &&
                     surface_face_at(grid, cdx, cdy, kKhrushiSlabZ, upFace).columns >= 56) {
-                    if (place_prop_standing(reg, world, layer, cdx, cdy,
-                                            kKhrushiSlabZ, upFace,
-                                            anchor_face_pack(0, +1),
-                                            PropId::CableDrum) != entt::null) {
+                    if (kh_stand(reg, world, layer, cdx, cdy,
+                                 kKhrushiSlabZ, upFace,
+                                 anchor_face_pack(0, +1),
+                                 PropId::CableDrum) != entt::null) {
                         courtUsed.push_back(cdci);
                         ++count;
                     }
@@ -1495,10 +1583,9 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                         (static_cast<float>(spy) + 0.5f) * kCellSize,
                         (static_cast<float>(kKhrushiGroundCoord) + 0.5f) * kCellSize + 0.28f,
                     };
-                    if (spawn_prop_from_id(reg, world, spos,
-                                           anchor_from_surface(spfw),
-                                           PropId::SignLiftShaft, layer,
-                                           -kKhHalfPi) != entt::null) {
+                    if (kh_put(reg, world, layer, spos,
+                               anchor_from_surface(spfw),
+                               PropId::SignLiftShaft, -kKhHalfPi) != entt::null) {
                         courtUsed.push_back(spci);
                         ++count;
                     }
@@ -1510,7 +1597,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     grid.mask(bnx, bny, kKhrushiGroundCoord).empty() &&
                     grid.mask(bnx, bny, kKhrushiGroundCoord + 1).empty() &&
                     surface_face_at(grid, bnx, bny, kKhrushiSlabZ, upFace).columns >= 56) {
-                    if (const Entity bne = place_prop_standing(
+                    if (const Entity bne = kh_stand(
                             reg, world, layer, bnx, bny, kKhrushiSlabZ, upFace,
                             anchor_face_pack(1, -1), PropId::Bench);
                         bne != entt::null) {
@@ -1526,7 +1613,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     grid.mask(fnx, fny, kKhrushiGroundCoord).empty() &&
                     grid.mask(fnx, fny, kKhrushiGroundCoord + 1).empty() &&
                     surface_face_at(grid, fnx, fny, kKhrushiSlabZ, upFace).columns >= 56) {
-                    if (const Entity fne = place_prop_standing(
+                    if (const Entity fne = kh_stand(
                             reg, world, layer, fnx, fny, kKhrushiSlabZ, upFace,
                             anchor_face_pack(0, +1), PropId::DrinkingFountain);
                         fne != entt::null) {
@@ -1553,10 +1640,9 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                         (static_cast<float>(nby) + 0.5f) * kCellSize,
                         (static_cast<float>(kKhrushiGroundCoord) + 0.5f) * kCellSize + 0.24f,
                     };
-                    if (spawn_prop_from_id(reg, world, nbpos,
-                                           anchor_from_surface(nbfw),
-                                           PropId::NoticeBoard, layer,
-                                           kKhHalfPi) != entt::null) {
+                    if (kh_put(reg, world, layer, nbpos,
+                               anchor_from_surface(nbfw),
+                               PropId::NoticeBoard, kKhHalfPi) != entt::null) {
                         courtUsed.push_back(nbci);
                         ++count;
                     }
@@ -1565,7 +1651,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 const int ky0 = wrap_macro(cc + 2);
                 const int ky1 = wrap_macro(cc + 3);
                 const int kz = kKhrushiGroundCoord;
-                if (const Entity kl = place_prop_hanging(
+                if (const Entity kl = kh_hang(
                         reg, world, layer, kx, ky0, kz + 2, downFace,
                         PropId::BareBulb, 0.22f);
                     kl != entt::null) {
@@ -1574,7 +1660,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 }
                 if (grid.mask(kx, ky0, kz).empty() &&
                     surface_face_at(grid, kx, ky0, kKhrushiSlabZ, upFace).columns >= 48) {
-                    if (const Entity kc0 = place_prop_standing(
+                    if (const Entity kc0 = kh_stand(
                             reg, world, layer, kx, ky0, kKhrushiSlabZ, upFace,
                             anchor_face_pack(0, -1), PropId::SupplyCrate);
                         kc0 != entt::null) {
@@ -1586,7 +1672,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 }
                 if (grid.mask(kx, ky1, kz).empty() &&
                     surface_face_at(grid, kx, ky1, kKhrushiSlabZ, upFace).columns >= 48) {
-                    if (const Entity kc1 = place_prop_standing(
+                    if (const Entity kc1 = kh_stand(
                             reg, world, layer, kx, ky1, kKhrushiSlabZ, upFace,
                             anchor_face_pack(0, -1), PropId::WoodBox);
                         kc1 != entt::null) {
@@ -1602,10 +1688,10 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 if (!court_busy(prci) && grid.mask(prx, pry, kz).empty() &&
                     grid.mask(prx, pry, kz + 1).empty() &&
                     surface_face_at(grid, prx, pry, kKhrushiSlabZ, upFace).columns >= 56) {
-                    if (place_prop_standing(reg, world, layer, prx, pry,
-                                            kKhrushiSlabZ, upFace,
-                                            anchor_face_pack(0, +1),
-                                            PropId::Crowbar) != entt::null) {
+                    if (kh_stand(reg, world, layer, prx, pry,
+                                 kKhrushiSlabZ, upFace,
+                                 anchor_face_pack(0, +1),
+                                 PropId::Crowbar) != entt::null) {
                         courtUsed.push_back(prci);
                         ++count;
                     }
@@ -1618,10 +1704,10 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     const PropId bpid0 =
                         ((ni + nj) & 2) == 0 ? PropId::FuelBarrel
                                              : PropId::GasCylinder;
-                    if (place_prop_standing(reg, world, layer, bbx, ky0,
-                                            kKhrushiSlabZ, upFace,
-                                            anchor_face_pack(0, +1),
-                                            bpid0) != entt::null) {
+                    if (kh_stand(reg, world, layer, bbx, ky0,
+                                 kKhrushiSlabZ, upFace,
+                                 anchor_face_pack(0, +1),
+                                 bpid0) != entt::null) {
                         courtUsed.push_back(bbci0);
                         ++count;
                     }
@@ -1630,10 +1716,10 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 if (!court_busy(bbci1) && grid.mask(bbx, ky1, kz).empty() &&
                     grid.mask(bbx, ky1, kz + 1).empty() &&
                     surface_face_at(grid, bbx, ky1, kKhrushiSlabZ, upFace).columns >= 56) {
-                    if (place_prop_standing(reg, world, layer, bbx, ky1,
-                                            kKhrushiSlabZ, upFace,
-                                            anchor_face_pack(0, +1),
-                                            PropId::WaterBarrel) != entt::null) {
+                    if (kh_stand(reg, world, layer, bbx, ky1,
+                                 kKhrushiSlabZ, upFace,
+                                 anchor_face_pack(0, +1),
+                                 PropId::WaterBarrel) != entt::null) {
                         courtUsed.push_back(bbci1);
                         ++count;
                     }
@@ -1648,10 +1734,10 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                     surface_face_at(grid, hzx, hzy, kKhrushiSlabZ, upFace).columns >= 56) {
                     const PropId hazPid =
                         (ni & 1) == 0 ? PropId::FuelBarrel : PropId::GasCylinder;
-                    if (place_prop_standing(reg, world, layer, hzx, hzy,
-                                            kKhrushiSlabZ, upFace,
-                                            anchor_face_pack(0, -1),
-                                            hazPid) != entt::null) {
+                    if (kh_stand(reg, world, layer, hzx, hzy,
+                                 kKhrushiSlabZ, upFace,
+                                 anchor_face_pack(0, -1),
+                                 hazPid) != entt::null) {
                         courtUsed.push_back(hzci);
                         ++count;
                     }
@@ -1662,7 +1748,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 if (!court_busy(crci) && grid.mask(crx, cry, kz).empty() &&
                     grid.mask(crx, cry, kz + 1).empty() &&
                     surface_face_at(grid, crx, cry, kKhrushiSlabZ, upFace).columns >= 56) {
-                    if (const Entity cpe = place_prop_standing(
+                    if (const Entity cpe = kh_stand(
                             reg, world, layer, crx, cry, kKhrushiSlabZ, upFace,
                             anchor_face_pack(0, -1), PropId::SupplyCrate);
                         cpe != entt::null) {
@@ -1681,10 +1767,10 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 if (!court_busy(drci) && grid.mask(drx, dry, kz).empty() &&
                     grid.mask(drx, dry, kz + 1).empty() &&
                     surface_face_at(grid, drx, dry, kKhrushiSlabZ, upFace).columns >= 56) {
-                    if (place_prop_standing(reg, world, layer, drx, dry,
-                                            kKhrushiSlabZ, upFace,
-                                            anchor_face_pack(0, -1),
-                                            PropId::CableDrum) != entt::null) {
+                    if (kh_stand(reg, world, layer, drx, dry,
+                                 kKhrushiSlabZ, upFace,
+                                 anchor_face_pack(0, -1),
+                                 PropId::CableDrum) != entt::null) {
                         courtUsed.push_back(drci);
                         ++count;
                     }
@@ -1701,7 +1787,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         const int pz = static_cast<int>(sb.z);
         if (grid.mask(px, py, pz).empty() &&
             surface_face_at(grid, px, py, kKhrushiSlabZ, upFace).columns >= 48) {
-            if (const Entity ce = place_prop_standing(
+            if (const Entity ce = kh_stand(
                     reg, world, layer, px, py, kKhrushiSlabZ, upFace,
                     anchor_face_pack(0, +1), PropId::SupplyCrate);
                 ce != entt::null) {
@@ -1713,7 +1799,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 ++count;
             }
         }
-        if (const Entity lb = place_prop_hanging(
+        if (const Entity lb = kh_hang(
                 reg, world, layer, px, py, pz + 2, downFace, PropId::BareBulb,
                 0.20f);
             lb != entt::null) {
@@ -1726,7 +1812,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         if (!court_busy(tci) && grid.mask(tx, ty, pz).empty() &&
             grid.mask(tx, ty, pz + 1).empty() &&
             surface_face_at(grid, tx, ty, kKhrushiSlabZ, upFace).columns >= 56) {
-            if (const Entity te = place_prop_standing(
+            if (const Entity te = kh_stand(
                     reg, world, layer, tx, ty, kKhrushiSlabZ, upFace,
                     anchor_face_pack(0, +1), PropId::WoodBox);
                 te != entt::null) {
@@ -1743,10 +1829,10 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         if (!court_busy(aci) && grid.mask(dxAcid, dyFuel, pz).empty() &&
             grid.mask(dxAcid, dyFuel, pz + 1).empty() &&
             surface_face_at(grid, dxAcid, dyFuel, kKhrushiSlabZ, upFace).columns >= 56) {
-            if (place_prop_standing(reg, world, layer, dxAcid, dyFuel,
-                                    kKhrushiSlabZ, upFace,
-                                    anchor_face_pack(1, -1),
-                                    PropId::AcidCanister) != entt::null) {
+            if (kh_stand(reg, world, layer, dxAcid, dyFuel,
+                         kKhrushiSlabZ, upFace,
+                         anchor_face_pack(1, -1),
+                         PropId::AcidCanister) != entt::null) {
                 courtUsed.push_back(aci);
                 ++count;
             }
@@ -1756,10 +1842,10 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         if (!court_busy(fci) && grid.mask(dxFuel, dyFuel, pz).empty() &&
             grid.mask(dxFuel, dyFuel, pz + 1).empty() &&
             surface_face_at(grid, dxFuel, dyFuel, kKhrushiSlabZ, upFace).columns >= 56) {
-            if (place_prop_standing(reg, world, layer, dxFuel, dyFuel,
-                                    kKhrushiSlabZ, upFace,
-                                    anchor_face_pack(1, -1),
-                                    PropId::FuelBarrel) != entt::null) {
+            if (kh_stand(reg, world, layer, dxFuel, dyFuel,
+                         kKhrushiSlabZ, upFace,
+                         anchor_face_pack(1, -1),
+                         PropId::FuelBarrel) != entt::null) {
                 courtUsed.push_back(fci);
                 ++count;
             }
@@ -1771,9 +1857,9 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             surface_face_at(grid, tlx, dyFuel, kKhrushiSlabZ, upFace).columns >= 56) {
             const PropId toolId =
                 (si & 1u) == 0u ? PropId::Crowbar : PropId::Hammer;
-            if (place_prop_standing(reg, world, layer, tlx, dyFuel,
-                                    kKhrushiSlabZ, upFace, anchor_face_pack(0, +1),
-                                    toolId) != entt::null) {
+            if (kh_stand(reg, world, layer, tlx, dyFuel,
+                         kKhrushiSlabZ, upFace, anchor_face_pack(0, +1),
+                         toolId) != entt::null) {
                 courtUsed.push_back(tlci);
                 ++count;
             }
@@ -1783,7 +1869,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         if (!court_busy(bci) && grid.mask(dxBox, dyFuel, pz).empty() &&
             grid.mask(dxBox, dyFuel, pz + 1).empty() &&
             surface_face_at(grid, dxBox, dyFuel, kKhrushiSlabZ, upFace).columns >= 56) {
-            if (const Entity be = place_prop_standing(
+            if (const Entity be = kh_stand(
                     reg, world, layer, dxBox, dyFuel, kKhrushiSlabZ, upFace,
                     anchor_face_pack(1, -1), PropId::WoodBox);
                 be != entt::null) {
@@ -1806,7 +1892,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         if (bz >= kKhrushiGroundCoord + 2 && bz + 2 < kMacroDim) {
             if (grid.mask(bx, by, bz).empty() &&
                 surface_face_at(grid, bx, by, floorZ, upFace).columns >= 40) {
-                if (const Entity bc = place_prop_standing(
+                if (const Entity bc = kh_stand(
                         reg, world, layer, bx, by, floorZ, upFace,
                         anchor_face_pack(0, +1), PropId::SupplyCrate);
                     bc != entt::null) {
@@ -1825,12 +1911,12 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 surface_face_at(grid, bx, byHaz, floorZ, upFace).columns >= 40) {
                 const PropId hazProp = (bi & 1u) == 0u ? PropId::GasCylinder
                                                        : PropId::FuelBarrel;
-                if (place_prop_standing(reg, world, layer, bx, byHaz, floorZ,
-                                        upFace, anchor_face_pack(0, -1),
-                                        hazProp) != entt::null)
+                if (kh_stand(reg, world, layer, bx, byHaz, floorZ,
+                             upFace, anchor_face_pack(0, -1),
+                             hazProp) != entt::null)
                     ++count;
             }
-            if (const Entity bl = place_prop_hanging(
+            if (const Entity bl = kh_hang(
                     reg, world, layer, bx, by, bz + 1, downFace,
                     PropId::BareBulb, 0.16f);
                 bl != entt::null) {
@@ -1852,7 +1938,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         if (!court_busy(cci) && grid.mask(cx, cy, wz).empty() &&
             grid.mask(cx, cy, wz + 1).empty() &&
             surface_face_at(grid, cx, cy, kKhrushiSlabZ, upFace).columns >= 56) {
-            if (const Entity ec = place_prop_standing(
+            if (const Entity ec = kh_stand(
                     reg, world, layer, cx, cy, kKhrushiSlabZ, upFace,
                     anchor_face_pack(0, +1), PropId::SupplyCrate);
                 ec != entt::null) {
@@ -1874,9 +1960,9 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             surface_face_at(grid, hx, cy, kKhrushiSlabZ, upFace).columns >= 56) {
             const PropId hp =
                 (hub & 1) == 0 ? PropId::FuelBarrel : PropId::GasCylinder;
-            if (place_prop_standing(reg, world, layer, hx, cy, kKhrushiSlabZ,
-                                    upFace, anchor_face_pack(0, +1),
-                                    hp) != entt::null) {
+            if (kh_stand(reg, world, layer, hx, cy, kKhrushiSlabZ,
+                         upFace, anchor_face_pack(0, +1),
+                         hp) != entt::null) {
                 courtUsed.push_back(hci);
                 ++count;
             }
@@ -1919,9 +2005,8 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 const float fyaw = axis == 0
                     ? (dir > 0 ? kKhHalfPi : -kKhHalfPi)
                     : (dir > 0 ? kKhPi : 0.0f);
-                if (spawn_prop_from_id(reg, world, fpos,
-                                       anchor_from_surface(sfw), fpid, layer,
-                                       fyaw) != entt::null) {
+                if (kh_put(reg, world, layer, fpos,
+                           anchor_from_surface(sfw), fpid, fyaw) != entt::null) {
                     courtUsed.push_back(afci);
                     ++count;
                 }
@@ -1952,9 +2037,8 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 const float lyaw = axis == 0
                     ? (dir > 0 ? -kKhHalfPi : kKhHalfPi)
                     : (dir > 0 ? 0.0f : kKhPi);
-                if (spawn_prop_from_id(reg, world, lpos,
-                                       anchor_from_surface(lsfn), lpid, layer,
-                                       lyaw) != entt::null) {
+                if (kh_put(reg, world, layer, lpos,
+                           anchor_from_surface(lsfn), lpid, lyaw) != entt::null) {
                     courtUsed.push_back(laci);
                     ++count;
                 }
@@ -1992,9 +2076,8 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             const float cyaw = axis == 0
                 ? (dir > 0 ? kKhHalfPi : -kKhHalfPi)
                 : (dir > 0 ? kKhPi : 0.0f);
-            if (spawn_prop_from_id(reg, world, cpos,
-                                   anchor_from_surface(cfs), cpid, layer,
-                                   cyaw) != entt::null) {
+            if (kh_put(reg, world, layer, cpos,
+                       anchor_from_surface(cfs), cpid, cyaw) != entt::null) {
                 courtUsed.push_back(caci);
                 ++count;
             }
@@ -2009,7 +2092,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             grid.mask(baX, baY, wz + 1).empty() &&
             surface_face_at(grid, baX, baY, kKhrushiSlabZ, upFace).columns >= 56 &&
             surface_face_at(grid, bwX, bwY, wz, wallFace).columns >= 32) {
-            if (const Entity be = place_prop_standing(
+            if (const Entity be = kh_stand(
                     reg, world, layer, baX, baY, kKhrushiSlabZ, upFace,
                     wallFace, PropId::Bench);
                 be != entt::null) {
@@ -2029,8 +2112,8 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             grid.mask(raX, raY, wz + 1).empty() &&
             surface_face_at(grid, raX, raY, kKhrushiSlabZ, upFace).columns >= 56 &&
             surface_face_at(grid, rwX, rwY, wz, wallFace).columns >= 32) {
-            if (place_prop_standing(reg, world, layer, raX, raY, kKhrushiSlabZ,
-                                    upFace, wallFace, PropId::Radiator) !=
+            if (kh_stand(reg, world, layer, raX, raY, kKhrushiSlabZ,
+                         upFace, wallFace, PropId::Radiator) !=
                 entt::null) {
                 courtUsed.push_back(raci);
                 ++count;
@@ -2050,7 +2133,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 static constexpr PropId kCourtUtil[3] = {
                     PropId::SupplyCrate, PropId::WoodBox, PropId::WaterBarrel};
                 const PropId upid = kCourtUtil[(di >> 1) % 3u];
-                if (const Entity ue = place_prop_standing(
+                if (const Entity ue = kh_stand(
                         reg, world, layer, uaX, uaY, kKhrushiSlabZ, upFace,
                         wallFace, upid);
                     ue != entt::null) {
@@ -2098,7 +2181,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                         siid = interact_row("workbench");
                         break;
                 }
-                if (const Entity se = place_prop_standing(
+                if (const Entity se = kh_stand(
                         reg, world, layer, uaX, uaY, kKhrushiSlabZ, upFace,
                         wallFace, spid);
                     se != entt::null) {
@@ -2152,8 +2235,8 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 continue;
             const SubVoxelAnchor anc = kh_floor_sub_anchor(
                 grid, sp.anchorCx, sp.anchorCy, sp.floorCz, sp.px, sp.py, sp.sff);
-            if (const Entity ef = spawn_prop_from_id(
-                    reg, world, vec3{sp.px, sp.py, sp.pz}, anc, pid, layer, sp.yaw);
+            if (const Entity ef = kh_put(
+                    reg, world, layer, vec3{sp.px, sp.py, sp.pz}, anc, pid, sp.yaw);
                 ef != entt::null) {
                 pl.push_back(cand);
                 scratch.stamp_box(cand, false);
@@ -2210,7 +2293,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                                           static_cast<int>(rboxes[0].sy) / 2);
                 const SurfaceFace csf = surface_face_at(grid, lx, ly, ceilCz, downFace);
                 if (csf.columns >= 32 && static_cast<int>(csf.layer) == (hCeil & 7)) {
-                    if (const Entity rl = place_prop_hanging(
+                    if (const Entity rl = kh_hang(
                             reg, world, layer, lx, ly, ceilCz, downFace,
                             PropId::BareBulb, 0.25f);
                         rl != entt::null) {
