@@ -10,9 +10,9 @@
 
 | Файл | Что внутри |
 |---|---|
-| `khrushi.h` | Манифест: клейм этажа 6 (`kKhrushiFloorNumber`), гравитация `kKhrushiGravity = NegZ`, земля `kKhrushiGroundCoord = 3`, правила `kKhrushiRules`, экспорт столбов/входов/крыш (`khrushi_poles`, `khrushi_entrances`, `khrushi_roofs`, `kKhrushiPoleTopH`) — ОДИН источник позиций для генератора, сидера и проводов |
+| `khrushi.h` | Манифест: гравитация `kKhrushiGravity = NegZ`, земля `kKhrushiGroundCoord = 3`, версия генерации `kKhrushiGenVersion`, экспорт столбов/входов/крыш (`khrushi_poles`, `khrushi_entrances`, `khrushi_roofs`, `kKhrushiPoleTopH`) — ОДИН источник позиций для генератора, расстановщика и проводов |
 | `khrushi_gen.cpp` | Геометрия: план-и-штамп + `khrushi_rooms` + `khrushi_doorways` (0) + `khrushi_bake_antourage` (провода) |
-| `khrushi_module.cpp` | `khrushi_place` — расстановщик модуля (строка `kContentPlacers`): фонари, лампы подъездов, мебель квартир по объявленным глаголам комнат (`kKhrushiFurniture`) и по мобу на крышу (`kKhrushiRoofMobs` через `spawn_mob_at`) |
+| `khrushi_module.cpp` | `khrushi_place` — расстановщик модуля (столбец `place` строки модуля): фонари, лампы подъездов, мебель квартир по объявленным глаголам комнат (`kKhrushiFurniture`) и по мобу на крышу (`kKhrushiRoofMobs` через `spawn_mob_at`) |
 
 ## Небо — это низ плиты
 
@@ -54,16 +54,18 @@
 
 ## Швы наружу (всё, что модуль трогает вне папки)
 
-- `floor_spec.h` / `khrushi.h` — `FloorKind::Khrushi`; население, доли фракций и опасность этажа —
-  строка `data/floors.csv` (pop 380), шов отдаёт её через `floor_spec(kind)`.
-- `floor_gen.cpp` — 10 таблиц диспетча по `FloorKind` (включая `kContentPlacers` →
-  `khrushi_place`, `kAntourageExtras` → `khrushi_bake_antourage`,
-  `kFloorRules` → `kKhrushiRules`).
-- `floor_catalog.cpp` — клейм `kKhrushiFloorNumber` (`6`) в
-  `build_default_floor_catalog` и стартовый этаж `start_floor_number() == 6`.
-  (Паттерны этажей и запасной Residential снесены 2026-11-29.)
+- `data/floors.csv` — строка `6,khrushi,1,…`: номер этажа, старт, лифт, двери, население 380,
+  доли фракций, опасность и возраст. Из неё `tools/gen_floor_table.py` пишет `FloorKind::Khrushi`
+  и заявку номера 6 (`kFloorClaims` в `floor_kind.h`) и строку `kFloorModules` в
+  `floor_modules.h`; правила этажа отдаёт `floor_spec(kind)`.
+- `floor_gen.cpp` — зовёт модуль по строке `kFloorModules`: функции модуля (в том числе
+  `place` → `khrushi_place`, `antourage` → `khrushi_bake_antourage`), гравитация, версия
+  генерации, земля, правила этажа `FloorSpec`, материалы двери и шахты.
+- `floor_catalog.cpp` — `build_default_floor_catalog` заявляет номер 6 по `kFloorClaims`;
+  стартовый этаж `start_floor_number() == 6` — столбец `start` той же строки
+  (`kStartFloorNumber`). (Паттерны этажей и запасной Residential снесены 2026-11-29.)
 - ~~`role.h`~~ — снесён 2026-11-08 (ролей в игре нет).
-- `main.cpp` — НИЧЕГО: расстановка идёт строкой `kContentPlacers`
+- `main.cpp` — НИЧЕГО: расстановка идёт столбцом `place` строки модуля
   в `floor_gen.cpp`, а прежние ветки `if (kind == Padic/Khrushi)` в `seed_floor_props`
   снесены (CANON S11).
 - `data/materials.csv` — строка `asphalt`.

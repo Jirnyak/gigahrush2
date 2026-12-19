@@ -10,25 +10,25 @@
 
 ## Файлы
 
-- `blame.h` — манифест: клейм номера **5** (`kBlameFloorNumber`),
-  `kBlameGravity = NegZ`, `kBlameGroundCoord = 3` — равен общей координате
-  прибытия лифтового столба `kFloorArrivalCoord` (`floor_gen.h`, равенство
-  проверяется `static_assert` в `floor_gen.cpp`), а также строка правил модуля
-  `kBlameRules` (`FloorKind::Blame`, pop 24, hostility 0.80f).
+- `blame.h` — манифест: `kBlameGravity = NegZ`, `kBlameGroundCoord = 3` — равен
+  общей координате прибытия лифтового столба `kFloorArrivalCoord` (`floor_gen.h`,
+  равенство проверяется `static_assert` в `floor_gen.cpp`), версия генерации
+  `kBlameGenVersion` и функции модуля.
 - `blame_gen.cpp` — вся геометрия (разбор ниже) и `blame_rooms` (гермолобби
   узлов решётки с `kRoomTagHermetic`).
-- `blame_module.cpp` — `blame_place` (строка `kContentPlacers`), которая
-  отвечает **НОЛЬ** со своей причиной — та же форма, что `blame_doorways` с
-  нулём дверей. Своих пропсов/лута/НПЦ у модуля по-прежнему нет; хук под них
-  ЕСТЬ.
+- `blame_module.cpp` — `blame_place` (столбец `place` строки модуля): свет, пропы,
+  ящики `blame_relay_pod` и сети этажа; если комнат меньше восьми, отвечает
+  нулём. НПЦ и мобов модуль не ставит.
 
-Швы наружу: `FloorKind::Blame` в `floor_spec.h`, манифестная строка
-`kBlameRules` читается через `floor_gen.cpp` (`kFloorRules[]`, т.е. `floor_spec(FloorKind::Blame)`) —
-в `floor_spec.cpp` живут только формулы V-глубины; диспетч-строки в
-`floor_gen.cpp` (10 таблиц: gen/declare/apply/gravity/rooms/doorways/place/
-antourage/genVersion/rules — **0 дверей** и **0 вещей**), ~~строка ролей в
-`role.h`~~ — роли снесены целиком, клейм в `floor_catalog.cpp`. Тестовые пины:
-`suite_floorcatalog` (клейм 5). (`nav_cache` снесён 2026-09-30.)
+Швы наружу: строка `data/floors.csv` (`5,blame,…` — номер этажа, лифт, двери,
+население 24, доли фракций, опасность 0.80, возраст). Из неё `tools/gen_floor_table.py`
+пишет `FloorKind::Blame` и заявку номера 5 (`kFloorClaims` в `floor_kind.h`) и строку
+`kFloorModules` в `floor_modules.h`: функции модуля, гравитацию, версию генерации,
+землю, правила этажа `FloorSpec` (их отдаёт `floor_spec(FloorKind::Blame)`) и
+материалы двери и шахты. `floor_gen.cpp` зовёт модуль только по этой строке
+(**0 дверей**), каталог заполняет `build_default_floor_catalog` в `floor_catalog.cpp`
+по `kFloorClaims`. ~~Строка ролей в `role.h`~~ — роли снесены целиком.
+(`nav_cache` снесён 2026-09-30.)
 
 ## Пайплайн генератора (порядок = скульптура, менять осторожно)
 
@@ -101,9 +101,9 @@ face/deck) — стадию можно тюнить, не перекатывая
    геометрия. Краш cmd+shift+F3 — обработчика F3 в src нет, слой биндов/ImGui.
 3. Эрозия кромок (дисковый punch как padic punch_holes) — не делалась.
 4. Пропсы: лампы-маяки на консолях, терминалы, свет под мостами —
-   ~~blame_module.cpp пуст~~ **ШОВ ОТКРЫТ 2026-11-08**: `blame_place`
-   существует и возвращает 0; поставить вещь = `place_prop_hanging`/
-   `place_prop_on_wall` по своим координатам (CANON S23), менять `main.cpp`
+   ~~blame_module.cpp пуст~~ `blame_place` ставит свет, пропы и ящики словами
+   `place_prop_hanging`/`place_prop_standing`, `attach_prop_light`,
+   `attach_crate` по своим координатам (CANON S23), менять `main.cpp`
    не нужно.
 5. Вертикальные связки банд лабиринта (сейчас между бандами только шахты,
    серпантины снаружи и случайные пробои).
