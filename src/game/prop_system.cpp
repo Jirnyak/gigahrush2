@@ -690,50 +690,37 @@ bool solid_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
 }
 
 
-static Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
-                         const SubVoxelAnchor& anchor, Interactable::Kind kind,
-                         PropFallMode fallMode, std::uint32_t meshKind,
-                         LayerId layer, float yaw,
-                         std::uint8_t matId, std::uint8_t flags,
-                         bool gateAnchor)
+static bool anchor_form_ok(const SubVoxelAnchor& a) {
+    return a.face < 6 && a.subX < kSubDim && a.subY < kSubDim && a.subZ < kSubDim;
+}
+
+Entity put_prop(Registry& reg, LayerId layer, PropId id,
+                const SubVoxelAnchor& anchor, const vec3& pos, const quat& q)
 {
-    if (!vec3_finite(worldPos) || !std::isfinite(yaw) || anchor.face >= 6 ||
-        anchor.subX >= kSubDim || anchor.subY >= kSubDim ||
-        anchor.subZ >= kSubDim)
+    if (!prop_valid(id) || !anchor_form_ok(anchor) || !vec3_finite(pos) ||
+        !std::isfinite(q.x) || !std::isfinite(q.y) || !std::isfinite(q.z) ||
+        !std::isfinite(q.w))
         return entt::null;
-    int cx = wrap_macro(anchor.cx);
-    int cy = wrap_macro(anchor.cy);
-    int cz = wrap_macro(anchor.cz);
-
-    // Гейт спавна спрашивает то же, что проба живости: иначе вещь отвалится первым же карвом соседа
-    const AnchorUV uv =
-        anchor_face_uv(anchor.face, anchor.subX, anchor.subY, anchor.subZ);
-    if (gateAnchor &&
-        !anchor_alive(world, cx, cy, cz, anchor.face, uv.u, uv.v)) {
-        return entt::null;
-    }
-
-    Entity prop = reg.create();
-    reg.emplace<Transform>(prop, worldPos, layer, quat_about_z(yaw));
-    reg.emplace<SubVoxelAnchor>(prop, SubVoxelAnchor{cx, cy, cz, anchor.subX,
-                                                     anchor.subY, anchor.subZ,
-                                                     anchor.face});
-    // Kind::Count — санкционированное «интерактива нет» (None-строка таблицы):
-    // компонент НЕ ставится вовсе, вместо старого «поставить лутом и снять».
-    if (kind != Interactable::Kind::Count)
-        reg.emplace<Interactable>(prop, kind, true);
-    reg.emplace<PropFallMode>(prop, fallMode);
-    reg.emplace<Renderable>(
-        prop, Renderable{prop_material_color(matId), meshKind < kMeshCount
-                                    ? static_cast<std::uint16_t>(meshKind)
-                                    : kMeshNone});
+    const PropDef& d = prop_def(id);
+    const Entity prop = reg.create();
+    reg.emplace<Transform>(prop, pos, layer, q);
+    reg.emplace<SubVoxelAnchor>(prop, SubVoxelAnchor{wrap_macro(anchor.cx),
+                                                     wrap_macro(anchor.cy),
+                                                     wrap_macro(anchor.cz),
+                                                     anchor.subX, anchor.subY,
+                                                     anchor.subZ, anchor.face});
+    reg.emplace<PropFallMode>(prop, fall_mode_from_u8(d.fallMode));
+    reg.emplace<Renderable>(prop, prop_renderable(d));
     reg.emplace<StaticPropTag>(prop);
     reg.emplace<PropMeshTag>(prop);
     PropMesh mesh{};
-    mesh.matId     = matId;
-    mesh.flags     = flags;
+    mesh.scale = vec3{static_cast<float>(d.sizeXMm) * 0.001f,
+                      static_cast<float>(d.sizeYMm) * 0.001f,
+                      static_cast<float>(d.sizeZMm) * 0.001f};
+    mesh.matId = d.matId;
     reg.emplace<PropMesh>(prop, mesh);
-
+    reg.emplace<PropOf>(prop, PropOf{id});
+    reg.emplace<Mass>(prop, Mass{static_cast<float>(d.massG) * 0.001f});
     return prop;
 }
 
@@ -742,22 +729,10 @@ Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPo
                           LayerId layer, float yaw, std::uint8_t flags,
                           bool gateAnchor)
 {
-    if (!prop_valid(id)) return entt::null;
-    const PropDef& d = prop_def(id);
-    Entity e = spawn_prop(reg, world, worldPos, anchor,
-                          Interactable::Kind::Count,
-                          fall_mode_from_u8(d.fallMode),
-                          prop_mesh(d),
-                          layer, yaw, d.matId, flags,
-                          gateAnchor);
-    if (e == entt::null) return entt::null;
-    reg.get<Renderable>(e) = prop_renderable(d);
-    reg.emplace<PropOf>(e, PropOf{id});
-    reg.emplace_or_replace<Mass>(e, Mass{static_cast<float>(d.massG) * 0.001f});
-    if (auto* pm = reg.try_get<PropMesh>(e))
-        pm->scale = vec3{static_cast<float>(d.sizeXMm) * 0.001f,
-                         static_cast<float>(d.sizeYMm) * 0.001f,
-                         static_cast<float>(d.sizeZMm) * 0.001f};
+    if (gateAnchor && (!anchor_form_ok(anchor) || !anchor_alive(world, anchor)))
+        return entt::null;
+    const Entity e = put_prop(reg, layer, id, anchor, worldPos, quat_about_z(yaw));
+    if (e != entt::null) reg.get<PropMesh>(e).flags = flags;
     return e;
 }
 
@@ -829,10 +804,6 @@ std::uint32_t clear_layer_props(Registry& reg, LayerId layer) {
     return static_cast<std::uint32_t>(old_.size());
 }
 
-static inline GravityFrame seed_axis_frame(int axis) {
-    return axis_frame(axis, 1, /*pull*/false);
-}
-
 // Осевые помощники фрейма постановки (шаг `seed_step` и `SeedCell` — в
 // [prop_system.h], их делят сеялки сборщика).
 static inline int seed_cell_axis(const SeedCell& c, int axis) {
@@ -860,24 +831,6 @@ static inline float surface_plane_m(const SurfaceFace& sf, int cellAxisCoord) {
            static_cast<float>(edge) * kVoxelSize;
 }
 
-SubVoxelAnchor anchor_from_surface(const SurfaceFace& sf) {
-    if (sf.face >= 6) return SubVoxelAnchor{};
-    const GravityFrame t = seed_axis_frame(anchor_face_axis(sf.face));
-    std::uint8_t sub[3] = {0, 0, 0};
-    sub[t.axis] = sf.layer;
-    sub[t.tanA] = sf.su;
-    sub[t.tanB] = sf.sv;
-    SubVoxelAnchor a;
-    a.cx = sf.cx;
-    a.cy = sf.cy;
-    a.cz = sf.cz;
-    a.subX = sub[0];
-    a.subY = sub[1];
-    a.subZ = sub[2];
-    a.face = sf.face;
-    return a;
-}
-
 // Шаг ОТ опоры К вещи: нормаль грани. Клетка вещи = клетка опоры + этот шаг.
 static inline SeedCell face_step_from(int cx, int cy, int cz,
                                       std::uint8_t face) {
@@ -891,44 +844,6 @@ static quat wall_face_basis(int upAxis, float upSign, std::uint8_t face) {
     seed_vec_set(by, anchor_face_axis(face),
                  -static_cast<float>(anchor_face_dir(face)));
     return quat_from_basis(cross(by, bz), by, bz);
-}
-
-static quat orient_wall_basis(const World& world, std::uint8_t face) {
-    const int wallAxis = anchor_face_axis(face);
-    const GravityFrame gf = steer_frame_of(&world.gravity());
-    const int upAx = gf.axis != wallAxis ? gf.axis : (wallAxis == 2 ? 1 : 2);
-    const float upSg = gf.axis != wallAxis ? static_cast<float>(gf.upSign) : 1.0f;
-    return wall_face_basis(upAx, upSg, face);
-}
-
-Entity place_prop_on_wall(Registry& reg, const World& world, LayerId layer,
-                          int wallCx, int wallCy, int wallCz,
-                          std::uint8_t wallFace, PropId id) {
-    if (!prop_valid(id) || wallFace >= 6) return entt::null;
-    const MacroGrid& grid = world.grid();
-    const SurfaceFace sf =
-        surface_face_at(grid, wallCx, wallCy, wallCz, wallFace);
-    if (sf.columns == 0) return entt::null; // грань не экспонирована — отказ
-    const int axis = anchor_face_axis(wallFace);
-    const int dir = anchor_face_dir(wallFace);
-    // Клетка вещи — соседняя по нормали; её центр и есть база позиции.
-    const SeedCell at = face_step_from(wallCx, wallCy, wallCz, wallFace);
-    const PropDef& d = prop_def(id);
-    const float thick = static_cast<float>(d.sizeYMm) * 0.001f;
-    // Заподлицо: от центра клетки НАЗАД к реальной поверхности стены
-    // (утопленность — `surface_recess_m`), на полтолщины корпуса + волос.
-    const float slide = 0.5f * kCellSize - (0.5f * thick + 0.02f);
-    vec3 pos = seed_cell_centre(at.x, at.y, at.z);
-    seed_vec_add(pos, axis,
-                 static_cast<float>(-dir) * (slide + surface_recess_m(sf)));
-    const Entity e = spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf),
-                                        id, layer, prop_wall_yaw(wallFace));
-    if (e != entt::null) {
-        const GravityFrame gf = steer_frame_of(&world.gravity());
-        if (axis == 2 || gf.axis != 2 || gf.upSign != 1)
-            reg.get<Transform>(e).q = orient_wall_basis(world, wallFace);
-    }
-    return e;
 }
 
 Entity place_prop_standing(Registry& reg, const World& world, LayerId layer,
@@ -999,62 +914,6 @@ Entity place_prop_hanging(Registry& reg, const World& world, LayerId layer,
                                         id, layer, 0.0f);
     if (e != entt::null)
         reg.get<Transform>(e).q = prop_orient_on_face(anchor_face_pack(axis, -dir), yaw);
-    return e;
-}
-
-Entity place_prop_at(Registry& reg, const World& world, LayerId layer,
-                     const PropPlace& at, PropId id) {
-    if (!prop_valid(id) || at.face >= 6 || !std::isfinite(at.q.x) ||
-        !std::isfinite(at.q.y) || !std::isfinite(at.q.z) ||
-        !std::isfinite(at.q.w))
-        return entt::null;
-    const MacroGrid& grid = world.grid();
-    const SurfaceFace sf =
-        surface_column_at(grid, at.cx, at.cy, at.cz, at.face, at.su, at.sv);
-    if (sf.columns == 0) return entt::null; // колонка не экспонирована — отказ
-    const int axis = anchor_face_axis(at.face);
-    const int dir = anchor_face_dir(at.face);
-
-    const PropDef& d = prop_def(id);
-    const float hx0 = 0.5f * static_cast<float>(d.sizeXMm) * 0.001f;
-    const float hy0 = 0.5f * static_cast<float>(d.sizeYMm) * 0.001f;
-    const float hz0 = 0.5f * static_cast<float>(d.sizeZMm) * 0.001f;
-    const quat q = quat_normalize(at.q);
-    // Габарит ПОВЁРНУТОЙ коробки по осям мира: |R| · h.
-    const vec3 ex = quat_rotate(q, vec3{1.0f, 0.0f, 0.0f});
-    const vec3 ey = quat_rotate(q, vec3{0.0f, 1.0f, 0.0f});
-    const vec3 ez = quat_rotate(q, vec3{0.0f, 0.0f, 1.0f});
-    const vec3 half{std::fabs(ex.x) * hx0 + std::fabs(ey.x) * hy0 + std::fabs(ez.x) * hz0,
-                    std::fabs(ex.y) * hx0 + std::fabs(ey.y) * hy0 + std::fabs(ez.y) * hz0,
-                    std::fabs(ex.z) * hx0 + std::fabs(ey.z) * hy0 + std::fabs(ez.z) * hz0};
-    const float alongN = vec_axis(half, axis);
-
-    const SeedCell sup{at.cx, at.cy, at.cz};
-    const GravityFrame t = seed_axis_frame(axis);
-    vec3 pos = seed_cell_centre(at.cx, at.cy, at.cz);
-    // Центр вещи — над центром НАЗВАННОГО атома по тангенсам грани.
-    seed_vec_set(pos, t.tanA,
-                 static_cast<float>(seed_cell_axis(sup, t.tanA)) * kCellSize +
-                     (static_cast<float>(at.su) + 0.5f) * kVoxelSize);
-    seed_vec_set(pos, t.tanB,
-                 static_cast<float>(seed_cell_axis(sup, t.tanB)) * kCellSize +
-                     (static_cast<float>(at.sv) + 0.5f) * kVoxelSize);
-    // По нормали — от реальной поверхности этой колонки, зазор тот же, что у
-    // стоячего глагола (1 см).
-    constexpr float kPlaceGapM = 0.01f;
-    seed_vec_set(pos, axis,
-                 surface_plane_m(sf, seed_cell_axis(sup, axis)) +
-                     static_cast<float>(dir) * (alongN + kPlaceGapM));
-    // ГАБАРИТ ПО АТОМАМ — тем же предикатом, которым судит физика. Кожа в два
-    // зазора: вещь заподлицо со стеной — законна, вещь В стене — отказ.
-    constexpr float kFootSkinM = 2.0f * kPlaceGapM;
-    const vec3 probe{half.x > kFootSkinM ? half.x - kFootSkinM : half.x,
-                     half.y > kFootSkinM ? half.y - kFootSkinM : half.y,
-                     half.z > kFootSkinM ? half.z - kFootSkinM : half.z};
-    if (aabb_overlaps_solid(world, pos, probe)) return entt::null;
-    const Entity e = spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf),
-                                        id, layer, 0.0f);
-    if (e != entt::null) reg.get<Transform>(e).q = q;
     return e;
 }
 

@@ -81,7 +81,6 @@ prop_net_node                # padic
 # --- game/prop_system.h
 PropOf                       # padic
 StandSpot                    # khrushi,padic
-anchor_from_surface          # khrushi
 attach_prop_interact         # khrushi,padic
 interact_fits_room           # khrushi,padic
 kMaxStandSpots               # khrushi,padic

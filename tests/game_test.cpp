@@ -494,8 +494,7 @@ static void test_grenade() {
         const vec3 boomPos{56.0f, 41.0f, 40.5f};
         SubVoxelAnchor boomAnchor = anchor;
         boomAnchor.cx = cell_coord(boomPos.x);
-        Entity boomBarrel = spawn_prop_from_id(reg, stack.layer(layer), boomPos,
-                                               boomAnchor, barrelId, layer);
+        Entity boomBarrel = put_prop(reg, layer, barrelId, boomAnchor, boomPos, quat{});
         CHECK(reg.valid(boomBarrel));
         const PropDef& bd = prop_def(barrelId);
         reg.emplace<ChargeArmed>(

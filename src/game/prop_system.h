@@ -71,6 +71,9 @@ struct PropOf {
     PropId id;
 };
 
+Entity put_prop(Registry& reg, LayerId layer, PropId id,
+                const SubVoxelAnchor& anchor, const vec3& pos, const quat& q);
+
 Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPos,
                           const SubVoxelAnchor& anchor, PropId id,
                           LayerId layer = 0, float yaw = 0.0f, std::uint8_t flags = 0,
@@ -87,12 +90,6 @@ void prop_detach(Registry& reg, Entity prop, EventBus& bus,
 
 std::uint32_t clear_layer_props(Registry& reg, LayerId layer);
 
-SubVoxelAnchor anchor_from_surface(const SurfaceFace& sf);
-
-Entity place_prop_on_wall(Registry& reg, const World& world, LayerId layer,
-                          int wallCx, int wallCy, int wallCz,
-                          std::uint8_t wallFace, PropId id);
-
 Entity place_prop_standing(Registry& reg, const World& world, LayerId layer,
                            int floorCx, int floorCy, int floorCz,
                            std::uint8_t floorFace, std::uint8_t backFace,
@@ -103,16 +100,7 @@ Entity place_prop_hanging(Registry& reg, const World& world, LayerId layer,
                           std::uint8_t hangFace, PropId id, float dropM,
                           float yaw = 0.0f);
 
-struct PropPlace {
-    int cx = 0, cy = 0, cz = 0;          // клетка опоры (НЕврапнутая)
-    std::uint8_t face = 0;               // грань опоры: нормаль от опоры к вещи
-    std::uint8_t su = 3, sv = 3;         // колонка атомов грани (0..7)
-    quat q{};                            // ориентация вещи в мире
-};
-
 quat prop_orient_on_face(std::uint8_t face, float spin);
-Entity place_prop_at(Registry& reg, const World& world, LayerId layer,
-                     const PropPlace& at, PropId id);
 
 struct StandSpot {
     std::int16_t cx = 0, cy = 0, cz = 0; // клетка ПОЛА, НЕврапнутая

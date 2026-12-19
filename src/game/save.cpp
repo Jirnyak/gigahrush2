@@ -991,9 +991,8 @@ std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
     for (std::size_t i = 0; i < n; ++i) {
         const PropRecord& rec = recs[i];
         const PropId pid = static_cast<PropId>(rec.propId);
-        // Гейт якоря выключен: судьбу записи решает проба ниже, потеря вещи молчанием запрещена
-        Entity e = spawn_prop_from_id(reg, world, rec.pos, rec.anchor, pid, layer,
-                                      0.0f, /*flags*/ 0, /*gateAnchor=*/false);
+        // Судьбу якоря решает проба ниже, потеря вещи молчанием запрещена
+        Entity e = put_prop(reg, layer, pid, rec.anchor, rec.pos, rec.q);
         if (e == entt::null) {
             std::fprintf(stderr,
                          "[save] spawn_prop_records[%zu]: failed to spawn propId %u\n",
@@ -1008,7 +1007,6 @@ std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
             attach_prop_light(reg, e, static_cast<LightId>(rec.lightId));
         // attach_prop_light вклеил мерцание из таблицы, но запись хранит точное поле
         if (PropMesh* pm = reg.try_get<PropMesh>(e)) pm->flags = rec.meshFlags;
-        reg.get<Transform>(e).q = rec.q;
         if (rec.flags & kPropRecInactive)
             if (Interactable* ia = reg.try_get<Interactable>(e))
                 ia->active = false;

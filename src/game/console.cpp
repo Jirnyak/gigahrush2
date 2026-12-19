@@ -1051,6 +1051,53 @@ bool mesh_overlaps_other(const Registry& reg, Entity e) {
     return false;
 }
 
+Entity console_put_at(Registry& reg, const World& world, LayerId layer, int cx, int cy,
+                      int cz, std::uint8_t face, std::uint8_t su, std::uint8_t sv,
+                      const quat& at, PropId id) {
+    if (!prop_valid(id) || face >= 6 || !std::isfinite(at.x) || !std::isfinite(at.y) ||
+        !std::isfinite(at.z) || !std::isfinite(at.w))
+        return entt::null;
+    const SurfaceFace sf = surface_column_at(world.grid(), cx, cy, cz, face, su, sv);
+    if (sf.columns == 0) return entt::null;
+    const int axis = anchor_face_axis(face);
+    const int dir = anchor_face_dir(face);
+    const PropDef& d = prop_def(id);
+    const float hx0 = 0.5f * static_cast<float>(d.sizeXMm) * 0.001f;
+    const float hy0 = 0.5f * static_cast<float>(d.sizeYMm) * 0.001f;
+    const float hz0 = 0.5f * static_cast<float>(d.sizeZMm) * 0.001f;
+    const quat q = quat_normalize(at);
+    const vec3 ex = quat_rotate(q, vec3{1.0f, 0.0f, 0.0f});
+    const vec3 ey = quat_rotate(q, vec3{0.0f, 1.0f, 0.0f});
+    const vec3 ez = quat_rotate(q, vec3{0.0f, 0.0f, 1.0f});
+    const vec3 half{std::fabs(ex.x) * hx0 + std::fabs(ey.x) * hy0 + std::fabs(ez.x) * hz0,
+                    std::fabs(ex.y) * hx0 + std::fabs(ey.y) * hy0 + std::fabs(ez.y) * hz0,
+                    std::fabs(ex.z) * hx0 + std::fabs(ey.z) * hy0 + std::fabs(ez.z) * hz0};
+    const float alongN = vec_axis(half, axis);
+    const int sup[3] = {cx, cy, cz};
+    const GravityFrame t = axis_frame(axis, 1, false);
+    vec3 pos{(static_cast<float>(cx) + 0.5f) * kCellSize,
+             (static_cast<float>(cy) + 0.5f) * kCellSize,
+             (static_cast<float>(cz) + 0.5f) * kCellSize};
+    vec_axis(pos, t.tanA) = static_cast<float>(sup[t.tanA]) * kCellSize +
+                            (static_cast<float>(su) + 0.5f) * kVoxelSize;
+    vec_axis(pos, t.tanB) = static_cast<float>(sup[t.tanB]) * kCellSize +
+                            (static_cast<float>(sv) + 0.5f) * kVoxelSize;
+    constexpr float kPlaceGapM = 0.01f;
+    const int edge = dir > 0 ? sf.layer + 1 : sf.layer;
+    vec_axis(pos, axis) = static_cast<float>(sup[axis]) * kCellSize +
+                          static_cast<float>(edge) * kVoxelSize +
+                          static_cast<float>(dir) * (alongN + kPlaceGapM);
+    // кожа в два зазора: вещь заподлицо со стеной законна, вещь в стене — отказ
+    constexpr float kFootSkinM = 2.0f * kPlaceGapM;
+    const vec3 probe{half.x > kFootSkinM ? half.x - kFootSkinM : half.x,
+                     half.y > kFootSkinM ? half.y - kFootSkinM : half.y,
+                     half.z > kFootSkinM ? half.z - kFootSkinM : half.z};
+    if (aabb_overlaps_solid(world, pos, probe)) return entt::null;
+    const SubVoxelAnchor anchor = anchor_from_surface(sf);
+    if (!anchor_alive(world, anchor)) return entt::null;
+    return put_prop(reg, layer, id, anchor, pos, q);
+}
+
 Entity place_ahead(ConsoleContext& ctx, PropId id, const char* who, char* out,
                    std::size_t cap, vec3* placed) {
     if (!ctx.ecs || !ctx.stack || ctx.player == entt::null ||
@@ -1103,20 +1150,16 @@ Entity place_ahead(ConsoleContext& ctx, PropId id, const char* who, char* out,
         int vox[3];
         for (int a = 0; a < 3; ++a)
             vox[a] = static_cast<int>(std::floor(spot[a] / kVoxelSize));
-        PropPlace at;
-        at.face = face;
-        at.su = static_cast<std::uint8_t>(wrapi(vox[gf.tanA], kSubDim));
-        at.sv = static_cast<std::uint8_t>(wrapi(vox[gf.tanB], kSubDim));
-        at.q = prop_orient_on_face(face, spin);
+        const auto su = static_cast<std::uint8_t>(wrapi(vox[gf.tanA], kSubDim));
+        const auto sv = static_cast<std::uint8_t>(wrapi(vox[gf.tanB], kSubDim));
+        const quat q = prop_orient_on_face(face, spin);
         int sup[3];
         for (int a = 0; a < 3; ++a)
             sup[a] = static_cast<int>(std::floor(static_cast<float>(vox[a]) /
                                                  static_cast<float>(kSubDim)));
         for (int down = 0; down < kDownCells; ++down) {
-            at.cx = sup[0];
-            at.cy = sup[1];
-            at.cz = sup[2];
-            const Entity e = place_prop_at(*ctx.ecs, w, tr.layer, at, id);
+            const Entity e = console_put_at(*ctx.ecs, w, tr.layer, sup[0], sup[1], sup[2],
+                                            face, su, sv, q, id);
             if (e != entt::null) {
                 if (mesh_overlaps_other(*ctx.ecs, e)) {
                     ctx.ecs->destroy(e);

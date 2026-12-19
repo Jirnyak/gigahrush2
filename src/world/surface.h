@@ -99,6 +99,19 @@ inline SurfaceFace surface_column_at(const MacroGrid& g, int cx, int cy, int cz,
     return out;
 }
 
+inline SubVoxelAnchor anchor_from_surface(const SurfaceFace& sf) {
+    const int axis = anchor_face_axis(sf.face);
+    SubVoxelAnchor a;
+    a.cx = sf.cx;
+    a.cy = sf.cy;
+    a.cz = sf.cz;
+    a.subX = axis == 0 ? sf.layer : sf.su;
+    a.subY = axis == 1 ? sf.layer : axis == 0 ? sf.su : sf.sv;
+    a.subZ = axis == 2 ? sf.layer : sf.sv;
+    a.face = sf.face;
+    return a;
+}
+
 template <typename F>
 inline void for_each_surface(const MacroGrid& g, int axis, int dir, F&& fn) {
     const std::uint8_t face = anchor_face_pack(axis, dir);

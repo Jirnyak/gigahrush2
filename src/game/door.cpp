@@ -464,6 +464,35 @@ void door_open(World& w, const MaskGroup& g,
         door_publish_sound(w, g, false, layer, noise, actor);
 }
 
+static Entity lift_put_on_wall(Registry& reg, const World& world, LayerId layer,
+                               int wallCx, int wallCy, int wallCz,
+                               std::uint8_t wallFace, PropId id) {
+    if (!prop_valid(id) || wallFace >= 6) return entt::null;
+    const SurfaceFace sf = surface_face_at(world.grid(), wallCx, wallCy, wallCz, wallFace);
+    if (sf.columns == 0) return entt::null;
+    const SubVoxelAnchor anchor = anchor_from_surface(sf);
+    if (!anchor_alive(world, anchor)) return entt::null;
+    const int axis = anchor_face_axis(wallFace);
+    const int dir = anchor_face_dir(wallFace);
+    int at[3] = {wallCx, wallCy, wallCz};
+    at[axis] += dir;
+    const float thick = static_cast<float>(prop_def(id).sizeYMm) * 0.001f;
+    const float slide = 0.5f * kCellSize - (0.5f * thick + 0.02f);
+    const float recess =
+        static_cast<float>(dir > 0 ? kSubDim - 1 - sf.layer : sf.layer) * kVoxelSize;
+    vec3 pos{(static_cast<float>(at[0]) + 0.5f) * kCellSize,
+             (static_cast<float>(at[1]) + 0.5f) * kCellSize,
+             (static_cast<float>(at[2]) + 0.5f) * kCellSize};
+    vec_axis(pos, axis) += static_cast<float>(-dir) * (slide + recess);
+    const GravityFrame gf = steer_frame_of(&world.gravity());
+    vec3 up{};
+    if (gf.axis != axis) vec_axis(up, gf.axis) = static_cast<float>(gf.upSign);
+    else vec_axis(up, axis == 2 ? 1 : 2) = 1.0f;
+    vec3 back{};
+    vec_axis(back, axis) = static_cast<float>(-dir);
+    return put_prop(reg, layer, id, anchor, pos, quat_from_basis(cross(back, up), back, up));
+}
+
 void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                         const LiftEntrances& lifts, LayerId layer,
                         std::vector<std::uint32_t>& dirty) {
@@ -483,7 +512,7 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
         const int jx = oy != 0 ? 1 : 0; // вдоль стены кольца
         const int jy = ox != 0 ? 1 : 0;
         const std::uint8_t outFace = anchor_face_pack(ox != 0 ? 0 : 1, ox + oy);
-        const Entity btn = place_prop_on_wall(
+        const Entity btn = lift_put_on_wall(
             reg, w, layer, wrap_macro(pcx + jx), wrap_macro(pcy + jy), pcz,
             outFace, PropId::LiftButton);
         if (btn != entt::null) {
@@ -497,7 +526,7 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
         }
         std::uint8_t hcx = 0, hcy = 0;
         fast_hub_cell(hub, hcx, hcy);
-        const Entity pnl = place_prop_on_wall(
+        const Entity pnl = lift_put_on_wall(
             reg, w, layer, wrap_macro(hcx - ox), wrap_macro(hcy - oy), pcz,
             outFace, PropId::LiftPanel);
         if (pnl != entt::null)
