@@ -912,7 +912,6 @@ bool update_live_cache(LiveSnapCache& cache, const BloknetLiveSnap& snap,
     cache.prev.powerOutages = snap.powerOutages;
     cache.prev.waterBreaches = snap.waterBreaches;
     cache.prev.psi01 = snap.psi01;
-    cache.prev.safeNoFlicker = snap.safeNoFlicker;
     const std::size_t nChron =
         std::min(snap.chronicleCount, BloknetLiveSnap::kMaxChronicleLines);
     cache.prev.chronicleCount = nChron;
@@ -1152,46 +1151,13 @@ void render_post_card(const BloknetPost& post, bool isOp, BloknetUiState& state,
     ImGui::PopID();
 }
 
-constexpr double kTeletypeCharsPerSec = 45.0;
-
-std::size_t fnv1a_hash(std::string_view sv) {
-    std::uint64_t h = 1469598103934665603ull;
-    for (char ch : sv) {
-        h ^= static_cast<unsigned char>(ch);
-        h *= 1099511628211ull;
-    }
-    return static_cast<std::size_t>(h);
-}
-
-void draw_sector_summary(const std::string& text, bool safeNoFlicker) {
+void draw_sector_summary(const std::string& text) {
     if (text.empty()) return;
-
-    static std::size_t s_textHash = 0u;
-    static double s_revealStart = 0.0;
-    const std::size_t h = fnv1a_hash(text);
-    if (h != s_textHash) {
-        s_textHash = h;
-        s_revealStart = ImGui::GetTime();
-    }
-
-    const std::size_t totalCp = utf8_count(text);
-    const double fullTime =
-        static_cast<double>(totalCp) / kTeletypeCharsPerSec;
-    const double elapsed = safeNoFlicker
-                               ? fullTime
-                               : (ImGui::GetTime() - s_revealStart);
-    const std::size_t shownCp =
-        (elapsed >= fullTime)
-            ? totalCp
-            : static_cast<std::size_t>(elapsed * kTeletypeCharsPerSec);
-    const std::size_t shownBytes = utf8_prefix(text, shownCp);
-    if (shownBytes == 0u) return;
-
     const float lineH = ImGui::GetTextLineHeightWithSpacing();
     if (ImGui::BeginChild("##bloknet_summary", ImVec2(0.0f, lineH * 2.0f),
                           false, ImGuiWindowFlags_NoScrollbar)) {
         ImGui::PushStyleColor(ImGuiCol_Text, crt::kAmber);
-        ImGui::TextWrapped("%.*s", static_cast<int>(shownBytes), text.c_str());
+        ImGui::TextWrapped("%s", text.c_str());
         ImGui::PopStyleColor();
     }
     ImGui::EndChild();
@@ -1247,8 +1213,6 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
     const FeedArchiveCache& feedCache = get_feed_cache();
     static LiveSnapCache s_liveCache{};
     const bool liveRebuilt = update_live_cache(s_liveCache, snap, feedCache);
-    static float s_threadsScrollY = 0.0f;
-    static float s_feedScrollY = 0.0f;
     static std::uint32_t s_feedShownId = 0u;
     static bool s_navScrollPending = false;
     static bool s_focusBodyPending = false;
@@ -1384,7 +1348,7 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                            "АРХИВ БЛОКА НЕ ОТВЕЧАЕТ · ЛОКАЛЬНЫЕ ЗАПИСИ");
     }
     ImGui::PopTextWrapPos();
-    draw_sector_summary(s_liveCache.summaryText, snap.safeNoFlicker);
+    draw_sector_summary(s_liveCache.summaryText);
     ImGui::Separator();
 
     const BloknetBoard kTabOrder[] = {
@@ -1502,9 +1466,6 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
     ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, crt::kAmber);
     if (ImGui::BeginChild("##bloknet_threads", ImVec2(leftW, leftH), true,
                           ImGuiWindowFlags_AlwaysVerticalScrollbar)) {
-        if (liveRebuilt) {
-            ImGui::SetScrollY(std::min(s_threadsScrollY, ImGui::GetScrollMaxY()));
-        }
         if (crt_button(state.composeNewThread ? "[ ОТМЕНА НОВОЙ ТЕМЫ ]"
                                               : "[ + НОВАЯ ТЕМА ]",
                        state.composeNewThread ? crt::kAmber : crt::kPhosphor,
@@ -1752,7 +1713,6 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                 ImGui::PopID();
             }
         }
-        s_threadsScrollY = ImGui::GetScrollY();
     }
     ImGui::EndChild();
     ImGui::PopStyleColor(4);
@@ -1784,8 +1744,6 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
             if (shownId != s_feedShownId) {
                 ImGui::SetScrollY(0.0f);
                 s_feedShownId = shownId;
-            } else if (liveRebuilt) {
-                ImGui::SetScrollY(std::min(s_feedScrollY, ImGui::GetScrollMaxY()));
             }
             if (!selectedOp) {
                 ImGui::TextColored(crt::kPhosphorDim,
@@ -1809,7 +1767,6 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                     render_post_card(*rep, false, state, s_allPosts);
                 }
             }
-            s_feedScrollY = ImGui::GetScrollY();
         }
         ImGui::EndChild();
         ImGui::PopStyleColor(4);

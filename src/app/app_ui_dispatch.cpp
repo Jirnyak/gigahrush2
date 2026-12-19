@@ -392,7 +392,6 @@ BloknetLiveSnap make_bloknet_snap(const GameUiDispatchCtx& ctx) {
             }
         }
     }
-    sn.safeNoFlicker = ui_runtime_config().safeNoFlicker;
     if (ctx.reg.valid(ctx.player)) {
         if (const auto* rs = ctx.reg.try_get<const game::RpgStats>(ctx.player)) {
             const std::uint16_t maxPsi =

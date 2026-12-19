@@ -43,7 +43,6 @@ struct BloknetLiveSnap {
     std::array<std::string, kMaxChronicleLines> chronicleLines{};
     std::size_t chronicleCount = 0;
     float psi01 = 1.0f;
-    bool safeNoFlicker = false;
     std::uint32_t runSeed = 0x51ed270bu;
     std::array<BloknetProcEvent, BloknetProcInput::kMaxEvents> procEvents{};
     std::size_t procEventCount = 0;
