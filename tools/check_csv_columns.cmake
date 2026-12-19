@@ -379,7 +379,7 @@ set(GIGA_CSV_COLUMNS
     "program_dice.csv:note:GEN:довод строки — остаётся в таблице"
     "floors.csv:number:LIVE:kFloorClaims"
     "floors.csv:module:LIVE:kFloorKindNames"
-    "floors.csv:start:LIVE:start_floor_number"
+    "floors.csv:start:LIVE:kStartFloorNumber"
     "floors.csv:ride_ms:LIVE:kFloorRideMs"
     "floors.csv:door:LIVE:doorMaterial"
     "floors.csv:shaft:LIVE:shaftMaterial"

@@ -1,7 +1,7 @@
 # Worldgen — DELETED (2026-08-02)
 
 > **Сверка 2026-12-01 (HEAD `799597b5`):** геометрических модулей ТРИ — `padic`
-> (этаж 4), `blame` (этаж 5) и `khrushi` (этаж 6, старт `start_floor_number()`).
+> (этаж 4), `blame` (этаж 5) и `khrushi` (этаж 6, старт `kStartFloorNumber`).
 > Засев воды в `padic_apply_rules` идёт через материю автомата (`kMatWater`
 > субвоксели через `materialize_sub_page` + `medium_recount`, прежнее поле
 > `kFluidField` / `fluid_step` удалены). Позиционных режимов `maze`/`floors` нет;
@@ -24,7 +24,7 @@ dangling link reads as "the doc was lost" rather than "the system was cut".
 ## What replaced it
 
 Geometry is a **floor module**: a folder under `src/game/floors/<name>/` claimed
-by the floor catalog (`FloorCatalog`). See [floors.md](floors.md) for the module
+by its row in `data/floors.csv`. See [floors.md](floors.md) for the module
 contract and [src/game/floor_gen.h](src/game/floor_gen.h) for the dispatch seam.
 There are three registered floor modules today:
 - **padic** ([src/game/floors/padic](src/game/floors/padic), floor 4) — dormitory
@@ -32,7 +32,7 @@ There are three registered floor modules today:
 - **blame** ([src/game/floors/blame](src/game/floors/blame), floor 5) — sculpted
   megastructure void with chasms, bridges, and serpentine stairs.
 - **khrushi** ([src/game/floors/khrushi](src/game/floors/khrushi), floor 6,
-  `start_floor_number()`) — open microdistrict with street slab and 10-storey blocks.
+  `kStartFloorNumber`) — open microdistrict with street slab and 10-storey blocks.
 
 ## What survived the deletion, and where it lives now
 

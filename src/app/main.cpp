@@ -80,7 +80,6 @@
 #include "game/core.h"
 #include "game/fast_travel.h"
 #include "game/keybind.h"
-#include "game/floor_catalog.h"
 #include "game/floor_gen.h"
 #include "game/floor_registry.h"
 #include "game/floor_spec.h"

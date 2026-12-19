@@ -32,7 +32,6 @@
 #include "game/embody.h"
 #include "game/faction.h"
 #include "game/fast_travel.h"
-#include "game/floor_catalog.h"
 #include "game/floor_gen.h"
 #include "game/floor_registry.h"
 #include "game/floor_spec.h"
@@ -395,7 +394,7 @@ bool write_png(const char* path, std::uint32_t w, std::uint32_t h,
 // Tool Options
 // ---------------------------------------------------------------------------
 struct ToolOptions {
-    int floor = start_floor_number(); // этаж 0 больше не существует — старт шва
+    int floor = kStartFloorNumber;
     int sliceZ = -1; // -1 = volumetric / auto
     bool xray = false;
     bool pop = false;
@@ -411,7 +410,6 @@ struct ToolOptions {
 // ---------------------------------------------------------------------------
 struct WorldContext {
     LevelStack stack;
-    FloorCatalog catalog;
     FloorRegistry registry;
     FloorStreamer streamer;
     NpcPool pool;
@@ -423,15 +421,13 @@ struct WorldContext {
     NpcId playerId = kInvalidNpc;
 
     void init() {
-        build_default_floor_catalog(catalog);
-
         streamer.init(stack, /*keepRadius=*/0);
 
         for (int f = kMinFloor; f <= kMaxFloor; ++f) {
-            const FloorDef* def = catalog.claimed(f);
-            if (!def) continue;
+            const FloorClaimRow* claim = floor_claim(f);
+            if (!claim) continue;
             std::uint32_t fseed = floor_seed_like_main(f);
-            streamer.add_module(registry, f, def->kind, fseed);
+            streamer.add_module(registry, f, claim->kind, fseed);
         }
 
         macroSim.init();
@@ -614,7 +610,7 @@ void render_mode_struct(Image& img, WorldContext& ctx, const ToolOptions& opt) {
     }
 
     draw_hud_header(img, ctx.loadedFloor, "STRUCTURAL BLUEPRINT",
-                    ctx.catalog.claimed(ctx.loadedFloor)->kind,
+                    floor_claim(ctx.loadedFloor)->kind,
                     static_cast<std::uint32_t>(ctx.pool.floor_bucket(static_cast<std::int16_t>(ctx.loadedFloor)).size()));
 }
 
@@ -624,7 +620,7 @@ void render_mode_struct(Image& img, WorldContext& ctx, const ToolOptions& opt) {
 void render_mode_zones(Image& img, WorldContext& ctx, const ToolOptions& opt) {
     const World& world = ctx.stack.layer(ctx.loadedLayer);
     const MacroGrid& grid = world.grid();
-    FloorKind kind = ctx.catalog.claimed(ctx.loadedFloor)->kind;
+    FloorKind kind = floor_claim(ctx.loadedFloor)->kind;
     // НАСТОЯЩИЕ комнаты модуля (rooms-object F): мир — разноцветные клеточные
     // зоны, буквально; цвет — хеш RoomId, гермотег подсвечен.
     FloorRooms fr;
@@ -701,7 +697,7 @@ void render_mode_zones(Image& img, WorldContext& ctx, const ToolOptions& opt) {
     draw_key(legX + 240, legY + 52, "Elevator", 255, 179, 0);
 
     draw_hud_header(img, ctx.loadedFloor, "SEMANTIC ROOM ZONING",
-                    ctx.catalog.claimed(ctx.loadedFloor)->kind,
+                    floor_claim(ctx.loadedFloor)->kind,
                     static_cast<std::uint32_t>(ctx.pool.floor_bucket(static_cast<std::int16_t>(ctx.loadedFloor)).size()));
 }
 
@@ -823,7 +819,7 @@ void render_mode_pop(Image& img, WorldContext& ctx, const ToolOptions& opt) {
     }
 
     draw_hud_header(img, ctx.loadedFloor, "DEMOGRAPHICS & POPULATION HEATMAP",
-                    ctx.catalog.claimed(ctx.loadedFloor)->kind,
+                    floor_claim(ctx.loadedFloor)->kind,
                     static_cast<std::uint32_t>(crowd.size()));
 }
 
@@ -942,7 +938,7 @@ void render_mode_nav(Image& img, WorldContext& ctx, const ToolOptions& opt) {
     }
 
     draw_hud_header(img, ctx.loadedFloor, "NAVIGATION DISTANCE FIELD & FLOW",
-                    ctx.catalog.claimed(ctx.loadedFloor)->kind,
+                    floor_claim(ctx.loadedFloor)->kind,
                     static_cast<std::uint32_t>(ctx.pool.floor_bucket(static_cast<std::int16_t>(ctx.loadedFloor)).size()));
 }
 
@@ -966,7 +962,7 @@ void render_mode_danger(Image& img, WorldContext& ctx, const ToolOptions& opt) {
     img.draw_string(legX + 8, legY + 56, "Torus: no perimeter, no edge radiation", 92, 214, 255, 1);
 
     draw_hud_header(img, ctx.loadedFloor, "DANGER & HAZARD MAP",
-                    ctx.catalog.claimed(ctx.loadedFloor)->kind,
+                    floor_claim(ctx.loadedFloor)->kind,
                     static_cast<std::uint32_t>(ctx.pool.floor_bucket(static_cast<std::int16_t>(ctx.loadedFloor)).size()));
 }
 
@@ -1023,7 +1019,7 @@ void render_mode_props(Image& img, WorldContext& ctx, const ToolOptions& opt) {
     draw_prop_key(legX + 160, legY + 38, "Loot / Corpse", 255, 152, 0);
 
     draw_hud_header(img, ctx.loadedFloor, "ENGINEERING & PROPS MAP",
-                    ctx.catalog.claimed(ctx.loadedFloor)->kind,
+                    floor_claim(ctx.loadedFloor)->kind,
                     static_cast<std::uint32_t>(ctx.pool.floor_bucket(static_cast<std::int16_t>(ctx.loadedFloor)).size()));
 }
 

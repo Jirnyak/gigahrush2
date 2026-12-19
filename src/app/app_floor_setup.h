@@ -12,7 +12,6 @@ namespace giga {
 class World;
 namespace game {
 struct Doors;
-class FloorCatalog;
 struct FloorRooms;
 struct FloorSpec;
 struct ItemInstances;
@@ -26,7 +25,6 @@ namespace giga::app {
 struct FrameMark;
 class LightBridgeState;
 
-const game::FloorCatalog& floor_catalog();
 const game::FloorSpec* spec_for_floor(int number);
 game::FloorKind kind_for_floor(int number);
 

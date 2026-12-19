@@ -61,9 +61,8 @@
 - `floor_gen.cpp` — зовёт модуль по строке `kFloorModules`: функции модуля (в том числе
   `place` → `khrushi_place`, `antourage` → `khrushi_bake_antourage`), гравитация, версия
   генерации, земля, правила этажа `FloorSpec`, материалы двери и шахты.
-- `floor_catalog.cpp` — `build_default_floor_catalog` заявляет номер 6 по `kFloorClaims`;
-  стартовый этаж `start_floor_number() == 6` — столбец `start` той же строки
-  (`kStartFloorNumber`). (Паттерны этажей и запасной Residential снесены 2026-11-29.)
+- `floor_kind.h` — строка `kFloorClaims` заявляет номер 6 (`floor_claim(6)`);
+  стартовый этаж — столбец `start` той же строки (`kStartFloorNumber == 6`). (Паттерны этажей и запасной Residential снесены 2026-11-29.)
 - ~~`role.h`~~ — снесён 2026-11-08 (ролей в игре нет).
 - `main.cpp` — НИЧЕГО: расстановка идёт столбцом `place` строки модуля
   в `floor_gen.cpp`, а прежние ветки `if (kind == Padic/Khrushi)` в `seed_floor_props`

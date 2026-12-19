@@ -18,7 +18,6 @@
 #include "game/needs_step.h"
 #include "game/network.h"
 #include "game/faction.h"
-#include "game/floor_catalog.h"
 #include "game/floor_stream.h"
 #include "game/population.h"
 #include "game/save.h"
@@ -1804,7 +1803,7 @@ bool cmd_npc(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         return false;
     }
     if (!has_player(ctx) || ctx.pool == nullptr || ctx.stack == nullptr ||
-        ctx.catalog == nullptr || ctx.floors == nullptr || ctx.streamer == nullptr) {
+        ctx.floors == nullptr || ctx.streamer == nullptr) {
         put(out, cap, "npc: no live player or floor wiring");
         return false;
     }
@@ -1819,12 +1818,12 @@ bool cmd_npc(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         if (out && cap) std::snprintf(out, cap, "npc: нет фракции '%s'", argv[1]);
         return false;
     }
-    const FloorDef* def = ctx.catalog->claimed(ctx.currentFloor);
-    if (def == nullptr || def->kind == FloorKind::Count) {
+    const FloorClaimRow* claim = floor_claim(ctx.currentFloor);
+    if (claim == nullptr) {
         put(out, cap, "npc: у этажа нет модуля");
         return false;
     }
-    FloorSpec spec = floor_spec(def->kind);
+    FloorSpec spec = floor_spec(claim->kind);
     spec.population = 1;
     for (std::uint8_t& m : spec.factionMix) m = 0;
     spec.factionMix[f < kSocietyCount ? f : 0] = 1;

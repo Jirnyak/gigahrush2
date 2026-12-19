@@ -335,8 +335,8 @@ giga_target_flags(giga_game OFF)
 # Папка src/game/floors/<имя>/ — модуль. Каждый её .cpp получает определение
 # GIGA_FLOOR_SELF_<имя>, а манифест модуля без СВОЕГО определения или без
 # GIGA_FLOOR_SEAM падает на #error. Так модуль не может включить чужой модуль,
-# а общий код — заглянуть в модуль мимо шва регистрации. Шов — две строки ниже:
-# floor_gen.cpp (таблицы диспетча) и floor_catalog.cpp (заявки номеров); тесты
+# а общий код — заглянуть в модуль мимо шва регистрации. Шов — строка ниже:
+# floor_gen.cpp (таблицы диспетча); тесты
 # модулей получают тот же пропуск на своих таргетах. Новая папка подхватывается
 # сама (GLOB с CONFIGURE_DEPENDS), а наличие стены в каждом заголовке модуля и
 # отсутствие ручных #define GIGA_FLOOR_* сторожит ctest source_rules.
@@ -363,7 +363,7 @@ endif()
 # Шов — РОВНО эти два файла, и обе строки закреплены дословно в source_rules:
 # расширить шов (дать ещё одному файлу общего кода видеть модули) — решение,
 # которое видно в дифе гейта, а не тихая строка в CMake.
-set(GIGA_FLOOR_SEAM_SOURCES src/game/floor_gen.cpp src/game/floor_catalog.cpp)
+set(GIGA_FLOOR_SEAM_SOURCES src/game/floor_gen.cpp)
 set_property(SOURCE ${GIGA_FLOOR_SEAM_SOURCES} APPEND PROPERTY COMPILE_DEFINITIONS GIGA_FLOOR_SEAM)
 
 # ---- Shader compilation (GLSL -> SPIR-V) ----------------------------------

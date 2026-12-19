@@ -36,7 +36,6 @@
 #include "game/embody.h"
 #include "game/equip.h"
 #include "game/faction.h"
-#include "game/floor_catalog.h"
 #include "game/focus.h"
 #include "game/item_need.h"
 #include "game/keybind.h"
@@ -170,7 +169,6 @@ void refresh_console_ctx(ConsoleShellCtx& ctx) {
     ctx.consoleCtx.bus = &ctx.bus;
     ctx.consoleCtx.stack = &ctx.stack;
     ctx.consoleCtx.floors = &ctx.registry;
-    ctx.consoleCtx.catalog = &floor_catalog();
     ctx.consoleCtx.player = ctx.player;
     ctx.consoleCtx.currentFloor = ctx.currentFloor;
     ctx.consoleCtx.tick = ctx.simTick;

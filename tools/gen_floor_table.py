@@ -228,6 +228,10 @@ def main():
               "inline constexpr std::size_t kFloorClaimCount = %d;\n" % len(claims) +
               "inline constexpr std::array<FloorClaimRow, kFloorClaimCount> kFloorClaims = {{\n"
               + claim_rows + "}};\n\n"
+              "constexpr const FloorClaimRow* floor_claim(int number) {\n"
+              "    for (const FloorClaimRow& r : kFloorClaims)\n"
+              "        if (r.number == number) return &r;\n"
+              "    return nullptr;\n}\n\n"
               "inline constexpr std::array<std::uint32_t, kFloorClaimCount> kFloorRideMs = {{\n"
               + ride_rows + "}};\n\n"
               "inline constexpr int kStartFloorNumber = %d;\n\n" % starts[0] +

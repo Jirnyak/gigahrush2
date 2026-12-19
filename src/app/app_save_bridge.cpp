@@ -41,7 +41,6 @@
 #include "game/event_bus.h"
 #include "game/faction_relations.h"
 #include "game/fast_travel.h"
-#include "game/floor_catalog.h"
 #include "game/floor_gen.h"
 #include "game/floor_registry.h"
 #include "game/floor_spec.h"
@@ -506,9 +505,9 @@ void register_and_seed_modules(SaveBridgeCtx& ctx) {
     std::fprintf(stderr, "[world] сид мира %u\n", ctx.passport.seed);
     ctx.streamer.init(ctx.stack, 0);
     for (int f = game::kMinFloor; f <= game::kMaxFloor; ++f) {
-        const game::FloorDef* def = floor_catalog().claimed(f);
-        if (!def) continue;
-        ctx.streamer.add_module(ctx.registry, f, def->kind,
+        const game::FloorClaimRow* claim = game::floor_claim(f);
+        if (!claim) continue;
+        ctx.streamer.add_module(ctx.registry, f, claim->kind,
                                 game::world_floor_seed(ctx.passport.seed, f));
     }
     ctx.macroParams.seed = game::world_macro_seed(ctx.passport.seed);

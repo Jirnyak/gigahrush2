@@ -10,7 +10,7 @@
 
 #include "app/app_floor_setup.h"
 #include "app/app_paths.h"
-#include "game/floor_catalog.h"
+#include "game/floor_kind.h"
 #include "game/floor_spec.h"
 
 namespace giga::app {
@@ -170,15 +170,15 @@ void redirect_prof_log(const CliOptions& cli, const AppPaths& paths,
 }
 
 int resolve_start_floor(bool& floorWanted, int requestedFloor) {
-    if (floorWanted && !floor_catalog().claimed(requestedFloor)) {
+    if (floorWanted && !game::floor_claim(requestedFloor)) {
         std::fprintf(stderr,
                      "[floors] --floor %d: этаж не заявлен ни одним модулем; "
                      "старт на этаже %d\n",
-                     requestedFloor, game::start_floor_number());
+                     requestedFloor, game::kStartFloorNumber);
         floorWanted = false;
     }
     const int startFloor =
-        floorWanted ? requestedFloor : game::start_floor_number();
+        floorWanted ? requestedFloor : game::kStartFloorNumber;
     floorWanted = false;
     return startFloor;
 }

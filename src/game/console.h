@@ -13,7 +13,6 @@ class LevelStack;
 namespace giga::game {
 
 class FloorRegistry;
-class FloorCatalog;
 class NpcPool;
 class EventBus;
 class FloorStreamer;
@@ -56,7 +55,6 @@ struct ConsoleContext {
     NpcPool* pool = nullptr;
     LevelStack* stack = nullptr;
     FloorRegistry* floors = nullptr;
-    const FloorCatalog* catalog = nullptr;
     Entity player = entt::null;
     int currentFloor = 0;
     std::uint64_t tick = 0;

@@ -38,7 +38,7 @@ stack.
 - **Transition (a DIRECTION, not `±1`) — built.** `FloorStreamer::travel` resolves
   the direction to the **nearest labelled floor** on that side
   (`next_labelled_floor`, over the active registered floors: `4` padic, `5` blame,
-  `6` khrushi; game starts at `start_floor_number() = 6`).
+  `6` khrushi; game starts at `kStartFloorNumber = 6`).
   `ride_elevator` resolves the target **number** to its resident module/layer
   through the `FloorRegistry` and moves the **SAME entity** across layers
   (updating `Transform::layer` and `Transform::pos`, resetting `Velocity` and

@@ -1,7 +1,7 @@
 # Floors — Modules on the level stack
 
 > **Сверка 2026-12-01 (HEAD `799597b5`):** резидентов ТРИ (`FloorKind`: `Padic`
-> этаж 4, `Blame` этаж 5, `Khrushi` этаж 6 = `start_floor_number()`); в
+> этаж 4, `Blame` этаж 5, `Khrushi` этаж 6 = `kStartFloorNumber`); в
 > `floor_gen.cpp` ДЕСЯТЬ таблиц диспетча (добавлена `kFloorRules` для
 > манифестных `FloorSpec`, `floor_spec.cpp` хранит только V-кривую глубины).
 > `nav::AsyncBake`, `FloorNav` и `nav_cache` СНЕСЕНЫ — нав по зонам
@@ -65,8 +65,8 @@ elevator target (floor number)  ──►  FloorRegistry  ──►  ModuleId  �
 
 - Floors occupy an array indexed roughly **−127 … 127**, **sparsely populated** —
   not every slot is filled; modules load/unload on demand.
-- Game starts at **`start_floor_number()`** (`6`, khrushi — claimed in
-  `floor_catalog.cpp`). An elevator ride takes a DIRECTION (`FloorStreamer::travel`),
+- Game starts at **`kStartFloorNumber`** (`6`, khrushi — the `start` column of
+  `data/floors.csv`). An elevator ride takes a DIRECTION (`FloorStreamer::travel`),
   not an offset: `next_labelled_floor` reaches the **nearest labelled floor** on
   that side, because the stack is deliberately sparse (today: `4` padic, `5`
   blame, `6` khrushi). See [elevators.md](elevators.md) for the `2×2` lift
@@ -141,19 +141,16 @@ Stale means mis-steered, never crashed.
 A floor module is **not** one fat struct — it is the intersection of small,
 orthogonal pieces, so identity, content, and residency stay decoupled:
 
-- **`FloorCatalog`** ([src/game/floor_catalog.h](src/game/floor_catalog.h)) is
-  the index ABOVE the registry: "number → the module that claimed it", and
-  nothing else. **A floor exists only by a module's explicit claim** (owner,
-  2026-11-29: every floor is its own module) — padic 4, blame 5, khrushi 6;
-  `claimed(n)` answers `nullptr` for every other number, and the caller has to
-  live with "no floor there". The pattern rows ("every `|n| % 5 == 4` is
-  industrial"), the Residential fallback, the `floor_spec_for` chain and the
-  app's 13-row demo stack were all deleted the same day: they handed unclaimed
-  numbers another module's look by formula, which is a theme by another name.
-  A SECOND claim on one number is **refused at registration and recorded** —
-  `tests/suite_floorcatalog.inl` pins the default catalog collision-free and
-  sweeps all 255 numbers for phantoms. The app registers a `FloorStreamer`
-  module for each claim and starts on `start_floor_number()`.
+- **Floor claims** — the generated table `kFloorClaims`
+  ([src/game/floor_kind.h](src/game/floor_kind.h), one row per row of
+  `data/floors.csv`) is the index ABOVE the registry: "number → the module
+  that claimed it and the floor's initial conditions". **A floor exists only
+  by its table row** (owner, 2026-11-29: every floor is its own module):
+  `floor_claim(n)` answers `nullptr` for every other number, and the caller
+  has to live with "no floor there". A second claim on one number, or one
+  module on two numbers, is refused by the generator
+  (`tools/gen_floor_table.py`), so there is nothing to check at run time. The
+  game starts on `kStartFloorNumber`.
 - **`FloorRegistry`** ([src/game/floor_registry.h](src/game/floor_registry.h))
   owns only the mapping. `assign(number, module)` / `clear_number(number)` move
   the mutable label; `set_resident(module, layer)` / `evict(module)` track where
@@ -224,9 +221,7 @@ out in full even where it repeats another folder's pattern, so modules stay
 independently editable, deletable, and copy-pasteable as templates — no shared
 "floor utils" layer to tangle them. A module touches exactly three PLACES
 outside its folder, all of it data rows: its value in `FloorKind` (one per
-folder, held by `source_rules`), its claim in `build_default_floor_catalog`
-([floor_catalog.cpp](src/game/floor_catalog.cpp), by the manifest constant
-`k<Name>FloorNumber`) and its rows in `floor_gen.cpp`'s per-kind dispatch
+folder, held by `source_rules`), its row in `data/floors.csv` and its rows in `floor_gen.cpp`'s per-kind dispatch
 tables — **ten of them as of 2026-11-29**: `kGenerators`, `kRuleDeclarers`,
 `kRuleAppliers`, `kGravityFrames`, `kRoomDeclarers`, `kDoorwayEnumerators`,
 `kContentPlacers`, `kAntourageExtras`, `kModuleGenVersions`, `kFloorRules`.
@@ -235,12 +230,12 @@ Delete the folder + those rows and the floor is gone cleanly. CMake globs
 
 **The wall is the compiler's (owner, 2026-11-29: modules never cross, no theme
 layer above them).** CMake gives every `.cpp` of `src/game/floors/<name>/` the
-definition `GIGA_FLOOR_SELF_<name>`, and the seam (`floor_gen.cpp`,
-`floor_catalog.cpp`) plus the module tests (`game_test`, `e2e_test`)
+definition `GIGA_FLOOR_SELF_<name>`, and the seam (`floor_gen.cpp`)
+plus the module tests (`game_test`, `e2e_test`)
 `GIGA_FLOOR_SEAM`; each module header opens with `#error` unless one of the two
 is defined. So another module, or engine code, including a module header does
-not COMPILE — the app asks the seam for its start floor
-(`start_floor_number()`), it does not include a manifest. `source_rules` guards
+not COMPILE — the app reads its start floor from the generated table
+(`kStartFloorNumber`), it does not include a manifest. `source_rules` guards
 what the compiler cannot see: the wall line in every module header, no
 hand-written `#define` of a pass, the pass only on the pinned CMake lines, every
 folder under `floors/` a registered module, and no header that only modules

@@ -121,6 +121,12 @@ inline constexpr std::array<FloorClaimRow, kFloorClaimCount> kFloorClaims = {{
     FloorClaimRow{0, 320u, 3u, 0.05f, FloorKind::Hub_zero, 16, 85, {6, 2, 1, 1, 1}},
 }};
 
+constexpr const FloorClaimRow* floor_claim(int number) {
+    for (const FloorClaimRow& r : kFloorClaims)
+        if (r.number == number) return &r;
+    return nullptr;
+}
+
 inline constexpr std::array<std::uint32_t, kFloorClaimCount> kFloorRideMs = {{
     4000u,
     5000u,

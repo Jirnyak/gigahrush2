@@ -14,7 +14,6 @@
 #include "game/container.h"
 #include "game/door.h"
 #include "game/faction.h"
-#include "game/floor_catalog.h"
 #include "game/floor_gen.h"
 #include "game/floor_spec.h"
 #include "game/interactor.h"
@@ -33,36 +32,21 @@
 
 namespace giga::app {
 
-const game::FloorCatalog& floor_catalog() {
-    static game::FloorCatalog cat;
-    static const bool ok = [] {
-        const bool good = game::build_default_floor_catalog(cat);
-        if (!good)
-            std::fprintf(stderr,
-                         "[floors] catalog claim REFUSED: %d conflicts, first at "
-                         "floor %d — two modules on one number\n",
-                         cat.conflicts(), cat.first_conflict());
-        return good;
-    }();
-    (void)ok;
-    return cat;
-}
-
 const game::FloorSpec* spec_for_floor(int number) {
-    const game::FloorDef* def = floor_catalog().claimed(number);
-    return def ? &game::floor_spec(def->kind) : nullptr;
+    const game::FloorClaimRow* claim = game::floor_claim(number);
+    return claim ? &game::floor_spec(claim->kind) : nullptr;
 }
 
 game::FloorKind kind_for_floor(int number) {
-    const game::FloorDef* def = floor_catalog().claimed(number);
-    if (!def) {
+    const game::FloorClaimRow* claim = game::floor_claim(number);
+    if (!claim) {
         std::fprintf(stderr,
                      "[floors] FATAL: этаж %d не заявлен ни одним модулем — "
                      "вид спрошен у несуществующего этажа\n",
                      number);
         std::abort();
     }
-    return def->kind;
+    return claim->kind;
 }
 
 void npc_title(const game::NpcPool& pool, game::NpcId id, char* out,

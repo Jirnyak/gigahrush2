@@ -11,9 +11,7 @@ namespace giga::game {
 std::uint16_t floor_room_owner(unsigned seed, int number, std::uint32_t roomIdx,
                                std::uint16_t tags) {
     if ((tags & kRoomTagHermetic) != 0) return 0;
-    const FloorClaimRow* row = nullptr;
-    for (const FloorClaimRow& c : kFloorClaims)
-        if (c.number == number) row = &c;
+    const FloorClaimRow* row = floor_claim(number);
     if (row == nullptr) return 0;
     std::uint32_t totalWeight = 0;
     for (std::size_t f = 0; f < kSocietyCount; ++f)
