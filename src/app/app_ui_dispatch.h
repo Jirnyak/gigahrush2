@@ -38,6 +38,7 @@ struct Desires;
 struct Doors;
 class EventBus;
 struct FastTravelState;
+struct FloorColumn;
 class FloorRegistry;
 struct FloorRooms;
 struct FloorSpec;
@@ -110,6 +111,7 @@ struct GameUiDispatchCtx {
 
     const game::FloorStreamer& streamer;
     const game::FloorRegistry& registry;
+    const game::FloorColumn& floors;
     game::RebakeScheduler& nav;
     game::Doors& doors;
     const game::FloorRooms& floorRooms;
@@ -220,8 +222,7 @@ std::int32_t camera_account(const Registry& reg, const game::NpcPool& pool,
                             Entity player);
 game::InteractId craft_station_under_aim(const Registry& reg,
                                          const game::Focus& focus);
-std::uint8_t lift_cabin_coord(const game::FloorStreamer& streamer,
-                              const game::FloorRegistry& registry, int floorNo,
+std::uint8_t lift_cabin_coord(const game::FloorColumn& floors, int floorNo,
                               int hub);
 
 }

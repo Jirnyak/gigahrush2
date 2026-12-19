@@ -26,6 +26,7 @@
 #include "game/equip.h"
 #include "game/faction.h"
 #include "game/faction_relations.h"
+#include "game/floor_column.h"
 #include "game/floor_spec.h"
 #include "game/floor_stream.h"
 #include "game/item_charge.h"
@@ -618,7 +619,7 @@ void draw_debug_overlay(const DebugOverlayCtx& ctx) {
     ImGui::Text("floor %d: %s (target pop %u, seed %u)", ctx.currentFloor,
                 ctx.currentSpec ? ctx.currentSpec->name : "?",
                 ctx.currentSpec ? ctx.currentSpec->population : 64u,
-                ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
+                ctx.floors.seed_of(ctx.currentFloor));
     if (ctx.macroSim.tick() == 0u) {
         ImGui::Text("society: warming up (first macro tick at %.1f s)",
                     static_cast<float>(game::kMacroPeriodTicks) * kSimDt);

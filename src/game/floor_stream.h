@@ -18,17 +18,6 @@
 
 namespace giga::game {
 
-struct FloorModule {
-    bool used = false;                    // a real module was registered here
-    int number = FloorRegistry::kNoFloor; // logical label (drives gen + seed)
-    FloorKind kind = FloorKind::Count;    // модуль; Count — «не задан» (used == false)
-    std::uint32_t seed = 0;               // base seed; geometry + population derive
-
-    // Live set while loaded (empty when cold): the entities embodied for this
-    // module, so unload folds exactly them back.
-    std::vector<Entity> bodies;
-};
-
 struct LoadResult {
     LayerId layer = kInvalidLayer;
     Entity player = entt::null;
@@ -37,7 +26,6 @@ struct LoadResult {
 struct StreamerDiagnostics {
     std::uint32_t slotExhaustions = 0;
     std::uint32_t duplicateSlotFrees = 0;
-    std::uint32_t invalidModules = 0;
     std::uint32_t rideRejects = 0;
     std::uint32_t cabinOverflows = 0;
 };
@@ -49,12 +37,6 @@ public:
     void set_floor_restore(std::function<bool(World&, int)> fn) {
         restore_ = std::move(fn);
     }
-
-    ModuleId add_module(FloorRegistry& reg, int number, FloorKind kind,
-                        std::uint32_t seed);
-
-    // единственный сид этажа: второй (двери, нав-кеш) развёл бы план проёмов и стен по разным зданиям
-    std::uint32_t floor_seed_of(const FloorRegistry& reg, int number) const;
 
     LoadResult ensure_loaded(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
                              NpcPool& pool, int number, NpcId& playerId);
@@ -90,11 +72,7 @@ public:
     void prebuild_cancel();
     // Этаж, который сейчас строит воркер (kNoFloor — никакой): гейт
     // «второй поездки нет» и табло кабины читают отсюда.
-    int prebuild_floor() const {
-        return prebuildModule_ == kInvalidModule
-                   ? FloorRegistry::kNoFloor
-                   : modules_[prebuildModule_].number;
-    }
+    int prebuild_floor() const { return prebuildNumber_; }
 
     // True when floor `number` currently has a resident layer.
     bool loaded(const FloorRegistry& reg, int number) const {
@@ -128,15 +106,16 @@ private:
                                               std::uint32_t seed) const;
 
     void embody_crowd(Registry& ecs, NpcPool& pool, const World& world,
-                      const FloorRooms& zones, FloorModule& fm, LayerId layer,
+                      const FloorRooms& zones, int number, FloorRow& row,
+                      std::vector<Entity>& bodies, LayerId layer,
                       NpcId& playerId, Entity& outPlayer);
 
     FloorColumn* column_ = nullptr;
-    FloorModule modules_[kMaxModules];
+    std::vector<Entity> bodies_[kMaxModules];
     std::unique_ptr<AntourageBake> antourage_[kMaxModules];
-    ModuleId next_ = 0;
     std::vector<LayerId> freeSlots_;
     ModuleId prebuildModule_ = kInvalidModule;
+    int prebuildNumber_ = FloorRegistry::kNoFloor;
     LayerId prebuildSlot_ = kInvalidLayer;
     std::unique_ptr<AntourageBake> prebuildBake_;
     std::unique_ptr<FloorRooms> prebuildZones_;

@@ -2110,6 +2110,7 @@ int main(int argc, char** argv) {
                 .dripEmitters = dripEmitters,
                 .streamer = streamer,
                 .registry = registry,
+                .floors = core.tower.floors,
                 .nav = nav,
                 .doors = doors,
                 .floorRooms = floorRooms,

@@ -175,7 +175,7 @@ void dress_lift_portals(SaveBridgeCtx& ctx, LayerId nl) {
     ctx.doorDirtyBuiltLayer = nl;
     game::floor_dress_lift_portals(
         ctx.reg, ctx.stack.layer(nl), ctx.doors, ctx.currentFloor, *sp,
-        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor), nl,
+        ctx.tower.floors.seed_of(ctx.currentFloor), nl,
         ctx.doorDirtyBuilt);
 }
 
@@ -183,7 +183,7 @@ game::FloorModuleKey module_key_for(const SaveBridgeCtx& ctx, int floorNo) {
     const game::FloorKind k = kind_for_floor(floorNo);
     return game::FloorModuleKey{
         static_cast<std::uint8_t>(k),
-        ctx.streamer.floor_seed_of(ctx.registry, floorNo),
+        ctx.tower.floors.seed_of(floorNo),
         game::module_gen_version(k)};
 }
 
@@ -213,7 +213,7 @@ bool floor_entity_half(SaveBridgeCtx& ctx, LayerId nl, int floorNo,
                      ents.debris.size(), ents.roomDeltas.size());
     } else {
         place_floor_content(ctx.reg, ctx.stack.layer(nl), floorNo, nl,
-                            ctx.streamer.floor_seed_of(ctx.registry, floorNo),
+                            ctx.tower.floors.seed_of(floorNo),
                             ctx.floorRooms, tick, &ctx.floorNetwork);
     }
     const game::PinTally pins = game::prop_pins_sync(ctx.reg, ctx.stack);
@@ -317,7 +317,7 @@ LayerId arrive_head(SaveBridgeCtx& ctx, game::RideResult ride, int landHub) {
     ctx.currentSpec = spec_for_floor(ctx.currentFloor);
     ctx.activeLayer = pl;
     crash_log_set_floor_seed(
-        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
+        ctx.tower.floors.seed_of(ctx.currentFloor));
     return ctx.activeLayer;
 }
 
@@ -327,7 +327,7 @@ void arrive_settle(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl,
                    std::uint64_t tick) {
     game::rooms_declare(
         ctx.floorRooms, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
-        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
+        ctx.tower.floors.seed_of(ctx.currentFloor));
     game::rooms_bake_anchors(ctx.floorRooms, ctx.stack.layer(nl));
     lift.arrivedRestored = floor_entity_half(ctx, nl, ctx.currentFloor, tick);
 }
@@ -349,7 +349,7 @@ void arrive_doors_nav(SaveBridgeCtx& ctx, const LiftRideState& lift, LayerId nl,
     const auto tD1 = std::chrono::steady_clock::now();
     game::floor_declare_doors(
         ctx.doors, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
-        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
+        ctx.tower.floors.seed_of(ctx.currentFloor));
     const auto tD2 = std::chrono::steady_clock::now();
     if (!lift.arrivedRestored) dress_lift_portals(ctx, nl);
     const auto tD3 = std::chrono::steady_clock::now();
@@ -409,7 +409,7 @@ game::RideResult lift_swap(SaveBridgeCtx& ctx, LiftRideState& lift, int dst,
     if (hub >= 0 && fromLayer != kInvalidLayer && ctx.reg.valid(ctx.player)) {
         const game::CabinCell fromCabin = game::ride_from_cell(
             ctx.reg, ctx.player, hub,
-            lift_cabin_coord(ctx.streamer, ctx.registry, fromFloor, hub),
+            lift_cabin_coord(ctx.tower.floors, fromFloor, hub),
             steer_frame_of(&ctx.stack.layer(fromLayer).gravity()));
         if (!game::elevator_cabin_powered(ctx.nav.network(), fromCabin,
                                           ctx.simTick)) {
@@ -430,7 +430,7 @@ game::RideResult lift_swap(SaveBridgeCtx& ctx, LiftRideState& lift, int dst,
     if (dstLayer == kInvalidLayer || dstLayer == fromLayer ||
         !ctx.streamer.cabin_depart(
             ctx.stack, ctx.registry, ctx.reg, ctx.pool, ctx.player, fromFloor,
-            hub, lift_cabin_coord(ctx.streamer, ctx.registry, fromFloor, hub),
+            hub, lift_cabin_coord(ctx.tower.floors, fromFloor, hub),
             lift.cargo, &ctx.noiseField))
         return ride;
     leave_current_floor(ctx, lift, fromLayer);
@@ -442,7 +442,7 @@ game::RideResult lift_swap(SaveBridgeCtx& ctx, LiftRideState& lift, int dst,
     ctx.currentSpec = fromSpec;
     ride = ctx.streamer.cabin_arrive(
         ctx.stack, ctx.registry, ctx.reg, ctx.pool, lift.cargo, dst, hub,
-        lift_cabin_coord(ctx.streamer, ctx.registry, dst, hub), &ctx.noiseField);
+        lift_cabin_coord(ctx.tower.floors, dst, hub), &ctx.noiseField);
     ctx.streamer.keep_only(ctx.stack, ctx.registry, ctx.reg, ctx.pool, dst);
     std::fprintf(
         stderr,
@@ -506,22 +506,14 @@ void birth_world(SaveBridgeCtx& ctx, std::uint32_t worldSeed) {
     ctx.streamer = game::FloorStreamer{};
     ctx.streamer.init(ctx.stack, ctx.tower.floors, 0);
     game::world_birth(ctx.tower, worldSeed);
-    const game::FloorColumn& col = ctx.tower.floors;
-    for (std::uint32_t i = 0; i < col.count; ++i) {
-        const int f = col.numbers[i];
-        const game::FloorRow& row = *col.at(f);
-        ctx.streamer.add_module(ctx.registry, f, row.kind, row.seed);
-    }
     ctx.macroSim.set_floors_from(ctx.registry);
-    game::FloorStreamer* streamerPtr = &ctx.streamer;
-    game::FloorRegistry* registryPtr = &ctx.registry;
+    const game::FloorColumn* floorsPtr = &ctx.tower.floors;
     FloorIoState* floorIoPtr = &ctx.floorIo;
     ctx.streamer.set_floor_restore(
-        [streamerPtr, registryPtr, floorIoPtr](World& w, int floorNumber) {
+        [floorsPtr, floorIoPtr](World& w, int floorNumber) {
             const game::FloorKind k = kind_for_floor(floorNumber);
             const game::FloorModuleKey key{
-                static_cast<std::uint8_t>(k),
-                streamerPtr->floor_seed_of(*registryPtr, floorNumber),
+                static_cast<std::uint8_t>(k), floorsPtr->seed_of(floorNumber),
                 game::module_gen_version(k)};
             return floorIoPtr->apply_floor_file(w, floorNumber, key);
         });
@@ -537,7 +529,7 @@ void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
     ctx.currentFloor = floorNo;
     ctx.currentSpec = spec_for_floor(floorNo);
     crash_log_set_floor_seed(
-        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
+        ctx.tower.floors.seed_of(ctx.currentFloor));
     if (ctx.player != entt::null) {
         game::pult_from_look(
             ctx.reg, ctx.player,
@@ -557,7 +549,7 @@ void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
         report_floor_places(ctx.reg, ctx.floorRooms, l0, ctx.currentFloor);
         game::floor_declare_doors(
             ctx.doors, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
-            ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
+            ctx.tower.floors.seed_of(ctx.currentFloor));
         if (!lift.arrivedRestored) dress_lift_portals(ctx, l0);
         begin_floor_nav(ctx.stack.layer(l0), ctx.currentFloor, ctx.nav,
                         ctx.lightBridge, ctx.prof.frameMark, &ctx.floorRooms,
@@ -762,7 +754,7 @@ bool start_lift_ride(SaveBridgeCtx& ctx, LiftRideState& lift, int dst, int hub,
         ctx.reg.valid(ctx.player)) {
         const game::CabinCell fromCabin = game::ride_from_cell(
             ctx.reg, ctx.player, hub,
-            lift_cabin_coord(ctx.streamer, ctx.registry, ctx.currentFloor, hub),
+            lift_cabin_coord(ctx.tower.floors, ctx.currentFloor, hub),
             steer_frame_of(&ctx.stack.layer(ctx.activeLayer).gravity()));
         if (!game::elevator_cabin_powered(ctx.nav.network(), fromCabin,
                                           ctx.simTick)) {
@@ -1109,7 +1101,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.needsHpLost = 0;
     game::record_floor(ctx.ledger, ctx.currentFloor);
     crash_log_set_floor_seed(
-        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
+        ctx.tower.floors.seed_of(ctx.currentFloor));
     if (ctx.reg.valid(ctx.player)) {
         if (ctx.runState.hasRanged)
             ctx.reg.emplace_or_replace<game::PlayerRanged>(ctx.player,
@@ -1156,14 +1148,14 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
                            ctx.simTick);
     game::rooms_declare(
         ctx.floorRooms, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
-        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
+        ctx.tower.floors.seed_of(ctx.currentFloor));
     game::rooms_bake_anchors(ctx.floorRooms, ctx.stack.layer(nl));
     arrive_settle(ctx, lift, nl, ctx.simTick);
     game::rooms_supply_rebuild(ctx.floorRooms, ctx.reg, nl);
     report_floor_places(ctx.reg, ctx.floorRooms, nl, ctx.currentFloor);
     game::floor_declare_doors(
         ctx.doors, ctx.currentFloor, *spec_for_floor(ctx.currentFloor),
-        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
+        ctx.tower.floors.seed_of(ctx.currentFloor));
     if (!lift.arrivedRestored) dress_lift_portals(ctx, nl);
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand,
                        "ЗАГРУЗКА СОХРАНЕНИЯ: НАВИГАЦИЯ И СВЕТ...", 0.60f);
@@ -1274,7 +1266,7 @@ void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
 
     if (mode == game::DeathMode::Reincarnate) {
         const std::uint32_t runSeed =
-            ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor) ^
+            ctx.tower.floors.seed_of(ctx.currentFloor) ^
             static_cast<std::uint32_t>(ctx.simTick);
         const World* activeW =
             (ctx.activeLayer != kInvalidLayer && ctx.stack.valid(ctx.activeLayer))
@@ -1334,7 +1326,7 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
     const game::NpcId prevNpc = ctx.shell.death.prevNpcId;
     const game::NpcId forcedHost = ctx.shell.death.nextHostId;
     const std::uint32_t runSeed =
-        ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor) ^
+        ctx.tower.floors.seed_of(ctx.currentFloor) ^
         static_cast<std::uint32_t>(ctx.simTick);
 
     clear_transient_ui_and_world(ctx, lift);

@@ -36,41 +36,12 @@ void FloorStreamer::init(LevelStack& stack, FloorColumn& column, int keepRadius)
     prebuildBake_.reset();
     prebuildZones_.reset();
     prebuildModule_ = kInvalidModule;
+    prebuildNumber_ = FloorRegistry::kNoFloor;
     prebuildSlot_ = kInvalidLayer;
     prebuildWorldMs_ = 0.0f;
     diag_ = StreamerDiagnostics{};
     freeSlots_.clear();
     for (int i = 0; i < slots; ++i) freeSlots_.push_back(stack.push_layer());
-}
-
-ModuleId FloorStreamer::add_module(FloorRegistry& reg, int number, FloorKind kind,
-                                   std::uint32_t seed) {
-    if (!FloorRegistry::valid_number(number) ||
-        static_cast<std::size_t>(kind) >= kFloorKindCount ||
-        reg.module_at(number) != kInvalidModule ||
-        next_ >= kMaxModules) {
-        ++diag_.invalidModules;
-        std::fprintf(stderr,
-                     "[floor_stream] WARN add_module rejected: floor=%d kind=%u next=%u\n",
-                     number, static_cast<std::uint32_t>(kind),
-                     static_cast<std::uint32_t>(next_));
-        return kInvalidModule;
-    }
-    ModuleId m = next_++;
-    FloorModule& fm = modules_[m];
-    fm.used = true;
-    fm.number = number;
-    fm.kind = kind;
-    fm.seed = seed;
-    reg.assign(number, m);
-    return m;
-}
-
-std::uint32_t FloorStreamer::floor_seed_of(const FloorRegistry& reg,
-                                           int number) const {
-    const ModuleId m = reg.module_at(number);
-    if (m == kInvalidModule) return 0;
-    return modules_[m].seed;
 }
 
 LayerId FloorStreamer::alloc_slot() {
@@ -101,19 +72,18 @@ std::unique_ptr<FloorRooms> FloorStreamer::declare_zones(
 }
 
 void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& world,
-                                 const FloorRooms& zones, FloorModule& fm,
+                                 const FloorRooms& zones, int number,
+                                 FloorRow& row, std::vector<Entity>& bodies,
                                  LayerId layer, NpcId& playerId,
                                  Entity& outPlayer) {
     // копия, не ссылка: set_floor свопом вынимает записи из этого ведра — обход по ссылке поехал бы
     const std::vector<NpcId> crowd =
-        pool.floor_bucket(static_cast<std::int16_t>(fm.number));
+        pool.floor_bucket(static_cast<std::int16_t>(number));
 
-    FloorRow* row = column_ != nullptr ? column_->at(fm.number) : nullptr;
     NpcId designate = kInvalidNpc;
-    if (playerId == kInvalidNpc && row != nullptr &&
-        row->candidate != kInvalidHandle) {
-        const NpcId stale = npc_handle_id(row->candidate);
-        if (pool.handle_valid(row->candidate)) {
+    if (playerId == kInvalidNpc && row.candidate != kInvalidHandle) {
+        const NpcId stale = npc_handle_id(row.candidate);
+        if (pool.handle_valid(row.candidate)) {
             designate = stale;
         } else {
             std::uint32_t best = 0xFFFFFFFFu;
@@ -126,7 +96,7 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
                     designate = id;
                 }
             }
-            if (designate != kInvalidNpc) row->candidate = pool.handle(designate);
+            if (designate != kInvalidNpc) row.candidate = pool.handle(designate);
         }
     }
 
@@ -162,18 +132,18 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
 
         const bool asPlayer = needPlayer && !cameraGiven;
         const Entity e =
-            embody_settled(ecs, pool, id, layer, settle, fm.seed, asPlayer);
+            embody_settled(ecs, pool, id, layer, settle, row.seed, asPlayer);
         if (e == entt::null) continue;
         if (asPlayer) {
             playerId = id;
             outPlayer = e;
             cameraGiven = true;
-            if (id != designate) row->candidate = pool.handle(id);
+            if (id != designate) row.candidate = pool.handle(id);
             needs_new_trip(pool, id);
             pool.faction(id) = kFactionOwn;
             pool.brain(id) = kBrainOwn; // мозг «Своих»
         }
-        fm.bodies.push_back(e);
+        bodies.push_back(e);
 
         ++censusBodies;
         const int gap = support_gap_sub(world, ecs.get<Transform>(e).pos,
@@ -195,7 +165,7 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
                      "без тверди под ногами %u | без места %u (остались на "
                      "числе), зон %zu, клеток перебрано %u | земля: своя %u / "
                      "нейтр %u / чужая %u, floor_standable %u, якорь %u\n",
-                     fm.number, censusBodies, censusStanding,
+                     number, censusBodies, censusStanding,
                      censusDrop[0] + censusDrop[1] + censusDrop[2] + censusDrop[3],
                      censusDrop[0], censusDrop[1], censusDrop[2], censusDrop[3],
                      static_cast<double>(censusMaxM), censusVoid,
@@ -254,8 +224,8 @@ LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
                                         NpcId& playerId) {
     LoadResult out;
     ModuleId m = reg.module_at(number);
-    if (m == kInvalidModule || !modules_[m].used) return out; // no such module
-    FloorModule& fm = modules_[m];
+    FloorRow* row = column_ != nullptr ? column_->at(number) : nullptr;
+    if (m == kInvalidModule || row == nullptr) return out;
 
     // Already resident: hand back its layer, touch nothing.
     LayerId existing = reg.layer_of(m);
@@ -276,16 +246,16 @@ LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
                      number);
         return out;
     }
-    antourage_[m] = build_world_half(stack.layer(slot), fm.number, fm.kind, fm.seed);
+    antourage_[m] = build_world_half(stack.layer(slot), number, row->kind, row->seed);
     reg.set_resident(m, slot);
 
-    fm.bodies.clear();
+    bodies_[m].clear();
     const std::unique_ptr<FloorRooms> zones =
-        declare_zones(fm.number, fm.kind, fm.seed);
-    stamp_protection(stack.layer(slot), *zones, fm.number, floor_spec(fm.kind),
-                     fm.seed);
-    embody_crowd(ecs, pool, stack.layer(slot), *zones, fm, slot, playerId,
-                 out.player);
+        declare_zones(number, row->kind, row->seed);
+    stamp_protection(stack.layer(slot), *zones, number, floor_spec(row->kind),
+                     row->seed);
+    embody_crowd(ecs, pool, stack.layer(slot), *zones, number, *row, bodies_[m],
+                 slot, playerId, out.player);
     out.layer = slot;
     return out;
 }
@@ -294,7 +264,8 @@ bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
                                    int number, std::function<void()>& outJob) {
     if (prebuildModule_ != kInvalidModule) return false; // один Prebuild за раз
     const ModuleId m = reg.module_at(number);
-    if (m == kInvalidModule || !modules_[m].used) return false;
+    const FloorRow* row = column_ != nullptr ? column_->at(number) : nullptr;
+    if (m == kInvalidModule || row == nullptr) return false;
     if (reg.layer_of(m) != kInvalidLayer) return false; // уже резидентен
     const LayerId slot = alloc_slot();
     if (slot == kInvalidLayer) {
@@ -306,15 +277,16 @@ bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
     }
 
     prebuildModule_ = m;
+    prebuildNumber_ = number;
     prebuildSlot_ = slot;
     prebuildBake_.reset();
     prebuildZones_.reset();
     prebuildWorldMs_ = 0.0f;
 
     World& w = stack.layer(slot);
-    const int num = modules_[m].number;
-    const FloorKind kind = modules_[m].kind;
-    const std::uint32_t seed = modules_[m].seed;
+    const int num = number;
+    const FloorKind kind = row->kind;
+    const std::uint32_t seed = row->seed;
     outJob = [this, &w, num, kind, seed]() {
         const auto t0 = std::chrono::steady_clock::now();
         auto bake = build_world_half(w, num, kind, seed);
@@ -337,13 +309,15 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
     const auto t0 = std::chrono::steady_clock::now();
     const ModuleId m = prebuildModule_;
     const LayerId slot = prebuildSlot_;
-    FloorModule& fm = modules_[m];
+    const int number = prebuildNumber_;
+    FloorRow& row = *column_->at(number);
 
     if (const LayerId existing = reg.layer_of(m); existing != kInvalidLayer) {
         free_slot(slot);
         prebuildBake_.reset();
         prebuildZones_.reset();
         prebuildModule_ = kInvalidModule;
+        prebuildNumber_ = FloorRegistry::kNoFloor;
         prebuildSlot_ = kInvalidLayer;
         out.layer = existing;
         return out;
@@ -351,18 +325,18 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
 
     antourage_[m] = std::move(prebuildBake_);
     reg.set_resident(m, slot);
-    fm.bodies.clear();
+    bodies_[m].clear();
     // Зоны построил воркер вместе с миром; голый стек без воркера строит их
     // здесь же — тем же вызовом, не вторым законом.
     std::unique_ptr<FloorRooms> zones = std::move(prebuildZones_);
     if (!zones) {
-        zones = declare_zones(fm.number, fm.kind, fm.seed);
-        stamp_protection(stack.layer(slot), *zones, fm.number, floor_spec(fm.kind),
-                         fm.seed);
+        zones = declare_zones(number, row.kind, row.seed);
+        stamp_protection(stack.layer(slot), *zones, number, floor_spec(row.kind),
+                         row.seed);
     }
     prebuildZones_.reset();
-    embody_crowd(ecs, pool, stack.layer(slot), *zones, fm, slot, playerId,
-                 out.player);
+    embody_crowd(ecs, pool, stack.layer(slot), *zones, number, row, bodies_[m],
+                 slot, playerId, out.player);
     out.layer = slot;
 
     const float ecsMs = std::chrono::duration<float, std::milli>(
@@ -371,9 +345,10 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
     // Замер, который нельзя потерять (план): restore-ветка стоит секунды и
     // обязана оставаться видимой каждый прогон.
     std::fprintf(stderr, "[lift] prebuild %d: world %.1f ms | ecs %.1f ms\n",
-                 fm.number, prebuildWorldMs_, ecsMs);
+                 number, prebuildWorldMs_, ecsMs);
 
     prebuildModule_ = kInvalidModule;
+    prebuildNumber_ = FloorRegistry::kNoFloor;
     prebuildSlot_ = kInvalidLayer;
     return out;
 }
@@ -386,18 +361,19 @@ void FloorStreamer::prebuild_cancel() {
     prebuildBake_.reset();
     prebuildZones_.reset();
     prebuildModule_ = kInvalidModule;
+    prebuildNumber_ = FloorRegistry::kNoFloor;
     prebuildSlot_ = kInvalidLayer;
 }
 
 void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
                            NpcPool& pool, int number) {
     ModuleId m = reg.module_at(number);
-    if (m == kInvalidModule || !modules_[m].used) return;
-    FloorModule& fm = modules_[m];
+    if (m == kInvalidModule) return;
+    std::vector<Entity>& bodies = bodies_[m];
     LayerId layer = reg.layer_of(m);
     if (layer == kInvalidLayer) return; // already cold
 
-    for (Entity e : fm.bodies) {
+    for (Entity e : bodies) {
         if (!ecs.valid(e)) continue;
         if (const Transform* t = ecs.try_get<Transform>(e);
             t && t->layer != layer)
@@ -405,7 +381,7 @@ void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
         if (auto* ref = ecs.try_get<NpcRef>(e)) fold_back(ecs, pool, *ref, e);
         else ecs.destroy(e);
     }
-    fm.bodies.clear();
+    bodies.clear();
 
     antourage_[m].reset();
 
@@ -413,14 +389,14 @@ void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
     auto onLayer = ecs.view<const Transform>();
     for (auto e : onLayer) {
         if (onLayer.get<const Transform>(e).layer != layer) continue;
-        fm.bodies.push_back(e);
+        bodies.push_back(e);
     }
-    for (Entity e : fm.bodies) {
+    for (Entity e : bodies) {
         if (!ecs.valid(e)) continue;
         if (auto* ref = ecs.try_get<NpcRef>(e)) fold_back(ecs, pool, *ref, e);
         else ecs.destroy(e);
     }
-    fm.bodies.clear();
+    bodies.clear();
 
     if (stack.valid(layer)) scrub_world_slot(stack.layer(layer));
     free_slot(layer);
@@ -429,7 +405,7 @@ void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
 
 void FloorStreamer::add_body(const FloorRegistry& reg, int number, Entity e) {
     const ModuleId m = reg.module_at(number);
-    if (m != kInvalidModule && e != entt::null) modules_[m].bodies.push_back(e);
+    if (m != kInvalidModule && e != entt::null) bodies_[m].push_back(e);
 }
 
 AntourageBake* FloorStreamer::antourage_at_layer(const FloorRegistry& reg,
@@ -442,15 +418,15 @@ AntourageBake* FloorStreamer::antourage_at_layer(const FloorRegistry& reg,
 
 void FloorStreamer::keep_only(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
                               NpcPool& pool, int activeNumber) {
-    for (ModuleId m = 0; m < next_; ++m) {
-        FloorModule& fm = modules_[m];
-        if (!fm.used) continue;
-        if (reg.layer_of(m) == kInvalidLayer) continue;
-        std::int64_t d = static_cast<std::int64_t>(fm.number) -
+    if (column_ == nullptr) return;
+    for (std::uint32_t i = 0; i < column_->count; ++i) {
+        const int number = column_->numbers[i];
+        if (reg.layer_at(number) == kInvalidLayer) continue;
+        std::int64_t d = static_cast<std::int64_t>(number) -
                          static_cast<std::int64_t>(activeNumber);
         if (d < 0) d = -d;
         if (d > static_cast<std::int64_t>(keepRadius_))
-            unload(stack, reg, ecs, pool, fm.number);
+            unload(stack, reg, ecs, pool, number);
     }
 }
 
@@ -520,7 +496,7 @@ RideResult FloorStreamer::ride_cabin(LevelStack& stack,
                      fromFloor, toFloor, ride.movedBodies, kMovedBufCap);
         const ModuleId dstMod = reg.module_at(toFloor);
         if (dstMod != kInvalidModule) {
-            auto& dstBodies = modules_[dstMod].bodies;
+            auto& dstBodies = bodies_[dstMod];
             for (auto e : ecs.view<const NpcRef, const Transform>()) {
                 if (ecs.get<const Transform>(e).layer != dstLayer) continue;
                 if (std::find(dstBodies.begin(), dstBodies.end(), e) ==

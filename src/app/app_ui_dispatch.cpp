@@ -42,6 +42,7 @@
 #include "game/faction.h"
 #include "game/fast_travel.h"
 #include "game/floor_gen.h"
+#include "game/floor_column.h"
 #include "game/floor_registry.h"
 #include "game/floor_spec.h"
 #include "game/floor_stream.h"
@@ -100,15 +101,12 @@ game::InteractId craft_station_under_aim(const Registry& reg,
     return game::kNoInteract;
 }
 
-std::uint8_t lift_cabin_coord(const game::FloorStreamer& streamer,
-                              const game::FloorRegistry& registry, int floorNo,
+std::uint8_t lift_cabin_coord(const game::FloorColumn& floors, int floorNo,
                               int hub) {
-    const game::FloorSpec* sp = spec_for_floor(floorNo);
-    if (hub < 0 || sp == nullptr) return game::kArrivalCoord;
+    const game::FloorRow* row = floors.at(floorNo);
+    if (hub < 0 || row == nullptr) return game::kArrivalCoord;
     return static_cast<std::uint8_t>(
-        game::lift_entrance(sp->kind, floorNo, hub,
-                            streamer.floor_seed_of(registry, floorNo))
-            .h);
+        game::lift_entrance(row->kind, floorNo, hub, row->seed).h);
 }
 
 namespace {
@@ -326,11 +324,11 @@ BloknetLiveSnap make_bloknet_snap(const GameUiDispatchCtx& ctx) {
     sn.floor = ctx.currentFloor;
     sn.simTick = ctx.simTick;
     const std::uint32_t startSeed =
-        ctx.streamer.floor_seed_of(ctx.registry, game::kStartFloorNumber);
+        ctx.floors.seed_of(game::kStartFloorNumber);
     sn.runSeed =
         startSeed != 0u
             ? startSeed
-            : ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor);
+            : ctx.floors.seed_of(ctx.currentFloor);
     if (sn.runSeed == 0u) sn.runSeed = 0x51ed270bu;
     if (const game::NetworkField* nf = ctx.nav.network();
         nf != nullptr && nf->built()) {
@@ -1189,7 +1187,7 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
             if (cabin >= 0 && ctx.activeLayer != kInvalidLayer) {
                 const game::CabinCell curCabin = game::ride_from_cell(
                     ctx.reg, ctx.player, cabin,
-                    lift_cabin_coord(ctx.streamer, ctx.registry,
+                    lift_cabin_coord(ctx.floors,
                                      ctx.currentFloor, cabin),
                     steer_frame_of(
                         &ctx.stack.layer(ctx.activeLayer).gravity()));
@@ -1544,7 +1542,7 @@ void settle_program_board_consequence(GameUiDispatchCtx& ctx, Entity session,
     pctx.pos = origin;
     pctx.layer = ctx.activeLayer;
     pctx.floor = static_cast<std::int16_t>(ctx.currentFloor);
-    pctx.floorSeed = ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor);
+    pctx.floorSeed = ctx.floors.seed_of(ctx.currentFloor);
     pctx.simTick = ctx.simTick;
     const game::ProgramConsequenceReport rep =
         game::program_apply_session_consequence(pctx, session, seat);
@@ -2880,6 +2878,7 @@ void draw_game_ui_dispatch(GameUiDispatchCtx& ctx) {
             .dripEmitters = ctx.dripEmitters,
             .streamer = ctx.streamer,
             .registry = ctx.registry,
+            .floors = ctx.floors,
             .nav = ctx.nav,
             .floorRooms = ctx.floorRooms,
             .needs = ctx.needs,

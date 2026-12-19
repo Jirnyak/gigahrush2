@@ -13,6 +13,7 @@ namespace game {
 struct AiTick;
 class Chronicle;
 struct CraftingState;
+struct FloorColumn;
 class FloorRegistry;
 struct FloorRooms;
 struct FloorSpec;
@@ -65,6 +66,7 @@ struct DebugOverlayCtx {
 
     const game::FloorStreamer& streamer;
     const game::FloorRegistry& registry;
+    const game::FloorColumn& floors;
     const game::RebakeScheduler& nav;
     const game::FloorRooms& floorRooms;
     const game::NeedsTick& needs;

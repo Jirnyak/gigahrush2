@@ -541,8 +541,6 @@ static void test_stream_migration_reembodies() {
     world_birth(*tower, /*worldSeed=*/1234u);
     const int home = tower->floors.numbers[0];
     const int away = tower->floors.numbers[1];
-    const FloorRow& homeRow = *tower->floors.at(home);
-    stream.add_module(reg, home, homeRow.kind, homeRow.seed);
 
     // A player parked on an unrelated layer so no crowd member is claimed as the
     // player (keeps the migration assertions about the crowd, not the camera).

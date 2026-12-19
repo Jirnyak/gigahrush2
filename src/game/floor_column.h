@@ -32,6 +32,10 @@ struct FloorColumn {
         const FloorRow& r = rows[number - kMinFloor];
         return r.kind != FloorKind::Count ? &r : nullptr;
     }
+    std::uint32_t seed_of(int number) const {
+        const FloorRow* r = at(number);
+        return r != nullptr ? r->seed : 0u;
+    }
 };
 
 } // namespace giga::game

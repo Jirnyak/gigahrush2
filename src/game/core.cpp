@@ -707,6 +707,7 @@ std::uint32_t world_birth(Tower& t, std::uint32_t worldSeed) {
         row.seed = world_floor_seed(worldSeed, n);
         row.mobs = claim->mobs;
         row.tier = claim->danger;
+        t.registry.assign(n, static_cast<ModuleId>(col.count));
         col.numbers[col.count++] = static_cast<std::int16_t>(n);
     }
 
