@@ -400,6 +400,89 @@ constexpr CoFurnSpec kCoVerbFurn[] = {
     {PropId::Bench, interact_row("bench")},
 };
 
+struct CoStandSpot {
+    std::int16_t cx = 0, cy = 0, cz = 0;
+    std::uint8_t floorFace = 0;
+    std::uint8_t backFace = 0;
+};
+
+constexpr int kCoStandSpots = 8;
+
+int co_stand_spots(const World& world, const FloorRooms& rooms, RoomId id,
+                   std::uint32_t salt, CoStandSpot* out) {
+    const auto boxes = rooms.room_boxes(id);
+    if (boxes.empty() || rooms.roomAt.empty()) return 0;
+    const MacroGrid& grid = world.grid();
+    GravityFrame frames[kMaxGravityFrames];
+    const int nFrames = gravity_frames(world.gravity(), frames);
+    bool tangent[3] = {false, false, false};
+    for (int i = 0; i < nFrames; ++i) {
+        tangent[frames[i].tanA] = true;
+        tangent[frames[i].tanB] = true;
+    }
+    std::uint32_t score[kCoStandSpots];
+    int n = 0;
+    for (const RoomBox& b : boxes)
+        for (int dz = 0; dz < b.sz; ++dz)
+            for (int dy = 0; dy < b.sy; ++dy)
+                for (int dx = 0; dx < b.sx; ++dx) {
+                    const int c[3] = {b.x + dx, b.y + dy, b.z + dz};
+                    const int wx = wrap_macro(c[0]);
+                    const int wy = wrap_macro(c[1]);
+                    const int wz = wrap_macro(c[2]);
+                    if (rooms.roomAt[macro_index(wx, wy, wz)] != id) continue;
+                    if (grid.mask(c[0], c[1], c[2]).full()) continue;
+                    const std::uint32_t sc = spatial_hash(wx, wy, wz, salt);
+                    int at = n;
+                    while (at > 0 && score[at - 1] > sc) --at;
+                    if (at >= kCoStandSpots) continue;
+                    int up = -1;
+                    for (int i = 0; i < nFrames && up < 0; ++i) {
+                        int s[3] = {c[0], c[1], c[2]};
+                        s[frames[i].axis] -= frames[i].upSign;
+                        if (grid.cell(s[0], s[1], s[2]) == kCellAir) continue;
+                        const SurfaceFace f = surface_face_at(
+                            grid, s[0], s[1], s[2],
+                            anchor_face_pack(frames[i].axis, frames[i].upSign));
+                        if (f.columns > 0 && anchor_alive(world, anchor_from_surface(f)))
+                            up = i;
+                    }
+                    if (up < 0) continue;
+                    const int upAxis = frames[up].axis;
+                    const int upSign = frames[up].upSign;
+                    std::uint8_t walls[6];
+                    std::uint32_t nWalls = 0;
+                    for (int a = 0; a < 3; ++a) {
+                        if (a == upAxis || !tangent[a]) continue;
+                        for (int sg = -1; sg <= 1; sg += 2) {
+                            int w[3] = {c[0], c[1], c[2]};
+                            w[a] += sg;
+                            if (grid.cell(w[0], w[1], w[2]) == kCellAir) continue;
+                            if (surface_face_at(grid, w[0], w[1], w[2],
+                                                anchor_face_pack(a, -sg))
+                                    .columns == 0)
+                                continue;
+                            walls[nWalls++] = anchor_face_pack(a, -sg);
+                        }
+                    }
+                    if (nWalls == 0) continue;
+                    for (int k = n < kCoStandSpots ? n : kCoStandSpots - 1; k > at; --k) {
+                        score[k] = score[k - 1];
+                        out[k] = out[k - 1];
+                    }
+                    score[at] = sc;
+                    int sup[3] = {c[0], c[1], c[2]};
+                    sup[upAxis] -= upSign;
+                    out[at] = CoStandSpot{static_cast<std::int16_t>(sup[0]),
+                                          static_cast<std::int16_t>(sup[1]),
+                                          static_cast<std::int16_t>(sup[2]),
+                                          anchor_face_pack(upAxis, upSign),
+                                          walls[(sc >> 16) % nWalls]};
+                    if (n < kCoStandSpots) ++n;
+                }
+    return n;
+}
+
 std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     Registry& reg = ctx.reg;
     const World& world = ctx.world;
@@ -510,17 +593,16 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 ++placed;
         }
 
-        StandSpot spots[kMaxStandSpots];
-        const int nSpots = room_stand_spots(world, ctx.rooms, id,
-                                            rh ^ 0x51ED270Bu, spots,
-                                            kMaxStandSpots);
+        CoStandSpot spots[kCoStandSpots];
+        const int nSpots =
+            co_stand_spots(world, ctx.rooms, id, rh ^ 0x51ED270Bu, spots);
         int used = 0;
 
         for (const CoFurnSpec& fs : kCoVerbFurn) {
             if (used >= nSpots) break;
             if (!interact_fits_room(fs.interact, decl)) continue;
             for (int si = used; si < nSpots; ++si) {
-                const StandSpot& sp = spots[si];
+                const CoStandSpot& sp = spots[si];
                 if (co_try_stand_prop(reg, world, layer, occupied,
                                       sp.cx, sp.cy, sp.cz, sp.floorFace,
                                       sp.backFace, fs.prop, fs.interact,
@@ -543,7 +625,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             for (const CoFurnSpec& st : stations) {
                 if (used >= nSpots) break;
                 for (int si = used; si < nSpots; ++si) {
-                    const StandSpot& sp = spots[si];
+                    const CoStandSpot& sp = spots[si];
                     if (co_try_stand_prop(reg, world, layer, occupied,
                                           sp.cx, sp.cy, sp.cz, sp.floorFace,
                                           sp.backFace, st.prop, st.interact,
@@ -568,7 +650,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             for (const CoFurnSpec& lf : life) {
                 if (used >= nSpots) break;
                 for (int si = used; si < nSpots; ++si) {
-                    const StandSpot& sp = spots[si];
+                    const CoStandSpot& sp = spots[si];
                     if (co_try_stand_prop(reg, world, layer, occupied,
                                           sp.cx, sp.cy, sp.cz, sp.floorFace,
                                           sp.backFace, lf.prop, lf.interact,
@@ -594,7 +676,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             for (const CoFurnSpec& sn : san) {
                 if (used >= nSpots) break;
                 for (int si = used; si < nSpots; ++si) {
-                    const StandSpot& sp = spots[si];
+                    const CoStandSpot& sp = spots[si];
                     if (co_try_stand_prop(reg, world, layer, occupied,
                                           sp.cx, sp.cy, sp.cz, sp.floorFace,
                                           sp.backFace, sn.prop, sn.interact,
@@ -656,7 +738,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const PropId cover[4] = {PropId::WoodBox, PropId::CableDrum,
                                      PropId::WaterBarrel, PropId::AcidCanister};
             for (int cv = 0; cv < 4 && used < nSpots; ++cv) {
-                const StandSpot& sp = spots[used];
+                const CoStandSpot& sp = spots[used];
                 const PropId cpid = cover[(rh >> (2 * cv)) & 3u];
                 const Entity ce = co_try_stand_prop(
                     reg, world, layer, occupied, sp.cx, sp.cy, sp.cz,
@@ -702,7 +784,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         }
 
         if (used < nSpots) {
-            const StandSpot& sp = spots[used];
+            const CoStandSpot& sp = spots[used];
             PropId pid = PropId::Workbench;
             InteractId iid = interact_row("workbench");
             LightId lid = kNoLight;
@@ -728,7 +810,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         }
 
         if (used < nSpots) {
-            const StandSpot& sp = spots[used];
+            const CoStandSpot& sp = spots[used];
             const PropId cratePid =
                 (rh & 2u) == 0u ? PropId::SupplyCrate : PropId::WoodBox;
             const Entity ce = co_try_stand_prop(
@@ -769,7 +851,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         }
 
         if (used < nSpots && isLiftRing) {
-            const StandSpot& sp = spots[used];
+            const CoStandSpot& sp = spots[used];
             if (co_try_stand_prop(reg, world, layer, occupied, sp.cx,
                                   sp.cy, sp.cz, sp.floorFace, sp.backFace,
                                   PropId::DrinkingFountain,
@@ -781,7 +863,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         }
 
         if (used < nSpots) {
-            const StandSpot& sp = spots[used];
+            const CoStandSpot& sp = spots[used];
             PropId clPid = PropId::WaterBarrel;
             switch ((rh >> 3) % 5u) {
                 case 0u: clPid = PropId::WaterBarrel; break;
@@ -799,7 +881,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
         }
 
         if (used < nSpots) {
-            const StandSpot& sp = spots[used];
+            const CoStandSpot& sp = spots[used];
             const int bAx = anchor_face_axis(sp.backFace);
             const int bDir = anchor_face_dir(sp.backFace);
             const int ax = sp.cx;
