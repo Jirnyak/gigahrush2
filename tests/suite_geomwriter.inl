@@ -98,7 +98,7 @@ static void test_geomwriter_all() {
         {GeomWriter::Door, kFull},
         {GeomWriter::Brush, kFull},
         {GeomWriter::Medium,
-         static_cast<std::uint16_t>(kDebtRebake | kDebtDiffusion | kDebtBodies)},
+         static_cast<std::uint16_t>(kDebtRebake | kDebtBodies)},
         {GeomWriter::JudgeEntry, kJudge},
         {GeomWriter::JudgeBig, kJudge},
         // Грязь: ни маска, ни статика не менялись.
@@ -130,7 +130,6 @@ static void test_geomwriter_all() {
         // ЛЕЧЕНИЕ, РАДИ КОТОРОГО ТАБЛИЦА: сменил маску — разбудил допекание.
         // Мутация: снять `mask` у двери — и свет снова не узнаёт о ней.
         CHECK(((d & kDebtRebake) != 0) == r.mask);
-        CHECK(((d & kDebtDiffusion) != 0) == r.mask);
         // Изменение, пришедшее с GPU, зеркалу и автомату сообщать незачем — и
         // ТОЛЬКО оно. Мутация: записать автомату `fromGpu = false`.
         CHECK(((d & (kDebtMirror | kDebtMedium)) != 0) == !r.fromGpu);
@@ -141,7 +140,6 @@ static void test_geomwriter_all() {
         CHECK((d & ~kDebtAll) == 0);
     }
     constexpr std::uint16_t kEvery = kDebtEmitters | kDebtMirror | kDebtMedium |
-                                     kDebtDiffusion | kDebtRebake | kDebtAnchors |
-                                     kDebtBodies;
+                                     kDebtRebake | kDebtAnchors | kDebtBodies;
     static_assert(kEvery == kDebtAll, "маска «всего долга» разошлась со слагаемыми");
 }

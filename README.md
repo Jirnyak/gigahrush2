@@ -160,7 +160,7 @@ from the reasoning half on purpose.
 | Layer | Documents |
 |---|---|
 | World / voxels | [world.md](world.md) · [voxels.md](voxels.md) · [fields.md](fields.md) · [gravity.md](gravity.md) · [destruct.md](destruct.md) · [doors.md](doors.md) · [ddalight.md](ddalight.md) |
-| Simulation | [physics.md](physics.md) · [controller.md](controller.md) · [camera.md](camera.md) · [fluid.md](fluid.md) · [diffusion.md](diffusion.md) · [nav.md](nav.md) |
+| Simulation | [physics.md](physics.md) · [controller.md](controller.md) · [camera.md](camera.md) · [fluid.md](fluid.md) · [nav.md](nav.md) |
 | Game layer | [floors.md](floors.md) · [elevators.md](elevators.md) · [npcs.md](npcs.md) · [ai.md](ai.md) · [macrosim.md](macrosim.md) · [monsters.md](monsters.md) · [items.md](items.md) · [props.md](props.md) · [antourage.md](antourage.md) · [inventory.md](inventory.md) · [loadout.md](loadout.md) · [conversation.md](conversation.md) · [powergrid.md](powergrid.md) · [production.md](production.md) |
 | Platform / UI / Audio | [render.md](render.md) · [audio.md](audio.md) · [hud.md](hud.md) · [menu.md](menu.md) · [ecs.md](ecs.md) · [events.md](events.md) · [netcode.md](netcode.md) |
 | Cross-cutting / QA | [performance.md](performance.md) · [bugs.md](bugs.md) · [jirnyak.md](jirnyak.md) · [worldgen.md](worldgen.md) (tombstone) |

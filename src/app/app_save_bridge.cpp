@@ -65,7 +65,6 @@
 #include "render/voxel_mirror.h"
 #include "sim/anchor.h"
 #include "sim/controller.h"
-#include "sim/diffusion.h"
 #include "world/destruct.h"
 #include "world/material_props.h"
 
@@ -314,8 +313,6 @@ LayerId arrive_head(SaveBridgeCtx& ctx, game::RideResult ride, int landHub) {
     ctx.triggers.set_floor(static_cast<std::int16_t>(ctx.currentFloor),
                            ctx.simTick);
     const LayerId pl = ctx.reg.get<const Transform>(ctx.player).layer;
-    diffusion_driver_on_floor_built(ctx.diffusionDriver, ctx.stack.layer(pl),
-                                    pl);
     game::noise_clear(ctx.noiseField);
     stop_spatial_audio(ctx);
     ctx.currentSpec = spec_for_floor(ctx.currentFloor);
@@ -918,9 +915,6 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     load_floor_initial(ctx, lift, ctx.startFloor, false);
     if (ctx.reg.valid(ctx.player)) {
         ctx.activeLayer = ctx.reg.get<const Transform>(ctx.player).layer;
-        diffusion_driver_on_floor_built(
-            ctx.diffusionDriver, ctx.stack.layer(ctx.activeLayer),
-            ctx.activeLayer);
         draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand,
                            "СИНХРОНИЗАЦИЯ ВОКСЕЛЬНОЙ МАТРИЦЫ...", 0.85f);
         ctx.voxelMirror.upload_all(ctx.stack.layer(ctx.activeLayer));
@@ -1193,8 +1187,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
         ctx.streamer.floor_seed_of(ctx.registry, ctx.currentFloor));
     game::rooms_bake_anchors(ctx.floorRooms, ctx.stack.layer(nl));
     arrive_settle(ctx, lift, nl, ctx.simTick);
-    diffusion_driver_on_floor_built(ctx.diffusionDriver, ctx.stack.layer(nl),
-                                    nl);
     game::rooms_supply_rebuild(ctx.floorRooms, ctx.reg, nl);
     report_floor_places(ctx.reg, ctx.floorRooms, nl, ctx.currentFloor);
     game::floor_declare_doors(
@@ -1431,8 +1423,6 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
             ctx.streamer.add_body(ctx.registry, dstFloor, ctx.player);
 
         arrive_settle(ctx, lift, nl, ctx.simTick);
-        diffusion_driver_on_floor_built(ctx.diffusionDriver,
-                                        ctx.stack.layer(nl), nl);
         arrive_doors_nav(ctx, lift, nl, false);
         game::ai_init(ctx.reg, nl);
         arrive_upload(ctx, lift, nl, false);

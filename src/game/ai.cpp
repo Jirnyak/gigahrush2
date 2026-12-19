@@ -27,7 +27,6 @@
 #include "game/verb_table.h"
 #include "game/zone_nav.h"
 #include "game/weapon_table.h"
-#include "sim/diffusion.h"
 #include "world/field.h"
 #include "world/gravity.h"
 #include "world/macro_grid.h"
@@ -90,8 +89,7 @@ inline float unitish(float v) {
 
 // максимум, а не сумма: память не досчитывает поверх живого поля той же силы
 inline float compute_threat_pressure(const Perception& p) {
-    float m = unitish(p.danger);
-    m = std::max(m, unitish(p.monster));
+    float m = unitish(p.monster);
     m = std::max(m, unitish(p.gunfire) * 0.75f);
     m = std::max(m, unitish(p.rememberedThreat) * kMemThreatWeight);
     m = std::max(m, giga::clamp01(p.visibleHostiles / 3.0f) * 0.85f);
@@ -485,7 +483,7 @@ std::uint32_t ai_init(Registry& reg, LayerId layer) {
     return static_cast<std::uint32_t>(fresh.size());
 }
 
-AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
+AiTick ai_step(Registry& reg, NpcPool& pool,
                const MacroGrid& grid, LayerId layer, double now, float dt,
                const AiConfig& cfg, AiMemory* mem,
                const void* doorsDead, const World* world, EventBus* bus,
@@ -548,8 +546,6 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
         const int cy = wrap_macro(static_cast<int>(std::floor(tr.pos.y / kCellSize)));
         const int cz = wrap_macro(static_cast<int>(std::floor(tr.pos.z / kCellSize)));
 
-        const float dangerHere = danger != nullptr ? danger->at(cx, cy, cz) : 0.0f;
-
         const std::int16_t hpNow = pool.hp(id);
         if (useMem && hpNow < brain.lastHp) {
             const float maxHp = static_cast<float>(pool.max_hp(id));
@@ -602,7 +598,6 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
             p.brainId = pool.brain(id);
             p.hp = static_cast<float>(hpNow);
             p.maxHp = static_cast<float>(pool.max_hp(id));
-            p.danger = dangerHere;
             const Equipped* eq = reg.try_get<const Equipped>(e);
             const Inventory& inv = pool.inventory(id);
             const bool selfRanged = loaded_gun(inv, eq) != kInvalidItem;
@@ -671,10 +666,6 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
             ++out.replanned;
 
             if (useMem) {
-                const float sev = unitish(dangerHere);
-                if (sev >= kMemDangerRecordUnit &&
-                    ai_remember_cell(*mem, id, FactThreat, cx, cy, cz, sev, now))
-                    ++out.remembered;
                 if (foeEnt != entt::null) {
                     if (const NpcRef* fnr = reg.try_get<const NpcRef>(foeEnt);
                         fnr != nullptr && pool.valid(fnr->id) && fnr->id != id) {
@@ -689,7 +680,7 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
                         if (ai_remember_cell(*mem, id, FactThreat, fcx, fcy, fcz, 0.85f, now))
                             ++out.remembered;
                     }
-                } else if (alarmHeard && p.gunfire >= kMemDangerRecordUnit) {
+                } else if (alarmHeard && p.gunfire >= kMemGunfireRecordUnit) {
                     if (const Aim* aim = reg.try_get<const Aim>(e);
                         aim != nullptr &&
                         stamp - aim->tick <= static_cast<std::uint32_t>(kPerceivePeriod * 2u) &&
@@ -721,10 +712,6 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
             body.currentVerb = brain.currentVerb;
             body.stateTimer = brain.stateTimer;
             body.myZone = zones != nullptr ? zone_of_body(*zones, cx, cy, cz) : kNoRoom;
-            if (danger != nullptr) {
-                body.dangerGrad = diffusion_gradient(*danger, grid, cx, cy, cz);
-                body.hasDangerGrad = true;
-            }
             if (senNow != nullptr && senNow->foe != entt::null &&
                 reg.valid(senNow->foe) && !reg.any_of<Dead, Corpse>(senNow->foe)) {
                 if (const Transform* ft = reg.try_get<const Transform>(senNow->foe);
@@ -877,30 +864,6 @@ PatrolTick ai_patrol_step(Registry& reg, const ZoneNav& zones, LayerId layer,
                         : target_zone(plan.zoneTo, kErrandSpeed));
     }
     return out;
-}
-
-void ai_panic_publish_step(Registry& reg, const NpcPool& pool,
-                           DiffusionDriver& driver, World& world,
-                           LayerId layer, float dt) {
-    constexpr float kPanicEmit = 1.0f;
-
-    auto view = reg.view<const AiBrain, const NpcRef, const Transform>();
-    for (auto e : view) {
-        const Transform& tr = view.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-
-        const AiBrain& brain = view.get<const AiBrain>(e);
-        if (brain.currentVerb == kVerbFlee || brain.currentVerb == kVerbSafety) {
-            const NpcId id = view.get<const NpcRef>(e).id;
-            if (!pool.valid(id)) continue;
-
-            const BrainTraits& mt = brain_traits(pool.brain(id));
-            const float emitAmount = kPanicEmit * dt * mt.panic;
-            if (emitAmount > 0.0f) {
-                diffusion_driver_add_at(driver, world, tr.pos, emitAmount, kDangerField);
-            }
-        }
-    }
 }
 
 void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,

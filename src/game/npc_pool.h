@@ -291,8 +291,6 @@ public:
 
     std::uint8_t&  flags(NpcId id)   { return flags_[id]; }
     std::uint16_t& faction(NpcId id) { return faction_[id]; }
-    // Const read side, for passes that take `const NpcPool&` (the panic
-    // publisher reads faction traits and must not be handed write access).
     std::uint16_t  faction(NpcId id) const { return faction_[id]; }
     // Модуль — ИИ-мозг NPC: ключ modules.csv, фракция чертами не занимается.
     std::uint8_t&  brain(NpcId id)  { return brain_[id]; }

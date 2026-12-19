@@ -78,7 +78,7 @@ sparse-with-a-dense-ceiling is the engine's shape for it.
 nothing is allocated until painted onto solid atoms, carved atoms clear their
 stain in `remove_key`, and all-zero pages collapse back to unpaged.
 
-## Where fields run — GPU compute & CPU diffusion
+## Where fields run — GPU compute
 
 - **Sub-voxel matter (CANON S16, built):** fluids, gases, and loose `rubble_*`
   debris run on the GPU via `GpuMediumPass`
@@ -89,9 +89,6 @@ stain in `remove_key`, and all-zero pages collapse back to unpaged.
   ([src/world/medium.h](src/world/medium.h)): `"medium_level"` (`uint32_t`:
   liquid/gas quanta per cell) and `"medium_mobile"` (`uint8_t`). The old
   `shaders/gas_sim.comp` and CPU `sim/fluid.{h,cpp}` are deleted.
-- **Danger scent diffusion:** `"danger"` (`kDangerField`) runs on CPU at a
-  coarse 5 Hz cadence via `DiffusionDriver` ([diffusion.md](diffusion.md)),
-  with a quiet-floor gate so idle floors pay zero work.
 - **Static / baked overlays:** light emitter and visibility structures live as
   dedicated POD bakes in `src/game/` (`RebakeScheduler`).
 
@@ -99,7 +96,7 @@ stain in `remove_key`, and all-zero pages collapse back to unpaged.
 
 [world/medium.h](src/world/medium.h) maintains the `"medium_level"` and
 `"medium_mobile"` aggregate fields read by [physics.md](physics.md) (buoyancy)
-and floor waking; [diffusion.md](diffusion.md) maintains `"danger"`.
+and floor waking.
 [RaymarchPass](src/render/raymarch_pass.h) reads `VoxelMirror` directly
 ([render.md](render.md)). A game adds whatever fields its
 [monsters.md](monsters.md) / [macrosim.md](macrosim.md) systems need.

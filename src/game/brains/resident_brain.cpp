@@ -15,7 +15,6 @@ namespace giga::game {
 
 namespace {
 
-constexpr float kMinFleeGrad2Local = 1e-10f;
 constexpr float kReloadRetreatEnter = 2.4f;
 constexpr float kReloadRetreatExit = 3.2f;
 constexpr float kBurstKiteEnter = 3.0f;
@@ -65,15 +64,6 @@ void resident_decide(const BrainWorldView& world,
     bool owned = false;
     bool viaMemory = false;
 
-    if (!owned && body.hasDangerGrad) {
-        const vec3 away = steer_tangent(world.gf, -body.dangerGrad.x,
-                                        -body.dangerGrad.y, -body.dangerGrad.z);
-        const float d2 = dot(away, away);
-        if (d2 > kMinFleeGrad2Local) {
-            dir = away * (1.0f / std::sqrt(d2));
-            owned = true;
-        }
-    }
     if (!owned && body.hasFoe) {
         const vec3 fromFoe = wrap_delta3(body.foePos, body.pos, kWorldExtent);
         const vec3 away = steer_tangent(world.gf, fromFoe.x, fromFoe.y, fromFoe.z);

@@ -201,51 +201,6 @@ void flee_takes_the_exit_away() {
                             vec3{1.0f, 0.0f, 0.0f}) == kNoRoom);
 }
 
-void flee_quit_claims_an_exit() {
-    constexpr int fy = 40, fz = 1;
-    ZoneNav zn;
-    arm_row(zn, fy, fz);
-    // Пол под рядом: выход судится той же дверью шага, что спросит писатель, со
-    // сторожем края, — и над пустотой шаг законно отказал бы `Edge`.
-    MacroGrid grid;
-    for (int x = 17; x <= 23; ++x) grid.fill_cell(x, fy, fz - 1, 1);
-    Field<float> danger(0.0f);
-    for (int x = 0; x < kMacroDim; ++x)
-        for (int y = 0; y < kMacroDim; ++y)
-            for (int z = 0; z < kMacroDim; ++z)
-                danger.at(x, y, z) = static_cast<float>(x * 2);
-    for (int quitting = 0; quitting <= 1; ++quitting) {
-        Registry reg;
-        NpcPool pool;
-        pool.init();
-        const NpcId id = pool.spawn();
-        pool.faction(id) = static_cast<std::uint16_t>(Faction::Citizens);
-        pool.hp(id) = 100;
-        pool.rpg(id) = neutral_rpg();
-        const Entity e = embody(reg, pool, id, 0u);
-        reg.get<Transform>(e).pos = centre(21, fy, fz);
-        CHECK(ai_init(reg, 0u) == 1u);
-        if (quitting != 0) {
-            SteerProgress q;
-            q.quitZone = kMid;
-            q.quitRanks = steer_rank_bit(SteerRank::Flee);
-            reg.emplace<SteerProgress>(e, q);
-        }
-        AiConfig cfg;
-        cfg.enabled = true;
-        (void)ai_step(reg, pool, &danger, grid, 0u, 0.0, kSimDt, cfg, nullptr,
-                      nullptr, nullptr, nullptr, 1, &zn);
-        CHECK(reg.get<AiBrain>(e).currentVerb == kVerbFlee);
-        const Steer& s = reg.get<Steer>(e);
-        CHECK(s.rank == SteerRank::Flee);
-        if (quitting != 0) {
-            CHECK(s.target.kind == TargetKind::Zone && s.target.zone == kWide);
-        } else {
-            CHECK(s.target.kind == TargetKind::Dir && s.target.dir.x < 0.0f);
-        }
-    }
-}
-
 } // namespace peleng_test
 
 static void test_peleng_all() {
@@ -253,5 +208,4 @@ static void test_peleng_all() {
     peleng_test::door_honours_the_quit();
     peleng_test::watch_quits_and_zone_lifts();
     peleng_test::flee_takes_the_exit_away();
-    peleng_test::flee_quit_claims_an_exit();
 }

@@ -14,7 +14,6 @@
 #include "sim/anchor.h"
 #include "sim/camera.h"
 #include "sim/controller.h"
-#include "sim/diffusion.h"
 #include "sim/drag.h"
 #include "sim/physics.h"
 #include "sim/presence.h"
@@ -1213,117 +1212,6 @@ static void test_stain_layer() {
                       dirty2) == a); // same seed, same bytes
 }
 
-static void test_diffusion() {
-    auto total = [](const Field<float>& f) {
-        double s = 0;
-        for (float v : f.data()) s += v;
-        return s;
-    };
-
-    // 1) One step spreads a central spike symmetrically to its 6 neighbours, and
-    //    total mass drops (evaporation) but stays positive.
-    {
-        World w; // all air
-        auto& f = w.fields().get_or_create<float>("danger", 0.0f);
-        f.at(64, 64, 64) = 100.0f;
-        const double before = total(f);
-        diffusion_step(w);
-        CHECK(f.at(64, 64, 64) < 100.0f);
-        const float nb = f.at(65, 64, 64);
-        CHECK(nb > 0.0f);
-        CHECK(f.at(63, 64, 64) == nb); // symmetric on every face
-        CHECK(f.at(64, 65, 64) == nb);
-        CHECK(f.at(64, 63, 64) == nb);
-        CHECK(f.at(64, 64, 65) == nb);
-        CHECK(f.at(64, 64, 63) == nb);
-        const double after = total(f);
-        CHECK(after < before && after > 0.0);
-    }
-
-    // 2) Periodic on the torus: a spike at x=0 leaks across the seam to x=127.
-    {
-        World w;
-        auto& f = w.fields().get_or_create<float>("danger", 0.0f);
-        f.at(0, 10, 10) = 50.0f;
-        diffusion_step(w);
-        CHECK(f.at(127, 10, 10) > 0.0f); // wrapped -x neighbour received flux
-    }
-
-    {
-        World w;
-        w.grid().fill_cell(65, 64, 64, 1); // wall the +x neighbour of the source
-        auto& f = w.fields().get_or_create<float>("danger", 0.0f);
-        f.at(64, 64, 64) = 100.0f;
-        diffusion_step(w);
-        CHECK(f.at(65, 64, 64) == 0.0f); // wall holds nothing
-        CHECK(f.at(63, 64, 64) > 0.0f);  // the open -x side still receives
-    }
-
-    {
-        World w;
-        w.grid().set_cell(65, 64, 64, 1);
-        for (int sy = 0; sy < kSubDim; ++sy)
-            for (int sz = 0; sz < kSubDim; ++sz)
-                w.grid().mask(65, 64, 64).set(sub_bit(7, sy, sz));
-        auto& f = w.fields().get_or_create<float>("danger", 0.0f);
-        f.at(64, 64, 64) = 100.0f;
-        for (int s = 0; s < 2; ++s) diffusion_step(w);
-        CHECK(f.at(65, 64, 64) > 0.0f);  // в клетку-стенку запах входит...
-        CHECK(f.at(66, 64, 64) == 0.0f); // ...но сквозь слой sx=7 не выходит
-        CHECK(f.at(63, 64, 64) > 0.0f);  // открытая сторона живёт
-        // И градиент через глухую грань не смотрит: на дальней стороне
-        // стены поле плоское — бежать «от запаха за стеной» не от чего.
-        const vec3 g2 = diffusion_gradient(f, w.grid(), 66, 64, 64);
-        CHECK(g2.x == 0.0f && g2.y == 0.0f && g2.z == 0.0f);
-    }
-
-    {
-        World w;
-        auto& f = w.fields().get_or_create<float>("danger", 0.0f);
-        f.at(64, 64, 64) = 100.0f;
-        for (int s = 0; s < 8; ++s) diffusion_step(w);
-        const vec3 grad = diffusion_gradient(f, w.grid(), 68, 64, 64);
-        CHECK(grad.x < 0.0f);                       // danger increases toward -x
-        CHECK(grad.y < 1e-6f && grad.y > -1e-6f);   // symmetric off-axis
-        CHECK(grad.z < 1e-6f && grad.z > -1e-6f);
-    }
-
-    // 5) Deterministic: two identical seedings step bit-identically.
-    {
-        World a, b;
-        auto seed = [](World& w) {
-            auto& f = w.fields().get_or_create<float>("danger", 0.0f);
-            f.at(64, 64, 64) = 100.0f;
-            f.at(20, 30, 40) = 40.0f;
-        };
-        seed(a);
-        seed(b);
-        for (int s = 0; s < 16; ++s) { diffusion_step(a); diffusion_step(b); }
-        const Field<float>* fa = a.fields().find<float>("danger");
-        const Field<float>* fb = b.fields().find<float>("danger");
-        CHECK(fa != nullptr && fb != nullptr);
-        CHECK(fa->data().size() == fb->data().size());
-        CHECK(std::memcmp(fa->data().data(), fb->data().data(),
-                          fa->data().size() * sizeof(float)) == 0);
-    }
-
-    // 6) Stable + decaying: with no fresh source the total never grows and trends
-    //    well below the initial mass (evaporation wins; no blow-up).
-    {
-        World w;
-        auto& f = w.fields().get_or_create<float>("danger", 0.0f);
-        f.at(64, 64, 64) = 10.0f;
-        double prev = 1e30;
-        for (int s = 0; s < 50; ++s) {
-            diffusion_step(w);
-            const double t = total(f);
-            CHECK(t <= prev + 1e-3); // monotone non-increasing (stability + decay)
-            prev = t;
-        }
-        CHECK(prev < 10.0); // decayed below where it started
-    }
-}
-
 static void test_camera_component_is_movable() {
     Registry reg;
     // No camera yet.
@@ -1698,7 +1586,6 @@ int main() {
     test_rigid_prop_hits_agent_and_agent_kicks();
     test_rigid_material_pair_bounce();
     test_air_drag_terminal_velocity();
-    test_diffusion();
     test_camera_component_is_movable();
     test_parallel_for();
     test_nav_subvoxel_wall();

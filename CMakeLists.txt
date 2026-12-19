@@ -731,7 +731,7 @@ if(GIGA_BUILD_TESTS)
     set_tests_properties(verlet_test PROPERTIES
         PASS_REGULAR_EXPRESSION "100/100 checks passed")
     set_tests_properties(world_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "16310/16310 checks passed"
+        PASS_REGULAR_EXPRESSION "16238/16238 checks passed"
     )
     # Пин запекается при конфигурации: после его правки — cmake -S . -B build, иначе ctest судит старым.
     endif()
@@ -743,7 +743,7 @@ if(GIGA_BUILD_TESTS)
     giga_target_flags(game_test OFF)
     add_test(NAME game_test COMMAND game_test)
     set_tests_properties(game_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "game_test: 81363 checks, 0 failures")
+        PASS_REGULAR_EXPRESSION "game_test: 79582 checks, 0 failures")
 
 
 
@@ -825,7 +825,7 @@ if(GIGA_BUILD_TESTS)
     # deferred пинится точно: иначе новая отложка «подключать не надо» проходит зелёной.
     set_tests_properties(wired PROPERTIES
         PASS_REGULAR_EXPRESSION
-        "GIGA_WIRED=PASS entry_points=[0-9][0-9] deferred=1 stale_rows=0")
+        "GIGA_WIRED=PASS entry_points=[0-9][0-9] deferred=0 stale_rows=0")
 
     # Закоммиченная таблица обязана совпадать со своим генератором. Третий
     # текстовый гейт той же формы — компилятора не требует, живёт на голом

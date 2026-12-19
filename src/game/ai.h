@@ -97,7 +97,7 @@ inline float jitter_signed(std::uint32_t channelSeed, float amp) {
 // одно «здесь опасно, мне вредили»; сайты keyed на глагол, который они afford'ят.
 enum FactKind : std::uint8_t {
     FactNone = 0,      // empty slot
-    FactThreat,        // the danger field was hot here AND/OR I lost HP here
+    FactThreat,
     FactVerbFirst = 2, // FactVerbFirst + v — факт глагола v (сайт или лицо)
 };
 inline constexpr std::uint8_t fact_of_verb(VerbId v) {
@@ -271,7 +271,7 @@ inline constexpr float kMemAffordanceCap = 10.0f;
 inline constexpr float kMemTargetDistSpan = 96.0f;
 inline constexpr float kMemTargetDistWeight = 24.0f;
 
-inline constexpr float kMemDangerRecordUnit = 0.20f;
+inline constexpr float kMemGunfireRecordUnit = 0.20f;
 
 // What one pass over a row concluded. Fixed size, no allocation, and indexed BY
 // KIND so a new MemoryKind needs no new field here.
@@ -300,7 +300,6 @@ struct Perception {
     std::uint8_t brainId = 0; // -> brain_traits()
     float hp = 0.0f;
     float maxHp = 0.0f;
-    float danger = 0.0f; // the diffusion "danger" field at the body's cell
 
     // -- per-body state from AiBrain, set by the driver --
     std::uint8_t currentVerb = kVerbNone;
@@ -396,7 +395,7 @@ struct AiTick {
 std::uint32_t ai_init(Registry& reg, LayerId layer);
 
 class EventBus; // game/event_bus.h — заголовку хватает указателя
-AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
+AiTick ai_step(Registry& reg, NpcPool& pool,
                const MacroGrid& grid, LayerId layer, double now, float dt,
                const AiConfig& cfg = {}, AiMemory* mem = nullptr,
                const void* doorsDead = nullptr,
@@ -407,7 +406,6 @@ AiTick ai_step(Registry& reg, NpcPool& pool, const Field<float>* danger,
 
 namespace giga {
 struct GravityField;
-struct DiffusionDriver;
 class World;
 } // namespace giga
 
@@ -428,10 +426,6 @@ struct PatrolTick {
 PatrolTick ai_patrol_step(Registry& reg, const ZoneNav& zones, LayerId layer,
                           const GravityField* gravity, std::uint64_t tick,
                           const MacroGrid* grid = nullptr);
-
-void ai_panic_publish_step(Registry& reg, const NpcPool& pool,
-                           DiffusionDriver& driver, World& world,
-                           LayerId layer, float dt);
 
 void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
                    std::uint64_t tick);

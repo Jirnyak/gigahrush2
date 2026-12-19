@@ -6,7 +6,7 @@
 # review. The idea is right and the project has paid for it repeatedly — a `*_step`
 # with a header, a definition, tests and no caller reads as implemented and is not.
 # `MobDef::projType` sat write-only for months; the utility-AI scorer shipped with
-# stubbed inputs; `diffusion_step` is in that state today.
+# stubbed inputs.
 #
 # TWO HOLES WERE CLOSED BEFORE ADOPTING IT, and both are defects this tree already
 # knows by name:
@@ -90,12 +90,6 @@ set(GIGA_DEFERRED_ENTRY_POINTS
     # They are listed rather than fixed because wiring nine systems is nine separate
     # decisions, each needing a place in the tick order. problems.md §52 owns the
     # list; a row leaving this file means the system got wired or got deleted.
-    # НЕ отложка, а слепое пятно гейта: diffusion_tick вживлён в тик (main.cpp),
-    # и он — единственный законный вызывающий diffusion_step ([diffusion.h]
-    # прямо запрещает звать шаг мимо драйвера). Оба вызова лежат в diffusion.cpp,
-    # а гейт одноуровневый: «вызов из файла определения не считается». Снять эту
-    # строку можно, только научив гейт транзитивной проводке — не раньше.
-    "diffusion_step:зовётся ТОЛЬКО diffusion_tick'ом из своего же файла по контракту, tick вживлён — main.cpp"
     # 2026-12-09: `needs_advance` снята — `needs_step` переехал в needs_step.cpp, проводка видна напрямую.
     # 2026-10-01: СТРОКА `route_step` СНЯТА — отложка пережила свою ПРИЧИНУ.
     # Она гласила «целевой шаг по флоу-полю отложен к #13», и это было верно, пока

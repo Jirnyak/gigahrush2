@@ -26,8 +26,7 @@
 > [faction matrix](macrosim.md)) and are now the frozen table in
 > [src/game/ai.cpp](src/game/ai.cpp); the per-intent formulas quoted below are the
 > shape. It lives in the game layer (`src/game/`, `giga_game`) over the ECS
-> ([ecs.md](ecs.md)) and consumes `ZoneNav` ([zone_nav.h](src/game/zone_nav.h)) and flee field
-> ([diffusion.md](diffusion.md)) — pure game-layer over EnTT + NpcPool, so the
+> ([ecs.md](ecs.md)) and consumes `ZoneNav` ([zone_nav.h](src/game/zone_nav.h)) — pure game-layer over EnTT + NpcPool, so the
 > whole brain is exercised **headless** by `game_test`, exactly like the macro tick.
 >
 > - **Code:** [src/game/ai.h](src/game/ai.h) / [.cpp](src/game/ai.cpp)
@@ -258,8 +257,8 @@ re-plan **cadence** and the identity **stagger** are the driver's job — see §
 - **Нав ходьбы — граф зон**, а не решётка: `zone_walk_dir`
   ([src/game/zone_nav.h](src/game/zone_nav.h)) за одной дверью `steer_to_zone`
   ([src/game/guide.h](src/game/guide.h)) — два чтения, ни одной волны (§88/F.2).
-  Flee steering reads **`diffusion_gradient`** ([diffusion.md](diffusion.md),
-  the flee intent's input, distinct from nav).
+  Бегство берёт пеленг от воспринятого врага, затем от места памяти; поле
+  паники с диффузией снесено 2026-12-19 (`history/diffusion.md`).
 
 > **НАДГРОБИЕ `route_step` (снесён 2026-10-12, §88/F.2 шаг 3).** Этот раздел
 > месяцами объявлял решёточный `route_step(coarse, fine, from, to)` «уже
@@ -278,7 +277,7 @@ re-plan **cadence** and the identity **stagger** are the driver's job — see §
 подаёт ОДНУ заявку:
 
 - **Бегство заявляет `Dir` или `Zone` рангом `Flee`.** Источников пеленга **ДВА**,
-  в порядке приоритета: живой `−diffusion_gradient(danger)`, затем запомненный
+  в порядке приоритета: от воспринятого врага, затем запомненный
   away-вектор (`MemDanger`/`MemHurt`). Если передан `ZoneNav` (`zones != nullptr`)
   и дозор бросил пеленг бегства в этой зоне (`steer_quit(..., SteerRank::Flee, зона)`
   по полям `SteerProgress::quitZone`/`quitRanks`), `ai_step` прокладывает выход через
@@ -475,8 +474,7 @@ selects flee and drives `−x`; the deadline gates re-planning).
 - **FSM state = the minimum** — current intent + commit time + path handle, a tiny
   per-entity record, not a class hierarchy. The reference parks it in module
   WeakMaps; the port puts it in an ECS component so it folds with embodiment.
-- **Steering = ОДНА система и запечённые чтения** — `diffusion_gradient` для
-  бегства, граф зон (`zone_walk_dir`, два чтения, ни одной волны) для хода; O(1)
+- **Steering = ОДНА система и запечённые чтения** — граф зон (`zone_walk_dir`, два чтения, ни одной волны) для хода; O(1)
   на шаг, поиска в тике нет. ~~«`route_step` once #13 gives reachable goals»~~ —
   предмет снесён 2026-10-12 и запрещён машиной, надгробие в §4.
   **Занятие НЕ ИМЕЕТ своего движения:** оно выдаёт цель (`Hold`/`Zone`/`Dir`) и
@@ -528,8 +526,7 @@ selects flee and drives `−x`; the deadline gates re-planning).
 ## Connections
 
 Consumes needs (this doc), граф зон (`zone_nav.h`; решёточный бейк из
-[nav.md](nav.md) снесён 2026-10-12) и flee field
-([diffusion.md](diffusion.md)), и the [faction matrix](macrosim.md) (#10d).
+[nav.md](nav.md) снесён 2026-10-12) и the [faction matrix](macrosim.md) (#10d).
 **Производит ЗАЯВКУ ЦЕЛИ, а не скорость:** walking-plane `Velocity` пишет
 `guide_step` ([src/game/guide.h](src/game/guide.h)) и отдаёт её
 [physics.md](physics.md) — тому же интегратору, к которому игрок приходит через

@@ -186,7 +186,6 @@ static NpcId seed_uniform(NpcPool& pool, int floor, std::uint32_t n, std::uint32
 #include "suite_chronicle.inl"
 #include "suite_action.inl"
 #include "suite_content.inl"
-#include "suite_diffusion.inl"
 #include "suite_loottable.inl"
 #include "suite_utilai.inl"
 #include "suite_budgets.inl"
@@ -4152,9 +4151,8 @@ static void test_wave3a_regressions() {
         reg.emplace<Senses>(actor, sen);
         reg.destroy(mobFoe);
         reg.emplace<AiBrain>(actor);
-        const Field<float>* noDanger = nullptr;
         for (std::uint64_t t = 0; t < 512; ++t)
-            (void)ai_step(reg, pool, noDanger, w.grid(), 0, 0.0, 0.0f, AiConfig{},
+            (void)ai_step(reg, pool, w.grid(), 0, 0.0, 0.0f, AiConfig{},
                           nullptr, nullptr, &w, &bus, t);
         CHECK(reg.valid(actor));
     }
@@ -4464,9 +4462,6 @@ int main() {
     test_chronicle_all();
     test_action_all();
     test_content_all();
-    // Wave 5: diffusion (was dead code on main), the reconciled loot table, and the
-    // utility AI's Velocity-ownership arbitration.
-    test_diffusion_all();
     test_loottable_all();
     test_utilai_all();
     test_budgets_all();

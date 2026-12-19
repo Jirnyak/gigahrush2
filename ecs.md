@@ -79,7 +79,7 @@ entity; `camera` reads the view off it; `controller` and `physics` move it.
      `mob_attack_step` → `projectile_step` → `charge_step`. Every geometry
      writer (carve, door, medium, brush, judges — not only charges) pays its
      debt through the one door `geometry_changed`: `patch_emitter_field` first,
-     then mirror/medium wake/diffusion/re-bake → `anchor_validate_step` →
+     then mirror/medium wake/re-bake → `anchor_validate_step` →
      `rigid_wake_dirty_cells` → `antourage_carve_step`
      ([src/game/geom_writer.h](src/game/geom_writer.h))
   5. Economy/deaths/macrosim: `encumbrance_step` → `needs_step` →

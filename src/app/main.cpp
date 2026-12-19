@@ -163,7 +163,6 @@
 #include "render/screenshot.h"
 #include "sim/camera.h"
 #include "sim/controller.h"
-#include "sim/diffusion.h"
 #include "sim/physics.h"
 #include "sim/presence.h"
 #include "sim/rigid.h"
@@ -199,7 +198,6 @@ using giga::app::kProfBigDebt;
 using giga::app::kProfBigJudge;
 using giga::app::kProfCombat;
 using giga::app::kProfController;
-using giga::app::kProfDiffusion;
 using giga::app::kProfDoors;
 using giga::app::kProfGuide;
 using giga::app::kProfImpact;
@@ -644,7 +642,6 @@ int main(int argc, char** argv) {
     Entity deedBody = entt::null;
     game::AiConfig& aiCfg = core.floor.aiCfg;
     game::AiMemory& aiMem = core.floor.aiMem;
-    DiffusionDriver& diffusionDriver = core.floor.diffusion;
     game::AiTick& aiTick = core.floor.tally.ai;
     game::PlaceTick& placeTick = core.floor.tally.place;
     game::ServeTick& serveTick = core.floor.tally.serve;
@@ -711,7 +708,6 @@ int main(int argc, char** argv) {
         .itemInstances = g_itemInstances,
         .desires = g_desires,
         .aiMem = aiMem,
-        .diffusionDriver = diffusionDriver,
         .runState = runState,
         .ledger = ledger,
         .floorIo = floorIo,
@@ -1156,7 +1152,6 @@ int main(int argc, char** argv) {
                 core, who, layer, cells, seed, t != nullptr ? &ms : nullptr);
             if (t != nullptr) {
                 t->lightMatMs += ms.light;
-                t->diffMs += ms.diffusion;
                 t->patchMs += ms.rebake;
                 t->anchorMs += ms.anchors;
             }
@@ -1444,10 +1439,6 @@ int main(int argc, char** argv) {
                 }
                 // Embodied crowd (#12): needs decay, then the utility brain
 
-                const auto profDiffT0 = prof_now();
-                game::core_tick_rows(core, game::FloorStep::Panic,
-                                     game::FloorStep::Diffusion);
-                prof_add(kProfDiffusion, profDiffT0);
                 const auto profPerceiveT0 = prof_now();
                 game::core_tick_rows(core, game::FloorStep::Perceive,
                                      game::FloorStep::Perceive);
@@ -1892,13 +1883,12 @@ int main(int argc, char** argv) {
                         g_carveT.carved = true;
                         g_carveT.cells += ct.cells;
                         g_carveT.lightMatMs += ct.debt.light;
-                        g_carveT.diffMs += ct.debt.diffusion;
                         g_carveT.patchMs += ct.debt.rebake;
                         g_carveT.anchorMs += ct.debt.anchors;
                         pay_shell_debt(&g_carveT);
                         g_carveT.siteMs += ct.sphereMs + ct.debt.light +
-                                           ct.debt.diffusion + ct.debt.rebake +
-                                           ct.debt.anchors + carve_ms_since(ctShow);
+                                           ct.debt.rebake + ct.debt.anchors +
+                                           carve_ms_since(ctShow);
                     }
                 }
                 if ((simTick % 50u) == 0u && !dripEmitters.empty() &&

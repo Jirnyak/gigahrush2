@@ -39,7 +39,6 @@
 #include "game/trigger.h"
 #include "game/wander.h"
 #include "game/world_passport.h"
-#include "sim/diffusion.h"
 #include "world/destruct.h"
 #include "world/level_stack.h"
 
@@ -165,7 +164,6 @@ struct ActiveFloor {
     NetworkTopology network;
     AiConfig aiCfg;
     AiMemory aiMem;
-    DiffusionDriver diffusion;
     FloorLights lights;
 
     int number = 0;
@@ -243,8 +241,6 @@ enum class FloorStep : std::uint8_t {
     BigJudge,
     BigJudgeDebt,
     NetworkLeak,
-    Panic,
-    Diffusion,
     Perceive,
     Ai,
     AiEquip,

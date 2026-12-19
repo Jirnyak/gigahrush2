@@ -62,8 +62,6 @@ the split is deliberate:
   on the GPU in `GpuMediumPass` (`shaders/medium_sim.comp`) over `VoxelMirror`'s
   `pagePool`, updating CPU `"sub_material"` and macro aggregates `"medium_level"`
   / `"medium_mobile"` via a fenced two-way readback seam ([fluid.md](fluid.md)).
-  CPU `"danger"` scent diffusion runs on a 5 Hz coarse cadence with a quiet-floor
-  gate and zero-group skip ([diffusion.md](diffusion.md)).
 
 **Everything is cells.** Fluids, gases, heat, destructibility — all of it is the
 same dense macro grid ([voxels.md](voxels.md)) advanced by GPU stencils, not

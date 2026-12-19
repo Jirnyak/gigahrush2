@@ -23,7 +23,6 @@
 struct SDL_Window;
 
 namespace giga {
-struct DiffusionDriver;
 class InputState;
 struct IntroFx;
 namespace game {
@@ -118,7 +117,6 @@ struct SaveBridgeCtx {
     game::ItemInstances& itemInstances;
     game::Desires& desires;
     game::AiMemory& aiMem;
-    DiffusionDriver& diffusionDriver;
     game::SaveState& runState;
     game::RunLedger& ledger;
 

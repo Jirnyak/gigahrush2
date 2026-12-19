@@ -27,7 +27,7 @@ enum class SpeechSituation : std::uint8_t {
     Sleep,       // sleep reserve low / IntentSleep
     Relief,      // pee/poo pressure high / IntentToilet
     Wounded,     // hp below kSpeechWoundedHpFrac / IntentHeal
-    Fear,        // IntentFlee / IntentSafety — running from the danger field
+    Fear,
     Combat,      // IntentCombat / IntentFactionAssault
     Hide,
     Fog,

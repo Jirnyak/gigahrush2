@@ -214,15 +214,6 @@ void step_network_leak(Core& c) {
         (void)network_leak_step(*nf, world_of(c), c.floor.excretedCells);
 }
 
-void step_panic(Core& c) {
-    ai_panic_publish_step(c.floor.reg, c.tower.pool, c.floor.diffusion, world_of(c),
-                          c.floor.layer, kSimDt);
-}
-
-void step_diffusion(Core& c) {
-    diffusion_tick(c.floor.diffusion, world_of(c), c.floor.layer, tick_of(c));
-}
-
 void step_perceive(Core& c) {
     World& w = world_of(c);
     FloorTally& t = c.floor.tally;
@@ -239,7 +230,7 @@ void step_perceive(Core& c) {
 void step_ai(Core& c) {
     World& w = world_of(c);
     c.floor.tally.ai = ai_step(
-        c.floor.reg, c.tower.pool, w.fields().find<float>("danger"), w.grid(),
+        c.floor.reg, c.tower.pool, w.grid(),
         c.floor.layer, seconds_of(c), kSimDt, c.floor.aiCfg, &c.floor.aiMem, nullptr,
         &w, &c.floor.bus, tick_of(c), &c.floor.nav.zones());
 }
@@ -589,8 +580,6 @@ constexpr FloorStepRow kFloorSteps[] = {
     {FloorStep::BigJudge, "big_judge", step_big_judge},
     {FloorStep::BigJudgeDebt, "big_judge_debt", step_big_judge_debt},
     {FloorStep::NetworkLeak, "network_leak", step_network_leak},
-    {FloorStep::Panic, "panic", step_panic},
-    {FloorStep::Diffusion, "diffusion", step_diffusion},
     {FloorStep::Perceive, "perceive", step_perceive},
     {FloorStep::Ai, "ai", step_ai},
     {FloorStep::AiEquip, "ai_equip", step_ai_equip},
@@ -664,15 +653,6 @@ std::uint32_t core_geometry_changed(Core& c, GeomWriter who, LayerId layer,
                               kLightVisCellSlots, f.lights.tableGen);
     }
     lap(&GeomDebtMs::light);
-    if ((debt & kDebtDiffusion) != 0 && f.diffusion.layer == layer) {
-        for (const std::uint32_t idx : cells) {
-            const int x = static_cast<int>(idx % kMacroDim);
-            const int y = static_cast<int>((idx / kMacroDim) % kMacroDim);
-            const int z = static_cast<int>(idx / (kMacroDim * kMacroDim));
-            diffusion_mark_cell(w.grid(), f.diffusion.scratch, x, y, z);
-        }
-    }
-    lap(&GeomDebtMs::diffusion);
     if ((debt & kDebtRebake) != 0)
         f.nav.patch_carved_cells(w.grid(), cells.data(), cells.size(), tick);
     lap(&GeomDebtMs::rebake);

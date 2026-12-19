@@ -29,7 +29,6 @@ struct CarveTiming {
     float sphereMs = 0.0f;
     float lightMatMs = 0.0f;
     float mirrorMarkMs = 0.0f;
-    float diffMs = 0.0f;
     float patchMs = 0.0f;
     float partMs = 0.0f;
     float anchorMs = 0.0f;
@@ -47,7 +46,6 @@ struct RegrowAtom {
 enum ProfSlot : std::uint32_t {
     kProfTick,
     kProfNoise,
-    kProfDiffusion,
     kProfAi,
     kProfController,
     kProfPatrol,
@@ -78,7 +76,7 @@ struct ProfRow {
 
 inline constexpr ProfRow kProfRows[] = {
     {kProfTick, "tick"},           {kProfNoise, "noise"},
-    {kProfDiffusion, "diffusion"}, {kProfAi, "ai"},
+    {kProfAi, "ai"},
     {kProfController, "controller"},
     {kProfPatrol, "patrol"},       {kProfServe, "serve"},
     {kProfPlace, "place"},
