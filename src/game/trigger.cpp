@@ -223,12 +223,6 @@ void TriggerSystem::extend_schedule(std::uint32_t floorSeed, std::uint64_t simTi
     }
 }
 
-bool TriggerSystem::fired(std::uint32_t rowId) const {
-    for (std::size_t i = 0; i < journalCount_; ++i)
-        if (journal_[i].rowId == rowId) return true;
-    return false;
-}
-
 void TriggerSystem::mark_fired(std::uint32_t rowId, std::uint64_t tick) {
     for (std::size_t i = 0; i < journalCount_; ++i) {
         if (journal_[i].rowId == rowId) {

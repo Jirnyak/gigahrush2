@@ -221,7 +221,6 @@ using giga::app::soak_log;
 
 static giga::app::AppProfState g_prof;
 static CarveTiming& g_carveT = g_prof.carveT;
-static game::GeomWriteStats& g_geomStats = g_prof.geomStats;
 static game::MaskChurn& g_maskChurn = g_prof.maskChurn;
 static int& g_maskChurnFloor = g_prof.maskChurnFloor;
 static game::DeathCauses& g_deathCauses = g_prof.deathCauses;
@@ -247,18 +246,6 @@ inline void regrow_check(World& w, gpu::VoxelMirror& mirror, const char* where,
                          std::uint64_t tick) {
     giga::app::regrow_check(g_prof.regrowRing, g_prof.regrowVerifies, w, mirror,
                             where, tick);
-}
-
-static void mark_diffusion_dirty(DiffusionDriver& driver, const MacroGrid& grid,
-                                 LayerId layer,
-                                 const std::vector<std::uint32_t>& dirtyCells) {
-    if (driver.layer != layer) return;
-    for (std::uint32_t idx : dirtyCells) {
-        const int x = static_cast<int>(idx % kMacroDim);
-        const int y = static_cast<int>((idx / kMacroDim) % kMacroDim);
-        const int z = static_cast<int>(idx / (kMacroDim * kMacroDim));
-        diffusion_mark_cell(grid, driver.scratch, x, y, z);
-    }
 }
 
 using giga::app::spec_for_floor;
@@ -557,6 +544,7 @@ int main(int argc, char** argv) {
     game::ItemInstances& g_itemInstances = core.tower.itemInstances;
     game::Desires& g_desires = core.tower.desires;
     std::vector<game::DetachedPiece>& antourageFalling = core.floor.antourageFalling;
+    core.floor.geomEcho = true;
     game::LampTable& g_lampTable = core.floor.lights.table;
     giga::app::LightBridgeState g_lightBridge{core.floor.lights};
     nav.set_light_cache(
@@ -1153,74 +1141,46 @@ int main(int argc, char** argv) {
         project_god_onto_body(); // Б4: тело могло смениться с прошлого кадра
         bool propPassNeedsRebuild = false;
 
+        const auto pay_shell_debt = [&](CarveTiming* t = nullptr) {
+            game::ActiveFloor& f = core.floor;
+            for (const game::GeomEcho& e : f.geomEchoes) {
+                const std::uint32_t* cells = f.geomEchoCells.data() + e.first;
+                if (!e.live) continue;
+                World& w = stack.layer(e.layer);
+                const std::uint16_t debt = game::geom_debt(e.who);
+                auto ct0 = std::chrono::steady_clock::now();
+                if (game::kMatMobileEmitterAny && game::geom_writes_matter(e.who))
+                    game::patch_mobile_emitter_field(
+                        w, g_lightBridge.mobileEmitterField, cells, e.count);
+                if (t != nullptr) t->lightMatMs += carve_ms_since(ct0);
+                ct0 = std::chrono::steady_clock::now();
+                if ((debt & game::kDebtMirror) != 0)
+                    voxelMirror.mark_dirty(cells, e.count);
+                if (t != nullptr) t->mirrorMarkMs += carve_ms_since(ct0);
+                if ((debt & game::kDebtMedium) != 0 && mediumPass.ready())
+                    mediumPass.wake_cells(cells, e.count, w, voxelMirror);
+            }
+            f.geomEchoes.clear();
+            f.geomEchoCells.clear();
+            if (f.anchorsLost != 0) {
+                f.anchorsLost = 0;
+                propPassNeedsRebuild = true;
+            }
+        };
         const auto geometry_changed =
             [&](game::GeomWriter who, LayerId layer,
                 const std::vector<std::uint32_t>& cells, std::uint32_t seed,
                 CarveTiming* t = nullptr) -> std::uint32_t {
-            const std::size_t wi = static_cast<std::size_t>(who);
-            ++g_geomStats.calls[wi];
-            g_geomStats.cells[wi] += cells.size();
-            if (cells.empty() || layer == kInvalidLayer) return 0;
-            const bool live = layer == activeLayer;
-            if (!live) ++g_geomStats.foreign[wi];
-            const std::uint16_t debt = game::geom_debt(who);
-            World& w = stack.layer(layer);
-            std::uint32_t woken = 0;
-            auto ct0 = std::chrono::steady_clock::now();
-            const auto lap = [&](float CarveTiming::*slot) {
-                if (t != nullptr) t->*slot += carve_ms_since(ct0);
-                ct0 = std::chrono::steady_clock::now();
-            };
-            // Поле излучателей помнит, что светило до, — сравнение честное и
-            // субвоксельное; таблица ламп перестраивается только если задето.
-            if (live && (debt & game::kDebtEmitters) != 0 &&
-                game::patch_emitter_field(w, core.floor.lights.emitterField,
-                                          cells.data(), cells.size())) {
-                game::FloorLights& fl = core.floor.lights;
-                fl.baked = game::bake_material_lights(w, fl.emitterField,
-                                                      fl.emitterClusters);
-                game::lamp_table_rebuild(fl, reg, layer, false,
-                                         nav.light_table_baked_tag(),
-                                         nav.network(), simTick);
-                nav.set_light_table(fl.table.lamps.data(), fl.table.lamps.size(),
-                                    gpu::kGridCellSlots, fl.tableGen);
+            game::GeomDebtMs ms{};
+            const std::uint32_t woken = game::core_geometry_changed(
+                core, who, layer, cells, seed, t != nullptr ? &ms : nullptr);
+            if (t != nullptr) {
+                t->lightMatMs += ms.light;
+                t->diffMs += ms.diffusion;
+                t->patchMs += ms.rebake;
+                t->anchorMs += ms.anchors;
             }
-            if (live && game::kMatMobileEmitterAny &&
-                game::geom_writes_matter(who)) {
-                game::patch_mobile_emitter_field(
-                    w, g_lightBridge.mobileEmitterField, cells.data(),
-                    cells.size());
-            }
-            lap(&CarveTiming::lightMatMs);
-            // Зеркало платит только названные клетки.
-            if (live && (debt & game::kDebtMirror) != 0)
-                voxelMirror.mark_dirty(cells.data(), cells.size());
-            lap(&CarveTiming::mirrorMarkMs);
-            if (live && (debt & game::kDebtMedium) != 0 && mediumPass.ready())
-                mediumPass.wake_cells(cells.data(), cells.size(), w,
-                                      voxelMirror);
-            ct0 = std::chrono::steady_clock::now();  // будильник в разбивку не входит
-            if ((debt & game::kDebtDiffusion) != 0)
-                mark_diffusion_dirty(diffusionDriver, w.grid(), layer, cells);
-            lap(&CarveTiming::diffMs);
-            // Сток допекания: O(1) на клетку патч клиренса, долг света и
-            // поколение мира — всё внутри, снаружи поднимать нечего.
-            if ((debt & game::kDebtRebake) != 0)
-                nav.patch_carved_cells(w.grid(), cells.data(), cells.size(),
-                                       simTick);
-            lap(&CarveTiming::patchMs);
-            if (live && (debt & game::kDebtAnchors) != 0 &&
-                game::anchor_validate_step(
-                    reg, w, layer, bus, cells, &particleBursts, seed,
-                    &excretedCells, streamer.antourage_at_layer(registry, layer),
-                    &antourageFalling) > 0)
-                propPassNeedsRebuild = true;
-            // Спящие тела над ушедшей опорой просыпаются: труп на плите
-            // падает вместе с ней, а не висит до первого толчка.
-            if (live && (debt & game::kDebtBodies) != 0)
-                woken = rigid_wake_dirty_cells(reg, layer, cells.data(),
-                                               cells.size());
-            lap(&CarveTiming::anchorMs);
+            pay_shell_debt(t);
             return woken;
         };
 
@@ -1542,16 +1502,13 @@ int main(int argc, char** argv) {
                                      game::FloorStep::EquipForget);
                 {
                     const auto profBigT0 = prof_now();
-                    static std::vector<std::uint32_t> bigDirty;
-                    bigDirty.clear();
-                    big_judge_step(stack.layer(activeLayer), bigDirty);
+                    game::core_tick_rows(core, game::FloorStep::BigJudge,
+                                         game::FloorStep::BigJudge);
                     prof_add(kProfBigJudge, profBigT0);
-                    // Отсюда и ниже — ДОЛГ ПИСАТЕЛЯ, своя строка профиля.
                     const auto profBigDebtT0 = prof_now();
-                    if (!bigDirty.empty()) {
-                        geometry_changed(game::GeomWriter::JudgeBig,
-                                         activeLayer, bigDirty, 0x5EEDBEEFu);
-                    }
+                    game::core_tick_rows(core, game::FloorStep::BigJudgeDebt,
+                                         game::FloorStep::BigJudgeDebt);
+                    pay_shell_debt();
                     prof_add(kProfBigDebt, profBigDebtT0);
                 }
                 game::core_tick_rows(core, game::FloorStep::NetworkLeak,
@@ -1929,13 +1886,10 @@ int main(int argc, char** argv) {
                 }
 
                 const auto profPhysT0 = prof_now();
-                static std::vector<std::uint32_t> pinCells;
-                pinCells.clear();
-                const game::PinTally pins =
-                    game::prop_pins_sync(reg, stack, activeLayer, &pinCells);
-                if (!pinCells.empty())
-                    (void)geometry_changed(game::GeomWriter::Pin, activeLayer, pinCells,
-                                           0x9123A000u);
+                game::core_tick_rows(core, game::FloorStep::PropPins,
+                                     game::FloorStep::PropPins);
+                pay_shell_debt();
+                const game::PinTally& pins = core.floor.tally.pins;
                 if (pins.added != 0 || pins.removed != 0)
                     std::fprintf(stderr,
                                  "[твердь] t=%llu пропы на якоре: +%u −%u, "
@@ -2677,6 +2631,7 @@ int main(int argc, char** argv) {
 
     giga::app::shot_verify_on_exit(shotState, shotPath, shotFrames, device,
                                    renderer, exitCode);
+    g_prof.geomStats = core.floor.geomStats;
     giga::app::telemetry_report_geom_exit(g_prof);
     mask_churn_report(g_maskChurnFloor);
     gpu::write_device_report(device, "на выходе");

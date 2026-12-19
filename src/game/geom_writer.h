@@ -86,6 +86,13 @@ constexpr bool geom_writes_matter(GeomWriter who) {
     return kGeomWriterRows[static_cast<std::size_t>(who)].matter;
 }
 
+struct GeomDebtMs {
+    float light = 0.0f;
+    float diffusion = 0.0f;
+    float rebake = 0.0f;
+    float anchors = 0.0f;
+};
+
 struct GeomWriteStats {
     std::uint64_t calls[kGeomWriterCount] = {};
     std::uint64_t cells[kGeomWriterCount] = {};

@@ -42,6 +42,8 @@ static_assert(gpu::kGridCellMeters == game::kLightVisCellM,
               "клетка светосетки: рендер и бейк разошлись");
 static_assert(game::kNoLightSlot == gpu::kNoLightSlot,
               "сентинель «нет слота» обязан быть одним значением");
+static_assert(gpu::kGridCellSlots == game::kLightVisCellSlots,
+              "ёмкость клетки светосетки: рендер и бейк разошлись");
 
 } // namespace
 

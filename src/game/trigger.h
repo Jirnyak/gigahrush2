@@ -89,7 +89,11 @@ public:
     }
     std::size_t journal_size() const { return journalCount_; }
 
-    bool fired(std::uint32_t rowId) const;
+    bool fired(std::uint32_t rowId) const {
+        for (std::size_t i = 0; i < journalCount_; ++i)
+            if (journal_[i].rowId == rowId) return true;
+        return false;
+    }
     void mark_fired(std::uint32_t rowId, std::uint64_t tick);
 
 private:

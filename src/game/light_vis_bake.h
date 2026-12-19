@@ -17,6 +17,8 @@ inline constexpr int kLightVisDim = kMacroDim / 2; // 64
 inline constexpr std::size_t kLightVisCells =
     static_cast<std::size_t>(kLightVisDim) * kLightVisDim * kLightVisDim;
 inline constexpr float kLightVisCellM = kCellSize * 2.0f; // 4 м
+// 256 Б клетки светосетки / 4 Б на слот − 1 слот счёта = 63; рендер сверяет своим static_assert
+inline constexpr std::uint32_t kLightVisCellSlots = 63u;
 
 inline std::size_t light_vis_index(int x, int y, int z) {
     x &= (kLightVisDim - 1);

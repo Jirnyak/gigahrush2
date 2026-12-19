@@ -1069,72 +1069,82 @@ endforeach()
 
 # ---- Rule: ДОЛГ ПИСАТЕЛЯ ГЕОМЕТРИИ ПЛАТИТСЯ В ОДНОМ МЕСТЕ (CANON S20.4) ------
 # Всякая запись в мир — карв, дверь, автомат среды, кисть, оба суда, грязь —
-# платит долг перед производными мира ОДНОЙ дверью: `geometry_changed` в
-# `src/app/main.cpp`, а что именно она должна, выводится из трёх фактов строки
-# писателя ([game/geom_writer.h]).
+# платит долг перед производными мира ОДНОЙ дверью ядра: `core_geometry_changed`
+# в `src/game/core.cpp`; что именно она должна, выводится из трёх фактов строки
+# писателя ([game/geom_writer.h]). Ядро платит своё — свет, диффузию,
+# перепечку, опоры, тела; оболочка по эху той же двери платит только за
+# видеокарту: зеркало вокселей и будильник автомата.
 #
-# До 2026-11-12 хвостов писателя было СЕМЬ, каждый перечислял долг руками, и
-# перечни разъехались: поколение мира, будящее фоновое допекание, поднимали
-# двое из семи (свет не узнавал о двери до ближайшего взрыва); дверь не чинила
-# поле излучателей; кисть не будила тела; автомат не сообщал диффузии о
-# завале. Комментарий дренажа двери сам записал класс дефекта: диффузия была
-# «единственным слоем, пропущенным в этом перечне».
-#
-# Исполнитель живёт в приложении и headless не собирается, поэтому его сторожит
-# ТЕКСТ: вызов каждого слагаемого долга обязан встречаться во всех файлах
-# `src/app` вместе ровно столько раз, сколько записано ниже (оболочка распилена
-# на app_*.cpp — счёт по одному main.cpp не видел бы хвост в соседнем файле).
-# Правило двустороннее:
-#   * вызовов БОЛЬШЕ — появился второй хвост, и перечни снова разъедутся;
-#   * вызовов МЕНЬШЕ — дверь перестала платить слагаемое.
-# Два счёта не равны единице, и оба названы: `mark_diffusion_dirty(` — это
-# определение функции плюс вызов; `mediumPass.wake_cells(` — дверь плюс
-# будильник входа на этаж (он будит ВСЕ клетки со средой при смене слоя и
-# писателем геометрии не является).
+# Сторожит ТЕКСТ, и правило двустороннее:
+#   * слагаемое ядра встречается в `src/game/core.cpp` ровно раз: больше —
+#     второй хвост, меньше — дверь перестала его платить;
+#   * в файлах `src/app` слагаемых ядра нет вовсе: оболочка закон мира не платит;
+#   * слагаемые оболочки стоят в `src/app` ровно столько раз, сколько названо:
+#     `mediumPass.wake_cells(` — дважды: эхо двери плюс будильник входа на этаж
+#     (он будит ВСЕ клетки со средой при смене слоя и писателем не является).
 #
 # Счёт идёт БАЙТАМИ по `file(READ)` (разность длин текста до и после вырезания
 # иголки): `file(STRINGS)` рвёт UTF-8, а REGEX MATCHALL рассыпается на `;`.
 # Комментарий с иголкой внутри тоже считается — это сознательно: упомянуть
 # вызов со скобкой в комментарии значит оставить заготовку второго хвоста.
-set(_giga_app_main "${GIGA_ROOT}/src/app/main.cpp")
-if(NOT EXISTS "${_giga_app_main}")
+set(_giga_core_sink "${GIGA_ROOT}/src/game/core.cpp")
+if(NOT EXISTS "${_giga_core_sink}")
     list(APPEND GIGA_FAILURES
-        "src/app/main.cpp:1: файла приложения нет на месте — правило единой двери писателя геометрии ослепло. Либо файл переехал и правило устарело, либо дверь снесена: решает человек, молчать нельзя.")
+        "src/game/core.cpp:1: файла двери писателя геометрии нет на месте — правило единой двери ослепло. Либо файл переехал и правило устарело, либо дверь снесена: решает человек, молчать нельзя.")
 else()
-    file(READ "${_giga_app_main}" _giga_main_text)
+    file(READ "${_giga_core_sink}" _giga_sink_text)
     file(GLOB _giga_app_files "${GIGA_ROOT}/src/app/*.cpp" "${GIGA_ROOT}/src/app/*.h")
+    list(LENGTH _giga_app_files _giga_app_count)
+    if(_giga_app_count LESS 20)
+        list(APPEND GIGA_FAILURES
+            "src/app: файлов оболочки найдено ${_giga_app_count} — обход правила долга писателя геометрии ослеп.")
+    endif()
     set(_giga_app_text "")
     foreach(_giga_app_f IN LISTS _giga_app_files)
         file(READ "${_giga_app_f}" _giga_app_t)
         string(APPEND _giga_app_text "${_giga_app_t}")
     endforeach()
-    string(LENGTH "${_giga_app_text}" _giga_main_len)
+    # иголка | где искать | сколько раз
     set(_giga_debt_calls
-        "nav.patch_carved_cells(|1"
-        "rigid_wake_dirty_cells(|1"
-        "game::anchor_validate_step(|1"
-        "game::patch_emitter_field(|1"
-        "voxelMirror.mark_dirty(|1"
-        "mark_diffusion_dirty(|2"
-        "mediumPass.wake_cells(|2")
+        "patch_carved_cells(|core|1"
+        "rigid_wake_dirty_cells(|core|1"
+        "anchor_validate_step(|core|1"
+        "patch_emitter_field(|core|1"
+        "diffusion_mark_cell(|core|1"
+        "patch_carved_cells(|app|0"
+        "rigid_wake_dirty_cells(|app|0"
+        "anchor_validate_step(|app|0"
+        "patch_emitter_field(|app|0"
+        "diffusion_mark_cell(|app|0"
+        "voxelMirror.mark_dirty(|app|1"
+        "mediumPass.wake_cells(|app|2")
     foreach(_giga_pair IN LISTS _giga_debt_calls)
         string(REPLACE "|" ";" _giga_pair_list "${_giga_pair}")
         list(GET _giga_pair_list 0 _giga_needle)
-        list(GET _giga_pair_list 1 _giga_want)
-        string(REPLACE "${_giga_needle}" "" _giga_main_cut "${_giga_app_text}")
-        string(LENGTH "${_giga_main_cut}" _giga_cut_len)
+        list(GET _giga_pair_list 1 _giga_where)
+        list(GET _giga_pair_list 2 _giga_want)
+        if(_giga_where STREQUAL "core")
+            set(_giga_hay "${_giga_sink_text}")
+            set(_giga_hay_name "src/game/core.cpp")
+        else()
+            set(_giga_hay "${_giga_app_text}")
+            set(_giga_hay_name "src/app")
+        endif()
+        string(LENGTH "${_giga_hay}" _giga_hay_len)
+        string(REPLACE "${_giga_needle}" "" _giga_hay_cut "${_giga_hay}")
+        string(LENGTH "${_giga_hay_cut}" _giga_cut_len)
         string(LENGTH "${_giga_needle}" _giga_needle_len)
         math(EXPR _giga_have
-             "(${_giga_main_len} - ${_giga_cut_len}) / ${_giga_needle_len}")
+             "(${_giga_hay_len} - ${_giga_cut_len}) / ${_giga_needle_len}")
         if(NOT _giga_have EQUAL _giga_want)
             list(APPEND GIGA_FAILURES
-                "src/app: `${_giga_needle}` встречается ${_giga_have} раз(а) во всех файлах оболочки при законных ${_giga_want}. Долг писателя геометрии платится ОДНОЙ дверью `geometry_changed` (CANON S20.4, game/geom_writer.h): больше — появился второй хвост писателя, меньше — дверь перестала платить слагаемое.")
+                "${_giga_hay_name}: `${_giga_needle}` встречается ${_giga_have} раз(а) при законных ${_giga_want}. Долг писателя геометрии платится ОДНОЙ дверью `core_geometry_changed` (CANON S20.4, game/geom_writer.h): больше — появился второй хвост писателя, меньше — дверь перестала платить слагаемое; слагаемое ядра в оболочке — закон мира в оболочке.")
         endif()
     endforeach()
-    string(FIND "${_giga_main_text}" "const auto geometry_changed =" _giga_door_at)
+    string(FIND "${_giga_sink_text}" "std::uint32_t core_geometry_changed(" _giga_door_at)
     if(_giga_door_at LESS 0)
         list(APPEND GIGA_FAILURES
-            "src/app/main.cpp:1: двери `geometry_changed` нет — долг писателя геометрии некому платить (CANON S20.4).")
+            "src/game/core.cpp:1: двери `core_geometry_changed` нет — долг писателя геометрии некому платить (CANON S20.4).")
     endif()
 endif()
 
@@ -2154,7 +2164,7 @@ message("GIGA_TESTS files=${_gt_nf} ctest=${_gt_nn}")
 # Потолки доски ядра (tools/code_map.py --numbers): судит гейт ladder, рост стережёт core_lock.
 set(GIGA_BOARD_DOORS_CEILING 893)
 set(GIGA_BOARD_TEST_DOORS_CEILING 153)
-set(GIGA_BOARD_ORPHAN_DOORS_CEILING 40)
+set(GIGA_BOARD_ORPHAN_DOORS_CEILING 39)
 set(GIGA_BOARD_WRITERS_CEILING 198)
 set(GIGA_COMMENT_LINES_CEILING 2425)
 set(GIGA_COMMENT_TAILS_CEILING 2212)

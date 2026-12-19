@@ -173,7 +173,7 @@ void begin_floor_nav(const World& world, int floorNumber,
     frameMark.floorEntry = true;
     bake.set_light_table(lightBridge.lights.table.lamps.data(),
                          lightBridge.lights.table.lamps.size(),
-                         gpu::kGridCellSlots, lightBridge.lights.tableGen);
+                         game::kLightVisCellSlots, lightBridge.lights.tableGen);
     bake.start_fresh(
         world.grid(), kind, floorNumber, rooms, world.gravity().regime,
         lightAsync, doors,

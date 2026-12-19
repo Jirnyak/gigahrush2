@@ -1,5 +1,7 @@
 #include "game/core.h"
 
+#include <chrono>
+
 #include "core/calendar.h"
 #include "core/table_guard.h"
 #include "core/tick.h"
@@ -39,6 +41,17 @@ void step_sound_cue(Core& c) {
 }
 
 void step_equip_forget(Core& c) { equip_forget_step(c.floor.reg, c.tower.pool); }
+
+void step_big_judge(Core& c) {
+    c.floor.judgeDirty.clear();
+    big_judge_step(world_of(c), c.floor.judgeDirty);
+}
+
+void step_big_judge_debt(Core& c) {
+    if (!c.floor.judgeDirty.empty())
+        (void)core_geometry_changed(c, GeomWriter::JudgeBig, c.floor.layer,
+                                    c.floor.judgeDirty, 0x5EEDBEEFu);
+}
 
 void step_network_leak(Core& c) {
     if (NetworkField* nf = c.floor.nav.network_mut(); nf != nullptr)
@@ -146,6 +159,15 @@ void step_door_crowd(Core& c) {
     c.floor.tally.doorsOpened =
         door_crowd_step(world_of(c), c.floor.doors, c.floor.reg, c.floor.layer,
                         tick_of(c), c.floor.doorDirty, &c.floor.noise);
+}
+
+void step_prop_pins(Core& c) {
+    c.floor.pinCells.clear();
+    c.floor.tally.pins = prop_pins_sync(c.floor.reg, c.floor.stack, c.floor.layer,
+                                        &c.floor.pinCells);
+    if (!c.floor.pinCells.empty())
+        (void)core_geometry_changed(c, GeomWriter::Pin, c.floor.layer,
+                                    c.floor.pinCells, 0x9123A000u);
 }
 
 void step_physics(Core& c) {
@@ -267,6 +289,8 @@ constexpr FloorStepRow kFloorSteps[] = {
     {FloorStep::Noise, "noise", step_noise},
     {FloorStep::SoundCue, "sound_cue", step_sound_cue},
     {FloorStep::EquipForget, "equip_forget", step_equip_forget},
+    {FloorStep::BigJudge, "big_judge", step_big_judge},
+    {FloorStep::BigJudgeDebt, "big_judge_debt", step_big_judge_debt},
     {FloorStep::NetworkLeak, "network_leak", step_network_leak},
     {FloorStep::Panic, "panic", step_panic},
     {FloorStep::Diffusion, "diffusion", step_diffusion},
@@ -284,6 +308,7 @@ constexpr FloorStepRow kFloorSteps[] = {
     {FloorStep::Guide, "guide", step_guide},
     {FloorStep::Look, "look", step_look},
     {FloorStep::DoorCrowd, "door_crowd", step_door_crowd},
+    {FloorStep::PropPins, "prop_pins", step_prop_pins},
     {FloorStep::Physics, "physics", step_physics},
     {FloorStep::Gait, "gait", step_gait},
     {FloorStep::PoseDrive, "pose_drive", step_pose_drive},
@@ -306,7 +331,74 @@ constexpr FloorStepRow kFloorSteps[] = {
 };
 GIGA_TABLE_BY_ENUM(kFloorSteps, &FloorStepRow::step, FloorStep::Count);
 
+float ms_since(std::chrono::steady_clock::time_point t0) {
+    return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() -
+                                                    t0)
+        .count();
+}
+
 } // namespace
+
+std::uint32_t core_geometry_changed(Core& c, GeomWriter who, LayerId layer,
+                                    const std::vector<std::uint32_t>& cells,
+                                    std::uint32_t seed, GeomDebtMs* ms) {
+    ActiveFloor& f = c.floor;
+    const std::size_t wi = static_cast<std::size_t>(who);
+    ++f.geomStats.calls[wi];
+    f.geomStats.cells[wi] += cells.size();
+    if (cells.empty() || layer == kInvalidLayer) return 0;
+    const bool live = layer == f.layer;
+    if (!live) ++f.geomStats.foreign[wi];
+    const std::uint16_t debt = geom_debt(who);
+    World& w = f.stack.layer(layer);
+    const std::uint64_t tick = tick_of(c);
+    auto t0 = ms != nullptr ? std::chrono::steady_clock::now()
+                            : std::chrono::steady_clock::time_point{};
+    const auto lap = [&](float GeomDebtMs::*slot) {
+        if (ms == nullptr) return;
+        ms->*slot += ms_since(t0);
+        t0 = std::chrono::steady_clock::now();
+    };
+    if (live && (debt & kDebtEmitters) != 0 &&
+        patch_emitter_field(w, f.lights.emitterField, cells.data(), cells.size())) {
+        f.lights.baked =
+            bake_material_lights(w, f.lights.emitterField, f.lights.emitterClusters);
+        lamp_table_rebuild(f.lights, f.reg, layer, false,
+                           f.nav.light_table_baked_tag(), f.nav.network(), tick);
+        f.nav.set_light_table(f.lights.table.lamps.data(), f.lights.table.lamps.size(),
+                              kLightVisCellSlots, f.lights.tableGen);
+    }
+    lap(&GeomDebtMs::light);
+    if ((debt & kDebtDiffusion) != 0 && f.diffusion.layer == layer) {
+        for (const std::uint32_t idx : cells) {
+            const int x = static_cast<int>(idx % kMacroDim);
+            const int y = static_cast<int>((idx / kMacroDim) % kMacroDim);
+            const int z = static_cast<int>(idx / (kMacroDim * kMacroDim));
+            diffusion_mark_cell(w.grid(), f.diffusion.scratch, x, y, z);
+        }
+    }
+    lap(&GeomDebtMs::diffusion);
+    if ((debt & kDebtRebake) != 0)
+        f.nav.patch_carved_cells(w.grid(), cells.data(), cells.size(), tick);
+    lap(&GeomDebtMs::rebake);
+    std::uint32_t woken = 0;
+    if (live && (debt & kDebtAnchors) != 0 &&
+        anchor_validate_step(f.reg, w, layer, f.bus, cells, &f.particleBursts, seed,
+                             &f.excretedCells,
+                             c.streamer.antourage_at_layer(c.tower.registry, layer),
+                             &f.antourageFalling) > 0)
+        ++f.anchorsLost;
+    if (live && (debt & kDebtBodies) != 0)
+        woken = rigid_wake_dirty_cells(f.reg, layer, cells.data(), cells.size());
+    lap(&GeomDebtMs::anchors);
+    if (f.geomEcho) {
+        f.geomEchoes.push_back(GeomEcho{
+            who, live, layer, static_cast<std::uint32_t>(f.geomEchoCells.size()),
+            static_cast<std::uint32_t>(cells.size())});
+        f.geomEchoCells.insert(f.geomEchoCells.end(), cells.begin(), cells.end());
+    }
+    return woken;
+}
 
 void core_tick_rows(Core& core, FloorStep first, FloorStep last) {
     for (std::size_t i = static_cast<std::size_t>(first);

@@ -17,6 +17,7 @@
 #include "game/fast_travel.h"
 #include "game/floor_registry.h"
 #include "game/floor_stream.h"
+#include "game/geom_writer.h"
 #include "game/guide_step.h"
 #include "game/item_instance.h"
 #include "game/look_step.h"
@@ -29,6 +30,7 @@
 #include "game/perceive.h"
 #include "game/place.h"
 #include "game/prop_light.h"
+#include "game/prop_system.h"
 #include "game/rebake.h"
 #include "game/room.h"
 #include "game/samosbor.h"
@@ -80,6 +82,7 @@ struct FloorTally {
     BoiTally boi{};
     PlaceWindow hod{};
     SwingLog swings{};
+    PinTally pins{};
     std::uint32_t doorsOpened = 0;
     std::uint32_t physicsBad = 0;
     std::uint32_t handDrops = 0;
@@ -90,6 +93,14 @@ struct FloorTally {
     std::uint32_t samosborCycles = 0;
     std::int16_t samosborDamage = 0;
     int needsHpLost = 0;
+};
+
+struct GeomEcho {
+    GeomWriter who = GeomWriter::Count;
+    bool live = false;
+    LayerId layer = kInvalidLayer;
+    std::uint32_t first = 0;
+    std::uint32_t count = 0;
 };
 
 struct ActiveFloor {
@@ -123,6 +134,15 @@ struct ActiveFloor {
     ParticleBurstQueue particleBursts;
     CarveScratch carveScratch;
     CarveResult carveResult;
+    std::vector<std::uint32_t> judgeDirty;
+    std::vector<std::uint32_t> pinCells;
+
+    // слушатель — оболочка: зеркало вокселей и будильник автомата; без неё эхо не копится
+    bool geomEcho = false;
+    std::vector<GeomEcho> geomEchoes;
+    std::vector<std::uint32_t> geomEchoCells;
+    std::uint32_t anchorsLost = 0;
+    GeomWriteStats geomStats{};
 
     FloorTally tally{};
 
@@ -146,6 +166,8 @@ enum class FloorStep : std::uint8_t {
     Noise,
     SoundCue,
     EquipForget,
+    BigJudge,
+    BigJudgeDebt,
     NetworkLeak,
     Panic,
     Diffusion,
@@ -163,6 +185,7 @@ enum class FloorStep : std::uint8_t {
     Guide,
     Look,
     DoorCrowd,
+    PropPins,
     Physics,
     Gait,
     PoseDrive,
@@ -186,5 +209,9 @@ enum class FloorStep : std::uint8_t {
 };
 
 void core_tick_rows(Core& core, FloorStep first, FloorStep last);
+
+std::uint32_t core_geometry_changed(Core& core, GeomWriter who, LayerId layer,
+                                    const std::vector<std::uint32_t>& cells,
+                                    std::uint32_t seed, GeomDebtMs* ms = nullptr);
 
 } // namespace giga::game
