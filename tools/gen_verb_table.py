@@ -43,10 +43,10 @@ EXPECTED_COLS = ["id", "name", "patience_e3", "need", "demand_weight_e3",
                  "target", "steer", "base_w_e3", "urgent_w_e3",
                  "threat_w_e3", "mem_ttl_s", "speech_group"]
 
-# Род цели глагола (план §1: none|zone|interact|npc|cell).
-TARGETS = ["none", "zone", "interact", "npc", "cell"]
+# Род цели глагола.
+TARGETS = ["none", "npc", "cell"]
 # Класс исполнения — как тело ведёт себя, исполняя глагол.
-STEERS = ["none", "to_zone", "to_interact", "to_npc", "away", "pursue", "hold"]
+STEERS = ["none", "to_zone", "away", "pursue"]
 # Группа для speech_situation (план §1).
 SPEECH_GROUPS = ["none", "fear", "care", "work", "alarm", "smalltalk"]
 

@@ -26,8 +26,6 @@ using VerbId = std::uint8_t;
 // намерение = строка verbs.csv + что ищет).
 enum class VerbTarget : std::uint8_t {
     None,
-    Zone,
-    Interact,
     Npc,
     Cell,
 };
@@ -37,11 +35,8 @@ enum class VerbTarget : std::uint8_t {
 enum class VerbSteer : std::uint8_t {
     None,
     ToZone,
-    ToInteract,
-    ToNpc,
     Away,
     Pursue,
-    Hold,
 };
 
 // Группа речи для speech_situation (план §1; none = речевой ситуации нет).
