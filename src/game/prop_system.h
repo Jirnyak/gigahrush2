@@ -13,7 +13,6 @@
 #include "world/surface.h"
 #include "world/world.h"
 #include "world/level_stack.h"
-#include "world/gravity.h"
 #include "world/los.h"
 
 
@@ -49,7 +48,6 @@ struct PropMesh {
     std::uint8_t flags     = 0;
 };
 
-struct FloorRooms;
 struct AntourageBake;
 struct DetachedPiece;
 
@@ -78,62 +76,8 @@ void prop_detach(Registry& reg, Entity prop, EventBus& bus,
 
 std::uint32_t clear_layer_props(Registry& reg, LayerId layer);
 
-struct StandSpot {
-    std::int16_t cx = 0, cy = 0, cz = 0; // клетка ПОЛА, НЕврапнутая
-    std::uint8_t floorFace = 0;          // её грань «вверх» (вещь — над ней)
-    std::uint8_t backFace = 0;           // грань стены за спиной вещи
-};
-
-inline constexpr int kMaxStandSpots = 8;
-
-// Места отбираются минимумом хеша, а не обходом: иначе мебель вставала бы в младший угол комнаты
-int room_stand_spots(const World& world, const FloorRooms& rooms,
-                     std::uint16_t id, std::uint32_t salt, StandSpot* out,
-                     int max);
-
 bool interact_fits_room(InteractId id,
                         std::span<const std::int16_t, kVerbCount> declared);
-
-struct SeedFace {
-    int axis = 2;
-    int sign = -1;
-};
-
-// Что объявленные фреймы РАЗРЕШАЮТ сеялкам этого слоя. Один осевой режим даёт
-// по одной грани «пол»/«потолок» и две касательные оси; Zero — шесть и три.
-struct SeedFaces {
-    SeedFace down[kMaxGravityFrames]; // «пол» — грань ПРОТИВ направления «вверх»
-    SeedFace up[kMaxGravityFrames];   // «потолок» — грань ПО направлению «вверх»
-    int nDown = 0;
-    int nUp = 0;
-    bool tangent[3] = {false, false, false}; // оси касательных плоскостей
-};
-
-inline SeedFaces seed_faces(const GravityField& g) {
-    GravityFrame frames[kMaxGravityFrames];
-    const int n = gravity_frames(g, frames);
-    SeedFaces s;
-    for (int i = 0; i < n; ++i) {
-        const GravityFrame& f = frames[i];
-        s.down[s.nDown++] = SeedFace{f.axis, -f.upSign};
-        s.up[s.nUp++] = SeedFace{f.axis, f.upSign};
-        s.tangent[f.tanA] = true;
-        s.tangent[f.tanB] = true;
-    }
-    return s;
-}
-
-// Шаг без врапа: grid.cell()/mask() врапают сами, а метры у шва обязаны остаться смежными
-struct SeedCell {
-    int x, y, z;
-};
-inline SeedCell seed_step(int x, int y, int z, int axis, int d) {
-    SeedCell c{x, y, z};
-    if (axis == 0) c.x += d;
-    else if (axis == 1) c.y += d;
-    else c.z += d;
-    return c;
-}
 
 void prop_make_dynamic(Registry& reg, Entity prop, EventBus& bus);
 

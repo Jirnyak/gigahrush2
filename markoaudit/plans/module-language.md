@@ -36,8 +36,8 @@
 2026-12-19: слово постановки пропа одно — `put_prop`; двери `place_prop_at`,
 `place_prop_on_wall`, `place_prop_standing`, `place_prop_hanging` и обёртка
 `spawn_prop_from_id` сняты, `anchor_from_surface` ушёл в субстрат (`world/surface.h`);
-места мебели модули пока ищут словом `room_stand_spots` (план — `front-2026-12-19.md`,
-раздел 9, шаг 5); ростер мобов —
+места мебели каждый модуль ищет своим кодом (слово `room_stand_spots` снято 2026-12-19,
+`front-2026-12-19.md`, раздел 9, шаг 5); ростер мобов —
 `floor_mob_tier` (по номеру этажа, п.8); в языке живут `kVerb*` (8 констант словаря
 глаголов), `ContainerKind` и слова прокладки сетей (`NetworkTopology`, `NetworkDomain`,
 `kNoNetworkNode`, `network_add_route_cell`/`network_add_route_mask`/`network_add_source`/`network_add_switch`/`network_add_consumer`,

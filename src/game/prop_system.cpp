@@ -9,7 +9,6 @@
 #include "world/destruct.h"
 #include "world/gravity.h"
 #include "world/material_props.h"
-#include "world/surface.h"
 #include "sim/physics.h"
 #include "world/macro_grid.h"
 #include "world/materials.h"
@@ -19,7 +18,6 @@
 #include <cmath>
 #include <vector>
 #include "core/wrap.h"
-#include "core/rng.h"
 
 namespace giga::game {
 
@@ -800,94 +798,6 @@ bool interact_fits_room(InteractId id,
     for (std::size_t v = 0; v < kVerbCount; ++v)
         if (pv[v] > 0 && declared[v] >= pv[v]) return true;
     return false;
-}
-
-int room_stand_spots(const World& world, const FloorRooms& rooms,
-                     std::uint16_t id, std::uint32_t salt, StandSpot* out,
-                     int max) {
-    if (out == nullptr || max <= 0) return 0;
-    const auto boxes = rooms.room_boxes(id);
-    if (boxes.empty()) return 0;
-    const MacroGrid& grid = world.grid();
-    const SeedFaces faces = seed_faces(world.gravity());
-
-    // Кандидаты с лучшим (наименьшим) хешем — вставка в отсортированный хвост
-    // длины max; комнат на этаже тысячи, аллокатору тут делать нечего.
-    std::uint32_t score[kMaxStandSpots];
-    const int cap = max > kMaxStandSpots ? kMaxStandSpots : max;
-    int n = 0;
-
-    for (const RoomBox& b : boxes) {
-        for (int dz = 0; dz < b.sz; ++dz)
-            for (int dy = 0; dy < b.sy; ++dy)
-                for (int dx = 0; dx < b.sx; ++dx) {
-                    // НЕврапнутые координаты уходят наружу (метры обязаны
-                    // остаться смежными); врап — только для вопросов к сетке.
-                    const int x = b.x + dx, y = b.y + dy, z = b.z + dz;
-                    if (room_at(rooms, x, y, z) != id) continue; // чужая клетка
-                    if (grid.mask(x, y, z).full()) continue;
-
-                    const std::uint32_t sc = giga::spatial_hash(
-                        wrap_macro(x), wrap_macro(y), wrap_macro(z), salt);
-                    int at = n;
-                    while (at > 0 && score[at - 1] > sc) --at;
-                    if (at >= cap) continue; // хуже всех, кого уже держим
-
-                    int di = -1;
-                    for (int i = 0; i < faces.nDown && di < 0; ++i) {
-                        const SeedCell s = seed_step(x, y, z, faces.down[i].axis,
-                                                     faces.down[i].sign);
-                        if (grid.cell(s.x, s.y, s.z) == kCellAir) continue;
-                        const SurfaceFace f = surface_face_at(
-                            grid, s.x, s.y, s.z,
-                            anchor_face_pack(faces.down[i].axis,
-                                             -faces.down[i].sign));
-                        if (f.columns > 0 &&
-                            anchor_alive(world, anchor_from_surface(f)))
-                            di = i;
-                    }
-                    if (di < 0) continue;
-                    const int upAxis = faces.down[di].axis;
-                    const int upSign = -faces.down[di].sign;
-
-                    // ...и стена сбоку — касательная плоскость ЭТОЙ опоры,
-                    // тем же вопросом к атомам.
-                    SeedFace walls[6];
-                    std::uint32_t nWalls = 0;
-                    for (int a = 0; a < 3; ++a) {
-                        if (a == upAxis || !faces.tangent[a]) continue;
-                        for (int sg = -1; sg <= 1; sg += 2) {
-                            const SeedCell nb = seed_step(x, y, z, a, sg);
-                            if (grid.cell(nb.x, nb.y, nb.z) == kCellAir)
-                                continue;
-                            if (surface_face_at(grid, nb.x, nb.y, nb.z,
-                                                anchor_face_pack(a, -sg))
-                                    .columns == 0)
-                                continue;
-                            walls[nWalls++] = SeedFace{a, sg};
-                        }
-                    }
-                    if (nWalls == 0) continue;
-                    const SeedFace wall = walls[(sc >> 16) % nWalls];
-
-                    for (int k = (n < cap ? n : cap - 1); k > at; --k) {
-                        score[k] = score[k - 1];
-                        out[k] = out[k - 1];
-                    }
-                    score[at] = sc;
-                    // Наружу уходит клетка ОПОРЫ (её и берёт глагол
-                    // постановки), а не воздушная клетка вещи.
-                    const SeedCell sup = seed_step(x, y, z, upAxis, -upSign);
-                    out[at] = StandSpot{
-                        static_cast<std::int16_t>(sup.x),
-                        static_cast<std::int16_t>(sup.y),
-                        static_cast<std::int16_t>(sup.z),
-                        anchor_face_pack(upAxis, upSign),
-                        anchor_face_pack(wall.axis, -wall.sign)};
-                    if (n < cap) ++n;
-                }
-    }
-    return n;
 }
 
 } // namespace giga::game
