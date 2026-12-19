@@ -18,6 +18,13 @@ inline vec3 operator-(vec3 a, vec3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}
 inline vec3 operator*(vec3 a, float s) { return {a.x * s, a.y * s, a.z * s}; }
 inline vec3& operator+=(vec3& a, vec3 b) { a = a + b; return a; }
 
+constexpr float& vec_axis(vec3& v, int a) { return a == 0 ? v.x : (a == 1 ? v.y : v.z); }
+constexpr float vec_axis(const vec3& v, int a) { return a == 0 ? v.x : (a == 1 ? v.y : v.z); }
+constexpr int& vec_axis(ivec3& v, int a) { return a == 0 ? v.x : (a == 1 ? v.y : v.z); }
+static_assert(vec_axis(vec3{1.0f, 2.0f, 3.0f}, 1) == 2.0f &&
+                  vec_axis(vec3{1.0f, 2.0f, 3.0f}, 7) == 3.0f,
+              "ось вне 0..2 — z");
+
 inline float dot(vec3 a, vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 inline vec3 cross(vec3 a, vec3 b) {
     return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};

@@ -12,10 +12,6 @@ namespace giga {
 
 namespace {
 
-inline float& axis_comp(vec3& v, int i) {
-    return i == 0 ? v.x : (i == 1 ? v.y : v.z);
-}
-
 // Parity keeps (tanA, parity * tanB, up) right-handed: axis=1 (X x Z = -Y) flips sign.
 inline int frame_parity(const GravityFrame& f) {
     return (f.axis == 1 ? -1 : 1) * f.upSign;
@@ -23,7 +19,7 @@ inline int frame_parity(const GravityFrame& f) {
 
 inline float frame_yaw(vec3 fwd, const GravityFrame& frame) {
     const float p = static_cast<float>(frame_parity(frame));
-    return std::atan2(axis_comp(fwd, frame.tanB) * p, axis_comp(fwd, frame.tanA));
+    return std::atan2(vec_axis(fwd, frame.tanB) * p, vec_axis(fwd, frame.tanA));
 }
 
 CameraMatrices camera_matrices(vec3 eye, vec3 fwd, vec3 up, float fovY,
@@ -49,15 +45,15 @@ vec3 camera_forward(float yaw, float pitch, const GravityFrame& frame) {
     const float cp = std::cos(pitch), sp = std::sin(pitch);
     const float p = static_cast<float>(frame_parity(frame));
     vec3 d{0.0f, 0.0f, 0.0f};
-    axis_comp(d, frame.tanA) = std::cos(yaw) * cp;
-    axis_comp(d, frame.tanB) = std::sin(yaw) * cp * p;
-    axis_comp(d, frame.axis) = sp * static_cast<float>(frame.upSign);
+    vec_axis(d, frame.tanA) = std::cos(yaw) * cp;
+    vec_axis(d, frame.tanB) = std::sin(yaw) * cp * p;
+    vec_axis(d, frame.axis) = sp * static_cast<float>(frame.upSign);
     return normalize(d);
 }
 
 LookAngles camera_angles(vec3 fwd, const GravityFrame& frame) {
     vec3 d = dot(fwd, fwd) > 1e-12f ? normalize(fwd) : camera_forward(0.0f, 0.0f, frame);
-    const float s = std::clamp(axis_comp(d, frame.axis) * static_cast<float>(frame.upSign),
+    const float s = std::clamp(vec_axis(d, frame.axis) * static_cast<float>(frame.upSign),
                                -1.0f, 1.0f);
     return LookAngles{frame_yaw(d, frame), std::asin(s)};
 }
@@ -65,8 +61,8 @@ LookAngles camera_angles(vec3 fwd, const GravityFrame& frame) {
 vec3 camera_right(float yaw, const GravityFrame& frame) {
     const float p = static_cast<float>(frame_parity(frame));
     vec3 r{0.0f, 0.0f, 0.0f};
-    axis_comp(r, frame.tanA) = std::sin(yaw);
-    axis_comp(r, frame.tanB) = -std::cos(yaw) * p;
+    vec_axis(r, frame.tanA) = std::sin(yaw);
+    vec_axis(r, frame.tanB) = -std::cos(yaw) * p;
     return r;
 }
 

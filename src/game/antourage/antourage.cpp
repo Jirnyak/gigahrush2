@@ -41,15 +41,8 @@ WalkCell offset(const WalkCell& c, int axis, int d) {
 WalkCell wrap_all(const WalkCell& c) {
     return {wrap_macro(c.x), wrap_macro(c.y), wrap_macro(c.z)};
 }
-float vec_axis(const vec3& v, int axis) {
-    return axis == 0 ? v.x : axis == 1 ? v.y : v.z;
-}
-void vec_set(vec3& v, int axis, float s) {
-    if (axis == 0) v.x = s;
-    else if (axis == 1) v.y = s;
-    else v.z = s;
-}
-void vec_add(vec3& v, int axis, float s) { vec_set(v, axis, vec_axis(v, axis) + s); }
+void vec_set(vec3& v, int axis, float s) { vec_axis(v, axis) = s; }
+void vec_add(vec3& v, int axis, float s) { vec_axis(v, axis) += s; }
 
 // The wall a run ALONG gravity hugs: a tangent axis and which side of it.
 // axis < 0 means "no wall" — a vertical run with nothing to hug is not a run.

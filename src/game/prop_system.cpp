@@ -312,9 +312,7 @@ Entity link_attach_world(Registry& reg, Entity body, const vec3& anchorA,
                    sub};
         const int axis = anchor_face_axis(a.face);
         const float dir = static_cast<float>(anchor_face_dir(a.face));
-        if (axis == 0) p.x += dir * 0.5f * sub;
-        else if (axis == 1) p.y += dir * 0.5f * sub;
-        else p.z += dir * 0.5f * sub;
+        vec_axis(p, axis) += dir * 0.5f * sub;
         jl.anchorB = p;
     }
     jl.restLen = restLen;
@@ -840,14 +838,8 @@ static inline GravityFrame seed_axis_frame(int axis) {
 static inline int seed_cell_axis(const SeedCell& c, int axis) {
     return axis == 0 ? c.x : axis == 1 ? c.y : c.z;
 }
-static inline void seed_vec_set(vec3& v, int axis, float s) {
-    if (axis == 0) v.x = s;
-    else if (axis == 1) v.y = s;
-    else v.z = s;
-}
-static inline void seed_vec_add(vec3& v, int axis, float s) {
-    seed_vec_set(v, axis, axis == 0 ? v.x + s : axis == 1 ? v.y + s : v.z + s);
-}
+static inline void seed_vec_set(vec3& v, int axis, float s) { vec_axis(v, axis) = s; }
+static inline void seed_vec_add(vec3& v, int axis, float s) { vec_axis(v, axis) += s; }
 // Центр клетки в метрах — ось-агностично (все три равноправны).
 static inline vec3 seed_cell_centre(int x, int y, int z) {
     return vec3{(static_cast<float>(x) + 0.5f) * kCellSize,
@@ -1033,7 +1025,7 @@ Entity place_prop_at(Registry& reg, const World& world, LayerId layer,
     const vec3 half{std::fabs(ex.x) * hx0 + std::fabs(ey.x) * hy0 + std::fabs(ez.x) * hz0,
                     std::fabs(ex.y) * hx0 + std::fabs(ey.y) * hy0 + std::fabs(ez.y) * hz0,
                     std::fabs(ex.z) * hx0 + std::fabs(ey.z) * hy0 + std::fabs(ez.z) * hz0};
-    const float alongN = axis == 0 ? half.x : axis == 1 ? half.y : half.z;
+    const float alongN = vec_axis(half, axis);
 
     const SeedCell sup{at.cx, at.cy, at.cz};
     const GravityFrame t = seed_axis_frame(axis);

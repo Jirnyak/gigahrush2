@@ -32,8 +32,6 @@ vec3 g_centers[kMaxPresenceCenters];
 std::uint32_t g_centerCount = 0;
 std::uint64_t g_centersDropped = 0;
 
-std::uint32_t g_generation = 0;
-
 const char* level_name(PresenceLevel l) {
     return l == PresenceLevel::kFull ? "full" : "visible";
 }
@@ -142,8 +140,6 @@ float presence_radius(PresenceId id) {
     if (id >= g_consumerCount) return 0.0f;
     return presence_level_radius(g_consumers[id].level);
 }
-
-std::uint32_t presence_generation() { return g_generation; }
 
 std::uint32_t presence_query(PresenceId id, const CellBins& bins,
                              const Registry& reg, CellBins::Near* out,

@@ -26,14 +26,8 @@ inline constexpr float kPoseTwoPi = 6.28318530f;
 
 vec3 axis_unit(int axis, float sign) {
     vec3 v{0.0f, 0.0f, 0.0f};
-    if (axis == 0) v.x = sign;
-    else if (axis == 1) v.y = sign;
-    else v.z = sign;
+    vec_axis(v, axis) = sign;
     return v;
-}
-
-float axis_of(vec3 v, int axis) {
-    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
 
 static_assert(std::size(kVerbPose) == kVerbCount,
@@ -229,9 +223,9 @@ quat body_frame_quat(const BodyFrame& f) {
 
 BodyScale body_scale(const GravityFrame& g, vec3 bodyHalf) {
     BodyScale s;
-    s.H = 2.0f * axis_of(bodyHalf, g.axis);
-    s.W = 2.0f * std::fmax(axis_of(bodyHalf, g.tanA),
-                           axis_of(bodyHalf, g.tanB));
+    s.H = 2.0f * vec_axis(bodyHalf, g.axis);
+    s.W = 2.0f * std::fmax(vec_axis(bodyHalf, g.tanA),
+                           vec_axis(bodyHalf, g.tanB));
     return s;
 }
 

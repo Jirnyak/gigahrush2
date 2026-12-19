@@ -56,8 +56,6 @@ namespace giga::game {
 
 namespace {
 
-inline float& axis(vec3& v, int a) { return a == 0 ? v.x : (a == 1 ? v.y : v.z); }
-
 constexpr std::uint16_t kRicochetMinHardness = 128; // лист ставня: мягче пуля входит, а не скользит
 constexpr float kRicochetStoneDensity = 2400.0f;    // бетон, кг/м³: край «камень»
 constexpr float kRicochetSteelDensity = 7800.0f;    // сталь, кг/м³: край «металл»
@@ -1236,7 +1234,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             if (bullet && spd > 1.0f && sub.axis >= 0) {
                 const vec3 dir = v.v * (1.0f / spd);
                 vec3 n{0.0f, 0.0f, 0.0f};
-                axis(n, sub.axis) = sub.sign;
+                vec_axis(n, sub.axis) = sub.sign;
                 const float cosInc = -dot(dir, n);
                 const bool isHard =
                     mat < kMatCount && material_hardness(mat) >= kRicochetMinHardness;
@@ -1251,7 +1249,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                     // Точка контакта + отжим от грани, чтобы следующий шаг
                     // спрашивал воздух, а не тот же субвоксель.
                     vec3 hitP = prevPos + (to - prevPos) * sub.t;
-                    axis(hitP, sub.axis) += axis(n, sub.axis) * 0.02f;
+                    vec_axis(hitP, sub.axis) += vec_axis(n, sub.axis) * 0.02f;
                     tr.pos.x = wrapf(hitP.x, kWorldExtent);
                     tr.pos.y = wrapf(hitP.y, kWorldExtent);
                     tr.pos.z = wrapf(hitP.z, kWorldExtent);
@@ -1281,7 +1279,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             Hit h{e, p.dmg, p.source};
             h.onWall = true;
             h.hitMat = mat;
-            if (sub.axis >= 0) axis(h.hitNormal, sub.axis) = sub.sign;
+            if (sub.axis >= 0) vec_axis(h.hitNormal, sub.axis) = sub.sign;
             h.vel = v.v;
             h.impactPos = vec3{
                 (static_cast<float>(sub.cx * kSubDim + sub.sx) + 0.5f) *
@@ -1906,7 +1904,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                 }
                 if (particles != nullptr && grid != nullptr) {
                     vec3 hitN{0.0f, 0.0f, 0.0f};
-                    if (wall.axis >= 0) axis(hitN, wall.axis) = wall.sign;
+                    if (wall.axis >= 0) vec_axis(hitN, wall.axis) = wall.sign;
                     vec3 fallbackUp{0.0f, 0.0f, 1.0f};
                     if (gravity != nullptr) {
                         const vec3 gg = gravity->at(hitPos);

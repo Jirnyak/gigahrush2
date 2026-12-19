@@ -53,8 +53,6 @@ std::uint32_t presence_budget_n(PresenceId id);
 // (например отбор ламп в таблицу) мог взять ТОЛЬКО радиус, не трогая счёт.
 float presence_radius(PresenceId id);
 
-std::uint32_t presence_generation();
-
 std::uint32_t presence_query(PresenceId id, const CellBins& bins,
                              const Registry& reg, CellBins::Near* out,
                              std::uint32_t outCap);

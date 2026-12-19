@@ -666,14 +666,14 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                     const vec3 pushG = n * (depth * (invMassG / invSum));
                     // Агента у стены держит стена: сдвиг позицией в твердь — вход, из которого его выбивает рывком
                     for (int c = 0; c < 3; ++c) {
-                        const float dc = c == 0 ? pushG.x : c == 1 ? pushG.y : pushG.z;
+                        const float dc = vec_axis(pushG, c);
                         if (dc == 0.0f) continue;
                         vec3 to = trG.pos;
-                        (c == 0 ? to.x : c == 1 ? to.y : to.z) += dc;
+                        vec_axis(to, c) += dc;
                         if (wG == nullptr || !aabb_overlaps_solid(*wG, to, halfG))
                             trG.pos = to;
                         else if (rb.invMass > 0.0f)
-                            (c == 0 ? pushP.x : c == 1 ? pushP.y : pushP.z) -= dc;
+                            vec_axis(pushP, c) -= dc;
                     }
                     trP.pos += pushP;
                     moved = true;
@@ -906,11 +906,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 // проход после этого if/else — одна арифметика вместо двух.
             }
         } else {
-        static PresenceId ragdollId = kInvalidPresenceId;
-        static std::uint32_t ragdollGen = 0xFFFFFFFFu;
-        if (ragdollGen != presence_generation()) {
-            ragdollGen = presence_generation();
-            ragdollId = presence_register({
+        static const PresenceId kRagdollPresence = presence_register({
             "ragdolls:chains",
             PresenceLevel::kFull,
             PresenceClass::kFreeze, // не считается вовсе; гейт — дайджест
@@ -922,8 +918,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             "замером solve при N=111 на живом этаже 6 (там 341 труп и 2.974 мс "
             "sim-кадра БЕЗ пузыря, §3.2)",
             });
-        }
-        const PresenceId kRagdollPresence = ragdollId;
 
         static thread_local CellBins chainBins;
         chainBins.clear();
@@ -992,11 +986,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             }
         }
 
-        static PresenceId debrisId = kInvalidPresenceId;
-        static std::uint32_t debrisGen = 0xFFFFFFFFu;
-        if (debrisGen != presence_generation()) {
-            debrisGen = presence_generation();
-            debrisId = presence_register({
+        static const PresenceId kDebrisPresence = presence_register({
                 "debris:settled",
                 PresenceLevel::kFull,
                 PresenceClass::kFreeze, // класс 1: осевший дебрис не двигается
@@ -1006,8 +996,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 2.5f,
                 "rigid.cpp — 0.5 ms budget at 2.5 us/item -> N=200 cap",
             });
-        }
-        const PresenceId kDebrisPresence = debrisId;
 
         static thread_local CellBins debrisBins;
         debrisBins.clear();
@@ -1655,9 +1643,7 @@ float form_from_box(vec3 half, ContactForm& out) {
         for (int s = -1; s <= 1; s += 2) {
             vec3 off{0.0f, 0.0f, 0.0f};
             const float d = static_cast<float>(s);
-            if (a == 0) off.x = d * (half.x - r);
-            else if (a == 1) off.y = d * (half.y - r);
-            else off.z = d * (half.z - r);
+            vec_axis(off, a) = d * (vec_axis(half, a) - r);
             out.off[n] = off;
             out.r[n] = r;
             ++n;

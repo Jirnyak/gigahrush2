@@ -159,7 +159,7 @@ namespace {
 
 bool sweep_axis(const World& w, vec3& pos, vec3 half, int comp, float delta) {
     if (!std::isfinite(delta) || delta == 0.0f) return false;
-    float* p = (comp == 0) ? &pos.x : (comp == 1) ? &pos.y : &pos.z;
+    float* p = &vec_axis(pos, comp);
     const float old = *p;
     const float dist = std::fabs(delta);
 
@@ -192,30 +192,22 @@ bool sweep_axis(const World& w, vec3& pos, vec3 half, int comp, float delta) {
     return false;
 }
 
-float axis_of(const vec3& v, int comp) {
-    return comp == 0 ? v.x : comp == 1 ? v.y : v.z;
-}
-
-void axis_set(vec3& v, int comp, float value) {
-    (comp == 0 ? v.x : comp == 1 ? v.y : v.z) = value;
-}
-
 // Атом за гранью: центр грани, затем четыре угла внутрь на пол-атома — стену касается и край тела
 CellType struck_atom(const World& w, const vec3& pos, const vec3& half, int comp,
                      float sgn, vec3& at) {
     const float in = 0.5f * kVoxelSize;
     const int a = (comp + 1) % 3;
     const int b = (comp + 2) % 3;
-    const float ea = axis_of(half, a) - in;
-    const float eb = axis_of(half, b) - in;
+    const float ea = vec_axis(half, a) - in;
+    const float eb = vec_axis(half, b) - in;
     const float corner[5][2] = {{0, 0}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
     for (const auto& k : corner) {
         vec3 face = pos;
-        axis_set(face, comp, axis_of(pos, comp) + sgn * axis_of(half, comp));
-        axis_set(face, a, axis_of(pos, a) + k[0] * ea);
-        axis_set(face, b, axis_of(pos, b) + k[1] * eb);
+        vec_axis(face, comp) = vec_axis(pos, comp) + sgn * vec_axis(half, comp);
+        vec_axis(face, a) = vec_axis(pos, a) + k[0] * ea;
+        vec_axis(face, b) = vec_axis(pos, b) + k[1] * eb;
         vec3 probe = face;
-        axis_set(probe, comp, axis_of(face, comp) + sgn * in);
+        vec_axis(probe, comp) = vec_axis(face, comp) + sgn * in;
         const CellType m = atom_at(w, probe);
         if (m != kCellAir) {
             at = face;
@@ -246,7 +238,7 @@ bool sweep_axis_walk(const World& w, vec3& pos, vec3 half, int comp,
     const bool hitLifted = sweep_axis(w, lifted, half, comp, delta);
     const float dir = delta > 0.0f ? 1.0f : -1.0f;
     const float gain =
-        (axis_of(lifted, comp) - axis_of(flush, comp)) * dir;
+        (vec_axis(lifted, comp) - vec_axis(flush, comp)) * dir;
     if (gain <= kStepGainEps) {
         pos = flush; // a real wall, not a one-atom step
         return true;
@@ -264,7 +256,7 @@ bool touching_tangential(const World& w, const vec3& pos, const vec3& half,
         if (comp == upComp) continue;
         for (int side = -1; side <= 1; side += 2) {
             vec3 p = pos;
-            float& c = comp == 0 ? p.x : comp == 1 ? p.y : p.z;
+            float& c = vec_axis(p, comp);
             c += static_cast<float>(side) * kProbe;
             if (aabb_overlaps_solid(w, p, half)) return true;
         }
@@ -277,7 +269,7 @@ constexpr int kStepAtoms = 1;
 std::uint8_t ledge_atoms(const World& w, const vec3& pos, const vec3& half,
                          const vec3& up, int upComp, const vec3& move) {
     if (dot(move, move) <= 1e-12f) return 0;
-    const float upHalf = axis_of(half, upComp);
+    const float upHalf = vec_axis(half, upComp);
     const int reach = std::min(
         255, static_cast<int>(std::ceil(4.0f * upHalf / kVoxelSize)));
     for (int k = 1; k <= reach; ++k) {
@@ -294,8 +286,8 @@ constexpr int kUnstickMaxAtoms = 8;  // выход не дальше 2 м — г
 
 float exit_along(const World& w, const vec3& pos, const vec3& half, int comp,
                  float sgn, float best) {
-    const float h = axis_of(half, comp);
-    const float trailing = axis_of(pos, comp) - sgn * h;
+    const float h = vec_axis(half, comp);
+    const float trailing = vec_axis(pos, comp) - sgn * h;
     const float cut = std::floor(trailing / kVoxelSize) * kVoxelSize;
     const float first = sgn > 0.0f ? cut + kVoxelSize - trailing : trailing - cut;
     // Выход не дальше габарита: тонкий канал внутри стены тянул бы тело сквозь твердь
@@ -305,7 +297,7 @@ float exit_along(const World& w, const vec3& pos, const vec3& half, int comp,
         const float t = first + static_cast<float>(k) * kVoxelSize + kContactSkin;
         if (t >= best) break;
         vec3 p = pos;
-        (comp == 0 ? p.x : comp == 1 ? p.y : p.z) += sgn * t;
+        vec_axis(p, comp) += sgn * t;
         if (!aabb_overlaps_solid(w, p, half)) return t;
     }
     return best;
@@ -321,8 +313,8 @@ bool solid_exit(const World& w, const vec3& pos, const vec3& half, const vec3& u
         return false;
     int upComp = 0;
     for (int c = 1; c < 3; ++c)
-        if (std::fabs(axis_of(up, c)) > std::fabs(axis_of(up, upComp))) upComp = c;
-    const float upSign = axis_of(up, upComp) >= 0.0f ? 1.0f : -1.0f;
+        if (std::fabs(vec_axis(up, c)) > std::fabs(vec_axis(up, upComp))) upComp = c;
+    const float upSign = vec_axis(up, upComp) >= 0.0f ? 1.0f : -1.0f;
     const int comps[3] = {upComp, (upComp + 1) % 3, (upComp + 2) % 3};
     constexpr float kNone = static_cast<float>(kUnstickMaxAtoms + 1) * kVoxelSize;
     float best = kNone;
@@ -340,7 +332,7 @@ bool solid_exit(const World& w, const vec3& pos, const vec3& half, const vec3& u
     }
     if (best >= kNone) return false;
     exitPos = pos;
-    (bestComp == 0 ? exitPos.x : bestComp == 1 ? exitPos.y : exitPos.z) += bestSgn * best;
+    vec_axis(exitPos, bestComp) += bestSgn * best;
     return true;
 }
 
@@ -456,7 +448,7 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
             float ax = std::fabs(up.x), ay = std::fabs(up.y),
                   az = std::fabs(up.z);
             int upComp = (az >= ax && az >= ay) ? 2 : (ay >= ax) ? 1 : 0;
-            float upSign = axis_of(up, upComp) >= 0.0f ? 1.0f : -1.0f;
+            float upSign = vec_axis(up, upComp) >= 0.0f ? 1.0f : -1.0f;
 
             // После тяжести и сопротивления: подъём заменяет их вклад по оси вверх, а не складывается с ним
             Climb* climb = reg.try_get<Climb>(e);
@@ -508,7 +500,7 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
             for (int k = 0; k < 3; ++k) {
                 const int comp = order[k];
                 hitAxis[comp] = sweep_axis_walk(w, tr.pos, half, comp,
-                                                axis_of(vel.v, comp) * h,
+                                                vec_axis(vel.v, comp) * h,
                                                 canStep, upComp, upSign);
             }
             const bool hitX = hitAxis[0];
@@ -521,8 +513,8 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 float struckSign = 0.0f;
                 for (int c = 0; c < 3; ++c) {
                     if (!hitAxis[c]) continue;
-                    const float now = axis_of(vel.v, c);
-                    const float was = axis_of(carried.v, c);
+                    const float now = vec_axis(vel.v, c);
+                    const float was = vec_axis(carried.v, c);
                     if (!(now * was > 0.0f)) continue;
                     const float k = std::min(std::fabs(now), std::fabs(was));
                     killed2 += k * k;

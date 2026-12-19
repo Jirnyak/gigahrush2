@@ -12,16 +12,6 @@ namespace giga {
 
 namespace {
 
-inline float& axis(vec3& v, int a) { return a == 0 ? v.x : (a == 1 ? v.y : v.z); }
-inline float axis(const vec3& v, int a) { return a == 0 ? v.x : (a == 1 ? v.y : v.z); }
-inline int& axis(ivec3& v, int a) { return a == 0 ? v.x : (a == 1 ? v.y : v.z); }
-
-} // namespace
-
-
-
-namespace {
-
 inline void split_sub(int v, int& c, int& s) {
     c = v >= 0 ? v / kSubDim : (v - (kSubDim - 1)) / kSubDim;
     s = v - c * kSubDim;
@@ -82,21 +72,21 @@ bool sub_march(const MacroGrid& grid, const vec3& a, const vec3& b,
     constexpr float kNever = 3.0e30f;   // «эта ось границ не пересекает»
 
     for (int i = 0; i < 3; ++i) {
-        const float di = axis(d, i);
+        const float di = vec_axis(d, i);
         if (di > -1e-9f && di < 1e-9f) {
-            axis(stepDir, i) = 0;
-            axis(tMax, i) = kNever;
-            axis(tDelta, i) = kNever;
+            vec_axis(stepDir, i) = 0;
+            vec_axis(tMax, i) = kNever;
+            vec_axis(tDelta, i) = kNever;
             continue;
         }
         const int s = di > 0.0f ? 1 : -1;
-        axis(stepDir, i) = s;
-        const float origin = axis(a, i);
-        const int c = axis(sv, i);
+        vec_axis(stepDir, i) = s;
+        const float origin = vec_axis(a, i);
+        const int c = vec_axis(sv, i);
         const float boundary =
             static_cast<float>(s > 0 ? c + 1 : c) * kVoxelSize;
-        axis(tMax, i) = (boundary - origin) / di;
-        axis(tDelta, i) = kVoxelSize / std::fabs(di);
+        vec_axis(tMax, i) = (boundary - origin) / di;
+        vec_axis(tDelta, i) = kVoxelSize / std::fabs(di);
     }
 
     // Тот же страховочный потолок, что у los_blockers, в субвоксельном масштабе;
@@ -104,21 +94,21 @@ bool sub_march(const MacroGrid& grid, const vec3& a, const vec3& b,
     const int guard = 3 * kMacroDim * kSubDim + 3;
     for (int i = 0; i < guard; ++i) {
         int stepAxis = 0;
-        float best = axis(tMax, 0);
+        float best = vec_axis(tMax, 0);
         for (int k = 1; k < 3; ++k) {
-            if (axis(tMax, k) < best) {
-                best = axis(tMax, k);
+            if (vec_axis(tMax, k) < best) {
+                best = vec_axis(tMax, k);
                 stepAxis = k;
             }
         }
         if (best > 1.0f) break;            // отрезок кончился в воздухе
-        axis(sv, stepAxis) += axis(stepDir, stepAxis);
+        vec_axis(sv, stepAxis) += vec_axis(stepDir, stepAxis);
         const float tEnter = best;
-        axis(tMax, stepAxis) += axis(tDelta, stepAxis);
+        vec_axis(tMax, stepAxis) += vec_axis(tDelta, stepAxis);
 
         if (const Atom k = sub_atom(grid, sv, sees); k != Atom::Air) {
             fill(tEnter, stepAxis,
-                 axis(stepDir, stepAxis) > 0 ? -1.0f : 1.0f);
+                 vec_axis(stepDir, stepAxis) > 0 ? -1.0f : 1.0f);
             out.pinned = k == Atom::Pinned;
             return true;
         }
@@ -238,21 +228,21 @@ float sight_transmittance(const MacroGrid& grid,
     vec3 tDelta{0.0f, 0.0f, 0.0f};
     constexpr float kNever = 3.0e30f;
     for (int i = 0; i < 3; ++i) {
-        const float di = axis(d, i);
+        const float di = vec_axis(d, i);
         if (di > -1e-9f && di < 1e-9f) {
-            axis(stepDir, i) = 0;
-            axis(tMax, i) = kNever;
-            axis(tDelta, i) = kNever;
+            vec_axis(stepDir, i) = 0;
+            vec_axis(tMax, i) = kNever;
+            vec_axis(tDelta, i) = kNever;
             continue;
         }
         const int s = di > 0.0f ? 1 : -1;
-        axis(stepDir, i) = s;
-        const float origin = axis(a, i);
-        const int c = axis(sv, i);
+        vec_axis(stepDir, i) = s;
+        const float origin = vec_axis(a, i);
+        const int c = vec_axis(sv, i);
         const float boundary =
             static_cast<float>(s > 0 ? c + 1 : c) * kVoxelSize;
-        axis(tMax, i) = (boundary - origin) / di;
-        axis(tDelta, i) = kVoxelSize / std::fabs(di);
+        vec_axis(tMax, i) = (boundary - origin) / di;
+        vec_axis(tDelta, i) = kVoxelSize / std::fabs(di);
     }
 
     float tEnter = 0.0f;
@@ -270,13 +260,13 @@ float sight_transmittance(const MacroGrid& grid,
             int exitAxis = -1;
             float tMacro = kNever;
             for (int k = 0; k < 3; ++k) {
-                const int sd = axis(stepDir, k);
+                const int sd = vec_axis(stepDir, k);
                 if (sd == 0) continue;
                 const int exitSub =
                     sd > 0 ? (macroC[k] + 1) * kSubDim : macroC[k] * kSubDim;
                 const float tm =
-                    (static_cast<float>(exitSub) * kVoxelSize - axis(a, k)) /
-                    axis(d, k);
+                    (static_cast<float>(exitSub) * kVoxelSize - vec_axis(a, k)) /
+                    vec_axis(d, k);
                 if (tm < tMacro) {
                     tMacro = tm;
                     exitAxis = k;
@@ -291,32 +281,32 @@ float sight_transmittance(const MacroGrid& grid,
             }
             if (exitAxis < 0 || tMacro > 1.0f) break;
             for (int k = 0; k < 3; ++k) {
-                const int sd = axis(stepDir, k);
+                const int sd = vec_axis(stepDir, k);
                 if (sd == 0) continue;
                 int nextSub = 0;
                 if (k == exitAxis) {
                     nextSub = sd > 0 ? (macroC[k] + 1) * kSubDim
                                      : (macroC[k] * kSubDim - 1);
                 } else {
-                    const float pAt = axis(a, k) + axis(d, k) * tMacro;
+                    const float pAt = vec_axis(a, k) + vec_axis(d, k) * tMacro;
                     const int raw = static_cast<int>(std::floor(pAt / kVoxelSize));
                     nextSub = std::clamp(raw, macroC[k] * kSubDim,
                                          (macroC[k] + 1) * kSubDim - 1);
                 }
-                axis(sv, k) = nextSub;
+                vec_axis(sv, k) = nextSub;
                 const float boundary =
                     static_cast<float>(sd > 0 ? nextSub + 1 : nextSub) * kVoxelSize;
-                axis(tMax, k) = (boundary - axis(a, k)) / axis(d, k);
+                vec_axis(tMax, k) = (boundary - vec_axis(a, k)) / vec_axis(d, k);
             }
             if (tMacro > tEnter) tEnter = tMacro;
             continue;
         }
 
         int stepAxis = 0;
-        float best = axis(tMax, 0);
+        float best = vec_axis(tMax, 0);
         for (int k = 1; k < 3; ++k) {
-            if (axis(tMax, k) < best) {
-                best = axis(tMax, k);
+            if (vec_axis(tMax, k) < best) {
+                best = vec_axis(tMax, k);
                 stepAxis = k;
             }
         }
@@ -324,9 +314,9 @@ float sight_transmittance(const MacroGrid& grid,
         const float dt = tExit > tEnter ? (tExit - tEnter) : 0.0f;
         if (!eval_voxel(sx, sy, sz, dt * invVoxelRay)) return 0.0f;
         if (best > 1.0f) break;
-        axis(sv, stepAxis) += axis(stepDir, stepAxis);
+        vec_axis(sv, stepAxis) += vec_axis(stepDir, stepAxis);
         if (best > tEnter) tEnter = best;
-        axis(tMax, stepAxis) += axis(tDelta, stepAxis);
+        vec_axis(tMax, stepAxis) += vec_axis(tDelta, stepAxis);
     }
     return tau <= 0.0f ? 1.0f : std::exp(-tau);
 }
