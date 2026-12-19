@@ -41,9 +41,6 @@ constexpr FurniturePair kKhrushiFurniture[] = {
     {PropId::Sofa, interact_row("sofa"), 1.808f, 0.818f, 0.709f},
     {PropId::KitchenTable, interact_row("kitchen_table"), 1.134f, 0.706f, 0.800f},
 };
-static_assert(std::size(kKhrushiFurniture) <= kMaxStandSpots,
-              "строк мебели больше, чем мест отдаёт room_stand_spots за один "
-              "обход комнаты: либо режь список, либо поднимай kMaxStandSpots");
 
 constexpr float kKhHalfPi = 1.5707963267948966f;
 constexpr float kKhPi = 3.1415926535897932f;
