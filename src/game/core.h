@@ -69,6 +69,29 @@ struct Tower {
     }
 };
 
+struct CarveTally {
+    std::uint32_t proposals = 0;
+    std::uint32_t droppedFull = 0;
+    std::uint32_t droppedDegenerate = 0;
+    std::uint32_t clampedRadius = 0;
+    std::uint32_t sites = 0;
+    std::uint64_t cells = 0;
+    float sphereMs = 0.0f;
+    GeomDebtMs debt{};
+};
+
+// тело с вводом умерло в этом тике: снято до жнеца, пока Dead и запись пула целы
+struct InputDeath {
+    bool died = false;
+    NpcId id = kInvalidNpc;
+    NpcHandle handle = kInvalidHandle;
+    NpcHandle killer = kInvalidHandle;
+    DeathCause cause = DeathCause::Unknown;
+    RoomId room = kNoRoom;
+    std::int32_t account = 0;
+    char name[2 * kNameLen + 2] = {};
+};
+
 struct FloorTally {
     PerceiveTick perceive{};
     LookTick look{};
@@ -92,6 +115,9 @@ struct FloorTally {
     std::uint32_t heardMobs = 0;
     std::uint32_t deaths = 0;
     std::uint32_t crowdDead = 0;
+    CarveTally carve{};
+    DeathCauses deathCauses{};
+    InputDeath inputDeath{};
     SamosborTransition samosborTr{};
     FogTickReport fog{};
     std::uint32_t samosborCycles = 0;
@@ -105,6 +131,16 @@ struct GeomEcho {
     LayerId layer = kInvalidLayer;
     std::uint32_t first = 0;
     std::uint32_t count = 0;
+};
+
+// оболочке: что снял один карв боя — пыль и обломки рисует она
+struct CarveEcho {
+    CarveProposal proposal{};
+    CarveApplied applied{};
+    std::uint32_t destroyedFirst = 0;
+    std::uint32_t destroyedCount = 0;
+    std::uint32_t detachedFirst = 0;
+    std::uint32_t detachedCount = 0;
 };
 
 struct ActiveFloor {
@@ -147,6 +183,8 @@ struct ActiveFloor {
     bool geomEcho = false;
     std::vector<GeomEcho> geomEchoes;
     std::vector<std::uint32_t> geomEchoCells;
+    std::vector<CarveEcho> carveEchoes;
+    std::vector<CarvedVoxel> carveEchoVoxels;
     std::uint32_t anchorsLost = 0;
     GeomWriteStats geomStats{};
 
@@ -222,10 +260,12 @@ enum class FloorStep : std::uint8_t {
     MobAttack,
     Projectile,
     Charge,
+    CombatCarve,
     Encumbrance,
     Needs,
     LootDeadMobs,
     DropDeadHands,
+    Deaths,
     BodyParts,
     Anchors,
     EquipLamps,

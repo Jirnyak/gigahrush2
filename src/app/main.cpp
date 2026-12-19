@@ -223,7 +223,6 @@ static giga::app::AppProfState g_prof;
 static CarveTiming& g_carveT = g_prof.carveT;
 static game::MaskChurn& g_maskChurn = g_prof.maskChurn;
 static int& g_maskChurnFloor = g_prof.maskChurnFloor;
-static game::DeathCauses& g_deathCauses = g_prof.deathCauses;
 static std::uint64_t& g_edgeHeld = g_prof.edgeHeld;
 static std::uint64_t& g_edgeLegs = g_prof.edgeLegs;
 static std::uint64_t& g_edgePrinted = g_prof.edgePrinted;
@@ -636,7 +635,6 @@ int main(int argc, char** argv) {
     CarveResult& carveResult = core.floor.carveResult;
     std::vector<std::uint32_t>& stainDirty = core.floor.stainDirty;
     std::vector<std::uint32_t>& excretedCells = core.floor.excretedCells;
-    game::CarveProposalQueue& combatCarves = core.floor.combatCarves;
     game::ParticleBurstQueue& particleBursts = core.floor.particleBursts;
     bool reliefWanted = false;
     game::ItemId useItemWanted = game::kInvalidItem;
@@ -1829,7 +1827,6 @@ int main(int argc, char** argv) {
                     anchor_loaded(reg, player, game::body_hand_node(reg, player, 0));
                 const bool carriedR = reg.valid(player) &&
                     anchor_loaded(reg, player, game::body_hand_node(reg, player, 1));
-                combatCarves.clear();
                 if (reg.valid(player) && shell.playing() && (handL || handR))
                     game::hand_trigger(
                         reg, player, simTick,
@@ -1900,51 +1897,60 @@ int main(int argc, char** argv) {
                 if (bus.cycle_count(game::EventType::PropDetached) >
                     propDetachedBeforeShots)
                     propPassNeedsRebuild = true;
-                static const bool carveDbg =
-                    std::getenv("GIGA_CARVE_DBG") != nullptr;
-                if (carveDbg &&
-                    (combatCarves.count > 0 || combatCarves.droppedFull > 0 ||
-                     combatCarves.droppedDegenerate > 0 ||
-                     combatCarves.clampedRadius > 0)) {
-                    std::fprintf(stderr,
-                                 "[carve] proposals=%u dropped_full=%u "
-                                 "dropped_degen=%u clamped=%u\n",
-                                 static_cast<unsigned>(combatCarves.count),
-                                 static_cast<unsigned>(combatCarves.droppedFull),
-                                 static_cast<unsigned>(combatCarves.droppedDegenerate),
-                                 static_cast<unsigned>(combatCarves.clampedRadius));
-                }
-                if (combatCarves.count > 0) {
-                    for (std::uint8_t ci = 0; ci < combatCarves.count; ++ci) {
-                        const game::CarveProposal& pr = combatCarves.items[ci];
-                        const auto ctSite = std::chrono::steady_clock::now();
-                        const auto ct0 = std::chrono::steady_clock::now();
-                        // Карв, затем продукт взрыва — порядок держит одна
-                        // функция ([combat.h] apply_carve_proposal).
-                        const game::CarveApplied ap = game::apply_carve_proposal(
-                            stack.layer(activeLayer), pr, carveScratch,
-                            carveResult, excretedCells);
-                        const std::int32_t removed = ap.removed;
-                        g_carveT.sphereMs += carve_ms_since(ct0);
+                game::core_tick_rows(core, game::FloorStep::CombatCarve,
+                                     game::FloorStep::CombatCarve);
+                {
+                    game::ActiveFloor& fl = core.floor;
+                    const game::CarveTally& ct = fl.tally.carve;
+                    static const bool carveDbg =
+                        std::getenv("GIGA_CARVE_DBG") != nullptr;
+                    if (carveDbg &&
+                        (ct.proposals > 0 || ct.droppedFull > 0 ||
+                         ct.droppedDegenerate > 0 || ct.clampedRadius > 0)) {
+                        std::fprintf(stderr,
+                                     "[carve] proposals=%u dropped_full=%u "
+                                     "dropped_degen=%u clamped=%u\n",
+                                     ct.proposals, ct.droppedFull,
+                                     ct.droppedDegenerate, ct.clampedRadius);
+                    }
+                    const auto ctShow = std::chrono::steady_clock::now();
+                    for (const game::CarveEcho& ce : fl.carveEchoes) {
+                        const game::CarveProposal& pr = ce.proposal;
                         if (pr.pourAtoms > 0)
                             std::fprintf(stderr,
                                          "[взрыв] продукт mat=%u: налито %d из "
                                          "%u атомов после карва\n",
                                          static_cast<unsigned>(pr.pourMat),
-                                         ap.poured,
+                                         ce.applied.poured,
                                          static_cast<unsigned>(pr.pourAtoms));
-                        if (removed > 0) {
-                            giga::app::carve_settle(consoleShellCtx, pr.seed);
-                            std::fprintf(stderr,
-                                         "[carve] COMBAT removed=%d power=%u "
-                                         "r=%.2f at (%.1f,%.1f,%.1f)\n",
-                                         removed,
-                                         static_cast<unsigned>(pr.power),
-                                         pr.radius, pr.x, pr.y, pr.z);
-                            g_carveT.siteMs += carve_ms_since(ctSite);
-                        }
+                        if (ce.applied.removed <= 0) continue;
+                        const CarvedVoxel* vox = fl.carveEchoVoxels.data();
+                        giga::app::carve_show(
+                            consoleShellCtx, vox + ce.destroyedFirst,
+                            ce.destroyedCount, vox + ce.detachedFirst,
+                            ce.detachedCount, pr.seed);
+                        std::fprintf(stderr,
+                                     "[carve] COMBAT removed=%d power=%u "
+                                     "r=%.2f at (%.1f,%.1f,%.1f)\n",
+                                     ce.applied.removed,
+                                     static_cast<unsigned>(pr.power),
+                                     pr.radius, pr.x, pr.y, pr.z);
                     }
-                    combatCarves.clear();
+                    fl.carveEchoes.clear();
+                    fl.carveEchoVoxels.clear();
+                    g_carveT.sphereMs += ct.sphereMs;
+                    if (ct.sites > 0) {
+                        g_carveT.carved = true;
+                        g_carveT.cells += ct.cells;
+                        g_carveT.lightMatMs += ct.debt.light;
+                        g_carveT.diffMs += ct.debt.diffusion;
+                        g_carveT.patchMs += ct.debt.rebake;
+                        g_carveT.anchorMs += ct.debt.anchors;
+                        pay_shell_debt(&g_carveT);
+                        g_carveT.siteMs += ct.sphereMs + ct.debt.light +
+                                           ct.debt.diffusion + ct.debt.rebake +
+                                           ct.debt.anchors + carve_ms_since(ctShow);
+                    }
                 }
                 if ((simTick % 50u) == 0u && !dripEmitters.empty() &&
                     verletPass.sim_ready()) {
@@ -2040,60 +2046,15 @@ int main(int argc, char** argv) {
                         kills = pm0->kills;
                 }
                 game::core_tick_rows(core, game::FloorStep::LootDeadMobs,
-                                     game::FloorStep::DropDeadHands);
+                                     game::FloorStep::Deaths);
                 g_prof.handDrops += core.floor.tally.handDrops;
-                // ONE death point per tick, after everything that can deal damage
-                // (combat.h). Nothing else in the tree destroys a damaged entity.
-                giga::app::PlayerDeathInfo playerDeathInfo{};
-                if (reg.valid(player) && reg.all_of<game::Dead>(player)) {
-                    const game::Dead& deadComp = reg.get<const game::Dead>(player);
-                    if (const game::NpcRef* pnr = reg.try_get<const game::NpcRef>(player);
-                        pnr != nullptr && pool.valid(pnr->id)) {
-                        playerDeathInfo.prevNpcId = pnr->id;
-                        playerDeathInfo.prevNpcHandle =
-                            game::npc_handle(pnr->id, pnr->gen);
-                        playerDeathInfo.accountRub = pool.account(pnr->id);
-                        playerDeathInfo.prevFaction = pool.faction(pnr->id);
-                        const auto& fn = pool.name(pnr->id);
-                        const auto& sn = pool.surname(pnr->id);
-                        char fbuf[game::kNameLen + 1] = {};
-                        char sbuf[game::kNameLen + 1] = {};
-                        std::memcpy(fbuf, fn.data(), game::kNameLen);
-                        std::memcpy(sbuf, sn.data(), game::kNameLen);
-                        if (fbuf[0] != '\0' && sbuf[0] != '\0')
-                            std::snprintf(playerDeathInfo.prevName,
-                                          sizeof playerDeathInfo.prevName,
-                                          "%s %s", fbuf, sbuf);
-                        else if (fbuf[0] != '\0')
-                            std::snprintf(playerDeathInfo.prevName,
-                                          sizeof playerDeathInfo.prevName,
-                                          "%s", fbuf);
-                    }
-                    if (reg.valid(deadComp.killer)) {
-                        if (const game::NpcRef* knr =
-                                reg.try_get<const game::NpcRef>(deadComp.killer);
-                            knr != nullptr && pool.valid(knr->id)) {
-                            playerDeathInfo.killerHandle =
-                                game::npc_handle(knr->id, knr->gen);
-                        }
-                    }
-                    if (const Transform* ptr = reg.try_get<const Transform>(player)) {
-                        const int dcx = wrap_macro(static_cast<int>(
-                            std::floor(ptr->pos.x / kCellSize)));
-                        const int dcy = wrap_macro(static_cast<int>(
-                            std::floor(ptr->pos.y / kCellSize)));
-                        const int dcz = wrap_macro(static_cast<int>(
-                            std::floor(ptr->pos.z / kCellSize)));
-                        playerDeathInfo.deathRoom =
-                            game::room_at(floorRooms, dcx, dcy, dcz);
-                    }
-                    const game::DeathCause dc =
-                        game::death_cause(reg, player, deadComp);
-                    if (dc == game::DeathCause::World &&
+                const game::InputDeath& inputDeath = core.floor.tally.inputDeath;
+                if (inputDeath.died) {
+                    if (inputDeath.cause == game::DeathCause::World &&
                         game::samosbor_active(samosbor)) {
                         lastPlayerDeathCause = DeathScreenCause::Samosbor;
                     } else {
-                        switch (dc) {
+                        switch (inputDeath.cause) {
                         case game::DeathCause::Attrition:
                             lastPlayerDeathCause = DeathScreenCause::Attrition;
                             break;
@@ -2116,11 +2077,10 @@ int main(int argc, char** argv) {
                         }
                     }
                 }
-                deaths += game::finalize_deaths(reg, stack, pool, bus, simTick,
-                                                &g_deathCauses);
                 if (simTick % 250u == 0u) {
                     giga::app::telemetry_sim_250_census(
-                        g_prof, reg, pool, factionRel, boiWindow, hodWindow,
+                        g_prof, core.floor.tally.deathCauses, reg, pool,
+                        factionRel, boiWindow, hodWindow,
                         activeLayer, currentFloor, simTick);
                 }
                 if (!reg.valid(player) || !reg.all_of<Controller>(player)) {
@@ -2139,7 +2099,7 @@ int main(int argc, char** argv) {
                              shotPath ? "съёмка финального кадра" : "экран RunOver");
                     if (!shotPath) {
                         giga::app::handle_player_death(saveCtx, liftRide,
-                                                       playerDeathInfo);
+                                                       inputDeath);
                     }
                     break;
                 }

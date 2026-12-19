@@ -38,6 +38,7 @@ struct DetachedPiece;
 struct Doors;
 class EventBus;
 struct FactionRelations;
+struct InputDeath;
 struct FastTravelState;
 class FloorRegistry;
 struct FloorRooms;
@@ -267,18 +268,8 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
 
 void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift);
 
-struct PlayerDeathInfo {
-    game::NpcId prevNpcId = game::kInvalidNpc;
-    game::NpcHandle prevNpcHandle = game::kInvalidHandle;
-    game::NpcHandle killerHandle = game::kInvalidHandle;
-    std::int32_t accountRub = 0;
-    std::uint16_t prevFaction = 0;
-    game::RoomId deathRoom = game::kNoRoom;
-    char prevName[64] = {};
-};
-
 void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
-                         const PlayerDeathInfo& info);
+                         const game::InputDeath& info);
 
 bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift);
 

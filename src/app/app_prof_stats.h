@@ -127,7 +127,6 @@ struct AppProfState {
     game::MaskChurn maskChurn{};
     int maskChurnFloor = 0;
 
-    game::DeathCauses deathCauses{};
     std::uint32_t deathCausesPrinted = 0;
     std::uint32_t handDrops = 0;
 

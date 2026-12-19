@@ -24,6 +24,7 @@
 #include "core/rng.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/core.h"
 #include "game/ai.h"
 #include "game/barter.h"
 #include "game/chronicle.h"
@@ -1358,10 +1359,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
 }
 
 void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
-                         const PlayerDeathInfo& info) {
-    (void)game::chronicle_record_host_death(
-        ctx.chron, ctx.simTick, info.prevNpcHandle, info.killerHandle,
-        static_cast<std::int16_t>(ctx.currentFloor), info.deathRoom);
+                         const game::InputDeath& info) {
     game::record_host_death(ctx.ledger);
     ctx.playerDeaths = ctx.ledger.deathCount;
     ctx.reincarnateWanted = false;
@@ -1389,13 +1387,13 @@ void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
     ds.floor = ctx.currentFloor;
     ds.deepestFloor = ctx.ledger.deepestFloor;
     ds.deepestBand = ctx.ledger.deepestBand;
-    ds.accountRub = info.accountRub;
+    ds.accountRub = info.account;
     ds.kills = ctx.kills;
     ds.playerDeaths = ctx.ledger.deathCount;
     ds.containerTake = ctx.containerTake;
     ds.survivedTicks = ctx.simTick;
-    ds.prevNpcId = info.prevNpcId;
-    std::snprintf(ds.prevName, sizeof ds.prevName, "%s", info.prevName);
+    ds.prevNpcId = info.id;
+    std::snprintf(ds.prevName, sizeof ds.prevName, "%s", info.name);
 
     if (mode == game::DeathMode::Reincarnate) {
         const std::uint32_t runSeed =
@@ -1406,7 +1404,7 @@ void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
                 ? &ctx.stack.layer(ctx.activeLayer)
                 : nullptr;
         const game::ReincarnatePick pick = game::reincarnate_pick_host(
-            ctx.pool, ctx.currentFloor, info.prevNpcId, runSeed,
+            ctx.pool, ctx.currentFloor, info.id, runSeed,
             ctx.ledger.deathCount, &ctx.registry, &ctx.reg, activeW);
         if (!pick.houseExtinct && pick.hostId != game::kInvalidNpc) {
             ds.canReincarnate = true;

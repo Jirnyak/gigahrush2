@@ -48,8 +48,9 @@ public:
     void drain_particle_bursts(gpu::VerletPass& pass,
                                game::ParticleBurstQueue& q);
 
-    void spawn_carve_particles(gpu::VerletPass& pass, const CarveResult& res,
-                               std::uint32_t seed);
+    void spawn_carve_particles(gpu::VerletPass& pass, const CarvedVoxel* destroyed,
+                               std::size_t nd, const CarvedVoxel* detached,
+                               std::size_t nt, std::uint32_t seed);
 
     void emit_prop_instances(
         gpu::PropPass& propPass,

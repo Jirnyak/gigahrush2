@@ -78,7 +78,10 @@ void ParticleBridgeState::drain_particle_bursts(gpu::VerletPass& pass,
 }
 
 void ParticleBridgeState::spawn_carve_particles(gpu::VerletPass& pass,
-                                                const CarveResult& res,
+                                                const CarvedVoxel* destroyed,
+                                                std::size_t nd,
+                                                const CarvedVoxel* detached,
+                                                std::size_t nt,
                                                 std::uint32_t seed) {
     if (!pass.ready()) return;
     particlesScratch_.clear();
@@ -93,10 +96,9 @@ void ParticleBridgeState::spawn_carve_particles(gpu::VerletPass& pass,
     };
     const game::ParticleDef& dust =
         game::particle_def(game::particle_row("dust"));
-    const std::size_t nd = res.destroyed.size();
     const std::size_t sd = nd > 48 ? nd / 48 : 1;
     for (std::size_t i = 0; i < nd; i += sd) {
-        const CarvedVoxel& v = res.destroyed[i];
+        const CarvedVoxel& v = destroyed[i];
         const vec3 tint = kMaterial[v.mat < kMatCount ? v.mat : 0];
         pack_particles(particlesScratch_, voxel_pos(v),
                        vec3{0.0f, 0.0f, 0.35f}, dust, tint, 1,
@@ -104,10 +106,9 @@ void ParticleBridgeState::spawn_carve_particles(gpu::VerletPass& pass,
     }
     const game::ParticleDef& debris =
         game::particle_def(game::particle_row("debris"));
-    const std::size_t nt = res.detached.size();
     const std::size_t st = nt > 24 ? nt / 24 : 1;
     for (std::size_t i = 0; i < nt; i += st) {
-        const CarvedVoxel& v = res.detached[i];
+        const CarvedVoxel& v = detached[i];
         const vec3 tint = kMaterial[v.mat < kMatCount ? v.mat : 0];
         pack_particles(particlesScratch_, voxel_pos(v),
                        vec3{0.0f, 0.0f, -0.2f}, debris, tint, 1,

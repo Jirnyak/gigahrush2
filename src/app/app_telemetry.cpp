@@ -901,7 +901,9 @@ void telemetry_pour_probe(const Registry& reg, LevelStack& stack,
     }
 }
 
-void telemetry_sim_250_census(AppProfState& prof, const Registry& reg,
+void telemetry_sim_250_census(AppProfState& prof,
+                              const game::DeathCauses& causes,
+                              const Registry& reg,
                               const game::NpcPool& pool,
                               const game::FactionRelations& factionRel,
                               game::BoiTally& boiWindow,
@@ -910,7 +912,7 @@ void telemetry_sim_250_census(AppProfState& prof, const Registry& reg,
                               std::uint64_t simTick) {
     std::uint32_t total = 0;
     for (std::size_t i = 0; i < game::kDeathCauseCount; ++i)
-        total += prof.deathCauses.resident[i] + prof.deathCauses.mob[i];
+        total += causes.resident[i] + causes.mob[i];
     if (total != prof.deathCausesPrinted) {
         prof.deathCausesPrinted = total;
         std::fprintf(stderr, "[smert] tick=%llu этаж=%d |",
@@ -918,11 +920,11 @@ void telemetry_sim_250_census(AppProfState& prof, const Registry& reg,
         std::fprintf(stderr, " ЖИТЕЛИ:");
         for (std::size_t i = 0; i < game::kDeathCauseCount; ++i)
             std::fprintf(stderr, " %s=%u", game::kDeathCauseRows[i].name,
-                         prof.deathCauses.resident[i]);
+                         causes.resident[i]);
         std::fprintf(stderr, " | МОНСТРЫ:");
         for (std::size_t i = 0; i < game::kDeathCauseCount; ++i)
             std::fprintf(stderr, " %s=%u", game::kDeathCauseRows[i].name,
-                         prof.deathCauses.mob[i]);
+                         causes.mob[i]);
         std::fprintf(stderr, " | из рук выпало %u\n", prof.handDrops);
     }
     const game::BoiCensus bc = game::boi_census(reg, pool, activeLayer);

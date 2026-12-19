@@ -1,6 +1,8 @@
 #include "game/core.h"
 
 #include <chrono>
+#include <cstdio>
+#include <cstring>
 
 #include "core/calendar.h"
 #include "core/table_guard.h"
@@ -394,6 +396,54 @@ void step_charge(Core& c) {
         &c.floor.excretedCells);
 }
 
+float ms_since(std::chrono::steady_clock::time_point t0) {
+    return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() -
+                                                    t0)
+        .count();
+}
+
+void step_combat_carve(Core& c) {
+    ActiveFloor& f = c.floor;
+    CarveProposalQueue& q = f.combatCarves;
+    CarveTally& t = f.tally.carve;
+    t = CarveTally{};
+    t.proposals = q.count;
+    t.droppedFull = q.droppedFull;
+    t.droppedDegenerate = q.droppedDegenerate;
+    t.clampedRadius = q.clampedRadius;
+    World& w = world_of(c);
+    for (std::uint8_t i = 0; i < q.count; ++i) {
+        const CarveProposal& pr = q.items[i];
+        const auto t0 = std::chrono::steady_clock::now();
+        const CarveApplied ap =
+            apply_carve_proposal(w, pr, f.carveScratch, f.carveResult, f.excretedCells);
+        t.sphereMs += ms_since(t0);
+        if (f.geomEcho) {
+            CarveEcho e;
+            e.proposal = pr;
+            e.applied = ap;
+            if (ap.removed > 0) {
+                const CarveResult& r = f.carveResult;
+                e.destroyedFirst = static_cast<std::uint32_t>(f.carveEchoVoxels.size());
+                e.destroyedCount = static_cast<std::uint32_t>(r.destroyed.size());
+                f.carveEchoVoxels.insert(f.carveEchoVoxels.end(), r.destroyed.begin(),
+                                         r.destroyed.end());
+                e.detachedFirst = static_cast<std::uint32_t>(f.carveEchoVoxels.size());
+                e.detachedCount = static_cast<std::uint32_t>(r.detached.size());
+                f.carveEchoVoxels.insert(f.carveEchoVoxels.end(), r.detached.begin(),
+                                         r.detached.end());
+            }
+            f.carveEchoes.push_back(e);
+        }
+        if (ap.removed <= 0) continue;
+        ++t.sites;
+        t.cells += f.carveResult.dirtyCells.size();
+        (void)core_geometry_changed(c, GeomWriter::Carve, f.layer,
+                                    f.carveResult.dirtyCells, pr.seed, &t.debt);
+    }
+    q.clear();
+}
+
 void step_encumbrance(Core& c) {
     c.floor.tally.encumbrance =
         encumbrance_step(c.floor.reg, c.tower.pool, c.floor.layer, kSimDt, tick_of(c),
@@ -417,6 +467,51 @@ void step_loot_dead_mobs(Core& c) {
 void step_drop_dead_hands(Core& c) {
     c.floor.tally.handDrops =
         drop_dead_hands(c.floor.reg, c.tower.pool, c.floor.stack, c.floor.layer);
+}
+
+InputDeath input_death(Core& c) {
+    ActiveFloor& f = c.floor;
+    InputDeath out;
+    if (!f.reg.valid(f.player)) return out;
+    const Dead* dead = f.reg.try_get<const Dead>(f.player);
+    if (dead == nullptr) return out;
+    out.died = true;
+    out.cause = death_cause(f.reg, f.player, *dead);
+    const NpcPool& pool = c.tower.pool;
+    if (const NpcRef* nr = f.reg.try_get<const NpcRef>(f.player);
+        nr != nullptr && pool.valid(nr->id)) {
+        out.id = nr->id;
+        out.handle = npc_handle(nr->id, nr->gen);
+        out.account = pool.account(nr->id);
+        char first[kNameLen + 1] = {};
+        char last[kNameLen + 1] = {};
+        std::memcpy(first, pool.name(nr->id).data(), kNameLen);
+        std::memcpy(last, pool.surname(nr->id).data(), kNameLen);
+        if (first[0] != '\0' && last[0] != '\0')
+            std::snprintf(out.name, sizeof out.name, "%s %s", first, last);
+        else if (first[0] != '\0')
+            std::snprintf(out.name, sizeof out.name, "%s", first);
+    }
+    if (f.reg.valid(dead->killer))
+        if (const NpcRef* kr = f.reg.try_get<const NpcRef>(dead->killer);
+            kr != nullptr && pool.valid(kr->id))
+            out.killer = npc_handle(kr->id, kr->gen);
+    if (const Transform* tr = f.reg.try_get<const Transform>(f.player))
+        out.room = room_at(f.rooms, cell_of_metres(tr->pos.x), cell_of_metres(tr->pos.y),
+                           cell_of_metres(tr->pos.z));
+    return out;
+}
+
+void step_deaths(Core& c) {
+    ActiveFloor& f = c.floor;
+    FloorTally& t = f.tally;
+    t.inputDeath = input_death(c);
+    if (t.inputDeath.died)
+        (void)chronicle_record_host_death(
+            c.tower.chron, tick_of(c), t.inputDeath.handle, t.inputDeath.killer,
+            static_cast<std::int16_t>(f.number), t.inputDeath.room);
+    t.deaths += finalize_deaths(f.reg, f.stack, c.tower.pool, f.bus, tick_of(c),
+                                &t.deathCauses);
 }
 
 void step_body_parts(Core& c) {
@@ -490,22 +585,18 @@ constexpr FloorStepRow kFloorSteps[] = {
     {FloorStep::MobAttack, "mob_attack", step_mob_attack},
     {FloorStep::Projectile, "projectile", step_projectile},
     {FloorStep::Charge, "charge", step_charge},
+    {FloorStep::CombatCarve, "combat_carve", step_combat_carve},
     {FloorStep::Encumbrance, "encumbrance", step_encumbrance},
     {FloorStep::Needs, "needs", step_needs},
     {FloorStep::LootDeadMobs, "loot_dead_mobs", step_loot_dead_mobs},
     {FloorStep::DropDeadHands, "drop_dead_hands", step_drop_dead_hands},
+    {FloorStep::Deaths, "deaths", step_deaths},
     {FloorStep::BodyParts, "body_parts", step_body_parts},
     {FloorStep::Anchors, "anchors", step_anchors},
     {FloorStep::EquipLamps, "equip_lamps", step_equip_lamps},
     {FloorStep::WorldClock, "world_clock", step_world_clock},
 };
 GIGA_TABLE_BY_ENUM(kFloorSteps, &FloorStepRow::step, FloorStep::Count);
-
-float ms_since(std::chrono::steady_clock::time_point t0) {
-    return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() -
-                                                    t0)
-        .count();
-}
 
 } // namespace
 

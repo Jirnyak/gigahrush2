@@ -499,25 +499,33 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
     }
 }
 
-void carve_settle(ConsoleShellCtx& ctx, std::uint32_t seed) {
-    ctx.prof.carveT.carved = true;
-    ctx.prof.carveT.cells += ctx.carveResult.dirtyCells.size();
+void carve_show(ConsoleShellCtx& ctx, const CarvedVoxel* destroyed, std::size_t nd,
+                const CarvedVoxel* detached, std::size_t nt, std::uint32_t seed) {
     const auto ct0 = std::chrono::steady_clock::now();
-    ctx.particleBridge.spawn_carve_particles(ctx.verletPass, ctx.carveResult,
-                                             seed);
+    ctx.particleBridge.spawn_carve_particles(ctx.verletPass, destroyed, nd, detached,
+                                             nt, seed);
     ctx.prof.carveT.partMs += carve_ms_since(ct0);
-    emit_geom_changed(ctx, game::GeomWriter::Carve, ctx.activeLayer,
-                      ctx.carveResult.dirtyCells, seed, &ctx.prof.carveT);
     if (ctx.prof.regrowWatch > 0) {
         constexpr std::size_t kRegrowCap = 8192;
         if (ctx.prof.regrowRing.size() < kRegrowCap)
             ctx.prof.regrowRing.resize(kRegrowCap, RegrowAtom{0, 0});
-        for (const CarvedVoxel& v : ctx.carveResult.destroyed) {
+        for (std::size_t i = 0; i < nd; ++i) {
+            const CarvedVoxel& v = destroyed[i];
             ctx.prof.regrowRing[ctx.prof.regrowHead] =
                 RegrowAtom{(v.cell << 9) | v.bit, v.mat};
             ctx.prof.regrowHead = (ctx.prof.regrowHead + 1) % kRegrowCap;
         }
     }
+}
+
+void carve_settle(ConsoleShellCtx& ctx, std::uint32_t seed) {
+    ctx.prof.carveT.carved = true;
+    ctx.prof.carveT.cells += ctx.carveResult.dirtyCells.size();
+    const CarveResult& r = ctx.carveResult;
+    carve_show(ctx, r.destroyed.data(), r.destroyed.size(), r.detached.data(),
+               r.detached.size(), seed);
+    emit_geom_changed(ctx, game::GeomWriter::Carve, ctx.activeLayer,
+                      ctx.carveResult.dirtyCells, seed, &ctx.prof.carveT);
 }
 
 void step_console_paint_and_carve(ConsoleShellState& st, ConsoleShellCtx& ctx) {
