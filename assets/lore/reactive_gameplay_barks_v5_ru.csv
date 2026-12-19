@@ -1,0 +1,301 @@
+clip_id,faction,actor_archetype,trigger,on_verb,emotion,loudness_db,after_verb,expect_reply,ru
+rb5_cit_stare_01,Citizens,resident,PLAYER_STARE,social,suspicious,52,social,0,Чего уставился? Лицо как лицо.
+rb5_cit_stare_02,Citizens,resident,PLAYER_STARE,social,suspicious,54,social,0,Насмотрелся? Иди своей дорогой.
+rb5_cit_stare_03,Citizens,resident,PLAYER_STARE,social,suspicious,56,social,1,"Ты меня с кем-то путаешь, что ли?"
+rb5_cit_follow_01,Citizens,resident,FOLLOWED,patrol,suspicious,54,safety,0,Ты за мной от самой лестницы идёшь.
+rb5_cit_follow_02,Citizens,resident,FOLLOWED,patrol,suspicious,56,safety,0,"Отстань, у меня с собой ничего нет."
+rb5_cit_follow_03,Citizens,resident,FOLLOWED,patrol,suspicious,58,safety,0,"Иди вперёд, я подожду..."
+rb5_cit_home_01,Citizens,resident,HOME_INTRUDE,social,angry,60,social,0,"Это моя комната, выйди."
+rb5_cit_home_02,Citizens,resident,HOME_INTRUDE,social,angry,62,social,0,Ты дверью ошибся? Тут живут.
+rb5_cit_home_03,Citizens,resident,HOME_INTRUDE,social,angry,64,social,1,"Ну зашёл, раз зашёл... чего надо?"
+rb5_cit_chest_01,Citizens,resident,CONTAINER_TOUCH,rob,angry,62,strike,0,Руки от шкафчика убрал!
+rb5_cit_chest_02,Citizens,resident,CONTAINER_TOUCH,rob,angry,64,strike,0,"Там мои вещи, не твои."
+rb5_cit_chest_03,Citizens,resident,CONTAINER_TOUCH,rob,angry,66,strike,0,Закрой. Медленно закрой.
+rb5_cit_bump_01,Citizens,resident,BODY_BUMP,social,angry,54,social,1,Ты чего толкаешься?
+rb5_cit_bump_02,Citizens,resident,BODY_BUMP,social,angry,56,social,0,Под ноги смотри.
+rb5_cit_bump_03,Citizens,resident,BODY_BUMP,social,angry,58,social,1,"Места мало, что ли?"
+rb5_cit_greetf_01,Citizens,resident,GREET_FRIEND,social,warm,48,social,1,"О, живой! Заходи, если что."
+rb5_cit_greetf_02,Citizens,resident,GREET_FRIEND,social,warm,50,social,1,Здорово. Тихо сегодня у нас.
+rb5_cit_greetf_03,Citizens,resident,GREET_FRIEND,social,warm,52,social,1,А я тебя вчера вспоминал.
+rb5_cit_greeth_01,Citizens,resident,GREET_HOSTILE,social,contempt,52,social,0,Опять ты. Проходи мимо.
+rb5_cit_greeth_02,Citizens,resident,GREET_HOSTILE,social,contempt,54,social,0,Мне с тобой говорить не о чем.
+rb5_cit_greeth_03,Citizens,resident,GREET_HOSTILE,social,contempt,56,social,0,Чего пришёл? Тебе тут не рады.
+rb5_cit_walkoff_01,Citizens,resident,CONV_WALKAWAY,social,angry,54,social,1,"Ну и иди, я не договорил..."
+rb5_cit_walkoff_02,Citizens,resident,CONV_WALKAWAY,social,angry,56,social,1,"Эй, я ещё не всё сказал!"
+rb5_cit_walkoff_03,Citizens,resident,CONV_WALKAWAY,social,angry,58,social,1,Ладно. Потом сам придёшь.
+rb5_cit_surr_01,Citizens,resident,SURRENDER,safety,plea,68,safety,0,"Всё, всё, бери что хочешь!"
+rb5_cit_surr_02,Citizens,resident,SURRENDER,safety,plea,70,safety,0,"Не надо, у меня семья!"
+rb5_cit_surr_03,Citizens,resident,SURRENDER,safety,plea,72,safety,0,"Сдаюсь, только не бей..."
+rb5_cit_win_01,Citizens,resident,ENEMY_DOWN,kill,fear,60,patrol,0,"Готов... господи, готов."
+rb5_cit_win_02,Citizens,resident,ENEMY_DOWN,kill,fear,62,patrol,0,Лежит. Больше не встанет.
+rb5_cit_win_03,Citizens,resident,ENEMY_DOWN,kill,fear,64,patrol,0,"Кончилось? Скажи, что кончилось."
+rb5_cit_dark_01,Citizens,resident,LIGHT_LOST,safety,alert,60,safety,1,Свет погас! Кто лампу разбил?
+rb5_cit_dark_02,Citizens,resident,LIGHT_LOST,safety,alert,62,safety,0,"Ничего не видно, стойте на месте."
+rb5_cit_dark_03,Citizens,resident,LIGHT_LOST,safety,alert,64,safety,1,Опять темнота... фонарь есть у кого?
+rb5_cit_water_01,Citizens,resident,WATER_RISING,safety,alert,60,safety,0,"Вода прибывает, ноги промочил."
+rb5_cit_water_02,Citizens,resident,WATER_RISING,safety,alert,62,safety,1,Откуда столько воды натекло?
+rb5_cit_water_03,Citizens,resident,WATER_RISING,safety,alert,64,safety,0,"Выше лезь, тут по пояс!"
+rb5_cit_acid_01,Citizens,resident,ACID_CONTACT,safety,pain,72,safety,0,Жжёт! Кислотой плеснуло!
+rb5_cit_acid_02,Citizens,resident,ACID_CONTACT,safety,pain,74,safety,0,"Не наступай, это кислота!"
+rb5_cit_acid_03,Citizens,resident,ACID_CONTACT,safety,pain,76,safety,0,Руку разъело... воды дайте!
+rb5_cit_needs_01,Citizens,resident,NEED_ASK,social,tired,48,eat,0,Поесть есть что? Второй день пустой.
+rb5_cit_needs_02,Citizens,resident,NEED_ASK,social,tired,50,eat,1,Глоток воды не найдётся?
+rb5_cit_needs_03,Citizens,resident,NEED_ASK,social,tired,52,eat,0,Хлеба не дашь? Я верну.
+rb5_cit_gift_01,Citizens,resident,GIFT_RECEIVED,social,warm,48,social,1,"Это мне? Ну спасибо, сосед."
+rb5_cit_gift_02,Citizens,resident,GIFT_RECEIVED,social,warm,50,social,1,Вот это дело. Не забуду.
+rb5_cit_gift_03,Citizens,resident,GIFT_RECEIVED,social,warm,52,social,1,Да ты что... правда отдаёшь?
+rb5_cit_locked_01,Citizens,resident,DOOR_LOCKED,patrol,tired,52,patrol,1,Заперто. Кто ключ унёс?
+rb5_cit_locked_02,Citizens,resident,DOOR_LOCKED,patrol,tired,54,patrol,0,"Дверь не поддаётся, хоть плачь."
+rb5_cit_locked_03,Citizens,resident,DOOR_LOCKED,patrol,tired,56,patrol,1,"Закрыли изнутри, что ли?"
+rb5_cit_collapse_01,Citizens,resident,COLLAPSE_NEAR,safety,panic,76,safety,0,"Потолок сыпется, назад!"
+rb5_cit_collapse_02,Citizens,resident,COLLAPSE_NEAR,safety,panic,78,safety,1,Плита рухнула! Все целы?
+rb5_cit_collapse_03,Citizens,resident,COLLAPSE_NEAR,safety,panic,80,safety,0,"Ещё чуть, и нас бы придавило..."
+rb5_cit_fog_01,Citizens,resident,ANOMALY_FOG,safety,fear,58,safety,0,Туман пошёл. Не нравится мне это.
+rb5_cit_fog_02,Citizens,resident,ANOMALY_FOG,safety,fear,60,safety,0,"Стены вспухли, гляди... уходим."
+rb5_cit_fog_03,Citizens,resident,ANOMALY_FOG,safety,fear,62,safety,0,В такой туман я не пойду.
+rb5_cit_loot_01,Citizens,resident,CORPSE_LOOT_WITNESS,rob,angry,60,rob,1,"Ты что, с мёртвого снимаешь?"
+rb5_cit_loot_02,Citizens,resident,CORPSE_LOOT_WITNESS,rob,angry,62,rob,0,"Он ещё не остыл, а ты по карманам."
+rb5_cit_loot_03,Citizens,resident,CORPSE_LOOT_WITNESS,rob,angry,64,rob,0,"Положи, это его родне."
+rb5_cit_limp_01,Citizens,resident,LIMP_INJURY,heal,pain,56,heal,0,Нога... не могу быстро.
+rb5_cit_limp_02,Citizens,resident,LIMP_INJURY,heal,pain,58,heal,0,"Подожди, я хромаю."
+rb5_cit_limp_03,Citizens,resident,LIMP_INJURY,heal,pain,60,heal,0,"Колено разбил, не догоню."
+rb5_liq_stare_01,Liquidators,soldier,PLAYER_STARE,social,command,56,social,0,Проблемы? Смотри в другую сторону.
+rb5_liq_stare_02,Liquidators,soldier,PLAYER_STARE,social,command,58,social,0,Документ есть? Тогда не пялься.
+rb5_liq_stare_03,Liquidators,soldier,PLAYER_STARE,social,command,60,social,0,Насмотришься в другой раз. Проходи.
+rb5_liq_follow_01,Liquidators,soldier,FOLLOWED,patrol,suspicious,58,safety,0,Хвост за мной. Остановись.
+rb5_liq_follow_02,Liquidators,soldier,FOLLOWED,patrol,suspicious,60,safety,0,"Ещё шаг следом, и положу."
+rb5_liq_follow_03,Liquidators,soldier,FOLLOWED,patrol,suspicious,62,safety,1,Зачем идёшь за патрулём?
+rb5_liq_home_01,Liquidators,soldier,HOME_INTRUDE,social,angry,64,social,0,Это пост. Посторонним выйти.
+rb5_liq_home_02,Liquidators,soldier,HOME_INTRUDE,social,angry,66,social,0,"Зона закрыта, разворачивайся."
+rb5_liq_home_03,Liquidators,soldier,HOME_INTRUDE,social,angry,68,social,0,Кто пустил? Наружу.
+rb5_liq_chest_01,Liquidators,soldier,CONTAINER_TOUCH,rob,angry,66,strike,0,Это казённое. Руки!
+rb5_liq_chest_02,Liquidators,soldier,CONTAINER_TOUCH,rob,angry,68,strike,0,"Ящик под охраной, отойди."
+rb5_liq_chest_03,Liquidators,soldier,CONTAINER_TOUCH,rob,angry,70,strike,0,"Ещё раз тронешь, будешь лежать."
+rb5_liq_bump_01,Liquidators,soldier,BODY_BUMP,social,angry,58,social,0,Дистанция!
+rb5_liq_bump_02,Liquidators,soldier,BODY_BUMP,social,angry,60,social,0,Не лезь под ствол.
+rb5_liq_bump_03,Liquidators,soldier,BODY_BUMP,social,angry,62,social,0,Отойди на шаг.
+rb5_liq_greetf_01,Liquidators,soldier,GREET_FRIEND,social,warm,52,social,1,"Свой. Проходи, тихо тут."
+rb5_liq_greetf_02,Liquidators,soldier,GREET_FRIEND,social,warm,54,social,1,"Здорово, боец. Чисто пока."
+rb5_liq_greetf_03,Liquidators,soldier,GREET_FRIEND,social,warm,56,social,1,Живой ещё? Хорошо.
+rb5_liq_greeth_01,Liquidators,soldier,GREET_HOSTILE,social,contempt,56,social,0,Тебя предупреждали. Не задерживайся.
+rb5_liq_greeth_02,Liquidators,soldier,GREET_HOSTILE,social,contempt,58,social,0,"Иди мимо, я тебя запомнил."
+rb5_liq_greeth_03,Liquidators,soldier,GREET_HOSTILE,social,contempt,60,social,0,"Слово скажешь не то, пожалеешь."
+rb5_liq_walkoff_01,Liquidators,soldier,CONV_WALKAWAY,social,angry,58,social,1,Разговор не закончен!
+rb5_liq_walkoff_02,Liquidators,soldier,CONV_WALKAWAY,social,angry,60,social,1,"Стоять, я не отпускал."
+rb5_liq_walkoff_03,Liquidators,soldier,CONV_WALKAWAY,social,angry,62,social,1,"Ушёл... ладно, запомню."
+rb5_liq_surr_01,Liquidators,soldier,SURRENDER,safety,plea,72,safety,0,"Не стреляй, сдаюсь!"
+rb5_liq_surr_02,Liquidators,soldier,SURRENDER,safety,plea,74,safety,0,"Оружие бросил, руки пустые!"
+rb5_liq_surr_03,Liquidators,soldier,SURRENDER,safety,plea,76,safety,0,"Всё, кончено, бери."
+rb5_liq_win_01,Liquidators,soldier,ENEMY_DOWN,kill,command,64,patrol,0,Минус один. Проверить тело.
+rb5_liq_win_02,Liquidators,soldier,ENEMY_DOWN,kill,command,66,patrol,0,Цель лежит. Держать сектор.
+rb5_liq_win_03,Liquidators,soldier,ENEMY_DOWN,kill,command,68,patrol,0,"Готов. Перезарядись, пока тихо."
+rb5_liq_dark_01,Liquidators,soldier,LIGHT_LOST,safety,command,64,safety,0,"Свет пропал, фонари включить!"
+rb5_liq_dark_02,Liquidators,soldier,LIGHT_LOST,safety,command,66,safety,0,"Темно, держаться спина к спине."
+rb5_liq_dark_03,Liquidators,soldier,LIGHT_LOST,safety,command,68,safety,0,Кто лампу снял? Не двигаться.
+rb5_liq_water_01,Liquidators,soldier,WATER_RISING,safety,command,64,safety,0,"Вода по колено, медленнее."
+rb5_liq_water_02,Liquidators,soldier,WATER_RISING,safety,command,66,safety,0,"Затапливает, выше по лестнице!"
+rb5_liq_water_03,Liquidators,soldier,WATER_RISING,safety,command,68,safety,0,Патроны над водой держи!
+rb5_liq_acid_01,Liquidators,soldier,ACID_CONTACT,safety,pain,76,safety,0,Кислота! Не лезь без костюма!
+rb5_liq_acid_02,Liquidators,soldier,ACID_CONTACT,safety,pain,78,safety,0,"Прожгло перчатку, отхожу."
+rb5_liq_acid_03,Liquidators,soldier,ACID_CONTACT,safety,pain,80,safety,0,"Обходи лужу, она едкая."
+rb5_liq_needs_01,Liquidators,soldier,NEED_ASK,social,tired,52,eat,0,"Паёк кончился. Делись, если есть."
+rb5_liq_needs_02,Liquidators,soldier,NEED_ASK,social,tired,54,eat,0,"Воды глоток, и я в строю."
+rb5_liq_needs_03,Liquidators,soldier,NEED_ASK,social,tired,56,eat,0,"Сутки без еды, ноги ватные."
+rb5_liq_gift_01,Liquidators,soldier,GIFT_RECEIVED,social,warm,52,social,1,Принял. Спасибо за помощь.
+rb5_liq_gift_02,Liquidators,soldier,GIFT_RECEIVED,social,warm,54,social,1,Пригодится. Буду должен.
+rb5_liq_gift_03,Liquidators,soldier,GIFT_RECEIVED,social,warm,56,social,1,Это по делу. Запомню.
+rb5_liq_locked_01,Liquidators,soldier,DOOR_LOCKED,patrol,tired,56,patrol,0,"Дверь заблокирована, ищи обход."
+rb5_liq_locked_02,Liquidators,soldier,DOOR_LOCKED,patrol,tired,58,patrol,1,Заперто. Ломать будем?
+rb5_liq_locked_03,Liquidators,soldier,DOOR_LOCKED,patrol,tired,60,patrol,0,"Гермодверь закрыта, назад."
+rb5_liq_collapse_01,Liquidators,soldier,COLLAPSE_NEAR,safety,command,80,safety,0,"Обвал! Назад, назад!"
+rb5_liq_collapse_02,Liquidators,soldier,COLLAPSE_NEAR,safety,command,82,safety,0,"Перекрытие ушло, перекличка!"
+rb5_liq_collapse_03,Liquidators,soldier,COLLAPSE_NEAR,safety,command,84,safety,0,"Пыль осядет, тогда пойдём."
+rb5_liq_fog_01,Liquidators,soldier,ANOMALY_FOG,safety,command,62,safety,0,Туман. Противогазы надеть.
+rb5_liq_fog_02,Liquidators,soldier,ANOMALY_FOG,safety,command,64,safety,0,"Стены поплыли, отходим к лестнице."
+rb5_liq_fog_03,Liquidators,soldier,ANOMALY_FOG,safety,command,66,safety,0,В туман не соваться без приказа.
+rb5_liq_loot_01,Liquidators,soldier,CORPSE_LOOT_WITNESS,rob,angry,64,rob,0,Мародёрство. Отойди от тела.
+rb5_liq_loot_02,Liquidators,soldier,CORPSE_LOOT_WITNESS,rob,angry,66,rob,0,"Положи на место, не твоё."
+rb5_liq_loot_03,Liquidators,soldier,CORPSE_LOOT_WITNESS,rob,angry,68,rob,0,"Ещё раз полезешь к мёртвым, ляжешь рядом."
+rb5_liq_limp_01,Liquidators,soldier,LIMP_INJURY,heal,pain,60,heal,0,"Ранен в ногу, прикрой."
+rb5_liq_limp_02,Liquidators,soldier,LIMP_INJURY,heal,pain,62,heal,0,"Иду медленно, не бросайте."
+rb5_liq_limp_03,Liquidators,soldier,LIMP_INJURY,heal,pain,64,heal,1,Нога не держит. Кто рядом?
+rb5_sci_stare_01,Scientists,scientist,PLAYER_STARE,social,suspicious,50,social,1,"Простите, вам что-то нужно?"
+rb5_sci_stare_02,Scientists,scientist,PLAYER_STARE,social,suspicious,52,social,1,Вы так смотрите... что-то не так?
+rb5_sci_stare_03,Scientists,scientist,PLAYER_STARE,social,suspicious,54,social,0,"Если есть вопрос, задайте его."
+rb5_sci_follow_01,Scientists,scientist,FOLLOWED,patrol,suspicious,52,safety,0,Вы идёте за мной уже долго.
+rb5_sci_follow_02,Scientists,scientist,FOLLOWED,patrol,suspicious,54,safety,0,"Пожалуйста, не ходите следом."
+rb5_sci_follow_03,Scientists,scientist,FOLLOWED,patrol,suspicious,56,safety,0,"Я ничего ценного не несу, правда."
+rb5_sci_home_01,Scientists,scientist,HOME_INTRUDE,social,angry,58,social,0,"Сюда нельзя, здесь лаборатория."
+rb5_sci_home_02,Scientists,scientist,HOME_INTRUDE,social,angry,60,social,0,"Осторожно, не трогайте пробирки!"
+rb5_sci_home_03,Scientists,scientist,HOME_INTRUDE,social,angry,62,social,0,Вы ко мне? Я занят.
+rb5_sci_chest_01,Scientists,scientist,CONTAINER_TOUCH,rob,angry,60,strike,0,"Не открывайте, там образцы!"
+rb5_sci_chest_02,Scientists,scientist,CONTAINER_TOUCH,rob,angry,62,strike,0,"Это журнал наблюдений, положите."
+rb5_sci_chest_03,Scientists,scientist,CONTAINER_TOUCH,rob,angry,64,strike,0,"Без перчаток не трогайте, прошу."
+rb5_sci_bump_01,Scientists,scientist,BODY_BUMP,social,angry,52,social,0,"Ой, осторожнее!"
+rb5_sci_bump_02,Scientists,scientist,BODY_BUMP,social,angry,54,social,0,Вы чуть не выбили у меня колбу.
+rb5_sci_bump_03,Scientists,scientist,BODY_BUMP,social,angry,56,social,0,"Извините... то есть, вы извините."
+rb5_sci_greetf_01,Scientists,scientist,GREET_FRIEND,social,warm,46,social,1,"А, это вы! Хорошо, что зашли."
+rb5_sci_greetf_02,Scientists,scientist,GREET_FRIEND,social,warm,48,social,1,Рад видеть. Есть новости.
+rb5_sci_greetf_03,Scientists,scientist,GREET_FRIEND,social,warm,50,social,1,"Вы живы, это главное."
+rb5_sci_greeth_01,Scientists,scientist,GREET_HOSTILE,social,contempt,50,social,0,Я бы предпочёл с вами не говорить.
+rb5_sci_greeth_02,Scientists,scientist,GREET_HOSTILE,social,contempt,52,social,0,"Уходите, мне некогда."
+rb5_sci_greeth_03,Scientists,scientist,GREET_HOSTILE,social,contempt,54,social,0,После прошлого раза... нет.
+rb5_sci_walkoff_01,Scientists,scientist,CONV_WALKAWAY,social,angry,52,social,1,"Подождите, я не объяснил главного!"
+rb5_sci_walkoff_02,Scientists,scientist,CONV_WALKAWAY,social,angry,54,social,1,Вы даже не дослушали...
+rb5_sci_walkoff_03,Scientists,scientist,CONV_WALKAWAY,social,angry,56,social,1,"Ну что ж, как хотите."
+rb5_sci_surr_01,Scientists,scientist,SURRENDER,safety,plea,66,safety,0,"Не стреляйте, я учёный!"
+rb5_sci_surr_02,Scientists,scientist,SURRENDER,safety,plea,68,safety,0,"Я безоружен, клянусь!"
+rb5_sci_surr_03,Scientists,scientist,SURRENDER,safety,plea,70,safety,0,"Берите записи, только не убивайте."
+rb5_sci_win_01,Scientists,scientist,ENEMY_DOWN,kill,fear,58,patrol,0,Он мёртв? Он правда мёртв...
+rb5_sci_win_02,Scientists,scientist,ENEMY_DOWN,kill,fear,60,patrol,1,Меня трясёт. Это нормально?
+rb5_sci_win_03,Scientists,scientist,ENEMY_DOWN,kill,fear,62,patrol,0,Надо осмотреть тело. Потом.
+rb5_sci_dark_01,Scientists,scientist,LIGHT_LOST,safety,alert,58,safety,1,Свет! Где резервное питание?
+rb5_sci_dark_02,Scientists,scientist,LIGHT_LOST,safety,alert,60,safety,0,В темноте я ничего не найду.
+rb5_sci_dark_03,Scientists,scientist,LIGHT_LOST,safety,alert,62,safety,1,"Лампа перегорела, или её разбили?"
+rb5_sci_water_01,Scientists,scientist,WATER_RISING,safety,alert,58,safety,0,Вода у приборов! Поднимите ящики!
+rb5_sci_water_02,Scientists,scientist,WATER_RISING,safety,alert,60,safety,1,Течёт где-то выше. Слышите?
+rb5_sci_water_03,Scientists,scientist,WATER_RISING,safety,alert,62,safety,0,"Не трогайте провода, тут мокро!"
+rb5_sci_acid_01,Scientists,scientist,ACID_CONTACT,safety,pain,70,safety,0,"Это кислота, не дышите парами!"
+rb5_sci_acid_02,Scientists,scientist,ACID_CONTACT,safety,pain,72,safety,0,Нейтрализовать бы... нечем.
+rb5_sci_acid_03,Scientists,scientist,ACID_CONTACT,safety,pain,74,safety,0,"Кожа горит... промыть, срочно."
+rb5_sci_needs_01,Scientists,scientist,NEED_ASK,social,tired,46,eat,0,"Я забыл поесть. Кажется, вчера."
+rb5_sci_needs_02,Scientists,scientist,NEED_ASK,social,tired,48,eat,0,Воды бы. Голова не работает.
+rb5_sci_needs_03,Scientists,scientist,NEED_ASK,social,tired,50,eat,1,У вас нет чего-нибудь съестного?
+rb5_sci_gift_01,Scientists,scientist,GIFT_RECEIVED,social,warm,46,social,1,"Это же то, что нужно! Спасибо."
+rb5_sci_gift_02,Scientists,scientist,GIFT_RECEIVED,social,warm,48,social,1,"Ценная вещь. Я запишу, от кого."
+rb5_sci_gift_03,Scientists,scientist,GIFT_RECEIVED,social,warm,50,social,1,Вы мне здорово помогли.
+rb5_sci_locked_01,Scientists,scientist,DOOR_LOCKED,patrol,tired,50,patrol,0,Заперто. Код я не помню.
+rb5_sci_locked_02,Scientists,scientist,DOOR_LOCKED,patrol,tired,52,patrol,0,Дверь не открывается. Странно.
+rb5_sci_locked_03,Scientists,scientist,DOOR_LOCKED,patrol,tired,54,patrol,0,Кто-то закрыл изнутри.
+rb5_sci_collapse_01,Scientists,scientist,COLLAPSE_NEAR,safety,panic,74,safety,0,Перекрытие не выдержало!
+rb5_sci_collapse_02,Scientists,scientist,COLLAPSE_NEAR,safety,panic,76,safety,0,Трещины пошли ещё вчера... я говорил.
+rb5_sci_collapse_03,Scientists,scientist,COLLAPSE_NEAR,safety,panic,78,safety,0,Все целы? Отзовитесь!
+rb5_sci_fog_01,Scientists,scientist,ANOMALY_FOG,safety,fear,56,safety,0,"Туман неоднородный, не входите."
+rb5_sci_fog_02,Scientists,scientist,ANOMALY_FOG,safety,fear,58,safety,0,Наросты растут на глазах... уходим.
+rb5_sci_fog_03,Scientists,scientist,ANOMALY_FOG,safety,fear,60,safety,0,Мне нужен образец. Но не сейчас.
+rb5_sci_loot_01,Scientists,scientist,CORPSE_LOOT_WITNESS,rob,angry,58,rob,1,Вы обираете мёртвого?
+rb5_sci_loot_02,Scientists,scientist,CORPSE_LOOT_WITNESS,rob,angry,60,rob,0,Оставьте ему хоть что-то.
+rb5_sci_loot_03,Scientists,scientist,CORPSE_LOOT_WITNESS,rob,angry,62,rob,0,"Записи его не трогайте, они мне нужны."
+rb5_sci_limp_01,Scientists,scientist,LIMP_INJURY,heal,pain,54,heal,0,Нога... я не могу идти быстро.
+rb5_sci_limp_02,Scientists,scientist,LIMP_INJURY,heal,pain,56,heal,0,"Растяжение, наверное. Подождите."
+rb5_sci_limp_03,Scientists,scientist,LIMP_INJURY,heal,pain,58,heal,0,Опереться бы на что-то.
+rb5_cul_stare_01,Cultists,cultist,PLAYER_STARE,social,suspicious,52,social,0,Бетон видит тебя. И я вижу.
+rb5_cul_stare_02,Cultists,cultist,PLAYER_STARE,social,suspicious,54,social,0,"Смотри, смотри. Запоминай лицо."
+rb5_cul_stare_03,Cultists,cultist,PLAYER_STARE,social,suspicious,56,social,1,Что ты ищешь в моих глазах?
+rb5_cul_follow_01,Cultists,cultist,FOLLOWED,patrol,suspicious,54,safety,0,"Ты идёшь за мной. Значит, позвали."
+rb5_cul_follow_02,Cultists,cultist,FOLLOWED,patrol,suspicious,56,safety,0,Не ступай по моим следам.
+rb5_cul_follow_03,Cultists,cultist,FOLLOWED,patrol,suspicious,58,safety,0,"Стены шепчут, что ты рядом."
+rb5_cul_home_01,Cultists,cultist,HOME_INTRUDE,social,angry,60,social,0,Это святое место. Разуйся или уйди.
+rb5_cul_home_02,Cultists,cultist,HOME_INTRUDE,social,angry,62,social,0,Ты вошёл без зова.
+rb5_cul_home_03,Cultists,cultist,HOME_INTRUDE,social,angry,64,social,0,Здесь молятся. Выйди.
+rb5_cul_chest_01,Cultists,cultist,CONTAINER_TOUCH,rob,angry,62,strike,0,Это дары Хрущу. Не тронь.
+rb5_cul_chest_02,Cultists,cultist,CONTAINER_TOUCH,rob,angry,64,strike,0,Руки прочь от святого.
+rb5_cul_chest_03,Cultists,cultist,CONTAINER_TOUCH,rob,angry,66,strike,0,"Возьмёшь, и стены тебя запомнят."
+rb5_cul_bump_01,Cultists,cultist,BODY_BUMP,social,angry,54,social,0,Не касайся меня.
+rb5_cul_bump_02,Cultists,cultist,BODY_BUMP,social,angry,56,social,0,Осторожно. Я несу слово.
+rb5_cul_bump_03,Cultists,cultist,BODY_BUMP,social,angry,58,social,0,Ты толкнул избранного.
+rb5_cul_greetf_01,Cultists,cultist,GREET_FRIEND,social,awe,48,social,1,Брат. Хрущ привёл тебя.
+rb5_cul_greetf_02,Cultists,cultist,GREET_FRIEND,social,awe,50,social,1,Мир твоему этажу.
+rb5_cul_greetf_03,Cultists,cultist,GREET_FRIEND,social,awe,52,social,1,Ты вернулся. Так и должно быть.
+rb5_cul_greeth_01,Cultists,cultist,GREET_HOSTILE,social,contempt,52,social,0,"Тебе здесь не рады. Ни я, ни стены."
+rb5_cul_greeth_02,Cultists,cultist,GREET_HOSTILE,social,contempt,54,social,0,"Уходи, нечистый."
+rb5_cul_greeth_03,Cultists,cultist,GREET_HOSTILE,social,contempt,56,social,0,Ты осквернил порог. Прочь.
+rb5_cul_walkoff_01,Cultists,cultist,CONV_WALKAWAY,social,angry,54,social,1,Слово не дослушал... пожалеешь.
+rb5_cul_walkoff_02,Cultists,cultist,CONV_WALKAWAY,social,angry,56,social,1,Иди. Бетон всё равно догонит.
+rb5_cul_walkoff_03,Cultists,cultist,CONV_WALKAWAY,social,angry,58,social,1,Уходишь от истины?
+rb5_cul_surr_01,Cultists,cultist,SURRENDER,safety,plea,68,safety,0,Пощади... я ещё не готов.
+rb5_cul_surr_02,Cultists,cultist,SURRENDER,safety,plea,70,safety,0,"Не убивай, я отрекаюсь!"
+rb5_cul_surr_03,Cultists,cultist,SURRENDER,safety,plea,72,safety,0,Бери. Мне больше ничего не надо.
+rb5_cul_win_01,Cultists,cultist,ENEMY_DOWN,kill,awe,60,patrol,0,Ушёл в бетон. Хорошо.
+rb5_cul_win_02,Cultists,cultist,ENEMY_DOWN,kill,awe,62,patrol,0,Стены приняли его.
+rb5_cul_win_03,Cultists,cultist,ENEMY_DOWN,kill,awe,64,patrol,0,Ещё одна душа в перекрытиях.
+rb5_cul_dark_01,Cultists,cultist,LIGHT_LOST,safety,alert,60,safety,0,Тьма пришла. Молчите.
+rb5_cul_dark_02,Cultists,cultist,LIGHT_LOST,safety,alert,62,safety,0,"Свет ушёл, значит, так надо."
+rb5_cul_dark_03,Cultists,cultist,LIGHT_LOST,safety,alert,64,safety,0,В темноте слышно лучше. Слушайте.
+rb5_cul_water_01,Cultists,cultist,WATER_RISING,safety,alert,60,safety,0,Вода идёт сверху. Знак.
+rb5_cul_water_02,Cultists,cultist,WATER_RISING,safety,alert,62,safety,0,"Омовение... нет, это потоп!"
+rb5_cul_water_03,Cultists,cultist,WATER_RISING,safety,alert,64,safety,0,Хрущ плачет. Уходите выше.
+rb5_cul_acid_01,Cultists,cultist,ACID_CONTACT,safety,pain,72,safety,0,Жжёт! Испытание...
+rb5_cul_acid_02,Cultists,cultist,ACID_CONTACT,safety,pain,74,safety,0,"Не трогай, это яд стен."
+rb5_cul_acid_03,Cultists,cultist,ACID_CONTACT,safety,pain,76,safety,0,"Кожа горит... терпи, терпи."
+rb5_cul_needs_01,Cultists,cultist,NEED_ASK,social,tired,48,eat,1,Пост долгий. Хлеба не найдётся?
+rb5_cul_needs_02,Cultists,cultist,NEED_ASK,social,tired,50,eat,0,Воды. Только глоток.
+rb5_cul_needs_03,Cultists,cultist,NEED_ASK,social,tired,52,eat,0,Голод очищает... но дай поесть.
+rb5_cul_gift_01,Cultists,cultist,GIFT_RECEIVED,social,warm,48,social,1,Дар принят. Хрущ видит.
+rb5_cul_gift_02,Cultists,cultist,GIFT_RECEIVED,social,warm,50,social,1,Ты щедр. Это зачтётся.
+rb5_cul_gift_03,Cultists,cultist,GIFT_RECEIVED,social,warm,52,social,1,Благословен твой этаж.
+rb5_cul_locked_01,Cultists,cultist,DOOR_LOCKED,patrol,tired,52,patrol,0,"Дверь закрыта. Значит, не время."
+rb5_cul_locked_02,Cultists,cultist,DOOR_LOCKED,patrol,tired,54,patrol,0,Стены не пускают.
+rb5_cul_locked_03,Cultists,cultist,DOOR_LOCKED,patrol,tired,56,patrol,0,Заперто. Помолимся и попробуем снова.
+rb5_cul_collapse_01,Cultists,cultist,COLLAPSE_NEAR,safety,panic,76,safety,0,Перекрытие гневается!
+rb5_cul_collapse_02,Cultists,cultist,COLLAPSE_NEAR,safety,panic,78,safety,1,Плита пала. Кто под ней?
+rb5_cul_collapse_03,Cultists,cultist,COLLAPSE_NEAR,safety,panic,80,safety,0,Бетон берёт своё...
+rb5_cul_fog_01,Cultists,cultist,ANOMALY_FOG,safety,awe,58,safety,0,Туман пришёл. Встречайте.
+rb5_cul_fog_02,Cultists,cultist,ANOMALY_FOG,safety,awe,60,safety,0,Стены дышат! Смотрите!
+rb5_cul_fog_03,Cultists,cultist,ANOMALY_FOG,safety,awe,62,safety,0,Не бойтесь тумана. Бойтесь себя.
+rb5_cul_loot_01,Cultists,cultist,CORPSE_LOOT_WITNESS,rob,angry,60,rob,0,Мёртвое принадлежит стенам.
+rb5_cul_loot_02,Cultists,cultist,CORPSE_LOOT_WITNESS,rob,angry,62,rob,0,Не грабь ушедшего.
+rb5_cul_loot_03,Cultists,cultist,CORPSE_LOOT_WITNESS,rob,angry,64,rob,0,Оставь ему дорогу. Положи.
+rb5_cul_limp_01,Cultists,cultist,LIMP_INJURY,heal,pain,56,heal,0,Нога не служит... испытание.
+rb5_cul_limp_02,Cultists,cultist,LIMP_INJURY,heal,pain,58,heal,0,"Я дойду. Медленно, но дойду."
+rb5_cul_limp_03,Cultists,cultist,LIMP_INJURY,heal,pain,60,heal,0,"Помоги, брат. Ступить не могу."
+rb5_wld_stare_01,Wild,savage,PLAYER_STARE,social,suspicious,54,social,1,Чего? Чего смотришь?
+rb5_wld_stare_02,Wild,savage,PLAYER_STARE,social,suspicious,56,social,0,Глаза... не смотри так.
+rb5_wld_stare_03,Wild,savage,PLAYER_STARE,social,suspicious,58,social,1,Ты кто? Ты чей?
+rb5_wld_follow_01,Wild,savage,FOLLOWED,patrol,suspicious,56,safety,0,Сзади! Сзади ходит!
+rb5_wld_follow_02,Wild,savage,FOLLOWED,patrol,suspicious,58,safety,0,Не ходи за мной. Не ходи.
+rb5_wld_follow_03,Wild,savage,FOLLOWED,patrol,suspicious,60,safety,0,Ты идёшь. Я вижу.
+rb5_wld_home_01,Wild,savage,HOME_INTRUDE,social,angry,62,social,0,Моё! Тут моё!
+rb5_wld_home_02,Wild,savage,HOME_INTRUDE,social,angry,64,social,0,Уходи из норы!
+rb5_wld_home_03,Wild,savage,HOME_INTRUDE,social,angry,66,social,0,Кто пустил? Уходи!
+rb5_wld_chest_01,Wild,savage,CONTAINER_TOUCH,rob,angry,64,strike,0,Не трогай! Моё!
+rb5_wld_chest_02,Wild,savage,CONTAINER_TOUCH,rob,angry,66,strike,0,"Положи. Положи, сказал."
+rb5_wld_chest_03,Wild,savage,CONTAINER_TOUCH,rob,angry,68,strike,0,Это я нашёл!
+rb5_wld_bump_01,Wild,savage,BODY_BUMP,social,angry,56,social,0,Ай! Не толкай!
+rb5_wld_bump_02,Wild,savage,BODY_BUMP,social,angry,58,social,0,Отойди.
+rb5_wld_bump_03,Wild,savage,BODY_BUMP,social,angry,60,social,1,Чего лезешь?
+rb5_wld_greetf_01,Wild,savage,GREET_FRIEND,social,warm,50,social,1,Ты. Ты хороший.
+rb5_wld_greetf_02,Wild,savage,GREET_FRIEND,social,warm,52,social,1,Пришёл! Еда есть?
+rb5_wld_greetf_03,Wild,savage,GREET_FRIEND,social,warm,54,social,1,Знаю тебя. Знаю.
+rb5_wld_greeth_01,Wild,savage,GREET_HOSTILE,social,contempt,54,social,0,Ты плохой. Уходи.
+rb5_wld_greeth_02,Wild,savage,GREET_HOSTILE,social,contempt,56,social,0,Не подходи. Укушу.
+rb5_wld_greeth_03,Wild,savage,GREET_HOSTILE,social,contempt,58,social,0,Опять ты... уходи.
+rb5_wld_walkoff_01,Wild,savage,CONV_WALKAWAY,social,angry,56,social,1,Куда? Куда пошёл?
+rb5_wld_walkoff_02,Wild,savage,CONV_WALKAWAY,social,angry,58,social,1,Ушёл... ну и уходи.
+rb5_wld_walkoff_03,Wild,savage,CONV_WALKAWAY,social,angry,60,social,1,Стой! Ещё не всё.
+rb5_wld_surr_01,Wild,savage,SURRENDER,safety,plea,70,safety,0,Не бей! Не бей!
+rb5_wld_surr_02,Wild,savage,SURRENDER,safety,plea,72,safety,0,Всё! Всё отдам!
+rb5_wld_surr_03,Wild,savage,SURRENDER,safety,plea,74,safety,0,Отпусти... я уйду.
+rb5_wld_win_01,Wild,savage,ENEMY_DOWN,kill,relief,62,patrol,0,Лежит. Не шевелится.
+rb5_wld_win_02,Wild,savage,ENEMY_DOWN,kill,relief,64,patrol,0,Моя взяла!
+rb5_wld_win_03,Wild,savage,ENEMY_DOWN,kill,relief,66,patrol,0,Всё. Тихо стало.
+rb5_wld_dark_01,Wild,savage,LIGHT_LOST,safety,panic,62,safety,0,Темно! Темно стало!
+rb5_wld_dark_02,Wild,savage,LIGHT_LOST,safety,panic,64,safety,1,Кто свет съел?
+rb5_wld_dark_03,Wild,savage,LIGHT_LOST,safety,panic,66,safety,0,Ничего не вижу...
+rb5_wld_water_01,Wild,savage,WATER_RISING,safety,alert,62,safety,0,Мокро! Вода!
+rb5_wld_water_02,Wild,savage,WATER_RISING,safety,alert,64,safety,0,Вода идёт. Наверх!
+rb5_wld_water_03,Wild,savage,WATER_RISING,safety,alert,66,safety,0,Холодная...
+rb5_wld_acid_01,Wild,savage,ACID_CONTACT,safety,pain,74,safety,0,Жжёт! Жжёт!
+rb5_wld_acid_02,Wild,savage,ACID_CONTACT,safety,pain,76,safety,0,Не наступай! Кусается!
+rb5_wld_acid_03,Wild,savage,ACID_CONTACT,safety,pain,78,safety,1,"Больно... вода, где вода?"
+rb5_wld_needs_01,Wild,savage,NEED_ASK,social,tired,50,eat,0,Есть хочу.
+rb5_wld_needs_02,Wild,savage,NEED_ASK,social,tired,52,eat,0,Дай. Дай поесть.
+rb5_wld_needs_03,Wild,savage,NEED_ASK,social,tired,54,eat,0,Пить... пить дай.
+rb5_wld_gift_01,Wild,savage,GIFT_RECEIVED,social,warm,50,social,1,Мне? Мне?!
+rb5_wld_gift_02,Wild,savage,GIFT_RECEIVED,social,warm,52,social,1,Хорошо. Хороший.
+rb5_wld_gift_03,Wild,savage,GIFT_RECEIVED,social,warm,54,social,1,Беру. Моё теперь.
+rb5_wld_locked_01,Wild,savage,DOOR_LOCKED,patrol,tired,54,patrol,0,Закрыто! Не пускает!
+rb5_wld_locked_02,Wild,savage,DOOR_LOCKED,patrol,tired,56,patrol,0,Дверь злая.
+rb5_wld_locked_03,Wild,savage,DOOR_LOCKED,patrol,tired,58,patrol,0,Открой! Открой!
+rb5_wld_collapse_01,Wild,savage,COLLAPSE_NEAR,safety,panic,78,safety,0,Падает! Всё падает!
+rb5_wld_collapse_02,Wild,savage,COLLAPSE_NEAR,safety,panic,80,safety,0,Потолок упал...
+rb5_wld_collapse_03,Wild,savage,COLLAPSE_NEAR,safety,panic,82,safety,0,Бежим! Бежим!
+rb5_wld_fog_01,Wild,savage,ANOMALY_FOG,safety,panic,60,safety,0,Туман. Плохо. Плохо.
+rb5_wld_fog_02,Wild,savage,ANOMALY_FOG,safety,panic,62,safety,0,Стены живые... уходим.
+rb5_wld_fog_03,Wild,savage,ANOMALY_FOG,safety,panic,64,safety,0,Не пойду туда!
+rb5_wld_loot_01,Wild,savage,CORPSE_LOOT_WITNESS,rob,angry,62,rob,0,Это моё! Я первый!
+rb5_wld_loot_02,Wild,savage,CORPSE_LOOT_WITNESS,rob,angry,64,rob,0,Не трогай мёртвого!
+rb5_wld_loot_03,Wild,savage,CORPSE_LOOT_WITNESS,rob,angry,66,rob,0,Отдай! Отдай его вещи!
+rb5_wld_limp_01,Wild,savage,LIMP_INJURY,heal,pain,58,heal,0,Нога... больно.
+rb5_wld_limp_02,Wild,savage,LIMP_INJURY,heal,pain,60,heal,0,Не могу бежать.
+rb5_wld_limp_03,Wild,savage,LIMP_INJURY,heal,pain,62,heal,0,Хромаю... подожди.
