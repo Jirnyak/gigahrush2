@@ -1313,7 +1313,7 @@ void stamp_serpentine(MacroGrid& g, SubField<CellType>& sm, int cx0, int y0,
                 const int sy = lowSide ? 16 + 2 * (24 - i) + pair
                                        : 16 + 2 * (i - 1) + pair;
                 for (int SX = lane; SX < lane + 8; ++SX)
-                    for (int L = i - 2; L < i; ++L)
+                    for (int L = i > 1 ? i - 2 : 0; L < i; ++L)
                         put_sub(g, sm, cx0, y0, baseZ, SX, sy, L,
                                 mats().dirty_concrete);
             }

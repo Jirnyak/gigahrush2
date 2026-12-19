@@ -842,7 +842,7 @@ void stamp_stair(MacroGrid& g, SubField<CellType>& sm, const PlanStair& st,
         for (int dx = 0; dx < 2; ++dx) {
             const int SX = 5 + 2 * (i - 1) + dx;
             for (int SY = 0; SY < 8; ++SY)
-                for (int L = i - 2; L < i; ++L)
+                for (int L = i > 1 ? i - 2 : 0; L < i; ++L)
                     put_sub(g, sm, X, Y, b, SX, SY, L,
                             L == i - 1 ? treadMat : baseMat);
         }

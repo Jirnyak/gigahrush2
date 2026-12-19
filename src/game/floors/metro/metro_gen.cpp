@@ -830,7 +830,7 @@ void met_stamp_secrets(MacroGrid& g, SubField<CellType>& sm,
             for (int s = 0; s < 32; ++s) {
                 put_sub(g, sm, bx, st.yPlatS0 + 1, 10, 4, s, s, pipe);
                 put_sub(g, sm, bx, st.yPlatN1 - 1, 10, 4, -s, s, pipe);
-                if ((s & 3) == 0) {
+                if ((s & 3) == 0 && s > 0) {
                     put_sub(g, sm, bx, st.yPlatS0 + 1, 10, 3, s, s - 1, rust);
                     put_sub(g, sm, bx, st.yPlatN1 - 1, 10, 3, -s, s - 1, rust);
                 }
