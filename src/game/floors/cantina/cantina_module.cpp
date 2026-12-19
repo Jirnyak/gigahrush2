@@ -28,7 +28,6 @@ inline constexpr int kCaCellarX = 40;
 inline constexpr int kCaCellarY = 88;
 inline constexpr int kCaColdX = 114;
 inline constexpr int kCaColdY = 46;
-inline constexpr std::uint32_t kCaMaxLights = 300u;
 
 inline std::uint32_t ca_ci(int x, int y, int z) {
     return static_cast<std::uint32_t>(
@@ -182,10 +181,8 @@ Entity ca_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
 
 bool ca_try_hang_light(Registry& reg, const World& world, LayerId layer,
                        std::vector<std::uint64_t>& occupied,
-                       std::uint32_t& lightCount,
                        int supX, int supY, int supZ, std::uint8_t hangFace,
                        PropId pid, LightId lid, float dropM, float yaw) {
-    if (lightCount >= kCaMaxLights) return false;
     const int ax = anchor_face_axis(hangFace);
     const int dir = anchor_face_dir(hangFace);
     const int wx = wrap_macro(supX);
@@ -206,7 +203,6 @@ bool ca_try_hang_light(Registry& reg, const World& world, LayerId layer,
     if (e == entt::null) return false;
     attach_prop_light(reg, e, lid);
     ca_bit_set(occupied, ci);
-    ++lightCount;
     return true;
 }
 
@@ -239,12 +235,11 @@ constexpr float ca_prop_half_h(PropId id) {
 
 Entity ca_try_stand_prop(Registry& reg, const World& world, LayerId layer,
                          std::vector<std::uint64_t>& occupied,
-                         std::uint32_t& lightCount, int number,
+                         int number,
                          std::uint32_t seed, int floorX, int floorY, int floorZ,
                          std::uint8_t floorFace, std::uint8_t backFace,
                          PropId pid, InteractId iid, LightId lid,
                          CaCrateKind crateKind) {
-    if (lid != kNoLight && lightCount >= kCaMaxLights) lid = kNoLight;
     const int ax = anchor_face_axis(floorFace);
     const int dir = anchor_face_dir(floorFace);
     const int fx = wrap_macro(floorX);
@@ -286,7 +281,6 @@ Entity ca_try_stand_prop(Registry& reg, const World& world, LayerId layer,
     if (iid != kNoInteract) attach_prop_interact(reg, e, iid);
     if (lid != kNoLight) {
         attach_prop_light(reg, e, lid);
-        ++lightCount;
     }
     ca_attach_crate_kind(reg, e, crateKind, number, seed);
     ca_bit_set(occupied, ci);
@@ -328,7 +322,6 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
     std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
     constexpr float kHalfPi = 1.5707963267948966f;
     std::uint32_t placed = 0u;
-    std::uint32_t lights = 0u;
 
     const LightId lDrl = light_row("drl_fluorescent");
     const LightId lBulb = light_row("bare_bulb");
@@ -362,42 +355,42 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
             light_row("lift_beacon_red"),
             lDuty,
         };
-        if (ca_try_hang_light(reg, world, layer, occupied, lights,
+        if (ca_try_hang_light(reg, world, layer, occupied,
                               cx + 1, cy + 1, 5, anchor_face_pack(0, +1),
                               PropId::BareBulb,
                               navBeacon[(hub + navRot) & 3], 0.16f, 0.0f))
             ++placed;
-        if (ca_try_hang_light(reg, world, layer, occupied, lights,
+        if (ca_try_hang_light(reg, world, layer, occupied,
                               cx - 1, cy - 1, 5, anchor_face_pack(0, -1),
                               PropId::FloodLamp, lDrl, 0.18f, 0.0f))
             ++placed;
-        if (ca_try_hang_light(reg, world, layer, occupied, lights, cx + 4, cy,
+        if (ca_try_hang_light(reg, world, layer, occupied, cx + 4, cy,
                               7, downFace, PropId::FloodLamp, lSodium, 0.18f,
                               0.0f))
             ++placed;
-        if (ca_try_hang_light(reg, world, layer, occupied, lights, cx - 4, cy,
+        if (ca_try_hang_light(reg, world, layer, occupied, cx - 4, cy,
                               7, downFace, PropId::FloodLamp, lDrl, 0.18f,
                               0.0f))
             ++placed;
 
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               lh ^ 0xCA01u, cx + 3, cy + 3, 2, upFace,
                               anchor_face_pack(0, -1), PropId::SupplyCrate,
                               kNoInteract, kNoLight, kCaCratePublic) !=
             entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               lh ^ 0xCA02u, cx - 3, cy + 3, 2, upFace,
                               anchor_face_pack(0, +1), PropId::WaterBarrel,
                               kNoInteract, kNoLight, kCaCrateNone) !=
             entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               lh ^ 0xCA04u, cx + 3, cy - 3, 2, upFace,
                               anchor_face_pack(1, +1), PropId::KitchenTable,
                               iTable, kNoLight, kCaCrateNone) != entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               lh ^ 0xCA06u, cx - 3, cy - 3, 2, upFace,
                               anchor_face_pack(1, +1), PropId::Bench,
                               iBench, kNoLight, kCaCrateNone) !=
@@ -417,27 +410,27 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
     }
 
     for (int t = -12; t <= 12; t += 6) {
-        if (ca_try_hang_light(reg, world, layer, occupied, lights,
+        if (ca_try_hang_light(reg, world, layer, occupied,
                               kCaMainX + t, kCaMainY - 8, 13, downFace,
                               PropId::FloodLamp, lDrl, 0.20f, 0.0f))
             ++placed;
-        if (ca_try_hang_light(reg, world, layer, occupied, lights,
+        if (ca_try_hang_light(reg, world, layer, occupied,
                               kCaMainX + t, kCaMainY + 8, 13, downFace,
                               PropId::FloodLamp, lDrl, 0.20f, 0.0f))
             ++placed;
     }
     for (int t = -3; t <= 3; t += 3) {
-        if (ca_try_hang_light(reg, world, layer, occupied, lights,
+        if (ca_try_hang_light(reg, world, layer, occupied,
                               kCaMainX + t * 5, kCaMainY, 13, downFace,
                               PropId::BareBulb,
                               t == 0 ? lSodium : lBulb, 0.20f, 0.0f))
             ++placed;
     }
-    if (ca_try_hang_light(reg, world, layer, occupied, lights,
+    if (ca_try_hang_light(reg, world, layer, occupied,
                           kCaMainX + 18, kCaMainY - 8, 13, downFace,
                           PropId::FloodLamp, lSodium, 0.20f, 0.0f))
         ++placed;
-    if (ca_try_hang_light(reg, world, layer, occupied, lights,
+    if (ca_try_hang_light(reg, world, layer, occupied,
                           kCaMainX + 18, kCaMainY + 8, 13, downFace,
                           PropId::FloodLamp, lSodium, 0.20f, 0.0f))
         ++placed;
@@ -450,14 +443,14 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
     for (const auto& ht : kHallTables) {
         const std::uint32_t th =
             hash_u32(salt ^ static_cast<std::uint32_t>(ht[0] * 31 + ht[1]));
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               th, kCaMainX + ht[0], kCaMainY + ht[1], 2, upFace,
                               anchor_face_pack(0, +1), PropId::KitchenTable,
                               iTable, kNoLight, kCaCrateNone) != entt::null)
             ++placed;
         static constexpr int kChairOff[2][2] = {{-2, 0}, {2, 0}};
         for (int c = 0; c < 2; ++c) {
-            if (ca_try_stand_prop(reg, world, layer, occupied, lights,
+            if (ca_try_stand_prop(reg, world, layer, occupied,
                                   ctx.number, th + static_cast<std::uint32_t>(c),
                                   kCaMainX + ht[0] + kChairOff[c][0],
                                   kCaMainY + ht[1] + kChairOff[c][1], 2, upFace,
@@ -468,27 +461,27 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
         }
     }
 
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCA10u, kCaMainX + 4, kCaMainY - 20, 2, upFace,
                           anchor_face_pack(1, +1), PropId::DrinkingFountain,
                           iFountain, kNoLight, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCA13u, 58, 30, 2, upFace,
                           anchor_face_pack(0, -1), PropId::SupplyCrate,
                           kNoInteract, kNoLight, kCaCrateKitchen) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCA14u, 58, 50, 2, upFace,
                           anchor_face_pack(0, -1), PropId::SupplyCrate,
                           kNoInteract, kNoLight, kCaCrateFreezer) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCA15u, 22, 40, 2, upFace,
                           anchor_face_pack(0, +1), PropId::WaterBarrel,
                           kNoInteract, kNoLight, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCA16u, 22, 22, 2, upFace,
                           anchor_face_pack(1, +1), PropId::WoodBox,
                           kNoInteract, kNoLight, kCaCratePantry) != entt::null)
@@ -504,7 +497,7 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
                               salt ^ 0xCA12u) != entt::null)
         ++placed;
     for (int t = -16; t <= 16; t += 8) {
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ static_cast<std::uint32_t>(0xCA20 + t),
                               kCaMainX + t, kCaMainY + 20, 2, upFace,
                               anchor_face_pack(1, -1), PropId::Radiator,
@@ -513,30 +506,30 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
             ++placed;
     }
 
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCA30u, kCaMainX + 26, kCaMainY - 4, 2, upFace,
                           anchor_face_pack(0, -1), PropId::Terminal, iCash,
                           lTerm, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCA31u, kCaMainX + 26, kCaMainY + 4, 2, upFace,
                           anchor_face_pack(0, -1), PropId::Terminal, iTerm,
                           lTerm, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCA32u, 66, 35, 2, upFace,
                           anchor_face_pack(0, +1), PropId::SupplyCrate,
                           kNoInteract, kNoLight, kCaCrateKitchen) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCA33u, 66, 42, 2, upFace,
                           anchor_face_pack(0, +1), PropId::WoodBox,
                           kNoInteract, kNoLight, kCaCratePantry) != entt::null)
         ++placed;
-    if (ca_try_hang_light(reg, world, layer, occupied, lights, 67, 36, 14,
+    if (ca_try_hang_light(reg, world, layer, occupied, 67, 36, 14,
                           downFace, PropId::FloodLamp, lSodium, 0.20f, 0.0f))
         ++placed;
-    if (ca_try_hang_light(reg, world, layer, occupied, lights, 67, 42, 14,
+    if (ca_try_hang_light(reg, world, layer, occupied, 67, 42, 14,
                           downFace, PropId::FloodLamp, lDrl, 0.20f, 0.0f))
         ++placed;
 
@@ -558,88 +551,88 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
             pid = PropId::Sink;
             iid = iSink;
         }
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ static_cast<std::uint32_t>(0xCB00 + k),
                               px, py, 2, upFace, anchor_face_pack(0, +1), pid,
                               iid, kNoLight, kCaCrateNone) != entt::null)
             ++placed;
     }
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCB08u, kCaKitchenX - 9, kCaKitchenY - 12, 2,
                           upFace, anchor_face_pack(1, +1), PropId::GasCylinder,
                           kNoInteract, kNoLight, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCB09u, kCaKitchenX + 9, kCaKitchenY - 12, 2,
                           upFace, anchor_face_pack(1, +1), PropId::GasCylinder,
                           kNoInteract, kNoLight, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCB0Au, kCaKitchenX + 14, kCaKitchenY - 10, 2,
                           upFace, anchor_face_pack(0, -1), PropId::FuelBarrel,
                           kNoInteract, kNoLight, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCB0Bu, kCaKitchenX - 10, kCaKitchenY - 10, 2,
                           upFace, anchor_face_pack(1, +1), PropId::FuelCanister,
                           kNoInteract, kNoLight, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCB0Cu, kCaKitchenX + 3, kCaKitchenY - 10, 2,
                           upFace, anchor_face_pack(1, +1), PropId::FuelCanister,
                           kNoInteract, kNoLight, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCB10u, kCaKitchenX - 12, kCaKitchenY + 12, 2,
                           upFace, anchor_face_pack(0, -1), PropId::WaterBarrel,
                           kNoInteract, kNoLight, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCB11u, kCaKitchenX - 10, kCaKitchenY + 12, 2,
                           upFace, anchor_face_pack(0, -1), PropId::GasCylinder,
                           kNoInteract, kNoLight, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCB12u, kCaKitchenX + 12, kCaKitchenY + 12, 2,
                           upFace, anchor_face_pack(0, -1), PropId::SupplyCrate,
                           kNoInteract, kNoLight, kCaCrateKitchen) !=
         entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCB13u, kCaKitchenX + 12, kCaKitchenY + 6, 2,
                           upFace, anchor_face_pack(0, -1), PropId::SupplyCrate,
                           kNoInteract, kNoLight, kCaCrateFreezer) !=
         entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCB14u, kCaKitchenX - 12, kCaKitchenY + 6, 2,
                           upFace, anchor_face_pack(0, +1), PropId::WoodBox,
                           kNoInteract, kNoLight, kCaCrateBoiler) !=
         entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCB15u, kCaKitchenX + 13, kCaKitchenY - 4, 2,
                           upFace, anchor_face_pack(0, -1), PropId::SupplyCrate,
                           kNoInteract, kNoLight, kCaCratePlumber) !=
         entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCB16u, kCaKitchenX - 12, kCaKitchenY - 4, 2,
                           upFace, anchor_face_pack(0, +1), PropId::WoodBox,
                           kNoInteract, kNoLight, kCaCratePantry) !=
         entt::null)
         ++placed;
     for (int t = -8; t <= 8; t += 8) {
-        if (ca_try_hang_light(reg, world, layer, occupied, lights,
+        if (ca_try_hang_light(reg, world, layer, occupied,
                               kCaKitchenX + t, kCaKitchenY, 8, downFace,
                               PropId::FloodLamp, lDrl, 0.18f, 0.0f))
             ++placed;
-        if (ca_try_hang_light(reg, world, layer, occupied, lights,
+        if (ca_try_hang_light(reg, world, layer, occupied,
                               kCaKitchenX + t, kCaKitchenY - 10, 8, downFace,
                               PropId::BareBulb, lSodium, 0.16f, 0.0f))
             ++placed;
     }
-    if (ca_try_hang_light(reg, world, layer, occupied, lights,
+    if (ca_try_hang_light(reg, world, layer, occupied,
                           kCaKitchenX, kCaKitchenY + 12, 8, downFace,
                           PropId::BareBulb, lDuty, 0.16f, 0.0f))
         ++placed;
@@ -648,36 +641,36 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
     for (int cs = 0; cs < 2; ++cs) {
         const int ccx = kColdSpots[cs][0];
         const int ccy = kColdSpots[cs][1];
-        if (ca_try_hang_light(reg, world, layer, occupied, lights, ccx, ccy, 7,
+        if (ca_try_hang_light(reg, world, layer, occupied, ccx, ccy, 7,
                               downFace, PropId::FloodLamp, lQuartz, 0.16f,
                               0.0f))
             ++placed;
-        if (ca_try_hang_light(reg, world, layer, occupied, lights, ccx - 3,
+        if (ca_try_hang_light(reg, world, layer, occupied, ccx - 3,
                               ccy + 3, 7, downFace, PropId::BareBulb, lQuartz,
                               0.16f, 0.0f))
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ static_cast<std::uint32_t>(0xCC00 + cs),
                               ccx - 2, ccy - 2, 2, upFace,
                               anchor_face_pack(0, +1), PropId::SupplyCrate,
                               kNoInteract, kNoLight, kCaCrateFreezer) !=
             entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ static_cast<std::uint32_t>(0xCC10 + cs),
                               ccx + 2, ccy + 2, 2, upFace,
                               anchor_face_pack(0, -1), PropId::WoodBox,
                               kNoInteract, kNoLight, kCaCrateColdLocker) !=
             entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ static_cast<std::uint32_t>(0xCC20 + cs),
                               ccx - 2, ccy + 2, 2, upFace,
                               anchor_face_pack(0, +1), PropId::SupplyCrate,
                               kNoInteract, kNoLight, kCaCratePantry) !=
             entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ static_cast<std::uint32_t>(0xCC30 + cs),
                               ccx + 2, ccy - 3, 2, upFace,
                               anchor_face_pack(1, +1), PropId::WaterBarrel,
@@ -686,64 +679,64 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
             ++placed;
     }
 
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCC41u, 110, 62, 2, upFace,
                           anchor_face_pack(1, +1), PropId::SupplyCrate,
                           kNoInteract, kNoLight, kCaCrateFreezer) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCC42u, 114, 62, 2, upFace,
                           anchor_face_pack(1, +1), PropId::SupplyCrate,
                           kNoInteract, kNoLight, kCaCrateShelter) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCC43u, 110, 68, 2, upFace,
                           anchor_face_pack(1, -1), PropId::WoodBox,
                           kNoInteract, kNoLight, kCaCratePantry) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCC44u, 115, 68, 2, upFace,
                           anchor_face_pack(1, -1), PropId::SupplyCrate,
                           kNoInteract, kNoLight, kCaCratePublic) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCC45u, 112, 65, 2, upFace,
                           anchor_face_pack(0, +1), PropId::FuelBarrel,
                           kNoInteract, kNoLight, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCC46u, 114, 65, 2, upFace,
                           anchor_face_pack(0, -1), PropId::WaterBarrel,
                           kNoInteract, kNoLight, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_hang_light(reg, world, layer, occupied, lights, 112, 64, 7,
+    if (ca_try_hang_light(reg, world, layer, occupied, 112, 64, 7,
                           downFace, PropId::BareBulb, lDuty, 0.16f, 0.0f))
         ++placed;
-    if (ca_try_hang_light(reg, world, layer, occupied, lights, 116, 68, 7,
+    if (ca_try_hang_light(reg, world, layer, occupied, 116, 68, 7,
                           downFace, PropId::BareBulb, lCage, 0.16f, 0.0f))
         ++placed;
 
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCD01u, 69, 105, 2, upFace,
                           anchor_face_pack(0, +1), PropId::KitchenTable, iTable,
                           kNoLight, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCD02u, 67, 105, 2, upFace,
                           anchor_face_pack(0, +1), PropId::MetalChair,
                           kNoInteract, kNoLight, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCD03u, 71, 105, 2, upFace,
                           anchor_face_pack(0, +1), PropId::Terminal, iTerm,
                           lTerm, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCD04u, 69, 108, 2, upFace,
                           anchor_face_pack(0, -1), PropId::SupplyCrate,
                           kNoInteract, kNoLight, kCaCrateSafe) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCD05u, 65, 108, 2, upFace,
                           anchor_face_pack(0, +1), PropId::WoodBox,
                           kNoInteract, kNoLight, kCaCratePublic) != entt::null)
@@ -753,21 +746,21 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
                               0.159f, 0.24f, kCaCrateMed, ctx.number,
                               salt ^ 0xCD06u) != entt::null)
         ++placed;
-    if (ca_try_hang_light(reg, world, layer, occupied, lights, 69, 105, 7,
+    if (ca_try_hang_light(reg, world, layer, occupied, 69, 105, 7,
                           downFace, PropId::BareBulb, lDuty, 0.16f, 0.0f))
         ++placed;
 
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCE01u, 3, 60, 2, upFace,
                           anchor_face_pack(0, +1), PropId::ToiletPan, iToilet,
                           kNoLight, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCE02u, 6, 60, 2, upFace,
                           anchor_face_pack(0, +1), PropId::Sink, iSink,
                           kNoLight, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCE04u, 6, 57, 2, upFace,
                           anchor_face_pack(1, +1), PropId::SupplyCrate,
                           kNoInteract, kNoLight, kCaCratePlumber) != entt::null)
@@ -777,88 +770,88 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
                               0.159f, 0.24f, kCaCrateMed, ctx.number,
                               salt ^ 0xCE03u) != entt::null)
         ++placed;
-    if (ca_try_hang_light(reg, world, layer, occupied, lights, 5, 60, 7,
+    if (ca_try_hang_light(reg, world, layer, occupied, 5, 60, 7,
                           downFace, PropId::BareBulb, lDrl, 0.16f, 0.0f))
         ++placed;
 
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCE11u, 2, 3, 2, upFace,
                           anchor_face_pack(0, +1), PropId::SupplyCrate,
                           kNoInteract, kNoLight, kCaCrateShelter) != entt::null)
         ++placed;
-    if (ca_try_hang_light(reg, world, layer, occupied, lights, 4, 3, 7,
+    if (ca_try_hang_light(reg, world, layer, occupied, 4, 3, 7,
                           downFace, PropId::BareBulb, lEmerg, 0.16f, 0.0f))
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCE12u, 78, 92, 2, upFace,
                           anchor_face_pack(0, +1), PropId::SupplyCrate,
                           kNoInteract, kNoLight, kCaCrateShelter) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCE13u, 82, 92, 2, upFace,
                           anchor_face_pack(0, -1), PropId::MedicineCabinet,
                           kNoInteract, kNoLight, kCaCrateMed) != entt::null)
         ++placed;
-    if (ca_try_hang_light(reg, world, layer, occupied, lights, 80, 92, 7,
+    if (ca_try_hang_light(reg, world, layer, occupied, 80, 92, 7,
                           downFace, PropId::BareBulb, lEmerg, 0.16f, 0.0f))
         ++placed;
 
-    if (ca_try_hang_light(reg, world, layer, occupied, lights, kCaCellarX - 15,
+    if (ca_try_hang_light(reg, world, layer, occupied, kCaCellarX - 15,
                           kCaCellarY, 2, anchor_face_pack(0, +1),
                           PropId::BareBulb, lCage, 0.14f, 0.0f))
         ++placed;
-    if (ca_try_hang_light(reg, world, layer, occupied, lights, kCaCellarX + 15,
+    if (ca_try_hang_light(reg, world, layer, occupied, kCaCellarX + 15,
                           kCaCellarY, 2, anchor_face_pack(0, -1),
                           PropId::BareBulb, lCage, 0.14f, 0.0f))
         ++placed;
-    if (ca_try_hang_light(reg, world, layer, occupied, lights, kCaCellarX,
+    if (ca_try_hang_light(reg, world, layer, occupied, kCaCellarX,
                           kCaCellarY - 15, 2, anchor_face_pack(1, +1),
                           PropId::BareBulb, lEmerg, 0.14f, 0.0f))
         ++placed;
-    if (ca_try_hang_light(reg, world, layer, occupied, lights, kCaCellarX,
+    if (ca_try_hang_light(reg, world, layer, occupied, kCaCellarX,
                           kCaCellarY + 15, 2, anchor_face_pack(1, -1),
                           PropId::BareBulb, lCage, 0.14f, 0.0f))
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCF01u, kCaCellarX - 13, kCaCellarY + 10, 0,
                           upFace, anchor_face_pack(0, +1), PropId::WoodBox,
                           kNoInteract, kNoLight, kCaCratePantry) !=
         entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCF02u, kCaCellarX + 13, kCaCellarY - 10, 0,
                           upFace, anchor_face_pack(0, -1), PropId::SupplyCrate,
                           kNoInteract, kNoLight, kCaCrateTech) !=
         entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCF03u, kCaCellarX + 10, kCaCellarY + 12, 0,
                           upFace, anchor_face_pack(1, -1), PropId::FuelBarrel,
                           kNoInteract, kNoLight, kCaCrateNone) !=
         entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCF04u, kCaCellarX - 10, kCaCellarY + 12, 0,
                           upFace, anchor_face_pack(1, -1), PropId::SupplyCrate,
                           kNoInteract, kNoLight, kCaCrateFreezer) !=
         entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCF05u, kCaCellarX, kCaCellarY, 0, upFace,
                           anchor_face_pack(0, +1), PropId::SupplyCrate,
                           kNoInteract, kNoLight, kCaCrateSafe) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCF06u, kCaCellarX + 2, kCaCellarY, 0, upFace,
                           anchor_face_pack(0, -1), PropId::FuelBarrel,
                           kNoInteract, kNoLight, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xCF07u, kCaCellarX - 2, kCaCellarY, 0, upFace,
                           anchor_face_pack(0, +1), PropId::GasCylinder,
                           kNoInteract, kNoLight, kCaCrateNone) != entt::null)
         ++placed;
-    if (ca_try_hang_light(reg, world, layer, occupied, lights, kCaCellarX,
+    if (ca_try_hang_light(reg, world, layer, occupied, kCaCellarX,
                           kCaCellarY, 2, downFace, PropId::BareBulb, lEmerg,
                           0.14f, 0.0f))
         ++placed;
@@ -867,14 +860,14 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
         static constexpr int kLowerTables[3] = {34, 38, 43};
         for (int ti = 0; ti < 3; ++ti) {
             const int tx = kLowerTables[ti];
-            if (ca_try_stand_prop(reg, world, layer, occupied, lights,
+            if (ca_try_stand_prop(reg, world, layer, occupied,
                                   ctx.number,
                                   salt ^ static_cast<std::uint32_t>(0xCF10 + ti),
                                   tx, 76, 0, upFace, anchor_face_pack(0, +1),
                                   PropId::KitchenTable, iTable, kNoLight,
                                   kCaCrateNone) != entt::null)
                 ++placed;
-            if (ca_try_stand_prop(reg, world, layer, occupied, lights,
+            if (ca_try_stand_prop(reg, world, layer, occupied,
                                   ctx.number,
                                   salt ^ static_cast<std::uint32_t>(0xCF20 + ti),
                                   tx - 1, 76, 0, upFace,
@@ -882,7 +875,7 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
                                   kNoInteract, kNoLight, kCaCrateNone) !=
                 entt::null)
                 ++placed;
-            if (ca_try_stand_prop(reg, world, layer, occupied, lights,
+            if (ca_try_stand_prop(reg, world, layer, occupied,
                                   ctx.number,
                                   salt ^ static_cast<std::uint32_t>(0xCF30 + ti),
                                   tx + 1, 76, 0, upFace,
@@ -891,59 +884,59 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
                 entt::null)
                 ++placed;
         }
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xCF41u, 33, 74, 0, upFace,
                               anchor_face_pack(1, +1), PropId::DrinkingFountain,
                               iFountain, kNoLight, kCaCrateNone) != entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xCF42u, 36, 74, 0, upFace,
                               anchor_face_pack(1, +1), PropId::Bench, iBench,
                               kNoLight, kCaCrateNone) != entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xCF43u, 39, 74, 0, upFace,
                               anchor_face_pack(1, +1), PropId::Radiator,
                               kNoInteract, kNoLight, kCaCrateNone) != entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xCF44u, 41, 74, 0, upFace,
                               anchor_face_pack(1, +1), PropId::Bench, iBench,
                               kNoLight, kCaCrateNone) != entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xCF45u, 35, 78, 0, upFace,
                               anchor_face_pack(1, -1), PropId::Terminal, iCash,
                               lTerm, kCaCrateNone) != entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xCF46u, 37, 80, 0, upFace,
                               anchor_face_pack(1, -1), PropId::KitchenStove,
                               iStove, kNoLight, kCaCrateNone) != entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xCF47u, 41, 80, 0, upFace,
                               anchor_face_pack(1, -1), PropId::BoilerUnit,
                               kNoInteract, kNoLight, kCaCrateNone) != entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xCF48u, 45, 78, 0, upFace,
                               anchor_face_pack(0, -1), PropId::WaterBarrel,
                               kNoInteract, kNoLight, kCaCrateNone) != entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xCF49u, 47, 75, 0, upFace,
                               anchor_face_pack(0, -1), PropId::SupplyCrate,
                               kNoInteract, kNoLight, kCaCrateKitchen) !=
             entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xCF4Au, 48, 77, 0, upFace,
                               anchor_face_pack(0, -1), PropId::WoodBox,
                               kNoInteract, kNoLight, kCaCratePantry) !=
             entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xCF4Bu, 48, 80, 0, upFace,
                               anchor_face_pack(0, -1), PropId::SupplyCrate,
                               kNoInteract, kNoLight, kCaCrateFreezer) !=
@@ -971,19 +964,19 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
                                   kCaCrateNone, ctx.number,
                                   salt ^ 0xCF53u) != entt::null)
             ++placed;
-        if (ca_try_hang_light(reg, world, layer, occupied, lights, 33, 76, 5,
+        if (ca_try_hang_light(reg, world, layer, occupied, 33, 76, 5,
                               downFace, PropId::FloodLamp, lSodium, 0.16f, 0.0f))
             ++placed;
-        if (ca_try_hang_light(reg, world, layer, occupied, lights, 37, 76, 5,
+        if (ca_try_hang_light(reg, world, layer, occupied, 37, 76, 5,
                               downFace, PropId::BareBulb, lBulb, 0.16f, 0.0f))
             ++placed;
-        if (ca_try_hang_light(reg, world, layer, occupied, lights, 40, 79, 5,
+        if (ca_try_hang_light(reg, world, layer, occupied, 40, 79, 5,
                               downFace, PropId::FloodLamp, lDrl, 0.16f, 0.0f))
             ++placed;
-        if (ca_try_hang_light(reg, world, layer, occupied, lights, 44, 76, 5,
+        if (ca_try_hang_light(reg, world, layer, occupied, 44, 76, 5,
                               downFace, PropId::BareBulb, lBulb, 0.16f, 0.0f))
             ++placed;
-        if (ca_try_hang_light(reg, world, layer, occupied, lights, 49, 76, 5,
+        if (ca_try_hang_light(reg, world, layer, occupied, 49, 76, 5,
                               downFace, PropId::FloodLamp, lDuty, 0.16f, 0.0f))
             ++placed;
     }
@@ -993,25 +986,25 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
         const CantinaRect s1 = cantina_s1_rect(ctx.number, ctx.seed);
         const int s1Cx = (s1.x0 + s1.x1) / 2;
         const int s1Cy = (s1.y0 + s1.y1) / 2;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xD101u, s1.x0 + 1, s1.y0 + 1, 2, upFace,
                               anchor_face_pack(0, +1), PropId::SupplyCrate,
                               kNoInteract, kNoLight, kCaCrateFreezer) !=
             entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xD102u, s1.x1 - 1, s1.y0 + 1, 2, upFace,
                               anchor_face_pack(0, -1), PropId::WoodBox,
                               kNoInteract, kNoLight, kCaCrateContraband) !=
             entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xD103u, s1Cx, s1.y1 - 1, 2, upFace,
                               anchor_face_pack(1, -1), PropId::SupplyCrate,
                               kNoInteract, kNoLight, kCaCrateSafe) !=
             entt::null)
             ++placed;
-        if (ca_try_hang_light(reg, world, layer, occupied, lights, s1Cx, s1Cy,
+        if (ca_try_hang_light(reg, world, layer, occupied, s1Cx, s1Cy,
                               6, downFace, PropId::BareBulb, lEmerg, 0.16f,
                               0.0f))
             ++placed;
@@ -1019,38 +1012,38 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
         const int crowX = (s1Idx == 2) ? (s1.x1 + 2) : s1Cx;
         const int crowY = (s1Idx == 0) ? (s1.y0 - 2)
                                        : ((s1Idx == 1) ? (s1.y1 + 2) : s1Cy);
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xD104u, crowX, crowY, 2, upFace,
                               anchor_face_pack(0, +1), PropId::Crowbar,
                               kNoInteract, kNoLight, kCaCrateNone) != entt::null)
             ++placed;
 
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xD111u, kCantinaS1b.x0 + 1,
                               kCantinaS1b.y0 + 2, 2, upFace,
                               anchor_face_pack(0, +1), PropId::SupplyCrate,
                               kNoInteract, kNoLight, kCaCrateFreezer) !=
             entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xD112u, kCantinaS1b.x1 - 1,
                               kCantinaS1b.y1 - 1, 2, upFace,
                               anchor_face_pack(0, -1), PropId::SupplyCrate,
                               kNoInteract, kNoLight, kCaCrateSafe) !=
             entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xD113u, kCantinaS1b.x0 + 1,
                               kCantinaS1b.y1 - 1, 2, upFace,
                               anchor_face_pack(1, -1), PropId::FuelBarrel,
                               kNoInteract, kNoLight, kCaCrateNone) !=
             entt::null)
             ++placed;
-        if (ca_try_hang_light(reg, world, layer, occupied, lights,
+        if (ca_try_hang_light(reg, world, layer, occupied,
                               kCantinaS1b.x0 + 2, kCantinaS1b.y0 + 2, 6,
                               downFace, PropId::BareBulb, lEmerg, 0.16f, 0.0f))
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xD114u, kCantinaS1b.x0 + 2,
                               kCantinaS1b.y0 - 2, 2, upFace,
                               anchor_face_pack(1, -1), PropId::Crowbar,
@@ -1059,40 +1052,40 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
 
         const CantinaRect s2 = cantina_s2_rect(ctx.number, ctx.seed);
         const int s2MidY = (s2.y0 + s2.y1) / 2;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xD201u, s2.x0 - 3, s2MidY, 2, upFace,
                               anchor_face_pack(0, +1), PropId::AcidBarrel,
                               kNoInteract, kNoLight, kCaCrateNone) != entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xD202u, s2.x0 - 3, s2MidY + 1, 2, upFace,
                               anchor_face_pack(0, +1), PropId::AcidCanister,
                               kNoInteract, kNoLight, kCaCrateNone) != entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xD203u, s2.x0 + 1, s2.y0 + 1, 2, upFace,
                               anchor_face_pack(0, +1), PropId::SupplyCrate,
                               kNoInteract, kNoLight, kCaCrateFreezer) !=
             entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xD204u, s2.x1 - 1, s2MidY, 2, upFace,
                               anchor_face_pack(0, -1), PropId::SupplyCrate,
                               kNoInteract, kNoLight, kCaCrateColdLocker) !=
             entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xD205u, s2.x0 + 2, s2.y1 - 1, 2, upFace,
                               anchor_face_pack(1, -1), PropId::SupplyCrate,
                               kNoInteract, kNoLight, kCaCrateSafe) !=
             entt::null)
             ++placed;
-        if (ca_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (ca_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xD206u, s2.x0 + 1, s2.y1 - 1, 2, upFace,
                               anchor_face_pack(0, +1), PropId::WaterBarrel,
                               kNoInteract, kNoLight, kCaCrateNone) != entt::null)
             ++placed;
-        if (ca_try_hang_light(reg, world, layer, occupied, lights, s2.x0 + 2,
+        if (ca_try_hang_light(reg, world, layer, occupied, s2.x0 + 2,
                               s2MidY, 7, downFace, PropId::FloodLamp,
                               lCherenkov, 0.16f, 0.0f))
             ++placed;
@@ -1101,19 +1094,19 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
     for (int line : {16, 80}) {
         for (int d = 8; d <= 120; d += 24) {
             const LightId lid = ((d + line) & 7) == 0 ? lDrl : lBulb;
-            if (ca_try_hang_light(reg, world, layer, occupied, lights, d, line,
+            if (ca_try_hang_light(reg, world, layer, occupied, d, line,
                                   8, downFace, PropId::FloodLamp, lid, 0.16f,
                                   0.0f))
                 ++placed;
-            if (ca_try_hang_light(reg, world, layer, occupied, lights, line, d,
+            if (ca_try_hang_light(reg, world, layer, occupied, line, d,
                                   8, downFace, PropId::FloodLamp, lid, 0.16f,
                                   kHalfPi))
                 ++placed;
-            if (ca_try_hang_light(reg, world, layer, occupied, lights, d, line,
+            if (ca_try_hang_light(reg, world, layer, occupied, d, line,
                                   14, downFace, PropId::FloodLamp, lid, 0.16f,
                                   0.0f))
                 ++placed;
-            if (ca_try_stand_prop(reg, world, layer, occupied, lights,
+            if (ca_try_stand_prop(reg, world, layer, occupied,
                                   ctx.number,
                                   salt ^ static_cast<std::uint32_t>(
                                              0xD400 + line * 4 + d / 8),
@@ -1147,7 +1140,7 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
             if (!interact_fits_room(fs.interact, decl)) continue;
             for (int si = used; si < nSpots; ++si) {
                 const StandSpot& sp = spots[si];
-                if (ca_try_stand_prop(reg, world, layer, occupied, lights,
+                if (ca_try_stand_prop(reg, world, layer, occupied,
                                       ctx.number, rh, sp.cx, sp.cy, sp.cz,
                                       sp.floorFace, sp.backFace, fs.prop,
                                       fs.interact, kNoLight, kCaCrateNone) !=
@@ -1164,7 +1157,7 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
             const CaCrateKind ck = herm
                 ? kCaCrateShelter
                 : (decl[kVerbStore] >= 20 ? kCaCrateKitchen : kCaCratePublic);
-            if (ca_try_stand_prop(reg, world, layer, occupied, lights,
+            if (ca_try_stand_prop(reg, world, layer, occupied,
                                   ctx.number, rh ^ 0xCA9999u, sp.cx, sp.cy,
                                   sp.cz, sp.floorFace, sp.backFace,
                                   PropId::SupplyCrate, kNoInteract, kNoLight,

@@ -18,13 +18,11 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr std::uint32_t kCnMaxLights = 240u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
 
 struct CnPlaceState {
     std::vector<std::uint64_t> occupied;
-    std::uint32_t used = 0u;
 };
 
 inline std::uint32_t cn_ci(int x, int y, int z) {
@@ -87,7 +85,7 @@ constexpr float cn_prop_half_h(PropId id) {
 Entity cn_place_light(const FloorPlaceCtx& ctx, CnPlaceState& st, int cx,
                       int cy, int cz, std::uint8_t face, PropId prop,
                       LightId lid, float dropM) {
-    if (st.used >= kCnMaxLights || lid == kNoLight) return entt::null;
+    if (lid == kNoLight) return entt::null;
     const int ax = anchor_face_axis(face);
     const int dir = anchor_face_dir(face);
     const int wx = wrap_macro(cx);
@@ -105,7 +103,6 @@ Entity cn_place_light(const FloorPlaceCtx& ctx, CnPlaceState& st, int cx,
     if (e == entt::null) return entt::null;
     attach_prop_light(ctx.reg, e, lid);
     cn_bit_set(st.occupied, ci);
-    ++st.used;
     return e;
 }
 
@@ -252,9 +249,8 @@ void cn_place_hubs_and_aquariums(const FloorPlaceCtx& ctx, CnPlaceState& budget,
             cn_place_stand(ctx, budget, hx + 4, hy - 3, 2, 3u, PropId::Terminal);
         if (term != entt::null) {
             attach_prop_interact(ctx.reg, term, iTerm);
-            if (budget.used < kCnMaxLights && lTerm != kNoLight) {
+            if (lTerm != kNoLight) {
                 attach_prop_light(ctx.reg, term, lTerm);
-                ++budget.used;
             }
             ++placed;
         }
@@ -525,9 +521,8 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
                            PropId::Terminal);
         if (term != entt::null) {
             attach_prop_interact(ctx.reg, term, iTerm);
-            if (budget.used < kCnMaxLights && lTerm != kNoLight) {
+            if (lTerm != kNoLight) {
                 attach_prop_light(ctx.reg, term, lTerm);
-                ++budget.used;
             }
             ++placed;
         }
@@ -592,9 +587,8 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
                            PropId::Terminal);
         if (term != entt::null) {
             attach_prop_interact(ctx.reg, term, iTerm);
-            if (budget.used < kCnMaxLights && lTerm != kNoLight) {
+            if (lTerm != kNoLight) {
                 attach_prop_light(ctx.reg, term, lTerm);
-                ++budget.used;
             }
             ++placed;
         }
@@ -831,7 +825,6 @@ std::uint32_t conduit_place(const FloorPlaceCtx& ctx) {
     if (ctx.rooms.size() < 8u) return 0u;
     CnPlaceState budget{
         std::vector<std::uint64_t>(kMacroCells / 64u, 0ull),
-        0u,
     };
     std::uint32_t placed = 0u;
     cn_place_hubs_and_aquariums(ctx, budget, placed);

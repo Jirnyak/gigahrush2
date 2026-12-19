@@ -18,13 +18,11 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr std::uint32_t kSubMaxLights = 370u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
 
 struct SubPlaceState {
     std::vector<std::uint64_t> occupied;
-    std::uint32_t used = 0u;
 };
 
 inline std::uint32_t sub_ci(int x, int y, int z) {
@@ -84,7 +82,7 @@ constexpr float sub_prop_half_h(PropId id) {
 Entity sub_place_light(const FloorPlaceCtx& ctx, SubPlaceState& st, int cx,
                        int cy, int cz, std::uint8_t face, PropId prop,
                        LightId lid, float dropM, std::uint8_t) {
-    if (st.used >= kSubMaxLights || lid == kNoLight) return entt::null;
+    if (lid == kNoLight) return entt::null;
     const int ax = anchor_face_axis(face);
     const int dir = anchor_face_dir(face);
     const int wx = wrap_macro(cx);
@@ -102,7 +100,6 @@ Entity sub_place_light(const FloorPlaceCtx& ctx, SubPlaceState& st, int cx,
     if (e == entt::null) return entt::null;
     attach_prop_light(ctx.reg, e, lid);
     sub_bit_set(st.occupied, ci);
-    ++st.used;
     return e;
 }
 
@@ -271,9 +268,8 @@ void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubPlaceState& st,
             sub_place_stand(ctx, st, hx + 4, hy - 3, 2, 3u, PropId::Terminal);
         if (term != entt::null) {
             attach_prop_interact(ctx.reg, term, iTerm);
-            if (st.used < kSubMaxLights && lTerm != kNoLight) {
+            if (lTerm != kNoLight) {
                 attach_prop_light(ctx.reg, term, lTerm);
-                ++st.used;
             }
             ++placed;
         }
@@ -681,9 +677,8 @@ void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
             sub_place_stand(ctx, st, tx, 27, 14, 2u, PropId::Terminal);
         if (dt != entt::null) {
             attach_prop_interact(ctx.reg, dt, iTerm);
-            if (st.used < kSubMaxLights && lTerm != kNoLight) {
+            if (lTerm != kNoLight) {
                 attach_prop_light(ctx.reg, dt, lTerm);
-                ++st.used;
             }
             ++placed;
         }
@@ -1017,7 +1012,6 @@ std::uint32_t substation_place(const FloorPlaceCtx& ctx) {
     if (ctx.rooms.size() < 8u) return 0u;
     SubPlaceState st{
         std::vector<std::uint64_t>(kMacroCells / 64u, 0ull),
-        0u,
     };
     std::uint32_t placed = 0u;
     sub_place_hubs_and_shelters(ctx, st, placed);

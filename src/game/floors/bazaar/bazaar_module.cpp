@@ -18,7 +18,6 @@ namespace {
 
 inline constexpr int kBazTierCount = 5;
 inline constexpr int kBazTierWalkZ[kBazTierCount] = {3, 8, 13, 18, 23};
-inline constexpr std::uint32_t kBazMaxLights = 260u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
 
@@ -74,7 +73,6 @@ inline void baz_bit_set(std::vector<std::uint64_t>& bits, std::uint32_t ci) {
 }
 
 struct BazLightBudget {
-    std::uint32_t used = 0u;
     std::vector<std::uint64_t> occupied =
         std::vector<std::uint64_t>(kMacroCells / 64u, 0ull);
 };
@@ -82,7 +80,7 @@ struct BazLightBudget {
 Entity baz_place_light(const FloorPlaceCtx& ctx, BazLightBudget& budget, int cx,
                        int cy, int cz, std::uint8_t face, PropId prop,
                        LightId lid, float dropM) {
-    if (budget.used >= kBazMaxLights || lid == kNoLight) return entt::null;
+    if (lid == kNoLight) return entt::null;
     const int ax = anchor_face_axis(face);
     const int dir = anchor_face_dir(face);
     const std::uint32_t ci =
@@ -94,7 +92,6 @@ Entity baz_place_light(const FloorPlaceCtx& ctx, BazLightBudget& budget, int cx,
     if (e == entt::null) return entt::null;
     attach_prop_light(ctx.reg, e, lid);
     baz_bit_set(budget.occupied, ci);
-    ++budget.used;
     return e;
 }
 
@@ -246,9 +243,8 @@ void baz_place_hub_plazas(const FloorPlaceCtx& ctx, BazLightBudget& budget,
             baz_place_stand(ctx, budget, hx + 4, hy - 3, 2, 3u, PropId::Terminal);
         if (desk != entt::null) {
             attach_prop_interact(ctx.reg, desk, iCash);
-            if (budget.used < kBazMaxLights && lTerm != kNoLight) {
+            if (lTerm != kNoLight) {
                 attach_prop_light(ctx.reg, desk, lTerm);
-                ++budget.used;
             }
             ++placed;
         }
@@ -256,9 +252,8 @@ void baz_place_hub_plazas(const FloorPlaceCtx& ctx, BazLightBudget& budget,
             baz_place_stand(ctx, budget, hx - 4, hy - 2, 2, 1u, PropId::Terminal);
         if (netTerm != entt::null) {
             attach_prop_interact(ctx.reg, netTerm, iTerm);
-            if (budget.used < kBazMaxLights && lTerm != kNoLight) {
+            if (lTerm != kNoLight) {
                 attach_prop_light(ctx.reg, netTerm, lTerm);
-                ++budget.used;
             }
             ++placed;
         }
@@ -447,9 +442,8 @@ void baz_place_shanghai_wells_and_garlands(const FloorPlaceCtx& ctx,
                                                   2u, PropId::Terminal);
                 if (cd != entt::null) {
                     attach_prop_interact(ctx.reg, cd, iCash);
-                    if (budget.used < kBazMaxLights && lTerm != kNoLight) {
+                    if (lTerm != kNoLight) {
                         attach_prop_light(ctx.reg, cd, lTerm);
-                        ++budget.used;
                     }
                     ++placed;
                 }
@@ -457,9 +451,8 @@ void baz_place_shanghai_wells_and_garlands(const FloorPlaceCtx& ctx,
                                                   floorZ, 3u, PropId::Terminal);
                 if (nt != entt::null) {
                     attach_prop_interact(ctx.reg, nt, iTerm);
-                    if (budget.used < kBazMaxLights && lTerm != kNoLight) {
+                    if (lTerm != kNoLight) {
                         attach_prop_light(ctx.reg, nt, lTerm);
-                        ++budget.used;
                     }
                     ++placed;
                 }

@@ -16,7 +16,6 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr std::uint32_t kHpMaxLights = 250u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
 
@@ -71,7 +70,6 @@ inline void hp_bit_set(std::vector<std::uint64_t>& bits, std::uint32_t ci) {
 }
 
 struct HpLightBudget {
-    std::uint32_t used = 0u;
     std::vector<std::uint64_t> occupied =
         std::vector<std::uint64_t>(kMacroCells / 64u, 0ull);
 };
@@ -79,7 +77,7 @@ struct HpLightBudget {
 Entity hp_place_light(const FloorPlaceCtx& ctx, HpLightBudget& budget, int cx,
                       int cy, int cz, std::uint8_t face, PropId prop,
                       LightId lid, float dropM) {
-    if (budget.used >= kHpMaxLights || lid == kNoLight) return entt::null;
+    if (lid == kNoLight) return entt::null;
     const int ax = anchor_face_axis(face);
     const int dir = anchor_face_dir(face);
     const std::uint32_t ci =
@@ -91,7 +89,6 @@ Entity hp_place_light(const FloorPlaceCtx& ctx, HpLightBudget& budget, int cx,
     if (e == entt::null) return entt::null;
     attach_prop_light(ctx.reg, e, lid);
     hp_bit_set(budget.occupied, ci);
-    ++budget.used;
     return e;
 }
 
@@ -233,9 +230,8 @@ void hp_place_hubs_and_galleries(const FloorPlaceCtx& ctx,
             hp_place_stand(ctx, budget, hx + 4, hy - 3, 2, 3u, PropId::Terminal);
         if (term != entt::null) {
             attach_prop_interact(ctx.reg, term, iTerm);
-            if (budget.used < kHpMaxLights && lTerm != kNoLight) {
+            if (lTerm != kNoLight) {
                 attach_prop_light(ctx.reg, term, lTerm);
-                ++budget.used;
             }
             ++placed;
         }
@@ -559,9 +555,8 @@ void hp_place_domes(const FloorPlaceCtx& ctx, HpLightBudget& budget,
             hp_place_stand(ctx, budget, d.x0 + 10, d.y0 + 3, 2, 2u, PropId::Terminal);
         if (domeTerm != entt::null) {
             attach_prop_interact(ctx.reg, domeTerm, iTerm);
-            if (budget.used < kHpMaxLights && lTerm != kNoLight) {
+            if (lTerm != kNoLight) {
                 attach_prop_light(ctx.reg, domeTerm, lTerm);
-                ++budget.used;
             }
             ++placed;
         }
@@ -683,9 +678,8 @@ void hp_place_central_lab(const FloorPlaceCtx& ctx, HpLightBudget& budget,
     const Entity term = hp_place_stand(ctx, budget, 74, 62, 2, 2u, PropId::Terminal);
     if (term != entt::null) {
         attach_prop_interact(ctx.reg, term, iTerm);
-        if (budget.used < kHpMaxLights && lTerm != kNoLight) {
+        if (lTerm != kNoLight) {
             attach_prop_light(ctx.reg, term, lTerm);
-            ++budget.used;
         }
         ++placed;
     }
@@ -800,10 +794,7 @@ void hp_place_service_and_secret_s1(const FloorPlaceCtx& ctx,
             hp_place_stand(ctx, budget, bx + 5, by, 2, 2u, PropId::Terminal);
         if (brTerm != entt::null) {
             attach_prop_interact(ctx.reg, brTerm, iTerm);
-            if (budget.used < kHpMaxLights) {
-                attach_prop_light(ctx.reg, brTerm, light_row("terminal"));
-                ++budget.used;
-            }
+            attach_prop_light(ctx.reg, brTerm, light_row("terminal"));
             ++placed;
         }
         if (hp_place_crate(ctx, budget, bx + 4, by + 2, 2, 3u, PropId::SupplyCrate,

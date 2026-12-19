@@ -18,13 +18,8 @@ namespace {
 
 inline constexpr int kInfTierCount = 4;
 inline constexpr int kInfTierWalkZ[kInfTierCount] = {3, 11, 19, 27};
-inline constexpr std::uint32_t kInfMaxLights = 240u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
-
-struct InfLightBudget {
-    std::uint32_t used = 0u;
-};
 
 struct InfBreachSel {
     std::uint32_t count;
@@ -50,15 +45,14 @@ bool inf_box_breached(std::uint32_t ai, std::uint32_t ti, std::uint32_t side,
     return false;
 }
 
-Entity inf_place_light(const FloorPlaceCtx& ctx, InfLightBudget& budget, int cx,
+Entity inf_place_light(const FloorPlaceCtx& ctx, int cx,
                        int cy, int cz, std::uint8_t face, PropId prop,
                        LightId lid, float dropM) {
-    if (budget.used >= kInfMaxLights || lid == kNoLight) return entt::null;
+    if (lid == kNoLight) return entt::null;
     const Entity e = place_prop_hanging(ctx.reg, ctx.world, ctx.layer, cx, cy,
                                         cz, face, prop, dropM, 0.0f);
     if (e == entt::null) return entt::null;
     attach_prop_light(ctx.reg, e, lid);
-    ++budget.used;
     return e;
 }
 
@@ -130,7 +124,6 @@ Entity inf_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
 }
 
 void inf_place_receptions_and_hubs(const FloorPlaceCtx& ctx,
-                                   InfLightBudget& budget,
                                    std::uint32_t& placed) {
     const LightId lDrl = light_row("drl_fluorescent");
     const LightId lDuty = light_row("duty_lantern");
@@ -154,34 +147,34 @@ void inf_place_receptions_and_hubs(const FloorPlaceCtx& ctx,
         const int hx = static_cast<int>(hx8);
         const int hy = static_cast<int>(hy8);
 
-        if (inf_place_light(ctx, budget, hx + 4, hy, 10, kFaceNegZ,
+        if (inf_place_light(ctx, hx + 4, hy, 10, kFaceNegZ,
                             PropId::BareBulb, (hub & 1) == 0 ? lDuty : lRed,
                             0.30f) != entt::null)
             ++placed;
-        if (inf_place_light(ctx, budget, hx - 4, hy + 4, 10, kFaceNegZ,
+        if (inf_place_light(ctx, hx - 4, hy + 4, 10, kFaceNegZ,
                             PropId::FloodLamp, hubSig[hub], 0.30f) !=
             entt::null)
             ++placed;
-        if (inf_place_light(ctx, budget, hx + 4, hy - 4, 10, kFaceNegZ,
+        if (inf_place_light(ctx, hx + 4, hy - 4, 10, kFaceNegZ,
                             PropId::FloodLamp, hubSig[hub], 0.30f) !=
             entt::null)
             ++placed;
-        if (inf_place_light(ctx, budget, hx + 8, hy, 10, kFaceNegZ,
+        if (inf_place_light(ctx, hx + 8, hy, 10, kFaceNegZ,
                             PropId::BareBulb, lDrl, 0.35f) != entt::null)
             ++placed;
 
         const int lineDy = (hy < 64) ? 9 : -9;
-        if (inf_place_light(ctx, budget, hx, hy + lineDy, 10, kFaceNegZ,
+        if (inf_place_light(ctx, hx, hy + lineDy, 10, kFaceNegZ,
                             PropId::FloodLamp, hubSig[hub], 0.30f) !=
             entt::null)
             ++placed;
-        if (inf_place_light(ctx, budget, hx, hy + 2 * lineDy, 10, kFaceNegZ,
+        if (inf_place_light(ctx, hx, hy + 2 * lineDy, 10, kFaceNegZ,
                             PropId::FloodLamp, hubSig[hub], 0.30f) !=
             entt::null)
             ++placed;
         const int cornerX = (hx < 64) ? 8 : -8;
         const int cornerY = (hy < 64) ? 8 : -8;
-        if (inf_place_light(ctx, budget, hx + cornerX, hy + cornerY, 10,
+        if (inf_place_light(ctx, hx + cornerX, hy + cornerY, 10,
                             kFaceNegZ, PropId::FloodLamp, hubSig[hub],
                             0.30f) != entt::null)
             ++placed;
@@ -190,9 +183,8 @@ void inf_place_receptions_and_hubs(const FloorPlaceCtx& ctx,
             inf_place_stand(ctx, hx + 4, hy - 3, 2, 3u, PropId::Terminal);
         if (term != entt::null) {
             attach_prop_interact(ctx.reg, term, iTerm);
-            if (budget.used < kInfMaxLights && lTerm != kNoLight) {
+            if (lTerm != kNoLight) {
                 attach_prop_light(ctx.reg, term, lTerm);
-                ++budget.used;
             }
             ++placed;
         }
@@ -267,7 +259,7 @@ void inf_place_receptions_and_hubs(const FloorPlaceCtx& ctx,
                             120u + static_cast<std::uint32_t>(hub)) !=
             entt::null)
             ++placed;
-        if (inf_place_light(ctx, budget, shX, shY, 7, kFaceNegZ,
+        if (inf_place_light(ctx, shX, shY, 7, kFaceNegZ,
                             PropId::BareBulb, lEmerg, 0.25f) != entt::null)
             ++placed;
 
@@ -316,9 +308,8 @@ void inf_place_receptions_and_hubs(const FloorPlaceCtx& ctx,
             inf_place_stand(ctx, rx + 2, ry, 2, 2u, PropId::Terminal);
         if (trm != entt::null) {
             attach_prop_interact(ctx.reg, trm, iTerm);
-            if (budget.used < kInfMaxLights && lTerm != kNoLight) {
+            if (lTerm != kNoLight) {
                 attach_prop_light(ctx.reg, trm, lTerm);
-                ++budget.used;
             }
             ++placed;
         }
@@ -343,14 +334,13 @@ void inf_place_receptions_and_hubs(const FloorPlaceCtx& ctx,
                             container_row("infirmary_triage_tray"),
                             180u + static_cast<std::uint32_t>(ri)) != entt::null)
             ++placed;
-        if (inf_place_light(ctx, budget, rx, ry, 10, kFaceNegZ,
+        if (inf_place_light(ctx, rx, ry, 10, kFaceNegZ,
                             PropId::BareBulb, lDrl, 0.30f) != entt::null)
             ++placed;
     }
 }
 
 void inf_place_vertical_atriums_and_boxes(const FloorPlaceCtx& ctx,
-                                          InfLightBudget& budget,
                                           std::uint32_t& placed) {
     const LightId lDrl = light_row("drl_fluorescent");
     const LightId lUv = light_row("quartz_uv_lamp");
@@ -371,13 +361,13 @@ void inf_place_vertical_atriums_and_boxes(const FloorPlaceCtx& ctx,
         const int midX = (a.wellX0 + a.wellX1) / 2;
         const int midY = (a.wellY0 + a.wellY1) / 2;
 
-        if (inf_place_light(ctx, budget, midX - 4, midY - 4, 33, kFaceNegZ,
+        if (inf_place_light(ctx, midX - 4, midY - 4, 33, kFaceNegZ,
                             PropId::FloodLamp, lDrl, 1.0f) != entt::null)
             ++placed;
-        if (inf_place_light(ctx, budget, midX + 4, midY + 4, 33, kFaceNegZ,
+        if (inf_place_light(ctx, midX + 4, midY + 4, 33, kFaceNegZ,
                             PropId::FloodLamp, lUv, 1.0f) != entt::null)
             ++placed;
-        if (inf_place_light(ctx, budget, midX, midY, 33, kFaceNegZ,
+        if (inf_place_light(ctx, midX, midY, 33, kFaceNegZ,
                             PropId::FloodLamp, lDrl, 1.5f) != entt::null)
             ++placed;
 
@@ -432,7 +422,7 @@ void inf_place_vertical_atriums_and_boxes(const FloorPlaceCtx& ctx,
                                 container_row("infirmary_pharma_safe"),
                                 602u) != entt::null)
                 ++placed;
-            if (inf_place_light(ctx, budget, 32, 32, 10, kFaceNegZ,
+            if (inf_place_light(ctx, 32, 32, 10, kFaceNegZ,
                                 PropId::BareBulb, lEmerg, 0.30f) != entt::null)
                 ++placed;
             if (inf_place_wall_prop(ctx, 29, 36, 4, 0u,
@@ -479,7 +469,7 @@ void inf_place_vertical_atriums_and_boxes(const FloorPlaceCtx& ctx,
                             ++placed;
                     }
                     if (((bi + ti) & 1) == 0) {
-                        if (inf_place_light(ctx, budget, bx + (side == 0 ? 5 : -5),
+                        if (inf_place_light(ctx, bx + (side == 0 ? 5 : -5),
                                             by, ceilZ, kFaceNegZ,
                                             PropId::BareBulb,
                                             ((bi + side) & 1) == 0 ? lUv : lDrl,
@@ -510,7 +500,7 @@ void inf_place_vertical_atriums_and_boxes(const FloorPlaceCtx& ctx,
                                           ctx.number, ctx.seed))
                         continue;
                     const int by0 = a.y0 + 2 + byIdx * 8;
-                    if (inf_place_light(ctx, budget, bx0 + 3, by0 + 3, ceilZ,
+                    if (inf_place_light(ctx, bx0 + 3, by0 + 3, ceilZ,
                                         kFaceNegZ, PropId::FloodLamp, lEmerg,
                                         0.40f) != entt::null)
                         ++placed;
@@ -538,7 +528,7 @@ void inf_place_vertical_atriums_and_boxes(const FloorPlaceCtx& ctx,
                     ++placed;
             }
 
-            if (inf_place_light(ctx, budget, midX, a.wellY0 - 3, ceilZ,
+            if (inf_place_light(ctx, midX, a.wellY0 - 3, ceilZ,
                                 kFaceNegZ, PropId::BareBulb, lEmerg, 0.30f) !=
                 entt::null)
                 ++placed;
@@ -557,7 +547,6 @@ void inf_place_vertical_atriums_and_boxes(const FloorPlaceCtx& ctx,
 }
 
 void inf_place_surgical_and_secrets(const FloorPlaceCtx& ctx,
-                                    InfLightBudget& budget,
                                     std::uint32_t& placed) {
     const LightId lDrl = light_row("drl_fluorescent");
     const LightId lUv = light_row("quartz_uv_lamp");
@@ -574,14 +563,14 @@ void inf_place_surgical_and_secrets(const FloorPlaceCtx& ctx,
     const InteractId iSink = interact_row("sink");
 
     for (int sx = 32; sx <= 52; sx += 10) {
-        if (inf_place_light(ctx, budget, sx, 102, 18, kFaceNegZ,
+        if (inf_place_light(ctx, sx, 102, 18, kFaceNegZ,
                             PropId::FloodLamp, lDrl, 0.8f) != entt::null)
             ++placed;
-        if (inf_place_light(ctx, budget, sx, 92, 10, kFaceNegZ,
+        if (inf_place_light(ctx, sx, 92, 10, kFaceNegZ,
                             PropId::BareBulb, lDrl, 0.30f) != entt::null)
             ++placed;
     }
-    if (inf_place_light(ctx, budget, 42, 114, 18, kFaceNegZ, PropId::BareBulb,
+    if (inf_place_light(ctx, 42, 114, 18, kFaceNegZ, PropId::BareBulb,
                         lEmerg, 0.45f) != entt::null)
         ++placed;
 
@@ -639,7 +628,7 @@ void inf_place_surgical_and_secrets(const FloorPlaceCtx& ctx,
                         container_row("infirmary_quarantine_bin"), 504u) !=
         entt::null)
         ++placed;
-    if (inf_place_light(ctx, budget, 23, 95, 10, kFaceNegZ, PropId::BareBulb,
+    if (inf_place_light(ctx, 23, 95, 10, kFaceNegZ, PropId::BareBulb,
                         lDrl, 0.30f) != entt::null)
         ++placed;
     if (inf_place_crate(ctx, 34, 112, 2, 3u, PropId::MedicineCabinet,
@@ -657,9 +646,8 @@ void inf_place_surgical_and_secrets(const FloorPlaceCtx& ctx,
         inf_place_stand(ctx, 34, 91, 10, 2u, PropId::Terminal);
     if (s2Term != entt::null) {
         attach_prop_interact(ctx.reg, s2Term, iTerm);
-        if (budget.used < kInfMaxLights && lTerm != kNoLight) {
+        if (lTerm != kNoLight) {
             attach_prop_light(ctx.reg, s2Term, lTerm);
-            ++budget.used;
         }
         ++placed;
     }
@@ -718,10 +706,10 @@ void inf_place_surgical_and_secrets(const FloorPlaceCtx& ctx,
                         container_row("infirmary_quarantine_bin"), 523u) !=
         entt::null)
         ++placed;
-    if (inf_place_light(ctx, budget, 93, 97, 10, kFaceNegZ, PropId::BareBulb,
+    if (inf_place_light(ctx, 93, 97, 10, kFaceNegZ, PropId::BareBulb,
                         lDrl, 0.30f) != entt::null)
         ++placed;
-    if (inf_place_light(ctx, budget, 105, 97, 10, kFaceNegZ, PropId::BareBulb,
+    if (inf_place_light(ctx, 105, 97, 10, kFaceNegZ, PropId::BareBulb,
                         lUv, 0.30f) != entt::null)
         ++placed;
 
@@ -745,9 +733,8 @@ void inf_place_surgical_and_secrets(const FloorPlaceCtx& ctx,
         inf_place_stand(ctx, 102, 106, 2, 2u, PropId::Terminal);
     if (docTerm != entt::null) {
         attach_prop_interact(ctx.reg, docTerm, iTerm);
-        if (budget.used < kInfMaxLights && lTerm != kNoLight) {
+        if (lTerm != kNoLight) {
             attach_prop_light(ctx.reg, docTerm, lTerm);
-            ++budget.used;
         }
         ++placed;
     }
@@ -775,7 +762,7 @@ void inf_place_surgical_and_secrets(const FloorPlaceCtx& ctx,
     if (inf_place_crate(ctx, 108, 110, 2, 0u, PropId::SupplyCrate,
                         container_row("nii_locker"), 525u) != entt::null)
         ++placed;
-    if (inf_place_light(ctx, budget, 98, 109, 10, kFaceNegZ, PropId::BareBulb,
+    if (inf_place_light(ctx, 98, 109, 10, kFaceNegZ, PropId::BareBulb,
                         lDrl, 0.30f) != entt::null)
         ++placed;
 
@@ -863,10 +850,10 @@ void inf_place_surgical_and_secrets(const FloorPlaceCtx& ctx,
         ++placed;
     if (inf_place_stand(ctx, 68, 60, 2, 3u, PropId::FuelCanister) != entt::null)
         ++placed;
-    if (inf_place_light(ctx, budget, 68, 57, 7, kFaceNegZ, PropId::BareBulb,
+    if (inf_place_light(ctx, 68, 57, 7, kFaceNegZ, PropId::BareBulb,
                         lUv, 0.30f) != entt::null)
         ++placed;
-    if (inf_place_light(ctx, budget, 66, 57, 7, kFaceNegZ, PropId::BareBulb,
+    if (inf_place_light(ctx, 66, 57, 7, kFaceNegZ, PropId::BareBulb,
                         lEmerg, 0.30f) != entt::null)
         ++placed;
 
@@ -894,10 +881,10 @@ void inf_place_surgical_and_secrets(const FloorPlaceCtx& ctx,
         attach_prop_interact(ctx.reg, vLab, iLab);
         ++placed;
     }
-    if (inf_place_light(ctx, budget, vx + 2, vy + 4, 7, kFaceNegZ,
+    if (inf_place_light(ctx, vx + 2, vy + 4, 7, kFaceNegZ,
                         PropId::BareBulb, lUv, 0.30f) != entt::null)
         ++placed;
-    if (inf_place_light(ctx, budget, vx + 5, vy + 2, 7, kFaceNegZ,
+    if (inf_place_light(ctx, vx + 5, vy + 2, 7, kFaceNegZ,
                         PropId::BareBulb, lEmerg, 0.30f) != entt::null)
         ++placed;
 }
@@ -906,11 +893,10 @@ void inf_place_surgical_and_secrets(const FloorPlaceCtx& ctx,
 
 std::uint32_t infirmary_place(const FloorPlaceCtx& ctx) {
     if (ctx.rooms.size() < 8u) return 0u;
-    InfLightBudget budget;
     std::uint32_t placed = 0u;
-    inf_place_receptions_and_hubs(ctx, budget, placed);
-    inf_place_vertical_atriums_and_boxes(ctx, budget, placed);
-    inf_place_surgical_and_secrets(ctx, budget, placed);
+    inf_place_receptions_and_hubs(ctx, placed);
+    inf_place_vertical_atriums_and_boxes(ctx, placed);
+    inf_place_surgical_and_secrets(ctx, placed);
     return placed;
 }
 

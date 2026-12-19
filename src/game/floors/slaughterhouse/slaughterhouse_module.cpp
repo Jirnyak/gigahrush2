@@ -133,8 +133,6 @@ Entity sla_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
                               layer, yaw);
 }
 
-inline constexpr std::uint32_t kSlaMaxLights = 240u;
-
 constexpr float sla_prop_half_h(PropId id) {
     switch (id) {
         case PropId::Terminal: return 0.690f;
@@ -170,10 +168,8 @@ constexpr float sla_prop_half_h(PropId id) {
 
 bool sla_try_hang_light(Registry& reg, const World& world, LayerId layer,
                         std::vector<std::uint64_t>& occupied,
-                        std::uint32_t& lightsUsed,
                         int supX, int supY, int supZ, std::uint8_t hangFace,
                         PropId pid, LightId lid, float dropM, float yaw) {
-    if (lid != kNoLight && lightsUsed >= kSlaMaxLights) return false;
     const int ax = anchor_face_axis(hangFace);
     const int dir = anchor_face_dir(hangFace);
     const int wx = wrap_macro(supX);
@@ -194,7 +190,6 @@ bool sla_try_hang_light(Registry& reg, const World& world, LayerId layer,
     if (e == entt::null) return false;
     if (lid != kNoLight) {
         attach_prop_light(reg, e, lid);
-        ++lightsUsed;
     }
     sla_bit_set(occupied, ci);
     return true;
@@ -374,7 +369,6 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
     constexpr float kHalfPi = 1.5707963267948966f;
     std::uint32_t placed = 0u;
-    std::uint32_t lightsUsed = 0u;
 
     for (int ay : kSlaModLiftY) {
         for (int ax : kSlaModSpineX) {
@@ -384,13 +378,13 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 const int wz = t == 0 ? 3 : 12;
                 const int fz = wz - 1;
                 const int ceilZ = wz + 3;
-                if (sla_try_hang_light(reg, world, layer, occupied, lightsUsed,
+                if (sla_try_hang_light(reg, world, layer, occupied,
                                        ax - 3, ay - 3, ceilZ, downFace,
                                        PropId::BareBulb,
                                        light_row("lift_beacon_cyan"), 0.14f,
                                        0.0f))
                     ++placed;
-                if (sla_try_hang_light(reg, world, layer, occupied, lightsUsed,
+                if (sla_try_hang_light(reg, world, layer, occupied,
                                        ax + 3, ay + 3, ceilZ, downFace,
                                        PropId::BareBulb,
                                        t == 0 ? light_row("lift_beacon_red")
@@ -404,7 +398,6 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                            PropId::Terminal,
                                            interact_row("terminal"),
                                            light_row("terminal")) != entt::null) {
-                        ++lightsUsed;
                         ++placed;
                     }
                     if (sla_try_stand_crate(reg, world, layer, occupied,
@@ -456,12 +449,12 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                        ? light_row("quartz_uv_lamp")
                        : (isGuardPost ? light_row("duty_lantern")
                                       : light_row("drl_fluorescent")));
-            if (sla_try_hang_light(reg, world, layer, occupied, lightsUsed, mx, my, ceilZ,
+            if (sla_try_hang_light(reg, world, layer, occupied, mx, my, ceilZ,
                                    downFace, PropId::FloodLamp, mainLid, 0.14f,
                                    static_cast<float>(rh & 1u) * kHalfPi))
                 ++placed;
             if (isGuardPost &&
-                sla_try_hang_light(reg, world, layer, occupied, lightsUsed,
+                sla_try_hang_light(reg, world, layer, occupied,
                                    mx + 2, my - 2, ceilZ, downFace,
                                    PropId::BareBulb,
                                    light_row("emergency_red_plafon"), 0.14f,
@@ -563,7 +556,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             const int doorWallX = rcx + dDir * 4;
             const std::uint8_t outFace = anchor_face_pack(0, dDir);
             const std::uint8_t inFace = anchor_face_pack(0, -dDir);
-            if (sla_try_hang_light(reg, world, layer, occupied, lightsUsed,
+            if (sla_try_hang_light(reg, world, layer, occupied,
                                    rcx + dDir * 2, rcy + 2, ceilZ, downFace,
                                    PropId::BareBulb,
                                    light_row("emergency_red_plafon"), 0.14f,
@@ -763,11 +756,11 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
 
     for (int nx : kSlaModNaveX) {
         for (int y = 8; y < kMacroDim; y += 16) {
-            if (sla_try_hang_light(reg, world, layer, occupied, lightsUsed, nx, y, 8,
+            if (sla_try_hang_light(reg, world, layer, occupied, nx, y, 8,
                                    downFace, PropId::FloodLamp,
                                    light_row("drl_fluorescent"), 0.16f, 0.0f))
                 ++placed;
-            if (sla_try_hang_light(reg, world, layer, occupied, lightsUsed, nx, y, 19,
+            if (sla_try_hang_light(reg, world, layer, occupied, nx, y, 19,
                                    downFace, PropId::FloodLamp,
                                    light_row("drl_fluorescent"), 0.16f, kHalfPi))
                 ++placed;
@@ -803,17 +796,17 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
 
     for (int tx : kSlaModTroughX) {
         for (int y = 4; y < kMacroDim; y += 32) {
-            if (sla_try_hang_light(reg, world, layer, occupied, lightsUsed, tx, y, 8,
+            if (sla_try_hang_light(reg, world, layer, occupied, tx, y, 8,
                                    downFace, PropId::FloodLamp,
                                    light_row("drl_fluorescent"), 0.14f, 0.0f))
                 ++placed;
         }
         for (int vy : kSlaModVatY) {
-            if (sla_try_hang_light(reg, world, layer, occupied, lightsUsed, tx, vy, 9,
+            if (sla_try_hang_light(reg, world, layer, occupied, tx, vy, 9,
                                    downFace, PropId::BareBulb,
                                    light_row("cherenkov_blue"), 0.14f, 0.0f))
                 ++placed;
-            if (sla_try_hang_light(reg, world, layer, occupied, lightsUsed, tx, vy, 16,
+            if (sla_try_hang_light(reg, world, layer, occupied, tx, vy, 16,
                                    downFace, PropId::BareBulb,
                                    light_row("emergency_red_plafon"), 0.14f, 0.0f))
                 ++placed;
@@ -845,14 +838,14 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
 
     for (int nx : kSlaModNaveX) {
         for (int y = 0; y < kMacroDim; y += 32) {
-            if (sla_try_hang_light(reg, world, layer, occupied, lightsUsed, nx, y, 7,
+            if (sla_try_hang_light(reg, world, layer, occupied, nx, y, 7,
                                    downFace, PropId::BareBulb,
                                    light_row("bunker_cage_lamp"), 0.12f,
                                    0.0f))
                 ++placed;
         }
         for (int y = 8; y < kMacroDim; y += 32) {
-            if (sla_try_hang_light(reg, world, layer, occupied, lightsUsed, nx + 5, y, 17,
+            if (sla_try_hang_light(reg, world, layer, occupied, nx + 5, y, 17,
                                    downFace, PropId::AcidBarrel, kNoLight,
                                    0.12f, 0.0f))
                 ++placed;
@@ -990,11 +983,11 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 : (theme == 1 ? light_row("quartz_uv_lamp")
                               : (theme == 2 ? light_row("bunker_cage_lamp")
                                             : light_row("emergency_red_plafon")));
-            if (sla_try_hang_light(reg, world, layer, occupied, lightsUsed, ax + 5, ay + 1,
+            if (sla_try_hang_light(reg, world, layer, occupied, ax + 5, ay + 1,
                                    5, anchor_face_pack(0, +1), PropId::BareBulb,
                                    qLid, 0.14f, 0.0f))
                 ++placed;
-            if (sla_try_hang_light(reg, world, layer, occupied, lightsUsed, ax - 5, ay - 1,
+            if (sla_try_hang_light(reg, world, layer, occupied, ax - 5, ay - 1,
                                    5, anchor_face_pack(0, -1), PropId::BareBulb,
                                    qLid, 0.14f, 0.0f))
                 ++placed;
@@ -1006,10 +999,10 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 reg, world, layer, ax - 5, ay + 2, 4, anchor_face_pack(0, -1),
                 PropId::SignBiohazard, 0.04f, 0.28f);
             if (bio != entt::null) ++placed;
-            if (sla_try_hang_light(reg, world, layer, occupied, lightsUsed, ax, ay + 7, 11,
+            if (sla_try_hang_light(reg, world, layer, occupied, ax, ay + 7, 11,
                                    downFace, PropId::BareBulb, qLid, 0.14f, 0.0f))
                 ++placed;
-            if (sla_try_hang_light(reg, world, layer, occupied, lightsUsed, ax, ay - 10, 22,
+            if (sla_try_hang_light(reg, world, layer, occupied, ax, ay - 10, 22,
                                    downFace, PropId::BareBulb,
                                    light_row("duty_lantern"), 0.14f, 0.0f))
                 ++placed;
@@ -1059,7 +1052,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             anchor_face_pack(0, sc.openDirX), PropId::SupplyCrate,
             si == 0 ? kSlaCrateSafe : kSlaCrateColdLocker);
         if (safe != entt::null) ++placed;
-        if (sla_try_hang_light(reg, world, layer, occupied, lightsUsed,
+        if (sla_try_hang_light(reg, world, layer, occupied,
                                sc.cx + sc.openDirX, sc.cy, 6, downFace,
                                PropId::BareBulb,
                                light_row("emergency_red_plafon"), 0.12f, 0.0f))
@@ -1092,7 +1085,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                PropId::AcidCanister, kNoInteract,
                                kNoLight) != entt::null)
             ++placed;
-        if (sla_try_hang_light(reg, world, layer, occupied, lightsUsed,
+        if (sla_try_hang_light(reg, world, layer, occupied,
                                s2.cx + s2.openDirX, s2.cy, 6, downFace,
                                PropId::BareBulb,
                                light_row("emergency_red_plafon"), 0.12f, 0.0f))

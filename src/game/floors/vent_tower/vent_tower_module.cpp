@@ -27,7 +27,6 @@ inline constexpr int kVtShaftCz = 64;
 inline constexpr int kVtMachEastX = 112;
 inline constexpr int kVtMachEastY = 64;
 inline constexpr int kVtMachWestX = 16;
-inline constexpr std::uint32_t kVtMaxLights = 340u;
 
 inline std::uint8_t w8(int c) {
     return static_cast<std::uint8_t>(wrap_macro(c));
@@ -238,10 +237,8 @@ Entity vt_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
 
 bool vt_try_hang_light(Registry& reg, const World& world, LayerId layer,
                        std::vector<std::uint64_t>& occupied,
-                       std::uint32_t& lightCount,
                        int supX, int supY, int supZ, std::uint8_t hangFace,
                        PropId pid, LightId lid, float dropM, float yaw) {
-    if (lightCount >= kVtMaxLights) return false;
     const int ax = anchor_face_axis(hangFace);
     const int dir = anchor_face_dir(hangFace);
     const int wx = wrap_macro(supX);
@@ -262,18 +259,16 @@ bool vt_try_hang_light(Registry& reg, const World& world, LayerId layer,
     if (e == entt::null) return false;
     attach_prop_light(reg, e, lid);
     vt_bit_set(occupied, ci);
-    ++lightCount;
     return true;
 }
 
 Entity vt_try_stand_prop(Registry& reg, const World& world, LayerId layer,
                          std::vector<std::uint64_t>& occupied,
-                         std::uint32_t& lightCount, int number,
+                         int number,
                          std::uint32_t seed, int floorX, int floorY, int floorZ,
                          std::uint8_t floorFace, std::uint8_t backFace,
                          PropId pid, InteractId iid, LightId lid,
                          VtCrateKind crateKind) {
-    if (lid != kNoLight && lightCount >= kVtMaxLights) lid = kNoLight;
     const int ax = anchor_face_axis(floorFace);
     const int dir = anchor_face_dir(floorFace);
     const int fx = wrap_macro(floorX);
@@ -316,7 +311,6 @@ Entity vt_try_stand_prop(Registry& reg, const World& world, LayerId layer,
     if (iid != kNoInteract) attach_prop_interact(reg, e, iid);
     if (lid != kNoLight) {
         attach_prop_light(reg, e, lid);
-        ++lightCount;
     }
     vt_attach_crate_kind(reg, e, crateKind, number, seed);
     vt_bit_set(occupied, ci);
@@ -454,7 +448,6 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
     std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
     constexpr float kHalfPi = 1.5707963267948966f;
     std::uint32_t placed = 0u;
-    std::uint32_t lights = 0u;
 
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hx = 0u, hy = 0u;
@@ -480,18 +473,18 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
             const int fz = wz - 1;
             const LightId liftLid = t == 0 ? hubAxisLight[hub & 3]
                                            : quadAccent;
-            if (vt_try_hang_light(reg, world, layer, occupied, lights,
+            if (vt_try_hang_light(reg, world, layer, occupied,
                                   cx + 1, cy + 1, wz + 2,
                                   anchor_face_pack(0, +1), PropId::BareBulb,
                                   liftLid, 0.16f, 0.0f))
                 ++placed;
-            if (vt_try_hang_light(reg, world, layer, occupied, lights,
+            if (vt_try_hang_light(reg, world, layer, occupied,
                                   cx - 1, cy - 1, wz + 2,
                                   anchor_face_pack(0, -1), PropId::FloodLamp,
                                   quadAccent, 0.18f, 0.0f))
                 ++placed;
 
-            if (vt_try_stand_prop(reg, world, layer, occupied, lights,
+            if (vt_try_stand_prop(reg, world, layer, occupied,
                                   ctx.number,
                                   lh ^ static_cast<std::uint32_t>(t * 13 + 1),
                                   cx + 3, cy + 3, fz, upFace,
@@ -499,7 +492,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                   kNoInteract, kNoLight, kVtCrateNone) !=
                 entt::null)
                 ++placed;
-            if (vt_try_stand_prop(reg, world, layer, occupied, lights,
+            if (vt_try_stand_prop(reg, world, layer, occupied,
                                   ctx.number,
                                   lh ^ static_cast<std::uint32_t>(t * 13 + 2),
                                   cx - 3, cy + 3, fz, upFace,
@@ -529,49 +522,49 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
         const int dyHerm = cy + dSign * 11;
         const int backY = dyHerm + dSign * 2;
         const std::uint8_t backFace = anchor_face_pack(1, -dSign);
-        if (vt_try_hang_light(reg, world, layer, occupied, lights, cx, dyHerm, 6,
+        if (vt_try_hang_light(reg, world, layer, occupied, cx, dyHerm, 6,
                               downFace, PropId::FloodLamp,
                               light_row("drl_fluorescent"), 0.14f, 0.0f))
             ++placed;
-        if (vt_try_hang_light(reg, world, layer, occupied, lights, cx - 2,
+        if (vt_try_hang_light(reg, world, layer, occupied, cx - 2,
                               dyHerm - dSign, 6, downFace, PropId::BareBulb,
                               light_row("emergency_red_plafon"), 0.14f, 0.0f))
             ++placed;
-        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               lh ^ 0xE101u, cx - 2, dyHerm - dSign, 2, upFace,
                               anchor_face_pack(1, dSign), PropId::Terminal,
                               interact_row("terminal"), light_row("terminal"),
                               kVtCrateNone) != entt::null)
             ++placed;
-        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               lh ^ 0xE102u, cx + 2, dyHerm - dSign, 2, upFace,
                               anchor_face_pack(1, dSign), PropId::SupplyCrate,
                               kNoInteract, kNoLight,
                               (hub & 1) == 0 ? kVtCrateGuard : kVtCrateMilitary) !=
             entt::null)
             ++placed;
-        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               lh ^ 0xE104u, cx, dyHerm, 2, upFace, backFace,
                               PropId::KitchenTable,
                               interact_row("kitchen_table"), kNoLight,
                               kVtCrateNone) != entt::null)
             ++placed;
-        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               lh ^ 0xE105u, cx - 1, dyHerm, 2, upFace,
                               anchor_face_pack(0, +1), PropId::MetalChair,
                               kNoInteract, kNoLight, kVtCrateNone) != entt::null)
             ++placed;
-        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               lh ^ 0xE106u, cx + 1, dyHerm, 2, upFace,
                               anchor_face_pack(0, -1), PropId::MetalChair,
                               kNoInteract, kNoLight, kVtCrateNone) != entt::null)
             ++placed;
-        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               lh ^ 0xE107u, cx - 2, backY, 2, upFace, backFace,
                               PropId::Radiator, kNoInteract, kNoLight,
                               kVtCrateNone) != entt::null)
             ++placed;
-        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               lh ^ 0xE108u, cx + 2, backY, 2, upFace, backFace,
                               PropId::Radiator, kNoInteract, kNoLight,
                               kVtCrateNone) != entt::null)
@@ -605,7 +598,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                 : light_row("sodium_depot_lamp");
             const std::uint8_t face = anchor_face_pack(kShaftWallLights[si][2],
                                                        kShaftWallLights[si][3]);
-            if (vt_try_hang_light(reg, world, layer, occupied, lights,
+            if (vt_try_hang_light(reg, world, layer, occupied,
                                   kVtShaftCz + kShaftWallLights[si][0],
                                   kVtShaftCz + kShaftWallLights[si][1],
                                   kVtTierWalkZ[t] + 4, face,
@@ -641,7 +634,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                 default: pid = PropId::SupplyCrate;
                          ck = kVtCrateVentRelay; break;
             }
-            if (vt_try_stand_prop(reg, world, layer, occupied, lights,
+            if (vt_try_stand_prop(reg, world, layer, occupied,
                                   ctx.number,
                                   salt ^ static_cast<std::uint32_t>(
                                              (mx * 31 + mp[2] * 7) & 0xFFFFu),
@@ -650,7 +643,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                   ck) != entt::null)
                 ++placed;
         }
-        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied, lights,
+        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
                                          ctx.number,
                                          salt ^ static_cast<std::uint32_t>(mx * 41 + 1),
                                          mx - 6, kVtMachEastY + 5, 2, upFace,
@@ -662,7 +655,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                ctx.number, salt ^ static_cast<std::uint32_t>(mx * 41 + 1));
             ++placed;
         }
-        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied, lights,
+        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
                                          ctx.number,
                                          salt ^ static_cast<std::uint32_t>(mx * 41 + 2),
                                          mx + 6, kVtMachEastY - 5, 2, upFace,
@@ -674,7 +667,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                ctx.number, salt ^ static_cast<std::uint32_t>(mx * 41 + 2));
             ++placed;
         }
-        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ static_cast<std::uint32_t>(mx * 41 + 3),
                               mx + 6, kVtMachEastY + 5, 2, upFace,
                               anchor_face_pack(0, -1), PropId::FuelBarrel,
@@ -709,11 +702,11 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                   0.177f, 0.18f, kVtCrateNone, ctx.number,
                                   salt ^ 0xE205u) != entt::null)
             ++placed;
-        if (vt_try_hang_light(reg, world, layer, occupied, lights, mx - 4,
+        if (vt_try_hang_light(reg, world, layer, occupied, mx - 4,
                               kVtMachEastY - 4, 6, downFace, PropId::FloodLamp,
                               light_row("drl_fluorescent"), 0.20f, 0.0f))
             ++placed;
-        if (vt_try_hang_light(reg, world, layer, occupied, lights, mx + 4,
+        if (vt_try_hang_light(reg, world, layer, occupied, mx + 4,
                               kVtMachEastY + 4, 6, downFace, PropId::FloodLamp,
                               light_row("sodium_depot_lamp"), 0.20f, 0.0f))
             ++placed;
@@ -725,12 +718,12 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
             const LightId lid = ((d + t) & 1) == 0
                 ? light_row("bunker_cage_lamp")
                 : light_row("emergency_red_plafon");
-            if (vt_try_hang_light(reg, world, layer, occupied, lights,
+            if (vt_try_hang_light(reg, world, layer, occupied,
                                   kVtShaftCz + d, kVtShaftCz - 9, deckZ,
                                   downFace, PropId::BareBulb, lid, 0.16f,
                                   0.0f))
                 ++placed;
-            if (vt_try_hang_light(reg, world, layer, occupied, lights,
+            if (vt_try_hang_light(reg, world, layer, occupied,
                                   kVtShaftCz - 9, kVtShaftCz + d, deckZ,
                                   downFace, PropId::BareBulb, lid, 0.16f,
                                   kHalfPi))
@@ -742,12 +735,12 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
     fast_hub_cell(dioramaHub, dhx, dhy);
     const int dcx = static_cast<int>(dhx);
     const int dcy = static_cast<int>(dhy) - 6;
-    if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xE301u, dcx - 1, dcy, 2, upFace,
                           anchor_face_pack(1, +1), PropId::WoodBox,
                           kNoInteract, kNoLight, kVtCratePublic) != entt::null)
         ++placed;
-    if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xE302u, dcx + 1, dcy, 2, upFace,
                           anchor_face_pack(1, +1), PropId::FuelBarrel,
                           kNoInteract, kNoLight, kVtCrateNone) != entt::null)
@@ -756,27 +749,27 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
     const int s1cx = s1Idx == 2 ? 114 : 64;
     const int s1cy = s1Idx == 1 ? 99 : 14;
     const int s1LeadY = s1Idx == 1 ? 94 : 19;
-    if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xE401u, s1cx - 1, s1LeadY, 2, upFace,
                           anchor_face_pack(1, +1), PropId::WoodBox,
                           kNoInteract, kNoLight, kVtCrateTechnical) !=
         entt::null)
         ++placed;
-    if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xE405u, s1cx + 1, s1LeadY, 2, upFace,
                           anchor_face_pack(1, +1), PropId::Crowbar,
                           kNoInteract, kNoLight, kVtCrateNone) != entt::null)
         ++placed;
-    if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xE406u, s1cx, s1LeadY, 2, upFace,
                           anchor_face_pack(1, +1), PropId::FuelCanister,
                           kNoInteract, kNoLight, kVtCrateNone) != entt::null)
         ++placed;
-    if (vt_try_hang_light(reg, world, layer, occupied, lights, s1cx, s1cy, 6,
+    if (vt_try_hang_light(reg, world, layer, occupied, s1cx, s1cy, 6,
                           downFace, PropId::BareBulb,
                           light_row("emergency_red_plafon"), 0.14f, 0.0f))
         ++placed;
-    if (Entity e = vt_try_stand_prop(reg, world, layer, occupied, lights,
+    if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
                                      ctx.number, salt ^ 0xE402u, s1cx - 1,
                                      s1cy - 1, 2, upFace,
                                      anchor_face_pack(0, +1),
@@ -787,7 +780,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                            ctx.number, salt ^ 0xE402u);
         ++placed;
     }
-    if (Entity e = vt_try_stand_prop(reg, world, layer, occupied, lights,
+    if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
                                      ctx.number, salt ^ 0xE404u, s1cx + 1,
                                      s1cy + 1, 2, upFace,
                                      anchor_face_pack(0, -1), PropId::WoodBox,
@@ -797,7 +790,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                            ctx.number, salt ^ 0xE404u);
         ++placed;
     }
-    if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+    if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0xE403u, s1cx + 1, s1cy - 1, 2, upFace,
                           anchor_face_pack(0, -1), PropId::Crowbar,
                           kNoInteract, kNoLight, kVtCrateNone) != entt::null)
@@ -806,26 +799,26 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
     {
         const int s2x0 = kVtShaftCz - 14 - 5;
         const int s2y0 = kVtShaftCz + 8;
-        if (vt_try_hang_light(reg, world, layer, occupied, lights, s2x0 + 2,
+        if (vt_try_hang_light(reg, world, layer, occupied, s2x0 + 2,
                               s2y0 + 1, 6, downFace, PropId::BareBulb,
                               light_row("quartz_uv_lamp"), 0.14f, 0.0f))
             ++placed;
-        if (vt_try_hang_light(reg, world, layer, occupied, lights, s2x0 + 5,
+        if (vt_try_hang_light(reg, world, layer, occupied, s2x0 + 5,
                               s2y0 + 2, 6, anchor_face_pack(0, +1),
                               PropId::BareBulb,
                               light_row("emergency_red_plafon"), 0.14f, 0.0f))
             ++placed;
-        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xE501u, s2x0 + 5, s2y0 + 1, 2, upFace,
                               anchor_face_pack(0, +1), PropId::AcidBarrel,
                               kNoInteract, kNoLight, kVtCrateNone) != entt::null)
             ++placed;
-        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xE502u, s2x0 + 6, s2y0 + 2, 2, upFace,
                               anchor_face_pack(0, +1), PropId::WaterBarrel,
                               kNoInteract, kNoLight, kVtCrateNone) != entt::null)
             ++placed;
-        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied, lights,
+        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
                                          ctx.number, salt ^ 0xE503u, s2x0 + 1,
                                          s2y0 + 1, 2, upFace,
                                          anchor_face_pack(0, +1),
@@ -836,7 +829,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                ctx.number, salt ^ 0xE503u);
             ++placed;
         }
-        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied, lights,
+        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
                                          ctx.number, salt ^ 0xE504u, s2x0 + 2,
                                          s2y0 + 2, 2, upFace,
                                          anchor_face_pack(0, +1),
@@ -858,12 +851,12 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
     {
         const int s3y0 = s3Idx == 1 ? 100 : 20;
         const int s3x0 = s3Idx == 2 ? 100 : 20;
-        if (vt_try_hang_light(reg, world, layer, occupied, lights, s3x0,
+        if (vt_try_hang_light(reg, world, layer, occupied, s3x0,
                               s3y0 + 2, 4, anchor_face_pack(0, +1),
                               PropId::BareBulb, light_row("duty_lantern"),
                               0.14f, 0.0f))
             ++placed;
-        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied, lights,
+        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
                                          ctx.number, salt ^ 0xE601u, s3x0 + 1,
                                          s3y0 + 1, 2, upFace,
                                          anchor_face_pack(0, +1),
@@ -874,7 +867,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                ctx.number, salt ^ 0xE601u);
             ++placed;
         }
-        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied, lights,
+        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
                                          ctx.number, salt ^ 0xE602u, s3x0 + 3,
                                          s3y0 + 3, 2, upFace,
                                          anchor_face_pack(0, -1),
@@ -885,7 +878,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                ctx.number, salt ^ 0xE602u);
             ++placed;
         }
-        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xE603u, s3x0 + 2, s3y0 + 4, 2, upFace,
                               anchor_face_pack(1, -1), PropId::GasCylinder,
                               kNoInteract, kNoLight, kVtCrateNone) != entt::null)
@@ -895,7 +888,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
     for (int t = 1; t < kVtTierCount; ++t) {
         const int fz = kVtTierWalkZ[t] - 1;
         const int th = static_cast<int>(t * 97);
-        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied, lights,
+        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
                                          ctx.number,
                                          salt ^ static_cast<std::uint32_t>(0xE700 + th),
                                          kVtShaftCz - 12, kVtShaftCz - 9, fz,
@@ -910,7 +903,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                salt ^ static_cast<std::uint32_t>(0xE700 + th));
             ++placed;
         }
-        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied, lights,
+        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
                                          ctx.number,
                                          salt ^ static_cast<std::uint32_t>(0xE710 + th),
                                          kVtShaftCz + 12, kVtShaftCz + 9, fz,
@@ -925,13 +918,13 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                salt ^ static_cast<std::uint32_t>(0xE710 + th));
             ++placed;
         }
-        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ static_cast<std::uint32_t>(0xE720 + th),
                               kVtShaftCz + 12, kVtShaftCz - 6, fz, upFace,
                               anchor_face_pack(0, -1), PropId::FuelBarrel,
                               kNoInteract, kNoLight, kVtCrateNone) != entt::null)
             ++placed;
-        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ static_cast<std::uint32_t>(0xE730 + th),
                               kVtShaftCz - 12, kVtShaftCz + 6, fz, upFace,
                               anchor_face_pack(0, +1), PropId::GasCylinder,
@@ -944,7 +937,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
             {56, 67, 5}, {71, 59, 17}, {71, 68, 41},
         };
         for (int bi = 0; bi < 3; ++bi) {
-            if (vt_try_hang_light(reg, world, layer, occupied, lights,
+            if (vt_try_hang_light(reg, world, layer, occupied,
                                   kTrapBeacon[bi][0], kTrapBeacon[bi][1],
                                   kTrapBeacon[bi][2] - 1, downFace,
                                   PropId::BareBulb,
@@ -956,7 +949,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
             {56, 56, 9}, {56, 72, 33},
         };
         for (int mi = 0; mi < 2; ++mi) {
-            if (vt_try_hang_light(reg, world, layer, occupied, lights,
+            if (vt_try_hang_light(reg, world, layer, occupied,
                                   kMethBellLights[mi][0],
                                   kMethBellLights[mi][1],
                                   kMethBellLights[mi][2], downFace,
@@ -964,7 +957,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                   0.14f, 0.0f))
                 ++placed;
         }
-        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied, lights,
+        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
                                          ctx.number, salt ^ 0xE801u, 71, 59, 16,
                                          upFace, anchor_face_pack(1, +1),
                                          PropId::SupplyCrate, kNoInteract,
@@ -974,7 +967,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                ctx.number, salt ^ 0xE801u);
             ++placed;
         }
-        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied, lights,
+        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
                                          ctx.number, salt ^ 0xE802u, 71, 68, 40,
                                          upFace, anchor_face_pack(1, +1),
                                          PropId::SupplyCrate, kNoInteract,
@@ -987,19 +980,19 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
     }
 
     {
-        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xE901u, 76, 104, 2, upFace,
                               anchor_face_pack(0, +1), PropId::Workbench,
                               interact_row("workbench"), kNoLight,
                               kVtCrateNone) != entt::null)
             ++placed;
-        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xE902u, 84, 104, 2, upFace,
                               anchor_face_pack(0, -1), PropId::Lathe,
                               interact_row("lathe"), kNoLight, kVtCrateNone) !=
             entt::null)
             ++placed;
-        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied, lights,
+        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
                                          ctx.number, salt ^ 0xE903u, 80, 102, 2,
                                          upFace, anchor_face_pack(1, +1),
                                          PropId::SupplyCrate, kNoInteract,
@@ -1009,7 +1002,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                ctx.number, salt ^ 0xE903u);
             ++placed;
         }
-        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied, lights,
+        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
                                          ctx.number, salt ^ 0xE904u, 82, 110, 2,
                                          upFace, anchor_face_pack(1, -1),
                                          PropId::WoodBox, kNoInteract, kNoLight,
@@ -1019,7 +1012,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                ctx.number, salt ^ 0xE904u);
             ++placed;
         }
-        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied, lights,
+        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
                                          ctx.number, salt ^ 0xE905u, 32, 6, 2,
                                          upFace, anchor_face_pack(1, +1),
                                          PropId::SupplyCrate, kNoInteract,
@@ -1029,7 +1022,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                ctx.number, salt ^ 0xE905u);
             ++placed;
         }
-        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied, lights,
+        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
                                          ctx.number, salt ^ 0xE906u, 30, 5, 2,
                                          upFace, anchor_face_pack(0, +1),
                                          PropId::MedicineCabinet, kNoInteract,
@@ -1039,11 +1032,11 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                salt ^ 0xE906u);
             ++placed;
         }
-        if (vt_try_hang_light(reg, world, layer, occupied, lights, 80, 106, 6,
+        if (vt_try_hang_light(reg, world, layer, occupied, 80, 106, 6,
                               downFace, PropId::FloodLamp,
                               light_row("sodium_depot_lamp"), 0.16f, 0.0f))
             ++placed;
-        if (vt_try_hang_light(reg, world, layer, occupied, lights, 32, 6, 6,
+        if (vt_try_hang_light(reg, world, layer, occupied, 32, 6, 6,
                               downFace, PropId::BareBulb,
                               light_row("drl_fluorescent"), 0.14f, 0.0f))
             ++placed;
@@ -1052,7 +1045,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
     static constexpr int kMachTiers[2][2] = {{16, 64}, {112, 64}};
     for (const auto& mt : kMachTiers) {
         for (int sz : {6, 14, 22}) {
-            if (vt_try_hang_light(reg, world, layer, occupied, lights,
+            if (vt_try_hang_light(reg, world, layer, occupied,
                                   mt[0], mt[1], sz, anchor_face_pack(0, +1),
                                   PropId::BareBulb, light_row("duty_lantern"),
                                   0.14f, 0.0f))
@@ -1063,7 +1056,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
     {
         const int topFloorZ = kVtTierWalkZ[kVtTierCount - 1] - 1;
         const int topBeamZ = kVtTierWalkZ[kVtTierCount - 1] + 3;
-        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied, lights,
+        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
                                          ctx.number, salt ^ 0xF101u, 72, 53,
                                          topFloorZ, upFace,
                                          anchor_face_pack(1, -1),
@@ -1074,7 +1067,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                ctx.number, salt ^ 0xF101u);
             ++placed;
         }
-        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied, lights,
+        if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
                                          ctx.number, salt ^ 0xF108u, 70, 52,
                                          topFloorZ, upFace,
                                          anchor_face_pack(1, +1),
@@ -1085,13 +1078,13 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                ctx.number, salt ^ 0xF108u);
             ++placed;
         }
-        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xF102u, 74, 53, topFloorZ, upFace,
                               anchor_face_pack(1, -1), PropId::GasCylinder,
                               kNoInteract, kNoLight, kVtCrateNone) !=
             entt::null)
             ++placed;
-        if (vt_try_stand_prop(reg, world, layer, occupied, lights, ctx.number,
+        if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
                               salt ^ 0xF103u, 76, 53, topFloorZ, upFace,
                               anchor_face_pack(1, -1), PropId::CableDrum,
                               kNoInteract, kNoLight, kVtCrateNone) !=
@@ -1120,15 +1113,15 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                   kVtCrateNone, ctx.number,
                                   salt ^ 0xF107u) != entt::null)
             ++placed;
-        if (vt_try_hang_light(reg, world, layer, occupied, lights, 73, 52,
+        if (vt_try_hang_light(reg, world, layer, occupied, 73, 52,
                               topBeamZ, downFace, PropId::FloodLamp,
                               light_row("sodium_depot_lamp"), 0.16f, 0.0f))
             ++placed;
-        if (vt_try_hang_light(reg, world, layer, occupied, lights, 77, 52,
+        if (vt_try_hang_light(reg, world, layer, occupied, 77, 52,
                               topBeamZ, downFace, PropId::BareBulb,
                               light_row("emergency_red_plafon"), 0.16f, 0.0f))
             ++placed;
-        if (vt_try_hang_light(reg, world, layer, occupied, lights, 79, 53, 42,
+        if (vt_try_hang_light(reg, world, layer, occupied, 79, 53, 42,
                               anchor_face_pack(0, -1), PropId::FloodLamp,
                               light_row("welding_floodlight"), 0.18f, 0.0f))
             ++placed;
@@ -1153,7 +1146,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
             if (!interact_fits_room(fs.interact, decl)) continue;
             for (int si = used; si < nSpots; ++si) {
                 const StandSpot& sp = spots[si];
-                if (vt_try_stand_prop(reg, world, layer, occupied, lights,
+                if (vt_try_stand_prop(reg, world, layer, occupied,
                                       ctx.number, rh, sp.cx, sp.cy, sp.cz,
                                       sp.floorFace, sp.backFace, fs.prop,
                                       fs.interact, kNoLight, kVtCrateNone) !=
@@ -1170,7 +1163,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
             const VtCrateKind ck = herm
                 ? kVtCrateGuard
                 : (decl[kVerbToilet] > 0 ? kVtCrateMed : kVtCrateWorkshop);
-            if (vt_try_stand_prop(reg, world, layer, occupied, lights,
+            if (vt_try_stand_prop(reg, world, layer, occupied,
                                   ctx.number, rh ^ 0xB00999u, sp.cx, sp.cy,
                                   sp.cz, sp.floorFace, sp.backFace,
                                   PropId::SupplyCrate, kNoInteract, kNoLight,

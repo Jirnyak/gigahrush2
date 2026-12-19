@@ -18,7 +18,6 @@ namespace {
 
 inline constexpr int kArTierCount = 4;
 inline constexpr int kArTierWalkZ[kArTierCount] = {3, 11, 19, 27};
-inline constexpr std::uint32_t kArMaxLights = 264u;
 
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
@@ -78,8 +77,6 @@ inline void ar_bit_set(std::vector<std::uint64_t>& bits, std::uint32_t ci) {
 }
 
 struct ArLightBudget {
-    std::uint32_t used = 0u;
-    std::uint32_t cap = kArMaxLights;
     std::vector<std::uint64_t> occupied =
         std::vector<std::uint64_t>(kMacroCells / 64u, 0ull);
 };
@@ -87,7 +84,7 @@ struct ArLightBudget {
 Entity ar_place_light(const FloorPlaceCtx& ctx, ArLightBudget& budget, int cx,
                       int cy, int cz, std::uint8_t face, PropId prop,
                       LightId lid, float dropM) {
-    if (budget.used >= budget.cap || lid == kNoLight) return entt::null;
+    if (lid == kNoLight) return entt::null;
     const int ax = anchor_face_axis(face);
     const int dir = anchor_face_dir(face);
     const std::uint32_t ci =
@@ -99,7 +96,6 @@ Entity ar_place_light(const FloorPlaceCtx& ctx, ArLightBudget& budget, int cx,
     if (e == entt::null) return entt::null;
     attach_prop_light(ctx.reg, e, lid);
     ar_bit_set(budget.occupied, ci);
-    ++budget.used;
     return e;
 }
 
@@ -238,9 +234,8 @@ void ar_place_lift_beacons_and_foyers(const FloorPlaceCtx& ctx,
                                            PropId::Terminal);
         if (term != entt::null) {
             attach_prop_interact(ctx.reg, term, iTerm);
-            if (budget.used < budget.cap && lTerm != kNoLight) {
+            if (lTerm != kNoLight) {
                 attach_prop_light(ctx.reg, term, lTerm);
-                ++budget.used;
             }
             ++placed;
         }
@@ -382,9 +377,8 @@ void ar_place_mainframe_aquariums(const FloorPlaceCtx& ctx,
                                                 PropId::Terminal);
                 if (t != entt::null) {
                     attach_prop_interact(ctx.reg, t, iTerm);
-                    if (budget.used < budget.cap && lTerm != kNoLight) {
+                    if (lTerm != kNoLight) {
                         attach_prop_light(ctx.reg, t, lTerm);
-                        ++budget.used;
                     }
                     ++placed;
                 }
@@ -445,9 +439,8 @@ void ar_place_mainframe_aquariums(const FloorPlaceCtx& ctx,
                                           PropId::Terminal);
         if (tUp != entt::null) {
             attach_prop_interact(ctx.reg, tUp, iTerm);
-            if (budget.used < budget.cap && lTerm != kNoLight) {
+            if (lTerm != kNoLight) {
                 attach_prop_light(ctx.reg, tUp, lTerm);
-                ++budget.used;
             }
             ++placed;
         }
@@ -455,9 +448,8 @@ void ar_place_mainframe_aquariums(const FloorPlaceCtx& ctx,
                                            PropId::Terminal);
         if (tUp2 != entt::null) {
             attach_prop_interact(ctx.reg, tUp2, iTerm);
-            if (budget.used < budget.cap && lTerm != kNoLight) {
+            if (lTerm != kNoLight) {
                 attach_prop_light(ctx.reg, tUp2, lTerm);
-                ++budget.used;
             }
             ++placed;
         }
@@ -680,9 +672,8 @@ void ar_place_canyon_lights_and_props(const FloorPlaceCtx& ctx,
             ar_place_stand(ctx, budget, rx, ry - 3, 2, 2u, PropId::Terminal);
         if (rTerm != entt::null) {
             attach_prop_interact(ctx.reg, rTerm, iTerm);
-            if (budget.used < budget.cap && lTerm != kNoLight) {
+            if (lTerm != kNoLight) {
                 attach_prop_light(ctx.reg, rTerm, lTerm);
-                ++budget.used;
             }
             ++placed;
         }
@@ -929,9 +920,8 @@ void ar_place_chief_office(const FloorPlaceCtx& ctx, ArLightBudget& budget,
     const Entity term = ar_place_stand(ctx, budget, 62, 31, 2, 0u, PropId::Terminal);
     if (term != entt::null) {
         attach_prop_interact(ctx.reg, term, iTerm);
-        if (budget.used < budget.cap && lTerm != kNoLight) {
+        if (lTerm != kNoLight) {
             attach_prop_light(ctx.reg, term, lTerm);
-            ++budget.used;
         }
         ++placed;
     }

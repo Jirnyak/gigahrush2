@@ -16,12 +16,10 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr std::uint32_t kLabMaxLights = 330u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
 
 struct LabLightState {
-    std::uint32_t used = 0u;
     std::vector<std::uint64_t> occupied =
         std::vector<std::uint64_t>(kMacroCells / 64u, 0ull);
 };
@@ -78,15 +76,14 @@ constexpr float lab_prop_half_h(PropId id) {
     }
 }
 
-Entity lab_place_light(const FloorPlaceCtx& ctx, LabLightState& st, int cx,
+Entity lab_place_light(const FloorPlaceCtx& ctx, int cx,
                        int cy, int cz, std::uint8_t face, PropId prop,
                        LightId lid, float dropM) {
-    if (st.used >= kLabMaxLights || lid == kNoLight) return entt::null;
+    if (lid == kNoLight) return entt::null;
     const Entity e = place_prop_hanging(ctx.reg, ctx.world, ctx.layer, cx, cy,
                                         cz, face, prop, dropM, 0.0f);
     if (e == entt::null) return entt::null;
     attach_prop_light(ctx.reg, e, lid);
-    ++st.used;
     return e;
 }
 
@@ -208,18 +205,18 @@ void lab_place_foyers(const FloorPlaceCtx& ctx, LabLightState& st,
         const int hx = static_cast<int>(hx8);
         const int hy = static_cast<int>(hy8);
 
-        if (lab_place_light(ctx, st, hx + 3, hy, 6, kFaceNegZ,
+        if (lab_place_light(ctx, hx + 3, hy, 6, kFaceNegZ,
                             PropId::FloodLamp, beacons[hub & 1], 0.20f) !=
             entt::null)
             ++placed;
-        if (lab_place_light(ctx, st, hx - 3, hy, 6, kFaceNegZ,
+        if (lab_place_light(ctx, hx - 3, hy, 6, kFaceNegZ,
                             PropId::FloodLamp, companions[hub & 3], 0.20f) !=
             entt::null)
             ++placed;
-        if (lab_place_light(ctx, st, hx, hy + 3, 6, kFaceNegZ, PropId::BareBulb,
+        if (lab_place_light(ctx, hx, hy + 3, 6, kFaceNegZ, PropId::BareBulb,
                             companions[(hub + 1) & 3], 0.18f) != entt::null)
             ++placed;
-        if (lab_place_light(ctx, st, hx, hy - 3, 6, kFaceNegZ, PropId::BareBulb,
+        if (lab_place_light(ctx, hx, hy - 3, 6, kFaceNegZ, PropId::BareBulb,
                             companions[(hub + 2) & 3], 0.18f) != entt::null)
             ++placed;
 
@@ -227,9 +224,8 @@ void lab_place_foyers(const FloorPlaceCtx& ctx, LabLightState& st,
                                             PropId::Terminal);
         if (term != entt::null) {
             attach_prop_interact(ctx.reg, term, iTerm);
-            if (st.used < kLabMaxLights && lTerm != kNoLight) {
+            if (lTerm != kNoLight) {
                 attach_prop_light(ctx.reg, term, lTerm);
-                ++st.used;
             }
             ++placed;
         }
@@ -270,7 +266,7 @@ void lab_place_foyers(const FloorPlaceCtx& ctx, LabLightState& st,
                             120u + static_cast<std::uint32_t>(hub)) !=
             entt::null)
             ++placed;
-        if (lab_place_light(ctx, st, hx + 2, hy + 4, 6, kFaceNegZ,
+        if (lab_place_light(ctx, hx + 2, hy + 4, 6, kFaceNegZ,
                             PropId::BareBulb, lDuty, 0.18f) != entt::null)
             ++placed;
     }
@@ -310,10 +306,10 @@ void lab_place_cameras(const FloorPlaceCtx& ctx, LabLightState& st,
                 attach_prop_interact(ctx.reg, tp, iToilet);
                 ++placed;
             }
-            if (lab_place_light(ctx, st, c.cx, c.cy, 9, kFaceNegZ,
+            if (lab_place_light(ctx, c.cx, c.cy, 9, kFaceNegZ,
                                 PropId::BareBulb, lRed, 0.3f) != entt::null)
                 ++placed;
-            if (lab_place_light(ctx, st, c.cx - 3, c.cy + 2, 9, kFaceNegZ,
+            if (lab_place_light(ctx, c.cx - 3, c.cy + 2, 9, kFaceNegZ,
                                 PropId::BareBulb, lRed, 0.3f) != entt::null)
                 ++placed;
             if (lab_place_stand(ctx, st, c.cx + 2, c.cy - 4, 2, 0u,
@@ -332,7 +328,7 @@ void lab_place_cameras(const FloorPlaceCtx& ctx, LabLightState& st,
                 entt::null)
                 ++placed;
         } else {
-            if (lab_place_light(ctx, st, c.cx, c.cy, 9, kFaceNegZ,
+            if (lab_place_light(ctx, c.cx, c.cy, 9, kFaceNegZ,
                                 PropId::BareBulb, lDrlCam, 0.35f) != entt::null)
                 ++placed;
             if (lab_place_stand(ctx, st, c.cx - 3, c.cy + 4, 2, 1u,
@@ -357,7 +353,7 @@ void lab_place_cameras(const FloorPlaceCtx& ctx, LabLightState& st,
                                     158u + static_cast<std::uint32_t>(cam)) !=
                     entt::null)
                     ++placed;
-                if (lab_place_light(ctx, st, c.cx + 1, c.cy - 4, 9, kFaceNegZ,
+                if (lab_place_light(ctx, c.cx + 1, c.cy - 4, 9, kFaceNegZ,
                                     PropId::BareBulb, lDutyCam, 0.30f) !=
                     entt::null)
                     ++placed;
@@ -397,9 +393,8 @@ void lab_place_cameras(const FloorPlaceCtx& ctx, LabLightState& st,
             lab_place_stand(ctx, st, 63, 63, 2, 2u, PropId::Terminal);
         ct != entt::null) {
         attach_prop_interact(ctx.reg, ct, iTerm);
-        if (st.used < kLabMaxLights && lTerm != kNoLight) {
+        if (lTerm != kNoLight) {
             attach_prop_light(ctx.reg, ct, lTerm);
-            ++st.used;
         }
         ++placed;
     }
@@ -430,7 +425,7 @@ void lab_place_cameras(const FloorPlaceCtx& ctx, LabLightState& st,
             const LightId lid =
                 (lx == ly) ? lCherenkov
                            : ((lx > ly) ? lWeld : lDrl);
-            if (lab_place_light(ctx, st, lx, ly, 16, kFaceNegZ,
+            if (lab_place_light(ctx, lx, ly, 16, kFaceNegZ,
                                 PropId::FloodLamp, lid, 0.35f) != entt::null)
                 ++placed;
         }
@@ -442,7 +437,7 @@ void lab_place_cameras(const FloorPlaceCtx& ctx, LabLightState& st,
     for (int vi = 0; vi < 4; ++vi) {
         const int vx = kVatCenters[vi][0];
         const int vy = kVatCenters[vi][1];
-        if (lab_place_light(ctx, st, vx, vy, 16, kFaceNegZ, PropId::FloodLamp,
+        if (lab_place_light(ctx, vx, vy, 16, kFaceNegZ, PropId::FloodLamp,
                             (vi & 1) == 0 ? lCherenkov : lWeld, 0.35f) !=
             entt::null)
             ++placed;
@@ -494,9 +489,8 @@ void lab_place_labs_and_wings(const FloorPlaceCtx& ctx, LabLightState& st,
             lab_place_stand(ctx, st, lx + 12, ly + 10, 2, 2u, PropId::Terminal);
         if (term != entt::null) {
             attach_prop_interact(ctx.reg, term, iTerm);
-            if (st.used < kLabMaxLights && lTerm != kNoLight) {
+            if (lTerm != kNoLight) {
                 attach_prop_light(ctx.reg, term, lTerm);
-                ++st.used;
             }
             ++placed;
         }
@@ -554,10 +548,10 @@ void lab_place_labs_and_wings(const FloorPlaceCtx& ctx, LabLightState& st,
         if (lab_place_wall_prop(ctx, lx + 11, ly - 1, 4, 2u,
                                 PropId::WaterValve) != entt::null)
             ++placed;
-        if (lab_place_light(ctx, st, lx + 7, ly + 6, 8, kFaceNegZ,
+        if (lab_place_light(ctx, lx + 7, ly + 6, 8, kFaceNegZ,
                             PropId::BareBulb, lDrl, 0.35f) != entt::null)
             ++placed;
-        if (lab_place_light(ctx, st, lx + 2, ly + 2, 8, kFaceNegZ,
+        if (lab_place_light(ctx, lx + 2, ly + 2, 8, kFaceNegZ,
                             PropId::BareBulb, lUv, 0.3f) != entt::null)
             ++placed;
         if (li == 0) {
@@ -605,10 +599,10 @@ void lab_place_labs_and_wings(const FloorPlaceCtx& ctx, LabLightState& st,
         attach_prop_interact(ctx.reg, oSink, iSink);
         ++placed;
     }
-    if (lab_place_light(ctx, st, 63, 13, 8, kFaceNegZ, PropId::BareBulb, lDrl,
+    if (lab_place_light(ctx, 63, 13, 8, kFaceNegZ, PropId::BareBulb, lDrl,
                         0.4f) != entt::null)
         ++placed;
-    if (lab_place_light(ctx, st, 60, 10, 8, kFaceNegZ, PropId::BareBulb, lUv,
+    if (lab_place_light(ctx, 60, 10, 8, kFaceNegZ, PropId::BareBulb, lUv,
                         0.3f) != entt::null)
         ++placed;
 
@@ -621,7 +615,7 @@ void lab_place_labs_and_wings(const FloorPlaceCtx& ctx, LabLightState& st,
                         container_row("infirmary_pharma_safe"), 230u) !=
         entt::null)
         ++placed;
-    if (lab_place_light(ctx, st, 7, 7, 8, kFaceNegZ, PropId::BareBulb, lDrl,
+    if (lab_place_light(ctx, 7, 7, 8, kFaceNegZ, PropId::BareBulb, lDrl,
                         0.2f) != entt::null)
         ++placed;
 
@@ -664,7 +658,7 @@ void lab_place_labs_and_wings(const FloorPlaceCtx& ctx, LabLightState& st,
     if (lab_place_crate(ctx, st, 14, 110, 2, 0u, PropId::WoodBox,
                         container_row("kitchen_cupboard"), 232u) != entt::null)
         ++placed;
-    if (lab_place_light(ctx, st, 14, 114, 8, kFaceNegZ, PropId::BareBulb, lDrl,
+    if (lab_place_light(ctx, 14, 114, 8, kFaceNegZ, PropId::BareBulb, lDrl,
                         0.3f) != entt::null)
         ++placed;
 }
@@ -679,18 +673,18 @@ void lab_place_gallery_and_secrets(const FloorPlaceCtx& ctx, LabLightState& st,
     const InteractId iBench = interact_row("bench");
 
     for (int y = 30; y <= 97; y += 12) {
-        if (lab_place_light(ctx, st, 25, y, 12, kFaceNegZ, PropId::BareBulb,
+        if (lab_place_light(ctx, 25, y, 12, kFaceNegZ, PropId::BareBulb,
                             lDrl, 0.35f) != entt::null)
             ++placed;
-        if (lab_place_light(ctx, st, 102, y, 12, kFaceNegZ, PropId::BareBulb,
+        if (lab_place_light(ctx, 102, y, 12, kFaceNegZ, PropId::BareBulb,
                             lDrl, 0.35f) != entt::null)
             ++placed;
     }
     for (int x = 32; x <= 95; x += 12) {
-        if (lab_place_light(ctx, st, x, 25, 12, kFaceNegZ, PropId::BareBulb,
+        if (lab_place_light(ctx, x, 25, 12, kFaceNegZ, PropId::BareBulb,
                             lDrl, 0.35f) != entt::null)
             ++placed;
-        if (lab_place_light(ctx, st, x, 102, 12, kFaceNegZ, PropId::BareBulb,
+        if (lab_place_light(ctx, x, 102, 12, kFaceNegZ, PropId::BareBulb,
                             lDrl, 0.35f) != entt::null)
             ++placed;
     }
@@ -698,7 +692,7 @@ void lab_place_gallery_and_secrets(const FloorPlaceCtx& ctx, LabLightState& st,
         {19, 44}, {108, 44}, {44, 19}, {44, 108},
     };
     for (int ri = 0; ri < 4; ++ri) {
-        if (lab_place_light(ctx, st, kRampLts[ri][0], kRampLts[ri][1], 11,
+        if (lab_place_light(ctx, kRampLts[ri][0], kRampLts[ri][1], 11,
                             kFaceNegZ, PropId::BareBulb, lDuty, 0.25f) !=
             entt::null)
             ++placed;
@@ -740,9 +734,8 @@ void lab_place_gallery_and_secrets(const FloorPlaceCtx& ctx, LabLightState& st,
                                               PropId::Terminal);
             tr != entt::null) {
             attach_prop_interact(ctx.reg, tr, iTerm);
-            if (st.used < kLabMaxLights && lTerm != kNoLight) {
+            if (lTerm != kNoLight) {
                 attach_prop_light(ctx.reg, tr, lTerm);
-                ++st.used;
             }
             ++placed;
         }
@@ -795,22 +788,22 @@ void lab_place_gallery_and_secrets(const FloorPlaceCtx& ctx, LabLightState& st,
         if (lab_place_wall_prop(ctx, 63, 104, 10, 3u, PropId::WaterValve) !=
             entt::null)
             ++placed;
-        if (lab_place_light(ctx, st, 51, 102, 12, kFaceNegZ, PropId::FloodLamp,
+        if (lab_place_light(ctx, 51, 102, 12, kFaceNegZ, PropId::FloodLamp,
                             lUv, 0.25f) != entt::null)
             ++placed;
-        if (lab_place_light(ctx, st, 55, 101, 12, kFaceNegZ, PropId::BareBulb,
+        if (lab_place_light(ctx, 55, 101, 12, kFaceNegZ, PropId::BareBulb,
                             lDuty, 0.22f) != entt::null)
             ++placed;
-        if (lab_place_light(ctx, st, 59, 102, 12, kFaceNegZ, PropId::FloodLamp,
+        if (lab_place_light(ctx, 59, 102, 12, kFaceNegZ, PropId::FloodLamp,
                             lDrl, 0.25f) != entt::null)
             ++placed;
-        if (lab_place_light(ctx, st, 53, 96, 12, kFaceNegZ, PropId::FloodLamp,
+        if (lab_place_light(ctx, 53, 96, 12, kFaceNegZ, PropId::FloodLamp,
                             light_row("cherenkov_blue"), 0.25f) != entt::null)
             ++placed;
-        if (lab_place_light(ctx, st, 57, 96, 12, kFaceNegZ, PropId::FloodLamp,
+        if (lab_place_light(ctx, 57, 96, 12, kFaceNegZ, PropId::FloodLamp,
                             lUv, 0.25f) != entt::null)
             ++placed;
-        if (lab_place_light(ctx, st, 60, 96, 12, kFaceNegZ, PropId::BareBulb,
+        if (lab_place_light(ctx, 60, 96, 12, kFaceNegZ, PropId::BareBulb,
                             lEmerg, 0.22f) != entt::null)
             ++placed;
     }
@@ -830,7 +823,7 @@ void lab_place_gallery_and_secrets(const FloorPlaceCtx& ctx, LabLightState& st,
     if (lab_place_stand(ctx, st, 36, 45, 8, 2u, PropId::MetalChair) !=
         entt::null)
         ++placed;
-    if (lab_place_light(ctx, st, 33, 43, 16, kFaceNegZ, PropId::BareBulb, lDrl,
+    if (lab_place_light(ctx, 33, 43, 16, kFaceNegZ, PropId::BareBulb, lDrl,
                         0.3f) != entt::null)
         ++placed;
 
@@ -856,7 +849,7 @@ void lab_place_gallery_and_secrets(const FloorPlaceCtx& ctx, LabLightState& st,
     if (lab_place_crate(ctx, st, 110, 65, 8, 1u, PropId::SupplyCrate,
                         container_row("reactor_core_safe"), 323u) != entt::null)
         ++placed;
-    if (lab_place_light(ctx, st, 108, 62, 13, kFaceNegZ, PropId::BareBulb,
+    if (lab_place_light(ctx, 108, 62, 13, kFaceNegZ, PropId::BareBulb,
                         lEmerg, 0.2f) != entt::null)
         ++placed;
 
@@ -867,7 +860,7 @@ void lab_place_gallery_and_secrets(const FloorPlaceCtx& ctx, LabLightState& st,
                             container_row("infirmary_quarantine_bin"),
                             324u + static_cast<std::uint32_t>(i)) != entt::null)
             ++placed;
-        if (lab_place_light(ctx, st, c.cx, c.cy + kClinicCameraHalf - 2, 16,
+        if (lab_place_light(ctx, c.cx, c.cy + kClinicCameraHalf - 2, 16,
                             kFaceNegZ, PropId::BareBulb, lUv, 0.25f) !=
             entt::null)
             ++placed;
@@ -875,11 +868,11 @@ void lab_place_gallery_and_secrets(const FloorPlaceCtx& ctx, LabLightState& st,
 
     const int hatchLights[2][2] = {{36, 36}, {94, 94}};
     for (const auto& h : hatchLights) {
-        if (lab_place_light(ctx, st, h[0], h[1], 2, kFaceNegZ, PropId::BareBulb,
+        if (lab_place_light(ctx, h[0], h[1], 2, kFaceNegZ, PropId::BareBulb,
                             lDuty, 0.15f) != entt::null)
             ++placed;
     }
-    if (lab_place_light(ctx, st, 60, 48, 2, kFaceNegZ, PropId::BareBulb,
+    if (lab_place_light(ctx, 60, 48, 2, kFaceNegZ, PropId::BareBulb,
                         lEmerg, 0.15f) != entt::null)
         ++placed;
 }
@@ -919,10 +912,10 @@ void lab_place_s2(const FloorPlaceCtx& ctx, LabLightState& st,
     if (lab_place_stand(ctx, st, s2.x0 + 2, s2.y1 - 2, 2, 1u,
                         PropId::AcidBarrel) != entt::null)
         ++placed;
-    if (lab_place_light(ctx, st, s2.x0 + 4, midY + 1, 8, kFaceNegZ,
+    if (lab_place_light(ctx, s2.x0 + 4, midY + 1, 8, kFaceNegZ,
                         PropId::BareBulb, lEmerg, 0.25f) != entt::null)
         ++placed;
-    if (lab_place_light(ctx, st, s2.x1 - 2, midY + 1, 8, kFaceNegZ,
+    if (lab_place_light(ctx, s2.x1 - 2, midY + 1, 8, kFaceNegZ,
                         PropId::BareBulb, light_row("cherenkov_blue"), 0.25f) !=
         entt::null)
         ++placed;

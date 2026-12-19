@@ -17,7 +17,6 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr std::uint32_t kCryoMaxLights = 360u;
 
 inline std::uint32_t cryo_ci(int x, int y, int z) {
     return static_cast<std::uint32_t>(
@@ -172,13 +171,12 @@ struct CryoPlaceState {
     std::vector<std::uint64_t> occupied;
     std::uint8_t upFace;
     std::uint8_t downFace;
-    std::uint32_t lightsUsed = 0u;
     std::uint32_t placed = 0u;
 };
 
 bool cryo_try_hang_light(CryoPlaceState& st, int supX, int supY, int supZ,
                          PropId pid, LightId lid, float dropM) {
-    if (st.lightsUsed >= kCryoMaxLights || lid == kNoLight) return false;
+    if (lid == kNoLight) return false;
     const int ax = anchor_face_axis(st.downFace);
     const int dir = anchor_face_dir(st.downFace);
     const int wx = wrap_macro(supX);
@@ -200,7 +198,6 @@ bool cryo_try_hang_light(CryoPlaceState& st, int supX, int supY, int supZ,
     if (e == entt::null) return false;
     attach_prop_light(st.ctx.reg, e, lid);
     cryo_bit_set(st.occupied, ci);
-    ++st.lightsUsed;
     ++st.placed;
     return true;
 }
@@ -289,9 +286,8 @@ bool cryo_try_stand_prop(CryoPlaceState& st, int floorX, int floorY, int floorZ,
     } else if (iid != kNoInteract) {
         attach_prop_interact(st.ctx.reg, e, iid);
     }
-    if (lid != kNoLight && st.lightsUsed < kCryoMaxLights) {
+    if (lid != kNoLight) {
         attach_prop_light(st.ctx.reg, e, lid);
-        ++st.lightsUsed;
     }
     cryo_bit_set(st.occupied, ci);
     ++st.placed;
@@ -1043,7 +1039,6 @@ std::uint32_t cryo_vault_place(const FloorPlaceCtx& ctx) {
         std::vector<std::uint64_t>(kMacroCells / 64u, 0ull),
         anchor_face_pack(gf.axis, gf.upSign),
         anchor_face_pack(gf.axis, -gf.upSign),
-        0u,
         0u,
     };
 

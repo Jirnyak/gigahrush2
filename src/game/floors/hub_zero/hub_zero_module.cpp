@@ -17,7 +17,6 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr std::uint32_t kHzMaxLights = 240u;
 inline constexpr std::uint8_t kFacePosX = 0u;
 inline constexpr std::uint8_t kFaceNegX = 1u;
 inline constexpr std::uint8_t kFacePosY = 2u;
@@ -77,7 +76,6 @@ inline void hz_bit_set(std::vector<std::uint64_t>& bits, std::uint32_t ci) {
 }
 
 struct HzPlaceBudget {
-    std::uint32_t lights = 0u;
     std::vector<std::uint64_t> occupied =
         std::vector<std::uint64_t>(kMacroCells / 64u, 0ull);
 };
@@ -85,7 +83,7 @@ struct HzPlaceBudget {
 Entity hz_place_light(const FloorPlaceCtx& ctx, HzPlaceBudget& budget, int cx,
                       int cy, int cz, std::uint8_t face, PropId prop,
                       LightId lid, float dropM) {
-    if (budget.lights >= kHzMaxLights || lid == kNoLight) return entt::null;
+    if (lid == kNoLight) return entt::null;
     const int ax = anchor_face_axis(face);
     const int dir = anchor_face_dir(face);
     const std::uint32_t ci =
@@ -99,7 +97,6 @@ Entity hz_place_light(const FloorPlaceCtx& ctx, HzPlaceBudget& budget, int cx,
     if (e == entt::null) return entt::null;
     attach_prop_light(ctx.reg, e, lid);
     hz_bit_set(budget.occupied, ci);
-    ++budget.lights;
     return e;
 }
 
@@ -470,9 +467,8 @@ void hz_place_public_center(const FloorPlaceCtx& ctx, HzPlaceBudget& budget,
     const Entity term = hz_place_interact(ctx, budget, 98, 36, kHzSlabZ,
                                           kFacePosY, PropId::Terminal, iTerm);
     if (term != entt::null) {
-        if (budget.lights < kHzMaxLights && lTerm != kNoLight) {
+        if (lTerm != kNoLight) {
             attach_prop_light(ctx.reg, term, lTerm);
-            ++budget.lights;
         }
         ++placed;
     }
@@ -520,9 +516,8 @@ void hz_place_public_center(const FloorPlaceCtx& ctx, HzPlaceBudget& budget,
     const Entity cmdTerm = hz_place_interact(ctx, budget, 97, 60, kHzSlabZ,
                                              kFaceNegY, PropId::Terminal, iTerm);
     if (cmdTerm != entt::null) {
-        if (budget.lights < kHzMaxLights && lTerm != kNoLight) {
+        if (lTerm != kNoLight) {
             attach_prop_light(ctx.reg, cmdTerm, lTerm);
-            ++budget.lights;
         }
         ++placed;
     }

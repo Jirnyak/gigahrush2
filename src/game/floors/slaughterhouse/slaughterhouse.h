@@ -21,7 +21,7 @@ inline constexpr GravityRegime kSlaughterhouseGravity = GravityRegime::NegZ;
 inline constexpr int kSlaughterhouseGroundCoord = 3;
 
 
-inline constexpr std::uint32_t kSlaughterhouseGenVersion = 9;
+inline constexpr std::uint32_t kSlaughterhouseGenVersion = 10;
 
 void slaughterhouse_declare_rules(World& world, int number, std::uint32_t seed);
 

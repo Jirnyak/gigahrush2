@@ -240,14 +240,12 @@ Entity met_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
     return e;
 }
 
-inline constexpr std::uint32_t kMetMaxLights = 220u;
-
 bool met_try_hang_light(Registry& reg, const World& world, LayerId layer,
                         std::vector<std::uint64_t>& occupied,
-                        std::uint32_t& lightsUsed, int supX,
+                        int supX,
                         int supY, int supZ, std::uint8_t hangFace, PropId pid,
                         LightId lid, float dropM, float yaw) {
-    if (lightsUsed >= kMetMaxLights || lid == kNoLight) return false;
+    if (lid == kNoLight) return false;
     const int ax = anchor_face_axis(hangFace);
     const int dir = anchor_face_dir(hangFace);
     const int wx = wrap_macro(supX);
@@ -268,7 +266,6 @@ bool met_try_hang_light(Registry& reg, const World& world, LayerId layer,
     if (e == entt::null) return false;
     attach_prop_light(reg, e, lid);
     met_bit_set(occupied, ci);
-    ++lightsUsed;
     return true;
 }
 
@@ -377,7 +374,6 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
     std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
     constexpr float kHalfPi = 1.5707963267948966f;
     std::uint32_t placed = 0u;
-    std::uint32_t lightsUsed = 0u;
 
     const LightId hubPrimary[4] = {
         light_row("lift_beacon_cyan"),
@@ -399,11 +395,11 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
         const std::uint32_t lh =
             spatial_hash(cx, cy, ctx.number, salt ^ 0x4E1Fu);
 
-        if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, cx, cy + 3, 9,
+        if (met_try_hang_light(reg, world, layer, occupied, cx, cy + 3, 9,
                                downFace, PropId::BareBulb,
                                hubPrimary[hub & 3], 0.14f, 0.0f))
             ++placed;
-        if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, cx - 3, cy - 3, 9,
+        if (met_try_hang_light(reg, world, layer, occupied, cx - 3, cy - 3, 9,
                                downFace, PropId::BareBulb,
                                hubSecondary[hub & 3], 0.14f, 0.0f))
             ++placed;
@@ -491,11 +487,11 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
             const LightId oppLid =
                 warm ? light_row("drl_fluorescent")
                      : light_row("duty_lantern");
-            if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, x, yPlatSCol, 6,
+            if (met_try_hang_light(reg, world, layer, occupied, x, yPlatSCol, 6,
                                    anchor_face_pack(1, +1), PropId::FloodLamp,
                                    platLid, 0.14f, 0.0f))
                 ++placed;
-            if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, x, yPlatNCol, 6,
+            if (met_try_hang_light(reg, world, layer, occupied, x, yPlatNCol, 6,
                                    anchor_face_pack(1, -1), PropId::FloodLamp,
                                    oppLid, 0.14f, 0.0f))
                 ++placed;
@@ -504,7 +500,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
         for (int x = 2; x < kMacroDim; x += 12) {
             const bool inSt = (x >= stX0 && x <= stX1);
             if (inSt) {
-                if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, x,
+                if (met_try_hang_light(reg, world, layer, occupied, x,
                                        yBase - 3, 16, downFace,
                                        PropId::FloodLamp,
                                        ((x / 12) & 1) == 0
@@ -512,7 +508,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                                            : light_row("sodium_depot_lamp"),
                                        0.16f, 0.0f))
                     ++placed;
-                if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, x,
+                if (met_try_hang_light(reg, world, layer, occupied, x,
                                        yBase + 12, 16, downFace,
                                        PropId::FloodLamp,
                                        ((x / 12) & 1) == 0
@@ -521,7 +517,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                                        0.16f, 0.0f))
                     ++placed;
             } else {
-                if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, x,
+                if (met_try_hang_light(reg, world, layer, occupied, x,
                                        yBase - 1, 6, anchor_face_pack(1, +1),
                                        PropId::BareBulb,
                                        ((x / 12) & 1) == 0
@@ -529,7 +525,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                                            : light_row("bunker_cage_lamp"),
                                        0.14f, 0.0f))
                     ++placed;
-                if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, x + 6,
+                if (met_try_hang_light(reg, world, layer, occupied, x + 6,
                                        yBase + 10, 6, anchor_face_pack(1, -1),
                                        PropId::BareBulb,
                                        ((x / 12) & 1) == 0
@@ -627,7 +623,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
             const int cx = carX0[ci];
             const std::uint32_t ch =
                 hash_u32(salt ^ static_cast<std::uint32_t>(line * 71 + ci * 19));
-            if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, cx + 4,
+            if (met_try_hang_light(reg, world, layer, occupied, cx + 4,
                                    yBase + 1, 5, downFace, PropId::BareBulb,
                                    ci == 1 ? light_row("drl_fluorescent")
                                            : light_row("duty_lantern"),
@@ -688,7 +684,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
         }
 
         const int galX = stX0 + 36;
-        if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, galX,
+        if (met_try_hang_light(reg, world, layer, occupied, galX,
                                yBase + 4, 15, downFace, PropId::FloodLamp,
                                light_row("welding_floodlight"), 0.16f, 0.0f))
             ++placed;
@@ -722,11 +718,11 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
             ++placed;
 
         for (int px : {stX0 + 10, stX0 + 30}) {
-            if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, px,
+            if (met_try_hang_light(reg, world, layer, occupied, px,
                                    yBase + 7, 18, downFace, PropId::FloodLamp,
                                    light_row("drl_fluorescent"), 0.16f, 0.0f))
                 ++placed;
-            if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, px + 6,
+            if (met_try_hang_light(reg, world, layer, occupied, px + 6,
                                    yBase + 7, 18, downFace, PropId::FloodLamp,
                                    light_row("duty_lantern"), 0.16f, 0.0f))
                 ++placed;
@@ -746,15 +742,15 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
             ++placed;
     }
 
-    if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, 48, 55, 9, downFace,
+    if (met_try_hang_light(reg, world, layer, occupied, 48, 55, 9, downFace,
                            PropId::FloodLamp, light_row("drl_fluorescent"),
                            0.16f, 0.0f))
         ++placed;
-    if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, 59, 55, 9, downFace,
+    if (met_try_hang_light(reg, world, layer, occupied, 59, 55, 9, downFace,
                            PropId::BareBulb, light_row("bunker_cage_lamp"),
                            0.16f, 0.0f))
         ++placed;
-    if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, 52, 66, 9, downFace,
+    if (met_try_hang_light(reg, world, layer, occupied, 52, 66, 9, downFace,
                            PropId::BareBulb, light_row("duty_lantern"), 0.16f,
                            0.0f))
         ++placed;
@@ -860,17 +856,17 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
         ++placed;
 
     for (int y = 46; y <= 70; y += 12) {
-        if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, 16, y, 8, downFace,
+        if (met_try_hang_light(reg, world, layer, occupied, 16, y, 8, downFace,
                                PropId::BareBulb, light_row("bunker_cage_lamp"),
                                0.16f, 0.0f))
             ++placed;
-        if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, 80, y, 8, downFace,
+        if (met_try_hang_light(reg, world, layer, occupied, 80, y, 8, downFace,
                                PropId::BareBulb, light_row("bunker_cage_lamp"),
                                0.16f, 0.0f))
             ++placed;
     }
 
-    if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, s1aX0 + 2, 15, 6, downFace,
+    if (met_try_hang_light(reg, world, layer, occupied, s1aX0 + 2, 15, 6, downFace,
                            PropId::BareBulb, light_row("emergency_red_plafon"),
                            0.14f, 0.0f))
         ++placed;
@@ -909,11 +905,11 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
     const int s2cx = s2North != 0 ? 59 : 46;
     const int s2yNear = s2North != 0 ? 84 : 41;
     const int s2yFar = s2North != 0 ? 73 : 46;
-    if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, s2cx, s2yNear, 6, downFace,
+    if (met_try_hang_light(reg, world, layer, occupied, s2cx, s2yNear, 6, downFace,
                            PropId::BareBulb, light_row("bunker_cage_lamp"),
                            0.14f, 0.0f))
         ++placed;
-    if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, s2cx, s2yFar, 6, downFace,
+    if (met_try_hang_light(reg, world, layer, occupied, s2cx, s2yFar, 6, downFace,
                            PropId::BareBulb, light_row("emergency_red_plafon"),
                            0.14f, 0.0f))
         ++placed;
@@ -946,7 +942,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
         ++placed;
     }
 
-    if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, s1bX0 + 2, 107, 6, downFace,
+    if (met_try_hang_light(reg, world, layer, occupied, s1bX0 + 2, 107, 6, downFace,
                            PropId::BareBulb, light_row("emergency_red_plafon"),
                            0.14f, 0.0f))
         ++placed;
@@ -994,7 +990,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
         }
     }
 
-    if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, 16, 56, 8,
+    if (met_try_hang_light(reg, world, layer, occupied, 16, 56, 8,
                            downFace, PropId::BareBulb,
                            light_row("emergency_red_plafon"), 0.14f, 0.0f))
         ++placed;
@@ -1036,7 +1032,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                            kNoInteract, kNoLight, kMetCrateNone))
         ++placed;
 
-    if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, 76, 43, 7,
+    if (met_try_hang_light(reg, world, layer, occupied, 76, 43, 7,
                            anchor_face_pack(0, +1), PropId::BareBulb,
                            light_row("bunker_cage_lamp"), 0.14f, 0.0f))
         ++placed;
@@ -1099,7 +1095,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                                kh ^ 2u);
             ++placed;
         }
-        if (met_try_hang_light(reg, world, layer, occupied, lightsUsed,
+        if (met_try_hang_light(reg, world, layer, occupied,
                                kioskXY[ki][0], kioskXY[ki][1], 6, downFace,
                                PropId::BareBulb,
                                (ki & 1) == 0 ? light_row("duty_lantern")
@@ -1124,7 +1120,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
         const int mx = static_cast<int>(b0.x) + static_cast<int>(b0.sx) / 2;
         const int my = static_cast<int>(b0.y) + static_cast<int>(b0.sy) / 2;
         if (b0.sz >= 3u) {
-            if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, mx, my, ceilZ,
+            if (met_try_hang_light(reg, world, layer, occupied, mx, my, ceilZ,
                                    downFace, PropId::BareBulb,
                                    herm ? light_row("drl_fluorescent")
                                         : light_row("bunker_cage_lamp"),
@@ -1202,11 +1198,11 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
         }
     }
 
-    if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, 80, 22, 9,
+    if (met_try_hang_light(reg, world, layer, occupied, 80, 22, 9,
                            downFace, PropId::BareBulb,
                            light_row("duty_lantern"), 0.14f, 0.0f))
         ++placed;
-    if (met_try_hang_light(reg, world, layer, occupied, lightsUsed, 80, 86, 9,
+    if (met_try_hang_light(reg, world, layer, occupied, 80, 86, 9,
                            downFace, PropId::BareBulb,
                            light_row("duty_lantern"), 0.14f, 0.0f))
         ++placed;

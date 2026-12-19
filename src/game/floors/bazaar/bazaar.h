@@ -21,7 +21,7 @@ inline constexpr GravityRegime kBazaarGravity = GravityRegime::NegZ;
 inline constexpr int kBazaarGroundCoord = 3;
 
 
-inline constexpr std::uint32_t kBazaarGenVersion = 12;
+inline constexpr std::uint32_t kBazaarGenVersion = 13;
 
 void bazaar_declare_rules(World& world, int number, std::uint32_t seed);
 

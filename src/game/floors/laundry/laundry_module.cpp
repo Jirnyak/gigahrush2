@@ -16,14 +16,12 @@ namespace giga::game {
 
 namespace {
 
-inline constexpr std::uint32_t kLdMaxLights = 280u;
 inline constexpr std::uint8_t kLdFacePosZ = 4u;
 inline constexpr std::uint8_t kLdFaceNegZ = 5u;
 inline constexpr int kLdDeckSlabZ = 12;
 inline constexpr int kLdLoftSlabZ = 20;
 
 struct LdLightBudget {
-    std::uint32_t used = 0u;
     std::vector<std::uint64_t> occupied =
         std::vector<std::uint64_t>(kMacroCells / 64u, 0ull);
 };
@@ -82,7 +80,7 @@ constexpr float ld_prop_half_h(PropId id) {
 Entity ld_place_light(const FloorPlaceCtx& ctx, LdLightBudget& budget, int cx,
                       int cy, int cz, std::uint8_t face, PropId prop,
                       LightId lid, float dropM) {
-    if (budget.used >= kLdMaxLights || lid == kNoLight) return entt::null;
+    if (lid == kNoLight) return entt::null;
     const int ax = anchor_face_axis(face);
     const int dir = anchor_face_dir(face);
     const std::uint32_t ci =
@@ -94,7 +92,6 @@ Entity ld_place_light(const FloorPlaceCtx& ctx, LdLightBudget& budget, int cx,
     if (e == entt::null) return entt::null;
     attach_prop_light(ctx.reg, e, lid);
     ld_bit_set(budget.occupied, ci);
-    ++budget.used;
     return e;
 }
 
@@ -274,9 +271,8 @@ void ld_place_hubs(const FloorPlaceCtx& ctx, LdLightBudget& budget,
                                            PropId::Terminal);
         if (term != entt::null) {
             attach_prop_interact(ctx.reg, term, iTerm);
-            if (budget.used < kLdMaxLights && lTerm != kNoLight) {
+            if (lTerm != kNoLight) {
                 attach_prop_light(ctx.reg, term, lTerm);
-                ++budget.used;
             }
             ++placed;
         }
