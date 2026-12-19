@@ -301,7 +301,7 @@ bool hz_mob_point(const World& world, SpawnPoints& out, int cx, int cy, int cz) 
     if (grid.mask(wx, wy, cz - 1).empty() || !grid.mask(wx, wy, cz).empty() ||
         !grid.mask(wx, wy, cz + 1).empty())
         return false;
-    return spawn_point(out, place_of(wx, wy, cz, 4, 4, 0));
+    return spawn_point(out, place_of(wx, wy, cz, 4, 4, 0), SpawnWho::Mob);
 }
 
 void hz_place_hubs_and_avenues(const FloorPlaceCtx& ctx, HzPlaceBudget& budget,

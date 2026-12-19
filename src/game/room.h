@@ -199,6 +199,7 @@ void rooms_occupants_clear(FloorRooms& fr);
 enum class SpawnWho : std::uint8_t {
     Mob,
     MobRow,
+    Resident,
 };
 
 struct SpawnPoint {
@@ -217,7 +218,7 @@ struct SpawnPoints {
     std::uint32_t refused = 0;
 };
 
-inline bool spawn_point(SpawnPoints& pts, Place at, SpawnWho who = SpawnWho::Mob,
+inline bool spawn_point(SpawnPoints& pts, Place at, SpawnWho who,
                         std::uint16_t row = 0) {
     if (pts.count >= kSpawnPointCap) {
         ++pts.refused;

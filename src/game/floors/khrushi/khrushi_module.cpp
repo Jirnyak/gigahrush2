@@ -2575,7 +2575,8 @@ std::uint32_t khrushi_points(const World& world, int number, std::uint32_t seed,
             cy = wrap_macro(rf.y0 + static_cast<int>((ph >> 16) % rf.lenY));
             okSpot = floor_standable(world, cx, cy, rf.z);
         }
-        if (okSpot && spawn_point(out, place_of(cx, cy, rf.z, 4, 4, 0)))
+        if (okSpot &&
+            spawn_point(out, place_of(cx, cy, rf.z, 4, 4, 0), SpawnWho::Mob))
             ++onRoof;
     }
     std::printf("[khrushi] крыши: %u точек мобов на %zu крышах\n", onRoof,

@@ -91,6 +91,7 @@ FloorRooms                   # blame,khrushi,padic
 RoomBox                      # blame,khrushi,padic
 RoomId                       # khrushi,padic
 SpawnPoints                  # hub_zero,khrushi
+SpawnWho                     # hub_zero,khrushi
 kNoRoom                      # blame,khrushi,padic
 kRoomTagHermetic             # blame
 room_declare                 # blame,khrushi,padic
