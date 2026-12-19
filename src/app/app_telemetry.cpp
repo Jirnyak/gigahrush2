@@ -927,6 +927,14 @@ void telemetry_plan_print(const game::Core& core, std::uint32_t& anomaliesPrinte
                      ch.plan_live(), floor, here);
     }
     const game::AnomalyTally& an = core.floor.tally.anomaly;
+    static std::uint64_t atoms = 0;
+    static std::uint64_t atomsRefused = 0;
+    static std::uint64_t geometryCells = 0;
+    static std::uint64_t matterCells = 0;
+    atoms += an.atoms;
+    atomsRefused += an.atomsRefused;
+    geometryCells += an.geometryCells;
+    matterCells += an.matterCells;
     if (an.rows != anomaliesPrinted || (an.running != 0 && (now & 255u) == 0)) {
         anomaliesPrinted = an.rows;
         std::fprintf(stderr, "[anomaly] tick=%llu этаж=%d идут:",
@@ -937,7 +945,14 @@ void telemetry_plan_print(const game::Core& core, std::uint32_t& anomaliesPrinte
         if (an.running == 0)
             std::fprintf(stderr, " ничего\n");
         else
-            std::fprintf(stderr, " клеток=%u отказов=%u\n", an.claimed, an.refused);
+            std::fprintf(stderr,
+                         " клеток=%u отказов=%u | с прошлой строки: атомов=%llu "
+                         "отказано=%llu клеток геометрии=%llu вещества=%llu\n",
+                         an.claimed, an.refused, static_cast<unsigned long long>(atoms),
+                         static_cast<unsigned long long>(atomsRefused),
+                         static_cast<unsigned long long>(geometryCells),
+                         static_cast<unsigned long long>(matterCells));
+        atoms = atomsRefused = geometryCells = matterCells = 0;
     }
 }
 

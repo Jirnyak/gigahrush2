@@ -104,7 +104,8 @@ inline constexpr vec3 kMaterial[kMatCount] = {
     {0.067f, 0.055f, 0.053f},  // 85 rubble_rubber_floor
     {0.383f, 0.357f, 0.332f},  // 86 rubble_asbestos_slate
     {0.689f, 0.663f, 0.612f},  // 87 rubble_white_ceramic_tile
-    {0.399f, 0.357f, 0.315f}   // 88 rubble_wallpaper
+    {0.399f, 0.357f, 0.315f},  // 88 rubble_wallpaper
+    {0.460f, 0.220f, 0.620f}   // 89 samosbor_fog
 };
 static_assert(sizeof(kMaterial) / sizeof(kMaterial[0]) == kMatCount,
               "one albedo row per material id");

@@ -28,6 +28,8 @@ enum class GeomWriter : std::uint8_t {
     Excretion,
     MediumMatter,
     Pin,
+    Anomaly,
+    AnomalyMatter,
     Count
 };
 inline constexpr std::size_t kGeomWriterCount =
@@ -65,6 +67,8 @@ inline constexpr GeomWriterRow kGeomWriterRows[] = {
     {GeomWriter::Excretion, "выделение", false, false, false, true, false},
     {GeomWriter::MediumMatter, "автомат: ход текучего", false, false, true, true, false},
     {GeomWriter::Pin, "закрепление", false, false, false, false, true},
+    {GeomWriter::Anomaly, "аномалия", true, true, false, true, false},
+    {GeomWriter::AnomalyMatter, "аномалия: вещество", false, false, false, true, false},
 };
 GIGA_TABLE_BY_ENUM(kGeomWriterRows, &GeomWriterRow::who, kGeomWriterCount);
 

@@ -110,6 +110,9 @@ static void test_geomwriter_all() {
         // Ход текучего: маска стоит, материал сдвинулся — в динамический свет, не в ребейк.
         {GeomWriter::MediumMatter, 0},
         {GeomWriter::Pin, static_cast<std::uint16_t>(kDebtRebake | kDebtBodies)},
+        {GeomWriter::Anomaly, kFull},
+        {GeomWriter::AnomalyMatter,
+         static_cast<std::uint16_t>(kDebtMirror | kDebtMedium)},
     };
     static_assert(sizeof(want) / sizeof(want[0]) == kGeomWriterCount,
                   "у каждого писателя — своя строка ожидания; новый писатель "

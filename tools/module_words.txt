@@ -15,6 +15,7 @@
 # --- game/anomalies/anomaly_window.h
 AnomalyCall                  # samosbor (аномалия)
 anomaly_claim                # samosbor (аномалия)
+anomaly_pour                 # samosbor (аномалия)
 
 # --- game/antourage/antourage.h
 AntourageBake                # khrushi

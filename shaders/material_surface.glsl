@@ -13,7 +13,7 @@
 
 // Rows read from data/materials.csv. The `source_rules` ctest compares it
 // against the CSV's data-row count.
-const uint kMaterialCsvRows = 89u;
+const uint kMaterialCsvRows = 90u;
 
 // Family per material id — the kFam* constants below.
 //   0 air                  smooth   authored                 CV 0.0000
@@ -437,10 +437,20 @@ const uint kMaterialCsvRows = 89u;
 //     альбедо ×0.85 (читаемость обвала), плотность ×0.75 (насыпная),
 //     твёрдость /8 (не меньше 8), осыпь лавинна (flow 1), изгиба нет (loss
 //     1000), света нет
+//  89 samosbor_fog         generic  authored                 CV 0.0000
+//     туман самосбора: газ автомата, льёт его модуль аномалии samosbor;
+//     плотность 1.6 кг/м³ — тяжелее воздуха 1.204 и почти вдвое легче
+//     хлора 3: стелется по полу, но поднимается по грудь; diffusion 0.75 —
+//     между хлором 0.5 и воздухом 1.0; урон 6 HP/с при полной клетке —
+//     ниже хлора 8: жжёт лёгкие и оставляет время дойти до гермы;
+//     emissive_e3 140 — фиолетовая дымка читается в темноте ярче хлора
+//     105; sight_att_e3 240 — гуще хлора 160 и реже дыма 320; скорость
+//     звука 343*sqrt(1.204/1.6) = 297 м/с; рассеивается сам — строка
+//     transitions.csv
 // Table length. material_look.glsl clamps the incoming material id
 // against this, so an id the CPU should never emit cannot index past
 // the arrays — an out-of-range const-array read is undefined in GLSL.
-const uint kMatSurfaceCount = 89u;
+const uint kMatSurfaceCount = 90u;
 
 const uint kFamGeneric = 0u;
 const uint kFamPlaster = 1u;
@@ -454,7 +464,7 @@ const uint kFamSmooth = 8u;
 
 // Mean albedo per id, display-referred (the law linearises once);
 // the same numbers as kMaterial in render/material_table.h.
-const vec3 kMatAlbedo[89] = vec3[89](
+const vec3 kMatAlbedo[90] = vec3[90](
     vec3(0.000, 0.000, 0.000),  //  0 air
     vec3(0.300, 0.300, 0.280),  //  1 concrete
     vec3(0.240, 0.360, 0.180),  //  2 soil
@@ -543,10 +553,11 @@ const vec3 kMatAlbedo[89] = vec3[89](
     vec3(0.067, 0.055, 0.053),  // 85 rubble_rubber_floor
     vec3(0.383, 0.357, 0.332),  // 86 rubble_asbestos_slate
     vec3(0.689, 0.663, 0.612),  // 87 rubble_white_ceramic_tile
-    vec3(0.399, 0.357, 0.315)   // 88 rubble_wallpaper
+    vec3(0.399, 0.357, 0.315),  // 88 rubble_wallpaper
+    vec3(0.460, 0.220, 0.620)   // 89 samosbor_fog
 );
 
-const float kMatRoughness[89] = float[89](
+const float kMatRoughness[90] = float[90](
     0.50,  //  0 air
     0.50,  //  1 concrete
     0.55,  //  2 soil
@@ -635,13 +646,14 @@ const float kMatRoughness[89] = float[89](
     0.50,  // 85 rubble_rubber_floor
     0.85,  // 86 rubble_asbestos_slate
     0.24,  // 87 rubble_white_ceramic_tile
-    0.93   // 88 rubble_wallpaper
+    0.93,  // 88 rubble_wallpaper
+    0.50   // 89 samosbor_fog
 );
 
 // Texture catalog data/textures.csv: row = array layer.
 const uint kTexNone = 0xFFFFu;
 const uint kTexCount = 37u;
-const uint kMatTex[89] = uint[89](
+const uint kMatTex[90] = uint[90](
     kTexNone,  //  0 air
     6u      ,  //  1 concrete
     17u     ,  //  2 soil
@@ -730,7 +742,8 @@ const uint kMatTex[89] = uint[89](
     3u      ,  // 85 rubble_rubber_floor
     34u     ,  // 86 rubble_asbestos_slate
     35u     ,  // 87 rubble_white_ceramic_tile
-    36u        // 88 rubble_wallpaper
+    36u     ,  // 88 rubble_wallpaper
+    kTexNone   // 89 samosbor_fog
 );
 
 // Measured linear mean of each photograph: the photo divided by
@@ -815,7 +828,7 @@ const float kTexTile[37] = float[37](
     0.5   // 36 decrepit_wallpaper
 );
 
-const uint kMatFamily[89] = uint[89](
+const uint kMatFamily[90] = uint[90](
     8u,  //  0 air
     8u,  //  1 concrete
     8u,  //  2 soil
@@ -904,14 +917,15 @@ const uint kMatFamily[89] = uint[89](
     3u,  // 85 rubble_rubber_floor
     4u,  // 86 rubble_asbestos_slate
     3u,  // 87 rubble_white_ceramic_tile
-    1u   // 88 rubble_wallpaper
+    1u,  // 88 rubble_wallpaper
+    0u   // 89 samosbor_fog
 );
 
 // x = lognormal sigma reproducing measured luminance CV,
 // y = structural pitch in cycles per 2 m cell,
 // z = chroma_sigma (lognormal chroma width),
 // w = bump_scale (normal perturbation scale).
-const vec4 kMatSurface[89] = vec4[89](
+const vec4 kMatSurface[90] = vec4[90](
     vec4(0.00000,   0.00, 0.00000, 0.00000),  //  0 air
     vec4(0.10378,   1.00, 0.03000, 0.04000),  //  1 concrete
     vec4(0.36210,   0.80, 0.12000, 0.10000),  //  2 soil
@@ -1000,11 +1014,12 @@ const vec4 kMatSurface[89] = vec4[89](
     vec4(0.07232,   4.00, 0.04000, 0.20000),  // 85 rubble_rubber_floor
     vec4(0.10512,  10.00, 0.05000, 0.30000),  // 86 rubble_asbestos_slate
     vec4(0.20398,   8.00, 0.04000, 0.10000),  // 87 rubble_white_ceramic_tile
-    vec4(0.11304,   1.00, 0.06000, 0.08000)   // 88 rubble_wallpaper
+    vec4(0.11304,   1.00, 0.06000, 0.08000),  // 88 rubble_wallpaper
+    vec4(0.00000,   0.00, 0.00000, 0.00000)   // 89 samosbor_fog
 );
 
 // RGB chroma tint axis per material id.
-const vec3 kMatChromaAxis[89] = vec3[89](
+const vec3 kMatChromaAxis[90] = vec3[90](
     vec3(1.00000, 1.00000, 1.00000),  //  0 air
     vec3(1.00000, 1.00000, 1.00000),  //  1 concrete
     vec3(1.15000, 0.90000, 0.65000),  //  2 soil
@@ -1093,13 +1108,14 @@ const vec3 kMatChromaAxis[89] = vec3[89](
     vec3(0.95000, 1.05000, 0.90000),  // 85 rubble_rubber_floor
     vec3(1.04000, 1.00000, 0.96000),  // 86 rubble_asbestos_slate
     vec3(1.03000, 1.01000, 0.95000),  // 87 rubble_white_ceramic_tile
-    vec3(1.08000, 1.00000, 0.90000)   // 88 rubble_wallpaper
+    vec3(1.08000, 1.00000, 0.90000),  // 88 rubble_wallpaper
+    vec3(1.00000, 1.00000, 1.00000)   // 89 samosbor_fog
 );
 
 // Самосвечение поверхности (albedo * kMatEmissive): нарисованный
 // светоматериал читается источником даже в полной тьме; сам СВЕТ
 // от него в сетку кладёт бейк этажа ([ddalight.md]).
-const float kMatEmissive[89] = float[89](
+const float kMatEmissive[90] = float[90](
     0.000,  //  0 air
     0.000,  //  1 concrete
     0.000,  //  2 soil
@@ -1188,14 +1204,15 @@ const float kMatEmissive[89] = float[89](
     0.000,  // 85 rubble_rubber_floor
     0.000,  // 86 rubble_asbestos_slate
     0.000,  // 87 rubble_white_ceramic_tile
-    0.000   // 88 rubble_wallpaper
+    0.000,  // 88 rubble_wallpaper
+    0.140   // 89 samosbor_fog
 );
 
 // ПРОЗРАЧНОСТЬ ДЛЯ СВЕТА (light_transparent + выведенные
 // воздух/эмиттеры): теневой луч прощает субвоксель
 // прозрачного материала. Тот же закон на CPU —
 // material_passes_light ([world/material_props.h]).
-const uint kMatLightPass[89] = uint[89](
+const uint kMatLightPass[90] = uint[90](
     1u,  //  0 air
     0u,  //  1 concrete
     0u,  //  2 soil
@@ -1284,7 +1301,8 @@ const uint kMatLightPass[89] = uint[89](
     0u,  // 85 rubble_rubber_floor
     0u,  // 86 rubble_asbestos_slate
     0u,  // 87 rubble_white_ceramic_tile
-    0u   // 88 rubble_wallpaper
+    0u,  // 88 rubble_wallpaper
+    1u   // 89 samosbor_fog
 );
 
 // СРЕДЫ (CANON S16): x = flow (0 = твёрдое, 1 = вода),
@@ -1292,7 +1310,7 @@ const uint kMatLightPass[89] = uint[89](
 // и все превращения — таблица переходов kTr* ниже.
 // Читатель — автомат материи; движение НЕ читает kMatPhase
 // (метка для геймплейных предикатов — S16.2).
-const vec2 kMatMedium[89] = vec2[89](
+const vec2 kMatMedium[90] = vec2[90](
     vec2(1.000, 1.000),  //  0 air
     vec2(0.000, 0.000),  //  1 concrete
     vec2(0.000, 0.000),  //  2 soil
@@ -1381,7 +1399,8 @@ const vec2 kMatMedium[89] = vec2[89](
     vec2(1.000, 0.000),  // 85 rubble_rubber_floor
     vec2(1.000, 0.000),  // 86 rubble_asbestos_slate
     vec2(1.000, 0.000),  // 87 rubble_white_ceramic_tile
-    vec2(1.000, 0.000)   // 88 rubble_wallpaper
+    vec2(1.000, 0.000),  // 88 rubble_wallpaper
+    vec2(0.000, 0.750)   // 89 samosbor_fog
 );
 
 // ПЕРЕХОДЫ (data/transitions.csv + выведенное истаивание
@@ -1394,7 +1413,7 @@ const uint kTrAlways = 1u;
 const uint kTrTouch = 2u;
 const uint kTrNoBy = 65535u;
 
-const uint kTrFirst[89] = uint[89](
+const uint kTrFirst[90] = uint[90](
     0u  ,  //  0 air
     0u  ,  //  1 concrete
     1u  ,  //  2 soil
@@ -1483,10 +1502,11 @@ const uint kTrFirst[89] = uint[89](
     171u,  // 85 rubble_rubber_floor
     174u,  // 86 rubble_asbestos_slate
     176u,  // 87 rubble_white_ceramic_tile
-    178u   // 88 rubble_wallpaper
+    178u,  // 88 rubble_wallpaper
+    181u   // 89 samosbor_fog
 );
 
-const uint kTrCount[89] = uint[89](
+const uint kTrCount[90] = uint[90](
     0u ,  //  0 air
     1u ,  //  1 concrete
     1u ,  //  2 soil
@@ -1575,11 +1595,12 @@ const uint kTrCount[89] = uint[89](
     3u ,  // 85 rubble_rubber_floor
     2u ,  // 86 rubble_asbestos_slate
     2u ,  // 87 rubble_white_ceramic_tile
-    3u    // 88 rubble_wallpaper
+    3u ,  // 88 rubble_wallpaper
+    2u    // 89 samosbor_fog
 );
 
 // Непокойная материя (правило always): клетка не засыпает.
-const uint kMatRestless[89] = uint[89](
+const uint kMatRestless[90] = uint[90](
     0u,  //  0 air
     0u,  //  1 concrete
     0u,  //  2 soil
@@ -1668,10 +1689,11 @@ const uint kMatRestless[89] = uint[89](
     0u,  // 85 rubble_rubber_floor
     0u,  // 86 rubble_asbestos_slate
     0u,  // 87 rubble_white_ceramic_tile
-    0u   // 88 rubble_wallpaper
+    0u,  // 88 rubble_wallpaper
+    1u   // 89 samosbor_fog
 );
 
-const uint kTrKind[181] = uint[181](
+const uint kTrKind[183] = uint[183](
     2u,  //  0 concrete>rubble_concrete touch acid
     2u,  //  1 soil>rubble_soil touch acid
     0u,  //  2 water>air lone
@@ -1852,10 +1874,12 @@ const uint kTrKind[181] = uint[181](
     0u,  // 177 rubble_white_ceramic_tile>air lone
     2u,  // 178 rubble_wallpaper>fire touch fire
     2u,  // 179 rubble_wallpaper>air touch acid
-    0u   // 180 rubble_wallpaper>air lone
+    0u,  // 180 rubble_wallpaper>air lone
+    1u,  // 181 samosbor_fog>air always
+    0u   // 182 samosbor_fog>air lone
 );
 
-const uint kTrTo[181] = uint[181](
+const uint kTrTo[183] = uint[183](
     51u,  //  0 concrete>rubble_concrete touch acid
     52u,  //  1 soil>rubble_soil touch acid
     0u ,  //  2 water>air lone
@@ -2036,10 +2060,12 @@ const uint kTrTo[181] = uint[181](
     0u ,  // 177 rubble_white_ceramic_tile>air lone
     26u,  // 178 rubble_wallpaper>fire touch fire
     0u ,  // 179 rubble_wallpaper>air touch acid
-    0u    // 180 rubble_wallpaper>air lone
+    0u ,  // 180 rubble_wallpaper>air lone
+    0u ,  // 181 samosbor_fog>air always
+    0u    // 182 samosbor_fog>air lone
 );
 
-const uint kTrBy[181] = uint[181](
+const uint kTrBy[183] = uint[183](
     23u   ,  //  0 concrete>rubble_concrete touch acid
     23u   ,  //  1 soil>rubble_soil touch acid
     65535u,  //  2 water>air lone
@@ -2220,10 +2246,12 @@ const uint kTrBy[181] = uint[181](
     65535u,  // 177 rubble_white_ceramic_tile>air lone
     26u   ,  // 178 rubble_wallpaper>fire touch fire
     23u   ,  // 179 rubble_wallpaper>air touch acid
-    65535u   // 180 rubble_wallpaper>air lone
+    65535u,  // 180 rubble_wallpaper>air lone
+    65535u,  // 181 samosbor_fog>air always
+    65535u   // 182 samosbor_fog>air lone
 );
 
-const float kTrChance[181] = float[181](
+const float kTrChance[183] = float[183](
     0.00637956362 ,  //  0 concrete>rubble_concrete touch acid
     0.0127184284  ,  //  1 soil>rubble_soil touch acid
     0.000960      ,  //  2 water>air lone
@@ -2404,10 +2432,12 @@ const float kTrChance[181] = float[181](
     0.000582      ,  // 177 rubble_white_ceramic_tile>air lone
     0.0263142506  ,  // 178 rubble_wallpaper>fire touch fire
     0.0286718421  ,  // 179 rubble_wallpaper>air touch acid
-    0.001506         // 180 rubble_wallpaper>air lone
+    0.001506      ,  // 180 rubble_wallpaper>air lone
+    0.00159872068 ,  // 181 samosbor_fog>air always
+    0.031250         // 182 samosbor_fog>air lone
 );
 
-const uint kMatPhase[89] = uint[89](
+const uint kMatPhase[90] = uint[90](
     2u,  //  0 air
     0u,  //  1 concrete
     0u,  //  2 soil
@@ -2496,13 +2526,14 @@ const uint kMatPhase[89] = uint[89](
     0u,  // 85 rubble_rubber_floor
     0u,  // 86 rubble_asbestos_slate
     0u,  // 87 rubble_white_ceramic_tile
-    0u   // 88 rubble_wallpaper
+    0u,  // 88 rubble_wallpaper
+    2u   // 89 samosbor_fog
 );
 
 // Флаги разбора страницы для пака шва: бит 0 — подвижное
 // (material_is_medium), бит 2 — излучает свет
 // (material_emits_light).
-const uint kMatDigestFlags[89] = uint[89](
+const uint kMatDigestFlags[90] = uint[90](
     0u,  //  0 air
     0u,  //  1 concrete
     0u,  //  2 soil
@@ -2591,10 +2622,11 @@ const uint kMatDigestFlags[89] = uint[89](
     1u,  // 85 rubble_rubber_floor
     1u,  // 86 rubble_asbestos_slate
     1u,  // 87 rubble_white_ceramic_tile
-    1u   // 88 rubble_wallpaper
+    1u,  // 88 rubble_wallpaper
+    1u   // 89 samosbor_fog
 );
 
-const uint kMatHarm[89] = uint[89](
+const uint kMatHarm[90] = uint[90](
     0u      ,  //  0 air
     0u      ,  //  1 concrete
     0u      ,  //  2 soil
@@ -2683,13 +2715,14 @@ const uint kMatHarm[89] = uint[89](
     0u      ,  // 85 rubble_rubber_floor
     0u      ,  // 86 rubble_asbestos_slate
     0u      ,  // 87 rubble_white_ceramic_tile
-    0u         // 88 rubble_wallpaper
+    0u      ,  // 88 rubble_wallpaper
+    1536006u   // 89 samosbor_fog
 );
 
 // Плотность кг/м³ — третий параметр движения материи
 // (CANON S16.2: тяжелее — тонет, легче — всплывает).
 // Зеркало kMatDensity [world/material_props.h].
-const float kMatDensity[89] = float[89](
+const float kMatDensity[90] = float[90](
     1.204   ,  //  0 air
     2400.000,  //  1 concrete
     1600.000,  //  2 soil
@@ -2778,5 +2811,6 @@ const float kMatDensity[89] = float[89](
     900.000 ,  // 85 rubble_rubber_floor
     1425.000,  // 86 rubble_asbestos_slate
     1650.000,  // 87 rubble_white_ceramic_tile
-    637.500    // 88 rubble_wallpaper
+    637.500 ,  // 88 rubble_wallpaper
+    1.600      // 89 samosbor_fog
 );

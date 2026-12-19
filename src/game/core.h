@@ -96,6 +96,10 @@ struct AnomalyTally {
     std::uint32_t running = 0;
     std::uint32_t claimed = 0;
     std::uint32_t refused = 0;
+    std::uint32_t atoms = 0;
+    std::uint32_t atomsRefused = 0;
+    std::uint32_t geometryCells = 0;
+    std::uint32_t matterCells = 0;
 };
 
 struct FloorTally {
@@ -170,6 +174,8 @@ struct ActiveFloor {
     std::vector<std::uint32_t> anomalyCells = std::vector<std::uint32_t>(kAnomalyClaimBudget);
     LayerId anomalyLayer = kInvalidLayer;
     int anomalyFloor = 0;
+    std::vector<std::uint32_t> anomalyGeometry;
+    std::vector<std::uint32_t> anomalyMatter;
     Entity player = entt::null;
     bool witnessHold = false;
 

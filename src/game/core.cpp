@@ -1,5 +1,6 @@
 #include "game/core.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -111,6 +112,32 @@ void anomaly_field_wipe(ActiveFloor& f, World& w) {
     cl.refused = 0;
 }
 
+void sort_unique(std::vector<std::uint32_t>& cells) {
+    std::sort(cells.begin(), cells.end());
+    cells.erase(std::unique(cells.begin(), cells.end()), cells.end());
+}
+
+void anomaly_pay_debt(Core& c, std::uint32_t seed) {
+    ActiveFloor& f = c.floor;
+    AnomalyTally& t = f.tally.anomaly;
+    if (!f.anomalyGeometry.empty()) {
+        // твёрдое без опоры судит тот же суд, что после карва: иначе нарост висел бы в воздухе
+        (void)detach_judge_cells(world_of(c), f.anomalyGeometry.data(),
+                                 f.anomalyGeometry.size(), f.carveScratch, f.carveResult);
+        f.anomalyGeometry.insert(f.anomalyGeometry.end(), f.carveResult.dirtyCells.begin(),
+                                 f.carveResult.dirtyCells.end());
+        sort_unique(f.anomalyGeometry);
+        t.geometryCells = static_cast<std::uint32_t>(f.anomalyGeometry.size());
+        (void)core_geometry_changed(c, GeomWriter::Anomaly, f.layer, f.anomalyGeometry, seed);
+    }
+    if (!f.anomalyMatter.empty()) {
+        sort_unique(f.anomalyMatter);
+        t.matterCells = static_cast<std::uint32_t>(f.anomalyMatter.size());
+        (void)core_geometry_changed(c, GeomWriter::AnomalyMatter, f.layer, f.anomalyMatter,
+                                    seed);
+    }
+}
+
 void step_anomalies(Core& c) {
     ActiveFloor& f = c.floor;
     AnomalyTally& t = f.tally.anomaly;
@@ -120,6 +147,14 @@ void step_anomalies(Core& c) {
     const Chronicle& ch = c.tower.chron;
     const std::uint64_t now = tick_of(c);
     AnomalyClaims& cl = f.anomalyClaims;
+    AnomalyWrites wr;
+    wr.world = &w;
+    wr.geometry = &f.anomalyGeometry;
+    wr.matter = &f.anomalyMatter;
+    wr.atomsLeft = kAnomalyAtomBudget;
+    f.anomalyGeometry.clear();
+    f.anomalyMatter.clear();
+    std::uint32_t seed = 0;
     for (std::uint32_t i = 0; i < ch.plan_live(); ++i) {
         const Fact& r = *ch.plan_nth(i);
         if (!anomaly_runs_here(r, f.number, now)) continue;
@@ -138,13 +173,19 @@ void step_anomalies(Core& c) {
                        static_cast<std::uint32_t>(r.floor), r.cell);
         a.floor = f.number;
         a.row = static_cast<std::uint8_t>(r.thing.id);
+        a.world = &w;
         a.claims = &cl;
+        a.writes = &wr;
         anomaly_module(r.thing.id)(a);
+        seed = a.seed ^ static_cast<std::uint32_t>(now);
         t.rows |= std::uint32_t{1} << r.thing.id;
         ++t.running;
     }
     t.claimed = cl.count;
     t.refused = cl.refused;
+    t.atoms = wr.written;
+    t.atomsRefused = wr.refused;
+    anomaly_pay_debt(c, seed);
 }
 
 void step_noise(Core& c) {
