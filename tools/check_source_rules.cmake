@@ -2035,7 +2035,7 @@ endforeach()
 file(GLOB_RECURSE GIGA_FOREIGN_TS
      RELATIVE "${GIGA_ROOT}"
      "${GIGA_ROOT}/*.ts" "${GIGA_ROOT}/*.tsx")
-list(FILTER GIGA_FOREIGN_TS EXCLUDE REGEX "^build")
+list(FILTER GIGA_FOREIGN_TS EXCLUDE REGEX "^(build|[.]claude/worktrees/)")
 foreach(_f IN LISTS GIGA_FOREIGN_TS)
     list(APPEND GIGA_FAILURES
         "${_f}:1: TypeScript в C++-репозитории — браузерная ГИГАХРУЩ живёт в Jirnyak/gigahrush, и два проекта не пересекаются (решение владельца 2026-10-06). Прецедент: 902 коммита чужого проекта, влитых мержем.")
