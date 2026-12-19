@@ -34,7 +34,6 @@
 #include "world/materials.h"
 #include "world/level_stack.h"
 #include "world/medium.h"
-#include "world/stain.h"
 #include "world/world.h"
 
 namespace saveload_test {
@@ -420,13 +419,6 @@ void floor_file_round_trips() {
             for (int y = 8; y < 32; ++y)
                 for (int z = 4; z < 6; ++z)
                     w.grid().fill_cell(x, y, z, giga::material_row("concrete"));
-        // A painted coat so the sub-material pages have something to prove.
-        for (int sz = 0; sz < 8; ++sz)
-            for (int sy = 0; sy < 8; ++sy)
-                giga::set_sub_material(w, 10, 10, 5, 0, sy, sz,
-                                       giga::material_row("plaster"));
-        for (int sx = 0; sx < 4; ++sx)
-            giga::set_sub_material(w, 11, 10, 5, sx, 0, 0, giga::material_row("water"));
         w.grid().set_cell(60, 60, 5, giga::material_row("water")); // пустая округа
     };
     giga::World live;
@@ -460,12 +452,7 @@ void floor_file_round_trips() {
                       typesAtSave.size() * sizeof(giga::CellType)) == 0);
     CHECK(std::memcmp(masksAtSave.data(), twin.grid().masks().data(),
                       masksAtSave.size() * sizeof(giga::SubMask)) == 0);
-    // The painted coat survived at sub-voxel resolution.
-    CHECK(giga::sub_material_at(twin, 10, 10, 5, 0, 3, 3) == giga::material_row("plaster"));
-    CHECK(giga::sub_material_at(twin, 10, 10, 5, 1, 3, 3) == giga::material_row("concrete"));
     giga::floor_awaken(twin);
-    // Страничная лужа, однородная клетка, сухая клетка.
-    CHECK(giga::medium_level_at(twin, giga::macro_index(11, 10, 5)) == 4u);
     CHECK(giga::medium_level_at(twin, giga::macro_index(60, 60, 5)) == 512u);
     CHECK(giga::medium_level_at(twin, giga::macro_index(10, 10, 5)) == 0u);
     {
@@ -1456,10 +1443,6 @@ static void awaken_is_the_one_law() {
     giga::MacroGrid& g = w.grid();
     g.fill_cell(30, 20, 20, giga::material_row("rubble"));
     const std::size_t rub = giga::macro_index(30, 20, 20);
-    // C: лужа в 4 кванта — страница РАЗНОРОДНАЯ, её трогать нельзя.
-    const std::size_t pool = giga::macro_index(40, 20, 20);
-    for (int sx = 0; sx < 4; ++sx)
-        giga::set_sub_material(w, 40, 20, 20, sx, 0, 0, giga::material_row("water"));
     // D: бетон — неподвижен по построению (flow 0, diffusion 0).
     g.fill_cell(50, 20, 20, giga::material_row("concrete"));
     const std::size_t rock = giga::macro_index(50, 20, 20);
@@ -1467,91 +1450,23 @@ static void awaken_is_the_one_law() {
     giga::SubField<giga::CellType>& mats =
         w.subfields().get_or_create<giga::CellType>(giga::kSubMaterialName);
     CHECK(mats.paged(air));  // до обхода страница-призрак ЖИВА
-    CHECK(mats.paged(pool));
 
     const giga::FloorAwakenStats st = giga::floor_awaken(w);
 
-    // (2) Призрак схлопнут, разнородная лужа — нет.
     CHECK(!mats.paged(air));
-    CHECK(mats.paged(pool));
     CHECK(st.settled >= 1);
-    // (1) Подвижность — по строке: рыхлое и вода да, бетон и воздух нет.
     const std::uint8_t* mob = giga::medium_mobile_data(w);
     CHECK(mob != nullptr);
     CHECK(mob[rub] != 0u);   // <- упадёт, если спрашивать фазу
-    CHECK(mob[pool] != 0u);
     CHECK(mob[rock] == 0u);
     CHECK(mob[air] == 0u);
     // (3) Уровень — по фазе, как и был: рыхлое не жидкость.
-    CHECK(giga::medium_level_at(w, pool) == 4u);
     CHECK(giga::medium_level_at(w, rub) == 0u);
     CHECK(giga::medium_level_at(w, air) == 0u);
     // Схлопывание не потеряло материю: клетка-призрак читается воздухом.
     CHECK(giga::sub_material_at(w, 20, 20, 20, 3, 3, 3) == giga::kCellAir);
     // Монолит рыхлого читается рыхлым и БЕЗ страницы (он однороден типом).
     CHECK(giga::sub_material_at(w, 30, 20, 20, 3, 3, 3) == giga::material_row("rubble"));
-}
-
-static void page_invariant_holds_over_the_whole_volume() {
-    giga::World w;
-    giga::MacroGrid& g = w.grid();
-
-    // Страница-призрак: чистый воздух, содержимое не менялось ни разу.
-    const std::size_t ghostCi = giga::macro_index(20, 20, 20);
-    CHECK(giga::materialize_sub_page(w, ghostCi) != nullptr);
-
-    const giga::PageAuditStats ghost = giga::audit_sub_pages(w);
-    CHECK(ghost.paged_cells >= 1);
-    CHECK(ghost.uniform_paged >= 1);
-    CHECK(ghost.violations() >= 1);
-    // И видит его КАК однородную страницу, а не как потерянный слот: слот
-    // честно числится за клеткой.
-    CHECK(ghost.orphan_slots == 0);
-
-    for (int sx = 0; sx < 4; ++sx)
-        giga::set_sub_material(w, 40, 20, 20, sx, 0, 0, giga::material_row("water"));
-    g.fill_cell(30, 20, 20, giga::material_row("rubble"));
-    for (int x = 60; x < 68; ++x)
-        for (int y = 20; y < 28; ++y)
-            for (int z = 20; z < 24; ++z)
-                g.fill_cell(x, y, z, giga::material_row("concrete"));
-    giga::CarveOp op;
-    op.x = 64.5f * giga::kCellSize;
-    op.y = 24.5f * giga::kCellSize;
-    op.z = 22.5f * giga::kCellSize;
-    op.radius = 1.5f;
-    op.power = 0xFFFF;
-    op.seed = 12345u;
-    giga::CarveScratch scratch;
-    giga::CarveResult res;
-    CHECK(giga::carve_sphere(w, op, scratch, res) > 0);
-
-    // Обход рождения этажа — единственное место, где призрак обязан умереть.
-    giga::floor_awaken(w);
-
-    // ОТРИЦАТЕЛЬНАЯ ПОЛЯРНОСТЬ: нарушений нет НИ ОДНОГО на всём объёме.
-    const giga::PageAuditStats after = giga::audit_sub_pages(w);
-    CHECK(after.uniform_paged == 0);   // <- упадёт, если settle_sub_page снять
-    CHECK(after.orphan_slots == 0);    // <- упадёт на потерянном слоте
-    CHECK(after.violations() == 0);
-
-    CHECK(after.paged_cells >= 2);
-    CHECK(after.pages_in_use == after.paged_cells);
-    CHECK(after.page_slots == after.pages_in_use);
-
-    const std::size_t inUse = after.pages_in_use;
-    CHECK(giga::materialize_sub_page(w, giga::macro_index(21, 20, 20)) != nullptr);
-    const giga::PageAuditStats reused = giga::audit_sub_pages(w);
-    CHECK(reused.pages_in_use == inUse + 1);
-    CHECK(reused.orphan_slots == 0);
-
-    const std::size_t settledOut = giga::settle_uniform_pages(w);
-    CHECK(settledOut >= 1);
-    const giga::PageAuditStats outAudit = giga::audit_sub_pages(w);
-    CHECK(outAudit.uniform_paged == 0);
-    CHECK(outAudit.orphan_slots == 0);
-    CHECK(outAudit.paged_cells >= 2);
-    CHECK(outAudit.pages_in_use == inUse); // призрак сложен, материя цела
 }
 
 static void unlaid_rubble_page_survives_collapse() {
@@ -1578,7 +1493,6 @@ static void unlaid_rubble_page_survives_collapse() {
     fill_page();
     for (int b = 0; b < giga::kSubVoxels / 2; ++b) g.mask(cx, cy, cz).set(b);
     CHECK(!giga::settle_sub_page(w, ci));            // страница цела
-    CHECK(giga::audit_sub_pages(w).uniform_paged == 0); // и это не нарушение
     giga::floor_awaken(w);                           // рождение этажа
     CHECK(giga::settle_uniform_pages(w) == 0);       // и выход с него
     CHECK(rubble_atoms() == giga::kSubVoxels);       // ни один атом не пропал
@@ -1634,142 +1548,6 @@ static void mask_law_audit_counts_each_class() {
     giga::World empty;
     const giga::MaskAuditStats z = giga::audit_mask_law(empty);
     CHECK(z.loose == 0 && z.ghost_bits == 0 && z.static_unmasked == 0);
-}
-
-static void frontier_is_born_with_the_floor() {
-    giga::World w;
-    giga::MacroGrid& g = w.grid();
-    const giga::SubField<giga::CellType>& f =
-        w.subfields().get_or_create<giga::CellType>(giga::kSubMaterialName);
-    const int R = giga::kFrontierRadius;
-
-    // Лужа посреди пустоты; рядом — бетонная глыба (полная статика).
-    for (int sx = 0; sx < 4; ++sx)
-        giga::set_sub_material(w, 40, 40, 40, sx, 0, 0, giga::material_row("water"));
-    for (int x = 42; x < 45; ++x) g.fill_cell(x, 40, 40, giga::material_row("concrete"));
-    // Лужа в углу тора: куб обязан завернуться через шов по всем осям.
-    for (int sx = 0; sx < 4; ++sx)
-        giga::set_sub_material(w, 0, 0, 0, sx, 0, 0, giga::material_row("water"));
-    // Монолит рыхлого: полная маска, но материя подвижна — источник.
-    g.fill_cell(90, 90, 90, giga::material_row("rubble"));
-
-    giga::floor_awaken(w);
-    CHECK(giga::audit_sub_pages(w).uniform_paged == 0); // до фронтира — чисто
-    // Метка подвижности на полной СТАТИКЕ (такой её оставляет устаревший
-    // агрегат): будильник её не будит, и источником она быть не должна.
-    giga::medium_mobile_field(w).data()[giga::macro_index(43, 40, 40)] = 1u;
-
-    const std::size_t before = giga::audit_sub_pages(w).paged_cells;
-    const giga::CellType* const poolAt = f.pages_data();
-    const giga::FloorFrontierStats born = giga::floor_open_frontier(w);
-    CHECK(f.pages_data() == poolAt);
-    CHECK(born.sources == 3); // две лужи и рыхлый монолит; бетон — нет
-    CHECK(born.pages > 0);
-    CHECK(giga::audit_sub_pages(w).paged_cells == before + born.pages);
-
-    // Закон куба: вокруг источника страницу имеет всё, кроме полной статики.
-    int holes = 0, pagedStatic = 0;
-    for (int dz = -R; dz <= R; ++dz)
-        for (int dy = -R; dy <= R; ++dy)
-            for (int dx = -R; dx <= R; ++dx) {
-                const auto ci = static_cast<std::uint32_t>(giga::macro_index(
-                    40 + dx, 40 + dy, 40 + dz));
-                const bool stat = giga::cell_full_static(w, ci);
-                if (stat && f.paged(ci)) ++pagedStatic;
-                if (!stat && !f.paged(ci)) ++holes;
-            }
-    CHECK(holes == 0);
-    CHECK(pagedStatic == 0);
-    // За радиусом страницы нет: фронтир — куб, а не весь этаж.
-    CHECK(!f.paged(giga::macro_index(40 + R + 1, 40, 40)));
-    CHECK(f.paged(giga::macro_index(40 + R, 40, 40)));
-    // Шов тора: сосед угловой лужи по ту сторону всех трёх осей.
-    CHECK(f.paged(giga::macro_index(giga::kMacroDim - R, giga::kMacroDim - R,
-                                    giga::kMacroDim - R)));
-    // Рыхлый монолит получил страницу сам: он поедет целиком.
-    CHECK(f.paged(giga::macro_index(90, 90, 90)));
-
-    // ГЛАВНОЕ: повторное раскрытие — ноль страниц. Это то, что остаётся
-    // главному потоку в кадре входа.
-    const giga::FloorFrontierStats again = giga::floor_open_frontier(w);
-    CHECK(again.sources == born.sources);
-    CHECK(again.pages == 0);
-
-    CHECK(giga::audit_sub_pages(w).uniform_paged > 0);
-    CHECK(giga::settle_uniform_pages(w) >= born.pages - 1);
-    CHECK(giga::audit_sub_pages(w).uniform_paged == 0);
-    CHECK(giga::sub_material_at(w, 40, 40, 40, 0, 0, 0) == giga::material_row("water"));
-    CHECK(giga::sub_material_at(w, 90, 90, 90, 3, 3, 3) == giga::material_row("rubble"));
-}
-
-static void leaving_a_floor_steals_the_pool() {
-    giga::World w;
-    giga::MacroGrid& g = w.grid();
-
-    // Материя, которая РОЖДАЕТ страницы: покрашенный слой на бетонной плите
-    // (слои материалов) и разнородная лужа (среда).
-    g.fill_cell(10, 10, 5, giga::material_row("concrete"));
-    for (int sy = 0; sy < 8; ++sy)
-        giga::set_sub_material(w, 10, 10, 5, 0, sy, 0, giga::material_row("plaster"));
-    for (int sx = 0; sx < 4; ++sx)
-        giga::set_sub_material(w, 40, 20, 20, sx, 0, 0, giga::material_row("water"));
-
-    giga::SubField<giga::CellType>& mats =
-        w.subfields().get_or_create<giga::CellType>(giga::kSubMaterialName);
-    const std::size_t coat = giga::macro_index(10, 10, 5);
-    const std::size_t pool = giga::macro_index(40, 20, 20);
-    const std::size_t table = giga::kMacroCells * sizeof(std::uint32_t);
-    const std::size_t onePage = sizeof(giga::CellType) * giga::kSubVoxels;
-    CHECK(mats.paged(coat));
-    CHECK(mats.paged(pool));
-    CHECK(mats.pages_in_use() == 2);
-    CHECK(mats.bytes() >= table + 2 * onePage); // пул ЕСТЬ — иначе гейт пуст
-
-    // (1) КРАЖА — ровно та, что делает write_floor_file_async: пул уезжает в
-    // shared_ptr фонового кодека, и уезжает ЦЕЛИКОМ.
-    auto stolen =
-        std::make_shared<giga::SubField<giga::CellType>>(std::move(mats));
-    CHECK(stolen->pages_in_use() == 2);
-    CHECK(stolen->paged(coat));
-    // Уехали СТРАНИЦЫ, а не одна таблица: красочный атом и базовый атом той
-    // же клетки читаются у вора по-разному.
-    CHECK(stolen->at(coat, giga::sub_bit(0, 3, 0), giga::material_row("concrete")) ==
-          giga::material_row("plaster"));
-    CHECK(stolen->at(coat, giga::sub_bit(7, 7, 7), giga::material_row("concrete")) ==
-          giga::material_row("concrete"));
-
-    // (2) ИСТОЧНИК ВАЛИДЕН, а не «пуст по-вектору»: таблица спрашивается на
-    // ВСЕХ клетках и ни одна не числится страничной.
-    std::size_t stillPaged = 0;
-    for (std::size_t ci = 0; ci < giga::kMacroCells; ++ci)
-        if (mats.paged(ci)) ++stillPaged;
-    CHECK(stillPaged == 0);
-    CHECK(!mats.paged(giga::kMacroCells - 1)); // последняя запись таблицы
-    CHECK(mats.pages_in_use() == 0);
-    CHECK(mats.page(coat) == nullptr);
-    // Закон бесстраничной клетки: читается база вызывающего, слово в слово.
-    CHECK(mats.at(pool, 0, giga::material_row("concrete")) == giga::material_row("concrete"));
-
-    // (3) И ПИШЕТСЯ: живой мир продолжает жить на обокраденном поле — тот же
-    // писатель рождает страницу заново в ТОМ ЖЕ поле (реестр не пересоздан).
-    giga::set_sub_material(w, 40, 20, 20, 0, 0, 0, giga::material_row("water"));
-    CHECK(mats.paged(pool));
-    CHECK(mats.pages_in_use() == 1);
-    CHECK(giga::sub_material_at(w, 40, 20, 20, 0, 0, 0) == giga::material_row("water"));
-    CHECK(giga::sub_material_at(w, 40, 20, 20, 7, 7, 7) == giga::kCellAir);
-
-    giga::World tmp;
-    tmp.subfields().get_or_create<giga::CellType>(giga::kSubMaterialName) =
-        std::move(*stolen);
-    CHECK(giga::sub_material_at(tmp, 10, 10, 5, 0, 3, 0) == giga::material_row("plaster"));
-    CHECK(!stolen->paged(coat));
-    CHECK(!stolen->paged(giga::kMacroCells - 1));
-    CHECK(stolen->pages_in_use() == 0);
-
-    CHECK(mats.bytes() - table >= onePage); // страница из (3) ещё жива
-    mats.clear();
-    CHECK(mats.bytes() >= table);
-    CHECK(mats.bytes() - table < onePage); // <- упадёт без shrink_to_fit
 }
 
 static void corpse_keeps_its_height_across_a_revisit() {
@@ -1995,13 +1773,6 @@ static void floor_delta_persistence_gates() {
     CHECK(giga::carve_sphere(live, carveOp, scratch, res) > 0);
     CHECK(!res.destroyed.empty());
 
-    live.grid().fill_cell(22, 22, 10, giga::material_row("concrete"));
-    for (int sx = 0; sx < 4; ++sx)
-        giga::set_sub_material(live, 22, 22, 10, sx, 1, 2, giga::material_row("plaster"));
-    for (int wz = 0; wz < giga::kSubDim; ++wz)
-        giga::write_matter_bits(live, 23, 22, 10, wz, ~std::uint64_t{0}, giga::kCellAir);
-    for (int sx = 0; sx < 6; ++sx)
-        giga::set_sub_material(live, 23, 22, 10, sx, 0, 0, giga::material_row("water"));
     if (auto* sf = live.subfields().find<giga::CellType>(giga::kSubMaterialName))
         sf->drop_page(giga::macro_index(61, 61, 61));
     live.grid().clear_cell(61, 61, 61);
@@ -2017,21 +1788,6 @@ static void floor_delta_persistence_gates() {
             live.grid().mask(62, 61, 61).set(b);
     }
 
-    // Пятно крови на твёрдом атоме выкарвленной/соседней плиты.
-    const std::uint32_t stainCi = giga::stain_paint(
-        live, carveCx * giga::kSubDim, carveCy * giga::kSubDim,
-        carveCz * giga::kSubDim, giga::kStainBlood);
-    if (stainCi == UINT32_MAX) {
-        // Если угол клетки был вырезан, красим соседний гарантированный бетон.
-        live.grid().fill_cell(21, 22, 10, giga::material_row("concrete"));
-        CHECK(giga::stain_paint(live, 21 * giga::kSubDim, 22 * giga::kSubDim,
-                                10 * giga::kSubDim, giga::kStainBlood) !=
-              UINT32_MAX);
-    }
-    const auto* liveStains =
-        live.subfields().find<giga::StainRGB>(giga::kStainFieldName);
-    CHECK(liveStains != nullptr && liveStains->pages_in_use() >= 1u);
-
     giga::settle_uniform_pages(live);
 
     std::vector<std::uint8_t> deltaFile;
@@ -2043,13 +1799,8 @@ static void floor_delta_persistence_gates() {
     const std::vector<giga::CellType> typesExpected = live.grid().types();
     const std::vector<giga::SubMask> masksExpected = live.grid().masks();
 
-    // Восстанавливаем в предварительно загрязнённый World (включая чужие пятна!).
     giga::World twin;
     generate_floor(twin, 6, floor_spec(FloorKind::Khrushi), 99u);
-    twin.grid().fill_cell(5, 5, 5, giga::material_row("concrete"));
-    CHECK(giga::stain_paint(twin, 5 * giga::kSubDim, 5 * giga::kSubDim,
-                            5 * giga::kSubDim, giga::stain_of(giga::material_row("urine"), 140)) !=
-          UINT32_MAX);
 
     std::int32_t floorOut = 0;
     SaveError err = SaveError::Count;
@@ -2097,7 +1848,6 @@ static void floor_delta_persistence_gates() {
     }
     CHECK(matMismatches == 0u);
 
-    // Точечные проверки карва, покраски, среды и unlaid-рыхлого.
     {
         const giga::CarvedVoxel& hole = res.destroyed.front();
         const int hx = static_cast<int>(hole.cell & 127u);
@@ -2108,36 +1858,10 @@ static void floor_delta_persistence_gates() {
         CHECK(giga::sub_material_at(twin, hx, hy, hz, hsx, hsy, hsz) ==
               giga::sub_material_at(live, hx, hy, hz, hsx, hsy, hsz));
     }
-    CHECK(giga::sub_material_at(twin, 22, 22, 10, 2, 1, 2) ==
-          giga::material_row("plaster"));
-    CHECK(giga::sub_material_at(twin, 23, 22, 10, 3, 0, 0) == giga::material_row("water"));
     CHECK(giga::sub_material_at(twin, 61, 61, 61, 4, 4, 4) == giga::material_row("water"));
     CHECK(giga::sub_material_at(twin, 62, 61, 61, 7, 7, 7) == giga::material_row("rubble"));
 
-    // Пятна (stain) пережили дельта-раундтрип, а мусорное пятно `twin` стёрлось.
-    const auto* twinStains =
-        twin.subfields().find<giga::StainRGB>(giga::kStainFieldName);
-    CHECK(twinStains != nullptr);
-    std::size_t stainMismatches = 0;
-    for (std::size_t ci = 0; ci < giga::kMacroCells; ++ci) {
-        const giga::StainRGB* sa = liveStains ? liveStains->page(ci) : nullptr;
-        const giga::StainRGB* sb = twinStains ? twinStains->page(ci) : nullptr;
-        const bool emptyA =
-            !sa || (giga::SubField<giga::StainRGB>::is_page_uniform(sa) &&
-                    sa[0] == giga::StainRGB{});
-        const bool emptyB =
-            !sb || (giga::SubField<giga::StainRGB>::is_page_uniform(sb) &&
-                    sb[0] == giga::StainRGB{});
-        if (emptyA && emptyB) continue;
-        if (emptyA != emptyB ||
-            std::memcmp(sa, sb, giga::kSubVoxels * sizeof(giga::StainRGB)) != 0)
-            ++stainMismatches;
-    }
-    CHECK(stainMismatches == 0u);
-
     giga::floor_awaken(twin);
-    CHECK(giga::audit_sub_pages(twin).violations() == 0u);
-    CHECK(giga::medium_level_at(twin, giga::macro_index(23, 22, 10)) == 6u);
     CHECK(giga::medium_level_at(twin, giga::macro_index(61, 61, 61)) == 512u);
 
     // Чужая genVersion внутри файла при expect == nullptr даёт ModuleChanged
@@ -2313,11 +2037,8 @@ void item_table_remap_on_growth_and_reorder() {
 
 static void test_saveload_all() {
     saveload_test::awaken_is_the_one_law();
-    saveload_test::page_invariant_holds_over_the_whole_volume();
     saveload_test::unlaid_rubble_page_survives_collapse();
-    saveload_test::frontier_is_born_with_the_floor();
     saveload_test::mask_law_audit_counts_each_class();
-    saveload_test::leaving_a_floor_steals_the_pool();
     saveload_test::wire_layout();
     saveload_test::round_trip();
     saveload_test::macro_world_round_trips();

@@ -111,27 +111,6 @@ struct MatterWriteResult {
     bool solidChanged = false;
 };
 
-struct MatterWriteCounters {
-    std::uint64_t calls = 0;
-    std::uint64_t written = 0;
-    std::uint64_t shortEvents = 0;
-    std::uint64_t lostAtoms = 0;
-    std::uint64_t shieldRejects = 0;
-    std::uint64_t budgetRejects = 0;
-    std::uint64_t invalidRejects = 0;
-};
-
-struct CarveDiagCounters {
-    std::uint64_t shieldRejects = 0;
-    std::uint64_t invalidCalls = 0;
-};
-
-MatterWriteCounters matter_write_counters();
-void matter_write_counters_reset();
-
-CarveDiagCounters carve_diag_counters();
-void carve_diag_counters_reset();
-
 MatterAtomStatus write_matter_atom(World& w, int cx, int cy, int cz, int sx,
                                    int sy, int sz, CellType mat,
                                    MatterWriteMode mode,
@@ -139,28 +118,17 @@ MatterAtomStatus write_matter_atom(World& w, int cx, int cy, int cz, int sx,
                                    bool* outMaskChanged = nullptr,
                                    bool* outSolidChanged = nullptr);
 
-std::uint32_t write_matter_bits(World& w, int cx, int cy, int cz, int wz,
-                                std::uint64_t bits, CellType mat,
-                                std::vector<std::uint32_t>* dirtyCells = nullptr);
-
 MatterWriteResult write_matter_sphere(World& w, const vec3& centre,
                                       float radius, CellType mat,
                                       std::uint32_t maxAtoms,
                                       MatterWriteMode mode,
                                       std::vector<std::uint32_t>& dirtyCells);
 
-void set_sub_material(World& w, int cx, int cy, int cz, int sx, int sy, int sz,
-                      CellType mat);
-
 int pour_matter(World& w, const vec3& pos, CellType mat, int count,
                 std::vector<std::uint32_t>& dirtyCells);
 
 std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
                           CarveResult& out);
-
-bool carve_at(World& w, int cx, int cy, int cz, int sx, int sy, int sz,
-              std::uint16_t power, std::uint32_t seed, CarveScratch& scratch,
-              CarveResult& out);
 
 std::int32_t detach_scan(World& w, int cx, int cy, int cz, int sx, int sy,
                          int sz, CarveScratch& scratch, CarveResult& out);
@@ -172,19 +140,10 @@ std::int32_t detach_judge_cells(World& w, const std::uint32_t* cells,
 void collect_mobile_support_cells(const World& w,
                                   std::vector<std::uint32_t>& out);
 
-// A: положить дело (клетка-очаг). Дедуп по клетке; оправданный при
-// текущем поколении очаг не кладётся повторно (кэш оправданий).
-void big_judge_enqueue(std::uint32_t cell);
-
 // Смена этажа: очередь и текущее дело гасятся (мир уехал).
 void big_judge_reset();
 
-std::uint32_t detach_cap_events();
-
 void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut);
-
-// Бюджеты шага для тестов/A-B (0 = не менять). Дефолты выведены в .cpp.
-void big_judge_budgets(std::uint32_t floodNodes, std::uint32_t convertCells);
 
 struct BigJudgeCounters {
     std::uint64_t cases = 0;      // дел ВЗЯТО в фазе 0 (включая оправданные)

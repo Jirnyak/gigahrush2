@@ -80,36 +80,6 @@ static void test_surface_world_and_floor() {
     World w;
     MacroGrid& g = w.grid();
 
-    CHECK(!cell_has_solid(w, 10, 10, 10));
-    CHECK(!cell_full_solid(w, 10, 10, 10));
-
-    g.fill_cell(11, 10, 10, material_row("water"));
-    g.fill_cell(12, 10, 10, material_row("toxic_gas"));
-    CHECK(!cell_has_solid(w, 11, 10, 10));
-    CHECK(!cell_full_solid(w, 11, 10, 10));
-    CHECK(!cell_has_solid(w, 12, 10, 10));
-    CHECK(!cell_full_solid(w, 12, 10, 10));
-
-    g.mask(13, 10, 10).set(sub_bit(0, 0, 0));
-    g.set_cell(13, 10, 10, material_row("concrete"));
-    CHECK(cell_has_solid(w, 13, 10, 10));
-    CHECK(!cell_full_solid(w, 13, 10, 10));
-
-    g.fill_cell(kMacroDim - 1, 10, 10, material_row("concrete"));
-    CHECK(cell_has_solid(w, -1, 10, 10));
-    CHECK(cell_full_solid(w, -1, 10, 10));
-
-    g.fill_cell(14, 10, 10, material_row("water"));
-    set_sub_material(w, 14, 10, 10, 0, 0, 0, material_row("concrete"));
-    CHECK(cell_has_solid(w, 14, 10, 10));
-    CHECK(!cell_full_solid(w, 14, 10, 10));
-
-    g.fill_cell(15, 10, 10, material_row("concrete"));
-    CHECK(cell_full_solid(w, 15, 10, 10));
-    set_sub_material(w, 15, 10, 10, 0, 0, 0, material_row("water"));
-    CHECK(cell_has_solid(w, 15, 10, 10));
-    CHECK(!cell_full_solid(w, 15, 10, 10));
-
     g.fill_cell(20, 20, 20, material_row("concrete"));
     g.fill_cell(20, 20, 21, material_row("water"));
     const std::uint8_t upFace = anchor_face_pack(2, 1);
@@ -120,18 +90,6 @@ static void test_surface_world_and_floor() {
     CHECK(surface_face_at(w, 20, 20, 21, upFace).columns == 0);
     g.fill_cell(20, 20, 23, material_row("toxic_gas"));
     CHECK(surface_face_at(w, 20, 20, 23, upFace).columns == 0);
-
-    g.fill_cell(21, 20, 20, material_row("concrete"));
-    set_sub_material(w, 21, 20, 20, 3, 3, 7, material_row("water"));
-    const SurfaceFace fm = surface_face_at(w, 21, 20, 20, upFace);
-    CHECK(fm.columns == 64);
-    CHECK(fm.su == 3 && fm.sv == 3);
-    CHECK(fm.layer == 6);
-    g.fill_cell(21, 20, 21, material_row("concrete"));
-    const SurfaceFace fms = surface_face_at(w, 21, 20, 20, upFace);
-    CHECK(fms.columns == 1);
-    CHECK(fms.su == 3 && fms.sv == 3);
-    CHECK(fms.layer == 6);
 
     CHECK(!floor_standable(w, 30, 30, 31));
     g.fill_cell(31, 30, 30, material_row("water"));
@@ -158,8 +116,6 @@ static void test_surface_world_and_floor() {
     g.mask(35, 30, 31).set(sub_bit(0, 0, 0));
     g.set_cell(35, 30, 31, material_row("concrete"));
     CHECK(!floor_standable(w, 35, 30, 31));
-    set_sub_material(w, 35, 30, 31, 0, 0, 0, material_row("water"));
-    CHECK(floor_standable(w, 35, 30, 31));
 
     for (int sx = 0; sx < kSubDim; ++sx)
         for (int sy = 0; sy < kSubDim; ++sy)

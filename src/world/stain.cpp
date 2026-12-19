@@ -26,8 +26,6 @@ float u01(std::uint32_t h) {
     return static_cast<float>(h >> 8) * (1.0f / 16777216.0f);
 }
 
-}
-
 std::uint32_t stain_paint(World& w, int gx, int gy, int gz, StainRGB add) {
     if (add.r == 0 && add.g == 0 && add.b == 0) return UINT32_MAX;
     gx &= kSubGridMask;
@@ -47,6 +45,8 @@ std::uint32_t stain_paint(World& w, int gx, int gy, int gz, StainRGB add) {
     s.g = sat_add(s.g, add.g);
     s.b = sat_add(s.b, add.b);
     return static_cast<std::uint32_t>(ci);
+}
+
 }
 
 std::int32_t stain_splat(World& w, vec3 origin, vec3 bias, float reach,

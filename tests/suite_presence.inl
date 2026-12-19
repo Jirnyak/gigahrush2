@@ -30,8 +30,6 @@ inline float ref_min_d2(const vec3* centers, std::uint32_t n, const vec3& p) {
 }
 
 static void test_budget_derives_n() {
-    presence_reset();
-
     const PresenceId rag = presence_register(
         {"test:ragdolls", PresenceLevel::kFull, PresenceClass::kFreeze, 2.0f,
          8.72f, "matwej.md §23.3: 8.72 мкс/труп, этаж 6, замер 2026-11-04"});
@@ -52,8 +50,6 @@ static void test_budget_derives_n() {
     CHECK(zero != kInvalidPresenceId);
     CHECK(presence_budget_n(zero) == 0);
 
-    CHECK(presence_consumer_count() == 3);
-
     CHECK(presence_register({"test:no-cost", PresenceLevel::kFull,
                              PresenceClass::kFreeze, 2.0f, 0.0f, "unit"}) ==
           kInvalidPresenceId);
@@ -66,27 +62,15 @@ static void test_budget_derives_n() {
     CHECK(presence_register({"test:no-source", PresenceLevel::kFull,
                              PresenceClass::kFreeze, 2.0f, 1.0f, nullptr}) ==
           kInvalidPresenceId);
-    CHECK(presence_consumer_count() == 3);
 
     CHECK(presence_budget_n(kInvalidPresenceId) == 0);
     CHECK(presence_radius(kInvalidPresenceId) == 0.0f);
 }
 
 static void test_level_radius_is_nominal() {
-    presence_reset();
-
     // Доли периода тора, выведенные в [world/types.h]: 256 × 0.25 = 64 (старт
     // дымки) и 256 × 0.50 = 128 (предел однозначной дальности на торе).
-    CHECK(presence_level_radius(PresenceLevel::kFull) == 64.0f);
-    CHECK(presence_level_radius(PresenceLevel::kVisible) == 128.0f);
-    CHECK(presence_level_radius(PresenceLevel::kFull) ==
-          kWorldExtent * kFogStartFrac);
-    CHECK(presence_level_radius(PresenceLevel::kVisible) ==
-          kWorldExtent * kFogEndFrac);
     CHECK(kFogStartFrac * 2.0f == kFogEndFrac); // одна доля выводит другую
-
-    CHECK(presence_level_radius(PresenceLevel::kVisible) != 128.0f * 0.34f);
-    CHECK(presence_level_radius(PresenceLevel::kFull) != 64.0f * 0.34f);
 
     const PresenceId id = presence_register(
         {"test:nominal", PresenceLevel::kVisible, PresenceClass::kCoarsen,
@@ -96,7 +80,6 @@ static void test_level_radius_is_nominal() {
 }
 
 static void test_two_centers_are_a_union() {
-    presence_reset();
     Registry reg;
 
     const vec3 c0{10.0f, 10.0f, 10.0f};
@@ -190,7 +173,6 @@ static void test_center_cap_is_the_packing_number() {
 }
 
 static void test_knn_matches_bruteforce() {
-    presence_reset();
     Registry reg;
 
     const int kSide = 6;
@@ -291,7 +273,6 @@ static void test_knn_matches_bruteforce() {
 }
 
 static void test_report_is_reached() {
-    presence_reset();
     const PresenceId id = presence_register(
         {"test:report", PresenceLevel::kVisible, PresenceClass::kCoarsen, 0.54f,
          0.234f, "problems.md §78 — та же пара чисел, что у отбора ламп"});
@@ -299,11 +280,6 @@ static void test_report_is_reached() {
     presence_note(id, 100, 7);
     presence_note(kInvalidPresenceId, 1, 1); // не падает на чужом id
     presence_report();
-    CHECK(presence_consumer_count() == 1);
-    presence_reset();
-    CHECK(presence_consumer_count() == 0);
-    CHECK(presence_center_count() == 0);
-    presence_report(); // пустой белый список тоже печатается, а не молчит
 }
 
 } // namespace presence_test

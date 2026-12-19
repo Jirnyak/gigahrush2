@@ -54,6 +54,17 @@ inline bool solid_key(const MacroGrid& g, std::uint32_t key) {
 }
 
 std::uint64_t g_supportGen = 0;
+
+struct MatterWriteCounters {
+    std::uint64_t shortEvents = 0;
+    std::uint64_t lostAtoms = 0;
+    std::uint64_t invalidRejects = 0;
+};
+
+struct CarveDiagCounters {
+    std::uint64_t invalidCalls = 0;
+};
+
 MatterWriteCounters g_matterCounters{};
 CarveDiagCounters g_carveDiag{};
 
@@ -62,23 +73,6 @@ void dedup_dirty_tail(std::vector<std::uint32_t>& dirty, std::size_t from) {
     auto beg = dirty.begin() + static_cast<std::ptrdiff_t>(from);
     std::sort(beg, dirty.end());
     dirty.erase(std::unique(beg, dirty.end()), dirty.end());
-}
-
-inline CellType mat_key(const World& w, const SubField<CellType>* mats,
-                        std::uint32_t key) {
-    const std::size_t ci = key >> 9;
-    const CellType base = w.grid().types()[ci];
-    return mats ? mats->at(ci, static_cast<int>(key & 511u), base) : base;
-}
-
-inline bool atom_exists(const World& w, const SubField<CellType>* mats,
-                        std::uint32_t key) {
-    if (solid_key(w.grid(), key)) return true;
-    const std::size_t ci = key >> 9;
-    if (mats && mats->paged(ci))
-        return mats->page(ci)[key & 511u] != kCellAir;
-    return w.grid().masks()[ci].empty() &&
-           material_is_medium(w.grid().types()[ci]);
 }
 
 inline CellType* materialize_sub_page_cached(World& w, SubField<CellType>& f,
@@ -117,7 +111,6 @@ inline bool remove_key_raw(World& w, SubField<CellType>*& mats,
                            std::vector<std::uint32_t>& dirty,
                            std::uint32_t* shieldedOut = nullptr) {
     if (cellShielded && w.masks().shielded(ci, bit)) {
-        ++g_carveDiag.shieldRejects;
         if (shieldedOut) ++(*shieldedOut);
         return false;
     }
@@ -405,6 +398,8 @@ std::uint32_t node_of_atom(const World& w, const SubField<CellType>* mats,
 
 std::uint32_t g_detachCapEvents = 0;
 
+void big_judge_enqueue(std::uint32_t cell);
+
 inline std::uint64_t face_overlap(const std::uint64_t cw[8], int d,
                                   const SubMask& nm, std::uint64_t nb[8]) {
     std::uint64_t any = 0;
@@ -658,10 +653,7 @@ inline MatterAtomStatus write_matter_atom_impl(
     cz = wrap_macro(cz);
     const std::size_t ci = macro_index(cx, cy, cz);
     const int bit = sub_bit(sx, sy, sz);
-    if (w.masks().shielded(ci, bit)) {
-        ++g_matterCounters.shieldRejects;
-        return MatterAtomStatus::Shielded;
-    }
+    if (w.masks().shielded(ci, bit)) return MatterAtomStatus::Shielded;
     MacroGrid& grid = w.grid();
     SubMask& mask = grid.masks_mut()[ci];
     const bool hadBit = mask.test(bit);
@@ -723,7 +715,6 @@ inline MatterAtomStatus write_matter_atom_impl(
     if (dirtyCells) dirtyCells->push_back(static_cast<std::uint32_t>(ci));
     if (outMaskChanged && maskChg) *outMaskChanged = true;
     if (outSolidChanged && solidChg) *outSolidChanged = true;
-    ++g_matterCounters.written;
     return MatterAtomStatus::Written;
 }
 
@@ -816,14 +807,6 @@ bool settle_sub_page(World& w, std::size_t ci) {
     return true;
 }
 
-MatterWriteCounters matter_write_counters() { return g_matterCounters; }
-
-void matter_write_counters_reset() { g_matterCounters = MatterWriteCounters{}; }
-
-CarveDiagCounters carve_diag_counters() { return g_carveDiag; }
-
-void carve_diag_counters_reset() { g_carveDiag = CarveDiagCounters{}; }
-
 MatterAtomStatus write_matter_atom(World& w, int cx, int cy, int cz, int sx,
                                    int sy, int sz, CellType mat,
                                    MatterWriteMode mode,
@@ -835,90 +818,10 @@ MatterAtomStatus write_matter_atom(World& w, int cx, int cy, int cz, int sx,
                                         outSolidChanged);
 }
 
-std::uint32_t write_matter_bits(World& w, int cx, int cy, int cz, int wz,
-                                std::uint64_t bits, CellType mat,
-                                std::vector<std::uint32_t>* dirtyCells) {
-    if (bits == 0u) return 0u;
-    if (wz < 0 || wz >= kSubDim || mat == kCellAir || mat >= kMatCount ||
-        material_phase(mat) != MatPhase::Solid) {
-        ++g_matterCounters.invalidRejects;
-        return 0u;
-    }
-    cx = wrap_macro(cx);
-    cy = wrap_macro(cy);
-    cz = wrap_macro(cz);
-    const std::size_t ci = macro_index(cx, cy, cz);
-    if (w.masks().shielded_cell(ci)) {
-        std::uint64_t allowed = bits;
-        std::uint64_t scan = bits;
-        while (scan != 0u) {
-            const int b = std::countr_zero(scan);
-            scan &= scan - 1u;
-            if (w.masks().shielded(ci, wz * 64 + b)) {
-                allowed &= ~(std::uint64_t{1} << b);
-                ++g_matterCounters.shieldRejects;
-            }
-        }
-        bits = allowed;
-        if (bits == 0u) return 0u;
-    }
-    MacroGrid& g = w.grid();
-    SubMask& mask = g.masks_mut()[ci];
-    const CellType cur = g.types()[ci];
-    SubField<CellType>* sf = w.cached_sub_material();
-    CellType* page = sf ? sf->page(ci) : nullptr;
-    std::uint32_t written = 0u;
-    if (!page && cur == kCellAir && mask.empty()) {
-        g.types_mut()[ci] = mat;
-        mask.words[wz] |= bits;
-        written = static_cast<std::uint32_t>(std::popcount(bits));
-    } else if (!page && cur == mat) {
-        const std::uint64_t added = bits & ~mask.words[wz];
-        if (added == 0u) return 0u;
-        mask.words[wz] |= added;
-        written = static_cast<std::uint32_t>(std::popcount(added));
-    } else {
-        SubField<CellType>& sm = sf ? *sf : w.get_or_create_sub_material();
-        sf = &sm;
-        CellType* pg = page ? page : materialize_sub_page_cached(w, sm, ci);
-        if (!pg) return 0u;
-        std::uint64_t scan = bits;
-        while (scan != 0u) {
-            const int b = std::countr_zero(scan);
-            scan &= scan - 1u;
-            const int bit = wz * 64 + b;
-            const bool had = ((mask.words[wz] >> b) & 1u) != 0u;
-            if (!had || pg[bit] != mat) {
-                pg[bit] = mat;
-                ++written;
-            }
-        }
-        if (written == 0u) return 0u;
-        mask.words[wz] |= bits;
-        if (uniform_mask(mask) && pg[0] == mat && pg[kSubVoxels - 1] == mat) {
-            CellType uniform{};
-            if (sf->collapse_if_uniform(ci, &uniform))
-                g.types_mut()[ci] = uniform;
-        }
-    }
-    ++g_supportGen;
-    if (w.has_any_medium_field()) medium_recount_if_present(w, ci);
-    if (dirtyCells) dirtyCells->push_back(static_cast<std::uint32_t>(ci));
-    g_matterCounters.written += written;
-    return written;
-}
-
-void set_sub_material(World& w, int cx, int cy, int cz, int sx, int sy, int sz,
-                      CellType mat) {
-    (void)write_matter_atom(w, cx, cy, cz, sx, sy, sz, mat,
-                            MatterWriteMode::Replace, nullptr);
-}
-
 static MatterWriteResult write_matter_point(World& w, const vec3& pos, CellType mat,
                                             int count, std::uint32_t maxAtoms,
                                             MatterWriteMode mode,
                                             std::vector<std::uint32_t>& dirtyCells) {
-    ++g_matterCounters.calls;
     MatterWriteResult res;
     if (count <= 0 || mat >= kMatCount ||
         (mode == MatterWriteMode::AirOnly && mat == kCellAir) ||
@@ -940,10 +843,7 @@ static MatterWriteResult write_matter_point(World& w, const vec3& pos, CellType 
     }
     const std::uint32_t want = static_cast<std::uint32_t>(count);
     const std::uint32_t limit = maxAtoms < want ? maxAtoms : want;
-    if (limit < want) {
-        res.skippedBudget = want - limit;
-        g_matterCounters.budgetRejects += res.skippedBudget;
-    }
+    if (limit < want) res.skippedBudget = want - limit;
     if (limit == 0u) {
         ++g_matterCounters.shortEvents;
         g_matterCounters.lostAtoms += want;
@@ -1024,7 +924,6 @@ MatterWriteResult write_matter_sphere(World& w, const vec3& centre,
                                       std::uint32_t maxAtoms,
                                       MatterWriteMode mode,
                                       std::vector<std::uint32_t>& dirtyCells) {
-    ++g_matterCounters.calls;
     MatterWriteResult res;
     if (!(radius > 0.0f) || !std::isfinite(radius) || !std::isfinite(centre.x) ||
         !std::isfinite(centre.y) || !std::isfinite(centre.z) ||
@@ -1086,7 +985,6 @@ MatterWriteResult write_matter_sphere(World& w, const vec3& centre,
     dedup_dirty_tail(dirtyCells, dirtyStart);
     settle_and_recount_dirty_cells(w, dirtyCells, dirtyStart);
     if (res.skippedBudget > 0u) {
-        g_matterCounters.budgetRejects += res.skippedBudget;
         ++g_matterCounters.shortEvents;
         g_matterCounters.lostAtoms += res.skippedBudget;
         if (g_matterCounters.shortEvents == 1u ||
@@ -1240,39 +1138,6 @@ std::int32_t detach_scan(World& w, int cx, int cy, int cz, int sx, int sy,
     finalize_dirty(out);
     recount_dirty_medium(w, out.dirtyCells);
     return static_cast<std::int32_t>(out.detached.size());
-}
-
-bool carve_at(World& w, int cx, int cy, int cz, int sx, int sy, int sz,
-              std::uint16_t power, std::uint32_t seed, CarveScratch& scratch,
-              CarveResult& out) {
-    out.clear();
-    if (sx < 0 || sx >= kSubDim || sy < 0 || sy >= kSubDim || sz < 0 ||
-        sz >= kSubDim) {
-        ++g_carveDiag.invalidCalls;
-        return false;
-    }
-    const std::uint32_t ci = static_cast<std::uint32_t>(
-        macro_index(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz)));
-    const std::uint32_t bit =
-        static_cast<std::uint32_t>(sub_bit(sx, sy, sz));
-    const std::uint32_t key = pack_key(ci, bit);
-    SubField<CellType>* mats = w.cached_sub_material();
-    SubField<StainRGB>* stains = w.cached_stain();
-    if (!atom_exists(w, mats, key)) return false;
-    const CellType mat = mat_key(w, mats, key);
-    if (!carve_roll(carve_hash(seed, ci, bit), power, material_hardness(mat)))
-        return false;
-    if (!remove_key_raw(w, mats, stains, ci, static_cast<int>(bit),
-                        w.masks().shielded_cell(ci), out.dirtyCells,
-                        &out.shielded))
-        return false;
-    settle_carved_dirty(w, mats, stains, out.dirtyCells);
-    out.destroyed.push_back(
-        CarvedVoxel{ci, static_cast<std::uint16_t>(bit), mat});
-    detach_sweep(w, mats, /*enabled=*/1, scratch, out);
-    finalize_dirty(out);
-    recount_dirty_medium(w, out.dirtyCells);
-    return true;
 }
 
 std::int32_t detach_judge_cells(World& w, const std::uint32_t* cells,
@@ -1513,19 +1378,6 @@ bool big_open_case(const World& w, const SubField<CellType>* mats) {
     return true;
 }
 
-} // namespace
-
-BigJudgeCounters big_judge_counters() { return g_bigCounters; }
-
-std::uint32_t big_judge_flood_budget() { return g_bigFloodBudget; }
-
-void big_judge_budgets(std::uint32_t floodNodes, std::uint32_t convertCells) {
-    if (floodNodes) g_bigFloodBudget = floodNodes;
-    if (convertCells) g_bigConvertBudget = convertCells;
-}
-
-std::uint32_t detach_cap_events() { return g_detachCapEvents; }
-
 void big_judge_enqueue(std::uint32_t cell) {
     BigCourt& c = g_bigCourt;
     if (cell >= kMacroCells) return;
@@ -1544,6 +1396,12 @@ void big_judge_enqueue(std::uint32_t cell) {
                      cell / (kMacroDim * kMacroDim));
     }
 }
+
+} // namespace
+
+BigJudgeCounters big_judge_counters() { return g_bigCounters; }
+
+std::uint32_t big_judge_flood_budget() { return g_bigFloodBudget; }
 
 void big_judge_reset() {
     BigCourt& c = g_bigCourt;

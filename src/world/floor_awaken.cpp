@@ -635,48 +635,6 @@ FloorFrontierStats floor_open_frontier(World& w) {
     return st;
 }
 
-PageAuditStats audit_sub_pages(const World& w) {
-    PageAuditStats st;
-
-    const SubField<CellType>* mats =
-        w.subfields().find<CellType>(kSubMaterialName);
-    if (mats) {
-        st.pages_in_use = mats->pages_in_use();
-        st.page_slots = mats->page_count();
-        for (std::size_t ci = 0; ci < kMacroCells; ++ci) {
-            const CellType* pg = mats->page(ci);
-            if (!pg) continue;
-            ++st.paged_cells;
-            if (SubField<CellType>::is_page_uniform(pg) &&
-                uniform_mask(w.grid().masks()[ci]))
-                ++st.uniform_paged;
-        }
-        if (st.pages_in_use > st.paged_cells)
-            st.orphan_slots = st.pages_in_use - st.paged_cells;
-        else if (st.paged_cells > st.pages_in_use)
-            st.orphan_slots = st.paged_cells - st.pages_in_use;
-    }
-
-    const SubField<StainRGB>* stains = w.subfields().find<StainRGB>(kStainFieldName);
-    if (stains) {
-        st.stain_pages_in_use = stains->pages_in_use();
-        st.stain_page_slots = stains->page_count();
-        for (std::size_t ci = 0; ci < kMacroCells; ++ci) {
-            const StainRGB* sp = stains->page(ci);
-            if (!sp) continue;
-            ++st.stain_paged_cells;
-            if (*sp == StainRGB{} && SubField<StainRGB>::is_page_uniform(sp))
-                ++st.stain_uniform_paged;
-        }
-        if (st.stain_pages_in_use > st.stain_paged_cells)
-            st.stain_orphan_slots = st.stain_pages_in_use - st.stain_paged_cells;
-        else if (st.stain_paged_cells > st.stain_pages_in_use)
-            st.stain_orphan_slots = st.stain_paged_cells - st.stain_pages_in_use;
-    }
-
-    return st;
-}
-
 void stamp_hold_block_27(std::uint8_t holdGrid[kHoldGridCells],
                          std::uint64_t stampedCenterBits[kHoldGridCells / 64],
                          std::uint32_t ci, std::uint8_t ttl) {

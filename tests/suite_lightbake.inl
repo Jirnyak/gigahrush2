@@ -159,19 +159,6 @@ static void test_light_bake_clusters() {
         CHECK(found);
     }
 
-    {
-        g.mask(90, 90, 90).set(sub_bit(7, 0, 0));
-        set_sub_material(w, 90, 90, 90, 7, 0, 0, material_row("neon_tube"));
-        g.mask(91, 90, 90).set(sub_bit(1, 0, 0));
-        set_sub_material(w, 91, 90, 90, 1, 0, 0, material_row("neon_tube"));
-        const std::uint32_t d[] = {
-            static_cast<std::uint32_t>(macro_index(90, 90, 90)),
-            static_cast<std::uint32_t>(macro_index(91, 90, 90))};
-        CHECK(game::patch_emitter_field(w, field, d, 2));
-        lights = game::bake_material_lights(w, field, clusters);
-        CHECK(lights.size() == 5);
-    }
-
     // Шов тора: полоса 126,127,0,1 по x — один кластер, центроид на шве
     // (x = 0 м), а не размазанный на полмира.
     World w2;

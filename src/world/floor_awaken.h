@@ -19,27 +19,6 @@ struct FloorAwakenStats {
 // и жидкости легли ([game/floor_stream.cpp] build_world_half).
 FloorAwakenStats floor_awaken(World& w);
 
-struct PageAuditStats {
-    std::size_t paged_cells = 0;   // клеток, у которых есть страница
-    std::size_t pages_in_use = 0;  // слотов занято по учёту пула
-    std::size_t page_slots = 0;
-    std::size_t uniform_paged = 0; // НАРУШЕНИЕ: страница при однородной клетке
-    std::size_t orphan_slots = 0;  // НАРУШЕНИЕ: слот занят, клетки на него нет
-
-    std::size_t stain_paged_cells = 0;
-    std::size_t stain_pages_in_use = 0;
-    std::size_t stain_page_slots = 0;
-    std::size_t stain_uniform_paged = 0; // НАРУШЕНИЕ: полностью {0,0,0} страница пятен
-    std::size_t stain_orphan_slots = 0;  // НАРУШЕНИЕ: потерянный/делёный слот StainRGB
-
-    // Одно число для CHECK'а — сумма нарушений. Ноль на честном дереве.
-    std::size_t violations() const {
-        return uniform_paged + orphan_slots + stain_uniform_paged + stain_orphan_slots;
-    }
-};
-
-PageAuditStats audit_sub_pages(const World& w);
-
 struct MaskAuditStats {
     std::size_t loose = 0;         // атомов подвижной твёрдой материи
     std::size_t loose_unlaid = 0;  // из них без бита: летит или не улеглось

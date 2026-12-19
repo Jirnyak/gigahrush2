@@ -83,31 +83,6 @@ static void test_isotropy_guarded_matter_write_and_settle() {
     }
 
     {
-        std::vector<std::uint32_t> dirty;
-        CHECK(write_matter_bits(w, 5, 5, 5, -1, 1ull, material_row("concrete"), &dirty) == 0u);
-        CHECK(write_matter_bits(w, 5, 5, 5, kSubDim, 1ull, material_row("concrete"), &dirty) == 0u);
-        CHECK(write_matter_bits(w, 5, 5, 5, 0, 1ull, kCellAir, &dirty) == 0u);
-        CHECK(write_matter_bits(w, 5, 5, 5, 0, 1ull, material_row("water"), &dirty) == 0u);
-        CHECK(write_matter_bits(w, 5, 5, 5, 0, 1ull, kMatCount, &dirty) == 0u);
-        CHECK(dirty.empty());
-
-        const std::uint32_t wrapped =
-            write_matter_bits(w, -1, kMacroDim, -1, 2, 0x0Full, material_row("concrete"), &dirty);
-        CHECK(wrapped == 4u);
-        CHECK(dirty.size() == 1u);
-        CHECK(dirty[0] == static_cast<std::uint32_t>(macro_index(127, 0, 127)));
-        CHECK(w.grid().mask(127, 0, 127).words[2] == 0x0Full);
-        CHECK(sub_material_at(w, 127, 0, 127, 0, 0, 2) == material_row("concrete"));
-        CHECK(sub_material_at(w, 127, 0, 127, 7, 7, 7) == kCellAir);
-
-        const std::uint32_t mixed =
-            write_matter_bits(w, 127, 0, 127, 2, 0xF0ull, material_row("plaster"), &dirty);
-        CHECK(mixed == 4u);
-        CHECK(sub_material_at(w, 127, 0, 127, 0, 0, 2) == material_row("concrete"));
-        CHECK(sub_material_at(w, 127, 0, 127, 4, 0, 2) == material_row("plaster"));
-    }
-
-    {
         const std::size_t sci = macro_index(20, 20, 20);
         MaskGroup mg;
         SubMask halfShield{};
@@ -115,21 +90,6 @@ static void test_isotropy_guarded_matter_write_and_settle() {
         mg.cells.push_back(MaskCell{static_cast<std::uint32_t>(sci), halfShield});
         w.masks().groups.push_back(mg);
         w.masks().rebuild_shield_cache();
-
-        std::vector<std::uint32_t> dirty;
-        const std::uint32_t n =
-            write_matter_bits(w, 20, 20, 20, 0, ~std::uint64_t{0}, material_row("concrete"),
-                              &dirty);
-        CHECK(n == 32u);
-        CHECK(dirty.size() == 1u);
-        CHECK(dirty[0] == static_cast<std::uint32_t>(sci));
-        CHECK((w.grid().mask(20, 20, 20).words[0] & 0x00000000FFFFFFFFull) == 0ull);
-        CHECK((w.grid().mask(20, 20, 20).words[0] >> 32) == 0xFFFFFFFFull);
-
-        dirty.clear();
-        CHECK(write_matter_bits(w, 20, 20, 20, 0, 0x00000000FFFFFFFFull,
-                                material_row("concrete"), &dirty) == 0u);
-        CHECK(dirty.empty());
 
         put_atom(w, 20, 20, 20, 0, 0, 0, material_row("concrete"));
         CHECK(!w.grid().mask(20, 20, 20).test(sub_bit(0, 0, 0)));

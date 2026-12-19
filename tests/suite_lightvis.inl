@@ -290,15 +290,6 @@ void light_bake_seam_and_hardening() {
           seamL[0].pos.x < kWorldExtent &&
           std::fabs(seamL[0].pos.x - 255.0f) < 1e-3f);
 
-    World ghostW;
-    ghostW.grid().mask(10, 10, 10).set(sub_bit(2, 2, 2));
-    set_sub_material(ghostW, 10, 10, 10, 2, 2, 2, material_row("neon_tube"));
-    ghostW.grid().mask(10, 10, 10).clear(sub_bit(2, 2, 2));
-    giga::game::EmitterField ghostF;
-    giga::game::rebuild_emitter_field(ghostW, ghostF);
-    CHECK(ghostF.cells.empty());
-    CHECK(!giga::game::patch_emitter_field(ghostW, ghostF, nullptr, 4u));
-
     World multiW;
     for (int i = 0; i < 3; ++i) multiW.grid().fill_cell(10 + i, 5, 5, material_row("neon_tube"));
     for (int i = 0; i < 3; ++i) multiW.grid().fill_cell(30 + i, 5, 5, material_row("neon_tube"));

@@ -61,8 +61,6 @@ inline std::uint16_t cell_faces(const MacroGrid& g, int x, int y, int z) {
         (face_clearance_at(g, x, y, z, 2) << 8));
 }
 
-} // namespace
-
 int max_square(std::uint64_t bitmap) {
     int s = 0;
     std::uint64_t b = bitmap;
@@ -73,6 +71,8 @@ int max_square(std::uint64_t bitmap) {
     }
     return s;
 }
+
+} // namespace
 
 std::uint8_t face_clearance_at(const MacroGrid& g, int x, int y, int z,
                                int axis) {
@@ -100,30 +100,6 @@ void ClearanceField::build(const MacroGrid& grid) {
             for (int x = 0; x < kMacroDim; ++x)
                 out[macro_index(x, y, z)] = cell_faces(grid, x, y, z);
     });
-}
-
-void ClearanceField::patch(const MacroGrid& grid, int x, int y, int z) {
-    if (vals.empty()) return; // поле не построено — нечего чинить
-    const int cx = wrap_macro(x);
-    const int cy = wrap_macro(y);
-    const int cz = wrap_macro(z);
-    // Свои три плюс-грани...
-    vals[macro_index(cx, cy, cz)] = cell_faces(grid, cx, cy, cz);
-    // ...и плюс-грань каждого соседа с минус-стороны: их переходы читают
-    // МЛАДШУЮ половину этой маски, значит изменивший её писатель платит и им.
-    const int mx = wrap_macro(cx - 1);
-    const int my = wrap_macro(cy - 1);
-    const int mz = wrap_macro(cz - 1);
-    auto redo = [&grid, this](int px, int py, int pz, int axis) {
-        std::uint16_t& v = vals[macro_index(px, py, pz)];
-        v = static_cast<std::uint16_t>(
-            (v & ~(0xFu << (4 * axis))) |
-            (static_cast<std::uint16_t>(face_clearance_at(grid, px, py, pz, axis))
-             << (4 * axis)));
-    };
-    redo(mx, cy, cz, 0);
-    redo(cx, my, cz, 1);
-    redo(cx, cy, mz, 2);
 }
 
 } // namespace giga

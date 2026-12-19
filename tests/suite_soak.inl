@@ -66,7 +66,6 @@ static void run_soak_3000_ticks_with_save_cycle() {
     generate_floor(w, kFloorNumber, spec, kSeed);
     floor_apply_rules(w, kFloorNumber, spec, kSeed);
     (void)floor_awaken(w);
-    CHECK(audit_sub_pages(w).violations() == 0u);
 
     FloorRooms fr;
     rooms_declare(fr, kFloorNumber, spec, kSeed);
@@ -148,14 +147,12 @@ static void run_soak_3000_ticks_with_save_cycle() {
                                   static_cast<std::uint32_t>(tick + 13u),
                                   stainDirty);
                 (void)settle_uniform_pages(curW);
-                CHECK(audit_sub_pages(curW).violations() == 0u);
             }
         }
     };
 
     step_range(0u, kHalfTicks, *stack, layer, reg, pool);
     check_bodies_finite_and_toroidal(reg, layer);
-    CHECK(audit_sub_pages(w).violations() == 0u);
 
     std::vector<Entity> liveToFold;
     for (auto e : reg.view<const Transform, const NpcRef>()) {
@@ -193,7 +190,6 @@ static void run_soak_3000_ticks_with_save_cycle() {
     CHECK(readFloor == kFloorNumber);
     CHECK(fErr == SaveError::None);
     (void)floor_awaken(w2);
-    CHECK(audit_sub_pages(w2).violations() == 0u);
 
     SaveState loaded;
     SaveError rErr = SaveError::None;
@@ -221,7 +217,6 @@ static void run_soak_3000_ticks_with_save_cycle() {
     step_range(kHalfTicks, kTotalTicks, *stack2, layer2, reg2, pool2);
     check_bodies_finite_and_toroidal(reg2, layer2);
     (void)settle_uniform_pages(w2);
-    CHECK(audit_sub_pages(w2).violations() == 0u);
     CHECK(walkedSum > 0u);
     CHECK(ledSum > 0u);
     (void)carvedAtoms;

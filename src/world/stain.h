@@ -33,8 +33,6 @@ inline constexpr StainRGB stain_of(CellType mat, std::uint8_t deposit) {
 
 inline constexpr StainRGB kStainBlood = stain_of(material_row("blood"), 150);
 
-std::uint32_t stain_paint(World& w, int gx, int gy, int gz, StainRGB add);
-
 std::int32_t stain_splat(World& w, vec3 origin, vec3 bias, float reach,
                          int rays, StainRGB colour, std::uint32_t seed,
                          std::vector<std::uint32_t>& dirty);

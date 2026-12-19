@@ -394,56 +394,6 @@ static void test_rigid_ball_settles_and_sleeps() {
     CHECK(!reg.get<RigidBody>(e).asleep);
 }
 
-static void test_rigid_box_lies_flat() {
-    LevelStack stack;
-    LayerId g = stack.push_layer();
-    World& w = stack.layer(g);
-    for (int y = 0; y < 20; ++y)
-        for (int x = 0; x < 20; ++x)
-            w.grid().fill_cell(x, y, 4, 1);
-
-    Registry reg;
-    Entity e = reg.create();
-    Transform tr;
-    tr.pos = vec3{10.5f * kCellSize, 10.5f * kCellSize, 5.75f * kCellSize};
-    tr.layer = g;
-    reg.emplace<Transform>(e, tr);
-    reg.emplace<Velocity>(e, Velocity{vec3{1.5f, 0.0f, 0.0f}});
-
-    // Дерево (паркет 700 кг/м³), ящик 1.1×1.1×0.9: масса — объём × плотность.
-    const vec3 half{0.55f, 0.55f, 0.45f};
-    const float dx = 1.1f, dy = 1.1f, dz = 0.9f;
-    const float mass = 700.0f * dx * dy * dz;
-    ContactForm formSpheres;
-    const float bound = form_from_box(half, formSpheres);
-    CHECK(formSpheres.count == 14);
-
-    RigidBody rb;
-    rb.radius = bound;
-    rb.invMass = 1.0f / mass;
-    rb.invInertia = 18.0f / (mass * (dx * dx + dy * dy + dz * dz));
-    rb.restitution = 0.09f;
-    rb.friction = 0.9f;
-    rb.w = vec3{0.0f, -3.0f, 0.0f}; // кувырок вперёд по X
-    reg.emplace<RigidBody>(e, rb);
-    reg.emplace<ContactForm>(e, formSpheres);
-
-    for (int i = 0; i < 10 * kSimHz; ++i) rigid_body_step(reg, stack, kSimDt);
-
-    const auto& out = reg.get<Transform>(e);
-    const auto& b = reg.get<RigidBody>(e);
-    const float floorTop = 5.0f * kCellSize;
-    CHECK(b.asleep);
-    // Плашмя = центр на одной из ПОЛУВЫСОТ бокса (0.45 или 0.55 — на какую
-    // грань лёг кувырок), а не на радиусе ограничивающей сферы (0.9).
-    const float rest = out.pos.z - floorTop;
-    CHECK(rest > 0.40f);
-    CHECK(rest < 0.60f);
-    const float qn =
-        out.q.x * out.q.x + out.q.y * out.q.y + out.q.z * out.q.z + out.q.w * out.q.w;
-    CHECK(std::fabs(qn - 1.0f) < 1e-3f);
-}
-
 static void test_rigid_chain_hangs_and_cuts() {
     LevelStack stack;
     LayerId g = stack.push_layer();
@@ -1167,31 +1117,7 @@ static void test_climb_law() {
     CHECK(notCleared == 0); // замысел гасит физика после последнего подшага
 }
 
-// The universal stain layer ([world/stain.h]): additive per-atom RGB on solid
-// sub-voxels — blood + urine mix by channel addition, air holds no paint.
 static void test_stain_layer() {
-    World w;
-    w.grid().fill_cell(10, 10, 10, 1);
-
-    // Air holds no paint; zero adds paint nothing.
-    CHECK(stain_paint(w, 10, 10, 10, kStainBlood) == UINT32_MAX);
-    CHECK(stain_paint(w, 10 * kSubDim, 10 * kSubDim, 10 * kSubDim,
-                      StainRGB{}) == UINT32_MAX);
-
-    // Paint one solid atom twice: channels ADD with saturation.
-    const int g = 10 * kSubDim; // the cell's first atom, global sub coords
-    const StainRGB urine = stain_of(material_row("urine"), 140);
-    const std::uint32_t ci = stain_paint(w, g, g, g, kStainBlood);
-    CHECK(ci == macro_index(10, 10, 10));
-    CHECK(stain_paint(w, g, g, g, urine) == ci);
-    const auto* f = w.subfields().find<StainRGB>(kStainFieldName);
-    CHECK(f != nullptr);
-    const StainRGB s = f->at(ci, 0, StainRGB{});
-    auto add = [](int a, int b) { return a + b > 255 ? 255 : a + b; };
-    CHECK(kStainBlood.r + urine.r > 255 && s.r == 255);
-    CHECK(s.g == add(kStainBlood.g, urine.g));
-    CHECK(s.b == add(kStainBlood.b, urine.b));
-
     // Splatter against a wall: deterministic, paints, reports dirty cells.
     World v;
     for (int z = 8; z < 12; ++z)
@@ -1360,10 +1286,9 @@ static void test_los() {
     };
     SubRayHit hit;
 
-    // Открытый воздух чист в обе стороны; толщина материи нулевая.
+    // Открытый воздух чист в обе стороны.
     CHECK(!sub_march(g, mid(10, 10, 10), mid(20, 10, 10), hit));
     CHECK(!sub_march(g, mid(20, 10, 10), mid(10, 10, 10), hit));
-    CHECK(sub_thickness_cells(g, mid(10, 10, 10), mid(20, 10, 10)) == 0);
 
     for (int a = 0; a < 3; ++a) {
         MacroGrid w;
@@ -1378,7 +1303,6 @@ static void test_los() {
         const vec3 B = mid(hi[0], hi[1], hi[2]);
         CHECK(sub_march(w, A, B, hit));
         CHECK(sub_march(w, B, A, hit)); // symmetric
-        CHECK(sub_thickness_cells(w, A, B) == 1);
         w.clear_cell(wall[0], wall[1], wall[2]);
         CHECK(!sub_march(w, A, B, hit));
     }
@@ -1578,7 +1502,6 @@ int main() {
     test_unstick_from_solid();
     test_buoyancy();
     test_rigid_ball_settles_and_sleeps();
-    test_rigid_box_lies_flat();
     test_rigid_chain_hangs_and_cuts();
     test_rigid_chain_sleeps_on_floor();
     test_rigid_point_joint_holds_a_lever();

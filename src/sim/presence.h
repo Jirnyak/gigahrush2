@@ -24,9 +24,6 @@ inline constexpr float kPresenceVisibleRadius = kWorldExtent * kFogEndFrac;
 static_assert(kPresenceFullRadius == 64.0f, "полный пузырь = старт дымки");
 static_assert(kPresenceVisibleRadius == 128.0f, "видный пузырь = tCap марша");
 
-// Радиус уровня в метрах. ЕДИНСТВЕННАЯ дверь к радиусу пузыря во всём дереве.
-float presence_level_radius(PresenceLevel level);
-
 inline constexpr std::uint32_t kMaxPresenceCenters = 8;
 
 void presence_set_centers(const vec3* centers, std::uint32_t n);
@@ -56,8 +53,6 @@ std::uint32_t presence_budget_n(PresenceId id);
 // (например отбор ламп в таблицу) мог взять ТОЛЬКО радиус, не трогая счёт.
 float presence_radius(PresenceId id);
 
-std::uint32_t presence_consumer_count();
-
 std::uint32_t presence_generation();
 
 std::uint32_t presence_query(PresenceId id, const CellBins& bins,
@@ -67,10 +62,6 @@ std::uint32_t presence_query(PresenceId id, const CellBins& bins,
 void presence_note(PresenceId id, std::uint32_t considered,
                    std::uint32_t passed);
 
-void presence_force_infinite(bool on);
-
 void presence_report();
-
-void presence_reset();
 
 } // namespace giga

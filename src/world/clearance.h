@@ -10,8 +10,6 @@ namespace giga {
 struct SubMask;  // world/macro_grid.h — источник правды, 8³ атомов клетки
 class MacroGrid;
 
-int max_square(std::uint64_t bitmap);
-
 std::uint8_t face_clearance(const SubMask& a, const SubMask& b, int axis);
 
 std::uint8_t face_clearance_at(const MacroGrid& grid, int x, int y, int z,
@@ -35,8 +33,6 @@ struct ClearanceField {
     }
 
     void build(const MacroGrid& grid);
-
-    void patch(const MacroGrid& grid, int x, int y, int z);
 
     void set_face(int x, int y, int z, int axis, std::uint8_t v) {
         std::uint16_t& w =

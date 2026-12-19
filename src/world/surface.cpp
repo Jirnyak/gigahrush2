@@ -50,8 +50,6 @@ inline int surface_column_layer_world(const SubMask& m, const CellType* pg,
     return s;
 }
 
-} // namespace
-
 bool cell_has_solid(const World& w, int cx, int cy, int cz) {
     const MacroGrid& g = w.grid();
     const std::size_t ci =
@@ -83,6 +81,8 @@ bool cell_full_solid(const World& w, int cx, int cy, int cz) {
         if (!is_solid_mat(pg[b])) return false;
     return true;
 }
+
+} // namespace
 
 SurfaceFace surface_face_at(const World& w, int cx, int cy, int cz,
                             std::uint8_t face) {

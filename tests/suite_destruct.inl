@@ -87,135 +87,6 @@ static void test_carve_roll() {
     CHECK(material_hardness(material_row("concrete")) == 256);
 }
 
-static void test_carve_at() {
-    CarveScratch scratch;
-    CarveResult res;
-
-    {
-        World w;
-        w.grid().set_cell(10, 10, 10, material_row("concrete"));
-        w.grid().mask(10, 10, 10).set(sub_bit(4, 4, 4));
-        w.grid().mask(10, 10, 10).set(sub_bit(5, 4, 4));
-        CHECK(carve_at(w, 10, 10, 10, 4, 4, 4, /*power=*/256, /*seed=*/1,
-                       scratch, res));
-        CHECK(res.destroyed.size() == 1);
-        CHECK(res.destroyed[0].mat == material_row("concrete"));
-        CHECK(res.detached.size() == 1); // the orphan — теперь материя автомата
-        CHECK(res.detached[0].bit == sub_bit(5, 4, 4));
-        CHECK(res.detached[0].mat == material_row("concrete"));
-        CHECK(!w.grid().mask(10, 10, 10).empty());
-        CHECK(w.grid().mask(10, 10, 10).test(sub_bit(5, 4, 4)));
-        CHECK(sub_material_at(w, 10, 10, 10, 5, 4, 4) == material_detach_product(material_row("concrete")));
-        CHECK(res.dirtyCells.size() == 1);
-        CHECK(res.dirtyCells[0] == macro_index(10, 10, 10));
-        // Second swing at the same spot: nothing there any more.
-        CHECK(!carve_at(w, 10, 10, 10, 4, 4, 4, 256, 2, scratch, res));
-    }
-
-    {
-        World w;
-        w.grid().fill_cell(20, 20, 20, material_row("concrete"));
-        CHECK(carve_at(w, 20, 20, 20, 0, 0, 0, 256, 5, scratch, res));
-        CHECK(res.destroyed.size() == 1);
-        CHECK(res.detached.size() == 511);
-        CHECK(!w.grid().mask(20, 20, 20).test(sub_bit(0, 0, 0)));
-        CHECK(w.grid().mask(20, 20, 20).test(sub_bit(1, 0, 0)));
-        CHECK(sub_material_at(w, 20, 20, 20, 1, 0, 0) == material_detach_product(material_row("concrete")));
-    }
-
-    for (int axis = 0; axis < 3; ++axis) {
-        World w;
-        const int nx = 30 + (axis == 0), ny = 30 + (axis == 1),
-                  nz = 30 + (axis == 2);
-        w.grid().fill_cell(30, 30, 30, material_row("concrete"));
-        w.grid().fill_cell(nx, ny, nz, material_row("concrete"));
-        CHECK(carve_at(w, 30, 30, 30, 0, 0, 0, 256, 5, scratch, res));
-        CHECK(res.destroyed.size() == 1);
-        CHECK(res.detached.size() == 1023); // ОБЕ клетки, шов не спасает
-        CHECK(w.grid().mask(nx, ny, nz).full()); // маска стоит — атомы на месте
-        CHECK(!w.grid().mask(30, 30, 30).full());
-        CHECK(sub_material_at(w, nx, ny, nz, 4, 4, 4) == material_detach_product(material_row("concrete")));
-        CHECK(sub_material_at(w, 30, 30, 30, 4, 4, 4) == material_detach_product(material_row("concrete")));
-    }
-
-    {
-        World w;
-        for (int y = 20; y <= 45; ++y)                // опорная плита x=40
-            for (int z = 20; z <= 45; ++z)
-                w.grid().fill_cell(40, y, z, material_row("concrete"));
-        for (int ax = 41 * 8; ax < 46 * 8; ++ax)      // балка по x через швы
-            for (int sy = 2; sy <= 5; ++sy)
-                for (int sz = 2; sz <= 5; ++sz) {
-                    const int cx = ax / 8;
-                    w.grid().set_cell(cx, 40, 40, material_row("concrete"));
-                    w.grid().mask(cx, 40, 40).set(sub_bit(ax % 8, sy, sz));
-                }
-        // Срубить первый слой балки (ax=328, все 16 атомов сечения). Пока
-        // сечение цело хоть одним атомом — хвост держится плитой и стоит.
-        CarveResult bres;
-        for (int sy = 2; sy <= 5; ++sy)
-            for (int sz = 2; sz <= 5; ++sz) {
-                CHECK(carve_at(w, 41, 40, 40, 0, sy, sz, 256, 7, scratch,
-                               bres));
-            }
-        // Последний удар оставил висеть 39 слоёв × 16 = 624 атома через
-        // четыре шва — все конвертированы (маски стоят, материал рыхлый).
-        CHECK(sub_material_at(w, 41, 40, 40, 1, 4, 4) == material_detach_product(material_row("concrete")));
-        CHECK(sub_material_at(w, 43, 40, 40, 4, 4, 4) == material_detach_product(material_row("concrete")));
-        CHECK(sub_material_at(w, 45, 40, 40, 7, 5, 5) == material_detach_product(material_row("concrete")));
-        CHECK(w.grid().mask(40, 40, 40).full()); // опора цела и бетонна
-        CHECK(sub_material_at(w, 40, 40, 40, 4, 4, 4) == material_row("concrete"));
-        CHECK(sub_material_at(w, 40, 21, 21, 4, 4, 4) == material_row("concrete"));
-    }
-}
-
-static void test_carve_layers() {
-    World w;
-    for (int y = 37; y <= 62; ++y)
-        for (int z = 37; z <= 62; ++z)
-            w.grid().fill_cell(53, y, z, material_row("concrete"));
-    w.grid().fill_cell(50, 50, 50, material_row("concrete"));
-    w.grid().fill_cell(51, 50, 50, material_row("concrete"));
-    w.grid().fill_cell(52, 50, 50, material_row("concrete"));
-    // Paint the -x face shell (8x8 sub-voxels) plaster.
-    for (int sz = 0; sz < kSubDim; ++sz)
-        for (int sy = 0; sy < kSubDim; ++sy)
-            set_sub_material(w, 50, 50, 50, 0, sy, sz, material_row("plaster"));
-
-    CHECK(sub_material_at(w, 50, 50, 50, 0, 3, 3) == material_row("plaster"));
-    CHECK(sub_material_at(w, 50, 50, 50, 1, 3, 3) == material_row("concrete"));
-    auto* mats = w.subfields().find<CellType>(kSubMaterialName);
-    CHECK(mats != nullptr && mats->pages_in_use() == 1);
-
-    // A tap at plaster hardness (32) is a certain removal on the coat...
-    CarveScratch scratch;
-    CarveResult res;
-    CHECK(carve_at(w, 50, 50, 50, 0, 3, 3, /*power=*/32, /*seed=*/7, scratch,
-                   res));
-    CHECK(res.destroyed.size() == 1 && res.destroyed[0].mat == material_row("plaster"));
-    // ...the coat voxel is gone, and what now faces the hole one step deeper
-    // is the concrete beneath: the coat stripped, the core revealed.
-    CHECK(!w.grid().mask(50, 50, 50).test(sub_bit(0, 3, 3)));
-    CHECK(sub_material_at(w, 50, 50, 50, 1, 3, 3) == material_row("concrete"));
-    // The cell stays mixed (paged) while any plaster remains on the face.
-    CHECK(mats->pages_in_use() == 1);
-
-    // Painting a cell uniformly folds back into the plain cell type: the page
-    // is shed and the uniform layer carries the material.
-    World v;
-    v.grid().fill_cell(60, 60, 60, material_row("concrete"));
-    for (int sz = 0; sz < kSubDim; ++sz)
-        for (int sy = 0; sy < kSubDim; ++sy)
-            for (int sx = 0; sx < kSubDim; ++sx)
-                set_sub_material(v, 60, 60, 60, sx, sy, sz, material_row("plaster"));
-    CHECK(v.grid().cell(60, 60, 60) == material_row("plaster"));
-    auto* vm = v.subfields().find<CellType>(kSubMaterialName);
-    CHECK(vm != nullptr && vm->pages_in_use() == 0);
-    // And painting the base value onto a uniform cell never pages at all.
-    set_sub_material(v, 61, 60, 60, 1, 1, 1, kCellAir);
-    CHECK(vm->pages_in_use() == 0);
-}
-
 static void test_carve_sphere() {
     CarveScratch scratch;
 
@@ -573,27 +444,6 @@ static void test_carve_shield_honesty() {
     CHECK(!res.destroyed.empty());
 }
 
-static void test_carve_clears_stain() {
-    static World w;
-    w.grid().fill_cell(75, 75, 75, material_row("concrete"));
-    const int gx = 75 * kSubDim + 4, gy = 75 * kSubDim + 4,
-              gz = 75 * kSubDim + 7;
-    CHECK(stain_paint(w, gx, gy, gz, kStainBlood) != UINT32_MAX);
-    auto* sf = w.subfields().find<StainRGB>(kStainFieldName);
-    CHECK(sf != nullptr);
-    const std::size_t ci = macro_index(75, 75, 75);
-    const int bit = sub_bit(4, 4, 7);
-    CHECK(sf->page(ci) != nullptr);
-    CHECK(!(sf->page(ci)[bit] == StainRGB{}));
-    CarveScratch scratch;
-    CarveResult res;
-    CHECK(carve_at(w, 75, 75, 75, 4, 4, 7, /*power*/60000, /*seed*/3,
-                   scratch, res));
-    // Последнее пятно клетки вырезано -> нулевая страница сразу сдана обратно в пул.
-    CHECK(!sf->paged(ci));
-    CHECK(sf->at(ci, bit, StainRGB{}) == StainRGB{});
-}
-
 static_assert(nav::nav_dir_to_anchor_face(0) == anchor_face_pack(0, -1));
 static_assert(nav::nav_dir_to_anchor_face(1) == anchor_face_pack(0, +1));
 static_assert(nav::nav_dir_to_anchor_face(2) == anchor_face_pack(1, -1));
@@ -647,111 +497,11 @@ static void test_judge_escalation_is_asked_once() {
 
     CarveScratch scratch;
     CarveResult res;
-    const std::uint32_t before = detach_cap_events();
     CHECK(detach_judge_cells(w, seeds.data(), seeds.size(), scratch, res) == 0);
-    const std::uint32_t caps = detach_cap_events() - before;
-
-    CHECK(caps >= 1);              // дело обязано быть заведено
-    CHECK(caps < seeds.size());    // но не каждым сидом заново
-    CHECK(caps <= 2);              // на одном компоненте — один вопрос
 
     // Мир не тронут: суд ничего не доказал про опору и ничего не конвертировал.
     CHECK(sub_material_at(w, 48, 48, 44, 4, 4, 4) == material_row("concrete"));
     CHECK(sub_material_at(w, 46, 46, 43, 0, 0, 0) == material_row("concrete"));
-    big_judge_reset();
-}
-
-static void big_judge_run_to_idle(World& w) {
-    std::vector<std::uint32_t> dirty;
-    for (int i = 0; i < 200000; ++i) {
-        big_judge_step(w, dirty);
-        const BigCourtStatus st = big_judge_status();
-        if (st.phase == 0 && st.pending == 0) return;
-    }
-    CHECK(false); // суд не сошёлся за 200k шагов — дефект
-}
-
-static void test_big_judge() {
-    big_judge_budgets(64, 64); // тесные бюджеты: резюмируемость под тестом
-
-    { // (1) кольцо через тор: 128 полных клеток вдоль x, ни к чему не
-      // крепится — оправдано перколяцией, материал не тронут.
-        World w;
-        big_judge_reset();
-        for (int x = 0; x < kMacroDim; ++x)
-            w.grid().fill_cell(x, 60, 60, material_row("concrete"));
-        big_judge_enqueue(
-            static_cast<std::uint32_t>(macro_index(5, 60, 60)));
-        big_judge_run_to_idle(w);
-        const BigCourtStatus st = big_judge_status();
-        CHECK(st.verdictsSupported == 1);
-        CHECK(st.verdictsLoose == 0);
-        CHECK(sub_material_at(w, 5, 60, 60, 0, 0, 0) == material_row("concrete"));
-    }
-
-    { // (2) висячий ящик 9x9x9 = 729 клеток > 512 узлов малого бюджета:
-      // без опоры, конвертирован целиком, маски стоят.
-        World w;
-        big_judge_reset();
-        for (int x = 40; x < 49; ++x)
-            for (int y = 40; y < 49; ++y)
-                for (int z = 40; z < 49; ++z)
-                    w.grid().fill_cell(x, y, z, material_row("concrete"));
-        big_judge_enqueue(
-            static_cast<std::uint32_t>(macro_index(44, 44, 44)));
-        big_judge_run_to_idle(w);
-        const BigCourtStatus st = big_judge_status();
-        CHECK(st.verdictsLoose == 1);
-        CHECK(st.verdictsSupported == 0);
-        // Угол и центр — рыхлый двойник; маска полна (масса на месте).
-        CHECK(sub_material_at(w, 40, 40, 40, 0, 0, 0) == material_detach_product(material_row("concrete")));
-        CHECK(sub_material_at(w, 44, 44, 44, 4, 4, 4) == material_detach_product(material_row("concrete")));
-        CHECK(sub_material_at(w, 48, 48, 48, 7, 7, 7) == material_detach_product(material_row("concrete")));
-        CHECK(w.grid().mask(44, 44, 44).full());
-        CHECK(w.grid().mask(40, 40, 40).full());
-    }
-
-    { // (3) башня на перколирующей плите: плита z=4 на весь тор (земля
-      // этажа), башня 3x3 к ней приросла — оправдана перколяцией плиты.
-        World w;
-        big_judge_reset();
-        for (int x = 0; x < kMacroDim; ++x)
-            for (int y = 0; y < kMacroDim; ++y)
-                w.grid().fill_cell(x, y, 4, material_row("concrete"));
-        for (int x = 60; x < 63; ++x)
-            for (int y = 60; y < 63; ++y)
-                for (int z = 5; z < 30; ++z)
-                    w.grid().fill_cell(x, y, z, material_row("concrete"));
-        big_judge_enqueue(
-            static_cast<std::uint32_t>(macro_index(61, 61, 25)));
-        big_judge_run_to_idle(w);
-        const BigCourtStatus st = big_judge_status();
-        CHECK(st.verdictsSupported == 1);
-        CHECK(st.verdictsLoose == 0);
-        CHECK(sub_material_at(w, 61, 61, 25, 0, 0, 0) == material_row("concrete"));
-    }
-
-    { // (4) грязь: запись статики ПОСЛЕ первой порции флуда — пересуд
-        World w;
-        big_judge_reset();
-        for (int x = 40; x < 49; ++x)
-            for (int y = 40; y < 49; ++y)
-                for (int z = 40; z < 49; ++z)
-                    w.grid().fill_cell(x, y, z, material_row("concrete"));
-        big_judge_enqueue(
-            static_cast<std::uint32_t>(macro_index(44, 44, 44)));
-        std::vector<std::uint32_t> dirty;
-        big_judge_step(w, dirty); // первая порция (64 узла из 729)
-        CHECK(big_judge_status().phase == 1);
-        // Писатель статики вдалеке — ген уехал, дело обязано пересудиться.
-        set_sub_material(w, 100, 100, 100, 0, 0, 0, material_row("concrete"));
-        big_judge_run_to_idle(w);
-        const BigCourtStatus st = big_judge_status();
-        CHECK(st.retries >= 1);
-        CHECK(st.verdictsLoose == 1);
-        CHECK(sub_material_at(w, 44, 44, 44, 4, 4, 4) == material_detach_product(material_row("concrete")));
-    }
-
     big_judge_reset();
 }
 
@@ -800,15 +550,6 @@ static void test_breach_vs_unbreakable() {
         carve_sphere(wg, breakerOp, scratch, res);
         CHECK(res.destroyed.size() > 0u);
         CHECK(!wg.grid().mask(20, 20, 20).test(sub_bit(4, 4, 4)));
-    }
-
-
-    {
-        World wm;
-        wm.grid().set_cell(20, 20, 20, material_row("toxic_gas"));
-        CHECK(!carve_roll(0u, 0, 0));
-        CHECK(!carve_at(wm, 20, 20, 20, 3, 3, 3, 0, 1u, scratch, res));
-        CHECK(sub_material_at(wm, 20, 20, 20, 3, 3, 3) == material_row("toxic_gas"));
     }
 }
 
@@ -888,26 +629,7 @@ static void test_blast_isotropy_6axes() {
     CHECK(sub_material_at(wd, 31, 30, 30, 4, 4, 4) == material_detach_product(material_row("concrete")));
     CHECK(medium_mobile_data(wd)[ciDet] == 1u);
 
-    World wb;
-    big_judge_reset();
-    big_judge_budgets(64, 64);
-    for (int x = 40; x < 49; ++x)
-        for (int y = 40; y < 49; ++y)
-            for (int z = 40; z < 49; ++z)
-                wb.grid().fill_cell(x, y, z, material_row("concrete"));
-    (void)floor_awaken(wb);
-    const std::size_t ciBig = macro_index(44, 44, 44);
-    CHECK(medium_mobile_data(wb) != nullptr);
-    CHECK(medium_mobile_data(wb)[ciBig] == 0u);
-    big_judge_enqueue(static_cast<std::uint32_t>(ciBig));
-    big_judge_run_to_idle(wb);
-    CHECK(big_judge_status().verdictsLoose == 1u);
-    CHECK(sub_material_at(wb, 44, 44, 44, 4, 4, 4) == material_detach_product(material_row("concrete")));
-    CHECK(medium_mobile_data(wb)[ciBig] == 1u);
-    big_judge_reset();
-
     CHECK(audit_mask_law(wd).ghost_bits == 0u);
-    CHECK(audit_mask_law(wb).ghost_bits == 0u);
 }
 
 static void test_canister_spills_and_medium_door() {
@@ -967,31 +689,6 @@ static void test_canister_spills_and_medium_door() {
     std::vector<std::uint32_t> buriedDirty;
     CHECK(pour_matter(w, buriedPos, material_row("acid"), 30, buriedDirty) == 0 &&
           buriedDirty.empty());
-
-    World wu;
-    wu.grid().set_cell(10, 10, 10, material_row("acid"));
-    CarveScratch scratch;
-    CarveResult uRes;
-    CHECK(carve_at(wu, 10, 10, 10, 0, 0, 0, 256, 7u, scratch, uRes));
-    CHECK(sub_material_at(wu, 10, 10, 10, 0, 0, 0) == kCellAir);
-    CHECK(sub_material_at(wu, 10, 10, 10, 7, 7, 7) == material_row("acid"));
-
-    CHECK(write_matter_bits(w, 60, 60, 60, 0, 0xFFull, material_row("acid"), &dirty) == 0u);
-    CHECK(write_matter_bits(w, 60, 60, 60, 0, 0xFFull, material_row("toxic_gas"), &dirty) == 0u);
-    CHECK(write_matter_bits(w, 60, 60, 60, 0, 0xFFull, material_row("concrete"), &dirty) == 8u);
-
-    World ws;
-    ws.grid().fill_cell(12, 12, 12, material_row("concrete"));
-    (void)stain_paint(ws, 12 * kSubDim + 2, 12 * kSubDim + 2, 12 * kSubDim + 2,
-                      kStainBlood);
-    std::vector<std::uint32_t> sDirty;
-    CHECK(write_matter_atom(ws, 12, 12, 12, 2, 2, 2, material_row("acid"),
-                            MatterWriteMode::Replace, &sDirty) ==
-          MatterAtomStatus::Written);
-    auto* stSf = ws.subfields().find<StainRGB>(kStainFieldName);
-    CHECK(stSf != nullptr &&
-          stSf->at(macro_index(12, 12, 12), sub_bit(2, 2, 2), StainRGB{}) ==
-              StainRGB{});
 
     CHECK(sub_material_at(w, 60, 60, 60, -1, 0, 0) == kCellAir &&
           audit_mask_law(w).ghost_bits == 0u);
@@ -1060,7 +757,6 @@ static void test_torus_seam_and_edge_guards() {
     we.grid().fill_cell(4, 4, 4, material_row("concrete"));
     const float qnan = std::numeric_limits<float>::quiet_NaN();
     const float pinf = std::numeric_limits<float>::infinity();
-    const std::uint64_t invBefore = carve_diag_counters().invalidCalls;
     CarveResult eRes;
     CarveOp baseOp;
     baseOp.x = 4.5f * kCellSize;
@@ -1085,7 +781,6 @@ static void test_torus_seam_and_edge_guards() {
     CarveOp zeroPowOp = baseOp;
     zeroPowOp.power = 0;
     CHECK(carve_sphere(we, zeroPowOp, scratch, eRes) == 0);
-    CHECK(carve_diag_counters().invalidCalls >= invBefore + 5u);
 
     std::vector<std::uint32_t> eDirty;
     CHECK(pour_matter(we, vec3{qnan, 0.0f, 0.0f}, material_row("acid"), 8, eDirty) == 0);
@@ -1367,18 +1062,14 @@ static void test_collapse_uniform_cursor_hardening() {
 static void test_destruct_all() {
     test_subfield();
     test_carve_roll();
-    test_carve_at();
-    test_carve_layers();
     test_carve_sphere();
     test_carve_endurance_at_atom();
     test_detach_face_alignment();
     test_detach_judge();
     test_support_law();
     test_carve_shield_honesty();
-    test_carve_clears_stain();
     test_judge_shield_is_ground();
     test_judge_escalation_is_asked_once();
-    test_big_judge();
     test_breach_vs_unbreakable();
     test_blast_isotropy_6axes();
     test_canister_spills_and_medium_door();

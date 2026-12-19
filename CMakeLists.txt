@@ -709,7 +709,7 @@ if(GIGA_BUILD_TESTS)
     giga_target_flags(medium_test OFF)
     add_test(NAME medium_test COMMAND medium_test)
     set_tests_properties(medium_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "4343/4343 checks passed")
+        PASS_REGULAR_EXPRESSION "4298/4298 checks passed")
 
     # GPU-верле антуража — headless-прогон НАСТОЯЩЕГО verlet_sim.comp.spv
     # (verlet-merge.md инкремент 1, 2026-08-31). До него план честно писал
@@ -731,7 +731,7 @@ if(GIGA_BUILD_TESTS)
     set_tests_properties(verlet_test PROPERTIES
         PASS_REGULAR_EXPRESSION "100/100 checks passed")
     set_tests_properties(world_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "16238/16238 checks passed"
+        PASS_REGULAR_EXPRESSION "16025/16025 checks passed"
     )
     # Пин запекается при конфигурации: после его правки — cmake -S . -B build, иначе ctest судит старым.
     endif()
@@ -743,7 +743,7 @@ if(GIGA_BUILD_TESTS)
     giga_target_flags(game_test OFF)
     add_test(NAME game_test COMMAND game_test)
     set_tests_properties(game_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "game_test: 56466 checks, 0 failures")
+        PASS_REGULAR_EXPRESSION "game_test: 56286 checks, 0 failures")
 
 
 

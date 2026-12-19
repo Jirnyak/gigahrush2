@@ -55,8 +55,6 @@ std::uint32_t rigid_wake_dirty_cells(Registry& reg, LayerId layer,
 
 void rigid_wake_body(Registry& reg, Entity e);
 
-float form_from_box(vec3 half, ContactForm& out);
-
 void rigid_attach_sphere(Registry& reg, Entity e, float radius, float massKg,
                          float restitution, float friction);
 void rigid_attach_box(Registry& reg, Entity e, vec3 half, float massKg,

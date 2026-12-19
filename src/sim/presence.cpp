@@ -32,7 +32,6 @@ vec3 g_centers[kMaxPresenceCenters];
 std::uint32_t g_centerCount = 0;
 std::uint64_t g_centersDropped = 0;
 
-bool g_forceInfinite = false;
 std::uint32_t g_generation = 0;
 
 const char* level_name(PresenceLevel l) {
@@ -42,13 +41,12 @@ const char* class_name(PresenceClass c) {
     return c == PresenceClass::kFreeze ? "freeze/класс1" : "coarsen/класс2";
 }
 
-} // namespace
-
 float presence_level_radius(PresenceLevel level) {
-    if (g_forceInfinite) return std::numeric_limits<float>::infinity();
     return level == PresenceLevel::kFull ? kPresenceFullRadius
                                          : kPresenceVisibleRadius;
 }
+
+} // namespace
 
 void presence_set_centers(const vec3* centers, std::uint32_t n) {
     g_centerCount = 0;
@@ -137,15 +135,13 @@ PresenceId presence_register(const PresenceRegistration& reg) {
 
 std::uint32_t presence_budget_n(PresenceId id) {
     if (id >= g_consumerCount) return 0;
-    return g_forceInfinite ? std::numeric_limits<std::uint32_t>::max() : g_consumers[id].n;
+    return g_consumers[id].n;
 }
 
 float presence_radius(PresenceId id) {
     if (id >= g_consumerCount) return 0.0f;
     return presence_level_radius(g_consumers[id].level);
 }
-
-std::uint32_t presence_consumer_count() { return g_consumerCount; }
 
 std::uint32_t presence_generation() { return g_generation; }
 
@@ -163,7 +159,7 @@ std::uint32_t presence_query(PresenceId id, const CellBins& bins,
         return 0;
     }
 
-    const std::uint32_t budget = g_forceInfinite ? outCap : c.n;
+    const std::uint32_t budget = c.n;
     const std::uint32_t cap = budget < outCap ? budget : outCap;
 
     // NaN, не ноль: ноль втянул бы сущность без места в пузырь из начала координат
@@ -195,26 +191,16 @@ void presence_note(PresenceId id, std::uint32_t considered,
     c.totalDroppedByRadius += considered >= passed ? considered - passed : 0;
 }
 
-void presence_force_infinite(bool on) {
-    if (g_forceInfinite == on) return;
-    g_forceInfinite = on;
-    std::fprintf(stderr,
-                 "[presence] радиус %s — это ПРОГОН ГЕЙТА КОММУТАЦИИ "
-                 "(matwej.md §23.1), не режим игры\n",
-                 on ? "= ∞, счёт не ограничен" : "вернулся к номиналу");
-}
-
 void presence_report() {
     std::fprintf(stderr,
                  "[presence] центров %u/%u (отброшено за прогон %llu) | "
                  "уровни: full %.1f м, visible %.1f м (НОМИНАЛ, без погодного "
-                 "множителя) | потребителей %u/%u%s\n",
+                 "множителя) | потребителей %u/%u\n",
                  g_centerCount, kMaxPresenceCenters,
                  static_cast<unsigned long long>(g_centersDropped),
                  static_cast<double>(kPresenceFullRadius),
                  static_cast<double>(kPresenceVisibleRadius), g_consumerCount,
-                 kMaxPresenceConsumers,
-                 g_forceInfinite ? " | РАДИУС ∞ (прогон гейта)" : "");
+                 kMaxPresenceConsumers);
     if (g_consumerCount == 0) {
         // Пустой белый список — не ошибка, но и не молчание: система без
         // потребителей есть мёртвый груз, и строка об этом говорит прямо.
@@ -240,16 +226,6 @@ void presence_report() {
                      static_cast<unsigned long long>(c.totalQueries),
                      c.costSource);
     }
-}
-
-void presence_reset() {
-    for (std::uint32_t i = 0; i < kMaxPresenceConsumers; ++i)
-        g_consumers[i] = Consumer{};
-    g_consumerCount = 0;
-    g_centerCount = 0;
-    g_centersDropped = 0;
-    g_forceInfinite = false;
-    ++g_generation; // кэшированные id потребителей стали ложью
 }
 
 } // namespace giga

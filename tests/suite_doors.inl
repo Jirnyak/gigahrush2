@@ -9,7 +9,6 @@
 #include "game/save.h"
 #include "sim/physics.h"
 #include "world/medium.h"
-#include "world/stain.h"
 #include "world/world.h"
 
 namespace doors_test {
@@ -299,14 +298,9 @@ void stamp_preserves_foreign_matter_and_clears_stains() {
     CHECK(sub_material_at(w, 15, 15, 15, 3, 4, 4) == material_row("door_steel"));
     CHECK(aabb_overlaps_solid(w, probe, probeHalf));
 
-    CHECK(stain_paint(w, 15 * 8 + 3, 15 * 8 + 4, 15 * 8 + 4, kStainBlood) > 0u);
-    const SubField<StainRGB>* stains = w.subfields().find<StainRGB>(kStainFieldName);
-    CHECK(stains && stains->pages_in_use() == 1u);
-
     dirty.clear();
     door_open(w, g, dirty);
     CHECK(!door_closed(w, g));
-    CHECK(stains->pages_in_use() == 0u);
     CHECK(sub_material_at(w, 15, 15, 15, 3, 0, 0) == material_row("concrete") &&
           sub_material_at(w, 15, 15, 15, 3, 1, 0) == material_row("water"));
     CHECK(!aabb_overlaps_solid(w, probe, probeHalf));

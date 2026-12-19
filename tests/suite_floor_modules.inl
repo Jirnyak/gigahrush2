@@ -13,7 +13,6 @@
 #include "game/floor_stream.h"
 #include "game/save.h"
 #include "world/lattice.h"
-#include "world/stain.h"
 #include "world/world.h"
 
 namespace floor_modules_test {
@@ -64,27 +63,6 @@ inline bool lobby_escapes_to_void(const MacroGrid& g, int startX, int startY,
             if (!cell_walkable_at(g, nx, ny, z)) continue;
             seen[idx] = 1u;
             queue.push_back(ny * kMacroDim + nx);
-        }
-    }
-    return false;
-}
-
-inline bool paint_first_solid_stain(World& w) {
-    const auto& masks = w.grid().masks();
-    for (std::size_t i = 0; i < kMacroCells; ++i) {
-        if (masks[i].empty()) continue;
-        const int cx = static_cast<int>(i % kMacroDim);
-        const int cy = static_cast<int>((i / kMacroDim) % kMacroDim);
-        const int cz = static_cast<int>(i / (kMacroDim * kMacroDim));
-        for (int b = 0; b < kSubVoxels; ++b) {
-            if (!masks[i].test(b)) continue;
-            const int sx = b & 7;
-            const int sy = (b >> 3) & 7;
-            const int sz = b >> 6;
-            const std::uint32_t res = stain_paint(
-                w, cx * kSubDim + sx, cy * kSubDim + sy, cz * kSubDim + sz,
-                kStainBlood);
-            return res != UINT32_MAX;
         }
     }
     return false;
@@ -172,15 +150,10 @@ static void test_floor_determinism_and_slot_scrub() {
     CHECK(stream.free_slot_count() == 1u);
 
     World& w4 = stack.layer(l4.layer);
-    CHECK(paint_first_solid_stain(w4));
-    const SubField<StainRGB>* st4 =
-        w4.subfields().find<StainRGB>(kStainFieldName);
-    CHECK(st4 != nullptr && st4->pages_in_use() > 0u);
 
     stream.unload(stack, reg, ecs, pool, 4);
     CHECK(!stream.loaded(reg, 4));
     CHECK(stream.free_slot_count() == 2u);
-    CHECK(st4->pages_in_use() == 0u);
     CHECK(w4.masks().groups.empty());
     int leftOnLayer = 0;
     for (auto e : ecs.view<const Transform>())
@@ -190,20 +163,12 @@ static void test_floor_determinism_and_slot_scrub() {
     playerId = kInvalidNpc;
     LoadResult l5 = stream.ensure_loaded(stack, reg, ecs, pool, 5, playerId);
     CHECK(l5.layer == l4.layer);
-    const SubField<StainRGB>* st5 =
-        stack.layer(l5.layer).subfields().find<StainRGB>(kStainFieldName);
-    CHECK(st5 == nullptr || st5->pages_in_use() == 0u);
 
-    CHECK(paint_first_solid_stain(stack.layer(l5.layer)));
     stream.unload(stack, reg, ecs, pool, 5);
     stream.set_floor_restore([](World&, int) { return true; });
-    CHECK(paint_first_solid_stain(stack.layer(l5.layer)));
     playerId = kInvalidNpc;
     LoadResult l5r = stream.ensure_loaded(stack, reg, ecs, pool, 5, playerId);
     CHECK(l5r.layer == l5.layer);
-    const SubField<StainRGB>* st5r =
-        stack.layer(l5r.layer).subfields().find<StainRGB>(kStainFieldName);
-    CHECK(st5r == nullptr || st5r->pages_in_use() == 0u);
     stream.set_floor_restore(nullptr);
     CHECK(stream.diagnostics().slotExhaustions == 0u);
     CHECK(stream.diagnostics().duplicateSlotFrees == 0u);

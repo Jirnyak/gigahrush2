@@ -1625,6 +1625,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     reg.ctx().insert_or_assign(stats);
 }
 
+namespace {
+
 float form_from_box(vec3 half, ContactForm& out) {
     half.x = (std::isfinite(half.x) && half.x > 1e-4f)
                  ? std::min(half.x, kMaxBodyRadius)
@@ -1667,6 +1669,8 @@ float form_from_box(vec3 half, ContactForm& out) {
         bound = std::max(bound, length(out.off[i]) + out.r[i]);
     return bound;
 }
+
+} // namespace
 
 void rigid_attach_sphere(Registry& reg, Entity e, float radius, float massKg,
                          float restitution, float friction) {

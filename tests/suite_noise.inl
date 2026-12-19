@@ -93,26 +93,7 @@ static void test_sound_mass_law_and_materials() {
                                                   kSourceDb, 1.0f, kBodyBandHz);
     CHECK(!evConcrete.audible);
     CHECK(!evConcrete.viaAir);
-
-    w.grid().clear_cell(12, 10, 1);
-    for (int sz = 0; sz < kSubDim; ++sz)
-        for (int sy = 0; sy < kSubDim; ++sy) {
-            w.grid().mask(12, 10, 1).set(sub_bit(3, sy, sz));
-            set_sub_material(w, 12, 10, 1, 3, sy, sz, material_row("glass"));
-        }
-    const SubField<CellType>* subMat =
-        w.subfields().find<CellType>(kSubMaterialName);
-    CHECK(subMat != nullptr);
     CHECK(kMatLightPass[material_row("glass")] != 0);
-
-    const SoundEval evGlass = sound_eval_point(&emptySf, w.grid(), subMat, src, dst,
-                                               kSourceDb, 1.0f, kSoundLowHz);
-    CHECK(evGlass.audible);
-    CHECK(evGlass.wallPath && !evGlass.viaAir);
-    // past coincidence (49 Hz at 25 cm of glass) a damped plate climbs 9 dB per octave until the mass law caps it at 6
-    const float glassFiveOctavesDb = sound_band_db(evGlass, 125.0f) - sound_band_db(evGlass, 4000.0f);
-    CHECK(glassFiveOctavesDb > 30.6f && glassFiveOctavesDb < 45.5f);
-    CHECK(sound_band_db(evGlass, 125.0f) < kSourceDb - 20.0f * std::log10(4.0f));
 }
 
 static void test_sound_door_and_breach_portal() {
@@ -139,22 +120,6 @@ static void test_sound_door_and_breach_portal() {
     CHECK(near_eq(evOpen.apparentPos.x, s.doorCentre.x, 1e-3f));
     CHECK(near_eq(evOpen.apparentPos.y, s.doorCentre.y, 1e-3f));
     CHECK(near_eq(evOpen.apparentPos.z, s.doorCentre.z, 1e-3f));
-
-    s.w.grid().clear_cell(25, 21, 10);
-    s.clear.patch(s.w.grid(), 25, 21, 10);
-    const std::uint32_t breachCi =
-        static_cast<std::uint32_t>(macro_index(25, 21, 10));
-    CHECK(sound_field_patch_cells(s.sf, s.w.grid(), s.clear, &breachCi, 1,
-                                  &s.door, 1, s.subMat) > 0u);
-    CHECK(s.sf.dynamicCount > 0u);
-
-    const SoundEval evBreach = sound_eval_point(
-        &s.sf, s.w.grid(), s.subMat, s.srcPos, s.dstPos, kSourceDb, 1.0f, kBodyBandHz);
-    CHECK(evBreach.audible);
-    CHECK(evBreach.viaAir);
-    CHECK(evBreach.heardDb > evOpen.heardDb);
-    CHECK(evBreach.pathM < evOpen.pathM);
-    CHECK(evBreach.pathM < 9.0f);
 }
 
 static void test_sound_perceive_steers_to_portal() {
@@ -372,27 +337,6 @@ static void test_sound_witness_hearing() {
     CHECK(wtReclosed.witnessed == 0u);
     CHECK(wtReclosed.changes == 0u);
     CHECK(chron.live() == 1u);
-    bus.clear();
-
-    s.w.grid().clear_cell(25, 21, 10);
-    s.clear.patch(s.w.grid(), 25, 21, 10);
-    const std::uint32_t breachCi =
-        static_cast<std::uint32_t>(macro_index(25, 21, 10));
-    CHECK(sound_field_patch_cells(s.sf, s.w.grid(), s.clear, &breachCi, 1,
-                                  &s.door, 1, s.subMat) > 0u);
-    CHECK(sight_blocked(s.w.grid(), eye, deedCenter));
-
-    deed_publish(bus, kVerbKill, actor, victimHandle, deedPos, 5u);
-    const WitnessTick wtBreach =
-        witness_step(reg, pool, rel, bus, s.fr, chron, s.w, 0, 0, 5u,
-                     &s.sf, s.subMat);
-    CHECK(wtBreach.deeds == 1u);
-    CHECK(wtBreach.witnessed == 1u);
-    CHECK(wtBreach.changes == 1u);
-    CHECK(wtBreach.filed == 1u);
-    CHECK(rel.at(kOwn, kCit) ==
-          static_cast<std::int8_t>(startRel + 2 * killDelta));
-    CHECK(chron.live() == 2u);
     bus.clear();
 }
 

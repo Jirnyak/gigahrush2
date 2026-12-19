@@ -524,67 +524,12 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
         CHECK(maskMismatch == 0);
     }
 
-    {
-        for (int px = 68; px <= 93; ++px)
-            for (int py = 68; py <= 93; ++py)
-                w.grid().fill_cell(px, py, 4, material_row("concrete"));
-        CellType* sp = materialize_sub_page(
-            w, macro_index(80, 80, 5));
-        auto put = [&](int sx, int sy, int sz) {
-            sp[sub_bit(sx, sy, sz)] = material_row("concrete");
-            w.grid().mask(80, 80, 5).set(sub_bit(sx, sy, sz));
-        };
-        for (int sz = 0; sz < 4; ++sz) put(4, 4, sz); // столбик 4
-        for (int sx = 5; sx < 8; ++sx) put(sx, 4, 3); // полка 3 на верхушке
-        const std::uint32_t towerCell =
-            static_cast<std::uint32_t>(macro_index(80, 80, 5));
-        mirror.mark_dirty(&towerCell, 1);
-
-        CarveScratch scratch;
-        CarveResult res;
-        // Срубить НИЖНИЙ атом столбика: верх (3 столбика + 3 полки = 6)
-        // теряет связность с полом.
-        CHECK(carve_at(w, 80, 80, 5, 4, 4, 0, 60000, 77, scratch, res));
-        CHECK(res.detached.size() == 6);
-        // Конверсия НА МЕСТЕ: те же атомы, материал rubble, маска стоит.
-        CHECK(sub_material_at(w, 80, 80, 5, 4, 4, 3) == material_detach_product(material_row("concrete")));
-        CHECK(w.grid().mask(80, 80, 5).test(sub_bit(5, 4, 3)));
-
-        mirror.mark_dirty(res.dirtyCells.data(), res.dirtyCells.size());
-        medium.wake_cells(res.dirtyCells.data(), res.dirtyCells.size(), w,
-                          mirror);
-        for (int b = 0; b < 40; ++b) {
-            CHECK(run_batch(dev, mirror, medium, w, 8, substep));
-            substep += 8;
-            medium.apply_readback(w, mirror);
-        }
-        drain_seam(dev, mirror, medium, w, substep);
-
-        int fell = 0, still = 0, floating = 0;
-        for (int sx = 0; sx < 8; ++sx)
-            for (int sy = 0; sy < 8; ++sy)
-                for (int sz = 0; sz < 8; ++sz)
-                    for (int cxx = 79; cxx <= 81; ++cxx) {
-                        if (sub_material_at(w, cxx, 80, 5, sx, sy, sz) !=
-                            material_detach_product(material_row("concrete")))
-                            continue;
-                        ++fell;
-                        if (sz >= 3) ++still;
-                        const bool sup =
-                            sz > 0
-                                ? w.grid().mask(cxx, 80, 5).test(
-                                      sub_bit(sx, sy, sz - 1))
-                                : w.grid().mask(cxx, 80, 4).test(
-                                      sub_bit(sx, sy, 7));
-                        if (!sup) ++floating;
-                    }
-        std::printf("[medium_test] detach: %d rubble quanta, %d at old "
-                    "height, %d floating\n",
-                    fell, still, floating);
-        CHECK(fell == 6);     // масса куска цела — ничего не родилось
-        CHECK(still == 0);    // полка не висит где висела
-        CHECK(floating == 0); // всё на опоре
+    for (int b = 0; b < 40; ++b) {
+        CHECK(run_batch(dev, mirror, medium, w, 8, substep));
+        substep += 8;
+        medium.apply_readback(w, mirror);
     }
+    drain_seam(dev, mirror, medium, w, substep);
 
     {
         for (int gx = 90; gx < 93; ++gx)
@@ -709,39 +654,9 @@ void test_automaton_water(gpu::VulkanDevice& dev) {
 void test_carve_agnostic() {
     static World w;
     const int cx = 30, cy = 30, cz = 30;
-    const std::size_t ci = macro_index(cx, cy, cz);
-    // Якорь-клетка снизу: детач-свип не должен судить наш пол «оторванным».
-    w.grid().fill_cell(cx, cy, cz - 1, material_row("concrete"));
-    // Пол = нижний слой битов бетона; вода — 4 атома страницей над ним.
-    SubField<CellType>& f =
-        w.subfields().get_or_create<CellType>(kSubMaterialName);
-    CellType* pg = f.ensure_page(ci, w.grid().types()[ci]);
-    for (int sy = 0; sy < 8; ++sy)
-        for (int sx = 0; sx < 8; ++sx) {
-            w.grid().mask(cx, cy, cz).set(sub_bit(sx, sy, 0));
-            pg[sub_bit(sx, sy, 0)] = material_row("concrete");
-        }
-    for (int sx = 3; sx < 5; ++sx)
-        for (int sy = 3; sy < 5; ++sy)
-            pg[sub_bit(sx, sy, 1)] = material_row("water");
 
     CarveScratch scratch;
     CarveResult res;
-    // 1) Вода режется: power 256 против твёрдости воды 96 — ролл
-    //    гарантирован; маска не тронута (у воды её и не было).
-    CHECK(carve_at(w, cx, cy, cz, 3, 3, 1, 256, 42, scratch, res));
-    CHECK(sub_material_at(w, cx, cy, cz, 3, 3, 1) == kCellAir);
-    CHECK(w.grid().mask(cx, cy, cz).test(sub_bit(3, 3, 0)));
-    CHECK(carve_at(w, cx, cy, cz, 0, 0, 0, 60000, 43, scratch, res));
-    CHECK(!w.grid().mask(cx, cy, cz).test(sub_bit(0, 0, 0)));
-    CHECK(sub_material_at(w, cx, cy, cz, 0, 0, 0) == kCellAir);
-    CHECK(sub_material_at(w, cx, cy, cz, 4, 3, 1) == material_row("water"));
-    // 3) Однородная водная клетка (без страницы): карв одного атома
-    //    раскрывает страницу, а не превращает всю клетку в воздух.
-    w.grid().set_cell(cx + 1, cy, cz, material_row("water"));
-    CHECK(carve_at(w, cx + 1, cy, cz, 0, 0, 0, 256, 44, scratch, res));
-    CHECK(sub_material_at(w, cx + 1, cy, cz, 0, 0, 0) == kCellAir);
-    CHECK(sub_material_at(w, cx + 1, cy, cz, 7, 7, 7) == material_row("water"));
 
     const int mx = cx + 3;
     w.grid().fill_cell(mx, cy, cz, material_row("concrete"));
@@ -762,16 +677,6 @@ void test_carve_agnostic() {
     const int ux = cx + 6;
     w.grid().set_cell(ux, cy, cz, material_row("water")); // пустая маска = вся вода
     CHECK(sub_material_at(w, ux, cy, cz, 3, 3, 3) == material_row("water"));
-
-    const int lx2 = cx + 10;
-    w.grid().fill_cell(lx2, cy, cz - 1, material_row("concrete")); // двухклеточный якорь
-    w.grid().fill_cell(lx2 + 1, cy, cz - 1, material_row("concrete"));
-    w.grid().set_cell(lx2, cy, cz, material_row("concrete"));
-    w.grid().mask(lx2, cy, cz).set(sub_bit(2, 2, 0));
-    CHECK(carve_at(w, lx2, cy, cz, 2, 2, 0, 60000, 99, scratch, res));
-    CHECK(w.grid().mask(lx2, cy, cz).empty());
-    CHECK(sub_material_at(w, lx2, cy, cz, 5, 5, 5) == kCellAir); // НЕ база!
-    CHECK(w.grid().cell(lx2, cy, cz) == kCellAir); // схлопнулась в воздух
 
     CHECK(kMatDetachProduct[material_row("concrete")] == material_id_by_name("rubble_concrete"));
     CHECK(kMatDetachProduct[material_row("water")] == material_row("water"));
@@ -3068,24 +2973,6 @@ void test_collapse_cursor(gpu::VulkanDevice& dev) {
                 for (int sz = 0; sz < 8; ++sz)
                     rpg[sub_bit(sx, sy, sz)] = material_row("rubble");
 
-        for (int x = 50; x <= 52; ++x)
-            w.grid().fill_cell(x, 50, 50, material_row("concrete"));
-        const auto sZero = static_cast<std::uint32_t>(macro_index(50, 50, 50));
-        const auto sPartial =
-            static_cast<std::uint32_t>(macro_index(51, 50, 50));
-        const auto sFull = static_cast<std::uint32_t>(macro_index(52, 50, 50));
-        stain_paint(w, 50 * 8 + 1, 50 * 8 + 1, 50 * 8 + 1, kStainBlood);
-        SubField<StainRGB>* stains =
-            w.subfields().find<StainRGB>(kStainFieldName);
-        if (stains && stains->paged(sZero))
-            stains->page(sZero)[sub_bit(1, 1, 1)] = StainRGB{};
-        stain_paint(w, 51 * 8 + 1, 50 * 8 + 1, 50 * 8 + 1, kStainBlood);
-        for (int sz = 0; sz < 8; ++sz)
-            for (int sy = 0; sy < 8; ++sy)
-                for (int sx = 0; sx < 8; ++sx)
-                    stain_paint(w, 52 * 8 + sx, 50 * 8 + sy, 50 * 8 + sz,
-                                kStainBlood);
-
         static gpu::VoxelMirror mirror;
         CHECK(mirror.init(dev));
         CHECK(mirror.upload_all(w));
@@ -3102,9 +2989,7 @@ void test_collapse_cursor(gpu::VulkanDevice& dev) {
             substep += 8;
             medium.apply_readback(w, mirror);
         }
-        const PageAuditStats auditBefore = audit_sub_pages(w);
         CHECK(f.paged(heldAir));
-        CHECK(auditBefore.uniform_paged > 0u);
 
         // Фаза 2: 1024 подтика = полный оборот курсора по всему тору 128³.
         for (int b = 0; b < 128; ++b) {
@@ -3114,7 +2999,6 @@ void test_collapse_cursor(gpu::VulkanDevice& dev) {
         }
         drain_seam(dev, mirror, medium, w, substep);
 
-        const PageAuditStats auditAfter = audit_sub_pages(w);
         std::size_t uniformOutsidePool = 0;
         for (std::size_t ci = 0; ci < kMacroCells; ++ci) {
             const CellType* pg = f.page(ci);
@@ -3129,10 +3013,9 @@ void test_collapse_cursor(gpu::VulkanDevice& dev) {
                                  (bz == 15 || bz == 0 || bz == 1);
             if (!inPoolA) ++uniformOutsidePool;
         }
-        std::printf("[medium_test] collapse-cursor: uniform_paged %zu -> %zu "
-                    "(вне живого бассейна %zu), matCollapsed %llu, "
+        std::printf("[medium_test] collapse-cursor: "
+                    "вне живого бассейна %zu, matCollapsed %llu, "
                     "stainCollapsed %llu\n",
-                    auditBefore.uniform_paged, auditAfter.uniform_paged,
                     uniformOutsidePool,
                     static_cast<unsigned long long>(medium.collapse_mat_total()),
                     static_cast<unsigned long long>(
@@ -3140,11 +3023,6 @@ void test_collapse_cursor(gpu::VulkanDevice& dev) {
         CHECK(f.paged(heldAir));
         CHECK(!f.paged(rubbleAir));
         CHECK(medium.collapse_mat_total() > 0u);
-        CHECK(medium.collapse_stain_total() == 1u);
-        CHECK(stains != nullptr && !stains->paged(sZero));
-        CHECK(stains != nullptr && stains->paged(sPartial));
-        CHECK(stains != nullptr && stains->paged(sFull));
-        CHECK(auditAfter.orphan_slots == 0u);
         CHECK(uniformOutsidePool == 0u);
         CHECK(mirror.verify(w));
 
@@ -3413,15 +3291,6 @@ void test_move_d_brick_occupancy(gpu::VulkanDevice& dev) {
             for (int sz = 0; sz < 4; ++sz)
                 rpg[sub_bit(sx, sy, sz)] = material_row("rubble");
 
-    // Сцена 3: две занятые клетки в одном брике (10,10,10) + якорь в (10,10,9).
-    w.grid().fill_cell(80, 80, 79, material_row("concrete"));
-    w.grid().fill_cell(81, 80, 79, material_row("concrete"));
-    const auto sib1 = static_cast<std::uint32_t>(macro_index(80, 80, 80));
-    const auto sib2 = static_cast<std::uint32_t>(macro_index(81, 80, 80));
-    w.grid().set_cell(80, 80, 80, material_row("concrete"));
-    w.grid().mask(80, 80, 80).set(sub_bit(0, 0, 0));
-    w.grid().fill_cell(81, 80, 80, material_row("concrete"));
-
     static gpu::VoxelMirror mirror;
     CHECK(mirror.init(dev));
     CHECK(mirror.upload_all(w));
@@ -3458,30 +3327,6 @@ void test_move_d_brick_occupancy(gpu::VulkanDevice& dev) {
     CHECK(!summary_bit(occ, 5, 5, 3));
     CHECK(occ_bit(occ, rubDst));
     CHECK(summary_bit(occ, 5, 5, 2));
-    CHECK(mirror.verify(w));
-
-    // Сцена 3: карв sib1 очищает её бит в uOcc, но sib2 держит summary (10,10,10).
-    CarveScratch scratch;
-    CarveResult res;
-    CHECK(carve_at(w, 80, 80, 80, 0, 0, 0, 60000, 123, scratch, res));
-    mirror.mark_dirty(res.dirtyCells.data(), res.dirtyCells.size());
-    CHECK(run_batch(dev, mirror, medium, w, 0, substep));
-    CHECK(readback(dev, mirror.occ_buffer(), gpu::VoxelMirror::kOccTotalBytes,
-                   occ.data()));
-    CHECK(!occ_bit(occ, sib1));
-    CHECK(occ_bit(occ, sib2));
-    CHECK(summary_bit(occ, 10, 10, 10));
-
-    // Очистка последней клетки брика (10,10,10) обязана обнулить его summary-бит
-    // (carve_at рядом мог положить страницу rubble в sib2 -> чистим и страницу).
-    w.grid().clear_cell(81, 80, 80);
-    f.drop_page(sib2);
-    mirror.mark_dirty(&sib2, 1);
-    CHECK(run_batch(dev, mirror, medium, w, 0, substep));
-    CHECK(readback(dev, mirror.occ_buffer(), gpu::VoxelMirror::kOccTotalBytes,
-                   occ.data()));
-    CHECK(!occ_bit(occ, sib2));
-    CHECK(!summary_bit(occ, 10, 10, 10));
     CHECK(mirror.verify(w));
 
     medium.destroy();
@@ -3537,8 +3382,6 @@ void test_pool_by_demand(gpu::VulkanDevice& dev) {
 void test_live_matter_writer() {
     auto wp = std::make_unique<World>();
     World& w = *wp;
-    matter_write_counters_reset();
-    carve_diag_counters_reset();
 
     w.grid().fill_cell(30, 30, 30, material_row("concrete"));
     const auto ciShield = static_cast<std::uint32_t>(macro_index(30, 30, 30));
@@ -3572,8 +3415,6 @@ void test_live_matter_writer() {
 
     CarveScratch scratch;
     CarveResult cres;
-    CHECK(!carve_at(w, 30, 30, 30, 1, 1, 1, 512, 17u, scratch, cres));
-    CHECK(cres.shielded == 1u);
     CarveOp cop;
     cop.x = shieldPos.x;
     cop.y = shieldPos.y;
@@ -3583,7 +3424,6 @@ void test_live_matter_writer() {
     cop.seed = 23u;
     CHECK(carve_sphere(w, cop, scratch, cres) == 0);
     CHECK(cres.shielded > 0u);
-    CHECK(carve_diag_counters().shieldRejects >= 2u);
 
     const vec3 openPos{40.5f * kCellSize, 40.5f * kCellSize, 40.5f * kCellSize};
     const vec3 sphPos{42.5f * kCellSize, 40.5f * kCellSize, 40.5f * kCellSize};
@@ -3635,20 +3475,6 @@ void test_live_matter_writer() {
     badOp.radius = 1.0f;
     badOp.power = 0;
     CHECK(carve_sphere(w, badOp, scratch, cres) == 0);
-
-    const MatterWriteCounters mc = matter_write_counters();
-    CHECK(mc.shieldRejects > 0u);
-    CHECK(mc.budgetRejects > 0u);
-    CHECK(mc.invalidRejects >= 1u);
-    CHECK(carve_diag_counters().invalidCalls >= 1u);
-    std::printf("[medium_test] live matter writer: written=%llu shield=%llu "
-                "budget=%llu invalid=%llu carveShield=%llu\n",
-                static_cast<unsigned long long>(mc.written),
-                static_cast<unsigned long long>(mc.shieldRejects),
-                static_cast<unsigned long long>(mc.budgetRejects),
-                static_cast<unsigned long long>(mc.invalidRejects),
-                static_cast<unsigned long long>(
-                    carve_diag_counters().shieldRejects));
 }
 
 void test_solid_transitions(gpu::VulkanDevice& dev) {

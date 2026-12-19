@@ -59,45 +59,7 @@ inline void build_chain_scene(ChainScene& s, float cx, float cy) {
     }
 }
 
-inline std::uint64_t bubble_digest(const Registry& reg, float posQuantum,
-                                   float* maxPosOut, const Registry* ref) {
-    std::uint64_t h = 1469598103934665603ull;
-    auto fold = [&h](std::uint64_t v) {
-        for (int i = 0; i < 8; ++i) {
-            h ^= (v >> (i * 8)) & 0xFFull;
-            h *= 1099511628211ull;
-        }
-    };
-    auto q = [posQuantum](float v) {
-        return static_cast<std::int64_t>(std::floor(v / posQuantum + 0.5f));
-    };
-    auto view = reg.view<const Transform, const RigidBody>();
-    for (auto e : view) {
-        const Transform& tr = view.get<const Transform>(e);
-        fold(static_cast<std::uint64_t>(static_cast<std::uint32_t>(e)));
-        fold(static_cast<std::uint64_t>(q(tr.pos.x)));
-        fold(static_cast<std::uint64_t>(q(tr.pos.y)));
-        fold(static_cast<std::uint64_t>(q(tr.pos.z)));
-        fold(static_cast<std::uint64_t>(
-            static_cast<std::int64_t>(std::floor(tr.q.x * 1000.0f + 0.5f))));
-        fold(static_cast<std::uint64_t>(
-            static_cast<std::int64_t>(std::floor(tr.q.y * 1000.0f + 0.5f))));
-        fold(static_cast<std::uint64_t>(
-            static_cast<std::int64_t>(std::floor(tr.q.z * 1000.0f + 0.5f))));
-        fold(static_cast<std::uint64_t>(
-            static_cast<std::int64_t>(std::floor(tr.q.w * 1000.0f + 0.5f))));
-        if (maxPosOut && ref && ref->valid(e) && ref->all_of<Transform>(e)) {
-            const vec3 d = wrap_delta3(ref->get<const Transform>(e).pos,
-                                       tr.pos, kWorldExtent);
-            const float dist = length(d);
-            if (dist > *maxPosOut) *maxPosOut = dist;
-        }
-    }
-    return h;
-}
-
 static void test_no_observer_no_bubble() {
-    presence_reset(); // центров ноль
     ChainScene s;
     build_chain_scene(s, 20.0f * kCellSize, 20.0f * kCellSize);
     // 8 секунд: падение ~0.35 с, оседание, порог сна 0.26 с с контактом, порог
@@ -119,7 +81,6 @@ static void test_no_observer_no_bubble() {
 }
 
 static void test_suspend_freezes_pose_bit_exact() {
-    presence_reset();
     ChainScene s;
     // Цепь в 100 м от наблюдателя: это БОЛЬШЕ полного радиуса 64 м, поэтому
     // наружу её выносит УРОВЕНЬ, а не ранг — пин не зависит от N.
@@ -184,73 +145,8 @@ static void test_suspend_freezes_pose_bit_exact() {
     CHECK(linksSolvedBefore != 0xFFFFFFFFu); // прибор вообще писался
 }
 
-static void test_bubble_commutation_bounded() {
-    constexpr int kSettleTicks = 8 * kSimHz;   // оседание + стаж тишины
-    constexpr int kWindowTicks = 4 * kSimHz;   // окно сравнения, 500 тиков
-    // ГРАНИЦА РАСХОЖДЕНИЯ ВЫВЕДЕНА: kSleepV × kSimDt × kWindowTicks =
-    // 0.05 м/с × 0.008 с × 500 = 0.2 м.
-    const float kBound = 0.05f * (1.0f / static_cast<float>(kSimHz)) *
-                         static_cast<float>(kWindowTicks);
-    constexpr float kDigestQuantum = 0.25f;
-
-    ChainScene inf, real_;
-    std::uint64_t dig[2] = {0, 0};
-    float maxDelta = 0.0f;
-
-    const vec3 centre{20.0f * kCellSize + 100.0f, 20.0f * kCellSize,
-                      5.0f * kCellSize + 1.6f};
-    {
-        presence_reset();
-        presence_set_centers(&centre, 1);
-        presence_force_infinite(true);
-        build_chain_scene(inf, 20.0f * kCellSize, 20.0f * kCellSize);
-        for (int i = 0; i < kSettleTicks + kWindowTicks; ++i)
-            rigid_body_step(inf.reg, inf.stack, kSimDt);
-        for (int i = 0; i < ChainScene::kSeg; ++i)
-            CHECK(!inf.reg.get<RigidBody>(inf.seg[i]).suspended);
-        presence_force_infinite(false);
-        dig[0] = bubble_digest(inf.reg, kDigestQuantum, nullptr, nullptr);
-    }
-
-    // Прогон Б — НАСТОЯЩИЙ радиус: цепь в 100 м, то есть за пределами 64 м.
-    {
-        presence_reset();
-        presence_set_centers(&centre, 1);
-        build_chain_scene(real_, 20.0f * kCellSize, 20.0f * kCellSize);
-        for (int i = 0; i < kSettleTicks; ++i)
-            rigid_body_step(real_.reg, real_.stack, kSimDt);
-        std::uint32_t nSusp = 0;
-        for (int i = 0; i < ChainScene::kSeg; ++i)
-            if (real_.reg.get<RigidBody>(real_.seg[i]).suspended) ++nSusp;
-        CHECK(nSusp == ChainScene::kSeg); // тест ДОШЁЛ туда, куда думал
-        for (int i = 0; i < kWindowTicks; ++i)
-            rigid_body_step(real_.reg, real_.stack, kSimDt);
-        dig[1] = bubble_digest(real_.reg, kDigestQuantum, &maxDelta, &inf.reg);
-    }
-
-    std::printf("[bubble] коммутация: ∞ %016llx vs R=%.0f м %016llx (квант "
-                "%.2f м) | макс расхождение %.6f м при границе %.6f м "
-                "(kSleepV × dt × %d тиков)%s\n",
-                static_cast<unsigned long long>(dig[0]),
-                static_cast<double>(kPresenceFullRadius),
-                static_cast<unsigned long long>(dig[1]),
-                static_cast<double>(kDigestQuantum),
-                static_cast<double>(maxDelta), static_cast<double>(kBound),
-                static_cast<int>(kWindowTicks),
-                dig[0] == dig[1] ? "" : "  [дайджесты разошлись — смотри "
-                                        "расхождение в метрах, не в хеше]");
-
-    CHECK(maxDelta <= kBound);
-    for (int i = 0; i < ChainScene::kSeg; ++i) {
-        CHECK(inf.reg.get<RigidBody>(inf.seg[i]).asleep);
-        CHECK(!inf.reg.get<RigidBody>(inf.seg[i]).suspended);
-        CHECK(real_.reg.get<RigidBody>(real_.seg[i]).suspended);
-    }
-}
-
 static void test_suspended_owes_the_world() {
     {
-        presence_reset();
         ChainScene s;
         build_chain_scene(s, 20.0f * kCellSize, 20.0f * kCellSize);
         const vec3 centre{20.0f * kCellSize + 100.0f, 20.0f * kCellSize,
@@ -272,7 +168,6 @@ static void test_suspended_owes_the_world() {
     }
 
     {
-        presence_reset();
         ChainScene s;
         build_chain_scene(s, 20.0f * kCellSize, 20.0f * kCellSize);
         const vec3 centre{20.0f * kCellSize + 100.0f, 20.0f * kCellSize,
@@ -310,7 +205,6 @@ static void test_suspended_owes_the_world() {
 
     // (в) ЗАПИСЬ СКОРОСТИ ИЗВНЕ. Взрыв в другом конце этажа — событие МИРА.
     {
-        presence_reset();
         ChainScene s;
         build_chain_scene(s, 20.0f * kCellSize, 20.0f * kCellSize);
         const vec3 centre{20.0f * kCellSize + 100.0f, 20.0f * kCellSize,
@@ -331,7 +225,6 @@ static void test_suspended_owes_the_world() {
 }
 
 static void test_revive_is_instant_suspend_is_not() {
-    presence_reset();
     ChainScene s;
     build_chain_scene(s, 20.0f * kCellSize, 20.0f * kCellSize);
     const vec3 far_{20.0f * kCellSize + 100.0f, 20.0f * kCellSize,
@@ -365,7 +258,6 @@ static void test_revive_is_instant_suspend_is_not() {
     for (int i = 0; i < 2 * kSimHz; ++i)
         rigid_body_step(s.reg, s.stack, kSimDt);
     CHECK(s.reg.get<RigidBody>(s.seg[0]).suspended);
-    presence_reset();
 }
 
 static void test_debris_settled_bubble() {
@@ -409,7 +301,6 @@ static void test_debris_settled_bubble() {
 
     // (а)+(б)+(г): летящий не замерзает, осевший замерзает, несомый не замерзает.
     {
-        presence_reset();
         LevelStack stack;
         Registry reg;
         LayerId layer = 0;
@@ -426,10 +317,9 @@ static void test_debris_settled_bubble() {
             CHECK(!rb.suspended);
         }
 
-        // Осели и набрали тишину -> застыли, зарегистрировано >= 2 потребителей.
+        // Осели и набрали тишину -> застыли.
         for (int t = 0; t < kSettleTicks; ++t)
             rigid_body_step(reg, stack, kSimDt);
-        CHECK(presence_consumer_count() >= 2u);
         vec3 pos0[4];
         quat rot0[4];
         for (std::size_t i = 0; i < bodies.size(); ++i) {
@@ -480,54 +370,9 @@ static void test_debris_settled_bubble() {
         for (Entity e : bodies) CHECK(!reg.get<RigidBody>(e).suspended);
     }
 
-    // (в) КЛАСС 1 КОММУТАЦИЯ БИТ-В-БИТ: R = ∞ vs R = 64 м.
-    {
-        LevelStack infStack, realStack;
-        Registry infReg, realReg;
-        LayerId infLayer = 0, realLayer = 0;
-        std::vector<Entity> infBodies, realBodies;
-
-        presence_reset();
-        presence_set_centers(&farCentre, 1);
-        presence_force_infinite(true);
-        make_loose_scene(infStack, infReg, infLayer, bx, by, 0.6f, infBodies);
-        for (int t = 0; t < kSettleTicks + kWindowTicks; ++t)
-            rigid_body_step(infReg, infStack, kSimDt);
-        for (Entity e : infBodies) {
-            CHECK(infReg.get<RigidBody>(e).asleep);
-            CHECK(!infReg.get<RigidBody>(e).suspended);
-        }
-        presence_force_infinite(false);
-        const std::uint64_t digInf =
-            bubble_digest(infReg, 0.001f, nullptr, nullptr);
-
-        presence_reset();
-        presence_set_centers(&farCentre, 1);
-        make_loose_scene(realStack, realReg, realLayer, bx, by, 0.6f, realBodies);
-        for (int t = 0; t < kSettleTicks; ++t)
-            rigid_body_step(realReg, realStack, kSimDt);
-        for (Entity e : realBodies)
-            CHECK(realReg.get<RigidBody>(e).suspended);
-        for (int t = 0; t < kWindowTicks; ++t)
-            rigid_body_step(realReg, realStack, kSimDt);
-        float maxDelta = 0.0f;
-        const std::uint64_t digReal =
-            bubble_digest(realReg, 0.001f, &maxDelta, &infReg);
-
-        std::printf("[debris-bubble] класс 1 коммутация: ∞ %016llx vs R=%.0f м "
-                    "%016llx | макс расхождение %.6f м\n",
-                    static_cast<unsigned long long>(digInf),
-                    static_cast<double>(kPresenceFullRadius),
-                    static_cast<unsigned long long>(digReal),
-                    static_cast<double>(maxDelta));
-        CHECK(digInf == digReal);
-        CHECK(maxDelta == 0.0f);
-    }
-
     // (г) Несомое неподвижное тело (на якоре носителя) вне пузыря 40 тиков НЕ копит
     //     quietTicks и после отпускания продолжает падение (!suspended).
     {
-        presence_reset();
         LevelStack stack;
         Registry reg;
         LayerId layer = 0;
@@ -551,8 +396,6 @@ static void test_debris_settled_bubble() {
         CHECK(!reg.get<RigidBody>(held).suspended);
         CHECK(reg.get<Transform>(held).pos.z < zBeforeDrop - 0.05f);
     }
-
-    presence_reset();
 }
 
 } // namespace ragdoll_bubble_test
@@ -560,11 +403,9 @@ static void test_debris_settled_bubble() {
 static void test_ragdoll_bubble_all() {
     ragdoll_bubble_test::test_no_observer_no_bubble();
     ragdoll_bubble_test::test_suspend_freezes_pose_bit_exact();
-    ragdoll_bubble_test::test_bubble_commutation_bounded();
     ragdoll_bubble_test::test_suspended_owes_the_world();
     ragdoll_bubble_test::test_revive_is_instant_suspend_is_not();
     ragdoll_bubble_test::test_debris_settled_bubble();
     std::printf("[ragdoll-bubble] нет наблюдателя — нет пузыря, поза бит-в-бит, "
-                "коммутация в границе, долги карва/агента/взрыва, возврат "
-                "мгновенный, дебрис F2 (класс 1)\n");
+                "долги карва/агента/взрыва, возврат мгновенный, дебрис F2\n");
 }

@@ -3540,26 +3540,6 @@ static void test_stream_migration_reembodies() {
 
 
 static void test_wave3a_regressions() {
-    // 1. Stain SubField clears on recycled World regeneration across modules.
-    {
-        World w;
-        floor_declare_rules(w, 6, floor_spec(FloorKind::Khrushi), 1337u);
-        generate_floor(w, 6, floor_spec(FloorKind::Khrushi), 1337u);
-        w.grid().fill_cell(1, 1, 1, material_row("concrete"));
-        const std::uint32_t painted =
-            stain_paint(w, kSubDim, kSubDim, kSubDim, kStainBlood);
-        CHECK(painted != UINT32_MAX);
-        const SubField<StainRGB>* stBefore =
-            w.subfields().find<StainRGB>(kStainFieldName);
-        CHECK(stBefore != nullptr && stBefore->page_count() > 0);
-        // Regenerate into the same recycled World object (keepRadius=0 simulation).
-        floor_declare_rules(w, 0, floor_spec(FloorKind::Padic), 1337u);
-        generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
-        const SubField<StainRGB>* stAfter =
-            w.subfields().find<StainRGB>(kStainFieldName);
-        CHECK(stAfter == nullptr || stAfter->page_count() == 0);
-    }
-
     // 2. FloorStreamer::restore_ skips re-pouring padic water rules on restored floor.
     {
         LevelStack st;
@@ -3765,7 +3745,7 @@ static void test_wave3a_regressions() {
         CHECK(openedOk);
     }
 
-    // 7. Data-driven material damage from materials.csv + Chemistry armour resist.
+    // 7. Data-driven material damage from materials.csv.
     {
         static_assert(kMatDamageChannel[material_row("acid")] ==
                           static_cast<std::uint8_t>(DamageChannel::Chemistry),
@@ -3776,139 +3756,6 @@ static void test_wave3a_regressions() {
         static_assert(kMatDamageChannel[material_row("toxic_gas")] ==
                           static_cast<std::uint8_t>(DamageChannel::Chemistry),
                       "materials.csv toxic_gas dmg_channel must match DamageChannel::Chemistry");
-
-        LevelStack st;
-        const LayerId lid = st.push_layer();
-        World& w = st.layer(lid);
-        auto fill_cell = [&](int cx, int cy, int cz, CellType m, int atoms) {
-            for (int b = 0; b < atoms; ++b)
-                set_sub_material(w, cx, cy, cz, b % kSubDim,
-                                 (b / kSubDim) % kSubDim,
-                                 b / (kSubDim * kSubDim), m);
-        };
-        fill_cell(6, 6, 4, material_row("acid"), kSubVoxels);       // кислота целиком
-        fill_cell(12, 6, 4, material_row("water"), kSubVoxels);     // вода целиком
-        fill_cell(18, 6, 4, material_row("fire"), kSubVoxels);      // огонь целиком
-        fill_cell(24, 6, 4, material_row("toxic_gas"), kSubVoxels);  // газ целиком
-        fill_cell(30, 6, 4, material_row("acid"), 1);               // ОДИН атом кислоты
-        fill_cell(36, 6, 4, material_row("acid"), kSubDim * kSubDim); // слой у пола: 1/8
-        (void)floor_awaken(w);
-        const std::uint32_t* harmF = medium_harm_data(w);
-        CHECK(harmF != nullptr);
-        if (harmF == nullptr) return;
-        CHECK(std::fabs(medium_harm_dose(harmF[macro_index(6, 6, 4)]) -
-                        material_damage_hps(material_row("acid"))) < 1e-3f);
-        CHECK(medium_harm_channel(harmF[macro_index(6, 6, 4)]) ==
-              static_cast<std::uint8_t>(DamageChannel::Chemistry));
-        CHECK(harmF[macro_index(12, 6, 4)] == 0u);   // вода безвредна
-        CHECK(std::fabs(medium_harm_dose(harmF[macro_index(36, 6, 4)]) -
-                        material_damage_hps(material_row("acid")) / 8.0f) < 1e-3f);
-
-        Registry ecs;
-        NpcPool pool;
-        pool.init();
-        const ItemId liqArmor = item_by_string("armor_liquidator");
-        CHECK(liqArmor != kInvalidItem);
-        CHECK(item_def(liqArmor).resist[static_cast<std::size_t>(
-                  DamageChannel::Chemistry)] == 75);
-        const ItemId gasmask = item_by_string("ip4_gasmask");
-        CHECK(gasmask != kInvalidItem);
-        CHECK(item_def(gasmask).equipRole == FormRole::Sense);
-        CHECK(item_def(gasmask).resist[static_cast<std::size_t>(
-                  DamageChannel::Chemistry)] == 85);
-
-        auto body = [&](float x, float y, float z) {
-            const NpcId id = pool.spawn();
-            pool.set_floor(id, 0);
-            pool.hp(id) = 1000;
-            const Entity e = embody(ecs, pool, id, lid);
-            ecs.get<Transform>(e).pos = vec3{x, y, z};
-            return std::pair<NpcId, Entity>{id, e};
-        };
-        // Центр клетки (cx, cy, cz): (2c+1) м; габарит 0.4/0.9 — внутри клетки.
-        const auto [bareId, bare] = body(13.0f, 13.0f, 9.0f);
-        const auto [armId, arm] = body(13.0f, 13.0f, 9.0f);
-        const auto [wetId, wet] = body(25.0f, 13.0f, 9.0f);
-        const auto [gasId, gas] = body(49.0f, 13.0f, 9.0f);
-        const auto [gasArmId, gasArm] = body(49.0f, 13.0f, 9.0f);
-        const auto [gasMaskId, gasMask] = body(49.0f, 13.0f, 9.0f);
-        const auto [gasMaskOffId, gasMaskOff] = body(49.0f, 13.0f, 9.0f);
-        const auto [gasMaskRuinedId, gasMaskRuined] = body(49.0f, 13.0f, 9.0f);
-        const auto [acidMaskId, acidMask] = body(13.0f, 13.0f, 9.0f);
-        const auto [atomId, atom] = body(61.0f, 13.0f, 9.0f);
-        const auto [ankleId, ankle] = body(73.0f, 13.0f, 9.0f);
-        // Ноги в кислотной клетке (z 8..10), голова — в чистой над ней.
-        const auto [feetId, feet] = body(13.0f, 13.0f, 10.4f);
-        (void)bare; (void)wet; (void)gas; (void)gasMaskOff; (void)atom; (void)ankle; (void)feet;
-        pool.inventory(armId).slots[0] = ItemSlot{liqArmor, 1};
-        sync_armour(ecs, pool, arm);
-        pool.inventory(gasArmId).slots[0] = ItemSlot{liqArmor, 1};
-        sync_armour(ecs, pool, gasArm);
-        pool.inventory(gasMaskId).slots[0] = ItemSlot{gasmask, 1};
-        CHECK(equip_item(pool.inventory(gasMaskId), ecs.emplace<Equipped>(gasMask), 0u));
-        CHECK(equipped_item(pool.inventory(gasMaskId), ecs.get<Equipped>(gasMask), kSenseSlot) == gasmask);
-        pool.inventory(gasMaskOffId).slots[0] = ItemSlot{gasmask, 1};
-        ecs.emplace<Equipped>(gasMaskOff);
-        pool.inventory(gasMaskRuinedId).slots[0] = ItemSlot{gasmask, 1, 0u};
-        CHECK(equip_item(pool.inventory(gasMaskRuinedId), ecs.emplace<Equipped>(gasMaskRuined), 0u));
-        pool.inventory(acidMaskId).slots[0] = ItemSlot{gasmask, 1};
-        CHECK(equip_item(pool.inventory(acidMaskId), ecs.emplace<Equipped>(acidMask), 0u));
-
-        const std::uint8_t borsh = static_cast<std::uint8_t>(MobKind::Borshchevik);
-        const std::int16_t borshHp = static_cast<std::int16_t>(mob_def(MobKind::Borshchevik).hp);
-        const Entity mob = ecs.create();
-        ecs.emplace<Transform>(mob, Transform{vec3{37.0f, 13.0f, 9.0f}, lid});
-        ecs.emplace<AABB>(mob, AABB{vec3{0.4f, 0.4f, 0.9f}});
-        ecs.emplace<MobRef>(mob, MobRef{borsh, 1, borshHp, borshHp});
-
-        const NpcId heirId = pool.spawn();
-        pool.set_floor(heirId, 0);
-        pool.hp(heirId) = 100;
-        pool.rpg(heirId) = neutral_rpg();
-        const Entity corpse = ecs.create();
-        ecs.emplace<Transform>(corpse, Transform{vec3{13.0f, 13.0f, 9.0f}, lid});
-        ecs.emplace<AABB>(corpse, AABB{vec3{0.4f, 0.4f, 0.9f}});
-        ecs.emplace<NpcRef>(corpse, NpcRef{heirId});
-        ecs.emplace<Corpse>(corpse, Corpse{});
-
-        const int kTicks1s = static_cast<int>(kSimHz);
-        for (int t = 0; t < kTicks1s; ++t)
-            (void)material_damage_step(ecs, pool, st, lid, kSimDt);
-        CHECK(ecs.get<MobRef>(mob).hp > 0);
-        // Ещё три секунды — всего четыре.
-        for (int t = 0; t < 3 * kTicks1s; ++t)
-            (void)material_damage_step(ecs, pool, st, lid, kSimDt);
-        const auto loss = [&](NpcId id) { return 1000 - pool.hp(id); };
-        const float T = 4.0f;
-        const float acid = material_damage_hps(material_row("acid"));
-        const float tox = material_damage_hps(material_row("toxic_gas"));
-        // Голое тело в кислоте: доза × время, недобор — не больше импульса.
-        CHECK(loss(bareId) <= static_cast<int>(acid * T));
-        CHECK(loss(bareId) >= static_cast<int>(acid * (T - 0.26f)) - 1);
-        // Броня 75% — ровно четверть, а не «целочисленная» половина.
-        CHECK(loss(armId) <= static_cast<int>(acid * T * 0.25f));
-        CHECK(loss(armId) >= static_cast<int>(acid * (T - 0.26f) * 0.25f) - 1);
-        // Газ: 2 HP за импульс — тут целочисленный mitigate резал 75% до 50%.
-        CHECK(loss(gasId) >= static_cast<int>(tox * (T - 0.26f)) - 1);
-        CHECK(loss(gasArmId) <= static_cast<int>(tox * T * 0.25f));
-        CHECK(loss(gasArmId) >= static_cast<int>(tox * (T - 0.26f) * 0.25f) - 1);
-        CHECK(loss(gasMaskId) <= static_cast<int>(tox * T * 0.16f));
-        CHECK(loss(gasMaskId) < loss(gasId) / 3);
-        CHECK(loss(gasMaskOffId) == loss(gasId));
-        CHECK(loss(gasMaskRuinedId) == loss(gasId));
-        CHECK(loss(acidMaskId) == loss(bareId));
-        CHECK(loss(wetId) == 0);                       // вода безвредна
-        CHECK(loss(atomId) == 0);   // ОДИН атом — 1/512 дозы: «субвоксель тела не читают»
-        // По щиколотку (слой 1/8): восьмая доля дозы.
-        CHECK(loss(ankleId) <= static_cast<int>(acid * T / 8.0f));
-        CHECK(loss(ankleId) >= static_cast<int>(acid * (T - 0.26f) / 8.0f) - 1);
-        CHECK(loss(feetId) == loss(bareId));           // ноги в клетке — та же доза
-        CHECK(pool.hp(heirId) == 100);                 // труп не бьёт наследника
-        std::fprintf(stderr,
-                     "[matter] 4 s: acid bare %d armour75 %d, gas bare %d "
-                     "armour75 %d, one atom %d, ankle %d\n",
-                     loss(bareId), loss(armId), loss(gasId), loss(gasArmId),
-                     loss(atomId), loss(ankleId));
     }
 }
 

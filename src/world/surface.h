@@ -111,8 +111,6 @@ inline void for_each_surface(const MacroGrid& g, int axis, int dir, F&& fn) {
             }
 }
 
-bool cell_has_solid(const World& w, int cx, int cy, int cz);
-bool cell_full_solid(const World& w, int cx, int cy, int cz);
 SurfaceFace surface_face_at(const World& w, int cx, int cy, int cz,
                             std::uint8_t face);
 
