@@ -6,7 +6,6 @@
 #include <limits>
 
 #include "core/rng.h"
-#include "game/floor_registry.h"
 #include "game/npc_pool.h"
 #include "game/population.h"
 #include "game/rpg.h"
@@ -169,8 +168,6 @@ void MacroSim::init() {
     journeys_.shrink_to_fit();
     staleScratch_.clear();
     staleScratch_.shrink_to_fit();
-    floors_.clear();
-    floorIdx_.clear();
     migCursor_ = 0;
     demoCursor_ = 0;
     latchedTarget_ = 0;
@@ -208,44 +205,9 @@ void MacroSim::emit_event(const MacroEvent& e) {
     if (stepEventCount_ < kMacroEventCap) stepEvents_[stepEventCount_++] = e;
 }
 
-void MacroSim::set_floors(const std::int16_t* labels, std::uint32_t count) {
-    static_assert(kFloorSlots == 255, "the label -> index map covers the legal range");
-    static_assert(kFloorSlots <= 32767, "an index into floors_ must fit std::int16_t");
-    floors_.clear();
-    floorIdx_.assign(static_cast<std::size_t>(kFloorSlots), static_cast<std::int16_t>(-1));
-    if (labels == nullptr) return;
-    floors_.reserve(count < static_cast<std::uint32_t>(kFloorSlots)
-                        ? count
-                        : static_cast<std::uint32_t>(kFloorSlots));
-    for (std::uint32_t i = 0; i < count; ++i) {
-        const int f = static_cast<int>(labels[i]);
-        if (f < kMinFloor || f > kMaxFloor) continue;
-        const std::size_t slot = static_cast<std::size_t>(f - kMinFloor);
-        if (floorIdx_[slot] >= 0) continue;
-        floorIdx_[slot] = static_cast<std::int16_t>(floors_.size());
-        floors_.emplace_back(static_cast<std::int16_t>(f));
-    }
-}
-
-void MacroSim::set_floors_from(const FloorRegistry& reg) {
-    std::int16_t labels[kFloorSlots] = {};
-    std::uint32_t n = 0;
-    for (int f = kMinFloor; f <= kMaxFloor; ++f) {
-        if (reg.module_at(f) == kInvalidModule) continue;
-        labels[n++] = static_cast<std::int16_t>(f);
-    }
-    set_floors(labels, n);
-}
-
-int MacroSim::floor_index(std::int16_t label) const {
-    if (floorIdx_.empty()) return -1;
-    const int n = static_cast<int>(label);
-    if (n < kMinFloor || n > kMaxFloor) return -1;
-    return static_cast<int>(floorIdx_[static_cast<std::size_t>(n - kMinFloor)]);
-}
-
 MacroStats MacroSim::step_world(NpcPool& pool, std::uint64_t simTick,
-                                const MacroParams& params) {
+                                const MacroParams& params,
+                                const FloorColumn& floors) {
     if (tick_ > 0ull && simTick <= worldTick_) {
         stepEventCount_ = 0;
         stats_.eventsEmitted = 0;
@@ -260,11 +222,12 @@ MacroStats MacroSim::step_world(NpcPool& pool, std::uint64_t simTick,
     const std::uint64_t afterTenths = calendar_day_tenths(targetTick);
     const std::uint64_t tenthsAdv =
         afterTenths >= beforeTenths ? (afterTenths - beforeTenths) : 0ull;
-    return step_impl(pool, params, deltaTicks, stepUnits, tenthsAdv,
+    return step_impl(pool, params, floors, deltaTicks, stepUnits, tenthsAdv,
                      calendar_year_frac(deltaTicks), true);
 }
 
 MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
+                               const FloorColumn& floors,
                                std::uint64_t deltaTicks,
                                std::uint32_t stepUnits,
                                std::uint64_t tenthsAdvance,
@@ -658,7 +621,7 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
         }
     }
 
-    if (floors_.size() >= 2u && params.migrateRatePerYear > 0.0f) {
+    if (floors.count >= 2u && params.migrateRatePerYear > 0.0f) {
         const float departProb = params.migrateRatePerYear * stepYearFrac;
         const std::uint32_t total = pool.count();
         if (total > 0u) {
@@ -668,8 +631,7 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
                 static_cast<std::uint32_t>(journeys_.size());
             const std::uint32_t room =
                 params.maxJourneys > inFlight ? params.maxJourneys - inFlight : 0u;
-            const std::uint32_t nFloors =
-                static_cast<std::uint32_t>(floors_.size());
+            const std::uint32_t nFloors = floors.count;
 
             NpcId id = migCursor_ % total;
             for (std::uint32_t k = 0; k < budget; ++k, id = (id + 1u) % total) {
@@ -679,17 +641,19 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
                 if (rand01(hash3(id, t32, sMigrate)) >= departProb) continue;
 
                 const std::int16_t cur = pool.floor(id);
-                const int ci = floor_index(cur);
+                int ci = -1;
+                for (std::uint32_t f = 0; f < nFloors; ++f)
+                    if (floors.numbers[f] == cur) ci = static_cast<int>(f);
 
                 const std::uint32_t h = hash3(id, t32, sDest);
                 std::int16_t dst = 0;
                 int dz = 1;
                 if (ci < 0) {
-                    dst = floors_[h % nFloors];
+                    dst = floors.numbers[h % nFloors];
                 } else {
                     std::uint32_t d = h % (nFloors - 1u);
                     if (d >= static_cast<std::uint32_t>(ci)) ++d;
-                    dst = floors_[d];
+                    dst = floors.numbers[d];
                     dz = static_cast<int>(dst) - static_cast<int>(cur);
                     if (dz < 0) dz = -dz;
                 }

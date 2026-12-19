@@ -506,7 +506,6 @@ void birth_world(SaveBridgeCtx& ctx, std::uint32_t worldSeed) {
     ctx.streamer = game::FloorStreamer{};
     ctx.streamer.init(ctx.stack, ctx.tower.floors, 0);
     game::world_birth(ctx.tower, worldSeed);
-    ctx.macroSim.set_floors_from(ctx.registry);
     const game::FloorColumn* floorsPtr = &ctx.tower.floors;
     FloorIoState* floorIoPtr = &ctx.floorIo;
     ctx.streamer.set_floor_restore(
@@ -1053,7 +1052,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
                                      ctx.runState.macroBlob.size())) {
             std::fprintf(stderr, "[load] macro blob refused; clock restarts\n");
         }
-        ctx.macroSim.set_floors_from(ctx.registry);
         ctx.factionRel = ctx.runState.factions;
         ctx.itemInstances.rows = in.instances;
         ctx.desires.rows = in.desires;

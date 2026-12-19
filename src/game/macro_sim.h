@@ -8,11 +8,10 @@
 #include "core/po2.h"
 #include "core/calendar.h"
 #include "core/tick.h"
+#include "game/floor_column.h"
 #include "game/npc_pool.h"
 
 namespace giga::game {
-
-class FloorRegistry;
 
 inline constexpr std::uint32_t kMacroPeriodTicks =
     static_cast<std::uint32_t>(kMacroStepTicks);
@@ -138,19 +137,11 @@ struct MacroDemographics {
 
 class MacroSim {
 public:
-    // Сбрасывает и набор этажей: set_floors() звать только ПОСЛЕ init()
     void init();
 
-    void set_floors_from(const FloorRegistry& reg);
-
-    std::uint32_t floor_count() const {
-        return static_cast<std::uint32_t>(floors_.size());
-    }
-
     MacroStats step_world(NpcPool& pool, std::uint64_t simTick,
-                          const MacroParams& params);
+                          const MacroParams& params, const FloorColumn& floors);
 
-    // Набор этажей в сейв не едет: после load_state зови set_floors_from()
     void save_state(std::vector<std::uint8_t>& out) const;
     bool load_state(const std::uint8_t* bytes, std::size_t n);
 
@@ -178,16 +169,14 @@ public:
     std::uint32_t latched_target() const { return latchedTarget_; }
 
 private:
-    void set_floors(const std::int16_t* labels, std::uint32_t count);
-
     MacroStats step_impl(NpcPool& pool, const MacroParams& params,
+                         const FloorColumn& floors,
                          std::uint64_t deltaTicks, std::uint32_t stepUnits,
                          std::uint64_t tenthsAdvance, float stepYearFrac,
                          bool worldClock);
 
     void ensure_rows(std::uint32_t rows);
     void emit_event(const MacroEvent& e);
-    int floor_index(std::int16_t label) const;
 
     // Отдельно от NpcPool, чтобы таблица демографии не несла субгодовые остатки
     std::vector<std::uint16_t> ageUnits_;
@@ -206,9 +195,6 @@ private:
     std::vector<NpcId> staleScratch_;
     std::uint32_t migCursor_ = 0;
     std::uint32_t demoCursor_ = 0;
-
-    std::vector<std::int16_t> floors_;
-    std::vector<std::int16_t> floorIdx_;
 
     std::uint32_t latchedTarget_ = 0;
     std::uint32_t clockUnits_ = 0;

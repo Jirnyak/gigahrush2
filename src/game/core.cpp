@@ -560,7 +560,7 @@ void step_world_clock(Core& c) {
         ft.lotsCast = design_plan_cast(t, calendar_shift(now) + 1);
     ft.planBegun = t.chron.plan_step(now);
     if (!calendar_macro_border(prev, t.passport.tick)) return;
-    t.stats = t.sim.step_world(t.pool, t.passport.tick, t.params);
+    t.stats = t.sim.step_world(t.pool, t.passport.tick, t.params, t.floors);
     (void)chronicle_macro_ingest(t.chron, t.sim);
     macro_probe_print(t.pool, t.sim);
 }
