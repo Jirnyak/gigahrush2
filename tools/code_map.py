@@ -584,7 +584,7 @@ def link_board(files, rung_of, build=None, quiet=False):
     above = [o for t, objs in groups.items() for o in objs
              if t in ("giga_audio.dir", "gigahrush2.dir")]
     tests = [o for t, objs in groups.items() for o in objs
-             if t.endswith(("_test.dir", "_bench.dir")) or t == "xray_map.dir"]
+             if t.endswith(("_test.dir", "_bench.dir"))]
     home, origin = {}, {}
     for obj, src in core:
         for line in symbols(obj, ["-gUm"]):

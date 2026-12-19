@@ -74,8 +74,6 @@
 ## Как проверять
 
 ```
-./build/xray_map --floor 6 --slice-z 4     # план городка (корпуса, площади)
-./build/xray_map --floor 6 --slice-z 5     # планировки квартир
 rm -rf gigahrush2_save && ./build/gigahrush2 --shot /tmp/k.png --frames 700 --floor 6
 ```
 Числа в логе: ген ~66 мс; `[khrushi] street wires: 256 strung, 346 total`;

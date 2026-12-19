@@ -918,20 +918,13 @@ if(GIGA_BUILD_TESTS)
         PASS_REGULAR_EXPRESSION
         "GIGA_CORE_LOCK=PASS files=[0-9][0-9][0-9]+ rules=[0-9][0-9]+ core=[0-9][0-9]+ open=[0-9][0-9]+ shell=[0-9][0-9]+ gen=[0-9][0-9]+ locked=[1-9][0-9]* ratchets=[0-9]+ writers=[0-9]+ git=(on|merge|shallow)")
 
-    # X-Ray blueprint: оффлайн-карты этажа (структура/зоны/популяция/нав/
-    # опасность/пропсы) в PNG — диагностика генератора и алайфа без запуска
-    # игры. Порт форка 16004b86, адаптирован к тору 128^3.
-    add_executable(xray_map tools/xray_map.cpp)
-    target_link_libraries(xray_map PRIVATE giga_game Threads::Threads)
-    giga_target_flags(xray_map OFF)
-
     # Стенд §64 «куча трупов»: населением ИГРЫ, а не одним трупом на статике.
     # Не ctest: это прибор, из чисел которого выводятся пороги гейта, а не утверждение о них.
     add_executable(rigid_bench tests/rigid_bench.cpp)
     target_link_libraries(rigid_bench PRIVATE giga_game)
     giga_target_flags(rigid_bench OFF)
 
-    set(_giga_above_all world_test game_test xray_map rigid_bench)
+    set(_giga_above_all world_test game_test rigid_bench)
     if(NOT GIGA_CORE_ONLY)
         list(APPEND _giga_above_all medium_test)
     endif()
