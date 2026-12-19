@@ -8,6 +8,7 @@
 #include "game/antourage/antourage.h"
 #include "game/chronicle.h"
 #include "game/combat.h"
+#include "game/condition.h"
 #include "game/craft.h"
 #include "game/desire.h"
 #include "game/door.h"
@@ -123,6 +124,8 @@ struct ActiveFloor {
     int number = 0;
     LayerId layer = kInvalidLayer;
     Entity player = entt::null;
+    SamosborTransition samosborDrain{};
+    bool witnessHold = false;
 
     std::vector<std::uint32_t> doorDirty;
     std::vector<std::uint32_t> doorDirtyBuilt;
@@ -160,9 +163,25 @@ struct Core {
     Tower tower;
     ActiveFloor floor;
     FloorStreamer streamer;
+    CondView condView;
+
+    Core() {
+        condView.body = {&floor.reg,   &tower.pool,           &tower.passport.tick,
+                         &floor.layer, &floor.samosbor.phase, &floor.stack,
+                         &floor.nav.light_vis(), &floor.lights.table};
+        condView.chron = &tower.chron;
+        condView.rel = &tower.factionRel;
+        floor.reg.ctx().emplace<const BodyView*>(&condView.body);
+    }
 };
 
 enum class FloorStep : std::uint8_t {
+    DeedXp,
+    Witness,
+    Supply,
+    Triggers,
+    BusClear,
+    LampLevels,
     Noise,
     SoundCue,
     EquipForget,

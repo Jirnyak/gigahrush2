@@ -879,12 +879,7 @@ int main(int argc, char** argv) {
     game::samosbor_sync_floor(
         samosbor, streamer.floor_seed_of(registry, currentFloor), currentFloor,
         simTick);
-    game::CondView condView;
-    condView.body = {&reg, &pool, &simTick, &activeLayer, &samosbor.phase,
-                     &stack, &nav.light_vis(), &g_lampTable};
-    condView.chron = &chron;
-    condView.rel = &factionRel;
-    reg.ctx().emplace<const game::BodyView*>(&condView.body);
+    game::CondView& condView = core.condView;
     game::record_floor(ledger, currentFloor);
     shell.screen = autoStand ? AppScreen::Playing : AppScreen::Intro;
     if (shell.sim_frozen()) {
@@ -1213,35 +1208,10 @@ int main(int argc, char** argv) {
                 simAccum, crowdDead, macroStats, kBuildKind, __DATE__,
                 __TIME__});
 
-        (void)game::deed_xp_step(reg, pool, bus);
-
         giga::app::process_save_and_run_requests(saveCtx, liftRide);
         if (consoleCtx.propsChanged) {
             consoleCtx.propsChanged = false;
             propPassNeedsRebuild = true;
-        }
-        {
-            const auto profWitnessT0 = prof_now();
-            const bool swapBusy =
-                (liftRide.phase == giga::app::LiftRide::SwapRefresh ||
-                 liftRide.phase == giga::app::LiftRide::SwapDoorsNav ||
-                 liftRide.phase == giga::app::LiftRide::SwapUpload);
-            const World& witnessWorld = stack.layer(activeLayer);
-            const game::WitnessTick wt =
-                swapBusy
-                    ? game::WitnessTick{}
-                    : game::witness_step(
-                          reg, pool, factionRel, bus, floorRooms, chron,
-                          witnessWorld, activeLayer,
-                          static_cast<std::int16_t>(currentFloor), simTick,
-                          &nav.sound_field(),
-                          witnessWorld.subfields().find<CellType>(
-                              kSubMaterialName),
-                          &nav.light_vis(), &g_lampTable);
-            prof_add(kProfWitness, profWitnessT0);
-            relTick = {};
-            relTick.kills = wt.witnessed;
-            relTick.changes = wt.changes;
         }
         {
             static std::uint64_t busDroppedSeen = 0;
@@ -1254,56 +1224,6 @@ int main(int argc, char** argv) {
                              game::EventBus::kCapacity);
             }
         }
-        (void)game::supply_cells_follow(reg, activeLayer, bus);
-        game::rooms_supply_step(floorRooms, bus);
-        // Дрен триггеров — до bus.clear(), по снапшоту пачки событий.
-        // Якорь сирены — клетка ближайшего хаба этажа (сирена — poll-строка).
-        game::SamosborTransition triggerSamosborDrain{};
-        {
-            vec3 sirenPos{0.0f, 0.0f, 0.0f};
-            if (reg.valid(player)) {
-                if (const Transform* pt = reg.try_get<const Transform>(player)) {
-                    sirenPos = pt->pos;
-                    World& trigWorld = stack.layer(activeLayer);
-                    const GravityFrame sgf = steer_frame_of(&trigWorld.gravity());
-                    const int pa = cell_of_metres(sgf.tanA == 0 ? pt->pos.x : (sgf.tanA == 1 ? pt->pos.y : pt->pos.z));
-                    const int pb = cell_of_metres(sgf.tanB == 0 ? pt->pos.x : (sgf.tanB == 1 ? pt->pos.y : pt->pos.z));
-                    const int ph = cell_of_metres(sgf.axis == 0 ? pt->pos.x : (sgf.axis == 1 ? pt->pos.y : pt->pos.z));
-                    int nh = -1;
-                    int bestD2 = 1 << 30;
-                    for (int hi = 0; hi < game::kFastHubsPerFloor; ++hi) {
-                        std::uint8_t hx = 0u, hy = 0u;
-                        game::fast_hub_cell(hi, hx, hy);
-                        const int da = wrap_delta(pa, static_cast<int>(hx), kMacroDim);
-                        const int db = wrap_delta(pb, static_cast<int>(hy), kMacroDim);
-                        const int d2 = da * da + db * db;
-                        if (d2 < bestD2) { bestD2 = d2; nh = hi; }
-                    }
-                    if (nh >= 0) {
-                        const game::CabinCell hc = game::lift_cabin_cell(
-                            sgf, nh, static_cast<std::uint8_t>(wrap_macro(ph)));
-                        sirenPos = vec3{
-                            (static_cast<float>(hc.cx) + 0.5f) * kCellSize,
-                            (static_cast<float>(hc.cy) + 0.5f) * kCellSize,
-                            (static_cast<float>(hc.cz) + 0.5f) * kCellSize};
-                    }
-                }
-            }
-            game::TriggerCtx tctx;
-            tctx.bus = &bus;
-            tctx.chron = &chron;
-            tctx.noise = &noiseField;
-            tctx.view = &condView;
-            tctx.samosbor = &samosbor;
-            tctx.emitterPos = &sirenPos;
-            tctx.layer = activeLayer;
-            tctx.floor = static_cast<std::int16_t>(currentFloor);
-            tctx.simTick = simTick;
-            game::TriggerDrainReport triggerReport{};
-            triggers.drain(tctx, triggerReport);
-            triggerSamosborDrain = triggerReport.samosbor;
-        }
-        bus.clear();
         if (simTick >= soundStatsAt) {
             soundStatsAt = simTick + 10u * static_cast<std::uint64_t>(kSimHz);
             const game::SoundFieldStats ss =
@@ -1489,11 +1409,21 @@ int main(int argc, char** argv) {
                 const CameraMatrices bubble = compute_camera(reg, 1.0f);
                 giga::presence_set_centers(&bubble.eye, bubble.valid ? 1u : 0u);
             }
-            game::lamp_levels_step(reg, activeLayer, g_lampTable,
-                                   nav.network(), simTick);
+            core.floor.witnessHold =
+                liftRide.phase == giga::app::LiftRide::SwapRefresh ||
+                liftRide.phase == giga::app::LiftRide::SwapDoorsNav ||
+                liftRide.phase == giga::app::LiftRide::SwapUpload;
             int guard = 0;
             const auto profTickT0 = prof_now();
             while (simAccum >= kSimDt && guard++ < 8) {
+                game::core_tick_rows(core, game::FloorStep::DeedXp,
+                                     game::FloorStep::DeedXp);
+                const auto profWitnessT0 = prof_now();
+                game::core_tick_rows(core, game::FloorStep::Witness,
+                                     game::FloorStep::Witness);
+                prof_add(kProfWitness, profWitnessT0);
+                game::core_tick_rows(core, game::FloorStep::Supply,
+                                     game::FloorStep::LampLevels);
                 const auto profNoiseT0 = prof_now();
                 game::core_tick_rows(core, game::FloorStep::Noise,
                                      game::FloorStep::SoundCue);
@@ -1638,8 +1568,8 @@ int main(int argc, char** argv) {
                             samosbor,
                             streamer.floor_seed_of(registry, currentFloor),
                             currentFloor, simTick, simTick + 1ull,
-                            &triggerSamosborDrain, &bus);
-                    triggerSamosborDrain = game::SamosborTransition{};
+                            &core.floor.samosborDrain, &bus);
+                    core.floor.samosborDrain = game::SamosborTransition{};
                     if (tr_.activeEnded && !autoStand && !shotPath &&
                         reg.valid(player) && reg.all_of<Controller>(player)) {
                         samosborAutosaveWanted = true;

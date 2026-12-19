@@ -5,16 +5,23 @@
 #include "core/calendar.h"
 #include "core/table_guard.h"
 #include "core/tick.h"
+#include "core/wrap.h"
+#include "ecs/components.h"
 #include "game/body_pose.h"
 #include "game/body_pose_step.h"
+#include "game/container.h"
 #include "game/door_crowd.h"
+#include "game/elevator.h"
 #include "game/equip_light.h"
 #include "game/impact.h"
 #include "game/input_steer.h"
 #include "game/loot.h"
 #include "game/needs_step.h"
+#include "game/room_supply.h"
 #include "game/serve_step.h"
 #include "game/sound_cue.h"
+#include "game/witness.h"
+#include "game/xp.h"
 #include "sim/controller.h"
 #include "sim/physics.h"
 #include "sim/rigid.h"
@@ -30,6 +37,89 @@ std::uint64_t tick_of(const Core& c) { return c.tower.passport.tick; }
 
 double seconds_of(const Core& c) {
     return static_cast<double>(tick_of(c)) * static_cast<double>(kSimDt);
+}
+
+void step_deed_xp(Core& c) {
+    (void)deed_xp_step(c.floor.reg, c.tower.pool, c.floor.bus);
+}
+
+void step_witness(Core& c) {
+    FloorTally& t = c.floor.tally;
+    t.relations = {};
+    if (c.floor.witnessHold) return;
+    const World& w = world_of(c);
+    const WitnessTick wt = witness_step(
+        c.floor.reg, c.tower.pool, c.tower.factionRel, c.floor.bus, c.floor.rooms,
+        c.tower.chron, w, c.floor.layer, static_cast<std::int16_t>(c.floor.number),
+        tick_of(c), &c.floor.nav.sound_field(),
+        w.subfields().find<CellType>(kSubMaterialName), &c.floor.nav.light_vis(),
+        &c.floor.lights.table);
+    t.relations.kills = wt.witnessed;
+    t.relations.changes = wt.changes;
+}
+
+void step_supply(Core& c) {
+    (void)supply_cells_follow(c.floor.reg, c.floor.layer, c.floor.bus);
+    rooms_supply_step(c.floor.rooms, c.floor.bus);
+}
+
+// сирена звучит из кабины хаба, ближайшего к телу с вводом
+vec3 siren_pos(Core& c) {
+    vec3 pos{0.0f, 0.0f, 0.0f};
+    if (!c.floor.reg.valid(c.floor.player)) return pos;
+    const Transform* pt = c.floor.reg.try_get<const Transform>(c.floor.player);
+    if (pt == nullptr) return pos;
+    pos = pt->pos;
+    const GravityFrame gf = steer_frame_of(&world_of(c).gravity());
+    const auto axis = [&](int a) {
+        return cell_of_metres(a == 0 ? pt->pos.x : (a == 1 ? pt->pos.y : pt->pos.z));
+    };
+    const int pa = axis(gf.tanA);
+    const int pb = axis(gf.tanB);
+    const int ph = axis(gf.axis);
+    int nh = -1;
+    int bestD2 = 1 << 30;
+    for (int hi = 0; hi < kFastHubsPerFloor; ++hi) {
+        std::uint8_t hx = 0u, hy = 0u;
+        fast_hub_cell(hi, hx, hy);
+        const int da = wrap_delta(pa, static_cast<int>(hx), kMacroDim);
+        const int db = wrap_delta(pb, static_cast<int>(hy), kMacroDim);
+        const int d2 = da * da + db * db;
+        if (d2 < bestD2) {
+            bestD2 = d2;
+            nh = hi;
+        }
+    }
+    if (nh < 0) return pos;
+    const CabinCell hc =
+        lift_cabin_cell(gf, nh, static_cast<std::uint8_t>(wrap_macro(ph)));
+    return vec3{(static_cast<float>(hc.cx) + 0.5f) * kCellSize,
+                (static_cast<float>(hc.cy) + 0.5f) * kCellSize,
+                (static_cast<float>(hc.cz) + 0.5f) * kCellSize};
+}
+
+void step_triggers(Core& c) {
+    const vec3 siren = siren_pos(c);
+    TriggerCtx tctx;
+    tctx.bus = &c.floor.bus;
+    tctx.chron = &c.tower.chron;
+    tctx.noise = &c.floor.noise;
+    tctx.view = &c.condView;
+    tctx.samosbor = &c.floor.samosbor;
+    tctx.emitterPos = &siren;
+    tctx.layer = c.floor.layer;
+    tctx.floor = static_cast<std::int16_t>(c.floor.number);
+    tctx.simTick = tick_of(c);
+    TriggerDrainReport report{};
+    c.floor.triggers.drain(tctx, report);
+    c.floor.samosborDrain = report.samosbor;
+}
+
+void step_bus_clear(Core& c) { c.floor.bus.clear(); }
+
+void step_lamp_levels(Core& c) {
+    lamp_levels_step(c.floor.reg, c.floor.layer, c.floor.lights.table,
+                     c.floor.nav.network(), tick_of(c));
 }
 
 void step_noise(Core& c) {
@@ -286,6 +376,12 @@ struct FloorStepRow {
 };
 
 constexpr FloorStepRow kFloorSteps[] = {
+    {FloorStep::DeedXp, "deed_xp", step_deed_xp},
+    {FloorStep::Witness, "witness", step_witness},
+    {FloorStep::Supply, "supply", step_supply},
+    {FloorStep::Triggers, "triggers", step_triggers},
+    {FloorStep::BusClear, "bus_clear", step_bus_clear},
+    {FloorStep::LampLevels, "lamp_levels", step_lamp_levels},
     {FloorStep::Noise, "noise", step_noise},
     {FloorStep::SoundCue, "sound_cue", step_sound_cue},
     {FloorStep::EquipForget, "equip_forget", step_equip_forget},
