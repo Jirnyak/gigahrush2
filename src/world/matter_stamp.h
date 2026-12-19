@@ -93,43 +93,34 @@ inline void matter_row(MacroGrid& g, SubField<CellType>& sm, std::size_t ci, int
 
 inline void put_bits(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
                      int wz, std::uint64_t bits, CellType mat) {
-    if (z < 0 || z >= kMacroDim || wz < 0 || wz >= kSubDim)
-        return;
-    if (mat == kCellAir || mat >= kMatCount ||
-        material_phase(mat) != MatPhase::Solid)
-        return;
-    matter_row(g, sm, macro_index(wrap_macro(x), wrap_macro(y), z), wz, bits, mat);
+    const int az = z * kSubDim + wz;
+    matter_row(g, sm, macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(az >> 3)), az & 7,
+               bits, mat);
 }
 
 inline void put_cell(MacroGrid& g, SubField<CellType>& sm, int x, int y, int z,
                      CellType mat) {
-    if (z < 0 || z >= kMacroDim || mat == kCellAir || mat >= kMatCount ||
-        material_phase(mat) != MatPhase::Solid)
-        return;
-    x = wrap_macro(x);
-    y = wrap_macro(y);
-    const std::size_t ci = macro_index(x, y, z);
+    if (mat >= kMatCount) return;
+    const std::size_t ci = macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z));
+    const bool solid = mat != kCellAir && material_phase(mat) == MatPhase::Solid;
     SubMask& m = g.masks_mut()[ci];
     if (CellType* pg = sm.page(ci)) {
         if (sm.remote(ci)) {
             std::fill_n(pg, kSubVoxels, mat);
-            m.set_all();
+            if (solid) m.set_all(); else m.clear_all();
             return;
         }
         sm.drop_page(ci);
     }
     g.types_mut()[ci] = mat;
-    m.set_all();
+    if (solid) m.set_all(); else m.clear_all();
 }
 
 inline void put_sub(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
                     int baseZ, int SX, int SY, int L, CellType mat) {
-    if (L < 0) return;
-    const int wz = L & 7;
-    const std::uint64_t bit = std::uint64_t{1}
-                              << ((SX & 7) + (SY & 7) * kSubDim);
-    put_bits(g, sm, cx + (SX >> 3), cy + (SY >> 3), baseZ + (L >> 3), wz, bit,
-             mat);
+    const int ax = cx * kSubDim + SX, ay = cy * kSubDim + SY;
+    put_bits(g, sm, ax >> 3, ay >> 3, baseZ, L,
+             std::uint64_t{1} << ((ax & 7) + (ay & 7) * kSubDim), mat);
 }
 
 inline void put_atom(World& w, int cx, int cy, int cz, int sx, int sy, int sz,
