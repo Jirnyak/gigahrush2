@@ -56,7 +56,7 @@ void step_diffusion(Core& c) {
 
 void step_equip_lamps(Core& c) {
     equip_lamps_step(c.floor.reg, c.tower.pool, c.floor.layer,
-                     steer_frame_of(&world_of(c).gravity()), c.floor.lampTable.hands);
+                     steer_frame_of(&world_of(c).gravity()), c.floor.lights.table.hands);
 }
 
 void step_perceive(Core& c) {
@@ -67,7 +67,7 @@ void step_perceive(Core& c) {
         foe_masks(c.tower.factionRel), c.floor.layer, tick_of(c), &w.gravity(),
         &c.floor.nav.zones(), &c.floor.nav.sound_field(),
         w.subfields().find<CellType>(kSubMaterialName), &c.floor.nav.light_vis(),
-        &c.floor.lampTable);
+        &c.floor.lights.table);
     t.heardMobs = t.perceive.heard;
     t.boi.turned += t.perceive.turned;
 }

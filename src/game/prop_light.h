@@ -1,10 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "core/math.h"
 #include "ecs/registry.h"
+#include "game/light_bake.h"
 #include "game/light_table.h"
 #include "game/light_vis_bake.h"
 #include "game/network.h"
@@ -20,8 +22,6 @@ struct PropLight {
     float radiusM   = 0.0f;
     float intensity = 0.0f;
     float dropM     = 0.0f;
-    // Слот в статик-таблице света этажа (= id для бейка видимости
-    // light_vis_bake); назначается при постройке таблицы в app.
     std::uint32_t slot = kNoLightSlot;
     std::uint8_t coneDeg = 0; // полуугол, 0 = омни
     std::uint8_t flicker = 0; // FlickerProfile ordinal
@@ -57,6 +57,24 @@ vec3 lamp_point(const Registry& reg, Entity e, const vec3& pos, const PropLight&
 void lamp_levels_step(const Registry& reg, LayerId layer, LampTable& t,
                       const NetworkField* network = nullptr,
                       std::uint64_t simTick = 0u);
+
+struct FloorLights {
+    EmitterField emitterField;
+    EmitterClusters emitterClusters;
+    std::vector<BakedLight> baked;
+    LampTable table;
+    std::vector<std::uint32_t> bakedSlots;
+    std::uint32_t tableGen = 0;
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> bakedSlotById;
+    std::vector<std::uint32_t> slotDeadGen;
+    std::vector<std::uint8_t> confirmed;
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> byId;
+};
+
+// bakedTag — поколение таблицы, по которой лёг бейк видимости: мёртвый слот отдаётся новой лампе только после него
+void lamp_table_rebuild(FloorLights& fl, Registry& reg, LayerId layer, bool reset,
+                        std::uint32_t bakedTag, const NetworkField* network = nullptr,
+                        std::uint64_t simTick = 0u);
 
 std::uint32_t collect_static_prop_mesh_instances(const Registry& reg, LayerId layer,
                                                  std::vector<PropMeshInstance>& out);

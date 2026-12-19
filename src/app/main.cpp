@@ -557,8 +557,8 @@ int main(int argc, char** argv) {
     game::ItemInstances& g_itemInstances = core.tower.itemInstances;
     game::Desires& g_desires = core.tower.desires;
     std::vector<game::DetachedPiece>& antourageFalling = core.floor.antourageFalling;
-    game::LampTable& g_lampTable = core.floor.lampTable;
-    giga::app::LightBridgeState g_lightBridge{g_lampTable};
+    game::LampTable& g_lampTable = core.floor.lights.table;
+    giga::app::LightBridgeState g_lightBridge{core.floor.lights};
     nav.set_light_cache(
         [](std::uint64_t key, game::LightVisBake& out) -> bool {
             char path[1024];
@@ -1174,16 +1174,16 @@ int main(int argc, char** argv) {
             // Поле излучателей помнит, что светило до, — сравнение честное и
             // субвоксельное; таблица ламп перестраивается только если задето.
             if (live && (debt & game::kDebtEmitters) != 0 &&
-                game::patch_emitter_field(w, g_lightBridge.emitterField,
+                game::patch_emitter_field(w, core.floor.lights.emitterField,
                                           cells.data(), cells.size())) {
-                g_lightBridge.bakedFloorLights = game::bake_material_lights(
-                    w, g_lightBridge.emitterField, g_lightBridge.emitterClusters);
-                g_lightBridge.rebuild_static_light_table(
-                    reg, layer, /*reset=*/false, nav.network(), simTick);
-                nav.set_light_table(g_lightBridge.lampTable.lamps.data(),
-                                    g_lightBridge.lampTable.lamps.size(),
-                                    gpu::kGridCellSlots,
-                                    g_lightBridge.staticTableGen);
+                game::FloorLights& fl = core.floor.lights;
+                fl.baked = game::bake_material_lights(w, fl.emitterField,
+                                                      fl.emitterClusters);
+                game::lamp_table_rebuild(fl, reg, layer, false,
+                                         nav.light_table_baked_tag(),
+                                         nav.network(), simTick);
+                nav.set_light_table(fl.table.lamps.data(), fl.table.lamps.size(),
+                                    gpu::kGridCellSlots, fl.tableGen);
             }
             if (live && game::kMatMobileEmitterAny &&
                 game::geom_writes_matter(who)) {

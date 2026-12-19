@@ -72,7 +72,14 @@ public:
     bool file(std::uint64_t tick, VerbId kind, NpcHandle subject, NpcHandle object,
               std::int16_t floor, RoomId room);
 
-    bool record_macro_event(const MacroEvent& e);
+    bool record_macro_event(const MacroEvent& e) {
+        if (e.kind == MacroEventKind::None) return false;
+        if (macroRing_.empty()) macroRing_.assign(kMacroCapacity, MacroEvent{});
+        const std::uint32_t seq = macroNext_++;
+        if (macroNext_ - macroFirst_ > kMacroCapacity) ++macroFirst_;
+        macroRing_[seq % kMacroCapacity] = e;
+        return true;
+    }
     std::uint32_t macro_filed() const { return macroNext_; }
     std::uint32_t macro_live() const { return macroNext_ - macroFirst_; }
     const MacroEvent* macro_nth(std::uint32_t i) const {

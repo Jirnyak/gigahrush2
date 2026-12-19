@@ -19,7 +19,6 @@
 #include "game/floor_stream.h"
 #include "game/guide_step.h"
 #include "game/item_instance.h"
-#include "game/light_vis_bake.h"
 #include "game/look_step.h"
 #include "game/macro_sim.h"
 #include "game/needs.h"
@@ -29,6 +28,7 @@
 #include "game/particles.h"
 #include "game/perceive.h"
 #include "game/place.h"
+#include "game/prop_light.h"
 #include "game/rebake.h"
 #include "game/room.h"
 #include "game/samosbor.h"
@@ -107,7 +107,7 @@ struct ActiveFloor {
     AiConfig aiCfg;
     AiMemory aiMem;
     DiffusionDriver diffusion;
-    LampTable lampTable;
+    FloorLights lights;
 
     int number = 0;
     LayerId layer = kInvalidLayer;

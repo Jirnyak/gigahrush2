@@ -281,10 +281,9 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                 ctx.nav.light_vis().cells.data(),
                 ctx.nav.light_vis().cells.size(),
                 static_cast<std::uint32_t>(ctx.nav.light_gen()));
-            ctx.lightBridge.lightVisTableGen = ctx.nav.light_table_baked_tag();
             light_log("[slots] full light bake landed at gen %u — dead "
                       "slots below it are now recyclable\n",
-                      ctx.lightBridge.lightVisTableGen);
+                      ctx.nav.light_table_baked_tag());
             ctx.prof.frameMark.lightSwapMs = carve_ms_since(ctSw);
             std::fprintf(stderr,
                          "[carve] light_swap upload %.2f ms (gen %llu)\n",

@@ -1,6 +1,8 @@
 #include "game/prop_light.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 
 #include "ecs/components.h"
@@ -138,6 +140,92 @@ void lamp_levels_step(const Registry& reg, LayerId layer, LampTable& t,
         }
         t.level[pl.slot] = level;
     }
+}
+
+void lamp_table_rebuild(FloorLights& fl, Registry& reg, LayerId layer, bool reset,
+                        std::uint32_t bakedTag, const NetworkField* network,
+                        std::uint64_t simTick) {
+    constexpr std::uint32_t kSlotAlive = 0xFFFFFFFFu;
+    LampTable& t = fl.table;
+    if (reset) {
+        t.lamps.clear();
+        t.base.clear();
+        t.hands.clear();
+        fl.bakedSlotById.clear();
+        fl.slotDeadGen.clear();
+    }
+    fl.slotDeadGen.resize(t.lamps.size(), kSlotAlive);
+    fl.bakedSlots.clear();
+    fl.bakedSlots.reserve(fl.baked.size());
+    fl.confirmed.assign(t.lamps.size(), 0u);
+    std::uint32_t recycleCursor = 0;
+    const auto take_dead_slot = [&]() -> std::uint32_t {
+        for (; recycleCursor < t.lamps.size(); ++recycleCursor) {
+            const std::uint32_t i = recycleCursor;
+            if (fl.confirmed[i] || fl.slotDeadGen[i] == kSlotAlive) continue;
+            if (fl.slotDeadGen[i] >= bakedTag) continue;
+            ++recycleCursor;
+            return i;
+        }
+        return kNoLightSlot;
+    };
+    const auto put_lamp = [&](std::uint32_t slot, const vec3& pos, float radiusM,
+                              const vec3& color, float baseLevel) -> std::uint32_t {
+        if (slot >= t.lamps.size()) slot = take_dead_slot();
+        if (slot >= t.lamps.size()) {
+            slot = static_cast<std::uint32_t>(t.lamps.size());
+            t.lamps.emplace_back();
+            t.base.push_back(0.0f);
+            fl.slotDeadGen.push_back(kSlotAlive);
+            fl.confirmed.push_back(0u);
+        }
+        t.lamps[slot] = {pos, radiusM, color};
+        t.base[slot] = baseLevel;
+        fl.confirmed[slot] = 1u;
+        fl.slotDeadGen[slot] = kSlotAlive;
+        return slot;
+    };
+    auto lampView = reg.view<const Transform, PropLight>();
+    for (auto e : lampView) {
+        const Transform& tr = lampView.get<const Transform>(e);
+        PropLight& pl = lampView.get<PropLight>(e);
+        if (tr.layer != layer || !reg.all_of<StaticPropTag>(e)) {
+            pl.slot = kNoLightSlot;
+            continue;
+        }
+        pl.slot = put_lamp(pl.slot, lamp_point(reg, e, tr.pos, pl), pl.radiusM,
+                           pl.color, 0.0f);
+    }
+    fl.byId.clear();
+    fl.byId.swap(fl.bakedSlotById);
+    std::sort(fl.byId.begin(), fl.byId.end());
+    fl.bakedSlotById.reserve(fl.baked.size());
+    for (const BakedLight& bl : fl.baked) {
+        std::uint32_t slot = kNoLightSlot;
+        const auto it = std::lower_bound(
+            fl.byId.begin(), fl.byId.end(),
+            std::pair<std::uint32_t, std::uint32_t>{bl.id, 0u});
+        if (it != fl.byId.end() && it->first == bl.id) slot = it->second;
+        slot = put_lamp(slot, bl.pos, bl.radiusM, bl.color, bl.intensity);
+        fl.bakedSlots.push_back(slot);
+        if (slot != kNoLightSlot) fl.bakedSlotById.emplace_back(bl.id, slot);
+    }
+    std::uint32_t tombstoned = 0;
+    for (std::size_t i = 0; i < t.lamps.size(); ++i) {
+        if (fl.confirmed[i]) continue;
+        if (t.lamps[i].radiusM == 0.0f) continue;
+        t.lamps[i].radiusM = 0.0f;
+        t.base[i] = 0.0f;
+        fl.slotDeadGen[i] = fl.tableGen;
+        ++tombstoned;
+    }
+    if (tombstoned > 0)
+        std::fprintf(stderr,
+                     "[свет] ламп погасло %u: слоты остаются до следующего бейка "
+                     "видимости, номера остальных не сдвигаются; слотов %zu\n",
+                     tombstoned, t.lamps.size());
+    ++fl.tableGen;
+    lamp_levels_step(reg, layer, t, network, simTick);
 }
 
 std::uint32_t collect_static_prop_mesh_instances(const Registry& reg, LayerId layer,

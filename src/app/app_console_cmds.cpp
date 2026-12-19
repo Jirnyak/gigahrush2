@@ -571,7 +571,7 @@ void step_console_paint_and_carve(ConsoleShellState& st, ConsoleShellCtx& ctx) {
                       static_cast<unsigned>(paintMat), painted.size(),
                       static_cast<double>(c.x), static_cast<double>(c.y),
                       static_cast<double>(c.z),
-                      ctx.lightBridge.lampTable.lamps.size());
+                      ctx.lightBridge.lights.table.lamps.size());
         }
     }
 
@@ -947,7 +947,7 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                             }
                             ctx.deedNoteAt = ctx.simTick;
                             game::lamp_levels_step(ctx.reg, ctx.activeLayer,
-                                                   ctx.lightBridge.lampTable,
+                                                   ctx.lightBridge.lights.table,
                                                    ctx.nav.network(),
                                                    ctx.simTick);
                         }

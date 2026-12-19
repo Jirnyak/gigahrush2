@@ -40,15 +40,6 @@ void Chronicle::init() {
     macroNext_ = 0;
 }
 
-bool Chronicle::record_macro_event(const MacroEvent& e) {
-    if (e.kind == MacroEventKind::None) return false;
-    if (macroRing_.empty()) macroRing_.assign(kMacroCapacity, MacroEvent{});
-    const std::uint32_t seq = macroNext_++;
-    if (macroNext_ - macroFirst_ > kMacroCapacity) ++macroFirst_;
-    macroRing_[seq % kMacroCapacity] = e;
-    return true;
-}
-
 bool Chronicle::file(std::uint64_t tick, VerbId kind, NpcHandle subject,
                      NpcHandle object, std::int16_t floor, RoomId room) {
     if (fact_window_ticks(kind) == 0) return false;
