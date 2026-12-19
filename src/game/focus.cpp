@@ -19,15 +19,6 @@ struct Cand {
     float off = 0.0f;   // отклонение от оси
 };
 
-// Тороидальная 3D-дистанция глаз→точка — для диагностики «где ближайший
-// кандидат» ([FocusDebug]); выбор цели её не читает, он живёт на (along, off).
-float wrap_dist(const vec3& eye, const vec3& p) {
-    const float dx = wrap_delta_f(eye.x, p.x, kWorldExtent);
-    const float dy = wrap_delta_f(eye.y, p.y, kWorldExtent);
-    const float dz = wrap_delta_f(eye.z, p.z, kWorldExtent);
-    return std::sqrt(dx * dx + dy * dy + dz * dz);
-}
-
 // Проекция точки на луч: (along, off). along < 0 — цель позади.
 Cand project(const vec3& eye, const vec3& dir, const vec3& p) {
     const float dx = wrap_delta_f(eye.x, p.x, kWorldExtent);
@@ -63,9 +54,9 @@ bool blocked(const Registry& reg, const World& w, LayerId layer,
 
 } // namespace
 
-Focus focus_pick_debug(const Registry& reg, const World& w, LayerId layer,
-                       const vec3& eye, const vec3& dir, float reachM,
-                       const Doors& doors, FocusDebug& dbg, Entity self) {
+Focus focus_pick(const Registry& reg, const World& w, LayerId layer,
+                 const vec3& eye, const vec3& dir, float reachM,
+                 const Doors& doors, Entity self) {
     Focus best;
     float bestAlong = 1e9f;
 
@@ -89,12 +80,6 @@ Focus focus_pick_debug(const Registry& reg, const World& w, LayerId layer,
         if (!it.active) continue;
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        ++dbg.entTotal;
-        const float d3 = wrap_dist(eye, tr.pos);
-        if (d3 < dbg.nearEntDist) {
-            dbg.nearEntDist = d3;
-            dbg.nearEntPos = tr.pos;
-        }
         const Cand c = project(eye, dir, tr.pos);
         float half = 0.45f; // последняя страховка: габарита нет вовсе
         if (const auto* pm = reg.try_get<PropMesh>(e)) {
@@ -106,13 +91,8 @@ Focus focus_pick_debug(const Registry& reg, const World& w, LayerId layer,
                 bb->half.x > bb->half.y ? bb->half.x : bb->half.y;
             half = mx > bb->half.z ? mx : bb->half.z;
         }
-        if (c.along > 0.0f && c.along <= reachM) ++dbg.entReach;
-        if (c.along > 0.0f && c.along <= reachM &&
-            c.off <= slack_for(c.along, half))
-            ++dbg.entCone;
         if (!consider(c.along, c.off, reachM, half)) continue;
         if (blocked(reg, w, layer, eye, dir, tr.pos, c.along, e)) continue;
-        ++dbg.entSeen;
         bestAlong = c.along;
         best.what = Focus::What::Entity;
         best.entity = e;
@@ -125,23 +105,12 @@ Focus focus_pick_debug(const Registry& reg, const World& w, LayerId layer,
     for (std::uint32_t i = 0; i < doors.list.size(); ++i) {
         const MaskGroup& p = doors.list[i];
         if (p.mechanism) continue;
-        ++dbg.portTotal;
         const vec3 pp = p.centre;
-        const float d3 = wrap_dist(eye, pp);
-        if (d3 < dbg.nearPortDist) {
-            dbg.nearPortDist = d3;
-            dbg.nearPortPos = pp;
-        }
         const Cand c = project(eye, dir, pp);
         const float halfDoor = kCellSize * 0.5f;
-        if (c.along > 0.0f && c.along <= reachM) ++dbg.portReach;
-        if (c.along > 0.0f && c.along <= reachM &&
-            c.off <= slack_for(c.along, halfDoor))
-            ++dbg.portCone;
         if (!consider(c.along, c.off, reachM, halfDoor)) continue;
         if (blocked(reg, w, layer, eye, dir, pp, c.along, entt::null))
             continue;
-        ++dbg.portSeen;
         bestAlong = c.along;
         best.what = Focus::What::Portal;
         best.entity = entt::null;
@@ -151,14 +120,6 @@ Focus focus_pick_debug(const Registry& reg, const World& w, LayerId layer,
     }
 
     return best;
-}
-
-Focus focus_pick(const Registry& reg, const World& w, LayerId layer,
-                 const vec3& eye, const vec3& dir, float reachM,
-                 const Doors& doors, Entity self) {
-    FocusDebug ignored;
-    return focus_pick_debug(reg, w, layer, eye, dir, reachM, doors, ignored,
-                            self);
 }
 
 const char* focus_prompt(const Focus& f, const World& w, const Doors& doors,

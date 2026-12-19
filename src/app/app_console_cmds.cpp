@@ -229,28 +229,6 @@ void step_focus_pick(ConsoleShellState& st, ConsoleShellCtx& ctx) {
                                      ctx.activeLayer, eyeF, aimF, reachF,
                                      ctx.doors, ctx.player);
         ctx.prof.add(kProfFocus, profFocusT0);
-        static const bool kFocusDbg = std::getenv("GIGA_FOCUS_DBG") != nullptr;
-        if (kFocusDbg && ctx.simTick - st.focusSaid > kSimHz) {
-            st.focusSaid = ctx.simTick;
-            game::FocusDebug fd{};
-            game::focus_pick_debug(ctx.reg, ctx.stack.layer(ctx.activeLayer),
-                                   ctx.activeLayer, eyeF, aimF, reachF,
-                                   ctx.doors, fd, ctx.player);
-            std::fprintf(
-                stderr,
-                "[focus] eye(%.1f,%.1f,%.1f) aim(%.2f,%.2f,%.2f)"
-                " | ents %u (в reach %u, в конусе %u, видимых %u)"
-                " | portals %u (в reach %u, в конусе %u, видимых"
-                " %u) -> what=%d dist=%.2f | ближ ent %.1f м"
-                " (%.1f,%.1f,%.1f), ближ door %.1f м"
-                " (%.1f,%.1f,%.1f)\n",
-                eyeF.x, eyeF.y, eyeF.z, aimF.x, aimF.y, aimF.z, fd.entTotal,
-                fd.entReach, fd.entCone, fd.entSeen, fd.portTotal, fd.portReach,
-                fd.portCone, fd.portSeen, static_cast<int>(ctx.focus.what),
-                ctx.focus.dist, fd.nearEntDist, fd.nearEntPos.x, fd.nearEntPos.y,
-                fd.nearEntPos.z, fd.nearPortDist, fd.nearPortPos.x,
-                fd.nearPortPos.y, fd.nearPortPos.z);
-        }
     } else {
         ctx.focus = game::Focus{};
     }

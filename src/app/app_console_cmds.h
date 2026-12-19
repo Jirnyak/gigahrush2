@@ -62,7 +62,6 @@ class LightBridgeState;
 class ParticleBridgeState;
 
 struct ConsoleShellState {
-    std::uint64_t focusSaid = 0;
     CarveResult paintDetach{};
     bool regrowWatchInit = false;
     vec3 carveProbePos{};
