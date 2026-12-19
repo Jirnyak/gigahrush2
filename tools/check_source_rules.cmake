@@ -2297,6 +2297,27 @@ elseif(_ga_n LESS GIGA_ACTIONS_CEILING)
 endif()
 message("GIGA_ACTIONS mentions=${_ga_n}/${GIGA_ACTIONS_CEILING}")
 
+# Ловушка: GLOB собирает любой .cpp из каталога, даже неотслеженный, — снесённый файл из старой рабочей копии молча возвращается в сборку.
+set(GIGA_GRAVES
+    "src/game/samosbor.cpp" "src/game/samosbor.h"
+    "src/sim/diffusion.cpp" "src/sim/diffusion.h"
+    "src/game/growth.cpp" "src/game/growth.h"
+    "src/game/brains/brain_registry.cpp" "src/game/brains/brain_registry.h"
+    "tests/suite_samosbor.inl" "tests/suite_samosbor2.inl"
+    "tests/suite_samosborhud.inl" "tests/suite_diffusion.inl")
+set(_gg_back 0)
+foreach(_g IN LISTS GIGA_GRAVES)
+    if(EXISTS "${GIGA_ROOT}/${_g}")
+        math(EXPR _gg_back "${_gg_back} + 1")
+        list(APPEND GIGA_FAILURES "снесённый файл вернулся: ${_g} — он снят словом владельца и лежит в истории git; сотри его из рабочего каталога, в индекс не добавляй (AGENTS.md, «Рабочий каталог целиком не коммитится»)")
+    endif()
+endforeach()
+list(LENGTH GIGA_GRAVES _gg_n)
+if(_gg_n LESS 12)
+    list(APPEND GIGA_FAILURES "список снесённых файлов GIGA_GRAVES короче 12 строк (${_gg_n}): строки из него не вычёркивают")
+endif()
+message("GIGA_GRAVES listed=${_gg_n} back=${_gg_back}")
+
 list(LENGTH GIGA_FAILURES GIGA_FAILURE_COUNT)
 if(GIGA_FAILURE_COUNT GREATER 0)
     message("GIGA_SOURCE_RULES=FAIL")
