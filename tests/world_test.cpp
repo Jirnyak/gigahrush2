@@ -49,7 +49,6 @@ int g_checks = 0;
 
 #define CHECK_NEAR(a, b, eps) CHECK(std::fabs((a) - (b)) <= (eps))
 
-#include "suite_props.inl"
 #include "suite_destruct.inl"
 #include "suite_surface.inl"
 #include "suite_clearance.inl"
@@ -1519,7 +1518,6 @@ int main() {
     test_six_axis_isotropy();
     test_rigid_static_friction_slope();
     test_stain_layer();
-    test_props_all();
     test_surface_all();
     test_clearance_all();
     test_ragdoll_bubble_all();

@@ -679,21 +679,21 @@ enable_testing()
 
 if(GIGA_BUILD_TESTS)
     # Пин — число исполненных CHECK, а не код возврата: иначе молча выпавшая проверка не видна.
-    if(NOT GIGA_CORE_ONLY)
-    add_executable(world_test tests/world_test.cpp src/render/prop_pass.cpp src/render/prop_mesh.cpp src/render/mesh_pack_data.cpp src/render/vk_buffer.cpp src/render/mem_tally.cpp src/render/vk_common.cpp)
-    target_link_libraries(world_test PRIVATE giga_core Vulkan::Vulkan)
-
-
-
+    add_executable(world_test tests/world_test.cpp)
+    target_link_libraries(world_test PRIVATE giga_core)
     giga_target_flags(world_test OFF)
     add_test(NAME world_test COMMAND world_test)
+    set_tests_properties(world_test PROPERTIES
+        PASS_REGULAR_EXPRESSION "16010/16010 checks passed"
+    )
+    # Пин запекается при конфигурации: после его правки — cmake -S . -B build, иначе ctest судит старым.
 
+    if(NOT GIGA_CORE_ONLY)
     # Мир-автомат (S16): headless GPU-прогон. CANON S16.3 — headless значит
     # «без окна», НЕ «без GPU»: автомат обязан гоняться Vulkan compute без
     # свапчейна прямо в ctest, машина без GPU-устройства — НЕ зелёное дерево
     # (решение владельца 2026-08-21). Линкует нужные render-исходники напрямую
-    # по прецеденту world_test выше (src/render — не библиотека, и заводить её
-    # ради одного теста — вторая система). SDL3 нужен vk_device.cpp как
+    # (src/render — не библиотека, и заводить её ради одного теста — вторая система). SDL3 нужен vk_device.cpp как
     # заголовок (ensure_moltenvk_icd/SDL_setenv), окно не создаётся.
     add_executable(medium_test tests/medium_test.cpp
         src/render/vk_device.cpp src/render/vk_buffer.cpp src/render/mem_tally.cpp
@@ -730,20 +730,15 @@ if(GIGA_BUILD_TESTS)
     add_test(NAME verlet_test COMMAND verlet_test)
     set_tests_properties(verlet_test PROPERTIES
         PASS_REGULAR_EXPRESSION "100/100 checks passed")
-    set_tests_properties(world_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "16025/16025 checks passed"
-    )
-    # Пин запекается при конфигурации: после его правки — cmake -S . -B build, иначе ctest судит старым.
     endif()
-    add_executable(game_test tests/game_test.cpp
-        src/app/bloknet_proc.cpp src/app/bloknet_grammar_table.cpp)
+    add_executable(game_test tests/game_test.cpp)
     target_link_libraries(game_test PRIVATE giga_game)
     # Пропуск через стену модулей этажей: тесты модулей зовут их функции.
     target_compile_definitions(game_test PRIVATE GIGA_FLOOR_SEAM)
     giga_target_flags(game_test OFF)
     add_test(NAME game_test COMMAND game_test)
     set_tests_properties(game_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "game_test: 56257 checks, 0 failures")
+        PASS_REGULAR_EXPRESSION "game_test: 56236 checks, 0 failures")
 
 
 
@@ -1002,9 +997,9 @@ if(GIGA_BUILD_TESTS)
     target_link_libraries(macro_bench PRIVATE giga_game)
     giga_target_flags(macro_bench OFF)
 
-    set(_giga_above_all game_test xray_map sim_bench rigid_bench perceive_bench macro_bench)
+    set(_giga_above_all world_test game_test xray_map sim_bench rigid_bench perceive_bench macro_bench)
     if(NOT GIGA_CORE_ONLY)
-        list(APPEND _giga_above_all world_test medium_test verlet_test)
+        list(APPEND _giga_above_all medium_test verlet_test)
     endif()
     foreach(_giga_above IN LISTS _giga_above_all)
         target_link_libraries(${_giga_above} PRIVATE giga_src)

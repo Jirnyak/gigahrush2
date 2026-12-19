@@ -44,6 +44,11 @@ static_assert(kMaxBodies == (1u << 17) && kPropReserve == 44032,
 constexpr uint32_t mesh_set_cap(MeshSet set) {
     return set == MeshSet::Static ? kRootPropInstances : kMaxBodies;
 }
+static_assert(mesh_range(MeshSet::Dynamic, kMeshCount - 1) == kMeshRangeCount - 1 &&
+                  range_mesh(mesh_range(MeshSet::Dynamic, kMeshCount - 1)) == kMeshCount - 1 &&
+                  range_set(mesh_range(MeshSet::Dynamic, kMeshCount - 1)) ==
+                      static_cast<int>(MeshSet::Dynamic),
+              "диапазон = набор × kMeshCount + меш: обратим и плотно лежит в kMeshRangeCount");
 
 class PropPass {
 public:
