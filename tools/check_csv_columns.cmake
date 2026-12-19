@@ -386,6 +386,7 @@ set(GIGA_CSV_COLUMNS
     "floors.csv:population:LIVE:.population"
     "floors.csv:mix:LIVE:factionMix"
     "floors.csv:danger:WRITEONLY:hostility"
+    "floors.csv:mobs:WRITEONLY:.mobs"
     "floors.csv:age_lo:LIVE:.minAge"
     "floors.csv:age_hi:LIVE:.maxAge"
     "floors.csv:ru:LIVE:kFloorTitleRu"
