@@ -1377,7 +1377,14 @@ int main(int argc, char** argv) {
         }
 
         const auto profNavT0 = prof_now();
-        if (nav.step(simTick)) {
+        bool navFresh = nav.step(simTick);
+        // вход не по лифту: кадр ждёт свежую перепечку, иначе тик её входа задаёт скорость потока и прогон не повторяется
+        while (!navFresh && liftRide.phase == giga::app::LiftRide::Idle &&
+               !nav.ready() && nav.baking()) {
+            SDL_Delay(1);
+            navFresh = nav.step(simTick);
+        }
+        if (navFresh) {
             const LayerId l = reg.valid(player)
                                   ? reg.get<Transform>(player).layer
                                   : activeLayer;
