@@ -656,7 +656,6 @@ int main(int argc, char** argv) {
     game::CraftingState& crafting = core.tower.crafting;
     std::uint32_t crafted = 0, scrapped = 0, recipesLearned = 0;
     bool showConsole = false;
-    bool showBloknet = false;
     bool consoleFocus = false;
     InvUiState invUi;
     Entity lootEntity = entt::null;
@@ -763,7 +762,6 @@ int main(int argc, char** argv) {
         .wireClockReset = wireClockReset,
         .clothClockReset = clothClockReset,
         .showConsole = showConsole,
-        .showBloknet = showBloknet,
         .tellerEntity = tellerEntity,
         .convState = convState,
         .lootEntity = lootEntity,
@@ -868,7 +866,7 @@ int main(int argc, char** argv) {
     }
 
     game::Console console;
-    giga::app::register_shell_commands(console, consoleState);
+    giga::app::register_shell_commands(console);
     BloknetUiState bloknetUi{};
     int terminalTab = 0;
     audio::AudioSystem audioSys;
@@ -1065,7 +1063,6 @@ int main(int argc, char** argv) {
         .showHud = showHud,
         .showConsole = showConsole,
         .consoleFocus = consoleFocus,
-        .showBloknet = showBloknet,
         .attackHeld = attackHeld,
         .rmbHeld = rmbHeld,
         .reliefWanted = reliefWanted,
@@ -2155,8 +2152,6 @@ int main(int argc, char** argv) {
                 .consoleLog = consoleLog,
                 .consoleHistory = consoleHistory,
                 .consoleHistPos = consoleHistPos,
-                .bloknetToggle = consoleState.bloknetToggle,
-                .showBloknet = showBloknet,
                 .bloknetUi = bloknetUi,
                 .terminalTab = terminalTab,
                 .invUi = invUi,

@@ -154,8 +154,6 @@ struct GameUiDispatchCtx {
     std::vector<std::string>& consoleHistory;
     int& consoleHistPos;
 
-    bool& bloknetToggle;
-    bool& showBloknet;
     BloknetUiState& bloknetUi;
     int& terminalTab;
 

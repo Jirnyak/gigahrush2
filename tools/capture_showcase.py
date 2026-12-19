@@ -85,7 +85,6 @@ KNOWN_CONSOLE_VERBS = frozenset({
     "sphere",
     "carve",
     "carry",
-    "bloknet",
 })
 
 # Verified floor numbers claimed in data/floors.csv (all 20 playable floors)
@@ -253,21 +252,6 @@ SHOWCASE_MATRIX: Tuple[ShowcaseShot, ...] = (
         inspect_focus=(
             "Exact side-by-side comparison vs f6_khrushi_street (2K) and f6_mip1_1k (1K): "
             "minimum-spec VRAM budget and zero broken normals/mip artefacts at 512."
-        ),
-    ),
-    ShowcaseShot(
-        shot_id="f6_bloknet_ui",
-        floor=6,
-        floor_name="khrushi",
-        title="Floor 6 (Khrushi) — Khrushnet Blok-Board CRT Terminal UI",
-        category="crt_ui",
-        frames=240,
-        mip_skip=0,
-        exec_script="goto 15 32 3; look 0.60 0.12; bloknet; wait 15; pos",
-        inspect_focus=(
-            "Khrushnet Blok-Board CRT terminal overlay over clean F6 street backdrop: Soviet-punk "
-            "phosphor green/amber KIPiA styling, 0px rounding, crisp Cyrillic legibility, zero glyph "
-            "clipping or overlap."
         ),
     ),
 )

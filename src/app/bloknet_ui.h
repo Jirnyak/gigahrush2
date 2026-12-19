@@ -72,7 +72,5 @@ struct BloknetUiState {
 
 void bloknet_ensure_loaded(BloknetUiState& state);
 void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap);
-void draw_bloknet_ui(bool* p_open, BloknetUiState& state,
-                     const BloknetLiveSnap& snap);
 
 }

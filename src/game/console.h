@@ -128,8 +128,6 @@ class Console {
 public:
     static constexpr std::size_t kMaxCommands = 64;
 
-    bool add(const ConsoleCommand& cmd);
-
     bool exec(ConsoleContext& ctx, const char* line, char* out, std::size_t cap);
 
     std::uint32_t complete(const ConsoleContext& ctx, const char* line,
@@ -139,6 +137,8 @@ public:
     const ConsoleCommand& at(std::size_t i) const { return commands_[i]; }
 
 private:
+    friend bool console_register_defaults(Console& con);
+    bool add(const ConsoleCommand& cmd);
     const ConsoleCommand* find(const char* name) const;
 
     ConsoleCommand commands_[kMaxCommands] = {};

@@ -457,7 +457,6 @@ game::RideResult lift_swap(SaveBridgeCtx& ctx, LiftRideState& lift, int dst,
 void clear_transient_ui_and_world(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.shell.close_window();
     ctx.showConsole = false;
-    ctx.showBloknet = false;
     ctx.tellerEntity = entt::null;
     game::session_end(ctx.reg, ctx.convState.session);
     ctx.lootEntity = entt::null;

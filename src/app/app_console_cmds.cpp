@@ -63,15 +63,6 @@ namespace giga::app {
 
 namespace {
 
-bool* g_bloknetToggleSlot = nullptr;
-
-bool cmd_bloknet(game::ConsoleContext&, int, const char* const*, char* out,
-                 std::size_t cap) {
-    if (g_bloknetToggleSlot) *g_bloknetToggleSlot = true;
-    std::snprintf(out, cap, "ХРУЩНЕТ: переключение терминала борды");
-    return true;
-}
-
 game::ConvContext make_conv_ctx(const ConsoleShellCtx& ctx) {
     game::ConvContext c;
     c.cond = &ctx.condView;
@@ -167,12 +158,9 @@ void emit_geom_changed(ConsoleShellCtx& ctx, game::GeomWriter who, LayerId layer
 
 }
 
-void register_shell_commands(game::Console& console, ConsoleShellState& st) {
+void register_shell_commands(game::Console& console) {
     if (!game::console_register_defaults(console))
         std::fprintf(stderr, "[console] duplicate default command REFUSED\n");
-    g_bloknetToggleSlot = &st.bloknetToggle;
-    console.add({"bloknet", "bloknet", "открыть/закрыть локальную борду Хрущнет",
-                 &cmd_bloknet, nullptr});
 }
 
 void refresh_console_ctx(ConsoleShellCtx& ctx) {
@@ -275,20 +263,20 @@ void poll_sdl_events(ConsoleShellCtx& ctx) {
                 exec_shell_command(ctx, "menu");
             } else if (ctx.shell.playing()) {
                 if (btn == SDL_GAMEPAD_BUTTON_WEST &&
-                    ctx.shell.window == UiWindow::None && !ctx.showConsole && !ctx.showBloknet) {
+                    ctx.shell.window == UiWindow::None && !ctx.showConsole) {
                     exec_shell_command(ctx, "interact");
                 } else if (btn == SDL_GAMEPAD_BUTTON_NORTH &&
                            (ctx.shell.window == UiWindow::None ||
                             ctx.shell.window == UiWindow::Inventory) &&
-                           !ctx.showConsole && !ctx.showBloknet) {
+                           !ctx.showConsole) {
                     exec_shell_command(ctx, "inventory");
                 } else if (btn == SDL_GAMEPAD_BUTTON_BACK &&
                            (ctx.shell.window == UiWindow::None ||
                             ctx.shell.window == UiWindow::Journal) &&
-                           !ctx.showConsole && !ctx.showBloknet) {
+                           !ctx.showConsole) {
                     exec_shell_command(ctx, "journal");
                 } else if (btn == SDL_GAMEPAD_BUTTON_EAST &&
-                           (ctx.shell.window != UiWindow::None || ctx.showBloknet || ctx.showConsole)) {
+                           (ctx.shell.window != UiWindow::None || ctx.showConsole)) {
                     exec_shell_command(ctx, "menu");
                 }
             }
@@ -309,8 +297,7 @@ void poll_sdl_events(ConsoleShellCtx& ctx) {
                 // При активном текстовом поле (поиск, пост Хрущнета, консоль) буквенные бинды
                 // включая kBindTyping (I/ш, J/о) блокируются — пропускаем только Esc/консоль.
                 const bool typing = ctx.showConsole || wantText ||
-                                    ctx.shell.window != UiWindow::None ||
-                                    ctx.showBloknet;
+                                    ctx.shell.window != UiWindow::None;
                 const game::KeyBind* kb = ctx.binds.find_scancode(
                     static_cast<std::uint16_t>(e.key.scancode));
                 if (kb &&
@@ -400,17 +387,10 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
         if (ctx.shell.playing() && ctx.showConsole) {
             ctx.showConsole = false;
             sync_mouse_capture(ctx.input, ctx.window,
-                               ctx.shell.window == UiWindow::None &&
-                                   !ctx.showBloknet);
-        } else if (ctx.shell.playing() && ctx.showBloknet) {
-            ctx.showBloknet = false;
-            sync_mouse_capture(ctx.input, ctx.window,
-                               ctx.shell.window == UiWindow::None &&
-                                   !ctx.showConsole);
+                               ctx.shell.window == UiWindow::None);
         } else if (ctx.shell.playing() && ctx.shell.window != UiWindow::None) {
             ctx.shell.close_window();
-            sync_mouse_capture(ctx.input, ctx.window,
-                               !ctx.showConsole && !ctx.showBloknet);
+            sync_mouse_capture(ctx.input, ctx.window, !ctx.showConsole);
         } else {
             ctx.shell.screen = ctx.shell.screen == AppScreen::Pause
                                    ? AppScreen::Playing
@@ -421,7 +401,7 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
             sync_mouse_capture(ctx.input, ctx.window,
                                ctx.shell.playing() &&
                                    ctx.shell.window == UiWindow::None &&
-                                   !ctx.showConsole && !ctx.showBloknet);
+                                   !ctx.showConsole);
         }
     }
     if (has(ConsoleRequest::Hud)) ctx.showHud = !ctx.showHud;
@@ -430,8 +410,7 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
         ctx.consoleFocus = ctx.showConsole;
         if (ctx.showConsole) {
             sync_mouse_capture(ctx.input, ctx.window, false);
-        } else if (ctx.shell.playing() && ctx.shell.window == UiWindow::None &&
-                   !ctx.showBloknet) {
+        } else if (ctx.shell.playing() && ctx.shell.window == UiWindow::None) {
             sync_mouse_capture(ctx.input, ctx.window, true);
         }
     }

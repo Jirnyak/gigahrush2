@@ -439,7 +439,7 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
     hctx.pool = &ctx.pool;
     hctx.player = ctx.player;
     hctx.stereo3d = ctx.stereoFrame;
-    hctx.hideCrosshair = ctx.showBloknet || ctx.showConsole ||
+    hctx.hideCrosshair = ctx.showConsole ||
                          ctx.shell.window != UiWindow::None ||
                          !ctx.shell.playing();
     hctx.tick = ctx.simTick;
@@ -484,7 +484,7 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
     if (ctx.speechLine != nullptr && ctx.speechLine[0] != '\0') {
         hctx.speechLine = ctx.speechLine;
     }
-    if (!ctx.showBloknet) hud_ui_draw(hctx);
+    hud_ui_draw(hctx);
 }
 
 void draw_inventory_modal(GameUiDispatchCtx& ctx) {
@@ -1042,7 +1042,7 @@ void draw_craft_modal(GameUiDispatchCtx& ctx) {
             if (!craftOpen) {
                 wasCraftOpen = false;
                 ctx.shell.close_window();
-                if (ctx.shell.playing() && !ctx.showConsole && !ctx.showBloknet)
+                if (ctx.shell.playing() && !ctx.showConsole)
                     sync_mouse_capture(ctx, true);
             }
         }
@@ -2919,26 +2919,7 @@ void draw_game_ui_dispatch(GameUiDispatchCtx& ctx) {
                         ctx.consoleInputCap, ctx.console, ctx.consoleCtx,
                         ctx.consoleLog, ctx.consoleHistory, ctx.consoleHistPos);
         if (wasOpen && !ctx.showConsole && ctx.shell.playing() &&
-            ctx.shell.window == UiWindow::None && !ctx.showBloknet)
-            sync_mouse_capture(ctx, true);
-    }
-
-    if (ctx.bloknetToggle) {
-        ctx.bloknetToggle = false;
-        ctx.showBloknet = !ctx.showBloknet;
-        if (ctx.showBloknet) {
-            ctx.showConsole = false;
-            sync_mouse_capture(ctx, false);
-        } else if (ctx.shell.playing() && ctx.shell.window == UiWindow::None) {
-            sync_mouse_capture(ctx, true);
-        }
-    }
-    if (ctx.showBloknet) {
-        const bool wasOpen = ctx.showBloknet;
-        const BloknetLiveSnap bsnap = make_bloknet_snap(ctx);
-        draw_bloknet_ui(&ctx.showBloknet, ctx.bloknetUi, bsnap);
-        if (wasOpen && !ctx.showBloknet && ctx.shell.playing() &&
-            ctx.shell.window == UiWindow::None && !ctx.showConsole)
+            ctx.shell.window == UiWindow::None)
             sync_mouse_capture(ctx, true);
     }
 

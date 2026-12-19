@@ -67,7 +67,6 @@ struct ConsoleShellState {
     vec3 carveProbePos{};
     bool carveProbeInit = false;
     std::vector<std::pair<std::uint32_t, CellType>> carveProbeAtoms;
-    bool bloknetToggle = false;
 };
 
 struct ConsoleShellCtx {
@@ -128,7 +127,6 @@ struct ConsoleShellCtx {
     bool& showHud;
     bool& showConsole;
     bool& consoleFocus;
-    bool& showBloknet;
 
     bool& attackHeld;
     bool& rmbHeld;
@@ -179,7 +177,7 @@ struct ConsoleShellCtx {
                                    std::uint32_t, CarveTiming*) = nullptr;
 };
 
-void register_shell_commands(game::Console& console, ConsoleShellState& st);
+void register_shell_commands(game::Console& console);
 
 void refresh_console_ctx(ConsoleShellCtx& ctx);
 

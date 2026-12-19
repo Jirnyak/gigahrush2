@@ -180,7 +180,6 @@ struct SaveBridgeCtx {
     bool& wireClockReset;
     bool& clothClockReset;
     bool& showConsole;
-    bool& showBloknet;
     Entity& tellerEntity;
     game::ConvState& convState;
     Entity& lootEntity;
