@@ -100,7 +100,7 @@ face/deck) — стадию можно тюнить, не перекатывая
 3. Эрозия кромок (дисковый punch как padic punch_holes) — не делалась.
 4. Пропсы: лампы-маяки на консолях, терминалы, свет под мостами —
    ~~blame_module.cpp пуст~~ `blame_place` ставит свет, пропы и ящики словами
-   `place_prop_hanging`/`place_prop_standing`, `attach_prop_light`,
+   `put_prop` (свои `bl_hang`/`bl_stand`), `attach_prop_light`,
    `attach_crate` по своим координатам (CANON S23), менять `main.cpp`
    не нужно.
 5. Вертикальные связки банд лабиринта (сейчас между бандами только шахты,
