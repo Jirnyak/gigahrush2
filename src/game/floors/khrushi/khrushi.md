@@ -12,7 +12,7 @@
 |---|---|
 | `khrushi.h` | Манифест: гравитация `kKhrushiGravity = NegZ`, земля `kKhrushiGroundCoord = 3`, версия генерации `kKhrushiGenVersion`, экспорт столбов/входов/крыш (`khrushi_poles`, `khrushi_entrances`, `khrushi_roofs`, `kKhrushiPoleTopH`) — ОДИН источник позиций для генератора, расстановщика и проводов |
 | `khrushi_gen.cpp` | Геометрия: план-и-штамп + `khrushi_rooms` + `khrushi_doorways` (0) + `khrushi_bake_antourage` (провода) |
-| `khrushi_module.cpp` | `khrushi_place` — расстановщик модуля (столбец `place` строки модуля): фонари, лампы подъездов, мебель квартир по объявленным глаголам комнат (`kKhrushiFurniture`) и по мобу на крышу (`kKhrushiRoofMobs` через `spawn_mob_at`) |
+| `khrushi_module.cpp` | `khrushi_place` — расстановщик модуля (столбец `place` строки модуля): фонари, лампы подъездов, мебель квартир по объявленным глаголам комнат (`kKhrushiFurniture`); `khrushi_points` — вход точек воплощения (столбец `points`): по точке мобов на крышу |
 
 ## Небо — это низ плиты
 

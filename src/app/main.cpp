@@ -2296,7 +2296,7 @@ int main(int argc, char** argv) {
                     const game::RideResult r = cb->save.streamer.travel(
                         cb->save.stack, cb->save.registry, cb->save.reg,
                         cb->save.pool, cb->save.player, cb->save.currentFloor,
-                        -1, game::kArrivalCoord, pid);
+                        -1, game::kArrivalCoord, pid, cb->save.simTick);
                     (void)giga::app::arrive_after_ride(cb->save, cb->lift, r,
                                                        -1);
                 }};

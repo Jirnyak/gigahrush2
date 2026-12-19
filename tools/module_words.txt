@@ -49,12 +49,6 @@ kNoLight                     # blame,khrushi,padic
 light_row                    # blame,khrushi,padic
 LightId                      # все модули: носитель значения light_row
 
-# --- game/mob_kind.h
-MobKind                      # khrushi
-
-# --- game/mob_spawn.h
-spawn_mob_at                 # khrushi
-
 # --- game/network.h
 NetworkNodeKind              # padic
 NetworkTopology              # blame,khrushi,padic
@@ -96,9 +90,11 @@ Doorway                      # blame,khrushi,padic
 FloorRooms                   # blame,khrushi,padic
 RoomBox                      # blame,khrushi,padic
 RoomId                       # khrushi,padic
+SpawnPoints                  # hub_zero,khrushi
 kNoRoom                      # blame,khrushi,padic
 kRoomTagHermetic             # blame
 room_declare                 # blame,khrushi,padic
+spawn_point                  # hub_zero,khrushi
 
 # --- game/verb_table.h
 kVerbCount                   # blame,khrushi,padic

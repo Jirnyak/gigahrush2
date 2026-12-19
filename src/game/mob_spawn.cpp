@@ -1,5 +1,6 @@
 #include "game/mob_spawn.h"
 
+#include <numeric>
 #include <vector>
 
 #include "core/math.h"
@@ -13,6 +14,7 @@
 #include "game/fast_travel.h"
 #include "game/npc_ref.h"
 #include "game/settle.h"
+#include "game/tier.h"
 #include "game/wander.h"
 #include "sim/physics.h"
 #include "world/anchor.h"
@@ -46,66 +48,46 @@ vec3 mob_half_extents(const MobDef& def) {
     return vec3{halfXy, halfXy, static_cast<float>(def.heightMm) / 2000.0f};
 }
 
-vec3 mob_stand_pos(int cx, int cy, int cz, const vec3& half) {
-    return wrap_pos(
-        vec3{(static_cast<float>(wrap_macro(cx)) + 0.5f) * kCellSize,
-             (static_cast<float>(wrap_macro(cy)) + 0.5f) * kCellSize,
-             static_cast<float>(wrap_macro(cz)) * kCellSize + half.z},
-        kWorldExtent);
+MobKind mob_row_by_tier(std::uint8_t floorTier, std::uint32_t roll) {
+    std::uint32_t total = 0;
+    for (const MobDef& def : kMobTable) total += tier_match(def.tier, floorTier);
+    roll %= total;
+    for (const MobDef& def : kMobTable) {
+        const std::uint32_t w = tier_match(def.tier, floorTier);
+        if (roll < w) return static_cast<MobKind>(def.kind);
+        roll -= w;
+    }
+    return static_cast<MobKind>(0);
 }
 
-vec3 mob_stand_pos(const World& world, int cx, int cy, int cz, const vec3& half) {
-    const int wx = wrap_macro(cx);
-    const int wy = wrap_macro(cy);
-    const int wz = wrap_macro(cz);
-    vec3 pos{(static_cast<float>(wx) + 0.5f) * kCellSize,
-             (static_cast<float>(wy) + 0.5f) * kCellSize,
-             (static_cast<float>(wz) + 0.5f) * kCellSize};
-
-    const CellStep d = regime_down(world.gravity().regime);
-    if (d.x == 0 && d.y == 0 && d.z == 0) return pos;
-
-    const int upAxis = d.z != 0 ? 2 : (d.y != 0 ? 1 : 0);
-    const int upSign = -(d.x + d.y + d.z);
-    const int sx = wrap_macro(wx + d.x);
-    const int sy = wrap_macro(wy + d.y);
-    const int sz = wrap_macro(wz + d.z);
-    const SurfaceFace sf = surface_face_at(
-        world.grid(), sx, sy, sz, anchor_face_pack(upAxis, upSign));
-
-    float standM = 0.0f;
-    if (sf.columns > 0) {
-        const int supCoord = upAxis == 0 ? sx : (upAxis == 1 ? sy : sz);
-        const int edgeSub =
-            upSign > 0 ? static_cast<int>(sf.layer) + 1
-                       : static_cast<int>(sf.layer);
-        standM = static_cast<float>(supCoord) * kCellSize +
-                 static_cast<float>(edgeSub) * kVoxelSize;
-    } else {
-        const int cellCoord = upAxis == 0 ? wx : (upAxis == 1 ? wy : wz);
-        standM = static_cast<float>(cellCoord + (upSign > 0 ? 0 : 1)) * kCellSize;
-    }
-
-    if (upAxis == 0) pos.x = standM;
-    else if (upAxis == 1) pos.y = standM;
-    else pos.z = standM;
-
-    return wrap_pos(stand_centre(world, pos, half), kWorldExtent);
+vec3 place_foot(const World& world, Place at) {
+    const std::size_t cell = place_cell(at);
+    const int atom = place_atom(at);
+    const int c[3] = {static_cast<int>(cell % kMacroDim),
+                      static_cast<int>(cell / kMacroDim % kMacroDim),
+                      static_cast<int>(cell / kMacroDim / kMacroDim)};
+    const int a[3] = {atom % kSubDim, atom / kSubDim % kSubDim,
+                      atom / kSubDim / kSubDim};
+    const CellStep d = regime_down(world.gravity().effective_regime());
+    const float down[3] = {static_cast<float>(d.x), static_cast<float>(d.y),
+                           static_cast<float>(d.z)};
+    float m[3];
+    for (int i = 0; i < 3; ++i)
+        m[i] = static_cast<float>(c[i]) * kCellSize +
+               (static_cast<float>(a[i]) + 0.5f + 0.5f * down[i]) * kVoxelSize;
+    return vec3{m[0], m[1], m[2]};
 }
 
 // headHash — на голову: общий хеш стаи дал бы всей комнате один цвет и один такт удара
-Entity emplace_mob(Registry& reg, const World* world, LayerId layer,
-                   MobKind kind, const MobDef& def, std::uint8_t level,
-                   int cx, int cy, int cz, std::uint32_t headHash,
+Entity emplace_mob(Registry& reg, LayerId layer, MobKind kind,
+                   const MobDef& def, const vec3& pos, std::uint32_t headHash,
                    std::uint8_t packId, std::uint64_t tick) {
     const vec3 half = mob_half_extents(def);
-    const std::uint16_t hp = mob_hp_at_level(def.hp, level);
+    const std::uint16_t hp = def.hp;
 
     Entity e = reg.create();
     Transform tr;
-    // Centre the body on the cell and sit it on the real support surface.
-    tr.pos = world ? mob_stand_pos(*world, cx, cy, cz, half)
-                   : mob_stand_pos(cx, cy, cz, half);
+    tr.pos = pos;
     tr.layer = layer;
     reg.emplace<Transform>(e, tr);
     reg.emplace<Velocity>(e);
@@ -135,9 +117,9 @@ Entity emplace_mob(Registry& reg, const World* world, LayerId layer,
 
     // Universal mass ([ecs/components.h]): the table's authored kilograms.
     reg.emplace<Mass>(e, Mass{static_cast<float>(def.massG) * 0.001f});
-    reg.emplace<MobRef>(e, MobRef{static_cast<std::uint8_t>(kind), level,
+    reg.emplace<MobRef>(e, MobRef{static_cast<std::uint8_t>(kind), packId,
                                   static_cast<std::int16_t>(hp),
-                                  static_cast<std::int16_t>(hp), packId});
+                                  static_cast<std::int16_t>(hp)});
     Acting act{};
     const std::uint32_t staggerMs = headHash % (def.attackCdMs + 1u);
     act_start(act, kActMaul, ActCarrier{.lenMs = staggerMs}, tick);
@@ -147,18 +129,42 @@ Entity emplace_mob(Registry& reg, const World* world, LayerId layer,
 
 } // namespace
 
-Entity spawn_mob_at(Registry& reg, LayerId layer, MobKind kind,
-                    std::uint8_t level, int cx, int cy, int cz,
-                    std::uint32_t salt, std::uint64_t tick) {
-    if (static_cast<std::size_t>(kind) >= kMobKindCount) return entt::null;
-    const MobDef& def = mob_def(kind);
-    const std::uint8_t lv = level < 1 ? 1 : (level > 12 ? 12 : level);
-    // Same scramble family the pack placer feeds emplace_mob, so two console
-    // spawns in a row do not share colour jitter or swing in lockstep.
-    const std::uint32_t headHash =
-        (salt ^ 0x9e3779b9u) * 0x85ebca6bu + static_cast<std::uint32_t>(kind);
-    return emplace_mob(reg, /*world=*/nullptr, layer, kind, def, lv, cx, cy, cz,
-                       headHash, /*packId=*/0, tick);
+EmbodyCensus embody_points(Registry& reg, const World& world, LayerId layer,
+                           const SpawnPoints& pts, std::uint32_t first,
+                           std::uint32_t last, const EmbodyOrder& order,
+                           std::uint64_t tick, std::vector<Entity>& bodies) {
+    EmbodyCensus census;
+    if (last > pts.count) last = pts.count;
+    std::vector<std::uint32_t> mobPoints;
+    for (std::uint32_t i = first; i < last; ++i)
+        if (pts.at[i].who == SpawnWho::Mob || pts.at[i].who == SpawnWho::MobRow)
+            mobPoints.push_back(i);
+    const std::uint32_t n = static_cast<std::uint32_t>(mobPoints.size());
+    census.mobPoints = n;
+    if (n == 0) return census;
+
+    // шаг по списку точек около золотого сечения и взаимно прост с n: n тел занимают n разных точек
+    std::uint32_t stride = n * 618u / 1000u;
+    if (stride == 0) stride = 1;
+    while (std::gcd(stride, n) != 1u) ++stride;
+    const std::uint32_t start = hash_u32(order.seed ^ 0x6D6F6273u) % n;
+
+    for (std::uint32_t k = 0; k < order.mobs; ++k) {
+        const SpawnPoint& pt = pts.at[mobPoints[static_cast<std::size_t>(
+            (start + static_cast<std::uint64_t>(k) * stride) % n)]];
+        const std::uint32_t head = hash2(order.seed ^ 0x6D6F6273u, k);
+        const MobKind kind =
+            pt.who == SpawnWho::MobRow && pt.row < kMobKindCount
+                ? static_cast<MobKind>(pt.row)
+                : mob_row_by_tier(order.tier, hash_u32(head ^ 0x74696572u));
+        const MobDef& def = mob_def(kind);
+        const vec3 pos = wrap_pos(
+            stand_centre(world, place_foot(world, pt.at), mob_half_extents(def)),
+            kWorldExtent);
+        bodies.push_back(emplace_mob(reg, layer, kind, def, pos, head, 0, tick));
+        ++census.mobs;
+    }
+    return census;
 }
 
 std::uint32_t count_layer_mobs(const Registry& reg, LayerId layer) {

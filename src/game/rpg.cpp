@@ -302,8 +302,8 @@ std::int16_t melee_damage(const RpgStats& r, ItemId weaponId,
     return static_cast<std::int16_t>(out > 32767 ? 32767 : (out < 0 ? 0 : out));
 }
 
-std::uint32_t xp_for_monster_kill(MobKind kind, std::uint8_t monsterLevel) {
-    return scale_kill_xp(kMobTable[static_cast<std::size_t>(kind)].killXp, monsterLevel);
+std::uint32_t xp_for_monster_kill(MobKind kind) {
+    return kMobTable[static_cast<std::size_t>(kind)].killXp;
 }
 
 std::uint32_t xp_for_npc_kill(std::uint8_t npcLevel) {

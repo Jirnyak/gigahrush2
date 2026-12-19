@@ -7,10 +7,12 @@
 #include <chrono>
 #include <cstdio>
 
+#include "core/rng.h"
 #include "ecs/components.h"
 #include "game/embody.h"
 #include "game/embody_player.h"
 #include "game/floor_gen.h"
+#include "game/mob_spawn.h"
 #include "world/floor_awaken.h"
 #include "game/settle.h"
 #include "sim/physics.h"
@@ -35,6 +37,7 @@ void FloorStreamer::init(LevelStack& stack, FloorColumn& column, int keepRadius)
     const int slots = 2 * keepRadius_ + 2;
     prebuildBake_.reset();
     prebuildZones_.reset();
+    prebuildPoints_.reset();
     prebuildModule_ = kInvalidModule;
     prebuildNumber_ = FloorRegistry::kNoFloor;
     prebuildSlot_ = kInvalidLayer;
@@ -65,9 +68,10 @@ void FloorStreamer::free_slot(LayerId slot) {
 }
 
 std::unique_ptr<FloorRooms> FloorStreamer::declare_zones(
-    int number, FloorKind kind, std::uint32_t seed) const {
+    const World& world, SpawnPoints& points, int number, FloorKind kind,
+    std::uint32_t seed) const {
     auto zones = std::make_unique<FloorRooms>();
-    rooms_build(*zones, number, kind, seed);
+    rooms_build(*zones, points, world, number, kind, seed);
     return zones;
 }
 
@@ -175,6 +179,31 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
                      settle.settledSubSupport);
 }
 
+void FloorStreamer::embody_mobs(Registry& ecs, const World& world, int number,
+                                const FloorRow& row, const SpawnPoints& points,
+                                std::vector<Entity>& bodies, LayerId layer,
+                                std::uint64_t tick) {
+    const std::size_t before = bodies.size();
+    const EmbodyCensus c =
+        embody_points(ecs, world, layer, points, 0, points.count,
+                      EmbodyOrder{row.mobs, row.seed, row.tier}, tick, bodies);
+    std::fprintf(stderr,
+                 "[voploshenie] этаж %d: мобов в столбе %u, тир этажа %u, точек "
+                 "мобов %u, воплощено %u, без точки %u; точек всего %u, отказов "
+                 "ёмкости %u\n",
+                 number, row.mobs, static_cast<unsigned>(row.tier), c.mobPoints,
+                 c.mobs, row.mobs - c.mobs, points.count, points.refused);
+    std::uint32_t byKind[kMobKindCount] = {};
+    for (std::size_t i = before; i < bodies.size(); ++i)
+        if (const MobRef* m = ecs.try_get<const MobRef>(bodies[i]))
+            if (m->kind < kMobKindCount) ++byKind[m->kind];
+    for (std::size_t k = 0; k < kMobKindCount; ++k)
+        if (byKind[k] != 0)
+            std::fprintf(stderr, "[voploshenie] этаж %d: %s тир %u — %u\n", number,
+                         mob_token(static_cast<MobKind>(k)),
+                         static_cast<unsigned>(kMobTable[k].tier), byKind[k]);
+}
+
 std::unique_ptr<AntourageBake> FloorStreamer::build_world_half(
     World& w, int number, FloorKind kind, std::uint32_t seed) const {
     const auto t0 = std::chrono::steady_clock::now();
@@ -221,7 +250,7 @@ std::unique_ptr<AntourageBake> FloorStreamer::build_world_half(
 
 LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
                                         Registry& ecs, NpcPool& pool, int number,
-                                        NpcId& playerId) {
+                                        NpcId& playerId, std::uint64_t tick) {
     LoadResult out;
     ModuleId m = reg.module_at(number);
     FloorRow* row = column_ != nullptr ? column_->at(number) : nullptr;
@@ -250,12 +279,15 @@ LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
     reg.set_resident(m, slot);
 
     bodies_[m].clear();
-    const std::unique_ptr<FloorRooms> zones =
-        declare_zones(number, row->kind, row->seed);
+    points_[m] = std::make_unique<SpawnPoints>();
+    const std::unique_ptr<FloorRooms> zones = declare_zones(
+        stack.layer(slot), *points_[m], number, row->kind, row->seed);
     stamp_protection(stack.layer(slot), *zones, number, row->kind,
                      row->seed);
     embody_crowd(ecs, pool, stack.layer(slot), *zones, number, *row, bodies_[m],
                  slot, playerId, out.player);
+    embody_mobs(ecs, stack.layer(slot), number, *row, *points_[m], bodies_[m],
+                slot, tick);
     out.layer = slot;
     return out;
 }
@@ -281,6 +313,7 @@ bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
     prebuildSlot_ = slot;
     prebuildBake_.reset();
     prebuildZones_.reset();
+    prebuildPoints_.reset();
     prebuildWorldMs_ = 0.0f;
 
     World& w = stack.layer(slot);
@@ -290,20 +323,22 @@ bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
     outJob = [this, &w, num, kind, seed]() {
         const auto t0 = std::chrono::steady_clock::now();
         auto bake = build_world_half(w, num, kind, seed);
-        auto zones = declare_zones(num, kind, seed);
+        auto points = std::make_unique<SpawnPoints>();
+        auto zones = declare_zones(w, *points, num, kind, seed);
         stamp_protection(w, *zones, num, kind, seed);
         prebuildWorldMs_ = std::chrono::duration<float, std::milli>(
                                std::chrono::steady_clock::now() - t0)
                                .count();
         prebuildBake_ = std::move(bake);
         prebuildZones_ = std::move(zones);
+        prebuildPoints_ = std::move(points);
     };
     return true;
 }
 
 LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
                                           Registry& ecs, NpcPool& pool,
-                                          NpcId& playerId) {
+                                          NpcId& playerId, std::uint64_t tick) {
     LoadResult out;
     if (prebuildModule_ == kInvalidModule) return out; // нечего завершать
     const auto t0 = std::chrono::steady_clock::now();
@@ -316,6 +351,7 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
         free_slot(slot);
         prebuildBake_.reset();
         prebuildZones_.reset();
+        prebuildPoints_.reset();
         prebuildModule_ = kInvalidModule;
         prebuildNumber_ = FloorRegistry::kNoFloor;
         prebuildSlot_ = kInvalidLayer;
@@ -329,14 +365,19 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
     // Зоны построил воркер вместе с миром; голый стек без воркера строит их
     // здесь же — тем же вызовом, не вторым законом.
     std::unique_ptr<FloorRooms> zones = std::move(prebuildZones_);
-    if (!zones) {
-        zones = declare_zones(number, row.kind, row.seed);
+    points_[m] = std::move(prebuildPoints_);
+    if (!zones || !points_[m]) {
+        points_[m] = std::make_unique<SpawnPoints>();
+        zones = declare_zones(stack.layer(slot), *points_[m], number, row.kind,
+                              row.seed);
         stamp_protection(stack.layer(slot), *zones, number, row.kind,
                          row.seed);
     }
     prebuildZones_.reset();
     embody_crowd(ecs, pool, stack.layer(slot), *zones, number, row, bodies_[m],
                  slot, playerId, out.player);
+    embody_mobs(ecs, stack.layer(slot), number, row, *points_[m], bodies_[m],
+                slot, tick);
     out.layer = slot;
 
     const float ecsMs = std::chrono::duration<float, std::milli>(
@@ -360,6 +401,7 @@ void FloorStreamer::prebuild_cancel() {
     free_slot(prebuildSlot_);
     prebuildBake_.reset();
     prebuildZones_.reset();
+    prebuildPoints_.reset();
     prebuildModule_ = kInvalidModule;
     prebuildNumber_ = FloorRegistry::kNoFloor;
     prebuildSlot_ = kInvalidLayer;
@@ -384,6 +426,7 @@ void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
     bodies.clear();
 
     antourage_[m].reset();
+    points_[m].reset();
 
     // всё прочее на слое тоже снести: слот уйдёт в переработку, сироты с этим layer жили бы вечно
     auto onLayer = ecs.view<const Transform>();
@@ -406,6 +449,32 @@ void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
 void FloorStreamer::add_body(const FloorRegistry& reg, int number, Entity e) {
     const ModuleId m = reg.module_at(number);
     if (m != kInvalidModule && e != entt::null) bodies_[m].push_back(e);
+}
+
+std::uint32_t FloorStreamer::embody_live(const FloorRegistry& reg, Registry& ecs,
+                                         const World& world, int number,
+                                         const SpawnPoint* points,
+                                         std::uint32_t count,
+                                         std::uint64_t tick) {
+    const ModuleId m = reg.module_at(number);
+    FloorRow* row = column_ != nullptr ? column_->at(number) : nullptr;
+    const LayerId layer = reg.layer_at(number);
+    if (m == kInvalidModule || row == nullptr || layer == kInvalidLayer ||
+        !points_[m])
+        return 0;
+    SpawnPoints& pts = *points_[m];
+    const std::uint32_t first = pts.count;
+    for (std::uint32_t i = 0; i < count; ++i)
+        spawn_point(pts, points[i].at, points[i].who, points[i].row);
+    const std::uint32_t declared = pts.count - first;
+    const EmbodyCensus c = embody_points(
+        ecs, world, layer, pts, first, pts.count,
+        EmbodyOrder{declared, hash2(row->seed, static_cast<std::uint32_t>(tick)),
+                    row->tier},
+        tick, bodies_[m]);
+    pts.count = first;
+    row->mobs += c.mobs;
+    return c.mobs;
 }
 
 AntourageBake* FloorStreamer::antourage_at_layer(const FloorRegistry& reg,
@@ -433,7 +502,7 @@ void FloorStreamer::keep_only(LevelStack& stack, FloorRegistry& reg, Registry& e
 RideResult FloorStreamer::travel(LevelStack& stack, FloorRegistry& reg,
                                  Registry& ecs, NpcPool& pool, Entity player,
                                  int fromFloor, int dir, std::uint8_t arrivalCoord,
-                                 NpcId& playerId) {
+                                 NpcId& playerId, std::uint64_t tick) {
     RideResult r;
     r.player = player;
     r.floor = fromFloor;
@@ -442,7 +511,7 @@ RideResult FloorStreamer::travel(LevelStack& stack, FloorRegistry& reg,
     const int dstFloor = next_labelled_floor(reg, fromFloor, dir);
     if (dstFloor == fromFloor) return r; // end of the stack
     return teleport(stack, reg, ecs, pool, player, fromFloor, dstFloor, arrivalCoord,
-                    playerId);
+                    playerId, tick);
 }
 
 RideResult FloorStreamer::ride_cabin(LevelStack& stack,
@@ -559,7 +628,7 @@ RideResult FloorStreamer::teleport(LevelStack& stack, FloorRegistry& reg,
                                    Registry& ecs, NpcPool& pool, Entity player,
                                    int fromFloor, int toFloor,
                                    std::uint8_t arrivalCoord, NpcId& playerId,
-                                   int landHub) {
+                                   std::uint64_t tick, int landHub) {
     RideResult r;
     r.player = player;
     r.floor = fromFloor;
@@ -570,7 +639,7 @@ RideResult FloorStreamer::teleport(LevelStack& stack, FloorRegistry& reg,
 
     const bool wasResident = loaded(reg, toFloor);
     const LoadResult loadRes =
-        ensure_loaded(stack, reg, ecs, pool, toFloor, playerId);
+        ensure_loaded(stack, reg, ecs, pool, toFloor, playerId, tick);
     if (loadRes.layer == kInvalidLayer) return r;
     RideResult ride = ride_cabin(stack, reg, ecs, pool, player, fromFloor,
                                  toFloor, arrivalCoord, landHub);

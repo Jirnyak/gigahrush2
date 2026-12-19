@@ -294,17 +294,14 @@ Entity hz_place_wall_med(const FloorPlaceCtx& ctx, HzPlaceBudget& budget,
     return e;
 }
 
-Entity hz_place_mob(const FloorPlaceCtx& ctx, MobKind kind, std::uint8_t level,
-                    int cx, int cy, int cz, std::uint32_t salt) {
+bool hz_mob_point(const World& world, SpawnPoints& out, int cx, int cy, int cz) {
     const int wx = wrap_macro(cx);
     const int wy = wrap_macro(cy);
-    const MacroGrid& grid = ctx.world.grid();
+    const MacroGrid& grid = world.grid();
     if (grid.mask(wx, wy, cz - 1).empty() || !grid.mask(wx, wy, cz).empty() ||
         !grid.mask(wx, wy, cz + 1).empty())
-        return entt::null;
-    return spawn_mob_at(ctx.reg, ctx.layer, kind, level, wx, wy, cz,
-                        hash3(ctx.seed, salt, static_cast<std::uint32_t>(cx)),
-                        ctx.tick);
+        return false;
+    return spawn_point(out, place_of(wx, wy, cz, 4, 4, 0));
 }
 
 void hz_place_hubs_and_avenues(const FloorPlaceCtx& ctx, HzPlaceBudget& budget,
@@ -948,9 +945,6 @@ void hz_place_abandoned_wing(const FloorPlaceCtx& ctx, HzPlaceBudget& budget,
                        PropId::SupplyCrate, container_row("padic_fuse_stash"),
                        603u) != entt::null)
         ++placed;
-    if (hz_place_mob(ctx, MobKind::Krysnozhka, 1u, bx32 + 12, by32 + 13, 3,
-                     701u) != entt::null)
-        ++placed;
 
     const int bx13 = hz_qx(1);
     const int by13 = hz_qy(3);
@@ -966,9 +960,6 @@ void hz_place_abandoned_wing(const FloorPlaceCtx& ctx, HzPlaceBudget& budget,
                        PropId::WoodBox, container_row("room_stash"), 605u) !=
         entt::null)
         ++placed;
-    if (hz_place_mob(ctx, MobKind::PomoynyRoy, 1u, bx13 + 18, by13 + 18, 3,
-                     702u) != entt::null)
-        ++placed;
 
     const int bx23 = hz_qx(2);
     const int by23 = hz_qy(3);
@@ -983,9 +974,6 @@ void hz_place_abandoned_wing(const FloorPlaceCtx& ctx, HzPlaceBudget& budget,
                        PropId::WoodBox,
                        container_row("khrushi_basement_stash"), 607u) !=
         entt::null)
-        ++placed;
-    if (hz_place_mob(ctx, MobKind::Krysnozhka, 1u, bx23 + 13, by23 + 6, 3,
-                     703u) != entt::null)
         ++placed;
 
     const int bx33 = hz_qx(3);
@@ -1043,6 +1031,17 @@ std::uint32_t hub_zero_place(const FloorPlaceCtx& ctx) {
     hz_place_residential_apartments(ctx, budget, placed);
     hz_place_abandoned_wing(ctx, budget, placed);
     return placed;
+}
+
+std::uint32_t hub_zero_points(const World& world, int number, std::uint32_t seed,
+                              SpawnPoints& out) {
+    (void)number;
+    (void)seed;
+    std::uint32_t n = 0;
+    if (hz_mob_point(world, out, hz_qx(3) + 12, hz_qy(2) + 13, 3)) ++n;
+    if (hz_mob_point(world, out, hz_qx(1) + 18, hz_qy(3) + 18, 3)) ++n;
+    if (hz_mob_point(world, out, hz_qx(2) + 13, hz_qy(3) + 6, 3)) ++n;
+    return n;
 }
 
 }

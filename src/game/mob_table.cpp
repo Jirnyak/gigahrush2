@@ -973,12 +973,4 @@ const std::array<const char*, kMobKindCount> kMobTokens = {{
     "gnome",
 }};
 
-std::uint16_t mob_hp_at_level(std::uint16_t baseHp, std::uint8_t level) {
-    const std::uint8_t lv = level < 1 ? 1 : (level > 12 ? 12 : level);
-    const float hp = static_cast<float>(baseHp) *
-                     (1.0f + 0.12f * (static_cast<float>(lv) - 1.0f));
-    const int r = static_cast<int>(hp + 0.5f);
-    return static_cast<std::uint16_t>(r < 1 ? 1 : (r > 65535 ? 65535 : r));
-}
-
 } // namespace giga::game

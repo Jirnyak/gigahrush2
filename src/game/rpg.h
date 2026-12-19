@@ -134,7 +134,7 @@ std::uint16_t heavy_cooldown_e3(std::uint16_t heavyE3, std::uint16_t baseCooldow
 std::int16_t melee_damage(const RpgStats& r, ItemId weaponId,
                           std::int16_t weaponDamage, std::uint16_t meleeE3);
 
-std::uint32_t xp_for_monster_kill(MobKind kind, std::uint8_t monsterLevel);
+std::uint32_t xp_for_monster_kill(MobKind kind);
 std::uint32_t xp_for_npc_kill(std::uint8_t npcLevel);
 
 // What one `award_xp` call did. Returned rather than pushed to a message log,

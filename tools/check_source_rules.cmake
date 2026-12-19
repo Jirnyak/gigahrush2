@@ -1240,7 +1240,7 @@ endforeach()
 set(_win_want
     "game/antourage/antourage.h" "game/fast_travel.h" "game/floor_crates.h" "game/floor_seam.h"
     "game/interact_table.h" "game/light_table.h"
-    "game/mob_spawn.h" "game/network.h" "game/prop_light.h" "game/prop_net_table.h"
+    "game/network.h" "game/prop_light.h" "game/prop_net_table.h"
     "game/prop_system.h" "game/room.h")
 file(STRINGS "${GIGA_ROOT}/src/game/floor_window.h" _win_incs ENCODING UTF-8
      REGEX "^[ \t]*#[ \t]*include")
@@ -2194,8 +2194,8 @@ set(GIGA_BOARD_DOORS_CEILING 628)
 set(GIGA_BOARD_TEST_DOORS_CEILING 0)
 set(GIGA_BOARD_ORPHAN_DOORS_CEILING 2)
 set(GIGA_BOARD_WRITERS_CEILING 174)
-set(GIGA_COMMENT_LINES_CEILING 1821)
-set(GIGA_COMMENT_TAILS_CEILING 1721)
+set(GIGA_COMMENT_LINES_CEILING 1818)
+set(GIGA_COMMENT_TAILS_CEILING 1716)
 set(GIGA_TEST_COMMENT_LINES_CEILING 198)
 set(GIGA_TEST_COMMENT_TAILS_CEILING 167)
 set(_gct_lines 0)

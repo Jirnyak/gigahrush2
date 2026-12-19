@@ -20,7 +20,7 @@ data/floors.csv — строка «этаж N → модуль M»: `number`, `m
 номер вида едет в ключ файла этажа). Манифест обязан объявить
   generate_<m>_floor, <m>_declare_rules, <m>_apply_rules, <m>_rooms, <m>_doorways,
   <m>_place, k<M>Gravity, k<M>GroundCoord, k<M>GenVersion;
-<m>_bake_antourage — по желанию.
+<m>_bake_antourage и <m>_points (точки воплощения) — по желанию.
 
 Отказы: номер дважды; не ровно один старт; модуль без папки или манифеста; манифест без
 обязательного имени; папка в src/game/floors/ без строки.
@@ -177,6 +177,7 @@ def main():
         die("start = 1 обязан стоять ровно у одной строки, а стоит у %d" % len(starts))
 
     antourage = {}
+    points = {}
     for m in modules:
         man = os.path.join(FLOORS_DIR, m, m + ".h")
         if not os.path.isfile(man):
@@ -186,6 +187,7 @@ def main():
             if not re.search(r"\b%s\b" % re.escape(name), text):
                 die("модуль %r: манифест не объявляет %s" % (m, name))
         antourage[m] = re.search(r"\b%s_bake_antourage\b" % re.escape(m), text) is not None
+        points[m] = re.search(r"\b%s_points\b" % re.escape(m), text) is not None
 
     folders = sorted(d for d in os.listdir(FLOORS_DIR)
                      if os.path.isdir(os.path.join(FLOORS_DIR, d)))
@@ -237,10 +239,11 @@ def main():
         M = cap(m)
         mrows += ("    FloorModuleRow{FloorKind::%s, generate_%s_floor, %s_declare_rules,\n"
                   "                   %s_apply_rules, %s_rooms, %s_doorways, %s_place,\n"
-                  "                   %s, k%sGravity, k%sGenVersion, k%sGroundCoord,\n"
+                  "                   %s, %s, k%sGravity, k%sGenVersion, k%sGroundCoord,\n"
                   "                   material_row(\"%s\"), material_row(\"%s\")},\n"
                   % (M, m, m, m, m, m, m,
-                     ("%s_bake_antourage" % m) if antourage[m] else "nullptr", M, M, M,
+                     ("%s_bake_antourage" % m) if antourage[m] else "nullptr",
+                     ("%s_points" % m) if points[m] else "nullptr", M, M, M,
                      doors[m], shafts[m]))
     modules_h = (hdr + "#pragma once\n\n"
                  "#if !defined(GIGA_FLOOR_SEAM)\n"
@@ -254,7 +257,8 @@ def main():
                  "using FloorRoomsFunc = std::uint32_t (*)(int, std::uint32_t, FloorRooms&);\n"
                  "using FloorDoorwaysFunc = std::uint32_t (*)(int, std::uint32_t, std::vector<Doorway>&);\n"
                  "using AntourageExtraFunc = void (*)(const World&, int, std::uint32_t, AntourageBake&);\n"
-                 "using FloorPlaceFunc = std::uint32_t (*)(const FloorPlaceCtx&);\n\n"
+                 "using FloorPlaceFunc = std::uint32_t (*)(const FloorPlaceCtx&);\n"
+                 "using FloorPointsFunc = std::uint32_t (*)(const World&, int, std::uint32_t, SpawnPoints&);\n\n"
                  "struct FloorModuleRow {\n"
                  "    FloorKind kind;\n"
                  "    FloorGeneratorFunc generate;\n"
@@ -264,6 +268,7 @@ def main():
                  "    FloorDoorwaysFunc doorways;\n"
                  "    FloorPlaceFunc place;\n"
                  "    AntourageExtraFunc antourage;\n"
+                 "    FloorPointsFunc points;\n"
                  "    GravityRegime gravity;\n"
                  "    std::uint32_t genVersion;\n"
                  "    int groundCoord;\n"

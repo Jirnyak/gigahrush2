@@ -85,4 +85,7 @@ void khrushi_bake_antourage(const World& world, int number, std::uint32_t seed,
 
 std::uint32_t khrushi_place(const FloorPlaceCtx& ctx);
 
+std::uint32_t khrushi_points(const World& world, int number, std::uint32_t seed,
+                             SpawnPoints& out);
+
 }

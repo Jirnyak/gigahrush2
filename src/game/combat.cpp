@@ -299,7 +299,6 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
         std::uint8_t victimLevel = 1;
         if (const MobRef* m = reg.try_get<MobRef>(e)) {
             kind = m->kind;
-            victimLevel = m->level;
         } else if (const RpgStats* vs = reg.try_get<const RpgStats>(e)) {
             victimLevel = vs->level;
         } else if (victim != kInvalidNpc && pool.valid(victim)) {
@@ -312,7 +311,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
             const std::uint32_t price =
                 d.killer == e ? 0u
                 : kind != 0xFFu
-                    ? xp_for_monster_kill(static_cast<MobKind>(kind), victimLevel)
+                    ? xp_for_monster_kill(static_cast<MobKind>(kind))
                     : xp_for_npc_kill(victimLevel);
             deed_publish(bus, kVerbKill, d.killer, victimHandle, vt->pos, tick, price);
         }
@@ -562,8 +561,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         const float d2 = dx * dx + dy * dy + dz * dz;
         if (!std::isfinite(d2)) continue;
 
-        const std::uint16_t scaledDmg =
-            def.dmg == 0 ? std::uint16_t{0} : mob_hp_at_level(def.dmg, mr.level);
+        const std::uint16_t scaledDmg = def.dmg;
         const std::int16_t raw =
             scaledDmg > static_cast<std::uint16_t>(std::numeric_limits<std::int16_t>::max())
                 ? std::numeric_limits<std::int16_t>::max()

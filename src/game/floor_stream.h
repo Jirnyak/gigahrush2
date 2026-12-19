@@ -38,19 +38,26 @@ public:
     }
 
     LoadResult ensure_loaded(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
-                             NpcPool& pool, int number, NpcId& playerId);
+                             NpcPool& pool, int number, NpcId& playerId,
+                             std::uint64_t tick);
 
     void unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
                 NpcPool& pool, int number);
 
     void add_body(const FloorRegistry& reg, int number, Entity e);
 
+    std::uint32_t embody_live(const FloorRegistry& reg, Registry& ecs,
+                              const World& world, int number,
+                              const SpawnPoint* points, std::uint32_t count,
+                              std::uint64_t tick);
+
     void keep_only(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
                    NpcPool& pool, int activeNumber);
 
     RideResult travel(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
                       NpcPool& pool, Entity player, int fromFloor, int dir,
-                      std::uint8_t arrivalCoord, NpcId& playerId);
+                      std::uint8_t arrivalCoord, NpcId& playerId,
+                      std::uint64_t tick);
 
     bool cabin_depart(LevelStack& stack, const FloorRegistry& reg,
                       Registry& ecs, const NpcPool& pool, Entity rider,
@@ -67,7 +74,8 @@ public:
     // ecs-половина + строка `[lift] prebuild N: world X ms | ecs Y ms` —
     // замер, который нельзя потерять (restore 6.4 с против generate 130 мс).
     LoadResult prebuild_finish(LevelStack& stack, FloorRegistry& reg,
-                               Registry& ecs, NpcPool& pool, NpcId& playerId);
+                               Registry& ecs, NpcPool& pool, NpcId& playerId,
+                               std::uint64_t tick);
     void prebuild_cancel();
     // Этаж, который сейчас строит воркер (kNoFloor — никакой): гейт
     // «второй поездки нет» и табло кабины читают отсюда.
@@ -92,7 +100,7 @@ private:
     RideResult teleport(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
                         NpcPool& pool, Entity player, int fromFloor, int toFloor,
                         std::uint8_t arrivalCoord, NpcId& playerId,
-                        int landHub = -1);
+                        std::uint64_t tick, int landHub = -1);
 
     LayerId alloc_slot();
     void free_slot(LayerId slot);
@@ -101,7 +109,9 @@ private:
                                                     FloorKind kind,
                                                     std::uint32_t seed) const;
 
-    std::unique_ptr<FloorRooms> declare_zones(int number, FloorKind kind,
+    std::unique_ptr<FloorRooms> declare_zones(const World& world,
+                                              SpawnPoints& points, int number,
+                                              FloorKind kind,
                                               std::uint32_t seed) const;
 
     void embody_crowd(Registry& ecs, NpcPool& pool, const World& world,
@@ -109,15 +119,22 @@ private:
                       std::vector<Entity>& bodies, LayerId layer,
                       NpcId& playerId, Entity& outPlayer);
 
+    void embody_mobs(Registry& ecs, const World& world, int number,
+                     const FloorRow& row, const SpawnPoints& points,
+                     std::vector<Entity>& bodies, LayerId layer,
+                     std::uint64_t tick);
+
     FloorColumn* column_ = nullptr;
     std::vector<Entity> bodies_[kMaxModules];
     std::unique_ptr<AntourageBake> antourage_[kMaxModules];
+    std::unique_ptr<SpawnPoints> points_[kMaxModules];
     std::vector<LayerId> freeSlots_;
     ModuleId prebuildModule_ = kInvalidModule;
     int prebuildNumber_ = FloorRegistry::kNoFloor;
     LayerId prebuildSlot_ = kInvalidLayer;
     std::unique_ptr<AntourageBake> prebuildBake_;
     std::unique_ptr<FloorRooms> prebuildZones_;
+    std::unique_ptr<SpawnPoints> prebuildPoints_;
     float prebuildWorldMs_ = 0.0f;
     int keepRadius_ = 0;
     StreamerDiagnostics diag_{};

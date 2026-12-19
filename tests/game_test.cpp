@@ -552,7 +552,7 @@ static void test_stream_migration_reembodies() {
     const std::vector<NpcId> roster = pool.floor_bucket(homeLabel);
     const std::size_t pop = roster.size();
     CHECK(pop > 0);
-    stream.ensure_loaded(stack, reg, ecs, pool, home, playerId);
+    stream.ensure_loaded(stack, reg, ecs, pool, home, playerId, 0);
 
     stream.unload(stack, reg, ecs, pool, home);
     std::size_t stillEmbodied = 0;
@@ -570,7 +570,7 @@ static void test_stream_migration_reembodies() {
     CHECK(bucket_has(pool, homeLabel, newcomer));
     CHECK(!bucket_has(pool, homeLabel, emigrant));
 
-    LoadResult r2 = stream.ensure_loaded(stack, reg, ecs, pool, home, playerId);
+    LoadResult r2 = stream.ensure_loaded(stack, reg, ecs, pool, home, playerId, 0);
     CHECK(r2.layer != kInvalidLayer);
     CHECK(pool.embodied(newcomer));
     CHECK(live_on_layer(ecs, newcomer, newcomer + 1, r2.layer) == 1);

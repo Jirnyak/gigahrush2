@@ -517,7 +517,8 @@ void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
                         bool applyCliPose) {
     game::NpcId playerId = game::kInvalidNpc;
     game::LoadResult start = ctx.streamer.ensure_loaded(
-        ctx.stack, ctx.registry, ctx.reg, ctx.pool, floorNo, playerId);
+        ctx.stack, ctx.registry, ctx.reg, ctx.pool, floorNo, playerId,
+        ctx.simTick);
     ctx.player = start.player;
     ctx.currentFloor = floorNo;
     crash_log_set_floor_seed(
@@ -729,7 +730,7 @@ bool do_ride(SaveBridgeCtx& ctx, LiftRideState& lift, int target, int landHub) {
             : nullptr;
     game::NpcId pid = doNr ? doNr->id : game::kInvalidNpc;
     ctx.streamer.ensure_loaded(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
-                               target, pid);
+                               target, pid, ctx.simTick);
     const game::RideResult ride = lift_swap(ctx, lift, target, landHub);
     if (!ride.moved) {
         ctx.streamer.keep_only(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
@@ -1063,7 +1064,8 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand,
                        "ЗАГРУЗКА СОХРАНЕНИЯ: ГЕНЕРАЦИЯ ЭТАЖА...", 0.25f);
     const game::LoadResult lr = ctx.streamer.ensure_loaded(
-        ctx.stack, ctx.registry, ctx.reg, ctx.pool, savedFloor, pid);
+        ctx.stack, ctx.registry, ctx.reg, ctx.pool, savedFloor, pid,
+        ctx.simTick);
     ctx.currentFloor = savedFloor;
     const LayerId nl = lr.layer;
     ctx.activeLayer = nl;
@@ -1349,7 +1351,8 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
 
         game::NpcId hostId = res.hostId;
         const game::LoadResult lr = ctx.streamer.ensure_loaded(
-            ctx.stack, ctx.registry, ctx.reg, ctx.pool, dstFloor, hostId);
+            ctx.stack, ctx.registry, ctx.reg, ctx.pool, dstFloor, hostId,
+            ctx.simTick);
         if (lr.layer == kInvalidLayer) {
             ctx.shell.death.canReincarnate = false;
             return false;
@@ -1542,7 +1545,7 @@ void step_lift_ride_machine(SaveBridgeCtx& ctx, LiftRideState& lift) {
                 : nullptr;
         game::NpcId pid = pnr ? pnr->id : game::kInvalidNpc;
         ctx.streamer.prebuild_finish(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
-                                     pid);
+                                     pid, ctx.simTick);
         lift.swapLayer = ctx.registry.layer_at(lift.dstFloor);
         std::fprintf(stderr, "[lift] take_prebuilt: finish %.0f ms\n",
                      elapsed_ms(tP0, std::chrono::steady_clock::now()));

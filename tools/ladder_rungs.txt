@@ -172,6 +172,7 @@ light_table         T    # таблица источников света (light
 loot_profile_table  T
 mob_table           T
 mob_kind            T    # кодоген: перечисление видов = строки mobs.csv (S34, З1)
+tier                T    # закон весов тира: вес совпадения тира строки с тиром этажа (система 30)
 network_table       T    # кодоген gen_network_table: домены сетей networks.csv (S34 Б24)
 equip_slot          T    # слот снаряжения = сегмент формы людей (prop_forms.csv), роль и гнездо (Р17 п. 8в)
 item_count          T    # кодоген: число строк items.csv (S34, З1)

@@ -196,6 +196,37 @@ void room_occupant_add(FloorRooms& fr, RoomId id, int delta);
 // Сброс всех счётчиков занятости в 0 (перед пересчётом за тик).
 void rooms_occupants_clear(FloorRooms& fr);
 
+enum class SpawnWho : std::uint8_t {
+    Mob,
+    MobRow,
+};
+
+struct SpawnPoint {
+    Place at;
+    std::uint16_t row = 0;
+    SpawnWho who = SpawnWho::Mob;
+    std::uint8_t pad_ = 0;
+};
+
+// 16384 точки × 8 Б = 128 КиБ на этаж
+inline constexpr std::uint32_t kSpawnPointCap = 1u << 14;
+
+struct SpawnPoints {
+    std::array<SpawnPoint, kSpawnPointCap> at{};
+    std::uint32_t count = 0;
+    std::uint32_t refused = 0;
+};
+
+inline bool spawn_point(SpawnPoints& pts, Place at, SpawnWho who = SpawnWho::Mob,
+                        std::uint16_t row = 0) {
+    if (pts.count >= kSpawnPointCap) {
+        ++pts.refused;
+        return false;
+    }
+    pts.at[pts.count++] = SpawnPoint{at, row, who};
+    return true;
+}
+
 inline bool room_offers(const Room* r, VerbId v) {
     return r != nullptr && v < kVerbCount &&
            (r->declared[v] > 0 || r->supply[v] > 0);
@@ -215,6 +246,7 @@ GIGA_ROW_BYTES(giga::game::RoomBox, 6);
 GIGA_ROW_BYTES(giga::game::RoomFeature, 16);
 GIGA_ROW_BYTES(giga::game::RoomRecord, 8);
 GIGA_ROW_BYTES(giga::game::Room, 172);
+GIGA_ROW_BYTES(giga::game::SpawnPoint, 8);
 
 GIGA_PO2(giga::game::kRoomBinDim);
 GIGA_PO2(giga::game::kRoomBinCount);

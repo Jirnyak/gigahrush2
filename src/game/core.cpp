@@ -502,6 +502,17 @@ void step_deaths(Core& c) {
         (void)chronicle_record_host_death(
             c.tower.chron, tick_of(c), t.inputDeath.handle, t.inputDeath.killer,
             static_cast<std::int16_t>(f.number), t.inputDeath.room);
+    {
+        FloorColumn& col = c.tower.floors;
+        auto dead = f.reg.view<const Dead, const MobRef, const Transform>();
+        for (auto e : dead) {
+            const ModuleId m =
+                c.tower.registry.module_on_layer(dead.get<const Transform>(e).layer);
+            if (m == kInvalidModule || m >= col.count) continue;
+            FloorRow& row = col.rows[col.numbers[m] - kMinFloor];
+            if (row.mobs != 0) --row.mobs;
+        }
+    }
     t.deaths += finalize_deaths(f.reg, f.stack, c.tower.pool, f.bus, tick_of(c),
                                 &t.deathCauses);
 }

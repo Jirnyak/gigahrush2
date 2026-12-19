@@ -202,7 +202,7 @@ bool cmd_help(ConsoleContext&, int, const char* const*, char* out,
 bool cmd_spawn(ConsoleContext& ctx, int argc, const char* const* argv,
                char* out, std::size_t cap) {
     if (argc < 2) {
-        put(out, cap, "usage: spawn <mob> [count] [level] — Tab lists mob tokens");
+        put(out, cap, "usage: spawn <mob> [count] — Tab lists mob tokens");
         return false;
     }
     if (!ctx.ecs || ctx.player == entt::null || !ctx.ecs->valid(ctx.player)) {
@@ -226,25 +226,27 @@ bool cmd_spawn(ConsoleContext& ctx, int argc, const char* const* argv,
     const int at[3] = {static_cast<int>(tr.pos.x / kCellSize),
                        static_cast<int>(tr.pos.y / kCellSize),
                        static_cast<int>(tr.pos.z / kCellSize)};
-    long levelArg = argc >= 4 ? std::strtol(argv[3], nullptr, 10) : 1;
-    if (levelArg < 1) levelArg = 1;
-    if (levelArg > 255) levelArg = 255;
-    const std::uint8_t level = static_cast<std::uint8_t>(levelArg);
-    std::uint32_t spawned = 0;
+    if (ctx.streamer == nullptr || ctx.floors == nullptr || ctx.stack == nullptr ||
+        !ctx.stack->valid(tr.layer)) {
+        put(out, cap, "spawn: no live floor");
+        return false;
+    }
+    SpawnPoint ring[64];
     for (long i = 0; i < count; ++i) {
-        // Ring the player at 2..3 cells so a crowd does not stack in one column.
         int c[3] = {at[0], at[1], at[2]};
         c[gf.tanA] += 2 + static_cast<int>(i % 2);
         c[gf.tanB] += static_cast<int>(i % 5) - 2;
-        const Entity e = spawn_mob_at(
-            *ctx.ecs, tr.layer, kind, level, wrap_macro(c[0]),
-            wrap_macro(c[1]), wrap_macro(c[2]),
-            static_cast<std::uint32_t>(i) * 0x9e3779b9u + 1u, ctx.tick);
-        if (e != entt::null) ++spawned;
+        int a[3] = {kSubDim / 2, kSubDim / 2, kSubDim / 2};
+        a[gf.axis] = gf.upSign > 0 ? 0 : kSubDim - 1;
+        ring[i] = SpawnPoint{place_of(c[0], c[1], c[2], a[0], a[1], a[2]),
+                             static_cast<std::uint16_t>(kind), SpawnWho::MobRow};
     }
+    const std::uint32_t spawned = ctx.streamer->embody_live(
+        *ctx.floors, *ctx.ecs, ctx.stack->layer(tr.layer), ctx.currentFloor, ring,
+        static_cast<std::uint32_t>(count), ctx.tick);
     if (out && cap)
-        std::snprintf(out, cap, "spawned %u x %s (%s) at L%u", spawned,
-                      mob_token(kind), mob_name(kind), level);
+        std::snprintf(out, cap, "spawned %u x %s (%s)", spawned, mob_token(kind),
+                      mob_name(kind));
     return spawned > 0;
 }
 
@@ -2258,7 +2260,7 @@ bool cmd_materials(ConsoleContext&, int argc, const char* const* argv,
 bool console_register_defaults(Console& con) {
     bool ok = true;
     ok &= con.add({"help", "help", "list every command", cmd_help, nullptr});
-    ok &= con.add({"spawn", "spawn <mob> [count] [level]",
+    ok &= con.add({"spawn", "spawn <mob> [count]",
                    "spawn monsters from the mob table beside the player",
                    cmd_spawn, complete_spawn});
     ok &= con.add({"god", "god", "toggle player invulnerability", cmd_god,

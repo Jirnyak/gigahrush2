@@ -45,15 +45,6 @@ static_assert(std::size(kKhrushiFurniture) <= kMaxStandSpots,
               "строк мебели больше, чем мест отдаёт room_stand_spots за один "
               "обход комнаты: либо режь список, либо поднимай kMaxStandSpots");
 
-constexpr MobKind kKhrushiRoofMobs[] = {
-    MobKind::Krysnozhka,
-    MobKind::PomoynyRoy,
-    MobKind::TonkayaTen,
-    MobKind::Rzhavnik,
-};
-
-constexpr std::uint8_t kKhrushiRoofMobLevel = 3;
-
 constexpr float kKhHalfPi = 1.5707963267948966f;
 constexpr float kKhPi = 3.1415926535897932f;
 constexpr float kKhPropPadM = 0.15f;
@@ -2559,16 +2550,22 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         }
         if (roomPlaced == 0u) ++noSpot;
     }
+    std::printf("[khrushi] мебель: %u вещей из %u заказанных, зон %zu, из них без места %u; "
+                "ламп комнат %u (погашено %u); ящиков %u\n",
+                furnished, wanted, ctx.rooms.size(), noSpot, roomLamps, burntLamps, crates);
+    khrushi_build_networks(ctx, poles, doors);
+    return count;
+}
+
+std::uint32_t khrushi_points(const World& world, int number, std::uint32_t seed,
+                             SpawnPoints& out) {
     std::vector<KhrushiRoof> roofs;
-    khrushi_roofs(ctx.seed, ctx.number, roofs);
-    const std::uint8_t lvl = kKhrushiRoofMobLevel;
+    khrushi_roofs(seed, number, roofs);
     std::uint32_t onRoof = 0;
     for (std::size_t i = 0; i < roofs.size(); ++i) {
         const KhrushiRoof& rf = roofs[i];
         const std::uint32_t h = hash_u32(
-            ctx.seed ^ (static_cast<std::uint32_t>(i) * 0x9E3779B9u));
-        const MobKind kind =
-            kKhrushiRoofMobs[h % std::size(kKhrushiRoofMobs)];
+            seed ^ (static_cast<std::uint32_t>(i) * 0x9E3779B9u));
         int cx = wrap_macro(rf.x0 + static_cast<int>((h >> 8) % rf.lenX));
         int cy = wrap_macro(rf.y0 + static_cast<int>((h >> 16) % rf.lenY));
         bool okSpot = floor_standable(world, cx, cy, rf.z);
@@ -2578,19 +2575,12 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             cy = wrap_macro(rf.y0 + static_cast<int>((ph >> 16) % rf.lenY));
             okSpot = floor_standable(world, cx, cy, rf.z);
         }
-        if (okSpot &&
-            spawn_mob_at(ctx.reg, ctx.layer, kind, lvl, cx, cy, rf.z,
-                         h, ctx.tick) != entt::null)
+        if (okSpot && spawn_point(out, place_of(cx, cy, rf.z, 4, 4, 0)))
             ++onRoof;
     }
-    std::printf("[khrushi] крыши: %u мобов на %zu крышах, уровень %u\n", onRoof,
-                roofs.size(), lvl);
-
-    std::printf("[khrushi] мебель: %u вещей из %u заказанных, зон %zu, из них без места %u; "
-                "ламп комнат %u (погашено %u); ящиков %u\n",
-                furnished, wanted, ctx.rooms.size(), noSpot, roomLamps, burntLamps, crates);
-    khrushi_build_networks(ctx, poles, doors);
-    return count + onRoof;
+    std::printf("[khrushi] крыши: %u точек мобов на %zu крышах\n", onRoof,
+                roofs.size());
+    return onRoof;
 }
 
 }

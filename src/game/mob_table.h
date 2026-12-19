@@ -105,6 +105,4 @@ inline const char* mob_token(MobKind k) {
 
 inline constexpr int kMobBudgetCap = 4096;  // shared live-actor pool
 
-std::uint16_t mob_hp_at_level(std::uint16_t baseHp, std::uint8_t level);
-
 } // namespace giga::game

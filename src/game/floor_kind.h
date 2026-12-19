@@ -100,7 +100,7 @@ inline constexpr std::size_t kFloorClaimCount = 21;
 inline constexpr std::array<FloorClaimRow, kFloorClaimCount> kFloorClaims = {{
     FloorClaimRow{4, 10u, 60u, FloorKind::Padic, 20, 80, 255, {0, 0, 1, 0, 9}},
     FloorClaimRow{5, 24u, 48u, FloorKind::Blame, 16, 70, 204, {1, 1, 2, 1, 5}},
-    FloorClaimRow{6, 380u, 22u, FloorKind::Khrushi, 1, 90, 26, {7, 1, 1, 0, 1}},
+    FloorClaimRow{6, 380u, 24u, FloorKind::Khrushi, 1, 90, 26, {7, 1, 1, 0, 1}},
     FloorClaimRow{7, 96u, 27u, FloorKind::Boiler, 20, 65, 115, {3, 4, 1, 1, 1}},
     FloorClaimRow{3, 48u, 33u, FloorKind::Collector, 18, 60, 140, {2, 4, 1, 1, 3}},
     FloorClaimRow{8, 64u, 7u, FloorKind::Archive, 18, 60, 31, {2, 3, 2, 2, 1}},
