@@ -19,6 +19,7 @@
 #include "game/floor_stream.h"
 #include "game/guide_step.h"
 #include "game/item_instance.h"
+#include "game/light_vis_bake.h"
 #include "game/look_step.h"
 #include "game/macro_sim.h"
 #include "game/needs.h"
@@ -78,6 +79,10 @@ struct FloorTally {
     RelationTick relations{};
     BoiTally boi{};
     PlaceWindow hod{};
+    SwingLog swings{};
+    std::uint32_t doorsOpened = 0;
+    std::uint32_t physicsBad = 0;
+    std::uint32_t handDrops = 0;
     std::uint32_t meleeHits = 0;
     std::uint32_t heardMobs = 0;
     std::uint32_t deaths = 0;
@@ -102,6 +107,7 @@ struct ActiveFloor {
     AiConfig aiCfg;
     AiMemory aiMem;
     DiffusionDriver diffusion;
+    LampTable lampTable;
 
     int number = 0;
     LayerId layer = kInvalidLayer;
@@ -135,5 +141,50 @@ struct Core {
     ActiveFloor floor;
     FloorStreamer streamer;
 };
+
+enum class FloorStep : std::uint8_t {
+    Noise,
+    SoundCue,
+    EquipForget,
+    NetworkLeak,
+    Panic,
+    Diffusion,
+    EquipLamps,
+    Perceive,
+    Ai,
+    AiEquip,
+    Controller,
+    InputSteer,
+    AiFight,
+    Patrol,
+    Serve,
+    Place,
+    Wander,
+    Guide,
+    Look,
+    DoorCrowd,
+    Physics,
+    Gait,
+    PoseDrive,
+    BodyCarriers,
+    Rigid,
+    AttachmentReaper,
+    ImpactDamage,
+    MaterialDamage,
+    Ranged,
+    HandSwitch,
+    Swing,
+    MobAttack,
+    Projectile,
+    Charge,
+    Encumbrance,
+    Needs,
+    LootDeadMobs,
+    DropDeadHands,
+    WorldClock,
+    Count
+};
+
+void core_tick_rows(Core& core, FloorStep first, FloorStep last);
 
 } // namespace giga::game

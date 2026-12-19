@@ -23,11 +23,13 @@ namespace giga::app {
 
 class LightBridgeState {
 public:
+    explicit LightBridgeState(game::LampTable& table) : lampTable(table) {}
+
     std::vector<game::BakedLight> bakedFloorLights;
     game::EmitterField emitterField;
     game::MobileEmitterField mobileEmitterField;
     game::EmitterClusters emitterClusters;
-    game::LampTable lampTable;
+    game::LampTable& lampTable;
     std::vector<std::uint32_t> bakedLightSlots;
     std::uint32_t lightVisTableGen = 0;
     std::uint32_t staticTableGen = 0;

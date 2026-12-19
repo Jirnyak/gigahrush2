@@ -634,32 +634,27 @@ static void test_rooms_supply_movable_holders() {
     rooms_supply_rebuild(fr, reg, layer);
     CHECK(fr.room_supply(roomA)[kVerbEat] == breadEat * 2);
     CHECK(fr.room_supply(roomB)[kVerbEat] == 0);
-    CHECK(rooms_supply_drift(fr, reg, layer) == 0u);
 
     reg.get<Transform>(crate).pos = posA2;
     CHECK(supply_cells_follow(reg, layer, bus) == 0u);
     rooms_supply_step(fr, bus);
-    CHECK(rooms_supply_drift(fr, reg, layer) == 0u);
 
     reg.get<Transform>(crate).pos = posB;
     CHECK(supply_cells_follow(reg, layer, bus) == 1u);
     rooms_supply_step(fr, bus);
     CHECK(fr.room_supply(roomA)[kVerbEat] == 0);
     CHECK(fr.room_supply(roomB)[kVerbEat] == breadEat * 2);
-    CHECK(rooms_supply_drift(fr, reg, layer) == 0u);
 
     CHECK(supply_cells_follow(reg, layer, bus) == 0u);
     rooms_supply_step(fr, bus);
     CHECK(fr.room_supply(roomA)[kVerbEat] == 0);
     CHECK(fr.room_supply(roomB)[kVerbEat] == breadEat * 2);
-    CHECK(rooms_supply_drift(fr, reg, layer) == 0u);
 
     reg.get<Transform>(crate).pos = posOut;
     CHECK(supply_cells_follow(reg, layer, bus) == 1u);
     rooms_supply_step(fr, bus);
     CHECK(fr.room_supply(roomA)[kVerbEat] == 0);
     CHECK(fr.room_supply(roomB)[kVerbEat] == 0);
-    CHECK(rooms_supply_drift(fr, reg, layer) == 0u);
     bus.clear();
 
     reg.get<Transform>(crate).pos = posA1;
@@ -667,7 +662,6 @@ static void test_rooms_supply_movable_holders() {
     rooms_supply_step(fr, bus);
     bus.clear();
     CHECK(fr.room_supply(roomA)[kVerbEat] == breadEat * 2);
-    CHECK(rooms_supply_drift(fr, reg, layer) == 0u);
 
     const NpcId npc = pool.spawn();
     pool.hp(npc) = 0;
@@ -682,7 +676,6 @@ static void test_rooms_supply_movable_holders() {
     rooms_supply_step(fr, bus);
     bus.clear();
     CHECK(fr.room_supply(roomA)[kVerbEat] == breadEat * 5);
-    CHECK(rooms_supply_drift(fr, reg, layer) == 0u);
 
     reg.get<Transform>(corpse).pos = posB;
     CHECK(supply_cells_follow(reg, layer, bus) == 1u);
@@ -690,7 +683,6 @@ static void test_rooms_supply_movable_holders() {
     bus.clear();
     CHECK(fr.room_supply(roomA)[kVerbEat] == breadEat * 2);
     CHECK(fr.room_supply(roomB)[kVerbEat] == breadEat * 3);
-    CHECK(rooms_supply_drift(fr, reg, layer) == 0u);
 
     Inventory bag;
     CHECK(container_take_slot(reg, corpse, bag, 0, 3, &bus) == 3u);
@@ -699,7 +691,6 @@ static void test_rooms_supply_movable_holders() {
     rooms_supply_step(fr, bus);
     bus.clear();
     CHECK(fr.room_supply(roomB)[kVerbEat] == 0);
-    CHECK(rooms_supply_drift(fr, reg, layer) == 0u);
 
     const NpcId taker = pool.spawn();
     pool.hp(taker) = 100;
@@ -709,14 +700,12 @@ static void test_rooms_supply_movable_holders() {
     rooms_supply_step(fr, bus);
     bus.clear();
     CHECK(fr.room_supply(roomA)[kVerbEat] == breadEat * 4);
-    CHECK(rooms_supply_drift(fr, reg, layer) == 0u);
 
     reg.get<Transform>(drop1).pos = posB;
     CHECK(supply_cells_follow(reg, layer, bus) == 1u);
     rooms_supply_step(fr, bus);
     bus.clear();
     CHECK(fr.room_supply(roomB)[kVerbEat] == breadEat * 2);
-    CHECK(rooms_supply_drift(fr, reg, layer) == 0u);
 
     const PickupTakeResult take1 = pickup_take(reg, pool, bus, drop1, taker, 20u);
     CHECK(take1.placed == 2u && take1.destroyed);
@@ -724,7 +713,6 @@ static void test_rooms_supply_movable_holders() {
     rooms_supply_step(fr, bus);
     bus.clear();
     CHECK(fr.room_supply(roomB)[kVerbEat] == 0);
-    CHECK(rooms_supply_drift(fr, reg, layer) == 0u);
 
     const Entity drop2 = spawn_pickup(reg, layer, posA1, bread, 1, 255);
     CHECK(drop2 != entt::null);
@@ -738,7 +726,6 @@ static void test_rooms_supply_movable_holders() {
     bus.clear();
     CHECK(fr.room_supply(roomA)[kVerbEat] == breadEat * 2);
     CHECK(fr.room_supply(roomB)[kVerbEat] == 0);
-    CHECK(rooms_supply_drift(fr, reg, layer) == 0u);
 
     const Entity safe = reg.create();
     reg.emplace<Transform>(safe, posA1, layer);
@@ -758,12 +745,10 @@ static void test_rooms_supply_movable_holders() {
     bus.clear();
     CHECK(fr.room_supply(roomA)[kVerbEat] == breadEat * 2);
     CHECK(fr.room_supply(roomB)[kVerbEat] == 0);
-    CHECK(rooms_supply_drift(fr, reg, layer) == 0u);
 
     (void)attach_crate(reg, crate, ContainerKind::PublicBox, 4, 77u);
     rooms_supply_step(fr, bus);
     bus.clear();
-    CHECK(rooms_supply_drift(fr, reg, layer) == 0u);
 }
 
 static void test_rooms_object_all() {

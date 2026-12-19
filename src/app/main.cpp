@@ -218,8 +218,6 @@ using giga::app::kProfWitness;
 using giga::app::carve_ms_since;
 using giga::app::soak_log;
 
-static giga::app::LightBridgeState g_lightBridge;
-static game::LampTable& g_lampTable = g_lightBridge.lampTable;
 
 static giga::app::AppProfState g_prof;
 static CarveTiming& g_carveT = g_prof.carveT;
@@ -548,8 +546,7 @@ int main(int argc, char** argv) {
     game::BoiTally& boiWindow = core.floor.tally.boi;
     game::PlaceWindow& hodWindow = core.floor.tally.hod;
     game::EventBus& bus = core.floor.bus;
-    std::uint64_t supplyAuditAt = 0;
-    std::uint32_t supplyMoved = 0;
+    std::uint64_t soundStatsAt = 0;
     game::Chronicle& chron = core.tower.chron;
     game::TriggerSystem& triggers = core.floor.triggers;
     game::ProgramWorldState& programWorld = core.floor.programWorld;
@@ -560,6 +557,8 @@ int main(int argc, char** argv) {
     game::ItemInstances& g_itemInstances = core.tower.itemInstances;
     game::Desires& g_desires = core.tower.desires;
     std::vector<game::DetachedPiece>& antourageFalling = core.floor.antourageFalling;
+    game::LampTable& g_lampTable = core.floor.lampTable;
+    giga::app::LightBridgeState g_lightBridge{g_lampTable};
     nav.set_light_cache(
         [](std::uint64_t key, game::LightVisBake& out) -> bool {
             char path[1024];
@@ -612,8 +611,6 @@ int main(int argc, char** argv) {
     std::uint64_t& simTick = passport.tick;
     std::uint32_t& meleeHits = core.floor.tally.meleeHits;
     std::uint32_t& heardMobs = core.floor.tally.heardMobs;
-    game::PerceiveTick& perceiveTick = core.floor.tally.perceive;
-    game::LookTick& lookTick = core.floor.tally.look;
     game::SamosborState& samosbor = core.floor.samosbor;
     std::uint32_t& samosborCycles = core.floor.tally.samosborCycles;
     std::int16_t& samosborDamage = core.floor.tally.samosborDamage;
@@ -1297,7 +1294,7 @@ int main(int argc, char** argv) {
                              game::EventBus::kCapacity);
             }
         }
-        supplyMoved += game::supply_cells_follow(reg, activeLayer, bus);
+        (void)game::supply_cells_follow(reg, activeLayer, bus);
         game::rooms_supply_step(floorRooms, bus);
         // Дрен триггеров — до bus.clear(), по снапшоту пачки событий.
         // Якорь сирены — клетка ближайшего хаба этажа (сирена — poll-строка).
@@ -1347,15 +1344,8 @@ int main(int argc, char** argv) {
             triggerSamosborDrain = triggerReport.samosbor;
         }
         bus.clear();
-        // 10 с сима: копия FloorRooms (~4 МиБ) и пересчёт — не каждый тик
-        if (simTick >= supplyAuditAt) {
-            supplyAuditAt = simTick + 10u * static_cast<std::uint64_t>(kSimHz);
-            std::fprintf(stderr,
-                         "[запас] t=%llu сверка: комнат, где события разошлись "
-                         "с пересчётом, %u; переносов между комнатами %u\n",
-                         static_cast<unsigned long long>(simTick),
-                         game::rooms_supply_drift(floorRooms, reg, activeLayer),
-                         supplyMoved);
+        if (simTick >= soundStatsAt) {
+            soundStatsAt = simTick + 10u * static_cast<std::uint64_t>(kSimHz);
             const game::SoundFieldStats ss =
                 game::sound_field_stats_take(nav.sound_field());
             std::fprintf(stderr,
@@ -1535,8 +1525,6 @@ int main(int argc, char** argv) {
             simAccum = shotStep > 0 ? (static_cast<float>(shotStep) + 0.5f) * kSimDt
                                     : simAccum + frameDt;
             World& activeWorld = stack.layer(activeLayer);
-            const Field<float>* danger = activeWorld.fields().find<float>("danger");
-            const MacroGrid& activeGrid = activeWorld.grid();
             {
                 const CameraMatrices bubble = compute_camera(reg, 1.0f);
                 giga::presence_set_centers(&bubble.eye, bubble.valid ? 1u : 0u);
@@ -1546,14 +1534,12 @@ int main(int argc, char** argv) {
             int guard = 0;
             const auto profTickT0 = prof_now();
             while (simAccum >= kSimDt && guard++ < 8) {
-                const double simNow =
-                    static_cast<double>(simTick) * static_cast<double>(kSimDt);
                 const auto profNoiseT0 = prof_now();
-                game::noise_step(noiseField,
-                                 static_cast<std::uint32_t>(kSimDt * 1000.0f + 0.5f));
-                game::sound_cue_step(reg, activeLayer, simTick, noiseField);
+                game::core_tick_rows(core, game::FloorStep::Noise,
+                                     game::FloorStep::SoundCue);
                 prof_add(kProfNoise, profNoiseT0);
-                game::equip_forget_step(reg, pool);
+                game::core_tick_rows(core, game::FloorStep::EquipForget,
+                                     game::FloorStep::EquipForget);
                 {
                     const auto profBigT0 = prof_now();
                     static std::vector<std::uint32_t> bigDirty;
@@ -1568,8 +1554,8 @@ int main(int argc, char** argv) {
                     }
                     prof_add(kProfBigDebt, profBigDebtT0);
                 }
-                if (game::NetworkField* nf = nav.network_mut(); nf != nullptr)
-                    (void)game::network_leak_step(*nf, activeWorld, excretedCells);
+                game::core_tick_rows(core, game::FloorStep::NetworkLeak,
+                                     game::FloorStep::NetworkLeak);
                 if (showConsole || shell.window != UiWindow::None) {
                     if (reg.valid(player))
                         if (auto* c = reg.try_get<Controller>(player))
@@ -1580,29 +1566,16 @@ int main(int argc, char** argv) {
                 // Embodied crowd (#12): needs decay, then the utility brain
 
                 const auto profDiffT0 = prof_now();
-                game::ai_panic_publish_step(reg, pool, diffusionDriver,
-                                            activeWorld, activeLayer, kSimDt);
-                diffusion_tick(diffusionDriver, activeWorld, activeLayer, simTick);
+                game::core_tick_rows(core, game::FloorStep::Panic,
+                                     game::FloorStep::Diffusion);
                 prof_add(kProfDiffusion, profDiffT0);
-                danger = activeWorld.fields().find<float>("danger");
                 const auto profPerceiveT0 = prof_now();
-                game::equip_lamps_step(reg, pool, activeLayer,
-                                       steer_frame_of(&activeWorld.gravity()),
-                                       g_lampTable.hands);
-                perceiveTick = game::perceive_step(
-                    reg, activeGrid, noiseField, pool, game::foe_masks(factionRel), activeLayer,
-                    simTick, &activeWorld.gravity(), &nav.zones(),
-                    &nav.sound_field(),
-                    activeWorld.subfields().find<CellType>(kSubMaterialName),
-                    &nav.light_vis(), &g_lampTable);
+                game::core_tick_rows(core, game::FloorStep::EquipLamps,
+                                     game::FloorStep::Perceive);
                 prof_add(kProfAcoustics, profPerceiveT0);
-                heardMobs = perceiveTick.heard;
-                boiWindow.turned += perceiveTick.turned;
                 const auto profAiT0 = prof_now();
-                aiTick = game::ai_step(
-                    reg, pool, danger, activeGrid, activeLayer, simNow, kSimDt, aiCfg,
-                    &aiMem, nullptr, &activeWorld, &bus, simTick, &nav.zones());
-                game::ai_equip_step(reg, pool, activeLayer, simTick);
+                game::core_tick_rows(core, game::FloorStep::Ai,
+                                     game::FloorStep::AiEquip);
                 prof_add(kProfAi, profAiT0);
                 if (aiCfg.enabled && (lastAimemLogTick == ~0ull ||
                                      simTick - lastAimemLogTick >= 60ull)) {
@@ -1697,8 +1670,8 @@ int main(int argc, char** argv) {
                                  static_cast<unsigned long long>(simTick), intents);
                 }
                 const auto profCtlT0 = prof_now();
-                controller_step(reg, kSimDt, &activeWorld.gravity());
-                (void)game::input_steer_step(reg, activeLayer, &activeWorld.gravity(), simTick);
+                game::core_tick_rows(core, game::FloorStep::Controller,
+                                     game::FloorStep::InputSteer);
                 prof_add(kProfController, profCtlT0);
                 // Самосбор — до ходоков и физики: печать бьёт до finalize_deaths, спавн попадает в физику тика
                 // Переходы кадра приходят из дрена — машина их только публикует
@@ -1873,19 +1846,15 @@ int main(int argc, char** argv) {
                     }
                 }
                 // до serve_step: заявку боя деяние обязано увидеть в том же тике, иначе тело ест и дерётся разом
-                game::ai_fight_step(reg, pool, activeLayer, simTick, &nav.zones(),
-                                    &activeWorld.gravity(), &activeWorld.grid());
+                game::core_tick_rows(core, game::FloorStep::AiFight,
+                                     game::FloorStep::AiFight);
                 const auto profPatrolT0 = prof_now();
-                patrolTick = game::ai_patrol_step(
-                    reg, nav.zones(), activeLayer, &activeWorld.gravity(),
-                    simTick, &activeWorld.grid());
+                game::core_tick_rows(core, game::FloorStep::Patrol,
+                                     game::FloorStep::Patrol);
                 prof_add(kProfPatrol, profPatrolT0);
                 const auto profServeT0 = prof_now();
-                serveTick = game::ServeTick{};
-                game::serve_step(game::ServeCtx{reg, pool, floorRooms, &bus,
-                                                simTick, &stack.layer(activeLayer),
-                                                &excretedCells},
-                                 activeLayer, serveTick);
+                game::core_tick_rows(core, game::FloorStep::Serve,
+                                     game::FloorStep::Serve);
                 if (deedBody != entt::null &&
                     (!reg.valid(deedBody) || deedBody != player))
                     deedBody = entt::null;
@@ -1910,22 +1879,16 @@ int main(int argc, char** argv) {
                     deedBody = player;
                 prof_add(kProfServe, profServeT0);
                 const auto profPlaceT0 = prof_now();
-                placeTick = game::place_errand_step(
-                    reg, pool, floorRooms, activeLayer,
-                    simNow, simTick, &activeWorld.gravity(), &nav.zones(),
-                    &serveTick, &bus, &activeWorld.grid());
-                game::place_window_add(hodWindow, placeTick);
+                game::core_tick_rows(core, game::FloorStep::Place,
+                                     game::FloorStep::Place);
                 prof_add(kProfPlace, profPlaceT0);
                 const auto profWanderT0 = prof_now();
-                wanderTick = game::wander_step(
-                    reg, stack.layer(activeLayer).grid(), pool, nav.zones(),
-                    activeLayer, simTick, &activeWorld.gravity());
+                game::core_tick_rows(core, game::FloorStep::Wander,
+                                     game::FloorStep::Wander);
                 prof_add(kProfWander, profWanderT0);
-
                 const auto profGuideT0 = prof_now();
-                guideTick = game::guide_step(reg, nav.zones(), activeLayer,
-                                             simTick, &activeWorld.gravity(),
-                                             &activeWorld.grid());
+                game::core_tick_rows(core, game::FloorStep::Guide,
+                                     game::FloorStep::Guide);
                 prof_add(kProfGuide, profGuideT0);
                 g_edgeHeld += guideTick.edge;
                 g_edgeLegs += wanderTick.edge + placeTick.edge;
@@ -1950,15 +1913,13 @@ int main(int argc, char** argv) {
                         g_prof, reg, pool, condView, player, activeLayer,
                         currentFloor, simTick, runPaidVisits);
                 }
-                lookTick = game::look_step(reg, activeLayer,
-                                           steer_frame_of(&activeWorld.gravity()),
-                                           simTick);
-
+                game::core_tick_rows(core, game::FloorStep::Look,
+                                     game::FloorStep::Look);
                 const auto profDoorsT0 = prof_now();
-                const std::uint32_t openedDoors = game::door_crowd_step(
-                    stack.layer(activeLayer), doors, reg, activeLayer,
-                    simTick, doorDirty, &noiseField);
+                game::core_tick_rows(core, game::FloorStep::DoorCrowd,
+                                     game::FloorStep::DoorCrowd);
                 prof_add(kProfDoors, profDoorsT0);
+                const std::uint32_t openedDoors = core.floor.tally.doorsOpened;
                 if (openedDoors) {
                     std::fprintf(stderr,
                                  "[door] толпа открыла %u | tick=%llu floor=%d\n",
@@ -1982,27 +1943,25 @@ int main(int argc, char** argv) {
                                  static_cast<unsigned long long>(simTick),
                                  pins.added, pins.removed, pins.props,
                                  static_cast<unsigned long long>(pins.atoms));
-                if (const std::uint32_t bad = physics_step(reg, stack, kSimDt))
+                game::core_tick_rows(core, game::FloorStep::Physics,
+                                     game::FloorStep::Physics);
+                if (const std::uint32_t bad = core.floor.tally.physicsBad)
                     std::fprintf(stderr,
                                  "[физика] t=%llu тел с не конечной позицией или "
                                  "скоростью: %u — обнулены\n",
                                  static_cast<unsigned long long>(simTick), bad);
                 prof_add(kProfPhysics, profPhysT0);
-                game::gait_step(reg, stack, activeLayer, kSimDt);
-                game::pose_drive_step(reg, pool, stack, activeLayer, simTick, kSimDt);
-                game::body_carriers_step(reg, pool, stack, activeLayer, simTick);
+                game::core_tick_rows(core, game::FloorStep::Gait,
+                                     game::FloorStep::BodyCarriers);
                 giga::app::telemetry_shag_step(telemetry.shag, reg, pool,
                                                activeWorld, player, simTick);
                 const auto profRigidT0 = prof_now();
-                rigid_body_step(reg, stack, kSimDt);
+                game::core_tick_rows(core, game::FloorStep::Rigid,
+                                     game::FloorStep::Rigid);
                 prof_add(kProfRigid, profRigidT0);
                 const auto profImpactT0 = prof_now();
-                game::attachment_reaper_step(reg);
-                game::impact_damage_step(reg, pool, &particleBursts, nullptr, &noiseField);
-                // Контакт с опасной материей (кислота, огонь, газ из
-                // materials.csv) — один закон на все тела без спец-кода.
-                game::material_damage_step(reg, pool, stack, activeLayer,
-                                           kSimDt, &particleBursts, &noiseField);
+                game::core_tick_rows(core, game::FloorStep::AttachmentReaper,
+                                     game::FloorStep::MaterialDamage);
                 prof_add(kProfImpact, profImpactT0);
                 consoleShellCtx.activeLayer = activeLayer;
                 consoleShellCtx.currentFloor = currentFloor;
@@ -2059,24 +2018,16 @@ int main(int argc, char** argv) {
                         reg, player, simTick,
                         static_cast<std::uint8_t>((handL ? 1u : 0u) |
                                                   (handR ? 2u : 0u)));
-                game::ranged_step(reg, pool, activeLayer, kSimDt, simTick,
-                                  &stack.layer(activeLayer).gravity(),
-                                  &boiWindow, &noiseField);
-                game::hand_switch_step(reg, pool, simTick);
+                game::core_tick_rows(core, game::FloorStep::Ranged,
+                                     game::FloorStep::HandSwitch);
                 game::player_throw_step(reg, pool, activeLayer, throwHandL,
                                         throwHandR, throwWanted, simTick,
                                         &stack.layer(activeLayer).gravity());
                 throwWanted = false;
                 const auto profCombatT0 = prof_now();
-                const game::StainSink woundStain{&stack.layer(activeLayer), &stainDirty};
-                game::SwingLog swingLog;
-                game::swing_step(
-                    reg, pool, &bus, activeLayer, simTick,
-                    &stack.layer(activeLayer).grid(), &combatCarves,
-                    &particleBursts, &stack.layer(activeLayer).gravity(),
-                    &boiWindow, &woundStain, &swingLog, &noiseField,
-                    stack.layer(activeLayer).subfields().find<CellType>(
-                        kSubMaterialName));
+                game::core_tick_rows(core, game::FloorStep::Swing,
+                                     game::FloorStep::Swing);
+                const game::SwingLog& swingLog = core.floor.tally.swings;
                 for (std::uint32_t si = 0; si < swingLog.count; ++si) {
                     const game::SwingRecord& sr = swingLog.rec[si];
                     if (sr.self != player) continue;
@@ -2122,24 +2073,12 @@ int main(int argc, char** argv) {
                             game::drop_carried(reg, player, pfwd, kMotorSpeedMps, 1);
                     }
                 }
-                meleeHits += game::mob_attack_step(reg,
-                                   stack.layer(activeLayer).grid(),
-                                   pool, bus, activeLayer, simTick,
-                                   &particleBursts,
-                                   &stack.layer(activeLayer).gravity(),
-                                   &woundStain, &boiWindow, &noiseField);
+                game::core_tick_rows(core, game::FloorStep::MobAttack,
+                                     game::FloorStep::MobAttack);
                 const std::uint32_t propDetachedBeforeShots =
                     bus.cycle_count(game::EventType::PropDetached);
-                meleeHits += game::projectile_step(
-                    reg, pool, bus, stack, activeLayer, kSimDt, simTick,
-                    &combatCarves, &stainDirty,
-                    &particleBursts, &noiseField, &excretedCells, &boiWindow);
-                // Фитили проп-зарядов: граната и взорвавшиеся сосуды рвут
-                // через единый detonate() и проливают/рушат проп.
-                meleeHits += game::charge_step(reg, pool, stack, activeLayer,
-                                               simTick, &combatCarves,
-                                               &particleBursts, &noiseField,
-                                               &bus, &excretedCells);
+                game::core_tick_rows(core, game::FloorStep::Projectile,
+                                     game::FloorStep::Charge);
                 prof_add(kProfCombat, profCombatT0);
                 if (bus.cycle_count(game::EventType::PropDetached) >
                     propDetachedBeforeShots)
@@ -2245,19 +2184,12 @@ int main(int argc, char** argv) {
                     }
                 }
                 const auto profNeedsT0 = prof_now();
-                encumbrance = game::encumbrance_step(reg, pool, activeLayer, kSimDt,
-                                                     simTick, &noiseField,
-                                                     &activeWorld);
-                runPaidVisits += encumbrance.running;
-                needs = game::needs_step(reg, pool, activeLayer, kSimDt,
-                                         &bus, simTick,
-                                         &stack.layer(activeLayer),
-                                         &excretedCells);
+                game::core_tick_rows(core, game::FloorStep::Encumbrance,
+                                     game::FloorStep::Needs);
                 prof_add(kProfNeeds, profNeedsT0);
-                needsHpLost += needs.hpLost;
+                runPaidVisits += encumbrance.running;
                 voidPuddlesTotal += needs.puddles;
                 reliefPuddlesTotal += serveTick.puddles;
-                crowdDead += needs.crowdKilled;
                 serveBeganTotal += serveTick.began;
                 serveAppliedTotal += serveTick.applied;
                 serveReliefTotal += serveTick.reliefSum;
@@ -2290,9 +2222,9 @@ int main(int argc, char** argv) {
                             reg.try_get<game::PlayerMelee>(player))
                         kills = pm0->kills;
                 }
-                game::loot_dead_mobs(reg, activeLayer, currentFloor,
-                                     static_cast<std::uint32_t>(simTick));
-                g_prof.handDrops += game::drop_dead_hands(reg, pool, stack, activeLayer);
+                game::core_tick_rows(core, game::FloorStep::LootDeadMobs,
+                                     game::FloorStep::DropDeadHands);
+                g_prof.handDrops += core.floor.tally.handDrops;
                 // ONE death point per tick, after everything that can deal damage
                 // (combat.h). Nothing else in the tree destroys a damaged entity.
                 giga::app::PlayerDeathInfo playerDeathInfo{};
@@ -2394,14 +2326,10 @@ int main(int argc, char** argv) {
                     }
                     break;
                 }
-                ++simTick;
+                game::core_tick_rows(core, game::FloorStep::WorldClock,
+                                     game::FloorStep::WorldClock);
                 if (game::light_phase_border(simTick - 1, simTick))
                     propPassNeedsRebuild = true;
-                if (calendar_macro_border(simTick - 1, simTick)) {
-                    macroStats = macroSim.step_world(pool, simTick, macroParams);
-                    (void)game::chronicle_macro_ingest(chron, macroSim);
-                    game::macro_probe_print(pool, macroSim);
-                }
                 simAccum -= kSimDt;
             }
             // Раз за кадр после всех тиков и до сборки тел рендером: решения тика позу не читают

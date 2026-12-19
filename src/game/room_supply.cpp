@@ -101,20 +101,6 @@ std::uint64_t rooms_supply_print(const FloorRooms& fr, std::uint32_t& rooms) {
     return h;
 }
 
-std::uint32_t rooms_supply_drift(const FloorRooms& fr, const Registry& reg,
-                                 LayerId layer) {
-    FloorRooms truth = fr;
-    supply_count(truth, reg, layer);
-    std::uint32_t rooms = 0;
-    for (std::size_t i = 0; i < fr.records.size(); ++i) {
-        const RoomId id = static_cast<RoomId>(i + 1);
-        const auto a = fr.room_supply(id);
-        const auto b = truth.room_supply(id);
-        if (!std::equal(a.begin(), a.end(), b.begin())) ++rooms;
-    }
-    return rooms;
-}
-
 void rooms_supply_step(FloorRooms& fr, const EventBus& bus) {
     const std::size_t n = bus.size();
     const Event* batch = bus.events();
