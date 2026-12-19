@@ -66,6 +66,7 @@
 #include "world/destruct.h"
 #include "world/los.h"
 #include "world/material_props.h"
+#include "world/matter_stamp.h"
 #include "world/stain.h"
 #include "world/surface.h"
 #include "game/witness.h"
@@ -397,7 +398,7 @@ static void test_footsteps_from_physics() {
         const vec3 p = reg.get<Transform>(bodies[i]).pos;
         const vec3 h = reg.get<AABB>(bodies[i]).half;
         for (int dx = -1; dx <= 1; ++dx)
-            stack.layer(layer).grid().fill_cell(cell_of_metres(p.x) + dx, cell_of_metres(p.y),
+            put_cell(stack.layer(layer).grid(), stack.layer(layer).get_or_create_sub_material(), cell_of_metres(p.x) + dx, cell_of_metres(p.y),
                                                 cell_of_metres(p.z - h.z - 0.5f * kVoxelSize),
                                                 material_row("concrete"));
     }
@@ -452,7 +453,7 @@ static void test_grenade() {
                 stack.layer(layer).grid().clear_cell(x, y, z);
     for (int y = 16; y <= 24; ++y)
         for (int x = 16; x <= 30; ++x)
-            stack.layer(layer).grid().fill_cell(x, y, 19, material_row("concrete"));
+            put_cell(stack.layer(layer).grid(), stack.layer(layer).get_or_create_sub_material(), x, y, 19, material_row("concrete"));
 
     {
         Registry reg;

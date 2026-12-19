@@ -12,6 +12,7 @@
 #include "sim/rigid.h"
 #include "world/level_stack.h"
 #include "world/materials.h"
+#include "world/matter_stamp.h"
 #include "world/world.h"
 
 using namespace giga;
@@ -49,7 +50,7 @@ static void bench_single_body_to_rest(int seconds) {
         }
         for (int y = 0; y < 60; ++y)
             for (int x = 0; x < 60; ++x)
-                w.grid().fill_cell(x, y, 4, m.mat);
+                put_cell(w.grid(), w.get_or_create_sub_material(), x, y, 4, m.mat);
         Registry reg;
         const float floorTop = 5.0f * kCellSize;
         Entity e = reg.create();
@@ -107,7 +108,7 @@ int main(int argc, char** argv) {
     const int side = static_cast<int>(std::ceil(std::sqrt(double(corpses))));
     const int pad = static_cast<int>(std::ceil(float(side) * step * 0.5f)) + 8;
     for (int y = 0; y < pad; ++y)
-        for (int x = 0; x < pad; ++x) w.grid().fill_cell(x, y, 4, material_row("concrete"));
+        for (int x = 0; x < pad; ++x) put_cell(w.grid(), w.get_or_create_sub_material(), x, y, 4, material_row("concrete"));
 
     Registry reg;
     const float floorTop = 5.0f * kCellSize;

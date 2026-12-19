@@ -44,13 +44,13 @@ static void test_carve_sphere() {
     auto build = [](World& w) {
         for (int y = 0; y <= 25; ++y)
             for (int z = 0; z <= 25; ++z)
-                w.grid().fill_cell(9, y, z, material_row("concrete"));
-        w.grid().fill_cell(10, 10, 10, material_row("concrete")); // anchor
-        w.grid().fill_cell(11, 10, 10, material_row("concrete"));
+                put_cell(w.grid(), w.get_or_create_sub_material(), 9, y, z, material_row("concrete"));
+        put_cell(w.grid(), w.get_or_create_sub_material(), 10, 10, 10, material_row("concrete")); // anchor
+        put_cell(w.grid(), w.get_or_create_sub_material(), 11, 10, 10, material_row("concrete"));
         w.grid().set_cell(12, 10, 10, material_row("concrete"));  // arm cell, 8 voxels
         for (int sx = 0; sx < kSubDim; ++sx)
             w.grid().mask(12, 10, 10).set(sub_bit(sx, 4, 4));
-        w.grid().fill_cell(13, 10, 10, material_row("concrete")); // blob
+        put_cell(w.grid(), w.get_or_create_sub_material(), 13, 10, 10, material_row("concrete")); // blob
     };
     CarveOp op;
     // Arm sub-voxel ax=100 (cell 12, sx=4), centre of that voxel in metres.
@@ -107,8 +107,8 @@ static void test_carve_sphere() {
     World s;
     for (int y = 0; y <= 25; ++y)
         for (int z = 0; z <= 25; ++z)
-            s.grid().fill_cell(125, y, z, material_row("concrete"));
-    for (int x : {126, 127, 0, 1}) s.grid().fill_cell(x, 5, 5, material_row("concrete"));
+            put_cell(s.grid(), s.get_or_create_sub_material(), 125, y, z, material_row("concrete"));
+    for (int x : {126, 127, 0, 1}) put_cell(s.grid(), s.get_or_create_sub_material(), x, 5, 5, material_row("concrete"));
     CarveOp seam;
     seam.x = 0.0f;
     seam.y = (44.0f + 0.5f) * kVoxelSize;
@@ -143,7 +143,7 @@ static void test_carve_endurance_at_atom() {
     // судьи), кратер внутри неё не отвязывает ничего.
     for (int y = 0; y <= 25; ++y)
         for (int z = 0; z <= 25; ++z)
-            w.grid().fill_cell(9, y, z, material_row("concrete"));
+            put_cell(w.grid(), w.get_or_create_sub_material(), 9, y, z, material_row("concrete"));
     CarveOp op;
     op.x = (76.0f + 0.5f) * kVoxelSize; // ax 76 — середина клетки 9
     op.y = (84.0f + 0.5f) * kVoxelSize;
@@ -200,7 +200,7 @@ static void test_detach_face_alignment() {
                     c[axis] = 30 + 2 * dir;
                     c[tan] = u;
                     c[oth] = v;
-                    w.grid().fill_cell(c[0], c[1], c[2], material_row("concrete"));
+                    put_cell(w.grid(), w.get_or_create_sub_material(), c[0], c[1], c[2], material_row("concrete"));
                 }
             for (int t = 0; t < 4; ++t)
                 put(w.grid(), 30, 30, 30, side == 0 ? 4 + t : 3 - t, 4, 4);
@@ -230,7 +230,7 @@ static void test_support_law() {
     static World w;
     for (int x = 20; x <= 45; ++x)
         for (int y = 20; y <= 45; ++y)
-            w.grid().fill_cell(x, y, 39, material_row("concrete"));
+            put_cell(w.grid(), w.get_or_create_sub_material(), x, y, 39, material_row("concrete"));
     const int cx = 30, cy = 30, cz = 40;
     const std::size_t ci = macro_index(cx, cy, cz);
     const int bB = sub_bit(4, 4, 0); // мост у грани плиты
@@ -314,14 +314,14 @@ static void test_support_law() {
         CHECK(anchor_alive(wa, ax, ay, az, face));
         // Бесстраничная клетка целиком из рыхлого: тип решает за всех.
         static World wb;
-        wb.grid().fill_cell(ax, ay, az, material_detach_product(material_row("concrete")));
+        put_cell(wb.grid(), wb.get_or_create_sub_material(), ax, ay, az, material_detach_product(material_row("concrete")));
         CHECK(!anchor_alive(wb, ax, ay, az, face));
     }
 }
 
 static void test_carve_shield_honesty() {
     static World w;
-    w.grid().fill_cell(70, 70, 70, material_row("concrete"));
+    put_cell(w.grid(), w.get_or_create_sub_material(), 70, 70, 70, material_row("concrete"));
     const std::size_t ci = macro_index(70, 70, 70);
     MaskGroup g;
     MaskCell mc;
@@ -355,8 +355,8 @@ static void test_judge_shield_is_ground() {
     static World w;
     // Отдельно стоящий столбик: 2 полные клетки = 2 узла < бюджета — без
     // щита судья честно объявляет его рыхлым.
-    w.grid().fill_cell(80, 80, 80, material_row("concrete"));
-    w.grid().fill_cell(80, 80, 81, material_row("concrete"));
+    put_cell(w.grid(), w.get_or_create_sub_material(), 80, 80, 80, material_row("concrete"));
+    put_cell(w.grid(), w.get_or_create_sub_material(), 80, 80, 81, material_row("concrete"));
     CarveScratch scratch;
     CarveResult res;
     const std::uint32_t cell32 =

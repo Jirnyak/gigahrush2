@@ -32,7 +32,7 @@ static void test_corpse_pile_reaches_sleep() {
     // падение вместо сна (поймано прогоном стенда — maxV 38 м/с).
     for (int y = 0; y < 14; ++y)
         for (int x = 0; x < 14; ++x)
-            w.grid().fill_cell(x, y, 4, material_row("concrete"));
+            put_cell(w.grid(), w.get_or_create_sub_material(), x, y, 4, material_row("concrete"));
 
     Registry reg;
     const float floorTop = 5.0f * kCellSize;

@@ -22,7 +22,7 @@ inline void build_chain_scene(ChainScene& s, float cx, float cy) {
     const int gy = static_cast<int>(cy / kCellSize);
     for (int y = gy - 6; y <= gy + 6; ++y)
         for (int x = gx - 6; x <= gx + 6; ++x)
-            w.grid().fill_cell(wrap_macro(x), wrap_macro(y), 4, 1);
+            put_cell(w.grid(), w.get_or_create_sub_material(), wrap_macro(x), wrap_macro(y), 4, 1);
     s.floorTop = 5.0f * kCellSize;
 
     const float radius = 0.15f;

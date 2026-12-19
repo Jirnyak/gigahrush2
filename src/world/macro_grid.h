@@ -117,8 +117,6 @@ public:
         return mask(cx, cy, cz).test(sub_bit(sx, sy, sz));
     }
 
-    // Fill / clear an entire macro cell's sub-voxels and set its type.
-    void fill_cell(int x, int y, int z, CellType t);
     void clear_cell(int x, int y, int z);
 
     // Raw flat access for renderers and serializers.

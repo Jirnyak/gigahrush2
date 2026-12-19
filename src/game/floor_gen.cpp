@@ -15,6 +15,7 @@
 #include "game/room.h"
 #include "world/destruct.h"
 #include "world/macro_grid.h"
+#include "world/matter_stamp.h"
 #include "world/surface.h"
 #include "world/world.h"
 
@@ -360,22 +361,8 @@ static void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
                         unsigned seed) {
     const GravityFrame frame = steer_frame_of(&world.gravity());
     MacroGrid& g = world.grid();
+    SubField<CellType>& sm = world.get_or_create_sub_material();
     const CellType shaft = kFloorModules[kind_row(spec)].shaftMaterial;
-    SubField<CellType>* sm =
-        world.subfields().find<CellType>(kSubMaterialName);
-    const bool hasPages = sm != nullptr && sm->pages_in_use() > 0u;
-    const bool hasRemote = hasPages && !sm->remote_bits().empty();
-    // страница суб-материалов под столбом умирает вместе с узором: иначе тип «бетон», а светит гипсом
-    auto restamp_page = [&](int x, int y, int z, CellType t) {
-        if (!hasPages) return;
-        const std::size_t ci = macro_index(x, y, z);
-        if (!sm->paged(ci)) return;
-        if (!hasRemote || !sm->remote(ci)) {
-            sm->drop_page(ci);
-        } else if (CellType* pg = sm->page(ci)) {
-            for (int b = 0; b < kSubVoxels; ++b) pg[b] = t;
-        }
-    };
     for (int node = 0; node < kFastHubsPerFloor; ++node) {
         std::uint8_t ca8 = 0, cb8 = 0;
         fast_hub_cell(node, ca8, cb8);
@@ -392,27 +379,20 @@ static void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
                     c[frame.tanA] = wa[ia];
                     c[frame.tanB] = wb[ib];
                     c[frame.axis] = h;
-                    if (ia == 1 && ib == 1) {
-                        g.clear_cell(c[0], c[1], c[2]);
-                        restamp_page(c[0], c[1], c[2], kCellAir);
-                    } else {
-                        g.fill_cell(c[0], c[1], c[2], shaft);
-                        restamp_page(c[0], c[1], c[2], shaft);
-                    }
+                    put_cell(g, sm, c[0], c[1], c[2],
+                             ia == 1 && ib == 1 ? kCellAir : shaft);
                 }
         const LiftEntrance e = lift_entrance(spec.kind, number, node, seed);
         int ent[3];
         frame_cell(frame, ca + kLiftSideStep[e.side][0],
                    cb + kLiftSideStep[e.side][1], e.h, ent);
-        g.clear_cell(ent[0], ent[1], ent[2]);
-        restamp_page(ent[0], ent[1], ent[2], kCellAir);
+        put_cell(g, sm, ent[0], ent[1], ent[2], kCellAir);
 
         const CabinCell cab = lift_cabin_cell(frame, node, e.h);
         for (const int side : {-frame.upSign, frame.upSign}) {
             int c[3] = {cab.cx, cab.cy, cab.cz};
             c[frame.axis] = wrap_macro(c[frame.axis] + side);
-            g.fill_cell(c[0], c[1], c[2], shaft);
-            restamp_page(c[0], c[1], c[2], shaft);
+            put_cell(g, sm, c[0], c[1], c[2], shaft);
         }
     }
 }

@@ -10,6 +10,7 @@
 #include "world/gravity.h"
 #include "world/macro_grid.h"
 #include "world/materials.h"
+#include "world/matter_stamp.h"
 #include "world/medium.h"
 #include "world/subfield.h"
 #include "world/world.h"
@@ -88,10 +89,10 @@ void drain_seam(gpu::VulkanDevice& dev, gpu::VoxelMirror& mirror,
 void cadence_build_scene(World& w, std::uint32_t& pourCell) {
     for (int x = 24; x < 34; ++x)
         for (int y = 24; y < 34; ++y) {
-            w.grid().fill_cell(x, y, 4, material_row("concrete"));
+            put_cell(w.grid(), w.get_or_create_sub_material(), x, y, 4, material_row("concrete"));
             if (x == 24 || x == 33 || y == 24 || y == 33) {
-                w.grid().fill_cell(x, y, 5, material_row("concrete"));
-                w.grid().fill_cell(x, y, 6, material_row("concrete"));
+                put_cell(w.grid(), w.get_or_create_sub_material(), x, y, 5, material_row("concrete"));
+                put_cell(w.grid(), w.get_or_create_sub_material(), x, y, 6, material_row("concrete"));
             }
         }
     pourCell = static_cast<std::uint32_t>(macro_index(29, 29, 7));
@@ -249,7 +250,7 @@ void test_page_request_channel(gpu::VulkanDevice& dev) {
     for (int z = kBoxLo; z <= kBoxHiZ; ++z)
         for (int y = kBoxLo; y <= kBoxHiXY; ++y)
             for (int x = kBoxLo; x <= kBoxHiXY; ++x)
-                w.grid().fill_cell(x, y, z, material_row("concrete"));
+                put_cell(w.grid(), w.get_or_create_sub_material(), x, y, z, material_row("concrete"));
     std::vector<std::uint32_t> ballast;
     ballast.reserve(static_cast<std::size_t>(kLatXY) * kLatXY * kLatZ);
     for (int iz = 0; iz < kLatZ; ++iz)
@@ -296,7 +297,7 @@ void test_page_request_channel(gpu::VulkanDevice& dev) {
     std::vector<std::uint32_t> padSeeds;
     for (int k = 0; k < kPads; ++k) {
         const int z = kOrg + 2 + 6 * k;
-        w.grid().fill_cell(kPadX, kPadY, z, material_row("concrete"));
+        put_cell(w.grid(), w.get_or_create_sub_material(), kPadX, kPadY, z, material_row("concrete"));
         const auto ci = static_cast<std::uint32_t>(
             macro_index(kPadX, kPadY, z + 2));
         CellType* pg = f.ensure_page(ci, w.grid().types()[ci]);
@@ -477,7 +478,7 @@ int seam_mass_run(gpu::VulkanDevice& dev, gpu::VoxelMirror& mirror,
     for (int a = -14; a < 14; ++a)
         for (int b = -14; b < 14; ++b) {
             const auto c = at(a, b, 7);
-            w.grid().fill_cell(c[0], c[1], c[2], material_row("glass"));
+            put_cell(w.grid(), w.get_or_create_sub_material(), c[0], c[1], c[2], material_row("glass"));
         }
     std::vector<std::uint32_t> seeds;
     std::uint32_t poured = 0;
@@ -585,7 +586,7 @@ void test_seam_snapshot(gpu::VulkanDevice& dev) {
     std::uint32_t poured = 0;
     for (int y = 0; y < kMacroDim; ++y)
         for (int x = 0; x < kMacroDim; ++x) {
-            w.grid().fill_cell(x, y, kFloorZ, material_row("glass"));
+            put_cell(w.grid(), w.get_or_create_sub_material(), x, y, kFloorZ, material_row("glass"));
             const auto ci =
                 static_cast<std::uint32_t>(macro_index(x, y, kFloorZ + 1));
             CellType* pg = f.ensure_page(ci, w.grid().types()[ci]);

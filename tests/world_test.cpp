@@ -78,11 +78,11 @@ static void test_unstick_from_solid() {
     LayerId g = stack.push_layer();
     World& w = stack.layer(g);
     for (int y = 0; y < 20; ++y)
-        for (int x = 0; x < 20; ++x) w.grid().fill_cell(x, y, 4, 1);   // пол
-    for (int z = 5; z <= 8; ++z) w.grid().fill_cell(12, 10, z, 1);      // стена
+        for (int x = 0; x < 20; ++x) put_cell(w.grid(), w.get_or_create_sub_material(), x, y, 4, 1);   // пол
+    for (int z = 5; z <= 8; ++z) put_cell(w.grid(), w.get_or_create_sub_material(), 12, 10, z, 1);      // стена
     for (int z = 4; z <= 8; ++z)                                         // монолит
         for (int y = 2; y <= 4; ++y)
-            for (int x = 2; x <= 4; ++x) w.grid().fill_cell(x, y, z, 1);
+            for (int x = 2; x <= 4; ++x) put_cell(w.grid(), w.get_or_create_sub_material(), x, y, z, 1);
     const vec3 half{0.2f, 0.2f, 0.4f};
     auto body = [&](Registry& r, vec3 p) {
         const Entity e = r.create();
@@ -138,7 +138,7 @@ static void test_rigid_ball_settles_and_sleeps() {
     World& w = stack.layer(g);
     for (int y = 0; y < 20; ++y)
         for (int x = 0; x < 20; ++x)
-            w.grid().fill_cell(x, y, 4, 1);
+            put_cell(w.grid(), w.get_or_create_sub_material(), x, y, 4, 1);
 
     Registry reg;
     Entity e = reg.create();
@@ -335,17 +335,17 @@ static void test_climb_law() {
         for (int sd = 0; sd < kSides; ++sd)
             for (int wk = 0; wk < 30; ++wk) {
                 cell(f, wk, sd, 4, x, y, z);
-                w.grid().fill_cell(x, y, z, 1); // пол: верх на высоте 40 атомов
+                put_cell(w.grid(), w.get_or_create_sub_material(), x, y, z, 1); // пол: верх на высоте 40 атомов
             }
         for (int sd = 0; sd < kSides; ++sd) {
             for (int h = 5; h < 5 + (sc.stairs ? 0 : sc.wallCells); ++h) {
                 cell(f, 12, sd, h, x, y, z);
-                w.grid().fill_cell(x, y, z, 1); // стена поперёк хода
+                put_cell(w.grid(), w.get_or_create_sub_material(), x, y, z, 1); // стена поперёк хода
             }
             if (sc.ceiling)
                 for (int wk = 9; wk <= 12; ++wk) {
                     cell(f, wk, sd, 6, x, y, z);
-                    w.grid().fill_cell(x, y, z, 1); // потолок: над стеной ходу нет
+                    put_cell(w.grid(), w.get_or_create_sub_material(), x, y, z, 1); // потолок: над стеной ходу нет
                 }
         }
         if (sc.stairs) {
@@ -497,6 +497,7 @@ static void test_los() {
     CHECK(!sub_march(g, mid(10, 10, 10), mid(20, 10, 10), hit));
     CHECK(!sub_march(g, mid(20, 10, 10), mid(10, 10, 10), hit));
 
+    SubField<CellType> sm;
     for (int a = 0; a < 3; ++a) {
         MacroGrid w;
         int lo[3] = {10, 10, 10};
@@ -505,7 +506,7 @@ static void test_los() {
         lo[a] = 8;
         hi[a] = 12;
         wall[a] = 10;
-        w.fill_cell(wall[0], wall[1], wall[2], material_row("concrete"));
+        put_cell(w, sm, wall[0], wall[1], wall[2], material_row("concrete"));
         const vec3 A = mid(lo[0], lo[1], lo[2]);
         const vec3 B = mid(hi[0], hi[1], hi[2]);
         CHECK(sub_march(w, A, B, hit));
@@ -516,7 +517,7 @@ static void test_los() {
 
     {
         MacroGrid w;
-        w.fill_cell(10, 10, 10, material_row("concrete"));
+        put_cell(w, sm, 10, 10, 10, material_row("concrete"));
         CHECK(sub_march(w, mid(10, 10, 10), mid(14, 10, 10), hit));
         CHECK(hit.t == 0.0f);
         CHECK(hit.axis == -1);
@@ -537,19 +538,19 @@ static void test_los() {
         Bnear.z += wrap_delta_f(A.z, Bfar.z, kWorldExtent);
         MacroGrid w;
         CHECK(!sub_march(w, A, Bnear, hit));
-        w.fill_cell(wall[0], wall[1], wall[2], material_row("concrete"));
+        put_cell(w, sm, wall[0], wall[1], wall[2], material_row("concrete"));
         CHECK(sub_march(w, A, Bnear, hit));
         MacroGrid w2;
         int far3[3] = {10, 10, 10};
         far3[a] = 64;
-        w2.fill_cell(far3[0], far3[1], far3[2], material_row("concrete"));
+        put_cell(w2, sm, far3[0], far3[1], far3[2], material_row("concrete"));
         CHECK(!sub_march(w2, A, Bnear, hit));
     }
 
     {
         MacroGrid w;
-        w.fill_cell(11, 10, 10, material_row("concrete"));
-        w.fill_cell(10, 11, 10, material_row("concrete"));
+        put_cell(w, sm, 11, 10, 10, material_row("concrete"));
+        put_cell(w, sm, 10, 11, 10, material_row("concrete"));
         CHECK(sub_march(w, mid(10, 10, 10), mid(11, 11, 10), hit));
     }
     std::printf("[los] sub_march: 3 оси, старт-в-материи, шов, диагональ\n");
