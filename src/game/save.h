@@ -41,13 +41,8 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 58u; // факт несёт объект, «сколько», длительность и клетку; план — в секции фактов
+inline constexpr std::uint32_t kSaveVersion = 59u;
 
-std::size_t item_dict_wire_bytes();
-
-std::uint32_t item_table_fingerprint();
-std::uint32_t mob_table_fingerprint();
-std::uint32_t row_table_fingerprint();
 
 enum class SaveError : std::uint8_t {
     None = 0,
@@ -140,11 +135,10 @@ inline std::size_t save_bytes_for(std::size_t poolBytes = 0,
                                   std::size_t factCount = 0,
                                   std::size_t instanceCount = 0,
                                   std::size_t desireCount = 0,
-                                  std::size_t itemDictBytes = item_dict_wire_bytes(),
                                   std::size_t journalCount = 0) {
     return kSaveHeaderWire + kSaveFixedWire + kFactionWire + poolBytes +
            macroBytes + factCount * kFactWire + instanceCount * kItemInstanceWire +
-           desireCount * kDesireWire + itemDictBytes + journalCount * (4 + 8);
+           desireCount * kDesireWire + journalCount * (4 + 8);
 }
 
 struct DebrisRecord {

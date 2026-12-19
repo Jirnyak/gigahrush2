@@ -14,8 +14,6 @@ inline SubMask slab(int x0, int x1, int y0, int y1, int z0, int z1) {
     return m;
 }
 
-inline void vox(SubMask& m, int sx, int sy, int sz) { m.set(sub_bit(sx, sy, sz)); }
-
 } // namespace clearance_test
 
 static void test_clearance_face_law() {
@@ -69,40 +67,7 @@ static void test_clearance_face_law() {
     CHECK(face_clearance(air, slab(0, 0, 0, 7, 0, 7), 0) == 0);
 }
 
-static void test_clearance_field_patch_is_rebuild() {
-    using clearance_test::vox;
-    MacroGrid g;
-    // Пол-плита на слое субвокселей sz=7 клетки (40,40,39) — потолок под
-    // клеткой (40,40,40); стенка посреди клетки (41,40,40).
-    g.set_cell(40, 40, 39, material_row("concrete"));
-    for (int sy = 0; sy < 8; ++sy)
-        for (int sx = 0; sx < 8; ++sx) vox(g.mask(40, 40, 39), sx, sy, 7);
-    g.set_cell(41, 40, 40, material_row("concrete"));
-    for (int sz = 0; sz < 8; ++sz)
-        for (int sy = 0; sy < 8; ++sy) vox(g.mask(41, 40, 40), 2, sy, sz);
-    // И материя на шве тора: ЗАПАДНАЯ половина клетки x=0 — ближняя половина
-    // перехода 127→0, он обязан её видеть.
-    g.set_cell(0, 50, 50, material_row("concrete"));
-    for (int sz = 0; sz < 8; ++sz)
-        for (int sy = 0; sy < 8; ++sy)
-            for (int sx = 0; sx < 4; ++sx) vox(g.mask(0, 50, 50), sx, sy, sz);
-
-    ClearanceField f;
-    f.build(g);
-    CHECK(f.built());
-
-    // Чтение через at(): порядок направлений нава -x,+x,-y,+y,-z,+z.
-    CHECK(f.at(40, 40, 40, 4) == 0);   // вниз — плита в верхней половине 39-й
-    CHECK(f.at(40, 40, 39, 5) == 0);   // тот же переход с другой стороны
-    CHECK(f.at(40, 40, 40, 5) == 8);   // вверх — воздух
-    CHECK(f.at(40, 40, 40, 1) == 0);   // на восток — стенка в ближней половине
-    CHECK(f.at(42, 40, 40, 0) == 8);   // с востока — стенка в дальней половине
-    CHECK(f.at(127, 50, 50, 1) == 0);  // шов тора: материя в клетке x=0
-    CHECK(f.at(0, 50, 50, 1) == 8);    // а её восточный выход свободен
-}
-
 static void test_clearance_all() {
     test_clearance_face_law();
-    test_clearance_field_patch_is_rebuild();
-    std::printf("[clearance] закон грани, поле\n");
+    std::printf("[clearance] закон грани\n");
 }

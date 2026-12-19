@@ -147,9 +147,6 @@ public:
     std::uint32_t chain_count() const { return wireCount_; }
     std::uint32_t sheet_count() const { return clothCount_; }
 
-    void gather_chain(std::uint32_t idx, GpuWireChain* out) const;
-    void gather_sheet(std::uint32_t idx, GpuClothSheet* out) const;
-
 private:
     // Pin bookkeeping per bank (sims since upload, upload ordinal, dump latch).
     struct BankPin {

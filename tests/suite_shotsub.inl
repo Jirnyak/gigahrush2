@@ -1,3 +1,15 @@
+#include <cstdint>
+#include <cstdio>
+#include <vector>
+
+#include "core/tick.h"
+#include "game/combat.h"
+#include "game/event_bus.h"
+#include "game/npc_pool.h"
+#include "world/destruct.h"
+#include "world/level_stack.h"
+#include "world/materials.h"
+
 static void test_shot_carves_updown() {
     LevelStack stack;
     LayerId layer = stack.push_layer();   // свежий слой — весь воздух
@@ -37,22 +49,15 @@ static void test_shot_carves_updown() {
         CarveProposalQueue carves;
         CarveScratch scratch;
         CarveResult res;
+        std::vector<std::uint32_t> dirty;
         std::int32_t removed = 0;
         float endZ = at.z;
         for (std::uint64_t tick = 1; tick <= 64 && reg.valid(b); ++tick) {
             projectile_step(reg, pool, bus, stack, layer, kSimDt, tick,
                             &carves);
-            for (std::uint8_t i = 0; i < carves.count; ++i) {
-                const CarveProposal& pr = carves.items[i];
-                CarveOp op;
-                op.x = pr.x;
-                op.y = pr.y;
-                op.z = pr.z;
-                op.radius = pr.radius;
-                op.power = pr.power;
-                op.seed = pr.seed;
-                removed += carve_sphere(w, op, scratch, res);
-            }
+            for (std::uint8_t i = 0; i < carves.count; ++i)
+                removed += apply_carve_proposal(w, carves.items[i], scratch, res,
+                                                dirty).removed;
             carves.clear();
             if (reg.valid(b)) endZ = reg.get<Transform>(b).pos.z;
         }

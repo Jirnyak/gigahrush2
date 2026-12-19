@@ -610,7 +610,7 @@ static void bake_zone_partition(const FloorRooms& fr, const StandField& stand,
     out.cells = static_cast<std::uint32_t>(q.size());
 }
 
-void bake_zone_graph(const ZonePartition& part, const StandField& stand, ZoneGraph& out) {
+static void bake_zone_graph(const ZonePartition& part, const StandField& stand, ZoneGraph& out) {
     out = ZoneGraph{};
     const std::size_t zones = part.zones;
     if (!part.built() || !stand.built() ||
@@ -676,7 +676,7 @@ void bake_zone_graph(const ZonePartition& part, const StandField& stand, ZoneGra
     }
 }
 
-void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
+static void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
                     const std::atomic<bool>* cancel) {
     out = ZoneDist{};
     if (!g.built() || g.zones >= kZoneUnreachable) return;
@@ -1083,7 +1083,7 @@ static int zone_nbr_slot(const ZoneGraph& g, RoomId zone, RoomId nbr) {
     return static_cast<int>(it - b);
 }
 
-void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g, const StandField& stand,
+static void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g, const StandField& stand,
                     ZoneFlow& out, const std::atomic<bool>* cancel) {
     out = ZoneFlow{};
     if (!part.built() || !g.built() || !stand.built() ||

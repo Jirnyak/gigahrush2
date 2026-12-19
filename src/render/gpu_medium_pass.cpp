@@ -221,7 +221,6 @@ void GpuMediumPass::drain_page_reclaims(World& world, VoxelMirror& mirror) {
         if (asked != 0u) {
             rec[0] = 0u;
             const std::uint32_t taken = std::min(asked, kPageReclaimCap);
-            pageReclaimAsked_ += asked;
             for (std::uint32_t i = 0; i < taken; ++i) {
                 const std::uint32_t ci = rec[1u + i];
                 if (ci >= kMacroCells) continue;
@@ -258,11 +257,7 @@ void GpuMediumPass::drain_page_reclaims(World& world, VoxelMirror& mirror) {
         }
         reclaimBits_[ci >> 6] &= ~bit;
         frontierDone_[ci >> 6] &= ~bit;
-        if (settle_sub_page(world, ci)) {
-            reclaimDirty_.push_back(ci);
-            ++pageReclaimCollapsed_;
-            ++collapseMatTotal_;
-        }
+        if (settle_sub_page(world, ci)) reclaimDirty_.push_back(ci);
     }
     reclaimPending_.resize(write);
     if (!reclaimDirty_.empty())
@@ -384,10 +379,8 @@ bool GpuMediumPass::create_buffers() noexcept {
         !check_ssbo_range(*dev_, reclaimSlotBytes, "medium-pagereclaim-dev"))
         return false;
 
-    // TRANSFER_SRC — лишь для readback exec_list_buffer() в tests/medium_test.cpp; боевой путь не копирует
-    if (!listA_.create_device_local_empty(
-            *dev_, listABytes,
-            st | VK_BUFFER_USAGE_TRANSFER_SRC_BIT, "medium-exec-list"))
+    if (!listA_.create_device_local_empty(*dev_, listABytes, st,
+                                          "medium-exec-list"))
         return false;
     if (!counters_.create_device_local_empty(
             *dev_, counterBytes,
@@ -397,9 +390,7 @@ bool GpuMediumPass::create_buffers() noexcept {
             "medium-counters"))
         return false;
     if (!shadowBits_.create_device_local_empty(
-            *dev_, shadowBytes,
-            st | VK_BUFFER_USAGE_TRANSFER_DST_BIT |
-                VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+            *dev_, shadowBytes, st | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
             "medium-shadow-bits"))
         return false;
     if (!cellAct_.create_device_local_empty(
@@ -677,12 +668,9 @@ void GpuMediumPass::drain_wakes(World& world, VoxelMirror& mirror) {
                 substepsPending_ * kCollapseCellsPerSubstep, kMacroCells));
         substepsPending_ = 0u;
         collapseDirty_.clear();
-        const PageCollapseStats cs = collapse_uniform_cursor_step(
-            world, collapseCursor_, toScan, holdGrid_.data(), &frontierDone_,
-            collapseDirty_);
-        collapseScannedTotal_ += cs.scanned;
-        collapseMatTotal_ += cs.matCollapsed;
-        collapseStainTotal_ += cs.stainCollapsed;
+        collapse_uniform_cursor_step(world, collapseCursor_, toScan,
+                                     holdGrid_.data(), &frontierDone_,
+                                     collapseDirty_);
         if (!collapseDirty_.empty())
             mirror.mark_dirty(collapseDirty_.data(), collapseDirty_.size());
     }
@@ -1046,7 +1034,6 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
             }
             if (colStill_[key] == kStuckScans) {
                 static const char kAxisName[3] = {'x', 'y', 'z'};
-                ++stuckReports_;
                 std::fprintf(
                     stderr,
                     "[medium-stuck] колонна %c=%u %c=%u ЖИВА и НЕ ДВИЖЕТСЯ "

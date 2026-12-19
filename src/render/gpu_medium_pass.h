@@ -75,9 +75,6 @@ public:
 
     void drain_wakes(World& world, VoxelMirror& mirror);
 
-    void open_frontier(World& world, VoxelMirror& mirror,
-                       const std::uint32_t* cells, std::size_t n);
-
     void apply_readback(World& world, VoxelMirror& mirror,
                         std::vector<std::uint32_t>* changedMasks = nullptr,
                         std::vector<std::uint32_t>* changedPages = nullptr,
@@ -111,8 +108,6 @@ public:
         pageReqTaken_ = 0;
         pageReqPages_ = 0;
         pageReqFrames_ = 0;
-        pageReclaimAsked_ = 0;
-        pageReclaimCollapsed_ = 0;
         reclaimPending_.clear();
         reclaimDirty_.clear();
         std::fill(reclaimBits_.begin(), reclaimBits_.end(), 0ull);
@@ -135,34 +130,12 @@ public:
         holdGrid_.fill(0u);
         collapseCursor_ = 0;
         substepsPending_ = 0;
-        collapseScannedTotal_ = 0;
-        collapseMatTotal_ = 0;
-        collapseStainTotal_ = 0;
     }
 
     void record_substeps(VkCommandBuffer cmd, std::uint32_t n,
                          const CellStep& downStep, std::uint64_t substepBase,
                          const World& world, std::uint32_t frameSlot,
                          std::uint32_t mirrorFlushGen);
-
-    std::uint64_t page_req_asked() const noexcept { return pageReqAsked_; }
-    std::uint64_t page_req_taken() const noexcept { return pageReqTaken_; }
-    std::uint64_t page_req_pages() const noexcept { return pageReqPages_; }
-    std::uint32_t page_req_frames() const noexcept { return pageReqFrames_; }
-    std::uint64_t page_reclaim_asked() const noexcept { return pageReclaimAsked_; }
-    std::uint64_t page_reclaim_collapsed() const noexcept { return pageReclaimCollapsed_; }
-    std::size_t page_reclaim_pending() const noexcept { return reclaimPending_.size(); }
-
-    std::uint64_t collapse_scanned_total() const noexcept {
-        return collapseScannedTotal_;
-    }
-    std::uint64_t collapse_mat_total() const noexcept {
-        return collapseMatTotal_;
-    }
-    std::uint64_t collapse_stain_total() const noexcept {
-        return collapseStainTotal_;
-    }
-    std::size_t collapse_cursor() const noexcept { return collapseCursor_; }
 
     bool wakes_pending() const noexcept { return wakeHead_ < wakeQueue_.size(); }
 
@@ -180,8 +153,6 @@ public:
 
     static constexpr std::uint32_t kBudgetDefault = 131072u;
     static_assert(kRbSumCap == kBudgetDefault && kRbSumCap >= kRbSlotCap);
-    void set_budget(std::uint32_t b) noexcept { budget_ = b; }
-    std::uint32_t budget() const noexcept { return budget_; }
     std::uint32_t woken_total() const noexcept { return wokenTotal_; }
     std::uint32_t slept_total() const noexcept { return sleptTotal_; }
     std::uint32_t active_count() const noexcept { return activeTotal_; }
@@ -190,18 +161,15 @@ public:
     std::uint32_t list_total() const noexcept { return listTotal_; }
     std::uint32_t fade_total() const noexcept { return fadeTotal_; }
     std::uint32_t stale_skips() const noexcept { return staleSkips_; }
-    bool wake_cap_hit() const noexcept { return wakeCapHit_; }
     bool seam_seen(std::uint32_t ci) const { return seamSeen_.count(ci) != 0; }
     bool seam_lazy(std::uint32_t ci) const { return seamLazy_.count(ci) != 0; }
-
-    VkBuffer active_bits_buffer() const noexcept { return shadowBits_.buffer; }
-    VkBuffer exec_list_buffer() const noexcept { return listA_.buffer; }
-    VkBuffer counters_buffer() const noexcept { return counters_.buffer; }
 
 private:
     bool create_buffers() noexcept;
     bool create_descriptors(const VoxelMirror& mirror) noexcept;
     bool create_pipeline(const char* shaderDir) noexcept;
+    void open_frontier(World& world, VoxelMirror& mirror,
+                       const std::uint32_t* cells, std::size_t n);
     void drain_page_requests(World& world, VoxelMirror& mirror);
     void drain_page_reclaims(World& world, VoxelMirror& mirror);
     void apply_region(std::uint32_t region, World& world, VoxelMirror& mirror,
@@ -250,12 +218,6 @@ private:
     std::vector<std::uint8_t> colScanSeen_ =
         std::vector<std::uint8_t>(kMacroDim * kMacroDim, 0);
     std::uint32_t stuckScans_ = 0;
-    std::uint32_t stuckReports_ = 0;
-
-public:
-    std::uint32_t stuck_reports() const noexcept { return stuckReports_; }
-
-private:
 
     std::vector<std::uint64_t> frontierDone_ =
         std::vector<std::uint64_t>(kMacroCells / 64, 0ull);
@@ -267,9 +229,6 @@ private:
     std::size_t collapseCursor_ = 0;
     std::uint64_t substepsPending_ = 0;
     std::vector<std::uint32_t> collapseDirty_;
-    std::uint64_t collapseScannedTotal_ = 0;
-    std::uint64_t collapseMatTotal_ = 0;
-    std::uint64_t collapseStainTotal_ = 0;
     std::uint32_t budget_ = kBudgetDefault;
 
     VulkanBuffer pageDev_;
@@ -286,8 +245,6 @@ private:
     std::vector<std::uint64_t> reclaimBits_ =
         std::vector<std::uint64_t>(kMacroCells / 64, 0ull);
     std::vector<std::uint32_t> reclaimDirty_;
-    std::uint64_t pageReclaimAsked_ = 0;
-    std::uint64_t pageReclaimCollapsed_ = 0;
     struct RbRecord {
         bool valid = false;
         std::uint32_t flushCount = 0;

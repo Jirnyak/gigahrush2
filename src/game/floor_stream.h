@@ -91,11 +91,6 @@ public:
                             std::uint8_t cabinCoord,
                             NoiseField* noise = nullptr);
 
-    RideResult ride_cabin(LevelStack& stack, const FloorRegistry& reg,
-                          Registry& ecs, NpcPool& pool, Entity rider,
-                          int fromFloor, int toFloor, std::uint8_t arrivalCoord,
-                          int landHub = -1);
-
     bool prebuild_begin(LevelStack& stack, const FloorRegistry& reg, int number,
                         std::function<void()>& outJob);
     // ecs-половина + строка `[lift] prebuild N: world X ms | ecs Y ms` —
@@ -122,6 +117,11 @@ public:
     std::size_t free_slot_count() const { return freeSlots_.size(); }
 
 private:
+    RideResult ride_cabin(LevelStack& stack, const FloorRegistry& reg,
+                          Registry& ecs, NpcPool& pool, Entity rider,
+                          int fromFloor, int toFloor, std::uint8_t arrivalCoord,
+                          int landHub = -1);
+
     static constexpr std::uint32_t kPopSeedSalt = 0x51ed270bu;
 
     RideResult teleport(LevelStack& stack, FloorRegistry& reg, Registry& ecs,

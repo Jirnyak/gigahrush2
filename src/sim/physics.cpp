@@ -24,6 +24,12 @@ int floor_div(float v, float s) {
 
 } // namespace
 
+static_assert(wrapi(0, kMacroDim) == 0 && wrapi(kMacroDim, kMacroDim) == 0 &&
+              wrapi(-1, kMacroDim) == kMacroDim - 1 && wrapi(kMacroDim + 1, kMacroDim) == 1);
+static_assert(-GravityField{}.global.z / drag_q(AABB{}.half, Mass{}.kg) > 50.0f * 50.0f &&
+                  -GravityField{}.global.z / drag_q(AABB{}.half, Mass{}.kg) < 60.0f * 60.0f,
+              "терминал тела по умолчанию в тяжести по умолчанию — 50–60 м/с");
+
 static bool aabb_overlaps_solid(const MacroGrid& grid, vec3 pos, vec3 half);
 
 bool aabb_overlaps_solid(const World& world, vec3 pos, vec3 half) {

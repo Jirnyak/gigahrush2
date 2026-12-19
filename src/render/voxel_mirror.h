@@ -119,7 +119,6 @@ public:
     bool ready() const { return ready_; }
 
     bool upload_all(World& world);
-    bool upload_shields(const World& world);
 
     bool upload_entry_begin(World& world);
     bool upload_entry_step(const World& world);
@@ -165,7 +164,6 @@ public:
     std::uint32_t dirty_backlog() const { return static_cast<std::uint32_t>(dirty_.size()); }
     std::uint32_t idx_dirty_backlog() const { return static_cast<std::uint32_t>(idxDirty_.size()); }
     std::uint32_t pages_in_pool() const { return poolPages_; }
-    std::uint32_t pool_capacity() const { return poolCap_; }
     std::size_t pool_bytes() const {
         return static_cast<std::size_t>(poolCap_) * kPageBytes;
     }

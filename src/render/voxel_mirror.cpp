@@ -854,17 +854,6 @@ bool VoxelMirror::upload_all(World& world) {
     return ok;
 }
 
-bool VoxelMirror::upload_shields(const World& world) {
-    if (!ready_) return false;
-    shieldOverflowLogged_ = false;
-    build_shield_from_masks(world.masks(), shieldScratch_, shieldMergeScratch_,
-                            &shieldOverflowLogged_);
-    const bool ok =
-        upload_via_staging(shield_, shieldScratch_.data(), kShieldTotalBytes);
-    if (!entryPending_) release_bulk_staging_();
-    return ok;
-}
-
 bool VoxelMirror::upload_entry_begin(World& world) {
     if (!ready_) return false;
     const auto t0 = std::chrono::steady_clock::now();

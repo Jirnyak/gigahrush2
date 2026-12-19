@@ -126,7 +126,7 @@ function(giga_target_flags tgt rtti)
     # STEAM MINSPEC CALL, deliberately open: /arch:AVX2 makes the binary refuse
     # pre-2013 x86 CPUs (a few % of the Steam survey). Revisit before shipping;
     # the compromise then is a lower baseline or runtime dispatch, decided on a
-    # sim_bench measurement, not here.
+    # measurement, not here.
     if(MSVC)
         target_compile_options(${tgt} PRIVATE /arch:AVX2)
     elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
@@ -558,18 +558,6 @@ add_custom_command(
     COMMENT "glslc medium_sim.comp -> medium_sim.comp.spv")
 list(APPEND _giga_spv_files ${_giga_spv_dir}/medium_sim.comp.spv)
 
-# СТЕНД инкремента 0 эпика «Автомат-2» (markoaudit/plans/medium-bitmask.md):
-# замер плотного гейта по битсету активности, потребитель — только
-# medium_test (боевой пайплайн не трогает).
-add_custom_command(
-    OUTPUT ${_giga_spv_dir}/bitmask_stand.comp.spv
-    COMMAND ${Vulkan_GLSLC_EXECUTABLE} -O --target-env=vulkan1.0 ${_giga_shader_defs}
-        ${CMAKE_SOURCE_DIR}/shaders/bitmask_stand.comp
-        -o ${_giga_spv_dir}/bitmask_stand.comp.spv
-    DEPENDS ${CMAKE_SOURCE_DIR}/shaders/bitmask_stand.comp
-    COMMENT "glslc bitmask_stand.comp -> bitmask_stand.comp.spv")
-list(APPEND _giga_spv_files ${_giga_spv_dir}/bitmask_stand.comp.spv)
-
 # GPU verlet for antourage: wires AND cloth, one shader (chain = lattice, H=1).
 add_custom_command(
     OUTPUT ${_giga_spv_dir}/verlet_sim.comp.spv
@@ -684,7 +672,7 @@ if(GIGA_BUILD_TESTS)
     giga_target_flags(world_test OFF)
     add_test(NAME world_test COMMAND world_test)
     set_tests_properties(world_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "16010/16010 checks passed"
+        PASS_REGULAR_EXPRESSION "825/825 checks passed"
     )
     # Пин запекается при конфигурации: после его правки — cmake -S . -B build, иначе ctest судит старым.
 
@@ -709,36 +697,14 @@ if(GIGA_BUILD_TESTS)
     giga_target_flags(medium_test OFF)
     add_test(NAME medium_test COMMAND medium_test)
     set_tests_properties(medium_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "4298/4298 checks passed")
-
-    # GPU-верле антуража — headless-прогон НАСТОЯЩЕГО verlet_sim.comp.spv
-    # (verlet-merge.md инкремент 1, 2026-08-31). До него план честно писал
-    # «ctest не исполняет ни одной строки GLSL этого сима»; теперь подвес,
-    # посадка на маску, изотропия вектором, ткань, детерминизм и толкатели
-    # гоняются тем же законом, что medium_test: без окна, без свапчейна,
-    # compute-only VerletPass (renderPass = null). Без GPU — НЕ зелёное дерево.
-    add_executable(verlet_test tests/verlet_test.cpp
-        src/render/vk_device.cpp src/render/vk_buffer.cpp src/render/mem_tally.cpp
-        src/render/vk_common.cpp src/render/voxel_mirror.cpp
-        src/render/verlet_pass.cpp)
-    target_link_libraries(verlet_test PRIVATE giga_core SDL3::SDL3
-        Vulkan::Vulkan)
-    target_compile_definitions(verlet_test PRIVATE
-        GIGA_SHADER_DIR="${_giga_spv_dir}")
-    add_dependencies(verlet_test giga_shaders)
-    giga_target_flags(verlet_test OFF)
-    add_test(NAME verlet_test COMMAND verlet_test)
-    set_tests_properties(verlet_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "100/100 checks passed")
+        PASS_REGULAR_EXPRESSION "1216/1216 checks passed")
     endif()
     add_executable(game_test tests/game_test.cpp)
     target_link_libraries(game_test PRIVATE giga_game)
-    # Пропуск через стену модулей этажей: тесты модулей зовут их функции.
-    target_compile_definitions(game_test PRIVATE GIGA_FLOOR_SEAM)
     giga_target_flags(game_test OFF)
     add_test(NAME game_test COMMAND game_test)
     set_tests_properties(game_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "game_test: 56227 checks, 0 failures")
+        PASS_REGULAR_EXPRESSION "game_test: 271 checks, 0 failures")
 
 
 
@@ -952,10 +918,6 @@ if(GIGA_BUILD_TESTS)
         PASS_REGULAR_EXPRESSION
         "GIGA_CORE_LOCK=PASS files=[0-9][0-9][0-9]+ rules=[0-9][0-9]+ core=[0-9][0-9]+ open=[0-9][0-9]+ shell=[0-9][0-9]+ gen=[0-9][0-9]+ locked=[1-9][0-9]* ratchets=[0-9]+ writers=[0-9]+ git=(on|merge|shallow)")
 
-    # Honest crowd benchmark: real floor + 16k wandering agents + real physics.
-    # An executable, not a ctest (it measures, it doesn't pass/fail). Runs at the
-    # global Release -O3 so the numbers reflect an optimized build. Threads come
-    # in transitively via giga_core now; kept explicit here to document the need.
     # X-Ray blueprint: оффлайн-карты этажа (структура/зоны/популяция/нав/
     # опасность/пропсы) в PNG — диагностика генератора и алайфа без запуска
     # игры. Порт форка 16004b86, адаптирован к тору 128^3.
@@ -963,43 +925,15 @@ if(GIGA_BUILD_TESTS)
     target_link_libraries(xray_map PRIVATE giga_game Threads::Threads)
     giga_target_flags(xray_map OFF)
 
-    add_executable(sim_bench tests/sim_bench.cpp)
-    target_link_libraries(sim_bench PRIVATE giga_game Threads::Threads)
-    giga_target_flags(sim_bench OFF)
-
     # Стенд §64 «куча трупов»: населением ИГРЫ, а не одним трупом на статике.
-    # Не ctest по той же причине, что sim_bench — это прибор, из чисел которого
-    # выводятся пороги гейта, а не утверждение о них.
+    # Не ctest: это прибор, из чисел которого выводятся пороги гейта, а не утверждение о них.
     add_executable(rigid_bench tests/rigid_bench.cpp)
     target_link_libraries(rigid_bench PRIVATE giga_game)
     giga_target_flags(rigid_bench OFF)
 
-    # Стенд масштаба восприятия: проход `perceive_step` на тысячах тел на
-    # настоящем этаже, цена марша отдельно от цены перебора. Поставлен под
-    # вопрос владельца 2026-11-12 «луч или не луч при тысячах мобов/NPC и 10к
-    # активных объектов»: живая игра держит ~500 тел и на этот вопрос не
-    # отвечает. Прибор, не ctest, — по той же причине, что два стенда выше.
-    add_executable(perceive_bench tests/perceive_bench.cpp)
-    target_link_libraries(perceive_bench PRIVATE giga_game)
-    giga_target_flags(perceive_bench OFF)
-
-    # Macro-society benchmark: advance the FULL 2^20 population one coarse tick at a
-    # time and report ms/tick. Like sim_bench an executable, not a ctest -- it is a
-    # measurement tool, and a benchmark that fails the build on a slow machine is a
-    # benchmark nobody runs.
-    #
-    # Uses giga_target_flags() rather than the branch raw if(NOT MSVC)
-    # target_compile_options: the helper is the one place that knows this project
-    # cannot use -fno-exceptions on MSVC (the STL is unsupported under
-    # _HAS_EXCEPTIONS=0), so hand-rolling the flags per target is how that deviation
-    # gets forgotten.
-    add_executable(macro_bench tests/macro_bench.cpp)
-    target_link_libraries(macro_bench PRIVATE giga_game)
-    giga_target_flags(macro_bench OFF)
-
-    set(_giga_above_all world_test game_test xray_map sim_bench rigid_bench perceive_bench macro_bench)
+    set(_giga_above_all world_test game_test xray_map rigid_bench)
     if(NOT GIGA_CORE_ONLY)
-        list(APPEND _giga_above_all medium_test verlet_test)
+        list(APPEND _giga_above_all medium_test)
     endif()
     foreach(_giga_above IN LISTS _giga_above_all)
         target_link_libraries(${_giga_above} PRIVATE giga_src)

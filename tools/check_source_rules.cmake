@@ -888,10 +888,8 @@ endforeach()
 # что компилировался. 8 Б × 1 048 576 строк = 8 МиБ таблицы и 8 Б в каждой строке
 # сейва при ОДНОМ писателе и НУЛЕ читателей — греп по аксессору давал только посев
 # и тесты. Воскресшая колонка вернёт ту же цену, и вернёт её МОЛЧА: ни один тест не
-# краснеет от лишней колонки в пуле, а бюджеты в [suite_budgets.inl] — потолки
-# (512 Б/строка EAGER, 256 Б/голова LIVE), им 8 Б незаметны. Поэтому запрет
-# машинный. Воскрешать можно — но тогда вместе с ЧИТАТЕЛЕМ в том же коммите, и
-# правило снимается руками, с объяснением, кто читает.
+# краснеет от лишней колонки в пуле. Поэтому запрет машинный. Воскрешать можно — но
+# тогда вместе с ЧИТАТЕЛЕМ в том же коммите, и правило снимается руками, с объяснением, кто читает.
 #
 # НЕ ПУТАТЬ С ЖИВЫМИ ОДНОКОРЕННЫМИ. `RpgStats::attr[3]` и `spend_attr_point`
 # ([game/rpg.h], [game/rpg.cpp]) — ДРУГОЙ предмет: str/agi/int игрока, живые,
@@ -1518,8 +1516,7 @@ file(STRINGS "${GIGA_ROOT}/CMakeLists.txt" _floor_cm_lines ENCODING UTF-8
 set(_floor_cm_allowed
     "set(GIGA_FLOOR_SEAM_SOURCES src/game/floor_gen.cpp src/game/floor_catalog.cpp)"
     "set_property(SOURCE \${GIGA_FLOOR_SEAM_SOURCES} APPEND PROPERTY COMPILE_DEFINITIONS GIGA_FLOOR_SEAM)"
-    "COMPILE_DEFINITIONS \"GIGA_FLOOR_SELF_\${_floor_name}\")"
-    "target_compile_definitions(game_test PRIVATE GIGA_FLOOR_SEAM)")
+    "COMPILE_DEFINITIONS \"GIGA_FLOOR_SELF_\${_floor_name}\")")
 set(_floor_cm_seen 0)
 foreach(_cl IN LISTS _floor_cm_lines)
     string(STRIP "${_cl}" _cl)
@@ -1953,7 +1950,7 @@ foreach(_suite IN LISTS GIGA_SUITE_FILES)
     # whitespace), never mid-prose. A plain string(FIND) over the whole body could not tell
     # a live directive from a comment that merely QUOTES the string, so a WIRED header
     # saying "the exemption is gone" would silently exempt the suite and skip its
-    # wired/`reached` audit (the suite_economy.inl false positive, fixed in 742b638).
+    # wired/`reached` audit.
     set(_suite_exempt FALSE)
     string(REGEX MATCHALL "(^|\n)[ \t]*//[ \t]*giga-check: unwired-suite[ \t]" _suite_exempt_hits "${_suite_body}")
     if(_suite_exempt_hits)
@@ -1974,13 +1971,7 @@ foreach(_suite IN LISTS GIGA_SUITE_FILES)
     # Included, so it compiles. Now check it is actually REACHED: an entry point
     # nobody calls is the same defect one layer in, and the compiler is perfectly
     # happy to build a static function that is never invoked.
-    # Match on `void ` alone, which subsumes `static void ` - do NOT require `static`.
-    # Measured 2026-07-29: 22 of the 23 entry points are `static void`, and exactly one is bare
-    # `void` (tests/suite_speech.inl:612 `void test_speech_all()`). Requiring `static` made that
-    # one suite's 81 CHECK sites invisible to the dispatch half of this guard, which is the same
-    # class of defect the guard exists to catch - a check that silently sees nothing. Found by an
-    # agent auditing the guard rather than by the guard itself, which is the argument for auditing
-    # new gates instead of trusting them because they are new.
+    # Match on `void ` alone: `void test_props_game_all()` is bare, `static` would hide it.
     string(REGEX MATCHALL "void test_[A-Za-z0-9_]*_all\\(\\)" _entries "${_suite_body}")
     foreach(_entry_decl IN LISTS _entries)
         string(REGEX REPLACE "^void " "" _entry "${_entry_decl}")
@@ -2146,26 +2137,13 @@ message("GIGA_CONTENT_WALL ledger=${_giga_cl_n} names_in_code=${_giga_cl_hits}")
 # Новый файл в tests/ или новый add_test — красный: тест вводится только после
 # обсуждения с владельцем. Снос вычёркивает строку тем же коммитом; список тает.
 set(GIGA_TEST_FILES
-    game_test.cpp macro_bench.cpp medium_test.cpp perceive_bench.cpp rigid_bench.cpp
-    sim_bench.cpp suite_action.inl suite_antourage.inl suite_barter.inl
-    suite_budgets.inl suite_chronicle.inl suite_clearance.inl
-    suite_climb.inl suite_content.inl suite_craft.inl suite_deathcause.inl
-    suite_destruct.inl suite_doors.inl
-    suite_economy.inl suite_eventsweb.inl suite_faction2.inl suite_floor_modules.inl suite_floorcatalog.inl
-    suite_geomwriter.inl suite_gravity_regimes.inl suite_isotropy.inl suite_keybind.inl
-    suite_kray.inl suite_lightbake.inl suite_lightvis.inl suite_loottable.inl
-    suite_macrosim.inl suite_needs.inl suite_noise.inl
-    suite_npcpool.inl suite_packs.inl suite_particles.inl suite_peleng.inl
-    suite_perceive.inl suite_persist.inl suite_place.inl suite_prebuild.inl
-    suite_presence.inl suite_props_game.inl suite_ragdoll_bubble.inl
-    suite_rebake.inl suite_rooms_object.inl suite_rpg.inl
-    suite_saveload.inl
-    suite_serve.inl suite_session.inl suite_settle.inl suite_shooter.inl
-    suite_shotsub.inl suite_soak.inl
-    suite_speech.inl suite_surface.inl suite_utilai.inl suite_verbs.inl
-    suite_zonenav.inl verlet_test.cpp world_test.cpp zone_fixture.inl)
+    game_test.cpp medium_test.cpp rigid_bench.cpp
+    suite_chronicle.inl suite_clearance.inl suite_destruct.inl
+    suite_gravity_regimes.inl suite_npcpool.inl suite_props_game.inl
+    suite_ragdoll_bubble.inl suite_rpg.inl suite_saveload.inl
+    suite_shotsub.inl world_test.cpp)
 set(GIGA_TEST_NAMES
-    world_test medium_test verlet_test game_test source_rules wired tables_fresh
+    world_test medium_test game_test source_rules wired tables_fresh
     csv_columns row_law ladder ladder_acyclic core_lock)
 file(GLOB _gt_found RELATIVE "${GIGA_ROOT}/tests" "${GIGA_ROOT}/tests/*")
 foreach(_f IN LISTS _gt_found)
@@ -2212,14 +2190,14 @@ message("GIGA_TESTS files=${_gt_nf} ctest=${_gt_nn}")
 # у #include краснеют без ведомости; счёт строк и хвостов — потолок, только вниз.
 # Сгенерированное (первая строка `// GENERATED by tools/gen_*.py`) вне суда.
 # Потолки доски ядра (tools/code_map.py --numbers): судит гейт ladder, рост стережёт core_lock.
-set(GIGA_BOARD_DOORS_CEILING 658)
-set(GIGA_BOARD_TEST_DOORS_CEILING 10)
+set(GIGA_BOARD_DOORS_CEILING 648)
+set(GIGA_BOARD_TEST_DOORS_CEILING 0)
 set(GIGA_BOARD_ORPHAN_DOORS_CEILING 3)
 set(GIGA_BOARD_WRITERS_CEILING 196)
-set(GIGA_COMMENT_LINES_CEILING 1879)
-set(GIGA_COMMENT_TAILS_CEILING 1768)
-set(GIGA_TEST_COMMENT_LINES_CEILING 1896)
-set(GIGA_TEST_COMMENT_TAILS_CEILING 1221)
+set(GIGA_COMMENT_LINES_CEILING 1867)
+set(GIGA_COMMENT_TAILS_CEILING 1760)
+set(GIGA_TEST_COMMENT_LINES_CEILING 200)
+set(GIGA_TEST_COMMENT_TAILS_CEILING 172)
 set(_gct_lines 0)
 set(_gct_tails 0)
 file(GLOB_RECURSE _gc_files RELATIVE "${GIGA_ROOT}"

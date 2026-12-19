@@ -117,9 +117,6 @@ if(TARGET gigahrush2)
         BUNDLE DESTINATION .)
 
     set(_giga_pkg_spv_files ${_giga_spv_files})
-    if(GIGA_RELEASE_PACKAGE AND _giga_pkg_spv_files)
-        list(FILTER _giga_pkg_spv_files EXCLUDE REGEX "/bitmask_stand\\.comp\\.spv$")
-    endif()
     if(_giga_pkg_spv_files)
         install(FILES ${_giga_pkg_spv_files}
             DESTINATION "${_giga_res_prefix}shaders")

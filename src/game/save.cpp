@@ -403,113 +403,8 @@ std::uint8_t safe_macro_coord(float v) {
     return static_cast<std::uint8_t>(wrap_macro(static_cast<int>(v / kCellSize)));
 }
 
-void write_item_dict(Writer& wr) {
-    for (std::size_t i = 0; i < kItemCount; ++i) {
-        const char* s = kItemIdStrs[i];
-        const std::size_t len = s ? std::strlen(s) : 0u;
-        const std::uint8_t n = static_cast<std::uint8_t>(len > 255u ? 255u : len);
-        wr.u8(n);
-        for (std::uint8_t k = 0; k < n; ++k)
-            wr.u8(static_cast<std::uint8_t>(s[k]));
-    }
-}
-
-bool read_item_dict(const std::uint8_t* p, std::size_t n,
-                    std::uint32_t savedCount, std::uint32_t expectFp,
-                    std::vector<std::uint16_t>& remap, bool& needRemap,
-                    SaveError& err) {
-    Reader dr(p, n);
-    std::uint32_t fp = 0x811C9DC5u;
-    bool identical = (savedCount == static_cast<std::uint32_t>(kItemCount));
-    remap.assign(static_cast<std::size_t>(savedCount) + 1u, 0u);
-    std::uint32_t dropped = 0u;
-    char buf[256];
-    for (std::uint32_t i = 0; i < savedCount; ++i) {
-        std::uint8_t len = 0u;
-        dr.u8(len);
-        if (!dr.ok()) {
-            err = SaveError::ItemCountMismatch;
-            return false;
-        }
-        if (len == 0u) {
-            err = SaveError::ItemTableChanged;
-            return false;
-        }
-        for (std::uint8_t k = 0; k < len; ++k) {
-            std::uint8_t ch = 0u;
-            dr.u8(ch);
-            if (ch == 0u) {
-                err = SaveError::ItemTableChanged;
-                return false;
-            }
-            buf[k] = static_cast<char>(ch);
-        }
-        if (!dr.ok()) {
-            err = SaveError::ItemCountMismatch;
-            return false;
-        }
-        buf[len] = '\0';
-        fp = fnv1a_cstr(fp, buf);
-        if (identical && std::strcmp(kItemIdStrs[i], buf) == 0) {
-            remap[static_cast<std::size_t>(i) + 1u] =
-                static_cast<std::uint16_t>(i + 1u);
-            continue;
-        }
-        identical = false;
-        const ItemId cur = item_by_string(buf);
-        const std::uint16_t newRow = item_row(cur);
-        remap[static_cast<std::size_t>(i) + 1u] = newRow;
-        if (newRow == 0u) {
-            ++dropped;
-            if (dropped <= 4u)
-                std::fprintf(stderr,
-                             "[save] item '%s' (saved row %u) missing in items.csv — will clear\n",
-                             buf, static_cast<unsigned>(i + 1u));
-        }
-    }
-    if (dr.at() != n) {
-        err = SaveError::ItemCountMismatch;
-        return false;
-    }
-    if (fp != expectFp) {
-        err = SaveError::ItemTableChanged;
-        return false;
-    }
-    needRemap = !identical;
-    if (needRemap) {
-        std::fprintf(stderr,
-                     "[save] remapping ItemId table (%u -> %zu rows, %u removed)\n",
-                     static_cast<unsigned>(savedCount), kItemCount,
-                     static_cast<unsigned>(dropped));
-    }
-    return true;
-}
-
-ItemId remap_item_id(ItemId id, const std::vector<std::uint16_t>& remap) {
-    if (id == kInvalidItem) return kInvalidItem;
-    const std::uint16_t oldRow = item_row(id);
-    if (oldRow == 0u || static_cast<std::size_t>(oldRow) >= remap.size())
-        return kInvalidItem;
-    const std::uint16_t newRow = remap[oldRow];
-    if (newRow == 0u) return kInvalidItem;
-    const std::uint32_t inst = static_cast<std::uint32_t>(item_inst(id));
-    return static_cast<ItemId>((inst << kItemRowBits) |
-                               static_cast<std::uint32_t>(newRow));
-}
-
-void remap_inventory(Inventory& inv, const std::vector<std::uint16_t>& remap) {
-    for (int i = 0; i < kInvSlots; ++i) {
-        ItemSlot& s = inv.slots[i];
-        if (s.item == kInvalidItem) continue;
-        const ItemId nr = remap_item_id(s.item, remap);
-        if (nr == kInvalidItem) s = ItemSlot{};
-        else s.item = nr;
-    }
-}
-
-
-bool parse_pool_blob_header(const std::vector<std::uint8_t>& blob,
-                            std::uint32_t& countOut, std::size_t& strideOut) {
+bool validate_pool_blob(const std::vector<std::uint8_t>& blob) {
+    if (blob.empty()) return true;
     if (blob.size() < kPoolHeadWire) return false;
     Reader hr(blob.data(), kPoolHeadWire);
     std::uint32_t count = 0u, recycled = 0u;
@@ -536,115 +431,25 @@ bool parse_pool_blob_header(const std::vector<std::uint8_t>& blob,
     const std::size_t body = blob.size() - kPoolHeadWire - bitmapBytes;
     if (body < relBlocks * kRelRowBlockWire) return false;
     const std::size_t rowsBody = body - relBlocks * kRelRowBlockWire;
-    if (rowsBody % stride != 0u ||
-        rowsBody / stride != static_cast<std::size_t>(count))
-        return false;
-    countOut = count;
-    strideOut = stride;
-    return true;
-}
-
-bool validate_pool_blob(const std::vector<std::uint8_t>& blob) {
-    if (blob.empty()) return true;
-    std::uint32_t count = 0u;
-    std::size_t stride = 0u;
-    return parse_pool_blob_header(blob, count, stride);
-}
-
-void remap_pool_blob(std::vector<std::uint8_t>& blob,
-                     const std::vector<std::uint16_t>& remap) {
-    std::uint32_t count = 0u;
-    std::size_t stride = 0u;
-    if (!parse_pool_blob_header(blob, count, stride)) return;
-    // Геометрия v52: битмап отношений за шапкой, затем строки; перед строкой i
-    // лежит ровно popcount(бит[0..i-1]) блоков отношений по 112 Б
-    const bool relations =
-        blob.size() > kPoolHeadWire &&
-        // флаг в шапке — 4-й байт; перечитываем его, чтобы не менять контракт parse
-        (([&] {
-             Reader hr(blob.data(), kPoolHeadWire);
-             std::uint32_t c = 0u, r = 0u;
-             std::uint8_t rc = 0u, fl = 0u;
-             hr.u32(c);
-             hr.u32(r);
-             hr.u8(rc);
-             hr.u8(fl);
-             return (fl & kPoolFlagRelations) != 0u;
-         })());
-    const std::size_t bitmapBytes =
-        relations ? (static_cast<std::size_t>(count) + 7) / 8 : 0u;
-    std::uint32_t remapped = 0u, cleared = 0u;
-    std::size_t relBefore = 0u;
-    for (std::uint32_t i = 0; i < count; ++i) {
-        const std::size_t rowBase = kPoolHeadWire + bitmapBytes +
-                                    static_cast<std::size_t>(i) * stride +
-                                    relBefore * kRelRowBlockWire;
-        const std::size_t invBase = rowBase + kPoolInvOff;
-        for (int s = 0; s < kInvSlots; ++s) {
-            const std::size_t off =
-                invBase + static_cast<std::size_t>(s) * kItemSlotWire;
-            const std::uint32_t raw =
-                static_cast<std::uint32_t>(blob[off + 0]) |
-                (static_cast<std::uint32_t>(blob[off + 1]) << 8) |
-                (static_cast<std::uint32_t>(blob[off + 2]) << 16) |
-                (static_cast<std::uint32_t>(blob[off + 3]) << 24);
-            if (raw == 0u) continue;
-            const ItemId oldId = static_cast<ItemId>(raw);
-            const ItemId newId = remap_item_id(oldId, remap);
-            if (newId == oldId) continue;
-            const std::uint32_t nb = item_bits(newId);
-            blob[off + 0] = static_cast<std::uint8_t>(nb & 0xFFu);
-            blob[off + 1] = static_cast<std::uint8_t>((nb >> 8) & 0xFFu);
-            blob[off + 2] = static_cast<std::uint8_t>((nb >> 16) & 0xFFu);
-            blob[off + 3] = static_cast<std::uint8_t>((nb >> 24) & 0xFFu);
-            if (newId == kInvalidItem) {
-                blob[off + 4] = 0u;
-                blob[off + 5] = 0u;
-                blob[off + 6] = static_cast<std::uint8_t>(kChargeNew & 0xFFu);
-                blob[off + 7] = static_cast<std::uint8_t>((kChargeNew >> 8) & 0xFFu);
-                ++cleared;
-            } else {
-                ++remapped;
-            }
-        }
-        // Блок отношений строки i лежит ПЕРЕД строкой i+1 — учёт после обработки
-        if (relations &&
-            ((blob[kPoolHeadWire + (i >> 3)] >> (i & 7)) & 1u) != 0u)
-            ++relBefore;
-    }
-    if (remapped > 0u || cleared > 0u) {
-        std::fprintf(stderr,
-                     "[save] poolBlob inventory remapped %u slots, cleared %u removed\n",
-                     static_cast<unsigned>(remapped),
-                     static_cast<unsigned>(cleared));
-    }
+    return rowsBody % stride == 0u &&
+           rowsBody / stride == static_cast<std::size_t>(count);
 }
 
 } // namespace
 
-std::size_t item_dict_wire_bytes() {
-    std::size_t total = 0u;
-    for (std::size_t i = 0; i < kItemCount; ++i) {
-        const char* s = kItemIdStrs[i];
-        const std::size_t len = s ? std::strlen(s) : 0u;
-        total += 1u + (len > 255u ? 255u : len);
-    }
-    return total;
-}
-
-std::uint32_t item_table_fingerprint() {
+static std::uint32_t item_table_fingerprint() {
     std::uint32_t h = 0x811C9DC5u;
     for (std::size_t i = 0; i < kItemCount; ++i) h = fnv1a_cstr(h, kItemIdStrs[i]);
     return h;
 }
 
-std::uint32_t mob_table_fingerprint() {
+static std::uint32_t mob_table_fingerprint() {
     std::uint32_t h = 0x811C9DC5u;
     for (std::size_t i = 0; i < kMobKindCount; ++i) h = fnv1a_cstr(h, kMobTokens[i]);
     return h;
 }
 
-std::uint32_t row_table_fingerprint() {
+static std::uint32_t row_table_fingerprint() {
     std::uint32_t h = 0x811C9DC5u;
     for (std::size_t i = 0; i < kEffectCount; ++i) h = fnv1a_cstr(h, kEffectIds[i]);
     for (std::size_t i = 0; i < kPerkCount; ++i) h = fnv1a_cstr(h, kPerkIds[i]);
@@ -713,8 +518,7 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     std::vector<std::uint8_t> body;
     body.reserve(save_bytes_for(st.poolBlob.size(), st.macroBlob.size(),
                                 st.facts.size(), st.instances.size(),
-                                st.desires.size(), item_dict_wire_bytes(),
-                                st.triggerJournal.size()) -
+                                st.desires.size(), st.triggerJournal.size()) -
                  kSaveHeaderWire);
     Writer bw(body);
     bw.u32(st.passport.seed);
@@ -754,7 +558,6 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
         bw.u8(d.quest);
         bw.u32(d.debt);
     }
-    write_item_dict(bw);
     // Журнал повторов триггеров — последняя секция payload: читается с конца,
     // ничто в середине layout не съезжает (В1: вторая правда в сейве).
     for (const TriggerJournalEntry& e : st.triggerJournal) {
@@ -810,10 +613,12 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
 
     if (h.magic != kSaveMagic) return fail(SaveError::BadMagic);
     if (h.version != kSaveVersion) return fail(SaveError::BadVersion);
-    if (h.itemCount == 0u || h.itemCount > 0xFFFFu)
+    if (h.itemCount != static_cast<std::uint32_t>(kItemCount))
         return fail(SaveError::ItemCountMismatch);
     if (h.mobKindCount != static_cast<std::uint32_t>(kMobKindCount))
         return fail(SaveError::MobCountMismatch);
+    if (h.itemFingerprint != item_table_fingerprint())
+        return fail(SaveError::ItemTableChanged);
     if (h.mobFingerprint != mob_table_fingerprint())
         return fail(SaveError::MobTableChanged);
     if (h.rowFingerprint != row_table_fingerprint())
@@ -833,20 +638,16 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     if (h.desireCount > kDesireCap) return fail(SaveError::SizeMismatch);
     if (h.journalCount > kTriggerJournalMax) return fail(SaveError::SizeMismatch);
 
-    const std::size_t savedCraftKnownWords =
-        (static_cast<std::size_t>(h.itemCount) + 63u) / 64u;
-    const std::size_t savedCraftWire =
-        savedCraftKnownWords * 8u + kCraftMaterials * 4u;
     const std::size_t journalWire =
         static_cast<std::size_t>(h.journalCount) * (4 + 8);
     const std::size_t baseFixed =
-        (kSaveFixedWire - kCraftingWire) + savedCraftWire + kFactionWire +
+        kSaveFixedWire + kFactionWire +
         static_cast<std::size_t>(h.poolBytes) +
         static_cast<std::size_t>(h.macroBytes) +
         static_cast<std::size_t>(h.factCount) * kFactWire +
         static_cast<std::size_t>(h.instanceCount) * kItemInstanceWire +
         static_cast<std::size_t>(h.desireCount) * kDesireWire;
-    if (static_cast<std::size_t>(h.payloadBytes) <
+    if (static_cast<std::size_t>(h.payloadBytes) !=
         baseFixed + journalWire)
         return fail(SaveError::SizeMismatch);
     if (n - kSaveHeaderWire < static_cast<std::size_t>(h.payloadBytes))
@@ -855,18 +656,6 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         return fail(SaveError::SizeMismatch);
     if (crc32(bytes + kSaveHeaderWire, h.payloadBytes) != h.payloadCrc)
         return fail(SaveError::BadChecksum);
-
-    std::vector<std::uint16_t> itemRemap;
-    bool needRemap = false;
-    {
-        SaveError dictErr = SaveError::None;
-        if (!read_item_dict(bytes + kSaveHeaderWire + baseFixed,
-                            static_cast<std::size_t>(h.payloadBytes) -
-                                baseFixed - journalWire,
-                            h.itemCount, h.itemFingerprint, itemRemap,
-                            needRemap, dictErr))
-            return fail(dictErr);
-    }
 
     SaveState tmp;
     // Журнал — с конца payload (последняя секция при записи)
@@ -893,37 +682,12 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     if (!unpack_run_meta_u16(tmp.ledger, h.runMeta))
         return fail(SaveError::LayoutMismatch);
     visit_player(r, tmp.player);
-    if (!needRemap && savedCraftKnownWords == kCraftKnownWords) {
+    {
         const std::size_t pos = r.at();
         if (baseFixed < pos + kCraftingWire) return fail(SaveError::TooShort);
         if (!craft_read(bytes + kSaveHeaderWire + pos, kCraftingWire, tmp.craft))
             return fail(SaveError::TooShort);
         r.skip(kCraftingWire);
-    } else {
-        std::vector<std::uint64_t> oldKnown(savedCraftKnownWords, 0ull);
-        for (std::size_t w = 0; w < savedCraftKnownWords; ++w) {
-            std::uint32_t lo = 0u, hi = 0u;
-            r.u32(lo);
-            r.u32(hi);
-            oldKnown[w] = static_cast<std::uint64_t>(lo) |
-                          (static_cast<std::uint64_t>(hi) << 32);
-        }
-        tmp.craft = CraftingState{};
-        for (std::size_t i = 0; i < kCraftMaterials; ++i) {
-            std::uint32_t v = 0u;
-            r.u32(v);
-            tmp.craft.mat[i] = v > kCraftMaterialMax ? kCraftMaterialMax : v;
-        }
-        for (std::uint32_t oldRow = 1u; oldRow <= h.itemCount; ++oldRow) {
-            const std::size_t oldBit = static_cast<std::size_t>(oldRow - 1u);
-            if ((oldKnown[oldBit >> 6] & (1ull << (oldBit & 63u))) == 0ull)
-                continue;
-            const std::uint16_t newRow = itemRemap[oldRow];
-            if (newRow == 0u || newRow > kCraftRecipeCount) continue;
-            const std::size_t newBit = static_cast<std::size_t>(newRow - 1u);
-            if ((newBit >> 6) < kCraftKnownWords)
-                tmp.craft.known[newBit >> 6] |= (1ull << (newBit & 63u));
-        }
     }
     r.u8(tmp.hasRanged);
     visit_ranged(r, tmp.ranged);
@@ -973,7 +737,6 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
                          static_cast<unsigned>(row.row));
             return fail(SaveError::SizeMismatch);
         }
-        if (needRemap) row.row = itemRemap[row.row];
         row.bound.kind = static_cast<ObjectKind>(kind);
     }
     tmp.desires.reserve(h.desireCount);
@@ -998,33 +761,12 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
                          static_cast<unsigned>(d.quest));
             return fail(SaveError::SizeMismatch);
         }
-        if (needRemap) {
-            const std::uint16_t newRow = itemRemap[d.target.id];
-            if (newRow == 0u) {
-                std::fprintf(stderr,
-                             "[save] desire target row %u removed from items.csv — dropped\n",
-                             static_cast<unsigned>(d.target.id));
-                continue;
-            }
-            d.target.id = newRow;
-        }
         d.target.kind = ObjectKind::Item;
         tmp.desires.push_back(d);
     }
     if (!r.ok()) return fail(SaveError::TooShort);
     if (r.at() != baseFixed)
         return fail(SaveError::SizeMismatch);
-
-    if (needRemap) {
-        remap_inventory(tmp.player.inv, itemRemap);
-        for (int hIdx = 0; hIdx < 2; ++hIdx)
-            tmp.ranged.hand[hIdx].weapon =
-                remap_item_id(tmp.ranged.hand[hIdx].weapon, itemRemap);
-        for (std::size_t i = 0; i < kActSlotCount; ++i)
-            tmp.acting.slot[i].item =
-                remap_item_id(tmp.acting.slot[i].item, itemRemap);
-        remap_pool_blob(tmp.poolBlob, itemRemap);
-    }
 
     st = std::move(tmp);
     return true;

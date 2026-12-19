@@ -14,8 +14,6 @@ class FloorCatalog {
 public:
     static constexpr int kMaxClaims = kFloorSlots;
 
-    bool claim(int number, const FloorDef& def);
-
     const FloorDef* claimed(int number) const;
 
     int conflicts() const { return conflicts_; }
@@ -25,6 +23,9 @@ public:
     int claim_count() const { return claimCount_; }
 
 private:
+    friend bool build_default_floor_catalog(FloorCatalog& cat);
+    bool claim(int number, const FloorDef& def);
+
     static int slot_of(int number) {
         return FloorRegistry::valid_number(number) ? number - kMinFloor : -1;
     }

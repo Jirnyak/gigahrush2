@@ -153,11 +153,6 @@ struct ZoneDist {
 inline constexpr int kZoneCliffFreeCells = 1;
 inline constexpr std::uint16_t kZoneCliffBaseCost = 64u;
 
-void bake_zone_graph(const ZonePartition& part, const StandField& stand, ZoneGraph& out);
-
-void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads = 0,
-                    const std::atomic<bool>* cancel = nullptr);
-
 inline constexpr std::uint8_t kZoneFlowNone = 0xFFu; // не моя зона / не достигнута
 inline constexpr std::uint8_t kZoneFlowHome = 6u;
 
@@ -182,9 +177,6 @@ struct ZoneFlow {
     }
     std::size_t bytes() const { return dir.size() + home.size(); }
 };
-
-void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g, const StandField& stand,
-                    ZoneFlow& out, const std::atomic<bool>* cancel = nullptr);
 
 struct ZoneNav {
     StandField stand;

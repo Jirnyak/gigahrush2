@@ -559,37 +559,6 @@ void VerletPass::upload_bodies(const vec4* bodies, std::uint32_t count) {
         std::memcpy(bodies_.mapped, bodies, sizeof(vec4) * bodyCount_);
 }
 
-void VerletPass::gather_chain(std::uint32_t idx, GpuWireChain* out) const {
-    if (out == nullptr) return;
-    *out = GpuWireChain{};
-    if (!points_.mapped || !elems_.mapped || idx >= wireCount_) return;
-    const auto* pts = static_cast<const VerletPoint*>(points_.mapped);
-    const auto* els = static_cast<const VerletElem*>(elems_.mapped);
-    const float z = els[idx].v.z;
-    out->meta = vec4{els[idx].v.x, z > 0.5f ? 1.0f : 0.0f, 0.0f,
-                     z > 0.5f ? z - 1.0f : 0.0f};
-    for (int k = 0; k < kWireChainPoints; ++k) {
-        out->cur[k] = pts[idx * kWireChainPoints + k].cur;
-        out->prev[k] = pts[idx * kWireChainPoints + k].prev;
-    }
-}
-
-void VerletPass::gather_sheet(std::uint32_t idx, GpuClothSheet* out) const {
-    if (out == nullptr) return;
-    *out = GpuClothSheet{};
-    if (!points_.mapped || !elems_.mapped || idx >= clothCount_) return;
-    const auto* pts = static_cast<const VerletPoint*>(points_.mapped);
-    const auto* els = static_cast<const VerletElem*>(elems_.mapped);
-    const VerletElem& e = els[wireCount_ + idx];
-    out->meta = vec4{e.v.x, e.v.z > 0.5f ? 1.0f : 0.0f, e.v.y,
-                     e.v.z > 0.5f ? e.v.z - 1.0f : 0.0f};
-    const std::uint32_t cb = cloth_point_base();
-    for (int k = 0; k < kClothGridPoints; ++k) {
-        out->cur[k] = pts[cb + idx * kClothGridPoints + k].cur;
-        out->prev[k] = pts[cb + idx * kClothGridPoints + k].prev;
-    }
-}
-
 void VerletPass::maybe_pin_dump(BankPin& s, const char* tag,
                                 std::uint32_t elemBase,
                                 std::uint32_t pointBase, std::uint32_t count,

@@ -26,7 +26,7 @@ Output: `build-win\gigahrush2.exe`. Run from the repo root (or a staged `cmake -
 SDL3, EnTT, Dear ImGui and KTX-Software (`libktx`) are **not** prerequisites — CMake fetches and pins them.
 (Python 3 is optional for compiling/playing — tables are pre-generated and committed — but required for the `tables_fresh` ctest.)
 
-> **CI note (since ~2026-09-28):** GitHub Actions on both `origin` (`Jirnyak`) and `mirror` (`TENEVIKS`) is stopped on billing (`AGENTS.md` §Build). Use `tools\win\build.bat` locally to verify Windows/MSVC builds and all 13 ctests (`world_test`, `medium_test`, `verlet_test`, `audit_findings`, `game_test`, `e2e_test`, `source_rules`, `wired`, `tables_fresh`, `csv_columns`, `row_law`, `doc_refs`, `ladder`).
+> **CI note (since ~2026-09-28):** GitHub Actions on both `origin` (`Jirnyak`) and `mirror` (`TENEVIKS`) is stopped on billing (`AGENTS.md` §Build). Use `tools\win\build.bat` locally to verify Windows/MSVC builds and all ctests.
 
 `build.bat` locates MSVC through `vswhere`, picks the newest `C:\VulkanSDK\*` if
 `VULKAN_SDK` is unset, and falls back to the WinGet package path if `ninja` is not

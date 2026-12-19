@@ -32,8 +32,6 @@ class KeybindTable {
 public:
     static constexpr std::size_t kMaxBinds = 64;
 
-    bool add(const KeyBind& b);
-
     const KeyBind* find(const char* action) const;
 
     const KeyBind* find_scancode(std::uint16_t sc) const;
@@ -51,6 +49,9 @@ public:
     std::uint32_t parse(const char* text);
 
 private:
+    friend bool keybind_register_defaults(KeybindTable& t);
+    bool add(const KeyBind& b);
+
     KeyBind binds_[kMaxBinds] = {};
     std::size_t count_ = 0;
 };
