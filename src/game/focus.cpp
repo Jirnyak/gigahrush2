@@ -82,11 +82,11 @@ Focus focus_pick(const Registry& reg, const World& w, LayerId layer,
         if (tr.layer != layer) continue;
         const Cand c = project(eye, dir, tr.pos);
         float half = 0.45f; // последняя страховка: габарита нет вовсе
-        if (const auto* pm = reg.try_get<PropMesh>(e)) {
+        if (const auto* pm = reg.try_get<const PropMesh>(e)) {
             const float mx =
                 pm->scale.x > pm->scale.y ? pm->scale.x : pm->scale.y;
             half = 0.5f * (mx > pm->scale.z ? mx : pm->scale.z);
-        } else if (const auto* bb = reg.try_get<AABB>(e)) {
+        } else if (const auto* bb = reg.try_get<const AABB>(e)) {
             const float mx =
                 bb->half.x > bb->half.y ? bb->half.x : bb->half.y;
             half = mx > bb->half.z ? mx : bb->half.z;
@@ -127,7 +127,7 @@ const char* focus_prompt(const Focus& f, const World& w, const Doors& doors,
     switch (f.what) {
     case Focus::What::Entity:
         if (reg != nullptr && reg->valid(f.entity)) {
-            if (const Interactable* ia = reg->try_get<Interactable>(f.entity)) {
+            if (const Interactable* ia = reg->try_get<const Interactable>(f.entity)) {
                 if (f.kind == Interactable::Kind::Serve) {
                     const VerbId v = serve_interact_verb(ia->row);
                     if (v < kVerbCount)

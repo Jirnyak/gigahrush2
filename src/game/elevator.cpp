@@ -161,7 +161,7 @@ bool cabin_depart(Registry& reg, const NpcPool& pool, LayerId fromLayer,
         out.clampToCabin.push_back(root ? 1u : 0u);
     };
 
-    for (auto e : reg.view<Transform>()) {
+    for (auto e : reg.view<const Transform>()) {
         if (anchored(e) || reg.any_of<Anchor, BodySegment>(e)) continue;
         const Transform& tr = reg.get<const Transform>(e);
         if (tr.layer != fromLayer) continue;
@@ -186,7 +186,7 @@ bool cabin_depart(Registry& reg, const NpcPool& pool, LayerId fromLayer,
         if (staleN < 32u) break;
     }
 
-    for (auto e : reg.view<const Anchor, Transform>()) {
+    for (auto e : reg.view<const Anchor, const Transform>()) {
         if (anchored(e)) continue;
         const Transform& tr = reg.get<const Transform>(e);
         if (tr.layer != fromLayer) continue;
@@ -201,7 +201,7 @@ bool cabin_depart(Registry& reg, const NpcPool& pool, LayerId fromLayer,
         if (follow) take(e, false);
     }
 
-    for (auto e : reg.view<const BodySegment, Transform>()) {
+    for (auto e : reg.view<const BodySegment, const Transform>()) {
         if (anchored(e)) continue;
         const Transform& tr = reg.get<const Transform>(e);
         if (tr.layer != fromLayer) continue;

@@ -98,7 +98,7 @@ static SessionStart session_open(Registry& reg, NpcPool& pool, ProgramId program
         s.npc[i] = kInvalidNpc;
         board.control[i] = i < n ? seats[i].control : SeatControl::External;
         if (i >= n || !reg.valid(seats[i].body)) continue;
-        if (const NpcRef* nr = reg.try_get<NpcRef>(seats[i].body)) s.npc[i] = nr->id;
+        if (const NpcRef* nr = reg.try_get<const NpcRef>(seats[i].body)) s.npc[i] = nr->id;
     }
     if (!seats_alive(reg, pool, s) || !seats_distinct(s)) return out;
     out.session = reg.create();

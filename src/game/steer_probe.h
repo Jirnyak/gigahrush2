@@ -35,7 +35,7 @@ inline SteerCensus steer_census(const Registry& reg, LayerId layer,
         const bool dir = s.target.kind == TargetKind::Dir;
         ++out.led[r];
         if (dir) ++out.peleng[r];
-        const SteerProgress* p = reg.try_get<SteerProgress>(e);
+        const SteerProgress* p = reg.try_get<const SteerProgress>(e);
         if (p == nullptr || !p->stalled) continue;
         ++out.stalled[r];
         if (dir) ++out.stalledPeleng[r];

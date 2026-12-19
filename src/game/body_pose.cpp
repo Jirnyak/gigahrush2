@@ -547,7 +547,7 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
 
     Entity best = entt::null;
     float bestD2 = reachSq;
-    auto view = reg.view<RigidBody, Transform>();
+    auto view = reg.view<const RigidBody, Transform>();
     for (auto e : view) {
         if (e == carrier) continue;
         if (reg.all_of<Anchor>(e)) continue; // уже в чьих-то руках
@@ -574,7 +574,7 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
         const float carrierR = reg.all_of<AABB>(carrier)
                                    ? 0.5f * body_scale(gf, reg.get<AABB>(carrier).half).W
                                    : 0.4f;
-        local.pos = vec3{carrierR + reg.get<RigidBody>(best).radius + 0.1f, 0.0f, 0.2f};
+        local.pos = vec3{carrierR + reg.get<const RigidBody>(best).radius + 0.1f, 0.0f, 0.2f};
         local.q = quat_normalize(quat_mul(quat_conj(fq), bestQ));
     } else {
         const FormId form = reg.get<const BodyPlan>(carrier).form;

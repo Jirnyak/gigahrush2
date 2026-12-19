@@ -182,8 +182,8 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
             paceAll = climb->pace * body_quantity(reg, e, Quantity::Speed, tick);
         }
         body_ceilings(reg, pool, e, id, tick);
-        const auto* grounded = reg.try_get<GravityAffected>(e);
-        const auto* vel = reg.try_get<Velocity>(e);
+        const auto* grounded = reg.try_get<const GravityAffected>(e);
+        const auto* vel = reg.try_get<const Velocity>(e);
         const float v2 = vel ? dot(vel->v, vel->v) : 0.0f;
         // Касательная к тяге часть скорости — то, чем тело БЕЖИТ; подъём по
         // ступеньке и посадка идут вдоль тяги и бегом не считаются.
@@ -234,7 +234,7 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
                         const float vTan = std::sqrt(vt2);
                         const float speedRatio =
                             std::max(vTan, kStepMinSpeedMps) / kWalkSpeedMps;
-                        const float totalKg = view.get<Mass>(e).kg;
+                        const float totalKg = view.get<const Mass>(e).kg;
                         const float massRatio =
                             std::max(std::isfinite(totalKg) ? totalKg : kStepRefMassKg,
                                      kStepMinMassKg) /

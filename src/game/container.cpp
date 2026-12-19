@@ -114,7 +114,7 @@ std::uint32_t supply_cells_follow(Registry& reg, LayerId layer, EventBus& bus) {
 
 CondId container_lock(const Registry& reg, Entity e) {
     if (!reg.valid(e)) return kNoCond;
-    const Interactable* ia = reg.try_get<Interactable>(e);
+    const Interactable* ia = reg.try_get<const Interactable>(e);
     return ia != nullptr && interact_valid(ia->row) ? interact_def(ia->row).need
                                                     : kNoCond;
 }

@@ -160,7 +160,7 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
 
         if (!std::isfinite(speed) || !(speed > 0.0f)) continue;
         if (!reg.any_of<NpcRef, MobRef>(e)) {
-            if (const PropOf* po = reg.try_get<PropOf>(e);
+            if (const PropOf* po = reg.try_get<const PropOf>(e);
                 po && prop_valid(po->id) && !reg.all_of<ChargeArmed>(e)) {
                 const PropDef& pd = prop_def(po->id);
                 if (prop_has_filling(pd) ||
@@ -182,7 +182,7 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
         }
         const float eff = speed - kImpactFreeSpeed;
         if (!(eff > 0.0f)) continue;
-        const Mass* m = reg.try_get<Mass>(e);
+        const Mass* m = reg.try_get<const Mass>(e);
         if (m == nullptr || !std::isfinite(m->kg) || !(m->kg > 0.0f)) continue; // massless: no energy, no law
 
         const float rawDmg = 0.5f * m->kg * eff * eff * kImpactHpPerJoule + 0.5f;

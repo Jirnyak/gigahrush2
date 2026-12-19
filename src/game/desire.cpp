@@ -79,7 +79,7 @@ NpcHandle body_handle(const DesireCtx& c) {
     if (c.reg == nullptr || c.pool == nullptr || !c.reg->valid(c.executor) ||
         c.reg->any_of<Dead, Corpse>(c.executor))
         return kInvalidHandle;
-    const NpcRef* ref = c.reg->try_get<NpcRef>(c.executor);
+    const NpcRef* ref = c.reg->try_get<const NpcRef>(c.executor);
     if (ref == nullptr || !npc_ref_current(*c.pool, *ref) || !c.pool->alive(ref->id))
         return kInvalidHandle;
     return npc_handle(ref->id, ref->gen);
@@ -100,7 +100,7 @@ bool can_hand_over(const DesireCtx& c, const Desire& d, NpcHandle me) {
     cc.amount = d.amount;
     if (!cond_eval(cc, kQuestTable[d.quest].success)) return false;
     const Inventory& inv = c.pool->inventory(npc_handle_id(me));
-    return inventory_count(inv, item, hand_over_skip(inv, c.reg->try_get<Equipped>(c.executor),
+    return inventory_count(inv, item, hand_over_skip(inv, c.reg->try_get<const Equipped>(c.executor),
                                                      item)) >= d.amount;
 }
 
@@ -292,14 +292,14 @@ DesireTalk desire_talk(const DesireCtx& c) {
     Inventory from = pool.inventory(mine);
     Inventory to = pool.inventory(c.customer);
     const std::uint64_t skip =
-        hand_over_skip(from, c.reg->try_get<Equipped>(c.executor), out.target);
+        hand_over_skip(from, c.reg->try_get<const Equipped>(c.executor), out.target);
     if (inventory_move(from, to, out.target, d->amount, skip) != d->amount) {
         out.outcome = DesireOutcome::NotGiven;
         return out;
     }
     pool.inventory(mine) = from;
     pool.inventory(c.customer) = to;
-    const Transform* tf = c.reg->try_get<Transform>(c.executor);
+    const Transform* tf = c.reg->try_get<const Transform>(c.executor);
     deed_publish(*c.bus, kVerbFulfil, c.executor, customer, tf != nullptr ? tf->pos : vec3{},
                  c.tick, out.xp);
     const std::int64_t unitVal = item_def(out.target).value > 0 ? item_def(out.target).value : 0;

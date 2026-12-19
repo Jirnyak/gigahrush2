@@ -383,7 +383,7 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 continue;
             }
 
-            vec3 half = reg.all_of<AABB>(e) ? reg.get<AABB>(e).half
+            vec3 half = reg.all_of<AABB>(e) ? reg.get<const AABB>(e).half
                                             : vec3{0.4f, 0.4f, 0.4f};
             if (!std::isfinite(half.x) || !std::isfinite(half.y) || !std::isfinite(half.z))
                 half = vec3{0.4f, 0.4f, 0.4f};
@@ -446,7 +446,7 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
             }
 
             const float kg =
-                reg.all_of<Mass>(e) ? reg.get<Mass>(e).kg : Mass{}.kg;
+                reg.all_of<Mass>(e) ? reg.get<const Mass>(e).kg : Mass{}.kg;
             air_drag_step(vel.v, drag_q(half, kg), h);
 
             // The dominant axis of "up", shared by the auto-step, the climb

@@ -246,7 +246,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     const float h = clampedDt / static_cast<float>(steps);
 
     auto view = reg.view<RigidBody, Transform, Velocity>();
-    auto links = reg.view<JointLink>();
+    auto links = reg.view<const JointLink>();
 
     // Объявлен ДО лямбд солвера: счётчики пробуждений по источнику стоят в
     // самих точках сброса сна, а не считаются задним числом по сумме.
@@ -262,22 +262,22 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                dot(rb.w, rb.w) * rb.radius * rb.radius >= kWakeV2;
     };
 
-    auto solve_link = [&](JointLink& jl, bool wakePass) {
+    auto solve_link = [&](const JointLink& jl, bool wakePass) {
         if (jl.a == entt::null || !reg.valid(jl.a) ||
             !reg.all_of<RigidBody, Transform, Velocity>(jl.a))
             return;
         auto& ra = reg.get<RigidBody>(jl.a);
-        auto& ta = reg.get<Transform>(jl.a);
+        const auto& ta = reg.get<const Transform>(jl.a);
         auto& va = reg.get<Velocity>(jl.a);
         RigidBody* rbB = nullptr;
-        Transform* tb = nullptr;
+        const Transform* tb = nullptr;
         Velocity* vb = nullptr;
         if (jl.b != entt::null) {
             if (!reg.valid(jl.b) ||
                 !reg.all_of<RigidBody, Transform, Velocity>(jl.b))
                 return;
             rbB = &reg.get<RigidBody>(jl.b);
-            tb = &reg.get<Transform>(jl.b);
+            tb = &reg.get<const Transform>(jl.b);
             vb = &reg.get<Velocity>(jl.b);
             if (ta.layer != tb->layer) return;
         }
@@ -419,7 +419,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             !reg.all_of<RigidBody>(jl.a) || !reg.all_of<RigidBody>(jl.b))
             return;
         if (reg.all_of<Transform>(jl.a) && reg.all_of<Transform>(jl.b) &&
-            reg.get<Transform>(jl.a).layer != reg.get<Transform>(jl.b).layer)
+            reg.get<const Transform>(jl.a).layer != reg.get<const Transform>(jl.b).layer)
             return;
         auto& ra = reg.get<RigidBody>(jl.a);
         auto& rb = reg.get<RigidBody>(jl.b);
@@ -610,7 +610,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         auto& vP = view.get<Velocity>(ep);
         auto& trG = reg.get<Transform>(eg);
         auto& vG = reg.get<Velocity>(eg);
-        const vec3 halfG = reg.get<AABB>(eg).half;
+        const vec3 halfG = reg.get<const AABB>(eg).half;
         if (!finite_vec3(trG.pos) || !finite_vec3(vG.v) ||
             !finite_vec3(halfG) || halfG.x <= 0.0f || halfG.y <= 0.0f ||
             halfG.z <= 0.0f)
@@ -621,7 +621,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         const float bound = rb.radius + ag.bound;
         if (dot(dPG, dPG) >= bound * bound) return;
         const float agMassRaw =
-            reg.all_of<Mass>(eg) ? reg.get<Mass>(eg).kg : Mass{}.kg;
+            reg.all_of<Mass>(eg) ? reg.get<const Mass>(eg).kg : Mass{}.kg;
         if (!std::isfinite(agMassRaw) || agMassRaw <= 0.0f) {
             ++stats.nonFinite;
             if (stats.nonFinite == 1u)
@@ -711,20 +711,20 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
 
     auto link_error_sweep = [&]() {
         for (auto le : links) {
-            const JointLink& jl = links.get<JointLink>(le);
+            const JointLink& jl = links.get<const JointLink>(le);
             if (jl.a == entt::null || !reg.valid(jl.a) ||
                 !reg.all_of<RigidBody, Transform>(jl.a))
                 continue;
             if (!finite_vec3(jl.anchorA) || !finite_vec3(jl.anchorB) ||
                 !std::isfinite(jl.restLen))
                 continue;
-            const auto& ta = reg.get<Transform>(jl.a);
+            const auto& ta = reg.get<const Transform>(jl.a);
             const vec3 pa = ta.pos + quat_rotate(ta.q, jl.anchorA);
             vec3 pb;
             if (jl.b != entt::null) {
                 if (!reg.valid(jl.b) || !reg.all_of<RigidBody, Transform>(jl.b))
                     continue;
-                const auto& tb = reg.get<Transform>(jl.b);
+                const auto& tb = reg.get<const Transform>(jl.b);
                 if (ta.layer != tb.layer) continue;
                 pb = tb.pos + quat_rotate(tb.q, jl.anchorB);
             } else {
@@ -843,10 +843,10 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     static thread_local std::vector<Entity> agents;
     agents.clear();
     {
-        auto agentView = reg.view<Transform, Velocity, AABB, GravityAffected>(
+        auto agentView = reg.view<const Transform, const Velocity, const AABB, const GravityAffected>(
             entt::exclude<RigidBody, NoClip, SelfIntegrating>);
         for (auto e : agentView) {
-            const vec3& v = agentView.get<Velocity>(e).v;
+            const vec3& v = agentView.get<const Velocity>(e).v;
             if (awakeCount > 0 || dot(v, v) >= kWakeV2)
                 agents.push_back(e);
         }
@@ -867,7 +867,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     static thread_local std::vector<Entity> chainNodes;
     chainNodes.clear();
     for (auto le : links) {
-        const JointLink& jl = links.get<JointLink>(le);
+        const JointLink& jl = links.get<const JointLink>(le);
         if (jl.a == entt::null || jl.b == entt::null) continue; // мировой якорь
         if (!reg.valid(jl.a) || !reg.valid(jl.b)) continue;
         if (!reg.all_of<RigidBody>(jl.a) || !reg.all_of<RigidBody>(jl.b))
@@ -926,7 +926,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             // Корень — тот, чья метка указывает на себя. После сжатия путей
             // это ровно одна запись на цепь, без словаря и без дедупа.
             if (rb.chain != static_cast<std::uint32_t>(e) + 1u) continue;
-            const Transform& tr = reg.get<Transform>(e);
+            const Transform& tr = reg.get<const Transform>(e);
             chainBins.add(cell_bin_key(tr.layer, cell_coord(tr.pos.x),
                                        cell_coord(tr.pos.y),
                                        cell_coord(tr.pos.z)),
@@ -1003,7 +1003,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             const RigidBody& rb = view.get<RigidBody>(e);
             if (rb.chain != 0u) continue;
             if (reg.all_of<Anchor>(e)) continue;
-            const Velocity& vel = view.get<Velocity>(e);
+            const Velocity& vel = view.get<const Velocity>(e);
             const bool stoppedZero =
                 dot(vel.v, vel.v) == 0.0f && dot(rb.w, rb.w) == 0.0f;
             const bool ready =
@@ -1011,7 +1011,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 (rb.quietTicks >= static_cast<std::uint8_t>(kSuspendQuietTicks) &&
                  stoppedZero);
             if (!ready) continue;
-            const Transform& tr = view.get<Transform>(e);
+            const Transform& tr = view.get<const Transform>(e);
             debrisBins.add(cell_bin_key(tr.layer, cell_coord(tr.pos.x),
                                         cell_coord(tr.pos.y),
                                         cell_coord(tr.pos.z)),
@@ -1038,7 +1038,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         for (auto e : view) {
             RigidBody& rb = view.get<RigidBody>(e);
             if (rb.chain != 0u) continue;
-            const Velocity& vel = view.get<Velocity>(e);
+            const Velocity& vel = view.get<const Velocity>(e);
             const bool stoppedZero =
                 dot(vel.v, vel.v) == 0.0f && dot(rb.w, rb.w) == 0.0f;
             const bool ready =
@@ -1093,7 +1093,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     binRuns.clear();
     for (auto e : view) {
         if (held_rigid(e)) continue; // стоящее в цели жёстко пар не порождает
-        const auto& tr = view.get<Transform>(e);
+        const auto& tr = view.get<const Transform>(e);
         bodyBins.add(cell_bin_key(tr.layer, cell_coord(tr.pos.x),
                                   cell_coord(tr.pos.y), cell_coord(tr.pos.z)),
                      e);
@@ -1109,7 +1109,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             ++j;
         }
         const Entity first = bodyBins.entries[i].e;
-        const auto& tr = view.get<Transform>(first);
+        const auto& tr = view.get<const Transform>(first);
         binRuns.push_back({bodyBins.entries[i].key, i, j,
                            wrap_macro(cell_coord(tr.pos.x)),
                            wrap_macro(cell_coord(tr.pos.y)),
@@ -1177,7 +1177,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     agentPairs.clear();
     if (!agents.empty()) {
     for (Entity a : agents) {
-        const auto& tr = reg.get<Transform>(a);
+        const auto& tr = reg.get<const Transform>(a);
         agBins.add(cell_bin_key(tr.layer, cell_coord(tr.pos.x),
                                 cell_coord(tr.pos.y), cell_coord(tr.pos.z)),
                    a);
@@ -1476,7 +1476,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
 
         liveLinks.clear();
         for (auto le : links) {
-            const JointLink& jl = links.get<JointLink>(le);
+            const JointLink& jl = links.get<const JointLink>(le);
             if (jl.a == entt::null || !reg.valid(jl.a) ||
                 !reg.all_of<RigidBody>(jl.a))
                 continue;
@@ -1494,23 +1494,23 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             if (aAwake || bAwake) liveLinks.push_back(le);
         }
         for (Entity le : liveLinks)
-            damp_point_joint(links.get<JointLink>(le));
+            damp_point_joint(links.get<const JointLink>(le));
         for (int it = 0; it < kJointIters; ++it) {
             for (Entity le : liveLinks) {
-                solve_link(links.get<JointLink>(le), it == 0);
+                solve_link(links.get<const JointLink>(le), it == 0);
                 ++stats.linksSolved;
             }
             for (const ChainContact& cc : chainContacts) {
                 RigidBody& rb = view.get<RigidBody>(cc.b);
                 const bool bDyn = !rb.asleep && !rb.suspended;
                 const vec3 rcB =
-                    quat_rotate(view.get<Transform>(cc.b).q, cc.offB) + cc.n * (-cc.rB);
+                    quat_rotate(view.get<const Transform>(cc.b).q, cc.offB) + cc.n * (-cc.rB);
                 RigidBody* ra = cc.a == entt::null
                                     ? nullptr
                                     : &view.get<RigidBody>(cc.a);
                 const bool aDyn = ra && !ra->asleep && !ra->suspended;
                 const vec3 rcA =
-                    ra ? quat_rotate(view.get<Transform>(cc.a).q, cc.offA) + cc.n * cc.rA
+                    ra ? quat_rotate(view.get<const Transform>(cc.a).q, cc.offA) + cc.n * cc.rA
                        : vec3{0.0f, 0.0f, 0.0f};
                 if (aDyn && bDyn)
                     contact_impulse(&view.get<Velocity>(cc.a).v, ra, rcA,
@@ -1528,7 +1528,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         }
         for (int it = 0; it < kJointIters; ++it)
             for (Entity le : liveLinks)
-                project_point_joint(links.get<JointLink>(le));
+                project_point_joint(links.get<const JointLink>(le));
     }
 
     stats.solveMs = std::chrono::duration<float, std::milli>(
@@ -1538,7 +1538,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     for (int pass = 0; pass < kJointIters; ++pass) {
         bool spread = false;
         for (Entity le : liveLinks) {
-            const JointLink& jl = links.get<JointLink>(le);
+            const JointLink& jl = links.get<const JointLink>(le);
             if (jl.a == entt::null || jl.b == entt::null) continue;
             if (!reg.valid(jl.a) || !reg.valid(jl.b) ||
                 !reg.all_of<RigidBody>(jl.a) || !reg.all_of<RigidBody>(jl.b))
@@ -1745,11 +1745,11 @@ std::uint32_t rigid_wake_dirty_cells(Registry& reg, LayerId layer,
         return std::binary_search(dirtySorted.begin(), dirtySorted.end(), key);
     };
     std::uint32_t woken = 0;
-    auto view = reg.view<Transform, RigidBody>();
+    auto view = reg.view<const Transform, RigidBody>();
     for (auto e : view) {
         auto& rb = view.get<RigidBody>(e);
         if (!rb.asleep && !rb.suspended) continue;
-        const auto& tr = view.get<Transform>(e);
+        const auto& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
         const int cx = cell_coord(tr.pos.x);
         const int cy = cell_coord(tr.pos.y);

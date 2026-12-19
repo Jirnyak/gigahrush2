@@ -10,7 +10,7 @@ struct NeedItem {
 };
 
 inline ItemId need_item_of(const Registry& reg, Entity e) {
-    const NeedItem* n = reg.valid(e) ? reg.try_get<NeedItem>(e) : nullptr;
+    const NeedItem* n = reg.valid(e) ? reg.try_get<const NeedItem>(e) : nullptr;
     return n != nullptr ? n->item : kInvalidItem;
 }
 

@@ -46,7 +46,7 @@ Container& attach_crate(Registry& reg, Entity prop, ContainerKind kind, int floo
 
 ItemId crate_key(Registry& reg, ItemInstances& inst, Entity crate, int floor,
                  std::uint32_t room) {
-    const Interactable* ia = reg.try_get<Interactable>(crate);
+    const Interactable* ia = reg.try_get<const Interactable>(crate);
     if (ia == nullptr || !interact_valid(ia->row) ||
         interact_def(ia->row).needItem == 0)
         return kInvalidItem;

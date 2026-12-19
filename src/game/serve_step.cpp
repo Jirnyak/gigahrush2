@@ -66,7 +66,7 @@ bool body_left(const Registry& reg, Entity e, std::uint64_t tick) {
         case Decider::Resident:
             return steer_claimed_by_stronger(reg, e, SteerRank::Errand, tick);
         case Decider::Human: {
-            const Controller* c = reg.try_get<Controller>(e);
+            const Controller* c = reg.try_get<const Controller>(e);
             return c != nullptr && length(c->wishDir) > kWishMinLen;
         }
         case Decider::Monster:
