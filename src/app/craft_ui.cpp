@@ -56,10 +56,6 @@ const char* craft_fail_ru(game::CraftFail f) {
     return "Недоступно";
 }
 
-bool disassemble_needs_confirm(game::ItemId id) {
-    return game::item_is_document(id);
-}
-
 inline constexpr std::uint8_t kCatAny = 0xFFu;
 struct CategoryFilter {
     const char* label;
@@ -176,7 +172,6 @@ struct CraftUiState {
     bool showUnknown = false;
     CraftListScope scope = CraftListScope::All;
     int categoryFilter = 0;
-    int pendingDisSlot = -1;
     bool navScrollPending = false;
     bool keepSelectionAfterCraft = false;
     bool restoreScrollPending = false;
@@ -204,7 +199,6 @@ struct CraftUiState {
         showUnknown = false;
         scope = CraftListScope::All;
         categoryFilter = 0;
-        pendingDisSlot = -1;
         keepSelectionAfterCraft = false;
         restoreScrollPending = false;
         savedListScrollY = 0.0f;
@@ -852,66 +846,19 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                     char btnId[48];
                     std::snprintf(btnId, sizeof(btnId), "Разобрать##%d", slot);
 
-                    const bool protectedItem = disassemble_needs_confirm(s.item);
                     const bool canDis =
                         (game::interact_disassembles(currentStation) &&
                          !isEquipped &&
                          game::craft_cost_total(s.item) > 0u);
                     if (!canDis) ImGui::BeginDisabled();
-
                     if (ImGui::Button(btnId) &&
                         req.kind == CraftUiRequest::Kind::None) {
-                        if (protectedItem) {
-                            uiState.pendingDisSlot = slot;
-                            ImGui::OpenPopup("Разобрать навсегда?###dis_confirm");
-                        } else {
-                            req.kind = CraftUiRequest::Kind::Disassemble;
-                            req.slot = static_cast<std::uint8_t>(slot);
-                        }
+                        req.kind = CraftUiRequest::Kind::Disassemble;
+                        req.slot = static_cast<std::uint8_t>(slot);
                     }
-
                     if (!canDis) ImGui::EndDisabled();
-                    if (protectedItem &&
-                        ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) &&
-                        game::craft_cost_total(s.item) > 0u) {
-                        ImGui::BeginTooltip();
-                        ImGui::TextColored(crt::kDanger,
-                                           "Редкая вещь: перед разбором попросит подтвердить.");
-                        ImGui::EndTooltip();
-                    }
                 }
                 ImGui::EndTable();
-            }
-
-            if (uiState.pendingDisSlot >= 0 &&
-                ImGui::BeginPopupModal("Разобрать навсегда?###dis_confirm", nullptr,
-                                       ImGuiWindowFlags_AlwaysAutoResize)) {
-                const int pSlot = uiState.pendingDisSlot;
-                const game::ItemSlot& ps = inv.slots[pSlot];
-                if (!game::item_valid(ps.item) || ps.count == 0) {
-                    uiState.pendingDisSlot = -1;
-                    ImGui::CloseCurrentPopup();
-                    ImGui::EndPopup();
-                } else {
-                    ImGui::Text("«%s», 1 шт.", game::item_name(ps.item));
-                    ImGui::TextDisabled("Узлы обратно в целую вещь не сложатся.");
-                    ImGui::Separator();
-                    ImGui::TextColored(crt::kDanger,
-                                       "Записка сгорит целиком, а с ней и нить.");
-                    if (ImGui::Button("Разобрать") &&
-                        req.kind == CraftUiRequest::Kind::None) {
-                        req.kind = CraftUiRequest::Kind::Disassemble;
-                        req.slot = static_cast<std::uint8_t>(pSlot);
-                        uiState.pendingDisSlot = -1;
-                        ImGui::CloseCurrentPopup();
-                    }
-                    ImGui::SameLine();
-                    if (ImGui::Button("Отмена")) {
-                        uiState.pendingDisSlot = -1;
-                        ImGui::CloseCurrentPopup();
-                    }
-                    ImGui::EndPopup();
-                }
             }
 
             ImGui::EndTabItem();
