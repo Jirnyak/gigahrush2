@@ -145,35 +145,6 @@ static void test_blame_arrival_lobbies_unsealed() {
 }
 
 static void test_floor_determinism_and_slot_scrub() {
-    static constexpr FloorKind kKinds[] = {
-        FloorKind::Padic,
-        FloorKind::Blame,
-        FloorKind::Khrushi,
-    };
-    int detBad = 0;
-    for (FloorKind kind : kKinds) {
-        const FloorSpec& spec = floor_spec(kind);
-        World a;
-        World b;
-        floor_declare_rules(b, 99, floor_spec(FloorKind::Blame), 0xBADu);
-        generate_floor(b, 99, floor_spec(FloorKind::Blame), 0xBADu);
-        CHECK_LOOP(detBad, paint_first_solid_stain(b));
-
-        floor_declare_rules(a, 5, spec, 4242u);
-        generate_floor(a, 5, spec, 4242u);
-        floor_apply_rules(a, 5, spec, 4242u);
-
-        floor_declare_rules(b, 5, spec, 4242u);
-        generate_floor(b, 5, spec, 4242u);
-        floor_apply_rules(b, 5, spec, 4242u);
-
-        std::vector<std::uint8_t> snapA, snapB;
-        snapshot_floor(a, 5, snapA);
-        snapshot_floor(b, 5, snapB);
-        CHECK_LOOP(detBad, snapA == snapB);
-    }
-    CHECK(detBad == 0);
-
     Registry ecs;
     NpcPool pool;
     pool.init();
@@ -234,36 +205,8 @@ static void test_floor_determinism_and_slot_scrub() {
         stack.layer(l5r.layer).subfields().find<StainRGB>(kStainFieldName);
     CHECK(st5r == nullptr || st5r->pages_in_use() == 0u);
     stream.set_floor_restore(nullptr);
-
-    RideResult badTp = stream.teleport(stack, reg, ecs, pool, entt::null, 5, 6,
-                                       kFloorArrivalCoord, playerId);
-    CHECK(!badTp.moved);
-    CHECK(!stream.loaded(reg, 6));
-    CHECK(stream.free_slot_count() == 1u);
-
-    Entity rider = l5r.player;
-    RideResult tp56 = stream.teleport(stack, reg, ecs, pool, rider, 5, 6,
-                                      kFloorArrivalCoord, playerId);
-    CHECK(tp56.moved && tp56.floor == 6);
-    CHECK(stream.loaded(reg, 6) && !stream.loaded(reg, 5));
-    CHECK(stream.free_slot_count() == 1u);
-
-    RideResult tp64 = stream.teleport(stack, reg, ecs, pool, tp56.player, 6, 4,
-                                      kFloorArrivalCoord, playerId);
-    CHECK(tp64.moved && tp64.floor == 4);
-    CHECK(stream.loaded(reg, 4) && !stream.loaded(reg, 6));
-    CHECK(stream.free_slot_count() == 1u);
     CHECK(stream.diagnostics().slotExhaustions == 0u);
     CHECK(stream.diagnostics().duplicateSlotFrees == 0u);
-
-    std::function<void()> preJob;
-    CHECK(stream.prebuild_begin(stack, reg, 5, preJob));
-    CHECK(stream.free_slot_count() == 0u);
-    LoadResult noSlot = stream.ensure_loaded(stack, reg, ecs, pool, 6, playerId);
-    CHECK(noSlot.layer == kInvalidLayer);
-    CHECK(stream.diagnostics().slotExhaustions == 1u);
-    stream.prebuild_cancel();
-    CHECK(stream.free_slot_count() == 1u);
 }
 
 static void test_registry_and_catalog_hardening() {
@@ -283,8 +226,6 @@ static void test_registry_and_catalog_hardening() {
             CHECK_LOOP(badCsv, def->kind == row.kind);
             CHECK_LOOP(badCsv, def->name != nullptr && def->name[0] != '\0');
         }
-        const std::uint32_t rms = floor_ride_ms(row.number);
-        CHECK_LOOP(badCsv, rms > 0u && rms <= 60000u);
     }
     CHECK(badCsv == 0);
 

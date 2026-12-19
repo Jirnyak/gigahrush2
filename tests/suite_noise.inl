@@ -943,7 +943,7 @@ static void test_noise_moves_a_monster_that_cannot_see_you() {
         std::uint32_t heard = 0;
     };
 
-    const int gz = floor_ground_z(); // the module's ground storey, not literal 1
+    const int gz = kFloorArrivalCoord; // the module's ground storey, not literal 1
     auto standable = [&](int x, int y) {
         return w.grid().cell(wrap_macro(x), y, gz) == kCellAir &&
                w.grid().cell(wrap_macro(x), y, gz - 1) != kCellAir;
@@ -1512,26 +1512,6 @@ static void test_sound_pack_wiring() {
     noise_clear(nf);
     (void)network_set_node_enabled(netField, swId, false, 1u, &nf, 0u, 1u);
     CHECK(has_sound(nf, SoundRow::BreakerSwitch));
-
-    const NpcId oppId = pool.spawn();
-    pool.height_mm(oppId) = 1750;
-    const ItemId rub = money_unit();
-    if (rub != kInvalidItem) {
-        (void)inventory_give(pool.inventory(pid), rub, 200u);
-        (void)inventory_give(pool.inventory(oppId), rub, 200u);
-    }
-    const Entity opp = embody(reg, pool, oppId, 0);
-    reg.get<Transform>(opp).pos = vec3{23.0f, 21.0f, 3.0f};
-    const SessionSeat seats[2] = {
-        {actor, SeatControl::External}, {opp, SeatControl::Ai}};
-    const SessionStart ss = session_open(
-        reg, pool, static_cast<ProgramId>(2), seats,
-        kProgramSeatCount[2], 123u, 1u, 0u, 0u);
-    noise_clear(nf);
-    (void)session_act(reg, pool, ss.session, 0u, 1u, 2u, &nf);
-    CHECK(has_sound(nf, SoundRow::TerminalKey));
-    session_end(reg, ss.session);
-    reg.destroy(opp);
 
     MacroGrid strikeGrid;
     CarveProposalQueue carves;

@@ -60,13 +60,6 @@ void set_cell_axis(CabinCell& c, int axis, std::uint8_t val) {
 
 } // namespace
 
-std::uint32_t floor_ride_ms(int floor) {
-    static_assert(kFloorRideMs.size() == kFloorClaimCount);
-    for (std::size_t i = 0u; i < kFloorClaimCount; ++i)
-        if (kFloorClaims[i].number == floor) return kFloorRideMs[i];
-    return 0u;
-}
-
 std::uint32_t elevator_ride_ms(int fromFloor, int toFloor) {
     if (fromFloor == toFloor) return 0u;
     const int lo = fromFloor < toFloor ? fromFloor : toFloor;
@@ -84,7 +77,7 @@ std::uint32_t elevator_ride_ticks(int fromFloor, int toFloor) {
     return ms_to_ticks(elevator_ride_ms(fromFloor, toFloor));
 }
 
-bool in_cabin(const vec3& pos, const CabinCell& cabin) {
+static bool in_cabin(const vec3& pos, const CabinCell& cabin) {
     return cell_of_metres(pos.x) == wrap_macro(cabin.cx) &&
            cell_of_metres(pos.y) == wrap_macro(cabin.cy) &&
            cell_of_metres(pos.z) == wrap_macro(cabin.cz);
@@ -312,38 +305,6 @@ RideResult cabin_arrive(Registry& reg, NpcPool& pool, const CabinCargo& cargo,
                       sound_noise(SoundRow::LiftBell), kNoiseAnonActor);
     r.moved = true;
     return r;
-}
-
-RideResult ride_elevator_cabin(Registry& reg, NpcPool& pool,
-                               const FloorRegistry& registry,
-                               int fromFloor, int dstFloor,
-                               CabinCell fromCabin, CabinCell dstCabin,
-                               const GravityFrame& fromFrame,
-                               const GravityFrame& dstFrame,
-                               Entity* outMovedBodies,
-                               std::uint32_t outMovedCap,
-                               std::uint32_t* outMovedWritten,
-                               const NetworkField* network,
-                               std::uint64_t simTick,
-                               NoiseField* noise) {
-    RideResult r;
-    r.floor = fromFloor;
-    if (outMovedWritten) *outMovedWritten = 0u;
-    const LayerId fromLayer = registry.layer_at(fromFloor);
-    const LayerId dstLayer = registry.layer_at(dstFloor);
-    r.layer = fromLayer;
-    if (dstFloor == fromFloor) return r;
-    if (fromLayer == kInvalidLayer || dstLayer == kInvalidLayer) return r;
-    if (fromLayer == dstLayer) return r;
-    if (!elevator_cabin_powered(network, fromCabin, simTick)) return r;
-
-    CabinCargo cargo;
-    if (!cabin_depart(reg, pool, fromLayer, fromCabin, fromFrame, true,
-                      entt::null, cargo, noise))
-        return r;
-    return cabin_arrive(reg, pool, cargo, dstFloor, dstLayer, dstCabin,
-                        dstFrame, outMovedBodies, outMovedCap,
-                        outMovedWritten, noise);
 }
 
 RideResult ride_elevator(Registry& reg, NpcPool& pool,

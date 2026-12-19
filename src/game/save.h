@@ -275,14 +275,6 @@ struct SaveState {
     std::vector<TriggerJournalEntry> triggerJournal;
 };
 
-std::size_t snapshot_floor(const World& w, int floorNumber,
-                           std::vector<std::uint8_t>& out,
-                           const World* baseline = nullptr);
-
-bool apply_floor_snapshot(World& w, const std::uint8_t* bytes, std::size_t n,
-                          std::int32_t* floorOut = nullptr,
-                          const World* baseline = nullptr);
-
 void save_write(const SaveState& st, std::vector<std::uint8_t>& out);
 
 bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st,
@@ -338,11 +330,6 @@ void macro_cell_of(const vec3& pos, std::uint8_t& cx, std::uint8_t& cy,
 // The world-space centre of a macro cell — exactly where `embody` places a body standing
 // in it ([embody.cpp]), so a placed body and an embodied one are in the same place.
 vec3 macro_cell_centre(std::uint8_t cx, std::uint8_t cy, std::uint8_t cz);
-
-PlacedCell find_standable_cell(const World& world, const vec3& half, std::uint8_t cx,
-                               std::uint8_t cy, std::uint8_t cz,
-                               int radius = kPlaceRadius);
-
 
 PlacedCell place_body_at_cell(Registry& reg, const World& world, Entity body,
                               std::uint8_t cx, std::uint8_t cy, std::uint8_t cz,

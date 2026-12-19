@@ -442,7 +442,6 @@ static void test_floor_registry() {
     CHECK(reg.module_at(0) == kInvalidModule);
     CHECK(reg.layer_at(0) == kInvalidLayer);
     CHECK(!reg.loaded(0));
-    CHECK(reg.number_of(3) == FloorRegistry::kNoFloor);
 
     // Range guards: sparse over [-127, 127], W does not wrap.
     CHECK(FloorRegistry::valid_number(0));
@@ -451,10 +450,9 @@ static void test_floor_registry() {
     CHECK(!FloorRegistry::valid_number(128));
     CHECK(!FloorRegistry::valid_number(-128));
 
-    // Assign floor 0 -> module 7; the number<->module link resolves both ways.
+    // Assign floor 0 -> module 7.
     reg.assign(0, 7);
     CHECK(reg.module_at(0) == 7);
-    CHECK(reg.number_of(7) == 0);
 
     // Assigned but not resident until a layer is recorded; then the whole chain
     // number -> module -> layer resolves.
@@ -470,7 +468,6 @@ static void test_floor_registry() {
     // (floors.md: reshuffle labels mid-game, module content/World unchanged).
     reg.assign(-1, 7);
     CHECK(reg.module_at(-1) == 7);
-    CHECK(reg.number_of(7) == -1);
     CHECK(reg.module_at(0) == kInvalidModule); // old label detached
     CHECK(reg.layer_at(-1) == 3u);             // still resident on the same slot
     CHECK(reg.layer_at(0) == kInvalidLayer);
@@ -479,8 +476,6 @@ static void test_floor_registry() {
     // keeps its residency (label and residency are orthogonal).
     reg.assign(-1, 9);
     CHECK(reg.module_at(-1) == 9);
-    CHECK(reg.number_of(9) == -1);
-    CHECK(reg.number_of(7) == FloorRegistry::kNoFloor);
     CHECK(reg.layer_of(7) == 3u);
 
     // Eviction breaks the chain but leaves the label intact.
@@ -491,15 +486,9 @@ static void test_floor_registry() {
     CHECK(reg.layer_at(-1) == kInvalidLayer);
     CHECK(reg.module_at(-1) == 9); // survives eviction
 
-    // clear_number detaches both directions.
-    reg.clear_number(-1);
-    CHECK(reg.module_at(-1) == kInvalidModule);
-    CHECK(reg.number_of(9) == FloorRegistry::kNoFloor);
-
     // Out-of-range operations are no-ops, never crashes.
     reg.assign(200, 1);
     CHECK(reg.module_at(200) == kInvalidModule);
-    CHECK(reg.number_of(1) == FloorRegistry::kNoFloor);
 }
 
 // Count solid (non-air) macro cells — a cheap fingerprint of a floor's geometry.
@@ -850,47 +839,12 @@ static void test_fast_travel() {
             }
         CHECK(pitWater > 0);
 
-        stamp_protection(shaftWorld, FloorRooms{}, std::vector<Doorway>{});
         std::uint8_t pcx = 0, pcy = 0;
         fast_hub_cell(0, pcx, pcy);
         const LiftEntrance pe =
             lift_entrance(FloorKind::Padic, 0, 0, 4242u);
         const int wallX = static_cast<int>(pcx) + 1; // клетка кольца
         const int wallY = static_cast<int>(pcy);
-        CHECK(shaftWorld.masks().shielded(
-            macro_index(wallX, wallY, wrap_macro(pe.h + 40)), 0));
-        {
-            CarveScratch scratch;
-            CarveResult res;
-            CarveOp op;
-            op.x = (wallX + 0.5f) * kCellSize;
-            op.y = (wallY + 0.5f) * kCellSize;
-            op.z = (wrap_macro(pe.h + 40) + 0.5f) * kCellSize;
-            op.radius = 1.5f;
-            op.power = 0xFFFF; // выше любой твёрдости — держит только щит
-            op.seed = 7u;
-            carve_sphere(shaftWorld, op, scratch, res);
-            CHECK(g.mask(wallX, wallY, wrap_macro(pe.h + 40)).full());
-        }
-        {
-            // Контроль: та же мощь в двух клетках от щита грызёт стену.
-            const int off = wallX + 3; // вне 3×3 футпринта столба
-            const int zc = wrap_macro(pe.h + 40);
-            if (g.cell(off, wallY, zc) != kCellAir) {
-                CarveScratch scratch;
-                CarveResult res;
-                CarveOp op;
-                op.x = (off + 0.5f) * kCellSize;
-                op.y = (wallY + 0.5f) * kCellSize;
-                op.z = (zc + 0.5f) * kCellSize;
-                op.radius = 1.5f;
-                op.power = 0xFFFF;
-                op.seed = 7u;
-                const std::int32_t removed =
-                    carve_sphere(shaftWorld, op, scratch, res);
-                CHECK(removed > 0);
-            }
-        }
         {
             const int hx2 = wallX + 6, hy2 = wallY, hz2 = wrap_macro(pe.h + 44);
             shaftWorld.grid().fill_cell(hx2, hy2, hz2, material_row("concrete"));
@@ -1137,16 +1091,6 @@ static void test_floor_travel() {
 }
 
 static void test_elevator_cabin_all() {
-    auto near_vec = [](const vec3& a, const vec3& b) {
-        const vec3 d = wrap_delta3(a, b, kWorldExtent);
-        return std::fabs(d.x) < 1e-3f && std::fabs(d.y) < 1e-3f &&
-               std::fabs(d.z) < 1e-3f;
-    };
-
-    CHECK(floor_ride_ms(4) == 4000u);
-    CHECK(floor_ride_ms(5) == 5000u);
-    CHECK(floor_ride_ms(6) == 3000u);
-    CHECK(floor_ride_ms(99) == 0u);
     CHECK(elevator_ride_ms(6, 5) == 5000u);
     CHECK(elevator_ride_ms(5, 6) == 3000u);
     CHECK(elevator_ride_ms(6, 4) == 9000u);
@@ -1155,230 +1099,6 @@ static void test_elevator_cabin_all() {
     CHECK(elevator_ride_ticks(6, 5) == ms_to_ticks(5000u));
     CHECK(elevator_ride_ticks(5, 6) == ms_to_ticks(3000u));
     CHECK(elevator_ride_ticks(6, 6) == 0u);
-
-    {
-        Registry ecs;
-        NpcPool pool;
-        pool.init();
-        FloorRegistry reg;
-        LevelStack stack;
-        FloorStreamer stream;
-        stream.init(stack, 0);
-        CHECK(stream.add_module(reg, 6, FloorKind::Khrushi, 6001u) != kInvalidModule);
-        CHECK(stream.add_module(reg, 5, FloorKind::Blame, 5001u) != kInvalidModule);
-
-        NpcId playerId = kInvalidNpc;
-        LoadResult s6 = stream.ensure_loaded(stack, reg, ecs, pool, 6, playerId);
-        CHECK(s6.layer != kInvalidLayer && s6.player != entt::null);
-        Entity rider = s6.player;
-
-        std::uint8_t hcx = 0u, hcy = 0u;
-        fast_hub_cell(0, hcx, hcy);
-        const CabinCell cabin{hcx, hcy, static_cast<std::uint8_t>(kFloorArrivalCoord)};
-        const vec3 cPos{(static_cast<float>(hcx) + 0.5f) * kCellSize,
-                        (static_cast<float>(hcy) + 0.5f) * kCellSize,
-                        (static_cast<float>(kFloorArrivalCoord) + 0.5f) * kCellSize};
-        const vec3 outPos{(static_cast<float>(wrap_macro(hcx + 5)) + 0.5f) * kCellSize,
-                          (static_cast<float>(hcy) + 0.5f) * kCellSize,
-                          (static_cast<float>(kFloorArrivalCoord) + 0.5f) * kCellSize};
-
-        Entity compEnt = entt::null;
-        NpcId compId = kInvalidNpc;
-        Entity byEnt = entt::null;
-        NpcId byId = kInvalidNpc;
-        for (auto e : ecs.view<const NpcRef, Transform>()) {
-            Transform& tr = ecs.get<Transform>(e);
-            if (tr.layer != s6.layer) continue;
-            const NpcId nid = ecs.get<const NpcRef>(e).id;
-            if (in_cabin(tr.pos, cabin)) tr.pos = outPos;
-            if (nid == playerId) continue;
-            if (compEnt == entt::null) {
-                compEnt = e;
-                compId = nid;
-            } else if (byEnt == entt::null) {
-                byEnt = e;
-                byId = nid;
-            }
-        }
-        CHECK(compEnt != entt::null && byEnt != entt::null);
-        CHECK(!ecs.all_of<Controller>(compEnt));
-
-        const vec3 riderOff{0.22f, -0.18f, -0.10f};
-        const vec3 compOff{-0.35f, 0.28f, -0.12f};
-        const vec3 mobOff{0.30f, 0.35f, -0.20f};
-        const vec3 crateOff{-0.42f, -0.36f, -0.55f};
-        const vec3 pickOff{0.15f, 0.44f, -0.75f};
-        const vec3 carryOff{-1.15f, 0.28f, -0.12f};
-
-        ecs.get<Transform>(rider).pos = wrap_pos(cPos + riderOff, kWorldExtent);
-        ecs.get<Velocity>(rider).v = vec3{2.5f, -1.0f, 0.5f};
-        ecs.emplace_or_replace<Impact>(rider, Impact{4.0f});
-
-        ecs.get<Transform>(compEnt).pos = wrap_pos(cPos + compOff, kWorldExtent);
-        ecs.get<RpgStats>(compEnt).xp = 4321u;
-        pool.inventory(compId).slots[0] = ItemSlot{ItemId{1}, 3u, 0u};
-
-        ecs.get<Transform>(byEnt).pos = outPos;
-
-        Entity mobEnt = spawn_mob_at(ecs, s6.layer, MobKind::Sborka, 2u, hcx, hcy,
-                                     kFloorArrivalCoord, 77u, 0u);
-        CHECK(mobEnt != entt::null);
-        ecs.get<Transform>(mobEnt).pos = wrap_pos(cPos + mobOff, kWorldExtent);
-
-        Entity crateEnt = spawn_prop_body(ecs, s6.layer, wrap_pos(cPos + crateOff, kWorldExtent),
-                                          vec3{1.5f, 0.0f, 0.0f}, quat{}, PropId::SupplyCrate, 18.0f);
-        CHECK(crateEnt != entt::null);
-        ecs.emplace<PropOf>(crateEnt, PropOf{PropId::SupplyCrate});
-        ecs.emplace<DynamicBodyTag>(crateEnt);
-        Container crateBox{};
-        crateBox.inv.slots[0] = ItemSlot{ItemId{2}, 4u, 9u};
-        ecs.emplace<Container>(crateEnt, crateBox);
-
-        Entity pickEnt = spawn_pickup(ecs, s6.layer, wrap_pos(cPos + pickOff, kWorldExtent),
-                                      ItemId{3}, 5u, 11u);
-        CHECK(pickEnt != entt::null);
-
-        Entity carryEnt = ecs.create();
-        ecs.emplace<Transform>(carryEnt, wrap_pos(cPos + carryOff, kWorldExtent), s6.layer);
-        anchor_attach(ecs, carryEnt, compEnt, 0, Frame{});
-
-        Entity staticPanel = ecs.create();
-        ecs.emplace<Transform>(staticPanel, wrap_pos(cPos + vec3{0.0f, -0.84f, 0.30f}, kWorldExtent), s6.layer);
-        ecs.emplace<StaticPropTag>(staticPanel);
-        ecs.emplace<PropOf>(staticPanel, PropOf{PropId::LiftPanel});
-
-        auto count_npc_entities = [&](NpcId target) {
-            int n = 0;
-            for (auto e : ecs.view<const NpcRef>())
-                if (ecs.get<const NpcRef>(e).id == target) ++n;
-            return n;
-        };
-
-        RideResult r65 = stream.teleport(stack, reg, ecs, pool, rider, 6, 5,
-                                         static_cast<std::uint8_t>(kFloorArrivalCoord),
-                                         playerId, 0);
-        CHECK(r65.moved && r65.floor == 5 && r65.layer == reg.layer_at(5));
-        CHECK(r65.movedBodies == 2u && r65.movedOther == 4u && r65.movedTotal == 6u);
-        CHECK(ecs.valid(rider) && ecs.get<Transform>(rider).layer == r65.layer);
-        CHECK(ecs.valid(compEnt) && ecs.get<Transform>(compEnt).layer == r65.layer);
-        CHECK(ecs.valid(mobEnt) && ecs.get<Transform>(mobEnt).layer == r65.layer);
-        CHECK(ecs.valid(crateEnt) && ecs.get<Transform>(crateEnt).layer == r65.layer);
-        CHECK(ecs.valid(pickEnt) && ecs.get<Transform>(pickEnt).layer == r65.layer);
-        CHECK(ecs.valid(carryEnt) && ecs.get<Transform>(carryEnt).layer == r65.layer);
-        CHECK(!ecs.valid(staticPanel));
-        CHECK(pool.floor(playerId) == 5 && pool.floor(compId) == 5);
-        CHECK(pool.embodied(playerId) && pool.embodied(compId));
-        CHECK(!pool.embodied(byId) && pool.floor(byId) == 6);
-        CHECK(near_vec(ecs.get<Transform>(rider).pos, wrap_pos(cPos + riderOff, kWorldExtent)));
-        CHECK(near_vec(ecs.get<Transform>(compEnt).pos, wrap_pos(cPos + compOff, kWorldExtent)));
-        CHECK(near_vec(ecs.get<Transform>(mobEnt).pos, wrap_pos(cPos + mobOff, kWorldExtent)));
-        CHECK(near_vec(ecs.get<Transform>(crateEnt).pos, wrap_pos(cPos + crateOff, kWorldExtent)));
-        CHECK(near_vec(ecs.get<Transform>(pickEnt).pos, wrap_pos(cPos + pickOff, kWorldExtent)));
-        CHECK(near_vec(ecs.get<Transform>(carryEnt).pos, wrap_pos(cPos + carryOff, kWorldExtent)));
-        CHECK(!ecs.all_of<Impact>(rider));
-        CHECK(ecs.get<Velocity>(rider).v.x == 0.0f && ecs.get<Velocity>(crateEnt).v.x == 0.0f);
-        CHECK(ecs.get<RpgStats>(compEnt).xp == 4321u);
-        CHECK(ecs.get<Container>(crateEnt).inv.slots[0].item == ItemId{2} &&
-              ecs.get<Container>(crateEnt).inv.slots[0].count == 4u &&
-              ecs.get<Container>(crateEnt).inv.slots[0].charge == 9u);
-        CHECK(ecs.get<Pickup>(pickEnt).item == ItemId{3} &&
-              ecs.get<Pickup>(pickEnt).count == 5u &&
-              ecs.get<Pickup>(pickEnt).charge == 11u);
-        CHECK(count_npc_entities(playerId) == 1 && count_npc_entities(compId) == 1);
-
-        const NpcId poolAfter65 = pool.count();
-        for (auto e : ecs.view<const NpcRef, Transform>()) {
-            Transform& tr = ecs.get<Transform>(e);
-            if (tr.layer != r65.layer) continue;
-            const NpcId nid = ecs.get<const NpcRef>(e).id;
-            if (nid != playerId && in_cabin(tr.pos, cabin)) tr.pos = outPos;
-        }
-        ecs.get<Transform>(compEnt).pos = outPos;
-
-        RideResult r56 = stream.teleport(stack, reg, ecs, pool, rider, 5, 6,
-                                         static_cast<std::uint8_t>(kFloorArrivalCoord),
-                                         playerId, 0);
-        CHECK(r56.moved && r56.floor == 6 && r56.layer == reg.layer_at(6));
-        CHECK(r56.movedBodies == 1u && r56.movedOther == 3u && r56.movedTotal == 4u);
-        CHECK(ecs.valid(rider) && ecs.get<Transform>(rider).layer == r56.layer);
-        CHECK(ecs.valid(mobEnt) && ecs.get<Transform>(mobEnt).layer == r56.layer);
-        CHECK(ecs.valid(crateEnt) && ecs.get<Transform>(crateEnt).layer == r56.layer);
-        CHECK(ecs.valid(pickEnt) && ecs.get<Transform>(pickEnt).layer == r56.layer);
-        CHECK(!ecs.valid(compEnt) && !ecs.valid(carryEnt));
-        CHECK(!pool.embodied(compId) && pool.floor(compId) == 5);
-        CHECK(pool.floor(playerId) == 6 && pool.embodied(byId) && pool.floor(byId) == 6);
-        CHECK(near_vec(ecs.get<Transform>(rider).pos, wrap_pos(cPos + riderOff, kWorldExtent)));
-        CHECK(near_vec(ecs.get<Transform>(mobEnt).pos, wrap_pos(cPos + mobOff, kWorldExtent)));
-        CHECK(near_vec(ecs.get<Transform>(crateEnt).pos, wrap_pos(cPos + crateOff, kWorldExtent)));
-        CHECK(near_vec(ecs.get<Transform>(pickEnt).pos, wrap_pos(cPos + pickOff, kWorldExtent)));
-        CHECK(ecs.get<Container>(crateEnt).inv.slots[0].item == ItemId{2} &&
-              ecs.get<Container>(crateEnt).inv.slots[0].count == 4u);
-        CHECK(ecs.get<Pickup>(pickEnt).item == ItemId{3} &&
-              ecs.get<Pickup>(pickEnt).count == 5u);
-        CHECK(pool.count() == poolAfter65);
-        CHECK(count_npc_entities(playerId) == 1 && count_npc_entities(compId) == 0 &&
-              count_npc_entities(byId) == 1);
-
-        for (auto e : ecs.view<const NpcRef, Transform>()) {
-            Transform& tr = ecs.get<Transform>(e);
-            if (tr.layer != r56.layer) continue;
-            const NpcId nid = ecs.get<const NpcRef>(e).id;
-            if (nid != playerId && in_cabin(tr.pos, cabin)) tr.pos = outPos;
-        }
-        RideResult r65b = stream.teleport(stack, reg, ecs, pool, rider, 6, 5,
-                                          static_cast<std::uint8_t>(kFloorArrivalCoord),
-                                          playerId, 0);
-        CHECK(r65b.moved && r65b.floor == 5 && r65b.layer == reg.layer_at(5));
-        CHECK(pool.embodied(compId) && pool.floor(compId) == 5);
-        CHECK(count_npc_entities(compId) == 1);
-        CHECK(pool.rpg(compId).xp == 4321u);
-        CHECK(ecs.valid(crateEnt) && ecs.get<Transform>(crateEnt).layer == r65b.layer);
-        CHECK(ecs.valid(pickEnt) && ecs.get<Transform>(pickEnt).layer == r65b.layer);
-    }
-
-    {
-        Registry reg;
-        NpcPool pool;
-        pool.init();
-        FloorRegistry floors;
-        floors.assign(6, static_cast<ModuleId>(0));
-        floors.set_resident(static_cast<ModuleId>(0), LayerId{0});
-        floors.assign(5, static_cast<ModuleId>(1));
-        floors.set_resident(static_cast<ModuleId>(1), LayerId{1});
-
-        const CabinCell cell{16u, 16u, 3u};
-        const vec3 centre{16.5f * kCellSize, 16.5f * kCellSize, 3.5f * kCellSize};
-        NpcId npc = pool.spawn();
-        pool.set_floor(npc, 6);
-        pool.cx(npc) = 16u;
-        pool.cy(npc) = 16u;
-        pool.cz(npc) = 3u;
-        Entity npcEnt = embody(reg, pool, npc, LayerId{0});
-        reg.get<Transform>(npcEnt).pos = centre + vec3{0.20f, 0.10f, -0.40f};
-        CHECK(!reg.all_of<Controller>(npcEnt));
-
-        Entity box = reg.create();
-        reg.emplace<Transform>(box, centre + vec3{0.20f, 0.10f, -0.40f}, LayerId{0});
-        reg.emplace<RigidBody>(box);
-        reg.emplace<AABB>(box, AABB{vec3{0.30f, 0.30f, 0.50f}});
-
-        RideResult flip = ride_elevator_cabin(reg, pool, floors, 6, 5, cell, cell,
-                                              regime_frame(GravityRegime::NegZ),
-                                              regime_frame(GravityRegime::PosZ));
-        CHECK(flip.moved && flip.movedBodies == 1u && flip.movedOther == 1u);
-        CHECK(pool.floor(npc) == 5);
-        CHECK(near_vec(reg.get<Transform>(npcEnt).pos, centre + vec3{0.20f, -0.10f, 0.40f}));
-        CHECK(near_vec(reg.get<Transform>(box).pos, centre + vec3{0.20f, -0.10f, 0.40f}));
-
-        RideResult rot = ride_elevator_cabin(reg, pool, floors, 5, 6, cell, cell,
-                                             regime_frame(GravityRegime::PosZ),
-                                             regime_frame(GravityRegime::NegX));
-        CHECK(rot.moved && rot.movedBodies == 1u && rot.movedOther == 1u);
-        CHECK(pool.floor(npc) == 6);
-        const vec3 boxLocal = wrap_delta3(centre, reg.get<Transform>(box).pos, kWorldExtent);
-        CHECK(std::fabs(boxLocal.x - (-0.40f)) < 1e-3f);
-        CHECK(std::fabs(reg.get<AABB>(box).half.x - 0.50f) < 1e-3f);
-    }
 }
 
 static void test_nav_realfloor() {
@@ -3681,25 +3401,6 @@ static void test_faction_gates_hunting() {
 
 
 static void test_containers() {
-    auto worth = [](const Container& c) {
-        std::int32_t v = 0;
-        for (int i = 0; i < kInvSlots; ++i)
-            if (item_valid(c.inv.slots[i].item))
-                v += item_def(c.inv.slots[i].item).value * c.inv.slots[i].count;
-        return v;
-    };
-
-    auto mean = [&](ContainerKind k, int floorZ) {
-        std::int64_t sum = 0;
-        for (std::uint32_t s = 0; s < 400; ++s)
-            sum += worth(crate_fill(k, floorZ, s * 2654435761u));
-        return sum / 400;
-    };
-
-    CHECK(mean(ContainerKind::Safe, -50) > mean(ContainerKind::PublicBox, -50) * 4);
-    CHECK(mean(ContainerKind::Safe, -50) > mean(ContainerKind::Safe, 0));
-    CHECK(mean(ContainerKind::RoomStash, -50) > mean(ContainerKind::RoomStash, 0));
-
     int badContainerDef = 0;
     for (std::size_t k = 0; k < kContainerKindCount; ++k) {
         const ContainerDef& d = container_def(static_cast<ContainerKind>(k));

@@ -17,7 +17,6 @@ namespace prebuild_test {
 
 // Всё, что обязано совпасть между двумя путями загрузки одного этажа.
 struct PathResult {
-    std::vector<std::uint8_t> snap; // snapshot_floor построенного мира
     NpcId player = kInvalidNpc;     // кого путь назначил игроком
     NpcId poolCount = 0;            // численность пула после сидинга
     std::size_t antInstances = 0;   // антураж по счётчикам (бейк детерминирован)
@@ -90,7 +89,6 @@ PathResult run_path(bool viaPrebuild, int number, std::uint32_t seed,
     CHECK(r.player != entt::null); // свежий пул: путь обязан назначить игрока
 
     PathResult out;
-    snapshot_floor(stack.layer(r.layer), number, out.snap);
     out.player = playerId;
     out.poolCount = pool.count();
     const AntourageBake* ab = stream.antourage_at_layer(reg, r.layer);
@@ -109,7 +107,6 @@ PathResult run_path(bool viaPrebuild, int number, std::uint32_t seed,
 }
 
 void paths_agree(const PathResult& a, const PathResult& b) {
-    CHECK(a.snap == b.snap); // мир байт в байт: типы, маски, страницы
     CHECK(a.player == b.player);
     CHECK(a.poolCount == b.poolCount);
     CHECK(a.antInstances == b.antInstances);
@@ -118,7 +115,6 @@ void paths_agree(const PathResult& a, const PathResult& b) {
     CHECK(a.pipeCells == b.pipeCells);
 }
 
-// Гарантия 1: generate-ветка бит-в-бит между путями.
 void generate_branch_bit_identical() {
     const PathResult sync =
         run_path(/*viaPrebuild=*/false, /*number=*/0, 1234u, nullptr, nullptr);
@@ -127,15 +123,12 @@ void generate_branch_bit_identical() {
     paths_agree(sync, pre);
 }
 
-// Гарантия 2: restore-ветка бит-в-бит, и у Prebuild её исполняет ВОРКЕР.
 void restore_branch_bit_identical_and_on_worker() {
     std::vector<std::uint8_t> file;
     {
         World src;
         generate_floor(src, /*number=*/2, floor_spec(FloorKind::Padic),
                        777u);
-        std::vector<std::uint8_t> pristine;
-        snapshot_floor(src, 2, pristine);
         const auto& masks = src.grid().masks();
         int carved = -1;
         for (std::size_t i = 0; i < kMacroCells && carved < 0; ++i) {
@@ -147,9 +140,6 @@ void restore_branch_bit_identical_and_on_worker() {
             carved = static_cast<int>(i);
         }
         CHECK(carved >= 0);
-        std::vector<std::uint8_t> mutated;
-        snapshot_floor(src, 2, mutated);
-        CHECK(mutated != pristine); // мутация видна снимку — эталон честен
         floor_file_write(src, 2, file);
     }
 

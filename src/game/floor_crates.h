@@ -15,8 +15,6 @@ namespace giga::game {
 
 struct ItemInstances;
 
-Container crate_fill(ContainerKind kind, int floor, std::uint32_t seed);
-
 Container& attach_crate(Registry& reg, Entity prop, ContainerKind kind, int floor,
                         std::uint32_t seed);
 

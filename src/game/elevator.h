@@ -27,11 +27,9 @@ struct RideResult {
     bool moved = false;
 };
 
-std::uint32_t floor_ride_ms(int floor);
 std::uint32_t elevator_ride_ms(int fromFloor, int toFloor);
 std::uint32_t elevator_ride_ticks(int fromFloor, int toFloor);
 
-bool in_cabin(const vec3& pos, const CabinCell& cabin);
 bool elevator_cabin_powered(const NetworkField* network, const CabinCell& cabin,
                             std::uint64_t simTick = 0u);
 
@@ -59,19 +57,6 @@ RideResult cabin_arrive(Registry& reg, NpcPool& pool, const CabinCargo& cargo,
                         std::uint32_t outMovedCap = 0,
                         std::uint32_t* outMovedWritten = nullptr,
                         NoiseField* noise = nullptr);
-
-RideResult ride_elevator_cabin(Registry& reg, NpcPool& pool,
-                               const FloorRegistry& registry,
-                               int fromFloor, int dstFloor,
-                               CabinCell fromCabin, CabinCell dstCabin,
-                               const GravityFrame& fromFrame = regime_frame(GravityRegime::NegZ),
-                               const GravityFrame& dstFrame = regime_frame(GravityRegime::NegZ),
-                               Entity* outMovedBodies = nullptr,
-                               std::uint32_t outMovedCap = 0,
-                               std::uint32_t* outMovedWritten = nullptr,
-                               const NetworkField* network = nullptr,
-                               std::uint64_t simTick = 0u,
-                               NoiseField* noise = nullptr);
 
 RideResult ride_elevator(Registry& reg, NpcPool& pool,
                          const FloorRegistry& registry, Entity rider,

@@ -24,11 +24,7 @@ public:
 
     void assign(int number, ModuleId module);
 
-    void clear_number(int number);
-
     ModuleId module_at(int number) const;
-
-    int number_of(ModuleId module) const;
 
     void set_resident(ModuleId module, LayerId layer);
 

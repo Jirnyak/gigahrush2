@@ -46,14 +46,10 @@ void door_declare(Doors& doors, const std::vector<Doorway>& ways,
 // субвоксели её материала.
 bool door_closed(const World& w, const MaskGroup& g);
 
-// Ближайшая НЕ-механизм группа в досягаемости (для промпта), или kNoPortal.
-std::uint32_t door_query_near(const Doors& doors, const vec3& pos);
 std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
                                      const vec3& pos);
 
 bool door_in_hermetic_zone(const World& w, const MaskGroup& g);
-bool door_powered(const World& w, const NetworkField* network, const MaskGroup& g,
-                  std::uint64_t simTick = 0u);
 
 bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
                     const Registry& reg, LayerId layer,
@@ -62,13 +58,6 @@ bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
                     std::uint64_t simTick = 0u,
                     NoiseField* noise = nullptr,
                     std::uint32_t actor = 0u);
-std::uint32_t door_toggle_near(World& w, Doors& doors, const Registry& reg,
-                               LayerId layer, const vec3& pos,
-                               std::vector<std::uint32_t>& dirty,
-                               const NetworkField* network = nullptr,
-                               std::uint64_t simTick = 0u,
-                               NoiseField* noise = nullptr,
-                               std::uint32_t actor = 0u);
 
 // Механизм-API (лифт): прямое закрытие/открытие группы.
 // door_close отказывает (false), если в проёме тело.

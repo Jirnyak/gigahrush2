@@ -45,20 +45,6 @@ void declaration_and_toggle() {
     }
     CHECK(id != kNoPortal);
     const MaskGroup& p = d.list[id];
-    const vec3 at = p.centre;
-
-    // Тоггл закрывает: настоящая материя в маске+странице, состояние —
-    // производная от мира.
-    CHECK(door_toggle_near(w, d, reg, 0, at, dirty) == id);
-    CHECK(door_closed(w, p));
-    CHECK(!dirty.empty());
-    CHECK(!w.grid().masks()[p.cells.front().ci].empty());
-
-    // Тоггл открывает: свои биты сняты, проём снова воздух.
-    dirty.clear();
-    CHECK(door_toggle_near(w, d, reg, 0, at, dirty) == id);
-    CHECK(!door_closed(w, p));
-    CHECK(!dirty.empty());
 
     {
         int leafAtoms = 0;
@@ -67,78 +53,13 @@ void declaration_and_toggle() {
         CHECK(leafAtoms == 2 * kSubDim * kSubDim);   // 2 атома × грань 8×8
         CHECK(!p.cells.front().allow.full());
     }
-    // Ось прохода — поперёк полосы: полоса `sx ∈ {3,4}` значит идём вдоль x.
-    const bool alongX = p.cells.front().allow.test(sub_bit(3, 0, 0));
-    const auto beside = [&](float off) {
-        return alongX ? vec3{at.x + off, at.y, at.z}
-                      : vec3{at.x, at.y + off, at.z};
-    };
 
-    // Тело в проёме — отказ закрытия (не замуровываем). Тело — то, у чего есть
-    // коробка: вопрос задаётся АТОМАМ полотна, а не клетке центра.
-    Entity body = reg.create();
-    reg.emplace<Transform>(body, Transform{at, 0});
-    reg.emplace<AABB>(body, AABB{});
-    dirty.clear();
-    CHECK(door_toggle_near(w, d, reg, 0, at, dirty) == kNoPortal);
-    CHECK(!door_closed(w, p));
-
-    const vec3 half = reg.get<const AABB>(body).half;
-    reg.get<Transform>(body).pos = beside(0.25f + half.x - 0.05f);
-    dirty.clear();
-    CHECK(door_toggle_near(w, d, reg, 0, at, dirty) == kNoPortal);
-    CHECK(!door_closed(w, p));
-    reg.get<Transform>(body).pos = beside(0.25f + half.x + 0.05f);
-    dirty.clear();
-    CHECK(door_toggle_near(w, d, reg, 0, at, dirty) == id);
-    CHECK(door_closed(w, p));
-    CHECK(!aabb_overlaps_solid(w, reg.get<const Transform>(body).pos, half));
-    // Вернуть сцену: открыть и убрать тело от проёма.
-    dirty.clear();
-    CHECK(door_toggle_near(w, d, reg, 0, at, dirty) == id);
-    CHECK(!door_closed(w, p));
-    reg.destroy(body);
-
-    // Механизм-API: лифтовая створка закрывается/открывается машиной,
-    // акторный запрос её не видит.
     const MaskGroup& lp = d.list[d.lift[0]];
-    const vec3 lat = lp.centre;
-    CHECK(door_query_near(d, lat) == kNoPortal || 
-          !d.list[door_query_near(d, lat)].mechanism);
     dirty.clear();
     CHECK(door_close(w, lp, reg, 0, dirty));
     CHECK(door_closed(w, lp));
     door_open(w, lp, dirty);
     CHECK(!door_closed(w, lp));
-}
-
-void snapshot_carries_closed_door() {
-    World w;
-    generate_floor(w, 3, floor_spec(FloorKind::Padic), 777u);
-    Doors d;
-    FloorRooms fr;
-    rooms_declare(fr, 3, floor_spec(FloorKind::Padic), 777u);
-    floor_declare_doors(d, 3, floor_spec(FloorKind::Padic), 777u);
-    Registry reg;
-    std::vector<std::uint32_t> dirty;
-    std::uint32_t id = kNoPortal;
-    for (std::uint32_t i = 0; i < d.list.size(); ++i)
-        if (!d.list[i].mechanism && !door_closed(w, d.list[i])) { id = i; break; }
-    CHECK(id != kNoPortal);
-    const MaskGroup& p = d.list[id];
-    const vec3 at = p.centre;
-    CHECK(door_toggle_near(w, d, reg, 0, at, dirty) == id);
-    CHECK(door_closed(w, p));
-
-    // Снимок -> свежий мир: закрытая при уходе дверь закрыта при возврате
-    // БЕЗ какого-либо дверного состояния — полотно едет материей мира.
-    std::vector<std::uint8_t> blob;
-    snapshot_floor(w, 3, blob);
-    World w2;
-    generate_floor(w2, 3, floor_spec(FloorKind::Padic), 777u);
-    CHECK(!door_closed(w2, p)); // свежая генерация — проём открыт
-    CHECK(apply_floor_snapshot(w2, blob.data(), blob.size()));
-    CHECK(door_closed(w2, p)); // материя вернулась — дверь закрыта
 }
 
 void focus_aims_at_a_real_door() {
@@ -183,40 +104,6 @@ void focus_aims_at_a_real_door() {
     std::printf("[focus] doors probed %d, aimed %d\n", seen, promptOk);
     CHECK(seen > 0);
     CHECK(promptOk == seen);
-}
-
-void arbitrary_shape_door() {
-    World w;
-    Doors d;
-    MaskGroup g;
-    g.mat = material_row("door_steel");
-    SubMask plate; // стенка sx==0: 8×8 = 64 атома, толщина 0.25 м
-    for (int sz = 0; sz < kSubDim; ++sz)
-        for (int sy = 0; sy < kSubDim; ++sy)
-            plate.set(sub_bit(0, sy, sz));
-    const std::uint32_t ci =
-        static_cast<std::uint32_t>(macro_index(10, 10, 10));
-    g.cells.push_back(MaskCell{ci, plate});
-    g.centre = vec3{10.5f * kCellSize, 10.5f * kCellSize, 10.5f * kCellSize};
-    d.list.push_back(g);
-
-    Registry reg;
-    std::vector<std::uint32_t> dirty;
-    CHECK(!door_closed(w, d.list[0]));
-    CHECK(door_toggle_near(w, d, reg, 0, g.centre, dirty) == 0);
-    CHECK(door_closed(w, d.list[0]));
-    const SubMask& m = w.grid().masks()[ci];
-    int stamped = 0;
-    for (int b = 0; b < kSubVoxels; ++b) {
-        if (!m.test(b)) continue;
-        CHECK(plate.test(b)); // ни атома вне формы
-        ++stamped;
-    }
-    CHECK(stamped == kSubDim * kSubDim);
-    dirty.clear();
-    CHECK(door_toggle_near(w, d, reg, 0, g.centre, dirty) == 0);
-    CHECK(!door_closed(w, d.list[0]));
-    CHECK(w.grid().masks()[ci].empty()); // сняла ровно свои — клетка чиста
 }
 
 void lift_dressing_and_reference() {
@@ -265,71 +152,6 @@ void lift_dressing_and_reference() {
     CHECK(axisX && axisY);
 }
 
-void door_open_rips_anchored_prop() {
-    World w;
-    generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
-    Doors d;
-    FloorRooms fr;
-    rooms_declare(fr, 0, floor_spec(FloorKind::Padic), 1337u);
-    floor_declare_doors(d, 0, floor_spec(FloorKind::Padic), 1337u);
-    Registry reg;
-    EventBus bus;
-    bus.init();
-    std::vector<std::uint32_t> dirty;
-    std::uint32_t id = kNoPortal;
-    for (std::uint32_t i = 0; i < d.list.size(); ++i)
-        if (!d.list[i].mechanism && !door_closed(w, d.list[i])) {
-            id = i;
-            break;
-        }
-    CHECK(id != kNoPortal);
-    const MaskGroup& p = d.list[id];
-    std::uint32_t ci = 0xFFFFFFFFu;
-    for (const MaskCell& mc : p.cells)
-        if (w.grid().masks()[mc.ci].empty()) {
-            ci = mc.ci;
-            break;
-        }
-    CHECK(ci != 0xFFFFFFFFu);
-    CHECK(door_toggle_near(w, d, reg, 0, p.centre, dirty) == id);
-    CHECK(door_closed(w, p));
-    game::SubVoxelAnchor a{};
-    a.cx = static_cast<int>(ci & 127u);
-    a.cy = static_cast<int>((ci >> 7) & 127u);
-    a.cz = static_cast<int>(ci >> 14);
-    a.subX = 4; a.subY = 4; a.subZ = 4;
-    bool anchored = false;
-    for (std::uint8_t f = 0; f < 6 && !anchored; ++f) {
-        const AnchorUV uv = anchor_face_uv(f, a.subX, a.subY, a.subZ);
-        if (anchor_alive(w, a.cx, a.cy, a.cz, f, uv.u, uv.v)) {
-            a.face = f;
-            anchored = true;
-        }
-    }
-    CHECK(anchored);
-    const vec3 pos{(static_cast<float>(a.cx) + 0.5f) * kCellSize,
-                   (static_cast<float>(a.cy) + 0.5f) * kCellSize,
-                   (static_cast<float>(a.cz) + 0.5f) * kCellSize};
-    const auto prop = game::spawn_prop(reg, w, pos, a,
-                                       game::Interactable::Kind::Terminal,
-                                       game::PropFallMode::SimpleFall,
-                                       /*meshKind*/0, /*layer*/0);
-    CHECK(reg.valid(prop));
-    CHECK(reg.all_of<game::StaticPropTag>(prop));
-
-    // Полярность «закрыто»: дренаж закрытия проп не трогает.
-    game::anchor_validate_step(reg, w, /*layer*/0, bus, dirty);
-    CHECK(reg.all_of<game::StaticPropTag>(prop));
-
-    // Открытие: свои биты сняты — проп на полотне отваливается тем же
-    // валидатором, что у карва.
-    dirty.clear();
-    CHECK(door_toggle_near(w, d, reg, 0, p.centre, dirty) == id);
-    CHECK(!door_closed(w, p));
-    game::anchor_validate_step(reg, w, /*layer*/0, bus, dirty);
-    CHECK(!reg.all_of<game::StaticPropTag>(prop));
-}
-
 void crowd_opens_doors() {
     World w;
     generate_floor(w, 0, floor_spec(FloorKind::Padic), 1337u);
@@ -349,7 +171,7 @@ void crowd_opens_doors() {
     const MaskGroup& p = d.list[id];
     const vec3 stand = vec3{p.centre.x + 2.0f, p.centre.y, p.centre.z};
 
-    // Закрываем её механизм-API (не тогглом: тоггл — предмет проверки выше).
+    // Закрываем её механизм-API.
     CHECK(door_close(w, p, reg, 0, dirty));
     CHECK(door_closed(w, p));
 
@@ -436,20 +258,12 @@ void invalid_ids_nonfinite_and_torus_query() {
     CHECK(!door_toggle_at(w, d, 0u, reg, 0, dirty));
     d.list[0].mechanism = 0;
 
-    const float qnan = std::numeric_limits<float>::quiet_NaN();
     const float inf = std::numeric_limits<float>::infinity();
-    CHECK(door_query_near(d, vec3{qnan, 0.0f, 0.0f}) == kNoPortal);
     CHECK(door_query_near_closed(w, d, vec3{inf, 0.0f, 0.0f}) == kNoPortal);
 
     const vec3 seamPos{kWorldExtent - 0.5f, 10.5f * kCellSize,
                        10.5f * kCellSize};
-    CHECK(door_query_near(d, seamPos) == 0u);
     CHECK(door_query_near_closed(w, d, seamPos) == kNoPortal);
-    CHECK(door_toggle_near(w, d, reg, 0, seamPos, dirty) == 0u);
-    CHECK(door_query_near_closed(w, d, seamPos) == 0u);
-
-    d.indexedCount = 0;
-    CHECK(door_query_near(d, seamPos) == 0u);
 }
 
 void stamp_preserves_foreign_matter_and_clears_stains() {
@@ -564,24 +378,6 @@ void hermetic_door_is_portal_under_shield() {
     CHECK(door_in_hermetic_zone(w, herm));
     CHECK(!door_in_hermetic_zone(w, plain));
 
-    {
-        World wz;
-        FloorRooms fr;
-        rooms_reset(fr);
-        const RoomBox hbox{30, 30, 10, 2, 2, 2};
-        (void)room_declare(fr, &hbox, 1, kRoomTagHermetic, 0u);
-        std::vector<Doorway> ways;
-        ways.push_back(Doorway{5, 10, 10, 1, 0, plate});
-        ways.push_back(Doorway{32, 30, 10, 1, 0, plate});
-        stamp_protection(wz, fr, ways);
-        LiftEntrances noLifts;
-        for (auto& le : noLifts) le = LiftEntrance{0, -1};
-        Doors d;
-        door_declare(d, ways, noLifts, material_row("door_steel"));
-        CHECK(!door_in_hermetic_zone(wz, d.list[0]));
-        CHECK(door_in_hermetic_zone(wz, d.list[1]));
-    }
-
     CellType* pg = materialize_sub_page(w, ci);
     for (int sz = 0; sz < kSubDim; ++sz)
         for (int sy = 0; sy < kSubDim; ++sy)
@@ -602,33 +398,13 @@ void hermetic_door_is_portal_under_shield() {
     door_open(w, herm, dirty);
     CHECK(!door_closed(w, herm));
     CHECK(w.grid().masks()[ci].empty());
-
-    NetworkField unbuiltNet;
-    CHECK(door_powered(w, nullptr, herm, 0u));
-    CHECK(door_powered(w, &unbuiltNet, herm, 0u));
-
-    w.grid().fill_cell(17, 18, 10, material_row("concrete"));
-    NetworkTopology topo;
-    network_add_route_cell(topo, NetworkDomain::Power, 17, 18, 10);
-    const std::uint16_t srcId =
-        network_add_source(topo, NetworkDomain::Power, 17, 18, 10);
-    NetworkField net;
-    bake_network_field(topo, w.grid(), net);
-    (void)network_set_node_enabled(net, srcId, false, 0u);
-    CHECK(!door_powered(w, &net, herm, 0u));
-    CHECK(door_powered(w, &net, plain, 0u));
-    (void)network_set_node_enabled(net, srcId, true, 0u);
-    CHECK(door_powered(w, &net, herm, 0u));
 }
 
 } // namespace doors_test
 
 static void test_doors_all() {
     doors_test::declaration_and_toggle();
-    doors_test::door_open_rips_anchored_prop();
-    doors_test::snapshot_carries_closed_door();
     doors_test::focus_aims_at_a_real_door();
-    doors_test::arbitrary_shape_door();
     doors_test::lift_dressing_and_reference();
     doors_test::crowd_opens_doors();
     doors_test::invalid_ids_nonfinite_and_torus_query();

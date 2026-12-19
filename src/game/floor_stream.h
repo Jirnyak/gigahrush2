@@ -96,11 +96,6 @@ public:
                           int fromFloor, int toFloor, std::uint8_t arrivalCoord,
                           int landHub = -1);
 
-    RideResult teleport(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
-                        NpcPool& pool, Entity player, int fromFloor, int toFloor,
-                        std::uint8_t arrivalCoord, NpcId& playerId,
-                        int landHub = -1);
-
     bool prebuild_begin(LevelStack& stack, const FloorRegistry& reg, int number,
                         std::function<void()>& outJob);
     // ecs-половина + строка `[lift] prebuild N: world X ms | ecs Y ms` —
@@ -128,6 +123,11 @@ public:
 
 private:
     static constexpr std::uint32_t kPopSeedSalt = 0x51ed270bu;
+
+    RideResult teleport(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
+                        NpcPool& pool, Entity player, int fromFloor, int toFloor,
+                        std::uint8_t arrivalCoord, NpcId& playerId,
+                        int landHub = -1);
 
     LayerId alloc_slot();
     void free_slot(LayerId slot);

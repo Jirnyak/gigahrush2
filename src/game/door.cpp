@@ -382,21 +382,6 @@ void door_publish_sound(const World& w, const MaskGroup& g, bool closing,
 
 } // namespace
 
-std::uint32_t door_query_near(const Doors& doors, const vec3& pos) {
-    std::uint32_t best = kNoPortal;
-    float bestD2 = kDoorReachM * kDoorReachM;
-    for_each_door_candidate(doors, pos, [&](std::uint32_t i) {
-        const MaskGroup& g = doors.list[i];
-        if (g.mechanism) return; // створкой владеет машина, не актор
-        const float d2 = group_dist2(g, pos);
-        if (d2 < bestD2) {
-            bestD2 = d2;
-            best = i;
-        }
-    });
-    return best;
-}
-
 std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
                                      const vec3& pos) {
     std::uint32_t best = kNoPortal;
@@ -421,7 +406,7 @@ bool door_in_hermetic_zone(const World& w, const MaskGroup& g) {
     return false;
 }
 
-bool door_powered(const World& w, const NetworkField* network, const MaskGroup& g,
+static bool door_powered(const World& w, const NetworkField* network, const MaskGroup& g,
                   std::uint64_t simTick) {
     if (!door_in_hermetic_zone(w, g)) return true;
     if (network == nullptr || !network->built() ||
@@ -461,19 +446,6 @@ bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
     if (stamp_group(w, g, dirty))
         door_publish_sound(w, g, true, layer, noise, actor);
     return true;
-}
-
-std::uint32_t door_toggle_near(World& w, Doors& doors, const Registry& reg,
-                               LayerId layer, const vec3& pos,
-                               std::vector<std::uint32_t>& dirty,
-                               const NetworkField* network,
-                               std::uint64_t simTick,
-                               NoiseField* noise, std::uint32_t actor) {
-    const std::uint32_t id = door_query_near(doors, pos);
-    return door_toggle_at(w, doors, id, reg, layer, dirty, network, simTick,
-                          noise, actor)
-               ? id
-               : kNoPortal;
 }
 
 bool door_close(World& w, const MaskGroup& g, const Registry& reg,

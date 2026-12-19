@@ -1363,7 +1363,7 @@ std::int16_t clamp_i16(std::int32_t v) {
 
 } // namespace
 
-PlacedCell find_standable_cell(const World& world, const vec3& half, std::uint8_t cx,
+static PlacedCell find_standable_cell(const World& world, const vec3& half, std::uint8_t cx,
                                std::uint8_t cy, std::uint8_t cz, int radius) {
     PlacedCell out;
     out.cx = cx;
@@ -1903,7 +1903,7 @@ bool valid_module_key_for_delta(const FloorModuleKey* key) {
 
 } // namespace
 
-std::size_t snapshot_floor(const World& w, int floorNumber,
+static std::size_t snapshot_floor(const World& w, int floorNumber,
                            std::vector<std::uint8_t>& out,
                            const World* baseline) {
     out.clear();
@@ -2069,7 +2069,7 @@ std::size_t snapshot_floor(const World& w, int floorNumber,
     return out.size();
 }
 
-bool apply_floor_snapshot(World& w, const std::uint8_t* bytes, std::size_t n,
+static bool apply_floor_snapshot(World& w, const std::uint8_t* bytes, std::size_t n,
                           std::int32_t* floorOut, const World* baseline) {
     std::uint8_t mode = 0;
     if (!validate_snapshot_blob(bytes, n, floorOut, &mode)) return false;

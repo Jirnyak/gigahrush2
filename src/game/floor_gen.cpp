@@ -22,7 +22,7 @@ namespace giga::game {
 
 
 
-int floor_ground_z() { return kFloorArrivalCoord; }
+static int floor_ground_z() { return kFloorArrivalCoord; }
 
 static_assert(kFloorArrivalCoord == 3,
               "keep save.h kArrivalCoord in step with the lift contract");
@@ -97,6 +97,9 @@ static std::uint32_t floor_doorways(int number, const FloorSpec& spec, unsigned 
 std::uint32_t module_gen_version(FloorKind kind) {
     return kFloorModules[kind_row(kind)].genVersion;
 }
+
+static void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
+                               unsigned seed);
 
 void generate_floor(World& world, int number, const FloorSpec& spec,
                     unsigned seed) {
@@ -325,7 +328,7 @@ void shield_hermetic_zones(World& world, const FloorRooms& rooms,
 
 } // namespace
 
-void stamp_protection(World& world, const FloorRooms& rooms,
+static void stamp_protection(World& world, const FloorRooms& rooms,
                       const std::vector<Doorway>& ways) {
     world.masks().clear_all();
     shield_lift_shafts(world);
@@ -345,7 +348,7 @@ void stamp_protection(World& world, const FloorRooms& rooms, int number,
     stamp_protection(world, rooms, ways);
 }
 
-void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
+static void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
                         unsigned seed) {
     const GravityFrame frame = steer_frame_of(&world.gravity());
     MacroGrid& g = world.grid();

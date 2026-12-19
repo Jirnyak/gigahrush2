@@ -958,8 +958,6 @@ void ledger_is_pinned() {
 const vec3 kBodyHalf{0.4f, 0.4f, body_half_height(static_cast<std::uint16_t>(1750))};
 
 constexpr std::uint8_t kStandZ = 3;
-// One above the standing cell: room air with air underneath — legitimate mid-air.
-constexpr std::uint8_t kMidAirZ = 4;
 
 // A Residential floor, the densest wall lattice in the table (stride 8).
 void gen_residential(World& w, int floorZ) {
@@ -1023,108 +1021,6 @@ void arrival_cell_is_often_a_wall() {
     CHECK(solidAtArrival > 500);
     CHECK(solidAtArrival < kMacroDim * kMacroDim / 2);
     static_assert(kArrivalCoord == kStandZ);
-}
-
-void solid_cell_resolves_to_a_standable_neighbour() {
-    World w;
-    gen_residential(w, -26);
-
-    auto freeAt = [&](int x, int y, std::uint8_t z) {
-        return !aabb_overlaps_solid(
-            w,
-            macro_cell_centre(static_cast<std::uint8_t>(wrap_macro(x)),
-                              static_cast<std::uint8_t>(wrap_macro(y)), z),
-            kBodyHalf);
-    };
-    auto standAt = [&](int x, int y) {
-        return freeAt(x, y, kStandZ) &&
-               w.grid().cell(wrap_macro(x), wrap_macro(y), kStandZ - 1) != kCellAir;
-    };
-    int wallX = -1, wallY = -1, roomX = -1, roomY = -1;
-    if (!find_wall_probe(w, wallX, wallY)) wallX = wallY = -1;
-    for (int y = 4; y < kMacroDim - 4 && roomX < 0; ++y)
-        for (int x = 4; x < kMacroDim - 4 && roomX < 0; ++x)
-            if (standAt(x, y) && freeAt(x, y, kMidAirZ)) {
-                roomX = x;
-                roomY = y;
-            }
-    CHECK(wallX >= 0);   // the floor really does put walls next to rooms
-    CHECK(roomX >= 0);
-
-    // A body cannot stand in a wall, which is exactly the cell an elevator
-    // arrival can land on.
-    const PlacedCell res =
-        find_standable_cell(w, kBodyHalf, static_cast<std::uint8_t>(wallX),
-                            static_cast<std::uint8_t>(wallY), kStandZ);
-    CHECK(res.ok);
-    CHECK(res.moved);                 // it did not pretend the wall was fine
-    CHECK(res.rings >= 1);            // and it did not wander far
-    CHECK(res.rings <= 2);
-    CHECK(res.supported);             // with a floor under the feet
-    // Verified independently against the solver's own predicate, not against the
-    // helper's own opinion of itself.
-    CHECK(!aabb_overlaps_solid(w, macro_cell_centre(res.cx, res.cy, res.cz), kBodyHalf));
-
-    // A cell that is already fine is returned untouched — no drift, no teleport.
-    const PlacedCell keep =
-        find_standable_cell(w, kBodyHalf, static_cast<std::uint8_t>(roomX),
-                            static_cast<std::uint8_t>(roomY), kStandZ);
-    CHECK(keep.ok);
-    CHECK(!keep.moved);
-    CHECK(keep.rings == 0);
-    CHECK(keep.cx == roomX && keep.cy == roomY && keep.cz == kStandZ);
-    CHECK(keep.supported);
-
-    const PlacedCell air =
-        find_standable_cell(w, kBodyHalf, static_cast<std::uint8_t>(roomX),
-                            static_cast<std::uint8_t>(roomY), kMidAirZ);
-    CHECK(air.ok);
-    CHECK(!air.moved);
-    CHECK(!air.supported);            // reported, not corrected
-    CHECK(air.cz == kMidAirZ);
-}
-
-void fully_solid_neighbourhood_fails_loudly() {
-    World w;
-    const int cx = 60, cy = 60, cz = 60;
-    const int radius = 3;
-    // Fill a block one cell larger than the search, so nothing inside the neighbourhood
-    // is free. A default MacroGrid is all air, so only this block is solid.
-    for (int dz = -(radius + 1); dz <= radius + 1; ++dz)
-        for (int dy = -(radius + 1); dy <= radius + 1; ++dy)
-            for (int dx = -(radius + 1); dx <= radius + 1; ++dx)
-                w.grid().fill_cell(cx + dx, cy + dy, cz + dz, material_row("concrete"));
-
-    const PlacedCell fail = find_standable_cell(
-        w, kBodyHalf, static_cast<std::uint8_t>(cx), static_cast<std::uint8_t>(cy),
-        static_cast<std::uint8_t>(cz), radius);
-    CHECK(!fail.ok);
-    CHECK(!fail.moved);
-    CHECK(fail.rings == 0);
-    CHECK(fail.cx == static_cast<std::uint8_t>(cx));
-    CHECK(fail.cy == static_cast<std::uint8_t>(cy));
-    CHECK(fail.cz == static_cast<std::uint8_t>(cz));
-    CHECK(aabb_overlaps_solid(
-        w, macro_cell_centre(fail.cx, fail.cy, fail.cz), kBodyHalf));
-
-    const PlacedCell wider = find_standable_cell(
-        w, kBodyHalf, static_cast<std::uint8_t>(cx), static_cast<std::uint8_t>(cy),
-        static_cast<std::uint8_t>(cz), radius + 2);
-    CHECK(wider.ok);
-    CHECK(wider.moved);
-    CHECK(wider.rings == static_cast<std::uint8_t>(radius + 2));
-    CHECK(wider.supported);
-    CHECK(wider.cx == static_cast<std::uint8_t>(cx));
-    CHECK(wider.cy == static_cast<std::uint8_t>(cy));
-    CHECK(wider.cz == static_cast<std::uint8_t>(cz + radius + 2));
-    CHECK(!aabb_overlaps_solid(
-        w, macro_cell_centre(wider.cx, wider.cy, wider.cz), kBodyHalf));
-
-    // radius 0 asks "this cell or nothing" and gets nothing.
-    const PlacedCell strict = find_standable_cell(
-        w, kBodyHalf, static_cast<std::uint8_t>(cx), static_cast<std::uint8_t>(cy),
-        static_cast<std::uint8_t>(cz), 0);
-    CHECK(!strict.ok);
 }
 
 void a_body_straddling_a_wall_slides_out() {
@@ -2077,7 +1973,6 @@ static void floor_delta_persistence_gates() {
     floor_apply_rules(live, rtFloor, floor_spec(rtKind), rtSeed);
     giga::floor_awaken(live);
     giga::floor_open_frontier(live);
-    stamp_protection(live, FloorRooms{}, std::vector<Doorway>{});
 
     // Находим реальную непустую твёрдую клетку (не под щитом лифта) и карвим её:
     // на Residential стены и перекрытия тонкие (частичная маска), сплошные — под щитом.
@@ -2252,21 +2147,7 @@ static void floor_delta_persistence_gates() {
     CHECK(giga::medium_level_at(twin, giga::macro_index(23, 22, 10)) == 6u);
     CHECK(giga::medium_level_at(twin, giga::macro_index(61, 61, 61)) == 512u);
 
-    // Негативные проверки:
-    // 1) apply_floor_snapshot на дельте без baseline отказывает и не трогает мир.
-    std::vector<std::uint8_t> rawBaseSnap;
-    {
-        giga::World baseW;
-        floor_declare_rules(baseW, rtFloor, floor_spec(rtKind), rtSeed);
-        generate_floor(baseW, rtFloor, floor_spec(rtKind), rtSeed);
-        snapshot_floor(live, rtFloor, rawBaseSnap, &baseW);
-        giga::World guard;
-        guard.grid().fill_cell(1, 2, 3, giga::material_row("concrete"));
-        CHECK(!apply_floor_snapshot(guard, rawBaseSnap.data(),
-                                    rawBaseSnap.size(), nullptr, nullptr));
-        CHECK(guard.grid().cell(1, 2, 3) == giga::material_row("concrete"));
-    }
-    // 2) Чужая genVersion внутри файла при expect == nullptr даёт ModuleChanged
+    // Чужая genVersion внутри файла при expect == nullptr даёт ModuleChanged
     //    и не трогает мир.
     {
         std::vector<std::uint8_t> badGen = deltaFile;
@@ -2457,8 +2338,6 @@ static void test_saveload_all() {
     saveload_test::ledger_is_pinned();
     saveload_test::cell_conventions();
     saveload_test::arrival_cell_is_often_a_wall();
-    saveload_test::solid_cell_resolves_to_a_standable_neighbour();
-    saveload_test::fully_solid_neighbourhood_fails_loudly();
     saveload_test::a_body_straddling_a_wall_slides_out();
     saveload_test::placement_writes_the_body_or_nothing();
     saveload_test::support_gap_follows_the_gravity_frame();

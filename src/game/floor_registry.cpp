@@ -30,21 +30,9 @@ void FloorRegistry::assign(int number, ModuleId module) {
     moduleToNumber_[module] = number;
 }
 
-void FloorRegistry::clear_number(int number) {
-    int slot = slot_of(number);
-    if (slot < 0) return;
-    ModuleId m = numberToModule_[slot];
-    if (valid_module(m)) moduleToNumber_[m] = kNoFloor;
-    numberToModule_[slot] = kInvalidModule;
-}
-
 ModuleId FloorRegistry::module_at(int number) const {
     int slot = slot_of(number);
     return slot < 0 ? kInvalidModule : numberToModule_[slot];
-}
-
-int FloorRegistry::number_of(ModuleId module) const {
-    return valid_module(module) ? moduleToNumber_[module] : kNoFloor;
 }
 
 void FloorRegistry::set_resident(ModuleId module, LayerId layer) {

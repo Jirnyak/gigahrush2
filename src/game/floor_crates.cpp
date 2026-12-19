@@ -19,7 +19,7 @@
 
 namespace giga::game {
 
-Container crate_fill(ContainerKind kind, int floor, std::uint32_t seed) {
+static Container crate_fill(ContainerKind kind, int floor, std::uint32_t seed) {
     Container c;
     c.kind = static_cast<std::uint8_t>(kind);
     (void)loot_by_profile(container_def(kind).profile, floor, seed, c.inv);

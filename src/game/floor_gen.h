@@ -42,15 +42,8 @@ inline constexpr int kFloorArrivalCoord = 3;
 
 LiftEntrance lift_entrance(FloorKind kind, int number, int node, unsigned seed);
 
-void stamp_lift_pillars(World& world, int number, const FloorSpec& spec,
-                        unsigned seed);
-
-void stamp_protection(World& world, const FloorRooms& rooms,
-                      const std::vector<Doorway>& ways);
 void stamp_protection(World& world, const FloorRooms& rooms, int number,
                       const FloorSpec& spec, unsigned seed);
-
-int floor_ground_z();
 
 struct Doors;
 void floor_declare_doors(Doors& doors, int number, const FloorSpec& spec,
