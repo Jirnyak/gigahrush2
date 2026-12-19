@@ -323,13 +323,7 @@ BloknetLiveSnap make_bloknet_snap(const GameUiDispatchCtx& ctx) {
     BloknetLiveSnap sn{};
     sn.floor = ctx.currentFloor;
     sn.simTick = ctx.simTick;
-    const std::uint32_t startSeed =
-        ctx.floors.seed_of(game::kStartFloorNumber);
-    sn.runSeed =
-        startSeed != 0u
-            ? startSeed
-            : ctx.floors.seed_of(ctx.currentFloor);
-    if (sn.runSeed == 0u) sn.runSeed = 0x51ed270bu;
+    sn.runSeed = ctx.floors.seed_of(game::kStartFloorNumber);
     if (const game::NetworkField* nf = ctx.nav.network();
         nf != nullptr && nf->built()) {
         for (std::uint16_t i = 0; i < nf->outageCount; ++i) {
@@ -925,7 +919,8 @@ void draw_craft_modal(GameUiDispatchCtx& ctx) {
         return;
     }
     const game::InteractId bench = craft_station_under_aim(ctx.reg, ctx.focus);
-    const bool isTerminal = (bench == game::interact_row("terminal"));
+    const bool isTerminal = bench != game::kNoInteract &&
+                            game::interact_def(bench).kind == game::InteractKind::Terminal;
     if (!wasCraftOpen) {
         wasCraftOpen = true;
         ctx.terminalTab = isTerminal ? 1 : 0;
@@ -970,46 +965,20 @@ void draw_craft_modal(GameUiDispatchCtx& ctx) {
                 if (ImGui::Begin("ТЕРМИНАЛ · ЭВМ-86###terminal_win", &craftOpen,
                                  tflags)) {
                     if (!ImGui::IsAnyItemActive()) {
-                        if (ImGui::IsKeyPressed(ImGuiKey_1, false)) ctx.terminalTab = 2;
-                        else if (ImGui::IsKeyPressed(ImGuiKey_2, false)) ctx.terminalTab = 1;
-                        else if (ImGui::IsKeyPressed(ImGuiKey_3, false)) ctx.terminalTab = 0;
+                        if (ImGui::IsKeyPressed(ImGuiKey_1, false)) ctx.terminalTab = 1;
+                        else if (ImGui::IsKeyPressed(ImGuiKey_2, false)) ctx.terminalTab = 0;
                     }
-                    if (ImGui::Button(ctx.terminalTab == 2 ? "[1 · ПРОГРАММЫ]"
-                                                           : " 1 · ПРОГРАММЫ "))
-                        ctx.terminalTab = 2;
-                    ImGui::SameLine();
-                    if (ImGui::Button(ctx.terminalTab == 1 ? "[2 · ХРУЩНЕТ]"
-                                                           : " 2 · ХРУЩНЕТ "))
+                    if (ImGui::Button(ctx.terminalTab == 1 ? "[1 · ХРУЩНЕТ]"
+                                                           : " 1 · ХРУЩНЕТ "))
                         ctx.terminalTab = 1;
                     ImGui::SameLine();
-                    if (ImGui::Button(ctx.terminalTab == 0 ? "[3 · СБОРКА]"
-                                                           : " 3 · СБОРКА "))
+                    if (ImGui::Button(ctx.terminalTab == 0 ? "[2 · СБОРКА]"
+                                                           : " 2 · СБОРКА "))
                         ctx.terminalTab = 0;
                     ImGui::Separator();
                     if (ctx.terminalTab == 1) {
                         const BloknetLiveSnap bsnap = make_bloknet_snap(ctx);
                         draw_bloknet_panel(ctx.bloknetUi, bsnap);
-                    } else if (ctx.terminalTab == 2) {
-                        if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
-                        ImGui::TextColored(crt::kPhosphor, "ПРОГРАММЫ ЭВМ");
-                        if (gpu::imgui_font_heading()) ImGui::PopFont();
-                        ImGui::Separator();
-                        ImGui::BulletText(
-                            "КОСТИ (2d6 до 21 / до 31) — игровой стол на двоих: ставка и честный бросок");
-                        ImGui::BulletText(
-                            "ДЕШИФРАТОР ЛЕНТ ЕС-1045 — побитовый сдвиг и инверсия перфоленты");
-                        ImGui::BulletText(
-                            "РЕЛЕЙНЫЙ КОММУТАТОР 6 кВ — замыкание и размыкание силовых шин");
-                        ImGui::BulletText(
-                            "КВ-ПЕЛЕНГАТОР — настройка трёх частотных каналов по осциллографу");
-                        ImGui::BulletText(
-                            "БАЛАНСИР ДАВЛЕНИЯ — выравнивание четырёх контуров в зелёную зону");
-                        ImGui::Spacing();
-                        ImGui::PushTextWrapPos(0.0f);
-                        ImGui::TextDisabled(
-                            "Сеанс запускается в разговоре с жильцом [%s] — спросите о программе или ставке.",
-                            bind_key_name(ctx.binds, "interact"));
-                        ImGui::PopTextWrapPos();
                     } else {
                         const game::Equipped* ceq =
                             ctx.reg.try_get<const game::Equipped>(ctx.player);

@@ -55,11 +55,6 @@ int normalize_floor(int floorNo) noexcept {
     return game::kStartFloorNumber;
 }
 
-bool is_deep_or_anomalous_floor(int floorNo) noexcept {
-    return floorNo <= 1 || floorNo == 5 || floorNo == 8 || floorNo == 15 ||
-           floorNo == 16 || floorNo == 20;
-}
-
 std::uint8_t psi_stage_of(float psi01) noexcept {
     if (psi01 < 0.30f) return 2u;
     if (psi01 < 0.50f) return 1u;
@@ -310,30 +305,7 @@ BloknetArchetype op_archetype_for_topic(BloknetTopic topic, bool isMadness,
     return BloknetArchetype::Resident;
 }
 
-BloknetTopic pick_shift_topic(int floorNo, std::uint32_t rng) noexcept {
-    if (floorNo == 14 || floorNo == 19) {
-        const std::uint32_t r = rng % 100u;
-        if (r < 50u) return BloknetTopic::Trade;
-        if (r < 75u) return BloknetTopic::Floor;
-        if (r < 88u) return BloknetTopic::Combat;
-        return BloknetTopic::Hazard;
-    }
-    if (floorNo == 7 || floorNo == 3 || floorNo == 13 || floorNo == 18 ||
-        floorNo == -2) {
-        const std::uint32_t r = rng % 100u;
-        if (r < 38u) return BloknetTopic::Hazard;
-        if (r < 60u) return BloknetTopic::Floor;
-        if (r < 78u) return BloknetTopic::Anomaly;
-        if (r < 90u) return BloknetTopic::Samosbor;
-        return BloknetTopic::Trade;
-    }
-    if (floorNo == 15 || floorNo == 1 || floorNo == 16 || floorNo == 20) {
-        const std::uint32_t r = rng % 100u;
-        if (r < 32u) return BloknetTopic::Anomaly;
-        if (r < 58u) return BloknetTopic::Combat;
-        if (r < 80u) return BloknetTopic::Samosbor;
-        return BloknetTopic::Floor;
-    }
+BloknetTopic pick_shift_topic(std::uint32_t rng) noexcept {
     static constexpr BloknetTopic kCycle[6] = {
         BloknetTopic::Floor,
         BloknetTopic::Trade,
@@ -453,7 +425,7 @@ void emit_procedural_thread(const BloknetProcInput& in,
                             std::size_t& usedCount,
                             std::vector<BloknetProcPost>& out) {
     const int floorNo = normalize_floor(rawFloor);
-    const std::uint32_t madPct = bloknet_proc_madness_pct(floorNo, in.psi01);
+    const std::uint32_t madPct = bloknet_proc_madness_pct(in.psi01);
     const bool opMadness = (hash2(threadSeed, 0x101u) % 100u) < madPct;
     const BloknetArchetype opArch =
         op_archetype_for_topic(topic, opMadness, hash2(threadSeed, 0x102u));
@@ -736,13 +708,12 @@ std::uint64_t bloknet_proc_dirty_key_raw(std::uint32_t runSeed, int currentFloor
     return h;
 }
 
-std::uint32_t bloknet_proc_madness_pct(int floorNo, float psi01) noexcept {
+std::uint32_t bloknet_proc_madness_pct(float psi01) noexcept {
     std::uint32_t pct = 7u;
-    if (is_deep_or_anomalous_floor(normalize_floor(floorNo))) pct += 6u;
     const std::uint8_t psiStage = psi_stage_of(psi01);
     if (psiStage == 1u) pct += 18u;
     else if (psiStage >= 2u) pct += 35u;
-    return std::clamp(pct, 5u, 55u);
+    return pct;
 }
 
 void bloknet_proc_generate(const BloknetProcInput& in,
@@ -788,9 +759,7 @@ void bloknet_proc_generate(const BloknetProcInput& in,
 
     const std::uint32_t curShiftSeed0 =
         hash3(in.runSeed, shiftLo, static_cast<std::uint32_t>(in.currentFloor + 100));
-    const BloknetTopic curTopic0 =
-        pick_shift_topic(normalize_floor(in.currentFloor),
-                         hash2(curShiftSeed0, 0x501u));
+    const BloknetTopic curTopic0 = pick_shift_topic(hash2(curShiftSeed0, 0x501u));
     emit_procedural_thread(in, in.currentFloor, in.simTick, curTopic0,
                            BloknetProcEventKind::None, {}, 0u, curShiftSeed0,
                            usedBases, usedCount, out);
@@ -799,8 +768,7 @@ void bloknet_proc_generate(const BloknetProcInput& in,
         hash3(in.runSeed, shiftLo ^ 0x4b1d23u, 0x7711u);
     const int remoteFloor1 =
         pick_sector_floor(hash2(curShiftSeed1, 0x502u), normalize_floor(in.currentFloor));
-    const BloknetTopic remoteTopic1 =
-        pick_shift_topic(remoteFloor1, hash2(curShiftSeed1, 0x503u));
+    const BloknetTopic remoteTopic1 = pick_shift_topic(hash2(curShiftSeed1, 0x503u));
     emit_procedural_thread(in, remoteFloor1, in.simTick, remoteTopic1,
                            BloknetProcEventKind::None, {}, 0u, curShiftSeed1,
                            usedBases, usedCount, out);
@@ -812,8 +780,7 @@ void bloknet_proc_generate(const BloknetProcInput& in,
         hash3(in.runSeed, static_cast<std::uint32_t>(prevShift) ^ 0x99123u, 0x3317u);
     const int remoteFloor2 =
         pick_sector_floor(hash2(prevShiftSeed, 0x504u), remoteFloor1);
-    const BloknetTopic remoteTopic2 =
-        pick_shift_topic(remoteFloor2, hash2(prevShiftSeed, 0x505u));
+    const BloknetTopic remoteTopic2 = pick_shift_topic(hash2(prevShiftSeed, 0x505u));
     emit_procedural_thread(in, remoteFloor2, prevTick, remoteTopic2,
                            BloknetProcEventKind::None, {}, 0u, prevShiftSeed,
                            usedBases, usedCount, out);

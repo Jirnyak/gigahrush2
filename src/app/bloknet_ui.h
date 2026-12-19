@@ -43,7 +43,7 @@ struct BloknetLiveSnap {
     std::array<std::string, kMaxChronicleLines> chronicleLines{};
     std::size_t chronicleCount = 0;
     float psi01 = 1.0f;
-    std::uint32_t runSeed = 0x51ed270bu;
+    std::uint32_t runSeed = 0;
     std::array<BloknetProcEvent, BloknetProcInput::kMaxEvents> procEvents{};
     std::size_t procEventCount = 0;
 };
@@ -51,7 +51,6 @@ struct BloknetLiveSnap {
 enum class BloknetScopeFilter : std::uint8_t {
     All = 0,
     CurrentFloor,
-    CluesOnly,
 };
 
 struct BloknetUiState {

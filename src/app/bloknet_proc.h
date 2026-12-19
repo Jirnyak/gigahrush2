@@ -45,8 +45,8 @@ struct BloknetProcEvent {
 struct BloknetProcInput {
     static constexpr std::size_t kMaxEvents = 6;
 
-    std::uint32_t runSeed = 0x51ed270bu;
-    int currentFloor = 6;
+    std::uint32_t runSeed = 0;
+    int currentFloor = 0;
     std::uint64_t simTick = 0;
     std::uint32_t powerOutages = 0;
     std::uint32_t waterBreaches = 0;
@@ -75,7 +75,7 @@ std::uint64_t bloknet_proc_dirty_key_raw(std::uint32_t runSeed, int currentFloor
                                          float psi01,
                                          const BloknetProcEvent* events,
                                          std::size_t eventCount) noexcept;
-std::uint32_t bloknet_proc_madness_pct(int floorNo, float psi01) noexcept;
+std::uint32_t bloknet_proc_madness_pct(float psi01) noexcept;
 void bloknet_proc_generate(const BloknetProcInput& in,
                            std::vector<BloknetProcPost>& out);
 

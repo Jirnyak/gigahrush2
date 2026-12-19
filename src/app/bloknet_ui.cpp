@@ -72,12 +72,6 @@ std::string escape_tsv_field(std::string_view raw) {
     return out;
 }
 
-int psi_stage_of(float psi01) noexcept {
-    if (psi01 < 0.30f) return 2;
-    if (psi01 < 0.50f) return 1;
-    return 0;
-}
-
 enum class FeedEntryKind : std::uint8_t {
     Lore = 0,
     Fallback,
@@ -137,7 +131,6 @@ struct BloknetViewCache {
     std::size_t boardThreads[static_cast<std::size_t>(BloknetBoard::Count)] = {};
     std::size_t allThreads = 0;
     std::size_t thisFloorThreads = 0;
-    std::size_t clueThreads = 0;
     std::vector<const BloknetPost*> allPosts;
     std::vector<const BloknetPost*> ops;
     std::vector<std::size_t> opReplyCounts;
@@ -319,20 +312,6 @@ void format_floor_tag(int floor, char* buf, std::size_t cap) {
 
 bool parse_floor_tag(std::string_view tag, int& outFloor) {
     if (tag.empty()) return false;
-    struct Alias { const char* name; int floor; };
-    static constexpr Alias kAliases[] = {
-        {"КОТЛ",  7},
-        {"КОЛЛ",  3},
-        {"ХРУЩИ", 6},
-        {"ПАДИК", 4},
-        {"БЛЕЙМ", 5},
-    };
-    for (const Alias& a : kAliases) {
-        if (tag == a.name) {
-            outFloor = a.floor;
-            return true;
-        }
-    }
     std::size_t i = tag.size();
     while (i > 0u && (tag[i - 1u] < '0' || tag[i - 1u] > '9')) --i;
     if (i == 0u) return false;
@@ -389,32 +368,10 @@ const char* floor_name_short(int floorNo) noexcept {
     return nullptr;
 }
 
-bool text_has_clue_keyword(std::string_view sv) noexcept {
-    if (sv.empty()) return false;
-    static constexpr const char* kClues[] = {
-        "тайник", "Тайник", "схрон", "Схрон", "сейф", "Сейф",
-        "штукатурк", "Штукатурк", "переборк", "Переборк", "закладк", "Закладк",
-        "ниша", "нишу", "нише", "ниш", "наводк", "Наводк",
-        "примет", "Примет", "Зажим", "Глазниц", "Медн", "Дар Шва",
-        "лючок", "лоток", "бочка кислот", "кислотн", "ломом",
-        "шкаф", "Шкаф", "кладовк", "Кладовк",
-    };
-    for (const char* kw : kClues) {
-        if (sv.find(kw) != std::string_view::npos) return true;
-    }
-    return false;
-}
-
-bool thread_is_clue(const BloknetPost& op) noexcept {
-    return text_has_clue_keyword(op.title) || text_has_clue_keyword(op.body);
-}
-
 bool thread_passes_scope(const BloknetPost& op, const BloknetUiState& state,
                          int currentFloor) {
     if (state.scopeFilter == BloknetScopeFilter::CurrentFloor)
         return thread_floor_match(op, currentFloor) != FloorMatch::None;
-    if (state.scopeFilter == BloknetScopeFilter::CluesOnly)
-        return thread_is_clue(op);
     return true;
 }
 
@@ -775,52 +732,6 @@ void build_live_posts(const BloknetLiveSnap& snap, const FeedArchiveCache& cache
     char flTagBuf[24];
     format_floor_tag(snap.floor, flTagBuf, sizeof flTagBuf);
 
-    const int psiStage = psi_stage_of(snap.psi01);
-    if (psiStage >= 1) {
-        BloknetPost ghost1{};
-        ghost1.id = 99001u;
-        ghost1.parentId = 0u;
-        ghost1.board = BloknetBoard::Samosbor;
-        ghost1.floorTag = flTagBuf;
-        ghost1.authorTag = "Анон [Терминал]";
-        ghost1.title = "Не открывай гермодверь, это я пишу";
-        ghost1.body = std::string("Если читаешь это на ") + flTagBuf +
-                      ", не верь счётчику. Я проверял коридор за лифтом пять минут назад.\n"
-                      "Там пусто, но шаги всё ещё идут прямо за спиной. Не оборачивайся.";
-        ghost1.pinned = true;
-        ghost1.liveSynth = true;
-        ghost1.userAuthored = true;
-        out.push_back(std::move(ghost1));
-    }
-    if (psiStage >= 2) {
-        BloknetPost ghost2{};
-        ghost2.id = 99002u;
-        ghost2.parentId = 0u;
-        ghost2.board = BloknetBoard::Bred;
-        ghost2.floorTag = flTagBuf;
-        ghost2.authorTag = "Анон [Терминал]";
-        ghost2.title = "Не помню, как отправил это";
-        ghost2.body = std::string("Узел ") + flTagBuf +
-                      " светит мой же номер, хотя я к терминалу не подходил.\n"
-                      "Кто-то набивает с моей клавиатуры быстрее, чем я читаю.";
-        ghost2.pinned = false;
-        ghost2.liveSynth = true;
-        ghost2.userAuthored = true;
-        out.push_back(std::move(ghost2));
-
-        BloknetPost ghost3{};
-        ghost3.id = 99003u;
-        ghost3.parentId = 99001u;
-        ghost3.board = BloknetBoard::Samosbor;
-        ghost3.floorTag = flTagBuf;
-        ghost3.authorTag = "Анон [Терминал]";
-        ghost3.body = ">>99001\nЯ же писал: не смотри на табло. Счётчик врёт, створка уже приоткрыта.";
-        ghost3.pinned = false;
-        ghost3.liveSynth = true;
-        ghost3.userAuthored = true;
-        out.push_back(std::move(ghost3));
-    }
-
     if (cache.liveTemplates.empty()) return;
 
     LiveTemplateVars vars{};
@@ -885,8 +796,7 @@ bool live_cache_matches(const LiveSnapCache& cache, const BloknetLiveSnap& snap,
     const BloknetLiveSnap& p = cache.prev;
     if (p.floor != snap.floor ||
         p.powerOutages != snap.powerOutages ||
-        p.waterBreaches != snap.waterBreaches ||
-        psi_stage_of(p.psi01) != psi_stage_of(snap.psi01)) {
+        p.waterBreaches != snap.waterBreaches) {
         return false;
     }
     const std::size_t nChron =
@@ -911,7 +821,6 @@ bool update_live_cache(LiveSnapCache& cache, const BloknetLiveSnap& snap,
     cache.prev.floor = snap.floor;
     cache.prev.powerOutages = snap.powerOutages;
     cache.prev.waterBreaches = snap.waterBreaches;
-    cache.prev.psi01 = snap.psi01;
     const std::size_t nChron =
         std::min(snap.chronicleCount, BloknetLiveSnap::kMaxChronicleLines);
     cache.prev.chronicleCount = nChron;
@@ -947,19 +856,6 @@ bool update_live_cache(LiveSnapCache& cache, const BloknetLiveSnap& snap,
         firstSum = false;
     }
     return true;
-}
-
-void seed_minimal_isolated_fallback(BloknetUiState& state) {
-    BloknetPost p{};
-    p.id = 8001u;
-    p.parentId = 0u;
-    p.board = BloknetBoard::Samosbor;
-    p.floorTag = "УЗЕЛ";
-    p.authorTag = "Дежурный узла";
-    p.title = "[НЕТ СВЯЗИ С АРХИВОМ]";
-    p.body = "Магистральный архив блока не отвечает.\nТерминал держит только записи этой смены.";
-    state.archivePosts.push_back(std::move(p));
-    if (state.nextLocalId <= 8001u) state.nextLocalId = 8002u;
 }
 
 bool crt_button(const char* label, const ImVec4& accent,
@@ -1203,7 +1099,6 @@ void bloknet_ensure_loaded(BloknetUiState& state) {
     }
 
     state.loadedFromDisk = false;
-    seed_minimal_isolated_fallback(state);
     load_user_posts_sidecar(state);
 }
 
@@ -1247,7 +1142,6 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
         for (std::size_t& c : s_view.boardThreads) c = 0u;
         s_view.allThreads = 0u;
         s_view.thisFloorThreads = 0u;
-        s_view.clueThreads = 0u;
         s_view.ops.clear();
         if (s_view.ops.capacity() < s_view.allPosts.size())
             s_view.ops.reserve(s_view.allPosts.size());
@@ -1257,7 +1151,6 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
             if (state.activeBoard == BloknetBoard::All || p->board == state.activeBoard) {
                 if (thread_floor_match(*p, snap.floor) != FloorMatch::None)
                     ++s_view.thisFloorThreads;
-                if (thread_is_clue(*p)) ++s_view.clueThreads;
             }
             if (thread_passes_scope(*p, state, snap.floor)) {
                 const std::size_t bIdx = static_cast<std::size_t>(p->board);
@@ -1371,8 +1264,6 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
         if (ImGui::IsKeyPressed(ImGuiKey_Tab, false)) {
             if (state.scopeFilter == BloknetScopeFilter::All)
                 state.scopeFilter = BloknetScopeFilter::CurrentFloor;
-            else if (state.scopeFilter == BloknetScopeFilter::CurrentFloor)
-                state.scopeFilter = BloknetScopeFilter::CluesOnly;
             else
                 state.scopeFilter = BloknetScopeFilter::All;
         }
@@ -1380,7 +1271,6 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
     const auto& boardThreads = s_view.boardThreads;
     const std::size_t allThreads = s_view.allThreads;
     const std::size_t thisFloorThreads = s_view.thisFloorThreads;
-    const std::size_t clueThreads = s_view.clueThreads;
     const ImGuiStyle& style = ImGui::GetStyle();
     const float availTabW = ImGui::GetContentRegionAvail().x;
     float rowTabX = 0.0f;
@@ -1422,14 +1312,11 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                 state.scopeFilter = target;
             }
         };
-        char flBtn[96], clueBtn[96];
+        char flBtn[96];
         std::snprintf(flBtn, sizeof flBtn, "[ ЭТОТ ЭТАЖ %s · %zu ]",
                       flTagBuf, thisFloorThreads);
-        std::snprintf(clueBtn, sizeof clueBtn, "[ НАВОДКИ И ТАЙНИКИ · %zu ]",
-                      clueThreads);
         scope_btn("[ ВСЕ ЭТАЖИ ]", BloknetScopeFilter::All, crt::kAmber, true);
         scope_btn(flBtn, BloknetScopeFilter::CurrentFloor, crt::kAmber, false);
-        scope_btn(clueBtn, BloknetScopeFilter::CluesOnly, crt::kPhosphor, false);
     }
     ImGui::Separator();
 
@@ -1531,11 +1418,6 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                 ImGui::TextColored(
                     crt::kPhosphorDim,
                     "В разделе «%s» по этому этажу записей нет. Переключите фильтр на «Все этажи» или откройте новую тему.",
-                    board_name(state.activeBoard));
-            } else if (state.scopeFilter == BloknetScopeFilter::CluesOnly) {
-                ImGui::TextColored(
-                    crt::kPhosphorDim,
-                    "В разделе «%s» наводок по тайникам нет. Сбросьте фильтр или откройте раздел «ВСЕ» [6].",
                     board_name(state.activeBoard));
             } else {
                 ImGui::TextColored(
@@ -1687,20 +1569,13 @@ void draw_bloknet_panel(BloknetUiState& state, const BloknetLiveSnap& snap) {
                     thread_floor_match(*op, snap.floor) == FloorMatch::ByMention) {
                     std::snprintf(mentionBuf, sizeof mentionBuf, "[УПОМ. %s]",
                                   flTagBuf);
-                } else if (state.scopeFilter != BloknetScopeFilter::CluesOnly &&
-                           thread_is_clue(*op)) {
-                    std::snprintf(mentionBuf, sizeof mentionBuf, "[НАВОДКА]");
                 }
                 if (mentionBuf[0] != '\0') {
                     const float menW = ImGui::CalcTextSize(mentionBuf).x;
                     if (curX + 6.0f + menW <= maxLeftX) {
                         curX += 6.0f;
                         ImGui::SetCursorPos(ImVec2(curX, metaY));
-                        ImGui::TextColored(
-                            state.scopeFilter == BloknetScopeFilter::CurrentFloor
-                                ? crt::kPhosphorDim
-                                : crt::kPhosphor,
-                            "%s", mentionBuf);
+                        ImGui::TextColored(crt::kPhosphorDim, "%s", mentionBuf);
                     }
                 }
 
