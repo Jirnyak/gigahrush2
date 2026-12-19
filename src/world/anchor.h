@@ -34,28 +34,18 @@ inline constexpr AnchorUV anchor_face_uv(std::uint8_t face, int sx, int sy,
                      : (axis == 1 ? AnchorUV{sx, sz} : AnchorUV{sx, sy});
 }
 
-inline bool anchor_alive(const MacroGrid& g, int x, int y, int z,
-                         std::uint8_t face, int u = kSubDim / 2 - 1,
-                         int v = kSubDim / 2 - 1) {
-    if (g.cell(x, y, z) == kCellAir) return false;
-    return g.mask(x, y, z).face_layer_window(anchor_face_axis(face),
-                                             anchor_face_dir(face), u, v) >= 0;
-}
-
 inline bool anchor_alive(const World& w, int x, int y, int z,
                          std::uint8_t face, int u = kSubDim / 2 - 1,
                          int v = kSubDim / 2 - 1) {
     const std::size_t ci =
         macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z));
-    const CellType base = w.grid().types()[ci];
-    if (base == kCellAir) return false;
     const SubField<CellType>* f =
         w.subfields().find<CellType>(kSubMaterialName);
     const CellType* pg = (f && f->paged(ci)) ? f->page(ci) : nullptr;
     const int axis = anchor_face_axis(face);
     const int dir = anchor_face_dir(face);
     if (!pg) {
-        if (!material_bears_load(base)) return false; // клетка целиком подвижная
+        if (!material_bears_load(w.grid().types()[ci])) return false;
         return w.grid().masks()[ci].face_layer_window(axis, dir, u, v) >= 0;
     }
     const SubMask& m = w.grid().masks()[ci];
@@ -68,10 +58,7 @@ inline bool anchor_alive(const World& w, int x, int y, int z,
                 const int bit = axis == 0   ? sub_bit(s, a, b)
                                 : axis == 1 ? sub_bit(a, s, b)
                                             : sub_bit(a, b, s);
-                if (!m.test(bit)) continue;
-                CellType mt = pg[bit];
-                if (mt == kCellAir) mt = base;
-                if (material_bears_load(mt)) return true;
+                if (m.test(bit) && material_bears_load(pg[bit])) return true;
             }
     }
     return false;
