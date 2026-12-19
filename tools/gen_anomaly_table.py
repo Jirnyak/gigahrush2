@@ -2,13 +2,12 @@
 """Generate src/game/anomaly_table.h from data/anomalies.csv.
 
 Реестр аномалий (BASIS, система 25). Строка — аномалия: `id`, `mode` (called —
-вызываемая, permanent — постоянная), `chance_e3` (шанс в тысячных, с которым мир раз в
-смену бросает эту аномалию на этаж), `duration_s` (сколько секунд она идёт), `name_ru`,
-`effect_ru`, `note`. Порядок строк — номер строки в маске идущих аномалий.
+вызываемая, permanent — постоянная), `name_ru`, `effect_ru`, `note`. Порядок строк —
+номер строки в маске идущих аномалий. Когда и где аномалия начинается и сколько идёт,
+говорит запись плана (data/design_plan.csv), а не эта таблица.
 
 Отказы: дубль или не-идентификатор `id`; `id`, совпавший с именем режима; `mode` не из
-словаря; шанс вне 0..1000; длительность вне 1..65535; пустой текст; строк больше 32
-(маска этажа — u32).
+словаря; пустой текст; строк больше 32 (маска этажа — u32).
 
     python tools/gen_anomaly_table.py
 """
@@ -22,7 +21,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "anomalies.csv")
 OUT_H = os.path.join(REPO, "src", "game", "anomaly_table.h")
 
-COLS = ["id", "mode", "chance_e3", "duration_s", "name_ru", "effect_ru", "note"]
+COLS = ["id", "mode", "name_ru", "effect_ru", "note"]
 MODES = ("called", "permanent")
 MASK_BITS = 32
 
@@ -61,18 +60,11 @@ def load():
         mode = (r["mode"] or "").strip()
         if mode not in MODES:
             die("row %d (%s): mode %r — known: %s" % (i, sid, mode, ", ".join(MODES)))
-        chance = (r["chance_e3"] or "").strip()
-        if not chance.isdigit() or not (0 <= int(chance) <= 1000):
-            die("row %d (%s): chance_e3 %r is not an integer in [0..1000]" % (i, sid, chance))
-        dur = (r["duration_s"] or "").strip()
-        if not dur.isdigit() or not (1 <= int(dur) <= 65535):
-            die("row %d (%s): duration_s %r is not an integer in [1..65535]" % (i, sid, dur))
         name = (r["name_ru"] or "").strip()
         effect = (r["effect_ru"] or "").strip()
         if not name or not effect:
             die("row %d (%s): name_ru and effect_ru must not be empty" % (i, sid))
-        out.append({"id": sid, "mode": mode, "chance": int(chance), "dur": int(dur),
-                    "name": name, "effect": effect})
+        out.append({"id": sid, "mode": mode, "name": name, "effect": effect})
     return out
 
 
@@ -104,16 +96,13 @@ def main():
     L.append("    const char* id;")
     L.append("    const char* nameRu;")
     L.append("    const char* effectRu;")
-    L.append("    std::uint16_t chanceE3;")
-    L.append("    std::uint16_t durationS;")
     L.append("    AnomalyMode mode;")
     L.append("};")
     L.append("")
     L.append("inline constexpr std::array<AnomalyDef, kAnomalyCount> kAnomalies = {{")
     for o in out:
-        L.append("    {%s, %s, %s, %d, %d, AnomalyMode::%s}," % (
-            cstr(o["id"]), cstr(o["name"]), cstr(o["effect"]), o["chance"], o["dur"],
-            o["mode"].capitalize()))
+        L.append("    {%s, %s, %s, AnomalyMode::%s}," % (
+            cstr(o["id"]), cstr(o["name"]), cstr(o["effect"]), o["mode"].capitalize()))
     L.append("}};")
     L.append("")
     L.append("inline constexpr std::array<std::uint32_t, kAnomalyModeCount> kAnomalyModeMask = {{")

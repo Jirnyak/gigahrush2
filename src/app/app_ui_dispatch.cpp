@@ -261,17 +261,15 @@ void format_slot_meta(int slot, char* out, std::size_t cap) {
             std::snprintf(timePart, sizeof timePart, " · %llu мин",
                           static_cast<unsigned long long>(mins));
         }
-        const char* watchTag = meta.watchMode ? "Вахта" : "Свободная";
         const char* deathTag = "";
         if (meta.runDead) deathTag = " [ПОГИБ · ОДНА ЖИЗНЬ]";
         else if (meta.deathMode == static_cast<std::uint8_t>(game::DeathMode::Reincarnate))
             deathTag = " [ПЕРЕСЕЛЕНИЕ]";
         else if (meta.deathMode == static_cast<std::uint8_t>(game::DeathMode::IronMan))
             deathTag = " [ОДНА ЖИЗНЬ]";
-        std::snprintf(out, cap, " · Эт.%d · %d/%d ЗДР · %d ₽%s · %s%s",
+        std::snprintf(out, cap, " · Эт.%d · %d/%d ЗДР · %d ₽%s%s",
                       meta.floor, meta.hp, meta.maxHp,
-                      static_cast<int>(meta.accountRub), timePart, watchTag,
-                      deathTag);
+                      static_cast<int>(meta.accountRub), timePart, deathTag);
         utf8_trim_incomplete(out, std::strlen(out));
         return;
     }
@@ -2748,38 +2746,6 @@ void draw_screens(GameUiDispatchCtx& ctx) {
             if (gpu::imgui_font_heading()) ImGui::PopFont();
             ImGui::Separator();
             {
-                const bool wm = ui_runtime_config().watchMode;
-                ImGui::TextColored(crt::kPhosphorDim, "РЕЖИМ ЗАПИСИ:");
-                ImGui::SameLine();
-                if (wm) ImGui::PushStyleColor(ImGuiCol_Button, crt::kFrameActive);
-                if (ImGui::Button(wm ? "[ ВАХТА ]" : "  ВАХТА  ")) {
-                    if (!wm) {
-                        ui_runtime_config_mut().watchMode = true;
-                        (void)ui_cfg_save(app_paths().ui_config_file().c_str(),
-                                          ui_runtime_config());
-                    }
-                }
-                if (wm) ImGui::PopStyleColor();
-                ImGui::SameLine();
-                if (!wm) ImGui::PushStyleColor(ImGuiCol_Button, crt::kFrameActive);
-                if (ImGui::Button(!wm ? "[ СВОБОДНАЯ ]" : "  СВОБОДНАЯ  ")) {
-                    if (wm) {
-                        ui_runtime_config_mut().watchMode = false;
-                        (void)ui_cfg_save(app_paths().ui_config_file().c_str(),
-                                          ui_runtime_config());
-                    }
-                }
-                if (!wm) ImGui::PopStyleColor();
-                ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::min(520.0f, maxWinW - 32.0f));
-                if (wm)
-                    ImGui::TextDisabled(
-                        "Запись работает только на безопасном этаже — в опорных блоках (Хрущи, Рынок, Метро).");
-                else
-                    ImGui::TextDisabled(
-                        "Свободная запись: F5 срабатывает в любом месте этажа.");
-                ImGui::PopTextWrapPos();
-                ImGui::Spacing();
-
                 const int dm = std::clamp(ui_runtime_config().deathMode, 0, 2);
                 ImGui::TextColored(crt::kPhosphorDim, "ПОСЛЕ СМЕРТИ:");
                 if (ImGui::Button(dm == 1 ? "[ ПЕРЕСЕЛЕНИЕ ]" : "  ПЕРЕСЕЛЕНИЕ  ")) {

@@ -11,6 +11,7 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/anomaly_table.h"
+#include "game/design_plan_table.h"
 #include "game/body_pose.h"
 #include "game/body_pose_step.h"
 #include "game/container.h"
@@ -440,26 +441,29 @@ void step_equip_lamps(Core& c) {
                      steer_frame_of(&world_of(c).gravity()), c.floor.lights.table.hands);
 }
 
-// жребий смены: мир бросает его за каждую вызываемую строку на каждом этаже
-std::uint32_t cast_anomaly_lots(Tower& t, std::uint64_t shift) {
+// строки плана мира: раз в период мир бросает жребий строки на каждый её этаж
+std::uint32_t design_plan_cast(Tower& t, std::uint64_t shift) {
     std::uint32_t cast = 0;
-    for (const FloorClaimRow& fl : kFloorClaims)
-        for (std::uint32_t a = 0; a < kAnomalyCount; ++a) {
-            const AnomalyDef& def = kAnomalies[a];
-            if (def.mode != AnomalyMode::Called) continue;
+    for (const DesignPlanRow& row : kDesignPlan) {
+        if (row.planWhen != DesignWhen::Shift) continue;
+        for (const FloorClaimRow& fl : kFloorClaims) {
+            if (row.planFloor != kDesignAllFloors && row.planFloor != fl.number) continue;
             const std::uint32_t h =
-                hash3(hash2(t.passport.seed, static_cast<std::uint32_t>(fl.number)),
-                      static_cast<std::uint32_t>(shift), a);
-            if (h % 1000u >= def.chanceE3) continue;
+                hash3(hash2(t.passport.seed, row.planSeed),
+                      static_cast<std::uint32_t>(fl.number),
+                      static_cast<std::uint32_t>(shift));
+            if (h % 1000u >= row.chanceE3) continue;
             Fact r;
             r.tick = (shift << kShiftShift) + (hash_u32(h) & (kShiftTicks - 1));
-            r.duration = static_cast<std::uint32_t>(def.durationS) * kSimHz;
-            r.kind = kVerbAnomaly;
+            r.duration = row.durationTicks;
+            r.kind = row.planVerb;
             r.floor = static_cast<std::int16_t>(fl.number);
-            r.thing = ObjectRef{ObjectKind::Anomaly, 0, r.floor, a};
+            r.thing = ObjectRef{row.objectKind, 0, r.floor, row.objectId};
+            r.cell = hash2(h, 0x43454C4Cu) % static_cast<std::uint32_t>(kMacroCells);
             r.amount = h;
             if (t.chron.plan(r)) ++cast;
         }
+    }
     return cast;
 }
 
@@ -470,9 +474,9 @@ void step_world_clock(Core& c) {
     const std::uint64_t now = t.passport.tick;
     ft.lotsCast = 0;
     if (prev == 0)
-        ft.lotsCast = cast_anomaly_lots(t, 0) + cast_anomaly_lots(t, 1);
+        ft.lotsCast = design_plan_cast(t, 0) + design_plan_cast(t, 1);
     else if (calendar_shift_border(prev, now))
-        ft.lotsCast = cast_anomaly_lots(t, calendar_shift(now) + 1);
+        ft.lotsCast = design_plan_cast(t, calendar_shift(now) + 1);
     ft.planBegun = t.chron.plan_step(now);
     if (!calendar_macro_border(prev, t.passport.tick)) return;
     t.stats = t.sim.step_world(t.pool, t.passport.tick, t.params);

@@ -465,7 +465,6 @@ bool slot_write_meta(int slot, const SlotMetaInfo& meta) {
         "sim_tick=%llu\n"
         "timestamp=%lld\n"
         "reason=%s\n"
-        "watch_mode=%d\n"
         "death_mode=%u\n"
         "run_dead=%d\n"
         "death_count=%u\n",
@@ -473,7 +472,7 @@ bool slot_write_meta(int slot, const SlotMetaInfo& meta) {
         static_cast<int>(meta.accountRub),
         static_cast<unsigned long long>(meta.simTick),
         static_cast<long long>(meta.timestampSec),
-        cleanReason, meta.watchMode ? 1 : 0,
+        cleanReason,
         static_cast<unsigned>(meta.deathMode),
         meta.runDead ? 1 : 0,
         static_cast<unsigned>(meta.deathCount));
@@ -535,9 +534,6 @@ bool slot_read_meta(int slot, SlotMetaInfo& out) {
             } else if (key == "reason") {
                 std::snprintf(out.reason, sizeof out.reason, "%s", val.c_str());
                 utf8_trim_incomplete(out.reason, std::strlen(out.reason));
-            } else if (key == "watch_mode") {
-                std::int32_t wm = 0;
-                if (parse_i32_strict(val, wm)) out.watchMode = (wm != 0);
             } else if (key == "death_mode") {
                 std::uint32_t m = 0u;
                 if (parse_u32_strict(val, m))

@@ -57,8 +57,6 @@ struct UiConfig {
     bool pauseOnFocusLost = true;
     float gamepadDeadzone = 0.15f;
     float gamepadSensitivity = 1.0f;
-    // Вахта: ручная запись только на безопасных этажах (ENV GIGA_FREE_SAVE/GIGA_WATCH_MODE сильнее).
-    bool watchMode = true;
     int deathMode = 1;
     bool hasExtended = false;
 };

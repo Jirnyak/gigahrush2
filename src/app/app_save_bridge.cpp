@@ -6,7 +6,6 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <filesystem>
@@ -79,15 +78,6 @@ float elapsed_ms(std::chrono::steady_clock::time_point a,
     return std::chrono::duration<float, std::milli>(b - a).count();
 }
 
-bool is_safe_hub_floor(const SaveBridgeCtx& ctx) {
-    if (ctx.currentFloor == 6 || ctx.currentFloor == 14 ||
-        ctx.currentFloor == -1) {
-        return true;
-    }
-    const game::FloorSpec* sp = spec_for_floor(ctx.currentFloor);
-    return sp != nullptr && sp->hostility <= 0.25f;
-}
-
 SlotMetaInfo build_slot_meta(const SaveBridgeCtx& ctx,
                              const game::SaveState& snap,
                              const char* reasonTag) {
@@ -100,7 +90,6 @@ SlotMetaInfo build_slot_meta(const SaveBridgeCtx& ctx,
     meta.timestampSec = static_cast<std::int64_t>(std::time(nullptr));
     std::snprintf(meta.reason, sizeof meta.reason, "%s",
                   (reasonTag && reasonTag[0] != '\0') ? reasonTag : "run");
-    meta.watchMode = watch_mode_enabled();
     meta.deathMode = static_cast<std::uint8_t>(game::death_mode(snap.ledger));
     meta.runDead = game::run_dead(snap.ledger);
     meta.deathCount = snap.ledger.deathCount;
@@ -157,7 +146,6 @@ void mark_run_dead_on_disk(SaveBridgeCtx& ctx, LiftRideState& lift) {
         meta.accountRub = 0;
         meta.simTick = ctx.simTick;
         meta.timestampSec = static_cast<std::int64_t>(std::time(nullptr));
-        meta.watchMode = watch_mode_enabled();
         meta.valid = true;
     }
     meta.hp = 0;
@@ -621,27 +609,6 @@ void sync_seam(SaveBridgeCtx& ctx, LayerId layer, bool keep) {
     }
 }
 
-bool watch_mode_enabled() {
-    // ENV сильнее настроек; без ENV режим живёт в UiConfig и меняется на ходу.
-    static const bool envSet = [] {
-        return std::getenv("GIGA_FREE_SAVE") != nullptr ||
-               std::getenv("GIGA_WATCH_MODE") != nullptr;
-    }();
-    if (envSet) {
-        static const bool enabled = [] {
-            if (const char* freeSave = std::getenv("GIGA_FREE_SAVE")) {
-                if (std::atol(freeSave) != 0) return false;
-            }
-            if (const char* wm = std::getenv("GIGA_WATCH_MODE")) {
-                return std::atol(wm) != 0;
-            }
-            return true;
-        }();
-        return enabled;
-    }
-    return ui_runtime_config().watchMode;
-}
-
 bool save_run_now(SaveBridgeCtx& ctx, LiftRideState& lift,
                   AutosaveReason reason) {
     lift.rideAutosaveArmed = false;
@@ -668,14 +635,13 @@ bool save_run_now(SaveBridgeCtx& ctx, LiftRideState& lift,
             ctx.runState.player.maxHp > 0 &&
             static_cast<int>(ctx.runState.player.hp) * 100 <=
                 static_cast<int>(ctx.runState.player.maxHp) * 35;
-        const bool unsafeFloor = !is_safe_hub_floor(ctx);
-        if (hasRun && (manualProtected || criticallyHurt || unsafeFloor)) {
+        if (hasRun && (manualProtected || criticallyHurt)) {
             std::fprintf(
                 stderr,
                 "[save] CleanExit записан в clean_exit.sav; основной run.sav "
-                "слота %d защищён (manual=%d hurt=%d unsafe=%d)\n",
+                "слота %d защищён (manual=%d hurt=%d)\n",
                 ctx.floorIo.saveSlot, manualProtected ? 1 : 0,
-                criticallyHurt ? 1 : 0, unsafeFloor ? 1 : 0);
+                criticallyHurt ? 1 : 0);
             crash_log_breadcrumb("save", "clean_exit_guarded");
             return true;
         }
@@ -1543,59 +1509,41 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
     }
     if (ctx.saveWanted && lift.phase == LiftRide::Idle) {
         ctx.saveWanted = false;
-        bool watchBlocked = false;
-        if (!ctx.autoStand && !ctx.shotPath && watch_mode_enabled() &&
-            !is_safe_hub_floor(ctx)) {
-            watchBlocked = true;
-            const char* msg =
-                "ВАХТА: запись только на безопасном этаже — в опорном блоке "
-                "(Хрущи, Рынок, Метро). Снять Вахту: Настройки → Игра";
+        if (save_run_now(ctx, lift, AutosaveReason::Manual)) {
             if (ctx.saveLine && ctx.saveLineCap > 0)
-                std::snprintf(ctx.saveLine, ctx.saveLineCap, "%s", msg);
-            if (ctx.deedNote && ctx.deedNoteCap > 0)
-                std::snprintf(ctx.deedNote, ctx.deedNoteCap, "%s", msg);
-            ctx.saveLineAt = ctx.simTick;
-            ctx.deedNoteAt = ctx.simTick;
-            std::fprintf(stderr, "[save] ВАХТА: F5 отклонён (опасный этаж %d)\n",
-                         ctx.currentFloor);
+                std::snprintf(ctx.saveLine, ctx.saveLineCap,
+                              "сохранено: этаж %d, %d руб. на счёте",
+                              ctx.currentFloor,
+                              camera_account(ctx.reg, ctx.pool, ctx.player));
+        } else {
+            char runPath[1024];
+            ctx.floorIo.run_save_path(runPath, sizeof runPath);
+            if (ctx.saveLine && ctx.saveLineCap > 0)
+                std::snprintf(ctx.saveLine, ctx.saveLineCap,
+                              "ОШИБКА СОХРАНЕНИЯ: не удалось записать %s",
+                              runPath);
         }
-        if (!watchBlocked) {
-            if (save_run_now(ctx, lift, AutosaveReason::Manual)) {
-                if (ctx.saveLine && ctx.saveLineCap > 0)
-                    std::snprintf(ctx.saveLine, ctx.saveLineCap,
-                                  "сохранено: этаж %d, %d руб. на счёте",
-                                  ctx.currentFloor,
-                                  camera_account(ctx.reg, ctx.pool, ctx.player));
-            } else {
-                char runPath[1024];
-                ctx.floorIo.run_save_path(runPath, sizeof runPath);
-                if (ctx.saveLine && ctx.saveLineCap > 0)
-                    std::snprintf(ctx.saveLine, ctx.saveLineCap,
-                                  "ОШИБКА СОХРАНЕНИЯ: не удалось записать %s",
-                                  runPath);
-            }
-            ctx.saveLineAt = ctx.simTick;
-            std::fprintf(stderr,
-                         "[save] %s; тик %llu, фаза света %d; "
-                         "экземпляров предметов %zu из %u; желаний %zu\n",
-                         ctx.saveLine ? ctx.saveLine : "",
-                         static_cast<unsigned long long>(ctx.simTick),
-                         game::light_phase(ctx.simTick),
-                         ctx.itemInstances.rows.size(), game::kItemInstanceCap,
-                         ctx.desires.rows.size());
-            if (const Controller* pc =
-                    ctx.reg.valid(ctx.player)
-                        ? ctx.reg.try_get<const Controller>(ctx.player)
-                        : nullptr) {
-                std::fprintf(
-                    stderr,
-                    "[save] тело @%.2f,%.2f,%.2f, взгляд yaw %.3f pitch %.3f\n",
-                    static_cast<double>(ctx.runState.player.pos.x),
-                    static_cast<double>(ctx.runState.player.pos.y),
-                    static_cast<double>(ctx.runState.player.pos.z),
-                    static_cast<double>(std::remainder(pc->yaw, 6.2831853f)),
-                    static_cast<double>(pc->pitch));
-            }
+        ctx.saveLineAt = ctx.simTick;
+        std::fprintf(stderr,
+                     "[save] %s; тик %llu, фаза света %d; "
+                     "экземпляров предметов %zu из %u; желаний %zu\n",
+                     ctx.saveLine ? ctx.saveLine : "",
+                     static_cast<unsigned long long>(ctx.simTick),
+                     game::light_phase(ctx.simTick),
+                     ctx.itemInstances.rows.size(), game::kItemInstanceCap,
+                     ctx.desires.rows.size());
+        if (const Controller* pc =
+                ctx.reg.valid(ctx.player)
+                    ? ctx.reg.try_get<const Controller>(ctx.player)
+                    : nullptr) {
+            std::fprintf(
+                stderr,
+                "[save] тело @%.2f,%.2f,%.2f, взгляд yaw %.3f pitch %.3f\n",
+                static_cast<double>(ctx.runState.player.pos.x),
+                static_cast<double>(ctx.runState.player.pos.y),
+                static_cast<double>(ctx.runState.player.pos.z),
+                static_cast<double>(std::remainder(pc->yaw, 6.2831853f)),
+                static_cast<double>(pc->pitch));
         }
     } else if (ctx.saveWanted && lift.phase != LiftRide::Idle) {
         ctx.saveWanted = false;

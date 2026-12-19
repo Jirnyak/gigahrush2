@@ -272,6 +272,4 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift);
 
 void step_lift_ride_machine(SaveBridgeCtx& ctx, LiftRideState& lift);
 
-bool watch_mode_enabled();
-
 }
