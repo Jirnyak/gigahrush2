@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <mutex>
 #include <unordered_map>
@@ -76,6 +77,7 @@
 #include "game/xp.h"
 #include "game/elevator.h"
 #include "game/console.h"
+#include "game/core.h"
 #include "game/fast_travel.h"
 #include "game/keybind.h"
 #include "game/floor_catalog.h"
@@ -265,9 +267,6 @@ using giga::app::spec_for_floor;
 using giga::app::finish_floor_nav;
 using giga::app::read_bytes_file;
 using giga::app::slot_occupied;
-
-game::ItemInstances g_itemInstances;
-game::Desires g_desires;
 
 static std::string resolve_shader_dir() {
     return giga::app::resolve_resource_dir(
@@ -512,7 +511,6 @@ int main(int argc, char** argv) {
     std::uint64_t mediumSubstepsDone = 0;
 
     std::vector<vec3> dripEmitters;
-    std::vector<game::DetachedPiece> antourageFalling;
 
 
     gpu::ImGuiLayer hud;
@@ -537,34 +535,31 @@ int main(int argc, char** argv) {
 
     // --- World + ECS setup -------------------------------------------------
     // Build the world population-first, then embody the player from it ([npcs.md]).
-    LevelStack stack;
-    Registry reg;
-    game::NpcPool pool;
-    pool.init();
-    pool.set_recycling(true);
-    game::MacroSim macroSim;
-    game::MacroParams macroParams = game::MacroParams::world_calendar();
-    game::MacroStats macroStats{};  // last macro tick's tallies, for the HUD
-    macroSim.init();
-    game::FactionRelations factionRel = game::kBaseFactionMatrix;
-    game::RelationTick relTick{};   // last drain's tallies, for the HUD
-    game::BoiTally boiWindow{};
-    game::PlaceWindow hodWindow{};
-    game::EventBus& bus = reg.ctx().emplace<game::EventBus>();
-    bus.init();
+    const auto coreOwner = std::make_unique<game::Core>();
+    game::Core& core = *coreOwner;
+    LevelStack& stack = core.floor.stack;
+    Registry& reg = core.floor.reg;
+    game::NpcPool& pool = core.tower.pool;
+    game::MacroSim& macroSim = core.tower.sim;
+    game::MacroParams& macroParams = core.tower.params;
+    game::MacroStats& macroStats = core.tower.stats;
+    game::FactionRelations& factionRel = core.tower.factionRel;
+    game::RelationTick& relTick = core.floor.tally.relations;
+    game::BoiTally& boiWindow = core.floor.tally.boi;
+    game::PlaceWindow& hodWindow = core.floor.tally.hod;
+    game::EventBus& bus = core.floor.bus;
     std::uint64_t supplyAuditAt = 0;
     std::uint32_t supplyMoved = 0;
-    game::Chronicle chron;
-    chron.init();
-    game::TriggerSystem triggers;
-    triggers.init();
-    game::ProgramWorldState programWorld{};
-    game::NoiseField noiseField;
-    game::FloorRegistry registry;
-
-    game::FloorStreamer streamer;
-
-    game::RebakeScheduler nav;
+    game::Chronicle& chron = core.tower.chron;
+    game::TriggerSystem& triggers = core.floor.triggers;
+    game::ProgramWorldState& programWorld = core.floor.programWorld;
+    game::NoiseField& noiseField = core.floor.noise;
+    game::FloorRegistry& registry = core.tower.registry;
+    game::FloorStreamer& streamer = core.streamer;
+    game::RebakeScheduler& nav = core.floor.nav;
+    game::ItemInstances& g_itemInstances = core.tower.itemInstances;
+    game::Desires& g_desires = core.tower.desires;
+    std::vector<game::DetachedPiece>& antourageFalling = core.floor.antourageFalling;
     nav.set_light_cache(
         [](std::uint64_t key, game::LightVisBake& out) -> bool {
             char path[1024];
@@ -578,15 +573,16 @@ int main(int argc, char** argv) {
             floorIo.store_light_vis_async(key, b, 16);
         });
 
-    int currentFloor = startFloor;                // in-game label of the live floor
-    const game::FloorSpec* currentSpec = nullptr; // its rule-set (HUD only)
+    int& currentFloor = core.floor.number;
+    currentFloor = startFloor;
+    const game::FloorSpec* currentSpec = nullptr;
 
-    game::Doors doors;
-    std::vector<std::uint32_t> doorDirty;
-    std::vector<std::uint32_t> doorDirtyBuilt;
-    LayerId doorDirtyBuiltLayer = kInvalidLayer;
-    game::FloorRooms& floorRooms = reg.ctx().emplace<game::FloorRooms>();
-    game::NetworkTopology floorNetwork;
+    game::Doors& doors = core.floor.doors;
+    std::vector<std::uint32_t>& doorDirty = core.floor.doorDirty;
+    std::vector<std::uint32_t>& doorDirtyBuilt = core.floor.doorDirtyBuilt;
+    LayerId& doorDirtyBuiltLayer = core.floor.doorDirtyBuiltLayer;
+    game::FloorRooms& floorRooms = core.floor.rooms;
+    game::NetworkTopology& floorNetwork = core.floor.network;
     game::Focus g_focus;
     bool doorWanted = false;
     bool interactWanted = false;
@@ -594,8 +590,8 @@ int main(int argc, char** argv) {
     char elevDiagLine[160] = {};
     std::uint64_t elevDiagAt = 0;
 
-    Entity player = entt::null;
-    LayerId activeLayer = kInvalidLayer;
+    Entity& player = core.floor.player;
+    LayerId& activeLayer = core.floor.layer;
     LayerId mediumLayer = kInvalidLayer;
     CameraMatrices lastCamMat{};
     std::vector<std::uint32_t> seamSyncMasks, seamSyncPages;
@@ -611,25 +607,25 @@ int main(int argc, char** argv) {
     bool fxCensusLive = false;
     float cubeMs = 0.0f;
     float bodyMs = 0.0f;
-    game::WorldPassport passport{};
+    game::WorldPassport& passport = core.tower.passport;
     if (cli.hasWorldSeed) passport.seed = cli.worldSeed;
     std::uint64_t& simTick = passport.tick;
-    std::uint32_t meleeHits = 0;
-    std::uint32_t heardMobs = 0;
-    game::PerceiveTick perceiveTick{};
-    game::LookTick lookTick{};
-    game::SamosborState samosbor{};
-    std::uint32_t samosborCycles = 0;
-    std::int16_t samosborDamage = 0;
+    std::uint32_t& meleeHits = core.floor.tally.meleeHits;
+    std::uint32_t& heardMobs = core.floor.tally.heardMobs;
+    game::PerceiveTick& perceiveTick = core.floor.tally.perceive;
+    game::LookTick& lookTick = core.floor.tally.look;
+    game::SamosborState& samosbor = core.floor.samosbor;
+    std::uint32_t& samosborCycles = core.floor.tally.samosborCycles;
+    std::int16_t& samosborDamage = core.floor.tally.samosborDamage;
     game::SaveState runState;
     const char* speechLine = nullptr;
     game::SpeechSituation speechSit = game::SpeechSituation::Ambient;
     game::SpeechMemory speechMem;
     std::uint64_t speechAt = 0;
-    game::NeedsTick needs{};
-    game::EncumbranceTick encumbrance{};
+    game::NeedsTick& needs = core.floor.tally.needs;
+    game::EncumbranceTick& encumbrance = core.floor.tally.encumbrance;
     std::uint64_t runPaidVisits = 0;
-    int needsHpLost = 0;
+    int& needsHpLost = core.floor.tally.needsHpLost;
     game::RunLedger& ledger = runState.ledger;
     bool saveWanted = false;
     bool loadWanted = false;
@@ -648,16 +644,16 @@ int main(int argc, char** argv) {
     char saveLine[96] = {};
     std::uint64_t saveLineAt = 0;
     std::int32_t containerTake = 0;
-    std::uint32_t deaths = 0;
+    std::uint32_t& deaths = core.floor.tally.deaths;
     std::uint32_t kills = 0;
     bool attackHeld = false;
     bool rmbHeld = false;
-    CarveScratch carveScratch;
-    CarveResult carveResult;
-    std::vector<std::uint32_t> stainDirty;
-    std::vector<std::uint32_t> excretedCells;
-    game::CarveProposalQueue combatCarves;
-    game::ParticleBurstQueue particleBursts;
+    CarveScratch& carveScratch = core.floor.carveScratch;
+    CarveResult& carveResult = core.floor.carveResult;
+    std::vector<std::uint32_t>& stainDirty = core.floor.stainDirty;
+    std::vector<std::uint32_t>& excretedCells = core.floor.excretedCells;
+    game::CarveProposalQueue& combatCarves = core.floor.combatCarves;
+    game::ParticleBurstQueue& particleBursts = core.floor.particleBursts;
     bool reliefWanted = false;
     game::ItemId useItemWanted = game::kInvalidItem;
     CraftUiRequest pendingCraftReq{};
@@ -669,25 +665,22 @@ int main(int argc, char** argv) {
     char deedNote[128] = {};
     std::uint64_t deedNoteAt = 0;
     Entity deedBody = entt::null;
-    game::AiConfig aiCfg;
-    aiCfg.enabled = true;
-    aiCfg.memory = true;
-    game::AiMemory aiMem;
-    DiffusionDriver diffusionDriver;
-    game::AiTick aiTick{};
-    game::PlaceTick placeTick{};
-    game::ServeTick serveTick{};
+    game::AiConfig& aiCfg = core.floor.aiCfg;
+    game::AiMemory& aiMem = core.floor.aiMem;
+    DiffusionDriver& diffusionDriver = core.floor.diffusion;
+    game::AiTick& aiTick = core.floor.tally.ai;
+    game::PlaceTick& placeTick = core.floor.tally.place;
+    game::ServeTick& serveTick = core.floor.tally.serve;
     std::uint64_t voidPuddlesTotal = 0, reliefPuddlesTotal = 0;
     std::uint64_t serveBeganTotal = 0, serveAppliedTotal = 0;
     double serveReliefTotal = 0.0;
     std::uint64_t serveByVerbTotal[game::kVerbCount] = {};
-    game::PatrolTick patrolTick{};
-    game::WanderTick wanderTick{};
-    game::GuideTick guideTick{};
+    game::PatrolTick& patrolTick = core.floor.tally.patrol;
+    game::WanderTick& wanderTick = core.floor.tally.wander;
+    game::GuideTick& guideTick = core.floor.tally.guide;
     std::uint64_t lastAimemLogTick = ~0ull;
-    std::uint32_t crowdDead = 0;
-    game::CraftingState crafting{};
-    game::craft_init(crafting);
+    std::uint32_t& crowdDead = core.floor.tally.crowdDead;
+    game::CraftingState& crafting = core.tower.crafting;
     std::uint32_t crafted = 0, scrapped = 0, recipesLearned = 0;
     bool showConsole = false;
     bool showBloknet = false;
@@ -712,7 +705,7 @@ int main(int argc, char** argv) {
     int consoleHistPos = -1;
     int pendingTeleport = game::ConsoleContext::kNoRequest;
     int pendingLandHub = -1;
-    game::FastTravelState fastTravel;
+    game::FastTravelState& fastTravel = core.tower.fastTravel;
     fastTravel.unlock(startFloor);
 
     giga::app::SaveBridgeCtx saveCtx{

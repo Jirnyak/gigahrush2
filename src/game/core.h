@@ -1,0 +1,139 @@
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+#include "ecs/registry.h"
+#include "game/ai.h"
+#include "game/antourage/antourage.h"
+#include "game/chronicle.h"
+#include "game/combat.h"
+#include "game/craft.h"
+#include "game/desire.h"
+#include "game/door.h"
+#include "game/encumbrance.h"
+#include "game/event_bus.h"
+#include "game/faction_relations.h"
+#include "game/fast_travel.h"
+#include "game/floor_registry.h"
+#include "game/floor_stream.h"
+#include "game/guide_step.h"
+#include "game/item_instance.h"
+#include "game/look_step.h"
+#include "game/macro_sim.h"
+#include "game/needs.h"
+#include "game/network.h"
+#include "game/noise.h"
+#include "game/npc_pool.h"
+#include "game/particles.h"
+#include "game/perceive.h"
+#include "game/place.h"
+#include "game/rebake.h"
+#include "game/room.h"
+#include "game/samosbor.h"
+#include "game/serve.h"
+#include "game/trigger.h"
+#include "game/wander.h"
+#include "game/world_passport.h"
+#include "sim/diffusion.h"
+#include "world/destruct.h"
+#include "world/level_stack.h"
+
+namespace giga::game {
+
+struct Tower {
+    WorldPassport passport{};
+    Chronicle chron;
+    FactionRelations factionRel = kBaseFactionMatrix;
+    ItemInstances itemInstances;
+    Desires desires;
+    CraftingState crafting{};
+    FastTravelState fastTravel;
+    NpcPool pool;
+    MacroSim sim;
+    MacroParams params = MacroParams::world_calendar();
+    MacroStats stats{};
+    FloorRegistry registry;
+
+    Tower() {
+        chron.init();
+        craft_init(crafting);
+        pool.init();
+        pool.set_recycling(true);
+        sim.init();
+    }
+};
+
+struct FloorTally {
+    PerceiveTick perceive{};
+    LookTick look{};
+    AiTick ai{};
+    PlaceTick place{};
+    ServeTick serve{};
+    PatrolTick patrol{};
+    WanderTick wander{};
+    GuideTick guide{};
+    NeedsTick needs{};
+    EncumbranceTick encumbrance{};
+    RelationTick relations{};
+    BoiTally boi{};
+    PlaceWindow hod{};
+    std::uint32_t meleeHits = 0;
+    std::uint32_t heardMobs = 0;
+    std::uint32_t deaths = 0;
+    std::uint32_t crowdDead = 0;
+    std::uint32_t samosborCycles = 0;
+    std::int16_t samosborDamage = 0;
+    int needsHpLost = 0;
+};
+
+struct ActiveFloor {
+    LevelStack stack;
+    Registry reg;
+    EventBus& bus = reg.ctx().emplace<EventBus>();
+    FloorRooms& rooms = reg.ctx().emplace<FloorRooms>();
+    TriggerSystem triggers;
+    ProgramWorldState programWorld{};
+    NoiseField noise;
+    RebakeScheduler nav;
+    Doors doors;
+    NetworkTopology network;
+    SamosborState samosbor{};
+    AiConfig aiCfg;
+    AiMemory aiMem;
+    DiffusionDriver diffusion;
+
+    int number = 0;
+    LayerId layer = kInvalidLayer;
+    Entity player = entt::null;
+
+    std::vector<std::uint32_t> doorDirty;
+    std::vector<std::uint32_t> doorDirtyBuilt;
+    LayerId doorDirtyBuiltLayer = kInvalidLayer;
+    std::vector<std::uint32_t> stainDirty;
+    std::vector<std::uint32_t> excretedCells;
+    std::vector<DetachedPiece> antourageFalling;
+    CarveProposalQueue combatCarves;
+    ParticleBurstQueue particleBursts;
+    CarveScratch carveScratch;
+    CarveResult carveResult;
+
+    FloorTally tally{};
+
+    ActiveFloor() {
+        bus.init();
+        triggers.init();
+        aiCfg.enabled = true;
+        aiCfg.memory = true;
+    }
+    ActiveFloor(const ActiveFloor&) = delete;
+    ActiveFloor& operator=(const ActiveFloor&) = delete;
+};
+
+struct Core {
+    Tower tower;
+    ActiveFloor floor;
+    FloorStreamer streamer;
+};
+
+} // namespace giga::game
