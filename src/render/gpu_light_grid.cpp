@@ -350,7 +350,7 @@ void GpuLightGrid::add_light(const vec3& pos, float radius, const vec3& color, f
     const std::size_t idx =
         static_cast<std::size_t>(staticCount_) + dynamicCount_;
     if (idx >= stagingLights_.size()) {
-        if (!stagingLights_.empty()) ++overflowDropped_; // считаем, не молчим — GIGA_LIGHT_DBG покажет
+        if (!stagingLights_.empty()) ++overflowDropped_;
         return;
     }
 

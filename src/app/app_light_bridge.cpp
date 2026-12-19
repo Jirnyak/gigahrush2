@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
 
 #include "app/app_prof_stats.h"
 #include "app/settings_ui.h"
@@ -86,20 +85,15 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
         "вокруг самого предиката, и тогда N пересчитывается",
     });
     const float kFogRadius = giga::presence_radius(kLightPresence);
-    std::uint32_t lrvTested = 0, lrvPassed = 0;
     auto light_reaches_view = [&](const vec3& pos, float radius,
                                   float& outDistSq) {
-        ++lrvTested;
         const float dx = wrap_delta_f(camPos.x, pos.x, kWorldExtent);
         const float dy = wrap_delta_f(camPos.y, pos.y, kWorldExtent);
         const float dz = wrap_delta_f(camPos.z, pos.z, kWorldExtent);
         const float d2 = dx * dx + dy * dy + dz * dz;
         const float reach = kFogRadius + radius;
         const bool in = d2 <= reach * reach;
-        if (in) {
-            ++lrvPassed;
-            outDistSq = d2;
-        }
+        if (in) outDistSq = d2;
         return in;
     };
 
@@ -215,19 +209,15 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
         }
     }
 
-    std::uint32_t dbgTotal = 0, dbgLit = 0, dbgInactive = 0, dbgCulled = 0;
     {
         auto lampView = reg.view<const Transform, const game::PropLight>();
         for (auto e : lampView) {
             const Transform& tr = lampView.get<const Transform>(e);
             if (tr.layer != activeLayer) continue;
-            ++dbgTotal;
             const game::PropLight& pl = lampView.get<const game::PropLight>(e);
             if (const auto* ia = reg.try_get<const game::Interactable>(e);
-                ia && !ia->active) {
-                ++dbgInactive;
+                ia && !ia->active)
                 continue;
-            }
 
             if (reg.all_of<game::StaticPropTag>(e) &&
                 pl.slot < lampTable.level.size()) {
@@ -245,16 +235,12 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
                     }
                 }
                 grid.set_static_intensity(pl.slot, intensity);
-                ++dbgLit;
                 continue;
             }
 
             const vec3 pos = game::lamp_point(reg, e, tr.pos, pl);
             float d2 = 0.0f;
-            if (!light_reaches_view(pos, pl.radiusM, d2)) {
-                ++dbgCulled;
-                continue;
-            }
+            if (!light_reaches_view(pos, pl.radiusM, d2)) continue;
             const float flicker =
                 safeNoFlicker
                     ? 1.0f
@@ -268,7 +254,6 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
                 static_cast<std::uint64_t>(entt::to_integral(e));
             push_dyn(tier, key, pos, pl.radiusM, pl.color,
                      pl.intensity * flicker, d2);
-            ++dbgLit;
         }
     }
 
@@ -382,21 +367,6 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
                            c.cosOuter);
         else
             grid.add_light(c.pos, c.radiusM, c.color, c.intensity);
-    }
-
-    giga::presence_note(kLightPresence, lrvTested, lrvPassed);
-
-    static const bool kLightDbg = std::getenv("GIGA_LIGHT_DBG") != nullptr;
-    if (kLightDbg) {
-        static std::uint32_t frame = 0;
-        if ((frame++ % 120u) == 0u) {
-            std::fprintf(stderr,
-                         "[light-dbg] props total=%u lit=%u inactive=%u culled=%u"
-                         " | static=%u total=%u dropped=%u\n",
-                         dbgTotal, dbgLit, dbgInactive, dbgCulled,
-                         grid.static_count(), grid.active_light_count(),
-                         grid.overflow_dropped());
-        }
     }
 }
 

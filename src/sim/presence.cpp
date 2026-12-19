@@ -17,12 +17,6 @@ struct Consumer {
     float budgetMs = 0.0f;
     float costUs = 0.0f;
     std::uint32_t n = 0;
-    std::uint32_t lastConsidered = 0;
-    std::uint32_t lastEligible = 0;
-    std::uint32_t lastPassed = 0;
-    std::uint64_t totalDroppedByRadius = 0;
-    std::uint64_t totalDroppedByBudget = 0;
-    std::uint64_t totalQueries = 0;
 };
 
 Consumer g_consumers[kMaxPresenceConsumers];
@@ -30,7 +24,6 @@ std::uint32_t g_consumerCount = 0;
 
 vec3 g_centers[kMaxPresenceCenters];
 std::uint32_t g_centerCount = 0;
-std::uint64_t g_centersDropped = 0;
 
 const char* level_name(PresenceLevel l) {
     return l == PresenceLevel::kFull ? "full" : "visible";
@@ -51,14 +44,9 @@ void presence_set_centers(const vec3* centers, std::uint32_t n) {
     if (!centers) return;
     for (std::uint32_t i = 0; i < n; ++i) {
         if (!std::isfinite(centers[i].x) || !std::isfinite(centers[i].y) ||
-            !std::isfinite(centers[i].z)) {
-            ++g_centersDropped;
+            !std::isfinite(centers[i].z))
             continue;
-        }
-        if (g_centerCount >= kMaxPresenceCenters) {
-            ++g_centersDropped; // печатается presence_report — молча не режем
-            continue;
-        }
+        if (g_centerCount >= kMaxPresenceCenters) continue;
         g_centers[g_centerCount++] = centers[i];
     }
 }
@@ -145,15 +133,8 @@ std::uint32_t presence_query(PresenceId id, const CellBins& bins,
                              const Registry& reg, CellBins::Near* out,
                              std::uint32_t outCap) {
     if (id >= g_consumerCount || out == nullptr) return 0;
-    Consumer& c = g_consumers[id];
-    ++c.totalQueries;
-    c.lastConsidered = static_cast<std::uint32_t>(bins.entries.size());
-    c.lastEligible = 0;
-    c.lastPassed = 0;
-    if (g_centerCount == 0) {
-        c.totalDroppedByRadius += c.lastConsidered;
-        return 0;
-    }
+    const Consumer& c = g_consumers[id];
+    if (g_centerCount == 0) return 0;
 
     const std::uint32_t budget = c.n;
     const std::uint32_t cap = budget < outCap ? budget : outCap;
@@ -165,63 +146,9 @@ std::uint32_t presence_query(PresenceId id, const CellBins& bins,
         return reg.get<const Transform>(e).pos;
     };
 
-    std::uint32_t eligible = 0;
-    const std::uint32_t got = bins.nearest_in_radius(
-        g_centers, g_centerCount, presence_level_radius(c.level), kWorldExtent,
-        pos, out, cap, &eligible);
-    c.lastEligible = eligible;
-    c.lastPassed = got;
-    c.totalDroppedByRadius += c.lastConsidered - eligible;
-    c.totalDroppedByBudget += eligible - got;
-    return got;
-}
-
-void presence_note(PresenceId id, std::uint32_t considered,
-                   std::uint32_t passed) {
-    if (id >= g_consumerCount) return;
-    Consumer& c = g_consumers[id];
-    ++c.totalQueries;
-    c.lastConsidered = considered;
-    c.lastEligible = passed;
-    c.lastPassed = passed;
-    c.totalDroppedByRadius += considered >= passed ? considered - passed : 0;
-}
-
-void presence_report() {
-    std::fprintf(stderr,
-                 "[presence] центров %u/%u (отброшено за прогон %llu) | "
-                 "уровни: full %.1f м, visible %.1f м (НОМИНАЛ, без погодного "
-                 "множителя) | потребителей %u/%u\n",
-                 g_centerCount, kMaxPresenceCenters,
-                 static_cast<unsigned long long>(g_centersDropped),
-                 static_cast<double>(kPresenceFullRadius),
-                 static_cast<double>(kPresenceVisibleRadius), g_consumerCount,
-                 kMaxPresenceConsumers);
-    if (g_consumerCount == 0) {
-        // Пустой белый список — не ошибка, но и не молчание: система без
-        // потребителей есть мёртвый груз, и строка об этом говорит прямо.
-        std::fprintf(stderr,
-                     "[presence] белый список ПУСТ — ни один потребитель не "
-                     "зарегистрирован\n");
-        return;
-    }
-    for (std::uint32_t i = 0; i < g_consumerCount; ++i) {
-        const Consumer& c = g_consumers[i];
-        std::fprintf(stderr,
-                     "[presence]   '%s' %s R=%.1f %s | N=%u (%.3f мс / %.3f "
-                     "мкс) | последний запрос: рассмотрено %u, в радиусе %u, "
-                     "выдано %u | за прогон отброшено: радиусом %llu, бюджетом "
-                     "%llu, запросов %llu | цена: %s\n",
-                     c.name, level_name(c.level),
-                     static_cast<double>(presence_level_radius(c.level)),
-                     class_name(c.cls), c.n, static_cast<double>(c.budgetMs),
-                     static_cast<double>(c.costUs), c.lastConsidered,
-                     c.lastEligible, c.lastPassed,
-                     static_cast<unsigned long long>(c.totalDroppedByRadius),
-                     static_cast<unsigned long long>(c.totalDroppedByBudget),
-                     static_cast<unsigned long long>(c.totalQueries),
-                     c.costSource);
-    }
+    return bins.nearest_in_radius(g_centers, g_centerCount,
+                                  presence_level_radius(c.level), kWorldExtent,
+                                  pos, out, cap);
 }
 
 } // namespace giga

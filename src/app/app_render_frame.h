@@ -77,8 +77,6 @@ struct RenderFrameState {
     std::vector<vec4> pushBodies;
     bool fallingWasActive = false;
     std::uint32_t mirrorFrame = 0;
-    std::uint64_t mediumLastLog = 0;
-    std::uint32_t presenceDbgFrame = 0;
 };
 
 struct RenderFrameCtx {

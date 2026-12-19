@@ -45,8 +45,6 @@ struct PresenceRegistration {
 
 PresenceId presence_register(const PresenceRegistration& reg);
 
-// N = budget_ms × 1000 / cost_per_item_us, усечённое вниз. Выведено, не
-// назначено; печатается presence_report() вместе со слагаемыми вывода.
 std::uint32_t presence_budget_n(PresenceId id);
 
 // Радиус потребителя = радиус его уровня. Отдельная дверь, чтобы потребитель
@@ -56,10 +54,5 @@ float presence_radius(PresenceId id);
 std::uint32_t presence_query(PresenceId id, const CellBins& bins,
                              const Registry& reg, CellBins::Near* out,
                              std::uint32_t outCap);
-
-void presence_note(PresenceId id, std::uint32_t considered,
-                   std::uint32_t passed);
-
-void presence_report();
 
 } // namespace giga

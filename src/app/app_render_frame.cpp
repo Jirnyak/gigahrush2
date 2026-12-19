@@ -45,7 +45,6 @@
 #include "render/vk_renderer.h"
 #include "render/vk_swapchain.h"
 #include "render/voxel_mirror.h"
-#include "sim/presence.h"
 #include "world/destruct.h"
 #include "world/world.h"
 
@@ -574,12 +573,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             g_combatPulse.recoilRoll = 0.0f;
             g_combatPulse.recoilRollVel = 0.0f;
         }
-        {
-            static const bool kPresenceDbg =
-                std::getenv("GIGA_PRESENCE_DBG") != nullptr;
-            if (kPresenceDbg && (st.presenceDbgFrame++ % 120u) == 0u)
-                giga::presence_report();
-        }
         ctx.lightGrid.update_and_dispatch(cmd);
         if (ctx.prof.carveT.carved) ctx.prof.carveT.lgridMs = carve_ms_since(ctLg);
     }
@@ -738,32 +731,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             ctx.voxelMirror.flush_gen());
         ctx.prof.mediumRecMs = carve_ms_since(ctMedR);
         ctx.mediumSubstepsDone += owed;
-        static const bool kMediumDbg = std::getenv("GIGA_MEDIUM_DBG") != nullptr;
-        if (kMediumDbg &&
-            (ctx.mediumPass.live_count() > 0 || ctx.mediumPass.overflowed()) &&
-            ctx.simTick - st.mediumLastLog >= 125) {
-            st.mediumLastLog = ctx.simTick;
-            std::fprintf(
-                stderr,
-                "[medium] live %u cells (active %u), %u quanta (%.0f l), woken %u, "
-                "slept %u, lazy %u, listTot %u, fade %u, skip %u, substeps %llu | шов: "
-                "ждал %u кадров, снимок до %u, стояло %llu | cpu ms: apply "
-                "%.2f rec %.2f%s\n",
-                ctx.mediumPass.live_count(), ctx.mediumPass.active_count(),
-                ctx.mediumPass.live_quanta(),
-                static_cast<double>(ctx.mediumPass.live_quanta()) * 15.6,
-                ctx.mediumPass.woken_total(), ctx.mediumPass.slept_total(),
-                ctx.mediumPass.lazy_total(), ctx.mediumPass.list_total(),
-                ctx.mediumPass.fade_total(), ctx.mediumPass.stale_skips(),
-                static_cast<unsigned long long>(ctx.mediumSubstepsDone),
-                ctx.mediumPass.seam_wait_frames(),
-                ctx.mediumPass.seam_snapshot_max(),
-                static_cast<unsigned long long>(
-                    ctx.mediumPass.frozen_substeps_total()),
-                static_cast<double>(ctx.prof.mediumApplyMs),
-                static_cast<double>(ctx.prof.mediumRecMs),
-                ctx.mediumPass.overflowed() ? " [WAKE CARRY]" : "");
-        }
     }
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::Medium);
 

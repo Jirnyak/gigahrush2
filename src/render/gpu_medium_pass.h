@@ -90,7 +90,6 @@ public:
         wakeQueue_.clear();
         wakeHead_ = 0;
         std::fill(wakeBits_.begin(), wakeBits_.end(), 0ull);
-        overflow_ = false;
         rbWindowWarned_ = false;
         wakeCapWarned_ = false;
         actNeedsClear_ = true;
@@ -153,14 +152,8 @@ public:
 
     static constexpr std::uint32_t kBudgetDefault = 131072u;
     static_assert(kRbSumCap == kBudgetDefault && kRbSumCap >= kRbSlotCap);
-    std::uint32_t woken_total() const noexcept { return wokenTotal_; }
-    std::uint32_t slept_total() const noexcept { return sleptTotal_; }
-    std::uint32_t active_count() const noexcept { return activeTotal_; }
-    bool overflowed() const noexcept { return overflow_; }
-    std::uint32_t lazy_total() const noexcept { return lazyTotal_; }
     std::uint32_t list_total() const noexcept { return listTotal_; }
     std::uint32_t fade_total() const noexcept { return fadeTotal_; }
-    std::uint32_t stale_skips() const noexcept { return staleSkips_; }
     bool seam_seen(std::uint32_t ci) const { return seamSeen_.count(ci) != 0; }
     bool seam_lazy(std::uint32_t ci) const { return seamLazy_.count(ci) != 0; }
 
@@ -254,12 +247,10 @@ private:
     std::uint64_t rbGen_ = 0;
     bool actNeedsClear_ = true;
 
-    std::uint32_t lazyTotal_ = 0;
     std::unordered_set<std::uint32_t> seamSeen_, seamLazy_;
     std::uint32_t listTotal_ = 0;
     std::uint32_t fadeTotal_ = 0;
     std::uint32_t activeTotal_ = 0;
-    std::uint32_t dryLiveTotal_ = 0;
     std::uint64_t pageReqAsked_ = 0;
     std::uint64_t pageReqTaken_ = 0;
     std::uint64_t pageReqPages_ = 0;
@@ -290,14 +281,10 @@ private:
     std::uint32_t applyBitsGone_ = 0;
     std::uint32_t applyLazy_ = 0;
     std::uint32_t applySkipFresh_ = 0;
-    std::uint32_t staleSkips_ = 0;
     bool wakeCapHit_ = false;
     bool rbWindowWarned_ = false, wakeCapWarned_ = false;
     std::uint32_t lastCount_ = 0;
     std::uint32_t lastQuanta_ = 0;
-    std::uint32_t wokenTotal_ = 0;
-    std::uint32_t sleptTotal_ = 0;
-    bool overflow_ = false;
     std::vector<std::uint32_t> snapCis_;
     std::vector<std::uint32_t> snapDigest_;
     std::vector<std::uint32_t> snapHarm_;
@@ -314,7 +301,6 @@ private:
     bool seamWaitWarned_ = false;
     std::uint32_t wakeCarryEvents_ = 0;
     bool probeDiag_ = false;
-    bool mediumDbg_ = false;
     std::uint32_t seamDbgCell_ = 0xFFFFFFFFu;
 };
 

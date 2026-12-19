@@ -275,7 +275,6 @@ bool GpuMediumPass::init(VulkanDevice* dev, const char* shaderDir,
     if (const char* e = std::getenv("GIGA_MEDIUM_BUDGET"))
         budget_ = static_cast<std::uint32_t>(std::atol(e));
     probeDiag_ = std::getenv("GIGA_POUR") != nullptr;
-    mediumDbg_ = std::getenv("GIGA_MEDIUM_DBG") != nullptr;
     if (const char* dbgEnv = std::getenv("GIGA_SEAM_DBG"))
         seamDbgCell_ = static_cast<std::uint32_t>(std::atoi(dbgEnv));
     else
@@ -639,7 +638,6 @@ void GpuMediumPass::drain_wakes(World& world, VoxelMirror& mirror) {
                              "[medium] фронтир за этаж: %.1f ms, %" PRIu64
                              " страниц раскрыто, %" PRIu64 " проб\n",
                              frontierMs_, frontierPages_, frontierProbes_);
-            overflow_ = false;
         } else {
             wakeHead_ = take;
             if (wakeHead_ >= 4096u) {
@@ -648,7 +646,6 @@ void GpuMediumPass::drain_wakes(World& world, VoxelMirror& mirror) {
                                      static_cast<std::ptrdiff_t>(wakeHead_));
                 wakeHead_ = 0;
             }
-            overflow_ = true;
             std::uint64_t stamped[kHoldGridCells / 64]{};
             const auto wakeHoldTtl = static_cast<std::uint8_t>(
                 std::min<std::uint32_t>(255u, kRbRegions + 2u));
@@ -749,14 +746,10 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
     const std::uint32_t count = std::min(list[0], kRbSlotCap);
     if (list[kHdrPackGen] != rec.packGen) {
         rec.valid = true; // вернуть — попробуем на следующем кадре
-        ++staleSkips_;
         return;
     }
-    wokenTotal_ = list[2];
-    sleptTotal_ = list[3];
     listTotal_ = list[4];
     activeTotal_ = list[9];   // активные биты (зомби-класс мёртв инкр. 2)
-    dryLiveTotal_ = list[11]; // голоса «живая с нулём квантов»
     lastCount_ = list[4];
     lastQuanta_ = list[1];
     wakeCapHit_ = list[5] != 0;
@@ -945,8 +938,7 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
             std::fprintf(stderr,
                          "[medium] снимок шва: меченых больше окна (сводок "
                          "%u, страниц %u) — автомат ждёт, пока уедет "
-                         "остаток %u (печать раз за этаж; счёт — в строке "
-                         "[medium] под GIGA_MEDIUM_DBG)\n",
+                         "остаток %u (печать раз за этаж)\n",
                          kRbSumCap, kRbSlotCap, owe);
         }
     } else {
@@ -1046,70 +1038,8 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
             }
         }
     }
-    if (mediumDbg_ && !liveCis.empty()) {
-        static std::uint32_t applies = 0;
-        if (++applies % 128u == 0u) {
-            std::uint32_t dry = 0, liq = 0, gas = 0, mixed = 0;
-            const int depthAxis = lastDown_.x != 0   ? 0
-                                  : lastDown_.y != 0 ? 1
-                                                     : 2;
-            const int crossA = (depthAxis + 1) % 3;
-            const int crossB = (depthAxis + 2) % 3;
-            auto coord_of = [](std::uint32_t ci, int axis) -> std::uint32_t {
-                const std::uint32_t d = kMacroDim;
-                return axis == 0 ? ci % d
-                       : axis == 1 ? (ci / d) % d
-                                   : ci / (d * d);
-            };
-            static std::uint32_t depthHist[kMacroDim];
-            std::memset(depthHist, 0, sizeof depthHist);
-            for (std::uint32_t ci : liveCis) {
-                const std::uint32_t lvl = medium_level_at(world, ci);
-                const std::uint32_t l = lvl & 0xFFFFu, g = lvl >> 16;
-                if (l == 0 && g == 0) ++dry;
-                else if (l > 0 && g > 0) ++mixed;
-                else if (l > 0) ++liq;
-                else ++gas;
-                ++depthHist[coord_of(ci, depthAxis)];
-            }
-            static const char kAxisName[3] = {'x', 'y', 'z'};
-            std::fprintf(stderr,
-                         "[medium-dbg] live window %zu (list %u, active %u): "
-                         "dry %u liq %u gas %u mixed %u | dry-votes %u\n",
-                         liveCis.size(), lastCount_, activeTotal_, dry, liq,
-                         gas, mixed, dryLiveTotal_);
-            for (int pass = 0; pass < 5; ++pass) {
-                std::uint32_t bestD = 0, bestN = 0;
-                for (std::uint32_t d = 0; d < kMacroDim; ++d)
-                    if (depthHist[d] > bestN) { bestN = depthHist[d]; bestD = d; }
-                if (bestN == 0) break;
-                std::fprintf(stderr, "[medium-dbg]   глубина %c=%u: %u cells\n",
-                             kAxisName[depthAxis], bestD, bestN);
-                depthHist[bestD] = 0;
-            }
-            // Топ КОЛОНН вдоль гравитации — водопады видны адресами столбов.
-            // Ключ колонны = пара поперечных координат, тоже от фрейма.
-            static std::uint32_t colHist[kMacroDim * kMacroDim];
-            std::memset(colHist, 0, sizeof colHist);
-            for (std::uint32_t ci : liveCis)
-                ++colHist[coord_of(ci, crossA) +
-                          coord_of(ci, crossB) * kMacroDim];
-            for (int pass = 0; pass < 4; ++pass) {
-                std::uint32_t bestI = 0, bestN = 0;
-                for (std::uint32_t i = 0; i < kMacroDim * kMacroDim; ++i)
-                    if (colHist[i] > bestN) { bestN = colHist[i]; bestI = i; }
-                if (bestN == 0) break;
-                std::fprintf(stderr,
-                             "[medium-dbg]   колонна %c=%u %c=%u: %u cells\n",
-                             kAxisName[crossA], bestI % kMacroDim,
-                             kAxisName[crossB], bestI / kMacroDim, bestN);
-                colHist[bestI] = 0;
-            }
-        }
-    }
     if (!lazyDirty_.empty()) {
         mirror.mark_dirty(lazyDirty_.data(), lazyDirty_.size());
-        lazyTotal_ += static_cast<std::uint32_t>(lazyDirty_.size());
         wake_cells(lazyDirty_.data(), lazyDirty_.size(), world, mirror);
     }
 }
