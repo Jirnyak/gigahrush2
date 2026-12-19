@@ -75,11 +75,7 @@ vec3 eye_medium_colour(EyeMedium m, vec3 envLight) {
     float invD = 1.0 / max(m.depth, 1e-4);
     vec3 avgAlb = m.tint * invD;
     vec3 emitOut = m.glow / (vec3(1.0) + m.glow * 0.55);
-    return avgAlb * (envLight * 0.62 + vec3(0.012)) + emitOut;
-}
-
-vec3 eye_medium_colour(EyeMedium m) {
-    return eye_medium_colour(m, vec3(0.08));
+    return avgAlb * (envLight * 0.62) + emitOut;
 }
 
 vec3 eye_medium_apply(vec3 lit, EyeMedium m, vec3 envLight) {
@@ -87,13 +83,9 @@ vec3 eye_medium_apply(vec3 lit, EyeMedium m, vec3 envLight) {
     float invD = 1.0 / max(m.depth, 1e-4);
     vec3 avgAlb = m.tint * invD;
     vec3 trans = exp(-m.od);
-    vec3 scatterCol = avgAlb * (envLight * 0.62 + vec3(0.012));
+    vec3 scatterCol = avgAlb * (envLight * 0.62);
     vec3 emitOut = m.glow / (vec3(1.0) + m.glow * 0.55);
     return lit * trans + scatterCol * (vec3(1.0) - trans) + emitOut;
-}
-
-vec3 eye_medium_apply(vec3 lit, EyeMedium m) {
-    return eye_medium_apply(lit, m, vec3(0.08));
 }
 
 #endif

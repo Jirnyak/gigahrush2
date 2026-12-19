@@ -657,8 +657,8 @@ vec3 shade_glass(vec3 bgLit, vec3 rd, vec3 pGlass, vec3 nGlass, uint glassMat,
     if ((skip & kSkipRmLit) == 0u)
         surface_env_and_spec(pGlass, glassN, -rd, 72.0, pc.torus.x,
                              glassEnv, glassSpec);
-    vec3 paneLit = glassAlb * (glassEnv * 0.52 + vec3(0.004)) * mix(1.0, 0.18, frameRim);
-    vec3 reflCol = ((glassEnv * 0.65 + vec3(0.006, 0.009, 0.011)) * fresnel
+    vec3 paneLit = glassAlb * (glassEnv * 0.52) * mix(1.0, 0.18, frameRim);
+    vec3 reflCol = (glassEnv * 0.65 * fresnel
                    + glassSpec * (0.48 * (0.35 + 0.65 * fresnel)))
                    * (1.0 - 0.55 * grimeMask) * (1.0 - 0.70 * frameRim);
     vec3 sodaTint = mix(vec3(1.0), vec3(0.91, 0.98, 0.95), 1.0 - trans * 0.75);
@@ -720,7 +720,7 @@ vec3 shade_medium_and_liquid(vec3 lit, EyeMedium m, vec3 ro, vec3 rd,
     }
     vec3 outCol = eye_medium_apply(lit, m, envLight);
     if (liqHit && (skip & kSkipRmLit) == 0u) {
-        outCol += (envLight * 0.44 + vec3(0.006, 0.008, 0.010)) * fresnel
+        outCol += envLight * 0.44 * fresnel
                 + liqSpec * (0.64 * (0.28 + 0.72 * fresnel));
     }
     return outCol;
@@ -767,7 +767,7 @@ void main() {
             miss = shade_medium_and_liquid(miss, gMedium, ro, rd,
                                            gLiqHit && (skip & kSkipRmMed) == 0u,
                                            gLiqT, gLiqN, gGasT, timeSec, skip,
-                                           vec3(0.04));
+                                           vec3(0.0));
             if (gMedium.depth > kMediumOpaque) {
                 vec3 pOp = ro + rd * h.t;
                 vec4 clipOp = pc.viewProj * vec4(pOp, 1.0);
