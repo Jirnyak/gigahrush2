@@ -145,15 +145,11 @@ public:
     // Сбрасывает и набор этажей: set_floors() звать только ПОСЛЕ init()
     void init();
 
-    void set_floors(const std::int16_t* labels, std::uint32_t count);
-
     void set_floors_from(const FloorRegistry& reg);
 
     std::uint32_t floor_count() const {
         return static_cast<std::uint32_t>(floors_.size());
     }
-
-    MacroStats step(NpcPool& pool, const MacroParams& params);
 
     MacroStats step_world(NpcPool& pool, std::uint64_t simTick,
                           const MacroParams& params);
@@ -186,6 +182,8 @@ public:
     std::uint32_t latched_target() const { return latchedTarget_; }
 
 private:
+    void set_floors(const std::int16_t* labels, std::uint32_t count);
+
     MacroStats step_impl(NpcPool& pool, const MacroParams& params,
                          std::uint64_t deltaTicks, std::uint32_t stepUnits,
                          std::uint64_t tenthsAdvance, float stepYearFrac,

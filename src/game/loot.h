@@ -45,16 +45,4 @@ ThingCensus thing_census(const Registry& reg, NpcPool& pool, LayerId layer);
 // Total rouble value of an inventory. For the HUD and the extraction score.
 std::int32_t inventory_value(const Inventory& inv);
 
-// Inspect and manually loot items from a nearby persistent corpse on interaction.
-struct CorpseLootResult {
-    bool foundCorpse = false;
-    std::int32_t roublesGained = 0;
-    std::uint32_t itemsTaken = 0;
-};
-
-CorpseLootResult loot_corpse_interact(Registry& reg, NpcPool& pool, EventBus& bus,
-                                       NpcId to, LayerId layer,
-                                       const vec3& fromPos, float maxReach,
-                                       std::uint64_t tick);
-
 } // namespace giga::game

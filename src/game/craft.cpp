@@ -208,7 +208,7 @@ DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
     return out;
 }
 
-bool craft_learn(CraftingState& st, ItemId id) {
+static bool craft_learn(CraftingState& st, ItemId id) {
     if (!item_valid(id)) return false;
     if ((craft_recipe(id).flags & kCraftDiscoverable) == 0) return false;
     if (craft_known(st, id)) return false;
@@ -217,7 +217,7 @@ bool craft_learn(CraftingState& st, ItemId id) {
     return true;
 }
 
-std::uint32_t craft_learn_from_source(CraftingState& st, std::size_t index) {
+static std::uint32_t craft_learn_from_source(CraftingState& st, std::size_t index) {
     if (index >= kCraftSourceCount) return 0;
     const CraftSource& src = kCraftSources[index];
     std::uint32_t learned = 0;

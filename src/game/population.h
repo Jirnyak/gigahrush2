@@ -11,9 +11,6 @@ namespace giga::game {
 NpcId seed_floor_from_spec(NpcPool& pool, int floor, const FloorSpec& spec,
                            std::uint32_t seed);
 
-void seed_pocket(NpcPool& pool, NpcId id, int floor, const FloorSpec& spec,
-                 std::uint32_t r);
-
 struct RecordBirth {
     std::int16_t floor = kNoFloorLabel;
     std::uint8_t cx = 0, cy = 0, cz = 0;

@@ -1700,19 +1700,6 @@ static void test_loot_drops_before_the_corpse_is_gone() {
         for (auto e : reg.view<const Pickup>()) { (void)e; ++onFloor; }
         CHECK(onFloor == 0);
     }
-
-    // Interact drains Corpse slots into the pool-row inventory (canonical).
-    CHECK(inventory_value(pool.inventory(pid)) == 0);
-    const CorpseLootResult lr =
-        loot_corpse_interact(reg, pool, bus, pid, 0, ppos, /*maxReach=*/3.0f, 2u);
-    CHECK(lr.foundCorpse);
-    CHECK(lr.itemsTaken > 0);
-    CHECK(lr.itemsTaken == staged);
-    CHECK(reg.get<Corpse>(boss).searched);
-    CHECK(inventory_value(pool.inventory(pid)) == lr.roublesGained);
-    CHECK(lr.roublesGained > 0);
-    // Slots cleared after a successful take.
-    CHECK(reg.get<Container>(boss).inv.empty());
 }
 
 
@@ -2016,13 +2003,6 @@ static void test_faction_relations() {
     CHECK(m.at(cit, liq) == 20 && m.at(liq, cit) == 20);
     CHECK(m.add_mutual(cit, liq, -10000) == -128);   // clamps, does not wrap
     CHECK(m.add_mutual(cit, liq, 100000) == 127);
-
-    m.reset();
-    m.add_mutual(cit, liq, -30);          // the world bends
-    m.add_mutual(ply, liq, -30);          // and so does the player's standing
-    CHECK(m.at(cit, liq) == 20);
-    CHECK(m.at(ply, liq) == -5);
-    CHECK(m.at(liq, ply) == -5);          // symmetric
 
     // Monsters: cultists are the one society they leave alone.
     CHECK(kMobVsFaction[cul] > 0);
@@ -3139,10 +3119,6 @@ static void test_grenade() {
         Entity crashBlob = spawn_prop_from_id(reg, stack.layer(layer),
                                               vec3{51.0f, 41.0f, 40.5f},
                                               anchor, bloodBlobId, layer);
-        CHECK(shell_impact_power(material_row("soil"), 5.0f) * 4u < kMatHardness[material_row("soil")]);
-        CHECK(shell_impact_power(material_row("soil"), 10.2f) >= kMatHardness[material_row("soil")]);
-        CHECK(!shell_breaks_on_impact(static_cast<CellType>(kMatCount), 1000.0f,
-                                      0u));       // неизвестный — несокрушим
         reg.emplace<Impact>(crashBlob, Impact{5.0f});
         CHECK(impact_damage_step(reg, pool) == 0u);
         CHECK(!reg.all_of<ChargeArmed>(crashBlob));

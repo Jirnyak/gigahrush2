@@ -89,7 +89,6 @@ inline bool item_lights(ItemId id) {
 }
 
 ItemId slot_lit(const Inventory& inv, const Equipped& eq, EquipSlot slot);
-ItemId hand_lit(const Inventory& inv, const Equipped& eq, bool right);
 
 enum class HandVerb : std::uint8_t { Swing, Shoot, Throw, Switch };
 HandVerb hand_verb(ItemId id);

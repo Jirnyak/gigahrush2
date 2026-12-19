@@ -85,8 +85,6 @@ void bake_antourage(const World& w, int number, unsigned seed,
 void antourage_index_anchors(const World& w, AntourageBake& b);
 
 bool antourage_alive(const AntourageInstance& it);
-bool antourage_alive(const WireChain& c);
-bool antourage_alive(const ClothSheet& s);
 
 std::uint8_t wire_live_pins(const WireChain& c);
 std::uint32_t cloth_live_pins(const ClothSheet& s);

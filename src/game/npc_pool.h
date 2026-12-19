@@ -164,16 +164,6 @@ struct NpcChunkedColumn {
             if (c != nullptr) return true;
         return false;
     }
-    std::uint32_t live_chunks() const {
-        std::uint32_t n = 0;
-        for (const T* c : chunks)
-            if (c != nullptr) ++n;
-        return n;
-    }
-    std::size_t resident_bytes() const {
-        return std::size_t(live_chunks()) * kNpcChunkRows * sizeof(T) +
-               sizeof(chunks);
-    }
 };
 
 inline constexpr std::int16_t kRelAffinityMin = -127;
@@ -283,8 +273,6 @@ public:
         return (kNpcPoolSize - count_) + freeCount_;
     }
 
-    std::size_t resident_bytes() const;
-
     void save_rows(std::vector<std::uint8_t>& out) const;
 
     bool load_rows(const std::uint8_t* bytes, std::size_t n);
@@ -335,7 +323,6 @@ public:
     // body swap an elevator ride performs ([needs.h]).
     Needs&         needs(NpcId id)     { return hot_or_cold_needs(id); }
     const Needs&   needs(NpcId id) const { return hot_or_cold_needs(id); }
-    std::array<Relationship, kRelSlots>& relations(NpcId id);
     const std::array<Relationship, kRelSlots>* relations_if_present(NpcId id) const;
     bool has_names() const { return name_.any(); }
     bool set_relation(NpcId a, NpcId b, std::int16_t affinity,
@@ -357,6 +344,7 @@ public:
     bool arena_bound(NpcId id) const { return idSlot_[id] != kInvalidHotSlot; }
 
 private:
+    std::array<Relationship, kRelSlots>& relations(NpcId id);
     void grow_live_columns(std::uint32_t rows);
 
     // Двухъярусный доступ: связанный id читает/пишет арену, холодный — чанк

@@ -605,7 +605,7 @@ PinTally prop_pins_sync(Registry& reg, LevelStack& stack, LayerId watch,
     return t;
 }
 
-Entity pin_owner(const Registry& reg, LayerId layer, const SubRayHit& hit) {
+static Entity pin_owner(const Registry& reg, LayerId layer, const SubRayHit& hit) {
     const PinQueue* q = reg.ctx().find<PinQueue>();
     if (q == nullptr) return entt::null;
     const int A[3] = {hit.cx * kSubDim + hit.sx, hit.cy * kSubDim + hit.sy,
@@ -692,12 +692,12 @@ bool solid_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
 }
 
 
-Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
-                  const SubVoxelAnchor& anchor, Interactable::Kind kind,
-                  PropFallMode fallMode, std::uint32_t meshKind,
-                  LayerId layer, float yaw,
-                  std::uint8_t matId, std::uint8_t flags,
-                  bool gateAnchor)
+static Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
+                         const SubVoxelAnchor& anchor, Interactable::Kind kind,
+                         PropFallMode fallMode, std::uint32_t meshKind,
+                         LayerId layer, float yaw,
+                         std::uint8_t matId, std::uint8_t flags,
+                         bool gateAnchor)
 {
     if (!vec3_finite(worldPos) || !std::isfinite(yaw) || anchor.face >= 6 ||
         anchor.subX >= kSubDim || anchor.subY >= kSubDim ||
@@ -784,31 +784,6 @@ Entity spawn_prop_body(Registry& reg, LayerId layer, const vec3& pos,
     mesh.flags = 0;
     reg.emplace<PropMesh>(e, mesh);
     return e;
-}
-
-Entity spawn_anchor_carrier(Registry& reg, const World& world,
-                            const vec3& worldPos, const SubVoxelAnchor& anchor,
-                            LayerId layer, bool gateAnchor)
-{
-    if (!vec3_finite(worldPos) || anchor.face >= 6 ||
-        anchor.subX >= kSubDim || anchor.subY >= kSubDim ||
-        anchor.subZ >= kSubDim)
-        return entt::null;
-    const int cx = wrap_macro(anchor.cx);
-    const int cy = wrap_macro(anchor.cy);
-    const int cz = wrap_macro(anchor.cz);
-    const AnchorUV uv =
-        anchor_face_uv(anchor.face, anchor.subX, anchor.subY, anchor.subZ);
-    if (gateAnchor &&
-        !anchor_alive(world, cx, cy, cz, anchor.face, uv.u, uv.v)) {
-        return entt::null;
-    }
-    Entity carrier = reg.create();
-    reg.emplace<Transform>(carrier, worldPos, layer);
-    reg.emplace<SubVoxelAnchor>(
-        carrier, SubVoxelAnchor{cx, cy, cz, anchor.subX, anchor.subY,
-                                anchor.subZ, anchor.face});
-    return carrier;
 }
 
 static void publish_interact_supply(EventBus* bus, const Transform* tr,
@@ -1116,10 +1091,6 @@ bool interact_fits_room(InteractId id,
     for (std::size_t v = 0; v < kVerbCount; ++v)
         if (pv[v] > 0 && declared[v] >= pv[v]) return true;
     return false;
-}
-
-bool interact_fits_room(InteractId id, const Room& r) {
-    return interact_fits_room(id, r.declared);
 }
 
 int room_stand_spots(const World& world, const FloorRooms& rooms,

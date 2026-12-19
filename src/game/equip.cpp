@@ -64,10 +64,6 @@ ItemId slot_lit(const Inventory& inv, const Equipped& eq, EquipSlot slot) {
     return item_lights(it) ? it : kInvalidItem;
 }
 
-ItemId hand_lit(const Inventory& inv, const Equipped& eq, bool right) {
-    return slot_lit(inv, eq, hand_slot(right));
-}
-
 ItemId equipped_item(const Inventory& inv, const Equipped& eq, EquipSlot slot) {
     const int idx = equipped_index(inv, eq, slot);
     return idx >= 0 ? inv.slots[idx].item : kInvalidItem;

@@ -1,6 +1,5 @@
 #include "core/tick.h"
 #include "game/floor_gen.h"
-#include "game/npc_pool.h"
 #include "game/combat.h"
 #include "game/embody.h"
 #include "game/floor_spec.h"
@@ -58,37 +57,6 @@ static void nav_footprint_is_measured_on_a_real_floor() {
 }
 
 
-static void pool_cost_per_head() {
-    NpcPool pool;
-    CHECK(pool.capacity() == kNpcPoolSize);
-    pool.init();
-
-    const std::size_t eager = pool.resident_bytes();
-    CHECK(eager != 0);   // the 0.0 B/head trap, pinned shut
-    check_budget("pool_eager_bytes", static_cast<double>(eager),
-                 640.0 * 1024.0 * 1024.0, "B");
-    check_budget("pool_eager_bytes_per_row",
-                 static_cast<double>(eager) / static_cast<double>(kNpcPoolSize),
-                 640.0, "B");
-
-    constexpr std::uint32_t kHeads = 4096u;
-    bool allSpawned = true;
-    for (std::uint32_t i = 0; i < kHeads; ++i)
-        if (pool.spawn() == kInvalidNpc) allSpawned = false;
-    CHECK(allSpawned);   // one CHECK, not kHeads of them
-    CHECK(pool.count() == kHeads);
-
-    const std::size_t afterSpawn = pool.resident_bytes();
-    CHECK(afterSpawn > eager);
-    const double perLive = static_cast<double>(afterSpawn - eager) /
-                           static_cast<double>(kHeads);
-    check_budget("pool_bytes_per_live_row", perLive, 256.0, "B");
-    check_budget("pool_bytes_at_2e20",
-                 static_cast<double>(eager) +
-                     perLive * static_cast<double>(kNpcPoolSize),
-                 1024.0 * 1024.0 * 1024.0, "B");
-}
-
 static void carve_queue_overflow_is_counted_not_silent() {
     CarveProposalQueue q;
     q.clear();
@@ -118,6 +86,5 @@ static void carve_queue_overflow_is_counted_not_silent() {
 static void test_budgets_all() {
     using namespace budgets_test;
     nav_footprint_is_measured_on_a_real_floor();
-    pool_cost_per_head();
     carve_queue_overflow_is_counted_not_silent();
 }

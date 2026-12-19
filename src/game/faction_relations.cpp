@@ -38,8 +38,6 @@ std::int8_t FactionRelations::add_mutual(std::uint8_t a, std::uint8_t b, int del
     return nv;
 }
 
-void FactionRelations::reset() { *this = kBaseFactionMatrix; }
-
 std::uint8_t rel_row(const NpcPool& pool, NpcId id) {
     // const_cast: NpcPool's accessors are non-const by design (it is an SoA table
     // meant to be written through), but this is genuinely a read.

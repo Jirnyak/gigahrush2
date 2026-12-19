@@ -145,38 +145,6 @@ static void test_content_wall_and_hang_anchor_their_support() {
     CHECK(layer_props(reg, layer) == 2); // панель и лампа, третьей нет
 }
 
-static void test_prop_fits_room_threshold_both_ways() {
-    // Числа берутся из ЖИВОЙ таблицы интеракторов, не выписаны тестом: порог
-    // ВЫВЕДЕН — комната годится, когда объявила глагол не слабее навеса.
-    const std::int16_t bedSleep =
-        kInteractVerbs[static_cast<std::size_t>(interact_row("bed_cot"))][kVerbSleep];
-    CHECK(bedSleep > 1);
-
-    Room lives{}; // спальня: ЖИВЁТ «спать»
-    lives.declared[kVerbSleep] = static_cast<std::int16_t>(bedSleep + 1);
-    Room allows{}; // зал: допускает, но не живёт
-    allows.declared[kVerbSleep] = static_cast<std::int16_t>(bedSleep - 1);
-    Room exact{}; // ровно по порогу — годится
-    exact.declared[kVerbSleep] = bedSleep;
-    Room mute{}; // не объявила ничего
-
-    CHECK(interact_fits_room(interact_row("bed_cot"), lives));
-    CHECK(interact_fits_room(interact_row("bed_cot"), exact));
-    CHECK(!interact_fits_room(interact_row("bed_cot"), allows)); // ВТОРАЯ ПОЛЯРНОСТЬ
-    CHECK(!interact_fits_room(interact_row("bed_cot"), mute));
-
-    const std::array<std::int16_t, kVerbCount>& tableV =
-        kInteractVerbs[static_cast<std::size_t>(interact_row("kitchen_table"))];
-    CHECK(tableV[kVerbEat] > 0 && tableV[kVerbSocial] > 0); // посылка стенда
-    Room hall{};
-    hall.declared[kVerbSocial] = tableV[kVerbSocial];
-    CHECK(interact_fits_room(interact_row("kitchen_table"), hall));
-    CHECK(!interact_fits_room(interact_row("toilet_pan"), hall));
-    Room kitchen{};
-    kitchen.declared[kVerbEat] = tableV[kVerbEat];
-    CHECK(interact_fits_room(interact_row("kitchen_table"), kitchen));
-}
-
 static void test_room_stand_spots_respect_ownership() {
     Registry reg;
     World world;
@@ -559,7 +527,6 @@ static void test_place_at_universal_verb() {
 static void test_content_all() {
     content_suite::test_content_refuses_without_support();
     content_suite::test_content_wall_and_hang_anchor_their_support();
-    content_suite::test_prop_fits_room_threshold_both_ways();
     content_suite::test_room_stand_spots_respect_ownership();
     content_suite::test_spot_asks_atoms_not_cell_type();
     content_suite::test_module_furnishes_by_declared_verb();

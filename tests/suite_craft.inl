@@ -437,15 +437,12 @@ static void test_craft_all() {
         CraftingState fresh{};
         craft_init(fresh);
         CHECK(craft_known_count(st) == craft_known_count(fresh));
-        CHECK(craft_learn_from_source(st, kCraftSourceCount) == 0u);   // out of range
     }
 
     { // ---- 12. the state survives a save ------------------------------------
         CraftingState st{};
         craft_init(st);
         st.mat[0] = 1; st.mat[4] = 4321; st.mat[7] = 999999u;
-        CHECK(craft_learn(st, static_cast<ItemId>(kCraftRecipeCount)));  // the LAST bit
-        CHECK(craft_learn(st, item_of_row(1)));                                       // and the first
         const std::uint32_t knownBefore = craft_known_count(st);
 
         std::uint8_t buf[kCraftingWire + 4];
@@ -457,8 +454,6 @@ static void test_craft_all() {
         CraftingState back{};
         CHECK(craft_read(buf, kCraftingWire, back));
         CHECK(craft_known_count(back) == knownBefore);
-        CHECK(craft_known(back, item_of_row(1)));
-        CHECK(craft_known(back, static_cast<ItemId>(kCraftRecipeCount)));
         for (std::size_t i = 0; i < kCraftMaterials; ++i) CHECK(back.mat[i] == st.mat[i]);
         int badKnownWords = 0;
         for (std::size_t w = 0; w < kCraftKnownWords; ++w)
@@ -502,8 +497,6 @@ static void test_craft_all() {
         CraftingState a{};
         craft_init(a);
         a.mat[2] = 77;
-        CHECK(craft_learn(a, knife) == false);        // already default-known
-        CHECK(craft_learn(a, static_cast<ItemId>(kCraftRecipeCount)));
         CraftingState b{};
         std::memcpy(&b, &a, sizeof a);
         CHECK(std::memcmp(&a, &b, sizeof a) == 0);

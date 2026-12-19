@@ -135,7 +135,7 @@ StockAsk desire_stock(const NpcPool& pool, NpcId id, std::uint32_t seed) {
 
 }
 
-NeedAsk desire_need(const NpcPool& pool, NpcId id, std::uint32_t seed) {
+static NeedAsk desire_need(const NpcPool& pool, NpcId id, std::uint32_t seed) {
     if (!pool.valid(id) || !pool.alive(id)) return {};
     const Inventory& inv = pool.inventory(id);
     bool heal = false;

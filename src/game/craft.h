@@ -151,12 +151,6 @@ DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
                                     LayerId layer = 0u, vec3 pos = {},
                                     std::uint32_t actor = 0u);
 
-// Learn one recipe. Returns false when it was already known or is not
-// discoverable.
-bool craft_learn(CraftingState& st, ItemId id);
-
-std::uint32_t craft_learn_from_source(CraftingState& st, std::size_t index);
-
 // The source a given item teaches, or kCraftSourceCount if it teaches nothing.
 std::size_t craft_source_for_item(ItemId id);
 

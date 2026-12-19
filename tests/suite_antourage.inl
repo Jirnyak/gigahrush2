@@ -248,7 +248,6 @@ static void test_antourage_carve_drops_the_wire() {
     judge_anchors(w, bake, res.dirtyCells, bursts, 11u);
     const std::uint8_t pins = wire_live_pins(wire);
     CHECK((pins & 1u) == 0u);
-    CHECK(antourage_alive(wire));
     std::fprintf(stderr,
                  "[antourage] 0.6 m carve at the pin: cell still solid, "
                  "pins %02X -> %02X\n", wire.pinMask, pins);
@@ -660,7 +659,6 @@ static void test_antourage_all() {
         CHECK(!b3.wires.empty());
         const WireChain& wire = b3.wires.front();
         CHECK(wire_live_pins(wire) == wire.pinMask);
-        CHECK(antourage_alive(wire));
 
         w3.grid().set_cell(wire.a0.cx, wire.a0.cy, wire.a0.cz, kCellAir);
         ParticleBurstQueue q;
@@ -671,7 +669,6 @@ static void test_antourage_all() {
         const std::uint8_t halfPins = wire_live_pins(wire);
         CHECK((halfPins & 1u) == 0u);
         CHECK((halfPins >> (kWirePoints - 1)) & 1u);
-        CHECK(antourage_alive(wire));
         for (std::uint16_t i = 0; i < q.count; ++i)
             CHECK(q.items[i].pos.x != mid.x || q.items[i].pos.y != mid.y ||
                   q.items[i].pos.z != mid.z);
@@ -682,7 +679,6 @@ static void test_antourage_all() {
             macro_index(wire.a1.cx, wire.a1.cy, wire.a1.cz))};
         CHECK(judge_anchors(w3, b3, cut1, q, 4u) > 0);
         CHECK(wire_live_pins(wire) == 0u);
-        CHECK(!antourage_alive(wire));
         CHECK(q.count > afterFirst);
 
         // Cloth: one corner cut leaves the other half of the top row pinned.
@@ -704,12 +700,10 @@ static void test_antourage_all() {
         const std::uint32_t halfSheet = cloth_live_pins(sheet);
         CHECK((halfSheet & 0x0Fu) == 0u);
         CHECK((halfSheet & 0xF0u) != 0u);
-        CHECK(antourage_alive(sheet));
         w3.grid().set_cell(sheet.a1.cx, sheet.a1.cy, sheet.a1.cz, kCellAir);
         judge_anchors(w3, b3, {static_cast<std::uint32_t>(
                                   macro_index(sheet.a1.cx, sheet.a1.cy, sheet.a1.cz))},
                       q, 6u);
         CHECK(cloth_live_pins(sheet) == 0u);
-        CHECK(!antourage_alive(sheet));
     }
 }

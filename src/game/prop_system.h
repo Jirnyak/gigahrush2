@@ -54,7 +54,6 @@ struct PropMesh {
 };
 
 struct FloorRooms;
-struct Room;
 struct AntourageBake;
 struct DetachedPiece;
 
@@ -64,13 +63,6 @@ struct PendingDetachedProp {
     vec3 pos;
     vec3 impulse;
 };
-
-Entity spawn_prop(Registry& reg, const World& world, const vec3& worldPos,
-                  const SubVoxelAnchor& anchor, Interactable::Kind kind,
-                  PropFallMode fallMode, std::uint32_t meshKind,
-                  LayerId layer = 0, float yaw = 0.0f,
-                  std::uint8_t matId = 0, std::uint8_t flags = 0,
-                  bool gateAnchor = true);
 
 struct PropOf {
     PropId id;
@@ -83,10 +75,6 @@ Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPo
 
 Entity spawn_prop_body(Registry& reg, LayerId layer, const vec3& pos,
                        const vec3& vel, const quat& q, PropId id, float massKg);
-
-Entity spawn_anchor_carrier(Registry& reg, const World& world,
-                            const vec3& worldPos, const SubVoxelAnchor& anchor,
-                            LayerId layer = 0, bool gateAnchor = true);
 
 Entity attach_prop_interact(Registry& reg, Entity prop, InteractId id);
 
@@ -138,7 +126,6 @@ int room_stand_spots(const World& world, const FloorRooms& rooms,
 
 bool interact_fits_room(InteractId id,
                         std::span<const std::int16_t, kVerbCount> declared);
-bool interact_fits_room(InteractId id, const Room& r);
 
 struct SeedFace {
     int axis = 2;
@@ -217,8 +204,6 @@ struct PinTally {
 
 PinTally prop_pins_sync(Registry& reg, LevelStack& stack, LayerId watch = kInvalidLayer,
                         std::vector<std::uint32_t>* cells = nullptr);
-
-Entity pin_owner(const Registry& reg, LayerId layer, const SubRayHit& hit);
 
 bool solid_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
                  const vec3& a, const vec3& b, SubRayHit& out, Entity& prop,

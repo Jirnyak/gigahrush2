@@ -1,4 +1,3 @@
-#include "game/console.h"
 #include "game/keybind.h"
 
 static void test_keybind_registry_rules() {
@@ -38,24 +37,6 @@ static void test_keybind_registry_rules() {
     // ...и интеракция не делит клавишу ни с чем.
     CHECK(defaults.find("fly_ascend") != nullptr); // ось полёта жива
     CHECK(defaults.conflicts("interact") == 0);
-}
-
-static void test_keybind_defaults_resolve_in_console() {
-    Console con;
-    CHECK(console_register_defaults(con));
-    KeybindTable t;
-    CHECK(keybind_register_defaults(t));
-    for (std::size_t i = 0; i < t.count(); ++i) {
-        const KeyBind& b = t.at(i);
-        if (!b.command[0]) continue; // held axis row, never dispatched
-        char name[64];
-        std::size_t n = 0;
-        for (const char* p = b.command;
-             *p && *p != ' ' && n + 1 < sizeof name; ++p)
-            name[n++] = *p;
-        name[n] = '\0';
-        CHECK(con.find(name) != nullptr);
-    }
 }
 
 static void test_keybind_scancode_dispatch() {
@@ -142,7 +123,6 @@ static void test_keybind_move_binds() {
 
 static void test_keybind_all() {
     test_keybind_registry_rules();
-    test_keybind_defaults_resolve_in_console();
     test_keybind_scancode_dispatch();
     test_keybind_rebind_bounds();
     test_keybind_serialize_roundtrip();

@@ -54,8 +54,6 @@ struct NeedAsk {
     std::uint16_t amount = 0;
 };
 
-NeedAsk desire_need(const NpcPool& pool, NpcId id, std::uint32_t seed);
-
 enum class DesireOutcome : std::uint8_t {
     Silent,
     NoNeed,

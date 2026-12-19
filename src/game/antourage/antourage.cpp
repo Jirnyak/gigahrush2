@@ -614,6 +614,9 @@ void antourage_detach_step(const World& w, std::vector<DetachedPiece>& pieces,
     }
 }
 
+static bool antourage_alive(const WireChain& c) { return wire_live_pins(c) != 0u; }
+static bool antourage_alive(const ClothSheet& s) { return cloth_live_pins(s) != 0u; }
+
 namespace {
 
 std::uint32_t anchor_cell(const SubVoxelAnchor& a) {
@@ -764,8 +767,5 @@ std::uint32_t cloth_live_pins(const ClothSheet& s) {
     if ((s.loose & kLooseA1) != 0) m &= ~kRight;
     return m;
 }
-
-bool antourage_alive(const WireChain& c) { return wire_live_pins(c) != 0u; }
-bool antourage_alive(const ClothSheet& s) { return cloth_live_pins(s) != 0u; }
 
 } // namespace giga::game

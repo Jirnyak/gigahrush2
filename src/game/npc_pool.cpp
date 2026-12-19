@@ -20,12 +20,6 @@ void grow_column(std::vector<T>& col, std::uint32_t rows) {
 }
 
 template <class T>
-std::size_t column_bytes(const std::vector<T>& col) {
-    return col.capacity() * sizeof(T);
-}
-
-// Отдать память, не только clear: иначе column_bytes считал бы пустую колонку занятой
-template <class T>
 void drop_column(std::vector<T>& col) {
     col.clear();
     col.shrink_to_fit();
@@ -399,31 +393,6 @@ const std::array<char, kNameLen>& NpcPool::surname(NpcId id) const {
     if (s != kInvalidHotSlot) return arenaSurname_[s];
     const auto* row = surname_.peek(id);
     return row != nullptr ? *row : kBlankName;
-}
-
-std::size_t NpcPool::resident_bytes() const {
-    // Малые EAGER-колонки + LIVE + чанки + арена + таблицы соответствия;
-    // slotInBucket_ и корзины этажей считаются честно (аудит, разб. 3.6)
-    std::size_t buckets = 0;
-    for (const std::vector<NpcId>& b : floorBuckets_)
-        buckets += b.capacity() * sizeof(NpcId);
-    return column_bytes(flags_) + column_bytes(faction_) + column_bytes(hp_) +
-           column_bytes(floor_) + column_bytes(cx_) +
-           column_bytes(cy_) + column_bytes(cz_) + column_bytes(heightMm_) +
-           column_bytes(age_) + column_bytes(sex_) + column_bytes(look_) +
-           column_bytes(rpg_) +
-           column_bytes(account_) + column_bytes(gen_) +
-           column_bytes(nextFree_) + column_bytes(slotInBucket_) + buckets +
-           name_.resident_bytes() + surname_.resident_bytes() +
-           rel_.resident_bytes() + inv_.resident_bytes() +
-           needs_.resident_bytes() +
-           arenaInv_.capacity() * sizeof(Inventory) +
-           arenaNeeds_.capacity() * sizeof(Needs) +
-           arenaRel_.capacity() * sizeof(std::array<Relationship, kRelSlots>) +
-           (arenaName_.capacity() + arenaSurname_.capacity()) * kNameLen +
-           slotId_.capacity() * sizeof(NpcId) +
-           idSlot_.capacity() * sizeof(std::uint32_t) +
-           arenaFree_.capacity() * sizeof(std::uint32_t);
 }
 
 namespace {

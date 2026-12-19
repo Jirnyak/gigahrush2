@@ -30,16 +30,22 @@ int main() {
 
     MacroSim macro;
     macro.init();
-    MacroParams p;
-    p.daysPerTick = 7;  // weekly ticks
+    const MacroParams p = MacroParams::world_calendar();
+    std::uint64_t simTick = 0;
 
     auto measure = [&](const MacroParams& params, const char* label) {
         const int warmup = 5;
         const int iters = 200;
-        for (int i = 0; i < warmup; ++i) macro.step(pool, params);
+        for (int i = 0; i < warmup; ++i) {
+            simTick += kMacroStepTicks;
+            macro.step_world(pool, simTick, params);
+        }
         auto t0 = std::chrono::steady_clock::now();
         MacroStats last{};
-        for (int i = 0; i < iters; ++i) last = macro.step(pool, params);
+        for (int i = 0; i < iters; ++i) {
+            simTick += kMacroStepTicks;
+            last = macro.step_world(pool, simTick, params);
+        }
         auto t1 = std::chrono::steady_clock::now();
         double ms = std::chrono::duration<double, std::milli>(t1 - t0).count() /
                     static_cast<double>(iters);
@@ -52,18 +58,7 @@ int main() {
                     (static_cast<double>(pool.count()) / (ms / 1000.0)) / 1e6);
     };
 
-    // Phase 1: demographic sweep only (migration off — no floor band configured).
     measure(p, "demographic");
-
-    // Register 0..63 floor band for migration & social passes.
-    std::int16_t floors[64];
-    for (int i = 0; i < 64; ++i) floors[i] = static_cast<std::int16_t>(i);
-    macro.set_floors(floors, 64);
-
-    MacroParams pm = p;
-    pm.migrateRecordsPerTick = 65536;
-    pm.migrateRatePerYear = 1.0f;
-    measure(pm, "migration");
 
     return 0;
 }

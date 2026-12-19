@@ -244,39 +244,6 @@ int MacroSim::floor_index(std::int16_t label) const {
     return static_cast<int>(floorIdx_[static_cast<std::size_t>(n - kMinFloor)]);
 }
 
-MacroStats MacroSim::step(NpcPool& pool, const MacroParams& params) {
-    if (params.stepTicks > 0ull) {
-        const std::uint64_t deltaTicks = params.stepTicks;
-        const std::uint32_t stepUnits = ticks_to_step_units(deltaTicks);
-        const std::uint64_t beforeTenths = calendar_day_tenths(worldTick_);
-        const std::uint64_t afterTenths =
-            calendar_day_tenths(sat_add_u64(worldTick_, deltaTicks));
-        const std::uint64_t tenthsAdv =
-            afterTenths >= beforeTenths ? (afterTenths - beforeTenths) : 0ull;
-        return step_impl(pool, params, deltaTicks, stepUnits, tenthsAdv,
-                         calendar_year_frac(deltaTicks), true);
-    }
-
-    const int days = params.daysPerTick > 0 ? params.daysPerTick : 1;
-    const float yearFrac =
-        static_cast<float>(days) / static_cast<float>(kDaysPerYear);
-    const std::uint64_t units64 =
-        (static_cast<std::uint64_t>(days) * kMacroAgeUnitsPerYear +
-         kDaysPerYear / 2u) /
-        kDaysPerYear;
-    constexpr std::uint64_t kMaxU32 =
-        static_cast<std::uint64_t>(std::numeric_limits<std::uint32_t>::max());
-    const std::uint32_t stepUnits =
-        units64 == 0ull ? 1u
-                        : static_cast<std::uint32_t>(units64 > kMaxU32 ? kMaxU32 : units64);
-    const std::uint64_t deltaTicks =
-        (static_cast<std::uint64_t>(days) * kYearTicks + kDaysPerYear / 2u) /
-        kDaysPerYear;
-    const std::uint64_t tenthsAdv =
-        static_cast<std::uint64_t>(days) * kTenthsPerDay;
-    return step_impl(pool, params, deltaTicks, stepUnits, tenthsAdv, yearFrac, false);
-}
-
 MacroStats MacroSim::step_world(NpcPool& pool, std::uint64_t simTick,
                                 const MacroParams& params) {
     if (tick_ > 0ull && simTick <= worldTick_) {

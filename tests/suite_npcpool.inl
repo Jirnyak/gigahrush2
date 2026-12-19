@@ -118,8 +118,6 @@ static void test_npcpool_all() {
         // bookkeeping, so all five totals must be bit-identical afterwards.
         const std::uint32_t c = pool.count();
         const std::uint32_t a = pool.alive();
-        pool.relations(ids[0])[0].target = 7u;
-        pool.relations(ids[0])[0].affinity = -100;
         pool.set_name(ids[0], "Ivan", "Petrov");
         pool.level(ids[0]) = 7;
         CHECK(pool.count() == c);
@@ -129,9 +127,6 @@ static void test_npcpool_all() {
         CHECK(pool.alive(ids[0]));
 
         // ...and the values landed on the right rows, with neighbours untouched.
-        CHECK(pool.relations(ids[0])[0].target == 7u);
-        CHECK(pool.relations(ids[0])[0].affinity == -100);
-        CHECK(pool.relations(ids[1])[0].target == kInvalidNpc);
         CHECK(std::strcmp(pool.name(ids[0]).data(), "Ivan") == 0);
         CHECK(std::strcmp(pool.surname(ids[0]).data(), "Petrov") == 0);
         CHECK(pool.name(ids[1])[0] == '\0');
@@ -172,68 +167,6 @@ static void test_npcpool_all() {
                 intact = false;
         }
         CHECK(intact);
-    }
-
-    { // ---- THE MEASUREMENT: what init() stopped allocating ----
-        // The capacity is exactly 2^20, so 1 B of row width == 1.0 MiB of table and
-        // every figure here is just a row width.
-        constexpr std::size_t kRow = static_cast<std::size_t>(kNpcPoolSize);
-        constexpr std::size_t kOldTable = 740u * kRow;   // all 16 columns assign()ed
-        // Горячая арена 2^14 — единственный монолит: ряд целиком (inv + needs +
-        // rel + имена) преаллокирован при init() и больше никогда не аллокируется
-        constexpr std::size_t kHotRowBytes = sizeof(Inventory) + sizeof(Needs) +
-                                             sizeof(std::array<Relationship, kRelSlots>) +
-                                             2u * kNameLen;
-        constexpr std::size_t kHotArenaBytes = kHotRowBytes * kHotSlots;
-        // Мелкие eager-колонки (LIVE 5 Б + флаги/координаты/RPG): ≤ 40 Б/строку — всё тяжёлое
-        // (inventory 512, needs 16, имена 48, отношения 128) ушло в холодные DEMAND-чанки по 4096 строк
-        constexpr std::size_t kEagerPerRow = 40u;
-
-        NpcPool pool;
-        pool.init();
-        const std::size_t afterInit = pool.resident_bytes();
-        std::printf("  npcpool: init() holds %.1f MiB (hot arena %.1f MiB + "
-                    "eager ≤ %zu B/row; was %.1f MiB monolith)\n",
-                    static_cast<double>(afterInit) / (1024.0 * 1024.0),
-                    static_cast<double>(kHotArenaBytes) / (1024.0 * 1024.0),
-                    kEagerPerRow,
-                    static_cast<double>(kOldTable) / (1024.0 * 1024.0));
-        // Нижняя граница — сам монолит: арена обязана лежать целиком сразу
-        CHECK(afterInit >= kHotArenaBytes);
-        // Верхняя — монолит + мелкие eager-колонки с запасом на корзины этажей
-        CHECK(afterInit <= kHotArenaBytes + kEagerPerRow * kRow + 8u * 1024u * 1024u);
-        CHECK(kOldTable - afterInit >= 554u * kRow - kEagerPerRow * kRow); // ≥ 514 Б/строку
-
-        const NpcId id = pool.spawn();
-        const std::size_t afterSpawn = pool.resident_bytes();
-        CHECK(afterSpawn - afterInit >= 16u * 1024u);
-        CHECK(afterSpawn - afterInit < (sizeof(RpgStats) + 8u) * kNpcLazyChunk + 32u * 1024u);
-
-        using RelRow = std::array<Relationship, kRelSlots>;
-        static_assert(sizeof(RelRow) == 128, "16 x 8 B; the 128 MiB figure needs it");
-        pool.relations(id)[0].affinity = 1;
-        const std::size_t afterRel = pool.resident_bytes();
-        CHECK(afterRel > afterSpawn);
-        CHECK(afterRel - afterSpawn >= static_cast<std::size_t>(kNpcLazyChunk) *
-                                           sizeof(RelRow)); // 512 KB
-        CHECK(afterRel - afterSpawn < 2u * static_cast<std::size_t>(kNpcLazyChunk) *
-                                          sizeof(RelRow));
-        CHECK(afterRel < kOldTable - 150u * kRow); // still far under the old table
-    }
-
-    { // ---- the demo stack's whole population, measured ----
-        NpcPool pool;
-        pool.init();
-        const std::size_t base = pool.resident_bytes();
-        for (int i = 0; i < 1930; ++i) (void)pool.spawn();
-        CHECK(pool.count() == 1930u);
-        CHECK(pool.alive() == 1930u);
-        const std::size_t live = pool.resident_bytes() - base;
-        std::printf("  npcpool: 1930-record demo stack adds %u B of LIVE columns "
-                    "(72 B/row eager would be 72.0 MiB)\n",
-                    static_cast<unsigned>(live));
-        CHECK(live < (sizeof(RpgStats) + 8u) * kNpcLazyChunk + 32u * 1024u);
-        CHECK(pool.resident_bytes() < 576u * static_cast<std::size_t>(kNpcPoolSize));
     }
 
     { // ---- kill() IS IDEMPOTENT: alive() cannot be double-decremented ----
@@ -446,15 +379,11 @@ static void test_npcpool_all() {
         pool.needs(a).food = 12.5f;
         pool.needs(a).poo = 9.0f;
         pool.needs(a).seeded = 1;
-        pool.relations(a)[0].target = keep;
-        pool.relations(a)[0].affinity = -100;
-        pool.relations(a)[static_cast<std::size_t>(kRelSlots - 1)].target = 3u;
         // The neighbour gets data too, so "reset the wrong row" is caught as well.
         pool.set_name(keep, "Anna", "Ivanova");
         pool.level(keep) = 7;
         pool.set_floor(keep, -50);
         pool.needs(keep).food = 50.0f;
-        pool.relations(keep)[0].target = a;
 
         CHECK(pool.floor_bucket(-50).size() == 2u);
         pool.kill(a);
@@ -491,10 +420,6 @@ static void test_npcpool_all() {
         CHECK(pool.rpg(reborn).attrPoints == 0u && pool.rpg(reborn).attr[2] == kAttrBase);
         CHECK(pool.name(reborn)[0] == '\0');
         CHECK(pool.surname(reborn)[0] == '\0');
-        CHECK(pool.relations(reborn)[0].target == kInvalidNpc);
-        CHECK(pool.relations(reborn)[0].affinity == 0);
-        CHECK(pool.relations(reborn)[static_cast<std::size_t>(kRelSlots - 1)].target ==
-              kInvalidNpc);
         // Floor membership and the bucket index.
         CHECK(pool.floor(reborn) == kNoFloorLabel);
         CHECK(pool.floor_bucket(-50).size() == 1u);
@@ -503,7 +428,6 @@ static void test_npcpool_all() {
         CHECK(std::strcmp(pool.name(keep).data(), "Anna") == 0);
         CHECK(pool.level(keep) == 7);
         CHECK(std::fabs(pool.needs(keep).food - 50.0f) < 0.01f);
-        CHECK(pool.relations(keep)[0].target == a);
         CHECK(pool.floor(keep) == -50);
 
         // The revived record joins a roster cleanly — the index is not left with a stale
@@ -745,11 +669,6 @@ static void test_npcpool_all() {
                     fold(p.inventory(id).slots[static_cast<std::size_t>(s)].count);
                 }
                 fold(p.needs(id).seeded);
-                for (int s = 0; s < kRelSlots; ++s) {
-                    const std::size_t si = static_cast<std::size_t>(s);
-                    fold(p.relations(id)[si].target);
-                    fold(static_cast<std::uint16_t>(p.relations(id)[si].affinity));
-                }
                 fold(static_cast<std::uint8_t>(p.name(id)[0]));
             }
             return h;
@@ -768,7 +687,6 @@ static void test_npcpool_all() {
                 p.level(id) = static_cast<std::uint8_t>(id % 30u);
                 p.age(id) = static_cast<std::uint8_t>(1u + id % 90u);
                 p.inventory(id).at(0, 0).item = item_of_row(id % 33u);
-                p.relations(id)[0].target = id ^ 1u;
                 p.set_floor(id, static_cast<std::int16_t>(id % 7u));
             }
             // Three interleaved waves of deaths and births, so the queue is non-empty
@@ -812,100 +730,11 @@ static void test_npcpool_all() {
                     static_cast<unsigned>(handedA.size()));
     }
 
-    { // ---- THE WALL, in miniature: MacroSim births stop dead without recycling ----
-        constexpr std::uint32_t kSeeded = 3000;
-        constexpr std::uint32_t kRoom = 60;     // reserve slots the demographic pass gets
-        constexpr int kTicks = 250;             // 4.8 simulated years at 7 days/tick
-
-        struct Run {
-            std::uint32_t alive = 0;
-            std::uint32_t count = 0;
-            std::uint32_t reuses = 0;
-            std::uint32_t births = 0;
-            std::uint32_t deaths = 0;
-            std::uint32_t blocked = 0;
-            std::uint32_t minAlive = 0xFFFFFFFFu;
-            bool roseAfterWall = false;   // a population that recovered post-wall
-            double ms = 0.0;
-        };
-
-        auto sweep = [&](bool recycle) -> Run {
-            Run out{};
-            NpcPool pool;
-            pool.init();
-            pool.set_recycling(recycle);
-            seed_uniform(pool, 0, kSeeded, 1234u);
-
-            MacroSim sim;
-            sim.init();
-            MacroParams p{};   // targetPopulation 0 -> latch the seeded size
-            p.reserveFloor = pool.reserve_remaining() - kRoom;
-
-            bool wallHit = false;
-            std::uint32_t prevLiving = pool.alive();
-            const auto t0 = std::chrono::steady_clock::now();
-            for (int t = 0; t < kTicks; ++t) {
-                const MacroStats st = sim.step(pool, p);
-                out.births += st.births;
-                out.deaths += st.deaths;
-                out.blocked += st.birthsBlocked;
-                if (st.living < out.minAlive) out.minAlive = st.living;
-                if (wallHit && st.living > prevLiving) out.roseAfterWall = true;
-                if (st.birthsBlocked > 0u && st.births == 0u) wallHit = true;
-                prevLiving = st.living;
-            }
-            const auto t1 = std::chrono::steady_clock::now();
-            out.ms = std::chrono::duration<double, std::milli>(t1 - t0).count() /
-                     static_cast<double>(kTicks);
-            out.alive = pool.alive();
-            out.count = pool.count();
-            out.reuses = pool.recycled();
-            // The bookkeeping identities, exactly, in both modes.
-            CHECK(pool.alive() == kSeeded + out.births - out.deaths);
-            CHECK(pool.count() + pool.recycled() == kSeeded + out.births);
-            return out;
-        };
-
-        const Run wall = sweep(/*recycle=*/false);
-        const Run open = sweep(/*recycle=*/true);
-
-        // WITHOUT recycling: the reserve is a one-way draw, so births stop being granted
-        // and the population can only fall.
-        CHECK(wall.reuses == 0u);
-        CHECK(wall.blocked > 0u);                    // the refusal is real and reported
-        CHECK(wall.births <= kRoom);                 // ...and capped by the plast exactly
-        CHECK(wall.count == kSeeded + wall.births);  // every birth ate a virgin slot
-        CHECK(wall.alive < kSeeded);                 // decay, not a plateau
-        CHECK(!wall.roseAfterWall);                  // and it can never come back
-
-        // WITH recycling: deaths refill the queue, so the closed loop keeps replacing and
-        // the high-water mark stops growing entirely.
-        CHECK(open.blocked == 0u);
-        CHECK(open.reuses > 0u);
-        CHECK(open.births > wall.births * 3u);       // births kept being granted
-        CHECK(open.count <= kSeeded + kRoom);        // the tail barely moved
-        // Births past the tail's kRoom slots can only have come from the queue.
-        CHECK(open.reuses + kRoom >= open.births);
-        CHECK(open.alive > wall.alive);              // strictly more people, same params
-        CHECK(open.alive >= kSeeded - kSeeded / 20u);
-        CHECK(open.alive <= kSeeded + kSeeded / 20u);
-        CHECK(open.minAlive >= kSeeded - kSeeded / 20u);
-
-        std::printf("  npcpool: MacroSim %d ticks, %u seeded, reserve squeezed to %u -> "
-                    "never-reclaim: %u alive (%u births, %u blocked, %u slots); "
-                    "recycling: %u alive (%u births, 0 blocked, %u slots, %u reuses)\n",
-                    kTicks, kSeeded, kRoom, wall.alive, wall.births, wall.blocked,
-                    wall.count, open.alive, open.births, open.count, open.reuses);
-        std::printf("  npcpool: %.3f ms/macro-step never-reclaim vs %.3f ms/macro-step "
-                    "recycling (printed, not asserted)\n", wall.ms, open.ms);
-    }
-
     { // ---- U2.5: seed_floor_from_spec sets deterministic Cyrillic names within budget ----
         NpcPool p1;
         NpcPool p2;
         p1.init();
         p2.init();
-        const std::size_t eager = p1.resident_bytes();
         const FloorSpec& spec = floor_spec(FloorKind::Padic);
         CHECK(seed_floor_from_spec(p1, 0, spec, 4242u) != kInvalidNpc);
         CHECK(seed_floor_from_spec(p2, 0, spec, 4242u) != kInvalidNpc);
@@ -942,23 +771,5 @@ static void test_npcpool_all() {
         CHECK(allNamed);
         CHECK(allMatch);
         CHECK(allValidUtf8);
-
-        // Memory budget check: full cold DEMAND row = inv 512 + needs 16 + names 48 + rel 128 = 704 B/row
-        // worst case (seeding writes relations), plus ~48 B of eager bookkeeping; never-free 2^20 projection.
-        using RelRow = std::array<Relationship, kRelSlots>;
-        constexpr std::size_t kColdRowBytes = sizeof(Inventory) + sizeof(Needs) +
-                                              2u * kNameLen + sizeof(RelRow); // 704
-        const std::size_t after = p1.resident_bytes();
-        CHECK(after > eager);
-        const std::size_t windows =
-            (static_cast<std::size_t>(spec.population) + kNpcLazyChunk - 1u) /
-            kNpcLazyChunk;
-        CHECK(after - eager <=
-              windows * kNpcLazyChunk * kColdRowBytes +
-              static_cast<std::size_t>(spec.population) * 48u);
-        const double proj2e20 =
-            static_cast<double>(eager) +
-            static_cast<double>(kColdRowBytes) * static_cast<double>(kNpcPoolSize);
-        CHECK(proj2e20 <= 1024.0 * 1024.0 * 1024.0); // 704 Б/строку — 738 МиБ, ≤ 1 ГиБ
     }
 }

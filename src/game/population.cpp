@@ -52,8 +52,8 @@ std::int32_t pocket_fill(std::uint16_t faction, int floor, const char* module,
 
 } // namespace
 
-void seed_pocket(NpcPool& pool, NpcId id, int floor, const FloorSpec& spec,
-                 std::uint32_t r) {
+static void seed_pocket(NpcPool& pool, NpcId id, int floor, const FloorSpec& spec,
+                        std::uint32_t r) {
     if (!pool.valid(id)) return;
     pool.account(id) = pocket_fill(pool.faction(id), floor, spec.name, r, pool.inventory(id));
 }

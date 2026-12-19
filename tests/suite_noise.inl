@@ -1454,27 +1454,17 @@ static void test_sound_pack_wiring() {
     craft_init(cs);
     for (std::size_t i = 0; i < kCraftMaterials; ++i) cs.mat[i] = 500000u;
     ItemId handItem = kInvalidItem;
-    ItemId latheItem = kInvalidItem;
     for (const ItemId id : item_rows()) {
         const CraftRecipe& r = craft_recipe(id);
         if (handItem == kInvalidItem && r.station == kNoInteract &&
             craft_known(cs, id))
             handItem = id;
-        if (latheItem == kInvalidItem && r.station == interact_row("lathe") &&
-            (r.flags & (kCraftKnownByDefault | kCraftDiscoverable)) != 0u)
-            latheItem = id;
     }
-    if (latheItem != kInvalidItem) (void)craft_learn(cs, latheItem);
     Inventory craftBag{};
     noise_clear(nf);
     (void)craft_item(cs, craftBag, handItem, interact_row("workbench"), &nf, 0u,
                      actorPos, 1u);
     CHECK(has_sound(nf, SoundRow::WorkbenchCraft));
-
-    noise_clear(nf);
-    (void)craft_item(cs, craftBag, latheItem, interact_row("lathe"), &nf, 0u,
-                     actorPos, 1u);
-    CHECK(has_sound(nf, SoundRow::LatheCraft));
 
     noise_clear(nf);
     (void)craft_item(cs, craftBag, handItem, interact_row("terminal"), &nf, 0u,

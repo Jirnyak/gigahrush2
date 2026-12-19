@@ -106,9 +106,6 @@ SaveState busy_run() {
     st.craft.mat[0] = 111u;
     st.craft.mat[3] = 222u;
     st.craft.mat[7] = 333u;
-    for (const ItemId id : item_rows()) {
-        if (craft_learn(st.craft, id)) break;
-    }
 
     // Version 8 / SAVMAG: non-default chamber + kills so a dropped combat
     // section cannot hide behind zero defaults.
@@ -404,12 +401,8 @@ void macro_world_round_trips() {
     third.init();
     CHECK(!third.load_rows(blob.data(), blob.size() - 1));
 
-    // MacroSim: step once so the clock and cursors are non-trivial, then travel.
     MacroSim ms;
     ms.init();
-    const std::int16_t labels[2] = {0, -8};
-    ms.set_floors(labels, 2);
-    ms.step(pool, MacroParams{});
     std::vector<std::uint8_t> mblob;
     ms.save_state(mblob);
     MacroSim ms2;

@@ -123,7 +123,7 @@ std::uint32_t impact_sound(Registry& reg, NoiseField& noise,
 
 }
 
-std::uint16_t shell_impact_power(CellType shell, float speed) {
+static std::uint16_t shell_impact_power(CellType shell, float speed) {
     if (shell >= kMatCount || !std::isfinite(speed) || !(speed > 0.0f)) return 0u;
     const float atomKg = kMatDensity[shell] * kVoxelSize * kVoxelSize * kVoxelSize;
     if (!std::isfinite(atomKg) || !(atomKg > 0.0f)) return 0u;
@@ -135,7 +135,7 @@ std::uint16_t shell_impact_power(CellType shell, float speed) {
                : static_cast<std::uint16_t>(p);
 }
 
-bool shell_breaks_on_impact(CellType shell, float speed, std::uint32_t roll) {
+static bool shell_breaks_on_impact(CellType shell, float speed, std::uint32_t roll) {
     return carve_roll(roll, shell_impact_power(shell, speed),
                       material_hardness(shell));
 }

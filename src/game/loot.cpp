@@ -2,7 +2,6 @@
 #include "game/container.h"
 
 #include <cinttypes>
-#include <cmath>
 #include <cstdio>
 #include <vector>
 
@@ -211,66 +210,5 @@ PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
     }
     return r;
 }
-
-CorpseLootResult loot_corpse_interact(Registry& reg, NpcPool& pool, EventBus& bus,
-                                       NpcId to, LayerId layer,
-                                       const vec3& fromPos, float maxReach,
-                                       std::uint64_t tick) {
-    CorpseLootResult res{};
-    if (!(maxReach > 0.0f) || !std::isfinite(maxReach)) return res;
-    Entity targetCorpse = entt::null;
-    float minDistSq = maxReach * maxReach;
-
-    for (auto e : reg.view<const Corpse, const Transform>()) {
-        const Transform& tr = reg.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        const float distSq = wrap_dist2(fromPos, tr.pos, kWorldExtent);
-        if (distSq < minDistSq) {
-            minDistSq = distSq;
-            targetCorpse = e;
-        }
-    }
-
-    if (targetCorpse == entt::null) return res;
-    res.foundCorpse = true;
-
-    // Искателя проверить до отметки searched: без него труп остался бы «обысканным» с вещами
-    if (!pool.valid(to)) return res;
-
-    auto& corpse = reg.get<Corpse>(targetCorpse);
-    corpse.searched = true;
-
-    Inventory& inv = pool.inventory(to);
-    Container* box = reg.try_get<Container>(targetCorpse);
-    if (box) {
-        for (int i = 0; i < kInvSlots; ++i) {
-            ItemSlot& sl = box->inv.slots[i];
-            if (!item_valid(sl.item) || sl.count == 0) continue;
-            const std::uint16_t unplaced =
-                inventory_give(inv, sl.item, sl.count, sl.charge);
-            const std::uint16_t moved =
-                static_cast<std::uint16_t>(sl.count - unplaced);
-            if (moved == 0) continue;
-            publish_item_supply(reg, targetCorpse, sl.item,
-                                -static_cast<int>(moved));
-            res.roublesGained +=
-                item_def(sl.item).value * static_cast<std::int32_t>(moved);
-            res.itemsTaken++;
-            bus.publish(EventType::ItemTransferred, kInvalidNpc, to,
-                        item_bits(sl.item), tick);
-            sl.count = unplaced;
-            if (sl.count == 0) sl = ItemSlot{};
-        }
-    }
-
-    if (corpse.searched && (!box || box->inv.empty())) {
-        if (Interactable* ia = reg.try_get<Interactable>(targetCorpse))
-            ia->active = false;
-    }
-
-    return res;
-}
-
-
 
 } // namespace giga::game

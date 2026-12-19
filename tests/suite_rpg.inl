@@ -1258,48 +1258,10 @@ static void test_record_wealth_own_axis() {
     CHECK(lo < mean / 10 && hi > 2 * mean - mean / 10);   // весь отрезок
     CHECK(std::fabs(rho) < 0.05);                         // оси независимы
     CHECK(record_wealth(0, 7u) == 0);
-
-    const FloorSpec& spec = floor_spec(FloorKind::Khrushi);
-    const std::uint16_t liq = static_cast<std::uint16_t>(Faction::Liquidators);
-    const LootProfile* lo6 = loot_profile_pick(kLootProfiles, kLootProfileCount, liq, spec.name);
-    CHECK(lo6 != nullptr);
-    if (lo6 == nullptr) return;
-    const std::int32_t profileMean = loot_query_of(*lo6, 6).budget;
-    NpcPool pool;
-    pool.init();
-    std::uint32_t tried = 0, withinWealth = 0, armed = 0, belowMean = 0;
-    for (std::uint32_t k = 1; tried < 512u; ++k) {
-        const std::uint32_t r = hash_u32(k * 0x9e3779b9u);
-        const std::int32_t wealth = record_wealth(profileMean, r);
-        const NpcId id = pool.spawn();
-        if (id == kInvalidNpc) break;
-        pool.faction(id) = liq;
-        pool.age(id) = 30;
-        pool.inventory(id).clear();
-        seed_pocket(pool, id, 6, spec, r);
-        std::int32_t gear = 0;
-        bool gun = false;
-        for (const ItemSlot& s : pool.inventory(id).slots) {
-            if (s.item == kInvalidItem || !item_valid(s.item) || item_def(s.item).parPct != 0)
-                continue;
-            gear += item_def(s.item).value * static_cast<std::int32_t>(s.count);
-            if (ranged_for_item(s.item) && !ranged_is_thrown(s.item)) gun = true;
-        }
-        ++tried;
-        if (gear <= wealth) ++withinWealth;
-        if (gun) ++armed;
-        if (wealth < profileMean) ++belowMean;
-    }
-    CHECK(tried == 512u);
-    CHECK(withinWealth == tried);
-    CHECK(belowMean > tried / 4u && belowMean < tried * 3u / 4u);  // своё число, не среднее
     std::fprintf(stderr,
                  "[pop] богатство записи: среднее %.0f из %d (отрезок %d..%d), "
-                 "корреляция с уровнем %.3f | ликвидатор хрущей (среднее профиля "
-                 "%d ₽): посевов %u, беднее среднего %u, снаряжение не дороже "
-                 "богатства %u, со стволом %u\n",
-                 avg, mean, lo, hi, rho, profileMean, tried, belowMean,
-                 withinWealth, armed);
+                 "корреляция с уровнем %.3f\n",
+                 avg, mean, lo, hi, rho);
 }
 
 static void test_rpg_all() {

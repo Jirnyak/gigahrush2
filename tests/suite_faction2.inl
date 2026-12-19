@@ -84,8 +84,7 @@ static void test_faction2_all() {
         Chronicle chron;
         chron.init();
 
-        FactionRelations rel{};
-        rel.reset();
+        FactionRelations rel = kBaseFactionMatrix;
         CHECK(rel.at(kPly, kCit) == 50);
 
         const vec3 home{40.0f, 40.0f, 4.0f};
@@ -264,8 +263,7 @@ static void test_faction2_all() {
         FloorRooms rooms;
         Chronicle chron;
         chron.init();
-        FactionRelations rel{};
-        rel.reset();
+        FactionRelations rel = kBaseFactionMatrix;
 
         const vec3 deed0{40.0f, 40.0f, 4.0f};
         NpcId actorId = 0;

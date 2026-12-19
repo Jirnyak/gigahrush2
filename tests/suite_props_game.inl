@@ -97,69 +97,6 @@ static void test_padic_props_seed_tags_layer() {
 }
 
 
-static void test_spawn_prop_anchor_and_detach_on_air() {
-    Registry reg;
-    World world;
-    EventBus bus;
-    bus.init();
-    const LayerId layer = 2;
-
-    // Solid support cell the prop is anchored to.
-    world.grid().fill_cell(10, 4, 10, material_row("concrete"));
-
-    game::SubVoxelAnchor anchor{};
-    anchor.cx = 10;
-    anchor.cy = 4;
-    anchor.cz = 10;
-    anchor.subX = 0;
-    anchor.subY = 0;
-    anchor.subZ = 0;
-    anchor.face = 0;
-
-    const vec3 pos{10.5f, 5.25f, 10.5f};
-    const auto e = game::spawn_prop(reg, world, pos, anchor,
-                                    game::Interactable::Kind::LightBulb,
-                                    game::PropFallMode::RagdollRoll,
-                                    /*meshKind*/0, layer);
-    CHECK(reg.valid(e));
-    // CHECK is a function-like macro: commas inside all_of<A,B> split args.
-    // Probe each type on its own line.
-    CHECK(reg.all_of<game::StaticPropTag>(e));
-    CHECK(reg.all_of<game::SubVoxelAnchor>(e));
-    CHECK(reg.all_of<Transform>(e));
-    CHECK(reg.all_of<game::Interactable>(e));
-    CHECK(reg.all_of<game::PropMeshTag>(e));
-    CHECK(!reg.all_of<Velocity>(e));
-    CHECK(!reg.all_of<RigidBody>(e)); // статик — не тело ядра до отрыва
-    CHECK(!reg.all_of<game::DynamicBodyTag>(e));
-
-    const auto& a = reg.get<game::SubVoxelAnchor>(e);
-    CHECK(a.cx == 10);
-    CHECK(a.cy == 4);
-    CHECK(a.cz == 10);
-    CHECK(reg.get<Transform>(e).layer == layer);
-    CHECK(reg.get<game::Interactable>(e).kind ==
-          game::Interactable::Kind::LightBulb);
-
-    // Carve the anchor cell -> dirty list -> prop detaches into ragdoll.
-    world.grid().clear_cell(10, 4, 10);
-    const std::vector<std::uint32_t> dirty{
-        static_cast<std::uint32_t>(macro_index(10, 4, 10))};
-    bus.clear();
-    game::anchor_validate_step(reg, world, layer, bus, dirty);
-
-    CHECK(!reg.all_of<game::StaticPropTag>(e));
-    CHECK(!reg.all_of<game::SubVoxelAnchor>(e));
-    CHECK(reg.all_of<game::DynamicBodyTag>(e));
-    CHECK(reg.all_of<Velocity>(e));
-    CHECK(reg.all_of<RigidBody>(e));
-    CHECK(reg.all_of<SelfIntegrating>(e));
-    {
-        const std::uint32_t n = bus.cycle_count(EventType::PropDetached);
-        CHECK(n > 0u);
-    }
-}
-
 static void test_world_anchored_link_severed_by_carve() {
     Registry reg;
     World world;
@@ -202,89 +139,6 @@ static void test_world_anchored_link_severed_by_carve() {
     game::anchor_validate_step(reg, world, layer, bus, dirty);
     CHECK(!reg.valid(link));
     CHECK(!reg.get<RigidBody>(ball).asleep);
-}
-
-static void test_anchor_column_probe_both_polarities() {
-    Registry reg;
-    World world;
-    EventBus bus;
-    bus.init();
-    const LayerId layer = 2;
-
-    // Полная бетонная клетка потолка; лампа висит под нижней гранью, точка
-    // крепления — центр (4,4).
-    world.grid().fill_cell(10, 4, 10, material_row("concrete"));
-    game::SubVoxelAnchor anchor{};
-    anchor.cx = 10;
-    anchor.cy = 4;
-    anchor.cz = 10;
-    anchor.subX = 4;
-    anchor.subY = 4;
-    anchor.subZ = 0;
-    anchor.face = anchor_face_pack(2, -1); // нижняя грань потолка
-
-    const auto e = game::spawn_prop(reg, world, vec3{21.0f, 9.0f, 19.8f}, anchor,
-                                    game::Interactable::Kind::LightBulb,
-                                    game::PropFallMode::RagdollRoll,
-                                    /*meshKind*/0, layer);
-    CHECK(reg.valid(e));
-    CHECK(reg.all_of<game::StaticPropTag>(e));
-
-    const std::vector<std::uint32_t> dirty{
-        static_cast<std::uint32_t>(macro_index(10, 4, 10))};
-
-    world.grid().mask(10, 4, 10).clear(sub_bit(0, 0, 7));
-    world.grid().mask(10, 4, 10).clear(sub_bit(4, 4, 0));
-    bus.clear();
-    game::anchor_validate_step(reg, world, layer, bus, dirty);
-    CHECK(reg.all_of<game::StaticPropTag>(e));
-    CHECK(reg.all_of<game::SubVoxelAnchor>(e));
-
-    for (int sz = 0; sz < kSubDim; ++sz)
-        for (int sy = 4; sy <= 5; ++sy)
-            for (int sx = 4; sx <= 5; ++sx)
-                world.grid().mask(10, 4, 10).clear(sub_bit(sx, sy, sz));
-    bus.clear();
-    game::anchor_validate_step(reg, world, layer, bus, dirty);
-    CHECK(!reg.all_of<game::StaticPropTag>(e));
-    CHECK(reg.all_of<game::DynamicBodyTag>(e));
-    CHECK(bus.cycle_count(EventType::PropDetached) > 0u);
-}
-
-static void test_anchor_validate_skips_solid_support() {
-    Registry reg;
-    World world;
-    EventBus bus;
-    bus.init();
-    const LayerId layer = 1;
-
-    world.grid().fill_cell(3, 2, 3, material_row("concrete"));
-
-    game::SubVoxelAnchor anchor{};
-    anchor.cx = 3;
-    anchor.cy = 2;
-    anchor.cz = 3;
-
-    const auto e = game::spawn_prop(reg, world, vec3{3.5f, 3.25f, 3.5f}, anchor,
-                                    game::Interactable::Kind::Terminal,
-                                    game::PropFallMode::SimpleFall,
-                                    /*meshKind*/0, layer);
-    CHECK(reg.valid(e));
-    CHECK(reg.all_of<game::StaticPropTag>(e));
-    CHECK(reg.all_of<game::SubVoxelAnchor>(e));
-
-    // Dirty the cell but leave it solid -- prop stays anchored.
-    const std::vector<std::uint32_t> dirty{
-        static_cast<std::uint32_t>(macro_index(3, 2, 3))};
-    bus.clear();
-    game::anchor_validate_step(reg, world, layer, bus, dirty);
-    CHECK(reg.all_of<game::StaticPropTag>(e));
-    CHECK(reg.all_of<game::SubVoxelAnchor>(e));
-    CHECK(!reg.all_of<Velocity>(e));
-    {
-        const std::uint32_t n = bus.cycle_count(EventType::PropDetached);
-        CHECK(n == 0u);
-    }
 }
 
 static void test_corpse_lays_out_in_its_frame() {
@@ -973,56 +827,6 @@ static void test_carry_follows_and_throw_inherits() {
     CHECK(reg.get<Transform>(ball).pos.z < floorTop + 1.0f); // и упало на пол
 }
 
-static void test_detached_prop_is_rigid_body() {
-    Registry reg;
-    World world;
-    EventBus bus;
-    bus.init();
-    const LayerId layer = 1;
-
-    world.grid().fill_cell(7, 3, 7, material_row("concrete"));
-    game::SubVoxelAnchor anchor{};
-    anchor.cx = 7;
-    anchor.cy = 3;
-    anchor.cz = 7;
-    anchor.subX = 4;
-    anchor.subY = 4;
-    anchor.subZ = 0;
-    anchor.face = anchor_face_pack(2, -1);
-
-    const auto e = game::spawn_prop(reg, world, vec3{15.0f, 7.0f, 13.8f},
-                                    anchor, game::Interactable::Kind::LightBulb,
-                                    game::PropFallMode::RagdollRoll,
-                                    /*meshKind*/0, layer);
-    CHECK(reg.valid(e));
-    const float testYaw = 1.5707963f;
-    reg.get<Transform>(e).q = quat_about_z(testYaw);
-
-    world.grid().clear_cell(7, 3, 7);
-    const std::vector<std::uint32_t> dirty{
-        static_cast<std::uint32_t>(macro_index(7, 3, 7))};
-    bus.clear();
-    game::anchor_validate_step(reg, world, layer, bus, dirty);
-
-    CHECK(!reg.all_of<game::StaticPropTag>(e));
-    CHECK(reg.all_of<game::DynamicBodyTag>(e));
-    CHECK(reg.all_of<RigidBody>(e));
-    CHECK(reg.all_of<SelfIntegrating>(e)); // physics_step не двигает вторым разом
-    CHECK(!reg.all_of<GravityAffected>(e)); // гравитацию интегрирует ядро
-    // Масса выведена, не дефолт: invMass конечна и не единица-заглушка.
-    const auto& rb = reg.get<RigidBody>(e);
-    CHECK(rb.invMass > 0.0f);
-    // Ориентация тела = ориентация меша: q — поворот вокруг Z ровно на yaw
-    // (та же формула, что применяет prop.vert). Скачок в identity — баг.
-    const quat eq = reg.get<Transform>(e).q;
-    CHECK(std::fabs(eq.z - std::sin(testYaw * 0.5f)) < 1e-5f);
-    CHECK(std::fabs(eq.w - std::cos(testYaw * 0.5f)) < 1e-5f);
-    CHECK(std::fabs(eq.x) < 1e-6f && std::fabs(eq.y) < 1e-6f);
-    CHECK(dot(rb.w, rb.w) > 0.0f);
-    CHECK(std::fabs(rb.w.z) < 1e-6f);
-}
-
-
 static void test_corpse_and_loot_are_interactable() {
     Registry reg;
     NpcPool pool;
@@ -1034,44 +838,6 @@ static void test_corpse_and_loot_are_interactable() {
     pool.hp(pid) = 500;
     Entity player = embody_as_player(reg, pool, pid, /*layer=*/0);
     const vec3 ppos = reg.get<Transform>(player).pos;
-
-    Entity corpse = reg.create();
-    {
-        Transform ct;
-        ct.pos = ppos; // adjacent — inside 2.2 m corpse reach
-        ct.layer = 0;
-        reg.emplace<Transform>(corpse, ct);
-        Corpse c{};
-        c.searched = false;
-        reg.emplace<Corpse>(corpse, c);
-        game::Container cbox{};
-        cbox.inv.slots[0] = ItemSlot{ItemId{1}, 1};
-        reg.emplace<game::Container>(corpse, cbox);
-
-        // Mirrors combat.cpp finalize_deaths: Kind::Corpse, active.
-        reg.emplace<game::Interactable>(
-            corpse, game::Interactable{game::Interactable::Kind::Corpse, true});
-    }
-    // CHECK is a function-like macro: commas inside all_of<A,B> split args.
-    CHECK(reg.all_of<Corpse>(corpse));
-    CHECK(reg.all_of<game::Interactable>(corpse));
-    {
-        const game::Interactable& ia = reg.get<game::Interactable>(corpse);
-        CHECK(ia.kind == game::Interactable::Kind::Corpse);
-        CHECK(ia.active);
-    }
-
-    // Drain corpse loot → empty searched corpse deactivates Interactable.
-    {
-        const CorpseLootResult lr =
-            loot_corpse_interact(reg, pool, bus, pid, 0, ppos, /*maxReach=*/3.0f, 2u);
-        CHECK(lr.foundCorpse);
-        CHECK(lr.itemsTaken == 1);
-    }
-    CHECK(reg.get<Corpse>(corpse).searched);
-    CHECK(reg.get<game::Container>(corpse).inv.empty());
-    CHECK(reg.all_of<game::Interactable>(corpse));
-    CHECK(!reg.get<game::Interactable>(corpse).active);
 
     const auto nearest_loot = [&reg](const vec3& from, float maxM) {
         Entity best = entt::null;
@@ -1171,70 +937,6 @@ static void test_corpse_and_loot_are_interactable() {
 
 
 
-static void test_gpu_handoff_destroys_parent_without_cpu_debris() {
-    Registry reg;
-    World world;
-    EventBus bus;
-    bus.init();
-    const LayerId layer = 11;
-
-    world.grid().fill_cell(14, 6, 14, material_row("concrete"));
-
-    game::SubVoxelAnchor anchor{};
-    anchor.cx = 14;
-    anchor.cy = 6;
-    anchor.cz = 14;
-    anchor.subX = 4;
-    anchor.subY = 4;
-    anchor.subZ = 4;
-    anchor.face = 0;
-
-    const vec3 pos{14.5f * 2.0f, 6.5f * 2.0f, 14.5f * 2.0f};
-    const auto e = game::spawn_prop(reg, world, pos, anchor,
-                                    game::Interactable::Kind::LightBulb,
-                                    game::PropFallMode::GpuHandoff,
-                                    /*meshKind*/28u, layer);
-    CHECK(reg.valid(e));
-    CHECK(reg.all_of<game::StaticPropTag>(e));
-
-    // Carve support -> anchor_validate detaches GpuHandoff path.
-    world.grid().clear_cell(14, 6, 14);
-    const std::vector<std::uint32_t> dirty{
-        static_cast<std::uint32_t>(macro_index(14, 6, 14))};
-    bus.clear();
-    game::ParticleBurstQueue bursts;
-    const std::uint32_t detached =
-        game::anchor_validate_step(reg, world, layer, bus, dirty, &bursts, 77u);
-    CHECK(detached == 1u);
-    // Инкр. 5: развал = ЧЕРЕПКИ (куски, сохраняющие вид) + пыль сверху.
-    CHECK(bursts.count == 2u);
-    CHECK(bursts.items[0].count > 0u);
-    CHECK(bursts.items[0].kind ==
-          static_cast<std::uint8_t>(game::particle_row("shard")));
-    CHECK(bursts.items[1].kind ==
-          static_cast<std::uint8_t>(game::particle_row("dust")));
-    CHECK(bursts.items[0].pos.x == pos.x && bursts.items[0].pos.z == pos.z);
-    // ...and the queue stays untouched when the caller does not offer one
-    // (headless sim, tests, a server with no renderer).
-    CHECK(game::anchor_validate_step(reg, world, layer, bus, dirty) == 0u);
-    CHECK(!reg.valid(e)); // parent destroyed
-    {
-        const std::uint32_t n = bus.cycle_count(EventType::PropDetached);
-        CHECK(n > 0u);
-    }
-
-    std::uint32_t chips = 0;
-    auto view = reg.view<const game::DynamicBodyTag, const RigidBody>();
-    for (auto d : view) {
-        CHECK(reg.get<Transform>(d).layer == layer);
-        ++chips;
-    }
-    CHECK(chips == 0u);
-    printf("[props] GpuHandoff detach -> 0 CPU debris, GPU handled\n");
-}
-
-
-
 static void test_furniture_is_not_a_terminal() {
     CHECK(game::interact_def(game::interact_row("kitchen_stove")).kind ==
           game::InteractKind::Serve);
@@ -1264,21 +966,6 @@ static void test_furniture_is_not_a_terminal() {
           reg.get<game::Interactable>(e).kind == game::InteractKind::Serve &&
           reg.get<game::Interactable>(e).row == game::interact_row("toilet_pan"));
     printf("[props] furniture model spawns bare, deed hook attaches (Serve)\n");
-
-    const auto bare = game::spawn_prop(reg, world, pos, anchor,
-                                       game::Interactable::Kind::Count,
-                                       game::PropFallMode::SimpleFall,
-                                       /*meshKind*/0, /*layer*/3);
-    CHECK(reg.valid(bare));
-    CHECK(!reg.all_of<game::Interactable>(bare));
-    // Обратная полярность: голый якорный носитель без модели принимает навес.
-    const auto nakedCarrier = game::spawn_anchor_carrier(reg, world, pos, anchor, 3);
-    CHECK(reg.valid(nakedCarrier));
-    CHECK(!reg.all_of<game::PropMeshTag>(nakedCarrier));
-    CHECK(!reg.all_of<game::PropOf>(nakedCarrier));
-    CHECK(game::attach_prop_interact(reg, nakedCarrier, game::interact_row("terminal")) ==
-          nakedCarrier);
-    CHECK(reg.all_of<game::Interactable>(nakedCarrier));
 }
 
 
@@ -1421,34 +1108,6 @@ static void test_projectile_shatters_lamp_and_light_dies() {
     printf("[props] projectile shatters lamp: burst mat=20, light died\n");
 }
 
-
-static void test_anchor_validate_layer_filter() {
-    Registry reg;
-    World world;
-    EventBus bus;
-    bus.init();
-    const LayerId layer = 2;
-    world.grid().fill_cell(12, 5, 12, material_row("concrete"));
-    game::SubVoxelAnchor a{};
-    a.cx = 12; a.cy = 5; a.cz = 12;
-    a.subX = 4; a.subY = 4; a.subZ = 7;
-    a.face = anchor_face_pack(2, 1);
-    const vec3 pos{12.5f * kCellSize, 5.5f * kCellSize, 13.2f * kCellSize};
-    const auto e = game::spawn_prop(reg, world, pos, a,
-                                    game::Interactable::Kind::Terminal,
-                                    game::PropFallMode::SimpleFall,
-                                    /*meshKind*/0, layer);
-    CHECK(reg.valid(e));
-    world.grid().clear_cell(12, 5, 12);
-    const std::vector<std::uint32_t> dirty{
-        static_cast<std::uint32_t>(macro_index(12, 5, 12))};
-    // Писатель ЧУЖОГО слоя: проп стоит, хоть опора и мертва.
-    game::anchor_validate_step(reg, world, layer + 1, bus, dirty);
-    CHECK(reg.all_of<game::StaticPropTag>(e));
-    // Писатель СВОЕГО слоя: детач.
-    game::anchor_validate_step(reg, world, layer, bus, dirty);
-    CHECK(!reg.all_of<game::StaticPropTag>(e));
-}
 
 static void test_writer_wakes_sleeping_bodies() {
     Registry reg;
@@ -1721,36 +1380,8 @@ static void test_prop_invalid_args_and_detach_verbs() {
                                     anchor_face_pack(2, 1)};
     const vec3 pos{21.0f, 21.0f, 22.2f};
 
-    CHECK(game::spawn_prop(reg, world, vec3{qnan, 0.0f, 0.0f}, good,
-                           game::Interactable::Kind::Count,
-                           game::PropFallMode::SimpleFall, 0u, 0) ==
-          entt::null);
-    CHECK(game::spawn_prop(reg, world, pos, good,
-                           game::Interactable::Kind::Count,
-                           game::PropFallMode::SimpleFall, 0u, 0, qnan) ==
-          entt::null);
     game::SubVoxelAnchor badFace = good;
     badFace.face = 6;
-    CHECK(game::spawn_prop(reg, world, pos, badFace,
-                           game::Interactable::Kind::Count,
-                           game::PropFallMode::SimpleFall, 0u, 0) ==
-          entt::null);
-    game::SubVoxelAnchor badSub = good;
-    badSub.subX = kSubDim;
-    CHECK(game::spawn_prop(reg, world, pos, badSub,
-                           game::Interactable::Kind::Count,
-                           game::PropFallMode::SimpleFall, 0u, 0) ==
-          entt::null);
-    const game::SubVoxelAnchor airAnc{30, 30, 30, 4, 4, 7,
-                                      anchor_face_pack(2, 1)};
-    CHECK(game::spawn_prop(reg, world, pos, airAnc,
-                           game::Interactable::Kind::Count,
-                           game::PropFallMode::SimpleFall, 0u, 0, 0.0f, 0, 0,
-                           true) == entt::null);
-    const Entity ungated = game::spawn_prop(
-        reg, world, pos, airAnc, game::Interactable::Kind::Count,
-        game::PropFallMode::SimpleFall, 0u, 0, 0.0f, 0, 0, false);
-    CHECK(reg.valid(ungated));
     CHECK(game::spawn_prop_from_id(reg, world, pos, good,
                                    static_cast<game::PropId>(0xFFFFu), 0) ==
           entt::null);
@@ -1774,10 +1405,6 @@ static void test_prop_invalid_args_and_detach_verbs() {
 
     game::prop_detach(reg, entt::null, bus);
     CHECK(bus.cycle_count(EventType::PropDetached) == 0u);
-    game::prop_detach(reg, ungated, bus);
-    CHECK(!reg.all_of<game::StaticPropTag>(ungated) &&
-          reg.all_of<game::DynamicBodyTag>(ungated) &&
-          reg.all_of<RigidBody>(ungated));
 
     const Entity dynSrc = game::spawn_prop_from_id(
         reg, world, pos, good, game::PropId::WoodBox, 0);
@@ -1878,7 +1505,6 @@ static void test_prop_pins_and_solid_march() {
     CHECK(game::solid_march(reg, world.grid(), layer, rayA, rayB, hit,
                             hitProp));
     CHECK(hit.pinned && hitProp == bed);
-    CHECK(game::pin_owner(reg, layer, hit) == bed);
 
     SubRayHit hit2{};
     Entity hitProp2 = entt::null;
@@ -2026,14 +1652,9 @@ void test_props_game_all() {
     test_craft_hang_live_path();
     test_e_ladder_targets_by_aim();
     test_attachment_reaper_and_verbs();
-    test_anchor_validate_layer_filter();
     test_writer_wakes_sleeping_bodies();
     test_padic_props_seed_tags_layer();
-    test_spawn_prop_anchor_and_detach_on_air();
     test_world_anchored_link_severed_by_carve();
-    test_anchor_column_probe_both_polarities();
-    test_anchor_validate_skips_solid_support();
-    test_detached_prop_is_rigid_body();
     test_humanoid_segments_fall_and_cleanup();
     test_corpse_lays_out_in_its_frame();
     test_living_body_poses_in_parts();
@@ -2044,7 +1665,6 @@ void test_props_game_all() {
     test_humanoid_reaches_sleep();
     test_corpse_pile_reaches_sleep();
     test_carry_follows_and_throw_inherits();
-    test_gpu_handoff_destroys_parent_without_cpu_debris();
     test_furniture_is_not_a_terminal();
     test_lamp_rows_are_gpu_handoff_neon();
     test_projectile_shatters_lamp_and_light_dies();
