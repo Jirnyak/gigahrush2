@@ -17,27 +17,6 @@ const char* station_name(game::InteractId st) {
     return st == game::kNoInteract ? "Полевой (вручную)" : game::interact_def(st).prompt;
 }
 
-const char* station_short_badge(game::InteractId st) {
-    if (st == game::kNoInteract) return "Полевой";
-    if (st == game::interact_row("workbench")) return "Верстак";
-    if (st == game::interact_row("lathe")) return "Токарный";
-    if (st == game::interact_row("lab_bench")) return "Химстол";
-    if (st == game::interact_row("terminal")) return "Терминал";
-    return game::interact_def(st).prompt;
-}
-
-const char* station_floors_hint(game::InteractId st) {
-    if (st == game::interact_row("workbench"))
-        return "Хрущи, Падик, Котельная, Рынок, Вентбашня, Криосвод";
-    if (st == game::interact_row("lathe"))
-        return "Хрущи, Депо, Котельная, Рынок, Метро, Вентбашня, Криосвод";
-    if (st == game::interact_row("lab_bench"))
-        return "Падик, Спецархив, Гидропоника, Санчасть, Закрытый корпус, Криосвод";
-    if (st == game::interact_row("terminal"))
-        return "Терминалы на каждом этаже";
-    return nullptr;
-}
-
 const char* craft_fail_ru(game::CraftFail f) {
     switch (f) {
         case game::CraftFail::None:                  return "";
@@ -242,10 +221,6 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
     const int bankQty = std::clamp(uiState.craftQty, 1, 25);
 
     ImGui::TextColored(crt::kAmber, "Станция: %s", station_name(currentStation));
-    ImGui::SameLine();
-    ImGui::TextColored(crt::kPhosphor, "[%s]", station_short_badge(currentStation));
-    if (const char* stationHint = station_floors_hint(currentStation))
-        ImGui::SetItemTooltip("%s: %s", station_name(currentStation), stationHint);
     if (ImGui::CollapsingHeader("Запас узлов")) {
         const int bankCols = ImGui::GetContentRegionAvail().x < 400.0f ? 2 : 4;
         if (ImGui::BeginTable("##mat_bank", bankCols, ImGuiTableFlags_SizingStretchSame)) {
@@ -518,7 +493,7 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                     if (ImGui::IsItemHovered()) {
                         ImGui::BeginTooltip();
                         ImGui::TextColored(entry.stationOk ? crt::kPhosphor : crt::kAmber,
-                                           "Станция: %s%s", station_short_badge(rec.station),
+                                           "Станция: %s%s", station_name(rec.station),
                                            entry.stationOk ? " (подходит)" : " (нужен другой станок)");
                         if (isKnown && fail == game::CraftFail::InsufficientMaterials) {
                             std::uint32_t miss[game::kCraftMaterials] = {};
@@ -559,7 +534,7 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                         stateCol = crt::kPhosphor;
                     } else if (fail == game::CraftFail::StationMismatch) {
                         std::snprintf(stateBuf, sizeof stateBuf, "%s",
-                                      station_short_badge(rec.station));
+                                      station_name(rec.station));
                         stateCol = crt::kMuted;
                     } else if (fail == game::CraftFail::InventoryFull) {
                         std::snprintf(stateBuf, sizeof stateBuf, "СУМКА");
@@ -606,13 +581,10 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                 ImGui::TextColored(crt::kAmber, "%s", itemName);
                 if (stationOk) {
                     ImGui::TextColored(crt::kPhosphor, "Станция: [%s] · рядом",
-                                       station_short_badge(rec.station));
+                                       station_name(rec.station));
                 } else {
                     ImGui::TextColored(crt::kMuted, "Станция: [%s] · нужен другой станок",
-                                       station_short_badge(rec.station));
-                    if (const char* hint = station_floors_hint(rec.station)) {
-                        ImGui::TextColored(crt::kAmber, "Где найти: %s", hint);
-                    }
+                                       station_name(rec.station));
                 }
                 ImGui::TextColored(known ? crt::kPhosphorDim : crt::kDanger,
                                    "Схема: %s", known ? "Изучена" : "Не изучена");
