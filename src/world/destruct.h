@@ -90,7 +90,6 @@ inline constexpr std::uint32_t kMatterBudgetUnlimited = 0xFFFFFFFFu;
 enum class MatterWriteMode : std::uint8_t {
     AirOnly = 0,
     Replace = 1,
-    ReplaceAirAndMedium = 2,
 };
 
 enum class MatterAtomStatus : std::uint8_t {

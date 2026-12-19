@@ -313,7 +313,7 @@ std::uint32_t vent_gas_box(World& w, int x0, int y0, int z0, int rXY, int rZ,
                             const CellType m = sub_material_at(w, cx, cy, cz, sx, sy, sz);
                             if (m == kCellAir || material_phase(m) != MatPhase::Gas) continue;
                             if (write_matter_atom(w, cx, cy, cz, sx, sy, sz, kCellAir,
-                                                  MatterWriteMode::ReplaceAirAndMedium,
+                                                  MatterWriteMode::Replace,
                                                   dirtyCells) == MatterAtomStatus::Written)
                                 ++vented;
                         }

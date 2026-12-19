@@ -9,6 +9,7 @@
 #include "core/jobs.h"
 #include "world/destruct.h"
 #include "world/gravity.h"
+#include "world/matter_stamp.h"
 #include "world/medium.h"
 #include "world/stain.h"
 #include "world/subfield.h"
@@ -93,35 +94,6 @@ inline bool cell_full_static_with(const std::vector<CellType>& types,
     for (int b = 0; b < kSubVoxels; ++b)
         if ((awaken_flags_of(pg[b]) & kAwakenLoadBearing) == 0u) return false;
     return true;
-}
-
-inline void materialize_unpaged_cell(SubField<CellType>& f,
-                                     const std::vector<CellType>& types,
-                                     const std::vector<SubMask>& masks,
-                                     std::size_t ci) {
-    const CellType base = types[ci];
-    const SubMask& m = masks[ci];
-    if (m.full()) {
-        f.ensure_page(ci, base);
-        return;
-    }
-    if (m.empty()) {
-        const CellType fill =
-            (awaken_flags_of(base) & kAwakenMobile) ? base : kCellAir;
-        f.ensure_page(ci, fill);
-        return;
-    }
-    CellType* pg = f.ensure_page(ci, base);
-    if (base == kCellAir) return;
-    for (std::size_t wi = 0; wi < kSubMaskWords; ++wi) {
-        std::uint64_t inv = ~m.words[wi];
-        const std::size_t baseBit = wi << 6;
-        while (inv) {
-            const int b = std::countr_zero(inv);
-            inv &= inv - 1;
-            pg[baseBit + static_cast<std::size_t>(b)] = kCellAir;
-        }
-    }
 }
 
 inline void dilate_x_row_r6(std::uint64_t w0, std::uint64_t w1,
@@ -532,7 +504,7 @@ std::size_t open_frontier_cube(World& w, std::uint32_t ci,
                 // Полная СТАТИКА страницы не получает (входа материи нет);
                 // полный РЫХЛЫЙ — получает: он поедет целиком.
                 if (cell_full_static_unpaged(types, masks, &f, ci2)) continue;
-                materialize_unpaged_cell(f, types, masks, ci2);
+                matter_page(w.grid(), f, ci2);
                 if (opened) opened->push_back(ci2);
                 ++pages;
             }
@@ -623,7 +595,7 @@ FloorFrontierStats floor_open_frontier(World& w) {
                     static_cast<std::uint32_t>((wi << 6) + static_cast<std::size_t>(b));
                 if (f.paged(ci)) continue;
                 if (cell_full_static_unpaged(types, masks, &f, ci)) continue;
-                materialize_unpaged_cell(f, types, masks, ci);
+                matter_page(w.grid(), f, ci);
                 ++st.pages;
             }
         }
