@@ -29,6 +29,9 @@ STD_CALLS = {"size", "push_back", "empty", "begin", "end", "data", "clear", "res
              "assign", "at", "swap", "test", "set", "reset", "any", "none", "all", "flip", "c_str",
              "length", "substr", "append", "rbegin", "rend"}
 CPP_WORDS = {"if", "for", "while", "switch", "return"}
+CLASS_HEAD = re.compile(r"\b(class|struct)\s+(?:alignas\s*\([^)]*\)\s*)?([A-Za-z_]\w*)(?:\s+final)?\s*(?::[^;{}()]*)?\{")
+NAMESPACE = re.compile(r"\bnamespace\s+([A-Za-z_][\w:]*)\s*\{")
+WORD = re.compile(r"[A-Za-z_]\w*")
 MODULE_DIRS = ("game/floors/", "game/anomalies/", "game/programs/", "game/brains/")
 MODULE_FOLDERS = ("game/floors/", "game/anomalies/")
 DOOR_DOCS = ["CANON.md", "AGENTS.md", "markoaudit/plans/basis-cut-2026-12-17.md",
@@ -474,7 +477,92 @@ def symbols(obj, flags):
     return [line for line in out.splitlines() if line.strip()]
 
 
-def link_board(rung_of, build=None, quiet=False):
+def class_index(files):
+    classes, spaces = collections.defaultdict(list), set()
+    for rel, text in files.items():
+        text = re.sub(r"'(?:\\.|[^'\\\n])'", "' '", bare(text))
+        for m in NAMESPACE.finditer(text):
+            spaces.update(m.group(1).split("::"))
+        for m in CLASS_HEAD.finditer(text):
+            if not re.search(r"\benum\s*$", text[max(0, m.start() - 20):m.start()]):
+                classes[m.group(2)].append((rel, text, m.end(), m.group(1)))
+    return classes, spaces
+
+
+def member_access(text, start, kind):
+    access = "private" if kind == "class" else "public"
+    out = collections.defaultdict(set)
+    depth, paren, stmt, i, n = 1, 0, start, start, len(text)
+    while i < n and depth:
+        ch = text[i]
+        word = WORD.match(text, i) if depth == 1 and not paren else None
+        if ch in "{}":
+            depth += 1 if ch == "{" else -1
+            stmt = i + 1
+        elif ch in "()":
+            paren += 1 if ch == "(" else -1
+        elif ch == ";" and depth == 1 and not paren:
+            stmt = i + 1
+        elif word and not (text[i - 1].isalnum() or text[i - 1] in "_~"):
+            j = word.end()
+            while j < n and text[j].isspace():
+                j += 1
+            if word.group(0) in ("public", "private", "protected") and text[j:j + 1] == ":" and text[j:j + 2] != "::":
+                access = word.group(0)
+                stmt = i = j + 1
+                continue
+            if text[j:j + 1] == "(":
+                out[word.group(0)].add("public" if re.search(r"\bfriend\b", text[stmt:i]) else access)
+            i = word.end()
+            continue
+        i += 1
+    return out
+
+
+def scope_split(head):
+    parts, depth, cur, j = [], 0, "", 0
+    while j < len(head):
+        if not depth and head.startswith("::", j):
+            parts.append(cur)
+            cur, j = "", j + 2
+            continue
+        depth += (head[j] == "<") - (head[j] == ">")
+        cur, j = cur + head[j], j + 1
+    return parts + [cur]
+
+
+def member_kind(plain, src, classes, spaces, cache):
+    op = re.search(r"(?:^|::)operator\b", plain)
+    if op:
+        return "plain" if scope_split(plain[:op.start()])[-1] in spaces else "unparsed"
+    depth = 0
+    for i, ch in enumerate(plain):
+        depth += (ch == "<") - (ch == ">")
+        if ch == "(" and not depth:
+            break
+    else:
+        return "plain"
+    parts = scope_split(plain[:i])
+    if len(parts) < 2 or parts[-2] in spaces:
+        return "plain"
+    owner, name = parts[-2].split("<")[0], parts[-1]
+    if name in (owner, "~" + owner):
+        return "ctor"
+    found = classes.get(owner, [])
+    near = [c for c in found if os.path.splitext(c[0])[0] == os.path.splitext(src)[0]]
+    pick = near if len(near) == 1 else found if len(found) == 1 else []
+    if "<" in parts[-2] or not pick:
+        return "unparsed"
+    rel, text, start, kind = pick[0]
+    if (rel, start) not in cache:
+        cache[(rel, start)] = member_access(text, start, kind)
+    access = cache[(rel, start)].get(name)
+    if not access:
+        return "unparsed"
+    return "private" if access <= {"private", "protected"} else "public"
+
+
+def link_board(files, rung_of, build=None, quiet=False):
     if build == "-":
         return {"link": "off"}
     base = os.path.join(build or os.path.join(ROOT, "build"), "CMakeFiles")
@@ -497,11 +585,12 @@ def link_board(rung_of, build=None, quiet=False):
              if t in ("giga_audio.dir", "gigahrush2.dir")]
     tests = [o for t, objs in groups.items() for o in objs
              if t.endswith(("_test.dir", "_bench.dir")) or t == "xray_map.dir"]
-    home = {}
+    home, origin = {}, {}
     for obj, src in core:
         for line in symbols(obj, ["-gUm"]):
             if "weak" not in line:
                 home.setdefault(line.split()[-1], unit_of(src[4:]))
+                origin.setdefault(line.split()[-1], src[4:])
     game_use = collections.defaultdict(set)
     test_use = set()
     for obj, src in core + above:
@@ -515,6 +604,9 @@ def link_board(rung_of, build=None, quiet=False):
     tally = collections.Counter()
     up = collections.defaultdict(set)
     graph = collections.defaultdict(set)
+    classes, spaces = class_index(files)
+    cache = {}
+    kinds = collections.Counter()
     for sym, unit in home.items():
         users = {u for u in game_use.get(sym, ()) if u != unit}
         for user in users:
@@ -522,6 +614,12 @@ def link_board(rung_of, build=None, quiet=False):
             if is_up(user, unit, rung_of):
                 up[(user, unit)].add(plain[sym].split("(")[0].split("::")[-1])
         if not plain[sym].startswith("giga::") or unit.startswith(MODULE_DIRS):
+            continue
+        kind = member_kind(plain[sym], origin[sym], classes, spaces, cache)
+        if kind == "private" and (users or sym in test_use):
+            kind = "private-reached"
+        kinds[kind] += 1
+        if kind in ("ctor", "private"):
             continue
         tally["зовёт игра" if users else "только тесты" if sym in test_use else "никто снаружи своего файла"] += 1
     cyc = [c for c in sccs(sorted(set(graph) | {v for vs in graph.values() for v in vs}), graph) if len(c) > 1]
@@ -531,6 +629,8 @@ def link_board(rung_of, build=None, quiet=False):
         return out
     print("ДВЕРИ — внешних функций ядра (core, world, ecs, sim, game без тел модулей) %d: зовёт игра %d, только тесты %d, никто снаружи своего файла %d." % (
         sum(tally.values()), tally["зовёт игра"], tally["только тесты"], tally["никто снаружи своего файла"]))
+    print("  не двери: конструкторов и деструкторов %d, приватных методов без вызова снаружи %d; остались дверями: приватных, которых зовут снаружи, %d, методов, чью секцию разбор не определил, %d (классов разобрано %d)." % (
+        kinds["ctor"], kinds["private"], kinds["private-reached"], kinds["unparsed"], len(cache)))
     print("ЛЕСТНИЦА НА ЛИНКЕРЕ — вызовов вверх (пар модулей) %d, циклов вызовов между модулями %d." % (len(up), len(cyc)))
     for (user, unit), syms in sorted(up.items()):
         print("  ↑ [%s] %s → [%s] %s: %s" % (
@@ -545,11 +645,11 @@ def core_board(files, rung_of):
     print("Доска ядра: числа сняты с исходников и объектных файлов сборки, нигде не хранятся.")
     window_board(files)
     writer_board(files)
-    link_board(rung_of)
+    link_board(files, rung_of)
 
 
 def board_numbers(files, rung_of, build):
-    nums = link_board(rung_of, build, quiet=True)
+    nums = link_board(files, rung_of, build, quiet=True)
     nums["writers"] = writer_board(files, quiet=True)
     keys = ["link", "up", "cycles", "doors", "test_doors", "orphan_doors", "writers"]
     print("GIGA_BOARD " + " ".join("%s=%s" % (k, nums[k]) for k in keys if k in nums))
