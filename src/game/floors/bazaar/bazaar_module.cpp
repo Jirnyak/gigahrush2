@@ -18,7 +18,7 @@ namespace {
 
 inline constexpr int kBazTierCount = 5;
 inline constexpr int kBazTierWalkZ[kBazTierCount] = {3, 8, 13, 18, 23};
-inline constexpr std::uint32_t kBazMaxLights = 168u;
+inline constexpr std::uint32_t kBazMaxLights = 260u;
 inline constexpr std::uint8_t kFacePosZ = 4u;
 inline constexpr std::uint8_t kFaceNegZ = 5u;
 
@@ -149,24 +149,51 @@ Entity baz_place_crate(const FloorPlaceCtx& ctx, BazLightBudget& budget, int cx,
 
 Entity baz_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
                            int wallCz, std::uint8_t face, PropId id) {
-    const SurfaceFace sf =
-        surface_face_at(ctx.world, wallCx, wallCy, wallCz, face);
-    if (sf.columns == 0u) return entt::null;
-    const SubVoxelAnchor anc = anchor_from_surface(sf);
-    vec3 pos{static_cast<float>(sf.cx) * kCellSize +
-                 (static_cast<float>(anc.subX) + 0.5f) * kVoxelSize,
-             static_cast<float>(sf.cy) * kCellSize +
-                 (static_cast<float>(anc.subY) + 0.5f) * kVoxelSize,
-             static_cast<float>(sf.cz) * kCellSize +
-                 (static_cast<float>(anc.subZ) + 0.5f) * kVoxelSize};
+    const MacroGrid& grid = ctx.world.grid();
+    const int wx = wrap_macro(wallCx);
+    const int wy = wrap_macro(wallCy);
+    const int wz = wrap_macro(wallCz);
+    const SurfaceFace sf = surface_face_at(grid, wx, wy, wz, face);
+    if (sf.columns < 32u) return entt::null;
     const int axis = anchor_face_axis(face);
     const int dir = anchor_face_dir(face);
-    if (axis == 0) pos.x += static_cast<float>(dir) * (kVoxelSize * 0.5f + 0.04f);
-    else if (axis == 1) pos.y += static_cast<float>(dir) * (kVoxelSize * 0.5f + 0.04f);
-    else pos.z += static_cast<float>(dir) * (kVoxelSize * 0.5f + 0.04f);
-    const float yaw = (axis == 0) ? 1.5707963f : 0.0f;
-    return spawn_prop_from_id(ctx.reg, ctx.world, pos, anc, id, ctx.layer, yaw,
-                              0u, true);
+    const int rx = wrap_macro(wx + (axis == 0 ? dir : 0));
+    const int ry = wrap_macro(wy + (axis == 1 ? dir : 0));
+    const int rz = wrap_macro(wz + (axis == 2 ? dir : 0));
+    if (!grid.mask(rx, ry, rz).empty()) return entt::null;
+    float halfDepth = 0.021f;
+    switch (id) {
+        case PropId::ElectricalShield: halfDepth = 0.139f; break;
+        case PropId::MedicineCabinet: halfDepth = 0.079f; break;
+        case PropId::Radiator: halfDepth = 0.080f; break;
+        case PropId::WaterValve: halfDepth = 0.096f; break;
+        case PropId::NoticeBoard: halfDepth = 0.040f; break;
+        default: break;
+    }
+    const float recess =
+        static_cast<float>(dir > 0 ? kSubDim - 1 - sf.layer : sf.layer) *
+        kVoxelSize;
+    const float slide = 0.5f * kCellSize - (halfDepth + 0.02f);
+    vec3 pos{(static_cast<float>(rx) + 0.5f) * kCellSize,
+             (static_cast<float>(ry) + 0.5f) * kCellSize,
+             (static_cast<float>(rz) + 0.5f) * kCellSize};
+    if (axis == 0) pos.x += static_cast<float>(-dir) * (slide + recess);
+    else if (axis == 1) pos.y += static_cast<float>(-dir) * (slide + recess);
+    else pos.z += static_cast<float>(-dir) * (slide + recess);
+    const bool frontPosY =
+        id == PropId::SignLiftShaft || id == PropId::SignHighVoltage ||
+        id == PropId::SignInfirmaryQuarantine ||
+        id == PropId::SignBoilerSteam || id == PropId::SignBiohazard ||
+        id == PropId::SignMetroShelter;
+    constexpr float kHalfPi = 1.5707963267948966f;
+    constexpr float kPi = 3.1415926535897932f;
+    const float yaw =
+        axis == 0 ? (frontPosY ? (dir > 0 ? -kHalfPi : kHalfPi)
+                               : (dir > 0 ? kHalfPi : -kHalfPi))
+                  : (frontPosY ? (dir > 0 ? 0.0f : kPi)
+                               : (dir > 0 ? kPi : 0.0f));
+    return spawn_prop_from_id(ctx.reg, ctx.world, pos, anchor_from_surface(sf),
+                              id, ctx.layer, yaw, 0u, true);
 }
 
 void baz_place_hub_plazas(const FloorPlaceCtx& ctx, BazLightBudget& budget,
@@ -204,6 +231,15 @@ void baz_place_hub_plazas(const FloorPlaceCtx& ctx, BazLightBudget& budget,
             ++placed;
         if (baz_place_light(ctx, budget, hx + 4, hy - 4, 31, kFaceNegZ,
                             PropId::BareBulb, quadFill[hub], 1.8f) != entt::null)
+            ++placed;
+        if (baz_place_light(ctx, budget, hx + 1, hy, 5, 0u, PropId::FloodLamp,
+                            (hub & 1) == 0 ? lRed : lCyan, 0.24f) != entt::null)
+            ++placed;
+        if (baz_place_light(ctx, budget, hx - 1, hy, 5, 1u, PropId::BareBulb,
+                            quadMain[hub], 0.24f) != entt::null)
+            ++placed;
+        if (baz_place_light(ctx, budget, hx, hy - 1, 5, 3u, PropId::BareBulb,
+                            quadFill[hub], 0.24f) != entt::null)
             ++placed;
 
         const Entity desk =
@@ -272,7 +308,7 @@ void baz_place_hub_plazas(const FloorPlaceCtx& ctx, BazLightBudget& budget,
         if (baz_place_stand(ctx, budget, hx + 5, hy - 5, 2, 0u, PropId::NoticeBoard) !=
             entt::null)
             ++placed;
-        if (baz_place_wall_prop(ctx, hx, hy - 1, 4, 2u, PropId::SignLiftShaft) !=
+        if (baz_place_wall_prop(ctx, hx, hy - 1, 4, 3u, PropId::SignLiftShaft) !=
             entt::null)
             ++placed;
 

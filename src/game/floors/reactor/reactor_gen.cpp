@@ -32,7 +32,6 @@ struct ReaMats {
     CellType door_steel;
     CellType glass;
     CellType lino;
-    CellType neon_tube;
     CellType painted_concrete;
     CellType pipe_metal;
     CellType plaster;
@@ -61,7 +60,6 @@ const ReaMats& rea_mats() {
         material_row("door_steel"),
         material_row("glass"),
         material_row("lino"),
-        material_row("neon_tube"),
         material_row("painted_concrete"),
         material_row("pipe_metal"),
         material_row("plaster"),
@@ -401,7 +399,6 @@ void rea_stamp_active_core(MacroGrid& g, SubField<CellType>& sm) {
     const CellType tin = rea_mats().tin;
     const CellType cer = rea_mats().ceramic;
     const CellType pipe = rea_mats().pipe_metal;
-    const CellType neon = rea_mats().neon_tube;
     const CellType glass = rea_mats().glass;
     const CellType rub = rea_mats().rubber;
 
@@ -436,7 +433,7 @@ void rea_stamp_active_core(MacroGrid& g, SubField<CellType>& sm) {
                 const bool coreCenter = (ax <= 2 && ay <= 2);
                 if (coreCenter) {
                     if (z >= 4 && z <= 30 && ((ax + ay) & 1) == 0) {
-                        put_cell(g, sm, x, y, z, neon);
+                        put_cell(g, sm, x, y, z, glass);
                     } else {
                         put_cell(g, sm, x, y, z, (z & 1) == 0 ? cer : pipe);
                     }

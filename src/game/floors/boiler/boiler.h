@@ -21,7 +21,7 @@ inline constexpr GravityRegime kBoilerGravity = GravityRegime::NegZ;
 inline constexpr int kBoilerGroundCoord = 3;
 
 
-inline constexpr std::uint32_t kBoilerGenVersion = 13;
+inline constexpr std::uint32_t kBoilerGenVersion = 14;
 
 void boiler_declare_rules(World& world, int number, std::uint32_t seed);
 

@@ -319,8 +319,18 @@ void stamp_cylinder_boiler(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
                 const int maxDy = minDy + 7;
                 const int farX = (minDx * minDx > maxDx * maxDx) ? minDx : maxDx;
                 const int farY = (minDy * minDy > maxDy * maxDy) ? minDy : maxDy;
+                const int rInner = rSub > 10 ? (rSub - 8) : 0;
+                const bool waterBand = (z >= 6 && z <= 18 && rInner > 0);
                 if (farX * farX + farY * farY <= r2) {
-                    put_cell(g, sm, cx + du, cy + dv, z, mat);
+                    if (waterBand &&
+                        farX * farX + farY * farY <= rInner * rInner) {
+                        put_cell(g, sm, cx + du, cy + dv, z, mats().water);
+                    } else if (z >= 7 && z <= 9 && rInner > 0 &&
+                               (bo_abs(du) == 0 || bo_abs(dv) == 0)) {
+                        put_cell(g, sm, cx + du, cy + dv, z, mats().glass);
+                    } else {
+                        put_cell(g, sm, cx + du, cy + dv, z, mat);
+                    }
                     continue;
                 }
                 const int nearX = (minDx <= 0 && maxDx >= 0) ? 0
@@ -509,53 +519,24 @@ void stamp_spiral_ramp(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
         const bool brS = (t == 1 && brokenBridge == 2);
         const bool brN = (t == 1 && brokenBridge == 3);
         for (int u = 22; u <= 36; ++u) {
-            if (brW && u >= 27 && u <= 31) continue;
-            const bool breach = (u >= 26 && u <= 32);
+            const bool breach = (u >= 26 && u <= 32) || (brW && u >= 25 && u <= 33);
             stamp_catwalk_cell(g, sm, u, cy - 11, wz, !breach, breach);
             stamp_catwalk_cell(g, sm, u, cy - 10, wz, !breach, breach);
         }
         for (int u = 60; u <= 74; ++u) {
-            if (brE && u >= 65 && u <= 69) continue;
-            const bool breach = (u >= 64 && u <= 70);
+            const bool breach = (u >= 64 && u <= 70) || (brE && u >= 63 && u <= 71);
             stamp_catwalk_cell(g, sm, u, cy + 10, wz, !breach, breach);
             stamp_catwalk_cell(g, sm, u, cy + 11, wz, !breach, breach);
         }
         for (int v = 22; v <= 36; ++v) {
-            if (brS && v >= 27 && v <= 31) continue;
-            const bool breach = (v >= 26 && v <= 32);
+            const bool breach = (v >= 26 && v <= 32) || (brS && v >= 25 && v <= 33);
             stamp_catwalk_cell(g, sm, cx - 11, v, wz, !breach, breach);
             stamp_catwalk_cell(g, sm, cx - 10, v, wz, !breach, breach);
         }
         for (int v = 60; v <= 74; ++v) {
-            if (brN && v >= 65 && v <= 69) continue;
-            const bool breach = (v >= 64 && v <= 70);
+            const bool breach = (v >= 64 && v <= 70) || (brN && v >= 63 && v <= 71);
             stamp_catwalk_cell(g, sm, cx + 10, v, wz, !breach, breach);
             stamp_catwalk_cell(g, sm, cx + 11, v, wz, !breach, breach);
-        }
-    }
-
-    static constexpr int kDiagSigns[4][2] = {
-        {-1, -1}, { 1, -1}, { 1,  1}, {-1,  1},
-    };
-    for (const auto& ds : kDiagSigns) {
-        for (int s = 0; s < 56; ++s) {
-            const int sx = ds[0] * (8 * kSubDim + s);
-            const int sy = ds[1] * (8 * kSubDim + s);
-            const int sz = 4 * kSubDim + (s * 3) / 2;
-            for (int w = -1; w <= 1; ++w) {
-                put_sub(g, sm, cx, cy, 2, sx + w, sy, sz, mats().pipe_metal);
-                put_sub(g, sm, cx, cy, 2, sx, sy + w, sz - 1, mats().rust);
-            }
-        }
-        for (int t = 1; t < kTierCount; ++t) {
-            const int wz = kTierWalkZ[t];
-            for (int d = 12; d <= 18; ++d) {
-                const int bx = cx + ds[0] * d;
-                const int by = cy + ds[1] * d;
-                const bool breach = (d >= 14 && d <= 16);
-                stamp_catwalk_cell(g, sm, bx, by, wz, !breach, breach);
-                stamp_catwalk_cell(g, sm, bx - ds[0], by, wz, !breach, breach);
-            }
         }
     }
 

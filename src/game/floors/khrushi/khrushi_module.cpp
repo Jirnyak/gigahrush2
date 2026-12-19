@@ -1918,7 +1918,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 else fpos.y += static_cast<float>(-dir) * (slide + recess);
                 const float fyaw = axis == 0
                     ? (dir > 0 ? kKhHalfPi : -kKhHalfPi)
-                    : (dir > 0 ? 0.0f : kKhPi);
+                    : (dir > 0 ? kKhPi : 0.0f);
                 if (spawn_prop_from_id(reg, world, fpos,
                                        anchor_from_surface(sfw), fpid, layer,
                                        fyaw) != entt::null) {
@@ -1950,7 +1950,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 if (axis == 0) lpos.x += static_cast<float>(-dir) * (slide + recess);
                 else lpos.y += static_cast<float>(-dir) * (slide + recess);
                 const float lyaw = axis == 0
-                    ? (dir > 0 ? kKhHalfPi : -kKhHalfPi)
+                    ? (dir > 0 ? -kKhHalfPi : kKhHalfPi)
                     : (dir > 0 ? 0.0f : kKhPi);
                 if (spawn_prop_from_id(reg, world, lpos,
                                        anchor_from_surface(lsfn), lpid, layer,
@@ -1991,7 +1991,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 cpos.y += static_cast<float>(-dir) * (slide2 + recess2);
             const float cyaw = axis == 0
                 ? (dir > 0 ? kKhHalfPi : -kKhHalfPi)
-                : (dir > 0 ? 0.0f : kKhPi);
+                : (dir > 0 ? kKhPi : 0.0f);
             if (spawn_prop_from_id(reg, world, cpos,
                                    anchor_from_surface(cfs), cpid, layer,
                                    cyaw) != entt::null) {

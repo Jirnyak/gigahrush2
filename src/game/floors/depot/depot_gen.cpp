@@ -713,19 +713,15 @@ void stamp_overhead_cranes_and_shafts(MacroGrid& g, SubField<CellType>& sm,
         }
 
         for (int ny : kNaveCenterY) {
-            for (int k = 0; k < 7; ++k) {
-                const int dz = 13 + k;
-                for (int wz = 0; wz < kSubDim; ++wz) {
-                    const int s = (k * kSubDim + wz) & 7;
-                    const std::uint64_t diagDot =
-                        std::uint64_t{3} << (s * kSubDim + (s < 7 ? s : 6));
-                    put_bits(g, sm, cx + 2 + k / 2, ny - 10 + k, dz, wz,
-                             diagDot, mats().rust);
-                    put_bits(g, sm, cx - 2 - k / 2, ny + 10 - k, dz, wz,
-                             diagDot, mats().rust);
+            for (int wy : {ny - 10, ny + 10}) {
+                for (int z = 3; z < wz1; ++z) {
+                    for (int wz = 0; wz < kSubDim; ++wz) {
+                        put_bits(g, sm, cx - 1, wy, z, wz, kConduit2x2,
+                                 mats().rust);
+                        put_bits(g, sm, cx + 1, wy, z, wz, kConduit2x2,
+                                 mats().rust);
+                    }
                 }
-                stamp_gantry_cell(g, sm, cx + 2 + k, ny - 6 + k,
-                                  wz1 + k, true);
             }
         }
 
@@ -739,7 +735,7 @@ void stamp_overhead_cranes_and_shafts(MacroGrid& g, SubField<CellType>& sm,
                 }
                 continue;
             }
-            for (int z = 9; z <= 10; ++z) {
+            for (int z = 11; z <= 12; ++z) {
                 for (int wz = 0; wz < kSubDim; ++wz)
                     put_bits(g, sm, cx, ty, z, wz, kThinBracket, mats().rust);
             }

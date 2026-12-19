@@ -117,10 +117,18 @@ Entity sla_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
     if (ax == 0) pos.x += static_cast<float>(-dir) * (slide + recess);
     else if (ax == 1) pos.y += static_cast<float>(-dir) * (slide + recess);
     else pos.z += static_cast<float>(-dir) * (slide + recess);
+    const bool frontPosY =
+        pid == PropId::SignLiftShaft || pid == PropId::SignHighVoltage ||
+        pid == PropId::SignInfirmaryQuarantine ||
+        pid == PropId::SignBoilerSteam || pid == PropId::SignBiohazard ||
+        pid == PropId::SignMetroShelter;
     constexpr float kHalfPi = 1.5707963267948966f;
     constexpr float kPi = 3.1415926535897932f;
-    const float yaw = ax == 0 ? (dir > 0 ? kHalfPi : -kHalfPi)
-                              : (dir > 0 ? 0.0f : kPi);
+    const float yaw =
+        ax == 0 ? (frontPosY ? (dir > 0 ? -kHalfPi : kHalfPi)
+                             : (dir > 0 ? kHalfPi : -kHalfPi))
+                : (frontPosY ? (dir > 0 ? 0.0f : kPi)
+                             : (dir > 0 ? kPi : 0.0f));
     return spawn_prop_from_id(reg, world, pos, anchor_from_surface(sf), pid,
                               layer, yaw);
 }
