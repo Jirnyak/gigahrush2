@@ -80,3 +80,37 @@ torus». **Пометка протухла**: свет-бейк закрыт 202
   версий GitHub Actions (checkout 4→7, deploy-pages 4→5, upload-pages-artifact
   3→5, configure-pages 4→6). Удаление ветки закрывает PR; их надо либо влить,
   либо закрыть осознанно.
+
+## Теги `keep-marko-core-*` — сняты 2026-12-19
+
+Решение владельца 2026-12-19 (вопрос с вариантами; ответ — «снести 23 keep-marko, релиз
+оставить»): в репозитории одна ветка `main`. 23 тега на `Jirnyak/gigahrush2` закрепляли
+отклонённые правки ядра роя marko. Сняты `git push --delete`; коммиты остаются у автора
+локально, вернуть тег — `git push origin <хеш>:refs/tags/<имя>`. Тег релиза озвучки
+`voicepacks-v2-2026-12-19` оставлен: на нём висит GitHub Release с паками.
+
+| Тег | Коммит |
+|---|---|
+| `keep-marko-core-a1-mob-silhouettes` | `3c07ff858d5b18720f9e9e5bc7536e68e9319857` |
+| `keep-marko-core-appearance-32-and-headgear` | `57b7397d73c35b9d83c588bee295cd72e46db4a1` |
+| `keep-marko-core-build-pins-and-gates` | `ad119fca82b0a18c503a108e2ed63299b79b3658` |
+| `keep-marko-core-combat-ux-fixes` | `37aac6ae1ee7a1c8bc761da87016a7310a891485` |
+| `keep-marko-core-death-modes-jg1` | `ddf6b5e2dc06d72c36e6429108e50436f1e8977f` |
+| `keep-marko-core-decoy-throw` | `89bbb98394331d302997d439db70658fb454fc8e` |
+| `keep-marko-core-hands` | `77fbe1d466d21f3244cde481277a57c8bc7c4cd7` |
+| `keep-marko-core-hermetic-doors` | `6e324d30c1694284c923376a1f22f176f6fe5e82` |
+| `keep-marko-core-ladder-and-sdk-green` | `d291ece2e0f9cb10e95efa2cefd0546a1812a5ea` |
+| `keep-marko-core-msvc-build-unblock` | `f89aa409e8a76e3ed10c13b69923b7aa089c79c7` |
+| `keep-marko-core-procedural-bloknet-and-notes` | `5e95f63d06dc7f8e411d68a6e4abf61760f61270` |
+| `keep-marko-core-procedural-speech-grammar` | `3ab42a18f6bbc949ee7a7f22ccbfbf276bdb393f` |
+| `keep-marko-core-programs-world-consequences-b26-b27` | `361b2188b183150520cb0965531149427b5ed19c` |
+| `keep-marko-core-purge-legacy` | `84c0ef5cad84767eeb53527fe13af22e8c22e7f6` |
+| `keep-marko-core-quests-stock` | `561fffe0efb4ae99f29689c02112475cd4096293` |
+| `keep-marko-core-sense-gas` | `f21eab31aeba9c79740689ceedacef15f109b807` |
+| `keep-marko-core-shooter-gamefeel-g4-b19` | `066edf921a2d20d59696edcc1b1616f196e9574c` |
+| `keep-marko-core-sound-hooks` | `fce0dd6f51ff9824a14529a527888ec36c7213db` |
+| `keep-marko-core-sound-pack-wiring` | `4fe611005be463b093384634e525afc5be2e0fe0` |
+| `keep-marko-core-spawn-safety` | `1df6198ab8a2992a957b86361809d7b5d5d50f49` |
+| `keep-marko-core-stealth-detection-data-driven` | `5954e6496fcdd18153a1e6d1e4ef23eaee8655dc` |
+| `keep-marko-core-trim-doors-and-writers` | `010046d94fea80d79f964d55a2f8a382c41b4983` |
+| `keep-marko-core-u16-ids` | `1c66fb0f9d596e5d8c4f52c9234a220fd2715df0` |
