@@ -66,9 +66,10 @@ struct MobDef {
     std::uint8_t fovDeg;
     std::uint16_t hearingE3;
     std::uint16_t visE3;
-    std::uint16_t padSense_;
+    std::uint16_t widthMm;
+    std::uint16_t heightMm;
 };
-static_assert(sizeof(MobDef) == 48, "MobDef must stay a tight 48-byte row");
+static_assert(sizeof(MobDef) == 52, "MobDef: 52 байта");
 static_assert(offsetof(MobDef, massG) == 32 && offsetof(MobDef, lootProfile) == 36,
               "смещения в комментариях — правда");
 static_assert(alignof(MobDef) == 4);

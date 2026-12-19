@@ -22,9 +22,6 @@
 
 namespace giga::game {
 
-// Легаси-заселение снесено (Б14/З11): перебор клеток, exclusion-радиусы, Roster,
-// V-бюджет ушли со spawn_floor_mobs. Остались: точечный спавн, ценз самосбора, фог (В1а).
-
 namespace {
 
 vec3 tier_color(MobTier tier, std::uint32_t jitterKey) {
@@ -44,16 +41,10 @@ vec3 tier_color(MobTier tier, std::uint32_t jitterKey) {
     return vec3{clamp01(c.x + j), clamp01(c.y + j), clamp01(c.z + j)};
 }
 
-vec3 mob_half_extents(MobTier tier) {
-    switch (tier) {
-        case MobTier::Trash:  return vec3{0.30f, 0.30f, 0.35f};
-        case MobTier::Light:  return vec3{0.35f, 0.35f, 0.55f};
-        case MobTier::Medium: return vec3{0.42f, 0.42f, 0.80f};
-        case MobTier::Heavy:  return vec3{0.55f, 0.55f, 1.00f};
-        case MobTier::Elite:  return vec3{0.60f, 0.60f, 1.20f};
-        case MobTier::Boss:   return vec3{0.90f, 0.90f, 1.70f};
-        default:              return vec3{0.40f, 0.40f, 0.70f};
-    }
+// деление, а не умножение на 0.0005: 600 / 2000 даёт тот же float, что литерал 0.30f
+vec3 mob_half_extents(const MobDef& def) {
+    const float halfXy = static_cast<float>(def.widthMm) / 2000.0f;
+    return vec3{halfXy, halfXy, static_cast<float>(def.heightMm) / 2000.0f};
 }
 
 vec3 mob_stand_pos(int cx, int cy, int cz, const vec3& half) {
@@ -109,7 +100,7 @@ Entity emplace_mob(Registry& reg, const World* world, LayerId layer,
                    int cx, int cy, int cz, std::uint32_t headHash,
                    std::uint8_t packId, std::uint64_t tick) {
     const MobTier tier = static_cast<MobTier>(def.tier);
-    const vec3 half = mob_half_extents(tier);
+    const vec3 half = mob_half_extents(def);
     const std::uint16_t hp = mob_hp_at_level(def.hp, level);
 
     Entity e = reg.create();
