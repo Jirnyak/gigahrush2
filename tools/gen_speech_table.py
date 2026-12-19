@@ -333,16 +333,16 @@ def main():
         fh.write("const std::array<SpeechMeta, kSpeechLineCount> kSpeechMeta = {{\n")
         fh.write("\n".join(meta_rows))
         fh.write("\n}};\n\n")
-        fh.write("const std::array<SpeechBucket, kSpeechSituationCount * "
-                 "kSpeechFactionSlots>\n    kSpeechBuckets = {{\n")
-        fh.write("\n".join(bucket_rows))
-        fh.write("\n}};\n\n")
         fh.write("const std::array<std::uint16_t, kSpeechSituationCount * "
                  "kSpeechFactionSlots>\n    kSpeechCondCount = {{\n")
         fh.write("\n".join(cond_count_rows))
         fh.write("\n}};\n\n")
         fh.write("namespace {\n"
-                 "// ASCII, parallel to SpeechSituation — HUD labels and test messages.\n"
+                 "const std::array<SpeechBucket, kSpeechSituationCount * "
+                 "kSpeechFactionSlots>\n    kSpeechBuckets = {{\n")
+        fh.write("\n".join(bucket_rows))
+        fh.write("\n}};\n\n")
+        fh.write("// ASCII, parallel to SpeechSituation — HUD labels and test messages.\n"
                  "constexpr std::array<const char*, kSpeechSituationCount> "
                  "kSituationName = {{\n")
         fh.write("\n".join(name_rows))

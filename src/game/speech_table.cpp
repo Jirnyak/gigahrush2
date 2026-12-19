@@ -12732,6 +12732,24 @@ const std::array<SpeechMeta, kSpeechLineCount> kSpeechMeta = {{
     {kNoCond, kVerbNone, kVerbNone, 0u, 0u, 0u},
 }};
 
+const std::array<std::uint16_t, kSpeechSituationCount * kSpeechFactionSlots>
+    kSpeechCondCount = {{
+     71u,  81u,  62u,  73u,  72u,  87u,
+     49u,  46u,  35u,  41u,  40u,  42u,
+     47u,  47u,  45u,  47u,  47u,  47u,
+     30u,  42u,  30u,  26u,  37u,  27u,
+     30u,  46u,  21u,  34u,  38u,  32u,
+     45u,  55u,  32u,  50u,  51u,  45u,
+     48u,  52u,  35u,  60u,  48u,  52u,
+     62u,  67u,  48u,  63u,  65u,  58u,
+     47u,  58u,  46u,  50u,  49u,  62u,
+     57u,  59u,  58u,  58u,  57u,  63u,
+     45u,  58u,  48u,  52u,  52u,  52u,
+     59u,  57u,  40u,  49u,  57u,  56u,
+     49u,  51u,  41u,  48u,  50u,  51u,
+}};
+
+namespace {
 const std::array<SpeechBucket, kSpeechSituationCount * kSpeechFactionSlots>
     kSpeechBuckets = {{
     // AMBIENT   CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       ANY      
@@ -12762,24 +12780,6 @@ const std::array<SpeechBucket, kSpeechSituationCount * kSpeechFactionSlots>
     {5876, 80}, {5956, 80}, {6036, 78}, {6114, 81}, {6195, 80}, {6275, 82},
 }};
 
-const std::array<std::uint16_t, kSpeechSituationCount * kSpeechFactionSlots>
-    kSpeechCondCount = {{
-     71u,  81u,  62u,  73u,  72u,  87u,
-     49u,  46u,  35u,  41u,  40u,  42u,
-     47u,  47u,  45u,  47u,  47u,  47u,
-     30u,  42u,  30u,  26u,  37u,  27u,
-     30u,  46u,  21u,  34u,  38u,  32u,
-     45u,  55u,  32u,  50u,  51u,  45u,
-     48u,  52u,  35u,  60u,  48u,  52u,
-     62u,  67u,  48u,  63u,  65u,  58u,
-     47u,  58u,  46u,  50u,  49u,  62u,
-     57u,  59u,  58u,  58u,  57u,  63u,
-     45u,  58u,  48u,  52u,  52u,  52u,
-     59u,  57u,  40u,  49u,  57u,  56u,
-     49u,  51u,  41u,  48u,  50u,  51u,
-}};
-
-namespace {
 // ASCII, parallel to SpeechSituation — HUD labels and test messages.
 constexpr std::array<const char*, kSpeechSituationCount> kSituationName = {{
     "ambient",

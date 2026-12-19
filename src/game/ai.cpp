@@ -101,13 +101,10 @@ inline float compute_threat_pressure(const Perception& p) {
 
 // Решения памяти ключуются VerbId (data/verbs.csv): факт несёт СВОЙ глагол.
 
-// Оценка боевой силы жителя по доле HP, вооружённости и шву capability.
-float npc_combat_power(const Registry& reg, Entity ent, float hp, float maxHp,
-                       bool hasRanged, bool hasMelee) noexcept {
+float npc_combat_power(float hp, float maxHp, bool hasRanged, bool hasMelee) noexcept {
     const float hp01 = maxHp > 0.0f ? giga::clamp01(hp / maxHp) : 0.0f;
     const float weaponFactor = hasRanged ? 1.6f : (hasMelee ? 1.2f : 0.6f);
-    const float cap = capability(reg.try_get<const RpgStats>(ent), kVerbStrike);
-    return hp01 * weaponFactor * cap;
+    return hp01 * weaponFactor;
 }
 
 // Оценка боевой силы воспринимаемого врага (NPC или моб).
@@ -116,8 +113,7 @@ float foe_combat_power(const Registry& reg, NpcPool& pool, Entity foeEnt) noexce
         if (!pool.valid(nr->id) || !pool.alive(nr->id)) return 0.0f;
         const Equipped* feq = reg.try_get<const Equipped>(foeEnt);
         const Inventory& finv = pool.inventory(nr->id);
-        return npc_combat_power(reg, foeEnt,
-                                static_cast<float>(pool.hp(nr->id)),
+        return npc_combat_power(static_cast<float>(pool.hp(nr->id)),
                                 static_cast<float>(pool.max_hp(nr->id)),
                                 loaded_gun(finv, feq) != kInvalidItem,
                                 equipped_melee(finv, feq) != kInvalidItem);
@@ -620,8 +616,7 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
                 const float foePow = foe_combat_power(reg, pool, foeEnt);
                 if (foePow > 0.0f) {
                     p.hostilePower = foePow;
-                    p.allyPower = npc_combat_power(reg, e, p.hp, p.maxHp,
-                                                   selfRanged, selfMelee);
+                    p.allyPower = npc_combat_power(p.hp, p.maxHp, selfRanged, selfMelee);
                     p.strongerHostile = (p.hostilePower > p.allyPower * 1.25f);
                 }
             }

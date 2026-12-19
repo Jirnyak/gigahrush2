@@ -156,7 +156,4 @@ bool spend_attr_point(RpgStats& r, Attr a, std::int16_t* hp = nullptr);
 void sheet_laws_print(const double attrSum[kAttrCount], double bodies, std::uint64_t tick,
                       int floor);
 
-[[nodiscard]] float capability(const RpgStats* stats,
-                               std::uint8_t verbId) noexcept;
-
 } // namespace giga::game

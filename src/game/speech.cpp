@@ -218,65 +218,12 @@ std::uint16_t speech_pick_conditional(const SpeechMemory& mem, std::size_t slot,
     return bestFresh != kSpeechNoLine ? bestFresh : bestAny;
 }
 
-NpcId speech_find_banter_partner(const CondCtx& cond, const NpcPool& pool,
-                                 NpcId speaker, std::uint8_t speakerVoice) {
-    if (cond.view == nullptr || cond.view->body.reg == nullptr)
-        return kInvalidNpc;
-    const Registry& reg = *cond.view->body.reg;
-    if (!reg.valid(cond.self)) return kInvalidNpc;
-    const Transform* selfTr = reg.try_get<const Transform>(cond.self);
-    if (selfTr == nullptr) return kInvalidNpc;
-    const float maxD2 = kSpeechRange * kSpeechRange;
-    NpcId bestDiffVoice = kInvalidNpc;
-    float bestDiffD2 = maxD2;
-    NpcId bestSameVoice = kInvalidNpc;
-    float bestSameD2 = maxD2;
-    for (auto e : reg.view<const NpcRef, const Transform>()) {
-        if (e == cond.self || e == cond.partner) continue;
-        if (reg.any_of<Dead, Corpse>(e)) continue;
-        const Transform& t = reg.get<const Transform>(e);
-        if (t.layer != selfTr->layer) continue;
-        const NpcId nid = reg.get<const NpcRef>(e).id;
-        if (nid == kInvalidNpc || nid == speaker || !pool.valid(nid)) continue;
-        const float dx = wrap_delta_f(selfTr->pos.x, t.pos.x, kWorldExtent);
-        const float dy = wrap_delta_f(selfTr->pos.y, t.pos.y, kWorldExtent);
-        const float dz = wrap_delta_f(selfTr->pos.z, t.pos.z, kWorldExtent);
-        const float d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 >= maxD2) continue;
-        const std::uint8_t v = speech_voice_identity(pool, nid).voiceIdx;
-        if (v != speakerVoice) {
-            if (d2 < bestDiffD2) {
-                bestDiffD2 = d2;
-                bestDiffVoice = nid;
-            }
-        } else if (d2 < bestSameD2) {
-            bestSameD2 = d2;
-            bestSameVoice = nid;
-        }
-    }
-    return bestDiffVoice != kInvalidNpc ? bestDiffVoice : bestSameVoice;
-}
-
-void speech_record_post_say(SpeechMemory& mem, const NpcPool& pool,
-                            NpcId speaker, const SpeechContext& ctx,
-                            const CondCtx* cond, std::uint16_t idx,
-                            std::uint32_t seed, std::uint8_t hop) {
+void speech_record_post_say(SpeechMemory& mem, const SpeechContext& ctx,
+                            std::uint16_t idx) {
     if (idx >= kSpeechLineCount) return;
     const SpeechMeta& m = kSpeechMeta[idx];
     if ((m.flags & kSpeechFlagOncePerFloor) != 0u)
         speech_once_mark(mem, ctx.floorZ, idx);
-    if ((m.flags & kSpeechFlagExpectReply) != 0u &&
-        m.afterVerb != kVerbNone && cond != nullptr && cond->view != nullptr &&
-        cond->view->body.tick != nullptr && hop < kSpeechBanterMaxHops) {
-        const std::uint8_t myVoice =
-            speech_voice_identity(pool, speaker).voiceIdx;
-        const NpcId listener =
-            speech_find_banter_partner(*cond, pool, speaker, myVoice);
-        if (listener != kInvalidNpc) {
-            speech_banter_enqueue(mem.banter, listener, speaker, m.afterVerb,
-                                  *cond->view->body.tick, hop, seed);
-        }
-    }
 }
 
 std::uint16_t speech_line_index(NpcId speaker, SpeechSituation s,
@@ -461,9 +408,7 @@ const char* speech_say(SpeechMemory& mem, const NpcPool& pool, NpcId speaker,
             mem, slot, tag, speaker, ctx, s, fac, seed, *cond, triggerVerb);
         if (cidx != kSpeechNoLine) {
             speech_remember(mem, slot, tag, cidx);
-            speech_record_post_say(
-                mem, pool, speaker, ctx, cond, cidx, seed,
-                triggerVerb == kVerbNone ? 0u : 1u);
+            speech_record_post_say(mem, ctx, cidx);
             if (outIndex != nullptr) *outIndex = cidx;
             return speech_text(cidx);
         }
@@ -471,8 +416,7 @@ const char* speech_say(SpeechMemory& mem, const NpcPool& pool, NpcId speaker,
     std::uint16_t fbIdx = kSpeechNoLine;
     const char* line = speech_say(mem, speaker, s, fac, seed, &fbIdx);
     if (cond != nullptr) {
-        speech_record_post_say(mem, pool, speaker, ctx, cond, fbIdx, seed,
-                               triggerVerb == kVerbNone ? 0u : 1u);
+        speech_record_post_say(mem, ctx, fbIdx);
     }
     if (outIndex != nullptr) *outIndex = fbIdx;
     return line;

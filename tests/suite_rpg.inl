@@ -855,18 +855,6 @@ static void test_death_spills_inventory_to_corpse_and_cell() {
 }
 
 
-static void test_capability_seam() {
-    CHECK(capability(nullptr, kVerbStrike) == 1.0f);
-    CHECK(capability(nullptr, 255u) == 1.0f);
-
-    const RpgStats high = random_rpg(50, 42u);
-    CHECK(capability(&high, 255u) == 1.0f);
-    for (std::uint8_t v = 0; v < kVerbCount; ++v) {
-        CHECK(capability(&high, v) == 1.0f);
-    }
-}
-
-
 static void test_xp_one_door_of_deeds() {
     LevelStack st;
     st.push_layer();
@@ -1282,5 +1270,4 @@ static void test_rpg_all() {
     test_record_wealth_own_axis();
     test_rpg_combat_wire();
     test_death_spills_inventory_to_corpse_and_cell();
-    test_capability_seam();
 }

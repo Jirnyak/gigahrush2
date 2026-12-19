@@ -67,12 +67,6 @@ std::uint16_t level_psi(std::uint8_t level) {
     return static_cast<std::uint16_t>(kBasePsi + kPsiPerLevel * (lv - 1));
 }
 
-std::uint16_t capability_e3(const RpgStats* stats, std::uint8_t verbId) noexcept {
-    (void)stats;
-    if (verbId >= kVerbCount) return 1000u;
-    return 1000u;
-}
-
 } // namespace
 
 std::uint32_t xp_for_level(std::uint8_t level) {
@@ -302,10 +296,8 @@ std::int16_t melee_damage(const RpgStats& r, ItemId weaponId,
         // entirely — the reference's `Math.max(1, Math.floor(rpg.level))`.
         base = r.level < 1 ? 1 : static_cast<int>(r.level);
     }
-    const std::uint16_t capE3 = capability_e3(&r, kVerbStrike);
     const float scaled = static_cast<float>(base) *
-                         (static_cast<float>(meleeE3) / 1000.0f) *
-                         (static_cast<float>(capE3) / 1000.0f);
+                         (static_cast<float>(meleeE3) / 1000.0f);
     const int out = static_cast<int>(scaled + 0.5f);
     return static_cast<std::int16_t>(out > 32767 ? 32767 : (out < 0 ? 0 : out));
 }
@@ -393,10 +385,6 @@ bool spend_attr_point(RpgStats& r, Attr a, std::int16_t* hp) {
         r.psi = static_cast<std::uint16_t>(raised > newMax ? newMax : raised);
     }
     return true;
-}
-
-float capability(const RpgStats* stats, std::uint8_t verbId) noexcept {
-    return static_cast<float>(capability_e3(stats, verbId)) / 1000.0f;
 }
 
 void sheet_laws_print(const double attrSum[kAttrCount], double bodies, std::uint64_t tick,

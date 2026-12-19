@@ -69,12 +69,7 @@ inline constexpr float kSpeechTalkDb    = 60.0f;
 inline constexpr float kSpeechLoudDb    = 86.0f;
 
 inline constexpr std::uint8_t kSpeechVoiceCastCount = 28u;
-inline constexpr std::size_t kSpeechBanterCap = 8u;
-inline constexpr std::uint8_t kSpeechBanterMaxHops = 2u;
 inline constexpr std::size_t kSpeechOnceFloorCap = 32u;
-inline constexpr std::uint32_t kSpeechBanterMinDelayTicks = 100u;
-inline constexpr std::uint32_t kSpeechBanterMaxDelayTicks = 220u;
-inline constexpr std::uint32_t kSpeechBanterPairCooldownTicks = 1500u;
 
 struct SpeechMeta {
     CondId when = kNoCond;
@@ -90,29 +85,8 @@ inline constexpr std::uint16_t kSpeechNoLine = 0xFFFFu;
 
 extern const std::array<const char*, kSpeechLineCount> kSpeechText;
 extern const std::array<SpeechMeta, kSpeechLineCount> kSpeechMeta;
-extern const std::array<SpeechBucket, kSpeechSituationCount * kSpeechFactionSlots>
-    kSpeechBuckets;
 extern const std::array<std::uint16_t, kSpeechSituationCount * kSpeechFactionSlots>
     kSpeechCondCount;
-
-struct SpeechBanterSlot {
-    NpcId targetNpc = kInvalidNpc;
-    NpcId partnerNpc = kInvalidNpc;
-    std::uint64_t fireAtTick = 0;
-    std::uint8_t triggerVerb = kVerbNone;
-    std::uint8_t hop = 0;
-    std::uint8_t active = 0;
-    std::uint8_t pad_ = 0;
-};
-static_assert(sizeof(SpeechBanterSlot) == 24, "banter slot stays 24-byte POD");
-
-struct SpeechBanterQueue {
-    std::array<SpeechBanterSlot, kSpeechBanterCap> slots{};
-    std::uint32_t pairHash[kSpeechBanterCap] = {};
-    std::uint64_t pairUntilTick[kSpeechBanterCap] = {};
-    std::uint8_t pairCursor = 0;
-    std::uint8_t pad_[7] = {};
-};
 
 struct SpeechVoiceIdentity {
     std::uint8_t voiceIdx = 0;
@@ -185,52 +159,6 @@ inline SpeechOutcome speech_outcome_of(const NpcPool& pool, NpcId speaker,
     return out;
 }
 
-inline bool speech_banter_enqueue(SpeechBanterQueue& q, NpcId targetNpc,
-                                  NpcId partnerNpc, std::uint8_t triggerVerb,
-                                  std::uint64_t nowTick, std::uint8_t hop,
-                                  std::uint32_t seed) noexcept {
-    if (targetNpc == kInvalidNpc || partnerNpc == kInvalidNpc ||
-        targetNpc == partnerNpc || triggerVerb == kVerbNone ||
-        hop >= kSpeechBanterMaxHops)
-        return false;
-    const std::uint32_t lo = targetNpc < partnerNpc ? targetNpc : partnerNpc;
-    const std::uint32_t hi = targetNpc < partnerNpc ? partnerNpc : targetNpc;
-    const std::uint32_t ph = ((lo * 2654435761u) ^ (hi * 2246822519u)) | 1u;
-    for (std::size_t i = 0; i < kSpeechBanterCap; ++i) {
-        if (q.pairHash[i] == ph && nowTick < q.pairUntilTick[i]) return false;
-        if (q.slots[i].active != 0u && q.slots[i].targetNpc == targetNpc)
-            return false;
-    }
-    for (std::size_t i = 0; i < kSpeechBanterCap; ++i) {
-        if (q.slots[i].active == 0u) {
-            const std::uint32_t span =
-                kSpeechBanterMaxDelayTicks - kSpeechBanterMinDelayTicks + 1u;
-            const std::uint32_t delay =
-                kSpeechBanterMinDelayTicks + ((seed ^ ph) % span);
-            q.slots[i] = {targetNpc, partnerNpc, nowTick + delay, triggerVerb,
-                          static_cast<std::uint8_t>(hop + 1u), 1u, 0u};
-            const std::size_t pc = q.pairCursor % kSpeechBanterCap;
-            q.pairHash[pc] = ph;
-            q.pairUntilTick[pc] = nowTick + kSpeechBanterPairCooldownTicks;
-            q.pairCursor = static_cast<std::uint8_t>((pc + 1u) % kSpeechBanterCap);
-            return true;
-        }
-    }
-    return false;
-}
-
-inline bool speech_banter_pop_ready(SpeechBanterQueue& q, std::uint64_t nowTick,
-                                    SpeechBanterSlot& out) noexcept {
-    for (std::size_t i = 0; i < kSpeechBanterCap; ++i) {
-        if (q.slots[i].active != 0u && nowTick >= q.slots[i].fireAtTick) {
-            out = q.slots[i];
-            q.slots[i].active = 0u;
-            return true;
-        }
-    }
-    return false;
-}
-
 // Row-major: [situation][factionSlot]. Bounds-tolerant, mirroring `item_def`.
 const SpeechBucket& speech_bucket(SpeechSituation s, std::uint8_t factionSlot);
 
@@ -281,7 +209,6 @@ struct SpeechMemory {
     std::int16_t onceFloorZ = kNoFloorLabel;
     std::uint8_t onceFloorCursor = 0;
     std::uint8_t onceFloorCount = 0;
-    SpeechBanterQueue banter{};
 };
 
 const char* speech_say(SpeechMemory& mem, NpcId speaker, SpeechSituation s,
