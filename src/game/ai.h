@@ -230,9 +230,6 @@ public:
         return id < rows_.size() ? rows_[id] : kBlankMemoryRow;
     }
 
-    // Non-expired traces in `id`'s row at `now`. Telemetry and tests; O(kMemSlots).
-    std::uint32_t live_traces(NpcId id, double now) const;
-
     void forget(NpcId id) {
         if (id >= rows_.size()) return;
         rows_[id] = MemoryRow{};
@@ -291,9 +288,6 @@ struct MemoryRecall {
     std::uint32_t live = 0; // non-expired traces seen
 };
 
-MemoryRecall ai_recall(const AiMemory& mem, NpcId id, int cx, int cy, int cz,
-                       double now);
-
 struct Perception {
     // -- live today --
     std::uint32_t idSeed = 0;  // identity_seed(NpcId)
@@ -322,8 +316,6 @@ struct Perception {
 
 };
 
-void apply_recall(const MemoryRecall& r, std::uint8_t brainId, Perception& p);
-
 // 7 — отгружаемый порог FSM эталона, не дефолт 8: на 8 выбор расходится на границе гистерезиса
 inline constexpr float kSwitchMargin = 7.0f;
 inline constexpr float kRethinkBaseSec = 1.5f;   // re-plan cadence lower bound
@@ -349,8 +341,6 @@ inline float stickiness_amount(float stateTimer) {
     const float grown = stateTimer * kStickPerSec;
     return kStickBase + (grown < kStickCap ? grown : kStickCap);
 }
-
-void score_verbs(const Perception& p, const Needs& needs, float out[kVerbCount]);
 
 inline std::uint8_t select_verb_raw(const float scores[kVerbCount]) {
     std::uint8_t best = 0;

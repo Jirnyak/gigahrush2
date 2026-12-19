@@ -197,23 +197,6 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              BoiTally* boi = nullptr,
                              NoiseField* noise = nullptr);
 
-void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
-                      const vec3& to, std::int16_t dmg,
-                      float speedMps, Entity source, ActionId action,
-                      std::uint8_t projType,
-                      const GravityField* gravity = nullptr);
-
-void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
-                          const vec3& dir, std::int16_t dmg,
-                          float speedMps, Entity source, ActionId action,
-                          LightId light = kNoLight);
-
-Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
-                     const vec3& dir, PropId prop,
-                     float speedMps, Entity source,
-                     std::uint16_t fuseMs, std::uint64_t tick,
-                     std::uint8_t channel = 0);
-
 std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
                                 bool wantL, bool wantR, bool wantBag,
                                 std::uint64_t tick, const GravityField* gravity = nullptr);

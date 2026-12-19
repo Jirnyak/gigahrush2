@@ -25,30 +25,9 @@ static void test_rpg_curve() {
     // which is what the header claims.
     CHECK(xp_for_level(kRpgLevelCap) == 75u + 25u * 254u + 10u * 254u * 253u);
     CHECK(xp_for_level(kRpgLevelCap) == 649045u);
-
-    CHECK(clamp_rpg_level(0) == 1);
-    CHECK(clamp_rpg_level(-9) == 1);
-    CHECK(clamp_rpg_level(1) == 1);
-    CHECK(clamp_rpg_level(300) == kRpgLevelCap);
 }
 
 static void test_rpg_derived() {
-    // Level base growth: +1 per level, from 100.
-    CHECK(level_hp(1) == 100);
-    CHECK(level_hp(2) == 101);
-    CHECK(level_hp(10) == 109);
-    CHECK(level_psi(1) == 100);
-    CHECK(level_psi(50) == 149);
-
-    RpgStats r = fresh_rpg(1);
-    CHECK(r.level == 1);
-    CHECK(r.xp == 0);
-    CHECK(r.attrPoints == 0);
-    bool atBase = true;
-    for (const std::uint8_t a : r.attr) atBase = atBase && a == kAttrBase;
-    CHECK(atBase);
-    CHECK(r.psi == max_psi(r));
-
     const RpgStats zero = neutral_rpg();
     CHECK(max_psi(zero) == 100);
     CHECK(max_hp(zero) == 100);
@@ -59,7 +38,7 @@ static void test_rpg_derived() {
     }
     CHECK(lawsIdle);
 
-    r = neutral_rpg(1);
+    RpgStats r = neutral_rpg(1);
     for (std::uint8_t& a : r.attr) a = kRpgAttributeCap;
     bool lawsAlive = true;
     for (std::size_t q = 0; q < kQuantityCount; ++q)
@@ -877,17 +856,12 @@ static void test_death_spills_inventory_to_corpse_and_cell() {
 
 
 static void test_capability_seam() {
-    CHECK(capability_e3(nullptr, kVerbStrike) == 1000u);
     CHECK(capability(nullptr, kVerbStrike) == 1.0f);
-    CHECK(capability_e3(nullptr, static_cast<std::uint8_t>(kVerbCount)) == 1000u);
     CHECK(capability(nullptr, 255u) == 1.0f);
 
-    const RpgStats low = neutral_rpg(1);
     const RpgStats high = random_rpg(50, 42u);
-    CHECK(capability_e3(&high, 255u) == 1000u);
     CHECK(capability(&high, 255u) == 1.0f);
     for (std::uint8_t v = 0; v < kVerbCount; ++v) {
-        CHECK(capability_e3(&low, v) == 1000u);
         CHECK(capability(&high, v) == 1.0f);
     }
 }

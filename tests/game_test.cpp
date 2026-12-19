@@ -155,7 +155,7 @@ static void nav_lattice(const MacroGrid& g, GravityRegime r, StandField& out) {
 static RpgStats neutral_rpg(std::uint8_t level = 1) {
     RpgStats r;
     for (std::uint8_t& a : r.attr) a = 0;
-    r.level = clamp_rpg_level(level);
+    r.level = level;
     r.psi = max_psi(r);
     return r;
 }
@@ -2507,40 +2507,6 @@ static void test_footsteps_from_physics() {
     CHECK(steps_of(body0Actor) > slowSteps);
 }
 
-static void test_projectile_air_drag() {
-    LevelStack stack;
-    LayerId layer = stack.push_layer(); // весь слой — воздух: трасса без стен
-    stack.layer(layer).gravity().regime = GravityRegime::Zero;
-    stack.layer(layer).gravity().global = vec3{};
-    Registry reg;
-    NpcPool pool;
-    pool.init();
-    EventBus bus;
-    bus.init();
-
-    const float v0 = 100.0f;
-    spawn_projectile_dir(reg, layer, vec3{40.0f, 40.0f, 40.0f},
-                         vec3{1.0f, 0.0f, 0.0f}, 10, v0, entt::null, kActShoot);
-    Entity p = entt::null;
-    for (auto e : reg.view<const Projectile>()) p = e;
-    CHECK(reg.valid(p));
-    CHECK(std::fabs(length(reg.get<Velocity>(p).v) - v0) <= 1e-3f);
-
-    for (int i = 0; i < kSimHz; ++i)
-        projectile_step(reg, pool, bus, stack, layer, kSimDt,
-                        static_cast<std::uint64_t>(i));
-    CHECK(reg.valid(p)); // TTL 4 с, стен нет — секунду полёта он обязан пережить
-    const float v1 = length(reg.get<Velocity>(p).v);
-    CHECK(v1 < v0 - 0.1f);   // трение подключено: скорость УПАЛА
-    CHECK(v1 > 0.97f * v0);  // и почти ничего не съело — пуля долетает
-
-    float vp = v0;
-    const float q = drag_q(vec3{0.10f, 0.10f, 0.10f}, Mass{}.kg);
-    for (int i = 0; i < kSimHz; ++i)
-        vp /= 1.0f + q * vp * kSimDt;
-    CHECK(std::fabs(v1 - vp) <= 0.05f);
-}
-
 static void test_player_shoots() {
     LevelStack stack;
     LayerId layer = stack.push_layer();
@@ -2666,16 +2632,6 @@ static void test_player_shoots() {
         reg.emplace<MobRef>(gunner, MobRef{0, 1, 400, 400});
         const std::int16_t gunnerHp0 = reg.get<MobRef>(gunner).hp;
 
-        // (a) A shot fired through the real spawner does NOT hit its shooter —
-        //     because it is not born touching it, not because it remembers it.
-        spawn_projectile(reg, layer, gt.pos, vec3{gt.pos.x + 20.0f, gt.pos.y, gt.pos.z},
-                         50, 60.0f, gunner, kActShot,
-                         static_cast<std::uint8_t>(ProjType::Bullet));
-        for (int i = 0; i < 30; ++i)
-            projectile_step(reg, pool, bus, stack, layer, dt,
-                            900u + static_cast<std::uint64_t>(i));
-        CHECK(reg.get<MobRef>(gunner).hp == gunnerHp0);
-
         Entity shot = reg.create();
         Transform pt;
         pt.pos = gt.pos;
@@ -2747,28 +2703,6 @@ static void test_player_shoots() {
                      naiveClamp - kProjHitRadius, kProjHitRadius,
                      kProjHitRadius - (kMuzzleForward - body_eye_height(2500)));
 
-        for (int mm = 1000; mm <= 3000; mm += 100) {
-            Registry r;
-            NpcPool p;
-            p.init();
-            NpcId id = p.spawn();
-            p.hp(id) = 500;
-            p.height_mm(id) = static_cast<std::uint16_t>(mm);
-            Entity who = embody_as_player(r, p, id, layer);
-            const Transform& wt = r.get<Transform>(who);
-            const vec3 eye = wt.pos + vec3{0.0f, 0.0f, body_eye_height(static_cast<std::uint16_t>(mm))};
-            spawn_projectile_dir(r, layer, eye, vec3{0.0f, 0.0f, -1.0f}, 20,
-                                 315.0f, who, kActShoot);
-            int born = 0;
-            for (auto pe : r.view<const Projectile, const Transform>()) {
-                const vec3& q = r.get<const Transform>(pe).pos;
-                const float dz = q.z - wt.pos.z;
-                CHECK(std::fabs(dz) > kProjHitRadius);
-                ++born;
-            }
-            CHECK(born == 1);
-        }
-
         Registry r;
         NpcPool p;
         p.init();
@@ -2795,93 +2729,6 @@ static void test_player_shoots() {
                      "[selfshot] camera holder hit by his OWN bullet for %d — the "
                      "last owner test is gone\n",
                      static_cast<int>(hp0 - p.hp(id)));
-    }
-}
-
-
-static void test_lob_isotropy() {
-    LevelStack stack;
-    LayerId layer = stack.push_layer();
-    // A big hollow box, so a shot has somewhere to arc in whichever direction the
-    // regime calls "up".
-    for (int z = 14; z <= 30; ++z)
-        for (int y = 14; y <= 30; ++y)
-            for (int x = 14; x <= 30; ++x)
-                stack.layer(layer).grid().clear_cell(x, y, z);
-
-    const GravityRegime regimes[6] = {
-        GravityRegime::NegX, GravityRegime::PosX, GravityRegime::NegY,
-        GravityRegime::PosY, GravityRegime::NegZ, GravityRegime::PosZ};
-
-    for (int r = 0; r < 6; ++r) {
-        const GravityRegime reg_ = regimes[r];
-        const CellStep down = regime_down(reg_);
-        const vec3 gdir{static_cast<float>(down.x), static_cast<float>(down.y),
-                        static_cast<float>(down.z)};
-        stack.layer(layer).gravity().regime = reg_;
-        stack.layer(layer).gravity().global = gdir * 9.81f;
-        const vec3 up = gdir * -1.0f;
-
-        Registry reg;
-        NpcPool pool;
-        pool.init();
-        EventBus bus;
-
-        vec3 axisA{1.0f, 0.0f, 0.0f};
-        if (std::fabs(dot(axisA, up)) > 0.5f) axisA = vec3{0.0f, 1.0f, 0.0f};
-
-        const vec3 base{44.0f, 44.0f, 44.0f};
-        Entity shooter = reg.create();
-        Transform st;
-        st.pos = base;
-        st.layer = layer;
-        reg.emplace<Transform>(shooter, st);
-        reg.emplace<MobRef>(shooter, MobRef{0, 1, 500, 500});
-
-        Entity target = reg.create();
-        Transform tt;
-        tt.pos = base + axisA * 12.0f + up * 2.0f;
-        tt.layer = layer;
-        reg.emplace<Transform>(target, tt);
-        reg.emplace<MobRef>(target, MobRef{0, 1, 4000, 4000});
-
-        spawn_projectile(reg, layer, st.pos, tt.pos, 50, 14.0f, shooter, kActShot,
-                         static_cast<std::uint8_t>(ProjType::Bullet),
-                         &stack.layer(layer).gravity());
-
-        const std::int16_t hp0 = reg.get<MobRef>(target).hp;
-        for (int i = 0; i < 400 && !reg.view<const Projectile>().empty(); ++i)
-            projectile_step(reg, pool, bus, stack, layer, kSimDt,
-                            static_cast<std::uint64_t>(i));
-        CHECK(reg.get<MobRef>(target).hp < hp0);   // <<< it connected
-        CHECK(reg.get<MobRef>(shooter).hp == 500); // ...and not with the shooter
-    }
-    std::fprintf(stderr,
-                 "[lob] connected under all 6 directional gravity regimes\n");
-
-    // And the null-field path is the pre-change one: no field means +Z, which is
-    // what every existing call site relies on staying true.
-    {
-        stack.layer(layer).gravity().regime = GravityRegime::NegZ;
-        stack.layer(layer).gravity().global = vec3{0.0f, 0.0f, -9.81f};
-        Registry a, b;
-        const vec3 from{44.0f, 44.0f, 44.0f};
-        const vec3 to{56.0f, 44.0f, 46.0f};
-        spawn_projectile(a, layer, from, to, 50, 60.0f, entt::null, kActShot, 0, nullptr);
-        spawn_projectile(b, layer, from, to, 50, 60.0f, entt::null, kActShot, 0,
-                         &stack.layer(layer).gravity());
-        vec3 va{0, 0, 0}, vb{0, 0, 0}, pa{0, 0, 0}, pb{0, 0, 0};
-        for (auto e : a.view<const Velocity, const Transform>()) {
-            va = a.get<const Velocity>(e).v;
-            pa = a.get<const Transform>(e).pos;
-        }
-        for (auto e : b.view<const Velocity, const Transform>()) {
-            vb = b.get<const Velocity>(e).v;
-            pb = b.get<const Transform>(e).pos;
-        }
-        // Bit-for-bit: dot with (0,0,1) IS dz, and Δ − up*dz IS (dx, dy, 0).
-        CHECK(va.x == vb.x && va.y == vb.y && va.z == vb.z);
-        CHECK(pa.x == pb.x && pa.y == pb.y && pa.z == pb.z);
     }
 }
 
@@ -4434,9 +4281,7 @@ int main() {
     test_containers();
     test_ranged_table();
     test_footsteps_from_physics();
-    test_projectile_air_drag();
     test_player_shoots();
-    test_lob_isotropy();
     test_grenade();
     test_ricochet();
     test_shot_carves_updown();

@@ -42,9 +42,6 @@ struct PartPose {
     vec3 half{0.0f, 0.0f, 0.0f};
 };
 
-std::uint16_t form_rest_pose(FormId form, BodyScale s, const BodyFrame& f,
-                             vec3 rootPos, PartPose* out);
-
 struct PartJoint {
     vec3 inPart{0.0f, 0.0f, 0.0f};    // в осях самой части (якорь a связи)
     vec3 inParent{0.0f, 0.0f, 0.0f};  // в осях родителя (якорь b связи)
@@ -64,10 +61,6 @@ struct GaitState {
     float amp = 0.0f;   // 0..1 — доля пешей скорости; 0 = поза покоя ровно
 };
 
-// Угол размаха (рад) формы: asin(½·kStepStrideOfHeight / длина ноги в долях
-// роста). Ноги в форме нет — ноль: размахивать нечем.
-float gait_swing_max(FormId form);
-
 struct SlotPoseInput {
     bool active = false;
     ActionId action = 0;
@@ -84,10 +77,6 @@ struct ActingPoseState {
 const PoseDef& action_pose_def(ActionId id);
 const PoseDef& verb_pose_def(VerbId v);
 const PoseDef& carry_pose_def(PoseId p);
-
-std::uint16_t form_action_pose(FormId form, BodyScale s, const BodyFrame& f,
-                               vec3 rootPos, const GaitState& g,
-                               const ActingPoseState& act, PartPose* out);
 
 struct JointAngles {
     float pitch[kMaxFormSegs]{};

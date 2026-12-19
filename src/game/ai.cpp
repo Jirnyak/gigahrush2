@@ -188,8 +188,6 @@ bool friendly_in_line_of_fire(const Registry& reg, const NpcPool& pool, LayerId 
     return false;
 }
 
-} // namespace
-
 void score_verbs(const Perception& p, const Needs& needs,
                  float out[kVerbCount]) {
     const BrainTraits& tr = brain_traits(p.brainId);
@@ -307,6 +305,8 @@ void score_verbs(const Perception& p, const Needs& needs,
     }
 }
 
+} // namespace
+
 bool AiMemory::remember(NpcId id, std::uint8_t kind, std::uint32_t payload,
                         float strength01, double now) {
     if (kind == FactNone || kind >= kFactKindCount) return false;
@@ -360,18 +360,7 @@ bool AiMemory::remember(NpcId id, std::uint8_t kind, std::uint32_t payload,
     return true;
 }
 
-std::uint32_t AiMemory::live_traces(NpcId id, double now) const {
-    const MemoryRow& r = row(id);
-    const float t = static_cast<float>(now);
-    std::uint32_t n = 0;
-    for (int i = 0; i < kMemSlots; ++i) {
-        const std::uint8_t k = r.slot[i].kind();
-        if (k == FactNone) continue;
-        if (t - r.slot[i].seenAt >= mem_ttl_sec(k)) continue;
-        ++n;
-    }
-    return n;
-}
+namespace {
 
 MemoryRecall ai_recall(const AiMemory& mem, NpcId id, int cx, int cy, int cz,
                        double now) {
@@ -466,6 +455,8 @@ void apply_recall(const MemoryRecall& r, std::uint8_t brainId, Perception& p) {
         p.targetPenalty[v] +=
             giga::clamp01(metres / kMemTargetDistSpan) * kMemTargetDistWeight;
     }
+}
+
 }
 
 std::uint32_t ai_init(Registry& reg, LayerId layer) {

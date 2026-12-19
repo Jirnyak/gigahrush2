@@ -234,16 +234,8 @@ inline bool speech_banter_pop_ready(SpeechBanterQueue& q, std::uint64_t nowTick,
 // Row-major: [situation][factionSlot]. Bounds-tolerant, mirroring `item_def`.
 const SpeechBucket& speech_bucket(SpeechSituation s, std::uint8_t factionSlot);
 
-std::uint16_t speech_line_count(SpeechSituation s, std::uint16_t faction);
-
 // Human-readable situation name, for the HUD and for test failure messages. ASCII.
 const char* speech_situation_name(SpeechSituation s);
-
-// Pure, allocation-free, deterministic in all four arguments. Index into `kSpeechText`.
-std::uint16_t speech_line_index(NpcId speaker, SpeechSituation s,
-                                std::uint16_t faction, std::uint32_t seed);
-
-const char* speech_text(std::uint16_t index);
 
 struct SpeechContext {
     // Глагол вместо IntentId; kVerbNone — «назначенного нет».
@@ -276,8 +268,6 @@ struct SpeechComposeInfo {
 };
 
 SpeechContext speech_context(const Registry& reg, const NpcPool& pool, NpcId speaker);
-
-SpeechSituation speech_situation(const SpeechContext& c);
 
 inline constexpr std::size_t kSpeechMemorySlots = 64;
 static_assert((kSpeechMemorySlots & (kSpeechMemorySlots - 1)) == 0,

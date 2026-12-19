@@ -61,6 +61,21 @@ PoseWave wave_at(const PoseDef& def, std::uint16_t phaseE3) {
 
 float finite_or_zero(float v) { return std::isfinite(v) ? v : 0.0f; }
 
+float gait_swing_max(FormId form) {
+    const FormDef& def = form_def(form);
+    for (std::uint16_t i = 0; i < def.count; ++i) {
+        const FormSegDef& sd = kFormSegs[def.first + i];
+        if (sd.partRole != FormRole::Support) continue;
+        // Длина ноги — от сустава до подошвы: полный габарит части вдоль
+        // роста (сустав стоит на её верхней грани — закон силуэта таблицы).
+        const float leg = 2.0f * sd.sz;
+        const float half = 0.5f * kStepStrideOfHeight;
+        if (leg <= half) return 0.0f;
+        return std::asin(half / leg);
+    }
+    return 0.0f;
+}
+
 float gait_swing(FormId form, const GaitState& g) {
     return finite_or_zero(g.amp) * gait_swing_max(form) *
            std::sin(kPoseTwoPi * finite_or_zero(g.phase));
@@ -220,8 +235,8 @@ BodyScale body_scale(const GravityFrame& g, vec3 bodyHalf) {
     return s;
 }
 
-std::uint16_t form_rest_pose(FormId form, BodyScale s, const BodyFrame& f,
-                             vec3 rootPos, PartPose* out) {
+static std::uint16_t form_rest_pose(FormId form, BodyScale s, const BodyFrame& f,
+                                    vec3 rootPos, PartPose* out) {
     const FormDef& def = form_def(form);
     const quat q = body_frame_quat(f);
     for (std::uint16_t i = 0; i < def.count; ++i) {
@@ -257,21 +272,6 @@ PartJoint form_part_joint(FormId form, BodyScale s, std::uint16_t seg) {
     out.inParent = vec3{(sd.jx - pd.ox) * s.W, (sd.jy - pd.oy) * s.W,
                         (sd.jz - pd.oz) * s.H};
     return out;
-}
-
-float gait_swing_max(FormId form) {
-    const FormDef& def = form_def(form);
-    for (std::uint16_t i = 0; i < def.count; ++i) {
-        const FormSegDef& sd = kFormSegs[def.first + i];
-        if (sd.partRole != FormRole::Support) continue;
-        // Длина ноги — от сустава до подошвы: полный габарит части вдоль
-        // роста (сустав стоит на её верхней грани — закон силуэта таблицы).
-        const float leg = 2.0f * sd.sz;
-        const float half = 0.5f * kStepStrideOfHeight;
-        if (leg <= half) return 0.0f;
-        return std::asin(half / leg);
-    }
-    return 0.0f;
 }
 
 const PoseDef& carry_pose_def(PoseId p) {
@@ -337,9 +337,9 @@ std::uint16_t form_drive_pose(FormId form, BodyScale s, const BodyFrame& f, vec3
     return assemble_form_pose(form, s, f, rootPos, g, at, lookPitch, out);
 }
 
-std::uint16_t form_action_pose(FormId form, BodyScale s, const BodyFrame& f,
-                               vec3 rootPos, const GaitState& g,
-                               const ActingPoseState& act, PartPose* out) {
+static std::uint16_t form_action_pose(FormId form, BodyScale s, const BodyFrame& f,
+                                      vec3 rootPos, const GaitState& g,
+                                      const ActingPoseState& act, PartPose* out) {
     JointAngles target;
     form_pose_targets(form, s, g, act, target);
     return assemble_form_pose(form, s, f, rootPos, g, target, act.lookPitch, out);

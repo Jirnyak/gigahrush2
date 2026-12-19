@@ -52,12 +52,28 @@ void credit_max_hp_gain(const RpgStats& r, std::uint16_t sheetBefore, std::int16
     *hp = static_cast<std::int16_t>(raised > cap ? cap : raised);
 }
 
-} // namespace
-
 std::uint8_t clamp_rpg_level(int level) {
     if (level < 1) return 1;
     return static_cast<std::uint8_t>(level > kRpgLevelCap ? kRpgLevelCap : level);
 }
+
+std::uint16_t level_hp(std::uint8_t level) {
+    const std::uint8_t lv = clamp_rpg_level(level);
+    return static_cast<std::uint16_t>(kBaseHp + kHpPerLevel * (lv - 1));
+}
+
+std::uint16_t level_psi(std::uint8_t level) {
+    const std::uint8_t lv = clamp_rpg_level(level);
+    return static_cast<std::uint16_t>(kBasePsi + kPsiPerLevel * (lv - 1));
+}
+
+std::uint16_t capability_e3(const RpgStats* stats, std::uint8_t verbId) noexcept {
+    (void)stats;
+    if (verbId >= kVerbCount) return 1000u;
+    return 1000u;
+}
+
+} // namespace
 
 std::uint32_t xp_for_level(std::uint8_t level) {
     if (level <= 1) return 0;
@@ -70,16 +86,6 @@ std::uint64_t xp_total(const RpgStats& r) {
     const std::uint64_t sum = 75u * m + 25u * m * (m + 1u) / 2u +
                               (m > 0 ? 10u * (m - 1u) * m * (m + 1u) / 3u : 0u);
     return sum + r.xp;
-}
-
-std::uint16_t level_hp(std::uint8_t level) {
-    const std::uint8_t lv = clamp_rpg_level(level);
-    return static_cast<std::uint16_t>(kBaseHp + kHpPerLevel * (lv - 1));
-}
-
-std::uint16_t level_psi(std::uint8_t level) {
-    const std::uint8_t lv = clamp_rpg_level(level);
-    return static_cast<std::uint16_t>(kBasePsi + kPsiPerLevel * (lv - 1));
 }
 
 void perk_effects(const RpgStats& r, EffectMask& m) {
@@ -201,13 +207,6 @@ void psi_add(RpgStats& r, int delta, std::uint16_t cap) {
     const int v = static_cast<int>(r.psi) + delta;
     const int c = static_cast<int>(cap);
     r.psi = static_cast<std::uint16_t>(v < 0 ? 0 : (v > c ? c : v));
-}
-
-RpgStats fresh_rpg(std::uint8_t level) {
-    RpgStats r;
-    r.level = clamp_rpg_level(level);
-    r.psi = max_psi(r);
-    return r;
 }
 
 RpgStats random_rpg(std::uint8_t level, std::uint32_t seed) {
@@ -394,12 +393,6 @@ bool spend_attr_point(RpgStats& r, Attr a, std::int16_t* hp) {
         r.psi = static_cast<std::uint16_t>(raised > newMax ? newMax : raised);
     }
     return true;
-}
-
-std::uint16_t capability_e3(const RpgStats* stats, std::uint8_t verbId) noexcept {
-    (void)stats;
-    if (verbId >= kVerbCount) return 1000u;
-    return 1000u;
 }
 
 float capability(const RpgStats* stats, std::uint8_t verbId) noexcept {

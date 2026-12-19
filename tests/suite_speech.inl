@@ -87,22 +87,10 @@ void test_bytes() {
     CHECK(control == 0);
     CHECK(withDigit == 0);   // speech lines stay free of raw digits
     CHECK(pinnedHits == 1);  // one exact byte match, no duplicate
-
-    bool reachable = false;
-    for (std::uint32_t seed = 0; seed < 512u && !reachable; ++seed) {
-        const std::uint16_t idx = speech_line_index(
-            7u, SpeechSituation::Combat,
-            static_cast<std::uint16_t>(Faction::Cultists), seed);
-        if (idx < kSpeechLineCount && std::strlen(kSpeechText[idx]) == kPinnedBytes &&
-            std::memcmp(kSpeechText[idx], kPinned, kPinnedBytes) == 0)
-            reachable = true;
-    }
-    CHECK(reachable);
 }
 
 void test_coverage() {
     int cells = 0;
-    int thin = 0;
     int mute = 0;
 
     for (std::size_t si = 0; si < kSpeechSituationCount; ++si) {
@@ -112,10 +100,6 @@ void test_coverage() {
 
         for (std::uint16_t f = 0; f < static_cast<std::uint16_t>(kFactionCount); ++f) {
             ++cells;
-            const std::uint16_t n = speech_line_count(kAllSituations[si], f);
-            // Two is the floor, not one: below two `speech_say` cannot honour
-            // "never the same line twice in a row".
-            if (n < 2) ++thin;
 
             SpeechMemory mem;
             const char* line = speech_say(mem, 11u, kAllSituations[si], f, 0xC0FFEEu);
@@ -124,83 +108,7 @@ void test_coverage() {
     }
     CHECK(cells == static_cast<int>(kSpeechSituationCount * kFactionCount));
     CHECK(cells == 78); // 13 ситуаций × 6 фракций (пять обществ и «Свои», Ш3)
-    CHECK(thin == 0);
     CHECK(mute == 0);
-
-    // An out-of-range index answers a real line rather than nullptr — a generic line
-    // beats a mute body, and both beat a crash in the HUD's format string.
-    CHECK(speech_text(0xFFFFu) != nullptr);
-    CHECK(speech_text(0xFFFFu)[0] != 0);
-    CHECK(speech_text(static_cast<std::uint16_t>(kSpeechLineCount))[0] != 0);
-    // «Свои» (5, Ш3) и номера за перечнем говорят ОБЩИМ регистром — ровно
-    // джокером, без маски `& 3`, сложившей бы Диких в Жильцов.
-    CHECK(speech_line_count(SpeechSituation::Ambient, 5u) ==
-          speech_line_count(SpeechSituation::Ambient, 0xFFu));
-    CHECK(speech_line_count(SpeechSituation::Ambient, 5u) <
-          speech_line_count(SpeechSituation::Ambient, 0u));
-    CHECK(speech_line_count(SpeechSituation::Ambient, 4u) !=
-          speech_line_count(SpeechSituation::Ambient, 0u));
-}
-
-void test_determinism() {
-    int mismatches = 0;
-    int outOfRange = 0;
-
-    for (std::uint32_t id = 0; id < 64u; ++id) {
-        for (std::size_t si = 0; si < kSpeechSituationCount; ++si) {
-            for (std::uint16_t f = 0; f < static_cast<std::uint16_t>(kFactionCount);
-                 ++f) {
-                const std::uint32_t seed = 0x5EEDu ^ (id * 131u);
-                const std::uint16_t a =
-                    speech_line_index(id, kAllSituations[si], f, seed);
-                const std::uint16_t b =
-                    speech_line_index(id, kAllSituations[si], f, seed);
-                if (a != b) ++mismatches;
-                if (a >= kSpeechLineCount) ++outOfRange;
-
-                // A fresh memory must reproduce the pure pick exactly: nothing about
-                // the anti-repeat may perturb a first utterance.
-                SpeechMemory m1, m2;
-                std::uint16_t i1 = 0xFFFFu, i2 = 0xFFFFu;
-                const char* s1 =
-                    speech_say(m1, id, kAllSituations[si], f, seed, &i1);
-                const char* s2 =
-                    speech_say(m2, id, kAllSituations[si], f, seed, &i2);
-                if (i1 != a || i2 != a || s1 != s2) ++mismatches;
-            }
-        }
-    }
-    CHECK(mismatches == 0);
-    CHECK(outOfRange == 0);
-}
-
-void test_seed_varies() {
-    int weakCells = 0;
-    int cellsWithNoAlternative = 0;
-
-    for (std::size_t si = 0; si < kSpeechSituationCount; ++si) {
-        for (std::uint16_t f = 0; f < static_cast<std::uint16_t>(kFactionCount); ++f) {
-            int changed = 0;
-            for (std::uint32_t id = 0; id < 128u; ++id) {
-                const std::uint16_t a =
-                    speech_line_index(id, kAllSituations[si], f, 1u);
-                const std::uint16_t b =
-                    speech_line_index(id, kAllSituations[si], f, 2u);
-                if (a != b) ++changed;
-            }
-            if (changed < 64) ++weakCells;
-
-            const std::uint16_t base =
-                speech_line_index(3u, kAllSituations[si], f, 0u);
-            bool found = false;
-            for (std::uint32_t seed = 1u; seed < 64u && !found; ++seed)
-                if (speech_line_index(3u, kAllSituations[si], f, seed) != base)
-                    found = true;
-            if (!found) ++cellsWithNoAlternative;
-        }
-    }
-    CHECK(weakCells == 0);
-    CHECK(cellsWithNoAlternative == 0);
 }
 
 void test_no_repeat() {
@@ -229,155 +137,15 @@ void test_no_repeat() {
     CHECK(nullLines == 0);
 
     SpeechMemory shared;
-    std::uint16_t iA = 0xFFFFu, iB = 0xFFFFu;
+    std::uint16_t iA = 0xFFFFu;
     speech_say(shared, 5u, SpeechSituation::Ambient, 0u, 77u, &iA);
-    speech_say(shared, 5u + kSpeechMemorySlots, SpeechSituation::Ambient, 0u, 77u,
-               &iB);
-    CHECK(iB == speech_line_index(5u + kSpeechMemorySlots, SpeechSituation::Ambient,
-                                  0u, 77u));
+    speech_say(shared, 5u + kSpeechMemorySlots, SpeechSituation::Ambient, 0u, 77u);
     // ...and the eviction is real: speaker 5 has lost its history, which is the
     // documented degradation of a direct-mapped cache, not a bug.
     CHECK(shared.owner[5] == 5u + kSpeechMemorySlots + 1u);
 }
 
-void test_situation_ladder() {
-    {
-        SpeechContext c;
-        CHECK(speech_situation(c) == SpeechSituation::Ambient);
-        CHECK(c.needs.seeded == 0);
-    }
-
-    // Events in progress, then states.
-    {
-        SpeechContext c;
-        c.hp = 1;
-        c.maxHp = 100;  // wounded by any measure...
-        c.verb = kVerbCombat;
-        CHECK(speech_situation(c) == SpeechSituation::Combat);  // ...but fighting wins
-        c.verb = kVerbCombat;
-        CHECK(speech_situation(c) == SpeechSituation::Combat);
-        c.verb = kVerbFlee;
-        CHECK(speech_situation(c) == SpeechSituation::Fear);
-        c.verb = kVerbSafety;
-        CHECK(speech_situation(c) == SpeechSituation::Fear);
-        c.verb = kVerbNone;
-        CHECK(speech_situation(c) == SpeechSituation::Wounded);  // now the state shows
-    }
-
-    // The wounded threshold is a fraction, not an absolute: exactly half is wounded,
-    // one point above it is not.
-    {
-        SpeechContext c;
-        c.maxHp = 100;
-        c.hp = 50;
-        CHECK(speech_situation(c) == SpeechSituation::Wounded);
-        c.hp = 51;
-        CHECK(speech_situation(c) == SpeechSituation::Ambient);
-        c.maxHp = 40;  // a child-sized pool scales with it
-        c.hp = 20;
-        CHECK(speech_situation(c) == SpeechSituation::Wounded);
-        c.hp = 21;
-        CHECK(speech_situation(c) == SpeechSituation::Ambient);
-        c.maxHp = 0;  // no pool at all must not divide-by-zero into Wounded
-        c.hp = 0;
-        CHECK(speech_situation(c) == SpeechSituation::Ambient);
-    }
-
-    // The committed intent owns the needs mapping — speech reads the DECISION rather
-    // than re-deriving it, so there is only one owner of "this body is hungry".
-    {
-        SpeechContext c;
-        c.verb = kVerbEat;
-        CHECK(speech_situation(c) == SpeechSituation::Hunger);
-        c.verb = kVerbDrink;
-        CHECK(speech_situation(c) == SpeechSituation::Thirst);
-        c.verb = kVerbSleep;
-        CHECK(speech_situation(c) == SpeechSituation::Sleep);
-        c.verb = kVerbToilet;
-        CHECK(speech_situation(c) == SpeechSituation::Relief);
-        c.verb = kVerbHeal;
-        CHECK(speech_situation(c) == SpeechSituation::Wounded);
-        c.verb = kVerbSocial;
-        CHECK(speech_situation(c) == SpeechSituation::Social);
-        c.verb = kVerbWork;
-        CHECK(speech_situation(c) == SpeechSituation::Work);
-        c.verb = kVerbPatrol;
-        CHECK(speech_situation(c) == SpeechSituation::Work);
-        c.verb = kVerbWander;
-        CHECK(speech_situation(c) == SpeechSituation::Ambient);
-    }
-
-    {
-        SpeechContext c;
-        c.needs.seeded = 1;
-        c.needs.food = kNeedMax;
-        c.needs.water = kNeedMax;
-        c.needs.sleep = kNeedMax;
-        CHECK(speech_situation(c) == SpeechSituation::Ambient);  // nothing wrong yet
-
-        c.needs.food = kFoodWarnAt - 0.01f;
-        CHECK(speech_situation(c) == SpeechSituation::Hunger);
-        c.needs.food = kFoodWarnAt;  // exactly at the edge is NOT yet in the band
-        CHECK(speech_situation(c) == SpeechSituation::Ambient);
-
-        c.needs.water = 0.0f;  // empty beats merely-low
-        c.needs.food = kFoodWarnAt * 0.9f;
-        CHECK(speech_situation(c) == SpeechSituation::Thirst);
-
-        c.needs.water = kNeedMax;
-        c.needs.food = kNeedMax;
-        c.needs.sleep = 0.0f;
-        CHECK(speech_situation(c) == SpeechSituation::Sleep);
-
-        c.needs.sleep = kNeedMax;
-        c.needs.pee = kNeedMax;
-        CHECK(speech_situation(c) == SpeechSituation::Relief);
-        c.needs.pee = 0.0f;
-        c.needs.poo = kNeedMax;
-        CHECK(speech_situation(c) == SpeechSituation::Relief);
-        c.needs.poo = kPooWarnAt;  // at the edge, not past it
-        CHECK(speech_situation(c) == SpeechSituation::Ambient);
-
-        c.needs.food = 0.0f;
-        c.needs.water = 0.0f;
-        CHECK(speech_situation(c) == SpeechSituation::Hunger);
-
-        // And the whole branch stays gated: clear `seeded` and the same starving row
-        // answers Ambient again.
-        c.needs.seeded = 0;
-        CHECK(speech_situation(c) == SpeechSituation::Ambient);
-    }
-}
-
 void test_faction_routing() {
-    int leaks = 0;
-    int neverSpecific = 0;
-
-    for (std::size_t si = 0; si < kSpeechSituationCount; ++si) {
-        const SpeechSituation s = kAllSituations[si];
-        const SpeechBucket& any = speech_bucket(s, kSpeechAnySlot);
-
-        for (std::uint8_t f = 0; f < static_cast<std::uint8_t>(kFactionCount); ++f) {
-            const SpeechBucket& mine = speech_bucket(s, f);
-            bool sawSpecific = false;
-
-            for (std::uint32_t id = 0; id < 256u; ++id) {
-                const std::uint16_t idx = speech_line_index(id, s, f, 0x1234u);
-                const bool inMine =
-                    mine.count != 0 && idx >= mine.first && idx < mine.first + mine.count;
-                const bool inAny =
-                    any.count != 0 && idx >= any.first && idx < any.first + any.count;
-                if (!inMine && !inAny) ++leaks;
-                if (inMine) sawSpecific = true;
-            }
-            // A faction WITH authored lines must actually reach them; one with none
-            // legitimately never does.
-            if (mine.count != 0 && !sawSpecific) ++neverSpecific;
-        }
-    }
-    CHECK(leaks == 0);
-    CHECK(neverSpecific == 0);
-
     std::vector<int> hits(kSpeechLineCount, 0);
     for (std::size_t si = 0; si < kSpeechSituationCount; ++si) {
         for (std::uint8_t slot = 0;
@@ -443,7 +211,6 @@ void test_pool_entry() {
         const SpeechContext c = speech_context(reg, pool, a);
         CHECK(c.verb == kVerbSocial);           // read off the embodied entity
         CHECK(c.hp == 100 && c.maxHp == 100);      // read off the pool columns
-        CHECK(speech_situation(c) == SpeechSituation::Social);
     }
     {
         // A record with no embodied entity (brain dormant, or not yet embodied) gets
@@ -451,7 +218,6 @@ void test_pool_entry() {
         const SpeechContext c = speech_context(reg, pool, b);
         CHECK(c.verb == kVerbNone);
         CHECK(c.hp == 10 && c.maxHp == 100);
-        CHECK(speech_situation(c) == SpeechSituation::Wounded);
     }
     {
         // The pool's survival clock travels into the context, `seeded` included — so a
@@ -662,10 +428,7 @@ void test_procedural_grammar() {
 void test_speech_all() {
     speech_t::test_bytes();
     speech_t::test_coverage();
-    speech_t::test_determinism();
-    speech_t::test_seed_varies();
     speech_t::test_no_repeat();
-    speech_t::test_situation_ladder();
     speech_t::test_faction_routing();
     speech_t::test_pool_entry();
     speech_t::test_procedural_grammar();

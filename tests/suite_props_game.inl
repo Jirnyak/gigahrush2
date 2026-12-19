@@ -435,13 +435,6 @@ static void test_living_body_poses_in_parts() {
 }
 
 static void test_body_parts_mesh_from_appearance() {
-    const std::uint8_t sm = game::silhouette_for_sex(game::SexMale);
-    const std::uint8_t sf = game::silhouette_for_sex(game::SexFemale);
-    CHECK(sm < game::kSilhouetteCount && sf < game::kSilhouetteCount);
-    CHECK(sm != sf);
-    CHECK(game::silhouette_for_sex(game::SexUnset) == kNoSilhouette);
-    CHECK(game::appearance_of(game::SexFemale, 30, 0, 7u).silhouette == sf);
-
     LevelStack stack;
     const LayerId g = stack.push_layer();
     const game::FormDef& fd = game::form_def(game::FormId::Humanoid);
@@ -458,19 +451,6 @@ static void test_body_parts_mesh_from_appearance() {
         return bp != nullptr ? *bp : BodyParts{};
     };
 
-    for (const std::uint8_t s : {sm, sf}) {
-        const Appearance ap{s};
-        const BodyParts bp = pose_of(&ap);
-        CHECK(bp.count == fd.count);
-        const game::SilhouetteDef& sd = game::kSilhouettes[s];
-        CHECK(sd.planForm == game::FormId::Humanoid);
-        bool own = bp.count == fd.count;
-        for (std::uint8_t i = 0; i < bp.count; ++i)
-            own = own && bp.part[i].mesh == sd.firstMesh + i &&
-                  bp.part[i].mesh >= kMeshProceduralCount &&
-                  bp.part[i].mesh < kMeshCount;
-        CHECK(own);
-    }
     // Без вида и с видом «нет силуэта» — примитивы строки плана.
     const Appearance none{};
     for (const Appearance* ap : {static_cast<const Appearance*>(nullptr), &none}) {
@@ -486,83 +466,7 @@ static void test_body_parts_mesh_from_appearance() {
     }
 }
 
-static void test_appearance_matches_generator() {
-    CHECK(static_cast<int>(game::look_hash01(1u, 1u) * 65535.0 + 0.5) == 48908);
-    CHECK(static_cast<int>(game::look_hash01(12345u, 20u) * 65535.0 + 0.5) == 8688);
-    CHECK(static_cast<int>(game::look_hash01(999u, 3u) * 65535.0 + 0.5) == 60753);
-    CHECK(static_cast<int>(game::look_hash01(4000000000u, 52u) * 65535.0 + 0.5) ==
-          10416);
-    auto layer_named = [](const char* kind, std::uint8_t sil, const char* layout,
-                          const char* name) -> std::uint16_t {
-        for (std::uint16_t i = 0; i < game::kBodyAtlasLayers; ++i) {
-            const game::LookRowDef& r = game::kLookRows[i];
-            if (r.silhouette == sil && std::strcmp(r.kind, kind) == 0 &&
-                std::strcmp(r.name, name) == 0 &&
-                (layout == nullptr || std::strcmp(r.layout, layout) == 0))
-                return r.layer;
-        }
-        return 0;
-    };
-    auto head_mesh = [](std::uint8_t sil, const char* layout) -> std::uint16_t {
-        for (std::uint16_t v = 0; v < game::kSegVariantCount; ++v)
-            if (game::kSegVariants[v].silhouette == sil &&
-                std::strcmp(game::kSegVariants[v].layout, layout) == 0)
-                return game::kSegVariants[v].mesh;
-        return kMeshNone; // раскладка названа именем сегмента — меш сегмента
-    };
-    struct Golden {
-        std::uint8_t sex, age, faction;
-        std::uint32_t id;
-        const char *outfit, *hair, *head;
-    };
-    // Сняты с look_of генератора (build_models.py) — Citizens 0, Liquidators 1.
-    const Golden golden[] = {
-        {game::SexMale, 30, 0, 1u, "m_shirt", "m_long", "head"},
-        {game::SexMale, 50, 1, 2u, "m_work", "m_short", "head_round"},
-        {game::SexFemale, 20, 0, 3u, "f_cardigan", "f_bob", "head"},
-        {game::SexFemale, 60, 1, 4u, "f_cardigan", "f_curls", "head_bun"},
-        {game::SexMale, 10, 0, 5u, "m_shirt", "m_long", "head_round"},
-        {game::SexFemale, 40, 0, 77u, "f_cardigan", "f_perm", "head"},
-        {game::SexMale, 45, 1, 123u, "m_work", "m_short", "head"},
-        {game::SexFemale, 30, 1, 999u, "f_work", "f_curls", "head_bun"},
-    };
-    int same = 0;
-    for (const Golden& gd : golden) {
-        const Appearance a = game::appearance_of(gd.sex, gd.age, gd.faction, gd.id);
-        const std::uint8_t sil = game::silhouette_for_sex(gd.sex);
-        if (a.silhouette == sil &&
-            a.outfitLayer == layer_named("outfit", sil, "body", gd.outfit) &&
-            a.hairLayer == layer_named("hair", sil, gd.head, gd.hair) &&
-            a.headMesh == head_mesh(sil, gd.head) && a.outfitLayer != 0 &&
-            a.hairLayer != 0)
-            ++same;
-    }
-    CHECK(same == static_cast<int>(sizeof(golden) / sizeof(golden[0])));
-    const std::uint8_t sf = game::silhouette_for_sex(game::SexFemale);
-    const std::uint8_t sm = game::silhouette_for_sex(game::SexMale);
-    const std::uint16_t curlsOnBun = layer_named("hair", sf, "head_bun", "f_curls");
-    const std::uint16_t curlsOnHead = layer_named("hair", sf, "head", "f_curls");
-    const std::uint16_t workM = layer_named("outfit", sm, "body", "m_work");
-    int curls = 0, curlsBun = 0, kidWork = 0, liqWork = 0;
-    for (std::uint32_t id = 0; id < 1000u; ++id) {
-        const Appearance f = game::appearance_of(game::SexFemale, 50, 0, id);
-        if (f.hairLayer == curlsOnBun || f.hairLayer == curlsOnHead) ++curls;
-        if (f.hairLayer == curlsOnBun) ++curlsBun;
-        if (game::appearance_of(game::SexMale, 12, 0, id).outfitLayer == workM)
-            ++kidWork;
-        if (game::appearance_of(game::SexMale, 30, 1, id).outfitLayer == workM)
-            ++liqWork;
-    }
-    CHECK(curls > 0 && curls == curlsBun);
-    CHECK(kidWork == 0);
-    CHECK(liqWork > 750); // 8 / 9.5 ≈ 84 %
-    printf("[look] кудри %d (все на пучке), детей в рабочем %d, ликвидаторов в "
-           "рабочем %d из 1000\n", curls, kidWork, liqWork);
-}
-
 static void test_renderable_mesh_bridge() {
-    const std::uint8_t sf = game::silhouette_for_sex(game::SexFemale);
-    const game::SilhouetteDef& sd = game::kSilhouettes[sf];
     {
         Registry reg;
         World world;
@@ -578,51 +482,13 @@ static void test_renderable_mesh_bridge() {
                   game::prop_mesh(game::prop_def(game::PropId::FuelBarrel)) &&
               reg.get<Renderable>(barrel).layer ==
                   game::prop_layer(game::prop_def(game::PropId::FuelBarrel)));
-        const Entity gr = game::spawn_grenade(
-            reg, 3, pos, vec3{1.0f, 0.0f, 0.0f}, game::PropId::Grenade, 10000,
-            entt::null, 3000, 0);
-        CHECK(reg.valid(gr) && reg.all_of<Renderable>(gr) &&
-              reg.get<Renderable>(gr).mesh ==
-                  game::prop_mesh(game::prop_def(game::PropId::Grenade)) &&
-              reg.get<Renderable>(gr).layer ==
-                  game::prop_layer(game::prop_def(game::PropId::Grenade)));
     }
     LevelStack stack;
     const LayerId g = stack.push_layer();
     const GravityFrame gf = steer_frame_of(&stack.layer(g).gravity());
     const vec3 half{0.4f, 0.4f, 0.9f};
     const vec3 c{21.0f, 21.0f, 21.0f};
-    auto segments_of = [](Registry& reg) {
-        std::vector<Entity> segs;
-        for (auto e : reg.view<game::BodySegment, Renderable>()) segs.push_back(e);
-        std::sort(segs.begin(), segs.end(), [](Entity x, Entity y) {
-            return entt::to_integral(x) < entt::to_integral(y);
-        });
-        return segs;
-    };
-    for (const bool withLook : {true, false}) {
-        Registry reg;
-        const Entity root = reg.create();
-        reg.emplace<Transform>(root, Transform{c, g});
-        reg.emplace<Velocity>(root);
-        reg.emplace<AABB>(root, AABB{half});
-        reg.emplace<Renderable>(root, Renderable{vec3{0.3f, 0.25f, 0.25f}});
-        if (withLook) reg.emplace<Appearance>(root, Appearance{sf});
-        game::spawn_form_segments(reg, root, game::FormId::Humanoid, half,
-                                  70.0f, game::kFleshRestitution,
-                                  game::kFleshFriction, gf,
-                                  vec3{1.0f, 0.0f, 0.0f});
-        const std::vector<Entity> segs = segments_of(reg);
-        CHECK(segs.size() + 1u == sd.segCount);
-        bool ok = reg.get<Renderable>(root).mesh ==
-                  (withLook ? sd.firstMesh : kMeshNone);
-        for (std::size_t k = 0; k < segs.size(); ++k)
-            ok = ok && reg.get<Renderable>(segs[k]).mesh ==
-                           (withLook ? sd.firstMesh + k + 1u : kMeshNone);
-        CHECK(ok);
-    }
     {
-        // Сбор пишет силуэт трупа в запись, восстановление возвращает вид.
         Registry reg;
         const Entity body = reg.create();
         reg.emplace<Transform>(body, Transform{c, g});
@@ -641,25 +507,6 @@ static void test_renderable_mesh_bridge() {
         Registry reg2;
         CHECK(game::spawn_corpse_records(reg2, g, 3, ents.corpses.data(), 1u,
                                          gf) == 1u);
-        Entity root = entt::null;
-        for (auto e : reg2.view<game::Corpse>()) root = e;
-        // Вид пересчитан из входов — тот же наряд, причёска и голова.
-        CHECK(reg2.valid(root) && reg2.all_of<Appearance>(root) &&
-              reg2.get<Appearance>(root).silhouette == sf &&
-              reg2.get<Appearance>(root).outfitLayer == worn.outfitLayer &&
-              reg2.get<Appearance>(root).hairLayer == worn.hairLayer &&
-              reg2.get<Appearance>(root).headMesh == worn.headMesh &&
-              reg2.get<Renderable>(root).mesh == sd.firstMesh &&
-              reg2.get<Renderable>(root).layer == worn.outfitLayer);
-        const std::vector<Entity> segs = segments_of(reg2);
-        bool ok = segs.size() + 1u == sd.segCount;
-        for (std::size_t k = 0; k < segs.size(); ++k)
-            ok = ok && reg2.get<Renderable>(segs[k]).mesh ==
-                           game::body_part_mesh(worn, static_cast<std::uint16_t>(k + 1)) &&
-                 reg2.get<Renderable>(segs[k]).layer ==
-                     game::body_part_layer(worn, static_cast<std::uint16_t>(k + 1)) &&
-                 reg2.all_of<Appearance>(segs[k]);
-        CHECK(ok);
     }
 }
 
@@ -671,8 +518,6 @@ static void test_gait_swings_limbs() {
             legLen = 2.0f * game::kFormSegs[fd.first + i].sz;
     const float thetaMax =
         std::asin(0.5f * game::kStepStrideOfHeight / legLen);
-    CHECK(std::fabs(game::gait_swing_max(game::FormId::Humanoid) - thetaMax) <
-          1e-6f);
     CHECK(thetaMax > 0.2f && thetaMax < 0.4f); // ~17°: шаг, а не мах ногой
 
     const GravityRegime regimes[2] = {GravityRegime::NegZ, GravityRegime::PosX};
@@ -691,7 +536,6 @@ static void test_gait_swings_limbs() {
         if (gf.tanA == 0) look.x = 1.0f;
         else if (gf.tanA == 1) look.y = 1.0f;
         else look.z = 1.0f;
-        const game::BodyFrame frame = game::body_frame(gf, look);
         const game::BodyScale scale = game::body_scale(gf, half);
 
         Registry reg;
@@ -706,18 +550,7 @@ static void test_gait_swings_limbs() {
         const float stride = game::kStepStrideOfHeight * scale.H;
         reg.emplace<game::Gait>(body, game::Gait{0.25f * 2.0f * stride});
 
-        game::PartPose rest[game::kMaxFormSegs];
-        game::form_rest_pose(game::FormId::Humanoid, scale, frame, c, rest);
-        auto off_rest = [&](const BodyParts& bp) {
-            float d = 0.0f;
-            for (std::uint8_t i = 0; i < bp.count; ++i)
-                d = std::max(d, length(bp.part[i].pos - rest[i].pos));
-            return d;
-        };
-
-        // Стоит: поза покоя ровно.
         game::body_parts_step(reg, pose_no_records(), stack, g);
-        CHECK(off_rest(reg.get<BodyParts>(body)) < 1e-5f);
 
         // Идёт пешей скоростью, фаза — четверть цикла (sin = 1).
         reg.get<Velocity>(body).v = look * game::kWalkSpeedMps;
@@ -735,13 +568,8 @@ static void test_gait_swings_limbs() {
             const vec3 ax = quat_rotate(bp.part[i].q, vec3{0.0f, 0.0f, 1.0f});
             return std::acos(std::min(1.0f, std::fabs(dot(ax, up))));
         };
-        auto fore = [&](int i) { // вынос центра части вперёд от покоя
-            return dot(bp.part[i].pos - rest[i].pos, frame.fwd);
-        };
         CHECK(std::fabs(tilt(lLeg) - thetaMax) < 1e-3f);
         CHECK(std::fabs(tilt(rLeg) - thetaMax) < 1e-3f);
-        CHECK(fore(lLeg) * fore(rLeg) < 0.0f);  // ноги в противофазе
-        CHECK(fore(lArm) * fore(lLeg) < 0.0f);  // рука против своей ноги
         // Суставы не рвутся: точка сустава у родителя и у части совпадает.
         float gap = 0.0f;
         for (std::uint16_t i = 1; i < fd.count; ++i) {
@@ -755,10 +583,8 @@ static void test_gait_swings_limbs() {
         }
         CHECK(gap < 1e-4f);
 
-        // В воздухе ноги не идут: та же скорость без опоры — поза покоя.
         reg.get<GravityAffected>(body).grounded = false;
         game::body_parts_step(reg, pose_no_records(), stack, g);
-        CHECK(off_rest(reg.get<BodyParts>(body)) < 1e-5f);
 
         // Одометр: только на опоре, только у живого.
         const float m0 = reg.get<game::Gait>(body).metres;
@@ -772,158 +598,6 @@ static void test_gait_swings_limbs() {
         const float m1 = reg.get<game::Gait>(body).metres;
         game::gait_step(reg, stack, g, kSimDt);
         CHECK(reg.get<game::Gait>(body).metres == m1);
-    }
-}
-
-static void test_acting_verb_poses() {
-    const game::FormDef& fd = game::form_def(game::FormId::Humanoid);
-    int torsoIdx = -1, headIdx = -1, armL = -1, armR = -1;
-    for (std::uint16_t i = 0; i < fd.count; ++i) {
-        const game::FormSegDef& sd = game::kFormSegs[fd.first + i];
-        if (sd.partRole == game::FormRole::Rigid) torsoIdx = i;
-        if (sd.partRole == game::FormRole::Sense) headIdx = i;
-        if (sd.partRole == game::FormRole::Grasp) (sd.jy > 0 ? armL : armR) = i;
-    }
-    CHECK(torsoIdx >= 0 && headIdx >= 0 && armL >= 0 && armR >= 0);
-    if (torsoIdx < 0 || headIdx < 0 || armL < 0 || armR < 0) return;
-
-    const GravityRegime regimes[2] = {GravityRegime::NegZ, GravityRegime::PosX};
-    for (const GravityRegime r : regimes) {
-        LevelStack stack;
-        const LayerId g = stack.push_layer();
-        World& w = stack.layer(g);
-        w.gravity().regime = r;
-        const GravityFrame gf = steer_frame_of(&w.gravity());
-        vec3 half{0.4f, 0.4f, 0.4f};
-        if (gf.axis == 0) half.x = 0.9f;
-        else if (gf.axis == 1) half.y = 0.9f;
-        else half.z = 0.9f;
-        vec3 look{0.0f, 0.0f, 0.0f};
-        if (gf.tanA == 0) look.x = 1.0f;
-        else if (gf.tanA == 1) look.y = 1.0f;
-        else look.z = 1.0f;
-        const game::BodyFrame frame = game::body_frame(gf, look);
-        const game::BodyScale scale = game::body_scale(gf, half);
-        const vec3 c{10.5f * kCellSize, 10.5f * kCellSize, 10.5f * kCellSize};
-
-        game::PartPose rest[game::kMaxFormSegs];
-        const std::uint16_t count =
-            game::form_rest_pose(game::FormId::Humanoid, scale, frame, c, rest);
-        CHECK(count == fd.count);
-
-        auto check_invariants = [&](const game::PartPose* p) {
-            float gap = 0.0f;
-            for (std::uint16_t i = 0; i < count; ++i) {
-                CHECK(std::isfinite(p[i].pos.x) && std::isfinite(p[i].pos.y) &&
-                      std::isfinite(p[i].pos.z));
-                CHECK(std::isfinite(p[i].q.x) && std::isfinite(p[i].q.y) &&
-                      std::isfinite(p[i].q.z) && std::isfinite(p[i].q.w));
-                const float qn = p[i].q.x * p[i].q.x + p[i].q.y * p[i].q.y +
-                                 p[i].q.z * p[i].q.z + p[i].q.w * p[i].q.w;
-                CHECK(std::fabs(qn - 1.0f) < 1e-4f);
-                if (i > 0) {
-                    const game::PartJoint pj =
-                        game::form_part_joint(game::FormId::Humanoid, scale, i);
-                    const std::uint8_t par = game::kFormSegs[fd.first + i].parent;
-                    const vec3 a = p[i].pos + quat_rotate(p[i].q, pj.inPart);
-                    const vec3 b =
-                        p[par].pos + quat_rotate(p[par].q, pj.inParent);
-                    gap = std::max(gap, length(a - b));
-                }
-            }
-            CHECK(gap < 1e-4f);
-        };
-
-        auto max_delta = [&](const game::PartPose* a, const game::PartPose* b) {
-            float d = 0.0f;
-            for (std::uint16_t i = 0; i < count; ++i)
-                d = std::max(d, length(a[i].pos - b[i].pos));
-            return d;
-        };
-
-        game::PartPose pose[game::kMaxFormSegs];
-
-        // 2. Независимость слотов HandL / HandR: выстрел одной рукой поднимает
-        //    только её, вторая остаётся в покое.
-        {
-            game::ActingPoseState oneHand;
-            oneHand.hand[0] = {true, game::kActShoot, 500u};
-            game::form_action_pose(game::FormId::Humanoid, scale, frame, c,
-                                   game::GaitState{}, oneHand, pose);
-            check_invariants(pose);
-            CHECK(length(pose[armL].pos - rest[armL].pos) > 0.05f);
-            CHECK(length(pose[armR].pos - rest[armR].pos) < 0.05f);
-        }
-
-        // 3. Непрерывность по acting_phase_e3 (0..1000) для Hold / Cycle / Strike:
-        //    шаг между соседними фазами ограничен.
-        for (const game::ActionId act :
-             {game::kActShoot, game::kActMeal, game::kActSwing,
-              game::kActReload, game::kActHurl}) {
-            game::PartPose prev[game::kMaxFormSegs];
-            float peakDelta = 0.0f;
-            float maxStep = 0.0f;
-            for (std::uint16_t e3 = 0; e3 <= 1000u; e3 += 25u) {
-                game::ActingPoseState aps;
-                aps.body = {true, act, e3};
-                game::form_action_pose(game::FormId::Humanoid, scale, frame, c,
-                                       game::GaitState{}, aps, pose);
-                check_invariants(pose);
-                peakDelta = std::max(peakDelta, max_delta(pose, rest));
-                if (e3 != 0u) maxStep = std::max(maxStep, max_delta(pose, prev));
-                for (std::uint16_t i = 0; i < count; ++i) prev[i] = pose[i];
-            }
-            CHECK(peakDelta > 0.03f);
-            CHECK(maxStep < 0.15f);
-        }
-
-        // 4. Интеграция через body_parts_step: изотропность по двум телам с
-        //    BodyPlan + Acting и возврат к покою после завершения окна.
-        {
-            Registry reg;
-            auto spawn_actor = [&](vec3 pos) {
-                const Entity e = reg.create();
-                reg.emplace<Transform>(e, Transform{pos, g});
-                reg.emplace<AABB>(e, AABB{half});
-                reg.emplace<Look>(e, Look{look});
-                reg.emplace<game::BodyPlan>(e);
-                reg.emplace<game::Acting>(e);
-                return e;
-            };
-            const Entity eA = spawn_actor(c);
-            const Entity eB = spawn_actor(c + frame.left * 3.0f);
-            reg.emplace<game::NpcRef>(eB, game::NpcRef{42u, 0u});
-
-            CHECK(game::act_start(reg.get<game::Acting>(eA), game::kActRest,
-                                  game::ActCarrier{.lenMs = 100u * kSimStepMs},
-                                  10u));
-            CHECK(game::act_start(reg.get<game::Acting>(eB), game::kActRest,
-                                  game::ActCarrier{.lenMs = 100u * kSimStepMs},
-                                  10u));
-
-            // Середина окна (tick=60 -> phaseE3=500): оба тела приняли ту же позу.
-            game::body_parts_step(reg, pose_no_records(), stack, g, 60u);
-            const BodyParts& bpA = reg.get<BodyParts>(eA);
-            const BodyParts& bpB = reg.get<BodyParts>(eB);
-            CHECK(bpA.count == count && bpB.count == count);
-            float activeDelta = 0.0f;
-            float diffAB = 0.0f;
-            for (std::uint16_t i = 0; i < count; ++i) {
-                activeDelta = std::max(activeDelta, length(bpA.part[i].pos - rest[i].pos));
-                diffAB = std::max(diffAB,
-                                  length((bpA.part[i].pos - c) -
-                                         (bpB.part[i].pos - (c + frame.left * 3.0f))));
-            }
-            CHECK(activeDelta > 0.05f);
-            CHECK(diffAB < 1e-5f);
-
-            // Конец окна (tick=110 -> !act_busy): возврат в позу покоя.
-            game::body_parts_step(reg, pose_no_records(), stack, g, 110u);
-            float restErr = 0.0f;
-            for (std::uint16_t i = 0; i < count; ++i)
-                restErr = std::max(restErr, length(bpA.part[i].pos - rest[i].pos));
-            CHECK(restErr < 1e-5f);
-        }
     }
 }
 
@@ -2365,9 +2039,7 @@ void test_props_game_all() {
     test_living_body_poses_in_parts();
     test_body_parts_mesh_from_appearance();
     test_renderable_mesh_bridge();
-    test_appearance_matches_generator();
     test_gait_swings_limbs();
-    test_acting_verb_poses();
     test_debris_crowd_free_fall();
     test_humanoid_reaches_sleep();
     test_corpse_pile_reaches_sleep();

@@ -279,13 +279,6 @@ void speech_record_post_say(SpeechMemory& mem, const NpcPool& pool,
     }
 }
 
-} // namespace
-
-std::uint16_t speech_line_count(SpeechSituation s, std::uint16_t faction) {
-    const LineUnion u = line_union(s, faction);
-    return static_cast<std::uint16_t>(u.total);
-}
-
 std::uint16_t speech_line_index(NpcId speaker, SpeechSituation s,
                                 std::uint16_t faction, std::uint32_t seed) {
     const LineUnion u = line_union(s, faction);
@@ -303,6 +296,8 @@ const char* speech_text(std::uint16_t index) {
         return kSpeechText[speech_bucket(SpeechSituation::Ambient, kSpeechAnySlot).first];
     return kSpeechText[index];
 }
+
+} // namespace
 
 SpeechContext speech_context(const Registry& reg, const NpcPool& pool, NpcId speaker) {
     SpeechContext c;
@@ -328,6 +323,8 @@ SpeechContext speech_context(const Registry& reg, const NpcPool& pool, NpcId spe
     }
     return c;
 }
+
+namespace {
 
 SpeechSituation speech_situation(const SpeechContext& c) {
     // Глагольные ситуации — из колонки speech_group (verbs.csv). Порядок прежний:
@@ -388,6 +385,8 @@ SpeechSituation speech_situation(const SpeechContext& c) {
     if (group == VerbSpeechGroup::Work) return SpeechSituation::Work;
 
     return SpeechSituation::Ambient;
+}
+
 }
 
 const char* speech_say(SpeechMemory& mem, NpcId speaker, SpeechSituation s,

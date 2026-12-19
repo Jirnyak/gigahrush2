@@ -38,8 +38,6 @@ inline constexpr std::uint8_t kAttrBase = 1;
 
 std::uint32_t xp_for_level(std::uint8_t level);
 
-std::uint8_t clamp_rpg_level(int level);
-
 // 12 слов: лист ровно 64 Б (16 Б шапки + 48 Б маски) — степень двойки без пустых байт
 inline constexpr std::size_t kPerkWords = 12;
 
@@ -120,17 +118,11 @@ inline constexpr std::uint16_t kHpPerLevel = 1;
 inline constexpr std::uint16_t kBasePsi = 100;
 inline constexpr std::uint16_t kPsiPerLevel = 1;
 
-// Level component only, before the attribute multiplier.
-std::uint16_t level_hp(std::uint8_t level);
-std::uint16_t level_psi(std::uint8_t level);
-
 std::uint16_t hp_ceiling(std::uint8_t level, float hpmaxQ);
 std::uint16_t psi_ceiling(std::uint8_t level, float psimaxQ);
 std::uint16_t max_hp(const RpgStats& r);
 std::uint16_t max_psi(const RpgStats& r);
 void psi_add(RpgStats& r, int delta, std::uint16_t cap);
-
-RpgStats fresh_rpg(std::uint8_t level = 1);
 
 std::uint64_t xp_total(const RpgStats& r);
 
@@ -164,8 +156,6 @@ bool spend_attr_point(RpgStats& r, Attr a, std::int16_t* hp = nullptr);
 void sheet_laws_print(const double attrSum[kAttrCount], double bodies, std::uint64_t tick,
                       int floor);
 
-[[nodiscard]] std::uint16_t capability_e3(const RpgStats* stats,
-                                          std::uint8_t verbId) noexcept;
 [[nodiscard]] float capability(const RpgStats* stats,
                                std::uint8_t verbId) noexcept;
 

@@ -432,6 +432,66 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
 
 
 
+static void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
+                             const vec3& to, std::int16_t dmg,
+                             float speedMps, Entity source, ActionId action,
+                             std::uint8_t projType, const GravityField* gravity) {
+    if (action >= kActionCount || !vec3_finite(from) || !vec3_finite(to)) return;
+    float speed = (std::isfinite(speedMps) && speedMps >= 1.0f) ? speedMps : 12.0f;
+
+    vec3 up{0.0f, 0.0f, 1.0f};
+    // Дефолт для null-поля совпадает с NegZ из GravityField{}: 9.81 м/с^2
+    float gMag = 9.81f;
+    if (gravity) {
+        const vec3 g = gravity->at(from);
+        const float gLen = length(g);
+        if (std::isfinite(gLen) && gLen > 1e-6f) {
+            up = g * (-1.0f / gLen);
+            gMag = gLen;
+        } else {
+            gMag = 0.0f;
+        }
+    }
+
+    const vec3 delta{wrap_delta_f(from.x, to.x, kWorldExtent),
+                     wrap_delta_f(from.y, to.y, kWorldExtent),
+                     wrap_delta_f(from.z, to.z, kWorldExtent)};
+    // Δ split into the part along the local vertical and the part perpendicular to
+    // it — the projection that `dz` and `sqrt(dx*dx + dy*dy)` were hardcoding.
+    const float dUp = dot(delta, up);
+    const vec3 across = delta - up * dUp;
+    const float flat = length(across);
+
+    const vec3 fwd = (flat >= 1e-3f) ? across * (1.0f / flat)
+                                     : (dUp >= 0.0f ? up : up * -1.0f);
+    // For steep shots (|dUp| > flat), derive flight time from 3D range and
+    // scale horizontal velocity down so vertical speed cannot spike to >2 km/s.
+    const bool steep = std::abs(dUp) > flat;
+    const float dist3 = std::sqrt(flat * flat + dUp * dUp);
+    const float travel = (steep ? dist3 : flat) - kMuzzleForward;
+    const float tof = (travel > 0.1f ? travel : 0.1f) / speed;
+    const float vHoriz = steep ? (flat / tof) : speed;
+    // The compensation, now on the axis that actually has the acceleration.
+    const float vUp = dUp / tof + 0.5f * gMag * tof;
+    const vec3 v0 = fwd * vHoriz + up * vUp;
+    if (!vec3_finite(v0)) return;
+
+    Entity e = reg.create();
+    Transform tr;
+    tr.pos = muzzle_point(from + up * 0.6f, fwd, from);
+    tr.layer = layer;
+    reg.emplace<Transform>(e, tr);
+    // v0 = fwd*vHoriz + up*vUp — expressed in the layer's gravity frame.
+    reg.emplace<Velocity>(e, Velocity{v0});
+    reg.emplace<AABB>(e, AABB{vec3{0.10f, 0.10f, 0.10f}});
+    // projectile_step owns this entity's motion; keep physics_step off it.
+    reg.emplace<SelfIntegrating>(e);
+    const bool web = static_cast<ProjType>(projType) == ProjType::Web;
+    reg.emplace<Renderable>(e, Renderable{web ? vec3{0.72f, 0.86f, 0.74f}
+                                              : vec3{1.00f, 0.95f, 0.70f}});
+    reg.emplace<Projectile>(e, Projectile{source, dmg, kProjTtlMs, projType, action});
+}
+
 std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              NpcPool& pool, EventBus& bus,
                              LayerId layer, std::uint64_t tick,
@@ -614,70 +674,10 @@ ItemId equipped_melee(const Inventory& inv, const Equipped* eq) {
     return best;
 }
 
-void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
-                      const vec3& to, std::int16_t dmg,
-                      float speedMps, Entity source, ActionId action,
-                      std::uint8_t projType, const GravityField* gravity) {
-    if (action >= kActionCount || !vec3_finite(from) || !vec3_finite(to)) return;
-    float speed = (std::isfinite(speedMps) && speedMps >= 1.0f) ? speedMps : 12.0f;
-
-    vec3 up{0.0f, 0.0f, 1.0f};
-    // Дефолт для null-поля совпадает с NegZ из GravityField{}: 9.81 м/с^2
-    float gMag = 9.81f;
-    if (gravity) {
-        const vec3 g = gravity->at(from);
-        const float gLen = length(g);
-        if (std::isfinite(gLen) && gLen > 1e-6f) {
-            up = g * (-1.0f / gLen);
-            gMag = gLen;
-        } else {
-            gMag = 0.0f;
-        }
-    }
-
-    const vec3 delta{wrap_delta_f(from.x, to.x, kWorldExtent),
-                     wrap_delta_f(from.y, to.y, kWorldExtent),
-                     wrap_delta_f(from.z, to.z, kWorldExtent)};
-    // Δ split into the part along the local vertical and the part perpendicular to
-    // it — the projection that `dz` and `sqrt(dx*dx + dy*dy)` were hardcoding.
-    const float dUp = dot(delta, up);
-    const vec3 across = delta - up * dUp;
-    const float flat = length(across);
-
-    const vec3 fwd = (flat >= 1e-3f) ? across * (1.0f / flat)
-                                     : (dUp >= 0.0f ? up : up * -1.0f);
-    // For steep shots (|dUp| > flat), derive flight time from 3D range and
-    // scale horizontal velocity down so vertical speed cannot spike to >2 km/s.
-    const bool steep = std::abs(dUp) > flat;
-    const float dist3 = std::sqrt(flat * flat + dUp * dUp);
-    const float travel = (steep ? dist3 : flat) - kMuzzleForward;
-    const float tof = (travel > 0.1f ? travel : 0.1f) / speed;
-    const float vHoriz = steep ? (flat / tof) : speed;
-    // The compensation, now on the axis that actually has the acceleration.
-    const float vUp = dUp / tof + 0.5f * gMag * tof;
-    const vec3 v0 = fwd * vHoriz + up * vUp;
-    if (!vec3_finite(v0)) return;
-
-    Entity e = reg.create();
-    Transform tr;
-    tr.pos = muzzle_point(from + up * 0.6f, fwd, from);
-    tr.layer = layer;
-    reg.emplace<Transform>(e, tr);
-    // v0 = fwd*vHoriz + up*vUp — expressed in the layer's gravity frame.
-    reg.emplace<Velocity>(e, Velocity{v0});
-    reg.emplace<AABB>(e, AABB{vec3{0.10f, 0.10f, 0.10f}});
-    // projectile_step owns this entity's motion; keep physics_step off it.
-    reg.emplace<SelfIntegrating>(e);
-    const bool web = static_cast<ProjType>(projType) == ProjType::Web;
-    reg.emplace<Renderable>(e, Renderable{web ? vec3{0.72f, 0.86f, 0.74f}
-                                              : vec3{1.00f, 0.95f, 0.70f}});
-    reg.emplace<Projectile>(e, Projectile{source, dmg, kProjTtlMs, projType, action});
-}
-
-void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
-                          const vec3& dir, std::int16_t dmg,
-                          float speedMps, Entity source, ActionId action,
-                          LightId light) {
+static void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
+                                 const vec3& dir, std::int16_t dmg,
+                                 float speedMps, Entity source, ActionId action,
+                                 LightId light) {
     if (action >= kActionCount || !vec3_finite(from) || !vec3_finite(dir)) return;
     float speed = (std::isfinite(speedMps) && speedMps >= 1.0f) ? speedMps : 12.0f;
     const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
@@ -709,11 +709,11 @@ void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
                       static_cast<std::uint8_t>(ProjType::Bullet), action, light});
 }
 
-Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
-                     const vec3& dir, PropId prop,
-                     float speedMps, Entity source,
-                     std::uint16_t fuseMs, std::uint64_t tick,
-                     std::uint8_t channel) {
+static Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
+                            const vec3& dir, PropId prop,
+                            float speedMps, Entity source,
+                            std::uint16_t fuseMs, std::uint64_t tick,
+                            std::uint8_t channel) {
     if (!prop_valid(prop) || !vec3_finite(from) || !vec3_finite(dir)) return entt::null;
     const PropDef& def = prop_def(prop);
     float speed = (std::isfinite(speedMps) && speedMps >= 1.0f) ? speedMps : 12.0f;

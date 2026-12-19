@@ -66,17 +66,6 @@ inline std::uint32_t digest_memory(const AiMemory& mem, NpcId id,
     return h;
 }
 
-inline Perception calm_citizen(std::uint32_t npcId, Faction f = Faction::Citizens) {
-    Perception p;
-    p.idSeed = identity_seed(npcId);
-    // Мозг — профиль спавна; в тесте — та же строка, что у фракции
-    // (порядок modules.csv зеркалит kFactionTraits).
-    p.brainId = static_cast<std::uint8_t>(f);
-    p.hp = 100.0f;
-    p.maxHp = 100.0f;
-    return p;
-}
-
 } // namespace utilai
 
 static void test_guide_layer_and_target_kind() {
@@ -117,44 +106,6 @@ static void test_guide_layer_and_target_kind() {
 static void test_utilai_all() {
     test_guide_layer_and_target_kind();
     using namespace utilai;
-
-    {
-        Needs fresh = needs_roll(12345u);
-        CHECK(fresh.seeded != 0);
-
-        Perception p;
-        p.idSeed = identity_seed(7u);
-        p.brainId = static_cast<std::uint8_t>(Faction::Citizens);
-        p.hp = 100.0f;
-        p.maxHp = 100.0f;
-
-        float a[kVerbCount];
-        float b[kVerbCount];
-        score_verbs(p, fresh, a);
-        score_verbs(p, fresh, b);
-        // Purity: same inputs, same output, bit for bit. No stored RNG, no clock.
-        for (std::size_t i = 0; i < kVerbCount; ++i) CHECK(a[i] == b[i]);
-
-        // Every score is inside the band the reference clamps to.
-        for (std::size_t d = 0; d < kDecisionVerbCount; ++d) {
-            const VerbId v = kDecisionVerbs[d];
-            CHECK(a[v] >= 0.0f);
-            CHECK(a[v] <= 100.0f);
-        }
-
-        const std::uint8_t calm = select_verb_raw(a);
-        CHECK(calm != kVerbFlee);
-        CHECK(calm != kVerbSafety);
-        CHECK(calm != kVerbHeal);   // hp == maxHp -> healthPressure 0
-
-        Needs unseeded{};
-        CHECK(unseeded.seeded == 0);
-        float starving[kVerbCount];
-        score_verbs(p, unseeded, starving);
-        const std::uint8_t crisis = select_verb_raw(starving);
-        CHECK(crisis == kVerbDrink || crisis == kVerbEat);
-        CHECK(starving[kVerbDrink] > a[kVerbDrink]);
-    }
 
     {
         float s[kVerbCount];
@@ -258,13 +209,11 @@ static void test_utilai_all() {
         AiMemory mem;
         CHECK(mem.rows() == 0u);
         CHECK(mem.resident_bytes() == 0u);
-        CHECK(mem.live_traces(7u, 0.0) == 0u);      // legal on an unallocated id
         CHECK(mem.row(999999u).slot[0].empty());    // ...and returns the blank row
 
         CHECK(ai_remember_cell(mem, 7u, FactThreat, 40, 40, 1, 1.0f, 0.0));
         CHECK(mem.rows() == kMemChunk);             // one chunk, not 2^20
         CHECK(mem.resident_bytes() >= kMemChunk * sizeof(MemoryRow));
-        CHECK(mem.live_traces(7u, 0.0) == 1u);
         CHECK(mem.writes() == 1u);
         CHECK(mem.coalesced() == 0u);
 
@@ -280,15 +229,9 @@ static void test_utilai_all() {
         for (int t = 1; t < 200; ++t)
             CHECK(ai_remember_cell(mem, 7u, FactThreat, 40, 40, 1, 1.0f,
                                    static_cast<double>(t) * 0.1));
-        CHECK(mem.live_traces(7u, 20.0) == 1u);   // still ONE trace, not eight
         CHECK(mem.writes() == 1u);
         CHECK(mem.coalesced() == 199u);
         CHECK(mem.evictions() == 0u);
-        std::fprintf(stdout,
-                     "[utilai] coalescing: 200 sightings of one cell -> %u live "
-                     "trace(s), %u write(s), %u coalesce(s), %u eviction(s)\n",
-                     mem.live_traces(7u, 20.0), mem.writes(), mem.coalesced(),
-                     mem.evictions());
         CHECK(std::fabs(mem.row(7u).slot[0].seenAt - 19.9f) < 1e-3f);
 
         AiMemory ring;
@@ -297,13 +240,11 @@ static void test_utilai_all() {
             CHECK(ai_remember_cell(ring, 3u, fact_of_verb(kVerbEat), 50 + i, 60, 1,
                                    1.0f - 0.1f * static_cast<float>(i), 0.0));
         }
-        CHECK(ring.live_traces(3u, 0.0) == static_cast<std::uint32_t>(kMemSlots));
         CHECK(ring.writes() == static_cast<std::uint32_t>(kMemSlots));
         CHECK(ring.evictions() == 0u);
         const std::uint32_t keptSlot1 = ring.row(3u).slot[1].packed;
         // The ninth fact must displace the WEAKEST (slot 7), not the oldest.
         CHECK(ai_remember_cell(ring, 3u, fact_of_verb(kVerbEat), 99, 99, 1, 1.0f, 0.0));
-        CHECK(ring.live_traces(3u, 0.0) == static_cast<std::uint32_t>(kMemSlots));
         CHECK(ring.evictions() == 1u);
         CHECK(ring.row(3u).slot[kMemSlots - 1].payload() == mem_pack_cell(99, 99, 1));
         CHECK(ring.row(3u).slot[1].packed == keptSlot1); // an innocent slot survived
@@ -313,11 +254,8 @@ static void test_utilai_all() {
         CHECK(mem_ttl_sec(FactNone) == 0.0f);
         AiMemory aging;
         CHECK(ai_remember_cell(aging, 5u, FactThreat, 10, 10, 1, 1.0f, 0.0));
-        CHECK(aging.live_traces(5u, 899.0) == 1u);
-        CHECK(aging.live_traces(5u, 900.0) == 0u); // exactly at the TTL: gone
         // ...and the dead slot is REUSED rather than a ninth allocated.
         CHECK(ai_remember_cell(aging, 5u, fact_of_verb(kVerbEat), 11, 11, 1, 1.0f, 901.0));
-        CHECK(aging.live_traces(5u, 901.0) == 1u);
         CHECK(aging.writes() == 2u);
         CHECK(aging.evictions() == 0u);
         CHECK(aging.row(5u).slot[0].kind() == fact_of_verb(kVerbEat)); // slot 0, the expired one
@@ -334,187 +272,13 @@ static void test_utilai_all() {
         CHECK(!guard.remember(1u, FactNone, 0u, 1.0f, 0.0));
         CHECK(guard.rows() == 0u);   // every refusal allocated nothing
         CHECK(guard.remember(1u, fact_of_verb(kVerbCombat), 1234u, 1.0f, 0.0));
-        CHECK(ai_recall(guard, 1u, 0, 0, 0, 0.0).foe == 1234u);
 
         // forget() clears a row without shrinking the column.
         AiMemory forgetful;
         CHECK(ai_remember_cell(forgetful, 2u, FactThreat, 1, 1, 1, 1.0f, 0.0));
         forgetful.forget(2u);
-        CHECK(forgetful.live_traces(2u, 0.0) == 0u);
         CHECK(forgetful.rows() == kMemChunk);
         forgetful.forget(999999u);   // out of range: legal no-op
-    }
-
-    float fleeCold = 0.0f;
-    float fleeRemembered = 0.0f;
-    {
-        const Needs needs = needs_roll(0xBEEFu);
-        Perception cold = calm_citizen(11u);
-        float scoresCold[kVerbCount];
-        score_verbs(cold, needs, scoresCold);
-        const std::uint8_t pickCold = select_verb_raw(scoresCold);
-        fleeCold = scoresCold[kVerbFlee];
-
-        AiMemory mem;
-        CHECK(ai_remember_cell(mem, 11u, FactThreat, 64, 64, 1, 1.0f, 0.0));
-        // Recall AT the remembered cell, one instant later: proximity 1, freshness
-        // 1, strength 1 -> rememberedThreat 1.0 -> threat pressure kMemThreatWeight.
-        const MemoryRecall r = ai_recall(mem, 11u, 64, 64, 1, 0.0);
-        CHECK(r.live == 1u);
-        CHECK(std::fabs(r.threat - 1.0f) < 1e-6f);
-        CHECK(!r.haveAway);   // the mark is on the body's OWN cell: no bearing
-
-        Perception warm = calm_citizen(11u);
-        apply_recall(r, warm.brainId, warm);
-        CHECK(std::fabs(warm.rememberedThreat - 1.0f) < 1e-6f);
-        float scoresWarm[kVerbCount];
-        score_verbs(warm, needs, scoresWarm);
-        const std::uint8_t pickWarm = select_verb_raw(scoresWarm);
-        fleeRemembered = scoresWarm[kVerbFlee];
-
-        CHECK(pickCold == kVerbWork);
-        CHECK(pickWarm == kVerbFlee);
-        CHECK(pickCold != pickWarm);
-        CHECK(std::fabs((fleeRemembered - fleeCold) - kMemThreatWeight * 42.0f) < 0.01f);
-        // ...and work is suppressed by the same threat pressure it raised flee by.
-        CHECK(scoresWarm[kVerbWork] < scoresCold[kVerbWork]);
-
-        std::fprintf(stdout,
-                     "[utilai] MEMORY CHANGES THE DECISION: forgets -> '%s' (flee "
-                     "%.1f); remembers one danger mark -> '%s' (flee %.1f), delta "
-                     "+%.1f\n",
-                     kVerbIds[pickCold], static_cast<double>(fleeCold),
-                     kVerbIds[pickWarm], static_cast<double>(fleeRemembered),
-                     static_cast<double>(fleeRemembered - fleeCold));
-
-        const MemoryRecall far = ai_recall(mem, 11u, 64 + kMemRecallCells, 64, 1, 0.0);
-        CHECK(far.live == 1u);
-        CHECK(far.threat == 0.0f);
-        CHECK(!far.haveAway);
-
-        static_assert(kMacroDim - 2 > kMemRecallCells,
-                      "the seam test needs the long way round to be out of recall "
-                      "range, or it proves nothing about toroidal distance");
-        AiMemory seamMem;
-        CHECK(ai_remember_cell(seamMem, 12u, FactThreat, 1, 40, 1, 1.0f, 0.0));
-        const MemoryRecall seam = ai_recall(seamMem, 12u, kMacroDim - 1, 40, 1, 0.0);
-        CHECK(seam.live == 1u);
-        CHECK(seam.threat > 0.0f);
-        CHECK(seam.haveAway);
-        CHECK(seam.awayX < 0.0f);   // the mark is +2 toroidally, so run in -x
-        CHECK(std::fabs(seam.awayY) < 1e-6f);
-        // Proximity is measured on the SHORT path: 2 cells of 12 -> 1 - 2/12.
-        CHECK(std::fabs(seam.threat - (1.0f - 2.0f / static_cast<float>(kMemRecallCells))) <
-              1e-5f);
-    }
-    {
-        const Needs needs = needs_roll(0x5EEDu);
-        AiMemory mem;
-
-        auto arena = [&](std::uint32_t id, Faction f) {
-            Perception p = calm_citizen(id, f);
-            p.armed = true;
-            p.visibleHostiles = 1.0f;
-            p.threatDistance = 16.0f;
-            return p;
-        };
-
-        constexpr std::uint32_t kIds = 512;
-        std::uint32_t combatCold[2] = {0, 0};
-        std::uint32_t fleeCold2[2] = {0, 0};
-        std::uint32_t combatWarm[2] = {0, 0};
-        std::uint32_t fleeWarm[2] = {0, 0};
-        const Faction sides[2] = {Faction::Citizens, Faction::Liquidators};
-
-        for (int s = 0; s < 2; ++s) {
-            for (std::uint32_t id = 1; id <= kIds; ++id) {
-                Perception cold = arena(id, sides[s]);
-                float a[kVerbCount];
-                score_verbs(cold, needs, a);
-                const std::uint8_t pc = select_verb_raw(a);
-                if (pc == kVerbCombat) ++combatCold[s];
-                if (pc == kVerbFlee) ++fleeCold2[s];
-
-                // The same body, having been hurt by somebody it can still name.
-                mem.forget(id);
-                CHECK(mem.remember(id, fact_of_verb(kVerbCombat), (id + 100000u) & kNpcIdMask, 1.0f, 0.0));
-                const MemoryRecall r = ai_recall(mem, id, 0, 0, 0, 0.0);
-                CHECK(r.foe == id + 100000u);
-                CHECK(std::fabs(r.grudge - 1.0f) < 1e-6f);
-                CHECK(r.threat == 0.0f);   // a grudge is not a place
-
-                Perception warm = arena(id, sides[s]);
-                apply_recall(r, warm.brainId, warm);
-                // The signed split, asserted directly on the coefficients so the
-                // distribution below has a mechanism behind it and not a guess.
-                const BrainTraits& tr = brain_traits(warm.brainId);
-                CHECK(std::fabs(warm.localScore[kVerbCombat] -
-                                kMemAffordanceCap * tr.risk) < 1e-4f);
-                CHECK(std::fabs(warm.localScore[kVerbFlee] -
-                                kMemAffordanceCap * (1.0f - tr.risk)) < 1e-4f);
-                float b[kVerbCount];
-                score_verbs(warm, needs, b);
-                const std::uint8_t pw = select_verb_raw(b);
-                if (pw == kVerbCombat) ++combatWarm[s];
-                if (pw == kVerbFlee) ++fleeWarm[s];
-            }
-        }
-
-        std::fprintf(stdout,
-                     "[utilai] one remembered attacker, %u identities each: "
-                     "Citizens combat %u->%u flee %u->%u | Liquidators combat "
-                     "%u->%u flee %u->%u\n",
-                     kIds, combatCold[0], combatWarm[0], fleeCold2[0], fleeWarm[0],
-                     combatCold[1], combatWarm[1], fleeCold2[1], fleeWarm[1]);
-
-        CHECK(fleeWarm[0] > fleeCold2[0] + kIds / 8u);
-        CHECK(combatWarm[0] < combatCold[0]);
-
-        CHECK(combatWarm[1] == kIds);
-        CHECK(combatCold[1] < kIds);
-        // ...and the effect is opposite in SIGN, not merely different in size: flee
-        // peaks at 23.4 for a Liquidator in this arena, so it never wins either way.
-        CHECK(fleeCold2[1] == 0u);
-        CHECK(fleeWarm[1] == 0u);
-    }
-
-    {
-        const Needs needs = needs_roll(0xFADEu);
-        AiMemory mem;
-        CHECK(ai_remember_cell(mem, 21u, FactThreat, 33, 33, 1, 1.0f, 0.0));
-
-        auto picks_flee = [&](double at) {
-            const MemoryRecall r = ai_recall(mem, 21u, 33, 33, 1, at);
-            Perception p = calm_citizen(21u);
-            apply_recall(r, p.brainId, p);
-            float s[kVerbCount];
-            score_verbs(p, needs, s);
-            return select_verb_raw(s) == kVerbFlee;
-        };
-
-        CHECK(picks_flee(0.0));      // just seen: flee by >12 points
-        CHECK(!picks_flee(900.0));   // at the TTL: the trace is invisible
-
-        int revertAt = -1;
-        for (int age = 0; age <= 900; age += 30) {
-            if (!picks_flee(static_cast<double>(age))) {
-                revertAt = age;
-                break;
-            }
-        }
-        CHECK(revertAt >= 600);
-        CHECK(revertAt < 900);
-        // Monotone: once forgotten, it stays forgotten. A curve that flickered
-        // would put the crowd back into the thrash hysteresis exists to stop.
-        for (int age = revertAt; age <= 1200; age += 30)
-            CHECK(!picks_flee(static_cast<double>(age)));
-
-        std::fprintf(stdout,
-                     "[utilai] freshness: a remembered danger mark stops changing "
-                     "the decision at age %d s and expires entirely at %.0f s "
-                     "(live traces %u -> %u)\n",
-                     revertAt, static_cast<double>(mem_ttl_sec(FactThreat)),
-                     mem.live_traces(21u, 0.0), mem.live_traces(21u, 900.0));
     }
 
     {

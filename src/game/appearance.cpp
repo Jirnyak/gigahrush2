@@ -17,6 +17,15 @@ constexpr std::size_t kMaxCandidates = 32;
 
 bool same(const char* a, const char* b) { return std::strcmp(a, b) == 0; }
 
+// Хеш генератора моделей (build_models.py `hash01(a, b, 0, 4242)`), 0..1.
+double look_hash01(std::uint32_t seed, std::uint32_t salt) {
+    std::uint32_t h = (seed * 73856093u) ^ (salt * 19349663u) ^
+                      (4242u * 2654435761u);
+    h = (h ^ (h >> 13)) * 1274126177u;
+    h = h ^ (h >> 16);
+    return static_cast<double>(h & 0xFFFFu) / 65535.0;
+}
+
 const char* pick(LookKind kind, std::uint8_t sil, std::uint16_t faction,
                  std::uint8_t age, const char* hair, std::uint32_t seed) {
     const char* names[kMaxCandidates];
@@ -67,8 +76,6 @@ std::uint16_t layer_of(const char* kind, std::uint8_t sil, const char* layout,
     return 0;
 }
 
-} // namespace
-
 std::uint8_t silhouette_for_sex(std::uint8_t sexCode) {
     // Код записи -> буква колонки `sex` таблицы силуэтов; незаданный пол
     // берёт только строку «любой».
@@ -83,13 +90,7 @@ std::uint8_t silhouette_for_sex(std::uint8_t sexCode) {
     return kNoSilhouette;
 }
 
-double look_hash01(std::uint32_t seed, std::uint32_t salt) {
-    std::uint32_t h = (seed * 73856093u) ^ (salt * 19349663u) ^
-                      (4242u * 2654435761u);
-    h = (h ^ (h >> 13)) * 1274126177u;
-    h = h ^ (h >> 16);
-    return static_cast<double>(h & 0xFFFFu) / 65535.0;
-}
+} // namespace
 
 Appearance appearance_of(std::uint8_t sexCode, std::uint8_t age,
                          std::uint16_t faction, std::uint32_t seed) {
