@@ -50,6 +50,14 @@ static_assert(all_frames_lift_compatible(),
               "покраску стен, туман pos.xy и yaw антуража в main.cpp. "
               "Закрой весь перечень до смены фрейма.");
 
+static_assert(
+    [] {
+        for (const FloorModuleRow& r : kFloorModules)
+            if (r.genVersion < 1u) return false;
+        return true;
+    }(),
+    "every floor module declares genVersion >= 1: 0 is the pre-version save key");
+
 static std::size_t kind_row(FloorKind kind) {
     const std::size_t k = static_cast<std::size_t>(kind);
     return k >= static_cast<std::size_t>(FloorKind::Count) ? 0 : k;

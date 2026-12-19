@@ -158,7 +158,9 @@ GIGA_ROW(giga::game::SteerProgress);
 
 // Маска отказов — байт: рангов восемь, вместе с «заявки нет».
 static_assert(kSteerRankCount <= 8, "маска отказов дозора — один байт");
-static_assert(SteerRank::Walk < SteerRank::Errand && SteerRank::Errand < SteerRank::Patrol &&
+static_assert(SteerRank::Walk < SteerRank::Noise && SteerRank::Noise < SteerRank::Chase &&
+                  SteerRank::Chase < SteerRank::Flee &&
+                  SteerRank::Walk < SteerRank::Errand && SteerRank::Errand < SteerRank::Patrol &&
                   SteerRank::Patrol < SteerRank::Fight && SteerRank::Fight < SteerRank::Flee,
               "ранги от слабого к сильному: арбитраж сравнивает их числом");
 inline constexpr std::uint8_t steer_rank_bit(SteerRank r) {

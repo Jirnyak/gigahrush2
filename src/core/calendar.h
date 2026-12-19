@@ -48,6 +48,8 @@ static_assert(kCycleTicks * static_cast<std::uint64_t>(kCyclesPerYear) == kYearT
               "cycles must tile the world year exactly");
 static_assert(kMacroStepTicks * kMacroStepsPerYear == kYearTicks,
               "macro steps must tile the world year exactly");
+static_assert(kMacroStepYearFrac * static_cast<float>(kMacroStepsPerYear) == 1.0f,
+              "macro step year fractions must sum to exactly one year");
 
 struct WorldCalendar {
     std::uint64_t simTick = 0;

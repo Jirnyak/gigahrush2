@@ -220,6 +220,17 @@ def main():
         if row_idx >= len(rows):
             die("closed InteractKind %r has no row in data/interactables.csv" % k)
 
+    deed_verbs = [verbs[v] for v in {(r["verb"] or "").strip() for _, r in action_index.values()}
+                  if v in verbs]
+    for i, (sid, vec, d) in enumerate(zip(sids, verb_vecs, defs)):
+        if i == kind_default_row[KIND_ORD["Serve"]]:
+            continue
+        deed = any(vec[v] > 0 for v in deed_verbs)
+        if deed != (d[3] == "Serve"):
+            die("%r: kind %s, but %s — a row is Serve exactly when one of its verbs "
+                "has a deed in data/actions.csv"
+                % (sid, d[3], "a verb has a deed" if deed else "no verb has a deed"))
+
     count = len(rows)
     ids_block = ("inline constexpr std::array<const char*, kInteractCount> kInteractIds = {{\n"
                  + "".join('    "%s",\n' % esc(s) for s in sids) + "}};\n")

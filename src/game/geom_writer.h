@@ -44,6 +44,9 @@ enum GeomDebt : std::uint16_t {
     kDebtBodies = 1u << 5,
 };
 inline constexpr std::uint16_t kDebtAll = 0x003Fu;
+static_assert(kDebtAll == (kDebtEmitters | kDebtMirror | kDebtMedium | kDebtRebake |
+                           kDebtAnchors | kDebtBodies),
+              "the all-debt mask must be exactly the sum of its debts");
 
 struct GeomWriterRow {
     GeomWriter who;

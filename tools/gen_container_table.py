@@ -55,8 +55,10 @@ def main():
     for r in rows_of(INTERACT_CSV):
         interact[(r["id"] or "").strip()] = (r["id"] or "").strip()
     profile = {}
+    profile_faction = {}
     for i, r in enumerate(rows_of(PROFILE_CSV)):
         profile[(r["id"] or "").strip()] = i
+        profile_faction[(r["id"] or "").strip()] = (r["faction"] or "").strip()
     out = []
     ids = set()
     for r in rows:
@@ -75,6 +77,9 @@ def main():
         pr = r["profile"].strip()
         if pr not in profile:
             die("%s: profile %r is not an id in data/loot_profiles.csv" % (rid, pr))
+        if profile_faction[pr]:
+            die("%s: profile %r carries faction %r — a box is no faction's record, its "
+                "profile row has an empty faction" % (rid, pr, profile_faction[pr]))
         title = r["title_ru"].strip()
         if not title or '"' in title or "\\" in title:
             die("%s: title_ru empty or carries a quote/backslash" % rid)

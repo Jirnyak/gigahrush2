@@ -30,6 +30,8 @@ static_assert(kWaterDrainPerSec > kFoodDrainPerSec,
               "water must run out before food — that ordering IS the design");
 
 inline constexpr float kSleepExhaustedSpeedScale = 0.5f;
+static_assert(kSleepExhaustedSpeedScale > 0.0f && kSleepExhaustedSpeedScale < 1.0f,
+              "exhaustion slows a body, never stops it");
 
 // бег на полную утраивает трату воды, двойной груз утраивает трату сна
 inline constexpr float kRunWaterGain = 2.0f;
@@ -53,6 +55,7 @@ inline constexpr float kStartWaterLo = 70.0f, kStartWaterHi = 100.0f;
 inline constexpr float kStartSleepLo = 60.0f, kStartSleepHi = 100.0f;
 inline constexpr float kStartPeeLo   =  0.0f, kStartPeeHi   =  30.0f;
 inline constexpr float kStartPooLo   =  0.0f, kStartPooHi   =  20.0f;
+static_assert(kStartSleepLo < kStartFoodLo, "sleep must start lower than food");
 
 // Середина 90–150 с, за которые находят и выпивают бутылку
 inline constexpr float kNeedWarnLeadSec = 120.0f;

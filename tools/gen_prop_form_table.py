@@ -125,6 +125,10 @@ def main():
                 if o[ax] + h[ax] > 0.5 + 1e-9:
                     die("form %s: segment %s leaves the silhouette on %s "
                         "(|o|+s = %.4f > 0.5)" % (name, seg, nm, o[ax] + h[ax]))
+        frac_sum = sum(float(r["mass_frac"]) for r in segs)
+        if abs(frac_sum - 1.0) > 0.01:
+            die("form %s: mass_frac sums to %.4f, not 1 — the corpse must weigh what "
+                "the living body weighed" % (name, frac_sum))
 
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
         enum_body = "    " + ", ".join(

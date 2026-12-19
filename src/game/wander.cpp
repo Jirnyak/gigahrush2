@@ -19,6 +19,9 @@
 
 namespace giga::game {
 
+static_assert(kPerceivePeriod == static_cast<std::uint64_t>(kWanderPeriod),
+              "perception and wander must share one stagger schedule");
+
 namespace {
 
 

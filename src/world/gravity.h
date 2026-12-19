@@ -52,6 +52,30 @@ constexpr GravityFrame regime_frame(GravityRegime r) {
     return axis_frame(2, 1, false);
 }
 
+static_assert(
+    [] {
+        for (int i = 0; i <= static_cast<int>(GravityRegime::Custom); ++i) {
+            const GravityRegime r = static_cast<GravityRegime>(i);
+            const CellStep d = regime_down(r);
+            const GravityFrame f = regime_frame(r);
+            const int c[3] = {d.x, d.y, d.z};
+            const int n = (c[0] != 0 ? 1 : 0) + (c[1] != 0 ? 1 : 0) + (c[2] != 0 ? 1 : 0);
+            if (r == GravityRegime::Zero || r == GravityRegime::Custom) {
+                if (n != 0 || f.pull) return false;
+                continue;
+            }
+            if (f.axis < 0 || f.axis > 2 || f.tanA < 0 || f.tanA > 2 || f.tanB < 0 ||
+                f.tanB > 2 || f.axis == f.tanA || f.axis == f.tanB || f.tanA == f.tanB)
+                return false;
+            if (n != 1 || c[f.axis] * c[f.axis] != 1 || !f.pull) return false;
+            if (f.upSign != -c[f.axis]) return false;
+            if (i != 2 * f.axis + (c[f.axis] > 0 ? 1 : 0)) return false;
+        }
+        return true;
+    }(),
+    "directional regime: one unit axis Neg/Pos by name, pulls, up opposite down, "
+    "tangents complete the axes; Zero and Custom: no down, no pull");
+
 inline vec3 regime_up(GravityRegime r) {
     const GravityFrame f = regime_frame(r);
     vec3 u{0.0f, 0.0f, 0.0f};

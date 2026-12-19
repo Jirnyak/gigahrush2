@@ -63,7 +63,7 @@ LUM = (0.2126, 0.7152, 0.0722)
 PHASE = {"solid": 0, "liquid": 1, "gas": 2}
 
 # DamageChannel ordinals from src/game/damage_channel.h (kept as raw u8 so
-# world/material_props.h stays independent of game/; pinned in tests/).
+# world/material_props.h stays independent of game/; a static_assert there pins them).
 CHANNEL = {
     "KINETIC": 0, "BUCKSHOT": 1, "ENERGY": 2, "FIRE": 3, "PSI": 4, "CHEMISTRY": 5,
 }

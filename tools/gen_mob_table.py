@@ -164,6 +164,28 @@ def main():
         proj = (r["proj_type"] or "").strip()
         if proj not in PROJ:
             die("row %d: unknown proj_type %r" % (i, proj))
+        if not (r["name_ru"] or "").strip():
+            die("row %d (%s): empty name_ru — the kind has no name for the player"
+                % (i, r["id"]))
+
+        reach = fixed(r["melee_reach_m"], 1000, "melee_reach_m", i)
+        pspd = fixed(r["proj_speed_mps"], 10, "proj_speed_mps", i)
+        shot = fixed(r["shot_range_m"], 1000, "shot_range_m", i)
+        minr = fixed(r["min_range_m"], 1000, "min_range_m", i)
+        wind = fixed(r["windup_s"], 1000, "windup_s", i)
+        if r["is_ranged"] == "1":
+            if pspd <= 0 or shot <= 0 or wind <= 0:
+                die("row %d (%s): is_ranged=1 needs proj_speed_mps, shot_range_m and "
+                    "windup_s > 0 (got %d, %d, %d)" % (i, r["id"], pspd, shot, wind))
+            if not minr < shot:
+                die("row %d (%s): min_range_m %d >= shot_range_m %d — the shot band is empty"
+                    % (i, r["id"], minr, shot))
+            if not shot > reach:
+                die("row %d (%s): shot_range_m %d <= melee_reach_m %d — the kind never "
+                    "chooses to shoot" % (i, r["id"], shot, reach))
+        elif shot or minr or wind:
+            die("row %d (%s): is_ranged=0 but shot_range_m/min_range_m/windup_s = %d/%d/%d "
+                "— a melee kind carries no shot numbers" % (i, r["id"], shot, minr, wind))
 
         out.append("""    // [{idx}] {rid}
     MobDef{{ {flags},
@@ -183,12 +205,9 @@ def main():
                 dmg=fixed(r["dmg"], 1, "dmg", i),
                 spd=fixed(r["speed_mps"], 1000, "speed_mps", i),
                 cd=fixed(r["attack_cd_s"], 1000, "attack_cd_s", i),
-                reach=fixed(r["melee_reach_m"], 1000, "melee_reach_m", i),
+                reach=reach,
                 # дм/с — единица proj_speed.h, общая со стволами (ranged_table.h)
-                pspd=fixed(r["proj_speed_mps"], 10, "proj_speed_mps", i),
-                shot=fixed(r["shot_range_m"], 1000, "shot_range_m", i),
-                minr=fixed(r["min_range_m"], 1000, "min_range_m", i),
-                wind=fixed(r["windup_s"], 1000, "windup_s", i),
+                pspd=pspd, shot=shot, minr=minr, wind=wind,
                 kind=kinds[i],
                 tier=TIER[tier], proj=PROJ[proj],
                 pack=PACK[pack],
@@ -218,8 +237,8 @@ def main():
                 acts=mob_actions(r, i, action_index),
                 sight_m=fixed(r.get("sight_m") or "", 1, "sight_m", i, 0, 255),
                 fov_deg=fixed(r.get("fov_deg") or "", 1, "fov_deg", i, 0, 180),
-                hearing_e3=fixed(r.get("hearing_e3") or "", 1, "hearing_e3", i, 0, 65535),
-                vis_e3=fixed(r.get("vis_e3") or "", 1, "vis_e3", i, 0, 65535)))
+                hearing_e3=fixed(r.get("hearing_e3") or "", 1, "hearing_e3", i, 1, 65535),
+                vis_e3=fixed(r.get("vis_e3") or "", 1, "vis_e3", i, 1, 65535)))
         names.append("    %s," % cpp_string(r["name_ru"]))
         # Latin console token: the CSV id lowercased. ASCII by construction (the
         # id column doubles as the enumerator map key), so a console can match it

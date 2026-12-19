@@ -201,6 +201,9 @@ def main():
                 if mask & bit_of[tok]:
                     die("%r: break reason %r listed twice" % (aid, tok))
                 mask |= bit_of[tok]
+        if not (mask & bit_of["lock"]):
+            die("%r: break_mask без причины lock — замок действий обязан рвать "
+                "каждое окно" % aid)
         masks.append(mask)
 
         vtok = (row["verb"] or "").strip()

@@ -87,8 +87,9 @@ def main():
                 v = int(row[col])
             except ValueError:
                 die("%r: %s %r is not an integer" % (mid, col, row[col]))
-            if not (0 <= v <= hi):
-                die("%r: %s %d out of [0, %d]" % (mid, col, v, hi))
+            if not (1 <= v <= hi):
+                die("%r: %s %d out of [1, %d] — a brain profile senses with every channel"
+                    % (mid, col, v, hi))
 
     lines = []
     w = lines.append

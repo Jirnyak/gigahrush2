@@ -180,6 +180,8 @@ def main():
                 % (line_no, fac, "|".join(FACTIONS)))
         if not text:
             die("line %d: empty text_ru" % line_no)
+        if any(ord(ch) < 0x20 for ch in text):
+            die("line %d: control character in text_ru" % line_no)
 
         nbytes = len(text.encode("utf-8"))
         if nbytes > MAX_LINE_BYTES:
