@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
@@ -63,6 +64,94 @@ int pick_clear_spots(const MacroGrid& grid, StandSpot* spots, int n) {
         }
     }
     return clear;
+}
+
+Entity padic_put(Registry& reg, const World& world, LayerId layer, const vec3& pos,
+                 const SubVoxelAnchor& anchor, PropId id, float yaw) {
+    return anchor_alive(world, anchor)
+               ? put_prop(reg, layer, id, anchor, pos, quat_about_z(yaw))
+               : entt::null;
+}
+
+Entity padic_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
+                   int floorCy, int floorCz, std::uint8_t floorFace,
+                   std::uint8_t backFace, PropId id) {
+    if (floorFace >= 6 || backFace >= 6) return entt::null;
+    const int upAxis = anchor_face_axis(floorFace);
+    const int upSign = anchor_face_dir(floorFace);
+    const int backAxis = anchor_face_axis(backFace);
+    const int backDir = anchor_face_dir(backFace);
+    if (upAxis == backAxis) return entt::null;
+    const MacroGrid& grid = world.grid();
+    const SurfaceFace sff = surface_face_at(grid, floorCx, floorCy, floorCz, floorFace);
+    if (sff.columns == 0) return entt::null;
+    const int floorAt[3] = {floorCx, floorCy, floorCz};
+    int at[3] = {floorCx, floorCy, floorCz};
+    at[upAxis] += upSign;
+    int wc[3] = {at[0], at[1], at[2]};
+    wc[backAxis] -= backDir;
+    const SurfaceFace sfw = surface_face_at(grid, wc[0], wc[1], wc[2], backFace);
+    if (sfw.columns == 0) return entt::null;
+    const auto& d = prop_def(id);
+    const float depth = static_cast<float>(d.sizeYMm) * 0.001f;
+    const float slide = 0.5f * kCellSize - (0.5f * depth + 0.02f);
+    const int floorEdge = upSign > 0 ? sff.layer + 1 : sff.layer;
+    const float standM = static_cast<float>(floorAt[upAxis]) * kCellSize +
+                         static_cast<float>(floorEdge) * kVoxelSize;
+    const float wallRecess =
+        static_cast<float>(backDir > 0 ? kSubDim - 1 - sfw.layer : sfw.layer) * kVoxelSize;
+    vec3 pos{(static_cast<float>(at[0]) + 0.5f) * kCellSize,
+             (static_cast<float>(at[1]) + 0.5f) * kCellSize,
+             (static_cast<float>(at[2]) + 0.5f) * kCellSize};
+    vec_axis(pos, backAxis) += static_cast<float>(-backDir) * (slide + wallRecess);
+    vec_axis(pos, upAxis) =
+        standM + static_cast<float>(upSign) *
+                     (0.5f * static_cast<float>(d.sizeZMm) * 0.001f + 0.01f);
+    const SubVoxelAnchor anchor = anchor_from_surface(sff);
+    if (!anchor_alive(world, anchor)) return entt::null;
+    vec3 up{};
+    vec_axis(up, upAxis) = static_cast<float>(upSign);
+    vec3 back{};
+    vec_axis(back, backAxis) = static_cast<float>(-backDir);
+    return put_prop(reg, layer, id, anchor, pos, quat_from_basis(cross(back, up), back, up));
+}
+
+quat padic_orient_on_face(std::uint8_t face, float spin) {
+    if (face >= 6 || !std::isfinite(spin)) return quat{};
+    const int axis = anchor_face_axis(face);
+    const float dir = static_cast<float>(anchor_face_dir(face));
+    quat tilt{};
+    constexpr float kHalfPi = 1.5707963267948966f;
+    if (axis == 2) {
+        if (dir < 0.0f) tilt = quat{1.0f, 0.0f, 0.0f, 0.0f};
+    } else {
+        const float a = (axis == 0 ? dir : -dir) * kHalfPi * 0.5f;
+        tilt = axis == 0 ? quat{0.0f, std::sin(a), 0.0f, std::cos(a)}
+                         : quat{std::sin(a), 0.0f, 0.0f, std::cos(a)};
+    }
+    return quat_mul(tilt, quat_about_z(spin));
+}
+
+Entity padic_hang(Registry& reg, const World& world, LayerId layer, int supCx, int supCy,
+                  int supCz, std::uint8_t hangFace, PropId id, float dropM,
+                  float yaw = 0.0f) {
+    if (hangFace >= 6 || !std::isfinite(dropM) || !std::isfinite(yaw)) return entt::null;
+    const SurfaceFace sf = surface_face_at(world.grid(), supCx, supCy, supCz, hangFace);
+    if (sf.columns == 0) return entt::null;
+    const int axis = anchor_face_axis(hangFace);
+    const int dir = anchor_face_dir(hangFace);
+    const int sup[3] = {supCx, supCy, supCz};
+    const int edge = dir > 0 ? sf.layer + 1 : sf.layer;
+    const float faceM = static_cast<float>(sup[axis]) * kCellSize +
+                        static_cast<float>(edge) * kVoxelSize;
+    vec3 pos{(static_cast<float>(supCx) + 0.5f) * kCellSize,
+             (static_cast<float>(supCy) + 0.5f) * kCellSize,
+             (static_cast<float>(supCz) + 0.5f) * kCellSize};
+    vec_axis(pos, axis) = faceM + static_cast<float>(dir) * dropM;
+    const SubVoxelAnchor anchor = anchor_from_surface(sf);
+    if (!anchor_alive(world, anchor)) return entt::null;
+    return put_prop(reg, layer, id, anchor, pos,
+                    padic_orient_on_face(anchor_face_pack(axis, -dir), yaw));
 }
 
 inline constexpr int kPadicNetDir[6][3] = {
@@ -630,9 +719,9 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         const int supZ =
             surface_face_at(grid, cx, cy, ceilZ, downFace).columns > 0 ? ceilZ
                                                                       : airZ;
-        const Entity b = place_prop_hanging(reg, world, layer, cx, cy, supZ,
-                                            downFace, PropId::PadicStairBulb,
-                                            0.45f);
+        const Entity b = padic_hang(reg, world, layer, cx, cy, supZ,
+                                    downFace, PropId::PadicStairBulb,
+                                    0.45f);
         if (b == entt::null) return false;
         attach_prop_light(reg, b, lid);
         return true;
@@ -643,7 +732,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         const int wx = wrap_macro(cx), wy = wrap_macro(cy), wz = wrap_macro(supZ);
         if (surface_face_at(grid, wx, wy, wz, downFace).columns == 0) return false;
         const Entity e =
-            place_prop_hanging(reg, world, layer, wx, wy, wz, downFace, prop, dropM);
+            padic_hang(reg, world, layer, wx, wy, wz, downFace, prop, dropM);
         if (e == entt::null) return false;
         attach_prop_light(reg, e, light);
         return true;
@@ -707,10 +796,10 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                         (static_cast<float>(ay) + 0.5f) * kCellSize + (slide + rec),
                         (static_cast<float>(b) + 0.5f) * kCellSize + 0.28f,
                     };
-                    if (spawn_prop_from_id(reg, world, spos,
-                                           anchor_from_surface(sfw),
-                                           PropId::SignLiftShaft, layer,
-                                           3.1415926535897932f) != entt::null)
+                    if (padic_put(reg, world, layer, spos,
+                                  anchor_from_surface(sfw),
+                                  PropId::SignLiftShaft,
+                                  3.1415926535897932f) != entt::null)
                         ++count;
                 }
             }
@@ -718,9 +807,9 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
             const int ry = wrap_macro(cy + 1);
             if (grid.mask(rx, ry, b).empty() &&
                 surface_face_at(grid, rx, ry, b - 1, upFace).columns >= 56) {
-                if (place_prop_standing(reg, world, layer, rx, ry, b - 1,
-                                        upFace, anchor_face_pack(1, -1),
-                                        PropId::Radiator) != entt::null)
+                if (padic_stand(reg, world, layer, rx, ry, b - 1,
+                                upFace, anchor_face_pack(1, -1),
+                                PropId::Radiator) != entt::null)
                     ++count;
             }
             if (b == 3) {
@@ -742,10 +831,10 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                                 (slide + rec),
                             (static_cast<float>(b) + 0.5f) * kCellSize + 0.24f,
                         };
-                        if (spawn_prop_from_id(reg, world, npos,
-                                               anchor_from_surface(snf),
-                                               PropId::NoticeBoard, layer,
-                                               3.1415926535897932f) != entt::null)
+                        if (padic_put(reg, world, layer, npos,
+                                      anchor_from_surface(snf),
+                                      PropId::NoticeBoard,
+                                      3.1415926535897932f) != entt::null)
                             ++count;
                     }
                 }
@@ -753,15 +842,15 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 const int ey2 = wrap_macro(cy - 2);
                 if (grid.mask(ex, ey2, b).empty() &&
                     surface_face_at(grid, ex, ey2, b - 1, upFace).columns >= 56 &&
-                    place_prop_standing(reg, world, layer, ex, ey2, b - 1,
-                                        upFace, anchor_face_pack(1, -1),
-                                        PropId::ElectricalShield) != entt::null)
+                    padic_stand(reg, world, layer, ex, ey2, b - 1,
+                                upFace, anchor_face_pack(1, -1),
+                                PropId::ElectricalShield) != entt::null)
                     ++count;
                 const int fx = wrap_macro(cx + 2);
                 const int fy = wrap_macro(cy - 2);
                 if (grid.mask(fx, fy, b).empty() &&
                     surface_face_at(grid, fx, fy, b - 1, upFace).columns >= 56) {
-                    if (const Entity fe = place_prop_standing(
+                    if (const Entity fe = padic_stand(
                             reg, world, layer, fx, fy, b - 1, upFace,
                             anchor_face_pack(1, -1), PropId::WoodBox);
                         fe != entt::null) {
@@ -832,11 +921,9 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                                     (slide + recess),
                                 (static_cast<float>(b) + 0.5f) * kCellSize + shiftZ,
                             };
-                            if (spawn_prop_from_id(reg, world, pos,
-                                                   anchor_from_surface(sfw),
-                                                   wpid, layer,
-                                                   3.1415926535897932f) !=
-                                entt::null) {
+                            if (padic_put(reg, world, layer, pos,
+                                          anchor_from_surface(sfw), wpid,
+                                          3.1415926535897932f) != entt::null) {
                                 ++count;
                             }
                         }
@@ -856,10 +943,10 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                                 (static_cast<float>(scy) + 0.5f) * kCellSize + (slide + rec),
                                 (static_cast<float>(b) + 0.5f) * kCellSize + 0.28f,
                             };
-                            if (spawn_prop_from_id(reg, world, spos,
-                                                   anchor_from_surface(sfs),
-                                                   PropId::SignLiftShaft, layer,
-                                                   3.1415926535897932f) != entt::null)
+                            if (padic_put(reg, world, layer, spos,
+                                          anchor_from_surface(sfs),
+                                          PropId::SignLiftShaft,
+                                          3.1415926535897932f) != entt::null)
                                 ++count;
                         }
                     }
@@ -867,10 +954,10 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                     const int rcy = wrap_macro(by - 1);
                     if (grid.mask(rcx, rcy, b).empty() &&
                         surface_face_at(grid, rcx, rcy, b - 1, upFace).columns >= 56) {
-                        if (place_prop_standing(reg, world, layer, rcx, rcy,
-                                                b - 1, upFace,
-                                                anchor_face_pack(1, -1),
-                                                PropId::Radiator) != entt::null)
+                        if (padic_stand(reg, world, layer, rcx, rcy,
+                                        b - 1, upFace,
+                                        anchor_face_pack(1, -1),
+                                        PropId::Radiator) != entt::null)
                             ++count;
                     }
                     if (b == 3 || b == 9 || b == 15 || b == 21 || b == 33) {
@@ -882,7 +969,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                                 ctx.seed ^ 0x53545348u ^
                                 static_cast<std::uint32_t>(bi * 17 + bj * 31 + b * 7));
                             if ((lh & 1u) == 0u) {
-                                if (const Entity se = place_prop_standing(
+                                if (const Entity se = padic_stand(
                                         reg, world, layer, scx2, scy2, b - 1, upFace,
                                         anchor_face_pack(1, -1), PropId::WoodBox);
                                     se != entt::null) {
@@ -900,17 +987,17 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                                                            : PropId::FuelBarrel)
                                         : ((lh & 2u) == 0u ? PropId::GasCylinder
                                                            : PropId::WaterBarrel);
-                                if (place_prop_standing(reg, world, layer, scx2, scy2,
-                                                        b - 1, upFace,
-                                                        anchor_face_pack(1, -1),
-                                                        haz) != entt::null)
+                                if (padic_stand(reg, world, layer, scx2, scy2,
+                                                b - 1, upFace,
+                                                anchor_face_pack(1, -1),
+                                                haz) != entt::null)
                                     ++count;
                             }
                         }
                     }
                 }
 
-                if (const Entity ef = place_prop_standing(
+                if (const Entity ef = padic_stand(
                         reg, world, layer, sx + 2, by - 1, b - 1, upFace,
                         anchor_face_pack(1, -1), PropId::DrinkingFountain);
                     ef != entt::null) {
@@ -933,17 +1020,17 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         const int s4b = 12 + static_cast<int>((spotHash >> 4) % 5u) * kStorey;
         if (grid.mask(s4x, s4y, s4b).empty() &&
             surface_face_at(grid, s4x, s4y, s4b - 1, upFace).columns >= 56 &&
-            place_prop_standing(reg, world, layer, s4x, s4y, s4b - 1, upFace,
-                                anchor_face_pack(1, -1),
-                                PropId::FuelBarrel) != entt::null)
+            padic_stand(reg, world, layer, s4x, s4y, s4b - 1, upFace,
+                        anchor_face_pack(1, -1),
+                        PropId::FuelBarrel) != entt::null)
             ++count;
         const int s2x = static_cast<int>(hx1) - 6;
         const int s2b = static_cast<int>((spotHash >> 12) % 5u) * kStorey;
         if (grid.mask(s2x, s4y, s2b).empty() &&
             surface_face_at(grid, s2x, s4y, s2b - 1, upFace).columns >= 56 &&
-            place_prop_standing(reg, world, layer, s2x, s4y, s2b - 1, upFace,
-                                anchor_face_pack(1, -1),
-                                PropId::AcidCanister) != entt::null)
+            padic_stand(reg, world, layer, s2x, s4y, s2b - 1, upFace,
+                        anchor_face_pack(1, -1),
+                        PropId::AcidCanister) != entt::null)
             ++count;
     }
     const std::uint32_t liqHash =
@@ -958,7 +1045,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         const int floorZ = liqB - 1;
         if (grid.mask(px, py, liqB).empty() &&
             surface_face_at(grid, px, py, floorZ, upFace).columns >= 56) {
-            if (const Entity el = place_prop_standing(
+            if (const Entity el = padic_stand(
                     reg, world, layer, px, py, floorZ, upFace,
                     anchor_face_pack(1, -1), PropId::SupplyCrate);
                 el != entt::null) {
@@ -973,9 +1060,9 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         const int bx2 = wrap_macro(px + 1);
         if (grid.mask(bx2, py, liqB).empty() &&
             surface_face_at(grid, bx2, py, floorZ, upFace).columns >= 56 &&
-            place_prop_standing(reg, world, layer, bx2, py, floorZ, upFace,
-                                anchor_face_pack(1, -1),
-                                PropId::MetalChair) != entt::null)
+            padic_stand(reg, world, layer, bx2, py, floorZ, upFace,
+                        anchor_face_pack(1, -1),
+                        PropId::MetalChair) != entt::null)
             ++count;
     }
     {
@@ -987,22 +1074,22 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         const int tpy = static_cast<int>(hy4) + 1;
         if (grid.mask(tpx, tpy, attB).empty() &&
             surface_face_at(grid, tpx, tpy, attFloor, upFace).columns >= 56 &&
-            place_prop_standing(reg, world, layer, tpx, tpy, attFloor, upFace,
-                                anchor_face_pack(1, -1),
-                                PropId::PowerTransformer) != entt::null)
+            padic_stand(reg, world, layer, tpx, tpy, attFloor, upFace,
+                        anchor_face_pack(1, -1),
+                        PropId::PowerTransformer) != entt::null)
             ++count;
         const int shx = static_cast<int>(hx4) + 8;
         if (grid.mask(shx, tpy, attB).empty() &&
             surface_face_at(grid, shx, tpy, attFloor, upFace).columns >= 56 &&
-            place_prop_standing(reg, world, layer, shx, tpy, attFloor, upFace,
-                                anchor_face_pack(1, -1),
-                                PropId::ElectricalShield) != entt::null)
+            padic_stand(reg, world, layer, shx, tpy, attFloor, upFace,
+                        anchor_face_pack(1, -1),
+                        PropId::ElectricalShield) != entt::null)
             ++count;
         const int wbx = static_cast<int>(hx4) + 6;
         const int wby = static_cast<int>(hy4) + 3;
         if (grid.mask(wbx, wby, attB).empty() &&
             surface_face_at(grid, wbx, wby, attFloor, upFace).columns >= 56) {
-            const Entity wb = place_prop_standing(
+            const Entity wb = padic_stand(
                 reg, world, layer, wbx, wby, attFloor, upFace,
                 anchor_face_pack(1, -1), PropId::Workbench);
             if (wb != entt::null) {
@@ -1014,7 +1101,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         const int bby = static_cast<int>(hy4) + 3;
         if (grid.mask(bbx, bby, attB).empty() &&
             surface_face_at(grid, bbx, bby, attFloor, upFace).columns >= 56) {
-            const Entity bb = place_prop_standing(
+            const Entity bb = padic_stand(
                 reg, world, layer, bbx, bby, attFloor, upFace,
                 anchor_face_pack(1, -1), PropId::WoodBox);
             if (bb != entt::null) {
@@ -1084,7 +1171,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     for (std::size_t si = 0u; si < secrets.size(); ++si) {
         const PadicSecretSpot& ss = secrets[si];
         const int floorZ = wrap_macro(static_cast<int>(ss.z) - 1);
-        if (const Entity se = place_prop_standing(
+        if (const Entity se = padic_stand(
                 reg, world, layer, ss.x, ss.y, floorZ, upFace,
                 anchor_face_pack(1, +1), PropId::SupplyCrate);
             se != entt::null) {
@@ -1104,7 +1191,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         const int bx2 = wrap_macro(static_cast<int>(ss.x) + 1);
         if (grid.mask(bx2, ss.y, ss.z).empty() &&
             surface_face_at(grid, bx2, ss.y, floorZ, upFace).columns >= 56) {
-            if (const Entity wb = place_prop_standing(
+            if (const Entity wb = padic_stand(
                     reg, world, layer, bx2, ss.y, floorZ, upFace,
                     anchor_face_pack(1, +1), PropId::WoodBox);
                 wb != entt::null) {
@@ -1125,9 +1212,9 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 const int ax = wrap_macro(static_cast<int>(ss.x) + off);
                 if (grid.mask(ax, ay, ss.z).empty() &&
                     surface_face_at(grid, ax, ay, floorZ, upFace).columns >= 56) {
-                    if (place_prop_standing(reg, world, layer, ax, ay, floorZ,
-                                            upFace, anchor_face_pack(1, -1),
-                                            breachTool) != entt::null) {
+                    if (padic_stand(reg, world, layer, ax, ay, floorZ,
+                                    upFace, anchor_face_pack(1, -1),
+                                    breachTool) != entt::null) {
                         ++count;
                         break;
                     }
@@ -1144,9 +1231,9 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                     const PropId acidProp = placedAcid == 0
                         ? PropId::AcidBarrel
                         : PropId::AcidCanister;
-                    if (place_prop_standing(reg, world, layer, ax, ay, floorZ,
-                                            upFace, anchor_face_pack(1, -1),
-                                            acidProp) != entt::null) {
+                    if (padic_stand(reg, world, layer, ax, ay, floorZ,
+                                    upFace, anchor_face_pack(1, -1),
+                                    acidProp) != entt::null) {
                         ++count;
                         ++placedAcid;
                         if (placedAcid >= 2) break;
@@ -1181,7 +1268,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 const int ly = wrap_macro(py + (j & 1));
                 if (grid.mask(lx, ly, kStorey).empty() &&
                     surface_face_at(grid, lx, ly, floorZ, upFace).columns >= 56) {
-                    const Entity ek = place_prop_standing(
+                    const Entity ek = padic_stand(
                         reg, world, layer, lx, ly, floorZ, upFace,
                         anchor_face_pack(1, -1), kit[j]);
                     if (ek != entt::null) {
@@ -1218,7 +1305,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 const int ly = wrap_macro(py + (j & 1) - 1);
                 if (grid.mask(lx, ly, b2).empty() &&
                     surface_face_at(grid, lx, ly, floorZ, upFace).columns >= 56) {
-                    if (const Entity be = place_prop_standing(
+                    if (const Entity be = padic_stand(
                             reg, world, layer, lx, ly, floorZ, upFace,
                             anchor_face_pack(1, -1), line[j]);
                         be != entt::null) {
@@ -1245,7 +1332,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
             const int by = wrap_macro(static_cast<int>(hby) + 1);
             if (grid.mask(bx, by, bb).empty() &&
                 surface_face_at(grid, bx, by, floorZ, upFace).columns >= 56) {
-                if (const Entity ec = place_prop_standing(
+                if (const Entity ec = padic_stand(
                         reg, world, layer, bx, by, floorZ, upFace,
                         anchor_face_pack(1, -1), PropId::SupplyCrate);
                     ec != entt::null) {
@@ -1264,9 +1351,9 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 surface_face_at(grid, hxHaz, by, floorZ, upFace).columns >= 56) {
                 const PropId hazProp = (k & 1) == 0 ? PropId::FuelBarrel
                                                     : PropId::GasCylinder;
-                if (place_prop_standing(reg, world, layer, hxHaz, by, floorZ,
-                                        upFace, anchor_face_pack(1, -1),
-                                        hazProp) != entt::null)
+                if (padic_stand(reg, world, layer, hxHaz, by, floorZ,
+                                upFace, anchor_face_pack(1, -1),
+                                hazProp) != entt::null)
                     ++count;
             }
             if (hang_lamp(bx, by, bb + 2, PropId::BareBulb, 0.25f,
@@ -1289,15 +1376,15 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                     const PropId hazProp =
                         ((li + si) & 1) == 0 ? PropId::FuelBarrel
                                              : PropId::GasCylinder;
-                    if (place_prop_standing(reg, world, layer, hx, hy, floorZ,
-                                            upFace, anchor_face_pack(1, -1),
-                                            hazProp) != entt::null)
+                    if (padic_stand(reg, world, layer, hx, hy, floorZ,
+                                    upFace, anchor_face_pack(1, -1),
+                                    hazProp) != entt::null)
                         ++count;
                 }
                 const int cx = wrap_macro(hx + 1);
                 if (grid.mask(cx, hy, sb).empty() &&
                     surface_face_at(grid, cx, hy, floorZ, upFace).columns >= 56) {
-                    if (const Entity ec = place_prop_standing(
+                    if (const Entity ec = padic_stand(
                             reg, world, layer, cx, hy, floorZ, upFace,
                             anchor_face_pack(1, -1), PropId::SupplyCrate);
                         ec != entt::null) {
@@ -1316,9 +1403,9 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 const int dx = wrap_macro(hx + 2);
                 if (grid.mask(dx, hy, sb).empty() &&
                     surface_face_at(grid, dx, hy, floorZ, upFace).columns >= 56 &&
-                    place_prop_standing(reg, world, layer, dx, hy, floorZ,
-                                        upFace, anchor_face_pack(1, -1),
-                                        PropId::CableDrum) != entt::null)
+                    padic_stand(reg, world, layer, dx, hy, floorZ,
+                                upFace, anchor_face_pack(1, -1),
+                                PropId::CableDrum) != entt::null)
                     ++count;
                 if (hang_lamp(hx, hy, sb + 2, PropId::BareBulb, 0.25f,
                               ((li + si) & 1) == 0
@@ -1343,7 +1430,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         const int floorZ = static_cast<int>(bx.z) - 1;
         if (grid.mask(px, py, bx.z).empty() &&
             surface_face_at(grid, px, py, floorZ, upFace).columns >= 56) {
-            if (const Entity es = place_prop_standing(
+            if (const Entity es = padic_stand(
                     reg, world, layer, px, py, floorZ, upFace,
                     anchor_face_pack(1, +1), PropId::SupplyCrate);
                 es != entt::null) {
@@ -1379,7 +1466,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 if (si >= n) break;
                 if (!interact_fits_room(f.interact, declared)) continue;
                 const StandSpot& s = spots[si];
-                if (const Entity ef = place_prop_standing(
+                if (const Entity ef = padic_stand(
                         reg, world, layer, s.cx, s.cy, s.cz, s.floorFace,
                         s.backFace, f.prop);
                     ef != entt::null) {
@@ -1396,7 +1483,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
             const bool communal = declared[kVerbEat] >= 24;
             if (si < n && (kitchen || closet || communal)) {
                 const StandSpot& s = spots[si];
-                if (const Entity ec = place_prop_standing(
+                if (const Entity ec = padic_stand(
                         reg, world, layer, s.cx, s.cy, s.cz, s.floorFace,
                         s.backFace, PropId::SupplyCrate);
                     ec != entt::null) {
@@ -1412,9 +1499,9 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
             }
             if (si < n && communal) {
                 const StandSpot& s = spots[si];
-                if (place_prop_standing(reg, world, layer, s.cx, s.cy, s.cz,
-                                        s.floorFace, s.backFace,
-                                        PropId::WaterBarrel) != entt::null) {
+                if (padic_stand(reg, world, layer, s.cx, s.cy, s.cz,
+                                s.floorFace, s.backFace,
+                                PropId::WaterBarrel) != entt::null) {
                     ++count;
                     ++furnished;
                     ++si;
@@ -1423,9 +1510,9 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
             if (si < n && (declared[kVerbEat] > 0 || declared[kVerbSleep] > 0) &&
                 (ch & 3u) == 1u) {
                 const StandSpot& s = spots[si];
-                if (place_prop_standing(reg, world, layer, s.cx, s.cy, s.cz,
-                                        s.floorFace, s.backFace,
-                                        PropId::MetalChair) != entt::null) {
+                if (padic_stand(reg, world, layer, s.cx, s.cy, s.cz,
+                                s.floorFace, s.backFace,
+                                PropId::MetalChair) != entt::null) {
                     ++count;
                     ++furnished;
                     ++si;
@@ -1434,9 +1521,9 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
             if (si < n && (declared[kVerbEat] > 0 || declared[kVerbSleep] > 0) &&
                 (ch & 3u) == 2u) {
                 const StandSpot& s = spots[si];
-                if (place_prop_standing(reg, world, layer, s.cx, s.cy, s.cz,
-                                        s.floorFace, s.backFace,
-                                        PropId::MetalChair) != entt::null) {
+                if (padic_stand(reg, world, layer, s.cx, s.cy, s.cz,
+                                s.floorFace, s.backFace,
+                                PropId::MetalChair) != entt::null) {
                     ++count;
                     ++furnished;
                     ++si;
@@ -1444,7 +1531,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
             }
             if (si < n && declared[kVerbToilet] > 0 && (ch & 3u) == 0u) {
                 const StandSpot& s = spots[si];
-                if (const Entity mc = place_prop_standing(
+                if (const Entity mc = padic_stand(
                         reg, world, layer, s.cx, s.cy, s.cz, s.floorFace,
                         s.backFace, PropId::MedicineCabinet);
                     mc != entt::null) {
@@ -1457,9 +1544,9 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
             }
             if (si < n && declared[kVerbSleep] > 0 && (ch & 7u) != 0u) {
                 const StandSpot& s = spots[si];
-                if (place_prop_standing(reg, world, layer, s.cx, s.cy, s.cz,
-                                        s.floorFace, s.backFace,
-                                        PropId::Radiator) != entt::null) {
+                if (padic_stand(reg, world, layer, s.cx, s.cy, s.cz,
+                                s.floorFace, s.backFace,
+                                PropId::Radiator) != entt::null) {
                     ++count;
                     ++furnished;
                     ++si;
@@ -1522,7 +1609,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         const int limit = std::min(wantStrip, clear);
         for (int si = 0; si < limit; ++si) {
             const StandSpot& s = spots[si];
-            if (const Entity ef = place_prop_standing(
+            if (const Entity ef = padic_stand(
                     reg, world, layer, s.cx, s.cy, s.cz, s.floorFace,
                     s.backFace, stripItems[si].prop);
                 ef != entt::null) {
