@@ -560,7 +560,8 @@ RoomId ZonePartition::cell(int x, int y, int z) const {
     return at[macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z))];
 }
 
-void bake_zone_partition(const FloorRooms& fr, const StandField& stand, ZonePartition& out) {
+static void bake_zone_partition(const FloorRooms& fr, const StandField& stand,
+                                ZonePartition& out) {
     out = ZonePartition{};
     if (!stand.built() || fr.roomAt.size() < kMacroCells ||
         fr.empty() || fr.size() >= kZoneUnreachable)
@@ -924,8 +925,8 @@ void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
     }
 }
 
-RoomId zone_next(const ZoneGraph& g, const ZoneDist& dist, RoomId from,
-                 RoomId to) {
+static RoomId zone_next(const ZoneGraph& g, const ZoneDist& dist, RoomId from,
+                        RoomId to) {
     if (!g.built() || !dist.built()) return kNoRoom;
     if (from == kNoRoom || to == kNoRoom || from == to) return kNoRoom;
     const std::uint32_t f = static_cast<std::uint32_t>(from) - 1u;
@@ -1071,7 +1072,7 @@ RoomId zone_next(const ZoneGraph& g, const ZoneDist& dist, RoomId from,
     return best;
 }
 
-int zone_nbr_slot(const ZoneGraph& g, RoomId zone, RoomId nbr) {
+static int zone_nbr_slot(const ZoneGraph& g, RoomId zone, RoomId nbr) {
     if (!g.built() || zone == kNoRoom || nbr == kNoRoom) return -1;
     const std::uint32_t z = static_cast<std::uint32_t>(zone) - 1u;
     if (z >= g.zones) return -1;
@@ -1173,6 +1174,14 @@ void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g, const StandFi
             flood_toward(plane, q, next, part.at.data(), stand);
         }
     }
+}
+
+// Корень из объёма занижает размах плоской зоны — смещение безопасно: нога выходит длиннее
+static float zone_span_m(const ZonePartition& part) {
+    if (!part.built() || part.zones == 0 || part.cells == 0) return 0.0f;
+    const double perZone = static_cast<double>(part.cells) /
+                           static_cast<double>(part.zones);
+    return static_cast<float>(std::cbrt(perZone) * static_cast<double>(kCellSize));
 }
 
 void bake_zone_nav(const FloorRooms& fr, ZoneNav& out, int threads,
@@ -1307,13 +1316,6 @@ static bool zone_body_cell(const ZoneNav& zn, int& x, int& y, int& z) {
 RoomId zone_of_body(const ZoneNav& zn, int cx, int cy, int cz) {
     if (!zone_body_cell(zn, cx, cy, cz)) return kNoRoom;
     return zn.part.cell(cx, cy, cz);
-}
-
-float zone_span_m(const ZonePartition& part) {
-    if (!part.built() || part.zones == 0 || part.cells == 0) return 0.0f;
-    const double perZone = static_cast<double>(part.cells) /
-                           static_cast<double>(part.zones);
-    return static_cast<float>(std::cbrt(perZone) * static_cast<double>(kCellSize));
 }
 
 std::uint16_t zone_hops_for_metres(const ZonePartition& part, float metres) {

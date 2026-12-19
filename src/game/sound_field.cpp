@@ -138,6 +138,10 @@ struct SoundSpreadCache {
 };
 
 static std::uint16_t sound_field_node_at(const SoundField& sf, const vec3& pos);
+static SoundMassRay sound_trace_mass(const MacroGrid& grid,
+                                     const SubField<CellType>* subMat,
+                                     const vec3& from, const vec3& to,
+                                     float stopDb, float lowHz) noexcept;
 
 namespace {
 
@@ -896,10 +900,10 @@ float sound_band_db(const SoundEval& ev, float freqHz) noexcept {
     return sum_db(air, wall);
 }
 
-SoundMassRay sound_trace_mass(const MacroGrid& grid,
-                              const SubField<CellType>* subMat,
-                              const vec3& from, const vec3& to,
-                              float stopDb, float lowHz) noexcept {
+static SoundMassRay sound_trace_mass(const MacroGrid& grid,
+                                     const SubField<CellType>* subMat,
+                                     const vec3& from, const vec3& to,
+                                     float stopDb, float lowHz) noexcept {
     SoundMassRay res{};
     res.reached = 1;
     if (!std::isfinite(from.x) || !std::isfinite(from.y) ||

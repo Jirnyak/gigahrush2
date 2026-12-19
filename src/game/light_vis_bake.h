@@ -82,14 +82,6 @@ struct LightVisBake {
     }
 };
 
-bool light_ray_passes(const MacroGrid& grid, const vec3& from, const vec3& to,
-                      float stopShortM = 0.0f);
-
-float light_cell_score(const vec3& lampPos, float radiusM, int cx, int cy,
-                       int cz);
-
-float lamp_light_at(const LightVisLamp& l, float level, const vec3& p);
-float hand_lamp_light_at(const HandLamp& h, const vec3& p);
 float light_at(const LightVisBake& vis, const LampTable& t, const MacroGrid& grid,
                const vec3& p);
 

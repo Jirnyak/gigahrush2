@@ -38,10 +38,8 @@ struct RayScratch {
     std::vector<float> d2z;
 };
 
-} // namespace
-
 bool light_ray_passes(const MacroGrid& grid, const vec3& from, const vec3& to,
-                      float stopShortM) {
+                      float stopShortM = 0.0f) {
     if (!vec3_finite(from) || !vec3_finite(to) || !std::isfinite(stopShortM))
         return false;
     const vec3 rd{to.x - from.x, to.y - from.y, to.z - from.z};
@@ -163,8 +161,6 @@ bool light_ray_passes(const MacroGrid& grid, const vec3& from, const vec3& to,
     }
     return true;
 }
-
-namespace {
 
 void rays_one_lamp(const MacroGrid& grid, const LightVisLamp& lamp,
                    std::uint32_t lampId, RayScratch& sc,
@@ -326,8 +322,6 @@ void rays_one_lamp(const MacroGrid& grid, const LightVisLamp& lamp,
     }
 }
 
-} // namespace
-
 float light_cell_score(const vec3& lampPos, float radiusM, int cx, int cy,
                        int cz) {
     if (!std::isfinite(radiusM) || !(radiusM > 0.0f) || !vec3_finite(lampPos))
@@ -346,8 +340,6 @@ float light_cell_score(const vec3& lampPos, float radiusM, int cx, int cy,
     }
     return d2 / (radiusM * radiusM);
 }
-
-namespace {
 
 float point_light_at(const vec3& pos, float R, const vec3& color, float level,
                      const vec3& p, vec3& toL, float& d) {
@@ -368,8 +360,6 @@ float point_light_at(const vec3& pos, float R, const vec3& color, float level,
     const float a = 1.0f - d / R;
     return level * a * a * luma;
 }
-
-} // namespace
 
 float lamp_light_at(const LightVisLamp& l, float level, const vec3& p) {
     vec3 toL;
@@ -407,6 +397,8 @@ float hand_lamp_light_at(const HandLamp& h, const vec3& p) {
     }
     return std::max(spot, spill);
 }
+
+} // namespace
 
 float light_at(const LightVisBake& vis, const LampTable& t, const MacroGrid& grid,
                const vec3& p) {

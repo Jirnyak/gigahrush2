@@ -167,11 +167,6 @@ float sound_free_range_m(float sourceDb) noexcept;
 
 float sound_band_db(const SoundEval& ev, float freqHz) noexcept;
 
-SoundMassRay sound_trace_mass(const MacroGrid& grid,
-                              const SubField<CellType>* subMat,
-                              const vec3& from, const vec3& to,
-                              float stopDb, float lowHz) noexcept;
-
 void bake_sound_field(const FloorRooms& fr, const ClearanceField& clear,
                       const MacroGrid& grid, const MaskGroup* doors,
                       std::size_t doorCount, SoundField& out,

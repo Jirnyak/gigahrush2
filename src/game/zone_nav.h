@@ -27,8 +27,6 @@ struct ZonePartition {
     RoomId cell(int x, int y, int z) const;
 };
 
-void bake_zone_partition(const FloorRooms& fr, const StandField& stand, ZonePartition& out);
-
 // Индекс зоны с нуля (RoomId − 1): ноль RoomId занят kNoRoom
 struct ZoneGraph {
     std::uint32_t zones = 0;            // Z
@@ -160,12 +158,6 @@ void bake_zone_graph(const ZonePartition& part, const StandField& stand, ZoneGra
 void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads = 0,
                     const std::atomic<bool>* cancel = nullptr);
 
-RoomId zone_next(const ZoneGraph& g, const ZoneDist& dist, RoomId from,
-                 RoomId to);
-
-int zone_nbr_slot(const ZoneGraph& g, RoomId zone, RoomId nbr);
-
-
 inline constexpr std::uint8_t kZoneFlowNone = 0xFFu; // не моя зона / не достигнута
 inline constexpr std::uint8_t kZoneFlowHome = 6u;
 
@@ -225,8 +217,6 @@ RoomId zone_of_body(const ZoneNav& zn, int cx, int cy, int cz);
 RoomId zone_pick_near(const ZoneNav& zn, RoomId from, std::uint32_t salt,
                       std::uint16_t legZones);
 
-// Корень из объёма занижает размах плоской зоны — смещение безопасно: нога выходит длиннее
-float zone_span_m(const ZonePartition& part);
 std::uint16_t zone_hops_for_metres(const ZonePartition& part, float metres);
 
 } // namespace game

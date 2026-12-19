@@ -562,7 +562,6 @@ void network_system_end_to_end() {
     const float nanF = std::numeric_limits<float>::quiet_NaN();
     const vec3 nanPos{nanF, 10.5f * kCellSize, 5.5f * kCellSize};
     CHECK(network_pos_level(*nf, NetworkDomain::Power, nanPos, 0u) == 0u);
-    CHECK(network_pos_level_01(*nf, NetworkDomain::Power, nanPos, 0u) == 0.0f);
     CHECK(network_find_switch_near(*nf, nanPos, 2.5f) == kNoNetworkNode);
     const vec3 swPos{12.5f * kCellSize, 10.5f * kCellSize, 5.5f * kCellSize};
     CHECK(network_find_switch_near(*nf, swPos, 2.5f) == swPower);
@@ -643,9 +642,6 @@ void network_system_end_to_end() {
     CHECK(lampTable.level[0] > 1.7f);
     CHECK(elevator_cabin_powered(nullptr, cabinCell, tick0));
 
-    NetworkOutage drainOut[8]{};
-    (void)network_take_outages(*s.network_mut(), drainOut, 8u);
-
     const std::uint32_t unrelatedCi =
         static_cast<std::uint32_t>(macro_index(11, 11, 5));
     w.grid().clear_cell(11, 11, 5);
@@ -663,11 +659,6 @@ void network_system_end_to_end() {
     CHECK(!network_cell_powered(*s.network(), NetworkDomain::Power, 13, 10, 5, tick0));
     lamp_levels_step(reg, layer, lampTable, s.network(), tick0);
     CHECK(lampTable.level[0] == 0.0f);
-
-    NetworkOutage outages[8]{};
-    const std::size_t outageGot =
-        network_take_outages(*s.network_mut(), outages, 8u);
-    CHECK(outageGot >= 1u);
 
     std::vector<std::uint32_t> pourDirty;
     CHECK(s.network()->breachCount == 1u);

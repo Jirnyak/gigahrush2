@@ -625,12 +625,6 @@ std::uint8_t network_pos_level(const NetworkField& field, NetworkDomain domain,
                               simTick);
 }
 
-float network_pos_level_01(const NetworkField& field, NetworkDomain domain,
-                           const vec3& pos, std::uint64_t simTick) {
-    return static_cast<float>(network_pos_level(field, domain, pos, simTick)) *
-           (1.0f / 255.0f);
-}
-
 bool network_cell_powered(const NetworkField& field, NetworkDomain domain,
                           int cx, int cy, int cz, std::uint64_t simTick) {
     return network_cell_level(field, domain, cx, cy, cz, simTick) > 0u;
@@ -712,21 +706,6 @@ int network_leak_step(NetworkField& field, World& world,
         if (poured > 0) budget -= poured;
     }
     return kLeakAtomsPerTick - budget;
-}
-
-std::size_t network_take_outages(NetworkField& field, NetworkOutage* out,
-                                 std::size_t cap) {
-    if (out == nullptr || cap == 0u || field.outageCount == 0u) return 0u;
-    const std::size_t count =
-        std::min<std::size_t>(field.outageCount, kMaxNetworkOutages);
-    const std::size_t take = count < cap ? count : cap;
-    std::memcpy(out, field.outages.data(), take * sizeof(NetworkOutage));
-    const std::size_t rem = count - take;
-    if (rem > 0u)
-        std::memmove(field.outages.data(), field.outages.data() + take,
-                     rem * sizeof(NetworkOutage));
-    field.outageCount = static_cast<std::uint16_t>(rem);
-    return take;
 }
 
 }

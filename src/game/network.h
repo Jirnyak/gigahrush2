@@ -195,9 +195,6 @@ std::uint8_t network_cell_level(const NetworkField& field, NetworkDomain domain,
 std::uint8_t network_pos_level(const NetworkField& field, NetworkDomain domain,
                                const vec3& pos, std::uint64_t simTick = 0u);
 
-float network_pos_level_01(const NetworkField& field, NetworkDomain domain,
-                           const vec3& pos, std::uint64_t simTick = 0u);
-
 bool network_cell_powered(const NetworkField& field, NetworkDomain domain,
                           int cx, int cy, int cz, std::uint64_t simTick = 0u);
 
@@ -210,8 +207,5 @@ inline constexpr int kLeakAtomsPerTick = 128;
 
 int network_leak_step(NetworkField& field, World& world,
                       std::vector<std::uint32_t>& wetCells);
-
-std::size_t network_take_outages(NetworkField& field, NetworkOutage* out,
-                                 std::size_t cap);
 
 }
