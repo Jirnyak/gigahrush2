@@ -5,7 +5,9 @@
     "overall":  "done",
     "finished_at":  "2026-12-19 17:20:56",
     "flagged_en_v2":  15,
-    "note":  "Raw .vpk files exceed GitHub 100 MB limit (RU V2=202.92 MiB, EN V2=148.82 MiB); upload via GitHub Release voicepacks-v2-2026-12-19 or Git LFS.",
+    "note":  "Uploaded to GitHub Release voicepacks-v2-2026-12-19 (8/8 assets, exact byte sizes verified).",
+    "release_tag":  "voicepacks-v2-2026-12-19",
+    "release_url":  "https://github.com/Jirnyak/gigahrush2/releases/tag/voicepacks-v2-2026-12-19",
     "packs":  [
                   {
                       "name":  "voice_ru.vpk",
