@@ -191,7 +191,7 @@ static void test_rooms_modules_declare() {
 static void test_rooms_supply_oracle() {
     using namespace giga::game;
     // Таблицы: у койки спать 17 (props.csv verbs), у хлеба есть и нажива
-    // ВЫВЕДЕНЫ из use_a и value_rub — не нули и согласованы с items.csv.
+    // ВЫВЕДЕНЫ из use_a и value — не нули и согласованы с items.csv.
     const ItemId bread = item_by_string("bread");
     CHECK(bread != kInvalidItem);
     CHECK(item_verbs(bread)[kVerbEat] > 0);

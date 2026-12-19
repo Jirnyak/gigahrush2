@@ -18,7 +18,7 @@ import action_rows
 
 # Глаголы, которые предмет УТОЛЯЕТ (CANON S12.3: ресурс, тратится) — слагаемое
 # ЗАПАС предложения комнаты (S12.5). ВЫВОДЯТСЯ из колонок строки: нажива =
-# value_rub (кап i16), а глагол употребления — глагол строки data/actions.csv,
+# value (кап i16), а глагол употребления — глагол строки data/actions.csv,
 # которую предмет называет в `action`, величиной `use_a`. Колонка `effects` —
 # строки data/effects.csv, которые ложатся телу при употреблении (дверь
 # `effect_land@src/game/needs.h`).
@@ -321,7 +321,7 @@ def main():
             "             u8(ItemCategory::%s), FormRole::%s,\n"
             "             %s, {%s}, %d, PropId(%d) },"
             % (i, i + 1, r["id"], massG,
-               num(r, "value_rub", i, 0, 2000000000),
+               num(r, "value", i, 0, 2000000000),
                massG,
                spawn_weight(r, i),
                # stack_max is u16 since the ruble row (money stacks to the
@@ -337,7 +337,7 @@ def main():
                num(r, "par_pct", i, 0, 100) if (r.get("par_pct") or "").strip() else 0,
                props[prop_tok]))
         vec = [0] * len(verbs)
-        vec[verbs["profit"]] = min(num(r, "value_rub", i, 0, 2000000000), 32767)
+        vec[verbs["profit"]] = min(num(r, "value", i, 0, 2000000000), 32767)
         if act is not None:
             vec[verbs[act_verb]] = use_a
         verb_vecs.append(vec)
@@ -430,7 +430,7 @@ def main():
             fh.write('    "%s",\n' % iid)
         fh.write("}};\n\n")
         fh.write("// Глаголы предмета (S12.3: что УТОЛЯЕТ; ресурс, тратится).\n"
-                 "// ВЫВЕДЕНЫ из value_rub (нажива) и action/use_a\n"
+                 "// ВЫВЕДЕНЫ из value (нажива) и action/use_a\n"
                  "// (есть/пить/лечиться/спать) — ручной разметки нет (S11).\n")
         fh.write("// Длина деяния предметом, мс (колонка use_ms; 0 = длина строки\n"
                  "// действия actions.csv). Читатель — serve_start ([game/serve.h]).\n")

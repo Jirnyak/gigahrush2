@@ -3421,7 +3421,7 @@ const std::array<const char*, kItemCount> kItemIdStrs = {{
 }};
 
 // Глаголы предмета (S12.3: что УТОЛЯЕТ; ресурс, тратится).
-// ВЫВЕДЕНЫ из value_rub (нажива) и action/use_a
+// ВЫВЕДЕНЫ из value (нажива) и action/use_a
 // (есть/пить/лечиться/спать) — ручной разметки нет (S11).
 // Длина деяния предметом, мс (колонка use_ms; 0 = длина строки
 // действия actions.csv). Читатель — serve_start ([game/serve.h]).

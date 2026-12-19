@@ -458,7 +458,7 @@ set(GIGA_CSV_COLUMNS
     "items.csv:name_ru:LIVE:item_name"
     "items.csv:name_en:DEAD:локализации нет — интерфейс только на русском"
     "items.csv:category:LIVE:.category"
-    "items.csv:value_rub:LIVE:.value"
+    "items.csv:value:LIVE:.value"
     "items.csv:stack_max:LIVE:.stackMax"
     # ПОДКЛЮЧЁН 2026-09-30, был мёртвым: 161 строка из 443 несёт объявленный
     # стак, и генератор теперь роняет генерацию при расхождении со stack_max.
