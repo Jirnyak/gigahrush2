@@ -1,6 +1,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <vector>
 
 #include "core/tick.h"
@@ -13,6 +14,7 @@
 #include "game/sound_cue.h"
 #include "game/vendor.h"
 #include "game/container.h"
+#include "game/core.h"
 #include "game/floor_crates.h"
 #include "game/combat.h"
 #include "game/look.h"
@@ -530,13 +532,17 @@ static bool bucket_has(const NpcPool& pool, std::int16_t label, NpcId id) {
 
 static void test_stream_migration_reembodies() {
     Registry ecs;
-    NpcPool pool;
-    pool.init();
-    FloorRegistry reg;
+    const auto tower = std::make_unique<Tower>();
+    NpcPool& pool = tower->pool;
+    FloorRegistry& reg = tower->registry;
     LevelStack stack;
     FloorStreamer stream;
-    stream.init(stack, /*keepRadius=*/0);
-    stream.add_module(reg, /*number=*/0, FloorKind::Padic, /*seed=*/1234u);
+    stream.init(stack, tower->floors, /*keepRadius=*/0);
+    world_birth(*tower, /*worldSeed=*/1234u);
+    const int home = tower->floors.numbers[0];
+    const int away = tower->floors.numbers[1];
+    const FloorRow& homeRow = *tower->floors.at(home);
+    stream.add_module(reg, home, homeRow.kind, homeRow.seed);
 
     // A player parked on an unrelated layer so no crowd member is claimed as the
     // player (keeps the migration assertions about the crowd, not the camera).
@@ -545,37 +551,36 @@ static void test_stream_migration_reembodies() {
     embody_as_player(ecs, pool, dummy, /*layer=*/999);
     NpcId playerId = dummy;
 
-    const NpcId lo = pool.count();
-    stream.ensure_loaded(stack, reg, ecs, pool, 0, playerId);
-    const NpcId hi = pool.count();
-    const std::uint32_t pop = floor_spec(FloorKind::Padic).population;
-    CHECK(hi == lo + pop);
-    CHECK(pool.floor_bucket(0).size() == pop);   // seeding filled floor 0's roster
+    const std::int16_t homeLabel = static_cast<std::int16_t>(home);
+    const std::vector<NpcId> roster = pool.floor_bucket(homeLabel);
+    const std::size_t pop = roster.size();
+    CHECK(pop > 0);
+    stream.ensure_loaded(stack, reg, ecs, pool, home, playerId);
 
-    stream.unload(stack, reg, ecs, pool, 0);
-    for (NpcId id = lo; id < hi; ++id) CHECK(!pool.embodied(id));
+    stream.unload(stack, reg, ecs, pool, home);
+    std::size_t stillEmbodied = 0;
+    for (NpcId id : roster) stillEmbodied += pool.embodied(id) ? 1u : 0u;
+    CHECK(stillEmbodied == 0);
 
     NpcId newcomer = pool.spawn();
     pool.height_mm(newcomer) = 1700;
     pool.rpg(newcomer) = neutral_rpg(); pool.hp(newcomer) = 100;
-    pool.set_floor(newcomer, 0);                 // migrated IN
-    NpcId emigrant = lo;                         // the first seeded resident
-    pool.set_floor(emigrant, 1);                 // migrated OUT
+    pool.set_floor(newcomer, homeLabel);
+    NpcId emigrant = roster.front();
+    pool.set_floor(emigrant, static_cast<std::int16_t>(away));
 
-    CHECK(pool.floor_bucket(0).size() == pop);   // -1 resident, +1 newcomer
-    CHECK(bucket_has(pool, 0, newcomer));
-    CHECK(!bucket_has(pool, 0, emigrant));
+    CHECK(pool.floor_bucket(homeLabel).size() == pop);
+    CHECK(bucket_has(pool, homeLabel, newcomer));
+    CHECK(!bucket_has(pool, homeLabel, emigrant));
 
-    // Reload floor 0: the newcomer materializes on it, the emigrant does not, and
-    // the embodied crowd equals the current roster (no reseed — seeding is once).
-    LoadResult r2 = stream.ensure_loaded(stack, reg, ecs, pool, 0, playerId);
+    LoadResult r2 = stream.ensure_loaded(stack, reg, ecs, pool, home, playerId);
     CHECK(r2.layer != kInvalidLayer);
     CHECK(pool.embodied(newcomer));
     CHECK(live_on_layer(ecs, newcomer, newcomer + 1, r2.layer) == 1);
     CHECK(!pool.embodied(emigrant));
     CHECK(live_on_layer(ecs, emigrant, emigrant + 1, r2.layer) == 0);
-    CHECK(live_on_layer(ecs, lo, pool.count(), r2.layer) ==
-          (int)pool.floor_bucket(0).size());
+    CHECK(live_on_layer(ecs, 0, pool.count(), r2.layer) ==
+          (int)pool.floor_bucket(homeLabel).size());
 }
 
 int main() {

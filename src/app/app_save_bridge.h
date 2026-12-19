@@ -50,6 +50,7 @@ struct NoiseField;
 class RebakeScheduler;
 struct RelationTick;
 struct RunLedger;
+struct Tower;
 }
 namespace gpu {
 class GpuMediumPass;
@@ -93,6 +94,7 @@ struct LiftRideState {
 
 struct SaveBridgeCtx {
     Registry& reg;
+    game::Tower& tower;
     game::NpcPool& pool;
     LevelStack& stack;
     game::FloorRegistry& registry;
@@ -230,7 +232,7 @@ struct SaveBridgeCtx {
                                    std::uint32_t) = nullptr;
 };
 
-void register_and_seed_modules(SaveBridgeCtx& ctx);
+void birth_world(SaveBridgeCtx& ctx, std::uint32_t worldSeed);
 
 void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
                         bool applyCliPose);

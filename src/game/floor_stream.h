@@ -8,6 +8,7 @@
 
 #include "ecs/registry.h"
 #include "game/elevator.h"
+#include "game/floor_column.h"
 #include "game/floor_registry.h"
 #include "game/floor_spec.h"
 #include "game/npc_pool.h"
@@ -23,19 +24,10 @@ struct FloorModule {
     FloorKind kind = FloorKind::Count;    // модуль; Count — «не задан» (used == false)
     std::uint32_t seed = 0;               // base seed; geometry + population derive
 
-    bool seeded = false;
-
-    // хэндл с поколением, не голый id: держится всю сессию, а слоты записей переиспользуются
-    NpcHandle candidate = kInvalidHandle; // the seed's player-designate (gen-checked)
-
     // Live set while loaded (empty when cold): the entities embodied for this
     // module, so unload folds exactly them back.
     std::vector<Entity> bodies;
 };
-
-static_assert(sizeof(NpcHandle) == sizeof(NpcId),
-              "FloorModule::candidate became a generation-checked handle IN PLACE: the "
-              "two must stay the same width or this struct's layout moves");
 
 struct LoadResult {
     LayerId layer = kInvalidLayer;
@@ -52,7 +44,7 @@ struct StreamerDiagnostics {
 
 class FloorStreamer {
 public:
-    void init(LevelStack& stack, int keepRadius = 0);
+    void init(LevelStack& stack, FloorColumn& column, int keepRadius = 0);
 
     void set_floor_restore(std::function<bool(World&, int)> fn) {
         restore_ = std::move(fn);
@@ -60,8 +52,6 @@ public:
 
     ModuleId add_module(FloorRegistry& reg, int number, FloorKind kind,
                         std::uint32_t seed);
-
-    std::uint32_t seed_all_modules(NpcPool& pool);
 
     // единственный сид этажа: второй (двери, нав-кеш) развёл бы план проёмов и стен по разным зданиям
     std::uint32_t floor_seed_of(const FloorRegistry& reg, int number) const;
@@ -122,8 +112,6 @@ private:
                           int fromFloor, int toFloor, std::uint8_t arrivalCoord,
                           int landHub = -1);
 
-    static constexpr std::uint32_t kPopSeedSalt = 0x51ed270bu;
-
     RideResult teleport(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
                         NpcPool& pool, Entity player, int fromFloor, int toFloor,
                         std::uint8_t arrivalCoord, NpcId& playerId,
@@ -131,8 +119,6 @@ private:
 
     LayerId alloc_slot();
     void free_slot(LayerId slot);
-
-    void seed_module_once(NpcPool& pool, FloorModule& fm);
 
     std::unique_ptr<AntourageBake> build_world_half(World& w, int number,
                                                     FloorKind kind,
@@ -145,6 +131,7 @@ private:
                       const FloorRooms& zones, FloorModule& fm, LayerId layer,
                       NpcId& playerId, Entity& outPlayer);
 
+    FloorColumn* column_ = nullptr;
     FloorModule modules_[kMaxModules];
     std::unique_ptr<AntourageBake> antourage_[kMaxModules];
     ModuleId next_ = 0;

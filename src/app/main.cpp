@@ -677,10 +677,10 @@ int main(int argc, char** argv) {
     int pendingTeleport = game::ConsoleContext::kNoRequest;
     int pendingLandHub = -1;
     game::FastTravelState& fastTravel = core.tower.fastTravel;
-    fastTravel.unlock(startFloor);
 
     giga::app::SaveBridgeCtx saveCtx{
         .reg = reg,
+        .tower = core.tower,
         .pool = pool,
         .stack = stack,
         .registry = registry,
@@ -806,7 +806,8 @@ int main(int argc, char** argv) {
     draw_loading_frame("ПОСЕВ НАСЕЛЕНИЯ И ЗАГРУЗКА ЭТАЖА...", 0.45f);
     if (giga::app::slot_recover(floorIo.saveSlot))
         (void)giga::app::slot_new_run(floorIo.saveSlot);
-    giga::app::register_and_seed_modules(saveCtx);
+    giga::app::birth_world(saveCtx, passport.seed);
+    fastTravel.unlock(startFloor);
     giga::app::load_floor_initial(saveCtx, liftRide, startFloor, true);
 
     if (player == entt::null) {

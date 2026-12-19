@@ -17,6 +17,7 @@
 #include "game/event_bus.h"
 #include "game/faction_relations.h"
 #include "game/fast_travel.h"
+#include "game/floor_column.h"
 #include "game/floor_registry.h"
 #include "game/floor_stream.h"
 #include "game/geom_writer.h"
@@ -57,6 +58,7 @@ struct Tower {
     MacroParams params = MacroParams::world_calendar();
     MacroStats stats{};
     FloorRegistry registry;
+    FloorColumn floors;
 
     Tower() {
         chron.init();
@@ -281,6 +283,8 @@ enum class FloorStep : std::uint8_t {
     WorldClock,
     Count
 };
+
+std::uint32_t world_birth(Tower& t, std::uint32_t worldSeed);
 
 void core_tick_rows(Core& core, FloorStep first, FloorStep last);
 

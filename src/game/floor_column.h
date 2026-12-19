@@ -1,0 +1,39 @@
+#pragma once
+
+#include <cstdint>
+
+#include "core/row_law.h"
+#include "game/floor_kind.h"
+#include "game/floor_registry.h"
+#include "game/npc_pool.h"
+
+namespace giga::game {
+
+struct FloorRow {
+    FloorKind kind = FloorKind::Count;
+    std::uint32_t seed = 0;
+    NpcHandle candidate = kInvalidHandle;
+    std::uint32_t mobs = 0;
+    float tier = 0.0f;
+};
+
+struct FloorColumn {
+    FloorRow rows[kFloorSlots] = {};
+    std::int16_t numbers[kFloorSlots] = {};
+    std::uint32_t count = 0;
+
+    FloorRow* at(int number) {
+        if (!FloorRegistry::valid_number(number)) return nullptr;
+        FloorRow& r = rows[number - kMinFloor];
+        return r.kind != FloorKind::Count ? &r : nullptr;
+    }
+    const FloorRow* at(int number) const {
+        if (!FloorRegistry::valid_number(number)) return nullptr;
+        const FloorRow& r = rows[number - kMinFloor];
+        return r.kind != FloorKind::Count ? &r : nullptr;
+    }
+};
+
+} // namespace giga::game
+
+GIGA_ROW(giga::game::FloorRow);

@@ -19,10 +19,12 @@
 #include "game/door_crowd.h"
 #include "game/elevator.h"
 #include "game/equip_light.h"
+#include "game/floor_spec.h"
 #include "game/impact.h"
 #include "game/input_steer.h"
 #include "game/loot.h"
 #include "game/needs_step.h"
+#include "game/population.h"
 #include "game/room_supply.h"
 #include "game/serve_step.h"
 #include "game/sound_cue.h"
@@ -518,6 +520,9 @@ void step_equip_lamps(Core& c) {
 }
 
 // строки плана мира: раз в период мир бросает жребий строки на каждый её этаж
+// соль потока населения: другое значение перебрасывает номера записей, облик и лист всех жителей
+constexpr std::uint32_t kPopSeedSalt = 0x51ed270bu;
+
 std::uint32_t design_plan_cast(Tower& t, std::uint64_t shift) {
     std::uint32_t cast = 0;
     for (const DesignPlanRow& row : kDesignPlan) {
@@ -673,6 +678,52 @@ std::uint32_t core_geometry_changed(Core& c, GeomWriter who, LayerId layer,
         f.geomEchoCells.insert(f.geomEchoCells.end(), cells.begin(), cells.end());
     }
     return woken;
+}
+
+std::uint32_t world_birth(Tower& t, std::uint32_t worldSeed) {
+    t.passport = WorldPassport{};
+    t.passport.seed = worldSeed;
+    t.chron.init();
+    t.factionRel = kBaseFactionMatrix;
+    t.itemInstances.rows.clear();
+    t.desires.rows.clear();
+    craft_init(t.crafting);
+    t.fastTravel = FastTravelState{};
+    t.pool.init();
+    t.pool.set_recycling(true);
+    t.sim.init();
+    t.params.seed = world_macro_seed(worldSeed);
+    t.stats = MacroStats{};
+    t.registry = FloorRegistry{};
+    t.floors = FloorColumn{};
+    std::fprintf(stderr, "[world] сид мира %u\n", worldSeed);
+
+    FloorColumn& col = t.floors;
+    for (int n = kMinFloor; n <= kMaxFloor; ++n) {
+        const FloorClaimRow* claim = floor_claim(n);
+        if (claim == nullptr) continue;
+        FloorRow& row = col.rows[n - kMinFloor];
+        row.kind = claim->kind;
+        row.seed = world_floor_seed(worldSeed, n);
+        row.mobs = claim->mobs;
+        row.tier = claim->danger;
+        col.numbers[col.count++] = static_cast<std::int16_t>(n);
+    }
+
+    const NpcId before = t.pool.count();
+    // по возрастанию номера этажа: от порядка посева зависят номера записей
+    for (std::uint32_t i = 0; i < col.count; ++i) {
+        const int n = col.numbers[i];
+        FloorRow& row = col.rows[n - kMinFloor];
+        const NpcId mid = seed_floor_from_spec(t.pool, n, floor_spec(row.kind),
+                                               row.seed ^ kPopSeedSalt);
+        row.candidate = mid == kInvalidNpc ? kInvalidHandle : t.pool.handle(mid);
+    }
+    const std::uint32_t seeded = static_cast<std::uint32_t>(t.pool.count() - before);
+    std::fprintf(stderr,
+                 "[pop] seeded %u cold records across %u registered floors\n",
+                 seeded, col.count);
+    return seeded;
 }
 
 void core_tick_rows(Core& core, FloorStep first, FloorStep last) {

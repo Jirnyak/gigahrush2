@@ -12,7 +12,6 @@
 #include "game/embody_player.h"
 #include "game/floor_gen.h"
 #include "world/floor_awaken.h"
-#include "game/population.h"
 #include "game/settle.h"
 #include "sim/physics.h"
 #include "world/stain.h"
@@ -20,10 +19,6 @@
 namespace giga::game {
 
 namespace {
-
-NpcHandle mint_candidate(const NpcPool& pool, NpcId id) {
-    return id == kInvalidNpc ? kInvalidHandle : pool.handle(id);
-}
 
 void scrub_world_slot(World& w) {
     if (SubField<StainRGB>* st = w.subfields().find<StainRGB>(kStainFieldName))
@@ -33,7 +28,8 @@ void scrub_world_slot(World& w) {
 
 } // namespace
 
-void FloorStreamer::init(LevelStack& stack, int keepRadius) {
+void FloorStreamer::init(LevelStack& stack, FloorColumn& column, int keepRadius) {
+    column_ = &column;
     constexpr int kMaxKeepRadius = (kMaxModules - 2) / 2;
     keepRadius_ = std::clamp(keepRadius, 0, kMaxKeepRadius);
     const int slots = 2 * keepRadius_ + 2;
@@ -77,20 +73,6 @@ std::uint32_t FloorStreamer::floor_seed_of(const FloorRegistry& reg,
     return modules_[m].seed;
 }
 
-void FloorStreamer::seed_module_once(NpcPool& pool, FloorModule& fm) {
-    if (!fm.used || fm.seeded) return;
-    const FloorSpec& spec = floor_spec(fm.kind);
-    fm.candidate = mint_candidate(
-        pool, seed_floor_from_spec(pool, fm.number, spec, fm.seed ^ kPopSeedSalt));
-    fm.seeded = true;
-}
-
-std::uint32_t FloorStreamer::seed_all_modules(NpcPool& pool) {
-    const NpcId before = pool.count();
-    for (ModuleId m = 0; m < next_; ++m) seed_module_once(pool, modules_[m]);
-    return static_cast<std::uint32_t>(pool.count() - before);
-}
-
 LayerId FloorStreamer::alloc_slot() {
     if (freeSlots_.empty()) return kInvalidLayer;
     LayerId s = freeSlots_.back();
@@ -126,10 +108,12 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
     const std::vector<NpcId> crowd =
         pool.floor_bucket(static_cast<std::int16_t>(fm.number));
 
+    FloorRow* row = column_ != nullptr ? column_->at(fm.number) : nullptr;
     NpcId designate = kInvalidNpc;
-    if (playerId == kInvalidNpc && fm.candidate != kInvalidHandle) {
-        const NpcId stale = npc_handle_id(fm.candidate);
-        if (pool.handle_valid(fm.candidate)) {
+    if (playerId == kInvalidNpc && row != nullptr &&
+        row->candidate != kInvalidHandle) {
+        const NpcId stale = npc_handle_id(row->candidate);
+        if (pool.handle_valid(row->candidate)) {
             designate = stale;
         } else {
             std::uint32_t best = 0xFFFFFFFFu;
@@ -142,7 +126,7 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
                     designate = id;
                 }
             }
-            if (designate != kInvalidNpc) fm.candidate = pool.handle(designate);
+            if (designate != kInvalidNpc) row->candidate = pool.handle(designate);
         }
     }
 
@@ -184,7 +168,7 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
             playerId = id;
             outPlayer = e;
             cameraGiven = true;
-            if (id != designate) fm.candidate = pool.handle(id);
+            if (id != designate) row->candidate = pool.handle(id);
             needs_new_trip(pool, id);
             pool.faction(id) = kFactionOwn;
             pool.brain(id) = kBrainOwn; // мозг «Своих»
@@ -284,8 +268,6 @@ LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
     // не аллокация); новые резиденты свяжутся при воплощении — в embody(), через шов.
     pool.arena_fold_all();
 
-    seed_module_once(pool, fm);
-
     LayerId slot = alloc_slot();
     if (slot == kInvalidLayer) {
         ++diag_.slotExhaustions;
@@ -367,7 +349,6 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
         return out;
     }
 
-    seed_module_once(pool, fm);
     antourage_[m] = std::move(prebuildBake_);
     reg.set_resident(m, slot);
     fm.bodies.clear();
