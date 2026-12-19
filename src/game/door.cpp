@@ -6,7 +6,9 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/fast_travel.h"
+#include "game/light_table.h"
 #include "game/noise.h"
+#include "game/prop_light.h"
 #include "game/prop_system.h"
 #include "world/anchor.h"
 #include "world/destruct.h"
@@ -493,6 +495,34 @@ static Entity lift_put_on_wall(Registry& reg, const World& world, LayerId layer,
     return put_prop(reg, layer, id, anchor, pos, quat_from_basis(cross(back, up), back, up));
 }
 
+static Entity lift_put_under_ceiling(Registry& reg, const World& world, LayerId layer,
+                                     int hub, int coord, PropId id) {
+    if (!prop_valid(id)) return entt::null;
+    const GravityFrame gf = steer_frame_of(&world.gravity());
+    const CabinCell cab = lift_cabin_cell(gf, hub, coord);
+    const int at[3] = {cab.cx, cab.cy, cab.cz};
+    int sup[3] = {at[0], at[1], at[2]};
+    sup[gf.axis] += gf.upSign;
+    const std::uint8_t face = anchor_face_pack(gf.axis, -gf.upSign);
+    const SurfaceFace sf = surface_face_at(world.grid(), sup[0], sup[1], sup[2], face);
+    if (sf.columns == 0) return entt::null;
+    const SubVoxelAnchor anchor = anchor_from_surface(sf);
+    if (!anchor_alive(world, anchor)) return entt::null;
+    const int edge = gf.upSign < 0 ? sf.layer + 1 : sf.layer;
+    const float half = static_cast<float>(prop_def(id).sizeZMm) * 0.0005f;
+    vec3 pos{(static_cast<float>(at[0]) + 0.5f) * kCellSize,
+             (static_cast<float>(at[1]) + 0.5f) * kCellSize,
+             (static_cast<float>(at[2]) + 0.5f) * kCellSize};
+    vec_axis(pos, gf.axis) = static_cast<float>(sup[gf.axis]) * kCellSize +
+                             static_cast<float>(edge) * kVoxelSize -
+                             static_cast<float>(gf.upSign) * half;
+    vec3 up{};
+    vec_axis(up, gf.axis) = static_cast<float>(gf.upSign);
+    vec3 fwd{};
+    vec_axis(fwd, gf.tanB) = 1.0f;
+    return put_prop(reg, layer, id, anchor, pos, quat_from_basis(cross(fwd, up), fwd, up));
+}
+
 void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                         const LiftEntrances& lifts, LayerId layer,
                         std::vector<std::uint32_t>& dirty) {
@@ -535,6 +565,15 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
             std::fprintf(stderr,
                          "[lift] hub %d: у стены кабины нет открытой "
                          "грани — панель не рождена\n",
+                         hub);
+        const Entity lamp =
+            lift_put_under_ceiling(reg, w, layer, hub, le.h, PropId::BareBulb);
+        if (lamp != entt::null)
+            attach_prop_light(reg, lamp, light_row("bare_bulb"));
+        else
+            std::fprintf(stderr,
+                         "[lift] hub %d: у потолка кабины нет открытой "
+                         "грани — лампа не рождена\n",
                          hub);
         // Дефолт: створка закрыта (видима сталью — «где дверь» больше не
         // вопрос); тело в проёме — оставим открытой.
