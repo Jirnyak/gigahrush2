@@ -28,7 +28,10 @@ enum class PropFallMode : std::uint8_t {
 using giga::SubVoxelAnchor;
 
 inline float prop_wall_yaw(std::uint8_t face) {
-    return anchor_face_axis(face) == 0 ? 1.5707963267948966f : 0.0f;
+    const int axis = anchor_face_axis(face);
+    const int dir = anchor_face_dir(face);
+    if (axis == 0) return static_cast<float>(dir) * 1.5707963267948966f;
+    return axis == 1 && dir > 0 ? 3.1415926535897932f : 0.0f;
 }
 
 struct Interactable {

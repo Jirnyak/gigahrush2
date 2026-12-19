@@ -884,15 +884,21 @@ static inline SeedCell face_step_from(int cx, int cy, int cz,
     return seed_step(cx, cy, cz, anchor_face_axis(face), anchor_face_dir(face));
 }
 
-static quat orient_wall_basis(const World& world, int wallAxis) {
+static quat wall_face_basis(int upAxis, float upSign, std::uint8_t face) {
+    vec3 bz{};
+    seed_vec_set(bz, upAxis, upSign);
+    vec3 by{};
+    seed_vec_set(by, anchor_face_axis(face),
+                 -static_cast<float>(anchor_face_dir(face)));
+    return quat_from_basis(cross(by, bz), by, bz);
+}
+
+static quat orient_wall_basis(const World& world, std::uint8_t face) {
+    const int wallAxis = anchor_face_axis(face);
     const GravityFrame gf = steer_frame_of(&world.gravity());
     const int upAx = gf.axis != wallAxis ? gf.axis : (wallAxis == 2 ? 1 : 2);
     const float upSg = gf.axis != wallAxis ? static_cast<float>(gf.upSign) : 1.0f;
-    vec3 bz{};
-    seed_vec_set(bz, upAx, upSg);
-    vec3 by{};
-    seed_vec_set(by, wallAxis, wallAxis == 0 ? -1.0f : 1.0f);
-    return quat_from_basis(cross(by, bz), by, bz);
+    return wall_face_basis(upAx, upSg, face);
 }
 
 Entity place_prop_on_wall(Registry& reg, const World& world, LayerId layer,
@@ -920,7 +926,7 @@ Entity place_prop_on_wall(Registry& reg, const World& world, LayerId layer,
     if (e != entt::null) {
         const GravityFrame gf = steer_frame_of(&world.gravity());
         if (axis == 2 || gf.axis != 2 || gf.upSign != 1)
-            reg.get<Transform>(e).q = orient_wall_basis(world, axis);
+            reg.get<Transform>(e).q = orient_wall_basis(world, wallFace);
     }
     return e;
 }
@@ -965,13 +971,9 @@ Entity place_prop_standing(Registry& reg, const World& world, LayerId layer,
     // Якорь — В ПОЛ, не в стену (вырезали пол — вещь падает).
     const Entity e = spawn_prop_from_id(reg, world, pos, anchor_from_surface(sff),
                                         id, layer, prop_wall_yaw(backFace));
-    if (e != entt::null && floorFace != anchor_face_pack(2, +1)) {
-        vec3 bz{};
-        seed_vec_set(bz, upAxis, static_cast<float>(upSign));
-        vec3 by{};
-        seed_vec_set(by, backAxis, backAxis == 0 ? -1.0f : 1.0f);
-        reg.get<Transform>(e).q = quat_from_basis(cross(by, bz), by, bz);
-    }
+    if (e != entt::null && floorFace != anchor_face_pack(2, +1))
+        reg.get<Transform>(e).q =
+            wall_face_basis(upAxis, static_cast<float>(upSign), backFace);
     return e;
 }
 
