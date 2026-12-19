@@ -96,11 +96,6 @@ int bag_slot_of(const Inventory& inv, ItemId item) {
     return -1;
 }
 
-std::int32_t place_offer(const Room* r, VerbId verb) {
-    if (r == nullptr || verb >= kVerbCount) return 0;
-    return static_cast<std::int32_t>(r->declared[verb]) + r->supply[verb];
-}
-
 std::int32_t place_points(Registry& reg, const FloorRooms& fr, RoomId room,
                           LayerId layer, VerbId verb) {
     if (room == kNoRoom || room > fr.features.size() || verb >= kVerbCount)
@@ -125,16 +120,6 @@ float serve_flow_total(Registry& reg, const FloorRooms& fr, RoomId room,
     if (body > 0.0f) return body;
     const std::int32_t pts = place_points(reg, fr, room, layer, verb);
     return pts > 0 ? static_cast<float>(pts) : 0.0f;
-}
-
-static ServePick serve_pick_offer(const std::int32_t offerVec[kVerbCount],
-                                  const DemandE3 demand[kVerbCount]);
-
-ServePick serve_pick(const Room& r, const DemandE3 demand[kVerbCount]) {
-    std::int32_t offer[kVerbCount];
-    for (std::size_t v = 0; v < kVerbCount; ++v)
-        offer[v] = place_offer(&r, static_cast<VerbId>(v));
-    return serve_pick_offer(offer, demand);
 }
 
 static ServePick serve_pick_offer(const std::int32_t offerVec[kVerbCount],

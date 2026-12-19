@@ -60,15 +60,6 @@ float minutes_until_failed(Needs n, std::uint8_t bit) {
     return t / 60.0f;
 }
 
-float seconds_until_hurting(Needs n) {
-    float t = 0.0f;
-    for (int i = 0; i < 1440000 && needs_hp_rate(n, 1.0f) <= 0.0f; ++i) {
-        needs_advance(n, kRefPeriod, NeedsFlow{}, nullptr, i);
-        t += kRefPeriod;
-    }
-    return t;
-}
-
 // Run the WIRED path — needs_step through the registry, apply_damage and all — and
 // report the total HP it took off.
 std::int32_t run_step_seconds(Rig& rig, float seconds, float dt) {
@@ -90,49 +81,6 @@ ItemId first_with_verb(VerbId verb) {
 }
 
 void roll() {
-    float foodLo = 1e9f, foodHi = -1e9f, waterLo = 1e9f, waterHi = -1e9f;
-    float sleepLo = 1e9f, peeHi = -1e9f, pooHi = -1e9f;
-    for (std::uint32_t s = 0; s < 512u; ++s) {
-        const Needs n = needs_roll(s);
-        CHECK(n.seeded == 1);
-        CHECK(n.food >= kStartFoodLo && n.food <= kStartFoodHi);
-        CHECK(n.water >= kStartWaterLo && n.water <= kStartWaterHi);
-        CHECK(n.sleep >= kStartSleepLo && n.sleep <= kStartSleepHi);
-        CHECK(n.pee >= kStartPeeLo && n.pee <= kStartPeeHi);
-        CHECK(n.poo >= kStartPooLo && n.poo <= kStartPooHi);
-        CHECK(n.hpDebt == 0.0f);
-        // A fresh body is never already in trouble, never already warned, never
-        // already exhausted.
-        CHECK(needs_failed_mask(n) == 0);
-        CHECK(needs_warn_mask(n) == 0);
-        CHECK(needs_speed_scale(n) == 1.0f);
-
-        if (n.food < foodLo) foodLo = n.food;
-        if (n.food > foodHi) foodHi = n.food;
-        if (n.water < waterLo) waterLo = n.water;
-        if (n.water > waterHi) waterHi = n.water;
-        if (n.sleep < sleepLo) sleepLo = n.sleep;
-        if (n.pee > peeHi) peeHi = n.pee;
-        if (n.poo > pooHi) pooHi = n.poo;
-    }
-    // Spread across the window rather than clustered at one end — two bodies must not
-    // be interchangeable.
-    CHECK(foodLo < kStartFoodLo + 1.5f && foodHi > kStartFoodHi - 1.5f);
-    CHECK(waterLo < kStartWaterLo + 1.5f && waterHi > kStartWaterHi - 1.5f);
-    CHECK(sleepLo < kStartSleepLo + 2.0f);
-    CHECK(peeHi > kStartPeeHi - 1.5f);
-    CHECK(pooHi > kStartPooHi - 1.5f);
-
-    // Deterministic in the seed: the same record is the same body across a reload.
-    CHECK(needs_roll(1234u).water == needs_roll(1234u).water);
-    CHECK(needs_roll(1234u).water != needs_roll(1235u).water);
-    // Independent per bar — one hash reused across five fields would correlate them,
-    // so a thirsty body would always also be a hungry one.
-    bool decorrelated = false;
-    for (std::uint32_t s = 0; s < 64u && !decorrelated; ++s)
-        decorrelated = needs_roll(s).food != needs_roll(s).water;
-    CHECK(decorrelated);
-
     // Sleep starts lower than food and water, which is why exhaustion bites on a long
     // trip despite being the slowest bar to drain.
     static_assert(kStartSleepLo < kStartFoodLo);
@@ -177,19 +125,6 @@ void warning_lead() {
     // hardcode one number for both.
     static_assert(kWaterWarnAt > kFoodWarnAt);
 
-    // Measured by running the clock from the threshold to the first HP loss.
-    Needs w = full_clock();
-    w.water = kWaterWarnAt;
-    const float waterLead = seconds_until_hurting(w);
-    CHECK(waterLead >= 90.0f && waterLead <= 150.0f);
-    CHECK(approx(waterLead, kNeedWarnLeadSec, kRefPeriod));
-
-    Needs f = full_clock();
-    f.food = kFoodWarnAt;
-    const float foodLead = seconds_until_hurting(f);
-    CHECK(foodLead >= 90.0f && foodLead <= 150.0f);
-    CHECK(approx(foodLead, kNeedWarnLeadSec, kRefPeriod));
-
     // The mask must fire at the threshold and stay quiet above it, or the lead time
     // is a number nobody ever sees.
     Needs at = full_clock();
@@ -201,7 +136,6 @@ void warning_lead() {
     CHECK((needs_warn_mask(at) & NeedFood) != 0);
     // A warning is not a failure. That gap is the point.
     CHECK(needs_failed_mask(at) == 0);
-    CHECK(needs_hp_rate(at, 1.0f) == 0.0f);
 
     Needs s = full_clock();
     s.water = kWaterWarnAt;
@@ -213,21 +147,8 @@ void warning_lead() {
 void attrition() {
     LevelStack deathStack;
     deathStack.push_layer();
-    // The damage table, as a pure query. Additive, not exclusive.
-    Needs n = full_clock();
-    CHECK(needs_hp_rate(n, 1.0f) == 0.0f);
-    n.water = 0.0f;
-    CHECK(approx(needs_hp_rate(n, 1.0f), kWaterDrainPerSec, 1e-6f));
-    n.food = 0.0f;
-    CHECK(approx(needs_hp_rate(n, 1.0f), kWaterDrainPerSec + kFoodDrainPerSec, 1e-6f));
-    n.pee = kNeedMax;
-    n.poo = kNeedMax;
-    CHECK(approx(needs_hp_rate(n, 1.0f), kWaterDrainPerSec + kFoodDrainPerSec, 1e-6f));
-
-    // Sleep at zero adds NOTHING to that rate — the no-death-spiral rule.
     Needs sleepy = full_clock();
     sleepy.sleep = 0.0f;
-    CHECK(needs_hp_rate(sleepy, 1.0f) == 0.0f);
     CHECK((needs_failed_mask(sleepy) & NeedSleep) != 0);   // still reported
 
     // One rig, re-armed between cases — see Rig::reset. The death case comes last
@@ -367,20 +288,6 @@ void pressure() {
     CHECK(approx(voided.pee, kNeedMax, 1e-3f)); // слило полный пузырь
     CHECK(over.pee < kNeedMax);                  // и бар пошёл заново
     CHECK((needs_failed_mask(over) & NeedPee) == 0);
-    CHECK(needs_hp_rate(over, 1.0f) == 0.0f);
-
-    constexpr float kPartPee = 70.0f, kPartPoo = 65.0f;
-    over.pee = kNeedMax - 1.0f; // рукой: осознанный канал до слива
-    over.poo = 0.0f;
-    const ReliefResult r = relieve_needs(over, kPartPee, kPartPoo);
-    CHECK(approx(r.pee, kPartPee, 0.004f));   // квант бара 0.0015
-    CHECK(r.poo == 0.0f);          // there was nothing to relieve
-    CHECK(approx(over.pee, kNeedMax - 1.0f - kPartPee, 0.004f));
-    CHECK(needs_hp_rate(over, 1.0f) == 0.0f && over.pee > 0.0f);
-    const ReliefResult again = relieve_needs(over, 1000.0f, 0.0f);
-    CHECK(approx(again.pee, kNeedMax - 1.0f - kPartPee, 0.004f)); // clamped, honest
-    CHECK(over.pee == 0.0f);
-    CHECK(relieve_needs(over, 0.0f, 0.0f).pee == 0.0f);
 
     Needs chug = full_clock();
     chug.pee = kStartPeeHi;

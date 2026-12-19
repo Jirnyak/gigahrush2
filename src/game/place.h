@@ -24,29 +24,8 @@ namespace giga::game {
 
 inline constexpr std::int32_t kPlacePathCostPerCell = 1;
 
-std::int32_t place_interest(const Room& r, const DemandE3 demand[kVerbCount],
-                            VerbId* topVerb = nullptr);
-std::int32_t place_interest(const FloorRooms& fr, RoomId id,
-                            const DemandE3 demand[kVerbCount],
-                            VerbId* topVerb = nullptr);
-
-int place_target_cell(const FloorRooms& fr, RoomId id, int cx, int cy, int cz,
-                      int& tx, int& ty, int& tz);
-
-std::int32_t place_cost(const FloorRooms& fr, RoomId id, int cx, int cy, int cz);
-
 // Лишнее тело стоит как путь в один бин: kPlacePathCostPerCell (1) × 8 клеток
 inline constexpr std::int32_t kRoomCrowdCostPerExtra = kRoomBinEdge;
-
-// Издержка переполнения комнаты `r` с точки `(cx, cy, cz)`. Если тело уже стоит
-// внутри этой комнаты, само себя в числе лишних тел оно не считает (`occ - 1`).
-std::int32_t place_crowd_cost(const FloorRooms& fr, RoomId id,
-                              int cx, int cy, int cz);
-
-// Пересчитать занятость комнат `fr.occupants` по живым воплощённым телам слоя
-// (стоящие в комнате + уже направленные к ней по `ErrandPlan`).
-void rooms_occupants_rebuild(FloorRooms& fr, const Registry& reg,
-                             LayerId layer);
 
 struct PlacePick {
     RoomId room = kNoRoom;      // kNoRoom = ничего не обгоняет место под ногами
@@ -58,11 +37,6 @@ struct PlacePick {
     std::uint32_t zoneDistSum = 0;
     std::uint32_t zoneDistBodies = 0;
 };
-
-PlacePick place_pick(const FloorRooms& fr, const DemandE3 demand[kVerbCount],
-                     int cx, int cy, int cz,
-                     const std::int32_t* carried = nullptr);
-
 
 struct ErrandPlan {
     RoomId room = kNoRoom;       // выбранное место; kNoRoom = цели нет

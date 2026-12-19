@@ -78,9 +78,7 @@ static void test_npcpool_all() {
         CHECK(ecs.valid(r.player));
         if (ecs.valid(r.player)) {
             const NpcId pid = ecs.get<NpcRef>(r.player).id;
-            const Needs fresh = needs_roll(giga::hash_u32(pid + 1u));
             CHECK(pool.needs(pid).seeded == 1);
-            CHECK(pool.needs(pid).water == fresh.water);
         }
 
         bool allNegative = true;

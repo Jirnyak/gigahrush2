@@ -74,6 +74,41 @@ std::int32_t place_interest_adj(std::span<const std::int16_t, kVerbCount> decl,
     return static_cast<std::int32_t>(acc / kDemandFull);
 }
 
+int place_target_cell(const FloorRooms& fr, RoomId id, int cx, int cy, int cz,
+                      int& tx, int& ty, int& tz) {
+    if (id == kNoRoom || id > fr.features.size()) return -1;
+    const RoomFeature& f = fr.features[id - 1];
+    if (f.boxCount == 0) return -1;
+    const bool useAnchors =
+        !fr.boxAnchors.empty() && fr.boxAnchors.size() == fr.boxes.size();
+    int best = -1;
+    for (std::uint32_t b = 0; b < f.boxCount; ++b) {
+        const std::size_t bi = static_cast<std::size_t>(f.boxFirst) + b;
+        if (bi >= fr.boxes.size()) break;
+        int ox = 0, oy = 0, oz = 0;
+        if (useAnchors) {
+            const RoomTargetAnchor& anc = fr.boxAnchors[bi];
+            if (!anc.valid) continue;
+            ox = anc.cx;
+            oy = anc.cy;
+            oz = anc.cz;
+        } else {
+            const RoomBox& box = fr.boxes[bi];
+            ox = wrap_macro(box.x + box.sx / 2);
+            oy = wrap_macro(box.y + box.sy / 2);
+            oz = wrap_macro(box.z + box.sz / 2); // без якорей — центр бокса (без Z-up)
+        }
+        const int d = cell_dist_l1(cx, cy, cz, ox, oy, oz);
+        if (best < 0 || d < best) {
+            best = d;
+            tx = ox;
+            ty = oy;
+            tz = oz;
+        }
+    }
+    return best;
+}
+
 int errand_target_cell(FloorRooms& fr, RoomId roomId,
                        const ZoneNav* zones, const MacroGrid* grid,
                        const GravityField* gravity,
@@ -161,55 +196,6 @@ int errand_target_cell(FloorRooms& fr, RoomId roomId,
     return -1;
 }
 
-} // namespace
-
-std::int32_t place_interest(const FloorRooms& fr, RoomId id,
-                            const DemandE3 demand[kVerbCount],
-                            VerbId* topVerb) {
-    return place_interest_adj(fr.room_declared(id), fr.room_supply(id), demand,
-                              topVerb);
-}
-
-std::int32_t place_interest(const Room& r, const DemandE3 demand[kVerbCount],
-                            VerbId* topVerb) {
-    return place_interest_adj(r.declared, r.supply, demand, topVerb);
-}
-
-int place_target_cell(const FloorRooms& fr, RoomId id, int cx, int cy, int cz,
-                      int& tx, int& ty, int& tz) {
-    if (id == kNoRoom || id > fr.features.size()) return -1;
-    const RoomFeature& f = fr.features[id - 1];
-    if (f.boxCount == 0) return -1;
-    const bool useAnchors =
-        !fr.boxAnchors.empty() && fr.boxAnchors.size() == fr.boxes.size();
-    int best = -1;
-    for (std::uint32_t b = 0; b < f.boxCount; ++b) {
-        const std::size_t bi = static_cast<std::size_t>(f.boxFirst) + b;
-        if (bi >= fr.boxes.size()) break;
-        int ox = 0, oy = 0, oz = 0;
-        if (useAnchors) {
-            const RoomTargetAnchor& anc = fr.boxAnchors[bi];
-            if (!anc.valid) continue;
-            ox = anc.cx;
-            oy = anc.cy;
-            oz = anc.cz;
-        } else {
-            const RoomBox& box = fr.boxes[bi];
-            ox = wrap_macro(box.x + box.sx / 2);
-            oy = wrap_macro(box.y + box.sy / 2);
-            oz = wrap_macro(box.z + box.sz / 2); // без якорей — центр бокса (без Z-up)
-        }
-        const int d = cell_dist_l1(cx, cy, cz, ox, oy, oz);
-        if (best < 0 || d < best) {
-            best = d;
-            tx = ox;
-            ty = oy;
-            tz = oz;
-        }
-    }
-    return best;
-}
-
 std::int32_t place_crowd_cost(const FloorRooms& fr, RoomId id,
                               int cx, int cy, int cz) {
     if (id == kNoRoom || id > fr.records.size()) return 0;
@@ -250,8 +236,6 @@ std::int32_t place_cost(const FloorRooms& fr, RoomId id, int cx, int cy, int cz)
     if (cells < 0) return 0;
     return cells * kPlacePathCostPerCell + place_crowd_cost(fr, id, cx, cy, cz);
 }
-
-namespace {
 
 PlacePick place_pick_impl(const FloorRooms& fr, const DemandE3 demand[kVerbCount],
                           int cx, int cy, int cz, const std::int32_t* carried) {
@@ -334,11 +318,6 @@ PlacePick place_pick_impl(const FloorRooms& fr, const DemandE3 demand[kVerbCount
 }
 
 } // namespace
-
-PlacePick place_pick(const FloorRooms& fr, const DemandE3 demand[kVerbCount],
-                     int cx, int cy, int cz, const std::int32_t* carried) {
-    return place_pick_impl(fr, demand, cx, cy, cz, carried);
-}
 
 PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
                             LayerId layer, double now, std::uint64_t tick,

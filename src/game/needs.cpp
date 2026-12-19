@@ -89,7 +89,7 @@ void needs_set_band(Needs& n, int band, float v) {
     }
 }
 
-Needs needs_roll(std::uint32_t seed) {
+static Needs needs_roll(std::uint32_t seed) {
     NeedsFloat v;
     v.seeded = 1;
     v.food  = kStartFoodLo  + u01(giga::hash_u32(seed ^ 0x9e3779b9u)) * (kStartFoodHi  - kStartFoodLo);
@@ -189,7 +189,7 @@ std::uint8_t needs_warn_mask(const Needs& n) {
     return m;
 }
 
-float needs_hp_rate(const Needs& n, float upkeep) {
+static float needs_hp_rate(const Needs& n, float upkeep) {
     const NeedsFloat v = needs_unpack(n);
     float rate = 0.0f;
     if (v.food <= 0.0f) rate += kFoodDrainPerSec * upkeep;
@@ -285,7 +285,7 @@ bool effect_land_needs(Registry& reg, NpcPool& pool, Entity e, NpcId id,
     return false;
 }
 
-ReliefResult relieve_needs(Needs& n, float peeAmount, float pooAmount) {
+static ReliefResult relieve_needs(Needs& n, float peeAmount, float pooAmount) {
     ReliefResult out;
     NeedsFloat v = needs_unpack(n);
     if (peeAmount > 0.0f) {

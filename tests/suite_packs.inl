@@ -128,34 +128,6 @@ static void test_packs_all() {
         ++n;
     }
 
-    { // ---- the destination is the PACK's, not the entity's ------------------
-        constexpr std::uint32_t kZ = 64;
-        for (std::uint64_t t = 0; t < 4u * kPackEpochTicks; t += 137u) {
-            CHECK(pack_target_zone(7, t, kZ) == pack_target_zone(7, t, kZ));
-            CHECK(pack_target_zone(7, t, kZ) != kNoRoom);
-            CHECK(pack_target_zone(7, t, kZ) <= static_cast<RoomId>(kZ));
-        }
-        // Constant across an epoch, and it does move between epochs.
-        CHECK(pack_target_zone(7, 0, kZ) ==
-              pack_target_zone(7, kPackEpochTicks - 1, kZ));
-        std::size_t changed = 0;
-        for (std::uint8_t p = 1; p < 60; ++p)
-            if (pack_target_zone(p, 0, kZ) != pack_target_zone(p, kPackEpochTicks, kZ))
-                ++changed;
-        CHECK(changed >= 40);   // 59 packs, 1/64 chance each of repeating by luck
-        // Packs spread over the zones rather than piling onto one.
-        std::vector<std::uint8_t> hit(kZ + 1u, 0u);
-        std::size_t distinct = 0;
-        for (std::uint8_t p = 1; p < 200; ++p)
-            if (!hit[pack_target_zone(p, 0, kZ)]++) ++distinct;
-        CHECK(distinct >= 40);
-        CHECK(pack_target_zone(7, 1000, 0) == kNoRoom);
-        // И настоящий порядок числа зон (этаж 6 — 5700): модуль работает, а не
-        // только удобное 64.
-        CHECK(pack_target_zone(7, 1000, 5700) != kNoRoom);
-        CHECK(pack_target_zone(7, 1000, 5700) <= static_cast<RoomId>(5700));
-    }
-
     { // ---- COHESION SURVIVES THE NAV BAKE -----------------------------------
         // The exhaustive spawner is gone (Б14/З11); the crowd here is point
         // spawns glued into packs by hand, the way a module producer will.
@@ -283,7 +255,6 @@ static void test_packs_all() {
         // The pack's destination is the PACK's, not the entity's: members of the
         // same pack agree on their zone all the way to the last tick.
         {
-            const std::uint64_t lastTick = kTicks - 1u;
             std::vector<int> held(256, -1);
             std::size_t packedSeen = 0;
             int badPackTarget = 0;
@@ -294,8 +265,6 @@ static void test_packs_all() {
                 ++packedSeen;
                 if (held[p] < 0) held[p] = zone;
                 CHECK_LOOP(badPackTarget, held[p] == zone);
-                CHECK_LOOP(badPackTarget, zone == static_cast<int>(pack_target_zone(
-                                                     p, lastTick, packZones.dist.zones)));
             }
             CHECK(badPackTarget == 0);
             CHECK(packedSeen > 0);

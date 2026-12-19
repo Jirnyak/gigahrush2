@@ -19,6 +19,8 @@
 
 namespace giga::game {
 
+namespace {
+
 bool stand_point_in_cell(const World& world, vec3 half, int cx, int cy, int cz,
                          vec3& centreOut) {
     const int wx = wrap_macro(cx), wy = wrap_macro(cy), wz = wrap_macro(cz);
@@ -52,8 +54,6 @@ bool stand_point_in_cell(const World& world, vec3 half, int cx, int cy, int cz,
     }
     return false;
 }
-
-namespace {
 
 constexpr int kMinStandSupportCols = 16;
 constexpr std::uint32_t kIdealLookahead = 16u;
@@ -143,8 +143,6 @@ void span_cell(const FloorRooms& rooms, const std::uint32_t* boxIdx,
     cz = wrap_macro(box.z + static_cast<int>(dz));
 }
 
-} // namespace
-
 bool cell_has_exit_clearance(const MacroGrid& grid, GravityRegime regime,
                              int cx, int cy, int cz) {
     const int wx = wrap_macro(cx), wy = wrap_macro(cy), wz = wrap_macro(cz);
@@ -161,6 +159,8 @@ bool cell_has_exit_clearance(const MacroGrid& grid, GravityRegime regime,
     }
     return false;
 }
+
+} // namespace
 
 bool cell_standable_on_grid(const MacroGrid& grid, GravityRegime regime,
                             int cx, int cy, int cz) {
@@ -539,10 +539,6 @@ bool settle_spot(Settlement& s, std::uint32_t key, vec3 half,
         return true;
     ++s.homeless;
     return false;
-}
-
-bool settle_spot(Settlement& s, std::uint32_t key, vec3 half, vec3& centreOut) {
-    return settle_spot(s, key, half, kNoFaction, centreOut);
 }
 
 } // namespace giga::game

@@ -16,14 +16,6 @@ enum class GravityRegime : std::uint8_t;
 
 namespace giga::game {
 
-bool stand_point_in_cell(const World& world, vec3 half, int cx, int cy, int cz,
-                         vec3& centreOut);
-
-// Есть ли боковой выход из клетки по касательной плоскости фрейма гравитации
-// с гранным клиренсом >= kBodyClearanceSub (отсекает запертые 1x1 карманы).
-bool cell_has_exit_clearance(const MacroGrid& grid, GravityRegime regime,
-                             int cx, int cy, int cz);
-
 // Быстрая проверка опоры + высоты стояния + бокового выхода по `MacroGrid`
 // для наводки `place_errand_step` (без полного `World`).
 bool cell_standable_on_grid(const MacroGrid& grid, GravityRegime regime,
@@ -31,8 +23,6 @@ bool cell_standable_on_grid(const MacroGrid& grid, GravityRegime regime,
 
 // Запечь `fr.boxAnchors` по фактической геометрии `world` при входе на этаж.
 void rooms_bake_anchors(FloorRooms& fr, const World& world);
-
-inline constexpr std::uint16_t kNoFaction = 0xFFFFu;
 
 inline constexpr std::uint32_t kSettleProbeCells =
     static_cast<std::uint32_t>(kRoomBinEdge) * kRoomBinEdge * kRoomBinEdge;
@@ -68,9 +58,6 @@ struct Settlement {
 // зон законен: пространством мест становится весь тор («просто где-то»).
 void settle_begin(Settlement& s, const World& world, const FloorRooms& rooms);
 
-bool settle_spot(Settlement& s, std::uint32_t key, vec3 half, vec3& centreOut);
-
-// Вариант с приоритетом хозяина земли (`faction == kNoFaction` -> общий поиск).
 bool settle_spot(Settlement& s, std::uint32_t key, vec3 half,
                  std::uint16_t faction, vec3& centreOut);
 

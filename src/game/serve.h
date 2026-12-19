@@ -40,7 +40,6 @@ struct ServePick {
     std::int32_t offer = 0;   // declared + supply по этому глаголу, очки
     std::int64_t term = 0;    // спрос × предложение — слагаемое ТОЙ ЖЕ суммы
 };
-ServePick serve_pick(const Room& r, const DemandE3 demand[kVerbCount]);
 
 // Контекст шва: те же четыре вещи, что у любого прохода игрового слоя.
 struct ServeCtx {

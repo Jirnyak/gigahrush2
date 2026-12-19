@@ -10,13 +10,6 @@ namespace giga::game {
 
 class EventBus;
 
-// Вклад предмета в ЗАПАС комнаты: countDelta со знаком (лёг +, взят −).
-// room == kNoRoom (коридор) — законный no-op: у прохода запаса нет.
-void supply_add_item(FloorRooms& fr, RoomId room, ItemId item,
-                     int countDelta);
-
-void supply_add_interact(FloorRooms& fr, RoomId room, InteractId id, int sign);
-
 // Комната клетки, в которой стоит сущность с позицией pos (клетка 2 м).
 RoomId room_at_pos(const FloorRooms& fr, const vec3& pos);
 

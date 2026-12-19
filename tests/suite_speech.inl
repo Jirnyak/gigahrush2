@@ -219,14 +219,6 @@ void test_pool_entry() {
         CHECK(c.verb == kVerbNone);
         CHECK(c.hp == 10 && c.maxHp == 100);
     }
-    {
-        // The pool's survival clock travels into the context, `seeded` included — so a
-        // freshly spawned record does NOT read as starving.
-        pool.needs(a) = needs_roll(1234u);
-        const SpeechContext c = speech_context(reg, pool, a);
-        CHECK(c.needs.seeded == pool.needs(a).seeded);
-        CHECK(c.needs.food == pool.needs(a).food);
-    }
 
     // Situation names are ASCII and total, including the out-of-range guard.
     int named = 0;

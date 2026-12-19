@@ -43,9 +43,6 @@ inline constexpr float kMobMedianSpeedMps = 2.7f;  // медиана speed_mps, 
 inline constexpr float kWanderLegMetresMob =
     15.0f * kMobMedianSpeedMps;  // 40.5 м
 
-RoomId pack_target_zone(std::uint8_t pack, std::uint64_t tick,
-                        std::uint32_t zones);
-
 std::uint32_t wander_init(Registry& reg, LayerId layer);
 
 struct WanderTick {

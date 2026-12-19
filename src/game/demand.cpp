@@ -6,6 +6,8 @@
 
 namespace giga::game {
 
+namespace {
+
 void demand_from_needs_table(const Needs& n, std::size_t verbCount,
                              const std::uint8_t* needMask,
                              const std::uint16_t* weightE3,
@@ -69,6 +71,8 @@ void demand_add_health(float hp, float maxHp, DemandE3 out[kVerbCount]) {
     const std::int32_t sum = static_cast<std::int32_t>(out[kVerbHeal]) + add;
     out[kVerbHeal] = static_cast<DemandE3>(sum > kDemandFull ? kDemandFull : sum);
 }
+
+} // namespace
 
 void body_demand(const Needs& n, float hp, float maxHp, DemandE3 out[kVerbCount]) {
     demand_from_needs(n, out);

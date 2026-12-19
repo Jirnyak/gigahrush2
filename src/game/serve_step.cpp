@@ -76,8 +76,6 @@ bool body_left(const Registry& reg, Entity e, std::uint64_t tick) {
     return false;
 }
 
-}
-
 bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
                 LayerId layer, ServeTick& out) {
     Acting* act = ctx.reg.try_get<Acting>(e);
@@ -95,6 +93,8 @@ bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
     if (!act_busy(w, ctx.tick)) return false;
     ++out.holding;
     return true;
+}
+
 }
 
 void serve_step(const ServeCtx& ctx, LayerId layer, ServeTick& out) {

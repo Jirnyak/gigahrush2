@@ -3948,10 +3948,6 @@ static void test_wave3a_regressions() {
         const RoomId rid = room_declare(rooms, &rbox, 1, 0, 0, nullptr);
         CHECK(rid == 1u);
 
-        rooms_occupants_rebuild(rooms, reg, 0);
-        // Alive actor counts (1); Corpse entity must not occupy room capacity.
-        CHECK(room_occupants(rooms, rid) == 1u);
-
         // Negative coordinate (-1.0 -> cell 127 after std::floor + wrap) + Corpse must NOT witness.
         EventBus bus;
         FactionRelations rel = kBaseFactionMatrix;

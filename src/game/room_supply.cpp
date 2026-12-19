@@ -24,6 +24,21 @@ void add_verb_supply(FloorRooms& fr, RoomId room, const VerbArray& vec,
     if (mult > 0) rooms_bin_ceil_raise(fr, room);
 }
 
+void supply_add_item(FloorRooms& fr, RoomId room, ItemId item,
+                     int countDelta) {
+    if (room == kNoRoom || room > fr.features.size() || !item_valid(item) ||
+        countDelta == 0)
+        return;
+    add_verb_supply(fr, room, item_verbs(item), countDelta);
+}
+
+void supply_add_interact(FloorRooms& fr, RoomId room, InteractId id, int sign) {
+    if (room == kNoRoom || room > fr.features.size() || !interact_valid(id) ||
+        sign == 0)
+        return;
+    add_verb_supply(fr, room, kInteractVerbs[static_cast<std::size_t>(id)], sign);
+}
+
 void supply_count(FloorRooms& fr, const Registry& reg, LayerId layer) {
     fr.supplies.assign(1, {}); // слот 0: дефолтное нулевое предложение
     for (auto& rec : fr.records) rec.supplyIdx = 0;
@@ -53,21 +68,6 @@ void supply_count(FloorRooms& fr, const Registry& reg, LayerId layer) {
 RoomId room_at_pos(const FloorRooms& fr, const vec3& pos) {
     return room_at(fr, cell_of_metres(pos.x), cell_of_metres(pos.y),
                    cell_of_metres(pos.z));
-}
-
-void supply_add_item(FloorRooms& fr, RoomId room, ItemId item,
-                     int countDelta) {
-    if (room == kNoRoom || room > fr.features.size() || !item_valid(item) ||
-        countDelta == 0)
-        return;
-    add_verb_supply(fr, room, item_verbs(item), countDelta);
-}
-
-void supply_add_interact(FloorRooms& fr, RoomId room, InteractId id, int sign) {
-    if (room == kNoRoom || room > fr.features.size() || !interact_valid(id) ||
-        sign == 0)
-        return;
-    add_verb_supply(fr, room, kInteractVerbs[static_cast<std::size_t>(id)], sign);
 }
 
 void rooms_supply_rebuild(FloorRooms& fr, Registry& reg, LayerId layer) {

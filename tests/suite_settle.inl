@@ -29,185 +29,6 @@ bool stands(const World& w, const vec3& centre, const vec3& half) {
     return p.fits && p.supported && support_gap_sub(w, centre, half) == 0;
 }
 
-void stand_point_is_frame_agnostic() {
-    // Куб: полуразмер вдоль любой оси один, судится ось фрейма.
-    const vec3 cube{0.4f, 0.4f, 0.4f};
-    constexpr int kC = 50;
-    const GravityRegime regimes[] = {
-        GravityRegime::NegX, GravityRegime::PosX, GravityRegime::NegY,
-        GravityRegime::PosY, GravityRegime::NegZ, GravityRegime::PosZ};
-    for (GravityRegime r : regimes) {
-        const CellStep d = regime_down(r);
-        { // пол — целая клетка под клеткой тела (перекрытие на границе)
-            World w;
-            w.gravity().regime = r;
-            w.grid().fill_cell(kC + d.x, kC + d.y, kC + d.z, material_row("concrete"));
-            vec3 c{};
-            CHECK(stand_point_in_cell(w, cube, kC, kC, kC, c));
-            CHECK(stands(w, c, cube));
-            // Тело стоит В названной клетке, а не в соседней.
-            CHECK(cell_of_metres(c.x) == kC);
-            CHECK(cell_of_metres(c.y) == kC);
-            CHECK(cell_of_metres(c.z) == kC);
-            // Клетка без опоры (на шаг дальше от пола) — отказ.
-            vec3 air{};
-            CHECK(!stand_point_in_cell(w, cube, kC - d.x, kC - d.y, kC - d.z,
-                                       air));
-            // Сама клетка тверди — отказ.
-            CHECK(!stand_point_in_cell(w, cube, kC + d.x, kC + d.y, kC + d.z,
-                                       air));
-        }
-        { // пол ВНУТРИ клетки: нижняя половина клетки — твердь (этаж в полторы
-          // клетки кладёт перекрытие на субвоксель 4). Клеткой как единицей
-          // высоты такое место не выразить — атомами выражается.
-            World w;
-            w.gravity().regime = r;
-            // Заполнить целиком и вырезать верхнюю (против низа) половину.
-            w.grid().fill_cell(kC, kC, kC, material_row("concrete"));
-            SubMask& half = w.grid().mask(kC, kC, kC);
-            for (int sz = 0; sz < kSubDim; ++sz)
-                for (int sy = 0; sy < kSubDim; ++sy)
-                    for (int sx = 0; sx < kSubDim; ++sx) {
-                        const int along = d.x != 0 ? sx : d.y != 0 ? sy : sz;
-                        const int sign = d.x + d.y + d.z; // −1: низ у нуля
-                        const bool upper =
-                            sign < 0 ? along >= kSubDim / 2 : along < kSubDim / 2;
-                        if (upper) half.clear(sub_bit(sx, sy, sz));
-                    }
-            vec3 c{};
-            CHECK(stand_point_in_cell(w, cube, kC, kC, kC, c));
-            CHECK(stands(w, c, cube));
-        }
-    }
-    // Невесомость: опора не нужна, годится любой свободный объём.
-    World zero;
-    zero.gravity().regime = GravityRegime::Zero;
-    vec3 c{};
-    CHECK(stand_point_in_cell(zero, cube, kC, kC, kC, c));
-    zero.grid().fill_cell(kC, kC, kC, material_row("concrete"));
-    CHECK(!stand_point_in_cell(zero, cube, kC, kC, kC, c));
-}
-
-// Плоская сцена: плита z = 9 под зоной 6×6×1 на z = 10.
-struct Scene {
-    World w;
-    FloorRooms rooms;
-    static constexpr int kX = 20, kY = 20, kZ = 10, kS = 6;
-    Scene() {
-        for (int y = kY; y < kY + kS; ++y)
-            for (int x = kX; x < kX + kS; ++x)
-                w.grid().fill_cell(x, y, kZ - 1, material_row("concrete"));
-        rooms_reset(rooms);
-        const RoomBox box{static_cast<std::uint8_t>(kX),
-                          static_cast<std::uint8_t>(kY),
-                          static_cast<std::uint8_t>(kZ),
-                          static_cast<std::uint8_t>(kS),
-                          static_cast<std::uint8_t>(kS), 1};
-        CHECK(room_declare(rooms, &box, 1, 0, 0, nullptr) != kNoRoom);
-    }
-};
-
-void settle_law() {
-    { // тот же ключ на той же геометрии — то же место («на своём слоте»)
-        Scene sc;
-        Settlement a, b;
-        settle_begin(a, sc.w, sc.rooms);
-        settle_begin(b, sc.w, sc.rooms);
-        for (std::uint32_t key = 1; key <= 20; ++key) {
-            vec3 pa{}, pb{};
-            CHECK(settle_spot(a, key * 7919u, kHalf, pa));
-            CHECK(settle_spot(b, key * 7919u, kHalf, pb));
-            CHECK(pa.x == pb.x);
-            CHECK(pa.y == pb.y);
-            CHECK(pa.z == pb.z);
-            CHECK(stands(sc.w, pa, kHalf));
-        }
-        CHECK(a.settled == 20u);
-        CHECK(a.homeless == 0u);
-    }
-    { // место занято — второе тело с тем же ключом встаёт В ДРУГУЮ клетку
-        Scene sc;
-        Settlement s;
-        settle_begin(s, sc.w, sc.rooms);
-        vec3 p1{}, p2{};
-        CHECK(settle_spot(s, 42u, kHalf, p1));
-        CHECK(settle_spot(s, 42u, kHalf, p2));
-        CHECK(cell_of_metres(p1.x) != cell_of_metres(p2.x) ||
-              cell_of_metres(p1.y) != cell_of_metres(p2.y));
-        CHECK(stands(sc.w, p2, kHalf));
-        // Зона вмещает ровно 36 тел; тридцать седьмому места нет, и отказ
-        // ничего не помечает.
-        for (int i = 0; i < Scene::kS * Scene::kS - 2; ++i) {
-            vec3 p{};
-            CHECK(settle_spot(s, 42u, kHalf, p));
-        }
-        vec3 none{};
-        CHECK(!settle_spot(s, 42u, kHalf, none));
-        CHECK(s.settled == 36u);
-        CHECK(s.homeless == 1u);
-    }
-    { // ДОМ РАЗРУШЕН: пол под «своей» клеткой вырезан — тело встаёт рядом,
-      // в той же зоне, а не падает и не уезжает на другой конец этажа
-        Scene sc;
-        Settlement before;
-        settle_begin(before, sc.w, sc.rooms);
-        vec3 home{};
-        CHECK(settle_spot(before, 4242u, kHalf, home));
-        const int hx = cell_of_metres(home.x), hy = cell_of_metres(home.y);
-        sc.w.grid().clear_cell(hx, hy, Scene::kZ - 1); // дыра в полу
-        Settlement after;
-        settle_begin(after, sc.w, sc.rooms);
-        vec3 moved{};
-        CHECK(settle_spot(after, 4242u, kHalf, moved));
-        CHECK(stands(sc.w, moved, kHalf));
-        CHECK(cell_of_metres(moved.x) != hx || cell_of_metres(moved.y) != hy);
-        CHECK(room_at(sc.rooms, cell_of_metres(moved.x), cell_of_metres(moved.y),
-                      cell_of_metres(moved.z)) != kNoRoom);
-    }
-    { // ЗОН НЕТ — «ПРОСТО ГДЕ-ТО»: клетки всего тора, где можно стоять
-        World w;
-        // Плита z = 30 на весь тор: стоять можно в любой клетке z = 31.
-        for (int y = 0; y < kMacroDim; ++y)
-            for (int x = 0; x < kMacroDim; ++x)
-                w.grid().fill_cell(x, y, 30, material_row("concrete"));
-        FloorRooms none;
-        rooms_reset(none);
-        Settlement s;
-        settle_begin(s, w, none);
-        CHECK(s.total == 0u);
-        std::uint32_t placed = 0, distinctX = 0;
-        int lastX = -1;
-        for (std::uint32_t key = 1; key <= 64; ++key) {
-            vec3 p{};
-            if (!settle_spot(s, key, kHalf, p)) continue;
-            ++placed;
-            CHECK(stands(w, p, kHalf));
-            CHECK(cell_of_metres(p.z) == 31);
-            if (cell_of_metres(p.x) != lastX) ++distinctX;
-            lastX = cell_of_metres(p.x);
-        }
-        // Слой z = 31 — 1/128 тора, предел поиска 512 клеток: место находит
-        // подавляющее большинство, и разбросаны они по этажу, а не строкой.
-        CHECK(placed >= 56u);
-        CHECK(distinctX >= placed / 2);
-    }
-    { // ЖИТЬ НЕГДЕ: зона висит в пустоте — предел исчерпан, отказ, счёт вслух
-        World w;
-        FloorRooms rooms;
-        rooms_reset(rooms);
-        const RoomBox box{10, 10, 10, 4, 4, 2};
-        CHECK(room_declare(rooms, &box, 1, 0, 0, nullptr) != kNoRoom);
-        Settlement s;
-        settle_begin(s, w, rooms);
-        vec3 p{};
-        CHECK(!settle_spot(s, 1u, kHalf, p));
-        CHECK(s.homeless == 1u);
-        CHECK(s.settled == 0u);
-        // Предел — объём зоны (32 клетки), он меньше общего предела.
-        CHECK(s.probes == 32u);
-    }
-}
-
 // Все тела слоя: стоят ли, и сколько их.
 struct Census {
     std::uint32_t bodies = 0, standing = 0, inZone = 0, zones = 0;
@@ -346,7 +167,7 @@ void faction_owner_and_support_across_floor_kinds() {
         rooms_build(zones, row.number, floor_spec(row.kind), seed);
 
         std::uint32_t bodies = 0, standing = 0, inZone = 0, floorStand = 0;
-        std::uint32_t exitClear = 0, sameOwner = 0;
+        std::uint32_t sameOwner = 0;
         for (auto e : ecs.view<const NpcRef, const Transform, const AABB>()) {
             const Transform& tr = ecs.get<const Transform>(e);
             if (tr.layer != r.layer) continue;
@@ -356,8 +177,6 @@ void faction_owner_and_support_across_floor_kinds() {
             const int cz = cell_of_metres(tr.pos.z);
             ++bodies;
             if (stands(w, tr.pos, ecs.get<const AABB>(e).half)) ++standing;
-            if (cell_has_exit_clearance(w.grid(), w.gravity().regime, cx, cy, cz))
-                ++exitClear;
             if (floor_standable(w, cx, cy, cz)) ++floorStand;
             const RoomId rid = room_at(zones, cx, cy, cz);
             if (rid != kNoRoom && rid <= zones.size()) {
@@ -370,7 +189,6 @@ void faction_owner_and_support_across_floor_kinds() {
         CHECK(bodies == pop);
         CHECK(standing == bodies);
         CHECK(inZone == bodies);
-        CHECK(exitClear == bodies);
         bool ownFloor = false;
         for (const FloorClaimRow& c : kFloorClaims)
             if (c.number == row.number && c.kind == row.kind) ownFloor = true;
@@ -459,8 +277,6 @@ void dead_and_hostile_slot_regression_gate() {
 } // namespace settle_test
 
 static void test_settle_all() {
-    settle_test::stand_point_is_frame_agnostic();
-    settle_test::settle_law();
     settle_test::real_floors_embody_standing();
     settle_test::faction_owner_and_support_across_floor_kinds();
     settle_test::dead_and_hostile_slot_regression_gate();

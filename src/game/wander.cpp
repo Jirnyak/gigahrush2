@@ -33,8 +33,6 @@ void agent_cell(const vec3& pos, int& cx, int& cy, int& cz) {
     cz = wrap_macro(static_cast<int>(std::floor(pos.z / kCellSize)));
 }
 
-} // namespace
-
 RoomId pack_target_zone(std::uint8_t pack, std::uint64_t tick,
                         std::uint32_t zones) {
     // Ноль зон — бейк не построен или этаж пуст. Делить на него нельзя, а
@@ -47,6 +45,8 @@ RoomId pack_target_zone(std::uint8_t pack, std::uint64_t tick,
     // Та же поправка на единицу, что у наряда ([game/ai.cpp] выбор зоны).
     return static_cast<RoomId>(h % zones + 1u);
 }
+
+} // namespace
 
 std::uint32_t wander_init(Registry& reg, LayerId layer) {
     struct Candidate {

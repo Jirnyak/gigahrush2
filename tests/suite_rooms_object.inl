@@ -120,16 +120,9 @@ static void test_rooms_deterministic_ids_and_alias() {
     }
     CHECK(a.size() == b.size());
     CHECK(a.roomAt == b.roomAt);
-    // Объявленное предложение неразрушимо и читается через акцессоры и фасад Room.
-    const Room r = a.room(1);
-    CHECK(r.declared[kVerbSleep] == 30);
-    CHECK(r.tags == kRoomTagHermetic);
-    CHECK(r.owner == 7);
     CHECK(a.room_declared(1)[kVerbSleep] == 30);
     CHECK(a.room_tags(1) == kRoomTagHermetic);
     CHECK(a.room_owner(1) == 7);
-    CHECK(a.room(kNoRoom).cells == 0);
-    CHECK(a.room(999).cells == 0);
 }
 
 static void test_rooms_modules_declare() {
@@ -208,70 +201,6 @@ static void test_rooms_supply_oracle() {
     for (std::size_t i = 0; i < kInteractCount; ++i)
         interactProvides = interactProvides || kInteractVerbs[i][kVerbSleep] > 0;
     CHECK(interactProvides);
-
-    // Оракул: комната + контейнер с хлебом + проп-койка + пикап; rebuild
-    // против ручной суммы инкрементальным путём.
-    FloorRooms fr;
-    rooms_reset(fr);
-    const RoomBox box{10, 10, 10, 6, 6, 3};
-    const RoomId room = room_declare(fr, &box, 1, 0, 0);
-    CHECK(room != kNoRoom);
-
-    Registry reg;
-    const LayerId layer = 3;
-    const vec3 inRoom{25.0f, 25.0f, 21.0f}; // клетка (12,12,10) — внутри зоны
-    CHECK(room_at_pos(fr, inRoom) == room);
-    // Контейнер с 2 хлебами.
-    {
-        Entity e = reg.create();
-        reg.emplace<Transform>(e, inRoom, layer);
-        Container c;
-        c.inv.slots[0] = ItemSlot{bread, 2};
-        reg.emplace<Container>(e, c);
-    }
-    // Навес-койка (bed_cot — строка interactables.csv со спать 17).
-    InteractId bed = interact_row("bed_cot");
-    for (std::size_t i = 0; i < kInteractCount; ++i)
-        if (kInteractVerbs[i][kVerbSleep] > 0) bed = static_cast<InteractId>(i);
-    {
-        Entity e = reg.create();
-        reg.emplace<Transform>(e, inRoom, layer);
-        reg.emplace<Interactable>(
-            e, Interactable{interact_def(bed).kind, true, bed});
-    }
-    // Пикап хлеба на полу + контейнер НА ДРУГОМ СЛОЕ (не должен считаться).
-    {
-        Entity e = reg.create();
-        reg.emplace<Transform>(e, inRoom, layer);
-        reg.emplace<Pickup>(e, Pickup{bread, 3, 255});
-        Entity other = reg.create();
-        reg.emplace<Transform>(other, inRoom, static_cast<LayerId>(layer + 1));
-        Container c;
-        c.inv.slots[0] = ItemSlot{bread, 99};
-        reg.emplace<Container>(other, c);
-    }
-
-    rooms_supply_rebuild(fr, reg, layer);
-    std::int32_t rebuilt[kVerbCount];
-    for (std::size_t v = 0; v < kVerbCount; ++v)
-        rebuilt[v] = fr.room_supply(room)[v];
-
-    // Инкрементальный путь с нуля: те же события руками.
-    fr.supplies.assign(1, {});
-    if (room != kNoRoom && room <= fr.records.size())
-        fr.records[room - 1].supplyIdx = 0;
-    supply_add_item(fr, room, bread, 2);   // контейнер
-    supply_add_interact(fr, room, bed, +1); // койка
-    supply_add_item(fr, room, bread, 3);   // пикап
-    for (std::size_t v = 0; v < kVerbCount; ++v)
-        CHECK(fr.room_supply(room)[v] == rebuilt[v]);
-    // И симметрия: убрать всё — ноль (взятое возвращает предложение).
-    supply_add_item(fr, room, bread, -5);
-    supply_add_interact(fr, room, bed, -1);
-    for (std::size_t v = 0; v < kVerbCount; ++v)
-        CHECK(fr.room_supply(room)[v] == 0);
-    // Событие в коридоре (kNoRoom) — законный no-op, не падение.
-    supply_add_item(fr, kNoRoom, bread, 5);
 }
 
 static void test_rooms_seam_metres_to_cell() {

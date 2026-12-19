@@ -1,7 +1,5 @@
 #include "game/room.h"
 
-#include <cstring>
-
 #include "world/types.h"
 
 namespace giga::game {
@@ -82,29 +80,6 @@ void rooms_bin_ceil_raise(FloorRooms& fr, RoomId id) {
                     }
                 }
     }
-}
-
-Room FloorRooms::room(RoomId id) const noexcept {
-    Room r{};
-    if (id == kNoRoom || id > features.size()) return r;
-    const auto& f = features[id - 1];
-    r.tags = f.tags;
-    r.boxFirst = f.boxFirst;
-    r.boxCount = f.boxCount;
-    r.cells = f.cells;
-    if (id <= records.size()) {
-        const auto& rec = records[id - 1];
-        r.owner = rec.owner;
-        r.rep = rec.rep;
-        if (rec.supplyIdx < supplies.size())
-            std::memcpy(r.supply, supplies[rec.supplyIdx].data(), sizeof(r.supply));
-    } else {
-        r.owner = f.baseOwner;
-    }
-    if (f.declaredArchetype < declaredArchetypes.size())
-        std::memcpy(r.declared, declaredArchetypes[f.declaredArchetype].data(),
-                    sizeof(r.declared));
-    return r;
 }
 
 std::array<std::int32_t, kVerbCount>& room_ensure_supply(FloorRooms& fr,

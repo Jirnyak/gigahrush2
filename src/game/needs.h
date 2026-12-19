@@ -94,10 +94,6 @@ struct NeedsTick {
     std::uint32_t crowdKilled = 0; // non-camera bodies this step's attrition finished
 };
 
-// Deterministic in `seed`, so a record gets the same body across a save/load rather
-// than a fresh roll each session.
-Needs needs_roll(std::uint32_t seed);
-
 // Плавный взгляд на целые бары ([npcs.md]): Needs хранит u16-фикспоинт 0..65535 (65535 = 100% = kNeedMax);
 // арифметика тиков живёт в этих шести float, обратно — через pack с клампом и квантованием.
 struct NeedsFloat {
@@ -140,8 +136,6 @@ void needs_advance(Needs& n, float dt, const NeedsFlow& flow,
 std::uint8_t needs_failed_mask(const Needs& n);
 std::uint8_t needs_warn_mask(const Needs& n);
 
-float needs_hp_rate(const Needs& n, float upkeep);
-
 float needs_seconds_to_damage(const Needs& n, float upkeep);
 
 float needs_speed_scale(const Needs& n);
@@ -154,9 +148,6 @@ inline constexpr int kReliefUrineAtoms = 4;
 bool effect_land_needs(Registry& reg, NpcPool& pool, Entity e, NpcId id,
                        EffectId fx, std::uint64_t tick,
                        std::int16_t* hpDeltaOut = nullptr);
-
-// Осознанное опорожнение (ReliefResult объявлен у needs_advance выше).
-ReliefResult relieve_needs(Needs& n, float peeAmount, float pooAmount);
 
 struct SatisfyResult {
     float gained = 0.0f;    // очков легло на бар (или снято с давлений)

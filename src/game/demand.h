@@ -45,16 +45,6 @@ inline constexpr DemandE3 kDemandFull = 1000;
 
 inline constexpr DemandE3 kDemandWanderFloor = kVerbDemandFloorE3[kVerbWander];
 
-void demand_from_needs_table(const Needs& n, std::size_t verbCount,
-                             const std::uint8_t* needMask,
-                             const std::uint16_t* weightE3,
-                             const std::int16_t* floorE3,
-                             const VerbId* patienceSource, DemandE3* out);
-
-void demand_from_needs(const Needs& n, DemandE3 out[kVerbCount]);
-
-void demand_add_health(float hp, float maxHp, DemandE3 out[kVerbCount]);
-
 void body_demand(const Needs& n, float hp, float maxHp, DemandE3 out[kVerbCount]);
 
 void carried_offer(const Inventory& inv, std::int32_t out[kVerbCount]);

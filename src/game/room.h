@@ -167,7 +167,6 @@ struct FloorRooms {
         if (sidx >= supplies.size()) return kZeroSupply;
         return supplies[sidx];
     }
-    [[nodiscard]] Room room(RoomId id) const noexcept;
 };
 
 // Очистить и подготовить к объявлениям нового этажа (аллоцирует roomAt).

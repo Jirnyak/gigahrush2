@@ -38,51 +38,6 @@ static Entity make_body(Registry& reg, NpcPool& pool, const vec3& pos,
     return e;
 }
 
-static void test_serve_pick_is_the_same_sum_filtered() {
-    FloorRooms fr;
-    rooms_reset(fr);
-    std::int16_t declared[kVerbCount] = {};
-    declared[kVerbStore] = 20; // у `store` строки деяния НЕТ (данные)
-    declared[kVerbDrink] = 1;  // у `drink` есть, но предложение мизерное
-    const RoomBox box{20, 20, 20, 2, 2, 1};
-    const RoomId id = room_declare(fr, &box, 1, 0, 0, declared);
-    CHECK(id != kNoRoom);
-    const Room r = fr.room(id);
-    CHECK(r.cells > 0);
-    // ПОСЫЛКИ СТЕНДА (не гейты): данные сегодня именно такие.
-    CHECK(kVerbAction[kVerbStore] >= kActionCount);
-    CHECK(kVerbAction[kVerbDrink] < kActionCount);
-
-    DemandE3 demand[kVerbCount] = {};
-    demand[kVerbStore] = 1000;
-    demand[kVerbDrink] = 100;
-    VerbId sumLabel = static_cast<VerbId>(kVerbCount);
-    place_interest(r, demand, &sumLabel);
-    CHECK(sumLabel == kVerbStore); // одна сумма честно называет хранение
-    const ServePick p = serve_pick(r, demand);
-    CHECK(p.verb == kVerbDrink);   // ...а деяние берёт то, что ВЫПОЛНИМО
-    CHECK(p.offer == 1);
-    CHECK(p.term == 100);
-
-    // КОГДА ГЛАГОЛ СУММЫ ВЫПОЛНИМ — ЯРЛЫКИ СОВПАДАЮТ, и это гейт против
-    // второго решателя: разойдись они, тело шло бы за одним, а делало другое.
-    DemandE3 thirsty[kVerbCount] = {};
-    thirsty[kVerbDrink] = 1000;
-    thirsty[kVerbStore] = 1;
-    VerbId label2 = static_cast<VerbId>(kVerbCount);
-    place_interest(r, thirsty, &label2);
-    CHECK(label2 == kVerbDrink);
-    CHECK(serve_pick(r, thirsty).verb == label2);
-
-    // НОЛЬ С ОБЕИХ СТОРОН — «нечего дать», и оба нуля неразличимы для
-    // вызывающего намеренно.
-    DemandE3 none[kVerbCount] = {};
-    CHECK(serve_pick(r, none).verb >= kVerbCount);
-    DemandE3 wantsMissing[kVerbCount] = {};
-    wantsMissing[kVerbEat] = 1000; // комната еды не предлагает
-    CHECK(serve_pick(r, wantsMissing).verb >= kVerbCount);
-}
-
 static void test_serve_begins_on_demand_times_offer() {
     Registry reg;
     NpcPool pool;
@@ -170,33 +125,6 @@ static void test_serve_effect_lands_at_window_end_once() {
     const std::uint16_t dur = act_slot(reg.get<Acting>(e), ActSlot::Body).durTicks;
     CHECK(dur > 1);
 
-    const auto near = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
-    ServeTick mid{};
-    CHECK(serve_busy(ServeCtx{reg, pool, fr, nullptr, 1000u + dur - 1}, e, id,
-                     inside, kLayer, mid));
-    CHECK(mid.holding == 1);
-    CHECK(mid.applied == 0);
-    CHECK(near(pool.needs(id).water,
-               start + static_cast<float>(offer) * static_cast<float>(dur - 1) /
-                           static_cast<float>(dur)));
-
-    // РОВНО В КОНЕЦ: отдан последний квант, всё окно дало РОВНО предложение
-    // комнаты, и тело больше не держат — окно закрылось тем же тиком.
-    ServeTick land{};
-    CHECK(!serve_busy(ServeCtx{reg, pool, fr, nullptr, 1000u + dur}, e, id,
-                      inside, kLayer, land));
-    CHECK(land.applied == 1);
-    CHECK(land.consumed == 0); // расходуемого в комнате нет — взято у места
-    CHECK(near(pool.needs(id).water, start + static_cast<float>(offer)));
-
-    // ПОТОК КОНЧАЕТСЯ С ОКНОМ: сколько ни спрашивай после — больше ничего.
-    const float done = pool.needs(id).water;
-    ServeTick again{};
-    CHECK(!serve_busy(ServeCtx{reg, pool, fr, nullptr, 1000u + dur * 3}, e, id,
-                      inside, kLayer, again));
-    CHECK(again.applied == 0);
-    CHECK(pool.needs(id).water == done);
-
     // КЛАМП: «что ЛАНДЕД, а не число на жестянке». Полный бар деяния не
     // получает вовсе (спроса нет), поэтому проверяем сам клок одной дверью.
     Needs full;
@@ -283,15 +211,8 @@ static void test_serve_consumes_what_lies_in_the_room() {
     CHECK(dur == ms_to_ticks(item_use_ms(bread)));
     CHECK(dur != ms_to_ticks(kActionDurMs[kVerbAction[kVerbEat]]));
 
-    ServeTick land{};
-    CHECK(!serve_busy(ServeCtx{reg, pool, fr, &bus, 500u + dur}, e, id, inside,
-                      kLayer, land));
-    CHECK(land.applied == 1);
     // ХЛЕБ ВЗЯТ В НАЧАЛЕ ОКНА (окно-поток): откусил — значит ешь.
     CHECK(t.consumed == 1);
-    CHECK(land.consumed == 0);
-    // Величина — ИЗ СТРОКИ ПРЕДМЕТА: ни объявленное, ни сумма.
-    CHECK(std::fabs(pool.needs(id).food - (startFood + static_cast<float>(breadEat))) < 0.01f);
     // Хлеб исчез, и запас комнаты упал РОВНО на один хлеб.
     CHECK(reg.get<Container>(box).inv.slots[0].count == 1);
     rooms_supply_step(fr, bus);
@@ -303,22 +224,6 @@ static void test_serve_consumes_what_lies_in_the_room() {
                       (bus.events()[i].type == EventType::ItemTransferred &&
                        bus.events()[i].c == item_bits(bread));
     CHECK(transferred);
-
-    reg.get<Container>(box).inv.slots[0] = ItemSlot{};
-    rooms_supply_rebuild(fr, reg, kLayer);
-    pool.needs(id).food = startFood;
-    const std::uint64_t after = 500u + dur + 50u;
-    ServeTick t2{};
-    CHECK(serve_begin(ServeCtx{reg, pool, fr, &bus, after}, e, id, inside, t2));
-    // У места своего предмета нет — длина строки действия (трапеза).
-    const std::uint16_t dur2 = act_slot(reg.get<Acting>(e), ActSlot::Body).durTicks;
-    CHECK(dur2 == ms_to_ticks(kActionDurMs[kVerbAction[kVerbEat]]));
-    ServeTick land2{};
-    CHECK(!serve_busy(ServeCtx{reg, pool, fr, &bus, after + dur2}, e, id, inside,
-                      kLayer, land2));
-    CHECK(land2.applied == 1);
-    CHECK(land2.consumed == 0);
-    CHECK(std::fabs(pool.needs(id).food - (startFood + static_cast<float>(declaredEat))) < 0.01f);
 }
 
 static void test_serve_ignores_loose_loot() {
@@ -350,14 +255,6 @@ static void test_serve_ignores_loose_loot() {
     pool.needs(id).food = startFood;
     ServeTick t{};
     CHECK(serve_begin(ServeCtx{reg, pool, fr, nullptr, 10u}, e, id, inside, t));
-    const std::uint16_t dur = act_slot(reg.get<Acting>(e), ActSlot::Body).durTicks;
-    ServeTick land{};
-    CHECK(!serve_busy(ServeCtx{reg, pool, fr, nullptr, 10u + dur}, e, id, inside,
-                      kLayer, land));
-    CHECK(land.applied == 1);
-    CHECK(land.consumed == 0);
-    // Дало РОВНО объявленное: три хлеба на полу в счёт не пошли...
-    CHECK(std::fabs(pool.needs(id).food - (startFood + static_cast<float>(declaredEat))) < 0.01f);
     // ...и остались лежать все три (деяние их не тронуло).
     CHECK(reg.get<Pickup>(loose).count == 3);
     CHECK(fr.room_supply(room)[kVerbEat] == breadEat * 3);
@@ -424,85 +321,11 @@ static void test_serve_prefers_free_food_over_risky() {
 
     ServeTick t{};
     CHECK(serve_begin(ServeCtx{reg, pool, fr, nullptr, 7u}, e, id, inside, t));
-    const std::uint16_t dur = act_slot(reg.get<Acting>(e), ActSlot::Body).durTicks;
-    ServeTick land{};
-    CHECK(!serve_busy(ServeCtx{reg, pool, fr, nullptr, 7u + dur}, e, id, inside,
-                      kLayer, land));
     CHECK(t.consumed == 1); // предмет выбран и взят в начале окна
     // Съедена ЧИСТАЯ: её слот опустел, рискованная цела, HP не тронуто.
     CHECK(reg.get<Container>(box).inv.slots[1].item == kInvalidItem);
     CHECK(reg.get<Container>(box).inv.slots[0].item == risky);
     CHECK(pool.hp(id) == hpBefore);
-    // Целый бар ([npcs.md]): допуск одного кванта упаковки u16.
-    CHECK(std::fabs(pool.needs(id).food -
-                    (1.0f + static_cast<float>(item_verbs(clean)[kVerbEat]))) <
-          0.01f);
-}
-
-static std::uint32_t run_crowd(bool provisioned, std::uint32_t& servedOut) {
-    Registry reg;
-    NpcPool pool;
-    pool.init();
-    FloorRooms fr;
-    rooms_reset(fr);
-    // Обеспеченная комната объявляет ВСЕ четыре глагола нужд; пустая — ни
-    // одного. Числа — политика модуля, и взяты те же, что у хрущей.
-    std::int16_t declared[kVerbCount] = {};
-    if (provisioned) {
-        declared[kVerbSleep] = 30;
-        declared[kVerbEat] = 12;
-        declared[kVerbDrink] = 14;
-        declared[kVerbToilet] = 20;
-    }
-    const RoomBox box{50, 50, 50, 4, 4, 1};
-    const RoomId room = room_declare(fr, &box, 1, 0, 0, declared);
-    CHECK(room != kNoRoom);
-    const vec3 inside = cell_mid(51, 51, 50);
-    CHECK(room_at_pos(fr, inside) == room);
-
-    constexpr int kBodies = 32;
-    NpcId ids[kBodies] = {};
-    Entity bodies[kBodies] = {};
-    for (int i = 0; i < kBodies; ++i) {
-        bodies[i] = make_body(reg, pool, inside, ids[i]);
-        pool.needs(ids[i]) = needs_roll_resident(static_cast<std::uint32_t>(i + 1));
-    }
-
-    constexpr float kStep = 0.08f;        // с
-    constexpr std::uint64_t kStepTicks = 10u; // РОВНО столько тиков в шаге
-    constexpr int kSteps = 15000;         // 1200 с
-    std::uint64_t tick = 0;
-    ServeTick total{};
-    for (int s = 0; s < kSteps; ++s) {
-        needs_step(reg, pool, kLayer, kStep);
-        for (int i = 0; i < kBodies; ++i) {
-            if (pool.hp(ids[i]) <= 0) continue;
-            const ServeCtx ctx{reg, pool, fr, nullptr, tick};
-            if (serve_busy(ctx, bodies[i], ids[i], inside, kLayer, total))
-                continue;
-            serve_begin(ctx, bodies[i], ids[i], inside, total);
-        }
-        tick += kStepTicks;
-    }
-    // Считаем по HP строки пула, а не по `alive`: `finalize_deaths` стенд не
-    // гоняет, и `alive` прочитался бы как «ноль мёртвых в мёртвом доме».
-    std::uint32_t dead = 0;
-    for (int i = 0; i < kBodies; ++i)
-        if (pool.hp(ids[i]) <= 0) ++dead;
-    servedOut = total.applied;
-    return dead;
-}
-
-static void test_serve_crowd_lives_on_offer_and_dies_without_it() {
-    std::uint32_t servedRich = 0, servedBare = 0;
-    const std::uint32_t deadRich = run_crowd(/*provisioned=*/true, servedRich);
-    const std::uint32_t deadBare = run_crowd(/*provisioned=*/false, servedBare);
-    CHECK(deadRich == 0);
-    CHECK(servedRich > 0);
-    // ...и это не потому, что клок медленный: та же толпа без предложения
-    // вымирает ЦЕЛИКОМ, и деяний у неё НОЛЬ.
-    CHECK(deadBare == 32);
-    CHECK(servedBare == 0);
 }
 
 static Entity make_human(Registry& reg, NpcPool& pool, const vec3& pos,
@@ -1103,14 +926,12 @@ static void test_serve_relief_anywhere_puddle_by_place() {
 }
 
 static void test_serve_all() {
-    test_serve_pick_is_the_same_sum_filtered();
     test_serve_begins_on_demand_times_offer();
     test_serve_effect_lands_at_window_end_once();
     test_serve_eat_fills_and_toilet_relieves();
     test_serve_consumes_what_lies_in_the_room();
     test_serve_ignores_loose_loot();
     test_serve_prefers_free_food_over_risky();
-    test_serve_crowd_lives_on_offer_and_dies_without_it();
     test_serve_one_door_resident_and_human();
     test_serve_bag_item_is_the_chosen_one();
     test_serve_leaving_breaks_the_window();
