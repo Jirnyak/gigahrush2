@@ -56,19 +56,6 @@ inline bool solid_key(const MacroGrid& g, std::uint32_t key) {
 
 std::uint64_t g_supportGen = 0;
 
-struct MatterWriteCounters {
-    std::uint64_t shortEvents = 0;
-    std::uint64_t lostAtoms = 0;
-    std::uint64_t invalidRejects = 0;
-};
-
-struct CarveDiagCounters {
-    std::uint64_t invalidCalls = 0;
-};
-
-MatterWriteCounters g_matterCounters{};
-CarveDiagCounters g_carveDiag{};
-
 void dedup_dirty_tail(std::vector<std::uint32_t>& dirty, std::size_t from) {
     if (dirty.size() <= from + 1u) return;
     auto beg = dirty.begin() + static_cast<std::ptrdiff_t>(from);
@@ -607,18 +594,8 @@ inline MatterAtomStatus write_matter_atom_impl(
     MatterWriteMode mode, std::vector<std::uint32_t>* dirtyCells,
     bool* outMaskChanged, bool* outSolidChanged) {
     if (mat >= kMatCount || sx < 0 || sx >= kSubDim || sy < 0 ||
-        sy >= kSubDim || sz < 0 || sz >= kSubDim) {
-        ++g_matterCounters.invalidRejects;
-        if (g_matterCounters.invalidRejects == 1u ||
-            (g_matterCounters.invalidRejects & 1023u) == 0u)
-            std::fprintf(stderr,
-                         "[matter] invalid atom write: mat=%u sub=(%d,%d,%d) "
-                         "(invalid total %llu)\n",
-                         static_cast<std::uint32_t>(mat), sx, sy, sz,
-                         static_cast<unsigned long long>(
-                             g_matterCounters.invalidRejects));
+        sy >= kSubDim || sz < 0 || sz >= kSubDim)
         return MatterAtomStatus::Invalid;
-    }
     cx = wrap_macro(cx);
     cy = wrap_macro(cy);
     cz = wrap_macro(cz);
@@ -783,33 +760,12 @@ static MatterWriteResult write_matter_point(World& w, const vec3& pos, CellType 
         !std::isfinite(pos.z)) {
         res.skippedInvalid =
             count > 0 ? static_cast<std::uint32_t>(count) : 1u;
-        g_matterCounters.invalidRejects += res.skippedInvalid;
-        if (g_matterCounters.invalidRejects == res.skippedInvalid ||
-            (g_matterCounters.invalidRejects & 1023u) == 0u)
-            std::fprintf(stderr,
-                         "[matter] invalid point write: mat=%u count=%d at "
-                         "(%.1f, %.1f, %.1f) (invalid total %llu)\n",
-                         static_cast<std::uint32_t>(mat), count, pos.x, pos.y,
-                         pos.z,
-                         static_cast<unsigned long long>(
-                             g_matterCounters.invalidRejects));
         return res;
     }
     const std::uint32_t want = static_cast<std::uint32_t>(count);
     const std::uint32_t limit = maxAtoms < want ? maxAtoms : want;
     if (limit < want) res.skippedBudget = want - limit;
-    if (limit == 0u) {
-        ++g_matterCounters.shortEvents;
-        g_matterCounters.lostAtoms += want;
-        if (g_matterCounters.shortEvents == 1u ||
-            (g_matterCounters.shortEvents & 1023u) == 0u)
-            std::fprintf(stderr,
-                         "[matter] budget zero: %s wrote 0/%u (budget %u) at "
-                         "(%.1f, %.1f, %.1f)\n",
-                         kMatNames[mat], want, res.skippedBudget, pos.x, pos.y,
-                         pos.z);
-        return res;
-    }
+    if (limit == 0u) return res;
     const float sv = kVoxelSize;
     const int gx = static_cast<int>(std::floor(wrapf(pos.x, kWorldExtent) / sv));
     const int gy = static_cast<int>(std::floor(wrapf(pos.y, kWorldExtent) / sv));
@@ -853,23 +809,6 @@ static MatterWriteResult write_matter_point(World& w, const vec3& pos, CellType 
     }
     dedup_dirty_tail(dirtyCells, dirtyStart);
     settle_and_recount_dirty_cells(w, dirtyCells, dirtyStart);
-    if (res.written < want) {
-        ++g_matterCounters.shortEvents;
-        g_matterCounters.lostAtoms += static_cast<std::uint64_t>(want - res.written);
-        if (g_matterCounters.shortEvents == 1u ||
-            (g_matterCounters.shortEvents & 1023u) == 0u)
-            std::fprintf(stderr,
-                         "[matter] short point write: %s wrote %u/%u "
-                         "(shield %u, occ %u, budget %u) at (%.1f, %.1f, %.1f) "
-                         "— short %llu, lost %llu\n",
-                         kMatNames[mat], res.written, want, res.skippedShield,
-                         res.skippedOccupied, res.skippedBudget, pos.x, pos.y,
-                         pos.z,
-                         static_cast<unsigned long long>(
-                             g_matterCounters.shortEvents),
-                         static_cast<unsigned long long>(
-                             g_matterCounters.lostAtoms));
-    }
     return res;
 }
 
@@ -884,16 +823,6 @@ MatterWriteResult write_matter_sphere(World& w, const vec3& centre,
         mat >= kMatCount ||
         (mode == MatterWriteMode::AirOnly && mat == kCellAir)) {
         res.skippedInvalid = 1u;
-        ++g_matterCounters.invalidRejects;
-        if (g_matterCounters.invalidRejects == 1u ||
-            (g_matterCounters.invalidRejects & 1023u) == 0u)
-            std::fprintf(stderr,
-                         "[matter] invalid sphere write: mat=%u r=%.3f at "
-                         "(%.1f, %.1f, %.1f) (invalid total %llu)\n",
-                         static_cast<std::uint32_t>(mat), radius, centre.x,
-                         centre.y, centre.z,
-                         static_cast<unsigned long long>(
-                             g_matterCounters.invalidRejects));
         return res;
     }
     const float inv = 1.0f / kVoxelSize;
@@ -938,17 +867,6 @@ MatterWriteResult write_matter_sphere(World& w, const vec3& centre,
     }
     dedup_dirty_tail(dirtyCells, dirtyStart);
     settle_and_recount_dirty_cells(w, dirtyCells, dirtyStart);
-    if (res.skippedBudget > 0u) {
-        ++g_matterCounters.shortEvents;
-        g_matterCounters.lostAtoms += res.skippedBudget;
-        if (g_matterCounters.shortEvents == 1u ||
-            (g_matterCounters.shortEvents & 1023u) == 0u)
-            std::fprintf(stderr,
-                         "[matter] sphere budget hit: %s wrote %u "
-                         "(budget %u, shield %u) at (%.1f, %.1f, %.1f)\n",
-                         kMatNames[mat], res.written, res.skippedBudget,
-                         res.skippedShield, centre.x, centre.y, centre.z);
-    }
     return res;
 }
 
@@ -965,19 +883,8 @@ std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
     out.clear();
     if (!(op.radius > 0.0f) || !std::isfinite(op.radius) ||
         !std::isfinite(op.x) || !std::isfinite(op.y) ||
-        !std::isfinite(op.z) || op.power == 0) {
-        ++g_carveDiag.invalidCalls;
-        if (g_carveDiag.invalidCalls == 1u ||
-            (g_carveDiag.invalidCalls & 1023u) == 0u)
-            std::fprintf(stderr,
-                         "[carve] invalid op: r=%.3f power=%u at "
-                         "(%.1f, %.1f, %.1f) (invalid total %llu)\n",
-                         op.radius, static_cast<std::uint32_t>(op.power), op.x,
-                         op.y, op.z,
-                         static_cast<unsigned long long>(
-                             g_carveDiag.invalidCalls));
+        !std::isfinite(op.z) || op.power == 0)
         return 0;
-    }
     SubField<CellType>* mats = w.cached_sub_material();
     SubField<StainRGB>* stains = w.cached_stain();
 
