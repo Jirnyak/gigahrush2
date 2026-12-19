@@ -29,6 +29,8 @@ STD_CALLS = {"size", "push_back", "empty", "begin", "end", "data", "clear", "res
              "assign", "at", "swap", "test", "set", "reset", "any", "none", "all", "flip", "c_str",
              "length", "substr", "append", "rbegin", "rend"}
 CPP_WORDS = {"if", "for", "while", "switch", "return"}
+MODULE_DIRS = ("game/floors/", "game/anomalies/", "game/programs/", "game/brains/")
+MODULE_FOLDERS = ("game/floors/", "game/anomalies/")
 DOOR_DOCS = ["CANON.md", "AGENTS.md", "markoaudit/plans/basis-cut-2026-12-17.md",
              "markoaudit/plans/module-language.md", "markoaudit/plans/ladder.md",
              "markoaudit/plans/effects.md", "markoaudit/plans/shooter.md",
@@ -390,7 +392,7 @@ def bare(text):
 
 def unit_of(rel):
     node = node_of(rel)
-    if node.startswith("game/floors/"):
+    if node.startswith(MODULE_FOLDERS) and node.count("/") >= 3:
         return "/".join(node.split("/")[:3])
     if node.startswith("game/"):
         return node
@@ -519,7 +521,7 @@ def link_board(rung_of, build=None, quiet=False):
             graph[user].add(unit)
             if is_up(user, unit, rung_of):
                 up[(user, unit)].add(plain[sym].split("(")[0].split("::")[-1])
-        if not plain[sym].startswith("giga::") or unit.startswith("game/floors/"):
+        if not plain[sym].startswith("giga::") or unit.startswith(MODULE_DIRS):
             continue
         tally["зовёт игра" if users else "только тесты" if sym in test_use else "никто снаружи своего файла"] += 1
     cyc = [c for c in sccs(sorted(set(graph) | {v for vs in graph.values() for v in vs}), graph) if len(c) > 1]
@@ -527,7 +529,7 @@ def link_board(rung_of, build=None, quiet=False):
            "test_doors": tally["только тесты"], "orphan_doors": tally["никто снаружи своего файла"]}
     if quiet:
         return out
-    print("ДВЕРИ — внешних функций ядра (core, world, ecs, sim, game без тел модулей этажей) %d: зовёт игра %d, только тесты %d, никто снаружи своего файла %d." % (
+    print("ДВЕРИ — внешних функций ядра (core, world, ecs, sim, game без тел модулей) %d: зовёт игра %d, только тесты %d, никто снаружи своего файла %d." % (
         sum(tally.values()), tally["зовёт игра"], tally["только тесты"], tally["никто снаружи своего файла"]))
     print("ЛЕСТНИЦА НА ЛИНКЕРЕ — вызовов вверх (пар модулей) %d, циклов вызовов между модулями %d." % (len(up), len(cyc)))
     for (user, unit), syms in sorted(up.items()):
