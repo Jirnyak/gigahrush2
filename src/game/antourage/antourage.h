@@ -45,8 +45,6 @@ struct ClothSheet {
 struct AntourageInstance {
     vec3 pos;                     // world centre
     vec3 scale;                   // metres per axis (unit shapes span +-0.5)
-    vec3 color{0.0f, 0.0f, 0.0f}; // 0,0,0 = material albedo
-    float yaw = 0.0f;             // Z-axis yaw
     std::uint8_t shape = 0;
     std::uint8_t matId = 0;
     std::uint8_t loose = 0;
@@ -69,12 +67,6 @@ struct AntourageBake {
     std::vector<AntourageEnd> ends;
     std::uint32_t pipeCells = 0;   // cells the pipe walker traversed (stats)
 };
-
-// номера PropShape из render/prop_mesh.h: game не включает render/, совпадение держит рука
-inline constexpr std::uint8_t kShapeBox = 0;
-inline constexpr std::uint8_t kShapeCylinderX = 1;
-inline constexpr std::uint8_t kShapeCylinderY = 2;
-inline constexpr std::uint8_t kShapeCylinderZ = 3;
 
 // Pipe mesh radius. Purely visual — antourage carries no collision.
 inline constexpr float kPipeRadius = 0.30f;

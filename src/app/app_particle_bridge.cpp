@@ -1,8 +1,5 @@
 #include "app/app_particle_bridge.h"
 
-#include <cstdio>
-#include <cstdlib>
-
 #include "ecs/components.h"
 #include "game/body_mesh_table.h"
 #include "game/prop_table.h"
@@ -171,8 +168,6 @@ void ParticleBridgeState::merge_ecs_prop_meshes(
         emit_prop_instances(propPass, falling);
         return;
     }
-    static const bool antourageDebug =
-        std::getenv("GIGA_ANTOURAGE_DEBUG") != nullptr;
     const CellType pipeMat = material_row("pipe_metal");
     if (dripEmitters) dripEmitters->clear();
     for (const game::AntourageInstance& it : ab->instances) {
@@ -184,15 +179,9 @@ void ParticleBridgeState::merge_ecs_prop_meshes(
         }
         gpu::PropInstance pi{};
         pi.origin = it.pos;
-        pi.rot = quat_about_z(it.yaw);
         pi.scale = it.scale;
         pi.matId = it.matId;
-        const bool ownColor =
-            it.color.x != 0.0f || it.color.y != 0.0f || it.color.z != 0.0f;
-        pi.color = antourageDebug ? vec3{1.0f, 0.0f, 1.0f}
-                   : ownColor     ? it.color
-                                  : kMaterial[it.matId < kMatCount ? it.matId
-                                                                   : 0];
+        pi.color = kMaterial[it.matId < kMatCount ? it.matId : 0];
         if (it.shape < static_cast<std::uint8_t>(gpu::kPropShapeCount))
             propMergeCache_.push_back(CachedPropInstance{it.shape, pi});
     }
@@ -222,20 +211,12 @@ void ParticleBridgeState::upload_wires(gpu::VerletPass& verletPass,
     }
     verletPass.upload_wires(wiresScratch_.data(),
                             static_cast<std::uint32_t>(wiresScratch_.size()));
-    static const bool kWireDbg = std::getenv("GIGA_WIRE_DBG") != nullptr;
-    if (kWireDbg)
-        for (std::size_t i = 0; i < wiresScratch_.size() && i < 20u; ++i)
-            std::fprintf(stderr, "[wire] %zu mid (%.1f %.1f %.1f)\n", i,
-                         wiresScratch_[i].cur[4].x, wiresScratch_[i].cur[4].y,
-                         wiresScratch_[i].cur[4].z);
 }
 
 void ParticleBridgeState::upload_cloths(gpu::VerletPass& verletPass,
                                         const game::AntourageBake* ab) {
     if (!verletPass.ready()) return;
     clothsScratch_.clear();
-    static_assert(gpu::kClothGridPoints == game::kClothPoints,
-                  "grid shape is the CPU/GPU lockstep");
     if (ab != nullptr) {
         clothsScratch_.reserve(ab->cloths.size());
         for (const game::ClothSheet& s : ab->cloths) {
@@ -254,12 +235,6 @@ void ParticleBridgeState::upload_cloths(gpu::VerletPass& verletPass,
     verletPass.upload_cloths(
         clothsScratch_.data(),
         static_cast<std::uint32_t>(clothsScratch_.size()));
-    static const bool kClothDbg = std::getenv("GIGA_WIRE_DBG") != nullptr;
-    if (kClothDbg)
-        for (std::size_t i = 0; i < clothsScratch_.size() && i < 20u; ++i)
-            std::fprintf(stderr, "[cloth] %zu top (%.1f %.1f %.1f)\n", i,
-                         clothsScratch_[i].cur[3].x, clothsScratch_[i].cur[3].y,
-                         clothsScratch_[i].cur[3].z);
 }
 
 } // namespace giga::app

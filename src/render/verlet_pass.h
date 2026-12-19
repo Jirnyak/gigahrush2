@@ -5,13 +5,14 @@
 #include <vector>
 
 #include "core/math.h"
+#include "game/antourage/antourage.h"
 #include "render/material_textures.h"
 #include "render/vk_buffer.h"
 
 namespace giga::gpu {
 
 // meta: x — длина звена, y — жив, w — строка материала; cur[i].w — обратная масса (0 = пин)
-inline constexpr int kWireChainPoints = 8;
+inline constexpr int kWireChainPoints = game::kWirePoints;
 struct GpuWireChain {
     vec4 meta;
     vec4 cur[kWireChainPoints];
@@ -20,8 +21,8 @@ struct GpuWireChain {
 static_assert(sizeof(GpuWireChain) == 272, "three-vec4-clean layout");
 
 // Ряды сверху вниз; meta: x — шаг по ширине, y — жив, z — по высоте, w — строка материала; cur[i].w — обратная масса
-inline constexpr int kClothGridW = 8;
-inline constexpr int kClothGridH = 4;
+inline constexpr int kClothGridW = game::kClothW;
+inline constexpr int kClothGridH = game::kClothH;
 inline constexpr int kClothGridPoints = kClothGridW * kClothGridH;
 struct GpuClothSheet {
     vec4 meta;

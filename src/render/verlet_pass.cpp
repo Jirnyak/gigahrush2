@@ -635,9 +635,7 @@ void VerletPass::maybe_pin_dump(BankPin& s, const char* tag,
 
 void VerletPass::record_sim(VkCommandBuffer cmd, float dt, vec3 gravity) {
     if (simPipeline_ == VK_NULL_HANDLE) return;
-    static const bool noWireSim = std::getenv("GIGA_WIRE_NOSIM") != nullptr;
-    const bool doAntourage =
-        !noWireSim && (wireCount_ > 0 || clothCount_ > 0);
+    const bool doAntourage = wireCount_ > 0 || clothCount_ > 0;
     const bool runParticles = particleMaxLife_ > 0.0f;
     const bool runShards = shardMaxLife_ > 0.0f;
     if (!doAntourage && !runParticles && !runShards) return;

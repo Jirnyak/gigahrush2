@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "core/rng.h"
+#include "ecs/mesh_catalog.h"
 #include "sim/physics.h"
 #include "world/anchor.h"
 #include "world/macro_grid.h"
@@ -159,7 +160,7 @@ void push_box(AntourageBake& out, vec3 pos, vec3 scale, std::uint8_t face0,
     AntourageInstance b{};
     b.pos = pos;
     b.scale = scale;
-    b.shape = kShapeBox;
+    b.shape = static_cast<std::uint8_t>(kMeshBox);
     b.matId = static_cast<std::uint8_t>(mat);
     b.a0 = anchor_centre(anchor0.x, anchor0.y, anchor0.z, face0);
     b.a1 = anchor_centre(anchor1.x, anchor1.y, anchor1.z, face1);
@@ -357,8 +358,8 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
             inst.scale = vec3{d, d, d};
             vec_set(inst.scale, axis, len);
             inst.shape = static_cast<std::uint8_t>(
-                axis == 0 ? kShapeCylinderX : axis == 1 ? kShapeCylinderY
-                                                        : kShapeCylinderZ);
+                axis == 0 ? kMeshCylinderX : axis == 1 ? kMeshCylinderY
+                                                       : kMeshCylinderZ);
             inst.matId = static_cast<std::uint8_t>(material_row("pipe_metal"));
             inst.a0 = inst.a1 = anchor_centre(
                 an.x, an.y, an.z, static_cast<std::uint8_t>(face));
@@ -708,7 +709,6 @@ bool let_go(const World& w, AntourageBake& b, const AntourageEnd& e,
         d.vel = normalize(fall(it.pos)) * 0.6f;
         vec_add(d.vel, anchor_face_axis(it.a0.face),
                 static_cast<float>(anchor_face_dir(it.a0.face)) * 0.45f);
-        d.yaw = it.yaw;
         d.spin = (static_cast<float>(h & 255u) / 255.0f - 0.5f) * 2.4f;
         d.life = kAntourageFallSec;
         d.shape = it.shape;

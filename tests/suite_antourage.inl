@@ -36,7 +36,7 @@ static bool same_bake(const AntourageBake& a, const AntourageBake& b) {
         const AntourageInstance& x = a.instances[i];
         const AntourageInstance& y = b.instances[i];
         if (!same_v3(x.pos, y.pos) || !same_v3(x.scale, y.scale) ||
-            !same_v3(x.color, y.color) || x.yaw != y.yaw || x.shape != y.shape ||
+            x.shape != y.shape ||
             x.matId != y.matId || x.a0.cx != y.a0.cx ||
             x.a0.cy != y.a0.cy || x.a0.cz != y.a0.cz || x.a1.cx != y.a1.cx ||
             x.a1.cy != y.a1.cy || x.a1.cz != y.a1.cz)
@@ -144,7 +144,7 @@ static void test_antourage_isotropy() {
         };
         for (const AntourageInstance& it : b.instances) {
             anchors_solid(it.a0.cx, it.a0.cy, it.a0.cz, it.a1.cx, it.a1.cy, it.a1.cz);
-            if (it.shape > kShapeCylinderZ) ++badShape;
+            if (it.shape > kMeshCylinderZ) ++badShape;
             if (it.scale.x <= 0.0f || it.scale.y <= 0.0f || it.scale.z <= 0.0f)
                 ++badScale;
         }
@@ -334,7 +334,7 @@ static void test_antourage_detached_pipe_falls_and_lands() {
         antourage_index_anchors(wp, bp);
         const AntourageInstance* pipe = nullptr;
         for (const AntourageInstance& it : bp.instances)
-            if (it.shape != kShapeBox &&
+            if (it.shape != kMeshBox &&
                 (it.scale.x > 1.5f || it.scale.y > 1.5f || it.scale.z > 1.5f)) {
                 pipe = &it;
                 break;
@@ -397,7 +397,7 @@ static void test_pipes_hug_and_branch() {
     const float step = kCellSize / static_cast<float>(kSubDim);
     std::uint32_t legs = 0, joints = 0, floating = 0;
     for (const AntourageInstance& it : b.instances) {
-        if (it.shape == kShapeBox) { ++joints; continue; }
+        if (it.shape == kMeshBox) { ++joints; continue; }
         ++legs;
         const int ax = anchor_face_axis(it.a0.face);
         const int dr = anchor_face_dir(it.a0.face);
@@ -423,7 +423,7 @@ static void test_pipes_hug_and_branch() {
     std::vector<std::uint64_t> runKeys, fitKeys;
     for (const AntourageInstance& it : b.instances) {
         const std::uint64_t k = key_of(it.a0.cx, it.a0.cy, it.a0.cz, it.a0.face);
-        if (it.shape == kShapeBox) fitKeys.push_back(k);
+        if (it.shape == kMeshBox) fitKeys.push_back(k);
         else runKeys.push_back(k);
     }
     std::sort(runKeys.begin(), runKeys.end());
@@ -499,10 +499,10 @@ static void test_pipes_hug_and_branch() {
 
     std::uint32_t orphans = 0;
     for (const AntourageInstance& it : b.instances) {
-        if (it.shape == kShapeBox) continue;
+        if (it.shape == kMeshBox) continue;
         if (has(fitKeys, key_of(it.a0.cx, it.a0.cy, it.a0.cz, it.a0.face))) continue;
-        const int axis = it.shape == kShapeCylinderX ? 0
-                       : it.shape == kShapeCylinderY ? 1 : 2;
+        const int axis = it.shape == kMeshCylinderX ? 0
+                       : it.shape == kMeshCylinderY ? 1 : 2;
         bool linked = false;
         for (int s = -1; s <= 1 && !linked; s += 2) {
             int a[3] = {it.a0.cx, it.a0.cy, it.a0.cz};
@@ -523,8 +523,8 @@ static void test_pipes_hug_and_branch() {
                  byStorey[4], byStorey[5], byStorey[6], byStorey[7]);
     std::uint32_t byAxis[3] = {0, 0, 0}, byFace[6] = {0,0,0,0,0,0};
     for (const AntourageInstance& it : b.instances) {
-        if (it.shape == kShapeBox) continue;
-        ++byAxis[it.shape == kShapeCylinderX ? 0 : it.shape == kShapeCylinderY ? 1 : 2];
+        if (it.shape == kMeshBox) continue;
+        ++byAxis[it.shape == kMeshCylinderX ? 0 : it.shape == kMeshCylinderY ? 1 : 2];
         ++byFace[it.a0.face % 6u];
     }
     std::fprintf(stderr,
@@ -566,7 +566,7 @@ static void test_antourage_all() {
     for (const AntourageInstance& it : bake.instances) {
         CHECK(w.grid().cell(it.a0.cx, it.a0.cy, it.a0.cz) != kCellAir);
         CHECK(w.grid().cell(it.a1.cx, it.a1.cy, it.a1.cz) != kCellAir);
-        CHECK(it.shape <= kShapeCylinderZ);
+        CHECK(it.shape <= kMeshCylinderZ);
         CHECK(it.scale.x > 0.0f && it.scale.y > 0.0f && it.scale.z > 0.0f);
     }
     // ...and no cell anywhere carries the pipe material: it exists for the
