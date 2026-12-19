@@ -90,19 +90,19 @@ CliOptions parse_cli_args(int argc, char** argv) {
             } else {
                 std::fprintf(stderr, "[cli] invalid --lift value ignored\n");
             }
-        } else if (a == "--no-hud" || a == "--nohud") {
+        } else if (a == "--no-hud") {
             o.showHud = false;
-        } else if (a == "--no-crt" || a == "--nocrt") {
+        } else if (a == "--no-crt") {
             o.noCrt = true;
         } else if (a == "--window-front") {
             o.windowFront = true;
         } else if (a == "--sound") {
             o.cliSound = true;
             o.cliSoundSet = true;
-        } else if (a == "--no-sound" || a == "--nosound") {
+        } else if (a == "--no-sound") {
             o.cliSound = false;
             o.cliSoundSet = true;
-        } else if (a == "--vr" || a == "--sbs") {
+        } else if (a == "--vr") {
             o.vrMode = true;
             o.cliVrSet = true;
         } else if (a == "--ipd" && i + 1 < argc) {
@@ -134,11 +134,9 @@ CliOptions parse_cli_args(int argc, char** argv) {
                 (a == "--yaw" ? o.customYaw : o.customPitch) = v;
                 o.hasCustomAng = true;
             }
-        } else if (a == "--orbit") {
-            o.shotOrbit = true;
         } else if (a == "--exec" && i + 1 < argc) {
             o.execScript = argv[++i];
-        } else if ((a == "--save-dir" || a == "--pref-dir") && i + 1 < argc) {
+        } else if (a == "--save-dir" && i + 1 < argc) {
             o.saveDirCli = argv[++i];
         }
     }

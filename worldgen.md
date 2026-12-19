@@ -6,9 +6,9 @@
 > субвоксели через `materialize_sub_page` + `medium_recount`, прежнее поле
 > `kFluidField` / `fluid_step` удалены). Позиционных режимов `maze`/`floors` нет;
 > [src/app/main.cpp](src/app/main.cpp) принимает только флаги (`--shot`,
-> `--frames`, `--ride`, `--floor`, `--lift`, `--no-hud`, `--no-crt`, `--vr`/`--sbs`,
+> `--frames`, `--ride`, `--floor`, `--lift`, `--no-hud`, `--no-crt`, `--vr`,
 > `--sound`/`--no-sound`, `--window-front`, `--prof`, `--pos`, `--yaw`, `--pitch`,
-> `--orbit`, `--action`, `--mirror-verify`, `--save-dir`). Как надгробие старого
+> `--action`, `--mirror-verify`, `--save-dir`). Как надгробие старого
 > worldgen — док годен.
 
 **This system no longer exists.** `src/app/worldgen.{cpp,h}` were removed with the

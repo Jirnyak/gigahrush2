@@ -57,7 +57,7 @@ struct UiConfig {
     bool pauseOnFocusLost = true;
     float gamepadDeadzone = 0.15f;
     float gamepadSensitivity = 1.0f;
-    int deathMode = 1;
+    int deathMode = 0;
     bool hasExtended = false;
 };
 

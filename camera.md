@@ -33,7 +33,7 @@ The camera is **not a component of a body**: it is a separate entity with
   turned into the body's `Look` by `look_step` with the shared `camera_forward`; the head
   follows `Look`, the camera follows the head.
 - `compute_stereo_camera(reg, eyeAspect, ipd)` — parallel-axis left/right eyes from the same
-  camera frame (`kDefaultIpd = 0.064f`, range `[kMinIpd, kMaxIpd]`); wired via `--vr`/`--sbs`
+  camera frame (`kDefaultIpd = 0.064f`, range `[kMinIpd, kMaxIpd]`); wired via `--vr`
   or the settings toggle. The owner declared VR/stereo LEGACY on 2026-12-01: do not fix or
   extend it; if it gets in the way, delete it.
 - Angle helpers `camera_forward` / `camera_angles` / `camera_right` / `camera_basis` work in

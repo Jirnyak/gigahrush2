@@ -288,7 +288,6 @@ int main(int argc, char** argv) {
     const bool hasCustomAng = cli.hasCustomAng;
     const float customYaw = cli.customYaw;
     const float customPitch = cli.customPitch;
-    const bool shotOrbit = cli.shotOrbit;
     const char* execScript = cli.execScript;
     std::uint64_t execResumeTick = 0;
     bool showHud = cli.showHud;
@@ -1596,12 +1595,6 @@ int main(int argc, char** argv) {
                                      vN ? vSum / vN : 0.0);
                     }
                     fxCensusLive = fxAny;
-                }
-                if (shotPath) {
-                    if (shotOrbit && reg.valid(player)) {
-                        auto& cam = reg.get<Controller>(player);
-                        cam.yaw += 0.015f;
-                    }
                 }
                 // до serve_step: заявку боя деяние обязано увидеть в том же тике, иначе тело ест и дерётся разом
                 game::core_tick_rows(core, game::FloorStep::AiFight,
