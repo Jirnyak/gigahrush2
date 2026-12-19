@@ -1,6 +1,7 @@
 #include "game/floors/substation/substation.h"
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -79,6 +80,93 @@ constexpr float sub_prop_half_h(PropId id) {
     }
 }
 
+Entity sub_put(Registry& reg, const World& world, LayerId layer, const vec3& pos,
+               const SubVoxelAnchor& anchor, PropId id, float yaw) {
+    return anchor_alive(world, anchor)
+               ? put_prop(reg, layer, id, anchor, pos, quat_about_z(yaw))
+               : entt::null;
+}
+
+Entity sub_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
+                 int floorCy, int floorCz, std::uint8_t floorFace,
+                 std::uint8_t backFace, PropId id) {
+    if (floorFace >= 6 || backFace >= 6) return entt::null;
+    const int upAxis = anchor_face_axis(floorFace);
+    const int upSign = anchor_face_dir(floorFace);
+    const int backAxis = anchor_face_axis(backFace);
+    const int backDir = anchor_face_dir(backFace);
+    if (upAxis == backAxis) return entt::null;
+    const MacroGrid& grid = world.grid();
+    const SurfaceFace sff = surface_face_at(grid, floorCx, floorCy, floorCz, floorFace);
+    if (sff.columns == 0) return entt::null;
+    const int floorAt[3] = {floorCx, floorCy, floorCz};
+    int at[3] = {floorCx, floorCy, floorCz};
+    at[upAxis] += upSign;
+    int wc[3] = {at[0], at[1], at[2]};
+    wc[backAxis] -= backDir;
+    const SurfaceFace sfw = surface_face_at(grid, wc[0], wc[1], wc[2], backFace);
+    if (sfw.columns == 0) return entt::null;
+    const auto& d = prop_def(id);
+    const float depth = static_cast<float>(d.sizeYMm) * 0.001f;
+    const float slide = 0.5f * kCellSize - (0.5f * depth + 0.02f);
+    const int floorEdge = upSign > 0 ? sff.layer + 1 : sff.layer;
+    const float standM = static_cast<float>(floorAt[upAxis]) * kCellSize +
+                         static_cast<float>(floorEdge) * kVoxelSize;
+    const float wallRecess =
+        static_cast<float>(backDir > 0 ? kSubDim - 1 - sfw.layer : sfw.layer) * kVoxelSize;
+    vec3 pos{(static_cast<float>(at[0]) + 0.5f) * kCellSize,
+             (static_cast<float>(at[1]) + 0.5f) * kCellSize,
+             (static_cast<float>(at[2]) + 0.5f) * kCellSize};
+    vec_axis(pos, backAxis) += static_cast<float>(-backDir) * (slide + wallRecess);
+    vec_axis(pos, upAxis) =
+        standM + static_cast<float>(upSign) *
+                     (0.5f * static_cast<float>(d.sizeZMm) * 0.001f + 0.01f);
+    const SubVoxelAnchor anchor = anchor_from_surface(sff);
+    if (!anchor_alive(world, anchor)) return entt::null;
+    vec3 up{};
+    vec_axis(up, upAxis) = static_cast<float>(upSign);
+    vec3 back{};
+    vec_axis(back, backAxis) = static_cast<float>(-backDir);
+    return put_prop(reg, layer, id, anchor, pos, quat_from_basis(cross(back, up), back, up));
+}
+
+quat sub_orient_on_face(std::uint8_t face, float spin) {
+    if (face >= 6 || !std::isfinite(spin)) return quat{};
+    const int axis = anchor_face_axis(face);
+    const float dir = static_cast<float>(anchor_face_dir(face));
+    quat tilt{};
+    constexpr float kHalfPi = 1.5707963267948966f;
+    if (axis == 2) {
+        if (dir < 0.0f) tilt = quat{1.0f, 0.0f, 0.0f, 0.0f};
+    } else {
+        const float a = (axis == 0 ? dir : -dir) * kHalfPi * 0.5f;
+        tilt = axis == 0 ? quat{0.0f, std::sin(a), 0.0f, std::cos(a)}
+                         : quat{std::sin(a), 0.0f, 0.0f, std::cos(a)};
+    }
+    return quat_mul(tilt, quat_about_z(spin));
+}
+
+Entity sub_hang(Registry& reg, const World& world, LayerId layer, int supCx, int supCy,
+                int supCz, std::uint8_t hangFace, PropId id, float dropM, float yaw) {
+    if (hangFace >= 6 || !std::isfinite(dropM) || !std::isfinite(yaw)) return entt::null;
+    const SurfaceFace sf = surface_face_at(world.grid(), supCx, supCy, supCz, hangFace);
+    if (sf.columns == 0) return entt::null;
+    const int axis = anchor_face_axis(hangFace);
+    const int dir = anchor_face_dir(hangFace);
+    const int sup[3] = {supCx, supCy, supCz};
+    const int edge = dir > 0 ? sf.layer + 1 : sf.layer;
+    const float faceM = static_cast<float>(sup[axis]) * kCellSize +
+                        static_cast<float>(edge) * kVoxelSize;
+    vec3 pos{(static_cast<float>(supCx) + 0.5f) * kCellSize,
+             (static_cast<float>(supCy) + 0.5f) * kCellSize,
+             (static_cast<float>(supCz) + 0.5f) * kCellSize};
+    vec_axis(pos, axis) = faceM + static_cast<float>(dir) * dropM;
+    const SubVoxelAnchor anchor = anchor_from_surface(sf);
+    if (!anchor_alive(world, anchor)) return entt::null;
+    return put_prop(reg, layer, id, anchor, pos,
+                    sub_orient_on_face(anchor_face_pack(axis, -dir), yaw));
+}
+
 Entity sub_place_light(const FloorPlaceCtx& ctx, SubPlaceState& st, int cx,
                        int cy, int cz, std::uint8_t face, PropId prop,
                        LightId lid, float dropM, std::uint8_t) {
@@ -95,8 +183,8 @@ Entity sub_place_light(const FloorPlaceCtx& ctx, SubPlaceState& st, int cx,
     if (sub_bit_get(st.occupied, ci)) return entt::null;
     const MacroGrid& grid = ctx.world.grid();
     if (!sub_cell_empty(grid, ci)) return entt::null;
-    const Entity e = place_prop_hanging(ctx.reg, ctx.world, ctx.layer, wx, wy,
-                                        wz, face, prop, dropM, 0.0f);
+    const Entity e = sub_hang(ctx.reg, ctx.world, ctx.layer, wx, wy,
+                              wz, face, prop, dropM, 0.0f);
     if (e == entt::null) return entt::null;
     attach_prop_light(ctx.reg, e, lid);
     sub_bit_set(st.occupied, ci);
@@ -122,8 +210,8 @@ Entity sub_place_stand(const FloorPlaceCtx& ctx, SubPlaceState& st, int cx,
         if ((up.words[0] | up.words[1] | up.words[2] | up.words[3]) != 0ull)
             return entt::null;
     }
-    Entity e = place_prop_standing(ctx.reg, ctx.world, ctx.layer, fx, fy, fz,
-                                   kFacePosZ, backFace, id);
+    Entity e = sub_stand(ctx.reg, ctx.world, ctx.layer, fx, fy, fz,
+                         kFacePosZ, backFace, id);
     if (e == entt::null) {
         const float standM =
             static_cast<float>(fz) * kCellSize +
@@ -139,9 +227,8 @@ Entity sub_place_stand(const FloorPlaceCtx& ctx, SubPlaceState& st, int cx,
         constexpr float kPi = 3.1415926535897932f;
         const float yaw = (bax == 0) ? (bdir > 0 ? kHalfPi : -kHalfPi)
                                      : (bdir > 0 ? 0.0f : kPi);
-        e = spawn_prop_from_id(ctx.reg, ctx.world, pos,
-                               anchor_from_surface(sff), id, ctx.layer, yaw,
-                               0u, true);
+        e = sub_put(ctx.reg, ctx.world, ctx.layer, pos,
+                    anchor_from_surface(sff), id, yaw);
     }
     if (e == entt::null) return entt::null;
     sub_bit_set(st.occupied, ci);
@@ -205,8 +292,8 @@ Entity sub_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
                                : (dir > 0 ? kHalfPi : -kHalfPi))
                   : (frontPosY ? (dir > 0 ? 0.0f : kPi)
                                : (dir > 0 ? kPi : 0.0f));
-    return spawn_prop_from_id(ctx.reg, ctx.world, pos, anchor_from_surface(sf),
-                              id, ctx.layer, yaw, 0u, true);
+    return sub_put(ctx.reg, ctx.world, ctx.layer, pos, anchor_from_surface(sf),
+                   id, yaw);
 }
 
 void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubPlaceState& st,
