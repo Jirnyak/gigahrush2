@@ -1,0 +1,92 @@
+{
+    "generated_at":  "2026-12-19T20:07:38+04:00",
+    "source_dir":  "C:\\AI_Models\\TTS\\packs",
+    "format":  "GH2VPK1",
+    "overall":  "done",
+    "finished_at":  "2026-12-19 17:20:56",
+    "flagged_en_v2":  15,
+    "note":  "Raw .vpk files exceed GitHub 100 MB limit (RU V2=202.92 MiB, EN V2=148.82 MiB); upload via GitHub Release voicepacks-v2-2026-12-19 or Git LFS.",
+    "packs":  [
+                  {
+                      "name":  "voice_ru.vpk",
+                      "clips":  3461,
+                      "expected":  3461,
+                      "complete":  true,
+                      "bytes":  86623909,
+                      "mib":  82.61,
+                      "sha256":  "F7282A7F7C0E1F9C16886177392FF3683767A3CC35449DAD19305C8242563459",
+                      "manifest":  "voice_ru.vpk.json",
+                      "manifest_bytes":  1103695
+                  },
+                  {
+                      "name":  "voice_en.vpk",
+                      "clips":  3461,
+                      "expected":  3461,
+                      "complete":  true,
+                      "bytes":  65498125,
+                      "mib":  62.46,
+                      "sha256":  "69C641963CC512A3E7025E1F650498C92902EB4B8B5FFA85EE3745E758E02D77",
+                      "manifest":  "voice_en.vpk.json",
+                      "manifest_bytes":  1103077
+                  },
+                  {
+                      "name":  "voice_ru_v2.vpk",
+                      "clips":  7881,
+                      "expected":  7881,
+                      "complete":  true,
+                      "bytes":  212777324,
+                      "mib":  202.92,
+                      "sha256":  "1E8C5A8BCEABD099BA9ED17D8C86DC84722D329FADD4A99244A428F4BB0E9842",
+                      "manifest":  "voice_ru_v2.vpk.json",
+                      "manifest_bytes":  5367262
+                  },
+                  {
+                      "name":  "voice_en_v2.vpk",
+                      "clips":  7881,
+                      "expected":  7881,
+                      "complete":  true,
+                      "bytes":  156054098,
+                      "mib":  148.82,
+                      "sha256":  "A0BDFB08E6D93AE67DF6637C1876E3C1073B87F767E727C8ED5F0DCA7FA1AA40",
+                      "manifest":  "voice_en_v2.vpk.json",
+                      "manifest_bytes":  5365441
+                  }
+              ],
+    "total_bytes":  520953456,
+    "total_mib":  496.82,
+    "overnight_stages":  {
+                             "stage0_batch1":  {
+                                                   "voice_en_clips":  3461,
+                                                   "expected":  3461,
+                                                   "elapsed_min":  0.01
+                                               },
+                             "stage1_vc_28":  {
+                                                  "voices_in_bank":  28,
+                                                  "bank_path":  "C:\\AI_Models\\TTS\\user_emotion_refs\\emotion_bank_full_28.json",
+                                                  "elapsed_min":  2.55
+                                              },
+                             "stage2_stress_pilot":  {
+                                                         "pilot_ok":  50,
+                                                         "pilot_total":  50,
+                                                         "dead_silence":  0,
+                                                         "unstressed_4plus":  793,
+                                                         "elapsed_min":  0.09
+                                                     },
+                             "stage3_ru_v2":  {
+                                                  "pack":  "packs/voice_ru_v2.vpk",
+                                                  "clips":  7881,
+                                                  "expected":  7881,
+                                                  "complete":  true,
+                                                  "size_mb":  202.92,
+                                                  "elapsed_min":  0.1
+                                              },
+                             "stage4_en_v2":  {
+                                                  "pack":  "packs/voice_en_v2.vpk",
+                                                  "clips":  7881,
+                                                  "expected":  7881,
+                                                  "complete":  true,
+                                                  "size_mb":  148.82,
+                                                  "elapsed_min":  294.19
+                                              }
+                         }
+}
