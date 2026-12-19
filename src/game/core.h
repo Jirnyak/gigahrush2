@@ -190,7 +190,6 @@ enum class FloorStep : std::uint8_t {
     NetworkLeak,
     Panic,
     Diffusion,
-    EquipLamps,
     Perceive,
     Ai,
     AiEquip,
@@ -223,6 +222,9 @@ enum class FloorStep : std::uint8_t {
     Needs,
     LootDeadMobs,
     DropDeadHands,
+    BodyParts,
+    Anchors,
+    EquipLamps,
     WorldClock,
     Count
 };

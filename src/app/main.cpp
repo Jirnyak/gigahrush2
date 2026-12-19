@@ -545,7 +545,6 @@ int main(int argc, char** argv) {
     game::Desires& g_desires = core.tower.desires;
     std::vector<game::DetachedPiece>& antourageFalling = core.floor.antourageFalling;
     core.floor.geomEcho = true;
-    game::LampTable& g_lampTable = core.floor.lights.table;
     giga::app::LightBridgeState g_lightBridge{core.floor.lights};
     nav.set_light_cache(
         [](std::uint64_t key, game::LightVisBake& out) -> bool {
@@ -1413,6 +1412,12 @@ int main(int argc, char** argv) {
                 liftRide.phase == giga::app::LiftRide::SwapRefresh ||
                 liftRide.phase == giga::app::LiftRide::SwapDoorsNav ||
                 liftRide.phase == giga::app::LiftRide::SwapUpload;
+            if (reg.valid(player)) {
+                const Entity camE = camera_entity(reg);
+                const Anchor* seat = camE != entt::null ? reg.try_get<const Anchor>(camE) : nullptr;
+                if (seat == nullptr || seat->to != player)
+                    camera_seat(reg, player, game::body_sense_node(reg, player));
+            }
             int guard = 0;
             const auto profTickT0 = prof_now();
             while (simAccum >= kSimDt && guard++ < 8) {
@@ -1457,7 +1462,7 @@ int main(int argc, char** argv) {
                                      game::FloorStep::Diffusion);
                 prof_add(kProfDiffusion, profDiffT0);
                 const auto profPerceiveT0 = prof_now();
-                game::core_tick_rows(core, game::FloorStep::EquipLamps,
+                game::core_tick_rows(core, game::FloorStep::Perceive,
                                      game::FloorStep::Perceive);
                 prof_add(kProfAcoustics, profPerceiveT0);
                 const auto profAiT0 = prof_now();
@@ -2210,21 +2215,12 @@ int main(int argc, char** argv) {
                     }
                     break;
                 }
-                game::core_tick_rows(core, game::FloorStep::WorldClock,
+                game::core_tick_rows(core, game::FloorStep::BodyParts,
                                      game::FloorStep::WorldClock);
                 if (game::light_phase_border(simTick - 1, simTick))
                     propPassNeedsRebuild = true;
                 simAccum -= kSimDt;
             }
-            // Раз за кадр после всех тиков и до сборки тел рендером: решения тика позу не читают
-            game::body_parts_step(reg, pool, stack, activeLayer, simTick);
-            if (reg.valid(player)) {
-                const Entity camE = camera_entity(reg);
-                const Anchor* seat = camE != entt::null ? reg.try_get<const Anchor>(camE) : nullptr;
-                if (seat == nullptr || seat->to != player)
-                    camera_seat(reg, player, game::body_sense_node(reg, player));
-            }
-            anchor_step(reg);
             if (guard >= 8 && simAccum >= kSimDt) {
                 const unsigned long long dropped =
                     static_cast<unsigned long long>(simAccum / kSimDt);
@@ -2239,11 +2235,6 @@ int main(int argc, char** argv) {
             }
             prof_add(kProfTick, profTickT0);
         }
-        if (activeLayer != kInvalidLayer)
-            game::equip_lamps_step(reg, pool, activeLayer,
-                                   steer_frame_of(&stack.layer(activeLayer).gravity()),
-                                   g_lampTable.hands);
-
         int fbw = 0, fbh = 0;
         SDL_GetWindowSizeInPixels(window, &fbw, &fbh);
         float aspect = fbh > 0 ? static_cast<float>(fbw) / fbh : 1.0f;

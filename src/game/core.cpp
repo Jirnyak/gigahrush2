@@ -22,6 +22,7 @@
 #include "game/sound_cue.h"
 #include "game/witness.h"
 #include "game/xp.h"
+#include "sim/anchor.h"
 #include "sim/controller.h"
 #include "sim/physics.h"
 #include "sim/rigid.h"
@@ -155,11 +156,6 @@ void step_panic(Core& c) {
 
 void step_diffusion(Core& c) {
     diffusion_tick(c.floor.diffusion, world_of(c), c.floor.layer, tick_of(c));
-}
-
-void step_equip_lamps(Core& c) {
-    equip_lamps_step(c.floor.reg, c.tower.pool, c.floor.layer,
-                     steer_frame_of(&world_of(c).gravity()), c.floor.lights.table.hands);
 }
 
 void step_perceive(Core& c) {
@@ -360,6 +356,18 @@ void step_drop_dead_hands(Core& c) {
         drop_dead_hands(c.floor.reg, c.tower.pool, c.floor.stack, c.floor.layer);
 }
 
+void step_body_parts(Core& c) {
+    (void)body_parts_step(c.floor.reg, c.tower.pool, c.floor.stack, c.floor.layer,
+                          tick_of(c));
+}
+
+void step_anchors(Core& c) { (void)anchor_step(c.floor.reg); }
+
+void step_equip_lamps(Core& c) {
+    equip_lamps_step(c.floor.reg, c.tower.pool, c.floor.layer,
+                     steer_frame_of(&world_of(c).gravity()), c.floor.lights.table.hands);
+}
+
 void step_world_clock(Core& c) {
     Tower& t = c.tower;
     const std::uint64_t prev = t.passport.tick++;
@@ -390,7 +398,6 @@ constexpr FloorStepRow kFloorSteps[] = {
     {FloorStep::NetworkLeak, "network_leak", step_network_leak},
     {FloorStep::Panic, "panic", step_panic},
     {FloorStep::Diffusion, "diffusion", step_diffusion},
-    {FloorStep::EquipLamps, "equip_lamps", step_equip_lamps},
     {FloorStep::Perceive, "perceive", step_perceive},
     {FloorStep::Ai, "ai", step_ai},
     {FloorStep::AiEquip, "ai_equip", step_ai_equip},
@@ -423,6 +430,9 @@ constexpr FloorStepRow kFloorSteps[] = {
     {FloorStep::Needs, "needs", step_needs},
     {FloorStep::LootDeadMobs, "loot_dead_mobs", step_loot_dead_mobs},
     {FloorStep::DropDeadHands, "drop_dead_hands", step_drop_dead_hands},
+    {FloorStep::BodyParts, "body_parts", step_body_parts},
+    {FloorStep::Anchors, "anchors", step_anchors},
+    {FloorStep::EquipLamps, "equip_lamps", step_equip_lamps},
     {FloorStep::WorldClock, "world_clock", step_world_clock},
 };
 GIGA_TABLE_BY_ENUM(kFloorSteps, &FloorStepRow::step, FloorStep::Count);
