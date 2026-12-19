@@ -37,9 +37,6 @@ void Chronicle::init() {
     next_ = 0;
     plan_.assign(kPlanCapacity, Fact{});
     planCount_ = 0;
-    macroRing_.assign(kMacroCapacity, MacroEvent{});
-    macroFirst_ = 0;
-    macroNext_ = 0;
 }
 
 bool Chronicle::put(const Fact& in) {
@@ -249,20 +246,6 @@ void write_who(const NpcPool& pool, NpcHandle h, char* buf, std::size_t cap) {
     std::snprintf(buf, cap, "%s #%" PRIu32 "%s", fxName, id, dead);
 }
 
-const char* macro_kind_tag(MacroEventKind k) {
-    switch (k) {
-        case MacroEventKind::Birth:          return "birth";
-        case MacroEventKind::DeathOldAge:    return "death_age";
-        case MacroEventKind::DeathAccident:  return "death_acc";
-        case MacroEventKind::Marriage:       return "marriage";
-        case MacroEventKind::Migration:      return "migration";
-        case MacroEventKind::LevelMilestone: return "milestone";
-        case MacroEventKind::YearTurned:     return "year_turn";
-        case MacroEventKind::None:           break;
-    }
-    return "none";
-}
-
 } // namespace
 
 std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
@@ -295,58 +278,6 @@ std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
                                              : cap - 1;
 }
 
-std::uint32_t chronicle_macro_ingest(Chronicle& ch, const MacroSim& sim) {
-    const MacroEvent* ev = sim.last_events();
-    const std::uint32_t n = sim.last_event_count();
-    if (ev == nullptr || n == 0u) return 0u;
-    std::uint32_t filed = 0;
-    for (std::uint32_t i = 0; i < n; ++i) {
-        if (ch.record_macro_event(ev[i])) ++filed;
-    }
-    return filed;
-}
-
-std::size_t macro_event_line(const MacroEvent& e, const NpcPool& pool,
-                             char* out, std::size_t cap) {
-    if (out == nullptr || cap == 0u) return 0u;
-    char date[32];
-    (void)calendar_date_text(e.simTick, date, sizeof(date));
-    const char* tag = macro_kind_tag(e.kind);
-    char subj[80] = {};
-    char obj[80] = {};
-    write_who(pool, e.subject, subj, sizeof(subj));
-    write_who(pool, e.object, obj, sizeof(obj));
-    int w = 0;
-    if (e.kind == MacroEventKind::YearTurned) {
-        w = std::snprintf(out, cap, "%s %s year=%" PRIu32,
-                          date,
-                          tag, static_cast<std::uint32_t>(e.param));
-    } else if (e.object != kInvalidHandle) {
-        w = std::snprintf(out, cap,
-                          "%s %s: %s + %s | f=%d",
-                          date,
-                          tag, subj, obj, static_cast<int>(e.floor));
-    } else if (e.kind == MacroEventKind::Migration) {
-        w = std::snprintf(out, cap,
-                          "%s %s: %s | f=%d->%d",
-                          date,
-                          tag, subj, static_cast<int>(e.auxFloor),
-                          static_cast<int>(e.floor));
-    } else {
-        w = std::snprintf(out, cap,
-                          "%s %s: %s | f=%d p=%" PRIu32,
-                          date,
-                          tag, subj, static_cast<int>(e.floor),
-                          static_cast<std::uint32_t>(e.param));
-    }
-    if (w < 0) {
-        out[0] = '\0';
-        return 0u;
-    }
-    return static_cast<std::size_t>(w) < cap ? static_cast<std::size_t>(w)
-                                             : cap - 1u;
-}
-
 bool chronicle_record_host_death(Chronicle& ch, std::uint64_t tick,
                                  NpcHandle victim, NpcHandle killer,
                                  std::int16_t floor, RoomId room) {
@@ -364,9 +295,6 @@ bool chronicle_record_host_death(Chronicle& ch, std::uint64_t tick,
     const bool filed = alreadyFiled
                            ? true
                            : ch.file(tick, kVerbKill, killer, victim, floor, room);
-    (void)ch.record_macro_event(MacroEvent{
-        tick, victim, killer, floor, kNoFloorLabel, 0u,
-        MacroEventKind::DeathAccident, 0u});
     return filed;
 }
 

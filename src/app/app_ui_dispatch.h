@@ -20,7 +20,6 @@
 struct SDL_Window;
 
 namespace giga {
-struct BloknetUiState;
 class InputState;
 struct IntroFx;
 struct InvUiState;
@@ -153,9 +152,6 @@ struct GameUiDispatchCtx {
     std::vector<std::string>& consoleLog;
     std::vector<std::string>& consoleHistory;
     int& consoleHistPos;
-
-    BloknetUiState& bloknetUi;
-    int& terminalTab;
 
     InvUiState& invUi;
     Entity& lootEntity;

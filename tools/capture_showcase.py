@@ -1216,7 +1216,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         description=(
             "Automated 9-shot Visual QA Showcase capture & metrics harness for GigaHrush 2. "
             "Captures Floors 4/5/6 interiors, exteriors, props, weapons, 2K/1K/512 VRAM parity "
-            "shots, and Khrushnet Blok-Board CRT UI, inspects PNGs with PIL/NumPy, parses "
+            "shots, inspects PNGs with PIL/NumPy, parses "
             "[gpu-shot]/[report] telemetry, and emits showcase_report.json + critic-ready "
             "showcase_report.md."
         ),

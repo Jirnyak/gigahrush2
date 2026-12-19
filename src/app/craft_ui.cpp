@@ -201,8 +201,6 @@ struct CraftUiState {
     }
 };
 
-}
-
 CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                                       const game::Inventory& inv,
                                       const game::Equipped* eq,
@@ -840,6 +838,8 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
     }
 
     return req;
+}
+
 }
 
 CraftUiRequest draw_crafting_window_ui(bool* p_open,

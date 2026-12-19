@@ -27,7 +27,7 @@ const char* death_tip_ru(DeathScreenCause cause) {
     case DeathScreenCause::Unknown:
         break;
     }
-    return "СОВЕТ: обыщите ближайшие ящики и проверьте наводки в Хрущнете.";
+    return "СОВЕТ: обыщите ближайшие ящики.";
 }
 
 }

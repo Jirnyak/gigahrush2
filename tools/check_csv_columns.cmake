@@ -175,7 +175,6 @@ set(GIGA_CSV_COVERED
     "networks.csv"
     "poses.csv"
     "speech_grammar.csv"
-    "bloknet_grammar.csv"
     "names.csv"
     "factions.csv"
     "faction_relations.csv"
@@ -215,6 +214,9 @@ set(GIGA_CSV_UNCOVERED
     "prop_net.csv"
     "triggers.csv"
     "modules.csv"
+    # `bloknet_grammar.csv` — контент без генератора и читателя, ждёт модуля программы
+    # «Хрущнет»; вердикт DEAD невыразим: имена id/slot/board/weight/text_ru/note есть в других генераторах и в коде.
+    "bloknet_grammar.csv"
 )
 
 # ---------------------------------------------------------------------------
@@ -575,15 +577,6 @@ set(GIGA_CSV_COLUMNS
     "speech_grammar.csv:psi_band:LIVE:.psiBand"
     "speech_grammar.csv:ru:LIVE:kSpeechGrammarRu"
     "speech_grammar.csv:note:GEN:авторское пояснение клаузы — в код не идёт"
-    "bloknet_grammar.csv:id:GEN:ключ строки грамматики Хрущнета — уникальность и порядок в gen_bloknet_grammar.py"
-    "bloknet_grammar.csv:slot:LIVE:.slot"
-    "bloknet_grammar.csv:topic:LIVE:.topic"
-    "bloknet_grammar.csv:archetype:LIVE:.archetype"
-    "bloknet_grammar.csv:board:LIVE:.board"
-    "bloknet_grammar.csv:floor_filter:LIVE:.floorFilter"
-    "bloknet_grammar.csv:weight:LIVE:.weight"
-    "bloknet_grammar.csv:text_ru:LIVE:.textRu"
-    "bloknet_grammar.csv:note:GEN:довод строки грамматики — комментарий в таблице"
 )
 
 # Разбиение строк, переживающее `;` И `[ ]`. Перенесено из check_source_rules.cmake,

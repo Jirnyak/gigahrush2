@@ -292,7 +292,7 @@ void poll_sdl_events(ConsoleShellCtx& ctx) {
                 ctx.input.set_move_binds(game::keybind_move_binds(ctx.binds));
             } else {
                 const bool wantText = ImGui::GetIO().WantTextInput;
-                // При активном текстовом поле (поиск, пост Хрущнета, консоль) буквенные бинды
+                // При активном текстовом поле (поиск, консоль) буквенные бинды
                 // включая kBindTyping (I/ш, J/о) блокируются — пропускаем только Esc/консоль.
                 const bool typing = ctx.showConsole || wantText ||
                                     ctx.shell.window != UiWindow::None;

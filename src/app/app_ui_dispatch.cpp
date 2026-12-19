@@ -16,7 +16,6 @@
 #include "app/app_floor_io.h"
 #include "app/app_floor_setup.h"
 #include "app/app_paths.h"
-#include "app/bloknet_ui.h"
 #include "app/console_ui.h"
 #include "app/hud_ui.h"
 #include "app/save_slot.h"
@@ -287,114 +286,6 @@ const char* bind_key_name(const game::KeybindTable& binds, const char* action) {
 
 void sync_mouse_capture(GameUiDispatchCtx& ctx, bool on) {
     giga::app::sync_mouse_capture(ctx.input, ctx.window, on);
-}
-
-BloknetProcEventKind map_chron_verb_to_proc(game::VerbId v) noexcept {
-    if (v == game::kVerbKill) return BloknetProcEventKind::ChronicleKill;
-    if (v == game::kVerbStrike) return BloknetProcEventKind::ChronicleStrike;
-    if (v == game::kVerbRob) return BloknetProcEventKind::ChronicleRob;
-    if (v == game::kVerbHeal) return BloknetProcEventKind::ChronicleHeal;
-    if (v == game::kVerbToilet) return BloknetProcEventKind::ChronicleToilet;
-    return BloknetProcEventKind::None;
-}
-
-BloknetProcEventKind map_macro_kind_to_proc(game::MacroEventKind k) noexcept {
-    switch (k) {
-        case game::MacroEventKind::DeathAccident:
-            return BloknetProcEventKind::MacroAccident;
-        case game::MacroEventKind::Migration:
-            return BloknetProcEventKind::MacroMigration;
-        case game::MacroEventKind::Birth:
-            return BloknetProcEventKind::MacroBirth;
-        case game::MacroEventKind::Marriage:
-            return BloknetProcEventKind::MacroMarriage;
-        case game::MacroEventKind::YearTurned:
-            return BloknetProcEventKind::MacroYearTurn;
-        case game::MacroEventKind::DeathOldAge:
-        case game::MacroEventKind::LevelMilestone:
-        case game::MacroEventKind::None:
-            break;
-    }
-    return BloknetProcEventKind::None;
-}
-
-BloknetLiveSnap make_bloknet_snap(const GameUiDispatchCtx& ctx) {
-    BloknetLiveSnap sn{};
-    sn.floor = ctx.currentFloor;
-    sn.simTick = ctx.simTick;
-    sn.runSeed = ctx.floors.seed_of(game::kStartFloorNumber);
-    if (const game::NetworkField* nf = ctx.nav.network();
-        nf != nullptr && nf->built()) {
-        for (std::uint16_t i = 0; i < nf->outageCount; ++i) {
-            if (nf->outages[i].domain ==
-                static_cast<std::uint8_t>(game::NetworkDomain::Power))
-                ++sn.powerOutages;
-        }
-        for (std::uint16_t i = 0; i < nf->breachCount; ++i) {
-            if (nf->breaches[i].domain ==
-                static_cast<std::uint8_t>(game::NetworkDomain::Water))
-                ++sn.waterBreaches;
-        }
-    }
-    const std::uint32_t live = ctx.chron.live();
-    const std::size_t remSlots =
-        BloknetLiveSnap::kMaxChronicleLines - sn.chronicleCount;
-    const std::uint32_t take =
-        live < remSlots ? live : static_cast<std::uint32_t>(remSlots);
-    for (std::uint32_t i = 0; i < take; ++i) {
-        if (const game::Fact* f = ctx.chron.nth(live - 1u - i)) {
-            char line[192] = {};
-            if (game::fact_line(*f, ctx.pool, ctx.simTick, line, sizeof line) >
-                0) {
-                sn.chronicleLines[sn.chronicleCount++] = line;
-                if (sn.procEventCount < BloknetProcInput::kMaxEvents) {
-                    const BloknetProcEventKind ek =
-                        map_chron_verb_to_proc(f->kind);
-                    if (ek != BloknetProcEventKind::None) {
-                        BloknetProcEvent& pe =
-                            sn.procEvents[sn.procEventCount++];
-                        pe.kind = ek;
-                        pe.floor = static_cast<int>(f->floor);
-                        pe.tick = f->tick;
-                        pe.seq = f->seq;
-                        pe.factSummary = line;
-                    }
-                }
-            }
-        }
-    }
-    const std::uint32_t mLive = ctx.chron.macro_live();
-    for (std::uint32_t i = 0;
-         i < mLive && sn.procEventCount < BloknetProcInput::kMaxEvents; ++i) {
-        if (const game::MacroEvent* me = ctx.chron.macro_nth(mLive - 1u - i)) {
-            const BloknetProcEventKind ek = map_macro_kind_to_proc(me->kind);
-            if (ek == BloknetProcEventKind::None) continue;
-            char mline[192] = {};
-            if (game::macro_event_line(*me, ctx.pool, mline, sizeof mline) >
-                0u) {
-                BloknetProcEvent& pe = sn.procEvents[sn.procEventCount++];
-                pe.kind = ek;
-                pe.floor = static_cast<int>(me->floor);
-                pe.auxFloor = static_cast<int>(me->auxFloor);
-                pe.tick = me->simTick;
-                pe.seq = mLive - i;
-                pe.param = static_cast<std::uint32_t>(me->param);
-                pe.factSummary = mline;
-            }
-        }
-    }
-    if (ctx.reg.valid(ctx.player)) {
-        if (const auto* rs = ctx.reg.try_get<const game::RpgStats>(ctx.player)) {
-            const std::uint16_t maxPsi =
-                game::body_max_psi(ctx.reg, ctx.player, ctx.simTick);
-            if (maxPsi > 0u) {
-                sn.psi01 = std::clamp(
-                    static_cast<float>(rs->psi) / static_cast<float>(maxPsi),
-                    0.0f, 1.0f);
-            }
-        }
-    }
-    return sn;
 }
 
 game::ConvContext build_conv_ctx(GameUiDispatchCtx& ctx) {
@@ -912,100 +803,21 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
 }
 
 void draw_craft_modal(GameUiDispatchCtx& ctx) {
-    static bool wasCraftOpen = false;
-    if (ctx.shell.window != UiWindow::Craft || !ctx.reg.valid(ctx.player)) {
-        wasCraftOpen = false;
+    if (ctx.shell.window != UiWindow::Craft || !ctx.reg.valid(ctx.player))
         return;
-    }
     const game::InteractId bench = craft_station_under_aim(ctx.reg, ctx.focus);
-    const bool isTerminal = bench != game::kNoInteract &&
-                            game::interact_def(bench).kind == game::InteractKind::Terminal;
-    if (!wasCraftOpen) {
-        wasCraftOpen = true;
-        ctx.terminalTab = isTerminal ? 1 : 0;
-    }
-    if (!isTerminal) ctx.terminalTab = 0;
-
     if (const auto* nrk = ctx.reg.try_get<const game::NpcRef>(ctx.player)) {
         if (ctx.pool.valid(nrk->id)) {
             bool craftOpen = true;
-            if (isTerminal) {
-                const ImGuiViewport* vp = ImGui::GetMainViewport();
-                const float maxW = std::max(280.0f, vp->WorkSize.x - 16.0f);
-                const float maxH = std::max(240.0f, vp->WorkSize.y - 16.0f);
-                const float winW = std::clamp(
-                    vp->WorkSize.x * 0.88f, std::min(560.0f, maxW),
-                    std::min(1240.0f, maxW));
-                const float winH = std::clamp(
-                    vp->WorkSize.y * 0.88f, std::min(400.0f, maxH),
-                    std::min(840.0f, maxH));
-                static float s_termVpW = 0.0f;
-                static float s_termVpH = 0.0f;
-                const bool termVpChanged =
-                    std::abs(vp->WorkSize.x - s_termVpW) > 1.0f ||
-                    std::abs(vp->WorkSize.y - s_termVpH) > 1.0f;
-                s_termVpW = vp->WorkSize.x;
-                s_termVpH = vp->WorkSize.y;
-                const ImGuiCond termCond = termVpChanged ? ImGuiCond_Always : ImGuiCond_Appearing;
-                ImGui::SetNextWindowPos(
-                    ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.5f,
-                           vp->WorkPos.y + vp->WorkSize.y * 0.5f),
-                    termCond, ImVec2(0.5f, 0.5f));
-                ImGui::SetNextWindowSize(ImVec2(winW, winH), termCond);
-                ImGui::SetNextWindowSizeConstraints(
-                    ImVec2(std::min(280.0f, maxW), std::min(240.0f, maxH)),
-                    ImVec2(maxW, maxH));
-                const ImGuiWindowFlags tflags =
-                    ImGuiWindowFlags_NoCollapse |
-                    (ctx.terminalTab == 1
-                         ? (ImGuiWindowFlags_NoScrollbar |
-                            ImGuiWindowFlags_NoScrollWithMouse)
-                         : ImGuiWindowFlags_None);
-                if (ImGui::Begin("ТЕРМИНАЛ · ЭВМ-86###terminal_win", &craftOpen,
-                                 tflags)) {
-                    if (!ImGui::IsAnyItemActive()) {
-                        if (ImGui::IsKeyPressed(ImGuiKey_1, false)) ctx.terminalTab = 1;
-                        else if (ImGui::IsKeyPressed(ImGuiKey_2, false)) ctx.terminalTab = 0;
-                    }
-                    if (ImGui::Button(ctx.terminalTab == 1 ? "[1 · ХРУЩНЕТ]"
-                                                           : " 1 · ХРУЩНЕТ "))
-                        ctx.terminalTab = 1;
-                    ImGui::SameLine();
-                    if (ImGui::Button(ctx.terminalTab == 0 ? "[2 · СБОРКА]"
-                                                           : " 2 · СБОРКА "))
-                        ctx.terminalTab = 0;
-                    ImGui::Separator();
-                    if (ctx.terminalTab == 1) {
-                        const BloknetLiveSnap bsnap = make_bloknet_snap(ctx);
-                        draw_bloknet_panel(ctx.bloknetUi, bsnap);
-                    } else {
-                        const game::Equipped* ceq =
-                            ctx.reg.try_get<const game::Equipped>(ctx.player);
-                        const CraftUiRequest crq = draw_crafting_panel_ui(
-                            ctx.crafting, ctx.pool.inventory(nrk->id), ceq, bench);
-                        if (crq.kind != CraftUiRequest::Kind::None &&
-                            ctx.pendingCraftReq.kind == CraftUiRequest::Kind::None)
-                            ctx.pendingCraftReq = crq;
-                    }
-                    if (!ImGui::IsAnyItemActive() &&
-                        (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                         ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))) {
-                        craftOpen = false;
-                    }
-                }
-                ImGui::End();
-            } else {
-                const game::Equipped* ceq =
-                    ctx.reg.try_get<const game::Equipped>(ctx.player);
-                const CraftUiRequest crq = draw_crafting_window_ui(
-                    &craftOpen, ctx.crafting, ctx.pool.inventory(nrk->id), ceq,
-                    bench);
-                if (crq.kind != CraftUiRequest::Kind::None &&
-                    ctx.pendingCraftReq.kind == CraftUiRequest::Kind::None)
-                    ctx.pendingCraftReq = crq;
-            }
+            const game::Equipped* ceq =
+                ctx.reg.try_get<const game::Equipped>(ctx.player);
+            const CraftUiRequest crq = draw_crafting_window_ui(
+                &craftOpen, ctx.crafting, ctx.pool.inventory(nrk->id), ceq,
+                bench);
+            if (crq.kind != CraftUiRequest::Kind::None &&
+                ctx.pendingCraftReq.kind == CraftUiRequest::Kind::None)
+                ctx.pendingCraftReq = crq;
             if (!craftOpen) {
-                wasCraftOpen = false;
                 ctx.shell.close_window();
                 if (ctx.shell.playing() && !ctx.showConsole)
                     sync_mouse_capture(ctx, true);
@@ -2561,7 +2373,6 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                 ImGui::CalcTextSize(actBuf).x,
                 ImGui::CalcTextSize(invBuf).x,
                 ImGui::CalcTextSize(saveBuf).x,
-                ImGui::CalcTextSize("Хрущнет").x,
             });
             const float keyColW = std::clamp(maxKeyW + 18.0f, 120.0f, hintW * 0.38f);
             if (ImGui::BeginTable("##hint_rows", 2,
@@ -2578,9 +2389,8 @@ void draw_screens(GameUiDispatchCtx& ctx) {
                 hint_row(moveBuf, "Движение и прыжок");
                 hint_row(lookBuf, "Обзор и свободный курсор");
                 hint_row(actBuf,
-                         "Действие: двери, ящики, жильцы, станки, терминал Хрущнета, лифт");
-                hint_row("Хрущнет",
-                         "Блокнет и доски стояка — на терминалах; программы ЭВМ — в разговоре с жильцом");
+                         "Действие: двери, ящики, жильцы, станки, лифт");
+                hint_row("ЭВМ", "Программы ЭВМ — в разговоре с жильцом");
                 hint_row(invBuf, "Рюкзак (клик — надеть) / книжка и навыки / нужда");
                 hint_row(saveBuf, "Быстрая запись / загрузка / пауза");
                 ImGui::EndTable();

@@ -17,11 +17,6 @@ struct CraftUiRequest {
 };
 static_assert(std::is_trivially_copyable_v<CraftUiRequest>);
 
-CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
-                                      const game::Inventory& inv,
-                                      const game::Equipped* eq,
-                                      game::InteractId currentStation);
-
 CraftUiRequest draw_crafting_window_ui(bool* p_open,
                                        const game::CraftingState& crafting,
                                        const game::Inventory& inv,

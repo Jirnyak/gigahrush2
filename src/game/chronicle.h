@@ -78,7 +78,6 @@ constexpr bool fact_running(const Fact& f, std::uint64_t now) {
 class Chronicle {
 public:
     static constexpr std::uint32_t kCapacity = 4096;
-    static constexpr std::uint32_t kMacroCapacity = 256;
     static constexpr std::uint32_t kPlanCapacity = 1024;
 
     // корзин = фактов: различных комнат в кольце не больше, чем фактов в нём
@@ -105,20 +104,6 @@ public:
         return i < planCount_ ? &plan_[i] : nullptr;
     }
 
-    bool record_macro_event(const MacroEvent& e) {
-        if (e.kind == MacroEventKind::None) return false;
-        if (macroRing_.empty()) macroRing_.assign(kMacroCapacity, MacroEvent{});
-        const std::uint32_t seq = macroNext_++;
-        if (macroNext_ - macroFirst_ > kMacroCapacity) ++macroFirst_;
-        macroRing_[seq % kMacroCapacity] = e;
-        return true;
-    }
-    std::uint32_t macro_filed() const { return macroNext_; }
-    std::uint32_t macro_live() const { return macroNext_ - macroFirst_; }
-    const MacroEvent* macro_nth(std::uint32_t i) const {
-        if (i >= macro_live()) return nullptr;
-        return &macroRing_[(macroFirst_ + i) % kMacroCapacity];
-    }
 
     std::uint32_t filed() const { return next_; }
     std::uint32_t forgotten() const { return first_; }
@@ -158,9 +143,6 @@ private:
     std::vector<Fact> plan_;
     std::uint32_t planCount_ = 0;
 
-    std::vector<MacroEvent> macroRing_;
-    std::uint32_t macroFirst_ = 0;
-    std::uint32_t macroNext_ = 0;
 };
 
 // «РЯДОМ»: что помнит ЭТА комната этого этажа — все роды, у каждого своё окно.
@@ -190,12 +172,6 @@ std::uint32_t chronicle_floor_recent(const Chronicle& ch, std::int16_t floor,
 std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
                       char* out, std::size_t cap);
 
-std::uint32_t chronicle_macro_ingest(Chronicle& ch, const MacroSim& sim);
-
-
-std::size_t macro_event_line(const MacroEvent& e, const NpcPool& pool,
-                             char* out, std::size_t cap);
-
 bool chronicle_record_host_death(Chronicle& ch, std::uint64_t tick,
                                  NpcHandle victim, NpcHandle killer,
                                  std::int16_t floor, RoomId room);
@@ -210,5 +186,4 @@ GIGA_ROW_BYTES(giga::game::Fact, 56);
 
 GIGA_PO2(giga::game::Chronicle::kCapacity);
 GIGA_PO2(giga::game::Chronicle::kBuckets);
-GIGA_PO2(giga::game::Chronicle::kMacroCapacity);
 GIGA_PO2(giga::game::Chronicle::kPlanCapacity);

@@ -37,7 +37,6 @@
 #include "app/app_save_bridge.h"
 #include "app/app_telemetry.h"
 #include "app/app_ui_dispatch.h"
-#include "app/bloknet_ui.h"
 #include "app/console_ui.h"
 #include "app/cpuid_guard.h"
 #include "app/craft_ui.h"
@@ -863,8 +862,6 @@ int main(int argc, char** argv) {
 
     game::Console console;
     giga::app::register_shell_commands(console);
-    BloknetUiState bloknetUi{};
-    int terminalTab = 0;
     audio::AudioSystem audioSys;
     const bool soundOn = cliSoundSet ? cliSound : !autoStand;
     if (soundOn) {
@@ -2148,8 +2145,6 @@ int main(int argc, char** argv) {
                 .consoleLog = consoleLog,
                 .consoleHistory = consoleHistory,
                 .consoleHistPos = consoleHistPos,
-                .bloknetUi = bloknetUi,
-                .terminalTab = terminalTab,
                 .invUi = invUi,
                 .lootEntity = lootEntity,
                 .lootIsCorpse = lootIsCorpse,
