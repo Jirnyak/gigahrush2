@@ -416,6 +416,89 @@ constexpr VtFurnSpec kVtVerbFurn[] = {
     {PropId::DrinkingFountain, interact_row("drinking_fountain")},
 };
 
+struct VtStandSpot {
+    std::int16_t cx = 0, cy = 0, cz = 0;
+    std::uint8_t floorFace = 0;
+    std::uint8_t backFace = 0;
+};
+
+constexpr int kVtStandSpots = 8;
+
+int vt_stand_spots(const World& world, const FloorRooms& rooms, RoomId id,
+                   std::uint32_t salt, VtStandSpot* out) {
+    const auto boxes = rooms.room_boxes(id);
+    if (boxes.empty() || rooms.roomAt.empty()) return 0;
+    const MacroGrid& grid = world.grid();
+    GravityFrame frames[kMaxGravityFrames];
+    const int nFrames = gravity_frames(world.gravity(), frames);
+    bool tangent[3] = {false, false, false};
+    for (int i = 0; i < nFrames; ++i) {
+        tangent[frames[i].tanA] = true;
+        tangent[frames[i].tanB] = true;
+    }
+    std::uint32_t score[kVtStandSpots];
+    int n = 0;
+    for (const RoomBox& b : boxes)
+        for (int dz = 0; dz < b.sz; ++dz)
+            for (int dy = 0; dy < b.sy; ++dy)
+                for (int dx = 0; dx < b.sx; ++dx) {
+                    const int c[3] = {b.x + dx, b.y + dy, b.z + dz};
+                    const int wx = wrap_macro(c[0]);
+                    const int wy = wrap_macro(c[1]);
+                    const int wz = wrap_macro(c[2]);
+                    if (rooms.roomAt[macro_index(wx, wy, wz)] != id) continue;
+                    if (grid.mask(c[0], c[1], c[2]).full()) continue;
+                    const std::uint32_t sc = spatial_hash(wx, wy, wz, salt);
+                    int at = n;
+                    while (at > 0 && score[at - 1] > sc) --at;
+                    if (at >= kVtStandSpots) continue;
+                    int up = -1;
+                    for (int i = 0; i < nFrames && up < 0; ++i) {
+                        int s[3] = {c[0], c[1], c[2]};
+                        s[frames[i].axis] -= frames[i].upSign;
+                        if (grid.cell(s[0], s[1], s[2]) == kCellAir) continue;
+                        const SurfaceFace f = surface_face_at(
+                            grid, s[0], s[1], s[2],
+                            anchor_face_pack(frames[i].axis, frames[i].upSign));
+                        if (f.columns > 0 && anchor_alive(world, anchor_from_surface(f)))
+                            up = i;
+                    }
+                    if (up < 0) continue;
+                    const int upAxis = frames[up].axis;
+                    const int upSign = frames[up].upSign;
+                    std::uint8_t walls[6];
+                    std::uint32_t nWalls = 0;
+                    for (int a = 0; a < 3; ++a) {
+                        if (a == upAxis || !tangent[a]) continue;
+                        for (int sg = -1; sg <= 1; sg += 2) {
+                            int w[3] = {c[0], c[1], c[2]};
+                            w[a] += sg;
+                            if (grid.cell(w[0], w[1], w[2]) == kCellAir) continue;
+                            if (surface_face_at(grid, w[0], w[1], w[2],
+                                                anchor_face_pack(a, -sg))
+                                    .columns == 0)
+                                continue;
+                            walls[nWalls++] = anchor_face_pack(a, -sg);
+                        }
+                    }
+                    if (nWalls == 0) continue;
+                    for (int k = n < kVtStandSpots ? n : kVtStandSpots - 1; k > at; --k) {
+                        score[k] = score[k - 1];
+                        out[k] = out[k - 1];
+                    }
+                    score[at] = sc;
+                    int sup[3] = {c[0], c[1], c[2]};
+                    sup[upAxis] -= upSign;
+                    out[at] = VtStandSpot{static_cast<std::int16_t>(sup[0]),
+                                          static_cast<std::int16_t>(sup[1]),
+                                          static_cast<std::int16_t>(sup[2]),
+                                          anchor_face_pack(upAxis, upSign),
+                                          walls[(sc >> 16) % nWalls]};
+                    if (n < kVtStandSpots) ++n;
+                }
+    return n;
+}
+
 }
 
 std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out) {
@@ -1223,16 +1306,15 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
         const std::uint32_t rh =
             hash_u32(salt ^ (static_cast<std::uint32_t>(id) * 0x85EBCA6Bu));
 
-        StandSpot spots[kMaxStandSpots];
-        const int nSpots = room_stand_spots(world, ctx.rooms, id,
-                                            rh ^ 0x51ED270Bu, spots,
-                                            kMaxStandSpots);
+        VtStandSpot spots[kVtStandSpots];
+        const int nSpots =
+            vt_stand_spots(world, ctx.rooms, id, rh ^ 0x51ED270Bu, spots);
         int used = 0;
         for (const VtFurnSpec& fs : kVtVerbFurn) {
             if (used >= nSpots) break;
             if (!interact_fits_room(fs.interact, decl)) continue;
             for (int si = used; si < nSpots; ++si) {
-                const StandSpot& sp = spots[si];
+                const VtStandSpot& sp = spots[si];
                 if (vt_try_stand_prop(reg, world, layer, occupied,
                                       ctx.number, rh, sp.cx, sp.cy, sp.cz,
                                       sp.floorFace, sp.backFace, fs.prop,
@@ -1246,7 +1328,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
             }
         }
         if (used < nSpots) {
-            const StandSpot& sp = spots[used];
+            const VtStandSpot& sp = spots[used];
             const VtCrateKind ck = herm
                 ? kVtCrateGuard
                 : (decl[kVerbToilet] > 0 ? kVtCrateMed : kVtCrateWorkshop);
