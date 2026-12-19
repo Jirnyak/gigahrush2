@@ -84,11 +84,8 @@ StandSpot                    # khrushi,padic
 attach_prop_interact         # khrushi,padic
 interact_fits_room           # khrushi,padic
 kMaxStandSpots               # khrushi,padic
-place_prop_hanging           # khrushi,padic
-place_prop_standing          # khrushi,padic
 put_prop                     # infirmary
 room_stand_spots             # khrushi,padic
-spawn_prop_from_id           # khrushi
 
 # --- game/prop_table.h
 PropId                       # blame,khrushi,padic

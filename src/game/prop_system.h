@@ -27,13 +27,6 @@ enum class PropFallMode : std::uint8_t {
 
 using giga::SubVoxelAnchor;
 
-inline float prop_wall_yaw(std::uint8_t face) {
-    const int axis = anchor_face_axis(face);
-    const int dir = anchor_face_dir(face);
-    if (axis == 0) return static_cast<float>(dir) * 1.5707963267948966f;
-    return axis == 1 && dir > 0 ? 3.1415926535897932f : 0.0f;
-}
-
 struct Interactable {
     using Kind = InteractKind;
     Kind kind = Kind::Terminal;
@@ -74,11 +67,6 @@ struct PropOf {
 Entity put_prop(Registry& reg, LayerId layer, PropId id,
                 const SubVoxelAnchor& anchor, const vec3& pos, const quat& q);
 
-Entity spawn_prop_from_id(Registry& reg, const World& world, const vec3& worldPos,
-                          const SubVoxelAnchor& anchor, PropId id,
-                          LayerId layer = 0, float yaw = 0.0f, std::uint8_t flags = 0,
-                          bool gateAnchor = true);
-
 Entity spawn_prop_body(Registry& reg, LayerId layer, const vec3& pos,
                        const vec3& vel, const quat& q, PropId id, float massKg);
 
@@ -89,18 +77,6 @@ void prop_detach(Registry& reg, Entity prop, EventBus& bus,
 
 
 std::uint32_t clear_layer_props(Registry& reg, LayerId layer);
-
-Entity place_prop_standing(Registry& reg, const World& world, LayerId layer,
-                           int floorCx, int floorCy, int floorCz,
-                           std::uint8_t floorFace, std::uint8_t backFace,
-                           PropId id);
-
-Entity place_prop_hanging(Registry& reg, const World& world, LayerId layer,
-                          int supCx, int supCy, int supCz,
-                          std::uint8_t hangFace, PropId id, float dropM,
-                          float yaw = 0.0f);
-
-quat prop_orient_on_face(std::uint8_t face, float spin);
 
 struct StandSpot {
     std::int16_t cx = 0, cy = 0, cz = 0; // клетка ПОЛА, НЕврапнутая

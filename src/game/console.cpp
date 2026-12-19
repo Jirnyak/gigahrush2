@@ -1098,6 +1098,22 @@ Entity console_put_at(Registry& reg, const World& world, LayerId layer, int cx, 
     return put_prop(reg, layer, id, anchor, pos, q);
 }
 
+quat orient_on_face(std::uint8_t face, float spin) {
+    if (face >= 6 || !std::isfinite(spin)) return quat{};
+    const int axis = anchor_face_axis(face);
+    const float dir = static_cast<float>(anchor_face_dir(face));
+    quat tilt{};
+    constexpr float kHalfPi = 1.5707963267948966f;
+    if (axis == 2) {
+        if (dir < 0.0f) tilt = quat{1.0f, 0.0f, 0.0f, 0.0f};
+    } else {
+        const float a = (axis == 0 ? dir : -dir) * kHalfPi * 0.5f;
+        tilt = axis == 0 ? quat{0.0f, std::sin(a), 0.0f, std::cos(a)}
+                         : quat{std::sin(a), 0.0f, 0.0f, std::cos(a)};
+    }
+    return quat_mul(tilt, quat_about_z(spin));
+}
+
 Entity place_ahead(ConsoleContext& ctx, PropId id, const char* who, char* out,
                    std::size_t cap, vec3* placed) {
     if (!ctx.ecs || !ctx.stack || ctx.player == entt::null ||
@@ -1152,7 +1168,7 @@ Entity place_ahead(ConsoleContext& ctx, PropId id, const char* who, char* out,
             vox[a] = static_cast<int>(std::floor(spot[a] / kVoxelSize));
         const auto su = static_cast<std::uint8_t>(wrapi(vox[gf.tanA], kSubDim));
         const auto sv = static_cast<std::uint8_t>(wrapi(vox[gf.tanB], kSubDim));
-        const quat q = prop_orient_on_face(face, spin);
+        const quat q = orient_on_face(face, spin);
         int sup[3];
         for (int a = 0; a < 3; ++a)
             sup[a] = static_cast<int>(std::floor(static_cast<float>(vox[a]) /
