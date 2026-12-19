@@ -23,11 +23,15 @@ constexpr CellType kGrowth = material_row("flesh");
 
 // четыре клуба по 27 атомов (куб 3×3×3, 0,42 м³) на тик — 13 500 атомов тумана в секунду
 constexpr std::uint32_t kPuffsPerTick = 4;
-constexpr std::uint32_t kPuffAtoms = 27;
 
 // нарост на стене раз в 16 тиков (8 в секунду), 12 атомов — ком в 0,19 м³
 constexpr std::uint64_t kGrowthPeriodTicks = 16;
 constexpr std::uint32_t kGrowthAtoms = 12;
+
+// язва в стене с тем же тактом и объёмом, на полтакта позже нароста
+constexpr std::uint64_t kSorePhaseTicks = kGrowthPeriodTicks / 2;
+constexpr std::uint32_t kSoreAtoms = kGrowthAtoms;
+constexpr std::uint32_t kSoreSalt = 0x7F4A7C15u;
 
 // проб места на одну запись: шар этажа наполовину твёрд, четыре пробы находят воздух 15 раз из 16
 constexpr std::uint32_t kPlaceTries = 4;
@@ -84,8 +88,8 @@ bool solid_at(const World& w, const vec3& p) {
     return m != kCellAir && material_phase(m) == MatPhase::Solid;
 }
 
-// луч вдоль оси до первой тверди: последний атом воздуха перед ней — место нароста
-bool wall_ahead(const World& w, const vec3& from, std::uint32_t h, vec3& out) {
+// луч вдоль оси до первой тверди: air — последний атом перед ней, wall — первый атом тверди
+bool wall_ahead(const World& w, const vec3& from, std::uint32_t h, vec3& air, vec3& wall) {
     const int axis = static_cast<int>(h % 3u);
     const float step = (h & 4u) != 0 ? kVoxelSize : -kVoxelSize;
     vec3 prev = from;
@@ -95,7 +99,8 @@ bool wall_ahead(const World& w, const vec3& from, std::uint32_t h, vec3& out) {
         else if (axis == 1) q.y = wrapf(q.y + step, kWorldExtent);
         else q.z = wrapf(q.z + step, kWorldExtent);
         if (solid_at(w, q)) {
-            out = prev;
+            air = prev;
+            wall = q;
             return true;
         }
         prev = q;
@@ -103,31 +108,72 @@ bool wall_ahead(const World& w, const vec3& from, std::uint32_t h, vec3& out) {
     return false;
 }
 
+vec3 atom_near(const vec3& p, int dx, int dy, int dz) {
+    return vec3{p.x + static_cast<float>(dx) * kVoxelSize,
+                p.y + static_cast<float>(dy) * kVoxelSize,
+                p.z + static_cast<float>(dz) * kVoxelSize};
+}
+
+Place place_at(const vec3& p) { return place_at_metres(p.x, p.y, p.z); }
+
+void puff(AnomalyCall& a, const vec3& p) {
+    for (int dz = -1; dz <= 1; ++dz)
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx) {
+                const vec3 q = atom_near(p, dx, dy, dz);
+                if (atom_at(*a.world, q) == kCellAir) (void)anomaly_put(a, place_at(q), kFog);
+            }
+}
+
+void lump(AnomalyCall& a, const vec3& p, CellType mat, std::uint32_t atoms, bool intoSolid) {
+    for (int ring = 0; ring <= 3; ++ring)
+        for (int dz = -1; dz <= 1; ++dz)
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx) {
+                    if (atoms == 0) return;
+                    if (dx * dx + dy * dy + dz * dz != ring) continue;
+                    const vec3 q = atom_near(p, dx, dy, dz);
+                    if (solid_at(*a.world, q) != intoSolid) continue;
+                    if (anomaly_put(a, place_at(q), mat)) --atoms;
+                }
+}
+
 void pour_fog(AnomalyCall& a, float radius) {
     const std::uint32_t tick = static_cast<std::uint32_t>(a.elapsed);
-    for (std::uint32_t puff = 0; puff < kPuffsPerTick; ++puff) {
+    for (std::uint32_t n = 0; n < kPuffsPerTick; ++n) {
         for (std::uint32_t t = 0; t < kPlaceTries; ++t) {
             vec3 p;
-            if (!ball_point(a, radius, hash3(a.seed, tick, puff * kPlaceTries + t), p)) continue;
+            if (!ball_point(a, radius, hash3(a.seed, tick, n * kPlaceTries + t), p)) continue;
             if (atom_at(*a.world, p) != kCellAir) continue;
-            (void)anomaly_pour(a, p, kFog, kPuffAtoms);
+            puff(a, p);
             break;
         }
     }
 }
 
-void grow_walls(AnomalyCall& a, float radius) {
-    if (a.elapsed % kGrowthPeriodTicks != 0) return;
+bool wall_point(AnomalyCall& a, float radius, std::uint32_t salt, vec3& air, vec3& wall) {
     const std::uint32_t tick = static_cast<std::uint32_t>(a.elapsed);
     for (std::uint32_t t = 0; t < kPlaceTries * kPlaceTries; ++t) {
-        const std::uint32_t h = hash3(a.seed ^ kGrowthSalt, tick, t);
+        const std::uint32_t h = hash3(a.seed ^ salt, tick, t);
         vec3 p;
-        vec3 at;
         if (!ball_point(a, radius, h, p) || solid_at(*a.world, p)) continue;
-        if (!wall_ahead(*a.world, p, hash_u32(h), at)) continue;
-        (void)anomaly_pour(a, at, kGrowth, kGrowthAtoms);
-        return;
+        if (wall_ahead(*a.world, p, hash_u32(h), air, wall)) return true;
     }
+    return false;
+}
+
+void grow_walls(AnomalyCall& a, float radius) {
+    if (a.elapsed % kGrowthPeriodTicks != 0) return;
+    vec3 air;
+    vec3 wall;
+    if (wall_point(a, radius, kGrowthSalt, air, wall)) lump(a, air, kGrowth, kGrowthAtoms, false);
+}
+
+void sore_walls(AnomalyCall& a, float radius) {
+    if (a.elapsed % kGrowthPeriodTicks != kSorePhaseTicks) return;
+    vec3 air;
+    vec3 wall;
+    if (wall_point(a, radius, kSoreSalt, air, wall)) lump(a, wall, kCellAir, kSoreAtoms, true);
 }
 
 } // namespace
@@ -137,6 +183,7 @@ void samosbor_act(AnomalyCall& a) {
     claim_ball(a, radius);
     pour_fog(a, radius);
     grow_walls(a, radius);
+    sore_walls(a, radius);
 }
 
 } // namespace giga::game

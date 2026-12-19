@@ -269,8 +269,8 @@ void regrow_check(std::vector<RegrowAtom>& ring, std::uint32_t& verifies,
         w.subfields().find<CellType>(kSubMaterialName);
     for (auto& ca : ring) {
         if (ca.key == 0 && ca.was == 0) continue;
-        const std::size_t ci = ca.key >> 9;
-        const int bit = static_cast<int>(ca.key & 511u);
+        const std::size_t ci = place_cell(Place{ca.key});
+        const int bit = place_atom(Place{ca.key});
         if (ci >= kMacroCells) {
             ca.key = 0;
             ca.was = 0;

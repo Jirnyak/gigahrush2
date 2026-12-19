@@ -512,7 +512,7 @@ void carve_show(ConsoleShellCtx& ctx, const CarvedVoxel* destroyed, std::size_t 
         for (std::size_t i = 0; i < nd; ++i) {
             const CarvedVoxel& v = destroyed[i];
             ctx.prof.regrowRing[ctx.prof.regrowHead] =
-                RegrowAtom{(v.cell << 9) | v.bit, v.mat};
+                RegrowAtom{place_of_index(v.cell, v.bit).key, v.mat};
             ctx.prof.regrowHead = (ctx.prof.regrowHead + 1) % kRegrowCap;
         }
     }
@@ -630,7 +630,7 @@ void step_console_paint_and_carve(ConsoleShellState& st, ConsoleShellCtx& ctx) {
                              ctx.carveScratch, ctx.carveResult);
             if (rem > 0) carve_settle(ctx, op.seed);
             for (const CarvedVoxel& v : ctx.carveResult.destroyed)
-                st.carveProbeAtoms.emplace_back((v.cell << 9) | v.bit, v.mat);
+                st.carveProbeAtoms.emplace_back(place_of_index(v.cell, v.bit).key, v.mat);
             std::fprintf(stderr,
                          "[carve-probe] hit %llu at "
                          "(%.1f,%.1f,%.1f) removed %d (det %zu, "
@@ -651,8 +651,8 @@ void step_console_paint_and_carve(ConsoleShellState& st, ConsoleShellCtx& ctx) {
             CellType firstMat = 0;
             for (auto& [k, was] : st.carveProbeAtoms) {
                 (void)was;
-                const std::size_t ci = k >> 9;
-                const int bit = static_cast<int>(k & 511u);
+                const std::size_t ci = place_cell(Place{k});
+                const int bit = place_atom(Place{k});
                 const CellType* pg = pf ? pf->page(ci) : nullptr;
                 CellType m = kCellAir;
                 if (pg)

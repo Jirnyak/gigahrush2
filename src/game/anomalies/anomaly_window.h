@@ -64,29 +64,28 @@ inline bool anomaly_claim(AnomalyCall& a, int cx, int cy, int cz) {
     return true;
 }
 
-inline std::uint32_t anomaly_pour(AnomalyCall& a, const vec3& pos, CellType mat,
-                                  std::uint32_t atoms) {
+inline bool anomaly_put(AnomalyCall& a, Place at, CellType mat) {
     AnomalyWrites& w = *a.writes;
-    const std::uint32_t grant = atoms < w.atomsLeft ? atoms : w.atomsLeft;
-    w.refused += atoms - grant;
-    if (grant == 0) return 0;
-    std::vector<std::uint32_t>& cells = *w.matter;
-    const std::size_t first = cells.size();
-    // твёрдое вытесняет среду, среда льётся только в воздух: иначе туман запер бы наросты
-    const MatterWriteMode mode = material_phase(mat) == MatPhase::Solid
-                                     ? MatterWriteMode::ReplaceAirAndMedium
-                                     : MatterWriteMode::AirOnly;
-    const MatterWriteResult res = write_matter_point(*w.world, pos, mat,
-                                                     static_cast<int>(grant), grant, mode,
-                                                     cells);
-    if (res.maskChanged) {
-        w.geometry->insert(w.geometry->end(), cells.begin() + static_cast<std::ptrdiff_t>(first),
-                           cells.end());
-        cells.resize(first);
+    if (w.atomsLeft == 0) {
+        ++w.refused;
+        return false;
     }
-    w.atomsLeft -= res.written;
-    w.written += res.written;
-    return res.written;
+    const int cell = static_cast<int>(place_cell(at));
+    const int atom = place_atom(at);
+    std::vector<std::uint32_t>& cells = *w.matter;
+    bool mask = false;
+    const MatterAtomStatus st = write_matter_atom(
+        *w.world, cell % kMacroDim, (cell / kMacroDim) % kMacroDim,
+        cell / (kMacroDim * kMacroDim), atom % kSubDim, (atom / kSubDim) % kSubDim,
+        atom / (kSubDim * kSubDim), mat, MatterWriteMode::Replace, &cells, &mask);
+    if (st != MatterAtomStatus::Written) return false;
+    if (mask) {
+        w.geometry->push_back(cells.back());
+        cells.pop_back();
+    }
+    --w.atomsLeft;
+    ++w.written;
+    return true;
 }
 
 } // namespace giga::game

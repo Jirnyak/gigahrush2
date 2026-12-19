@@ -709,7 +709,7 @@ if(GIGA_BUILD_TESTS)
     giga_target_flags(medium_test OFF)
     add_test(NAME medium_test COMMAND medium_test)
     set_tests_properties(medium_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "4352/4352 checks passed")
+        PASS_REGULAR_EXPRESSION "4343/4343 checks passed")
 
     # GPU-верле антуража — headless-прогон НАСТОЯЩЕГО verlet_sim.comp.spv
     # (verlet-merge.md инкремент 1, 2026-08-31). До него план честно писал

@@ -16,7 +16,7 @@ namespace {
 static_assert(kSubDim == 8,
               "pack_key/unpack_key/key_at hardcode the 8^3 sub-voxel packing");
 inline std::uint32_t pack_key(std::uint32_t ci, std::uint32_t bit) {
-    return (ci << 9) | bit;
+    return place_of_index(ci, static_cast<int>(bit)).key;
 }
 
 struct SubCoord {
@@ -914,10 +914,10 @@ void set_sub_material(World& w, int cx, int cy, int cz, int sx, int sy, int sz,
                             MatterWriteMode::Replace, nullptr);
 }
 
-MatterWriteResult write_matter_point(World& w, const vec3& pos, CellType mat,
-                                     int count, std::uint32_t maxAtoms,
-                                     MatterWriteMode mode,
-                                     std::vector<std::uint32_t>& dirtyCells) {
+static MatterWriteResult write_matter_point(World& w, const vec3& pos, CellType mat,
+                                            int count, std::uint32_t maxAtoms,
+                                            MatterWriteMode mode,
+                                            std::vector<std::uint32_t>& dirtyCells) {
     ++g_matterCounters.calls;
     MatterWriteResult res;
     if (count <= 0 || mat >= kMatCount ||

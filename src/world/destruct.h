@@ -143,11 +143,6 @@ std::uint32_t write_matter_bits(World& w, int cx, int cy, int cz, int wz,
                                 std::uint64_t bits, CellType mat,
                                 std::vector<std::uint32_t>* dirtyCells = nullptr);
 
-MatterWriteResult write_matter_point(World& w, const vec3& pos, CellType mat,
-                                     int count, std::uint32_t maxAtoms,
-                                     MatterWriteMode mode,
-                                     std::vector<std::uint32_t>& dirtyCells);
-
 MatterWriteResult write_matter_sphere(World& w, const vec3& centre,
                                       float radius, CellType mat,
                                       std::uint32_t maxAtoms,

@@ -61,6 +61,45 @@ static_assert(giga::po2_log2(giga::kMacroDim) == 7,
               "отсюда и раздаёт шейдерам (-DGIGA_*)");
 static_assert(giga::po2_log2(giga::kSubDim) == 3,
               "сторона субблока 8 = 2^3: sub_bit складывает три сдвига по 3");
+
+namespace giga {
+
+inline constexpr int kPlaceAtomBits = po2_log2(kSubVoxels);
+static_assert((kMacroCells << kPlaceAtomBits) <= (std::size_t{1} << 32),
+              "ключ места — клетка и атом в одном u32");
+
+struct Place {
+    std::uint32_t key = 0;
+};
+
+constexpr Place place_of_index(std::size_t cell, int atom) {
+    return Place{(static_cast<std::uint32_t>(cell) << kPlaceAtomBits) |
+                 static_cast<std::uint32_t>(atom)};
+}
+
+inline Place place_of(int cx, int cy, int cz, int sx, int sy, int sz) {
+    return place_of_index(macro_index(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz)),
+                          sub_bit(sx, sy, sz));
+}
+
+inline int atom_of_metres(float m) {
+    return wrapi(static_cast<int>(std::floor(m / kVoxelSize)), kMacroDim * kSubDim);
+}
+
+inline Place place_of_atoms(int ax, int ay, int az) {
+    return place_of(ax >> 3, ay >> 3, az >> 3, ax & 7, ay & 7, az & 7);
+}
+
+inline Place place_at_metres(float x, float y, float z) {
+    return place_of_atoms(atom_of_metres(x), atom_of_metres(y), atom_of_metres(z));
+}
+
+constexpr std::size_t place_cell(Place p) { return p.key >> kPlaceAtomBits; }
+constexpr int place_atom(Place p) {
+    return static_cast<int>(p.key & (static_cast<std::uint32_t>(kSubVoxels) - 1u));
+}
+
+}
 static_assert(giga::kSubMaskWords * 64 == giga::kSubVoxels,
               "512 субвокселей упаковываются В ТОЧНОСТИ в 8 слов по 64 бита — "
               "без остатка и без хвостового слова с мусорными битами. Это и "

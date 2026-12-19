@@ -3586,21 +3586,6 @@ void test_live_matter_writer() {
     CHECK(carve_diag_counters().shieldRejects >= 2u);
 
     const vec3 openPos{40.5f * kCellSize, 40.5f * kCellSize, 40.5f * kCellSize};
-    const MatterWriteResult ptBud = write_matter_point(
-        w, openPos, material_row("water"), 20, 7u, MatterWriteMode::AirOnly, dirty);
-    CHECK(ptBud.written == 7u);
-    CHECK(ptBud.skippedBudget == 13u);
-    CHECK(dirty.size() == 1u);
-    CHECK(!ptBud.maskChanged);
-    CHECK(!ptBud.solidChanged);
-
-    dirty.clear();
-    const MatterWriteResult ptZero = write_matter_point(
-        w, openPos, material_row("water"), 5, 0u, MatterWriteMode::AirOnly, dirty);
-    CHECK(ptZero.written == 0u);
-    CHECK(ptZero.skippedBudget == 5u);
-    CHECK(dirty.empty());
-
     const vec3 sphPos{42.5f * kCellSize, 40.5f * kCellSize, 40.5f * kCellSize};
     const MatterWriteResult spBud = write_matter_sphere(
         w, sphPos, 0.75f, material_row("concrete"), 12u, MatterWriteMode::Replace, dirty);
@@ -3642,11 +3627,6 @@ void test_live_matter_writer() {
     CHECK(ma.ghost_bits == 0u);
     CHECK(ma.static_unmasked == 0u);
 
-    const float qnan = std::numeric_limits<float>::quiet_NaN();
-    const MatterWriteResult invPt = write_matter_point(
-        w, vec3{qnan, 0.0f, 0.0f}, material_row("water"), 4, kMatterBudgetUnlimited,
-        MatterWriteMode::AirOnly, dirty);
-    CHECK(invPt.skippedInvalid > 0u);
     const MatterWriteResult invSp = write_matter_sphere(
         w, openPos, 0.0f, material_row("concrete"), kMatterBudgetUnlimited,
         MatterWriteMode::Replace, dirty);
@@ -3658,8 +3638,8 @@ void test_live_matter_writer() {
 
     const MatterWriteCounters mc = matter_write_counters();
     CHECK(mc.shieldRejects > 0u);
-    CHECK(mc.budgetRejects >= 18u);
-    CHECK(mc.invalidRejects >= 2u);
+    CHECK(mc.budgetRejects > 0u);
+    CHECK(mc.invalidRejects >= 1u);
     CHECK(carve_diag_counters().invalidCalls >= 1u);
     std::printf("[medium_test] live matter writer: written=%llu shield=%llu "
                 "budget=%llu invalid=%llu carveShield=%llu\n",
