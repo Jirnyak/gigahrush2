@@ -59,9 +59,6 @@ public:
 
     void set_floor(std::int16_t floorZ, std::uint64_t simTick);
 
-    // Строки модуля этажа: тот же словарь колонок, дверь — из словаря API.
-    bool add_row(const TriggerRow& row);
-
     // Один вызов в кадре, до bus.clear(): горячий дрен — снапшот пачки событий
     // кадра, холодный планировщик — окна at: и опрос poll:.
     void drain(const TriggerCtx& ctx, TriggerDrainReport& rep);

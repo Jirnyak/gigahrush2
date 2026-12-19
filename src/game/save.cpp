@@ -277,9 +277,18 @@ void visit_fact(Ar& ar, F& f) {
     ar.u32(f.seq);
     ar.u32(f.subject);
     ar.u32(f.object);
+    std::uint8_t thingKind = static_cast<std::uint8_t>(f.thing.kind);
+    ar.u8(thingKind);
+    if constexpr (!std::is_const_v<F>) f.thing.kind = static_cast<ObjectKind>(thingKind);
+    ar.i16(f.thing.floor);
+    ar.u32(f.thing.id);
+    ar.u32(f.amount);
+    ar.u32(f.duration);
+    ar.u32(f.cell);
     ar.i16(f.floor);
     ar.u16(f.room);
     ar.u8(f.kind);
+    ar.u8(f.flags);
 }
 
 template <class Ar>
@@ -818,7 +827,8 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     if (h.containerCount != 0) return fail(SaveError::SizeMismatch);
     if (h.poolBytes > kMaxPoolBytes) return fail(SaveError::SizeMismatch);
     if (h.macroBytes > kMaxMacroBytes) return fail(SaveError::SizeMismatch);
-    if (h.factCount > Chronicle::kCapacity) return fail(SaveError::SizeMismatch);
+    if (h.factCount > Chronicle::kCapacity + Chronicle::kPlanCapacity)
+        return fail(SaveError::SizeMismatch);
     if (h.instanceCount > kItemInstanceCap) return fail(SaveError::SizeMismatch);
     if (h.desireCount > kDesireCap) return fail(SaveError::SizeMismatch);
     if (h.journalCount > kTriggerJournalMax) return fail(SaveError::SizeMismatch);

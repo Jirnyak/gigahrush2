@@ -15,8 +15,10 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/combat.h"
+#include "game/anomaly_table.h"
 #include "game/condition.h"
 #include "game/console.h"
+#include "game/core.h"
 #include "game/effect.h"
 #include "game/encumbrance.h"
 #include "game/faction.h"
@@ -898,6 +900,40 @@ void telemetry_pour_probe(const Registry& reg, LevelStack& stack,
                          fw, fs);
             ++printed;
         }
+    }
+}
+
+void telemetry_plan_print(const game::Core& core, std::uint32_t& anomaliesPrinted) {
+    const game::Chronicle& ch = core.tower.chron;
+    const std::uint64_t now = core.tower.passport.tick;
+    const int floor = core.floor.number;
+    if (core.floor.tally.lotsCast != 0) {
+        std::uint32_t here = 0;
+        std::uint64_t soonest = ~std::uint64_t{0};
+        for (std::uint32_t i = 0; i < ch.plan_live(); ++i) {
+            const game::Fact& r = *ch.plan_nth(i);
+            if (r.floor != floor || r.kind != game::kVerbAnomaly) continue;
+            ++here;
+            if (r.tick >= now && r.tick < soonest) soonest = r.tick;
+            std::fprintf(stderr,
+                         "[plan] запись: этаж %d, аномалия %s, тик %llu, длится %u\n",
+                         floor, game::kAnomalies[r.thing.id].id,
+                         static_cast<unsigned long long>(r.tick), r.duration);
+        }
+        std::fprintf(stderr,
+                     "[plan] tick=%llu жребий мира: брошено %u, в плане %u, на этаже "
+                     "%d — %u\n",
+                     static_cast<unsigned long long>(now), core.floor.tally.lotsCast,
+                     ch.plan_live(), floor, here);
+    }
+    if (core.floor.anomalies != anomaliesPrinted) {
+        anomaliesPrinted = core.floor.anomalies;
+        std::fprintf(stderr, "[anomaly] tick=%llu этаж=%d идут:",
+                     static_cast<unsigned long long>(now), floor);
+        for (std::uint32_t a = 0; a < game::kAnomalyCount; ++a)
+            if ((anomaliesPrinted >> a & 1u) != 0)
+                std::fprintf(stderr, " %s", game::kAnomalies[a].id);
+        std::fprintf(stderr, "%s\n", anomaliesPrinted == 0 ? " ничего" : "");
     }
 }
 

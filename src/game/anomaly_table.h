@@ -21,18 +21,19 @@ struct AnomalyDef {
     const char* id;
     const char* nameRu;
     const char* effectRu;
+    std::uint16_t chanceE3;
+    std::uint16_t durationS;
     AnomalyMode mode;
-    std::uint8_t lotWeight;
 };
 
 inline constexpr std::array<AnomalyDef, kAnomalyCount> kAnomalies = {{
-    {"classic", "Типовой (ГОСТ-С)", "фиолетовый туман жжёт лёгкие, твари лезут из всех щелей", AnomalyMode::Called, 60},
-    {"wet", "Тяжёлый влажный", "пол мокрый от конденсата, каждый шаг разносится далеко", AnomalyMode::Called, 20},
-    {"electric", "Озоновый пробой", "лампы лопаются с треском, воздух режет озоном, гермы падают раньше", AnomalyMode::Called, 16},
-    {"meat", "Красный биологический", "стены теплеют и потеют бурой сыростью, тварей заметно больше", AnomalyMode::Called, 14},
-    {"maronary", "Маронарий", "знакомые вещи в руках кажутся чужими, волна проходит короче", AnomalyMode::Called, 4},
-    {"istotit", "Истотит", "гермы срываются раньше, за дверью теснее, чем людей в коридоре", AnomalyMode::Called, 3},
-    {"veretar", "Веретар", "вещи и люди исчезают без следа, оставляя тёплый белый песок", AnomalyMode::Called, 4},
+    {"classic", "Типовой (ГОСТ-С)", "фиолетовый туман жжёт лёгкие, твари лезут из всех щелей", 240, 120, AnomalyMode::Called},
+    {"wet", "Тяжёлый влажный", "пол мокрый от конденсата, каждый шаг разносится далеко", 80, 130, AnomalyMode::Called},
+    {"electric", "Озоновый пробой", "лампы лопаются с треском, воздух режет озоном, гермы падают раньше", 64, 114, AnomalyMode::Called},
+    {"meat", "Красный биологический", "стены теплеют и потеют бурой сыростью, тварей заметно больше", 56, 138, AnomalyMode::Called},
+    {"maronary", "Маронарий", "знакомые вещи в руках кажутся чужими, волна проходит короче", 16, 98, AnomalyMode::Called},
+    {"istotit", "Истотит", "гермы срываются раньше, за дверью теснее, чем людей в коридоре", 12, 110, AnomalyMode::Called},
+    {"veretar", "Веретар", "вещи и люди исчезают без следа, оставляя тёплый белый песок", 16, 115, AnomalyMode::Called},
 }};
 
 inline constexpr std::array<std::uint32_t, kAnomalyModeCount> kAnomalyModeMask = {{

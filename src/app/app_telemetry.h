@@ -17,6 +17,7 @@ namespace game {
 struct BoiTally;
 struct CondView;
 struct ConsoleContext;
+struct Core;
 struct DeathCauses;
 struct FactionRelations;
 struct MacroStats;
@@ -120,6 +121,7 @@ void telemetry_pour_probe(const Registry& reg, LevelStack& stack,
                           game::ConsoleContext& consoleCtx, Entity player,
                           LayerId activeLayer, std::uint64_t simTick);
 
+void telemetry_plan_print(const game::Core& core, std::uint32_t& anomaliesPrinted);
 void telemetry_sim_250_census(AppProfState& prof,
                               const game::DeathCauses& causes,
                               const Registry& reg,

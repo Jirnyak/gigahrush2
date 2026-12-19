@@ -12,6 +12,7 @@ enum class ObjectKind : std::uint8_t {
     Zone,
     SpawnPoint,
     Interactor,
+    Anomaly,
     Count
 };
 

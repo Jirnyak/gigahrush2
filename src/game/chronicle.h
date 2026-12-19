@@ -8,6 +8,7 @@
 #include "core/calendar.h"
 #include "game/macro_sim.h"
 #include "game/npc_pool.h"
+#include "game/object_ref.h"
 #include "game/room.h"
 #include "game/verb_table.h"
 
@@ -44,8 +45,14 @@ constexpr std::uint64_t fact_window_max() {
 }
 inline constexpr std::uint64_t kFactWindowMax = fact_window_max();
 
+inline constexpr std::uint32_t kFactForever = 0xFFFFFFFFu;
+inline constexpr std::uint32_t kFactNoCell = 0xFFFFFFFFu;
+inline constexpr std::uint8_t kFactAnnounced = 1u << 0;
+inline constexpr std::uint8_t kFactPlanned = 1u << 1;
+inline constexpr std::uint8_t kFactBegun = 1u << 2;
+
 struct Fact {
-    std::uint64_t tick = 0;     // когда (сим-тик продюсера)
+    std::uint64_t tick = 0;
     std::uint32_t seq = 0;
     std::uint32_t nextInRoom = kFactNone;
     NpcHandle subject = kInvalidHandle; // хэндл, не номер: слот пула переиспользуется
@@ -53,24 +60,50 @@ struct Fact {
     std::int16_t floor = 0;
     RoomId room = kNoRoom;
     VerbId kind = 0;
-    std::uint8_t pad_[3] = {};
+    std::uint8_t flags = 0;
+    ObjectRef thing{};
+    std::uint32_t amount = 0;
+    std::uint32_t duration = 0;
+    std::uint32_t cell = kFactNoCell;
+    std::uint8_t pad_[4] = {};
 };
 
-// LE wire width without nextInRoom or padding: 8+4+4+4+2+2+1.
-inline constexpr std::size_t kFactWire = 25;
+// LE wire width without nextInRoom or padding: 8+4+4+4+(1+2+4)+4+4+4+2+2+1+1.
+inline constexpr std::size_t kFactWire = 45;
+
+constexpr bool fact_running(const Fact& f, std::uint64_t now) {
+    return f.tick <= now && (f.duration == kFactForever || now - f.tick < f.duration);
+}
 
 class Chronicle {
 public:
     static constexpr std::uint32_t kCapacity = 4096;
     static constexpr std::uint32_t kMacroCapacity = 256;
+    static constexpr std::uint32_t kPlanCapacity = 1024;
 
     // корзин = фактов: различных комнат в кольце не больше, чем фактов в нём
     static constexpr std::uint32_t kBuckets = kCapacity;
 
     void init();
 
+    bool put(const Fact& f);
     bool file(std::uint64_t tick, VerbId kind, NpcHandle subject, NpcHandle object,
-              std::int16_t floor, RoomId room);
+              std::int16_t floor, RoomId room) {
+        Fact f;
+        f.tick = tick;
+        f.kind = kind;
+        f.subject = subject;
+        f.object = object;
+        f.floor = floor;
+        f.room = room;
+        return put(f);
+    }
+    bool plan(const Fact& f);
+    std::uint32_t plan_step(std::uint64_t now);
+    std::uint32_t plan_live() const { return planCount_; }
+    const Fact* plan_nth(std::uint32_t i) const {
+        return i < planCount_ ? &plan_[i] : nullptr;
+    }
 
     bool record_macro_event(const MacroEvent& e) {
         if (e.kind == MacroEventKind::None) return false;
@@ -122,6 +155,8 @@ private:
     std::vector<std::uint32_t> head_;
     std::uint32_t first_ = 0;
     std::uint32_t next_ = 0;
+    std::vector<Fact> plan_;
+    std::uint32_t planCount_ = 0;
 
     std::vector<MacroEvent> macroRing_;
     std::uint32_t macroFirst_ = 0;
@@ -157,10 +192,6 @@ std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
 
 std::uint32_t chronicle_macro_ingest(Chronicle& ch, const MacroSim& sim);
 
-std::uint32_t chronicle_macro_recent(const Chronicle& ch, MacroEventKind kind,
-                                     std::uint64_t nowTick,
-                                     std::uint64_t windowTicks,
-                                     const MacroEvent** newest = nullptr);
 
 std::size_t macro_event_line(const MacroEvent& e, const NpcPool& pool,
                              char* out, std::size_t cap);
@@ -173,10 +204,11 @@ bool chronicle_record_host_death(Chronicle& ch, std::uint64_t tick,
 
 #include "core/row_law.h"
 
-GIGA_ROW_BYTES(giga::game::Fact, 32);
+GIGA_ROW_BYTES(giga::game::Fact, 56);
 
 #include "core/po2.h"
 
 GIGA_PO2(giga::game::Chronicle::kCapacity);
 GIGA_PO2(giga::game::Chronicle::kBuckets);
 GIGA_PO2(giga::game::Chronicle::kMacroCapacity);
+GIGA_PO2(giga::game::Chronicle::kPlanCapacity);

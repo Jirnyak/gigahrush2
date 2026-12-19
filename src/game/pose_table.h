@@ -75,7 +75,7 @@ enum class PoseId : std::uint8_t {
     ToolHold = 35,
     MedHold = 36,
     BottleHold = 37,
-    Samosbor = 38,
+    Anomaly = 38,
     SamosborEnd = 39,
     Count
 };
@@ -120,7 +120,7 @@ inline constexpr PoseDef kPoseTable[kPoseCount] = {
     {{{FormRole::Grasp, 0u, -0.48f, 0.2f, 0.0f, 1.0f, FormRole::Count, kPoseEverySocket}}, 1, 0.0f, PoseMotion::Hold},  // tool_hold: прибор или инструмент в руке: держится у груди для чтения шкалы и работы
     {{{FormRole::Grasp, 0u, -0.5f, 0.24f, 0.0f, 1.0f, FormRole::Count, kPoseEverySocket}}, 1, 0.0f, PoseMotion::Hold},  // med_hold: аптечка или бинт в руке: прижаты к оси тела наготове к перевязке
     {{{FormRole::Grasp, 0u, -0.46f, 0.22f, 0.0f, 1.0f, FormRole::Count, kPoseEverySocket}}, 1, 0.0f, PoseMotion::Hold},  // bottle_hold: бутылка, термос или банка в руке: вертикальный хват у бедра и груди
-    {{{FormRole::Rigid, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.25f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // samosbor: факт-глагол (Б27): тело не воплощается — поза-заглушка
+    {{{FormRole::Rigid, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.25f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // anomaly: глагол мира: тело его не исполняет — поза-заглушка
     {{{FormRole::Rigid, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.25f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // samosbor_end: факт-глагол (Б27): тело не воплощается — поза-заглушка
 };
 
@@ -150,7 +150,7 @@ inline constexpr PoseId kVerbPose[26] = {
     PoseId::Safety,
     PoseId::Combat,
     PoseId::Flee,
-    PoseId::Samosbor,
+    PoseId::Anomaly,
     PoseId::SamosborEnd,
 };
 

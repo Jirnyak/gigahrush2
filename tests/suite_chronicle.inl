@@ -253,7 +253,7 @@ static void test_chronicle_save_rebuilds_chains() {
     // Сейв, объявивший фактов больше, чем летопись способна помнить,
     // отвергается ДО всякого чтения тела.
     SaveState tooMany;
-    tooMany.facts.assign(Chronicle::kCapacity + 1u, Fact{});
+    tooMany.facts.assign(Chronicle::kCapacity + Chronicle::kPlanCapacity + 1u, Fact{});
     for (std::size_t i = 0; i < tooMany.facts.size(); ++i) {
         tooMany.facts[i].seq = static_cast<std::uint32_t>(i);
         tooMany.facts[i].kind = kVerbKill;

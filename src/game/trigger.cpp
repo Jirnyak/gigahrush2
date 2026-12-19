@@ -89,17 +89,6 @@ void TriggerSystem::set_floor(std::int16_t floorZ, std::uint64_t simTick) {
     }
 }
 
-bool TriggerSystem::add_row(const TriggerRow& row) {
-    if (rowsCount_ >= kTriggerRowsMax) {
-        std::fprintf(stderr, "[trigger] строка %u не влезла: %zu строк — горячий "
-                             "этаж переполнен\n",
-                     row.id, rowsCount_);
-        return false;
-    }
-    rows_[rowsCount_++] = row;
-    return true;
-}
-
 void TriggerSystem::mark_fired(std::uint32_t rowId, std::uint64_t tick) {
     for (std::size_t i = 0; i < journalCount_; ++i) {
         if (journal_[i].rowId == rowId) {

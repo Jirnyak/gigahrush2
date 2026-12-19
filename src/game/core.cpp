@@ -5,10 +5,12 @@
 #include <cstring>
 
 #include "core/calendar.h"
+#include "core/rng.h"
 #include "core/table_guard.h"
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/anomaly_table.h"
 #include "game/body_pose.h"
 #include "game/body_pose_step.h"
 #include "game/container.h"
@@ -84,6 +86,20 @@ void step_bus_clear(Core& c) { c.floor.bus.clear(); }
 void step_lamp_levels(Core& c) {
     lamp_levels_step(c.floor.reg, c.floor.layer, c.floor.lights.table,
                      c.floor.nav.network(), tick_of(c));
+}
+
+void step_anomalies(Core& c) {
+    ActiveFloor& f = c.floor;
+    const Chronicle& ch = c.tower.chron;
+    const std::uint64_t now = tick_of(c);
+    std::uint32_t mask = 0;
+    for (std::uint32_t i = 0; i < ch.plan_live(); ++i) {
+        const Fact& r = *ch.plan_nth(i);
+        if (r.kind != kVerbAnomaly || r.floor != f.number) continue;
+        if (r.thing.kind != ObjectKind::Anomaly || r.thing.id >= kAnomalyCount) continue;
+        if (fact_running(r, now)) mask |= std::uint32_t{1} << r.thing.id;
+    }
+    f.anomalies = mask;
 }
 
 void step_noise(Core& c) {
@@ -424,9 +440,40 @@ void step_equip_lamps(Core& c) {
                      steer_frame_of(&world_of(c).gravity()), c.floor.lights.table.hands);
 }
 
+// жребий смены: мир бросает его за каждую вызываемую строку на каждом этаже
+std::uint32_t cast_anomaly_lots(Tower& t, std::uint64_t shift) {
+    std::uint32_t cast = 0;
+    for (const FloorClaimRow& fl : kFloorClaims)
+        for (std::uint32_t a = 0; a < kAnomalyCount; ++a) {
+            const AnomalyDef& def = kAnomalies[a];
+            if (def.mode != AnomalyMode::Called) continue;
+            const std::uint32_t h =
+                hash3(hash2(t.passport.seed, static_cast<std::uint32_t>(fl.number)),
+                      static_cast<std::uint32_t>(shift), a);
+            if (h % 1000u >= def.chanceE3) continue;
+            Fact r;
+            r.tick = (shift << kShiftShift) + (hash_u32(h) & (kShiftTicks - 1));
+            r.duration = static_cast<std::uint32_t>(def.durationS) * kSimHz;
+            r.kind = kVerbAnomaly;
+            r.floor = static_cast<std::int16_t>(fl.number);
+            r.thing = ObjectRef{ObjectKind::Anomaly, 0, r.floor, a};
+            r.amount = h;
+            if (t.chron.plan(r)) ++cast;
+        }
+    return cast;
+}
+
 void step_world_clock(Core& c) {
     Tower& t = c.tower;
+    FloorTally& ft = c.floor.tally;
     const std::uint64_t prev = t.passport.tick++;
+    const std::uint64_t now = t.passport.tick;
+    ft.lotsCast = 0;
+    if (prev == 0)
+        ft.lotsCast = cast_anomaly_lots(t, 0) + cast_anomaly_lots(t, 1);
+    else if (calendar_shift_border(prev, now))
+        ft.lotsCast = cast_anomaly_lots(t, calendar_shift(now) + 1);
+    ft.planBegun = t.chron.plan_step(now);
     if (!calendar_macro_border(prev, t.passport.tick)) return;
     t.stats = t.sim.step_world(t.pool, t.passport.tick, t.params);
     (void)chronicle_macro_ingest(t.chron, t.sim);
@@ -446,6 +493,7 @@ constexpr FloorStepRow kFloorSteps[] = {
     {FloorStep::Triggers, "triggers", step_triggers},
     {FloorStep::BusClear, "bus_clear", step_bus_clear},
     {FloorStep::LampLevels, "lamp_levels", step_lamp_levels},
+    {FloorStep::Anomalies, "anomalies", step_anomalies},
     {FloorStep::Noise, "noise", step_noise},
     {FloorStep::SoundCue, "sound_cue", step_sound_cue},
     {FloorStep::EquipForget, "equip_forget", step_equip_forget},

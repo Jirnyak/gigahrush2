@@ -35,51 +35,85 @@ void Chronicle::init() {
     head_.assign(kBuckets, kFactNone);
     first_ = 0;
     next_ = 0;
+    plan_.assign(kPlanCapacity, Fact{});
+    planCount_ = 0;
     macroRing_.assign(kMacroCapacity, MacroEvent{});
     macroFirst_ = 0;
     macroNext_ = 0;
 }
 
-bool Chronicle::file(std::uint64_t tick, VerbId kind, NpcHandle subject,
-                     NpcHandle object, std::int16_t floor, RoomId room) {
-    if (fact_window_ticks(kind) == 0) return false;
+bool Chronicle::put(const Fact& in) {
+    if (fact_window_ticks(in.kind) == 0) return false;
     if (next_ == kFactNone) return false;
     if (ring_.empty()) init();
 
     const std::uint32_t seq = next_++;
     if (next_ - first_ > kCapacity) ++first_;
     Fact& f = ring_[seq % kCapacity];
-    f.tick = tick;
+    f = in;
     f.seq = seq;
-    f.subject = subject;
-    f.object = object;
-    f.floor = floor;
-    f.room = room;
-    f.kind = kind;
-    f.pad_[0] = f.pad_[1] = f.pad_[2] = 0;
+    f.flags = static_cast<std::uint8_t>(in.flags & kFactAnnounced);
+    for (std::uint8_t& b : f.pad_) b = 0;
 
-    const std::uint32_t b = bucket_of(room);
+    const std::uint32_t b = bucket_of(f.room);
     f.nextInRoom = head_[b];
     head_[b] = seq;
     return true;
 }
 
+bool Chronicle::plan(const Fact& in) {
+    if (fact_window_ticks(in.kind) == 0) return false;
+    if (ring_.empty()) init();
+    if (planCount_ >= kPlanCapacity) return false;
+    Fact& r = plan_[planCount_++];
+    r = in;
+    r.seq = 0;
+    r.nextInRoom = kFactNone;
+    r.flags = static_cast<std::uint8_t>((in.flags & kFactAnnounced) | kFactPlanned);
+    for (std::uint8_t& b : r.pad_) b = 0;
+    return true;
+}
+
+std::uint32_t Chronicle::plan_step(std::uint64_t now) {
+    std::uint32_t begun = 0;
+    for (std::uint32_t i = 0; i < planCount_;) {
+        Fact& r = plan_[i];
+        if ((r.flags & kFactBegun) == 0 && r.tick <= now) {
+            (void)put(r);
+            r.flags |= kFactBegun;
+            ++begun;
+        }
+        if ((r.flags & kFactBegun) != 0 && !fact_running(r, now)) {
+            r = plan_[--planCount_];
+            continue;
+        }
+        ++i;
+    }
+    return begun;
+}
+
 void Chronicle::save_facts(std::vector<Fact>& out) const {
     out.clear();
     const std::uint32_t n = live();
-    out.reserve(n);
+    out.reserve(n + planCount_);
     for (std::uint32_t i = 0; i < n; ++i) out.push_back(*nth(i));
+    for (std::uint32_t i = 0; i < planCount_; ++i) out.push_back(plan_[i]);
 }
 
-bool Chronicle::load_facts(const Fact* facts, std::size_t n) {
-    if (n > kCapacity) return false;
-    if (n > 0 && facts == nullptr) return false;
+bool Chronicle::load_facts(const Fact* facts, std::size_t total) {
+    if (total > 0 && facts == nullptr) return false;
+    std::size_t n = 0;
+    while (n < total && (facts[n].flags & kFactPlanned) == 0) ++n;
+    for (std::size_t i = n; i < total; ++i)
+        if ((facts[i].flags & kFactPlanned) == 0) return false;
+    if (n > kCapacity || total - n > kPlanCapacity) return false;
     if (n > 0 && facts[0].seq > kFactNone - static_cast<std::uint32_t>(n))
         return false;
     for (std::size_t i = 1; i < n; ++i)
         if (facts[i].seq != facts[i - 1].seq + 1) return false;
 
     init();
+    for (std::size_t i = n; i < total; ++i) plan_[planCount_++] = facts[i];
     if (n == 0) return true;
     first_ = facts[0].seq;
     next_ = facts[n - 1].seq + 1;
@@ -88,7 +122,7 @@ bool Chronicle::load_facts(const Fact* facts, std::size_t n) {
         Fact f = facts[i];
         const std::uint32_t b = bucket_of(f.room);
         f.nextInRoom = head_[b];
-        f.pad_[0] = f.pad_[1] = f.pad_[2] = 0;
+        for (std::uint8_t& p : f.pad_) p = 0;
         ring_[f.seq % kCapacity] = f;
         head_[b] = f.seq;
     }
@@ -270,27 +304,6 @@ std::uint32_t chronicle_macro_ingest(Chronicle& ch, const MacroSim& sim) {
         if (ch.record_macro_event(ev[i])) ++filed;
     }
     return filed;
-}
-
-std::uint32_t chronicle_macro_recent(const Chronicle& ch, MacroEventKind kind,
-                                     std::uint64_t nowTick,
-                                     std::uint64_t windowTicks,
-                                     const MacroEvent** newest) {
-    if (newest) *newest = nullptr;
-    const bool anyKind = kind == MacroEventKind::None;
-    const std::uint32_t live = ch.macro_live();
-    std::uint32_t count = 0;
-    for (std::uint32_t i = live; i-- > 0u;) {
-        const MacroEvent* e = ch.macro_nth(i);
-        if (e == nullptr) break;
-        if (windowTicks > 0ull && nowTick >= e->simTick &&
-            (nowTick - e->simTick) >= windowTicks)
-            break;
-        if (!anyKind && e->kind != kind) continue;
-        if (newest && *newest == nullptr) *newest = e;
-        ++count;
-    }
-    return count;
 }
 
 std::size_t macro_event_line(const MacroEvent& e, const NpcPool& pool,

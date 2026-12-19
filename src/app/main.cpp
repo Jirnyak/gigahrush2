@@ -1405,6 +1405,7 @@ int main(int argc, char** argv) {
                     camera_seat(reg, player, game::body_sense_node(reg, player));
             }
             int guard = 0;
+            static std::uint32_t anomaliesPrinted = 0;
             const auto profTickT0 = prof_now();
             while (simAccum >= kSimDt && guard++ < 8) {
                 game::core_tick_rows(core, game::FloorStep::DeedXp,
@@ -1414,7 +1415,7 @@ int main(int argc, char** argv) {
                                      game::FloorStep::Witness);
                 prof_add(kProfWitness, profWitnessT0);
                 game::core_tick_rows(core, game::FloorStep::Supply,
-                                     game::FloorStep::LampLevels);
+                                     game::FloorStep::Anomalies);
                 const auto profNoiseT0 = prof_now();
                 game::core_tick_rows(core, game::FloorStep::Noise,
                                      game::FloorStep::SoundCue);
@@ -2048,6 +2049,7 @@ int main(int argc, char** argv) {
                 }
                 game::core_tick_rows(core, game::FloorStep::BodyParts,
                                      game::FloorStep::WorldClock);
+                giga::app::telemetry_plan_print(core, anomaliesPrinted);
                 if (game::light_phase_border(simTick - 1, simTick))
                     propPassNeedsRebuild = true;
                 simAccum -= kSimDt;

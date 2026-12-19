@@ -113,6 +113,8 @@ struct FloorTally {
     std::uint32_t heardMobs = 0;
     std::uint32_t deaths = 0;
     std::uint32_t crowdDead = 0;
+    std::uint32_t lotsCast = 0;
+    std::uint32_t planBegun = 0;
     CarveTally carve{};
     DeathCauses deathCauses{};
     InputDeath inputDeath{};
@@ -216,6 +218,7 @@ enum class FloorStep : std::uint8_t {
     Triggers,
     BusClear,
     LampLevels,
+    Anomalies,
     Noise,
     SoundCue,
     EquipForget,

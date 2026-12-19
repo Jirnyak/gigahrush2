@@ -471,8 +471,9 @@ static void test_macrosim_all() {
         CHECK(yearTurnsSeen == 3u);
         CHECK(chron.macro_filed() > 0u && chron.macro_live() > 0u);
         const MacroEvent* lastYearEv = nullptr;
-        CHECK(chronicle_macro_recent(chron, MacroEventKind::YearTurned, curTick,
-                                     4ull * kYearTicks, &lastYearEv) >= 1u);
+        for (std::uint32_t i = chron.macro_live(); i-- > 0u && lastYearEv == nullptr;)
+            if (chron.macro_nth(i)->kind == MacroEventKind::YearTurned)
+                lastYearEv = chron.macro_nth(i);
         CHECK(lastYearEv != nullptr);
         char evBuf[160] = {};
         const std::size_t evLen =

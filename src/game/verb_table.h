@@ -78,7 +78,7 @@ inline constexpr VerbId kVerbFulfil = 20;  // деяние: желание за�
 inline constexpr VerbId kVerbSafety = 21;  // модуляция Б28: глагол со строки CSV, весовая формула — код (план §2); пеленг не ищет
 inline constexpr VerbId kVerbCombat = 22;  // модуляция Б28; факты памяти о враге (бывш. MemFoe) — 900 с
 inline constexpr VerbId kVerbFlee = 23;  // модуляция Б28: градиент поля опасности; речь — fear (бывш. IntentFlee/IntentSafety)
-inline constexpr VerbId kVerbSamosbor = 24;  // факт начала самосбора в летописи этажа (Б27): сирена-навес читает плавающее окно; rep-дельта — только цена окна памяти, свидетелем не потребляется (руки не тела)
+inline constexpr VerbId kVerbAnomaly = 24;  // мир начинает аномалию на этаже: запись плана, объект — строка anomalies.csv; rep-дельта — только цена окна памяти, свидетелем не потребляется
 inline constexpr VerbId kVerbSamosborEnd = 25;  // факт конца самосбора в ленте этажа (Б27): гасит сирену-навес; окно памяти — самая короткая пауза до следующей волны
 
 inline constexpr std::size_t kVerbCount = 26;
@@ -109,7 +109,7 @@ inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
     0,  // safety
     0,  // combat
     0,  // flee
-    0,  // samosbor
+    0,  // anomaly
     0,  // samosbor_end
 };
 
@@ -146,7 +146,7 @@ inline constexpr std::uint8_t kVerbNeedMask[kVerbCount] = {
     0x00u,  // safety (none)
     0x00u,  // combat (none)
     0x00u,  // flee (none)
-    0x00u,  // samosbor (none)
+    0x00u,  // anomaly (none)
     0x00u,  // samosbor_end (none)
 };
 
@@ -175,7 +175,7 @@ inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
     0,  // safety
     0,  // combat
     0,  // flee
-    0,  // samosbor
+    0,  // anomaly
     0,  // samosbor_end
 };
 
@@ -204,7 +204,7 @@ inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
     0,  // safety
     0,  // combat
     0,  // flee
-    0,  // samosbor
+    0,  // anomaly
     0,  // samosbor_end
 };
 
@@ -239,7 +239,7 @@ inline constexpr std::int8_t kVerbRelDelta[kVerbCount] = {
     0,  // safety
     0,  // combat
     0,  // flee
-    0,  // samosbor
+    0,  // anomaly
     0,  // samosbor_end
 };
 
@@ -268,7 +268,7 @@ inline constexpr std::int16_t kVerbRepDelta[kVerbCount] = {
     0,  // safety
     0,  // combat
     0,  // flee
-    -16,  // samosbor
+    -16,  // anomaly
     1,  // samosbor_end
 };
 
@@ -297,7 +297,7 @@ inline constexpr std::uint16_t kVerbTurfMultE3[kVerbCount] = {
     1000,  // safety
     1000,  // combat
     1000,  // flee
-    1000,  // samosbor
+    1000,  // anomaly
     1000,  // samosbor_end
 };
 
@@ -326,7 +326,7 @@ inline constexpr std::uint16_t kVerbVictimMultE3[kVerbCount] = {
     1000,  // safety
     1000,  // combat
     1000,  // flee
-    1000,  // samosbor
+    1000,  // anomaly
     1000,  // samosbor_end
 };
 
@@ -356,7 +356,7 @@ inline constexpr SoundRow kVerbSound[kVerbCount] = {
     SoundRow::Count,  // safety
     SoundRow::Count,  // combat
     SoundRow::Count,  // flee
-    SoundRow::Count,  // samosbor
+    SoundRow::Count,  // anomaly
     SoundRow::Count,  // samosbor_end
 };
 
@@ -388,7 +388,7 @@ inline constexpr std::uint16_t kVerbXp[kVerbCount] = {
     0,  // safety
     0,  // combat
     0,  // flee
-    0,  // samosbor
+    0,  // anomaly
     0,  // samosbor_end
 };
 
@@ -423,7 +423,7 @@ inline constexpr VerbTarget kVerbTarget[kVerbCount] = {
     VerbTarget::None,  // safety
     VerbTarget::Npc,  // combat
     VerbTarget::None,  // flee
-    VerbTarget::None,  // samosbor
+    VerbTarget::None,  // anomaly
     VerbTarget::None,  // samosbor_end
 };
 
@@ -452,7 +452,7 @@ inline constexpr VerbSteer kVerbSteer[kVerbCount] = {
     VerbSteer::None,  // safety
     VerbSteer::Pursue,  // combat
     VerbSteer::Away,  // flee
-    VerbSteer::None,  // samosbor
+    VerbSteer::None,  // anomaly
     VerbSteer::None,  // samosbor_end
 };
 
@@ -481,7 +481,7 @@ inline constexpr std::int16_t kVerbBaseW[kVerbCount] = {
     0,  // safety
     0,  // combat
     0,  // flee
-    0,  // samosbor
+    0,  // anomaly
     0,  // samosbor_end
 };
 
@@ -510,7 +510,7 @@ inline constexpr std::int16_t kVerbUrgentW[kVerbCount] = {
     0,  // safety
     0,  // combat
     0,  // flee
-    0,  // samosbor
+    0,  // anomaly
     0,  // samosbor_end
 };
 
@@ -539,7 +539,7 @@ inline constexpr std::int16_t kVerbThreatW[kVerbCount] = {
     0,  // safety
     0,  // combat
     0,  // flee
-    0,  // samosbor
+    0,  // anomaly
     0,  // samosbor_end
 };
 
@@ -569,7 +569,7 @@ inline constexpr std::uint16_t kVerbMemTtlS[kVerbCount] = {
     0,  // safety
     900,  // combat
     0,  // flee
-    0,  // samosbor
+    0,  // anomaly
     0,  // samosbor_end
 };
 
@@ -598,7 +598,7 @@ inline constexpr VerbSpeechGroup kVerbSpeechGroup[kVerbCount] = {
     VerbSpeechGroup::Fear,  // safety
     VerbSpeechGroup::Alarm,  // combat
     VerbSpeechGroup::Fear,  // flee
-    VerbSpeechGroup::None,  // samosbor
+    VerbSpeechGroup::None,  // anomaly
     VerbSpeechGroup::None,  // samosbor_end
 };
 
@@ -632,7 +632,7 @@ inline constexpr const char* kVerbIds[kVerbCount] = {
     "safety",
     "combat",
     "flee",
-    "samosbor",
+    "anomaly",
     "samosbor_end",
 };
 
@@ -662,7 +662,7 @@ inline constexpr const char* kVerbNames[kVerbCount] = {
     "безопасность",
     "бой",
     "бежать",
-    "самосбор",
+    "начать аномалию",
     "самосбор отгулял",
 };
 
@@ -694,7 +694,7 @@ inline constexpr const char* kVerbScoreChannel[kVerbCount] = {
     "score:safety",
     "score:combat",
     "score:flee",
-    "score:samosbor",
+    "score:anomaly",
     "score:samosbor_end",
 };
 

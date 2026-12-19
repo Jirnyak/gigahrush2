@@ -140,7 +140,7 @@ inline constexpr ActionId kVerbAction[kVerbCount] = {
     18,  // safety: —
     18,  // combat: —
     18,  // flee: —
-    18,  // samosbor: —
+    18,  // anomaly: —
     18,  // samosbor_end: —
 };
 

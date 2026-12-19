@@ -41,7 +41,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 57u; // состояние самосбора из сейва снято
+inline constexpr std::uint32_t kSaveVersion = 58u; // факт несёт объект, «сколько», длительность и клетку; план — в секции фактов
 
 std::size_t item_dict_wire_bytes();
 
