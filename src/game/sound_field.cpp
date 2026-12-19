@@ -74,6 +74,16 @@ struct HeapItem {
     std::uint16_t node;
 };
 
+struct SoundMassRay {
+    SoundWall wall{};
+    float surfaceMassKgM2 = 0.0f;
+    float directDistM = 0.0f;
+    float solidMetres = 0.0f;
+    std::uint32_t voxels = 0;
+    std::uint8_t hitLiquidBoundary = 0;
+    std::uint8_t reached = 0;
+};
+
 } // namespace
 
 struct SoundSpreadCache {

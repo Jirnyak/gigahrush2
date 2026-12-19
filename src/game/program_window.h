@@ -16,7 +16,6 @@ enum class SessionEndReason : std::uint8_t {
     None = 0,
     Normal,
     Leave,
-    Timeout,
     SeatDead,
 };
 
@@ -56,8 +55,6 @@ struct SessionSeat {
 
 struct SessionBoard {
     SeatControl control[kProgramSeats]{};
-    std::uint64_t turnStartTick = 0;
-    std::uint64_t timeoutTicks = 0;
     std::uint8_t activeSeat = 0;
     std::uint8_t firstSeat = 0;
     std::uint8_t winner = kNoSeat;

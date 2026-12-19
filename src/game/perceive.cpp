@@ -59,7 +59,7 @@ SenseBase sense_base_of(const NpcPool* pool, const MobRef* mr, const NpcRef* nr)
     const std::uint8_t bid =
         (pool != nullptr && nr != nullptr && pool->valid(nr->id))
             ? pool->brain(nr->id)
-            : kModuleCitizens;
+            : kBrainCitizens;
     const BrainTraits& bt = brain_traits(bid);
     return SenseBase{bt.sightM, bt.fovCos, bt.hearing, bt.vis};
 }

@@ -17,12 +17,12 @@ namespace giga::game {
 // Ordinal into data/modules.csv; lives in the NPC/mob pool record.
 using BrainId = std::uint8_t;
 
-inline constexpr BrainId kModuleCitizens = 0;  // профиль мозга; значения — строка Citizens прежней kFactionTraits (ai.h, a83991f) — паритет скоринга Б28
-inline constexpr BrainId kModuleLiquidators = 1;  // профиль мозга; строка Liquidators kFactionTraits
-inline constexpr BrainId kModuleCultists = 2;  // профиль мозга; строка Cultists kFactionTraits
-inline constexpr BrainId kModuleScientists = 3;  // профиль мозга; строка Scientists kFactionTraits
-inline constexpr BrainId kModuleWild = 4;  // профиль мозга; строка Wild kFactionTraits
-inline constexpr BrainId kModuleOwn = 5;  // профиль мозга; строка Own kFactionTraits; ключ — moduleId, фракция чертами не занимается (Б28 §5.2)
+inline constexpr BrainId kBrainCitizens = 0;  // профиль мозга; значения — строка Citizens прежней kFactionTraits (ai.h, a83991f) — паритет скоринга Б28
+inline constexpr BrainId kBrainLiquidators = 1;  // профиль мозга; строка Liquidators kFactionTraits
+inline constexpr BrainId kBrainCultists = 2;  // профиль мозга; строка Cultists kFactionTraits
+inline constexpr BrainId kBrainScientists = 3;  // профиль мозга; строка Scientists kFactionTraits
+inline constexpr BrainId kBrainWild = 4;  // профиль мозга; строка Wild kFactionTraits
+inline constexpr BrainId kBrainOwn = 5;  // профиль мозга; строка Own kFactionTraits; ключ — moduleId, фракция чертами не занимается (Б28 §5.2)
 
 inline constexpr std::size_t kBrainCount = 6;
 

@@ -48,12 +48,6 @@ enum class Urgent : std::uint8_t {
     Broken,
 };
 
-struct NeedAsk {
-    Urgent need = Urgent::None;
-    ItemId target = kInvalidItem;
-    std::uint16_t amount = 0;
-};
-
 enum class DesireOutcome : std::uint8_t {
     Silent,
     NoNeed,

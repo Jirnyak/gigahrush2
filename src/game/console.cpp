@@ -1838,7 +1838,7 @@ bool cmd_npc(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     }
     if (f == kFactionOwn) {
         pool.faction(id) = kFactionOwn;
-        pool.brain(id) = kModuleOwn; // мозг «Своих» — профиль спавна
+        pool.brain(id) = kBrainOwn; // мозг «Своих» — профиль спавна
     }
 
     Registry& reg = *ctx.ecs;

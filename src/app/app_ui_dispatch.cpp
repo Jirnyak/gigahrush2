@@ -1582,8 +1582,6 @@ void draw_program_verdict(GameUiDispatchCtx& ctx, Entity session,
     } else if (winner < game::kProgramSeats) {
         if (reason == game::SessionEndReason::Leave) {
             ImGui::TextColored(crt::kDanger, "СДАЧА: -%d ₽", paid);
-        } else if (reason == game::SessionEndReason::Timeout) {
-            ImGui::TextColored(crt::kDanger, "ВРЕМЯ ВЫШЛО: -%d ₽", paid);
         } else {
             ImGui::TextColored(crt::kDanger, "ПРОИГРЫШ: -%d ₽", paid);
         }

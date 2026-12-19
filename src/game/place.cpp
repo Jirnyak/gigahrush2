@@ -237,6 +237,17 @@ std::int32_t place_cost(const FloorRooms& fr, RoomId id, int cx, int cy, int cz)
     return cells * kPlacePathCostPerCell + place_crowd_cost(fr, id, cx, cy, cz);
 }
 
+struct PlacePick {
+    RoomId room = kNoRoom;      // kNoRoom = ничего не обгоняет место под ногами
+    VerbId verb = static_cast<VerbId>(kVerbCount);
+    std::int32_t score = 0;     // интерес − издержка
+    std::int32_t cost = 0;      // издержка выбранного
+    std::uint32_t judged = 0;   // СУЖДЕНИЙ комнат (комната в N бинах судится N раз)
+    std::uint32_t bins = 0;
+    std::uint32_t zoneDistSum = 0;
+    std::uint32_t zoneDistBodies = 0;
+};
+
 PlacePick place_pick_impl(const FloorRooms& fr, const DemandE3 demand[kVerbCount],
                           int cx, int cy, int cz, const std::int32_t* carried) {
     PlacePick out;

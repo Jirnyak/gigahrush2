@@ -112,6 +112,12 @@ float would_gain(const Needs& row, VerbId verb, float amount) {
     return s.served ? s.gained : 0.0f;
 }
 
+struct ServePick {
+    VerbId verb = static_cast<VerbId>(kVerbCount);
+    std::int32_t offer = 0;   // declared + supply по этому глаголу, очки
+    std::int64_t term = 0;    // спрос × предложение — слагаемое ТОЙ ЖЕ суммы
+};
+
 } // namespace
 
 float serve_flow_total(Registry& reg, const FloorRooms& fr, RoomId room,

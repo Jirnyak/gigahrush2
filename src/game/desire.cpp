@@ -104,6 +104,12 @@ bool can_hand_over(const DesireCtx& c, const Desire& d, NpcHandle me) {
                                                      item)) >= d.amount;
 }
 
+struct NeedAsk {
+    Urgent need = Urgent::None;
+    ItemId target = kInvalidItem;
+    std::uint16_t amount = 0;
+};
+
 struct StockAsk {
     QuestId quest = kNoQuest;
     ItemId target = kInvalidItem;

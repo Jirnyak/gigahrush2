@@ -48,7 +48,6 @@ static_assert(sizeof(MacroEvent) == 24);
 static_assert(std::is_trivially_copyable_v<MacroEvent>);
 
 struct MacroParams {
-    std::int32_t daysPerTick = 7;
     std::uint8_t maxAge = 100;
     std::uint8_t mortalityOnset = 55;
     std::uint8_t fertileLo = 18;
@@ -69,7 +68,6 @@ struct MacroParams {
     float travelPerFloorDays = 0.25f;
     std::uint32_t maxJourneys = 8192;
 
-    std::uint64_t stepTicks = 0;
     std::uint32_t demoBudgetPerTick = 4096u;
     float accidentRatePerYear = 0.004f;
     float familyRatePerYear = 0.25f;
@@ -79,8 +77,6 @@ struct MacroParams {
 
     static constexpr MacroParams world_calendar(std::uint32_t seedVal = 0x9e3779b9u) {
         MacroParams p{};
-        p.daysPerTick = 0;
-        p.stepTicks = kMacroStepTicks;
         p.seed = seedVal;
         return p;
     }

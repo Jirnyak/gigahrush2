@@ -27,17 +27,6 @@ inline constexpr std::int32_t kPlacePathCostPerCell = 1;
 // Лишнее тело стоит как путь в один бин: kPlacePathCostPerCell (1) × 8 клеток
 inline constexpr std::int32_t kRoomCrowdCostPerExtra = kRoomBinEdge;
 
-struct PlacePick {
-    RoomId room = kNoRoom;      // kNoRoom = ничего не обгоняет место под ногами
-    VerbId verb = static_cast<VerbId>(kVerbCount);
-    std::int32_t score = 0;     // интерес − издержка
-    std::int32_t cost = 0;      // издержка выбранного
-    std::uint32_t judged = 0;   // СУЖДЕНИЙ комнат (комната в N бинах судится N раз)
-    std::uint32_t bins = 0;
-    std::uint32_t zoneDistSum = 0;
-    std::uint32_t zoneDistBodies = 0;
-};
-
 struct ErrandPlan {
     RoomId room = kNoRoom;       // выбранное место; kNoRoom = цели нет
     VerbId verb = static_cast<VerbId>(kVerbCount);

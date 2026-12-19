@@ -115,7 +115,7 @@ def main():
         mid = row["id"].strip()
         note = (row["note"] or "").strip()
         comment = ("  // %s" % note) if note else ""
-        w("inline constexpr BrainId kModule%s = %d;%s" % (camel(mid), i, comment))
+        w("inline constexpr BrainId kBrain%s = %d;%s" % (camel(mid), i, comment))
     w("")
     w("inline constexpr std::size_t kBrainCount = %d;" % len(rows))
     w("")

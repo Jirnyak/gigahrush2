@@ -394,7 +394,7 @@ static void test_perceive_all() {
         CHECK(st.reg.try_get<Controller>(obs) == nullptr);  // НЕ носитель камеры
         CHECK(st.reg.try_get<Look>(foe) == nullptr);       // враг не смотрит
         const float gap = obsAt.x - behindAt.x;
-        CHECK(gap < brain_traits(kModuleCitizens).sightM);
+        CHECK(gap < brain_traits(kBrainCitizens).sightM);
 
         std::uint64_t t0 = 1;
 
@@ -538,7 +538,7 @@ static void test_perceive_all() {
         CHECK(heardAt.pathM > kInvestigateArriveRadius);
         SoundEval foeHeard{};
         sound_loudest_heard(nullptr, grid, nullptr, st.noise, st.layer, foeAt,
-                            brain_traits(kModuleCitizens).hearing,
+                            brain_traits(kBrainCitizens).hearing,
                             kAnon, &foeHeard);
         CHECK(!(foeHeard.heardDb > kInvestigateDb));
 
