@@ -287,36 +287,13 @@ const char* save_reason_label_ru(const char* tag) {
 }
 
 const char* floor_title_ru(game::FloorKind kind) {
-    switch (kind) {
-        case game::FloorKind::Padic:          return "Общага (Падик)";
-        case game::FloorKind::Blame:          return "Блейм";
-        case game::FloorKind::Khrushi:        return "Хрущи";
-        case game::FloorKind::Boiler:         return "Котельная";
-        case game::FloorKind::Collector:      return "Коллектор";
-        case game::FloorKind::Archive:        return "Спецархив ЭВМ";
-        case game::FloorKind::Depot:          return "Подземное депо";
-        case game::FloorKind::Hydroponics:    return "Гидропоника";
-        case game::FloorKind::Conduit:        return "Глубинный ствол";
-        case game::FloorKind::Infirmary:      return "Санчасть";
-        case game::FloorKind::Substation:     return "Подстанция";
-        case game::FloorKind::Bazaar:         return "Рынок секторов";
-        case game::FloorKind::Slaughterhouse: return "Скотобойня";
-        case game::FloorKind::Metro:          return "Станция метро";
-        case game::FloorKind::Reactor:        return "Реакторный блок";
-        case game::FloorKind::Vent_tower:     return "Вентбашня";
-        case game::FloorKind::Laundry:        return "Прачечная";
-        case game::FloorKind::Cantina:        return "Столовая";
-        case game::FloorKind::Clinic_lab:     return "Закрытый корпус";
-        case game::FloorKind::Cryo_vault:     return "Криосвод";
-        case game::FloorKind::Hub_zero:
-        case game::FloorKind::Count:          break;
-    }
-    return "Сектор";
+    const auto i = static_cast<std::size_t>(kind);
+    return i < game::kFloorKindCount ? game::kFloorTitleRu[i] : "";
 }
 
 const char* floor_title_for_no(int floorNo) {
     const game::FloorSpec* sp = spec_for_floor(floorNo);
-    return sp ? floor_title_ru(sp->kind) : "Сектор";
+    return sp ? floor_title_ru(sp->kind) : "";
 }
 
 const char* bind_key_name(const game::KeybindTable& binds, const char* action) {
@@ -1087,124 +1064,6 @@ void draw_craft_modal(GameUiDispatchCtx& ctx) {
     }
 }
 
-struct FloorRaidDossier {
-    const char* hazard;
-    const char* loadout;
-    const char* reward;
-    const char* stations;
-    bool needsMask;
-};
-
-FloorRaidDossier floor_raid_dossier(game::FloorKind kind) {
-    switch (kind) {
-        case game::FloorKind::Padic:
-            return {"Тесные пролёты, бытовые стычки и засады в тамбурах.",
-                    "Ближний бой или дробовик, фонарь, мел.",
-                    "Жилые кладовки, подпольный тайник за щитком (пробки, спирт, наличные) и поручения.",
-                    "Терминал Хрущнета, Лаборатория, Верстак, Касса, Койки, Кухня.", false};
-        case game::FloorKind::Blame:
-            return {"Бездна и открытые обрывы (падение смертельно); стрелки на мостах.",
-                    "Дальний бой, лёгкий груз (без перегруза).",
-                    "Релейные капсулы («Глазница Веретара», заряды пролома, рации), арсеналы и сейфы.",
-                    "Терминал Хрущнета, Лаборатория, Токарка, Верстак, Касса.", false};
-        case game::FloorKind::Khrushi:
-            return {"Плотное население, уличный криминал, обесточки и протечки.",
-                    "Базовый комплект, наличные рубли, лом для штукатурки.",
-                    "Опорный жилой сектор: дворовый и подвальный схроны (лом, кислота), задания и торговля.",
-                    "Терминал Хрущнета, Токарка, Верстак, Касса, Койки, Кухня.", false};
-        case game::FloorKind::Boiler:
-            return {"Метан под сводами (взрывается от огня), открытые топки и угар.",
-                    "Противогаз ИП-4, огнестойкость; не стрелять в газе.",
-                    "Турбинный и топливный шкафы (горючее, инструмент) и кладовка ЗИП за битым кирпичом.",
-                    "Терминал Хрущнета, Токарка, Верстак.", true};
-        case game::FloorKind::Collector:
-            return {"Кислотные каналы, едкий пар и затопленные коллекторные шлюзы.",
-                    "Противогаз ИП-4, химброня ликвидатора, запас бинтов.",
-                    "Тайник водолаза («Медный Якорь», ФОС, гарпун), химшкаф шлюза и редкая химзащита.",
-                    "Терминал Хрущнета, Лаборатория, Токарка, Верстак, Касса.", true};
-        case game::FloorKind::Archive:
-            return {"Тьма, горючие стеллажи с перфолентой, ПСИ-шум и криоутечки.",
-                    "Фонарь ФОС, ПСИ-стабилизатор, аккуратность с огнём.",
-                    "Сейфы спецархива и машзал ЕС-1045: редкие чертежи, ПСИ-стабилизаторы, «Глазница Веретара» и дорогие бумаги.",
-                    "Терминал Хрущнета, Лаборатория, Токарка, Верстак.", false};
-        case game::FloorKind::Depot:
-            return {"Глубокие смотровые канавы с соляркой на воде, стаи в темноте.",
-                    "Фонарь, дробовик или автомат, лом для вскрытия.",
-                    "Ремдок (болторезы, электроды), склад ГСМ с топливом, грузовые контейнеры и броня 6Б2.",
-                    "Терминал Хрущнета, Токарка, Верстак, Касса.", false};
-        case game::FloorKind::Hydroponics:
-            return {"Споры плесени (режут шаг и сбивают прицел) и ядовитая влага.",
-                    "Противогаз ИП-4, ингалятор от спор, уголь, лом.",
-                    "Семенные ящики, саншлюз (ингаляторы, фильтры ИП-4) и лабшкафы НИИ с реагентами.",
-                    "Терминал Хрущнета, Лаборатория, Верстак.", true};
-        case game::FloorKind::Conduit:
-            return {"Стеклянные газовые камеры (хлор и метан) и вертикальные шахты.",
-                    "Противогаз ИП-4, химзащита, плотный боекомплект.",
-                    "Закладка ГУСЛ (химброня, ИП-4, боевой ствол) и сейф гермоствола за ржавым шлюзом.",
-                    "Терминал Хрущнета, Лаборатория, Токарка, Верстак, Койки.", true};
-        case game::FloorKind::Infirmary:
-            return {"Заражённые палаты, разлит спирт у боксов, утечки дезгаза и ПСИ-эхо.",
-                    "Противогаз ИП-4, аптечки АИ-2, ПСИ-препараты; без искр.",
-                    "Аптечный сейф строгого учёта (морфин, АИ-2, ПСИ-стабилизаторы) и стерильные медшкафы.",
-                    "Терминал Хрущнета, Лаборатория, Верстак, Койки.", true};
-        case game::FloorKind::Substation:
-            return {"Высоковольтные шины, горящие масляные приямки и ржавые стыки.",
-                    "Фонарь ФОС, диэлектрика или химкостюм, кислота и лом.",
-                    "Релейные стойки (пускатели ПМЕ-211, микросхемы) и высоковольтные шкафы (энергоячейки, ФОС).",
-                    "Терминал Хрущнета, Токарка, Верстак.", false};
-        case game::FloorKind::Bazaar:
-            return {"Вооружённые торговцы — кража поднимет на уши весь сектор.",
-                    "Наличные рубли, бумажные схемы и улики, свободный вес.",
-                    "Центр бартера стояка: лучший курс на схемы и документы, фильтры ИП-4, патроны и редкие узлы.",
-                    "Терминал Хрущнета, Лаборатория, Токарка, Верстак, Касса, Койки, Кухня.", false};
-        case game::FloorKind::Slaughterhouse:
-            return {"Кровь с кислотой даёт хлор; тяжёлые твари, скользкие желоба и ледяные камеры.",
-                    "Противогаз ИП-4, тяжёлая броня, мощный ствол, бинты.",
-                    "Сейф убойного цеха и замурованная стенка нефа: «Сердечный Зажим Шва», броня и мясные пробы.",
-                    "Терминал Хрущнета, Лаборатория, Токарка, Верстак.", true};
-        case game::FloorKind::Metro:
-            return {"Длинные тёмные тоннели, обвалы и плотные засады на путях.",
-                    "Фонарь, дальнобойное оружие, лом, кислота для переборки ремцеха.",
-                    "Шкаф дежурного метро, оружейный запас, ремцех за ржавой переборкой и ниша у вагонов.",
-                    "Терминал Хрущнета, Токарка, Верстак, Касса.", false};
-        case game::FloorKind::Reactor:
-            return {"Черенковская зона РБМК: смертельный фон, ПСИ-резонанс и баки кислоты.",
-                    "Полная химзащита и ИП-4, ПСИ-стабилизаторы, Дары Шва.",
-                    "Сейф БЩУ: редкие чертежи, энергоячейки, Дары Шва и шкафы ОВБ за кольцевым рвом.",
-                    "Терминал Хрущнета, Лаборатория, Токарка, Верстак.", true};
-        case game::FloorKind::Vent_tower:
-            return {"Многоярусная вентшахта с газовыми карманами и подвесными баллонами; сквозняки и обрывы.",
-                    "Противогаз ИП-4, фонарь, лом для штукатурки; не пробивать баллоны.",
-                    "Шкафы ликвидации и дежурки ГО на верхних галереях, узлы щитовых и замурованные ниши.",
-                    "Терминал Хрущнета, Токарка, Верстак.", true};
-        case game::FloorKind::Laundry:
-            return {"Паровые котлы на антресоли, дезкамеры с едким паром и обрушенный зал.",
-                    "Противогаз ИП-4 от пара дезкамер, водостойкая одежда, лом.",
-                    "Саншлюзы (фильтры ИП-4, уголь), запасы ГО, ящики котельной и схрон за свежей штукатуркой.",
-                    "Терминал Хрущнета (станков сборки нет — берите запас заранее).", true};
-        case game::FloorKind::Cantina:
-            return {"Ледяные холодильные камеры, кипящие котлы пищеблока, засады в подвальных складах.",
-                    "Свободный вес под припасы, лом для замурованных складов и дверей камер.",
-                    "Богатые продуктовые склады (консервы, сгущёнка, вода), запас ГО и сейф за тонкой штукатуркой.",
-                    "Терминал Хрущнета, Касса, Кухонные плиты.", false};
-        case game::FloorKind::Clinic_lab:
-            return {"Закрытый корпус НИИ: стеклянные камеры вивария, коллектор биоотходов и шлюзы дезинфекции.",
-                    "Противогаз ИП-4, химзащита, лом и кислота; не разбивать камеры без нужды.",
-                    "Аптечный сейф за штукатуркой, лабшкафы НИИ ОВС, шкафы ликвидации и закрытый отсек за ржавой дверью.",
-                    "Терминал Хрущнета, Лаборатория (верстака и токарки нет).", true};
-        case game::FloorKind::Cryo_vault:
-            return {"Герметичные крио-баки с ядовитым газом и кислотой, кислотные желоба и три яруса атриума.",
-                    "Противогаз ИП-4, химзащита, лом для штукатурки; не пробивать стекло баков.",
-                    "Техблок с сейфом БЩУ, фармсейфом, арсеналом, шкафом ликвидации, кислотным проходом и нишей второго яруса.",
-                    "Терминал Хрущнета, Лаборатория, Токарка, Верстак, Койки.", true};
-        case game::FloorKind::Hub_zero:
-        case game::FloorKind::Count:
-            break;
-    }
-    return {"Неизвестный сектор стояка.", "Базовое снаряжение и фонарь.",
-            "Неразведанные припасы сектора.", "Нет данных ЭВМ-86.", false};
-}
-
 void draw_journal_modal(GameUiDispatchCtx& ctx) {
     if (ctx.shell.window != UiWindow::Journal || !ctx.reg.valid(ctx.player))
         return;
@@ -1261,20 +1120,11 @@ void draw_journal_modal(GameUiDispatchCtx& ctx) {
         if (ctx.registry.module_at(f) == game::kInvalidModule) continue;
         const game::FloorSpec* fsp = spec_for_floor(f);
         const game::FloorKind fk = fsp ? fsp->kind : game::FloorKind::Khrushi;
-        const FloorRaidDossier dos = floor_raid_dossier(fk);
         JournalFloorEntry& fe = floorEntries[floorEntryN++];
         fe.number = f;
         fe.title = floor_title_ru(fk);
-        fe.hazard = dos.hazard;
-        fe.reward = dos.reward;
-        fe.stations = dos.stations;
         fe.current = (f == ctx.currentFloor);
         fe.visited = fe.current || ctx.fastTravel.unlocked(f);
-        fe.needsMask = dos.needsMask;
-        fe.highRisk =
-            (fsp && fsp->hostility >= 0.65f) || fk == game::FloorKind::Blame ||
-            fk == game::FloorKind::Reactor || fk == game::FloorKind::Slaughterhouse ||
-            fk == game::FloorKind::Cryo_vault || f <= 1;
     }
 
     JournalContext jctx{};
@@ -1368,13 +1218,6 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
             ImGui::Separator();
             if (ctx.refreshConsoleCtx) ctx.refreshConsoleCtx(ctx.cbUser);
 
-            const ImVec2 avail = ImGui::GetContentRegionAvail();
-            const bool split = avail.x >= std::max(560.0f, minRouteColW + 240.0f);
-            const float leftW = split ? std::clamp(std::max(avail.x * 0.45f, minRouteColW),
-                                                   250.0f, avail.x * 0.52f)
-                                      : 0.0f;
-            const float leftH = split ? 0.0f : std::clamp(avail.y * 0.48f, 150.0f, 260.0f);
-
             std::array<int, game::kFloorClaimCount> sortedFloors{};
             std::size_t listedCount = 0u;
             for (std::size_t i = 0; i < game::kFloorClaimCount; ++i) {
@@ -1452,7 +1295,7 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                  ImGui::IsKeyPressed(ImGuiKey_S, true) ||
                  ImGui::IsKeyPressed(ImGuiKey_GamepadDpadDown, true));
 
-            if (ImGui::BeginChild("##elev_routes", ImVec2(leftW, leftH), true)) {
+            if (ImGui::BeginChild("##elev_routes", ImVec2(0.0f, 0.0f), true)) {
                 char downLabel[192];
                 if (dstDown != ctx.currentFloor)
                     std::snprintf(downLabel, sizeof downLabel,
@@ -1513,11 +1356,6 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                     const bool isAdj = (f == dstDown || f == dstUp);
                     const bool unlocked = isHere || ctx.fastTravel.unlocked(f);
                     const bool isSelected = (f == s_previewFloor);
-                    const game::FloorSpec* fsp = spec_for_floor(f);
-                    const bool deepFloor = f <= 1 || f == 15 || f == 20;
-                    const bool highRisk =
-                        fsp && (fsp->hostility >= 0.65f ||
-                                fsp->kind == game::FloorKind::Blame || deepFloor);
                     const char* badge = isHere     ? "[ЗДЕСЬ]"
                                       : unlocked   ? "[ВЫЗОВ]"
                                       : isAdj      ? "[СОСЕД]"
@@ -1533,7 +1371,7 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                     ImGui::PushStyleColor(
                         ImGuiCol_Text,
                         isHere     ? crt::kAmber
-                        : unlocked ? (highRisk ? crt::kDanger : crt::kPhosphor)
+                        : unlocked ? crt::kPhosphor
                         : isAdj    ? crt::kAmber
                                    : crt::kMuted);
                     if (isSelected)
@@ -1571,146 +1409,6 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                     if (isSelected) ImGui::PopStyleColor();
                     ImGui::PopStyleColor();
                 }
-            }
-            ImGui::EndChild();
-
-            if (split) ImGui::SameLine();
-
-            if (ImGui::BeginChild("##elev_dossier", ImVec2(0.0f, 0.0f), true)) {
-                const game::FloorSpec* dsp = spec_for_floor(s_previewFloor);
-                const game::FloorKind dk = dsp ? dsp->kind : game::FloorKind::Khrushi;
-                const FloorRaidDossier dos = floor_raid_dossier(dk);
-                const bool isHere = (s_previewFloor == ctx.currentFloor);
-                const bool isAdjPreview =
-                    (s_previewFloor == dstDown || s_previewFloor == dstUp);
-                const bool unlocked = isHere || ctx.fastTravel.unlocked(s_previewFloor);
-
-                ImGui::PushTextWrapPos(0.0f);
-                if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
-                ImGui::TextColored(crt::kAmber, "СВОДКА ЭВМ-86 · ЭТАЖ %d: %s",
-                                   s_previewFloor, floor_title_for_no(s_previewFloor));
-                if (gpu::imgui_font_heading()) ImGui::PopFont();
-
-                const float host = dsp ? dsp->hostility : 0.2f;
-                const char* threatLvl =
-                    (dk == game::FloorKind::Reactor || dk == game::FloorKind::Slaughterhouse || host >= 0.75f)
-                        ? "СМЕРТЕЛЬНЫЙ"
-                        : (dk == game::FloorKind::Blame || dk == game::FloorKind::Cryo_vault ||
-                           dk == game::FloorKind::Clinic_lab || host >= 0.55f)
-                              ? "ВЫСОКИЙ"
-                              : (host >= 0.32f ? "СРЕДНИЙ" : "УМЕРЕННЫЙ");
-                const ImVec4 threatCol =
-                    (host >= 0.65f || dk == game::FloorKind::Blame ||
-                     dk == game::FloorKind::Reactor || dk == game::FloorKind::Cryo_vault)
-                        ? crt::kDanger
-                        : (host >= 0.32f || dos.needsMask ? crt::kAmber : crt::kPhosphor);
-
-                ImGui::TextColored(threatCol, "УГРОЗА: %s", threatLvl);
-                if (dos.needsMask) {
-                    ImGui::SameLine();
-                    ImGui::TextColored(crt::kDanger, " [НУЖЕН ИП-4]");
-                }
-                ImGui::TextColored(
-                    isHere         ? crt::kAmber
-                    : unlocked     ? crt::kPhosphor
-                    : isAdjPreview ? crt::kAmber
-                                   : crt::kMuted,
-                    "ДОСТУП: %s",
-                    isHere         ? "ВЫ ЗДЕСЬ"
-                    : unlocked     ? "ОТКРЫТ (прямой вызов)"
-                    : isAdjPreview ? "СОСЕДНИЙ (ехать по шахте сейчас)"
-                                   : "НЕ ОТКРЫТ (дойдите по соседним этажам)");
-                ImGui::Separator();
-
-                ImGui::TextColored(crt::kDanger, "ЧТО ОПАСНО:");
-                ImGui::TextColored(crt::kText, "  %s", dos.hazard);
-                ImGui::Spacing();
-
-                ImGui::TextColored(crt::kPhosphor, "ЗАЧЕМ ЕХАТЬ:");
-                ImGui::TextColored(crt::kText, "  %s", dos.reward);
-                ImGui::Spacing();
-
-                ImGui::TextColored(crt::kAmber, "ЧТО ВЗЯТЬ С СОБОЙ:");
-                ImGui::TextColored(crt::kText, "  %s", dos.loadout);
-                ImGui::Spacing();
-
-                ImGui::TextColored(crt::kPhosphorDim, "СТАНКИ И УЗЛЫ:");
-                ImGui::TextColored(crt::kText, "  %s", dos.stations);
-                ImGui::Spacing();
-                ImGui::Separator();
-
-                ImGui::TextColored(crt::kPhosphorDim, "ВАША ЭКИПИРОВКА:");
-                const auto* nrE = ctx.reg.try_get<const game::NpcRef>(ctx.player);
-                const auto* eqE = ctx.reg.try_get<const game::Equipped>(ctx.player);
-                if (nrE && ctx.pool.valid(nrE->id) && eqE) {
-                    const game::Inventory& einv = ctx.pool.inventory(nrE->id);
-                    const game::ItemId headIt = game::equipped_item(
-                        einv, *eqE, game::role_slot(game::FormRole::Sense));
-                    const game::ItemId torsoIt = game::equipped_item(
-                        einv, *eqE, game::kTorsoSlot);
-                    const game::ItemId rootIt = game::equipped_item(
-                        einv, *eqE, game::role_slot(game::FormRole::Core));
-                    if (game::item_valid(headIt)) {
-                        ImGui::TextColored(crt::kPhosphor, "  + Голова: %s",
-                                           game::item_name(headIt));
-                    } else if (dos.needsMask) {
-                        ImGui::TextColored(crt::kDanger,
-                                           "  ! Голова открыта — высок риск газа/спор!");
-                    } else {
-                        ImGui::TextColored(crt::kPhosphorDim, "  - Голова: без защиты");
-                    }
-                    if (game::item_valid(torsoIt)) {
-                        ImGui::TextColored(crt::kPhosphor, "  + Броня: %s",
-                                           game::item_name(torsoIt));
-                    } else {
-                        ImGui::TextColored(host >= 0.45f ? crt::kAmber : crt::kPhosphorDim,
-                                           "  - Броня: гражданская одежда");
-                    }
-                    if (game::item_valid(rootIt)) {
-                        ImGui::TextColored(ImVec4(0.84f, 0.56f, 1.0f, 1.0f),
-                                           "  + Пояс (Дар Шва): %s",
-                                           game::item_name(rootIt));
-                    }
-                }
-                const bool canLaunchPreview =
-                    !isHere && (unlocked || isAdjPreview) && cabin >= 0 && cabinPower;
-                if (!isHere) {
-                    ImGui::Spacing();
-                    ImGui::Separator();
-                    char goLbl[128];
-                    std::snprintf(goLbl, sizeof goLbl,
-                                  canLaunchPreview
-                                      ? "ПОЕХАТЬ НА ЭТАЖ %d [Enter]##elev_go"
-                                      : "ЭТАЖ %d НЕДОСТУПЕН##elev_go",
-                                  s_previewFloor);
-                    ImGui::BeginDisabled(!canLaunchPreview);
-                    if (ImGui::Button(goLbl, ImVec2(-FLT_MIN, 0.0f))) {
-                        if (isAdjPreview && !unlocked) {
-                            if (ctx.startLiftRide &&
-                                ctx.startLiftRide(ctx.cbUser, s_previewFloor, cabin, true)) {
-                                ctx.shell.close_window();
-                                if (ctx.shell.playing() && !ctx.showConsole)
-                                    sync_mouse_capture(ctx, true);
-                            }
-                        } else {
-                            int hub = -1;
-                            if (game::fast_travel_gate(ctx.fastTravel, ctx.registry,
-                                                       ctx.currentFloor, s_previewFloor,
-                                                       ecx, ecy, &hub) ==
-                                game::FastTravelGate::Ok) {
-                                ctx.fastTravel.unlock(ctx.currentFloor);
-                                if (ctx.startLiftRide &&
-                                    ctx.startLiftRide(ctx.cbUser, s_previewFloor, hub, true)) {
-                                    ctx.shell.close_window();
-                                    if (ctx.shell.playing() && !ctx.showConsole)
-                                        sync_mouse_capture(ctx, true);
-                                }
-                            }
-                        }
-                    }
-                    ImGui::EndDisabled();
-                }
-                ImGui::PopTextWrapPos();
             }
             ImGui::EndChild();
         }

@@ -4,7 +4,8 @@
 РЕЕСТР ЭТАЖЕЙ (core-closure §00, шаг Э1; CANON S35 п.2 — строка реестра вместо правок ядра).
 
 data/floors.csv — строка «этаж N → модуль M»: `number`, `module`, `start`, `ride_ms`, `door`, `shaft`,
-`population`, `mix`, `danger`, `age_lo`, `age_hi`, `note`.
+`population`, `mix`, `danger`, `age_lo`, `age_hi`, `ru`, `note`.
+  `ru` — имя этажа, которое видит игрок (kFloorTitleRu по FloorKind).
   `door` — материал дверей этажа (полотна проёмов и створок лифта) по имени строки
   data/materials.csv: ядро не называет строк контента (core-closure Р14).
   `shaft` — материал стен шахты лифта и перекрытий кабины, неподвижное твёрдое.
@@ -38,7 +39,7 @@ FLOORS_DIR = os.path.join(REPO, "src", "game", "floors")
 KIND_H = os.path.join(REPO, "src", "game", "floor_kind.h")
 MODULES_H = os.path.join(REPO, "src", "game", "floor_modules.h")
 EXPECTED_COLS = ["number", "module", "start", "ride_ms", "door", "shaft",
-                 "population", "mix", "danger", "age_lo", "age_hi", "note"]
+                 "population", "mix", "danger", "age_lo", "age_hi", "ru", "note"]
 MATERIALS_CSV = os.path.join(REPO, "data", "materials.csv")
 FACTION_H = os.path.join(REPO, "src", "game", "faction.h")
 POOL_CAP = 1 << 20
@@ -71,6 +72,10 @@ def societies():
     return names[:names.index("Own")]
 
 
+def cpp_string(s):
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
 def int_col(i, r, col, lo, hi):
     try:
         v = int(r[col].strip())
@@ -97,7 +102,7 @@ def main():
              if float(r["flow"]) == 0.0 and float(r["diffusion"]) == 0.0}
 
     socs = societies()
-    numbers, modules, starts, claims, doors, shafts = set(), [], [], [], {}, {}
+    numbers, modules, starts, claims, doors, shafts, titles = set(), [], [], [], {}, {}, {}
     specs = {}
     for i, r in enumerate(rows, start=2):
         try:
@@ -162,6 +167,10 @@ def main():
         if age_lo > age_hi:
             die("строка %d: age_lo %d > age_hi %d" % (i, age_lo, age_hi))
         specs[m] = (pop, weights, danger, age_lo, age_hi)
+        title = r["ru"].strip()
+        if not title:
+            die("строка %d: пустой ru — имя этажа, которое видит игрок" % i)
+        titles[m] = title
         if not r["note"].strip():
             die("строка %d: пустой note — запиши физический вывод ride_ms и описание этажа" % i)
         if m in modules:
@@ -195,6 +204,7 @@ def main():
 
     kinds = "".join("    %s,\n" % cap(m) for m in modules)
     names = "".join('    "%s",\n' % m for m in modules)
+    title_rows = "".join("    %s,\n" % cpp_string(titles[m]) for m in modules)
     claim_rows = "".join('    FloorClaimRow{%d, %du, %sf, FloorKind::%s, %d, %d, {%s}},\n'
                          % (n, specs[m][0], specs[m][2], cap(m), specs[m][3], specs[m][4],
                             ", ".join(str(w) for w in specs[m][1]))
@@ -206,7 +216,9 @@ def main():
               "enum class FloorKind : std::uint8_t {\n" + kinds + "    Count,\n};\n\n"
               "inline constexpr std::size_t kFloorKindCount = %d;\n" % len(modules) +
               "inline constexpr std::array<const char*, kFloorKindCount> kFloorKindNames = {{\n"
-              + names + "}};\n\n"
+              + names + "}};\n"
+              "inline constexpr std::array<const char*, kFloorKindCount> kFloorTitleRu = {{\n"
+              + title_rows + "}};\n\n"
               "struct FloorClaimRow {\n    int number;\n    std::uint32_t population;\n"
               "    float danger;\n    FloorKind kind;\n    std::uint8_t ageLo;\n    std::uint8_t ageHi;\n"
               "    std::uint8_t mix[kSocietyCount];\n};\n"

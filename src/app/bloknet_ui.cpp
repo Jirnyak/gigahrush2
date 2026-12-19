@@ -472,30 +472,8 @@ FloorMatch thread_floor_match(const BloknetPost& op, int floor) {
 const char* floor_name_short(int floorNo) noexcept {
     for (const game::FloorClaimRow& r : game::kFloorClaims) {
         if (r.number != floorNo) continue;
-        switch (r.kind) {
-            case game::FloorKind::Padic:          return "ПАДИК";
-            case game::FloorKind::Blame:          return "БЛЕЙМ";
-            case game::FloorKind::Khrushi:        return "ХРУЩИ";
-            case game::FloorKind::Boiler:         return "КОТЕЛЬНАЯ";
-            case game::FloorKind::Collector:      return "КОЛЛЕКТОР";
-            case game::FloorKind::Archive:        return "СПЕЦАРХИВ ЭВМ";
-            case game::FloorKind::Depot:          return "ДЕПО";
-            case game::FloorKind::Hydroponics:    return "ГИДРОПОНИКА";
-            case game::FloorKind::Conduit:        return "ГЛУБИННЫЙ СТВОЛ";
-            case game::FloorKind::Infirmary:      return "САНЧАСТЬ";
-            case game::FloorKind::Substation:     return "ПОДСТАНЦИЯ";
-            case game::FloorKind::Bazaar:         return "РЫНОК СЕКТОРОВ";
-            case game::FloorKind::Slaughterhouse: return "СКОТОБОЙНЯ";
-            case game::FloorKind::Metro:          return "МЕТРО";
-            case game::FloorKind::Reactor:        return "РЕАКТОР";
-            case game::FloorKind::Vent_tower:     return "ВЕНТБАШНЯ";
-            case game::FloorKind::Laundry:        return "ПРАЧЕЧНАЯ";
-            case game::FloorKind::Cantina:        return "СТОЛОВАЯ";
-            case game::FloorKind::Clinic_lab:     return "ЗАКРЫТЫЙ КОРПУС";
-            case game::FloorKind::Cryo_vault:     return "КРИОСВОД";
-            case game::FloorKind::Hub_zero:
-            case game::FloorKind::Count:          break;
-        }
+        const auto i = static_cast<std::size_t>(r.kind);
+        return i < game::kFloorKindCount ? game::kFloorTitleRu[i] : nullptr;
     }
     return nullptr;
 }

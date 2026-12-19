@@ -184,142 +184,6 @@ void draw_chronicle_tab(const JournalContext* ctx) {
     }
 }
 
-void draw_floors_passport_tab(const JournalRow* rows, std::size_t rowCount,
-                              const JournalContext* ctx) {
-    if (!ctx || !ctx->floors || ctx->floorCount == 0u) {
-        ImGui::TextColored(crt::kPhosphorDim,
-                           "Сводка по этажам появится после входа в сектор.");
-        return;
-    }
-    static int s_floorFilter = 0;
-    auto floor_tasks = [&](int floorNum, std::size_t& outReady) -> std::size_t {
-        std::size_t total = 0u;
-        outReady = 0u;
-        for (std::size_t r = 0; r < rowCount; ++r) {
-            if (rows[r].floor != floorNum) continue;
-            if (row_is_active(rows[r])) {
-                ++total;
-                if (rows[r].have >= rows[r].amount) ++outReady;
-            } else if (row_is_done(rows[r])) {
-                ++total;
-                ++outReady;
-            }
-        }
-        return total;
-    };
-
-    std::size_t visitedN = 0u;
-    std::size_t maskN = 0u;
-    std::size_t withTasksN = 0u;
-    for (std::size_t i = 0; i < ctx->floorCount; ++i) {
-        if (ctx->floors[i].visited || ctx->floors[i].current) ++visitedN;
-        if (ctx->floors[i].needsMask || ctx->floors[i].highRisk) ++maskN;
-        std::size_t rdy = 0u;
-        if (floor_tasks(ctx->floors[i].number, rdy) > 0u) ++withTasksN;
-    }
-    if (s_floorFilter == 3 && withTasksN == 0u) s_floorFilter = 0;
-
-    const ImGuiStyle& fst = ImGui::GetStyle();
-    const float maxRowX = ImGui::GetWindowContentRegionMax().x;
-    auto filter_btn = [&](const char* lbl, int mode, bool first) {
-        const float bw = ImGui::CalcTextSize(lbl).x + fst.FramePadding.x * 2.0f;
-        if (!first) {
-            const float prevRight =
-                ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x;
-            if (prevRight + fst.ItemSpacing.x + bw <= maxRowX)
-                ImGui::SameLine();
-        }
-        const bool active = (s_floorFilter == mode);
-        if (active) ImGui::PushStyleColor(ImGuiCol_Button, crt::kTextSelectedBg);
-        if (ImGui::SmallButton(lbl)) s_floorFilter = mode;
-        if (active) ImGui::PopStyleColor();
-    };
-    char bAll[64], bVis[64], bHaz[64], bTask[64];
-    std::snprintf(bAll, sizeof bAll, "Все (%zu)", ctx->floorCount);
-    std::snprintf(bVis, sizeof bVis, "Разведаны (%zu)", visitedN);
-    std::snprintf(bHaz, sizeof bHaz, "Опасные / ИП-4 (%zu)", maskN);
-    std::snprintf(bTask, sizeof bTask, "С делами (%zu)", withTasksN);
-    filter_btn(bAll, 0, true);
-    filter_btn(bVis, 1, false);
-    filter_btn(bHaz, 2, false);
-    if (withTasksN > 0u) filter_btn(bTask, 3, false);
-    ImGui::Separator();
-
-    bool anyShown = false;
-    for (std::size_t i = 0; i < ctx->floorCount; ++i) {
-        const JournalFloorEntry& fe = ctx->floors[i];
-        std::size_t fReady = 0u;
-        const std::size_t fTasks = floor_tasks(fe.number, fReady);
-        if (s_floorFilter == 1 && !(fe.visited || fe.current)) continue;
-        if (s_floorFilter == 2 && !(fe.needsMask || fe.highRisk)) continue;
-        if (s_floorFilter == 3 && fTasks == 0u) continue;
-        anyShown = true;
-
-        ImGui::PushID(fe.number);
-        const ImVec4 headCol = fe.current    ? crt::kPhosphor
-                             : fe.highRisk   ? crt::kDanger
-                             : fe.visited    ? crt::kAmber
-                                             : crt::kPhosphorDim;
-        ImGui::TextColored(headCol, "Этаж %d · %s", fe.number,
-                           fe.title ? fe.title : "");
-        if (fe.current) {
-            draw_badge_inline("[ВЫ ЗДЕСЬ]", crt::kPhosphor, maxRowX);
-        } else if (fe.visited) {
-            draw_badge_inline("[РАЗВЕДАН]", crt::kAmber, maxRowX);
-        } else {
-            draw_badge_inline("[НЕ РАЗВЕДАН]", crt::kMuted, maxRowX);
-        }
-        if (fe.needsMask) {
-            draw_badge_inline("[НУЖЕН ИП-4]", crt::kDanger, maxRowX);
-        }
-        if (fTasks > 0u) {
-            char tBadge[48];
-            if (fReady > 0u) {
-                std::snprintf(tBadge, sizeof tBadge, "[СДАТЬ: %zu]", fReady);
-                draw_badge_inline(tBadge, crt::kAmber, maxRowX);
-            } else {
-                std::snprintf(tBadge, sizeof tBadge, "[ДЕЛ: %zu]", fTasks);
-                draw_badge_inline(tBadge, crt::kPhosphor, maxRowX);
-            }
-        }
-        if (fe.reward && fe.reward[0]) {
-            ImGui::TextColored(crt::kPhosphor, "  Зачем ехать: %s", fe.reward);
-        }
-        if (fe.hazard && fe.hazard[0]) {
-            const ImVec4 hazCol =
-                (fe.highRisk || fe.needsMask) ? crt::kDanger : crt::kAmber;
-            ImGui::TextColored(hazCol, "  Угроза: %s", fe.hazard);
-        }
-        if (fe.stations && fe.stations[0]) {
-            ImGui::TextColored(crt::kPhosphorDim, "  Станки: %s", fe.stations);
-        }
-        ImGui::Separator();
-        ImGui::PopID();
-    }
-    if (!anyShown) {
-        ImGui::TextColored(
-            crt::kPhosphorDim,
-            "Под этот фильтр этажи не подходят. Сбросьте фильтр или откройте новые ярусы по шахте.");
-        ImGui::Spacing();
-        if (ImGui::SmallButton("Показать все этажи")) s_floorFilter = 0;
-    }
-}
-
-void draw_reference(const JournalContext* ctx) {
-    if (ctx && ctx->currentFloorTitle && ctx->currentFloorTitle[0]) {
-        ImGui::TextColored(crt::kAmber, "ПАМЯТКА · ЭТАЖ %d (%s)",
-                           ctx->currentFloor, ctx->currentFloorTitle);
-    } else {
-        ImGui::TextColored(crt::kAmber, "ПАМЯТКА ЛИКВИДАТОРА");
-    }
-    ImGui::Spacing();
-    ImGui::TextWrapped("• Поручения: поговорите с жильцом или ликвидатором [F] → «ЗАДАНИЕ». Готовые дела подсвечены янтарём.");
-    ImGui::TextWrapped("• Тайники в стенах: вскрывайте свежую штукатурку со щелью света ломом; ржавую жесть рядом с бочкой протравит кислота.");
-    ImGui::TextWrapped("• Лифты и ориентиры: цвет маяков и труб под потолком ведёт к одной из четырёх шахт. Пустое табло кабины и запах озона выдают Псевдолифт — не заходите внутрь.");
-    ImGui::TextWrapped("• Газ: в отравленном воздухе спасают исправный ИП-4 и химзащита.");
-    ImGui::TextWrapped("• Обмен и верстаки: читайте наводки на терминале ЭВМ-86, собирайте схемы и улики (весят 20 г, дорого берут на Рынке на 14-м этаже) и чините снаряжение на верстаках.");
-}
-
 }
 
 bool journal_ui_draw(const JournalRow* rows, std::size_t n,
@@ -415,12 +279,12 @@ bool journal_ui_draw(const JournalRow* rows, std::size_t n,
         if (readyN > 0u) s_wantedTab = 0;
         else if (doneN > 0u) s_wantedTab = 1;
         else if (s_wantedTab < 0)
-            s_wantedTab = hasActive ? 0 : (ctx && ctx->floors ? 3 : 4);
+            s_wantedTab = hasActive ? 0 : 2;
     }
 
     int forceTab = justOpened ? s_wantedTab : -1;
     if (!ImGui::GetIO().WantTextInput && !ImGui::IsAnyItemActive()) {
-        for (int k = 0; k < 5; ++k) {
+        for (int k = 0; k < 3; ++k) {
             const ImGuiKey nk = static_cast<ImGuiKey>(ImGuiKey_1 + k);
             const ImGuiKey pk = static_cast<ImGuiKey>(ImGuiKey_Keypad1 + k);
             if (ImGui::IsKeyPressed(nk, false) || ImGui::IsKeyPressed(pk, false)) {
@@ -433,24 +297,22 @@ bool journal_ui_draw(const JournalRow* rows, std::size_t n,
             (ImGui::IsKeyPressed(ImGuiKey_Q, false) ||
              ImGui::IsKeyPressed(ImGuiKey_LeftArrow, false) ||
              ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false))) {
-            s_wantedTab = (s_wantedTab <= 0) ? 4 : (s_wantedTab - 1);
+            s_wantedTab = (s_wantedTab <= 0) ? 2 : (s_wantedTab - 1);
             forceTab = s_wantedTab;
         } else if (forceTab < 0 &&
                    (ImGui::IsKeyPressed(ImGuiKey_E, false) ||
                     ImGui::IsKeyPressed(ImGuiKey_RightArrow, false) ||
                     ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false))) {
-            s_wantedTab = (s_wantedTab < 0) ? 0 : ((s_wantedTab + 1) % 5);
+            s_wantedTab = (s_wantedTab < 0) ? 0 : ((s_wantedTab + 1) % 3);
             forceTab = s_wantedTab;
         }
     }
 
-    char tasksLbl[96], doneLbl[96], chronLbl[96], floorsLbl[96];
+    char tasksLbl[96], doneLbl[96], chronLbl[96];
     std::snprintf(tasksLbl, sizeof tasksLbl, "[1] Поручения (%zu)###jtab_tasks", activeN);
     std::snprintf(doneLbl, sizeof doneLbl, "[2] К сдаче (%zu)###jtab_done", doneN);
     std::snprintf(chronLbl, sizeof chronLbl, "[3] Летопись (%zu)###jtab_chron",
                   ctx ? ctx->chronicleCount : 0u);
-    std::snprintf(floorsLbl, sizeof floorsLbl, "[4] Этажи (%zu)###jtab_floors",
-                  ctx ? ctx->floorCount : 0u);
 
     const float footerH = ImGui::GetTextLineHeightWithSpacing() + 10.0f;
     if (ImGui::BeginTabBar("##journal_tabs", ImGuiTabBarFlags_FittingPolicyScroll)) {
@@ -502,31 +364,11 @@ bool journal_ui_draw(const JournalRow* rows, std::size_t n,
             ImGui::EndChild();
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem(floorsLbl, nullptr,
-                                forceTab == 3 ? ImGuiTabItemFlags_SetSelected
-                                              : ImGuiTabItemFlags_None)) {
-            s_wantedTab = 3;
-            if (ImGui::BeginChild("##j_floors_scroll", ImVec2(0.0f, -footerH), false)) {
-                draw_floors_passport_tab(rows, rowCount, ctx);
-            }
-            ImGui::EndChild();
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem("[5] Памятка###jtab_ref", nullptr,
-                                forceTab == 4 ? ImGuiTabItemFlags_SetSelected
-                                              : ImGuiTabItemFlags_None)) {
-            s_wantedTab = 4;
-            if (ImGui::BeginChild("##j_ref_scroll", ImVec2(0.0f, -footerH), false)) {
-                draw_reference(ctx);
-            }
-            ImGui::EndChild();
-            ImGui::EndTabItem();
-        }
         ImGui::EndTabBar();
     }
     ImGui::Separator();
     ImGui::TextColored(crt::kPhosphorDim,
-                       "[1-5] или Q/E вкладки · Колесо — прокрутка · Esc — закрыть");
+                       "[1-3] или Q/E вкладки · Колесо — прокрутка · Esc — закрыть");
     if (!ImGui::IsAnyItemActive() &&
         (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
          ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))) {

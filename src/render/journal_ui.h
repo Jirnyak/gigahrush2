@@ -19,13 +19,8 @@ struct JournalRow {
 struct JournalFloorEntry {
     std::int32_t number = 0;
     const char* title = "";
-    const char* hazard = "";
-    const char* reward = "";
-    const char* stations = "";
     bool visited = false;
     bool current = false;
-    bool needsMask = false;
-    bool highRisk = false;
 };
 
 struct JournalContext {

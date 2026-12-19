@@ -59,6 +59,29 @@ inline constexpr std::array<const char*, kFloorKindCount> kFloorKindNames = {{
     "cryo_vault",
     "hub_zero",
 }};
+inline constexpr std::array<const char*, kFloorKindCount> kFloorTitleRu = {{
+    "Общага (Падик)",
+    "Блейм",
+    "Хрущи",
+    "Котельная",
+    "Коллектор",
+    "Спецархив ЭВМ",
+    "Подземное депо",
+    "Гидропоника",
+    "Глубинный ствол",
+    "Санчасть",
+    "Подстанция",
+    "Рынок секторов",
+    "Скотобойня",
+    "Станция метро",
+    "Реакторный блок",
+    "Вентбашня",
+    "Прачечная",
+    "Столовая",
+    "Закрытый корпус",
+    "Криосвод",
+    "Сектор",
+}};
 
 struct FloorClaimRow {
     int number;
