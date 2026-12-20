@@ -23,6 +23,8 @@ struct Doors;
 struct FloorRooms;
 struct NoiseField;
 class NpcPool;
+struct ProgramConsequenceReport;
+struct ProgramWorldCtx;
 
 // Журнал срабатываний: rowId → тик последнего выстрела. Ключ — id строки:
 // hash имени общих строк или hash параметров дефолтных — стабилен между запусками.
@@ -78,9 +80,11 @@ public:
             if (journal_[i].rowId == rowId) return true;
         return false;
     }
-    void mark_fired(std::uint32_t rowId, std::uint64_t tick);
 
 private:
+    friend ProgramConsequenceReport program_apply_session_consequence(
+        const ProgramWorldCtx& ctx, Entity session, std::uint8_t actorSeat);
+    void mark_fired(std::uint32_t rowId, std::uint64_t tick);
     bool repeat_opens(const TriggerRow& r, std::uint64_t now) const;
     void dispatch_bus(const TriggerCtx& ctx, const Event& e,
                       TriggerDrainReport& rep);
