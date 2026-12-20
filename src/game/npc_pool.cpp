@@ -1,6 +1,7 @@
 #include "game/npc_pool.h"
 
 #include "game/floor_registry.h"
+#include "game/persona_table.h"
 
 #include <cstring>
 
@@ -8,7 +9,7 @@ namespace giga::game {
 
 namespace {
 
-constexpr NpcId kFixedRecords = 0;
+constexpr NpcId kFixedRecords = static_cast<NpcId>(kPersonaCount);
 
 }
 

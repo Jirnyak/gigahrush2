@@ -1,5 +1,6 @@
 #include "game/mob_spawn.h"
 
+#include <cstdio>
 #include <numeric>
 #include <vector>
 
@@ -10,6 +11,7 @@
 #include "game/body_mesh_table.h"
 #include "game/body_pose.h"
 #include "game/combat.h"
+#include "game/condition_body.h"
 #include "game/embody.h"
 #include "game/faction.h"
 #include "game/fast_travel.h"
@@ -161,6 +163,44 @@ EmbodyCensus embody_points(Registry& reg, NpcPool* pool, const FloorRooms* rooms
     if (last > pts.count) last = pts.count;
 
     if (pool != nullptr && order.residentCount != 0) {
+        const auto stand = [&](NpcId id, const SpawnPoint& pt, bool seated) {
+            const Entity e = seated ? order.seatedBody : embody(reg, *pool, id, layer);
+            if (e == entt::null) return false;
+            reg.get<Transform>(e).pos = wrap_pos(
+                stand_centre(world, place_foot(world, pt.at),
+                             body_half_of(pool->height_mm(id))),
+                kWorldExtent);
+            bodies.push_back(e);
+            ++census.residents;
+            return true;
+        };
+        std::vector<std::uint8_t> claimed(order.residentCount, 0);
+        const BodyView view{.reg = &reg, .pool = pool};
+        for (std::uint32_t i = first; i < last; ++i) {
+            const SpawnPoint& pt = pts.at[i];
+            if (pt.who != SpawnWho::ResidentCond) continue;
+            ++census.condPoints;
+            const std::uint32_t start =
+                hash2(order.seed ^ 0x636F6E64u, i) % order.residentCount;
+            NpcId put = kInvalidNpc;
+            for (std::uint32_t k = 0; k < order.residentCount && put == kInvalidNpc; ++k) {
+                const std::uint32_t j = (start + k) % order.residentCount;
+                const NpcId id = order.residents[j];
+                if (claimed[j] != 0 || id == order.seated ||
+                    !cond_holds_body(view, pt.row, CondWho{entt::null, pool->handle(id)}) ||
+                    !stand(id, pt, false))
+                    continue;
+                claimed[j] = 1;
+                put = id;
+                ++census.condFilled;
+            }
+            const char* name = pt.row < kCondCount ? kCondIds[pt.row] : "?";
+            if (put != kInvalidNpc)
+                std::fprintf(stderr, "[voploshenie] точка по условию %s: запись %u\n", name,
+                             put);
+            else
+                std::fprintf(stderr, "[voploshenie] точка по условию %s: никого\n", name);
+        }
         constexpr std::size_t kAnyLand = kSocietyCount + 1;
         std::vector<std::uint32_t> land[kSocietyCount + 2];
         for (std::uint32_t i = first; i < last; ++i) {
@@ -177,6 +217,7 @@ EmbodyCensus embody_points(Registry& reg, NpcPool* pool, const FloorRooms* rooms
         census.residentPoints = static_cast<std::uint32_t>(land[kAnyLand].size());
         std::uint32_t taken[kSocietyCount + 2] = {};
         for (std::uint32_t k = 0; k < order.residentCount; ++k) {
+            if (claimed[k] != 0) continue;
             const NpcId id = order.residents[k];
             const std::size_t own = static_cast<std::size_t>(pool->faction(id)) + 1u;
             const std::size_t li = own <= kSocietyCount && !land[own].empty()
@@ -193,15 +234,8 @@ EmbodyCensus embody_points(Registry& reg, NpcPool* pool, const FloorRooms* rooms
                 (start + static_cast<std::uint64_t>(taken[li]) * point_stride(n)) %
                 n)]];
             const bool seated = id == order.seated;
-            const Entity e = seated ? order.seatedBody : embody(reg, *pool, id, layer);
-            if (e == entt::null) continue;
+            if (!stand(id, pt, seated)) continue;
             ++taken[li];
-            reg.get<Transform>(e).pos = wrap_pos(
-                stand_centre(world, place_foot(world, pt.at),
-                             body_half_of(pool->height_mm(id))),
-                kWorldExtent);
-            bodies.push_back(e);
-            ++census.residents;
             if (li == own) ++census.ownLand;
             else if (li == 0) ++census.neutralLand;
             else ++census.otherLand;

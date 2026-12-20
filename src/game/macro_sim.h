@@ -106,7 +106,6 @@ struct MacroDemographics {
     std::uint32_t living = 0;
     std::uint32_t totalSlots = 0;
     std::uint32_t embodied = 0;
-    std::uint32_t storyPinned = 0;
     std::uint32_t inTransit = 0;
     std::uint32_t reserveRemaining = 0;
     std::uint32_t target = 0;

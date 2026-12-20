@@ -120,6 +120,10 @@ bool body_answer(const BodyView& v, const CondAtom& a, const CondWho& subject, I
             if (rec != kInvalidNpc) out = body_row(*v.pool, rec) == a.arg ? 1 : 0;
             return true;
         }
+        case CondAtomKind::Persona: {
+            out = rec != kInvalidNpc && rec == a.arg ? 1 : 0;
+            return true;
+        }
         case CondAtomKind::Room:
         case CondAtomKind::Offers: {
             const FloorRooms* fr = live_rooms(v, who);

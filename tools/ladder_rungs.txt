@@ -189,6 +189,7 @@ prop_verb           T    # глагол вещи: аргмакс строки п
 quantity            T    # словарь величин тела и операций эффекта (S34 Б4)
 ranged_table        T
 design_plan_table   T    # кодоген gen_design_plan_table: строки плана мира design_plan.csv — когда, шанс, этажи, глагол, объект, длительность
+persona_table       T    # кодоген gen_persona_table: анкеты personas.csv — авторские записи первыми номерами пула
 anomaly_table       T    # кодоген gen_anomaly_table: реестр аномалий anomalies.csv — режим, тексты
 sound_table         T    # кодоген gen_sound_table: строки sounds.csv — род, громкость, жизнь шума, тембр
 sound_cue_table     T    # кодоген gen_sound_cue_table: строки sound_cues.csv — звук, действие, предмет, момент
