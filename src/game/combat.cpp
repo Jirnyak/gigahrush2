@@ -69,6 +69,23 @@ inline bool vec3_finite(const vec3& v) {
     return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
 }
 
+vec3 gravity_up_at(const GravityField* gravity, const vec3& at) {
+    vec3 up{0.0f, 0.0f, 1.0f};
+    if (gravity != nullptr) {
+        const vec3 gg = gravity->at(at);
+        const float ggLen = length(gg);
+        if (std::isfinite(ggLen) && ggLen > 1e-6f) up = gg * (-1.0f / ggLen);
+    }
+    return up;
+}
+
+bool material_is_brittle(CellType mat) {
+    if (mat >= kMatCount) return false;
+    return kMatLightPass[mat] != 0u ||
+           (kMatSoundMps[mat] >= 4200.0f && kMatLossFactor[mat] <= 0.02f &&
+            kMatDensity[mat] < 3000.0f);
+}
+
 vec3 muzzle_point(const vec3& from, const vec3& unitDir, const vec3& sourcePos) {
     // Clearance, not just contact: the hit test is `<=`, and the shot's own first
     // integration step must not walk it back in.
@@ -124,46 +141,67 @@ void emit_wall_impact_particles(ParticleBurstQueue& particles, const vec3& pos,
     const std::uint8_t phase = kMatPhase[mat];
     const float density = kMatDensity[mat];
     const std::uint16_t hard = kMatHardness[mat];
-    if (phase == static_cast<std::uint8_t>(MatPhase::Liquid)) {
+    if (phase != static_cast<std::uint8_t>(MatPhase::Solid)) {
         particles.push(pos, n * 0.55f + fallbackUp * 0.65f, particle_row("dust"),
-                       static_cast<std::uint8_t>(std::min(12, 5 + scale)), mat, seed);
+                       static_cast<std::uint8_t>(std::min(14, 5 + scale)), mat, seed);
         particles.push(pos, n * 0.45f + fallbackUp * 0.55f, particle_row("debris"),
-                       static_cast<std::uint8_t>(std::min(8, 3 + scale)), mat, seed ^ 0x41C64E6Du);
+                       static_cast<std::uint8_t>(std::min(10, 3 + scale)), mat, seed ^ 0x41C64E6Du);
+        if (material_emits_light(mat))
+            particles.push(pos, n * 0.70f + fallbackUp * 0.45f, particle_row("spark"),
+                           static_cast<std::uint8_t>(std::min(10, 4 + scale)), mat, seed ^ 0xA24BAED4u);
+        return;
+    }
+    if (kMatBlastGPerKg[mat] > 0.0f) {
+        particles.push(pos, reflectDir, particle_row("spark"),
+                       static_cast<std::uint8_t>(std::min(16, 7 + scale * 2)), mat, seed);
+        particles.push(pos, n * 0.60f + fallbackUp * 0.25f, particle_row("debris"),
+                       static_cast<std::uint8_t>(std::min(10, 4 + scale)), mat, seed ^ 0x7F4A7C15u);
         return;
     }
     const bool isMetal = density >= 2800.0f && hard >= 100u;
-    const bool isBrittle = kMatLightPass[mat] != 0u ||
-                           (kMatSoundMps[mat] >= 4200.0f &&
-                            kMatLossFactor[mat] <= 0.02f && density < 3000.0f);
+    const bool isBrittle = material_is_brittle(mat);
     if (isMetal) {
         particles.push(pos, reflectDir, particle_row("spark"),
-                       static_cast<std::uint8_t>(std::min(14, 6 + scale * 2)), mat, seed);
+                       static_cast<std::uint8_t>(std::min(16, 7 + scale * 2)), mat, seed);
+        if (dmg >= 18 || spd >= 25.0f)
+            particles.push(pos, n * 0.85f + fallbackUp * 0.20f, particle_row("spark"),
+                           static_cast<std::uint8_t>(std::min(8, 3 + scale)), mat, seed ^ 0xB5297A4Du);
         particles.push(pos, n * 0.45f, particle_row("dust"),
-                       static_cast<std::uint8_t>(std::min(5, 2 + scale)), mat, seed ^ 0x9E3779B9u);
+                       static_cast<std::uint8_t>(std::min(6, 2 + scale)), mat, seed ^ 0x9E3779B9u);
         return;
     }
     if (isBrittle) {
-        particles.push(pos, n * 0.85f - inDir * 0.20f, particle_row("shard"),
-                       static_cast<std::uint8_t>(std::min(9, 4 + scale)), mat, seed);
-        particles.push(pos, n * 0.55f, particle_row("dust"),
-                       static_cast<std::uint8_t>(std::min(8, 4 + scale)), mat, seed ^ 0x5BF03635u);
+        particles.push(pos, n * 0.88f - inDir * 0.22f + fallbackUp * 0.12f, particle_row("shard"),
+                       static_cast<std::uint8_t>(std::min(12, 5 + scale)), mat, seed);
+        particles.push(pos, n * 0.55f + fallbackUp * 0.12f, particle_row("dust"),
+                       static_cast<std::uint8_t>(std::min(9, 4 + scale)), mat, seed ^ 0x5BF03635u);
+        if (material_emits_light(mat))
+            particles.push(pos, reflectDir, particle_row("spark"),
+                           static_cast<std::uint8_t>(std::min(10, 4 + scale)), mat, seed ^ 0x6C8E9CF5u);
         return;
     }
-    if (density >= 800.0f) {
+    if (density >= 1500.0f) {
         particles.push(pos, n * 0.55f + fallbackUp * 0.25f, particle_row("dust"),
-                       static_cast<std::uint8_t>(std::min(12, 5 + scale * 2)), mat, seed);
+                       static_cast<std::uint8_t>(std::min(14, 6 + scale * 2)), mat, seed);
         particles.push(pos, n * 0.70f + fallbackUp * 0.20f, particle_row("debris"),
-                       static_cast<std::uint8_t>(std::min(9, 3 + scale)), mat, seed ^ 0x85EBCA6Bu);
-        if (hard >= 200u && dmg >= 18)
+                       static_cast<std::uint8_t>(std::min(10, 4 + scale)), mat, seed ^ 0x85EBCA6Bu);
+        if (hard >= 200u && dmg >= 16)
             particles.push(pos, reflectDir, particle_row("spark"),
-                           static_cast<std::uint8_t>(std::min(5, 2 + scale)), mat,
+                           static_cast<std::uint8_t>(std::min(6, 2 + scale)), mat,
                            seed ^ 0xC2B2AE35u);
         return;
     }
+    if (kMatSoundMps[mat] >= 3000.0f && kMatLossFactor[mat] <= 0.08f) {
+        particles.push(pos, n * 0.72f - inDir * 0.15f + fallbackUp * 0.20f, particle_row("shard"),
+                       static_cast<std::uint8_t>(std::min(10, 4 + scale)), mat, seed);
+        particles.push(pos, n * 0.45f + fallbackUp * 0.15f, particle_row("dust"),
+                       static_cast<std::uint8_t>(std::min(8, 3 + scale)), mat, seed ^ 0x27D4EB2Fu);
+        return;
+    }
     particles.push(pos, n * 0.65f + fallbackUp * 0.20f, particle_row("debris"),
-                   static_cast<std::uint8_t>(std::min(9, 4 + scale)), mat, seed);
+                   static_cast<std::uint8_t>(std::min(10, 4 + scale)), mat, seed);
     particles.push(pos, n * 0.40f + fallbackUp * 0.15f, particle_row("dust"),
-                   static_cast<std::uint8_t>(std::min(6, 3 + scale)), mat, seed ^ 0x27D4EB2Fu);
+                   static_cast<std::uint8_t>(std::min(7, 3 + scale)), mat, seed ^ 0x27D4EB2Fu);
 }
 
 vec3 atom_centre(const SubRayHit& h) {
@@ -271,14 +309,35 @@ constexpr StrikeForm kBulletStrike{kBulletCarveRadius, bullet_voice};
 constexpr StrikeForm kHandStrike{kMeleeCarveRadius, hand_voice};
 
 bool prop_withstands(Registry& reg, const HitSinks& s, Entity prop, const vec3& at,
-                     std::int16_t dmg, const StrikeForm& form, Entity source,
+                     const vec3& inVel, std::int16_t dmg, const StrikeForm& form, Entity source,
                      std::uint32_t seed) {
     const PropOf* po = reg.try_get<const PropOf>(prop);
     if (po == nullptr || !prop_valid(po->id)) return false;
     const CellType mat = static_cast<CellType>(prop_def(po->id).matId);
-    if (carve_roll(carve_hash(seed, static_cast<std::uint32_t>(entt::to_integral(prop)), 0u),
+    const bool shielded = s.world != nullptr && s.world->masks().shielded_at(at);
+    if (!shielded &&
+        carve_roll(carve_hash(seed, static_cast<std::uint32_t>(entt::to_integral(prop)), 0u),
                    carve_power_from_dmg(dmg), material_hardness(mat)))
         return false;
+    if (s.particles != nullptr) {
+        const vec3 up = gravity_up_at(s.gravity, at);
+        const float spd = length(inVel);
+        const vec3 normal = spd > 1e-3f ? inVel * (-1.0f / spd) : up;
+        if (shielded || material_is_brittle(mat)) {
+            const bool isHard = mat < kMatCount &&
+                                (kMatDensity[mat] >= 2800.0f || kMatHardness[mat] >= 180u);
+            if (isHard) {
+                s.particles->push(at, normal * 0.75f + up * 0.25f, particle_row("spark"),
+                                  static_cast<std::uint8_t>(std::min(8, 3 + dmg / 14)), mat, seed);
+            } else {
+                s.particles->push(at, normal * 0.55f + up * 0.25f, particle_row("dust"),
+                                  static_cast<std::uint8_t>(std::min(4, 2 + dmg / 24)), mat, seed);
+            }
+        } else {
+            const std::int16_t chipDmg = static_cast<std::int16_t>(std::max<int>(4, dmg / 2));
+            emit_wall_impact_particles(*s.particles, at, normal, inVel, mat, chipDmg, up, seed);
+        }
+    }
     NoiseProfile np;
     if (s.noise != nullptr && form.voice(mat, dmg, np))
         noise_publish(*s.noise, s.layer, at, np,
@@ -291,7 +350,7 @@ bool land_pinned_prop(Registry& reg, const HitSinks& s, Entity prop, const vec3&
                       std::uint32_t seed) {
     if (s.bus == nullptr) return false;
     if (reg.valid(prop) && reg.all_of<Transform>(prop) &&
-        prop_withstands(reg, s, prop, reg.get<const Transform>(prop).pos, dmg, form, source,
+        prop_withstands(reg, s, prop, reg.get<const Transform>(prop).pos, vel, dmg, form, source,
                         seed))
         return true;
     Entity burst = entt::null;
@@ -303,9 +362,9 @@ bool land_pinned_prop(Registry& reg, const HitSinks& s, Entity prop, const vec3&
 }
 
 bool land_struck_prop(Registry& reg, const HitSinks& s, Entity prop, const vec3& at,
-                    std::int16_t dmg, const StrikeForm& form, Entity source,
-                    std::uint32_t seed) {
-    if (prop_withstands(reg, s, prop, at, dmg, form, source, seed)) return true;
+                      const vec3& vel, std::int16_t dmg, const StrikeForm& form, Entity source,
+                      std::uint32_t seed) {
+    if (prop_withstands(reg, s, prop, at, vel, dmg, form, source, seed)) return true;
     const PropDef& pd = prop_def(reg.get<const PropOf>(prop).id);
     if (prop_blast_eq_g(pd) > 0u) {
         arm_now(reg, prop, source);
@@ -934,7 +993,7 @@ static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
                      const vec3& at, std::int16_t dmg, float radiusM, Entity source,
                      DamageChannel channel, std::uint64_t tick,
                      std::uint32_t seedSalt, CarveProposalQueue* carves,
-                     ParticleBurstQueue* particles);
+                     ParticleBurstQueue* particles, CellType shellMat, CellType blastProd);
 
 // Фитили. Сбор — потом взрыв: detonate() зовёт apply_damage, а тот
 // emplace'ит Dead и может переаллоцировать пулы под view.
@@ -952,6 +1011,7 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
         std::uint16_t explosiveG;
         Entity src;
         std::uint8_t ch;
+        std::uint8_t shellMatId;
         std::uint8_t fillMatId;
         std::uint16_t fillAtoms;
     };
@@ -970,16 +1030,18 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
             continue;
         }
         std::uint16_t eqG = 0, atoms = 0;
+        std::uint8_t shellMat = 0;
         std::uint8_t fillMat = 0;
         if (const PropOf* po = reg.try_get<const PropOf>(e);
             po != nullptr && prop_valid(po->id)) {
             const PropDef& pd = prop_def(po->id);
             eqG = prop_blast_eq_g(pd);
+            shellMat = pd.matId;
             fillMat = pd.fillMatId;
             atoms = prop_fill_atoms(pd);
         }
-        due.push_back(Boom{e, tr.pos, eqG, arm.source, arm.channel, fillMat,
-                           atoms});
+        due.push_back(Boom{e, tr.pos, eqG, arm.source, arm.channel, shellMat,
+                           fillMat, atoms});
     }
     for (const Entity e : spared) reg.remove<ChargeArmed>(e);
     EventBus localBus;
@@ -990,10 +1052,14 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
         World* w = stack.valid(layer) ? &stack.layer(layer) : nullptr;
         if (b.explosiveG > 0u) {
             const std::uint8_t carvesBefore = carves ? carves->count : 0u;
+            const CellType prod =
+                b.fillAtoms > 0 && b.fillMatId != 0
+                    ? material_blast_product(b.fillMatId)
+                    : kCellAir;
             detonate(reg, pool, stack, layer, b.at, charge_dmg(b.explosiveG),
                      charge_radius_m(b.explosiveG), b.src,
                      static_cast<DamageChannel>(b.ch), tick, seed, carves,
-                     particles);
+                     particles, static_cast<CellType>(b.shellMatId), prod);
             const std::uint32_t actorTok = noise_actor_token(
                 static_cast<std::uint32_t>(entt::to_integral(b.src)));
             if (noise != nullptr && b.fillMatId < kMaterialStepCount)
@@ -1005,10 +1071,6 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
             if (noise != nullptr && carves != nullptr && carves->count > carvesBefore)
                 noise_publish(*noise, layer, b.at,
                               sound_noise(SoundRow::BlastDebris), actorTok);
-            const CellType prod =
-                b.fillAtoms > 0 && b.fillMatId != 0
-                    ? material_blast_product(b.fillMatId)
-                    : kCellAir;
             if (prod != kCellAir) {
                 if (carves != nullptr && carves->count > carvesBefore) {
                     CarveProposal& pr = carves->items[carves->count - 1u];
@@ -1039,7 +1101,7 @@ static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
               const vec3& at, std::int16_t dmg, float radiusM, Entity source,
               DamageChannel channel, std::uint64_t tick,
               std::uint32_t seedSalt, CarveProposalQueue* carves,
-              ParticleBurstQueue* particles) {
+              ParticleBurstQueue* particles, CellType shellMat, CellType blastProd) {
     if (!stack.valid(layer) || radiusM <= 0.0f) return false;
     const MacroGrid& grid = stack.layer(layer).grid();
     const float R = radiusM;
@@ -1155,9 +1217,26 @@ static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
         const GravityRegime gr = resolve_regime(stack.layer(layer).gravity());
         const vec3 up = gr == GravityRegime::Zero ? vec3{0.0f, 0.0f, 0.0f}
                                                   : regime_up(gr);
-        particles->push(at, up, particle_row("spark"), 24, 0, pseed);
+        const vec3 refUp = dot(up, up) > 0.25f ? up : vec3{0.0f, 0.0f, 1.0f};
+        const vec3 tangA = normalize(cross(
+            refUp, std::fabs(refUp.z) < 0.9f ? vec3{0.0f, 0.0f, 1.0f} : vec3{1.0f, 0.0f, 0.0f}));
+        const CellType debrisMat = shellMat < kMatCount ? shellMat : kCellAir;
+        particles->push(at, up, particle_row("spark"), 24, debrisMat, pseed);
         particles->push(at, up * 0.5f, particle_row("debris"), 18,
-                        0, pseed ^ 0x5bf03635u);
+                        debrisMat, pseed ^ 0x5bf03635u);
+        if (debrisMat != kCellAir && kMatDensity[debrisMat] >= 2800.0f) {
+            particles->push(at, tangA * 0.85f + up * 0.35f, particle_row("spark"), 10,
+                            debrisMat, pseed ^ 0x9E3779B9u);
+            particles->push(at, tangA * -0.85f + up * 0.35f, particle_row("spark"), 10,
+                            debrisMat, pseed ^ 0x85EBCA6Bu);
+        }
+        if (blastProd != kCellAir && blastProd < kMatCount) {
+            particles->push(at, up * 0.65f, particle_row("dust"), 14,
+                            blastProd, pseed ^ 0xC2B2AE35u);
+            if (material_emits_light(blastProd))
+                particles->push(at, up * 0.85f, particle_row("spark"), 14,
+                                blastProd, pseed ^ 0x27D4EB2Fu);
+        }
     }
     return landed;
 }
@@ -1306,6 +1385,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             if (best != entt::null) {
                 Hit h{e, p.dmg, p.source, best, p.proj, p.action};
                 h.impactPos = bestImpactPos;
+                h.vel = v.v;
                 resolved.push_back(h);
                 continue;
             }
@@ -1363,11 +1443,14 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                         carves->push(tr.pos.x, tr.pos.y, tr.pos.z,
                                      kBulletCarveRadius * 0.6f,
                                      carve_power_from_dmg(p.dmg), rseed);
-                    if (particles)
-                        particles->push(tr.pos, n * 0.5f - dir * 0.5f,
+                    if (particles) {
+                        const float rSpd = length(v.v);
+                        const vec3 rDir = rSpd > 1e-3f ? v.v * (1.0f / rSpd) : (n * 0.5f - dir * 0.5f);
+                        particles->push(tr.pos, rDir,
                                         particle_row("spark"),
                                         static_cast<std::uint8_t>(6 + std::lround(6.0f * steel)),
                                         mat, rseed);
+                    }
                     continue;
                 }
             }
@@ -1404,8 +1487,8 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         } else if (h.other != entt::null && reg.valid(h.other)) {
             if (const PropOf* po = reg.try_get<PropOf>(h.other);
                 po && prop_valid(po->id) && !reg.any_of<MobRef, NpcRef>(h.other)) {
-                landed = land_struck_prop(reg, sinks, h.other, h.impactPos, h.dmg,
-                                        kBulletStrike, h.source, seed);
+                landed = land_struck_prop(reg, sinks, h.other, h.impactPos, h.vel, h.dmg,
+                                          kBulletStrike, h.source, seed);
             } else {
                 const LandCtx land{&grid, particles, &stack.layer(layer).gravity(), stainOf,
                                    tick, boi, &bus, h.impactPos, noise};
@@ -1930,8 +2013,8 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                 const vec3 swingVel = fwd * 8.0f;
                 bool struck = false;
                 if (struckProp != entt::null) {
-                    struck = land_struck_prop(reg, sinks, struckProp, struckAt, swingDmg,
-                                            kHandStrike, self, seed);
+                    struck = land_struck_prop(reg, sinks, struckProp, struckAt, swingVel, swingDmg,
+                                              kHandStrike, self, seed);
                 } else if (wall.pinned) {
                     struck = land_pinned_prop(reg, sinks, pinProp, swingVel, swingDmg,
                                               kHandStrike, self, seed);
