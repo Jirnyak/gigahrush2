@@ -26,7 +26,6 @@
 #include "game/look_step.h"
 #include "game/macro_sim.h"
 #include "game/needs.h"
-#include "game/network.h"
 #include "game/noise.h"
 #include "game/npc_pool.h"
 #include "game/particles.h"
@@ -169,7 +168,6 @@ struct ActiveFloor {
     NoiseField noise;
     RebakeScheduler nav;
     Doors doors;
-    NetworkTopology network;
     AiConfig aiCfg;
     AiMemory aiMem;
     FloorLights lights;

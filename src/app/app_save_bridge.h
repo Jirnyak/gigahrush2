@@ -44,7 +44,6 @@ struct FloorRooms;
 struct ItemInstances;
 class MacroSim;
 struct MacroStats;
-struct NetworkTopology;
 struct NoiseField;
 class RebakeScheduler;
 struct RelationTick;
@@ -112,7 +111,6 @@ struct SaveBridgeCtx {
     game::NoiseField& noiseField;
     game::Doors& doors;
     game::FloorRooms& floorRooms;
-    game::NetworkTopology& floorNetwork;
     game::FastTravelState& fastTravel;
     game::CraftingState& crafting;
     game::ItemInstances& itemInstances;

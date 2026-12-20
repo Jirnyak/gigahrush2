@@ -613,8 +613,6 @@ _giga_csv_vs_header("data/sound_cues.csv" "src/game/sound_cue_table.h"
     "kSoundCueCount[ \t]*=[ \t]*([0-9]+)" "sound cue")
 _giga_csv_vs_header("data/anomalies.csv" "src/game/anomaly_table.h"
     "kAnomalyCount[ \t]*=[ \t]*([0-9]+)" "anomaly")
-_giga_csv_vs_header("data/networks.csv" "src/game/network_table.h"
-    "kNetworkCount[ \t]*=[ \t]*([0-9]+)u" "network")
 _giga_csv_vs_header("data/poses.csv" "src/game/pose_table.h"
     "kPoseCount[ \t]*=[ \t]*([0-9]+)u" "pose")
 _giga_csv_vs_header("data/speech_grammar.csv" "src/game/speech_grammar_table.h"
@@ -1240,7 +1238,7 @@ endforeach()
 set(_win_want
     "game/antourage/antourage.h" "game/fast_travel.h" "game/floor_crates.h" "game/floor_seam.h"
     "game/interact_table.h" "game/light_table.h"
-    "game/network.h" "game/prop_light.h"
+    "game/prop_light.h"
     "game/prop_system.h" "game/room.h")
 file(STRINGS "${GIGA_ROOT}/src/game/floor_window.h" _win_incs ENCODING UTF-8
      REGEX "^[ \t]*#[ \t]*include")

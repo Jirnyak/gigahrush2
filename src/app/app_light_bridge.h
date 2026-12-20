@@ -14,9 +14,6 @@
 
 namespace giga {
 class World;
-namespace game {
-struct NetworkField;
-}
 } // namespace giga
 
 namespace giga::app {

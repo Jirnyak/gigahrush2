@@ -40,7 +40,6 @@
 #include "game/item_need.h"
 #include "game/keybind.h"
 #include "game/loot.h"
-#include "game/network.h"
 #include "game/noise.h"
 #include "game/prop_light.h"
 #include "game/prop_verb.h"

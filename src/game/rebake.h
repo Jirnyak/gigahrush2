@@ -10,7 +10,6 @@
 
 #include "game/door.h"
 #include "game/floor_kind.h"
-#include "game/network.h"
 #include "game/sound_field.h"
 #include "game/zone_nav.h"
 #include "game/light_vis_bake.h"
@@ -64,8 +63,7 @@ public:
                      const FloorRooms* rooms = nullptr,
                      GravityRegime gravity = GravityRegime::Zero,
                      bool lightAsync = false,
-                     const Doors* doors = nullptr,
-                     const NetworkTopology* network = nullptr);
+                     const Doors* doors = nullptr);
 
     void cancel();
 
@@ -92,10 +90,6 @@ public:
         if (running_ && mode_ != Mode::Prebuild) cancel();
         zones_ = ZoneNav{};
         soundField_ = SoundField{};
-        {
-            NetworkField emptyNet{};
-            std::swap(network_, emptyNet);
-        }
         liveDoors_ = nullptr;
         liveSubMat_ = nullptr;
     }
@@ -103,12 +97,6 @@ public:
     const game::ZoneNav& zones() const { return zones_; }
     const StandField& stand() const { return zones_.stand; }
     const game::SoundField& sound_field() const { return soundField_; }
-    const game::NetworkField* network() const {
-        return network_.built() ? &network_ : nullptr;
-    }
-    game::NetworkField* network_mut() {
-        return network_.built() ? &network_ : nullptr;
-    }
 
     const LightVisBake& light_vis() const { return lightVis_; }
     std::uint64_t light_gen() const { return lightGen_; }
@@ -133,9 +121,6 @@ public:
     std::size_t resident_bytes() const {
         return zones_.bytes() + zonesPending_.bytes() +
                soundField_.bytes() + soundFieldPending_.bytes() +
-               network_.bytes() + pendingNetwork_.bytes() +
-               (networkTopo_.routes.capacity() + networkTopoSnap_.routes.capacity()) *
-                   sizeof(NetworkRouteCell) +
                (navClear_.vals.capacity() + snapClear_.vals.capacity()) *
                    sizeof(std::uint16_t) +
                (shadowGrid_ ? shadowGrid_->masks().capacity() * sizeof(SubMask) +
@@ -154,7 +139,7 @@ public:
 
 private:
     friend struct RebakeSection;
-    enum Section : std::uint8_t { kSecLight, kSecZones, kSecSound, kSecNetwork, kSecCount };
+    enum Section : std::uint8_t { kSecLight, kSecZones, kSecSound, kSecCount };
     enum class Mode : std::uint8_t { Idle, Fresh, Cycle, Prebuild };
 
     void join_worker();
@@ -195,11 +180,6 @@ private:
     game::ZoneNav zonesPending_;
     game::SoundField soundField_;
     game::SoundField soundFieldPending_;
-    game::NetworkField network_;
-    game::NetworkField pendingNetwork_;
-    game::NetworkTopology networkTopo_;
-    game::NetworkTopology networkTopoSnap_;
-    bool haveNetwork_ = false;
     Doors doorsSnap_;
     const Doors* liveDoors_ = nullptr;
     const SubField<CellType>* liveSubMat_ = nullptr;

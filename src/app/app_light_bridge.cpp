@@ -13,7 +13,6 @@
 #include "game/geom_writer.h"
 #include "game/interactor.h"
 #include "game/light_table.h"
-#include "game/network.h"
 #include "game/prop_light.h"
 #include "game/prop_system.h"
 #include "sim/presence.h"

@@ -14,7 +14,6 @@ namespace game {
 struct Doors;
 struct FloorRooms;
 struct ItemInstances;
-struct NetworkTopology;
 class RebakeScheduler;
 } // namespace game
 } // namespace giga
@@ -33,8 +32,7 @@ std::uint32_t place_floor_content(Registry& reg, const World& world,
                                   int floorNumber, LayerId layer,
                                   std::uint32_t padicSeed,
                                   const game::FloorRooms& rooms,
-                                  std::uint64_t tick,
-                                  game::NetworkTopology* network = nullptr);
+                                  std::uint64_t tick);
 
 void report_floor_places(const Registry& reg, const game::FloorRooms& rooms,
                          LayerId layer, int floorNumber);
@@ -44,8 +42,7 @@ void begin_floor_nav(const World& world, int floorNumber,
                      LightBridgeState& lightBridge, FrameMark& frameMark,
                      const game::FloorRooms* rooms = nullptr,
                      const game::Doors* doors = nullptr,
-                     bool lightAsync = false,
-                     const game::NetworkTopology* network = nullptr);
+                     bool lightAsync = false);
 
 std::uint32_t finish_floor_nav(Registry& reg, LayerId layer,
                                const game::RebakeScheduler& bake);

@@ -86,7 +86,6 @@
 #include "game/mob_spawn.h"
 #include "game/needs.h"
 #include "game/needs_step.h"
-#include "game/network.h"
 #include "game/speech.h"
 #include "game/trigger.h"
 #include "game/barter.h"
@@ -529,7 +528,6 @@ int main(int argc, char** argv) {
     std::vector<std::uint32_t>& doorDirtyBuilt = core.floor.doorDirtyBuilt;
     LayerId& doorDirtyBuiltLayer = core.floor.doorDirtyBuiltLayer;
     game::FloorRooms& floorRooms = core.floor.rooms;
-    game::NetworkTopology& floorNetwork = core.floor.network;
     game::Focus g_focus;
     bool doorWanted = false;
     bool interactWanted = false;
@@ -664,7 +662,6 @@ int main(int argc, char** argv) {
         .noiseField = noiseField,
         .doors = doors,
         .floorRooms = floorRooms,
-        .floorNetwork = floorNetwork,
         .fastTravel = fastTravel,
         .crafting = crafting,
         .itemInstances = g_itemInstances,

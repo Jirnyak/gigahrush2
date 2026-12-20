@@ -24,25 +24,6 @@ inline float ms_between(Clock::time_point a, Clock::time_point b) {
     return std::chrono::duration<float, std::milli>(b - a).count();
 }
 
-void release_network_field(NetworkField& f) {
-    NetworkField empty{};
-    std::swap(f, empty);
-}
-
-void release_network_topology(NetworkTopology& t) {
-    NetworkTopology empty{};
-    std::swap(t, empty);
-}
-
-void preserve_network_facts(const NetworkField& from, NetworkField& to) {
-    to.breaches = from.breaches;
-    to.breachCount = from.breachCount;
-    to.totalBreaches = from.totalBreaches;
-    to.outages = from.outages;
-    to.outageCount = from.outageCount;
-    to.totalOutages = from.totalOutages;
-}
-
 constexpr std::uint8_t bit(std::uint8_t s) {
     return static_cast<std::uint8_t>(1u << s);
 }
@@ -338,45 +319,6 @@ struct RebakeSection {
                                    doorCount);
     }
 
-    static void snap_network(Self& s) {
-        if (s.haveNetwork_) s.networkTopoSnap_ = s.networkTopo_;
-        else release_network_topology(s.networkTopoSnap_);
-    }
-
-    static void bake_network(Self& s, int) {
-        if (!s.haveNetwork_ || s.shadowGrid_ == nullptr || cancelled(s)) return;
-        bake_network_field(s.networkTopoSnap_, *s.shadowGrid_, s.pendingNetwork_,
-                           &s.cancel_);
-    }
-
-    static void swap_network(Self& s, std::uint64_t) {
-        if (!s.haveNetwork_ || !s.pendingNetwork_.built()) {
-            release_network_field(s.pendingNetwork_);
-            if (!s.haveNetwork_) release_network_field(s.network_);
-            return;
-        }
-        network_sync_nodes(s.pendingNetwork_, s.networkTopo_);
-        preserve_network_facts(s.network_, s.pendingNetwork_);
-        if (s.pendingNetwork_.epoch <= s.network_.epoch)
-            s.pendingNetwork_.epoch = s.network_.epoch + 1u;
-        s.network_ = std::move(s.pendingNetwork_);
-        release_network_field(s.pendingNetwork_);
-    }
-
-    static void patch_network(Self& s, const std::uint32_t* cells, std::size_t n,
-                              std::uint64_t simTick, bool replay) {
-        if (!s.network_.built() || s.liveGrid_ == nullptr || n == 0u) return;
-        const auto t0 = Clock::now();
-        const std::uint64_t dirty =
-            network_patch_cells(s.network_, *s.liveGrid_, cells, n, simTick, !replay);
-        if (dirty != 0u)
-            std::fprintf(stderr,
-                         "[сеть] %s: клеток %zu, доменов-маска %llx, ветка %.3f мс MAIN\n",
-                         replay ? "повтор после подмены" : "живой патч", n,
-                         static_cast<unsigned long long>(dirty),
-                         ms_between(t0, Clock::now()));
-    }
-
     struct Row {
         Self::Section id;
         void (*snap)(Self&);
@@ -390,7 +332,6 @@ struct RebakeSection {
         {Self::kSecLight, &snap_light, &bake_light, &swap_light, nullptr},
         {Self::kSecZones, &snap_zones, &bake_zones, &swap_zones, &patch_zones},
         {Self::kSecSound, &snap_sound, &bake_sound, &swap_sound, &patch_sound},
-        {Self::kSecNetwork, &snap_network, &bake_network, &swap_network, &patch_network},
     };
     GIGA_TABLE_BY_ENUM(kRows, &Row::id, Self::kSecCount);
 };
@@ -440,8 +381,6 @@ void RebakeScheduler::sync_shadow() {
 void RebakeScheduler::discard_pending() {
     zonesPending_ = ZoneNav{};
     soundFieldPending_ = SoundField{};
-    release_network_field(pendingNetwork_);
-    release_network_topology(networkTopoSnap_);
     pendingLight_ = LightVisBake{};
     pendingPatch_ = LightVisPatch{};
     // карвы отменённого цикла — назад в долг: выброс оставил бы их клетки навсегда без патча света
@@ -493,8 +432,7 @@ void RebakeScheduler::cancel() {
 void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
                                   int floorNumber, const FloorRooms* rooms,
                                   GravityRegime gravity, bool lightAsync,
-                                  const Doors* doors,
-                                  const NetworkTopology* network) {
+                                  const Doors* doors) {
     const auto tJoin = Clock::now();
     cancel_.store(true, std::memory_order_relaxed);
     join_worker();
@@ -535,9 +473,6 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
     }
     liveDoors_ = doors;
     liveSubMat_ = nullptr;
-    haveNetwork_ = network != nullptr && !network->empty();
-    if (haveNetwork_) networkTopo_ = *network;
-    else release_network_topology(networkTopo_);
 
     for (float& ms : sectionMs_) ms = 0.0f;
     snapGen_ = worldGen_;
@@ -652,7 +587,7 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
         swap_sections(doneMask_.load(std::memory_order_acquire), simTick);
         const bool fresh = mode_ == Mode::Fresh;
         const std::uint8_t derived = static_cast<std::uint8_t>(
-            bit(kSecZones) | bit(kSecSound) | bit(kSecNetwork));
+            bit(kSecZones) | bit(kSecSound));
         const bool full = (workMask_ & derived) == derived;
         mode_ = Mode::Idle;
         workMask_ = 0u;
@@ -664,7 +599,7 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
         if (!fresh) lastRebakeDurTicks_ = simTick - lastStartTick_;
         std::fprintf(stderr,
                      "[rebake] swap %s: floor %d gen %llu live | %llu ticks "
-                     "start->swap | печь: свет %.0f зоны %.0f звук %.0f сеть %.0f мс | "
+                     "start->swap | печь: свет %.0f зоны %.0f звук %.0f мс | "
                      "resident %.1f MiB\n",
                      fresh ? "fresh" : "cycle", floorNumber_,
                      static_cast<unsigned long long>(bakedGen_),
@@ -672,7 +607,6 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
                      static_cast<double>(sectionMs_[kSecLight]),
                      static_cast<double>(sectionMs_[kSecZones]),
                      static_cast<double>(sectionMs_[kSecSound]),
-                     static_cast<double>(sectionMs_[kSecNetwork]),
                      static_cast<double>(resident_bytes()) / (1024.0 * 1024.0));
         if (bakedGen_ == lastSeenGen_) {
             haveDirty_ = false;

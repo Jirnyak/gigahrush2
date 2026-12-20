@@ -46,7 +46,6 @@
 #include "game/item_instance.h"
 #include "game/look_step.h"
 #include "game/macro_sim.h"
-#include "game/network.h"
 #include "game/noise.h"
 #include "game/prop_system.h"
 #include "game/rebake.h"
@@ -189,7 +188,6 @@ bool floor_entity_half(SaveBridgeCtx& ctx, LayerId nl, int floorNo,
                        std::uint64_t tick) {
     game::FloorEntityState ents;
     const bool restored = ctx.floorIo.take_pending_restore(floorNo, ents);
-    ctx.floorNetwork.clear();
     game::clear_layer_props(ctx.reg, nl);
     if (restored) {
         const std::size_t np = game::spawn_prop_records(
@@ -212,7 +210,7 @@ bool floor_entity_half(SaveBridgeCtx& ctx, LayerId nl, int floorNo,
     } else {
         place_floor_content(ctx.reg, ctx.stack.layer(nl), floorNo, nl,
                             ctx.tower.floors.seed_of(floorNo),
-                            ctx.floorRooms, tick, &ctx.floorNetwork);
+                            ctx.floorRooms, tick);
     }
     const game::PinTally pins = game::prop_pins_sync(ctx.reg, ctx.stack);
     const game::BodiesPlaced bodies =
@@ -349,8 +347,7 @@ void arrive_doors_nav(SaveBridgeCtx& ctx, const LiftRideState& lift, LayerId nl,
     const auto tD3 = std::chrono::steady_clock::now();
     begin_floor_nav(ctx.stack.layer(nl), ctx.currentFloor, ctx.nav,
                     ctx.lightBridge, ctx.prof.frameMark, &ctx.floorRooms,
-                    &ctx.doors, machine,
-                    ctx.floorNetwork.empty() ? nullptr : &ctx.floorNetwork);
+                    &ctx.doors, machine);
     const auto tD4 = std::chrono::steady_clock::now();
     std::fprintf(stderr,
                  "[entry] doors+nav: supply %.0f | doors %.0f | "
@@ -522,8 +519,7 @@ void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
         if (!lift.arrivedRestored) dress_lift_portals(ctx, l0);
         begin_floor_nav(ctx.stack.layer(l0), ctx.currentFloor, ctx.nav,
                         ctx.lightBridge, ctx.prof.frameMark, &ctx.floorRooms,
-                        &ctx.doors, false,
-                        ctx.floorNetwork.empty() ? nullptr : &ctx.floorNetwork);
+                        &ctx.doors, false);
         game::ai_init(ctx.reg, l0);
         if (ctx.propPass.ready()) {
             ctx.particleBridge.merge_ecs_prop_meshes(
@@ -817,7 +813,6 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     ctx.runStartAutosaveWanted = false;
     ctx.pauseMenuReturnWanted = false;
     ctx.activeLayer = kInvalidLayer;
-    ctx.floorNetwork.clear();
     ctx.containerTake = 0;
     ctx.meleeHits = 0;
     ctx.crowdDead = 0;
@@ -1096,8 +1091,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
                        "ЗАГРУЗКА СОХРАНЕНИЯ: НАВИГАЦИЯ И СВЕТ...", 0.60f);
     begin_floor_nav(ctx.stack.layer(nl), ctx.currentFloor, ctx.nav,
                     ctx.lightBridge, ctx.prof.frameMark, &ctx.floorRooms,
-                    &ctx.doors, false,
-                    ctx.floorNetwork.empty() ? nullptr : &ctx.floorNetwork);
+                    &ctx.doors, false);
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand,
                        "ЗАГРУЗКА СОХРАНЕНИЯ: ЗЕРКАЛО ВОКСЕЛЕЙ...", 0.85f);
     if (ctx.propPass.ready()) {

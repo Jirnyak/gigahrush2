@@ -50,7 +50,6 @@
 #include "game/item_need.h"
 #include "game/keybind.h"
 #include "game/loot.h"
-#include "game/network.h"
 #include "game/npc_ref.h"
 #include "game/programs/dice.h"
 #include "game/programs/relay_logic.h"

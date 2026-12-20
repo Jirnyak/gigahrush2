@@ -18,7 +18,6 @@
 #include "game/interactor.h"
 #include "game/item_instance.h"
 #include "game/mob_spawn.h"
-#include "game/network.h"
 #include "game/prop_system.h"
 #include "game/ranged_pick.h"
 #include "game/rebake.h"
@@ -72,12 +71,11 @@ std::uint32_t place_floor_content(Registry& reg, const World& world,
                                   int floorNumber, LayerId layer,
                                   std::uint32_t padicSeed,
                                   const game::FloorRooms& rooms,
-                                  std::uint64_t tick,
-                                  game::NetworkTopology* network) {
+                                  std::uint64_t tick) {
     const game::FloorClaimRow* claim = game::floor_claim(floorNumber);
     if (!claim) return 0u;
     return game::floor_place_content(game::FloorPlaceCtx{
-        reg, world, rooms, claim->kind, layer, floorNumber, padicSeed, tick, network});
+        reg, world, rooms, claim->kind, layer, floorNumber, padicSeed, tick});
 }
 
 void report_floor_places(const Registry& reg, const game::FloorRooms& rooms,
@@ -126,7 +124,7 @@ void begin_floor_nav(const World& world, int floorNumber,
                      game::RebakeScheduler& bake,
                      LightBridgeState& lightBridge, FrameMark& frameMark,
                      const game::FloorRooms* rooms, const game::Doors* doors,
-                     bool lightAsync, const game::NetworkTopology* network) {
+                     bool lightAsync) {
     const game::FloorKind kind = kind_for_floor(floorNumber);
     frameMark.floorEntry = true;
     bake.set_light_table(lightBridge.lights.table.lamps.data(),
@@ -134,8 +132,7 @@ void begin_floor_nav(const World& world, int floorNumber,
                          game::kLightVisCellSlots, lightBridge.lights.tableGen);
     bake.start_fresh(
         world.grid(), kind, floorNumber, rooms, world.gravity().regime,
-        lightAsync, doors,
-        (network != nullptr && !network->empty()) ? network : nullptr);
+        lightAsync, doors);
     if (doors != nullptr) bake.sync_sound_doors(world, *doors);
     std::fprintf(stderr, "[nav] bake begins: nav holds %.1f MiB\n",
                  static_cast<double>(bake.resident_bytes()) / (1024.0 * 1024.0));
