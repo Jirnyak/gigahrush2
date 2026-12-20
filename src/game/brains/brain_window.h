@@ -23,6 +23,7 @@ class MacroGrid;
 namespace giga::game {
 
 class EventBus;
+struct PlayerCommand;
 struct ServeTick;
 
 struct Claim {
@@ -89,6 +90,7 @@ struct BrainSelf {
     BrainId brain;
     Claim& claim;
     BrainWords& words;
+    const PlayerCommand* command = nullptr;
 };
 
 } // namespace giga::game

@@ -107,7 +107,6 @@
 #include "game/event_bus.h"
 #include "game/flicker.h"
 #include "game/equip_light.h"
-#include "game/input_steer.h"
 #include "game/light_bake.h"
 #include "game/interactor.h"
 #include "game/prop_system.h"

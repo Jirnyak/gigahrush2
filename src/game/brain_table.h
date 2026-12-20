@@ -9,7 +9,7 @@ namespace giga::game {
 
 using BrainId = std::uint16_t;
 
-inline constexpr std::size_t kBrainCount = 7;
+inline constexpr std::size_t kBrainCount = 8;
 
 struct BrainTraits {
     float duty;
@@ -32,6 +32,7 @@ inline constexpr BrainTraits kBrainTraits[kBrainCount] = {
     /* wild */ {550.0f / 1000.0f, 250.0f / 1000.0f, 600.0f / 1000.0f, 350.0f / 1000.0f, 420.0f / 1000.0f, 500.0f / 1000.0f, 25.0f, 0.7071068f, 1000.0f / 1000.0f, 1000.0f / 1000.0f},
     /* own */ {550.0f / 1000.0f, 480.0f / 1000.0f, 320.0f / 1000.0f, 500.0f / 1000.0f, 80.0f / 1000.0f, 500.0f / 1000.0f, 25.0f, 0.7071068f, 1000.0f / 1000.0f, 1000.0f / 1000.0f},
     /* beast */ {0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f, 2.0f, 0.0f / 1000.0f, 0.0f / 1000.0f},
+    /* input */ {0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f, 2.0f, 0.0f / 1000.0f, 0.0f / 1000.0f},
 };
 
 // Clamp rather than modulo: folding an out-of-range module onto row 0

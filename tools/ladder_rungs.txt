@@ -77,6 +77,7 @@ brains/brain_window L7   # окно мозга: заявка, слова пам�
 brain_modules       L7   # кодоген gen_brain_table: манифест модулей мозга по строкам brains.csv и mobs.csv
 brains/resident_brain L7 # модуль мозга жителя: глагол, снаряжение, бой, патруль, нужда, прогулка (М1)
 brains/beast_brain  L7   # модуль мозга твари: прогулка и погоня (М1)
+brains/input_brain  L7   # модуль мозга «ввод»: команда места ввода — пульт, руки, заявка хода (BASIS 18)
 appearance          L7   # вид тела — функция записи (S28.8, И5б-2)
 barter              L7
 body_const          L7   # листовые постоянные походки, удара и проекции гравитации
@@ -108,7 +109,6 @@ encumbrance         L7
 equip_light         L7   # лампы снаряжения: строка света вещи слота → лампа на якоре слота (Р17 п. 8)
 guide               L7
 guide_step          L7   # писатель guide_step (S33 п.4)
-input_steer         L7   # мозг «ввод»: пульт заявляет ход заявкой Steer (Р17 п. 4)
 impact              L7   # потребитель факта Impact
 investigate         L7
 look                L7

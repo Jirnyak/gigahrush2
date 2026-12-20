@@ -6,10 +6,12 @@ data/brain_shares.csv and the `brain` column of data/mobs.csv.
 u16): у записи — столбец пула, у моба — строка `mobs.csv`, чей столбец `brain` называет
 строку `brains.csv` по имени. Столбец `module` строки называет модуль — пару файлов
 `src/game/brains/<имя>_brain.{h,cpp}` с одним входом `void <имя>_think(BrainCtx&, BrainSelf&)`.
-Манифест `brain_modules.h` — таблица входов модулей, карта «строка -> модуль» и мозг каждого
-вида моба; имени модуля и строки в коде ядра нет. Числа черт и чувств: пустая ячейка — 0 (модуль строки это число не читает),
+Манифест `brain_modules.h` — таблица входов модулей, карта «строка -> модуль», мозг каждого
+вида моба и номер модуля `input`: его ядро зовёт вместо мозга записи, пока тело держит место
+ввода (BASIS 18). Других имён модулей и строк в коде ядра нет. Числа черт и чувств: пустая ячейка — 0 (модуль строки это число не читает),
 заполненная черта — в [0, 1000], заполненное чувство — в [1, предел столбца].
-Отказы: нет заголовка модуля, нет входа `<имя>_think`, пустое имя модуля у строки,
+Отказы: нет заголовка модуля, нет входа `<имя>_think`, пустое имя модуля у строки, ни одна
+строка не называет модуль `input`,
 мозг моба — не имя строки `brains.csv`.
 
 ДОЛИ МОЗГОВ — попген (BASIS.md, система 18): строка `brain_shares.csv` — фракция (id строки
@@ -247,6 +249,9 @@ def main():
                   for r in rows]
     if len(modules) > 255:
         die("%d brain modules — the module number is one byte" % len(modules))
+    if "input" not in modules:
+        die("brains.csv: no row names module 'input' — the input seat calls it in place of the "
+            "record brain")
 
     for name in modules:
         header = os.path.join(BRAINS_DIR, name + "_brain.h")
@@ -282,6 +287,8 @@ def main():
     for name in modules:
         w("    /* %s */ &%s_think," % (name, name))
     w("};")
+    w("")
+    w("inline constexpr std::size_t kInputModule = %d;" % modules.index("input"))
     w("")
     w("inline constexpr std::uint8_t kBrainRowModule[kBrainCount] = {")
     w("    %s," % ", ".join(str(i) for i in row_module))

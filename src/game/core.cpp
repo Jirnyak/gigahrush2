@@ -28,7 +28,6 @@
 #include "game/equip_light.h"
 #include "game/floor_gen.h"
 #include "game/impact.h"
-#include "game/input_steer.h"
 #include "game/interact_table.h"
 #include "game/interactor.h"
 #include "game/loot.h"
@@ -252,30 +251,6 @@ void step_big_judge_debt(Core& c) {
                                     c.floor.judgeDirty, 0x5EEDBEEFu);
 }
 
-void step_input(Core& c) {
-    Registry& reg = c.floor.reg;
-    const Entity body = c.floor.player;
-    const PlayerCommand& cmd = c.floor.seat.cmd;
-    const std::uint64_t now = tick_of(c);
-    apply_player_command(reg, body, cmd, kSimDt);
-    const std::uint8_t hands = static_cast<std::uint8_t>(
-        (has_button(cmd.buttons, Button::HandL) ? 1u : 0u) |
-        (has_button(cmd.buttons, Button::HandR) ? 2u : 0u));
-    if (hands != 0) hand_trigger(reg, body, now, hands);
-    auto pults = reg.view<Controller>();
-    for (auto e : pults) {
-        Controller& ctl = pults.get<Controller>(e);
-        const float sm = locked_now<MoveLock>(reg, e, now)
-                             ? 0.0f
-                             : body_quantity(reg, e, Quantity::Speed, now);
-        const Climb* pace = reg.try_get<const Climb>(e);
-        ctl.moveSpeed =
-            gait_speed(ctl.run ? kRunSpeedMps : kWalkSpeedMps,
-                       pace != nullptr ? pace->run : 1.0f) *
-            sm * (pace != nullptr ? pace->pace : 1.0f);
-    }
-}
-
 void step_perceive(Core& c) {
     World& w = world_of(c);
     FloorTally& t = c.floor.tally;
@@ -338,26 +313,23 @@ void step_brains(Core& c) {
                  kSimDt};
     auto view = reg.view<const Claim, const Transform>();
     for (auto e : view) {
-        if (view.get<const Transform>(e).layer != f.layer || e == f.player) continue;
+        if (view.get<const Transform>(e).layer != f.layer) continue;
+        const PlayerCommand* seat = e == f.player ? &f.seat.cmd : nullptr;
         if (const NpcRef* nr = reg.try_get<const NpcRef>(e)) {
             if (!pool.valid(nr->id)) continue;
-            BrainSelf self{e, nr->id, pool.brain(nr->id), claim_of(reg, e), pool.words(nr->id)};
-            brain_think(self.brain)(ctx, self);
+            BrainSelf self{e, nr->id, pool.brain(nr->id), claim_of(reg, e), pool.words(nr->id),
+                           seat};
+            (seat != nullptr ? kBrainModules[kInputModule] : brain_think(self.brain))(ctx, self);
         } else if (const MobRef* mr = reg.try_get<const MobRef>(e)) {
             BrainSelf self{e, kInvalidNpc, mob_brain(mr->kind), claim_of(reg, e),
-                           body_words(reg, e)};
-            brain_think(self.brain)(ctx, self);
+                           body_words(reg, e), seat};
+            (seat != nullptr ? kBrainModules[kInputModule] : brain_think(self.brain))(ctx, self);
         }
     }
 }
 
 void step_controller(Core& c) {
     controller_step(c.floor.reg, kSimDt, &world_of(c).gravity());
-}
-
-void step_input_steer(Core& c) {
-    (void)input_steer_step(c.floor.reg, c.floor.layer, &world_of(c).gravity(),
-                           tick_of(c));
 }
 
 void step_serve(Core& c) {
@@ -747,12 +719,10 @@ constexpr FloorStepRow kFloorSteps[] = {
     {"equip_forget", step_equip_forget},
     {"big_judge", step_big_judge},
     {"big_judge_debt", step_big_judge_debt},
-    {"input", step_input},
     {"perceive", step_perceive},
     {"occupancy", step_occupancy},
     {"brains", step_brains},
     {"controller", step_controller},
-    {"input_steer", step_input_steer},
     {"serve", step_serve},
     {"guide", step_guide},
     {"look", step_look},

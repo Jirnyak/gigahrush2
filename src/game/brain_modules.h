@@ -9,21 +9,25 @@
 #include "game/brains/brain_window.h"
 #include "game/brains/resident_brain.h"
 #include "game/brains/beast_brain.h"
+#include "game/brains/input_brain.h"
 #include "game/mob_kind.h"
 
 namespace giga::game {
 
 using BrainThink = void (*)(BrainCtx&, BrainSelf&);
 
-inline constexpr std::size_t kBrainModuleCount = 2;
+inline constexpr std::size_t kBrainModuleCount = 3;
 
 inline constexpr BrainThink kBrainModules[kBrainModuleCount] = {
     /* resident */ &resident_think,
     /* beast */ &beast_think,
+    /* input */ &input_think,
 };
 
+inline constexpr std::size_t kInputModule = 2;
+
 inline constexpr std::uint8_t kBrainRowModule[kBrainCount] = {
-    0, 0, 0, 0, 0, 0, 1,
+    0, 0, 0, 0, 0, 0, 1, 2,
 };
 
 inline constexpr BrainId kMobBrain[kMobKindCount] = {
