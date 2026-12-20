@@ -11,7 +11,6 @@
 #include "game/program_window.h"
 #include "game/programs/dice.h"
 #include "game/programs/tape_decrypt.h"
-#include "game/programs/relay_logic.h"
 #include "game/programs/signal_tuner.h"
 #include "game/programs/valve_balance.h"
 
@@ -30,7 +29,6 @@ struct ProgramModule {
 inline constexpr std::array<ProgramModule, kProgramModuleCount> kProgramModules = {{
     ProgramModule{&dice_start, &dice_move, &dice_slot, &dice_ai_move, 0, 1, 2},
     ProgramModule{&tape_decrypt_start, &tape_decrypt_move, &tape_decrypt_slot, &tape_decrypt_ai_move, 0, 1, 1},
-    ProgramModule{&relay_logic_start, &relay_logic_move, &relay_logic_slot, &relay_logic_ai_move, 0, 1, 1},
     ProgramModule{&signal_tuner_start, &signal_tuner_move, &signal_tuner_slot, &signal_tuner_ai_move, 0, 1, 1},
     ProgramModule{&valve_balance_start, &valve_balance_move, &valve_balance_slot, &valve_balance_ai_move, 0, 1, 1},
 }};

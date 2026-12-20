@@ -52,7 +52,6 @@
 #include "game/loot.h"
 #include "game/npc_ref.h"
 #include "game/programs/dice.h"
-#include "game/programs/relay_logic.h"
 #include "game/programs/signal_tuner.h"
 #include "game/programs/tape_decrypt.h"
 #include "game/programs/valve_balance.h"
@@ -1510,116 +1509,8 @@ void draw_tape_board(GameUiDispatchCtx& ctx) {
     ImGui::End();
 }
 
-void draw_relay_board(GameUiDispatchCtx& ctx) {
-    const Entity session = program_board_session(ctx, 2u);
-    if (session == entt::null) return;
-    const std::uint8_t seat = program_board_seat(ctx, session);
-    if (seat == game::kNoSeat) return;
-    const auto slotv = [&](game::RelayLogicSlot s) {
-        return game::relay_logic_slot(ctx.reg, session, seat,
-                                      static_cast<std::uint8_t>(s));
-    };
-    const std::int32_t side = slotv(game::RelayLogicSlot::RelaySide);
-    const std::int32_t grid = slotv(game::RelayLogicSlot::RelayGrid);
-    const std::int32_t goal = slotv(game::RelayLogicSlot::RelayGoal);
-    const std::int32_t moves = slotv(game::RelayLogicSlot::RelayMoves);
-    const std::int32_t closed = slotv(game::RelayLogicSlot::RelayClosed);
-    const std::int32_t stake = slotv(game::RelayLogicSlot::RelayWager);
-    const std::int32_t paid = slotv(game::RelayLogicSlot::RelayPayout);
-    const bool myTurn = program_board_turn(ctx, session, seat);
-    if (begin_program_window("ЩИТОК 6 кВ · РЕЛЕЙНЫЙ КОММУТАТОР###relay_board",
-                             440.0f, 440.0f)) {
-        static std::int32_t sel = 0;
-        const std::int32_t safeSide = side > 0 ? side : 1;
-        const std::int32_t n = safeSide * safeSide;
-        if (sel >= n || sel < 0) sel = 0;
-        ImGui::TextColored(crt::kPhosphor, "ЦЕЛЬ (%dx%d): %s", safeSide, safeSide,
-                           goal == 0 ? "РАЗОМКНУТЬ ВСЕ ШИНЫ" : "ЗАМКНУТЬ ВСЕ ШИНЫ");
-        ImGui::Text("ЗАМКНУТО: %d/%d   ХОДЫ: %d   СТАВКА: %d ₽",
-                    closed, n, moves, stake);
-        draw_program_status_row(ctx, session, seat, paid);
-        ImGui::Spacing();
-        const float cell = std::min(62.0f, ImGui::GetContentRegionAvail().x /
-                                               static_cast<float>(safeSide) - 6.0f);
-        const bool canToggle = myTurn && moves > 0;
-        const std::uint16_t crossMask =
-            game::relay_cross(static_cast<std::uint8_t>(sel),
-                              static_cast<std::uint8_t>(safeSide));
-        ImGui::BeginDisabled(!canToggle);
-        for (std::int32_t i = 0; i < n; ++i) {
-            const std::int32_t col = i % safeSide;
-            if (col != 0) ImGui::SameLine();
-            const bool on = ((grid >> i) & 1) != 0;
-            ImGui::PushStyleColor(
-                ImGuiCol_Button,
-                on ? ImGui::ColorConvertU32ToFloat4(crt::kPhosphorU32)
-                   : ImGui::ColorConvertU32ToFloat4(crt::kCellBgU32));
-            ImGui::PushStyleColor(
-                ImGuiCol_Text,
-                on ? ImVec4(0.02f, 0.04f, 0.02f, 1.0f)
-                   : ImGui::ColorConvertU32ToFloat4(ImGui::GetColorU32(crt::kMuted)));
-            ImGui::PushID(i);
-            if (ImGui::Button(on ? "\xE2\x96\x88" : "\xE2\x96\x91",
-                              ImVec2(cell, cell)) &&
-                canToggle) {
-                sel = i;
-                game::session_move(
-                    ctx.reg, ctx.pool, session, seat,
-                    static_cast<std::uint8_t>(game::relay_toggle_base + i));
-            }
-            if (ImGui::IsItemHovered()) sel = i;
-            ImGui::PopID();
-            ImGui::PopStyleColor(2);
-            const bool inCross = ((crossMask >> i) & 1u) != 0u;
-            if (sel == i) {
-                ImGui::GetWindowDrawList()->AddRect(
-                    ImVec2(ImGui::GetItemRectMin().x - 3.0f,
-                           ImGui::GetItemRectMin().y - 3.0f),
-                    ImVec2(ImGui::GetItemRectMax().x + 3.0f,
-                           ImGui::GetItemRectMax().y + 3.0f),
-                    crt::kAmberU32, 0.0f, 0, 2.5f);
-            } else if (inCross && canToggle) {
-                ImGui::GetWindowDrawList()->AddRect(
-                    ImVec2(ImGui::GetItemRectMin().x - 1.5f,
-                           ImGui::GetItemRectMin().y - 1.5f),
-                    ImVec2(ImGui::GetItemRectMax().x + 1.5f,
-                           ImGui::GetItemRectMax().y + 1.5f),
-                    crt::kAmberU32, 0.0f, 0, 1.0f);
-            }
-        }
-        ImGui::EndDisabled();
-        if (side > 0 && !ImGui::IsAnyItemActive()) {
-            std::int32_t col = sel % safeSide;
-            std::int32_t row = sel / safeSide;
-            if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow, true) ||
-                ImGui::IsKeyPressed(ImGuiKey_A, true))
-                col = (col + safeSide - 1) % safeSide;
-            if (ImGui::IsKeyPressed(ImGuiKey_RightArrow, true) ||
-                ImGui::IsKeyPressed(ImGuiKey_D, true))
-                col = (col + 1) % safeSide;
-            if (ImGui::IsKeyPressed(ImGuiKey_UpArrow, true) ||
-                ImGui::IsKeyPressed(ImGuiKey_W, true))
-                row = (row + safeSide - 1) % safeSide;
-            if (ImGui::IsKeyPressed(ImGuiKey_DownArrow, true) ||
-                ImGui::IsKeyPressed(ImGuiKey_S, true))
-                row = (row + 1) % safeSide;
-            sel = row * safeSide + col;
-            if ((ImGui::IsKeyPressed(ImGuiKey_Space, false) ||
-                 ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
-                 ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)) &&
-                canToggle)
-                game::session_move(
-                    ctx.reg, ctx.pool, session, seat,
-                    static_cast<std::uint8_t>(game::relay_toggle_base + sel));
-        }
-        ImGui::Spacing();
-        ImGui::TextDisabled("Клик / WASD+Space — тумблер и 4 соседа (крест)");
-    }
-    ImGui::End();
-}
-
 void draw_tuner_board(GameUiDispatchCtx& ctx) {
-    const Entity session = program_board_session(ctx, 3u);
+    const Entity session = program_board_session(ctx, 2u);
     if (session == entt::null) return;
     const std::uint8_t seat = program_board_seat(ctx, session);
     if (seat == game::kNoSeat) return;
@@ -1792,7 +1683,7 @@ void draw_valve_gauge(const char* label, std::int32_t value, std::int32_t lo,
 }
 
 void draw_valve_board(GameUiDispatchCtx& ctx) {
-    const Entity session = program_board_session(ctx, 4u);
+    const Entity session = program_board_session(ctx, 3u);
     if (session == entt::null) return;
     const std::uint8_t seat = program_board_seat(ctx, session);
     if (seat == game::kNoSeat) return;
@@ -1888,7 +1779,6 @@ void draw_valve_board(GameUiDispatchCtx& ctx) {
 void draw_program_boards(GameUiDispatchCtx& ctx) {
     draw_dice_board(ctx);
     draw_tape_board(ctx);
-    draw_relay_board(ctx);
     draw_tuner_board(ctx);
     draw_valve_board(ctx);
     if (ctx.reg.valid(ctx.convState.session) &&

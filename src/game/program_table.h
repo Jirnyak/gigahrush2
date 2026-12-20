@@ -13,8 +13,8 @@ using ProgramId = std::uint8_t;
 inline constexpr ProgramId kNoProgram = 0xFF;
 inline constexpr std::uint8_t kProgramNoSaid = 0xFF;
 inline constexpr std::uint8_t kProgramStartMove = 0;
-inline constexpr std::size_t kProgramCount = 10;
-inline constexpr std::size_t kProgramModuleCount = 5;
+inline constexpr std::size_t kProgramCount = 8;
+inline constexpr std::size_t kProgramModuleCount = 4;
 inline constexpr std::uint8_t kProgramSeats = 2;
 
 inline constexpr std::array<const char*, kProgramCount> kProgramIds = {{
@@ -22,8 +22,6 @@ inline constexpr std::array<const char*, kProgramCount> kProgramIds = {{
     "dice_31",
     "tape_decrypt",
     "tape_decrypt_evm",
-    "relay_logic",
-    "relay_logic_shitok",
     "signal_tuner",
     "signal_tuner_dv",
     "valve_balance",
@@ -35,12 +33,10 @@ inline constexpr std::array<std::uint8_t, kProgramCount> kProgramModule = {{
     0,  // dice_31
     1,  // tape_decrypt
     1,  // tape_decrypt_evm
-    2,  // relay_logic
-    2,  // relay_logic_shitok
-    3,  // signal_tuner
-    3,  // signal_tuner_dv
-    4,  // valve_balance
-    4,  // valve_balance_tight
+    2,  // signal_tuner
+    2,  // signal_tuner_dv
+    3,  // valve_balance
+    3,  // valve_balance_tight
 }};
 
 inline constexpr std::array<std::uint8_t, kProgramCount> kProgramSeatCount = {{
@@ -48,8 +44,6 @@ inline constexpr std::array<std::uint8_t, kProgramCount> kProgramSeatCount = {{
     2,  // dice_31
     2,  // tape_decrypt
     2,  // tape_decrypt_evm
-    2,  // relay_logic
-    2,  // relay_logic_shitok
     2,  // signal_tuner
     2,  // signal_tuner_dv
     2,  // valve_balance
@@ -61,8 +55,6 @@ inline constexpr std::array<std::uint8_t, kProgramCount> kProgramRow = {{
     1,  // dice_31
     0,  // tape_decrypt
     1,  // tape_decrypt_evm
-    0,  // relay_logic
-    1,  // relay_logic_shitok
     0,  // signal_tuner
     1,  // signal_tuner_dv
     0,  // valve_balance
@@ -72,7 +64,6 @@ inline constexpr std::array<std::uint8_t, kProgramCount> kProgramRow = {{
 inline constexpr std::array<const char*, kProgramModuleCount> kProgramModuleIds = {{
     "dice",
     "tape_decrypt",
-    "relay_logic",
     "signal_tuner",
     "valve_balance",
 }};
@@ -80,13 +71,12 @@ inline constexpr std::array<const char*, kProgramModuleCount> kProgramModuleIds 
 inline constexpr std::array<std::uint8_t, kProgramModuleCount> kProgramLeave = {{
     3,  // dice
     5,  // tape_decrypt
-    17,  // relay_logic
     11,  // signal_tuner
     13,  // valve_balance
 }};
 
 inline constexpr std::array<std::uint16_t, kProgramModuleCount + 1> kProgramSlotAt = {{
-    0, 6, 13, 20, 31, 40,
+    0, 6, 13, 24, 33,
 }};
 
 inline constexpr const char* kProgramSlotNames[] = {
@@ -103,13 +93,6 @@ inline constexpr const char* kProgramSlotNames[] = {
     "tape_matched",
     "tape_payout",
     "tape_bits",
-    "relay_wager",
-    "relay_grid",
-    "relay_goal",
-    "relay_moves",
-    "relay_closed",
-    "relay_payout",
-    "relay_side",
     "tuner_wager",
     "tuner_freq0",
     "tuner_freq1",
@@ -159,20 +142,6 @@ inline constexpr std::array<ProgramTapeDecryptRow, 2> kProgramTapeDecryptRows = 
     ProgramTapeDecryptRow{8, 6, 4, 5, 5},
 }};
 
-struct ProgramRelayLogicRow {
-    std::int32_t side;
-    std::int32_t moves;
-    std::int32_t scramble_lo;
-    std::int32_t scramble_hi;
-    std::int32_t goal;
-    std::int32_t stake_div;
-};
-
-inline constexpr std::array<ProgramRelayLogicRow, 2> kProgramRelayLogicRows = {{
-    ProgramRelayLogicRow{3, 7, 3, 6, 511, 10},
-    ProgramRelayLogicRow{4, 8, 4, 7, 0, 6},
-}};
-
 struct ProgramSignalTunerRow {
     std::int32_t range;
     std::int32_t moves;
@@ -212,14 +181,10 @@ inline const char* program_move_name(ProgramId p, std::uint8_t move) {
             return move < 6 ? kNames[move] : "";
         }
         case 2: {
-            constexpr const char* kNames[] = {"start", "toggle0", "toggle1", "toggle2", "toggle3", "toggle4", "toggle5", "toggle6", "toggle7", "toggle8", "toggle9", "toggle10", "toggle11", "toggle12", "toggle13", "toggle14", "toggle15", "leave"};
-            return move < 18 ? kNames[move] : "";
-        }
-        case 3: {
             constexpr const char* kNames[] = {"start", "up0", "down0", "up1", "down1", "up2", "down2", "coarse0", "coarse1", "coarse2", "commit", "leave"};
             return move < 12 ? kNames[move] : "";
         }
-        case 4: {
+        case 3: {
             constexpr const char* kNames[] = {"start", "pump0", "pump1", "pump2", "pump3", "drain0", "drain1", "drain2", "drain3", "link0", "link1", "link2", "link3", "leave"};
             return move < 14 ? kNames[move] : "";
         }
@@ -276,70 +241,46 @@ inline const char* program_said_name(ProgramId p, std::uint8_t move, std::uint8_
             return said < 3 ? kNames[said] : "";
         }
         case 513: {
-            constexpr const char* kNames[] = {"toggled", "over"};
+            constexpr const char* kNames[] = {"tuned", "over"};
             return said < 2 ? kNames[said] : "";
         }
         case 514: {
-            constexpr const char* kNames[] = {"toggled", "over"};
+            constexpr const char* kNames[] = {"tuned", "over"};
             return said < 2 ? kNames[said] : "";
         }
         case 515: {
-            constexpr const char* kNames[] = {"toggled", "over"};
+            constexpr const char* kNames[] = {"tuned", "over"};
             return said < 2 ? kNames[said] : "";
         }
         case 516: {
-            constexpr const char* kNames[] = {"toggled", "over"};
+            constexpr const char* kNames[] = {"tuned", "over"};
             return said < 2 ? kNames[said] : "";
         }
         case 517: {
-            constexpr const char* kNames[] = {"toggled", "over"};
+            constexpr const char* kNames[] = {"tuned", "over"};
             return said < 2 ? kNames[said] : "";
         }
         case 518: {
-            constexpr const char* kNames[] = {"toggled", "over"};
+            constexpr const char* kNames[] = {"tuned", "over"};
             return said < 2 ? kNames[said] : "";
         }
         case 519: {
-            constexpr const char* kNames[] = {"toggled", "over"};
+            constexpr const char* kNames[] = {"tuned", "over"};
             return said < 2 ? kNames[said] : "";
         }
         case 520: {
-            constexpr const char* kNames[] = {"toggled", "over"};
+            constexpr const char* kNames[] = {"tuned", "over"};
             return said < 2 ? kNames[said] : "";
         }
         case 521: {
-            constexpr const char* kNames[] = {"toggled", "over"};
+            constexpr const char* kNames[] = {"tuned", "over"};
             return said < 2 ? kNames[said] : "";
         }
         case 522: {
-            constexpr const char* kNames[] = {"toggled", "over"};
+            constexpr const char* kNames[] = {"win", "lose"};
             return said < 2 ? kNames[said] : "";
         }
         case 523: {
-            constexpr const char* kNames[] = {"toggled", "over"};
-            return said < 2 ? kNames[said] : "";
-        }
-        case 524: {
-            constexpr const char* kNames[] = {"toggled", "over"};
-            return said < 2 ? kNames[said] : "";
-        }
-        case 525: {
-            constexpr const char* kNames[] = {"toggled", "over"};
-            return said < 2 ? kNames[said] : "";
-        }
-        case 526: {
-            constexpr const char* kNames[] = {"toggled", "over"};
-            return said < 2 ? kNames[said] : "";
-        }
-        case 527: {
-            constexpr const char* kNames[] = {"toggled", "over"};
-            return said < 2 ? kNames[said] : "";
-        }
-        case 528: {
-            constexpr const char* kNames[] = {"toggled", "over"};
-            return said < 2 ? kNames[said] : "";
-        }
-        case 529: {
             constexpr const char* kNames[] = {"lost"};
             return said < 1 ? kNames[said] : "";
         }
@@ -348,102 +289,54 @@ inline const char* program_said_name(ProgramId p, std::uint8_t move, std::uint8_
             return said < 3 ? kNames[said] : "";
         }
         case 769: {
-            constexpr const char* kNames[] = {"tuned", "over"};
+            constexpr const char* kNames[] = {"bled", "over"};
             return said < 2 ? kNames[said] : "";
         }
         case 770: {
-            constexpr const char* kNames[] = {"tuned", "over"};
+            constexpr const char* kNames[] = {"bled", "over"};
             return said < 2 ? kNames[said] : "";
         }
         case 771: {
-            constexpr const char* kNames[] = {"tuned", "over"};
+            constexpr const char* kNames[] = {"bled", "over"};
             return said < 2 ? kNames[said] : "";
         }
         case 772: {
-            constexpr const char* kNames[] = {"tuned", "over"};
+            constexpr const char* kNames[] = {"bled", "over"};
             return said < 2 ? kNames[said] : "";
         }
         case 773: {
-            constexpr const char* kNames[] = {"tuned", "over"};
+            constexpr const char* kNames[] = {"bled", "over"};
             return said < 2 ? kNames[said] : "";
         }
         case 774: {
-            constexpr const char* kNames[] = {"tuned", "over"};
+            constexpr const char* kNames[] = {"bled", "over"};
             return said < 2 ? kNames[said] : "";
         }
         case 775: {
-            constexpr const char* kNames[] = {"tuned", "over"};
+            constexpr const char* kNames[] = {"bled", "over"};
             return said < 2 ? kNames[said] : "";
         }
         case 776: {
-            constexpr const char* kNames[] = {"tuned", "over"};
+            constexpr const char* kNames[] = {"bled", "over"};
             return said < 2 ? kNames[said] : "";
         }
         case 777: {
-            constexpr const char* kNames[] = {"tuned", "over"};
+            constexpr const char* kNames[] = {"bled", "over"};
             return said < 2 ? kNames[said] : "";
         }
         case 778: {
-            constexpr const char* kNames[] = {"win", "lose"};
+            constexpr const char* kNames[] = {"bled", "over"};
             return said < 2 ? kNames[said] : "";
         }
         case 779: {
-            constexpr const char* kNames[] = {"lost"};
-            return said < 1 ? kNames[said] : "";
-        }
-        case 1024: {
-            constexpr const char* kNames[] = {"ready", "partner_broke", "self_broke"};
-            return said < 3 ? kNames[said] : "";
-        }
-        case 1025: {
             constexpr const char* kNames[] = {"bled", "over"};
             return said < 2 ? kNames[said] : "";
         }
-        case 1026: {
+        case 780: {
             constexpr const char* kNames[] = {"bled", "over"};
             return said < 2 ? kNames[said] : "";
         }
-        case 1027: {
-            constexpr const char* kNames[] = {"bled", "over"};
-            return said < 2 ? kNames[said] : "";
-        }
-        case 1028: {
-            constexpr const char* kNames[] = {"bled", "over"};
-            return said < 2 ? kNames[said] : "";
-        }
-        case 1029: {
-            constexpr const char* kNames[] = {"bled", "over"};
-            return said < 2 ? kNames[said] : "";
-        }
-        case 1030: {
-            constexpr const char* kNames[] = {"bled", "over"};
-            return said < 2 ? kNames[said] : "";
-        }
-        case 1031: {
-            constexpr const char* kNames[] = {"bled", "over"};
-            return said < 2 ? kNames[said] : "";
-        }
-        case 1032: {
-            constexpr const char* kNames[] = {"bled", "over"};
-            return said < 2 ? kNames[said] : "";
-        }
-        case 1033: {
-            constexpr const char* kNames[] = {"bled", "over"};
-            return said < 2 ? kNames[said] : "";
-        }
-        case 1034: {
-            constexpr const char* kNames[] = {"bled", "over"};
-            return said < 2 ? kNames[said] : "";
-        }
-        case 1035: {
-            constexpr const char* kNames[] = {"bled", "over"};
-            return said < 2 ? kNames[said] : "";
-        }
-        case 1036: {
-            constexpr const char* kNames[] = {"bled", "over"};
-            return said < 2 ? kNames[said] : "";
-        }
-        case 1037: {
+        case 781: {
             constexpr const char* kNames[] = {"lost"};
             return said < 1 ? kNames[said] : "";
         }

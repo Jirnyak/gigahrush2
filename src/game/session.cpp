@@ -268,12 +268,12 @@ bool session_claim_outcome(Registry& reg, Entity session, std::uint8_t actorSeat
     if (b->outcomeEffect != 0u) {
         out.effect = static_cast<ProgramEffectKind>(b->outcomeEffect);
     } else {
-        static constexpr ProgramEffectKind kByMod[5] = {
+        static constexpr ProgramEffectKind kByMod[kProgramModuleCount] = {
             ProgramEffectKind::None, ProgramEffectKind::TapeAccess,
-            ProgramEffectKind::PowerGrid, ProgramEffectKind::SignalIntel,
-            ProgramEffectKind::PressureVent,
+            ProgramEffectKind::SignalIntel, ProgramEffectKind::PressureVent,
         };
-        out.effect = out.module < 5u ? kByMod[out.module] : ProgramEffectKind::None;
+        out.effect = out.module < kProgramModuleCount ? kByMod[out.module]
+                                                      : ProgramEffectKind::None;
     }
     if (b->endReason == SessionEndReason::SeatDead) {
         out.kind = ProgramOutcomeKind::Aborted;

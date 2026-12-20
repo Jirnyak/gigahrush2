@@ -29,7 +29,6 @@ enum class ProgramOutcomeKind : std::uint8_t {
 
 enum class ProgramEffectKind : std::uint8_t {
     None = 0,
-    PowerGrid,
     PressureVent,
     SignalIntel,
     TapeAccess,

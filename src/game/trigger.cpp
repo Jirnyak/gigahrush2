@@ -222,10 +222,8 @@ struct ProgramConsequenceSpec {
     const char* failTextRu;
 };
 
-constexpr ProgramConsequenceSpec kProgramConsequenceTable[5] = {
+constexpr ProgramConsequenceSpec kProgramConsequenceTable[4] = {
     {SoundRow::Count, SoundRow::Count, 0.0f, 0u, 0u, 0u, 0u, ""},
-    {SoundRow::Door, SoundRow::ElectricArc, 0.0f, 15u, 15u, 0u, 0u,
-     "Коротнуло! Треск дуги разнёсся по сектору."},
     {SoundRow::GasHiss, SoundRow::GasHiss, 6.0f, 15u, 15u, 3u, 20u,
      "Гидроудар! Трубу рвануло паром и отдачей."},
     {SoundRow::DryFire, SoundRow::CanClatter, 6.0f, 20u, 20u, 0u, 0u,
@@ -353,7 +351,7 @@ ProgramConsequenceReport program_apply_session_consequence(const ProgramWorldCtx
         return rep;
     }
     const std::size_t effIdx = static_cast<std::size_t>(outcome.effect);
-    if (effIdx == 0u || effIdx >= 5u) return rep;
+    if (effIdx == 0u || effIdx >= 4u) return rep;
     const ProgramConsequenceSpec& spec = kProgramConsequenceTable[effIdx];
     const std::uint32_t key = program_carrier_key(ctx.carrier, ctx.pos);
     const std::uint32_t jRow = program_journal_row_id(ctx.floor, key, outcome.effect);
@@ -382,8 +380,6 @@ ProgramConsequenceReport program_apply_session_consequence(const ProgramWorldCtx
         rep.applied = true;
         bool primaryHit = false;
         switch (outcome.effect) {
-            case ProgramEffectKind::PowerGrid:
-                break;
             case ProgramEffectKind::PressureVent: {
                 if (ctx.world != nullptr)
                     rep.gasAtomsVented = vent_gas_near(*ctx.world, ctx.pos, ctx.dirtyCells);
@@ -476,16 +472,13 @@ std::size_t program_format_report_ru(const ProgramConsequenceReport& rep,
     const std::size_t effIdx = static_cast<std::size_t>(rep.outcome.effect);
     if (rep.alreadySolved) {
         w = std::snprintf(out, cap, "Узел уже отработан, повторного отклика не будет.");
-    } else if (!rep.applied || effIdx == 0u || effIdx >= 5u) {
+    } else if (!rep.applied || effIdx == 0u || effIdx >= 4u) {
         out[0] = '\0';
         return 0u;
     } else if (rep.outcome.kind == ProgramOutcomeKind::Lost) {
         w = std::snprintf(out, cap, "%s", kProgramConsequenceTable[effIdx].failTextRu);
     } else if (rep.outcome.kind == ProgramOutcomeKind::Won) {
         switch (rep.outcome.effect) {
-            case ProgramEffectKind::PowerGrid:
-                w = std::snprintf(out, cap, "Реле щёлкнуло: шина под нагрузкой.");
-                break;
             case ProgramEffectKind::PressureVent:
                 w = rep.gasAtomsVented > 0u
                         ? std::snprintf(out, cap, "Клапан стравил %u ед. газа, воздух чище.",
