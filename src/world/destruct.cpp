@@ -235,15 +235,12 @@ void load_bearing_words(const World& w, const SubField<CellType>* mats,
         for (int i = 0; i < 8; ++i) out[i] = m.words[i] & keep;
         return;
     }
-    const CellType base = w.grid().types()[ci];
     for (int i = 0; i < 8; ++i) {
         std::uint64_t bits = m.words[i], keep = 0;
         while (bits != 0) {
             const int b = std::countr_zero(bits);
             bits &= bits - 1;
-            CellType mt = pg[i * 64 + b];
-            if (mt == kCellAir) mt = base;
-            if (material_bears_load(mt)) keep |= std::uint64_t{1} << b;
+            if (material_bears_load(pg[i * 64 + b])) keep |= std::uint64_t{1} << b;
         }
         out[i] = keep;
     }

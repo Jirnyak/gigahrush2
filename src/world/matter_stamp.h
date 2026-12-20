@@ -54,10 +54,12 @@ inline void matter_row_medium(MacroGrid& g, SubField<CellType>& sm, std::size_t 
     CellType* dst = pg + layer * 64;
     for (std::uint64_t b = bits; b != 0ull; b &= b - 1ull) dst[std::countr_zero(b)] = mat;
     m.words[layer] &= ~bits;
-    if (m.empty() && pg[0] == mat && pg[kSubVoxels - 1] == mat) {
-        CellType uniform{};
-        if (sm.collapse_if_uniform(ci, &uniform)) g.types_mut()[ci] = uniform;
-    }
+    if (!m.empty()) return;
+    CellType uniform{};
+    if (pg[0] == mat && pg[kSubVoxels - 1] == mat && sm.collapse_if_uniform(ci, &uniform))
+        g.types_mut()[ci] = uniform;
+    else if (material_phase(g.types()[ci]) == MatPhase::Solid)
+        g.types_mut()[ci] = kCellAir;
 }
 
 inline void matter_row(MacroGrid& g, SubField<CellType>& sm, std::size_t ci, int layer,
@@ -79,6 +81,7 @@ inline void matter_row(MacroGrid& g, SubField<CellType>& sm, std::size_t ci, int
         } else {
             for (std::uint64_t b = bits; b != 0ull; b &= b - 1ull) dst[std::countr_zero(b)] = mat;
         }
+        if (material_phase(cur) != MatPhase::Solid) g.types_mut()[ci] = mat;
     }
     m.words[layer] |= bits;
     if (m.full()) {
