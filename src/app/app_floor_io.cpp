@@ -11,33 +11,10 @@
 
 #include "app/app_paths.h"
 #include "app/save_slot.h"
-#include "world/destruct.h"
-#include "world/floor_awaken.h"
-#include "world/stain.h"
-#include "world/world.h"
 
 namespace giga::app {
 
-namespace {
-
-void backup_floor_file_before_overwrite(const std::string& pathUtf8) {
-    if (pathUtf8.empty()) return;
-    std::vector<std::uint8_t> existing;
-    if (!read_bytes_file(existing, pathUtf8.c_str()) || existing.empty()) return;
-    const std::string bakPath = pathUtf8 + ".bak";
-    if (!write_bytes_file(existing, bakPath.c_str())) {
-        std::fprintf(stderr,
-                     "[save] ПРЕДУПРЕЖДЕНИЕ: не удалось обновить резерв %s\n",
-                     bakPath.c_str());
-    }
-}
-
-} // namespace
-
-FloorIoState::~FloorIoState() {
-    (void)flush_floor_write();
-    flush_light_vis_store();
-}
+FloorIoState::~FloorIoState() { flush_light_vis_store(); }
 
 void FloorIoState::slot_dir_path(char* out, std::size_t cap, int slot) const {
     if (!out || cap == 0) return;
@@ -51,118 +28,52 @@ void FloorIoState::run_save_path(char* out, std::size_t cap) const {
     std::snprintf(out, cap, "%s", p.c_str());
 }
 
-bool FloorIoState::commit_run(const game::SaveState& st) {
+bool FloorIoState::commit_run(const game::SaveState& st,
+                              const game::FloorDeltas& deltas) {
+    std::uint32_t floors = 0;
+    std::size_t total = 0;
+    for (int i = 0; i < game::kFloorSlots; ++i) {
+        if (deltas.stamp[i] == written_[i] || deltas.bytes[i].empty()) continue;
+        const int floor = i + game::kMinFloor;
+        const std::string path = slot_floor_write(saveSlot, floor);
+        if (path.empty() || !write_bytes_file(deltas.bytes[i], path.c_str())) {
+            std::fprintf(stderr, "[save] ОШИБКА: дельта этажа %d не легла на диск\n",
+                         floor);
+            return false;
+        }
+        written_[i] = deltas.stamp[i];
+        total += deltas.bytes[i].size();
+        ++floors;
+    }
     std::vector<std::uint8_t> bytes;
     game::save_write(st, bytes);
-    return slot_commit(saveSlot, bytes);
-}
-
-bool FloorIoState::flush_floor_write() {
-    std::future<bool> fut;
-    int floor = 0;
-    {
-        std::lock_guard<std::mutex> lk(ioMx_);
-        if (!floorWritePending_.valid()) return true;
-        fut = std::move(floorWritePending_);
-        floor = floorWriteFloor_;
-    }
-    const bool ok = fut.get();
-    if (!ok) {
-        std::fprintf(stderr,
-                     "[save] BACKGROUND floor %d write FAILED\n", floor);
-    }
-    return ok;
-}
-
-bool FloorIoState::floor_write_ready() {
-    std::lock_guard<std::mutex> lk(ioMx_);
-    return !floorWritePending_.valid() ||
-           floorWritePending_.wait_for(std::chrono::seconds(0)) ==
-               std::future_status::ready;
-}
-
-bool FloorIoState::write_floor_file(const World& w, int floor,
-                                    const game::FloorEntityState& ents,
-                                    const game::FloorModuleKey& key) {
-    const auto t0 = std::chrono::steady_clock::now();
-    (void)flush_floor_write();
-    const auto t1 = std::chrono::steady_clock::now();
-    std::vector<std::uint8_t> bytes;
-    game::floor_file_write(w, floor, bytes, &ents, &key);
-    const auto t2 = std::chrono::steady_clock::now();
-    const std::string path = slot_floor_write(saveSlot, floor);
-    if (!path.empty()) backup_floor_file_before_overwrite(path);
-    const bool ok = !path.empty() && write_bytes_file(bytes, path.c_str());
-    const auto t3 = std::chrono::steady_clock::now();
-    const auto ms = [](std::chrono::steady_clock::time_point a,
-                       std::chrono::steady_clock::time_point b) {
-        return std::chrono::duration<float, std::milli>(b - a).count();
-    };
+    const bool ok = slot_commit(saveSlot, bytes);
     std::fprintf(stderr,
-                 "[save] floor %d sync write%s: flush-wait %.0f | encode %.0f | "
-                 "disk %.0f ms (%.1f МиБ)\n",
-                 floor, ok ? "" : " FAILED", ms(t0, t1), ms(t1, t2), ms(t2, t3),
+                 "[save] коммит слота %d%s: дельт этажей %u (%.2f МиБ), запись мира %.2f МиБ\n",
+                 saveSlot, ok ? "" : " НЕ УДАЛСЯ", floors,
+                 static_cast<double>(total) / (1024.0 * 1024.0),
                  static_cast<double>(bytes.size()) / (1024.0 * 1024.0));
     return ok;
 }
 
-bool FloorIoState::write_floor_file_async(World& w, int floor,
-                                          game::FloorEntityState ents,
-                                          game::FloorModuleKey key) {
-    (void)flush_floor_write();
-    std::string p = slot_floor_write(saveSlot, floor);
-    if (p.empty()) {
-        std::fprintf(stderr,
-                     "[save] ОШИБКА: этаж %d не записан — черновик слота занят "
-                     "недописанным снимком\n",
-                     floor);
-        return false;
+void FloorIoState::read_deltas(const game::FloorColumn& floors,
+                               game::FloorDeltas& deltas) {
+    deltas.clear();
+    std::uint32_t n = 0;
+    std::size_t total = 0;
+    for (std::uint32_t i = 0; i < floors.count; ++i) {
+        const int floor = floors.numbers[i];
+        const std::string path = slot_floor_read(saveSlot, floor);
+        std::vector<std::uint8_t> bytes;
+        if (path.empty() || !read_bytes_file(bytes, path.c_str()) || bytes.empty())
+            continue;
+        total += bytes.size();
+        ++n;
+        deltas.put(floor, std::move(bytes));
     }
-    // Страницы уводятся перемещением, не копией: после вызова их у World нет; копия пула — хитч
-    const auto t0 = std::chrono::steady_clock::now();
-    auto types = std::make_shared<std::vector<CellType>>(w.grid().types());
-    auto masks = std::make_shared<std::vector<SubMask>>(w.grid().masks());
-    std::shared_ptr<SubField<CellType>> mats;
-    if (SubField<CellType>* f = w.subfields().find<CellType>(kSubMaterialName))
-        mats = std::make_shared<SubField<CellType>>(std::move(*f));
-    std::shared_ptr<SubField<StainRGB>> stains;
-    if (SubField<StainRGB>* sf = w.subfields().find<StainRGB>(kStainFieldName))
-        stains = std::make_shared<SubField<StainRGB>>(std::move(*sf));
-    auto ep = std::make_shared<game::FloorEntityState>(std::move(ents));
-    std::fprintf(stderr,
-                 "[lift] leave %d: copy %.0f ms, encode+disk in background\n",
-                 floor,
-                 std::chrono::duration<float, std::milli>(
-                     std::chrono::steady_clock::now() - t0)
-                     .count());
-    std::future<bool> fut = std::async(
-        std::launch::async, [types, masks, mats, stains, ep, key, floor, p]() {
-            World tmp;
-            tmp.grid().types_mut() = std::move(*types);
-            tmp.grid().masks_mut() = std::move(*masks);
-            if (mats)
-                tmp.subfields().get_or_create<CellType>(kSubMaterialName) =
-                    std::move(*mats);
-            if (stains)
-                tmp.subfields().get_or_create<StainRGB>(kStainFieldName) =
-                    std::move(*stains);
-            const std::size_t settled = settle_uniform_pages(tmp);
-            if (settled > 0)
-                std::fprintf(stderr,
-                             "[floor] %d: exit settle %zu uniform pages "
-                             "folded before codec\n",
-                             floor, settled);
-            std::vector<std::uint8_t> bytes;
-            game::floor_file_write(tmp, floor, bytes, ep.get(), &key);
-            backup_floor_file_before_overwrite(p);
-            return write_bytes_file(bytes, p.c_str());
-        });
-    {
-        std::lock_guard<std::mutex> lk(ioMx_);
-        floorWritePending_ = std::move(fut);
-        floorWriteFloor_ = floor;
-    }
-    return true;
+    for (int i = 0; i < game::kFloorSlots; ++i) written_[i] = deltas.stamp[i];
+    std::fprintf(stderr, "[load] слот %d: дельт этажей с диска %u (%.2f МиБ)\n", saveSlot,
+                 n, static_cast<double>(total) / (1024.0 * 1024.0));
 }
 
 void FloorIoState::light_vis_cache_path(std::uint64_t key, char* out,
@@ -252,102 +163,6 @@ void FloorIoState::prune_light_vis_cache(std::size_t keep,
                          rmEc.message().c_str());
         }
     }
-}
-
-bool FloorIoState::take_pending_restore(int floor,
-                                        game::FloorEntityState& out) {
-    std::lock_guard<std::mutex> lk(restoreMx_);
-    auto it = pendingRestore_.find(floor);
-    if (it == pendingRestore_.end()) return false;
-    out = std::move(it->second);
-    pendingRestore_.erase(it);
-    return true;
-}
-
-void FloorIoState::clear_pending_restore() {
-    std::lock_guard<std::mutex> lk(restoreMx_);
-    pendingRestore_.clear();
-}
-
-bool FloorIoState::apply_floor_file(World& w, int floor,
-                                    const game::FloorModuleKey& key) {
-    // Дождаться фоновой записи ушедшего этажа до чтения того же слота
-    (void)flush_floor_write();
-    {
-        std::lock_guard<std::mutex> lk(restoreMx_);
-        pendingRestore_.erase(floor);
-    }
-    const std::string path = slot_floor_read(saveSlot, floor);
-    if (path.empty()) return false;
-    std::vector<std::uint8_t> bytes;
-    const bool primaryRead = read_bytes_file(bytes, path.c_str());
-    game::SaveError err = game::SaveError::None;
-    game::FloorEntityState ents;
-    bool decoded = false;
-    if (primaryRead) {
-        decoded = game::floor_file_read(bytes.data(), bytes.size(), w, nullptr,
-                                        &err, &key, &ents);
-    }
-    if (!decoded) {
-        if (primaryRead && !bytes.empty()) {
-            const std::string corruptBak = path + ".corrupt.bak";
-            if (write_bytes_file(bytes, corruptBak.c_str())) {
-                std::fprintf(stderr,
-                             "[save] ВНИМАНИЕ: повреждённый файл этажа %d (%s) "
-                             "отклонён (%s); копия сохранена в %s\n",
-                             floor, path.c_str(), game::save_error_text(err),
-                             corruptBak.c_str());
-            } else {
-                std::fprintf(stderr,
-                             "[save] ВНИМАНИЕ: файл этажа %d (%s) отклонён (%s), "
-                             "сохранить .corrupt.bak не удалось\n",
-                             floor, path.c_str(), game::save_error_text(err));
-            }
-        }
-        std::vector<std::string> fallbacks;
-        fallbacks.push_back(path + ".bak");
-        const std::string committed = app_paths().floor_save(saveSlot, floor);
-        if (committed != path && !committed.empty()) {
-            fallbacks.push_back(committed);
-            fallbacks.push_back(committed + ".bak");
-        }
-        for (const std::string& fbPath : fallbacks) {
-            std::vector<std::uint8_t> fbBytes;
-            if (!read_bytes_file(fbBytes, fbPath.c_str()) || fbBytes.empty())
-                continue;
-            game::SaveError fbErr = game::SaveError::None;
-            game::FloorEntityState fbEnts;
-            if (game::floor_file_read(fbBytes.data(), fbBytes.size(), w,
-                                      nullptr, &fbErr, &key, &fbEnts)) {
-                ents = std::move(fbEnts);
-                decoded = true;
-                std::fprintf(
-                    stderr,
-                    "[save] ВОССТАНОВЛЕНИЕ: этаж %d успешно загружен из "
-                    "резервной копии %s — схроны и разрушения сохранены\n",
-                    floor, fbPath.c_str());
-                break;
-            }
-            std::fprintf(stderr,
-                         "[save] резервная копия этажа %d (%s) не подошла: %s\n",
-                         floor, fbPath.c_str(), game::save_error_text(fbErr));
-        }
-        if (!decoded) {
-            if (primaryRead) {
-                std::fprintf(
-                    stderr,
-                    "[save] ПРЕДУПРЕЖДЕНИЕ: все копии этажа %d недействительны "
-                    "(%s); выполняется перегенерация этажа\n",
-                    floor, game::save_error_text(err));
-            }
-            return false;
-        }
-    }
-    {
-        std::lock_guard<std::mutex> lk(restoreMx_);
-        pendingRestore_[floor] = std::move(ents);
-    }
-    return true;
 }
 
 bool FloorIoState::read_run(game::SaveState& st, const char* path,

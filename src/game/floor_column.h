@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <utility>
+#include <vector>
 
 #include "core/row_law.h"
 #include "game/floor_kind.h"
@@ -37,6 +39,26 @@ struct FloorColumn {
     std::uint32_t seed_of(int number) const {
         const FloorRow* r = at(number);
         return r != nullptr ? r->seed : 0u;
+    }
+};
+
+struct FloorDeltas {
+    std::vector<std::uint8_t> bytes[kFloorSlots];
+    std::uint32_t stamp[kFloorSlots] = {};
+
+    const std::vector<std::uint8_t>* at(int number) const {
+        if (!FloorRegistry::valid_number(number)) return nullptr;
+        const std::vector<std::uint8_t>& b = bytes[number - kMinFloor];
+        return b.empty() ? nullptr : &b;
+    }
+    void put(int number, std::vector<std::uint8_t>&& b) {
+        if (!FloorRegistry::valid_number(number)) return;
+        bytes[number - kMinFloor] = std::move(b);
+        ++stamp[number - kMinFloor];
+    }
+    void clear() {
+        for (std::vector<std::uint8_t>& b : bytes) b = {};
+        for (std::uint32_t& s : stamp) ++s;
     }
 };
 

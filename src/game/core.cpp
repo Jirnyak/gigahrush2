@@ -811,27 +811,14 @@ void floor_places_print(const Registry& reg, const FloorRooms& rooms, LayerId la
     std::fprintf(stderr, "%s; ящиков %u\n", line, crates);
 }
 
-bool floor_up_entities(Core& c, LayerId layer, int floor, const FloorRow& row,
-                       const FloorDeltaTake& delta) {
+bool floor_up_entities(Core& c, LayerId layer, int floor, const FloorRow& row) {
     ActiveFloor& f = c.floor;
     World& w = f.stack.layer(layer);
     FloorEntityState ents;
-    const bool restored = delta && delta(floor, ents);
+    const bool restored = c.streamer.take_things(c.tower.registry, floor, ents);
     clear_layer_props(f.reg, layer);
     if (restored) {
-        const std::size_t np = spawn_prop_records(f.reg, w, layer, ents.props.data(),
-                                                  ents.props.size(), f.bus);
-        spawn_corpse_records(f.reg, layer, floor, ents.corpses.data(), ents.corpses.size(),
-                             steer_frame_of(&w.gravity()));
-        spawn_pickup_records(f.reg, layer, ents.pickups.data(), ents.pickups.size());
-        spawn_debris_records(f.reg, layer, floor, ents.debris.data(), ents.debris.size());
-        restore_room_deltas(f.rooms, ents.roomDeltas);
-        std::fprintf(stderr,
-                     "[persist] floor %d entities RESTORED: %zu props, "
-                     "%zu corpses, %zu pickups, %zu debris, "
-                     "%zu room deltas\n",
-                     floor, np, ents.corpses.size(), ents.pickups.size(),
-                     ents.debris.size(), ents.roomDeltas.size());
+        floor_things_raise(f.reg, w, layer, floor, ents, f.rooms, f.bus);
     } else {
         (void)floor_place_content(FloorPlaceCtx{f.reg, w, f.rooms, row.kind, layer, floor,
                                                 row.seed, tick_of(c)});
@@ -926,7 +913,8 @@ std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
     Tower& t = c.tower;
     c.floor.stack = LevelStack{};
     c.streamer = FloorStreamer{};
-    c.streamer.init(c.floor.stack, t.floors, 0);
+    t.deltas.clear();
+    c.streamer.init(c.floor.stack, t.floors, t.deltas, 0);
     t.passport = WorldPassport{};
     t.passport.seed = worldSeed;
     t.chron.init();
@@ -1008,7 +996,7 @@ std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
     return seeded;
 }
 
-FloorUp core_floor_up(Core& c, int floor, NpcId seat, const FloorDeltaTake& delta) {
+FloorUp core_floor_up(Core& c, int floor, NpcId seat) {
     ActiveFloor& f = c.floor;
     Tower& t = c.tower;
     NpcId playerId = seat;
@@ -1029,7 +1017,7 @@ FloorUp core_floor_up(Core& c, int floor, NpcId seat, const FloorDeltaTake& delt
     pult_from_look(f.reg, f.player, steer_frame_of(&w.gravity()));
     (void)c.streamer.take_zones(t.registry, floor, f.rooms);
     rooms_bake_anchors(f.rooms, w);
-    up.restored = floor_up_entities(c, layer, floor, *row, delta);
+    up.restored = floor_up_entities(c, layer, floor, *row);
     rooms_supply_rebuild(f.rooms, f.reg, layer);
     floor_places_print(f.reg, f.rooms, layer, floor);
     floor_declare_doors(f.doors, floor, row->kind, row->seed);
@@ -1049,6 +1037,11 @@ FloorUp core_floor_up(Core& c, int floor, NpcId seat, const FloorDeltaTake& delt
     (void)ai_init(f.reg, layer);
     f.layer = layer;
     return up;
+}
+
+void core_floor_fold(Core& c, bool leaving) {
+    ActiveFloor& f = c.floor;
+    c.streamer.fold(f.stack, c.tower.registry, f.reg, f.rooms, f.number, leaving);
 }
 
 void core_tick(Core& core) {

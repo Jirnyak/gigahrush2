@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <functional>
 #include <vector>
 
 #include "ecs/registry.h"
@@ -60,6 +59,7 @@ struct Tower {
     MacroStats stats{};
     FloorRegistry registry;
     FloorColumn floors;
+    FloorDeltas deltas;
 
     Tower() {
         chron.init();
@@ -236,16 +236,14 @@ struct Core {
 
 std::uint32_t world_birth(Core& core, std::uint32_t worldSeed);
 
-struct FloorEntityState;
-
-using FloorDeltaTake = std::function<bool(int floor, FloorEntityState& out)>;
-
 struct FloorUp {
     Entity player = entt::null;
     bool restored = false;
 };
 
-FloorUp core_floor_up(Core& core, int floor, NpcId seat, const FloorDeltaTake& delta);
+FloorUp core_floor_up(Core& core, int floor, NpcId seat);
+
+void core_floor_fold(Core& core, bool leaving);
 
 void core_tick(Core& core);
 

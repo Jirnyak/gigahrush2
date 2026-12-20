@@ -116,7 +116,7 @@ void format_npc_full_name(const game::NpcPool& pool, game::NpcId id, char* out,
 void mark_run_dead_on_disk(SaveBridgeCtx& ctx, LiftRideState& lift) {
     game::set_run_dead(ctx.ledger, true);
     lift.rideAutosaveArmed = false;
-    (void)ctx.floorIo.flush_floor_write();
+    ctx.streamer.fold_wait();
     const int slot = ctx.floorIo.saveSlot;
     if (slot_occupied(slot)) {
         char runPath[1024];
@@ -127,7 +127,7 @@ void mark_run_dead_on_disk(SaveBridgeCtx& ctx, LiftRideState& lift) {
             game::set_death_mode(deadSnap.ledger, game::death_mode(ctx.ledger));
             game::set_run_dead(deadSnap.ledger, true);
             deadSnap.ledger.deathCount = ctx.ledger.deathCount;
-            (void)ctx.floorIo.commit_run(deadSnap);
+            (void)ctx.floorIo.commit_run(deadSnap, ctx.tower.deltas);
             std::vector<std::uint8_t> deadBytes;
             game::save_write(deadSnap, deadBytes);
             (void)slot_backup_quicksave(slot, deadBytes);
@@ -175,37 +175,14 @@ void dress_lift_portals(SaveBridgeCtx& ctx, LayerId nl) {
         row->seed, nl, ctx.doorDirtyBuilt);
 }
 
-game::FloorModuleKey module_key_for(const SaveBridgeCtx& ctx, int floorNo) {
-    const game::FloorKind k = kind_for_floor(floorNo);
-    return game::FloorModuleKey{
-        static_cast<std::uint8_t>(k),
-        ctx.tower.floors.seed_of(floorNo),
-        game::module_gen_version(k)};
-}
-
 bool floor_entity_half(SaveBridgeCtx& ctx, LayerId nl, int floorNo,
                        std::uint64_t tick) {
     game::FloorEntityState ents;
-    const bool restored = ctx.floorIo.take_pending_restore(floorNo, ents);
+    const bool restored = ctx.streamer.take_things(ctx.registry, floorNo, ents);
     game::clear_layer_props(ctx.reg, nl);
     if (restored) {
-        const std::size_t np = game::spawn_prop_records(
-            ctx.reg, ctx.stack.layer(nl), nl, ents.props.data(),
-            ents.props.size(), ctx.bus);
-        game::spawn_corpse_records(
-            ctx.reg, nl, floorNo, ents.corpses.data(), ents.corpses.size(),
-            steer_frame_of(&ctx.stack.layer(nl).gravity()));
-        game::spawn_pickup_records(ctx.reg, nl, ents.pickups.data(),
-                                   ents.pickups.size());
-        game::spawn_debris_records(ctx.reg, nl, floorNo, ents.debris.data(),
-                                   ents.debris.size());
-        game::restore_room_deltas(ctx.floorRooms, ents.roomDeltas);
-        std::fprintf(stderr,
-                     "[persist] floor %d entities RESTORED: %zu props, "
-                     "%zu corpses, %zu pickups, %zu debris, "
-                     "%zu room deltas\n",
-                     floorNo, np, ents.corpses.size(), ents.pickups.size(),
-                     ents.debris.size(), ents.roomDeltas.size());
+        game::floor_things_raise(ctx.reg, ctx.stack.layer(nl), nl, floorNo, ents,
+                                 ctx.floorRooms, ctx.bus);
     } else {
         place_floor_content(ctx.reg, ctx.stack.layer(nl), floorNo, nl,
                             ctx.tower.floors.seed_of(floorNo),
@@ -464,13 +441,6 @@ void clear_transient_ui_and_world(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.clothClockReset = true;
 }
 
-game::FloorDeltaTake floor_delta(SaveBridgeCtx& ctx) {
-    FloorIoState* io = &ctx.floorIo;
-    return [io](int floor, game::FloorEntityState& out) {
-        return io->take_pending_restore(floor, out);
-    };
-}
-
 void floor_entered(SaveBridgeCtx& ctx, LayerId layer) {
     ctx.lightBridge.floor_entered(ctx.stack.layer(layer));
     ctx.prof.frameMark.floorEntry = true;
@@ -480,16 +450,6 @@ void floor_entered(SaveBridgeCtx& ctx, LayerId layer) {
 
 void birth_world(SaveBridgeCtx& ctx, std::uint32_t worldSeed) {
     game::world_birth(ctx.core, worldSeed);
-    const game::FloorColumn* floorsPtr = &ctx.tower.floors;
-    FloorIoState* floorIoPtr = &ctx.floorIo;
-    ctx.streamer.set_floor_restore(
-        [floorsPtr, floorIoPtr](World& w, int floorNumber) {
-            const game::FloorKind k = kind_for_floor(floorNumber);
-            const game::FloorModuleKey key{
-                static_cast<std::uint8_t>(k), floorsPtr->seed_of(floorNumber),
-                game::module_gen_version(k)};
-            return floorIoPtr->apply_floor_file(w, floorNumber, key);
-        });
     log_population_armament(ctx.pool);
 }
 
@@ -497,7 +457,7 @@ void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
                         bool applyCliPose) {
     crash_log_set_floor_seed(ctx.tower.floors.seed_of(floorNo));
     const game::FloorUp up =
-        game::core_floor_up(ctx.core, floorNo, game::kInvalidNpc, floor_delta(ctx));
+        game::core_floor_up(ctx.core, floorNo, game::kInvalidNpc);
     if (ctx.player == entt::null) return;
     lift.arrivedRestored = up.restored;
     const LayerId l0 = ctx.reg.get<const Transform>(ctx.player).layer;
@@ -583,19 +543,11 @@ bool save_run_now(SaveBridgeCtx& ctx, LiftRideState& lift,
         }
     }
 
-    {
-        game::FloorEntityState ents;
-        game::gather_floor_entities(ctx.reg, pl, ctx.currentFloor, ents,
-                                    &ctx.floorRooms);
-        const auto tGather = std::chrono::steady_clock::now();
-        std::fprintf(stderr, "[save] run: fill %.0f | gather %.0f ms\n",
-                     elapsed_ms(tFill0, tFill1), elapsed_ms(tFill1, tGather));
-        if (!ctx.floorIo.write_floor_file(ctx.stack.layer(pl), ctx.currentFloor,
-                                          ents,
-                                          module_key_for(ctx, ctx.currentFloor)))
-            return false;
-    }
-    const bool ok = ctx.floorIo.commit_run(ctx.runState);
+    game::core_floor_fold(ctx.core, false);
+    std::fprintf(stderr, "[save] run: fill %.0f | свёртка этажа %.0f ms\n",
+                 elapsed_ms(tFill0, tFill1),
+                 elapsed_ms(tFill1, std::chrono::steady_clock::now()));
+    const bool ok = ctx.floorIo.commit_run(ctx.runState, ctx.tower.deltas);
     if (ok) {
         const char* metaTag = reason == AutosaveReason::Manual
                                   ? "manual"
@@ -615,8 +567,8 @@ void land_armed_autosave(SaveBridgeCtx& ctx, LiftRideState& lift) {
     if (!lift.rideAutosaveArmed) return;
     lift.rideAutosaveArmed = false;
     if (lift.rideAutosaveSnap.player.hp <= 0) return;
-    (void)ctx.floorIo.flush_floor_write();
-    if (ctx.floorIo.commit_run(lift.rideAutosaveSnap)) {
+    ctx.streamer.fold_wait();
+    if (ctx.floorIo.commit_run(lift.rideAutosaveSnap, ctx.tower.deltas)) {
         (void)slot_write_meta(
             ctx.floorIo.saveSlot,
             build_slot_meta(ctx, lift.rideAutosaveSnap, "lift_arrival"));
@@ -630,14 +582,7 @@ void leave_current_floor(SaveBridgeCtx& ctx, LiftRideState& lift,
                          LayerId leaveLayer) {
     land_armed_autosave(ctx, lift);
     sync_seam(ctx, leaveLayer, false);
-    {
-        game::FloorEntityState ents;
-        game::gather_floor_entities(ctx.reg, leaveLayer, ctx.currentFloor, ents,
-                                    &ctx.floorRooms);
-        (void)ctx.floorIo.write_floor_file_async(
-            ctx.stack.layer(leaveLayer), ctx.currentFloor, std::move(ents),
-            module_key_for(ctx, ctx.currentFloor));
-    }
+    game::core_floor_fold(ctx.core, true);
     ctx.nav.forget_live_graph();
 }
 
@@ -713,7 +658,6 @@ bool start_lift_ride(SaveBridgeCtx& ctx, LiftRideState& lift, int dst, int hub,
         }
         return do_ride(ctx, lift, dst, hub);
     }
-    (void)ctx.floorIo.flush_floor_write();
     if (hub >= 0 && hub < 4 && ctx.doors.lift[hub] != game::kNoPortal) {
         game::door_close(ctx.stack.layer(ctx.activeLayer),
                          ctx.doors.list[ctx.doors.lift[hub]], ctx.reg,
@@ -759,9 +703,8 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
         lift.swapLayer = kInvalidLayer;
     }
     lift.rideAutosaveArmed = false;
-    (void)ctx.floorIo.flush_floor_write();
+    ctx.streamer.fold_wait();
     ctx.floorIo.flush_light_vis_store();
-    ctx.floorIo.clear_pending_restore();
     if (wipeSlot) {
         char dir[1024];
         ctx.floorIo.slot_dir_path(dir, sizeof dir, ctx.floorIo.saveSlot);
@@ -837,7 +780,7 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
 }
 
 void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
-    (void)ctx.floorIo.flush_floor_write();
+    ctx.streamer.fold_wait();
     ctx.floorIo.flush_light_vis_store();
     ctx.loadWanted = false;
     if ((ctx.shell.screen == AppScreen::Playing ||
@@ -954,7 +897,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
         ctx.streamer.prebuild_cancel();
         lift.phase = LiftRide::Idle;
         lift.swapLayer = kInvalidLayer;
-        ctx.floorIo.clear_pending_restore();
     }
     (void)slot_continue(ctx.floorIo.saveSlot);
     clear_transient_ui_and_world(ctx, lift);
@@ -983,6 +925,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
         std::fprintf(stderr, "[load] pool blob refused; reseeding society\n");
         birth_world(ctx, ctx.runState.passport.seed);
     }
+    ctx.floorIo.read_deltas(ctx.tower.floors, ctx.tower.deltas);
     ctx.simTick = ctx.runState.passport.tick;
     game::NpcId pid = game::kInvalidNpc;
     for (game::NpcId i = 0; i < ctx.pool.count(); ++i) {
@@ -994,7 +937,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand,
                        "ЗАГРУЗКА СОХРАНЕНИЯ: ГЕНЕРАЦИЯ ЭТАЖА...", 0.25f);
     const game::FloorUp up =
-        game::core_floor_up(ctx.core, savedFloor, pid, floor_delta(ctx));
+        game::core_floor_up(ctx.core, savedFloor, pid);
     if (up.player == entt::null) {
         std::fprintf(stderr, "[load] этаж %d не поднят: тела ввода нет\n", savedFloor);
         return;
@@ -1148,7 +1091,6 @@ void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
         ctx.streamer.prebuild_cancel();
         lift.phase = LiftRide::Idle;
         lift.swapLayer = kInvalidLayer;
-        ctx.floorIo.clear_pending_restore();
     }
     ctx.runStartAutosaveWanted = false;
     clear_transient_ui_and_world(ctx, lift);
@@ -1256,7 +1198,6 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
         draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand,
                            "ПЕРЕСЕЛЕНИЕ НА ДРУГОЙ ЭТАЖ...", 0.35f);
         leave_current_floor(ctx, lift, ctx.activeLayer);
-        (void)ctx.floorIo.flush_floor_write();
         ctx.streamer.unload(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
                             ctx.currentFloor);
 
@@ -1535,13 +1476,11 @@ void step_lift_ride_machine(SaveBridgeCtx& ctx, LiftRideState& lift) {
     }
     if (ctx.voxelMirror.entry_upload_pending())
         ctx.voxelMirror.upload_entry_step(ctx.stack.layer(ctx.activeLayer));
-    if (lift.rideAutosaveArmed && lift.phase != LiftRide::Prebuilding &&
-        ctx.floorIo.floor_write_ready()) {
+    if (lift.rideAutosaveArmed && ctx.streamer.fold_ready()) {
         lift.rideAutosaveArmed = false;
-        (void)ctx.floorIo.flush_floor_write();
         bool ok = false;
         if (lift.rideAutosaveSnap.player.hp > 0) {
-            ok = ctx.floorIo.commit_run(lift.rideAutosaveSnap);
+            ok = ctx.floorIo.commit_run(lift.rideAutosaveSnap, ctx.tower.deltas);
             if (ok) {
                 (void)slot_write_meta(
                     ctx.floorIo.saveSlot,

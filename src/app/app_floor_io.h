@@ -5,14 +5,10 @@
 #include <future>
 #include <mutex>
 #include <string>
-#include <unordered_map>
 
+#include "game/floor_column.h"
 #include "game/light_vis_bake.h"
 #include "game/save.h"
-
-namespace giga {
-class World;
-}
 
 namespace giga::app {
 
@@ -31,15 +27,8 @@ public:
     void slot_dir_path(char* out, std::size_t cap, int slot) const;
     void run_save_path(char* out, std::size_t cap) const;
 
-    bool commit_run(const game::SaveState& st);
-    bool write_floor_file(const World& w, int floor,
-                          const game::FloorEntityState& ents,
-                          const game::FloorModuleKey& key);
-    bool flush_floor_write();
-    bool floor_write_ready();
-    bool write_floor_file_async(World& w, int floor,
-                                game::FloorEntityState ents,
-                                game::FloorModuleKey key);
+    bool commit_run(const game::SaveState& st, const game::FloorDeltas& deltas);
+    void read_deltas(const game::FloorColumn& floors, game::FloorDeltas& deltas);
 
     static void light_vis_cache_path(std::uint64_t key, char* out,
                                      std::size_t cap);
@@ -49,21 +38,13 @@ public:
     static void prune_light_vis_cache(std::size_t keep,
                                       const std::string& keepPath = {});
 
-    bool take_pending_restore(int floor, game::FloorEntityState& out);
-    void clear_pending_restore();
-    bool apply_floor_file(World& w, int floor, const game::FloorModuleKey& key);
-
     static bool read_run(game::SaveState& st, const char* path,
                          game::SaveError& err);
 
 private:
     std::mutex ioMx_;
-    std::future<bool> floorWritePending_;
-    int floorWriteFloor_ = 0;
     std::future<void> lightVisStorePending_;
-
-    std::mutex restoreMx_;
-    std::unordered_map<int, game::FloorEntityState> pendingRestore_;
+    std::uint32_t written_[game::kFloorSlots] = {};
 };
 
 } // namespace giga::app

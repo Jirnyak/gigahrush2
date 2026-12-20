@@ -2065,7 +2065,7 @@ int main(int argc, char** argv) {
                                       giga::app::AutosaveReason::CleanExit);
     }
     giga::app::land_armed_autosave(saveCtx, liftRide);
-    (void)floorIo.flush_floor_write();
+    streamer.fold_wait();
     floorIo.flush_light_vis_store();
 
     hud.destroy();

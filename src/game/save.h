@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <future>
 #include <span>
 #include <vector>
 
@@ -23,6 +24,7 @@
 #include "game/container.h"
 #include "game/effect.h"
 #include "game/fast_travel.h"
+#include "game/floor_column.h"
 #include "game/desire.h"
 #include "game/item_instance.h"
 #include "game/world_passport.h"
@@ -34,7 +36,7 @@ namespace giga::game {
 
 class FloorRegistry;
 class FloorStreamer;
-class EventBus; // spawn_prop_records публикует PropDetached (закон 3)
+class EventBus;
 
 // On-disk bytes spell "GH2S". Written little-endian byte by byte, so the four
 // leading bytes of a save file are readable in a hex dump on any host.
@@ -220,11 +222,13 @@ inline constexpr std::uint32_t kFloorFileVersion = 27u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 
-void floor_file_write(const World& w, int floorNumber,
-                      std::vector<std::uint8_t>& out,
-                      const FloorEntityState* ents = nullptr,
-                      const FloorModuleKey* key = nullptr,
-                      const World* baseline = nullptr);
+struct FloorRooms;
+
+// leaving: страницы вещества уводятся из w, кодировка идёт в фоне — w после этого только под выгрузку
+std::shared_future<void> floor_fold(Registry& reg, World& w, LayerId layer,
+                                    int floorNumber, const FloorRooms& rooms,
+                                    const FloorModuleKey& key, FloorDeltas& deltas,
+                                    bool leaving);
 
 bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
                      std::int32_t* floorOut = nullptr, SaveError* err = nullptr,
@@ -267,27 +271,9 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out);
 bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st,
                SaveError* err = nullptr, SaveHeader* hdrOut = nullptr);
 
-std::size_t spawn_corpse_records(Registry& reg, LayerId layer, int floorNumber,
-                                 const CorpseRecord* recs, std::size_t n,
-                                 const GravityFrame& gf);
-
-std::size_t spawn_debris_records(Registry& reg, LayerId layer, int floorNumber,
-                                 const DebrisRecord* recs, std::size_t n);
-
-struct FloorRooms; // game/room.h — репутация комнат едет секцией снимка
-std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
-                                  FloorEntityState& out,
-                                  const FloorRooms* rooms = nullptr);
-
-std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
-                               const PropRecord* recs, std::size_t n,
-                               EventBus& bus);
-
-// Пересоздать лут на полу. Destroy-first по Pickup на слое.
-std::size_t spawn_pickup_records(Registry& reg, LayerId layer,
-                                 const PickupRecord* recs, std::size_t n);
-
-void restore_room_deltas(FloorRooms& rooms, std::span<const RoomDelta> deltas);
+void floor_things_raise(Registry& reg, const World& world, LayerId layer,
+                        int floorNumber, const FloorEntityState& ents,
+                        FloorRooms& rooms, EventBus& bus);
 
 inline constexpr std::uint8_t kArrivalCoord = 3;
 

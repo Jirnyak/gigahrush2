@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <future>
 #include <memory>
 #include <string>
 #include <vector>
@@ -17,6 +18,8 @@
 
 namespace giga::game {
 
+struct FloorEntityState;
+
 struct LoadResult {
     LayerId layer = kInvalidLayer;
     Entity player = entt::null;
@@ -31,11 +34,8 @@ struct StreamerDiagnostics {
 
 class FloorStreamer {
 public:
-    void init(LevelStack& stack, FloorColumn& column, int keepRadius = 0);
-
-    void set_floor_restore(std::function<bool(World&, int)> fn) {
-        restore_ = std::move(fn);
-    }
+    void init(LevelStack& stack, FloorColumn& column, FloorDeltas& deltas,
+              int keepRadius = 0);
 
     LoadResult ensure_loaded(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
                              NpcPool& pool, int number, NpcId& playerId,
@@ -47,6 +47,14 @@ public:
     void add_body(const FloorRegistry& reg, int number, Entity e);
 
     bool take_zones(const FloorRegistry& reg, int number, FloorRooms& out);
+
+    bool take_things(const FloorRegistry& reg, int number, FloorEntityState& out);
+
+    // leaving: страницы вещества уводятся из слоя, кодировка идёт в фоне — слой после этого только под выгрузку
+    void fold(LevelStack& stack, const FloorRegistry& reg, Registry& ecs,
+              const FloorRooms& rooms, int number, bool leaving);
+    void fold_wait();
+    bool fold_ready() const;
 
     std::uint32_t embody_live(const FloorRegistry& reg, Registry& ecs,
                               const World& world, int number,
@@ -112,9 +120,9 @@ private:
     LayerId alloc_slot();
     void free_slot(LayerId slot);
 
-    std::unique_ptr<AntourageBake> build_world_half(World& w, int number,
-                                                    FloorKind kind,
-                                                    std::uint32_t seed) const;
+    std::unique_ptr<AntourageBake> build_world_half(
+        World& w, int number, FloorKind kind, std::uint32_t seed,
+        std::shared_ptr<FloorEntityState>& things) const;
 
     std::unique_ptr<FloorRooms> declare_zones(const World& world,
                                               SpawnPoints& points, int number,
@@ -133,6 +141,10 @@ private:
                      std::uint64_t tick);
 
     FloorColumn* column_ = nullptr;
+    FloorDeltas* deltas_ = nullptr;
+    std::shared_ptr<FloorEntityState> things_[kMaxModules];
+    std::shared_ptr<FloorEntityState> prebuildThings_;
+    std::shared_future<void> fold_;
     std::vector<Entity> bodies_[kMaxModules];
     std::unique_ptr<AntourageBake> antourage_[kMaxModules];
     std::unique_ptr<SpawnPoints> points_[kMaxModules];
@@ -147,7 +159,6 @@ private:
     float prebuildWorldMs_ = 0.0f;
     int keepRadius_ = 0;
     StreamerDiagnostics diag_{};
-    std::function<bool(World&, int)> restore_;
 };
 
 } // namespace giga::game

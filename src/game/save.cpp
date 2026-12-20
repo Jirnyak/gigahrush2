@@ -1,5 +1,6 @@
 #include "game/save.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -728,8 +729,8 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     return true;
 }
 
-std::size_t spawn_debris_records(Registry& reg, LayerId layer, int floorNumber,
-                                 const DebrisRecord* recs, std::size_t n) {
+static std::size_t spawn_debris_records(Registry& reg, LayerId layer, int floorNumber,
+                                        const DebrisRecord* recs, std::size_t n) {
     // Сперва снос: повторная загрузка резидентного этажа удвоила бы обломки; PropOf — своя секция
     std::vector<Entity> stale;
     for (auto e : reg.view<const RigidBody, const Transform>()) {
@@ -763,9 +764,9 @@ std::size_t spawn_debris_records(Registry& reg, LayerId layer, int floorNumber,
     return made;
 }
 
-std::size_t spawn_corpse_records(Registry& reg, LayerId layer, int floorNumber,
-                                 const CorpseRecord* recs, std::size_t n,
-                                 const GravityFrame& gf) {
+static std::size_t spawn_corpse_records(Registry& reg, LayerId layer, int floorNumber,
+                                        const CorpseRecord* recs, std::size_t n,
+                                        const GravityFrame& gf) {
     std::vector<Entity> stale;
     for (auto e : reg.view<const Corpse, const Transform>()) {
         if (reg.get<const Transform>(e).layer == layer) stale.push_back(e);
@@ -815,9 +816,9 @@ std::size_t spawn_corpse_records(Registry& reg, LayerId layer, int floorNumber,
     return made;
 }
 
-std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
-                                  FloorEntityState& out,
-                                  const FloorRooms* rooms) {
+static std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
+                                         FloorEntityState& out,
+                                         const FloorRooms* rooms) {
     out = FloorEntityState{};
     // floor в записях трупов/обломков — этикетка спавнеров (они фильтруют по
     // ней при применении); у пропов/лута этажность даёт сам файл.
@@ -932,9 +933,9 @@ std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
            out.debris.size();
 }
 
-std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
-                               const PropRecord* recs, std::size_t n,
-                               EventBus& bus) {
+static std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
+                                      const PropRecord* recs, std::size_t n,
+                                      EventBus& bus) {
     // Destroy-first по PropOf (идемпотентность F9 на резидентный этаж) —
     // покрывает и статику, и сорванные; трупы не PropOf и не задеваются.
     std::vector<Entity> stale;
@@ -978,8 +979,8 @@ std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
     return made;
 }
 
-std::size_t spawn_pickup_records(Registry& reg, LayerId layer,
-                                 const PickupRecord* recs, std::size_t n) {
+static std::size_t spawn_pickup_records(Registry& reg, LayerId layer,
+                                        const PickupRecord* recs, std::size_t n) {
     std::vector<Entity> stale;
     for (auto e : reg.view<const Pickup, const Transform>())
         if (reg.get<const Transform>(e).layer == layer) stale.push_back(e);
@@ -996,7 +997,7 @@ std::size_t spawn_pickup_records(Registry& reg, LayerId layer,
     return made;
 }
 
-void restore_room_deltas(FloorRooms& rooms, std::span<const RoomDelta> deltas) {
+static void restore_room_deltas(FloorRooms& rooms, std::span<const RoomDelta> deltas) {
     for (const RoomDelta& d : deltas) {
         if (d.roomId == kNoRoom || d.roomId > rooms.records.size()) {
             std::fprintf(stderr,
@@ -1008,6 +1009,23 @@ void restore_room_deltas(FloorRooms& rooms, std::span<const RoomDelta> deltas) {
         rec.rep = d.rep;
         rec.owner = d.owner;
     }
+}
+
+void floor_things_raise(Registry& reg, const World& world, LayerId layer,
+                        int floorNumber, const FloorEntityState& ents,
+                        FloorRooms& rooms, EventBus& bus) {
+    const std::size_t np =
+        spawn_prop_records(reg, world, layer, ents.props.data(), ents.props.size(), bus);
+    spawn_corpse_records(reg, layer, floorNumber, ents.corpses.data(), ents.corpses.size(),
+                         steer_frame_of(&world.gravity()));
+    spawn_pickup_records(reg, layer, ents.pickups.data(), ents.pickups.size());
+    spawn_debris_records(reg, layer, floorNumber, ents.debris.data(), ents.debris.size());
+    restore_room_deltas(rooms, ents.roomDeltas);
+    std::fprintf(stderr,
+                 "[persist] floor %d entities RESTORED: %zu props, %zu corpses, "
+                 "%zu pickups, %zu debris, %zu room deltas\n",
+                 floorNumber, np, ents.corpses.size(), ents.pickups.size(),
+                 ents.debris.size(), ents.roomDeltas.size());
 }
 
 // The hop ceiling must cover every label the registry can hold, or a deep travelling
@@ -1589,6 +1607,31 @@ bool validate_snapshot_blob(const std::uint8_t* bytes, std::size_t n,
     return false;
 }
 
+// порядок обхода реестра зависит от истории сущностей; запись этажа от неё зависеть не должна
+template <class Rec, class Visit>
+void write_records_sorted(Writer& bw, const std::vector<Rec>& recs, Visit visit) {
+    std::vector<std::uint8_t> raw;
+    std::vector<std::pair<std::size_t, std::size_t>> spans;
+    spans.reserve(recs.size());
+    Writer rw(raw);
+    for (const Rec& rec : recs) {
+        Rec tmp = rec;
+        const std::size_t at = raw.size();
+        visit(rw, tmp);
+        spans.emplace_back(at, raw.size() - at);
+    }
+    std::sort(spans.begin(), spans.end(),
+              [&raw](const std::pair<std::size_t, std::size_t>& a,
+                     const std::pair<std::size_t, std::size_t>& b) {
+                  const std::size_t n = a.second < b.second ? a.second : b.second;
+                  const int c = std::memcmp(raw.data() + a.first, raw.data() + b.first, n);
+                  return c != 0 ? c < 0 : a.second < b.second;
+              });
+    bw.u32(static_cast<std::uint32_t>(recs.size()));
+    for (const std::pair<std::size_t, std::size_t>& sp : spans)
+        for (std::size_t i = 0; i < sp.second; ++i) bw.u8(raw[sp.first + i]);
+}
+
 bool valid_module_key_for_delta(const FloorModuleKey* key) {
     if (!key) return false;
     if (key->kind >= static_cast<std::uint8_t>(FloorKind::Count)) return false;
@@ -1910,11 +1953,11 @@ static bool apply_floor_snapshot(World& w, const std::uint8_t* bytes, std::size_
     return r.ok() && r.at() == n;
 }
 
-void floor_file_write(const World& w, int floorNumber,
-                      std::vector<std::uint8_t>& out,
-                      const FloorEntityState* ents,
-                      const FloorModuleKey* key,
-                      const World* baseline) {
+static void floor_file_write(const World& w, int floorNumber,
+                             std::vector<std::uint8_t>& out,
+                             const FloorEntityState* ents,
+                             const FloorModuleKey* key,
+                             const World* baseline = nullptr) {
     std::vector<std::uint8_t> blob;
     if (ents) {
         const std::size_t counts[5] = {ents->props.size(), ents->corpses.size(),
@@ -1938,26 +1981,14 @@ void floor_file_write(const World& w, int floorNumber,
         bw.u32(k.genVersion);
         static const FloorEntityState kEmpty{};
         const FloorEntityState& e = ents ? *ents : kEmpty;
-        bw.u32(static_cast<std::uint32_t>(e.props.size()));
-        for (const PropRecord& rec : e.props) {
-            PropRecord tmp = rec;
-            visit_prop_rec(bw, tmp);
-        }
-        bw.u32(static_cast<std::uint32_t>(e.corpses.size()));
-        for (const CorpseRecord& rec : e.corpses) {
-            CorpseRecord tmp = rec;
-            visit_corpse_rec(bw, tmp);
-        }
-        bw.u32(static_cast<std::uint32_t>(e.pickups.size()));
-        for (const PickupRecord& rec : e.pickups) {
-            PickupRecord tmp = rec;
-            visit_pickup_rec(bw, tmp);
-        }
-        bw.u32(static_cast<std::uint32_t>(e.debris.size()));
-        for (const DebrisRecord& rec : e.debris) {
-            DebrisRecord tmp = rec;
-            visit_debris_rec(bw, tmp);
-        }
+        write_records_sorted(bw, e.props,
+                             [](Writer& w2, PropRecord& r) { visit_prop_rec(w2, r); });
+        write_records_sorted(bw, e.corpses,
+                             [](Writer& w2, CorpseRecord& r) { visit_corpse_rec(w2, r); });
+        write_records_sorted(bw, e.pickups,
+                             [](Writer& w2, PickupRecord& r) { visit_pickup_rec(w2, r); });
+        write_records_sorted(bw, e.debris,
+                             [](Writer& w2, DebrisRecord& r) { visit_debris_rec(w2, r); });
         bw.u32(static_cast<std::uint32_t>(e.roomDeltas.size()));
         for (const RoomDelta& d : e.roomDeltas) {
             bw.u16(d.roomId);
@@ -1999,6 +2030,46 @@ void floor_file_write(const World& w, int floorNumber,
     wr.u32(crc32(blob.data(), blob.size()));
     wr.u32(floor_table_fingerprint());
     out.insert(out.end(), blob.begin(), blob.end());
+}
+
+std::shared_future<void> floor_fold(Registry& reg, World& w, LayerId layer,
+                                    int floorNumber, const FloorRooms& rooms,
+                                    const FloorModuleKey& key, FloorDeltas& deltas,
+                                    bool leaving) {
+    auto ents = std::make_shared<FloorEntityState>();
+    gather_floor_entities(reg, layer, floorNumber, *ents, &rooms);
+    if (!leaving) {
+        std::vector<std::uint8_t> bytes;
+        floor_file_write(w, floorNumber, bytes, ents.get(), &key);
+        deltas.put(floorNumber, std::move(bytes));
+        return {};
+    }
+    auto types = std::make_shared<std::vector<CellType>>(w.grid().types());
+    auto masks = std::make_shared<std::vector<SubMask>>(w.grid().masks());
+    std::shared_ptr<SubField<CellType>> mats;
+    if (SubField<CellType>* f = w.subfields().find<CellType>(kSubMaterialName))
+        mats = std::make_shared<SubField<CellType>>(std::move(*f));
+    std::shared_ptr<SubField<StainRGB>> stains;
+    if (SubField<StainRGB>* f = w.subfields().find<StainRGB>(kStainFieldName))
+        stains = std::make_shared<SubField<StainRGB>>(std::move(*f));
+    FloorDeltas* out = &deltas;
+    return std::async(std::launch::async,
+                      [types, masks, mats, stains, ents, key, floorNumber, out]() {
+                          World tmp;
+                          tmp.grid().types_mut() = std::move(*types);
+                          tmp.grid().masks_mut() = std::move(*masks);
+                          if (mats)
+                              tmp.subfields().get_or_create<CellType>(kSubMaterialName) =
+                                  std::move(*mats);
+                          if (stains)
+                              tmp.subfields().get_or_create<StainRGB>(kStainFieldName) =
+                                  std::move(*stains);
+                          (void)settle_uniform_pages(tmp);
+                          std::vector<std::uint8_t> bytes;
+                          floor_file_write(tmp, floorNumber, bytes, ents.get(), &key);
+                          out->put(floorNumber, std::move(bytes));
+                      })
+        .share();
 }
 
 bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,

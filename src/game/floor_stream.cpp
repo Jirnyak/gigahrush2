@@ -13,6 +13,7 @@
 #include "game/embody_player.h"
 #include "game/floor_gen.h"
 #include "game/mob_spawn.h"
+#include "game/save.h"
 #include "world/floor_awaken.h"
 #include "sim/physics.h"
 #include "world/stain.h"
@@ -38,14 +39,17 @@ void cap_bodies(std::vector<NpcId>& take, std::uint32_t standing, int number) {
 
 } // namespace
 
-void FloorStreamer::init(LevelStack& stack, FloorColumn& column, int keepRadius) {
+void FloorStreamer::init(LevelStack& stack, FloorColumn& column, FloorDeltas& deltas,
+                         int keepRadius) {
     column_ = &column;
+    deltas_ = &deltas;
     constexpr int kMaxKeepRadius = (kMaxModules - 2) / 2;
     keepRadius_ = std::clamp(keepRadius, 0, kMaxKeepRadius);
     const int slots = 2 * keepRadius_ + 2;
     prebuildBake_.reset();
     prebuildZones_.reset();
     prebuildPoints_.reset();
+    prebuildThings_.reset();
     prebuildModule_ = kInvalidModule;
     prebuildNumber_ = FloorRegistry::kNoFloor;
     prebuildSlot_ = kInvalidLayer;
@@ -207,13 +211,30 @@ void FloorStreamer::embody_mobs(Registry& ecs, const World& world, int number,
 }
 
 std::unique_ptr<AntourageBake> FloorStreamer::build_world_half(
-    World& w, int number, FloorKind kind, std::uint32_t seed) const {
+    World& w, int number, FloorKind kind, std::uint32_t seed,
+    std::shared_ptr<FloorEntityState>& things) const {
     const auto t0 = std::chrono::steady_clock::now();
     scrub_world_slot(w);
     floor_declare_rules(w, number, kind, seed);
 
     const auto t1 = std::chrono::steady_clock::now();
-    const bool restored = restore_ && restore_(w, number);
+    bool restored = false;
+    things.reset();
+    if (const std::vector<std::uint8_t>* delta =
+            deltas_ != nullptr ? deltas_->at(number) : nullptr) {
+        const FloorModuleKey key{static_cast<std::uint8_t>(kind), seed,
+                                 module_gen_version(kind)};
+        SaveError err = SaveError::None;
+        auto ents = std::make_shared<FloorEntityState>();
+        restored = floor_file_read(delta->data(), delta->size(), w, nullptr, &err, &key,
+                                   ents.get());
+        if (restored)
+            things = std::move(ents);
+        else
+            std::fprintf(stderr,
+                         "[floor] %d: дельта этажа отвергнута (%s) — этаж встаёт как по сиду\n",
+                         number, save_error_text(err));
+    }
     const auto t2 = std::chrono::steady_clock::now();
     if (!restored) {
         generate_floor(w, number, kind, seed);
@@ -272,7 +293,9 @@ LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
                      number);
         return out;
     }
-    antourage_[m] = build_world_half(stack.layer(slot), number, row->kind, row->seed);
+    fold_wait();
+    antourage_[m] = build_world_half(stack.layer(slot), number, row->kind, row->seed,
+                                     things_[m]);
     reg.set_resident(m, slot);
 
     bodies_[m].clear();
@@ -310,15 +333,18 @@ bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
     prebuildBake_.reset();
     prebuildZones_.reset();
     prebuildPoints_.reset();
+    prebuildThings_.reset();
     prebuildWorldMs_ = 0.0f;
 
     World& w = stack.layer(slot);
     const int num = number;
     const FloorKind kind = row->kind;
     const std::uint32_t seed = row->seed;
-    outJob = [this, &w, num, kind, seed]() {
+    outJob = [this, &w, num, kind, seed, folding = fold_]() {
+        if (folding.valid()) folding.wait();
         const auto t0 = std::chrono::steady_clock::now();
-        auto bake = build_world_half(w, num, kind, seed);
+        std::shared_ptr<FloorEntityState> things;
+        auto bake = build_world_half(w, num, kind, seed, things);
         auto points = std::make_unique<SpawnPoints>();
         auto zones = declare_zones(w, *points, num, kind, seed);
         stamp_protection(w, *zones, num, kind, seed);
@@ -328,6 +354,7 @@ bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
         prebuildBake_ = std::move(bake);
         prebuildZones_ = std::move(zones);
         prebuildPoints_ = std::move(points);
+        prebuildThings_ = std::move(things);
     };
     return true;
 }
@@ -348,6 +375,7 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
         prebuildBake_.reset();
         prebuildZones_.reset();
         prebuildPoints_.reset();
+        prebuildThings_.reset();
         prebuildModule_ = kInvalidModule;
         prebuildNumber_ = FloorRegistry::kNoFloor;
         prebuildSlot_ = kInvalidLayer;
@@ -360,6 +388,7 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
     bodies_[m].clear();
     zones_[m] = std::move(prebuildZones_);
     points_[m] = std::move(prebuildPoints_);
+    things_[m] = std::move(prebuildThings_);
     if (!zones_[m] || !points_[m]) {
         points_[m] = std::make_unique<SpawnPoints>();
         zones_[m] = declare_zones(stack.layer(slot), *points_[m], number, row.kind,
@@ -394,6 +423,7 @@ void FloorStreamer::prebuild_cancel() {
     prebuildBake_.reset();
     prebuildZones_.reset();
     prebuildPoints_.reset();
+    prebuildThings_.reset();
     prebuildModule_ = kInvalidModule;
     prebuildNumber_ = FloorRegistry::kNoFloor;
     prebuildSlot_ = kInvalidLayer;
@@ -420,6 +450,7 @@ void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
     antourage_[m].reset();
     points_[m].reset();
     zones_[m].reset();
+    things_[m].reset();
 
     // всё прочее на слое тоже снести: слот уйдёт в переработку, сироты с этим layer жили бы вечно
     auto onLayer = ecs.view<const Transform>();
@@ -445,6 +476,46 @@ bool FloorStreamer::take_zones(const FloorRegistry& reg, int number, FloorRooms&
     out = std::move(*zones_[m]);
     zones_[m].reset();
     return true;
+}
+
+bool FloorStreamer::take_things(const FloorRegistry& reg, int number,
+                                FloorEntityState& out) {
+    const ModuleId m = reg.module_at(number);
+    if (m == kInvalidModule || !things_[m]) return false;
+    out = std::move(*things_[m]);
+    things_[m].reset();
+    return true;
+}
+
+void FloorStreamer::fold(LevelStack& stack, const FloorRegistry& reg, Registry& ecs,
+                         const FloorRooms& rooms, int number, bool leaving) {
+    const FloorRow* row = column_ != nullptr ? column_->at(number) : nullptr;
+    const LayerId layer = reg.layer_at(number);
+    if (row == nullptr || deltas_ == nullptr || layer == kInvalidLayer ||
+        !stack.valid(layer))
+        return;
+    fold_wait();
+    const FloorModuleKey key{static_cast<std::uint8_t>(row->kind), row->seed,
+                             module_gen_version(row->kind)};
+    const auto t0 = std::chrono::steady_clock::now();
+    fold_ = floor_fold(ecs, stack.layer(layer), layer, number, rooms, key, *deltas_,
+                       leaving);
+    if (leaving)
+        std::fprintf(stderr, "[lift] leave %d: сбор и увод страниц %.0f ms, свёртка в фоне\n",
+                     number,
+                     static_cast<double>(std::chrono::duration<float, std::milli>(
+                                             std::chrono::steady_clock::now() - t0)
+                                             .count()));
+}
+
+void FloorStreamer::fold_wait() {
+    if (fold_.valid()) fold_.wait();
+    fold_ = {};
+}
+
+bool FloorStreamer::fold_ready() const {
+    return !fold_.valid() ||
+           fold_.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
 }
 
 void FloorStreamer::add_body(const FloorRegistry& reg, int number, Entity e) {
