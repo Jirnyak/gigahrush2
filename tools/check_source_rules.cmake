@@ -2190,7 +2190,7 @@ message("GIGA_TESTS files=${_gt_nf} ctest=${_gt_nn}")
 # Потолки доски ядра (tools/code_map.py --numbers): судит гейт ladder, рост стережёт core_lock.
 set(GIGA_BOARD_DOORS_CEILING 577)
 set(GIGA_BOARD_TEST_DOORS_CEILING 0)
-set(GIGA_BOARD_ORPHAN_DOORS_CEILING 2)
+set(GIGA_BOARD_ORPHAN_DOORS_CEILING 1)
 set(GIGA_BOARD_WRITERS_CEILING 169)
 set(GIGA_COMMENT_LINES_CEILING 1694)
 set(GIGA_COMMENT_TAILS_CEILING 1634)
