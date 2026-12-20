@@ -8,6 +8,7 @@
 #include "app/settings_ui.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/body_const.h"
 #include "game/combat.h"
 #include "game/flicker.h"
 #include "game/geom_writer.h"
@@ -175,7 +176,7 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
                 const float fade = safeNoFlicker ? (0.55f * f) : (f * f);
                 float energyScale = 1.0f;
                 if (const game::RangedDef* rd = game::ranged_for_item(w.item)) {
-                    const float eTot = static_cast<float>(rd->dmg) *
+                    const float eTot = static_cast<float>(rd->energyJ) * game::kImpactHpPerJoule *
                                        static_cast<float>(rd->pellets > 0u ? rd->pellets : 1u);
                     energyScale = std::clamp(std::sqrt(std::max(eTot, 1.0f)) * 0.16f, 0.70f, 1.65f);
                 }

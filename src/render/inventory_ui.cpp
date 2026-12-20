@@ -13,6 +13,7 @@
 #include "core/rng.h"
 #include "core/text.h"
 #include "core/tick.h"
+#include "game/body_const.h"
 #include "game/condition_table.h"
 #include "game/craft.h"
 #include "game/damage_channel.h"
@@ -743,22 +744,22 @@ void draw_item_ttx(const ItemSlot& s, const game::Inventory& ownInv,
             if (r->pellets > 1u) {
                 if (compact)
                     ImGui::TextColored(crt::kText, "Урон: %u×%u | Темп: %.2f с",
-                                       static_cast<unsigned>(r->dmg),
+                                       static_cast<unsigned>(game::hp_of_energy(static_cast<float>(r->energyJ))),
                                        static_cast<unsigned>(r->pellets), cdSec);
                 else
                     ImGui::TextColored(
                         crt::kText,
                         "Урон: %u×%u | Темп: %.2f с | Пуля: %.0f м/с",
-                        static_cast<unsigned>(r->dmg),
+                        static_cast<unsigned>(game::hp_of_energy(static_cast<float>(r->energyJ))),
                         static_cast<unsigned>(r->pellets), cdSec, spd);
             } else {
                 if (compact)
                     ImGui::TextColored(crt::kText, "Урон: %u | Темп: %.2f с",
-                                       static_cast<unsigned>(r->dmg), cdSec);
+                                       static_cast<unsigned>(game::hp_of_energy(static_cast<float>(r->energyJ))), cdSec);
                 else
                     ImGui::TextColored(
                         crt::kText, "Урон: %u | Темп: %.2f с | Пуля: %.0f м/с",
-                        static_cast<unsigned>(r->dmg), cdSec, spd);
+                        static_cast<unsigned>(game::hp_of_energy(static_cast<float>(r->energyJ))), cdSec, spd);
             }
             const std::uint16_t mag = game::charge_of(s);
             const double reloadSec = static_cast<double>(r->reloadMs) * 0.001;

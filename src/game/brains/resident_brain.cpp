@@ -626,7 +626,7 @@ void equip(BrainCtx& c, BrainSelf& s) {
         if (sl.item == kInvalidItem || sl.count == 0 || !item_valid(sl.item)) continue;
         const RangedDef* rd = ranged_for_item(sl.item);
         if (!rd || !ranged_is_thrown(sl.item) || !ranged_is_explosive(*rd)) continue;
-        const float sc = static_cast<float>(rd->dmg) + 1.0f;
+        const float sc = static_cast<float>(rd->energyJ) * kImpactHpPerJoule + 1.0f;
         if (bestThr < 0 || sc > bestThrScore) {
             bestThr = i;
             bestThrScore = sc;

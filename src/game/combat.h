@@ -46,7 +46,6 @@ inline constexpr std::size_t kMaxCorpseSlots = 8;
 
 struct Projectile {
     Entity source = entt::null;   // for the kill feed; may already be dead
-    std::int16_t dmg = 0;
     std::uint16_t ttlMs = 0;      // hard bound, so a stray shot cannot live forever
     std::uint8_t proj = 0;
     ActionId action = static_cast<ActionId>(kActionCount);

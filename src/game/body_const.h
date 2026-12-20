@@ -57,6 +57,12 @@ inline constexpr float kImpactFreeSpeed = 6.5f;
 // 70 кг с 10 м: ½·70·(14 − 6.5)²·0.05 ≈ 98 HP из базовых 100 — смертельно
 inline constexpr float kImpactHpPerJoule = 0.05f;
 
+inline std::int16_t hp_of_energy(float joules) {
+    const float hp = joules * kImpactHpPerJoule + 0.5f;
+    if (!(hp >= 1.0f)) return 0;
+    return hp >= 32767.0f ? std::int16_t{32767} : static_cast<std::int16_t>(hp);
+}
+
 inline vec3 steer_tangent(const GravityFrame& gf, float x, float y, float z) {
     if (gf.axis == 0) x = 0.0f;
     else if (gf.axis == 1) y = 0.0f;

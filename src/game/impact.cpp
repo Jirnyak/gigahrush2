@@ -25,9 +25,6 @@ namespace giga::game {
 
 namespace {
 
-constexpr std::int16_t kMaxImpactDamage =
-    std::numeric_limits<std::int16_t>::max();
-
 constexpr bool all_material_densities_positive() {
     for (std::size_t i = 0; i < kMatCount; ++i)
         if (!(kMatDensity[i] > 0.0f)) return false;
@@ -165,12 +162,7 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
         const Mass* m = reg.try_get<const Mass>(e);
         if (m == nullptr || !std::isfinite(m->kg) || !(m->kg > 0.0f)) continue; // massless: no energy, no law
 
-        const float rawDmg = 0.5f * m->kg * eff * eff * kImpactHpPerJoule + 0.5f;
-        if (!(rawDmg > 0.0f)) continue;
-        constexpr float kMaxDmgF = static_cast<float>(kMaxImpactDamage);
-        const std::int16_t dmg = (!std::isfinite(rawDmg) || rawDmg >= kMaxDmgF)
-                                     ? kMaxImpactDamage
-                                     : static_cast<std::int16_t>(rawDmg);
+        const std::int16_t dmg = hp_of_energy(0.5f * m->kg * eff * eff);
         if (dmg <= 0) continue;
         const DamageResult r = apply_damage(
             reg, pool, e, dmg, DamageChannel::Kinetic, kWorldActor, nullptr,

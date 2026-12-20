@@ -21,6 +21,7 @@
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/body_const.h"
 #include "game/action.h"
 #include "game/action_table.h"
 #include "game/combat.h"
@@ -194,7 +195,7 @@ float camera_recoil_impulse(game::ItemId item) noexcept {
     const game::RangedDef* def = game::ranged_for_item(item);
     if (def == nullptr) return 0.55f;
     const float pellets = static_cast<float>(def->pellets > 0u ? def->pellets : 1u);
-    const float energy = static_cast<float>(def->dmg) * pellets;
+    const float energy = static_cast<float>(def->energyJ) * game::kImpactHpPerJoule * pellets;
     const float v = game::proj_speed_mps(def->projSpeedDmps);
     const float velScale = 0.35f + 0.65f * std::fmin(v, 1000.0f) * 0.002f;
     const float massKg =

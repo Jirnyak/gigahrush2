@@ -89,6 +89,7 @@ def main():
     item_stack = {r["id"]: int((r.get("stack_max") or "1").strip() or "1") for r in items}
     item_dur = {r["id"]: (r.get("durability") or "").strip() for r in items}
     item_prop = {r["id"]: (r.get("prop") or "").strip() for r in items}
+    item_mass_g = {r["id"]: float((r.get("mass_g") or "0").strip() or "0") for r in items}
 
     # props.csv — для резолюции «метательное → проп-заряд» (thrownPropId).
     # Индекс нулевой (PropId — прямой индекс таблицы пропов).
@@ -187,17 +188,11 @@ def main():
             if int(prop_explosive[name]) <= 0:
                 die("%r: props.csv row %r carries 0 TNT-equivalent filling — бросаемый "
                     "проп без взрывного наполнения никогда не взорвётся" % (name, name))
-            if fixed(r, "dmg", 1, 0, 4000) != 0:
-                die("%r: proj_type=grenade must carry dmg=0 — урон выводится "
-                    "из массы ВВ пропа, вторая цифра в оружейной строке "
-                    "разошлась бы с первой" % name)
         elif lob:
             if ammo != name:
                 die("%r: proj_type=lob must be its own ammunition (ammo_item == item_id)" % name)
             if fuseDs != 0:
                 die("%r: proj_type=lob must carry no fuse_s (got %d)" % (name, fuseDs))
-            if fixed(r, "dmg", 1, 0, 4000) != 0:
-                die("%r: proj_type=lob must carry dmg=0 — удар считает физика пропа" % name)
             prop_name = name if name in prop_index else item_prop.get(name, "")
             if prop_name not in prop_index:
                 die("%r: proj_type=lob has no matching props.csv row (id or items.csv prop=%r)"
@@ -219,6 +214,12 @@ def main():
             die("%r: %s" % (name, err))
 
         pellets = fixed(r, "pellets", 1, 1, 255)
+        # энергия дробины ½mv²: масса патрона строки на дробину, скорость строки; метательное бьёт физикой пропа
+        speed = float(r["proj_speed_mps"].strip())
+        energy = 0 if thrown_prop else int(round(
+            0.5 * item_mass_g[ammo] / 1000.0 / pellets * speed * speed))
+        if not thrown_prop and energy <= 0:
+            die("%r: projectile energy is 0 — ammo %r has no mass_g" % (name, ammo))
         note = (r.get("note") or "").strip().replace("\n", " ")
         out.append(
             "    // [%2d] %-24s %s x%d%s%s\n"
@@ -228,7 +229,7 @@ def main():
                 if explosive else ((" prop %s lob" % prop_name) if lob else ""),
                 (" | " + note) if note else "",
                 ammoId,
-                fixed(r, "dmg", 1, 0 if thrown_prop else 1, 4000),
+                energy,
                 fixed(r, "cooldown_s", 1000, 20, 20000),
                 fixed(r, "proj_speed_mps", 10, 10, 65000),  # дм/с (м/с * 10), u16 до 6500 м/с
                 # 1e-4 rad, NOT milliradians: ptrs_liquidator is 0.0015 rad, which

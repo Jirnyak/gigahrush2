@@ -14,21 +14,21 @@ namespace giga::game {
 
 struct RangedDef {
     ItemId ammo;                  //  0  1-based ItemId, resolved at generation time
-    std::uint16_t dmg;            //  4  7..180, PER PELLET
-    std::uint16_t cooldownMs;     //  6  45..4250
-    std::uint16_t projSpeedDmps;  //  8  дм/с, proj_speed_mps
+    std::uint32_t energyJ;        //  4  ½mv² дробины; 0 у метательного
+    std::uint16_t cooldownMs;     //  8  45..4250
+    std::uint16_t projSpeedDmps;  // 10  дм/с, proj_speed_mps
     // Радианы × 1e-4: мрад округлили бы 0.0015 до 0.002, мкрад переполнили бы u16 уже на 0.0655
-    std::uint16_t spreadE4;       // 10  0..4600
-    std::uint16_t reloadMs;       // 12  1000 on all 29; see the header note
-    std::uint8_t pellets;         // 14  1..12; >1 is a shotgun
-    std::uint8_t magazine;        // 15  1..100
-    ActionId action;              // 16  строка actions.csv по имени (выстрел, бросок)
+    std::uint16_t spreadE4;       // 12  0..4600
+    std::uint16_t reloadMs;       // 14  1000 on all 29; see the header note
+    std::uint8_t pellets;         // 16  1..12; >1 is a shotgun
+    std::uint8_t magazine;        // 17  1..100
+    ActionId action;              // 18  строка actions.csv по имени (выстрел, бросок)
     // Сырой u8 вместо ProjType: заголовок не тянет mob_table.h
-    std::uint8_t projType;        // 17
-    std::uint8_t thrownPropId;    // 18  PropId или 255
-    std::uint8_t fuseDs;          // 19  0, or 1..255 (0.1..25.5 s)
+    std::uint8_t projType;        // 19
+    std::uint8_t thrownPropId;    // 20  PropId или 255
+    std::uint8_t fuseDs;          // 21  0, or 1..255 (0.1..25.5 s)
 };
-static_assert(sizeof(RangedDef) == 20, "RangedDef must stay a tight 20-byte row");
+static_assert(sizeof(RangedDef) == 24, "RangedDef must stay a tight 24-byte row");
 static_assert(alignof(RangedDef) == 4);
 static_assert(std::is_trivially_copyable_v<RangedDef>);
 
@@ -62,7 +62,7 @@ inline bool ranged_is_explosive(const RangedDef& d) {
 inline float ranged_dps(const RangedDef& d) {
     const float cd = static_cast<float>(d.cooldownMs) * 0.001f;
     if (cd <= 0.0f) return 0.0f;
-    return static_cast<float>(d.dmg) * static_cast<float>(d.pellets) / cd;
+    return static_cast<float>(d.energyJ) * static_cast<float>(d.pellets) / cd;
 }
 
 } // namespace giga::game
