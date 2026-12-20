@@ -164,8 +164,12 @@ EmbodyCensus embody_points(Registry& reg, const World& world, LayerId layer,
         const MobKind kind =
             pt.who == SpawnWho::MobRow
                 ? static_cast<MobKind>(pt.row)
-                : mob_row_by_tier(order.tier, hash_u32(head ^ 0x74696572u),
-                                  (pt.row & 0xFFu) * atomMm, (pt.row >> 8) * atomMm);
+                : pt.row == 0
+                      ? mob_row_by_tier(order.tier, hash_u32(head ^ 0x74696572u),
+                                        0xFFFFFFFFu, 0xFFFFFFFFu)
+                      : mob_row_by_tier(order.tier, hash_u32(head ^ 0x74696572u),
+                                        (pt.row & 0xFFu) * atomMm,
+                                        (pt.row >> 8) * atomMm);
         if (static_cast<std::size_t>(kind) >= kMobKindCount) {
             ++census.unfit;
             continue;
