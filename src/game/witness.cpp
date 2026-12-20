@@ -203,12 +203,10 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
                 rec->rep = static_cast<std::int16_t>(
                     nr < -32000 ? -32000 : (nr > 32000 ? 32000 : nr));
             }
-            const std::uint64_t at = ev.tick != 0 ? ev.tick : tick;
-            const Deed what{record_ref(hasVictim ? victimHandle : kInvalidHandle), 0, verb};
-            if (ev.value > 0 &&
-                chron.file(at, what, npc_handle(actorId, actorRef.gen), floor, ev.value))
-                ++out.filed;
         }
+        if ((anyWitness || (ev.flags & kFactKnown) != 0) && ev.value > 0 &&
+            chron.file(ev.tick != 0 ? ev.tick : tick, ev.what, actorHandle, floor, ev.value))
+            ++out.filed;
     }
     return out;
 }

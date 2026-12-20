@@ -7,7 +7,7 @@
 namespace giga::game {
 
 void deed_publish(EventBus& bus, const Deed& what, Entity actor, const vec3& pos,
-                  std::uint64_t tick, std::uint32_t value) {
+                  std::uint64_t tick, std::uint32_t value, std::uint8_t flags) {
     if (what.verb >= kVerbCount) return;
     const int cx = wrap_macro(static_cast<int>(std::floor(pos.x / kCellSize)));
     const int cy = wrap_macro(static_cast<int>(std::floor(pos.y / kCellSize)));
@@ -16,6 +16,7 @@ void deed_publish(EventBus& bus, const Deed& what, Entity actor, const vec3& pos
     f.tick = tick;
     f.what = what;
     f.value = value;
+    f.flags = flags;
     f.cell = static_cast<std::uint32_t>(macro_index(cx, cy, cz));
     bus.deed_put(f, actor);
 }
