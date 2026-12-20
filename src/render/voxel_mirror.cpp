@@ -68,47 +68,64 @@ void barrier_transfer_to_shader(VkCommandBuffer cmd) {
                          0, 1, &mb, 0, nullptr, 0, nullptr);
 }
 
-std::uint8_t classify(const SubMask& m, CellType type, const CellType* page) {
+constexpr std::uint8_t kMatLight = 1u;
+constexpr std::uint8_t kMatMedium = 2u;
+
+std::uint8_t mat_flag(const std::uint8_t* flags, CellType t) {
+    return t < kMatCount ? flags[t] : std::uint8_t{0};
+}
+
+std::uint8_t any_flag(const std::uint8_t* flags, const CellType* p, int n,
+                      std::uint8_t want) {
+    for (int i = 0; i < n; i += 8) {
+        std::uint8_t any = 0u;
+        for (int k = 0; k < 8; ++k) any |= mat_flag(flags, p[i + k]);
+        if ((any & want) != 0u) return want;
+    }
+    return 0u;
+}
+
+std::uint8_t classify(const SubMask& m, CellType type, const CellType* page,
+                      const std::uint8_t* flags) {
     if (m.full()) {
-        bool lightPass = false;
-        if (page) {
-            for (int i = 0; i < kSubVoxels; ++i) {
-                if (material_passes_light(page[i])) {
-                    lightPass = true;
-                    break;
-                }
-            }
-        } else {
-            lightPass = material_passes_light(type);
-        }
+        const unsigned lit = page ? any_flag(flags, page, kSubVoxels, kMatLight)
+                                  : mat_flag(flags, type) & kMatLight;
         return static_cast<std::uint8_t>(
-            1u | (lightPass ? VoxelMirror::kClassLightPass : 0u));
+            1u | (lit != 0u ? VoxelMirror::kClassLightPass : 0u));
     }
     if (m.empty()) {
-        if (page) {
-            for (int i = 0; i < kSubVoxels; ++i) {
-                const CellType mt = page[i];
-                if (mt != 0 && material_is_medium(mt)) return 3;
-            }
-            return 0;
-        }
-        return material_is_medium(type) ? 3 : 0;
+        const unsigned med = page ? any_flag(flags, page, kSubVoxels, kMatMedium)
+                                  : mat_flag(flags, type) & kMatMedium;
+        return med != 0u ? 3u : 0u;
     }
-    std::uint8_t base = 2;
-    bool lightPass = false;
-    if (page) {
-        for (int i = 0; i < kSubVoxels; ++i) {
-            const CellType mt = page[i];
-            const bool solid = m.test(i);
-            if (mt != 0 && !solid && material_is_medium(mt)) base = 3;
-            if (solid && material_passes_light(mt)) lightPass = true;
-            if (base == 3 && lightPass) break;
+    std::uint8_t acc = page ? std::uint8_t{0}
+                            : static_cast<std::uint8_t>(
+                                  mat_flag(flags, type) & kMatLight);
+    for (std::size_t w = 0;
+         page && w < kSubMaskWords && acc != (kMatLight | kMatMedium); ++w) {
+        const std::uint64_t word = m.words[w];
+        const CellType* p = page + 64 * w;
+        if (word == 0u || word == ~std::uint64_t{0}) {
+            const std::uint8_t want = word != 0u ? kMatLight : kMatMedium;
+            if ((acc & want) == 0u) acc |= any_flag(flags, p, 64, want);
+            continue;
         }
-    } else {
-        lightPass = material_passes_light(type);
+        for (int b = 0; b < 8; ++b, p += 8) {
+            const unsigned bits = static_cast<unsigned>(word >> (8 * b)) & 0xFFu;
+            if (bits == 0u || bits == 0xFFu) {
+                const std::uint8_t want = bits != 0u ? kMatLight : kMatMedium;
+                if ((acc & want) == 0u) acc |= any_flag(flags, p, 8, want);
+                continue;
+            }
+            for (int k = 0; k < 8; ++k)
+                acc |= static_cast<std::uint8_t>(
+                    mat_flag(flags, p[k]) &
+                    ((bits >> k & 1u) != 0u ? kMatLight : kMatMedium));
+        }
     }
     return static_cast<std::uint8_t>(
-        base | (lightPass ? VoxelMirror::kClassLightPass : 0u));
+        ((acc & kMatMedium) != 0u ? 3u : 2u) |
+        ((acc & kMatLight) != 0u ? VoxelMirror::kClassLightPass : 0u));
 }
 
 void repack_stain_page(const StainRGB* src, std::uint8_t* dst) {
@@ -222,6 +239,10 @@ bool VoxelMirror::init(VulkanDevice& dev) {
         return false;
 
     dev_ = &dev;
+    for (CellType t = 0; t < kMatCount; ++t)
+        matFlags_[t] = static_cast<std::uint8_t>(
+            (material_passes_light(t) ? kMatLight : 0u) |
+            (material_is_medium(t) ? kMatMedium : 0u));
 
     auto setup = [&]() -> bool {
         const VkBufferUsageFlags usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
@@ -694,10 +715,21 @@ bool VoxelMirror::upload_wholesale_(World& world, bool darkIdx) {
         int hw = static_cast<int>(std::thread::hardware_concurrency());
         if (hw < 1) hw = 1;
         const int threads = hw / 2 < 2 ? 2 : hw / 2;
+        const SubMask* masks = g.masks().data();
+        const CellType* types = g.types().data();
+        const std::uint32_t* pageTab = sub ? sub->page_table() : nullptr;
+        const CellType* pages = sub ? sub->pages_data() : nullptr;
+        const std::uint8_t* flags = matFlags_;
+        std::uint8_t* out = classScratch_.data();
         auto classify_range = [&](std::size_t b, std::size_t e) {
-            for (std::size_t i = b; i < e; ++i)
-                classScratch_[i] = classify(g.masks()[i], g.types()[i],
-                                            sub ? sub->page(i) : nullptr);
+            for (std::size_t i = b; i < e; ++i) {
+                const std::uint32_t pg = pageTab ? pageTab[i] : kNoPage;
+                out[i] = classify(
+                    masks[i], types[i],
+                    pg == kNoPage ? nullptr
+                                  : pages + static_cast<std::size_t>(pg) * kSubVoxels,
+                    flags);
+            }
         };
         std::vector<std::thread> pool;
         pool.reserve(static_cast<std::size_t>(threads - 1));
@@ -1051,7 +1083,7 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
         for (std::uint32_t k = 0; k < len; ++k) {
             const std::uint8_t cls = classify(
                 g.masks()[c0 + k], g.types()[c0 + k],
-                sub ? sub->page(c0 + k) : nullptr);
+                sub ? sub->page(c0 + k) : nullptr, matFlags_);
             base[off + k] = cls;
             const bool nonEmpty = (cls & kClassBaseMask) != 0u;
             lastOccPatches_.push_back(
@@ -1374,8 +1406,8 @@ bool VoxelMirror::verify(const World& world) {
                           "page-index", &m2) && ok;
     classScratch_.resize(kMacroCells);
     for (std::size_t i = 0; i < kMacroCells; ++i)
-        classScratch_[i] =
-            classify(g.masks()[i], g.types()[i], sub ? sub->page(i) : nullptr);
+        classScratch_[i] = classify(g.masks()[i], g.types()[i],
+                                    sub ? sub->page(i) : nullptr, matFlags_);
     ok = readback_compare(classes_, classScratch_.data(), kClassBytes, "class",
                           &m4) && ok;
     build_occ_from_classes(classScratch_, occScratch_);

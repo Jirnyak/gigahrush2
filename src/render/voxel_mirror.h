@@ -10,6 +10,7 @@
 #include "render/vk_buffer.h"
 #include "render/vk_common.h"
 #include "world/mask.h"
+#include "world/materials.h"
 #include "world/stain.h"
 #include "world/types.h"
 
@@ -256,6 +257,7 @@ private:
     bool upload_wholesale_(World& world, bool darkIdx);
     std::vector<std::uint32_t> idxScratch_;
     std::vector<std::uint8_t> classScratch_;
+    std::uint8_t matFlags_[kMatCount] = {};
     std::vector<std::uint32_t> occScratch_;
     std::vector<std::uint32_t> shieldScratch_;
     std::vector<MaskCell> shieldMergeScratch_;
