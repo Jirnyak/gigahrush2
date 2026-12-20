@@ -2,6 +2,7 @@
 #include <cstring>
 #include <span>
 
+#include "core/lot.h"
 #include "core/rng.h"
 #include "game/population.h"
 
@@ -15,17 +16,11 @@ namespace {
 
 std::uint16_t sample_faction(const std::uint8_t mix[kSocietyCount],
                             std::uint32_t r) {
-    std::uint32_t total = 0;
-    for (std::size_t f = 0; f < kSocietyCount; ++f) total += mix[f];
-    if (total == 0)
-        return static_cast<std::uint16_t>(r % kSocietyCount);
-    std::uint32_t pick = r % total;
-    std::uint32_t acc = 0;
-    for (std::uint16_t f = 0; f < kSocietyCount; ++f) {
-        acc += mix[f];
-        if (pick < acc) return f;
-    }
-    return static_cast<std::uint16_t>(kSocietyCount - 1);
+    const std::uint8_t* row = row_lot(
+        mix, kSocietyCount, r, [](std::uint8_t) { return true; },
+        [](std::uint8_t share) { return share; });
+    if (row == nullptr) return static_cast<std::uint16_t>(r % kSocietyCount);
+    return static_cast<std::uint16_t>(row - mix);
 }
 
 bool share_fits(const BrainShareRow& s, std::uint16_t faction, std::int16_t floor) {
@@ -34,16 +29,12 @@ bool share_fits(const BrainShareRow& s, std::uint16_t faction, std::int16_t floo
 }
 
 BrainId draw_brain(std::uint16_t faction, std::int16_t floor, std::uint32_t r) {
-    std::uint32_t total = 0;
-    for (const BrainShareRow& s : kBrainShares)
-        if (share_fits(s, faction, floor)) total += s.shareWeight;
-    std::uint32_t pick = r % total;
-    for (const BrainShareRow& s : kBrainShares) {
-        if (!share_fits(s, faction, floor)) continue;
-        if (pick < s.shareWeight) return s.shareBrain;
-        pick -= s.shareWeight;
-    }
-    std::abort();
+    const BrainShareRow* row = row_lot(
+        kBrainShares, std::size(kBrainShares), r,
+        [&](const BrainShareRow& s) { return share_fits(s, faction, floor); },
+        [](const BrainShareRow& s) { return s.shareWeight; });
+    if (row == nullptr) std::abort();
+    return row->shareBrain;
 }
 
 constexpr bool names_fit() {

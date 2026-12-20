@@ -8,6 +8,7 @@
 #include <limits>
 #include <vector>
 
+#include "core/lot.h"
 #include "core/math.h"
 #include "core/rng.h"
 #include "core/wrap.h"
@@ -176,19 +177,17 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
 }
 
 const LootProfile* loot_profile_pick(const LootProfile* table, std::size_t n,
-                               std::uint16_t faction, const char* module) {
+                                     std::uint16_t faction, const char* module,
+                                     std::uint32_t r) {
     if (table == nullptr) return nullptr;
-    const LootProfile* fallback = nullptr;
-    for (std::size_t i = 0; i < n; ++i) {
-        const LootProfile& d = table[i];
-        if (static_cast<std::uint16_t>(d.faction) != faction) continue;
-        if (d.module == nullptr || d.module[0] == '\0') {
-            if (fallback == nullptr) fallback = &d;
-            continue;
-        }
-        if (module != nullptr && std::strcmp(d.module, module) == 0) return &d;
-    }
-    return fallback;
+    return row_lot(
+        table, n, r,
+        [&](const LootProfile& d) {
+            if (static_cast<std::uint16_t>(d.faction) != faction) return false;
+            if (d.module == nullptr || d.module[0] == '\0') return true;
+            return module != nullptr && std::strcmp(d.module, module) == 0;
+        },
+        [](const LootProfile&) { return 1u; });
 }
 
 std::int32_t record_wealth(std::int32_t mean, std::uint32_t r) {
@@ -394,7 +393,7 @@ std::uint32_t loot_direct(Registry& reg, NpcPool& pool, LayerId layer,
     };
     const auto of_record = [&](NpcId id) {
         return loot_profile_pick(kLootProfiles, kLootProfileCount, pool.faction(id),
-                                 module);
+                                 module, hash2(row.seed, id));
     };
     const auto of_mob = [&](const MobRef& m) {
         return m.kind < kMobKindCount ? of_row(kMobTable[m.kind].lootProfile) : nullptr;
