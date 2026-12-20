@@ -154,6 +154,7 @@ struct CorpseRecord {
 inline constexpr std::uint8_t kPropRecDetached = 1u << 0;
 inline constexpr std::uint8_t kPropRecInactive = 1u << 1; // Interactable.active == false
 inline constexpr std::uint8_t kPropRecHasContainer = 1u << 2;
+inline constexpr std::uint8_t kPropRecLootPending = 1u << 3;
 
 struct PropRecord {
     std::uint16_t propId = 0;   // строка props.csv (PropId)
@@ -167,6 +168,7 @@ struct PropRecord {
     std::uint16_t interactId = kNoInteractId; // строка interactables.csv (v11, kNoInteractId = нет)
     ItemId needItem = kInvalidItem;
     Container box{};            // осмыслен только под kPropRecHasContainer
+    std::uint32_t lootSeed = 0;
 };
 
 struct PickupRecord {
@@ -224,7 +226,7 @@ struct FloorModuleKey {
 };
 
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u; // 'G','H','2','F'
-inline constexpr std::uint32_t kFloorFileVersion = 30u;
+inline constexpr std::uint32_t kFloorFileVersion = 31u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 
@@ -263,6 +265,10 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st,
 void floor_things_raise(Registry& reg, const World& world, LayerId layer,
                         int floorNumber, const FloorEntityState& ents,
                         FloorRooms& rooms, EventBus& bus);
+
+void floor_things_by_seed(const World& world, const FloorRooms& rooms, FloorKind kind,
+                          LayerId layer, int floorNumber, unsigned seed,
+                          FloorEntityState& out);
 
 inline constexpr std::uint8_t kArrivalCoord = 3;
 

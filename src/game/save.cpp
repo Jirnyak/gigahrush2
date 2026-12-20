@@ -319,6 +319,7 @@ void visit_prop_rec(Ar& ar, R& rec) {
         ar.b8(rec.box.opened);
         visit_inventory(ar, rec.box.inv);
     }
+    if (rec.flags & kPropRecLootPending) ar.u32(rec.lootSeed);
 }
 
 template <class Ar, class R>
@@ -819,6 +820,10 @@ static std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floor
             rec.flags |= kPropRecHasContainer;
             rec.box = *box;
         }
+        if (const LootPending* want = reg.try_get<const LootPending>(e)) {
+            rec.flags |= kPropRecLootPending;
+            rec.lootSeed = want->seed;
+        }
         rec.needItem = need_item_of(reg, e);
         if (const DoorRef* dr = reg.try_get<DoorRef>(e))
             rec.doorGroup = dr->group;
@@ -939,6 +944,7 @@ static std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId
                 ia->active = false;
         if (rec.flags & kPropRecHasContainer)
             reg.emplace_or_replace<Container>(e, rec.box);
+        if (rec.flags & kPropRecLootPending) loot_request(reg, e, rec.lootSeed);
         if (rec.doorGroup != 0xFFFFFFFFu)
             reg.emplace_or_replace<DoorRef>(e, DoorRef{rec.doorGroup});
         ++made;
@@ -992,10 +998,19 @@ void floor_things_raise(Registry& reg, const World& world, LayerId layer,
     spawn_debris_records(reg, layer, floorNumber, ents.debris.data(), ents.debris.size());
     restore_room_deltas(rooms, ents.roomDeltas);
     std::fprintf(stderr,
-                 "[persist] floor %d entities RESTORED: %zu props, %zu corpses, "
+                 "[persist] этаж %d, вещи встали из записи: %zu props, %zu corpses, "
                  "%zu pickups, %zu debris, %zu room deltas\n",
                  floorNumber, np, ents.corpses.size(), ents.pickups.size(),
                  ents.debris.size(), ents.roomDeltas.size());
+}
+
+void floor_things_by_seed(const World& world, const FloorRooms& rooms, FloorKind kind,
+                          LayerId layer, int floorNumber, unsigned seed,
+                          FloorEntityState& out) {
+    Registry own;
+    (void)floor_place_content(
+        FloorPlaceCtx{own, world, rooms, kind, layer, floorNumber, seed, 0u});
+    (void)gather_floor_entities(own, layer, floorNumber, out, nullptr, false);
 }
 
 // The hop ceiling must cover every label the registry can hold, or a deep travelling
@@ -2107,6 +2122,7 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
         if ((fl & kPropRecHasContainer) &&
             !take(kPropRecContainerWire))
             return fail(SaveError::SizeMismatch);
+        if ((fl & kPropRecLootPending) && !take(4)) return fail(SaveError::SizeMismatch);
         PropRecord rec{};
         visit_prop_rec(br, rec);
         ents.props.push_back(rec);

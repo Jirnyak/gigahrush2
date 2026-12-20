@@ -36,10 +36,6 @@ namespace giga::game {
 
 namespace {
 
-struct LootPending {
-    std::uint32_t seed = 0;
-};
-
 struct LootQuery {
     std::int32_t budget = 0;
     std::uint8_t placeTier = 0;

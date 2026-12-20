@@ -63,17 +63,6 @@ void npc_title(const game::NpcPool& pool, game::NpcId id, char* out,
     out[utf8_fit(out)] = '\0';
 }
 
-std::uint32_t place_floor_content(Registry& reg, const World& world,
-                                  int floorNumber, LayerId layer,
-                                  std::uint32_t padicSeed,
-                                  const game::FloorRooms& rooms,
-                                  std::uint64_t tick) {
-    const game::FloorClaimRow* claim = game::floor_claim(floorNumber);
-    if (!claim) return 0u;
-    return game::floor_place_content(game::FloorPlaceCtx{
-        reg, world, rooms, claim->kind, layer, floorNumber, padicSeed, tick});
-}
-
 void report_floor_places(const Registry& reg, const game::FloorRooms& rooms,
                          LayerId layer, int floorNumber) {
     const game::InteractorCensus ic = game::interactor_census(reg, layer);

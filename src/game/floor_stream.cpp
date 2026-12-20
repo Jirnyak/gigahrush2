@@ -38,6 +38,15 @@ void cap_bodies(std::vector<NpcId>& take, std::uint32_t standing, int number) {
     take.resize(room);
 }
 
+bool things_by_seed(const World& world, const FloorRooms& zones, int number, FloorKind kind,
+                    std::uint32_t seed, LayerId layer,
+                    std::shared_ptr<FloorEntityState>& things) {
+    if (things != nullptr) return true;
+    things = std::make_shared<FloorEntityState>();
+    floor_things_by_seed(world, zones, kind, layer, number, seed, *things);
+    return false;
+}
+
 std::unique_ptr<FloorLightFields> bake_light_fields(const World& world) {
     auto fields = std::make_unique<FloorLightFields>();
     rebuild_emitter_field(world, fields->emitters);
@@ -383,6 +392,8 @@ LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
                               row->seed);
     stamp_protection(stack.layer(slot), *zones_[m], number, row->kind, row->seed);
     fields_[m] = bake_light_fields(stack.layer(slot));
+    restored_[m] = things_by_seed(stack.layer(slot), *zones_[m], number, row->kind,
+                                  row->seed, slot, things_[m]);
     const bool saved = embody_saved(ecs, pool, stack.layer(slot), m, number, *row, slot,
                                     playerId, out.player, tick);
     embody_crowd(ecs, pool, stack.layer(slot), *zones_[m], *points_[m], number, *row,
@@ -424,7 +435,7 @@ bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
     const int num = number;
     const FloorKind kind = row->kind;
     const std::uint32_t seed = row->seed;
-    outJob = [this, &w, num, kind, seed, folding = fold_]() {
+    outJob = [this, &w, num, kind, seed, slot, folding = fold_]() {
         if (folding.valid()) folding.wait();
         const auto t0 = std::chrono::steady_clock::now();
         std::shared_ptr<FloorEntityState> things;
@@ -433,6 +444,7 @@ bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
         auto zones = declare_zones(w, *points, num, kind, seed);
         stamp_protection(w, *zones, num, kind, seed);
         auto fields = bake_light_fields(w);
+        prebuildRestored_ = things_by_seed(w, *zones, num, kind, seed, slot, things);
         prebuildWorldMs_ = std::chrono::duration<float, std::milli>(
                                std::chrono::steady_clock::now() - t0)
                                .count();
@@ -477,6 +489,7 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
     points_[m] = std::move(prebuildPoints_);
     things_[m] = std::move(prebuildThings_);
     fields_[m] = std::move(prebuildFields_);
+    restored_[m] = prebuildRestored_;
     if (!zones_[m] || !points_[m]) {
         points_[m] = std::make_unique<SpawnPoints>();
         zones_[m] = declare_zones(stack.layer(slot), *points_[m], number, row.kind,
@@ -484,6 +497,9 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
         stamp_protection(stack.layer(slot), *zones_[m], number, row.kind, row.seed);
     }
     if (!fields_[m]) fields_[m] = bake_light_fields(stack.layer(slot));
+    if (!things_[m])
+        restored_[m] = things_by_seed(stack.layer(slot), *zones_[m], number, row.kind,
+                                      row.seed, slot, things_[m]);
     const bool saved = embody_saved(ecs, pool, stack.layer(slot), m, number, row, slot,
                                     playerId, out.player, tick);
     embody_crowd(ecs, pool, stack.layer(slot), *zones_[m], *points_[m], number, row,
@@ -570,6 +586,7 @@ bool FloorStreamer::take_raised(const FloorRegistry& reg, int number, FloorRaise
     out.zones = std::move(*zones_[m]);
     out.things = std::move(things_[m]);
     out.fields = std::move(*fields_[m]);
+    out.restored = restored_[m];
     zones_[m].reset();
     things_[m].reset();
     fields_[m].reset();

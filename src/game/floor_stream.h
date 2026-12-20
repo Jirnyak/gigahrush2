@@ -25,6 +25,7 @@ struct FloorRaised {
     FloorRooms zones;
     std::shared_ptr<FloorEntityState> things;
     FloorLightFields fields;
+    bool restored = false;
 };
 
 struct LoadResult {
@@ -153,6 +154,8 @@ private:
     FloorDeltas* deltas_ = nullptr;
     std::shared_ptr<FloorEntityState> things_[kMaxModules];
     std::shared_ptr<FloorEntityState> prebuildThings_;
+    bool restored_[kMaxModules] = {};
+    bool prebuildRestored_ = false;
     std::shared_future<void> fold_;
     std::vector<Entity> bodies_[kMaxModules];
     std::unique_ptr<AntourageBake> antourage_[kMaxModules];

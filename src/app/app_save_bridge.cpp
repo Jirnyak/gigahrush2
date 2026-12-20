@@ -156,21 +156,14 @@ void dress_lift_portals(SaveBridgeCtx& ctx, LayerId nl, bool corridor) {
         row->seed, nl, ctx.doorDirtyBuilt, corridor);
 }
 
-bool floor_entity_half(SaveBridgeCtx& ctx, LayerId nl, int floorNo,
-                       std::uint64_t tick) {
+bool floor_entity_half(SaveBridgeCtx& ctx, LayerId nl, int floorNo) {
     game::FloorRaised raised;
     const bool took = ctx.streamer.take_raised(ctx.registry, floorNo, raised);
     if (took) ctx.floorRooms = std::move(raised.zones);
-    const bool restored = raised.things != nullptr;
-    game::clear_layer_props(ctx.reg, nl);
-    if (restored) {
+    const bool restored = raised.restored;
+    if (raised.things != nullptr)
         game::floor_things_raise(ctx.reg, ctx.stack.layer(nl), nl, floorNo,
                                  *raised.things, ctx.floorRooms, ctx.bus);
-    } else {
-        place_floor_content(ctx.reg, ctx.stack.layer(nl), floorNo, nl,
-                            ctx.tower.floors.seed_of(floorNo),
-                            ctx.floorRooms, tick);
-    }
     const game::PinTally pins = game::prop_pins_sync(ctx.reg, ctx.stack);
     const game::BodiesPlaced bodies =
         game::place_bodies_safely(ctx.reg, ctx.stack.layer(nl), nl);
@@ -247,14 +240,13 @@ LayerId arrive_head(SaveBridgeCtx& ctx, game::RideResult ride, int landHub) {
 
 // Б14/З11 шаг 1: одна копия прибытия вместо четырёх. Заселение уже случилось
 // при загрузке модуля — прибытие телам их записи оставляет, респавна нет.
-void arrive_settle(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl,
-                   std::uint64_t tick) {
-    lift.arrivedRestored = floor_entity_half(ctx, nl, ctx.currentFloor, tick);
+void arrive_settle(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl) {
+    lift.arrivedRestored = floor_entity_half(ctx, nl, ctx.currentFloor);
 }
 
 void arrive_refresh(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl) {
     const auto tR0 = std::chrono::steady_clock::now();
-    arrive_settle(ctx, lift, nl, ctx.simTick);
+    arrive_settle(ctx, lift, nl);
     const auto tR1 = std::chrono::steady_clock::now();
     std::fprintf(stderr,
                  "[entry] refresh: rooms+entities %.0f ms\n",
@@ -1105,7 +1097,7 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
         if (landed.freshlyEmbodied)
             ctx.streamer.add_body(ctx.registry, dstFloor, ctx.player);
 
-        arrive_settle(ctx, lift, nl, ctx.simTick);
+        arrive_settle(ctx, lift, nl);
         arrive_doors_nav(ctx, lift, nl, false);
         ctx.core.floor.navWaitFresh = true;
         game::ai_init(ctx.reg, nl);

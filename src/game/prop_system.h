@@ -73,9 +73,6 @@ Entity attach_prop_interact(Registry& reg, Entity prop, InteractId id);
 void prop_detach(Registry& reg, Entity prop, EventBus& bus,
                  ParticleBurstQueue* bursts = nullptr, std::uint32_t seed = 0);
 
-
-std::uint32_t clear_layer_props(Registry& reg, LayerId layer);
-
 bool interact_fits_room(InteractId id,
                         std::span<const std::int16_t, kVerbCount> declared);
 

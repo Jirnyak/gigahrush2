@@ -821,20 +821,15 @@ void floor_places_print(const Registry& reg, const FloorRooms& rooms, LayerId la
     std::fprintf(stderr, "%s; ящиков %u\n", line, crates);
 }
 
-bool floor_up_entities(Core& c, LayerId layer, int floor, const FloorRow& row) {
+bool floor_up_entities(Core& c, LayerId layer, int floor) {
     ActiveFloor& f = c.floor;
     World& w = f.stack.layer(layer);
     FloorRaised raised;
     const bool took = c.streamer.take_raised(c.tower.registry, floor, raised);
     if (took) f.rooms = std::move(raised.zones);
-    const bool restored = raised.things != nullptr;
-    clear_layer_props(f.reg, layer);
-    if (restored) {
+    const bool restored = raised.restored;
+    if (raised.things != nullptr)
         floor_things_raise(f.reg, w, layer, floor, *raised.things, f.rooms, f.bus);
-    } else {
-        (void)floor_place_content(FloorPlaceCtx{f.reg, w, f.rooms, row.kind, layer, floor,
-                                                row.seed, tick_of(c)});
-    }
     const PinTally pins = prop_pins_sync(f.reg, f.stack);
     const BodiesPlaced bodies = place_bodies_safely(f.reg, w, layer);
     std::fprintf(
@@ -1035,7 +1030,7 @@ FloorUp core_floor_up(Core& c, int floor, NpcId seat) {
     const LayerId layer = f.reg.get<const Transform>(f.player).layer;
     World& w = f.stack.layer(layer);
     pult_from_look(f.reg, f.player, steer_frame_of(&w.gravity()));
-    up.restored = floor_up_entities(c, layer, floor, *row);
+    up.restored = floor_up_entities(c, layer, floor);
     rooms_supply_rebuild(f.rooms, f.reg, layer);
     floor_places_print(f.reg, f.rooms, layer, floor);
     floor_declare_doors(f.doors, floor, row->kind, row->seed);

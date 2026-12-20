@@ -20,6 +20,10 @@ struct Bag {
     Inventory inv{};
 };
 
+struct LootPending {
+    std::uint32_t seed = 0;
+};
+
 void loot_request(Registry& reg, Entity holder, std::uint32_t seed);
 
 bool loot_lock(Registry& reg, ItemInstances& inst, const World& world, LayerId layer,

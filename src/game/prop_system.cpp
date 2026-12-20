@@ -779,19 +779,6 @@ Entity attach_prop_interact(Registry& reg, Entity prop, InteractId id)
     return prop;
 }
 
-
-std::uint32_t clear_layer_props(Registry& reg, LayerId layer) {
-    static thread_local std::vector<Entity> old_;
-    old_.clear();
-    auto view = reg.view<const StaticPropTag, const SubVoxelAnchor, const Transform>();
-    for (auto e : view) {
-        if (view.get<const Transform>(e).layer == layer)
-            old_.push_back(e);
-    }
-    for (Entity e : old_) reg.destroy(e);
-    return static_cast<std::uint32_t>(old_.size());
-}
-
 bool interact_fits_room(InteractId id,
                         std::span<const std::int16_t, kVerbCount> declared) {
     if (!interact_valid(id)) return false;
