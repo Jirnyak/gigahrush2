@@ -7,8 +7,7 @@
 
 Колонки data/triggers.csv:
   id        — имя строки; ключ журнала повторов — FNV-1a32 байтов имени
-  source    — bus:<EventType> | poll:<N>; poll: стреляет на переходе
-              границы периода между двумя дренами
+  source    — bus:<EventType> | poll:<N>; poll: стреляет на тике, кратном N
   filter    — для bus: `a=V,b=V,c=V` — предикат payload события (числа);
               для bus:Deed ещё `verb=<id data/verbs.csv>` — глагол деяния
               (вместе с c= не пишется: оба судят слово c); для poll: — пусто
@@ -241,11 +240,7 @@ def main():
         "#include \"game/event_bus.h\"\n"
         "#include \"game/trigger_row.h\"\n\n"
         "namespace giga::game {\n\n"
-        "inline constexpr std::size_t kTriggerTableCount = %d;\n"
-        "static_assert(kTriggerTableCount <= kTriggerRowsMax,\n"
-        "              \"общих строк ядра больше горячего этажа — расширь \"\n"
-        "              \"kTriggerRowsMax осознанно\");\n\n"
-        "// Порядок строк — порядок проверки: общие первыми, модульные в хвост.\n"
+        "inline constexpr std::size_t kTriggerTableCount = %d;\n\n"
         "inline constexpr std::array<TriggerRow, kTriggerTableCount> kTriggerTable = {{\n%s\n}};\n\n"
         "} // namespace giga::game\n"
         % (len(out_rows), "\n".join(out_rows)))

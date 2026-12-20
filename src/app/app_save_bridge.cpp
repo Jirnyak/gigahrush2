@@ -235,8 +235,6 @@ LayerId arrive_head(SaveBridgeCtx& ctx, game::RideResult ride, int landHub) {
     ctx.currentFloor = ride.floor;
     if (landHub >= 0) ctx.fastTravel.unlock(ctx.currentFloor);
     game::record_floor(ctx.ledger, ctx.currentFloor);
-    ctx.triggers.set_floor(static_cast<std::int16_t>(ctx.currentFloor),
-                           ctx.simTick);
     const LayerId pl = ctx.reg.get<const Transform>(ctx.player).layer;
     game::noise_clear(ctx.noiseField);
     stop_spatial_audio(ctx);
@@ -686,8 +684,6 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     game::record_floor(ctx.ledger, ctx.currentFloor);
     ctx.simAccum = 0.0f;
     ctx.triggers.init();
-    ctx.triggers.set_floor(static_cast<std::int16_t>(ctx.currentFloor),
-                           ctx.simTick);
     ctx.fastTravel.unlock(ctx.startFloor);
     ctx.kills = 0;
     ctx.deaths = 0;
@@ -928,8 +924,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     }
     game::noise_clear(ctx.noiseField);
     stop_spatial_audio(ctx);
-    ctx.triggers.set_floor(static_cast<std::int16_t>(ctx.currentFloor),
-                           ctx.simTick);
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand);
     if (ctx.propPass.ready()) {
         ctx.particleBridge.merge_ecs_prop_meshes(
@@ -1098,8 +1092,6 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
         ctx.activeLayer = nl;
         ctx.fastTravel.unlock(dstFloor);
         game::record_floor(ctx.ledger, dstFloor);
-        ctx.triggers.set_floor(static_cast<std::int16_t>(dstFloor),
-                               ctx.simTick);
         game::noise_clear(ctx.noiseField);
         stop_spatial_audio(ctx);
 

@@ -14,11 +14,7 @@
 namespace giga::game {
 
 inline constexpr std::size_t kTriggerTableCount = 0;
-static_assert(kTriggerTableCount <= kTriggerRowsMax,
-              "общих строк ядра больше горячего этажа — расширь "
-              "kTriggerRowsMax осознанно");
 
-// Порядок строк — порядок проверки: общие первыми, модульные в хвост.
 inline constexpr std::array<TriggerRow, kTriggerTableCount> kTriggerTable = {{
 
 }};

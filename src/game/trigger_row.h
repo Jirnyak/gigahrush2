@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
 
 #include "core/row_law.h"
@@ -16,8 +15,6 @@ enum class TriggerWhere : std::uint8_t {
     None = 0,
     Floor,
 };
-
-inline constexpr std::size_t kTriggerRowsMax = 512;
 
 struct TriggerRow {
     std::uint32_t id = 0;

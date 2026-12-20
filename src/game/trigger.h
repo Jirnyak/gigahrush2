@@ -29,15 +29,11 @@ struct TriggerCtx {
     std::uint64_t simTick = 0;
 };
 
-// Вся память преаллоцирована при init — после него ни одной аллокации
-// (закон горячего этажа). Дрен — один вызов в кадре до bus.clear().
 inline constexpr std::size_t kTriggerJournalMax = 512;
 
 class TriggerSystem {
 public:
     void init();
-
-    void set_floor(std::int16_t floorZ, std::uint64_t simTick);
 
     void drain(const TriggerCtx& ctx);
 
@@ -58,12 +54,8 @@ private:
     void dispatch_cold(const TriggerCtx& ctx);
     void fire(const TriggerCtx& ctx, const TriggerRow& row, std::uint32_t cell);
 
-    std::array<TriggerRow, kTriggerRowsMax> rows_ = {};
     std::array<TriggerJournalEntry, kTriggerJournalMax> journal_ = {};
-    std::size_t rowsCount_ = 0;
     std::size_t journalCount_ = 0;
-    std::int16_t floorZ_ = 0;
-    std::uint64_t lastDrainTick_ = 0;
 };
 
 } // namespace giga::game

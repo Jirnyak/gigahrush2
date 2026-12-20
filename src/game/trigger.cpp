@@ -50,22 +50,7 @@ bool cond_holds(const TriggerCtx& ctx, const TriggerRow& r) {
 
 } // namespace
 
-void TriggerSystem::init() {
-    rowsCount_ = 0;
-    journalCount_ = 0;
-    floorZ_ = 0;
-    lastDrainTick_ = 0;
-}
-
-void TriggerSystem::set_floor(std::int16_t floorZ, std::uint64_t simTick) {
-    floorZ_ = floorZ;
-    lastDrainTick_ = simTick;
-    rowsCount_ = 0;
-    for (const TriggerRow& core : kTriggerTable) {
-        if (rowsCount_ >= kTriggerRowsMax) break;
-        rows_[rowsCount_++] = core;
-    }
-}
+void TriggerSystem::init() { journalCount_ = 0; }
 
 void TriggerSystem::mark_fired(std::uint32_t rowId, std::uint64_t tick) {
     for (std::size_t i = 0; i < journalCount_; ++i) {
@@ -91,12 +76,10 @@ void TriggerSystem::drain(const TriggerCtx& ctx) {
         for (std::size_t i = 0; i < n; ++i) dispatch_bus(ctx, evs[i]);
     }
     dispatch_cold(ctx);
-    lastDrainTick_ = ctx.simTick;
 }
 
 void TriggerSystem::dispatch_bus(const TriggerCtx& ctx, const Event& e) {
-    for (std::size_t i = 0; i < rowsCount_; ++i) {
-        const TriggerRow& r = rows_[i];
+    for (const TriggerRow& r : kTriggerTable) {
         if (!r.enabled) continue;
         if (r.source != static_cast<std::uint8_t>(TriggerSource::Bus)) continue;
         if (r.eventType != static_cast<std::uint8_t>(e.type)) continue;
@@ -115,14 +98,10 @@ void TriggerSystem::dispatch_bus(const TriggerCtx& ctx, const Event& e) {
 }
 
 void TriggerSystem::dispatch_cold(const TriggerCtx& ctx) {
-    for (std::size_t i = 0; i < rowsCount_; ++i) {
-        const TriggerRow& r = rows_[i];
+    for (const TriggerRow& r : kTriggerTable) {
         if (!r.enabled) continue;
         if (r.source != static_cast<std::uint8_t>(TriggerSource::Poll)) continue;
-        // кадр шагает несколько тиков: равенство тика кратному теряло периоды
-        if (r.pollPeriod == 0u ||
-            ctx.simTick / r.pollPeriod == lastDrainTick_ / r.pollPeriod)
-            continue;
+        if (r.pollPeriod == 0u || ctx.simTick % r.pollPeriod != 0u) continue;
         if (!where_holds(ctx, r)) continue;
         if (!repeat_opens(r, ctx.simTick)) continue;
         if (!cond_holds(ctx, r)) continue;
