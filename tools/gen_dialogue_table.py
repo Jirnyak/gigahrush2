@@ -116,6 +116,9 @@ def main():
     prog = gen_program_table.read_interface()
     prog_module = {p["id"]: prog["modules"][p["module"]] for p in prog["programs"]}
     tables = cond_rows.row_tables()
+    with open(os.path.join(REPO, "data", "perks.csv"), encoding="utf-8", newline="") as fh:
+        gift_perks = {(r["id"] or "").strip(): not (r["weight"] or "").strip()
+                      for r in csv.DictReader(fh)}
     if list(tables["programs"][1]) != [p["id"] for p in prog["programs"]]:
         die("programs: the row table and the program interface disagree on row order")
     with open(VERBS_CSV, encoding="utf-8", newline="") as fh:
@@ -245,6 +248,10 @@ def main():
                     die("%s: verb %r of door %s takes an object of %s, not %s"
                         % (where, verb, door, want, table))
                 obj_row = r["object"].partition(":")[2]
+                if door == "perk" and (gift_perks.get(obj_row) is False):
+                    die("%s: verb %r gives perk %r, which is bought for a point (weight set in "
+                        "data/perks.csv) — a gift is a perk row with an empty weight"
+                        % (where, verb, obj_row))
             if door == "session":
                 moves = prog_module[obj_row]["moves"]
                 if r["move"] not in moves:
