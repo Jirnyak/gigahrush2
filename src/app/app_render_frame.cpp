@@ -1000,15 +1000,11 @@ bool render_frame_present_and_shot(RenderFrameState& st, ShotCaptureState& shot,
         if (dst == src) {
             ++shot.liftLeg;
         } else {
-            auto& htr = ctx.reg.get<Transform>(ctx.player);
+            const Transform& htr = ctx.reg.get<const Transform>(ctx.player);
             const int hcx = wrap_macro(static_cast<int>(htr.pos.x / kCellSize));
             const int hcy = wrap_macro(static_cast<int>(htr.pos.y / kCellSize));
             int hub = game::fast_hub_near(hcx, hcy);
             if (hub < 0) hub = 0;
-            std::uint8_t ccx = 0, ccy = 0;
-            game::fast_hub_cell(hub, ccx, ccy);
-            htr.pos.x = (static_cast<float>(ccx) + 0.5f) * kCellSize;
-            htr.pos.y = (static_cast<float>(ccy) + 0.5f) * kCellSize;
             const bool prebuilt =
                 ctx.startLiftRide ? ctx.startLiftRide(ctx.cbUser, dst, hub)
                                   : false;
