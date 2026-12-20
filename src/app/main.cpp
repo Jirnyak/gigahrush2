@@ -1559,7 +1559,7 @@ int main(int argc, char** argv) {
                                      serveByVerbTotal[game::kVerbToilet]));
                 if (reg.valid(player)) {
                     if (const auto* pm0 =
-                            reg.try_get<game::PlayerMelee>(player))
+                            reg.try_get<const game::PlayerMelee>(player))
                         kills = pm0->kills;
                 }
                 const game::InputDeath& inputDeath = core.floor.tally.inputDeath;
