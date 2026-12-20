@@ -1430,31 +1430,6 @@ int main(int argc, char** argv) {
                                  "[физика] t=%llu тел с не конечной позицией или "
                                  "скоростью: %u — обнулены\n",
                                  static_cast<unsigned long long>(doneTick), bad);
-                const game::SwingLog& swingLog = core.floor.tally.swings;
-                for (std::uint32_t si = 0; si < swingLog.count; ++si) {
-                    const game::SwingRecord& sr = swingLog.rec[si];
-                    if (sr.self != player) continue;
-                    char who[64] = "стена (карв)";
-                    if (sr.target != entt::null && reg.valid(sr.target)) {
-                        if (const auto* tm = reg.try_get<game::MobRef>(sr.target))
-                            std::snprintf(who, sizeof who, "%s",
-                                          game::mob_token(static_cast<game::MobKind>(tm->kind)));
-                        else if (const auto* tn = reg.try_get<game::NpcRef>(sr.target);
-                                 tn != nullptr && pool.valid(tn->id))
-                            std::snprintf(who, sizeof who, "житель #%u (%s)",
-                                          static_cast<unsigned>(tn->id),
-                                          game::faction_name(static_cast<game::Faction>(
-                                              pool.faction(tn->id) % game::kFactionCount)));
-                    }
-                    std::fprintf(stderr,
-                                 "[zamah] t=%llu рука %s %s → %s, урон %d%s | заслонено %u\n",
-                                 static_cast<unsigned long long>(doneTick),
-                                 sr.right ? "ПКМ" : "ЛКМ",
-                                 sr.item != game::kInvalidItem ? game::item_name(sr.item)
-                                                               : "кулак",
-                                 who, static_cast<int>(sr.dmg), sr.lethal ? " насмерть" : "",
-                                 static_cast<unsigned>(sr.blocked));
-                }
                 if (bus.cycle_count(game::EventType::PropDetached) > 0)
                     propPassNeedsRebuild = true;
                 {

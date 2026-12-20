@@ -108,7 +108,6 @@ struct FloorTally {
     EncumbranceTick encumbrance{};
     RelationTick relations{};
     BoiTally boi{};
-    SwingLog swings{};
     PinTally pins{};
     std::uint32_t doorsOpened = 0;
     std::uint32_t physicsBad = 0;
