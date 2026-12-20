@@ -557,7 +557,6 @@ void step_needs(Core& c) {
     t.needs = needs_step(c.floor.reg, c.tower.pool, c.floor.layer, kSimDt,
                          &c.floor.bus, tick_of(c), &world_of(c),
                          &c.floor.excretedCells);
-    t.needsHpLost += t.needs.hpLost;
     t.crowdDead += t.needs.crowdKilled;
 }
 

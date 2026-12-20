@@ -172,7 +172,6 @@ struct SaveBridgeCtx {
     std::uint32_t& crafted;
     std::uint32_t& scrapped;
     std::uint32_t& recipesLearned;
-    int& needsHpLost;
 
     bool& wireClockReset;
     bool& clothClockReset;

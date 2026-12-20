@@ -690,7 +690,6 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     ctx.crafted = 0;
     ctx.scrapped = 0;
     ctx.recipesLearned = 0;
-    ctx.needsHpLost = 0;
     if (ctx.saveLine && ctx.saveLineCap > 0) ctx.saveLine[0] = '\0';
     ctx.saveLineAt = 0;
     clear_transient_ui_and_world(ctx, lift);
@@ -884,7 +883,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.crafted = 0;
     ctx.scrapped = 0;
     ctx.recipesLearned = 0;
-    ctx.needsHpLost = 0;
     game::record_floor(ctx.ledger, ctx.currentFloor);
     crash_log_set_floor_seed(
         ctx.tower.floors.seed_of(ctx.currentFloor));

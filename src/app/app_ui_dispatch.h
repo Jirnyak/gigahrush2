@@ -46,7 +46,6 @@ struct ItemInstances;
 class KeybindTable;
 class MacroSim;
 struct MacroStats;
-struct NeedsTick;
 struct NoiseField;
 struct PlaceTick;
 class RebakeScheduler;
@@ -111,8 +110,6 @@ struct GameUiDispatchCtx {
     game::Doors& doors;
     const game::FloorRooms& floorRooms;
     const game::Focus& focus;
-    const game::NeedsTick& needs;
-    int needsHpLost = 0;
     std::uint32_t meleeHits = 0;
     std::uint32_t deaths = 0;
     std::uint32_t kills = 0;

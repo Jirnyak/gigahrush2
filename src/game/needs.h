@@ -85,16 +85,9 @@ enum NeedBit : std::uint8_t {
 };
 
 struct NeedsTick {
-    std::int16_t hpLost = 0;      // whole HP taken THIS step, post-clamp
-    float speedScale = 1.0f;
-    float secondsToDamage = 0.0f; // 0 while already losing HP
-    std::uint8_t failed = 0;      // NeedBit mask: at the limit
-    std::uint8_t warned = 0;      // NeedBit mask: inside the warning band
-    bool lethal = false;
-    bool ticked = false;          // false when no camera holder is on this layer
     std::uint32_t puddles = 0;    // субвокселей мочи невольного слива этим шагом — у ЛЮБОГО тела
     std::uint32_t bodies = 0;
-    std::uint32_t crowdKilled = 0; // non-camera bodies this step's attrition finished
+    std::uint32_t crowdKilled = 0;
 };
 
 // Плавный взгляд на целые бары ([npcs.md]): Needs хранит u16-фикспоинт 0..65535 (65535 = 100% = kNeedMax);
@@ -135,11 +128,6 @@ void body_ceilings(Registry& reg, NpcPool& pool, Entity e, NpcId id, std::uint64
 
 void needs_advance(Needs& n, float dt, const NeedsFlow& flow,
                    ReliefResult* voided = nullptr, std::uint64_t tick = 0);
-
-std::uint8_t needs_failed_mask(const Needs& n);
-std::uint8_t needs_warn_mask(const Needs& n);
-
-float needs_seconds_to_damage(const Needs& n, float upkeep);
 
 float needs_speed_scale(const Needs& n);
 

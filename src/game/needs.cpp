@@ -167,46 +167,6 @@ void needs_advance(Needs& n, float dt, const NeedsFlow& flow, ReliefResult* void
     needs_pack(n, v, static_cast<std::uint32_t>(tick));
 }
 
-std::uint8_t needs_failed_mask(const Needs& n) {
-    const NeedsFloat v = needs_unpack(n);
-    std::uint8_t m = 0;
-    if (v.food  <= 0.0f)     m |= NeedFood;
-    if (v.water <= 0.0f)     m |= NeedWater;
-    if (v.sleep <= 0.0f)     m |= NeedSleep;
-    if (v.pee   >= kNeedMax) m |= NeedPee;
-    if (v.poo   >= kNeedMax) m |= NeedPoo;
-    return m;
-}
-
-std::uint8_t needs_warn_mask(const Needs& n) {
-    const NeedsFloat v = needs_unpack(n);
-    std::uint8_t m = 0;
-    if (v.food  < kFoodWarnAt)  m |= NeedFood;
-    if (v.water < kWaterWarnAt) m |= NeedWater;
-    if (v.sleep < kSleepWarnAt) m |= NeedSleep;
-    if (v.pee   > kPeeWarnAt)   m |= NeedPee;
-    if (v.poo   > kPooWarnAt)   m |= NeedPoo;
-    return m;
-}
-
-static float needs_hp_rate(const Needs& n, float upkeep) {
-    const NeedsFloat v = needs_unpack(n);
-    float rate = 0.0f;
-    if (v.food <= 0.0f) rate += kFoodDrainPerSec * upkeep;
-    if (v.water <= 0.0f) rate += kWaterDrainPerSec * upkeep;
-    return rate;
-}
-
-float needs_seconds_to_damage(const Needs& n, float upkeep) {
-    if (needs_hp_rate(n, upkeep) > 0.0f) return 0.0f;
-    const NeedsFloat v = needs_unpack(n);
-
-    float soonest = v.food / (kFoodDrainPerSec * upkeep);
-    const float water = v.water / (kWaterDrainPerSec * upkeep);
-    if (water < soonest) soonest = water;
-    return soonest;
-}
-
 float needs_speed_scale(const Needs& n) {
     return needs_unpack(n).sleep <= 0.0f ? kSleepExhaustedSpeedScale : 1.0f;
 }

@@ -557,7 +557,6 @@ int main(int argc, char** argv) {
     game::SpeechMemory speechMem;
     std::uint64_t speechAt = 0;
     game::NeedsTick& needs = core.floor.tally.needs;
-    int& needsHpLost = core.floor.tally.needsHpLost;
     game::RunLedger& ledger = runState.ledger;
     bool saveWanted = false;
     bool loadWanted = false;
@@ -710,7 +709,6 @@ int main(int argc, char** argv) {
         .crafted = crafted,
         .scrapped = scrapped,
         .recipesLearned = recipesLearned,
-        .needsHpLost = needsHpLost,
         .wireClockReset = wireClockReset,
         .clothClockReset = clothClockReset,
         .showConsole = showConsole,
@@ -1785,8 +1783,6 @@ int main(int argc, char** argv) {
                 .doors = doors,
                 .floorRooms = floorRooms,
                 .focus = g_focus,
-                .needs = needs,
-                .needsHpLost = needsHpLost,
                 .meleeHits = meleeHits,
                 .deaths = deaths,
                 .kills = kills,

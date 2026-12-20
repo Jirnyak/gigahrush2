@@ -129,7 +129,6 @@ struct FloorTally {
     CarveTally carve{};
     AnomalyTally anomaly{};
     InputDeath inputDeath{};
-    int needsHpLost = 0;
 };
 
 struct GeomEcho {

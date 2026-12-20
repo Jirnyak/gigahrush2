@@ -25,7 +25,6 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
         const NpcId id = view.get<const NpcRef>(e).id;
         if (!pool.valid(id) || !pool.alive(id)) continue;
 
-        const bool camera = reg.all_of<Controller>(e);
         Needs& n = pool.needs(id);
         if (n.seeded == 0) n = needs_roll_resident(giga::hash_u32(id + 1u));
 
@@ -43,14 +42,6 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
                 relief_urine(*world, tr.pos, kReliefUrineAtoms, *excreted));
         ++out.bodies;
 
-        if (camera) {
-            out.ticked = true;
-            out.failed = needs_failed_mask(n);
-            out.warned = needs_warn_mask(n);
-            out.speedScale = needs_speed_scale(n);
-            out.secondsToDamage = needs_seconds_to_damage(n, upkeep);
-        }
-
         // hpDebt — доля 0..100% ([npcs.md]): целочисленный бар, целое очко
         // урона снимается ровно при переполнении 100%
         NeedsFloat v = needs_unpack(n);
@@ -63,12 +54,7 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
         const DamageResult r = apply_damage(reg, pool, e,
                                             static_cast<std::int16_t>(whole),
                                             kAttritionChannel, kWorldActor);
-        if (camera) {
-            out.hpLost = r.applied;
-            out.lethal = r.lethal;
-        } else if (r.lethal) {
-            ++out.crowdKilled;
-        }
+        if (r.lethal) ++out.crowdKilled;
     }
     return out;
 }
