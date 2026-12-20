@@ -191,8 +191,7 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
         }
 
     const bool bleeds = stain != nullptr && stain->world != nullptr && stain->dirty != nullptr;
-    const bool armorSpark = particles != nullptr && out.blocked > 0 && ch != DamageChannel::Psi;
-    if (((particles || bleeds) && out.applied > 0 && ch != DamageChannel::Psi) || armorSpark) {
+    if ((particles || bleeds) && out.applied > 0 && ch != DamageChannel::Psi) {
         if (const Transform* tt = reg.try_get<const Transform>(target);
             tt != nullptr && vec3_finite(tt->pos)) {
             vec3 up{0.0f, 0.0f, 1.0f};
@@ -201,7 +200,7 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                 const float gLen = length(g);
                 if (std::isfinite(gLen) && gLen > 1e-6f) up = g * (-1.0f / gLen);
             }
-            vec3 awayUnit{0.0f, 0.0f, 0.0f};
+            vec3 dir = up * 0.45f;
             if (reg.valid(source)) {
                 if (const Transform* st = reg.try_get<const Transform>(source);
                     st != nullptr && vec3_finite(st->pos)) {
@@ -210,35 +209,25 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                               wrap_delta_f(st->pos.z, tt->pos.z, kWorldExtent)};
                     away = away - up * dot(away, up);  // drop the vertical part
                     const float len = length(away);
-                    if (std::isfinite(len) && len > 1e-3f) awayUnit = away * (1.0f / len);
+                    if (std::isfinite(len) && len > 1e-3f) dir = dir + away * (0.8f / len);
                 }
             }
+            const int n = 2 + out.applied / 3;
+            const int drops = n > 18 ? 18 : n;
             const std::uint32_t seed =
                 static_cast<std::uint32_t>(entt::to_integral(target)) ^
                 (static_cast<std::uint32_t>(before) << 16) ^
-                static_cast<std::uint32_t>(out.applied + out.blocked);
-            if (armorSpark) {
-                const int sparks = 2 + out.blocked / 6;
-                const int sparkCount = sparks > 10 ? 10 : sparks;
-                const vec3 sparkDir = up * 0.45f - awayUnit * 0.70f;
-                particles->push(tt->pos + up * 1.0f, sparkDir, particle_row("spark"),
-                                static_cast<std::uint8_t>(sparkCount), 0u, seed ^ 0x5BF03635u);
-            }
-            if (out.applied > 0) {
-                const vec3 dir = up * 0.42f + awayUnit * 0.95f;
-                const int n = 2 + out.applied / 3 + (out.lethal ? 5 : 0);
-                const int drops = n > 22 ? 22 : n;
-                if (particles)
-                    particles->push(tt->pos + up * 0.9f, dir, particle_row("blood"),
-                                    static_cast<std::uint8_t>(drops), material_row("blood"), seed);
-                if (bleeds) {
-                    const CellStep down = regime_down(stain->world->gravity().effective_regime());
-                    const vec3 bias{static_cast<float>(down.x) * 0.35f,
-                                    static_cast<float>(down.y) * 0.35f,
-                                    static_cast<float>(down.z) * 0.35f};
-                    stain_splat(*stain->world, tt->pos, bias, 1.6f, drops, kStainBlood, seed,
-                                *stain->dirty);
-                }
+                static_cast<std::uint32_t>(out.applied);
+            if (particles)
+                particles->push(tt->pos + up * 0.9f, dir, particle_row("blood"),
+                                static_cast<std::uint8_t>(drops), material_row("blood"), seed);
+            if (bleeds) {
+                const CellStep down = regime_down(stain->world->gravity().effective_regime());
+                const vec3 bias{static_cast<float>(down.x) * 0.35f,
+                                static_cast<float>(down.y) * 0.35f,
+                                static_cast<float>(down.z) * 0.35f};
+                stain_splat(*stain->world, tt->pos, bias, 1.6f, drops, kStainBlood, seed,
+                            *stain->dirty);
             }
         }
     }
