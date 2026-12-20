@@ -112,12 +112,16 @@ public:
     void upload_wires(const GpuWireChain* chains, std::uint32_t count);
     void upload_cloths(const GpuClothSheet* sheets, std::uint32_t count);
 
+    // CPU-side aliveness (the anchor probe against the live grid): flags[i]=0
+    // kills element i this frame — written into the element table.
     void write_wire_alive(const std::uint8_t* flags, std::uint32_t count);
     void write_cloth_alive(const std::uint8_t* flags, std::uint32_t count);
 
     void write_wire_pins(const std::uint8_t* masks, std::uint32_t count);
     void write_cloth_pins(const std::uint32_t* masks, std::uint32_t count);
 
+    // This frame's push bodies (every Transform+AABB body on the layer, the
+    // camera holder among them — nobody special). vec4 = xyz pos, w radius.
     void upload_bodies(const vec4* bodies, std::uint32_t count);
 
     void spawn_particles(const GpuParticle* items, std::uint32_t count);
@@ -175,13 +179,10 @@ private:
     BankPin wirePin_;
     BankPin clothPin_;
 
+    // Upload staging: kept so either bank can be replaced independently while
+    // the pool stays packed back to back (repack cost is a small memcpy).
     std::vector<GpuWireChain> wireStage_;
     std::vector<GpuClothSheet> clothStage_;
-    std::vector<std::uint8_t> cachedWirePins_;
-    std::vector<std::uint32_t> cachedClothPins_;
-    std::vector<std::uint8_t> cachedWireAlive_;
-    std::vector<std::uint8_t> cachedClothAlive_;
-    std::vector<vec4> cachedBodies_;
 
     VkDescriptorSetLayout setLayout_ = VK_NULL_HANDLE;
     VkDescriptorPool pool_ = VK_NULL_HANDLE;

@@ -156,6 +156,7 @@ void say_node(const ConvContext& ctx, const ConvState& st) {
                 break;
             case DialogueSlot::Bark:
                 if (ctx.speech != nullptr) {
+                    char barkBuf[kSpeechComposeCap] = {};
                     SpeechContext sc = (ctx.reg != nullptr)
                                            ? speech_context(*ctx.reg, *ctx.pool, ctx.npc)
                                            : SpeechContext{};
@@ -169,13 +170,13 @@ void say_node(const ConvContext& ctx, const ConvState& st) {
                         const std::int16_t fl = ctx.pool->floor(ctx.npc);
                         sc.floorZ = (fl == kNoFloorLabel) ? 0 : fl;
                     }
-                    CondCtx scCond{};
-                    scCond.view = ctx.cond;
-                    scCond.self = CondWho{ctx.npcBody};
-                    scCond.partner = CondWho{ctx.player};
-                    scCond.floor = sc.floorZ;
-                    put(speech_say(*ctx.speech, *ctx.pool, ctx.npc, sc, ctx.seed,
-                                   nullptr, ctx.cond != nullptr ? &scCond : nullptr));
+                    if (speech_compose(*ctx.speech, ctx.npc, sc, faction, ctx.seed,
+                                       barkBuf, sizeof(barkBuf)) > 0) {
+                        put(barkBuf);
+                    } else {
+                        put(speech_say(*ctx.speech, ctx.npc, SpeechSituation::Ambient, faction,
+                                       ctx.seed));
+                    }
                 }
                 break;
             case DialogueSlot::Count: break;
@@ -337,4 +338,4 @@ ConvStep conv_leave(ConvContext& ctx, ConvState& st) {
     return step;
 }
 
-}
+} // namespace giga::game

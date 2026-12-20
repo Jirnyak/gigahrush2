@@ -60,6 +60,8 @@ float gait_swing_max(FormId form) {
     for (std::uint16_t i = 0; i < def.count; ++i) {
         const FormSegDef& sd = kFormSegs[def.first + i];
         if (sd.partRole != FormRole::Support) continue;
+        // Длина ноги — от сустава до подошвы: полный габарит части вдоль
+        // роста (сустав стоит на её верхней грани — закон силуэта таблицы).
         const float leg = 2.0f * sd.sz;
         const float half = 0.5f * kStepStrideOfHeight;
         if (leg <= half) return 0.0f;
@@ -70,7 +72,7 @@ float gait_swing_max(FormId form) {
 
 float gait_swing(FormId form, const GaitState& g) {
     return finite_or_zero(g.amp) * gait_swing_max(form) *
-           std::cos(kPoseTwoPi * finite_or_zero(g.phase));
+           std::sin(kPoseTwoPi * finite_or_zero(g.phase));
 }
 
 float seg_side(const FormSegDef& sd) {
@@ -132,28 +134,12 @@ std::uint32_t lay_pose(const FormDef& fd, std::uint8_t sockets, const PoseDef& d
     return laid;
 }
 
-quat local_euler_quat(float pitch, float yaw, float roll) {
-    quat local{0.0f, std::sin(0.5f * pitch), 0.0f, std::cos(0.5f * pitch)};
-    if (roll != 0.0f) {
-        const quat qRoll{std::sin(0.5f * roll), 0.0f, 0.0f, std::cos(0.5f * roll)};
-        local = quat_mul(local, qRoll);
-    }
-    if (yaw != 0.0f) {
-        const quat qYaw{0.0f, 0.0f, std::sin(0.5f * yaw), std::cos(0.5f * yaw)};
-        local = quat_mul(qYaw, local);
-    }
-    return local;
-}
-
 std::uint16_t assemble_form_pose(FormId form, BodyScale s, const BodyFrame& f, vec3 rootPos,
                                  const GaitState& g, const JointAngles& ja, float lookPitch,
                                  PartPose* out) {
     const FormDef& def = form_def(form);
     const quat qBody = body_frame_quat(f);
     const float swing = gait_swing(form, g);
-    const float pelvisLift = finite_or_zero(g.pelvisLift);
-    const float footLiftL = finite_or_zero(g.footLiftL);
-    const float footLiftR = finite_or_zero(g.footLiftR);
     for (std::uint16_t i = 0; i < def.count; ++i) {
         const FormSegDef& sd = kFormSegs[def.first + i];
         PartPose& p = out[i];
@@ -164,41 +150,28 @@ std::uint16_t assemble_form_pose(FormId form, BodyScale s, const BodyFrame& f, v
             p.half = vec3{sd.sx * s.W, sd.sy * s.W, sd.sz * s.H};
         }
         if (sd.parent == kFormNoParent) {
-            const float rPitch = ja.pitch[i];
-            const float rYaw = ja.yaw[i];
-            const float rRoll = ja.roll[i];
-            p.q = (rPitch != 0.0f || rYaw != 0.0f || rRoll != 0.0f)
-                      ? quat_normalize(quat_mul(qBody, local_euler_quat(rPitch, rYaw, rRoll)))
-                      : qBody;
+            p.q = qBody;
             p.pos = rootPos + f.fwd * (sd.ox * s.W) + f.left * (sd.oy * s.W) +
-                    f.up * (sd.oz * s.H + pelvisLift);
+                    f.up * (sd.oz * s.H);
             continue;
         }
-        const float side = seg_side(sd);
-        const float legScale = side > 0.0f ? g.legScaleL : (side < 0.0f ? g.legScaleR : 1.0f);
-        const float pitch = ja.pitch[i] +
-                            (sd.partRole == FormRole::Support ? side * swing * legScale : 0.0f);
+        const float pitch = ja.pitch[i] + (sd.partRole == FormRole::Support ? seg_side(sd) * swing : 0.0f);
         const float yaw = ja.yaw[i];
-        const float roll = ja.roll[i];
-        const quat local = local_euler_quat(pitch, yaw, roll);
+        quat local{0.0f, std::sin(0.5f * pitch), 0.0f, std::cos(0.5f * pitch)};
+        if (yaw != 0.0f) {
+            const quat qYaw{0.0f, 0.0f, std::sin(0.5f * yaw),
+                            std::cos(0.5f * yaw)};
+            local = quat_mul(qYaw, local);
+        }
         const PartPose& par = out[sd.parent];
         const PartJoint pj = form_part_joint(form, s, i);
         p.q = quat_normalize(quat_mul(par.q, local));
+        // Голова смотрит по взгляду тела: наклон корпуса двигает шею, но не уводит взгляд
         if (sd.partRole == FormRole::Sense) {
-            const float headPitch = ja.pitch[i] - lookPitch;
-            if (g.headFree) {
-                p.q = quat_normalize(quat_mul(qBody, local_euler_quat(headPitch, yaw, roll)));
-            } else {
-                const float nod = 0.5f * headPitch;
-                p.q = quat_normalize(
-                    quat_mul(qBody, quat{0.0f, std::sin(nod), 0.0f, std::cos(nod)}));
-            }
+            const float nod = 0.5f * (ja.pitch[i] - lookPitch);
+            p.q = quat_normalize(quat_mul(qBody, quat{0.0f, std::sin(nod), 0.0f, std::cos(nod)}));
         }
-        vec3 joint = par.pos + quat_rotate(par.q, pj.inParent);
-        if (sd.partRole == FormRole::Support) {
-            const float fl = side > 0.0f ? footLiftL : (side < 0.0f ? footLiftR : 0.0f);
-            if (fl != 0.0f) joint += f.up * fl;
-        }
+        const vec3 joint = par.pos + quat_rotate(par.q, pj.inParent);
         p.pos = joint - quat_rotate(p.q, pj.inPart);
     }
     return def.count;
@@ -218,6 +191,7 @@ void aim_seg(FormId form, BodyScale s, const PartPose* pose, std::uint16_t i, st
     const vec3 a = pj.inPart * (-1.0f / arm);
     const float r = std::sqrt(a.x * a.x + a.z * a.z);
     if (!(r > 1e-4f)) return;
+    // Ветвь +acos — «вперёд»: вторая даёт ту же ось через рыскание на π, и мотор выворачивал бы руку назад
     const float pitch = std::remainder(
         std::acos(std::fmax(-1.0f, std::fmin(1.0f, d.z / r))) - std::atan2(a.x, a.z), kPoseTwoPi);
     const float c = std::cos(pitch);
@@ -229,11 +203,13 @@ void aim_seg(FormId form, BodyScale s, const PartPose* pose, std::uint16_t i, st
                      : 0.0f;
 }
 
-}
+} // namespace
 
 BodyFrame body_frame(const GravityFrame& g, vec3 look) {
     BodyFrame f;
     f.up = axis_unit(g.axis, static_cast<float>(g.upSign));
+    // Проекция взгляда на плоскость ходьбы: вертикальная доля взгляда (игрок
+    // смотрит под ноги) не наклоняет тело.
     const vec3 flat = look - f.up * dot(look, f.up);
     const float len = length(flat);
     f.fwd = len > 1e-3f ? flat * (1.0f / len) : axis_unit(g.tanA, 1.0f);
@@ -273,6 +249,7 @@ static std::uint16_t form_rest_pose(FormId form, BodyScale s, const BodyFrame& f
     return def.count;
 }
 
+// Ядро таблицу форм не видит: договор ёмкости держится здесь, где видны оба числа
 static_assert(kMaxFormSegs + kMaxFormSockets <= kMaxBodyParts,
               "форма с вещами в гнёздах длиннее ёмкости BodyParts — подними "
               "kMaxBodyParts в ecs/components.h");
@@ -562,7 +539,7 @@ static float body_reach(const Registry& reg, Entity e, vec3 dir) {
 
 Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
                           float reachM, std::uint8_t freeHands, float forceN) {
-    if ((freeHands & 0x3u) == 0) return entt::null;
+    if ((freeHands & 0x3u) == 0) return entt::null; // обе руки заняты
     if (!reg.valid(carrier) || !reg.all_of<Transform>(carrier))
         return entt::null;
     const Transform& ctr = reg.get<Transform>(carrier);
@@ -573,7 +550,9 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
     auto view = reg.view<const RigidBody, Transform>();
     for (auto e : view) {
         if (e == carrier) continue;
-        if (reg.all_of<Anchor>(e)) continue;
+        if (reg.all_of<Anchor>(e)) continue; // уже в чьих-то руках
+        // Сегмент чужого тела не берётся сам — берётся его КОРЕНЬ, иначе
+        // игрок таскал бы труп за голову, а таз оставался на полу.
         if (reg.all_of<BodySegment>(e)) continue;
         const Transform& tr = view.get<Transform>(e);
         if (tr.layer != ctr.layer) continue;
@@ -585,7 +564,7 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
     }
     if (best == entt::null) return entt::null;
 
-    const int hand = (freeHands & 0x1u) != 0 ? 0 : 1;
+    const int hand = (freeHands & 0x1u) != 0 ? 0 : 1; // младшая свободная рука
     const std::uint8_t node = body_hand_node(reg, carrier, hand);
     const BodyFrame bf = carrier_frame(reg, carrier, gf);
     const quat bestQ = reg.get<Transform>(best).q;
@@ -656,4 +635,4 @@ void destroy_body_segments(Registry& reg, const std::vector<Entity>& roots) {
     for (Entity e : doomed) reg.destroy(e);
 }
 
-}
+} // namespace giga::game

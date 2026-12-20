@@ -90,7 +90,6 @@ void surface_light(vec3 P, vec3 N, vec3 viewDir, float specPow,
     outSpecular = vec3(0.0);
 
     uint budget = uShadowRayOverride != 0u ? uShadowRayOverride : 0xFFFFu;
-    vec3 pBias = P + N * 0.06;
 
     // Прямая индексация, НЕ копия структа: `LightGridCell c = ...` грузит всю
     // клетку (kGridCellBytes), здесь читаются только count и индексы бюджета.
@@ -126,16 +125,17 @@ void surface_light(vec3 P, vec3 N, vec3 viewDir, float specPow,
         float ndotl = min(ndotlRaw * invD, 1.0);
 
         float a = max(1.0 - d / radius, 0.0);
-        float power = lt.colorIntensity.w * a * a;
-        if (lt.dirCone.w > -1.5)
-            power *= spot_factor(lt.dirCone, -L, d) * mix(0.58, 1.0, smoothstep(0.35, 2.4, d));
+        float cone = spot_factor(lt.dirCone, -L, d);
+        float nearRoll = (lt.dirCone.w > -1.5) ? mix(0.58, 1.0, smoothstep(0.35, 2.4, d)) : 1.0;
+        float power = lt.colorIntensity.w * a * a * cone * nearRoll;
         if (power <= 0.0) continue;
 
         budget--;
         // Старт на ¼ атома от грани — не в своём теле; конец не доходя лампы — не в её арматуру
-        if (giga_shadow(pBias, L, d - 0.26) <= 0.0) continue;
+        float vis = giga_shadow(P + N * 0.06, L, d - 0.26);
+        if (vis <= 0.0) continue;
 
-        vec3 lightNdotL = lt.colorIntensity.rgb * (power * ndotl);
+        vec3 lightNdotL = lt.colorIntensity.rgb * (power * vis * ndotl);
         outDiffuse += lightNdotL;
 
         vec3 hv = L + viewDir;
@@ -179,10 +179,8 @@ vec3 bounce_light(vec3 P, vec3 N, vec3 albedo, float wrapPeriod) {
                         ? (ndotl >= 0.0 ? (0.18 + 0.82 * ndotl)
                                         : (0.18 * clamp(1.0 + ndotl * 2.85, 0.0, 1.0)))
                         : 0.72;
-        float coneB = lt.dirCone.w <= -1.5
-                          ? 1.0
-                          : mix(0.5 * (1.0 - lt.dirCone.w),
-                                spot_factor(lt.dirCone, -L, d), 0.20);
+        float coneB = mix(spot_flux_fraction(lt.dirCone),
+                          spot_factor(lt.dirCone, -L, d), 0.20);
         float att = a * a * coneB * ang;
         if (occBudget > 0u && att * lt.colorIntensity.w > 1e-3) {
             occBudget--;
@@ -244,13 +242,9 @@ void dressing_light_with_bounce(vec3 P, vec3 N, float nWeight, vec3 albedo,
     outBounce = bounceSum;
 }
 
-vec3 eye_encode_dist(vec3 lit, float dist, float fogStart, float fogEnd) {
-    float fog = distance_fog(dist, fogStart, fogEnd);
-    return display_encode(lit * (1.0 - fog));
-}
-
 vec3 eye_encode(vec3 lit, vec3 P, vec3 camPos, float fogStart, float fogEnd) {
-    return eye_encode_dist(lit, length(P - camPos), fogStart, fogEnd);
+    float fog = distance_fog(length(P - camPos), fogStart, fogEnd);
+    return display_encode(lit * (1.0 - fog));
 }
 #endif // GIGA_VOLUMETRIC_GRID_BINDINGS
 

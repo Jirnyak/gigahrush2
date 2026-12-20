@@ -911,11 +911,11 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                                        : light_row("duty_lantern")))
                 ++count;
         }
-        static constexpr int kSkirmishLevels[6] = {3, 6, 21, 33, 45, 57};
+        static constexpr int kSkirmishLevels[4] = {21, 33, 45, 57};
         static constexpr int kSkirmishXY[4][2] = {
             {38, 17}, {62, 17}, {38, 81}, {102, 81},
         };
-        for (int li = 0; li < 6; ++li) {
+        for (int li = 0; li < 4; ++li) {
             const int sb = kSkirmishLevels[li];
             const int floorZ = sb - 1;
             for (int si = 0; si < 4; ++si) {

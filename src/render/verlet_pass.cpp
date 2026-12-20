@@ -436,10 +436,6 @@ void VerletPass::repack() {
     }
     wireCount_ = nw;
     clothCount_ = nc;
-    cachedWirePins_.clear();
-    cachedClothPins_.clear();
-    cachedWireAlive_.clear();
-    cachedClothAlive_.clear();
 
     auto* pts = static_cast<VerletPoint*>(points_.mapped);
     auto* els = static_cast<VerletElem*>(elems_.mapped);
@@ -502,13 +498,8 @@ void VerletPass::upload_cloths(const GpuClothSheet* sheets,
 void VerletPass::write_wire_pins(const std::uint8_t* masks,
                                  std::uint32_t count) {
     if (!points_.mapped || masks == nullptr || count == 0) return;
-    const std::uint32_t n = count < wireCount_ ? count : wireCount_;
-    if (n == 0u) return;
-    if (cachedWirePins_.size() == n &&
-        std::memcmp(cachedWirePins_.data(), masks, n * sizeof(std::uint8_t)) == 0)
-        return;
-    cachedWirePins_.assign(masks, masks + n);
     auto* pts = static_cast<VerletPoint*>(points_.mapped);
+    const std::uint32_t n = count < wireCount_ ? count : wireCount_;
     for (std::uint32_t i = 0; i < n; ++i)
         for (int j = 0; j < kWireChainPoints; ++j)
             pts[i * kWireChainPoints + j].cur.w =
@@ -518,14 +509,9 @@ void VerletPass::write_wire_pins(const std::uint8_t* masks,
 void VerletPass::write_cloth_pins(const std::uint32_t* masks,
                                   std::uint32_t count) {
     if (!points_.mapped || masks == nullptr || count == 0) return;
-    const std::uint32_t n = count < clothCount_ ? count : clothCount_;
-    if (n == 0u) return;
-    if (cachedClothPins_.size() == n &&
-        std::memcmp(cachedClothPins_.data(), masks, n * sizeof(std::uint32_t)) == 0)
-        return;
-    cachedClothPins_.assign(masks, masks + n);
     auto* pts = static_cast<VerletPoint*>(points_.mapped);
     const std::uint32_t cb = cloth_point_base();
+    const std::uint32_t n = count < clothCount_ ? count : clothCount_;
     for (std::uint32_t i = 0; i < n; ++i)
         for (int j = 0; j < kClothGridPoints; ++j)
             pts[cb + i * kClothGridPoints + j].cur.w =
@@ -535,13 +521,8 @@ void VerletPass::write_cloth_pins(const std::uint32_t* masks,
 void VerletPass::write_wire_alive(const std::uint8_t* flags,
                                   std::uint32_t count) {
     if (!elems_.mapped || flags == nullptr || count == 0) return;
-    const std::uint32_t n = count < wireCount_ ? count : wireCount_;
-    if (n == 0u) return;
-    if (cachedWireAlive_.size() == n &&
-        std::memcmp(cachedWireAlive_.data(), flags, n * sizeof(std::uint8_t)) == 0)
-        return;
-    cachedWireAlive_.assign(flags, flags + n);
     auto* els = static_cast<VerletElem*>(elems_.mapped);
+    const std::uint32_t n = count < wireCount_ ? count : wireCount_;
     for (std::uint32_t i = 0; i < n; ++i)
         els[i].v.z = elem_state(flags[i] != 0, wireStage_[i].meta.w);
 }
@@ -549,13 +530,8 @@ void VerletPass::write_wire_alive(const std::uint8_t* flags,
 void VerletPass::write_cloth_alive(const std::uint8_t* flags,
                                    std::uint32_t count) {
     if (!elems_.mapped || flags == nullptr || count == 0) return;
-    const std::uint32_t n = count < clothCount_ ? count : clothCount_;
-    if (n == 0u) return;
-    if (cachedClothAlive_.size() == n &&
-        std::memcmp(cachedClothAlive_.data(), flags, n * sizeof(std::uint8_t)) == 0)
-        return;
-    cachedClothAlive_.assign(flags, flags + n);
     auto* els = static_cast<VerletElem*>(elems_.mapped);
+    const std::uint32_t n = count < clothCount_ ? count : clothCount_;
     for (std::uint32_t i = 0; i < n; ++i)
         els[wireCount_ + i].v.z =
             elem_state(flags[i] != 0, clothStage_[i].meta.w);
@@ -565,7 +541,6 @@ void VerletPass::upload_bodies(const vec4* bodies, std::uint32_t count) {
     if (!bodies_.mapped) return;
     if (verlet_pin_sims() > 0) {
         bodyCount_ = 0;
-        cachedBodies_.clear();
         return;
     }
     if (bodies == nullptr) count = 0;
@@ -580,15 +555,8 @@ void VerletPass::upload_bodies(const vec4* bodies, std::uint32_t count) {
         }
     }
     bodyCount_ = count < kMaxPushBodies ? count : kMaxPushBodies;
-    if (bodyCount_ == 0u) {
-        cachedBodies_.clear();
-        return;
-    }
-    if (cachedBodies_.size() == bodyCount_ &&
-        std::memcmp(cachedBodies_.data(), bodies, sizeof(vec4) * bodyCount_) == 0)
-        return;
-    cachedBodies_.assign(bodies, bodies + bodyCount_);
-    std::memcpy(bodies_.mapped, bodies, sizeof(vec4) * bodyCount_);
+    if (bodyCount_ > 0)
+        std::memcpy(bodies_.mapped, bodies, sizeof(vec4) * bodyCount_);
 }
 
 void VerletPass::maybe_pin_dump(BankPin& s, const char* tag,
@@ -982,12 +950,7 @@ void VerletPass::destroy() {
     clothPin_ = {};
     wireStage_.clear();
     clothStage_.clear();
-    cachedWirePins_.clear();
-    cachedClothPins_.clear();
-    cachedWireAlive_.clear();
-    cachedClothAlive_.clear();
-    cachedBodies_.clear();
     dev_ = nullptr;
 }
 
-}
+} // namespace giga::gpu

@@ -46,8 +46,7 @@ float crt_screen(float timeSec, bool safeNoFlicker) {
     }
     float scanline = sin(vWorldPos.y * 120.0 + timeSec * 15.0) * 0.20 + 0.80;
     float staticNoise = flicker_hash11(floor(vWorldPos.y * 80.0) + floor(timeSec * 35.0)) * 0.25;
-    float oscD = fract(vWorldPos.x * 2.0) - (0.5 + 0.3 * sin(vWorldPos.z * 10.0 + timeSec * 6.0));
-    float oscWave = exp(-180.0 * oscD * oscD);
+    float oscWave = exp(-180.0 * pow(fract(vWorldPos.x * 2.0) - (0.5 + 0.3 * sin(vWorldPos.z * 10.0 + timeSec * 6.0)), 2.0));
     return scanline + staticNoise + oscWave * 2.5;
 }
 
@@ -109,7 +108,7 @@ vec3 look_palette(uint slot, uint seed, uint faction, float age) {
 //     rgb = pal[slot] * luma(атлас) / luma(def[слой][слот]); слот 0 — как есть.
 vec3 look_albedo(uint layer, out uint outSlot) {
     vec4 t = texture(uBodyAtlas, vec3(vUv, float(layer - 1u)));
-    uint slot = uint(t.a * 255.0 + 0.5) >> 4u;
+    uint slot = uint(t.a * 255.0 + 0.5) / 16u;
     outSlot = slot;
     if (slot == 0u || slot > 8u) return t.rgb;
     const vec3 kLuma = vec3(0.299, 0.587, 0.114);
@@ -133,13 +132,14 @@ const uint kSkipMeshMed = 1u << 9u;
 
 void main() {
     const uint skip = uint(pc.camPos.w + 0.5);
+    vec3 nObj = safe_normalize(vObjNormal, vec3(0.0, 0.0, 1.0));
     MatLook look;
     if ((skip & kSkipMeshMat) != 0u) {
         look.albedo = safe_pow3(vColor, kGamma);
-        look.n = safe_normalize(vObjNormal, vec3(0.0, 0.0, 1.0));
+        look.n = nObj;
         look.roughness = kMatRoughness[min(vMat, kMatSurfaceCount - 1u)];
     } else {
-        look = material_look(vMat, vColor, vObjPos, vObjNormal);
+        look = material_look(vMat, vColor, vObjPos, nObj);
     }
     vec3 n_shading = safe_normalize(quat_rotate(vRot, look.n), vec3(0.0, 0.0, 1.0));
     vec3 albedo = look.albedo;
@@ -192,6 +192,6 @@ void main() {
 
     if ((skip & kSkipMeshMed) == 0u)
         lit = eye_medium_apply(lit, eye_medium_march(pc.camPos.xyz, vWorldPos), amb);
-    outColor = vec4(eye_encode_dist(lit, d, pc.fog.x, pc.fog.y),
+    outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y),
                     1.0);
 }

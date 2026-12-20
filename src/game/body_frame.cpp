@@ -3,7 +3,8 @@
 namespace giga::game {
 
 float eye_lift_of_height(float heightM) {
-    return heightM * 0.43f;
+    // Eyes ~7% below the crown, measured from the body centre (Transform::pos).
+    return heightM * 0.5f - heightM * 0.07f;
 }
 
 vec3 body_eye(const vec3& pos, const vec3& half, const GravityFrame& gf) {

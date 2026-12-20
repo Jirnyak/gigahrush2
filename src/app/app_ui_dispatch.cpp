@@ -20,13 +20,11 @@
 #include "app/save_slot.h"
 #include "app/settings_ui.h"
 #include "app/ui_shell.h"
-#include "audio/audio_system.h"
 #include "core/rng.h"
 #include "core/text.h"
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
-#include "game/body_frame.h"
 #include "game/body_pose.h"
 #include "game/chronicle.h"
 #include "game/console.h"
@@ -52,7 +50,6 @@
 #include "game/item_need.h"
 #include "game/keybind.h"
 #include "game/loot.h"
-#include "game/noise.h"
 #include "game/npc_ref.h"
 #include "game/programs/dice.h"
 #include "game/programs/signal_tuner.h"
@@ -73,282 +70,10 @@
 #include "render/journal_ui.h"
 #include "render/vk_renderer.h"
 #include "sim/controller.h"
-#include "world/gravity.h"
 #include "world/medium.h"
 #include "world/world.h"
 
 namespace giga::app {
-
-namespace {
-
-constexpr std::uint32_t kPaActorToken = 0x70615F31u;
-constexpr std::size_t kPaRecentCap = 8u;
-
-constexpr std::uint64_t kPaWarnClips[] = {
-    0x257400a476c02ae9ull, 0x64ac589192d524b8ull, 0xa639dbbd2bd460b3ull,
-    0x28f1a7c588da9172ull, 0xb93c77f4568b1585ull, 0x85ec232301dbd7d4ull,
-    0xcb34b19951eba0afull, 0xc25c684dbe58710eull, 0xe745c4f5ba705e91ull,
-    0x618a6259976c7dc7ull, 0x1af05858993d0acull,  0xa34bb7700d0e683dull,
-};
-
-constexpr std::uint64_t kPaActiveClips[] = {
-    0x7c2dc74d37259665ull, 0x4dd01b36fa7e4434ull, 0xe3a610a9e9c2538full,
-    0x8c4a9386cf2fd8e6ull, 0x14ff4da9fa234c49ull, 0x492c90e254c2211bull,
-    0x7e0e4427fc8f0193ull, 0x4a5716ee6ab72ddaull, 0x2cf23ec7fd942f4aull,
-    0x1ebb848cca4b183ull,
-};
-
-constexpr std::uint64_t kPaClearClips[] = {
-    0x7f90d705fc765c4cull, 0x70eff45c2126fcddull, 0x2273e444dd511ecaull,
-    0xa4dc3cb107a1736bull, 0xe864ca9d4acf3cf3ull, 0xe6a2973bb456bc21ull,
-    0x81f17d2cd694f4deull, 0x592d0f762e74c5ffull,
-};
-
-constexpr std::uint64_t kPaCivilClips[] = {
-    0xf933289bcf483bebull, 0x1397bdb2ad7f90caull, 0x8485ed56bc4b82b1ull,
-    0x2be4bbe28a87861cull, 0x832efc97c76d566ull,  0xcc4b21640a71e8feull,
-    0x53c585048a5bf4aaull, 0x79462fdbbd9549d8ull, 0x73270f396ffbf143ull,
-    0xbe271bce17f46ec0ull, 0x2a616df80e0db6deull, 0x4d4c2d7c3f1a356bull,
-};
-
-constexpr std::uint64_t kPaDistortClips[] = {
-    0xb18b4ebb4e4bd88dull, 0x2f72e50b969955ull,   0xd32971594b728817ull,
-    0x8687e05114e5a2e9ull, 0xfe9fd3b5bc237cd1ull, 0xa30849ef615837eaull,
-    0xe9acd4144137bcdbull, 0xfdbff26f5bcc9acbull, 0x9c04fad04492c4d4ull,
-    0x1c661047bffb328bull,
-};
-
-constexpr std::array<std::uint64_t, game::kFloorKindCount> kPaLiftClipByKind = {{
-    0x5e1cf7695ca6cd0bull,
-    0xf92e6a92d4ee05a0ull,
-    0x9bf94303555b754eull,
-    0x963636405e9b9771ull,
-    0x45bf4eb58faa17baull,
-    0xa045045bf7866b4full,
-    0x62d2f3cdb37cf63cull,
-    0x5dca2ffd04af0d65ull,
-    0xaa5c99041d038446ull,
-    0xa60642ebd915f28ull,
-    0xa9f24cdfa4fbe7ebull,
-    0xfd6e7342003e16daull,
-    0xebb8a76a51b130a1ull,
-    0x10138e5bf5e47fecull,
-    0xaf85350fd684667ull,
-    0x7606048abe81715dull,
-    0x8a80831d76bb4500ull,
-    0x21ab13d353b422c3ull,
-    0x26d0cc5a61a78f8eull,
-    0xc57cd8a94ee7e2afull,
-    0ull,
-}};
-
-struct ConvVoiceTracker {
-    Entity entity = entt::null;
-    game::NpcId npc = game::kInvalidNpc;
-    game::DialogueId node = game::kNoDialogue;
-    std::uint64_t lineHash = 0u;
-};
-
-struct PaAnnounceTracker {
-    int lastFloor = game::FloorRegistry::kNoFloor;
-    std::uint64_t lastTick = 0u;
-    std::uint64_t floorEnterTick = 0u;
-    std::uint64_t nextSirenTick = 0u;
-    std::uint64_t nextAmbientTick = 0u;
-    bool liftAnnounced = false;
-    bool wasSirenHowling = false;
-    std::uint64_t recent[kPaRecentCap] = {};
-    std::uint8_t recentCursor = 0u;
-};
-
-ConvVoiceTracker g_convVoice{};
-PaAnnounceTracker g_paTracker{};
-
-bool npc_wearing_respirator(const Registry& reg, Entity ent,
-                            const game::NpcPool& pool, game::NpcId id) {
-    if (!pool.valid(id) || !reg.valid(ent)) return false;
-    const game::Equipped* eq = reg.try_get<const game::Equipped>(ent);
-    if (!eq) return false;
-    const game::ItemId headItem =
-        game::equipped_item(pool.inventory(id), *eq, game::kSenseSlot);
-    return game::item_valid(headItem) && game::item_def(headItem).resist[5] > 0;
-}
-
-void speak_dialogue_if_changed(const GameUiDispatchCtx& ctx) {
-    if (!ctx.convLine || ctx.convLine[0] == '\0' || !ctx.audioSys ||
-        !ctx.audioSys->is_device_open() || ctx.activeLayer == kInvalidLayer ||
-        !ctx.reg.valid(ctx.convEntity) || !ctx.pool.valid(ctx.convNpc)) {
-        return;
-    }
-    const std::uint64_t lineHash = audio::vpk_fnv1a64(ctx.convLine);
-    if (g_convVoice.entity == ctx.convEntity && g_convVoice.npc == ctx.convNpc &&
-        g_convVoice.node == ctx.convState.node && g_convVoice.lineHash == lineHash) {
-        return;
-    }
-    g_convVoice.entity = ctx.convEntity;
-    g_convVoice.npc = ctx.convNpc;
-    g_convVoice.node = ctx.convState.node;
-    g_convVoice.lineHash = lineHash;
-
-    const auto* tr = ctx.reg.try_get<const Transform>(ctx.convEntity);
-    if (!tr || tr->layer != ctx.activeLayer) return;
-    const World& sw = ctx.stack.layer(ctx.activeLayer);
-    const GravityFrame gf = steer_frame_of(&sw.gravity());
-    const auto* box = ctx.reg.try_get<const AABB>(ctx.convEntity);
-    const vec3 mouthPos = box ? game::body_eye(tr->pos, box->half, gf) : tr->pos;
-    const game::SpeechVoiceIdentity vid =
-        game::speech_voice_identity(ctx.pool, ctx.convNpc);
-    float pitchScale =
-        std::pow(2.0f, static_cast<float>(vid.pitchOffsetCents) / 1200.0f);
-    const bool masked = npc_wearing_respirator(ctx.reg, ctx.convEntity, ctx.pool, ctx.convNpc);
-    const float levelDb = masked ? 59.0f : 62.0f;
-    if (masked) pitchScale *= 0.985f;
-    const std::uint32_t tok = game::noise_actor_token(
-        static_cast<std::uint32_t>(entt::to_integral(ctx.convEntity)));
-    (void)ctx.audioSys->play_speech(
-        ctx.convLine, mouthPos, levelDb, tok, pitchScale, sw.grid(),
-        &ctx.nav.sound_field(), sw.subfields().find<CellType>(kSubMaterialName));
-}
-
-bool pa_in_recent(std::uint64_t key) {
-    for (std::uint64_t k : g_paTracker.recent) {
-        if (k == key) return true;
-    }
-    return false;
-}
-
-void pa_remember(std::uint64_t key) {
-    const std::size_t pos = g_paTracker.recentCursor % kPaRecentCap;
-    g_paTracker.recent[pos] = key;
-    g_paTracker.recentCursor = static_cast<std::uint8_t>((pos + 1u) % kPaRecentCap);
-}
-
-std::uint64_t pa_pick_fresh(const std::uint64_t* pool, std::size_t count,
-                            std::uint32_t seed) {
-    if (!pool || count == 0u) return 0ull;
-    const std::size_t start = static_cast<std::size_t>(seed % count);
-    for (std::size_t step = 0u; step < count; ++step) {
-        const std::uint64_t cand = pool[(start + step) % count];
-        if (!pa_in_recent(cand)) return cand;
-    }
-    return pool[start];
-}
-
-void play_pa_clip(const GameUiDispatchCtx& ctx, std::uint64_t clipKey, float levelDb) {
-    if (clipKey == 0ull || !ctx.audioSys || !ctx.audioSys->is_device_open() ||
-        ctx.activeLayer == kInvalidLayer || !ctx.reg.valid(ctx.player)) {
-        return;
-    }
-    const auto* tr = ctx.reg.try_get<const Transform>(ctx.player);
-    if (!tr || tr->layer != ctx.activeLayer) return;
-    const World& sw = ctx.stack.layer(ctx.activeLayer);
-    const vec3 paPos =
-        wrap_pos(tr->pos + sw.gravity().up_vector() * 2.4f, kWorldExtent);
-    if (ctx.audioSys->play_speech_key(
-            clipKey, paPos, levelDb, kPaActorToken, 1.0f, sw.grid(),
-            &ctx.nav.sound_field(),
-            sw.subfields().find<CellType>(kSubMaterialName))) {
-        pa_remember(clipKey);
-    }
-}
-
-void step_pa_announcements(const GameUiDispatchCtx& ctx) {
-    if (ctx.shell.screen != AppScreen::Playing || !ctx.audioSys ||
-        !ctx.audioSys->is_device_open() || ctx.activeLayer == kInvalidLayer ||
-        !ctx.reg.valid(ctx.player)) {
-        return;
-    }
-    const std::uint64_t tick = ctx.simTick;
-    const std::uint64_t kHz = static_cast<std::uint64_t>(kSimHz);
-    if (tick < g_paTracker.lastTick) {
-        g_paTracker = PaAnnounceTracker{};
-    }
-    g_paTracker.lastTick = tick;
-
-    if (ctx.currentFloor != g_paTracker.lastFloor) {
-        g_paTracker.lastFloor = ctx.currentFloor;
-        g_paTracker.floorEnterTick = tick;
-        g_paTracker.liftAnnounced = false;
-        g_paTracker.wasSirenHowling = false;
-        g_paTracker.nextSirenTick = 0u;
-        const std::uint32_t j =
-            giga::hash2(static_cast<std::uint32_t>(ctx.currentFloor),
-                        static_cast<std::uint32_t>(tick));
-        g_paTracker.nextAmbientTick = tick + (75u + (j % 55u)) * kHz;
-    }
-
-    const std::int16_t fl = static_cast<std::int16_t>(ctx.currentFloor);
-    const bool samosborStart =
-        game::chronicle_floor_recent(ctx.chron, fl, game::kVerbAnomaly, tick) > 0u;
-    const bool samosborEnd =
-        game::chronicle_floor_recent(ctx.chron, fl, game::kVerbSamosborEnd, tick) > 0u;
-    const bool sirenHowling = samosborStart && !samosborEnd;
-
-    const std::uint32_t seed =
-        giga::hash2(static_cast<std::uint32_t>(ctx.currentFloor),
-                    static_cast<std::uint32_t>(tick / kHz));
-
-    if (sirenHowling && !g_paTracker.wasSirenHowling) {
-        g_paTracker.wasSirenHowling = true;
-        g_paTracker.nextSirenTick = tick + 34u * kHz;
-        play_pa_clip(ctx, pa_pick_fresh(kPaWarnClips, std::size(kPaWarnClips), seed), 84.0f);
-        return;
-    }
-    if (!sirenHowling && g_paTracker.wasSirenHowling) {
-        g_paTracker.wasSirenHowling = false;
-        g_paTracker.nextSirenTick = 0u;
-        g_paTracker.nextAmbientTick = tick + 90u * kHz;
-        play_pa_clip(ctx, pa_pick_fresh(kPaClearClips, std::size(kPaClearClips), seed), 82.0f);
-        return;
-    }
-    if (sirenHowling && tick >= g_paTracker.nextSirenTick) {
-        g_paTracker.nextSirenTick = tick + (32u + (seed % 16u)) * kHz;
-        play_pa_clip(ctx, pa_pick_fresh(kPaActiveClips, std::size(kPaActiveClips), seed), 85.0f);
-        return;
-    }
-
-    if (!g_paTracker.liftAnnounced && tick >= g_paTracker.floorEnterTick + (kHz + kHz / 2u)) {
-        g_paTracker.liftAnnounced = true;
-        if (const game::FloorRow* row = ctx.floors.at(ctx.currentFloor)) {
-            const std::size_t ki = static_cast<std::size_t>(row->kind);
-            if (ki < game::kFloorKindCount && kPaLiftClipByKind[ki] != 0ull) {
-                play_pa_clip(ctx, kPaLiftClipByKind[ki], 79.0f);
-                return;
-            }
-        }
-    }
-
-    if (!sirenHowling && ctx.shell.window == UiWindow::None &&
-        tick >= g_paTracker.nextAmbientTick) {
-        g_paTracker.nextAmbientTick = tick + (110u + (seed % 50u)) * kHz;
-        bool distorted = false;
-        if (const game::FloorRow* row = ctx.floors.at(ctx.currentFloor);
-            row && row->tier >= 140u) {
-            distorted = (seed % 3u) != 0u;
-        }
-        if (const auto* nr = ctx.reg.try_get<const game::NpcRef>(ctx.player);
-            nr && ctx.pool.valid(nr->id)) {
-            const game::RpgStats& r = ctx.pool.rpg(nr->id);
-            const std::uint16_t maxP = game::max_psi(r);
-            if (maxP > 0u &&
-                static_cast<std::uint32_t>(r.psi) * 100u <
-                    static_cast<std::uint32_t>(maxP) * 45u) {
-                distorted = true;
-            }
-        }
-        if (distorted) {
-            play_pa_clip(
-                ctx, pa_pick_fresh(kPaDistortClips, std::size(kPaDistortClips), seed),
-                78.0f);
-        } else {
-            play_pa_clip(
-                ctx, pa_pick_fresh(kPaCivilClips, std::size(kPaCivilClips), seed),
-                79.0f);
-        }
-    }
-}
-
-}
 
 void sync_mouse_capture(InputState& input, SDL_Window* window, bool on) {
     input.set_mouselook(on);
@@ -428,6 +153,7 @@ void sort_and_merge_inventory(game::Inventory& inv, game::Equipped& eq,
     int oldToNew[game::kInvSlots];
     for (int i = 0; i < game::kInvSlots; ++i) oldToNew[i] = i;
 
+    // Слияние неполных одинаковых стеков (не трогая экипированные, чтобы не потерять индекс)
     for (int i = 0; i < game::kInvSlots; ++i) {
         game::ItemSlot& dst = inv.slots[i];
         if (!game::item_valid(dst.item) || dst.count == 0u) continue;
@@ -649,7 +375,7 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
     policy.allowUse = true;
     policy.rpg = ctx.reg.try_get<const game::RpgStats>(ctx.player);
     const game::PerkMask allowedPerks =
-        game::perks_allowed({.view = &ctx.condView, .self = ctx.player});
+        game::perks_allowed({.view = &ctx.condView, .self = {ctx.player}});
     policy.perksAllowed = &allowedPerks;
     policy.maxHp = static_cast<std::uint16_t>(
         std::max<int>(0, ctx.pool.max_hp(nrInv->id)));
@@ -2064,10 +1790,7 @@ void draw_program_boards(GameUiDispatchCtx& ctx) {
 }
 
 void draw_conversation_modal(GameUiDispatchCtx& ctx) {
-    if (ctx.shell.window != UiWindow::Conversation) {
-        g_convVoice = {};
-        return;
-    }
+    if (ctx.shell.window != UiWindow::Conversation) return;
     bool convValid = ctx.reg.valid(ctx.convEntity) &&
                      ctx.pool.valid(ctx.convNpc) &&
                      ctx.pool.alive(ctx.convNpc) && ctx.reg.valid(ctx.player);
@@ -2083,12 +1806,10 @@ void draw_conversation_modal(GameUiDispatchCtx& ctx) {
         convValid = dx * dx + dy * dy + dz * dz <= reach * reach;
     }
     if (!convValid) {
-        g_convVoice = {};
         ctx.shell.close_window();
         sync_mouse_capture(ctx, ctx.shell.playing() && !ctx.showConsole);
         return;
     }
-    speak_dialogue_if_changed(ctx);
     const game::ConvContext cctx = build_conv_ctx(ctx);
     game::ConvOption opts[game::kConvMaxOptions];
     const std::size_t nOpts =
@@ -2101,7 +1822,6 @@ void draw_conversation_modal(GameUiDispatchCtx& ctx) {
     draw_program_boards(ctx);
     if (cr.option >= 0) ctx.convAnswerWanted = cr.option;
     if (cr.wantClose) {
-        g_convVoice = {};
         ctx.shell.close_window();
         sync_mouse_capture(ctx, ctx.shell.playing() && !ctx.showConsole);
     }
@@ -2784,10 +2504,7 @@ void draw_loading_frame(gpu::VulkanRenderer& renderer, gpu::ImGuiLayer& hud,
 }
 
 void draw_game_ui_dispatch(GameUiDispatchCtx& ctx) {
-    if (ctx.shell.screen == AppScreen::Playing) {
-        draw_playing_hud(ctx);
-        step_pa_announcements(ctx);
-    }
+    if (ctx.shell.screen == AppScreen::Playing) draw_playing_hud(ctx);
     if (ctx.showHud && (ctx.shell.screen == AppScreen::Playing ||
                         ctx.shell.screen == AppScreen::Pause)) {
         draw_fps_line(ctx);

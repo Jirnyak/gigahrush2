@@ -162,6 +162,7 @@ QueueFamilies find_queues(VkPhysicalDevice dev, VkSurfaceKHR surface) {
 }
 
 int score_device(const VkPhysicalDeviceProperties& p) {
+    // CullPush = 128 B; raymarch.frag + light grid require >= 12 per-stage SSBOs
     if (p.limits.maxPushConstantsSize < 128u ||
         p.limits.maxPerStageDescriptorStorageBuffers < 12u)
         return -1;
@@ -172,27 +173,7 @@ int score_device(const VkPhysicalDeviceProperties& p) {
     return s;
 }
 
-}
-
-GpuClass classify_gpu(const VkPhysicalDeviceProperties& p) noexcept {
-    if (p.vendorID == 0x106Bu || std::strstr(p.deviceName, "Apple") != nullptr)
-        return GpuClass::AppleTbdr;
-    if (p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)
-        return GpuClass::Discrete;
-    if (p.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU)
-        return GpuClass::Integrated;
-    return GpuClass::Software;
-}
-
-const char* gpu_class_name(GpuClass c) noexcept {
-    switch (c) {
-        case GpuClass::Discrete:   return "discrete";
-        case GpuClass::AppleTbdr:  return "apple-tbdr";
-        case GpuClass::Integrated: return "integrated";
-        case GpuClass::Software:   return "software";
-    }
-    return "unknown";
-}
+} // namespace
 
 bool VulkanDevice::init(SDL_Window* window, bool enableValidation) {
     if (instance != VK_NULL_HANDLE) destroy();
@@ -334,8 +315,9 @@ bool VulkanDevice::init(SDL_Window* window, bool enableValidation) {
         destroy();
         return false;
     }
-    gpuClass = classify_gpu(props);
 
+    // Timestamp width is a property of the QUEUE FAMILY, not of the device, so
+    // it has to be re-read for the family we actually settled on (gpu_timer.h).
     {
         std::uint32_t n = 0;
         vkGetPhysicalDeviceQueueFamilyProperties(physical, &n, nullptr);
@@ -397,10 +379,9 @@ bool VulkanDevice::init(SDL_Window* window, bool enableValidation) {
     vkGetDeviceQueue(device, families.present, 0, &presentQueue);
 
     std::fprintf(stderr,
-                 "[vk] device: %s [%s] | api %u.%u.%u | queues g=%u p=%u | "
+                 "[vk] device: %s | api %u.%u.%u | queues g=%u p=%u | "
                  "validation=%d\n",
-                 props.deviceName, gpu_class_name(gpuClass),
-                 VK_VERSION_MAJOR(props.apiVersion),
+                 props.deviceName, VK_VERSION_MAJOR(props.apiVersion),
                  VK_VERSION_MINOR(props.apiVersion),
                  VK_VERSION_PATCH(props.apiVersion), families.graphics,
                  families.present, static_cast<int>(validation));
@@ -518,7 +499,6 @@ bool VulkanDevice::init_headless(bool enableValidation) {
         destroy();
         return false;
     }
-    gpuClass = classify_gpu(props);
 
     {
         std::uint32_t n = 0;
@@ -616,7 +596,6 @@ void VulkanDevice::destroy() {
     presentQueue = VK_NULL_HANDLE;
     families = {};
     props = {};
-    gpuClass = GpuClass::Discrete;
     graphicsTimestampValidBits = 0;
     pfnGetMemProps2 = nullptr;
     validation = false;
@@ -685,10 +664,9 @@ void write_device_report(const VulkanDevice& dev, const char* when) {
     }
     std::fprintf(stderr, "[report] ===== машина (%s) =====\n", when);
     std::fprintf(stderr,
-                 "[report] GPU: %s | тип %s (%s) | api %u.%u.%u | драйвер raw "
+                 "[report] GPU: %s | тип %s | api %u.%u.%u | драйвер raw "
                  "0x%08X | vendor 0x%04X\n",
-                 p.deviceName, kind, gpu_class_name(dev.gpuClass),
-                 VK_VERSION_MAJOR(p.apiVersion),
+                 p.deviceName, kind, VK_VERSION_MAJOR(p.apiVersion),
                  VK_VERSION_MINOR(p.apiVersion), VK_VERSION_PATCH(p.apiVersion),
                  static_cast<std::uint32_t>(p.driverVersion),
                  static_cast<std::uint32_t>(p.vendorID));

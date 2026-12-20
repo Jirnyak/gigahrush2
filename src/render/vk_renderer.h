@@ -16,6 +16,7 @@ struct SDL_Window;
 
 namespace giga::gpu {
 
+// Биты декомпозиции GIGA_SKIP — зеркала в raymarch.frag, prop.frag и cull.comp
 inline constexpr std::uint32_t kSkipRmSub     = 1u << 0u;
 inline constexpr std::uint32_t kSkipRmMed     = 1u << 1u;
 inline constexpr std::uint32_t kSkipRmAo      = 1u << 2u;
@@ -113,7 +114,7 @@ struct VulkanRenderer {
 
     VkSemaphore imageAvailable[kMaxFramesInFlight] = {};
     VkFence inFlight[kMaxFramesInFlight] = {};
-    std::vector<VkSemaphore> renderFinished;
+    std::vector<VkSemaphore> renderFinished; // one per swapchain image
     std::vector<VkFence> imagesInFlight;
 
     std::uint32_t currentFrame = 0;
@@ -137,6 +138,7 @@ struct VulkanRenderer {
 
     VkCommandBuffer current_cmd() const { return cmd[currentFrame]; }
 
+    // Копию пишет следующий end_frame до present: после vkQueuePresentKHR образ свопчейна не наш
     void request_capture(VkBuffer dst, VkExtent2D extent) {
         captureTo_ = dst;
         captureExtent_ = extent;
@@ -145,56 +147,35 @@ struct VulkanRenderer {
     bool capture_done() const { return captureDone_; }
     void clear_capture() { captureTo_ = VK_NULL_HANDLE; captureDone_ = false; }
 
+    // Owned swapchain access for the cube pass (viewport, extent, format).
     const VulkanSwapchain& swap() const { return *swapchain_; }
-    VkExtent2D scene_extent() const { return sceneExtent_; }
-    float render_scale() const { return activeRenderScale_; }
-    static VkExtent2D active_scene_extent(VkDevice device, VkExtent2D fallback,
-                                          std::uint32_t* outGen = nullptr) noexcept;
     bool recreate(SDL_Window* window);
 
 private:
     VulkanSwapchain* swapchain_ = nullptr;
     VkBuffer captureTo_ = VK_NULL_HANDLE;
-    VkExtent2D captureExtent_{0, 0};
+    VkExtent2D captureExtent_{0, 0}; // extent, под который сайзился буфер
     bool captureDone_ = false;
-    VkExtent2D sceneExtent_{0, 0};
-    float baseRenderScale_ = 1.0f;
-    float activeRenderScale_ = 1.0f;
-    float desiredRenderScale_ = 1.0f;
-    bool scaleProfileApplied_ = false;
-    bool sceneScaleDirty_ = false;
-    std::uint32_t sceneTargetGen_ = 0;
-
-    VkImage hdrImages_[kMaxFramesInFlight] = {};
-    VkImageView hdrViews_[kMaxFramesInFlight] = {};
-    VkImage depthImages_[kMaxFramesInFlight] = {};
-    VkImageView depthViews_[kMaxFramesInFlight] = {};
-    VkFramebuffer sceneFramebuffers_[kMaxFramesInFlight] = {};
-    std::vector<VkFramebuffer> postFramebuffers_;
+    VkFramebuffer sceneFramebuffer_ = VK_NULL_HANDLE; // hdrView + depthView
+    std::vector<VkFramebuffer> postFramebuffers_;     // по свопчейн-имиджу
 
     VkDescriptorSetLayout postSetLayout_ = VK_NULL_HANDLE;
     VkDescriptorPool postPool_ = VK_NULL_HANDLE;
-    VkDescriptorSet postSets_[kMaxFramesInFlight] = {};
+    VkDescriptorSet postSet_ = VK_NULL_HANDLE;
     VkPipelineLayout postLayout_ = VK_NULL_HANDLE;
     VkPipeline postPipeline_ = VK_NULL_HANDLE;
-    VkImageView boundPostHdrViews_[kMaxFramesInFlight] = {};
+    VkImageView boundPostHdrView_ = VK_NULL_HANDLE;
     VkDeviceSize hdrTalliedBytes_ = 0;
     VkDeviceSize depthTalliedBytes_ = 0;
     bool sceneMemShared_ = false;
-    bool depthLazy_ = false;
     bool imageAcquired_ = false;
     bool inScenePass_ = false;
     bool inPostPass_ = false;
 
-    void configure_scale_profile();
-    void update_render_scale_target();
-    bool apply_scene_scale();
     bool create_render_pass();
     bool create_post_render_pass();
     bool create_scene_targets();
     void destroy_scene_targets();
-    bool create_scene_framebuffers();
-    void destroy_scene_framebuffers();
     bool create_framebuffers();
     void destroy_framebuffers();
     bool create_post_descriptors();
@@ -209,4 +190,4 @@ private:
     void begin_render_pass(float r, float g, float b);
 };
 
-}
+} // namespace giga::gpu

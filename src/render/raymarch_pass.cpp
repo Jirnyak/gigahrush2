@@ -21,10 +21,12 @@ namespace giga::gpu {
 
 namespace {
 
+// Зеркало блока MarchUbo в shaders/raymarch.frag (std140): поле здесь без поля там ломает чтение
 struct MarchUbo {
     mat4 invViewProj;
-    vec4 timeParams;
+    vec4 timeParams; // x = timeSec, z = skip mask
 };
+// mat4 64 Б + timeParams 16 Б = 80 Б.
 static_assert(sizeof(MarchUbo) == 80, "MarchUbo must match the shader block");
 static_assert(offsetof(MarchUbo, invViewProj) == 0 &&
               offsetof(MarchUbo, timeParams) == 64,
@@ -360,6 +362,7 @@ bool RaymarchPass::create_pipeline(VkRenderPass renderPass,
                                    const char* shaderDir) {
     std::vector<char> vsrc, fsrc;
     if (!read_spv(join(shaderDir, "raymarch.vert.spv"), vsrc)) return false;
+    // Без текстур — свой модуль: текстурный статически объявляет массивы сэмплеров, которых тогда нет
     const char* fragSpv = textured_ ? "raymarch_tex.frag.spv" : "raymarch.frag.spv";
     if (!read_spv(join(shaderDir, fragSpv), fsrc)) return false;
 
@@ -411,6 +414,8 @@ bool RaymarchPass::create_pipeline(VkRenderPass renderPass,
     cb.attachmentCount = 1;
     cb.pAttachments = &cba;
 
+    // The marcher IS the depth source: ALWAYS + write, gl_FragDepth per pixel.
+    // Raster passes after it keep their LESS test and occlude correctly.
     VkPipelineDepthStencilStateCreateInfo ds{};
     ds.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
     ds.depthTestEnable = VK_TRUE;
@@ -744,21 +749,10 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
     if (eyeCount == 0 || eyeCount > static_cast<std::uint32_t>(kStereoEyes)) return;
     if (fullExtent.width == 0 || fullExtent.height == 0) return;
     sync_pool_binding();
-    std::uint32_t sceneGen = 0u;
-    const VkExtent2D effExtent =
-        eyeCount == 1u
-            ? VulkanRenderer::active_scene_extent(dev_->device, fullExtent, &sceneGen)
-            : fullExtent;
-    const ScreenRect scaledEye0{0, 0, static_cast<int>(effExtent.width),
-                                static_cast<int>(effExtent.height)};
-    const ScreenRect* useRects = eyeCount == 1u ? &scaledEye0 : eyeRects;
-    const VkExtent2D he{(effExtent.width + 1u) / 2u, (effExtent.height + 1u) / 2u};
+    const VkExtent2D he{(fullExtent.width + 1u) / 2u, (fullExtent.height + 1u) / 2u};
     if (he.width != halfExtent_.width || he.height != halfExtent_.height) {
         if (halfExtent_.width != 0u || halfExtent_.height != 0u) {
-            const bool rendererSynced =
-                (sceneGen != 0u && sceneGen != lastSyncedSceneGen_);
-            if (!rendererSynced && vkDeviceWaitIdle(dev_->device) != VK_SUCCESS)
-                return;
+            if (vkDeviceWaitIdle(dev_->device) != VK_SUCCESS) return;
             destroy_half_targets();
         }
         if (!create_half_targets(he)) {
@@ -766,10 +760,11 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
             return;
         }
     }
-    if (sceneGen != 0u) lastSyncedSceneGen_ = sceneGen;
     const std::uint32_t f =
         frameIndex % static_cast<std::uint32_t>(kMaxFramesInFlight);
 
+    // Рендер-пасс открывается ОДИН раз на все глаза: у halfPass_ загрузка
+    // очисткой, и второй Begin стёр бы свет первого глаза начисто.
     VkRenderPassBeginInfo rp{};
     rp.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
     rp.renderPass = halfPass_;
@@ -802,7 +797,8 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
         u->timeParams = vec4{pushes[e].torus.w, 0.0f,
                              static_cast<float>(skipMask), 0.0f};
 
-        const ScreenRect h = half_res_rect(useRects[e]);
+        // Прямоугольник глаза в полурезной цели — вывод в [stereo_layout.h].
+        const ScreenRect h = half_res_rect(eyeRects[e]);
         if (h.w <= 0 || h.h <= 0) continue;
         VkViewport vp{};
         vp.x = static_cast<float>(h.x);
@@ -917,9 +913,8 @@ void RaymarchPass::destroy() {
     poolGen_ = 0;
     boundPoolBuf_ = VK_NULL_HANDLE;
     boundPoolBytes_ = 0;
-    lastSyncedSceneGen_ = 0;
     mirror_ = nullptr;
     dev_ = nullptr;
 }
 
-}
+} // namespace giga::gpu

@@ -91,9 +91,9 @@ void main() {
     uint dynWorstPack = 0u;
 
     if (activeCount > staticCount && pc.dynBucketDim > 0u && period > 0.0) {
-        float invBucketM = float(pc.dynBucketDim) * invPeriod;
+        float bucketM = period / float(pc.dynBucketDim);
         uint mask = pc.dynBucketDim - 1u;
-        ivec3 bi = ivec3(floor(cellCenter * invBucketM));
+        ivec3 bi = ivec3(floor(cellCenter / bucketM));
         uint bx = uint(bi.x) & mask;
         uint by = uint(bi.y) & mask;
         uint bz = uint(bi.z) & mask;
@@ -101,11 +101,10 @@ void main() {
                      bz * pc.dynBucketDim * pc.dynBucketDim) *
                     (1u + pc.dynBucketSlots);
         uint cnt = uDynBuckets[base];
-        bool fallback = (cnt == kDynFallback);
-        uint loopEnd = fallback ? activeCount : min(cnt, pc.dynBucketSlots);
-        uint loopStart = fallback ? staticCount : 0u;
+        uint loopEnd = (cnt == kDynFallback) ? activeCount : min(cnt, pc.dynBucketSlots);
+        uint loopStart = (cnt == kDynFallback) ? staticCount : 0u;
         for (uint k = loopStart; k < loopEnd; ++k) {
-            uint i = fallback ? k : uDynBuckets[base + 1u + k];
+            uint i = (cnt == kDynFallback) ? k : uDynBuckets[base + 1u + k];
             if (i < staticCount || i >= activeCount) continue;
             if (uPointLights[i].colorIntensity.w <= kTombstone) continue;
             vec4 pr = uPointLights[i].posRadius;

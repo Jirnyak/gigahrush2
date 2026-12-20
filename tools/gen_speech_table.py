@@ -42,7 +42,6 @@ CSV_PATH = os.path.join(REPO, "data", "speech_lines.csv")
 META_CSV_PATH = os.path.join(REPO, "assets", "lore", "speech_causal_meta.csv")
 COND_CSV_PATH = os.path.join(REPO, "data", "conditions.csv")
 VERB_CSV_PATH = os.path.join(REPO, "data", "verbs.csv")
-VOICE_CAST_CSV = os.path.join(REPO, "tools", "tts_voiceover", "voice_cast.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "speech_table.cpp")
 
 FLAG_BITS = {
@@ -157,22 +156,9 @@ def load_sidecar_meta():
     return out
 
 
-def load_voice_cast():
-    if not os.path.exists(VOICE_CAST_CSV):
-        return {}
-    out = {}
-    with open(VOICE_CAST_CSV, encoding="utf-8", newline="") as fh:
-        for idx, r in enumerate(csv.DictReader(fh)):
-            key = (r.get("voice_id") or "").strip()
-            if key:
-                out[key] = idx
-    return out
-
-
 def main():
     cond_ids = load_id_map(COND_CSV_PATH)
     verb_ids = load_id_map(VERB_CSV_PATH)
-    voice_ids = load_voice_cast()
     sidecar = load_sidecar_meta()
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
@@ -282,22 +268,16 @@ def main():
         if sit == "HIDE" and (flags & FLAG_BITS["Loud"]) != 0:
             die("line %d: HIDE line must not carry Loud flag" % line_no)
 
-        arch_name = ((sc.get("actor_archetype") or "").strip() if sc is not None else "")
-        if arch_name and arch_name in voice_ids:
-            voice_idx = voice_ids[arch_name]
-        else:
-            voice_idx = 0xFFFF
-
         is_cond = 0 if (when_id != 0xFFFF or verb_id != 0xFF) else 1
         slot = ANY_SLOT if fac == "ANY" else FACTIONS.index(fac)
         parsed.append((SITUATIONS.index(sit), slot, is_cond, -prio, text, sit,
-                       fac, when_id, verb_id, after_id, prio, flags, voice_idx))
+                       fac, when_id, verb_id, after_id, prio, flags))
 
     parsed.sort(key=lambda t: (t[0], t[1], t[2], t[3]))
 
     buckets = {}
     cond_counts = {}
-    for idx, (si, slot, is_cond, _negp, _text, _sit, _fac, _wi, _vi, _ai, _pr, _fl, _vx) in enumerate(parsed):
+    for idx, (si, slot, is_cond, _negp, _text, _sit, _fac, _wi, _vi, _ai, _pr, _fl) in enumerate(parsed):
         b = buckets.setdefault((si, slot), [idx, 0])
         b[1] += 1
         if idx < b[0]:
@@ -321,12 +301,12 @@ def main():
 
     text_rows = []
     meta_rows = []
-    for si, slot, _is_cond, _negp, text, sit, fac, wi, vi, ai, pr, fl, vx in parsed:
+    for si, slot, _is_cond, _negp, text, sit, fac, wi, vi, ai, pr, fl in parsed:
         text_rows.append("    /* %-7s %-11s */ %s," % (sit, fac, cpp_string(text)))
         w_tok = "kNoCond" if wi == 0xFFFF else ("%uu" % wi)
         v_tok = "kVerbNone" if vi == 0xFF else ("%uu" % vi)
         a_tok = "kVerbNone" if ai == 0xFF else ("%uu" % ai)
-        meta_rows.append("    {%s, %s, %s, %uu, %uu, %uu}," % (w_tok, v_tok, a_tok, pr, fl, vx))
+        meta_rows.append("    {%s, %s, %s, %uu, %uu, 0u}," % (w_tok, v_tok, a_tok, pr, fl))
 
     bucket_rows = []
     cond_count_rows = []

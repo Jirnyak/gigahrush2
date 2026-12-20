@@ -27,4 +27,4 @@ struct BasisTranscodeStats {
 BasisTranscodeStats basis_transcode(const float* pcm, std::size_t samples,
                                     std::vector<BasisFrame>& out);
 
-}
+} // namespace giga::audio

@@ -29,10 +29,11 @@ void spatial_pan_gain(const vec3& listenerPos, const CameraBasis& basis,
     const float invDist = 1.0f / std::sqrt(dist2);
     const vec3 dir{delta.x * invDist, delta.y * invDist, delta.z * invDist};
     const float dotRight = std::clamp(dot(basis.right, dir), -1.0f, 1.0f);
+    // asin(dotRight) keeps front/back symmetry and avoids a L/R snap behind the head
     const float pan = std::clamp(std::asin(dotRight) / kHalfPi, -1.0f, 1.0f);
     const float angle = (pan + 1.0f) * (kPi * 0.25f);
     outGainL = std::cos(angle) * gain01;
     outGainR = std::sin(angle) * gain01;
 }
 
-}
+} // namespace giga::audio

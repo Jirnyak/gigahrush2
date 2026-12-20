@@ -126,4 +126,4 @@ struct StateVariableFilter {
     }
 };
 
-}
+} // namespace giga::audio

@@ -15,6 +15,7 @@
 
 namespace giga::game {
 
+// Три ортонормальные оси тела в мировых координатах.
 struct BodyFrame {
     vec3 fwd{1.0f, 0.0f, 0.0f};
     vec3 left{0.0f, 1.0f, 0.0f};
@@ -23,14 +24,18 @@ struct BodyFrame {
 
 BodyFrame body_frame(const GravityFrame& g, vec3 look);
 
+// Поворот, кладущий оси части (x, y, z) на оси кадра (перёд, лево, верх).
 quat body_frame_quat(const BodyFrame& f);
 
+// Масштаб долей формы: H — рост вдоль оси гравитации, W — поперечник
+// (большая из двух касательных полуосей силуэта, ×2).
 struct BodyScale {
     float W = 0.0f;
     float H = 0.0f;
 };
 BodyScale body_scale(const GravityFrame& g, vec3 bodyHalf);
 
+// Поза одной части. `half` — в осях самой части; у сферы (r, r, r).
 struct PartPose {
     vec3 pos{0.0f, 0.0f, 0.0f};
     quat q{};
@@ -38,8 +43,8 @@ struct PartPose {
 };
 
 struct PartJoint {
-    vec3 inPart{0.0f, 0.0f, 0.0f};
-    vec3 inParent{0.0f, 0.0f, 0.0f};
+    vec3 inPart{0.0f, 0.0f, 0.0f};    // в осях самой части (якорь a связи)
+    vec3 inParent{0.0f, 0.0f, 0.0f};  // в осях родителя (якорь b связи)
 };
 PartJoint form_part_joint(FormId form, BodyScale s, std::uint16_t seg);
 
@@ -52,14 +57,8 @@ inline constexpr std::uint8_t form_role_seg(FormId form, FormRole role) {
 }
 
 struct GaitState {
-    float phase = 0.0f;
-    float amp = 0.0f;
-    float legScaleL = 1.0f;
-    float legScaleR = 1.0f;
-    float pelvisLift = 0.0f;
-    float footLiftL = 0.0f;
-    float footLiftR = 0.0f;
-    bool headFree = false;
+    float phase = 0.0f; // 0..1 — цикл из ДВУХ шагов (левая и правая нога)
+    float amp = 0.0f;   // 0..1 — доля пешей скорости; 0 = поза покоя ровно
 };
 
 struct SlotPoseInput {
@@ -82,7 +81,6 @@ const PoseDef& carry_pose_def(PoseId p);
 struct JointAngles {
     float pitch[kMaxFormSegs]{};
     float yaw[kMaxFormSegs]{};
-    float roll[kMaxFormSegs]{};
 };
 
 void form_pose_targets(FormId form, BodyScale s, const GaitState& g, const ActingPoseState& act,
@@ -91,17 +89,7 @@ void form_pose_targets(FormId form, BodyScale s, const GaitState& g, const Actin
 struct PoseDrive {
     JointAngles at;
     JointAngles rate;
-    vec3 lastRootPos{0.0f, 0.0f, 0.0f};
-    vec3 lastVel{0.0f, 0.0f, 0.0f};
-    float lastYaw = 0.0f;
-    float smoothAmp = 0.0f;
-    float smoothRoll = 0.0f;
-    float smoothLean = 0.0f;
-    float smoothClimb = 0.0f;
     std::uint8_t count = 0;
-    std::uint8_t lod = 0;
-    std::uint8_t partsLod = 0;
-    std::uint8_t hasHistory = 0;
 };
 
 std::uint16_t form_drive_pose(FormId form, BodyScale s, const BodyFrame& f, vec3 rootPos,
@@ -120,6 +108,8 @@ struct BodyPlan {
 inline constexpr float kFleshRestitution = 0.05f;
 inline constexpr float kFleshFriction = 0.8f;
 
+// Сегмент чужого корня: сущность-сегмент И сущность-линк несут этот маркер,
+// чтобы уборка корня (ребилд трупов при загрузке этажа) забирала всё тело.
 struct BodySegment {
     Entity root = entt::null;
 };
@@ -129,6 +119,7 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
                                   float restitution, float friction,
                                   const GravityFrame& gf, vec3 look);
 
+// Убрать сегменты и линки, чьи корни в списке (вызвать ДО destroy корней).
 void destroy_body_segments(Registry& reg, const std::vector<Entity>& roots);
 
 BodyFrame carrier_frame(const Registry& reg, Entity carrier,
@@ -148,4 +139,4 @@ std::uint32_t drop_carried(Registry& reg, Entity carrier, const vec3& forward,
 
 std::uint32_t attachment_reaper_step(Registry& reg);
 
-}
+} // namespace giga::game

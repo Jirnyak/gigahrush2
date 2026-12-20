@@ -26,8 +26,7 @@ static_assert(kMaterialStepCount == kMatCount, "шаг называет кажд
 
 namespace {
 
-constexpr float kStepMinSpeedMps = 0.15f;
-constexpr float kStepQuietSpeedSq = kStepMinSpeedMps * kStepMinSpeedMps;
+constexpr float kStepMinSpeedMps = 0.35f;
 constexpr float kStepRefMassKg = 70.0f;
 constexpr float kStepMinMassKg = 10.0f;
 
@@ -66,13 +65,13 @@ struct EncumbranceEffect {
 
 static EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t capacityG) {
     EncumbranceEffect out;
-    if (capacityG == 0) return out;
+    if (capacityG == 0) return out; // no budget known: no penalty, not an infinite one
 
     const float ratio = static_cast<float>(carriedG) / static_cast<float>(capacityG);
 
     out.noiseMult = 1.0f + kNoiseLoadGain * ratio;
 
-    if (ratio <= 1.0f) return out;
+    if (ratio <= 1.0f) return out; // inside the free band: nothing else applies
     out.overloaded = true;
 
     float scale = 1.0f / ratio;
@@ -147,12 +146,16 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         }
         const EncumbranceEffect eff = encumbrance_of(carriedG, capacityG);
 
+        // MASS = BODY + LOAD. This is the whole "no new mechanic" half: from here
+        // `E = m*v^2/2` and `p = m*v` see the pack without either law changing.
         const float bodyKg = body_mass_kg(pool.height_mm(id));
         view.get<Mass>(e).kg = bodyKg + static_cast<float>(carriedG) * 0.001f;
 
         Climb* climb = reg.try_get<Climb>(e);
         float paceAll = 1.0f;
         if (climb != nullptr) {
+            // Живая тяжесть у тела; без поля (стенды) — стандартная, мерило
+            // мира, как у сил хода (`body_forces`).
             const vec3 gHere =
                 gravity != nullptr
                     ? gravity->at(view.get<const Transform>(e).pos)
@@ -168,6 +171,8 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         const auto* grounded = reg.try_get<const GravityAffected>(e);
         const auto* vel = reg.try_get<const Velocity>(e);
         const float v2 = vel ? dot(vel->v, vel->v) : 0.0f;
+        // Касательная к тяге часть скорости — то, чем тело БЕЖИТ; подъём по
+        // ступеньке и посадка идут вдоль тяги и бегом не считаются.
         float vt2 = v2;
         if (vel != nullptr && gravity != nullptr) {
             const vec3 g = gravity->at(view.get<const Transform>(e).pos);
@@ -187,104 +192,58 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         ex.run = climb != nullptr && grounded != nullptr && grounded->grounded
                      ? run_load(std::sqrt(vt2), paceAll)
                      : 0.0f;
-    }
 
-    if (noiseField != nullptr) {
-        const GravityFrame gf = steer_frame_of(gravity);
-        auto stepView = reg.view<const BodyPlan, const Transform, const Velocity,
-                                 const GravityAffected, const AABB, Gait>();
-        for (auto e : stepView) {
-            const Transform& tr = stepView.get<const Transform>(e);
-            if (tr.layer != layer) continue;
-            if (!stepView.get<const GravityAffected>(e).grounded) continue;
-            if (reg.try_get<const Dead>(e) != nullptr ||
-                reg.try_get<const Corpse>(e) != nullptr)
-                continue;
-            const NpcRef* nr = reg.try_get<const NpcRef>(e);
-            if (nr != nullptr && (!pool.valid(nr->id) || !pool.alive(nr->id)))
-                continue;
-
-            const vec3& v = stepView.get<const Velocity>(e).v;
-            const float v2 = dot(v, v);
-            float vt2 = v2;
-            if (gravity != nullptr) {
-                const vec3 g = gravity->at(tr.pos);
-                const float gl2 = dot(g, g);
-                if (gl2 > 0.0f) {
-                    const float along = dot(v, g);
-                    vt2 = v2 - along * along / gl2;
-                    if (vt2 < 0.0f) vt2 = 0.0f;
-                }
-            }
-            if (!(vt2 > kStepQuietSpeedSq)) continue;
-
-            const AABB& box = stepView.get<const AABB>(e);
-            const float stride = step_stride_m(body_scale(gf, box.half).H);
-            if (!(stride > 0.0f)) continue;
-
-            Gait& gt = stepView.get<Gait>(e);
+        Gait& gt = reg.get_or_emplace<Gait>(e);
+        if (noiseField && grounded && grounded->grounded && vt2 > 0.25f) {
             if (gt.stepAtMetres > gt.metres) gt.stepAtMetres = gt.metres;
-            const float eps = 1e-4f * stride;
-            const float nextStrike = gt.stepAtMetres + stride;
-            if (gt.metres + eps < nextStrike) continue;
-
-            const float behind = gt.metres - nextStrike;
-            const std::uint32_t stepsPassed =
-                behind > 0.0f
-                    ? (1u + static_cast<std::uint32_t>(std::floor(behind / stride)))
-                    : 1u;
-            gt.stepAtMetres =
-                nextStrike + static_cast<float>(stepsPassed - 1u) * stride;
-            out.footsteps += stepsPassed;
-
-            const SoundRow step =
-                world != nullptr ? sole_step(*world, tr.pos, box.half) : SoundRow::Count;
-            if (step == SoundRow::Count) continue;
-
-            float noiseScale = 1.0f;
-            if (nr != nullptr) {
-                std::uint32_t carriedG = inventory_mass_g(pool.inventory(nr->id));
-                const std::uint32_t capacityG =
-                    carry_capacity_g(body_quantity(reg, e, Quantity::Carry, tick));
-                for (const Held& h : held)
-                    if (h.carrier == e) carriedG += h.g;
-                const float noiseQ = body_quantity(reg, e, Quantity::Noise, tick);
-                const float safeNoiseQ =
-                    (std::isfinite(noiseQ) && noiseQ > 0.0f) ? noiseQ : 0.0f;
-                noiseScale = encumbrance_of(carriedG, capacityG).noiseMult * safeNoiseQ;
-            }
-            if (!(noiseScale > 0.0f)) continue;
-
-            const std::uint32_t actorTok = noise_actor_token(
-                static_cast<std::uint32_t>(entt::to_integral(e)));
-            const float vTan = std::sqrt(vt2);
-            const float speedRatio =
-                std::max(vTan, kStepMinSpeedMps) / kWalkSpeedMps;
-            const Mass* massComp = reg.try_get<const Mass>(e);
-            const float totalKg = massComp != nullptr ? massComp->kg : kStepRefMassKg;
-            const float massRatio =
-                std::max(std::isfinite(totalKg) ? totalKg : kStepRefMassKg,
-                         kStepMinMassKg) /
-                kStepRefMassKg;
-            const float deltaDb =
-                30.0f * std::log10(speedRatio) +
-                15.0f * std::log10(massRatio) +
-                20.0f * std::log10(noiseScale);
-            NoiseProfile np = sound_noise(step);
-            np.levelDb += deltaDb;
-            if (np.levelDb > 0.0f)
-                noise_publish(*noiseField, layer, tr.pos, np, actorTok);
-            if (nr != nullptr) {
-                NoiseProfile cloth = sound_noise(SoundRow::StepCloth);
-                const float clothDb = cloth.levelDb + deltaDb;
-                const float capDb = np.levelDb - 3.0f;
-                cloth.levelDb = clothDb < capDb ? clothDb : capDb;
-                if (cloth.levelDb > 0.0f)
-                    noise_publish(*noiseField, layer, tr.pos, cloth, actorTok);
+            const float stride =
+                step_stride_m(static_cast<float>(pool.height_mm(id)) * 0.001f);
+            if (stride > 0.0f && gt.metres - gt.stepAtMetres >= stride) {
+                const float stepsPassed =
+                    std::floor((gt.metres - gt.stepAtMetres) / stride);
+                gt.stepAtMetres += stepsPassed * stride;
+                ++out.footsteps;
+                const vec3& pos = view.get<const Transform>(e).pos;
+                const AABB* box = reg.try_get<const AABB>(e);
+                const SoundRow step = world != nullptr && box != nullptr
+                                          ? sole_step(*world, pos, box->half)
+                                          : SoundRow::Count;
+                if (step != SoundRow::Count) {
+                    const float noiseQ = body_quantity(reg, e, Quantity::Noise, tick);
+                    const float safeNoiseQ =
+                        (std::isfinite(noiseQ) && noiseQ > 0.0f) ? noiseQ : 0.0f;
+                    const float noiseScale = eff.noiseMult * safeNoiseQ;
+                    if (noiseScale > 0.0f) {
+                        const std::uint32_t actorTok = noise_actor_token(
+                            static_cast<std::uint32_t>(entt::to_integral(e)));
+                        const float vTan = std::sqrt(vt2);
+                        const float speedRatio =
+                            std::max(vTan, kStepMinSpeedMps) / kWalkSpeedMps;
+                        const float totalKg = view.get<const Mass>(e).kg;
+                        const float massRatio =
+                            std::max(std::isfinite(totalKg) ? totalKg : kStepRefMassKg,
+                                     kStepMinMassKg) /
+                            kStepRefMassKg;
+                        const float deltaDb =
+                            30.0f * std::log10(speedRatio) +
+                            15.0f * std::log10(massRatio) +
+                            20.0f * std::log10(noiseScale);
+                        NoiseProfile np = sound_noise(step);
+                        np.levelDb += deltaDb;
+                        if (np.levelDb > 0.0f)
+                            noise_publish(*noiseField, layer, pos, np, actorTok);
+                        NoiseProfile cloth = sound_noise(SoundRow::StepCloth);
+                        const float clothDb = cloth.levelDb + deltaDb;
+                        const float capDb = np.levelDb - 3.0f;
+                        cloth.levelDb = clothDb < capDb ? clothDb : capDb;
+                        if (cloth.levelDb > 0.0f)
+                            noise_publish(*noiseField, layer, pos, cloth, actorTok);
+                    }
+                }
             }
         }
     }
     return out;
 }
 
-}
+} // namespace giga::game
