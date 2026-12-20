@@ -8,7 +8,6 @@
 #include "core/math.h"
 #include "ecs/registry.h"
 #include "game/antourage/antourage.h"
-#include "render/camera_feel.h"
 #include "render/screenshot.h"
 #include "sim/camera.h"
 #include "world/level_stack.h"
@@ -83,7 +82,6 @@ struct RenderFrameState {
     std::vector<vec4> pushBodies;
     bool fallingWasActive = false;
     std::uint32_t mirrorFrame = 0;
-    gpu::CameraFeelState cameraFeel{};
 };
 
 struct RenderFrameCtx {

@@ -639,33 +639,11 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     else
         ctx.propPass.clear_dynamic();
 
-    const gpu::CameraFeelOut camFeel = gpu::camera_feel_step(
-        st.cameraFeel, ctx.reg, ctx.camMat, ctx.worldUp, ctx.simTick,
-        ctx.frameDt, ctx.stereoFrame || ctx.simFrozen);
-    vec3 frameEye = ctx.camMat.eye;
-    mat4 frameView = ctx.camMat.view;
-    if (!ctx.stereoFrame) {
-        const float pitchAdd = g_combatPulse.recoilKick + camFeel.pitchOffset;
-        const float rollAdd = g_combatPulse.recoilRoll + camFeel.rollOffset;
-        if (camFeel.active || std::fabs(pitchAdd) > 1e-5f ||
-            std::fabs(rollAdd) > 1e-5f) {
-            frameEye = wrap_pos(ctx.camMat.eye + camFeel.eyeOffset, kWorldExtent);
-            const vec3 right = normalize(cross(ctx.camMat.forward, ctx.worldUp));
-            const vec3 upBase = cross(right, ctx.camMat.forward);
-            const vec3 kickedFwd =
-                normalize(ctx.camMat.forward + upBase * pitchAdd);
-            const vec3 kickedUp =
-                normalize(upBase + right * rollAdd);
-            frameView =
-                mat4_lookAt(frameEye, frameEye + kickedFwd, kickedUp);
-        }
-    }
-
     static const bool noGpuCull = std::getenv("GIGA_NO_GPU_CULL") != nullptr;
     ctx.renderer.timer.pass_begin(cmd, gpu::GpuPass::Cull);
     if (!noGpuCull && ctx.cullPass.ready() && ctx.propPass.ready()) {
         ctx.propPass.set_use_gpu_culling(true);
-        mat4 cullView = frameView;
+        mat4 cullView = ctx.camMat.view;
         if (ctx.stereoFrame) {
             const float back = gpu::stereo_cull_pullback(
                 ctx.vrIpd, ctx.stereoCam.left.proj.m[0]);
@@ -682,7 +660,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             const std::uint32_t count = ctx.propPass.range_count(r);
             if (count == 0) continue;
             ctx.cullPass.record_cull(
-                cmd, vp, frameEye, cullFogEnd, torusPeriod,
+                cmd, vp, ctx.camMat.eye, cullFogEnd, torusPeriod,
                 ctx.propPass.instance_buffer(fIdx),
                 ctx.propPass.range_offset_bytes(r), count,
                 ctx.propPass.mesh(gpu::range_mesh(r)).lo,
@@ -807,8 +785,21 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::SimPhysics);
 
     gpu::CubePush push{};
+    mat4 frameView = ctx.camMat.view;
+    if (!ctx.stereoFrame &&
+        (g_combatPulse.recoilKick > 0.0f ||
+         std::fabs(g_combatPulse.recoilRoll) > 0.0f)) {
+        const vec3 right = normalize(cross(ctx.camMat.forward, ctx.worldUp));
+        const vec3 upBase = cross(right, ctx.camMat.forward);
+        const vec3 kickedFwd =
+            normalize(ctx.camMat.forward + upBase * g_combatPulse.recoilKick);
+        const vec3 kickedUp =
+            normalize(upBase + right * g_combatPulse.recoilRoll);
+        frameView =
+            mat4_lookAt(ctx.camMat.eye, ctx.camMat.eye + kickedFwd, kickedUp);
+    }
     push.viewProj = mat4_mul(ctx.camMat.proj, frameView);
-    push.camPos = vec4{frameEye.x, frameEye.y, frameEye.z, 0.0f};
+    push.camPos = vec4{ctx.camMat.eye.x, ctx.camMat.eye.y, ctx.camMat.eye.z, 0.0f};
     float psi01 = 1.0f;
     if (ctx.player != entt::null && ctx.reg.valid(ctx.player)) {
         if (const auto* rs = ctx.reg.try_get<const game::RpgStats>(ctx.player)) {
