@@ -7,8 +7,7 @@
 
 #include "core/rng.h"
 #include "game/core.h"
-#include "game/embody.h"
-#include "game/npc_ref.h"
+#include "game/save.h"
 #include "game/world_passport.h"
 
 using namespace giga;
@@ -25,12 +24,12 @@ std::vector<std::uint8_t> floor_record(game::Core& core, const char* when) {
     return out;
 }
 
-std::vector<std::uint8_t> world_record(game::Core& core, const char* when) {
-    game::sheets_to_rows(core.floor.reg, core.tower.pool);
+std::vector<std::uint8_t> world_record(game::Core& core, game::SaveState& record,
+                                       const char* when) {
     std::vector<std::uint8_t> out;
-    core.tower.sim.dump(core.tower.pool, core.tower.floors, out);
-    std::fprintf(stderr, "[otpechatok] %s: запись мира (макропоп) — %zu Б, отпечаток %016llx\n",
-                 when, out.size(),
+    if (game::core_world_fold(core, record)) game::save_write(record, out);
+    std::fprintf(stderr, "[otpechatok] %s: запись мира — %zu Б, отпечаток %016llx\n", when,
+                 out.size(),
                  static_cast<unsigned long long>(fnv64_bytes(kFnv64Basis, out.data(), out.size())));
     return out;
 }
@@ -101,17 +100,22 @@ int main(int argc, char** argv) {
                  static_cast<unsigned long long>(tick), tickMs,
                  ticks > 0 ? tickMs / static_cast<double>(ticks) : 0.0);
 
-    const std::vector<std::uint8_t> world = world_record(core, "после тиков");
+    game::SaveState record;
+    const std::vector<std::uint8_t> world = world_record(core, record, "после тиков");
     const std::vector<std::uint8_t> folded = floor_record(core, "после тиков");
-    const game::NpcRef* seat = f.reg.try_get<const game::NpcRef>(f.player);
-    const game::NpcId seatId = seat != nullptr ? seat->id : game::kInvalidNpc;
+    if (world.empty()) {
+        std::fprintf(stderr, "[headless] запись мира не собрана: тела ввода нет\n");
+        return 2;
+    }
     core.streamer.unload(f.stack, core.tower.registry, f.reg, core.tower.pool, floor);
-    const game::FloorUp again = game::core_floor_up(core, floor, seatId);
+    const game::FloorUp again = game::core_world_up(core, record);
     if (again.player == entt::null) {
         std::fprintf(stderr, "[headless] этаж %d не поднят из записи\n", floor);
         return 1;
     }
-    const std::vector<std::uint8_t> worldAgain = world_record(core, "после подъёма из записи");
+    game::SaveState recordAgain;
+    const std::vector<std::uint8_t> worldAgain =
+        world_record(core, recordAgain, "после подъёма из записи");
     const std::vector<std::uint8_t> raised = floor_record(core, "после подъёма из записи");
     const bool floorSame = same_record(folded, raised, "свернуть и поднять, запись этажа");
     const bool worldSame = same_record(world, worldAgain, "свернуть и поднять, запись мира");
