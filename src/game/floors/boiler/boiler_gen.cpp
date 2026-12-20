@@ -322,13 +322,14 @@ void stamp_cylinder_boiler(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
                 const int farX = (minDx * minDx > maxDx * maxDx) ? minDx : maxDx;
                 const int farY = (minDy * minDy > maxDy * maxDy) ? minDy : maxDy;
                 const int rInner = rSub > 10 ? (rSub - 8) : 0;
-                const bool waterBand = (z >= 6 && z <= 18 && rInner > 0);
+                const bool waterBand = (z >= 7 && z <= 18 && rInner > 0);
+                const bool glassAxis =
+                    z >= 7 && z <= 9 && rInner > 0 && (bo_abs(du) == 0 || bo_abs(dv) == 0);
                 if (farX * farX + farY * farY <= r2) {
                     if (waterBand &&
                         farX * farX + farY * farY <= rInner * rInner) {
                         put_cell(g, sm, cx + du, cy + dv, z, mats().water);
-                    } else if (z >= 7 && z <= 9 && rInner > 0 &&
-                               (bo_abs(du) == 0 || bo_abs(dv) == 0)) {
+                    } else if (glassAxis) {
                         put_cell(g, sm, cx + du, cy + dv, z, mats().glass);
                     } else {
                         put_cell(g, sm, cx + du, cy + dv, z, mat);
@@ -351,8 +352,9 @@ void stamp_cylinder_boiler(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
                     }
                 }
                 if (slice != 0ull) {
+                    const CellType rimMat = glassAxis ? mats().glass : mat;
                     for (int wz = 0; wz < kSubDim; ++wz)
-                        put_bits(g, sm, cx + du, cy + dv, z, wz, slice, mat);
+                        put_bits(g, sm, cx + du, cy + dv, z, wz, slice, rimMat);
                 }
             }
         }
@@ -539,17 +541,6 @@ void stamp_spiral_ramp(MacroGrid& g, SubField<CellType>& sm, int cx, int cy,
             const bool breach = (v >= 64 && v <= 70) || (brN && v >= 63 && v <= 71);
             stamp_catwalk_cell(g, sm, cx + 10, v, wz, !breach, breach);
             stamp_catwalk_cell(g, sm, cx + 11, v, wz, !breach, breach);
-        }
-    }
-
-    const int rubX = brokenBridge == 0 ? 29 : (brokenBridge == 1 ? 67 : (brokenBridge == 2 ? cx - 11 : cx + 11));
-    const int rubY = brokenBridge == 0 ? cy - 11 : (brokenBridge == 1 ? cy + 11 : (brokenBridge == 2 ? 29 : 67));
-    for (int dy = -1; dy <= 1; ++dy) {
-        for (int dx = -1; dx <= 1; ++dx) {
-            const int h = (dx == 0 && dy == 0) ? 5 : 2;
-            for (int wz = 0; wz < h; ++wz)
-                put_bits(g, sm, rubX + dx, rubY + dy, 3, wz, kGrateCross,
-                         wz == h - 1 ? mats().rust : mats().rubble);
         }
     }
 }
@@ -1567,9 +1558,18 @@ bool bo_atom_solid(const MacroGrid& g, int u, int v, int h) {
     return (m.words[bit / 64] >> (bit % 64)) & 1u;
 }
 
-bool bo_foot(const MacroGrid& g, int u, int v, int h) {
+bool bo_foot(const World& world, int u, int v, int h) {
+    const MacroGrid& g = world.grid();
     const int below = h - kBoFrame.upSign;
     if (bo_atom_solid(g, u, v, h) || !bo_atom_solid(g, u, v, below)) return false;
+    const int n = kMacroDim * kSubDim;
+    int a[3];
+    a[kBoFrame.tanA] = wrapi(u, n);
+    a[kBoFrame.tanB] = wrapi(v, n);
+    a[kBoFrame.axis] = wrapi(h, n);
+    if (sub_material_at(world, a[0] / kSubDim, a[1] / kSubDim, a[2] / kSubDim,
+                        a[0] % kSubDim, a[1] % kSubDim, a[2] % kSubDim) != kCellAir)
+        return false;
     int solid = 0;
     for (int dv = -2; dv < 2; ++dv)
         for (int du = -2; du < 2; ++du)
@@ -1688,7 +1688,7 @@ std::uint32_t boiler_points(const World& world, int number, std::uint32_t seed,
                                                        : (lo[ax] + sz[ax]) * kSubDim - 1;
                     for (int k = 0; k < span; ++k) {
                         const int h = h0 + k * kBoFrame.upSign;
-                        if (!bo_foot(g, u, v, h)) continue;
+                        if (!bo_foot(world, u, v, h)) continue;
                         if (bo_free_height(g, u, v, h, kBoBodyW, kBoBodyH) < kBoBodyH) continue;
                         c[ax] = bo_cell_of(h);
                         if (bo_in_rooms(plan, c, r)) continue;
@@ -1740,7 +1740,7 @@ std::uint32_t boiler_points(const World& world, int number, std::uint32_t seed,
                     const int v = c[tb] * kSubDim + kSubDim / 2;
                     for (int k = 0; k < span && !done; ++k) {
                         const int h = h0 + k * kBoFrame.upSign;
-                        if (!bo_foot(g, u, v, h)) continue;
+                        if (!bo_foot(world, u, v, h)) continue;
                         c[ax] = bo_cell_of(h);
                         if (bo_in_rooms(plan, c, rooms)) continue;
                         const std::uint16_t fit = bo_mob_fit(g, u, v, h);

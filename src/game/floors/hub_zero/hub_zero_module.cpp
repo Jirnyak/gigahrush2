@@ -11,6 +11,7 @@
 #include "core/rng.h"
 #include "core/wrap.h"
 #include "world/anchor.h"
+#include "world/destruct.h"
 #include "world/lattice.h"
 #include "world/surface.h"
 #include "world/types.h"
@@ -219,7 +220,7 @@ Entity hz_place_stand(const FloorPlaceCtx& ctx, HzPlaceBudget& budget, int cx,
         constexpr float kHalfPi = 1.5707963267948966f;
         constexpr float kPi = 3.1415926535897932f;
         const float yaw = (bax == 0) ? (bdir > 0 ? kHalfPi : -kHalfPi)
-                                     : (bdir > 0 ? 0.0f : kPi);
+                                     : (bdir > 0 ? kPi : 0.0f);
         e = hz_put(ctx.reg, ctx.world, ctx.layer, pos,
                    anchor_from_surface(sff), id, yaw);
     }
@@ -268,16 +269,16 @@ Entity hz_place_wall_prop(const FloorPlaceCtx& ctx, HzPlaceBudget& budget,
     const int dir = anchor_face_dir(face);
     if (axis == 0)
         pos.x += static_cast<float>(dir) * (kVoxelSize * 0.5f + 0.04f);
-    else if (axis == 1)
-        pos.y += static_cast<float>(dir) * (kVoxelSize * 0.5f + 0.04f);
     else
-        pos.z += static_cast<float>(dir) * (kVoxelSize * 0.5f + 0.04f);
-    const float yaw = (axis == 0) ? 1.5707963f : 0.0f;
+        pos.y += static_cast<float>(dir) * (kVoxelSize * 0.5f + 0.04f);
+    constexpr float kHalfPi = 1.5707963267948966f;
+    constexpr float kPi = 3.1415926535897932f;
+    const float yaw = axis == 0 ? (dir > 0 ? kHalfPi : -kHalfPi)
+                                : (dir > 0 ? kPi : 0.0f);
     const Entity e = hz_put(ctx.reg, ctx.world, ctx.layer, pos, anc, id, yaw);
     if (e != entt::null) {
         const std::uint32_t ci =
-            hz_ci(wx + (axis == 0 ? dir : 0), wy + (axis == 1 ? dir : 0),
-                  wz + (axis == 2 ? dir : 0));
+            hz_ci(wx + (axis == 0 ? dir : 0), wy + (axis == 1 ? dir : 0), wz);
         hz_bit_set(budget.occupied, ci);
     }
     return e;
@@ -327,6 +328,7 @@ bool hz_mob_point(const World& world, SpawnPoints& out, int cx, int cy, int cz) 
     const int wy = wrap_macro(cy);
     const MacroGrid& grid = world.grid();
     if (grid.mask(wx, wy, cz - 1).empty()) return false;
+    if (sub_material_at(world, wx, wy, cz, 4, 4, 0) != kCellAir) return false;
     const std::uint16_t fit =
         hz_free_box(grid, wx * kSubDim + 4, wy * kSubDim + 4, cz * kSubDim);
     return fit != 0 &&
@@ -1083,8 +1085,16 @@ bool hz_pt_solid(const MacroGrid& g, const GravityFrame& f, const int (&foot)[3]
         .test(sub_bit(p[0] % kSubDim, p[1] % kSubDim, p[2] % kSubDim));
 }
 
-bool hz_pt_stands(const MacroGrid& g, const GravityFrame& f, const int (&foot)[3]) {
+bool hz_pt_stands(const World& world, const GravityFrame& f, const int (&foot)[3]) {
+    const MacroGrid& g = world.grid();
     if (hz_pt_solid(g, f, foot, 0, 0, 0) || !hz_pt_solid(g, f, foot, 0, 0, -1)) return false;
+    const int n = kMacroDim * kSubDim;
+    const int fx = wrapi(foot[0], n);
+    const int fy = wrapi(foot[1], n);
+    const int fz = wrapi(foot[2], n);
+    if (sub_material_at(world, fx / kSubDim, fy / kSubDim, fz / kSubDim,
+                        fx % kSubDim, fy % kSubDim, fz % kSubDim) != kCellAir)
+        return false;
     for (int sa = -kHzFootPad / 2; sa < 0; ++sa)
         for (int sb = -kHzFootPad / 2; sb < 0; ++sb) {
             int solid = 0;
@@ -1100,7 +1110,7 @@ bool hz_pt_stands(const MacroGrid& g, const GravityFrame& f, const int (&foot)[3
     return true;
 }
 
-std::uint32_t hz_room_residents(const MacroGrid& g, const GravityFrame& f, const RoomBox& box,
+std::uint32_t hz_room_residents(const World& world, const GravityFrame& f, const RoomBox& box,
                                 std::uint32_t key, SpawnPoints& out, SpawnWho firstWho,
                                 std::uint16_t firstRow) {
     const int o[3] = {box.x, box.y, box.z};
@@ -1129,7 +1139,7 @@ std::uint32_t hz_room_residents(const MacroGrid& g, const GravityFrame& f, const
                 foot[f.tanA] = ca * kSubDim + spot[0];
                 foot[f.tanB] = cb * kSubDim + spot[1];
                 foot[f.axis] = bottom + du * f.upSign;
-                found = hz_pt_stands(g, f, foot);
+                found = hz_pt_stands(world, f, foot);
             }
             if (found) break;
         }
@@ -1161,7 +1171,7 @@ std::uint32_t hub_zero_points(const World& world, int number, std::uint32_t seed
         const bool med = !olgaPut && b.x >= kHzOlgaMed.x0 && b.x <= kHzOlgaMed.x1 &&
                          b.y >= kHzOlgaMed.y0 && b.y <= kHzOlgaMed.y1;
         olgaPut = olgaPut || med;
-        n += hz_room_residents(world.grid(), frame, b,
+        n += hz_room_residents(world, frame, b,
                                seed ^ (static_cast<std::uint32_t>(i) * 0x9E3779B9u) ^ 0x52455349u,
                                out, med ? SpawnWho::ResidentCond : SpawnWho::Resident,
                                med ? spawn_cond("is_olga") : std::uint16_t{0});

@@ -243,17 +243,9 @@ Entity baz_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
     const int dir = anchor_face_dir(face);
     const int rx = wrap_macro(wx + (axis == 0 ? dir : 0));
     const int ry = wrap_macro(wy + (axis == 1 ? dir : 0));
-    const int rz = wrap_macro(wz + (axis == 2 ? dir : 0));
+    const int rz = wrap_macro(wz);
     if (!grid.mask(rx, ry, rz).empty()) return entt::null;
-    float halfDepth = 0.021f;
-    switch (id) {
-        case PropId::ElectricalShield: halfDepth = 0.139f; break;
-        case PropId::MedicineCabinet: halfDepth = 0.079f; break;
-        case PropId::Radiator: halfDepth = 0.080f; break;
-        case PropId::WaterValve: halfDepth = 0.096f; break;
-        case PropId::NoticeBoard: halfDepth = 0.040f; break;
-        default: break;
-    }
+    const float halfDepth = static_cast<float>(prop_def(id).sizeYMm) * 0.0005f;
     const float recess =
         static_cast<float>(dir > 0 ? kSubDim - 1 - sf.layer : sf.layer) *
         kVoxelSize;
@@ -262,20 +254,12 @@ Entity baz_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
              (static_cast<float>(ry) + 0.5f) * kCellSize,
              (static_cast<float>(rz) + 0.5f) * kCellSize};
     if (axis == 0) pos.x += static_cast<float>(-dir) * (slide + recess);
-    else if (axis == 1) pos.y += static_cast<float>(-dir) * (slide + recess);
-    else pos.z += static_cast<float>(-dir) * (slide + recess);
-    const bool frontPosY =
-        id == PropId::SignLiftShaft || id == PropId::SignHighVoltage ||
-        id == PropId::SignInfirmaryQuarantine ||
-        id == PropId::SignBoilerSteam || id == PropId::SignBiohazard ||
-        id == PropId::SignMetroShelter;
+    else pos.y += static_cast<float>(-dir) * (slide + recess);
     constexpr float kHalfPi = 1.5707963267948966f;
     constexpr float kPi = 3.1415926535897932f;
     const float yaw =
-        axis == 0 ? (frontPosY ? (dir > 0 ? -kHalfPi : kHalfPi)
-                               : (dir > 0 ? kHalfPi : -kHalfPi))
-                  : (frontPosY ? (dir > 0 ? 0.0f : kPi)
-                               : (dir > 0 ? kPi : 0.0f));
+        axis == 0 ? (dir > 0 ? kHalfPi : -kHalfPi)
+                  : (dir > 0 ? kPi : 0.0f);
     return baz_put(ctx.reg, ctx.world, ctx.layer, pos, anchor_from_surface(sf), id,
                    yaw);
 }

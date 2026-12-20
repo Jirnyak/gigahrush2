@@ -4,6 +4,7 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "world/anchor.h"
+#include "world/destruct.h"
 #include "world/gravity.h"
 #include "world/lattice.h"
 #include "world/surface.h"
@@ -292,7 +293,7 @@ Entity vt_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
     const int dir = anchor_face_dir(wallFace);
     const int rx = wrap_macro(wx + (ax == 0 ? dir : 0));
     const int ry = wrap_macro(wy + (ax == 1 ? dir : 0));
-    const int rz = wrap_macro(wz + (ax == 2 ? dir : 0));
+    const int rz = wrap_macro(wz);
     if (!vt_cell_empty(grid, vt_ci(rx, ry, rz))) return entt::null;
     const float recess =
         static_cast<float>(dir > 0 ? kSubDim - 1 - sf.layer : sf.layer) *
@@ -304,20 +305,12 @@ Entity vt_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
         (static_cast<float>(rz) + 0.5f) * kCellSize + heightShiftM,
     };
     if (ax == 0) pos.x += static_cast<float>(-dir) * (slide + recess);
-    else if (ax == 1) pos.y += static_cast<float>(-dir) * (slide + recess);
-    else pos.z += static_cast<float>(-dir) * (slide + recess);
-    const bool frontPosY =
-        pid == PropId::SignLiftShaft || pid == PropId::SignHighVoltage ||
-        pid == PropId::SignInfirmaryQuarantine ||
-        pid == PropId::SignBoilerSteam || pid == PropId::SignBiohazard ||
-        pid == PropId::SignMetroShelter;
+    else pos.y += static_cast<float>(-dir) * (slide + recess);
     constexpr float kHalfPi = 1.5707963267948966f;
     constexpr float kPi = 3.1415926535897932f;
     const float yaw =
-        ax == 0 ? (frontPosY ? (dir > 0 ? -kHalfPi : kHalfPi)
-                             : (dir > 0 ? kHalfPi : -kHalfPi))
-                : (frontPosY ? (dir > 0 ? 0.0f : kPi)
-                             : (dir > 0 ? kPi : 0.0f));
+        ax == 0 ? (dir > 0 ? kHalfPi : -kHalfPi)
+                : (dir > 0 ? kPi : 0.0f);
     const Entity e = vt_put(reg, world, layer, pos, anchor_from_surface(sf),
                             pid, yaw);
     vt_attach_crate_kind(reg, e, crateKind, number, seed);
@@ -602,9 +595,18 @@ bool vt_atom_solid(const MacroGrid& g, int u, int v, int h) {
     return (m.words[bit / 64] >> (bit % 64)) & 1u;
 }
 
-bool vt_foot(const MacroGrid& g, int u, int v, int h) {
+bool vt_foot(const World& world, int u, int v, int h) {
+    const MacroGrid& g = world.grid();
     const int below = h - kVtFrame.upSign;
     if (vt_atom_solid(g, u, v, h) || !vt_atom_solid(g, u, v, below)) return false;
+    const int n = kMacroDim * kSubDim;
+    int a[3];
+    a[kVtFrame.tanA] = wrapi(u, n);
+    a[kVtFrame.tanB] = wrapi(v, n);
+    a[kVtFrame.axis] = wrapi(h, n);
+    if (sub_material_at(world, a[0] / kSubDim, a[1] / kSubDim, a[2] / kSubDim,
+                        a[0] % kSubDim, a[1] % kSubDim, a[2] % kSubDim) != kCellAir)
+        return false;
     int solid = 0;
     for (int dv = -2; dv < 2; ++dv)
         for (int du = -2; du < 2; ++du)
@@ -720,7 +722,7 @@ std::uint32_t vent_tower_points(const World& world, int number, std::uint32_t se
                                                        : (lo[ax] + sz[ax]) * kSubDim - 1;
                     for (int k = 0; k < span; ++k) {
                         const int h = h0 + k * kVtFrame.upSign;
-                        if (!vt_foot(g, u, v, h)) continue;
+                        if (!vt_foot(world, u, v, h)) continue;
                         if (vt_free_height(g, u, v, h, kVtBodyW, kVtBodyH) < kVtBodyH) continue;
                         c[ax] = vt_cell_of(h);
                         if (vt_in_rooms(plan, c, r)) continue;
@@ -772,7 +774,7 @@ std::uint32_t vent_tower_points(const World& world, int number, std::uint32_t se
                     const int v = c[tb] * kSubDim + kSubDim / 2;
                     for (int k = 0; k < span && !done; ++k) {
                         const int h = h0 + k * kVtFrame.upSign;
-                        if (!vt_foot(g, u, v, h)) continue;
+                        if (!vt_foot(world, u, v, h)) continue;
                         c[ax] = vt_cell_of(h);
                         if (vt_in_rooms(plan, c, rooms)) continue;
                         const std::uint16_t fit = vt_mob_fit(g, u, v, h);

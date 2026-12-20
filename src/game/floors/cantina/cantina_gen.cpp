@@ -966,9 +966,18 @@ bool ca_atom_solid(const MacroGrid& g, int u, int v, int h) {
     return (m.words[bit / 64] >> (bit % 64)) & 1u;
 }
 
-bool ca_foot(const MacroGrid& g, int u, int v, int h) {
+bool ca_foot(const World& world, int u, int v, int h) {
+    const MacroGrid& g = world.grid();
     const int below = h - kCaFrame.upSign;
     if (ca_atom_solid(g, u, v, h) || !ca_atom_solid(g, u, v, below)) return false;
+    const int n = kMacroDim * kSubDim;
+    int a[3];
+    a[kCaFrame.tanA] = wrapi(u, n);
+    a[kCaFrame.tanB] = wrapi(v, n);
+    a[kCaFrame.axis] = wrapi(h, n);
+    if (sub_material_at(world, a[0] / kSubDim, a[1] / kSubDim, a[2] / kSubDim,
+                        a[0] % kSubDim, a[1] % kSubDim, a[2] % kSubDim) != kCellAir)
+        return false;
     int solid = 0;
     for (int dv = -2; dv < 2; ++dv)
         for (int du = -2; du < 2; ++du)
@@ -1089,7 +1098,7 @@ std::uint32_t cantina_points(const World& world, int number, std::uint32_t seed,
                                                        : (lo[ax] + sz[ax]) * kSubDim - 1;
                     for (int k = 0; k < span; ++k) {
                         const int h = h0 + k * kCaFrame.upSign;
-                        if (!ca_foot(g, u, v, h)) continue;
+                        if (!ca_foot(world, u, v, h)) continue;
                         if (ca_free_height(g, u, v, h, kCaBodyW, kCaBodyH) < kCaBodyH) continue;
                         c[ax] = ca_cell_of(h);
                         if (ca_in_rooms(plan, c, r)) continue;
@@ -1141,7 +1150,7 @@ std::uint32_t cantina_points(const World& world, int number, std::uint32_t seed,
                     const int v = c[tb] * kSubDim + kSubDim / 2;
                     for (int k = 0; k < span && !done; ++k) {
                         const int h = h0 + k * kCaFrame.upSign;
-                        if (!ca_foot(g, u, v, h)) continue;
+                        if (!ca_foot(world, u, v, h)) continue;
                         c[ax] = ca_cell_of(h);
                         if (ca_in_rooms(plan, c, rooms)) continue;
                         const std::uint16_t fit = ca_mob_fit(g, u, v, h);

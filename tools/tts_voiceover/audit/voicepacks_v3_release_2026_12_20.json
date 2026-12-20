@@ -1,0 +1,43 @@
+{
+  "release_tag": "voicepacks-v3-2026-12-20",
+  "release_url": "https://github.com/Jirnyak/gigahrush2/releases/tag/voicepacks-v3-2026-12-20",
+  "created_at": "2026-12-20",
+  "format": "GH2VPK1",
+  "overlay_over": "voicepacks-v2-2026-12-19",
+  "gpu_profile": "RTX 3060 Laptop (clocks capped 210..1650 MHz, vram_frac=0.88, PowerGuard<=40%)",
+  "render_duration": "2h41m03s",
+  "packs": [
+    {
+      "name": "voice_unique_v3_ru.vpk",
+      "lang": "ru",
+      "engine": "f5-tts-russian-emotional + 6 offline DSP chains",
+      "clips": 840,
+      "unique_npc_clips": 600,
+      "creature_clips": 240,
+      "bytes": 23255686,
+      "sha256": "C299438F0A74A7AFDA19C783A22E6E515B8CC7B9A1DF19845DFC8A58F7DD5DC2"
+    },
+    {
+      "name": "voice_unique_v3_ru.vpk.json",
+      "lang": "ru",
+      "bytes": 630916,
+      "sha256": "0B20C8121773B767171326FE9E74018739F01B32DBA48E0C14A10108996214EE"
+    },
+    {
+      "name": "voice_unique_v3_en.vpk",
+      "lang": "en",
+      "engine": "chatterbox-multilingual-v3 + 6 offline DSP chains",
+      "clips": 840,
+      "unique_npc_clips": 600,
+      "creature_clips": 240,
+      "bytes": 17612397,
+      "sha256": "A74761D34BFEF0A89437C807F74117B249B9E8353B0D8DBDCCCF3F3676815E48"
+    },
+    {
+      "name": "voice_unique_v3_en.vpk.json",
+      "lang": "en",
+      "bytes": 630653,
+      "sha256": "B26D10B56FD2B91AA2CC3C895905E25A2A4189A61E126D3C70A3A0E124F8E4EC"
+    }
+  ]
+}

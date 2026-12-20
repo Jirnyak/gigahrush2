@@ -4,6 +4,7 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "world/anchor.h"
+#include "world/destruct.h"
 #include "world/gravity.h"
 #include "world/lattice.h"
 #include "world/surface.h"
@@ -593,7 +594,7 @@ void kh_find_room_wall_spots(const MacroGrid& grid, const FloorRooms& rooms,
                     const int wdir = -sg;
                     const float yaw = ax == 0
                         ? (wdir > 0 ? kKhHalfPi : -kKhHalfPi)
-                        : (wdir > 0 ? 0.0f : kKhPi);
+                        : (wdir > 0 ? kKhPi : 0.0f);
                     const float pz = standM + hz + 0.01f;
                     const float posBack = wallM + inward * (syM * 0.5f + 0.03f);
                     const float baseTan =
@@ -690,7 +691,7 @@ std::uint32_t kh_place_compact_room(
         if (idx == 0) {
             pos[doorAx] = uEdgeM + uSign * (0.5f * f.sxM + 0.02f);
             pos[perpAx] = vLoM + (0.5f * f.syM + 0.02f);
-            yaw = perpAx == 0 ? kKhHalfPi : 0.0f;
+            yaw = perpAx == 0 ? kKhHalfPi : kKhPi;
             hx = perpAx == 0 ? 0.5f * f.syM : 0.5f * f.sxM;
             hy = perpAx == 0 ? 0.5f * f.sxM : 0.5f * f.syM;
         } else {
@@ -698,7 +699,7 @@ std::uint32_t kh_place_compact_room(
             pos[perpAx] = vHiM - (0.5f * f.sxM + 0.02f);
             yaw = doorAx == 0
                 ? (doorDir > 0 ? kKhHalfPi : -kKhHalfPi)
-                : (doorDir > 0 ? 0.0f : kKhPi);
+                : (doorDir > 0 ? kKhPi : 0.0f);
             hx = doorAx == 0 ? 0.5f * f.syM : 0.5f * f.sxM;
             hy = doorAx == 0 ? 0.5f * f.sxM : 0.5f * f.syM;
         }
@@ -1443,7 +1444,8 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 const bool board = (di & 1u) == 0u;
                 const PropId fpid =
                     board ? PropId::NoticeBoard : PropId::ElectricalShield;
-                const float depthM = board ? 0.080f : 0.279f;
+                const float depthM =
+                    static_cast<float>(prop_def(fpid).sizeYMm) * 0.001f;
                 const float shiftZ = board ? 0.26f : 0.22f;
                 const float recess =
                     static_cast<float>(dir > 0 ? kSubDim - 1 - sfw.layer : sfw.layer) *
@@ -1489,8 +1491,8 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                 if (axis == 0) lpos.x += static_cast<float>(-dir) * (slide + recess);
                 else lpos.y += static_cast<float>(-dir) * (slide + recess);
                 const float lyaw = axis == 0
-                    ? (dir > 0 ? -kKhHalfPi : kKhHalfPi)
-                    : (dir > 0 ? 0.0f : kKhPi);
+                    ? (dir > 0 ? kKhHalfPi : -kKhHalfPi)
+                    : (dir > 0 ? kKhPi : 0.0f);
                 if (kh_put(reg, world, layer, lpos,
                            anchor_from_surface(lsfn), lpid, lyaw) != entt::null) {
                     courtUsed.push_back(laci);
@@ -1511,7 +1513,8 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             const bool board2 = (di & 1u) != 0u;
             const PropId cpid =
                 board2 ? PropId::NoticeBoard : PropId::ElectricalShield;
-            const float depth2 = board2 ? 0.080f : 0.279f;
+            const float depth2 =
+                static_cast<float>(prop_def(cpid).sizeYMm) * 0.001f;
             const float shift2 = board2 ? 0.26f : 0.22f;
             const float recess2 =
                 static_cast<float>(dir > 0 ? kSubDim - 1 - cfs.layer
@@ -2066,8 +2069,16 @@ bool kh_pt_solid(const MacroGrid& g, const GravityFrame& f, const int (&foot)[3]
         .test(sub_bit(p[0] % kSubDim, p[1] % kSubDim, p[2] % kSubDim));
 }
 
-bool kh_pt_stands(const MacroGrid& g, const GravityFrame& f, const int (&foot)[3]) {
+bool kh_pt_stands(const World& world, const GravityFrame& f, const int (&foot)[3]) {
+    const MacroGrid& g = world.grid();
     if (kh_pt_solid(g, f, foot, 0, 0, 0) || !kh_pt_solid(g, f, foot, 0, 0, -1)) return false;
+    const int n = kMacroDim * kSubDim;
+    const int fx = wrapi(foot[0], n);
+    const int fy = wrapi(foot[1], n);
+    const int fz = wrapi(foot[2], n);
+    if (sub_material_at(world, fx / kSubDim, fy / kSubDim, fz / kSubDim,
+                        fx % kSubDim, fy % kSubDim, fz % kSubDim) != kCellAir)
+        return false;
     for (int sa = -kKhFootPad / 2; sa < 0; ++sa)
         for (int sb = -kKhFootPad / 2; sb < 0; ++sb) {
             int solid = 0;
@@ -2083,7 +2094,7 @@ bool kh_pt_stands(const MacroGrid& g, const GravityFrame& f, const int (&foot)[3
     return true;
 }
 
-std::uint32_t kh_room_residents(const MacroGrid& g, const GravityFrame& f, const RoomBox& box,
+std::uint32_t kh_room_residents(const World& world, const GravityFrame& f, const RoomBox& box,
                                 std::uint32_t key, SpawnPoints& out) {
     const int o[3] = {box.x, box.y, box.z};
     const int s[3] = {box.sx, box.sy, box.sz};
@@ -2111,7 +2122,7 @@ std::uint32_t kh_room_residents(const MacroGrid& g, const GravityFrame& f, const
                 foot[f.tanA] = ca * kSubDim + spot[0];
                 foot[f.tanB] = cb * kSubDim + spot[1];
                 foot[f.axis] = bottom + du * f.upSign;
-                found = kh_pt_stands(g, f, foot);
+                found = kh_pt_stands(world, f, foot);
             }
             if (found) break;
         }
@@ -2134,7 +2145,6 @@ std::uint32_t khrushi_points(const World& world, int number, std::uint32_t seed,
         const KhrushiRoof& rf = roofs[i];
         const std::uint32_t h = hash_u32(
             seed ^ (static_cast<std::uint32_t>(i) * 0x9E3779B9u));
-        // 3 точки на крышу: в столбе 24 моба на 16–24 крыши, до 1,5 на крышу — запас вдвое
         constexpr std::uint32_t kRoofMobPoints = 3;
         int taken[kRoofMobPoints][2];
         std::uint32_t n = 0;
@@ -2143,6 +2153,7 @@ std::uint32_t khrushi_points(const World& world, int number, std::uint32_t seed,
             const int cx = wrap_macro(rf.x0 + static_cast<int>((ph >> 8) % rf.lenX));
             const int cy = wrap_macro(rf.y0 + static_cast<int>((ph >> 16) % rf.lenY));
             if (!floor_standable(world, cx, cy, rf.z)) continue;
+            if (sub_material_at(world, cx, cy, rf.z, 4, 4, 0) != kCellAir) continue;
             bool same = false;
             for (std::uint32_t j = 0; j < n; ++j)
                 same = same || (taken[j][0] == cx && taken[j][1] == cy);
@@ -2167,7 +2178,7 @@ std::uint32_t khrushi_points(const World& world, int number, std::uint32_t seed,
     std::uint32_t residents = 0;
     for (std::size_t i = 0; i < boxes.size(); ++i)
         residents += kh_room_residents(
-            world.grid(), frame, boxes[i],
+            world, frame, boxes[i],
             seed ^ (static_cast<std::uint32_t>(i) * 0x9E3779B9u) ^ 0x52455349u, out);
     std::printf("[khrushi] жители: %u точек в %zu комнатах\n", residents, boxes.size());
     return onRoof + residents;

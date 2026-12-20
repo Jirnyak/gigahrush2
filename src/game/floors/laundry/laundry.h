@@ -21,7 +21,7 @@ inline constexpr GravityRegime kLaundryGravity = GravityRegime::NegZ;
 inline constexpr int kLaundryGroundCoord = 3;
 
 
-inline constexpr std::uint32_t kLaundryGenVersion = 8;
+inline constexpr std::uint32_t kLaundryGenVersion = 9;
 
 struct LaundryRect {
     int x0, y0, x1, y1;

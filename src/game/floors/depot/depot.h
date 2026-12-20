@@ -21,7 +21,7 @@ inline constexpr GravityRegime kDepotGravity = GravityRegime::NegZ;
 inline constexpr int kDepotGroundCoord = 3;
 
 
-inline constexpr std::uint32_t kDepotGenVersion = 15;
+inline constexpr std::uint32_t kDepotGenVersion = 16;
 
 void depot_declare_rules(World& world, int number, std::uint32_t seed);
 

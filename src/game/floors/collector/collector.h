@@ -21,7 +21,7 @@ inline constexpr GravityRegime kCollectorGravity = GravityRegime::NegZ;
 inline constexpr int kCollectorGroundCoord = 3;
 
 
-inline constexpr std::uint32_t kCollectorGenVersion = 12;
+inline constexpr std::uint32_t kCollectorGenVersion = 13;
 
 void collector_declare_rules(World& world, int number, std::uint32_t seed);
 

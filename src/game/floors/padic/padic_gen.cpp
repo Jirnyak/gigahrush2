@@ -1241,8 +1241,16 @@ bool pd_pt_solid(const MacroGrid& g, const GravityFrame& f, const int (&foot)[3]
         .test(sub_bit(q[0] % kSubDim, q[1] % kSubDim, q[2] % kSubDim));
 }
 
-bool pd_pt_footing(const MacroGrid& g, const GravityFrame& f, const int (&foot)[3]) {
+bool pd_pt_footing(const World& world, const GravityFrame& f, const int (&foot)[3]) {
+    const MacroGrid& g = world.grid();
     if (pd_pt_solid(g, f, foot, 0, 0, 0) || !pd_pt_solid(g, f, foot, 0, 0, -1)) return false;
+    const int n = kMacroDim * kSubDim;
+    const int fx = wrapi(foot[0], n);
+    const int fy = wrapi(foot[1], n);
+    const int fz = wrapi(foot[2], n);
+    if (sub_material_at(world, fx / kSubDim, fy / kSubDim, fz / kSubDim,
+                        fx % kSubDim, fy % kSubDim, fz % kSubDim) != kCellAir)
+        return false;
     for (int sa = -kPdFootPad / 2; sa < 0; ++sa)
         for (int sb = -kPdFootPad / 2; sb < 0; ++sb) {
             int solid = 0;
@@ -1262,8 +1270,9 @@ bool pd_pt_layer_free(const MacroGrid& g, const GravityFrame& f, const int (&foo
     return true;
 }
 
-bool pd_pt_stands(const MacroGrid& g, const GravityFrame& f, const int (&foot)[3]) {
-    if (!pd_pt_footing(g, f, foot)) return false;
+bool pd_pt_stands(const World& world, const GravityFrame& f, const int (&foot)[3]) {
+    if (!pd_pt_footing(world, f, foot)) return false;
+    const MacroGrid& g = world.grid();
     for (int du = 0; du < kPdBodyRise; ++du)
         if (!pd_pt_layer_free(g, f, foot, kPdBodyAtoms, du)) return false;
     return true;
@@ -1299,7 +1308,7 @@ void pd_mark_box(std::vector<std::uint64_t>& bits, const RoomBox& box) {
             }
 }
 
-std::uint32_t pd_room_resident(const MacroGrid& g, const GravityFrame& f, const RoomBox& box,
+std::uint32_t pd_room_resident(const World& world, const GravityFrame& f, const RoomBox& box,
                                std::uint32_t key, SpawnPoints& out) {
     const int o[3] = {box.x, box.y, box.z};
     const int s[3] = {box.sx, box.sy, box.sz};
@@ -1325,7 +1334,7 @@ std::uint32_t pd_room_resident(const MacroGrid& g, const GravityFrame& f, const 
                 foot[f.tanA] = ca * kSubDim + spot[0];
                 foot[f.tanB] = cb * kSubDim + spot[1];
                 foot[f.axis] = bottom + du * f.upSign;
-                found = pd_pt_stands(g, f, foot);
+                found = pd_pt_stands(world, f, foot);
             }
             if (found) break;
         }
@@ -1337,9 +1346,10 @@ std::uint32_t pd_room_resident(const MacroGrid& g, const GravityFrame& f, const 
     return 0;
 }
 
-std::uint32_t pd_mob_points(const MacroGrid& g, const GravityFrame& f,
+std::uint32_t pd_mob_points(const World& world, const GravityFrame& f,
                             const std::vector<std::uint64_t>& roomBits, int number,
                             std::uint32_t seed, SpawnPoints& out) {
+    const MacroGrid& g = world.grid();
     const int rise = kStorey * kSubDim;
     std::uint32_t placed = 0;
     for (int b = 0; b <= kLastBase; b += kStorey) {
@@ -1362,7 +1372,7 @@ std::uint32_t pd_mob_points(const MacroGrid& g, const GravityFrame& f,
                     foot[f.tanA] = ca * kSubDim + kSubDim / 2;
                     foot[f.tanB] = cb * kSubDim + kSubDim / 2;
                     foot[f.axis] = bottom + du * f.upSign;
-                    found = pd_pt_footing(g, f, foot);
+                    found = pd_pt_footing(world, f, foot);
                 }
                 if (!found) continue;
                 const int n = kMacroDim * kSubDim;
@@ -1399,18 +1409,17 @@ std::uint32_t padic_points(const World& world, int number, std::uint32_t seed,
     Plan p;
     build_plan(p, seed, number);
     const GravityFrame frame = regime_frame(kPadicGravity);
-    const MacroGrid& g = world.grid();
     std::vector<RoomBox> boxes;
     std::vector<std::uint64_t> roomBits(kMacroCells / 64u, 0ull);
     pd_room_plan(p, [&](const RoomBox& box, std::uint16_t, const std::int16_t*) {
         boxes.push_back(box);
         pd_mark_box(roomBits, box);
     });
-    const std::uint32_t mobs = pd_mob_points(g, frame, roomBits, number, seed, out);
+    const std::uint32_t mobs = pd_mob_points(world, frame, roomBits, number, seed, out);
     std::uint32_t residents = 0;
     for (std::size_t i = 0; i < boxes.size(); ++i)
         residents += pd_room_resident(
-            g, frame, boxes[i], seed ^ (static_cast<std::uint32_t>(i) * 0x9E3779B9u) ^ 0x52455349u,
+            world, frame, boxes[i], seed ^ (static_cast<std::uint32_t>(i) * 0x9E3779B9u) ^ 0x52455349u,
             out);
     std::printf("[padic] точки: мобов %u, жителей %u в %zu комнатах\n", mobs, residents,
                 boxes.size());

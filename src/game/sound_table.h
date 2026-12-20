@@ -272,22 +272,22 @@ inline constexpr SoundDef kSoundDefs[kSoundCount] = {
     {"shot_gauss", 144.0f, 3400u, 1u, 0u, {}, 2100.0f, 0.45f, 0.34f, 42.0f, 290u, 0.03f, 1.0f, 0.0f, 4u, {{0.08f, 0.46f, 110.0f}, {1.0f, 0.38f, 45.0f}, {2.4f, 0.26f, 25.0f}, {5.2f, 0.18f, 14.0f}}},
     // weapon_fire: импульс тяжёлых опытных установок (синтез): низкий басовый провал и плазменный сброс, 146 дБ на 1 м
     {"shot_energy_heavy", 146.0f, 3600u, 1u, 0u, {}, 680.0f, 0.32f, 0.28f, 95.0f, 360u, 0.03f, 1.2f, 0.0f, 4u, {{0.25f, 0.48f, 180.0f}, {1.0f, 0.36f, 110.0f}, {2.1f, 0.24f, 65.0f}, {4.4f, 0.16f, 30.0f}}},
-    // melee: отстёгивание стального рожка АК-47
-    {"mag_out_ak", 66.0f, 600u, 2u, 1u, {"weapons/mag_out_ak_01.wav"}, 1100.0f, 1.0f, 0.036f, 6.0f, 50u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.07f, 9.0f}, {2.76f, 0.06f, 5.0f}}},
-    // melee: подбивка и щелчок рожка АК-47
-    {"mag_in_ak", 67.0f, 600u, 2u, 1u, {"weapons/mag_in_ak_01.wav"}, 420.0f, 1.0f, 0.05f, 5.0f, 70u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.09f, 18.0f}, {2.3f, 0.07f, 9.0f}}},
-    // melee: двухтактное передёргивание затворной рамы АК-47
-    {"bolt_ak", 76.0f, 1300u, 2u, 1u, {"weapons/bolt_ak_01.wav"}, 650.0f, 0.92f, 0.06f, 12.0f, 110u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.08f, 28.0f}, {1.9f, 0.07f, 14.0f}}},
-    // melee: механический лязг затворной рамы АК-47 при выстреле
-    {"mech_ak", 82.0f, 250u, 2u, 1u, {"weapons/mech_ak_01.wav"}, 950.0f, 1.0f, 0.04f, 8.0f, 60u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.12f, 20.0f}, {2.5f, 0.08f, 10.0f}}},
-    // melee: сброс и выход магазина ПМ
-    {"mag_out_pm", 62.0f, 500u, 2u, 1u, {"weapons/mag_out_pm_01.wav"}, 1250.0f, 1.0f, 0.03f, 6.0f, 45u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.06f, 8.0f}, {2.6f, 0.05f, 5.0f}}},
-    // melee: вставка магазина ПМ в рукоять
-    {"mag_in_pm", 63.0f, 600u, 2u, 1u, {"weapons/mag_in_pm_01.wav"}, 520.0f, 1.0f, 0.04f, 5.0f, 65u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.08f, 15.0f}, {2.4f, 0.06f, 8.0f}}},
-    // melee: откат и досыл затвора ПМ
-    {"bolt_pm", 73.0f, 850u, 2u, 1u, {"weapons/bolt_pm_01.wav"}, 780.0f, 0.95f, 0.05f, 10.0f, 95u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.07f, 22.0f}, {2.1f, 0.06f, 11.0f}}},
-    // melee: механический ход кожуха-затвора ПМ при выстреле
-    {"mech_pm", 78.0f, 250u, 2u, 1u, {"weapons/mech_pm_01.wav"}, 1100.0f, 1.0f, 0.035f, 8.0f, 55u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.1f, 15.0f}, {2.4f, 0.07f, 8.0f}}},
+    // melee: отстёгивание стального рожка АК-47 (4 дубля)
+    {"mag_out_ak", 66.0f, 600u, 2u, 4u, {"weapons/mag_out_ak_01.wav", "weapons/mag_out_ak_02.wav", "weapons/mag_out_ak_03.wav", "weapons/mag_out_ak_04.wav"}, 1100.0f, 1.0f, 0.036f, 6.0f, 50u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.07f, 9.0f}, {2.76f, 0.06f, 5.0f}}},
+    // melee: подбивка и щелчок рожка АК-47 (4 дубля)
+    {"mag_in_ak", 67.0f, 600u, 2u, 4u, {"weapons/mag_in_ak_01.wav", "weapons/mag_in_ak_02.wav", "weapons/mag_in_ak_03.wav", "weapons/mag_in_ak_04.wav"}, 420.0f, 1.0f, 0.05f, 5.0f, 70u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.09f, 18.0f}, {2.3f, 0.07f, 9.0f}}},
+    // melee: двухтактное передёргивание затворной рамы АК-47 (4 дубля)
+    {"bolt_ak", 76.0f, 1300u, 2u, 4u, {"weapons/bolt_ak_01.wav", "weapons/bolt_ak_02.wav", "weapons/bolt_ak_03.wav", "weapons/bolt_ak_04.wav"}, 650.0f, 0.92f, 0.06f, 12.0f, 110u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.08f, 28.0f}, {1.9f, 0.07f, 14.0f}}},
+    // melee: механический лязг затворной рамы АК-47 при выстреле (4 дубля)
+    {"mech_ak", 82.0f, 250u, 2u, 4u, {"weapons/mech_ak_01.wav", "weapons/mech_ak_02.wav", "weapons/mech_ak_03.wav", "weapons/mech_ak_04.wav"}, 950.0f, 1.0f, 0.04f, 8.0f, 60u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.12f, 20.0f}, {2.5f, 0.08f, 10.0f}}},
+    // melee: сброс и выход магазина ПМ (4 дубля)
+    {"mag_out_pm", 62.0f, 500u, 2u, 4u, {"weapons/mag_out_pm_01.wav", "weapons/mag_out_pm_02.wav", "weapons/mag_out_pm_03.wav", "weapons/mag_out_pm_04.wav"}, 1250.0f, 1.0f, 0.03f, 6.0f, 45u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.06f, 8.0f}, {2.6f, 0.05f, 5.0f}}},
+    // melee: вставка магазина ПМ в рукоять (4 дубля)
+    {"mag_in_pm", 63.0f, 600u, 2u, 4u, {"weapons/mag_in_pm_01.wav", "weapons/mag_in_pm_02.wav", "weapons/mag_in_pm_03.wav", "weapons/mag_in_pm_04.wav"}, 520.0f, 1.0f, 0.04f, 5.0f, 65u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.08f, 15.0f}, {2.4f, 0.06f, 8.0f}}},
+    // melee: откат и досыл затвора ПМ (4 дубля)
+    {"bolt_pm", 73.0f, 850u, 2u, 4u, {"weapons/bolt_pm_01.wav", "weapons/bolt_pm_02.wav", "weapons/bolt_pm_03.wav", "weapons/bolt_pm_04.wav"}, 780.0f, 0.95f, 0.05f, 10.0f, 95u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.07f, 22.0f}, {2.1f, 0.06f, 11.0f}}},
+    // melee: механический ход кожуха-затвора ПМ при выстреле (4 дубля)
+    {"mech_pm", 78.0f, 250u, 2u, 4u, {"weapons/mech_pm_01.wav", "weapons/mech_pm_02.wav", "weapons/mech_pm_03.wav", "weapons/mech_pm_04.wav"}, 1100.0f, 1.0f, 0.035f, 8.0f, 55u, 0.04f, 1.2f, 0.0f, 2u, {{1.0f, 0.1f, 15.0f}, {2.4f, 0.07f, 8.0f}}},
     // body: шорох подсумка и перехват магазина при перезарядке (5 дублей)
     {"pouch", 74.0f, 1300u, 6u, 5u, {"weapons/pouch_01.wav", "weapons/pouch_02.wav", "weapons/pouch_03.wav", "weapons/pouch_04.wav", "weapons/pouch_05.wav"}, 380.0f, 1.0f, 0.12f, 180.0f, 500u, 0.05f, 1.5f, 0.0f, 1u, {{1.0f, 0.06f, 40.0f}}},
     // body: шорох одежды и снаряжения при ходьбе поверх шага (16 дублей)

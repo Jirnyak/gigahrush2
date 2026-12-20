@@ -191,7 +191,7 @@ Entity sla_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
     const int dir = anchor_face_dir(wallFace);
     const int rx = wrap_macro(wx + (ax == 0 ? dir : 0));
     const int ry = wrap_macro(wy + (ax == 1 ? dir : 0));
-    const int rz = wrap_macro(wz + (ax == 2 ? dir : 0));
+    const int rz = wrap_macro(wz);
     if (!sla_cell_empty(grid, sla_ci(rx, ry, rz))) return entt::null;
     const float recess =
         static_cast<float>(dir > 0 ? kSubDim - 1 - sf.layer : sf.layer) *
@@ -203,20 +203,12 @@ Entity sla_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
         (static_cast<float>(rz) + 0.5f) * kCellSize + heightShiftM,
     };
     if (ax == 0) pos.x += static_cast<float>(-dir) * (slide + recess);
-    else if (ax == 1) pos.y += static_cast<float>(-dir) * (slide + recess);
-    else pos.z += static_cast<float>(-dir) * (slide + recess);
-    const bool frontPosY =
-        pid == PropId::SignLiftShaft || pid == PropId::SignHighVoltage ||
-        pid == PropId::SignInfirmaryQuarantine ||
-        pid == PropId::SignBoilerSteam || pid == PropId::SignBiohazard ||
-        pid == PropId::SignMetroShelter;
+    else pos.y += static_cast<float>(-dir) * (slide + recess);
     constexpr float kHalfPi = 1.5707963267948966f;
     constexpr float kPi = 3.1415926535897932f;
     const float yaw =
-        ax == 0 ? (frontPosY ? (dir > 0 ? -kHalfPi : kHalfPi)
-                             : (dir > 0 ? kHalfPi : -kHalfPi))
-                : (frontPosY ? (dir > 0 ? 0.0f : kPi)
-                             : (dir > 0 ? kPi : 0.0f));
+        ax == 0 ? (dir > 0 ? kHalfPi : -kHalfPi)
+                : (dir > 0 ? kPi : 0.0f);
     return sla_put(reg, world, layer, pos, anchor_from_surface(sf), pid, yaw);
 }
 
