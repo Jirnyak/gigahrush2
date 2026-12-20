@@ -13,8 +13,6 @@
 #include "world/anchor.h"
 #include "world/destruct.h"
 #include "world/material_props.h"
-#include "world/medium.h"
-#include "world/stain.h"
 #include "world/subfield.h"
 #include "world/surface.h"
 #include "world/world.h"
@@ -254,8 +252,7 @@ void door_declare(Doors& doors, const std::vector<Doorway>& ways,
 }
 
 bool door_closed(const World& w, const MaskGroup& g) {
-    const SubField<CellType>* f =
-        w.subfields().find<CellType>(kSubMaterialName);
+    const SubField<CellType>* f = w.cached_sub_material();
     const bool hermetic = door_in_hermetic_zone(w, g);
     bool hasLeaf = false;
     for (const MaskCell& mc : g.cells) {
@@ -294,75 +291,48 @@ namespace {
 bool stamp_group(World& w, const MaskGroup& g,
                  std::vector<std::uint32_t>& dirty) {
     const bool hermetic = door_in_hermetic_zone(w, g);
+    const SubField<CellType>* f = w.cached_sub_material();
     bool anyWrote = false;
     for (const MaskCell& mc : g.cells) {
         if (mc.ci >= kMacroCells) continue;
-        int cx = 0, cy = 0, cz = 0;
-        cell_coords(mc.ci, cx, cy, cz);
-        SubMask& m = w.grid().mask(cx, cy, cz);
-        CellType* pg = materialize_sub_page(w, mc.ci);
-        bool wrote = false;
-        for (int b = 0; b < kSubVoxels; ++b) {
-            if (!mc.allow.test(b)) continue;
-            if (m.test(b)) continue;
-            if (!hermetic && pg[b] != kCellAir) continue;
-            m.set(b);
-            pg[b] = g.mat;
-            wrote = true;
+        const SubMask& m = w.grid().masks()[mc.ci];
+        const CellType* pg = f ? f->page(mc.ci) : nullptr;
+        const bool cellMedium = !pg && m.empty() &&
+                                material_is_medium(w.grid().types()[mc.ci]);
+        if (!hermetic && cellMedium) continue;
+        MaskCell pick{mc.ci, {}};
+        for (std::size_t wd = 0; wd < kSubMaskWords; ++wd)
+            pick.allow.words[wd] = mc.allow.words[wd] & ~m.words[wd];
+        if (!hermetic && pg) {
+            for (int b = 0; b < kSubVoxels; ++b)
+                if (pick.allow.test(b) && pg[b] != kCellAir) pick.allow.clear(b);
         }
-        if (wrote) {
-            anyWrote = true;
-            if (w.grid().types()[mc.ci] == kCellAir)
-                w.grid().set_cell(cx, cy, cz, g.mat);
-            medium_recount(w, mc.ci, pg);
-            dirty.push_back(mc.ci);
-        }
+        if (pick.allow.empty()) continue;
+        write_matter_cell(w, pick, g.mat, dirty);
+        anyWrote = true;
     }
     return anyWrote;
 }
 
 bool clear_group(World& w, const MaskGroup& g,
                  std::vector<std::uint32_t>& dirty) {
+    const SubField<CellType>* f = w.cached_sub_material();
     bool anyWrote = false;
-    const SubField<CellType>* f =
-        w.subfields().find<CellType>(kSubMaterialName);
-    SubField<StainRGB>* stains =
-        w.subfields().find<StainRGB>(kStainFieldName);
     for (const MaskCell& mc : g.cells) {
         if (mc.ci >= kMacroCells) continue;
-        int cx = 0, cy = 0, cz = 0;
-        cell_coords(mc.ci, cx, cy, cz);
-        SubMask& m = w.grid().mask(cx, cy, cz);
-        CellType* pg = nullptr;
-        if (f && f->page(mc.ci)) {
-            pg = materialize_sub_page(w, mc.ci);
-        } else if (w.grid().types()[mc.ci] == g.mat) {
-            pg = materialize_sub_page(w, mc.ci);
+        const SubMask& m = w.grid().masks()[mc.ci];
+        const CellType* pg = f ? f->page(mc.ci) : nullptr;
+        if (!pg && w.grid().types()[mc.ci] != g.mat) continue;
+        MaskCell pick{mc.ci, {}};
+        for (std::size_t wd = 0; wd < kSubMaskWords; ++wd)
+            pick.allow.words[wd] = mc.allow.words[wd] & m.words[wd];
+        if (pg) {
+            for (int b = 0; b < kSubVoxels; ++b)
+                if (pick.allow.test(b) && pg[b] != g.mat) pick.allow.clear(b);
         }
-        if (!pg) continue;
-        StainRGB* sp = stains ? stains->page(mc.ci) : nullptr;
-        bool wrote = false;
-        for (int b = 0; b < kSubVoxels; ++b) {
-            if (!mc.allow.test(b)) continue;
-            if (!m.test(b) || pg[b] != g.mat) continue;
-            m.clear(b);
-            pg[b] = kCellAir;
-            if (sp) sp[b] = StainRGB{};
-            wrote = true;
-        }
-        if (wrote) {
-            anyWrote = true;
-            if (sp && sp[0] == StainRGB{}) {
-                if (stains->collapse_if_uniform(mc.ci, nullptr) &&
-                    stains->pages_in_use() == 0u) {
-                    stains->compact();
-                }
-            }
-            if (m.empty() || w.grid().types()[mc.ci] == g.mat)
-                w.grid().set_cell(cx, cy, cz, kCellAir);
-            medium_recount(w, mc.ci, pg);
-            dirty.push_back(mc.ci);
-        }
+        if (pick.allow.empty()) continue;
+        write_matter_cell(w, pick, kCellAir, dirty);
+        anyWrote = true;
     }
     return anyWrote;
 }

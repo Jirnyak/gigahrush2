@@ -17,6 +17,7 @@
 #include "world/destruct.h"
 #include "world/floor_awaken.h"
 #include "world/macro_grid.h"
+#include "world/matter_stamp.h"
 #include "world/medium.h"
 #include "world/subfield.h"
 #include "world/world.h"
@@ -816,7 +817,7 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
             continue;
         }
         if (!f->paged(ci)) {
-            materialize_sub_page(world, ci);
+            matter_page(world.grid(), world.get_or_create_sub_material(), ci);
             lazyDirty_.push_back(ci);
             ++applyLazy_;
         }

@@ -242,7 +242,7 @@ static void test_support_law() {
     // ПОЛЯРНОСТЬ «опёрт»: мост из БЕТОНА — компонент дотекает до плиты,
     // бюджет зовёт его домом, суд молчит.
     {
-        CellType* pg = materialize_sub_page(w, ci);
+        CellType* pg = matter_page(w.grid(), w.get_or_create_sub_material(), ci);
         pg[bB] = material_row("concrete");
         pg[bA] = material_row("parquet");
         w.grid().mask(cx, cy, cz).set(bB);
@@ -252,7 +252,7 @@ static void test_support_law() {
     }
 
     {
-        CellType* pg = materialize_sub_page(w, ci);
+        CellType* pg = matter_page(w.grid(), w.get_or_create_sub_material(), ci);
         pg[bB] = material_row("rubble");
         CHECK(detach_judge_cells(w, &cell32, 1, scratch, res) == 1);
         CHECK(sub_material_at(w, cx, cy, cz, 4, 4, 1) ==
@@ -272,7 +272,7 @@ static void test_support_law() {
     {
         const int bD = sub_bit(6, 6, 0); // крошка
         const int bC = sub_bit(6, 6, 1); // висюк
-        CellType* pg = materialize_sub_page(w, ci);
+        CellType* pg = matter_page(w.grid(), w.get_or_create_sub_material(), ci);
         pg[bD] = material_row("rubble");
         pg[bC] = material_row("parquet");
         w.grid().mask(cx, cy, cz).set(bD);
@@ -304,7 +304,7 @@ static void test_support_law() {
         const std::uint8_t face = anchor_face_pack(2, -1);
         const std::size_t aci = macro_index(ax, ay, az);
         // Страничная клетка: единственный атом окна — рыхлый → мёртв...
-        CellType* pg = materialize_sub_page(wa, aci);
+        CellType* pg = matter_page(wa.grid(), wa.get_or_create_sub_material(), aci);
         const int bit = sub_bit(3, 3, 0);
         pg[bit] = material_row("rubble");
         wa.grid().mask(ax, ay, az).set(bit);

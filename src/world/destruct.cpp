@@ -719,11 +719,6 @@ CellType sub_material_at(const World& w, int cx, int cy, int cz, int sx,
     return m.test(sub_bit(sx, sy, sz)) ? base : kCellAir;
 }
 
-CellType* materialize_sub_page(World& w, std::size_t ci) {
-    if (ci >= kMacroCells) return nullptr;
-    return matter_page(w.grid(), w.get_or_create_sub_material(), ci);
-}
-
 bool settle_sub_page(World& w, std::size_t ci) {
     if (ci >= kMacroCells) return false;
     SubField<CellType>* f = w.cached_sub_material();
@@ -744,6 +739,29 @@ MatterAtomStatus write_matter_atom(World& w, int cx, int cy, int cz, int sx,
     return write_matter_atom_impl<true>(w, cx, cy, cz, sx, sy, sz, mat, mode,
                                         dirtyCells, outMaskChanged,
                                         outSolidChanged);
+}
+
+void write_matter_cell(World& w, const MaskCell& cell, CellType mat,
+                       std::vector<std::uint32_t>& dirtyCells) {
+    if (cell.ci >= kMacroCells || mat >= kMatCount || cell.allow.empty()) return;
+    const std::size_t ci = cell.ci;
+    MacroGrid& grid = w.grid();
+    SubField<CellType>& sm = w.get_or_create_sub_material();
+    matter_page(grid, sm, ci);
+    for (int layer = 0; layer < kSubDim; ++layer)
+        matter_row(grid, sm, ci, layer, cell.allow.words[layer], mat);
+    if (mat == kCellAir || material_phase(mat) != MatPhase::Solid) {
+        SubField<StainRGB>* stains = w.cached_stain();
+        if (stains && stains->paged(ci)) {
+            StainRGB* sp = stains->page(ci);
+            for (int b = 0; b < kSubVoxels; ++b)
+                if (cell.allow.test(b)) sp[b] = StainRGB{};
+            if (sp[0] == StainRGB{}) stains->collapse_if_uniform(ci, nullptr);
+        }
+    }
+    ++g_supportGen;
+    medium_recount_if_present(w, ci);
+    dirtyCells.push_back(static_cast<std::uint32_t>(ci));
 }
 
 static MatterWriteResult write_matter_point(World& w, const vec3& pos, CellType mat,

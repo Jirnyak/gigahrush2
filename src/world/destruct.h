@@ -79,8 +79,6 @@ CellType sub_material_at(const World& w, int cx, int cy, int cz, int sx,
                          int sy, int sz);
 CellType atom_at(const World& w, const vec3& p);
 
-CellType* materialize_sub_page(World& w, std::size_t ci);
-
 inline bool uniform_mask(const SubMask& m) { return m.empty() || m.full(); }
 
 bool settle_sub_page(World& w, std::size_t ci);
@@ -116,6 +114,9 @@ MatterAtomStatus write_matter_atom(World& w, int cx, int cy, int cz, int sx,
                                    std::vector<std::uint32_t>* dirtyCells,
                                    bool* outMaskChanged = nullptr,
                                    bool* outSolidChanged = nullptr);
+
+void write_matter_cell(World& w, const MaskCell& cell, CellType mat,
+                       std::vector<std::uint32_t>& dirtyCells);
 
 MatterWriteResult write_matter_sphere(World& w, const vec3& centre,
                                       float radius, CellType mat,
