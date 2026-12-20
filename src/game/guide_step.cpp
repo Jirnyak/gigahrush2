@@ -18,9 +18,10 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
     const GravityFrame gf = steer_frame_of(gravity);
     const SteerGround ground = steer_ground_of(grid, gravity);
     const auto half_of = [&reg](Entity e) { return steer_body_half(reg, e); };
-    const auto set_wish = [](Climb& c, const vec3& wish, float drive) {
+    const auto set_wish = [](Climb& c, const vec3& wish, float drive, bool up = false) {
         c.wishVel = wish;
         c.drive = drive;
+        c.up = up;
     };
     (void)reg.storage<SteerProgress>();
     const std::uint32_t now = static_cast<std::uint32_t>(tick);
@@ -158,8 +159,7 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             continue;
         }
         if (st.up) {
-            climb.up = true;
-            set_wish(climb, vec3{0.0f, 0.0f, 0.0f}, speed);
+            set_wish(climb, vec3{0.0f, 0.0f, 0.0f}, speed, true);
             ++out.climbUp;
             ++out.led;
             ++out.byRank[rank];

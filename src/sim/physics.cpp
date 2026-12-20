@@ -566,11 +566,6 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 else if (!wasHit)
                     climb->ledge =
                         ledge_atoms(w, tr.pos, half, up, upComp, wishTan);
-                if (s == steps - 1) {
-                    climb->drive = 0.0f;
-                    climb->up = false;
-                    climb->wishVel = vec3{0.0f, 0.0f, 0.0f};
-                }
             }
 
             if (g) {
