@@ -10,6 +10,7 @@
 
 #include "game/inventory.h"
 #include "game/brain_table.h"
+#include "game/brain_words.h"
 #include "game/effect_slots.h"
 #include "game/equip.h"
 #include "game/object_ref.h"
@@ -302,6 +303,8 @@ public:
     const Equipped& equipped(NpcId id) const { return worn_[id]; }
     EffectSlots&   effects(NpcId id)   { return effects_[id]; }
     const EffectSlots& effects(NpcId id) const { return effects_[id]; }
+    BrainWords&    words(NpcId id)     { return words_[id]; }
+    const BrainWords& words(NpcId id) const { return words_[id]; }
     const std::array<Relationship, kRelSlots>* relations_if_present(NpcId id) const;
     bool set_relation(NpcId a, NpcId b, std::int16_t affinity,
                       RelKind kind = RelKind::None, std::uint8_t days = 0);
@@ -333,6 +336,7 @@ private:
         f(p.needs_);
         f(p.worn_);
         f(p.effects_);
+        f(p.words_);
         f(p.gen_);
         f(p.nextFree_);
     }
@@ -392,6 +396,7 @@ private:
     NpcColumn<Needs> needs_;
     NpcColumn<Equipped> worn_;
     NpcColumn<EffectSlots> effects_;
+    NpcColumn<BrainWords> words_;
 
     std::uint32_t alive_ = 0;
 

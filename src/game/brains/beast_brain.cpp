@@ -13,7 +13,7 @@ namespace giga::game {
 void beast_decide(const BrainWorldView& world,
                   const BrainBodyView& body,
                   Entity self,
-                  BrainWordState&,
+                  BrainWords&,
                   BrainRequest& out) {
     if (body.hasFoe && world.steerPursue != nullptr) {
         const bool chaseStalled =

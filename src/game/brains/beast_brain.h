@@ -5,6 +5,6 @@
 namespace giga::game {
 
 void beast_decide(const BrainWorldView& world, const BrainBodyView& body, Entity self,
-                 BrainWordState& state, BrainRequest& out);
+                 BrainWords& words, BrainRequest& out);
 
 } // namespace giga::game

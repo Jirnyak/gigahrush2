@@ -29,21 +29,21 @@ constexpr std::uint32_t kModeNone = 0u;
 constexpr std::uint32_t kModeBackpedal = 1u;
 constexpr std::uint32_t kModeSidestep = 2u;
 
-bool should_backpedal(const BrainWordState& state, std::uint32_t nowTick,
+bool should_backpedal(const BrainWords& words, std::uint32_t nowTick,
                       float dist2, float enterDist, float exitDist) {
-    const bool committed =
-        state.words[2] == kModeBackpedal && state.words[3] > nowTick;
+    const bool committed = words.w[kResidentWordManeuver] == kModeBackpedal &&
+                           words.w[kResidentWordManeuverUntil] > nowTick;
     const float limit = committed ? exitDist : enterDist;
     return dist2 <= limit * limit;
 }
 
 Target backpedal_target(const GravityFrame& gf, const vec3& toFoe,
-                        BrainWordState& state, std::uint32_t nowTick) {
+                        BrainWords& words, std::uint32_t nowTick) {
     const vec3 back = steer_tangent(gf, -toFoe.x, -toFoe.y, -toFoe.z);
     const float bLen = length(back);
     if (bLen > 1e-4f) {
-        state.words[2] = kModeBackpedal;
-        state.words[3] = nowTick + kManeuverCommitTicks;
+        words.w[kResidentWordManeuver] = kModeBackpedal;
+        words.w[kResidentWordManeuverUntil] = nowTick + kManeuverCommitTicks;
         return target_dir(back * (1.0f / bLen), kWalkSpeedMps);
     }
     return target_hold();
@@ -54,7 +54,7 @@ Target backpedal_target(const GravityFrame& gf, const vec3& toFoe,
 void resident_decide(const BrainWorldView& world,
                      const BrainBodyView& body,
                      Entity self,
-                     BrainWordState&,
+                     BrainWords&,
                      BrainRequest& out) {
     if (body.currentVerb >= kVerbCount ||
         kVerbSteer[body.currentVerb] != VerbSteer::Away)
@@ -110,7 +110,7 @@ void resident_decide(const BrainWorldView& world,
 void resident_combat(const BrainWorldView& world,
                      const BrainBodyView& body,
                      Entity self,
-                     BrainWordState& state,
+                     BrainWords& words,
                      BrainRequest& out) {
     if (!body.hasFoe) return;
 
@@ -124,17 +124,17 @@ void resident_combat(const BrainWorldView& world,
             const float enterD = criticalHp ? kLowHpKiteEnter : kReloadRetreatEnter;
             const float exitD = criticalHp ? (kLowHpKiteEnter + 1.0f) : kReloadRetreatExit;
             Target reloadMove = target_hold();
-            if (should_backpedal(state, nowTick, dist2, enterD, exitD))
-                reloadMove = backpedal_target(world.gf, toFoe, state, nowTick);
+            if (should_backpedal(words, nowTick, dist2, enterD, exitD))
+                reloadMove = backpedal_target(world.gf, toFoe, words, nowTick);
             else
-                state.words[2] = kModeNone;
+                words.w[kResidentWordManeuver] = kModeNone;
             out.hasSteer = true;
             out.steerRank = SteerRank::Fight;
             out.steerTarget = reloadMove;
             return;
         }
         if (body.losBlocked) {
-            state.words[2] = kModeNone;
+            words.w[kResidentWordManeuver] = kModeNone;
             Target walk = target_hold();
             const bool pursued =
                 world.steerPursue != nullptr &&
@@ -152,12 +152,13 @@ void resident_combat(const BrainWorldView& world,
         const float eyeDist = length(toFoeEye);
         if (eyeDist > 0.35f) {
             if (body.friendlyBlockingFire ||
-                (state.words[2] == kModeSidestep && state.words[3] > nowTick)) {
+                (words.w[kResidentWordManeuver] == kModeSidestep &&
+                 words.w[kResidentWordManeuverUntil] > nowTick)) {
                 const bool haveSide =
                     dot(body.friendlyAvoidDir, body.friendlyAvoidDir) > 1e-4f;
                 if (body.friendlyBlockingFire && haveSide) {
-                    state.words[2] = kModeSidestep;
-                    state.words[3] = nowTick + kManeuverCommitTicks;
+                    words.w[kResidentWordManeuver] = kModeSidestep;
+                    words.w[kResidentWordManeuverUntil] = nowTick + kManeuverCommitTicks;
                 }
                 const Target move = haveSide
                                         ? target_dir(body.friendlyAvoidDir, kWalkSpeedMps)
@@ -178,9 +179,9 @@ void resident_combat(const BrainWorldView& world,
         }
         if (body.stateTimer < kAimTelegraphSec) {
             Target prepMove = target_hold();
-            if (criticalHp && should_backpedal(state, nowTick, dist2,
+            if (criticalHp && should_backpedal(words, nowTick, dist2,
                                                kLowHpKiteEnter, kLowHpKiteEnter + 1.0f))
-                prepMove = backpedal_target(world.gf, toFoe, state, nowTick);
+                prepMove = backpedal_target(world.gf, toFoe, words, nowTick);
             out.hasSteer = true;
             out.steerRank = SteerRank::Fight;
             out.steerTarget = prepMove;
@@ -190,16 +191,16 @@ void resident_combat(const BrainWorldView& world,
             const float enterD = criticalHp ? kLowHpKiteEnter : kBurstKiteEnter;
             const float exitD = criticalHp ? (kLowHpKiteEnter + 1.0f) : kBurstKiteExit;
             Target pauseMove = target_hold();
-            if (should_backpedal(state, nowTick, dist2, enterD, exitD))
-                pauseMove = backpedal_target(world.gf, toFoe, state, nowTick);
+            if (should_backpedal(words, nowTick, dist2, enterD, exitD))
+                pauseMove = backpedal_target(world.gf, toFoe, words, nowTick);
             else
-                state.words[2] = kModeNone;
+                words.w[kResidentWordManeuver] = kModeNone;
             out.hasSteer = true;
             out.steerRank = SteerRank::Fight;
             out.steerTarget = pauseMove;
             return;
         }
-        state.words[2] = kModeNone;
+        words.w[kResidentWordManeuver] = kModeNone;
         out.hasSteer = true;
         out.steerRank = SteerRank::Fight;
         out.steerTarget = target_hold();

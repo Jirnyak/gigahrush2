@@ -7,6 +7,7 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/ai.h"
+#include "game/brains/brain_window.h"
 #include "game/combat.h"
 #include "game/condition.h"
 #include "game/embody.h"
@@ -142,9 +143,9 @@ SpeechContext speech_context(const Registry& reg, const NpcPool& pool, NpcId spe
     }
 
     // глагол мозга лежит на теле, а не в записи
-    for (auto e : reg.view<const NpcRef, const AiBrain>()) {
+    for (auto e : reg.view<const NpcRef, const Claim>()) {
         if (reg.get<const NpcRef>(e).id != speaker) continue;
-        c.verb = reg.get<const AiBrain>(e).currentVerb;
+        c.verb = reg.get<const Claim>(e).what.verb;
         break;
     }
     return c;

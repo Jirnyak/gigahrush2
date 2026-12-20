@@ -15,6 +15,7 @@
 #include "game/combat.h"
 #include "game/embody.h"
 #include "game/action_table.h"
+#include "game/brains/brain_window.h"
 #include "game/effect.h"
 #include "game/guide.h"
 #include "game/item_table.h"
@@ -340,16 +341,16 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
         steer_claim(reg, e, tick, SteerRank::Errand, target_hold());
     };
 
-    auto view = reg.view<const AiBrain, const NpcRef, const Transform>();
+    auto view = reg.view<const Claim, const NpcRef, const Transform>();
     for (auto e : view) {
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
         if (decider_of(reg, e) != Decider::Resident) continue;
         if (steer_claimed_by_stronger(reg, e, SteerRank::Errand, tick))
             continue;
-        const AiBrain& brain = view.get<const AiBrain>(e);
-        if (brain.currentVerb < kVerbCount) {
-            const VerbSteer vs = kVerbSteer[brain.currentVerb];
+        const VerbId verb = view.get<const Claim>(e).what.verb;
+        if (verb < kVerbCount) {
+            const VerbSteer vs = kVerbSteer[verb];
             if (vs == VerbSteer::Away || vs == VerbSteer::Pursue ||
                 vs == VerbSteer::ToZone)
                 continue;

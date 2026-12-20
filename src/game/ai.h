@@ -35,16 +35,6 @@ inline constexpr VerbId kDecisionVerbs[] = {
 };
 inline constexpr std::size_t kDecisionVerbCount = sizeof(kDecisionVerbs);
 
-struct AiBrain {
-    std::uint8_t currentVerb = kVerbNone;
-    // байт 1 — дыра выравнивания за u8: следующее узкое поле класть сюда, хвост раздует 12 Б
-    // тип как у NpcPool::hp; ноль не сентинел: первый визит читает hp > 0 как лечение и лишь запоминает
-    std::int16_t lastHp = 0;
-    float stateTimer = 0.0f;     // seconds committed to currentVerb
-    float nextDecisionAt = 0.0f; // absolute sim time of the next re-plan
-};
-static_assert(sizeof(AiBrain) == 12, "the whole brain is 12 bytes per body");
-
 enum class Decider : std::uint8_t {
     Human,    // пульт ввода (Controller): решает человек; автомату делать нечего
     Resident,
@@ -94,7 +84,6 @@ struct Perception {
     float hp = 0.0f;
     float maxHp = 0.0f;
 
-    // -- per-body state from AiBrain, set by the driver --
     std::uint8_t currentVerb = kVerbNone;
     float stickinessAmount = 0.0f;
 
@@ -201,7 +190,7 @@ PatrolTick ai_patrol_step(Registry& reg, const ZoneNav& zones, LayerId layer,
 void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
                    std::uint64_t tick);
 
-std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
+std::uint32_t ai_fight_step(Registry& reg, NpcPool& pool, LayerId layer,
                             std::uint64_t tick, const ZoneNav* zones,
                             const GravityField* gravity, const MacroGrid* grid);
 

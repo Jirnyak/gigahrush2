@@ -196,9 +196,9 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
                     body.hasFoe = true;
                 }
             }
-            BrainWordState localState{};
+            BrainWords localWords{};
             BrainRequest req;
-            mobDecide(worldView, body, e, localState, req);
+            mobDecide(worldView, body, e, localWords, req);
 
             if (req.edgeFail) {
                 ++out.edge;

@@ -102,6 +102,7 @@ void NpcPool::reset_row(NpcId id) {
     needs_[id] = Needs{};
     worn_[id] = Equipped{};
     effects_[id] = EffectSlots{};
+    words_[id] = BrainWords{};
     age_[id] = 0;
     sex_[id] = SexUnset;
     look_[id] = 0;

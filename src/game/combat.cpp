@@ -12,6 +12,7 @@
 #include "ecs/components.h"
 #include "game/body_const.h"
 #include "game/body_pose.h"
+#include "game/brains/brain_window.h"
 #include "game/container.h"
 #include "game/room_supply.h"
 #include "game/embody.h"
@@ -478,7 +479,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
             if (reg.all_of<MobRef>(e)) reg.remove<MobRef>(e);
             if (reg.all_of<Acting>(e)) reg.remove<Acting>(e);
             reg.remove<Dead>(e);
-            if (reg.all_of<AiBrain>(e)) reg.remove<AiBrain>(e);
+            claim_drop(reg, e);
             if (reg.all_of<WanderTarget>(e)) reg.remove<WanderTarget>(e);
             if (reg.all_of<ErrandPlan>(e)) reg.remove<ErrandPlan>(e);
             if (reg.all_of<PatrolPlan>(e)) reg.remove<PatrolPlan>(e);

@@ -10,6 +10,8 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/brain_modules.h"
+#include "game/brains/brain_window.h"
+#include "game/brains/resident_brain.h"
 #include "game/embody.h"
 #include "game/event_bus.h"
 #include "game/guide.h"
@@ -295,12 +297,12 @@ std::uint32_t ai_init(Registry& reg, LayerId layer) {
     auto view = reg.view<const NpcRef, const Transform>();
     for (auto e : view) {
         if (view.get<const Transform>(e).layer != layer) continue;
-        if (reg.all_of<AiBrain>(e)) continue;   // already has a brain
+        if (reg.all_of<Claim>(e)) continue;
         if (decider_of(reg, e) != Decider::Resident) continue;
         fresh.push_back(e);
     }
 
-    for (Entity e : fresh) reg.emplace<AiBrain>(e);
+    for (Entity e : fresh) claim_put(reg, e);
     return static_cast<std::uint32_t>(fresh.size());
 }
 
@@ -325,20 +327,19 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
         &driver_steer_pursue, &driver_steer_quit, &driver_steer_exit, nullptr};
 
     steer_pool_warm(reg);
-    (void)reg.storage<BrainWordState>();
     // СКОРОСТИ В ВИДЕ НЕТ: бегство заявляет ПЕЛЕНГ, пишет `guide_step`.
-    auto view = reg.view<AiBrain, const NpcRef, const Transform>();
+    auto view = reg.view<const Claim, const NpcRef, const Transform>();
     for (auto e : view) {
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
-
-        AiBrain& brain = view.get<AiBrain>(e);
 
         if (decider_of(reg, e) != Decider::Resident) continue;
 
         const NpcId id = view.get<const NpcRef>(e).id;
         if (!pool.valid(id)) continue;
         if (reg.all_of<Dead>(e)) continue;
+        Claim& claim = claim_of(reg, e);
+        BrainWords& words = pool.words(id);
         ++out.considered;
         const std::uint32_t idSeed = identity_seed(id);
 
@@ -347,7 +348,7 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
         const int cz = wrap_macro(static_cast<int>(std::floor(tr.pos.z / kCellSize)));
 
         const std::int16_t hpNow = pool.hp(id);
-        if (hpNow < brain.lastHp) {
+        if (hpNow < static_cast<std::int16_t>(words.w[kResidentWordLastHp])) {
             if (const Offence* off = reg.try_get<const Offence>(e);
                 off != nullptr && off->tick != kNoTick &&
                 tick >= off->tick && tick - off->tick <= kPerceivePeriod * 2u &&
@@ -361,15 +362,16 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
                 }
             }
         }
-        brain.lastHp = hpNow;
+        words.w[kResidentWordLastHp] = static_cast<std::uint16_t>(hpNow);
 
         const Senses* senNow = reg.try_get<const Senses>(e);
         const bool alarmHeard =
             senNow != nullptr && senNow->heardDb >= kAlarmNoiseDb &&
             stamp - senNow->tick <= static_cast<std::uint32_t>(kPerceivePeriod * 2u);
-        bool wantReplan = now >= static_cast<double>(brain.nextDecisionAt);
-        if (!wantReplan && brain.currentVerb != kVerbCombat &&
-            brain.currentVerb != kVerbFlee && brain.currentVerb != kVerbSafety) {
+        bool wantReplan =
+            now >= static_cast<double>(word_f32(words, kResidentWordNextDecision));
+        if (!wantReplan && claim.what.verb != kVerbCombat &&
+            claim.what.verb != kVerbFlee && claim.what.verb != kVerbSafety) {
             if (senNow != nullptr && senNow->foe != entt::null && reg.valid(senNow->foe) &&
                 !reg.any_of<Dead, Corpse>(senNow->foe))
                 wantReplan = true;
@@ -421,41 +423,43 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
                     p.strongerHostile = (p.hostilePower > p.allyPower * 1.25f);
                 }
             }
-            p.currentVerb = brain.currentVerb;
-            p.stickinessAmount = stickiness_amount(brain.stateTimer);
+            p.currentVerb = claim.what.verb;
+            p.stickinessAmount =
+                stickiness_amount(word_f32(words, kResidentWordStateTimer));
 
             const Needs needs = needs_row_for(pool, id);
             float scores[kVerbCount];
             score_verbs(p, needs, scores);
 
-            const std::uint8_t next = select_verb(scores, brain.currentVerb);
-            if (next != brain.currentVerb) {
-                if (brain.currentVerb != kVerbNone) ++out.switches;
-                brain.currentVerb = next;
-                brain.stateTimer = 0.0f;
+            const std::uint8_t next = select_verb(scores, claim.what.verb);
+            if (next != claim.what.verb) {
+                if (claim.what.verb != kVerbNone) ++out.switches;
+                claim.what.verb = next;
+                word_f32_set(words, kResidentWordStateTimer, 0.0f);
             }
-            brain.nextDecisionAt = static_cast<float>(
+            word_f32_set(words, kResidentWordNextDecision, static_cast<float>(
                 now + static_cast<double>(cfg.rethinkBaseSec) +
                 static_cast<double>(rand01(channel_seed(idSeed, kRethinkChannel))) *
-                    static_cast<double>(cfg.rethinkSpreadSec));
+                    static_cast<double>(cfg.rethinkSpreadSec)));
             ++out.replanned;
         }
-        brain.stateTimer += dt;
+        word_f32_set(words, kResidentWordStateTimer,
+                     word_f32(words, kResidentWordStateTimer) + dt);
 
-        ++out.byVerb[brain.currentVerb < kVerbCount
-                           ? brain.currentVerb
+        ++out.byVerb[claim.what.verb < kVerbCount
+                           ? claim.what.verb
                            : static_cast<std::uint8_t>(kVerbWander)];
 
         BrainRequest req;
         const BrainModuleRow& brainMod = brain_module(pool.brain(id));
         if (brainMod.decide != nullptr &&
-            brain.currentVerb < kVerbCount &&
-            kVerbSteer[brain.currentVerb] == VerbSteer::Away) {
+            claim.what.verb < kVerbCount &&
+            kVerbSteer[claim.what.verb] == VerbSteer::Away) {
             BrainBodyView body;
             body.pos = tr.pos;
             body.idSeed = idSeed;
-            body.currentVerb = brain.currentVerb;
-            body.stateTimer = brain.stateTimer;
+            body.currentVerb = claim.what.verb;
+            body.stateTimer = word_f32(words, kResidentWordStateTimer);
             body.myZone = zones != nullptr ? zone_of_body(*zones, cx, cy, cz) : kNoRoom;
             if (senNow != nullptr && senNow->foe != entt::null &&
                 reg.valid(senNow->foe) && !reg.any_of<Dead, Corpse>(senNow->foe)) {
@@ -472,7 +476,6 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
                 body.aimFresh =
                     stamp - aim->tick <= static_cast<std::uint32_t>(kSimHz) * 3u;
             }
-            BrainWordState& words = reg.get_or_emplace<BrainWordState>(e);
             brainMod.decide(worldView, body, e, words, req);
         }
 
@@ -497,15 +500,14 @@ PatrolTick ai_patrol_step(Registry& reg, const ZoneNav& zones, LayerId layer,
     const SteerGround ground = steer_ground_of(grid, gravity);
 
     steer_pool_warm(reg);
-    auto view = reg.view<AiBrain, const NpcRef, const Transform>();
+    auto view = reg.view<const Claim, const NpcRef, const Transform>();
     for (auto e : view) {
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
         if (decider_of(reg, e) != Decider::Resident) continue;
-        AiBrain& brain = view.get<AiBrain>(e);
+        const VerbId verb = view.get<const Claim>(e).what.verb;
         // to_zone — только у patrol.
-        if (brain.currentVerb >= kVerbCount ||
-            kVerbSteer[brain.currentVerb] != VerbSteer::ToZone)
+        if (verb >= kVerbCount || kVerbSteer[verb] != VerbSteer::ToZone)
             continue;
         if (steer_claimed_by_stronger(reg, e, SteerRank::Patrol, tick)) continue;
         // после отказа по токену: знаменатель доли прибытий — тела, которых вёл бы проход, а не чужой арбитраж
@@ -611,15 +613,14 @@ void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
     // 250 тиков = 2 с при kSimHz 125; сдвиг по id — толпа не решает в один тик
     constexpr std::uint64_t kEquipDecideTicks = 250;
 
-    auto view = reg.view<const AiBrain, const NpcRef, const Transform>();
+    auto view = reg.view<const Claim, const NpcRef, const Transform>();
     for (auto e : view) {
         if (view.get<const Transform>(e).layer != layer) continue;
         if (decider_of(reg, e) != Decider::Resident) continue;
         const NpcId id = view.get<const NpcRef>(e).id;
         if (!pool.valid(id)) continue;
-        const AiBrain& brain = view.get<const AiBrain>(e);
-        const bool inCombat = brain.currentVerb < kVerbCount &&
-                              kVerbSteer[brain.currentVerb] == VerbSteer::Pursue;
+        const VerbId verb = view.get<const Claim>(e).what.verb;
+        const bool inCombat = verb < kVerbCount && kVerbSteer[verb] == VerbSteer::Pursue;
         bool urgentEquip = false;
         if (inCombat) {
             const Inventory& invCheck = pool.inventory(id);
@@ -703,7 +704,7 @@ void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
     }
 }
 
-std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
+std::uint32_t ai_fight_step(Registry& reg, NpcPool& pool, LayerId layer,
                             std::uint64_t tick, const ZoneNav* zones,
                             const GravityField* gravity, const MacroGrid* grid) {
     const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
@@ -715,16 +716,14 @@ std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
         &driver_steer_pursue, &driver_steer_quit, &driver_steer_exit, nullptr};
     steer_pool_warm(reg);
     (void)reg.storage<HandTrigger>();
-    (void)reg.storage<BrainWordState>();
     std::uint32_t triggered = 0;
-    auto view = reg.view<const AiBrain, const NpcRef, const Transform,
+    auto view = reg.view<const Claim, const NpcRef, const Transform,
                          const Senses, const Aim, const Equipped>();
     for (auto e : view) {
         if (view.get<const Transform>(e).layer != layer) continue;
         if (decider_of(reg, e) != Decider::Resident) continue;
-        const AiBrain& brain = view.get<const AiBrain>(e);
-        if (brain.currentVerb >= kVerbCount ||
-            kVerbSteer[brain.currentVerb] != VerbSteer::Pursue)
+        const VerbId verb = view.get<const Claim>(e).what.verb;
+        if (verb >= kVerbCount || kVerbSteer[verb] != VerbSteer::Pursue)
             continue;
         const Entity foe = view.get<const Senses>(e).foe;
         if (foe == entt::null || !reg.valid(foe) || reg.any_of<Dead, Corpse>(foe))
@@ -742,14 +741,16 @@ std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
         const Equipped& eq = view.get<const Equipped>(e);
         const vec3 pos = view.get<const Transform>(e).pos;
 
+        BrainWords& words = pool.words(id);
+        const float stateTimer = word_f32(words, kResidentWordStateTimer);
         BrainBodyView body;
         body.pos = pos;
         body.eye = body_eye_at(reg, e, pos, gf);
         body.foePos = ft->pos;
         body.foeEye = body_eye_at(reg, foe, ft->pos, gf);
         body.hasFoe = true;
-        body.currentVerb = brain.currentVerb;
-        body.stateTimer = brain.stateTimer;
+        body.currentVerb = verb;
+        body.stateTimer = stateTimer;
         const float maxHp = static_cast<float>(pool.max_hp(id));
         body.hpFrac = maxHp > 0.0f
                           ? giga::clamp01(static_cast<float>(pool.hp(id)) / maxHp)
@@ -777,8 +778,8 @@ std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
                         static_cast<std::uint8_t>(body.readyGunSockets | (1u << h));
                     const RangedDef* rd = ranged_for_item(it);
                     if (rd != nullptr && rd->cooldownMs <= 160u &&
-                        brain.stateTimer >= 0.28f) {
-                        const float phase = std::fmod(brain.stateTimer - 0.28f, 0.93f);
+                        stateTimer >= 0.28f) {
+                        const float phase = std::fmod(stateTimer - 0.28f, 0.93f);
                         if (phase >= 0.55f) body.rapidGunInBurst = true;
                     }
                 }
@@ -803,7 +804,6 @@ std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
             }
         }
 
-        BrainWordState& words = reg.get_or_emplace<BrainWordState>(e);
         BrainRequest req;
         brainMod.combat(worldView, body, e, words, req);
 

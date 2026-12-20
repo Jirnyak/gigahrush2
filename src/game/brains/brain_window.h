@@ -2,12 +2,14 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <type_traits>
 
 #include "core/math.h"
+#include "core/row_law.h"
 #include "ecs/registry.h"
 #include "game/brain_table.h"
+#include "game/brain_words.h"
 #include "game/guide.h"
+#include "game/object_ref.h"
 #include "game/verb_table.h"
 #include "world/gravity.h"
 #include "world/level_stack.h"
@@ -19,13 +21,15 @@ class MacroGrid;
 
 namespace giga::game {
 
-struct BrainWordState {
-    std::uint32_t words[8] = {};
+struct Claim {
+    Deed what{};
 };
-static_assert(std::is_trivially_copyable_v<BrainWordState>,
-              "BrainWordState must be trivially copyable POD");
-static_assert(sizeof(BrainWordState) == 32,
-              "BrainWordState is 8 agnostic u32 words per body");
+
+inline void claim_put(Registry& reg, Entity e) { reg.emplace_or_replace<Claim>(e); }
+
+inline void claim_drop(Registry& reg, Entity e) { reg.remove<Claim>(e); }
+
+inline Claim& claim_of(Registry& reg, Entity e) { return reg.get<Claim>(e); }
 
 struct BrainWorldView {
     GravityFrame gf{};
@@ -94,7 +98,9 @@ struct BrainRequest {
 using BrainDecideFn = void (*)(const BrainWorldView& world,
                                const BrainBodyView& body,
                                Entity self,
-                               BrainWordState& state,
+                               BrainWords& words,
                                BrainRequest& out);
 
 } // namespace giga::game
+
+GIGA_ROW_BYTES(giga::game::Claim, 16);
