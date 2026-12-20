@@ -257,7 +257,6 @@ LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
     FloorRow* row = column_ != nullptr ? column_->at(number) : nullptr;
     if (m == kInvalidModule || row == nullptr) return out;
 
-    // Already resident: hand back its layer, touch nothing.
     LayerId existing = reg.layer_of(m);
     if (existing != kInvalidLayer) {
         out.layer = existing;
