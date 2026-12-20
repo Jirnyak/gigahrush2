@@ -32,6 +32,7 @@
 #include "game/particles.h"
 #include "game/perceive.h"
 #include "game/place.h"
+#include "game/player_command.h"
 #include "game/prop_light.h"
 #include "game/prop_system.h"
 #include "game/rebake.h"
@@ -153,6 +154,11 @@ struct CarveEcho {
     std::uint32_t detachedCount = 0;
 };
 
+struct InputSeat {
+    PlayerCommand cmd{};
+    std::uint32_t prevButtons = 0;
+};
+
 struct ActiveFloor {
     LevelStack stack;
     Registry reg;
@@ -177,6 +183,7 @@ struct ActiveFloor {
     std::vector<std::uint32_t> anomalyGeometry;
     std::vector<std::uint32_t> anomalyMatter;
     Entity player = entt::null;
+    InputSeat seat;
     bool witnessHold = false;
 
     std::vector<std::uint32_t> doorDirty;
@@ -229,64 +236,9 @@ struct Core {
     }
 };
 
-enum class FloorStep : std::uint8_t {
-    DeedXp,
-    Witness,
-    Supply,
-    Triggers,
-    BusClear,
-    LampLevels,
-    Anomalies,
-    Noise,
-    SoundCue,
-    EquipForget,
-    BigJudge,
-    BigJudgeDebt,
-    NetworkLeak,
-    Perceive,
-    Ai,
-    AiEquip,
-    Controller,
-    InputSteer,
-    AiFight,
-    Patrol,
-    Serve,
-    Place,
-    Wander,
-    Guide,
-    Look,
-    DoorCrowd,
-    PropPins,
-    Physics,
-    Gait,
-    PoseDrive,
-    BodyCarriers,
-    Rigid,
-    AttachmentReaper,
-    ImpactDamage,
-    MaterialDamage,
-    Ranged,
-    HandSwitch,
-    Swing,
-    MobAttack,
-    Projectile,
-    Charge,
-    CombatCarve,
-    Encumbrance,
-    Needs,
-    LootDeadMobs,
-    DropDeadHands,
-    Deaths,
-    BodyParts,
-    Anchors,
-    EquipLamps,
-    WorldClock,
-    Count
-};
-
 std::uint32_t world_birth(Tower& t, std::uint32_t worldSeed);
 
-void core_tick_rows(Core& core, FloorStep first, FloorStep last);
+void core_tick(Core& core);
 
 std::uint32_t core_geometry_changed(Core& core, GeomWriter who, LayerId layer,
                                     const std::vector<std::uint32_t>& cells,

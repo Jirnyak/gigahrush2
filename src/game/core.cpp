@@ -7,7 +7,6 @@
 
 #include "core/calendar.h"
 #include "core/rng.h"
-#include "core/table_guard.h"
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
@@ -17,7 +16,9 @@
 #include "game/body_pose_step.h"
 #include "game/container.h"
 #include "game/door_crowd.h"
+#include "game/effect.h"
 #include "game/elevator.h"
+#include "game/equip.h"
 #include "game/equip_light.h"
 #include "game/impact.h"
 #include "game/input_steer.h"
@@ -221,6 +222,30 @@ void step_network_leak(Core& c) {
         (void)network_leak_step(*nf, world_of(c), c.floor.excretedCells);
 }
 
+void step_input(Core& c) {
+    Registry& reg = c.floor.reg;
+    const Entity body = c.floor.player;
+    const PlayerCommand& cmd = c.floor.seat.cmd;
+    const std::uint64_t now = tick_of(c);
+    apply_player_command(reg, body, cmd, kSimDt);
+    const std::uint8_t hands = static_cast<std::uint8_t>(
+        (has_button(cmd.buttons, Button::HandL) ? 1u : 0u) |
+        (has_button(cmd.buttons, Button::HandR) ? 2u : 0u));
+    if (hands != 0) hand_trigger(reg, body, now, hands);
+    auto pults = reg.view<Controller>();
+    for (auto e : pults) {
+        Controller& ctl = pults.get<Controller>(e);
+        const float sm = locked_now<MoveLock>(reg, e, now)
+                             ? 0.0f
+                             : body_quantity(reg, e, Quantity::Speed, now);
+        const Climb* pace = reg.try_get<const Climb>(e);
+        ctl.moveSpeed =
+            gait_speed(ctl.run ? kRunSpeedMps : kWalkSpeedMps,
+                       pace != nullptr ? pace->run : 1.0f) *
+            sm * (pace != nullptr ? pace->pace : 1.0f);
+    }
+}
+
 void step_perceive(Core& c) {
     World& w = world_of(c);
     FloorTally& t = c.floor.tally;
@@ -359,6 +384,27 @@ void step_hand_switch(Core& c) {
     hand_switch_step(c.floor.reg, c.tower.pool, tick_of(c));
 }
 
+void step_hurl(Core& c) {
+    Registry& reg = c.floor.reg;
+    const Entity body = c.floor.player;
+    const std::uint32_t buttons = c.floor.seat.cmd.buttons;
+    bool wantL = false;
+    bool wantR = false;
+    if (reg.valid(body))
+        if (const NpcRef* n = reg.try_get<const NpcRef>(body);
+            n != nullptr && c.tower.pool.valid(n->id))
+            if (const Equipped* eq = reg.try_get<const Equipped>(body)) {
+                const Inventory& inv = c.tower.pool.inventory(n->id);
+                wantL = has_button(buttons, Button::HandL) &&
+                        hand_verb(equipped_hand(inv, *eq, false)) == HandVerb::Throw;
+                wantR = has_button(buttons, Button::HandR) &&
+                        hand_verb(equipped_hand(inv, *eq, true)) == HandVerb::Throw;
+            }
+    player_throw_step(reg, c.tower.pool, c.floor.layer, wantL, wantR,
+                      has_button(buttons, Button::ThrowBag), tick_of(c),
+                      &world_of(c).gravity());
+}
+
 void step_swing(Core& c) {
     World& w = world_of(c);
     const StainSink stain{&w, &c.floor.stainDirty};
@@ -367,6 +413,22 @@ void step_swing(Core& c) {
                &w.grid(), &c.floor.combatCarves, &c.floor.particleBursts,
                &w.gravity(), &c.floor.tally.boi, &stain, &c.floor.tally.swings,
                &c.floor.noise, w.subfields().find<CellType>(kSubMaterialName));
+}
+
+void step_drop_carried(Core& c) {
+    Registry& reg = c.floor.reg;
+    InputSeat& seat = c.floor.seat;
+    const std::uint32_t pressed = seat.cmd.buttons & ~seat.prevButtons;
+    seat.prevButtons = seat.cmd.buttons;
+    const Entity body = c.floor.player;
+    if (!reg.valid(body)) return;
+    const Look* look = reg.try_get<const Look>(body);
+    if (look == nullptr) return;
+    for (int h = 0; h < 2; ++h) {
+        if (!has_button(pressed, h == 0 ? Button::HandL : Button::HandR)) continue;
+        if (!anchor_loaded(reg, body, body_hand_node(reg, body, h))) continue;
+        drop_carried(reg, body, look->dir, kMotorSpeedMps, h);
+    }
 }
 
 void step_mob_attack(Core& c) {
@@ -581,65 +643,66 @@ void step_world_clock(Core& c) {
 }
 
 struct FloorStepRow {
-    FloorStep step;
     const char* name;
     void (*run)(Core&);
 };
 
 constexpr FloorStepRow kFloorSteps[] = {
-    {FloorStep::DeedXp, "deed_xp", step_deed_xp},
-    {FloorStep::Witness, "witness", step_witness},
-    {FloorStep::Supply, "supply", step_supply},
-    {FloorStep::Triggers, "triggers", step_triggers},
-    {FloorStep::BusClear, "bus_clear", step_bus_clear},
-    {FloorStep::LampLevels, "lamp_levels", step_lamp_levels},
-    {FloorStep::Anomalies, "anomalies", step_anomalies},
-    {FloorStep::Noise, "noise", step_noise},
-    {FloorStep::SoundCue, "sound_cue", step_sound_cue},
-    {FloorStep::EquipForget, "equip_forget", step_equip_forget},
-    {FloorStep::BigJudge, "big_judge", step_big_judge},
-    {FloorStep::BigJudgeDebt, "big_judge_debt", step_big_judge_debt},
-    {FloorStep::NetworkLeak, "network_leak", step_network_leak},
-    {FloorStep::Perceive, "perceive", step_perceive},
-    {FloorStep::Ai, "ai", step_ai},
-    {FloorStep::AiEquip, "ai_equip", step_ai_equip},
-    {FloorStep::Controller, "controller", step_controller},
-    {FloorStep::InputSteer, "input_steer", step_input_steer},
-    {FloorStep::AiFight, "ai_fight", step_ai_fight},
-    {FloorStep::Patrol, "patrol", step_patrol},
-    {FloorStep::Serve, "serve", step_serve},
-    {FloorStep::Place, "place", step_place},
-    {FloorStep::Wander, "wander", step_wander},
-    {FloorStep::Guide, "guide", step_guide},
-    {FloorStep::Look, "look", step_look},
-    {FloorStep::DoorCrowd, "door_crowd", step_door_crowd},
-    {FloorStep::PropPins, "prop_pins", step_prop_pins},
-    {FloorStep::Physics, "physics", step_physics},
-    {FloorStep::Gait, "gait", step_gait},
-    {FloorStep::PoseDrive, "pose_drive", step_pose_drive},
-    {FloorStep::BodyCarriers, "body_carriers", step_body_carriers},
-    {FloorStep::Rigid, "rigid", step_rigid},
-    {FloorStep::AttachmentReaper, "attachment_reaper", step_attachment_reaper},
-    {FloorStep::ImpactDamage, "impact_damage", step_impact_damage},
-    {FloorStep::MaterialDamage, "material_damage", step_material_damage},
-    {FloorStep::Ranged, "ranged", step_ranged},
-    {FloorStep::HandSwitch, "hand_switch", step_hand_switch},
-    {FloorStep::Swing, "swing", step_swing},
-    {FloorStep::MobAttack, "mob_attack", step_mob_attack},
-    {FloorStep::Projectile, "projectile", step_projectile},
-    {FloorStep::Charge, "charge", step_charge},
-    {FloorStep::CombatCarve, "combat_carve", step_combat_carve},
-    {FloorStep::Encumbrance, "encumbrance", step_encumbrance},
-    {FloorStep::Needs, "needs", step_needs},
-    {FloorStep::LootDeadMobs, "loot_dead_mobs", step_loot_dead_mobs},
-    {FloorStep::DropDeadHands, "drop_dead_hands", step_drop_dead_hands},
-    {FloorStep::Deaths, "deaths", step_deaths},
-    {FloorStep::BodyParts, "body_parts", step_body_parts},
-    {FloorStep::Anchors, "anchors", step_anchors},
-    {FloorStep::EquipLamps, "equip_lamps", step_equip_lamps},
-    {FloorStep::WorldClock, "world_clock", step_world_clock},
+    {"deed_xp", step_deed_xp},
+    {"witness", step_witness},
+    {"supply", step_supply},
+    {"triggers", step_triggers},
+    {"bus_clear", step_bus_clear},
+    {"lamp_levels", step_lamp_levels},
+    {"anomalies", step_anomalies},
+    {"noise", step_noise},
+    {"sound_cue", step_sound_cue},
+    {"equip_forget", step_equip_forget},
+    {"big_judge", step_big_judge},
+    {"big_judge_debt", step_big_judge_debt},
+    {"network_leak", step_network_leak},
+    {"input", step_input},
+    {"perceive", step_perceive},
+    {"ai", step_ai},
+    {"ai_equip", step_ai_equip},
+    {"controller", step_controller},
+    {"input_steer", step_input_steer},
+    {"ai_fight", step_ai_fight},
+    {"patrol", step_patrol},
+    {"serve", step_serve},
+    {"place", step_place},
+    {"wander", step_wander},
+    {"guide", step_guide},
+    {"look", step_look},
+    {"door_crowd", step_door_crowd},
+    {"prop_pins", step_prop_pins},
+    {"physics", step_physics},
+    {"gait", step_gait},
+    {"pose_drive", step_pose_drive},
+    {"body_carriers", step_body_carriers},
+    {"rigid", step_rigid},
+    {"attachment_reaper", step_attachment_reaper},
+    {"impact_damage", step_impact_damage},
+    {"material_damage", step_material_damage},
+    {"ranged", step_ranged},
+    {"hand_switch", step_hand_switch},
+    {"hurl", step_hurl},
+    {"swing", step_swing},
+    {"drop_carried", step_drop_carried},
+    {"mob_attack", step_mob_attack},
+    {"projectile", step_projectile},
+    {"charge", step_charge},
+    {"combat_carve", step_combat_carve},
+    {"encumbrance", step_encumbrance},
+    {"needs", step_needs},
+    {"loot_dead_mobs", step_loot_dead_mobs},
+    {"drop_dead_hands", step_drop_dead_hands},
+    {"deaths", step_deaths},
+    {"body_parts", step_body_parts},
+    {"anchors", step_anchors},
+    {"equip_lamps", step_equip_lamps},
+    {"world_clock", step_world_clock},
 };
-GIGA_TABLE_BY_ENUM(kFloorSteps, &FloorStepRow::step, FloorStep::Count);
 
 } // namespace
 
@@ -741,10 +804,8 @@ std::uint32_t world_birth(Tower& t, std::uint32_t worldSeed) {
     return seeded;
 }
 
-void core_tick_rows(Core& core, FloorStep first, FloorStep last) {
-    for (std::size_t i = static_cast<std::size_t>(first);
-         i <= static_cast<std::size_t>(last); ++i)
-        kFloorSteps[i].run(core);
+void core_tick(Core& core) {
+    for (const FloorStepRow& row : kFloorSteps) row.run(core);
 }
 
 } // namespace giga::game

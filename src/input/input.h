@@ -86,7 +86,7 @@ public:
 
     game::PlayerCommand build_command(Registry& reg, Entity avatar, float dt) const;
 
-    void apply(Registry& reg, float dt);
+    game::PlayerCommand take_command(Registry& reg, float dt);
 
 private:
     void clear_transient_() {

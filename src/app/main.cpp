@@ -1349,34 +1349,6 @@ int main(int argc, char** argv) {
             }
             int guard = 0;
             while (simAccum >= kSimDt && guard++ < 8) {
-                game::core_tick_rows(core, game::FloorStep::DeedXp,
-                                     game::FloorStep::NetworkLeak);
-                if (showConsole || shell.window != UiWindow::None) {
-                    if (reg.valid(player))
-                        if (auto* c = reg.try_get<Controller>(player))
-                            c->wishDir = vec3{0, 0, 0};
-                } else {
-                    input.apply(reg, kSimDt);
-                }
-                game::core_tick_rows(core, game::FloorStep::Perceive,
-                                     game::FloorStep::InputSteer);
-                if (reg.valid(player)) {
-                    if (auto* ctl_ = reg.try_get<Controller>(player)) {
-                        const float sm =
-                            locked_now<MoveLock>(reg, player, simTick)
-                                ? 0.0f
-                                : game::body_quantity(reg, player,
-                                                      game::Quantity::Speed, simTick);
-                        const Climb* paceOf = reg.try_get<const Climb>(player);
-                        const float gait = game::gait_speed(
-                            ctl_->run ? game::kRunSpeedMps : game::kWalkSpeedMps,
-                            paceOf != nullptr ? paceOf->run : 1.0f);
-                        ctl_->moveSpeed = gait * sm *
-                                          (paceOf != nullptr ? paceOf->pace : 1.0f);
-                    }
-                }
-                game::core_tick_rows(core, game::FloorStep::AiFight,
-                                     game::FloorStep::MaterialDamage);
                 consoleShellCtx.activeLayer = activeLayer;
                 consoleShellCtx.currentFloor = currentFloor;
                 consoleShellCtx.simTick = simTick;
@@ -1387,77 +1359,30 @@ int main(int argc, char** argv) {
                                                         consoleShellCtx);
                 giga::app::step_player_interact_and_ui_requests(
                     consoleShellCtx);
-                game::HandVerb verbL = game::HandVerb::Swing;
-                game::HandVerb verbR = game::HandVerb::Swing;
-                if (reg.valid(player))
-                    if (const auto* nrg = reg.try_get<game::NpcRef>(player))
-                        if (pool.valid(nrg->id)) {
-                            const game::Equipped* peq =
-                                reg.try_get<game::Equipped>(player);
-                            if (peq)
-                                for (int hr = 0; hr < 2; ++hr) {
-                                    const game::ItemId hi =
-                                        game::equipped_hand(
-                                            pool.inventory(nrg->id), *peq,
-                                            hr == 1);
-                                    (hr ? verbR : verbL) = game::hand_verb(hi);
-                                }
-                        }
-                const bool handsLive = shell.playing() &&
-                                       shell.window == UiWindow::None &&
-                                       !showConsole;
+                const bool uiHolds = showConsole || shell.window != UiWindow::None;
+                game::PlayerCommand cmd{};
+                if (!uiHolds) {
+                    cmd = input.take_command(reg, kSimDt);
+                } else if (const Controller* held =
+                               reg.valid(player) ? reg.try_get<const Controller>(player)
+                                                 : nullptr) {
+                    cmd.yaw = held->yaw;
+                    cmd.pitch = held->pitch;
+                    if (held->run) cmd.buttons |= game::bit(game::Button::Run);
+                }
+                const bool handsLive = shell.playing() && !uiHolds;
                 if (!handsLive) {
                     attackHeld = false;
                     rmbHeld = false;
                 }
-                const bool handL =
-                    handsLive && (attackHeld || input.hand_left_held());
-                const bool handR =
-                    handsLive && (rmbHeld || input.hand_right_held());
-                const bool throwHandL = verbL == game::HandVerb::Throw &&
-                                        handL && shell.playing();
-                const bool throwHandR = verbR == game::HandVerb::Throw &&
-                                        handR && shell.playing();
-                const bool carriedL = reg.valid(player) &&
-                    anchor_loaded(reg, player, game::body_hand_node(reg, player, 0));
-                const bool carriedR = reg.valid(player) &&
-                    anchor_loaded(reg, player, game::body_hand_node(reg, player, 1));
-                if (reg.valid(player) && shell.playing() && (handL || handR))
-                    game::hand_trigger(
-                        reg, player, simTick,
-                        static_cast<std::uint8_t>((handL ? 1u : 0u) |
-                                                  (handR ? 2u : 0u)));
-                game::core_tick_rows(core, game::FloorStep::Ranged,
-                                     game::FloorStep::HandSwitch);
-                game::player_throw_step(reg, pool, activeLayer, throwHandL,
-                                        throwHandR, throwWanted, simTick,
-                                        &stack.layer(activeLayer).gravity());
+                if (handsLive && (attackHeld || input.hand_left_held()))
+                    cmd.buttons |= game::bit(game::Button::HandL);
+                if (handsLive && (rmbHeld || input.hand_right_held()))
+                    cmd.buttons |= game::bit(game::Button::HandR);
+                if (throwWanted) cmd.buttons |= game::bit(game::Button::ThrowBag);
                 throwWanted = false;
-                game::core_tick_rows(core, game::FloorStep::Swing,
-                                     game::FloorStep::Swing);
-                // сброс пропа — после замаха: клик, выпустивший ношу, той же рукой не бьёт
-                {
-                    static bool prevAtk = false, prevRmb = false;
-                    const bool atkEdge = handL && !prevAtk;
-                    const bool rmbEdge = handR && !prevRmb;
-                    prevAtk = handL;
-                    prevRmb = handR;
-                    if (shell.playing() && (carriedL || carriedR) &&
-                        reg.valid(player)) {
-                        const auto& pcam = reg.get<Controller>(player);
-                        const vec3 pfwd = camera_forward(
-                            pcam.yaw, pcam.pitch,
-                            steer_frame_of(
-                                &stack.layer(reg.get<Transform>(player).layer)
-                                     .gravity()));
-                        if (carriedL && atkEdge)
-                            game::drop_carried(reg, player, pfwd, kMotorSpeedMps, 0);
-                        if (carriedR && rmbEdge)
-                            game::drop_carried(reg, player, pfwd, kMotorSpeedMps, 1);
-                    }
-                }
-                game::core_tick_rows(core, game::FloorStep::MobAttack,
-                                     game::FloorStep::WorldClock);
+                core.floor.seat.cmd = cmd;
+                game::core_tick(core);
                 simAccum -= kSimDt;
 
                 const std::uint64_t doneTick = simTick - 1;

@@ -315,7 +315,7 @@ game::PlayerCommand InputState::build_command(Registry& reg, Entity avatar,
     return cmd;
 }
 
-void InputState::apply(Registry& reg, float dt) {
+game::PlayerCommand InputState::take_command(Registry& reg, float dt) {
     gamepadAxes_ = poll_gamepad();
     if (gamepad_ != nullptr) {
         const Stick2 ms = shape_stick_radial(
@@ -330,15 +330,15 @@ void InputState::apply(Registry& reg, float dt) {
     handRightPending_ = false;
 
     Entity avatar = entt::null;
-    auto view = reg.view<Controller>();
+    auto view = reg.view<const Controller>();
     for (auto ent : view) { avatar = ent; break; }
+    game::PlayerCommand cmd{};
 
     const float safeDt = (std::isfinite(dt) && dt > 0.0f) ? dt : 0.0f;
     if (avatar != entt::null) {
         const auto* ga = reg.try_get<const GravityAffected>(avatar);
         const bool groundedNow = ga != nullptr && ga->grounded;
-        game::PlayerCommand cmd = build_command(reg, avatar, dt);
-        game::apply_player_command(reg, avatar, cmd, dt);
+        cmd = build_command(reg, avatar, dt);
         if (groundedNow && (jumpEdge_ || jumpBufferSec_ > 0.0f)) {
             jumpBufferSec_ = 0.0f;
         } else if (jumpBufferSec_ > 0.0f) {
@@ -354,6 +354,7 @@ void InputState::apply(Registry& reg, float dt) {
     toggleFlyEdge_ = false;
     keyTapMask_ = 0u;
     warpGuard_ = false;
+    return cmd;
 }
 
 } // namespace giga
