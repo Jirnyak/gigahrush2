@@ -1,7 +1,10 @@
 #include "game/floors/bazaar/bazaar.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 #include "core/rng.h"
@@ -26,6 +29,7 @@ inline constexpr int kBazTierCount = 5;
 inline constexpr int kBazTierWalkZ[kBazTierCount] = {3, 8, 13, 18, 23};
 inline constexpr int kBazVaultZ = 31;
 inline constexpr int kBazRoofCapZ = 34;
+inline constexpr int kBazDiagWalkZ[2] = {10, 20};
 
 inline constexpr std::uint64_t kBazAllBits = ~std::uint64_t{0};
 
@@ -829,9 +833,8 @@ void baz_stamp_street_stalls_workshops_and_s1(MacroGrid& g,
         const BazWell& w = kBazWells[wi];
         const bool flip = ((dh >> wi) & 1u) != 0u;
         const int span = w.pit.x1 - w.pit.x0 + 2;
-        const int diagZs[2] = {10, 20};
         for (int di = 0; di < 2; ++di) {
-            const int dz = diagZs[di];
+            const int dz = kBazDiagWalkZ[di];
             const bool dirFlip = flip ^ (di == 1);
             const int collapseStep =
                 static_cast<int>((dh >> (4 + wi * 2 + di)) % 5u) + 5;
@@ -873,6 +876,322 @@ void baz_stamp_street_stalls_workshops_and_s1(MacroGrid& g,
                      wz, baz_rect_mask(1, 6, 1, 6),
                      wz == 3 ? m.wood : m.rubble);
     }
+}
+
+template <class Visit>
+void baz_room_plan(Visit&& visit) {
+    auto decl = [&](int x, int y, int z, int sx, int sy, int sz,
+                    std::uint16_t tags,
+                    const std::array<std::int16_t, kVerbCount>& v) {
+        RoomBox b;
+        b.x = static_cast<std::uint8_t>(wrap_macro(x));
+        b.y = static_cast<std::uint8_t>(wrap_macro(y));
+        b.z = static_cast<std::uint8_t>(z);
+        b.sx = static_cast<std::uint8_t>(sx);
+        b.sy = static_cast<std::uint8_t>(sy);
+        b.sz = static_cast<std::uint8_t>(sz);
+        visit(b, tags, v);
+    };
+
+    std::array<std::int16_t, kVerbCount> vShelter{};
+    vShelter[kVerbShelter] = 44;
+    vShelter[kVerbStore] = 20;
+    vShelter[kVerbDrink] = 10;
+
+    std::array<std::int16_t, kVerbCount> vMarket{};
+    vMarket[kVerbSocial] = 24;
+    vMarket[kVerbEat] = 14;
+    vMarket[kVerbDrink] = 14;
+    vMarket[kVerbStore] = 24;
+
+    std::array<std::int16_t, kVerbCount> vWorkshop{};
+    vWorkshop[kVerbStore] = 28;
+    vWorkshop[kVerbSocial] = 8;
+
+    std::array<std::int16_t, kVerbCount> vService{};
+    vService[kVerbDrink] = 14;
+    vService[kVerbToilet] = 16;
+    vService[kVerbSocial] = 12;
+
+    for (const BazHubInfo& h : kBazHubs) {
+        decl(h.shelter.x0 + 1, h.shelter.y0 + 1, 3,
+             h.shelter.x1 - h.shelter.x0 - 1,
+             h.shelter.y1 - h.shelter.y0 - 1, 3, kRoomTagHermetic, vShelter);
+    }
+
+    decl(26, 70, 3, 36, 5, 5, 0u, vMarket);
+    decl(68, 30, 3, 18, 34, 5, 0u, vMarket);
+
+    for (const BazWell& w : kBazWells) {
+        const int sideSy = (w.outer.y1 - 8) - (w.outer.y0 + 8) + 1;
+        for (int ti = 0; ti < kBazTierCount; ++ti) {
+            const int z = kBazTierWalkZ[ti];
+            decl(w.outer.x0 + 2, w.outer.y0 + 2, z, w.outer.x1 - w.outer.x0 - 4,
+                 6, 3, 0u, vMarket);
+            decl(w.outer.x0 + 2, w.outer.y1 - 7, z, w.outer.x1 - w.outer.x0 - 4,
+                 6, 3, 0u, vMarket);
+            decl(w.outer.x0 + 2, w.outer.y0 + 8, z, 6, sideSy, 3, 0u,
+                 (ti & 1) == 0 ? vWorkshop : vMarket);
+            decl(w.outer.x1 - 7, w.outer.y0 + 8, z, 6, sideSy, 3, 0u,
+                 (ti & 1) == 0 ? vService : vMarket);
+        }
+    }
+
+    decl(65, 75, 3, 8, 8, 4, 0u, vWorkshop);
+    decl(97, 19, 3, 10, 10, 4, 0u, vWorkshop);
+    decl(36, 86, 3, 18, 18, 5, 0u, vService);
+    decl(36, 4, 3, 18, 16, 5, 0u, vMarket);
+    decl(96, 40, 3, 17, 17, 5, 0u, vMarket);
+    decl(4, 40, 3, 17, 17, 5, 0u, vService);
+    decl(kBazBackroomS1.x0 + 1, kBazBackroomS1.y0 + 1, 3,
+         kBazBackroomS1.x1 - kBazBackroomS1.x0 - 1,
+         kBazBackroomS1.y1 - kBazBackroomS1.y0 - 1, 3, 0u, vWorkshop);
+    decl(kBazCageS2.x0 + 1, kBazCageS2.y0 + 1, 3,
+         kBazCageS2.x1 - kBazCageS2.x0 - 1,
+         kBazCageS2.y1 - kBazCageS2.y0 - 1, 3, 0u, vWorkshop);
+}
+
+inline constexpr int kBazFootSub = 4;
+inline constexpr int kBazBodyR = 2;
+inline constexpr int kBazBodyH = 8;
+inline constexpr int kBazSupportMin = 12;
+inline constexpr int kBazMobMinH = 4;
+inline constexpr int kBazMobMaxH = 16;
+inline constexpr int kBazMobLiftClear = 8;
+inline constexpr std::uint32_t kBazResidentPoints = 2u * 92u;
+inline constexpr std::uint32_t kBazMobPoints = 32u;
+
+struct BazMobZone {
+    BazRect r;
+    int z;
+};
+
+void baz_atom_xyz(const GravityFrame& f, int a, int b, int u, int w[3]) {
+    constexpr int n = kMacroDim * kSubDim;
+    w[f.tanA] = wrapi(a, n);
+    w[f.tanB] = wrapi(b, n);
+    w[f.axis] = wrapi(f.upSign * u, n);
+}
+
+bool baz_solid(const World& world, const GravityFrame& f, int a, int b, int u) {
+    int w[3];
+    baz_atom_xyz(f, a, b, u, w);
+    const SubMask& m =
+        world.grid().mask(w[0] / kSubDim, w[1] / kSubDim, w[2] / kSubDim);
+    const int bit = sub_bit(w[0] % kSubDim, w[1] % kSubDim, w[2] % kSubDim);
+    return (m.words[bit / 64] >> (bit % 64)) & 1u;
+}
+
+bool baz_clear(const World& world, const GravityFrame& f, int a, int b, int u) {
+    if (baz_solid(world, f, a, b, u)) return false;
+    int w[3];
+    baz_atom_xyz(f, a, b, u, w);
+    return sub_material_at(world, w[0] / kSubDim, w[1] / kSubDim, w[2] / kSubDim,
+                           w[0] % kSubDim, w[1] % kSubDim,
+                           w[2] % kSubDim) == kCellAir;
+}
+
+bool baz_supported(const World& world, const GravityFrame& f, int a, int b, int u) {
+    int solid = 0;
+    for (int db = -2; db < 2; ++db)
+        for (int da = -2; da < 2; ++da)
+            if (baz_solid(world, f, a + da, b + db, u - 1)) ++solid;
+    return solid >= kBazSupportMin;
+}
+
+int baz_free_height(const World& world, const GravityFrame& f, int a, int b, int u,
+                    int r, int maxH) {
+    for (int h = 0; h < maxH; ++h)
+        for (int db = -r; db <= r; ++db)
+            for (int da = -r; da <= r; ++da)
+                if (baz_solid(world, f, a + da, b + db, u + h)) return h;
+    return maxH;
+}
+
+std::uint16_t baz_mob_fit(const World& world, const GravityFrame& f, int a, int b,
+                          int u) {
+    std::uint16_t best = 0;
+    int bestVolume = 0;
+    for (int w = 8; w >= 4; w -= 2) {
+        const int h = baz_free_height(world, f, a, b, u, w / 2, kBazMobMaxH);
+        if (h >= kBazMobMinH && w * w * h > bestVolume) {
+            bestVolume = w * w * h;
+            best = spawn_fit(w, h);
+        }
+    }
+    return best;
+}
+
+bool baz_foot_in_cell(const World& world, const GravityFrame& f, const int cell[3],
+                      int bodyR, int bodyH, int foot[3]) {
+    const int a = cell[f.tanA] * kSubDim + kBazFootSub;
+    const int b = cell[f.tanB] * kSubDim + kBazFootSub;
+    const int u0 = f.upSign > 0 ? cell[f.axis] * kSubDim
+                                : -(cell[f.axis] * kSubDim + kSubDim - 1);
+    for (int u = u0; u < u0 + kSubDim; ++u) {
+        if (!baz_clear(world, f, a, b, u)) continue;
+        if (!baz_solid(world, f, a, b, u - 1)) continue;
+        if (!baz_supported(world, f, a, b, u)) continue;
+        if (baz_free_height(world, f, a, b, u, bodyR, bodyH) < bodyH) continue;
+        foot[0] = a;
+        foot[1] = b;
+        foot[2] = u;
+        return true;
+    }
+    return false;
+}
+
+Place baz_foot_place(const GravityFrame& f, const int foot[3]) {
+    int w[3];
+    baz_atom_xyz(f, foot[0], foot[1], foot[2], w);
+    return place_of_atoms(w[0], w[1], w[2]);
+}
+
+int baz_lift_distance(const GravityFrame& f, const int cell[3]) {
+    int best = kMacroDim;
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t ha = 0u, hb = 0u;
+        fast_hub_cell(hub, ha, hb);
+        const int da = std::abs(wrap_delta(ha, cell[f.tanA], kMacroDim));
+        const int db = std::abs(wrap_delta(hb, cell[f.tanB], kMacroDim));
+        best = std::min(best, std::max(da, db));
+    }
+    return best;
+}
+
+bool baz_in_box(const RoomBox& b, const int cell[3]) {
+    return wrap_macro(cell[0] - b.x) < b.sx && wrap_macro(cell[1] - b.y) < b.sy &&
+           wrap_macro(cell[2] - b.z) < b.sz;
+}
+
+std::uint32_t baz_resident_points(const World& world, const GravityFrame& f,
+                                  const std::vector<RoomBox>& boxes, int number,
+                                  std::uint32_t seed, SpawnPoints& out) {
+    std::vector<Place> cands;
+    std::vector<std::uint32_t> first(boxes.size() + 1, 0u);
+    for (std::size_t i = 0; i < boxes.size(); ++i) {
+        first[i] = static_cast<std::uint32_t>(cands.size());
+        const RoomBox& b = boxes[i];
+        for (int dz = 0; dz < b.sz; ++dz)
+            for (int dy = 0; dy < b.sy; ++dy)
+                for (int dx = 0; dx < b.sx; ++dx) {
+                    const int cell[3] = {wrap_macro(b.x + dx), wrap_macro(b.y + dy),
+                                         wrap_macro(b.z + dz)};
+                    bool claimed = false;
+                    for (std::size_t j = 0; j < i && !claimed; ++j)
+                        claimed = baz_in_box(boxes[j], cell);
+                    if (claimed || baz_lift_distance(f, cell) <= kFastShaftR) continue;
+                    int foot[3];
+                    if (baz_foot_in_cell(world, f, cell, kBazBodyR, kBazBodyH, foot))
+                        cands.push_back(baz_foot_place(f, foot));
+                }
+    }
+    first[boxes.size()] = static_cast<std::uint32_t>(cands.size());
+    if (cands.empty()) return 0u;
+
+    const std::uint64_t area = cands.size();
+    std::vector<std::uint32_t> quota(boxes.size(), 0u);
+    std::vector<std::uint64_t> rest(boxes.size(), 0u);
+    std::uint32_t sum = 0u;
+    for (std::size_t i = 0; i < boxes.size(); ++i) {
+        const std::uint32_t n = first[i + 1] - first[i];
+        if (n == 0u) continue;
+        const std::uint64_t share = std::uint64_t{kBazResidentPoints} * n;
+        quota[i] = std::min<std::uint32_t>(
+            n, std::max<std::uint32_t>(1u, static_cast<std::uint32_t>(share / area)));
+        rest[i] = share % area;
+        sum += quota[i];
+    }
+    while (sum < kBazResidentPoints) {
+        std::size_t best = boxes.size();
+        for (std::size_t i = 0; i < boxes.size(); ++i)
+            if (quota[i] < first[i + 1] - first[i] &&
+                (best == boxes.size() || rest[i] > rest[best]))
+                best = i;
+        if (best == boxes.size()) break;
+        ++quota[best];
+        rest[best] = 0u;
+        ++sum;
+    }
+
+    std::uint32_t placed = 0u;
+    for (std::size_t i = 0; i < boxes.size(); ++i) {
+        const std::uint32_t n = first[i + 1] - first[i];
+        if (quota[i] == 0u) continue;
+        const std::uint32_t off =
+            hash3(static_cast<std::uint32_t>(number), seed,
+                  static_cast<std::uint32_t>(i)) % n;
+        for (std::uint32_t k = 0; k < quota[i]; ++k) {
+            const std::uint32_t j = static_cast<std::uint32_t>(
+                (off + std::uint64_t{k} * n / quota[i]) % n);
+            if (spawn_point(out, cands[first[i] + j], SpawnWho::Resident)) ++placed;
+        }
+    }
+    return placed;
+}
+
+std::uint32_t baz_mob_points(const World& world, const GravityFrame& f,
+                             const std::vector<RoomBox>& boxes, SpawnPoints& out) {
+    std::vector<BazMobZone> zones;
+    zones.push_back({{0, 0, kBazDim - 1, kBazDim - 1}, kBazTierWalkZ[0]});
+    for (const BazWell& w : kBazWells) {
+        for (int ti = 1; ti < kBazTierCount; ++ti)
+            zones.push_back({w.outer, kBazTierWalkZ[ti]});
+        const BazRect over{w.pit.x0 - 1, w.pit.y0 - 1, w.pit.x1 + 1, w.pit.y1 + 2};
+        for (int dz : kBazDiagWalkZ) zones.push_back({over, dz});
+    }
+    const BazRect bridges{kBazWells[0].outer.x1 - 2, kBazWells[0].outer.y1 - 8,
+                          kBazWells[1].outer.x0 + 4, kBazWells[1].outer.y0 + 5};
+    zones.push_back({bridges, kBazTierWalkZ[2]});
+    zones.push_back({bridges, kBazTierWalkZ[4]});
+
+    std::vector<std::uint64_t> seen(kMacroCells / 64, 0u);
+    std::vector<std::array<int, 3>> cells;
+    std::vector<Place> cands;
+    for (const BazMobZone& zn : zones)
+        for (int y = zn.r.y0; y <= zn.r.y1; ++y)
+            for (int x = zn.r.x0; x <= zn.r.x1; ++x) {
+                const int cell[3] = {wrap_macro(x), wrap_macro(y), wrap_macro(zn.z)};
+                const std::size_t ci = macro_index(cell[0], cell[1], cell[2]);
+                if ((seen[ci / 64] >> (ci % 64)) & 1u) continue;
+                seen[ci / 64] |= std::uint64_t{1} << (ci % 64);
+                if (baz_lift_distance(f, cell) < kBazMobLiftClear) continue;
+                bool inRoom = false;
+                for (const RoomBox& b : boxes) inRoom = inRoom || baz_in_box(b, cell);
+                if (inRoom) continue;
+                int foot[3];
+                if (!baz_foot_in_cell(world, f, cell, kBazBodyR, kBazMobMinH, foot))
+                    continue;
+                cells.push_back({cell[0], cell[1], cell[2]});
+                cands.push_back(baz_foot_place(f, foot));
+            }
+
+    std::vector<std::uint32_t> far(cands.size());
+    for (std::size_t i = 0; i < cands.size(); ++i) {
+        const int d = baz_lift_distance(f, cells[i].data());
+        far[i] = static_cast<std::uint32_t>(d * d);
+    }
+    std::uint32_t placed = 0u;
+    for (std::uint32_t k = 0; k < kBazMobPoints; ++k) {
+        std::size_t pick = cands.size();
+        for (std::size_t i = 0; i < cands.size(); ++i)
+            if (far[i] > 0u && (pick == cands.size() || far[i] > far[pick])) pick = i;
+        if (pick == cands.size()) break;
+        int foot[3];
+        baz_foot_in_cell(world, f, cells[pick].data(), kBazBodyR, kBazMobMinH, foot);
+        if (spawn_point(out, cands[pick], SpawnWho::Mob,
+                        baz_mob_fit(world, f, foot[0], foot[1], foot[2])))
+            ++placed;
+        for (std::size_t i = 0; i < cands.size(); ++i) {
+            int d2 = 0;
+            for (int ax = 0; ax < 3; ++ax) {
+                const int d = wrap_delta(cells[pick][ax], cells[i][ax], kMacroDim);
+                d2 += d * d;
+            }
+            far[i] = std::min(far[i], static_cast<std::uint32_t>(d2));
+        }
+    }
+    return placed;
 }
 
 }
@@ -952,81 +1271,27 @@ std::uint32_t bazaar_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
 std::uint32_t bazaar_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     std::uint32_t count = 0u;
     std::uint32_t idx = 0u;
-
-    auto decl = [&](int x, int y, int z, int sx, int sy, int sz,
-                    std::uint16_t tags,
-                    const std::array<std::int16_t, kVerbCount>& v) {
-        RoomBox b;
-        b.x = static_cast<std::uint8_t>(wrap_macro(x));
-        b.y = static_cast<std::uint8_t>(wrap_macro(y));
-        b.z = static_cast<std::uint8_t>(z);
-        b.sx = static_cast<std::uint8_t>(sx);
-        b.sy = static_cast<std::uint8_t>(sy);
-        b.sz = static_cast<std::uint8_t>(sz);
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, idx++, tags);
-        if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom)
-            ++count;
-    };
-
-    std::array<std::int16_t, kVerbCount> vShelter{};
-    vShelter[kVerbShelter] = 44;
-    vShelter[kVerbStore] = 20;
-    vShelter[kVerbDrink] = 10;
-
-    std::array<std::int16_t, kVerbCount> vMarket{};
-    vMarket[kVerbSocial] = 24;
-    vMarket[kVerbEat] = 14;
-    vMarket[kVerbDrink] = 14;
-    vMarket[kVerbStore] = 24;
-
-    std::array<std::int16_t, kVerbCount> vWorkshop{};
-    vWorkshop[kVerbStore] = 28;
-    vWorkshop[kVerbSocial] = 8;
-
-    std::array<std::int16_t, kVerbCount> vService{};
-    vService[kVerbDrink] = 14;
-    vService[kVerbToilet] = 16;
-    vService[kVerbSocial] = 12;
-
-    for (const BazHubInfo& h : kBazHubs) {
-        decl(h.shelter.x0 + 1, h.shelter.y0 + 1, 3,
-             h.shelter.x1 - h.shelter.x0 - 1,
-             h.shelter.y1 - h.shelter.y0 - 1, 3, kRoomTagHermetic, vShelter);
-    }
-
-    decl(26, 70, 3, 36, 5, 5, 0u, vMarket);
-    decl(68, 30, 3, 18, 34, 5, 0u, vMarket);
-
-    for (const BazWell& w : kBazWells) {
-        const int sideSy = (w.outer.y1 - 8) - (w.outer.y0 + 8) + 1;
-        for (int ti = 0; ti < kBazTierCount; ++ti) {
-            const int z = kBazTierWalkZ[ti];
-            decl(w.outer.x0 + 2, w.outer.y0 + 2, z, w.outer.x1 - w.outer.x0 - 4,
-                 6, 3, 0u, vMarket);
-            decl(w.outer.x0 + 2, w.outer.y1 - 7, z, w.outer.x1 - w.outer.x0 - 4,
-                 6, 3, 0u, vMarket);
-            decl(w.outer.x0 + 2, w.outer.y0 + 8, z, 6, sideSy, 3, 0u,
-                 (ti & 1) == 0 ? vWorkshop : vMarket);
-            decl(w.outer.x1 - 7, w.outer.y0 + 8, z, 6, sideSy, 3, 0u,
-                 (ti & 1) == 0 ? vService : vMarket);
-        }
-    }
-
-    decl(65, 75, 3, 8, 8, 4, 0u, vWorkshop);
-    decl(97, 19, 3, 10, 10, 4, 0u, vWorkshop);
-    decl(36, 86, 3, 18, 18, 5, 0u, vService);
-    decl(36, 4, 3, 18, 16, 5, 0u, vMarket);
-    decl(96, 40, 3, 17, 17, 5, 0u, vMarket);
-    decl(4, 40, 3, 17, 17, 5, 0u, vService);
-    decl(kBazBackroomS1.x0 + 1, kBazBackroomS1.y0 + 1, 3,
-         kBazBackroomS1.x1 - kBazBackroomS1.x0 - 1,
-         kBazBackroomS1.y1 - kBazBackroomS1.y0 - 1, 3, 0u, vWorkshop);
-    decl(kBazCageS2.x0 + 1, kBazCageS2.y0 + 1, 3,
-         kBazCageS2.x1 - kBazCageS2.x0 - 1,
-         kBazCageS2.y1 - kBazCageS2.y0 - 1, 3, 0u, vWorkshop);
-
+    baz_room_plan([&](const RoomBox& b, std::uint16_t tags,
+                      const std::array<std::int16_t, kVerbCount>& v) {
+        const std::uint16_t owner = floor_room_owner(seed, number, idx++, tags);
+        if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom) ++count;
+    });
     return count;
+}
+
+std::uint32_t bazaar_points(const World& world, int number, std::uint32_t seed,
+                            SpawnPoints& out) {
+    std::vector<RoomBox> boxes;
+    baz_room_plan([&](const RoomBox& b, std::uint16_t,
+                      const std::array<std::int16_t, kVerbCount>&) {
+        boxes.push_back(b);
+    });
+    const GravityFrame f = regime_frame(kBazaarGravity);
+    const std::uint32_t residents =
+        baz_resident_points(world, f, boxes, number, seed, out);
+    const std::uint32_t mobs = baz_mob_points(world, f, boxes, out);
+    std::printf("[bazaar] точки: жителей %u, мобов %u\n", residents, mobs);
+    return residents + mobs;
 }
 
 }
