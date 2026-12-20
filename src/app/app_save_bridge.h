@@ -67,7 +67,6 @@ class LightBridgeState;
 class ParticleBridgeState;
 
 struct LiftRideState {
-    bool arrivedRestored = false;
     bool rideAutosaveArmed = false;
     bool rideAutosaveAlive = false;
     game::SaveState rideAutosaveSnap{};

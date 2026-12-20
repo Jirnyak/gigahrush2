@@ -147,43 +147,6 @@ void stop_spatial_audio(SaveBridgeCtx& ctx) {
     if (ctx.stopSpatialAudio) ctx.stopSpatialAudio(ctx.cbUser);
 }
 
-void dress_lift_portals(SaveBridgeCtx& ctx, LayerId nl, bool corridor) {
-    const game::FloorRow* row = ctx.tower.floors.at(ctx.currentFloor);
-    if (row == nullptr) return;
-    if (corridor) ctx.doorDirtyBuiltLayer = nl;
-    game::floor_dress_lift_portals(
-        ctx.reg, ctx.stack.layer(nl), ctx.doors, ctx.currentFloor, row->kind,
-        row->seed, nl, ctx.doorDirtyBuilt, corridor);
-}
-
-bool floor_entity_half(SaveBridgeCtx& ctx, LayerId nl, int floorNo) {
-    game::FloorRaised raised;
-    const bool took = ctx.streamer.take_raised(ctx.registry, floorNo, raised);
-    if (took) ctx.floorRooms = std::move(raised.zones);
-    const bool restored = raised.restored;
-    if (raised.things != nullptr)
-        game::floor_things_raise(ctx.reg, ctx.stack.layer(nl), nl, floorNo,
-                                 *raised.things, ctx.floorRooms, ctx.bus);
-    const game::PinTally pins = game::prop_pins_sync(ctx.reg, ctx.stack);
-    const game::BodiesPlaced bodies =
-        game::place_bodies_safely(ctx.reg, ctx.stack.layer(nl), nl);
-    std::fprintf(
-        stderr,
-        "[твердь] этаж %d: пропы на якоре +%u, закреплено %u, атомов %llu | "
-        "тел в тверди %u: вышло в габарите %u, переставлено в клетку %u\n",
-        floorNo, pins.added, pins.props,
-        static_cast<unsigned long long>(pins.atoms), bodies.inSolid,
-        bodies.slid, bodies.placed);
-    const auto tL0 = std::chrono::steady_clock::now();
-    ctx.lightBridge.floor_light_rebuild(ctx.reg, ctx.stack.layer(nl), floorNo, nl,
-                                        took ? &raised.fields : nullptr);
-    std::fprintf(stderr,
-                 "[entry] light rebuild %.0f ms (emitter field + material "
-                 "bake + static table)\n",
-                 elapsed_ms(tL0, std::chrono::steady_clock::now()));
-    return restored;
-}
-
 bool fill_run_state(SaveBridgeCtx& ctx) {
     const game::NpcRef* nr =
         ctx.reg.valid(ctx.player)
@@ -220,35 +183,6 @@ void schedule_ride_autosave(SaveBridgeCtx& ctx, LiftRideState& lift) {
     lift.rideAutosaveAlive =
         ctx.pool.hp(game::npc_handle_id(ctx.runState.passport.seat)) > 0;
     lift.rideAutosaveArmed = true;
-}
-
-// Б14/З11 шаг 1: одна копия прибытия вместо четырёх. Заселение уже случилось
-// при загрузке модуля — прибытие телам их записи оставляет, респавна нет.
-void arrive_settle(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl) {
-    lift.arrivedRestored = floor_entity_half(ctx, nl, ctx.currentFloor);
-}
-
-void arrive_doors_nav(SaveBridgeCtx& ctx, const LiftRideState& lift, LayerId nl,
-                      bool machine = false) {
-    const auto tD0 = std::chrono::steady_clock::now();
-    game::rooms_supply_rebuild(ctx.floorRooms, ctx.reg, nl);
-    report_floor_places(ctx.reg, ctx.floorRooms, nl, ctx.currentFloor);
-    const auto tD1 = std::chrono::steady_clock::now();
-    game::floor_declare_doors(
-        ctx.doors, ctx.currentFloor, kind_for_floor(ctx.currentFloor),
-        ctx.tower.floors.seed_of(ctx.currentFloor));
-    const auto tD2 = std::chrono::steady_clock::now();
-    dress_lift_portals(ctx, nl, !lift.arrivedRestored);
-    const auto tD3 = std::chrono::steady_clock::now();
-    begin_floor_nav(ctx.stack.layer(nl), ctx.currentFloor, ctx.nav,
-                    ctx.lightBridge, ctx.prof.frameMark, &ctx.floorRooms,
-                    &ctx.doors, machine);
-    const auto tD4 = std::chrono::steady_clock::now();
-    std::fprintf(stderr,
-                 "[entry] doors+nav: supply %.0f | doors %.0f | "
-                 "dress %.0f | nav-begin %.0f ms\n",
-                 elapsed_ms(tD0, tD1), elapsed_ms(tD1, tD2),
-                 elapsed_ms(tD2, tD3), elapsed_ms(tD3, tD4));
 }
 
 void arrive_upload(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl,
@@ -338,10 +272,8 @@ void birth_world(SaveBridgeCtx& ctx, std::uint32_t worldSeed) {
 void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
                         bool applyCliPose) {
     crash_log_set_floor_seed(ctx.tower.floors.seed_of(floorNo));
-    const game::FloorUp up =
-        game::core_floor_up(ctx.core, floorNo, game::kInvalidNpc);
+    (void)game::core_floor_up(ctx.core, floorNo, game::kInvalidNpc);
     if (ctx.player == entt::null) return;
-    lift.arrivedRestored = up.restored;
     const LayerId l0 = ctx.reg.get<const Transform>(ctx.player).layer;
     floor_entered(ctx, l0);
     if (applyCliPose && ctx.hasCustomPos)
@@ -737,7 +669,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
         std::fprintf(stderr, "[load] этаж %d не поднят: тела ввода нет\n", savedFloor);
         return;
     }
-    lift.arrivedRestored = up.restored;
     const LayerId nl = ctx.activeLayer;
     floor_entered(ctx, nl);
     if (pid != game::kInvalidNpc) game::sync_armour(ctx.reg, ctx.pool, ctx.player);
@@ -934,38 +865,18 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
         ctx.streamer.unload(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
                             ctx.currentFloor);
 
-        game::NpcId hostId = res.hostId;
-        const game::LoadResult lr = ctx.streamer.ensure_loaded(
-            ctx.stack, ctx.registry, ctx.reg, ctx.pool, dstFloor, hostId,
-            ctx.simTick);
-        if (lr.layer == kInvalidLayer) {
+        const game::FloorUp up = game::core_floor_up(ctx.core, dstFloor, res.hostId);
+        if (up.player == entt::null) {
             ctx.shell.death.canReincarnate = false;
             return false;
         }
-        const LayerId nl = lr.layer;
-        ctx.currentFloor = dstFloor;
-        ctx.activeLayer = nl;
+        const LayerId nl = ctx.activeLayer;
         ctx.fastTravel.unlock(dstFloor);
         game::record_floor(ctx.ledger, dstFloor);
         game::noise_clear(ctx.noiseField);
         stop_spatial_audio(ctx);
-
-        const game::ReincarnateResult landed = game::reincarnate_transfer(
-            ctx.reg, ctx.pool, ctx.stack.layer(nl), nl, dstFloor, prevNpc,
-            runSeed, ctx.ledger.deathCount, &ctx.registry, res.hostId);
-        if (!landed.ok || landed.newPlayer == entt::null) {
-            ctx.shell.death.canReincarnate = false;
-            return false;
-        }
-        ctx.player = landed.newPlayer;
-        if (landed.freshlyEmbodied)
-            ctx.streamer.add_body(ctx.registry, dstFloor, ctx.player);
-
-        arrive_settle(ctx, lift, nl);
-        arrive_doors_nav(ctx, lift, nl, false);
-        ctx.core.floor.navWaitFresh = true;
+        floor_entered(ctx, nl);
         arrive_upload(ctx, lift, nl, false);
-        game::place_body_safely(ctx.reg, ctx.stack.layer(nl), ctx.player);
         camera_seat(ctx.reg, ctx.player, game::body_sense_node(ctx.reg, ctx.player));
         anchor_step(ctx.reg);
     } else {

@@ -20,23 +20,8 @@ class RebakeScheduler;
 
 namespace giga::app {
 
-struct FrameMark;
-class LightBridgeState;
-
-game::FloorKind kind_for_floor(int number);
-
 void npc_title(const game::NpcPool& pool, game::NpcId id, char* out,
                std::size_t cap);
-
-void report_floor_places(const Registry& reg, const game::FloorRooms& rooms,
-                         LayerId layer, int floorNumber);
-
-void begin_floor_nav(const World& world, int floorNumber,
-                     game::RebakeScheduler& bake,
-                     LightBridgeState& lightBridge, FrameMark& frameMark,
-                     const game::FloorRooms* rooms = nullptr,
-                     const game::Doors* doors = nullptr,
-                     bool lightAsync = false);
 
 void log_population_armament(const game::NpcPool& pool);
 

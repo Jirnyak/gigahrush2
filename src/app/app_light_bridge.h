@@ -28,9 +28,6 @@ public:
                               float timeSec, const Registry& reg,
                               LayerId activeLayer, std::uint64_t simTick = 0u);
 
-    void floor_light_rebuild(Registry& reg, const World& world, int floorNumber,
-                             LayerId layer, game::FloorLightFields* fields);
-
     void floor_entered();
 
 private:

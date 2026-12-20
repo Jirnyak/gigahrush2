@@ -29,18 +29,6 @@
 
 namespace giga::app {
 
-game::FloorKind kind_for_floor(int number) {
-    const game::FloorClaimRow* claim = game::floor_claim(number);
-    if (!claim) {
-        std::fprintf(stderr,
-                     "[floors] FATAL: этаж %d не заявлен ни одним модулем — "
-                     "вид спрошен у несуществующего этажа\n",
-                     number);
-        std::abort();
-    }
-    return claim->kind;
-}
-
 void npc_title(const game::NpcPool& pool, game::NpcId id, char* out,
                std::size_t cap) {
     if (!out || cap == 0) return;
@@ -61,66 +49,6 @@ void npc_title(const game::NpcPool& pool, game::NpcId id, char* out,
     else
         std::snprintf(out, cap, "%s", fac);
     out[utf8_fit(out)] = '\0';
-}
-
-void report_floor_places(const Registry& reg, const game::FloorRooms& rooms,
-                         LayerId layer, int floorNumber) {
-    const game::InteractorCensus ic = game::interactor_census(reg, layer);
-    std::uint32_t supplied = 0;
-    const std::uint64_t sp = game::rooms_supply_print(rooms, supplied);
-    std::fprintf(stderr,
-                 "[место] этаж %d: интеракторов на пропах %u (деяние %u), "
-                 "отпечаток %016llx; [запас] комнат с предложением %u, "
-                 "отпечаток %016llx\n",
-                 floorNumber, ic.hangs, ic.serve,
-                 static_cast<unsigned long long>(ic.print), supplied,
-                 static_cast<unsigned long long>(sp));
-
-    std::uint32_t byRow[game::kInteractCount] = {};
-    auto ia = reg.view<const Transform, const game::Interactable, const game::PropOf>();
-    for (auto e : ia) {
-        if (ia.get<const Transform>(e).layer != layer) continue;
-        const game::InteractId row = ia.get<const game::Interactable>(e).row;
-        if (game::interact_valid(row)) ++byRow[static_cast<std::size_t>(row)];
-    }
-    std::uint32_t crates = 0;
-    for (auto e : reg.view<const Transform, const game::Container>())
-        if (reg.get<const Transform>(e).layer == layer) ++crates;
-    char line[1024];
-    int at = std::snprintf(line, sizeof line, "[место] этаж %d по строкам:", floorNumber);
-    for (std::size_t r = 0; r < game::kInteractCount; ++r) {
-        if (byRow[r] > 0u && at > 0 && static_cast<std::size_t>(at) < sizeof line) {
-            const int w = std::snprintf(
-                line + at, sizeof line - static_cast<std::size_t>(at),
-                " %s %u", game::kInteractIds[r], byRow[r]);
-            if (w <= 0) break;
-            if (static_cast<std::size_t>(w) >= sizeof line - static_cast<std::size_t>(at)) {
-                at = static_cast<int>(sizeof line - 1u);
-                break;
-            }
-            at += w;
-        }
-    }
-    line[utf8_fit(line)] = '\0';
-    std::fprintf(stderr, "%s; ящиков %u\n", line, crates);
-}
-
-void begin_floor_nav(const World& world, int floorNumber,
-                     game::RebakeScheduler& bake,
-                     LightBridgeState& lightBridge, FrameMark& frameMark,
-                     const game::FloorRooms* rooms, const game::Doors* doors,
-                     bool lightAsync) {
-    const game::FloorKind kind = kind_for_floor(floorNumber);
-    frameMark.floorEntry = true;
-    bake.set_light_table(lightBridge.lights.table.lamps.data(),
-                         lightBridge.lights.table.lamps.size(),
-                         game::kLightVisCellSlots, lightBridge.lights.tableGen);
-    bake.start_fresh(
-        world.grid(), kind, floorNumber, rooms, world.gravity().regime,
-        lightAsync, doors);
-    if (doors != nullptr) bake.sync_sound_doors(world, *doors);
-    std::fprintf(stderr, "[nav] bake begins: nav holds %.1f MiB\n",
-                 static_cast<double>(bake.resident_bytes()) / (1024.0 * 1024.0));
 }
 
 void log_population_armament(const game::NpcPool& pool) {
