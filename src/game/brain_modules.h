@@ -37,13 +37,7 @@ inline constexpr BrainId kMobBrain[kMobKindCount] = {
     6, 6, 6, 6, 6, 6, 6, 6,
 };
 
-inline BrainThink brain_think(BrainId row) {
-    const std::size_t i =
-        static_cast<std::size_t>(row) < kBrainCount
-            ? static_cast<std::size_t>(row)
-            : kBrainCount - 1;
-    return kBrainModules[kBrainRowModule[i]];
-}
+inline BrainThink brain_think(BrainId row) { return kBrainModules[kBrainRowModule[row]]; }
 
 inline BrainId mob_brain(std::uint8_t kind) {
     const std::size_t i =

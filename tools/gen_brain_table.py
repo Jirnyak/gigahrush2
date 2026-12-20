@@ -10,7 +10,9 @@ u16): у записи — столбец пула, у моба — строка 
 `tools/module_words.txt` (гейт source_rules). Несколько строк могут вести в один модуль.
 Манифест `brain_modules.h` — таблица входов модулей, карта «строка -> модуль», мозг каждого
 вида моба и номер модуля `input`: его ядро зовёт вместо мозга записи, пока тело держит место
-ввода (BASIS 18). Других имён модулей и строк в коде ядра нет. Числа черт и чувств: пустая ячейка — 0 (модуль строки это число не читает),
+ввода (BASIS 18). Других имён модулей и строк в коде ядра нет. `kBrainIds` — имена строк для
+отпечатка сейва: сейв с другой таблицей мозгов не читается, поэтому номер мозга в пуле — всегда
+строка таблицы, и читатели номера его не зажимают. Числа черт и чувств: пустая ячейка — 0 (модуль строки это число не читает),
 заполненная черта — в [0, 1000], заполненное чувство — в [1, предел столбца].
 Отказы: нет заголовка модуля, нет входа `<имя>_think`, пустое имя модуля у строки, ни одна
 строка не называет модуль `input`,
@@ -166,6 +168,11 @@ def main():
     w("")
     w("inline constexpr std::size_t kBrainCount = %d;" % len(rows))
     w("")
+    w("inline constexpr const char* kBrainIds[kBrainCount] = {")
+    for row in rows:
+        w("    \"%s\"," % row["id"].strip())
+    w("};")
+    w("")
     w("struct BrainTraits {")
     for col, member in zip(TRAIT_COLS, TRAIT_MEMBERS):
         w("    float %s;" % member)
@@ -188,15 +195,7 @@ def main():
         w("    /* %s */ {%s}," % (row["id"].strip(), ", ".join(fields)))
     w("};")
     w("")
-    w("// Clamp rather than modulo: folding an out-of-range module onto row 0")
-    w("// would silently rebrain a body (the `faction & 3` bug's shape).")
-    w("inline const BrainTraits& brain_traits(BrainId brain) {")
-    w("    const std::size_t i =")
-    w("        static_cast<std::size_t>(brain) < kBrainCount")
-    w("            ? static_cast<std::size_t>(brain)")
-    w("            : kBrainCount - 1;")
-    w("    return kBrainTraits[i];")
-    w("}")
+    w("inline const BrainTraits& brain_traits(BrainId brain) { return kBrainTraits[brain]; }")
     w("")
     w("struct BrainShareRow {")
     w("    std::uint16_t shareFaction;")
@@ -302,13 +301,7 @@ def main():
         w("    %s," % ", ".join(str(i) for i in mob_brain[at:at + 20]))
     w("};")
     w("")
-    w("inline BrainThink brain_think(BrainId row) {")
-    w("    const std::size_t i =")
-    w("        static_cast<std::size_t>(row) < kBrainCount")
-    w("            ? static_cast<std::size_t>(row)")
-    w("            : kBrainCount - 1;")
-    w("    return kBrainModules[kBrainRowModule[i]];")
-    w("}")
+    w("inline BrainThink brain_think(BrainId row) { return kBrainModules[kBrainRowModule[row]]; }")
     w("")
     w("inline BrainId mob_brain(std::uint8_t kind) {")
     w("    const std::size_t i =")

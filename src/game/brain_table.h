@@ -11,6 +11,17 @@ using BrainId = std::uint16_t;
 
 inline constexpr std::size_t kBrainCount = 8;
 
+inline constexpr const char* kBrainIds[kBrainCount] = {
+    "citizens",
+    "liquidators",
+    "cultists",
+    "scientists",
+    "wild",
+    "own",
+    "beast",
+    "input",
+};
+
 struct BrainTraits {
     float duty;
     float sociability;
@@ -35,15 +46,7 @@ inline constexpr BrainTraits kBrainTraits[kBrainCount] = {
     /* input */ {0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f / 1000.0f, 0.0f, 2.0f, 0.0f / 1000.0f, 0.0f / 1000.0f},
 };
 
-// Clamp rather than modulo: folding an out-of-range module onto row 0
-// would silently rebrain a body (the `faction & 3` bug's shape).
-inline const BrainTraits& brain_traits(BrainId brain) {
-    const std::size_t i =
-        static_cast<std::size_t>(brain) < kBrainCount
-            ? static_cast<std::size_t>(brain)
-            : kBrainCount - 1;
-    return kBrainTraits[i];
-}
+inline const BrainTraits& brain_traits(BrainId brain) { return kBrainTraits[brain]; }
 
 struct BrainShareRow {
     std::uint16_t shareFaction;

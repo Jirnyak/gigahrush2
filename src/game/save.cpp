@@ -12,6 +12,7 @@
 #include "game/anomaly_table.h"
 #include "game/appearance.h"
 #include "game/body_pose.h"
+#include "game/brain_table.h"
 #include "game/container.h"
 #include "game/container_kind.h"
 #include "game/embody.h"
@@ -404,6 +405,7 @@ static std::uint32_t row_table_fingerprint() {
     for (std::size_t i = 0; i < kPersonSlots; ++i) h = fnv1a_cstr(h, slot_name(slot_of_row(i)));
     for (std::size_t i = 0; i < kAnomalyCount; ++i) h = fnv1a_cstr(h, kAnomalies[i].id);
     for (std::size_t i = 0; i < kProgramCount; ++i) h = fnv1a_cstr(h, kProgramIds[i]);
+    for (std::size_t i = 0; i < kBrainCount; ++i) h = fnv1a_cstr(h, kBrainIds[i]);
     return h;
 }
 
