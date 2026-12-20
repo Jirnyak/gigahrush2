@@ -229,6 +229,7 @@ constexpr std::uint16_t spawn_fit(int widthAtoms, int heightAtoms) {
 void no_such_condition_row();
 void condition_needs_body();
 consteval std::uint16_t spawn_cond(const char* id) {
+    std::uint16_t found = kNoCond;
     for (std::size_t i = 0; i < kCondCount; ++i) {
         const char* a = kCondIds[i];
         const char* b = id;
@@ -242,10 +243,11 @@ consteval std::uint16_t spawn_cond(const char* id) {
                 (!cond_atom_of_record(at.kind) || at.role != CondRole::Self ||
                  at.n == kCondNFromCtx || at.obj.kind == ObjectKind::CtxItem))
                 condition_needs_body();
-        return static_cast<std::uint16_t>(i);
+        found = static_cast<std::uint16_t>(i);
+        break;
     }
-    no_such_condition_row();
-    return kNoCond;
+    if (found == kNoCond) no_such_condition_row();
+    return found;
 }
 
 inline bool spawn_point(SpawnPoints& pts, Place at, SpawnWho who,

@@ -92,7 +92,7 @@ ResolvedCameraPose resolve_camera_pose(const Registry& reg, Entity cam,
     vec3 eye = hostTr->pos + bodyUp * (kCameraEyeLiftOfHeight * H);
 
     static thread_local CameraFeelState st;
-    if (reg.try_get<const NoClip>(host) != nullptr) {
+    if (reg.all_of<NoClip>(host)) {
         if (st.reg == &reg && st.host == host) {
             st.dipPos = 0.0f;
             st.dipVel = 0.0f;
