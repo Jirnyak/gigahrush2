@@ -22,7 +22,7 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     // [7] toilet_pan
     PropDef{ 35000, 0, 0, 0, 31, 0, 420, 660, 780, 117, 0 },
     // [8] bed_cot
-    PropDef{ 40000, 0, 0, 0, 11, 0, 1898, 860, 905, 16, 0 },
+    PropDef{ 40000, 0, 0, 0, 11, 0, 1900, 863, 919, 16, 0 },
     // [9] supply_crate
     PropDef{ 30000, 0, 0, 0, 29, 0, 1067, 531, 454, 112, 0 },
     // [10] grenade
@@ -84,7 +84,7 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     // [38] acid_canister
     PropDef{ 27000, 25600, 0, 1, 32, 23, 300, 220, 396, 1, 0 },
     // [39] fuel_canister
-    PropDef{ 20000, 16000, 0, 1, 33, 27, 350, 171, 455, 52, 0 },
+    PropDef{ 20000, 16000, 0, 1, 33, 27, 348, 170, 454, 52, 0 },
     // [40] napalm_canister
     PropDef{ 22000, 18000, 0, 1, 33, 36, 341, 162, 473, 82, 0 },
     // [41] toxic_canister
