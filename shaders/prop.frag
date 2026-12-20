@@ -46,7 +46,8 @@ float crt_screen(float timeSec, bool safeNoFlicker) {
     }
     float scanline = sin(vWorldPos.y * 120.0 + timeSec * 15.0) * 0.20 + 0.80;
     float staticNoise = flicker_hash11(floor(vWorldPos.y * 80.0) + floor(timeSec * 35.0)) * 0.25;
-    float oscWave = exp(-180.0 * pow(fract(vWorldPos.x * 2.0) - (0.5 + 0.3 * sin(vWorldPos.z * 10.0 + timeSec * 6.0)), 2.0));
+    float oscD = fract(vWorldPos.x * 2.0) - (0.5 + 0.3 * sin(vWorldPos.z * 10.0 + timeSec * 6.0));
+    float oscWave = exp(-180.0 * oscD * oscD);
     return scanline + staticNoise + oscWave * 2.5;
 }
 
