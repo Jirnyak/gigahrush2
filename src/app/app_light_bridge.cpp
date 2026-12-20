@@ -372,7 +372,7 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
 void LightBridgeState::floor_light_rebuild(Registry& reg, const World& world,
                                            int floorNumber, LayerId layer) {
     game::rebuild_emitter_field(world, lights.emitterField);
-    game::rebuild_mobile_emitter_field(world, mobileEmitterField);
+    floor_entered(world);
     lights.emitterClusters = {};
     lights.baked = game::bake_material_lights(world, lights.emitterField,
                                               lights.emitterClusters);
@@ -381,13 +381,17 @@ void LightBridgeState::floor_light_rebuild(Registry& reg, const World& world,
                      floorNumber, lights.baked.size());
 
     game::lamp_table_rebuild(lights, reg, layer, true, 0u);
-    prevTopDynCount_ = 0u;
 
     const game::LightCensus lc = game::light_census(reg, layer);
     std::fprintf(stderr,
                  "[свет] этаж %d: навесов света %u (с мерцанием сети %u), светятся слотом %u (до %u), отпечаток %016llx\n",
                  floorNumber, lc.lights, lc.mains, lc.glowing, lc.maxSlot,
                  static_cast<unsigned long long>(lc.print));
+}
+
+void LightBridgeState::floor_entered(const World& world) {
+    game::rebuild_mobile_emitter_field(world, mobileEmitterField);
+    prevTopDynCount_ = 0u;
 }
 
 } // namespace giga::app

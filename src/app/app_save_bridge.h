@@ -31,6 +31,7 @@ struct BarterOffer;
 struct BoiTally;
 class Chronicle;
 struct ConvState;
+struct Core;
 struct CraftingState;
 struct Desires;
 struct DetachedPiece;
@@ -91,6 +92,7 @@ struct LiftRideState {
 };
 
 struct SaveBridgeCtx {
+    game::Core& core;
     Registry& reg;
     game::Tower& tower;
     game::NpcPool& pool;

@@ -331,6 +331,10 @@ giga_ladder_wall(${GIGA_GAME_SOURCES})
 target_link_libraries(giga_game PUBLIC giga_core)
 giga_target_flags(giga_game OFF)
 
+add_executable(giga_headless tools/giga_headless.cpp)
+target_link_libraries(giga_headless PRIVATE giga_game giga_src)
+giga_target_flags(giga_headless OFF)
+
 # ---- Стена модулей этажей ([floors.md] §Module folders, CANON S10/S11) -----
 # Папка src/game/floors/<имя>/ — модуль. Каждый её .cpp получает определение
 # GIGA_FLOOR_SELF_<имя>, а манифест модуля без СВОЕГО определения или без

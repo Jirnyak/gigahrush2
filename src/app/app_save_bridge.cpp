@@ -488,51 +488,36 @@ void birth_world(SaveBridgeCtx& ctx, std::uint32_t worldSeed) {
 
 void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
                         bool applyCliPose) {
-    game::NpcId playerId = game::kInvalidNpc;
-    game::LoadResult start = ctx.streamer.ensure_loaded(
-        ctx.stack, ctx.registry, ctx.reg, ctx.pool, floorNo, playerId,
-        ctx.simTick);
-    ctx.player = start.player;
-    ctx.currentFloor = floorNo;
-    crash_log_set_floor_seed(
-        ctx.tower.floors.seed_of(ctx.currentFloor));
-    if (ctx.player != entt::null) {
-        game::pult_from_look(
-            ctx.reg, ctx.player,
-            steer_frame_of(
-                &ctx.stack.layer(ctx.reg.get<const Transform>(ctx.player).layer)
-                     .gravity()));
-        if (applyCliPose && ctx.hasCustomPos)
-            ctx.reg.get<Transform>(ctx.player).pos = ctx.customPos;
-        if (applyCliPose && ctx.hasCustomAng) {
-            auto& cam = ctx.reg.get<Controller>(ctx.player);
-            cam.yaw = ctx.customYaw;
-            cam.pitch = ctx.customPitch;
-        }
-        const LayerId l0 = ctx.reg.get<const Transform>(ctx.player).layer;
-        arrive_settle(ctx, lift, l0, 0);
-        game::rooms_supply_rebuild(ctx.floorRooms, ctx.reg, l0);
-        report_floor_places(ctx.reg, ctx.floorRooms, l0, ctx.currentFloor);
-        game::floor_declare_doors(
-            ctx.doors, ctx.currentFloor, kind_for_floor(ctx.currentFloor),
-            ctx.tower.floors.seed_of(ctx.currentFloor));
-        if (!lift.arrivedRestored) dress_lift_portals(ctx, l0);
-        begin_floor_nav(ctx.stack.layer(l0), ctx.currentFloor, ctx.nav,
-                        ctx.lightBridge, ctx.prof.frameMark, &ctx.floorRooms,
-                        &ctx.doors, false);
-        game::ai_init(ctx.reg, l0);
-        if (ctx.propPass.ready()) {
-            ctx.particleBridge.merge_ecs_prop_meshes(
-                ctx.reg, l0, ctx.propPass,
-                ctx.streamer.antourage_at_layer(ctx.registry, l0),
-                &ctx.dripEmitters);
-            ctx.particleBridge.upload_wires(
-                ctx.verletPass,
-                ctx.streamer.antourage_at_layer(ctx.registry, l0));
-            ctx.particleBridge.upload_cloths(
-                ctx.verletPass,
-                ctx.streamer.antourage_at_layer(ctx.registry, l0));
-        }
+    crash_log_set_floor_seed(ctx.tower.floors.seed_of(floorNo));
+    FloorIoState* io = &ctx.floorIo;
+    const game::FloorUp up = game::core_floor_up(
+        ctx.core, floorNo, [io](int floor, game::FloorEntityState& out) {
+            return io->take_pending_restore(floor, out);
+        });
+    if (ctx.player == entt::null) return;
+    lift.arrivedRestored = up.restored;
+    const LayerId l0 = ctx.reg.get<const Transform>(ctx.player).layer;
+    ctx.lightBridge.floor_entered(ctx.stack.layer(l0));
+    ctx.prof.frameMark.floorEntry = true;
+    if (applyCliPose && ctx.hasCustomPos)
+        (void)game::place_body_at(ctx.reg, ctx.stack.layer(l0), ctx.player,
+                                  ctx.customPos);
+    if (applyCliPose && ctx.hasCustomAng) {
+        auto& cam = ctx.reg.get<Controller>(ctx.player);
+        cam.yaw = ctx.customYaw;
+        cam.pitch = ctx.customPitch;
+    }
+    if (ctx.propPass.ready()) {
+        ctx.particleBridge.merge_ecs_prop_meshes(
+            ctx.reg, l0, ctx.propPass,
+            ctx.streamer.antourage_at_layer(ctx.registry, l0),
+            &ctx.dripEmitters);
+        ctx.particleBridge.upload_wires(
+            ctx.verletPass,
+            ctx.streamer.antourage_at_layer(ctx.registry, l0));
+        ctx.particleBridge.upload_cloths(
+            ctx.verletPass,
+            ctx.streamer.antourage_at_layer(ctx.registry, l0));
     }
 }
 

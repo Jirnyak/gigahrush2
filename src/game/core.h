@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 #include "ecs/registry.h"
@@ -235,6 +236,17 @@ struct Core {
 };
 
 std::uint32_t world_birth(Tower& t, std::uint32_t worldSeed);
+
+struct FloorEntityState;
+
+using FloorDeltaTake = std::function<bool(int floor, FloorEntityState& out)>;
+
+struct FloorUp {
+    Entity player = entt::null;
+    bool restored = false;
+};
+
+FloorUp core_floor_up(Core& core, int floor, const FloorDeltaTake& delta);
 
 void core_tick(Core& core);
 

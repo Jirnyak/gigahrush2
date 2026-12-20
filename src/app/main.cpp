@@ -641,6 +641,7 @@ int main(int argc, char** argv) {
     game::FastTravelState& fastTravel = core.tower.fastTravel;
 
     giga::app::SaveBridgeCtx saveCtx{
+        .core = core,
         .reg = reg,
         .tower = core.tower,
         .pool = pool,

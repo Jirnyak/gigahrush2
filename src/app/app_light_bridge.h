@@ -32,6 +32,8 @@ public:
     void floor_light_rebuild(Registry& reg, const World& world,
                              int floorNumber, LayerId layer);
 
+    void floor_entered(const World& world);
+
 private:
     std::vector<gpu::GpuPointLight> staticLightBase_;
     std::uint32_t lightTableUploadedGen_ = 0;
