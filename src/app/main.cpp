@@ -202,9 +202,6 @@ static std::uint64_t& g_edgeHeld = g_prof.edgeHeld;
 static std::uint64_t& g_edgeLegs = g_prof.edgeLegs;
 static std::uint64_t& g_edgePrinted = g_prof.edgePrinted;
 static int& g_regrowWatch = g_prof.regrowWatch;
-static float& g_mediumApplyMs = g_prof.mediumApplyMs;
-static bool& g_profOn = g_prof.profOn;
-static std::uint64_t& g_profMediumRigidWakes = g_prof.profMediumRigidWakes;
 
 inline void mask_churn_report(int floor) {
     giga::app::mask_churn_report(g_prof.maskChurn, floor);
@@ -293,7 +290,7 @@ int main(int argc, char** argv) {
     giga::app::crash_log_set_context(0, 0, floorIo.saveSlot,
                                      shotPath ? "shot_init" : "startup");
 
-    giga::app::redirect_prof_log(cli, paths, g_profOn, __DATE__, __TIME__);
+    giga::app::redirect_prof_log(cli, paths, __DATE__, __TIME__);
 
     std::fprintf(stderr, "[build] %s\n", kBuildKind);
     std::fprintf(stderr, "[paths] pref=%s (%s) save=%s writable=%s\n",
@@ -1251,7 +1248,6 @@ int main(int argc, char** argv) {
             mediumPageChanged.clear();
             mediumMaskChanged.swap(seamSyncMasks);
             mediumPageChanged.swap(seamSyncPages);
-            const auto ctMedA = std::chrono::steady_clock::now();
             if (voxelMirror.holds(stack.layer(activeLayer)) &&
                 !voxelMirror.entry_upload_pending()) {
                 mediumPass.apply_readback(
@@ -1270,7 +1266,6 @@ int main(int argc, char** argv) {
             if (g_regrowWatch >= 2 && activeLayer != kInvalidLayer)
                 regrow_check(stack.layer(activeLayer), voxelMirror, "шов",
                              simTick);
-            g_mediumApplyMs = carve_ms_since(ctMedA);
             if (!mediumMaskChanged.empty()) {
                 {
                     if (currentFloor != g_maskChurnFloor) {
@@ -1287,7 +1282,7 @@ int main(int argc, char** argv) {
                                           mediumPass.apply_bits_gone(),
                                           simTick);
                 }
-                g_profMediumRigidWakes += geometry_changed(
+                (void)geometry_changed(
                     game::GeomWriter::Medium, activeLayer, mediumMaskChanged,
                     0x3ED1A000u);
             }
@@ -2051,7 +2046,6 @@ int main(int argc, char** argv) {
 
     giga::app::shot_verify_on_exit(shotState, shotPath, shotFrames, device,
                                    renderer, exitCode);
-    g_prof.geomStats = core.floor.geomStats;
     mask_churn_report(g_maskChurnFloor);
     gpu::write_device_report(device, "на выходе");
 

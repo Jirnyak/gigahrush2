@@ -865,12 +865,8 @@ std::uint32_t core_geometry_changed(Core& c, GeomWriter who, LayerId layer,
                                     const std::vector<std::uint32_t>& cells,
                                     std::uint32_t seed, GeomDebtMs* ms) {
     ActiveFloor& f = c.floor;
-    const std::size_t wi = static_cast<std::size_t>(who);
-    ++f.geomStats.calls[wi];
-    f.geomStats.cells[wi] += cells.size();
     if (cells.empty() || layer == kInvalidLayer) return 0;
     const bool live = layer == f.layer;
-    if (!live) ++f.geomStats.foreign[wi];
     const std::uint16_t debt = geom_debt(who);
     World& w = f.stack.layer(layer);
     const std::uint64_t tick = tick_of(c);

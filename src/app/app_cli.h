@@ -44,8 +44,7 @@ struct CliOptions {
 CliOptions parse_cli_args(int argc, char** argv);
 
 void redirect_prof_log(const CliOptions& cli, const AppPaths& paths,
-                       bool& profOn, const char* buildDate,
-                       const char* buildTime);
+                       const char* buildDate, const char* buildTime);
 
 int resolve_start_floor(bool& floorWanted, int requestedFloor);
 

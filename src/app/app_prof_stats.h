@@ -49,7 +49,6 @@ void soak_log(const char* fmt, ...);
 bool skip_pass(const char* name);
 float march_measure_mode();
 float march_fog_mul();
-bool prof_env_enabled();
 float carve_ms_since(std::chrono::steady_clock::time_point t0);
 
 void mask_churn_report(game::MaskChurn& churn, int floor);
@@ -59,7 +58,6 @@ void regrow_check(std::vector<RegrowAtom>& ring, std::uint32_t& verifies,
 
 struct AppProfState {
     CarveTiming carveT{};
-    game::GeomWriteStats geomStats{};
     game::MaskChurn maskChurn{};
     int maskChurnFloor = 0;
 
@@ -71,11 +69,6 @@ struct AppProfState {
     std::vector<RegrowAtom> regrowRing;
     std::size_t regrowHead = 0;
     std::uint32_t regrowVerifies = 0;
-
-    float mediumApplyMs = 0.0f;
-
-    bool profOn = prof_env_enabled();
-    std::uint64_t profMediumRigidWakes = 0;
 
     FrameMark frameMark{};
     std::chrono::steady_clock::time_point frameT0{};

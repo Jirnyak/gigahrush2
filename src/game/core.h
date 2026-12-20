@@ -200,7 +200,6 @@ struct ActiveFloor {
     std::vector<CarveEcho> carveEchoes;
     std::vector<CarvedVoxel> carveEchoVoxels;
     std::uint32_t anchorsLost = 0;
-    GeomWriteStats geomStats{};
 
     FloorTally tally{};
 

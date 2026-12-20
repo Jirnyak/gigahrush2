@@ -143,8 +143,7 @@ CliOptions parse_cli_args(int argc, char** argv) {
 }
 
 void redirect_prof_log(const CliOptions& cli, const AppPaths& paths,
-                       bool& profOn, const char* buildDate,
-                       const char* buildTime) {
+                       const char* buildDate, const char* buildTime) {
     if (!cli.profWanted) return;
     const std::string defaultProf = paths.prof_log_file();
     const char* path = cli.profPath ? cli.profPath : defaultProf.c_str();
@@ -163,7 +162,6 @@ void redirect_prof_log(const CliOptions& cli, const AppPaths& paths,
     }
     // _IONBF, не _IOLBF: CRT MSVC считает _IOLBF полной буферизацией, и убитый процесс теряет профиль
     std::setvbuf(stderr, nullptr, _IONBF, 0);
-    profOn = true;
     std::fprintf(stderr, "[build] gigahrush2 собран %s %s\n",
                  buildDate ? buildDate : "", buildTime ? buildTime : "");
 }

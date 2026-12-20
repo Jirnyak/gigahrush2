@@ -219,14 +219,6 @@ float march_fog_mul() {
     return mul;
 }
 
-bool prof_env_enabled() {
-    static const bool on = [] {
-        const char* e = std::getenv("GIGA_PROF");
-        return e != nullptr && e[0] != '\0' && e[0] != '0';
-    }();
-    return on;
-}
-
 float carve_ms_since(std::chrono::steady_clock::time_point t0) {
     return std::chrono::duration<float, std::milli>(
                std::chrono::steady_clock::now() - t0)

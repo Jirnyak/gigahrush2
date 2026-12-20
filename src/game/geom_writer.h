@@ -96,12 +96,4 @@ struct GeomDebtMs {
     float anchors = 0.0f;
 };
 
-struct GeomWriteStats {
-    std::uint64_t calls[kGeomWriterCount] = {};
-    std::uint64_t cells[kGeomWriterCount] = {};
-    // Записей в слой, который сейчас НЕ активен: их долг перед живыми
-    // производными пуст — активация слоя строит их заново с мира как он есть.
-    std::uint64_t foreign[kGeomWriterCount] = {};
-};
-
 } // namespace giga::game
