@@ -959,6 +959,7 @@ int main(int argc, char** argv) {
         .crafting = crafting,
         .itemInstances = g_itemInstances,
         .desires = g_desires,
+        .floors = core.tower.floors,
         .condView = condView,
         .speechMem = speechMem,
         .focus = g_focus,

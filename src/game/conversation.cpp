@@ -73,6 +73,7 @@ DesireCtx desire_ctx(const ConvContext& ctx) {
     d.pool = ctx.pool;
     d.desires = ctx.desires;
     d.bus = ctx.bus;
+    d.floors = ctx.floors;
     d.executor = ctx.player;
     d.customer = ctx.npc;
     d.tick = ctx.tick;

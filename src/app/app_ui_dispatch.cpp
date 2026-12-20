@@ -259,6 +259,7 @@ game::ConvContext build_conv_ctx(GameUiDispatchCtx& ctx) {
     c.seed = giga::hash2(ctx.convNpc, static_cast<std::uint32_t>(ctx.simTick / kSimHz));
     c.desires = &ctx.desires;
     c.bus = &ctx.bus;
+    c.floors = &ctx.floors;
     c.tick = ctx.simTick;
     c.line = ctx.convLine;
     c.lineCap = ctx.convLineCap;

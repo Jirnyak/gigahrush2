@@ -8,9 +8,11 @@
 #include "game/damage.h"
 #include "game/deed.h"
 #include "game/equip.h"
+#include "game/floor_column.h"
 #include "game/item_table.h"
 #include "game/npc_ref.h"
 #include "game/ranged_table.h"
+#include "game/tier.h"
 #include "game/verb_table.h"
 #include "game/item_charge.h"
 #include "game/weapon_table.h"
@@ -33,29 +35,29 @@ bool heals(ItemId id) { return item_verbs(id)[kVerbHeal] > 0; }
 bool feeds(ItemId id) { return item_verbs(id)[kVerbEat] > 0; }
 bool hydrates(ItemId id) { return item_verbs(id)[kVerbDrink] > 0; }
 
-std::uint64_t row_weight(ItemId id, std::int16_t floor) {
-    return floor == kNoFloorLabel ? item_def(id).spawnWeight
-                                  : item_weight_on_floor(id, floor);
+std::uint64_t row_weight(ItemId id, std::uint8_t tier) {
+    const ItemDef& d = item_def(id);
+    return static_cast<std::uint64_t>(d.spawnWeight) * tier_weight(d.tier, tier);
 }
 
-ItemId pick_row(RowTest test, std::int16_t floor, std::uint32_t seed) {
+ItemId pick_row(RowTest test, std::uint8_t tier, std::uint32_t seed) {
     std::uint64_t total = 0;
     for (const ItemId id : item_rows())
-        if (test(id)) total += row_weight(id, floor);
+        if (test(id)) total += row_weight(id, tier);
     if (total == 0) return kInvalidItem;
     std::uint64_t r = seed % total;
     for (const ItemId id : item_rows()) {
         if (!test(id)) continue;
-        const std::uint64_t w = row_weight(id, floor);
+        const std::uint64_t w = row_weight(id, tier);
         if (r < w) return id;
         r -= w;
     }
     return kInvalidItem;
 }
 
-ItemId pick_anywhere(RowTest test, std::int16_t floor, std::uint32_t seed) {
-    const ItemId id = pick_row(test, floor, seed);
-    return id != kInvalidItem ? id : pick_row(test, kNoFloorLabel, seed);
+std::uint8_t floor_tier(const FloorColumn* floors, std::int16_t floor) {
+    const FloorRow* row = floors != nullptr ? floors->at(floor) : nullptr;
+    return row != nullptr ? row->tier : 0;
 }
 
 std::uint64_t hand_over_skip(const Inventory& inv, const Equipped* eq, ItemId item) {
@@ -141,7 +143,8 @@ StockAsk desire_stock(const NpcPool& pool, NpcId id, std::uint32_t seed) {
 
 }
 
-static NeedAsk desire_need(const NpcPool& pool, NpcId id, std::uint32_t seed) {
+static NeedAsk desire_need(const NpcPool& pool, const FloorColumn* floors, NpcId id,
+                           std::uint32_t seed) {
     if (!pool.valid(id) || !pool.alive(id) ||
         !asks(kQuestTable[kQuestFromNeed], record_ref(pool.handle(id))))
         return {};
@@ -172,17 +175,17 @@ static NeedAsk desire_need(const NpcPool& pool, NpcId id, std::uint32_t seed) {
     const std::int16_t hp = pool.hp(id);
     const std::int16_t maxHp = pool.max_hp(id);
     const NeedsFloat nf = needs_unpack(pool.needs(id));
-    const std::int16_t floor = pool.floor(id);
+    const std::uint8_t tier = floor_tier(floors, pool.floor(id));
     const auto ask = [](Urgent need, ItemId target, std::uint16_t amount) {
         return item_valid(target) && amount > 0 ? NeedAsk{need, target, amount} : NeedAsk{};
     };
     NeedAsk a;
     if (maxHp > 0 && hp > 0 && hp * 2 <= maxHp && !heal)
-        a = ask(Urgent::Wounded, pick_anywhere(heals, floor, seed), 1);
+        a = ask(Urgent::Wounded, pick_row(heals, tier, seed), 1);
     if (a.need == Urgent::None && nf.seeded != 0 && nf.water <= kWaterWarnAt && !drink)
-        a = ask(Urgent::Thirsty, pick_anywhere(hydrates, floor, seed), 1);
+        a = ask(Urgent::Thirsty, pick_row(hydrates, tier, seed), 1);
     if (a.need == Urgent::None && nf.seeded != 0 && nf.food <= kFoodWarnAt && !food)
-        a = ask(Urgent::Hungry, pick_anywhere(feeds, floor, seed), 1);
+        a = ask(Urgent::Hungry, pick_row(feeds, tier, seed), 1);
     if (a.need == Urgent::None && dryGun != nullptr)
         a = ask(Urgent::NoAmmo, dryGun->ammo, dryGun->magazine);
     if (a.need == Urgent::None && broken != kInvalidItem)
@@ -237,7 +240,7 @@ DesireTalk desire_talk(const DesireCtx& c) {
     Desire* d = desire_row(*c.desires, record_ref(customer));
     if (d == nullptr) {
         const std::uint32_t seed = hash2(customer, static_cast<std::uint32_t>(c.tick));
-        const NeedAsk ask = desire_need(pool, c.customer, seed);
+        const NeedAsk ask = desire_need(pool, c.floors, c.customer, seed);
         QuestId qid = kNoQuest;
         ItemId target = kInvalidItem;
         std::uint16_t amount = 0;
@@ -325,7 +328,7 @@ bool desire_marked(const DesireCtx& c) {
     const NpcHandle customer = c.pool->handle(c.customer);
     if (me == kInvalidHandle || me == customer) return false;
     const auto has_offer = [&]() {
-        return desire_need(*c.pool, c.customer, 0).need != Urgent::None ||
+        return desire_need(*c.pool, c.floors, c.customer, 0).need != Urgent::None ||
                desire_stock(*c.pool, c.customer, 0).quest != kNoQuest;
     };
     for (const Desire& d : c.desires->rows) {

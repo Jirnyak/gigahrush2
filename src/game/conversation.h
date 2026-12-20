@@ -13,6 +13,7 @@ namespace giga::game {
 
 class EventBus;
 struct Desires;
+struct FloorColumn;
 struct CondView;
 
 struct ConvContext {
@@ -26,6 +27,7 @@ struct ConvContext {
     std::uint32_t seed = 0;
     Desires* desires = nullptr;
     EventBus* bus = nullptr;
+    const FloorColumn* floors = nullptr;
     std::uint64_t tick = 0;
     char* line = nullptr;
     std::size_t lineCap = 0;

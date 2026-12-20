@@ -5,8 +5,6 @@
 // /utf-8 load-bearing on MSVC rather than merely defensive.
 #include "game/item_table.h"
 
-#include <cmath>
-
 #include "game/damage_channel.h" // DamageChannel, to pin the resist width
 
 namespace giga::game {
@@ -6362,24 +6360,6 @@ std::uint8_t economy_band(int floorZ) {
     if (a <= 22) return 2;
     if (a <= 38) return 3;
     return 4;
-}
-
-std::uint32_t item_weight_on_floor(ItemId id, int floorZ) {
-    if (!item_valid(id)) return 0;
-    const ItemDef& d = item_def(id);
-    if (d.spawnWeight == 0) return 0;                    // never spawns randomly
-
-    const std::int32_t cap = kLootValueCap[economy_band(floorZ)];
-    if (d.value <= cap) return d.spawnWeight;
-
-    // Over the band cap: exponential decay rather than a hard cut, so a shallow
-    // floor CAN yield something absurd, just rarely. That rare payout is the greed
-    // loop; a hard cut would replace "worth the risk" with "not on this floor".
-    const float over = static_cast<float>(d.value) / static_cast<float>(cap);
-    const float decay = std::exp(-(over - 1.0f) * 3.0f);
-    const std::uint32_t w =
-        static_cast<std::uint32_t>(static_cast<float>(d.spawnWeight) * decay);
-    return w;   // may legitimately reach 0 for something wildly out of band
 }
 
 } // namespace giga::game

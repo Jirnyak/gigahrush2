@@ -14,6 +14,7 @@
 namespace giga::game {
 
 class EventBus;
+struct FloorColumn;
 
 struct Desire {
     std::uint64_t since = 0;
@@ -71,6 +72,7 @@ struct DesireCtx {
     NpcPool* pool = nullptr;
     Desires* desires = nullptr;
     EventBus* bus = nullptr;
+    const FloorColumn* floors = nullptr;
     Entity executor = entt::null;
     NpcId customer = kInvalidNpc;
     std::uint64_t tick = 0;

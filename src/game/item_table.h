@@ -186,16 +186,7 @@ struct Pickup {
     std::uint16_t charge = kChargeNew;
 };
 
-inline constexpr std::size_t kEconomyBands = 5;   // E0..E4
-inline constexpr std::int32_t kLootValueCap[kEconomyBands] = {
-    90, 450, 4000, 80000, 250000
-};
-
 // Economy band for a floor: driven by |floor|, like every other depth budget.
 std::uint8_t economy_band(int floorZ);
-
-// Spawn weight of `id` on a floor, after depth gating. Returns 0 when the item
-// cannot appear there at all (weight 0, or wrong room).
-std::uint32_t item_weight_on_floor(ItemId id, int floorZ);
 
 } // namespace giga::game
