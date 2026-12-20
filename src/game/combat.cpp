@@ -1716,7 +1716,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                          ParticleBurstQueue* particles,
                          const GravityField* gravity, BoiTally* boi,
                          const StainSink* stain, SwingLog* log,
-                         NoiseField* noise, const SubField<CellType>*,
+                         NoiseField* noise,
                          std::vector<std::uint32_t>* dirtyCells) {
     const GravityFrame gf = steer_frame_of(gravity);
     (void)reg.storage<Acting>();
