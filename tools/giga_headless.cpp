@@ -56,7 +56,7 @@ int main(int argc, char** argv) {
         const bool isNpc = f.reg.all_of<game::NpcRef>(e);
         const bool isMob = f.reg.all_of<game::MobRef>(e);
         if (!isNpc && !isMob) continue;
-        if (f.reg.all_of<game::Dead>(e)) {
+        if (f.reg.any_of<game::Dead, game::Corpse>(e)) {
             ++dead;
             continue;
         }

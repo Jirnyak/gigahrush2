@@ -80,6 +80,24 @@ void shot_wall_record(ShotCaptureState& shot) {
     shot.wallTicking = true;
 }
 
+void live_frame_line(const ShotCaptureState& shot, const gpu::VulkanRenderer& renderer,
+                     std::uint64_t simTick) {
+    float tmp[256];
+    std::copy(shot.wallMs, shot.wallMs + 256, tmp);
+    std::sort(tmp, tmp + 256);
+    const bool gpu = renderer.timer.supported();
+    std::fprintf(stderr,
+                 "[кадр] тик %llu: настенный кадр за 256 кадров — медиана %.1f мс, девятая "
+                 "дециль %.1f, пик %.1f | видеокарта: кадр %.1f, мир %.1f, свет %.1f, "
+                 "автомат %.1f мс\n",
+                 static_cast<unsigned long long>(simTick), static_cast<double>(tmp[128]),
+                 static_cast<double>(tmp[230]), static_cast<double>(tmp[255]),
+                 gpu ? static_cast<double>(renderer.timer.frame_ms()) : 0.0,
+                 gpu ? static_cast<double>(renderer.timer.pass_ms(gpu::GpuPass::Raster)) : 0.0,
+                 gpu ? static_cast<double>(renderer.timer.pass_ms(gpu::GpuPass::Light)) : 0.0,
+                 gpu ? static_cast<double>(renderer.timer.pass_ms(gpu::GpuPass::Medium)) : 0.0);
+}
+
 void shot_report_frame_times(const ShotCaptureState& shot,
                              const gpu::VulkanRenderer& renderer) {
     if (renderer.timer.supported()) {
@@ -948,7 +966,12 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
 
 bool render_frame_present_and_shot(RenderFrameState& st, ShotCaptureState& shot,
                                    RenderFrameCtx& ctx) {
-    if (ctx.shotPath) shot_wall_record(shot);
+    shot_wall_record(shot);
+    if (!ctx.shotPath && shot.wallSeen != 0u && (shot.wallSeen & 255u) == 0u &&
+        ctx.simTick != shot.wallLineTick) {
+        shot.wallLineTick = ctx.simTick;
+        live_frame_line(shot, ctx.renderer, ctx.simTick);
+    }
     const bool presented = ctx.renderer.end_frame(ctx.window);
     ctx.prof.frameMark.renderMs =
         std::chrono::duration<float, std::milli>(

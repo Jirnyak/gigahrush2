@@ -65,6 +65,7 @@ struct ShotCaptureState {
     float wallFirstMs = -1.0f;
     std::chrono::steady_clock::time_point wallLast{};
     bool wallTicking = false;
+    std::uint64_t wallLineTick = 0;
 };
 
 struct RenderFrameState {
