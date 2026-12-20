@@ -64,7 +64,7 @@
 ### 1. Active Floor Topology & Torus
 - **128³ Cell Grid:** Active floor is a $128 \times 128 \times 128$ toroidal world. `kMacroDim = 128` cells at `kCellSize = 2.0` m, so **`kWorldExtent = 256` m** — the wrap period is the METRE extent, never the cell count. (Writing 128 here is the half-period mistake `problems.md` §7 cost a month to find.)
 - **1024³ Sub-Voxel Atoms:** Each cell contains $8 \times 8 \times 8$ sub-voxel material atoms ($1024^3$ total sub-voxels per floor), backed by 89 materials (`data/materials.csv`, including honest `rubble_*` variants) and 147 transitions (`data/transitions.csv`).
-- **4 Engineering Domains (`data/networks.csv`):** `power`, `water`, `gas`, and `vent` route through floors with switches, breaches, and fluid discharge (`pour_matter`).
+- **Engineering networks:** removed 2026-12-20 (route-and-node graph, lamp power, breakers). The form will be decided after the core frame is closed; visible pipes are antourage.
 - **Toroidal Wrapping:** X, Y, and Z axes wrap seamlessly (`wrap_macro` / `wrap_delta`). Falling off any face re-enters from the opposite side. Level stack (W axis) does not wrap.
 
 ### 2. Macropopulation — Cold Society Simulation (Single Source of Truth)
@@ -161,7 +161,7 @@ from the reasoning half on purpose.
 |---|---|
 | World / voxels | [world.md](world.md) · [voxels.md](voxels.md) · [fields.md](fields.md) · [gravity.md](gravity.md) · [destruct.md](destruct.md) · [doors.md](doors.md) · [ddalight.md](ddalight.md) |
 | Simulation | [physics.md](physics.md) · [controller.md](controller.md) · [camera.md](camera.md) · [fluid.md](fluid.md) · [nav.md](nav.md) |
-| Game layer | [floors.md](floors.md) · [elevators.md](elevators.md) · [npcs.md](npcs.md) · [ai.md](ai.md) · [macrosim.md](macrosim.md) · [monsters.md](monsters.md) · [items.md](items.md) · [props.md](props.md) · [antourage.md](antourage.md) · [inventory.md](inventory.md) · [loadout.md](loadout.md) · [conversation.md](conversation.md) · [powergrid.md](powergrid.md) · [production.md](production.md) |
+| Game layer | [floors.md](floors.md) · [elevators.md](elevators.md) · [npcs.md](npcs.md) · [ai.md](ai.md) · [macrosim.md](macrosim.md) · [monsters.md](monsters.md) · [items.md](items.md) · [props.md](props.md) · [antourage.md](antourage.md) · [inventory.md](inventory.md) · [loadout.md](loadout.md) · [conversation.md](conversation.md) · [production.md](production.md) |
 | Platform / UI / Audio | [render.md](render.md) · [audio.md](audio.md) · [hud.md](hud.md) · [menu.md](menu.md) · [ecs.md](ecs.md) · [events.md](events.md) · [netcode.md](netcode.md) |
 | Cross-cutting / QA | [performance.md](performance.md) · [bugs.md](bugs.md) · [jirnyak.md](jirnyak.md) · [worldgen.md](worldgen.md) (tombstone) |
 

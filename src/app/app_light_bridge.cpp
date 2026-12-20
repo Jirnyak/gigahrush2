@@ -385,7 +385,7 @@ void LightBridgeState::floor_light_rebuild(Registry& reg, const World& world,
 
     const game::LightCensus lc = game::light_census(reg, layer);
     std::fprintf(stderr,
-                 "[свет] этаж %d: навесов света %u (сеть %u), светятся слотом %u (до %u), отпечаток %016llx\n",
+                 "[свет] этаж %d: навесов света %u (с мерцанием сети %u), светятся слотом %u (до %u), отпечаток %016llx\n",
                  floorNumber, lc.lights, lc.mains, lc.glowing, lc.maxSlot,
                  static_cast<unsigned long long>(lc.print));
 }
