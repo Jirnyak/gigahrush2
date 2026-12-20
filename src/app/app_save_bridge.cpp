@@ -466,6 +466,18 @@ void clear_transient_ui_and_world(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.clothClockReset = true;
 }
 
+game::FloorDeltaTake floor_delta(SaveBridgeCtx& ctx) {
+    FloorIoState* io = &ctx.floorIo;
+    return [io](int floor, game::FloorEntityState& out) {
+        return io->take_pending_restore(floor, out);
+    };
+}
+
+void floor_entered(SaveBridgeCtx& ctx, LayerId layer) {
+    ctx.lightBridge.floor_entered(ctx.stack.layer(layer));
+    ctx.prof.frameMark.floorEntry = true;
+}
+
 }
 
 void birth_world(SaveBridgeCtx& ctx, std::uint32_t worldSeed) {
@@ -489,16 +501,12 @@ void birth_world(SaveBridgeCtx& ctx, std::uint32_t worldSeed) {
 void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
                         bool applyCliPose) {
     crash_log_set_floor_seed(ctx.tower.floors.seed_of(floorNo));
-    FloorIoState* io = &ctx.floorIo;
-    const game::FloorUp up = game::core_floor_up(
-        ctx.core, floorNo, [io](int floor, game::FloorEntityState& out) {
-            return io->take_pending_restore(floor, out);
-        });
+    const game::FloorUp up =
+        game::core_floor_up(ctx.core, floorNo, game::kInvalidNpc, floor_delta(ctx));
     if (ctx.player == entt::null) return;
     lift.arrivedRestored = up.restored;
     const LayerId l0 = ctx.reg.get<const Transform>(ctx.player).layer;
-    ctx.lightBridge.floor_entered(ctx.stack.layer(l0));
-    ctx.prof.frameMark.floorEntry = true;
+    floor_entered(ctx, l0);
     if (applyCliPose && ctx.hasCustomPos)
         (void)game::place_body_at(ctx.reg, ctx.stack.layer(l0), ctx.player,
                                   ctx.customPos);
@@ -990,17 +998,16 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     }
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand,
                        "ЗАГРУЗКА СОХРАНЕНИЯ: ГЕНЕРАЦИЯ ЭТАЖА...", 0.25f);
-    const game::LoadResult lr = ctx.streamer.ensure_loaded(
-        ctx.stack, ctx.registry, ctx.reg, ctx.pool, savedFloor, pid,
-        ctx.simTick);
-    ctx.currentFloor = savedFloor;
-    const LayerId nl = lr.layer;
-    ctx.activeLayer = nl;
-    ctx.player = pid != game::kInvalidNpc
-                     ? game::embody_as_player(ctx.reg, ctx.pool, pid, nl)
-                     : lr.player;
+    const game::FloorUp up =
+        game::core_floor_up(ctx.core, savedFloor, pid, floor_delta(ctx));
+    if (up.player == entt::null) {
+        std::fprintf(stderr, "[load] этаж %d не поднят: тела ввода нет\n", savedFloor);
+        return;
+    }
+    lift.arrivedRestored = up.restored;
+    const LayerId nl = ctx.activeLayer;
+    floor_entered(ctx, nl);
     if (pid != game::kInvalidNpc) {
-        ctx.streamer.add_body(ctx.registry, savedFloor, ctx.player);
         game::apply_player_snapshot(ctx.pool, pid, ctx.runState.player);
         ctx.reg.emplace_or_replace<game::Equipped>(ctx.player,
                                                    ctx.runState.player.eq);
@@ -1065,18 +1072,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     stop_spatial_audio(ctx);
     ctx.triggers.set_floor(static_cast<std::int16_t>(ctx.currentFloor),
                            ctx.simTick);
-    arrive_settle(ctx, lift, nl, ctx.simTick);
-    game::rooms_supply_rebuild(ctx.floorRooms, ctx.reg, nl);
-    report_floor_places(ctx.reg, ctx.floorRooms, nl, ctx.currentFloor);
-    game::floor_declare_doors(
-        ctx.doors, ctx.currentFloor, kind_for_floor(ctx.currentFloor),
-        ctx.tower.floors.seed_of(ctx.currentFloor));
-    if (!lift.arrivedRestored) dress_lift_portals(ctx, nl);
-    draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand,
-                       "ЗАГРУЗКА СОХРАНЕНИЯ: НАВИГАЦИЯ И СВЕТ...", 0.60f);
-    begin_floor_nav(ctx.stack.layer(nl), ctx.currentFloor, ctx.nav,
-                    ctx.lightBridge, ctx.prof.frameMark, &ctx.floorRooms,
-                    &ctx.doors, false);
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand,
                        "ЗАГРУЗКА СОХРАНЕНИЯ: ЗЕРКАЛО ВОКСЕЛЕЙ...", 0.85f);
     if (ctx.propPass.ready()) {

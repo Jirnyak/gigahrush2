@@ -246,7 +246,7 @@ struct FloorUp {
     bool restored = false;
 };
 
-FloorUp core_floor_up(Core& core, int floor, const FloorDeltaTake& delta);
+FloorUp core_floor_up(Core& core, int floor, NpcId seat, const FloorDeltaTake& delta);
 
 void core_tick(Core& core);
 

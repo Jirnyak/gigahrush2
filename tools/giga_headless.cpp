@@ -64,7 +64,7 @@ int main(int argc, char** argv) {
     core.streamer.init(f.stack, core.tower.floors, 0);
     game::world_birth(core.tower, seed);
     const auto t0 = std::chrono::steady_clock::now();
-    const game::FloorUp up = game::core_floor_up(core, floor, {});
+    const game::FloorUp up = game::core_floor_up(core, floor, game::kInvalidNpc, {});
     const double upMs =
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
             .count();

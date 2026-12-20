@@ -19,6 +19,7 @@
 #include "game/door_crowd.h"
 #include "game/effect.h"
 #include "game/elevator.h"
+#include "game/embody_player.h"
 #include "game/equip.h"
 #include "game/equip_light.h"
 #include "game/floor_gen.h"
@@ -926,13 +927,17 @@ std::uint32_t world_birth(Tower& t, std::uint32_t worldSeed) {
     return seeded;
 }
 
-FloorUp core_floor_up(Core& c, int floor, const FloorDeltaTake& delta) {
+FloorUp core_floor_up(Core& c, int floor, NpcId seat, const FloorDeltaTake& delta) {
     ActiveFloor& f = c.floor;
     Tower& t = c.tower;
-    NpcId playerId = kInvalidNpc;
+    NpcId playerId = seat;
     const LoadResult start = c.streamer.ensure_loaded(f.stack, t.registry, f.reg, t.pool,
                                                       floor, playerId, tick_of(c));
     f.player = start.player;
+    if (seat != kInvalidNpc && start.layer != kInvalidLayer) {
+        f.player = embody_as_player(f.reg, t.pool, seat, start.layer);
+        c.streamer.add_body(t.registry, floor, f.player);
+    }
     f.number = floor;
     FloorUp up;
     up.player = f.player;
