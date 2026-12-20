@@ -456,9 +456,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         if (sen.foe != entt::null) {
             ++out.sawFoe;
             sen.foeBearing = bestBearing;
-            continue;  // ЗРЕНИЕ СТАРШЕ СЛУХА — услышанное уже не нужно
         }
-        if (off != nullptr && !blind && tick - off->tick <= kPerceivePeriod) continue;
 
         const float rawHear =
             base.hearing * body_quantity(reg, e, Quantity::Hearing, tick);
