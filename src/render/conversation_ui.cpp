@@ -49,11 +49,14 @@ void draw_speaker_header(const char* header) {
     }
 }
 
+game::VerbDoor verb_door(const game::ConvOption& opt) {
+    return opt.verb < game::kVerbCount ? game::kVerbDoor[opt.verb] : game::VerbDoor::None;
+}
+
 const char* door_badge(const game::ConvOption& opt) {
-    if (opt.door == game::ConvDoor::Desire)
-        return opt.marked ? " [СДАТЬ]" : " [ДЕЛО]";
-    if (opt.door == game::ConvDoor::Barter) return " [ТОРГ]";
-    if (opt.door == game::ConvDoor::Program) return " [ИГРА]";
+    if (opt.verb == game::kVerbGive) return opt.marked ? " [СДАТЬ]" : " [ДЕЛО]";
+    if (verb_door(opt) == game::VerbDoor::Deal) return " [ТОРГ]";
+    if (verb_door(opt) == game::VerbDoor::Session) return " [ИГРА]";
     return opt.marked ? " [!]" : "";
 }
 
@@ -268,8 +271,9 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
         char optBuf[1024];
         format_option_line(i, options[i], optBuf, sizeof optBuf);
         const bool isAmber = options[i].marked ||
-                             options[i].door == game::ConvDoor::Barter;
-        const bool isProgram = options[i].door == game::ConvDoor::Program;
+                             (verb_door(options[i]) == game::VerbDoor::Deal &&
+                              options[i].verb != game::kVerbGive);
+        const bool isProgram = verb_door(options[i]) == game::VerbDoor::Session;
 
         const float textH =
             ImGui::CalcTextSize(optBuf, nullptr, false, wrapW).y;

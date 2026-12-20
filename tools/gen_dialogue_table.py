@@ -12,21 +12,24 @@ dialogue_nodes.csv — узел: `id`, `voice`, `show`, `menu`, `ru`, `note`.
   Строка с `voice` (имя общества из enum Faction) — тот же узел голосом фракции
   собеседника: только `id`, `voice`, `ru`.
 
-dialogue_answers.csv — ответ: `node`, `ru`, `cond`, `on`, `door`, `move`, `next`, `note`.
-  Ответы узла идут в порядке строк. `cond` — имена data/conditions.csv через `|` (ИЛИ).
-  `door` — перечисление ConvDoor или имя программы data/programs.csv (дверь Program);
-  `move` — ход программы (перечисление <Module>Move её модуля), только у программы;
+dialogue_answers.csv — ответ: `node`, `ru`, `cond`, `on`, `verb`, `object`, `move`, `next`,
+  `note`. Ответы узла идут в порядке строк. `cond` — имена data/conditions.csv через `|` (ИЛИ).
+  `verb`, `object` — деяние ответа: глагол data/verbs.csv с дверью тела (deal, session, perk;
+  исполняет её разговор) и объект `таблица:имя строки` — у двери session `programs:<id>`, у
+  двери perk `perks:<id>`, у двери deal объекта нет; пусто — у ответа последствия нет;
+  `move` — ход программы (перечисление <Module>Move её модуля), только у двери session;
   `next` — узел, пусто — конец разговора.
-  `on` — итог двери (перечисление <Дверь>Said, у программы — <Module><Move>Said), только
-  у развилки, в которую ведёт ответ с этой дверью; такая развилка называет КАЖДЫЙ итог
+  `on` — итог деяния (перечисление <Глагол>Said, у сеанса — <Module><Move>Said), только
+  у развилки, в которую ведёт ответ с этим деянием; такая развилка называет КАЖДЫЙ итог
   ровно раз.
 
 dialogue_entries.csv — вход: `verb` (data/verbs.csv), `cover` (кто перед тобой),
   `cond`, `node`, `note`.
 
 Отказы (стены формы): неизвестное имя; развилка с текстом, голосом или меню; текст без
-ответов; ответ развилки с подписью или дверью; развилка по условию без безусловного
-последнего ответа; дверь с итогами, ведущая не в свою развилку; итог не назван или
+ответов; ответ развилки с подписью или деянием; развилка по условию без безусловного
+последнего ответа; глагол без двери тела; объект не той таблицы, что у двери; деяние с
+итогами, ведущее не в свою развилку; итог не назван или
 назван дважды; круг развилок; узел, до которого не ведёт ни один вход; два входа одной
 пары (глагол, объект); неизвестный слот текста.
 
@@ -41,6 +44,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_program_table  # noqa: E402
 import cond_rows  # noqa: E402
+from gen_verb_table import BODY_DOORS  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NODES_CSV = os.path.join(REPO, "data", "dialogue_nodes.csv")
@@ -52,12 +56,13 @@ FACTION_H = os.path.join(REPO, "src", "game", "faction.h")
 OUT_PATH = os.path.join(REPO, "src", "game", "dialogue_table.h")
 
 NODE_COLS = ["id", "voice", "show", "menu", "ru", "note"]
-ANSWER_COLS = ["node", "ru", "cond", "on", "door", "move", "next", "note"]
+ANSWER_COLS = ["node", "ru", "cond", "on", "verb", "object", "move", "next", "note"]
 ENTRY_COLS = ["verb", "cover", "cond", "node", "note"]
 
 SHOWS = {"text": "Text", "fork": "Fork"}
 COVERS = {"npc": "Npc"}
 NO_DIALOGUE = 0xFFFF
+DOOR_TABLE = {"deal": None, "session": "programs", "perk": "perks"}
 ANY_OF = 2
 # буфер реплики оболочки 512 Б: текст узла плюс имя предмета и два числа в слотах
 MAX_TEXT_BYTES = 240
@@ -105,21 +110,25 @@ def cpp_string(s):
 
 def main():
     door_text = open(DOOR_H, encoding="utf-8").read()
-    doors = [d for d in enum_members(door_text, "ConvDoor") or [] if d != "None"]
-    if not doors or "Program" not in doors:
-        die("enum class ConvDoor with Program not found in %s" % DOOR_H)
-    door_name = {snake(d): d for d in doors if d != "Program"}
+    if set(DOOR_TABLE) != set(BODY_DOORS):
+        die("body doors %s of gen_verb_table.py, the conversation executes %s"
+            % (", ".join(BODY_DOORS), ", ".join(sorted(DOOR_TABLE))))
     prog = gen_program_table.read_interface()
-    prog_index = {p["id"]: i for i, p in enumerate(prog["programs"])}
     prog_module = {p["id"]: prog["modules"][p["module"]] for p in prog["programs"]}
-    clash = sorted(set(prog_index) & (set(door_name) | {"program"}))
-    if clash:
-        die("program id %s is a ConvDoor name" % ", ".join(clash))
+    tables = cond_rows.row_tables()
+    if list(tables["programs"][1]) != [p["id"] for p in prog["programs"]]:
+        die("programs: the row table and the program interface disagree on row order")
+    with open(VERBS_CSV, encoding="utf-8", newline="") as fh:
+        verb_door = {(r["id"] or "").strip(): (r["door"] or "").strip()
+                     for r in csv.DictReader(fh)}
+    verbs = set(verb_door)
     said = {}
-    for d in doors:
-        res = enum_members(door_text, d + "Said")
+    for v in sorted(verbs):
+        res = enum_members(door_text, camel(v) + "Said")
         if res is not None:
-            said[d] = {snake(r): r for r in res}
+            if verb_door[v] == "session":
+                die("%sSaid: a session verb takes its results from the program module" % camel(v))
+            said[v] = {snake(r): r for r in res}
     slots = enum_members(door_text, "DialogueSlot")
     if not slots:
         die("enum class DialogueSlot not found in %s" % DOOR_H)
@@ -141,8 +150,6 @@ def main():
         conds, _, _ = cond_rows.load()
     except cond_rows.CondError as e:
         die("conditions: %s" % e)
-    with open(VERBS_CSV, encoding="utf-8", newline="") as fh:
-        verbs = {(r["id"] or "").strip() for r in csv.DictReader(fh)}
 
     node_rows = read_rows(NODES_CSV, NODE_COLS)
     answer_rows = read_rows(ANSWERS_CSV, ANSWER_COLS)
@@ -213,29 +220,48 @@ def main():
             why = cond_rows.check(conds, c, cond_rows.DIALOGUE)
             if why:
                 die("%s: cond %s" % (where, why))
-        door, program, move = None, None, None
-        if r["door"] in prog_index:
-            door, program = "Program", r["door"]
-            moves = prog_module[program]["moves"]
-            if r["move"] not in moves:
-                die("%s: program %s needs a move from %s, got %r"
-                    % (where, program, ", ".join(moves), r["move"]))
-            move = r["move"]
-        elif r["door"]:
-            if r["door"] not in door_name:
-                die("%s: door %r is neither a ConvDoor (%s) nor a program (%s)"
-                    % (where, r["door"], ", ".join(sorted(door_name)),
-                       ", ".join(sorted(prog_index))))
-            door = door_name[r["door"]]
-        if r["move"] and program is None:
-            die("%s: move %r belongs to a program door" % (where, r["move"]))
+        verb, door, obj, obj_row, move = None, None, None, None, None
+        if r["verb"]:
+            verb = r["verb"]
+            if verb not in verbs:
+                die("%s: verb %r is not an id in data/verbs.csv" % (where, verb))
+            door = verb_door[verb]
+            if door not in DOOR_TABLE:
+                die("%s: verb %r runs through door %r — a conversation executes only the "
+                    "body doors %s" % (where, verb, door, ", ".join(BODY_DOORS)))
+            want = DOOR_TABLE[door]
+            if want is None and r["object"]:
+                die("%s: verb %r of door %s takes no object — the deal finds what it moves"
+                    % (where, verb, door))
+            if want is not None:
+                if not r["object"]:
+                    die("%s: verb %r of door %s needs an object %s:<row>"
+                        % (where, verb, door, want))
+                try:
+                    obj, table, _ = cond_rows.object_ref(r["object"], tables)
+                except cond_rows.CondError as e:
+                    die("%s: %s" % (where, e))
+                if table != want:
+                    die("%s: verb %r of door %s takes an object of %s, not %s"
+                        % (where, verb, door, want, table))
+                obj_row = r["object"].partition(":")[2]
+            if door == "session":
+                moves = prog_module[obj_row]["moves"]
+                if r["move"] not in moves:
+                    die("%s: program %s needs a move from %s, got %r"
+                        % (where, obj_row, ", ".join(moves), r["move"]))
+                move = r["move"]
+        elif r["object"]:
+            die("%s: object %r without a verb" % (where, r["object"]))
+        if r["move"] and door != "session":
+            die("%s: move %r belongs to a session verb" % (where, r["move"]))
         if r["next"] and r["next"] not in node:
             die("%s: next %r is not a node" % (where, r["next"]))
         if n["show"] == "fork":
             if r["ru"]:
                 die("%s: a fork answer is not shown — no text" % where)
-            if door:
-                die("%s: a fork answer carries no door — one consequence per step" % where)
+            if verb:
+                die("%s: a fork answer carries no deed — one consequence per step" % where)
         else:
             if not r["ru"]:
                 die("%s: an answer of a text node needs its text" % where)
@@ -245,8 +271,9 @@ def main():
             if "{" in r["ru"]:
                 die("%s: an answer label carries no slots" % where)
         n["answers"].append({"ru": r["ru"], "conds": cond_ids, "on": r["on"],
-                             "door": door, "program": program, "move": move,
-                             "next": r["next"]})
+                             "verb": verb, "door": door, "object": obj,
+                             "program": obj_row if door == "session" else None,
+                             "move": move, "next": r["next"]})
 
     for nid in order:
         n = node[nid]
@@ -265,7 +292,7 @@ def main():
                 die("%s: a fork without answers leads nowhere" % nid)
             on = [a["on"] for a in n["answers"]]
             if any(on) and not all(on):
-                die("%s: a fork routes either by door result or by condition, not both" % nid)
+                die("%s: a fork routes either by deed result or by condition, not both" % nid)
             if all(on):
                 for a in n["answers"]:
                     if a["conds"]:
@@ -278,17 +305,17 @@ def main():
         return node[n["menu"]]["answers"] if n["menu"] else n["answers"]
 
     def door_key(a):
-        if a["door"] == "Program":
-            return ("Program", a["program"], a["move"])
-        return (a["door"],) if a["door"] in said else None
+        if a["door"] == "session":
+            return ("session", a["program"], a["move"])
+        return (a["verb"],) if a["verb"] in said else None
 
     def key_results(k):
-        if k[0] == "Program":
+        if k[0] == "session":
             return prog_module[k[1]]["said"][k[2]]
         return list(said[k[0]])
 
     def key_name(k):
-        return "%s.%s" % (k[1], k[2]) if k[0] == "Program" else snake(k[0])
+        return "%s.%s" % (k[1], k[2]) if k[0] == "session" else k[0]
 
     fork_door = {}
     for nid in order:
@@ -300,12 +327,12 @@ def main():
                 bool(node[nxt]["answers"][0]["on"])
             if k is not None:
                 if not target_on:
-                    die("%s: door %s has results — its answer must lead to a fork that "
+                    die("%s: deed %s has results — its answer must lead to a fork that "
                         "names them" % (nid, key_name(k)))
                 if fork_door.setdefault(nxt, k) != k:
-                    die("%s: fork %r is reached by two different doors" % (nid, nxt))
+                    die("%s: fork %r is reached by two different deeds" % (nid, nxt))
             elif target_on:
-                die("%s: fork %r routes by a door result, but this answer opens none"
+                die("%s: fork %r routes by a deed result, but this answer says none"
                     % (nid, nxt))
     for nid in order:
         n = node[nid]
@@ -313,19 +340,19 @@ def main():
             continue
         routed = bool(n["answers"][0]["on"])
         if routed and nid not in fork_door:
-            die("%s: routes by a door result, but no answer with a door leads here" % nid)
+            die("%s: routes by a deed result, but no answer with a deed leads here" % nid)
         if routed:
             want = key_results(fork_door[nid])
             got = [a["on"] for a in n["answers"]]
             for g in got:
                 if g not in want:
-                    die("%s: %r is not a result of door %s (%s)"
+                    die("%s: %r is not a result of deed %s (%s)"
                         % (nid, g, key_name(fork_door[nid]), ", ".join(want)))
             if len(set(got)) != len(got):
-                die("%s: a door result is named twice" % nid)
+                die("%s: a deed result is named twice" % nid)
             missing = [w for w in want if w not in got]
             if missing:
-                die("%s: door %s results without an answer: %s"
+                die("%s: deed %s results without an answer: %s"
                     % (nid, key_name(fork_door[nid]), ", ".join(missing)))
         for a in n["answers"]:
             nxt = a["next"]
@@ -364,7 +391,7 @@ def main():
         if r["node"] not in node:
             die("%s: node %r is not a node" % (where, r["node"]))
         if r["node"] in fork_door:
-            die("%s: node %r routes by a door result — an entry opens no door"
+            die("%s: node %r routes by a deed result — an entry says no deed"
                 % (where, r["node"]))
         pair = (r["verb"], r["cover"])
         if pair in seen_pair:
@@ -414,16 +441,17 @@ def main():
         on = "kDialogueAnyResult"
         if a["on"]:
             k = fork_door[nid]
-            if k[0] == "Program":
+            if k[0] == "session":
                 on = str(key_results(k).index(a["on"]))
             else:
-                on = "static_cast<std::uint8_t>(%sSaid::%s)" % (k[0], said[k[0]][a["on"]])
-        prog_cell = str(prog_index[a["program"]]) if a["program"] else "kNoProgram"
+                on = "static_cast<std::uint8_t>(%sSaid::%s)" % (camel(k[0]), said[k[0]][a["on"]])
+        what = "Deed{%s, 0u, kVerb%s}" % (a["object"] or "ObjectRef{}", camel(a["verb"])) \
+            if a["verb"] else "Deed{}"
         move_cell = str(prog_module[a["program"]]["moves"].index(a["move"])) \
             if a["program"] else "0"
         answer_defs.append(
-            "    DialogueAnswer{{%s}, %s, ConvDoor::%s, %s, %s, %s},  // %s"
-            % (", ".join(cs), on, a["door"] or "None", prog_cell, move_cell,
+            "    DialogueAnswer{{%s}, %s, %s, %s, %s},  // %s"
+            % (", ".join(cs), what, on, move_cell,
                str(index[a["next"]]) if a["next"] else "kNoDialogue", nid))
         answer_text.append("    %s," % cpp_string(a["ru"]))
 
@@ -445,6 +473,7 @@ def main():
           "#include \"game/condition_table.h\"\n"
           "#include \"game/dialogue_door.h\"\n"
           "#include \"game/faction.h\"\n"
+          "#include \"game/object_ref.h\"\n"
           "#include \"game/program_table.h\"\n"
           "#include \"game/verb_table.h\"\n\n"
           "namespace giga::game {\n\n"
@@ -466,9 +495,8 @@ def main():
           "};\n\n"
           "struct DialogueAnswer {\n"
           "    CondId anyOf[kDialogueAnyOf];\n"
+          "    Deed what;\n"
           "    std::uint8_t on;\n"
-          "    ConvDoor door;\n"
-          "    ProgramId program;\n"
           "    std::uint8_t move;\n"
           "    DialogueId next;\n"
           "};\n\n"
@@ -502,21 +530,20 @@ def main():
         w("inline constexpr const char* kDialogueSlotNames[] = {\n")
         w("\n".join('    "%s",' % s for s in slot_names))
         w("\n};\n\n")
-        w("inline constexpr const char* kConvDoorNames[] = {\n    \"none\",\n")
-        w("\n".join('    "%s",' % snake(d) for d in doors))
-        w("\n};\n\n")
-        w("inline const char* dialogue_said_name(ConvDoor door, ProgramId program, "
-          "std::uint8_t move, std::uint8_t said) {\n"
-          "    switch (door) {\n"
-          "        case ConvDoor::Program: return program_said_name(program, move, said);\n")
-        for d in doors:
-            if d not in said:
-                continue
-            w("        case ConvDoor::%s: {\n"
+        w("inline const char* dialogue_said_name(const Deed& what, std::uint8_t move, "
+          "std::uint8_t said) {\n"
+          "    if (what.verb >= kVerbCount) return \"\";\n"
+          "    if (kVerbDoor[what.verb] == VerbDoor::Session)\n"
+          "        return is_row(what.object, RowTable::Programs) && what.object.id < kProgramCount\n"
+          "                   ? program_said_name(static_cast<ProgramId>(what.object.id), move, said)\n"
+          "                   : \"\";\n"
+          "    switch (what.verb) {\n")
+        for v in sorted(said):
+            w("        case kVerb%s: {\n"
               "            constexpr const char* kNames[] = {%s};\n"
               "            return said < %d ? kNames[said] : \"\";\n"
               "        }\n"
-              % (d, ", ".join('"%s"' % n for n in said[d]), len(said[d])))
+              % (camel(v), ", ".join('"%s"' % n for n in said[v]), len(said[v])))
         w("        default: break;\n"
           "    }\n"
           "    return \"\";\n"

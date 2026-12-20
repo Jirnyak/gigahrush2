@@ -26,4 +26,16 @@ void deed_xp_step(Registry& reg, NpcPool& pool, const EventBus& bus) {
     }
 }
 
+bool grant_perk(Registry& reg, NpcPool& pool, Entity body, PerkId perk) {
+    if (perk >= kPerkCount || body == entt::null || !reg.valid(body)) return false;
+    RpgStats* sheet = reg.try_get<RpgStats>(body);
+    if (sheet == nullptr) return false;
+    PerkMask one;
+    perk_add(one, perk);
+    if (!take_perk(*sheet, perk, one)) return false;
+    const NpcRef* ref = reg.try_get<const NpcRef>(body);
+    if (ref != nullptr && pool.valid(ref->id)) pool.rpg(ref->id) = *sheet;
+    return true;
+}
+
 } // namespace giga::game

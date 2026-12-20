@@ -45,8 +45,7 @@ enum class ConvShell : std::uint8_t { None = 0, Barter };
 
 struct ConvStep {
     bool chosen = false;
-    ConvDoor door = ConvDoor::None;
-    ProgramId program = kNoProgram;
+    Deed what{};
     std::uint8_t move = 0;
     std::uint8_t said = kDialogueAnyResult;
     ConvShell shell = ConvShell::None;
@@ -55,7 +54,7 @@ struct ConvStep {
 struct ConvOption {
     const char* label = "";
     bool marked = false;
-    ConvDoor door = ConvDoor::None;
+    VerbId verb = kVerbNone;
 };
 
 inline constexpr std::size_t kConvMaxOptions = 24;

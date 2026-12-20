@@ -14,6 +14,7 @@
 #include "game/npc_ref.h"
 #include "game/session.h"
 #include "game/session_types.h"
+#include "game/xp.h"
 
 namespace giga::game {
 
@@ -33,8 +34,8 @@ constexpr bool menus_fit() {
 }
 static_assert(menus_fit(), "kConvMaxOptions must cover the widest node of dialogue_answers.csv");
 static_assert(std::size(kDialogueSlotNames) == static_cast<std::size_t>(DialogueSlot::Count));
-static_assert(static_cast<std::uint8_t>(DesireSaid::AskedBroken) -
-                      static_cast<std::uint8_t>(DesireSaid::AskedWounded) ==
+static_assert(static_cast<std::uint8_t>(GiveSaid::AskedBroken) -
+                      static_cast<std::uint8_t>(GiveSaid::AskedWounded) ==
                   static_cast<std::uint8_t>(Urgent::Broken) -
                       static_cast<std::uint8_t>(Urgent::Wounded),
               "итоги asked_* идут в порядке Urgent: одно смещение переводит нужду в итог");
@@ -186,28 +187,31 @@ void say_node(const ConvContext& ctx, const ConvState& st) {
     ctx.line[at] = '\0';
 }
 
-DesireSaid desire_said(const DesireTalk& t) {
+GiveSaid give_said(const DesireTalk& t) {
     switch (t.outcome) {
-        case DesireOutcome::Silent:   return DesireSaid::Silent;
-        case DesireOutcome::NoNeed:   return DesireSaid::NoNeed;
-        case DesireOutcome::Waiting:  return DesireSaid::Waiting;
-        case DesireOutcome::Done:     return DesireSaid::Done;
-        case DesireOutcome::Owed:     return DesireSaid::Owed;
-        case DesireOutcome::Resting:  return DesireSaid::Resting;
-        case DesireOutcome::NotGiven: return DesireSaid::NotGiven;
+        case DesireOutcome::Silent:   return GiveSaid::Silent;
+        case DesireOutcome::NoNeed:   return GiveSaid::NoNeed;
+        case DesireOutcome::Waiting:  return GiveSaid::Waiting;
+        case DesireOutcome::Done:     return GiveSaid::Done;
+        case DesireOutcome::Owed:     return GiveSaid::Owed;
+        case DesireOutcome::Resting:  return GiveSaid::Resting;
+        case DesireOutcome::NotGiven: return GiveSaid::NotGiven;
         case DesireOutcome::Asked:
             if (t.need == Urgent::None)
-                return item_valid(t.target) ? DesireSaid::AskedBroken : DesireSaid::NoNeed;
-            return static_cast<DesireSaid>(static_cast<std::uint8_t>(DesireSaid::AskedWounded) +
-                                           static_cast<std::uint8_t>(t.need) -
-                                           static_cast<std::uint8_t>(Urgent::Wounded));
+                return item_valid(t.target) ? GiveSaid::AskedBroken : GiveSaid::NoNeed;
+            return static_cast<GiveSaid>(static_cast<std::uint8_t>(GiveSaid::AskedWounded) +
+                                         static_cast<std::uint8_t>(t.need) -
+                                         static_cast<std::uint8_t>(Urgent::Wounded));
     }
-    return DesireSaid::Silent;
+    return GiveSaid::Silent;
 }
 
-std::uint8_t program_step(ConvContext& ctx, ConvState& st, ProgramId program,
+std::uint8_t program_step(ConvContext& ctx, ConvState& st, const ObjectRef& row,
                           std::uint8_t move) {
-    if (ctx.reg == nullptr || ctx.pool == nullptr) return kProgramNoSaid;
+    if (ctx.reg == nullptr || ctx.pool == nullptr || !is_row(row, RowTable::Programs) ||
+        row.id >= kProgramCount)
+        return kProgramNoSaid;
+    const ProgramId program = static_cast<ProgramId>(row.id);
     if (move != kProgramStartMove)
         return session_move(*ctx.reg, *ctx.pool, st.session, kConvSeat, move);
     session_end(*ctx.reg, st.session);
@@ -262,8 +266,8 @@ std::size_t conv_options(const ConvContext& ctx, const ConvState& st, ConvOption
         const DialogueAnswer& a = kDialogueAnswers[idx];
         if (!answer_open(ctx, a)) continue;
         out[count].label = kDialogueAnswerText[idx];
-        out[count].marked = a.door == ConvDoor::Desire && desire_marked(desire_ctx(ctx));
-        out[count].door = a.door;
+        out[count].marked = a.what.verb == kVerbGive && desire_marked(desire_ctx(ctx));
+        out[count].verb = a.what.verb;
         ++count;
     }
     return count;
@@ -292,26 +296,33 @@ ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option) {
     }
     if (picked == nullptr) return step;
     step.chosen = true;
-    step.door = picked->door;
-    switch (picked->door) {
-        case ConvDoor::Desire: {
-            const DesireTalk t = desire_talk(desire_ctx(ctx));
-            st.item = t.target;
-            st.n = t.amount;
-            st.debt = t.debt;
-            step.said = static_cast<std::uint8_t>(desire_said(t));
+    step.what = picked->what;
+    step.move = picked->move;
+    const VerbDoor door =
+        picked->what.verb < kVerbCount ? kVerbDoor[picked->what.verb] : VerbDoor::None;
+    switch (door) {
+        case VerbDoor::Deal:
+            if (picked->what.verb == kVerbGive) {
+                const DesireTalk t = desire_talk(desire_ctx(ctx));
+                st.item = t.target;
+                st.n = t.amount;
+                st.debt = t.debt;
+                step.said = static_cast<std::uint8_t>(give_said(t));
+            } else {
+                step.shell = ConvShell::Barter;
+            }
             break;
-        }
-        case ConvDoor::Program:
-            step.program = picked->program;
-            step.move = picked->move;
-            step.said = program_step(ctx, st, picked->program, picked->move);
+        case VerbDoor::Session:
+            step.said = program_step(ctx, st, picked->what.object, picked->move);
             break;
-        case ConvDoor::Barter:
-            step.shell = ConvShell::Barter;
+        case VerbDoor::Perk:
+            if (ctx.reg != nullptr && ctx.pool != nullptr &&
+                is_row(picked->what.object, RowTable::Perks) && picked->what.object.id < kPerkCount)
+                grant_perk(*ctx.reg, *ctx.pool, ctx.player,
+                           static_cast<PerkId>(picked->what.object.id));
             break;
-        case ConvDoor::None:
-        case ConvDoor::Count: break;
+        case VerbDoor::None:
+        case VerbDoor::Anomaly: break;
     }
     st.node = settle(ctx, picked->next, step.said);
     say_node(ctx, st);
@@ -328,8 +339,7 @@ ConvStep conv_leave(ConvContext& ctx, ConvState& st) {
     if (session_live(*ctx.reg, st.session)) {
         const ProgramId prog = ctx.reg->get<const Session>(st.session).program;
         step.chosen = true;
-        step.door = ConvDoor::Program;
-        step.program = prog;
+        step.what = Deed{row_ref(RowTable::Programs, prog), 0, kVerbPlay};
         if (prog < kProgramCount) step.move = kProgramLeave[kProgramModule[prog]];
         step.said = session_leave(*ctx.reg, *ctx.pool, st.session, kConvSeat);
     }

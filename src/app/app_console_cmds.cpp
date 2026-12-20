@@ -41,6 +41,7 @@
 #include "game/keybind.h"
 #include "game/loot.h"
 #include "game/noise.h"
+#include "game/perk_table.h"
 #include "game/prop_light.h"
 #include "game/prop_verb.h"
 #include "game/rebake.h"
@@ -79,13 +80,20 @@ game::ConvContext make_conv_ctx(const ConsoleShellCtx& ctx) {
     return c;
 }
 
-void conv_door_label(const game::ConvStep& step, char* out, std::size_t cap) {
-    if (step.door == game::ConvDoor::Program && step.program < game::kProgramCount)
-        std::snprintf(out, cap, "%s.%s", game::kProgramIds[step.program],
-                      game::program_move_name(step.program, step.move));
+void conv_deed_label(const game::ConvStep& step, char* out, std::size_t cap) {
+    const game::Deed& w = step.what;
+    if (w.verb >= game::kVerbCount)
+        std::snprintf(out, cap, "none");
+    else if (game::is_row(w.object, game::RowTable::Programs) &&
+             w.object.id < game::kProgramCount)
+        std::snprintf(out, cap, "%s %s.%s", game::kVerbIds[w.verb],
+                      game::kProgramIds[w.object.id],
+                      game::program_move_name(static_cast<game::ProgramId>(w.object.id),
+                                              step.move));
+    else if (game::is_row(w.object, game::RowTable::Perks) && w.object.id < game::kPerkCount)
+        std::snprintf(out, cap, "%s %s", game::kVerbIds[w.verb], game::kPerkIds[w.object.id]);
     else
-        std::snprintf(out, cap, "%s",
-                      game::kConvDoorNames[static_cast<std::size_t>(step.door)]);
+        std::snprintf(out, cap, "%s", game::kVerbIds[w.verb]);
 }
 
 void conv_log(const ConsoleShellCtx& ctx, const char* what) {
@@ -118,13 +126,12 @@ void conv_leave_table(ConsoleShellCtx& ctx) {
     game::ConvContext c = make_conv_ctx(ctx);
     const game::ConvStep step = game::conv_leave(c, ctx.convState);
     if (!step.chosen) return;
-    char door[64];
-    conv_door_label(step, door, sizeof door);
+    char deed[64];
+    conv_deed_label(step, deed, sizeof deed);
     std::fprintf(stderr,
-                 "[разговор] t=%llu ушёл из-за стола: дверь %s, итог %s\n",
-                 static_cast<unsigned long long>(ctx.simTick), door,
-                 game::dialogue_said_name(step.door, step.program, step.move,
-                                          step.said));
+                 "[разговор] t=%llu ушёл из-за стола: деяние %s, итог %s\n",
+                 static_cast<unsigned long long>(ctx.simTick), deed,
+                 game::dialogue_said_name(step.what, step.move, step.said));
 }
 
 void deed_say(ConsoleShellCtx& ctx, game::ServeRefusal r, game::VerbId v) {
@@ -791,16 +798,16 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                 static_cast<std::size_t>(pick) < n ? opts[pick].label : "?";
             const game::ConvStep step = game::conv_choose(
                 cc, ctx.convState, static_cast<std::size_t>(pick));
-            const char* said = game::dialogue_said_name(
-                step.door, step.program, step.move, step.said);
-            char door[64];
-            conv_door_label(step, door, sizeof door);
+            const char* said =
+                game::dialogue_said_name(step.what, step.move, step.said);
+            char deed[64];
+            conv_deed_label(step, deed, sizeof deed);
             std::fprintf(
                 stderr,
-                "[разговор] t=%llu ответ %d «%s»: %s, дверь %s%s%s\n",
+                "[разговор] t=%llu ответ %d «%s»: %s, деяние %s%s%s\n",
                 static_cast<unsigned long long>(ctx.simTick), pick + 1, label,
                 step.chosen ? "исполнен" : "ОТКАЗ — такого ответа в меню нет",
-                door, said[0] ? ", итог " : "", said);
+                deed, said[0] ? ", итог " : "", said);
             if (step.chosen) {
                 ctx.convUi.sel = 0;
                 if (step.shell == game::ConvShell::Barter) {

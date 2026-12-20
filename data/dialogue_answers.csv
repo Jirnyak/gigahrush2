@@ -1,360 +1,360 @@
-node,ru,cond,on,door,move,next,note
-meeting,Поболтать ни о чём,,,,,chat,короткая бытовая реплика собеседника
-meeting,Есть какая работёнка?,,,desire,,quest,выдать или сдать желание собеседника
-meeting,Давай меняться,,,barter,,,стол бартера; разговор закрыт
-meeting,Расспросить про дела,,,,,ask_block,расспросить про этажи и дела
-meeting,Что вокруг творится?,,,,,ask_status,оценка среды снаряги и местных постов
-meeting,Убери руку с курка? Я мирно.,armed_firearm_pistol|armed_firearm_shotgun,,,,react_firearm,реакция на огнестрел в руках говорящего
-meeting,Ты чего на меня ствол поднял?!,armed_firearm_rifle|armed_firearm_karkaroff,,,,react_firearm,реакция на автомат или служебный ствол в руках
-meeting,Ствол убери — я свой.,armed_firearm_chizh|armed_firearm_eralash,,,,react_firearm,реакция на дробовик или автомат Ералашникова
-meeting,Оба без фильтров или воды стоим...,no_spare_filter|no_water_bottle,,,,supply_fork,нехватка сухого фильтра ИП-4 или питьевой воды
-meeting,Кровью весь пролёт зальёшь...,deed_killer,,,,react_blood_trail,реакция на кровавый след в летописи
-meeting,Вокруг огонь — уходим?,in_fire,,,,lore_fire_warn,реакция в корне на открытый огонь рядом
-meeting,Раскинем в кости?,has_dice|partner_has_dice,,,,play,раздел мини-игр; условие — объединение условий игр раздела
-meeting,Самосбор пошёл!,samosbor_active,,,,samosbor_warn,активная фаза Самосбора на этаже
-meeting,"Слышишь, сирена воет?",samosbor_warning,,,,samosbor_warn_talk,на этаже воет ревун перед Самосбором
-meeting,Заперлись от волны...,in_hermetic_samosbor,,,,hermetic_panic,в гермоотсеке во время активного сбора
-hermetic_panic,А если засов приоткрыть?,,,,,hermetic_debate,спор про открытие засова
-hermetic_panic,"Сидим тихо, не дёргаемся",,,,,lore_hs,пережидать волну
-hermetic_panic,"Ладно, к другому",,,,,meeting,вернуться к разговору
-hermetic_debate,"Держим дверь, ждём",,,,,lore_hs,засов держать
-hermetic_debate,"Погоди, обратно",,,,,hermetic_panic,вернуться к тревоге
-meeting,Бывай,,,,,,
-ask_status,Что тут вообще за обстановка?,,,,,status_calm,текущая оценка обстановки и примет безопасности
-ask_status,Как тебе противогаз?,wearing_gasmask,,,,gasmask_ack,на говорящем надет противогаз ИП-4
-ask_status,Что скажешь за химброню?,wearing_liquidator_armor,,,,liq_armor_ack,на говорящем надета броня ликвидатора
-ask_status,Как за гермодверью?,in_hermetic,,,,hermetic_talk,разговор внутри гермозоны
-ask_status,Чуешь газ в пролёте?,in_toxic_gas,,,,gas_warn,говорящий стоит в удушливом газе
-ask_status,Откуда столько дыму?,in_smoke,,,,smoke_warn,говорящий стоит в дыму
-ask_status,Откуда воды по колено?,in_water,,,,flood_warn,говорящий стоит по пояс в воде
-ask_status,Оба без масок стоим...,in_toxic_gas_unmasked|in_smoke_unmasked,,,,unmasked_fork,говорящий в газе или дыму без надетого ИП-4
-ask_status,Как тут у вас станки и койки?,in_workshop|in_medbay,,,,station_fork,разговор идёт у верстака или на медпосту
-ask_status,На кухне хоть тёплое есть?,in_kitchen,,,,kitchen_talk,разговор на общей кухне или в пищеблоке
-ask_status,Почему фильтр на выдохе сладкий?,no_spare_filter,,,,react_no_filter,предупреждение о пустом кармане без запасного фильтра ИП-4
-ask_status,Фляга пустая гремит?,no_water_bottle,,,,react_no_water,предупреждение об отсутствии чистой воды в сумке
-ask_status,Назад к делам,,,,,meeting,вернуться в корень разговора
-quest,,,silent,,,q_silent,
-quest,,,no_need,,,q_idle,
-quest,,,asked_wounded,,,q_ask_heal,
-quest,,,asked_thirsty,,,q_ask_water,
-quest,,,asked_hungry,,,q_ask_food,
-quest,,,asked_no_ammo,,,q_ask_ammo,
-quest,,,asked_broken,,,q_ask_gear,
-quest,,,waiting,,,q_wait,
-quest,,,done,,,q_done,
-quest,,,owed,,,q_owed,
-quest,,,resting,,,q_rest,
-quest,,,not_given,,,q_notgiven,
-q_idle,,partner_broke,,,,q_broke,
-q_idle,,,,,,q_nowork,
-play,В кости до двадцати одного,has_dice|partner_has_dice,,dice,start,dice,кость есть у любого из двоих
-play,Крупная игра до тридцати одного,has_dice|partner_has_dice,,dice_31,start,dice31,большой стол до тридцати одного по таблице костей
-play,Хватит с костями,,,,,meeting,вернуться в корень разговора
-dice,,,ready,,,d_turn,кон назван: игрок бросает первым
-dice,,,partner_broke,,,d_partner,
-dice,,,self_broke,,,d_self,
-d_turn,Кинуть кость,,,dice,roll,d_roll,
-d_turn,Сбросить кон,,,dice,leave,d_leave,ставка уходит банкомёту
-d_roll,,,rolled,,,d_rolled,
-d_roll,,,bust,,,d_bust,
-d_rolled,Ещё раз кинуть,,,dice,roll,d_roll,
-d_rolled,"Всё, хватит, держу",,,dice,hold,d_hold,банкомёт добирает по правилу костей
-d_rolled,"Сдаюсь, забирай",,,dice,leave,d_leave,
-d_hold,,,win,,,d_win,
-d_hold,,,lose,,,d_lose,
-d_hold,,,draw,,,d_draw,
-d_leave,,,lost,,,d_lost,
-dice31,,,ready,,,d31_turn,кон на столе до 31 назван: игрок бросает первым
-dice31,,,partner_broke,,,d_partner,
-dice31,,,self_broke,,,d_self,
-d31_turn,Кинуть на тридцать одно,,,dice_31,roll,d31_roll,
-d31_turn,Сбросить сразу,,,dice_31,leave,d31_leave,ставка уходит банкомёту
-d31_roll,,,rolled,,,d31_rolled,
-d31_roll,,,bust,,,d_bust,
-d31_rolled,Добросить ещё,,,dice_31,roll,d31_roll,
-d31_rolled,"Хватит, вскрываемся",,,dice_31,hold,d31_hold,банкомёт добирает по правилу большого стола
-d31_rolled,"Пас, забирай",,,dice_31,leave,d31_leave,
-d31_hold,,,win,,,d_win,
-d31_hold,,,lose,,,d_lose,
-d31_hold,,,draw,,,d_draw,
-d31_leave,,,lost,,,d_lost,
-ask_block,Что на этом этаже?,,,,,lore_floor,вода и электросеть этажа
-ask_block,Где чистые фильтры брать?,,,,,lore_filters,чистые фильтры к Самосбору
-ask_block,Кто из смены пропал?,,,,,lore_missing,пропавшая смена ликвидаторов
-ask_block,Что там с пробами для НИИ?,smart_2,,,,lore_samples,пробы слизи и желемыша для НИИ
-ask_block,Что сейчас в цене на обмен?,,,,,lore_smuggle,контрабанда спирта и патронов
-ask_block,Какие гермы держат волну?,strong_2,,,,lore_hermetic,проверка гермошлюзов и уплотнителей
-ask_block,Есть тихие обходы по трубам?,agile,,,,lore_shortcuts,обходные проходы по трубам и приямкам
-ask_block,Расскажи про другие этажи,,,,,ask_floors,расспросы про все двадцать этажей
-ask_block,Как тут со светом и трубами?,,,,,ask_infra,расспросы про щитки котельную и воду
-ask_block,Как в этой дыре выживать?,,,,,ask_survival,расспросы про медицину бартер и починку
-ask_block,Посоветуй по железу и одежде,,,,,ask_gear_tips,подменю про инструмент броню и фонарь
-ask_block,Что там внизу и как не свихнуться?,willful_2|enduring_2,,,,ask_deep,подменю про выдержку волю и дальние ярусы
-ask_block,Как тут к людям относятся?,,,,,ask_standing,подменю про отношение летопись и уровень
-ask_block,Обратно,,,,,meeting,вернуться в корень разговора
-ask_gear_tips,Что про обычный фонарь говорят?,holding_flashlight,,,,lore_flashlight,приметы про свет в тёмном коридоре
-ask_gear_tips,Тяжёлый фонарь ФОС выручает?,holding_bunker_lantern,,,,lore_bunker_lantern,реакция на аккумуляторный фонарь ФОС
-ask_gear_tips,"Глянь, что у меня в руках",holding_wrench|holding_crowbar,,,,tools_fork,разговор про слесарный ключ или тяжёлый лом в руках
-ask_gear_tips,Паяльник ЭПСН-40 в деле годится?,holding_soldering_iron,,,,lore_soldering_iron,реакция на паяльник в руках
-ask_gear_tips,Ряса тихих сильно пугает народ?,wearing_cultist_robe,,,,lore_cultist_robe,реакция на надетую рясу культиста
-ask_gear_tips,Есть смысл в тяжёлой броне ходить?,wearing_heavy_armor,,,,lore_heavy_armor,реакция на тяжёлый бронекомплект
-ask_gear_tips,Как лучше собраться на вылазку?,str_agi_2|agi_int_2,,,,rig_fork,про снаряжение на вылазке и разведку пролётов
-ask_gear_tips,Топор в пролётах надёжнее ствола?,holding_axe|holding_liquidator_axe,,,,lore_axes,реакция на пожарный топор или топор аварийной группы ГУСЛ
-ask_gear_tips,Что за Зажим и Глазница на мне?,wearing_seam_heart_clamp|wearing_veretar_lens,,,,lore_seam_gifts,реакция на надетый Сердечный Зажим Шва или Глазницу Веретара
-ask_gear_tips,Медный Якорь не зря ношу?,wearing_copper_anchor_belt,,,,lore_seam_gifts,реакция на надетый Медный Якорь Ликвидатора
-ask_gear_tips,Где разжиться первым стволом и патронами?,,,,,lore_first_gun,поиск первого оружия и патронов к нему
-ask_gear_tips,Когда переходить на автомат или плазму?,,,,,lore_arms_tier,эскалация вооружения от пистолета к автомату и хай-теку
-ask_gear_tips,К остальным вопросам,,,,,ask_block,вернуться к расспросам о делах
-ask_floors,Жилые этажи и рынок,,,,,ask_floors_living,Падик Хрущи и Базар
-ask_floors,"Промзона: депо, стоки и котлы",,,,,ask_floors_industrial,Депо Коллектор и Котельная
-ask_floors,"Верхние цеха, лабы и столовая",,,,,ask_floors_upper,Архив Гидропоника Санчасть Подстанция Виварий Вентбашня Прачечная и Столовая
-ask_floors,"Глубины, бойня и ледяной свод",,,,,ask_floors_deep,Переход Ствол Метро Реактор Скотобойня и Криосвод
-ask_floors,Как с лифтами не попасть?,smart_2,,,,lore_lifts,лифтовые шахты и лишние кнопки
-ask_floors,Как по верхним балкам ходить?,agile_4,,,,lore_upper_beams,переходы по узким балкам и перилам
-ask_floors,Через провалы реально перепрыгнуть?,agile_6,,,,lore_shaft_jumps,рискованные прыжки через провалы и колодцы
-ask_floors,Чем завалы и двери срывать?,strong_4|str_agi_4,,,,breach_fork,разбор тяжёлых завалов и выбивание дверей
-ask_floors,Как этажи между собой связаны?,,,,,ask_routes,межэтажная связка и обмен всех этажей
-ask_floors,Обратно,,,,,ask_block,вернуться к расспросам о делах
-ask_floors_living,Что творится в Падике?,,,,,lore_padic,устройство ярусов Падика
-ask_floors_living,Как жизнь у нас в Хрущах?,,,,,lore_khrushi,открытый микрорайон Хрущи
-ask_floors_living,Что слышно про Базар?,,,,,ask_bazaar,торговые колодцы лавки токарь и контрабанда
-ask_floors_living,Глянь записку из Хрущей,has_note_khrushi,,,,react_note_khrushi,реакция на записку из Хрущей
-ask_floors_living,Почитай памятку из Падика,has_note_padic,,,,react_note_padic,реакция на памятку из Падика
-ask_floors_living,Назад к этажам,,,,,ask_floors,вернуться к выбору групп этажей
-ask_floors_industrial,Что там в подземном депо?,,,,,ask_depot,расспросы про подземное депо
-ask_floors_industrial,Как обстановка в коллекторе?,,,,,ask_collector,расспросы про затопленный коллектор
-ask_floors_industrial,Что нового в котельной?,,,,,ask_boiler,расспросы про котельную
-ask_floors_industrial,Назад к этажам,,,,,ask_floors,вернуться к выбору групп этажей
-ask_floors_upper,Что интересного в спецархиве?,,,,,ask_archive,расспросы про машзал ЭВМ и спецархив
-ask_floors_upper,Жива ещё гидропоника?,,,,,ask_hydroponics,расспросы про био-оранжерею
-ask_floors_upper,Как там в санчасти?,,,,,lore_infirmary,карантинные боксы спирт и аптечные шкафы
-ask_floors_upper,Что на подстанции с током?,,,,,lore_substation,трансформаторный зал масло и ржавый стык
-ask_floors_upper,Зацени листок из санчасти,has_note_infirmary,,,,react_note_infirmary,реакция на листок из санчасти
-ask_floors_upper,Вот журнал с подстанции,has_note_substation,,,,react_note_substation,реакция на журнал с подстанции
-ask_floors_upper,Что про верхние цеха слышно?,,,,,lore_upper_new,Виварий Вентбашня Прачечная и Столовая
-ask_floors_upper,Виварий: стеклянные камеры и заказ,,,,,ask_clinic_lab,закрытый корпус: камеры кислота и Холодный контур
-ask_floors_upper,Вентбашня: тяга и реле,,,,,ask_vent_tower,Вентбашня: тяга быстрый обход и пускатель ПМЕ-211
-ask_floors_upper,Прачечная: щёлочь и шлюз,,,,,ask_laundry,Прачечная: дезкамеры щёлочь и тайник антресоли
-ask_floors_upper,Столовая: жратва и торг,,,,,ask_cantina,Столовая: пищеблок обмен на Базаре и холодильники
-ask_floors_upper,Назад к этажам,,,,,ask_floors,вернуться к выбору групп этажей
-ask_floors_deep,Что за пустота на Переходе?,,,,,lore_blame,пустые залы Переход
-ask_floors_deep,Как обстановка в глубинном стволе?,,,,,ask_conduit,расспросы про глубинный ствол
-ask_floors_deep,Что внизу на забытом метро?,,,,,lore_metro,станция метро тайники и ржавая створка
-ask_floors_deep,Как там внизу у реактора?,,,,,lore_reactor,кольцевая галерея БЩУ баки кислоты и фон
-ask_floors_deep,На скотобойне совсем жутко?,,,,,lore_slaughterhouse,кровь с кислотой хлорный туман и вода
-ask_floors_deep,Метро: платформа и вагоны,,,,,ask_metro,Метро: мрамор вагоны-бункеры завалы
-ask_floors_deep,Реактор: зал и кислотный ров,,,,,ask_reactor,Реактор: БЩУ кислотный ров дозиметрия
-ask_floors_deep,Что за место такое — Криосвод?,,,,,lore_cryo_vault,подземный ледяной бункер Криосвод и редкие сейфы
-ask_floors_deep,Криосвод: ледяные баки и сейфы,,,,,ask_cryo_vault,Криосвод: криофильтры сейфы и быстрый проход
-ask_floors_deep,Назад к этажам,,,,,ask_floors,вернуться к выбору групп этажей
-ask_infra,Что со светом и щитками?,,,,,lore_power,электросеть и блэкауты
-ask_infra,Почему трубы вечно текут?,,,,,lore_pipes,котельная и прорывы труб
-ask_infra,Вытяжка хоть воздух тянет?,str_int_3,,,,lore_vent,работа ФВУ и тяга
-ask_infra,Какие порядки за гермодверью?,,,,,lore_bunker,порядок за гермодверью
-ask_infra,Как клинит тяжёлую створку?,strong_6,,,,lore_heavy_seal,аварийное расклинивание перекошенной створки
-ask_infra,Что за газ и огонь рядом?,in_methane|in_fire,,,,hazard_gasfire_fork,предупреждение про метан или открытый огонь
-ask_infra,Когда после отбоя можно выходить?,samosbor_aftermath,,,,lore_aftermath_check,правила поведения сразу после отбоя Самосбора
-ask_infra,Эпоксидка ЭДП в ремонте помогает?,has_epoxy_kit,,,,lore_epoxy_seal,ремонт узлов и брони эпоксидкой ЭДП
-ask_infra,Куда сбыть пускатель ПМЕ-211?,has_starter_coil,,,,lore_starter_coil,ремонт щитовых и подстанций пускателем
-ask_infra,Назад,,,,,ask_block,вернуться к расспросам о делах
-ask_survival,Что там у врачей на санпосту?,,,,,lore_medpost,усталость врачей и нехватка бинтов
-ask_survival,По чём сейчас нормальный обмен?,,,,,lore_barter_prices,жалобы на обмен и цены
-ask_survival,Где станки живые стоят?,,,,,lore_craft_benches,ремонт и разборка хлама
-ask_survival,По каким приметам волну чуют?,agile,,,,lore_samosbor_signs,признаки скорого Самосбора
-ask_survival,А если выйти совсем без маски?,no_gasmask,,,,lore_no_gasmask,чем грозит вылазка без противогаза ИП-4
-ask_survival,Как крутиться без химзащиты?,no_chem_gear,,,,lore_no_chem_gear,что делать без противогаза и химзащиты
-ask_survival,Чем кислотные ожоги снимать?,,,,,lore_acid_survival,защита от кислоты и лечение химожогов
-ask_survival,Как у барыг цену сбить?,cha_2,,,,lore_charisma_barter,умение договариваться в обмене и на постах
-ask_survival,Что в рыжей аптечке АИ-2?,has_ai2_medkit,,,,lore_ai2_kit,укладка и применение аптечки АИ-2
-ask_survival,На кой с собой нашатырь таскать?,has_ammonia,,,,lore_ammonia_field,применение нашатыря на вылазке
-ask_survival,Пока волна за дверью — сидим?,in_hermetic_samosbor,,,,lore_hs,разговор внутри гермозоны во время активного Самосбора
-ask_survival,"Тут у вас что, логово тварей?",in_nest_room,,,,lore_nest_warn,разговор в комнате с логовом тварей
-ask_survival,Как отличить лифт-обманку?,,,,,lore_pseudolift,приметы фальшивого лифта
-ask_survival,Всегда одна и та же волна идёт?,,,,,lore_samosbor_kinds,проявления и правило засова
-ask_survival,Что за каменные твари в пролётах?,,,,,lore_stone_threats,бетонник скульптура бетоноед
-ask_survival,"С чего тут начать, чтобы до завтра дожить?",,,,,lore_first_hour,совет новичку на первый час в Хрущах
-ask_survival,Как тут работают дела и обмен без рублей?,,,,,lore_desire_barter,как поручения дают долг в обмене
-ask_survival,Назад,,,,,ask_block,вернуться к расспросам о делах
-unmasked_fork,,in_toxic_gas_unmasked,,,,gas_unmasked_warn,удушливый газ без ИП-4
-unmasked_fork,,,,,,smoke_unmasked_warn,дым без ИП-4
-supply_fork,,no_spare_filter,,,,react_no_filter,в сумке нет сменного фильтра ИП-4
-supply_fork,,,,,,react_no_water,в сумке нет питьевой воды
-station_fork,,in_workshop,,,,workshop_talk,комната с верстаком или мастерской
-station_fork,,,,,,medbay_talk,комната медпоста или санитарного пункта
-tools_fork,,holding_wrench,,,,lore_wrench,в руках гаечный ключ слесаря
-tools_fork,,,,,,lore_crowbar,в руках тяжёлый лом
-rig_fork,,agi_int_2,,,,lore_scout_rig,ловкость и интеллект не ниже двух
-rig_fork,,,,,,lore_heavy_rig,сила и ловкость не ниже двух
-breach_fork,,str_agi_4,,,,lore_breach_agility,сила и ловкость не ниже четырёх
-breach_fork,,,,,,lore_breach_force,сила не ниже четырёх
-ask_deep,Что за голоса слышно у Шва?,willful_4,,,,lore_will_seam,стойкость воли у старых швов и аномалий
-ask_deep,Что за левые сигналы в эфире?,smart_4,,,,lore_signals,чтение раций датчиков и помех на пролётах
-ask_deep,Куда ведут мосты в Пустых залах?,smart_6,,,,lore_blame_core,высокий расчёт по мостам Перехода
-ask_deep,Как вытягивать долгие марши?,enduring_4,,,,lore_endurance,выносливость при длинных переходах без отдыха
-ask_deep,Что делать со старыми ранами?,vital_2,,,,lore_vitality,живучесть при перевязке и потерях крови
-ask_deep,Как не сдохнуть в густом тумане?,vital_4,,,,lore_survivor,высокая живучесть в плотной заразе
-ask_deep,Как чуешь засаду до выстрела?,agi_int_4,,,,lore_instinct,высокая ловкость и расчёт в засаде
-ask_deep,Детектор тумана правда не врёт?,has_fog_detector,,,,lore_fog_detector,работа детектора тумана перед волной
-ask_deep,Кого сейчас в эфире слышно?,has_radio,,,,lore_radio_band,прослушка частот и связь по рации
-ask_deep,По графику тревог реально жить?,has_samosbor_schedule,,,,lore_alarm_schedule,сверка учебных и боевых сигналов ГО
-ask_deep,Куда девать песок Веретара?,has_veretar_sand,,,,lore_veretar_probe,обращение с герметичной пробой Веретара
-ask_deep,Глянь шифровку с Перехода,has_note_blame,,,,react_note_blame,реакция на шифровку с пятого этажа
-ask_deep,Спросить про глубинные ярусы,,,,,ask_floors_deep,подменю про Метро Реактор Ствол и Криосвод
-ask_metro,Что на самой станции метро?,,,,,lore_metro_marble,мраморный зал и касса
-ask_metro,В вагонах-бункерах кто-то сидит?,,,,,lore_metro_vagons,стальные убежища на путях
-ask_metro,Завалы в тоннелях пробиваются?,,,,,lore_metro_zavaly,обвалы тоннелей и проходы
-ask_metro,Назад,,,,,ask_floors_deep,вернуться к глубинным ярусам
-ask_reactor,Что творится на БЩУ реактора?,,,,,lore_reactor_bshu,панельная галерея и сейф
-ask_reactor,Как перейти кислотный ров?,,,,,lore_reactor_moat,кольцевой ров вокруг зала
-ask_reactor,На счётчик там смотреть страшно?,,,,,lore_reactor_dose,фон и счётчики
-ask_reactor,Назад,,,,,ask_floors_deep,вернуться к глубинным ярусам
-ask_deep,Что решает голова и жилка?,int_wil_3,,,,lore_soldering_iron,ум и воля не ниже трёх
-ask_deep,Крепкое тело долго тянет?,end_vit_3,,,,lore_endurance,выносливость и живучесть не ниже трёх
-ask_deep,Не рвёт крышу от Даров Шва?,willful_6,,,,lore_deep_will6,высшая воля шесть: Дары Шва без срыва
-ask_deep,Где пригодится железное дыхание?,enduring_6,,,,lore_deep_end6,высшая выносливость шесть: марш через газ кислоту и мороз
-ask_deep,С такой живучестью хоть в заразу?,vital_6,,,,lore_deep_vit6,высшая живучесть шесть: полевые протоколы реанимации вивария
-ask_deep,Обратно,,,,,ask_block,вернуться к расспросам о делах
-ask_boiler,Котлы ещё держат пар?,,,,,lore_boiler_steam,три яруса котлов и давление пара
-ask_boiler,Куда тянутся главные трубы?,,,,,lore_boiler_mains,четыре домена сетей котельной
-ask_boiler,"Вот бирка с манометром, глянь",has_valve_tag|has_manometer,,,,boiler_gear_fork,разговор про бирку вентиля или манометр в сумке
-ask_boiler,Тяжело у вас в котельной пахать?,holding_pipe_wrench|in_work_room,,,,lore_boiler_shift,слесарная смена в теплоузле
-ask_boiler,"Вижу, у тебя кочегарская закалка",perk_boiler_stoker,,,,lore_boiler_stoker_ack,разговор кочегара теплоузла
-ask_boiler,Почитай рапорт из котельной,has_note_boiler,,,,react_note_boiler,реакция на рапорт из котельной
-ask_boiler,Назад,,,,,ask_floors_industrial,вернуться к этажам промзоны
-boiler_gear_fork,,has_valve_tag,,,,lore_boiler_valve,в сумке бирка вентиля теплотрассы
-boiler_gear_fork,,,,,,lore_boiler_manometer,в сумке манометр давления
-ask_collector,Кислота в каналах всё жрёт?,,,,,lore_collector_acid,затопленные каналы и подвесные шлюзы
-ask_collector,Водолазы по эстакадам ходят?,,,,,lore_collector_divers,водолазные партии и сухие эстакады
-ask_collector,"Смотри, нашёл бирку и крыльчатку",has_diver_tag|has_pump_impeller,,,,collector_gear_fork,разговор про бирку водолаза или крыльчатку насоса
-ask_collector,Стоим в кислоте — куда бежать?,in_acid|in_acid_unprotected,,,,lore_collector_acid_warn,тело стоит в кислотном канале
-ask_collector,Глянь бирку из коллектора,has_note_collector,,,,react_note_collector,реакция на заметку из коллектора
-ask_collector,Назад,,,,,ask_floors_industrial,вернуться к этажам промзоны
-collector_gear_fork,,has_diver_tag,,,,lore_collector_diver_tag,в сумке бирка водолазного маршрута
-collector_gear_fork,,,,,,lore_collector_impeller,в сумке крыльчатка насоса
-ask_archive,Машзал с лентами ещё живой?,,,,,lore_archive_evm,советские ЭВМ магнитные ленты и перфокарты
-ask_archive,Откуда в архиве морозный контур?,,,,,lore_archive_cryo,криоконтур охлаждения машзала
-ask_archive,Зацени допуск и микросхему,has_archive_permit|has_circuit_board,,,,archive_gear_fork,разговор про допуск в архив или микросхему
-ask_archive,Что прячут за дверью спецхрана?,smart_4|in_storage,,,,lore_archive_vault,сейфовые стеллажи и закрытые дела
-ask_archive,Как вам сидится на смене у ЭВМ?,perk_archive_sysop,,,,lore_archive_sysop_ack,разговор оператора ЭВМ
-ask_archive,Вот опись из спецархива,has_note_archive,,,,react_note_archive,реакция на опись из спецархива
-ask_archive,Назад,,,,,ask_floors_upper,вернуться к верхним этажам
-archive_gear_fork,,has_archive_permit,,,,lore_archive_permit,в сумке допуск в спецархив
-archive_gear_fork,,,,,,lore_archive_board,в сумке микросхема с реле
-ask_routes,Как идут дела между Хрущами и котлами?,,,,,route_khrushi_boiler,обмен между Хрущами и Котельной
-ask_routes,Котельная держит связь с коллектором?,,,,,route_boiler_collector,связь Котельной и Нижнего Коллектора
-ask_routes,Водолазы поднимаются с коллектора в Падик?,,,,,route_collector_padic,путь водолазов из Коллектора в Падик
-ask_routes,Из Падика выходят прямо на Переход?,,,,,route_padic_blame,подъём ходоков из Падика на Переход
-ask_routes,С Перехода таскают платы в спецархив?,,,,,route_blame_archive,доставка плат с Перехода в Спецархив
-ask_routes,Бумаги из архива доходят до Хрущей?,,,,,route_archive_khrushi,возврат ведомостей из Спецархива в Хрущи
-ask_routes,Есть ход из коллектора в депо?,,,,,route_collector_depot,обмен между Коллектором и Депо
-ask_routes,Из депо спускаются в главный ствол?,,,,,route_depot_conduit,спуск из Депо в Глубинный Ствол
-ask_routes,Архив с теплицами меняются?,,,,,route_archive_hydro,связка Спецархива и Гидропоники
-ask_routes,Из оранжереи несут паёк в Хрущи?,,,,,route_hydro_khrushi,доставка пайков с Гидропоники в Хрущи
-ask_routes,Какие этажи сейчас держите?,,,,,brief_faction,как фракция собеседника держит этажи
-ask_routes,Что по верхним этажам слышно?,,,,,ask_upper_floors,подменю верхних этажей
-ask_routes,Как по цветам и звуку шахт ходить?,,,,,lore_lifts,памятка про цвета лифтовых стояков и звуковой компас
-ask_routes,Виварий шлёт грузы в Криосвод?,,,,,route_clinic_cryo,маршрут Холодный контур: реагенты и ядра
-ask_routes,С вентбашни тащат реле в котельную?,,,,,route_vent_boiler,маршрут Тяга в шахте: пускатели для герм котельной
-ask_routes,Прачечная снабжает щёлочью коллектор?,,,,,route_laundry_collector,маршрут Дезактивация смены: дезраствор и щёлочь в стоки
-ask_routes,Столовая кормит Базар и бойцов наверху?,,,,,route_cantina_bazaar,маршрут Срыв пайка: сухпаи на патроны для штурма
-ask_upper_floors,Что там в санчасти?,,,,,ask_infirmary,карантин автоклавная медсклад
-ask_upper_floors,Как обстановка на подстанции?,,,,,ask_substation,масло подполье ржавый стык
-ask_upper_floors,Что за порядки на Базаре?,,,,,ask_bazaar,шанхай лавки токарь контрабанда
-ask_upper_floors,Что творится на скотобойне?,,,,,ask_slaughterhouse,желоба кровь кислота вода
-ask_bazaar,Правда про пять ярусов шанхая?,,,,,lore_bazaar_shanghai,пять ярусов лавок
-ask_bazaar,В каких лавках железо и химия?,,,,,lore_bazaar_lavki,оружейные и химовые лавки
-ask_bazaar,Токарь чинит и точит всё подряд?,,,,,lore_bazaar_lathe,ремонт и заточка
-ask_bazaar,Что сюда тянут сверху из-под полы?,,,,,lore_bazaar_smuggle,товар с верхних ярусов
-ask_bazaar,Есть закрытый заказ от Базара?,cha_4,,,,lore_bazaar_cha4,харизма 4: закрытые контракты на дефицит
-ask_bazaar,Пропустишь бумаги мимо досмотра?,cha_6,,,,lore_bazaar_cha6,харизма 6: обход досмотра ОВБ и сбыт редких папок
-ask_bazaar,Назад,,,,,ask_upper_floors,вернуться к верхним ярусам
-ask_slaughterhouse,Откуда столько крови в желобах?,,,,,lore_slaughter_drains,следы в нефе
-ask_slaughterhouse,"Что будет, если кровь польётся в кислоту?",,,,,lore_slaughter_blood_acid,газ от смеси
-ask_slaughterhouse,Бочки с водой там спасают от газа?,,,,,lore_slaughter_water,чем осадить газ
-ask_slaughterhouse,Назад,,,,,ask_upper_floors,вернуться к верхним ярусам
-ask_upper_floors,Назад к маршрутам,,,,,ask_routes,вернуться к связкам
-ask_infirmary,В изоляторах всё ещё буйные?,,,,,lore_infirmary_quarantine,изоляторы и второй бокс
-ask_infirmary,Спирт у автоклавной правда разлили?,,,,,lore_infirmary_autoclave,спиртовая стерилизация
-ask_infirmary,Медсклад за ржавой дверью целый?,,,,,lore_infirmary_storage,склад за ржавой дверью
-ask_infirmary,Назад,,,,,ask_upper_floors,вернуться к верхним ярусам
-ask_substation,Масляные ямы под агрегатами горят?,,,,,lore_substation_oil,трансформаторы в масле
-ask_substation,Стоит лезть в кабельное подполье?,,,,,lore_substation_cables,кабельная дыра под залом
-ask_substation,Кислотой ржавый стык реально взять?,,,,,lore_substation_rust_tin,кислота по ржавчине и олову
-ask_substation,Назад,,,,,ask_upper_floors,вернуться к верхним ярусам
-ask_routes,Назад к этажам,,,,,ask_floors,вернуться к выбору этажей
-hazard_gasfire_fork,,in_methane,,,,lore_methane_warn,тело стоит в облаке метана
-hazard_gasfire_fork,,,,,,lore_fire_warn,тело стоит в открытом огне
-ask_depot,Тоннели в депо ещё не завалило?,,,,,lore_depot_tunnels,кирпичные своды и смотровые канавы депо
-ask_depot,Краны и цистерны над головой держатся?,,,,,lore_depot_cranes,мостовые краны и подвесные баки депо
-ask_depot,Нашёл пропуск и стрелочную рукоять,has_rail_pass|has_rail_switch,,,,depot_gear_fork,пропуск в депо или рукоять стрелки в сумке
-ask_depot,Болторез и смола тут пригодятся?,holding_bolt_cutter|has_epoxy_kit,,,,lore_depot_welding,ремонтный инструмент и смола в депо
-ask_depot,Посмотри накладную из депо,has_note_depot,,,,react_note_depot,реакция на накладную из депо
-ask_depot,Назад,,,,,ask_floors_industrial,вернуться к этажам промзоны
-depot_gear_fork,,has_rail_pass,,,,lore_depot_pass,в сумке пропуск в путевое депо
-depot_gear_fork,,,,,,lore_depot_switch,в сумке рукоять стрелочного перевода
-ask_hydroponics,Стеклянные галереи под куполами целые?,,,,,lore_hydro_galleries,стеклянные галереи фито-боксов и орошение
-ask_hydroponics,В белых саншлюзах фильтры остались?,,,,,lore_hydro_sanlock,санитарные шлюзы и фильтры оранжереи
-ask_hydroponics,Глянь споровый отпечаток и торф,has_spore_print|has_substrate,,,,hydro_gear_fork,споровый отпечаток или мешок субстрата в сумке
-ask_hydroponics,Как у вас варят антидоты от спор?,smart_2|perk_field_paramedic,,,,lore_hydro_lab,лаборатории антиспоровых смесей оранжереи
-ask_hydroponics,Вот приказ из оранжереи,has_note_hydro,,,,react_note_hydro,реакция на приказ из оранжереи
-ask_hydroponics,Назад,,,,,ask_floors_upper,вернуться к верхним этажам
-hydro_gear_fork,,has_spore_print,,,,lore_hydro_spore,в сумке споровый отпечаток
-hydro_gear_fork,,,,,,lore_hydro_substrate,в сумке мешок субстрата
-ask_conduit,Кессоны на глубине держат давление?,,,,,lore_conduit_caissons,каскадные гермошлюзы и бетонные кессоны
-ask_conduit,За стёклами правда хлор с метаном?,,,,,lore_conduit_pockets,газовые и метановые карманы за смотровым стеклом
-ask_conduit,По верхним мосткам сухо пройти можно?,,,,,lore_conduit_catwalks,верхние ремонтные мостки над газом
-ask_conduit,Вытяну я спуск на дно ствола?,,,,,conduit_vet_fork,оценка готовности по перкам к глубинному стволу
-ask_conduit,Назад,,,,,ask_floors_deep,вернуться к глубинным ярусам
-conduit_vet_fork,,perk_samosbor_vet,,,,lore_conduit_vet,взят перк Ветеран Самосбора 1
-conduit_vet_fork,,perk_acid_diver,,,,lore_conduit_diver,взят перк Дренажный водолаз 1
-conduit_vet_fork,,,,,,lore_conduit_rookie,нет профильных перков для глубинного ствола
-ask_standing,Что обо мне сам думаешь?,,,,,relation_fork,проверка отношения собеседника
-ask_standing,Что народ про меня шепчется?,,,,,deed_fork,проверка поступков в летописи
-ask_standing,Кем я тут вообще числюсь?,,,,,rank_fork,проверка уровня говорящего
-ask_standing,Я ж никого зазря не трогал,deed_clean_hands,,,,lore_deed_clean,чистая летопись без убийств и грабежа
-ask_standing,Вы вообще кто такие и за что стоите?,,,,,partner_faction_fork,рассказ о фракции собеседника
-ask_standing,Своим дашь честную наводку?,high_reputation_ally,,,,lore_rel_trusted,свои по высшему разряду (отношение не ниже 70)
-ask_standing,Обратно,,,,,ask_block,вернуться к расспросам о делах
-partner_faction_fork,,partner_citizen,,,,lore_who_citizens,собеседник из жильцов
-partner_faction_fork,,partner_liquidator,,,,lore_who_liquidators,собеседник из ликвидаторов
-partner_faction_fork,,partner_cultist,,,,lore_who_cultists,собеседник из культистов
-partner_faction_fork,,partner_scientist,,,,lore_who_scientists,собеседник из научных
-partner_faction_fork,,partner_wild,,,,lore_who_wild,собеседник из диких
-partner_faction_fork,,,,,,lore_who_citizens,запасной выход развилки фракций
-relation_fork,,partner_trusted,,,,lore_rel_trusted,отношение не ниже 50
-relation_fork,,partner_friendly,,,,lore_rel_friendly,отношение не ниже 20
-relation_fork,,partner_hostile,,,,lore_rel_hostile,отношение ниже -10
-relation_fork,,,,,,lore_rel_neutral,нейтральное отношение
-deed_fork,,deed_healer,,,,lore_deed_healer,летопись помнит помощь лечением
-deed_fork,,deed_killer,,,,lore_deed_killer,летопись помнит убийство
-deed_fork,,deed_robber,,,,lore_deed_robber,летопись помнит грабёж
-deed_fork,,deed_brawler,,,,lore_deed_brawler,летопись помнит драку
-deed_fork,,,,,,lore_deed_clean,летопись чиста
-rank_fork,,veteran_lv10,,,,lore_rank_elder,уровень не ниже 10
-rank_fork,,veteran_lv5,,,,lore_rank_seasoned,уровень не ниже 5
-rank_fork,,,,,,lore_rank_green,уровень ниже 5
-d_win,Ещё партейку?,has_dice|partner_has_dice,,,,play,новый кон
-d_win,Хватит на сегодня,,,,,meeting,кончить игру
-d_lose,Отыграемся?,has_dice|partner_has_dice,,,,play,реванш
-d_lose,"Хватит, наигрался",,,,,meeting,кончить игру
-ask_clinic_lab,Кто сидит в стеклянных камерах?,,,,,lore_clinic_chambers,устройство камер содержания и шлюзов Вивария
-ask_clinic_lab,Кислотой ржавый отсек вскрывается?,smart_2,,,,lore_clinic_acid_s2,интеллект 2: кислота по ржавчине и реагенты
-ask_clinic_lab,Что за груз гоняли наверх в Криосвод?,vital_2|cha_2,,,,lore_clinic_contract,живучесть или харизма 2: связка Вивария и Криосвода
-ask_clinic_lab,Назад,,,,,ask_floors_upper,вернуться к верхним этажам
-ask_vent_tower,Клапаны и тяга в башне не врут?,,,,,lore_vent_shafts,ярусы венткамер и обратные клапаны Вентбашни
-ask_vent_tower,Где бегункам шлюзы обойти быстрее?,fast_2,,,,lore_vent_speed_route,скорость 2: обход затворов для бегунков до Базара
-ask_vent_tower,Откуда там реле и где пробить стену?,smart_4|strong_2,,,,lore_vent_relay_secret,интеллект 4 или сила 2: пускатели для котельной
-ask_vent_tower,Назад,,,,,ask_floors_upper,вернуться к верхним этажам
-ask_laundry,Дезкамеры и стиралки ещё работают?,,,,,lore_laundry_decon,кольцевые стиральные залы и дренажный крест
-ask_laundry,Щёлочи для коллектора у вас хватит?,enduring_2|smart_2,,,,lore_laundry_acid_chem,выносливость или интеллект 2: дезактивация после прорыва
-ask_laundry,Как проскочить по антресоли к тайнику?,fast_4,,,,lore_laundry_stash_s1,скорость 4: проскок парового узла и тайник антресоли
-ask_laundry,Назад,,,,,ask_floors_upper,вернуться к верхним этажам
-ask_cantina,В подвалах и пищеблоке жратва осталась?,,,,,lore_cantina_hall,раздаточные холодильные камеры и подвалы Столовой
-ask_cantina,Выгодно ли тащить пайки на Базар?,cha_4,,,,lore_cantina_barter_deal,харизма 4: выгодный обмен сухпаев на патроны
-ask_cantina,Силой заклинившую морозилку выдерну?,strong_4,,,,lore_cantina_cold_stash,сила 4: силовой вскрытый склад и спирт Столовой
-ask_cantina,Назад,,,,,ask_floors_upper,вернуться к верхним этажам
-ask_cryo_vault,Четыре ледяных бака крепко держат?,,,,,lore_cryo_tanks,три яруса Крио-Атриума мостики и дренаж Криосвода
-ask_cryo_vault,С фильтрами и ядром слизи не замёрзну?,enduring_4|vital_4,,,,lore_cryo_filters,выносливость или живучесть 4: ИП-4 спирт и Холодный контур
-ask_cryo_vault,Что лежит за сейфами и в Дарах Шва?,cha_6|smart_6,,,,lore_cryo_t3_secret,харизма или интеллект 6: редкий ордер и артефакты
-ask_cryo_vault,На бегу по мостикам проскочу к выходу?,fast_6,,,,lore_cryo_rush,скорость 6: скоростной проход диагональных мостиков
-ask_cryo_vault,Назад,,,,,ask_floors_deep,вернуться к глубинным ярусам
+node,ru,cond,on,verb,object,move,next,note
+meeting,Поболтать ни о чём,,,,,,chat,короткая бытовая реплика собеседника
+meeting,Есть какая работёнка?,,,give,,,quest,выдать или сдать желание собеседника
+meeting,Давай меняться,,,trade,,,,стол бартера; разговор закрыт
+meeting,Расспросить про дела,,,,,,ask_block,расспросить про этажи и дела
+meeting,Что вокруг творится?,,,,,,ask_status,оценка среды снаряги и местных постов
+meeting,Убери руку с курка? Я мирно.,armed_firearm_pistol|armed_firearm_shotgun,,,,,react_firearm,реакция на огнестрел в руках говорящего
+meeting,Ты чего на меня ствол поднял?!,armed_firearm_rifle|armed_firearm_karkaroff,,,,,react_firearm,реакция на автомат или служебный ствол в руках
+meeting,Ствол убери — я свой.,armed_firearm_chizh|armed_firearm_eralash,,,,,react_firearm,реакция на дробовик или автомат Ералашникова
+meeting,Оба без фильтров или воды стоим...,no_spare_filter|no_water_bottle,,,,,supply_fork,нехватка сухого фильтра ИП-4 или питьевой воды
+meeting,Кровью весь пролёт зальёшь...,deed_killer,,,,,react_blood_trail,реакция на кровавый след в летописи
+meeting,Вокруг огонь — уходим?,in_fire,,,,,lore_fire_warn,реакция в корне на открытый огонь рядом
+meeting,Раскинем в кости?,has_dice|partner_has_dice,,,,,play,раздел мини-игр; условие — объединение условий игр раздела
+meeting,Самосбор пошёл!,samosbor_active,,,,,samosbor_warn,активная фаза Самосбора на этаже
+meeting,"Слышишь, сирена воет?",samosbor_warning,,,,,samosbor_warn_talk,на этаже воет ревун перед Самосбором
+meeting,Заперлись от волны...,in_hermetic_samosbor,,,,,hermetic_panic,в гермоотсеке во время активного сбора
+hermetic_panic,А если засов приоткрыть?,,,,,,hermetic_debate,спор про открытие засова
+hermetic_panic,"Сидим тихо, не дёргаемся",,,,,,lore_hs,пережидать волну
+hermetic_panic,"Ладно, к другому",,,,,,meeting,вернуться к разговору
+hermetic_debate,"Держим дверь, ждём",,,,,,lore_hs,засов держать
+hermetic_debate,"Погоди, обратно",,,,,,hermetic_panic,вернуться к тревоге
+meeting,Бывай,,,,,,,
+ask_status,Что тут вообще за обстановка?,,,,,,status_calm,текущая оценка обстановки и примет безопасности
+ask_status,Как тебе противогаз?,wearing_gasmask,,,,,gasmask_ack,на говорящем надет противогаз ИП-4
+ask_status,Что скажешь за химброню?,wearing_liquidator_armor,,,,,liq_armor_ack,на говорящем надета броня ликвидатора
+ask_status,Как за гермодверью?,in_hermetic,,,,,hermetic_talk,разговор внутри гермозоны
+ask_status,Чуешь газ в пролёте?,in_toxic_gas,,,,,gas_warn,говорящий стоит в удушливом газе
+ask_status,Откуда столько дыму?,in_smoke,,,,,smoke_warn,говорящий стоит в дыму
+ask_status,Откуда воды по колено?,in_water,,,,,flood_warn,говорящий стоит по пояс в воде
+ask_status,Оба без масок стоим...,in_toxic_gas_unmasked|in_smoke_unmasked,,,,,unmasked_fork,говорящий в газе или дыму без надетого ИП-4
+ask_status,Как тут у вас станки и койки?,in_workshop|in_medbay,,,,,station_fork,разговор идёт у верстака или на медпосту
+ask_status,На кухне хоть тёплое есть?,in_kitchen,,,,,kitchen_talk,разговор на общей кухне или в пищеблоке
+ask_status,Почему фильтр на выдохе сладкий?,no_spare_filter,,,,,react_no_filter,предупреждение о пустом кармане без запасного фильтра ИП-4
+ask_status,Фляга пустая гремит?,no_water_bottle,,,,,react_no_water,предупреждение об отсутствии чистой воды в сумке
+ask_status,Назад к делам,,,,,,meeting,вернуться в корень разговора
+quest,,,silent,,,,q_silent,
+quest,,,no_need,,,,q_idle,
+quest,,,asked_wounded,,,,q_ask_heal,
+quest,,,asked_thirsty,,,,q_ask_water,
+quest,,,asked_hungry,,,,q_ask_food,
+quest,,,asked_no_ammo,,,,q_ask_ammo,
+quest,,,asked_broken,,,,q_ask_gear,
+quest,,,waiting,,,,q_wait,
+quest,,,done,,,,q_done,
+quest,,,owed,,,,q_owed,
+quest,,,resting,,,,q_rest,
+quest,,,not_given,,,,q_notgiven,
+q_idle,,partner_broke,,,,,q_broke,
+q_idle,,,,,,,q_nowork,
+play,В кости до двадцати одного,has_dice|partner_has_dice,,play,programs:dice,start,dice,кость есть у любого из двоих
+play,Крупная игра до тридцати одного,has_dice|partner_has_dice,,play,programs:dice_31,start,dice31,большой стол до тридцати одного по таблице костей
+play,Хватит с костями,,,,,,meeting,вернуться в корень разговора
+dice,,,ready,,,,d_turn,кон назван: игрок бросает первым
+dice,,,partner_broke,,,,d_partner,
+dice,,,self_broke,,,,d_self,
+d_turn,Кинуть кость,,,play,programs:dice,roll,d_roll,
+d_turn,Сбросить кон,,,play,programs:dice,leave,d_leave,ставка уходит банкомёту
+d_roll,,,rolled,,,,d_rolled,
+d_roll,,,bust,,,,d_bust,
+d_rolled,Ещё раз кинуть,,,play,programs:dice,roll,d_roll,
+d_rolled,"Всё, хватит, держу",,,play,programs:dice,hold,d_hold,банкомёт добирает по правилу костей
+d_rolled,"Сдаюсь, забирай",,,play,programs:dice,leave,d_leave,
+d_hold,,,win,,,,d_win,
+d_hold,,,lose,,,,d_lose,
+d_hold,,,draw,,,,d_draw,
+d_leave,,,lost,,,,d_lost,
+dice31,,,ready,,,,d31_turn,кон на столе до 31 назван: игрок бросает первым
+dice31,,,partner_broke,,,,d_partner,
+dice31,,,self_broke,,,,d_self,
+d31_turn,Кинуть на тридцать одно,,,play,programs:dice_31,roll,d31_roll,
+d31_turn,Сбросить сразу,,,play,programs:dice_31,leave,d31_leave,ставка уходит банкомёту
+d31_roll,,,rolled,,,,d31_rolled,
+d31_roll,,,bust,,,,d_bust,
+d31_rolled,Добросить ещё,,,play,programs:dice_31,roll,d31_roll,
+d31_rolled,"Хватит, вскрываемся",,,play,programs:dice_31,hold,d31_hold,банкомёт добирает по правилу большого стола
+d31_rolled,"Пас, забирай",,,play,programs:dice_31,leave,d31_leave,
+d31_hold,,,win,,,,d_win,
+d31_hold,,,lose,,,,d_lose,
+d31_hold,,,draw,,,,d_draw,
+d31_leave,,,lost,,,,d_lost,
+ask_block,Что на этом этаже?,,,,,,lore_floor,вода и электросеть этажа
+ask_block,Где чистые фильтры брать?,,,,,,lore_filters,чистые фильтры к Самосбору
+ask_block,Кто из смены пропал?,,,,,,lore_missing,пропавшая смена ликвидаторов
+ask_block,Что там с пробами для НИИ?,smart_2,,,,,lore_samples,пробы слизи и желемыша для НИИ
+ask_block,Что сейчас в цене на обмен?,,,,,,lore_smuggle,контрабанда спирта и патронов
+ask_block,Какие гермы держат волну?,strong_2,,,,,lore_hermetic,проверка гермошлюзов и уплотнителей
+ask_block,Есть тихие обходы по трубам?,agile,,,,,lore_shortcuts,обходные проходы по трубам и приямкам
+ask_block,Расскажи про другие этажи,,,,,,ask_floors,расспросы про все двадцать этажей
+ask_block,Как тут со светом и трубами?,,,,,,ask_infra,расспросы про щитки котельную и воду
+ask_block,Как в этой дыре выживать?,,,,,,ask_survival,расспросы про медицину бартер и починку
+ask_block,Посоветуй по железу и одежде,,,,,,ask_gear_tips,подменю про инструмент броню и фонарь
+ask_block,Что там внизу и как не свихнуться?,willful_2|enduring_2,,,,,ask_deep,подменю про выдержку волю и дальние ярусы
+ask_block,Как тут к людям относятся?,,,,,,ask_standing,подменю про отношение летопись и уровень
+ask_block,Обратно,,,,,,meeting,вернуться в корень разговора
+ask_gear_tips,Что про обычный фонарь говорят?,holding_flashlight,,,,,lore_flashlight,приметы про свет в тёмном коридоре
+ask_gear_tips,Тяжёлый фонарь ФОС выручает?,holding_bunker_lantern,,,,,lore_bunker_lantern,реакция на аккумуляторный фонарь ФОС
+ask_gear_tips,"Глянь, что у меня в руках",holding_wrench|holding_crowbar,,,,,tools_fork,разговор про слесарный ключ или тяжёлый лом в руках
+ask_gear_tips,Паяльник ЭПСН-40 в деле годится?,holding_soldering_iron,,,,,lore_soldering_iron,реакция на паяльник в руках
+ask_gear_tips,Ряса тихих сильно пугает народ?,wearing_cultist_robe,,,,,lore_cultist_robe,реакция на надетую рясу культиста
+ask_gear_tips,Есть смысл в тяжёлой броне ходить?,wearing_heavy_armor,,,,,lore_heavy_armor,реакция на тяжёлый бронекомплект
+ask_gear_tips,Как лучше собраться на вылазку?,str_agi_2|agi_int_2,,,,,rig_fork,про снаряжение на вылазке и разведку пролётов
+ask_gear_tips,Топор в пролётах надёжнее ствола?,holding_axe|holding_liquidator_axe,,,,,lore_axes,реакция на пожарный топор или топор аварийной группы ГУСЛ
+ask_gear_tips,Что за Зажим и Глазница на мне?,wearing_seam_heart_clamp|wearing_veretar_lens,,,,,lore_seam_gifts,реакция на надетый Сердечный Зажим Шва или Глазницу Веретара
+ask_gear_tips,Медный Якорь не зря ношу?,wearing_copper_anchor_belt,,,,,lore_seam_gifts,реакция на надетый Медный Якорь Ликвидатора
+ask_gear_tips,Где разжиться первым стволом и патронами?,,,,,,lore_first_gun,поиск первого оружия и патронов к нему
+ask_gear_tips,Когда переходить на автомат или плазму?,,,,,,lore_arms_tier,эскалация вооружения от пистолета к автомату и хай-теку
+ask_gear_tips,К остальным вопросам,,,,,,ask_block,вернуться к расспросам о делах
+ask_floors,Жилые этажи и рынок,,,,,,ask_floors_living,Падик Хрущи и Базар
+ask_floors,"Промзона: депо, стоки и котлы",,,,,,ask_floors_industrial,Депо Коллектор и Котельная
+ask_floors,"Верхние цеха, лабы и столовая",,,,,,ask_floors_upper,Архив Гидропоника Санчасть Подстанция Виварий Вентбашня Прачечная и Столовая
+ask_floors,"Глубины, бойня и ледяной свод",,,,,,ask_floors_deep,Переход Ствол Метро Реактор Скотобойня и Криосвод
+ask_floors,Как с лифтами не попасть?,smart_2,,,,,lore_lifts,лифтовые шахты и лишние кнопки
+ask_floors,Как по верхним балкам ходить?,agile_4,,,,,lore_upper_beams,переходы по узким балкам и перилам
+ask_floors,Через провалы реально перепрыгнуть?,agile_6,,,,,lore_shaft_jumps,рискованные прыжки через провалы и колодцы
+ask_floors,Чем завалы и двери срывать?,strong_4|str_agi_4,,,,,breach_fork,разбор тяжёлых завалов и выбивание дверей
+ask_floors,Как этажи между собой связаны?,,,,,,ask_routes,межэтажная связка и обмен всех этажей
+ask_floors,Обратно,,,,,,ask_block,вернуться к расспросам о делах
+ask_floors_living,Что творится в Падике?,,,,,,lore_padic,устройство ярусов Падика
+ask_floors_living,Как жизнь у нас в Хрущах?,,,,,,lore_khrushi,открытый микрорайон Хрущи
+ask_floors_living,Что слышно про Базар?,,,,,,ask_bazaar,торговые колодцы лавки токарь и контрабанда
+ask_floors_living,Глянь записку из Хрущей,has_note_khrushi,,,,,react_note_khrushi,реакция на записку из Хрущей
+ask_floors_living,Почитай памятку из Падика,has_note_padic,,,,,react_note_padic,реакция на памятку из Падика
+ask_floors_living,Назад к этажам,,,,,,ask_floors,вернуться к выбору групп этажей
+ask_floors_industrial,Что там в подземном депо?,,,,,,ask_depot,расспросы про подземное депо
+ask_floors_industrial,Как обстановка в коллекторе?,,,,,,ask_collector,расспросы про затопленный коллектор
+ask_floors_industrial,Что нового в котельной?,,,,,,ask_boiler,расспросы про котельную
+ask_floors_industrial,Назад к этажам,,,,,,ask_floors,вернуться к выбору групп этажей
+ask_floors_upper,Что интересного в спецархиве?,,,,,,ask_archive,расспросы про машзал ЭВМ и спецархив
+ask_floors_upper,Жива ещё гидропоника?,,,,,,ask_hydroponics,расспросы про био-оранжерею
+ask_floors_upper,Как там в санчасти?,,,,,,lore_infirmary,карантинные боксы спирт и аптечные шкафы
+ask_floors_upper,Что на подстанции с током?,,,,,,lore_substation,трансформаторный зал масло и ржавый стык
+ask_floors_upper,Зацени листок из санчасти,has_note_infirmary,,,,,react_note_infirmary,реакция на листок из санчасти
+ask_floors_upper,Вот журнал с подстанции,has_note_substation,,,,,react_note_substation,реакция на журнал с подстанции
+ask_floors_upper,Что про верхние цеха слышно?,,,,,,lore_upper_new,Виварий Вентбашня Прачечная и Столовая
+ask_floors_upper,Виварий: стеклянные камеры и заказ,,,,,,ask_clinic_lab,закрытый корпус: камеры кислота и Холодный контур
+ask_floors_upper,Вентбашня: тяга и реле,,,,,,ask_vent_tower,Вентбашня: тяга быстрый обход и пускатель ПМЕ-211
+ask_floors_upper,Прачечная: щёлочь и шлюз,,,,,,ask_laundry,Прачечная: дезкамеры щёлочь и тайник антресоли
+ask_floors_upper,Столовая: жратва и торг,,,,,,ask_cantina,Столовая: пищеблок обмен на Базаре и холодильники
+ask_floors_upper,Назад к этажам,,,,,,ask_floors,вернуться к выбору групп этажей
+ask_floors_deep,Что за пустота на Переходе?,,,,,,lore_blame,пустые залы Переход
+ask_floors_deep,Как обстановка в глубинном стволе?,,,,,,ask_conduit,расспросы про глубинный ствол
+ask_floors_deep,Что внизу на забытом метро?,,,,,,lore_metro,станция метро тайники и ржавая створка
+ask_floors_deep,Как там внизу у реактора?,,,,,,lore_reactor,кольцевая галерея БЩУ баки кислоты и фон
+ask_floors_deep,На скотобойне совсем жутко?,,,,,,lore_slaughterhouse,кровь с кислотой хлорный туман и вода
+ask_floors_deep,Метро: платформа и вагоны,,,,,,ask_metro,Метро: мрамор вагоны-бункеры завалы
+ask_floors_deep,Реактор: зал и кислотный ров,,,,,,ask_reactor,Реактор: БЩУ кислотный ров дозиметрия
+ask_floors_deep,Что за место такое — Криосвод?,,,,,,lore_cryo_vault,подземный ледяной бункер Криосвод и редкие сейфы
+ask_floors_deep,Криосвод: ледяные баки и сейфы,,,,,,ask_cryo_vault,Криосвод: криофильтры сейфы и быстрый проход
+ask_floors_deep,Назад к этажам,,,,,,ask_floors,вернуться к выбору групп этажей
+ask_infra,Что со светом и щитками?,,,,,,lore_power,электросеть и блэкауты
+ask_infra,Почему трубы вечно текут?,,,,,,lore_pipes,котельная и прорывы труб
+ask_infra,Вытяжка хоть воздух тянет?,str_int_3,,,,,lore_vent,работа ФВУ и тяга
+ask_infra,Какие порядки за гермодверью?,,,,,,lore_bunker,порядок за гермодверью
+ask_infra,Как клинит тяжёлую створку?,strong_6,,,,,lore_heavy_seal,аварийное расклинивание перекошенной створки
+ask_infra,Что за газ и огонь рядом?,in_methane|in_fire,,,,,hazard_gasfire_fork,предупреждение про метан или открытый огонь
+ask_infra,Когда после отбоя можно выходить?,samosbor_aftermath,,,,,lore_aftermath_check,правила поведения сразу после отбоя Самосбора
+ask_infra,Эпоксидка ЭДП в ремонте помогает?,has_epoxy_kit,,,,,lore_epoxy_seal,ремонт узлов и брони эпоксидкой ЭДП
+ask_infra,Куда сбыть пускатель ПМЕ-211?,has_starter_coil,,,,,lore_starter_coil,ремонт щитовых и подстанций пускателем
+ask_infra,Назад,,,,,,ask_block,вернуться к расспросам о делах
+ask_survival,Что там у врачей на санпосту?,,,,,,lore_medpost,усталость врачей и нехватка бинтов
+ask_survival,По чём сейчас нормальный обмен?,,,,,,lore_barter_prices,жалобы на обмен и цены
+ask_survival,Где станки живые стоят?,,,,,,lore_craft_benches,ремонт и разборка хлама
+ask_survival,По каким приметам волну чуют?,agile,,,,,lore_samosbor_signs,признаки скорого Самосбора
+ask_survival,А если выйти совсем без маски?,no_gasmask,,,,,lore_no_gasmask,чем грозит вылазка без противогаза ИП-4
+ask_survival,Как крутиться без химзащиты?,no_chem_gear,,,,,lore_no_chem_gear,что делать без противогаза и химзащиты
+ask_survival,Чем кислотные ожоги снимать?,,,,,,lore_acid_survival,защита от кислоты и лечение химожогов
+ask_survival,Как у барыг цену сбить?,cha_2,,,,,lore_charisma_barter,умение договариваться в обмене и на постах
+ask_survival,Что в рыжей аптечке АИ-2?,has_ai2_medkit,,,,,lore_ai2_kit,укладка и применение аптечки АИ-2
+ask_survival,На кой с собой нашатырь таскать?,has_ammonia,,,,,lore_ammonia_field,применение нашатыря на вылазке
+ask_survival,Пока волна за дверью — сидим?,in_hermetic_samosbor,,,,,lore_hs,разговор внутри гермозоны во время активного Самосбора
+ask_survival,"Тут у вас что, логово тварей?",in_nest_room,,,,,lore_nest_warn,разговор в комнате с логовом тварей
+ask_survival,Как отличить лифт-обманку?,,,,,,lore_pseudolift,приметы фальшивого лифта
+ask_survival,Всегда одна и та же волна идёт?,,,,,,lore_samosbor_kinds,проявления и правило засова
+ask_survival,Что за каменные твари в пролётах?,,,,,,lore_stone_threats,бетонник скульптура бетоноед
+ask_survival,"С чего тут начать, чтобы до завтра дожить?",,,,,,lore_first_hour,совет новичку на первый час в Хрущах
+ask_survival,Как тут работают дела и обмен без рублей?,,,,,,lore_desire_barter,как поручения дают долг в обмене
+ask_survival,Назад,,,,,,ask_block,вернуться к расспросам о делах
+unmasked_fork,,in_toxic_gas_unmasked,,,,,gas_unmasked_warn,удушливый газ без ИП-4
+unmasked_fork,,,,,,,smoke_unmasked_warn,дым без ИП-4
+supply_fork,,no_spare_filter,,,,,react_no_filter,в сумке нет сменного фильтра ИП-4
+supply_fork,,,,,,,react_no_water,в сумке нет питьевой воды
+station_fork,,in_workshop,,,,,workshop_talk,комната с верстаком или мастерской
+station_fork,,,,,,,medbay_talk,комната медпоста или санитарного пункта
+tools_fork,,holding_wrench,,,,,lore_wrench,в руках гаечный ключ слесаря
+tools_fork,,,,,,,lore_crowbar,в руках тяжёлый лом
+rig_fork,,agi_int_2,,,,,lore_scout_rig,ловкость и интеллект не ниже двух
+rig_fork,,,,,,,lore_heavy_rig,сила и ловкость не ниже двух
+breach_fork,,str_agi_4,,,,,lore_breach_agility,сила и ловкость не ниже четырёх
+breach_fork,,,,,,,lore_breach_force,сила не ниже четырёх
+ask_deep,Что за голоса слышно у Шва?,willful_4,,,,,lore_will_seam,стойкость воли у старых швов и аномалий
+ask_deep,Что за левые сигналы в эфире?,smart_4,,,,,lore_signals,чтение раций датчиков и помех на пролётах
+ask_deep,Куда ведут мосты в Пустых залах?,smart_6,,,,,lore_blame_core,высокий расчёт по мостам Перехода
+ask_deep,Как вытягивать долгие марши?,enduring_4,,,,,lore_endurance,выносливость при длинных переходах без отдыха
+ask_deep,Что делать со старыми ранами?,vital_2,,,,,lore_vitality,живучесть при перевязке и потерях крови
+ask_deep,Как не сдохнуть в густом тумане?,vital_4,,,,,lore_survivor,высокая живучесть в плотной заразе
+ask_deep,Как чуешь засаду до выстрела?,agi_int_4,,,,,lore_instinct,высокая ловкость и расчёт в засаде
+ask_deep,Детектор тумана правда не врёт?,has_fog_detector,,,,,lore_fog_detector,работа детектора тумана перед волной
+ask_deep,Кого сейчас в эфире слышно?,has_radio,,,,,lore_radio_band,прослушка частот и связь по рации
+ask_deep,По графику тревог реально жить?,has_samosbor_schedule,,,,,lore_alarm_schedule,сверка учебных и боевых сигналов ГО
+ask_deep,Куда девать песок Веретара?,has_veretar_sand,,,,,lore_veretar_probe,обращение с герметичной пробой Веретара
+ask_deep,Глянь шифровку с Перехода,has_note_blame,,,,,react_note_blame,реакция на шифровку с пятого этажа
+ask_deep,Спросить про глубинные ярусы,,,,,,ask_floors_deep,подменю про Метро Реактор Ствол и Криосвод
+ask_metro,Что на самой станции метро?,,,,,,lore_metro_marble,мраморный зал и касса
+ask_metro,В вагонах-бункерах кто-то сидит?,,,,,,lore_metro_vagons,стальные убежища на путях
+ask_metro,Завалы в тоннелях пробиваются?,,,,,,lore_metro_zavaly,обвалы тоннелей и проходы
+ask_metro,Назад,,,,,,ask_floors_deep,вернуться к глубинным ярусам
+ask_reactor,Что творится на БЩУ реактора?,,,,,,lore_reactor_bshu,панельная галерея и сейф
+ask_reactor,Как перейти кислотный ров?,,,,,,lore_reactor_moat,кольцевой ров вокруг зала
+ask_reactor,На счётчик там смотреть страшно?,,,,,,lore_reactor_dose,фон и счётчики
+ask_reactor,Назад,,,,,,ask_floors_deep,вернуться к глубинным ярусам
+ask_deep,Что решает голова и жилка?,int_wil_3,,,,,lore_soldering_iron,ум и воля не ниже трёх
+ask_deep,Крепкое тело долго тянет?,end_vit_3,,,,,lore_endurance,выносливость и живучесть не ниже трёх
+ask_deep,Не рвёт крышу от Даров Шва?,willful_6,,,,,lore_deep_will6,высшая воля шесть: Дары Шва без срыва
+ask_deep,Где пригодится железное дыхание?,enduring_6,,,,,lore_deep_end6,высшая выносливость шесть: марш через газ кислоту и мороз
+ask_deep,С такой живучестью хоть в заразу?,vital_6,,,,,lore_deep_vit6,высшая живучесть шесть: полевые протоколы реанимации вивария
+ask_deep,Обратно,,,,,,ask_block,вернуться к расспросам о делах
+ask_boiler,Котлы ещё держат пар?,,,,,,lore_boiler_steam,три яруса котлов и давление пара
+ask_boiler,Куда тянутся главные трубы?,,,,,,lore_boiler_mains,четыре домена сетей котельной
+ask_boiler,"Вот бирка с манометром, глянь",has_valve_tag|has_manometer,,,,,boiler_gear_fork,разговор про бирку вентиля или манометр в сумке
+ask_boiler,Тяжело у вас в котельной пахать?,holding_pipe_wrench|in_work_room,,,,,lore_boiler_shift,слесарная смена в теплоузле
+ask_boiler,"Вижу, у тебя кочегарская закалка",perk_boiler_stoker,,,,,lore_boiler_stoker_ack,разговор кочегара теплоузла
+ask_boiler,Почитай рапорт из котельной,has_note_boiler,,,,,react_note_boiler,реакция на рапорт из котельной
+ask_boiler,Назад,,,,,,ask_floors_industrial,вернуться к этажам промзоны
+boiler_gear_fork,,has_valve_tag,,,,,lore_boiler_valve,в сумке бирка вентиля теплотрассы
+boiler_gear_fork,,,,,,,lore_boiler_manometer,в сумке манометр давления
+ask_collector,Кислота в каналах всё жрёт?,,,,,,lore_collector_acid,затопленные каналы и подвесные шлюзы
+ask_collector,Водолазы по эстакадам ходят?,,,,,,lore_collector_divers,водолазные партии и сухие эстакады
+ask_collector,"Смотри, нашёл бирку и крыльчатку",has_diver_tag|has_pump_impeller,,,,,collector_gear_fork,разговор про бирку водолаза или крыльчатку насоса
+ask_collector,Стоим в кислоте — куда бежать?,in_acid|in_acid_unprotected,,,,,lore_collector_acid_warn,тело стоит в кислотном канале
+ask_collector,Глянь бирку из коллектора,has_note_collector,,,,,react_note_collector,реакция на заметку из коллектора
+ask_collector,Назад,,,,,,ask_floors_industrial,вернуться к этажам промзоны
+collector_gear_fork,,has_diver_tag,,,,,lore_collector_diver_tag,в сумке бирка водолазного маршрута
+collector_gear_fork,,,,,,,lore_collector_impeller,в сумке крыльчатка насоса
+ask_archive,Машзал с лентами ещё живой?,,,,,,lore_archive_evm,советские ЭВМ магнитные ленты и перфокарты
+ask_archive,Откуда в архиве морозный контур?,,,,,,lore_archive_cryo,криоконтур охлаждения машзала
+ask_archive,Зацени допуск и микросхему,has_archive_permit|has_circuit_board,,,,,archive_gear_fork,разговор про допуск в архив или микросхему
+ask_archive,Что прячут за дверью спецхрана?,smart_4|in_storage,,,,,lore_archive_vault,сейфовые стеллажи и закрытые дела
+ask_archive,Как вам сидится на смене у ЭВМ?,perk_archive_sysop,,,,,lore_archive_sysop_ack,разговор оператора ЭВМ
+ask_archive,Вот опись из спецархива,has_note_archive,,,,,react_note_archive,реакция на опись из спецархива
+ask_archive,Назад,,,,,,ask_floors_upper,вернуться к верхним этажам
+archive_gear_fork,,has_archive_permit,,,,,lore_archive_permit,в сумке допуск в спецархив
+archive_gear_fork,,,,,,,lore_archive_board,в сумке микросхема с реле
+ask_routes,Как идут дела между Хрущами и котлами?,,,,,,route_khrushi_boiler,обмен между Хрущами и Котельной
+ask_routes,Котельная держит связь с коллектором?,,,,,,route_boiler_collector,связь Котельной и Нижнего Коллектора
+ask_routes,Водолазы поднимаются с коллектора в Падик?,,,,,,route_collector_padic,путь водолазов из Коллектора в Падик
+ask_routes,Из Падика выходят прямо на Переход?,,,,,,route_padic_blame,подъём ходоков из Падика на Переход
+ask_routes,С Перехода таскают платы в спецархив?,,,,,,route_blame_archive,доставка плат с Перехода в Спецархив
+ask_routes,Бумаги из архива доходят до Хрущей?,,,,,,route_archive_khrushi,возврат ведомостей из Спецархива в Хрущи
+ask_routes,Есть ход из коллектора в депо?,,,,,,route_collector_depot,обмен между Коллектором и Депо
+ask_routes,Из депо спускаются в главный ствол?,,,,,,route_depot_conduit,спуск из Депо в Глубинный Ствол
+ask_routes,Архив с теплицами меняются?,,,,,,route_archive_hydro,связка Спецархива и Гидропоники
+ask_routes,Из оранжереи несут паёк в Хрущи?,,,,,,route_hydro_khrushi,доставка пайков с Гидропоники в Хрущи
+ask_routes,Какие этажи сейчас держите?,,,,,,brief_faction,как фракция собеседника держит этажи
+ask_routes,Что по верхним этажам слышно?,,,,,,ask_upper_floors,подменю верхних этажей
+ask_routes,Как по цветам и звуку шахт ходить?,,,,,,lore_lifts,памятка про цвета лифтовых стояков и звуковой компас
+ask_routes,Виварий шлёт грузы в Криосвод?,,,,,,route_clinic_cryo,маршрут Холодный контур: реагенты и ядра
+ask_routes,С вентбашни тащат реле в котельную?,,,,,,route_vent_boiler,маршрут Тяга в шахте: пускатели для герм котельной
+ask_routes,Прачечная снабжает щёлочью коллектор?,,,,,,route_laundry_collector,маршрут Дезактивация смены: дезраствор и щёлочь в стоки
+ask_routes,Столовая кормит Базар и бойцов наверху?,,,,,,route_cantina_bazaar,маршрут Срыв пайка: сухпаи на патроны для штурма
+ask_upper_floors,Что там в санчасти?,,,,,,ask_infirmary,карантин автоклавная медсклад
+ask_upper_floors,Как обстановка на подстанции?,,,,,,ask_substation,масло подполье ржавый стык
+ask_upper_floors,Что за порядки на Базаре?,,,,,,ask_bazaar,шанхай лавки токарь контрабанда
+ask_upper_floors,Что творится на скотобойне?,,,,,,ask_slaughterhouse,желоба кровь кислота вода
+ask_bazaar,Правда про пять ярусов шанхая?,,,,,,lore_bazaar_shanghai,пять ярусов лавок
+ask_bazaar,В каких лавках железо и химия?,,,,,,lore_bazaar_lavki,оружейные и химовые лавки
+ask_bazaar,Токарь чинит и точит всё подряд?,,,,,,lore_bazaar_lathe,ремонт и заточка
+ask_bazaar,Что сюда тянут сверху из-под полы?,,,,,,lore_bazaar_smuggle,товар с верхних ярусов
+ask_bazaar,Есть закрытый заказ от Базара?,cha_4,,,,,lore_bazaar_cha4,харизма 4: закрытые контракты на дефицит
+ask_bazaar,Пропустишь бумаги мимо досмотра?,cha_6,,,,,lore_bazaar_cha6,харизма 6: обход досмотра ОВБ и сбыт редких папок
+ask_bazaar,Назад,,,,,,ask_upper_floors,вернуться к верхним ярусам
+ask_slaughterhouse,Откуда столько крови в желобах?,,,,,,lore_slaughter_drains,следы в нефе
+ask_slaughterhouse,"Что будет, если кровь польётся в кислоту?",,,,,,lore_slaughter_blood_acid,газ от смеси
+ask_slaughterhouse,Бочки с водой там спасают от газа?,,,,,,lore_slaughter_water,чем осадить газ
+ask_slaughterhouse,Назад,,,,,,ask_upper_floors,вернуться к верхним ярусам
+ask_upper_floors,Назад к маршрутам,,,,,,ask_routes,вернуться к связкам
+ask_infirmary,В изоляторах всё ещё буйные?,,,,,,lore_infirmary_quarantine,изоляторы и второй бокс
+ask_infirmary,Спирт у автоклавной правда разлили?,,,,,,lore_infirmary_autoclave,спиртовая стерилизация
+ask_infirmary,Медсклад за ржавой дверью целый?,,,,,,lore_infirmary_storage,склад за ржавой дверью
+ask_infirmary,Назад,,,,,,ask_upper_floors,вернуться к верхним ярусам
+ask_substation,Масляные ямы под агрегатами горят?,,,,,,lore_substation_oil,трансформаторы в масле
+ask_substation,Стоит лезть в кабельное подполье?,,,,,,lore_substation_cables,кабельная дыра под залом
+ask_substation,Кислотой ржавый стык реально взять?,,,,,,lore_substation_rust_tin,кислота по ржавчине и олову
+ask_substation,Назад,,,,,,ask_upper_floors,вернуться к верхним ярусам
+ask_routes,Назад к этажам,,,,,,ask_floors,вернуться к выбору этажей
+hazard_gasfire_fork,,in_methane,,,,,lore_methane_warn,тело стоит в облаке метана
+hazard_gasfire_fork,,,,,,,lore_fire_warn,тело стоит в открытом огне
+ask_depot,Тоннели в депо ещё не завалило?,,,,,,lore_depot_tunnels,кирпичные своды и смотровые канавы депо
+ask_depot,Краны и цистерны над головой держатся?,,,,,,lore_depot_cranes,мостовые краны и подвесные баки депо
+ask_depot,Нашёл пропуск и стрелочную рукоять,has_rail_pass|has_rail_switch,,,,,depot_gear_fork,пропуск в депо или рукоять стрелки в сумке
+ask_depot,Болторез и смола тут пригодятся?,holding_bolt_cutter|has_epoxy_kit,,,,,lore_depot_welding,ремонтный инструмент и смола в депо
+ask_depot,Посмотри накладную из депо,has_note_depot,,,,,react_note_depot,реакция на накладную из депо
+ask_depot,Назад,,,,,,ask_floors_industrial,вернуться к этажам промзоны
+depot_gear_fork,,has_rail_pass,,,,,lore_depot_pass,в сумке пропуск в путевое депо
+depot_gear_fork,,,,,,,lore_depot_switch,в сумке рукоять стрелочного перевода
+ask_hydroponics,Стеклянные галереи под куполами целые?,,,,,,lore_hydro_galleries,стеклянные галереи фито-боксов и орошение
+ask_hydroponics,В белых саншлюзах фильтры остались?,,,,,,lore_hydro_sanlock,санитарные шлюзы и фильтры оранжереи
+ask_hydroponics,Глянь споровый отпечаток и торф,has_spore_print|has_substrate,,,,,hydro_gear_fork,споровый отпечаток или мешок субстрата в сумке
+ask_hydroponics,Как у вас варят антидоты от спор?,smart_2|perk_field_paramedic,,,,,lore_hydro_lab,лаборатории антиспоровых смесей оранжереи
+ask_hydroponics,Вот приказ из оранжереи,has_note_hydro,,,,,react_note_hydro,реакция на приказ из оранжереи
+ask_hydroponics,Назад,,,,,,ask_floors_upper,вернуться к верхним этажам
+hydro_gear_fork,,has_spore_print,,,,,lore_hydro_spore,в сумке споровый отпечаток
+hydro_gear_fork,,,,,,,lore_hydro_substrate,в сумке мешок субстрата
+ask_conduit,Кессоны на глубине держат давление?,,,,,,lore_conduit_caissons,каскадные гермошлюзы и бетонные кессоны
+ask_conduit,За стёклами правда хлор с метаном?,,,,,,lore_conduit_pockets,газовые и метановые карманы за смотровым стеклом
+ask_conduit,По верхним мосткам сухо пройти можно?,,,,,,lore_conduit_catwalks,верхние ремонтные мостки над газом
+ask_conduit,Вытяну я спуск на дно ствола?,,,,,,conduit_vet_fork,оценка готовности по перкам к глубинному стволу
+ask_conduit,Назад,,,,,,ask_floors_deep,вернуться к глубинным ярусам
+conduit_vet_fork,,perk_samosbor_vet,,,,,lore_conduit_vet,взят перк Ветеран Самосбора 1
+conduit_vet_fork,,perk_acid_diver,,,,,lore_conduit_diver,взят перк Дренажный водолаз 1
+conduit_vet_fork,,,,,,,lore_conduit_rookie,нет профильных перков для глубинного ствола
+ask_standing,Что обо мне сам думаешь?,,,,,,relation_fork,проверка отношения собеседника
+ask_standing,Что народ про меня шепчется?,,,,,,deed_fork,проверка поступков в летописи
+ask_standing,Кем я тут вообще числюсь?,,,,,,rank_fork,проверка уровня говорящего
+ask_standing,Я ж никого зазря не трогал,deed_clean_hands,,,,,lore_deed_clean,чистая летопись без убийств и грабежа
+ask_standing,Вы вообще кто такие и за что стоите?,,,,,,partner_faction_fork,рассказ о фракции собеседника
+ask_standing,Своим дашь честную наводку?,high_reputation_ally,,,,,lore_rel_trusted,свои по высшему разряду (отношение не ниже 70)
+ask_standing,Обратно,,,,,,ask_block,вернуться к расспросам о делах
+partner_faction_fork,,partner_citizen,,,,,lore_who_citizens,собеседник из жильцов
+partner_faction_fork,,partner_liquidator,,,,,lore_who_liquidators,собеседник из ликвидаторов
+partner_faction_fork,,partner_cultist,,,,,lore_who_cultists,собеседник из культистов
+partner_faction_fork,,partner_scientist,,,,,lore_who_scientists,собеседник из научных
+partner_faction_fork,,partner_wild,,,,,lore_who_wild,собеседник из диких
+partner_faction_fork,,,,,,,lore_who_citizens,запасной выход развилки фракций
+relation_fork,,partner_trusted,,,,,lore_rel_trusted,отношение не ниже 50
+relation_fork,,partner_friendly,,,,,lore_rel_friendly,отношение не ниже 20
+relation_fork,,partner_hostile,,,,,lore_rel_hostile,отношение ниже -10
+relation_fork,,,,,,,lore_rel_neutral,нейтральное отношение
+deed_fork,,deed_healer,,,,,lore_deed_healer,летопись помнит помощь лечением
+deed_fork,,deed_killer,,,,,lore_deed_killer,летопись помнит убийство
+deed_fork,,deed_robber,,,,,lore_deed_robber,летопись помнит грабёж
+deed_fork,,deed_brawler,,,,,lore_deed_brawler,летопись помнит драку
+deed_fork,,,,,,,lore_deed_clean,летопись чиста
+rank_fork,,veteran_lv10,,,,,lore_rank_elder,уровень не ниже 10
+rank_fork,,veteran_lv5,,,,,lore_rank_seasoned,уровень не ниже 5
+rank_fork,,,,,,,lore_rank_green,уровень ниже 5
+d_win,Ещё партейку?,has_dice|partner_has_dice,,,,,play,новый кон
+d_win,Хватит на сегодня,,,,,,meeting,кончить игру
+d_lose,Отыграемся?,has_dice|partner_has_dice,,,,,play,реванш
+d_lose,"Хватит, наигрался",,,,,,meeting,кончить игру
+ask_clinic_lab,Кто сидит в стеклянных камерах?,,,,,,lore_clinic_chambers,устройство камер содержания и шлюзов Вивария
+ask_clinic_lab,Кислотой ржавый отсек вскрывается?,smart_2,,,,,lore_clinic_acid_s2,интеллект 2: кислота по ржавчине и реагенты
+ask_clinic_lab,Что за груз гоняли наверх в Криосвод?,vital_2|cha_2,,,,,lore_clinic_contract,живучесть или харизма 2: связка Вивария и Криосвода
+ask_clinic_lab,Назад,,,,,,ask_floors_upper,вернуться к верхним этажам
+ask_vent_tower,Клапаны и тяга в башне не врут?,,,,,,lore_vent_shafts,ярусы венткамер и обратные клапаны Вентбашни
+ask_vent_tower,Где бегункам шлюзы обойти быстрее?,fast_2,,,,,lore_vent_speed_route,скорость 2: обход затворов для бегунков до Базара
+ask_vent_tower,Откуда там реле и где пробить стену?,smart_4|strong_2,,,,,lore_vent_relay_secret,интеллект 4 или сила 2: пускатели для котельной
+ask_vent_tower,Назад,,,,,,ask_floors_upper,вернуться к верхним этажам
+ask_laundry,Дезкамеры и стиралки ещё работают?,,,,,,lore_laundry_decon,кольцевые стиральные залы и дренажный крест
+ask_laundry,Щёлочи для коллектора у вас хватит?,enduring_2|smart_2,,,,,lore_laundry_acid_chem,выносливость или интеллект 2: дезактивация после прорыва
+ask_laundry,Как проскочить по антресоли к тайнику?,fast_4,,,,,lore_laundry_stash_s1,скорость 4: проскок парового узла и тайник антресоли
+ask_laundry,Назад,,,,,,ask_floors_upper,вернуться к верхним этажам
+ask_cantina,В подвалах и пищеблоке жратва осталась?,,,,,,lore_cantina_hall,раздаточные холодильные камеры и подвалы Столовой
+ask_cantina,Выгодно ли тащить пайки на Базар?,cha_4,,,,,lore_cantina_barter_deal,харизма 4: выгодный обмен сухпаев на патроны
+ask_cantina,Силой заклинившую морозилку выдерну?,strong_4,,,,,lore_cantina_cold_stash,сила 4: силовой вскрытый склад и спирт Столовой
+ask_cantina,Назад,,,,,,ask_floors_upper,вернуться к верхним этажам
+ask_cryo_vault,Четыре ледяных бака крепко держат?,,,,,,lore_cryo_tanks,три яруса Крио-Атриума мостики и дренаж Криосвода
+ask_cryo_vault,С фильтрами и ядром слизи не замёрзну?,enduring_4|vital_4,,,,,lore_cryo_filters,выносливость или живучесть 4: ИП-4 спирт и Холодный контур
+ask_cryo_vault,Что лежит за сейфами и в Дарах Шва?,cha_6|smart_6,,,,,lore_cryo_t3_secret,харизма или интеллект 6: редкий ордер и артефакты
+ask_cryo_vault,На бегу по мостикам проскочу к выходу?,fast_6,,,,,lore_cryo_rush,скорость 6: скоростной проход диагональных мостиков
+ask_cryo_vault,Назад,,,,,,ask_floors_deep,вернуться к глубинным ярусам
