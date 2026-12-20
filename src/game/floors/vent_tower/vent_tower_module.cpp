@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <utility>
 #include <vector>
 
@@ -501,9 +502,10 @@ int vt_stand_spots(const World& world, const FloorRooms& rooms, RoomId id,
 
 }
 
-std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out) {
-    std::uint32_t n = 0u;
+namespace {
 
+template <class Plan>
+void vt_room_plan(Plan&& plan) {
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hx = 0u, hy = 0u;
         fast_hub_cell(hub, hx, hy);
@@ -521,9 +523,7 @@ std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out) 
                 RoomBox{w8(cx - 4), w8(cy - 1), z0, 3u, 3u, kVtRoomH},
                 RoomBox{w8(cx + 2), w8(cy - 1), z0, 3u, 3u, kVtRoomH},
             };
-            const std::uint16_t owner =
-                floor_room_owner(seed, number, n, 0u);
-            if (room_declare(out, ring, 4, 0u, owner, declLift) != kNoRoom) ++n;
+            plan(ring, 4, 0u, declLift);
         }
 
         std::int16_t declHerm[kVerbCount] = {};
@@ -533,11 +533,7 @@ std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out) 
         const int dSign = vt_dispatch_sign(cy);
         const RoomBox hermBox{w8(cx - 3), w8(cy + dSign * 11 - 2), 3u, 7u, 5u,
                               kVtRoomH};
-        const std::uint16_t hOwner =
-            floor_room_owner(seed, number, n, kRoomTagHermetic);
-        if (room_declare(out, &hermBox, 1, kRoomTagHermetic, hOwner, declHerm) !=
-            kNoRoom)
-            ++n;
+        plan(&hermBox, 1, kRoomTagHermetic, declHerm);
     }
 
     std::int16_t declTier[kVerbCount] = {};
@@ -555,11 +551,7 @@ std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out) 
             RoomBox{w8(kVtShaftCz + 4), w8(kVtShaftCz + 8), tz, 8u, 4u,
                     kVtRoomH},
         };
-        for (const RoomBox& tb : tierBoxes) {
-            const std::uint16_t owner =
-                floor_room_owner(seed, number, n, 0u);
-            if (room_declare(out, &tb, 1, 0u, owner, declTier) != kNoRoom) ++n;
-        }
+        for (const RoomBox& tb : tierBoxes) plan(&tb, 1, 0u, declTier);
     }
 
     std::int16_t declMach[kVerbCount] = {};
@@ -568,30 +560,230 @@ std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out) 
     for (int mx : {kVtMachWestX, kVtMachEastX}) {
         const RoomBox machBox{w8(mx - 7), w8(kVtMachEastY - 7), 3u, 15u, 15u,
                               kVtRoomH};
-        if (room_declare(out, &machBox, 1, 0u,
-                         floor_room_owner(seed, number, n, 0u),
-                         declMach) != kNoRoom)
-            ++n;
+        plan(&machBox, 1, 0u, declMach);
     }
 
     std::int16_t declShop[kVerbCount] = {};
     declShop[kVerbStore] = 20;
     const RoomBox shopBox{74u, 100u, 3u, 13u, 13u, kVtRoomH};
-    if (room_declare(out, &shopBox, 1, 0u,
-                     floor_room_owner(seed, number, n, 0u),
-                     declShop) != kNoRoom)
-        ++n;
+    plan(&shopBox, 1, 0u, declShop);
 
     std::int16_t declPump[kVerbCount] = {};
     declPump[kVerbDrink] = 14;
     declPump[kVerbToilet] = 18;
     const RoomBox pumpBox{28u, 3u, 3u, 9u, 7u, kVtRoomH};
-    if (room_declare(out, &pumpBox, 1, 0u,
-                     floor_room_owner(seed, number, n, 0u),
-                     declPump) != kNoRoom)
-        ++n;
+    plan(&pumpBox, 1, 0u, declPump);
+}
 
+inline constexpr GravityFrame kVtFrame = regime_frame(kVent_towerGravity);
+inline constexpr int kVtResidentStride = 4;
+inline constexpr int kVtBodyW = 4;
+inline constexpr int kVtBodyH = 8;
+inline constexpr int kVtMobMinW = 4;
+inline constexpr int kVtMobMaxW = 8;
+inline constexpr int kVtMobMinH = 4;
+inline constexpr int kVtMobMaxH = 16;
+inline constexpr int kVtMobBin = 16;
+inline constexpr int kVtLiftClear = 8;
+
+struct VtPlanBox {
+    RoomBox box;
+    std::uint32_t room = 0;
+};
+
+bool vt_atom_solid(const MacroGrid& g, int u, int v, int h) {
+    const int n = kMacroDim * kSubDim;
+    int a[3];
+    a[kVtFrame.tanA] = wrapi(u, n);
+    a[kVtFrame.tanB] = wrapi(v, n);
+    a[kVtFrame.axis] = wrapi(h, n);
+    const SubMask& m = g.mask(a[0] / kSubDim, a[1] / kSubDim, a[2] / kSubDim);
+    const int bit = sub_bit(a[0] % kSubDim, a[1] % kSubDim, a[2] % kSubDim);
+    return (m.words[bit / 64] >> (bit % 64)) & 1u;
+}
+
+bool vt_foot(const MacroGrid& g, int u, int v, int h) {
+    const int below = h - kVtFrame.upSign;
+    if (vt_atom_solid(g, u, v, h) || !vt_atom_solid(g, u, v, below)) return false;
+    int solid = 0;
+    for (int dv = -2; dv < 2; ++dv)
+        for (int du = -2; du < 2; ++du)
+            if (vt_atom_solid(g, u + du, v + dv, below)) ++solid;
+    return solid >= 12;
+}
+
+int vt_free_height(const MacroGrid& g, int u, int v, int h, int w, int cap) {
+    const int lo = -(w / 2);
+    for (int k = 0; k < cap; ++k)
+        for (int dv = lo; dv < lo + w; ++dv)
+            for (int du = lo; du < lo + w; ++du)
+                if (vt_atom_solid(g, u + du, v + dv, h + k * kVtFrame.upSign))
+                    return k;
+    return cap;
+}
+
+std::uint16_t vt_mob_fit(const MacroGrid& g, int u, int v, int h) {
+    int bestW = 0, bestH = 0, bestScore = 0;
+    for (int w = kVtMobMaxW; w >= kVtMobMinW; --w) {
+        const int hh = vt_free_height(g, u, v, h, w, kVtMobMaxH);
+        const int score = std::min(2 * w, hh);
+        if (hh >= kVtMobMinH && score > bestScore) {
+            bestW = w;
+            bestH = hh;
+            bestScore = score;
+        }
+    }
+    return bestW == 0 ? 0u : spawn_fit(bestW, bestH);
+}
+
+bool vt_in_box(const RoomBox& b, const int c[3]) {
+    const int lo[3] = {b.x, b.y, b.z};
+    const int sz[3] = {b.sx, b.sy, b.sz};
+    for (int i = 0; i < 3; ++i)
+        if (wrapi(c[i] - lo[i], kMacroDim) >= sz[i]) return false;
+    return true;
+}
+
+bool vt_in_rooms(const std::vector<VtPlanBox>& plan, const int c[3],
+                 std::uint32_t before) {
+    for (const VtPlanBox& pb : plan)
+        if (pb.room < before && vt_in_box(pb.box, c)) return true;
+    return false;
+}
+
+int vt_lift_gap(int a, int b) {
+    int best = kMacroDim;
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t ha = 0u, hb = 0u;
+        fast_hub_cell(hub, ha, hb);
+        const int da = std::abs(wrap_delta(static_cast<int>(ha), a, kMacroDim));
+        const int db = std::abs(wrap_delta(static_cast<int>(hb), b, kMacroDim));
+        best = std::min(best, std::max(da, db));
+    }
+    return best;
+}
+
+Place vt_place(int u, int v, int h) {
+    int a[3];
+    a[kVtFrame.tanA] = u;
+    a[kVtFrame.tanB] = v;
+    a[kVtFrame.axis] = h;
+    return place_of_atoms(a[0], a[1], a[2]);
+}
+
+int vt_cell_of(int h) { return wrapi(h, kMacroDim * kSubDim) / kSubDim; }
+
+}
+
+std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out) {
+    std::uint32_t n = 0u;
+    vt_room_plan([&](const RoomBox* boxes, int count, std::uint16_t tags,
+                     const std::int16_t* v) {
+        const std::uint16_t owner = floor_room_owner(seed, number, n, tags);
+        if (room_declare(out, boxes, count, tags, owner, v) != kNoRoom) ++n;
+    });
     return n;
+}
+
+std::uint32_t vent_tower_points(const World& world, int number, std::uint32_t seed,
+                                SpawnPoints& out) {
+    const MacroGrid& g = world.grid();
+    std::vector<VtPlanBox> plan;
+    std::uint32_t rooms = 0u;
+    vt_room_plan([&](const RoomBox* boxes, int count, std::uint16_t,
+                     const std::int16_t*) {
+        for (int b = 0; b < count; ++b) plan.push_back(VtPlanBox{boxes[b], rooms});
+        ++rooms;
+    });
+    const std::uint32_t salt =
+        hash_u32(seed ^ (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^ 0x50544E53u);
+    const int ta = kVtFrame.tanA, tb = kVtFrame.tanB, ax = kVtFrame.axis;
+    std::uint32_t placed = 0u;
+
+    std::vector<Place> spots;
+    for (std::uint32_t r = 0; r < rooms; ++r) {
+        spots.clear();
+        for (const VtPlanBox& pb : plan) {
+            if (pb.room != r) continue;
+            const int lo[3] = {pb.box.x, pb.box.y, pb.box.z};
+            const int sz[3] = {pb.box.sx, pb.box.sy, pb.box.sz};
+            for (int j = 0; j < sz[tb]; ++j)
+                for (int i = 0; i < sz[ta]; ++i) {
+                    int c[3];
+                    c[ta] = wrap_macro(lo[ta] + i);
+                    c[tb] = wrap_macro(lo[tb] + j);
+                    if (fast_hub_near(c[ta], c[tb]) >= 0) continue;
+                    const int u = c[ta] * kSubDim + kSubDim / 2;
+                    const int v = c[tb] * kSubDim + kSubDim / 2;
+                    const int span = sz[ax] * kSubDim;
+                    const int h0 = kVtFrame.upSign > 0 ? lo[ax] * kSubDim
+                                                       : (lo[ax] + sz[ax]) * kSubDim - 1;
+                    for (int k = 0; k < span; ++k) {
+                        const int h = h0 + k * kVtFrame.upSign;
+                        if (!vt_foot(g, u, v, h)) continue;
+                        if (vt_free_height(g, u, v, h, kVtBodyW, kVtBodyH) < kVtBodyH) continue;
+                        c[ax] = vt_cell_of(h);
+                        if (vt_in_rooms(plan, c, r)) continue;
+                        spots.push_back(vt_place(u, v, h));
+                        break;
+                    }
+                }
+        }
+        const std::size_t valid = spots.size();
+        if (valid == 0) continue;
+        const std::size_t quota = (valid + kVtResidentStride - 1) / kVtResidentStride;
+        for (std::size_t q = 0; q < quota; ++q) {
+            const std::size_t a = q * valid / quota;
+            const std::size_t b = (q + 1) * valid / quota;
+            const std::uint32_t h =
+                hash_u32(salt ^ (r * 0x85EBCA6Bu) ^ (static_cast<std::uint32_t>(q) * 0x27220A95u));
+            if (spawn_point(out, spots[a + h % (b - a)], SpawnWho::Resident)) ++placed;
+        }
+    }
+
+    bool walk[kMacroDim] = {};
+    for (const VtPlanBox& pb : plan) {
+        const int lo[3] = {pb.box.x, pb.box.y, pb.box.z};
+        const int sz[3] = {pb.box.sx, pb.box.sy, pb.box.sz};
+        for (int k = 0; k < sz[ax]; ++k) walk[wrap_macro(lo[ax] + k)] = true;
+    }
+    const int bins = kMacroDim / kVtMobBin;
+    const int binCells = kVtMobBin * kVtMobBin;
+    for (int c0 = 0; c0 < kMacroDim; ++c0) {
+        if (!walk[c0] || (c0 > 0 && walk[c0 - 1])) continue;
+        int c1 = c0;
+        while (c1 + 1 < kMacroDim && walk[c1 + 1]) ++c1;
+        const int span = (c1 - c0 + 1) * kSubDim;
+        const int h0 = kVtFrame.upSign > 0 ? c0 * kSubDim : (c1 + 1) * kSubDim - 1;
+        for (int bv = 0; bv < bins; ++bv)
+            for (int bu = 0; bu < bins; ++bu) {
+                const std::uint32_t bh = hash_u32(
+                    salt ^ (static_cast<std::uint32_t>(c0) * 0x9E3779B9u) ^
+                    (static_cast<std::uint32_t>(bv * bins + bu) * 0x85EBCA6Bu));
+                bool done = false;
+                for (int t = 0; t < binCells && !done; ++t) {
+                    const int cell = static_cast<int>((bh + static_cast<std::uint32_t>(t) * 97u) %
+                                                      static_cast<std::uint32_t>(binCells));
+                    int c[3];
+                    c[ta] = bu * kVtMobBin + cell % kVtMobBin;
+                    c[tb] = bv * kVtMobBin + cell / kVtMobBin;
+                    if (vt_lift_gap(c[ta], c[tb]) < kVtLiftClear) continue;
+                    const int u = c[ta] * kSubDim + kSubDim / 2;
+                    const int v = c[tb] * kSubDim + kSubDim / 2;
+                    for (int k = 0; k < span && !done; ++k) {
+                        const int h = h0 + k * kVtFrame.upSign;
+                        if (!vt_foot(g, u, v, h)) continue;
+                        c[ax] = vt_cell_of(h);
+                        if (vt_in_rooms(plan, c, rooms)) continue;
+                        const std::uint16_t fit = vt_mob_fit(g, u, v, h);
+                        if (fit == 0u) continue;
+                        if (spawn_point(out, vt_place(u, v, h), SpawnWho::Mob, fit)) ++placed;
+                        done = true;
+                    }
+                }
+            }
+    }
+    return placed;
 }
 
 std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {

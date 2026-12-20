@@ -36,6 +36,9 @@ std::uint32_t vent_tower_doorways(int number, std::uint32_t seed,
 struct FloorRooms;
 std::uint32_t vent_tower_rooms(int number, std::uint32_t seed, FloorRooms& out);
 
+std::uint32_t vent_tower_points(const World& world, int number, std::uint32_t seed,
+                                SpawnPoints& out);
+
 std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx);
 
 }
