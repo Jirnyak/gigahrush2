@@ -37,17 +37,12 @@ public:
 
 private:
     bool create_descriptors(const VoxelMirror& mirror);
-    void sync_pool_binding();
     bool create_pipeline(VkRenderPass renderPass, const char* shaderDir);
     bool create_half_pass();
     bool create_half_targets(VkExtent2D halfExtent);
     void destroy_half_targets();
 
     VulkanDevice* dev_ = nullptr;
-    const VoxelMirror* mirror_ = nullptr;
-    std::uint32_t poolGen_ = 0; // поколение пула, привязанное в sets_
-    VkBuffer boundPoolBuf_ = VK_NULL_HANDLE;
-    VkDeviceSize boundPoolBytes_ = 0;
     VkPipelineLayout layout_ = VK_NULL_HANDLE;
     VkPipeline pipeline_ = VK_NULL_HANDLE;
 

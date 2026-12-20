@@ -153,7 +153,6 @@ bool RaymarchPass::init(VulkanDevice& dev, VkRenderPass renderPass,
         dev.props.limits.maxPushConstantsSize < sizeof(CubePush))
         return false;
     dev_ = &dev;
-    mirror_ = &mirror;
     lightGridSetLayout_ = lightGridSetLayout;
     texSetLayout_ = materials.texture_set_layout();
     texSet_ = materials.texture_descriptor_set();
@@ -165,7 +164,6 @@ bool RaymarchPass::init(VulkanDevice& dev, VkRenderPass renderPass,
         destroy();
         return false;
     }
-    poolGen_ = mirror.pool_generation(); // сеты записаны текущим пулом
     std::fprintf(stderr, "[raymarch] world pass up (%s)\n",
                  textured_ ? "textured" : "procedural-only");
     return true;
@@ -322,40 +320,7 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
         }
     }
     vkUpdateDescriptorSets(dev_->device, wn, w, 0, nullptr);
-    boundPoolBuf_ = mirror.page_pool_buffer();
-    boundPoolBytes_ = mirror.pool_bytes();
     return true;
-}
-
-void RaymarchPass::sync_pool_binding() {
-    if (dev_ == nullptr || mirror_ == nullptr ||
-        mirror_->pool_generation() == poolGen_)
-        return;
-    const VkBuffer buf = mirror_->page_pool_buffer();
-    const VkDeviceSize bytes = mirror_->pool_bytes();
-    if (buf == VK_NULL_HANDLE || bytes == 0u)
-        return;
-    if (buf == boundPoolBuf_ && bytes == boundPoolBytes_) {
-        poolGen_ = mirror_->pool_generation();
-        return;
-    }
-    VkDescriptorBufferInfo bi{buf, 0, bytes};
-    VkWriteDescriptorSet w[kMaxFramesInFlight * kStereoEyes]{};
-    std::uint32_t n = 0;
-    for (int f = 0; f < kMaxFramesInFlight; ++f)
-        for (int eye = 0; eye < kStereoEyes; ++eye) {
-            VkWriteDescriptorSet& x = w[n++];
-            x.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            x.dstSet = sets_[f][eye];
-            x.dstBinding = 3;
-            x.descriptorCount = 1;
-            x.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-            x.pBufferInfo = &bi;
-        }
-    vkUpdateDescriptorSets(dev_->device, n, w, 0, nullptr);
-    boundPoolBuf_ = buf;
-    boundPoolBytes_ = bytes;
-    poolGen_ = mirror_->pool_generation();
 }
 
 bool RaymarchPass::create_pipeline(VkRenderPass renderPass,
@@ -748,7 +713,6 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
     if (!ready() || halfPipeline_ == VK_NULL_HANDLE || !pushes || !eyeRects) return;
     if (eyeCount == 0 || eyeCount > static_cast<std::uint32_t>(kStereoEyes)) return;
     if (fullExtent.width == 0 || fullExtent.height == 0) return;
-    sync_pool_binding();
     const VkExtent2D he{(fullExtent.width + 1u) / 2u, (fullExtent.height + 1u) / 2u};
     if (he.width != halfExtent_.width || he.height != halfExtent_.height) {
         if (halfExtent_.width != 0u || halfExtent_.height != 0u) {
@@ -831,7 +795,6 @@ void RaymarchPass::record(VkCommandBuffer cmd, std::uint32_t frameIndex,
     if (halfExtent_.width == 0 || halfExtent_.height == 0 ||
         halfFb_[f] == VK_NULL_HANDLE)
         return;
-    sync_pool_binding();
     const std::uint32_t e =
         eye < static_cast<std::uint32_t>(kStereoEyes) ? eye : 0u;
 
@@ -910,10 +873,6 @@ void RaymarchPass::destroy() {
     texSet_ = VK_NULL_HANDLE;
     textured_ = false;
     uboStride_ = 0;
-    poolGen_ = 0;
-    boundPoolBuf_ = VK_NULL_HANDLE;
-    boundPoolBytes_ = 0;
-    mirror_ = nullptr;
     dev_ = nullptr;
 }
 

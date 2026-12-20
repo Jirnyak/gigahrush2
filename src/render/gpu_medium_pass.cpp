@@ -271,7 +271,6 @@ bool GpuMediumPass::init(VulkanDevice* dev, const char* shaderDir,
     if (!dev || dev->device == VK_NULL_HANDLE) return false;
     dev_ = dev;
     mirror_ = &mirror;
-    poolGen_ = mirror.pool_generation();
     mirrorMasks_ = mirror.masks_buffer();
     if (const char* e = std::getenv("GIGA_MEDIUM_BUDGET"))
         budget_ = static_cast<std::uint32_t>(std::atol(e));
@@ -334,7 +333,6 @@ void GpuMediumPass::destroy() noexcept {
     setLayout_ = VK_NULL_HANDLE;
     for (auto& s : sets_) s = VK_NULL_HANDLE;
     mirrorMasks_ = VK_NULL_HANDLE;
-    poolGen_ = 0;
     mirror_ = nullptr;
     dev_ = nullptr;
 }
@@ -1052,24 +1050,6 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
                                     std::uint32_t mirrorFlushGen) {
     if (!ready()) return;
     const std::uint32_t slot = frameSlot % kMaxFramesInFlight;
-    if (mirror_ && mirror_->pool_generation() != poolGen_) {
-        const VkDeviceSize poolBytes = mirror_->pool_bytes();
-        if (check_ssbo_range(*dev_, poolBytes, "voxel-mirror page-pool")) {
-            VkDescriptorBufferInfo bi{mirror_->page_pool_buffer(), 0, poolBytes};
-            VkWriteDescriptorSet w[kMaxFramesInFlight]{};
-            for (int f = 0; f < kMaxFramesInFlight; ++f) {
-                w[f].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-                w[f].dstSet = sets_[f];
-                w[f].dstBinding = 3;
-                w[f].descriptorCount = 1;
-                w[f].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-                w[f].pBufferInfo = &bi;
-            }
-            vkUpdateDescriptorSets(dev_->device, kMaxFramesInFlight, w, 0, nullptr);
-            poolGen_ = mirror_->pool_generation();
-        }
-    }
-
     const bool fullClear = actNeedsClear_;
     if (actNeedsClear_) {
         vkCmdFillBuffer(cmd, cellAct_.buffer, 0, VK_WHOLE_SIZE, 0u);

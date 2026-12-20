@@ -173,7 +173,6 @@ private:
     VulkanDevice* dev_ = nullptr;
     const VoxelMirror* mirror_ = nullptr;
 
-    std::uint32_t poolGen_ = 0;
     VkBuffer mirrorMasks_ = VK_NULL_HANDLE;
 
     VkDescriptorSetLayout setLayout_ = VK_NULL_HANDLE;

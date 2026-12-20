@@ -26,7 +26,7 @@ struct VulkanDevice;
 class VoxelMirror {
 public:
     static constexpr std::uint32_t kNoPage = 0xFFFFFFFFu;
-    // Потолок, не размер: страниц не больше, чем клеток; резидентная ёмкость — по спросу (fit_pool_)
+    // страниц не больше, чем клеток: пул выделяется один раз на всю ёмкость
     static constexpr std::uint32_t kPageCap =
         static_cast<std::uint32_t>(kMacroCells);
 
@@ -167,7 +167,6 @@ public:
     std::size_t pool_bytes() const {
         return static_cast<std::size_t>(poolCap_) * kPageBytes;
     }
-    std::uint32_t pool_generation() const { return poolGen_; }
     bool page_overflowed() const { return pageOverflow_; }
     const std::vector<std::uint32_t>& last_fill_cells() const { return lastFillCells_; }
     const std::vector<std::uint32_t>& last_occ_patches() const { return lastOccPatches_; }
@@ -193,8 +192,8 @@ private:
                           std::uint32_t* mismatches);
     bool one_shot_begin();
     bool one_shot_submit();
-    bool fit_pool_(std::size_t want, bool keep);
-    void write_shadow_pool_(bool alreadyIdle = false);
+    bool alloc_pool_();
+    void write_shadow_pool_();
     std::uint32_t pool_ceiling_pages_() const;
     bool ensure_bulk_staging_(std::size_t wantBytes);
     void release_bulk_staging_();
@@ -271,8 +270,6 @@ private:
     std::uint32_t lastFlushBytes_ = 0;
     std::uint32_t poolPages_ = 0;
     std::uint32_t poolCap_ = 0;
-    std::uint32_t poolGen_ = 0;
-    std::uint32_t poolOverflowLogs_ = 0;
     std::uint32_t overflowEvents_ = 0;
     bool pageOverflow_ = false;
 
