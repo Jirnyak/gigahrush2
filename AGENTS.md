@@ -99,7 +99,8 @@
 >    cmake --build build-core -j8
 >    ctest --test-dir build-core -j4 --output-on-failure --no-tests=error
 >    ```
->    Замер 2026-12-18 (M2 Pro, Release): сборка с нуля 58 с, 172 единицы; `ctest` 9 гейтов — 81 с.
+>    Замер 2026-12-18 (M2 Pro, Release): сборка с нуля 58 с, 172 единицы. С 2026-12-20 в дереве ядра
+>    6 гейтов, `ctest -j4` — 52 с (время держит `tables_fresh`).
 >    Файл ядра, которому для сборки нужна оболочка, в этом дереве не собирается — это стена.
 > 2. **Шаг среза ядра проверяется в дереве ядра.** Коммит, который трогает только `src/core`,
 >    `src/world`, `src/sim`, `src/ecs`, `src/game`, `tests/`, `tools/` и `data/*.csv`, гонит
@@ -233,8 +234,9 @@
 >    `shell` — рою открыт, кроме `src/app/main.cpp` (монолит, в нём работают линии А и Б) и
 >    `src/audio/` (звук — шаги ядра ЗВ1–ЗВ8, строится, линия звука); файл оболочки, который сейчас правит
 >    линия (её вход в `NEXT_SESSION.md`), — сперва сообщение линии; производное
->    генератора — никогда (его пишет только генератор из CSV); `core` — по п. 6. Запертые файлы и шапки таблиц — `tools/core_lock.txt`;
->    снять замок — только владелец, отдельным шагом.
+>    генератора — никогда (его пишет только генератор из CSV); `core` — по п. 6. Замков файлов и шапок
+>    таблиц нет: сняты 2026-12-20 словом владельца; гейт `core_lock` держит храповик потолков
+>    («числа только вниз») и то, что у каждого файла есть класс.
 > 2. **Открыто сейчас** (формы стоят): строки `perks.csv` (первым — у 380 тел этажа 6 354 очка
 >    перков не на что тратить), `effects.csv`, `conditions.csv`, `quests.csv`, `dialogue_*.csv`,
 >    `speech_lines.csv`, `loot_profiles.csv`, `containers.csv`, `transitions.csv`, `craft_*.csv`,
@@ -251,12 +253,8 @@
 >    `.md` не читает (владелец 2026-12-11: «без полных тестов, когда в этом однозначно нет смысла»); не хватает слова — вопрос ведущему, а не обход;
 >    статусы `core-closure.md` §1 и `NEXT_SESSION.md` сдаются ведущему; ссылка между
 >    таблицами — по имени строки; тексты игрока — строками с колонкой `ru`; тест не
->    пересказывает число контента (прецедент `9ebf047d`: +10 реплик покраснили вершину).
->    Г4 закрыт (`bf24ca3d`): строка контента счёт проверок `game_test` не двигает (проба —
->    строки в 15 открытых таблиц, счёт тот же), `csv_columns` судит столбцы, а не строки.
->    Сдвинула всё же — тест пересказывает контент: тот же коммит правит число пина в
->    `CMakeLists.txt` (окончание `0 failures` не трогается; после правки — `cmake -S . -B build`)
->    и называет ведущему тест.
+>    пересказывает число контента. Пинов счёта проверок больше нет: `game_test` и `world_test`
+>    снесены 2026-12-20; `csv_columns` судит столбцы, а не строки.
 > 5. **План по ядру — довод, а не очередь** (владелец 2026-12-10): очередь ядра одна —
 >    `markoaudit/plans/basis-cut-2026-12-17.md` (`core-closure.md` — архив в `history/`, живое из
 >    него — раздел П очереди, владелец 2026-12-18); план или идея по ядру несётся хозяину ядра обоснованной
@@ -474,10 +472,12 @@ each one**. Correctness first; speed is a side effect of not backtracking.
   с уловом в первую очередь. Мир теста рождается дверями игры; число контента тест не
   пересказывает; у параллельных строк свидетель один — по таблице. Новый тест — только
   после обсуждения с владельцем; бесполезный сносится без вердикта, но сперва
-  `static_assert` и обходы таблиц из него переносятся в код. Список закрыт храповиком
-  `GIGA_TESTS` в `tools/check_source_rules.cmake`: новый файл в `tests/` или новый
-  `add_test` — красный; снос вычёркивает строку тем же коммитом *(снос по аудиту
-  2026-12-02 идёт шагами)*.
+  `static_assert` и обходы таблиц из него переносятся в код. **Состояние на 2026-12-20:**
+  `game_test` с сюитами, `world_test` и `rigid_bench` снесены; в `tests/` один файл —
+  `medium_test.cpp`, свидетель закона вещества (масса со стоком одиночных, независимость от
+  нарезки шагов). Гейтов семь: `source_rules`, `tables_fresh`, `csv_columns`, `row_law`, `ladder`,
+  `core_lock`, `medium_test`. Новый тест или прибор — только по инварианту образующей и после
+  слова владельца («Какие приборы строить»).
 - **No exceptions. No RTTI.** The core is built `-fno-exceptions -fno-rtti`
   (EnTT with `ENTT_NOEXCEPTION`). Do not use `try`/`catch`/`throw`/
   `dynamic_cast`/`typeid`. For type identity without RTTI use the `type_tag<T>()`
@@ -487,13 +487,11 @@ each one**. Correctness first; speed is a side effect of not backtracking.
   ports across (`/GR-`). On MSVC the no-exceptions rule is code discipline, not a
   compiler gate: add a `throw` and the macOS build catches it while Windows stays
   green. A green Windows build is necessary, never sufficient for the *compiler*.
-  **Gated mechanically since 2026-07-28** by
-  [tools/check_source_rules.cmake](tools/check_source_rules.cmake), the ctest
-  `source_rules`: a text gate that needs no compiler and so rejects a `throw` on
-  both hosts identically. It also covers no-RTTI, the GLM/Eigen ban, and the
-  layering rule below. Run it standalone with
-  `cmake -P tools/check_source_rules.cmake`. Full platform deviation list:
-  [tools/win/README.md](tools/win/README.md).
+  **С 2026-12-20 запрет держит только компилятор на macOS** (`-fno-exceptions -fno-rtti`);
+  текстовые правила `source_rules` о `throw`, RTTI и GLM сняты как повтор компилятора.
+  `source_rules` по-прежнему держит слойность, правила модулей, тор и храповик комментариев;
+  запуск отдельно — `cmake -DGIGA_ROOT=$PWD -P tools/check_source_rules.cmake`. Full platform
+  deviation list: [tools/win/README.md](tools/win/README.md).
 - **Core stays dependency-free.** `giga_core` (`src/world`, `src/sim`, `src/ecs`)
   must not include SDL, Vulkan, or ImGui. It links only EnTT and ships its own
   math ([src/core/math.h](src/core/math.h)) — no GLM/Eigen. This is what keeps
@@ -551,10 +549,9 @@ each one**. Correctness first; speed is a side effect of not backtracking.
   the generated `.cpp`: GLOB picks it up and compiles it, so the edit looks like it
   worked right up until the next regeneration silently discards it. The reverse
   failure — CSV edited, generator not re-run — is invisible to the compiler, so the
-  `source_rules` ctest compares each CSV's row count against the count the
-  generated header declares (`kItemCount`, `kMobKindCount` in the generated
-  `mob_kind.h` — the `MobKind` enum itself is derived from `mobs.csv` ids) and
-  fails on drift. These files are also why `/utf-8` is load-bearing on MSVC — they
+  `tables_fresh` ctest re-runs every generator and compares its output byte for byte
+  with the committed file (the `MobKind` enum itself is derived from `mobs.csv` ids)
+  and fails on drift. These files are also why `/utf-8` is load-bearing on MSVC — they
   carry Cyrillic name literals; the measured byte counts live once, in §Build.
 - **Ссылка между таблицами — ТОЛЬКО ПО ИМЕНИ СТРОКИ (владелец, 2026-12-01).**
   «Смена порядка в контентной табличке не должна влиять на систему»: колонка,
@@ -581,7 +578,7 @@ each one**. Correctness first; speed is a side effect of not backtracking.
   edit `CMakeLists.txt` for individual files.
 - **Gameplay macro-systems live in `giga_game` (`src/game`), not `src/app`.** It
   links `giga_core` but **not** SDL/Vulkan/ImGui, so it stays headless-testable
-  (`game_test`) and the society sim can run without a GPU. Keep it that way: no
+  (`giga_headless`) and the society sim can run without a GPU. Keep it that way: no
   platform includes in `src/game`. The NPC pool, inventory, event bus, and mob
   table belong here ([npcs.md](npcs.md), [macrosim.md](macrosim.md)).
 - **Macrosim is a background module — a game within the game.** The macro NPC
@@ -655,9 +652,8 @@ ctest --test-dir build -j4 --output-on-failure --no-tests=error
 предела»: `make` пускает сотни компиляций `-O3` разом, и машина встаёт. Ставь число
 производительных ядер (`sysctl -n hw.perflevel0.physicalcpu`; у владельца 8 из 12). `ctest`
 гоняй параллельно: гейты друг от друга не зависят. Замер 2026-12-18 (M2 Pro, Release, LTO):
-`ctest` подряд — 186 с, `ctest -j4` — 81 с, все 12 зелёные; из 186 с на `game_test` уходит
-76, на `tables_fresh` 52, на `medium_test` 21, на `csv_columns` 19. Правка одного файла
-`src/game`: сборка `game_test` — 21 с, перелинковка остальных шести программ — ещё 11 с.
+`ctest -j4` — 81 с при 12 гейтах. Замер 2026-12-20 после сноса тестов: 7 гейтов, `ctest -j4` —
+52 с; из них `tables_fresh` 52, `csv_columns` 20, `ladder` 9, `medium_test` 4, `source_rules` 3.
 
 Windows / MSVC + Ninja + LunarG Vulkan SDK — entry point is
 [tools/win/README.md](tools/win/README.md), which carries the prerequisites and
@@ -785,8 +781,8 @@ Rules that came out of it, and they generalise past pipes:
   храповик; строка храповика — названное решение, молчание решением не является.
   (5) Зелёный `ctest` без кода возврата конфигурации ничего не значит. (6) Ловушки
   CMake: `;` рассыпает список и `MATCHALL`, `\\.` через макрос не доживает.
-  (7) Отложка `wired` переживает свою причину — прибор этого не видит. (8) `wired`
-  считает место вызова, не достижимость: вызов в `if (false)` проходит.
+  (7) Отложка в ведомости переживает свою причину — прибор этого не видит. (8) Текстовый
+  счёт места вызова не есть достижимость: вызов в `if (false)` проходит; достижимость судит линкер.
 - **Форма прибора:** ядро разбора в одном файле, дверей две — судящая и правящая;
   второй копии разбора нет.
 - **Данные (владелец 2026-10-01):** никаких векторов и ООП в горячих данных — плоские
