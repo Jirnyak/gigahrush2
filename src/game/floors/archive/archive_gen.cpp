@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <vector>
 
 #include "core/rng.h"
@@ -987,6 +988,342 @@ void ar_stamp_stair_towers(MacroGrid& g, SubField<CellType>& sm) {
     }
 }
 
+inline constexpr std::uint8_t kArHome = 0u;
+inline constexpr std::uint8_t kArTech = 1u;
+inline constexpr int kArAtoms = kArDim * kSubDim;
+inline constexpr int kArHomeBlock = 4;
+inline constexpr int kArMobSector = 16;
+inline constexpr int kArMobTries = 24;
+inline constexpr int kArLiftClear = 8;
+inline constexpr int kArAtomTries = 9;
+inline constexpr int kArAtomTry[kArAtomTries][2] = {
+    {4, 4}, {2, 2}, {6, 6}, {2, 6}, {6, 2}, {4, 2}, {4, 6}, {2, 4}, {6, 4},
+};
+
+struct ArPlanned {
+    RoomBox box;
+    std::uint8_t use;
+};
+
+RoomBox ar_box(int x, int y, int z, int sx, int sy, int sz) {
+    RoomBox b;
+    b.x = static_cast<std::uint8_t>(wrap_macro(x));
+    b.y = static_cast<std::uint8_t>(wrap_macro(y));
+    b.z = static_cast<std::uint8_t>(z);
+    b.sx = static_cast<std::uint8_t>(sx);
+    b.sy = static_cast<std::uint8_t>(sy);
+    b.sz = static_cast<std::uint8_t>(sz);
+    return b;
+}
+
+template <typename F>
+void ar_room_plan(int number, std::uint32_t seed, F&& decl) {
+    std::array<std::int16_t, kVerbCount> vShelter{};
+    vShelter[kVerbShelter] = 40;
+    vShelter[kVerbStore] = 20;
+    vShelter[kVerbDrink] = 10;
+
+    std::array<std::int16_t, kVerbCount> vFoyer{};
+    vFoyer[kVerbSocial] = 12;
+    vFoyer[kVerbDrink] = 8;
+
+    std::array<std::int16_t, kVerbCount> vAqua{};
+    vAqua[kVerbStore] = 24;
+    vAqua[kVerbSocial] = 8;
+
+    std::array<std::int16_t, kVerbCount> vStack{};
+    vStack[kVerbStore] = 30;
+
+    std::array<std::int16_t, kVerbCount> vBreak{};
+    vBreak[kVerbEat] = 10;
+    vBreak[kVerbDrink] = 12;
+    vBreak[kVerbToilet] = 14;
+    vBreak[kVerbSleep] = 8;
+
+    std::array<std::int16_t, kVerbCount> vReading{};
+    vReading[kVerbSocial] = 16;
+    vReading[kVerbStore] = 22;
+    vReading[kVerbDrink] = 10;
+    vReading[kVerbSleep] = 6;
+
+    std::array<std::int16_t, kVerbCount> vCryo{};
+    vCryo[kVerbStore] = 18;
+    vCryo[kVerbDrink] = 8;
+
+    std::array<std::int16_t, kVerbCount> vWc{};
+    vWc[kVerbToilet] = 22;
+    vWc[kVerbDrink] = 6;
+
+    std::array<std::int16_t, kVerbCount> vChief{};
+    vChief[kVerbSocial] = 14;
+    vChief[kVerbStore] = 20;
+    vChief[kVerbSleep] = 6;
+
+    for (const ArHubInfo& h : kArHubs) {
+        decl(ar_box(h.shelter.x0 + 1, h.shelter.y0 + 1, 3,
+                    h.shelter.x1 - h.shelter.x0 - 1,
+                    h.shelter.y1 - h.shelter.y0 - 1, 3),
+             kRoomTagHermetic, vShelter, kArHome);
+    }
+
+    decl(ar_box(34, 46, 3, 8, 5, 4), 0u, vFoyer, kArHome);
+    decl(ar_box(68, 46, 3, 8, 5, 4), 0u, vFoyer, kArHome);
+    decl(ar_box(34, 78, 3, 8, 6, 4), 0u, vFoyer, kArHome);
+    decl(ar_box(96, 62, 3, 8, 6, 4), 0u, vFoyer, kArHome);
+
+    decl(ar_box(kArAquaWest.x0 + 2, kArAquaWest.y0 + 2, 3, 26, 28, 7), 0u, vAqua,
+         kArHome);
+    decl(ar_box(kArAquaEast.x0 + 2, kArAquaEast.y0 + 2, 3, 26, 28, 7), 0u, vAqua,
+         kArHome);
+    decl(ar_box(kArAquaWest.x0 + 2, kArAquaWest.y0 + 2, 11, 26, 28, 6), 0u, vAqua,
+         kArHome);
+    decl(ar_box(kArAquaEast.x0 + 2, kArAquaEast.y0 + 2, 11, 26, 28, 6), 0u, vAqua,
+         kArHome);
+
+    static constexpr int kZoneCoords[8][2] = {
+        {64, 30}, {100, 12}, {102, 50}, {32, 62},
+        {42, 106}, {64, 100}, {12, 48}, {110, 112},
+    };
+    for (int i = 0; i < 8; ++i) {
+        for (int ti = 0; ti < kArTierCount; ++ti) {
+            const int z = kArTierWalkZ[ti];
+            const auto& verbs =
+                ((i == 1 || i == 4) && ti == 0)
+                    ? vBreak
+                    : (((i == 0 || i == 3) && ti == 0) ? vReading : vStack);
+            decl(ar_box(kZoneCoords[i][0], kZoneCoords[i][1], z, 10, 10, 4), 0u,
+                 verbs, kArHome);
+        }
+    }
+
+    decl(ar_box(29, 22, 1, 20, 5, 1), 0u, vStack, kArTech);
+    decl(ar_box(93, 86, 1, 20, 5, 1), 0u, vStack, kArTech);
+    decl(ar_box(11, 11, 19, 4, 10, 4), 0u, vFoyer, kArHome);
+    decl(ar_box(75, 75, 19, 4, 10, 4), 0u, vFoyer, kArHome);
+
+    for (const ArRect& cy : kArCryoYards)
+        decl(ar_box(cy.x0, cy.y0, 3, 5, 5, 3), 0u, vCryo, kArHome);
+
+    decl(ar_box(33, 107, 3, 8, 5, 3), 0u, vWc, kArHome);
+    const ArRect s1Zone = ar_pick_s1(number, seed);
+    decl(ar_box(s1Zone.x0, s1Zone.y0, 3, s1Zone.x1 - s1Zone.x0,
+                s1Zone.y1 - s1Zone.y0, 4),
+         kRoomTagHermetic, vStack, kArHome);
+    const ArRect s2Zone = ar_pick_s2(number, seed);
+    decl(ar_box(s2Zone.x0, s2Zone.y0, 3, s2Zone.x1 - s2Zone.x0,
+                s2Zone.y1 - s2Zone.y0, 4),
+         kRoomTagHermetic, vStack, kArHome);
+    decl(ar_box(61, 31, 3, 2, 4, 4), 0u, vChief, kArHome);
+}
+
+bool ar_atom_solid(const MacroGrid& g, const GravityFrame& f, const int (&p)[3],
+                   int da, int db, int up) {
+    int q[3] = {p[0], p[1], p[2]};
+    q[f.tanA] += da;
+    q[f.tanB] += db;
+    q[f.axis] += up * f.upSign;
+    const int x = wrapi(q[0], kArAtoms);
+    const int y = wrapi(q[1], kArAtoms);
+    const int z = wrapi(q[2], kArAtoms);
+    const SubMask& m = g.mask(x / kSubDim, y / kSubDim, z / kSubDim);
+    const int bit = sub_bit(x % kSubDim, y % kSubDim, z % kSubDim);
+    return ((m.words[bit / 64] >> (bit % 64)) & 1u) != 0u;
+}
+
+bool ar_slab_free(const MacroGrid& g, const GravityFrame& f, const int (&p)[3],
+                  int up, int w) {
+    for (int db = -w / 2; db <= w / 2; ++db)
+        for (int da = -w / 2; da <= w / 2; ++da)
+            if (ar_atom_solid(g, f, p, da, db, up)) return false;
+    return true;
+}
+
+bool ar_supported(const MacroGrid& g, const GravityFrame& f, const int (&p)[3]) {
+    for (int sb = -2; sb <= -1; ++sb)
+        for (int sa = -2; sa <= -1; ++sa) {
+            int solid = 0;
+            for (int db = sb; db < sb + 4; ++db)
+                for (int da = sa; da < sa + 4; ++da)
+                    if (ar_atom_solid(g, f, p, da, db, -1)) ++solid;
+            if (solid < 12) return false;
+        }
+    return true;
+}
+
+bool ar_atom_wet(const World& w, const int (&p)[3]) {
+    const int x = wrapi(p[0], kArAtoms);
+    const int y = wrapi(p[1], kArAtoms);
+    const int z = wrapi(p[2], kArAtoms);
+    const std::size_t ci = macro_index(x / kSubDim, y / kSubDim, z / kSubDim);
+    const SubField<CellType>* sm = w.cached_sub_material();
+    CellType mat = kCellAir;
+    if (sm != nullptr && sm->paged(ci))
+        mat = sm->page(ci)[sub_bit(x % kSubDim, y % kSubDim, z % kSubDim)];
+    else if (w.grid().masks()[ci].empty())
+        mat = w.grid().types()[ci];
+    return mat != kCellAir && material_phase(mat) == MatPhase::Liquid;
+}
+
+bool ar_find_foot(const World& w, const GravityFrame& f, int (&p)[3]) {
+    for (int k = 0; k < kSubDim; ++k, p[f.axis] += f.upSign)
+        if (!ar_atom_solid(w.grid(), f, p, 0, 0, 0) && ar_supported(w.grid(), f, p))
+            return !ar_atom_wet(w, p);
+    return false;
+}
+
+bool ar_home_fits(const MacroGrid& g, const GravityFrame& f, const int (&p)[3]) {
+    for (int k = 0; k < kSubDim; ++k)
+        if (!ar_slab_free(g, f, p, k, 4)) return false;
+    return true;
+}
+
+std::uint16_t ar_mob_fit(const MacroGrid& g, const GravityFrame& f, const int (&p)[3]) {
+    int bestW = 0;
+    int bestH = 0;
+    for (int w = 8; w >= 4; --w) {
+        int h = 0;
+        while (h < 16 && ar_slab_free(g, f, p, h, w)) ++h;
+        if (h > bestH) {
+            bestH = h;
+            bestW = w;
+        }
+    }
+    return bestH >= 4 ? spawn_fit(bestW, bestH) : 0u;
+}
+
+void ar_atom_cell(const int (&p)[3], int (&c)[3]) {
+    for (int i = 0; i < 3; ++i) c[i] = wrapi(p[i], kArAtoms) / kSubDim;
+}
+
+Place ar_place_at(const int (&p)[3]) {
+    return place_of_atoms(wrapi(p[0], kArAtoms), wrapi(p[1], kArAtoms),
+                          wrapi(p[2], kArAtoms));
+}
+
+bool ar_box_holds(const RoomBox& b, const int (&c)[3]) {
+    const int o[3] = {b.x, b.y, b.z};
+    const int s[3] = {b.sx, b.sy, b.sz};
+    for (int i = 0; i < 3; ++i)
+        if (wrapi(c[i] - o[i], kArDim) >= s[i]) return false;
+    return true;
+}
+
+int ar_level_atom(const GravityFrame& f, int cell) {
+    return f.upSign > 0 ? cell * kSubDim : cell * kSubDim + kSubDim - 1;
+}
+
+void ar_box_atom(const GravityFrame& f, const RoomBox& b, int ia, int ib, int k,
+                 int (&p)[3]) {
+    const int o[3] = {b.x, b.y, b.z};
+    const int s[3] = {b.sx, b.sy, b.sz};
+    p[f.tanA] = (o[f.tanA] + ia) * kSubDim + kArAtomTry[k][0];
+    p[f.tanB] = (o[f.tanB] + ib) * kSubDim + kArAtomTry[k][1];
+    p[f.axis] = ar_level_atom(f, f.upSign > 0 ? o[f.axis] : o[f.axis] + s[f.axis] - 1);
+}
+
+bool ar_far_from_lifts(const GravityFrame& f, const int (&c)[3]) {
+    for (int node = 0; node < kFastHubsPerFloor; ++node) {
+        std::uint8_t ca = 0;
+        std::uint8_t cb = 0;
+        fast_hub_cell(node, ca, cb);
+        if (std::abs(wrap_delta(ca, c[f.tanA], kArDim)) < kArLiftClear &&
+            std::abs(wrap_delta(cb, c[f.tanB], kArDim)) < kArLiftClear)
+            return false;
+    }
+    return true;
+}
+
+bool ar_mob_point(const World& w, const GravityFrame& f,
+                  const std::vector<ArPlanned>& plan, int (&p)[3], SpawnPoints& out) {
+    if (!ar_find_foot(w, f, p)) return false;
+    int c[3];
+    ar_atom_cell(p, c);
+    if (!ar_far_from_lifts(f, c)) return false;
+    for (const ArPlanned& r : plan)
+        if (r.use == kArHome && ar_box_holds(r.box, c)) return false;
+    const std::uint16_t fit = ar_mob_fit(w.grid(), f, p);
+    return fit != 0u && spawn_point(out, ar_place_at(p), SpawnWho::Mob, fit);
+}
+
+std::uint32_t ar_home_points(const World& w, const GravityFrame& f, const RoomBox& b,
+                             std::uint32_t salt, SpawnPoints& out) {
+    const int s[3] = {b.sx, b.sy, b.sz};
+    const int na = s[f.tanA];
+    const int nb = s[f.tanB];
+    std::uint32_t placed = 0u;
+    for (int ba = 0; ba < na; ba += kArHomeBlock) {
+        for (int bb = 0; bb < nb; bb += kArHomeBlock) {
+            const int wa = na - ba < kArHomeBlock ? na - ba : kArHomeBlock;
+            const int wb = nb - bb < kArHomeBlock ? nb - bb : kArHomeBlock;
+            const int cells = wa * wb;
+            const int start = static_cast<int>(
+                hash3(salt, static_cast<std::uint32_t>(ba),
+                      static_cast<std::uint32_t>(bb)) %
+                static_cast<std::uint32_t>(cells));
+            bool done = false;
+            for (int n = 0; n < cells && !done; ++n) {
+                const int c = (start + n) % cells;
+                for (int k = 0; k < kArAtomTries && !done; ++k) {
+                    int p[3];
+                    ar_box_atom(f, b, ba + c % wa, bb + c / wa, k, p);
+                    if (!ar_find_foot(w, f, p) || !ar_home_fits(w.grid(), f, p)) continue;
+                    int cell[3];
+                    ar_atom_cell(p, cell);
+                    if (!ar_box_holds(b, cell)) continue;
+                    done = true;
+                    if (spawn_point(out, ar_place_at(p), SpawnWho::Resident)) ++placed;
+                }
+            }
+        }
+    }
+    return placed;
+}
+
+std::uint32_t ar_tech_point(const World& w, const GravityFrame& f,
+                            const std::vector<ArPlanned>& plan, const RoomBox& b,
+                            std::uint32_t salt, SpawnPoints& out) {
+    const int s[3] = {b.sx, b.sy, b.sz};
+    const int na = s[f.tanA];
+    const int cells = na * s[f.tanB];
+    const int start = static_cast<int>(salt % static_cast<std::uint32_t>(cells));
+    for (int n = 0; n < cells; ++n) {
+        const int c = (start + n) % cells;
+        for (int k = 0; k < kArAtomTries; ++k) {
+            int p[3];
+            ar_box_atom(f, b, c % na, c / na, k, p);
+            if (ar_mob_point(w, f, plan, p, out)) return 1u;
+        }
+    }
+    return 0u;
+}
+
+std::uint32_t ar_sector_points(const World& w, const GravityFrame& f,
+                               const std::vector<ArPlanned>& plan, std::uint32_t salt,
+                               SpawnPoints& out) {
+    std::uint32_t placed = 0u;
+    for (int sb = 0; sb < kArDim; sb += kArMobSector) {
+        for (int sa = 0; sa < kArDim; sa += kArMobSector) {
+            for (int t = 0; t < kArMobTries; ++t) {
+                const std::uint32_t h =
+                    hash3(salt, static_cast<std::uint32_t>(sb * kArDim + sa),
+                          static_cast<std::uint32_t>(t));
+                const int k = static_cast<int>((h >> 16) % kArAtomTries);
+                int p[3];
+                p[f.tanA] = (sa + static_cast<int>(h % kArMobSector)) * kSubDim +
+                            kArAtomTry[k][0];
+                p[f.tanB] = (sb + static_cast<int>((h >> 8) % kArMobSector)) * kSubDim +
+                            kArAtomTry[k][1];
+                p[f.axis] = ar_level_atom(f, kArTierWalkZ[(h >> 24) % kArTierCount]);
+                if (ar_mob_point(w, f, plan, p, out)) {
+                    ++placed;
+                    break;
+                }
+            }
+        }
+    }
+    return placed;
+}
+
 }
 
 void archive_declare_rules(World& world, int, std::uint32_t) {
@@ -1124,113 +1461,35 @@ std::uint32_t archive_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
 std::uint32_t archive_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     std::uint32_t count = 0u;
     std::uint32_t idx = 0u;
-
-    auto decl = [&](int x, int y, int z, int sx, int sy, int sz,
-                    std::uint16_t tags,
-                    const std::array<std::int16_t, kVerbCount>& v) {
-        RoomBox b;
-        b.x = static_cast<std::uint8_t>(wrap_macro(x));
-        b.y = static_cast<std::uint8_t>(wrap_macro(y));
-        b.z = static_cast<std::uint8_t>(z);
-        b.sx = static_cast<std::uint8_t>(sx);
-        b.sy = static_cast<std::uint8_t>(sy);
-        b.sz = static_cast<std::uint8_t>(sz);
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, idx++, tags);
-        if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom)
-            ++count;
-    };
-
-    std::array<std::int16_t, kVerbCount> vShelter{};
-    vShelter[kVerbShelter] = 40;
-    vShelter[kVerbStore] = 20;
-    vShelter[kVerbDrink] = 10;
-
-    std::array<std::int16_t, kVerbCount> vFoyer{};
-    vFoyer[kVerbSocial] = 12;
-    vFoyer[kVerbDrink] = 8;
-
-    std::array<std::int16_t, kVerbCount> vAqua{};
-    vAqua[kVerbStore] = 24;
-    vAqua[kVerbSocial] = 8;
-
-    std::array<std::int16_t, kVerbCount> vStack{};
-    vStack[kVerbStore] = 30;
-
-    std::array<std::int16_t, kVerbCount> vBreak{};
-    vBreak[kVerbEat] = 10;
-    vBreak[kVerbDrink] = 12;
-    vBreak[kVerbToilet] = 14;
-    vBreak[kVerbSleep] = 8;
-
-    std::array<std::int16_t, kVerbCount> vReading{};
-    vReading[kVerbSocial] = 16;
-    vReading[kVerbStore] = 22;
-    vReading[kVerbDrink] = 10;
-    vReading[kVerbSleep] = 6;
-
-    std::array<std::int16_t, kVerbCount> vCryo{};
-    vCryo[kVerbStore] = 18;
-    vCryo[kVerbDrink] = 8;
-
-    std::array<std::int16_t, kVerbCount> vWc{};
-    vWc[kVerbToilet] = 22;
-    vWc[kVerbDrink] = 6;
-
-    std::array<std::int16_t, kVerbCount> vChief{};
-    vChief[kVerbSocial] = 14;
-    vChief[kVerbStore] = 20;
-    vChief[kVerbSleep] = 6;
-
-    for (const ArHubInfo& h : kArHubs) {
-        decl(h.shelter.x0 + 1, h.shelter.y0 + 1, 3,
-             h.shelter.x1 - h.shelter.x0 - 1,
-             h.shelter.y1 - h.shelter.y0 - 1, 3, kRoomTagHermetic, vShelter);
-    }
-
-    decl(34, 46, 3, 8, 5, 4, 0u, vFoyer);
-    decl(68, 46, 3, 8, 5, 4, 0u, vFoyer);
-    decl(34, 78, 3, 8, 6, 4, 0u, vFoyer);
-    decl(96, 62, 3, 8, 6, 4, 0u, vFoyer);
-
-    decl(kArAquaWest.x0 + 2, kArAquaWest.y0 + 2, 3, 26, 28, 7, 0u, vAqua);
-    decl(kArAquaEast.x0 + 2, kArAquaEast.y0 + 2, 3, 26, 28, 7, 0u, vAqua);
-    decl(kArAquaWest.x0 + 2, kArAquaWest.y0 + 2, 11, 26, 28, 6, 0u, vAqua);
-    decl(kArAquaEast.x0 + 2, kArAquaEast.y0 + 2, 11, 26, 28, 6, 0u, vAqua);
-
-    static constexpr int kZoneCoords[8][2] = {
-        {64, 30}, {100, 12}, {102, 50}, {32, 62},
-        {42, 106}, {64, 100}, {12, 48}, {110, 112},
-    };
-    for (int i = 0; i < 8; ++i) {
-        for (int ti = 0; ti < kArTierCount; ++ti) {
-            const int z = kArTierWalkZ[ti];
-            const auto& verbs =
-                ((i == 1 || i == 4) && ti == 0)
-                    ? vBreak
-                    : (((i == 0 || i == 3) && ti == 0) ? vReading : vStack);
-            decl(kZoneCoords[i][0], kZoneCoords[i][1], z, 10, 10, 4, 0u, verbs);
-        }
-    }
-
-    decl(29, 22, 1, 20, 5, 1, 0u, vStack);
-    decl(93, 86, 1, 20, 5, 1, 0u, vStack);
-    decl(11, 11, 19, 4, 10, 4, 0u, vFoyer);
-    decl(75, 75, 19, 4, 10, 4, 0u, vFoyer);
-
-    for (const ArRect& cy : kArCryoYards)
-        decl(cy.x0, cy.y0, 3, 5, 5, 3, 0u, vCryo);
-
-    decl(33, 107, 3, 8, 5, 3, 0u, vWc);
-    const ArRect s1Zone = ar_pick_s1(number, seed);
-    decl(s1Zone.x0, s1Zone.y0, 3, s1Zone.x1 - s1Zone.x0,
-         s1Zone.y1 - s1Zone.y0, 4, kRoomTagHermetic, vStack);
-    const ArRect s2Zone = ar_pick_s2(number, seed);
-    decl(s2Zone.x0, s2Zone.y0, 3, s2Zone.x1 - s2Zone.x0,
-         s2Zone.y1 - s2Zone.y0, 4, kRoomTagHermetic, vStack);
-    decl(61, 31, 3, 2, 4, 4, 0u, vChief);
-
+    ar_room_plan(number, seed,
+                 [&](const RoomBox& b, std::uint16_t tags,
+                     const std::array<std::int16_t, kVerbCount>& v, std::uint8_t) {
+                     const std::uint16_t owner =
+                         floor_room_owner(seed, number, idx++, tags);
+                     if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom)
+                         ++count;
+                 });
     return count;
+}
+
+std::uint32_t archive_points(const World& world, int number, std::uint32_t seed,
+                             SpawnPoints& out) {
+    const GravityFrame f = regime_frame(kArchiveGravity);
+    std::vector<ArPlanned> plan;
+    ar_room_plan(number, seed,
+                 [&](const RoomBox& b, std::uint16_t,
+                     const std::array<std::int16_t, kVerbCount>&, std::uint8_t use) {
+                     plan.push_back(ArPlanned{b, use});
+                 });
+    const std::uint32_t salt = hash2(seed, static_cast<std::uint32_t>(number));
+    std::uint32_t placed = 0u;
+    for (std::size_t i = 0; i < plan.size(); ++i) {
+        const std::uint32_t rs = hash2(salt, static_cast<std::uint32_t>(i));
+        placed += plan[i].use == kArHome
+                      ? ar_home_points(world, f, plan[i].box, rs, out)
+                      : ar_tech_point(world, f, plan, plan[i].box, rs, out);
+    }
+    return placed + ar_sector_points(world, f, plan, salt, out);
 }
 
 }
