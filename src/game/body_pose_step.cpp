@@ -405,7 +405,8 @@ void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entit
                             ? kMeshSphere
                             : kMeshBox);
         p.layer = silFirst != kMeshNone ? body_part_layer(*ap, i) : 0;
-        p.matId = 0;
+        p.matId = kFormSegs[def.first + i].matId;
+        p.held = 0;
     }
     ++out.posed;
     out.parts += n;
@@ -434,6 +435,7 @@ void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entit
         p.mesh = prop_mesh(d);
         p.layer = prop_layer(d);
         p.matId = d.matId;
+        p.held = 1;
         ++out.things;
     }
 }

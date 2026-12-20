@@ -1,55 +1,55 @@
-form,seg,role,socket,parent,prim,ox,oy,oz,jx,jy,jz,sx,sy,sz,mass_frac,rope,note
-humanoid,pelvis,core,,,box,0,0,0,,,,0.125,0.2125,0.05,0.14,0,корень: на нём лут/интеракция/сейв; оси долей — перёд/лево/верх кадра тела; x/y — доли ширины W; z — доли роста H
-humanoid,torso,rigid,,pelvis,box,0,0,0.1889,0,0,0.05,0.1375,0.2125,0.1389,0.32,0,торс 0.50 м над тазом; сустав — пояс
-humanoid,head,sense,,torso,sphere,0,0,0.40,0,0,0.3278,0.0611,0.0611,0.0611,0.08,0,голова: радиус H/16.4 (0.11 м при 1.8); сустав — шея на верху торса
-humanoid,arm_l,grasp,0,torso,box,0,0.25,0.1278,0,0.25,0.3056,0.0625,0.0625,0.1778,0.06,0,рука целиком висит от плеча; кисть на 0.81 м от подошвы
-humanoid,arm_r,grasp,1,torso,box,0,-0.25,0.1278,0,-0.25,0.3056,0.0625,0.0625,0.1778,0.06,0,зеркало левой
-humanoid,leg_l,support,,pelvis,box,0,0.1125,-0.275,0,0.1125,-0.05,0.10,0.10,0.225,0.17,0,нога целиком от бедра до подошвы (низ AABB)
-humanoid,leg_r,support,,pelvis,box,0,-0.1125,-0.275,0,-0.1125,-0.05,0.10,0.10,0.225,0.17,0,зеркало левой
-hunched,pelvis,core,,,box,-0.0476,0.0000,-0.0562,,,,0.4118,0.4436,0.2921,0.14,0,A1 mob form hunched.pelvis
-hunched,torso,rigid,,pelvis,box,0.0039,0.0213,0.1941,-0.0357,0.0000,0.0062,0.4265,0.4772,0.2645,0.34,0,A1 mob form hunched.torso
-hunched,head,sense,,torso,box,0.2371,0.0374,0.2987,0.2381,0.0000,0.2312,0.2614,0.1985,0.1219,0.08,0,A1 mob form hunched.head
-hunched,arm_l,grasp,,torso,box,0.2235,0.2816,0.0477,0.1190,0.2381,0.1875,0.2750,0.2169,0.2423,0.08,0,A1 mob form hunched.arm_l
-hunched,arm_r,grasp,,torso,box,0.1479,-0.2362,-0.1165,0.1190,-0.2381,0.1875,0.3506,0.2623,0.3633,0.08,0,A1 mob form hunched.arm_r
-hunched,leg_l,support,,pelvis,box,0.0829,0.1960,-0.2423,-0.0357,0.1310,-0.0687,0.2714,0.2553,0.2562,0.14,0,A1 mob form hunched.leg_l
-hunched,leg_r,support,,pelvis,box,-0.1094,-0.1817,-0.2579,-0.0357,-0.1310,-0.0687,0.2665,0.1682,0.2406,0.14,0,A1 mob form hunched.leg_r
-stalker,pelvis,core,,,box,-0.2024,0.0000,-0.1500,,,,0.1673,0.1932,0.0738,0.14,0,A1 mob form stalker.pelvis
-stalker,torso,rigid,,pelvis,box,0.0067,0.0000,-0.0273,-0.1310,0.0000,-0.1250,0.2655,0.1968,0.1594,0.34,0,A1 mob form stalker.torso
-stalker,head,sense,,torso,box,0.2834,0.0000,0.0664,0.2024,0.0000,0.0437,0.1721,0.0958,0.0746,0.08,0,A1 mob form stalker.head
-stalker,arm_l,grasp,,torso,box,0.2103,0.2103,-0.2237,0.1310,0.2024,-0.0125,0.2376,0.1313,0.2701,0.08,0,A1 mob form stalker.arm_l
-stalker,arm_r,grasp,,torso,box,0.2103,-0.2091,-0.2237,0.1310,-0.2024,-0.0125,0.2376,0.1326,0.2701,0.08,0,A1 mob form stalker.arm_r
-stalker,leg_l,support,,pelvis,box,-0.1369,0.1570,-0.2994,-0.2143,0.1429,-0.1625,0.1869,0.1046,0.1944,0.14,0,A1 mob form stalker.leg_l
-stalker,leg_r,support,,pelvis,box,-0.1369,-0.1560,-0.2994,-0.2143,-0.1429,-0.1625,0.1869,0.1036,0.1944,0.14,0,A1 mob form stalker.leg_r
-quadruped,pelvis,core,,,box,-0.1905,0.0000,-0.1562,,,,0.2848,0.1589,0.1695,0.14,0,A1 mob form quadruped.pelvis
-quadruped,torso,rigid,,pelvis,box,0.0594,0.0072,-0.0568,-0.0476,0.0000,-0.1375,0.2246,0.2543,0.1485,0.34,0,A1 mob form quadruped.torso
-quadruped,head,sense,,torso,box,0.3105,-0.0000,-0.0064,0.2381,0.0000,-0.0312,0.1880,0.1448,0.1014,0.08,0,A1 mob form quadruped.head
-quadruped,arm_l,grasp,,torso,box,0.2168,0.1625,-0.2744,0.1667,0.1607,-0.1375,0.1596,0.0994,0.2194,0.08,0,A1 mob form quadruped.arm_l
-quadruped,arm_r,grasp,,torso,box,0.2168,-0.1625,-0.2744,0.1667,-0.1607,-0.1375,0.1596,0.0994,0.2194,0.08,0,A1 mob form quadruped.arm_r
-quadruped,leg_l,support,,pelvis,box,-0.2012,0.1536,-0.2869,-0.2143,0.1488,-0.1625,0.1464,0.1048,0.2069,0.14,0,A1 mob form quadruped.leg_l
-quadruped,leg_r,support,,pelvis,box,-0.2012,-0.1536,-0.2869,-0.2143,-0.1488,-0.1625,0.1464,0.1048,0.2069,0.14,0,A1 mob form quadruped.leg_r
-crawler,pelvis,core,,,box,-0.1333,0.0000,-0.0571,,,,0.2367,0.1985,0.1549,0.14,0,A1 mob form crawler.pelvis
-crawler,torso,rigid,,pelvis,box,0.0538,0.0000,-0.0098,-0.0167,0.0000,-0.0286,0.1827,0.2242,0.1275,0.34,0,A1 mob form crawler.torso
-crawler,head,sense,,torso,box,0.2630,0.0000,0.0417,0.1833,0.0000,0.0143,0.1745,0.1259,0.1207,0.08,0,A1 mob form crawler.head
-crawler,arm_l,grasp,,torso,box,0.2759,0.3038,-0.1559,0.1167,0.1833,-0.0286,0.2090,0.1630,0.3426,0.08,0,A1 mob form crawler.arm_l
-crawler,arm_r,grasp,,torso,box,0.2574,-0.3005,-0.1416,0.1167,-0.1833,-0.0286,0.1941,0.1594,0.3569,0.08,0,A1 mob form crawler.arm_r
-crawler,leg_l,support,,pelvis,box,-0.2598,0.2996,-0.1631,-0.1167,0.1667,-0.0571,0.1929,0.1755,0.3354,0.14,0,A1 mob form crawler.leg_l
-crawler,leg_r,support,,pelvis,box,-0.2682,-0.2908,-0.1488,-0.1167,-0.1667,-0.0571,0.2012,0.1691,0.3497,0.14,0,A1 mob form crawler.leg_r
-eye,pelvis,core,,,sphere,0.0714,0.0000,0.1273,,,,0.1655,0.1655,0.1655,0.38,0,A1 mob form eye.pelvis
-eye,torso,rigid,,pelvis,box,-0.1204,-0.0005,0.1272,-0.0286,0.0000,0.1273,0.3209,0.3410,0.2171,0.26,0,A1 mob form eye.torso
-eye,head,sense,,torso,box,0.0390,0.0000,0.3195,0.0429,0.0000,0.2636,0.1773,0.3863,0.1549,0.16,0,A1 mob form eye.head
-eye,arm_l,grasp,,torso,box,-0.0203,0.1745,-0.2067,-0.0000,0.1571,-0.0182,0.1332,0.1561,0.2425,0.10,0,A1 mob form eye.arm_l
-eye,arm_r,grasp,,torso,box,-0.0215,-0.1755,-0.2067,-0.0000,-0.1571,-0.0182,0.1333,0.1568,0.2425,0.10,0,A1 mob form eye.arm_r
-automaton,pelvis,core,,,box,-0.0182,0.0000,-0.0400,,,,0.2586,0.2909,0.1285,0.14,0,A1 mob form automaton.pelvis
-automaton,torso,rigid,,pelvis,box,-0.0221,-0.0000,0.2230,-0.0182,0.0000,0.0350,0.4643,0.4296,0.2211,0.34,0,A1 mob form automaton.torso
-automaton,head,sense,,torso,box,0.1468,0.0000,0.4025,0.1273,0.0000,0.3200,0.1850,0.1613,0.0960,0.08,0,A1 mob form automaton.head
-automaton,arm_l,grasp,,torso,box,0.1465,0.3605,0.1455,0.0455,0.3545,0.2500,0.3520,0.1380,0.1720,0.08,0,A1 mob form automaton.arm_l
-automaton,arm_r,grasp,,torso,box,0.0535,-0.3472,0.0266,0.0455,-0.3545,0.2500,0.2153,0.1513,0.2959,0.08,0,A1 mob form automaton.arm_r
-automaton,leg_l,support,,pelvis,box,0.0864,0.2346,-0.2527,-0.0182,0.1818,-0.0700,0.3045,0.1481,0.2452,0.14,0,A1 mob form automaton.leg_l
-automaton,leg_r,support,,pelvis,box,-0.0227,-0.2346,-0.2527,-0.0182,-0.1818,-0.0700,0.3045,0.1481,0.2452,0.14,0,A1 mob form automaton.leg_r
-hulk,pelvis,core,,,box,-0.0444,0.0000,-0.0588,,,,0.3272,0.2564,0.1596,0.14,0,A1 mob form hulk.pelvis
-hulk,torso,rigid,,pelvis,box,0.0041,0.0155,0.2332,-0.0222,0.0000,0.0176,0.4944,0.4830,0.2653,0.34,0,A1 mob form hulk.torso
-hulk,head,sense,,torso,box,0.2324,0.0017,0.3764,0.2000,0.0000,0.3294,0.2085,0.1726,0.0927,0.08,0,A1 mob form hulk.head
-hulk,arm_l,grasp,,torso,box,0.1887,0.3037,0.0637,0.0778,0.4000,0.2529,0.2907,0.1948,0.2406,0.08,0,A1 mob form hulk.arm_l
-hulk,arm_r,grasp,,torso,box,0.1168,-0.3011,0.0859,0.0778,-0.4000,0.2529,0.3094,0.1974,0.2454,0.08,0,A1 mob form hulk.arm_r
-hulk,leg_l,support,,pelvis,box,0.0853,0.1999,-0.2597,-0.0444,0.1778,-0.1000,0.3114,0.1842,0.2388,0.14,0,A1 mob form hulk.leg_l
-hulk,leg_r,support,,pelvis,box,-0.0388,-0.2081,-0.2584,-0.0444,-0.1778,-0.1000,0.3244,0.1877,0.2401,0.14,0,A1 mob form hulk.leg_r
+form,seg,role,socket,parent,prim,ox,oy,oz,jx,jy,jz,sx,sy,sz,mass_frac,rope,mat,note
+humanoid,pelvis,core,,,box,0,0,0,,,,0.125,0.2125,0.05,0.14,0,flesh,корень: на нём лут/интеракция/сейв; оси долей — перёд/лево/верх кадра тела; x/y — доли ширины W; z — доли роста H
+humanoid,torso,rigid,,pelvis,box,0,0,0.1889,0,0,0.05,0.1375,0.2125,0.1389,0.32,0,flesh,торс 0.50 м над тазом; сустав — пояс
+humanoid,head,sense,,torso,sphere,0,0,0.40,0,0,0.3278,0.0611,0.0611,0.0611,0.08,0,flesh,голова: радиус H/16.4 (0.11 м при 1.8); сустав — шея на верху торса
+humanoid,arm_l,grasp,0,torso,box,0,0.25,0.1278,0,0.25,0.3056,0.0625,0.0625,0.1778,0.06,0,flesh,рука целиком висит от плеча; кисть на 0.81 м от подошвы
+humanoid,arm_r,grasp,1,torso,box,0,-0.25,0.1278,0,-0.25,0.3056,0.0625,0.0625,0.1778,0.06,0,flesh,зеркало левой
+humanoid,leg_l,support,,pelvis,box,0,0.1125,-0.275,0,0.1125,-0.05,0.10,0.10,0.225,0.17,0,flesh,нога целиком от бедра до подошвы (низ AABB)
+humanoid,leg_r,support,,pelvis,box,0,-0.1125,-0.275,0,-0.1125,-0.05,0.10,0.10,0.225,0.17,0,flesh,зеркало левой
+hunched,pelvis,core,,,box,-0.0476,0.0000,-0.0562,,,,0.4118,0.4436,0.2921,0.14,0,flesh,A1 mob form hunched.pelvis
+hunched,torso,rigid,,pelvis,box,0.0039,0.0213,0.1941,-0.0357,0.0000,0.0062,0.4265,0.4772,0.2645,0.34,0,flesh,A1 mob form hunched.torso
+hunched,head,sense,,torso,box,0.2371,0.0374,0.2987,0.2381,0.0000,0.2312,0.2614,0.1985,0.1219,0.08,0,flesh,A1 mob form hunched.head
+hunched,arm_l,grasp,,torso,box,0.2235,0.2816,0.0477,0.1190,0.2381,0.1875,0.2750,0.2169,0.2423,0.08,0,flesh,A1 mob form hunched.arm_l
+hunched,arm_r,grasp,,torso,box,0.1479,-0.2362,-0.1165,0.1190,-0.2381,0.1875,0.3506,0.2623,0.3633,0.08,0,flesh,A1 mob form hunched.arm_r
+hunched,leg_l,support,,pelvis,box,0.0829,0.1960,-0.2423,-0.0357,0.1310,-0.0687,0.2714,0.2553,0.2562,0.14,0,flesh,A1 mob form hunched.leg_l
+hunched,leg_r,support,,pelvis,box,-0.1094,-0.1817,-0.2579,-0.0357,-0.1310,-0.0687,0.2665,0.1682,0.2406,0.14,0,flesh,A1 mob form hunched.leg_r
+stalker,pelvis,core,,,box,-0.2024,0.0000,-0.1500,,,,0.1673,0.1932,0.0738,0.14,0,flesh,A1 mob form stalker.pelvis
+stalker,torso,rigid,,pelvis,box,0.0067,0.0000,-0.0273,-0.1310,0.0000,-0.1250,0.2655,0.1968,0.1594,0.34,0,flesh,A1 mob form stalker.torso
+stalker,head,sense,,torso,box,0.2834,0.0000,0.0664,0.2024,0.0000,0.0437,0.1721,0.0958,0.0746,0.08,0,flesh,A1 mob form stalker.head
+stalker,arm_l,grasp,,torso,box,0.2103,0.2103,-0.2237,0.1310,0.2024,-0.0125,0.2376,0.1313,0.2701,0.08,0,flesh,A1 mob form stalker.arm_l
+stalker,arm_r,grasp,,torso,box,0.2103,-0.2091,-0.2237,0.1310,-0.2024,-0.0125,0.2376,0.1326,0.2701,0.08,0,flesh,A1 mob form stalker.arm_r
+stalker,leg_l,support,,pelvis,box,-0.1369,0.1570,-0.2994,-0.2143,0.1429,-0.1625,0.1869,0.1046,0.1944,0.14,0,flesh,A1 mob form stalker.leg_l
+stalker,leg_r,support,,pelvis,box,-0.1369,-0.1560,-0.2994,-0.2143,-0.1429,-0.1625,0.1869,0.1036,0.1944,0.14,0,flesh,A1 mob form stalker.leg_r
+quadruped,pelvis,core,,,box,-0.1905,0.0000,-0.1562,,,,0.2848,0.1589,0.1695,0.14,0,flesh,A1 mob form quadruped.pelvis
+quadruped,torso,rigid,,pelvis,box,0.0594,0.0072,-0.0568,-0.0476,0.0000,-0.1375,0.2246,0.2543,0.1485,0.34,0,flesh,A1 mob form quadruped.torso
+quadruped,head,sense,,torso,box,0.3105,-0.0000,-0.0064,0.2381,0.0000,-0.0312,0.1880,0.1448,0.1014,0.08,0,flesh,A1 mob form quadruped.head
+quadruped,arm_l,grasp,,torso,box,0.2168,0.1625,-0.2744,0.1667,0.1607,-0.1375,0.1596,0.0994,0.2194,0.08,0,flesh,A1 mob form quadruped.arm_l
+quadruped,arm_r,grasp,,torso,box,0.2168,-0.1625,-0.2744,0.1667,-0.1607,-0.1375,0.1596,0.0994,0.2194,0.08,0,flesh,A1 mob form quadruped.arm_r
+quadruped,leg_l,support,,pelvis,box,-0.2012,0.1536,-0.2869,-0.2143,0.1488,-0.1625,0.1464,0.1048,0.2069,0.14,0,flesh,A1 mob form quadruped.leg_l
+quadruped,leg_r,support,,pelvis,box,-0.2012,-0.1536,-0.2869,-0.2143,-0.1488,-0.1625,0.1464,0.1048,0.2069,0.14,0,flesh,A1 mob form quadruped.leg_r
+crawler,pelvis,core,,,box,-0.1333,0.0000,-0.0571,,,,0.2367,0.1985,0.1549,0.14,0,flesh,A1 mob form crawler.pelvis
+crawler,torso,rigid,,pelvis,box,0.0538,0.0000,-0.0098,-0.0167,0.0000,-0.0286,0.1827,0.2242,0.1275,0.34,0,flesh,A1 mob form crawler.torso
+crawler,head,sense,,torso,box,0.2630,0.0000,0.0417,0.1833,0.0000,0.0143,0.1745,0.1259,0.1207,0.08,0,flesh,A1 mob form crawler.head
+crawler,arm_l,grasp,,torso,box,0.2759,0.3038,-0.1559,0.1167,0.1833,-0.0286,0.2090,0.1630,0.3426,0.08,0,flesh,A1 mob form crawler.arm_l
+crawler,arm_r,grasp,,torso,box,0.2574,-0.3005,-0.1416,0.1167,-0.1833,-0.0286,0.1941,0.1594,0.3569,0.08,0,flesh,A1 mob form crawler.arm_r
+crawler,leg_l,support,,pelvis,box,-0.2598,0.2996,-0.1631,-0.1167,0.1667,-0.0571,0.1929,0.1755,0.3354,0.14,0,flesh,A1 mob form crawler.leg_l
+crawler,leg_r,support,,pelvis,box,-0.2682,-0.2908,-0.1488,-0.1167,-0.1667,-0.0571,0.2012,0.1691,0.3497,0.14,0,flesh,A1 mob form crawler.leg_r
+eye,pelvis,core,,,sphere,0.0714,0.0000,0.1273,,,,0.1655,0.1655,0.1655,0.38,0,flesh,A1 mob form eye.pelvis
+eye,torso,rigid,,pelvis,box,-0.1204,-0.0005,0.1272,-0.0286,0.0000,0.1273,0.3209,0.3410,0.2171,0.26,0,flesh,A1 mob form eye.torso
+eye,head,sense,,torso,box,0.0390,0.0000,0.3195,0.0429,0.0000,0.2636,0.1773,0.3863,0.1549,0.16,0,flesh,A1 mob form eye.head
+eye,arm_l,grasp,,torso,box,-0.0203,0.1745,-0.2067,-0.0000,0.1571,-0.0182,0.1332,0.1561,0.2425,0.10,0,flesh,A1 mob form eye.arm_l
+eye,arm_r,grasp,,torso,box,-0.0215,-0.1755,-0.2067,-0.0000,-0.1571,-0.0182,0.1333,0.1568,0.2425,0.10,0,flesh,A1 mob form eye.arm_r
+automaton,pelvis,core,,,box,-0.0182,0.0000,-0.0400,,,,0.2586,0.2909,0.1285,0.14,0,flesh,A1 mob form automaton.pelvis
+automaton,torso,rigid,,pelvis,box,-0.0221,-0.0000,0.2230,-0.0182,0.0000,0.0350,0.4643,0.4296,0.2211,0.34,0,flesh,A1 mob form automaton.torso
+automaton,head,sense,,torso,box,0.1468,0.0000,0.4025,0.1273,0.0000,0.3200,0.1850,0.1613,0.0960,0.08,0,flesh,A1 mob form automaton.head
+automaton,arm_l,grasp,,torso,box,0.1465,0.3605,0.1455,0.0455,0.3545,0.2500,0.3520,0.1380,0.1720,0.08,0,flesh,A1 mob form automaton.arm_l
+automaton,arm_r,grasp,,torso,box,0.0535,-0.3472,0.0266,0.0455,-0.3545,0.2500,0.2153,0.1513,0.2959,0.08,0,flesh,A1 mob form automaton.arm_r
+automaton,leg_l,support,,pelvis,box,0.0864,0.2346,-0.2527,-0.0182,0.1818,-0.0700,0.3045,0.1481,0.2452,0.14,0,flesh,A1 mob form automaton.leg_l
+automaton,leg_r,support,,pelvis,box,-0.0227,-0.2346,-0.2527,-0.0182,-0.1818,-0.0700,0.3045,0.1481,0.2452,0.14,0,flesh,A1 mob form automaton.leg_r
+hulk,pelvis,core,,,box,-0.0444,0.0000,-0.0588,,,,0.3272,0.2564,0.1596,0.14,0,flesh,A1 mob form hulk.pelvis
+hulk,torso,rigid,,pelvis,box,0.0041,0.0155,0.2332,-0.0222,0.0000,0.0176,0.4944,0.4830,0.2653,0.34,0,flesh,A1 mob form hulk.torso
+hulk,head,sense,,torso,box,0.2324,0.0017,0.3764,0.2000,0.0000,0.3294,0.2085,0.1726,0.0927,0.08,0,flesh,A1 mob form hulk.head
+hulk,arm_l,grasp,,torso,box,0.1887,0.3037,0.0637,0.0778,0.4000,0.2529,0.2907,0.1948,0.2406,0.08,0,flesh,A1 mob form hulk.arm_l
+hulk,arm_r,grasp,,torso,box,0.1168,-0.3011,0.0859,0.0778,-0.4000,0.2529,0.3094,0.1974,0.2454,0.08,0,flesh,A1 mob form hulk.arm_r
+hulk,leg_l,support,,pelvis,box,0.0853,0.1999,-0.2597,-0.0444,0.1778,-0.1000,0.3114,0.1842,0.2388,0.14,0,flesh,A1 mob form hulk.leg_l
+hulk,leg_r,support,,pelvis,box,-0.0388,-0.2081,-0.2584,-0.0444,-0.1778,-0.1000,0.3244,0.1877,0.2401,0.14,0,flesh,A1 mob form hulk.leg_r

@@ -518,7 +518,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                             bp != nullptr && bp->count > 0u) {
                             for (std::uint8_t i = bp->count; i > 0u; --i) {
                                 const BodyPart& part = bp->part[i - 1u];
-                                if (part.matId == 0u) continue;
+                                if (part.held == 0u) continue;
                                 mPos = wrap_pos(
                                     part.pos +
                                         quat_rotate(part.q, vec3{part.half.x + 0.05f, 0.0f, 0.01f}),

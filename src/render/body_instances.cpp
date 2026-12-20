@@ -107,9 +107,9 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
                 const BodyPart& p = bp->part[i];
                 if (e == seatOf && seatNode == i) continue;
                 if (!vec3_finite(p.pos) || !vec3_finite(p.half) || !quat_valid(p.q)) continue;
-                stamp_look(inst, p.matId != 0 ? nullptr : ap, p.layer);
-                inst.matId = p.matId;
-                inst.color = p.matId != 0 ? game::prop_material_color(p.matId) : rr.color;
+                stamp_look(inst, p.held != 0 ? nullptr : ap, p.layer);
+                inst.matId = p.held != 0 ? p.matId : 0;
+                inst.color = p.held != 0 ? game::prop_material_color(p.matId) : rr.color;
                 inst.origin = p.pos + shift;
                 inst.rot = quat_normalize(p.q);
                 inst.scale = p.half * 2.0f;

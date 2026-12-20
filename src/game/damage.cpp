@@ -236,9 +236,11 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                 static_cast<std::uint32_t>(entt::to_integral(target)) ^
                 (static_cast<std::uint32_t>(before) << 16) ^
                 static_cast<std::uint32_t>(out.applied);
-            if (particles)
-                particles->push(tt->pos + up * 0.9f, dir, particle_row("blood"),
-                                static_cast<std::uint8_t>(drops), material_row("blood"), seed);
+            if (particles != nullptr)
+                if (const BodyParts* bp = reg.try_get<const BodyParts>(target);
+                    bp != nullptr && bp->count > 0u)
+                    push_broken(*particles, bp->part[0].matId, tt->pos + up * 0.9f, dir,
+                                static_cast<std::uint32_t>(out.applied), seed);
             if (bleeds) {
                 const CellStep down = regime_down(stain->world->gravity().effective_regime());
                 const vec3 bias{static_cast<float>(down.x) * 0.35f,

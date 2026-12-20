@@ -55,6 +55,20 @@ def main():
     if not rows:
         die("no rows")
 
+    with open(os.path.join(os.path.dirname(CSV_PATH), "materials.csv"),
+              encoding="utf-8", newline="") as fh:
+        mat_rows = list(csv.DictReader(fh))
+    mat_id = {m["name"].strip(): int(m["id"]) for m in mat_rows}
+    mat_solid = {m["name"].strip(): m["phase"].strip() == "solid" for m in mat_rows}
+    for r in rows:
+        m = r["mat"].strip()
+        if m not in mat_id:
+            die("form %s segment %s: mat %r is not a materials.csv row"
+                % (r["form"].strip(), r["seg"].strip(), m))
+        if not mat_solid[m]:
+            die("form %s segment %s: mat %r is not solid — тело сделано из твёрдого"
+                % (r["form"].strip(), r["seg"].strip(), m))
+
     forms = []           # [(name, [row, ...]), ...] in first-seen order
     index = {}
     for r in rows:
@@ -176,6 +190,7 @@ struct FormSegDef {
     float sx, sy, sz;       // полугабарит в долях (W, W, H); сфера — sx от H
     float massFrac;         // доля полной массы тела
     std::uint8_t rope;      // 1 — связь только тянет (верёвка), 0 — штанга
+    std::uint8_t matId;     // вещество сегмента — строка materials.csv по имени
 };
 
 struct FormDef {
@@ -218,7 +233,7 @@ struct FormDef {
                 sock = r["socket"].strip()
                 fh.write('    {"%s", %s, FormPrim::%s, FormRole::%s, %s, '
                          '%s, %s, %s, %s, %s, %s, '
-                         '%s, %s, %s, %s, %s},  // %s\n'
+                         '%s, %s, %s, %s, %s, %du},  // %s\n'
                          % (r["seg"].strip(), pidx,
                             "Sphere" if r["prim"].strip() == "sphere" else "Box",
                             role[0].upper() + role[1:],
@@ -229,6 +244,7 @@ struct FormDef {
                             flt(r["sx"]), flt(r["sy"]), flt(r["sz"]),
                             flt(r["mass_frac"]),
                             str(int(r["rope"].strip())),
+                            mat_id[r["mat"].strip()],
                             # Провенанс строки — комментарием у сегмента:
                             # автор видит в таблице, откуда число.
                             r["note"].strip()))

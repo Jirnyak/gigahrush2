@@ -165,6 +165,7 @@ struct BodyPart {
     std::uint16_t mesh = kMeshBox;
     std::uint16_t layer = 0;      // слой атласа вида (И5в), 0 — цвет Renderable
     std::uint8_t matId = 0;
+    std::uint8_t held = 0;
 };
 struct BodyParts {
     std::uint8_t count = 0;
