@@ -9,6 +9,7 @@
 #include "ecs/components.h"
 #include "game/condition.h"
 #include "game/damage.h"
+#include "game/deed.h"
 #include "game/desire.h"
 #include "game/item_table.h"
 #include "game/npc_ref.h"
@@ -321,7 +322,12 @@ ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option) {
                 const PerkId gift = static_cast<PerkId>(picked->what.object.id);
                 PerkMask one;
                 perk_add(one, gift);
-                grant_perk(*ctx.reg, *ctx.pool, ctx.player, gift, one);
+                if (grant_perk(*ctx.reg, *ctx.pool, ctx.player, gift, one) && ctx.bus != nullptr &&
+                    ctx.reg->valid(ctx.npcBody)) {
+                    const Transform* tr = ctx.reg->try_get<const Transform>(ctx.npcBody);
+                    deed_publish(*ctx.bus, picked->what, ctx.npcBody,
+                                 tr != nullptr ? tr->pos : vec3{}, ctx.tick);
+                }
             }
             break;
         case VerbDoor::None:
