@@ -173,8 +173,6 @@ struct GameUiDispatchCtx {
 
     const char* deedNote = nullptr;
     std::uint64_t deedNoteAt = 0;
-    const char* speechLine = nullptr;
-    game::SpeechSituation speechSit = game::SpeechSituation::Ambient;
     const char* saveLine = nullptr;
     std::uint64_t saveLineAt = 0;
     const char* elevDiagLine = nullptr;

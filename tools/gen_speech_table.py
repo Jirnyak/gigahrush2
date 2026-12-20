@@ -300,28 +300,19 @@ def main():
                     % (sit, fac, total))
 
     text_rows = []
-    meta_rows = []
     for si, slot, _is_cond, _negp, text, sit, fac, wi, vi, ai, pr, fl in parsed:
         text_rows.append("    /* %-7s %-11s */ %s," % (sit, fac, cpp_string(text)))
-        w_tok = "kNoCond" if wi == 0xFFFF else ("%uu" % wi)
-        v_tok = "kVerbNone" if vi == 0xFF else ("%uu" % vi)
-        a_tok = "kVerbNone" if ai == 0xFF else ("%uu" % ai)
-        meta_rows.append("    {%s, %s, %s, %uu, %uu, 0u}," % (w_tok, v_tok, a_tok, pr, fl))
 
     bucket_rows = []
-    cond_count_rows = []
     for si, sit in enumerate(SITUATIONS):
         cells = []
-        ccells = []
         for slot in range(ANY_SLOT + 1):
             first, count = buckets.get((si, slot), [0, 0])
             cells.append("{%3d,%3d}" % (first, count))
-            ccells.append("%3du" % cond_counts.get((si, slot), 0))
         bucket_rows.append("    // %-7s   %s\n    %s,"
                            % (sit,
                               "  ".join("%-9s" % f for f in FACTIONS + ["ANY"]),
                               ", ".join(cells)))
-        cond_count_rows.append("    %s," % ", ".join(ccells))
 
     write_count_header(OUT_COUNT_H, "gen_speech_table.py", "speech_lines.csv",
                        "kSpeechLineCount", len(rows), "Число реплик")
@@ -329,13 +320,6 @@ def main():
         fh.write(HEADER % (len(parsed), len(SITUATIONS), ANY_SLOT + 1))
         fh.write("const std::array<const char*, kSpeechLineCount> kSpeechText = {{\n")
         fh.write("\n".join(text_rows))
-        fh.write("\n}};\n\n")
-        fh.write("const std::array<SpeechMeta, kSpeechLineCount> kSpeechMeta = {{\n")
-        fh.write("\n".join(meta_rows))
-        fh.write("\n}};\n\n")
-        fh.write("const std::array<std::uint16_t, kSpeechSituationCount * "
-                 "kSpeechFactionSlots>\n    kSpeechCondCount = {{\n")
-        fh.write("\n".join(cond_count_rows))
         fh.write("\n}};\n\n")
         fh.write("namespace {\n"
                  "const std::array<SpeechBucket, kSpeechSituationCount * "

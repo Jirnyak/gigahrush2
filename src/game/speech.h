@@ -46,118 +46,16 @@ inline constexpr std::size_t kSpeechFactionSlots = kSocietyCount + 1u;
 
 inline constexpr float kSpeechWoundedHpFrac = 0.5f;
 
-inline constexpr float kSpeechRange = 6.0f;
-
-inline constexpr std::uint32_t kSpeechCooldownTicks =
-    3u * static_cast<std::uint32_t>(kSimHz);   // 375 ticks = 3 s, exactly
-static_assert(kSpeechCooldownTicks * static_cast<std::uint32_t>(kSimStepMs) == 3000u,
-              "the speech cooldown must be a whole number of game-milliseconds");
-
 struct SpeechBucket {
     std::uint16_t first;  // index into kSpeechText
     std::uint16_t count;  // 0 is legal for a faction slot, never for the wildcard
 };
 static_assert(sizeof(SpeechBucket) == 4, "bucket row must stay 4 bytes");
 
-inline constexpr std::uint8_t kSpeechFlagLoud         = 1u << 0;
-inline constexpr std::uint8_t kSpeechFlagWhisper      = 1u << 1;
-inline constexpr std::uint8_t kSpeechFlagExpectReply  = 1u << 2;
-inline constexpr std::uint8_t kSpeechFlagOncePerFloor = 1u << 3;
-
-inline constexpr float kSpeechWhisperDb = 44.0f;
-inline constexpr float kSpeechTalkDb    = 60.0f;
-inline constexpr float kSpeechLoudDb    = 86.0f;
-
-inline constexpr std::uint8_t kSpeechVoiceCastCount = 28u;
-inline constexpr std::size_t kSpeechOnceFloorCap = 32u;
-
-struct SpeechMeta {
-    CondId when = kNoCond;
-    std::uint8_t onVerb = kVerbNone;
-    std::uint8_t afterVerb = kVerbNone;
-    std::uint8_t prio = 0;
-    std::uint8_t flags = 0;
-    std::uint16_t pad_ = 0;
-};
-static_assert(sizeof(SpeechMeta) == 8, "speech meta row must stay 8 bytes");
 
 inline constexpr std::uint16_t kSpeechNoLine = 0xFFFFu;
 
 extern const std::array<const char*, kSpeechLineCount> kSpeechText;
-extern const std::array<SpeechMeta, kSpeechLineCount> kSpeechMeta;
-extern const std::array<std::uint16_t, kSpeechSituationCount * kSpeechFactionSlots>
-    kSpeechCondCount;
-
-struct SpeechVoiceIdentity {
-    std::uint8_t voiceIdx = 0;
-    std::int8_t pitchOffsetCents = 0;
-};
-
-struct SpeechOutcome {
-    std::uint16_t lineIdx = kSpeechNoLine;
-    std::uint8_t afterVerb = kVerbNone;
-    std::uint8_t flags = 0;
-    float levelDb = kSpeechTalkDb;
-    SpeechVoiceIdentity voice{};
-};
-
-inline constexpr float speech_level_db(std::uint8_t flags) noexcept {
-    if ((flags & kSpeechFlagLoud) != 0u) return kSpeechLoudDb;
-    if ((flags & kSpeechFlagWhisper) != 0u) return kSpeechWhisperDb;
-    return kSpeechTalkDb;
-}
-
-inline SpeechVoiceIdentity speech_voice_identity(const NpcPool& pool, NpcId id) noexcept {
-    SpeechVoiceIdentity out{};
-    if (!pool.valid(id)) return out;
-    const std::uint16_t fac = pool.faction(id);
-    const std::uint8_t sex = pool.sex(id);
-    const std::uint8_t age = pool.age(id);
-    const std::uint32_t look = pool.look(id);
-    std::uint32_t h = (look ^ (id * 2654435761u)) * 0x45d9f3bu;
-    h ^= h >> 16;
-    const bool female = (sex == SexFemale);
-    const bool elder = (age >= 55u);
-    const bool young = (age > 0u && age <= 26u);
-    if (fac == static_cast<std::uint16_t>(Faction::Citizens)) {
-        if (female) {
-            out.voiceIdx = elder ? 3u : (young ? 5u : ((h & 1u) != 0u ? 1u : 5u));
-        } else {
-            out.voiceIdx = elder ? 2u : (young ? 4u : ((h & 1u) != 0u ? 0u : 6u));
-        }
-    } else if (fac == static_cast<std::uint16_t>(Faction::Liquidators)) {
-        out.voiceIdx = female ? ((h & 1u) != 0u ? 9u : 11u)
-                              : (young ? 10u : ((h & 1u) != 0u ? 7u : 8u));
-    } else if (fac == static_cast<std::uint16_t>(Faction::Scientists)) {
-        out.voiceIdx = female ? (young ? 15u : 13u)
-                              : (elder ? 14u : ((h & 1u) != 0u ? 12u : 16u));
-    } else if (fac == static_cast<std::uint16_t>(Faction::Cultists)) {
-        out.voiceIdx = female ? (elder ? 20u : 18u)
-                              : (elder ? 19u : (young ? 21u : 17u));
-    } else if (fac == static_cast<std::uint16_t>(Faction::Wild)) {
-        out.voiceIdx = female ? (elder ? 25u : 23u)
-                              : (young ? 24u : 22u);
-    } else {
-        out.voiceIdx = female ? (elder ? 3u : 1u) : (young ? 4u : 0u);
-    }
-    const std::int32_t cents = static_cast<std::int32_t>((h >> 8) % 91u) - 45;
-    out.pitchOffsetCents = static_cast<std::int8_t>(cents);
-    return out;
-}
-
-inline SpeechOutcome speech_outcome_of(const NpcPool& pool, NpcId speaker,
-                                       std::uint16_t lineIdx) noexcept {
-    SpeechOutcome out{};
-    out.lineIdx = lineIdx;
-    out.voice = speech_voice_identity(pool, speaker);
-    if (lineIdx < kSpeechLineCount) {
-        const SpeechMeta& m = kSpeechMeta[lineIdx];
-        out.afterVerb = m.afterVerb;
-        out.flags = m.flags;
-        out.levelDb = speech_level_db(m.flags);
-    }
-    return out;
-}
 
 // Row-major: [situation][factionSlot]. Bounds-tolerant, mirroring `item_def`.
 const SpeechBucket& speech_bucket(SpeechSituation s, std::uint8_t factionSlot);
@@ -202,24 +100,10 @@ struct SpeechMemory {
     std::uint32_t owner[kSpeechMemorySlots] = {};  // NpcId + 1; 0 == empty
     std::uint16_t last[kSpeechMemorySlots] = {};   // last index this owner spoke
     std::uint16_t recent[kSpeechMemorySlots][3] = {};
-    std::uint16_t onceFloor[kSpeechOnceFloorCap] = {};
-    std::int16_t onceFloorZ = kNoFloorLabel;
-    std::uint8_t onceFloorCursor = 0;
-    std::uint8_t onceFloorCount = 0;
 };
 
 const char* speech_say(SpeechMemory& mem, NpcId speaker, SpeechSituation s,
                        std::uint16_t faction, std::uint32_t seed,
-                       std::uint16_t* outIndex = nullptr);
-
-NpcId nearest_speaker(const Registry& reg, LayerId layer, const vec3& earPos,
-                      Entity self = entt::null);
-
-const char* speech_say(SpeechMemory& mem, const NpcPool& pool, NpcId speaker,
-                       const SpeechContext& ctx, std::uint32_t seed,
-                       SpeechSituation* outSituation = nullptr,
-                       const CondCtx* cond = nullptr,
-                       std::uint8_t triggerVerb = kVerbNone,
                        std::uint16_t* outIndex = nullptr);
 
 std::size_t speech_compose(SpeechMemory& mem, NpcId speaker,

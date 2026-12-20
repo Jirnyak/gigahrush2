@@ -284,7 +284,6 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
                          ctx.shell.window != UiWindow::None ||
                          !ctx.shell.playing();
     hctx.tick = ctx.simTick;
-    hctx.safeNoFlicker = ui_runtime_config().safeNoFlicker;
     if (ctx.shell.playing() && ctx.reg.valid(ctx.player) &&
         ctx.activeLayer != kInvalidLayer) {
         if (const char* what = game::focus_prompt(
@@ -308,9 +307,6 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
     if (ctx.deedNote && ctx.deedNote[0] != '\0' &&
         ctx.simTick - ctx.deedNoteAt < static_cast<std::uint64_t>(2 * kSimHz))
         hctx.deedNote = ctx.deedNote;
-    if (ctx.speechLine != nullptr && ctx.speechLine[0] != '\0') {
-        hctx.speechLine = ctx.speechLine;
-    }
     hud_ui_draw(hctx);
 }
 

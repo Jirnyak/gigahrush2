@@ -32,68 +32,6 @@ const game::NpcRef* live_ref(const HudContext& c) {
     return (nr && c.pool->valid(nr->id)) ? nr : nullptr;
 }
 
-bool has_non_ws(const char* s) {
-    if (!s) return false;
-    for (const char* p = s; *p != '\0'; ++p) {
-        if (*p != ' ' && *p != '\t' && *p != '\r' && *p != '\n') return true;
-    }
-    return false;
-}
-
-struct LineFade {
-    char text[160] = {};
-    std::uint64_t lastSeenTick = 0;
-};
-
-LineFade g_speechFade{};
-
-// 0.5 с плавного затухания строки после исчезновения источника
-constexpr std::uint64_t kFadeTicks = static_cast<std::uint64_t>(kSimHz) / 2u;
-
-bool line_fade_visible(const LineFade& f, const HudContext& c, float& alpha) {
-    if (f.text[0] != '\0' && c.tick - f.lastSeenTick < kFadeTicks) {
-        alpha = 1.0f - static_cast<float>(c.tick - f.lastSeenTick) /
-                          static_cast<float>(kFadeTicks);
-        return alpha > 0.0f;
-    }
-    alpha = 0.0f;
-    return false;
-}
-
-void line_fade_step(LineFade& f, const char* line, const HudContext& c, float& alpha) {
-    if (has_non_ws(line)) {
-        std::snprintf(f.text, sizeof f.text, "%s", line);
-        std::size_t len = std::strlen(f.text);
-        const unsigned char last = static_cast<unsigned char>(f.text[len - 1]);
-        if (last >= 0x80u) {
-            std::size_t lead = len;
-            while (lead > 0 && static_cast<unsigned char>(f.text[lead - 1]) >= 0x80u &&
-                   static_cast<unsigned char>(f.text[lead - 1]) < 0xC0u)
-                --lead;
-            if (lead > 0) {
-                const unsigned char b = static_cast<unsigned char>(f.text[lead - 1]);
-                const std::size_t need = b < 0xE0u ? 2u : (b < 0xF0u ? 3u : 4u);
-                if (len - lead < need - 1) f.text[lead - 1] = '\0';
-            }
-        }
-        f.lastSeenTick = c.tick;
-        alpha = 1.0f;
-        return;
-    }
-    if (c.safeNoFlicker) {
-        f.text[0] = '\0';
-        alpha = 0.0f;
-        return;
-    }
-    line_fade_visible(f, c, alpha);
-}
-
-float hud_corner_wrap_w() {
-    const float w = ImGui::GetIO().DisplaySize.x;
-    if (w < 680.0f) return std::max(120.0f, w * 0.44f - 16.0f);
-    return std::min(420.0f, std::max(180.0f, w * 0.40f));
-}
-
 void draw_crosshair(const HudContext&) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 ds = ImGui::GetIO().DisplaySize;
@@ -343,43 +281,21 @@ void draw_deed(const HudContext& c) {
     }
 }
 
-bool speech_live(const HudContext& c) {
-    if (has_non_ws(c.speechLine)) return true;
-    float a = 0.0f;
-    return !c.safeNoFlicker && line_fade_visible(g_speechFade, c, a);
-}
-
-void draw_speech(const HudContext& c) {
-    float alpha = 0.0f;
-    line_fade_step(g_speechFade, c.speechLine, c, alpha);
-    if (alpha <= 0.0f) return;
-    const float wrapW = hud_corner_wrap_w();
-    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrapW);
-    ImVec4 col = crt::kPhosphorDim;
-    col.w *= alpha;
-    ImGui::TextColored(col, "%s", g_speechFade.text);
-    ImGui::PopTextWrapPos();
-}
-
 HudElement g_elements[] = {
     {"crosshair", "Прицел",             HudSlot::Center,     true, draw_crosshair},
-    {"speech",    "Речь рядом",         HudSlot::SpeechFeed, true, draw_speech, speech_live},
     {"health",    "Здоровье",           HudSlot::BottomLeft, true, draw_health},
     {"needs",     "Потребности",        HudSlot::BottomLeft, true, draw_needs, needs_live},
     {"interact",  "Подсказка действия", HudSlot::Center,     true, draw_interact, interact_live},
     {"deed",      "Полоса действия",    HudSlot::Center,     true, draw_deed, deed_live},
 };
 
-void begin_slot_window(HudSlot slot, float speechBottomY) {
+void begin_slot_window(HudSlot slot) {
     const ImVec2 ds = ImGui::GetIO().DisplaySize;
     // 0.75 × кегль: 12 px при базовых 16 px, тянется за uiScale 0.85..1.35
     const float kPad = std::clamp(ImGui::GetFontSize() * 0.75f, 8.0f, 24.0f);
     ImVec2 pos{0.0f, 0.0f}, pivot{0.0f, 0.0f};
     const char* id = "";
     switch (slot) {
-    case HudSlot::SpeechFeed:
-        pos = {kPad, std::max(80.0f, speechBottomY)};
-        pivot = {0, 1}; id = "##hud_sf"; break;
     case HudSlot::BottomLeft:
         pos = {kPad, ds.y - kPad}; pivot = {0, 1}; id = "##hud_bl"; break;
     case HudSlot::Center:
@@ -405,12 +321,7 @@ HudElement* hud_elements(std::size_t& count) {
 
 void hud_ui_draw(const HudContext& ctx) {
     if (ctx.stereo3d) return;
-    const ImVec2 ds = ImGui::GetIO().DisplaySize;
-    const float kPad = std::clamp(ImGui::GetFontSize() * 0.75f, 8.0f, 24.0f);
-    const float lineH = ImGui::GetTextLineHeightWithSpacing();
-    float speechBottomY = std::max(80.0f, ds.y - kPad - lineH * 5.6f - 28.0f);
-    // BottomLeft рисуется раньше SpeechFeed: реплики встают над его настоящей высотой.
-    constexpr HudSlot kSlots[] = {HudSlot::BottomLeft, HudSlot::SpeechFeed, HudSlot::Center};
+    constexpr HudSlot kSlots[] = {HudSlot::BottomLeft, HudSlot::Center};
     for (HudSlot slot : kSlots) {
         bool opened = false;
         for (const HudElement& el : g_elements) {
@@ -420,15 +331,10 @@ void hud_ui_draw(const HudContext& ctx) {
                 if (!ctx.hideCrosshair) el.draw(ctx);
                 continue;
             }
-            if (!opened) { begin_slot_window(slot, speechBottomY); opened = true; }
+            if (!opened) { begin_slot_window(slot); opened = true; }
             el.draw(ctx);
         }
-        if (opened) {
-            if (slot == HudSlot::BottomLeft) {
-                speechBottomY = std::max(80.0f, ImGui::GetWindowPos().y - kPad);
-            }
-            ImGui::End();
-        }
+        if (opened) ImGui::End();
     }
 }
 

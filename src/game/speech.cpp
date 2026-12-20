@@ -106,127 +106,6 @@ void speech_remember(SpeechMemory& mem, std::size_t slot, std::uint32_t tag,
     mem.last[slot] = idx;
 }
 
-bool speech_once_used(const SpeechMemory& mem, std::int16_t floorZ,
-                      std::uint16_t idx) {
-    if (mem.onceFloorZ != floorZ || mem.onceFloorCount == 0u) return false;
-    const std::size_t n = mem.onceFloorCount < kSpeechOnceFloorCap
-                              ? mem.onceFloorCount
-                              : kSpeechOnceFloorCap;
-    for (std::size_t i = 0; i < n; ++i)
-        if (mem.onceFloor[i] == idx) return true;
-    return false;
-}
-
-void speech_once_mark(SpeechMemory& mem, std::int16_t floorZ, std::uint16_t idx) {
-    if (mem.onceFloorZ != floorZ) {
-        mem.onceFloorZ = floorZ;
-        mem.onceFloorCursor = 0u;
-        mem.onceFloorCount = 0u;
-    }
-    const std::size_t pos = mem.onceFloorCursor % kSpeechOnceFloorCap;
-    mem.onceFloor[pos] = idx;
-    mem.onceFloorCursor =
-        static_cast<std::uint8_t>((pos + 1u) % kSpeechOnceFloorCap);
-    if (mem.onceFloorCount < kSpeechOnceFloorCap) ++mem.onceFloorCount;
-}
-
-bool speech_gate_before_speak(const SpeechMemory& mem, const SpeechContext& ctx,
-                              SpeechSituation s, const CondCtx& cond,
-                              std::uint16_t idx) {
-    const SpeechMeta& m = kSpeechMeta[idx];
-    if (s == SpeechSituation::Hide && (m.flags & kSpeechFlagLoud) != 0u)
-        return false;
-    const bool criticalHp =
-        ctx.maxHp > 0 && static_cast<std::int32_t>(ctx.hp) * 100 <=
-                             static_cast<std::int32_t>(ctx.maxHp) * 35;
-    if ((s == SpeechSituation::Fear || criticalHp) &&
-        (m.afterVerb == kVerbStrike || m.afterVerb == kVerbCombat))
-        return false;
-    if ((m.flags & kSpeechFlagExpectReply) != 0u) {
-        const bool hasPartner = cond.partner.body != entt::null;
-        const bool lowPsi =
-            ctx.maxPsi > 0 && static_cast<std::uint32_t>(ctx.psi) * 100u <
-                                  static_cast<std::uint32_t>(ctx.maxPsi) * 40u;
-        if (!hasPartner && !lowPsi) return false;
-    }
-    if ((m.flags & kSpeechFlagOncePerFloor) != 0u &&
-        speech_once_used(mem, ctx.floorZ, idx))
-        return false;
-    return true;
-}
-
-std::uint16_t speech_cond_count(SpeechSituation s, std::uint8_t factionSlot) {
-    const std::size_t si = static_cast<std::size_t>(s);
-    const std::size_t fi = factionSlot;
-    if (si >= kSpeechSituationCount || fi >= kSpeechFactionSlots)
-        return kSpeechCondCount[kSpeechAnySlot];
-    return kSpeechCondCount[si * kSpeechFactionSlots + fi];
-}
-
-std::uint16_t speech_pick_conditional(const SpeechMemory& mem, std::size_t slot,
-                                      std::uint32_t tag, NpcId speaker,
-                                      const SpeechContext& ctx,
-                                      SpeechSituation s, std::uint16_t faction,
-                                      std::uint32_t seed, const CondCtx& cond,
-                                      std::uint8_t triggerVerb) {
-    struct Span {
-        std::uint16_t first = 0;
-        std::uint16_t count = 0;
-    };
-    Span spans[2];
-    int spanN = 0;
-    if (faction < kSocietyCount) {
-        const auto fSlot = static_cast<std::uint8_t>(faction);
-        const std::uint16_t cc = speech_cond_count(s, fSlot);
-        if (cc > 0) spans[spanN++] = {speech_bucket(s, fSlot).first, cc};
-    }
-    const std::uint16_t anyCc = speech_cond_count(s, kSpeechAnySlot);
-    if (anyCc > 0) spans[spanN++] = {speech_bucket(s, kSpeechAnySlot).first, anyCc};
-    if (spanN == 0) return kSpeechNoLine;
-
-    int bestPrio = -1;
-    std::uint16_t bestFresh = kSpeechNoLine;
-    std::uint32_t freshSeen = 0;
-    std::uint16_t bestAny = kSpeechNoLine;
-    std::uint32_t anySeen = 0;
-
-    for (int si = 0; si < spanN; ++si) {
-        const std::uint16_t end =
-            static_cast<std::uint16_t>(spans[si].first + spans[si].count);
-        for (std::uint16_t idx = spans[si].first; idx < end; ++idx) {
-            const SpeechMeta& m = kSpeechMeta[idx];
-            if (static_cast<int>(m.prio) < bestPrio) break;
-            if (m.onVerb != triggerVerb) continue;
-            if (!speech_gate_before_speak(mem, ctx, s, cond, idx)) continue;
-            if (m.when != kNoCond && !cond_eval(cond, m.when)) continue;
-            if (static_cast<int>(m.prio) > bestPrio) {
-                bestPrio = static_cast<int>(m.prio);
-                bestFresh = kSpeechNoLine;
-                freshSeen = 0;
-                bestAny = kSpeechNoLine;
-                anySeen = 0;
-            }
-            const std::uint32_t h = hash3(speaker, seed ^ 0x51C0u, idx);
-            ++anySeen;
-            if (rand_below(h, anySeen) == 0u) bestAny = idx;
-            if (!speech_in_recent(mem, slot, tag, idx, true)) {
-                ++freshSeen;
-                if (rand_below(h ^ kRerollSalt, freshSeen) == 0u)
-                    bestFresh = idx;
-            }
-        }
-    }
-    return bestFresh != kSpeechNoLine ? bestFresh : bestAny;
-}
-
-void speech_record_post_say(SpeechMemory& mem, const SpeechContext& ctx,
-                            std::uint16_t idx) {
-    if (idx >= kSpeechLineCount) return;
-    const SpeechMeta& m = kSpeechMeta[idx];
-    if ((m.flags & kSpeechFlagOncePerFloor) != 0u)
-        speech_once_mark(mem, ctx.floorZ, idx);
-}
-
 std::uint16_t speech_line_index(NpcId speaker, SpeechSituation s,
                                 std::uint16_t faction, std::uint32_t seed) {
     const LineUnion u = line_union(s, faction);
@@ -262,8 +141,7 @@ SpeechContext speech_context(const Registry& reg, const NpcPool& pool, NpcId spe
         c.floorZ = (fl == kNoFloorLabel) ? 0 : fl;
     }
 
-    // The committed verb lives on the embodied entity, not the record. One linear
-    // pass over the embodied set, at most once per kSpeechCooldownTicks.
+    // глагол мозга лежит на теле, а не в записи
     for (auto e : reg.view<const NpcRef, const AiBrain>()) {
         if (reg.get<const NpcRef>(e).id != speaker) continue;
         c.verb = reg.get<const AiBrain>(e).currentVerb;
@@ -369,58 +247,6 @@ const char* speech_say(SpeechMemory& mem, NpcId speaker, SpeechSituation s,
     speech_remember(mem, slot, tag, idx);
     if (outIndex != nullptr) *outIndex = idx;
     return speech_text(idx);
-}
-
-NpcId nearest_speaker(const Registry& reg, LayerId layer, const vec3& earPos,
-                      Entity self) {
-    NpcId best = kInvalidNpc;
-    float bestD2 = kSpeechRange * kSpeechRange;
-    for (auto e : reg.view<const NpcRef, const Transform>()) {
-        if (e == self) continue;
-        if (reg.any_of<Dead, Corpse>(e)) continue;
-        const Transform& t = reg.get<const Transform>(e);
-        if (t.layer != layer) continue;
-        const float dx = wrap_delta_f(earPos.x, t.pos.x, kWorldExtent);
-        const float dy = wrap_delta_f(earPos.y, t.pos.y, kWorldExtent);
-        const float dz = wrap_delta_f(earPos.z, t.pos.z, kWorldExtent);
-        const float d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 >= bestD2) continue;
-        const NpcId id = reg.get<const NpcRef>(e).id;
-        if (id == kInvalidNpc) continue;
-        bestD2 = d2;
-        best = id;
-    }
-    return best;
-}
-
-const char* speech_say(SpeechMemory& mem, const NpcPool& pool, NpcId speaker,
-                       const SpeechContext& ctx, std::uint32_t seed,
-                       SpeechSituation* outSituation, const CondCtx* cond,
-                       std::uint8_t triggerVerb, std::uint16_t* outIndex) {
-    NpcPool& p = const_cast<NpcPool&>(pool);
-    const SpeechSituation s = speech_situation(ctx);
-    if (outSituation != nullptr) *outSituation = s;
-    const std::uint16_t fac = p.faction(speaker);
-    if (cond != nullptr) {
-        const std::size_t slot =
-            static_cast<std::size_t>(speaker) & (kSpeechMemorySlots - 1u);
-        const std::uint32_t tag = static_cast<std::uint32_t>(speaker) + 1u;
-        const std::uint16_t cidx = speech_pick_conditional(
-            mem, slot, tag, speaker, ctx, s, fac, seed, *cond, triggerVerb);
-        if (cidx != kSpeechNoLine) {
-            speech_remember(mem, slot, tag, cidx);
-            speech_record_post_say(mem, ctx, cidx);
-            if (outIndex != nullptr) *outIndex = cidx;
-            return speech_text(cidx);
-        }
-    }
-    std::uint16_t fbIdx = kSpeechNoLine;
-    const char* line = speech_say(mem, speaker, s, fac, seed, &fbIdx);
-    if (cond != nullptr) {
-        speech_record_post_say(mem, ctx, fbIdx);
-    }
-    if (outIndex != nullptr) *outIndex = fbIdx;
-    return line;
 }
 
 namespace {

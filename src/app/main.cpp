@@ -556,7 +556,6 @@ int main(int argc, char** argv) {
     std::uint32_t& heardMobs = core.floor.tally.heardMobs;
     game::SaveState runState;
     const char* speechLine = nullptr;
-    game::SpeechSituation speechSit = game::SpeechSituation::Ambient;
     game::SpeechMemory speechMem;
     std::uint64_t speechAt = 0;
     game::NeedsTick& needs = core.floor.tally.needs;
@@ -1626,38 +1625,6 @@ int main(int argc, char** argv) {
                                            dripTmp.size()));
                 }
                 particleBridge.drain_particle_bursts(verletPass, particleBursts);
-                if (const auto* earTr =
-                        reg.valid(player) ? reg.try_get<Transform>(player)
-                                          : nullptr;
-                    earTr != nullptr && earTr->layer == activeLayer) {
-                    if (doneTick - speechAt >= game::kSpeechCooldownTicks) {
-                        const game::NpcId talker = game::nearest_speaker(
-                            reg, activeLayer, earTr->pos, player);
-                        if (talker != game::kInvalidNpc) {
-                            const game::SpeechContext sc =
-                                game::speech_context(reg, pool, talker);
-                            Entity talkerEnt = entt::null;
-                            for (auto e : reg.view<const game::NpcRef>()) {
-                                if (reg.get<const game::NpcRef>(e).id == talker) {
-                                    talkerEnt = e;
-                                    break;
-                                }
-                            }
-                            game::CondCtx speechCond{
-                                &condView, {talkerEnt}, {player},
-                                game::kInvalidItem, 0,
-                                static_cast<std::int16_t>(currentFloor)};
-                            std::uint16_t lineIdx = game::kSpeechNoLine;
-                            speechLine = game::speech_say(
-                                speechMem, pool, talker, sc,
-                                static_cast<std::uint32_t>(
-                                    doneTick / game::kSpeechCooldownTicks),
-                                &speechSit, &speechCond, game::kVerbNone,
-                                &lineIdx);
-                            speechAt = doneTick;
-                        }
-                    }
-                }
                 voidPuddlesTotal += needs.puddles;
                 reliefPuddlesTotal += serveTick.puddles;
                 serveBeganTotal += serveTick.began;
@@ -1873,8 +1840,6 @@ int main(int argc, char** argv) {
                 .tellerEntity = tellerEntity,
                 .deedNote = deedNote,
                 .deedNoteAt = deedNoteAt,
-                .speechLine = speechLine,
-                .speechSit = speechSit,
                 .saveLine = saveLine,
                 .saveLineAt = saveLineAt,
                 .elevDiagLine = elevDiagLine,

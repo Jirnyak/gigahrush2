@@ -16,10 +16,8 @@ struct HudContext {
     std::uint64_t tick = 0;
     const char* interactPrompt = nullptr;
     const char* deedNote = nullptr;
-    const char* speechLine = nullptr;
-    bool safeNoFlicker = false;
 };
-enum class HudSlot : std::uint8_t { SpeechFeed, BottomLeft, Center };
+enum class HudSlot : std::uint8_t { BottomLeft, Center };
 struct HudElement {
     const char* id;
     const char* label;
