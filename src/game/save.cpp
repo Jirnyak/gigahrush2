@@ -274,18 +274,17 @@ void visit_fact(Ar& ar, F& f) {
     ar.u64(f.tick);
     ar.u32(f.seq);
     ar.u32(f.subject);
-    ar.u32(f.object);
-    std::uint8_t thingKind = static_cast<std::uint8_t>(f.thing.kind);
-    ar.u8(thingKind);
-    if constexpr (!std::is_const_v<F>) f.thing.kind = static_cast<ObjectKind>(thingKind);
-    ar.i16(f.thing.floor);
-    ar.u32(f.thing.id);
-    ar.u32(f.amount);
+    std::uint8_t objectKind = static_cast<std::uint8_t>(f.what.object.kind);
+    ar.u8(objectKind);
+    if constexpr (!std::is_const_v<F>) f.what.object.kind = static_cast<ObjectKind>(objectKind);
+    ar.i16(f.what.object.floor);
+    ar.u32(f.what.object.id);
+    ar.u32(f.what.amount);
     ar.u32(f.duration);
     ar.u32(f.cell);
     ar.i16(f.floor);
     ar.u16(f.room);
-    ar.u8(f.kind);
+    ar.u8(f.what.verb);
     ar.u8(f.flags);
 }
 
@@ -671,10 +670,10 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     tmp.facts.resize(h.factCount);
     for (std::uint32_t i = 0; i < h.factCount; ++i) {
         visit_fact(r, tmp.facts[i]);
-        if (tmp.facts[i].kind >= kVerbCount) {
+        if (tmp.facts[i].what.verb >= kVerbCount) {
             std::fprintf(stderr,
                          "[save] fact %u has invalid verb kind %u (max %zu)\n",
-                         i, static_cast<unsigned>(tmp.facts[i].kind),
+                         i, static_cast<unsigned>(tmp.facts[i].what.verb),
                          kVerbCount);
             return fail(SaveError::SizeMismatch);
         }

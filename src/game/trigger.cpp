@@ -182,9 +182,10 @@ void TriggerSystem::fire(const TriggerCtx& ctx, const TriggerRow& r,
     switch (static_cast<TriggerDoor>(r.door)) {
         case TriggerDoor::FileFact: {
             if (ctx.chron == nullptr) break;
-            ctx.chron->file(ctx.simTick,
-                            static_cast<VerbId>(args_u16(r, kTriggerArgsFactVerb)),
-                            kInvalidHandle, kInvalidHandle, ctx.floor, kNoRoom);
+            ctx.chron->file(
+                ctx.simTick,
+                Deed{ObjectRef{}, 0, static_cast<VerbId>(args_u16(r, kTriggerArgsFactVerb))},
+                kInvalidHandle, ctx.floor, kNoRoom);
             break;
         }
         case TriggerDoor::Count:
@@ -421,7 +422,7 @@ ProgramConsequenceReport program_apply_session_consequence(const ProgramWorldCtx
                                              cell_of_metres(wp.y), cell_of_metres(wp.z))
                                    : kNoRoom;
             rep.chronicleFiled =
-                ctx.chron->file(ctx.simTick, kVerbHeal, h, kInvalidHandle, ctx.floor, rid);
+                ctx.chron->file(ctx.simTick, Deed{ObjectRef{}, 0, kVerbHeal}, h, ctx.floor, rid);
         }
         const std::uint32_t xp =
             static_cast<std::uint32_t>(primaryHit ? spec.winXpBase : spec.fallbackXpBase) +

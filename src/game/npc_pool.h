@@ -10,6 +10,7 @@
 
 #include "game/inventory.h"
 #include "game/brain_table.h"
+#include "game/object_ref.h"
 #include "game/faction.h"
 #include "game/rpg.h"
 #include "game/floor_registry.h"
@@ -41,6 +42,14 @@ inline constexpr std::uint16_t npc_handle_gen(NpcHandle h) {
 static_assert(npc_handle(kNpcPoolSize - 1u, kInvalidGen) == kInvalidHandle,
               "kInvalidHandle must be the one packing the live counter never mints, "
               "which is what makes 0xFFF a reserved generation and not a usable one");
+
+constexpr ObjectRef record_ref(NpcHandle h) {
+    return h == kInvalidHandle ? ObjectRef{} : ObjectRef{ObjectKind::Record, 0, 0, h};
+}
+constexpr NpcHandle record_of(const ObjectRef& o) {
+    return o.kind == ObjectKind::Record ? o.id : kInvalidHandle;
+}
+static_assert(record_of(record_ref(kInvalidHandle)) == kInvalidHandle);
 
 // INT16_MIN, не 0xFFFF: метки знаковые, а −1 — законный этаж
 inline constexpr std::int16_t kNoFloorLabel = -32768;

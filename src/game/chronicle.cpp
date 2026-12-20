@@ -39,7 +39,7 @@ void Chronicle::init() {
 }
 
 bool Chronicle::put(const Fact& in) {
-    if (fact_window_ticks(in.kind) == 0) return false;
+    if (fact_window_ticks(in.what.verb) == 0) return false;
     if (next_ == kFactNone) return false;
     if (ring_.empty()) init();
 
@@ -53,7 +53,7 @@ bool Chronicle::put(const Fact& in) {
 }
 
 bool Chronicle::plan(const Fact& in) {
-    if (fact_window_ticks(in.kind) == 0) return false;
+    if (fact_window_ticks(in.what.verb) == 0) return false;
     if (ring_.empty()) init();
     if (planCount_ >= kPlanCapacity) return false;
     Fact& r = plan_[planCount_++];
@@ -115,7 +115,7 @@ namespace {
 
 bool in_window(const Fact& f, std::uint64_t now) {
     if (now < f.tick) return false;
-    const std::uint64_t w = fact_window_ticks(f.kind);
+    const std::uint64_t w = fact_window_ticks(f.what.verb);
     if (w == 0) return false;
     return (now - f.tick) < w;
 }
@@ -136,10 +136,10 @@ std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind,
         if (f == nullptr) break;
         if (now < f->tick) continue;
         if ((now - f->tick) >= w) break;
-        if (anyKind ? !in_window(*f, now) : f->kind != kind) continue;
+        if (anyKind ? !in_window(*f, now) : f->what.verb != kind) continue;
         if (who != kInvalidHandle &&
             !(side != FactSide::Object && f->subject == who) &&
-            !(side != FactSide::Subject && f->object == who))
+            !(side != FactSide::Subject && record_of(f->what.object) == who))
             continue;
         if (newest && *newest == nullptr) *newest = f;
         ++n;
@@ -160,7 +160,7 @@ std::uint32_t chronicle_floor_recent(const Chronicle& ch, std::int16_t floor,
         if (f == nullptr) break;
         if (now < f->tick) continue;
         if ((now - f->tick) >= w) break;
-        if (f->kind != kind || f->floor != floor) continue;
+        if (f->what.verb != kind || f->floor != floor) continue;
         if (newest && *newest == nullptr) *newest = f;
         ++n;
     }
@@ -204,15 +204,16 @@ std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
     char who[80];
     char whom[80];
     write_who(pool, f.subject, who, sizeof(who));
-    write_who(pool, f.object, whom, sizeof(whom));
+    const NpcHandle object = record_of(f.what.object);
+    write_who(pool, object, whom, sizeof(whom));
     const std::uint64_t age = now >= f.tick ? (now - f.tick) : 0ull;
     const double ago =
         static_cast<double>(age) / static_cast<double>(kSimHz);
-    const char* verb = f.kind < kVerbCount ? kVerbNames[f.kind] : "?";
+    const char* verb = f.what.verb < kVerbCount ? kVerbNames[f.what.verb] : "?";
     char date[32];
     (void)calendar_date_text(f.tick, date, sizeof(date));
     int w = 0;
-    if (f.object != kInvalidHandle)
+    if (object != kInvalidHandle)
         w = std::snprintf(out, cap, "%s: %s → %s | этаж %d комната %" PRIu32 " | %s %.0f с",
                           verb, who, whom, static_cast<int>(f.floor),
                           static_cast<std::uint32_t>(f.room), date, ago);
@@ -237,14 +238,16 @@ bool chronicle_record_host_death(Chronicle& ch, std::uint64_t tick,
     for (std::uint32_t i = n; i-- > 0u;) {
         const Fact* f = ch.nth(i);
         if (f == nullptr || f->tick < tick) break;
-        if (f->tick == tick && f->kind == kVerbKill && f->object == victim) {
+        if (f->tick == tick && f->what.verb == kVerbKill &&
+            record_of(f->what.object) == victim) {
             alreadyFiled = true;
             break;
         }
     }
     const bool filed = alreadyFiled
                            ? true
-                           : ch.file(tick, kVerbKill, killer, victim, floor, room);
+                           : ch.file(tick, Deed{record_ref(victim), 0, kVerbKill}, killer, floor,
+                                     room);
     return filed;
 }
 

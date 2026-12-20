@@ -129,8 +129,8 @@ void step_lamp_levels(Core& c) {
 }
 
 bool anomaly_runs_here(const Fact& r, int floor, std::uint64_t now) {
-    return r.kind == kVerbAnomaly && r.floor == floor &&
-           r.thing.kind == ObjectKind::Anomaly && r.thing.id < kAnomalyCount &&
+    return r.what.verb == kVerbAnomaly && r.floor == floor &&
+           r.what.object.kind == ObjectKind::Anomaly && r.what.object.id < kAnomalyCount &&
            r.cell < kMacroCells && fact_running(r, now);
 }
 
@@ -207,18 +207,18 @@ void step_anomalies(Core& c) {
         a.left = r.duration == kFactForever ? ~std::uint64_t{0}
                                             : r.tick + r.duration - now;
         a.cell = r.cell;
-        a.amount = r.amount;
+        a.amount = r.what.amount;
         a.seed = hash3(hash_u32(static_cast<std::uint32_t>(r.tick ^ (r.tick >> 32))),
                        static_cast<std::uint32_t>(r.floor), r.cell);
         a.floor = f.number;
-        a.row = static_cast<std::uint8_t>(r.thing.id);
+        a.row = static_cast<std::uint8_t>(r.what.object.id);
         a.world = &w;
         a.claims = &cl;
         a.writes = &wr;
         a.spawns = &sp;
-        anomaly_module(r.thing.id)(a);
+        anomaly_module(r.what.object.id)(a);
         seed = a.seed ^ static_cast<std::uint32_t>(now);
-        t.rows |= std::uint32_t{1} << r.thing.id;
+        t.rows |= std::uint32_t{1} << r.what.object.id;
         ++t.running;
     }
     t.claimed = cl.count;
@@ -655,11 +655,10 @@ std::uint32_t design_plan_cast(Tower& t, std::uint64_t shift) {
             Fact r;
             r.tick = (shift << kShiftShift) + (hash_u32(h) & (kShiftTicks - 1));
             r.duration = row.durationTicks;
-            r.kind = row.planVerb;
             r.floor = static_cast<std::int16_t>(fl.number);
-            r.thing = ObjectRef{row.objectKind, 0, r.floor, row.objectId};
+            r.what = Deed{ObjectRef{row.objectKind, 0, r.floor, row.objectId}, row.planAmount,
+                          row.planVerb};
             r.cell = hash2(h, 0x43454C4Cu) % static_cast<std::uint32_t>(kMacroCells);
-            r.amount = row.planAmount;
             if (t.chron.plan(r)) ++cast;
         }
     }

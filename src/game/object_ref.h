@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "game/verb_table.h"
+
 namespace giga::game {
 
 enum class ObjectKind : std::uint8_t {
@@ -13,6 +15,7 @@ enum class ObjectKind : std::uint8_t {
     SpawnPoint,
     Interactor,
     Anomaly,
+    Record,
     Count
 };
 
@@ -23,5 +26,13 @@ struct ObjectRef {
     std::uint32_t id = 0;
 };
 static_assert(sizeof(ObjectRef) == 8);
+
+struct Deed {
+    ObjectRef object{};
+    std::uint32_t amount = 0;
+    VerbId verb = kVerbNone;
+    std::uint8_t pad_[3]{};
+};
+static_assert(sizeof(Deed) == 16);
 
 }
