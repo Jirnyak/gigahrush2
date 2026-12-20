@@ -131,8 +131,6 @@ std::int16_t melee_damage(const RpgStats& r, ItemId weaponId,
 
 std::uint32_t xp_for_npc_kill(const RpgStats& victim);
 
-// What one `award_xp` call did. Returned rather than pushed to a message log,
-// because `giga_game` has no HUD — the caller turns this into a feed line.
 struct XpAward {
     std::uint32_t granted = 0;      // after the INT multiplier
     std::uint8_t levelsGained = 0;
@@ -140,9 +138,7 @@ struct XpAward {
     bool atCap = false;
 };
 
-XpAward award_xp(RpgStats& r, std::uint32_t amount,
-                 std::int16_t* hp = nullptr);
-XpAward award_granted(RpgStats& r, std::uint32_t granted,
+XpAward award_xp(RpgStats& r, std::uint32_t amount, std::uint16_t xpE3,
                       std::int16_t* hp = nullptr);
 
 bool spend_attr_point(RpgStats& r, Attr a, std::int16_t* hp = nullptr);

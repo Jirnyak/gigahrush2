@@ -1,7 +1,5 @@
 #include "game/xp.h"
 
-#include <cmath>
-
 #include "game/combat.h"
 #include "game/effect.h"
 #include "game/embody.h"
@@ -11,19 +9,6 @@
 #include "game/rpg.h"
 
 namespace giga::game {
-
-namespace {
-
-std::uint32_t scale_deed_xp(std::uint32_t base, float mult) {
-    if (base == 0u || !(mult > 0.0f) || !std::isfinite(mult)) return 0u;
-    if (mult == 1.0f) return base;
-    const double scaled = std::floor(static_cast<double>(base) * static_cast<double>(mult) + 0.5);
-    if (scaled <= 0.0) return 0u;
-    return scaled >= 4294967295.0 ? 0xFFFFFFFFu : static_cast<std::uint32_t>(scaled);
-}
-
-} // namespace
-
 
 void deed_xp_step(Registry& reg, NpcPool& pool, const EventBus& bus) {
     const std::size_t n = bus.size();
@@ -36,12 +21,10 @@ void deed_xp_step(Registry& reg, NpcPool& pool, const EventBus& bus) {
         if (actor == entt::null || !reg.valid(actor)) continue;
         RpgStats* sheet = reg.try_get<RpgStats>(actor);
         if (sheet == nullptr) continue;
-        const std::uint32_t effectiveBase =
-            scale_deed_xp(ev.d, body_quantity(reg, actor, Quantity::Xp, ev.tick));
-        if (effectiveBase == 0u) continue;
         const NpcRef* ref = reg.try_get<const NpcRef>(actor);
         const bool row = ref != nullptr && pool.valid(ref->id);
-        award_granted(*sheet, effectiveBase, row ? &pool.hp(ref->id) : nullptr);
+        award_xp(*sheet, ev.d, body_e3(reg, actor, Quantity::Xp, ev.tick),
+                      row ? &pool.hp(ref->id) : nullptr);
         if (row) pool.rpg(ref->id) = *sheet;
     }
 }

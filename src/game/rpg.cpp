@@ -155,10 +155,6 @@ std::uint16_t quantity_e3(float k) {
     return static_cast<std::uint16_t>(r > 65535 ? 65535 : r);
 }
 
-static std::uint16_t sheet_e3(const RpgStats& r, Quantity q) {
-    return quantity_e3(sheet_quantity(r, q));
-}
-
 std::uint32_t carry_capacity_g(float carryQ) {
     const float g = static_cast<float>(kCarryBaseG) * carryQ;
     return g > 0.0f ? static_cast<std::uint32_t>(g + 0.5f) : 0u;
@@ -297,20 +293,13 @@ std::uint32_t xp_for_npc_kill(const RpgStats& victim) {
     return price > 0xFFFFFFFFull ? 0xFFFFFFFFu : static_cast<std::uint32_t>(price);
 }
 
-XpAward award_xp(RpgStats& r, std::uint32_t amount,
-                 std::int16_t* hp) {
-    const std::uint64_t adjusted =
-        (static_cast<std::uint64_t>(amount) *
-         static_cast<std::uint64_t>(sheet_e3(r, Quantity::Xp)) + 500ull) / 1000ull;
-    return award_granted(r,
-                         adjusted > 0xFFFFFFFFull ? 0xFFFFFFFFu
-                                                  : static_cast<std::uint32_t>(adjusted),
-                         hp);
-}
-
-XpAward award_granted(RpgStats& r, std::uint32_t granted,
+XpAward award_xp(RpgStats& r, std::uint32_t amount, std::uint16_t xpE3,
                       std::int16_t* hp) {
     XpAward out;
+    const std::uint64_t scaled =
+        (static_cast<std::uint64_t>(amount) * xpE3 + 500ull) / 1000ull;
+    const std::uint32_t granted =
+        scaled > 0xFFFFFFFFull ? 0xFFFFFFFFu : static_cast<std::uint32_t>(scaled);
     r.level = clamp_rpg_level(r.level);
 
     if (r.level >= kRpgLevelCap) {

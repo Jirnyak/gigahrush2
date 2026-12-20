@@ -82,7 +82,9 @@ std::uint32_t grant_cold_xp(NpcPool& pool, NpcId id, std::uint32_t xpAmount,
     milestoneLevel = 0;
     if (xpAmount == 0u) return 0u;
     const std::uint8_t beforeLv = pool.rpg(id).level;
-    const XpAward aw = award_xp(pool.rpg(id), xpAmount, &pool.hp(id));
+    const XpAward aw =
+        award_xp(pool.rpg(id), xpAmount,
+                      quantity_e3(sheet_quantity(pool.rpg(id), Quantity::Xp)), &pool.hp(id));
     if (aw.levelsGained == 0) return 0u;
     npc_spend_attrs(pool.rpg(id), seed, &pool.hp(id));
     npc_spend_perks(pool.rpg(id), seed ^ 0x51a7b3c1u, freePerks);
