@@ -1204,6 +1204,32 @@ void core_floor_fold(Core& c, bool leaving) {
     if (leaving) f.bus.deeds_forget();
 }
 
+bool core_world_fold(Core& c, SaveState& out) {
+    ActiveFloor& f = c.floor;
+    Tower& t = c.tower;
+    const NpcRef* seat = f.reg.valid(f.player) ? f.reg.try_get<const NpcRef>(f.player) : nullptr;
+    if (seat == nullptr || !t.pool.valid(seat->id)) return false;
+    out.craft = t.crafting;
+    const PlayerMelee* melee = f.reg.try_get<const PlayerMelee>(f.player);
+    out.kills = melee != nullptr ? melee->kills : 0u;
+    out.passport = t.passport;
+    out.passport.floor = f.number;
+    out.passport.seat = t.pool.handle(seat->id);
+    out.fastTravel = t.fastTravel;
+    sheets_to_rows(f.reg, t.pool);
+    t.sim.dump(t.pool, t.floors, out.macroBlob);
+    out.factions = t.factionRel;
+    t.chron.save_facts(out.facts);
+    std::size_t journal = 0;
+    out.triggerJournal.resize(kTriggerJournalMax);
+    f.triggers.save_journal(out.triggerJournal.data(), kTriggerJournalMax, journal);
+    out.triggerJournal.resize(journal);
+    out.instances = t.itemInstances.rows;
+    desire_sweep(t.desires, t.pool, t.passport.tick);
+    out.desires = t.desires.rows;
+    return true;
+}
+
 void core_tick(Core& core) {
     for (const FloorStepRow& row : kFloorSteps) row.run(core);
 }

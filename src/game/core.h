@@ -250,6 +250,10 @@ FloorUp core_floor_up(Core& core, int floor, NpcId seat);
 
 void core_floor_fold(Core& core, bool leaving);
 
+struct SaveState;
+
+bool core_world_fold(Core& core, SaveState& out);
+
 void core_tick(Core& core);
 
 std::uint32_t core_geometry_changed(Core& core, GeomWriter who, LayerId layer,

@@ -146,38 +146,8 @@ void stop_spatial_audio(SaveBridgeCtx& ctx) {
     if (ctx.stopSpatialAudio) ctx.stopSpatialAudio(ctx.cbUser);
 }
 
-bool fill_run_state(SaveBridgeCtx& ctx) {
-    const game::NpcRef* nr =
-        ctx.reg.valid(ctx.player)
-            ? ctx.reg.try_get<const game::NpcRef>(ctx.player)
-            : nullptr;
-    if (!nr || !ctx.pool.valid(nr->id)) return false;
-    ctx.runState.craft = ctx.crafting;
-    ctx.runState.kills = ctx.kills;
-    ctx.runState.passport = ctx.passport;
-    ctx.runState.passport.floor = ctx.currentFloor;
-    ctx.runState.passport.seat = ctx.pool.handle(nr->id);
-    ctx.runState.fastTravel = ctx.fastTravel;
-    game::sheets_to_rows(ctx.reg, ctx.pool);
-    ctx.macroSim.dump(ctx.pool, ctx.tower.floors, ctx.runState.macroBlob);
-    ctx.runState.factions = ctx.factionRel;
-    ctx.chron.save_facts(ctx.runState.facts);
-    // Журнал повторов триггеров — вторая правда сейва (В1)
-    {
-        std::size_t journalCount = 0;
-        ctx.runState.triggerJournal.resize(game::kTriggerJournalMax);
-        ctx.triggers.save_journal(ctx.runState.triggerJournal.data(),
-                                  game::kTriggerJournalMax, journalCount);
-        ctx.runState.triggerJournal.resize(journalCount);
-    }
-    ctx.runState.instances = ctx.itemInstances.rows;
-    game::desire_sweep(ctx.desires, ctx.pool, ctx.simTick);
-    ctx.runState.desires = ctx.desires.rows;
-    return true;
-}
-
 void schedule_ride_autosave(SaveBridgeCtx& ctx, LiftRideState& lift) {
-    if (!fill_run_state(ctx)) return;
+    if (!game::core_world_fold(ctx.core, ctx.runState)) return;
     lift.rideAutosaveSnap = ctx.runState;
     lift.rideAutosaveAlive =
         ctx.pool.hp(game::npc_handle_id(ctx.runState.passport.seat)) > 0;
@@ -320,7 +290,7 @@ bool save_run_now(SaveBridgeCtx& ctx, LiftRideState& lift,
                   AutosaveReason reason) {
     lift.rideAutosaveArmed = false;
     const auto tFill0 = std::chrono::steady_clock::now();
-    if (!fill_run_state(ctx)) return false;
+    if (!game::core_world_fold(ctx.core, ctx.runState)) return false;
     const LayerId pl = ctx.reg.get<const Transform>(ctx.player).layer;
     sync_seam(ctx, pl, true);
     const auto tFill1 = std::chrono::steady_clock::now();
