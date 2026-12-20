@@ -560,8 +560,6 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
                     destroy();
                     return false;
                 }
-                indirectCmdMapped_[r][f] =
-                    static_cast<std::uint8_t*>(indirectCmdBase_) + offset;
                 offset += cmdStride;
             }
         }
@@ -720,7 +718,6 @@ void PropPass::destroy() {
     }
     for (int r = 0; r < kMeshRangeCount; ++r) {
         for (int f = 0; f < kMaxFramesInFlight; ++f) {
-            indirectCmdMapped_[r][f] = nullptr;
             if (indirectCmdBufs_[r][f] != VK_NULL_HANDLE) {
                 vkDestroyBuffer(dev_->device, indirectCmdBufs_[r][f], nullptr);
                 indirectCmdBufs_[r][f] = VK_NULL_HANDLE;
@@ -1055,22 +1052,9 @@ void PropPass::compute_ranges() {
 
 void PropPass::upload_instances(uint32_t frameIndex) {
     if (frameIndex >= kMaxFramesInFlight) return;
-    lastCulled_ = {};
-    if (useGpuCulling_) {
-        for (int r = 0; r < kMeshRangeCount; ++r) {
-            if (cutCount_[frameIndex][r] == 0u) continue;
-            const auto* cmdMem = static_cast<const VkDrawIndexedIndirectCommand*>(
-                indirectCmdMapped_[r][frameIndex]);
-            if (cmdMem != nullptr)
-                lastCulled_[static_cast<std::size_t>(range_set(r))] +=
-                    cmdMem->instanceCount;
-        }
-    }
-
     rebuild_static_spatial();
     compute_ranges();
     rebuild_dynamic_bounds();
-    cutCount_[frameIndex] = rangeCount_;
     rangeCulledEmpty_[frameIndex].fill(0u);
     int firstR = -1;
     int lastR  = -1;

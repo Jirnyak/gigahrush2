@@ -109,9 +109,6 @@ public:
     uint32_t dynamic_overflow_dropped() const { return dynOverflowDropped_; }
     uint32_t dynamic_overflow_peak() const { return dynOverflowPeak_; }
     uint32_t range_truncated_count() const { return rangeTruncated_; }
-    uint32_t culled_count(MeshSet set) const {
-        return lastCulled_[static_cast<int>(set)];
-    }
     const PropMesh& mesh(int s) const { return catalog_.meshes[s]; }
 
     uint32_t     range_count(int r) const {
@@ -245,13 +242,9 @@ private:
     std::array<VulkanBuffer, kMaxFramesInFlight> instBuf_;
     std::array<VulkanBuffer, kMaxFramesInFlight> culledInstBuf_;
     std::array<std::array<VkBuffer, kMaxFramesInFlight>, kMeshRangeCount> indirectCmdBufs_{};
-    std::array<std::array<void*, kMaxFramesInFlight>, kMeshRangeCount> indirectCmdMapped_{};
     VkDeviceMemory indirectCmdMem_ = VK_NULL_HANDLE;
     VkDeviceSize indirectCmdAllocBytes_ = 0;
     void* indirectCmdBase_ = nullptr;
-    // Что слот отдал отбору в прошлый раз: команду пустого диапазона GPU не пишет — её не читать
-    std::array<std::array<uint32_t, kMeshRangeCount>, kMaxFramesInFlight> cutCount_{};
-    std::array<uint32_t, kMeshSetCount> lastCulled_{};
 
     uint32_t lastDrawCount_ = 0;
     bool useGpuCulling_ = false;
