@@ -76,7 +76,6 @@ struct BoiTally {
     std::uint32_t hitsMob = 0;
     std::uint32_t hitsProp = 0;
     std::uint32_t swings = 0;
-    std::uint32_t turned = 0;
     std::int32_t dmg[kDamageChannels] = {};
     std::int32_t blocked[kDamageChannels] = {};
     std::uint32_t effects = 0;

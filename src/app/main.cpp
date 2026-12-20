@@ -52,7 +52,6 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
-#include "game/ai.h"
 #include "game/encumbrance.h"
 #include "game/door.h"
 #include "game/door_crowd.h"
@@ -193,7 +192,6 @@ static CarveTiming& g_carveT = g_prof.carveT;
 static game::MaskChurn& g_maskChurn = g_prof.maskChurn;
 static int& g_maskChurnFloor = g_prof.maskChurnFloor;
 static std::uint64_t& g_edgeHeld = g_prof.edgeHeld;
-static std::uint64_t& g_edgeLegs = g_prof.edgeLegs;
 static std::uint64_t& g_edgePrinted = g_prof.edgePrinted;
 static int& g_regrowWatch = g_prof.regrowWatch;
 
@@ -1408,16 +1406,14 @@ int main(int argc, char** argv) {
                     game::serve_holding(reg, player, doneTick))
                     deedBody = player;
                 g_edgeHeld += guideTick.edge;
-                if (doneTick % 250u == 0u &&
-                    g_edgeHeld + g_edgeLegs != g_edgePrinted) {
-                    g_edgePrinted = g_edgeHeld + g_edgeLegs;
+                if (doneTick % 250u == 0u && g_edgeHeld != g_edgePrinted) {
+                    g_edgePrinted = g_edgeHeld;
                     std::fprintf(stderr,
                                  "[kray] tick=%llu этаж=%d | остановлено у края "
-                                 "%llu тело-тиков, ног брошено у края %llu\n",
+                                 "%llu тело-тиков\n",
                                  static_cast<unsigned long long>(doneTick),
                                  currentFloor,
-                                 static_cast<unsigned long long>(g_edgeHeld),
-                                 static_cast<unsigned long long>(g_edgeLegs));
+                                 static_cast<unsigned long long>(g_edgeHeld));
                 }
                 const std::uint32_t openedDoors = core.floor.tally.doorsOpened;
                 if (openedDoors) {

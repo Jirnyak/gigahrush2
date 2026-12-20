@@ -4,7 +4,7 @@
 #include "ecs/components.h"
 #include "game/action.h"
 #include "game/action_table.h"
-#include "game/ai.h"
+#include "game/brain.h"
 #include "game/combat.h"
 #include "game/guide.h"
 #include "game/item_table.h"

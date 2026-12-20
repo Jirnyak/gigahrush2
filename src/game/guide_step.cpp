@@ -4,7 +4,7 @@
 
 #include "core/tick.h"
 #include "core/wrap.h"
-#include "game/ai.h"
+#include "game/brain.h"
 #include "game/effect.h"
 #include "world/types.h"
 

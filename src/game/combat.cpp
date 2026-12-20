@@ -32,7 +32,6 @@
 #include "core/tick.h"
 
 
-#include "game/ai.h"
 #include "game/prey.h"
 #include "game/mob_table.h"
 #include "game/ranged_pick.h"

@@ -61,7 +61,6 @@ struct AppProfState {
     int maskChurnFloor = 0;
 
     std::uint64_t edgeHeld = 0;
-    std::uint64_t edgeLegs = 0;
     std::uint64_t edgePrinted = 0;
 
     int regrowWatch = 0;

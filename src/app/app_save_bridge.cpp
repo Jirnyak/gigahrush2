@@ -22,7 +22,6 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/core.h"
-#include "game/ai.h"
 #include "game/barter.h"
 #include "game/chronicle.h"
 #include "game/combat.h"
