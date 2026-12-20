@@ -168,26 +168,6 @@ void emit_wall_impact_particles(ParticleBurstQueue& particles, const vec3& pos,
 
 } // namespace
 
-bool entity_health(const Registry& reg, const NpcPool& pool, Entity e,
-                   std::int16_t& hp, std::int16_t& maxHp) {
-    if (!reg.valid(e) || reg.all_of<Corpse>(e)) return false;
-    if (const MobRef* m = reg.try_get<MobRef>(e)) {
-        hp = m->hp;
-        maxHp = m->maxHp;
-        return true;
-    }
-    if (const NpcRef* n = reg.try_get<NpcRef>(e)) {
-        if (!npc_ref_current(pool, *n)) return false;
-        // const_cast: NpcPool's accessors are non-const by design (it is an SoA
-        // table meant to be written through), but reading is genuinely const here.
-        NpcPool& p = const_cast<NpcPool&>(pool);
-        hp = p.hp(n->id);
-        maxHp = p.max_hp(n->id);
-        return true;
-    }
-    return false;
-}
-
 static Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity target,
                  std::int16_t raw, Entity source, const LandCtx& c) {
     Landing out;

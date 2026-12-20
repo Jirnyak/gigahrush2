@@ -189,26 +189,6 @@ constexpr float kAoDirect = 0.65f;
 
 using giga::app::CarveTiming;
 using giga::app::FrameMark;
-using giga::app::kProfAcoustics;
-using giga::app::kProfAi;
-using giga::app::kProfBigDebt;
-using giga::app::kProfBigJudge;
-using giga::app::kProfCombat;
-using giga::app::kProfController;
-using giga::app::kProfDoors;
-using giga::app::kProfGuide;
-using giga::app::kProfImpact;
-using giga::app::kProfNav;
-using giga::app::kProfNeeds;
-using giga::app::kProfNoise;
-using giga::app::kProfPatrol;
-using giga::app::kProfPhysics;
-using giga::app::kProfPlace;
-using giga::app::kProfRigid;
-using giga::app::kProfServe;
-using giga::app::kProfTick;
-using giga::app::kProfWander;
-using giga::app::kProfWitness;
 using giga::app::carve_ms_since;
 using giga::app::soak_log;
 
@@ -220,18 +200,11 @@ static int& g_maskChurnFloor = g_prof.maskChurnFloor;
 static std::uint64_t& g_edgeHeld = g_prof.edgeHeld;
 static std::uint64_t& g_edgeLegs = g_prof.edgeLegs;
 static std::uint64_t& g_edgePrinted = g_prof.edgePrinted;
-static auto& g_pelengClaims = g_prof.pelengClaims;
-static auto& g_pelengDir = g_prof.pelengDir;
-static auto& g_pelengStalled = g_prof.pelengStalled;
 static int& g_regrowWatch = g_prof.regrowWatch;
 static float& g_mediumApplyMs = g_prof.mediumApplyMs;
 static bool& g_profOn = g_prof.profOn;
 static std::uint64_t& g_profMediumRigidWakes = g_prof.profMediumRigidWakes;
 
-inline std::chrono::steady_clock::time_point prof_now() { return g_prof.now(); }
-inline void prof_add(std::uint32_t slot, std::chrono::steady_clock::time_point t0) {
-    g_prof.add(slot, t0);
-}
 inline void mask_churn_report(int floor) {
     giga::app::mask_churn_report(g_prof.maskChurn, floor);
 }
@@ -1197,7 +1170,6 @@ int main(int argc, char** argv) {
                          ss.wallMemoHits);
         }
 
-        const auto profNavT0 = prof_now();
         bool navFresh = nav.step(simTick);
         // вход не по лифту: кадр ждёт свежую перепечку, иначе тик её входа задаёт скорость потока и прогон не повторяется
         while (!navFresh && liftRide.phase == giga::app::LiftRide::Idle &&
@@ -1211,7 +1183,6 @@ int main(int argc, char** argv) {
                                   : activeLayer;
             finish_floor_nav(reg, l, nav);
         }
-        prof_add(kProfNav, profNavT0);
         giga::app::step_lift_ride_machine(saveCtx, liftRide);
 
         consoleShellCtx.activeLayer = activeLayer;
@@ -1377,34 +1348,8 @@ int main(int argc, char** argv) {
                     camera_seat(reg, player, game::body_sense_node(reg, player));
             }
             int guard = 0;
-            const auto profTickT0 = prof_now();
             while (simAccum >= kSimDt && guard++ < 8) {
                 game::core_tick_rows(core, game::FloorStep::DeedXp,
-                                     game::FloorStep::DeedXp);
-                const auto profWitnessT0 = prof_now();
-                game::core_tick_rows(core, game::FloorStep::Witness,
-                                     game::FloorStep::Witness);
-                prof_add(kProfWitness, profWitnessT0);
-                game::core_tick_rows(core, game::FloorStep::Supply,
-                                     game::FloorStep::Anomalies);
-                const auto profNoiseT0 = prof_now();
-                game::core_tick_rows(core, game::FloorStep::Noise,
-                                     game::FloorStep::SoundCue);
-                prof_add(kProfNoise, profNoiseT0);
-                game::core_tick_rows(core, game::FloorStep::EquipForget,
-                                     game::FloorStep::EquipForget);
-                {
-                    const auto profBigT0 = prof_now();
-                    game::core_tick_rows(core, game::FloorStep::BigJudge,
-                                         game::FloorStep::BigJudge);
-                    prof_add(kProfBigJudge, profBigT0);
-                    const auto profBigDebtT0 = prof_now();
-                    game::core_tick_rows(core, game::FloorStep::BigJudgeDebt,
-                                         game::FloorStep::BigJudgeDebt);
-                    pay_shell_debt();
-                    prof_add(kProfBigDebt, profBigDebtT0);
-                }
-                game::core_tick_rows(core, game::FloorStep::NetworkLeak,
                                      game::FloorStep::NetworkLeak);
                 if (showConsole || shell.window != UiWindow::None) {
                     if (reg.valid(player))
@@ -1413,112 +1358,8 @@ int main(int argc, char** argv) {
                 } else {
                     input.apply(reg, kSimDt);
                 }
-                // Embodied crowd (#12): needs decay, then the utility brain
-
-                const auto profPerceiveT0 = prof_now();
                 game::core_tick_rows(core, game::FloorStep::Perceive,
-                                     game::FloorStep::Perceive);
-                prof_add(kProfAcoustics, profPerceiveT0);
-                const auto profAiT0 = prof_now();
-                game::core_tick_rows(core, game::FloorStep::Ai,
-                                     game::FloorStep::AiEquip);
-                prof_add(kProfAi, profAiT0);
-                if (aiCfg.enabled && (lastAimemLogTick == ~0ull ||
-                                     simTick - lastAimemLogTick >= 60ull)) {
-                    lastAimemLogTick = simTick;
-                    std::fprintf(stderr,
-                                 "[errand] STEP tick=%llu seen=%u pick=%u walk=%u "
-                                 "arrive=%u serve=%u unreach=%u offnav=%u idle=%u "
-                                 "judged=%u bins=%u zdist=%u/%u\n",
-                                 static_cast<unsigned long long>(simTick),
-                                 placeTick.considered, placeTick.picked,
-                                 placeTick.walking, placeTick.arrived,
-                                 placeTick.serving,
-                                 placeTick.unreachable, placeTick.offnav,
-                                 placeTick.idle, placeTick.judged, placeTick.bins,
-                                 placeTick.zoneDistSum, placeTick.zoneDistBodies);
-                    std::fprintf(stderr,
-                                 "[serve] STEP tick=%llu hold=%u began=%u "
-                                 "applied=%u consumed=%u bag=%u broke=%u corridor=%u "
-                                 "nothing=%u relief=%.1f | сон=%u еда=%u "
-                                 "питьё=%u сортир=%u\n",
-                                 static_cast<unsigned long long>(simTick),
-                                 serveTick.holding, serveTick.began,
-                                 serveTick.applied, serveTick.consumed,
-                                 serveTick.bag, serveTick.broke,
-                                 serveTick.corridor,
-                                 serveTick.nothing,
-                                 static_cast<double>(serveTick.reliefSum),
-                                 serveTick.byVerb[game::kVerbSleep],
-                                 serveTick.byVerb[game::kVerbEat],
-                                 serveTick.byVerb[game::kVerbDrink],
-                                 serveTick.byVerb[game::kVerbToilet]);
-                    // ТЕ ЖЕ ИМЕНА, что у дела, и тот же такт печати: три
-                    // прохода ходьбы сравниваются построчно, а не на глаз.
-                    std::fprintf(stderr,
-                                 "[patrol] STEP tick=%llu seen=%u walk=%u "
-                                 "arrive=%u repick=%u unreach=%u offnav=%u "
-                                 "idle=%u zdist=%u/%u\n",
-                                 static_cast<unsigned long long>(simTick),
-                                 patrolTick.considered, patrolTick.walking,
-                                 patrolTick.arrived, patrolTick.repicked,
-                                 patrolTick.unreachable,
-                                 patrolTick.offnav, patrolTick.idle,
-                                 patrolTick.zoneDistSum,
-                                 patrolTick.zoneDistBodies);
-                    std::fprintf(stderr,
-                                 "[wander] STEP tick=%llu seen=%u walk=%u "
-                                 "arrive=%u repick=%u unreach=%u offnav=%u "
-                                 "stepup=%u packed=%u zdist=%u/%u\n",
-                                 static_cast<unsigned long long>(simTick),
-                                 wanderTick.considered, wanderTick.walking,
-                                 wanderTick.arrived, wanderTick.repicked,
-                                 wanderTick.unreachable, wanderTick.offnav,
-                                 wanderTick.stepup, wanderTick.packed, wanderTick.zoneDistSum,
-                                 wanderTick.zoneDistBodies);
-                    std::fprintf(stderr,
-                                 "[aimem] STEP tick=%llu layer=%u seen=%u replan=%u "
-                                 "own_ai=%u own_wander=%u "
-                                 "recall=%u filed=%u fled=%u "
-                                 "rows=%u writes=%u coal=%u evict=%u bytes=%zu\n",
-                                 static_cast<unsigned long long>(simTick),
-                                 static_cast<unsigned>(activeLayer),
-                                 aiTick.considered, aiTick.replanned,
-                                 aiTick.aiOwned, aiTick.wanderOwned,
-                                 aiTick.recalled, aiTick.remembered,
-                                 aiTick.memoryFled, aiMem.rows(),
-                                 aiMem.writes(), aiMem.coalesced(),
-                                 aiMem.evictions(), aiMem.resident_bytes());
-                    // top-N активных глаголов, не весь словарь подряд —
-                    // строка не должна пережить 256 Б на растущем словаре.
-                    char intents[256] = {};
-                    std::size_t at = 0;
-                    {
-                        std::pair<std::uint32_t, std::uint8_t> top[game::kVerbCount];
-                        std::size_t topN = 0;
-                        for (std::size_t v = 0; v < game::kVerbCount; ++v) {
-                            if (aiTick.byVerb[v] == 0) continue;
-                            top[topN++] = {aiTick.byVerb[v], static_cast<std::uint8_t>(v)};
-                        }
-                        std::sort(top, top + topN,
-                                  [](const auto& a, const auto& b) {
-                                      return a.first > b.first; // убывание счёта
-                                  });
-                        constexpr std::size_t kTopVerbs = 8;
-                        const std::size_t n = topN < kTopVerbs ? topN : kTopVerbs;
-                        for (std::size_t k = 0; k < n; ++k) {
-                            giga::app::append_fmt(intents, sizeof intents, at,
-                                                  " %s=%u", game::kVerbIds[top[k].second],
-                                                  top[k].first);
-                        }
-                    }
-                    std::fprintf(stderr, "[aimem] VERB tick=%llu%s\n",
-                                 static_cast<unsigned long long>(simTick), intents);
-                }
-                const auto profCtlT0 = prof_now();
-                game::core_tick_rows(core, game::FloorStep::Controller,
                                      game::FloorStep::InputSteer);
-                prof_add(kProfController, profCtlT0);
                 if (reg.valid(player)) {
                     if (auto* ctl_ = reg.try_get<Controller>(player)) {
                         const float sm =
@@ -1534,153 +1375,8 @@ int main(int argc, char** argv) {
                                           (paceOf != nullptr ? paceOf->pace : 1.0f);
                     }
                 }
-                if ((simTick % 60u) == 0u) {
-                    std::uint32_t fxRes = 0, fxMob = 0, fxCam = 0, fxRoot = 0;
-                    float fxMin = 1.0f;
-                    for (auto fe : reg.view<game::EffectSlots, Transform>()) {
-                        if (reg.get<Transform>(fe).layer != activeLayer) continue;
-                        const bool rooted = locked_now<MoveLock>(reg, fe, simTick);
-                        if (!rooted &&
-                            !game::effects_any(reg.get<game::EffectSlots>(fe), simTick))
-                            continue;
-                        if (reg.all_of<Controller>(fe)) ++fxCam;
-                        else if (reg.all_of<game::MobRef>(fe)) ++fxMob;
-                        else if (reg.all_of<game::NpcRef>(fe)) ++fxRes;
-                        else continue;
-                        if (rooted) ++fxRoot;
-                        const float q = game::body_quantity(reg, fe, game::Quantity::Speed,
-                                                            simTick);
-                        if (q < fxMin) fxMin = q;
-                    }
-                    const bool fxAny = fxRes + fxMob + fxCam != 0;
-                    if (fxAny || fxCensusLive) {
-                        double vSum = 0.0;
-                        std::uint32_t vN = 0;
-                        for (auto re : reg.view<game::NpcRef, Transform, Velocity>()) {
-                            if (reg.get<Transform>(re).layer != activeLayer) continue;
-                            if (reg.all_of<Controller>(re)) continue;
-                            const vec3& v = reg.get<Velocity>(re).v;
-                            vSum += std::sqrt(static_cast<double>(v.x * v.x + v.y * v.y));
-                            ++vN;
-                        }
-                        std::fprintf(stderr,
-                                     "[эффект] тик %llu: под эффектом жителей %u, мобов %u, "
-                                     "носитель %u, в корне %u | множитель скорости мин %.2f | "
-                                     "жители слоя: %u, ср. горизонтальная скорость %.2f м/с\n",
-                                     static_cast<unsigned long long>(simTick), fxRes, fxMob,
-                                     fxCam, fxRoot, static_cast<double>(fxMin), vN,
-                                     vN ? vSum / vN : 0.0);
-                    }
-                    fxCensusLive = fxAny;
-                }
-                // до serve_step: заявку боя деяние обязано увидеть в том же тике, иначе тело ест и дерётся разом
                 game::core_tick_rows(core, game::FloorStep::AiFight,
-                                     game::FloorStep::AiFight);
-                const auto profPatrolT0 = prof_now();
-                game::core_tick_rows(core, game::FloorStep::Patrol,
-                                     game::FloorStep::Patrol);
-                prof_add(kProfPatrol, profPatrolT0);
-                const auto profServeT0 = prof_now();
-                game::core_tick_rows(core, game::FloorStep::Serve,
-                                     game::FloorStep::Serve);
-                if (deedBody != entt::null &&
-                    (!reg.valid(deedBody) || deedBody != player))
-                    deedBody = entt::null;
-                if (deedBody != entt::null &&
-                    !game::serve_holding(reg, deedBody, simTick)) {
-                    const auto* da = reg.try_get<game::Acting>(deedBody);
-                    const std::uint8_t ap =
-                        da != nullptr
-                            ? game::act_slot(*da, game::ActSlot::Body).applied
-                            : 0u;
-                    if (ap == 0u) {
-                        std::snprintf(deedNote, sizeof deedNote, "ПРЕРВАНО");
-                        deedNoteAt = simTick;
-                        std::fprintf(stderr, "[deed] прервано\n");
-                    } else {
-                        std::fprintf(stderr, "[deed] свершилось\n");
-                    }
-                    deedBody = entt::null;
-                }
-                if (deedBody == entt::null && reg.valid(player) &&
-                    game::serve_holding(reg, player, simTick))
-                    deedBody = player;
-                prof_add(kProfServe, profServeT0);
-                const auto profPlaceT0 = prof_now();
-                game::core_tick_rows(core, game::FloorStep::Place,
-                                     game::FloorStep::Place);
-                prof_add(kProfPlace, profPlaceT0);
-                const auto profWanderT0 = prof_now();
-                game::core_tick_rows(core, game::FloorStep::Wander,
-                                     game::FloorStep::Wander);
-                prof_add(kProfWander, profWanderT0);
-                const auto profGuideT0 = prof_now();
-                game::core_tick_rows(core, game::FloorStep::Guide,
-                                     game::FloorStep::Guide);
-                prof_add(kProfGuide, profGuideT0);
-                g_edgeHeld += guideTick.edge;
-                g_edgeLegs += wanderTick.edge + placeTick.edge;
-                if (simTick % 250u == 0u &&
-                    g_edgeHeld + g_edgeLegs != g_edgePrinted) {
-                    g_edgePrinted = g_edgeHeld + g_edgeLegs;
-                    std::fprintf(stderr,
-                                 "[kray] tick=%llu этаж=%d | остановлено у края "
-                                 "%llu тело-тиков, ног брошено у края %llu\n",
-                                 static_cast<unsigned long long>(simTick),
-                                 currentFloor,
-                                 static_cast<unsigned long long>(g_edgeHeld),
-                                 static_cast<unsigned long long>(g_edgeLegs));
-                }
-                for (std::size_t r = 0; r < game::kSteerRankCount; ++r) {
-                    g_pelengClaims[r] += guideTick.byRank[r];
-                    g_pelengDir[r] += guideTick.pelengByRank[r];
-                    g_pelengStalled[r] += guideTick.stalledByRank[r];
-                }
-                game::core_tick_rows(core, game::FloorStep::Look,
-                                     game::FloorStep::Look);
-                const auto profDoorsT0 = prof_now();
-                game::core_tick_rows(core, game::FloorStep::DoorCrowd,
-                                     game::FloorStep::DoorCrowd);
-                prof_add(kProfDoors, profDoorsT0);
-                const std::uint32_t openedDoors = core.floor.tally.doorsOpened;
-                if (openedDoors) {
-                    std::fprintf(stderr,
-                                 "[door] толпа открыла %u | tick=%llu floor=%d\n",
-                                 static_cast<unsigned>(openedDoors),
-                                 static_cast<unsigned long long>(simTick),
-                                 currentFloor);
-                }
-
-                const auto profPhysT0 = prof_now();
-                game::core_tick_rows(core, game::FloorStep::PropPins,
-                                     game::FloorStep::PropPins);
-                pay_shell_debt();
-                const game::PinTally& pins = core.floor.tally.pins;
-                if (pins.added != 0 || pins.removed != 0)
-                    std::fprintf(stderr,
-                                 "[твердь] t=%llu пропы на якоре: +%u −%u, "
-                                 "закреплено %u, атомов %llu\n",
-                                 static_cast<unsigned long long>(simTick),
-                                 pins.added, pins.removed, pins.props,
-                                 static_cast<unsigned long long>(pins.atoms));
-                game::core_tick_rows(core, game::FloorStep::Physics,
-                                     game::FloorStep::Physics);
-                if (const std::uint32_t bad = core.floor.tally.physicsBad)
-                    std::fprintf(stderr,
-                                 "[физика] t=%llu тел с не конечной позицией или "
-                                 "скоростью: %u — обнулены\n",
-                                 static_cast<unsigned long long>(simTick), bad);
-                prof_add(kProfPhysics, profPhysT0);
-                game::core_tick_rows(core, game::FloorStep::Gait,
-                                     game::FloorStep::BodyCarriers);
-                const auto profRigidT0 = prof_now();
-                game::core_tick_rows(core, game::FloorStep::Rigid,
-                                     game::FloorStep::Rigid);
-                prof_add(kProfRigid, profRigidT0);
-                const auto profImpactT0 = prof_now();
-                game::core_tick_rows(core, game::FloorStep::AttachmentReaper,
                                      game::FloorStep::MaterialDamage);
-                prof_add(kProfImpact, profImpactT0);
                 consoleShellCtx.activeLayer = activeLayer;
                 consoleShellCtx.currentFloor = currentFloor;
                 consoleShellCtx.simTick = simTick;
@@ -1691,10 +1387,6 @@ int main(int argc, char** argv) {
                                                         consoleShellCtx);
                 giga::app::step_player_interact_and_ui_requests(
                     consoleShellCtx);
-                std::int16_t preHp = 0, preMax = 0;
-                if (reg.valid(player))
-                    game::entity_health(reg, pool, player, preHp, preMax);
-
                 game::HandVerb verbL = game::HandVerb::Swing;
                 game::HandVerb verbR = game::HandVerb::Swing;
                 if (reg.valid(player))
@@ -1741,34 +1433,8 @@ int main(int argc, char** argv) {
                                         throwHandR, throwWanted, simTick,
                                         &stack.layer(activeLayer).gravity());
                 throwWanted = false;
-                const auto profCombatT0 = prof_now();
                 game::core_tick_rows(core, game::FloorStep::Swing,
                                      game::FloorStep::Swing);
-                const game::SwingLog& swingLog = core.floor.tally.swings;
-                for (std::uint32_t si = 0; si < swingLog.count; ++si) {
-                    const game::SwingRecord& sr = swingLog.rec[si];
-                    if (sr.self != player) continue;
-                    char who[64] = "стена (карв)";
-                    if (sr.target != entt::null && reg.valid(sr.target)) {
-                        if (const auto* tm = reg.try_get<game::MobRef>(sr.target))
-                            std::snprintf(who, sizeof who, "%s",
-                                          game::mob_token(static_cast<game::MobKind>(tm->kind)));
-                        else if (const auto* tn = reg.try_get<game::NpcRef>(sr.target);
-                                 tn != nullptr && pool.valid(tn->id))
-                            std::snprintf(who, sizeof who, "житель #%u (%s)",
-                                          static_cast<unsigned>(tn->id),
-                                          game::faction_name(static_cast<game::Faction>(
-                                              pool.faction(tn->id) % game::kFactionCount)));
-                    }
-                    std::fprintf(stderr,
-                                 "[zamah] t=%llu рука %s %s → %s, урон %d%s | заслонено %u\n",
-                                 static_cast<unsigned long long>(simTick),
-                                 sr.right ? "ПКМ" : "ЛКМ",
-                                 sr.item != game::kInvalidItem ? game::item_name(sr.item)
-                                                               : "кулак",
-                                 who, static_cast<int>(sr.dmg), sr.lethal ? " насмерть" : "",
-                                 static_cast<unsigned>(sr.blocked));
-                }
                 // сброс пропа — после замаха: клик, выпустивший ношу, той же рукой не бьёт
                 {
                     static bool prevAtk = false, prevRmb = false;
@@ -1791,17 +1457,224 @@ int main(int argc, char** argv) {
                     }
                 }
                 game::core_tick_rows(core, game::FloorStep::MobAttack,
-                                     game::FloorStep::MobAttack);
-                const std::uint32_t propDetachedBeforeShots =
-                    bus.cycle_count(game::EventType::PropDetached);
-                game::core_tick_rows(core, game::FloorStep::Projectile,
-                                     game::FloorStep::Charge);
-                prof_add(kProfCombat, profCombatT0);
-                if (bus.cycle_count(game::EventType::PropDetached) >
-                    propDetachedBeforeShots)
+                                     game::FloorStep::WorldClock);
+                simAccum -= kSimDt;
+
+                const std::uint64_t doneTick = simTick - 1;
+                if (aiCfg.enabled && (lastAimemLogTick == ~0ull ||
+                                     doneTick - lastAimemLogTick >= 60ull)) {
+                    lastAimemLogTick = doneTick;
+                    std::fprintf(stderr,
+                                 "[errand] STEP tick=%llu seen=%u pick=%u walk=%u "
+                                 "arrive=%u serve=%u unreach=%u offnav=%u idle=%u "
+                                 "judged=%u bins=%u zdist=%u/%u\n",
+                                 static_cast<unsigned long long>(doneTick),
+                                 placeTick.considered, placeTick.picked,
+                                 placeTick.walking, placeTick.arrived,
+                                 placeTick.serving,
+                                 placeTick.unreachable, placeTick.offnav,
+                                 placeTick.idle, placeTick.judged, placeTick.bins,
+                                 placeTick.zoneDistSum, placeTick.zoneDistBodies);
+                    std::fprintf(stderr,
+                                 "[serve] STEP tick=%llu hold=%u began=%u "
+                                 "applied=%u consumed=%u bag=%u broke=%u corridor=%u "
+                                 "nothing=%u relief=%.1f | сон=%u еда=%u "
+                                 "питьё=%u сортир=%u\n",
+                                 static_cast<unsigned long long>(doneTick),
+                                 serveTick.holding, serveTick.began,
+                                 serveTick.applied, serveTick.consumed,
+                                 serveTick.bag, serveTick.broke,
+                                 serveTick.corridor,
+                                 serveTick.nothing,
+                                 static_cast<double>(serveTick.reliefSum),
+                                 serveTick.byVerb[game::kVerbSleep],
+                                 serveTick.byVerb[game::kVerbEat],
+                                 serveTick.byVerb[game::kVerbDrink],
+                                 serveTick.byVerb[game::kVerbToilet]);
+                    // ТЕ ЖЕ ИМЕНА, что у дела, и тот же такт печати: три
+                    // прохода ходьбы сравниваются построчно, а не на глаз.
+                    std::fprintf(stderr,
+                                 "[patrol] STEP tick=%llu seen=%u walk=%u "
+                                 "arrive=%u repick=%u unreach=%u offnav=%u "
+                                 "idle=%u zdist=%u/%u\n",
+                                 static_cast<unsigned long long>(doneTick),
+                                 patrolTick.considered, patrolTick.walking,
+                                 patrolTick.arrived, patrolTick.repicked,
+                                 patrolTick.unreachable,
+                                 patrolTick.offnav, patrolTick.idle,
+                                 patrolTick.zoneDistSum,
+                                 patrolTick.zoneDistBodies);
+                    std::fprintf(stderr,
+                                 "[wander] STEP tick=%llu seen=%u walk=%u "
+                                 "arrive=%u repick=%u unreach=%u offnav=%u "
+                                 "stepup=%u packed=%u zdist=%u/%u\n",
+                                 static_cast<unsigned long long>(doneTick),
+                                 wanderTick.considered, wanderTick.walking,
+                                 wanderTick.arrived, wanderTick.repicked,
+                                 wanderTick.unreachable, wanderTick.offnav,
+                                 wanderTick.stepup, wanderTick.packed, wanderTick.zoneDistSum,
+                                 wanderTick.zoneDistBodies);
+                    std::fprintf(stderr,
+                                 "[aimem] STEP tick=%llu layer=%u seen=%u replan=%u "
+                                 "own_ai=%u own_wander=%u "
+                                 "recall=%u filed=%u fled=%u "
+                                 "rows=%u writes=%u coal=%u evict=%u bytes=%zu\n",
+                                 static_cast<unsigned long long>(doneTick),
+                                 static_cast<unsigned>(activeLayer),
+                                 aiTick.considered, aiTick.replanned,
+                                 aiTick.aiOwned, aiTick.wanderOwned,
+                                 aiTick.recalled, aiTick.remembered,
+                                 aiTick.memoryFled, aiMem.rows(),
+                                 aiMem.writes(), aiMem.coalesced(),
+                                 aiMem.evictions(), aiMem.resident_bytes());
+                    // top-N активных глаголов, не весь словарь подряд —
+                    // строка не должна пережить 256 Б на растущем словаре.
+                    char intents[256] = {};
+                    std::size_t at = 0;
+                    {
+                        std::pair<std::uint32_t, std::uint8_t> top[game::kVerbCount];
+                        std::size_t topN = 0;
+                        for (std::size_t v = 0; v < game::kVerbCount; ++v) {
+                            if (aiTick.byVerb[v] == 0) continue;
+                            top[topN++] = {aiTick.byVerb[v], static_cast<std::uint8_t>(v)};
+                        }
+                        std::sort(top, top + topN,
+                                  [](const auto& a, const auto& b) {
+                                      return a.first > b.first; // убывание счёта
+                                  });
+                        constexpr std::size_t kTopVerbs = 8;
+                        const std::size_t n = topN < kTopVerbs ? topN : kTopVerbs;
+                        for (std::size_t k = 0; k < n; ++k) {
+                            giga::app::append_fmt(intents, sizeof intents, at,
+                                                  " %s=%u", game::kVerbIds[top[k].second],
+                                                  top[k].first);
+                        }
+                    }
+                    std::fprintf(stderr, "[aimem] VERB tick=%llu%s\n",
+                                 static_cast<unsigned long long>(doneTick), intents);
+                }
+                if ((doneTick % 60u) == 0u) {
+                    std::uint32_t fxRes = 0, fxMob = 0, fxCam = 0, fxRoot = 0;
+                    float fxMin = 1.0f;
+                    for (auto fe : reg.view<game::EffectSlots, Transform>()) {
+                        if (reg.get<Transform>(fe).layer != activeLayer) continue;
+                        const bool rooted = locked_now<MoveLock>(reg, fe, doneTick);
+                        if (!rooted &&
+                            !game::effects_any(reg.get<game::EffectSlots>(fe), doneTick))
+                            continue;
+                        if (reg.all_of<Controller>(fe)) ++fxCam;
+                        else if (reg.all_of<game::MobRef>(fe)) ++fxMob;
+                        else if (reg.all_of<game::NpcRef>(fe)) ++fxRes;
+                        else continue;
+                        if (rooted) ++fxRoot;
+                        const float q = game::body_quantity(reg, fe, game::Quantity::Speed,
+                                                            doneTick);
+                        if (q < fxMin) fxMin = q;
+                    }
+                    const bool fxAny = fxRes + fxMob + fxCam != 0;
+                    if (fxAny || fxCensusLive) {
+                        double vSum = 0.0;
+                        std::uint32_t vN = 0;
+                        for (auto re : reg.view<game::NpcRef, Transform, Velocity>()) {
+                            if (reg.get<Transform>(re).layer != activeLayer) continue;
+                            if (reg.all_of<Controller>(re)) continue;
+                            const vec3& v = reg.get<Velocity>(re).v;
+                            vSum += std::sqrt(static_cast<double>(v.x * v.x + v.y * v.y));
+                            ++vN;
+                        }
+                        std::fprintf(stderr,
+                                     "[эффект] тик %llu: под эффектом жителей %u, мобов %u, "
+                                     "носитель %u, в корне %u | множитель скорости мин %.2f | "
+                                     "жители слоя: %u, ср. горизонтальная скорость %.2f м/с\n",
+                                     static_cast<unsigned long long>(doneTick), fxRes, fxMob,
+                                     fxCam, fxRoot, static_cast<double>(fxMin), vN,
+                                     vN ? vSum / vN : 0.0);
+                    }
+                    fxCensusLive = fxAny;
+                }
+                if (deedBody != entt::null &&
+                    (!reg.valid(deedBody) || deedBody != player))
+                    deedBody = entt::null;
+                if (deedBody != entt::null &&
+                    !game::serve_holding(reg, deedBody, doneTick)) {
+                    const auto* da = reg.try_get<game::Acting>(deedBody);
+                    const std::uint8_t ap =
+                        da != nullptr
+                            ? game::act_slot(*da, game::ActSlot::Body).applied
+                            : 0u;
+                    if (ap == 0u) {
+                        std::snprintf(deedNote, sizeof deedNote, "ПРЕРВАНО");
+                        deedNoteAt = doneTick;
+                        std::fprintf(stderr, "[deed] прервано\n");
+                    } else {
+                        std::fprintf(stderr, "[deed] свершилось\n");
+                    }
+                    deedBody = entt::null;
+                }
+                if (deedBody == entt::null && reg.valid(player) &&
+                    game::serve_holding(reg, player, doneTick))
+                    deedBody = player;
+                g_edgeHeld += guideTick.edge;
+                g_edgeLegs += wanderTick.edge + placeTick.edge;
+                if (doneTick % 250u == 0u &&
+                    g_edgeHeld + g_edgeLegs != g_edgePrinted) {
+                    g_edgePrinted = g_edgeHeld + g_edgeLegs;
+                    std::fprintf(stderr,
+                                 "[kray] tick=%llu этаж=%d | остановлено у края "
+                                 "%llu тело-тиков, ног брошено у края %llu\n",
+                                 static_cast<unsigned long long>(doneTick),
+                                 currentFloor,
+                                 static_cast<unsigned long long>(g_edgeHeld),
+                                 static_cast<unsigned long long>(g_edgeLegs));
+                }
+                const std::uint32_t openedDoors = core.floor.tally.doorsOpened;
+                if (openedDoors) {
+                    std::fprintf(stderr,
+                                 "[door] толпа открыла %u | tick=%llu floor=%d\n",
+                                 static_cast<unsigned>(openedDoors),
+                                 static_cast<unsigned long long>(doneTick),
+                                 currentFloor);
+                }
+                const game::PinTally& pins = core.floor.tally.pins;
+                if (pins.added != 0 || pins.removed != 0)
+                    std::fprintf(stderr,
+                                 "[твердь] t=%llu пропы на якоре: +%u −%u, "
+                                 "закреплено %u, атомов %llu\n",
+                                 static_cast<unsigned long long>(doneTick),
+                                 pins.added, pins.removed, pins.props,
+                                 static_cast<unsigned long long>(pins.atoms));
+                if (const std::uint32_t bad = core.floor.tally.physicsBad)
+                    std::fprintf(stderr,
+                                 "[физика] t=%llu тел с не конечной позицией или "
+                                 "скоростью: %u — обнулены\n",
+                                 static_cast<unsigned long long>(doneTick), bad);
+                const game::SwingLog& swingLog = core.floor.tally.swings;
+                for (std::uint32_t si = 0; si < swingLog.count; ++si) {
+                    const game::SwingRecord& sr = swingLog.rec[si];
+                    if (sr.self != player) continue;
+                    char who[64] = "стена (карв)";
+                    if (sr.target != entt::null && reg.valid(sr.target)) {
+                        if (const auto* tm = reg.try_get<game::MobRef>(sr.target))
+                            std::snprintf(who, sizeof who, "%s",
+                                          game::mob_token(static_cast<game::MobKind>(tm->kind)));
+                        else if (const auto* tn = reg.try_get<game::NpcRef>(sr.target);
+                                 tn != nullptr && pool.valid(tn->id))
+                            std::snprintf(who, sizeof who, "житель #%u (%s)",
+                                          static_cast<unsigned>(tn->id),
+                                          game::faction_name(static_cast<game::Faction>(
+                                              pool.faction(tn->id) % game::kFactionCount)));
+                    }
+                    std::fprintf(stderr,
+                                 "[zamah] t=%llu рука %s %s → %s, урон %d%s | заслонено %u\n",
+                                 static_cast<unsigned long long>(doneTick),
+                                 sr.right ? "ПКМ" : "ЛКМ",
+                                 sr.item != game::kInvalidItem ? game::item_name(sr.item)
+                                                               : "кулак",
+                                 who, static_cast<int>(sr.dmg), sr.lethal ? " насмерть" : "",
+                                 static_cast<unsigned>(sr.blocked));
+                }
+                if (bus.cycle_count(game::EventType::PropDetached) > 0)
                     propPassNeedsRebuild = true;
-                game::core_tick_rows(core, game::FloorStep::CombatCarve,
-                                     game::FloorStep::CombatCarve);
                 {
                     game::ActiveFloor& fl = core.floor;
                     const game::CarveTally& ct = fl.tally.carve;
@@ -1854,7 +1727,8 @@ int main(int argc, char** argv) {
                                            carve_ms_since(ctShow);
                     }
                 }
-                if ((simTick % 50u) == 0u && !dripEmitters.empty() &&
+                pay_shell_debt();
+                if ((doneTick % 50u) == 0u && !dripEmitters.empty() &&
                     verletPass.sim_ready()) {
                     static std::vector<gpu::GpuParticle> dripTmp;
                     dripTmp.clear();
@@ -1865,22 +1739,18 @@ int main(int argc, char** argv) {
                             dripTmp, dripEmitters[i],
                             vec3{0.0f, 0.0f, -0.2f}, dripDef,
                             vec3{dripDef.r, dripDef.g, dripDef.b}, 1,
-                            static_cast<std::uint32_t>(simTick) ^
+                            static_cast<std::uint32_t>(doneTick) ^
                                 static_cast<std::uint32_t>(i));
                     verletPass.spawn_particles(dripTmp.data(),
                                        static_cast<std::uint32_t>(
                                            dripTmp.size()));
                 }
                 particleBridge.drain_particle_bursts(verletPass, particleBursts);
-
-
-
-
                 if (const auto* earTr =
                         reg.valid(player) ? reg.try_get<Transform>(player)
                                           : nullptr;
                     earTr != nullptr && earTr->layer == activeLayer) {
-                    if (simTick - speechAt >= game::kSpeechCooldownTicks) {
+                    if (doneTick - speechAt >= game::kSpeechCooldownTicks) {
                         const game::NpcId talker = game::nearest_speaker(
                             reg, activeLayer, earTr->pos, player);
                         if (talker != game::kInvalidNpc) {
@@ -1901,17 +1771,13 @@ int main(int argc, char** argv) {
                             speechLine = game::speech_say(
                                 speechMem, pool, talker, sc,
                                 static_cast<std::uint32_t>(
-                                    simTick / game::kSpeechCooldownTicks),
+                                    doneTick / game::kSpeechCooldownTicks),
                                 &speechSit, &speechCond, game::kVerbNone,
                                 &lineIdx);
-                            speechAt = simTick;
+                            speechAt = doneTick;
                         }
                     }
                 }
-                const auto profNeedsT0 = prof_now();
-                game::core_tick_rows(core, game::FloorStep::Encumbrance,
-                                     game::FloorStep::Needs);
-                prof_add(kProfNeeds, profNeedsT0);
                 voidPuddlesTotal += needs.puddles;
                 reliefPuddlesTotal += serveTick.puddles;
                 serveBeganTotal += serveTick.began;
@@ -1919,14 +1785,14 @@ int main(int argc, char** argv) {
                 serveReliefTotal += serveTick.reliefSum;
                 for (std::size_t v = 0; v < game::kVerbCount; ++v)
                     serveByVerbTotal[v] += serveTick.byVerb[v];
-                if (aiCfg.enabled && lastAimemLogTick == simTick)
+                if (aiCfg.enabled && lastAimemLogTick == doneTick)
                     std::fprintf(stderr,
                                  "[needs] tick=%llu bodies=%u "
                                  "crowd_dead_total=%u лужи_слива=%llu лужи_окна=%llu | деяний=%llu "
                                  "эффектов=%llu "
                                  "Σутолено=%.0f | сон=%llu еда=%llu питьё=%llu "
                                  "сортир=%llu\n",
-                                 static_cast<unsigned long long>(simTick),
+                                 static_cast<unsigned long long>(doneTick),
                                  needs.bodies, crowdDead,
                                  static_cast<unsigned long long>(voidPuddlesTotal),
                                  static_cast<unsigned long long>(reliefPuddlesTotal),
@@ -1946,9 +1812,8 @@ int main(int argc, char** argv) {
                             reg.try_get<game::PlayerMelee>(player))
                         kills = pm0->kills;
                 }
-                game::core_tick_rows(core, game::FloorStep::LootDeadMobs,
-                                     game::FloorStep::Deaths);
-                g_prof.handDrops += core.floor.tally.handDrops;
+                if (game::light_phase_border(simTick - 1, simTick))
+                    propPassNeedsRebuild = true;
                 const game::InputDeath& inputDeath = core.floor.tally.inputDeath;
                 if (inputDeath.died) {
                     switch (inputDeath.cause) {
@@ -1977,7 +1842,7 @@ int main(int argc, char** argv) {
                     if (shotPath) {
                         ++playerDeaths;
                         giga::app::shot_handle_early_player_death(
-                            shotState, shotPath, shotFrames, simTick,
+                            shotState, shotPath, shotFrames, doneTick,
                             currentFloor, reg, stack, activeLayer, window,
                             lastCamMat);
                     }
@@ -1993,11 +1858,6 @@ int main(int argc, char** argv) {
                     }
                     break;
                 }
-                game::core_tick_rows(core, game::FloorStep::BodyParts,
-                                     game::FloorStep::WorldClock);
-                if (game::light_phase_border(simTick - 1, simTick))
-                    propPassNeedsRebuild = true;
-                simAccum -= kSimDt;
             }
             if (guard >= 8 && simAccum >= kSimDt) {
                 const unsigned long long dropped =
@@ -2011,7 +1871,6 @@ int main(int argc, char** argv) {
                              static_cast<double>(dropped) * kSimDt * 1000.0,
                              stuckDroppedTicks);
             }
-            prof_add(kProfTick, profTickT0);
         }
         int fbw = 0, fbh = 0;
         SDL_GetWindowSizeInPixels(window, &fbw, &fbh);

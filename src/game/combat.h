@@ -302,11 +302,6 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                          NoiseField* noise = nullptr,
                          const SubField<CellType>* subMat = nullptr);
 
-// Current/maximum HP of an entity, wherever its HP lives. Returns false if it
-// holds none. For HUD and tests.
-bool entity_health(const Registry& reg, const NpcPool& pool, Entity e,
-                   std::int16_t& hp, std::int16_t& maxHp);
-
 struct MatterExposure {
     float debt = 0.0f;      // HP после брони, ещё не нанесённые
     float elapsed = 0.25f;

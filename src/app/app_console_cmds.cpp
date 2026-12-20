@@ -210,11 +210,9 @@ void step_focus_pick(ConsoleShellState& st, ConsoleShellCtx& ctx) {
             }
             reachF = game::body_reach(ctx.pool.height_mm(nrF->id));
         }
-        const auto profFocusT0 = ctx.prof.now();
         ctx.focus = game::focus_pick(ctx.reg, ctx.stack.layer(ctx.activeLayer),
                                      ctx.activeLayer, eyeF, aimF, reachF,
                                      ctx.doors, ctx.player);
-        ctx.prof.add(kProfFocus, profFocusT0);
     } else {
         ctx.focus = game::Focus{};
     }

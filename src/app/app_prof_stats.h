@@ -35,32 +35,6 @@ struct RegrowAtom {
     CellType was = kCellAir;
 };
 
-enum ProfSlot : std::uint32_t {
-    kProfTick,
-    kProfNoise,
-    kProfAi,
-    kProfController,
-    kProfPatrol,
-    kProfServe,
-    kProfPlace,
-    kProfWander,
-    kProfGuide,
-    kProfDoors,
-    kProfAcoustics,
-    kProfCombat,
-    kProfPhysics,
-    kProfRigid,
-    kProfImpact,
-    kProfNeeds,
-    kProfFocus,
-    kProfWitness,
-    kProfNav,
-    // Этот и big_debt мерятся внутри while(simAccum): `tick` их уже включает, к кадру не прибавлять
-    kProfBigJudge,
-    kProfBigDebt,
-    kProfCount
-};
-
 struct FrameMark {
     float carveMs = 0.0f;
     float lightSwapMs = 0.0f;
@@ -89,15 +63,9 @@ struct AppProfState {
     game::MaskChurn maskChurn{};
     int maskChurnFloor = 0;
 
-    std::uint32_t handDrops = 0;
-
     std::uint64_t edgeHeld = 0;
     std::uint64_t edgeLegs = 0;
     std::uint64_t edgePrinted = 0;
-
-    std::uint64_t pelengClaims[game::kSteerRankCount] = {};
-    std::uint64_t pelengDir[game::kSteerRankCount] = {};
-    std::uint64_t pelengStalled[game::kSteerRankCount] = {};
 
     int regrowWatch = 0;
     std::vector<RegrowAtom> regrowRing;
@@ -107,21 +75,10 @@ struct AppProfState {
     float mediumApplyMs = 0.0f;
 
     bool profOn = prof_env_enabled();
-    float profFrameMs[kProfCount] = {};
     std::uint64_t profMediumRigidWakes = 0;
 
     FrameMark frameMark{};
     std::chrono::steady_clock::time_point frameT0{};
-
-    std::chrono::steady_clock::time_point now() const {
-        return profOn ? std::chrono::steady_clock::now()
-                      : std::chrono::steady_clock::time_point{};
-    }
-
-    void add(std::uint32_t slot, std::chrono::steady_clock::time_point t0) {
-        if (profOn && slot < kProfCount)
-            profFrameMs[slot] += carve_ms_since(t0);
-    }
 };
 
 } // namespace giga::app
