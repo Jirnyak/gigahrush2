@@ -8,17 +8,14 @@ namespace giga::audio {
 
 namespace {
 
-// 1024 samples = 21.3 ms: the analysis window of the basis probes the owner judged by ear
 constexpr int kWin = 1024;
 constexpr int kHalfWin = kWin / 2;
 constexpr int kBins = kWin / 2 + 1;
 static_assert((kWin & (kWin - 1)) == 0 && kWin % kBasisHop == 0);
 constexpr double kBinHz = static_cast<double>(kAudioSampleRate) / kWin;
-// the Hann main lobe spans two bins each side; the third covers the interpolated offset
 constexpr int kLobeBins = 3;
 constexpr double kSineLoHz = 20.0;
 constexpr double kSineHiHz = 20000.0;
-// -100 dBFS: under the 16-bit floor, no slot is spent on dither
 constexpr double kSineFloor = 1e-5;
 constexpr double kTrackRel = 0.04;
 constexpr double kTrackAbsHz = 25.0;
@@ -235,4 +232,4 @@ BasisTranscodeStats basis_transcode(const float* pcm, std::size_t samples,
     return stats;
 }
 
-} // namespace giga::audio
+}

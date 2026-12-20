@@ -63,6 +63,7 @@
 #include "game/place.h"
 #include "game/serve.h"
 #include "game/serve_step.h"
+#include "game/body_frame.h"
 #include "game/sound_cue.h"
 #include "game/prop_verb.h"
 #include "game/prop_light.h"
@@ -834,7 +835,9 @@ int main(int argc, char** argv) {
                 : nullptr;
         const std::string soundDir = giga::app::resolve_resource_dir(
             "GIGA_SOUND_DIR", "data/sounds", SDL_GetBasePath(), soundProbe, "");
-        audioSys.init(soundDir.c_str());
+        const std::string voiceDir = giga::app::resolve_resource_dir(
+            "GIGA_VOICEPACK_DIR", "data/voicepacks", SDL_GetBasePath(), "voice_ru_v2.vpk", "");
+        audioSys.init(soundDir.c_str(), voiceDir.c_str());
     } else
         std::fprintf(stderr, "[audio] звук ВЫКЛЮЧЕН (%s) — устройство не открыто\n",
                      cliSoundSet ? "--no-sound" : "--shot; вернуть: --sound");
@@ -1675,6 +1678,29 @@ int main(int argc, char** argv) {
                                 &speechSit, &speechCond, game::kVerbNone,
                                 &lineIdx);
                             speechAt = doneTick;
+                            if (speechLine && *speechLine && audioSys.is_device_open() &&
+                                reg.valid(talkerEnt)) {
+                                if (const auto* ttr = reg.try_get<const Transform>(talkerEnt);
+                                    ttr && ttr->layer == activeLayer) {
+                                    const World& sw = stack.layer(activeLayer);
+                                    const GravityFrame sgf = steer_frame_of(&sw.gravity());
+                                    const auto* tbox = reg.try_get<const AABB>(talkerEnt);
+                                    const vec3 mouthPos =
+                                        tbox ? game::body_eye(ttr->pos, tbox->half, sgf)
+                                             : ttr->pos;
+                                    const game::SpeechOutcome so =
+                                        game::speech_outcome_of(pool, talker, lineIdx);
+                                    const float pitchScale = std::pow(
+                                        2.0f,
+                                        static_cast<float>(so.voice.pitchOffsetCents) / 1200.0f);
+                                    const std::uint32_t tok = game::noise_actor_token(
+                                        static_cast<std::uint32_t>(entt::to_integral(talkerEnt)));
+                                    (void)audioSys.play_speech(
+                                        speechLine, mouthPos, so.levelDb, tok, pitchScale,
+                                        sw.grid(), &nav.sound_field(),
+                                        sw.subfields().find<CellType>(kSubMaterialName));
+                                }
+                            }
                         }
                     }
                 }
@@ -2022,9 +2048,15 @@ int main(int argc, char** argv) {
                 static vec3 lastAudioPos{0.0f, 0.0f, 0.0f};
                 static float lastAudioYaw = 0.0f;
                 static float lastAudioPitch = 0.0f;
+                const World& aworld = stack.layer(
+                    activeLayer != kInvalidLayer ? activeLayer : 0u);
+                const MacroGrid& agrid = aworld.grid();
+                const GravityFrame agravity = steer_frame_of(&aworld.gravity());
                 if (reg.valid(player)) {
-                    lastAudioPos = reg.get<Transform>(player).pos;
-                    if (const Controller* acam = reg.try_get<Controller>(player)) {
+                    const Transform& ptr = reg.get<const Transform>(player);
+                    const auto* pbox = reg.try_get<const AABB>(player);
+                    lastAudioPos = pbox ? game::body_eye(ptr.pos, pbox->half, agravity) : ptr.pos;
+                    if (const Controller* acam = reg.try_get<const Controller>(player)) {
                         lastAudioYaw = acam->yaw;
                         lastAudioPitch = acam->pitch;
                     }
@@ -2034,20 +2066,21 @@ int main(int argc, char** argv) {
                     reg.valid(player);
                 if (!worldAudioLive) audioSys.stop_spatial();
                 static const game::NoiseField kSilentNoise{};
-                const World& aworld = stack.layer(
-                    activeLayer != kInvalidLayer ? activeLayer : 0u);
-                const MacroGrid& agrid = aworld.grid();
                 const SubField<CellType>* asubMat =
                     worldAudioLive
                         ? aworld.subfields().find<CellType>(kSubMaterialName)
                         : nullptr;
-                const GravityFrame agravity = steer_frame_of(&aworld.gravity());
+                const std::uint32_t listenerTok =
+                    reg.valid(player)
+                        ? game::noise_actor_token(
+                              static_cast<std::uint32_t>(entt::to_integral(player)))
+                        : 0u;
                 audioSys.update(
                     frameDt, lastAudioPos, lastAudioYaw, lastAudioPitch, agrid,
                     worldAudioLive ? noiseField : kSilentNoise,
                     activeLayer != kInvalidLayer ? activeLayer : LayerId{0},
                     worldAudioLive ? &nav.sound_field() : nullptr, asubMat,
-                    &agravity);
+                    &agravity, worldAudioLive ? &reg : nullptr, listenerTok);
             }
             if (giga::app::render_frame_present_and_shot(renderState, shotState,
                                                          rfCtx)) {

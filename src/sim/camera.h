@@ -27,24 +27,22 @@ Entity camera_seat(Registry& reg, Entity to, std::uint8_t node);
 
 CameraMatrices compute_camera(const Registry& reg, float aspect);
 
-// Пара глаз — левый и правый, разведённые на базу стерео.
+inline constexpr float kCameraEyeLiftOfHeight = 0.43f;
+
 struct StereoCameraMatrices {
     CameraMatrices left;
     CameraMatrices right;
     bool valid = false;
 };
 
-// Средний межзрачковый взрослого ≈ 63–64 мм: база стерео из антропометрии, не на вкус
 inline constexpr float kDefaultIpd = 0.064f;
 
-// Края взрослой выборки IPD: шире база не «усиливает 3D», а врёт о масштабе мира
 inline constexpr float kMinIpd = 0.050f;
 inline constexpr float kMaxIpd = 0.078f;
 
 StereoCameraMatrices compute_stereo_camera(const Registry& reg, float eyeAspect,
                                            float ipd = kDefaultIpd);
 
-// Forward direction from yaw/pitch in the given GravityFrame (right-handed).
 vec3 camera_forward(float yaw, float pitch, const GravityFrame& frame);
 
 struct LookAngles {
@@ -56,4 +54,4 @@ LookAngles camera_angles(vec3 fwd, const GravityFrame& frame);
 vec3 camera_right(float yaw, const GravityFrame& frame);
 CameraBasis camera_basis(float yaw, float pitch, const GravityFrame& frame);
 
-} // namespace giga
+}

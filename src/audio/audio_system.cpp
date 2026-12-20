@@ -1,5 +1,7 @@
 #include "audio/audio_system.h"
 #include "core/wrap.h"
+#include "ecs/components.h"
+#include "game/body_frame.h"
 #include "game/noise.h"
 #include "game/sound_field.h"
 #include "world/gravity.h"
@@ -27,8 +29,31 @@ struct Heard {
     float peak;
 };
 
-// слышно между −8 и −40 dBFS: путь источника до порога слуха сжимается в это окно, а короче окна — нет
 constexpr float kEarWindowDb = 40.0f - 8.0f;
+constexpr float kDirectBubbleFullM = 6.0f;
+constexpr float kDirectBubbleFadeM = 12.0f;
+
+vec3 resolve_actor_pos(const Registry& reg, LayerId layer, std::uint32_t actor,
+                       const GravityFrame& gf, bool isVoice, const vec3& fallback,
+                       bool& resolved) {
+    resolved = false;
+    if (actor == 0u) return fallback;
+    const Entity e = static_cast<Entity>(actor - 1u);
+    if (!reg.valid(e)) return fallback;
+    const auto* tr = reg.try_get<const Transform>(e);
+    if (!tr || tr->layer != layer) return fallback;
+    resolved = true;
+    const auto* box = reg.try_get<const AABB>(e);
+    if (!box) return tr->pos;
+    if (isVoice) return game::body_eye(tr->pos, box->half, gf);
+    const float h = gf.axis == 0 ? box->half.x : gf.axis == 1 ? box->half.y : box->half.z;
+    const float lift = static_cast<float>(gf.upSign) * (h * 0.55f);
+    vec3 out = tr->pos;
+    if (gf.axis == 0) out.x += lift;
+    else if (gf.axis == 1) out.y += lift;
+    else out.z += lift;
+    return out;
+}
 
 void hear(const AudioMixer& m, const game::SoundEval& ev, Heard& out) {
     out.ev = ev;
@@ -54,6 +79,23 @@ void apply_eval(SpatialVoice& v, const Heard& h) {
     v.acoustic.apparentPos = h.ev.apparentPos;
     v.acoustic.audible = h.peak > 0.0f;
     std::copy(std::begin(h.band), std::end(h.band), v.acoustic.band);
+    const bool unobstructed =
+        !h.ev.viaAir && h.ev.wall.runs == 0u && !(h.ev.wall.limpKgM2 > 0.0f);
+    float directMix = 0.0f;
+    if (unobstructed) {
+        if (h.ev.directDistM <= kDirectBubbleFullM) {
+            directMix = 1.0f;
+        } else if (h.ev.directDistM < kDirectBubbleFadeM) {
+            directMix = (kDirectBubbleFadeM - h.ev.directDistM) /
+                        (kDirectBubbleFadeM - kDirectBubbleFullM);
+        }
+    }
+    const float lowBand = std::max(h.band[3], 1e-4f);
+    const float hiBand = h.band[12];
+    const float ratio = std::clamp(hiBand / lowBand, 0.0f, 1.0f);
+    v.acoustic.directMix = directMix;
+    v.acoustic.directGain = h.peak;
+    v.acoustic.voiceCutoffHz = unobstructed ? 20000.0f : (420.0f + ratio * ratio * 14500.0f);
     v.acoustic.valid = true;
 }
 
@@ -70,7 +112,7 @@ AudioSystem::~AudioSystem() {
     shutdown();
 }
 
-bool AudioSystem::init(const char* soundDir) {
+bool AudioSystem::init(const char* soundDir, const char* voiceDir, const char* lang) {
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
         std::fprintf(stderr, "[audio] SDL_InitSubSystem(SDL_INIT_AUDIO) failed: %s (running headless/silent)\n",
                      SDL_GetError());
@@ -79,6 +121,7 @@ bool AudioSystem::init(const char* soundDir) {
     }
 
     load_sound_files(soundDir);
+    (void)voiceBank_.mount_auto(voiceDir, SDL_GetBasePath(), lang);
 
     SDL_AudioSpec spec;
     spec.format = SDL_AUDIO_F32;
@@ -148,10 +191,11 @@ void AudioSystem::load_sound_files(const char* soundDir) {
     const double ms = static_cast<double>(SDL_GetTicksNS() - t0) * 1e-6;
     std::fprintf(stderr,
                  "[звук] файлов %d из %d, %.1f с звука, кадров базиса %zu (%.1f МиБ), "
-                 "пиков без слота %llu, разложено за %.0f мс\n",
+                 "PCM %.1f МиБ, пиков без слота %llu, разложено за %.0f мс\n",
                  loaded, named, static_cast<double>(samples) / kAudioSampleRate,
                  mixer_.bank_frames(),
                  static_cast<double>(mixer_.bank_frames() * sizeof(BasisFrame)) / (1 << 20),
+                 static_cast<double>(mixer_.pcm_bank_bytes()) / (1 << 20),
                  static_cast<unsigned long long>(dropped), ms);
 }
 
@@ -179,7 +223,56 @@ void AudioSystem::shutdown() {
     deviceOpen_ = false;
     resumed_ = false;
     lastProcessedNoiseId_ = 0;
+    voiceBank_.shutdown();
+    voiceDecodeTmp_.clear();
     mixer_.reset();
+}
+
+bool AudioSystem::play_decoded_voice(const std::vector<std::int16_t>& pcm, const vec3& srcPos,
+                                     float levelDb, std::uint32_t actor, float pitchScale,
+                                     const MacroGrid& grid, const game::SoundField* soundField,
+                                     const SubField<CellType>* subMat, float gain) {
+    if (!stream_ || !deviceOpen_ || pcm.empty()) return false;
+    static const game::SoundField kEmptySf{};
+    const game::SoundField& sf = soundField ? *soundField : kEmptySf;
+    Heard h{};
+    hear(mixer_,
+         game::sound_eval_point(&sf, grid, subMat, srcPos, listenerPos_, levelDb, 1.0f,
+                                game::kSoundLowHz),
+         h);
+    if (!(h.peak > 0.0f)) return false;
+    const std::uint32_t delaySamples =
+        h.ev.flightS > 0.0f ? static_cast<std::uint32_t>(h.ev.flightS * kAudioSampleRate) : 0u;
+    SDL_LockAudioStream(stream_);
+    const int slot = mixer_.play_voice_pcm(pcm.data(), pcm.size(), srcPos, gain, h.peak,
+                                           levelDb, delaySamples, actor, pitchScale);
+    if (slot >= 0) apply_eval(mixer_.voice(slot), h);
+    SDL_UnlockAudioStream(stream_);
+    return slot >= 0;
+}
+
+bool AudioSystem::play_speech(const char* utf8Text, const vec3& srcPos, float levelDb,
+                              std::uint32_t actor, float pitchScale, const MacroGrid& grid,
+                              const game::SoundField* soundField,
+                              const SubField<CellType>* subMat, float gain) {
+    if (!stream_ || !deviceOpen_ || !voiceBank_.ready() || !utf8Text || !*utf8Text) return false;
+    const float direct = wrap_dist(listenerPos_, srcPos, kWorldExtent);
+    if (!can_reach_floor(levelDb, direct)) return false;
+    if (!voiceBank_.decode_by_text(utf8Text, voiceDecodeTmp_)) return false;
+    return play_decoded_voice(voiceDecodeTmp_, srcPos, levelDb, actor, pitchScale, grid,
+                              soundField, subMat, gain);
+}
+
+bool AudioSystem::play_speech_key(std::uint64_t clipKey, const vec3& srcPos, float levelDb,
+                                  std::uint32_t actor, float pitchScale, const MacroGrid& grid,
+                                  const game::SoundField* soundField,
+                                  const SubField<CellType>* subMat, float gain) {
+    if (!stream_ || !deviceOpen_ || !voiceBank_.ready() || clipKey == 0u) return false;
+    const float direct = wrap_dist(listenerPos_, srcPos, kWorldExtent);
+    if (!can_reach_floor(levelDb, direct)) return false;
+    if (!voiceBank_.decode_by_key(clipKey, voiceDecodeTmp_)) return false;
+    return play_decoded_voice(voiceDecodeTmp_, srcPos, levelDb, actor, pitchScale, grid,
+                              soundField, subMat, gain);
 }
 
 void AudioSystem::feed(int bytes) {
@@ -204,19 +297,24 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
                          LayerId activeLayer,
                          const game::SoundField* soundField,
                          const SubField<CellType>* subMat,
-                         const GravityFrame* gravityFrame) {
+                         const GravityFrame* gravityFrame,
+                         const Registry* reg,
+                         std::uint32_t listenerActor) {
     if (!stream_ || !deviceOpen_) return;
     takeStatS_ += dt;
     if (takeStatS_ >= 10.0f) print_take_stats();
 
     static const game::SoundField kEmptySoundField{};
     const game::SoundField& sf = soundField ? *soundField : kEmptySoundField;
+    const GravityFrame gf = gravityFrame ? *gravityFrame : regime_frame(GravityRegime::NegZ);
 
     struct Fresh {
         game::Noise n;
+        vec3 pos;
         Heard heard;
         float level;
         std::uint32_t delaySamples;
+        bool followActor;
     };
     Fresh fresh[game::kNoiseCap];
     std::size_t freshCount = 0;
@@ -228,13 +326,29 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
             if (n.id == 0 || n.id <= lastProcessedNoiseId_) continue;
             maxId = std::max(maxId, n.id);
             if (n.layer != activeLayer || n.sound >= game::kSoundCount) continue;
-            const vec3 srcPos{n.x, n.y, n.z};
+            const bool follow = sound_follows_actor(static_cast<game::SoundRow>(n.sound)) &&
+                                n.actor != 0u;
+            vec3 srcPos{n.x, n.y, n.z};
+            bool tracked = false;
+            if (follow && reg != nullptr) {
+                srcPos = resolve_actor_pos(*reg, activeLayer, n.actor, gf, false, srcPos, tracked);
+            }
             const float direct = wrap_dist(listenerPos, srcPos, kWorldExtent);
             if (!can_reach_floor(n.levelDb, direct)) continue;
             Fresh& f = fresh[freshCount];
             f.n = n;
-            hear(mixer_, game::sound_eval_noise(sf, grid, subMat, noiseField, ni, listenerPos, 1.0f),
-                 f.heard);
+            f.pos = srcPos;
+            f.followActor = follow;
+            if (tracked) {
+                hear(mixer_,
+                     game::sound_eval_point(&sf, grid, subMat, srcPos, listenerPos, n.levelDb,
+                                            1.0f, game::kSoundLowHz),
+                     f.heard);
+            } else {
+                hear(mixer_,
+                     game::sound_eval_noise(sf, grid, subMat, noiseField, ni, listenerPos, 1.0f),
+                     f.heard);
+            }
             const game::SoundEval& ev = f.heard.ev;
             f.level = f.heard.peak;
             const float flightS = ev.flightS - static_cast<float>(n.lifeMs - n.ttlMs) * 0.001f;
@@ -267,8 +381,11 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
     struct Live {
         std::uint32_t serial;
         std::uint32_t noiseId;
+        std::uint32_t actor;
         vec3 pos;
         float sourceDb;
+        bool followActor;
+        bool isVoice;
         Heard heard;
     };
     Live live[kMaxSpatialVoices];
@@ -277,13 +394,28 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
         const SpatialVoice& v = mixer_.voice(i);
         live[i].serial = v.active ? v.serial : 0u;
         live[i].noiseId = v.noiseId;
+        live[i].actor = v.actor;
         live[i].pos = v.pos;
         live[i].sourceDb = v.sourceDb;
+        live[i].followActor = v.followActor;
+        live[i].isVoice = v.isVoice;
     }
     SDL_UnlockAudioStream(stream_);
 
+    (void)listenerActor;
     for (Live& l : live) {
         if (l.serial == 0u) continue;
+        bool tracked = false;
+        if (l.followActor && l.actor != 0u && reg != nullptr) {
+            l.pos = resolve_actor_pos(*reg, activeLayer, l.actor, gf, l.isVoice, l.pos, tracked);
+        }
+        if (tracked || l.isVoice) {
+            hear(mixer_,
+                 game::sound_eval_point(&sf, grid, subMat, l.pos, listenerPos, l.sourceDb, 1.0f,
+                                        game::kSoundLowHz),
+                 l.heard);
+            continue;
+        }
         const game::Noise* rec = nullptr;
         std::size_t recSlot = game::kNoiseCap;
         if (l.noiseId != 0u && !noiseField.quiet()) {
@@ -308,20 +440,22 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
         }
     }
 
-    const GravityFrame gf = gravityFrame ? *gravityFrame : regime_frame(GravityRegime::NegZ);
     const CameraBasis basis = camera_basis(listenerYaw, listenerPitch, gf);
 
     SDL_LockAudioStream(stream_);
     for (int i = 0; i < kMaxSpatialVoices; ++i) {
         SpatialVoice& v = mixer_.voice(i);
-        if (live[i].serial != 0u && v.active && v.serial == live[i].serial)
+        if (live[i].serial != 0u && v.active && v.serial == live[i].serial) {
+            v.pos = live[i].pos;
             apply_eval(v, live[i].heard);
+        }
     }
     for (std::size_t k = 0; k < freshCount; ++k) {
         const game::Noise& n = fresh[k].n;
-        const int slot = mixer_.play_spatial_sound(n.sound, vec3{n.x, n.y, n.z}, 1.0f,
+        const int slot = mixer_.play_spatial_sound(n.sound, fresh[k].pos, 1.0f,
                                                    fresh[k].level, n.levelDb,
-                                                   fresh[k].delaySamples, n.id);
+                                                   fresh[k].delaySamples, n.id,
+                                                   n.actor, fresh[k].followActor);
         if (slot >= 0) apply_eval(mixer_.voice(slot), fresh[k].heard);
     }
     mixer_.latch_config();
@@ -335,4 +469,4 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
     }
 }
 
-} // namespace giga::audio
+}

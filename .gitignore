@@ -114,3 +114,7 @@ run_ninja.bat
 /Temp/
 # Замороженная копия бинарника для стенда владельца: сборка в build/ её не трогает.
 /build-stand*/
+
+# Бинарные голосовые паки GH2VPK1 (ставятся через tools/fetch_voicepacks.ps1).
+*.vpk
+/data/voicepacks/
