@@ -11,9 +11,12 @@
 #include "world/types.h"
 #include "world/world.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 namespace giga::game {
@@ -1123,9 +1126,11 @@ std::uint32_t reactor_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
     return n;
 }
 
-std::uint32_t reactor_rooms(int number, std::uint32_t seed, FloorRooms& out) {
+namespace {
+
+template <class Emit>
+void rea_room_plan(Emit&& emit) {
     std::int16_t decl[kVerbCount] = {};
-    std::uint32_t n = 0u;
 
     for (int t = 0; t < 2; ++t) {
         const std::uint8_t z0 = static_cast<std::uint8_t>(kReaTierWalkZ[t]);
@@ -1142,10 +1147,7 @@ std::uint32_t reactor_rooms(int number, std::uint32_t seed, FloorRooms& out) {
             decl[kVerbStore] = 18;
             decl[kVerbSocial] = 12;
             decl[kVerbDrink] = 12;
-            const std::uint16_t owner =
-                floor_room_owner(seed, number, n, tag);
-            if (room_declare(out, &sectors[si], 1, tag, owner, decl) != kNoRoom)
-                ++n;
+            emit(&sectors[si], 1, tag, decl, true);
         }
     }
 
@@ -1166,10 +1168,7 @@ std::uint32_t reactor_rooms(int number, std::uint32_t seed, FloorRooms& out) {
             decl[kVerbStore] = 20;
             decl[kVerbSocial] = 10;
         }
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, n, tag);
-        if (room_declare(out, &auxBoxes[ai], 1, tag, owner, decl) != kNoRoom)
-            ++n;
+        emit(&auxBoxes[ai], 1, tag, decl, true);
     }
 
     {
@@ -1177,9 +1176,7 @@ std::uint32_t reactor_rooms(int number, std::uint32_t seed, FloorRooms& out) {
         decl[kVerbStore] = 16;
         decl[kVerbSocial] = 10;
         const RoomBox nwUpper{5u, 25u, 14u, 9u, 11u, 3u};
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, n, 0u);
-        if (room_declare(out, &nwUpper, 1, 0u, owner, decl) != kNoRoom) ++n;
+        emit(&nwUpper, 1, 0u, decl, true);
     }
 
     const RoomBox techCorridors[18] = {
@@ -1204,12 +1201,269 @@ std::uint32_t reactor_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     };
     rea_clear_decl(decl);
     decl[kVerbStore] = 8;
-    for (int ci = 0; ci < 18; ++ci) {
-        if (room_declare(out, &techCorridors[ci], 1, 0u, 0u, decl) != kNoRoom)
-            ++n;
-    }
+    for (int ci = 0; ci < 18; ++ci) emit(&techCorridors[ci], 1, 0u, decl, false);
+}
 
+}
+
+std::uint32_t reactor_rooms(int number, std::uint32_t seed, FloorRooms& out) {
+    std::uint32_t n = 0u;
+    rea_room_plan([&](const RoomBox* boxes, int count, std::uint16_t tag,
+                      const std::int16_t* decl, bool claimed) {
+        const std::uint16_t owner =
+            claimed ? floor_room_owner(seed, number, n, tag) : 0u;
+        if (room_declare(out, boxes, count, tag, owner, decl) != kNoRoom) ++n;
+    });
     return n;
+}
+
+namespace {
+
+inline constexpr int kReaFootSubs[5][2] = {{4, 4}, {2, 2}, {6, 2}, {2, 6}, {6, 6}};
+inline constexpr int kReaMobLoZ = 1;
+inline constexpr int kReaMobBlock = 8;
+inline constexpr int kReaMobTries = 16;
+inline constexpr int kReaMobPerBlock = 3;
+inline constexpr int kReaLiftClear = 8;
+
+void rea_shift(const int (&a)[3], const GravityFrame& gf, int up, int ta, int tb,
+               int (&out)[3]) {
+    out[0] = a[0];
+    out[1] = a[1];
+    out[2] = a[2];
+    out[gf.axis] += gf.upSign * up;
+    out[gf.tanA] += ta;
+    out[gf.tanB] += tb;
+}
+
+bool rea_solid(const MacroGrid& g, const int (&a)[3]) {
+    const int n = kMacroDim * kSubDim;
+    const int x = wrapi(a[0], n);
+    const int y = wrapi(a[1], n);
+    const int z = wrapi(a[2], n);
+    return g.mask(x / kSubDim, y / kSubDim, z / kSubDim)
+        .test(sub_bit(x % kSubDim, y % kSubDim, z % kSubDim));
+}
+
+bool rea_slab_free(const MacroGrid& g, const GravityFrame& gf,
+                   const int (&foot)[3], int up, int w) {
+    for (int j = -w / 2; j <= w / 2; ++j)
+        for (int i = -w / 2; i <= w / 2; ++i) {
+            int p[3];
+            rea_shift(foot, gf, up, i, j, p);
+            if (rea_solid(g, p)) return false;
+        }
+    return true;
+}
+
+bool rea_foot_ok(const World& world, const GravityFrame& gf,
+                 const int (&foot)[3]) {
+    const MacroGrid& g = world.grid();
+    int p[3];
+    rea_shift(foot, gf, -1, 0, 0, p);
+    if (rea_solid(g, foot) || !rea_solid(g, p)) return false;
+    int support = 0;
+    for (int j = -2; j < 2; ++j)
+        for (int i = -2; i < 2; ++i) {
+            rea_shift(foot, gf, -1, i, j, p);
+            if (rea_solid(g, p)) ++support;
+        }
+    if (support < 12) return false;
+    const int n = kMacroDim * kSubDim;
+    const int x = wrapi(foot[0], n);
+    const int y = wrapi(foot[1], n);
+    const int z = wrapi(foot[2], n);
+    return sub_material_at(world, x / kSubDim, y / kSubDim, z / kSubDim,
+                           x % kSubDim, y % kSubDim, z % kSubDim) == kCellAir;
+}
+
+bool rea_body_free(const MacroGrid& g, const GravityFrame& gf,
+                   const int (&foot)[3]) {
+    for (int k = 0; k < 8; ++k)
+        if (!rea_slab_free(g, gf, foot, k, 4)) return false;
+    return true;
+}
+
+std::uint16_t rea_free_box(const MacroGrid& g, const GravityFrame& gf,
+                           const int (&foot)[3]) {
+    std::uint16_t best = 0;
+    int bestScore = 0;
+    for (int w = 8; w >= 4; --w) {
+        int h = 0;
+        while (h < 16 && rea_slab_free(g, gf, foot, h, w)) ++h;
+        if (h < 4) continue;
+        const int score = std::min(2 * w, h);
+        if (score > bestScore) {
+            bestScore = score;
+            best = spawn_fit(w, h);
+        }
+    }
+    return best;
+}
+
+template <class Take>
+void rea_column_feet(const World& world, const GravityFrame& gf, int ca, int cb,
+                     int sa, int sb, int hLo, int hHi, Take&& take) {
+    const MacroGrid& g = world.grid();
+    for (int s = 0; s <= hHi - hLo; ++s) {
+        const int h = gf.upSign > 0 ? hLo + s : hHi - s;
+        int c[3];
+        c[gf.tanA] = wrap_macro(ca);
+        c[gf.tanB] = wrap_macro(cb);
+        c[gf.axis] = wrap_macro(h);
+        const SubMask& m = g.mask(c[0], c[1], c[2]);
+        if (m.full()) continue;
+        const int kEnd = m.empty() ? 1 : kSubDim;
+        for (int k = 0; k < kEnd; ++k) {
+            int foot[3];
+            foot[gf.tanA] = c[gf.tanA] * kSubDim + sa;
+            foot[gf.tanB] = c[gf.tanB] * kSubDim + sb;
+            foot[gf.axis] =
+                c[gf.axis] * kSubDim + (gf.upSign > 0 ? k : kSubDim - 1 - k);
+            if (rea_foot_ok(world, gf, foot) && take(foot)) return;
+        }
+    }
+}
+
+bool rea_near_lift(int ca, int cb, int r) {
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t ha = 0, hb = 0;
+        fast_hub_cell(hub, ha, hb);
+        const int da = wrap_delta(static_cast<int>(ha), ca, kMacroDim);
+        const int db = wrap_delta(static_cast<int>(hb), cb, kMacroDim);
+        if (std::abs(da) <= r && std::abs(db) <= r) return true;
+    }
+    return false;
+}
+
+bool rea_box_has(const RoomBox& b, const int (&c)[3]) {
+    const int lo[3] = {b.x, b.y, b.z};
+    const int size[3] = {b.sx, b.sy, b.sz};
+    for (int i = 0; i < 3; ++i)
+        if (wrapi(c[i] - lo[i], kMacroDim) >= size[i]) return false;
+    return true;
+}
+
+std::uint32_t rea_box_points(const World& world, const GravityFrame& gf,
+                             const RoomBox& b, std::uint32_t salt,
+                             SpawnPoints& out) {
+    const int lo[3] = {b.x, b.y, b.z};
+    const int size[3] = {b.sx, b.sy, b.sz};
+    const int na = size[gf.tanA];
+    const int nb = size[gf.tanB];
+    const int hLo = lo[gf.axis];
+    const int hHi = lo[gf.axis] + size[gf.axis] - 1;
+    std::uint32_t placed = 0;
+    for (int bj = 0; bj < nb; bj += 2) {
+        for (int bi = 0; bi < na; bi += 2) {
+            const std::uint32_t h = hash3(salt, static_cast<std::uint32_t>(bi),
+                                          static_cast<std::uint32_t>(bj));
+            bool done = false;
+            for (std::uint32_t t = 0; t < 4u && !done; ++t) {
+                const std::uint32_t q = (h + t) & 3u;
+                const int i = bi + static_cast<int>(q & 1u);
+                const int j = bj + static_cast<int>(q >> 1);
+                if (i >= na || j >= nb) continue;
+                const int ca = lo[gf.tanA] + i;
+                const int cb = lo[gf.tanB] + j;
+                if (rea_near_lift(ca, cb, kFastShaftR)) continue;
+                for (const auto& s : kReaFootSubs) {
+                    if (done) break;
+                    rea_column_feet(world, gf, ca, cb, s[0], s[1], hLo, hHi,
+                                    [&](const int (&foot)[3]) {
+                                        if (!rea_body_free(world.grid(), gf, foot))
+                                            return false;
+                                        if (spawn_point(out,
+                                                        place_of_atoms(foot[0], foot[1],
+                                                                       foot[2]),
+                                                        SpawnWho::Resident))
+                                            ++placed;
+                                        done = true;
+                                        return true;
+                                    });
+                }
+            }
+        }
+    }
+    return placed;
+}
+
+bool rea_sealed_core(int ca, int cb) {
+    return rea_in_active_core(wrap_delta(kReaCoreX, ca, kReaDimG),
+                              wrap_delta(kReaCoreY, cb, kReaDimG));
+}
+
+std::uint32_t rea_mob_points(const World& world, const GravityFrame& gf,
+                             const std::vector<RoomBox>& living, int s1Idx,
+                             std::uint32_t salt, SpawnPoints& out) {
+    const int blocks = kMacroDim / kReaMobBlock;
+    std::uint32_t placed = 0;
+    for (int bj = 0; bj < blocks; ++bj) {
+        for (int bi = 0; bi < blocks; ++bi) {
+            int heights[kReaMobPerBlock] = {};
+            int got = 0;
+            const std::uint32_t h0 = hash3(salt, static_cast<std::uint32_t>(bi),
+                                           static_cast<std::uint32_t>(bj));
+            for (std::uint32_t t = 0; t < kReaMobTries && got < kReaMobPerBlock; ++t) {
+                const std::uint32_t h = hash_u32(h0 + t * 0x9E3779B9u);
+                const int ca = bi * kReaMobBlock + static_cast<int>(h & 7u);
+                const int cb = bj * kReaMobBlock + static_cast<int>((h >> 3) & 7u);
+                if (rea_near_lift(ca, cb, kReaLiftClear - 1)) continue;
+                if (rea_sealed_core(ca, cb)) continue;
+                rea_column_feet(
+                    world, gf, ca, cb, 4, 4, kReaMobLoZ, kReaDomeTopZ,
+                    [&](const int (&foot)[3]) {
+                        const int fc[3] = {wrapi(foot[0] >> 3, kMacroDim),
+                                           wrapi(foot[1] >> 3, kMacroDim),
+                                           wrapi(foot[2] >> 3, kMacroDim)};
+                        if (!rea_is_open(fc[0], fc[1], fc[2], s1Idx) ||
+                            rea_in_secret_s1(fc[0], fc[1], fc[2], s1Idx))
+                            return false;
+                        for (const RoomBox& b : living)
+                            if (rea_box_has(b, fc)) return false;
+                        for (int q = 0; q < got; ++q)
+                            if (std::abs(heights[q] - fc[gf.axis]) < 2) return false;
+                        const std::uint16_t fit = rea_free_box(world.grid(), gf, foot);
+                        if (fit == 0) return false;
+                        if (spawn_point(out, place_of_atoms(foot[0], foot[1], foot[2]),
+                                        SpawnWho::Mob, fit))
+                            ++placed;
+                        heights[got++] = fc[gf.axis];
+                        return got >= kReaMobPerBlock;
+                    });
+            }
+        }
+    }
+    return placed;
+}
+
+}
+
+std::uint32_t reactor_points(const World& world, int number, std::uint32_t seed,
+                             SpawnPoints& out) {
+    const GravityFrame gf = regime_frame(kReactorGravity);
+    const std::uint32_t salt = rea_seed_salt(seed, number) ^ 0x7015F00Du;
+    std::vector<RoomBox> living;
+    std::uint32_t residents = 0;
+    std::uint32_t rooms = 0;
+    std::uint32_t roomsWith = 0;
+    rea_room_plan([&](const RoomBox* boxes, int count, std::uint16_t,
+                      const std::int16_t*, bool claimed) {
+        std::uint32_t n = 0;
+        for (int i = 0; i < count; ++i) {
+            n += rea_box_points(world, gf, boxes[i],
+                                hash3(salt, rooms, static_cast<std::uint32_t>(i)), out);
+            if (claimed) living.push_back(boxes[i]);
+        }
+        residents += n;
+        ++rooms;
+        if (n != 0) ++roomsWith;
+    });
+    const std::uint32_t mobs = rea_mob_points(
+        world, gf, living, rea_layout_of(seed, number).s1Idx, salt, out);
+    std::printf("[reactor] точки: жителей %u в %u комнатах из %u, мобов %u\n", residents,
+                roomsWith, rooms, mobs);
+    return residents + mobs;
 }
 
 }
