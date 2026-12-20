@@ -11,8 +11,12 @@
 #include "world/types.h"
 #include "world/world.h"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 namespace giga::game {
@@ -74,6 +78,7 @@ const MetMats& met_mats() {
 inline constexpr int kMetDimG = kMacroDim;
 inline constexpr int kMetCeilCapLo = 20;
 inline constexpr int kMetCeilCapHi = 23;
+inline constexpr int kMetDeckWalkZ = 9;
 
 inline constexpr std::uint64_t kMetAllBits = ~std::uint64_t{0};
 inline constexpr std::uint64_t kMetWallY34 = 0x000000FFFF000000ull;
@@ -274,7 +279,8 @@ inline bool met_is_excavated(int x, int y, int z, const MetSeedLayout& lay) {
         const bool inDeckX = x >= bx - 1 && x <= bx + 1;
         const bool inDeckY = y >= kMetStations[line].yPlatS0 + 2 &&
                              y <= kMetStations[line].yPlatN1 - 2;
-        if (inDeckX && inDeckY && z >= 9 && z <= 10) return true;
+        if (inDeckX && inDeckY && z >= kMetDeckWalkZ && z <= kMetDeckWalkZ + 1)
+            return true;
     }
 
     if (met_in_vestibule(x, y) && z >= 3 && z <= 8) return true;
@@ -557,14 +563,14 @@ void met_stamp_platform_gallery(MacroGrid& g, SubField<CellType>& sm) {
         }
         for (int y = yS; y <= yN; ++y) {
             for (int dx = -1; dx <= 1; ++dx) {
-                put_bits(g, sm, bx + dx, y, 8, 6, kMetAllBits, rust);
-                put_bits(g, sm, bx + dx, y, 8, 7, kMetAllBits, tread);
+                put_bits(g, sm, bx + dx, y, kMetDeckWalkZ - 1, 6, kMetAllBits, rust);
+                put_bits(g, sm, bx + dx, y, kMetDeckWalkZ - 1, 7, kMetAllBits, tread);
             }
             if (y > yS && y < yN) {
                 for (int wz = 0; wz < 4; ++wz) {
-                    put_bits(g, sm, bx - 1, y, 9, wz, kMetSkirtX0,
+                    put_bits(g, sm, bx - 1, y, kMetDeckWalkZ, wz, kMetSkirtX0,
                              wz == 3 ? pipe : rust);
-                    put_bits(g, sm, bx + 1, y, 9, wz, kMetSkirtX7,
+                    put_bits(g, sm, bx + 1, y, kMetDeckWalkZ, wz, kMetSkirtX7,
                              wz == 3 ? pipe : rust);
                 }
             }
@@ -1005,9 +1011,11 @@ std::uint32_t metro_doorways(int number, std::uint32_t seed,
     return n;
 }
 
-std::uint32_t metro_rooms(int number, std::uint32_t seed, FloorRooms& out) {
+namespace {
+
+template <class Visit>
+void met_room_plan(Visit&& visit) {
     std::int16_t decl[kVerbCount] = {};
-    std::uint32_t n = 0u;
 
     for (std::size_t ci = 0u; ci < 6u; ++ci) {
         if (ci != 2 && ci != 5) continue;
@@ -1016,13 +1024,9 @@ std::uint32_t metro_rooms(int number, std::uint32_t seed, FloorRooms& out) {
         decl[kVerbShelter] = 24;
         decl[kVerbStore] = 16;
         decl[kVerbSocial] = 12;
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, n, kRoomTagHermetic);
         const RoomBox box{met_w8(c.x0 + 1), met_w8(c.yWallS + 1), 3u, 7u, 2u,
                           2u};
-        if (room_declare(out, &box, 1, kRoomTagHermetic, owner, decl) !=
-            kNoRoom)
-            ++n;
+        visit(box, kRoomTagHermetic, decl);
     }
 
     const RoomBox plats[4] = {
@@ -1037,9 +1041,7 @@ std::uint32_t metro_rooms(int number, std::uint32_t seed, FloorRooms& out) {
         decl[kVerbSocial] = 18;
         decl[kVerbDrink] = 14;
         decl[kVerbStore] = 14;
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, n, 0u);
-        if (room_declare(out, &plats[pi], 1, 0u, owner, decl) != kNoRoom) ++n;
+        visit(plats[pi], 0u, decl);
     }
 
     const RoomBox kiosks[4] = {
@@ -1052,42 +1054,27 @@ std::uint32_t metro_rooms(int number, std::uint32_t seed, FloorRooms& out) {
         met_clear_decl(decl);
         decl[kVerbShelter] = 22;
         decl[kVerbStore] = 18;
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, n, kRoomTagHermetic);
-        if (room_declare(out, &kiosks[ki], 1, kRoomTagHermetic, owner, decl) !=
-            kNoRoom)
-            ++n;
+        visit(kiosks[ki], kRoomTagHermetic, decl);
     }
 
     {
         met_clear_decl(decl);
         decl[kVerbStore] = 22;
         decl[kVerbDrink] = 12;
-        const RoomBox box{44u, 51u, 3u, 10u, 10u, 4u};
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, n, 0u);
-        if (room_declare(out, &box, 1, 0u, owner, decl) != kNoRoom) ++n;
+        visit(RoomBox{44u, 51u, 3u, 10u, 10u, 4u}, 0u, decl);
     }
     {
         met_clear_decl(decl);
         decl[kVerbDrink] = 18;
         decl[kVerbToilet] = 20;
-        const RoomBox box{56u, 51u, 3u, 7u, 10u, 3u};
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, n, 0u);
-        if (room_declare(out, &box, 1, 0u, owner, decl) != kNoRoom) ++n;
+        visit(RoomBox{56u, 51u, 3u, 7u, 10u, 3u}, 0u, decl);
     }
     {
         met_clear_decl(decl);
         decl[kVerbShelter] = 24;
         decl[kVerbStore] = 16;
         decl[kVerbSocial] = 12;
-        const RoomBox box{44u, 63u, 3u, 18u, 6u, 3u};
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, n, kRoomTagHermetic);
-        if (room_declare(out, &box, 1, kRoomTagHermetic, owner, decl) !=
-            kNoRoom)
-            ++n;
+        visit(RoomBox{44u, 63u, 3u, 18u, 6u, 3u}, kRoomTagHermetic, decl);
     }
 
     const RoomBox tunnels[3] = {
@@ -1099,13 +1086,290 @@ std::uint32_t metro_rooms(int number, std::uint32_t seed, FloorRooms& out) {
         met_clear_decl(decl);
         decl[kVerbSocial] = 10;
         decl[kVerbStore] = 10;
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, n, 0u);
-        if (room_declare(out, &tunnels[ti], 1, 0u, owner, decl) != kNoRoom)
-            ++n;
+        visit(tunnels[ti], 0u, decl);
+    }
+}
+
+struct MetRect {
+    int x0, y0, x1, y1;
+};
+
+inline constexpr int kMetFootSub = 4;
+inline constexpr int kMetBodyR = 2;
+inline constexpr int kMetBodyH = 8;
+inline constexpr int kMetSupportMin = 12;
+inline constexpr int kMetMobMinH = 4;
+inline constexpr int kMetMobMaxH = 16;
+inline constexpr int kMetMobLiftClear = 8;
+inline constexpr std::uint32_t kMetResidentPoints = 2u * 82u;
+inline constexpr std::uint32_t kMetMobPoints = 32u;
+
+struct MetMobZone {
+    MetRect r;
+    int z;
+};
+
+void met_atom_xyz(const GravityFrame& f, int a, int b, int u, int w[3]) {
+    constexpr int n = kMacroDim * kSubDim;
+    w[f.tanA] = wrapi(a, n);
+    w[f.tanB] = wrapi(b, n);
+    w[f.axis] = wrapi(f.upSign * u, n);
+}
+
+bool met_solid(const World& world, const GravityFrame& f, int a, int b, int u) {
+    int w[3];
+    met_atom_xyz(f, a, b, u, w);
+    const SubMask& m =
+        world.grid().mask(w[0] / kSubDim, w[1] / kSubDim, w[2] / kSubDim);
+    const int bit = sub_bit(w[0] % kSubDim, w[1] % kSubDim, w[2] % kSubDim);
+    return (m.words[bit / 64] >> (bit % 64)) & 1u;
+}
+
+bool met_clear(const World& world, const GravityFrame& f, int a, int b, int u) {
+    if (met_solid(world, f, a, b, u)) return false;
+    int w[3];
+    met_atom_xyz(f, a, b, u, w);
+    return sub_material_at(world, w[0] / kSubDim, w[1] / kSubDim, w[2] / kSubDim,
+                           w[0] % kSubDim, w[1] % kSubDim,
+                           w[2] % kSubDim) == kCellAir;
+}
+
+bool met_supported(const World& world, const GravityFrame& f, int a, int b, int u) {
+    int solid = 0;
+    for (int db = -2; db < 2; ++db)
+        for (int da = -2; da < 2; ++da)
+            if (met_solid(world, f, a + da, b + db, u - 1)) ++solid;
+    return solid >= kMetSupportMin;
+}
+
+int met_free_height(const World& world, const GravityFrame& f, int a, int b, int u,
+                    int r, int maxH) {
+    for (int h = 0; h < maxH; ++h)
+        for (int db = -r; db <= r; ++db)
+            for (int da = -r; da <= r; ++da)
+                if (met_solid(world, f, a + da, b + db, u + h)) return h;
+    return maxH;
+}
+
+std::uint16_t met_mob_fit(const World& world, const GravityFrame& f, int a, int b,
+                          int u) {
+    std::uint16_t best = 0;
+    int bestVolume = 0;
+    for (int w = 8; w >= 4; w -= 2) {
+        const int h = met_free_height(world, f, a, b, u, w / 2, kMetMobMaxH);
+        if (h >= kMetMobMinH && w * w * h > bestVolume) {
+            bestVolume = w * w * h;
+            best = spawn_fit(w, h);
+        }
+    }
+    return best;
+}
+
+bool met_foot_in_cell(const World& world, const GravityFrame& f, const int cell[3],
+                      int bodyR, int bodyH, int foot[3]) {
+    const int a = cell[f.tanA] * kSubDim + kMetFootSub;
+    const int b = cell[f.tanB] * kSubDim + kMetFootSub;
+    const int u0 = f.upSign > 0 ? cell[f.axis] * kSubDim
+                                : -(cell[f.axis] * kSubDim + kSubDim - 1);
+    for (int u = u0; u < u0 + kSubDim; ++u) {
+        if (!met_clear(world, f, a, b, u)) continue;
+        if (!met_solid(world, f, a, b, u - 1)) continue;
+        if (!met_supported(world, f, a, b, u)) continue;
+        if (met_free_height(world, f, a, b, u, bodyR, bodyH) < bodyH) continue;
+        foot[0] = a;
+        foot[1] = b;
+        foot[2] = u;
+        return true;
+    }
+    return false;
+}
+
+Place met_foot_place(const GravityFrame& f, const int foot[3]) {
+    int w[3];
+    met_atom_xyz(f, foot[0], foot[1], foot[2], w);
+    return place_of_atoms(w[0], w[1], w[2]);
+}
+
+int met_lift_distance(const GravityFrame& f, const int cell[3]) {
+    int best = kMacroDim;
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t ha = 0u, hb = 0u;
+        fast_hub_cell(hub, ha, hb);
+        const int da = std::abs(wrap_delta(ha, cell[f.tanA], kMacroDim));
+        const int db = std::abs(wrap_delta(hb, cell[f.tanB], kMacroDim));
+        best = std::min(best, std::max(da, db));
+    }
+    return best;
+}
+
+bool met_in_doorway(const std::vector<Doorway>& doors, const int cell[3]) {
+    for (const Doorway& d : doors)
+        if (d.cx == cell[0] && d.cy == cell[1] && cell[2] >= d.cz &&
+            cell[2] < d.cz + d.h)
+            return true;
+    return false;
+}
+
+bool met_in_box(const RoomBox& b, const int cell[3]) {
+    return wrap_macro(cell[0] - b.x) < b.sx && wrap_macro(cell[1] - b.y) < b.sy &&
+           wrap_macro(cell[2] - b.z) < b.sz;
+}
+
+std::uint32_t met_resident_points(const World& world, const GravityFrame& f,
+                                  const std::vector<RoomBox>& boxes,
+                                  const std::vector<Doorway>& doors, int number,
+                                  std::uint32_t seed, SpawnPoints& out) {
+    std::vector<Place> cands;
+    std::vector<std::uint32_t> first(boxes.size() + 1, 0u);
+    for (std::size_t i = 0; i < boxes.size(); ++i) {
+        first[i] = static_cast<std::uint32_t>(cands.size());
+        const RoomBox& b = boxes[i];
+        for (int dz = 0; dz < b.sz; ++dz)
+            for (int dy = 0; dy < b.sy; ++dy)
+                for (int dx = 0; dx < b.sx; ++dx) {
+                    const int cell[3] = {wrap_macro(b.x + dx), wrap_macro(b.y + dy),
+                                         wrap_macro(b.z + dz)};
+                    bool claimed = false;
+                    for (std::size_t j = 0; j < i && !claimed; ++j)
+                        claimed = met_in_box(boxes[j], cell);
+                    if (claimed || met_in_doorway(doors, cell) ||
+                        met_lift_distance(f, cell) <= kFastShaftR) continue;
+                    int foot[3];
+                    if (met_foot_in_cell(world, f, cell, kMetBodyR, kMetBodyH, foot))
+                        cands.push_back(met_foot_place(f, foot));
+                }
+    }
+    first[boxes.size()] = static_cast<std::uint32_t>(cands.size());
+    if (cands.empty()) return 0u;
+
+    const std::uint64_t area = cands.size();
+    std::vector<std::uint32_t> quota(boxes.size(), 0u);
+    std::vector<std::uint64_t> rest(boxes.size(), 0u);
+    std::uint32_t sum = 0u;
+    for (std::size_t i = 0; i < boxes.size(); ++i) {
+        const std::uint32_t n = first[i + 1] - first[i];
+        if (n == 0u) continue;
+        const std::uint64_t share = std::uint64_t{kMetResidentPoints} * n;
+        quota[i] = std::min<std::uint32_t>(
+            n, std::max<std::uint32_t>(1u, static_cast<std::uint32_t>(share / area)));
+        rest[i] = share % area;
+        sum += quota[i];
+    }
+    while (sum < kMetResidentPoints) {
+        std::size_t best = boxes.size();
+        for (std::size_t i = 0; i < boxes.size(); ++i)
+            if (quota[i] < first[i + 1] - first[i] &&
+                (best == boxes.size() || rest[i] > rest[best]))
+                best = i;
+        if (best == boxes.size()) break;
+        ++quota[best];
+        rest[best] = 0u;
+        ++sum;
     }
 
+    std::uint32_t placed = 0u;
+    for (std::size_t i = 0; i < boxes.size(); ++i) {
+        const std::uint32_t n = first[i + 1] - first[i];
+        if (quota[i] == 0u) continue;
+        const std::uint32_t off =
+            hash3(static_cast<std::uint32_t>(number), seed,
+                  static_cast<std::uint32_t>(i)) % n;
+        for (std::uint32_t k = 0; k < quota[i]; ++k) {
+            const std::uint32_t j = static_cast<std::uint32_t>(
+                (off + std::uint64_t{k} * n / quota[i]) % n);
+            if (spawn_point(out, cands[first[i] + j], SpawnWho::Resident)) ++placed;
+        }
+    }
+    return placed;
+}
+
+std::uint32_t met_mob_points(const World& world, const GravityFrame& f,
+                             const std::vector<RoomBox>& boxes,
+                             const std::vector<Doorway>& doors,
+                             const MetSeedLayout& lay, SpawnPoints& out) {
+    std::vector<MetMobZone> zones;
+    zones.push_back({{0, 0, kMetDimG - 1, kMetDimG - 1}, kMetroGroundCoord - 1});
+    zones.push_back({{0, 0, kMetDimG - 1, kMetDimG - 1}, kMetroGroundCoord});
+    zones.push_back({{0, 0, kMetDimG - 1, kMetDimG - 1}, kMetDeckWalkZ});
+
+    std::vector<std::uint64_t> seen(kMacroCells / 64, 0u);
+    std::vector<std::array<int, 3>> cells;
+    std::vector<Place> cands;
+    for (const MetMobZone& zn : zones)
+        for (int y = zn.r.y0; y <= zn.r.y1; ++y)
+            for (int x = zn.r.x0; x <= zn.r.x1; ++x) {
+                const int cell[3] = {wrap_macro(x), wrap_macro(y), wrap_macro(zn.z)};
+                const std::size_t ci = macro_index(cell[0], cell[1], cell[2]);
+                if ((seen[ci / 64] >> (ci % 64)) & 1u) continue;
+                seen[ci / 64] |= std::uint64_t{1} << (ci % 64);
+                if (met_in_doorway(doors, cell) || met_in_secret_s1a(x, y, lay) ||
+                    met_in_secret_s1b(x, y, lay))
+                    continue;
+                if (met_lift_distance(f, cell) < kMetMobLiftClear) continue;
+                bool inRoom = false;
+                for (const RoomBox& b : boxes) inRoom = inRoom || met_in_box(b, cell);
+                if (inRoom) continue;
+                int foot[3];
+                if (!met_foot_in_cell(world, f, cell, kMetBodyR, kMetMobMinH, foot))
+                    continue;
+                cells.push_back({cell[0], cell[1], cell[2]});
+                cands.push_back(met_foot_place(f, foot));
+            }
+
+    std::vector<std::uint32_t> far(cands.size());
+    for (std::size_t i = 0; i < cands.size(); ++i) {
+        const int d = met_lift_distance(f, cells[i].data());
+        far[i] = static_cast<std::uint32_t>(d * d);
+    }
+    std::uint32_t placed = 0u;
+    for (std::uint32_t k = 0; k < kMetMobPoints; ++k) {
+        std::size_t pick = cands.size();
+        for (std::size_t i = 0; i < cands.size(); ++i)
+            if (far[i] > 0u && (pick == cands.size() || far[i] > far[pick])) pick = i;
+        if (pick == cands.size()) break;
+        int foot[3];
+        met_foot_in_cell(world, f, cells[pick].data(), kMetBodyR, kMetMobMinH, foot);
+        if (spawn_point(out, cands[pick], SpawnWho::Mob,
+                        met_mob_fit(world, f, foot[0], foot[1], foot[2])))
+            ++placed;
+        for (std::size_t i = 0; i < cands.size(); ++i) {
+            int d2 = 0;
+            for (int ax = 0; ax < 3; ++ax) {
+                const int d = wrap_delta(cells[pick][ax], cells[i][ax], kMacroDim);
+                d2 += d * d;
+            }
+            far[i] = std::min(far[i], static_cast<std::uint32_t>(d2));
+        }
+    }
+    return placed;
+}
+
+}
+
+std::uint32_t metro_rooms(int number, std::uint32_t seed, FloorRooms& out) {
+    std::uint32_t n = 0u;
+    met_room_plan([&](const RoomBox& b, std::uint16_t tags, const std::int16_t* decl) {
+        const std::uint16_t owner = floor_room_owner(seed, number, n, tags);
+        if (room_declare(out, &b, 1, tags, owner, decl) != kNoRoom) ++n;
+    });
     return n;
+}
+
+std::uint32_t metro_points(const World& world, int number, std::uint32_t seed,
+                           SpawnPoints& out) {
+    std::vector<RoomBox> boxes;
+    met_room_plan([&](const RoomBox& b, std::uint16_t, const std::int16_t*) {
+        boxes.push_back(b);
+    });
+    const GravityFrame f = regime_frame(kMetroGravity);
+    std::vector<Doorway> doors;
+    metro_doorways(number, seed, doors);
+    const std::uint32_t residents =
+        met_resident_points(world, f, boxes, doors, number, seed, out);
+    const std::uint32_t mobs =
+        met_mob_points(world, f, boxes, doors, met_layout_of(seed, number), out);
+    std::printf("[metro] точки: жителей %u, мобов %u\n", residents, mobs);
+    return residents + mobs;
 }
 
 }
