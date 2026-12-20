@@ -317,9 +317,12 @@ ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option) {
             break;
         case VerbDoor::Perk:
             if (ctx.reg != nullptr && ctx.pool != nullptr &&
-                is_row(picked->what.object, RowTable::Perks) && picked->what.object.id < kPerkCount)
-                grant_perk(*ctx.reg, *ctx.pool, ctx.player,
-                           static_cast<PerkId>(picked->what.object.id));
+                is_row(picked->what.object, RowTable::Perks) && picked->what.object.id < kPerkCount) {
+                const PerkId gift = static_cast<PerkId>(picked->what.object.id);
+                PerkMask one;
+                perk_add(one, gift);
+                grant_perk(*ctx.reg, *ctx.pool, ctx.player, gift, one);
+            }
             break;
         case VerbDoor::None:
         case VerbDoor::Anomaly: break;
