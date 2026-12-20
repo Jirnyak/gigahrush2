@@ -1,6 +1,7 @@
 #include "game/light_bake.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <chrono>
 #include <cmath>
@@ -43,6 +44,21 @@ inline std::uint32_t atom_index(int ax, int ay, int az) {
            (static_cast<std::uint32_t>(az) << 20);
 }
 
+constexpr std::array<std::uint8_t, kMatCount> make_emit_kind() {
+    std::array<std::uint8_t, kMatCount> t{};
+    for (CellType i = 0; i < kMatCount; ++i) {
+        if (kMatLightRadiusMm[i] == 0 || kMatLightIntensityE3[i] == 0) continue;
+        t[i] = kMatPhase[i] == 0u ? std::uint8_t{1} : std::uint8_t{2};
+    }
+    return t;
+}
+
+inline constexpr auto kEmitKind = make_emit_kind();
+
+inline std::uint8_t emit_kind(CellType t) noexcept {
+    return t < kMatCount ? kEmitKind[t] : std::uint8_t{0};
+}
+
 struct SubLookup {
     const SubMask* masks;
     const CellType* types;
@@ -67,12 +83,31 @@ struct SubLookup {
             pageTab ? pageTab[idx] : SubField<CellType>::kNoPage;
         if (pg == SubField<CellType>::kNoPage) {
             const CellType t = types[idx];
-            if (!material_emits_light(t) || kMatPhase[t] != 0u) return 0;
+            if ((emit_kind(t) & 1u) == 0u) return 0;
             if (out) *out = occ;
             return t;
         }
         const CellType* atoms =
             pages + static_cast<std::size_t>(pg) * kSubVoxels;
+        if (out == nullptr) {
+            for (int b = 0; b < kSubVoxels; b += 8) {
+                const std::uint8_t any = static_cast<std::uint8_t>(
+                    emit_kind(atoms[b + 0]) | emit_kind(atoms[b + 1]) |
+                    emit_kind(atoms[b + 2]) | emit_kind(atoms[b + 3]) |
+                    emit_kind(atoms[b + 4]) | emit_kind(atoms[b + 5]) |
+                    emit_kind(atoms[b + 6]) | emit_kind(atoms[b + 7]));
+                if ((any & 1u) == 0u) continue;
+                const std::uint8_t maskByte = static_cast<std::uint8_t>(
+                    (occ.words[b >> 6] >> (b & 63)) & 0xFFu);
+                if (maskByte == 0u) continue;
+                for (int k = 0; k < 8; ++k) {
+                    if (((maskByte >> k) & 1u) == 0u) continue;
+                    const CellType a = atoms[b + k];
+                    if ((emit_kind(a) & 1u) != 0u) return a;
+                }
+            }
+            return 0;
+        }
         CellType first = 0;
         SubMask m;
         for (std::size_t w = 0; w < kSubMaskWords; ++w) {
@@ -82,12 +117,12 @@ struct SubLookup {
                 bits &= bits - 1ull;
                 const int b = static_cast<int>(w << 6) + tz;
                 const CellType a = atoms[b];
-                if (!material_emits_light(a) || kMatPhase[a] != 0u) continue;
+                if ((emit_kind(a) & 1u) == 0u) continue;
                 m.words[w] |= 1ull << tz;
                 if (first == 0) first = a;
             }
         }
-        if (first != 0 && out) *out = m;
+        if (first != 0) *out = m;
         return first;
     }
 
@@ -96,7 +131,7 @@ struct SubLookup {
             pageTab ? pageTab[idx] : SubField<CellType>::kNoPage;
         if (pg == SubField<CellType>::kNoPage) {
             const CellType t = types[idx];
-            if (!material_emits_light(t) || kMatPhase[t] == 0u) return 0;
+            if ((emit_kind(t) & 2u) == 0u) return 0;
             if (out) {
                 out->cell = idx;
                 out->mat = t;
@@ -113,6 +148,21 @@ struct SubLookup {
         }
         const CellType* atoms =
             pages + static_cast<std::size_t>(pg) * kSubVoxels;
+        if (out == nullptr) {
+            for (int b = 0; b < kSubVoxels; b += 8) {
+                const std::uint8_t any = static_cast<std::uint8_t>(
+                    emit_kind(atoms[b + 0]) | emit_kind(atoms[b + 1]) |
+                    emit_kind(atoms[b + 2]) | emit_kind(atoms[b + 3]) |
+                    emit_kind(atoms[b + 4]) | emit_kind(atoms[b + 5]) |
+                    emit_kind(atoms[b + 6]) | emit_kind(atoms[b + 7]));
+                if ((any & 2u) == 0u) continue;
+                for (int k = 0; k < 8; ++k) {
+                    const CellType a = atoms[b + k];
+                    if ((emit_kind(a) & 2u) != 0u) return a;
+                }
+            }
+            return 0;
+        }
         CellType best = 0;
         std::uint16_t bestIntensity = 0;
         std::uint16_t count = 0;
@@ -121,46 +171,42 @@ struct SubLookup {
         std::uint8_t hiX = 0, hiY = 0, hiZ = 0;
         for (int b = 0; b < kSubVoxels; ++b) {
             const CellType a = atoms[b];
-            if (!material_emits_light(a) || kMatPhase[a] == 0u) continue;
+            if ((emit_kind(a) & 2u) == 0u) continue;
             ++count;
             const std::uint16_t inten = kMatLightIntensityE3[a];
             if (best == 0 || inten > bestIntensity) {
                 best = a;
                 bestIntensity = inten;
             }
-            if (out) {
-                const std::uint8_t x =
-                    static_cast<std::uint8_t>(b & (kSubDim - 1));
-                const std::uint8_t y =
-                    static_cast<std::uint8_t>((b / kSubDim) & (kSubDim - 1));
-                const std::uint8_t z =
-                    static_cast<std::uint8_t>(b / (kSubDim * kSubDim));
-                sx += x;
-                sy += y;
-                sz += z;
-                if (x < loX) loX = x;
-                if (y < loY) loY = y;
-                if (z < loZ) loZ = z;
-                if (x > hiX) hiX = x;
-                if (y > hiY) hiY = y;
-                if (z > hiZ) hiZ = z;
-            }
+            const std::uint8_t x =
+                static_cast<std::uint8_t>(b & (kSubDim - 1));
+            const std::uint8_t y =
+                static_cast<std::uint8_t>((b / kSubDim) & (kSubDim - 1));
+            const std::uint8_t z =
+                static_cast<std::uint8_t>(b / (kSubDim * kSubDim));
+            sx += x;
+            sy += y;
+            sz += z;
+            if (x < loX) loX = x;
+            if (y < loY) loY = y;
+            if (z < loZ) loZ = z;
+            if (x > hiX) hiX = x;
+            if (y > hiY) hiY = y;
+            if (z > hiZ) hiZ = z;
         }
         if (count == 0) return 0;
-        if (out) {
-            out->cell = idx;
-            out->mat = best;
-            out->atoms = count;
-            out->sumX = static_cast<std::uint16_t>(sx);
-            out->sumY = static_cast<std::uint16_t>(sy);
-            out->sumZ = static_cast<std::uint16_t>(sz);
-            out->loX = loX;
-            out->loY = loY;
-            out->loZ = loZ;
-            out->hiX = hiX;
-            out->hiY = hiY;
-            out->hiZ = hiZ;
-        }
+        out->cell = idx;
+        out->mat = best;
+        out->atoms = count;
+        out->sumX = static_cast<std::uint16_t>(sx);
+        out->sumY = static_cast<std::uint16_t>(sy);
+        out->sumZ = static_cast<std::uint16_t>(sz);
+        out->loX = loX;
+        out->loY = loY;
+        out->loZ = loZ;
+        out->hiX = hiX;
+        out->hiY = hiY;
+        out->hiZ = hiZ;
         return best;
     }
 
@@ -229,12 +275,17 @@ void rebuild_emitter_field(const World& world, EmitterField& f) {
                                            nullptr);
         });
     }
-    for (std::uint32_t idx = 0; idx < kMacroCells; ++idx) {
-        if (f.mat[idx] == 0) continue;
-        SubMask m;
-        sub.emitting_scan(idx, &m);
-        f.cells.push_back(idx);
-        f.emitMask.push_back(m);
+    for (std::uint32_t base = 0; base < kMacroCells; base += 4) {
+        std::uint64_t chunk = 0;
+        std::memcpy(&chunk, &f.mat[base], sizeof(chunk));
+        if (chunk == 0) continue;
+        for (std::uint32_t idx = base; idx < base + 4; ++idx) {
+            if (f.mat[idx] == 0) continue;
+            SubMask m;
+            sub.emitting_scan(idx, &m);
+            f.cells.push_back(idx);
+            f.emitMask.push_back(m);
+        }
     }
     const double ms = std::chrono::duration<double, std::milli>(
                           std::chrono::steady_clock::now() - t0)
@@ -495,15 +546,22 @@ void rebuild_mobile_emitter_field(const World& world, MobileEmitterField& f) {
                     sub.mobile_scan(static_cast<std::uint32_t>(i), nullptr);
         });
     }
-    for (std::uint32_t idx = 0; idx < kMacroCells; ++idx) {
-        if (f.mat[idx] == 0) continue;
-        MobileEmitterCell info;
-        if (sub.mobile_scan(idx, &info) == 0) {
-            f.mat[idx] = 0;
-            continue;
+    for (std::uint32_t base = 0; base < kMacroCells; base += 4) {
+        std::uint64_t chunk = 0;
+        std::memcpy(&chunk, &f.mat[base], sizeof(chunk));
+        if (chunk == 0) continue;
+        for (std::uint32_t idx = base; idx < base + 4; ++idx) {
+            if (f.mat[idx] == 0) continue;
+            MobileEmitterCell info;
+            const CellType best = sub.mobile_scan(idx, &info);
+            if (best == 0) {
+                f.mat[idx] = 0;
+                continue;
+            }
+            f.mat[idx] = best;
+            f.slotOf[idx] = static_cast<std::uint32_t>(f.cells.size());
+            f.cells.push_back(info);
         }
-        f.slotOf[idx] = static_cast<std::uint32_t>(f.cells.size());
-        f.cells.push_back(info);
     }
 }
 
