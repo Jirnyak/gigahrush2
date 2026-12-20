@@ -608,12 +608,11 @@ std::uint32_t drop_carried(Registry& reg, Entity carrier, const vec3& forward,
     const vec3 fwd = normalize(forward);
     for (Entity e : dropped) {
         anchor_release(reg, e);
-        // Скорость носителя уже в теле (кинематический follow её зеркалит) —
-        // бросок добавляется поверх, поэтому на бегу летит дальше.
-        if (auto* vel = reg.try_get<Velocity>(e)) vel->v += fwd * throwSpeed;
-        RigidBody& rb = view.get<RigidBody>(e);
-        rb.asleep = false;
-        rb.sleepTicks = 0;
+        const RigidBody& rb = view.get<RigidBody>(e);
+        const vec3 p = fwd * (rb.invMass > 0.0f ? throwSpeed / rb.invMass : 0.0f);
+        const vec3 at = reg.get<const Transform>(e).pos;
+        impulse_at(reg, e, p, at);
+        impulse_at(reg, carrier, p * -1.0f, at);
     }
     return static_cast<std::uint32_t>(dropped.size());
 }

@@ -179,7 +179,7 @@ void strike_noise(const HitSinks& s, const vec3& at, CellType mat, float energy,
 struct MatterHit {
     vec3 at;
     vec3 normal;
-    vec3 vel;
+    vec3 p;
     CellType mat;
     float energy;
 };
@@ -208,7 +208,7 @@ bool land_pinned_prop(Registry& reg, const HitSinks& s, Entity prop, const Matte
         prop_withstands(reg, s, prop, h, source, seed))
         return true;
     Entity burst = entt::null;
-    const bool hit = prop_shot(reg, prop, h.vel, *s.bus, s.particles, seed, s.world,
+    const bool hit = prop_shot(reg, prop, h.p, h.at, *s.bus, s.particles, seed, s.world,
                                s.dirtyCells, &burst);
     if (hit && s.boi != nullptr) ++s.boi->hitsProp;
     if (burst != entt::null) arm_now(reg, burst, source);
@@ -217,7 +217,10 @@ bool land_pinned_prop(Registry& reg, const HitSinks& s, Entity prop, const Matte
 
 bool land_struck_prop(Registry& reg, const HitSinks& s, Entity prop, const MatterHit& h,
                       Entity source, std::uint32_t seed) {
-    if (prop_withstands(reg, s, prop, h, source, seed)) return true;
+    if (prop_withstands(reg, s, prop, h, source, seed)) {
+        impulse_at(reg, prop, h.p, h.at);
+        return true;
+    }
     const PropDef& pd = prop_def(reg.get<const PropOf>(prop).id);
     if (prop_blast_eq_g(pd) > 0u) {
         arm_now(reg, prop, source);
@@ -523,6 +526,8 @@ static void spawn_projectile(Registry& reg, LayerId layer, const vec3& eye, cons
                                                                         : vec3{1.00f, 0.95f, 0.70f}});
     reg.emplace<Projectile>(e, Projectile{source, ttlMs, static_cast<std::uint8_t>(projType),
                                           action, light, energy});
+    if (kActionDelivery[action] != ActDelivery::Contact)
+        impulse_at(reg, source, v0 * (-2.0f * energy / (speed * speed)), eye);
 }
 
 static float grasp_kg(const Registry& reg, Entity e) {
@@ -756,6 +761,7 @@ static Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
     reg.emplace<Renderable>(e, prop_renderable(def));
 
     reg.emplace<PropOf>(e, PropOf{prop});
+    impulse_at(reg, source, u * (-speed * static_cast<float>(def.massG) * 0.001f), from);
     if (fuseMs > 0) {
         const std::uint64_t fuseTicks =
             (static_cast<std::uint64_t>(fuseMs) * kSimHz + 999u) / 1000u;
@@ -1287,32 +1293,38 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         const std::uint32_t seed = static_cast<std::uint32_t>(tick) ^
                                    static_cast<std::uint32_t>(entt::to_integral(h.proj));
         bool landed = false;
+        const Mass* pm = reg.valid(h.proj) ? reg.try_get<const Mass>(h.proj) : nullptr;
+        const vec3 p = h.vel * (pm != nullptr ? pm->kg : 0.0f);
         if (h.onPin) {
             landed = land_pinned_prop(reg, sinks, h.other,
-                                      MatterHit{h.impactPos, h.hitNormal, h.vel, kCellAir, h.energy},
+                                      MatterHit{h.impactPos, h.hitNormal, p, kCellAir, h.energy},
                                       h.source, seed);
         } else if (h.other != entt::null && reg.valid(h.other)) {
             if (const PropOf* po = reg.try_get<PropOf>(h.other);
                 po && prop_valid(po->id) && !reg.any_of<MobRef, NpcRef>(h.other)) {
                 landed = land_struck_prop(
                     reg, sinks, h.other,
-                    MatterHit{h.impactPos, h.hitNormal, h.vel, kCellAir, h.energy},
+                    MatterHit{h.impactPos, h.hitNormal, p, kCellAir, h.energy},
                     h.source, seed);
             } else {
                 const LandCtx land{&grid, particles, &stack.layer(layer).gravity(), stainOf,
                                    tick, boi, &bus, h.impactPos, noise};
                 const Landing l = act_land(reg, pool, h.action, h.other, h.energy, h.source, land);
                 landed = l.effects || l.dmg.hit;
+                impulse_at(reg, h.other, p, h.impactPos);
             }
         } else if (h.onWall && static_cast<ProjType>(h.projType) != ProjType::Web &&
                    h.energy > 0.0f) {
             landed = land_matter(sinks,
-                                 MatterHit{h.impactPos, h.hitNormal, h.vel, h.hitMat, h.energy},
+                                 MatterHit{h.impactPos, h.hitNormal, p, h.hitMat, h.energy},
                                  static_cast<std::uint32_t>(tick) * 0x9e3779b9u ^
                                      static_cast<std::uint32_t>(entt::to_integral(h.proj)),
                                  h.source);
         }
         if (landed) ++hits;
+        if ((h.onWall || h.onPin || h.other != entt::null) && h.action < kActionCount &&
+            kActionDelivery[h.action] == ActDelivery::Contact)
+            impulse_at(reg, h.source, p * -1.0f, h.impactPos);
         if (reg.valid(h.proj)) reg.destroy(h.proj);
     }
     return hits;
@@ -1645,7 +1657,17 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, LayerId layer, std::uint6
     const GravityFrame gf = steer_frame_of(gravity);
     (void)reg.storage<Acting>();
     (void)reg.storage<Dead>();
-    std::uint32_t landed = 0;
+    struct Strike {
+        Entity self;
+        vec3 eye;
+        vec3 dir;
+        float reach;
+        float energy;
+        float kg;
+        ActionId action;
+    };
+    static thread_local std::vector<Strike> strikes;
+    strikes.clear();
     auto view = reg.view<const HandTrigger, const Transform, const Look>();
     for (auto self : view) {
         if (view.get<const HandTrigger>(self).tick != static_cast<std::uint32_t>(tick))
@@ -1720,11 +1742,13 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, LayerId layer, std::uint6
             const float kg = heldWeapon != kInvalidItem
                                  ? static_cast<float>(item_def(heldWeapon).massG) * 0.001f
                                  : grasp_kg(reg, self);
-            strike_with_hand(reg, layer, self, eye, fwd, reach, energy, kg, wp->action);
-            ++landed;
+            strikes.push_back(Strike{self, eye, fwd, reach, energy, kg, wp->action});
         }
     }
-    return landed;
+    for (const Strike& st : strikes)
+        strike_with_hand(reg, layer, st.self, st.eye, st.dir, st.reach, st.energy, st.kg,
+                         st.action);
+    return static_cast<std::uint32_t>(strikes.size());
 }
 
 
