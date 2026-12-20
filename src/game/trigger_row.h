@@ -25,6 +25,7 @@ struct TriggerRow {
     std::uint32_t filterB = 0;
     std::uint32_t filterC = 0;
     Deed what{};
+    ObjectRef filterObject{};
     std::uint16_t condId = 0;
     std::int16_t whereFloor = 0;
     std::uint8_t source = 0;
@@ -35,6 +36,6 @@ struct TriggerRow {
     std::uint8_t enabled = 0;
     std::uint16_t pad_ = 0;
 };
-GIGA_ROW_BYTES(TriggerRow, 56);
+GIGA_ROW_BYTES(TriggerRow, 64);
 
 } // namespace giga::game

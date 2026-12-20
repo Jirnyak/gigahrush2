@@ -213,7 +213,7 @@ std::uint8_t program_step(ConvContext& ctx, ConvState& st, const ObjectRef& row,
         return kProgramNoSaid;
     const ProgramId program = static_cast<ProgramId>(row.id);
     if (move != kProgramStartMove)
-        return session_move(*ctx.reg, *ctx.pool, st.session, kConvSeat, move);
+        return session_move(*ctx.reg, *ctx.pool, ctx.bus, ctx.tick, st.session, kConvSeat, move);
     session_end(*ctx.reg, st.session);
     const Entity seats[] = {ctx.player, ctx.npcBody};
     const SessionStart s = session_start(
@@ -341,7 +341,7 @@ ConvStep conv_leave(ConvContext& ctx, ConvState& st) {
         step.chosen = true;
         step.what = Deed{row_ref(RowTable::Programs, prog), 0, kVerbPlay};
         if (prog < kProgramCount) step.move = kProgramLeave[kProgramModule[prog]];
-        step.said = session_leave(*ctx.reg, *ctx.pool, st.session, kConvSeat);
+        step.said = session_leave(*ctx.reg, *ctx.pool, ctx.bus, ctx.tick, st.session, kConvSeat);
     }
     session_end(*ctx.reg, st.session);
     st.session = entt::null;

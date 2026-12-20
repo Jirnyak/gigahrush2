@@ -10,6 +10,7 @@
 
 namespace giga::game {
 
+class EventBus;
 struct NoiseField;
 
 struct SessionStart {
@@ -36,8 +37,9 @@ struct SessionActResult {
 SessionStart session_start(Registry& reg, NpcPool& pool, ProgramId program,
                            const Entity* bodies, std::uint8_t n, std::uint32_t seed);
 
-std::uint8_t session_move(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat,
-                          std::uint8_t move, NoiseField* noise = nullptr);
+std::uint8_t session_move(Registry& reg, NpcPool& pool, EventBus* bus, std::uint64_t tick,
+                          Entity session, std::uint8_t seat, std::uint8_t move,
+                          NoiseField* noise = nullptr);
 
 std::uint8_t session_active_seat(const Registry& reg, Entity session);
 
@@ -52,7 +54,8 @@ bool session_slot(const Registry& reg, Entity session, std::uint8_t seat, const 
 
 bool session_live(const Registry& reg, Entity session);
 
-std::uint8_t session_leave(Registry& reg, NpcPool& pool, Entity session, std::uint8_t seat);
+std::uint8_t session_leave(Registry& reg, NpcPool& pool, EventBus* bus, std::uint64_t tick,
+                           Entity session, std::uint8_t seat);
 
 void session_end(Registry& reg, Entity session);
 

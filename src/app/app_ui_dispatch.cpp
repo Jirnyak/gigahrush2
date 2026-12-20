@@ -1253,7 +1253,7 @@ void draw_program_status_row(GameUiDispatchCtx& ctx, Entity session,
         ImGui::SameLine();
     }
     if (ImGui::SmallButton("СДАТЬСЯ")) {
-        game::session_leave(ctx.reg, ctx.pool, session, seat);
+        game::session_leave(ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat);
     }
 }
 
@@ -1319,7 +1319,7 @@ void draw_dice_board(GameUiDispatchCtx& ctx) {
             (canRoll && !ImGui::IsAnyItemActive() &&
              (ImGui::IsKeyPressed(ImGuiKey_Space, false) ||
               ImGui::IsKeyPressed(ImGuiKey_R, false)))) {
-            game::session_move(ctx.reg, ctx.pool, session, seat,
+            game::session_move(ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
                                static_cast<std::uint8_t>(game::DiceMove::Roll));
         }
         ImGui::EndDisabled();
@@ -1330,7 +1330,7 @@ void draw_dice_board(GameUiDispatchCtx& ctx) {
              (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
               ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) ||
               ImGui::IsKeyPressed(ImGuiKey_H, false)))) {
-            game::session_move(ctx.reg, ctx.pool, session, seat,
+            game::session_move(ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
                                static_cast<std::uint8_t>(game::DiceMove::Hold));
         }
         ImGui::EndDisabled();
@@ -1379,21 +1379,21 @@ void draw_tape_board(GameUiDispatchCtx& ctx) {
             (canShift && !ImGui::IsAnyItemActive() &&
              (ImGui::IsKeyPressed(ImGuiKey_LeftArrow, true) ||
               ImGui::IsKeyPressed(ImGuiKey_A, true))))
-            game::session_move(ctx.reg, ctx.pool, session, seat,
+            game::session_move(ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
                                static_cast<std::uint8_t>(game::TapeDecryptMove::ShiftL));
         ImGui::SameLine();
         if (ImGui::Button(">>", ImVec2(72.0f, 46.0f)) ||
             (canShift && !ImGui::IsAnyItemActive() &&
              (ImGui::IsKeyPressed(ImGuiKey_RightArrow, true) ||
               ImGui::IsKeyPressed(ImGuiKey_D, true))))
-            game::session_move(ctx.reg, ctx.pool, session, seat,
+            game::session_move(ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
                                static_cast<std::uint8_t>(game::TapeDecryptMove::ShiftR));
         ImGui::SameLine();
         if (ImGui::Button("ИНВ", ImVec2(72.0f, 46.0f)) ||
             (canShift && !ImGui::IsAnyItemActive() &&
              (ImGui::IsKeyPressed(ImGuiKey_W, false) ||
               ImGui::IsKeyPressed(ImGuiKey_I, false))))
-            game::session_move(ctx.reg, ctx.pool, session, seat,
+            game::session_move(ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
                                static_cast<std::uint8_t>(game::TapeDecryptMove::Invert));
         ImGui::EndDisabled();
         ImGui::SameLine();
@@ -1408,7 +1408,7 @@ void draw_tape_board(GameUiDispatchCtx& ctx) {
              (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
               ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) ||
               ImGui::IsKeyPressed(ImGuiKey_Space, false))))
-            game::session_move(ctx.reg, ctx.pool, session, seat,
+            game::session_move(ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
                                static_cast<std::uint8_t>(game::TapeDecryptMove::Commit));
         if (canCommit) ImGui::PopStyleColor(2);
         ImGui::EndDisabled();
@@ -1509,19 +1509,19 @@ void draw_tuner_board(GameUiDispatchCtx& ctx) {
                 ImGui::BeginDisabled(!canTune || freq[ch] <= 0);
                 if (ImGui::Button("-", ImVec2(bw, 38.0f)))
                     game::session_move(
-                        ctx.reg, ctx.pool, session, seat,
+                        ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
                         static_cast<std::uint8_t>(game::tuner_down_base + ch * 2u));
                 ImGui::EndDisabled();
                 ImGui::SameLine();
                 ImGui::BeginDisabled(!canTune || freq[ch] >= maxFreq);
                 if (ImGui::Button("+", ImVec2(bw, 38.0f)))
                     game::session_move(
-                        ctx.reg, ctx.pool, session, seat,
+                        ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
                         static_cast<std::uint8_t>(game::tuner_up_base + ch * 2u));
                 ImGui::SameLine();
                 if (ImGui::Button(coarseLbl, ImVec2(bw, 38.0f)))
                     game::session_move(
-                        ctx.reg, ctx.pool, session, seat,
+                        ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
                         static_cast<std::uint8_t>(game::tuner_coarse_base + ch));
                 ImGui::EndDisabled();
                 ImGui::PopID();
@@ -1543,7 +1543,7 @@ void draw_tuner_board(GameUiDispatchCtx& ctx) {
             (canCommit && !ImGui::IsAnyItemActive() &&
              (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
               ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false))))
-            game::session_move(ctx.reg, ctx.pool, session, seat,
+            game::session_move(ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
                                static_cast<std::uint8_t>(game::SignalTunerMove::Commit));
         if (canCommit) ImGui::PopStyleColor(2);
         ImGui::EndDisabled();
@@ -1652,21 +1652,21 @@ void draw_valve_board(GameUiDispatchCtx& ctx) {
                 ImGui::BeginDisabled(!canMove || bars[i] >= 100);
                 if (ImGui::Button(plusLbl, ImVec2(bw, 36.0f)))
                     game::session_move(
-                        ctx.reg, ctx.pool, session, seat,
+                        ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
                         static_cast<std::uint8_t>(game::valve_pump_base + i));
                 ImGui::EndDisabled();
                 ImGui::SameLine();
                 ImGui::BeginDisabled(!canMove || bars[i] <= 0);
                 if (ImGui::Button(minusLbl, ImVec2(bw, 36.0f)))
                     game::session_move(
-                        ctx.reg, ctx.pool, session, seat,
+                        ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
                         static_cast<std::uint8_t>(game::valve_drain_base + i));
                 ImGui::EndDisabled();
                 ImGui::SameLine();
                 ImGui::BeginDisabled(!canMove || flow == 0);
                 if (ImGui::Button("=", ImVec2(bw, 36.0f)))
                     game::session_move(
-                        ctx.reg, ctx.pool, session, seat,
+                        ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
                         static_cast<std::uint8_t>(game::valve_link_base + i));
                 if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
                     ImGui::SetTooltip("Перепуск М-%d <-> М-%d (%+d)",

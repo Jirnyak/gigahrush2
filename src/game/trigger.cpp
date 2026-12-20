@@ -35,6 +35,7 @@ bool deed_matches(const TriggerRow& r, const Fact& f, Entity actor) {
     if ((r.filterMask & 0x2u) != 0u && r.filterB != record_of(f.what.object)) return false;
     if ((r.filterMask & 0x4u) != 0u && r.filterC != f.cell) return false;
     if ((r.filterMask & 0x8u) != 0u && r.filterC != f.what.verb) return false;
+    if ((r.filterMask & 0x10u) != 0u && r.filterObject != f.what.object) return false;
     return true;
 }
 
