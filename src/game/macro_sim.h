@@ -169,11 +169,7 @@ public:
     std::uint32_t latched_target() const { return latchedTarget_; }
 
 private:
-    MacroStats step_impl(NpcPool& pool, const MacroParams& params,
-                         const FloorColumn& floors,
-                         std::uint64_t deltaTicks, std::uint32_t stepUnits,
-                         std::uint64_t tenthsAdvance, float stepYearFrac,
-                         bool worldClock);
+    friend struct MacroStep;
 
     void emit_event(const MacroEvent& e);
     std::uint32_t dump_layout(const NpcPool& pool, std::size_t& rowBytes) const;
