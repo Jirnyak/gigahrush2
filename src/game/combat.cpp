@@ -467,13 +467,8 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
 
 
 
-static void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
-                             const vec3& to, float energy,
-                             float speedMps, Entity source, ActionId action,
-                             std::uint8_t projType, const GravityField* gravity) {
-    if (action >= kActionCount || !vec3_finite(from) || !vec3_finite(to)) return;
-    float speed = (std::isfinite(speedMps) && speedMps >= 1.0f) ? speedMps : 12.0f;
-
+static vec3 lob_launch(const vec3& from, const vec3& to, float speed,
+                       const GravityField* gravity) {
     vec3 up{0.0f, 0.0f, 1.0f};
     // Дефолт для null-поля совпадает с NegZ из GravityField{}: 9.81 м/с^2
     float gMag = 9.81f;
@@ -491,8 +486,6 @@ static void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
     const vec3 delta{wrap_delta_f(from.x, to.x, kWorldExtent),
                      wrap_delta_f(from.y, to.y, kWorldExtent),
                      wrap_delta_f(from.z, to.z, kWorldExtent)};
-    // Δ split into the part along the local vertical and the part perpendicular to
-    // it — the projection that `dz` and `sqrt(dx*dx + dy*dy)` were hardcoding.
     const float dUp = dot(delta, up);
     const vec3 across = delta - up * dUp;
     const float flat = length(across);
@@ -506,26 +499,35 @@ static void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
     const float travel = (steep ? dist3 : flat) - kMuzzleForward;
     const float tof = (travel > 0.1f ? travel : 0.1f) / speed;
     const float vHoriz = steep ? (flat / tof) : speed;
-    // The compensation, now on the axis that actually has the acceleration.
     const float vUp = dUp / tof + 0.5f * gMag * tof;
-    const vec3 v0 = fwd * vHoriz + up * vUp;
-    if (!vec3_finite(v0)) return;
+    return fwd * vHoriz + up * vUp;
+}
+
+static void spawn_projectile(Registry& reg, LayerId layer, const vec3& eye, const vec3& v0,
+                             float energy, Entity source, ActionId action,
+                             ProjType projType, LightId light) {
+    if (action >= kActionCount || !vec3_finite(eye) || !vec3_finite(v0)) return;
+    const float speed = length(v0);
+    if (!(speed >= 1.0f)) return;
+    const vec3 u = v0 * (1.0f / speed);
 
     Entity e = reg.create();
     Transform tr;
-    tr.pos = muzzle_point(from + up * 0.6f, fwd, from);
+    const Transform* stf = reg.valid(source) ? reg.try_get<Transform>(source)
+                                             : nullptr;
+    tr.pos = (stf != nullptr && vec3_finite(stf->pos))
+                 ? muzzle_point(eye, u, stf->pos)
+                 : wrap_pos(eye + u * kMuzzleForward, kWorldExtent);
     tr.layer = layer;
     reg.emplace<Transform>(e, tr);
-    // v0 = fwd*vHoriz + up*vUp — expressed in the layer's gravity frame.
     reg.emplace<Velocity>(e, Velocity{v0});
     reg.emplace<AABB>(e, AABB{vec3{0.10f, 0.10f, 0.10f}});
     // projectile_step owns this entity's motion; keep physics_step off it.
     reg.emplace<SelfIntegrating>(e);
-    const bool web = static_cast<ProjType>(projType) == ProjType::Web;
-    reg.emplace<Renderable>(e, Renderable{web ? vec3{0.72f, 0.86f, 0.74f}
-                                              : vec3{1.00f, 0.95f, 0.70f}});
-    reg.emplace<Projectile>(e, Projectile{source, kProjTtlMs, projType, action, kNoLight,
-                                          energy});
+    reg.emplace<Renderable>(e, Renderable{projType == ProjType::Web ? vec3{0.72f, 0.86f, 0.74f}
+                                                                    : vec3{1.00f, 0.95f, 0.70f}});
+    reg.emplace<Projectile>(e, Projectile{source, kProjTtlMs, static_cast<std::uint8_t>(projType),
+                                          action, light, energy});
 }
 
 std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
@@ -535,6 +537,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              const GravityField* gravity,
                              const StainSink* stain, BoiTally* boi,
                              NoiseField* noise) {
+    const GravityFrame gf = steer_frame_of(gravity);
     struct Swing {
         Entity mob;
         Entity target;
@@ -612,6 +615,8 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         }
 
         if (shotAct == kNoMobAct || def.shotRangeMm == 0) continue;
+        const AABB* box = reg.try_get<const AABB>(e);
+        const vec3 eye = box != nullptr ? body_eye(tr.pos, box->half, gf) : tr.pos;
         const float maxR = static_cast<float>(def.shotRangeMm) * 0.001f;  // мм → м
         const float minR = static_cast<float>(def.minRangeMm) * 0.001f;
         if (d2 > maxR * maxR || d2 < minR * minR) {
@@ -621,7 +626,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
 
         if (aiming) {
             if (!acting_take_apply(act, ActSlot::Body, tick)) continue; // ещё замах
-            queued.push_back(Swing{e, victim, energy, 0, doing, true, tr.pos,
+            queued.push_back(Swing{e, victim, energy, 0, doing, true, eye,
                                    victimPos,
                                    proj_speed_mps(def.projSpeedDmps),
                                    def.projType});
@@ -632,7 +637,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                                  .lenMs = def.attackCdMs},
                       tick) &&
             acting_take_apply(act, ActSlot::Body, tick))
-            queued.push_back(Swing{e, victim, energy, 0, shotAct, true, tr.pos,
+            queued.push_back(Swing{e, victim, energy, 0, shotAct, true, eye,
                                    victimPos,
                                    proj_speed_mps(def.projSpeedDmps),
                                    def.projType});
@@ -644,8 +649,9 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         if (s.ranged) {
             // `gravity` forwarded, the same pointer this pass already hands
             // apply_damage: the lob is solved in the layer's frame, not in Z.
-            spawn_projectile(reg, layer, s.from, s.to, s.energy,
-                             s.projSpeedMps, s.mob, s.act, s.proj, gravity);
+            spawn_projectile(reg, layer, s.from,
+                             lob_launch(s.from, s.to, s.projSpeedMps, gravity), s.energy,
+                             s.mob, s.act, static_cast<ProjType>(s.proj), kNoLight);
             ++swings;
             // Темпа здесь больше НЕ НАЗНАЧАЮТ: окно выстрела открылось на
             // замахе и держит виндап + кулдаун целиком (`s.cd` у выстрела 0).
@@ -703,41 +709,6 @@ ItemId equipped_melee(const Inventory& inv, const Equipped* eq) {
         if (m->energyJ > bestDmg) { bestDmg = m->energyJ; best = s.item; }
     }
     return best;
-}
-
-static void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
-                                 const vec3& dir, float energy,
-                                 float speedMps, Entity source, ActionId action,
-                                 LightId light) {
-    if (action >= kActionCount || !vec3_finite(from) || !vec3_finite(dir)) return;
-    float speed = (std::isfinite(speedMps) && speedMps >= 1.0f) ? speedMps : 12.0f;
-    const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
-    if (!std::isfinite(len) || len < 1e-4f) return;
-    const float inv = 1.0f / len;
-
-    Entity e = reg.create();
-    Transform tr;
-    const vec3 u{dir.x * inv, dir.y * inv, dir.z * inv};
-    const Transform* stf = reg.valid(source) ? reg.try_get<Transform>(source)
-                                             : nullptr;
-    tr.pos = (stf != nullptr && vec3_finite(stf->pos))
-                 ? muzzle_point(from, u, stf->pos)
-                 : wrap_pos(vec3{from.x + u.x * kMuzzleForward,
-                                 from.y + u.y * kMuzzleForward,
-                                 from.z + u.z * kMuzzleForward},
-                            kWorldExtent);
-    tr.layer = layer;
-    reg.emplace<Transform>(e, tr);
-    reg.emplace<Velocity>(e, Velocity{vec3{dir.x * inv * speed,
-                                           dir.y * inv * speed,
-                                           dir.z * inv * speed}});
-    reg.emplace<AABB>(e, AABB{vec3{0.10f, 0.10f, 0.10f}});
-    // projectile_step owns this entity's motion; keep physics_step off it.
-    reg.emplace<SelfIntegrating>(e);
-    reg.emplace<Renderable>(e, Renderable{vec3{1.00f, 0.95f, 0.70f}});
-    reg.emplace<Projectile>(
-        e, Projectile{source, kProjTtlMs,
-                      static_cast<std::uint8_t>(ProjType::Bullet), action, light, energy});
 }
 
 static Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
@@ -1574,8 +1545,8 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
     }
     // Фаза 2 — вид закрыт, рождать можно.
     for (const Shot& sh : shots)
-        spawn_projectile_dir(reg, layer, sh.eye, sh.dir, sh.energy, sh.speedMps,
-                             sh.shooter, sh.action, sh.light);
+        spawn_projectile(reg, layer, sh.eye, normalize(sh.dir) * sh.speedMps, sh.energy,
+                         sh.shooter, sh.action, ProjType::Bullet, sh.light);
     return fired;
 }
 
