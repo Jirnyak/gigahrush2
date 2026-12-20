@@ -19,7 +19,7 @@ strike,rigid=0.22|sense=0.08|grasp:0=-1.45/0.12|grasp:1=0.3625,0.0,strike,
 kill,rigid=0.25|sense=0.1|grasp:0=-1.5/0.15|grasp:1=0.375,0.0,strike,
 rob,rigid=0.3/0/0.04|sense=0.2|grasp=-1.1/0.3/0.2,2.5,cycle,
 craft,rigid=0.25/0/0.044|sense=0.24|grasp=-1.25/0.32/0.22,2.5,cycle,
-fulfil,rigid=0.08|sense=0.05|grasp=-0.75/0.22,0.0,hold,
+give,rigid=0.08|sense=0.05|grasp=-0.75/0.22,0.0,hold,
 safety,rigid=0|sense=0|grasp=0,0.0,hold,"Б28: модуляция без собственной позы — тела ведёт пеленг/градиент; нейтраль как у wander, визуальной позы пока нет"
 combat,rigid=0|sense=0|grasp=0,0.0,hold,"Б28: модуляция без собственной позы — бой ведёт ai_fight_step (aim/swing своим действием); нейтраль как у wander"
 flee,rigid=0|sense=0|grasp=0,0.0,hold,"Б28: модуляция без собственной позы — бегство ведёт градиент поля опасности; нейтраль как у wander"

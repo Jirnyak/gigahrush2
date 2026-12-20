@@ -136,7 +136,7 @@ inline constexpr ActionId kVerbAction[kVerbCount] = {
     18,  // kill: —
     18,  // rob: —
     18,  // craft: —
-    18,  // fulfil: —
+    18,  // give: —
     18,  // safety: —
     18,  // combat: —
     18,  // flee: —

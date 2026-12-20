@@ -18,15 +18,14 @@ struct CondView;
 
 struct Desire {
     std::uint64_t since = 0;
-    NpcHandle customer = kInvalidHandle;
+    ObjectRef customer{};
+    Deed what{};
     NpcHandle executor = kInvalidHandle;
-    ObjectRef target{};
-    std::uint16_t amount = 0;
-    QuestId quest = kNoQuest;
-    std::uint8_t pad_ = 0;
     std::uint32_t debt = 0;
+    QuestId quest = kNoQuest;
+    std::uint8_t pad_[7]{};
 };
-static_assert(sizeof(Desire) == 32);
+static_assert(sizeof(Desire) == 48);
 
 // у заказчика одно желание за раз — строк не больше, чем записей пула
 inline constexpr std::uint32_t kDesireCap = kNpcPoolSize;

@@ -479,10 +479,11 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     }
     for (const Desire& d : st.desires) {
         bw.u64(d.since);
-        bw.u32(d.customer);
+        visit_ref(bw, d.customer);
         bw.u32(d.executor);
-        visit_ref(bw, d.target);
-        bw.u16(d.amount);
+        visit_ref(bw, d.what.object);
+        bw.u32(d.what.amount);
+        bw.u8(d.what.verb);
         bw.u8(d.quest);
         bw.u32(d.debt);
     }
@@ -657,18 +658,24 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     for (std::uint32_t di = 0; di < h.desireCount; ++di) {
         Desire d{};
         r.u64(d.since);
-        r.u32(d.customer);
+        visit_ref(r, d.customer);
         r.u32(d.executor);
-        visit_ref(r, d.target);
-        r.u16(d.amount);
+        visit_ref(r, d.what.object);
+        r.u32(d.what.amount);
+        r.u8(d.what.verb);
         r.u8(d.quest);
         r.u32(d.debt);
-        if (!ref_valid(d.target) || !item_valid(item_of(d.target)) || d.quest >= kQuestCount) {
+        if (d.customer.kind != ObjectKind::Record || !ref_valid(d.customer) ||
+            d.what.verb >= kVerbCount || !ref_valid(d.what.object) ||
+            !item_valid(item_of(d.what.object)) || d.quest >= kQuestCount) {
             std::fprintf(stderr,
-                         "[save] invalid desire (kind=%u table=%u target=%u quest=%u)\n",
-                         static_cast<unsigned>(d.target.kind),
-                         static_cast<unsigned>(d.target.table),
-                         static_cast<unsigned>(d.target.id),
+                         "[save] invalid desire (customer kind=%u; object kind=%u table=%u "
+                         "row=%u; verb=%u quest=%u)\n",
+                         static_cast<unsigned>(d.customer.kind),
+                         static_cast<unsigned>(d.what.object.kind),
+                         static_cast<unsigned>(d.what.object.table),
+                         static_cast<unsigned>(d.what.object.id),
+                         static_cast<unsigned>(d.what.verb),
                          static_cast<unsigned>(d.quest));
             return fail(SaveError::SizeMismatch);
         }

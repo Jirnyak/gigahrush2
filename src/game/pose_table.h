@@ -57,7 +57,7 @@ enum class PoseId : std::uint8_t {
     Kill = 17,
     Rob = 18,
     Craft = 19,
-    Fulfil = 20,
+    Give = 20,
     Safety = 21,
     Combat = 22,
     Flee = 23,
@@ -102,7 +102,7 @@ inline constexpr PoseDef kPoseTable[kPoseCount] = {
     {{{FormRole::Rigid, kPoseEverySocket, 0.25f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.1f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, 0u, -1.5f, 0.15f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, 1u, 0.375f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 4, 0.0f, PoseMotion::Strike},  // kill
     {{{FormRole::Rigid, kPoseEverySocket, 0.3f, 0.0f, 0.04f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.2f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -1.1f, 0.3f, 0.2f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 2.5f, PoseMotion::Cycle},  // rob
     {{{FormRole::Rigid, kPoseEverySocket, 0.25f, 0.0f, 0.044f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.24f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -1.25f, 0.32f, 0.22f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 2.5f, PoseMotion::Cycle},  // craft
-    {{{FormRole::Rigid, kPoseEverySocket, 0.08f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.05f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.75f, 0.22f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // fulfil
+    {{{FormRole::Rigid, kPoseEverySocket, 0.08f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.05f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.75f, 0.22f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // give
     {{{FormRole::Rigid, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // safety: Б28: модуляция без собственной позы — тела ведёт пеленг/градиент; нейтраль как у wander, визуальной позы пока нет
     {{{FormRole::Rigid, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // combat: Б28: модуляция без собственной позы — бой ведёт ai_fight_step (aim/swing своим действием); нейтраль как у wander
     {{{FormRole::Rigid, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // flee: Б28: модуляция без собственной позы — бегство ведёт градиент поля опасности; нейтраль как у wander
@@ -146,7 +146,7 @@ inline constexpr PoseId kVerbPose[26] = {
     PoseId::Kill,
     PoseId::Rob,
     PoseId::Craft,
-    PoseId::Fulfil,
+    PoseId::Give,
     PoseId::Safety,
     PoseId::Combat,
     PoseId::Flee,

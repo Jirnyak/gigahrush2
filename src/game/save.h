@@ -42,7 +42,7 @@ class EventBus;
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 74u;
+inline constexpr std::uint32_t kSaveVersion = 75u;
 
 
 enum class SaveError : std::uint8_t {
@@ -114,7 +114,7 @@ inline constexpr std::size_t kFactionWire =
 inline constexpr std::uint32_t kMaxSnapBytes = 1024u * 1024u * 1024u;
 
 inline constexpr std::size_t kItemInstanceWire = 2 + (1 + 1 + 2 + 4); // строка; привязка: род, таблица, этаж, номер
-inline constexpr std::size_t kDesireWire = 8 + 4 + 4 + (1 + 1 + 2 + 4) + 2 + 1 + 4; // тик, заказчик, исполнитель, цель, сколько, квест, долг
+inline constexpr std::size_t kDesireWire = 8 + (1 + 1 + 2 + 4) + 4 + (1 + 1 + 2 + 4) + 4 + 1 + 1 + 4; // тик, заказчик, исполнитель, «что»: объект, сколько, глагол; квест, долг
 
 inline std::size_t save_bytes_for(std::size_t macroBytes = 0,
                                   std::size_t factCount = 0,

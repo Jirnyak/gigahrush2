@@ -66,7 +66,7 @@ inline constexpr VerbId kVerbStrike = 16;  // деяние S19; rel = kill/5 (п
 inline constexpr VerbId kVerbKill = 17;  // деяние S19; rel = прежний kKillRelationDelta — матрица гнётся как раньше но ТОЛЬКО при свидетеле; xp = прежний литерал xp_for_npc_kill — цена убийства человека (у монстра цена — его строка mobs.csv)
 inline constexpr VerbId kVerbRob = 18;  // деяние S19; rel = kill/2; продюсер — сделка без согласия (S14.2 при посадке)
 inline constexpr VerbId kVerbCraft = 19;  // интеракция-навес (2026-11-07): предоставляют станки/терминал; станция — сам навес с этим глаголом, рецепт называет его id; плановое дело — терпение как у work
-inline constexpr VerbId kVerbFulfil = 20;  // деяние: желание заказчика исполнено; цена опыта — строка quests.csv (как у убийства моба — его строка); patience не читается — деяние не хотят
+inline constexpr VerbId kVerbGive = 20;  // деяние: отдать вещь — сдача желания; цена опыта — строка quests.csv (как у убийства моба — его строка); patience не читается — деяние не хотят
 inline constexpr VerbId kVerbSafety = 21;  // модуляция Б28: глагол со строки CSV, весовая формула — код (план §2); пеленг не ищет
 inline constexpr VerbId kVerbCombat = 22;  // модуляция Б28; факты памяти о враге (бывш. MemFoe) — 900 с
 inline constexpr VerbId kVerbFlee = 23;  // модуляция Б28: градиент поля опасности; речь — fear (бывш. IntentFlee/IntentSafety)
@@ -97,7 +97,7 @@ inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
     1000,  // kill
     1000,  // rob
     900,  // craft
-    1000,  // fulfil
+    1000,  // give
     0,  // safety
     0,  // combat
     0,  // flee
@@ -134,7 +134,7 @@ inline constexpr std::uint8_t kVerbNeedMask[kVerbCount] = {
     0x00u,  // kill (none)
     0x00u,  // rob (none)
     0x00u,  // craft (none)
-    0x00u,  // fulfil (none)
+    0x00u,  // give (none)
     0x00u,  // safety (none)
     0x00u,  // combat (none)
     0x00u,  // flee (none)
@@ -163,7 +163,7 @@ inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
     0,  // kill
     0,  // rob
     0,  // craft
-    0,  // fulfil
+    0,  // give
     0,  // safety
     0,  // combat
     0,  // flee
@@ -192,7 +192,7 @@ inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
     0,  // kill
     0,  // rob
     0,  // craft
-    0,  // fulfil
+    0,  // give
     0,  // safety
     0,  // combat
     0,  // flee
@@ -227,7 +227,7 @@ inline constexpr std::int8_t kVerbRelDelta[kVerbCount] = {
     -10,  // kill
     -5,  // rob
     0,  // craft
-    0,  // fulfil
+    0,  // give
     0,  // safety
     0,  // combat
     0,  // flee
@@ -256,7 +256,7 @@ inline constexpr std::int16_t kVerbRepDelta[kVerbCount] = {
     -30,  // kill
     -12,  // rob
     0,  // craft
-    0,  // fulfil
+    0,  // give
     0,  // safety
     0,  // combat
     0,  // flee
@@ -285,7 +285,7 @@ inline constexpr std::uint16_t kVerbTurfMultE3[kVerbCount] = {
     1500,  // kill
     1500,  // rob
     1000,  // craft
-    1000,  // fulfil
+    1000,  // give
     1000,  // safety
     1000,  // combat
     1000,  // flee
@@ -314,7 +314,7 @@ inline constexpr std::uint16_t kVerbVictimMultE3[kVerbCount] = {
     1500,  // kill
     1500,  // rob
     1000,  // craft
-    1000,  // fulfil
+    1000,  // give
     1000,  // safety
     1000,  // combat
     1000,  // flee
@@ -344,7 +344,7 @@ inline constexpr SoundRow kVerbSound[kVerbCount] = {
     SoundRow::Scream,  // kill
     SoundRow::CorpseSearch,  // rob
     SoundRow::Count,  // craft
-    SoundRow::Count,  // fulfil
+    SoundRow::Count,  // give
     SoundRow::Count,  // safety
     SoundRow::Count,  // combat
     SoundRow::Count,  // flee
@@ -376,7 +376,7 @@ inline constexpr std::uint16_t kVerbXp[kVerbCount] = {
     10,  // kill
     0,  // rob
     0,  // craft
-    0,  // fulfil
+    0,  // give
     0,  // safety
     0,  // combat
     0,  // flee
@@ -411,7 +411,7 @@ inline constexpr VerbSteer kVerbSteer[kVerbCount] = {
     VerbSteer::None,  // kill
     VerbSteer::None,  // rob
     VerbSteer::None,  // craft
-    VerbSteer::None,  // fulfil
+    VerbSteer::None,  // give
     VerbSteer::None,  // safety
     VerbSteer::Pursue,  // combat
     VerbSteer::Away,  // flee
@@ -440,7 +440,7 @@ inline constexpr std::int16_t kVerbBaseW[kVerbCount] = {
     0,  // kill
     0,  // rob
     0,  // craft
-    0,  // fulfil
+    0,  // give
     0,  // safety
     0,  // combat
     0,  // flee
@@ -469,7 +469,7 @@ inline constexpr std::int16_t kVerbUrgentW[kVerbCount] = {
     0,  // kill
     0,  // rob
     0,  // craft
-    0,  // fulfil
+    0,  // give
     0,  // safety
     0,  // combat
     0,  // flee
@@ -498,7 +498,7 @@ inline constexpr std::int16_t kVerbThreatW[kVerbCount] = {
     0,  // kill
     0,  // rob
     0,  // craft
-    0,  // fulfil
+    0,  // give
     0,  // safety
     0,  // combat
     0,  // flee
@@ -528,7 +528,7 @@ inline constexpr std::uint16_t kVerbMemTtlS[kVerbCount] = {
     0,  // kill
     0,  // rob
     0,  // craft
-    0,  // fulfil
+    0,  // give
     0,  // safety
     900,  // combat
     0,  // flee
@@ -557,7 +557,7 @@ inline constexpr VerbSpeechGroup kVerbSpeechGroup[kVerbCount] = {
     VerbSpeechGroup::None,  // kill
     VerbSpeechGroup::None,  // rob
     VerbSpeechGroup::None,  // craft
-    VerbSpeechGroup::None,  // fulfil
+    VerbSpeechGroup::None,  // give
     VerbSpeechGroup::Fear,  // safety
     VerbSpeechGroup::Alarm,  // combat
     VerbSpeechGroup::Fear,  // flee
@@ -586,7 +586,7 @@ inline constexpr VerbDoor kVerbDoor[kVerbCount] = {
     VerbDoor::None,  // kill
     VerbDoor::None,  // rob
     VerbDoor::None,  // craft
-    VerbDoor::None,  // fulfil
+    VerbDoor::None,  // give
     VerbDoor::None,  // safety
     VerbDoor::None,  // combat
     VerbDoor::None,  // flee
@@ -620,7 +620,7 @@ inline constexpr const char* kVerbIds[kVerbCount] = {
     "kill",
     "rob",
     "craft",
-    "fulfil",
+    "give",
     "safety",
     "combat",
     "flee",
@@ -650,7 +650,7 @@ inline constexpr const char* kVerbNames[kVerbCount] = {
     "убить",
     "обобрать",
     "мастерить",
-    "исполнить желание",
+    "отдать",
     "безопасность",
     "бой",
     "бежать",
@@ -682,7 +682,7 @@ inline constexpr const char* kVerbScoreChannel[kVerbCount] = {
     "score:kill",
     "score:rob",
     "score:craft",
-    "score:fulfil",
+    "score:give",
     "score:safety",
     "score:combat",
     "score:flee",

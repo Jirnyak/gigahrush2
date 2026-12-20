@@ -774,11 +774,12 @@ void draw_journal_modal(GameUiDispatchCtx& ctx) {
     if (nrj != nullptr && game::npc_ref_current(ctx.pool, *nrj)) {
         const game::NpcHandle me = game::npc_handle(nrj->id, nrj->gen);
         for (const game::Desire& d : ctx.desires.rows) {
-            if (d.executor != me || (d.amount == 0 && d.debt == 0) ||
-                !ctx.pool.handle_valid(d.customer))
+            const game::NpcHandle customer = game::record_of(d.customer);
+            if (d.executor != me || (d.what.amount == 0 && d.debt == 0) ||
+                !ctx.pool.handle_valid(customer))
                 continue;
-            const game::NpcId cid = game::npc_handle_id(d.customer);
-            const game::ItemId want = game::item_of(d.target);
+            const game::NpcId cid = game::npc_handle_id(customer);
+            const game::ItemId want = game::item_of(d.what.object);
             JournalRow r{};
             npc_title(ctx.pool, cid, r.who, sizeof r.who);
             r.want = game::item_name(want);
@@ -788,7 +789,7 @@ void draw_journal_modal(GameUiDispatchCtx& ctx) {
                 (ctx.simTick - d.since) /
                 (static_cast<std::uint64_t>(kSimHz) * 60u));
             r.have = game::inventory_count(ctx.pool.inventory(nrj->id), want);
-            r.amount = d.amount;
+            r.amount = static_cast<std::uint16_t>(d.what.amount);
             r.debt = d.debt;
             ctx.journalRows.push_back(r);
         }
