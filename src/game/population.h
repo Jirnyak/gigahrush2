@@ -20,6 +20,8 @@ struct RecordBirth {
     std::uint8_t brain = 0;
     RpgStats sheet{};
     PerkMask gifts{};
+    Inventory bag{};
+    std::int32_t account = 0;
     const char* name = nullptr;
     const char* surname = nullptr;
 };

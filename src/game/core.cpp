@@ -1,6 +1,7 @@
 #include "game/core.h"
 
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -918,6 +919,9 @@ std::uint32_t core_geometry_changed(Core& c, GeomWriter who, LayerId layer,
     return woken;
 }
 
+static_assert(sizeof(PersonaRow::personaAttr) == kAttrCount &&
+              sizeof(PersonaRow::personaPerks) == sizeof(PerkMask::bits));
+
 std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
     Tower& t = c.tower;
     c.floor.stack = LevelStack{};
@@ -968,9 +972,27 @@ std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
         b.brain = p.personaBrain;
         b.name = p.personaName;
         b.surname = p.personaSurname;
+        b.sheet.level = p.personaLevel;
+        for (std::size_t a = 0; a < kAttrCount; ++a) b.sheet.attr[a] = p.personaAttr[a];
+        for (std::size_t w = 0; w < kPerkWords; ++w) b.gifts.bits[w] = p.personaPerks[w];
+        for (PerkId q = 0; q < kPerkCount; ++q)
+            if (perk_buyable(q) && perk_in(b.gifts, q)) take_perk(b.sheet, q, b.gifts);
+        b.sheet.psi = max_psi(b.sheet);
+        for (std::size_t s = 0; s < p.personaBagCount; ++s)
+            inventory_give(b.bag, item_of_row(p.personaBag[s].row), p.personaBag[s].count);
+        b.account = p.personaAccount;
         birth_record(t.pool, id, b);
-        std::fprintf(stderr, "[pop] анкета %s → запись %u, этаж %d\n", kPersonaIds[k], id,
-                     static_cast<int>(p.personaFloor));
+        const RpgStats& sheet = t.pool.rpg(id);
+        std::uint32_t perks = 0;
+        for (const std::uint32_t w : sheet.perks)
+            perks += static_cast<std::uint32_t>(std::popcount(w));
+        std::uint32_t cells = 0;
+        for (const ItemSlot& s : t.pool.inventory(id).slots) cells += s.item != kInvalidItem;
+        std::fprintf(stderr,
+                     "[pop] анкета %s → запись %u, этаж %d, уровень %u, перков %u, ячеек сумки %u, "
+                     "счёт %d\n",
+                     kPersonaIds[k], id, static_cast<int>(p.personaFloor),
+                     static_cast<unsigned>(sheet.level), perks, cells, t.pool.account(id));
     }
     // по возрастанию номера этажа: от порядка посева зависят номера записей
     for (std::uint32_t i = 0; i < col.count; ++i) {
