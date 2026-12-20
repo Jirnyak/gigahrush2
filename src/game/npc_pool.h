@@ -256,9 +256,8 @@ public:
         return s < kInvalidBucketSlot && faction < kFactionCount ? floorFaction_[s][faction]
                                                                  : static_cast<std::uint16_t>(0);
     }
-    // Модуль — ИИ-мозг NPC: ключ modules.csv, фракция чертами не занимается.
-    std::uint8_t&  brain(NpcId id)  { return brain_[id]; }
-    std::uint8_t   brain(NpcId id) const { return brain_[id]; }
+    BrainId&       brain(NpcId id)  { return brain_[id]; }
+    BrainId        brain(NpcId id) const { return brain_[id]; }
     std::int16_t&  hp(NpcId id)      { return hp_[id]; }
     std::int16_t   hp(NpcId id) const { return hp_[id]; }
     // Максимум — производная RPG-листа, как в MMORPG: колонки-носителя больше нет, вычисляется на чтении.
@@ -376,7 +375,7 @@ private:
     std::unique_ptr<void, NpcBlockFree> block_;
     NpcColumn<std::uint8_t>  flags_;
     NpcColumn<std::uint16_t> faction_;
-    NpcColumn<std::uint8_t>  brain_;  // ключ modules.csv
+    NpcColumn<BrainId>       brain_;
     NpcColumn<std::int16_t>  hp_;
     NpcColumn<std::int16_t>  floor_;  // signed logical floor label ([floors.md])
     NpcColumn<std::uint8_t>  cx_, cy_, cz_;  // macro cell within the floor

@@ -56,10 +56,10 @@ SenseBase sense_base_of(const NpcPool* pool, const MobRef* mr, const NpcRef* nr)
                          static_cast<float>(d.hearingE3) * 0.001f,
                          static_cast<float>(d.visE3) * 0.001f};
     }
-    const std::uint8_t bid =
+    const BrainId bid =
         (pool != nullptr && nr != nullptr && pool->valid(nr->id))
             ? pool->brain(nr->id)
-            : kBrainCitizens;
+            : BrainId{};
     const BrainTraits& bt = brain_traits(bid);
     return SenseBase{bt.sightM, bt.fovCos, bt.hearing, bt.vis};
 }

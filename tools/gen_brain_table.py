@@ -1,29 +1,26 @@
 #!/usr/bin/env python3
-"""Generate src/game/brain_table.h and src/game/brain_modules.h from data/modules.csv,
+"""Generate src/game/brain_table.h and src/game/brain_modules.h from data/brains.csv,
 data/brain_shares.csv and the `brain` column of data/mobs.csv.
+
+МОЗГ — ВИД МОДУЛЯ (BASIS.md, система 18). Мозг тела — номер строки `brains.csv` (BrainId,
+u16): у записи — столбец пула, у моба — строка `mobs.csv`, чей столбец `brain` называет
+строку `brains.csv` по имени. Столбец `module` строки называет модуль — пару файлов
+`src/game/brains/<имя>_brain.{h,cpp}` со входами `<имя>_decide` (обязателен) и
+`<имя>_combat` (если объявлен в заголовке). Манифест `brain_modules.h` — таблица входов
+модулей, карта «строка -> модуль» и мозг каждого вида моба; имени модуля и строки в коде
+ядра нет. Числа черт и чувств: пустая ячейка — 0 (модуль строки это число не читает),
+заполненная черта — в [0, 1000], заполненное чувство — в [1, предел столбца].
+Отказы: нет заголовка модуля, нет входа `<имя>_decide`, пустое имя модуля у строки,
+мозг моба — не имя строки `brains.csv`.
 
 ДОЛИ МОЗГОВ — попген (BASIS.md, система 18): строка `brain_shares.csv` — фракция (id строки
 factions.csv, пусто — любая), этаж (number строки floors.csv, пусто — любой), мозг (id строки
-modules.csv), доля 1..65535. Процедурная запись тянет мозг жребием по долям подходящих строк.
+brains.csv), доля 1..65535. Процедурная запись тянет мозг жребием по долям подходящих строк.
 Отказы: неизвестное имя или номер, доля вне 1..65535, повтор тройки «фракция, этаж, мозг» и
 пара «фракция × этаж» без единой подходящей строки.
 
-МОЗГ — ВИД МОДУЛЯ (BASIS.md, система 18). Строка `modules.csv` называет свой модуль
-столбцом `module`, строка `mobs.csv` — столбцом `brain`; модуль — пара файлов
-`src/game/brains/<имя>_brain.{h,cpp}` со входами `<имя>_decide` (обязателен) и
-`<имя>_combat` (если объявлен в заголовке). Манифест `brain_modules.h` — таблица
-входов модулей и две карты «строка -> модуль»; имени модуля в коде ядра нет.
-Отказы: нет заголовка модуля, нет входа `<имя>_decide`, пустое имя модуля у строки.
-
-Б28 ЭТАП 1 (§1, §5.2): модуль — ИИ-мозг NPC. У каждого NPC/mob в записи пула
-число moduleId (uint8) — и это всё; фракция чертами не занимается, только
-матрицы отношений. Таблица ключуется moduleId, значения — шесть черт прежней
-kFactionTraits (duty/sociability/risk/panic/drive_patrol/drive_work), перенесённые
-в данные для паритета скоринга.
-
-Same contract as gen_verb_table.py: the CSV is the truth, the generated header
-is committed so the build needs no Python, and the `source_rules` ctest compares
-the CSV row count against kBrainCount.
+Таблица — правда; заголовки закоммичены, чтобы сборке не нужен был Python; `tables_fresh`
+перегоняет генератор и краснеет на расхождении.
 
     python tools/gen_brain_table.py
 """
@@ -35,7 +32,7 @@ import re
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODULES_CSV = os.path.join(REPO, "data", "modules.csv")
+BRAINS_CSV = os.path.join(REPO, "data", "brains.csv")
 MOBS_CSV = os.path.join(REPO, "data", "mobs.csv")
 SHARES_CSV = os.path.join(REPO, "data", "brain_shares.csv")
 FACTIONS_CSV = os.path.join(REPO, "data", "factions.csv")
@@ -44,7 +41,7 @@ OUT_PATH = os.path.join(REPO, "src", "game", "brain_table.h")
 OUT_MODULES = os.path.join(REPO, "src", "game", "brain_modules.h")
 BRAINS_DIR = os.path.join(REPO, "src", "game", "brains")
 
-EXPECTED_COLS = ["id", "name", "duty_e3", "sociability_e3", "risk_e3",
+EXPECTED_COLS = ["id", "duty_e3", "sociability_e3", "risk_e3",
                  "panic_e3", "drive_patrol_e3", "drive_work_e3",
                  "sight_m", "fov_deg", "hearing_e3", "vis_e3", "note", "module"]
 
@@ -53,6 +50,7 @@ TRAIT_COLS = ["duty_e3", "sociability_e3", "risk_e3", "panic_e3",
               "drive_patrol_e3", "drive_work_e3"]
 TRAIT_MEMBERS = ["duty", "sociability", "risk", "panic", "drivePatrol",
                  "driveWork"]
+SENSE_COLS = [("sight_m", 255), ("fov_deg", 180), ("hearing_e3", 65535), ("vis_e3", 65535)]
 
 SHARE_COLS = ["faction", "floor", "brain", "share", "note"]
 ANY_FACTION = 0xFFFF
@@ -62,10 +60,6 @@ ANY_FLOOR = -32768
 def die(msg):
     sys.stderr.write("gen_module_table: %s\n" % msg)
     sys.exit(1)
-
-
-def camel(ident):
-    return "".join(p.capitalize() for p in ident.split("_"))
 
 
 def ids_of(path, col="id"):
@@ -96,7 +90,7 @@ def load_shares(brain_ids):
                 die("brain_shares.csv row %d: floor %r is not a number in data/floors.csv" % (line, fl))
         brain = (r["brain"] or "").strip()
         if brain not in brain_ids:
-            die("brain_shares.csv row %d: brain %r is not an id in data/modules.csv" % (line, brain))
+            die("brain_shares.csv row %d: brain %r is not an id in data/brains.csv" % (line, brain))
         sh = (r["share"] or "").strip()
         if not re.fullmatch(r"\d+", sh) or not (1 <= int(sh) <= 65535):
             die("brain_shares.csv row %d: share %r is not an integer in [1..65535]" % (line, sh))
@@ -116,14 +110,29 @@ def load_shares(brain_ids):
     return out
 
 
+def cell(row, col, lo, hi, mid):
+    text = (row[col] or "").strip()
+    if not text:
+        return 0
+    try:
+        v = int(text)
+    except ValueError:
+        die("%r: %s %r is not an integer" % (mid, col, text))
+    if not (lo <= v <= hi):
+        die("%r: %s %d out of [%d, %d]" % (mid, col, v, lo, hi))
+    return v
+
+
 def main():
-    with open(MODULES_CSV, newline="", encoding="utf-8") as f:
+    with open(BRAINS_CSV, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         if reader.fieldnames != EXPECTED_COLS:
-            die("modules.csv columns %r != expected %r" % (reader.fieldnames, EXPECTED_COLS))
+            die("brains.csv columns %r != expected %r" % (reader.fieldnames, EXPECTED_COLS))
         rows = list(reader)
     if not rows:
-        die("modules.csv has no data rows")
+        die("brains.csv has no data rows")
+    if len(rows) > 0xFFFF:
+        die("brains.csv has %d rows — the brain number is u16" % len(rows))
 
     seen = set()
     for row in rows:
@@ -133,37 +142,16 @@ def main():
         if mid in seen:
             die("duplicate id %r — module ids key the pool column and saves" % mid)
         seen.add(mid)
-        if not (row["name"] or "").strip():
-            die("%r: empty display name" % mid)
         for col in TRAIT_COLS:
-            try:
-                v = int(row[col])
-            except ValueError:
-                die("%r: %s %r is not an integer" % (mid, col, row[col]))
-            if not (0 <= v <= 1000):
-                die("%r: %s %d out of [0, 1000]" % (mid, col, v))
-        for col, hi in (("sight_m", 255), ("fov_deg", 180),
-                        ("hearing_e3", 65535), ("vis_e3", 65535)):
-            try:
-                v = int(row[col])
-            except ValueError:
-                die("%r: %s %r is not an integer" % (mid, col, row[col]))
-            if not (1 <= v <= hi):
-                die("%r: %s %d out of [1, %d] — a brain profile senses with every channel"
-                    % (mid, col, v, hi))
+            row[col] = cell(row, col, 0, 1000, mid)
+        for col, hi in SENSE_COLS:
+            row[col] = cell(row, col, 1, hi, mid)
     shares = load_shares([row["id"].strip() for row in rows])
 
     lines = []
     w = lines.append
-    w("// GENERATED by tools/gen_brain_table.py from data/modules.csv — do not")
-    w("// hand-edit. Edit the CSV and re-run the generator; the `source_rules`")
-    w("// ctest fails on drift.")
-    w("//")
-    w("// Б28 ЭТАП 1 (§5.2): модуль — ИИ-мозг NPC; запись пула хранит moduleId")
-    w("// (uint8), фракция чертами не занимается. Значения — шесть черт прежней")
-    w("// kFactionTraits, перенесённые в данные (паритет скоринга Б28). Дробь")
-    w("// восстанавливается делением целого x1000 на 1000.0f — корректно")
-    w("// округлённый результат деления равен литералу 0.55f прежнего кода.")
+    w("// GENERATED by tools/gen_brain_table.py from data/brains.csv and data/brain_shares.csv —")
+    w("// do not hand-edit. Edit the CSV and re-run the generator; `tables_fresh` fails on drift.")
     w("#pragma once")
     w("")
     w("#include <cstddef>")
@@ -171,14 +159,7 @@ def main():
     w("")
     w("namespace giga::game {")
     w("")
-    w("// Ordinal into data/modules.csv; lives in the NPC/mob pool record.")
-    w("using BrainId = std::uint8_t;")
-    w("")
-    for i, row in enumerate(rows):
-        mid = row["id"].strip()
-        note = (row["note"] or "").strip()
-        comment = ("  // %s" % note) if note else ""
-        w("inline constexpr BrainId kBrain%s = %d;%s" % (camel(mid), i, comment))
+    w("using BrainId = std::uint16_t;")
     w("")
     w("inline constexpr std::size_t kBrainCount = %d;" % len(rows))
     w("")
@@ -193,23 +174,23 @@ def main():
     w("")
     w("inline constexpr BrainTraits kBrainTraits[kBrainCount] = {")
     for row in rows:
-        fields = [("%s.0f / 1000.0f" % row[col].strip()) for col in TRAIT_COLS]
-        sm = int(row["sight_m"])
-        fd = int(row["fov_deg"])
+        fields = [("%d.0f / 1000.0f" % row[col]) for col in TRAIT_COLS]
+        sm = row["sight_m"]
+        fd = row["fov_deg"]
         fc = "2.0f" if fd == 0 else ("-1.0f" if fd >= 180 else ("%.7ff" % math.cos(math.radians(fd))))
         fields.append("%d.0f" % sm)
         fields.append(fc)
-        fields.append("%d.0f / 1000.0f" % int(row["hearing_e3"]))
-        fields.append("%d.0f / 1000.0f" % int(row["vis_e3"]))
+        fields.append("%d.0f / 1000.0f" % row["hearing_e3"])
+        fields.append("%d.0f / 1000.0f" % row["vis_e3"])
         w("    /* %s */ {%s}," % (row["id"].strip(), ", ".join(fields)))
     w("};")
     w("")
     w("// Clamp rather than modulo: folding an out-of-range module onto row 0")
     w("// would silently rebrain a body (the `faction & 3` bug's shape).")
-    w("inline const BrainTraits& brain_traits(std::uint8_t moduleId) {")
+    w("inline const BrainTraits& brain_traits(BrainId brain) {")
     w("    const std::size_t i =")
-    w("        static_cast<std::size_t>(moduleId) < kBrainCount")
-    w("            ? static_cast<std::size_t>(moduleId)")
+    w("        static_cast<std::size_t>(brain) < kBrainCount")
+    w("            ? static_cast<std::size_t>(brain)")
     w("            : kBrainCount - 1;")
     w("    return kBrainTraits[i];")
     w("}")
@@ -246,6 +227,14 @@ def main():
             die("mobs.csv has no 'brain' column — a mob would have no brain module")
         mob_rows = list(mob_reader)
 
+    brain_ids = [r["id"].strip() for r in rows]
+    mob_brain = []
+    for r in mob_rows:
+        name = (r["brain"] or "").strip()
+        if name not in brain_ids:
+            die("mobs.csv %r: brain %r is not an id in data/brains.csv" % (r["id"].strip(), name))
+        mob_brain.append(brain_ids.index(name))
+
     modules = []
 
     def module_index(name, where):
@@ -255,10 +244,8 @@ def main():
             modules.append(name)
         return modules.index(name)
 
-    row_module = [module_index((r["module"] or "").strip(), "modules.csv %r" % r["id"].strip())
+    row_module = [module_index((r["module"] or "").strip(), "brains.csv %r" % r["id"].strip())
                   for r in rows]
-    mob_module = [module_index((r["brain"] or "").strip(), "mobs.csv %r" % r["id"].strip())
-                  for r in mob_rows]
     if len(modules) > 255:
         die("%d brain modules — the module number is one byte" % len(modules))
 
@@ -276,7 +263,7 @@ def main():
 
     out = []
     w = out.append
-    w("// GENERATED by tools/gen_brain_table.py from data/modules.csv and data/mobs.csv — do not")
+    w("// GENERATED by tools/gen_brain_table.py from data/brains.csv and data/mobs.csv — do not")
     w("// hand-edit. Edit the CSV and re-run the generator.")
     w("#pragma once")
     w("")
@@ -307,9 +294,9 @@ def main():
     w("    %s," % ", ".join(str(i) for i in row_module))
     w("};")
     w("")
-    w("inline constexpr std::uint8_t kMobBrainModule[kMobKindCount] = {")
-    for at in range(0, len(mob_module), 20):
-        w("    %s," % ", ".join(str(i) for i in mob_module[at:at + 20]))
+    w("inline constexpr BrainId kMobBrain[kMobKindCount] = {")
+    for at in range(0, len(mob_brain), 20):
+        w("    %s," % ", ".join(str(i) for i in mob_brain[at:at + 20]))
     w("};")
     w("")
     w("inline const BrainModuleRow& brain_module(BrainId row) {")
@@ -325,7 +312,7 @@ def main():
     w("        static_cast<std::size_t>(kind) < kMobKindCount")
     w("            ? static_cast<std::size_t>(kind)")
     w("            : kMobKindCount - 1;")
-    w("    return kBrainModules[kMobBrainModule[i]];")
+    w("    return brain_module(kMobBrain[i]);")
     w("}")
     w("")
     w("} // namespace giga::game")

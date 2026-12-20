@@ -23,7 +23,7 @@ struct PersonaRow {
     std::int32_t personaAccount;
     std::int16_t personaFloor;
     std::uint16_t personaFaction;
-    std::uint8_t personaBrain;
+    std::uint16_t personaBrain;
     std::uint8_t personaSex;
     std::uint8_t personaAge;
     std::uint8_t personaLevel;

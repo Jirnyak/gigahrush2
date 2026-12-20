@@ -127,7 +127,6 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
         order.push_back(designate);
         // фракция — до постановки: точку выбирают по хозяину земли
         pool.set_faction(designate, kFactionOwn);
-        pool.brain(designate) = kBrainOwn; // мозг героя — профиль «Своих»
     }
     for (NpcId id : crowd)
         if (!(needPlayer && id == designate)) order.push_back(id);

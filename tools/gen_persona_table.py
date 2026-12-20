@@ -9,7 +9,7 @@
 Столбцы — то, что берёт дверь рождения записи (`RecordBirth`): `id`; `name_ru`,
 `surname_ru` — имя и фамилия, как их видит игрок; `sex` — male | female; `age` — лет,
 1..255; `floor` — номер этажа из floors.csv; `faction` — id строки factions.csv;
-`brain` — id строки modules.csv; лист — `level` (1..kRpgLevelCap) и восемь атрибутов
+`brain` — id строки brains.csv; лист — `level` (1..kRpgLevelCap) и восемь атрибутов
 столбцами с именами `Attr` из rpg.h в нижнем регистре (kAttrBase..kRpgAttributeCap);
 `perks` — имена строк perks.csv через `|`; `bag` — сумка `предмет:число|…`, имена строк
 items.csv; `account` — счёт в рублях, 0..2^31-1; `note`. Пустая ячейка листа, перков,
@@ -43,7 +43,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "personas.csv")
 FLOORS_CSV = os.path.join(REPO, "data", "floors.csv")
 FACTIONS_CSV = os.path.join(REPO, "data", "factions.csv")
-MODULES_CSV = os.path.join(REPO, "data", "modules.csv")
+BRAINS_CSV = os.path.join(REPO, "data", "brains.csv")
 PERKS_CSV = os.path.join(REPO, "data", "perks.csv")
 ITEMS_CSV = os.path.join(REPO, "data", "items.csv")
 POOL_H = os.path.join(REPO, "src", "game", "npc_pool.h")
@@ -112,7 +112,7 @@ def main():
     bag_cells = const_of(inv, "kInvCols", INVENTORY_H) * const_of(inv, "kInvRows", INVENTORY_H)
     floors = {int(n) for n in ids_of(FLOORS_CSV, "number")}
     factions = {n: i for i, n in enumerate(ids_of(FACTIONS_CSV))}
-    brains = {n: i for i, n in enumerate(ids_of(MODULES_CSV))}
+    brains = {n: i for i, n in enumerate(ids_of(BRAINS_CSV))}
     with open(PERKS_CSV, encoding="utf-8", newline="") as fh:
         perks = {(r["id"] or "").strip(): (i, r) for i, r in enumerate(csv.DictReader(fh))}
     if len(perks) > perk_words * 32:
@@ -165,7 +165,7 @@ def main():
             die("%s: faction %r is not an id in data/factions.csv" % (rid, fac))
         brain = (r["brain"] or "").strip()
         if brain not in brains:
-            die("%s: brain %r is not an id in data/modules.csv" % (rid, brain))
+            die("%s: brain %r is not an id in data/brains.csv" % (rid, brain))
 
         level = int_cell(rid, "level", (r["level"] or "").strip(), 1, level_cap, 1)
         sheet = [int_cell(rid, a, (r[a] or "").strip(), attr_base, attr_cap, attr_base)
@@ -252,7 +252,7 @@ def main():
     L.append("    std::int32_t personaAccount;")
     L.append("    std::int16_t personaFloor;")
     L.append("    std::uint16_t personaFaction;")
-    L.append("    std::uint8_t personaBrain;")
+    L.append("    std::uint16_t personaBrain;")
     L.append("    std::uint8_t personaSex;")
     L.append("    std::uint8_t personaAge;")
     L.append("    std::uint8_t personaLevel;")

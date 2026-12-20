@@ -87,12 +87,10 @@ inline float jitter_signed(std::uint32_t channelSeed, float amp) {
     return (rand01(channelSeed) * 2.0f - 1.0f) * amp;
 }
 
-// Черты мозга — в data/modules.csv (brain_table.h, brain_traits): фракция чертами не занимается, только матрицы отношений.
-
 struct Perception {
     // -- live today --
     std::uint32_t idSeed = 0;  // identity_seed(NpcId)
-    std::uint8_t brainId = 0; // -> brain_traits()
+    BrainId brainId = 0;
     float hp = 0.0f;
     float maxHp = 0.0f;
 
