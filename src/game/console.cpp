@@ -358,7 +358,7 @@ struct RequestRow {
 constexpr RequestRow kRequestRows[] = {
     {"menu", "toggle the pause menu", ConsoleRequest::Menu},
     {"quit", "quit to desktop", ConsoleRequest::Quit},
-    {"hud", "toggle the debug panel", ConsoleRequest::Hud},
+    {"hud", "toggle the frame rate line", ConsoleRequest::Hud},
     {"console", "toggle this console", ConsoleRequest::Console},
     {"mouselook", "toggle mouse look", ConsoleRequest::Mouselook},
     {"fly", "toggle fly mode", ConsoleRequest::Fly},

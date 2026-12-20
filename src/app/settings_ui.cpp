@@ -69,7 +69,7 @@ struct BindLabelRow {
 constexpr BindLabelRow kBindLabels[] = {
     {"menu",            "Меню / Пауза",       false},
     {"console",         "Консоль",            true},
-    {"hud",             "Служебная панель",   true},
+    {"hud",             "Частота кадров",     true},
     {"inventory",       "Рюкзак",             false},
     {"journal",         "Книжка ликвидатора", false},
     {"mouselook",       "Захват мыши",        false},
