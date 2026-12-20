@@ -43,7 +43,6 @@
 #include "render/verlet_pass.h"
 #include "render/vk_device.h"
 #include "render/vk_renderer.h"
-#include "render/vk_swapchain.h"
 #include "render/voxel_mirror.h"
 #include "world/destruct.h"
 #include "world/world.h"
@@ -318,6 +317,7 @@ void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx) {
 }
 
 bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
+    ctx.renderer.set_render_scale(giga::ui_runtime_config().renderScale);
     if (!ctx.renderer.begin_frame_cmd(ctx.window)) return false;
 
     VkCommandBuffer cmd = ctx.renderer.current_cmd();
@@ -831,7 +831,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
 
     const std::uint32_t eyeCount =
         ctx.stereoFrame ? static_cast<std::uint32_t>(gpu::kStereoEyes) : 1u;
-    const VkExtent2D frameExtent = ctx.renderer.swap().extent;
+    const VkExtent2D frameExtent = ctx.renderer.scene_extent();
     gpu::ScreenRect eyeRect[gpu::kStereoEyes];
     gpu::CubePush eyePush[gpu::kStereoEyes];
     for (std::uint32_t e = 0; e < eyeCount; ++e) {

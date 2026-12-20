@@ -11,6 +11,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -76,6 +77,15 @@ std::uint32_t find_mem_type(const VulkanDevice& d, std::uint32_t typeBits,
 
 void drawable_size(SDL_Window* w, int* pw, int* ph) {
     SDL_GetWindowSizeInPixels(w, pw, ph);
+}
+
+VkExtent2D scaled_extent(VkExtent2D full, float scale) {
+    if (!(scale > 0.0f && scale < 1.0f)) return full;
+    const auto dim = [scale](std::uint32_t d) {
+        const long v = std::lround(static_cast<double>(d) * static_cast<double>(scale));
+        return static_cast<std::uint32_t>(std::min<long>(std::max(v, 1L), static_cast<long>(d)));
+    };
+    return VkExtent2D{dim(full.width), dim(full.height)};
 }
 
 } // namespace
@@ -226,11 +236,12 @@ bool VulkanRenderer::create_scene_targets() {
     if (!swapchain_ || swapchain_->extent.width == 0 ||
         swapchain_->extent.height == 0)
         return false;
+    sceneExtent_ = scaled_extent(swapchain_->extent, sceneScale_);
     auto build = [&]() -> bool {
         VkImageCreateInfo hdrInfo{};
         hdrInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
         hdrInfo.imageType = VK_IMAGE_TYPE_2D;
-        hdrInfo.extent = {swapchain_->extent.width, swapchain_->extent.height, 1};
+        hdrInfo.extent = {sceneExtent_.width, sceneExtent_.height, 1};
         hdrInfo.mipLevels = 1;
         hdrInfo.arrayLayers = 1;
         hdrInfo.format = hdrFormat;
@@ -244,7 +255,7 @@ bool VulkanRenderer::create_scene_targets() {
         VkImageCreateInfo depthInfo{};
         depthInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
         depthInfo.imageType = VK_IMAGE_TYPE_2D;
-        depthInfo.extent = {swapchain_->extent.width, swapchain_->extent.height, 1};
+        depthInfo.extent = {sceneExtent_.width, sceneExtent_.height, 1};
         depthInfo.mipLevels = 1;
         depthInfo.arrayLayers = 1;
         depthInfo.format = depthFormat;
@@ -275,7 +286,7 @@ bool VulkanRenderer::create_scene_targets() {
                 sceneMemShared_ = true;
                 hdrTalliedBytes_ = totalBytes;
                 depthTalliedBytes_ = 0;
-                mem_tally("кадр HDR+depth (swapchain-sized)", hdrTalliedBytes_);
+                mem_tally("кадр HDR+depth (scene-sized)", hdrTalliedBytes_);
                 VK_TRY(vkBindImageMemory(dev->device, hdrImage, hdrMemory, 0));
                 VK_TRY(vkBindImageMemory(dev->device, depthImage, hdrMemory, depthOffset));
                 depthMemory = hdrMemory;
@@ -298,7 +309,7 @@ bool VulkanRenderer::create_scene_targets() {
             VK_TRY(vkAllocateMemory(dev->device, &hdrAi, nullptr, &hdrMemory));
             sceneMemShared_ = false;
             hdrTalliedBytes_ = hdrReq.size;
-            mem_tally("кадр HDR (swapchain-sized)", hdrTalliedBytes_);
+            mem_tally("кадр HDR (scene-sized)", hdrTalliedBytes_);
             VK_TRY(vkBindImageMemory(dev->device, hdrImage, hdrMemory, 0));
 
             const std::uint32_t depthType = find_mem_type(
@@ -366,7 +377,7 @@ void VulkanRenderer::destroy_scene_targets() {
     if (sceneMemShared_) {
         if (hdrMemory) {
             if (hdrTalliedBytes_ != 0) {
-                mem_untally("кадр HDR+depth (swapchain-sized)", hdrTalliedBytes_);
+                mem_untally("кадр HDR+depth (scene-sized)", hdrTalliedBytes_);
                 hdrTalliedBytes_ = 0;
             }
             vkFreeMemory(dev->device, hdrMemory, nullptr);
@@ -386,7 +397,7 @@ void VulkanRenderer::destroy_scene_targets() {
         }
         if (hdrMemory) {
             if (hdrTalliedBytes_ != 0) {
-                mem_untally("кадр HDR (swapchain-sized)", hdrTalliedBytes_);
+                mem_untally("кадр HDR (scene-sized)", hdrTalliedBytes_);
                 hdrTalliedBytes_ = 0;
             }
             vkFreeMemory(dev->device, hdrMemory, nullptr);
@@ -404,8 +415,8 @@ bool VulkanRenderer::create_framebuffers() {
             ci.renderPass = renderPass;
             ci.attachmentCount = 2;
             ci.pAttachments = att;
-            ci.width = swapchain_->extent.width;
-            ci.height = swapchain_->extent.height;
+            ci.width = sceneExtent_.width;
+            ci.height = sceneExtent_.height;
             ci.layers = 1;
             VK_TRY(vkCreateFramebuffer(dev->device, &ci, nullptr, &sceneFramebuffer_));
         }
@@ -673,6 +684,34 @@ bool frame_ok(VkResult r, bool& lost, const char* what) {
 
 }
 
+bool VulkanRenderer::rescale_scene() {
+    rescalePending_ = false;
+    const VkExtent2D want = scaled_extent(swapchain_->extent, askedScale_);
+    if (want.width == sceneExtent_.width && want.height == sceneExtent_.height) {
+        sceneScale_ = askedScale_;
+        return true;
+    }
+    if (!frame_ok(vkDeviceWaitIdle(dev->device), deviceLost, "vkDeviceWaitIdle"))
+        return false;
+    const float tries[2] = {askedScale_, sceneScale_};
+    for (const float s : tries) {
+        destroy_framebuffers();
+        destroy_scene_targets();
+        sceneScale_ = s;
+        if (create_scene_targets() && create_framebuffers()) {
+            write_post_descriptor();
+            std::fprintf(stderr, "[render] масштаб %.2f: сцена %ux%u, окно %ux%u\n",
+                         static_cast<double>(s), sceneExtent_.width, sceneExtent_.height,
+                         swapchain_->extent.width, swapchain_->extent.height);
+            return true;
+        }
+        std::fprintf(stderr, "[render] масштаб %.2f: мишени сцены не выделены\n",
+                     static_cast<double>(s));
+    }
+    framebufferResized = true;
+    return false;
+}
+
 bool VulkanRenderer::acquire_frame(SDL_Window* window) {
     if (deviceLost || !dev || dev->device == VK_NULL_HANDLE || !swapchain_ || !window)
         return false;
@@ -692,6 +731,7 @@ bool VulkanRenderer::acquire_frame(SDL_Window* window) {
             framebufferResized)
             return false;
     }
+    if (rescalePending_ && !rescale_scene()) return false;
     if (!frame_ok(vkWaitForFences(dev->device, 1, &inFlight[currentFrame], VK_TRUE,
                                   UINT64_MAX),
                   deviceLost, "vkWaitForFences(inFlight)"))
@@ -767,7 +807,7 @@ void VulkanRenderer::begin_render_pass(float r, float g, float b) {
     rp.renderPass = renderPass;
     rp.framebuffer = sceneFramebuffer_;
     rp.renderArea.offset = {0, 0};
-    rp.renderArea.extent = swapchain_->extent;
+    rp.renderArea.extent = sceneExtent_;
     rp.clearValueCount = 2;
     rp.pClearValues = clears;
     vkCmdBeginRenderPass(c, &rp, VK_SUBPASS_CONTENTS_INLINE);
@@ -775,13 +815,13 @@ void VulkanRenderer::begin_render_pass(float r, float g, float b) {
 
     VkViewport vp{};
     vp.x = 0.0f; vp.y = 0.0f;
-    vp.width = static_cast<float>(swapchain_->extent.width);
-    vp.height = static_cast<float>(swapchain_->extent.height);
+    vp.width = static_cast<float>(sceneExtent_.width);
+    vp.height = static_cast<float>(sceneExtent_.height);
     vp.minDepth = 0.0f; vp.maxDepth = 1.0f;
     vkCmdSetViewport(c, 0, 1, &vp);
     VkRect2D sc{};
     sc.offset = {0, 0};
-    sc.extent = swapchain_->extent;
+    sc.extent = sceneExtent_;
     vkCmdSetScissor(c, 0, 1, &sc);
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 
 #include "game/keybind.h"
@@ -18,6 +19,16 @@ inline constexpr int kTexQualityLow = 3;
 
 inline constexpr int clamp_tex_quality(int v) noexcept {
     return std::clamp(v, kTexQualityAuto, kTexQualityLow);
+}
+
+inline constexpr int kRenderScalePctMin = 50;
+inline constexpr int kRenderScalePctMax = 100;
+inline constexpr int kRenderScalePctStep = 5;
+
+inline float clamp_render_scale(float v) noexcept {
+    const long pct = std::lround(v * 100.0f / kRenderScalePctStep) * kRenderScalePctStep;
+    return static_cast<float>(std::clamp<long>(pct, kRenderScalePctMin, kRenderScalePctMax)) *
+           0.01f;
 }
 
 struct UiConfig {
@@ -47,6 +58,7 @@ struct UiConfig {
     float mouseSensitivity = 0.0025f;
     bool invertY = false;
     float uiScale = 1.0f;
+    float renderScale = 1.0f;
     float gammaLift = 0.0f;
     bool safeNoFlicker = false;
     bool crtScanlines = true;

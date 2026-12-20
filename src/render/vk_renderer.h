@@ -147,8 +147,12 @@ struct VulkanRenderer {
     bool capture_done() const { return captureDone_; }
     void clear_capture() { captureTo_ = VK_NULL_HANDLE; captureDone_ = false; }
 
-    // Owned swapchain access for the cube pass (viewport, extent, format).
     const VulkanSwapchain& swap() const { return *swapchain_; }
+    void set_render_scale(float scale) {
+        rescalePending_ = rescalePending_ || scale != askedScale_;
+        askedScale_ = scale;
+    }
+    VkExtent2D scene_extent() const { return sceneExtent_; }
     bool recreate(SDL_Window* window);
 
 private:
@@ -157,6 +161,10 @@ private:
     VkExtent2D captureExtent_{0, 0}; // extent, под который сайзился буфер
     bool captureDone_ = false;
     VkFramebuffer sceneFramebuffer_ = VK_NULL_HANDLE;
+    VkExtent2D sceneExtent_{0, 0};
+    float sceneScale_ = 1.0f;
+    float askedScale_ = 1.0f;
+    bool rescalePending_ = false;
     std::vector<VkFramebuffer> postFramebuffers_;     // по свопчейн-имиджу
 
     VkDescriptorSetLayout postSetLayout_ = VK_NULL_HANDLE;
@@ -176,6 +184,7 @@ private:
     bool create_post_render_pass();
     bool create_scene_targets();
     void destroy_scene_targets();
+    bool rescale_scene();
     bool create_framebuffers();
     void destroy_framebuffers();
     bool create_post_descriptors();
