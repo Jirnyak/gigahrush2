@@ -1451,10 +1451,10 @@ std::uint32_t hub_zero_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
     return static_cast<std::uint32_t>(out.size());
 }
 
-std::uint32_t hub_zero_rooms(int number, std::uint32_t seed, FloorRooms& out) {
-    std::uint32_t count = 0u;
-    std::uint32_t idx = 0u;
+namespace {
 
+template <class Visit>
+void hz_room_plan(Visit&& visit) {
     auto decl = [&](int x, int y, int z, int sx, int sy, int sz,
                     std::uint16_t tags,
                     const std::array<std::int16_t, kVerbCount>& v) {
@@ -1465,10 +1465,7 @@ std::uint32_t hub_zero_rooms(int number, std::uint32_t seed, FloorRooms& out) {
         b.sx = static_cast<std::uint8_t>(sx);
         b.sy = static_cast<std::uint8_t>(sy);
         b.sz = static_cast<std::uint8_t>(sz);
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, idx++, tags);
-        if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom)
-            ++count;
+        visit(b, tags, v.data());
     };
 
     std::array<std::int16_t, kVerbCount> vMed{};
@@ -1633,8 +1630,24 @@ std::uint32_t hub_zero_rooms(int number, std::uint32_t seed, FloorRooms& out) {
             decl(cx - 2, cy + 4, 3, 4, 24, 2, 0u, vAve);
         }
     }
+}
 
+}
+
+std::uint32_t hub_zero_rooms(int number, std::uint32_t seed, FloorRooms& out) {
+    std::uint32_t count = 0u;
+    std::uint32_t idx = 0u;
+    hz_room_plan([&](const RoomBox& b, std::uint16_t tags, const std::int16_t* decl) {
+        const std::uint16_t owner = floor_room_owner(seed, number, idx++, tags);
+        if (room_declare(out, &b, 1, tags, owner, decl) != kNoRoom) ++count;
+    });
     return count;
+}
+
+std::uint32_t hub_zero_room_boxes(std::vector<RoomBox>& out) {
+    const std::size_t before = out.size();
+    hz_room_plan([&](const RoomBox& b, std::uint16_t, const std::int16_t*) { out.push_back(b); });
+    return static_cast<std::uint32_t>(out.size() - before);
 }
 
 }

@@ -102,6 +102,8 @@ std::uint32_t hub_zero_doorways(int number, std::uint32_t seed,
 struct FloorRooms;
 std::uint32_t hub_zero_rooms(int number, std::uint32_t seed, FloorRooms& out);
 
+std::uint32_t hub_zero_room_boxes(std::vector<RoomBox>& out);
+
 std::uint32_t hub_zero_place(const FloorPlaceCtx& ctx);
 
 std::uint32_t hub_zero_points(const World& world, int number, std::uint32_t seed,
