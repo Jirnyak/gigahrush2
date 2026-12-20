@@ -112,3 +112,7 @@ run_ninja.bat
 /build-stand*/
 
 .agent_mem/
+
+# Бинарные голосовые паки (сотни мегабайт): в дерево не идут.
+*.vpk
+/data/voicepacks/
