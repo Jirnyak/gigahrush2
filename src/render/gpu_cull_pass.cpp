@@ -174,7 +174,6 @@ bool GpuCullPass::create_descriptor_set_layout() noexcept {
 
     VK_TRY(vkCreateDescriptorSetLayout(d, &dslci, nullptr, &descSetLayout_));
 
-    // ≤ kMeshRangeCount диспатчей за кадр × кадры в полёте × 2 запаса: сет в полёте не перепишется
     constexpr uint32_t kCullSetRing =
         static_cast<uint32_t>(kMeshRangeCount) *
         static_cast<uint32_t>(kMaxFramesInFlight) * 2u;
@@ -401,6 +400,7 @@ void GpuCullPass::flush_items(VkCommandBuffer cmd, const PendingCull* items,
             uint32_t nSpans = 0u;
             if (item.owner != nullptr && item.range >= 0 &&
                 item.instanceCount == item.owner->range_count(item.range)) {
+                item.owner->note_cull_view(item.frameIndex, item.viewProj);
                 nSpans = item.owner->collect_visible_spans(
                     item.range, cachedQuery, spans[i].data(), PropPass::kMaxCullSpans);
             } else {
@@ -439,10 +439,10 @@ void GpuCullPass::flush_items(VkCommandBuffer cmd, const PendingCull* items,
         VkMemoryBarrier mb{};
         mb.sType         = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
         mb.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-        mb.dstAccessMask = VK_ACCESS_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_HOST_READ_BIT;
+        mb.dstAccessMask = VK_ACCESS_INDIRECT_COMMAND_READ_BIT;
         vkCmdPipelineBarrier(cmd,
                              VK_PIPELINE_STAGE_TRANSFER_BIT,
-                             VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_HOST_BIT,
+                             VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT,
                              0, 1, &mb, 0, nullptr, 0, nullptr);
         return;
     }
@@ -454,8 +454,8 @@ void GpuCullPass::flush_items(VkCommandBuffer cmd, const PendingCull* items,
         mb1.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
         VkPipelineStageFlags dstStage = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
         if (skippedRanges > 0u) {
-            mb1.dstAccessMask |= VK_ACCESS_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_HOST_READ_BIT;
-            dstStage |= VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_HOST_BIT;
+            mb1.dstAccessMask |= VK_ACCESS_INDIRECT_COMMAND_READ_BIT;
+            dstStage |= VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT;
         }
         vkCmdPipelineBarrier(cmd,
                              VK_PIPELINE_STAGE_TRANSFER_BIT,
@@ -505,13 +505,11 @@ void GpuCullPass::flush_items(VkCommandBuffer cmd, const PendingCull* items,
         mb2.sType         = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
         mb2.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
         mb2.dstAccessMask = VK_ACCESS_INDIRECT_COMMAND_READ_BIT |
-                            VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT |
-                            VK_ACCESS_HOST_READ_BIT;
+                            VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT;
         vkCmdPipelineBarrier(cmd,
                              VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
                              VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT |
-                                 VK_PIPELINE_STAGE_VERTEX_INPUT_BIT |
-                                 VK_PIPELINE_STAGE_HOST_BIT,
+                                 VK_PIPELINE_STAGE_VERTEX_INPUT_BIT,
                              0, 1, &mb2, 0, nullptr, 0, nullptr);
     }
 }

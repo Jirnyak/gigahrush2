@@ -23,6 +23,16 @@ struct VramBudgetInfo {
     bool hasExtBudget = false;
 };
 
+enum class GpuClass : std::uint8_t {
+    Discrete = 0,
+    AppleTbdr = 1,
+    Integrated = 2,
+    Software = 3,
+};
+
+GpuClass classify_gpu(const VkPhysicalDeviceProperties& p) noexcept;
+const char* gpu_class_name(GpuClass c) noexcept;
+
 struct VulkanDevice {
     VkInstance instance = VK_NULL_HANDLE;
     VkDebugUtilsMessengerEXT debug = VK_NULL_HANDLE;
@@ -33,7 +43,7 @@ struct VulkanDevice {
     VkQueue presentQueue = VK_NULL_HANDLE;
     QueueFamilies families;
     VkPhysicalDeviceProperties props{};
-    // Ширина счётчика таймстемпов графической семьи: 0 — не пишет вовсе, биты выше — не определены
+    GpuClass gpuClass = GpuClass::Discrete;
     std::uint32_t graphicsTimestampValidBits = 0;
     PFN_vkGetPhysicalDeviceMemoryProperties2 pfnGetMemProps2 = nullptr;
     bool validation = false;
@@ -60,7 +70,6 @@ struct DeviceLocalBudget {
 };
 DeviceLocalBudget device_local_budget(const VulkanDevice& dev);
 
-// 4/5 предела — не из спеки: выше драйверы молча переселяют аллокации в системную память
 inline VkDeviceSize spill_threshold(VkDeviceSize limit) {
     return (limit / 5) * 4;
 }

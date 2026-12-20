@@ -18,8 +18,6 @@ class VoxelMirror;
 
 class RaymarchPass {
 public:
-    // `mirror` must outlive this pass (its buffers back the descriptor sets);
-    // `materials` lends its texture arrays + masks, which are boot-time state.
     bool init(VulkanDevice& dev, VkRenderPass renderPass, const char* shaderDir,
               const VoxelMirror& mirror, const MaterialTextures& materials,
               VkDescriptorSetLayout lightGridSetLayout);
@@ -77,6 +75,7 @@ private:
     VkImageView halfView_[kMaxFramesInFlight][2] = {};
     VkFramebuffer halfFb_[kMaxFramesInFlight] = {};
     VkExtent2D halfExtent_{0, 0};
+    std::uint32_t lastSyncedSceneGen_ = 0;
 };
 
-} // namespace giga::gpu
+}

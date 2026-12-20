@@ -15,8 +15,7 @@
 
 namespace giga::gpu {
 
-// Кап на все меши статики вместе, не на меш; статья — 2^17 × 64 Б = 8 МиБ в буфере кадра
-static constexpr uint32_t kRootPropInstances = 1u << 17; // 131072
+static constexpr uint32_t kRootPropInstances = 1u << 17;
 
 enum class MeshSet : uint8_t { Static = 0, Dynamic = 1 };
 inline constexpr int kMeshSetCount = 2;
@@ -157,6 +156,12 @@ public:
         if (frameIndex < kMaxFramesInFlight && range >= 0 && range < kMeshRangeCount)
             rangeCulledEmpty_[frameIndex][static_cast<std::size_t>(range)] = 1u;
     }
+    void note_cull_view(uint32_t frameIndex, const mat4& vp) noexcept {
+        if (frameIndex < kMaxFramesInFlight) {
+            lastCullVp_[frameIndex] = vp;
+            hasCullView_[frameIndex] = true;
+        }
+    }
 
     std::vector<vec3> get_prop_positions(PropShape shape) const {
         std::vector<vec3> positions;
@@ -245,19 +250,17 @@ private:
     std::array<VulkanBuffer, kMaxFramesInFlight> instBuf_;
     std::array<VulkanBuffer, kMaxFramesInFlight> culledInstBuf_;
     std::array<std::array<VkBuffer, kMaxFramesInFlight>, kMeshRangeCount> indirectCmdBufs_{};
-    std::array<std::array<void*, kMaxFramesInFlight>, kMeshRangeCount> indirectCmdMapped_{};
     VkDeviceMemory indirectCmdMem_ = VK_NULL_HANDLE;
     VkDeviceSize indirectCmdAllocBytes_ = 0;
-    void* indirectCmdBase_ = nullptr;
-    // Что слот отдал отбору в прошлый раз: команду пустого диапазона GPU не пишет — её не читать
-    std::array<std::array<uint32_t, kMeshRangeCount>, kMaxFramesInFlight> cutCount_{};
+    std::array<mat4, kMaxFramesInFlight> lastCullVp_{};
+    std::array<bool, kMaxFramesInFlight> hasCullView_{};
     std::array<uint32_t, kMeshSetCount> lastCulled_{};
 
     uint32_t lastDrawCount_ = 0;
     bool useGpuCulling_ = false;
 };
 
-} // namespace giga::gpu
+}
 
 #include "core/po2.h"
 

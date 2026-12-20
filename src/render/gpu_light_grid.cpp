@@ -563,8 +563,6 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
     bool staticGridDirty =
         staticTableDirty_ || staticCountChanged || staticAliveBits_.size() != staticWords;
     if (staticCount_ > 0) {
-        // Интенсивности статичных ламп живут в светобуфере и читаются шейдером
-        // мимо сетки: копируем их только при реальном изменении, не каждый кадр
         const bool fullStaticCopy =
             staticTableDirty_ || staticCountChanged ||
             uploadedStaticIntensity_.size() != staticCount_;
@@ -577,14 +575,16 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
                 uploadedStaticIntensity_[i] = stagingLights_[i].colorIntensity.w;
             }
         } else {
-            uint32_t copyLo = UINT32_MAX;
-            uint32_t copyHi = 0u;
+            constexpr std::size_t kIntensityOff =
+                offsetof(GpuPointLight, colorIntensity) + 3u * sizeof(float);
             for (uint32_t i = 0; i < staticCount_; ++i) {
                 const float w = stagingLights_[i].colorIntensity.w;
                 if (w != uploadedStaticIntensity_[i]) {
                     uploadedStaticIntensity_[i] = w;
-                    if (i < copyLo) copyLo = i;
-                    copyHi = i + 1u;
+                    std::memcpy(
+                        lightDst + static_cast<std::size_t>(i) * sizeof(GpuPointLight) +
+                            kIntensityOff,
+                        &w, sizeof(float));
                     if (!staticGridDirty) {
                         const bool alive = w > kTombstoneIntensity;
                         const bool wasAlive =
@@ -592,13 +592,6 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
                         if (alive != wasAlive) staticGridDirty = true;
                     }
                 }
-            }
-            if (copyLo < copyHi) {
-                const std::size_t off =
-                    static_cast<std::size_t>(copyLo) * sizeof(GpuPointLight);
-                const std::size_t bytes =
-                    static_cast<std::size_t>(copyHi - copyLo) * sizeof(GpuPointLight);
-                std::memcpy(lightDst + off, stagingLights_.data() + copyLo, bytes);
             }
         }
     } else {
@@ -798,8 +791,6 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
                              nullptr, preBarCount, preBars, 0, nullptr);
     }
 
-    // World-aligned: сетка — весь тор, начало в нуле мира, камера ни при чём.
-    // Врап у потребителей — битовое И индекса; «вне сетки» не существует.
     GridPush push{};
     push.gridMin = vec4{0.0f, 0.0f, 0.0f, kGridCellMeters};
     push.gridExt = vec4{static_cast<float>(kGridDimX), static_cast<float>(kGridDimY),
