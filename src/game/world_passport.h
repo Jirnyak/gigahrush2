@@ -12,6 +12,9 @@ inline constexpr std::uint32_t kMacroSeedStream = kDefaultWorldSeed ^ 0x9e3779b9
 struct WorldPassport {
     std::uint32_t seed = kDefaultWorldSeed;
     std::uint64_t tick = 0;
+    std::int32_t floor = 0;
+    // ручка записи с вводом; все единицы — места ввода нет: сентинель — последнее значение типа
+    std::uint32_t seat = 0xFFFFFFFFu;
 };
 
 constexpr std::uint32_t world_floor_seed(std::uint32_t worldSeed, int floor) {

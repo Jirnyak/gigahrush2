@@ -830,10 +830,6 @@ bool floor_up_entities(Core& c, LayerId layer, int floor, const FloorRow& row) {
     clear_layer_props(f.reg, layer);
     if (restored) {
         floor_things_raise(f.reg, w, layer, floor, ents, f.rooms, f.bus);
-        if (const NpcRef* seat = f.reg.try_get<const NpcRef>(f.player))
-            for (const ResidentBodyRecord& rec : ents.residents)
-                if (rec.who == npc_handle(seat->id, seat->gen))
-                    (void)place_body_at(f.reg, w, f.player, rec.pos);
     } else {
         (void)floor_place_content(FloorPlaceCtx{f.reg, w, f.rooms, row.kind, layer, floor,
                                                 row.seed, tick_of(c)});
@@ -1020,9 +1016,11 @@ FloorUp core_floor_up(Core& c, int floor, NpcId seat) {
                                                       floor, playerId, tick_of(c));
     f.player = start.player;
     if (seat != kInvalidNpc && start.layer != kInvalidLayer) {
-        f.player = embody_as_player(f.reg, t.pool, seat, start.layer);
+        if (f.player == entt::null) {
+            f.player = embody_as_player(f.reg, t.pool, seat, start.layer);
+            c.streamer.add_body(t.registry, floor, f.player);
+        }
         if (!t.pool.bag_filled(seat)) loot_request(f.reg, f.player, seat);
-        c.streamer.add_body(t.registry, floor, f.player);
     }
     f.number = floor;
     FloorUp up;

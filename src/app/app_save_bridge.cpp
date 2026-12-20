@@ -74,7 +74,7 @@ float elapsed_ms(std::chrono::steady_clock::time_point a,
 SlotMetaInfo build_slot_meta(const game::SaveState& snap,
                              const char* reasonTag) {
     SlotMetaInfo meta{};
-    meta.floor = snap.player.floorNumber;
+    meta.floor = snap.passport.floor;
     meta.simTick = snap.passport.tick;
     std::snprintf(meta.reason, sizeof meta.reason, "%s",
                   (reasonTag && reasonTag[0] != '\0') ? reasonTag : "run");
@@ -196,40 +196,11 @@ bool fill_run_state(SaveBridgeCtx& ctx) {
             ? ctx.reg.try_get<const game::NpcRef>(ctx.player)
             : nullptr;
     if (!nr || !ctx.pool.valid(nr->id)) return false;
-    const Transform* trS = ctx.reg.try_get<const Transform>(ctx.player);
-    if (!trS) return false;
-    const vec3& sp = trS->pos;
-    ctx.runState.player.clock = ctx.pool.needs(nr->id);
-    ctx.runState.player.inv = ctx.pool.inventory(nr->id);
-    ctx.runState.player.hp = ctx.pool.hp(nr->id);
-    ctx.runState.player.maxHp = ctx.pool.max_hp(nr->id);
-    if (const auto* peqS = ctx.reg.try_get<const game::Equipped>(ctx.player))
-        ctx.runState.player.eq = *peqS;
-    else
-        ctx.runState.player.eq = game::Equipped{};
-    ctx.runState.player.floorNumber = ctx.currentFloor;
-    ctx.runState.player.pos = sp;
-    const Look* sl = ctx.reg.try_get<const Look>(ctx.player);
-    ctx.runState.player.look = sl != nullptr ? sl->dir : vec3{};
     ctx.runState.craft = ctx.crafting;
-    if (const game::PlayerRanged* pr =
-            ctx.reg.try_get<const game::PlayerRanged>(ctx.player)) {
-        ctx.runState.hasRanged = 1;
-        ctx.runState.ranged = *pr;
-    } else {
-        ctx.runState.hasRanged = 0;
-        ctx.runState.ranged = game::PlayerRanged{};
-    }
     ctx.runState.kills = ctx.kills;
     ctx.runState.passport = ctx.passport;
-    if (const auto* act = ctx.reg.try_get<const game::Acting>(ctx.player))
-        ctx.runState.acting = *act;
-    else
-        ctx.runState.acting = game::Acting{};
-    if (const auto* fx = ctx.reg.try_get<const game::EffectSlots>(ctx.player))
-        ctx.runState.effects = *fx;
-    else
-        ctx.runState.effects = game::EffectSlots{};
+    ctx.runState.passport.floor = ctx.currentFloor;
+    ctx.runState.passport.seat = ctx.pool.handle(nr->id);
     ctx.runState.fastTravel = ctx.fastTravel;
     game::sheets_to_rows(ctx.reg, ctx.pool);
     ctx.macroSim.dump(ctx.pool, ctx.tower.floors, ctx.runState.macroBlob);
@@ -252,6 +223,8 @@ bool fill_run_state(SaveBridgeCtx& ctx) {
 void schedule_ride_autosave(SaveBridgeCtx& ctx, LiftRideState& lift) {
     if (!fill_run_state(ctx)) return;
     lift.rideAutosaveSnap = ctx.runState;
+    lift.rideAutosaveAlive =
+        ctx.pool.hp(game::npc_handle_id(ctx.runState.passport.seat)) > 0;
     lift.rideAutosaveArmed = true;
 }
 
@@ -510,10 +483,10 @@ bool save_run_now(SaveBridgeCtx& ctx, LiftRideState& lift,
         const bool hasMeta = slot_read_meta(ctx.floorIo.saveSlot, prevMeta);
         const bool manualProtected =
             hasMeta && std::strcmp(prevMeta.reason, "manual") == 0;
-        const bool criticallyHurt =
-            ctx.runState.player.maxHp > 0 &&
-            static_cast<int>(ctx.runState.player.hp) * 100 <=
-                static_cast<int>(ctx.runState.player.maxHp) * 35;
+        const game::NpcId seatId = game::npc_handle_id(ctx.runState.passport.seat);
+        const int seatHp = ctx.pool.hp(seatId);
+        const int seatMaxHp = ctx.pool.max_hp(seatId);
+        const bool criticallyHurt = seatMaxHp > 0 && seatHp * 100 <= seatMaxHp * 35;
         if (hasRun && (manualProtected || criticallyHurt)) {
             std::fprintf(
                 stderr,
@@ -549,7 +522,7 @@ void land_armed_autosave(SaveBridgeCtx& ctx, LiftRideState& lift) {
     // Недолетевший автосейв прошлой поездки ложится до записи этажа: иначе снимок встретит этаж новее себя
     if (!lift.rideAutosaveArmed) return;
     lift.rideAutosaveArmed = false;
-    if (lift.rideAutosaveSnap.player.hp <= 0) return;
+    if (!lift.rideAutosaveAlive) return;
     ctx.streamer.fold_wait();
     if (ctx.floorIo.commit_run(lift.rideAutosaveSnap, ctx.tower.deltas)) {
         (void)slot_write_meta(
@@ -854,11 +827,11 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
         std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
         return;
     }
-    if (!game::floor_claim(in.player.floorNumber)) {
+    if (!game::floor_claim(in.passport.floor)) {
         if (ctx.saveLine && ctx.saveLineCap > 0)
             std::snprintf(ctx.saveLine, ctx.saveLineCap,
                           "загрузка отклонена: этаж %d не зарегистрирован",
-                          in.player.floorNumber);
+                          in.passport.floor);
         ctx.saveLineAt = ctx.simTick;
         std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
         return;
@@ -880,9 +853,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.runState = in;
     mask_churn_report(ctx.prof.maskChurn, ctx.prof.maskChurnFloor);
     ctx.bus.clear();
-    const int savedFloor = ctx.runState.player.floorNumber;
-    const vec3 savedPos = ctx.runState.player.pos;
-    const vec3 savedLook = ctx.runState.player.look;
+    const int savedFloor = ctx.runState.passport.floor;
 
     ctx.streamer.keep_only(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
                            ctx.currentFloor);
@@ -901,13 +872,9 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     }
     ctx.floorIo.read_deltas(ctx.tower.floors, ctx.tower.deltas);
     ctx.simTick = ctx.runState.passport.tick;
-    game::NpcId pid = game::kInvalidNpc;
-    for (game::NpcId i = 0; i < ctx.pool.count(); ++i) {
-        if (ctx.pool.is_player(i) && ctx.pool.alive(i)) {
-            pid = i;
-            break;
-        }
-    }
+    const game::NpcId pid = ctx.pool.handle_valid(ctx.runState.passport.seat)
+                                ? game::npc_handle_id(ctx.runState.passport.seat)
+                                : game::kInvalidNpc;
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand);
     const game::FloorUp up =
         game::core_floor_up(ctx.core, savedFloor, pid);
@@ -918,12 +885,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     lift.arrivedRestored = up.restored;
     const LayerId nl = ctx.activeLayer;
     floor_entered(ctx, nl);
-    if (pid != game::kInvalidNpc) {
-        game::apply_player_snapshot(ctx.pool, pid, ctx.runState.player);
-        ctx.reg.emplace_or_replace<game::Equipped>(ctx.player,
-                                                   ctx.runState.player.eq);
-        game::sync_armour(ctx.reg, ctx.pool, ctx.player);
-    }
+    if (pid != game::kInvalidNpc) game::sync_armour(ctx.reg, ctx.pool, ctx.player);
     ctx.crafting = ctx.runState.craft;
     ctx.kills = ctx.runState.kills;
     ctx.deaths = 0;
@@ -940,26 +902,11 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     crash_log_set_floor_seed(
         ctx.tower.floors.seed_of(ctx.currentFloor));
     if (ctx.reg.valid(ctx.player)) {
-        if (ctx.runState.hasRanged)
-            ctx.reg.emplace_or_replace<game::PlayerRanged>(ctx.player,
-                                                           ctx.runState.ranged);
-        else if (ctx.reg.all_of<game::PlayerRanged>(ctx.player))
-            ctx.reg.remove<game::PlayerRanged>(ctx.player);
         if (ctx.runState.kills != 0u)
             ctx.reg.emplace_or_replace<game::PlayerMelee>(
                 ctx.player, game::PlayerMelee{ctx.runState.kills});
         else if (ctx.reg.all_of<game::PlayerMelee>(ctx.player))
             ctx.reg.remove<game::PlayerMelee>(ctx.player);
-        if (game::acting_open(ctx.runState.acting, ctx.simTick))
-            ctx.reg.emplace_or_replace<game::Acting>(ctx.player,
-                                                     ctx.runState.acting);
-        else if (ctx.reg.all_of<game::Acting>(ctx.player))
-            ctx.reg.remove<game::Acting>(ctx.player);
-    }
-    if (ctx.reg.valid(ctx.player) &&
-        game::effects_any(ctx.runState.effects, ctx.simTick)) {
-        game::effect_restore(ctx.reg, ctx.player, ctx.runState.effects,
-                             ctx.simTick);
     }
     ctx.fastTravel = ctx.runState.fastTravel;
     // Журнал повторов — вторая правда сейва (В1): восстановить до рождения
@@ -997,13 +944,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.voxelMirror.upload_all(ctx.stack.layer(nl));
     if (ctx.mirrorVerify) ctx.voxelMirror.verify(ctx.stack.layer(nl));
 
-    game::PlacedCell placed{};
     if (ctx.reg.valid(ctx.player)) {
-        placed = game::place_body_at(ctx.reg, ctx.stack.layer(nl), ctx.player,
-                                     savedPos);
-        ctx.reg.emplace_or_replace<Look>(ctx.player, Look{savedLook});
-        game::pult_from_look(ctx.reg, ctx.player,
-                             steer_frame_of(&ctx.stack.layer(nl).gravity()));
         const vec3& lp = ctx.reg.get<const Transform>(ctx.player).pos;
         const Controller& lc = ctx.reg.get<const Controller>(ctx.player);
         std::fprintf(
@@ -1012,16 +953,8 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
             static_cast<double>(lp.z), static_cast<double>(lc.yaw),
             static_cast<double>(lc.pitch));
     }
-    if (ctx.saveLine && ctx.saveLineCap > 0) {
-        if (!placed.ok) {
-            std::snprintf(ctx.saveLine, ctx.saveLineCap,
-                          "загружено, этаж %d; размещение не удалось%s",
-                          ctx.currentFloor,
-                          lift.arrivedRestored ? " (этаж восстановлен)" : "");
-        } else {
-            std::snprintf(ctx.saveLine, ctx.saveLineCap, "Загружено");
-        }
-    }
+    if (ctx.saveLine && ctx.saveLineCap > 0)
+        std::snprintf(ctx.saveLine, ctx.saveLineCap, "Загружено");
     ctx.saveLineAt = ctx.simTick;
     std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
     crash_log_breadcrumb("save", "load_run");
@@ -1267,12 +1200,12 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
                 ctx.reg.valid(ctx.player)
                     ? ctx.reg.try_get<const Controller>(ctx.player)
                     : nullptr) {
+            const vec3& sp = ctx.reg.get<const Transform>(ctx.player).pos;
             std::fprintf(
                 stderr,
                 "[save] тело @%.2f,%.2f,%.2f, взгляд yaw %.3f pitch %.3f\n",
-                static_cast<double>(ctx.runState.player.pos.x),
-                static_cast<double>(ctx.runState.player.pos.y),
-                static_cast<double>(ctx.runState.player.pos.z),
+                static_cast<double>(sp.x), static_cast<double>(sp.y),
+                static_cast<double>(sp.z),
                 static_cast<double>(std::remainder(pc->yaw, 6.2831853f)),
                 static_cast<double>(pc->pitch));
         }
@@ -1411,7 +1344,7 @@ void step_lift_ride_machine(SaveBridgeCtx& ctx, LiftRideState& lift) {
     if (lift.rideAutosaveArmed && ctx.streamer.fold_ready()) {
         lift.rideAutosaveArmed = false;
         bool ok = false;
-        if (lift.rideAutosaveSnap.player.hp > 0) {
+        if (lift.rideAutosaveAlive) {
             ok = ctx.floorIo.commit_run(lift.rideAutosaveSnap, ctx.tower.deltas);
             if (ok) {
                 (void)slot_write_meta(

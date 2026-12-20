@@ -206,23 +206,6 @@ void visit_ledger(Ar& ar, L& led) {
     ar.u8(led.deepestBand);
 }
 
-template <class Ar, class N>
-void visit_needs(Ar& ar, N& n) {
-    // u16-фикспоинт 0..65535 (65535 = 100%) + seeded + 2 запасных = kNeedsWire
-    ar.u16(n.food.raw);
-    ar.u16(n.water.raw);
-    ar.u16(n.sleep.raw);
-    ar.u16(n.pee.raw);
-    ar.u16(n.poo.raw);
-    ar.u16(n.hpDebt.raw);
-    ar.u8(n.seeded);
-    std::uint8_t spare0 = 0, spare1 = 0;
-    ar.u8(spare0);
-    ar.u8(spare1);
-    (void)spare0;
-    (void)spare1;
-}
-
 template <class Ar, class I>
 void visit_inventory(Ar& ar, I& inv) {
     for (int i = 0; i < kInvSlots; ++i) {
@@ -230,46 +213,6 @@ void visit_inventory(Ar& ar, I& inv) {
         ar.u16(inv.slots[i].count);
         ar.u16(inv.slots[i].charge);
     }
-}
-
-template <class Ar, class P>
-void visit_player(Ar& ar, P& p) {
-    visit_needs(ar, p.clock);
-    visit_inventory(ar, p.inv);
-    ar.i32(p.hp);
-    ar.i32(p.maxHp);
-    ar.i32(p.floorNumber);
-    for (auto* v : {&p.pos, &p.look}) {
-        ar.f32(v->x);
-        ar.f32(v->y);
-        ar.f32(v->z);
-    }
-    for (auto& c : p.eq.at) ar.u8(c);
-    ar.u8(p.eq.off);
-}
-
-template <class Ar, class R>
-void visit_ranged(Ar& ar, R& r) {
-    for (int h = 0; h < 2; ++h) ar.item(r.hand[h].weapon);
-    ar.u32(r.shots);
-    ar.u32(r.hits);
-}
-
-template <class Ar, class A>
-void visit_acting(Ar& ar, A& a) {
-    for (std::size_t i = 0; i < kActSlotCount; ++i) {
-        ar.u64(a.slot[i].startTick);
-        ar.u16(a.slot[i].durTicks);
-        ar.u16(a.slot[i].applyTicks);
-        ar.u8(a.slot[i].action);
-        ar.u8(a.slot[i].applied);
-        ar.item(a.slot[i].item);
-    }
-}
-
-template <class Ar, class S>
-void visit_effects(Ar& ar, S& s) {
-    for (std::size_t i = 0; i < kTimedEffectCount; ++i) ar.u64(s.until[i]);
 }
 
 template <class Ar, class F>
@@ -373,6 +316,7 @@ template <class Ar, class R>
 void visit_resident_body(Ar& ar, R& rec) {
     ar.u32(rec.who);
     visit_vec3(ar, rec.pos);
+    visit_vec3(ar, rec.look);
 }
 
 template <class Ar, class R>
@@ -477,21 +421,14 @@ static_assert(sizeof(SaveHeader) == kSaveHeaderWire,
               "SaveHeader happens to have no padding; if that changes, the wire size "
               "stays kSaveHeaderWire and only this assert needs relaxing");
 static_assert(kLedgerWire == 4 + 1);
-static_assert(kNeedsWire == 6 * 2 + 1 + 2);
 static_assert(kInventoryWire == 64 * 8);
-static_assert(kRangedWire == 16);
-static_assert(kCombatSaveWire == 75); // + kActingWire 54 (три окна по 18 Б)
-static_assert(kActingWire == 54);
 static_assert(kFastTravelWire == 32);
 // The wire size and the runtime footprint of the unlock set must not drift apart:
 // widening kFloorSlots changes the struct and would silently change the format.
 static_assert(FastTravelState::wire_bytes() == kFastTravelWire);
-static_assert(kSaveFixedWire ==
-              kPassportWire + kLedgerWire + kPlayerWire + kCraftingWire +
-                  kCombatSaveWire + kEffectWire + kFastTravelWire);
 static_assert(kFactionWire == 64);
 static_assert(kSaveHeaderWire + kSaveFixedWire + kFactionWire ==
-              831 + kCraftingWire + kEffectWire); // 72 + 695 + 64
+              197 + kCraftingWire); // 72 + 61 + 64
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 
@@ -504,18 +441,15 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     Writer bw(body);
     bw.u32(st.passport.seed);
     bw.u64(st.passport.tick);
+    bw.i32(st.passport.floor);
+    bw.u32(st.passport.seat);
     visit_ledger(bw, st.ledger);
-    visit_player(bw, st.player);
     {
         const std::size_t at = body.size();
         body.resize(at + kCraftingWire);
         craft_write(st.craft, body.data() + at);
     }
-    bw.u8(st.hasRanged);
-    visit_ranged(bw, st.ranged);
     bw.u32(st.kills);
-    visit_acting(bw, st.acting);
-    visit_effects(bw, st.effects);
     for (std::size_t i = 0; i < kFastTravelWire; ++i) bw.u8(st.fastTravel.raw()[i]);
     body.insert(body.end(), st.macroBlob.begin(), st.macroBlob.end());
     for (std::size_t i = 0; i < kFactionWire; ++i)
@@ -655,10 +589,11 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     Reader r(bytes + kSaveHeaderWire, baseFixed);
     r.u32(tmp.passport.seed);
     r.u64(tmp.passport.tick);
+    r.i32(tmp.passport.floor);
+    r.u32(tmp.passport.seat);
     visit_ledger(r, tmp.ledger);
     if (!unpack_run_meta_u16(tmp.ledger, h.runMeta))
         return fail(SaveError::LayoutMismatch);
-    visit_player(r, tmp.player);
     {
         const std::size_t pos = r.at();
         if (baseFixed < pos + kCraftingWire) return fail(SaveError::TooShort);
@@ -666,11 +601,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
             return fail(SaveError::TooShort);
         r.skip(kCraftingWire);
     }
-    r.u8(tmp.hasRanged);
-    visit_ranged(r, tmp.ranged);
     r.u32(tmp.kills);
-    visit_acting(r, tmp.acting);
-    visit_effects(r, tmp.effects);
     for (std::size_t i = 0; i < kFastTravelWire; ++i) r.u8(tmp.fastTravel.raw()[i]);
     {
         const std::uint8_t* macro = bytes + kSaveHeaderWire + r.at();
@@ -847,7 +778,9 @@ static std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floor
             const Transform& t = reg.get<const Transform>(e);
             if (t.layer != layer || reg.any_of<Dead, Corpse>(e)) continue;
             const NpcRef& r = reg.get<const NpcRef>(e);
-            out.residents.push_back(ResidentBodyRecord{npc_handle(r.id, r.gen), t.pos});
+            const Look* look = reg.try_get<const Look>(e);
+            out.residents.push_back(ResidentBodyRecord{
+                npc_handle(r.id, r.gen), t.pos, look != nullptr ? look->dir : vec3{}});
         }
     }
     // floor в записях трупов/обломков — этикетка спавнеров (они фильтруют по
@@ -1096,13 +1029,6 @@ void probe_cell(const World& world, const vec3& half, int cx, int cy, int cz,
     const StandProbe p = stand_probe(world, c, half);
     fits = p.fits;
     supported = p.supported;
-}
-
-// Зажим, не усечение: поддельный hp = 65636 при усечении стал бы правдоподобными 100
-std::int16_t clamp_i16(std::int32_t v) {
-    if (v < INT16_MIN) return static_cast<std::int16_t>(INT16_MIN);
-    if (v > INT16_MAX) return static_cast<std::int16_t>(INT16_MAX);
-    return static_cast<std::int16_t>(v);
 }
 
 } // namespace
@@ -2256,15 +2182,6 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
 
     if (entsOut) *entsOut = std::move(ents);
     return true;
-}
-
-void apply_player_snapshot(NpcPool& pool, NpcId id, const PlayerSnapshot& snap) {
-    if (!pool.valid(id)) return;
-    pool.needs(id) = snap.clock;
-    pool.inventory(id) = snap.inv;
-    pool.hp(id) = clamp_i16(snap.hp);
-    // Максимум вычисляется на чтении из rpg_ ([npcs.md]): снапшотное maxHp
-    // игнорируется — колонки-носителя больше нет, лечить нечего.
 }
 
 } // namespace giga::game

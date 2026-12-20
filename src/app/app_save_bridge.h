@@ -84,6 +84,7 @@ struct LiftRideState {
     LayerId swapLayer = kInvalidLayer;
     bool arrivedRestored = false;
     bool rideAutosaveArmed = false;
+    bool rideAutosaveAlive = false;
     game::SaveState rideAutosaveSnap{};
     game::CabinCargo cargo{};
     std::vector<std::uint32_t> arrivalDirt;

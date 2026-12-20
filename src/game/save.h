@@ -42,7 +42,7 @@ class EventBus;
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 67u;
+inline constexpr std::uint32_t kSaveVersion = 68u;
 
 
 enum class SaveError : std::uint8_t {
@@ -91,26 +91,15 @@ struct SaveHeader {
 // Проводные ширины, а не sizeof: поля пишутся поштучно LE, паддинг хоста в файл не едет
 inline constexpr std::size_t kSaveHeaderWire = 72;
 inline constexpr std::size_t kLedgerWire = 5;
-inline constexpr std::size_t kNeedsWire = 6 * 2 + 1 + 2;
 inline constexpr std::size_t kInventoryWire = static_cast<std::size_t>(kInvSlots) * (4 + 2 + 2);
-inline constexpr std::size_t kPlayerWire =
-    kNeedsWire + kInventoryWire + 4 + 4 + 4 + 2 * 12 + sizeof(Equipped);
-inline constexpr std::size_t kRangedWire =
-    2 * 4 + 4 + 4;  // hand[2] = weapon; + shots, hits = 16
-static_assert(kRangedWire == 16);
-inline constexpr std::size_t kCombatSaveWire =
-    1 + kRangedWire + 4 + kActingWire;  // hasRanged + ranged + kills + занятость
-static_assert(kCombatSaveWire == 75);
-inline constexpr std::size_t kEffectWire = kTimedEffectCount * 8; // until u64 на строку со сроком
 inline constexpr std::size_t kFastTravelWire = 32;
 inline constexpr std::size_t kCorpseRecWire = 2 + 36 + 2 + 7 + kInventoryWire; // 559
 // 2 (floor) + 3 * 12 (pos/half/colour) + 3 * 4 (масса и контакт) + 1 (сфера) = 51
 inline constexpr std::size_t kDebrisRecWire = 2 + 36 + 12 + 1;        // 51
-inline constexpr std::size_t kPassportWire = 4 + 8; // сид u32, тик u64
+inline constexpr std::size_t kPassportWire = 4 + 8 + 4 + 4; // сид u32, тик u64, этаж i32, место ввода u32
 inline constexpr std::size_t kSaveFixedWire =
-    kPassportWire + kLedgerWire + kPlayerWire + kCraftingWire +
-    kCombatSaveWire + kEffectWire + kFastTravelWire;
-static_assert(kSaveFixedWire == 695 + kCraftingWire + kEffectWire,
+    kPassportWire + kLedgerWire + kCraftingWire + 4 + kFastTravelWire; // 4 — счёт убитых
+static_assert(kSaveFixedWire == 61 + kCraftingWire,
               "kSaveFixedWire поехал — сверь слагаемые выше и бампни "
               "kSaveVersion в той же правке");
 
@@ -205,6 +194,7 @@ struct MobBodyRecord {
 struct ResidentBodyRecord {
     NpcHandle who = kInvalidHandle;
     vec3 pos{};
+    vec3 look{};
 };
 
 struct FloorEntityState {
@@ -225,7 +215,7 @@ inline constexpr std::size_t kPropRecWire =
 inline constexpr std::size_t kPropRecContainerWire = 1 + 1 + kInventoryWire; // 514
 inline constexpr std::size_t kPickupRecWire = 4 + 2 + 2 + 12 + 16;   // 36
 inline constexpr std::size_t kMobBodyWire = 2 + 2 + 12;
-inline constexpr std::size_t kResidentBodyWire = 4 + 12;
+inline constexpr std::size_t kResidentBodyWire = 4 + 12 + 12;
 
 struct FloorModuleKey {
     std::uint8_t kind = 0;        // FloorKind
@@ -234,7 +224,7 @@ struct FloorModuleKey {
 };
 
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u; // 'G','H','2','F'
-inline constexpr std::uint32_t kFloorFileVersion = 28u;
+inline constexpr std::uint32_t kFloorFileVersion = 29u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 
@@ -251,28 +241,11 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
                      const FloorModuleKey* expect = nullptr,
                      FloorEntityState* entsOut = nullptr);
 
-struct PlayerSnapshot {
-    Needs clock{};              // the survival clock; canonical in the pool row
-    Inventory inv{};            // 64 slots, 256 B
-    std::int32_t hp = 0;        // also pool-row state, also unreproducible
-    std::int32_t maxHp = 0;
-    // Хранится отдельно: NpcPool::floor() — метка посева, поездка её не меняет, а LayerId — слот
-    std::int32_t floorNumber = 0;
-    vec3 pos{};
-    vec3 look{};
-    Equipped eq{};
-};
-
 struct SaveState {
     WorldPassport passport{};
     RunLedger ledger{};
-    PlayerSnapshot player{};
     CraftingState craft{};
-    std::uint8_t hasRanged = 0;
-    PlayerRanged ranged{};
     std::uint32_t kills = 0;
-    Acting acting{};
-    EffectSlots effects{};
     FastTravelState fastTravel{};
     std::vector<std::uint8_t> macroBlob;
     FactionRelations factions = kBaseFactionMatrix;
@@ -336,7 +309,5 @@ struct BodiesPlaced {
     std::uint32_t placed = 0;
 };
 BodiesPlaced place_bodies_safely(Registry& reg, const World& world, LayerId layer);
-
-void apply_player_snapshot(NpcPool& pool, NpcId id, const PlayerSnapshot& snap);
 
 } // namespace giga::game

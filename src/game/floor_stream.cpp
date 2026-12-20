@@ -212,35 +212,48 @@ void FloorStreamer::embody_mobs(Registry& ecs, const World& world, int number,
 
 bool FloorStreamer::embody_saved(Registry& ecs, NpcPool& pool, const World& world,
                                  ModuleId m, int number, const FloorRow& row,
-                                 LayerId layer, NpcId seat, std::uint64_t tick) {
+                                 LayerId layer, NpcId seat, Entity& outPlayer,
+                                 std::uint64_t tick) {
     const FloorEntityState* saved = things_[m].get();
     if (saved == nullptr || !saved->bodies) return false;
-    if (seat == kInvalidNpc && pool.handle_valid(row.candidate))
-        seat = npc_handle_id(row.candidate);
+    // без места ввода тело ввода назначит общее воплощение из кандидата этажа: его запись здесь не ставим
+    const NpcId designate = seat == kInvalidNpc && pool.handle_valid(row.candidate)
+                                ? npc_handle_id(row.candidate)
+                                : kInvalidNpc;
     SpawnPoints& pts = *points_[m];
     std::vector<Entity>& bodies = bodies_[m];
     std::uint32_t residents = 0, mobs = 0, absent = 0;
     for (const ResidentBodyRecord& rec : saved->residents) {
         const NpcId id = npc_handle_id(rec.who);
-        if (id == seat) continue;
+        if (id == designate) continue;
         if (!pool.handle_valid(rec.who) || pool.embodied(id) ||
             pool.floor(id) != static_cast<std::int16_t>(number)) {
             ++absent;
             continue;
         }
-        const std::uint32_t first = pts.count;
-        if (!spawn_point(pts, place_at_metres(rec.pos.x, rec.pos.y, rec.pos.z),
-                         SpawnWho::Resident))
-            continue;
-        EmbodyOrder eo;
-        eo.seed = row.seed;
-        eo.residents = &id;
-        eo.residentCount = 1;
-        const EmbodyCensus c = embody_points(ecs, &pool, zones_[m].get(), world, layer,
-                                             pts, first, pts.count, eo, tick, bodies);
-        pts.count = first;
-        if (c.residents != 1) continue;
-        (void)place_body_at(ecs, world, bodies.back(), rec.pos);
+        if (id == seat) {
+            const Entity body = embody_as_player(ecs, pool, id, layer);
+            if (body == entt::null) continue;
+            bodies.push_back(body);
+            outPlayer = body;
+        } else {
+            const std::uint32_t first = pts.count;
+            if (!spawn_point(pts, place_at_metres(rec.pos.x, rec.pos.y, rec.pos.z),
+                             SpawnWho::Resident))
+                continue;
+            EmbodyOrder eo;
+            eo.seed = row.seed;
+            eo.residents = &id;
+            eo.residentCount = 1;
+            const EmbodyCensus c = embody_points(ecs, &pool, zones_[m].get(), world, layer,
+                                                 pts, first, pts.count, eo, tick, bodies);
+            pts.count = first;
+            if (c.residents != 1) continue;
+        }
+        const Entity e = bodies.back();
+        (void)place_body_at(ecs, world, e, rec.pos);
+        if (rec.look.x != 0.0f || rec.look.y != 0.0f || rec.look.z != 0.0f)
+            ecs.emplace_or_replace<Look>(e, Look{rec.look});
         ++residents;
     }
     std::uint32_t k = 0;
@@ -361,7 +374,7 @@ LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
                               row->seed);
     stamp_protection(stack.layer(slot), *zones_[m], number, row->kind, row->seed);
     const bool saved = embody_saved(ecs, pool, stack.layer(slot), m, number, *row, slot,
-                                    playerId, tick);
+                                    playerId, out.player, tick);
     embody_crowd(ecs, pool, stack.layer(slot), *zones_[m], *points_[m], number, *row,
                  bodies_[m], slot, playerId, out.player, tick);
     if (!saved)
@@ -456,7 +469,7 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
         stamp_protection(stack.layer(slot), *zones_[m], number, row.kind, row.seed);
     }
     const bool saved = embody_saved(ecs, pool, stack.layer(slot), m, number, row, slot,
-                                    playerId, tick);
+                                    playerId, out.player, tick);
     embody_crowd(ecs, pool, stack.layer(slot), *zones_[m], *points_[m], number, row,
                  bodies_[m], slot, playerId, out.player, tick);
     if (!saved)
