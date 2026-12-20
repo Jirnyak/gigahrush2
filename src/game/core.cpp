@@ -257,11 +257,10 @@ void step_perceive(Core& c) {
     t.perceive = perceive_step(
         c.floor.reg, w.grid(), c.floor.noise, c.tower.pool,
         foe_masks(c.tower.factionRel), c.floor.layer, tick_of(c), &w.gravity(),
-        &c.floor.nav.zones(), &c.floor.nav.sound_field(),
+        &c.floor.nav.sound_field(),
         w.subfields().find<CellType>(kSubMaterialName), &c.floor.nav.light_vis(),
         &c.floor.lights.table);
     t.heardMobs = t.perceive.heard;
-    t.boi.turned += t.perceive.turned;
 }
 
 void step_occupancy(Core& c) {
@@ -296,6 +295,7 @@ void step_brains(Core& c) {
     (void)reg.storage<MoveLock>();
     (void)reg.storage<HandTrigger>();
     (void)reg.storage<Equipped>();
+    (void)reg.storage<Aim>();
     steer_pool_warm(reg);
     BrainCtx ctx{reg,
                  pool,

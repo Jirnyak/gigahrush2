@@ -7,8 +7,11 @@
 #include "core/rng.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/body_frame.h"
 #include "game/combat.h"
 #include "game/guide.h"
+#include "game/investigate.h"
+#include "game/look.h"
 #include "game/mob_ref.h"
 #include "game/mob_table.h"
 #include "game/perceive.h"
@@ -31,6 +34,52 @@ constexpr float kWanderLegMetresMob =
 
 // 16 посещений по kWanderPeriod = 8 при 125 Гц ≈ 1 с
 constexpr std::uint8_t kRepathCooldown = 16;
+
+bool finite3(const vec3& v) {
+    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
+
+void sense(BrainCtx& c, Entity e, const MobRef& mr, bool immobile) {
+    Registry& reg = c.reg;
+    const std::uint32_t stamp = static_cast<std::uint32_t>(c.tick);
+    const Senses* sen = reg.try_get<const Senses>(e);
+    if (sen == nullptr || sen->tick != stamp) return;
+    const vec3 pos = reg.get<const Transform>(e).pos;
+    const float speed = static_cast<float>(kMobTable[mr.kind].speedMmps) * 0.001f;
+    if (sen->foe != entt::null) {
+        const AABB* box = reg.try_get<const AABB>(e);
+        const vec3 eye = box != nullptr ? body_eye(pos, box->half, c.gf) : pos;
+        aim_claim(reg, e, eye + sen->foeBearing, stamp);
+        if (immobile) return;
+        Target chase;
+        if (steer_pursue(reg, e, &c.zones, c.gf, c.ground, pos, sen->foeBearing,
+                         sen->foeBearing, speed, SteerRank::Chase, chase))
+            steer_claim(reg, e, c.tick, SteerRank::Chase, chase);
+        return;
+    }
+    if (const Offence* off = reg.try_get<const Offence>(e);
+        off != nullptr && sen->blind == 0u && c.tick - off->tick <= kPerceivePeriod) {
+        aim_claim(reg, e, off->from, stamp);
+        return;
+    }
+    if (!(static_cast<float>(sen->heardDb) > kInvestigateDb)) return;
+    const Steer* prevSteer = reg.try_get<const Steer>(e);
+    const bool fleeing = prevSteer != nullptr && prevSteer->rank == SteerRank::Flee &&
+                         stamp - prevSteer->tick <= static_cast<std::uint32_t>(kPerceivePeriod);
+    if (sen->blind == 0u && !fleeing && finite3(sen->heardAt))
+        aim_claim(reg, e, sen->heardAt, stamp);
+    if (immobile) return;
+    if (sen->heardPathM <= kInvestigateArriveRadius) {
+        steer_claim(reg, e, c.tick, SteerRank::Noise, target_hold());
+        return;
+    }
+    Target heard;
+    if (steer_pursue(reg, e, &c.zones, c.gf, c.ground, pos,
+                     wrap_delta3(pos, sen->heardSource, kWorldExtent),
+                     wrap_delta3(pos, sen->heardAt, kWorldExtent), speed,
+                     SteerRank::Noise, heard))
+        steer_claim(reg, e, c.tick, SteerRank::Noise, heard);
+}
 
 void walk(BrainCtx& c, Entity e, const MobRef& mr, const Transform& tr, WordLeg& wt) {
     Registry& reg = c.reg;
@@ -105,11 +154,14 @@ void walk(BrainCtx& c, Entity e, const MobRef& mr, const Transform& tr, WordLeg&
 } // namespace
 
 void beast_think(BrainCtx& c, BrainSelf& s) {
-    if (!c.zones.built()) return;
     Registry& reg = c.reg;
     const Entity e = s.e;
     const MobRef* mr = reg.try_get<const MobRef>(e);
     if (mr == nullptr) return;
+    const bool immobile = static_cast<std::size_t>(mr->kind) < kMobKindCount &&
+                          has_flag(kMobTable[mr->kind].aiFlags, AiFlag::Immobile);
+    sense(c, e, *mr, immobile);
+    if (immobile || !c.zones.built()) return;
     if (steer_claimed_by_stronger(reg, e, SteerRank::Walk, c.tick)) return;
     const std::uint32_t id = static_cast<std::uint32_t>(entt::to_integral(e));
     if (hash_u32(id) % kWanderPeriod != static_cast<std::uint32_t>(c.tick % kWanderPeriod))

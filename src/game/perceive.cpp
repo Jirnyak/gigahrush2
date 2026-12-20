@@ -8,15 +8,13 @@
 #include "core/rng.h"
 #include "core/wrap.h"
 #include "game/brain_table.h"
-#include "game/combat.h"
+#include "game/damage.h"
 #include "game/effect.h"
 #include "game/embody.h"
 #include "game/prey.h"
-#include "game/guide.h"
-#include "game/investigate.h"
 #include "game/light_vis_bake.h"
 #include "game/look.h"
-#include "game/mob_spawn.h"
+#include "game/mob_ref.h"
 #include "game/mob_table.h"
 #include "game/noise.h"
 #include "game/npc_pool.h"
@@ -224,8 +222,8 @@ float census_bodies(Registry& reg, const NpcPool& pool, LayerId layer,
 }
 
 static_assert(kAimFreshTicks == kPerceivePeriod,
-              "заявка прицела живёт ровно период восприятия: восприятие "
-              "перезаявляет её раз в свой период ([look.h] Aim)");
+              "заявка прицела живёт ровно период восприятия: мозг "
+              "перезаявляет её на свежем восприятии ([look.h] Aim)");
 
 } // namespace
 
@@ -293,13 +291,12 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                            const NoiseField& noise, NpcPool& pool,
                            const FoeMasks& foes, LayerId layer,
                            std::uint64_t tick, const GravityField* gravity,
-                           const ZoneNav* zones, const SoundField* sound,
+                           const SoundField* sound,
                            const SubField<std::uint16_t>* subMat,
                            const LightVisBake* lightVis,
                            const LampTable* lamps) {
     PerceiveTick out{};
     const GravityFrame gf = steer_frame_of(gravity);
-    const SteerGround ground = steer_ground_of(&grid, gravity);
     const std::uint64_t phase = tick % kPerceivePeriod;
     const std::uint64_t period = tick / kPerceivePeriod;
     const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
@@ -309,8 +306,6 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
 
     (void)reg.storage<Senses>();
     (void)reg.storage<Offence>();
-    (void)reg.storage<Aim>();
-    steer_pool_warm(reg);
     static thread_local std::vector<Body> bodies;
     const float maxVisInLayer = census_bodies(reg, pool, layer, gf, tick, bodies);
 
@@ -341,7 +336,6 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         const vec3& pos = self.pos;
         const MobRef* mr = self.mr;
         const NpcRef* nr = self.nr;
-        const bool human = reg.all_of<Controller>(e);
         if (hash_u32(static_cast<std::uint32_t>(entt::to_integral(e))) %
                 kPerceivePeriod !=
             phase)
@@ -360,10 +354,8 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         if (blind) ++out.blind;
 
         Senses& sen = reg.get_or_emplace<Senses>(e);
-        sen.foe = entt::null;
-        sen.foeDist = -1.0f;
-        sen.visible = 0;
-        sen.heardDb = 0;
+        sen = Senses{};
+        sen.blind = blind ? 1u : 0u;
         sen.tick = stamp;
 
         Entity offender = entt::null;
@@ -461,40 +453,12 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
             }
         }
 
-        const bool immobile =
-            mr != nullptr &&
-            static_cast<std::size_t>(mr->kind) < kMobKindCount &&
-            (mob_def(static_cast<MobKind>(mr->kind)).aiFlags &
-             static_cast<std::uint8_t>(AiFlag::Immobile)) != 0;
         if (sen.foe != entt::null) {
             ++out.sawFoe;
-            if (!human) {
-                ++out.claimAim;
-                reg.emplace_or_replace<Aim>(
-                    e, Aim{vec3{eye.x + bestBearing.x, eye.y + bestBearing.y,
-                                eye.z + bestBearing.z},
-                           stamp});
-            }
-            if (!immobile && !human) {
-                const float sp =
-                    mr != nullptr
-                        ? static_cast<float>(
-                              mob_def(static_cast<MobKind>(mr->kind)).speedMmps) *
-                              0.001f
-                        : kWalkSpeedMps;
-                Target chase;
-                if (steer_pursue(reg, e, zones, gf, ground, pos, bestBearing,
-                                 bestBearing, sp, SteerRank::Chase, chase) &&
-                    steer_claim(reg, e, tick, SteerRank::Chase, chase))
-                    ++out.claimSight;
-            }
+            sen.foeBearing = bestBearing;
             continue;  // ЗРЕНИЕ СТАРШЕ СЛУХА — услышанное уже не нужно
         }
-        if (off != nullptr && !blind && !human && tick - off->tick <= kPerceivePeriod) {
-            ++out.turned;
-            reg.emplace_or_replace<Aim>(e, Aim{off->from, stamp});
-            continue;
-        }
+        if (off != nullptr && !blind && tick - off->tick <= kPerceivePeriod) continue;
 
         const float rawHear =
             base.hearing * body_quantity(reg, e, Quantity::Hearing, tick);
@@ -509,36 +473,9 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         if (n == nullptr) continue;
         ++out.heard;
         sen.heardDb = static_cast<std::uint8_t>(std::clamp(std::lround(se.heardDb), 1L, 255L));
-        if (human) continue;
-        if (!(se.heardDb > kInvestigateDb)) continue;
-        const Steer* prevSteer = reg.try_get<const Steer>(e);
-        const bool fleeing = prevSteer != nullptr &&
-                             prevSteer->rank == SteerRank::Flee &&
-                             stamp - prevSteer->tick <= static_cast<std::uint32_t>(kPerceivePeriod);
-        if (!blind && !fleeing && finite3(se.apparentPos)) {
-            reg.emplace_or_replace<Aim>(e, Aim{se.apparentPos, stamp});
-        }
-        if (immobile) continue;
-        const float dist = se.pathM;
-        const vec3 apparentPos = se.apparentPos;
-        if (dist <= kInvestigateArriveRadius) {
-            if (steer_claim(reg, e, tick, SteerRank::Noise, target_hold()))
-                ++out.claimNoise;
-            continue;
-        }
-        const vec3 toNoise =
-            wrap_delta3(pos, vec3{n->x, n->y, n->z}, kWorldExtent);
-        const vec3 toApparent = wrap_delta3(pos, apparentPos, kWorldExtent);
-        const float sp = mr != nullptr
-                             ? static_cast<float>(
-                                   mob_def(static_cast<MobKind>(mr->kind)).speedMmps) *
-                                   0.001f
-                             : kWalkSpeedMps;
-        Target heard;
-        if (steer_pursue(reg, e, zones, gf, ground, pos, toNoise, toApparent,
-                         sp, SteerRank::Noise, heard) &&
-            steer_claim(reg, e, tick, SteerRank::Noise, heard))
-            ++out.claimNoise;
+        sen.heardAt = se.apparentPos;
+        sen.heardSource = vec3{n->x, n->y, n->z};
+        sen.heardPathM = se.pathM;
     }
     if (useBuckets) {
         for (std::uint32_t bi : touchedBuckets) bucketHead[bi] = ~std::uint32_t{0};

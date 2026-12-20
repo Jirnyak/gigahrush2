@@ -22,7 +22,6 @@ class NpcPool;
 struct NoiseField;
 struct FoeMasks;
 struct MobRef;
-struct ZoneNav;
 struct SoundField;
 struct LightVisBake;
 struct LampTable;
@@ -51,7 +50,12 @@ struct Senses {
     float foeDist = -1.0f;       // метры до него; <0 == «врага не видно»
     std::uint8_t visible = 0;    // сколько врагов воспринято, кап 255
     std::uint8_t heardDb = 0;    // уровень услышанного у тела, целые дБ, 0 == тишина
+    std::uint8_t blind = 0;
     std::uint32_t tick = 0;      // штамп последнего посещения — для старения
+    vec3 foeBearing{0.0f, 0.0f, 0.0f};
+    vec3 heardAt{0.0f, 0.0f, 0.0f};
+    vec3 heardSource{0.0f, 0.0f, 0.0f};
+    float heardPathM = 0.0f;
 };
 
 inline constexpr std::uint64_t kPerceivePeriod = 8;
@@ -66,18 +70,13 @@ struct PerceiveTick {
     std::uint32_t occluded = 0;   // из них заслонено — ЧТО СИСТЕМА ОТКЛОНИЛА
     std::uint32_t sawFoe = 0;     // тел, увидевших врага
     std::uint32_t heard = 0;      // тел, услышавших шум
-    std::uint32_t claimSight = 0; // заявок рангом Chase
-    std::uint32_t claimAim = 0;   // заявок прицела на видимого врага (Ш2б)
-    std::uint32_t claimNoise = 0; // заявок рангом Noise
     std::uint32_t offended = 0;
-    std::uint32_t turned = 0;
 };
 
 PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                            const NoiseField& noise, NpcPool& pool,
                            const FoeMasks& foes, LayerId layer,
                            std::uint64_t tick, const GravityField* gravity,
-                           const ZoneNav* zones = nullptr,
                            const SoundField* sound = nullptr,
                            const SubField<std::uint16_t>* subMat = nullptr,
                            const LightVisBake* lightVis = nullptr,

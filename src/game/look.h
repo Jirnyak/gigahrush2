@@ -7,6 +7,7 @@
 #include "core/rng.h"
 #include "core/row_law.h"
 #include "ecs/components.h"
+#include "ecs/registry.h"
 #include "world/gravity.h"
 
 namespace giga::game {
@@ -18,6 +19,10 @@ struct Aim {
     std::uint32_t tick = 0;
 };
 inline constexpr std::uint32_t kAimFreshTicks = 8; // = kPerceivePeriod
+
+inline void aim_claim(Registry& reg, Entity e, const vec3& point, std::uint32_t tick) {
+    reg.emplace_or_replace<Aim>(e, Aim{point, tick});
+}
 
 inline vec3 look_birth_dir(const GravityFrame& gf, std::uint32_t seed) {
     const float a = static_cast<float>(hash_u32(seed) & 0xFFFFu) *

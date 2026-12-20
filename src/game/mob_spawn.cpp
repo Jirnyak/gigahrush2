@@ -118,11 +118,10 @@ Entity emplace_mob(Registry& reg, LayerId layer, MobKind kind,
     reg.emplace<Transform>(e, tr);
     reg.emplace<Velocity>(e);
     reg.emplace<AABB>(e, AABB{half});
-    if (!has_flag(def.aiFlags, AiFlag::Immobile)) {
+    if (!has_flag(def.aiFlags, AiFlag::Immobile))
         reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
-        claim_put(reg, e);
-        words_put(reg, e);
-    }
+    claim_put(reg, e);
+    words_put(reg, e);
     reg.emplace<Renderable>(e, Renderable{tier_color(def.tier, headHash)});
     if (def.silhouette < kSilhouetteCount) {
         const SilhouetteDef& sd = kSilhouettes[def.silhouette];

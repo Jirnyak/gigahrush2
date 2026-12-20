@@ -372,6 +372,44 @@ void score_verbs(const Perception& p, const Needs& needs, float out[kVerbCount])
     }
 }
 
+void sense(BrainCtx& c, BrainSelf& s) {
+    Registry& reg = c.reg;
+    const Entity e = s.e;
+    const std::uint32_t stamp = static_cast<std::uint32_t>(c.tick);
+    const Senses* sen = reg.try_get<const Senses>(e);
+    if (sen == nullptr || sen->tick != stamp) return;
+    const vec3 pos = reg.get<const Transform>(e).pos;
+    if (sen->foe != entt::null) {
+        aim_claim(reg, e, body_eye_at(reg, e, pos, c.gf) + sen->foeBearing, stamp);
+        Target chase;
+        if (steer_pursue(reg, e, &c.zones, c.gf, c.ground, pos, sen->foeBearing,
+                         sen->foeBearing, kWalkSpeedMps, SteerRank::Chase, chase))
+            steer_claim(reg, e, c.tick, SteerRank::Chase, chase);
+        return;
+    }
+    if (const Offence* off = reg.try_get<const Offence>(e);
+        off != nullptr && sen->blind == 0u && c.tick - off->tick <= kPerceivePeriod) {
+        aim_claim(reg, e, off->from, stamp);
+        return;
+    }
+    if (!(static_cast<float>(sen->heardDb) > kInvestigateDb)) return;
+    const Steer* prevSteer = reg.try_get<const Steer>(e);
+    const bool fleeing = prevSteer != nullptr && prevSteer->rank == SteerRank::Flee &&
+                         stamp - prevSteer->tick <= static_cast<std::uint32_t>(kPerceivePeriod);
+    if (sen->blind == 0u && !fleeing && finite3(sen->heardAt))
+        aim_claim(reg, e, sen->heardAt, stamp);
+    if (sen->heardPathM <= kInvestigateArriveRadius) {
+        steer_claim(reg, e, c.tick, SteerRank::Noise, target_hold());
+        return;
+    }
+    Target heard;
+    if (steer_pursue(reg, e, &c.zones, c.gf, c.ground, pos,
+                     wrap_delta3(pos, sen->heardSource, kWorldExtent),
+                     wrap_delta3(pos, sen->heardAt, kWorldExtent), kWalkSpeedMps,
+                     SteerRank::Noise, heard))
+        steer_claim(reg, e, c.tick, SteerRank::Noise, heard);
+}
+
 void flee(BrainCtx& c, BrainSelf& s, const Transform& tr, RoomId myZone,
           const Senses* senNow) {
     Registry& reg = c.reg;
@@ -1314,6 +1352,7 @@ void wander(BrainCtx& c, BrainSelf& s) {
 
 void resident_think(BrainCtx& c, BrainSelf& s) {
     if (!c.pool.valid(s.id)) return;
+    sense(c, s);
     rethink(c, s);
     equip(c, s);
     fight(c, s);
