@@ -211,7 +211,7 @@ Entity baz_place_stand(const FloorPlaceCtx& ctx, BazLightBudget& budget, int cx,
         constexpr float kHalfPi = 1.5707963267948966f;
         constexpr float kPi = 3.1415926535897932f;
         const float yaw = (bax == 0) ? (bdir > 0 ? kHalfPi : -kHalfPi)
-                                     : (bdir > 0 ? 0.0f : kPi);
+                                     : (bdir > 0 ? kPi : 0.0f);
         e = baz_put(ctx.reg, ctx.world, ctx.layer, pos, anchor_from_surface(sff),
                     id, yaw);
     }
@@ -303,11 +303,14 @@ void baz_place_hub_plazas(const FloorPlaceCtx& ctx, BazLightBudget& budget,
         if (baz_place_light(ctx, budget, hx + 1, hy, 5, 0u, PropId::FloodLamp,
                             (hub & 1) == 0 ? lRed : lCyan, 0.24f) != entt::null)
             ++placed;
-        if (baz_place_light(ctx, budget, hx - 1, hy, 5, 1u, PropId::BareBulb,
-                            quadMain[hub], 0.24f) != entt::null)
+        if (baz_place_light(ctx, budget, hx - 1, hy, 5, 1u, PropId::FloodLamp,
+                            (hub & 1) == 0 ? lSodium : lDrl, 0.24f) != entt::null)
             ++placed;
         if (baz_place_light(ctx, budget, hx, hy - 1, 5, 3u, PropId::BareBulb,
                             quadFill[hub], 0.24f) != entt::null)
+            ++placed;
+        if (baz_place_light(ctx, budget, hx, hy + 1, 5, 2u, PropId::FloodLamp,
+                            (hub & 1) == 0 ? lDrl : lSodium, 0.24f) != entt::null)
             ++placed;
 
         const Entity desk =
@@ -484,11 +487,22 @@ void baz_place_shanghai_wells_and_garlands(const FloorPlaceCtx& ctx,
             if (ti >= 1) {
                 const int wireZ = kBazTierWalkZ[ti] + 2;
                 if (baz_place_light(ctx, budget, midX - 2, midY, wireZ,
-                                    kFaceNegZ, PropId::BareBulb, lBulb,
+                                    kFaceNegZ, PropId::BareBulb,
+                                    ti == 1 ? lSodium : lBulb,
                                     0.35f) != entt::null)
                     ++placed;
                 if (baz_place_light(ctx, budget, midX + 2, midY, wireZ,
                                     kFaceNegZ, PropId::BareBulb, lDuty,
+                                    0.35f) != entt::null)
+                    ++placed;
+                if (baz_place_light(ctx, budget, midX, midY - 2, wireZ,
+                                    kFaceNegZ, PropId::BareBulb,
+                                    (ti & 1) == 1 ? lSodium : lFlat,
+                                    0.35f) != entt::null)
+                    ++placed;
+                if (baz_place_light(ctx, budget, midX, midY + 2, wireZ,
+                                    kFaceNegZ, PropId::BareBulb,
+                                    ti == 1 ? lCyan : lRed,
                                     0.35f) != entt::null)
                     ++placed;
             }
@@ -912,13 +926,16 @@ void baz_place_workshops_service_and_s1(const FloorPlaceCtx& ctx,
             ++placed;
     }
 
-    static constexpr int kAlleyLights[6][2] = {
-        {16, 36}, {80, 36}, {46, 16}, {46, 80}, {108, 16}, {98, 90},
+    static constexpr int kAlleyLights[9][2] = {
+        {16, 36}, {80, 36}, {46, 16}, {46, 80}, {108, 16},
+        {16, 56}, {80, 56}, {16, 102}, {98, 90},
     };
-    for (int i = 0; i < 6; ++i) {
-        const int ceilZ = (i < 5) ? 6 : 7;
+    for (int i = 0; i < 9; ++i) {
+        const int ceilZ = (i < 8) ? 6 : 7;
         const LightId alleyLid =
-            (i % 2 == 0) ? light_row("sodium_depot_lamp") : lDuty;
+            (i % 3 == 0) ? light_row("sodium_depot_lamp")
+                         : ((i % 3 == 1) ? lDuty
+                                         : light_row("emergency_red_plafon"));
         if (baz_place_light(ctx, budget, kAlleyLights[i][0], kAlleyLights[i][1],
                             ceilZ, kFaceNegZ, PropId::BareBulb, alleyLid,
                             0.30f) != entt::null)

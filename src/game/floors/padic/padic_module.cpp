@@ -310,15 +310,23 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         for (int b = 0; b <= kLastBase; b += kStorey) {
             const int storeyIdx = b / kStorey;
             if (b == 3) continue;
-            if (b != 0 && (storeyIdx & 1) == 0) continue;
+            if (b != 0 && b != 6 && (storeyIdx & 1) == 0) continue;
             const int ceilZ = b + 2;
             const int ox = ((storeyIdx >> 1) & 1) == 0 ? 2 : -2;
-            const LightId lobbyLid = b <= 30
-                ? light_row("bunker_cage_lamp")
-                : ((storeyIdx & 3) == 1 ? light_row("padic_stair_bulb")
-                                        : light_row("duty_lantern"));
+            const LightId lobbyLid = b == 6
+                ? ((hub & 1) == 0 ? light_row("padic_stair_bulb")
+                                  : light_row("emergency_red_plafon"))
+                : (b <= 30
+                       ? light_row("bunker_cage_lamp")
+                       : ((storeyIdx & 3) == 1 ? light_row("padic_stair_bulb")
+                                               : light_row("duty_lantern")));
             if (hang_lamp(cx + ox, cy, ceilZ, PropId::PadicStairBulb, 0.25f,
                           lobbyLid))
+                ++count;
+            if (b == 6 &&
+                hang_lamp(cx - ox, cy, ceilZ, PropId::BareBulb, 0.25f,
+                          (hub & 1) == 0 ? light_row("duty_lantern")
+                                         : light_row("drl_fluorescent")))
                 ++count;
         }
         for (int b : {3, 12, 24, 36}) {
@@ -339,7 +347,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                     if (padic_put(reg, world, layer, spos,
                                   anchor_from_surface(sfw),
                                   PropId::SignLiftShaft,
-                                  3.1415926535897932f) != entt::null)
+                                  0.0f) != entt::null)
                         ++count;
                 }
             }
@@ -448,7 +456,8 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                             const bool board = ((bi + bj + storeyIdx) & 1) == 0;
                             const PropId wpid = board ? PropId::NoticeBoard
                                                       : PropId::ElectricalShield;
-                            const float depthM = board ? 0.080f : 0.279f;
+                            const float depthM =
+                                static_cast<float>(prop_def(wpid).sizeYMm) * 0.001f;
                             const float shiftZ = board ? 0.24f : 0.20f;
                             const float recess =
                                 static_cast<float>(kSubDim - 1 - sfw.layer) *
@@ -486,7 +495,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                             if (padic_put(reg, world, layer, spos,
                                           anchor_from_surface(sfs),
                                           PropId::SignLiftShaft,
-                                          3.1415926535897932f) != entt::null)
+                                          0.0f) != entt::null)
                                 ++count;
                         }
                     }
@@ -659,18 +668,19 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
         if ((storeyIdx % 3) != 1 && b != 0 && b != 3 && b != 6 && b != 21)
             continue;
         const LightId cLidA = b <= 35
-            ? (b == 21 ? light_row("padic_stair_bulb")
-                       : light_row("bunker_cage_lamp"))
+            ? ((b == 3 || b == 6 || b == 21) ? light_row("padic_stair_bulb")
+                                             : light_row("bunker_cage_lamp"))
             : (b >= 90 ? light_row("drl_fluorescent")
                        : light_row("duty_lantern"));
-        const LightId cLidB = b == 21
+        const LightId cLidB = (b == 3 || b == 21)
             ? light_row("drl_fluorescent")
-            : cLidA;
+            : (b == 6 ? light_row("duty_lantern") : cLidA);
+        const int stepT = (b == 3 || b == 6) ? 16 : 32;
         for (int i = 0; i < kLatticeDim; ++i) {
             const int band = kLatticeHalf + i * kLatticeSpacing;
-            for (int t = 8; t < kMacroDim; t += 32) {
-                const int row = band + ((t >> 5) & 1);
-                const LightId tLid = ((t >> 5) & 1) == 0 ? cLidA : cLidB;
+            for (int t = 8; t < kMacroDim; t += stepT) {
+                const int row = band + ((t >> 4) & 1);
+                const LightId tLid = ((t >> 4) & 1) == 0 ? cLidA : cLidB;
                 if (hang_lamp(row, t, b + 2, PropId::FloodLamp, 0.2f, tLid))
                     ++corridorLamps;
                 if (hang_lamp(t, row, b + 2, PropId::FloodLamp, 0.2f, tLid))
@@ -901,11 +911,11 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                                        : light_row("duty_lantern")))
                 ++count;
         }
-        static constexpr int kSkirmishLevels[4] = {21, 33, 45, 57};
+        static constexpr int kSkirmishLevels[6] = {3, 6, 21, 33, 45, 57};
         static constexpr int kSkirmishXY[4][2] = {
             {38, 17}, {62, 17}, {38, 81}, {102, 81},
         };
-        for (int li = 0; li < 4; ++li) {
+        for (int li = 0; li < 6; ++li) {
             const int sb = kSkirmishLevels[li];
             const int floorZ = sb - 1;
             for (int si = 0; si < 4; ++si) {

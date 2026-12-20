@@ -371,7 +371,7 @@ Entity bo_try_stand_prop(Registry& reg, const World& world, LayerId layer,
         constexpr float kHalfPi = 1.5707963267948966f;
         constexpr float kPi = 3.1415926535897932f;
         const float yaw = (bax == 0) ? (bdir > 0 ? kHalfPi : -kHalfPi)
-                                     : (bdir > 0 ? 0.0f : kPi);
+                                     : (bdir > 0 ? kPi : 0.0f);
         e = bo_put(reg, world, layer, pos, anchor_from_surface(sff), pid, yaw);
     }
     if (e == entt::null) return entt::null;
@@ -946,7 +946,7 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
     static constexpr int kMainFloorProps[10][3] = {
         { 9,  4, 0}, {-9, -4, 1}, { 4,  9, 2}, {-4, -9, 3},
         { 9, -4, 4}, {-9,  4, 5}, { 4, -9, 6}, {-4,  9, 7},
-        {13,  0, 8}, {-13, 0, 9},
+        {13,  0, 8}, {-13, -3, 9},
     };
     for (const auto& mp : kMainFloorProps) {
         PropId pid = PropId::FuelBarrel;
@@ -976,9 +976,11 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
         const int deckZ = kBoModTierWalkZ[t] - 1;
         for (int line : {16, 80}) {
             for (int d : {34, 50, 66, 98, 114}) {
-                const LightId lid = ((d + t) & 1) == 0
-                    ? light_row("sodium_depot_lamp")
-                    : light_row("bunker_cage_lamp");
+                const LightId lid = t == 1
+                    ? (((d + line) & 2) == 0 ? light_row("welding_floodlight")
+                                             : light_row("sodium_depot_lamp"))
+                    : (((d + t) & 1) == 0 ? light_row("sodium_depot_lamp")
+                                          : light_row("drl_fluorescent"));
                 if (bo_try_hang_light(reg, world, layer, occupied, d,
                                       line, deckZ, downFace, PropId::FloodLamp,
                                       lid, 0.16f, 0.0f))
@@ -1029,6 +1031,22 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                               0.20f, 0.0f))
             ++placed;
     }
+    if (bo_try_hang_light(reg, world, layer, occupied, 112, 102, 14, downFace,
+                          PropId::FloodLamp, light_row("welding_floodlight"),
+                          0.18f, 0.0f))
+        ++placed;
+    if (bo_try_hang_light(reg, world, layer, occupied, 108, 112, 5,
+                          anchor_face_pack(0, -1), PropId::BareBulb,
+                          light_row("emergency_red_plafon"), 0.16f, 0.0f))
+        ++placed;
+    if (bo_try_hang_light(reg, world, layer, occupied, 116, 112, 5,
+                          anchor_face_pack(0, +1), PropId::BareBulb,
+                          light_row("sodium_depot_lamp"), 0.16f, 0.0f))
+        ++placed;
+    if (bo_try_hang_light(reg, world, layer, occupied, 80, 106, 14, downFace,
+                          PropId::FloodLamp, light_row("welding_floodlight"),
+                          0.18f, 0.0f))
+        ++placed;
     if (bo_try_stand_prop(reg, world, layer, occupied, ctx.number,
                           salt ^ 0x7001u, 100, 110, 2, upFace,
                           anchor_face_pack(0, +1), PropId::PowerTransformer,
@@ -1286,6 +1304,10 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                   kBoCrateMed, ctx.number,
                                   salt ^ 0x5306u) != entt::null)
             ++placed;
+        if (bo_try_hang_light(reg, world, layer, occupied, 67, 13, 5,
+                              anchor_face_pack(0, +1), PropId::BareBulb,
+                              light_row("drl_fluorescent"), 0.16f, 0.0f))
+            ++placed;
     }
 
     static constexpr int kStairTowers[4][2] = {
@@ -1388,13 +1410,17 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
             PropId haz;
             BoCrateKind crate;
         };
-        static constexpr BoDramaSpot kDramaSpots[4] = {
+        static constexpr BoDramaSpot kDramaSpots[8] = {
             {112, 108, 2, 113, 108, PropId::GasCylinder, kBoCrateSteamChest},
             {97, 103, 2, 98, 103, PropId::FuelBarrel, kBoCrateFuelLocker},
             {79, 34, 26, 80, 34, PropId::GasCylinder, kBoCrateWeapon},
             {108, 80, 14, 107, 80, PropId::FuelBarrel, kBoCrateMilitary},
+            {35, 43, 2, 36, 43, PropId::GasCylinder, kBoCrateBoilerBox},
+            {35, 53, 2, 36, 53, PropId::FuelBarrel, kBoCrateSteamChest},
+            {61, 43, 2, 60, 43, PropId::FuelBarrel, kBoCrateBoilerBox},
+            {61, 53, 2, 60, 53, PropId::GasCylinder, kBoCrateWorkshop},
         };
-        for (int di = 0; di < 4; ++di) {
+        for (int di = 0; di < 8; ++di) {
             const BoDramaSpot& ds = kDramaSpots[di];
             if (bo_try_stand_prop(
                     reg, world, layer, occupied, ctx.number,

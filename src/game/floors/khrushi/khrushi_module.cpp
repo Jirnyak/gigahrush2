@@ -1423,6 +1423,67 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
             }
         }
     }
+    static constexpr int kAvenueHaz[4][2] = {
+        {13, 58}, {45, 56}, {50, 74}, {82, 56},
+    };
+    auto kh_put_curb = [&](int cx, int cy, PropId pid, float yaw) -> Entity {
+        const int px = wrap_macro(cx);
+        const int py = wrap_macro(cy);
+        const int wz = kKhrushiGroundCoord;
+        const std::uint32_t ci = kh_ci(px, py, wz);
+        if (court_busy(ci) || !grid.mask(px, py, wz).empty() ||
+            !grid.mask(px, py, wz + 1).empty())
+            return entt::null;
+        const SurfaceFace sff =
+            surface_face_at(grid, px, py, kKhrushiSlabZ, upFace);
+        if (sff.columns < 56) return entt::null;
+        const float standM = static_cast<float>(kKhrushiSlabZ) * kCellSize +
+                             static_cast<float>(sff.layer + 1u) * kVoxelSize;
+        const float halfZ =
+            0.5f * static_cast<float>(prop_def(pid).sizeZMm) * 0.001f;
+        const vec3 pos{
+            (static_cast<float>(px) + 0.5f) * kCellSize,
+            (static_cast<float>(py) + 0.5f) * kCellSize,
+            standM + halfZ + 0.01f,
+        };
+        const Entity e =
+            kh_put(reg, world, layer, pos, anchor_from_surface(sff), pid, yaw);
+        if (e != entt::null) {
+            courtUsed.push_back(ci);
+            ++count;
+        }
+        return e;
+    };
+    for (int ai = 0; ai < 4; ++ai) {
+        const int ax = kAvenueHaz[ai][0];
+        const int ay = kAvenueHaz[ai][1];
+        const float yaw = (ai & 1) == 0 ? kKhHalfPi : -kKhHalfPi;
+        const PropId hpid =
+            (ai & 1) == 0 ? PropId::GasCylinder : PropId::FuelBarrel;
+        (void)kh_put_curb(ax, ay, hpid, yaw);
+        if (const Entity ce2 =
+                kh_put_curb(ax, ay + 1, PropId::SupplyCrate, yaw);
+            ce2 != entt::null) {
+            attach_crate(
+                reg, ce2,
+                (ai & 1) == 0 ? container_row("guard_locker")
+                              : container_row("khrushi_courtyard_cache"),
+                ctx.number,
+                hash_u32(salt ^
+                         (0x41564500u + static_cast<std::uint32_t>(ai))));
+        }
+        (void)kh_put_curb(ax, ay - 1, PropId::CableDrum, yaw);
+        if (const Entity bl = kh_hang(reg, world, layer, ax, ay + 2,
+                                      kKhrushiGroundCoord, upFace,
+                                      PropId::BareBulb, 0.08f);
+            bl != entt::null) {
+            attach_prop_light(
+                reg, bl,
+                (ai & 1) == 0 ? light_row("emergency_red_plafon")
+                              : light_row("duty_lantern"));
+            ++count;
+        }
+    }
     for (std::size_t di = 0u; di < doors.size(); ++di) {
         const KhrushiEntrance& e = doors[di];
         const int axis = e.dx != 0 ? 0 : 1;

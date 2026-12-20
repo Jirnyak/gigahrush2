@@ -385,7 +385,7 @@ Entity vt_try_stand_prop(Registry& reg, const World& world, LayerId layer,
         constexpr float kHalfPi = 1.5707963267948966f;
         constexpr float kPi = 3.1415926535897932f;
         const float yaw = (bax == 0) ? (bdir > 0 ? kHalfPi : -kHalfPi)
-                                     : (bdir > 0 ? 0.0f : kPi);
+                                     : (bdir > 0 ? kPi : 0.0f);
         e = vt_put(reg, world, layer, pos, anchor_from_surface(sff), pid, yaw);
     }
     if (e == entt::null) return entt::null;
@@ -1076,23 +1076,77 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
             ++placed;
     }
 
-    for (int t = 0; t < kVtTierCount; ++t) {
+    for (int t = 1; t < kVtTierCount; ++t) {
         const int deckZ = kVtTierWalkZ[t] - 1;
         for (int d = -12; d <= 12; d += 8) {
-            const LightId lid = ((d + t) & 1) == 0
-                ? light_row("bunker_cage_lamp")
+            const LightId lidA = ((d + t) & 1) == 0
+                ? light_row("sodium_depot_lamp")
                 : light_row("emergency_red_plafon");
+            const LightId lidB = ((d + t) & 1) == 0
+                ? light_row("bunker_cage_lamp")
+                : light_row("drl_fluorescent");
             if (vt_try_hang_light(reg, world, layer, occupied,
-                                  kVtShaftCz + d, kVtShaftCz - 9, deckZ,
-                                  downFace, PropId::BareBulb, lid, 0.16f,
+                                  kVtShaftCz + d, kVtShaftCz - 12, deckZ,
+                                  downFace, PropId::BareBulb, lidA, 0.16f,
                                   0.0f))
                 ++placed;
             if (vt_try_hang_light(reg, world, layer, occupied,
-                                  kVtShaftCz - 9, kVtShaftCz + d, deckZ,
-                                  downFace, PropId::BareBulb, lid, 0.16f,
+                                  kVtShaftCz + d, kVtShaftCz + 12, deckZ,
+                                  downFace, PropId::BareBulb, lidB, 0.16f,
+                                  0.0f))
+                ++placed;
+            if (vt_try_hang_light(reg, world, layer, occupied,
+                                  kVtShaftCz - 12, kVtShaftCz + d, deckZ,
+                                  downFace, PropId::BareBulb, lidA, 0.16f,
+                                  kHalfPi))
+                ++placed;
+            if (vt_try_hang_light(reg, world, layer, occupied,
+                                  kVtShaftCz + 12, kVtShaftCz + d, deckZ,
+                                  downFace, PropId::BareBulb, lidB, 0.16f,
                                   kHalfPi))
                 ++placed;
         }
+    }
+    static constexpr int kCoreLampFaces[4][4] = {
+        { 3,  0, 0, +1}, {-3,  0, 0, -1}, { 0,  3, 1, +1}, { 0, -3, 1, -1},
+    };
+    for (int bladeIdx = 0; bladeIdx < 4; ++bladeIdx) {
+        const int cz = 11 + bladeIdx * 12;
+        for (int fi = 0; fi < 4; ++fi) {
+            const LightId coreLid = ((bladeIdx + fi) & 1) == 0
+                ? light_row("quartz_uv_lamp")
+                : light_row("emergency_red_plafon");
+            const std::uint8_t cface =
+                anchor_face_pack(kCoreLampFaces[fi][2], kCoreLampFaces[fi][3]);
+            if (vt_try_hang_light(reg, world, layer, occupied,
+                                  kVtShaftCz + kCoreLampFaces[fi][0],
+                                  kVtShaftCz + kCoreLampFaces[fi][1], cz, cface,
+                                  PropId::FloodLamp, coreLid, 0.20f, 0.0f))
+                ++placed;
+        }
+    }
+    static constexpr int kGroundHaz[4][2] = {
+        {52, 58}, {76, 70}, {24, 64}, {104, 64},
+    };
+    for (int gi = 0; gi < 4; ++gi) {
+        const int gx = kGroundHaz[gi][0];
+        const int gy = kGroundHaz[gi][1];
+        if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                              salt ^ (0xEA00u + static_cast<std::uint32_t>(gi)),
+                              gx, gy, 2, upFace,
+                              anchor_face_pack(0, (gi & 1) == 0 ? +1 : -1),
+                              (gi & 1) == 0 ? PropId::GasCylinder
+                                            : PropId::FuelBarrel,
+                              kNoInteract, kNoLight, kVtCrateNone) !=
+            entt::null)
+            ++placed;
+        if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
+                              salt ^ (0xEA10u + static_cast<std::uint32_t>(gi)),
+                              gx, gy + 2, 2, upFace,
+                              anchor_face_pack(0, (gi & 1) == 0 ? +1 : -1),
+                              PropId::SupplyCrate, kNoInteract, kNoLight,
+                              kVtCrateVentRelay) != entt::null)
+            ++placed;
     }
 
     std::uint8_t dhx = 0u, dhy = 0u;

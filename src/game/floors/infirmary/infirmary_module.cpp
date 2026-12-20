@@ -210,7 +210,9 @@ void inf_place_receptions_and_hubs(const FloorPlaceCtx& ctx,
     const InteractId iTable = interact_row("kitchen_table");
     const InteractId iSofa = interact_row("sofa");
 
-    const LightId hubSig[4] = {lDrl, lDuty, lDrl, lCage};
+    const LightId lCyan = light_row("lift_beacon_cyan");
+    const LightId lFlood = light_row("flood_lamp");
+    const LightId hubSig[4] = {lDrl, lFlood, lCyan, lRed};
 
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hx8 = 0u, hy8 = 0u;
@@ -219,8 +221,18 @@ void inf_place_receptions_and_hubs(const FloorPlaceCtx& ctx,
         const int hy = static_cast<int>(hy8);
 
         if (inf_place_light(ctx, hx + 4, hy, 10, kFaceNegZ,
-                            PropId::BareBulb, (hub & 1) == 0 ? lDuty : lRed,
+                            PropId::FloodLamp, (hub & 1) == 0 ? lCyan : lRed,
                             0.30f) != entt::null)
+            ++placed;
+        if (inf_place_light(ctx, hx + 1, hy, 5, 0u, PropId::BareBulb,
+                            (hub & 1) == 0 ? lEmerg : lDuty, 0.24f) !=
+            entt::null)
+            ++placed;
+        if (inf_place_light(ctx, hx - 1, hy, 5, 1u, PropId::BareBulb,
+                            (hub & 1) == 0 ? lDrl : lCage, 0.24f) != entt::null)
+            ++placed;
+        if (inf_place_light(ctx, hx, hy + 1, 5, 2u, PropId::BareBulb,
+                            (hub & 1) == 0 ? lDuty : lDrl, 0.24f) != entt::null)
             ++placed;
         if (inf_place_light(ctx, hx - 4, hy + 4, 10, kFaceNegZ,
                             PropId::FloodLamp, hubSig[hub], 0.30f) !=
@@ -441,6 +453,26 @@ void inf_place_vertical_atriums_and_boxes(const FloorPlaceCtx& ctx,
         if (inf_place_light(ctx, midX, midY, 33, kFaceNegZ,
                             PropId::FloodLamp, lDrl, 1.5f) != entt::null)
             ++placed;
+        const int postX = a.wellX0 + 10;
+        const int postY = a.wellY0 + 10;
+        if (inf_place_light(ctx, a.wellX0 - 1, postY, 7, 0u, PropId::BareBulb,
+                            lUv, 0.24f) != entt::null)
+            ++placed;
+        if (inf_place_light(ctx, a.wellX1 + 1, postY, 7, 1u, PropId::BareBulb,
+                            lDrl, 0.24f) != entt::null)
+            ++placed;
+        if (inf_place_light(ctx, postX, a.wellY0 - 1, 7, 2u, PropId::BareBulb,
+                            lEmerg, 0.24f) != entt::null)
+            ++placed;
+        if (inf_place_light(ctx, postX, a.wellY1 + 1, 7, 3u, PropId::BareBulb,
+                            lDrl, 0.24f) != entt::null)
+            ++placed;
+        if (inf_place_stand(ctx, a.wellX0, a.y0 + 2, 2, 2u,
+                            PropId::GasCylinder) != entt::null)
+            ++placed;
+        if (inf_place_stand(ctx, a.wellX0 + 2, a.y0 + 2, 2, 2u,
+                            PropId::AcidCanister) != entt::null)
+            ++placed;
 
         if (inf_place_stand(ctx, midX - 3, midY + 2, 2, 0u,
                             PropId::HospitalGurney) != entt::null)
@@ -633,16 +665,18 @@ void inf_place_surgical_and_secrets(const FloorPlaceCtx& ctx,
     const InteractId iToilet = interact_row("toilet_pan");
     const InteractId iSink = interact_row("sink");
 
+    const LightId lWeld = light_row("welding_floodlight");
+    const LightId lRedBeacon = light_row("lift_beacon_red");
     for (int sx = 32; sx <= 52; sx += 10) {
         if (inf_place_light(ctx, sx, 102, 18, kFaceNegZ,
-                            PropId::FloodLamp, lDrl, 0.8f) != entt::null)
+                            PropId::FloodLamp, lWeld, 0.8f) != entt::null)
             ++placed;
         if (inf_place_light(ctx, sx, 92, 10, kFaceNegZ,
                             PropId::BareBulb, lDrl, 0.30f) != entt::null)
             ++placed;
     }
-    if (inf_place_light(ctx, 42, 114, 18, kFaceNegZ, PropId::BareBulb,
-                        lEmerg, 0.45f) != entt::null)
+    if (inf_place_light(ctx, 42, 114, 10, kFaceNegZ, PropId::FloodLamp,
+                        lRedBeacon, 0.35f) != entt::null)
         ++placed;
 
     if (inf_place_stand(ctx, 42, 103, 2, 0u, PropId::HospitalGurney) !=

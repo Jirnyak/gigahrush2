@@ -21,7 +21,7 @@ inline constexpr GravityRegime kSubstationGravity = GravityRegime::NegZ;
 inline constexpr int kSubstationGroundCoord = 3;
 
 
-inline constexpr std::uint32_t kSubstationGenVersion = 14;
+inline constexpr std::uint32_t kSubstationGenVersion = 15;
 
 struct SubTransformerBank {
     int cx;

@@ -226,7 +226,7 @@ Entity sub_place_stand(const FloorPlaceCtx& ctx, SubPlaceState& st, int cx,
         constexpr float kHalfPi = 1.5707963267948966f;
         constexpr float kPi = 3.1415926535897932f;
         const float yaw = (bax == 0) ? (bdir > 0 ? kHalfPi : -kHalfPi)
-                                     : (bdir > 0 ? 0.0f : kPi);
+                                     : (bdir > 0 ? kPi : 0.0f);
         e = sub_put(ctx.reg, ctx.world, ctx.layer, pos,
                     anchor_from_surface(sff), id, yaw);
     }
@@ -332,6 +332,25 @@ void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubPlaceState& st,
         if (sub_place_light(ctx, st, hx, hy - 1, 5, 3u, PropId::BareBulb,
                             lDuty, 0.24f,
                             static_cast<std::uint8_t>((hub + 1) & 3)) !=
+            entt::null)
+            ++placed;
+        if (sub_place_light(ctx, st, hx, hy + 1, 5, 2u, PropId::BareBulb,
+                            (hub & 1) == 0 ? lDrl : lEmerg, 0.24f,
+                            static_cast<std::uint8_t>((hub + 3) & 3)) !=
+            entt::null)
+            ++placed;
+        if (sub_place_light(ctx, st, hx - 6, hy - 6, 7, 0u, PropId::FloodLamp,
+                            lDrl, 0.22f,
+                            static_cast<std::uint8_t>(hub & 3)) != entt::null)
+            ++placed;
+        if (sub_place_light(ctx, st, hx + 6, hy + 6, 7, 0u, PropId::BareBulb,
+                            (hub & 1) == 0 ? lEmerg : lDuty, 0.22f,
+                            static_cast<std::uint8_t>((hub + 1) & 3)) !=
+            entt::null)
+            ++placed;
+        if (sub_place_light(ctx, st, hx + 6, hy - 6, 7, 1u, PropId::FloodLamp,
+                            (hub & 1) == 0 ? lDuty : lDrl, 0.22f,
+                            static_cast<std::uint8_t>((hub + 2) & 3)) !=
             entt::null)
             ++placed;
 
@@ -465,9 +484,16 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubPlaceState& st,
             entt::null)
             ++placed;
 
-        if (sub_place_light(ctx, st, bx, 48, 14, kFaceNegZ, PropId::BareBulb,
-                            (i & 1) == 0 ? lDuty : lDrl, 0.35f, ph) !=
-            entt::null)
+        if (sub_place_light(ctx, st, bx, 48, 14, kFaceNegZ, PropId::FloodLamp,
+                            (i & 1) == 0 ? lWeld : light_row("sodium_depot_lamp"),
+                            0.35f, ph) != entt::null)
+            ++placed;
+        const int faceY = (by == 38) ? (by + 1) : (by - 1);
+        const std::uint8_t bankFace = (by == 38) ? 2u : 3u;
+        if (sub_place_light(ctx, st, bx, faceY, 6, bankFace, PropId::BareBulb,
+                            (i & 1) == 0 ? light_row("sodium_depot_lamp")
+                                         : ((i & 2) == 0 ? lEmerg : lDrl),
+                            0.24f, ph) != entt::null)
             ++placed;
 
         if (sub_place_crate(ctx, st, bx + 7, by - 2, 2, 0u, PropId::SupplyCrate,
@@ -555,6 +581,41 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubPlaceState& st,
             ++placed;
     }
 
+    for (int i = 0; i < kMacroDim; i += 32) {
+        const std::uint8_t ph = static_cast<std::uint8_t>((i >> 5) & 3);
+        const LightId colLid = (ph & 1u) == 0u ? lDrl : lEmerg;
+        if (sub_place_light(ctx, st, i, 28, 7, 2u, PropId::BareBulb, colLid,
+                            0.22f, ph) != entt::null)
+            ++placed;
+        if (sub_place_light(ctx, st, i, 68, 7, 3u, PropId::BareBulb,
+                            (ph & 1u) == 0u ? light_row("sodium_depot_lamp")
+                                            : lDrl,
+                            0.22f, ph) != entt::null)
+            ++placed;
+        if (sub_place_light(ctx, st, 28, i, 7, 0u, PropId::BareBulb,
+                            (ph & 1u) == 0u ? lDuty : lDrl, 0.22f, ph) !=
+            entt::null)
+            ++placed;
+        if (sub_place_light(ctx, st, 68, i, 7, 1u, PropId::BareBulb, colLid,
+                            0.22f, ph) != entt::null)
+            ++placed;
+    }
+
+    static constexpr int kTactHaz[4][2] = {
+        {26, 42}, {66, 54}, {44, 43}, {76, 53},
+    };
+    for (int ti = 0; ti < 4; ++ti) {
+        const int tx = kTactHaz[ti][0];
+        const int ty = kTactHaz[ti][1];
+        if (sub_place_stand(ctx, st, tx, ty, 2, (ti & 1) == 0 ? 0u : 1u,
+                            (ti & 1) == 0 ? PropId::GasCylinder
+                                          : PropId::FuelBarrel) != entt::null)
+            ++placed;
+        if (sub_place_stand(ctx, st, tx, ty + 2, 2, (ti & 1) == 0 ? 0u : 1u,
+                            PropId::CableDrum) != entt::null)
+            ++placed;
+    }
+
     static constexpr int kAcidVatPts[4][2] = {
         {61, 37}, {61, 58}, {90, 37}, {90, 58},
     };
@@ -566,9 +627,9 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubPlaceState& st,
                             lCherenkov, 1.6f,
                             static_cast<std::uint8_t>(vi & 3)) != entt::null)
             ++placed;
-        if (sub_place_light(ctx, st, vx, sideY, 14, kFaceNegZ, PropId::BareBulb,
-                            (vi & 1) == 0 ? lDrl : lDuty, 0.30f,
-                            static_cast<std::uint8_t>(vi & 3)) != entt::null)
+        if (sub_place_light(ctx, st, vx, sideY, 14, kFaceNegZ, PropId::FloodLamp,
+                            (vi & 1) == 0 ? lWeld : light_row("sodium_depot_lamp"),
+                            0.30f, static_cast<std::uint8_t>(vi & 3)) != entt::null)
             ++placed;
         if (sub_place_stand(ctx, st, vx - 3, vy, 2, 0u, PropId::AcidBarrel) !=
             entt::null)
@@ -972,7 +1033,7 @@ void sub_place_s3_arms(const FloorPlaceCtx& ctx, SubPlaceState& st,
 void sub_place_guard_post_and_s3_room(const FloorPlaceCtx& ctx,
                                       SubPlaceState& st,
                                       std::uint32_t& placed) {
-    const LightId lDrl = light_row("drl_fluorescent");
+    const LightId lWeld = light_row("welding_floodlight");
     const LightId lUv = light_row("quartz_uv_lamp");
     const InteractId iTable = interact_row("kitchen_table");
 
@@ -999,8 +1060,8 @@ void sub_place_guard_post_and_s3_room(const FloorPlaceCtx& ctx,
     if (sub_place_crate(ctx, st, 36, 101, 2, 1u, PropId::SupplyCrate,
                         container_row("military_locker"), 9502u) != entt::null)
         ++placed;
-    if (sub_place_light(ctx, st, 32, 100, 44, kFaceNegZ, PropId::FloodLamp,
-                        lDrl, 1.8f, 0u) != entt::null)
+    if (sub_place_light(ctx, st, 32, 100, 14, kFaceNegZ, PropId::FloodLamp,
+                        lWeld, 0.35f, 0u) != entt::null)
         ++placed;
 
     if (sub_place_stand(ctx, st, 60, 46, 0, 0u, PropId::CableDrum) != entt::null)

@@ -21,7 +21,7 @@ inline constexpr GravityRegime kInfirmaryGravity = GravityRegime::NegZ;
 inline constexpr int kInfirmaryGroundCoord = 3;
 
 
-inline constexpr std::uint32_t kInfirmaryGenVersion = 13;
+inline constexpr std::uint32_t kInfirmaryGenVersion = 14;
 
 void infirmary_declare_rules(World& world, int number, std::uint32_t seed);
 
