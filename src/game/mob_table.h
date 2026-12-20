@@ -38,7 +38,7 @@ inline constexpr std::uint8_t kMobNoSilhouette = 0xFFu;
 struct MobDef {
     std::uint32_t aiFlags;         //  0  AiFlag bitmask
     std::uint16_t hp;              //  4  8..1000
-    std::uint16_t dmg;             //  6  0..1000
+    std::uint16_t energyJ;         //  6  энергия удара, Дж
     std::uint16_t speedMmps;       //  8  м/с * 1000 (мм/с), 0..17000
     std::uint16_t attackCdMs;      // 10  seconds * 1000, 240..3800
     std::uint16_t meleeReachMm;    // 12  м * 1000 (мм), 2100..3100

@@ -468,7 +468,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
 
 
 static void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
-                             const vec3& to, std::int16_t dmg,
+                             const vec3& to, float energy,
                              float speedMps, Entity source, ActionId action,
                              std::uint8_t projType, const GravityField* gravity) {
     if (action >= kActionCount || !vec3_finite(from) || !vec3_finite(to)) return;
@@ -525,7 +525,7 @@ static void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
     reg.emplace<Renderable>(e, Renderable{web ? vec3{0.72f, 0.86f, 0.74f}
                                               : vec3{1.00f, 0.95f, 0.70f}});
     reg.emplace<Projectile>(e, Projectile{source, kProjTtlMs, projType, action, kNoLight,
-                                          static_cast<float>(dmg) / kImpactHpPerJoule});
+                                          energy});
 }
 
 std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
@@ -538,7 +538,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
     struct Swing {
         Entity mob;
         Entity target;
-        std::int16_t raw;
+        float energy;
         std::uint16_t cd;
         ActionId act;
         bool ranged;         // launch a projectile instead of touching the victim
@@ -577,7 +577,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         const bool control =
             static_cast<ProjType>(def.projType) != ProjType::Bullet &&
             def.shotRangeMm != 0;
-        if (def.dmg == 0 && !control) continue;
+        if (def.energyJ == 0 && !control) continue;
 
         const Senses* sen = reg.try_get<const Senses>(e);
         if (sen == nullptr) continue;
@@ -600,17 +600,13 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         const float d2 = dx * dx + dy * dy + dz * dz;
         if (!std::isfinite(d2)) continue;
 
-        const std::uint16_t scaledDmg = def.dmg;
-        const std::int16_t raw =
-            scaledDmg > static_cast<std::uint16_t>(std::numeric_limits<std::int16_t>::max())
-                ? std::numeric_limits<std::int16_t>::max()
-                : static_cast<std::int16_t>(scaledDmg);
+        const float energy = static_cast<float>(def.energyJ);
 
-        // raw > 0 стережёт ветку: удар в 0 apply_damage отвергнет, темп не встанет — очередь каждый тик
+        // energy > 0 стережёт ветку: удар в 0 apply_damage отвергнет, темп не встанет — очередь каждый тик
         const float reach = static_cast<float>(def.meleeReachMm) * 0.001f;
-        if (meleeAct != kNoMobAct && raw > 0 && d2 <= reach * reach) {
+        if (meleeAct != kNoMobAct && energy > 0.0f && d2 <= reach * reach) {
             if (aiming) break_action(act, ActSlot::Body, kBreakTarget, tick);
-            queued.push_back(Swing{e, victim, raw, def.attackCdMs, meleeAct, false, tr.pos,
+            queued.push_back(Swing{e, victim, energy, def.attackCdMs, meleeAct, false, tr.pos,
                                    victimPos, 0, def.projType});
             continue;
         }
@@ -625,7 +621,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
 
         if (aiming) {
             if (!acting_take_apply(act, ActSlot::Body, tick)) continue; // ещё замах
-            queued.push_back(Swing{e, victim, raw, 0, doing, true, tr.pos,
+            queued.push_back(Swing{e, victim, energy, 0, doing, true, tr.pos,
                                    victimPos,
                                    proj_speed_mps(def.projSpeedDmps),
                                    def.projType});
@@ -636,7 +632,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                                  .lenMs = def.attackCdMs},
                       tick) &&
             acting_take_apply(act, ActSlot::Body, tick))
-            queued.push_back(Swing{e, victim, raw, 0, shotAct, true, tr.pos,
+            queued.push_back(Swing{e, victim, energy, 0, shotAct, true, tr.pos,
                                    victimPos,
                                    proj_speed_mps(def.projSpeedDmps),
                                    def.projType});
@@ -648,7 +644,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         if (s.ranged) {
             // `gravity` forwarded, the same pointer this pass already hands
             // apply_damage: the lob is solved in the layer's frame, not in Z.
-            spawn_projectile(reg, layer, s.from, s.to, s.raw,
+            spawn_projectile(reg, layer, s.from, s.to, s.energy,
                              s.projSpeedMps, s.mob, s.act, s.proj, gravity);
             ++swings;
             // Темпа здесь больше НЕ НАЗНАЧАЮТ: окно выстрела открылось на
@@ -657,7 +653,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         }
         // без break на смертельном: в очереди удары по разным целям, мёртвую цель apply_damage отвергнет сам
         const DamageResult r =
-            act_land(reg, pool, s.act, s.target, static_cast<float>(s.raw) / kImpactHpPerJoule, s.mob,
+            act_land(reg, pool, s.act, s.target, s.energy, s.mob,
                      LandCtx{&grid, particles, gravity, stain, tick, boi, &bus, s.to, noise})
                 .dmg;
         if (r.hit) {
@@ -671,7 +667,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              tnr != nullptr ? "житель" : "тело",
                              tnr != nullptr ? static_cast<unsigned>(tnr->id)
                                             : static_cast<unsigned>(entt::to_integral(s.target)),
-                             static_cast<int>(s.raw),
+                             static_cast<int>(hp_of_energy(s.energy)),
                              std::sqrt(wrap_dist2(s.from, s.to, kWorldExtent)));
             }
             // ТЕМП НАЗНАЧАЕТСЯ ТОЛЬКО ПОПАДАНИЕМ — как и прежде: промах
@@ -691,9 +687,9 @@ ItemId equipped_melee(const Inventory& inv, const Equipped* eq) {
         for (int h = 0; h < 2; ++h) {
             const ItemId it = equipped_hand(inv, *eq, h == 1);
             const MeleeDef* m = melee_for_item(it);
-            if (m != nullptr && (best == kInvalidItem || m->dmg > bestDmg)) {
+            if (m != nullptr && (best == kInvalidItem || m->energyJ > bestDmg)) {
                 best = it;
-                bestDmg = m->dmg;
+                bestDmg = m->energyJ;
             }
         }
         return best;
@@ -704,7 +700,7 @@ ItemId equipped_melee(const Inventory& inv, const Equipped* eq) {
         if (s.item == kInvalidItem || s.count == 0) continue;
         const MeleeDef* m = melee_for_item(s.item);
         if (!m) continue;
-        if (m->dmg > bestDmg) { bestDmg = m->dmg; best = s.item; }
+        if (m->energyJ > bestDmg) { bestDmg = m->energyJ; best = s.item; }
     }
     return best;
 }
@@ -1731,10 +1727,10 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                 const int wi = equipped_index(*inv, *selfEq, hand_slot(right));
                 if (wi >= 0) weaponCond = wear255(heldWeapon, inv->slots[wi].charge);
             }
-            std::int16_t swingDmg = static_cast<std::int16_t>(wp->dmg);
+            std::int16_t swingDmg = hp_of_energy(static_cast<float>(wp->energyJ));
             std::uint16_t swingCd = wp->cooldownMs;
             if (rs != nullptr) {
-                swingDmg = melee_damage(*rs, heldWeapon, static_cast<std::int16_t>(wp->dmg),
+                swingDmg = melee_damage(*rs, heldWeapon, hp_of_energy(static_cast<float>(wp->energyJ)),
                                         body_e3(reg, self, Quantity::Melee, tick));
                 const std::uint32_t allE3 = body_e3(reg, self, Quantity::Cooldown, tick);
                 const std::uint32_t heavyE3 = heavy_cooldown_e3(

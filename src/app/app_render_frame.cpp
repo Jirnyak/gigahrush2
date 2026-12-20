@@ -412,7 +412,8 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                         const float side = h == 0 ? -1.0f : 1.0f;
                         const game::MeleeDef* md = game::melee_for_item(w.item);
                         const float dmg = static_cast<float>(
-                            md != nullptr ? md->dmg : game::unarmed_melee().dmg);
+                            md != nullptr ? md->energyJ : game::unarmed_melee().energyJ) *
+                                          game::kImpactHpPerJoule;
                         const float heft =
                             std::clamp(std::sqrt(std::max(dmg, 1.0f)) * 0.24f, 0.45f, 1.45f) *
                             safeScale;

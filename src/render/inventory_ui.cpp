@@ -670,12 +670,12 @@ void draw_equip_comparison(const ItemSlot& hovered, const game::Inventory& ownIn
     if (hr || cr || hm || cm) {
         const float hdps = hr ? game::ranged_dps(*hr)
                               : (hm && hm->cooldownMs > 0u
-                                     ? static_cast<float>(hm->dmg) * 1000.0f /
+                                     ? static_cast<float>(hm->energyJ) * 1000.0f /
                                            static_cast<float>(hm->cooldownMs)
                                      : 0.0f);
         const float cdps = cr ? game::ranged_dps(*cr)
                               : (cm && cm->cooldownMs > 0u
-                                     ? static_cast<float>(cm->dmg) * 1000.0f /
+                                     ? static_cast<float>(cm->energyJ) * 1000.0f /
                                            static_cast<float>(cm->cooldownMs)
                                      : 0.0f);
         const float diff = hdps - cdps;
@@ -797,12 +797,12 @@ void draw_item_ttx(const ItemSlot& s, const game::Inventory& ownInv,
         if (compact)
             ImGui::TextColored(
                 crt::kText, "Урон: %u | Дальн.: %.1f м | Отброс: %.2f м",
-                static_cast<unsigned>(m->dmg), reach, knock);
+                static_cast<unsigned>(game::hp_of_energy(static_cast<float>(m->energyJ))), reach, knock);
         else
             ImGui::TextColored(
                 crt::kText,
                 "Урон: %u | Дальн.: %.1f м | Отброс: %.2f м | Замах: %.2f с",
-                static_cast<unsigned>(m->dmg), reach, knock, cdSec);
+                static_cast<unsigned>(game::hp_of_energy(static_cast<float>(m->energyJ))), reach, knock, cdSec);
     }
 
     const game::VerbId verb = game::serve_item_verb(id);

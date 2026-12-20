@@ -182,7 +182,7 @@ def main():
 
         out.append("""    // [{idx}] {rid}
     MobDef{{ {flags},
-             {hp}, {dmg}, {spd}, {cd}, {reach},
+             {hp}, {energy}, {spd}, {cd}, {reach},
              {pspd},
              {shot}, {minr}, {wind},
              u8(MobKind::{kind}), {tier},
@@ -196,7 +196,7 @@ def main():
                 idx=i, rid=r["id"],
                 flags=" | ".join(flags) if flags else "0u",
                 hp=fixed(r["hp"], 1, "hp", i, 1),
-                dmg=fixed(r["dmg"], 1, "dmg", i),
+                energy=fixed(r["energy_j"], 1, "energy_j", i),
                 spd=fixed(r["speed_mps"], 1000, "speed_mps", i),
                 cd=fixed(r["attack_cd_s"], 1000, "attack_cd_s", i),
                 reach=reach,

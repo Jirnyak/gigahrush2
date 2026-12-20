@@ -193,7 +193,7 @@ float foe_combat_power(const Registry& reg, NpcPool& pool, Entity foeEnt) noexce
         const MobDef& def = mob_def(static_cast<MobKind>(mr->kind));
         const bool isRanged =
             has_flag(def.aiFlags, AiFlag::Ranged) || def.shotRangeMm > 0;
-        const float weaponFactor = isRanged ? 1.6f : (def.dmg > 0 ? 1.2f : 0.6f);
+        const float weaponFactor = isRanged ? 1.6f : (def.energyJ > 0 ? 1.2f : 0.6f);
         return hp01 * weaponFactor;
     }
     return 0.0f;
@@ -570,8 +570,8 @@ void equip(BrainCtx& c, BrainSelf& s) {
             }
         } else if (const MeleeDef* md = melee_for_item(sl.item)) {
             if (bestIsGun) continue;
-            if (static_cast<float>(md->dmg) > bestScore) {
-                bestIdx = i; bestScore = static_cast<float>(md->dmg);
+            if (static_cast<float>(md->energyJ) > bestScore) {
+                bestIdx = i; bestScore = static_cast<float>(md->energyJ);
             }
         }
     }

@@ -13,7 +13,7 @@
 namespace giga::game {
 
 struct MeleeDef {
-    std::uint16_t dmg;         // 0  3 .. 96
+    std::uint16_t energyJ;     // 0  энергия удара, Дж
     std::uint16_t reachMm;     // 2  м * 1000 (мм)
     std::uint16_t cooldownMs;  // 4  seconds * 1000
     std::uint16_t durability;  // 6  0 = never wears (fists, and a few others)
