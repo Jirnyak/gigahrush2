@@ -59,6 +59,7 @@ bool Chronicle::put(const Fact& in) {
             if (f.tick == in.tick && f.floor == in.floor && f.subject == kInvalidHandle &&
                 same_deed(f.what, in.what)) {
                 f.subject = in.subject;
+                if (in.value > f.value) f.value = in.value;
                 return true;
             }
         }
@@ -234,13 +235,11 @@ std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
     (void)calendar_date_text(f.tick, date, sizeof(date));
     int w = 0;
     if (object != kInvalidHandle)
-        w = std::snprintf(out, cap, "%s: %s → %s | этаж %d комната %" PRIu32 " | %s %.0f с",
-                          verb, who, whom, static_cast<int>(f.floor),
-                          static_cast<std::uint32_t>(f.room), date, ago);
+        w = std::snprintf(out, cap, "%s: %s → %s | этаж %d | %s %.0f с", verb, who, whom,
+                          static_cast<int>(f.floor), date, ago);
     else
-        w = std::snprintf(out, cap, "%s: %s | этаж %d комната %" PRIu32 " | %s %.0f с",
-                          verb, who, static_cast<int>(f.floor),
-                          static_cast<std::uint32_t>(f.room), date, ago);
+        w = std::snprintf(out, cap, "%s: %s | этаж %d | %s %.0f с", verb, who,
+                          static_cast<int>(f.floor), date, ago);
     if (w < 0) {
         out[0] = '\0';
         return 0;

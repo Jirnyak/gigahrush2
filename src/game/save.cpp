@@ -226,10 +226,10 @@ void visit_fact(Ar& ar, F& f) {
     ar.i16(f.what.object.floor);
     ar.u32(f.what.object.id);
     ar.u32(f.what.amount);
+    ar.u32(f.value);
     ar.u32(f.duration);
     ar.u32(f.cell);
     ar.i16(f.floor);
-    ar.u16(f.room);
     ar.u8(f.what.verb);
     ar.u8(f.flags);
 }

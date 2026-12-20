@@ -5,11 +5,9 @@
 #include "core/math.h"
 #include "ecs/registry.h"
 #include "game/event_bus.h"
-#include "game/verb_table.h"
+#include "game/object_ref.h"
 
 namespace giga::game {
-
-using NpcHandle = std::uint32_t;
 
 // жертва — не человек (моб): свидетель не судит; хэндлом не бывает — поколение 0xFFF зарезервировано
 inline constexpr NpcHandle kDeedNotPerson = 0xFFFFFFFEu;

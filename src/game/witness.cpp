@@ -210,8 +210,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             }
             const std::uint64_t at = ev.tick != 0 ? ev.tick : tick;
             const Deed what{record_ref(hasVictim ? victimHandle : kInvalidHandle), 0, verb};
-            if (chron.file(at, what, npc_handle(actorId, actorRef.gen), floor,
-                           rec != nullptr ? rid : kNoRoom))
+            if (chron.file(at, what, npc_handle(actorId, actorRef.gen), floor, ev.d))
                 ++out.filed;
         }
     }

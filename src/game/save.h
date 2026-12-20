@@ -42,7 +42,7 @@ class EventBus;
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 69u;
+inline constexpr std::uint32_t kSaveVersion = 70u;
 
 
 enum class SaveError : std::uint8_t {

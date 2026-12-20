@@ -6,16 +6,12 @@
 #include <vector>
 
 #include "core/calendar.h"
+#include "game/fact.h"
 #include "game/macro_sim.h"
 #include "game/npc_pool.h"
-#include "game/object_ref.h"
-#include "game/room.h"
 #include "game/verb_table.h"
 
 namespace giga::game {
-
-// «звена нет» — не ноль: seq 0 — законный первый факт мира
-inline constexpr std::uint32_t kFactNone = 0xFFFFFFFFu;
 
 inline constexpr std::uint64_t kFactWindowBaseTicks = 32 * kMacroStepTicks;  // 8192 тиков = 65.5 с
 
@@ -45,31 +41,6 @@ constexpr std::uint64_t fact_window_max() {
 }
 inline constexpr std::uint64_t kFactWindowMax = fact_window_max();
 
-inline constexpr std::uint32_t kFactForever = 0xFFFFFFFFu;
-inline constexpr std::uint32_t kFactNoCell = 0xFFFFFFFFu;
-inline constexpr std::uint8_t kFactAnnounced = 1u << 0;
-inline constexpr std::uint8_t kFactPlanned = 1u << 1;
-inline constexpr std::uint8_t kFactBegun = 1u << 2;
-
-struct Fact {
-    std::uint64_t tick = 0;
-    std::uint32_t seq = 0;
-    NpcHandle subject = kInvalidHandle; // хэндл, не номер: слот пула переиспользуется
-    Deed what{};
-    std::uint32_t duration = 0;
-    std::uint32_t cell = kFactNoCell;
-    std::int16_t floor = 0;
-    RoomId room = kNoRoom;
-    std::uint8_t flags = 0;
-};
-
-// LE wire width without padding: 8+4+4+(1+2+4)+4+4+4+2+2+1+1.
-inline constexpr std::size_t kFactWire = 41;
-
-constexpr bool fact_running(const Fact& f, std::uint64_t now) {
-    return f.tick <= now && (f.duration == kFactForever || now - f.tick < f.duration);
-}
-
 class Chronicle {
 public:
     static constexpr std::uint32_t kCapacity = 4096;
@@ -79,13 +50,13 @@ public:
 
     bool put(const Fact& f);
     bool file(std::uint64_t tick, const Deed& what, NpcHandle subject, std::int16_t floor,
-              RoomId room) {
+              std::uint32_t value) {
         Fact f;
         f.tick = tick;
         f.what = what;
         f.subject = subject;
         f.floor = floor;
-        f.room = room;
+        f.value = value;
         return put(f);
     }
     bool plan(const Fact& f);
@@ -143,10 +114,6 @@ std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
                       char* out, std::size_t cap);
 
 } // namespace giga::game
-
-#include "core/row_law.h"
-
-GIGA_ROW_BYTES(giga::game::Fact, 48);
 
 #include "core/po2.h"
 

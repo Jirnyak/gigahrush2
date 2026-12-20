@@ -30,9 +30,6 @@ inline constexpr std::uint32_t kNpcGenBits = 32u - kNpcPoolBits;          // 12
 inline constexpr std::uint32_t kNpcGenMask = (1u << kNpcGenBits) - 1u;    // 0xFFF
 inline constexpr std::uint16_t kInvalidGen = static_cast<std::uint16_t>(kNpcGenMask);
 
-using NpcHandle = std::uint32_t;
-inline constexpr NpcHandle kInvalidHandle = 0xFFFFFFFFu;
-
 inline constexpr NpcHandle npc_handle(NpcId id, std::uint16_t gen) {
     return (static_cast<NpcHandle>(gen & kNpcGenMask) << kNpcPoolBits) |
            (id & kNpcIdMask);

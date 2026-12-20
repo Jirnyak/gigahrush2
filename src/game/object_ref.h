@@ -18,6 +18,9 @@ enum class ObjectKind : std::uint8_t {
     Count
 };
 
+using NpcHandle = std::uint32_t;
+inline constexpr NpcHandle kInvalidHandle = 0xFFFFFFFFu;
+
 struct ObjectRef {
     ObjectKind kind = ObjectKind::None;
     std::uint8_t pad_ = 0;
