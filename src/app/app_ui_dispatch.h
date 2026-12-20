@@ -25,6 +25,9 @@ struct IntroFx;
 struct InvUiState;
 struct JournalRow;
 struct UiShell;
+namespace audio {
+class AudioSystem;
+}
 namespace game {
 struct AiTick;
 class Chronicle;
@@ -198,6 +201,8 @@ struct GameUiDispatchCtx {
     bool& reincarnateWanted;
     bool& pauseMenuReturnWanted;
     std::uint32_t& introBlink;
+
+    audio::AudioSystem* audioSys = nullptr;
 
     void* cbUser = nullptr;
     void (*refreshConsoleCtx)(void*) = nullptr;

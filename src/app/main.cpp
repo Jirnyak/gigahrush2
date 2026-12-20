@@ -1942,6 +1942,7 @@ int main(int argc, char** argv) {
                 .reincarnateWanted = reincarnateWanted,
                 .pauseMenuReturnWanted = pauseMenuReturnWanted,
                 .introBlink = introBlink,
+                .audioSys = &audioSys,
                 .cbUser = &uiCb,
                 .refreshConsoleCtx =
                     [](void* u) {
