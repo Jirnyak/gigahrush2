@@ -61,17 +61,11 @@ SITUATIONS = [
     "AMBIENT", "HUNGER", "THIRST", "SLEEP", "RELIEF", "WOUNDED", "FEAR",
     "COMBAT", "HIDE", "FOG", "AFTER", "SOCIAL", "WORK",
 ]
-# Stub of the text road "phrase -> line": the runtime keys a line by the VERB of the
-# said phrase, the table keys it by situation. Until the column names verbs, this
-# map is the bridge: a verb of data/verbs.csv -> the situation whose lines render it.
-# A verb not named here, and a phrase with no verb, render as BACKGROUND.
+# Stub of the text road "phrase -> line": data/speech_verbs.csv names, per verb of
+# data/verbs.csv, the situation whose lines render it. A verb not named there, and a
+# phrase with no verb, render as BACKGROUND.
 BACKGROUND = "AMBIENT"
-VERB_LINES = {
-    "eat": "HUNGER", "drink": "THIRST", "sleep": "SLEEP", "toilet": "RELIEF",
-    "heal": "WOUNDED", "flee": "FEAR", "safety": "FEAR", "combat": "COMBAT",
-    "shelter": "HIDE", "social": "SOCIAL", "work": "WORK", "patrol": "WORK",
-    "samosbor_end": "AFTER",
-}
+SPEECH_VERBS_CSV = os.path.join(REPO, "data", "speech_verbs.csv")
 
 # Societies of data/factions.csv in row order — the order of `enum class Faction`.
 # ANY is the wildcard slot and sorts LAST within a situation, which is what lets
@@ -170,11 +164,18 @@ def main():
     cond_ids = load_id_map(COND_CSV_PATH)
     verb_ids = load_id_map(VERB_CSV_PATH)
     verbs = load_ids(VERB_CSV_PATH)
-    for verb, sit in VERB_LINES.items():
-        if verb not in verb_ids:
-            die("VERB_LINES names verb %r, not a row of data/verbs.csv" % verb)
-        if sit not in SITUATIONS:
-            die("VERB_LINES maps %r to unknown situation %r" % (verb, sit))
+    verb_lines = {}
+    with open(SPEECH_VERBS_CSV, encoding="utf-8", newline="") as fh:
+        for r in csv.DictReader(fh):
+            verb = (r["verb"] or "").strip()
+            sit = (r["situation"] or "").strip()
+            if verb not in verb_ids:
+                die("speech_verbs.csv names verb %r, not a row of data/verbs.csv" % verb)
+            if sit not in SITUATIONS:
+                die("speech_verbs.csv maps %r to unknown situation %r" % (verb, sit))
+            if verb in verb_lines:
+                die("speech_verbs.csv names verb %r twice" % verb)
+            verb_lines[verb] = sit
     sidecar = load_sidecar_meta()
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
@@ -314,7 +315,7 @@ def main():
 
     bucket_rows = []
     for verb in ["(none)"] + verbs:
-        sit = VERB_LINES.get(verb, BACKGROUND)
+        sit = verb_lines.get(verb, BACKGROUND)
         si = SITUATIONS.index(sit)
         cells = []
         for slot in range(ANY_SLOT + 1):

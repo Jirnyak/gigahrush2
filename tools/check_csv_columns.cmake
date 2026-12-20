@@ -188,6 +188,9 @@ set(GIGA_CSV_UNCOVERED
     "mobs.csv"
     "particles.csv"
     "speech_lines.csv"
+    # `speech_verbs.csv` — мост «глагол фразы → ситуация строк реплик» для заглушки дороги текста:
+    # его читает только генератор таблицы реплик, символа-читателя в src/ нет — непокрыта честно.
+    "speech_verbs.csv"
     "textures.csv"
     # `transitions.csv` (таблица переходов «материал → материал при условии»,
     # CANON S16, владелец 2026-12-01) — как `materials.csv`: её столбцы читает

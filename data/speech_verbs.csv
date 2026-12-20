@@ -1,0 +1,14 @@
+verb,situation,note
+eat,HUNGER,поесть — реплики голода
+drink,THIRST,попить — реплики жажды
+sleep,SLEEP,спать — реплики усталости
+toilet,RELIEF,сортир — реплики нужды
+heal,WOUNDED,лечить — реплики раненого
+flee,FEAR,бегство — реплики страха
+safety,FEAR,искать безопасность — реплики страха
+combat,COMBAT,бой — боевые реплики
+shelter,HIDE,укрыться — реплики укрытия
+social,SOCIAL,общаться — болтовня
+work,WORK,работа — рабочие реплики
+patrol,WORK,патруль — рабочие реплики
+samosbor_end,AFTER,самосбор отгулял — реплики после
