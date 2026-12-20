@@ -6,6 +6,9 @@
 #include "core/table_guard.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
+#include "game/effect.h"
+#include "game/object_ref.h"
+#include "game/verb_table.h"
 #include "world/level_stack.h"
 #include "world/los.h"
 
@@ -29,6 +32,14 @@ struct LampTable;
 inline constexpr float kLightDarkFloor = 0.12f;
 inline constexpr float kLightHalfSat = 0.30f;
 inline constexpr float kSightCloseFloorM = 1.75f;
+
+inline float deed_level_db(const Registry& reg, Entity actor, VerbId verb, std::uint64_t tick) {
+    if (verb >= kVerbCount || kVerbSound[verb] >= SoundRow::Count) return 0.0f;
+    const float db = sound_def(kVerbSound[verb]).levelDb;
+    const float q = body_quantity(reg, actor, Quantity::Noise, tick);
+    if (!(db > 0.0f) || !std::isfinite(q) || !(q > 0.0f)) return 0.0f;
+    return db + 20.0f * std::log10(q);
+}
 
 inline float perceive_light_factor(float light) {
     if (!std::isfinite(light) || !(light > 0.0f)) return kLightDarkFloor;

@@ -49,7 +49,8 @@ body_eye                     # мозг: beast,resident
 BrainCtx                     # мозг: beast,input,resident
 BrainSelf                    # мозг: beast,input,resident
 Claim                        # мозг: resident
-claim_say                    # мозг: resident
+claim_do                     # мозг: resident
+claim_utter                  # мозг: resident
 claim_zone                   # мозг: resident
 
 # --- game/brain_table.h

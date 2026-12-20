@@ -45,6 +45,7 @@ inline Decider decider_of(const Registry& reg, Entity e) {
 
 struct Claim {
     Deed what{};
+    Deed say{};
 };
 
 inline void claim_put(Registry& reg, Entity e) { reg.emplace_or_replace<Claim>(e); }
@@ -65,10 +66,12 @@ inline RoomId claim_zone(const Claim& c) {
                                                   : kNoRoom;
 }
 
-inline void claim_say(Claim& c, VerbId verb, RoomId zone) {
+inline void claim_do(Claim& c, VerbId verb, RoomId zone) {
     c.what = Deed{zone == kNoRoom ? ObjectRef{} : ObjectRef{ObjectKind::Zone, {}, 0, zone}, 0,
                   verb};
 }
+
+inline void claim_utter(Claim& c, const Deed& phrase) { c.say = phrase; }
 
 struct BrainCtx {
     Registry& reg;
@@ -98,4 +101,4 @@ struct BrainSelf {
 
 }
 
-GIGA_ROW_BYTES(giga::game::Claim, 16);
+GIGA_ROW_BYTES(giga::game::Claim, 32);

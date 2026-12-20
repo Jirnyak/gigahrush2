@@ -35,6 +35,7 @@ constexpr std::uint32_t kHashGolden = 0x9e3779b9u;
 constexpr float kSwitchMargin = 7.0f;
 constexpr float kRethinkBaseSec = 1.5f;
 constexpr float kRethinkSpreadSec = 2.5f; // + rand01*spread -> [1.5, 4.0]
+constexpr float kSayEverySec = 20.0f;
 constexpr float kStickBase = 5.0f;
 constexpr float kStickCap = 7.0f;
 constexpr float kStickPerSec = 0.18f;
@@ -515,7 +516,7 @@ void rethink(BrainCtx& c, BrainSelf& s) {
 
         const std::uint8_t next = select_verb(scores, claim.what.verb);
         if (next != claim.what.verb) {
-            claim_say(claim, next, errand_verb(next) ? claim_zone(claim) : kNoRoom);
+            claim_do(claim, next, errand_verb(next) ? claim_zone(claim) : kNoRoom);
             word_f32_set(words, kResidentWordStateTimer, 0.0f);
         }
         word_f32_set(words, kResidentWordNextDecision, static_cast<float>(
@@ -1156,7 +1157,7 @@ void errand(BrainCtx& c, BrainSelf& s) {
     RoomId room = claim_zone(claim);
     const auto set_room = [&](RoomId to) {
         room = to;
-        claim_say(claim, claim.what.verb, to);
+        claim_do(claim, claim.what.verb, to);
     };
     const auto set_next_pick = [&words](float at) {
         word_f32_set(words, kResidentWordNextPick, at);
@@ -1303,10 +1304,21 @@ void wander(BrainCtx& c, BrainSelf& s) {
     s.words.w[kResidentWordWanderLeg] = leg_word(wt);
 }
 
+void say(BrainCtx& c, BrainSelf& s, const Claim& was) {
+    if (s.claim.what == was.what || s.claim.what.verb >= kVerbCount ||
+        was.what.verb >= kVerbCount)
+        return;
+    if (c.now < static_cast<double>(word_f32(s.words, kResidentWordNextSay))) return;
+    claim_utter(s.claim, s.claim.what);
+    word_f32_set(s.words, kResidentWordNextSay,
+                 static_cast<float>(c.now + static_cast<double>(kSayEverySec)));
+}
+
 } // namespace
 
 void resident_think(BrainCtx& c, BrainSelf& s) {
     if (!c.pool.valid(s.id)) return;
+    const Claim was = s.claim;
     sense(c, s);
     rethink(c, s);
     equip(c, s);
@@ -1314,6 +1326,7 @@ void resident_think(BrainCtx& c, BrainSelf& s) {
     patrol(c, s);
     errand(c, s);
     wander(c, s);
+    say(c, s, was);
 }
 
 } // namespace giga::game

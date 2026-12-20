@@ -16,10 +16,12 @@
 #include "ecs/components.h"
 #include "game/anomaly_modules.h"
 #include "game/design_plan_table.h"
+#include "game/body_frame.h"
 #include "game/body_pose.h"
 #include "game/body_pose_step.h"
 #include "game/brain_modules.h"
 #include "game/container.h"
+#include "game/deed.h"
 #include "game/door_crowd.h"
 #include "game/effect.h"
 #include "game/elevator.h"
@@ -32,6 +34,8 @@
 #include "game/interactor.h"
 #include "game/loot.h"
 #include "game/needs_step.h"
+#include "game/noise.h"
+#include "game/perceive.h"
 #include "game/persona_table.h"
 #include "game/population.h"
 #include "game/room_supply.h"
@@ -418,6 +422,23 @@ void step_occupancy(Core& c) {
     }
 }
 
+void claim_said(ActiveFloor& f, const GravityFrame& gf, Entity e, Claim& claim,
+                std::uint64_t tick) {
+    if (claim.say.verb >= kVerbCount) return;
+    const Deed said = say_deed(claim.say);
+    claim.say = Deed{};
+    if (f.reg.any_of<Dead, Corpse>(e)) return;
+    const Transform& tr = f.reg.get<const Transform>(e);
+    const AABB* box = f.reg.try_get<const AABB>(e);
+    const vec3 at = box != nullptr ? body_eye(tr.pos, box->half, gf) : tr.pos;
+    deed_publish(f.bus, said, e, at, tick);
+    NoiseProfile voice = sound_noise(kVerbSound[kVerbSay]);
+    voice.levelDb = deed_level_db(f.reg, e, kVerbSay, tick);
+    if (voice.levelDb > 0.0f)
+        (void)noise_publish(f.noise, f.layer, at, voice,
+                            noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e))));
+}
+
 void step_brains(Core& c) {
     ActiveFloor& f = c.floor;
     Registry& reg = f.reg;
@@ -456,10 +477,12 @@ void step_brains(Core& c) {
             BrainSelf self{e, nr->id, pool.brain(nr->id), claim_of(reg, e), pool.words(nr->id),
                            seat};
             (seat != nullptr ? kBrainModules[kInputModule] : brain_think(self.brain))(ctx, self);
+            claim_said(f, ctx.gf, e, self.claim, ctx.tick);
         } else if (const MobRef* mr = reg.try_get<const MobRef>(e)) {
             BrainSelf self{e, kInvalidNpc, mob_brain(mr->kind), claim_of(reg, e),
                            body_words(reg, e), seat};
             (seat != nullptr ? kBrainModules[kInputModule] : brain_think(self.brain))(ctx, self);
+            claim_said(f, ctx.gf, e, self.claim, ctx.tick);
         }
     }
 }
