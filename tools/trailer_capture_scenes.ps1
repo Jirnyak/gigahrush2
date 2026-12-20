@@ -16,8 +16,8 @@
 
 [CmdletBinding()]
 param(
-    [string]$ExePath = "C:\gigahrush2\build-win\gigahrush2.exe",
-    [string]$OutDir = "C:\gigahrush2\Temp\trailer_previews",
+    [string]$ExePath = (Join-Path (Split-Path -Parent $PSScriptRoot) "build-win\gigahrush2.exe"),
+    [string]$OutDir = (Join-Path (Split-Path -Parent $PSScriptRoot) "Temp\trailer_previews"),
     [object[]]$Scenes = @(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14),
     [ValidateSet("Preview", "Live")]
     [string]$Mode = "Preview",
