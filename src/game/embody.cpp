@@ -5,6 +5,7 @@
 #include "game/appearance.h"
 #include "game/body_const.h"
 #include "game/body_pose.h"
+#include "game/effect.h"
 #include "world/gravity.h"
 #include "game/faction.h"
 #include "game/prop_system.h"
@@ -85,6 +86,17 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     reg.emplace<Climb>(e, climb);
 
     reg.emplace<RpgStats>(e, pool.rpg(id));
+    // без выбранного надетого компонента нет: читатели отличают «не выбирал» от «выбрал пустое»
+    if (const Equipped& worn = pool.equipped(id);
+        worn.at != equip_cells_none() || worn.off != 0)
+        reg.emplace<Equipped>(e, worn);
+    const EffectSlots& terms = pool.effects(id);
+    for (const std::uint64_t until : terms.until)
+        if (until != 0) {
+            // тик 0: замок хода ставится по сроку как есть, истёкший срок замком не служит
+            effect_restore(reg, e, terms, 0);
+            break;
+        }
 
     reg.emplace<Renderable>(e, Renderable{faction_color(pool.faction(id), id)});
     reg.emplace<BodyPlan>(e, BodyPlan{FormId::Humanoid});
@@ -98,29 +110,33 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     return e;
 }
 
+static void body_to_row(const Registry& reg, NpcPool& pool, NpcId id, Entity e) {
+    if (const Transform* tr = reg.try_get<const Transform>(e)) {
+        pool.cx(id) = cell_of_body(tr->pos.x);
+        pool.cy(id) = cell_of_body(tr->pos.y);
+        pool.cz(id) = cell_of_body(tr->pos.z);
+    }
+    if (const RpgStats* rs = reg.try_get<const RpgStats>(e)) pool.rpg(id) = *rs;
+    const Equipped* worn = reg.try_get<const Equipped>(e);
+    pool.equipped(id) = worn != nullptr ? *worn : Equipped{};
+    const EffectSlots* terms = reg.try_get<const EffectSlots>(e);
+    pool.effects(id) = terms != nullptr ? *terms : EffectSlots{};
+}
+
 void sheets_to_rows(const Registry& reg, NpcPool& pool) {
-    auto view = reg.view<const NpcRef, const RpgStats>();
+    auto view = reg.view<const NpcRef>();
     for (auto e : view) {
         const NpcRef& ref = view.get<const NpcRef>(e);
         if (!npc_ref_current(pool, ref)) continue;
-        pool.rpg(ref.id) = view.get<const RpgStats>(e);
+        body_to_row(reg, pool, ref.id, e);
     }
 }
 
 void fold_back(Registry& reg, NpcPool& pool, const NpcRef& ref, Entity e) {
     const NpcId id = ref.id;
     if (npc_ref_current(pool, ref) && reg.valid(e)) {
-        // Freeze the live state back into the cold record: position -> macro
-        // cell (clamped into the 0..255 cell range), then de-embody.
-        if (auto* tr = reg.try_get<Transform>(e)) {
-            pool.cx(id) = cell_of_body(tr->pos.x);
-            pool.cy(id) = cell_of_body(tr->pos.y);
-            pool.cz(id) = cell_of_body(tr->pos.z);
-        }
-        if (const RpgStats* rs = reg.try_get<const RpgStats>(e)) {
-            pool.rpg(id) = *rs;
-            if (pool.hp(id) > pool.max_hp(id)) pool.hp(id) = pool.max_hp(id);
-        }
+        body_to_row(reg, pool, id, e);
+        if (pool.hp(id) > pool.max_hp(id)) pool.hp(id) = pool.max_hp(id);
         pool.set_embodied(id, false);
         pool.set_player(id, false);
     }

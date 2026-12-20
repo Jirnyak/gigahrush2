@@ -42,7 +42,7 @@ class EventBus;
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 66u;
+inline constexpr std::uint32_t kSaveVersion = 67u;
 
 
 enum class SaveError : std::uint8_t {
@@ -115,8 +115,8 @@ static_assert(kSaveFixedWire == 695 + kCraftingWire + kEffectWire,
               "kSaveVersion в той же правке");
 
 inline constexpr std::uint32_t kMaxFloorRecords = 65536u;
-// 2^20 строк × (797 Б записи + 9 Б макропопа + 24 Б пути) ≈ 830 МиБ; 896 — с запасом
-inline constexpr std::uint32_t kMaxMacroBytes = 896u * 1024u * 1024u;
+// 2^20 строк × (901 Б записи + 9 Б макропопа + 24 Б пути) ≈ 934 МиБ; 1024 — с запасом
+inline constexpr std::uint32_t kMaxMacroBytes = 1024u * 1024u * 1024u;
 // The faction matrix rides fixed-size: 64 signed bytes ([faction_relations.h]).
 inline constexpr std::size_t kFactionWire =
     kRelFactionCount * kRelFactionCount;

@@ -130,8 +130,6 @@ Entity embody_as_player(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     if (e == entt::null) return e;
 
     take_pult(reg, pool, e, id);
-
-    reg.emplace_or_replace<Equipped>(e, Equipped{});
     return e;
 }
 
@@ -242,7 +240,6 @@ ReincarnateResult reincarnate_transfer(Registry& reg, NpcPool& pool,
     Entity hostEnt = find_live_host_entity(reg, pool, pick.hostId, layer);
     if (hostEnt != entt::null) {
         take_pult(reg, pool, hostEnt, pick.hostId);
-        (void)reg.get_or_emplace<Equipped>(hostEnt);
         out.freshlyEmbodied = false;
     } else {
         hostEnt = embody_as_player(reg, pool, pick.hostId, layer);

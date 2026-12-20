@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "game/core.h"
+#include "game/embody.h"
 #include "game/npc_ref.h"
 #include "game/world_passport.h"
 
@@ -26,6 +27,15 @@ std::vector<std::uint8_t> floor_record(game::Core& core, const char* when) {
     std::fprintf(stderr, "[otpechatok] %s: запись этажа %d — %zu Б, отпечаток %016llx\n",
                  when, core.floor.number, out.size(),
                  static_cast<unsigned long long>(fnv64(out)));
+    return out;
+}
+
+std::vector<std::uint8_t> world_record(game::Core& core, const char* when) {
+    game::sheets_to_rows(core.floor.reg, core.tower.pool);
+    std::vector<std::uint8_t> out;
+    core.tower.sim.dump(core.tower.pool, core.tower.floors, out);
+    std::fprintf(stderr, "[otpechatok] %s: запись мира (макропоп) — %zu Б, отпечаток %016llx\n",
+                 when, out.size(), static_cast<unsigned long long>(fnv64(out)));
     return out;
 }
 
@@ -95,6 +105,7 @@ int main(int argc, char** argv) {
                  static_cast<unsigned long long>(tick), tickMs,
                  ticks > 0 ? tickMs / static_cast<double>(ticks) : 0.0);
 
+    const std::vector<std::uint8_t> world = world_record(core, "после тиков");
     const std::vector<std::uint8_t> folded = floor_record(core, "после тиков");
     const game::NpcRef* seat = f.reg.try_get<const game::NpcRef>(f.player);
     const game::NpcId seatId = seat != nullptr ? seat->id : game::kInvalidNpc;
@@ -104,6 +115,9 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "[headless] этаж %d не поднят из записи\n", floor);
         return 1;
     }
+    const std::vector<std::uint8_t> worldAgain = world_record(core, "после подъёма из записи");
     const std::vector<std::uint8_t> raised = floor_record(core, "после подъёма из записи");
-    return same_record(folded, raised, "свернуть и поднять") ? 0 : 2;
+    const bool floorSame = same_record(folded, raised, "свернуть и поднять, запись этажа");
+    const bool worldSame = same_record(world, worldAgain, "свернуть и поднять, запись мира");
+    return floorSame && worldSame ? 0 : 2;
 }

@@ -100,6 +100,8 @@ void NpcPool::reset_row(NpcId id) {
     heightMm_[id] = 0;
     inv_[id] = Inventory{};
     needs_[id] = Needs{};
+    worn_[id] = Equipped{};
+    effects_[id] = EffectSlots{};
     age_[id] = 0;
     sex_[id] = SexUnset;
     look_[id] = 0;
@@ -127,6 +129,7 @@ NpcId NpcPool::spawn() {
     NpcId id = count_++;
     rpg_[id] = RpgStats{};
     inv_[id] = Inventory{};
+    worn_[id] = Equipped{};
     rel_[id].fill(Relationship{});
     flags_[id] = NpcAlive;
     ++alive_;

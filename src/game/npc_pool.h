@@ -10,6 +10,8 @@
 
 #include "game/inventory.h"
 #include "game/brain_table.h"
+#include "game/effect_slots.h"
+#include "game/equip.h"
 #include "game/object_ref.h"
 #include "game/faction.h"
 #include "game/rpg.h"
@@ -300,6 +302,10 @@ public:
     // body swap an elevator ride performs ([needs.h]).
     Needs&         needs(NpcId id)     { return needs_[id]; }
     const Needs&   needs(NpcId id) const { return needs_[id]; }
+    Equipped&      equipped(NpcId id)  { return worn_[id]; }
+    const Equipped& equipped(NpcId id) const { return worn_[id]; }
+    EffectSlots&   effects(NpcId id)   { return effects_[id]; }
+    const EffectSlots& effects(NpcId id) const { return effects_[id]; }
     const std::array<Relationship, kRelSlots>* relations_if_present(NpcId id) const;
     bool set_relation(NpcId a, NpcId b, std::int16_t affinity,
                       RelKind kind = RelKind::None, std::uint8_t days = 0);
@@ -329,6 +335,8 @@ private:
         f(p.rel_);
         f(p.inv_);
         f(p.needs_);
+        f(p.worn_);
+        f(p.effects_);
         f(p.gen_);
         f(p.nextFree_);
     }
@@ -386,6 +394,8 @@ private:
     NpcColumn<std::array<Relationship, kRelSlots>> rel_;
     NpcColumn<Inventory> inv_;
     NpcColumn<Needs> needs_;
+    NpcColumn<Equipped> worn_;
+    NpcColumn<EffectSlots> effects_;
 
     std::uint32_t alive_ = 0;
 
