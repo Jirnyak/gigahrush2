@@ -1598,7 +1598,10 @@ void generate_khrushi_floor(World& world, int number, std::uint32_t seed) {
     stamp_avenue_gantries(g, sm);
 }
 
-std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out) {
+namespace {
+
+template <class Visit>
+void kh_room_plan(int number, std::uint32_t seed, Visit&& visit) {
     CityPlan plan;
     build_city_plan(plan, seed, number);
 
@@ -1628,7 +1631,6 @@ std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     declShelter[kVerbStore] = 15;
     declShelter[kVerbShelter] = 24;
 
-    std::uint32_t n = 0;
     for (const Building& b : plan.bldgs) {
         const int sections = building_sections(b);
         const int nStoreys = static_cast<int>(b.storeys);
@@ -1674,13 +1676,8 @@ std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out) {
                             (s == 0 && fr.role == kFlatPantry);
                         const std::uint16_t tags =
                             isShelter ? kRoomTagHermetic : 0u;
-                        const std::uint16_t owner =
-                            floor_room_owner(seed, number, n, tags);
-                        if (room_declare(out, &box, 1, tags, owner,
-                                         isShelter ? declShelter
-                                                   : declared[fr.role]) !=
-                            kNoRoom)
-                            ++n;
+                        visit(box, tags,
+                              isShelter ? declShelter : declared[fr.role]);
                     }
                 }
             }
@@ -1698,10 +1695,7 @@ std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out) {
                 static_cast<std::uint8_t>(wrap_macro(cy - 2)),
                 static_cast<std::uint8_t>(kKhrushiGroundCoord),
                 24u, 4u, 2u};
-            const std::uint16_t ownerX =
-                floor_room_owner(seed, number, n, 0u);
-            if (room_declare(out, &aveX, 1, 0u, ownerX, declAve) != kNoRoom)
-                ++n;
+            visit(aveX, 0u, declAve);
         }
     }
     for (int nj = 0; nj < kLatticeDim; nj += 2) {
@@ -1713,10 +1707,7 @@ std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out) {
                 static_cast<std::uint8_t>(wrap_macro(cy + 4)),
                 static_cast<std::uint8_t>(kKhrushiGroundCoord),
                 4u, 24u, 2u};
-            const std::uint16_t ownerY =
-                floor_room_owner(seed, number, n, 0u);
-            if (room_declare(out, &aveY, 1, 0u, ownerY, declAve) != kNoRoom)
-                ++n;
+            visit(aveY, 0u, declAve);
         }
     }
 
@@ -1757,16 +1748,30 @@ std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out) {
             };
             const std::int16_t* svcDecl[5] = {
                 declWorkshop, declCommKitchen, declOuthouse, declYard, declHut};
-            for (int r = 0; r < 5; ++r) {
-                const std::uint16_t owner =
-                    floor_room_owner(seed, number, n, 0u);
-                if (room_declare(out, &svc[r], 1, 0u, owner, svcDecl[r]) !=
-                    kNoRoom)
-                    ++n;
-            }
+            for (int r = 0; r < 5; ++r) visit(svc[r], 0u, svcDecl[r]);
         }
     }
+}
+
+}
+
+std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out) {
+    std::uint32_t n = 0;
+    kh_room_plan(number, seed,
+                 [&](const RoomBox& box, std::uint16_t tags, const std::int16_t* decl) {
+                     const std::uint16_t owner = floor_room_owner(seed, number, n, tags);
+                     if (room_declare(out, &box, 1, tags, owner, decl) != kNoRoom) ++n;
+                 });
     return n;
+}
+
+std::uint32_t khrushi_room_boxes(int number, std::uint32_t seed,
+                                 std::vector<RoomBox>& out) {
+    const std::size_t before = out.size();
+    kh_room_plan(number, seed, [&](const RoomBox& box, std::uint16_t, const std::int16_t*) {
+        out.push_back(box);
+    });
+    return static_cast<std::uint32_t>(out.size() - before);
 }
 
 }

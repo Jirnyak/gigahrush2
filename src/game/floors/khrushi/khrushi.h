@@ -40,6 +40,9 @@ std::uint32_t khrushi_doorways(int number, std::uint32_t seed,
 struct FloorRooms;
 std::uint32_t khrushi_rooms(int number, std::uint32_t seed, FloorRooms& out);
 
+std::uint32_t khrushi_room_boxes(int number, std::uint32_t seed,
+                                 std::vector<RoomBox>& out);
+
 struct KhrushiPole {
     std::uint8_t x, y;
     std::int8_t dx, dy;

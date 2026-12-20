@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <numeric>
 #include <utility>
 #include <vector>
 
@@ -2580,6 +2581,86 @@ std::uint16_t kh_free_box(const MacroGrid& g, int ax, int ay, int az) {
     return 0;
 }
 
+namespace {
+
+constexpr std::uint32_t kKhResidentArea = 8;
+constexpr int kKhBodyAtoms = 4;
+constexpr int kKhBodyRise = 8;
+constexpr int kKhFootPad = 4;
+constexpr int kKhFootSolid = 12;
+constexpr int kKhFootSpots[5][2] = {{4, 4}, {2, 2}, {6, 6}, {2, 6}, {6, 2}};
+
+bool kh_pt_solid(const MacroGrid& g, const GravityFrame& f, const int (&foot)[3], int da,
+                 int db, int du) {
+    const int n = kMacroDim * kSubDim;
+    int p[3] = {foot[0], foot[1], foot[2]};
+    p[f.tanA] += da;
+    p[f.tanB] += db;
+    p[f.axis] += du * f.upSign;
+    for (int& c : p) c = wrapi(c, n);
+    return g.mask(p[0] / kSubDim, p[1] / kSubDim, p[2] / kSubDim)
+        .test(sub_bit(p[0] % kSubDim, p[1] % kSubDim, p[2] % kSubDim));
+}
+
+bool kh_pt_stands(const MacroGrid& g, const GravityFrame& f, const int (&foot)[3]) {
+    if (kh_pt_solid(g, f, foot, 0, 0, 0) || !kh_pt_solid(g, f, foot, 0, 0, -1)) return false;
+    for (int sa = -kKhFootPad / 2; sa < 0; ++sa)
+        for (int sb = -kKhFootPad / 2; sb < 0; ++sb) {
+            int solid = 0;
+            for (int da = sa; da < sa + kKhFootPad; ++da)
+                for (int db = sb; db < sb + kKhFootPad; ++db)
+                    if (kh_pt_solid(g, f, foot, da, db, -1)) ++solid;
+            if (solid < kKhFootSolid) return false;
+        }
+    for (int du = 0; du < kKhBodyRise; ++du)
+        for (int da = -kKhBodyAtoms / 2; da <= kKhBodyAtoms / 2; ++da)
+            for (int db = -kKhBodyAtoms / 2; db <= kKhBodyAtoms / 2; ++db)
+                if (kh_pt_solid(g, f, foot, da, db, du)) return false;
+    return true;
+}
+
+std::uint32_t kh_room_residents(const MacroGrid& g, const GravityFrame& f, const RoomBox& box,
+                                std::uint32_t key, SpawnPoints& out) {
+    const int o[3] = {box.x, box.y, box.z};
+    const int s[3] = {box.sx, box.sy, box.sz};
+    const std::uint32_t na = static_cast<std::uint32_t>(s[f.tanA]);
+    const std::uint32_t cols = na * static_cast<std::uint32_t>(s[f.tanB]);
+    if (cols == 0) return 0;
+    const std::uint32_t want = std::max(1u, cols / kKhResidentArea);
+    std::uint32_t stride = cols * 618u / 1000u;
+    if (stride == 0) stride = 1;
+    while (std::gcd(stride, cols) != 1u) ++stride;
+    const std::uint32_t start = hash_u32(key) % cols;
+    const int rise = s[f.axis] * kSubDim;
+    const int bottom = f.upSign > 0 ? o[f.axis] * kSubDim : o[f.axis] * kSubDim + rise - 1;
+    std::uint32_t placed = 0;
+    for (std::uint32_t k = 0; k < cols && placed < want; ++k) {
+        const std::uint32_t col =
+            static_cast<std::uint32_t>((start + static_cast<std::uint64_t>(k) * stride) % cols);
+        const int ca = o[f.tanA] + static_cast<int>(col % na);
+        const int cb = o[f.tanB] + static_cast<int>(col / na);
+        if (fast_hub_near(ca, cb) >= 0) continue;
+        int foot[3] = {};
+        bool found = false;
+        for (const auto& spot : kKhFootSpots) {
+            for (int du = 0; du < rise && !found; ++du) {
+                foot[f.tanA] = ca * kSubDim + spot[0];
+                foot[f.tanB] = cb * kSubDim + spot[1];
+                foot[f.axis] = bottom + du * f.upSign;
+                found = kh_pt_stands(g, f, foot);
+            }
+            if (found) break;
+        }
+        if (!found) continue;
+        if (!spawn_point(out, place_of_atoms(foot[0], foot[1], foot[2]), SpawnWho::Resident))
+            break;
+        ++placed;
+    }
+    return placed;
+}
+
+}
+
 std::uint32_t khrushi_points(const World& world, int number, std::uint32_t seed,
                              SpawnPoints& out) {
     std::vector<KhrushiRoof> roofs;
@@ -2608,7 +2689,16 @@ std::uint32_t khrushi_points(const World& world, int number, std::uint32_t seed,
     }
     std::printf("[khrushi] крыши: %u точек мобов на %zu крышах\n", onRoof,
                 roofs.size());
-    return onRoof;
+    const GravityFrame frame = regime_frame(kKhrushiGravity);
+    std::vector<RoomBox> boxes;
+    khrushi_room_boxes(number, seed, boxes);
+    std::uint32_t residents = 0;
+    for (std::size_t i = 0; i < boxes.size(); ++i)
+        residents += kh_room_residents(
+            world.grid(), frame, boxes[i],
+            seed ^ (static_cast<std::uint32_t>(i) * 0x9E3779B9u) ^ 0x52455349u, out);
+    std::printf("[khrushi] жители: %u точек в %zu комнатах\n", residents, boxes.size());
+    return onRoof + residents;
 }
 
 }
