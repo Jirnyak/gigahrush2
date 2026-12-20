@@ -1439,14 +1439,14 @@ int main(int argc, char** argv) {
                     std::fprintf(stderr,
                                  "[aimem] STEP tick=%llu layer=%u seen=%u replan=%u "
                                  "own_ai=%u own_wander=%u "
-                                 "recall=%u filed=%u fled=%u "
+                                 "recall=%u filed=%u fled=%u grudge=%u "
                                  "rows=%u writes=%u coal=%u evict=%u bytes=%zu\n",
                                  static_cast<unsigned long long>(doneTick),
                                  static_cast<unsigned>(activeLayer),
                                  aiTick.considered, aiTick.replanned,
                                  aiTick.aiOwned, aiTick.wanderOwned,
                                  aiTick.recalled, aiTick.remembered,
-                                 aiTick.memoryFled, aiMem.rows(),
+                                 aiTick.memoryFled, aiTick.grudges, aiMem.rows(),
                                  aiMem.writes(), aiMem.coalesced(),
                                  aiMem.evictions(), aiMem.resident_bytes());
                     // top-N активных глаголов, не весь словарь подряд —

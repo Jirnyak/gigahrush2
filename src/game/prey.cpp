@@ -16,7 +16,12 @@ std::uint8_t body_row(const NpcPool& pool, NpcId id) {
 bool bodies_foes(const FoeMasks& foes, const NpcPool& pool, NpcId a, NpcId b) {
     if (a == b) return false;
     if (!pool.valid(a) || !pool.valid(b)) return false;
-    return ((foes.of[body_row(pool, a)] >> body_row(pool, b)) & 1u) != 0;
+    if (((foes.of[body_row(pool, a)] >> body_row(pool, b)) & 1u) != 0) return true;
+    const auto* row = pool.relations_if_present(a);
+    if (row == nullptr) return false;
+    for (const Relationship& r : *row)
+        if (r.target == b && r.affinity <= kRelHostile) return true;
+    return false;
 }
 
 bool mob_hostile_to(const NpcPool& pool, NpcId id) {

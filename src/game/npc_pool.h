@@ -61,7 +61,7 @@ struct Relationship {
     NpcId target = kInvalidNpc;
     std::int16_t affinity = 0;
     RelKind kind = RelKind::None;
-    std::uint8_t pad = 0;
+    std::uint8_t days = 0;
 };
 static_assert(sizeof(Relationship) == 8, "Relationship must stay a tight 8-byte edge");
 static_assert(alignof(Relationship) == 4);
@@ -153,9 +153,11 @@ enum NpcFlag : std::uint8_t {
 enum NpcSex : std::uint8_t { SexUnset = 0, SexMale = 1, SexFemale = 2 };
 
 class MacroSim;
+struct MacroStep;
 
 class NpcPool {
     friend class MacroSim;
+    friend struct MacroStep;
 
 public:
     NpcPool() = default;
@@ -293,7 +295,7 @@ public:
     const Needs&   needs(NpcId id) const { return needs_[id]; }
     const std::array<Relationship, kRelSlots>* relations_if_present(NpcId id) const;
     bool set_relation(NpcId a, NpcId b, std::int16_t affinity,
-                      RelKind kind = RelKind::None);
+                      RelKind kind = RelKind::None, std::uint8_t days = 0);
     NpcId find_relation(NpcId id, RelKind kind, bool requireAlive = true) const;
     const std::array<char, kNameLen>& name(NpcId id) const;
     const std::array<char, kNameLen>& surname(NpcId id) const;

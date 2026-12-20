@@ -274,8 +274,6 @@ inline constexpr float kMemGunfireRecordUnit = 0.20f;
 // KIND so a new MemoryKind needs no new field here.
 struct MemoryRecall {
     float threat = 0.0f;   // 0..1, strongest remembered danger/hurt near this cell
-    float grudge = 0.0f;   // 0..1, strongest remembered foe
-    NpcId foe = kInvalidNpc; // who the grudge names (kInvalidNpc if none)
     // Horizontal unit vector pointing AWAY from the remembered danger centroid.
     // Only valid when `haveAway`; z is never set — v.z belongs to gravity.
     float awayX = 0.0f;
@@ -309,7 +307,6 @@ struct Perception {
     float gunfire = 0.0f;
 
     float rememberedThreat = 0.0f; // 0..1
-    float grudge = 0.0f;
 
     float localScore[kVerbCount] = {};
     float targetPenalty[kVerbCount] = {};
@@ -379,6 +376,7 @@ struct AiTick {
     std::uint32_t recalled = 0;   // bodies whose memory row was read this tick
     std::uint32_t remembered = 0; // traces filed this tick
     std::uint32_t memoryFled = 0; // bodies steered by a REMEMBERED danger cell
+    std::uint32_t grudges = 0;
     std::uint32_t byVerb[kVerbCount] = {};
 };
 

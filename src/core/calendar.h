@@ -38,6 +38,8 @@ inline constexpr float kYearSeconds =
     static_cast<float>(kYearTicks) / static_cast<float>(kSimHz);
 inline constexpr float kMacroStepYearFrac =
     1.0f / static_cast<float>(kMacroStepsPerYear);
+inline constexpr std::uint32_t kDaysPerYear = 365u;
+inline constexpr std::uint64_t kTenthsPerDay = 10ull;
 
 static_assert(kMacroStepTicks * static_cast<std::uint64_t>(kSimStepMs) == 2048ull,
               "macro step must be 2^11 ms at 125 Hz");
@@ -91,10 +93,13 @@ inline constexpr float calendar_year_frac(std::uint64_t deltaTicks) {
     return static_cast<float>(deltaTicks) / static_cast<float>(kYearTicks);
 }
 inline constexpr std::uint64_t calendar_day_tenths(std::uint64_t simTick) {
-    constexpr std::uint64_t kTenthsPerYear = 3650ull;
+    constexpr std::uint64_t kTenthsPerYear = kDaysPerYear * kTenthsPerDay;
     const std::uint64_t yrs = simTick >> kYearShift;
     const std::uint64_t rem = simTick & (kYearTicks - 1ull);
     return yrs * kTenthsPerYear + ((rem * kTenthsPerYear) >> kYearShift);
+}
+inline constexpr std::uint64_t calendar_day(std::uint64_t simTick) {
+    return calendar_day_tenths(simTick) / kTenthsPerDay;
 }
 inline constexpr WorldCalendar calendar_at(std::uint64_t simTick) {
     WorldCalendar c{};

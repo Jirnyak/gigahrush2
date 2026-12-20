@@ -4,6 +4,7 @@
 #include <cmath>
 #include <vector>
 
+#include "core/calendar.h"
 #include "core/math.h"
 #include "core/tick.h"
 #include "core/wrap.h"
@@ -38,6 +39,14 @@ namespace giga::game {
 namespace {
 
 constexpr std::uint8_t kAlarmNoiseDb = 85u;
+
+// 900 с × 125 Гц × 365 / 2^22 = 9,79 суток: обида гаснет на 10-й границе суток, живёт 9–10 суток
+constexpr std::uint64_t kGrudgeDaysWide =
+    calendar_day(static_cast<std::uint64_t>(kVerbMemTtlS[kVerbCombat]) *
+                 static_cast<std::uint64_t>(kSimHz)) +
+    1u;
+static_assert(kGrudgeDaysWide <= 255u, "срок обиды — байт слота отношений записи");
+constexpr std::uint8_t kGrudgeDays = static_cast<std::uint8_t>(kGrudgeDaysWide);
 
 struct BrainDriverCtx {
     Registry* reg = nullptr;
@@ -98,8 +107,6 @@ inline float compute_threat_pressure(const Perception& p) {
                     : giga::clamp01((16.0f - p.threatDistance) / 16.0f));
     return giga::clamp01(m);
 }
-
-// Решения памяти ключуются VerbId (data/verbs.csv): факт несёт СВОЙ глагол.
 
 float npc_combat_power(float hp, float maxHp, bool hasRanged, bool hasMelee) noexcept {
     const float hp01 = maxHp > 0.0f ? giga::clamp01(hp / maxHp) : 0.0f;
@@ -383,12 +390,7 @@ MemoryRecall ai_recall(const AiMemory& mem, NpcId id, int cx, int cy, int cz,
         if (fact_is_actor(kind)) {
             const float w = str * fresh;
             const VerbId actor = fact_verb(kind);
-            if (actor == kVerbCombat) { // бывший MemFoe: обида называет врага
-                if (w > out.grudge) {
-                    out.grudge = w;
-                    out.foe = s.payload();
-                }
-            } else if (w > out.siteStrength[actor]) { // бывший MemAlly (social)
+            if (w > out.siteStrength[actor]) {
                 out.siteStrength[actor] = w;
                 out.siteDistCells[actor] = 0.0f; // a person is not a place
             }
@@ -430,16 +432,8 @@ MemoryRecall ai_recall(const AiMemory& mem, NpcId id, int cx, int cy, int cz,
     return out;
 }
 
-void apply_recall(const MemoryRecall& r, std::uint8_t brainId, Perception& p) {
+void apply_recall(const MemoryRecall& r, Perception& p) {
     p.rememberedThreat = r.threat;
-    p.grudge = r.grudge;
-
-    if (r.grudge > 0.0f) {
-        const BrainTraits& tr = brain_traits(brainId);
-        const float bonus = r.grudge * kMemAffordanceCap;
-        p.localScore[kVerbCombat] += bonus * tr.risk;
-        p.localScore[kVerbFlee] += bonus * (1.0f - tr.risk);
-    }
 
     // Аффорданс добавляется факту памяти (+= не =): знание, где кухня, должно
     // ДОБАВЛЯТЬ к стоянию в ней. Дальность — прежний targetPenalty: clamp01(d/96)*24.
@@ -526,22 +520,26 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
         const int cz = wrap_macro(static_cast<int>(std::floor(tr.pos.z / kCellSize)));
 
         const std::int16_t hpNow = pool.hp(id);
-        if (useMem && hpNow < brain.lastHp) {
-            const float maxHp = static_cast<float>(pool.max_hp(id));
-            const float lost = static_cast<float>(brain.lastHp - hpNow);
-            // Strength is the FRACTION of max HP lost — a real varying number, not
-            // a constant standing in for one.
-            const float frac = maxHp > 0.0f ? lost / maxHp : 1.0f;
-            if (ai_remember_cell(*mem, id, FactThreat, cx, cy, cz, frac, now))
-                ++out.remembered;
+        if (hpNow < brain.lastHp) {
+            if (useMem) {
+                const float maxHp = static_cast<float>(pool.max_hp(id));
+                const float lost = static_cast<float>(brain.lastHp - hpNow);
+                // Strength is the FRACTION of max HP lost — a real varying number, not
+                // a constant standing in for one.
+                const float frac = maxHp > 0.0f ? lost / maxHp : 1.0f;
+                if (ai_remember_cell(*mem, id, FactThreat, cx, cy, cz, frac, now))
+                    ++out.remembered;
+            }
             if (const Offence* off = reg.try_get<const Offence>(e);
                 off != nullptr && off->tick != kNoTick &&
                 tick >= off->tick && tick - off->tick <= kPerceivePeriod * 2u &&
                 reg.valid(off->who)) {
                 if (const NpcRef* onr = reg.try_get<const NpcRef>(off->who);
                     onr != nullptr && pool.valid(onr->id) && onr->id != id) {
-                    if (mem->remember(id, fact_of_verb(kVerbCombat), onr->id, 1.0f, now))
-                        ++out.remembered;
+                    if (pool.set_relation(id, onr->id, kRelHostile, RelKind::None, kGrudgeDays))
+                        ++out.grudges;
+                    if (pool.set_relation(onr->id, id, kRelHostile, RelKind::None, kGrudgeDays))
+                        ++out.grudges;
                 }
             }
         }
@@ -617,7 +615,7 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
             // differ in exactly the mechanism under test and nothing else.
             p.stickinessAmount =
                 cfg.hysteresis ? stickiness_amount(brain.stateTimer) : 0.0f;
-            if (haveRecall) apply_recall(recall, p.brainId, p);
+            if (haveRecall) apply_recall(recall, p);
             // Every other Perception field stays at its stubbed default, so its
             // scorer term contributes 0 — the faithful-port invariant.
 
@@ -645,11 +643,6 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
 
             if (useMem) {
                 if (foeEnt != entt::null) {
-                    if (const NpcRef* fnr = reg.try_get<const NpcRef>(foeEnt);
-                        fnr != nullptr && pool.valid(fnr->id) && fnr->id != id) {
-                        if (mem->remember(id, fact_of_verb(kVerbCombat), fnr->id, 0.85f, now))
-                            ++out.remembered;
-                    }
                     if (const Transform* ft = reg.try_get<const Transform>(foeEnt);
                         ft != nullptr && ft->layer == layer && finite3(ft->pos)) {
                         const int fcx = wrap_macro(static_cast<int>(std::floor(ft->pos.x / kCellSize)));

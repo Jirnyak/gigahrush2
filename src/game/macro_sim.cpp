@@ -17,8 +17,6 @@ namespace giga::game {
 
 namespace {
 
-constexpr std::uint32_t kDaysPerYear = 365u;
-constexpr std::uint64_t kTenthsPerDay = 10ull;
 constexpr std::uint32_t kMacroDumpMagic = 0x504D4447u;
 
 constexpr std::uint32_t kSaltDeath    = 0x00d3a7bu;
@@ -231,6 +229,7 @@ private:
     static bool seek_parent(MacroStep& s, Visit& v);
     static void give_birth(MacroStep& s);
     static void migrate(MacroStep& s);
+    static void age_relations(MacroStep& s);
     static void turn_year(MacroStep& s);
 
     static constexpr Row kRows[] = {
@@ -240,6 +239,7 @@ private:
         {"marriage", seek_spouse, marry},
         {"birth", seek_parent, give_birth},
         {"migration", nullptr, migrate},
+        {"relations", nullptr, age_relations},
         {"calendar", nullptr, turn_year},
     };
 };
@@ -646,6 +646,28 @@ void MacroStep::depart(MacroStep& s) {
         ++s.departures;
     }
     m.migCursor_ = id;
+}
+
+void MacroStep::age_relations(MacroStep& s) {
+    const std::uint64_t days =
+        calendar_day(s.nextWorldTick) - calendar_day(s.prevWorldTick);
+    if (days == 0u) return;
+    NpcPool& pool = s.pool;
+    const std::uint32_t n = pool.count();
+    for (NpcId id = 0; id < n; ++id) {
+        if (!pool.alive(id)) continue;
+        for (Relationship& r : pool.rel_[id]) {
+            if (r.days == 0u) continue;
+            if (r.days > days) {
+                r.days = static_cast<std::uint8_t>(r.days - days);
+            } else if (r.kind == RelKind::None) {
+                r = Relationship{};
+            } else {
+                r.affinity = 0;
+                r.days = 0;
+            }
+        }
+    }
 }
 
 void MacroStep::turn_year(MacroStep& s) {
