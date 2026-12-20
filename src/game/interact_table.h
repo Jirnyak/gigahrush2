@@ -37,7 +37,7 @@ inline constexpr std::uint8_t kInteractKindCount = 13u;
 // Meaning rows — GENERATED in CSV order.
 enum class InteractId : std::uint16_t {};
 
-inline constexpr std::uint16_t kInteractCount = 24u;
+inline constexpr std::uint16_t kInteractCount = 25u;
 inline constexpr std::uint16_t kNoInteractId = 0xFFFFu;
 inline constexpr InteractId kNoInteract = static_cast<InteractId>(kNoInteractId);
 
@@ -77,6 +77,7 @@ inline constexpr std::array<const char*, kInteractCount> kInteractIds = {{
     "bench",
     "medicine_cabinet",
     "locked_locker",
+    "locked",
 }};
 extern const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount>
     kInteractVerbs;

@@ -96,6 +96,7 @@ programs/valve_balance L7  # модуль программы: балансиро
 anomalies/anomaly_window L7 # окно модуля аномалии: вход вызова и слова
 anomaly_modules     L7   # кодоген gen_anomaly_table: манифест модулей аномалий по строкам anomalies.csv
 anomalies/samosbor/samosbor L7 # модуль аномалии: самосбор — волна из клетки рождения
+anomalies/lock/lock L7 # модуль аномалии: замок — ящики шара заперты, ключ в том же шаре
 economy             L7   # кошелёк рана
 door_crowd          L7   # тело у двери: житель открывает закрытую сам
 demand              L7

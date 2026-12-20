@@ -192,6 +192,7 @@ void step_anomalies(Core& c) {
     wr.matter = &f.anomalyMatter;
     wr.atomsLeft = kAnomalyAtomBudget;
     AnomalySpawns sp;
+    AnomalyLocks lk;
     f.anomalyGeometry.clear();
     f.anomalyMatter.clear();
     std::uint32_t seed = 0;
@@ -217,6 +218,7 @@ void step_anomalies(Core& c) {
         a.claims = &cl;
         a.writes = &wr;
         a.spawns = &sp;
+        a.locks = &lk;
         anomaly_module(r.what.object.id)(a);
         seed = a.seed ^ static_cast<std::uint32_t>(now);
         t.rows |= std::uint32_t{1} << r.what.object.id;
@@ -230,6 +232,10 @@ void step_anomalies(Core& c) {
         t.spawned = c.streamer.embody_live(c.tower.registry, f.reg, w, f.number,
                                            sp.at, sp.count, now);
     t.spawnRefused = sp.refused;
+    for (std::uint32_t i = 0; i < lk.count; ++i)
+        (void)loot_lock(f.reg, c.tower.itemInstances, f.layer, f.number,
+                        static_cast<InteractId>(kAnomalies[lk.row[i]].interact), lk.row[i],
+                        lk.key[i]);
     anomaly_pay_debt(c, seed);
 }
 

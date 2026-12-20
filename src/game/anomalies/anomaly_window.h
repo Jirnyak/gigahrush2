@@ -27,6 +27,15 @@ struct AnomalySpawns {
     std::uint32_t refused = 0;
 };
 
+inline constexpr std::uint32_t kAnomalyLockBudget = kAnomalySpawnBudget;
+
+struct AnomalyLocks {
+    Place key[kAnomalyLockBudget] = {};
+    std::uint8_t row[kAnomalyLockBudget] = {};
+    std::uint32_t count = 0;
+    std::uint32_t refused = 0;
+};
+
 struct AnomalyClaims {
     std::uint8_t* field = nullptr;
     std::uint32_t* cells = nullptr;
@@ -56,6 +65,7 @@ struct AnomalyCall {
     AnomalyClaims* claims = nullptr;
     AnomalyWrites* writes = nullptr;
     AnomalySpawns* spawns = nullptr;
+    AnomalyLocks* locks = nullptr;
 };
 
 using AnomalyAct = void (*)(AnomalyCall&);
@@ -81,6 +91,17 @@ inline bool anomaly_spawn(AnomalyCall& a, Place at, std::uint16_t fit) {
         return false;
     }
     s.at[s.count++] = SpawnPoint{at, fit, SpawnWho::Mob};
+    return true;
+}
+
+inline bool anomaly_lock(AnomalyCall& a, Place key) {
+    AnomalyLocks& l = *a.locks;
+    if (l.count >= kAnomalyLockBudget) {
+        ++l.refused;
+        return false;
+    }
+    l.key[l.count] = key;
+    l.row[l.count++] = a.row;
     return true;
 }
 

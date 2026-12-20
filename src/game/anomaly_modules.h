@@ -7,18 +7,20 @@
 
 #include "game/anomalies/anomaly_window.h"
 #include "game/anomalies/samosbor/samosbor.h"
+#include "game/anomalies/lock/lock.h"
 #include "game/anomaly_table.h"
 
 namespace giga::game {
 
-inline constexpr std::size_t kAnomalyModuleCount = 1;
+inline constexpr std::size_t kAnomalyModuleCount = 2;
 
 inline constexpr AnomalyAct kAnomalyModules[kAnomalyModuleCount] = {
     /* samosbor */ &samosbor_act,
+    /* lock */ &lock_act,
 };
 
 inline constexpr std::uint8_t kAnomalyRowModule[kAnomalyCount] = {
-    0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 1,
 };
 
 inline AnomalyAct anomaly_module(std::uint32_t row) {

@@ -1267,17 +1267,10 @@ bool cmd_crate(ConsoleContext& ctx, int argc, const char* const* argv, char* out
     const Entity e = place_ahead(ctx, PropId::SupplyCrate, "crate", out, cap, &at);
     if (e == entt::null) return false;
     (void)attach_crate(*ctx.ecs, e, static_cast<ContainerKind>(kind));
-    ItemId key = kInvalidItem;
-    NpcId holder{};
-    if (ctx.instances != nullptr && equip_ctx(ctx, "crate", nullptr, 0, &holder)) {
-        key = crate_key(*ctx.ecs, *ctx.instances, e, ctx.currentFloor, 0);
-        if (key != kInvalidItem) inventory_give(ctx.pool->inventory(holder), key, 1);
-    }
     if (out && cap)
-        std::snprintf(out, cap, "crate: %s at (%.1f, %.1f, %.1f)%s",
+        std::snprintf(out, cap, "crate: %s at (%.1f, %.1f, %.1f)",
                       kContainerDefs[kind].title, static_cast<double>(at.x),
-                      static_cast<double>(at.y), static_cast<double>(at.z),
-                      key != kInvalidItem ? ", предмет замка — в сумке" : "");
+                      static_cast<double>(at.y), static_cast<double>(at.z));
     return true;
 }
 

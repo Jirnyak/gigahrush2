@@ -323,6 +323,7 @@ set(GIGA_CSV_COLUMNS
     "anomalies.csv:id:GEN:имя строки — её номер несёт клетка поля аномалий, по нему строку называет условие"
     "anomalies.csv:mode:LIVE:kAnomalyModeMask"
     "anomalies.csv:module:LIVE:anomaly_module"
+    "anomalies.csv:interact:LIVE:.interact"
     "anomalies.csv:name_ru:WRITEONLY:.nameRu"
     "anomalies.csv:effect_ru:WRITEONLY:.effectRu"
     "anomalies.csv:note:GEN:довод строки — в таблицу не идёт"

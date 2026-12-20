@@ -2,6 +2,7 @@
 #include "game/container.h"
 
 #include <cinttypes>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <limits>
@@ -15,6 +16,8 @@
 #include "game/damage.h"
 #include "game/equip.h"
 #include "game/floor_column.h"
+#include "game/item_instance.h"
+#include "game/item_need.h"
 #include "game/loot_profile_table.h"
 #include "game/mob_ref.h"
 #include "game/mob_table.h"
@@ -137,7 +140,6 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
                 if (fit < cnt) cnt = static_cast<std::uint16_t>(fit < 1 ? 1 : fit);
             }
         }
-        // `inventory_give` возвращает НЕУЛОЖЕННЫЙ ОСТАТОК ([item_table.h]).
         const std::uint16_t got =
             static_cast<std::uint16_t>(cnt - inventory_give(into, it, cnt));
         if (got == 0) break;  // сумка полна
@@ -295,6 +297,45 @@ std::uint32_t drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& st
         spawn_pickup(reg, layer, f.pos, f.thing.item, f.thing.count, f.thing.charge, f.q,
                      f.vel);
     return static_cast<std::uint32_t>(fallen.size());
+}
+
+bool loot_lock(Registry& reg, ItemInstances& inst, LayerId layer, int floor,
+               InteractId lock, std::uint32_t anomaly, Place key) {
+    if (!interact_valid(lock) || interact_def(lock).needItem == 0) return false;
+    const std::size_t cell = place_cell(key);
+    const int atom = place_atom(key);
+    const auto metres = [](std::size_t c, int a) {
+        return (static_cast<float>(c) + (static_cast<float>(a) + 0.5f) / kSubDim) * kCellSize;
+    };
+    const vec3 at{metres(cell % kMacroDim, atom % kSubDim),
+                  metres(cell / kMacroDim % kMacroDim, atom / kSubDim % kSubDim),
+                  metres(cell / kMacroDim / kMacroDim, atom / kSubDim / kSubDim)};
+    Entity box = entt::null;
+    float best = 0.0f;
+    for (auto [e, c, t] :
+         reg.view<const Container, const Transform>(entt::exclude<Corpse, NeedItem>).each()) {
+        if (t.layer != layer) continue;
+        const float d2 = wrap_dist2(at, t.pos, kWorldExtent);
+        if (box == entt::null || d2 < best) {
+            box = e;
+            best = d2;
+        }
+    }
+    if (box == entt::null) return false;
+    const ItemId item =
+        item_born(inst, item_of_row(interact_def(lock).needItem),
+                  ObjectRef{ObjectKind::Anomaly, 0, static_cast<std::int16_t>(floor), anomaly});
+    if (item == kInvalidItem) return false;
+    if (container_lock(reg, box) == kNoCond)
+        for (const ItemSlot& s : reg.get<const Container>(box).inv.slots)
+            if (item_valid(s.item) && s.count > 0)
+                publish_item_supply(reg, box, s.item, -static_cast<std::int32_t>(s.count));
+    attach_prop_interact(reg, box, lock);
+    reg.emplace_or_replace<NeedItem>(box, NeedItem{item});
+    spawn_pickup(reg, layer, at, item, 1);
+    std::fprintf(stderr, "[замок] этаж %d: ящик заперт в %.1f м от ключа № %u\n", floor,
+                 static_cast<double>(std::sqrt(best)), static_cast<unsigned>(item_inst(item)));
+    return true;
 }
 
 void loot_request(Registry& reg, Entity holder, std::uint32_t seed) {

@@ -2,7 +2,9 @@
 """Generate src/game/anomaly_table.h and src/game/anomaly_modules.h from data/anomalies.csv.
 
 Реестр аномалий (BASIS, система 25). Строка — аномалия: `id`, `mode` (called —
-вызываемая, permanent — постоянная), `module`, `name_ru`, `effect_ru`, `note`. Порядок
+вызываемая, permanent — постоянная), `module`, `interact`, `name_ru`, `effect_ru`, `note`.
+`interact` — пусто или `id` строки data/interactables.csv: навес, который слово `anomaly_lock`
+вешает на ящик, ближайший к названному месту; предмет этого навеса ложится в то же место. Порядок
 строк — номер строки: его несёт клетка поля аномалий (номер + 1) и бит учёта идущих. Когда
 и где аномалия начинается и сколько идёт, говорит запись плана (data/design_plan.csv), а не
 эта таблица.
@@ -30,7 +32,9 @@ OUT_H = os.path.join(REPO, "src", "game", "anomaly_table.h")
 OUT_MODULES = os.path.join(REPO, "src", "game", "anomaly_modules.h")
 MODULES_DIR = os.path.join(REPO, "src", "game", "anomalies")
 
-COLS = ["id", "mode", "module", "name_ru", "effect_ru", "note"]
+COLS = ["id", "mode", "module", "interact", "name_ru", "effect_ru", "note"]
+INTERACT_CSV = os.path.join(REPO, "data", "interactables.csv")
+NO_INTERACT = 0xFFFF
 MODES = ("called", "permanent")
 MASK_BITS = 32
 
@@ -55,6 +59,8 @@ def load():
     if len(rows) > MASK_BITS:
         die("%d rows — the floor keeps running anomalies in a %d-bit mask"
             % (len(rows), MASK_BITS))
+    with open(INTERACT_CSV, encoding="utf-8", newline="") as fh:
+        interact = {(r["id"] or "").strip(): k for k, r in enumerate(csv.DictReader(fh))}
     seen = set()
     out = []
     for i, r in enumerate(rows, start=2):
@@ -84,8 +90,11 @@ def load():
             if not re.search(r"^void %s_act\(AnomalyCall&" % module, fh.read(), re.M):
                 die("row %d (%s): header of module %r declares no entry "
                     "`void %s_act(AnomalyCall&`" % (i, sid, module, module))
+        hang = (r["interact"] or "").strip()
+        if hang and hang not in interact:
+            die("row %d (%s): interact %r is not an id in data/interactables.csv" % (i, sid, hang))
         out.append({"id": sid, "mode": mode, "name": name, "effect": effect,
-                    "module": module})
+                    "module": module, "interact": interact[hang] if hang else NO_INTERACT})
     return out
 
 
@@ -160,12 +169,14 @@ def main():
     L.append("    const char* nameRu;")
     L.append("    const char* effectRu;")
     L.append("    AnomalyMode mode;")
+    L.append("    std::uint16_t interact;")
     L.append("};")
     L.append("")
     L.append("inline constexpr std::array<AnomalyDef, kAnomalyCount> kAnomalies = {{")
     for o in out:
-        L.append("    {%s, %s, %s, AnomalyMode::%s}," % (
-            cstr(o["id"]), cstr(o["name"]), cstr(o["effect"]), o["mode"].capitalize()))
+        L.append("    {%s, %s, %s, AnomalyMode::%s, %du}," % (
+            cstr(o["id"]), cstr(o["name"]), cstr(o["effect"]), o["mode"].capitalize(),
+            o["interact"]))
     L.append("}};")
     L.append("")
     L.append("inline constexpr std::array<std::uint32_t, kAnomalyModeCount> kAnomalyModeMask = {{")

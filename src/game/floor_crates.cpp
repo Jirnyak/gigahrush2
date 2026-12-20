@@ -2,8 +2,6 @@
 
 #include "core/rng.h"
 #include "ecs/components.h"
-#include "game/item_instance.h"
-#include "game/item_need.h"
 #include "game/loot.h"
 #include "game/prop_system.h"
 #include "world/types.h"
@@ -28,19 +26,6 @@ Container& attach_crate(Registry& reg, Entity prop, ContainerKind kind) {
                              static_cast<int>(t->pos.z / kVoxelSize), 0u);
     loot_request(reg, prop, place);
     return reg.emplace_or_replace<Container>(prop, box);
-}
-
-ItemId crate_key(Registry& reg, ItemInstances& inst, Entity crate, int floor,
-                 std::uint32_t room) {
-    const Interactable* ia = reg.try_get<const Interactable>(crate);
-    if (ia == nullptr || !interact_valid(ia->row) ||
-        interact_def(ia->row).needItem == 0)
-        return kInvalidItem;
-    const ItemId item =
-        item_born(inst, item_of_row(interact_def(ia->row).needItem),
-                  ObjectRef{ObjectKind::Room, 0, static_cast<std::int16_t>(floor), room});
-    if (item != kInvalidItem) reg.emplace_or_replace<NeedItem>(crate, NeedItem{item});
-    return item;
 }
 
 } // namespace giga::game

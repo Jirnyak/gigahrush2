@@ -13,11 +13,6 @@ class World;
 
 namespace giga::game {
 
-struct ItemInstances;
-
 Container& attach_crate(Registry& reg, Entity prop, ContainerKind kind);
-
-ItemId crate_key(Registry& reg, ItemInstances& inst, Entity crate, int floor,
-                 std::uint32_t room);
 
 } // namespace giga::game

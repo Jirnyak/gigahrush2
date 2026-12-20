@@ -13,8 +13,9 @@
 # Формат: слово, после `#` — какие модули пользуются (на дату снятия).
 
 # --- game/anomalies/anomaly_window.h
-AnomalyCall                  # samosbor (аномалия)
-anomaly_claim                # samosbor (аномалия)
+AnomalyCall                  # lock,samosbor (аномалия)
+anomaly_claim                # lock,samosbor (аномалия)
+anomaly_lock                 # lock (аномалия)
 anomaly_put                  # samosbor (аномалия)
 anomaly_spawn                # samosbor (аномалия)
 

@@ -6,6 +6,7 @@
 #include "ecs/registry.h"
 #include "game/event_bus.h"
 #include "game/item_table.h"
+#include "game/interact_table.h"
 #include "game/inventory.h"
 #include "game/npc_pool.h"
 #include "world/level_stack.h"
@@ -13,12 +14,16 @@
 namespace giga::game {
 
 struct FloorRow;
+struct ItemInstances;
 
 struct Bag {
     Inventory inv{};
 };
 
 void loot_request(Registry& reg, Entity holder, std::uint32_t seed);
+
+bool loot_lock(Registry& reg, ItemInstances& inst, LayerId layer, int floor,
+               InteractId lock, std::uint32_t anomaly, Place key);
 
 std::uint32_t loot_direct(Registry& reg, NpcPool& pool, LayerId layer,
                           const FloorRow& row);

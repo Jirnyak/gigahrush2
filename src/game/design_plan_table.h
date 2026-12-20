@@ -27,7 +27,7 @@ struct DesignPlanRow {
     DesignWhen planWhen;
 };
 
-inline constexpr std::size_t kDesignPlanCount = 7;
+inline constexpr std::size_t kDesignPlanCount = 8;
 inline constexpr std::array<DesignPlanRow, kDesignPlanCount> kDesignPlan = {{
     {0xCD26A996u, 120u * kSimHz, 0u, 24u, 240, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_classic
     {0xCE7810AEu, 130u * kSimHz, 1u, 28u, 80, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_wet
@@ -36,6 +36,7 @@ inline constexpr std::array<DesignPlanRow, kDesignPlanCount> kDesignPlan = {{
     {0x2A1F8D77u, 98u * kSimHz, 4u, 16u, 16, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_maronary
     {0xE983FA68u, 110u * kSimHz, 5u, 18u, 12, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_istotit
     {0x44FF26D9u, 115u * kSimHz, 6u, 20u, 16, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_veretar
+    {0xEF0D7842u, 60u * kSimHz, 7u, 2u, 200, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // lock
 }};
 
 } // namespace giga::game

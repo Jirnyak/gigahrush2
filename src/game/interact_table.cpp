@@ -42,7 +42,7 @@ const std::array<InteractDef, kInteractCount> kInteractTable = {{
     // [17] sink
     InteractDef{"sink", "УМЫТЬСЯ И ПОПИТЬ", "", InteractKind::Serve, 0u, kNoCond, 0u},
     // [18] safe
-    InteractDef{"safe", "ОТКРЫТЬ СЕЙФ", "", InteractKind::Crate, 0u, 0, 202u},
+    InteractDef{"safe", "ОТКРЫТЬ СЕЙФ", "", InteractKind::Crate, 0u, kNoCond, 0u},
     // [19] cash_desk
     InteractDef{"cash_desk", "КАССА", "", InteractKind::Teller, 0u, kNoCond, 0u},
     // [20] drinking_fountain
@@ -52,7 +52,9 @@ const std::array<InteractDef, kInteractCount> kInteractTable = {{
     // [22] medicine_cabinet
     InteractDef{"medicine_cabinet", "ОТКРЫТЬ АПТЕЧКУ", "", InteractKind::Crate, 0u, kNoCond, 0u},
     // [23] locked_locker
-    InteractDef{"locked_locker", "ОТКРЫТЬ ШКАФ", "", InteractKind::Crate, 0u, 0, 202u},
+    InteractDef{"locked_locker", "ОТКРЫТЬ ШКАФ", "", InteractKind::Crate, 0u, kNoCond, 0u},
+    // [24] locked
+    InteractDef{"locked", "ОТКРЫТЬ ЗАМОК", "", InteractKind::Crate, 0u, 0, 202u},
 }};
 
 const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount> kInteractVerbs = {{
@@ -80,6 +82,7 @@ const std::array<std::array<std::int16_t, kVerbCount>, kInteractCount> kInteract
     {{6, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bench
     {{0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // medicine_cabinet
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // locked_locker
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // locked
 }};
 
 const std::array<std::array<ActionId, kInteractActsMax>, kInteractCount> kInteractActs = {{
@@ -107,6 +110,7 @@ const std::array<std::array<ActionId, kInteractActsMax>, kInteractCount> kIntera
     {{6, kNoInteractAct}},  // bench
     {{kNoInteractAct, kNoInteractAct}},  // medicine_cabinet
     {{kNoInteractAct, kNoInteractAct}},  // locked_locker
+    {{kNoInteractAct, kNoInteractAct}},  // locked
 }};
 
 const std::array<std::uint16_t, kInteractKindCount> kInteractKindDefaultRow = {{
