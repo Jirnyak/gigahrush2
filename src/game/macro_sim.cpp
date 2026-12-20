@@ -588,11 +588,13 @@ void MacroStep::depart(MacroStep& s) {
     NpcPool& pool = s.pool;
     const MacroParams& p = s.params;
     if (!(s.floors.count >= 2u && p.migrateRatePerYear > 0.0f)) return;
-    const float departProb = p.migrateRatePerYear * s.stepYearFrac;
     const std::uint32_t total = pool.count();
-    if (total == 0u) return;
     std::uint32_t budget = p.migrateRecordsPerTick;
     if (budget > total) budget = total;
+    if (budget == 0u) return;
+    const float visitYears =
+        s.stepYearFrac * static_cast<float>(total) / static_cast<float>(budget);
+    const float departProb = p.migrateRatePerYear * visitYears;
     const std::uint32_t inFlight = static_cast<std::uint32_t>(m.journeys_.size());
     const std::uint32_t room = p.maxJourneys > inFlight ? p.maxJourneys - inFlight : 0u;
     const std::uint32_t nFloors = s.floors.count;
