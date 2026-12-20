@@ -6,8 +6,6 @@
 #include "core/po2.h"
 #include "core/table_guard.h"
 #include "game/item_table.h"
-
-#include "game/mob_table.h"
 #include "game/perk_table.h"
 
 namespace giga::game {
@@ -131,7 +129,6 @@ std::uint16_t heavy_cooldown_e3(std::uint16_t heavyE3, std::uint16_t baseCooldow
 std::int16_t melee_damage(const RpgStats& r, ItemId weaponId,
                           std::int16_t weaponDamage, std::uint16_t meleeE3);
 
-std::uint32_t xp_for_monster_kill(MobKind kind);
 std::uint32_t xp_for_npc_kill(const RpgStats& victim);
 
 // What one `award_xp` call did. Returned rather than pushed to a message log,

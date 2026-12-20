@@ -25,14 +25,12 @@ std::uint32_t scale_deed_xp(std::uint32_t base, float mult) {
 } // namespace
 
 
-XpTick deed_xp_step(Registry& reg, NpcPool& pool, const EventBus& bus) {
-    XpTick out;
+void deed_xp_step(Registry& reg, NpcPool& pool, const EventBus& bus) {
     const std::size_t n = bus.size();
     const Event* batch = bus.events();
     for (std::size_t i = 0; i < n; ++i) {
         const Event& ev = batch[i];
         if (ev.type != EventType::Deed) continue;
-        ++out.deeds;
         if (ev.d == 0) continue;
         const Entity actor = static_cast<Entity>(ev.a);
         if (actor == entt::null || !reg.valid(actor)) continue;
@@ -43,14 +41,9 @@ XpTick deed_xp_step(Registry& reg, NpcPool& pool, const EventBus& bus) {
         if (effectiveBase == 0u) continue;
         const NpcRef* ref = reg.try_get<const NpcRef>(actor);
         const bool row = ref != nullptr && pool.valid(ref->id);
-        const XpAward a = row ? award_granted(*sheet, effectiveBase, &pool.hp(ref->id))
-                              : award_granted(*sheet, effectiveBase);
+        award_granted(*sheet, effectiveBase, row ? &pool.hp(ref->id) : nullptr);
         if (row) pool.rpg(ref->id) = *sheet;
-        ++out.awarded;
-        out.xp += effectiveBase;
-        out.levels += a.levelsGained;
     }
-    return out;
 }
 
 } // namespace giga::game

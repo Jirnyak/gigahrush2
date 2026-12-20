@@ -1,4 +1,4 @@
-id,name_ru,hp,dmg,speed_mps,attack_cd_s,melee_reach_m,is_ranged,proj_speed_mps,proj_type,tier,pack_mode,pack_min,pack_max,pack_spread,silhouette,shot_range_m,min_range_m,windup_s,mass_g,width_mm,height_mm,xp,actions,loot,sight_m,fov_deg,hearing_e3,vis_e3,brain
+id,name_ru,hp,dmg,speed_mps,attack_cd_s,melee_reach_m,is_ranged,proj_speed_mps,proj_type,tier,pack_mode,pack_min,pack_max,pack_spread,silhouette,shot_range_m,min_range_m,windup_s,mass_g,width_mm,height_mm,value,actions,loot,sight_m,fov_deg,hearing_e3,vis_e3,brain
 SBORKA,Сборка,8,3,5.7,1.15,2.4,0,0,,25,crowd,8,16,5,mob_sborka,0,0,0,12000,600,700,10,maul,mob_trash,22,55,1800,750,beast
 TVAR,Тварь,56,14,3.4,1.10,3.1,0,0,,115,loner,1,1,0,mob_tvar,0,0,0,85000,840,1600,50,maul,mob_medium,24,48,1200,1000,beast
 POLZUN,Ползун,180,24,1.6,1.85,2.8,0,0,,205,loner,1,1,0,,0,0,0,400000,1200,2400,205,maul,mob_elite,18,40,850,1500,beast

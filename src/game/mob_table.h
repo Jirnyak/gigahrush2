@@ -54,7 +54,7 @@ struct MobDef {
     std::uint8_t packMax;          // 27  1..16
     std::uint8_t packSpread;       // 28  клетки сетки (2 м), 0..10
     std::uint8_t silhouette;       // 29  индекс data/silhouettes.csv (kMobNoSilhouette = примитив)
-    std::uint16_t killXp;          // 30
+    std::uint16_t value;           // 30
     // Граммы, как у пропов и предметов: u32 вмещает от патрона до кабины лифта
     std::uint32_t massG;           // 32
     std::uint8_t lootProfile;      // 36

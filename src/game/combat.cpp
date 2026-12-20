@@ -459,12 +459,11 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
         bus.publish(EventType::NpcDied, victim, kind,
                     static_cast<std::uint32_t>(entt::to_integral(d.killer)), tick);
         if (const Transform* vt = reg.try_get<Transform>(e)) {
-            const std::uint32_t price =
+            const std::uint32_t value =
                 d.killer == e ? 0u
-                : kind != 0xFFu
-                    ? xp_for_monster_kill(static_cast<MobKind>(kind))
-                    : xp_for_npc_kill(victimSheet);
-            deed_publish(bus, kVerbKill, d.killer, victimHandle, vt->pos, tick, price);
+                : kind != 0xFFu ? kMobTable[kind].value
+                                : xp_for_npc_kill(victimSheet);
+            deed_publish(bus, kVerbKill, d.killer, victimHandle, vt->pos, tick, value);
         }
 
         if (reg.all_of<Controller>(e)) {

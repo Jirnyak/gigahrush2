@@ -15,7 +15,7 @@ using NpcHandle = std::uint32_t;
 inline constexpr NpcHandle kDeedNotPerson = 0xFFFFFFFEu;
 
 void deed_publish(EventBus& bus, VerbId verb, Entity actor, NpcHandle victim,
-                  const vec3& pos, std::uint64_t tick, std::uint32_t xp);
+                  const vec3& pos, std::uint64_t tick, std::uint32_t value);
 inline void deed_publish(EventBus& bus, VerbId verb, Entity actor, NpcHandle victim,
                          const vec3& pos, std::uint64_t tick) {
     if (verb >= kVerbCount) return;

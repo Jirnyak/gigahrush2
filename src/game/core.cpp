@@ -86,7 +86,7 @@ void step_nav(Core& c) {
 }
 
 void step_deed_xp(Core& c) {
-    (void)deed_xp_step(c.floor.reg, c.tower.pool, c.floor.bus);
+    deed_xp_step(c.floor.reg, c.tower.pool, c.floor.bus);
 }
 
 void step_witness(Core& c) {

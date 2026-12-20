@@ -188,7 +188,7 @@ def main():
              u8(MobKind::{kind}), {tier},
              u8(ProjType::{proj}),
              u8(MobPackMode::{pack}), {pmin}, {pmax}, {pspread}, {sil},
-             {xp}, {massx10}, {loot},
+             {value}, {massx10}, {loot},
              {{{acts}}},
              {sight_m}, {fov_deg}, {hearing_e3}, {vis_e3},
              {width_mm}, {height_mm} }},"""
@@ -221,12 +221,13 @@ def main():
                 # deliberate 12/40/85/220/400/900 kg ladder.
                 massx10=fixed(r.get("mass_g") or "", 1, "mass_g", i, 1,
                               4294967295),
-                # ЦЕНА ОПЫТА за убийство вида (verbs-xp.md О1), база до кривой
-                # уровня. Нижняя граница 1, не 0 — ловушка timaert: колонка цены
-                # с нулями делает закон «опыт = цена» нулём, а пустая клетка
-                # неотличима от «никто не заполнил». Умолчание 10 эталона
-                # (`?? 10`) стоит в каждой строке явно.
-                xp=fixed(r.get("xp") or "", 1, "xp", i, 1, 65535),
+                # СТОИМОСТЬ вида (BASIS 29): убийство кладёт её деянием на шину,
+                # опыт убийцы — она же на множитель опыта его тела; уровня у
+                # моба нет, и ей нечем масштабироваться. Нижняя граница 1, не 0 —
+                # ловушка timaert: колонка с нулями делает закон «опыт =
+                # стоимость сделанного» нулём, а пустая клетка неотличима от
+                # «никто не заполнил».
+                value=fixed(r.get("value") or "", 1, "value", i, 1, 65535),
                 loot=loot_profile(r, i, profile_index),
                 acts=mob_actions(r, i, action_index),
                 sight_m=fixed(r.get("sight_m") or "", 1, "sight_m", i, 0, 255),
