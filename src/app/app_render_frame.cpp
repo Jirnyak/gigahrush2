@@ -477,14 +477,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                 g_combatPulse.recoilRollVel =
                     std::clamp(g_combatPulse.recoilRollVel + brSign * 0.85f * breach * safeScale,
                                -0.65f, 0.65f);
-                if (breach >= 0.45f) {
-                    g_combatPulse.muzzleFlashSec =
-                        std::max(g_combatPulse.muzzleFlashSec, 0.085f);
-                    g_combatPulse.muzzleFlashDur = 0.085f;
-                    g_combatPulse.muzzleRadiusM = 12.0f;
-                    g_combatPulse.muzzlePower = 3.4f * breach * safeScale;
-                    g_combatPulse.muzzleColor = vec3{1.0f, 0.56f, 0.18f};
-                }
             }
             if (const auto* off = ctx.reg.try_get<const game::Offence>(ctx.player);
                 off != nullptr && off->tick != g_combatPulse.lastOffenceTick &&
