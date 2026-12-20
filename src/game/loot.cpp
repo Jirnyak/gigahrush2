@@ -354,8 +354,13 @@ bool loot_lock(Registry& reg, ItemInstances& inst, const World& world, LayerId l
     attach_prop_interact(reg, box, lock);
     reg.emplace_or_replace<NeedItem>(box, NeedItem{item});
     spawn_pickup(reg, layer, at, item, 1);
-    std::fprintf(stderr, "[замок] этаж %d: ящик заперт, ключ № %u в %.1f м от него\n", floor,
-                 static_cast<unsigned>(item_inst(item)),
+    std::fprintf(stderr,
+                 "[замок] этаж %d: ящик заперт в клетке %d %d %d, ключ № %u в клетке %d %d %d, "
+                 "%.1f м от ящика\n",
+                 floor, wrap_macro(cell_coord(home.x)), wrap_macro(cell_coord(home.y)),
+                 wrap_macro(cell_coord(home.z)), static_cast<unsigned>(item_inst(item)),
+                 wrap_macro(cell_coord(at.x)), wrap_macro(cell_coord(at.y)),
+                 wrap_macro(cell_coord(at.z)),
                  static_cast<double>(std::sqrt(wrap_dist2(at, home, kWorldExtent))));
     return true;
 }
