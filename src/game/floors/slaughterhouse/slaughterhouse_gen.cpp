@@ -1111,6 +1111,246 @@ bool sla_role_hermetic(std::uint8_t role) {
            role == kSlaRoleVetLab || role == kSlaRoleGuardPost;
 }
 
+inline constexpr int kSlaAtoms = kSlaDim * kSubDim;
+inline constexpr int kSlaHomeBlock = 4;
+inline constexpr int kSlaMobSector = 16;
+inline constexpr int kSlaMobTries = 24;
+inline constexpr int kSlaLiftClear = 8;
+inline constexpr int kSlaMobLevelCount = 3;
+inline constexpr int kSlaMobLevels[kSlaMobLevelCount] = {
+    kSlaTierWalkZ[0], kSlaTierWalkZ[1], kSlaHighWalkZ,
+};
+inline constexpr int kSlaAtomTries = 9;
+inline constexpr int kSlaAtomTry[kSlaAtomTries][2] = {
+    {4, 4}, {2, 2}, {6, 6}, {2, 6}, {6, 2}, {4, 2}, {4, 6}, {2, 4}, {6, 4},
+};
+
+template <typename F>
+void sla_room_plan(int number, std::uint32_t seed, F&& decl) {
+    const SlaPlan plan = sla_build_plan(seed, number);
+    std::int16_t verbs[kVerbCount] = {};
+    for (const SlaSideChamber& sc : kSlaChambers) {
+        for (int t = 0; t < kSlaTierCount; ++t) {
+            const std::uint8_t role = t == 0 ? sc.roleLow : sc.roleHigh;
+            sla_fill_declared(role, verbs);
+            const std::uint16_t tag =
+                sla_role_hermetic(role) ? kRoomTagHermetic : 0u;
+            const std::uint8_t z0 = static_cast<std::uint8_t>(kSlaTierWalkZ[t]);
+            decl(RoomBox{sla_w8(sc.cx - 3), sla_w8(sc.cy - 3), z0, 7u, 7u, kSlaRoomH},
+                 tag, verbs);
+        }
+    }
+
+    for (int nx : kSlaNaveCenterX) {
+        for (int half = 0; half < 2; ++half) {
+            const int y0 = half == 0 ? 8 : 72;
+            sla_fill_declared(kSlaRoleButcherDock, verbs);
+            decl(RoomBox{sla_w8(nx - 6), sla_w8(y0), 3u, 13u, 56u, kSlaRoomH}, 0u, verbs);
+        }
+        sla_fill_declared(kSlaRoleGuardPost, verbs);
+        decl(RoomBox{sla_w8(nx - 1), sla_w8(8), kSlaHighWalkZ, 3u, 112u, kSlaRoomH}, 0u,
+             verbs);
+    }
+
+    for (int si = 0; si < 3; ++si) {
+        const int pick = si < 2 ? plan.s1Pick[si] : plan.s2Pick;
+        const SlaSecretChamber& ss = kSlaS1Candidates[pick];
+        sla_fill_declared(kSlaRoleVetLab, verbs);
+        const int x0 = ss.openDirX > 0 ? ss.cx - 1 : ss.cx - 4;
+        decl(RoomBox{sla_w8(x0), sla_w8(ss.cy - 1), 3u, 6u, 3u, kSlaRoomH}, 0u, verbs);
+    }
+}
+
+bool sla_atom_solid(const MacroGrid& g, const GravityFrame& f, const int (&p)[3],
+                    int da, int db, int up) {
+    int q[3] = {p[0], p[1], p[2]};
+    q[f.tanA] += da;
+    q[f.tanB] += db;
+    q[f.axis] += up * f.upSign;
+    const int x = wrapi(q[0], kSlaAtoms);
+    const int y = wrapi(q[1], kSlaAtoms);
+    const int z = wrapi(q[2], kSlaAtoms);
+    const SubMask& m = g.mask(x / kSubDim, y / kSubDim, z / kSubDim);
+    const int bit = sub_bit(x % kSubDim, y % kSubDim, z % kSubDim);
+    return ((m.words[bit / 64] >> (bit % 64)) & 1u) != 0u;
+}
+
+bool sla_slab_free(const MacroGrid& g, const GravityFrame& f, const int (&p)[3],
+                   int up, int w) {
+    for (int db = -w / 2; db <= w / 2; ++db)
+        for (int da = -w / 2; da <= w / 2; ++da)
+            if (sla_atom_solid(g, f, p, da, db, up)) return false;
+    return true;
+}
+
+bool sla_supported(const MacroGrid& g, const GravityFrame& f, const int (&p)[3]) {
+    for (int sb = -2; sb <= -1; ++sb)
+        for (int sa = -2; sa <= -1; ++sa) {
+            int solid = 0;
+            for (int db = sb; db < sb + 4; ++db)
+                for (int da = sa; da < sa + 4; ++da)
+                    if (sla_atom_solid(g, f, p, da, db, -1)) ++solid;
+            if (solid < 12) return false;
+        }
+    return true;
+}
+
+bool sla_atom_wet(const World& w, const int (&p)[3]) {
+    const int x = wrapi(p[0], kSlaAtoms);
+    const int y = wrapi(p[1], kSlaAtoms);
+    const int z = wrapi(p[2], kSlaAtoms);
+    const std::size_t ci = macro_index(x / kSubDim, y / kSubDim, z / kSubDim);
+    const SubField<CellType>* sm = w.cached_sub_material();
+    CellType mat = kCellAir;
+    if (sm != nullptr && sm->paged(ci))
+        mat = sm->page(ci)[sub_bit(x % kSubDim, y % kSubDim, z % kSubDim)];
+    else if (w.grid().masks()[ci].empty())
+        mat = w.grid().types()[ci];
+    return mat != kCellAir && material_phase(mat) == MatPhase::Liquid;
+}
+
+bool sla_find_foot(const World& w, const GravityFrame& f, int (&p)[3]) {
+    for (int k = 0; k < kSubDim; ++k, p[f.axis] += f.upSign)
+        if (!sla_atom_solid(w.grid(), f, p, 0, 0, 0) && sla_supported(w.grid(), f, p))
+            return !sla_atom_wet(w, p);
+    return false;
+}
+
+bool sla_home_fits(const MacroGrid& g, const GravityFrame& f, const int (&p)[3]) {
+    for (int k = 0; k < kSubDim; ++k)
+        if (!sla_slab_free(g, f, p, k, 4)) return false;
+    return true;
+}
+
+std::uint16_t sla_mob_fit(const MacroGrid& g, const GravityFrame& f, const int (&p)[3]) {
+    int bestW = 0;
+    int bestH = 0;
+    for (int w = 8; w >= 4; --w) {
+        int h = 0;
+        while (h < 16 && sla_slab_free(g, f, p, h, w)) ++h;
+        if (h > bestH) {
+            bestH = h;
+            bestW = w;
+        }
+    }
+    return bestH >= 4 ? spawn_fit(bestW, bestH) : 0u;
+}
+
+void sla_atom_cell(const int (&p)[3], int (&c)[3]) {
+    for (int i = 0; i < 3; ++i) c[i] = wrapi(p[i], kSlaAtoms) / kSubDim;
+}
+
+Place sla_place_at(const int (&p)[3]) {
+    return place_of_atoms(wrapi(p[0], kSlaAtoms), wrapi(p[1], kSlaAtoms),
+                          wrapi(p[2], kSlaAtoms));
+}
+
+bool sla_box_holds(const RoomBox& b, const int (&c)[3]) {
+    const int o[3] = {b.x, b.y, b.z};
+    const int s[3] = {b.sx, b.sy, b.sz};
+    for (int i = 0; i < 3; ++i)
+        if (wrapi(c[i] - o[i], kSlaDim) >= s[i]) return false;
+    return true;
+}
+
+int sla_level_atom(const GravityFrame& f, int cell) {
+    return f.upSign > 0 ? cell * kSubDim : cell * kSubDim + kSubDim - 1;
+}
+
+void sla_box_atom(const GravityFrame& f, const RoomBox& b, int ia, int ib, int k,
+                  int (&p)[3]) {
+    const int o[3] = {b.x, b.y, b.z};
+    const int s[3] = {b.sx, b.sy, b.sz};
+    p[f.tanA] = (o[f.tanA] + ia) * kSubDim + kSlaAtomTry[k][0];
+    p[f.tanB] = (o[f.tanB] + ib) * kSubDim + kSlaAtomTry[k][1];
+    p[f.axis] = sla_level_atom(f, f.upSign > 0 ? o[f.axis] : o[f.axis] + s[f.axis] - 1);
+}
+
+bool sla_far_from_lifts(const GravityFrame& f, const int (&c)[3]) {
+    for (int node = 0; node < kFastHubsPerFloor; ++node) {
+        std::uint8_t ca = 0;
+        std::uint8_t cb = 0;
+        fast_hub_cell(node, ca, cb);
+        if (std::abs(wrap_delta(ca, c[f.tanA], kSlaDim)) < kSlaLiftClear &&
+            std::abs(wrap_delta(cb, c[f.tanB], kSlaDim)) < kSlaLiftClear)
+            return false;
+    }
+    return true;
+}
+
+bool sla_mob_point(const World& w, const GravityFrame& f,
+                   const std::vector<RoomBox>& plan, int (&p)[3], SpawnPoints& out) {
+    if (!sla_find_foot(w, f, p)) return false;
+    int c[3];
+    sla_atom_cell(p, c);
+    if (!sla_far_from_lifts(f, c)) return false;
+    for (const RoomBox& r : plan)
+        if (sla_box_holds(r, c)) return false;
+    const std::uint16_t fit = sla_mob_fit(w.grid(), f, p);
+    return fit != 0u && spawn_point(out, sla_place_at(p), SpawnWho::Mob, fit);
+}
+
+std::uint32_t sla_home_points(const World& w, const GravityFrame& f, const RoomBox& b,
+                              std::uint32_t salt, SpawnPoints& out) {
+    const int s[3] = {b.sx, b.sy, b.sz};
+    const int na = s[f.tanA];
+    const int nb = s[f.tanB];
+    std::uint32_t placed = 0u;
+    for (int ba = 0; ba < na; ba += kSlaHomeBlock) {
+        for (int bb = 0; bb < nb; bb += kSlaHomeBlock) {
+            const int wa = na - ba < kSlaHomeBlock ? na - ba : kSlaHomeBlock;
+            const int wb = nb - bb < kSlaHomeBlock ? nb - bb : kSlaHomeBlock;
+            const int cells = wa * wb;
+            const int start = static_cast<int>(
+                hash3(salt, static_cast<std::uint32_t>(ba),
+                      static_cast<std::uint32_t>(bb)) %
+                static_cast<std::uint32_t>(cells));
+            bool done = false;
+            for (int n = 0; n < cells && !done; ++n) {
+                const int c = (start + n) % cells;
+                for (int k = 0; k < kSlaAtomTries && !done; ++k) {
+                    int p[3];
+                    sla_box_atom(f, b, ba + c % wa, bb + c / wa, k, p);
+                    if (!sla_find_foot(w, f, p) || !sla_home_fits(w.grid(), f, p)) continue;
+                    int cell[3];
+                    sla_atom_cell(p, cell);
+                    if (!sla_box_holds(b, cell)) continue;
+                    done = true;
+                    if (spawn_point(out, sla_place_at(p), SpawnWho::Resident)) ++placed;
+                }
+            }
+        }
+    }
+    return placed;
+}
+
+std::uint32_t sla_sector_points(const World& w, const GravityFrame& f,
+                                const std::vector<RoomBox>& plan, std::uint32_t salt,
+                                SpawnPoints& out) {
+    std::uint32_t placed = 0u;
+    for (int sb = 0; sb < kSlaDim; sb += kSlaMobSector) {
+        for (int sa = 0; sa < kSlaDim; sa += kSlaMobSector) {
+            for (int t = 0; t < kSlaMobTries; ++t) {
+                const std::uint32_t h =
+                    hash3(salt, static_cast<std::uint32_t>(sb * kSlaDim + sa),
+                          static_cast<std::uint32_t>(t));
+                const int k = static_cast<int>((h >> 16) % kSlaAtomTries);
+                int p[3];
+                p[f.tanA] = (sa + static_cast<int>(h % kSlaMobSector)) * kSubDim +
+                            kSlaAtomTry[k][0];
+                p[f.tanB] = (sb + static_cast<int>((h >> 8) % kSlaMobSector)) * kSubDim +
+                            kSlaAtomTry[k][1];
+                p[f.axis] = sla_level_atom(f, kSlaMobLevels[(h >> 24) % kSlaMobLevelCount]);
+                if (sla_mob_point(w, f, plan, p, out)) {
+                    ++placed;
+                    break;
+                }
+            }
+        }
+    }
+    return placed;
+}
+
 }
 
 void slaughterhouse_declare_rules(World& world, int, std::uint32_t) {
@@ -1251,52 +1491,28 @@ std::uint32_t slaughterhouse_doorways(int, std::uint32_t,
 
 std::uint32_t slaughterhouse_rooms(int number, std::uint32_t seed,
                                    FloorRooms& out) {
-    const SlaPlan plan = sla_build_plan(seed, number);
-    std::int16_t decl[kVerbCount] = {};
     std::uint32_t n = 0u;
-    for (const SlaSideChamber& sc : kSlaChambers) {
-        for (int t = 0; t < kSlaTierCount; ++t) {
-            const std::uint8_t role = t == 0 ? sc.roleLow : sc.roleHigh;
-            sla_fill_declared(role, decl);
-            const std::uint16_t tag =
-                sla_role_hermetic(role) ? kRoomTagHermetic : 0u;
-            const std::uint16_t owner =
-                floor_room_owner(seed, number, n, tag);
-            const std::uint8_t z0 = static_cast<std::uint8_t>(kSlaTierWalkZ[t]);
-            const RoomBox box{sla_w8(sc.cx - 3), sla_w8(sc.cy - 3), z0, 7u, 7u,
-                              kSlaRoomH};
-            if (room_declare(out, &box, 1, tag, owner, decl) != kNoRoom) ++n;
-        }
-    }
-
-    for (int nx : kSlaNaveCenterX) {
-        for (int half = 0; half < 2; ++half) {
-            const int y0 = half == 0 ? 8 : 72;
-            sla_fill_declared(kSlaRoleButcherDock, decl);
-            const RoomBox box{sla_w8(nx - 6), sla_w8(y0), 3u, 13u, 56u,
-                              kSlaRoomH};
-            const std::uint16_t owner =
-                floor_room_owner(seed, number, n, 0u);
-            if (room_declare(out, &box, 1, 0u, owner, decl) != kNoRoom) ++n;
-        }
-        sla_fill_declared(kSlaRoleGuardPost, decl);
-        const RoomBox hbox{sla_w8(nx - 1), sla_w8(8), kSlaHighWalkZ, 3u, 112u,
-                           kSlaRoomH};
-        const std::uint16_t ownerH =
-            floor_room_owner(seed, number, n, 0u);
-        if (room_declare(out, &hbox, 1, 0u, ownerH, decl) != kNoRoom) ++n;
-    }
-
-    for (int si = 0; si < 3; ++si) {
-        const int pick = si < 2 ? plan.s1Pick[si] : plan.s2Pick;
-        const SlaSecretChamber& ss = kSlaS1Candidates[pick];
-        sla_fill_declared(kSlaRoleVetLab, decl);
-        const int x0 = ss.openDirX > 0 ? ss.cx - 1 : ss.cx - 4;
-        const RoomBox box{sla_w8(x0), sla_w8(ss.cy - 1), 3u, 6u, 3u, kSlaRoomH};
-        const std::uint16_t owner = floor_room_owner(seed, number, n, 0u);
-        if (room_declare(out, &box, 1, 0u, owner, decl) != kNoRoom) ++n;
-    }
+    sla_room_plan(number, seed,
+                  [&](const RoomBox& box, std::uint16_t tag, const std::int16_t* verbs) {
+                      const std::uint16_t owner = floor_room_owner(seed, number, n, tag);
+                      if (room_declare(out, &box, 1, tag, owner, verbs) != kNoRoom) ++n;
+                  });
     return n;
+}
+
+std::uint32_t slaughterhouse_points(const World& world, int number, std::uint32_t seed,
+                                    SpawnPoints& out) {
+    const GravityFrame f = regime_frame(kSlaughterhouseGravity);
+    std::vector<RoomBox> plan;
+    sla_room_plan(number, seed, [&](const RoomBox& box, std::uint16_t, const std::int16_t*) {
+        plan.push_back(box);
+    });
+    const std::uint32_t salt = hash2(seed, static_cast<std::uint32_t>(number));
+    std::uint32_t placed = 0u;
+    for (std::size_t i = 0; i < plan.size(); ++i)
+        placed += sla_home_points(world, f, plan[i],
+                                  hash2(salt, static_cast<std::uint32_t>(i)), out);
+    return placed + sla_sector_points(world, f, plan, salt, out);
 }
 
 }
