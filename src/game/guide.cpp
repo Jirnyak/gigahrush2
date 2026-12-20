@@ -116,6 +116,23 @@ SteerStep steer_to_zone(const ZoneNav& zones, const GravityFrame& gf,
     if (steer_off_edge(ground, pos, half, out.dir, drop)) {
         out.dir = vec3{0.0f, 0.0f, 0.0f};
         out.fail = SteerFail::Edge;
+        return out;
+    }
+    if (d < 6) {
+        const int nx = wrap_macro(at.x + nav::kNavDir[d][0]);
+        const int ny = wrap_macro(at.y + nav::kNavDir[d][1]);
+        const int nz = wrap_macro(at.z + nav::kNavDir[d][2]);
+        const RoomId nextZone = zone_of_body(zones, nx, ny, nz);
+        const bool turns = nextZone == target ||
+            zone_walk_dir(zones, nextZone, target, nx, ny, nz, gf.pull ? gf.axis : -1) != d;
+        if (turns) {
+            const int a = d >> 1;
+            const int nCell[3] = {nx, ny, nz};
+            const float p[3] = {pos.x, pos.y, pos.z};
+            const float gap = std::fabs(wrap_delta_f(
+                p[a], (static_cast<float>(nCell[a]) + 0.5f) * kCellSize, kWorldExtent));
+            out.turnDist = gap > kVoxelSize ? gap : kVoxelSize;
+        }
     }
     return out;
 }
