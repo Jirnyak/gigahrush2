@@ -919,10 +919,16 @@ std::uint32_t clinic_lab_doorways(int number, std::uint32_t seed,
     return static_cast<std::uint32_t>(out.size());
 }
 
-std::uint32_t clinic_lab_rooms(int number, std::uint32_t seed, FloorRooms& out) {
-    std::uint32_t count = 0u;
-    std::uint32_t idx = 0u;
+namespace {
 
+struct LabRoomPlan {
+    RoomBox box;
+    std::uint16_t tags;
+    std::array<std::int16_t, kVerbCount> verbs;
+};
+
+void lab_room_plan(int number, std::uint32_t seed, std::vector<LabRoomPlan>& out) {
+    out.clear();
     auto decl = [&](int x, int y, int z, int sx, int sy, int sz,
                     std::uint16_t tags,
                     const std::array<std::int16_t, kVerbCount>& v) {
@@ -933,9 +939,7 @@ std::uint32_t clinic_lab_rooms(int number, std::uint32_t seed, FloorRooms& out) 
         b.sx = static_cast<std::uint8_t>(sx);
         b.sy = static_cast<std::uint8_t>(sy);
         b.sz = static_cast<std::uint8_t>(sz);
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, idx++, tags);
-        if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom) ++count;
+        out.push_back(LabRoomPlan{b, tags, v});
     };
 
     std::array<std::int16_t, kVerbCount> vVivarium{};
@@ -1009,8 +1013,283 @@ std::uint32_t clinic_lab_rooms(int number, std::uint32_t seed, FloorRooms& out) 
          kClinicS1Safe.x1 - kClinicS1Safe.x0 + 1,
          kClinicS1Safe.y1 - kClinicS1Safe.y0 + 1, 4, kRoomTagHermetic,
          vStoreroom);
+}
 
+}
+
+std::uint32_t clinic_lab_rooms(int number, std::uint32_t seed, FloorRooms& out) {
+    std::vector<LabRoomPlan> plan;
+    lab_room_plan(number, seed, plan);
+    std::uint32_t count = 0u;
+    std::uint32_t idx = 0u;
+    for (const LabRoomPlan& r : plan) {
+        const std::uint16_t owner = floor_room_owner(seed, number, idx++, r.tags);
+        if (room_declare(out, &r.box, 1, r.tags, owner, r.verbs.data()) != kNoRoom)
+            ++count;
+    }
     return count;
+}
+
+namespace {
+
+inline constexpr int kLabCellsPerDweller = 24;
+inline constexpr int kLabMobBlock = 16;
+inline constexpr int kLabMobTries = 8;
+inline constexpr int kLabMobsPerBlock = 2;
+inline constexpr int kLabMobLiftClear = 8 + kFastShaftR;
+inline constexpr int kLabCollectorZ = 1;
+inline constexpr int kLabMobLevels[] = {kLabCollectorZ, kClinic_labGroundCoord,
+                                        kClinicLabGalleryZ, kClinicLabSluiceZ};
+inline constexpr int kLabDwellerHalf = 2;
+inline constexpr int kLabDwellerHeight = 8;
+inline constexpr int kLabMobHeightCap = 16;
+inline constexpr int kLabMobMinSide = 4;
+inline constexpr int kLabMobMinHeight = 4;
+inline constexpr int kLabSupportMin = 12;
+
+struct LabFrame {
+    int up[3];
+    int ta[3];
+    int tb[3];
+    int axis;
+    int tanA;
+    int tanB;
+};
+
+LabFrame lab_frame() {
+    const GravityFrame g = regime_frame(kClinic_labGravity);
+    LabFrame f{};
+    f.up[g.axis] = g.upSign;
+    f.ta[g.tanA] = 1;
+    f.tb[g.tanB] = 1;
+    f.axis = g.axis;
+    f.tanA = g.tanA;
+    f.tanB = g.tanB;
+    return f;
+}
+
+struct LabAtom {
+    int v[3];
+};
+
+LabAtom lab_step(const LabAtom& a, const LabFrame& f, int i, int j, int k) {
+    LabAtom r{};
+    for (int d = 0; d < 3; ++d)
+        r.v[d] = a.v[d] + i * f.ta[d] + j * f.tb[d] + k * f.up[d];
+    return r;
+}
+
+bool lab_atom_solid(const MacroGrid& g, const LabAtom& a) {
+    const int n = kMacroDim * kSubDim;
+    const int ax = wrapi(a.v[0], n);
+    const int ay = wrapi(a.v[1], n);
+    const int az = wrapi(a.v[2], n);
+    const SubMask& m = g.mask(ax / kSubDim, ay / kSubDim, az / kSubDim);
+    const int bit = sub_bit(ax % kSubDim, ay % kSubDim, az % kSubDim);
+    return (m.words[bit / 64] >> (bit % 64)) & 1u;
+}
+
+bool lab_foot_air(const World& world, const LabAtom& a) {
+    const int n = kMacroDim * kSubDim;
+    const int ax = wrapi(a.v[0], n);
+    const int ay = wrapi(a.v[1], n);
+    const int az = wrapi(a.v[2], n);
+    return !lab_atom_solid(world.grid(), a) &&
+           sub_material_at(world, ax / kSubDim, ay / kSubDim, az / kSubDim,
+                           ax % kSubDim, ay % kSubDim, az % kSubDim) == kCellAir;
+}
+
+bool lab_supported(const MacroGrid& g, const LabFrame& f, const LabAtom& foot) {
+    int solid = 0;
+    for (int j = -2; j < 2; ++j)
+        for (int i = -2; i < 2; ++i)
+            if (lab_atom_solid(g, lab_step(foot, f, i, j, -1))) ++solid;
+    return solid >= kLabSupportMin;
+}
+
+bool lab_slab_clear(const MacroGrid& g, const LabFrame& f, const LabAtom& foot,
+                    int k, int half) {
+    for (int j = -half; j <= half; ++j)
+        for (int i = -half; i <= half; ++i)
+            if (lab_atom_solid(g, lab_step(foot, f, i, j, k))) return false;
+    return true;
+}
+
+int lab_clear_height(const MacroGrid& g, const LabFrame& f, const LabAtom& foot,
+                     int half, int cap) {
+    int h = 0;
+    while (h < cap && lab_slab_clear(g, f, foot, h, half)) ++h;
+    return h;
+}
+
+bool lab_dweller_fits(const World& world, const LabFrame& f, const LabAtom& foot) {
+    const MacroGrid& g = world.grid();
+    return lab_foot_air(world, foot) && lab_supported(g, f, foot) &&
+           lab_clear_height(g, f, foot, kLabDwellerHalf, kLabDwellerHeight) >=
+               kLabDwellerHeight;
+}
+
+std::uint16_t lab_mob_fit(const World& world, const LabFrame& f, const LabAtom& foot) {
+    const MacroGrid& g = world.grid();
+    if (!lab_foot_air(world, foot) || !lab_supported(g, f, foot)) return 0;
+    int bestW = 0;
+    int bestH = 0;
+    for (int w = 8; w >= kLabMobMinSide; w -= 2) {
+        const int h = lab_clear_height(g, f, foot, w / 2, kLabMobHeightCap);
+        if (h >= kLabMobMinHeight && w * w * h > bestW * bestW * bestH) {
+            bestW = w;
+            bestH = h;
+        }
+    }
+    return bestW == 0 ? std::uint16_t{0} : spawn_fit(bestW, bestH);
+}
+
+bool lab_cell_foot(const MacroGrid& g, const LabFrame& f, const int c[3], int cells,
+                   LabAtom& out) {
+    LabAtom a{};
+    for (int d = 0; d < 3; ++d)
+        a.v[d] = c[d] * kSubDim + (f.up[d] > 0 ? 0 : (f.up[d] < 0 ? kSubDim - 1 : 4));
+    for (int k = 0; k < cells * kSubDim; ++k) {
+        const LabAtom at = lab_step(a, f, 0, 0, k);
+        if (!lab_atom_solid(g, at) && lab_atom_solid(g, lab_step(at, f, 0, 0, -1))) {
+            out = at;
+            return true;
+        }
+    }
+    return false;
+}
+
+Place lab_place(const LabAtom& a) {
+    return place_of_atoms(a.v[0], a.v[1], a.v[2]);
+}
+
+bool lab_in_box(const RoomBox& b, const int c[3]) {
+    const int o[3] = {b.x, b.y, b.z};
+    const int s[3] = {b.sx, b.sy, b.sz};
+    for (int d = 0; d < 3; ++d)
+        if (wrapi(c[d] - o[d], kMacroDim) >= s[d]) return false;
+    return true;
+}
+
+bool lab_near_lift(int u, int v, int reach) {
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hx8 = 0u, hy8 = 0u;
+        fast_hub_cell(hub, hx8, hy8);
+        const int du = wrap_delta(static_cast<int>(hx8), u, kMacroDim);
+        const int dv = wrap_delta(static_cast<int>(hy8), v, kMacroDim);
+        if (du >= -reach && du <= reach && dv >= -reach && dv <= reach) return true;
+    }
+    return false;
+}
+
+std::uint32_t lab_dweller_points(const World& world, const LabFrame& f,
+                                 const std::vector<LabRoomPlan>& plan,
+                                 std::uint32_t seed, SpawnPoints& out) {
+    std::uint32_t placed = 0;
+    std::vector<std::array<int, 3>> floorCells;
+    for (std::size_t r = 0; r < plan.size(); ++r) {
+        const RoomBox& b = plan[r].box;
+        const int o[3] = {b.x, b.y, b.z};
+        const int s[3] = {b.sx, b.sy, b.sz};
+        const int base = f.up[f.axis] > 0 ? o[f.axis] : o[f.axis] + s[f.axis] - 1;
+        const int span = s[f.axis] < 2 ? s[f.axis] : 2;
+        auto owned = [&](const int c[3]) {
+            if (!lab_in_box(b, c)) return false;
+            if (lab_near_lift(c[f.tanA], c[f.tanB], kFastShaftR)) return false;
+            for (std::size_t q = 0; q < r; ++q)
+                if (lab_in_box(plan[q].box, c)) return false;
+            return true;
+        };
+        floorCells.clear();
+        for (int j = 0; j < s[f.tanB]; ++j) {
+            for (int i = 0; i < s[f.tanA]; ++i) {
+                int c[3];
+                c[f.axis] = base;
+                c[f.tanA] = wrap_macro(o[f.tanA] + i);
+                c[f.tanB] = wrap_macro(o[f.tanB] + j);
+                if (owned(c)) floorCells.push_back({c[0], c[1], c[2]});
+            }
+        }
+        const int n = static_cast<int>(floorCells.size());
+        if (n == 0) continue;
+        const int quota = (n + kLabCellsPerDweller - 1) / kLabCellsPerDweller;
+        const int off = static_cast<int>(
+            hash_u32(seed ^ (static_cast<std::uint32_t>(r) * 0x9E3779B9u)) %
+            static_cast<std::uint32_t>(n));
+        for (int k = 0; k < quota; ++k) {
+            const int lo = k * n / quota;
+            const int hi = (k + 1) * n / quota;
+            for (int t = lo; t < hi; ++t) {
+                const std::array<int, 3>& cc = floorCells[static_cast<std::size_t>((off + t) % n)];
+                const int c[3] = {cc[0], cc[1], cc[2]};
+                LabAtom foot{};
+                if (!lab_cell_foot(world.grid(), f, c, span, foot)) continue;
+                int fc[3];
+                for (int d = 0; d < 3; ++d)
+                    fc[d] = wrapi(foot.v[d], kMacroDim * kSubDim) / kSubDim;
+                if (!owned(fc)) continue;
+                if (!lab_dweller_fits(world, f, foot)) continue;
+                if (spawn_point(out, lab_place(foot), SpawnWho::Resident)) ++placed;
+                break;
+            }
+        }
+    }
+    return placed;
+}
+
+std::uint32_t lab_mob_points(const World& world, const LabFrame& f,
+                             const std::vector<LabRoomPlan>& plan,
+                             std::uint32_t seed, SpawnPoints& out) {
+    std::uint32_t placed = 0;
+    const int blocks = kMacroDim / kLabMobBlock;
+    for (int bv = 0; bv < blocks; ++bv) {
+        for (int bu = 0; bu < blocks; ++bu) {
+            int levels[kLabMobsPerBlock] = {};
+            int got = 0;
+            const std::uint32_t bh = hash_u32(
+                seed ^ static_cast<std::uint32_t>(bv * blocks + bu) * 0x85EBCA6Bu);
+            for (int t = 0; t < kLabMobTries && got < kLabMobsPerBlock; ++t) {
+                const std::uint32_t h = hash_u32(bh ^ static_cast<std::uint32_t>(t) * 0x9E3779B9u);
+                const int u = bu * kLabMobBlock + static_cast<int>(h % kLabMobBlock);
+                const int v = bv * kLabMobBlock + static_cast<int>((h >> 8) % kLabMobBlock);
+                if (lab_near_lift(u, v, kLabMobLiftClear)) continue;
+                for (const int z : kLabMobLevels) {
+                    if (got >= kLabMobsPerBlock) break;
+                    bool used = false;
+                    for (int l = 0; l < got; ++l)
+                        if (levels[l] == z) used = true;
+                    if (used) continue;
+                    int c[3];
+                    c[f.axis] = z;
+                    c[f.tanA] = u;
+                    c[f.tanB] = v;
+                    bool inRoom = false;
+                    for (const LabRoomPlan& r : plan)
+                        if (lab_in_box(r.box, c)) inRoom = true;
+                    if (inRoom) continue;
+                    LabAtom foot{};
+                    if (!lab_cell_foot(world.grid(), f, c, 1, foot)) continue;
+                    const std::uint16_t fit = lab_mob_fit(world, f, foot);
+                    if (fit == 0) continue;
+                    if (!spawn_point(out, lab_place(foot), SpawnWho::Mob, fit)) continue;
+                    ++placed;
+                    levels[got++] = z;
+                }
+            }
+        }
+    }
+    return placed;
+}
+
+}
+
+std::uint32_t clinic_lab_points(const World& world, int number, std::uint32_t seed,
+                                SpawnPoints& out) {
+    std::vector<LabRoomPlan> plan;
+    lab_room_plan(number, seed, plan);
+    const LabFrame f = lab_frame();
+    return lab_dweller_points(world, f, plan, seed, out) +
+           lab_mob_points(world, f, plan, seed, out);
 }
 
 }

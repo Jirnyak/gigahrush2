@@ -57,6 +57,9 @@ std::uint32_t clinic_lab_doorways(int number, std::uint32_t seed,
 struct FloorRooms;
 std::uint32_t clinic_lab_rooms(int number, std::uint32_t seed, FloorRooms& out);
 
+std::uint32_t clinic_lab_points(const World& world, int number, std::uint32_t seed,
+                                SpawnPoints& out);
+
 int clinic_lab_breach_camera(int number, std::uint32_t seed);
 
 ClinicRect clinic_lab_s2(int number, std::uint32_t seed);
