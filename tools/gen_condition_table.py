@@ -6,8 +6,8 @@
 `CondAtomKind` и `CondRole` из src/game/condition_atom.h в нижнем регистре,
 объект — имя строки своей таблицы (вид `bag` — `id` строки data/items.csv или
 `@item` — предмет, который называет читатель: нужный предмет навеса,
-вид `attr` — перечислитель `Attr` из src/game/rpg.h), n — порог «не меньше»
-(у `bag` — ещё `@n`: «сколько» читателя, у желания — сколько оно просит). Читатель называет условие по `id`; номер строки —
+вид `attr` — перечислитель `Attr` из src/game/rpg.h), n — порог «не меньше».
+Читатель называет условие по `id`; номер строки —
 производное генератора, неизвестное имя — отказ генерации.
 
     python tools/gen_condition_table.py
@@ -37,7 +37,7 @@ def main():
     for c in rows:
         atoms = ["CondAtom{CondAtomKind::%s, CondRole::%s, %s, %d, %s, %s}"
                  % (a.kind, a.role, "true" if a.neg else "false", a.attr,
-                    "kCondNFromCtx" if a.n is None else str(a.n), a.ref)
+                    str(a.n), a.ref)
                  for a in c.atoms]
         atoms += ["CondAtom{}"] * (max_atoms - len(atoms))
         defs.append("    CondDef{{%s}},  // %s%s"

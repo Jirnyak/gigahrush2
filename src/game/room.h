@@ -241,7 +241,7 @@ consteval std::uint16_t spawn_cond(const char* id) {
         for (const CondAtom& at : kCondTable[i].atoms)
             if (at.kind != CondAtomKind::None &&
                 (!cond_atom_of_record(at.kind) || at.role != CondRole::Self ||
-                 at.n == kCondNFromCtx || at.obj.kind == ObjectKind::CtxItem))
+                 at.obj.kind == ObjectKind::CtxItem))
                 condition_needs_body();
         found = static_cast<std::uint16_t>(i);
         break;

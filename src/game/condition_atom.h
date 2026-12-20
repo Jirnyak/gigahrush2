@@ -59,9 +59,6 @@ static_assert(sizeof(CondAtom) == 20);
 
 inline constexpr std::size_t kCondAtomsMax = 4;
 
-// порог `@n` — «сколько» читателя; сентинель — последнее значение: порог 0 законен (отношение ≥ 0)
-inline constexpr std::int32_t kCondNFromCtx = INT32_MAX;
-
 struct CondDef {
     CondAtom atoms[kCondAtomsMax];
 };

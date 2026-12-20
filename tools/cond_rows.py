@@ -5,7 +5,7 @@
 `глагол[/таблица:имя строки]` (адрес разбирает object_ref), роль `world` — любой субъект. Виды до `BodyRungEnd` —
 вопросы ступени тел (их судит и читатель L7), после — ступени фракций. Читатель
 (перк, замок, разговор, контекст эффекта) объявляет, что он даёт
-условию: роли, предмет `@item`, «сколько» `@n`, ярус, суд каждый тик — и `check`
+условию: роли, предмет `@item`, ярус, суд каждый тик — и `check`
 отказывает строке, которую он не сможет судить или не по карману тику. Второй копии
 разбора нет: читатели не ищут подстрок.
 
@@ -90,7 +90,7 @@ class Atom:
 
 
 class Cond:
-    __slots__ = ("id", "index", "atoms", "note", "roles", "item", "amount", "body", "rays")
+    __slots__ = ("id", "index", "atoms", "note", "roles", "item", "body", "rays")
 
 
 def load():
@@ -183,18 +183,12 @@ def load():
             a = Atom()
             a.kind, a.role, a.neg, a.obj = kinds[kind][0], roles[role], neg, obj
             a.body = kinds[kind][1]
-            if n == "@n":
-                if kind != "bag":
-                    raise CondError("%s: @n is a bag threshold only, not %r" % (cid, kind))
-                a.n = None
-            else:
-                try:
-                    a.n = int(n)
-                except ValueError:
-                    raise CondError("%s: threshold %r is neither an integer nor @n"
-                                    % (cid, n)) from None
+            try:
+                a.n = int(n)
+            except ValueError:
+                raise CondError("%s: threshold %r is not an integer" % (cid, n)) from None
             if kind == "bag":
-                if a.n is not None and a.n < 1:
+                if a.n < 1:
                     raise CondError("%s: bag threshold %d < 1 is always true" % (cid, a.n))
                 if obj == "@item":
                     a.ref = "ObjectRef{ObjectKind::CtxItem, {}, 0, 0u}"
@@ -261,7 +255,6 @@ def load():
             c.atoms.append(a)
         c.roles = {a.role for a in c.atoms}
         c.item = any(a.obj == "@item" for a in c.atoms)
-        c.amount = any(a.n is None for a in c.atoms)
         c.body = all(a.body for a in c.atoms)
         c.rays = any(a.kind == kinds["light"][0] for a in c.atoms)
         out[cid] = c
@@ -295,10 +288,9 @@ NAMED = {
 
 
 class Reader:
-    def __init__(self, name, roles=("Self",), item=False, amount=False, body=False,
-                 tick=False):
+    def __init__(self, name, roles=("Self",), item=False, body=False, tick=False):
         self.name, self.roles = name, frozenset(roles)
-        self.item, self.amount, self.body, self.tick = item, amount, body, tick
+        self.item, self.body, self.tick = item, body, tick
 
 
 PERK = Reader("a perk")
@@ -319,9 +311,6 @@ def check(conds, cid, reader):
                 "hold" % (cid, "/".join(r.lower() for r in extra), reader.name))
     if c.item and not reader.item:
         return ("%r asks @item — %s names no item, the condition would never hold"
-                % (cid, reader.name))
-    if c.amount and not reader.amount:
-        return ("%r asks @n — %s names no amount, the condition would never hold"
                 % (cid, reader.name))
     if reader.body and not c.body:
         return ("%r asks a question of the faction rung — %s is judged on the body rung"

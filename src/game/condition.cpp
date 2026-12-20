@@ -55,10 +55,8 @@ bool faction_answer(const CondCtx& c, const CondAtom& a, const CondWho& who, std
 }
 
 bool atom_eval(const CondCtx& c, const CondAtom& a) {
-    const std::int32_t n = a.n == kCondNFromCtx ? c.amount : a.n;
-    if (n < 1 && a.n == kCondNFromCtx) return false;
     std::int32_t v = 0;
-    return cond_ask(c, a, v) && (v >= n) != a.negate;
+    return cond_ask(c, a, v) && (v >= a.n) != a.negate;
 }
 
 }

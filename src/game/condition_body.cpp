@@ -190,7 +190,7 @@ bool cond_holds_body(const BodyView& v, CondId cond, const CondWho& self) {
     for (const CondAtom& a : kCondTable[cond].atoms) {
         if (a.kind == CondAtomKind::None) break;
         std::int32_t n = 0;
-        if (!cond_atom_on_body_rung(a.kind) || a.role != CondRole::Self || a.n == kCondNFromCtx ||
+        if (!cond_atom_on_body_rung(a.kind) || a.role != CondRole::Self ||
             !body_answer(v, a, self, kInvalidItem, n) || (n >= a.n) == a.negate)
             return false;
     }

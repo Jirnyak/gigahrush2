@@ -38,9 +38,9 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Spread, EffectOp::Pct, 0.55f, 350u, kNoCond, kPerNone},  // clause_scatter: разброс ×1.55 (АК 0.090 → 0.140 ≈ ППШ 0.150); 2.8 с < цикла 2.35+0.80 с
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.25f, 375u, kNoCond, kPerNone},  // idol_burden: бег 6.12 × 0.75 = 4.59 м/с (рывок в мёртвую зону < 4.7 м режется на четверть); 3.0 с < 2.9+1.12 с
     EffectDef{Quantity::Spread, EffectOp::Pct, 0.8f, 375u, kNoCond, kPerNone},  // idol_tremor: разброс ×1.80 (АК 0.090 → 0.162 > ППШ 0.150) при замахе 1.12 с; 3.0 с < цикла 4.02 с
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // swim: перк: в воде по пояс и глубже шаг на четверть быстрее
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // swim_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // swim_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 18, kPerNone},  // swim: перк: в воде по пояс и глубже шаг на четверть быстрее
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 18, kPerNone},  // swim_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 18, kPerNone},  // swim_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
     EffectDef{Quantity::Hp, EffectOp::Bar, -6.0f, 0u, kNoCond, kPerNone},  // toxin: испорченная еда: урон при употреблении дверью apply_damage
     EffectDef{Quantity::Sleep, EffectOp::Bar, 10.0f, 0u, kNoCond, kPerNone},  // stim_wake: энергетик: сна прибавляется сразу
     EffectDef{Quantity::Water, EffectOp::Bar, -16.0f, 0u, kNoCond, kPerNone},  // pill_thirst: снотворное сушит
@@ -59,197 +59,197 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.03f, 0u, kNoCond, 7},  // spd_speed: 0.03: при 0.01 скорость в походке не видна
     EffectDef{Quantity::Psi, EffectOp::Bar, 3.0f, 0u, kNoCond, kPerNone},  // psi_calm: таблетки и крашеное яйцо: +3 ПСИ — число из текста строки предмета
     EffectDef{Quantity::Psi, EffectOp::Bar, 10.0f, 0u, kNoCond, kPerNone},  // psi_holy: святая вода: +10 ПСИ — число из текста строки предмета
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.25f, 0u, 81, kPerNone},  // spore_haze: перк: +25% запаса ПСИ в герме при Самосборе
-    EffectDef{Quantity::Cooldown, EffectOp::Pct, 0.22f, 0u, 49, kPerNone},  // spore_cough: после отбоя Самосбора руки ещё гуляют: +22% к откату удара и выстрела
-    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.4f, 0u, 111, kPerNone},  // spore_exhaust: перк: -29% отката тяжёлого замаха с топором ГУСЛ
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.32f, 0u, 29, kPerNone},  // gas_choke: перк: -24% разброса стрельбы в активном Самосборе
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.26f, 0u, 45, kPerNone},  // gas_blur: перк: +26% силы ног и хвата в метане
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.3f, 0u, 112, kPerNone},  // smoke_cough: перк: +30% запаса здоровья с Сердечным Зажимом Шва
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // gasmask_seal: перк: -22% расхода еды и воды в противогазе ИП-4
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // gasmask_seal_2: перк: -22% расхода еды и воды в противогазе ИП-4
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // gasmask_seal_3: перк: -22% расхода еды и воды в противогазе ИП-4
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // chem_suit_brace: перк: +24% силы ног и хвата в химброне ГУСЛ
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // chem_suit_brace_2: перк: +24% силы ног и хвата в химброне ГУСЛ
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // chem_suit_brace_3: перк: +24% силы ног и хвата в химброне ГУСЛ
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.25f, 0u, 80, kPerNone},  // spore_haze: перк: +25% запаса ПСИ в герме при Самосборе
+    EffectDef{Quantity::Cooldown, EffectOp::Pct, 0.22f, 0u, 48, kPerNone},  // spore_cough: после отбоя Самосбора руки ещё гуляют: +22% к откату удара и выстрела
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.4f, 0u, 110, kPerNone},  // spore_exhaust: перк: -29% отката тяжёлого замаха с топором ГУСЛ
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.32f, 0u, 28, kPerNone},  // gas_choke: перк: -24% разброса стрельбы в активном Самосборе
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.26f, 0u, 44, kPerNone},  // gas_blur: перк: +26% силы ног и хвата в метане
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.3f, 0u, 111, kPerNone},  // smoke_cough: перк: +30% запаса здоровья с Сердечным Зажимом Шва
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // gasmask_seal: перк: -22% расхода еды и воды в противогазе ИП-4
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // gasmask_seal_2: перк: -22% расхода еды и воды в противогазе ИП-4
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // gasmask_seal_3: перк: -22% расхода еды и воды в противогазе ИП-4
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 21, kPerNone},  // chem_suit_brace: перк: +24% силы ног и хвата в химброне ГУСЛ
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 21, kPerNone},  // chem_suit_brace_2: перк: +24% силы ног и хвата в химброне ГУСЛ
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 21, kPerNone},  // chem_suit_brace_3: перк: +24% силы ног и хвата в химброне ГУСЛ
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.1f, 1250u, kNoCond, kPerNone},  // antispore_clear: противоспоровый ингалятор: +10% скорости хода на 10 с
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 1875u, kNoCond, kPerNone},  // stim_focus: боевой фокус на 15 с: -20% разброса
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.15f, 1875u, kNoCond, kPerNone},  // stim_rush: ускорение хода на +15% на 15 с
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.34f, 0u, 110, kPerNone},  // adrenaline_melee: перк: +34% ближнего урона с пожарным топором
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.35f, 0u, 113, kPerNone},  // field_insight: перк: +35% опыта за деяния с Глазницей Веретара
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.34f, 0u, 109, kPerNone},  // adrenaline_melee: перк: +34% ближнего урона с пожарным топором
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.35f, 0u, 112, kPerNone},  // field_insight: перк: +35% опыта за деяния с Глазницей Веретара
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // iron_constitution: перк: +15% к максимуму здоровья
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // iron_constitution_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 28, kPerNone},  // hermetic_fortitude: перк: +24% запаса здоровья в гермозоне
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 27, kPerNone},  // hermetic_fortitude: перк: +24% запаса здоровья в гермозоне
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // cold_mind: перк: +18% к запасу ПСИ
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.24f, 0u, 29, kPerNone},  // siren_composure: перк: +24% запаса ПСИ в активном Самосборе
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.24f, 0u, 29, kPerNone},  // siren_composure_2: перк: +24% запаса ПСИ в активном Самосборе
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.32f, 0u, 38, kPerNone},  // wrench_swing: перк: +32% ближнего урона с гаечным ключом
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.32f, 0u, 38, kPerNone},  // wrench_swing_2: перк: +32% ближнего урона с гаечным ключом
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.32f, 0u, 39, kPerNone},  // crowbar_leverage: перк: +32% ближнего урона с тяжёлым ломом
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.24f, 0u, 28, kPerNone},  // siren_composure: перк: +24% запаса ПСИ в активном Самосборе
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.24f, 0u, 28, kPerNone},  // siren_composure_2: перк: +24% запаса ПСИ в активном Самосборе
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.32f, 0u, 37, kPerNone},  // wrench_swing: перк: +32% ближнего урона с гаечным ключом
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.32f, 0u, 37, kPerNone},  // wrench_swing_2: перк: +32% ближнего урона с гаечным ключом
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.32f, 0u, 38, kPerNone},  // crowbar_leverage: перк: +32% ближнего урона с тяжёлым ломом
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // heavy_blow_rhythm: перк: ускорение отката тяжёлого оружия (1/1.20)
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // quick_hands: перк: ускорение отката удара и выстрела (1/1.15)
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // quick_hands_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 28, kPerNone},  // guard_cadence: перк: -19% отката удара и выстрела в гермозоне
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 28, kPerNone},  // guard_cadence_2: перк: -19% отката удара и выстрела в гермозоне
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 27, kPerNone},  // guard_cadence: перк: -19% отката удара и выстрела в гермозоне
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 27, kPerNone},  // guard_cadence_2: перк: -19% отката удара и выстрела в гермозоне
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pack_mule: перк: +18% к переносимому весу
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pack_mule_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pack_mule_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
     EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // siphon_grip: перк: +18% к силе ног и хвата
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.3f, 0u, 39, kPerNone},  // crowbar_brace: перк: +30% силы ног и хвата с тяжёлым ломом
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.3f, 0u, 38, kPerNone},  // crowbar_brace: перк: +30% силы ног и хвата с тяжёлым ломом
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // ration_discipline: перк: снижение расхода еды и воды (1/1.16)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 41, kPerNone},  // medbay_care: перк: -23% расхода еды и воды на медпосту
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 41, kPerNone},  // medbay_care_2: перк: -23% расхода еды и воды на медпосту
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // workshop_knack: перк: +28% опыта за деяния в мастерской
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // workshop_knack_2: перк: +28% опыта за деяния в мастерской
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 40, kPerNone},  // medbay_care: перк: -23% расхода еды и воды на медпосту
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 40, kPerNone},  // medbay_care_2: перк: -23% расхода еды и воды на медпосту
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 39, kPerNone},  // workshop_knack: перк: +28% опыта за деяния в мастерской
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 39, kPerNone},  // workshop_knack_2: перк: +28% опыта за деяния в мастерской
     EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // field_study: перк: +15% к опыту за деяния
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // lantern_step: перк: +18% скорости хода с фонариком
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // lantern_step_2: перк: +18% скорости хода с фонариком
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // siren_sprint: перк: +22% скорости хода при вое сирены
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // smoke_aim: перк: -23% разброса стрельбы в дыму
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // smoke_aim_2: перк: -23% разброса стрельбы в дыму
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 24, kPerNone},  // gas_endurance: перк: -24% расхода еды и воды в ядовитом газе
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 36, kPerNone},  // lantern_step: перк: +18% скорости хода с фонариком
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 36, kPerNone},  // lantern_step_2: перк: +18% скорости хода с фонариком
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 35, kPerNone},  // siren_sprint: перк: +22% скорости хода при вое сирены
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 25, kPerNone},  // smoke_aim: перк: -23% разброса стрельбы в дыму
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 25, kPerNone},  // smoke_aim_2: перк: -23% разброса стрельбы в дыму
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 23, kPerNone},  // gas_endurance: перк: -24% расхода еды и воды в ядовитом газе
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // iron_constitution_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 28, kPerNone},  // hermetic_fortitude_2: перк: +24% запаса здоровья в гермозоне
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.26f, 0u, 22, kPerNone},  // suit_plating: перк: +26% запаса здоровья в химброне ГУСЛ
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.26f, 0u, 22, kPerNone},  // suit_plating_2: перк: +26% запаса здоровья в химброне ГУСЛ
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 27, kPerNone},  // hermetic_fortitude_2: перк: +24% запаса здоровья в гермозоне
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.26f, 0u, 21, kPerNone},  // suit_plating: перк: +26% запаса здоровья в химброне ГУСЛ
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.26f, 0u, 21, kPerNone},  // suit_plating_2: перк: +26% запаса здоровья в химброне ГУСЛ
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // cold_mind_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // cold_mind_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 21, kPerNone},  // mask_detachment: перк: +22% запаса ПСИ в противогазе ИП-4
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 21, kPerNone},  // mask_detachment_2: перк: +22% запаса ПСИ в противогазе ИП-4
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 28, kPerNone},  // hermetic_calm: перк: +22% запаса ПСИ в гермозоне
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 28, kPerNone},  // hermetic_calm_2: перк: +22% запаса ПСИ в гермозоне
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.3f, 0u, 24, kPerNone},  // gas_nerve: перк: +30% запаса ПСИ в ядовитом газе
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.32f, 0u, 39, kPerNone},  // crowbar_leverage_2: перк: +32% ближнего урона с тяжёлым ломом
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 20, kPerNone},  // mask_detachment: перк: +22% запаса ПСИ в противогазе ИП-4
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 20, kPerNone},  // mask_detachment_2: перк: +22% запаса ПСИ в противогазе ИП-4
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 27, kPerNone},  // hermetic_calm: перк: +22% запаса ПСИ в гермозоне
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 27, kPerNone},  // hermetic_calm_2: перк: +22% запаса ПСИ в гермозоне
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.3f, 0u, 23, kPerNone},  // gas_nerve: перк: +30% запаса ПСИ в ядовитом газе
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.32f, 0u, 38, kPerNone},  // crowbar_leverage_2: перк: +32% ближнего урона с тяжёлым ломом
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.3f, 0u, kNoCond, kPerNone},  // brawler_knuckle: билд-перк: +30% урона в ближнем бою ценой скорости хода
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // brawler_knuckle_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.12f, 0u, kNoCond, kPerNone},  // brawler_knuckle_3: цена «Тяжёлого хвата»: -12% скорости хода
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.3f, 0u, 22, kPerNone},  // suit_gauntlet: перк: +30% ближнего урона в химброне ГУСЛ
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.3f, 0u, 21, kPerNone},  // suit_gauntlet: перк: +30% ближнего урона в химброне ГУСЛ
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // heavy_blow_rhythm_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // heavy_blow_rhythm_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
-    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.3f, 0u, 39, kPerNone},  // crowbar_tempo: перк: -23% отката тяжёлого замаха с тяжёлым ломом
-    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.3f, 0u, 39, kPerNone},  // crowbar_tempo_2: перк: -23% отката тяжёлого замаха с тяжёлым ломом
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.3f, 0u, 38, kPerNone},  // wrench_tempo: перк: -23% отката удара с гаечным ключом
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.3f, 0u, 38, kPerNone},  // crowbar_tempo: перк: -23% отката тяжёлого замаха с тяжёлым ломом
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.3f, 0u, 38, kPerNone},  // crowbar_tempo_2: перк: -23% отката тяжёлого замаха с тяжёлым ломом
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.3f, 0u, 37, kPerNone},  // wrench_tempo: перк: -23% отката удара с гаечным ключом
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // quick_hands_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 37, kPerNone},  // flashlight_snap: перк: -19% отката удара и выстрела с фонариком
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 37, kPerNone},  // flashlight_snap_2: перк: -19% отката удара и выстрела с фонариком
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.28f, 0u, 29, kPerNone},  // siren_reflex: перк: -22% отката удара и выстрела в активном Самосборе
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.28f, 0u, 29, kPerNone},  // siren_reflex_2: перк: -22% отката удара и выстрела в активном Самосборе
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 36, kPerNone},  // flashlight_snap: перк: -19% отката удара и выстрела с фонариком
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 36, kPerNone},  // flashlight_snap_2: перк: -19% отката удара и выстрела с фонариком
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.28f, 0u, 28, kPerNone},  // siren_reflex: перк: -22% отката удара и выстрела в активном Самосборе
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.28f, 0u, 28, kPerNone},  // siren_reflex_2: перк: -22% отката удара и выстрела в активном Самосборе
     EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // siphon_grip_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // siphon_grip_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.3f, 0u, 38, kPerNone},  // wrench_torque: перк: +30% силы ног и хвата с гаечным ключом
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.3f, 0u, 38, kPerNone},  // wrench_torque_2: перк: +30% силы ног и хвата с гаечным ключом
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 19, kPerNone},  // water_wade_brace: перк: +24% силы ног и хвата по пояс в воде
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 19, kPerNone},  // water_wade_brace_2: перк: +24% силы ног и хвата по пояс в воде
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 22, kPerNone},  // harness_rig: перк: +28% переносимого веса в химброне ГУСЛ
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 22, kPerNone},  // harness_rig_2: перк: +28% переносимого веса в химброне ГУСЛ
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // bench_belt: перк: +28% переносимого веса в мастерской
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 36, kPerNone},  // siren_grab: перк: +30% переносимого веса при вое сирены
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 36, kPerNone},  // siren_grab_2: перк: +30% переносимого веса при вое сирены
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.3f, 0u, 37, kPerNone},  // wrench_torque: перк: +30% силы ног и хвата с гаечным ключом
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.3f, 0u, 37, kPerNone},  // wrench_torque_2: перк: +30% силы ног и хвата с гаечным ключом
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 18, kPerNone},  // water_wade_brace: перк: +24% силы ног и хвата по пояс в воде
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 18, kPerNone},  // water_wade_brace_2: перк: +24% силы ног и хвата по пояс в воде
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 21, kPerNone},  // harness_rig: перк: +28% переносимого веса в химброне ГУСЛ
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 21, kPerNone},  // harness_rig_2: перк: +28% переносимого веса в химброне ГУСЛ
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 39, kPerNone},  // bench_belt: перк: +28% переносимого веса в мастерской
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 35, kPerNone},  // siren_grab: перк: +30% переносимого веса при вое сирены
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 35, kPerNone},  // siren_grab_2: перк: +30% переносимого веса при вое сирены
     EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // field_study_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // field_study_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 41, kPerNone},  // medbay_study: перк: +28% опыта за деяния на медпосту
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 41, kPerNone},  // medbay_study_2: перк: +28% опыта за деяния на медпосту
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.3f, 0u, 29, kPerNone},  // samosbor_witness: перк: +30% опыта за деяния в активном Самосборе
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.3f, 0u, 29, kPerNone},  // samosbor_witness_2: перк: +30% опыта за деяния в активном Самосборе
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // medbay_study: перк: +28% опыта за деяния на медпосту
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // medbay_study_2: перк: +28% опыта за деяния на медпосту
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.3f, 0u, 28, kPerNone},  // samosbor_witness: перк: +30% опыта за деяния в активном Самосборе
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.3f, 0u, 28, kPerNone},  // samosbor_witness_2: перк: +30% опыта за деяния в активном Самосборе
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // ration_discipline_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // ration_discipline_3: ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 24, kPerNone},  // gas_endurance_2: перк: -24% расхода еды и воды в ядовитом газе
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // smoke_breath: перк: -23% расхода еды и воды в дыму
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // smoke_breath_2: перк: -23% расхода еды и воды в дыму
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 28, kPerNone},  // hermetic_ration: перк: -22% расхода еды и воды в гермозоне
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 28, kPerNone},  // hermetic_ration_2: перк: -22% расхода еды и воды в гермозоне
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 19, kPerNone},  // cold_water_tolerance: перк: -23% расхода еды и воды по пояс в воде
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // siren_sprint_2: перк: +22% скорости хода при вое сирены
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 29, kPerNone},  // fog_dash: перк: +22% скорости хода в активном Самосборе
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 29, kPerNone},  // fog_dash_2: перк: +22% скорости хода в активном Самосборе
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.28f, 0u, 24, kPerNone},  // gas_breakout: перк: +28% скорости хода в ядовитом газе
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 26, kPerNone},  // smoke_crouch: перк: +20% скорости хода в дыму
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.28f, 0u, 37, kPerNone},  // lantern_aim: перк: -22% разброса стрельбы с фонариком
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.28f, 0u, 37, kPerNone},  // lantern_aim_2: перк: -22% разброса стрельбы с фонариком
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 28, kPerNone},  // hermetic_aim: перк: -21% разброса стрельбы в гермозоне
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 28, kPerNone},  // hermetic_aim_2: перк: -21% разброса стрельбы в гермозоне
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 21, kPerNone},  // visor_focus: перк: -21% разброса стрельбы в противогазе ИП-4
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 21, kPerNone},  // visor_focus_2: перк: -21% разброса стрельбы в противогазе ИП-4
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 26, kPerNone},  // breach_brace: перк: +28% силы ног и хвата в дыму
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 26, kPerNone},  // breach_brace_2: перк: +28% силы ног и хвата в дыму
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 26, kPerNone},  // blast_evasion: перк: +20% скорости хода в дыму
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 26, kPerNone},  // blast_evasion_2: перк: +20% скорости хода в дыму
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // hermetic_breach_force: перк: +28% силы ног и хвата в гермозоне
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // hermetic_breach_force_2: перк: +28% силы ног и хвата в гермозоне
-    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.3f, 0u, 22, kPerNone},  // suit_heavy_swing: перк: -23% отката тяжёлого замаха в химброне ГУСЛ
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 41, kPerNone},  // medbay_calm: перк: +28% запаса ПСИ на медпосту
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 41, kPerNone},  // medbay_calm_2: перк: +28% запаса ПСИ на медпосту
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 41, kPerNone},  // medbay_vitality: перк: +28% запаса здоровья на медпосту
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 21, kPerNone},  // mask_quick_hands: перк: -19% отката удара и выстрела в противогазе ИП-4
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 21, kPerNone},  // mask_quick_hands_2: перк: -19% отката удара и выстрела в противогазе ИП-4
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 24, kPerNone},  // gas_vitality: перк: +28% запаса здоровья в ядовитом газе
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // workshop_focus: перк: +28% запаса ПСИ в мастерской
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // workshop_focus_2: перк: +28% запаса ПСИ в мастерской
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 37, kPerNone},  // lantern_calm: перк: +22% запаса ПСИ с фонариком
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 40, kPerNone},  // workshop_thrift: перк: -22% расхода еды и воды в мастерской
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 40, kPerNone},  // workshop_thrift_2: перк: -22% расхода еды и воды в мастерской
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 38, kPerNone},  // wrench_snap: перк: -20% отката удара и выстрела с гаечным ключом
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 23, kPerNone},  // gas_endurance_2: перк: -24% расхода еды и воды в ядовитом газе
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 25, kPerNone},  // smoke_breath: перк: -23% расхода еды и воды в дыму
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 25, kPerNone},  // smoke_breath_2: перк: -23% расхода еды и воды в дыму
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 27, kPerNone},  // hermetic_ration: перк: -22% расхода еды и воды в гермозоне
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 27, kPerNone},  // hermetic_ration_2: перк: -22% расхода еды и воды в гермозоне
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 18, kPerNone},  // cold_water_tolerance: перк: -23% расхода еды и воды по пояс в воде
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 35, kPerNone},  // siren_sprint_2: перк: +22% скорости хода при вое сирены
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 28, kPerNone},  // fog_dash: перк: +22% скорости хода в активном Самосборе
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 28, kPerNone},  // fog_dash_2: перк: +22% скорости хода в активном Самосборе
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.28f, 0u, 23, kPerNone},  // gas_breakout: перк: +28% скорости хода в ядовитом газе
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 25, kPerNone},  // smoke_crouch: перк: +20% скорости хода в дыму
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.28f, 0u, 36, kPerNone},  // lantern_aim: перк: -22% разброса стрельбы с фонариком
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.28f, 0u, 36, kPerNone},  // lantern_aim_2: перк: -22% разброса стрельбы с фонариком
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 27, kPerNone},  // hermetic_aim: перк: -21% разброса стрельбы в гермозоне
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 27, kPerNone},  // hermetic_aim_2: перк: -21% разброса стрельбы в гермозоне
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 20, kPerNone},  // visor_focus: перк: -21% разброса стрельбы в противогазе ИП-4
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 20, kPerNone},  // visor_focus_2: перк: -21% разброса стрельбы в противогазе ИП-4
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 25, kPerNone},  // breach_brace: перк: +28% силы ног и хвата в дыму
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 25, kPerNone},  // breach_brace_2: перк: +28% силы ног и хвата в дыму
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 25, kPerNone},  // blast_evasion: перк: +20% скорости хода в дыму
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 25, kPerNone},  // blast_evasion_2: перк: +20% скорости хода в дыму
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 27, kPerNone},  // hermetic_breach_force: перк: +28% силы ног и хвата в гермозоне
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 27, kPerNone},  // hermetic_breach_force_2: перк: +28% силы ног и хвата в гермозоне
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.3f, 0u, 21, kPerNone},  // suit_heavy_swing: перк: -23% отката тяжёлого замаха в химброне ГУСЛ
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // medbay_calm: перк: +28% запаса ПСИ на медпосту
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // medbay_calm_2: перк: +28% запаса ПСИ на медпосту
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // medbay_vitality: перк: +28% запаса здоровья на медпосту
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 20, kPerNone},  // mask_quick_hands: перк: -19% отката удара и выстрела в противогазе ИП-4
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 20, kPerNone},  // mask_quick_hands_2: перк: -19% отката удара и выстрела в противогазе ИП-4
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 23, kPerNone},  // gas_vitality: перк: +28% запаса здоровья в ядовитом газе
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 39, kPerNone},  // workshop_focus: перк: +28% запаса ПСИ в мастерской
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 39, kPerNone},  // workshop_focus_2: перк: +28% запаса ПСИ в мастерской
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // lantern_calm: перк: +22% запаса ПСИ с фонариком
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 39, kPerNone},  // workshop_thrift: перк: -22% расхода еды и воды в мастерской
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 39, kPerNone},  // workshop_thrift_2: перк: -22% расхода еды и воды в мастерской
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 37, kPerNone},  // wrench_snap: перк: -20% отката удара и выстрела с гаечным ключом
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.16f, 0u, kNoCond, kPerNone},  // smuggler_stride: перк: +16% к скорости хода по любым пролётам
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.16f, 0u, kNoCond, kPerNone},  // smuggler_stride_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // smuggler_pack: перк: +20% к переносимому весу
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 26, kPerNone},  // smoke_snap: перк: -20% отката удара и выстрела в дыму
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 26, kPerNone},  // smoke_snap_2: перк: -20% отката удара и выстрела в дыму
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 36, kPerNone},  // siren_thrift: перк: -23% расхода еды и воды при вое сирены
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 22, kPerNone},  // suit_mobility: перк: +20% скорости хода в химброне ГУСЛ
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 22, kPerNone},  // suit_mobility_2: перк: +20% скорости хода в химброне ГУСЛ
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 22, kPerNone},  // suit_aim: перк: -21% разброса стрельбы в химброне ГУСЛ
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 24, kPerNone},  // gas_aim: перк: -23% разброса стрельбы в ядовитом газе
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 24, kPerNone},  // gas_aim_2: перк: -23% разброса стрельбы в ядовитом газе
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 29, kPerNone},  // samosbor_grit: перк: +28% запаса здоровья в активном Самосборе
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // hermetic_study: перк: +28% опыта за деяния в гермозоне
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // hermetic_study_2: перк: +28% опыта за деяния в гермозоне
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.26f, 0u, 37, kPerNone},  // lantern_study: перк: +26% опыта за деяния с фонариком
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // siren_mind: перк: +22% запаса ПСИ при вое сирены
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // siren_mind_2: перк: +22% запаса ПСИ при вое сирены
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // hermetic_pack: перк: +28% переносимого веса в гермозоне
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.32f, 0u, 114, kPerNone},  // pit_vigor: перк: +32% запаса здоровья с Медным Якорем
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 25, kPerNone},  // smoke_snap: перк: -20% отката удара и выстрела в дыму
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 25, kPerNone},  // smoke_snap_2: перк: -20% отката удара и выстрела в дыму
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 35, kPerNone},  // siren_thrift: перк: -23% расхода еды и воды при вое сирены
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 21, kPerNone},  // suit_mobility: перк: +20% скорости хода в химброне ГУСЛ
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 21, kPerNone},  // suit_mobility_2: перк: +20% скорости хода в химброне ГУСЛ
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 21, kPerNone},  // suit_aim: перк: -21% разброса стрельбы в химброне ГУСЛ
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 23, kPerNone},  // gas_aim: перк: -23% разброса стрельбы в ядовитом газе
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 23, kPerNone},  // gas_aim_2: перк: -23% разброса стрельбы в ядовитом газе
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // samosbor_grit: перк: +28% запаса здоровья в активном Самосборе
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 27, kPerNone},  // hermetic_study: перк: +28% опыта за деяния в гермозоне
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 27, kPerNone},  // hermetic_study_2: перк: +28% опыта за деяния в гермозоне
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.26f, 0u, 36, kPerNone},  // lantern_study: перк: +26% опыта за деяния с фонариком
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 35, kPerNone},  // siren_mind: перк: +22% запаса ПСИ при вое сирены
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 35, kPerNone},  // siren_mind_2: перк: +22% запаса ПСИ при вое сирены
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 27, kPerNone},  // hermetic_pack: перк: +28% переносимого веса в гермозоне
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.32f, 0u, 113, kPerNone},  // pit_vigor: перк: +32% запаса здоровья с Медным Якорем
     EffectDef{Quantity::Force, EffectOp::Pct, 0.3f, 0u, kNoCond, kPerNone},  // pit_vigor_2: билд-перк: +30% силы ног и хвата ценой опыта
     EffectDef{Quantity::Xp, EffectOp::Pct, -0.1f, 0u, kNoCond, kPerNone},  // pit_fury: цена «Железного хвата»: -10% опыта за деяния — всё время в кузне недоучился
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.3f, 0u, 26, kPerNone},  // smoke_brawl: перк: +30% ближнего урона в дыму
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.3f, 0u, 26, kPerNone},  // smoke_brawl_2: перк: +30% ближнего урона в дыму
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.32f, 0u, 29, kPerNone},  // samosbor_brawl: перк: +32% ближнего урона в активном Самосборе
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.3f, 0u, 25, kPerNone},  // smoke_brawl: перк: +30% ближнего урона в дыму
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.3f, 0u, 25, kPerNone},  // smoke_brawl_2: перк: +30% ближнего урона в дыму
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.32f, 0u, 28, kPerNone},  // samosbor_brawl: перк: +32% ближнего урона в активном Самосборе
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // brawler_tempo: перк: ускорение отката удара и выстрела (1/1.16)
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // brawler_tempo_2: ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.28f, 0u, 37, kPerNone},  // lantern_bash: перк: +28% ближнего урона с фонариком
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 19, kPerNone},  // water_aim: перк: -23% разброса стрельбы по пояс в воде
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 19, kPerNone},  // water_aim_2: перк: -23% разброса стрельбы по пояс в воде
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 19, kPerNone},  // water_carry: перк: +30% переносимого веса по пояс в воде
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.26f, 0u, 19, kPerNone},  // water_snap: перк: -21% отката удара и выстрела по пояс в воде
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.26f, 0u, 19, kPerNone},  // water_snap_2: перк: -21% отката удара и выстрела по пояс в воде
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 21, kPerNone},  // mask_stride: перк: +20% скорости хода в противогазе ИП-4
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.3f, 0u, 44, kPerNone},  // boiler_heat_grit: перк: +30% запаса здоровья рядом с огнём
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.3f, 0u, 44, kPerNone},  // boiler_heat_grit_2: перк: +30% запаса здоровья рядом с огнём
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.34f, 0u, 50, kPerNone},  // pipe_wrench_blow: перк: +34% ближнего урона с трубным ключом
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.34f, 0u, 50, kPerNone},  // pipe_wrench_blow_2: перк: +34% ближнего урона с трубным ключом
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 45, kPerNone},  // methane_composure: перк: -24% расхода еды и воды в метане
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.26f, 0u, 42, kPerNone},  // acid_boot_stride: перк: +26% скорости хода в кислоте
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.26f, 0u, 42, kPerNone},  // acid_boot_stride_2: перк: +26% скорости хода в кислоте
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.3f, 0u, 42, kPerNone},  // acid_channel_grit: перк: +30% запаса здоровья в кислоте
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.3f, 0u, 42, kPerNone},  // acid_channel_grit_2: перк: +30% запаса здоровья в кислоте
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 51, kPerNone},  // fos_lantern_stride: перк: +20% скорости хода с фонарём ФОС
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 51, kPerNone},  // fos_lantern_aim: перк: -23% разброса стрельбы с фонарём ФОС
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.3f, 0u, 46, kPerNone},  // archive_terminal_xp: перк: +30% опыта за деяния в машзале/у терминала
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.3f, 0u, 46, kPerNone},  // archive_terminal_xp_2: перк: +30% опыта за деяния в машзале/у терминала
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.3f, 0u, 46, kPerNone},  // archive_terminal_psi: перк: +30% запаса ПСИ в машзале/у терминала
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.3f, 0u, 46, kPerNone},  // archive_terminal_psi_2: перк: +30% запаса ПСИ в машзале/у терминала
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.28f, 0u, 53, kPerNone},  // solder_precision: перк: -22% отката удара и выстрела с паяльником ЭПСН-40
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 48, kPerNone},  // storage_pack_haul: перк: +30% переносимого веса в кладовой
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 49, kPerNone},  // aftermath_sweep: перк: +22% скорости хода в фазе отбоя
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 49, kPerNone},  // aftermath_sweep_2: перк: +22% скорости хода в фазе отбоя
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.32f, 0u, 49, kPerNone},  // aftermath_salvage_xp: перк: +32% опыта за деяния в фазе отбоя
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 49, kPerNone},  // aftermath_salvage_carry: перк: +30% переносимого веса в фазе отбоя
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.24f, 0u, 54, kPerNone},  // cult_robe_psi: перк: +24% запаса ПСИ в рясе тихих
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.24f, 0u, 54, kPerNone},  // cult_robe_psi_2: перк: +24% запаса ПСИ в рясе тихих
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.32f, 0u, 55, kPerNone},  // heavy_plate_brace: перк: +32% силы ног и хвата в тяжёлой броне
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 55, kPerNone},  // heavy_plate_carry: перк: +30% переносимого веса в тяжёлой броне
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.34f, 0u, 52, kPerNone},  // bolt_cutter_breach: перк: +34% ближнего урона с болторезом
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.45f, 0u, 29, kPerNone},  // clamp_storm_fury: Дар Шва (Сердечный Зажим): +45% ближнего урона в активном самосборе
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.35f, 0u, 29, kPerNone},  // clamp_storm_rush: Дар Шва (Сердечный Зажим): +35% скорости хода в активном самосборе
-    EffectDef{Quantity::Psimax, EffectOp::Pct, -0.3f, 0u, 28, kPerNone},  // clamp_hermetic_dread: Цена Зажима Шва: -30% запаса ПСИ внутри гермозоны
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.28f, 0u, 36, kPerNone},  // lantern_bash: перк: +28% ближнего урона с фонариком
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 18, kPerNone},  // water_aim: перк: -23% разброса стрельбы по пояс в воде
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 18, kPerNone},  // water_aim_2: перк: -23% разброса стрельбы по пояс в воде
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 18, kPerNone},  // water_carry: перк: +30% переносимого веса по пояс в воде
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.26f, 0u, 18, kPerNone},  // water_snap: перк: -21% отката удара и выстрела по пояс в воде
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.26f, 0u, 18, kPerNone},  // water_snap_2: перк: -21% отката удара и выстрела по пояс в воде
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 20, kPerNone},  // mask_stride: перк: +20% скорости хода в противогазе ИП-4
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.3f, 0u, 43, kPerNone},  // boiler_heat_grit: перк: +30% запаса здоровья рядом с огнём
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.3f, 0u, 43, kPerNone},  // boiler_heat_grit_2: перк: +30% запаса здоровья рядом с огнём
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.34f, 0u, 49, kPerNone},  // pipe_wrench_blow: перк: +34% ближнего урона с трубным ключом
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.34f, 0u, 49, kPerNone},  // pipe_wrench_blow_2: перк: +34% ближнего урона с трубным ключом
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 44, kPerNone},  // methane_composure: перк: -24% расхода еды и воды в метане
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.26f, 0u, 41, kPerNone},  // acid_boot_stride: перк: +26% скорости хода в кислоте
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.26f, 0u, 41, kPerNone},  // acid_boot_stride_2: перк: +26% скорости хода в кислоте
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.3f, 0u, 41, kPerNone},  // acid_channel_grit: перк: +30% запаса здоровья в кислоте
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.3f, 0u, 41, kPerNone},  // acid_channel_grit_2: перк: +30% запаса здоровья в кислоте
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 50, kPerNone},  // fos_lantern_stride: перк: +20% скорости хода с фонарём ФОС
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 50, kPerNone},  // fos_lantern_aim: перк: -23% разброса стрельбы с фонарём ФОС
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.3f, 0u, 45, kPerNone},  // archive_terminal_xp: перк: +30% опыта за деяния в машзале/у терминала
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.3f, 0u, 45, kPerNone},  // archive_terminal_xp_2: перк: +30% опыта за деяния в машзале/у терминала
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.3f, 0u, 45, kPerNone},  // archive_terminal_psi: перк: +30% запаса ПСИ в машзале/у терминала
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.3f, 0u, 45, kPerNone},  // archive_terminal_psi_2: перк: +30% запаса ПСИ в машзале/у терминала
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.28f, 0u, 52, kPerNone},  // solder_precision: перк: -22% отката удара и выстрела с паяльником ЭПСН-40
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 47, kPerNone},  // storage_pack_haul: перк: +30% переносимого веса в кладовой
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 48, kPerNone},  // aftermath_sweep: перк: +22% скорости хода в фазе отбоя
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 48, kPerNone},  // aftermath_sweep_2: перк: +22% скорости хода в фазе отбоя
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.32f, 0u, 48, kPerNone},  // aftermath_salvage_xp: перк: +32% опыта за деяния в фазе отбоя
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 48, kPerNone},  // aftermath_salvage_carry: перк: +30% переносимого веса в фазе отбоя
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.24f, 0u, 53, kPerNone},  // cult_robe_psi: перк: +24% запаса ПСИ в рясе тихих
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.24f, 0u, 53, kPerNone},  // cult_robe_psi_2: перк: +24% запаса ПСИ в рясе тихих
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.32f, 0u, 54, kPerNone},  // heavy_plate_brace: перк: +32% силы ног и хвата в тяжёлой броне
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 54, kPerNone},  // heavy_plate_carry: перк: +30% переносимого веса в тяжёлой броне
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.34f, 0u, 51, kPerNone},  // bolt_cutter_breach: перк: +34% ближнего урона с болторезом
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.45f, 0u, 28, kPerNone},  // clamp_storm_fury: Дар Шва (Сердечный Зажим): +45% ближнего урона в активном самосборе
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.35f, 0u, 28, kPerNone},  // clamp_storm_rush: Дар Шва (Сердечный Зажим): +35% скорости хода в активном самосборе
+    EffectDef{Quantity::Psimax, EffectOp::Pct, -0.3f, 0u, 27, kPerNone},  // clamp_hermetic_dread: Цена Зажима Шва: -30% запаса ПСИ внутри гермозоны
     EffectDef{Quantity::Spread, EffectOp::Inv, 1.22f, 0u, kNoCond, kPerNone},  // veretar_focus: Дар Шва (Глазница Веретара): снижение разброса на 55% (1/2.22)
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.35f, 0u, kNoCond, kPerNone},  // veretar_tempo: Дар Шва (Глазница Веретара): ускорение отката стрельбы и удара (1/1.35)
     EffectDef{Quantity::Psimax, EffectOp::Pct, -0.45f, 0u, kNoCond, kPerNone},  // veretar_fragile_mind: Цена Глазницы Веретара: -45% запаса ПСИ
@@ -278,14 +278,14 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.45f, 0u, kNoCond, kPerNone},  // build_heavy_crush: билд-перк: -31% отката тяжёлого оружия (1/1.45) ценой расхода сил
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.4f, 0u, kNoCond, kPerNone},  // build_ascetic_fast: билд-перк: -29% расхода еды и воды (1/1.40) ценой силы хвата
     EffectDef{Quantity::Force, EffectOp::Pct, -0.15f, 0u, kNoCond, kPerNone},  // build_ascetic_cost: цена билд-перка: -15% силы ног и хвата
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.34f, 0u, 29, kPerNone},  // build_storm_hunter: билд-перк: +34% скорости в активном Самосборе (в связке с Сердечным Зажимом)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.35f, 0u, 28, kPerNone},  // build_hermetic_calm: билд-перк: +35% запаса ПСИ внутри гермозоны (гасит цену Сердечного Зажима)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 137, kPerNone},  // makarov_aim: перк: -23% разброса стрельбы с ПМ
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 137, kPerNone},  // makarov_snap: перк: -20% отката выстрела с ПМ
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 139, kPerNone},  // ak47_burst: перк: -23% разброса очереди с АК
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 141, kPerNone},  // chizh_pump: перк: -20% отката помпы ЧИЖ
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.35f, 0u, 152, kPerNone},  // plasma_focus: перк: -26% разброса магнитоплазмы
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 153, kPerNone},  // gauss_cap: перк: -20% отката выстрела рельсотрона
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.34f, 0u, 28, kPerNone},  // build_storm_hunter: билд-перк: +34% скорости в активном Самосборе (в связке с Сердечным Зажимом)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.35f, 0u, 27, kPerNone},  // build_hermetic_calm: билд-перк: +35% запаса ПСИ внутри гермозоны (гасит цену Сердечного Зажима)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 136, kPerNone},  // makarov_aim: перк: -23% разброса стрельбы с ПМ
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 136, kPerNone},  // makarov_snap: перк: -20% отката выстрела с ПМ
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 138, kPerNone},  // ak47_burst: перк: -23% разброса очереди с АК
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 140, kPerNone},  // chizh_pump: перк: -20% отката помпы ЧИЖ
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.35f, 0u, 151, kPerNone},  // plasma_focus: перк: -26% разброса магнитоплазмы
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 152, kPerNone},  // gauss_cap: перк: -20% отката выстрела рельсотрона
     EffectDef{Quantity::Noise, EffectOp::Inv, 0.04f, 0u, kNoCond, 1},  // agi_noise: 1/(1+0.04*agi)
     EffectDef{Quantity::Visibility, EffectOp::Inv, 0.03f, 0u, kNoCond, 1},  // agi_vis: 1/(1+0.03*agi)
     EffectDef{Quantity::SightRange, EffectOp::Pct, 0.02f, 0u, kNoCond, 2},  // int_sight: 1+0.02*int
@@ -311,12 +311,12 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_stalker_1_field_study: перк stalker_1: свой эффект (выделен из field_study)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_stalker_2_fleet_2: перк stalker_2: свой эффект (выделен из fleet_2)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_stalker_2_steady_aim_2: перк stalker_2: свой эффект (выделен из steady_aim_2)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_stalker_2_lantern_step: перк stalker_2: свой эффект (выделен из lantern_step)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 36, kPerNone},  // pk_stalker_2_lantern_step: перк stalker_2: свой эффект (выделен из lantern_step)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_guard_veteran_1_steady_aim: перк guard_veteran_1: свой эффект (выделен из steady_aim)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_guard_veteran_1_fleet: перк guard_veteran_1: свой эффект (выделен из fleet)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.16f, 0u, kNoCond, kPerNone},  // pk_stair_climber_1_smuggler_stride: перк stair_climber_1: свой эффект (выделен из smuggler_stride)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_stair_climber_1_fleet: перк stair_climber_1: свой эффект (выделен из fleet)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_stair_climber_1_lantern_step: перк stair_climber_1: свой эффект (выделен из lantern_step)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 36, kPerNone},  // pk_stair_climber_1_lantern_step: перк stair_climber_1: свой эффект (выделен из lantern_step)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_stair_climber_2_fleet_2: перк stair_climber_2: свой эффект (выделен из fleet_2)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_stair_climber_3_fleet_3: перк stair_climber_3: свой эффект (выделен из fleet_3)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_pipe_walker_1_fleet: перк pipe_walker_1: свой эффект (выделен из fleet)
@@ -326,8 +326,8 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_trigger_discipline_3_steady_aim_3: перк trigger_discipline_3: свой эффект (выделен из steady_aim_3)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_brace_wall_1_steady_aim: перк brace_wall_1: свой эффект (выделен из steady_aim)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_brace_wall_2_steady_aim_2: перк brace_wall_2: свой эффект (выделен из steady_aim_2)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_flood_runner_1_swim: перк flood_runner_1: свой эффект (выделен из swim)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_flood_runner_2_swim_2: перк flood_runner_2: свой эффект (выделен из swim_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 18, kPerNone},  // pk_flood_runner_1_swim: перк flood_runner_1: свой эффект (выделен из swim)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 18, kPerNone},  // pk_flood_runner_2_swim_2: перк flood_runner_2: свой эффект (выделен из swim_2)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_calm_breath_3_steady_aim_3: перк calm_breath_3: свой эффект (выделен из steady_aim_3)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_route_sense_3_fleet_3: перк route_sense_3: свой эффект (выделен из fleet_3)
     EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_route_sense_3_field_study_3: перк route_sense_3: свой эффект (выделен из field_study_3)
@@ -340,13 +340,13 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Hpmax, EffectOp::Pct, -0.16f, 0u, kNoCond, kPerNone},  // pk_storm_trooper_3_build_glass_cost: перк storm_trooper_3: свой эффект (выделен из build_glass_cost)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_stalker_3_fleet_3: перк stalker_3: свой эффект (выделен из fleet_3)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_stalker_3_steady_aim_3: перк stalker_3: свой эффект (выделен из steady_aim_3)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_amphibious_scout_1_swim_2: перк amphibious_scout_1: свой эффект (выделен из swim_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 18, kPerNone},  // pk_amphibious_scout_1_swim_2: перк amphibious_scout_1: свой эффект (выделен из swim_2)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_amphibious_scout_1_steady_aim: перк amphibious_scout_1: свой эффект (выделен из steady_aim)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_amphibious_scout_2_swim_3: перк amphibious_scout_2: свой эффект (выделен из swim_3)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 18, kPerNone},  // pk_amphibious_scout_2_swim_3: перк amphibious_scout_2: свой эффект (выделен из swim_3)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_amphibious_scout_2_steady_aim_2: перк amphibious_scout_2: свой эффект (выделен из steady_aim_2)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_siphon_diver_1_swim_2: перк siphon_diver_1: свой эффект (выделен из swim_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 18, kPerNone},  // pk_siphon_diver_1_swim_2: перк siphon_diver_1: свой эффект (выделен из swim_2)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_siphon_diver_1_fleet: перк siphon_diver_1: свой эффект (выделен из fleet)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_siphon_diver_2_swim_3: перк siphon_diver_2: свой эффект (выделен из swim_3)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 18, kPerNone},  // pk_siphon_diver_2_swim_3: перк siphon_diver_2: свой эффект (выделен из swim_3)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_siphon_diver_2_fleet_2: перк siphon_diver_2: свой эффект (выделен из fleet_2)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.16f, 0u, kNoCond, kPerNone},  // pk_sector_courier_1_smuggler_stride: перк sector_courier_1: свой эффект (выделен из smuggler_stride)
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_sector_courier_2_pack_mule_2: перк sector_courier_2: свой эффект (выделен из pack_mule_2)
@@ -358,108 +358,108 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.32f, 0u, kNoCond, kPerNone},  // pk_suppression_line_2_build_rapid_burst: перк suppression_line_2: свой эффект (выделен из build_rapid_burst)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_suppression_line_2_steady_aim_2: перк suppression_line_2: свой эффект (выделен из steady_aim_2)
     EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.24f, 0u, kNoCond, kPerNone},  // pk_suppression_line_2_build_mule_cost: перк suppression_line_2: свой эффект (выделен из build_mule_cost)
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 28, kPerNone},  // pk_breach_point_1_hermetic_fortitude_2: перк breach_point_1: свой эффект (выделен из hermetic_fortitude_2)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // pk_breach_point_1_hermetic_breach_force: перк breach_point_1: свой эффект (выделен из hermetic_breach_force)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 27, kPerNone},  // pk_breach_point_1_hermetic_fortitude_2: перк breach_point_1: свой эффект (выделен из hermetic_fortitude_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 27, kPerNone},  // pk_breach_point_1_hermetic_breach_force: перк breach_point_1: свой эффект (выделен из hermetic_breach_force)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_breach_point_2_fleet_2: перк breach_point_2: свой эффект (выделен из fleet_2)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_breach_point_2_steady_aim_2: перк breach_point_2: свой эффект (выделен из steady_aim_2)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_chem_walker_1_gasmask_seal: перк chem_walker_1: свой эффект (выделен из gasmask_seal)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_chem_walker_1_chem_suit_brace: перк chem_walker_1: свой эффект (выделен из chem_suit_brace)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // pk_chem_walker_1_gasmask_seal: перк chem_walker_1: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 21, kPerNone},  // pk_chem_walker_1_chem_suit_brace: перк chem_walker_1: свой эффект (выделен из chem_suit_brace)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_chem_walker_3_fleet: перк chem_walker_3: свой эффект (выделен из fleet)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_chem_liquidator_1_chem_suit_brace: перк chem_liquidator_1: свой эффект (выделен из chem_suit_brace)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 21, kPerNone},  // pk_chem_liquidator_1_chem_suit_brace: перк chem_liquidator_1: свой эффект (выделен из chem_suit_brace)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_chem_liquidator_3_steady_aim: перк chem_liquidator_3: свой эффект (выделен из steady_aim)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_samosbor_vet_1_gasmask_seal: перк samosbor_vet_1: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // pk_samosbor_vet_1_gasmask_seal: перк samosbor_vet_1: свой эффект (выделен из gasmask_seal)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_samosbor_vet_1_fleet: перк samosbor_vet_1: свой эффект (выделен из fleet)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_samosbor_vet_2_gasmask_seal_2: перк samosbor_vet_2: свой эффект (выделен из gasmask_seal_2)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_samosbor_vet_2_chem_suit_brace: перк samosbor_vet_2: свой эффект (выделен из chem_suit_brace)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_samosbor_vet_3_gasmask_seal_3: перк samosbor_vet_3: свой эффект (выделен из gasmask_seal_3)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_samosbor_vet_3_chem_suit_brace_2: перк samosbor_vet_3: свой эффект (выделен из chem_suit_brace_2)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // pk_samosbor_vet_2_gasmask_seal_2: перк samosbor_vet_2: свой эффект (выделен из gasmask_seal_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 21, kPerNone},  // pk_samosbor_vet_2_chem_suit_brace: перк samosbor_vet_2: свой эффект (выделен из chem_suit_brace)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // pk_samosbor_vet_3_gasmask_seal_3: перк samosbor_vet_3: свой эффект (выделен из gasmask_seal_3)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 21, kPerNone},  // pk_samosbor_vet_3_chem_suit_brace_2: перк samosbor_vet_3: свой эффект (выделен из chem_suit_brace_2)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_samosbor_vet_3_steady_aim: перк samosbor_vet_3: свой эффект (выделен из steady_aim)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_plumber_mech_1_swim: перк plumber_mech_1: свой эффект (выделен из swim)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_plumber_mech_1_gasmask_seal: перк plumber_mech_1: свой эффект (выделен из gasmask_seal)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_plumber_mech_2_swim_2: перк plumber_mech_2: свой эффект (выделен из swim_2)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_plumber_mech_2_chem_suit_brace: перк plumber_mech_2: свой эффект (выделен из chem_suit_brace)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 18, kPerNone},  // pk_plumber_mech_1_swim: перк plumber_mech_1: свой эффект (выделен из swim)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // pk_plumber_mech_1_gasmask_seal: перк plumber_mech_1: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 18, kPerNone},  // pk_plumber_mech_2_swim_2: перк plumber_mech_2: свой эффект (выделен из swim_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 21, kPerNone},  // pk_plumber_mech_2_chem_suit_brace: перк plumber_mech_2: свой эффект (выделен из chem_suit_brace)
     EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.24f, 0u, kNoCond, kPerNone},  // pk_smuggler_1_build_mule_cost: перк smuggler_1: свой эффект (выделен из build_mule_cost)
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_smuggler_2_pack_mule_2: перк smuggler_2: свой эффект (выделен из pack_mule_2)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_smuggler_2_gasmask_seal: перк smuggler_2: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // pk_smuggler_2_gasmask_seal: перк smuggler_2: свой эффект (выделен из gasmask_seal)
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.14f, 0u, kNoCond, kPerNone},  // pk_smuggler_2_build_sniper_cost: перк smuggler_2: свой эффект (выделен из build_sniper_cost)
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // pk_smuggler_3_smuggler_pack: перк smuggler_3: свой эффект (выделен из smuggler_pack)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.3f, 0u, kNoCond, kPerNone},  // pk_smuggler_3_build_glass_sprint: перк smuggler_3: свой эффект (выделен из build_glass_sprint)
     EffectDef{Quantity::Hpmax, EffectOp::Pct, -0.16f, 0u, kNoCond, kPerNone},  // pk_smuggler_3_build_glass_cost: перк smuggler_3: свой эффект (выделен из build_glass_cost)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 26, kPerNone},  // pk_quiet_scout_1_smoke_crouch: перк quiet_scout_1: свой эффект (выделен из smoke_crouch)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 25, kPerNone},  // pk_quiet_scout_1_smoke_crouch: перк quiet_scout_1: свой эффект (выделен из smoke_crouch)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_quiet_scout_2_steady_aim_2: перк quiet_scout_2: свой эффект (выделен из steady_aim_2)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_quiet_scout_3_steady_aim_3: перк quiet_scout_3: свой эффект (выделен из steady_aim_3)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_quiet_scout_3_gasmask_seal: перк quiet_scout_3: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // pk_quiet_scout_3_gasmask_seal: перк quiet_scout_3: свой эффект (выделен из gasmask_seal)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_night_walker_1_fleet: перк night_walker_1: свой эффект (выделен из fleet)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_night_walker_1_lantern_step: перк night_walker_1: свой эффект (выделен из lantern_step)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 36, kPerNone},  // pk_night_walker_1_lantern_step: перк night_walker_1: свой эффект (выделен из lantern_step)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_night_walker_2_fleet_2: перк night_walker_2: свой эффект (выделен из fleet_2)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_night_walker_2_steady_aim: перк night_walker_2: свой эффект (выделен из steady_aim)
     EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.24f, 0u, kNoCond, kPerNone},  // pk_sapper_1_build_mule_cost: перк sapper_1: свой эффект (выделен из build_mule_cost)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_sapper_2_steady_aim_2: перк sapper_2: свой эффект (выделен из steady_aim_2)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_sapper_2_chem_suit_brace: перк sapper_2: свой эффект (выделен из chem_suit_brace)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_quartermaster_1_gasmask_seal: перк quartermaster_1: свой эффект (выделен из gasmask_seal)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_quartermaster_2_gasmask_seal_2: перк quartermaster_2: свой эффект (выделен из gasmask_seal_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 21, kPerNone},  // pk_sapper_2_chem_suit_brace: перк sapper_2: свой эффект (выделен из chem_suit_brace)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // pk_quartermaster_1_gasmask_seal: перк quartermaster_1: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // pk_quartermaster_2_gasmask_seal_2: перк quartermaster_2: свой эффект (выделен из gasmask_seal_2)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_quartermaster_2_fleet: перк quartermaster_2: свой эффект (выделен из fleet)
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_iron_nerve_1_cold_mind_3: перк iron_nerve_1: свой эффект (выделен из cold_mind_3)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_iron_nerve_2_steady_aim_2: перк iron_nerve_2: свой эффект (выделен из steady_aim_2)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_iron_nerve_2_gasmask_seal: перк iron_nerve_2: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // pk_iron_nerve_2_gasmask_seal: перк iron_nerve_2: свой эффект (выделен из gasmask_seal)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_iron_nerve_3_steady_aim_3: перк iron_nerve_3: свой эффект (выделен из steady_aim_3)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_iron_nerve_3_fleet: перк iron_nerve_3: свой эффект (выделен из fleet)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_shaft_digger_1_swim: перк shaft_digger_1: свой эффект (выделен из swim)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 18, kPerNone},  // pk_shaft_digger_1_swim: перк shaft_digger_1: свой эффект (выделен из swim)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_shaft_digger_1_fleet: перк shaft_digger_1: свой эффект (выделен из fleet)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_shaft_digger_2_swim_2: перк shaft_digger_2: свой эффект (выделен из swim_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 18, kPerNone},  // pk_shaft_digger_2_swim_2: перк shaft_digger_2: свой эффект (выделен из swim_2)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_shaft_digger_2_fleet_2: перк shaft_digger_2: свой эффект (выделен из fleet_2)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_shaft_digger_2_gasmask_seal: перк shaft_digger_2: свой эффект (выделен из gasmask_seal)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_duty_electrician_2_lantern_step: перк duty_electrician_2: свой эффект (выделен из lantern_step)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // pk_shaft_digger_2_gasmask_seal: перк shaft_digger_2: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 36, kPerNone},  // pk_duty_electrician_2_lantern_step: перк duty_electrician_2: свой эффект (выделен из lantern_step)
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_duty_electrician_3_cold_mind: перк duty_electrician_3: свой эффект (выделен из cold_mind)
     EffectDef{Quantity::Spread, EffectOp::Pct, 0.28f, 0u, kNoCond, kPerNone},  // pk_pipefitter_1_build_berserk_cost: перк pipefitter_1: свой эффект (выделен из build_berserk_cost)
     EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_pipefitter_2_siphon_grip: перк pipefitter_2: свой эффект (выделен из siphon_grip)
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_pipefitter_2_ration_discipline: перк pipefitter_2: свой эффект (выделен из ration_discipline)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 24, kPerNone},  // pk_samosbor_responder_2_gas_endurance: перк samosbor_responder_2: свой эффект (выделен из gas_endurance)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_samosbor_responder_3_chem_suit_brace: перк samosbor_responder_3: свой эффект (выделен из chem_suit_brace)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 23, kPerNone},  // pk_samosbor_responder_2_gas_endurance: перк samosbor_responder_2: свой эффект (выделен из gas_endurance)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 21, kPerNone},  // pk_samosbor_responder_3_chem_suit_brace: перк samosbor_responder_3: свой эффект (выделен из chem_suit_brace)
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.4f, 0u, kNoCond, kPerNone},  // pk_hoarder_keeper_1_build_mule_haul: перк hoarder_keeper_1: свой эффект (выделен из build_mule_haul)
     EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.24f, 0u, kNoCond, kPerNone},  // pk_hoarder_keeper_1_build_mule_cost: перк hoarder_keeper_1: свой эффект (выделен из build_mule_cost)
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_hoarder_keeper_2_pack_mule_2: перк hoarder_keeper_2: свой эффект (выделен из pack_mule_2)
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_hoarder_keeper_2_ration_discipline: перк hoarder_keeper_2: свой эффект (выделен из ration_discipline)
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_hoarder_keeper_3_pack_mule_3: перк hoarder_keeper_3: свой эффект (выделен из pack_mule_3)
     EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_hoarder_keeper_3_field_study: перк hoarder_keeper_3: свой эффект (выделен из field_study)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_lantern_patrol_1_lantern_step: перк lantern_patrol_1: свой эффект (выделен из lantern_step)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // pk_lantern_patrol_2_smoke_aim: перк lantern_patrol_2: свой эффект (выделен из smoke_aim)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 36, kPerNone},  // pk_lantern_patrol_1_lantern_step: перк lantern_patrol_1: свой эффект (выделен из lantern_step)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 25, kPerNone},  // pk_lantern_patrol_2_smoke_aim: перк lantern_patrol_2: свой эффект (выделен из smoke_aim)
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_lantern_patrol_2_cold_mind: перк lantern_patrol_2: свой эффект (выделен из cold_mind)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // pk_lantern_patrol_3_smoke_aim_2: перк lantern_patrol_3: свой эффект (выделен из smoke_aim_2)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 25, kPerNone},  // pk_lantern_patrol_3_smoke_aim_2: перк lantern_patrol_3: свой эффект (выделен из smoke_aim_2)
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // pk_guard_marksman_1_quick_hands: перк guard_marksman_1: свой эффект (выделен из quick_hands)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 28, kPerNone},  // pk_guard_marksman_1_hermetic_aim: перк guard_marksman_1: свой эффект (выделен из hermetic_aim)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 28, kPerNone},  // pk_guard_marksman_2_guard_cadence: перк guard_marksman_2: свой эффект (выделен из guard_cadence)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // pk_guard_marksman_2_smoke_aim: перк guard_marksman_2: свой эффект (выделен из smoke_aim)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 27, kPerNone},  // pk_guard_marksman_1_hermetic_aim: перк guard_marksman_1: свой эффект (выделен из hermetic_aim)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 27, kPerNone},  // pk_guard_marksman_2_guard_cadence: перк guard_marksman_2: свой эффект (выделен из guard_cadence)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 25, kPerNone},  // pk_guard_marksman_2_smoke_aim: перк guard_marksman_2: свой эффект (выделен из smoke_aim)
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // pk_guard_marksman_3_quick_hands_2: перк guard_marksman_3: свой эффект (выделен из quick_hands_2)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 28, kPerNone},  // pk_guard_marksman_3_guard_cadence_2: перк guard_marksman_3: свой эффект (выделен из guard_cadence_2)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 27, kPerNone},  // pk_guard_marksman_3_guard_cadence_2: перк guard_marksman_3: свой эффект (выделен из guard_cadence_2)
     EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_field_paramedic_2_field_study: перк field_paramedic_2: свой эффект (выделен из field_study)
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_field_paramedic_2_cold_mind: перк field_paramedic_2: свой эффект (выделен из cold_mind)
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_field_paramedic_3_iron_constitution_2: перк field_paramedic_3: свой эффект (выделен из iron_constitution_2)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.3f, 0u, 39, kPerNone},  // pk_mine_digger_1_crowbar_brace: перк mine_digger_1: свой эффект (выделен из crowbar_brace)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.3f, 0u, 38, kPerNone},  // pk_mine_digger_1_crowbar_brace: перк mine_digger_1: свой эффект (выделен из crowbar_brace)
     EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.24f, 0u, kNoCond, kPerNone},  // pk_mine_digger_1_build_mule_cost: перк mine_digger_1: свой эффект (выделен из build_mule_cost)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 24, kPerNone},  // pk_mine_digger_2_gas_endurance: перк mine_digger_2: свой эффект (выделен из gas_endurance)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 23, kPerNone},  // pk_mine_digger_2_gas_endurance: перк mine_digger_2: свой эффект (выделен из gas_endurance)
     EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_mine_digger_2_siphon_grip: перк mine_digger_2: свой эффект (выделен из siphon_grip)
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // pk_mine_digger_3_heavy_blow_rhythm: перк mine_digger_3: свой эффект (выделен из heavy_blow_rhythm)
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_mine_digger_3_pack_mule: перк mine_digger_3: свой эффект (выделен из pack_mule)
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_resilient_tenant_1_iron_constitution: перк resilient_tenant_1: свой эффект (выделен из iron_constitution)
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_resilient_tenant_1_ration_discipline: перк resilient_tenant_1: свой эффект (выделен из ration_discipline)
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 28, kPerNone},  // pk_resilient_tenant_2_hermetic_fortitude: перк resilient_tenant_2: свой эффект (выделен из hermetic_fortitude)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 27, kPerNone},  // pk_resilient_tenant_2_hermetic_fortitude: перк resilient_tenant_2: свой эффект (выделен из hermetic_fortitude)
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_resilient_tenant_2_ration_discipline_2: перк resilient_tenant_2: свой эффект (выделен из ration_discipline_2)
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_resilient_tenant_3_iron_constitution_2: перк resilient_tenant_3: свой эффект (выделен из iron_constitution_2)
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_resilient_tenant_3_cold_mind: перк resilient_tenant_3: свой эффект (выделен из cold_mind)
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_resilient_tenant_3_ration_discipline_3: перк resilient_tenant_3: свой эффект (выделен из ration_discipline_3)
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 41, kPerNone},  // pk_field_surgeon_1_medbay_study: перк field_surgeon_1: свой эффект (выделен из medbay_study)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 41, kPerNone},  // pk_field_surgeon_1_medbay_care: перк field_surgeon_1: свой эффект (выделен из medbay_care)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_field_surgeon_1_medbay_study: перк field_surgeon_1: свой эффект (выделен из medbay_study)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 40, kPerNone},  // pk_field_surgeon_1_medbay_care: перк field_surgeon_1: свой эффект (выделен из medbay_care)
     EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_field_surgeon_1_field_study: перк field_surgeon_1: свой эффект (выделен из field_study)
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 41, kPerNone},  // pk_field_surgeon_2_medbay_vitality: перк field_surgeon_2: свой эффект (выделен из medbay_vitality)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_field_surgeon_2_medbay_vitality: перк field_surgeon_2: свой эффект (выделен из medbay_vitality)
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_field_surgeon_2_cold_mind: перк field_surgeon_2: свой эффект (выделен из cold_mind)
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // pk_field_surgeon_2_quick_hands: перк field_surgeon_2: свой эффект (выделен из quick_hands)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 41, kPerNone},  // pk_field_surgeon_3_medbay_care_2: перк field_surgeon_3: свой эффект (выделен из medbay_care_2)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 40, kPerNone},  // pk_field_surgeon_3_medbay_care_2: перк field_surgeon_3: свой эффект (выделен из medbay_care_2)
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_field_surgeon_3_iron_constitution: перк field_surgeon_3: свой эффект (выделен из iron_constitution)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // pk_sanitar_runner_1_siren_sprint: перк sanitar_runner_1: свой эффект (выделен из siren_sprint)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 41, kPerNone},  // pk_sanitar_runner_2_medbay_care: перк sanitar_runner_2: свой эффект (выделен из medbay_care)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 35, kPerNone},  // pk_sanitar_runner_1_siren_sprint: перк sanitar_runner_1: свой эффект (выделен из siren_sprint)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 40, kPerNone},  // pk_sanitar_runner_2_medbay_care: перк sanitar_runner_2: свой эффект (выделен из medbay_care)
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_sanitar_runner_2_ration_discipline: перк sanitar_runner_2: свой эффект (выделен из ration_discipline)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // pk_sanitar_runner_3_siren_sprint_2: перк sanitar_runner_3: свой эффект (выделен из siren_sprint_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 35, kPerNone},  // pk_sanitar_runner_3_siren_sprint_2: перк sanitar_runner_3: свой эффект (выделен из siren_sprint_2)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_sanitar_runner_3_fleet: перк sanitar_runner_3: свой эффект (выделен из fleet)
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.35f, 0u, kNoCond, kPerNone},  // pk_block_bruiser_1_build_berserk_edge: перк block_bruiser_1: свой эффект (выделен из build_berserk_edge)
     EffectDef{Quantity::Spread, EffectOp::Pct, 0.28f, 0u, kNoCond, kPerNone},  // pk_block_bruiser_1_build_berserk_cost: перк block_bruiser_1: свой эффект (выделен из build_berserk_cost)
@@ -468,79 +468,79 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_block_bruiser_3_siphon_grip: перк block_bruiser_3: свой эффект (выделен из siphon_grip)
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_block_bruiser_3_iron_constitution_2: перк block_bruiser_3: свой эффект (выделен из iron_constitution_2)
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.45f, 0u, kNoCond, kPerNone},  // pk_crowbar_master_1_build_heavy_crush: перк crowbar_master_1: свой эффект (выделен из build_heavy_crush)
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.32f, 0u, 39, kPerNone},  // pk_crowbar_master_1_crowbar_leverage: перк crowbar_master_1: свой эффект (выделен из crowbar_leverage)
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.32f, 0u, 38, kPerNone},  // pk_crowbar_master_1_crowbar_leverage: перк crowbar_master_1: свой эффект (выделен из crowbar_leverage)
     EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.24f, 0u, kNoCond, kPerNone},  // pk_crowbar_master_1_build_mule_cost: перк crowbar_master_1: свой эффект (выделен из build_mule_cost)
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.32f, 0u, 39, kPerNone},  // pk_crowbar_master_2_crowbar_leverage_2: перк crowbar_master_2: свой эффект (выделен из crowbar_leverage_2)
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.32f, 0u, 38, kPerNone},  // pk_crowbar_master_2_crowbar_leverage_2: перк crowbar_master_2: свой эффект (выделен из crowbar_leverage_2)
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // pk_crowbar_master_2_heavy_blow_rhythm: перк crowbar_master_2: свой эффект (выделен из heavy_blow_rhythm)
     EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_crowbar_master_2_siphon_grip: перк crowbar_master_2: свой эффект (выделен из siphon_grip)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.3f, 0u, 39, kPerNone},  // pk_crowbar_master_3_crowbar_brace: перк crowbar_master_3: свой эффект (выделен из crowbar_brace)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.3f, 0u, 38, kPerNone},  // pk_crowbar_master_3_crowbar_brace: перк crowbar_master_3: свой эффект (выделен из crowbar_brace)
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // pk_crowbar_master_3_heavy_blow_rhythm_2: перк crowbar_master_3: свой эффект (выделен из heavy_blow_rhythm_2)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.3f, 0u, 38, kPerNone},  // pk_wrench_rigger_2_wrench_tempo: перк wrench_rigger_2: свой эффект (выделен из wrench_tempo)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.3f, 0u, 37, kPerNone},  // pk_wrench_rigger_2_wrench_tempo: перк wrench_rigger_2: свой эффект (выделен из wrench_tempo)
     EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_wrench_rigger_2_siphon_grip: перк wrench_rigger_2: свой эффект (выделен из siphon_grip)
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_wrench_rigger_2_brawler_tempo: перк wrench_rigger_2: свой эффект (выделен из brawler_tempo)
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.32f, 0u, 38, kPerNone},  // pk_wrench_rigger_3_wrench_swing_2: перк wrench_rigger_3: свой эффект (выделен из wrench_swing_2)
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.32f, 0u, 37, kPerNone},  // pk_wrench_rigger_3_wrench_swing_2: перк wrench_rigger_3: свой эффект (выделен из wrench_swing_2)
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // pk_wrench_rigger_3_heavy_blow_rhythm: перк wrench_rigger_3: свой эффект (выделен из heavy_blow_rhythm)
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_armory_tuner_1_workshop_knack: перк armory_tuner_1: свой эффект (выделен из workshop_knack)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 39, kPerNone},  // pk_armory_tuner_1_workshop_knack: перк armory_tuner_1: свой эффект (выделен из workshop_knack)
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // pk_armory_tuner_1_quick_hands: перк armory_tuner_1: свой эффект (выделен из quick_hands)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_armory_tuner_1_steady_aim: перк armory_tuner_1: свой эффект (выделен из steady_aim)
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // pk_armory_tuner_2_quick_hands_2: перк armory_tuner_2: свой эффект (выделен из quick_hands_2)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_armory_tuner_2_steady_aim_2: перк armory_tuner_2: свой эффект (выделен из steady_aim_2)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_armory_tuner_2_workshop_focus: перк armory_tuner_2: свой эффект (выделен из workshop_focus)
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_armory_tuner_3_workshop_knack_2: перк armory_tuner_3: свой эффект (выделен из workshop_knack_2)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 39, kPerNone},  // pk_armory_tuner_2_workshop_focus: перк armory_tuner_2: свой эффект (выделен из workshop_focus)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 39, kPerNone},  // pk_armory_tuner_3_workshop_knack_2: перк armory_tuner_3: свой эффект (выделен из workshop_knack_2)
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // pk_armory_tuner_3_quick_hands_3: перк armory_tuner_3: свой эффект (выделен из quick_hands_3)
     EffectDef{Quantity::Spread, EffectOp::Pct, -0.2f, 0u, kNoCond, kPerNone},  // pk_armory_tuner_3_steady_aim_3: перк armory_tuner_3: свой эффект (выделен из steady_aim_3)
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_supply_porter_1_pack_mule: перк supply_porter_1: свой эффект (выделен из pack_mule)
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 48, kPerNone},  // pk_supply_porter_1_storage_pack_haul: перк supply_porter_1: свой эффект (выделен из storage_pack_haul)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 47, kPerNone},  // pk_supply_porter_1_storage_pack_haul: перк supply_porter_1: свой эффект (выделен из storage_pack_haul)
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_supply_porter_1_ration_discipline: перк supply_porter_1: свой эффект (выделен из ration_discipline)
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_supply_porter_2_ration_discipline_2: перк supply_porter_2: свой эффект (выделен из ration_discipline_2)
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // pk_supply_porter_2_smuggler_pack: перк supply_porter_2: свой эффект (выделен из smuggler_pack)
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_supply_porter_3_pack_mule_2: перк supply_porter_3: свой эффект (выделен из pack_mule_2)
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_supply_porter_3_ration_discipline_3: перк supply_porter_3: свой эффект (выделен из ration_discipline_3)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.16f, 0u, kNoCond, kPerNone},  // pk_supply_porter_3_smuggler_stride: перк supply_porter_3: свой эффект (выделен из smuggler_stride)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_gusl_trooper_3_chem_suit_brace: перк gusl_trooper_3: свой эффект (выделен из chem_suit_brace)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_visor_stalker_1_gasmask_seal: перк visor_stalker_1: свой эффект (выделен из gasmask_seal)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_visor_stalker_2_gasmask_seal_2: перк visor_stalker_2: свой эффект (выделен из gasmask_seal_2)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_visor_stalker_3_gasmask_seal_3: перк visor_stalker_3: свой эффект (выделен из gasmask_seal_3)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 21, kPerNone},  // pk_gusl_trooper_3_chem_suit_brace: перк gusl_trooper_3: свой эффект (выделен из chem_suit_brace)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // pk_visor_stalker_1_gasmask_seal: перк visor_stalker_1: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // pk_visor_stalker_2_gasmask_seal_2: перк visor_stalker_2: свой эффект (выделен из gasmask_seal_2)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // pk_visor_stalker_3_gasmask_seal_3: перк visor_stalker_3: свой эффект (выделен из gasmask_seal_3)
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_ascetic_dweller_2_ration_discipline_2: перк ascetic_dweller_2: свой эффект (выделен из ration_discipline_2)
     EffectDef{Quantity::Hpmax, EffectOp::Pct, -0.16f, 0u, kNoCond, kPerNone},  // pk_ascetic_dweller_2_build_glass_cost: перк ascetic_dweller_2: свой эффект (выделен из build_glass_cost)
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_ascetic_dweller_3_cold_mind_3: перк ascetic_dweller_3: свой эффект (выделен из cold_mind_3)
     EffectDef{Quantity::Spread, EffectOp::Inv, 0.55f, 0u, kNoCond, kPerNone},  // pk_beam_gunner_1_build_sniper_brace: перк beam_gunner_1: свой эффект (выделен из build_sniper_brace)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.28f, 0u, 37, kPerNone},  // pk_beam_gunner_1_lantern_aim: перк beam_gunner_1: свой эффект (выделен из lantern_aim)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.28f, 0u, 36, kPerNone},  // pk_beam_gunner_1_lantern_aim: перк beam_gunner_1: свой эффект (выделен из lantern_aim)
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.14f, 0u, kNoCond, kPerNone},  // pk_beam_gunner_1_build_sniper_cost: перк beam_gunner_1: свой эффект (выделен из build_sniper_cost)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_beam_gunner_2_lantern_step: перк beam_gunner_2: свой эффект (выделен из lantern_step)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 26, kPerNone},  // pk_smoke_hunter_1_smoke_crouch: перк smoke_hunter_1: свой эффект (выделен из smoke_crouch)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // pk_smoke_hunter_2_smoke_breath: перк smoke_hunter_2: свой эффект (выделен из smoke_breath)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // pk_smoke_hunter_2_smoke_aim: перк smoke_hunter_2: свой эффект (выделен из smoke_aim)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // pk_smoke_hunter_3_smoke_aim_2: перк smoke_hunter_3: свой эффект (выделен из smoke_aim_2)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.35f, 0u, 28, kPerNone},  // pk_hermetic_monk_1_build_hermetic_calm: перк hermetic_monk_1: свой эффект (выделен из build_hermetic_calm)
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 28, kPerNone},  // pk_hermetic_monk_2_hermetic_fortitude: перк hermetic_monk_2: свой эффект (выделен из hermetic_fortitude)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 28, kPerNone},  // pk_hermetic_monk_3_hermetic_ration_2: перк hermetic_monk_3: свой эффект (выделен из hermetic_ration_2)
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 28, kPerNone},  // pk_hermetic_monk_3_hermetic_fortitude_2: перк hermetic_monk_3: свой эффект (выделен из hermetic_fortitude_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 36, kPerNone},  // pk_beam_gunner_2_lantern_step: перк beam_gunner_2: свой эффект (выделен из lantern_step)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 25, kPerNone},  // pk_smoke_hunter_1_smoke_crouch: перк smoke_hunter_1: свой эффект (выделен из smoke_crouch)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 25, kPerNone},  // pk_smoke_hunter_2_smoke_breath: перк smoke_hunter_2: свой эффект (выделен из smoke_breath)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 25, kPerNone},  // pk_smoke_hunter_2_smoke_aim: перк smoke_hunter_2: свой эффект (выделен из smoke_aim)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 25, kPerNone},  // pk_smoke_hunter_3_smoke_aim_2: перк smoke_hunter_3: свой эффект (выделен из smoke_aim_2)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.35f, 0u, 27, kPerNone},  // pk_hermetic_monk_1_build_hermetic_calm: перк hermetic_monk_1: свой эффект (выделен из build_hermetic_calm)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 27, kPerNone},  // pk_hermetic_monk_2_hermetic_fortitude: перк hermetic_monk_2: свой эффект (выделен из hermetic_fortitude)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 27, kPerNone},  // pk_hermetic_monk_3_hermetic_ration_2: перк hermetic_monk_3: свой эффект (выделен из hermetic_ration_2)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 27, kPerNone},  // pk_hermetic_monk_3_hermetic_fortitude_2: перк hermetic_monk_3: свой эффект (выделен из hermetic_fortitude_2)
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.32f, 0u, kNoCond, kPerNone},  // pk_airlock_sentry_1_build_rapid_burst: перк airlock_sentry_1: свой эффект (выделен из build_rapid_burst)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 28, kPerNone},  // pk_airlock_sentry_1_guard_cadence: перк airlock_sentry_1: свой эффект (выделен из guard_cadence)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 27, kPerNone},  // pk_airlock_sentry_1_guard_cadence: перк airlock_sentry_1: свой эффект (выделен из guard_cadence)
     EffectDef{Quantity::Spread, EffectOp::Pct, 0.28f, 0u, kNoCond, kPerNone},  // pk_airlock_sentry_1_build_berserk_cost: перк airlock_sentry_1: свой эффект (выделен из build_berserk_cost)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 28, kPerNone},  // pk_airlock_sentry_2_hermetic_aim: перк airlock_sentry_2: свой эффект (выделен из hermetic_aim)
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 28, kPerNone},  // pk_airlock_sentry_2_hermetic_fortitude: перк airlock_sentry_2: свой эффект (выделен из hermetic_fortitude)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 28, kPerNone},  // pk_airlock_sentry_3_hermetic_aim_2: перк airlock_sentry_3: свой эффект (выделен из hermetic_aim_2)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 28, kPerNone},  // pk_airlock_sentry_3_guard_cadence_2: перк airlock_sentry_3: свой эффект (выделен из guard_cadence_2)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // pk_airlock_sentry_3_hermetic_breach_force: перк airlock_sentry_3: свой эффект (выделен из hermetic_breach_force)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // pk_siren_evader_2_siren_sprint: перк siren_evader_2: свой эффект (выделен из siren_sprint)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 29, kPerNone},  // pk_siren_evader_3_fog_dash_2: перк siren_evader_3: свой эффект (выделен из fog_dash_2)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.24f, 0u, 29, kPerNone},  // pk_fog_observer_1_siren_composure: перк fog_observer_1: свой эффект (выделен из siren_composure)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // pk_fog_observer_1_siren_mind: перк fog_observer_1: свой эффект (выделен из siren_mind)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 29, kPerNone},  // pk_fog_observer_2_fog_dash: перк fog_observer_2: свой эффект (выделен из fog_dash)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.24f, 0u, 29, kPerNone},  // pk_fog_observer_3_siren_composure_2: перк fog_observer_3: свой эффект (выделен из siren_composure_2)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 29, kPerNone},  // pk_fog_breacher_1_fog_dash: перк fog_breacher_1: свой эффект (выделен из fog_dash)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.28f, 0u, 29, kPerNone},  // pk_fog_breacher_2_siren_reflex: перк fog_breacher_2: свой эффект (выделен из siren_reflex)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 29, kPerNone},  // pk_fog_breacher_3_fog_dash_2: перк fog_breacher_3: свой эффект (выделен из fog_dash_2)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 19, kPerNone},  // pk_sump_wader_1_water_wade_brace: перк sump_wader_1: свой эффект (выделен из water_wade_brace)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 19, kPerNone},  // pk_sump_wader_2_cold_water_tolerance: перк sump_wader_2: свой эффект (выделен из cold_water_tolerance)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_sump_wader_2_swim: перк sump_wader_2: свой эффект (выделен из swim)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 19, kPerNone},  // pk_sump_wader_3_water_wade_brace_2: перк sump_wader_3: свой эффект (выделен из water_wade_brace_2)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_sump_wader_3_swim_2: перк sump_wader_3: свой эффект (выделен из swim_2)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.28f, 0u, 24, kPerNone},  // pk_gas_scavenger_2_gas_breakout: перк gas_scavenger_2: свой эффект (выделен из gas_breakout)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 24, kPerNone},  // pk_gas_scavenger_2_gas_endurance: перк gas_scavenger_2: свой эффект (выделен из gas_endurance)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_gas_scavenger_3_gasmask_seal: перк gas_scavenger_3: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 27, kPerNone},  // pk_airlock_sentry_2_hermetic_aim: перк airlock_sentry_2: свой эффект (выделен из hermetic_aim)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 27, kPerNone},  // pk_airlock_sentry_2_hermetic_fortitude: перк airlock_sentry_2: свой эффект (выделен из hermetic_fortitude)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 27, kPerNone},  // pk_airlock_sentry_3_hermetic_aim_2: перк airlock_sentry_3: свой эффект (выделен из hermetic_aim_2)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 27, kPerNone},  // pk_airlock_sentry_3_guard_cadence_2: перк airlock_sentry_3: свой эффект (выделен из guard_cadence_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 27, kPerNone},  // pk_airlock_sentry_3_hermetic_breach_force: перк airlock_sentry_3: свой эффект (выделен из hermetic_breach_force)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 35, kPerNone},  // pk_siren_evader_2_siren_sprint: перк siren_evader_2: свой эффект (выделен из siren_sprint)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 28, kPerNone},  // pk_siren_evader_3_fog_dash_2: перк siren_evader_3: свой эффект (выделен из fog_dash_2)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.24f, 0u, 28, kPerNone},  // pk_fog_observer_1_siren_composure: перк fog_observer_1: свой эффект (выделен из siren_composure)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 35, kPerNone},  // pk_fog_observer_1_siren_mind: перк fog_observer_1: свой эффект (выделен из siren_mind)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 28, kPerNone},  // pk_fog_observer_2_fog_dash: перк fog_observer_2: свой эффект (выделен из fog_dash)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.24f, 0u, 28, kPerNone},  // pk_fog_observer_3_siren_composure_2: перк fog_observer_3: свой эффект (выделен из siren_composure_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 28, kPerNone},  // pk_fog_breacher_1_fog_dash: перк fog_breacher_1: свой эффект (выделен из fog_dash)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.28f, 0u, 28, kPerNone},  // pk_fog_breacher_2_siren_reflex: перк fog_breacher_2: свой эффект (выделен из siren_reflex)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 28, kPerNone},  // pk_fog_breacher_3_fog_dash_2: перк fog_breacher_3: свой эффект (выделен из fog_dash_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 18, kPerNone},  // pk_sump_wader_1_water_wade_brace: перк sump_wader_1: свой эффект (выделен из water_wade_brace)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 18, kPerNone},  // pk_sump_wader_2_cold_water_tolerance: перк sump_wader_2: свой эффект (выделен из cold_water_tolerance)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 18, kPerNone},  // pk_sump_wader_2_swim: перк sump_wader_2: свой эффект (выделен из swim)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 18, kPerNone},  // pk_sump_wader_3_water_wade_brace_2: перк sump_wader_3: свой эффект (выделен из water_wade_brace_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 18, kPerNone},  // pk_sump_wader_3_swim_2: перк sump_wader_3: свой эффект (выделен из swim_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.28f, 0u, 23, kPerNone},  // pk_gas_scavenger_2_gas_breakout: перк gas_scavenger_2: свой эффект (выделен из gas_breakout)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 23, kPerNone},  // pk_gas_scavenger_2_gas_endurance: перк gas_scavenger_2: свой эффект (выделен из gas_endurance)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // pk_gas_scavenger_3_gasmask_seal: перк gas_scavenger_3: свой эффект (выделен из gasmask_seal)
     EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_archive_scholar_1_field_study: перк archive_scholar_1: свой эффект (выделен из field_study)
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // pk_archive_scholar_1_smuggler_pack: перк archive_scholar_1: свой эффект (выделен из smuggler_pack)
     EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_archive_scholar_1_ration_discipline: перк archive_scholar_1: свой эффект (выделен из ration_discipline)
@@ -561,61 +561,61 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_rapid_operator_2_fleet: перк rapid_operator_2: свой эффект (выделен из fleet)
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // pk_rapid_operator_3_quick_hands_3: перк rapid_operator_3: свой эффект (выделен из quick_hands_3)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_rapid_operator_3_fleet_2: перк rapid_operator_3: свой эффект (выделен из fleet_2)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 19, kPerNone},  // pk_damp_survivor_1_cold_water_tolerance: перк damp_survivor_1: свой эффект (выделен из cold_water_tolerance)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_damp_survivor_1_swim: перк damp_survivor_1: свой эффект (выделен из swim)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 18, kPerNone},  // pk_damp_survivor_1_cold_water_tolerance: перк damp_survivor_1: свой эффект (выделен из cold_water_tolerance)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 18, kPerNone},  // pk_damp_survivor_1_swim: перк damp_survivor_1: свой эффект (выделен из swim)
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_damp_survivor_1_iron_constitution: перк damp_survivor_1: свой эффект (выделен из iron_constitution)
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_damp_survivor_2_iron_constitution_2: перк damp_survivor_2: свой эффект (выделен из iron_constitution_2)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 19, kPerNone},  // pk_damp_survivor_2_water_wade_brace: перк damp_survivor_2: свой эффект (выделен из water_wade_brace)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_damp_survivor_2_swim_2: перк damp_survivor_2: свой эффект (выделен из swim_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 18, kPerNone},  // pk_damp_survivor_2_water_wade_brace: перк damp_survivor_2: свой эффект (выделен из water_wade_brace)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 18, kPerNone},  // pk_damp_survivor_2_swim_2: перк damp_survivor_2: свой эффект (выделен из swim_2)
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_damp_survivor_3_iron_constitution_3: перк damp_survivor_3: свой эффект (выделен из iron_constitution_3)
     EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_damp_survivor_3_siphon_grip: перк damp_survivor_3: свой эффект (выделен из siphon_grip)
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 19, kPerNone},  // pk_damp_survivor_3_water_carry: перк damp_survivor_3: свой эффект (выделен из water_carry)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 37, kPerNone},  // pk_tunnel_warden_1_flashlight_snap: перк tunnel_warden_1: свой эффект (выделен из flashlight_snap)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_tunnel_warden_2_lantern_step: перк tunnel_warden_2: свой эффект (выделен из lantern_step)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 28, kPerNone},  // pk_tunnel_warden_2_hermetic_aim: перк tunnel_warden_2: свой эффект (выделен из hermetic_aim)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 37, kPerNone},  // pk_tunnel_warden_3_flashlight_snap_2: перк tunnel_warden_3: свой эффект (выделен из flashlight_snap_2)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_tunnel_warden_3_lantern_step_2: перк tunnel_warden_3: свой эффект (выделен из lantern_step_2)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // pk_demolition_rigger_1_smoke_breath: перк demolition_rigger_1: свой эффект (выделен из smoke_breath)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 26, kPerNone},  // pk_demolition_rigger_2_smoke_snap: перк demolition_rigger_2: свой эффект (выделен из smoke_snap)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // pk_demolition_rigger_2_siren_sprint: перк demolition_rigger_2: свой эффект (выделен из siren_sprint)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // pk_demolition_rigger_2_smoke_breath_2: перк demolition_rigger_2: свой эффект (выделен из smoke_breath_2)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 26, kPerNone},  // pk_demolition_rigger_3_smoke_aim: перк demolition_rigger_3: свой эффект (выделен из smoke_aim)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // pk_hermetic_sapper_1_hermetic_breach_force: перк hermetic_sapper_1: свой эффект (выделен из hermetic_breach_force)
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 28, kPerNone},  // pk_hermetic_sapper_1_hermetic_fortitude: перк hermetic_sapper_1: свой эффект (выделен из hermetic_fortitude)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.3f, 0u, 39, kPerNone},  // pk_hermetic_sapper_2_crowbar_brace: перк hermetic_sapper_2: свой эффект (выделен из crowbar_brace)
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.3f, 0u, 22, kPerNone},  // pk_hermetic_sapper_2_suit_gauntlet: перк hermetic_sapper_2: свой эффект (выделен из suit_gauntlet)
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 22, kPerNone},  // pk_hermetic_sapper_2_harness_rig: перк hermetic_sapper_2: свой эффект (выделен из harness_rig)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // pk_hermetic_sapper_3_hermetic_breach_force_2: перк hermetic_sapper_3: свой эффект (выделен из hermetic_breach_force_2)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_hermetic_sapper_3_chem_suit_brace: перк hermetic_sapper_3: свой эффект (выделен из chem_suit_brace)
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.26f, 0u, 22, kPerNone},  // pk_hermetic_sapper_3_suit_plating: перк hermetic_sapper_3: свой эффект (выделен из suit_plating)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 41, kPerNone},  // pk_triage_orderly_1_medbay_calm: перк triage_orderly_1: свой эффект (выделен из medbay_calm)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 18, kPerNone},  // pk_damp_survivor_3_water_carry: перк damp_survivor_3: свой эффект (выделен из water_carry)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 36, kPerNone},  // pk_tunnel_warden_1_flashlight_snap: перк tunnel_warden_1: свой эффект (выделен из flashlight_snap)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 36, kPerNone},  // pk_tunnel_warden_2_lantern_step: перк tunnel_warden_2: свой эффект (выделен из lantern_step)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.26f, 0u, 27, kPerNone},  // pk_tunnel_warden_2_hermetic_aim: перк tunnel_warden_2: свой эффект (выделен из hermetic_aim)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 36, kPerNone},  // pk_tunnel_warden_3_flashlight_snap_2: перк tunnel_warden_3: свой эффект (выделен из flashlight_snap_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 36, kPerNone},  // pk_tunnel_warden_3_lantern_step_2: перк tunnel_warden_3: свой эффект (выделен из lantern_step_2)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 25, kPerNone},  // pk_demolition_rigger_1_smoke_breath: перк demolition_rigger_1: свой эффект (выделен из smoke_breath)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 25, kPerNone},  // pk_demolition_rigger_2_smoke_snap: перк demolition_rigger_2: свой эффект (выделен из smoke_snap)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.22f, 0u, 35, kPerNone},  // pk_demolition_rigger_2_siren_sprint: перк demolition_rigger_2: свой эффект (выделен из siren_sprint)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 25, kPerNone},  // pk_demolition_rigger_2_smoke_breath_2: перк demolition_rigger_2: свой эффект (выделен из smoke_breath_2)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 25, kPerNone},  // pk_demolition_rigger_3_smoke_aim: перк demolition_rigger_3: свой эффект (выделен из smoke_aim)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 27, kPerNone},  // pk_hermetic_sapper_1_hermetic_breach_force: перк hermetic_sapper_1: свой эффект (выделен из hermetic_breach_force)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.24f, 0u, 27, kPerNone},  // pk_hermetic_sapper_1_hermetic_fortitude: перк hermetic_sapper_1: свой эффект (выделен из hermetic_fortitude)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.3f, 0u, 38, kPerNone},  // pk_hermetic_sapper_2_crowbar_brace: перк hermetic_sapper_2: свой эффект (выделен из crowbar_brace)
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.3f, 0u, 21, kPerNone},  // pk_hermetic_sapper_2_suit_gauntlet: перк hermetic_sapper_2: свой эффект (выделен из suit_gauntlet)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 21, kPerNone},  // pk_hermetic_sapper_2_harness_rig: перк hermetic_sapper_2: свой эффект (выделен из harness_rig)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.28f, 0u, 27, kPerNone},  // pk_hermetic_sapper_3_hermetic_breach_force_2: перк hermetic_sapper_3: свой эффект (выделен из hermetic_breach_force_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 21, kPerNone},  // pk_hermetic_sapper_3_chem_suit_brace: перк hermetic_sapper_3: свой эффект (выделен из chem_suit_brace)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.26f, 0u, 21, kPerNone},  // pk_hermetic_sapper_3_suit_plating: перк hermetic_sapper_3: свой эффект (выделен из suit_plating)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_triage_orderly_1_medbay_calm: перк triage_orderly_1: свой эффект (выделен из medbay_calm)
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_triage_orderly_1_cold_mind: перк triage_orderly_1: свой эффект (выделен из cold_mind)
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.15f, 0u, kNoCond, kPerNone},  // pk_triage_orderly_1_quick_hands: перк triage_orderly_1: свой эффект (выделен из quick_hands)
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 41, kPerNone},  // pk_triage_orderly_2_medbay_vitality: перк triage_orderly_2: свой эффект (выделен из medbay_vitality)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 41, kPerNone},  // pk_triage_orderly_2_medbay_care: перк triage_orderly_2: свой эффект (выделен из medbay_care)
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 41, kPerNone},  // pk_triage_orderly_3_medbay_study: перк triage_orderly_3: свой эффект (выделен из medbay_study)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 21, kPerNone},  // pk_quarantine_medic_1_mask_quick_hands: перк quarantine_medic_1: свой эффект (выделен из mask_quick_hands)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_quarantine_medic_1_gasmask_seal: перк quarantine_medic_1: свой эффект (выделен из gasmask_seal)
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 24, kPerNone},  // pk_quarantine_medic_1_gas_vitality: перк quarantine_medic_1: свой эффект (выделен из gas_vitality)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 24, kPerNone},  // pk_quarantine_medic_2_gas_endurance: перк quarantine_medic_2: свой эффект (выделен из gas_endurance)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_quarantine_medic_2_gasmask_seal_2: перк quarantine_medic_2: свой эффект (выделен из gasmask_seal_2)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 21, kPerNone},  // pk_quarantine_medic_2_mask_detachment: перк quarantine_medic_2: свой эффект (выделен из mask_detachment)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 41, kPerNone},  // pk_quarantine_medic_3_medbay_care_2: перк quarantine_medic_3: свой эффект (выделен из medbay_care_2)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.3f, 0u, 24, kPerNone},  // pk_quarantine_medic_3_gas_nerve: перк quarantine_medic_3: свой эффект (выделен из gas_nerve)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_switchboard_tech_1_workshop_focus: перк switchboard_tech_1: свой эффект (выделен из workshop_focus)
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_switchboard_tech_1_workshop_knack: перк switchboard_tech_1: свой эффект (выделен из workshop_knack)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_triage_orderly_2_medbay_vitality: перк triage_orderly_2: свой эффект (выделен из medbay_vitality)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 40, kPerNone},  // pk_triage_orderly_2_medbay_care: перк triage_orderly_2: свой эффект (выделен из medbay_care)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_triage_orderly_3_medbay_study: перк triage_orderly_3: свой эффект (выделен из medbay_study)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 20, kPerNone},  // pk_quarantine_medic_1_mask_quick_hands: перк quarantine_medic_1: свой эффект (выделен из mask_quick_hands)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // pk_quarantine_medic_1_gasmask_seal: перк quarantine_medic_1: свой эффект (выделен из gasmask_seal)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 23, kPerNone},  // pk_quarantine_medic_1_gas_vitality: перк quarantine_medic_1: свой эффект (выделен из gas_vitality)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 23, kPerNone},  // pk_quarantine_medic_2_gas_endurance: перк quarantine_medic_2: свой эффект (выделен из gas_endurance)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // pk_quarantine_medic_2_gasmask_seal_2: перк quarantine_medic_2: свой эффект (выделен из gasmask_seal_2)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 20, kPerNone},  // pk_quarantine_medic_2_mask_detachment: перк quarantine_medic_2: свой эффект (выделен из mask_detachment)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 40, kPerNone},  // pk_quarantine_medic_3_medbay_care_2: перк quarantine_medic_3: свой эффект (выделен из medbay_care_2)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.3f, 0u, 23, kPerNone},  // pk_quarantine_medic_3_gas_nerve: перк quarantine_medic_3: свой эффект (выделен из gas_nerve)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 39, kPerNone},  // pk_switchboard_tech_1_workshop_focus: перк switchboard_tech_1: свой эффект (выделен из workshop_focus)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 39, kPerNone},  // pk_switchboard_tech_1_workshop_knack: перк switchboard_tech_1: свой эффект (выделен из workshop_knack)
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_switchboard_tech_1_cold_mind: перк switchboard_tech_1: свой эффект (выделен из cold_mind)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 37, kPerNone},  // pk_switchboard_tech_2_lantern_calm: перк switchboard_tech_2: свой эффект (выделен из lantern_calm)
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_switchboard_tech_2_workshop_knack_2: перк switchboard_tech_2: свой эффект (выделен из workshop_knack_2)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.28f, 0u, 53, kPerNone},  // pk_switchboard_tech_2_solder_precision: перк switchboard_tech_2: свой эффект (выделен из solder_precision)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.28f, 0u, 37, kPerNone},  // pk_switchboard_tech_3_lantern_aim: перк switchboard_tech_3: свой эффект (выделен из lantern_aim)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // pk_switchboard_tech_2_lantern_calm: перк switchboard_tech_2: свой эффект (выделен из lantern_calm)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 39, kPerNone},  // pk_switchboard_tech_2_workshop_knack_2: перк switchboard_tech_2: свой эффект (выделен из workshop_knack_2)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.28f, 0u, 52, kPerNone},  // pk_switchboard_tech_2_solder_precision: перк switchboard_tech_2: свой эффект (выделен из solder_precision)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.28f, 0u, 36, kPerNone},  // pk_switchboard_tech_3_lantern_aim: перк switchboard_tech_3: свой эффект (выделен из lantern_aim)
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_switchboard_tech_3_cold_mind_2: перк switchboard_tech_3: свой эффект (выделен из cold_mind_2)
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_grid_lineman_1_bench_belt: перк grid_lineman_1: свой эффект (выделен из bench_belt)
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_grid_lineman_1_workshop_knack: перк grid_lineman_1: свой эффект (выделен из workshop_knack)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 38, kPerNone},  // pk_grid_lineman_2_wrench_snap: перк grid_lineman_2: свой эффект (выделен из wrench_snap)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_grid_lineman_2_lantern_step: перк grid_lineman_2: свой эффект (выделен из lantern_step)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 39, kPerNone},  // pk_grid_lineman_1_bench_belt: перк grid_lineman_1: свой эффект (выделен из bench_belt)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 39, kPerNone},  // pk_grid_lineman_1_workshop_knack: перк grid_lineman_1: свой эффект (выделен из workshop_knack)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 37, kPerNone},  // pk_grid_lineman_2_wrench_snap: перк grid_lineman_2: свой эффект (выделен из wrench_snap)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 36, kPerNone},  // pk_grid_lineman_2_lantern_step: перк grid_lineman_2: свой эффект (выделен из lantern_step)
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_grid_lineman_3_pack_mule_2: перк grid_lineman_3: свой эффект (выделен из pack_mule_2)
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_grid_lineman_3_workshop_knack_2: перк grid_lineman_3: свой эффект (выделен из workshop_knack_2)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 39, kPerNone},  // pk_grid_lineman_3_workshop_knack_2: перк grid_lineman_3: свой эффект (выделен из workshop_knack_2)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.3f, 0u, kNoCond, kPerNone},  // pk_shaft_smuggler_1_build_glass_sprint: перк shaft_smuggler_1: свой эффект (выделен из build_glass_sprint)
     EffectDef{Quantity::Force, EffectOp::Pct, -0.15f, 0u, kNoCond, kPerNone},  // pk_shaft_smuggler_1_build_ascetic_cost: перк shaft_smuggler_1: свой эффект (выделен из build_ascetic_cost)
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.4f, 0u, kNoCond, kPerNone},  // pk_shaft_smuggler_2_build_mule_haul: перк shaft_smuggler_2: свой эффект (выделен из build_mule_haul)
@@ -623,36 +623,36 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Hpmax, EffectOp::Pct, -0.16f, 0u, kNoCond, kPerNone},  // pk_shaft_smuggler_2_build_glass_cost: перк shaft_smuggler_2: свой эффект (выделен из build_glass_cost)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.16f, 0u, kNoCond, kPerNone},  // pk_shaft_smuggler_3_smuggler_stride_2: перк shaft_smuggler_3: свой эффект (выделен из smuggler_stride_2)
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // pk_shaft_smuggler_3_smuggler_pack: перк shaft_smuggler_3: свой эффект (выделен из smuggler_pack)
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 36, kPerNone},  // pk_shaft_smuggler_3_siren_grab: перк shaft_smuggler_3: свой эффект (выделен из siren_grab)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 26, kPerNone},  // pk_black_courier_1_smoke_snap: перк black_courier_1: свой эффект (выделен из smoke_snap)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 35, kPerNone},  // pk_shaft_smuggler_3_siren_grab: перк shaft_smuggler_3: свой эффект (выделен из siren_grab)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 25, kPerNone},  // pk_black_courier_1_smoke_snap: перк black_courier_1: свой эффект (выделен из smoke_snap)
     EffectDef{Quantity::Speed, EffectOp::Pct, 0.16f, 0u, kNoCond, kPerNone},  // pk_black_courier_1_smuggler_stride: перк black_courier_1: свой эффект (выделен из smuggler_stride)
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // pk_black_courier_1_smuggler_pack: перк black_courier_1: свой эффект (выделен из smuggler_pack)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 36, kPerNone},  // pk_black_courier_2_siren_thrift: перк black_courier_2: свой эффект (выделен из siren_thrift)
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 36, kPerNone},  // pk_black_courier_2_siren_grab: перк black_courier_2: свой эффект (выделен из siren_grab)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 26, kPerNone},  // pk_black_courier_3_smoke_snap_2: перк black_courier_3: свой эффект (выделен из smoke_snap_2)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 26, kPerNone},  // pk_black_courier_3_smoke_crouch: перк black_courier_3: свой эффект (выделен из smoke_crouch)
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.26f, 0u, 22, kPerNone},  // pk_hazard_trooper_2_suit_plating: перк hazard_trooper_2: свой эффект (выделен из suit_plating)
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 22, kPerNone},  // pk_hazard_trooper_3_harness_rig: перк hazard_trooper_3: свой эффект (выделен из harness_rig)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.28f, 0u, 24, kPerNone},  // pk_decon_vanguard_1_gas_breakout: перк decon_vanguard_1: свой эффект (выделен из gas_breakout)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 35, kPerNone},  // pk_black_courier_2_siren_thrift: перк black_courier_2: свой эффект (выделен из siren_thrift)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 35, kPerNone},  // pk_black_courier_2_siren_grab: перк black_courier_2: свой эффект (выделен из siren_grab)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.25f, 0u, 25, kPerNone},  // pk_black_courier_3_smoke_snap_2: перк black_courier_3: свой эффект (выделен из smoke_snap_2)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 25, kPerNone},  // pk_black_courier_3_smoke_crouch: перк black_courier_3: свой эффект (выделен из smoke_crouch)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.26f, 0u, 21, kPerNone},  // pk_hazard_trooper_2_suit_plating: перк hazard_trooper_2: свой эффект (выделен из suit_plating)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 21, kPerNone},  // pk_hazard_trooper_3_harness_rig: перк hazard_trooper_3: свой эффект (выделен из harness_rig)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.28f, 0u, 23, kPerNone},  // pk_decon_vanguard_1_gas_breakout: перк decon_vanguard_1: свой эффект (выделен из gas_breakout)
     EffectDef{Quantity::Upkeep, EffectOp::Pct, 0.24f, 0u, kNoCond, kPerNone},  // pk_decon_vanguard_1_build_mule_cost: перк decon_vanguard_1: свой эффект (выделен из build_mule_cost)
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 29, kPerNone},  // pk_decon_vanguard_2_samosbor_grit: перк decon_vanguard_2: свой эффект (выделен из samosbor_grit)
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 24, kPerNone},  // pk_decon_vanguard_2_gas_vitality: перк decon_vanguard_2: свой эффект (выделен из gas_vitality)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 24, kPerNone},  // pk_decon_vanguard_2_gas_endurance: перк decon_vanguard_2: свой эффект (выделен из gas_endurance)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.28f, 0u, 29, kPerNone},  // pk_decon_vanguard_3_siren_reflex: перк decon_vanguard_3: свой эффект (выделен из siren_reflex)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.3f, 0u, 24, kPerNone},  // pk_decon_vanguard_3_gas_nerve: перк decon_vanguard_3: свой эффект (выделен из gas_nerve)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 28, kPerNone},  // pk_ledger_clerk_1_hermetic_ration: перк ledger_clerk_1: свой эффект (выделен из hermetic_ration)
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // pk_ledger_clerk_1_hermetic_pack: перк ledger_clerk_1: свой эффект (выделен из hermetic_pack)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // pk_decon_vanguard_2_samosbor_grit: перк decon_vanguard_2: свой эффект (выделен из samosbor_grit)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 23, kPerNone},  // pk_decon_vanguard_2_gas_vitality: перк decon_vanguard_2: свой эффект (выделен из gas_vitality)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.32f, 0u, 23, kPerNone},  // pk_decon_vanguard_2_gas_endurance: перк decon_vanguard_2: свой эффект (выделен из gas_endurance)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.28f, 0u, 28, kPerNone},  // pk_decon_vanguard_3_siren_reflex: перк decon_vanguard_3: свой эффект (выделен из siren_reflex)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.3f, 0u, 23, kPerNone},  // pk_decon_vanguard_3_gas_nerve: перк decon_vanguard_3: свой эффект (выделен из gas_nerve)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 27, kPerNone},  // pk_ledger_clerk_1_hermetic_ration: перк ledger_clerk_1: свой эффект (выделен из hermetic_ration)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 27, kPerNone},  // pk_ledger_clerk_1_hermetic_pack: перк ledger_clerk_1: свой эффект (выделен из hermetic_pack)
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_ledger_clerk_2_cold_mind: перк ledger_clerk_2: свой эффект (выделен из cold_mind)
     EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_ledger_clerk_3_field_study: перк ledger_clerk_3: свой эффект (выделен из field_study)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // pk_protocol_reader_1_siren_mind: перк protocol_reader_1: свой эффект (выделен из siren_mind)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 28, kPerNone},  // pk_protocol_reader_1_hermetic_ration: перк protocol_reader_1: свой эффект (выделен из hermetic_ration)
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // pk_protocol_reader_1_hermetic_pack: перк protocol_reader_1: свой эффект (выделен из hermetic_pack)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 28, kPerNone},  // pk_protocol_reader_2_hermetic_calm: перк protocol_reader_2: свой эффект (выделен из hermetic_calm)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 28, kPerNone},  // pk_protocol_reader_2_hermetic_ration_2: перк protocol_reader_2: свой эффект (выделен из hermetic_ration_2)
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 28, kPerNone},  // pk_protocol_reader_2_hermetic_study: перк protocol_reader_2: свой эффект (выделен из hermetic_study)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 36, kPerNone},  // pk_protocol_reader_3_siren_mind_2: перк protocol_reader_3: свой эффект (выделен из siren_mind_2)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 28, kPerNone},  // pk_protocol_reader_3_hermetic_calm_2: перк protocol_reader_3: свой эффект (выделен из hermetic_calm_2)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.24f, 0u, 29, kPerNone},  // pk_protocol_reader_3_siren_composure: перк protocol_reader_3: свой эффект (выделен из siren_composure)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 35, kPerNone},  // pk_protocol_reader_1_siren_mind: перк protocol_reader_1: свой эффект (выделен из siren_mind)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 27, kPerNone},  // pk_protocol_reader_1_hermetic_ration: перк protocol_reader_1: свой эффект (выделен из hermetic_ration)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.28f, 0u, 27, kPerNone},  // pk_protocol_reader_1_hermetic_pack: перк protocol_reader_1: свой эффект (выделен из hermetic_pack)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 27, kPerNone},  // pk_protocol_reader_2_hermetic_calm: перк protocol_reader_2: свой эффект (выделен из hermetic_calm)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 27, kPerNone},  // pk_protocol_reader_2_hermetic_ration_2: перк protocol_reader_2: свой эффект (выделен из hermetic_ration_2)
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.28f, 0u, 27, kPerNone},  // pk_protocol_reader_2_hermetic_study: перк protocol_reader_2: свой эффект (выделен из hermetic_study)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 35, kPerNone},  // pk_protocol_reader_3_siren_mind_2: перк protocol_reader_3: свой эффект (выделен из siren_mind_2)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.22f, 0u, 27, kPerNone},  // pk_protocol_reader_3_hermetic_calm_2: перк protocol_reader_3: свой эффект (выделен из hermetic_calm_2)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.24f, 0u, 28, kPerNone},  // pk_protocol_reader_3_siren_composure: перк protocol_reader_3: свой эффект (выделен из siren_composure)
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.35f, 0u, kNoCond, kPerNone},  // pk_pit_brawler_1_build_juggernaut_hp: перк pit_brawler_1: свой эффект (выделен из build_juggernaut_hp)
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.14f, 0u, kNoCond, kPerNone},  // pk_pit_brawler_1_build_sniper_cost: перк pit_brawler_1: свой эффект (выделен из build_sniper_cost)
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.35f, 0u, kNoCond, kPerNone},  // pk_pit_brawler_2_build_berserk_edge: перк pit_brawler_2: свой эффект (выделен из build_berserk_edge)
@@ -660,48 +660,48 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Spread, EffectOp::Pct, 0.28f, 0u, kNoCond, kPerNone},  // pk_pit_brawler_2_build_berserk_cost: перк pit_brawler_2: свой эффект (выделен из build_berserk_cost)
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // pk_pit_brawler_3_heavy_blow_rhythm_3: перк pit_brawler_3: свой эффект (выделен из heavy_blow_rhythm_3)
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.35f, 0u, kNoCond, kPerNone},  // pk_corridor_grappler_1_build_berserk_edge: перк corridor_grappler_1: свой эффект (выделен из build_berserk_edge)
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.3f, 0u, 26, kPerNone},  // pk_corridor_grappler_1_smoke_brawl: перк corridor_grappler_1: свой эффект (выделен из smoke_brawl)
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.3f, 0u, 25, kPerNone},  // pk_corridor_grappler_1_smoke_brawl: перк corridor_grappler_1: свой эффект (выделен из smoke_brawl)
     EffectDef{Quantity::Spread, EffectOp::Pct, 0.28f, 0u, kNoCond, kPerNone},  // pk_corridor_grappler_1_build_berserk_cost: перк corridor_grappler_1: свой эффект (выделен из build_berserk_cost)
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // pk_corridor_grappler_2_heavy_blow_rhythm: перк corridor_grappler_2: свой эффект (выделен из heavy_blow_rhythm)
-    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.3f, 0u, 39, kPerNone},  // pk_corridor_grappler_3_crowbar_tempo: перк corridor_grappler_3: свой эффект (выделен из crowbar_tempo)
+    EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.3f, 0u, 38, kPerNone},  // pk_corridor_grappler_3_crowbar_tempo: перк corridor_grappler_3: свой эффект (выделен из crowbar_tempo)
     EffectDef{Quantity::Melee, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_iron_fist_2_brawler_knuckle_2: перк iron_fist_2: свой эффект (выделен из brawler_knuckle_2)
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_iron_fist_3_brawler_tempo_2: перк iron_fist_3: свой эффект (выделен из brawler_tempo_2)
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // pk_iron_fist_3_heavy_blow_rhythm_2: перк iron_fist_3: свой эффект (выделен из heavy_blow_rhythm_2)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 19, kPerNone},  // pk_flood_stalker_1_water_aim: перк flood_stalker_1: свой эффект (выделен из water_aim)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.26f, 0u, 19, kPerNone},  // pk_flood_stalker_1_water_snap: перк flood_stalker_1: свой эффект (выделен из water_snap)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 18, kPerNone},  // pk_flood_stalker_1_water_aim: перк flood_stalker_1: свой эффект (выделен из water_aim)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.26f, 0u, 18, kPerNone},  // pk_flood_stalker_1_water_snap: перк flood_stalker_1: свой эффект (выделен из water_snap)
     EffectDef{Quantity::Speed, EffectOp::Pct, -0.14f, 0u, kNoCond, kPerNone},  // pk_flood_stalker_1_build_sniper_cost: перк flood_stalker_1: свой эффект (выделен из build_sniper_cost)
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 19, kPerNone},  // pk_flood_stalker_2_water_carry: перк flood_stalker_2: свой эффект (выделен из water_carry)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_flood_stalker_2_swim: перк flood_stalker_2: свой эффект (выделен из swim)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 19, kPerNone},  // pk_flood_stalker_3_water_wade_brace: перк flood_stalker_3: свой эффект (выделен из water_wade_brace)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.26f, 0u, 19, kPerNone},  // pk_collector_diver_1_water_snap: перк collector_diver_1: свой эффект (выделен из water_snap)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 19, kPerNone},  // pk_collector_diver_1_cold_water_tolerance: перк collector_diver_1: свой эффект (выделен из cold_water_tolerance)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 21, kPerNone},  // pk_collector_diver_2_mask_stride: перк collector_diver_2: свой эффект (выделен из mask_stride)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 19, kPerNone},  // pk_collector_diver_2_swim_2: перк collector_diver_2: свой эффект (выделен из swim_2)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 19, kPerNone},  // pk_collector_diver_2_water_wade_brace: перк collector_diver_2: свой эффект (выделен из water_wade_brace)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 21, kPerNone},  // pk_collector_diver_3_gasmask_seal_2: перк collector_diver_3: свой эффект (выделен из gasmask_seal_2)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 19, kPerNone},  // pk_collector_diver_3_water_aim: перк collector_diver_3: свой эффект (выделен из water_aim)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 18, kPerNone},  // pk_flood_stalker_2_water_carry: перк flood_stalker_2: свой эффект (выделен из water_carry)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 18, kPerNone},  // pk_flood_stalker_2_swim: перк flood_stalker_2: свой эффект (выделен из swim)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 18, kPerNone},  // pk_flood_stalker_3_water_wade_brace: перк flood_stalker_3: свой эффект (выделен из water_wade_brace)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.26f, 0u, 18, kPerNone},  // pk_collector_diver_1_water_snap: перк collector_diver_1: свой эффект (выделен из water_snap)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.3f, 0u, 18, kPerNone},  // pk_collector_diver_1_cold_water_tolerance: перк collector_diver_1: свой эффект (выделен из cold_water_tolerance)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 20, kPerNone},  // pk_collector_diver_2_mask_stride: перк collector_diver_2: свой эффект (выделен из mask_stride)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.25f, 0u, 18, kPerNone},  // pk_collector_diver_2_swim_2: перк collector_diver_2: свой эффект (выделен из swim_2)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 18, kPerNone},  // pk_collector_diver_2_water_wade_brace: перк collector_diver_2: свой эффект (выделен из water_wade_brace)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 20, kPerNone},  // pk_collector_diver_3_gasmask_seal_2: перк collector_diver_3: свой эффект (выделен из gasmask_seal_2)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 18, kPerNone},  // pk_collector_diver_3_water_aim: перк collector_diver_3: свой эффект (выделен из water_aim)
     EffectDef{Quantity::Heavycooldown, EffectOp::Inv, 0.2f, 0u, kNoCond, kPerNone},  // pk_boiler_stoker_2_heavy_blow_rhythm: перк boiler_stoker_2: свой эффект (выделен из heavy_blow_rhythm)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 51, kPerNone},  // pk_acid_diver_2_fos_lantern_stride: перк acid_diver_2: свой эффект (выделен из fos_lantern_stride)
-    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 24, kPerNone},  // pk_acid_diver_2_gas_vitality: перк acid_diver_2: свой эффект (выделен из gas_vitality)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 22, kPerNone},  // pk_acid_diver_2_chem_suit_brace: перк acid_diver_2: свой эффект (выделен из chem_suit_brace)
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 40, kPerNone},  // pk_archive_sysop_1_workshop_thrift: перк archive_sysop_1: свой эффект (выделен из workshop_thrift)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.28f, 0u, 53, kPerNone},  // pk_archive_sysop_2_solder_precision: перк archive_sysop_2: свой эффект (выделен из solder_precision)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 40, kPerNone},  // pk_archive_sysop_2_workshop_focus: перк archive_sysop_2: свой эффект (выделен из workshop_focus)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.2f, 0u, 50, kPerNone},  // pk_acid_diver_2_fos_lantern_stride: перк acid_diver_2: свой эффект (выделен из fos_lantern_stride)
+    EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.28f, 0u, 23, kPerNone},  // pk_acid_diver_2_gas_vitality: перк acid_diver_2: свой эффект (выделен из gas_vitality)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.24f, 0u, 21, kPerNone},  // pk_acid_diver_2_chem_suit_brace: перк acid_diver_2: свой эффект (выделен из chem_suit_brace)
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.28f, 0u, 39, kPerNone},  // pk_archive_sysop_1_workshop_thrift: перк archive_sysop_1: свой эффект (выделен из workshop_thrift)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.28f, 0u, 52, kPerNone},  // pk_archive_sysop_2_solder_precision: перк archive_sysop_2: свой эффект (выделен из solder_precision)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.28f, 0u, 39, kPerNone},  // pk_archive_sysop_2_workshop_focus: перк archive_sysop_2: свой эффект (выделен из workshop_focus)
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_archive_sysop_2_cold_mind: перк archive_sysop_2: свой эффект (выделен из cold_mind)
-    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 48, kPerNone},  // pk_archive_sysop_3_storage_pack_haul: перк archive_sysop_3: свой эффект (выделен из storage_pack_haul)
+    EffectDef{Quantity::Carry, EffectOp::Pct, 0.3f, 0u, 47, kPerNone},  // pk_archive_sysop_3_storage_pack_haul: перк archive_sysop_3: свой эффект (выделен из storage_pack_haul)
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.2f, 0u, kNoCond, kPerNone},  // pk_aftermath_looter_2_smuggler_pack: перк aftermath_looter_2: свой эффект (выделен из smuggler_pack)
     EffectDef{Quantity::Xp, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_aftermath_looter_2_field_study_2: перк aftermath_looter_2: свой эффект (выделен из field_study_2)
-    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 37, kPerNone},  // pk_aftermath_looter_2_lantern_step: перк aftermath_looter_2: свой эффект (выделен из lantern_step)
+    EffectDef{Quantity::Speed, EffectOp::Pct, 0.18f, 0u, 36, kPerNone},  // pk_aftermath_looter_2_lantern_step: перк aftermath_looter_2: свой эффект (выделен из lantern_step)
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_aftermath_looter_3_pack_mule_2: перк aftermath_looter_3: свой эффект (выделен из pack_mule_2)
-    EffectDef{Quantity::Force, EffectOp::Pct, 0.32f, 0u, 55, kPerNone},  // pk_sector_warden_1_heavy_plate_brace: перк sector_warden_1: свой эффект (выделен из heavy_plate_brace)
-    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 51, kPerNone},  // pk_sector_warden_2_fos_lantern_aim: перк sector_warden_2: свой эффект (выделен из fos_lantern_aim)
-    EffectDef{Quantity::Melee, EffectOp::Pct, 0.34f, 0u, 52, kPerNone},  // pk_sector_warden_3_bolt_cutter_breach: перк sector_warden_3: свой эффект (выделен из bolt_cutter_breach)
+    EffectDef{Quantity::Force, EffectOp::Pct, 0.32f, 0u, 54, kPerNone},  // pk_sector_warden_1_heavy_plate_brace: перк sector_warden_1: свой эффект (выделен из heavy_plate_brace)
+    EffectDef{Quantity::Spread, EffectOp::Inv, 0.3f, 0u, 50, kPerNone},  // pk_sector_warden_2_fos_lantern_aim: перк sector_warden_2: свой эффект (выделен из fos_lantern_aim)
+    EffectDef{Quantity::Melee, EffectOp::Pct, 0.34f, 0u, 51, kPerNone},  // pk_sector_warden_3_bolt_cutter_breach: перк sector_warden_3: свой эффект (выделен из bolt_cutter_breach)
     EffectDef{Quantity::Force, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_pistol_sidearm_1_siphon_grip: перк pistol_sidearm_1: свой эффект (выделен из siphon_grip)
     EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.16f, 0u, kNoCond, kPerNone},  // pk_pistol_sidearm_2_brawler_tempo: перк pistol_sidearm_2: свой эффект (выделен из brawler_tempo)
-    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 28, kPerNone},  // pk_assault_ak_2_guard_cadence: перк assault_ak_2: свой эффект (выделен из guard_cadence)
+    EffectDef{Quantity::Cooldown, EffectOp::Inv, 0.24f, 0u, 27, kPerNone},  // pk_assault_ak_2_guard_cadence: перк assault_ak_2: свой эффект (выделен из guard_cadence)
     EffectDef{Quantity::Hpmax, EffectOp::Pct, 0.15f, 0u, kNoCond, kPerNone},  // pk_assault_ak_2_iron_constitution: перк assault_ak_2: свой эффект (выделен из iron_constitution)
     EffectDef{Quantity::Psimax, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // pk_hightech_emitter_1_cold_mind: перк hightech_emitter_1: свой эффект (выделен из cold_mind)
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.3f, 0u, 46, kPerNone},  // pk_hightech_emitter_2_archive_terminal_psi: перк hightech_emitter_2: свой эффект (выделен из archive_terminal_psi)
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.3f, 0u, 45, kPerNone},  // pk_hightech_emitter_2_archive_terminal_psi: перк hightech_emitter_2: свой эффект (выделен из archive_terminal_psi)
     EffectDef{Quantity::Cha, EffectOp::Add, 1.0f, 0u, kNoCond, kPerNone},  // origin_add_cha: дарёный перк начала: +1 к харизме
     EffectDef{Quantity::End, EffectOp::Add, 1.0f, 0u, kNoCond, kPerNone},  // origin_add_end: дарёный перк начала: +1 к выносливости
     EffectDef{Quantity::Vit, EffectOp::Add, 1.0f, 0u, kNoCond, kPerNone},  // origin_add_vit: дарёный перк начала: +1 к живучести
@@ -741,10 +741,10 @@ inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{
     EffectDef{Quantity::Hearing, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // stealth_hear_1: перк восприятия: +18% остроты слуха сквозь стены
     EffectDef{Quantity::Hearing, EffectOp::Pct, 0.18f, 0u, kNoCond, kPerNone},  // stealth_hear_2: ранг 2 перка восприятия: ещё +18% остроты слуха
     EffectDef{Quantity::Hearing, EffectOp::Pct, 0.22f, 0u, kNoCond, kPerNone},  // stealth_hear_3: ранг 3 перка восприятия: ещё +22% остроты слуха
-    EffectDef{Quantity::Xp, EffectOp::Pct, 0.1f, 0u, 46, kPerNone},  // origin_trait_clerk: дарёный перк начала: +10% опыта у терминала и на посту
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.14f, 0u, 21, kPerNone},  // origin_trait_liquidator: дарёный перк начала: -12% трат еды и воды в противогазе ИП-4
-    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 28, kPerNone},  // origin_trait_resident: дарёный перк начала: -11% трат еды и воды в гермозоне
-    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.12f, 0u, 40, kPerNone},  // origin_trait_labtech: дарёный перк начала: +12% запаса ПСИ в мастерской и у приборов
+    EffectDef{Quantity::Xp, EffectOp::Pct, 0.1f, 0u, 45, kPerNone},  // origin_trait_clerk: дарёный перк начала: +10% опыта у терминала и на посту
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.14f, 0u, 20, kPerNone},  // origin_trait_liquidator: дарёный перк начала: -12% трат еды и воды в противогазе ИП-4
+    EffectDef{Quantity::Upkeep, EffectOp::Inv, 0.12f, 0u, 27, kPerNone},  // origin_trait_resident: дарёный перк начала: -11% трат еды и воды в гермозоне
+    EffectDef{Quantity::Psimax, EffectOp::Pct, 0.12f, 0u, 39, kPerNone},  // origin_trait_labtech: дарёный перк начала: +12% запаса ПСИ в мастерской и у приборов
     EffectDef{Quantity::Carry, EffectOp::Pct, 0.12f, 0u, kNoCond, kPerNone},  // origin_trait_worker: дарёный перк начала: +12% переносимого веса
     EffectDef{Quantity::Noise, EffectOp::Inv, 0.14f, 0u, kNoCond, kPerNone},  // origin_trait_thief: дарёный перк начала: -12% шумности шагов
     EffectDef{Quantity::Hearing, EffectOp::Pct, 0.12f, 0u, kNoCond, kPerNone},  // origin_trait_novice: дарёный перк начала: +12% остроты слуха
