@@ -278,11 +278,10 @@ LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
 
     bodies_[m].clear();
     points_[m] = std::make_unique<SpawnPoints>();
-    const std::unique_ptr<FloorRooms> zones = declare_zones(
-        stack.layer(slot), *points_[m], number, row->kind, row->seed);
-    stamp_protection(stack.layer(slot), *zones, number, row->kind,
-                     row->seed);
-    embody_crowd(ecs, pool, stack.layer(slot), *zones, *points_[m], number, *row,
+    zones_[m] = declare_zones(stack.layer(slot), *points_[m], number, row->kind,
+                              row->seed);
+    stamp_protection(stack.layer(slot), *zones_[m], number, row->kind, row->seed);
+    embody_crowd(ecs, pool, stack.layer(slot), *zones_[m], *points_[m], number, *row,
                  bodies_[m], slot, playerId, out.player, tick);
     embody_mobs(ecs, stack.layer(slot), number, *row, *points_[m], bodies_[m],
                 slot, tick);
@@ -360,19 +359,15 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
     antourage_[m] = std::move(prebuildBake_);
     reg.set_resident(m, slot);
     bodies_[m].clear();
-    // Зоны построил воркер вместе с миром; голый стек без воркера строит их
-    // здесь же — тем же вызовом, не вторым законом.
-    std::unique_ptr<FloorRooms> zones = std::move(prebuildZones_);
+    zones_[m] = std::move(prebuildZones_);
     points_[m] = std::move(prebuildPoints_);
-    if (!zones || !points_[m]) {
+    if (!zones_[m] || !points_[m]) {
         points_[m] = std::make_unique<SpawnPoints>();
-        zones = declare_zones(stack.layer(slot), *points_[m], number, row.kind,
-                              row.seed);
-        stamp_protection(stack.layer(slot), *zones, number, row.kind,
-                         row.seed);
+        zones_[m] = declare_zones(stack.layer(slot), *points_[m], number, row.kind,
+                                  row.seed);
+        stamp_protection(stack.layer(slot), *zones_[m], number, row.kind, row.seed);
     }
-    prebuildZones_.reset();
-    embody_crowd(ecs, pool, stack.layer(slot), *zones, *points_[m], number, row,
+    embody_crowd(ecs, pool, stack.layer(slot), *zones_[m], *points_[m], number, row,
                  bodies_[m], slot, playerId, out.player, tick);
     embody_mobs(ecs, stack.layer(slot), number, row, *points_[m], bodies_[m],
                 slot, tick);
@@ -425,6 +420,7 @@ void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
 
     antourage_[m].reset();
     points_[m].reset();
+    zones_[m].reset();
 
     // всё прочее на слое тоже снести: слот уйдёт в переработку, сироты с этим layer жили бы вечно
     auto onLayer = ecs.view<const Transform>();
@@ -442,6 +438,14 @@ void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
     if (stack.valid(layer)) scrub_world_slot(stack.layer(layer));
     free_slot(layer);
     reg.evict(m);
+}
+
+bool FloorStreamer::take_zones(const FloorRegistry& reg, int number, FloorRooms& out) {
+    const ModuleId m = reg.module_at(number);
+    if (m == kInvalidModule || !zones_[m]) return false;
+    out = std::move(*zones_[m]);
+    zones_[m].reset();
+    return true;
 }
 
 void FloorStreamer::add_body(const FloorRegistry& reg, int number, Entity e) {

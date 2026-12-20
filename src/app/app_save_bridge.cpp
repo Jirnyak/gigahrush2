@@ -321,9 +321,7 @@ LayerId arrive_head(SaveBridgeCtx& ctx, game::RideResult ride, int landHub) {
 // при загрузке модуля — прибытие телам их записи оставляет, респавна нет.
 void arrive_settle(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl,
                    std::uint64_t tick) {
-    game::rooms_declare(
-        ctx.floorRooms, ctx.currentFloor, kind_for_floor(ctx.currentFloor),
-        ctx.tower.floors.seed_of(ctx.currentFloor));
+    (void)ctx.streamer.take_zones(ctx.registry, ctx.currentFloor, ctx.floorRooms);
     game::rooms_bake_anchors(ctx.floorRooms, ctx.stack.layer(nl));
     lift.arrivedRestored = floor_entity_half(ctx, nl, ctx.currentFloor, tick);
 }
@@ -1130,10 +1128,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     stop_spatial_audio(ctx);
     ctx.triggers.set_floor(static_cast<std::int16_t>(ctx.currentFloor),
                            ctx.simTick);
-    game::rooms_declare(
-        ctx.floorRooms, ctx.currentFloor, kind_for_floor(ctx.currentFloor),
-        ctx.tower.floors.seed_of(ctx.currentFloor));
-    game::rooms_bake_anchors(ctx.floorRooms, ctx.stack.layer(nl));
     arrive_settle(ctx, lift, nl, ctx.simTick);
     game::rooms_supply_rebuild(ctx.floorRooms, ctx.reg, nl);
     report_floor_places(ctx.reg, ctx.floorRooms, nl, ctx.currentFloor);

@@ -46,6 +46,8 @@ public:
 
     void add_body(const FloorRegistry& reg, int number, Entity e);
 
+    bool take_zones(const FloorRegistry& reg, int number, FloorRooms& out);
+
     std::uint32_t embody_live(const FloorRegistry& reg, Registry& ecs,
                               const World& world, int number,
                               const SpawnPoint* points, std::uint32_t count,
@@ -134,6 +136,7 @@ private:
     std::vector<Entity> bodies_[kMaxModules];
     std::unique_ptr<AntourageBake> antourage_[kMaxModules];
     std::unique_ptr<SpawnPoints> points_[kMaxModules];
+    std::unique_ptr<FloorRooms> zones_[kMaxModules];
     std::vector<LayerId> freeSlots_;
     ModuleId prebuildModule_ = kInvalidModule;
     int prebuildNumber_ = FloorRegistry::kNoFloor;

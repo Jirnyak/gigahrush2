@@ -32,8 +32,6 @@ void floor_apply_rules(World& world, int number, FloorKind kind,
 std::uint32_t module_gen_version(FloorKind kind);
 
 struct FloorRooms;
-void rooms_declare(FloorRooms& rooms, int number, FloorKind kind,
-                   unsigned seed);
 void rooms_build(FloorRooms& rooms, SpawnPoints& points, const World& world,
                  int number, FloorKind kind, unsigned seed);
 

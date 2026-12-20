@@ -120,17 +120,10 @@ void rooms_build(FloorRooms& rooms, SpawnPoints& points, const World& world,
                  int number, FloorKind kind, unsigned seed) {
     rooms_reset(rooms);
     const FloorModuleRow& m = kFloorModules[kind_row(kind)];
-    (void)m.rooms(number, seed, rooms);
+    const std::uint32_t n = m.rooms(number, seed, rooms);
     points.count = 0;
     points.refused = 0;
     if (m.points != nullptr) m.points(world, number, seed, points);
-}
-
-void rooms_declare(FloorRooms& rooms, int number, FloorKind kind,
-                   unsigned seed) {
-    rooms_reset(rooms);
-    const std::uint32_t n =
-        kFloorModules[kind_row(kind)].rooms(number, seed, rooms);
     std::size_t cells = 0;
     for (const RoomFeature& f : rooms.features) cells += f.cells;
     std::printf("[rooms] %s floor %d: %u rooms, %zu cells\n", kFloorKindNames[kind_row(kind)], number,
