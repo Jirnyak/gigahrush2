@@ -300,7 +300,8 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                          const StainSink* stain = nullptr,
                          SwingLog* log = nullptr,
                          NoiseField* noise = nullptr,
-                         const SubField<CellType>* subMat = nullptr);
+                         const SubField<CellType>* subMat = nullptr,
+                         std::vector<std::uint32_t>* dirtyCells = nullptr);
 
 struct MatterExposure {
     float debt = 0.0f;      // HP после брони, ещё не нанесённые
