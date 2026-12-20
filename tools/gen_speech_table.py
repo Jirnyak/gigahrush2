@@ -323,10 +323,6 @@ def main():
                               ", ".join(cells)))
         cond_count_rows.append("    %s," % ", ".join(ccells))
 
-    name_rows = []
-    for sit in SITUATIONS:
-        name_rows.append('    "%s",' % sit.lower())
-
     write_count_header(OUT_COUNT_H, "gen_speech_table.py", "speech_lines.csv",
                        "kSpeechLineCount", len(rows), "Число реплик")
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
@@ -345,11 +341,6 @@ def main():
                  "const std::array<SpeechBucket, kSpeechSituationCount * "
                  "kSpeechFactionSlots>\n    kSpeechBuckets = {{\n")
         fh.write("\n".join(bucket_rows))
-        fh.write("\n}};\n\n")
-        fh.write("// ASCII, parallel to SpeechSituation — HUD labels and test messages.\n"
-                 "constexpr std::array<const char*, kSpeechSituationCount> "
-                 "kSituationName = {{\n")
-        fh.write("\n".join(name_rows))
         fh.write("\n}};\n} // namespace\n\n")
         fh.write(FOOTER)
 
@@ -385,11 +376,6 @@ FOOTER = """const SpeechBucket& speech_bucket(SpeechSituation s, std::uint8_t fa
     if (si >= kSpeechSituationCount || fi >= kSpeechFactionSlots)
         return kSpeechBuckets[kSpeechAnySlot];
     return kSpeechBuckets[si * kSpeechFactionSlots + fi];
-}
-
-const char* speech_situation_name(SpeechSituation s) {
-    const std::size_t si = static_cast<std::size_t>(s);
-    return si < kSpeechSituationCount ? kSituationName[si] : "?";
 }
 
 } // namespace giga::game

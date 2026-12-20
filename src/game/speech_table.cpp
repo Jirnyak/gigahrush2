@@ -12779,23 +12779,6 @@ const std::array<SpeechBucket, kSpeechSituationCount * kSpeechFactionSlots>
     // WORK      CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       ANY      
     {5876, 80}, {5956, 80}, {6036, 78}, {6114, 81}, {6195, 80}, {6275, 82},
 }};
-
-// ASCII, parallel to SpeechSituation — HUD labels and test messages.
-constexpr std::array<const char*, kSpeechSituationCount> kSituationName = {{
-    "ambient",
-    "hunger",
-    "thirst",
-    "sleep",
-    "relief",
-    "wounded",
-    "fear",
-    "combat",
-    "hide",
-    "fog",
-    "after",
-    "social",
-    "work",
-}};
 } // namespace
 
 const SpeechBucket& speech_bucket(SpeechSituation s, std::uint8_t factionSlot) {
@@ -12807,11 +12790,6 @@ const SpeechBucket& speech_bucket(SpeechSituation s, std::uint8_t factionSlot) {
     if (si >= kSpeechSituationCount || fi >= kSpeechFactionSlots)
         return kSpeechBuckets[kSpeechAnySlot];
     return kSpeechBuckets[si * kSpeechFactionSlots + fi];
-}
-
-const char* speech_situation_name(SpeechSituation s) {
-    const std::size_t si = static_cast<std::size_t>(s);
-    return si < kSpeechSituationCount ? kSituationName[si] : "?";
 }
 
 } // namespace giga::game

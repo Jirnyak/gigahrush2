@@ -162,9 +162,6 @@ inline SpeechOutcome speech_outcome_of(const NpcPool& pool, NpcId speaker,
 // Row-major: [situation][factionSlot]. Bounds-tolerant, mirroring `item_def`.
 const SpeechBucket& speech_bucket(SpeechSituation s, std::uint8_t factionSlot);
 
-// Human-readable situation name, for the HUD and for test failure messages. ASCII.
-const char* speech_situation_name(SpeechSituation s);
-
 struct SpeechContext {
     // Глагол вместо IntentId; kVerbNone — «назначенного нет».
     std::uint8_t verb = kVerbNone;
