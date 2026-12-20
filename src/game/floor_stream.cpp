@@ -14,6 +14,7 @@
 #include "game/floor_gen.h"
 #include "game/mob_spawn.h"
 #include "game/save.h"
+#include "game/settle.h"
 #include "world/floor_awaken.h"
 #include "sim/physics.h"
 #include "world/stain.h"
@@ -84,6 +85,7 @@ std::unique_ptr<FloorRooms> FloorStreamer::declare_zones(
     std::uint32_t seed) const {
     auto zones = std::make_unique<FloorRooms>();
     rooms_build(*zones, points, world, number, kind, seed);
+    rooms_bake_anchors(*zones, world);
     return zones;
 }
 

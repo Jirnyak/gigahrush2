@@ -37,7 +37,6 @@
 #include "game/room_supply.h"
 #include "game/save.h"
 #include "game/serve_step.h"
-#include "game/settle.h"
 #include "game/sound_cue.h"
 #include "game/witness.h"
 #include "game/xp.h"
@@ -1033,7 +1032,6 @@ FloorUp core_floor_up(Core& c, int floor, NpcId seat) {
     World& w = f.stack.layer(layer);
     pult_from_look(f.reg, f.player, steer_frame_of(&w.gravity()));
     (void)c.streamer.take_zones(t.registry, floor, f.rooms);
-    rooms_bake_anchors(f.rooms, w);
     up.restored = floor_up_entities(c, layer, floor, *row);
     rooms_supply_rebuild(f.rooms, f.reg, layer);
     floor_places_print(f.reg, f.rooms, layer, floor);

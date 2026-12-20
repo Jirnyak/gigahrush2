@@ -50,7 +50,6 @@
 #include "game/room.h"
 #include "game/room_supply.h"
 #include "game/session.h"
-#include "game/settle.h"
 #include "game/trigger.h"
 #include "input/input.h"
 #include "render/gpu_medium_pass.h"
@@ -249,7 +248,6 @@ LayerId arrive_head(SaveBridgeCtx& ctx, game::RideResult ride, int landHub) {
 void arrive_settle(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl,
                    std::uint64_t tick) {
     (void)ctx.streamer.take_zones(ctx.registry, ctx.currentFloor, ctx.floorRooms);
-    game::rooms_bake_anchors(ctx.floorRooms, ctx.stack.layer(nl));
     lift.arrivedRestored = floor_entity_half(ctx, nl, ctx.currentFloor, tick);
 }
 
