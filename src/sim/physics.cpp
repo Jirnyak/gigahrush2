@@ -16,8 +16,6 @@ namespace giga {
 
 namespace {
 
-// Total voxels per axis across the whole world (wraps as a torus).
-
 int floor_div(float v, float s) {
     return static_cast<int>(std::floor(v / s));
 }
@@ -479,15 +477,14 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                     if (vu > 0.0f) vel.v = vel.v - up * vu;
                 }
 
-                constexpr float kGroundFriction = 1.6f;
                 float tanForce = 0.0f;
                 if (climb->legs > 0.0f && kg > 0.0f) {
                     const bool onGround = hasGravity && g != nullptr && g->grounded;
                     float hold = climb->legs * medium_share(w, tr.pos, half, up, upComp, kg);
                     if (onGround)
-                        hold += kGroundFriction * weight;
+                        hold += kContactFriction * weight;
                     else if (!hasGravity && touching_any_face(w, tr.pos, half))
-                        hold += kGroundFriction * climb->legs;
+                        hold += kContactFriction * climb->legs;
                     tanForce = std::min(climb->legs, hold);
                     if (hasGravity && !onGround && (climbNow || climb->rising))
                         tanForce = climbForce > 0.0f ? climbForce : climb->legs;

@@ -7,9 +7,14 @@
 #include "game/brain.h"
 #include "game/effect.h"
 #include "sim/anchor.h"
+#include "sim/physics.h"
 #include "world/types.h"
 
 namespace giga::game {
+
+static_assert(kWalkSpeedMps / (kContactFriction * kStdGravityMps2) > 0.55f &&
+                  kWalkSpeedMps / (kContactFriction * kStdGravityMps2) < 0.65f,
+              "вывод сцепления: шаг набирается около 0,6 с");
 
 GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
                      std::uint64_t tick, const GravityField* gravity,
@@ -33,7 +38,7 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         }
     };
     const auto watch = [&](Entity e, const vec3& pos, RoomId zone,
-                           SteerRank rank, float speed) {
+                           SteerRank rank, float speed, float accel) {
         SteerProgress& p = reg.get_or_emplace<SteerProgress>(e);
         if (p.zone != zone || (zone == kNoRoom && p.rank != rank)) {
             p.ref = pos;
@@ -54,8 +59,12 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         float slow = speed;
         if (c != nullptr && c->rate > 0.0f && c->rate < slow) slow = c->rate;
         if (slow <= 0.0f) return;
-        const float windowTicks =
-            2.0f * kProgressMetres / slow * static_cast<float>(kSimHz);
+        float stepSec = kProgressMetres / slow;
+        if (accel > 0.0f)
+            stepSec = kProgressMetres * 2.0f * accel <= slow * slow
+                          ? std::sqrt(2.0f * kProgressMetres / accel)
+                          : stepSec + slow / (2.0f * accel);
+        const float windowTicks = 2.0f * stepSec * static_cast<float>(kSimHz);
         p.stalled = static_cast<float>(now - p.since) > windowTicks;
         if (!p.stalled) return;
         ++out.stalled;
@@ -98,6 +107,13 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         const float speed =
             gait_speed(s.target.speed, climb.run) * climb.pace *
             body_quantity(reg, e, Quantity::Speed, tick);
+        const Mass* mass = reg.try_get<const Mass>(e);
+        const float kg = mass != nullptr && mass->kg > 0.0f ? mass->kg : Mass{}.kg;
+        const float gMag =
+            length(gravity != nullptr ? gravity->at(tr.pos) : GravityField{}.global);
+        const float accel =
+            std::fmin(climb.legs, kContactFriction * (gMag > 0.0f ? kg * gMag : climb.legs)) /
+            kg;
         if (SteerProgress* p = reg.try_get<SteerProgress>(e);
             p != nullptr && p->quitRanks != 0 &&
             steer_zone_at(zones, tr.pos) != p->quitZone) {
@@ -131,13 +147,13 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
                 ++out.byRank[rank];
                 continue;
             }
-            watch(e, tr.pos, kNoRoom, s.rank, speed);
+            watch(e, tr.pos, kNoRoom, s.rank, speed, accel);
             set_wish(climb, unit * speed, speed);
             ++out.led;
             ++out.byRank[rank];
             continue;
         }
-        watch(e, tr.pos, s.target.zone, s.rank, speed);
+        watch(e, tr.pos, s.target.zone, s.rank, speed, accel);
         const int cx = cell_of_metres(tr.pos.x);
         const int cy = cell_of_metres(tr.pos.y);
         const int cz = cell_of_metres(tr.pos.z);
@@ -166,12 +182,8 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             continue;
         }
         float legSpeed = speed;
-        if (st.turnDist > 0.0f) {
-            const Mass* m = reg.try_get<const Mass>(e);
-            const float kg = m != nullptr && m->kg > 0.0f ? m->kg : Mass{}.kg;
-            const float accel = climb.legs > 0.0f ? (climb.legs / kg) : kStdGravityMps2;
+        if (st.turnDist > 0.0f && accel > 0.0f)
             legSpeed = motor_speed(st.turnDist, kSimDt, accel, speed);
-        }
         set_wish(climb, st.dir * legSpeed, legSpeed);
         ++out.led;
         ++out.byRank[rank];

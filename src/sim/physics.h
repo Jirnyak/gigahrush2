@@ -38,6 +38,9 @@ inline constexpr float kContactSkin = 0.01f;
 // На порядок выше прироста падения за тик (9.8·0.008 ≈ 0.08 м/с): гасит дребезг, не удары
 inline constexpr float kBounceMinV = 0.8f;
 
+// Шаг 3,06 м/с набирается за 0,6 с: μ = 3,06 / (9,81 · 0,6) ≈ 0,52
+inline constexpr float kContactFriction = 0.52f;
+
 inline void impact_note(Registry& reg, Entity e, float speed) {
     Impact& im = reg.get_or_emplace<Impact>(e);
     if (speed > im.speed) im.speed = speed;
