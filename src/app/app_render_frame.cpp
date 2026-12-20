@@ -66,6 +66,63 @@ void ensure_shot_parent_dir(const char* shotPath) {
     }
 }
 
+void shot_wall_record(ShotCaptureState& shot, float frameDt) {
+    const float wallMs = frameDt * 1000.0f;
+    if (shot.wallFirstMs < 0.0f)
+        shot.wallFirstMs = wallMs;
+    else
+        shot.wallMs[shot.wallSeen++ & 255u] = wallMs;
+}
+
+void shot_report_frame_times(const ShotCaptureState& shot,
+                             const gpu::VulkanRenderer& renderer) {
+    if (renderer.timer.supported()) {
+        constexpr bool kTiler =
+#ifdef __APPLE__
+            true;
+#else
+            false;
+#endif
+        for (std::uint32_t p = 0; p < gpu::kGpuPassCount; ++p) {
+            char mark[96] = "";
+            if constexpr (kTiler) {
+                if (gpu::kGpuPassRows[p].insideRenderPass)
+                    std::snprintf(mark, sizeof(mark),
+                                  "  [in-pass: цена = дельта raster при "
+                                  "GIGA_SKIP=%s]",
+                                  gpu::kGpuPassRows[p].skipName);
+            }
+            std::fprintf(
+                stderr, "[gpu-shot] %-10s %8.3f ms  peak %8.3f%s\n",
+                gpu::kGpuPassRows[p].name,
+                static_cast<double>(
+                    renderer.timer.pass_ms(static_cast<gpu::GpuPass>(p))),
+                static_cast<double>(
+                    renderer.timer.pass_ms_max(static_cast<gpu::GpuPass>(p))),
+                mark);
+        }
+        std::fprintf(stderr,
+                     "[gpu-shot] frame      %8.3f ms  peak %8.3f  drop %u\n",
+                     static_cast<double>(renderer.timer.frame_ms()),
+                     static_cast<double>(renderer.timer.frame_ms_max()),
+                     renderer.timer.dropped());
+    }
+    if (shot.wallSeen >= 64u) {
+        float tmp[256];
+        const std::uint32_t n = shot.wallSeen < 256u ? shot.wallSeen : 256u;
+        std::copy(shot.wallMs, shot.wallMs + n, tmp);
+        std::sort(tmp, tmp + n);
+        std::fprintf(stderr,
+                     "[cpu-shot] wall frame median %.3f ms  p90 "
+                     "%.3f  peak %.3f (over %u frames, "
+                     "first frame %.1f ms excluded)\n",
+                     static_cast<double>(tmp[n / 2u]),
+                     static_cast<double>(tmp[(n * 9u) / 10u]),
+                     static_cast<double>(tmp[n - 1u]), n,
+                     static_cast<double>(shot.wallFirstMs));
+    }
+}
+
 void emit_geom_changed(RenderFrameCtx& ctx, game::GeomWriter who, LayerId layer,
                        const std::vector<std::uint32_t>& cells,
                        std::uint32_t seed) {
@@ -927,6 +984,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
 
 bool render_frame_present_and_shot(RenderFrameState& st, ShotCaptureState& shot,
                                    RenderFrameCtx& ctx) {
+    if (ctx.shotPath) shot_wall_record(shot, ctx.frameDt);
     const bool presented = ctx.renderer.end_frame(ctx.window);
     ctx.prof.frameMark.renderMs =
         std::chrono::duration<float, std::milli>(
@@ -1055,6 +1113,7 @@ bool render_frame_present_and_shot(RenderFrameState& st, ShotCaptureState& shot,
                      ctx.shotPath);
         ctx.exitCode = 1;
     }
+    shot_report_frame_times(shot, ctx.renderer);
     return true;
 }
 

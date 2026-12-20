@@ -61,6 +61,9 @@ struct ShotCaptureState {
     bool requested = false;
     bool saved = false;
     bool playerDiedEarly = false;
+    float wallMs[256] = {};
+    std::uint32_t wallSeen = 0;
+    float wallFirstMs = -1.0f;
 };
 
 struct RenderFrameState {
