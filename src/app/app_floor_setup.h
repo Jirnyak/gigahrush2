@@ -44,9 +44,6 @@ void begin_floor_nav(const World& world, int floorNumber,
                      const game::Doors* doors = nullptr,
                      bool lightAsync = false);
 
-std::uint32_t finish_floor_nav(Registry& reg, LayerId layer,
-                               const game::RebakeScheduler& bake);
-
 void log_population_armament(const game::NpcPool& pool);
 
 } // namespace giga::app

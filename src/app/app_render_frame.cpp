@@ -129,12 +129,6 @@ void shot_report_frame_times(const ShotCaptureState& shot,
     }
 }
 
-void emit_geom_changed(RenderFrameCtx& ctx, game::GeomWriter who, LayerId layer,
-                       const std::vector<std::uint32_t>& cells,
-                       std::uint32_t seed) {
-    if (ctx.onGeomChanged) ctx.onGeomChanged(ctx.cbUser, who, layer, cells, seed);
-}
-
 struct ShotEmitStamp {
     Entity shooter = entt::null;
     std::uint64_t startTick = UINT64_MAX;
@@ -232,16 +226,6 @@ void pace_frame_to_cap() noexcept {
 }
 
 void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx) {
-    if (!ctx.doorDirtyBuilt.empty()) {
-        emit_geom_changed(ctx, game::GeomWriter::Door, ctx.doorDirtyBuiltLayer,
-                          ctx.doorDirtyBuilt, 0xD00Du);
-        if (ctx.doorDirtyBuiltLayer == ctx.activeLayer &&
-            ctx.activeLayer != kInvalidLayer) {
-            ctx.nav.sync_sound_doors(ctx.stack.layer(ctx.activeLayer), ctx.doors);
-        }
-        ctx.doorDirtyBuilt.clear();
-    }
-
     if (ctx.prof.regrowWatch >= 2 && ctx.activeLayer != kInvalidLayer) {
         regrow_check(ctx.prof.regrowRing, ctx.prof.regrowVerifies,
                      ctx.stack.layer(ctx.activeLayer), ctx.voxelMirror, "двери",

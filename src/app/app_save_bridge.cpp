@@ -481,10 +481,7 @@ void floor_entered(SaveBridgeCtx& ctx, LayerId layer) {
 }
 
 void birth_world(SaveBridgeCtx& ctx, std::uint32_t worldSeed) {
-    ctx.stack = LevelStack{};
-    ctx.streamer = game::FloorStreamer{};
-    ctx.streamer.init(ctx.stack, ctx.tower.floors, 0);
-    game::world_birth(ctx.tower, worldSeed);
+    game::world_birth(ctx.core, worldSeed);
     const game::FloorColumn* floorsPtr = &ctx.tower.floors;
     FloorIoState* floorIoPtr = &ctx.floorIo;
     ctx.streamer.set_floor_restore(
@@ -670,6 +667,7 @@ bool arrive_after_ride(SaveBridgeCtx& ctx, LiftRideState& lift,
             lift.t0 = ctx.simTick;
         }
     }
+    ctx.core.floor.navWaitFresh = lift.phase == LiftRide::Idle;
     const auto t4 = std::chrono::steady_clock::now();
     std::fprintf(stderr,
                  "[lift] arrive %d: %.0f ms (sync, one frame) = head %.0f "
@@ -1297,6 +1295,7 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
 
         arrive_settle(ctx, lift, nl, ctx.simTick);
         arrive_doors_nav(ctx, lift, nl, false);
+        ctx.core.floor.navWaitFresh = true;
         game::ai_init(ctx.reg, nl);
         arrive_upload(ctx, lift, nl, false);
         game::place_body_safely(ctx.reg, ctx.stack.layer(nl), ctx.player);
