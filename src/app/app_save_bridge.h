@@ -26,7 +26,6 @@ namespace giga {
 class InputState;
 struct IntroFx;
 namespace game {
-class AiMemory;
 struct BarterOffer;
 struct BoiTally;
 class Chronicle;
@@ -117,7 +116,6 @@ struct SaveBridgeCtx {
     game::CraftingState& crafting;
     game::ItemInstances& itemInstances;
     game::Desires& desires;
-    game::AiMemory& aiMem;
     game::SaveState& runState;
     game::RunLedger& ledger;
 

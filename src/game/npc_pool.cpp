@@ -197,7 +197,7 @@ const std::array<Relationship, kRelSlots>* NpcPool::relations_if_present(
 }
 
 bool NpcPool::set_relation(NpcId a, NpcId b, std::int16_t affinity,
-                           RelKind kind) {
+                           RelKind kind, std::uint8_t days) {
     if (!valid(a) || !valid(b) || a == b) return false;
     auto& row = rel_[a];
     int freeSlot = -1;
@@ -207,6 +207,7 @@ bool NpcPool::set_relation(NpcId a, NpcId b, std::int16_t affinity,
         if (row[si].target == b) {
             row[si].affinity = affinity;
             if (kind != RelKind::None) row[si].kind = kind;
+            row[si].days = days;
             return true;
         }
         if (row[si].target == kInvalidNpc) {
@@ -225,7 +226,7 @@ bool NpcPool::set_relation(NpcId a, NpcId b, std::int16_t affinity,
     row[d].target = b;
     row[d].affinity = affinity;
     row[d].kind = kind;
-    row[d].pad = 0;
+    row[d].days = days;
     return true;
 }
 

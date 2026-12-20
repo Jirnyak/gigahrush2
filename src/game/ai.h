@@ -1,10 +1,8 @@
 #pragma once
 
 #include <cstdint>
-#include <vector>
 
 #include "core/rng.h"
-#include "core/wrap.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
 #include "game/combat.h"
@@ -93,201 +91,6 @@ inline float jitter_signed(std::uint32_t channelSeed, float amp) {
 
 // Черты мозга — в data/modules.csv (brain_table.h, brain_traits): фракция чертами не занимается, только матрицы отношений.
 
-// ФАКТ ПАМЯТИ: kind = угроза ИЛИ глагол. MemDanger и MemHurt слиты в один FactThreat —
-// одно «здесь опасно, мне вредили»; сайты keyed на глагол, который они afford'ят.
-enum FactKind : std::uint8_t {
-    FactNone = 0,      // empty slot
-    FactThreat,
-    FactVerbFirst = 2, // FactVerbFirst + v — факт глагола v (сайт или лицо)
-};
-inline constexpr std::uint8_t fact_of_verb(VerbId v) {
-    return static_cast<std::uint8_t>(FactVerbFirst + v);
-}
-// Глагол факта; kVerbNone для FactNone/FactThreat.
-inline constexpr VerbId fact_verb(std::uint8_t kind) {
-    return kind >= FactVerbFirst
-               ? static_cast<VerbId>(kind - FactVerbFirst)
-               : kVerbNone;
-}
-inline constexpr std::size_t kFactKindCount = FactVerbFirst + kVerbCount;
-
-// Лицо — факт о ЧЕЛОВЕКЕ (payload = NpcId), не о клетке: решает колонка target
-// глагола (social/combat ищут npc).
-inline constexpr bool fact_is_actor(std::uint8_t kind) {
-    const VerbId v = fact_verb(kind);
-    return v < kVerbCount && kVerbTarget[v] == VerbTarget::Npc;
-}
-
-// TTL факта: угроза — 900 с, у глагольных — колонка mem_ttl_s глагола (verbs.csv).
-inline constexpr float kFactThreatTtlSec = 900.0f;
-inline constexpr float mem_ttl_sec(std::uint8_t kind) {
-    if (kind == FactThreat) return kFactThreatTtlSec;
-    const VerbId v = fact_verb(kind);
-    return v < kVerbCount ? static_cast<float>(kVerbMemTtlS[v]) : 0.0f;
-}
-
-// 30 − ⌊возраст / 30 с⌋ гаснет ровно на 900 с — самом длинном TTL выше; держать согласованными
-inline constexpr float kMemFreshnessMax = 30.0f;
-inline constexpr float kMemFreshnessStepSec = 30.0f;
-inline constexpr float mem_freshness(float ageSec) {
-    if (ageSec < 0.0f) return kMemFreshnessMax;
-    const float steps =
-        static_cast<float>(static_cast<int>(ageSec / kMemFreshnessStepSec));
-    const float f = kMemFreshnessMax - steps;
-    return f > 0.0f ? f : 0.0f;
-}
-
-inline constexpr std::uint32_t kMemPayloadBits = 21;
-inline constexpr std::uint32_t kMemPayloadMask = (1u << kMemPayloadBits) - 1u;
-inline constexpr std::uint32_t kMemKindShift = kMemPayloadBits;      // 21
-// kind 5 битов: FactVerbFirst + 24 глагола помещается в 32; strength ужимается до 6 битов,
-// трейс остаётся 8 байт (бюджет 64 Б/житель держится).
-inline constexpr std::uint32_t kMemStrengthShift = kMemKindShift + 5; // 26
-inline constexpr std::uint32_t kMemStrengthMax = 63;                  // 6 bits
-
-inline constexpr std::uint32_t kMemCellBits = 7; // kMacroDim == 128 -> 7 bits/axis
-static_assert(kMemCellBits * 3 <= kMemPayloadBits,
-              "a macro cell must fit the packed payload");
-static_assert(kNpcPoolBits <= kMemPayloadBits,
-              "an NpcId must fit the packed payload");
-static_assert(kFactKindCount <= 32,
-              "FactKind is stored in 5 bits of MemoryTrace::packed");
-
-inline constexpr std::uint32_t mem_pack_cell(int cx, int cy, int cz) {
-    return (static_cast<std::uint32_t>(cx) & 0x7Fu) |
-           ((static_cast<std::uint32_t>(cy) & 0x7Fu) << kMemCellBits) |
-           ((static_cast<std::uint32_t>(cz) & 0x7Fu) << (kMemCellBits * 2));
-}
-inline constexpr int mem_cell_x(std::uint32_t payload) {
-    return static_cast<int>(payload & 0x7Fu);
-}
-inline constexpr int mem_cell_y(std::uint32_t payload) {
-    return static_cast<int>((payload >> kMemCellBits) & 0x7Fu);
-}
-inline constexpr int mem_cell_z(std::uint32_t payload) {
-    return static_cast<int>((payload >> (kMemCellBits * 2)) & 0x7Fu);
-}
-
-// seenAt — float-секунды на часах ai_step: узкий тиковый счётчик обернулся бы и читался «только что»
-struct MemoryTrace {
-    std::uint32_t packed = 0;  // strength | kind | payload
-    float seenAt = 0.0f;       // absolute sim seconds
-
-    std::uint8_t kind() const {
-        return static_cast<std::uint8_t>((packed >> kMemKindShift) & 0x1Fu);
-    }
-    std::uint32_t payload() const { return packed & kMemPayloadMask; }
-    // 0..1, the observed magnitude at record time.
-    float strength() const {
-        return static_cast<float>((packed >> kMemStrengthShift) & kMemStrengthMax) /
-               static_cast<float>(kMemStrengthMax);
-    }
-    bool empty() const { return kind() == FactNone; }
-};
-static_assert(sizeof(MemoryTrace) == 8, "a trace is 8 bytes; the row width depends on it");
-static_assert(alignof(MemoryTrace) == 4);
-
-inline MemoryTrace mem_trace(std::uint8_t kind, std::uint32_t payload,
-                             float strength01, float seenAt) {
-    const float s = strength01 < 0.0f ? 0.0f : (strength01 > 1.0f ? 1.0f : strength01);
-    const std::uint32_t q = static_cast<std::uint32_t>(
-        s * static_cast<float>(kMemStrengthMax) + 0.5f);
-    MemoryTrace t;
-    t.packed = (payload & kMemPayloadMask) |
-               (static_cast<std::uint32_t>(kind & 0x1Fu) << kMemKindShift) |
-               ((q > kMemStrengthMax ? kMemStrengthMax : q) << kMemStrengthShift);
-    t.seenAt = seenAt;
-    return t;
-}
-
-// The reference's `MAX_OBSERVED_FACTS_PER_NPC`. Changing it changes the row
-// width, which the static_assert below makes visible.
-inline constexpr int kMemSlots = 8;
-
-struct MemoryRow {
-    MemoryTrace slot[kMemSlots];
-};
-static_assert(sizeof(MemoryRow) == 8 * kMemSlots,
-              "64 B/row at kMemSlots == 8, i.e. 64.0 MiB at kNpcPoolSize; the file "
-              "banner's whole footprint table is derived from this number");
-
-// Growth floor, deliberately the same 4096 as [npc_pool.h] `kNpcLazyChunk`: one
-// resize covers ~10x the demo stack's startup crowd of 420.
-inline constexpr std::uint32_t kMemChunk = 4096;
-
-// Read-only blank returned for a record with no row yet, so a caller reads an
-// empty memory instead of indexing an empty vector.
-inline constexpr MemoryRow kBlankMemoryRow{};
-
-// remember() может нарастить вектор: ссылка из row() умирает на следующем remember()
-class AiMemory {
-public:
-    bool remember(NpcId id, std::uint8_t kind, std::uint32_t payload,
-                  float strength01, double now);
-
-    // Read a row. Blank (all MemNone) for an id that has never remembered.
-    const MemoryRow& row(NpcId id) const {
-        return id < rows_.size() ? rows_[id] : kBlankMemoryRow;
-    }
-
-    void forget(NpcId id) {
-        if (id >= rows_.size()) return;
-        rows_[id] = MemoryRow{};
-    }
-
-    // Rows the column currently covers. 0 until the first remember().
-    std::uint32_t rows() const { return static_cast<std::uint32_t>(rows_.size()); }
-
-    std::size_t resident_bytes() const {
-        return rows_.capacity() * sizeof(MemoryRow);
-    }
-
-    // Cumulative traces written / coalesced. Distinguishing the two is what
-    // proves the ring is not just churning.
-    std::uint32_t writes() const { return writes_; }
-    std::uint32_t coalesced() const { return coalesced_; }
-    std::uint32_t evictions() const { return evictions_; }
-
-private:
-    std::vector<MemoryRow> rows_;
-    std::uint32_t writes_ = 0;
-    std::uint32_t coalesced_ = 0;
-    std::uint32_t evictions_ = 0;
-};
-
-// в макроклетках: 12 × kCellSize = 24 м
-inline constexpr int kMemRecallCells = 12;
-
-// память — улика слабее живого поля (как выстрел 0.75, туман 0.6): в общем max уступает равному живому
-inline constexpr float kMemThreatWeight = 0.70f;
-
-inline constexpr float kMemAffordanceCap = 10.0f;
-
-// The reference `targetPenalty` distance term, verbatim: `clamp01(d / 96) * 24`,
-// with d in world units — metres here.
-inline constexpr float kMemTargetDistSpan = 96.0f;
-inline constexpr float kMemTargetDistWeight = 24.0f;
-
-inline constexpr float kMemGunfireRecordUnit = 0.20f;
-
-// What one pass over a row concluded. Fixed size, no allocation, and indexed BY
-// KIND so a new MemoryKind needs no new field here.
-struct MemoryRecall {
-    float threat = 0.0f;   // 0..1, strongest remembered danger/hurt near this cell
-    float grudge = 0.0f;   // 0..1, strongest remembered foe
-    NpcId foe = kInvalidNpc; // who the grudge names (kInvalidNpc if none)
-    // Horizontal unit vector pointing AWAY from the remembered danger centroid.
-    // Only valid when `haveAway`; z is never set — v.z belongs to gravity.
-    float awayX = 0.0f;
-    float awayY = 0.0f;
-    bool haveAway = false;
-    // Nearest live site of each kind: its strength 0..1 and its distance in cells.
-    // `siteStrength[v] == 0` means "no live fact for verb v" (индекс — VerbId).
-    float siteStrength[kVerbCount] = {};
-    float siteDistCells[kVerbCount] = {};
-    std::uint32_t live = 0; // non-expired traces seen
-};
-
 struct Perception {
     // -- live today --
     std::uint32_t idSeed = 0;  // identity_seed(NpcId)
@@ -307,13 +110,6 @@ struct Perception {
     bool armed = false;
     float monster = 0.0f;
     float gunfire = 0.0f;
-
-    float rememberedThreat = 0.0f; // 0..1
-    float grudge = 0.0f;
-
-    float localScore[kVerbCount] = {};
-    float targetPenalty[kVerbCount] = {};
-
 };
 
 // 7 — отгружаемый порог FSM эталона, не дефолт 8: на 8 выбор расходится на границе гистерезиса
@@ -332,9 +128,6 @@ inline constexpr float kFleeSpeed = kRunSpeedMps;
 
 inline constexpr float kErrandSpeed = kWalkSpeedMps;
 
-
-// ниже — поле без направления: бегство отдаёт тело прогулке, а не пишет нулевую скорость
-inline constexpr float kMinFleeGrad2 = 1e-10f;
 
 // Stickiness bonus for the current intent: 5 + min(7, t*0.18) -> [5, 12].
 inline float stickiness_amount(float stateTimer) {
@@ -362,7 +155,6 @@ inline std::uint8_t select_verb(const float scores[kVerbCount],
 struct AiConfig {
     bool enabled = false;
     bool hysteresis = true;
-    bool memory = true;
     float rethinkBaseSec = kRethinkBaseSec;
     float rethinkSpreadSec = kRethinkSpreadSec;
 };
@@ -375,10 +167,7 @@ struct AiTick {
     std::uint32_t switches = 0;   // committed intent actually CHANGED
     std::uint32_t aiOwned = 0;    // bodies ai_step steered (wander skipped them)
     std::uint32_t wanderOwned = 0; // bodies delegated to wander_step
-    // -- memory --
-    std::uint32_t recalled = 0;   // bodies whose memory row was read this tick
-    std::uint32_t remembered = 0; // traces filed this tick
-    std::uint32_t memoryFled = 0; // bodies steered by a REMEMBERED danger cell
+    std::uint32_t grudges = 0;
     std::uint32_t byVerb[kVerbCount] = {};
 };
 
@@ -386,7 +175,7 @@ std::uint32_t ai_init(Registry& reg, LayerId layer);
 
 AiTick ai_step(Registry& reg, NpcPool& pool,
                const MacroGrid& grid, LayerId layer, double now, float dt,
-               const AiConfig& cfg = {}, AiMemory* mem = nullptr,
+               const AiConfig& cfg = {},
                const void* doorsDead = nullptr,
                const World* world = nullptr,
                std::uint64_t tick = 0, const ZoneNav* zones = nullptr);
@@ -422,14 +211,5 @@ void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
 std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
                             std::uint64_t tick, const ZoneNav* zones,
                             const GravityField* gravity, const MacroGrid* grid);
-
-inline bool ai_remember_cell(AiMemory& mem, NpcId id, std::uint8_t kind, int cx, int cy,
-                             int cz, float strength01, double now) {
-    if (fact_is_actor(kind)) return false;
-    return mem.remember(
-        id, kind,
-        mem_pack_cell(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz)),
-        strength01, now);
-}
 
 } // namespace giga::game

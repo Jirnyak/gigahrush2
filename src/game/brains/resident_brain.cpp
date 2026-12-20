@@ -62,7 +62,6 @@ void resident_decide(const BrainWorldView& world,
 
     vec3 dir{0.0f, 0.0f, 0.0f};
     bool owned = false;
-    bool viaMemory = false;
 
     if (!owned && body.hasFoe) {
         const vec3 fromFoe = wrap_delta3(body.foePos, body.pos, kWorldExtent);
@@ -71,16 +70,6 @@ void resident_decide(const BrainWorldView& world,
         if (d2 > 1e-8f) {
             dir = away * (1.0f / std::sqrt(d2));
             owned = true;
-        }
-    }
-    if (!owned && body.hasMemoryAway) {
-        const vec3 away = steer_tangent(world.gf, body.memoryAway.x,
-                                        body.memoryAway.y, body.memoryAway.z);
-        const float d2 = dot(away, away);
-        if (d2 > 1e-8f) {
-            dir = away * (1.0f / std::sqrt(d2));
-            owned = true;
-            viaMemory = true;
         }
     }
     if (!owned && body.hasAim && body.aimFresh) {
@@ -114,7 +103,6 @@ void resident_decide(const BrainWorldView& world,
                             : kWalkSpeedMps;
     state.words[0] = static_cast<std::uint32_t>(world.tick);
     out.hasSteer = true;
-    out.viaMemory = viaMemory;
     out.steerRank = SteerRank::Flee;
     out.steerTarget = fleeExit != kNoRoom ? target_zone(fleeExit, speed)
                                           : target_dir(dir, speed);

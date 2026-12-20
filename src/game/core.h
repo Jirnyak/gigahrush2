@@ -170,7 +170,6 @@ struct ActiveFloor {
     RebakeScheduler nav;
     Doors doors;
     AiConfig aiCfg;
-    AiMemory aiMem;
     FloorLights lights;
 
     int number = 0;
@@ -214,7 +213,6 @@ struct ActiveFloor {
         bus.init();
         triggers.init();
         aiCfg.enabled = true;
-        aiCfg.memory = true;
     }
     ActiveFloor(const ActiveFloor&) = delete;
     ActiveFloor& operator=(const ActiveFloor&) = delete;

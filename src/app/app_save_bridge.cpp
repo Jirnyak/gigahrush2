@@ -456,7 +456,6 @@ void clear_transient_ui_and_world(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.doorDirty.clear();
     ctx.doorDirtyBuilt.clear();
     ctx.doorDirtyBuiltLayer = kInvalidLayer;
-    ctx.aiMem = game::AiMemory{};
     ctx.antourageFalling.clear();
     ctx.dripEmitters.clear();
     ctx.mediumLayer = kInvalidLayer;
