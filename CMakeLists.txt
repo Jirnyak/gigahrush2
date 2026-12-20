@@ -357,11 +357,11 @@ foreach(_floor_dir IN LISTS GIGA_FLOOR_MODULE_DIRS)
             COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>")
     endif()
 endforeach()
-# Тела модулей аномалий: предупреждение — ошибка сборки, как у модулей этажей.
-file(GLOB_RECURSE GIGA_ANOMALY_MODULE_SOURCES CONFIGURE_DEPENDS
-    ${CMAKE_SOURCE_DIR}/src/game/anomalies/*.cpp)
-if(GIGA_ANOMALY_MODULE_SOURCES)
-    set_property(SOURCE ${GIGA_ANOMALY_MODULE_SOURCES} APPEND PROPERTY
+# Тела модулей аномалий и мозга: предупреждение — ошибка сборки, как у модулей этажей.
+file(GLOB_RECURSE GIGA_MODULE_BODY_SOURCES CONFIGURE_DEPENDS
+    ${CMAKE_SOURCE_DIR}/src/game/anomalies/*.cpp ${CMAKE_SOURCE_DIR}/src/game/brains/*.cpp)
+if(GIGA_MODULE_BODY_SOURCES)
+    set_property(SOURCE ${GIGA_MODULE_BODY_SOURCES} APPEND PROPERTY
         COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>")
 endif()
 # Шов — РОВНО эти два файла, и обе строки закреплены дословно в source_rules:

@@ -1,4 +1,4 @@
-#include "game/brains/beast_brain.h"
+#include "game/brains/beast/beast.h"
 
 #include <cmath>
 #include <cstdint>
@@ -7,15 +7,6 @@
 #include "core/rng.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
-#include "game/body_frame.h"
-#include "game/combat.h"
-#include "game/guide.h"
-#include "game/investigate.h"
-#include "game/look.h"
-#include "game/mob_ref.h"
-#include "game/mob_table.h"
-#include "game/perceive.h"
-#include "game/zone_nav.h"
 #include "world/types.h"
 
 namespace giga::game {

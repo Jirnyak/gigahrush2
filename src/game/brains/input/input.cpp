@@ -1,14 +1,9 @@
-#include "game/brains/input_brain.h"
+#include "game/brains/input/input.h"
 
 #include <cstdint>
 
 #include "core/math.h"
 #include "ecs/components.h"
-#include "game/body_const.h"
-#include "game/combat.h"
-#include "game/effect.h"
-#include "game/guide.h"
-#include "game/player_command.h"
 #include "sim/camera.h"
 #include "sim/controller.h"
 

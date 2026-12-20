@@ -4,8 +4,10 @@ data/brain_shares.csv and the `brain` column of data/mobs.csv.
 
 МОЗГ — ВИД МОДУЛЯ (BASIS.md, система 18). Мозг тела — номер строки `brains.csv` (BrainId,
 u16): у записи — столбец пула, у моба — строка `mobs.csv`, чей столбец `brain` называет
-строку `brains.csv` по имени. Столбец `module` строки называет модуль — пару файлов
-`src/game/brains/<имя>_brain.{h,cpp}` с одним входом `void <имя>_think(BrainCtx&, BrainSelf&)`.
+строку `brains.csv` по имени. Столбец `module` строки называет модуль — папку
+`src/game/brains/<имя>/` с заголовком `<имя>.h` и входом `void <имя>_think(BrainCtx&, BrainSelf&)`;
+модуль видит игру только через окно `src/game/brains/brain_window.h` и говорит словами
+`tools/module_words.txt` (гейт source_rules). Несколько строк могут вести в один модуль.
 Манифест `brain_modules.h` — таблица входов модулей, карта «строка -> модуль», мозг каждого
 вида моба и номер модуля `input`: его ядро зовёт вместо мозга записи, пока тело держит место
 ввода (BASIS 18). Других имён модулей и строк в коде ядра нет. Числа черт и чувств: пустая ячейка — 0 (модуль строки это число не читает),
@@ -254,13 +256,14 @@ def main():
             "record brain")
 
     for name in modules:
-        header = os.path.join(BRAINS_DIR, name + "_brain.h")
+        header = os.path.join(BRAINS_DIR, name, name + ".h")
         if not os.path.isfile(header):
-            die("brain module %r: no header src/game/brains/%s_brain.h" % (name, name))
+            die("brain module %r: no header src/game/brains/%s/%s.h" % (name, name, name))
         with open(header, encoding="utf-8") as f:
             text = f.read()
-        if ("void %s_think(" % name) not in text:
-            die("brain module %r: header declares no entry `%s_think`" % (name, name))
+        if not re.search(r"^void %s_think\(BrainCtx&" % name, text, re.M):
+            die("brain module %r: header declares no entry `void %s_think(BrainCtx&`"
+                % (name, name))
 
     out = []
     w = out.append
@@ -274,7 +277,7 @@ def main():
     w("#include \"game/brain_table.h\"")
     w("#include \"game/brains/brain_window.h\"")
     for name in modules:
-        w("#include \"game/brains/%s_brain.h\"" % name)
+        w("#include \"game/brains/%s/%s.h\"" % (name, name))
     w("#include \"game/mob_kind.h\"")
     w("")
     w("namespace giga::game {")

@@ -5,7 +5,7 @@
 #include "game/appearance.h"
 #include "game/body_const.h"
 #include "game/body_pose.h"
-#include "game/brains/brain_window.h"
+#include "game/brain.h"
 #include "game/effect.h"
 #include "world/gravity.h"
 #include "game/faction.h"

@@ -7,9 +7,9 @@
 
 #include "game/brain_table.h"
 #include "game/brains/brain_window.h"
-#include "game/brains/resident_brain.h"
-#include "game/brains/beast_brain.h"
-#include "game/brains/input_brain.h"
+#include "game/brains/resident/resident.h"
+#include "game/brains/beast/beast.h"
+#include "game/brains/input/input.h"
 #include "game/mob_kind.h"
 
 namespace giga::game {

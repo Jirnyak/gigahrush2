@@ -7,7 +7,7 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/ai.h"
-#include "game/brains/brain_window.h"
+#include "game/brain.h"
 #include "game/combat.h"
 #include "game/condition.h"
 #include "game/embody.h"

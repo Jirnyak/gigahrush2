@@ -10,7 +10,7 @@
 #include "ecs/components.h"
 #include "game/body_mesh_table.h"
 #include "game/body_pose.h"
-#include "game/brains/brain_window.h"
+#include "game/brain.h"
 #include "game/combat.h"
 #include "game/condition_body.h"
 #include "game/embody.h"
