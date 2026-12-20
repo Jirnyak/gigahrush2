@@ -66,12 +66,18 @@ void ensure_shot_parent_dir(const char* shotPath) {
     }
 }
 
-void shot_wall_record(ShotCaptureState& shot, float frameDt) {
-    const float wallMs = frameDt * 1000.0f;
-    if (shot.wallFirstMs < 0.0f)
-        shot.wallFirstMs = wallMs;
-    else
-        shot.wallMs[shot.wallSeen++ & 255u] = wallMs;
+void shot_wall_record(ShotCaptureState& shot) {
+    const auto now = std::chrono::steady_clock::now();
+    if (shot.wallTicking) {
+        const float wallMs =
+            std::chrono::duration<float, std::milli>(now - shot.wallLast).count();
+        if (shot.wallFirstMs < 0.0f)
+            shot.wallFirstMs = wallMs;
+        else
+            shot.wallMs[shot.wallSeen++ & 255u] = wallMs;
+    }
+    shot.wallLast = now;
+    shot.wallTicking = true;
 }
 
 void shot_report_frame_times(const ShotCaptureState& shot,
@@ -984,7 +990,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
 
 bool render_frame_present_and_shot(RenderFrameState& st, ShotCaptureState& shot,
                                    RenderFrameCtx& ctx) {
-    if (ctx.shotPath) shot_wall_record(shot, ctx.frameDt);
+    if (ctx.shotPath) shot_wall_record(shot);
     const bool presented = ctx.renderer.end_frame(ctx.window);
     ctx.prof.frameMark.renderMs =
         std::chrono::duration<float, std::milli>(

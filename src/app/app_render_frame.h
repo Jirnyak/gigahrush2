@@ -1,6 +1,7 @@
 #pragma once
 
 #include <climits>
+#include <chrono>
 #include <cstdint>
 #include <vector>
 
@@ -64,6 +65,8 @@ struct ShotCaptureState {
     float wallMs[256] = {};
     std::uint32_t wallSeen = 0;
     float wallFirstMs = -1.0f;
+    std::chrono::steady_clock::time_point wallLast{};
+    bool wallTicking = false;
 };
 
 struct RenderFrameState {
