@@ -124,8 +124,6 @@ struct Needs {
 static_assert(sizeof(Needs) == 16, "Needs must stay a tight 16-byte row");
 static_assert(alignof(Needs) == 2);
 
-inline constexpr std::uint32_t kNpcLazyChunk = 4096;
-
 template <class T>
 struct NpcColumn {
     static_assert(std::is_trivially_copyable_v<T> && std::is_trivially_destructible_v<T>,
@@ -156,7 +154,11 @@ enum NpcSex : std::uint8_t { SexUnset = 0, SexMale = 1, SexFemale = 2 };
 
 inline constexpr std::uint32_t kEmbodiedCap = 1u << 14;
 
+class MacroSim;
+
 class NpcPool {
+    friend class MacroSim;
+
 public:
     NpcPool() = default;
     NpcPool(const NpcPool&) = delete;
@@ -243,10 +245,6 @@ public:
         return (kNpcPoolSize - count_) + freeCount_;
     }
 
-    void save_rows(std::vector<std::uint8_t>& out) const;
-
-    bool load_rows(const std::uint8_t* bytes, std::size_t n);
-
     std::uint8_t   flags(NpcId id) const { return flags_[id]; }
     std::uint16_t  faction(NpcId id) const { return faction_[id]; }
     void set_faction(NpcId id, std::uint16_t f) {
@@ -304,7 +302,6 @@ public:
     Needs&         needs(NpcId id)     { return needs_[id]; }
     const Needs&   needs(NpcId id) const { return needs_[id]; }
     const std::array<Relationship, kRelSlots>* relations_if_present(NpcId id) const;
-    bool has_names() const { return true; }
     bool set_relation(NpcId a, NpcId b, std::int16_t affinity,
                       RelKind kind = RelKind::None);
     NpcId find_relation(NpcId id, RelKind kind, bool requireAlive = true) const;
@@ -312,8 +309,51 @@ public:
     const std::array<char, kNameLen>& surname(NpcId id) const;
 
 private:
+    template <class P, class F>
+    static void for_each_record_column(P& p, F&& f) {
+        f(p.flags_);
+        f(p.faction_);
+        f(p.brain_);
+        f(p.hp_);
+        f(p.floor_);
+        f(p.cx_);
+        f(p.cy_);
+        f(p.cz_);
+        f(p.heightMm_);
+        f(p.age_);
+        f(p.sex_);
+        f(p.look_);
+        f(p.rpg_);
+        f(p.account_);
+        f(p.name_);
+        f(p.surname_);
+        f(p.rel_);
+        f(p.inv_);
+        f(p.needs_);
+        f(p.gen_);
+        f(p.nextFree_);
+    }
     template <class F>
-    void for_each_column(F&& f);
+    void for_each_column(F&& f) {
+        for_each_record_column(*this, f);
+        f(slotInBucket_);
+    }
+    void rebuild_derived() {
+        alive_ = 0;
+        embodied_ = 0;
+        floorFaction_ = {};
+        for (std::vector<NpcId>& b : floorBuckets_) b.clear();
+        for (NpcId id = 0; id < count_; ++id) {
+            if ((flags_[id] & NpcAlive) == 0) continue;
+            ++alive_;
+            const std::size_t slot = bucket_slot(floor_[id]);
+            if (slot < kInvalidBucketSlot) {
+                slotInBucket_[id] = static_cast<std::uint32_t>(floorBuckets_[slot].size());
+                floorBuckets_[slot].push_back(id);
+            }
+            tally(id, +1);
+        }
+    }
 
     void reset_row(NpcId id);
     void tally(NpcId id, int delta) {

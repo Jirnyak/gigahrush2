@@ -123,11 +123,12 @@ Each NPC row carries (`src/game/npc_pool.h`):
   `8 B × 64` slots with `u16 count` and `u16 charge`). No macro/embodied
   special case: embodiment shares the same pool row. See [src/game/inventory.h](src/game/inventory.h).
 
-Because the tables are flat and dense they **serialize verbatim** with the save
-(`NpcPool::save_rows` / `load_rows`; v61: строка пула — 776 Б у каждой записи:
-байт мозга (Б28, после фракции), имена и 16 отношений, без флагов присутствия;
-`kPoolRowWire` из [src/game/npc_pool_wire.h](src/game/npc_pool_wire.h) —
-все числа формата сейва в одном заголовке).
+Because the tables are flat and dense they **serialize verbatim** with the save:
+сейв макропопа — дамп его записи одной парой `MacroSim::dump` / `raise` (v62):
+шапка (магия, отпечаток раскладки, счётчики, часы), занятые строки `[0, count)`
+каждого столбца пула и макропопа сырыми байтами, столб этажей целиком, пути.
+Производное — вёдра этажей, счётчики «этаж × фракция», счётчик воплощённых —
+пересчитывается при подъёме.
 
 ### Запись выделена целиком; кап воплощённых (решения владельца 16.12.2026 и В7 19.12.2026)
 

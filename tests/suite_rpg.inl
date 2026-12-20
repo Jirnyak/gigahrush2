@@ -114,14 +114,17 @@ static void test_rpg_sheet_rides_the_row_save() {
     CHECK(liveP.level > rowLvBefore);
     CHECK(liveN.xp != pool.rpg(npcId).xp);
 
-    sheets_to_rows(reg, pool);  // F5, прямо перед save_rows
+    sheets_to_rows(reg, pool);  // F5, прямо перед сейвом
+    MacroSim sim;
+    sim.init();
+    FloorColumn floors{};
     std::vector<std::uint8_t> blob;
-    pool.save_rows(blob);
+    sim.dump(pool, floors, blob);
     CHECK(reg.valid(p) && reg.valid(npc));  // F5 тел не сворачивает
 
     NpcPool back;
     back.init();
-    CHECK(back.load_rows(blob.data(), blob.size()));
+    CHECK(sim.raise(back, floors, blob.data(), blob.size()));
     Registry reg2;
     const Entity p2 = embody_as_player(reg2, back, cand, 0);
     const Entity n2 = embody(reg2, back, npcId, 0);

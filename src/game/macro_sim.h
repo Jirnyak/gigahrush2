@@ -142,8 +142,8 @@ public:
     MacroStats step_world(NpcPool& pool, std::uint64_t simTick,
                           const MacroParams& params, const FloorColumn& floors);
 
-    void save_state(std::vector<std::uint8_t>& out, const FloorColumn& floors) const;
-    bool load_state(const std::uint8_t* bytes, std::size_t n, FloorColumn& floors);
+    void dump(const NpcPool& pool, const FloorColumn& floors, std::vector<std::uint8_t>& out) const;
+    bool raise(NpcPool& pool, FloorColumn& floors, const std::uint8_t* bytes, std::size_t n);
 
     const MacroStats& stats() const { return stats_; }
     std::uint64_t tick() const { return tick_; }
@@ -175,13 +175,23 @@ private:
                          std::uint64_t tenthsAdvance, float stepYearFrac,
                          bool worldClock);
 
-    void ensure_rows(std::uint32_t rows);
     void emit_event(const MacroEvent& e);
+    std::uint32_t dump_layout(const NpcPool& pool, std::size_t& rowBytes) const;
+    template <class P, class F>
+    static void for_each_column(P& p, F&& f) {
+        f(p.ageUnits_);
+        f(p.lastVisitUnits_);
+        f(p.seenGen_);
+        f(p.traveling_);
+    }
 
     // Отдельно от NpcPool, чтобы таблица демографии не несла субгодовые остатки
-    std::vector<std::uint16_t> ageUnits_;
-    std::vector<std::uint32_t> lastVisitUnits_;
-    std::vector<std::uint16_t> seenGen_;
+    std::unique_ptr<void, NpcBlockFree> block_;
+    NpcColumn<std::uint16_t> ageUnits_;
+    NpcColumn<std::uint32_t> lastVisitUnits_;
+    NpcColumn<std::uint16_t> seenGen_;
+    NpcColumn<std::uint8_t> traveling_;
+    std::uint32_t rows_ = 0;
 
     struct Journey {
         NpcId id;
@@ -191,7 +201,6 @@ private:
         std::uint64_t etaWorldTick;
     };
     std::vector<Journey> journeys_;
-    std::vector<std::uint8_t> traveling_;
     std::vector<NpcId> staleScratch_;
     std::uint32_t migCursor_ = 0;
     std::uint32_t demoCursor_ = 0;

@@ -1,8 +1,10 @@
 #include "game/macro_sim.h"
 
+#include <algorithm>
 #include <cinttypes>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <limits>
 
 #include "core/rng.h"
@@ -16,7 +18,7 @@ namespace {
 
 constexpr std::uint32_t kDaysPerYear = 365u;
 constexpr std::uint64_t kTenthsPerDay = 10ull;
-constexpr std::uint32_t kMacroBlobMagic = 0x4D534332u;
+constexpr std::uint32_t kMacroDumpMagic = 0x504D4447u;
 
 constexpr std::uint32_t kSaltDeath    = 0x00d3a7bu;
 constexpr std::uint32_t kSaltAccident = 0x0acc1de7u;
@@ -111,59 +113,27 @@ void link_newborn_family(NpcPool& pool, NpcId baby, NpcId parent, NpcId spouse) 
     }
 }
 
-void write_u8(std::uint8_t*& dst, std::uint8_t v) { *dst++ = v; }
-void write_u16(std::uint8_t*& dst, std::uint16_t v) {
-    *dst++ = static_cast<std::uint8_t>(v & 0xFFu);
-    *dst++ = static_cast<std::uint8_t>((v >> 8) & 0xFFu);
-}
-void write_u32(std::uint8_t*& dst, std::uint32_t v) {
-    for (int i = 0; i < 4; ++i)
-        *dst++ = static_cast<std::uint8_t>((v >> (i * 8)) & 0xFFu);
-}
-void write_u64(std::uint8_t*& dst, std::uint64_t v) {
-    for (int i = 0; i < 8; ++i)
-        *dst++ = static_cast<std::uint8_t>((v >> (i * 8)) & 0xFFu);
-}
-
-struct MsReader {
-    const std::uint8_t* p;
-    std::size_t n;
-    std::size_t at = 0;
-    bool ok = true;
-    std::uint8_t u8() {
-        if (at >= n) { ok = false; return 0; }
-        return p[at++];
-    }
-    std::uint16_t u16() {
-        const std::uint32_t a = u8(), b = u8();
-        return static_cast<std::uint16_t>(a | (b << 8));
-    }
-    std::uint32_t u32() {
-        std::uint32_t v = 0;
-        for (int i = 0; i < 4; ++i)
-            v |= static_cast<std::uint32_t>(u8()) << (i * 8);
-        return v;
-    }
-    std::uint64_t u64() {
-        std::uint64_t v = 0;
-        for (int i = 0; i < 8; ++i)
-            v |= static_cast<std::uint64_t>(u8()) << (i * 8);
-        return v;
-    }
-};
-
 } // namespace
 
 void MacroSim::init() {
-    // Освободить, а не только clear: повторный init() иначе держал бы память прошлого населения
-    ageUnits_.clear();
-    ageUnits_.shrink_to_fit();
-    lastVisitUnits_.clear();
-    lastVisitUnits_.shrink_to_fit();
-    seenGen_.clear();
-    seenGen_.shrink_to_fit();
-    traveling_.clear();
-    traveling_.shrink_to_fit();
+    if (!block_) {
+        std::size_t bytes = 0;
+        for_each_column(*this, [&]<class T>(NpcColumn<T>&) { bytes += sizeof(T) * kNpcPoolSize; });
+        block_.reset(std::calloc(bytes, 1));
+        if (!block_) std::abort();
+        std::byte* at = static_cast<std::byte*>(block_.get());
+        for_each_column(*this, [&]<class T>(NpcColumn<T>& col) {
+            col.rows = reinterpret_cast<T*>(at);
+            at += sizeof(T) * kNpcPoolSize;
+        });
+        std::fill_n(seenGen_.rows, kNpcPoolSize, kInvalidGen);
+    } else {
+        for_each_column(*this, [&]<class T>(NpcColumn<T>& col) {
+            std::memset(static_cast<void*>(col.rows), 0, sizeof(T) * rows_);
+        });
+        std::fill_n(seenGen_.rows, rows_, kInvalidGen);
+    }
+    rows_ = 0;
     journeys_.clear();
     journeys_.shrink_to_fit();
     staleScratch_.clear();
@@ -185,20 +155,6 @@ void MacroSim::init() {
     cumArrivals_ = 0;
     stepEventCount_ = 0;
     stats_ = MacroStats{};
-}
-
-void MacroSim::ensure_rows(std::uint32_t rows) {
-    if (static_cast<std::uint32_t>(ageUnits_.size()) >= rows) return;
-    const std::size_t oldSize = ageUnits_.size();
-    std::size_t next = oldSize == 0u ? static_cast<std::size_t>(kNpcLazyChunk)
-                                     : oldSize * 2u;
-    if (next < static_cast<std::size_t>(rows)) next = static_cast<std::size_t>(rows);
-    if (next > static_cast<std::size_t>(kNpcPoolSize))
-        next = static_cast<std::size_t>(kNpcPoolSize);
-    ageUnits_.resize(next, 0u);
-    lastVisitUnits_.resize(next, clockUnits_);
-    seenGen_.resize(next, kInvalidGen);
-    traveling_.resize(next, 0u);
 }
 
 void MacroSim::emit_event(const MacroEvent& e) {
@@ -233,7 +189,7 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
                                std::uint64_t tenthsAdvance,
                                float stepYearFrac, bool worldClock) {
     const std::uint32_t n = pool.count();
-    ensure_rows(n);
+    if (rows_ < n) rows_ = n;
     if (journeys_.capacity() < params.maxJourneys)
         journeys_.reserve(params.maxJourneys);
 
@@ -507,7 +463,6 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
             whole = room;
         }
 
-        const bool assignNames = pool.has_names();
         for (std::uint32_t k = 0; k < whole; ++k) {
             const std::uint32_t pick =
                 hash3(t32, k + 1u, sParent) % static_cast<std::uint32_t>(nRes);
@@ -519,7 +474,7 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
                 blocked += whole - k;
                 break;
             }
-            ensure_rows(baby + 1u);
+            if (rows_ < baby + 1u) rows_ = baby + 1u;
 
             ageUnits_[baby] = 0;
             lastVisitUnits_[baby] = nextClockUnits;
@@ -537,13 +492,10 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
             b.faction = pool.faction(parent);
             b.brain = pool.brain(parent); // мозг наследуется с домом
             b.sheet = random_rpg(1, baby);
-            std::array<char, kNameLen> parentSur{};
-            if (assignNames) {
-                parentSur = pool.surname(parent);
-                const NameRoll nm = roll_name(b.sex, babyRoll, parentSur.data());
-                b.name = nm.name;
-                b.surname = nm.surname;
-            }
+            const std::array<char, kNameLen> parentSur = pool.surname(parent);
+            const NameRoll nm = roll_name(b.sex, babyRoll, parentSur.data());
+            b.name = nm.name;
+            b.surname = nm.surname;
             birth_record(pool, baby, b);
             if (params.familyRatePerYear > 0.0f) {
                 link_newborn_family(pool, baby, parent, spouse);
@@ -733,153 +685,160 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
     return stats_;
 }
 
-void MacroSim::save_state(std::vector<std::uint8_t>& out,
-                          const FloorColumn& floors) const {
-    const std::size_t rows = ageUnits_.size();
-    const std::size_t jn = journeys_.size();
-    const std::size_t headerBytes = 4 + 8 * 3 + 4 * 4 + 8 * 8 + 4;
-    const std::size_t rowBytes = rows * (2 + 4 + 2 + 1);
-    const std::size_t journeyBytes = 4 + jn * (4 + 2 + 2 + 8 + 8);
-    const std::size_t floorBytes = 4 + floors.count * (2 + 4 + 1);
-    out.resize(headerBytes + rowBytes + journeyBytes + floorBytes);
-    std::uint8_t* dst = out.data();
+namespace {
 
-    write_u32(dst, kMacroBlobMagic);
-    write_u64(dst, tick_);
-    write_u64(dst, worldTick_);
-    write_u64(dst, dayTenths_);
-    write_u32(dst, clockUnits_);
-    write_u32(dst, migCursor_);
-    write_u32(dst, demoCursor_);
-    write_u32(dst, latchedTarget_);
-    write_u64(dst, elapsedYearUnits_);
-    write_u64(dst, cumBirths_);
-    write_u64(dst, cumDeaths_);
-    write_u64(dst, cumOldAgeDeaths_);
-    write_u64(dst, cumAccidentDeaths_);
-    write_u64(dst, cumMarriages_);
-    write_u64(dst, cumLevelUps_);
-    write_u64(dst, cumArrivals_);
+struct DumpHead {
+    std::uint32_t magic;
+    std::uint32_t layout;
+    std::uint32_t rows;
+    std::uint32_t journeys;
+    std::uint32_t recycled;
+    std::uint32_t freeHead;
+    std::uint32_t freeTail;
+    std::uint32_t freeCount;
+    std::uint32_t recycle;
+    std::uint32_t clockUnits;
+    std::uint32_t migCursor;
+    std::uint32_t demoCursor;
+    std::uint32_t latchedTarget;
+    std::uint32_t pad;
+    std::uint64_t tick;
+    std::uint64_t worldTick;
+    std::uint64_t dayTenths;
+    std::uint64_t elapsedYearUnits;
+    std::uint64_t cumBirths;
+    std::uint64_t cumDeaths;
+    std::uint64_t cumOldAgeDeaths;
+    std::uint64_t cumAccidentDeaths;
+    std::uint64_t cumMarriages;
+    std::uint64_t cumLevelUps;
+    std::uint64_t cumArrivals;
+};
+static_assert(std::has_unique_object_representations_v<DumpHead>);
 
-    write_u32(dst, static_cast<std::uint32_t>(rows));
-    for (std::size_t i = 0; i < rows; ++i) write_u16(dst, ageUnits_[i]);
-    for (std::size_t i = 0; i < rows; ++i) write_u32(dst, lastVisitUnits_[i]);
-    for (std::size_t i = 0; i < rows; ++i) write_u16(dst, seenGen_[i]);
-    for (std::size_t i = 0; i < rows; ++i) write_u8(dst, traveling_[i]);
+} // namespace
 
-    write_u32(dst, static_cast<std::uint32_t>(jn));
-    for (const Journey& j : journeys_) {
-        write_u32(dst, j.id);
-        write_u16(dst, static_cast<std::uint16_t>(j.toFloor));
-        write_u16(dst, j.gen);
-        write_u64(dst, j.etaTenths);
-        write_u64(dst, j.etaWorldTick);
-    }
-
-    write_u32(dst, floors.count);
-    for (std::uint32_t i = 0; i < floors.count; ++i) {
-        const int number = floors.numbers[i];
-        const FloorRow& row = floors.rows[number - kMinFloor];
-        write_u16(dst, static_cast<std::uint16_t>(number));
-        write_u32(dst, row.mobs);
-        write_u8(dst, row.tier);
-    }
+std::uint32_t MacroSim::dump_layout(const NpcPool& pool, std::size_t& rowBytes) const {
+    static_assert(std::has_unique_object_representations_v<Journey>);
+    static_assert(std::has_unique_object_representations_v<FloorColumn>);
+    std::uint32_t layout = 2166136261u;
+    auto measure = [&]<class T>(const NpcColumn<T>&) {
+        static_assert(std::has_unique_object_representations_v<T>);
+        rowBytes += sizeof(T);
+        layout = (layout ^ static_cast<std::uint32_t>(sizeof(T))) * 16777619u;
+    };
+    NpcPool::for_each_record_column(pool, measure);
+    for_each_column(*this, measure);
+    layout = (layout ^ static_cast<std::uint32_t>(sizeof(FloorColumn))) * 16777619u;
+    return (layout ^ static_cast<std::uint32_t>(sizeof(Journey))) * 16777619u;
 }
 
-bool MacroSim::load_state(const std::uint8_t* bytes, std::size_t n,
-                          FloorColumn& floors) {
-    constexpr std::size_t kMinBytes = 4 + 8 * 3 + 4 * 4 + 8 * 8 + 4 + 4;
-    if (!bytes || n < kMinBytes) return false;
-    MsReader r{bytes, n};
-    if (r.u32() != kMacroBlobMagic) return false;
+void MacroSim::dump(const NpcPool& pool, const FloorColumn& floors,
+                    std::vector<std::uint8_t>& out) const {
+    const std::uint32_t rows = pool.count_;
+    std::size_t rowBytes = 0;
+    const std::uint32_t layout = dump_layout(pool, rowBytes);
 
-    const std::uint64_t tick = r.u64();
-    const std::uint64_t worldTick = r.u64();
-    const std::uint64_t dayTenths = r.u64();
-    const std::uint32_t clockUnits = r.u32();
-    const std::uint32_t mig = r.u32();
-    const std::uint32_t demo = r.u32();
-    const std::uint32_t target = r.u32();
-    const std::uint64_t elapsedUnits = r.u64();
-    const std::uint64_t cumBirths = r.u64();
-    const std::uint64_t cumDeaths = r.u64();
-    const std::uint64_t cumOldAge = r.u64();
-    const std::uint64_t cumAcc = r.u64();
-    const std::uint64_t cumMarriages = r.u64();
-    const std::uint64_t cumLevelUps = r.u64();
-    const std::uint64_t cumArrivals = r.u64();
+    DumpHead h{};
+    h.magic = kMacroDumpMagic;
+    h.layout = layout;
+    h.rows = rows;
+    h.journeys = static_cast<std::uint32_t>(journeys_.size());
+    h.recycled = pool.recycled_;
+    h.freeHead = pool.freeHead_;
+    h.freeTail = pool.freeTail_;
+    h.freeCount = pool.freeCount_;
+    h.recycle = pool.recycle_ ? 1u : 0u;
+    h.clockUnits = clockUnits_;
+    h.migCursor = migCursor_;
+    h.demoCursor = demoCursor_;
+    h.latchedTarget = latchedTarget_;
+    h.tick = tick_;
+    h.worldTick = worldTick_;
+    h.dayTenths = dayTenths_;
+    h.elapsedYearUnits = elapsedYearUnits_;
+    h.cumBirths = cumBirths_;
+    h.cumDeaths = cumDeaths_;
+    h.cumOldAgeDeaths = cumOldAgeDeaths_;
+    h.cumAccidentDeaths = cumAccidentDeaths_;
+    h.cumMarriages = cumMarriages_;
+    h.cumLevelUps = cumLevelUps_;
+    h.cumArrivals = cumArrivals_;
 
-    const std::uint32_t rows = r.u32();
-    if (!r.ok || rows > kNpcPoolSize) return false;
-    const std::size_t rowBytes = static_cast<std::size_t>(rows) * 9u;
-    if (n - r.at < rowBytes + 4u) return false;
-    std::vector<std::uint16_t> ageUnits(rows);
-    for (std::uint32_t i = 0; i < rows; ++i) ageUnits[i] = r.u16();
-    std::vector<std::uint32_t> lastVisit(rows);
-    for (std::uint32_t i = 0; i < rows; ++i) lastVisit[i] = r.u32();
-    std::vector<std::uint16_t> seenGen(rows);
-    for (std::uint32_t i = 0; i < rows; ++i) seenGen[i] = r.u16();
-    std::vector<std::uint8_t> traveling(rows);
-    for (std::uint32_t i = 0; i < rows; ++i) traveling[i] = r.u8() ? 1u : 0u;
-    if (!r.ok) return false;
-
-    const std::uint32_t jn = r.u32();
-    if (!r.ok || jn > kNpcPoolSize) return false;
-    const std::size_t journeyBytes = static_cast<std::size_t>(jn) * 24u;
-    if (n - r.at < journeyBytes + 4u) return false;
-    std::vector<Journey> journeys(jn);
-    for (std::uint32_t i = 0; i < jn; ++i) {
-        journeys[i].id = r.u32();
-        journeys[i].toFloor = static_cast<std::int16_t>(r.u16());
-        journeys[i].gen = r.u16();
-        journeys[i].etaTenths = r.u64();
-        journeys[i].etaWorldTick = r.u64();
-        if (journeys[i].id >= rows || journeys[i].toFloor < kMinFloor ||
-            journeys[i].toFloor > kMaxFloor)
-            return false;
-    }
-
-    struct SavedFloor {
-        std::int16_t number;
-        std::uint32_t mobs;
-        std::uint8_t tier;
+    out.resize(sizeof(DumpHead) + rowBytes * rows + sizeof(FloorColumn) +
+               journeys_.size() * sizeof(Journey));
+    std::uint8_t* at = out.data();
+    std::memcpy(at, &h, sizeof h);
+    at += sizeof h;
+    std::uint8_t* const flags = at;
+    auto put = [&]<class T>(const NpcColumn<T>& col) {
+        std::memcpy(at, static_cast<const void*>(col.rows), sizeof(T) * rows);
+        at += sizeof(T) * rows;
     };
-    const std::uint32_t fn = r.u32();
-    if (!r.ok || fn > static_cast<std::uint32_t>(kFloorSlots)) return false;
-    if (n - r.at != static_cast<std::size_t>(fn) * 7u) return false;
-    std::vector<SavedFloor> saved(fn);
-    for (std::uint32_t i = 0; i < fn; ++i) {
-        saved[i].number = static_cast<std::int16_t>(r.u16());
-        saved[i].mobs = r.u32();
-        saved[i].tier = r.u8();
+    NpcPool::for_each_record_column(pool, put);
+    for (std::uint32_t i = 0; i < rows; ++i) {
+        flags[i] &= static_cast<std::uint8_t>(~NpcEmbodied);
+        if ((flags[i] & NpcAlive) == 0) flags[i] &= static_cast<std::uint8_t>(~NpcPlayer);
     }
-    if (!r.ok || r.at != n) return false;
-    for (const SavedFloor& sf : saved)
-        if (FloorRow* row = floors.at(sf.number)) {
-            row->mobs = sf.mobs;
-            row->tier = sf.tier;
-        }
+    for_each_column(*this, put);
+    std::memcpy(at, &floors, sizeof(FloorColumn));
+    at += sizeof(FloorColumn);
+    if (!journeys_.empty())
+        std::memcpy(at, journeys_.data(), journeys_.size() * sizeof(Journey));
+}
 
-    tick_ = tick;
-    worldTick_ = worldTick;
-    dayTenths_ = dayTenths;
-    clockUnits_ = clockUnits;
-    migCursor_ = mig;
-    demoCursor_ = demo;
-    latchedTarget_ = target;
-    elapsedYearUnits_ = elapsedUnits;
-    cumBirths_ = cumBirths;
-    cumDeaths_ = cumDeaths;
-    cumOldAgeDeaths_ = cumOldAge;
-    cumAccidentDeaths_ = cumAcc;
-    cumMarriages_ = cumMarriages;
-    cumLevelUps_ = cumLevelUps;
-    cumArrivals_ = cumArrivals;
-    ageUnits_ = std::move(ageUnits);
-    lastVisitUnits_ = std::move(lastVisit);
-    seenGen_ = std::move(seenGen);
-    traveling_ = std::move(traveling);
-    journeys_ = std::move(journeys);
+bool MacroSim::raise(NpcPool& pool, FloorColumn& floors, const std::uint8_t* bytes,
+                     std::size_t n) {
+    if (!bytes || n < sizeof(DumpHead)) return false;
+    DumpHead h{};
+    std::memcpy(&h, bytes, sizeof h);
+    std::size_t rowBytes = 0;
+    const std::uint32_t layout = dump_layout(pool, rowBytes);
+    if (h.magic != kMacroDumpMagic || h.layout != layout || h.rows > kNpcPoolSize ||
+        h.journeys > kNpcPoolSize)
+        return false;
+    if (n != sizeof(DumpHead) + rowBytes * h.rows + sizeof(FloorColumn) +
+                 static_cast<std::size_t>(h.journeys) * sizeof(Journey))
+        return false;
+
+    pool.init();
+    init();
+    const std::uint8_t* at = bytes + sizeof h;
+    auto take = [&]<class T>(NpcColumn<T>& col) {
+        std::memcpy(static_cast<void*>(col.rows), at, sizeof(T) * h.rows);
+        at += sizeof(T) * h.rows;
+    };
+    NpcPool::for_each_record_column(pool, take);
+    for_each_column(*this, take);
+    std::memcpy(&floors, at, sizeof(FloorColumn));
+    at += sizeof(FloorColumn);
+    journeys_.resize(h.journeys);
+    if (h.journeys != 0u)
+        std::memcpy(journeys_.data(), at, static_cast<std::size_t>(h.journeys) * sizeof(Journey));
+
+    pool.count_ = h.rows;
+    pool.recycled_ = h.recycled;
+    pool.freeHead_ = h.freeHead;
+    pool.freeTail_ = h.freeTail;
+    pool.freeCount_ = h.freeCount;
+    pool.recycle_ = h.recycle != 0u;
+    pool.rebuild_derived();
+    rows_ = h.rows;
+    tick_ = h.tick;
+    worldTick_ = h.worldTick;
+    dayTenths_ = h.dayTenths;
+    clockUnits_ = h.clockUnits;
+    migCursor_ = h.migCursor;
+    demoCursor_ = h.demoCursor;
+    latchedTarget_ = h.latchedTarget;
+    elapsedYearUnits_ = h.elapsedYearUnits;
+    cumBirths_ = h.cumBirths;
+    cumDeaths_ = h.cumDeaths;
+    cumOldAgeDeaths_ = h.cumOldAgeDeaths;
+    cumAccidentDeaths_ = h.cumAccidentDeaths;
+    cumMarriages_ = h.cumMarriages;
+    cumLevelUps_ = h.cumLevelUps;
+    cumArrivals_ = h.cumArrivals;
     stepEventCount_ = 0;
     stats_ = MacroStats{};
     stats_.tick = tick_;

@@ -250,8 +250,8 @@ in `±40`, clamped to the social range `[-127,127]` ([npcs.md](npcs.md)
 
 `MacroSim` no longer owns a private `FactionMatrix`: live diplomacy (`FactionRelations`)
 is passed in (and mutated by `witness_step`), while `MacroSim::step` reads it
-only if `socialFormRatePerYear > 0`. Note `NpcPool::save_rows` / `load_rows`
-serialize the cold pool (`kPoolRowWire = 386` / `434` with names).
+only if `socialFormRatePerYear > 0`. The pool and the macropop columns are saved
+as one dump of the record (`MacroSim::dump` / `raise`).
 
 **Off unless `socialFormRatePerYear > 0`**, so the demographic/migration bench and
 tests are byte-for-byte unaffected. Cost at the full 2²⁰ with a deliberately heavy

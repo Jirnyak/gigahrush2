@@ -11,15 +11,17 @@ namespace giga::game {
 
 struct FloorRow {
     FloorKind kind = FloorKind::Count;
+    std::uint8_t tier = 0;
+    std::uint16_t pad = 0;
     std::uint32_t seed = 0;
     NpcHandle candidate = kInvalidHandle;
     std::uint32_t mobs = 0;
-    std::uint8_t tier = 0;
 };
 
 struct FloorColumn {
     FloorRow rows[kFloorSlots] = {};
     std::int16_t numbers[kFloorSlots] = {};
+    std::int16_t pad = 0;
     std::uint32_t count = 0;
 
     FloorRow* at(int number) {

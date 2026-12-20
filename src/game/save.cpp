@@ -191,7 +191,6 @@ void visit_header(Ar& ar, H& h) {
     ar.u32(h.payloadCrc);
     ar.u32(h.factCount);
     ar.u32(h.rowFingerprint);
-    ar.u32(h.poolBytes);
     ar.u32(h.macroBytes);
     ar.u32(h.instanceCount);
     ar.u32(h.desireCount);
@@ -402,20 +401,6 @@ std::uint8_t safe_macro_coord(float v) {
     return static_cast<std::uint8_t>(wrap_macro(static_cast<int>(v / kCellSize)));
 }
 
-bool validate_pool_blob(const std::vector<std::uint8_t>& blob) {
-    if (blob.empty()) return true;
-    if (blob.size() < kPoolHeadWire) return false;
-    Reader hr(blob.data(), kPoolHeadWire);
-    std::uint32_t count = 0u, recycled = 0u;
-    std::uint8_t recycle = 0u;
-    hr.u32(count);
-    hr.u32(recycled);
-    hr.u8(recycle);
-    (void)recycled;
-    if (!hr.ok() || count > kNpcPoolSize || recycle > 1u) return false;
-    return blob.size() - kPoolHeadWire == static_cast<std::size_t>(count) * kPoolRowWire;
-}
-
 } // namespace
 
 static std::uint32_t item_table_fingerprint() {
@@ -491,13 +476,13 @@ static_assert(kSaveFixedWire ==
                   kCombatSaveWire + kEffectWire + kFastTravelWire);
 static_assert(kFactionWire == 36);
 static_assert(kSaveHeaderWire + kSaveFixedWire + kFactionWire ==
-              807 + kCraftingWire + kEffectWire); // 76 + 695 + 36
+              803 + kCraftingWire + kEffectWire); // 72 + 695 + 36
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 
 void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     std::vector<std::uint8_t> body;
-    body.reserve(save_bytes_for(st.poolBlob.size(), st.macroBlob.size(),
+    body.reserve(save_bytes_for(st.macroBlob.size(),
                                 st.facts.size(), st.instances.size(),
                                 st.desires.size(), st.triggerJournal.size()) -
                  kSaveHeaderWire);
@@ -517,7 +502,6 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     visit_acting(bw, st.acting);
     visit_effects(bw, st.effects);
     for (std::size_t i = 0; i < kFastTravelWire; ++i) bw.u8(st.fastTravel.raw()[i]);
-    body.insert(body.end(), st.poolBlob.begin(), st.poolBlob.end());
     body.insert(body.end(), st.macroBlob.begin(), st.macroBlob.end());
     for (std::size_t i = 0; i < kFactionWire; ++i)
         bw.u8(static_cast<std::uint8_t>(st.factions.v[i]));
@@ -557,7 +541,6 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     h.rowFingerprint = row_table_fingerprint();
     h.containerCount = 0;
     h.factCount = static_cast<std::uint32_t>(st.facts.size());
-    h.poolBytes = static_cast<std::uint32_t>(st.poolBlob.size());
     h.macroBytes = static_cast<std::uint32_t>(st.macroBlob.size());
     h.instanceCount = static_cast<std::uint32_t>(st.instances.size());
     h.desireCount = static_cast<std::uint32_t>(st.desires.size());
@@ -611,7 +594,6 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         return fail(SaveError::LayoutMismatch);
 
     if (h.containerCount != 0) return fail(SaveError::SizeMismatch);
-    if (h.poolBytes > kMaxPoolBytes) return fail(SaveError::SizeMismatch);
     if (h.macroBytes > kMaxMacroBytes) return fail(SaveError::SizeMismatch);
     if (h.factCount > Chronicle::kCapacity + Chronicle::kPlanCapacity)
         return fail(SaveError::SizeMismatch);
@@ -623,7 +605,6 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         static_cast<std::size_t>(h.journalCount) * (4 + 8);
     const std::size_t baseFixed =
         kSaveFixedWire + kFactionWire +
-        static_cast<std::size_t>(h.poolBytes) +
         static_cast<std::size_t>(h.macroBytes) +
         static_cast<std::size_t>(h.factCount) * kFactWire +
         static_cast<std::size_t>(h.instanceCount) * kItemInstanceWire +
@@ -677,14 +658,9 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     visit_effects(r, tmp.effects);
     for (std::size_t i = 0; i < kFastTravelWire; ++i) r.u8(tmp.fastTravel.raw()[i]);
     {
-        const std::uint8_t* pool = bytes + kSaveHeaderWire + r.at();
-        r.skip(static_cast<std::size_t>(h.poolBytes));
         const std::uint8_t* macro = bytes + kSaveHeaderWire + r.at();
         r.skip(static_cast<std::size_t>(h.macroBytes));
         if (!r.ok()) return fail(SaveError::TooShort);
-        tmp.poolBlob.assign(pool, pool + h.poolBytes);
-        if (!validate_pool_blob(tmp.poolBlob))
-            return fail(SaveError::SizeMismatch);
         tmp.macroBlob.assign(macro, macro + h.macroBytes);
         for (std::size_t i = 0; i < kFactionWire; ++i) {
             std::uint8_t b = 0;

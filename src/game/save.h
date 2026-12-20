@@ -17,7 +17,6 @@
 #include "game/inventory.h"
 #include "game/light_table.h"
 #include "game/npc_pool.h"
-#include "game/npc_pool_wire.h"
 #include "game/craft.h"
 #include "game/economy.h"
 #include "game/combat.h"
@@ -41,7 +40,7 @@ class EventBus; // spawn_prop_records публикует PropDetached (зако�
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 61u;
+inline constexpr std::uint32_t kSaveVersion = 62u;
 
 
 enum class SaveError : std::uint8_t {
@@ -81,19 +80,17 @@ struct SaveHeader {
     // Счётчик в шапке, а не в секции: длина payload обязана сойтись до чтения тела
     std::uint32_t factCount = 0;          // 48
     std::uint32_t rowFingerprint = 0;     // 52  effects/perks/quests/craft_axes/actions/verbs ids
-    std::uint32_t poolBytes = 0;          // 56
-    std::uint32_t macroBytes = 0;         // 60
-    std::uint32_t instanceCount = 0;      // 64
-    std::uint32_t desireCount = 0;        // 68
-    std::uint32_t journalCount = 0;       // 72 — строк журнала повторов триггеров
+    std::uint32_t macroBytes = 0;         // 56
+    std::uint32_t instanceCount = 0;      // 60
+    std::uint32_t desireCount = 0;        // 64
+    std::uint32_t journalCount = 0;       // 68 — строк журнала повторов триггеров
 };
 
 // Проводные ширины, а не sizeof: поля пишутся поштучно LE, паддинг хоста в файл не едет
-inline constexpr std::size_t kSaveHeaderWire = 76;
+inline constexpr std::size_t kSaveHeaderWire = 72;
 inline constexpr std::size_t kLedgerWire = 5;
-// Проводные ширины пула NPC — в ОДНОМ общем заголовке (решение владельца,
-// вилка №6): kNeedsWire = 15 (6×u16 фикспоинт + seeded + 2 запасных)
-inline constexpr std::size_t kInventoryWire = kInvRowWire;
+inline constexpr std::size_t kNeedsWire = 6 * 2 + 1 + 2;
+inline constexpr std::size_t kInventoryWire = static_cast<std::size_t>(kInvSlots) * (4 + 2 + 2);
 inline constexpr std::size_t kPlayerWire =
     kNeedsWire + kInventoryWire + 4 + 4 + 4 + 2 * 12 + sizeof(Equipped);
 inline constexpr std::size_t kRangedWire =
@@ -116,10 +113,8 @@ static_assert(kSaveFixedWire == 695 + kCraftingWire + kEffectWire,
               "kSaveVersion в той же правке");
 
 inline constexpr std::uint32_t kMaxFloorRecords = 65536u;
-// 2^20 строк × 776 Б (kPoolRowWire: 616 + имена 48 + отношения 112) ≈ 776 МиБ;
-// 896 — с запасом
-inline constexpr std::uint32_t kMaxPoolBytes = 896u * 1024u * 1024u;
-inline constexpr std::uint32_t kMaxMacroBytes = 64u * 1024u * 1024u;
+// 2^20 строк × (797 Б записи + 9 Б макропопа + 24 Б пути) ≈ 830 МиБ; 896 — с запасом
+inline constexpr std::uint32_t kMaxMacroBytes = 896u * 1024u * 1024u;
 // The faction matrix rides fixed-size: 36 signed bytes ([faction_relations.h]).
 inline constexpr std::size_t kFactionWire =
     kRelFactionCount * kRelFactionCount;
@@ -130,13 +125,12 @@ inline constexpr std::uint32_t kMaxSnapBytes = 1024u * 1024u * 1024u;
 inline constexpr std::size_t kItemInstanceWire = 2 + 1 + 2 + 4; // строка, род, этаж, объект привязки
 inline constexpr std::size_t kDesireWire = 8 + 4 + 4 + (1 + 2 + 4) + 2 + 1 + 4; // тик, заказчик, исполнитель, цель, сколько, квест, долг
 
-inline std::size_t save_bytes_for(std::size_t poolBytes = 0,
-                                  std::size_t macroBytes = 0,
+inline std::size_t save_bytes_for(std::size_t macroBytes = 0,
                                   std::size_t factCount = 0,
                                   std::size_t instanceCount = 0,
                                   std::size_t desireCount = 0,
                                   std::size_t journalCount = 0) {
-    return kSaveHeaderWire + kSaveFixedWire + kFactionWire + poolBytes +
+    return kSaveHeaderWire + kSaveFixedWire + kFactionWire +
            macroBytes + factCount * kFactWire + instanceCount * kItemInstanceWire +
            desireCount * kDesireWire + journalCount * (4 + 8);
 }
@@ -260,7 +254,6 @@ struct SaveState {
     Acting acting{};
     EffectSlots effects{};
     FastTravelState fastTravel{};
-    std::vector<std::uint8_t> poolBlob;
     std::vector<std::uint8_t> macroBlob;
     FactionRelations factions = kBaseFactionMatrix;
     std::vector<Fact> facts;
