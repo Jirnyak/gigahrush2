@@ -1341,7 +1341,7 @@ foreach(_af IN LISTS _anom_module_files)
             "${_af_rel}:1: модуль аномалии включает `${_ai}` мимо окна. Модуль пишет мир словами из game/anomalies/anomaly_window.h и субстратом (world/, core/, ecs/, sim/); новая дверь — в окно на виду, со строкой в tools/check_source_rules.cmake.")
     endforeach()
 endforeach()
-set(_awin_want "cstddef" "cstdint" "vector" "core/math.h" "world/destruct.h"
+set(_awin_want "cstddef" "cstdint" "vector" "core/math.h" "game/room.h" "world/destruct.h"
     "world/material_props.h" "world/types.h" "world/world.h")
 file(STRINGS "${GIGA_ROOT}/src/game/anomalies/anomaly_window.h" _awin_incs ENCODING UTF-8
      REGEX "^[ \t]*#[ \t]*include")

@@ -153,6 +153,7 @@ void step_anomalies(Core& c) {
     wr.geometry = &f.anomalyGeometry;
     wr.matter = &f.anomalyMatter;
     wr.atomsLeft = kAnomalyAtomBudget;
+    AnomalySpawns sp;
     f.anomalyGeometry.clear();
     f.anomalyMatter.clear();
     std::uint32_t seed = 0;
@@ -177,6 +178,7 @@ void step_anomalies(Core& c) {
         a.world = &w;
         a.claims = &cl;
         a.writes = &wr;
+        a.spawns = &sp;
         anomaly_module(r.thing.id)(a);
         seed = a.seed ^ static_cast<std::uint32_t>(now);
         t.rows |= std::uint32_t{1} << r.thing.id;
@@ -186,6 +188,10 @@ void step_anomalies(Core& c) {
     t.refused = cl.refused;
     t.atoms = wr.written;
     t.atomsRefused = wr.refused;
+    if (sp.count != 0)
+        t.spawned = c.streamer.embody_live(c.tower.registry, f.reg, w, f.number,
+                                           sp.at, sp.count, now);
+    t.spawnRefused = sp.refused;
     anomaly_pay_debt(c, seed);
 }
 

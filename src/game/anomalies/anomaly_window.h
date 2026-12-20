@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/math.h"
+#include "game/room.h"
 #include "world/destruct.h"
 #include "world/material_props.h"
 #include "world/types.h"
@@ -17,6 +18,14 @@ inline constexpr std::uint32_t kAnomalyClaimBudget = 1u << 17;
 
 // атомов вещества на тик у всех аномалий этажа: одна клетка, 8³
 inline constexpr std::uint32_t kAnomalyAtomBudget = kSubVoxels;
+
+inline constexpr std::uint32_t kAnomalySpawnBudget = 4;
+
+struct AnomalySpawns {
+    SpawnPoint at[kAnomalySpawnBudget] = {};
+    std::uint32_t count = 0;
+    std::uint32_t refused = 0;
+};
 
 struct AnomalyClaims {
     std::uint8_t* field = nullptr;
@@ -46,6 +55,7 @@ struct AnomalyCall {
     const World* world = nullptr;
     AnomalyClaims* claims = nullptr;
     AnomalyWrites* writes = nullptr;
+    AnomalySpawns* spawns = nullptr;
 };
 
 using AnomalyAct = void (*)(AnomalyCall&);
@@ -61,6 +71,16 @@ inline bool anomaly_claim(AnomalyCall& a, int cx, int cy, int cz) {
     }
     c.field[ci] = mine;
     c.cells[c.count++] = static_cast<std::uint32_t>(ci);
+    return true;
+}
+
+inline bool anomaly_spawn(AnomalyCall& a, Place at, std::uint16_t fit) {
+    AnomalySpawns& s = *a.spawns;
+    if (s.count >= kAnomalySpawnBudget) {
+        ++s.refused;
+        return false;
+    }
+    s.at[s.count++] = SpawnPoint{at, fit, SpawnWho::Mob};
     return true;
 }
 

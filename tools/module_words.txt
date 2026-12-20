@@ -16,6 +16,7 @@
 AnomalyCall                  # samosbor (аномалия)
 anomaly_claim                # samosbor (аномалия)
 anomaly_put                  # samosbor (аномалия)
+anomaly_spawn                # samosbor (аномалия)
 
 # --- game/antourage/antourage.h
 AntourageBake                # khrushi

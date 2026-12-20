@@ -37,6 +37,9 @@ constexpr std::uint32_t kSoreSalt = 0x7F4A7C15u;
 constexpr std::uint32_t kPlaceTries = 4;
 constexpr std::uint32_t kGrowthSalt = 0x9E3779B9u;
 
+constexpr std::uint64_t kBeastPeriodTicks = 4 * static_cast<std::uint64_t>(kSimHz);
+constexpr std::uint32_t kBeastSalt = 0x62656173u;
+
 // луч до стены — 16 атомов (4 м): в комнате и коридоре стена ближе
 constexpr int kWallReachAtoms = 16;
 
@@ -176,6 +179,56 @@ void sore_walls(AnomalyCall& a, float radius) {
     if (wall_point(a, radius, kSoreSalt, air, wall)) lump(a, wall, kCellAir, kSoreAtoms, true);
 }
 
+vec3 shifted(const vec3& p, int axis, int atoms) {
+    vec3 q = p;
+    const float d = static_cast<float>(atoms) * kVoxelSize;
+    if (axis == 0) q.x = wrapf(q.x + d, kWorldExtent);
+    else if (axis == 1) q.y = wrapf(q.y + d, kWorldExtent);
+    else q.z = wrapf(q.z + d, kWorldExtent);
+    return q;
+}
+
+bool slab_free(const World& w, const vec3& p, int upAxis, int side) {
+    const int a1 = (upAxis + 1) % 3;
+    const int a2 = (upAxis + 2) % 3;
+    for (int i = -side / 2; i <= side / 2; ++i)
+        for (int j = -side / 2; j <= side / 2; ++j)
+            if (solid_at(w, shifted(shifted(p, a1, i), a2, j))) return false;
+    return true;
+}
+
+void spawn_beast(AnomalyCall& a, float radius) {
+    if (a.elapsed == 0 || a.elapsed % kBeastPeriodTicks != 0) return;
+    const CellStep d = regime_down(a.world->gravity().effective_regime());
+    const int upAxis = d.x != 0 ? 0 : (d.y != 0 ? 1 : (d.z != 0 ? 2 : -1));
+    if (upAxis < 0) return;
+    const int down = d.x + d.y + d.z;
+    const std::uint32_t tick = static_cast<std::uint32_t>(a.elapsed);
+    for (std::uint32_t t = 0; t < kPlaceTries * kPlaceTries; ++t) {
+        vec3 foot;
+        if (!ball_point(a, radius, hash3(a.seed ^ kBeastSalt, tick, t), foot) ||
+            solid_at(*a.world, foot))
+            continue;
+        bool stands = false;
+        for (int k = 0; k < kWallReachAtoms && !stands; ++k) {
+            const vec3 below = shifted(foot, upAxis, down);
+            if (solid_at(*a.world, below)) stands = true;
+            else foot = below;
+        }
+        if (!stands) continue;
+        for (int side = 8; side >= 4; side -= 2) {
+            int h = 0;
+            while (h < 16 &&
+                   slab_free(*a.world, shifted(foot, upAxis, -down * h), upAxis, side))
+                ++h;
+            if (h >= 4) {
+                (void)anomaly_spawn(a, place_at(foot), spawn_fit(side, h));
+                return;
+            }
+        }
+    }
+}
+
 } // namespace
 
 void samosbor_act(AnomalyCall& a) {
@@ -184,6 +237,7 @@ void samosbor_act(AnomalyCall& a) {
     pour_fog(a, radius);
     grow_walls(a, radius);
     sore_walls(a, radius);
+    spawn_beast(a, radius);
 }
 
 } // namespace giga::game

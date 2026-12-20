@@ -101,6 +101,8 @@ struct AnomalyTally {
     std::uint32_t atomsRefused = 0;
     std::uint32_t geometryCells = 0;
     std::uint32_t matterCells = 0;
+    std::uint32_t spawned = 0;
+    std::uint32_t spawnRefused = 0;
 };
 
 struct FloorTally {

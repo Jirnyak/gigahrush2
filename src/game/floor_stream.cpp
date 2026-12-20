@@ -525,6 +525,11 @@ std::uint32_t FloorStreamer::embody_live(const FloorRegistry& reg, Registry& ecs
         tick, bodies_[m]);
     pts.count = first;
     row->mobs += c.mobs;
+    std::fprintf(stderr,
+                 "[voploshenie] этаж %d, тик %llu: добавлено мобов %u из %u точек, не "
+                 "влезло %u; мобов в столбе %u\n",
+                 number, static_cast<unsigned long long>(tick), c.mobs, declared,
+                 c.unfit, row->mobs);
     return c.mobs;
 }
 
