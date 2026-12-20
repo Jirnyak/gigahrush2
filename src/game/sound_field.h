@@ -2,12 +2,14 @@
 
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <vector>
 
 #include "core/math.h"
+#include "core/wrap.h"
 #include "game/noise.h"
 #include "game/room.h"
 #include "game/sound_tail.h"
@@ -186,6 +188,16 @@ SoundEval sound_eval_point(const SoundField* sf, const MacroGrid& grid,
                            float levelDb, float hearingMult, float lowHz);
 
 SoundFieldStats sound_field_stats_take(const SoundField& sf);
+
+inline SoundEval sound_heard_point(const SoundField* sf, const MacroGrid& grid,
+                                   const SubField<CellType>* subMat, const vec3& src,
+                                   const vec3& ear, float levelDb, float hearingMult) {
+    if (!(levelDb > 0.0f) || !(hearingMult > 0.0f)) return SoundEval{};
+    const float hearM = sound_free_range_m(levelDb + 20.0f * std::log10(hearingMult));
+    const float d2 = wrap_dist2(src, ear, kWorldExtent);
+    if (!(hearM > 0.0f) || !std::isfinite(d2) || d2 > hearM * hearM) return SoundEval{};
+    return sound_eval_point(sf, grid, subMat, src, ear, levelDb, hearingMult, kBodyBandHz);
+}
 
 const Noise* sound_loudest_heard(const SoundField* sf, const MacroGrid& grid,
                                  const SubField<CellType>* subMat,

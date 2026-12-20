@@ -395,7 +395,7 @@ void step_perceive(Core& c) {
     World& w = world_of(c);
     FloorTally& t = c.floor.tally;
     t.perceive = perceive_step(
-        c.floor.reg, w.grid(), c.floor.noise, c.tower.pool,
+        c.floor.reg, w.grid(), c.floor.noise, c.floor.bus, c.tower.pool,
         foe_masks(c.tower.factionRel), c.floor.layer, tick_of(c), &w.gravity(),
         &c.floor.nav.sound_field(),
         w.subfields().find<CellType>(kSubMaterialName), &c.floor.nav.light_vis(),

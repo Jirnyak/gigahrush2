@@ -123,14 +123,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         // матрицы — толпа одной фракции гнёт пару один раз за деяние.
         bool rowSeen[kRelFactionCount] = {};
         bool anyWitness = false;
-        const SoundRow deedSound = kVerbSound[verb];
-        const float deedDb = deedSound < SoundRow::Count ? sound_def(deedSound).levelDb : 0.0f;
-        const float rawActorNoise = body_quantity(reg, actor, Quantity::Noise, tick);
-        const float actorNoise =
-            (std::isfinite(rawActorNoise) && rawActorNoise > 0.0f) ? rawActorNoise : 0.0f;
-        const bool hasDeedSound = deedDb > 0.0f && actorNoise > 0.0f;
-        const float effDeedDb =
-            hasDeedSound ? (deedDb + 20.0f * std::log10(actorNoise)) : 0.0f;
+        const float effDeedDb = deed_level_db(reg, actor, verb, tick);
         auto view = reg.view<const NpcRef, const Transform>();
         for (auto w : view) {
             if (w == actor) continue;
@@ -149,21 +142,15 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             if (!std::isfinite(dist2)) continue;
 
             bool perceived = false;
-            if (hasDeedSound) {
+            if (effDeedDb > 0.0f) {
                 const float rawWitHear =
                     brain_traits(pool.brain(wid)).hearing *
                     body_quantity(reg, w, Quantity::Hearing, tick);
                 const float witHear =
                     (std::isfinite(rawWitHear) && rawWitHear > 0.0f) ? rawWitHear : 0.0f;
-                if (witHear > 0.0f) {
-                    const float hearM = sound_free_range_m(
-                        effDeedDb + 20.0f * std::log10(witHear));
-                    if (hearM > 0.0f && dist2 <= hearM * hearM)
-                        perceived = sound_eval_point(sound, world.grid(), subMat,
-                                                     deedPos, tr.pos, effDeedDb,
-                                                     witHear, kBodyBandHz)
-                                        .audible;
-                }
+                perceived = sound_heard_point(sound, world.grid(), subMat, deedPos, tr.pos,
+                                              effDeedDb, witHear)
+                                .audible;
             }
             if (!perceived) {
                 perceived = perceive_sees(reg, world.grid(), w, actor, deedPos,

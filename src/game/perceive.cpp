@@ -11,6 +11,7 @@
 #include "game/brain_table.h"
 #include "game/damage.h"
 #include "game/effect.h"
+#include "game/event_bus.h"
 #include "game/prey.h"
 #include "game/light_vis_bake.h"
 #include "game/look.h"
@@ -181,6 +182,14 @@ struct Body {
     float vis;
 };
 
+struct Said {
+    Entity who;
+    std::uint32_t seq;
+    vec3 at;
+    float db;
+    Deed phrase;
+};
+
 vec3 eye_of(const Registry& reg, Entity e, const vec3& pos,
             const GravityFrame& gf) {
     const AABB* box = reg.try_get<const AABB>(e);
@@ -220,6 +229,27 @@ float census_bodies(Registry& reg, const NpcPool& pool, LayerId layer,
         out.push_back(Body{e, tr.pos, nullptr, nr, eye_of(reg, e, tr.pos, gf), vis});
     }
     return maxVis;
+}
+
+void collect_said(const Registry& reg, const EventBus& bus, LayerId layer,
+                  const GravityFrame& gf, std::uint64_t tick, std::vector<Said>& out) {
+    out.clear();
+    const std::uint32_t end = bus.deeds_end();
+    for (std::uint32_t k = 1; k <= end && k <= EventBus::kDeedWindowCap; ++k) {
+        const std::uint32_t seq = end - k;
+        const Fact& f = bus.deed(seq);
+        // окно читается назад с запасом в период: шина нестрого упорядочена по тику
+        if (f.tick + 2u * kPerceivePeriod < tick) break;
+        if (f.what.verb != kVerbSay || f.tick >= tick || f.tick + kPerceivePeriod < tick)
+            continue;
+        const Entity who = bus.deed_actor(seq);
+        if (who == entt::null || !reg.valid(who) || reg.any_of<Dead, Corpse>(who)) continue;
+        const Transform* tr = reg.try_get<const Transform>(who);
+        if (tr == nullptr || tr->layer != layer || !finite3(tr->pos)) continue;
+        const float db = deed_level_db(reg, who, kVerbSay, tick);
+        if (!(db > 0.0f)) continue;
+        out.push_back(Said{who, seq, eye_of(reg, who, tr->pos, gf), db, said_phrase(f.what)});
+    }
 }
 
 static_assert(kAimFreshTicks == kPerceivePeriod,
@@ -289,7 +319,7 @@ bool perceive_sees(const Registry& reg, const MacroGrid& grid,
 }
 
 PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
-                           const NoiseField& noise, NpcPool& pool,
+                           const NoiseField& noise, const EventBus& bus, NpcPool& pool,
                            const FoeMasks& foes, LayerId layer,
                            std::uint64_t tick, const GravityField* gravity,
                            const SoundField* sound,
@@ -309,6 +339,8 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
     (void)reg.storage<Offence>();
     static thread_local std::vector<Body> bodies;
     const float maxVisInLayer = census_bodies(reg, pool, layer, gf, tick, bodies);
+    static thread_local std::vector<Said> said;
+    collect_said(reg, bus, layer, gf, tick, said);
 
     static thread_local std::uint32_t bucketHead[kBucketCount];
     static thread_local bool bucketInit = false;
@@ -464,6 +496,17 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         const float hearMult =
             (std::isfinite(rawHear) && rawHear > 0.0f) ? rawHear : 0.0f;
         if (hearMult <= 0.0f) continue;
+        float saidDb = 0.0f;
+        for (const Said& sd : said) {
+            if (sd.who == e) continue;
+            const SoundEval ev =
+                sound_heard_point(sound, grid, subMat, sd.at, pos, sd.db, hearMult);
+            if (!ev.audible || ev.heardDb <= saidDb) continue;
+            saidDb = ev.heardDb;
+            sen.speaker = sd.who;
+            sen.phraseSeq = sd.seq;
+            sen.phrase = sd.phrase;
+        }
         const std::uint32_t listenerActor =
             noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e)));
         SoundEval se;

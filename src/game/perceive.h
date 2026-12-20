@@ -22,6 +22,7 @@ namespace game {
 
 // NpcPool живёт в giga::game: объявление в giga сделало бы имя неоднозначным при обоих using
 class NpcPool;
+class EventBus;
 struct NoiseField;
 struct FoeMasks;
 struct MobRef;
@@ -67,6 +68,9 @@ struct Senses {
     vec3 heardAt{0.0f, 0.0f, 0.0f};
     vec3 heardSource{0.0f, 0.0f, 0.0f};
     float heardPathM = 0.0f;
+    Entity speaker = entt::null;
+    std::uint32_t phraseSeq = 0;
+    Deed phrase{};
 };
 
 inline constexpr std::uint64_t kPerceivePeriod = 8;
@@ -85,7 +89,7 @@ struct PerceiveTick {
 };
 
 PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
-                           const NoiseField& noise, NpcPool& pool,
+                           const NoiseField& noise, const EventBus& bus, NpcPool& pool,
                            const FoeMasks& foes, LayerId layer,
                            std::uint64_t tick, const GravityField* gravity,
                            const SoundField* sound = nullptr,
