@@ -27,6 +27,15 @@ void scrub_world_slot(World& w) {
     w.masks().clear_all();
 }
 
+void cap_bodies(std::vector<NpcId>& take, std::uint32_t standing, int number) {
+    const std::size_t room = standing < kEmbodiedCap ? kEmbodiedCap - standing : 0u;
+    if (take.size() <= room) return;
+    std::fprintf(stderr,
+                 "[voploshenie] этаж %d: кап тел %u, без тела осталось записей %zu\n",
+                 number, kEmbodiedCap, take.size() - room);
+    take.resize(room);
+}
+
 } // namespace
 
 void FloorStreamer::init(LevelStack& stack, FloorColumn& column, int keepRadius) {
@@ -124,8 +133,12 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
     {
         std::vector<NpcId> take;
         take.reserve(order.size());
-        for (NpcId id : order)
-            if (!pool.embodied(id) && id != playerId) take.push_back(id);
+        std::uint32_t have = 0;
+        for (NpcId id : order) {
+            if (pool.embodied(id)) ++have;
+            else if (id != playerId) take.push_back(id);
+        }
+        cap_bodies(take, have, number);
         EmbodyOrder eo;
         eo.seed = row.seed;
         eo.residents = take.data();
@@ -465,6 +478,43 @@ std::uint32_t FloorStreamer::embody_live(const FloorRegistry& reg, Registry& ecs
                  number, static_cast<unsigned long long>(tick), c.mobs, declared,
                  c.unfit, row->mobs);
     return c.mobs;
+}
+
+std::uint32_t FloorStreamer::embody_arrivals(LevelStack& stack,
+                                             const FloorRegistry& reg,
+                                             Registry& ecs, NpcPool& pool,
+                                             const FloorRooms& zones, int number,
+                                             std::uint64_t tick) {
+    const ModuleId m = reg.module_at(number);
+    const FloorRow* row = column_ != nullptr ? column_->at(number) : nullptr;
+    const LayerId layer = reg.layer_at(number);
+    if (m == kInvalidModule || row == nullptr || layer == kInvalidLayer ||
+        !stack.valid(layer) || !points_[m])
+        return 0;
+    std::vector<NpcId> take;
+    std::uint32_t have = 0;
+    for (NpcId id : pool.floor_bucket(static_cast<std::int16_t>(number))) {
+        if (pool.embodied(id)) ++have;
+        else take.push_back(id);
+    }
+    if (take.empty()) return 0;
+    std::sort(take.begin(), take.end());
+    cap_bodies(take, have, number);
+    EmbodyOrder eo;
+    eo.seed = hash2(row->seed, static_cast<std::uint32_t>(tick));
+    eo.residents = take.data();
+    eo.residentCount = static_cast<std::uint32_t>(take.size());
+    const EmbodyCensus c =
+        embody_points(ecs, &pool, &zones, stack.layer(layer), layer, *points_[m], 0,
+                      points_[m]->count, eo, tick, bodies_[m]);
+    if (c.residents != 0)
+        std::fprintf(stderr,
+                     "[voploshenie] этаж %d, тик %llu: пришло записей %u, встало %u, "
+                     "без точки %u | земля: своя %u / ничья %u / чужая %u\n",
+                     number, static_cast<unsigned long long>(tick),
+                     eo.residentCount, c.residents, c.noPoint, c.ownLand,
+                     c.neutralLand, c.otherLand);
+    return c.residents;
 }
 
 AntourageBake* FloorStreamer::antourage_at_layer(const FloorRegistry& reg,

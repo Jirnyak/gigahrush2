@@ -1,7 +1,6 @@
 #include "game/embody.h"
 
 #include <cmath>
-#include <cstdio>
 
 #include "game/appearance.h"
 #include "game/body_const.h"
@@ -95,14 +94,7 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     reg.emplace<Interactable>(
         e, Interactable{Interactable::Kind::Npc, true});
 
-    if (!pool.set_embodied(id, true)) {
-        std::fprintf(stderr,
-                     "[embody] WARN: hot arena exhausted (cap %u) — тело %u "
-                     "остаётся холодным\n",
-                     kEmbodiedCap, id);
-        reg.destroy(e);
-        return entt::null;
-    }
+    pool.set_embodied(id, true);
     return e;
 }
 

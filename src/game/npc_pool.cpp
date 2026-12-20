@@ -25,7 +25,6 @@ void NpcPool::init() {
 
     count_ = 0;
     alive_ = 0;
-    embodied_ = 0;
     freeHead_ = kInvalidNpc;
     freeTail_ = kInvalidNpc;
     freeCount_ = 0;
@@ -84,7 +83,6 @@ NpcId NpcPool::pop_free() {
 void NpcPool::reset_row(NpcId id) {
     if (floor_[id] != kNoFloorLabel) set_floor(id, kNoFloorLabel);
     slotInBucket_[id] = 0u;
-    if (flags_[id] & NpcEmbodied) --embodied_;
     flags_[id] = 0;
     faction_[id] = 0;
     brain_[id] = 0;
@@ -136,7 +134,6 @@ void NpcPool::kill(NpcId id) {
     // Повторное убийство дважды уменьшило бы alive_ и дважды поставило слот в очередь
     if (!(flags_[id] & NpcAlive)) return;
     tally(id, -1);
-    if (flags_[id] & NpcEmbodied) --embodied_;
     // NpcPlayer снимается и тут: смерть идёт мимо fold_back, иначе мёртвый остался бы «игроком»
     flags_[id] &=
         static_cast<std::uint8_t>(~(NpcAlive | NpcEmbodied | NpcPlayer));

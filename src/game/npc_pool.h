@@ -152,8 +152,6 @@ enum NpcFlag : std::uint8_t {
 
 enum NpcSex : std::uint8_t { SexUnset = 0, SexMale = 1, SexFemale = 2 };
 
-inline constexpr std::uint32_t kEmbodiedCap = 1u << 14;
-
 class MacroSim;
 
 class NpcPool {
@@ -183,18 +181,10 @@ public:
     bool is_story(NpcId id) const { return valid(id) && (flags_[id] & NpcStory) != 0; }
     bool is_player(NpcId id) const { return valid(id) && (flags_[id] & NpcPlayer) != 0; }
 
-    bool set_embodied(NpcId id, bool on) {
-        if (!valid(id)) return false;
-        if (on == ((flags_[id] & NpcEmbodied) != 0)) return true;
-        if (on) {
-            if (embodied_ >= kEmbodiedCap) return false;
-            flags_[id] |= NpcEmbodied;
-            ++embodied_;
-        } else {
-            flags_[id] &= static_cast<std::uint8_t>(~NpcEmbodied);
-            --embodied_;
-        }
-        return true;
+    void set_embodied(NpcId id, bool on) {
+        if (!valid(id)) return;
+        if (on) flags_[id] |= NpcEmbodied;
+        else    flags_[id] &= static_cast<std::uint8_t>(~NpcEmbodied);
     }
     void set_story(NpcId id, bool on) {
         if (!valid(id)) return;
@@ -340,7 +330,6 @@ private:
     }
     void rebuild_derived() {
         alive_ = 0;
-        embodied_ = 0;
         floorFaction_ = {};
         for (std::vector<NpcId>& b : floorBuckets_) b.clear();
         for (NpcId id = 0; id < count_; ++id) {
@@ -390,7 +379,6 @@ private:
     NpcColumn<Needs> needs_;
 
     std::uint32_t alive_ = 0;
-    std::uint32_t embodied_ = 0;
 
     NpcColumn<std::uint16_t> gen_;
 
