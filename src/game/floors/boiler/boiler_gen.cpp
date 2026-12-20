@@ -11,8 +11,10 @@
 #include "world/types.h"
 #include "world/world.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <utility>
 #include <vector>
 
@@ -1417,9 +1419,10 @@ std::uint32_t boiler_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
     return n;
 }
 
-std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out) {
-    std::uint32_t n = 0u;
+namespace {
 
+template <class Plan>
+void bo_room_plan(int number, std::uint32_t seed, Plan&& plan) {
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hx = 0u, hy = 0u;
         fast_hub_cell(hub, hx, hy);
@@ -1437,9 +1440,7 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out) {
                 RoomBox{w8(cx - 4), w8(cy - 1), z0, 3u, 3u, kRoomH},
                 RoomBox{w8(cx + 2), w8(cy - 1), z0, 3u, 3u, kRoomH},
             };
-            const std::uint16_t owner =
-                floor_room_owner(seed, number, n, 0u);
-            if (room_declare(out, ring, 4, 0u, owner, declLift) != kNoRoom) ++n;
+            plan(ring, 4, 0u, declLift);
         }
 
         std::int16_t declHerm[kVerbCount] = {};
@@ -1449,11 +1450,7 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out) {
         const int dSign = bo_dispatch_sign(cy);
         const RoomBox hermBox{w8(cx - 3), w8(cy + dSign * 11 - 2), 3u, 7u, 5u,
                               kRoomH};
-        const std::uint16_t hOwner =
-            floor_room_owner(seed, number, n, kRoomTagHermetic);
-        if (room_declare(out, &hermBox, 1, kRoomTagHermetic, hOwner, declHerm) !=
-            kNoRoom)
-            ++n;
+        plan(&hermBox, 1, kRoomTagHermetic, declHerm);
     }
 
     std::int16_t declHall[kVerbCount] = {};
@@ -1467,47 +1464,31 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out) {
             RoomBox{26u, 34u, tz, 8u, 29u, kRoomH},
             RoomBox{63u, 34u, tz, 8u, 29u, kRoomH},
         };
-        for (const RoomBox& gb : mainGalleries) {
-            const std::uint16_t owner =
-                floor_room_owner(seed, number, n, 0u);
-            if (room_declare(out, &gb, 1, 0u, owner, declHall) != kNoRoom) ++n;
-        }
+        for (const RoomBox& gb : mainGalleries) plan(&gb, 1, 0u, declHall);
     }
 
     const RoomBox satBoxes[2] = {
         RoomBox{96u, 38u, 3u, 9u, 21u, kRoomH},
         RoomBox{38u, 96u, 3u, 21u, 9u, kRoomH},
     };
-    for (const RoomBox& sb : satBoxes) {
-        const std::uint16_t owner = floor_room_owner(seed, number, n, 0u);
-        if (room_declare(out, &sb, 1, 0u, owner, declHall) != kNoRoom) ++n;
-    }
+    for (const RoomBox& sb : satBoxes) plan(&sb, 1, 0u, declHall);
 
     std::int16_t declShop[kVerbCount] = {};
     declShop[kVerbStore] = 20;
     const RoomBox shopBox{74u, 100u, 3u, 13u, 13u, kRoomH};
-    if (room_declare(out, &shopBox, 1, 0u,
-                     floor_room_owner(seed, number, n, 0u),
-                     declShop) != kNoRoom)
-        ++n;
+    plan(&shopBox, 1, 0u, declShop);
 
     std::int16_t declTurb[kVerbCount] = {};
     declTurb[kVerbStore] = 14;
     declTurb[kVerbDrink] = 10;
     const RoomBox turbBox{96u, 108u, 3u, 8u, 13u, kRoomH};
-    if (room_declare(out, &turbBox, 1, 0u,
-                     floor_room_owner(seed, number, n, 0u),
-                     declTurb) != kNoRoom)
-        ++n;
+    plan(&turbBox, 1, 0u, declTurb);
 
     std::int16_t declPump[kVerbCount] = {};
     declPump[kVerbDrink] = 14;
     declPump[kVerbToilet] = 18;
     const RoomBox pumpBox{28u, 3u, 3u, 9u, 7u, kRoomH};
-    if (room_declare(out, &pumpBox, 1, 0u,
-                     floor_room_owner(seed, number, n, 0u),
-                     declPump) != kNoRoom)
-        ++n;
+    plan(&pumpBox, 1, 0u, declPump);
 
     const BoSeedLayout lay = bo_layout_of(seed, number);
     std::int16_t declZone[kVerbCount] = {};
@@ -1515,63 +1496,39 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     declZone[kVerbStore] = 10;
 
     const RoomBox machBox{34u, 34u, 3u, 6u, 6u, kRoomH};
-    if (room_declare(out, &machBox, 1, 0u,
-                     floor_room_owner(seed, number, n, 0u),
-                     declZone) != kNoRoom)
-        ++n;
+    plan(&machBox, 1, 0u, declZone);
 
     const RoomBox satThird{119u, 106u, 3u, 7u, 13u, kRoomH};
-    if (room_declare(out, &satThird, 1, 0u,
-                     floor_room_owner(seed, number, n, 0u),
-                     declZone) != kNoRoom)
-        ++n;
+    plan(&satThird, 1, 0u, declZone);
 
     std::int16_t declDisp[kVerbCount] = {};
     declDisp[kVerbSocial] = 12;
     declDisp[kVerbWork] = 10;
     declDisp[kVerbEat] = 8;
     const RoomBox dispBox{26u, 71u, 3u, 8u, 6u, kRoomH};
-    if (room_declare(out, &dispBox, 1, 0u,
-                     floor_room_owner(seed, number, n, 0u),
-                     declDisp) != kNoRoom)
-        ++n;
+    plan(&dispBox, 1, 0u, declDisp);
 
     const RoomBox pumpHall{38u, 3u, 3u, 8u, 7u, kRoomH};
-    if (room_declare(out, &pumpHall, 1, 0u,
-                     floor_room_owner(seed, number, n, 0u),
-                     declZone) != kNoRoom)
-        ++n;
+    plan(&pumpHall, 1, 0u, declZone);
 
     const RoomBox fuelStore{71u, 34u, 3u, 5u, 10u, kRoomH};
-    if (room_declare(out, &fuelStore, 1, 0u,
-                     floor_room_owner(seed, number, n, 0u),
-                     declZone) != kNoRoom)
-        ++n;
+    plan(&fuelStore, 1, 0u, declZone);
 
     const RoomBox locksmith{88u, 104u, 3u, 7u, 7u, kRoomH};
-    if (room_declare(out, &locksmith, 1, 0u,
-                     floor_room_owner(seed, number, n, 0u),
-                     declZone) != kNoRoom)
-        ++n;
+    plan(&locksmith, 1, 0u, declZone);
 
     std::int16_t declSan[kVerbCount] = {};
     declSan[kVerbToilet] = 20;
     declSan[kVerbDrink] = 8;
     const RoomBox sanBlock{68u, 10u, 3u, 6u, 6u, kRoomH};
-    if (room_declare(out, &sanBlock, 1, 0u,
-                     floor_room_owner(seed, number, n, 0u),
-                     declSan) != kNoRoom)
-        ++n;
+    plan(&sanBlock, 1, 0u, declSan);
 
     static constexpr int kAirlockCorners[4][2] = {
         {28, 18}, {92, 18}, {28, 82}, {92, 82},
     };
     for (const auto& al : kAirlockCorners) {
         const RoomBox airlock{w8(al[0]), w8(al[1]), 3u, 5u, 4u, kRoomH};
-        if (room_declare(out, &airlock, 1, 0u,
-                         floor_room_owner(seed, number, n, 0u),
-                         declZone) != kNoRoom)
-            ++n;
+        plan(&airlock, 1, 0u, declZone);
     }
 
     std::int16_t declS1[kVerbCount] = {};
@@ -1580,12 +1537,221 @@ std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     const int s1x0 = lay.s1Idx == 2 ? 111 : 61;
     const int s1y0 = lay.s1Idx == 1 ? 75 : 11;
     const RoomBox s1Box{w8(s1x0 + 1), w8(s1y0 + 1), 3u, 5u, 5u, kRoomH};
-    if (room_declare(out, &s1Box, 1, 0u,
-                     floor_room_owner(seed, number, n, 0u),
-                     declS1) != kNoRoom)
-        ++n;
+    plan(&s1Box, 1, 0u, declS1);
+}
 
+inline constexpr GravityFrame kBoFrame = regime_frame(kBoilerGravity);
+inline constexpr int kBoResidentStride = 4;
+inline constexpr int kBoBodyW = 4;
+inline constexpr int kBoBodyH = 8;
+inline constexpr int kBoMobMinW = 4;
+inline constexpr int kBoMobMaxW = 8;
+inline constexpr int kBoMobMinH = 4;
+inline constexpr int kBoMobMaxH = 16;
+inline constexpr int kBoMobBin = 16;
+inline constexpr int kBoLiftClear = 8;
+
+struct BoPlanBox {
+    RoomBox box;
+    std::uint32_t room = 0;
+};
+
+bool bo_atom_solid(const MacroGrid& g, int u, int v, int h) {
+    const int n = kMacroDim * kSubDim;
+    int a[3];
+    a[kBoFrame.tanA] = wrapi(u, n);
+    a[kBoFrame.tanB] = wrapi(v, n);
+    a[kBoFrame.axis] = wrapi(h, n);
+    const SubMask& m = g.mask(a[0] / kSubDim, a[1] / kSubDim, a[2] / kSubDim);
+    const int bit = sub_bit(a[0] % kSubDim, a[1] % kSubDim, a[2] % kSubDim);
+    return (m.words[bit / 64] >> (bit % 64)) & 1u;
+}
+
+bool bo_foot(const MacroGrid& g, int u, int v, int h) {
+    const int below = h - kBoFrame.upSign;
+    if (bo_atom_solid(g, u, v, h) || !bo_atom_solid(g, u, v, below)) return false;
+    int solid = 0;
+    for (int dv = -2; dv < 2; ++dv)
+        for (int du = -2; du < 2; ++du)
+            if (bo_atom_solid(g, u + du, v + dv, below)) ++solid;
+    return solid >= 12;
+}
+
+int bo_free_height(const MacroGrid& g, int u, int v, int h, int w, int cap) {
+    const int lo = -(w / 2);
+    for (int k = 0; k < cap; ++k)
+        for (int dv = lo; dv < lo + w; ++dv)
+            for (int du = lo; du < lo + w; ++du)
+                if (bo_atom_solid(g, u + du, v + dv, h + k * kBoFrame.upSign))
+                    return k;
+    return cap;
+}
+
+std::uint16_t bo_mob_fit(const MacroGrid& g, int u, int v, int h) {
+    int bestW = 0, bestH = 0, bestScore = 0;
+    for (int w = kBoMobMaxW; w >= kBoMobMinW; --w) {
+        const int hh = bo_free_height(g, u, v, h, w, kBoMobMaxH);
+        const int score = std::min(2 * w, hh);
+        if (hh >= kBoMobMinH && score > bestScore) {
+            bestW = w;
+            bestH = hh;
+            bestScore = score;
+        }
+    }
+    return bestW == 0 ? 0u : spawn_fit(bestW, bestH);
+}
+
+bool bo_in_box(const RoomBox& b, const int c[3]) {
+    const int lo[3] = {b.x, b.y, b.z};
+    const int sz[3] = {b.sx, b.sy, b.sz};
+    for (int i = 0; i < 3; ++i)
+        if (wrapi(c[i] - lo[i], kMacroDim) >= sz[i]) return false;
+    return true;
+}
+
+bool bo_in_rooms(const std::vector<BoPlanBox>& plan, const int c[3],
+                 std::uint32_t before) {
+    for (const BoPlanBox& pb : plan)
+        if (pb.room < before && bo_in_box(pb.box, c)) return true;
+    return false;
+}
+
+int bo_lift_gap(int a, int b) {
+    int best = kMacroDim;
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t ha = 0u, hb = 0u;
+        fast_hub_cell(hub, ha, hb);
+        const int da = std::abs(wrap_delta(static_cast<int>(ha), a, kMacroDim));
+        const int db = std::abs(wrap_delta(static_cast<int>(hb), b, kMacroDim));
+        best = std::min(best, std::max(da, db));
+    }
+    return best;
+}
+
+Place bo_place(int u, int v, int h) {
+    int a[3];
+    a[kBoFrame.tanA] = u;
+    a[kBoFrame.tanB] = v;
+    a[kBoFrame.axis] = h;
+    return place_of_atoms(a[0], a[1], a[2]);
+}
+
+int bo_cell_of(int h) { return wrapi(h, kMacroDim * kSubDim) / kSubDim; }
+
+}
+
+std::uint32_t boiler_rooms(int number, std::uint32_t seed, FloorRooms& out) {
+    std::uint32_t n = 0u;
+    bo_room_plan(number, seed,
+                 [&](const RoomBox* boxes, int count, std::uint16_t tags,
+                     const std::int16_t* v) {
+                     const std::uint16_t owner = floor_room_owner(seed, number, n, tags);
+                     if (room_declare(out, boxes, count, tags, owner, v) != kNoRoom)
+                         ++n;
+                 });
     return n;
+}
+
+std::uint32_t boiler_points(const World& world, int number, std::uint32_t seed,
+                            SpawnPoints& out) {
+    const MacroGrid& g = world.grid();
+    std::vector<BoPlanBox> plan;
+    std::uint32_t rooms = 0u;
+    bo_room_plan(number, seed,
+                 [&](const RoomBox* boxes, int count, std::uint16_t,
+                     const std::int16_t*) {
+                     for (int b = 0; b < count; ++b) plan.push_back(BoPlanBox{boxes[b], rooms});
+                     ++rooms;
+                 });
+    const std::uint32_t salt =
+        hash_u32(seed ^ (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^ 0x50544E53u);
+    const int ta = kBoFrame.tanA, tb = kBoFrame.tanB, ax = kBoFrame.axis;
+    std::uint32_t placed = 0u;
+
+    std::vector<Place> spots;
+    for (std::uint32_t r = 0; r < rooms; ++r) {
+        spots.clear();
+        for (const BoPlanBox& pb : plan) {
+            if (pb.room != r) continue;
+            const int lo[3] = {pb.box.x, pb.box.y, pb.box.z};
+            const int sz[3] = {pb.box.sx, pb.box.sy, pb.box.sz};
+            for (int j = 0; j < sz[tb]; ++j)
+                for (int i = 0; i < sz[ta]; ++i) {
+                    int c[3];
+                    c[ta] = wrap_macro(lo[ta] + i);
+                    c[tb] = wrap_macro(lo[tb] + j);
+                    if (fast_hub_near(c[ta], c[tb]) >= 0) continue;
+                    const int u = c[ta] * kSubDim + kSubDim / 2;
+                    const int v = c[tb] * kSubDim + kSubDim / 2;
+                    const int span = sz[ax] * kSubDim;
+                    const int h0 = kBoFrame.upSign > 0 ? lo[ax] * kSubDim
+                                                       : (lo[ax] + sz[ax]) * kSubDim - 1;
+                    for (int k = 0; k < span; ++k) {
+                        const int h = h0 + k * kBoFrame.upSign;
+                        if (!bo_foot(g, u, v, h)) continue;
+                        if (bo_free_height(g, u, v, h, kBoBodyW, kBoBodyH) < kBoBodyH) continue;
+                        c[ax] = bo_cell_of(h);
+                        if (bo_in_rooms(plan, c, r)) continue;
+                        spots.push_back(bo_place(u, v, h));
+                        break;
+                    }
+                }
+        }
+        const std::size_t valid = spots.size();
+        if (valid == 0) continue;
+        const std::size_t quota = (valid + kBoResidentStride - 1) / kBoResidentStride;
+        for (std::size_t q = 0; q < quota; ++q) {
+            const std::size_t a = q * valid / quota;
+            const std::size_t b = (q + 1) * valid / quota;
+            const std::uint32_t h =
+                hash_u32(salt ^ (r * 0x85EBCA6Bu) ^ (static_cast<std::uint32_t>(q) * 0x27220A95u));
+            if (spawn_point(out, spots[a + h % (b - a)], SpawnWho::Resident)) ++placed;
+        }
+    }
+
+    bool walk[kMacroDim] = {};
+    for (const BoPlanBox& pb : plan) {
+        const int lo[3] = {pb.box.x, pb.box.y, pb.box.z};
+        const int sz[3] = {pb.box.sx, pb.box.sy, pb.box.sz};
+        for (int k = 0; k < sz[ax]; ++k) walk[wrap_macro(lo[ax] + k)] = true;
+    }
+    const int bins = kMacroDim / kBoMobBin;
+    const int binCells = kBoMobBin * kBoMobBin;
+    for (int c0 = 0; c0 < kMacroDim; ++c0) {
+        if (!walk[c0] || (c0 > 0 && walk[c0 - 1])) continue;
+        int c1 = c0;
+        while (c1 + 1 < kMacroDim && walk[c1 + 1]) ++c1;
+        const int span = (c1 - c0 + 1) * kSubDim;
+        const int h0 = kBoFrame.upSign > 0 ? c0 * kSubDim : (c1 + 1) * kSubDim - 1;
+        for (int bv = 0; bv < bins; ++bv)
+            for (int bu = 0; bu < bins; ++bu) {
+                const std::uint32_t bh = hash_u32(
+                    salt ^ (static_cast<std::uint32_t>(c0) * 0x9E3779B9u) ^
+                    (static_cast<std::uint32_t>(bv * bins + bu) * 0x85EBCA6Bu));
+                bool done = false;
+                for (int t = 0; t < binCells && !done; ++t) {
+                    const int cell = static_cast<int>((bh + static_cast<std::uint32_t>(t) * 97u) %
+                                                      static_cast<std::uint32_t>(binCells));
+                    int c[3];
+                    c[ta] = bu * kBoMobBin + cell % kBoMobBin;
+                    c[tb] = bv * kBoMobBin + cell / kBoMobBin;
+                    if (bo_lift_gap(c[ta], c[tb]) < kBoLiftClear) continue;
+                    const int u = c[ta] * kSubDim + kSubDim / 2;
+                    const int v = c[tb] * kSubDim + kSubDim / 2;
+                    for (int k = 0; k < span && !done; ++k) {
+                        const int h = h0 + k * kBoFrame.upSign;
+                        if (!bo_foot(g, u, v, h)) continue;
+                        c[ax] = bo_cell_of(h);
+                        if (bo_in_rooms(plan, c, rooms)) continue;
+                        const std::uint16_t fit = bo_mob_fit(g, u, v, h);
+                        if (fit == 0u) continue;
+                        if (spawn_point(out, bo_place(u, v, h), SpawnWho::Mob, fit)) ++placed;
+                        done = true;
+                    }
+                }
+            }
+    }
+    return placed;
 }
 
 }
