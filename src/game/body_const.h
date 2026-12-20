@@ -32,7 +32,6 @@ inline constexpr float kWalkSpeedMps =
 static_assert(kWalkSpeedMps > 3.05f && kWalkSpeedMps < 3.07f,
               "вывод: √(1 · 9.81 · 0.53 · 1.8) ≈ 3.059 м/с");
 
-// Доли своего веса без ноши при 1g: подъём = скорость × min(1, F / (m·|g|))
 inline constexpr float kHumanLegsOfWeight = 0.5f;
 inline constexpr float kHumanGripOfWeight = 0.15f;
 

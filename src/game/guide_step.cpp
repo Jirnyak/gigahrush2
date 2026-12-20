@@ -69,7 +69,6 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
     for (auto e : view) {
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        // Замок — до свежести заявки: тело без свежей заявки иначе катилось бы на прошлой скорости
         if (locked_now<MoveLock>(reg, e, tick) && decider_of(reg, e) != Decider::None) {
             watch_off(e);
             steer_stop(gf, view.get<Velocity>(e));
@@ -93,13 +92,11 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         }
         Velocity& vel = view.get<Velocity>(e);
         const std::size_t rank = static_cast<std::size_t>(s.rank);
-        // Темп множится раз и до дозора: окно «упёрся» мерится той скоростью, какой тело реально идёт
         const Climb* paceOf = reg.try_get<const Climb>(e);
         const float speed =
             gait_speed(s.target.speed, paceOf != nullptr ? paceOf->run : 1.0f) *
             (paceOf != nullptr ? paceOf->pace : 1.0f) *
             body_quantity(reg, e, Quantity::Speed, tick);
-        // Отказ снимает писатель, не читатель: иначе возврат в ту же зону воскресил бы старый отказ
         if (SteerProgress* p = reg.try_get<SteerProgress>(e);
             p != nullptr && p->quitRanks != 0 &&
             steer_zone_at(zones, tr.pos) != p->quitZone) {

@@ -35,7 +35,6 @@ struct Impact {
     CellType mat = kCellAir;
 };
 
-// Удар меряется ею, а не Velocity: ведение переписывает Velocity каждый тик, и упор в стену читался бы ударом
 struct CarriedVelocity {
     vec3 v{0, 0, 0};
 };
