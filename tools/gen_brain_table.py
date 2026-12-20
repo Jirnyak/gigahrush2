@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
-"""Generate src/game/brain_table.h and src/game/brain_modules.h from data/modules.csv
-and the `brain` column of data/mobs.csv.
+"""Generate src/game/brain_table.h and src/game/brain_modules.h from data/modules.csv,
+data/brain_shares.csv and the `brain` column of data/mobs.csv.
+
+ДОЛИ МОЗГОВ — попген (BASIS.md, система 18): строка `brain_shares.csv` — фракция (id строки
+factions.csv, пусто — любая), этаж (number строки floors.csv, пусто — любой), мозг (id строки
+modules.csv), доля 1..65535. Процедурная запись тянет мозг жребием по долям подходящих строк.
+Отказы: неизвестное имя или номер, доля вне 1..65535, повтор тройки «фракция, этаж, мозг» и
+пара «фракция × этаж» без единой подходящей строки.
 
 МОЗГ — ВИД МОДУЛЯ (BASIS.md, система 18). Строка `modules.csv` называет свой модуль
 столбцом `module`, строка `mobs.csv` — столбцом `brain`; модуль — пара файлов
@@ -31,6 +37,9 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODULES_CSV = os.path.join(REPO, "data", "modules.csv")
 MOBS_CSV = os.path.join(REPO, "data", "mobs.csv")
+SHARES_CSV = os.path.join(REPO, "data", "brain_shares.csv")
+FACTIONS_CSV = os.path.join(REPO, "data", "factions.csv")
+FLOORS_CSV = os.path.join(REPO, "data", "floors.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "brain_table.h")
 OUT_MODULES = os.path.join(REPO, "src", "game", "brain_modules.h")
 BRAINS_DIR = os.path.join(REPO, "src", "game", "brains")
@@ -45,6 +54,10 @@ TRAIT_COLS = ["duty_e3", "sociability_e3", "risk_e3", "panic_e3",
 TRAIT_MEMBERS = ["duty", "sociability", "risk", "panic", "drivePatrol",
                  "driveWork"]
 
+SHARE_COLS = ["faction", "floor", "brain", "share", "note"]
+ANY_FACTION = 0xFFFF
+ANY_FLOOR = -32768
+
 
 def die(msg):
     sys.stderr.write("gen_module_table: %s\n" % msg)
@@ -53,6 +66,54 @@ def die(msg):
 
 def camel(ident):
     return "".join(p.capitalize() for p in ident.split("_"))
+
+
+def ids_of(path, col="id"):
+    with open(path, newline="", encoding="utf-8") as f:
+        return [(r[col] or "").strip() for r in csv.DictReader(f)]
+
+
+def load_shares(brain_ids):
+    factions = ids_of(FACTIONS_CSV)
+    floors = [int(n) for n in ids_of(FLOORS_CSV, "number")]
+    with open(SHARES_CSV, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        if reader.fieldnames != SHARE_COLS:
+            die("brain_shares.csv columns %r != expected %r" % (reader.fieldnames, SHARE_COLS))
+        rows = list(reader)
+    if not rows:
+        die("brain_shares.csv has no data rows")
+    out, seen = [], set()
+    for line, r in enumerate(rows, start=2):
+        if None in r:
+            die("brain_shares.csv row %d: more cells than the header" % line)
+        fac = (r["faction"] or "").strip()
+        if fac and fac not in factions:
+            die("brain_shares.csv row %d: faction %r is not an id in data/factions.csv" % (line, fac))
+        fl = (r["floor"] or "").strip()
+        if fl:
+            if not re.fullmatch(r"-?\d+", fl) or int(fl) not in floors:
+                die("brain_shares.csv row %d: floor %r is not a number in data/floors.csv" % (line, fl))
+        brain = (r["brain"] or "").strip()
+        if brain not in brain_ids:
+            die("brain_shares.csv row %d: brain %r is not an id in data/modules.csv" % (line, brain))
+        sh = (r["share"] or "").strip()
+        if not re.fullmatch(r"\d+", sh) or not (1 <= int(sh) <= 65535):
+            die("brain_shares.csv row %d: share %r is not an integer in [1..65535]" % (line, sh))
+        key = (fac, fl, brain)
+        if key in seen:
+            die("brain_shares.csv row %d: faction %r, floor %r, brain %r listed twice"
+                % (line, fac, fl, brain))
+        seen.add(key)
+        out.append((factions.index(fac) if fac else ANY_FACTION,
+                    int(fl) if fl else ANY_FLOOR,
+                    brain_ids.index(brain), int(sh), key))
+    for fi, fac in enumerate(factions):
+        for fl in floors:
+            if not any(s[0] in (fi, ANY_FACTION) and s[1] in (fl, ANY_FLOOR) for s in out):
+                die("brain_shares.csv: no row for faction %r on floor %d — a record born there "
+                    "would draw from nothing" % (fac, fl))
+    return out
 
 
 def main():
@@ -90,6 +151,7 @@ def main():
             if not (1 <= v <= hi):
                 die("%r: %s %d out of [1, %d] — a brain profile senses with every channel"
                     % (mid, col, v, hi))
+    shares = load_shares([row["id"].strip() for row in rows])
 
     lines = []
     w = lines.append
@@ -152,12 +214,31 @@ def main():
     w("    return kBrainTraits[i];")
     w("}")
     w("")
+    w("struct BrainShareRow {")
+    w("    std::uint16_t shareFaction;")
+    w("    std::int16_t shareFloor;")
+    w("    BrainId shareBrain;")
+    w("    std::uint16_t shareWeight;")
+    w("};")
+    w("")
+    w("inline constexpr std::uint16_t kShareAnyFaction = 0x%04Xu;" % ANY_FACTION)
+    w("inline constexpr std::int16_t kShareAnyFloor = %d;" % ANY_FLOOR)
+    w("")
+    w("inline constexpr BrainShareRow kBrainShares[] = {")
+    for fac, fl, brain, sh, key in shares:
+        w("    /* %s */ {%s, %s, %d, %d}," % (
+            ",".join(key),
+            "kShareAnyFaction" if fac == ANY_FACTION else str(fac),
+            "kShareAnyFloor" if fl == ANY_FLOOR else str(fl),
+            brain, sh))
+    w("};")
+    w("")
     w("} // namespace giga::game")
     w("")
 
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines))
-    print("gen_module_table: wrote %s (%d modules)" % (OUT_PATH, len(rows)))
+    print("gen_module_table: wrote %s (%d modules, %d shares)" % (OUT_PATH, len(rows), len(shares)))
 
     with open(MOBS_CSV, newline="", encoding="utf-8") as f:
         mob_reader = csv.DictReader(f)

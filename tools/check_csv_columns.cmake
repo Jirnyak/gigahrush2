@@ -177,6 +177,7 @@ set(GIGA_CSV_COVERED
     "names.csv"
     "factions.csv"
     "faction_relations.csv"
+    "brain_shares.csv"
 )
 set(GIGA_CSV_UNCOVERED
     "craft_recipes.csv"
@@ -573,6 +574,11 @@ set(GIGA_CSV_COLUMNS
     "faction_relations.csv:a:GEN:имя строки factions.csv — генератор отказывает неизвестному и повторной паре"
     "faction_relations.csv:b:GEN:имя строки factions.csv — генератор отказывает неизвестному и повторной паре"
     "faction_relations.csv:rel:LIVE:kBaseFactionRel"
+    "brain_shares.csv:faction:LIVE:.shareFaction"
+    "brain_shares.csv:floor:LIVE:.shareFloor"
+    "brain_shares.csv:brain:LIVE:.shareBrain"
+    "brain_shares.csv:share:LIVE:.shareWeight"
+    "brain_shares.csv:note:GEN:довод строки — в код не идёт"
     "speech_grammar.csv:id:GEN:ASCII-ключ клаузы грамматики речи (задел локализации S27.4)"
     "speech_grammar.csv:slot:LIVE:GrammarSlot"
     "speech_grammar.csv:tag:LIVE:GrammarTag"

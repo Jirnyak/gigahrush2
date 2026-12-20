@@ -25,6 +25,7 @@ constexpr std::uint32_t kSaltAccident = 0x0acc1de7u;
 constexpr std::uint32_t kSaltBirth    = 0x00b19b7u;
 constexpr std::uint32_t kSaltParent   = 0x09a2e70u;
 constexpr std::uint32_t kSaltBaby     = 0x0ba8100u;
+constexpr std::uint32_t kSaltBrain    = 0x0b7a140u;
 constexpr std::uint32_t kSaltFamily   = 0x0fa3117u;
 constexpr std::uint32_t kSaltXp       = 0x0e89031u;
 constexpr std::uint32_t kSaltGrowth   = 0x090077bu;
@@ -504,7 +505,7 @@ void MacroStep::give_birth(MacroStep& s) {
         b.cz = pool.cz(parent);
         b.look = baby;
         b.faction = pool.faction(parent);
-        b.brain = pool.brain(parent);
+        b.brainRoll = hash3(baby, s.t32, kSaltBrain ^ p.seed);
         b.sheet = random_rpg(1, baby);
         const std::array<char, kNameLen> parentSur = pool.surname(parent);
         const NameRoll nm = roll_name(b.sex, babyRoll, parentSur.data());

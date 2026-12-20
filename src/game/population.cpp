@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include <cstring>
 #include <span>
 
@@ -25,6 +26,24 @@ std::uint16_t sample_faction(const std::uint8_t mix[kSocietyCount],
         if (pick < acc) return f;
     }
     return static_cast<std::uint16_t>(kSocietyCount - 1);
+}
+
+bool share_fits(const BrainShareRow& s, std::uint16_t faction, std::int16_t floor) {
+    return (s.shareFaction == kShareAnyFaction || s.shareFaction == faction) &&
+           (s.shareFloor == kShareAnyFloor || s.shareFloor == floor);
+}
+
+BrainId draw_brain(std::uint16_t faction, std::int16_t floor, std::uint32_t r) {
+    std::uint32_t total = 0;
+    for (const BrainShareRow& s : kBrainShares)
+        if (share_fits(s, faction, floor)) total += s.shareWeight;
+    std::uint32_t pick = r % total;
+    for (const BrainShareRow& s : kBrainShares) {
+        if (!share_fits(s, faction, floor)) continue;
+        if (pick < s.shareWeight) return s.shareBrain;
+        pick -= s.shareWeight;
+    }
+    std::abort();
 }
 
 constexpr bool names_fit() {
@@ -116,7 +135,7 @@ NpcId seed_floor(NpcPool& pool, const FloorClaimRow& row, std::uint32_t seed) {
         b.look = id;
         b.sheet = random_rpg(static_cast<std::uint8_t>(1 + (r % 10u)), id);
         b.faction = sample_faction(row.mix, hash_u32(r ^ 0x51ed270bu));
-        b.brain = static_cast<std::uint8_t>(b.faction);
+        b.brainRoll = hash_u32(r ^ 0x4d4f5a47u);
         birth_record(pool, id, b);
         ++placed;
     }
@@ -136,7 +155,8 @@ void birth_record(NpcPool& pool, NpcId id, const RecordBirth& b) {
     pool.height_mm(id) = b.heightMm;
     pool.look(id) = b.look;
     pool.set_faction(id, b.faction);
-    pool.brain(id) = b.brain;
+    pool.brain(id) =
+        b.brain != kBrainDraw ? b.brain : draw_brain(b.faction, b.floor, b.brainRoll);
     RpgStats& sheet = pool.rpg(id);
     sheet = b.sheet;
     for (PerkId p = 0; p < kPerkCount; ++p)

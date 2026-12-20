@@ -9,6 +9,10 @@ namespace giga::game {
 
 NpcId seed_floor(NpcPool& pool, const FloorClaimRow& row, std::uint32_t seed);
 
+inline constexpr BrainId kBrainDraw = static_cast<BrainId>(~BrainId{});
+static_assert(kBrainCount <= kBrainDraw,
+              "мозг «тянуть жребий» совпал бы со строкой таблицы мозгов");
+
 struct RecordBirth {
     std::int16_t floor = kNoFloorLabel;
     std::uint8_t cx = 0, cy = 0, cz = 0;
@@ -17,7 +21,8 @@ struct RecordBirth {
     std::uint16_t heightMm = 0;
     std::uint32_t look = 0;
     std::uint16_t faction = 0;
-    std::uint8_t brain = 0;
+    BrainId brain = kBrainDraw;
+    std::uint32_t brainRoll = 0;
     RpgStats sheet{};
     PerkMask gifts{};
     Inventory bag{};

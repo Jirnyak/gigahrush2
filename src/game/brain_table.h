@@ -58,4 +58,25 @@ inline const BrainTraits& brain_traits(std::uint8_t moduleId) {
     return kBrainTraits[i];
 }
 
+struct BrainShareRow {
+    std::uint16_t shareFaction;
+    std::int16_t shareFloor;
+    BrainId shareBrain;
+    std::uint16_t shareWeight;
+};
+
+inline constexpr std::uint16_t kShareAnyFaction = 0xFFFFu;
+inline constexpr std::int16_t kShareAnyFloor = -32768;
+
+inline constexpr BrainShareRow kBrainShares[] = {
+    /* citizens,,citizens */ {0, kShareAnyFloor, 0, 1},
+    /* liquidators,,liquidators */ {1, kShareAnyFloor, 1, 1},
+    /* cultists,,cultists */ {2, kShareAnyFloor, 2, 1},
+    /* scientists,,scientists */ {3, kShareAnyFloor, 3, 1},
+    /* wild,,wild */ {4, kShareAnyFloor, 4, 1},
+    /* party,,citizens */ {5, kShareAnyFloor, 0, 1},
+    /* bandits,,citizens */ {6, kShareAnyFloor, 0, 1},
+    /* own,,citizens */ {7, kShareAnyFloor, 0, 1},
+};
+
 } // namespace giga::game
