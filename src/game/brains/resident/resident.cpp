@@ -1318,6 +1318,11 @@ void say(BrainCtx& c, BrainSelf& s, const Claim& was) {
 
 void resident_think(BrainCtx& c, BrainSelf& s) {
     if (!c.pool.valid(s.id)) return;
+    if (s.claim.what.verb >= kVerbCount) {
+        s.words.w[kResidentWordPatrolLeg] = leg_word(WordLeg{});
+        s.words.w[kResidentWordWanderLeg] = leg_word(WordLeg{});
+        word_f32_set(s.words, kResidentWordNextDecision, 0.0f);
+    }
     const Claim was = s.claim;
     sense(c, s);
     rethink(c, s);
