@@ -148,13 +148,13 @@ void stop_spatial_audio(SaveBridgeCtx& ctx) {
     if (ctx.stopSpatialAudio) ctx.stopSpatialAudio(ctx.cbUser);
 }
 
-void dress_lift_portals(SaveBridgeCtx& ctx, LayerId nl) {
+void dress_lift_portals(SaveBridgeCtx& ctx, LayerId nl, bool corridor) {
     const game::FloorRow* row = ctx.tower.floors.at(ctx.currentFloor);
     if (row == nullptr) return;
-    ctx.doorDirtyBuiltLayer = nl;
+    if (corridor) ctx.doorDirtyBuiltLayer = nl;
     game::floor_dress_lift_portals(
         ctx.reg, ctx.stack.layer(nl), ctx.doors, ctx.currentFloor, row->kind,
-        row->seed, nl, ctx.doorDirtyBuilt);
+        row->seed, nl, ctx.doorDirtyBuilt, corridor);
 }
 
 bool floor_entity_half(SaveBridgeCtx& ctx, LayerId nl, int floorNo,
@@ -272,7 +272,7 @@ void arrive_doors_nav(SaveBridgeCtx& ctx, const LiftRideState& lift, LayerId nl,
         ctx.doors, ctx.currentFloor, kind_for_floor(ctx.currentFloor),
         ctx.tower.floors.seed_of(ctx.currentFloor));
     const auto tD2 = std::chrono::steady_clock::now();
-    if (!lift.arrivedRestored) dress_lift_portals(ctx, nl);
+    dress_lift_portals(ctx, nl, !lift.arrivedRestored);
     const auto tD3 = std::chrono::steady_clock::now();
     begin_floor_nav(ctx.stack.layer(nl), ctx.currentFloor, ctx.nav,
                     ctx.lightBridge, ctx.prof.frameMark, &ctx.floorRooms,

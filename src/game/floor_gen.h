@@ -48,7 +48,8 @@ void floor_declare_doors(Doors& doors, int number, FloorKind kind,
                          unsigned seed);
 void floor_dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                               int number, FloorKind kind, unsigned seed,
-                              LayerId layer, std::vector<std::uint32_t>& dirty);
+                              LayerId layer, std::vector<std::uint32_t>& dirty,
+                              bool corridor);
 
 std::uint32_t floor_place_content(const FloorPlaceCtx& ctx);
 

@@ -91,9 +91,10 @@ void floor_declare_doors(Doors& doors, int number, FloorKind kind,
 
 void floor_dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                               int number, FloorKind kind, unsigned seed,
-                              LayerId layer, std::vector<std::uint32_t>& dirty) {
+                              LayerId layer, std::vector<std::uint32_t>& dirty,
+                              bool corridor) {
     dress_lift_portals(reg, w, doors, floor_lift_entrances(kind, number, seed),
-                       layer, dirty);
+                       layer, dirty, corridor);
 }
 
 static std::uint32_t floor_doorways(int number, FloorKind kind, unsigned seed,

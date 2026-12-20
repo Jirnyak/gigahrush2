@@ -1038,11 +1038,9 @@ FloorUp core_floor_up(Core& c, int floor, NpcId seat) {
     rooms_supply_rebuild(f.rooms, f.reg, layer);
     floor_places_print(f.reg, f.rooms, layer, floor);
     floor_declare_doors(f.doors, floor, row->kind, row->seed);
-    if (!up.restored) {
-        f.doorDirtyBuiltLayer = layer;
-        floor_dress_lift_portals(f.reg, w, f.doors, floor, row->kind, row->seed, layer,
-                                 f.doorDirtyBuilt);
-    }
+    if (!up.restored) f.doorDirtyBuiltLayer = layer;
+    floor_dress_lift_portals(f.reg, w, f.doors, floor, row->kind, row->seed, layer,
+                             f.doorDirtyBuilt, !up.restored);
     f.nav.set_light_table(f.lights.table.lamps.data(), f.lights.table.lamps.size(),
                           kLightVisCellSlots, f.lights.tableGen);
     f.nav.start_fresh(w.grid(), row->kind, floor, &f.rooms, w.gravity().regime, false,

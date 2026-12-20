@@ -454,7 +454,7 @@ static Entity lift_put_under_ceiling(Registry& reg, const World& world, LayerId 
 
 void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                         const LiftEntrances& lifts, LayerId layer,
-                        std::vector<std::uint32_t>& dirty) {
+                        std::vector<std::uint32_t>& dirty, bool corridor) {
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         if (doors.lift[hub] == kNoPortal ||
             doors.lift[hub] >= doors.list.size())
@@ -471,42 +471,46 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
         const int jx = oy != 0 ? 1 : 0; // вдоль стены кольца
         const int jy = ox != 0 ? 1 : 0;
         const std::uint8_t outFace = anchor_face_pack(ox != 0 ? 0 : 1, ox + oy);
-        const Entity btn = lift_put_on_wall(
-            reg, w, layer, wrap_macro(pcx + jx), wrap_macro(pcy + jy), pcz,
-            outFace, PropId::LiftButton);
-        if (btn != entt::null) {
-            attach_prop_interact(reg, btn, interact_row("lift_call"));
-            reg.emplace_or_replace<DoorRef>(btn, DoorRef{doors.lift[hub]});
-        } else {
-            std::fprintf(stderr,
-                         "[lift] hub %d: у косяка нет открытой грани — "
-                         "кнопка не рождена (дефект геометрии обвеса)\n",
-                         hub);
+        if (corridor) {
+            const Entity btn = lift_put_on_wall(
+                reg, w, layer, wrap_macro(pcx + jx), wrap_macro(pcy + jy), pcz,
+                outFace, PropId::LiftButton);
+            if (btn != entt::null) {
+                attach_prop_interact(reg, btn, interact_row("lift_call"));
+                reg.emplace_or_replace<DoorRef>(btn, DoorRef{doors.lift[hub]});
+            } else {
+                std::fprintf(stderr,
+                             "[lift] hub %d: у косяка нет открытой грани — "
+                             "кнопка не рождена (дефект геометрии обвеса)\n",
+                             hub);
+            }
         }
         std::uint8_t hcx = 0, hcy = 0;
         fast_hub_cell(hub, hcx, hcy);
         const Entity pnl = lift_put_on_wall(
             reg, w, layer, wrap_macro(hcx - ox), wrap_macro(hcy - oy), pcz,
             outFace, PropId::LiftPanel);
-        if (pnl != entt::null)
+        if (pnl != entt::null) {
             attach_prop_interact(reg, pnl, interact_row("lift_panel"));
-        else
+            reg.emplace<CabinFixture>(pnl);
+        } else
             std::fprintf(stderr,
                          "[lift] hub %d: у стены кабины нет открытой "
                          "грани — панель не рождена\n",
                          hub);
         const Entity lamp =
             lift_put_under_ceiling(reg, w, layer, hub, le.h, PropId::BareBulb);
-        if (lamp != entt::null)
+        if (lamp != entt::null) {
             attach_prop_light(reg, lamp, light_row("bare_bulb"));
-        else
+            reg.emplace<CabinFixture>(lamp);
+        } else
             std::fprintf(stderr,
                          "[lift] hub %d: у потолка кабины нет открытой "
                          "грани — лампа не рождена\n",
                          hub);
         // Дефолт: створка закрыта (видима сталью — «где дверь» больше не
         // вопрос); тело в проёме — оставим открытой.
-        door_close(w, p, reg, layer, dirty);
+        if (corridor) door_close(w, p, reg, layer, dirty);
     }
 }
 

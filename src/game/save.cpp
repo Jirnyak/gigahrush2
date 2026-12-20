@@ -792,6 +792,7 @@ static std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floor
         const Transform& t = reg.get<const Transform>(e);
         if (t.layer != layer) continue;
         if (reg.all_of<Corpse>(e)) continue; // труп — своя секция
+        if (reg.all_of<CabinFixture>(e)) continue;
         PropRecord rec;
         rec.propId = static_cast<std::uint16_t>(reg.get<const PropOf>(e).id);
         rec.pos = t.pos;

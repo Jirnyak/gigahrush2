@@ -38,6 +38,8 @@ struct DoorRef {
     std::uint32_t group = kNoPortal; // индекс в Doors.list этого этажа
 };
 
+struct CabinFixture {};
+
 void door_declare(Doors& doors, const std::vector<Doorway>& ways,
                   const LiftEntrances& lifts, CellType leafMat);
 
@@ -66,6 +68,6 @@ void door_open(World& w, const MaskGroup& g,
 
 void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                         const LiftEntrances& lifts, LayerId layer,
-                        std::vector<std::uint32_t>& dirty);
+                        std::vector<std::uint32_t>& dirty, bool corridor);
 
 } // namespace giga::game
