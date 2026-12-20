@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <vector>
 
 #include "core/rng.h"
@@ -804,6 +805,311 @@ void ld_stamp_collapsed_hall(MacroGrid& g, SubField<CellType>& sm, int hall) {
     }
 }
 
+inline constexpr std::uint8_t kLdHome = 0u;
+inline constexpr std::uint8_t kLdTech = 1u;
+inline constexpr int kLdAtoms = kLdDim * kSubDim;
+inline constexpr int kLdHomeBlock = 3;
+inline constexpr int kLdMobSector = 16;
+inline constexpr int kLdMobTries = 24;
+inline constexpr int kLdLiftClear = 8;
+inline constexpr int kLdMobLevelCount = 6;
+inline constexpr int kLdMobLevels[kLdMobLevelCount] = {
+    1, kLdGroundZ, kLdDeckSlabZ, kLdDeckZ, kLdLoftSlabZ, kLdLoftZ,
+};
+inline constexpr int kLdAtomTries = 9;
+inline constexpr int kLdAtomTry[kLdAtomTries][2] = {
+    {4, 4}, {2, 2}, {6, 6}, {2, 6}, {6, 2}, {4, 2}, {4, 6}, {2, 4}, {6, 4},
+};
+
+struct LdPlanned {
+    RoomBox box;
+    std::uint8_t use;
+};
+
+RoomBox ld_box(int x, int y, int z, int sx, int sy, int sz) {
+    RoomBox b;
+    b.x = static_cast<std::uint8_t>(wrap_macro(x));
+    b.y = static_cast<std::uint8_t>(wrap_macro(y));
+    b.z = static_cast<std::uint8_t>(z);
+    b.sx = static_cast<std::uint8_t>(sx);
+    b.sy = static_cast<std::uint8_t>(sy);
+    b.sz = static_cast<std::uint8_t>(sz);
+    return b;
+}
+
+
+template <typename F>
+void ld_room_plan(int number, std::uint32_t seed, F&& decl) {
+    std::array<std::int16_t, kVerbCount> vWash{};
+    vWash[kVerbStore] = 20;
+    vWash[kVerbDrink] = 8;
+    vWash[kVerbShelter] = 8;
+
+    std::array<std::int16_t, kVerbCount> vDry{};
+    vDry[kVerbShelter] = 24;
+    vDry[kVerbStore] = 12;
+
+    std::array<std::int16_t, kVerbCount> vShower{};
+    vShower[kVerbShelter] = 16;
+    vShower[kVerbToilet] = 10;
+    vShower[kVerbSocial] = 6;
+
+    std::array<std::int16_t, kVerbCount> vSteam{};
+    vSteam[kVerbShelter] = 16;
+    vSteam[kVerbSocial] = 6;
+
+    std::array<std::int16_t, kVerbCount> vSan{};
+    vSan[kVerbShelter] = 48;
+    vSan[kVerbStore] = 20;
+    vSan[kVerbDrink] = 10;
+    vSan[kVerbToilet] = 14;
+
+    std::array<std::int16_t, kVerbCount> vStash{};
+    vStash[kVerbStore] = 24;
+
+    std::array<std::int16_t, kVerbCount> vPost{};
+    vPost[kVerbStore] = 20;
+    vPost[kVerbEat] = 8;
+    vPost[kVerbDrink] = 10;
+    vPost[kVerbToilet] = 14;
+    vPost[kVerbSleep] = 6;
+
+    std::array<std::int16_t, kVerbCount> vCrawl{};
+    vCrawl[kVerbStore] = 12;
+
+    std::array<std::int16_t, kVerbCount> vDrain{};
+    vDrain[kVerbStore] = 10;
+
+    decl(ld_box(28, 28, kLdGroundZ, 11, 11, 4), 0u, vWash, kLdHome);
+    decl(ld_box(92, 28, kLdGroundZ, 11, 11, 4), 0u, vWash, kLdHome);
+    decl(ld_box(28, 92, kLdGroundZ, 11, 11, 4), 0u, vWash, kLdHome);
+    decl(ld_box(92, 92, kLdGroundZ, 11, 11, 4), 0u, vWash, kLdHome);
+    decl(ld_box(28, 28, kLdDeckZ, 10, 10, 3), 0u, vDry, kLdHome);
+    decl(ld_box(51, 11, kLdGroundZ, 24, 6, 4), 0u, vShower, kLdHome);
+    decl(ld_box(51, 110, kLdGroundZ, 24, 6, 4), 0u, vShower, kLdHome);
+    decl(ld_box(45, 59, kLdLoftZ, 10, 10, 3), 0u, vSteam, kLdHome);
+    decl(ld_box(73, 59, kLdLoftZ, 10, 10, 3), 0u, vSteam, kLdHome);
+    decl(ld_box(13, 25, kLdGroundZ, 6, 6, 4), kRoomTagHermetic, vSan, kLdHome);
+    decl(ld_box(70, 70, kLdGroundZ, 7, 7, 4), 0u, vPost, kLdHome);
+    decl(ld_box(38, 48, kLdGroundZ, 54, 2, 1), 0u, vCrawl, kLdTech);
+    decl(ld_box(61, 61, 1, 6, 6, 2), 0u, vDrain, kLdTech);
+
+    const LdRect s1 = ld_pick_s1(number, seed);
+    decl(ld_box(s1.x0, s1.y0, kLdGroundZ, s1.x1 - s1.x0 + 1, s1.y1 - s1.y0 + 1, 4), 0u,
+         vStash, kLdHome);
+    const LaundryRect s2 = ld_pick_s2(number, seed);
+    decl(ld_box(s2.x0, s2.y0, kLdGroundZ, s2.x1 - s2.x0 + 1, s2.y1 - s2.y0 + 1, 4), 0u,
+         vStash, kLdHome);
+}
+
+bool ld_atom_solid(const MacroGrid& g, const GravityFrame& f, const int (&p)[3],
+                   int da, int db, int up) {
+    int q[3] = {p[0], p[1], p[2]};
+    q[f.tanA] += da;
+    q[f.tanB] += db;
+    q[f.axis] += up * f.upSign;
+    const int x = wrapi(q[0], kLdAtoms);
+    const int y = wrapi(q[1], kLdAtoms);
+    const int z = wrapi(q[2], kLdAtoms);
+    const SubMask& m = g.mask(x / kSubDim, y / kSubDim, z / kSubDim);
+    const int bit = sub_bit(x % kSubDim, y % kSubDim, z % kSubDim);
+    return ((m.words[bit / 64] >> (bit % 64)) & 1u) != 0u;
+}
+
+bool ld_slab_free(const MacroGrid& g, const GravityFrame& f, const int (&p)[3],
+                  int up, int w) {
+    for (int db = -w / 2; db <= w / 2; ++db)
+        for (int da = -w / 2; da <= w / 2; ++da)
+            if (ld_atom_solid(g, f, p, da, db, up)) return false;
+    return true;
+}
+
+bool ld_supported(const MacroGrid& g, const GravityFrame& f, const int (&p)[3]) {
+    for (int sb = -2; sb <= -1; ++sb)
+        for (int sa = -2; sa <= -1; ++sa) {
+            int solid = 0;
+            for (int db = sb; db < sb + 4; ++db)
+                for (int da = sa; da < sa + 4; ++da)
+                    if (ld_atom_solid(g, f, p, da, db, -1)) ++solid;
+            if (solid < 12) return false;
+        }
+    return true;
+}
+
+bool ld_atom_wet(const World& w, const int (&p)[3]) {
+    const int x = wrapi(p[0], kLdAtoms);
+    const int y = wrapi(p[1], kLdAtoms);
+    const int z = wrapi(p[2], kLdAtoms);
+    const std::size_t ci = macro_index(x / kSubDim, y / kSubDim, z / kSubDim);
+    const SubField<CellType>* sm = w.cached_sub_material();
+    CellType mat = kCellAir;
+    if (sm != nullptr && sm->paged(ci))
+        mat = sm->page(ci)[sub_bit(x % kSubDim, y % kSubDim, z % kSubDim)];
+    else if (w.grid().masks()[ci].empty())
+        mat = w.grid().types()[ci];
+    return mat != kCellAir && material_phase(mat) == MatPhase::Liquid;
+}
+
+bool ld_find_foot(const World& w, const GravityFrame& f, int (&p)[3]) {
+    for (int k = 0; k < kSubDim; ++k, p[f.axis] += f.upSign)
+        if (!ld_atom_solid(w.grid(), f, p, 0, 0, 0) && ld_supported(w.grid(), f, p))
+            return !ld_atom_wet(w, p);
+    return false;
+}
+
+bool ld_home_fits(const MacroGrid& g, const GravityFrame& f, const int (&p)[3]) {
+    for (int k = 0; k < kSubDim; ++k)
+        if (!ld_slab_free(g, f, p, k, 4)) return false;
+    return true;
+}
+
+std::uint16_t ld_mob_fit(const MacroGrid& g, const GravityFrame& f, const int (&p)[3]) {
+    int bestW = 0;
+    int bestH = 0;
+    for (int w = 8; w >= 4; --w) {
+        int h = 0;
+        while (h < 16 && ld_slab_free(g, f, p, h, w)) ++h;
+        if (h > bestH) {
+            bestH = h;
+            bestW = w;
+        }
+    }
+    return bestH >= 4 ? spawn_fit(bestW, bestH) : 0u;
+}
+
+void ld_atom_cell(const int (&p)[3], int (&c)[3]) {
+    for (int i = 0; i < 3; ++i) c[i] = wrapi(p[i], kLdAtoms) / kSubDim;
+}
+
+Place ld_place_at(const int (&p)[3]) {
+    return place_of_atoms(wrapi(p[0], kLdAtoms), wrapi(p[1], kLdAtoms),
+                          wrapi(p[2], kLdAtoms));
+}
+
+bool ld_box_holds(const RoomBox& b, const int (&c)[3]) {
+    const int o[3] = {b.x, b.y, b.z};
+    const int s[3] = {b.sx, b.sy, b.sz};
+    for (int i = 0; i < 3; ++i)
+        if (wrapi(c[i] - o[i], kLdDim) >= s[i]) return false;
+    return true;
+}
+
+int ld_level_atom(const GravityFrame& f, int cell) {
+    return f.upSign > 0 ? cell * kSubDim : cell * kSubDim + kSubDim - 1;
+}
+
+void ld_box_atom(const GravityFrame& f, const RoomBox& b, int ia, int ib, int k,
+                 int (&p)[3]) {
+    const int o[3] = {b.x, b.y, b.z};
+    const int s[3] = {b.sx, b.sy, b.sz};
+    p[f.tanA] = (o[f.tanA] + ia) * kSubDim + kLdAtomTry[k][0];
+    p[f.tanB] = (o[f.tanB] + ib) * kSubDim + kLdAtomTry[k][1];
+    p[f.axis] = ld_level_atom(f, f.upSign > 0 ? o[f.axis] : o[f.axis] + s[f.axis] - 1);
+}
+
+bool ld_far_from_lifts(const GravityFrame& f, const int (&c)[3]) {
+    for (int node = 0; node < kFastHubsPerFloor; ++node) {
+        std::uint8_t ca = 0;
+        std::uint8_t cb = 0;
+        fast_hub_cell(node, ca, cb);
+        if (std::abs(wrap_delta(ca, c[f.tanA], kLdDim)) < kLdLiftClear &&
+            std::abs(wrap_delta(cb, c[f.tanB], kLdDim)) < kLdLiftClear)
+            return false;
+    }
+    return true;
+}
+
+bool ld_mob_point(const World& w, const GravityFrame& f,
+                  const std::vector<LdPlanned>& plan, int (&p)[3], SpawnPoints& out) {
+    if (!ld_find_foot(w, f, p)) return false;
+    int c[3];
+    ld_atom_cell(p, c);
+    if (!ld_far_from_lifts(f, c)) return false;
+    for (const LdPlanned& r : plan)
+        if (r.use == kLdHome && ld_box_holds(r.box, c)) return false;
+    const std::uint16_t fit = ld_mob_fit(w.grid(), f, p);
+    return fit != 0u && spawn_point(out, ld_place_at(p), SpawnWho::Mob, fit);
+}
+
+std::uint32_t ld_home_points(const World& w, const GravityFrame& f, const RoomBox& b,
+                             std::uint32_t salt, SpawnPoints& out) {
+    const int s[3] = {b.sx, b.sy, b.sz};
+    const int na = s[f.tanA];
+    const int nb = s[f.tanB];
+    std::uint32_t placed = 0u;
+    for (int ba = 0; ba < na; ba += kLdHomeBlock) {
+        for (int bb = 0; bb < nb; bb += kLdHomeBlock) {
+            const int wa = na - ba < kLdHomeBlock ? na - ba : kLdHomeBlock;
+            const int wb = nb - bb < kLdHomeBlock ? nb - bb : kLdHomeBlock;
+            const int cells = wa * wb;
+            const int start = static_cast<int>(
+                hash3(salt, static_cast<std::uint32_t>(ba),
+                      static_cast<std::uint32_t>(bb)) %
+                static_cast<std::uint32_t>(cells));
+            bool done = false;
+            for (int n = 0; n < cells && !done; ++n) {
+                const int c = (start + n) % cells;
+                for (int k = 0; k < kLdAtomTries && !done; ++k) {
+                    int p[3];
+                    ld_box_atom(f, b, ba + c % wa, bb + c / wa, k, p);
+                    if (!ld_find_foot(w, f, p) || !ld_home_fits(w.grid(), f, p)) continue;
+                    int cell[3];
+                    ld_atom_cell(p, cell);
+                    if (!ld_box_holds(b, cell)) continue;
+                    done = true;
+                    if (spawn_point(out, ld_place_at(p), SpawnWho::Resident)) ++placed;
+                }
+            }
+        }
+    }
+    return placed;
+}
+
+std::uint32_t ld_tech_point(const World& w, const GravityFrame& f,
+                            const std::vector<LdPlanned>& plan, const RoomBox& b,
+                            std::uint32_t salt, SpawnPoints& out) {
+    const int s[3] = {b.sx, b.sy, b.sz};
+    const int na = s[f.tanA];
+    const int cells = na * s[f.tanB];
+    const int start = static_cast<int>(salt % static_cast<std::uint32_t>(cells));
+    for (int n = 0; n < cells; ++n) {
+        const int c = (start + n) % cells;
+        for (int k = 0; k < kLdAtomTries; ++k) {
+            int p[3];
+            ld_box_atom(f, b, c % na, c / na, k, p);
+            if (ld_mob_point(w, f, plan, p, out)) return 1u;
+        }
+    }
+    return 0u;
+}
+
+std::uint32_t ld_sector_points(const World& w, const GravityFrame& f,
+                               const std::vector<LdPlanned>& plan, std::uint32_t salt,
+                               SpawnPoints& out) {
+    std::uint32_t placed = 0u;
+    for (int sb = 0; sb < kLdDim; sb += kLdMobSector) {
+        for (int sa = 0; sa < kLdDim; sa += kLdMobSector) {
+            for (int t = 0; t < kLdMobTries; ++t) {
+                const std::uint32_t h =
+                    hash3(salt, static_cast<std::uint32_t>(sb * kLdDim + sa),
+                          static_cast<std::uint32_t>(t));
+                const int k = static_cast<int>((h >> 16) % kLdAtomTries);
+                int p[3];
+                p[f.tanA] = (sa + static_cast<int>(h % kLdMobSector)) * kSubDim +
+                            kLdAtomTry[k][0];
+                p[f.tanB] = (sb + static_cast<int>((h >> 8) % kLdMobSector)) * kSubDim +
+                            kLdAtomTry[k][1];
+                p[f.axis] = ld_level_atom(f, kLdMobLevels[(h >> 24) % kLdMobLevelCount]);
+                if (ld_mob_point(w, f, plan, p, out)) {
+                    ++placed;
+                    break;
+                }
+            }
+        }
+    }
+    return placed;
+}
+
 }
 
 LaundryRect laundry_s2_rect(int number, std::uint32_t seed) {
@@ -955,85 +1261,35 @@ std::uint32_t laundry_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
 std::uint32_t laundry_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     std::uint32_t count = 0u;
     std::uint32_t idx = 0u;
-
-    auto decl = [&](int x, int y, int z, int sx, int sy, int sz,
-                    std::uint16_t tags,
-                    const std::array<std::int16_t, kVerbCount>& v) {
-        RoomBox b;
-        b.x = static_cast<std::uint8_t>(wrap_macro(x));
-        b.y = static_cast<std::uint8_t>(wrap_macro(y));
-        b.z = static_cast<std::uint8_t>(z);
-        b.sx = static_cast<std::uint8_t>(sx);
-        b.sy = static_cast<std::uint8_t>(sy);
-        b.sz = static_cast<std::uint8_t>(sz);
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, idx++, tags);
-        if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom)
-            ++count;
-    };
-
-    std::array<std::int16_t, kVerbCount> vWash{};
-    vWash[kVerbStore] = 20;
-    vWash[kVerbDrink] = 8;
-    vWash[kVerbShelter] = 8;
-
-    std::array<std::int16_t, kVerbCount> vDry{};
-    vDry[kVerbShelter] = 24;
-    vDry[kVerbStore] = 12;
-
-    std::array<std::int16_t, kVerbCount> vShower{};
-    vShower[kVerbShelter] = 16;
-    vShower[kVerbToilet] = 10;
-    vShower[kVerbSocial] = 6;
-
-    std::array<std::int16_t, kVerbCount> vSteam{};
-    vSteam[kVerbShelter] = 16;
-    vSteam[kVerbSocial] = 6;
-
-    std::array<std::int16_t, kVerbCount> vSan{};
-    vSan[kVerbShelter] = 48;
-    vSan[kVerbStore] = 20;
-    vSan[kVerbDrink] = 10;
-    vSan[kVerbToilet] = 14;
-
-    std::array<std::int16_t, kVerbCount> vStash{};
-    vStash[kVerbStore] = 24;
-
-    std::array<std::int16_t, kVerbCount> vPost{};
-    vPost[kVerbStore] = 20;
-    vPost[kVerbEat] = 8;
-    vPost[kVerbDrink] = 10;
-    vPost[kVerbToilet] = 14;
-    vPost[kVerbSleep] = 6;
-
-    std::array<std::int16_t, kVerbCount> vCrawl{};
-    vCrawl[kVerbStore] = 12;
-
-    std::array<std::int16_t, kVerbCount> vDrain{};
-    vDrain[kVerbStore] = 10;
-
-    decl(28, 28, kLdGroundZ, 11, 11, 4, 0u, vWash);
-    decl(92, 28, kLdGroundZ, 11, 11, 4, 0u, vWash);
-    decl(28, 92, kLdGroundZ, 11, 11, 4, 0u, vWash);
-    decl(92, 92, kLdGroundZ, 11, 11, 4, 0u, vWash);
-    decl(28, 28, kLdDeckZ, 10, 10, 3, 0u, vDry);
-    decl(51, 11, kLdGroundZ, 24, 6, 4, 0u, vShower);
-    decl(51, 110, kLdGroundZ, 24, 6, 4, 0u, vShower);
-    decl(45, 59, kLdLoftZ, 10, 10, 3, 0u, vSteam);
-    decl(73, 59, kLdLoftZ, 10, 10, 3, 0u, vSteam);
-    decl(13, 25, kLdGroundZ, 6, 6, 4, kRoomTagHermetic, vSan);
-    decl(70, 70, kLdGroundZ, 7, 7, 4, 0u, vPost);
-    decl(38, 48, kLdGroundZ, 54, 2, 1, 0u, vCrawl);
-    decl(61, 61, 1, 6, 6, 2, 0u, vDrain);
-
-    const LdRect s1 = ld_pick_s1(number, seed);
-    decl(s1.x0, s1.y0, kLdGroundZ, s1.x1 - s1.x0 + 1, s1.y1 - s1.y0 + 1, 4, 0u,
-         vStash);
-    const LaundryRect s2 = ld_pick_s2(number, seed);
-    decl(s2.x0, s2.y0, kLdGroundZ, s2.x1 - s2.x0 + 1, s2.y1 - s2.y0 + 1, 4, 0u,
-         vStash);
-
+    ld_room_plan(number, seed,
+                 [&](const RoomBox& b, std::uint16_t tags,
+                     const std::array<std::int16_t, kVerbCount>& v, std::uint8_t) {
+                     const std::uint16_t owner =
+                         floor_room_owner(seed, number, idx++, tags);
+                     if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom)
+                         ++count;
+                 });
     return count;
+}
+
+std::uint32_t laundry_points(const World& world, int number, std::uint32_t seed,
+                             SpawnPoints& out) {
+    const GravityFrame f = regime_frame(kLaundryGravity);
+    std::vector<LdPlanned> plan;
+    ld_room_plan(number, seed,
+                 [&](const RoomBox& b, std::uint16_t,
+                     const std::array<std::int16_t, kVerbCount>&, std::uint8_t use) {
+                     plan.push_back(LdPlanned{b, use});
+                 });
+    const std::uint32_t salt = hash2(seed, static_cast<std::uint32_t>(number));
+    std::uint32_t placed = 0u;
+    for (std::size_t i = 0; i < plan.size(); ++i) {
+        const std::uint32_t rs = hash2(salt, static_cast<std::uint32_t>(i));
+        placed += plan[i].use == kLdHome
+                      ? ld_home_points(world, f, plan[i].box, rs, out)
+                      : ld_tech_point(world, f, plan, plan[i].box, rs, out);
+    }
+    return placed + ld_sector_points(world, f, plan, salt, out);
 }
 
 }
