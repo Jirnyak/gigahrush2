@@ -42,7 +42,7 @@ class EventBus;
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 77u;
+inline constexpr std::uint32_t kSaveVersion = 78u;
 
 
 enum class SaveError : std::uint8_t {
@@ -228,7 +228,7 @@ struct FloorModuleKey {
 };
 
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u; // 'G','H','2','F'
-inline constexpr std::uint32_t kFloorFileVersion = 32u;
+inline constexpr std::uint32_t kFloorFileVersion = 33u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 

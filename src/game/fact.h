@@ -30,8 +30,8 @@ struct Fact {
     std::uint8_t pad_ = 0;
 };
 
-// LE wire width without padding: 8+4+4+(1+1+2+4)+4+4+4+4+2+1+1.
-inline constexpr std::size_t kFactWire = 44;
+// LE wire width without padding: 8+4+4+(1+1+2+4)+4+4+4+4+2+1+1+1.
+inline constexpr std::size_t kFactWire = 45;
 
 constexpr bool fact_running(const Fact& f, std::uint64_t now) {
     return f.tick <= now && (f.duration == kFactForever || now - f.tick < f.duration);

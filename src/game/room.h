@@ -53,19 +53,6 @@ struct RoomRecord {
     std::uint16_t occupants = 0;  // текущая занятость (живых тел внутри + в пути)
 };
 
-// Композитный фасад для тестов и легаси-вызовов (строго 184 Б: kVerbCount == 28).
-struct Room {
-    std::uint16_t tags = 0;
-    std::uint16_t owner = 0;
-    // Знак: плюс — здесь лечили, минус — били, грабили, убивали; выцветает к нулю
-    std::int16_t rep = 0;
-    std::uint32_t boxFirst = 0; // композиция: боксы в общем пуле FloorRooms
-    std::uint16_t boxCount = 0;
-    std::uint16_t cells = 0;    // Σ проштампованных клеток (вместимость, гейты)
-    std::int16_t declared[kVerbCount] = {};
-    std::int32_t supply[kVerbCount] = {};
-};
-
 // Ребро 8: (128/8)³ = 4096 бинов дёшево судятся потолками; ребро 4 дало бы ×8 бинов ради 4 клеток
 inline constexpr int kRoomBinShift = 3;
 inline constexpr int kRoomBinEdge = 1 << kRoomBinShift;        // 8 клеток = 16 м
@@ -86,9 +73,6 @@ inline constexpr std::uint32_t kRoomBodiesPerCell = 4;
 
 inline std::uint32_t room_capacity(std::uint16_t cells) noexcept {
     return static_cast<std::uint32_t>(cells) * kRoomBodiesPerCell;
-}
-inline std::uint32_t room_capacity(const Room& r) noexcept {
-    return room_capacity(r.cells);
 }
 inline std::uint32_t room_capacity(const RoomFeature& f) noexcept {
     return room_capacity(f.cells);
@@ -260,10 +244,6 @@ inline bool spawn_point(SpawnPoints& pts, Place at, SpawnWho who,
     return true;
 }
 
-inline bool room_offers(const Room* r, VerbId v) {
-    return r != nullptr && v < kVerbCount &&
-           (r->declared[v] > 0 || r->supply[v] > 0);
-}
 inline bool room_offers(const FloorRooms& fr, RoomId id, VerbId v) noexcept {
     if (id == kNoRoom || v >= kVerbCount) return false;
     return fr.room_declared(id)[v] > 0 || fr.room_supply(id)[v] > 0;
@@ -278,7 +258,6 @@ inline bool room_offers(const FloorRooms& fr, RoomId id, VerbId v) noexcept {
 GIGA_ROW_BYTES(giga::game::RoomBox, 6);
 GIGA_ROW_BYTES(giga::game::RoomFeature, 16);
 GIGA_ROW_BYTES(giga::game::RoomRecord, 8);
-GIGA_ROW_BYTES(giga::game::Room, 184);
 GIGA_ROW_BYTES(giga::game::SpawnPoint, 8);
 
 GIGA_PO2(giga::game::kRoomBinDim);

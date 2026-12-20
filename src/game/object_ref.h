@@ -43,9 +43,15 @@ struct Deed {
     ObjectRef object{};
     std::uint32_t amount = 0;
     VerbId verb = kVerbNone;
-    std::uint8_t pad_[3]{};
+    VerbId said = kVerbNone;
+    std::uint8_t pad_[2]{};
     friend constexpr bool operator==(const Deed&, const Deed&) = default;
 };
 static_assert(sizeof(Deed) == 16);
+
+constexpr Deed say_deed(const Deed& phrase) {
+    return Deed{phrase.object, phrase.amount, kVerbSay, phrase.verb};
+}
+constexpr Deed said_phrase(const Deed& say) { return Deed{say.object, say.amount, say.said}; }
 
 }

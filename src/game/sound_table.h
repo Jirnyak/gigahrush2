@@ -8,7 +8,7 @@
 
 namespace giga::game {
 
-inline constexpr std::uint8_t kSoundCount = 86u;
+inline constexpr std::uint8_t kSoundCount = 87u;
 inline constexpr std::uint8_t kSoundPartialMax = 8u;
 inline constexpr std::uint8_t kSoundTakeMax = 16u;
 
@@ -99,6 +99,7 @@ enum class SoundRow : std::uint8_t {
     ImpactMetal,
     ImpactWood,
     ImpactGlass,
+    Voice,
     Count
 };
 
@@ -300,6 +301,8 @@ inline constexpr SoundDef kSoundDefs[kSoundCount] = {
     {"impact_wood", 64.0f, 320u, 2u, 3u, {"sfx/wood_break_01.wav", "sfx/wood_break_02.wav", "sfx/wood_break_03.wav"}, 220.0f, 0.9f, 0.14f, 42.0f, 240u, 0.06f, 1.8f, 120.0f, 3u, {{1.0f, 0.2f, 36.0f}, {2.5f, 0.12f, 20.0f}, {4.2f, 0.07f, 12.0f}}},
     // melee: удар пули или обломка по стеклу, лампе и кафелю: резкий хруст и осыпь, 72 дБА при 100 Дж (пуля АК ~76 дБ)
     {"impact_glass", 72.0f, 450u, 2u, 4u, {"sfx/glass_shatter_01.wav", "sfx/glass_shatter_02.wav", "sfx/glass_shatter_03.wav", "sfx/glass_shatter_04.wav"}, 1950.0f, 0.95f, 0.18f, 70.0f, 340u, 0.06f, 1.8f, 100.0f, 4u, {{1.0f, 0.2f, 55.0f}, {1.73f, 0.16f, 40.0f}, {2.9f, 0.12f, 28.0f}, {4.3f, 0.08f, 18.0f}}},
+    // body: голос: сказанная фраза обычной речью, 60 дБА на 1 м (разговорная речь 55–65 дБА); основной тон взрослого 85–180 Гц, к концу фразы тон падает; записи нет — звучит синтез строки
+    {"voice", 60.0f, 1200u, 6u, 0u, {}, 140.0f, 0.95f, 0.04f, 200.0f, 900u, 0.06f, 2.0f, 0.0f, 4u, {{1.0f, 0.1f, 400.0f}, {2.0f, 0.07f, 300.0f}, {3.0f, 0.05f, 250.0f}, {4.0f, 0.03f, 200.0f}}},
 };
 
 inline const SoundDef& sound_def(SoundRow r) {

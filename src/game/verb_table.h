@@ -66,8 +66,9 @@ inline constexpr VerbId kVerbAnomaly = 24;  // мир начинает аном�
 inline constexpr VerbId kVerbSamosborEnd = 25;  // факт конца самосбора в ленте этажа (Б27): гасит сирену-навес; окно памяти — самая короткая пауза до следующей волны
 inline constexpr VerbId kVerbPlay = 26;  // деяние: сыграть сеанс программы — объект строка programs.csv, сколько — выигрыш; исход сеанса с победителем ложится этим деянием; patience не читается — деяние не хотят
 inline constexpr VerbId kVerbGrantPerk = 27;  // деяние: дать перк — объект строка perks.csv; та же take_perk, что при росте уровня; дарёный перк очка не просит
+inline constexpr VerbId kVerbSay = 28;  // деяние: сказать фразу — второй глагол деяния и его объект со «сколько» несут сказанную фразу целиком; цены и опыта нет, в летопись не идёт; слышит его восприятие; patience не читается — деяние не хотят
 
-inline constexpr std::size_t kVerbCount = 28;
+inline constexpr std::size_t kVerbCount = 29;
 
 // Patience x1000 (S13.5), CSV column patience_e3.
 inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
@@ -99,6 +100,7 @@ inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
     0,  // samosbor_end
     1000,  // play
     1000,  // grant_perk
+    1000,  // say
 };
 
 // СПРОС ОТ НУЖД (У1.9): какая нужда, вес и пол питают глагол в data/verbs.csv.
@@ -138,6 +140,7 @@ inline constexpr std::uint8_t kVerbNeedMask[kVerbCount] = {
     0x00u,  // samosbor_end (none)
     0x00u,  // play (none)
     0x00u,  // grant_perk (none)
+    0x00u,  // say (none)
 };
 
 inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
@@ -169,6 +172,7 @@ inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
     0,  // samosbor_end
     0,  // play
     0,  // grant_perk
+    0,  // say
 };
 
 inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
@@ -200,6 +204,7 @@ inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
     0,  // samosbor_end
     0,  // play
     0,  // grant_perk
+    0,  // say
 };
 
 // ЦЕНЫ ДЕЯНИЙ (CANON S19.2) — колонки CSV, кодоген как materials.csv:
@@ -237,6 +242,7 @@ inline constexpr std::int8_t kVerbRelDelta[kVerbCount] = {
     0,  // samosbor_end
     0,  // play
     0,  // grant_perk
+    0,  // say
 };
 
 inline constexpr std::int16_t kVerbRepDelta[kVerbCount] = {
@@ -268,6 +274,7 @@ inline constexpr std::int16_t kVerbRepDelta[kVerbCount] = {
     0,  // samosbor_end
     0,  // play
     0,  // grant_perk
+    0,  // say
 };
 
 inline constexpr std::uint16_t kVerbTurfMultE3[kVerbCount] = {
@@ -299,6 +306,7 @@ inline constexpr std::uint16_t kVerbTurfMultE3[kVerbCount] = {
     1000,  // samosbor_end
     1000,  // play
     1000,  // grant_perk
+    1000,  // say
 };
 
 inline constexpr std::uint16_t kVerbVictimMultE3[kVerbCount] = {
@@ -330,6 +338,7 @@ inline constexpr std::uint16_t kVerbVictimMultE3[kVerbCount] = {
     1000,  // samosbor_end
     1000,  // play
     1000,  // grant_perk
+    1000,  // say
 };
 
 // ЗВУК ДЕЯНИЯ — колонка sound: строка sounds.csv по имени; Count — деяние беззвучно.
@@ -362,6 +371,7 @@ inline constexpr SoundRow kVerbSound[kVerbCount] = {
     SoundRow::Count,  // samosbor_end
     SoundRow::Count,  // play
     SoundRow::Count,  // grant_perk
+    SoundRow::Voice,  // say
 };
 
 // ЦЕНА ОПЫТА деяния (markoaudit/plans/verbs-xp.md О1) — колонка xp. База до
@@ -396,6 +406,7 @@ inline constexpr std::uint16_t kVerbXp[kVerbCount] = {
     0,  // samosbor_end
     0,  // play
     0,  // grant_perk
+    0,  // say
 };
 
 // Б28 ЭТАП 1 (§1): словарь исполнения глагола — класс исполнения (как
@@ -433,6 +444,7 @@ inline constexpr VerbSteer kVerbSteer[kVerbCount] = {
     VerbSteer::None,  // samosbor_end
     VerbSteer::None,  // play
     VerbSteer::None,  // grant_perk
+    VerbSteer::None,  // say
 };
 
 inline constexpr std::int16_t kVerbBaseW[kVerbCount] = {
@@ -464,6 +476,7 @@ inline constexpr std::int16_t kVerbBaseW[kVerbCount] = {
     0,  // samosbor_end
     0,  // play
     0,  // grant_perk
+    0,  // say
 };
 
 inline constexpr std::int16_t kVerbUrgentW[kVerbCount] = {
@@ -495,6 +508,7 @@ inline constexpr std::int16_t kVerbUrgentW[kVerbCount] = {
     0,  // samosbor_end
     0,  // play
     0,  // grant_perk
+    0,  // say
 };
 
 inline constexpr std::int16_t kVerbThreatW[kVerbCount] = {
@@ -526,6 +540,7 @@ inline constexpr std::int16_t kVerbThreatW[kVerbCount] = {
     0,  // samosbor_end
     0,  // play
     0,  // grant_perk
+    0,  // say
 };
 
 // TTL факта памяти этого глагола, секунд (0 = глагол памяти не заводит).
@@ -558,6 +573,7 @@ inline constexpr std::uint16_t kVerbMemTtlS[kVerbCount] = {
     0,  // samosbor_end
     0,  // play
     0,  // grant_perk
+    0,  // say
 };
 
 inline constexpr VerbDoor kVerbDoor[kVerbCount] = {
@@ -589,6 +605,7 @@ inline constexpr VerbDoor kVerbDoor[kVerbCount] = {
     VerbDoor::None,  // samosbor_end
     VerbDoor::Session,  // play
     VerbDoor::Perk,  // grant_perk
+    VerbDoor::None,  // say
 };
 
 // «Нет назначенного глагола» — 0xFF-стиль прежнего kIntentNone (решение
@@ -625,6 +642,7 @@ inline constexpr const char* kVerbIds[kVerbCount] = {
     "samosbor_end",
     "play",
     "grant_perk",
+    "say",
 };
 
 // Display names — text for the player, never a lookup key (S13.9).
@@ -657,6 +675,7 @@ inline constexpr const char* kVerbNames[kVerbCount] = {
     "самосбор отгулял",
     "сыграть",
     "дать перк",
+    "сказать",
 };
 
 // Каналы дрожжа скоринга (бывш. kIntentScoreChannel): "score:" + id.
@@ -691,6 +710,7 @@ inline constexpr const char* kVerbScoreChannel[kVerbCount] = {
     "score:samosbor_end",
     "score:play",
     "score:grant_perk",
+    "score:say",
 };
 
 } // namespace giga::game

@@ -238,6 +238,11 @@ bool ref_valid(const ObjectRef& o) {
            (o.kind == ObjectKind::Row ? o.table < RowTable::Count : o.table == RowTable{});
 }
 
+bool fact_deed_valid(const Deed& d) {
+    return d.verb < kVerbCount && (d.said < kVerbCount || d.said == kVerbNone) &&
+           ref_valid(d.object);
+}
+
 template <class Ar, class F>
 void visit_fact(Ar& ar, F& f) {
     ar.u64(f.tick);
@@ -250,6 +255,7 @@ void visit_fact(Ar& ar, F& f) {
     ar.u32(f.cell);
     ar.i16(f.floor);
     ar.u8(f.what.verb);
+    ar.u8(f.what.said);
     ar.u8(f.flags);
 }
 
@@ -637,7 +643,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     tmp.facts.resize(h.factCount);
     for (std::uint32_t i = 0; i < h.factCount; ++i) {
         visit_fact(r, tmp.facts[i]);
-        if (tmp.facts[i].what.verb >= kVerbCount || !ref_valid(tmp.facts[i].what.object)) {
+        if (!fact_deed_valid(tmp.facts[i].what)) {
             std::fprintf(stderr,
                          "[save] fact %u has invalid verb %u (max %zu) or object (kind=%u table=%u)\n",
                          i, static_cast<unsigned>(tmp.facts[i].what.verb), kVerbCount,
@@ -2216,7 +2222,7 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
             visit_fact(br, f);
             const bool inRow = i == 0 ? cnt == EventBus::kDeedWindowCap || f.seq == 0
                                       : f.seq == ents.deeds[i - 1].seq + 1u;
-            if (!inRow || f.what.verb >= kVerbCount || !ref_valid(f.what.object))
+            if (!inRow || !fact_deed_valid(f.what))
                 return fail(SaveError::SizeMismatch);
         }
     }
