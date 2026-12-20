@@ -546,7 +546,7 @@ int main(int argc, char** argv) {
     game::SaveState runState;
     HudNotes hudNotes;
     game::NeedsTick& needs = core.floor.tally.needs;
-    game::RunLedger& ledger = runState.ledger;
+    game::RunLedger& ledger = passport.ledger;
     bool saveWanted = false;
     bool loadWanted = false;
     bool newRunWanted = false;

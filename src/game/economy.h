@@ -9,6 +9,7 @@
 #include "game/deed.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
+#include "game/world_passport.h"
 
 namespace giga::game {
 
@@ -22,17 +23,6 @@ inline constexpr std::uint8_t kRunFlagModeMask = 0x03u;
 inline constexpr std::uint8_t kRunFlagRunDead = 0x04u;
 inline constexpr std::uint16_t kRunMetaReservedMask = 0x0008u;
 inline constexpr std::uint16_t kDeathCountMax = 4095u;
-
-struct RunLedger {
-    std::int32_t deepestFloor = 0; // подписанный: подвал [-127, +127] — та половина, что важна
-    std::uint8_t deepestBand = 0;
-    std::uint8_t runFlags = 0;
-    std::uint16_t deathCount = 0;
-};
-static_assert(sizeof(RunLedger) == 8,
-              "RunLedger — глубина рана, сейв пинит его размер; рост — руками "
-              "вместе с kSaveVersion в той же правке");
-static_assert(alignof(RunLedger) == 4);
 
 inline DeathMode death_mode_from_int(int v) noexcept {
     if (v == static_cast<int>(DeathMode::Reincarnate)) return DeathMode::Reincarnate;

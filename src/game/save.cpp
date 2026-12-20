@@ -472,7 +472,7 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     bw.u64(st.passport.tick);
     bw.i32(st.passport.floor);
     bw.u32(st.passport.seat);
-    visit_ledger(bw, st.ledger);
+    visit_ledger(bw, st.passport.ledger);
     {
         const std::size_t at = body.size();
         body.resize(at + kCraftingWire);
@@ -521,7 +521,7 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     h.desireCount = static_cast<std::uint32_t>(st.desires.size());
     h.journalCount = static_cast<std::uint32_t>(st.triggerJournal.size());
     h.ledgerBytes = static_cast<std::uint16_t>(sizeof(RunLedger));
-    h.runMeta = pack_run_meta_u16(st.ledger);
+    h.runMeta = pack_run_meta_u16(st.passport.ledger);
     h.needsBytes = static_cast<std::uint16_t>(sizeof(Needs));
     h.invBytes = static_cast<std::uint16_t>(sizeof(Inventory));
     h.payloadBytes = static_cast<std::uint32_t>(body.size());
@@ -617,8 +617,8 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     r.u64(tmp.passport.tick);
     r.i32(tmp.passport.floor);
     r.u32(tmp.passport.seat);
-    visit_ledger(r, tmp.ledger);
-    if (!unpack_run_meta_u16(tmp.ledger, h.runMeta))
+    visit_ledger(r, tmp.passport.ledger);
+    if (!unpack_run_meta_u16(tmp.passport.ledger, h.runMeta))
         return fail(SaveError::LayoutMismatch);
     {
         const std::size_t pos = r.at();

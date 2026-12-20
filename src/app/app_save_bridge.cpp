@@ -76,7 +76,7 @@ SlotMetaInfo build_slot_meta(const game::SaveState& snap,
     meta.simTick = snap.passport.tick;
     std::snprintf(meta.reason, sizeof meta.reason, "%s",
                   (reasonTag && reasonTag[0] != '\0') ? reasonTag : "run");
-    meta.runDead = game::run_dead(snap.ledger);
+    meta.runDead = game::run_dead(snap.passport.ledger);
     meta.valid = true;
     return meta;
 }
@@ -112,9 +112,9 @@ void mark_run_dead_on_disk(SaveBridgeCtx& ctx, LiftRideState& lift) {
         game::SaveState deadSnap{};
         game::SaveError err = game::SaveError::None;
         if (FloorIoState::read_run(deadSnap, runPath, err)) {
-            game::set_death_mode(deadSnap.ledger, game::death_mode(ctx.ledger));
-            game::set_run_dead(deadSnap.ledger, true);
-            deadSnap.ledger.deathCount = ctx.ledger.deathCount;
+            game::set_death_mode(deadSnap.passport.ledger, game::death_mode(ctx.ledger));
+            game::set_run_dead(deadSnap.passport.ledger, true);
+            deadSnap.passport.ledger.deathCount = ctx.ledger.deathCount;
             (void)ctx.floorIo.commit_run(deadSnap, ctx.tower.deltas);
             std::vector<std::uint8_t> deadBytes;
             game::save_write(deadSnap, deadBytes);
@@ -608,7 +608,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
         std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
         return;
     }
-    if (game::run_dead(in.ledger)) {
+    if (game::run_dead(in.passport.ledger)) {
         if (ctx.saveLine && ctx.saveLineCap > 0)
             std::snprintf(ctx.saveLine, ctx.saveLineCap,
                           "загрузка отклонена: забег закрыт (режим «Одна жизнь»)");
@@ -656,6 +656,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     }
     ctx.floorIo.read_deltas(ctx.tower.floors, ctx.tower.deltas);
     ctx.simTick = ctx.runState.passport.tick;
+    ctx.ledger = ctx.runState.passport.ledger;
     const game::NpcId pid = ctx.pool.handle_valid(ctx.runState.passport.seat)
                                 ? game::npc_handle_id(ctx.runState.passport.seat)
                                 : game::kInvalidNpc;

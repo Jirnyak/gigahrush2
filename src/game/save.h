@@ -247,7 +247,6 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
 
 struct SaveState {
     WorldPassport passport{};
-    RunLedger ledger{};
     CraftingState craft{};
     std::uint32_t kills = 0;
     FastTravelState fastTravel{};
