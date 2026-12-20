@@ -208,6 +208,8 @@ struct FloorEntityState {
     bool bodies = false;
     std::vector<MobBodyRecord> mobs;
     std::vector<ResidentBodyRecord> residents;
+    std::vector<Fact> deeds;
+    std::uint32_t deedsUnread = 0;
 };
 
 // Проводные ширины записей. Якорь: клетка 3×u8 (макро-координаты — байты по
@@ -226,17 +228,17 @@ struct FloorModuleKey {
 };
 
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u; // 'G','H','2','F'
-inline constexpr std::uint32_t kFloorFileVersion = 31u;
+inline constexpr std::uint32_t kFloorFileVersion = 32u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 
 struct FloorRooms;
 
-// leaving: страницы вещества уводятся из w, кодировка идёт в фоне — w после этого только под выгрузку; живые тела пишет только свёртка без ухода
+// leaving: страницы вещества уводятся из w, кодировка идёт в фоне — w после этого только под выгрузку; живые тела и окно деяний пишет только свёртка без ухода
 std::shared_future<void> floor_fold(Registry& reg, World& w, LayerId layer,
                                     int floorNumber, const FloorRooms& rooms,
-                                    const FloorModuleKey& key, FloorDeltas& deltas,
-                                    bool leaving);
+                                    const EventBus& bus, const FloorModuleKey& key,
+                                    FloorDeltas& deltas, bool leaving);
 
 bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
                      std::int32_t* floorOut = nullptr, SaveError* err = nullptr,

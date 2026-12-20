@@ -80,6 +80,17 @@ public:
         deedNext_ = 0;
         deedRead_ = 0;
     }
+    void deeds_load(const Fact* f, std::uint32_t n, std::uint32_t unread) {
+        deeds_forget();
+        if (deeds_.empty() || n == 0) return;
+        for (std::uint32_t i = 0; i < n; ++i) {
+            const std::uint32_t at = f[i].seq & (kDeedWindowCap - 1u);
+            deeds_[at] = f[i];
+            deedActors_[at] = Entity{entt::null};
+        }
+        deedNext_ = f[n - 1].seq + 1u;
+        deedRead_ = deedNext_ - unread;
+    }
 
     std::uint32_t epoch() const { return epoch_; }
 

@@ -594,7 +594,8 @@ bool FloorStreamer::take_raised(const FloorRegistry& reg, int number, FloorRaise
 }
 
 void FloorStreamer::fold(LevelStack& stack, const FloorRegistry& reg, Registry& ecs,
-                         const FloorRooms& rooms, int number, bool leaving) {
+                         const FloorRooms& rooms, const EventBus& bus, int number,
+                         bool leaving) {
     const FloorRow* row = column_ != nullptr ? column_->at(number) : nullptr;
     const LayerId layer = reg.layer_at(number);
     if (row == nullptr || deltas_ == nullptr || layer == kInvalidLayer ||
@@ -604,7 +605,7 @@ void FloorStreamer::fold(LevelStack& stack, const FloorRegistry& reg, Registry& 
     const FloorModuleKey key{static_cast<std::uint8_t>(row->kind), row->seed,
                              module_gen_version(row->kind)};
     const auto t0 = std::chrono::steady_clock::now();
-    fold_ = floor_fold(ecs, stack.layer(layer), layer, number, rooms, key, *deltas_,
+    fold_ = floor_fold(ecs, stack.layer(layer), layer, number, rooms, bus, key, *deltas_,
                        leaving);
     if (leaving)
         std::fprintf(stderr, "[lift] leave %d: сбор и увод страниц %.0f ms, свёртка в фоне\n",

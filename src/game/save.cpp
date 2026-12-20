@@ -15,6 +15,7 @@
 #include "game/container.h"
 #include "game/container_kind.h"
 #include "game/embody.h"
+#include "game/event_bus.h"
 #include "game/floor_gen.h"
 #include "game/item_instance.h"
 #include "game/item_need.h"
@@ -1011,6 +1012,11 @@ void floor_things_raise(Registry& reg, const World& world, LayerId layer,
                  "%zu pickups, %zu debris, %zu room deltas\n",
                  floorNumber, np, ents.corpses.size(), ents.pickups.size(),
                  ents.debris.size(), ents.roomDeltas.size());
+    if (!ents.bodies) return;
+    bus.deeds_load(ents.deeds.data(), static_cast<std::uint32_t>(ents.deeds.size()),
+                   ents.deedsUnread);
+    std::fprintf(stderr, "[persist] этаж %d, окно деяний из слепка: %zu, не прочитано %u\n",
+                 floorNumber, ents.deeds.size(), ents.deedsUnread);
 }
 
 void floor_things_by_seed(const World& world, const FloorRooms& rooms, FloorKind kind,
@@ -1989,6 +1995,9 @@ static void floor_file_write(const World& w, int floorNumber,
             write_records_sorted(
                 bw, e.residents,
                 [](Writer& w2, ResidentBodyRecord& r) { visit_resident_body(w2, r); });
+            bw.u32(static_cast<std::uint32_t>(e.deeds.size()));
+            bw.u32(e.deedsUnread);
+            for (const Fact& f : e.deeds) visit_fact(bw, f);
         }
     }
     {
@@ -2029,11 +2038,17 @@ static void floor_file_write(const World& w, int floorNumber,
 
 std::shared_future<void> floor_fold(Registry& reg, World& w, LayerId layer,
                                     int floorNumber, const FloorRooms& rooms,
-                                    const FloorModuleKey& key, FloorDeltas& deltas,
-                                    bool leaving) {
+                                    const EventBus& bus, const FloorModuleKey& key,
+                                    FloorDeltas& deltas, bool leaving) {
     auto ents = std::make_shared<FloorEntityState>();
     gather_floor_entities(reg, layer, floorNumber, *ents, &rooms, !leaving);
     if (!leaving) {
+        const std::uint32_t next = bus.deeds_end();
+        const std::uint32_t kept =
+            next < EventBus::kDeedWindowCap ? next : EventBus::kDeedWindowCap;
+        ents->deeds.reserve(kept);
+        for (std::uint32_t s = next - kept; s != next; ++s) ents->deeds.push_back(bus.deed(s));
+        ents->deedsUnread = next - bus.deeds_begin();
         std::vector<std::uint8_t> bytes;
         floor_file_write(w, floorNumber, bytes, ents.get(), &key);
         deltas.put(floorNumber, std::move(bytes));
@@ -2187,6 +2202,21 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
             return fail(SaveError::SizeMismatch);
         ents.residents.resize(cnt);
         for (ResidentBodyRecord& rec : ents.residents) visit_resident_body(br, rec);
+        if (!take(8)) return fail(SaveError::SizeMismatch);
+        br.u32(cnt);
+        br.u32(ents.deedsUnread);
+        if (cnt > EventBus::kDeedWindowCap || ents.deedsUnread > cnt ||
+            !take(static_cast<std::size_t>(cnt) * kFactWire))
+            return fail(SaveError::SizeMismatch);
+        ents.deeds.resize(cnt);
+        for (std::uint32_t i = 0; i < cnt; ++i) {
+            Fact& f = ents.deeds[i];
+            visit_fact(br, f);
+            const bool inRow = i == 0 ? cnt == EventBus::kDeedWindowCap || f.seq == 0
+                                      : f.seq == ents.deeds[i - 1].seq + 1u;
+            if (!inRow || f.what.verb >= kVerbCount || !ref_valid(f.what.object))
+                return fail(SaveError::SizeMismatch);
+        }
     }
 
     const std::size_t geoOff = blobBytes - left;

@@ -1171,7 +1171,7 @@ FloorUp core_floor_up(Core& c, int floor, NpcId seat) {
 
 void core_floor_fold(Core& c, bool leaving) {
     ActiveFloor& f = c.floor;
-    c.streamer.fold(f.stack, c.tower.registry, f.reg, f.rooms, f.number, leaving);
+    c.streamer.fold(f.stack, c.tower.registry, f.reg, f.rooms, f.bus, f.number, leaving);
     if (leaving) f.bus.deeds_forget();
 }
 

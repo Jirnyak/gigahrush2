@@ -20,6 +20,7 @@
 namespace giga::game {
 
 struct FloorEntityState;
+class EventBus;
 
 struct FloorRaised {
     FloorRooms zones;
@@ -56,7 +57,7 @@ public:
 
     // leaving: страницы вещества уводятся из слоя, кодировка идёт в фоне — слой после этого только под выгрузку
     void fold(LevelStack& stack, const FloorRegistry& reg, Registry& ecs,
-              const FloorRooms& rooms, int number, bool leaving);
+              const FloorRooms& rooms, const EventBus& bus, int number, bool leaving);
     void fold_wait();
     bool fold_ready() const;
 
