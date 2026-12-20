@@ -22,7 +22,8 @@
               этаж объекта — этаж записи в момент срабатывания
   amount    — «сколько»: целое 0..4294967295
   duration_s — сколько секунд идёт запись плана; 0 — запись ложится фактом тем же тиком.
-              Глаголу с длящейся дверью (door = anomaly) нужна длительность больше нуля
+              Глаголу с длящейся дверью (door = anomaly) нужна длительность больше нуля;
+              глагол с дверью тела (deal, session, perk) строка мира не говорит
   repeat    — once | every | cooldown:<тиков>
   enabled   — 0/1
 
@@ -35,6 +36,7 @@ import re
 import sys
 
 import cond_rows
+from gen_verb_table import BODY_DOORS
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "triggers.csv")
@@ -190,6 +192,9 @@ def main():
         if not duration.isdigit():
             die("%s: duration_s %r is not a whole number of seconds" % (rid, duration))
         door = (verbs[verb]["door"] or "").strip()
+        if door in BODY_DOORS:
+            die("%s: verb %r runs through body door %r — a plan record has neither a "
+                "partner nor a bag; only a dialogue answer says it" % (rid, verb, door))
         if door != "none" and int(duration) == 0:
             die("%s: verb %r runs through door %r while its plan record lasts — "
                 "duration_s must be above zero" % (rid, verb, door))

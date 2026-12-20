@@ -29,6 +29,7 @@
 #include "game/loot.h"
 #include "game/prop_light.h"
 #include "game/prop_system.h"
+#include "game/program_table.h"
 #include "game/verb_table.h"
 #include "sim/physics.h"
 #include "sim/rigid.h"
@@ -401,6 +402,7 @@ static std::uint32_t row_table_fingerprint() {
     for (std::size_t i = 0; i < kVerbCount; ++i) h = fnv1a_cstr(h, kVerbIds[i]);
     for (std::size_t i = 0; i < kPersonSlots; ++i) h = fnv1a_cstr(h, slot_name(slot_of_row(i)));
     for (std::size_t i = 0; i < kAnomalyCount; ++i) h = fnv1a_cstr(h, kAnomalies[i].id);
+    for (std::size_t i = 0; i < kProgramCount; ++i) h = fnv1a_cstr(h, kProgramIds[i]);
     return h;
 }
 
@@ -429,7 +431,7 @@ const char* save_error_text(SaveError e) {
         case SaveError::SizeMismatch:      return "save header contradicts its payload";
         case SaveError::BadChecksum:       return "save file is corrupt";
         case SaveError::ModuleChanged:     return "floor module changed since this snapshot";
-        case SaveError::RowTableChanged:   return "data/{effects,perks,quests,craft_axes,actions,verbs,anomalies}.csv rows changed";
+        case SaveError::RowTableChanged:   return "data/{effects,perks,quests,craft_axes,actions,verbs,anomalies,programs}.csv rows changed";
         case SaveError::FloorTableChanged: return "data/{materials,props,interactables,lights,containers,floors,items,mobs}.csv rows changed";
         default:                           return "unknown save error";
     }

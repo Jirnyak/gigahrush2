@@ -17,7 +17,8 @@
 которого задаёт исполнитель глагола (у аномалии — её модуль: сила); `note`.
 
 Отказы: дубль или не-идентификатор `id`; неизвестный период, глагол, таблица или имя объекта,
-этаж; дата не в том виде, в каком её печатает календарь, или смена года вне календаря;
+этаж; глагол с дверью тела (deal, session, perk); дата не в том виде, в каком её печатает
+календарь, или смена года вне календаря;
 шанс у строки `at`; условие, которого нет или которое мир не может судить; шанс вне 1..1000; длительность вне 0..65535; `amount` не целое в
 0..4294967295.
 
@@ -30,6 +31,7 @@ import re
 import sys
 
 import cond_rows
+from gen_verb_table import BODY_DOORS
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "design_plan.csv")
@@ -156,6 +158,10 @@ def main():
         verb = (r["verb"] or "").strip()
         if verb not in verb_id:
             die("%s: verb %r is not an id in data/verbs.csv" % (rid, verb))
+        door = (verb_rows[verb_id[verb]]["door"] or "").strip()
+        if door in BODY_DOORS:
+            die("%s: verb %r runs through body door %r — a plan record has neither a "
+                "partner nor a bag" % (rid, verb, door))
         try:
             obj = cond_rows.object_ref((r["object"] or "").strip(), tables)[0]
         except cond_rows.CondError as e:
