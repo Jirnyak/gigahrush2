@@ -927,7 +927,7 @@ static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
                      const vec3& at, std::int16_t dmg, float radiusM, float energy,
                      Entity source, DamageChannel channel, std::uint64_t tick,
                      std::uint32_t seedSalt, CarveProposalQueue* carves,
-                     ParticleBurstQueue* particles);
+                     ParticleBurstQueue* particles, CellType hullMat);
 
 // Фитили. Сбор — потом взрыв: detonate() зовёт apply_damage, а тот
 // emplace'ит Dead и может переаллоцировать пулы под view.
@@ -947,6 +947,7 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
         std::uint8_t ch;
         std::uint8_t fillMatId;
         std::uint16_t fillAtoms;
+        std::uint8_t hullMat;
     };
     static thread_local std::vector<Boom> due;
     static thread_local std::vector<Entity> spared;
@@ -963,16 +964,17 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
             continue;
         }
         std::uint16_t eqG = 0, atoms = 0;
-        std::uint8_t fillMat = 0;
+        std::uint8_t fillMat = 0, hullMat = 0;
         if (const PropOf* po = reg.try_get<const PropOf>(e);
             po != nullptr && prop_valid(po->id)) {
             const PropDef& pd = prop_def(po->id);
             eqG = prop_blast_eq_g(pd);
             fillMat = pd.fillMatId;
+            hullMat = pd.matId;
             atoms = prop_fill_atoms(pd);
         }
         due.push_back(Boom{e, tr.pos, eqG, arm.source, arm.channel, fillMat,
-                           atoms});
+                           atoms, hullMat});
     }
     for (const Entity e : spared) reg.remove<ChargeArmed>(e);
     EventBus localBus;
@@ -987,7 +989,7 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
                      charge_radius_m(b.explosiveG),
                      static_cast<float>(b.explosiveG) * kTntJoulePerGram, b.src,
                      static_cast<DamageChannel>(b.ch), tick, seed, carves,
-                     particles);
+                     particles, b.hullMat);
             const std::uint32_t actorTok = noise_actor_token(
                 static_cast<std::uint32_t>(entt::to_integral(b.src)));
             if (noise != nullptr && b.fillMatId < kMaterialStepCount)
@@ -1033,7 +1035,7 @@ static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
               const vec3& at, std::int16_t dmg, float radiusM, float energy,
               Entity source, DamageChannel channel, std::uint64_t tick,
               std::uint32_t seedSalt, CarveProposalQueue* carves,
-              ParticleBurstQueue* particles) {
+              ParticleBurstQueue* particles, CellType hullMat) {
     if (!stack.valid(layer) || radiusM <= 0.0f) return false;
     const MacroGrid& grid = stack.layer(layer).grid();
     const float R = radiusM;
@@ -1150,7 +1152,7 @@ static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
                                                   : regime_up(gr);
         particles->push(at, up, particle_row("spark"), 24, 0, pseed);
         particles->push(at, up * 0.5f, particle_row("debris"), 18,
-                        0, pseed ^ 0x5bf03635u);
+                        hullMat, pseed ^ 0x5bf03635u);
     }
     return landed;
 }
