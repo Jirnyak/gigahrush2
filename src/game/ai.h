@@ -384,12 +384,11 @@ struct AiTick {
 
 std::uint32_t ai_init(Registry& reg, LayerId layer);
 
-class EventBus; // game/event_bus.h — заголовку хватает указателя
 AiTick ai_step(Registry& reg, NpcPool& pool,
                const MacroGrid& grid, LayerId layer, double now, float dt,
                const AiConfig& cfg = {}, AiMemory* mem = nullptr,
                const void* doorsDead = nullptr,
-               const World* world = nullptr, EventBus* bus = nullptr,
+               const World* world = nullptr,
                std::uint64_t tick = 0, const ZoneNav* zones = nullptr);
 
 } // namespace giga::game

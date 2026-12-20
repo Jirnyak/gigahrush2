@@ -473,7 +473,7 @@ std::uint32_t ai_init(Registry& reg, LayerId layer) {
 AiTick ai_step(Registry& reg, NpcPool& pool,
                const MacroGrid& grid, LayerId layer, double now, float dt,
                const AiConfig& cfg, AiMemory* mem,
-               const void* doorsDead, const World* world, EventBus* bus,
+               const void* doorsDead, const World* world,
                std::uint64_t tick, const ZoneNav* zones) {
     AiTick out;
     if (!cfg.enabled) return out;
@@ -481,14 +481,6 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
     const bool useMem = (mem != nullptr) && cfg.memory;
     const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
     if (useMem) {
-        if (bus != nullptr) {
-            const std::size_t evN = bus->size();
-            const Event* evs = bus->events();
-            for (std::size_t i = 0; i < evN; ++i) {
-                if (evs[i].type == EventType::NpcDied && evs[i].a != kInvalidNpc)
-                    mem->forget(evs[i].a);
-            }
-        }
         auto deadView = reg.view<const NpcRef, const Corpse>();
         for (auto de : deadView) {
             const NpcRef& dnr = deadView.get<const NpcRef>(de);

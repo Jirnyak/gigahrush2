@@ -9,7 +9,6 @@ namespace giga::game {
 enum class EventType : std::uint16_t {
     None = 0,
     NpcDied,
-    RelationChanged,
     ItemTransferred,
     // A prop fell out of the world and needs a GPU handoff.
     // a = pos.x, b = pos.y, c = pos.z
@@ -19,7 +18,7 @@ enum class EventType : std::uint16_t {
     Deed,
 };
 
-inline constexpr std::size_t kEventTypeCount = 8;
+inline constexpr std::size_t kEventTypeCount = 7;
 static_assert(static_cast<std::size_t>(EventType::Deed) + 1 ==
                   kEventTypeCount,
               "kEventTypeCount must cover every EventType value");
@@ -76,10 +75,6 @@ private:
     std::uint32_t cycle_[kEventTypeCount] = {};
     std::uint32_t epoch_ = 0;
 };
-
-inline std::uint32_t pack_relation(std::int8_t v) {
-    return static_cast<std::uint32_t>(static_cast<std::int32_t>(v));
-}
 
 inline std::uint32_t pack_event_cell(int cx, int cy, int cz) {
     return (static_cast<std::uint32_t>(cx) & 0xFFu) |

@@ -53,8 +53,6 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         }
     }
 
-    // Снапшот пачки ДО цикла: RelationChanged падают в то же кольцо
-    // (образец relations_drain_deaths — иначе цикл ел бы собственный выход).
     const std::size_t n = bus.size();
     const Event* batch = bus.events();
     constexpr std::size_t kDedupCap = 64;
@@ -199,10 +197,8 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
                 delta = delta * kVerbVictimMultE3[verb] / 1000;
             if (delta == 0) continue;
 
-            const std::int8_t nv = rel.add_mutual(rowA, rowW, delta);
+            (void)rel.add_mutual(rowA, rowW, delta);
             ++out.changes;
-            bus.publish(EventType::RelationChanged, rowA, rowW,
-                        pack_relation(nv), tick);
         }
 
         if (anyWitness) {
