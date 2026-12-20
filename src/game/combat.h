@@ -225,7 +225,8 @@ struct CarveApplied {
 };
 CarveApplied apply_carve_proposal(World& w, const CarveProposal& pr,
                                   CarveScratch& scratch, CarveResult& res,
-                                  std::vector<std::uint32_t>& matterDirty);
+                                  std::vector<std::uint32_t>& matterDirty,
+                                  ParticleBurstQueue* particles);
 
 
 std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,

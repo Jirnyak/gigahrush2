@@ -754,7 +754,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     if (ctx.prof.carveT.carved) {
         const CarveTiming& ct = ctx.prof.carveT;
         const float compSum = ct.sphereMs + ct.lightMatMs + ct.mirrorMarkMs +
-                              ct.patchMs + ct.partMs + ct.anchorMs;
+                              ct.patchMs + ct.anchorMs;
         ctx.prof.frameMark.carveMs =
             ct.siteMs + ct.propSkinMs + ct.lgridMs + ct.flushMs;
         std::fprintf(
@@ -762,7 +762,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             "[carve] total %.2f ms (%zu cells): light_mat %.2f, "
             "prop_skin %.2f, mirror_mark %.2f, "
             "mirror_flush %.2f, lgrid %.2f, sphere %.2f, "
-            "patch %.2f, anchor %.2f, part %.2f, "
+            "patch %.2f, anchor %.2f, "
             "unmeasured %.2f\n",
             static_cast<double>(ct.siteMs + ct.propSkinMs + ct.lgridMs +
                                 ct.flushMs),
@@ -772,7 +772,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             static_cast<double>(ct.flushMs), static_cast<double>(ct.lgridMs),
             static_cast<double>(ct.sphereMs),
             static_cast<double>(ct.patchMs), static_cast<double>(ct.anchorMs),
-            static_cast<double>(ct.partMs),
             static_cast<double>(ct.siteMs - compSum));
     }
     ctx.prof.carveT = CarveTiming{};

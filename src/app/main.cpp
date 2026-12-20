@@ -971,6 +971,7 @@ int main(int argc, char** argv) {
         .rebindCapture = rebindCapture,
         .carveScratch = carveScratch,
         .carveResult = carveResult,
+        .carves = core.floor.combatCarves,
         .player = player,
         .activeLayer = activeLayer,
         .currentFloor = currentFloor,

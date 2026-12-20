@@ -74,19 +74,22 @@ static void destroy_prop_at(Registry& reg, World* world, Entity prop,
     publish_prop_detached(reg, prop, pos, bus);
     if (bursts != nullptr) {
         std::uint16_t matId = 0;
+        std::uint32_t atoms = 1;
         if (reg.all_of<PropMesh>(prop))
             matId = reg.get<PropMesh>(prop).matId;
-        else if (const PropOf* po = reg.try_get<PropOf>(prop);
-                 po && prop_valid(po->id))
-            matId = prop_def(po->id).matId;
+        if (const PropOf* po = reg.try_get<PropOf>(prop); po && prop_valid(po->id)) {
+            const PropDef& d = prop_def(po->id);
+            matId = d.matId;
+            constexpr float kAtomM3 = kVoxelSize * kVoxelSize * kVoxelSize;
+            const float m3 = 1e-9f * static_cast<float>(d.sizeXMm) *
+                             static_cast<float>(d.sizeYMm) * static_cast<float>(d.sizeZMm);
+            atoms = std::max(1u, static_cast<std::uint32_t>(std::ceil(m3 / kAtomM3)));
+        }
         const float iLen = length(impulse);
         const vec3 dir = (std::isfinite(iLen) && iLen > 1e-6f)
-                             ? impulse * (0.35f / iLen)
-                             : gravity_up_or_z(world) * 0.35f;
-        bursts->push(pos, dir, particle_row("shard"), 5,
-                     matId, seed ^ 0xD3B15u);
-        bursts->push(pos, dir, particle_row("dust"), 3,
-                     matId, seed ^ 0xD157u);
+                             ? impulse * (kBurstAim / iLen)
+                             : gravity_up_or_z(world) * kBurstAim;
+        push_broken(*bursts, matId, pos, dir, atoms, seed);
     }
     if (world != nullptr && dirtyCells != nullptr) {
         if (const PropOf* po = reg.try_get<PropOf>(prop);

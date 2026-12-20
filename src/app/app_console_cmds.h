@@ -25,6 +25,7 @@ class InputState;
 struct UiShell;
 namespace game {
 struct BarterOffer;
+struct CarveProposalQueue;
 struct CondView;
 class Console;
 struct ConsoleContext;
@@ -108,6 +109,7 @@ struct ConsoleShellCtx {
 
     CarveScratch& carveScratch;
     CarveResult& carveResult;
+    game::CarveProposalQueue& carves;
 
     Entity& player;
     LayerId activeLayer = kInvalidLayer;
@@ -186,7 +188,6 @@ void poll_sdl_events(ConsoleShellCtx& ctx);
 
 void step_exec_and_console_requests(ConsoleShellCtx& ctx);
 
-void carve_settle(ConsoleShellCtx& ctx, std::uint32_t seed);
 void carve_show(ConsoleShellCtx& ctx, const CarvedVoxel* destroyed, std::size_t nd,
                 const CarvedVoxel* detached, std::size_t nt, std::uint32_t seed);
 

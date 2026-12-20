@@ -658,12 +658,16 @@ const SubVoxelAnchor& end_anchor(const AntourageBake& b, const AntourageEnd& e) 
     return first ? b.instances[e.index].a0 : b.instances[e.index].a1;
 }
 
+static std::uint32_t atoms_of(float units) {
+    return units > 1.0f ? static_cast<std::uint32_t>(std::ceil(units)) : 1u;
+}
+
 bool let_go(const World& w, AntourageBake& b, const AntourageEnd& e,
             ParticleBurstQueue* bursts, std::uint32_t seed,
             std::vector<DetachedPiece>* fell) {
     std::uint8_t& loose = loose_of(b, e);
     if ((loose & e.bits) == e.bits) return false;
-    auto fall = [&](vec3 at) { return normalize(w.gravity().at(at)) * 0.4f; };
+    auto fall = [&](vec3 at) { return normalize(w.gravity().at(at)) * kBurstAim; };
     const std::uint32_t i = e.index;
     if (e.kind == AntourageKind::Wire) {
         WireChain& c = b.wires[i];
@@ -672,8 +676,9 @@ bool let_go(const World& w, AntourageBake& b, const AntourageEnd& e,
         if (!was || antourage_alive(c)) return false;
         const vec3 mid = c.p[kWirePoints / 2];
         if (bursts != nullptr)
-            bursts->push(mid, fall(mid), particle_row("debris"), 3, c.matId,
-                         seed ^ 0x5A303B0Du ^ i * 0x9E3779B9u);
+            push_broken(*bursts, c.matId, mid, fall(mid),
+                        atoms_of(c.restLen * static_cast<float>(kWirePoints - 1) / kVoxelSize),
+                        seed ^ i * 0x9E3779B9u);
         return true;
     }
     if (e.kind == AntourageKind::Cloth) {
@@ -683,8 +688,10 @@ bool let_go(const World& w, AntourageBake& b, const AntourageEnd& e,
         if (!was || antourage_alive(s)) return false;
         const vec3 mid = s.p[kClothPoints / 2];
         if (bursts != nullptr)
-            bursts->push(mid, fall(mid), particle_row("dust"), 4, s.matId,
-                         seed ^ 0x7C0FFEE1u ^ i * 0x9E3779B9u);
+            push_broken(*bursts, s.matId, mid, fall(mid),
+                        atoms_of(s.restX * static_cast<float>(kClothW - 1) * s.restY *
+                                 static_cast<float>(kClothH - 1) / (kVoxelSize * kVoxelSize)),
+                        seed ^ i * 0x9E3779B9u);
         return true;
     }
     AntourageInstance& it = b.instances[i];
@@ -692,8 +699,10 @@ bool let_go(const World& w, AntourageBake& b, const AntourageEnd& e,
     loose |= e.bits;
     if (!was) return false;
     if (bursts != nullptr)
-        bursts->push(it.pos, fall(it.pos), particle_row("debris"), 4, it.matId,
-                     seed ^ i * 0x9E3779B9u);
+        push_broken(*bursts, it.matId, it.pos, fall(it.pos),
+                    atoms_of(it.scale.x * it.scale.y * it.scale.z /
+                             (kVoxelSize * kVoxelSize * kVoxelSize)),
+                    seed ^ i * 0x9E3779B9u);
     if (fell != nullptr) {
         const std::uint32_t h = hash_u32(seed ^ i * 0x27220A95u);
         DetachedPiece d{};

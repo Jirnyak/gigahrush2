@@ -507,7 +507,8 @@ void step_combat_carve(Core& c) {
         const CarveProposal& pr = q.items[i];
         const auto t0 = std::chrono::steady_clock::now();
         const CarveApplied ap =
-            apply_carve_proposal(w, pr, f.carveScratch, f.carveResult, f.excretedCells);
+            apply_carve_proposal(w, pr, f.carveScratch, f.carveResult, f.excretedCells,
+                                 &f.particleBursts);
         t.sphereMs += ms_since(t0);
         if (f.geomEcho) {
             CarveEcho e;

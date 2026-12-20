@@ -43,8 +43,6 @@ void ParticleBridgeState::drain_particle_bursts(gpu::VerletPass& pass,
         return;
     }
     particlesScratch_.clear();
-    const std::uint8_t shardKind =
-        static_cast<std::uint8_t>(game::particle_row("shard"));
     for (std::uint16_t i = 0; i < q.count; ++i) {
         const game::ParticleBurst& b = q.items[i];
         if (b.kind >= game::kParticleKindCount) continue;
@@ -52,7 +50,7 @@ void ParticleBridgeState::drain_particle_bursts(gpu::VerletPass& pass,
         const vec3 tint = def.colorFromMaterial
                               ? kMaterial[b.matId < kMatCount ? b.matId : 0]
                               : vec3{def.r, def.g, def.b};
-        if (b.kind == shardKind) {
+        if (def.points == 2u) {
             shardsScratch_.clear();
             pack_particles(shardsScratch_, b.pos, b.dir, def, tint, b.count,
                            b.seed);
@@ -72,50 +70,6 @@ void ParticleBridgeState::drain_particle_bursts(gpu::VerletPass& pass,
             static_cast<std::uint32_t>(particlesScratch_.size()));
     }
     q.clear();
-}
-
-void ParticleBridgeState::spawn_carve_particles(gpu::VerletPass& pass,
-                                                const CarvedVoxel* destroyed,
-                                                std::size_t nd,
-                                                const CarvedVoxel* detached,
-                                                std::size_t nt,
-                                                std::uint32_t seed) {
-    if (!pass.ready()) return;
-    particlesScratch_.clear();
-    const auto voxel_pos = [](const CarvedVoxel& v) {
-        const int cx = static_cast<int>(v.cell) & 127;
-        const int cy = (static_cast<int>(v.cell) >> 7) & 127;
-        const int cz = (static_cast<int>(v.cell) >> 14) & 127;
-        const int sx = v.bit & 7, sy = (v.bit >> 3) & 7, sz = v.bit >> 6;
-        return vec3{(static_cast<float>(cx * 8 + sx) + 0.5f) * kVoxelSize,
-                    (static_cast<float>(cy * 8 + sy) + 0.5f) * kVoxelSize,
-                    (static_cast<float>(cz * 8 + sz) + 0.5f) * kVoxelSize};
-    };
-    const game::ParticleDef& dust =
-        game::particle_def(game::particle_row("dust"));
-    const std::size_t sd = nd > 48 ? nd / 48 : 1;
-    for (std::size_t i = 0; i < nd; i += sd) {
-        const CarvedVoxel& v = destroyed[i];
-        const vec3 tint = kMaterial[v.mat < kMatCount ? v.mat : 0];
-        pack_particles(particlesScratch_, voxel_pos(v),
-                       vec3{0.0f, 0.0f, 0.35f}, dust, tint, 1,
-                       seed ^ static_cast<std::uint32_t>(i));
-    }
-    const game::ParticleDef& debris =
-        game::particle_def(game::particle_row("debris"));
-    const std::size_t st = nt > 24 ? nt / 24 : 1;
-    for (std::size_t i = 0; i < nt; i += st) {
-        const CarvedVoxel& v = detached[i];
-        const vec3 tint = kMaterial[v.mat < kMatCount ? v.mat : 0];
-        pack_particles(particlesScratch_, voxel_pos(v),
-                       vec3{0.0f, 0.0f, -0.2f}, debris, tint, 1,
-                       seed ^ 0x5bd1e995u ^ static_cast<std::uint32_t>(i));
-    }
-    if (!particlesScratch_.empty()) {
-        pass.spawn_particles(
-            particlesScratch_.data(),
-            static_cast<std::uint32_t>(particlesScratch_.size()));
-    }
 }
 
 void ParticleBridgeState::emit_prop_instances(

@@ -454,10 +454,6 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
 
 void carve_show(ConsoleShellCtx& ctx, const CarvedVoxel* destroyed, std::size_t nd,
                 const CarvedVoxel* detached, std::size_t nt, std::uint32_t seed) {
-    const auto ct0 = std::chrono::steady_clock::now();
-    ctx.particleBridge.spawn_carve_particles(ctx.verletPass, destroyed, nd, detached,
-                                             nt, seed);
-    ctx.prof.carveT.partMs += carve_ms_since(ct0);
     if (ctx.prof.regrowWatch > 0) {
         constexpr std::size_t kRegrowCap = 8192;
         if (ctx.prof.regrowRing.size() < kRegrowCap)
@@ -469,16 +465,6 @@ void carve_show(ConsoleShellCtx& ctx, const CarvedVoxel* destroyed, std::size_t 
             ctx.prof.regrowHead = (ctx.prof.regrowHead + 1) % kRegrowCap;
         }
     }
-}
-
-void carve_settle(ConsoleShellCtx& ctx, std::uint32_t seed) {
-    ctx.prof.carveT.carved = true;
-    ctx.prof.carveT.cells += ctx.carveResult.dirtyCells.size();
-    const CarveResult& r = ctx.carveResult;
-    carve_show(ctx, r.destroyed.data(), r.destroyed.size(), r.detached.data(),
-               r.detached.size(), seed);
-    emit_geom_changed(ctx, game::GeomWriter::Carve, ctx.activeLayer,
-                      ctx.carveResult.dirtyCells, seed, &ctx.prof.carveT);
 }
 
 void step_console_paint_and_carve(ConsoleShellState& st, ConsoleShellCtx& ctx) {
@@ -558,23 +544,10 @@ void step_console_paint_and_carve(ConsoleShellState& st, ConsoleShellCtx& ctx) {
             steer_frame_of(
                 &ctx.stack.layer(ctx.reg.get<Transform>(ctx.player).layer)
                      .gravity()));
-        CarveOp op;
-        op.x = ppos.x + fwd.x;
-        op.y = ppos.y + fwd.y;
-        op.z = ppos.z + fwd.z;
-        op.energy = ctx.consoleCtx.carveEnergy;
-        op.seed = static_cast<std::uint32_t>(ctx.simTick);
+        (void)ctx.carves.push(ppos.x + fwd.x, ppos.y + fwd.y, ppos.z + fwd.z,
+                              ctx.consoleCtx.carveEnergy,
+                              static_cast<std::uint32_t>(ctx.simTick));
         ctx.consoleCtx.carveEnergy = 0.0f;
-        const auto ctSite = std::chrono::steady_clock::now();
-        const auto ct0 = std::chrono::steady_clock::now();
-        const std::int32_t removed =
-            carve_sphere(ctx.stack.layer(ctx.activeLayer), op, ctx.carveScratch,
-                         ctx.carveResult);
-        ctx.prof.carveT.sphereMs += carve_ms_since(ct0);
-        if (removed > 0) {
-            carve_settle(ctx, op.seed);
-            ctx.prof.carveT.siteMs += carve_ms_since(ctSite);
-        }
     }
 }
 

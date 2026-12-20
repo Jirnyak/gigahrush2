@@ -33,15 +33,16 @@ struct ParticleDef {
     float sizeM;            // billboard edge, metres
     float lifeS;            // seconds from spawn to gone
     float speedMps;         // writers' base burst speed
+    std::uint8_t points;    // 1 = a point, 2 = a pair of points drawn as a stick
 };
 
 inline constexpr ParticleDef kParticleTable[kParticleKindCount] = {
-    {"dust", true, 0.0f, 0.0f, 0.0f, 0, 0.30f, 0.93f, 0.0f, 0.07f, 2.2f, 1.6f},
-    {"debris", true, 0.0f, 0.0f, 0.0f, 0, 1.0f, 0.997f, 0.35f, 0.14f, 3.5f, 2.6f},
-    {"blood", true, 0.0f, 0.0f, 0.0f, 0, 1.0f, 0.99f, 0.0f, 0.075f, 1.8f, 2.8f},
-    {"spark", false, 1.0f, 0.72f, 0.28f, 235, 0.45f, 0.996f, 0.55f, 0.035f, 0.8f, 6.5f},
-    {"drip", false, 0.32f, 0.36f, 0.40f, 0, 1.0f, 1.0f, 0.0f, 0.055f, 4.0f, 0.3f},
-    {"shard", true, 0.0f, 0.0f, 0.0f, 0, 1.0f, 0.997f, 0.2f, 0.15f, 12.0f, 2.2f},
+    {"dust", true, 0.0f, 0.0f, 0.0f, 0, 0.30f, 0.93f, 0.0f, 0.07f, 2.2f, 1.6f, 1u},
+    {"debris", true, 0.0f, 0.0f, 0.0f, 0, 1.0f, 0.997f, 0.35f, 0.14f, 3.5f, 2.6f, 1u},
+    {"blood", true, 0.0f, 0.0f, 0.0f, 0, 1.0f, 0.99f, 0.0f, 0.075f, 1.8f, 2.8f, 1u},
+    {"spark", false, 1.0f, 0.72f, 0.28f, 235, 0.45f, 0.996f, 0.55f, 0.035f, 0.8f, 6.5f, 1u},
+    {"drip", false, 0.32f, 0.36f, 0.40f, 0, 1.0f, 1.0f, 0.0f, 0.055f, 4.0f, 0.3f, 1u},
+    {"shard", true, 0.0f, 0.0f, 0.0f, 0, 1.0f, 0.997f, 0.2f, 0.15f, 12.0f, 2.2f, 2u},
 };
 
 inline const ParticleDef& particle_def(ParticleKind k) {
@@ -57,6 +58,105 @@ constexpr ParticleKind particle_id_by_name(const char* name) {
         if (*x == 0 && *y == 0) return static_cast<ParticleKind>(i);
     }
     return ParticleKind::Count;
+}
+
+// materials.csv `particle`: the row a broken atom of this material flies as; Count = never breaks
+inline constexpr std::uint16_t kMaterialParticleCount = 90u;
+inline constexpr ParticleKind kMaterialParticle[kMaterialParticleCount] = {
+    static_cast<ParticleKind>(6u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(6u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(3u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(1u),
+    static_cast<ParticleKind>(3u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(3u),
+    static_cast<ParticleKind>(3u),
+    static_cast<ParticleKind>(3u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(3u),
+    static_cast<ParticleKind>(5u),
+    static_cast<ParticleKind>(5u),
+    static_cast<ParticleKind>(6u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(3u),
+    static_cast<ParticleKind>(3u),
+    static_cast<ParticleKind>(6u),
+    static_cast<ParticleKind>(6u),
+    static_cast<ParticleKind>(6u),
+    static_cast<ParticleKind>(6u),
+    static_cast<ParticleKind>(6u),
+    static_cast<ParticleKind>(6u),
+    static_cast<ParticleKind>(1u),
+    static_cast<ParticleKind>(1u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(5u),
+    static_cast<ParticleKind>(1u),
+    static_cast<ParticleKind>(3u),
+    static_cast<ParticleKind>(6u),
+    static_cast<ParticleKind>(6u),
+    static_cast<ParticleKind>(6u),
+    static_cast<ParticleKind>(2u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(5u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(1u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(5u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(3u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(1u),
+    static_cast<ParticleKind>(3u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(3u),
+    static_cast<ParticleKind>(3u),
+    static_cast<ParticleKind>(3u),
+    static_cast<ParticleKind>(3u),
+    static_cast<ParticleKind>(5u),
+    static_cast<ParticleKind>(5u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(3u),
+    static_cast<ParticleKind>(3u),
+    static_cast<ParticleKind>(1u),
+    static_cast<ParticleKind>(1u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(5u),
+    static_cast<ParticleKind>(1u),
+    static_cast<ParticleKind>(3u),
+    static_cast<ParticleKind>(2u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(5u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(1u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(5u),
+    static_cast<ParticleKind>(0u),
+    static_cast<ParticleKind>(6u)
+};
+
+inline ParticleKind material_particle(std::uint16_t mat) {
+    return mat < kMaterialParticleCount ? kMaterialParticle[mat] : ParticleKind::Count;
 }
 
 // имя без строки particles.csv — ошибка компиляции

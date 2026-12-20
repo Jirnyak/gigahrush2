@@ -13,6 +13,7 @@
 namespace giga::game {
 
 inline constexpr std::size_t kMaxParticleBursts = 256;
+inline constexpr float kBurstAim = 0.35f;
 
 struct ParticleBurst {
     vec3 pos{};                 // world metres (toroidal)
@@ -52,5 +53,17 @@ struct ParticleBurstQueue {
 };
 static_assert(std::is_trivially_copyable_v<ParticleBurstQueue>,
               "ParticleBurstQueue must stay a pure POD struct");
+
+inline void push_broken(ParticleBurstQueue& q, std::uint16_t mat, const vec3& at,
+                        const vec3& dir, std::uint32_t atoms, std::uint32_t seed) {
+    const ParticleKind kind = material_particle(mat);
+    if (kind == ParticleKind::Count) return;
+    for (std::uint32_t left = atoms, k = 0; left > 0; ++k) {
+        const std::uint32_t n = left < 255u ? left : 255u;
+        if (!q.push(at, dir, kind, static_cast<std::uint8_t>(n), mat, seed ^ (k * 0x9E3779B9u)))
+            return;
+        left -= n;
+    }
+}
 
 } // namespace giga::game
