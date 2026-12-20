@@ -100,7 +100,8 @@ static float run_load(float speed, float pace) {
 }
 
 float body_carry_force(const Registry& reg, Entity e, std::uint64_t tick) {
-    if (!reg.valid(e) || !reg.all_of<Climb>(e)) return 0.0f;
+    const Climb* c = reg.valid(e) ? reg.try_get<const Climb>(e) : nullptr;
+    if (c == nullptr || !(c->grip > 0.0f)) return 0.0f;
     return static_cast<float>(carry_capacity_g(body_quantity(reg, e, Quantity::Carry, tick))) *
            0.001f * kStdGravityMps2;
 }

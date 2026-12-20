@@ -221,34 +221,8 @@ CellType struck_atom(const World& w, const vec3& pos, const vec3& half, int comp
     return kCellAir;
 }
 
-bool touching_any_face(const World& w, const vec3& pos, const vec3& half) {
-    constexpr float kProbe = 2.0f * kContactSkin;
-    for (int comp = 0; comp < 3; ++comp) {
-        for (int side = -1; side <= 1; side += 2) {
-            vec3 p = pos;
-            vec_axis(p, comp) += static_cast<float>(side) * kProbe;
-            if (aabb_overlaps_solid(w, p, half)) return true;
-        }
-    }
-    return false;
-}
-
-float medium_share(const World& w, const vec3& pos, const vec3& half, const vec3& up,
-                   int upComp, float kg) {
-    const float upHalf = vec_axis(half, upComp);
-    const int n = std::max(1, static_cast<int>(std::ceil(2.0f * upHalf / kVoxelSize)));
-    float rho = 0.0f;
-    for (int k = 0; k < n; ++k) {
-        const float along = upHalf * ((2.0f * static_cast<float>(k) + 1.0f) /
-                                          static_cast<float>(n) - 1.0f);
-        const CellType m = atom_at(w, pos + up * along);
-        rho += kMatDensity[m < kMatCount ? m : kCellAir];
-    }
-    rho /= static_cast<float>(n);
-    const float vol = 8.0f * half.x * half.y * half.z;
-    const float body = vol > 0.0f ? kg / vol : 0.0f;
-    return rho + body > 0.0f ? rho / (rho + body) : 0.0f;
-}
+constexpr float kLiquidDensity = 1000.0f;
+constexpr float kBodyDensity = 985.0f;
 
 bool touching_tangential(const World& w, const vec3& pos, const vec3& half,
                          int upComp) {
@@ -401,6 +375,7 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
             vec3 up{0, 0, 1};
             bool hasGravity = false;
             float gMag = 0.0f;
+            float liquid = 0.0f;
             auto* g = reg.try_get<GravityAffected>(e);
             if (g != nullptr) {
                 const float gScale = std::isfinite(g->scale) ? g->scale : 1.0f;
@@ -413,7 +388,7 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                     vel.v += accel * h;
                 }
 
-                const float frac = liquid_frac_at(
+                liquid = liquid_frac_at(
                     w, macro_index(
                            wrap_macro(static_cast<int>(
                                std::floor(tr.pos.x / kCellSize))),
@@ -421,11 +396,11 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                                std::floor(tr.pos.y / kCellSize))),
                            wrap_macro(static_cast<int>(
                                std::floor(tr.pos.z / kCellSize)))));
-                if (frac > 0.0f) {
-                    constexpr float kBuoyancy = 1000.0f / 985.0f;
+                if (liquid > 0.0f) {
                     constexpr float kWaterDrag = 4.9f;
-                    if (hasGravity) vel.v = vel.v - accel * (frac * kBuoyancy * h);
-                    const float damp = frac * kWaterDrag * h;
+                    if (hasGravity)
+                        vel.v = vel.v - accel * (liquid * (kLiquidDensity / kBodyDensity) * h);
+                    const float damp = liquid * kWaterDrag * h;
                     vel.v = vel.v * (damp < 1.0f ? 1.0f - damp : 0.0f);
                 }
 
@@ -480,11 +455,11 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 float tanForce = 0.0f;
                 if (climb->legs > 0.0f && kg > 0.0f) {
                     const bool onGround = hasGravity && g != nullptr && g->grounded;
-                    float hold = climb->legs * medium_share(w, tr.pos, half, up, upComp, kg);
-                    if (onGround)
-                        hold += kContactFriction * weight;
-                    else if (!hasGravity && touching_any_face(w, tr.pos, half))
-                        hold += kContactFriction * climb->legs;
+                    const float medium = liquid * kLiquidDensity;
+                    float hold = climb->legs * (medium / (medium + kBodyDensity));
+                    const float press =
+                        weight * (1.0f - liquid * (kLiquidDensity / kBodyDensity));
+                    if (onGround && press > 0.0f) hold += kContactFriction * press;
                     tanForce = std::min(climb->legs, hold);
                     if (hasGravity && !onGround && (climbNow || climb->rising))
                         tanForce = climbForce > 0.0f ? climbForce : climb->legs;

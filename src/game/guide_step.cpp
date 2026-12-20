@@ -135,8 +135,7 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         const float gMag =
             length(gravity != nullptr ? gravity->at(tr.pos) : GravityField{}.global);
         const float accel =
-            std::fmin(climb.legs, kContactFriction * (gMag > 0.0f ? kg * gMag : climb.legs)) /
-            kg;
+            std::fmin(climb.legs, kContactFriction * kg * gMag) / kg;
         if (SteerProgress* p = reg.try_get<SteerProgress>(e);
             p != nullptr && p->quitRanks != 0 &&
             steer_zone_at(zones, tr.pos) != p->quitZone) {
