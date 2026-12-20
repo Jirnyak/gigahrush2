@@ -64,7 +64,7 @@ struct FloorModuleRow {
 inline constexpr FloorModuleRow kFloorModules[] = {
     FloorModuleRow{FloorKind::Padic, generate_padic_floor, padic_declare_rules,
                    padic_apply_rules, padic_rooms, padic_doorways, padic_place,
-                   nullptr, nullptr, kPadicGravity, kPadicGenVersion, kPadicGroundCoord,
+                   nullptr, padic_points, kPadicGravity, kPadicGenVersion, kPadicGroundCoord,
                    material_row("door_steel"), material_row("concrete")},
     FloorModuleRow{FloorKind::Blame, generate_blame_floor, blame_declare_rules,
                    blame_apply_rules, blame_rooms, blame_doorways, blame_place,
