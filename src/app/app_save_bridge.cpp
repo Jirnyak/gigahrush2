@@ -158,12 +158,14 @@ void dress_lift_portals(SaveBridgeCtx& ctx, LayerId nl, bool corridor) {
 
 bool floor_entity_half(SaveBridgeCtx& ctx, LayerId nl, int floorNo,
                        std::uint64_t tick) {
-    game::FloorEntityState ents;
-    const bool restored = ctx.streamer.take_things(ctx.registry, floorNo, ents);
+    game::FloorRaised raised;
+    const bool took = ctx.streamer.take_raised(ctx.registry, floorNo, raised);
+    if (took) ctx.floorRooms = std::move(raised.zones);
+    const bool restored = raised.things != nullptr;
     game::clear_layer_props(ctx.reg, nl);
     if (restored) {
-        game::floor_things_raise(ctx.reg, ctx.stack.layer(nl), nl, floorNo, ents,
-                                 ctx.floorRooms, ctx.bus);
+        game::floor_things_raise(ctx.reg, ctx.stack.layer(nl), nl, floorNo,
+                                 *raised.things, ctx.floorRooms, ctx.bus);
     } else {
         place_floor_content(ctx.reg, ctx.stack.layer(nl), floorNo, nl,
                             ctx.tower.floors.seed_of(floorNo),
@@ -180,8 +182,8 @@ bool floor_entity_half(SaveBridgeCtx& ctx, LayerId nl, int floorNo,
         static_cast<unsigned long long>(pins.atoms), bodies.inSolid,
         bodies.slid, bodies.placed);
     const auto tL0 = std::chrono::steady_clock::now();
-    ctx.lightBridge.floor_light_rebuild(ctx.reg, ctx.stack.layer(nl), floorNo,
-                                        nl);
+    ctx.lightBridge.floor_light_rebuild(ctx.reg, ctx.stack.layer(nl), floorNo, nl,
+                                        took ? &raised.fields : nullptr);
     std::fprintf(stderr,
                  "[entry] light rebuild %.0f ms (emitter field + material "
                  "bake + static table)\n",
@@ -247,7 +249,6 @@ LayerId arrive_head(SaveBridgeCtx& ctx, game::RideResult ride, int landHub) {
 // при загрузке модуля — прибытие телам их записи оставляет, респавна нет.
 void arrive_settle(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl,
                    std::uint64_t tick) {
-    (void)ctx.streamer.take_zones(ctx.registry, ctx.currentFloor, ctx.floorRooms);
     lift.arrivedRestored = floor_entity_half(ctx, nl, ctx.currentFloor, tick);
 }
 
@@ -394,7 +395,7 @@ void clear_transient_ui_and_world(SaveBridgeCtx& ctx, LiftRideState& lift) {
 }
 
 void floor_entered(SaveBridgeCtx& ctx, LayerId layer) {
-    ctx.lightBridge.floor_entered(ctx.stack.layer(layer));
+    ctx.lightBridge.floor_entered();
     ctx.prof.frameMark.floorEntry = true;
 }
 
@@ -445,8 +446,8 @@ void sync_seam(SaveBridgeCtx& ctx, LayerId layer, bool keep) {
     if (!ctx.mediumPass.sync_world(
             w, ctx.voxelMirror, &ctx.seamSyncMasks,
             game::kMatMobileEmitterAny ? &ctx.seamSyncPages : nullptr,
-            ctx.lightBridge.mobileEmitterField.mat.size() == kMacroCells
-                ? ctx.lightBridge.mobileEmitterField.mat.data()
+            ctx.lightBridge.lights.mobile.mat.size() == kMacroCells
+                ? ctx.lightBridge.lights.mobile.mat.data()
                 : nullptr)) {
         std::fprintf(stderr, "[medium] сбор шва НЕ закрыт — файл этажа "
                              "может отстать от автомата\n");

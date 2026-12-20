@@ -1057,7 +1057,7 @@ int main(int argc, char** argv) {
                 auto ct0 = std::chrono::steady_clock::now();
                 if (game::kMatMobileEmitterAny && game::geom_writes_matter(e.who))
                     game::patch_mobile_emitter_field(
-                        w, g_lightBridge.mobileEmitterField, cells, e.count);
+                        w, core.floor.lights.mobile, cells, e.count);
                 if (t != nullptr) t->lightMatMs += carve_ms_since(ct0);
                 ct0 = std::chrono::steady_clock::now();
                 if ((debt & game::kDebtMirror) != 0)
@@ -1249,8 +1249,8 @@ int main(int argc, char** argv) {
                 mediumPass.apply_readback(
                     stack.layer(activeLayer), voxelMirror, &mediumMaskChanged,
                     game::kMatMobileEmitterAny ? &mediumPageChanged : nullptr,
-                    g_lightBridge.mobileEmitterField.mat.size() == kMacroCells
-                        ? g_lightBridge.mobileEmitterField.mat.data()
+                    core.floor.lights.mobile.mat.size() == kMacroCells
+                        ? core.floor.lights.mobile.mat.data()
                         : nullptr);
                 const std::uint64_t frozen = mediumPass.take_frozen_substeps();
                 mediumSubstepsDone -= std::min(frozen, mediumSubstepsDone);

@@ -38,6 +38,13 @@ void cap_bodies(std::vector<NpcId>& take, std::uint32_t standing, int number) {
     take.resize(room);
 }
 
+std::unique_ptr<FloorLightFields> bake_light_fields(const World& world) {
+    auto fields = std::make_unique<FloorLightFields>();
+    rebuild_emitter_field(world, fields->emitters);
+    rebuild_mobile_emitter_field(world, fields->mobile);
+    return fields;
+}
+
 } // namespace
 
 void FloorStreamer::init(LevelStack& stack, FloorColumn& column, FloorDeltas& deltas,
@@ -51,6 +58,7 @@ void FloorStreamer::init(LevelStack& stack, FloorColumn& column, FloorDeltas& de
     prebuildZones_.reset();
     prebuildPoints_.reset();
     prebuildThings_.reset();
+    prebuildFields_.reset();
     prebuildModule_ = kInvalidModule;
     prebuildNumber_ = FloorRegistry::kNoFloor;
     prebuildSlot_ = kInvalidLayer;
@@ -374,6 +382,7 @@ LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
     zones_[m] = declare_zones(stack.layer(slot), *points_[m], number, row->kind,
                               row->seed);
     stamp_protection(stack.layer(slot), *zones_[m], number, row->kind, row->seed);
+    fields_[m] = bake_light_fields(stack.layer(slot));
     const bool saved = embody_saved(ecs, pool, stack.layer(slot), m, number, *row, slot,
                                     playerId, out.player, tick);
     embody_crowd(ecs, pool, stack.layer(slot), *zones_[m], *points_[m], number, *row,
@@ -408,6 +417,7 @@ bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
     prebuildZones_.reset();
     prebuildPoints_.reset();
     prebuildThings_.reset();
+    prebuildFields_.reset();
     prebuildWorldMs_ = 0.0f;
 
     World& w = stack.layer(slot);
@@ -422,6 +432,7 @@ bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
         auto points = std::make_unique<SpawnPoints>();
         auto zones = declare_zones(w, *points, num, kind, seed);
         stamp_protection(w, *zones, num, kind, seed);
+        auto fields = bake_light_fields(w);
         prebuildWorldMs_ = std::chrono::duration<float, std::milli>(
                                std::chrono::steady_clock::now() - t0)
                                .count();
@@ -429,6 +440,7 @@ bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
         prebuildZones_ = std::move(zones);
         prebuildPoints_ = std::move(points);
         prebuildThings_ = std::move(things);
+        prebuildFields_ = std::move(fields);
     };
     return true;
 }
@@ -450,6 +462,7 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
         prebuildZones_.reset();
         prebuildPoints_.reset();
         prebuildThings_.reset();
+        prebuildFields_.reset();
         prebuildModule_ = kInvalidModule;
         prebuildNumber_ = FloorRegistry::kNoFloor;
         prebuildSlot_ = kInvalidLayer;
@@ -463,12 +476,14 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
     zones_[m] = std::move(prebuildZones_);
     points_[m] = std::move(prebuildPoints_);
     things_[m] = std::move(prebuildThings_);
+    fields_[m] = std::move(prebuildFields_);
     if (!zones_[m] || !points_[m]) {
         points_[m] = std::make_unique<SpawnPoints>();
         zones_[m] = declare_zones(stack.layer(slot), *points_[m], number, row.kind,
                                   row.seed);
         stamp_protection(stack.layer(slot), *zones_[m], number, row.kind, row.seed);
     }
+    if (!fields_[m]) fields_[m] = bake_light_fields(stack.layer(slot));
     const bool saved = embody_saved(ecs, pool, stack.layer(slot), m, number, row, slot,
                                     playerId, out.player, tick);
     embody_crowd(ecs, pool, stack.layer(slot), *zones_[m], *points_[m], number, row,
@@ -501,6 +516,7 @@ void FloorStreamer::prebuild_cancel() {
     prebuildZones_.reset();
     prebuildPoints_.reset();
     prebuildThings_.reset();
+    prebuildFields_.reset();
     prebuildModule_ = kInvalidModule;
     prebuildNumber_ = FloorRegistry::kNoFloor;
     prebuildSlot_ = kInvalidLayer;
@@ -528,6 +544,7 @@ void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
     points_[m].reset();
     zones_[m].reset();
     things_[m].reset();
+    fields_[m].reset();
 
     // всё прочее на слое тоже снести: слот уйдёт в переработку, сироты с этим layer жили бы вечно
     auto onLayer = ecs.view<const Transform>();
@@ -547,20 +564,15 @@ void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
     reg.evict(m);
 }
 
-bool FloorStreamer::take_zones(const FloorRegistry& reg, int number, FloorRooms& out) {
+bool FloorStreamer::take_raised(const FloorRegistry& reg, int number, FloorRaised& out) {
     const ModuleId m = reg.module_at(number);
-    if (m == kInvalidModule || !zones_[m]) return false;
-    out = std::move(*zones_[m]);
+    if (m == kInvalidModule || !zones_[m] || !fields_[m]) return false;
+    out.zones = std::move(*zones_[m]);
+    out.things = std::move(things_[m]);
+    out.fields = std::move(*fields_[m]);
     zones_[m].reset();
-    return true;
-}
-
-bool FloorStreamer::take_things(const FloorRegistry& reg, int number,
-                                FloorEntityState& out) {
-    const ModuleId m = reg.module_at(number);
-    if (m == kInvalidModule || !things_[m]) return false;
-    out = std::move(*things_[m]);
     things_[m].reset();
+    fields_[m].reset();
     return true;
 }
 

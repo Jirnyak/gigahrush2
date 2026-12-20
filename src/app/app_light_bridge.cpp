@@ -262,7 +262,7 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
 
     if (game::kMatMobileEmitterAny) {
         mobileLightsScratch_.clear();
-        game::collect_mobile_emitter_lights(mobileEmitterField, camPos,
+        game::collect_mobile_emitter_lights(lights.mobile, camPos,
                                             kFogRadius, mobileLightsScratch_);
         if (mobileLightsScratch_.size() > 12u) {
             mobileMergeScratch_.clear();
@@ -370,9 +370,13 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
 }
 
 void LightBridgeState::floor_light_rebuild(Registry& reg, const World& world,
-                                           int floorNumber, LayerId layer) {
-    game::rebuild_emitter_field(world, lights.emitterField);
-    floor_entered(world);
+                                           int floorNumber, LayerId layer,
+                                           game::FloorLightFields* fields) {
+    if (fields != nullptr) {
+        lights.emitterField = std::move(fields->emitters);
+        lights.mobile = std::move(fields->mobile);
+    }
+    floor_entered();
     lights.emitterClusters = {};
     lights.baked = game::bake_material_lights(world, lights.emitterField,
                                               lights.emitterClusters);
@@ -389,9 +393,6 @@ void LightBridgeState::floor_light_rebuild(Registry& reg, const World& world,
                  static_cast<unsigned long long>(lc.print));
 }
 
-void LightBridgeState::floor_entered(const World& world) {
-    game::rebuild_mobile_emitter_field(world, mobileEmitterField);
-    prevTopDynCount_ = 0u;
-}
+void LightBridgeState::floor_entered() { prevTopDynCount_ = 0u; }
 
 } // namespace giga::app

@@ -56,6 +56,11 @@ struct MobileEmitterField {
     std::vector<MobileEmitterCell> cells;
 };
 
+struct FloorLightFields {
+    EmitterField emitters;
+    MobileEmitterField mobile;
+};
+
 inline constexpr std::size_t kMaxMobileLightClusters = 512;
 
 void rebuild_emitter_field(const World& world, EmitterField& f);

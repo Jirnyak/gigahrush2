@@ -825,11 +825,13 @@ void floor_places_print(const Registry& reg, const FloorRooms& rooms, LayerId la
 bool floor_up_entities(Core& c, LayerId layer, int floor, const FloorRow& row) {
     ActiveFloor& f = c.floor;
     World& w = f.stack.layer(layer);
-    FloorEntityState ents;
-    const bool restored = c.streamer.take_things(c.tower.registry, floor, ents);
+    FloorRaised raised;
+    const bool took = c.streamer.take_raised(c.tower.registry, floor, raised);
+    if (took) f.rooms = std::move(raised.zones);
+    const bool restored = raised.things != nullptr;
     clear_layer_props(f.reg, layer);
     if (restored) {
-        floor_things_raise(f.reg, w, layer, floor, ents, f.rooms, f.bus);
+        floor_things_raise(f.reg, w, layer, floor, *raised.things, f.rooms, f.bus);
     } else {
         (void)floor_place_content(FloorPlaceCtx{f.reg, w, f.rooms, row.kind, layer, floor,
                                                 row.seed, tick_of(c)});
@@ -844,7 +846,10 @@ bool floor_up_entities(Core& c, LayerId layer, int floor, const FloorRow& row) {
         bodies.inSolid, bodies.slid, bodies.placed);
     const auto t0 = std::chrono::steady_clock::now();
     FloorLights& lt = f.lights;
-    rebuild_emitter_field(w, lt.emitterField);
+    if (took) {
+        lt.emitterField = std::move(raised.fields.emitters);
+        lt.mobile = std::move(raised.fields.mobile);
+    }
     lt.emitterClusters = {};
     lt.baked = bake_material_lights(w, lt.emitterField, lt.emitterClusters);
     if (!lt.baked.empty())
@@ -1031,7 +1036,6 @@ FloorUp core_floor_up(Core& c, int floor, NpcId seat) {
     const LayerId layer = f.reg.get<const Transform>(f.player).layer;
     World& w = f.stack.layer(layer);
     pult_from_look(f.reg, f.player, steer_frame_of(&w.gravity()));
-    (void)c.streamer.take_zones(t.registry, floor, f.rooms);
     up.restored = floor_up_entities(c, layer, floor, *row);
     rooms_supply_rebuild(f.rooms, f.reg, layer);
     floor_places_print(f.reg, f.rooms, layer, floor);

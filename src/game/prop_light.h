@@ -56,6 +56,7 @@ void lamp_levels_step(const Registry& reg, LayerId layer, LampTable& t);
 
 struct FloorLights {
     EmitterField emitterField;
+    MobileEmitterField mobile;
     EmitterClusters emitterClusters;
     std::vector<BakedLight> baked;
     LampTable table;

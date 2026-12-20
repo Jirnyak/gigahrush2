@@ -23,16 +23,15 @@ public:
     explicit LightBridgeState(game::FloorLights& floorLights) : lights(floorLights) {}
 
     game::FloorLights& lights;
-    game::MobileEmitterField mobileEmitterField;
 
     void collect_scene_lights(gpu::GpuLightGrid& grid, const vec3& camPos,
                               float timeSec, const Registry& reg,
                               LayerId activeLayer, std::uint64_t simTick = 0u);
 
-    void floor_light_rebuild(Registry& reg, const World& world,
-                             int floorNumber, LayerId layer);
+    void floor_light_rebuild(Registry& reg, const World& world, int floorNumber,
+                             LayerId layer, game::FloorLightFields* fields);
 
-    void floor_entered(const World& world);
+    void floor_entered();
 
 private:
     std::vector<gpu::GpuPointLight> staticLightBase_;

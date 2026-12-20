@@ -11,6 +11,7 @@
 #include "game/elevator.h"
 #include "game/floor_column.h"
 #include "game/floor_registry.h"
+#include "game/light_bake.h"
 #include "game/npc_pool.h"
 #include "game/room.h"
 #include "world/level_stack.h"
@@ -19,6 +20,12 @@
 namespace giga::game {
 
 struct FloorEntityState;
+
+struct FloorRaised {
+    FloorRooms zones;
+    std::shared_ptr<FloorEntityState> things;
+    FloorLightFields fields;
+};
 
 struct LoadResult {
     LayerId layer = kInvalidLayer;
@@ -46,9 +53,7 @@ public:
 
     void add_body(const FloorRegistry& reg, int number, Entity e);
 
-    bool take_zones(const FloorRegistry& reg, int number, FloorRooms& out);
-
-    bool take_things(const FloorRegistry& reg, int number, FloorEntityState& out);
+    bool take_raised(const FloorRegistry& reg, int number, FloorRaised& out);
 
     // leaving: страницы вещества уводятся из слоя, кодировка идёт в фоне — слой после этого только под выгрузку
     void fold(LevelStack& stack, const FloorRegistry& reg, Registry& ecs,
@@ -153,6 +158,7 @@ private:
     std::unique_ptr<AntourageBake> antourage_[kMaxModules];
     std::unique_ptr<SpawnPoints> points_[kMaxModules];
     std::unique_ptr<FloorRooms> zones_[kMaxModules];
+    std::unique_ptr<FloorLightFields> fields_[kMaxModules];
     std::vector<LayerId> freeSlots_;
     ModuleId prebuildModule_ = kInvalidModule;
     int prebuildNumber_ = FloorRegistry::kNoFloor;
@@ -160,6 +166,7 @@ private:
     std::unique_ptr<AntourageBake> prebuildBake_;
     std::unique_ptr<FloorRooms> prebuildZones_;
     std::unique_ptr<SpawnPoints> prebuildPoints_;
+    std::unique_ptr<FloorLightFields> prebuildFields_;
     float prebuildWorldMs_ = 0.0f;
     int keepRadius_ = 0;
     StreamerDiagnostics diag_{};
