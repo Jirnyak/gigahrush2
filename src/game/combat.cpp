@@ -274,7 +274,11 @@ bool prop_withstands(Registry& reg, const HitSinks& s, Entity prop, const vec3& 
     const PropOf* po = reg.try_get<const PropOf>(prop);
     if (po == nullptr || !prop_valid(po->id)) return false;
     const CellType mat = static_cast<CellType>(prop_def(po->id).matId);
-    if (carve_roll(carve_hash(seed, static_cast<std::uint32_t>(entt::to_integral(prop)), 0u),
+    const Transform* tr = reg.try_get<const Transform>(prop);
+    const bool shielded =
+        s.world != nullptr && tr != nullptr && s.world->masks().shielded_at(tr->pos);
+    if (!shielded &&
+        carve_roll(carve_hash(seed, static_cast<std::uint32_t>(entt::to_integral(prop)), 0u),
                    strike_power(energy, 0.0f), material_hardness(mat)))
         return false;
     NoiseProfile np;
