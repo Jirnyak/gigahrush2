@@ -52,15 +52,6 @@ std::int32_t pocket_fill(std::uint16_t faction, int floor, const char* module,
 
 } // namespace
 
-static void seed_pocket(NpcPool& pool, NpcId id, const FloorClaimRow& row,
-                        std::uint32_t r) {
-    if (!pool.valid(id)) return;
-    pool.account(id) =
-        pocket_fill(pool.faction(id), row.number,
-                    kFloorKindNames[static_cast<std::size_t>(row.kind)], r,
-                    pool.inventory(id));
-}
-
 NameRoll roll_name(std::uint8_t sex, std::uint32_t r,
                    const char* inheritSurname) {
     const std::uint32_t nr = hash_u32(r ^ 0x4e414d45u);
@@ -138,8 +129,9 @@ NpcId seed_floor(NpcPool& pool, const FloorClaimRow& row, std::uint32_t seed) {
         b.sheet = random_rpg(static_cast<std::uint8_t>(1 + (r % 10u)), id);
         b.faction = sample_faction(row.mix, hash_u32(r ^ 0x51ed270bu));
         b.brain = static_cast<std::uint8_t>(b.faction);
+        b.account = pocket_fill(b.faction, row.number,
+                                kFloorKindNames[static_cast<std::size_t>(row.kind)], r, b.bag);
         birth_record(pool, id, b);
-        seed_pocket(pool, id, row, r);
         ++placed;
     }
 
@@ -164,6 +156,8 @@ void birth_record(NpcPool& pool, NpcId id, const RecordBirth& b) {
     for (PerkId p = 0; p < kPerkCount; ++p)
         if (!perk_buyable(p) && perk_in(b.gifts, p)) take_perk(sheet, p, b.gifts);
     pool.hp(id) = static_cast<std::int16_t>(max_hp(sheet));
+    pool.inventory(id) = b.bag;
+    pool.account(id) = b.account;
     if (b.name != nullptr || b.surname != nullptr)
         pool.set_name(id, b.name, b.surname);
 }

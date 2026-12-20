@@ -8,20 +8,33 @@
 
 namespace giga::game {
 
+struct PersonaItem {
+    std::uint16_t row;
+    std::uint16_t count;
+};
+
+inline constexpr std::size_t kPersonaBagMax = 1;
+
 struct PersonaRow {
     const char* personaName;
     const char* personaSurname;
+    std::uint32_t personaPerks[12];
+    PersonaItem personaBag[kPersonaBagMax];
+    std::int32_t personaAccount;
     std::int16_t personaFloor;
     std::uint16_t personaFaction;
     std::uint8_t personaBrain;
     std::uint8_t personaSex;
     std::uint8_t personaAge;
+    std::uint8_t personaLevel;
+    std::uint8_t personaAttr[8];
+    std::uint8_t personaBagCount;
 };
 
 inline constexpr std::size_t kPersonaCount = 1;
 inline constexpr std::uint32_t kPersonaPrint = 0x85C02CA7u;
 inline constexpr std::array<PersonaRow, kPersonaCount> kPersonaTable = {{
-    {"Ольга", "Дмитриевна", 0, 0, 0, 2, 31},  // olga_medic: врач медпункта жилого этажа 0: у неё игрок приходит в себя и через неё открывается сюжетная линия; фракция — большинство жителей этажа 0 (хозяина медпункта поле владения тянет жребием от сида этажа); мозг — профиль жителей
+    {"Ольга", "Дмитриевна", {0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u}, {{0, 0}}, 0, 0, 0, 0, 2, 31, 1, {1, 1, 1, 1, 1, 1, 1, 1}, 0},  // olga_medic: врач медпункта жилого этажа 0: у неё игрок приходит в себя и через неё открывается сюжетная линия; фракция — большинство жителей этажа 0 (хозяина медпункта поле владения тянет жребием от сида этажа); мозг — профиль жителей
 }};
 inline constexpr std::array<const char*, kPersonaCount> kPersonaIds = {{
     "olga_medic",
