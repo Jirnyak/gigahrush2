@@ -52,7 +52,9 @@ vec3 mob_half_extents(const MobDef& def) {
 MobKind mob_row_by_tier(std::uint8_t floorTier, std::uint32_t roll,
                         std::uint32_t fitWidthMm, std::uint32_t fitHeightMm) {
     auto weight = [&](const MobDef& def) -> std::uint32_t {
-        return def.widthMm <= fitWidthMm && def.heightMm <= fitHeightMm
+        return def.widthMm <= fitWidthMm &&
+               def.heightMm + static_cast<std::uint32_t>(kContactSkin * 1000.0f) <=
+                   fitHeightMm
                    ? tier_match(def.tier, floorTier)
                    : 0u;
     };
