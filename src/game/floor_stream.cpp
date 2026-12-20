@@ -704,7 +704,7 @@ RideResult FloorStreamer::ride_cabin(LevelStack& stack,
     if (toFloor == fromFloor) return r;
     const LayerId fromLayer = reg.layer_at(fromFloor);
     const LayerId dstLayer = reg.layer_at(toFloor);
-    if (fromLayer == kInvalidLayer || dstLayer == kInvalidLayer ||
+    if (fromLayer == kInvalidLayer || dstLayer == kInvalidLayer || column_ == nullptr ||
         !stack.valid(fromLayer) || !stack.valid(dstLayer)) {
         ++diag_.rideRejects;
         std::fprintf(stderr,
@@ -721,7 +721,7 @@ RideResult FloorStreamer::ride_cabin(LevelStack& stack,
     constexpr std::uint32_t kMovedBufCap = 64u;
     Entity movedBodies[kMovedBufCap];
     std::uint32_t movedWritten = 0u;
-    RideResult ride = ride_elevator(ecs, pool, reg, rider, fromFloor,
+    RideResult ride = ride_elevator(ecs, pool, *column_, reg, rider, fromFloor,
                                     toFloor - fromFloor, arrivalCoord, landHub,
                                     fromFrame, dstFrame, movedBodies,
                                     kMovedBufCap, &movedWritten);
@@ -766,7 +766,7 @@ bool FloorStreamer::cabin_depart(LevelStack& stack, const FloorRegistry& reg,
     if (fromLayer == kInvalidLayer) return false;
     const GravityFrame frame = steer_frame_of(&stack.layer(fromLayer).gravity());
     const CabinCell from = ride_from_cell(ecs, rider, hub, cabinCoord, frame);
-    return game::cabin_depart(ecs, pool, fromLayer, from, frame, hub >= 0,
+    return game::cabin_depart(ecs, pool, fromFloor, fromLayer, from, frame, hub >= 0,
                               rider, out, noise);
 }
 
@@ -777,7 +777,7 @@ RideResult FloorStreamer::cabin_arrive(LevelStack& stack,
                                        std::uint8_t cabinCoord,
                                        NoiseField* noise) {
     const LayerId dstLayer = reg.layer_at(toFloor);
-    if (dstLayer == kInvalidLayer) {
+    if (dstLayer == kInvalidLayer || column_ == nullptr) {
         RideResult r;
         r.player = cargo.rider;
         return r;
@@ -788,7 +788,7 @@ RideResult FloorStreamer::cabin_arrive(LevelStack& stack,
     Entity movedBodies[kMovedBufCap];
     std::uint32_t movedWritten = 0u;
     RideResult ride = game::cabin_arrive(
-        ecs, pool, cargo, toFloor, dstLayer,
+        ecs, pool, *column_, cargo, toFloor, dstLayer,
         ride_to_cell(cargo.from, hub, cabinCoord, dstFrame), dstFrame,
         movedBodies, kMovedBufCap, &movedWritten, noise);
     bool riderListed = false;

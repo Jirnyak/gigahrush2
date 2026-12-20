@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "game/fast_travel.h"
+#include "game/floor_column.h"
 #include "game/floor_registry.h"
 #include "game/npc_pool.h"
 #include "world/gravity.h"
@@ -23,6 +24,7 @@ struct RideResult {
     std::uint32_t movedTotal = 0;
     std::uint32_t movedBodies = 0;
     std::uint32_t movedOther = 0;
+    std::uint32_t movedMobs = 0;
     bool moved = false;
 };
 
@@ -32,6 +34,7 @@ std::uint32_t elevator_ride_ticks(int fromFloor, int toFloor);
 struct CabinCargo {
     std::vector<Entity> e;
     std::vector<std::uint8_t> clampToCabin;
+    int fromFloor = 0;
     CabinCell from{};
     GravityFrame frame{};
     Entity rider = entt::null;
@@ -43,18 +46,20 @@ CabinCell ride_to_cell(CabinCell from, int hub, std::uint8_t coord,
                        const GravityFrame& frame);
 
 // Груз уходит со слоя (layer = kInvalidLayer) до cabin_arrive: этаж отправления пишется без него, назначения готовится до него
-bool cabin_depart(Registry& reg, const NpcPool& pool, LayerId fromLayer,
-                  CabinCell from, const GravityFrame& fromFrame, bool sweep,
-                  Entity rider, CabinCargo& out, NoiseField* noise = nullptr);
-RideResult cabin_arrive(Registry& reg, NpcPool& pool, const CabinCargo& cargo,
-                        int dstFloor, LayerId dstLayer, CabinCell dst,
+bool cabin_depart(Registry& reg, const NpcPool& pool, int fromFloor,
+                  LayerId fromLayer, CabinCell from, const GravityFrame& fromFrame,
+                  bool sweep, Entity rider, CabinCargo& out,
+                  NoiseField* noise = nullptr);
+RideResult cabin_arrive(Registry& reg, NpcPool& pool, FloorColumn& floors,
+                        const CabinCargo& cargo, int dstFloor, LayerId dstLayer,
+                        CabinCell dst,
                         const GravityFrame& dstFrame,
                         Entity* outMovedBodies = nullptr,
                         std::uint32_t outMovedCap = 0,
                         std::uint32_t* outMovedWritten = nullptr,
                         NoiseField* noise = nullptr);
 
-RideResult ride_elevator(Registry& reg, NpcPool& pool,
+RideResult ride_elevator(Registry& reg, NpcPool& pool, FloorColumn& floors,
                          const FloorRegistry& registry, Entity rider,
                          int fromFloor, int dir, std::uint8_t arrivalCoord,
                          int landHub = -1,

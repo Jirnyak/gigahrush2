@@ -8,7 +8,9 @@
 #include "game/body_pose.h"
 #include "game/embody.h"
 #include "game/fast_travel.h"
+#include "game/damage.h"
 #include "game/floor_kind.h"
+#include "game/mob_ref.h"
 #include "game/noise.h"
 #include "game/prop_system.h"
 
@@ -113,9 +115,10 @@ CabinCell ride_to_cell(CabinCell from, int hub, std::uint8_t coord,
     return from;
 }
 
-bool cabin_depart(Registry& reg, const NpcPool& pool, LayerId fromLayer,
-                  CabinCell from, const GravityFrame& fromFrame, bool sweep,
-                  Entity rider, CabinCargo& out, NoiseField* noise) {
+bool cabin_depart(Registry& reg, const NpcPool& pool, int fromFloor,
+                  LayerId fromLayer, CabinCell from, const GravityFrame& fromFrame,
+                  bool sweep, Entity rider, CabinCargo& out, NoiseField* noise) {
+    out.fromFloor = fromFloor;
     out.e.clear();
     out.clampToCabin.clear();
     out.from = from;
@@ -194,8 +197,9 @@ bool cabin_depart(Registry& reg, const NpcPool& pool, LayerId fromLayer,
     return true;
 }
 
-RideResult cabin_arrive(Registry& reg, NpcPool& pool, const CabinCargo& cargo,
-                        int dstFloor, LayerId dstLayer, CabinCell dst,
+RideResult cabin_arrive(Registry& reg, NpcPool& pool, FloorColumn& floors,
+                        const CabinCargo& cargo, int dstFloor, LayerId dstLayer,
+                        CabinCell dst,
                         const GravityFrame& dstFrame, Entity* outMovedBodies,
                         std::uint32_t outMovedCap,
                         std::uint32_t* outMovedWritten,
@@ -272,6 +276,13 @@ RideResult cabin_arrive(Registry& reg, NpcPool& pool, const CabinCargo& cargo,
             if (outMovedBodies && written < outMovedCap)
                 outMovedBodies[written++] = e;
         } else {
+            if (reg.all_of<MobRef>(e) && !reg.all_of<Dead>(e)) {
+                if (FloorRow* left = floors.at(cargo.fromFloor);
+                    left != nullptr && left->mobs != 0)
+                    --left->mobs;
+                if (FloorRow* came = floors.at(dstFloor)) ++came->mobs;
+                ++r.movedMobs;
+            }
             ++r.movedOther;
         }
         ++r.movedTotal;
@@ -285,7 +296,7 @@ RideResult cabin_arrive(Registry& reg, NpcPool& pool, const CabinCargo& cargo,
     return r;
 }
 
-RideResult ride_elevator(Registry& reg, NpcPool& pool,
+RideResult ride_elevator(Registry& reg, NpcPool& pool, FloorColumn& floors,
                          const FloorRegistry& registry, Entity rider,
                          int fromFloor, int dir, std::uint8_t arrivalCoord,
                          int landHub, const GravityFrame& fromFrame,
@@ -312,11 +323,11 @@ RideResult ride_elevator(Registry& reg, NpcPool& pool,
     const CabinCell fromCabin =
         ride_from_cell(reg, rider, landHub, arrivalCoord, fromFrame);
     CabinCargo cargo;
-    if (!cabin_depart(reg, pool, fromLayer, fromCabin, fromFrame,
+    if (!cabin_depart(reg, pool, fromFloor, fromLayer, fromCabin, fromFrame,
                       landHub >= 0, rider, cargo, noise))
         return r;
     RideResult out = cabin_arrive(
-        reg, pool, cargo, dstFloor, dstLayer,
+        reg, pool, floors, cargo, dstFloor, dstLayer,
         ride_to_cell(fromCabin, landHub, arrivalCoord, dstFrame), dstFrame,
         outMovedBodies, outMovedCap, outMovedWritten, noise);
     out.player = rider;

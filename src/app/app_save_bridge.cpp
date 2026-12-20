@@ -372,9 +372,10 @@ game::RideResult lift_swap(SaveBridgeCtx& ctx, LiftRideState& lift, int dst,
     std::fprintf(
         stderr,
         "[lift] кабина %d -> %d (хаб %d): груз %zu (тел %u, прочего "
-        "%u); этаж %d записан со своего слоя %u\n",
+        "%u, из них мобов %u); этаж %d записан со своего слоя %u\n",
         fromFloor, dst, hub, lift.cargo.e.size(), ride.movedBodies,
-        ride.movedOther, fromFloor, static_cast<unsigned>(fromLayer));
+        ride.movedOther, ride.movedMobs, fromFloor,
+        static_cast<unsigned>(fromLayer));
     return ride;
 }
 
