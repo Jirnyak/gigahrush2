@@ -196,12 +196,26 @@ struct RoomDelta {
 static_assert(sizeof(RoomDelta) == 6 && alignof(RoomDelta) == 2 &&
               std::is_trivially_copyable_v<RoomDelta>);
 
+struct MobBodyRecord {
+    std::uint16_t kind = 0;
+    std::int16_t hp = 0;
+    vec3 pos{};
+};
+
+struct ResidentBodyRecord {
+    NpcHandle who = kInvalidHandle;
+    vec3 pos{};
+};
+
 struct FloorEntityState {
     std::vector<PropRecord> props;
     std::vector<CorpseRecord> corpses;
     std::vector<PickupRecord> pickups;
     std::vector<DebrisRecord> debris; // тела БЕЗ PropOf (мяч стенда и т.п.)
     std::vector<RoomDelta> roomDeltas;
+    bool bodies = false;
+    std::vector<MobBodyRecord> mobs;
+    std::vector<ResidentBodyRecord> residents;
 };
 
 // Проводные ширины записей. Якорь: клетка 3×u8 (макро-координаты — байты по
@@ -210,6 +224,8 @@ inline constexpr std::size_t kPropRecWire =
     2 + 1 + 12 + 16 + 1 + 7 + 4 + 2 + 2 + 4;              // 51
 inline constexpr std::size_t kPropRecContainerWire = 1 + 1 + kInventoryWire; // 514
 inline constexpr std::size_t kPickupRecWire = 4 + 2 + 2 + 12 + 16;   // 36
+inline constexpr std::size_t kMobBodyWire = 2 + 2 + 12;
+inline constexpr std::size_t kResidentBodyWire = 4 + 12;
 
 struct FloorModuleKey {
     std::uint8_t kind = 0;        // FloorKind
@@ -218,13 +234,13 @@ struct FloorModuleKey {
 };
 
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u; // 'G','H','2','F'
-inline constexpr std::uint32_t kFloorFileVersion = 27u;
+inline constexpr std::uint32_t kFloorFileVersion = 28u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 
 struct FloorRooms;
 
-// leaving: страницы вещества уводятся из w, кодировка идёт в фоне — w после этого только под выгрузку
+// leaving: страницы вещества уводятся из w, кодировка идёт в фоне — w после этого только под выгрузку; живые тела пишет только свёртка без ухода
 std::shared_future<void> floor_fold(Registry& reg, World& w, LayerId layer,
                                     int floorNumber, const FloorRooms& rooms,
                                     const FloorModuleKey& key, FloorDeltas& deltas,

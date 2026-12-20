@@ -140,6 +140,10 @@ private:
                      std::vector<Entity>& bodies, LayerId layer,
                      std::uint64_t tick);
 
+    bool embody_saved(Registry& ecs, NpcPool& pool, const World& world, ModuleId m,
+                      int number, const FloorRow& row, LayerId layer, NpcId seat,
+                      std::uint64_t tick);
+
     FloorColumn* column_ = nullptr;
     FloorDeltas* deltas_ = nullptr;
     std::shared_ptr<FloorEntityState> things_[kMaxModules];

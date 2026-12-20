@@ -18,7 +18,9 @@
 #include "game/item_instance.h"
 #include "game/item_need.h"
 #include "game/item_table.h"
+#include "game/mob_ref.h"
 #include "game/mob_table.h"
+#include "game/npc_ref.h"
 #include "game/room.h"
 #include "game/craft.h"
 #include "game/combat.h"
@@ -358,6 +360,19 @@ void visit_prop_rec(Ar& ar, R& rec) {
         ar.b8(rec.box.opened);
         visit_inventory(ar, rec.box.inv);
     }
+}
+
+template <class Ar, class R>
+void visit_mob_body(Ar& ar, R& rec) {
+    ar.u16(rec.kind);
+    ar.i16(rec.hp);
+    visit_vec3(ar, rec.pos);
+}
+
+template <class Ar, class R>
+void visit_resident_body(Ar& ar, R& rec) {
+    ar.u32(rec.who);
+    visit_vec3(ar, rec.pos);
 }
 
 template <class Ar, class R>
@@ -818,8 +833,23 @@ static std::size_t spawn_corpse_records(Registry& reg, LayerId layer, int floorN
 
 static std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
                                          FloorEntityState& out,
-                                         const FloorRooms* rooms) {
+                                         const FloorRooms* rooms, bool bodies) {
     out = FloorEntityState{};
+    out.bodies = bodies;
+    if (bodies) {
+        for (auto e : reg.view<const MobRef, const Transform>()) {
+            const Transform& t = reg.get<const Transform>(e);
+            if (t.layer != layer || reg.any_of<Dead, Corpse>(e)) continue;
+            const MobRef& m = reg.get<const MobRef>(e);
+            out.mobs.push_back(MobBodyRecord{m.kind, m.hp, t.pos});
+        }
+        for (auto e : reg.view<const NpcRef, const Transform>()) {
+            const Transform& t = reg.get<const Transform>(e);
+            if (t.layer != layer || reg.any_of<Dead, Corpse>(e)) continue;
+            const NpcRef& r = reg.get<const NpcRef>(e);
+            out.residents.push_back(ResidentBodyRecord{npc_handle(r.id, r.gen), t.pos});
+        }
+    }
     // floor в записях трупов/обломков — этикетка спавнеров (они фильтруют по
     // ней при применении); у пропов/лута этажность даёт сам файл.
     const std::int16_t f = static_cast<std::int16_t>(floorNumber);
@@ -1995,6 +2025,14 @@ static void floor_file_write(const World& w, int floorNumber,
             bw.u16(static_cast<std::uint16_t>(d.rep));
             bw.u16(d.owner);
         }
+        bw.b8(e.bodies);
+        if (e.bodies) {
+            write_records_sorted(bw, e.mobs,
+                                 [](Writer& w2, MobBodyRecord& r) { visit_mob_body(w2, r); });
+            write_records_sorted(
+                bw, e.residents,
+                [](Writer& w2, ResidentBodyRecord& r) { visit_resident_body(w2, r); });
+        }
     }
     {
         std::vector<std::uint8_t> geo;
@@ -2037,7 +2075,7 @@ std::shared_future<void> floor_fold(Registry& reg, World& w, LayerId layer,
                                     const FloorModuleKey& key, FloorDeltas& deltas,
                                     bool leaving) {
     auto ents = std::make_shared<FloorEntityState>();
-    gather_floor_entities(reg, layer, floorNumber, *ents, &rooms);
+    gather_floor_entities(reg, layer, floorNumber, *ents, &rooms, !leaving);
     if (!leaving) {
         std::vector<std::uint8_t> bytes;
         floor_file_write(w, floorNumber, bytes, ents.get(), &key);
@@ -2173,6 +2211,24 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
         br.u16(repU);
         br.u16(d.owner);
         d.rep = static_cast<std::int16_t>(repU);
+    }
+    if (!take(1)) return fail(SaveError::SizeMismatch);
+    br.b8(ents.bodies);
+    if (ents.bodies) {
+        if (!take(4)) return fail(SaveError::SizeMismatch);
+        br.u32(cnt);
+        if (cnt > kMaxFloorRecords) return fail(SaveError::SizeMismatch);
+        if (!take(static_cast<std::size_t>(cnt) * kMobBodyWire))
+            return fail(SaveError::SizeMismatch);
+        ents.mobs.resize(cnt);
+        for (MobBodyRecord& rec : ents.mobs) visit_mob_body(br, rec);
+        if (!take(4)) return fail(SaveError::SizeMismatch);
+        br.u32(cnt);
+        if (cnt > kMaxFloorRecords) return fail(SaveError::SizeMismatch);
+        if (!take(static_cast<std::size_t>(cnt) * kResidentBodyWire))
+            return fail(SaveError::SizeMismatch);
+        ents.residents.resize(cnt);
+        for (ResidentBodyRecord& rec : ents.residents) visit_resident_body(br, rec);
     }
 
     const std::size_t geoOff = blobBytes - left;
