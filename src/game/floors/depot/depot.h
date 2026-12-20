@@ -38,4 +38,7 @@ std::uint32_t depot_rooms(int number, std::uint32_t seed, FloorRooms& out);
 
 std::uint32_t depot_place(const FloorPlaceCtx& ctx);
 
+std::uint32_t depot_points(const World& world, int number, std::uint32_t seed,
+                           SpawnPoints& out);
+
 }

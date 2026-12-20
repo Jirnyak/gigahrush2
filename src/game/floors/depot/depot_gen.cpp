@@ -4,6 +4,7 @@
 #include "core/wrap.h"
 #include "world/destruct.h"
 #include "world/lattice.h"
+#include "world/material_props.h"
 #include "world/materials.h"
 #include "world/matter_stamp.h"
 #include "world/stain.h"
@@ -14,7 +15,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <vector>
 
 namespace giga::game {
@@ -986,6 +989,284 @@ bool role_is_hermetic(std::uint8_t role) {
     return role == kRoleLiftBunker || role == kRoleDispatchBunker;
 }
 
+template <class DpRoomFn>
+void dp_room_plan(int number, std::uint32_t seed, DpRoomFn&& room) {
+    std::int16_t decl[kVerbCount] = {};
+
+    for (int ay : kSpineY) {
+        for (int ax : kLiftX) {
+            for (int t = 0; t < kTierCount; ++t) {
+                fill_declared_for_role(kRoleLiftBunker, decl);
+                const std::uint8_t z0 =
+                    static_cast<std::uint8_t>(kTierWalkZ[t]);
+                const RoomBox ring[4] = {
+                    RoomBox{w8(ax - 3), w8(ay - 3), z0, 7u, 2u, kRoomH},
+                    RoomBox{w8(ax - 3), w8(ay + 2), z0, 7u, 2u, kRoomH},
+                    RoomBox{w8(ax - 3), w8(ay - 1), z0, 2u, 3u, kRoomH},
+                    RoomBox{w8(ax + 2), w8(ay - 1), z0, 2u, 3u, kRoomH},
+                };
+                room(ring, 4, kRoomTagHermetic, decl);
+            }
+        }
+    }
+
+    for (const RepairDock& rd : kRepairDocks) {
+        for (int t = 0; t < kTierCount; ++t) {
+            const std::uint8_t role = t == 0 ? rd.roleLow : rd.roleHigh;
+            fill_declared_for_role(role, decl);
+            const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[t]);
+            const RoomBox box{w8(rd.cx - 3), w8(rd.cy - 3), z0, 7u, 7u, kRoomH};
+            room(&box, 1, role_is_hermetic(role) ? kRoomTagHermetic : 0u, decl);
+        }
+    }
+
+    const DepotPlan plan = build_depot_plan(seed, number);
+
+    for (int ny : kNaveCenterY) {
+        for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
+        decl[kVerbToilet] = 20;
+        const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[0]);
+        const RoomBox sanBox{w8(51), w8(ny - 7), z0, 3u, 3u,
+                             kRoomH};
+        room(&sanBox, 1, 0u, decl);
+    }
+
+    for (int ty : kTrackY) {
+        for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
+        decl[kVerbStore] = 8;
+        const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[0]);
+        const RoomBox pitBox{0u, w8(ty - 1), z0, kMacroDim, 3u,
+                             kRoomH};
+        room(&pitBox, 1, 0u, decl);
+    }
+
+    for (int ny : kNaveCenterY) {
+        for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
+        decl[kVerbStore] = 10;
+        decl[kVerbDrink] = 8;
+        decl[kVerbSocial] = 10;
+        const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[0]);
+        const RoomBox naveBoxes[4] = {
+            RoomBox{0u, w8(ny - 13), z0, 50u, 11u, kRoomH},
+            RoomBox{55u, w8(ny - 13), z0, 73u, 11u, kRoomH},
+            RoomBox{50u, w8(ny - 13), z0, 5u, 5u, kRoomH},
+            RoomBox{0u, w8(ny + 3), z0, kMacroDim, 11u, kRoomH},
+        };
+        room(naveBoxes, 4, 0u, decl);
+    }
+
+    for (int si = 0; si < 2; ++si) {
+        const SecretNiche& sn = kS1Candidates[plan.s1Pick[si]];
+        for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
+        decl[kVerbStore] = 24;
+        const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[0]);
+        const RoomBox s1Box{w8(sn.cx - 1),
+                            w8(sn.openDirY > 0 ? sn.cy - 1 : sn.cy - 4),
+                            z0, 3u, 6u, kRoomH};
+        room(&s1Box, 1, 0u, decl);
+    }
+
+    for (int vi = 0; vi < 2; ++vi) {
+        const int* sv = kS2Candidates[plan.s2Pick[vi]];
+        for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
+        decl[kVerbStore] = 20;
+        const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[0]);
+        const RoomBox s2Box{w8(sv[0] - 2), w8(sv[1] - 4), z0, 5u, 9u,
+                            kRoomH};
+        room(&s2Box, 1, 0u, decl);
+    }
+}
+
+inline constexpr GravityFrame kDpFrame = regime_frame(kDepotGravity);
+inline constexpr int kDpAtomDim = kMacroDim * kSubDim;
+inline constexpr int kDpSupportPatch = 4;
+inline constexpr int kDpSupportSolid = 12;
+inline constexpr int kDpResidentWidth = 4;
+inline constexpr int kDpResidentHeight = 8;
+inline constexpr int kDpMobWidthMax = 8;
+inline constexpr int kDpMobWidthMin = 4;
+inline constexpr int kDpMobHeightMin = 4;
+inline constexpr int kDpMobRiseCap = 16;
+inline constexpr int kDpMobLiftClear = 8;
+inline constexpr int kDpMobLattice = 2;
+inline constexpr int kDpResidentSpacing = 5;
+inline constexpr int kDpMobSpacing = 12;
+inline constexpr int kDpMobLevels[3] = {kTierWalkZ[0], kTierWalkZ[1],
+                                        kCrownWalkZ};
+inline constexpr int kDpSpotOffsets[5][2] = {
+    {4, 4}, {2, 2}, {6, 6}, {2, 6}, {6, 2},
+};
+
+struct DpCell {
+    std::uint8_t x, y, z;
+};
+
+struct DpSpot {
+    Place at;
+    std::uint16_t fit = 0;
+};
+
+struct DpView {
+    const MacroGrid& g;
+    const SubField<CellType>* mat;
+};
+
+std::size_t dp_atom_index(int a, int b, int h, int& bit) {
+    int p[3];
+    p[kDpFrame.tanA] = wrapi(a, kDpAtomDim);
+    p[kDpFrame.tanB] = wrapi(b, kDpAtomDim);
+    p[kDpFrame.axis] = wrapi(h, kDpAtomDim);
+    bit = sub_bit(p[0] % kSubDim, p[1] % kSubDim, p[2] % kSubDim);
+    return macro_index(p[0] / kSubDim, p[1] / kSubDim, p[2] / kSubDim);
+}
+
+bool dp_atom_solid(const DpView& v, int a, int b, int h) {
+    int bit = 0;
+    const std::size_t ci = dp_atom_index(a, b, h, bit);
+    return v.g.masks()[ci].test(bit);
+}
+
+bool dp_atom_clear(const DpView& v, int a, int b, int h) {
+    int bit = 0;
+    const std::size_t ci = dp_atom_index(a, b, h, bit);
+    const SubMask& m = v.g.masks()[ci];
+    if (m.test(bit)) return false;
+    if (v.mat != nullptr)
+        if (const CellType* page = v.mat->page(ci)) return page[bit] == kCellAir;
+    return !m.empty() || !material_is_medium(v.g.types()[ci]);
+}
+
+Place dp_spawn_place(int a, int b, int h) {
+    int bit = 0;
+    const std::size_t ci = dp_atom_index(a, b, h, bit);
+    return place_of_index(ci, bit);
+}
+
+bool dp_slab_free(const DpView& v, int a, int b, int h, int w) {
+    for (int db = -w / 2; db <= w / 2; ++db)
+        for (int da = -w / 2; da <= w / 2; ++da)
+            if (!dp_atom_clear(v, a + da, b + db, h)) return false;
+    return true;
+}
+
+int dp_rise(const DpView& v, int a, int b, int h, int w, int cap) {
+    int k = 0;
+    while (k < cap && dp_slab_free(v, a, b, h + k * kDpFrame.upSign, w)) ++k;
+    return k;
+}
+
+bool dp_supported(const DpView& v, int a, int b, int h) {
+    const int under = h - kDpFrame.upSign;
+    for (int ob = -kDpSupportPatch / 2; ob < 0; ++ob)
+        for (int oa = -kDpSupportPatch / 2; oa < 0; ++oa) {
+            int solid = 0;
+            for (int db = 0; db < kDpSupportPatch; ++db)
+                for (int da = 0; da < kDpSupportPatch; ++da)
+                    if (dp_atom_solid(v, a + oa + da, b + ob + db, under)) ++solid;
+            if (solid < kDpSupportSolid) return false;
+        }
+    return true;
+}
+
+bool dp_foot(const DpView& v, int a, int b, int cellH, int& h) {
+    const int h0 = cellH * kSubDim + (kDpFrame.upSign > 0 ? 0 : kSubDim - 1);
+    for (int k = 0; k < kSubDim; ++k) {
+        h = h0 + k * kDpFrame.upSign;
+        if (dp_atom_clear(v, a, b, h) &&
+            dp_atom_solid(v, a, b, h - kDpFrame.upSign))
+            return true;
+    }
+    return false;
+}
+
+std::uint16_t dp_mob_fit(const DpView& v, int a, int b, int h) {
+    std::uint16_t fit = 0;
+    int area = 0;
+    for (int w = kDpMobWidthMax; w >= kDpMobWidthMin; w -= 2) {
+        const int r = dp_rise(v, a, b, h, w, kDpMobRiseCap);
+        if (r >= kDpMobHeightMin && w * r > area) {
+            area = w * r;
+            fit = spawn_fit(w, r);
+        }
+        if (r == kDpMobRiseCap) break;
+    }
+    return fit;
+}
+
+bool dp_spot(const DpView& v, const DpCell& c, SpawnWho who, DpSpot& out) {
+    for (const auto& o : kDpSpotOffsets) {
+        const int a = c.x * kSubDim + o[0];
+        const int b = c.y * kSubDim + o[1];
+        int h = 0;
+        if (!dp_foot(v, a, b, c.z, h) || !dp_supported(v, a, b, h)) continue;
+        std::uint16_t fit = 0;
+        if (who == SpawnWho::Mob) {
+            fit = dp_mob_fit(v, a, b, h);
+            if (fit == 0) continue;
+        } else if (dp_rise(v, a, b, h, kDpResidentWidth, kDpResidentHeight) <
+                   kDpResidentHeight) {
+            continue;
+        }
+        out = DpSpot{dp_spawn_place(a, b, h), fit};
+        return true;
+    }
+    return false;
+}
+
+int dp_dist2(const DpCell& p, const DpCell& q) {
+    const int dx = wrap_delta(p.x, q.x, kDim);
+    const int dy = wrap_delta(p.y, q.y, kDim);
+    const int dz = wrap_delta(p.z, q.z, kDim);
+    return dx * dx + dy * dy + dz * dz;
+}
+
+std::uint32_t dp_spread(const DpView& v, const std::vector<DpCell>& cells,
+                        int spacing, std::uint32_t start, SpawnWho who,
+                        SpawnPoints& out) {
+    const std::size_t n = cells.size();
+    if (n == 0) return 0u;
+    std::vector<int> d2(n, std::numeric_limits<int>::max());
+    std::uint32_t placed = 0u;
+    for (;;) {
+        std::size_t best = n;
+        int bestD = -1;
+        for (std::size_t k = 0; k < n; ++k) {
+            const std::size_t i = (start + k) % n;
+            if (d2[i] > bestD) {
+                bestD = d2[i];
+                best = i;
+            }
+        }
+        if (best == n || bestD < spacing * spacing) break;
+        DpSpot s;
+        if (!dp_spot(v, cells[best], who, s)) {
+            d2[best] = -1;
+            continue;
+        }
+        if (!spawn_point(out, s.at, who, s.fit)) break;
+        ++placed;
+        for (std::size_t i = 0; i < n; ++i)
+            if (d2[i] > 0) d2[i] = std::min(d2[i], dp_dist2(cells[i], cells[best]));
+        d2[best] = -1;
+    }
+    return placed;
+}
+
+std::size_t dp_room_bit(int x, int y, int z) {
+    return macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z));
+}
+
+bool dp_near_lift(int x, int y) {
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t ca = 0, cb = 0;
+        fast_hub_cell(hub, ca, cb);
+        if (std::abs(wrap_delta(ca, x, kDim)) < kDpMobLiftClear + kFastShaftR &&
+            std::abs(wrap_delta(cb, y, kDim)) < kDpMobLiftClear + kFastShaftR)
+            return true;
+    }
+    return false;
+}
+
 }
 
 void depot_declare_rules(World& world, int, std::uint32_t) {
@@ -1074,111 +1355,69 @@ std::uint32_t depot_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
 }
 
 std::uint32_t depot_rooms(int number, std::uint32_t seed, FloorRooms& out) {
-    std::int16_t decl[kVerbCount] = {};
     std::uint32_t n = 0u;
-
-    for (int ay : kSpineY) {
-        for (int ax : kLiftX) {
-            for (int t = 0; t < kTierCount; ++t) {
-                fill_declared_for_role(kRoleLiftBunker, decl);
-                const std::uint16_t tag = kRoomTagHermetic;
-                const std::uint16_t owner =
-                    floor_room_owner(seed, number, n, tag);
-                const std::uint8_t z0 =
-                    static_cast<std::uint8_t>(kTierWalkZ[t]);
-                const RoomBox ring[4] = {
-                    RoomBox{w8(ax - 3), w8(ay - 3), z0, 7u, 2u, kRoomH},
-                    RoomBox{w8(ax - 3), w8(ay + 2), z0, 7u, 2u, kRoomH},
-                    RoomBox{w8(ax - 3), w8(ay - 1), z0, 2u, 3u, kRoomH},
-                    RoomBox{w8(ax + 2), w8(ay - 1), z0, 2u, 3u, kRoomH},
-                };
-                if (room_declare(out, ring, 4, tag, owner, decl) != kNoRoom)
-                    ++n;
-            }
-        }
-    }
-
-    for (const RepairDock& rd : kRepairDocks) {
-        for (int t = 0; t < kTierCount; ++t) {
-            const std::uint8_t role = t == 0 ? rd.roleLow : rd.roleHigh;
-            fill_declared_for_role(role, decl);
-            const std::uint16_t tag =
-                role_is_hermetic(role) ? kRoomTagHermetic : 0u;
-            const std::uint16_t owner =
-                floor_room_owner(seed, number, n, tag);
-            const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[t]);
-            const RoomBox box{w8(rd.cx - 3), w8(rd.cy - 3), z0, 7u, 7u, kRoomH};
-            if (room_declare(out, &box, 1, tag, owner, decl) != kNoRoom) ++n;
-        }
-    }
-
-    const DepotPlan plan = build_depot_plan(seed, number);
-
-    for (int ny : kNaveCenterY) {
-        for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
-        decl[kVerbToilet] = 20;
-        const std::uint16_t sbOwner =
-            floor_room_owner(seed, number, n, 0u);
-        const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[0]);
-        const RoomBox sanBox{w8(51), w8(ny - 7), z0, 3u, 3u,
-                             kRoomH};
-        if (room_declare(out, &sanBox, 1, 0u, sbOwner, decl) != kNoRoom) ++n;
-    }
-
-    for (int ty : kTrackY) {
-        for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
-        decl[kVerbStore] = 8;
-        const std::uint16_t pitOwner =
-            floor_room_owner(seed, number, n, 0u);
-        const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[0]);
-        const RoomBox pitBox{0u, w8(ty - 1), z0, kMacroDim, 3u,
-                             kRoomH};
-        if (room_declare(out, &pitBox, 1, 0u, pitOwner, decl) != kNoRoom) ++n;
-    }
-
-    for (int ny : kNaveCenterY) {
-        for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
-        decl[kVerbStore] = 10;
-        decl[kVerbDrink] = 8;
-        decl[kVerbSocial] = 10;
-        const std::uint16_t naveOwner =
-            floor_room_owner(seed, number, n, 0u);
-        const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[0]);
-        const RoomBox naveBoxes[4] = {
-            RoomBox{0u, w8(ny - 13), z0, 50u, 11u, kRoomH},
-            RoomBox{55u, w8(ny - 13), z0, 73u, 11u, kRoomH},
-            RoomBox{50u, w8(ny - 13), z0, 5u, 5u, kRoomH},
-            RoomBox{0u, w8(ny + 3), z0, kMacroDim, 11u, kRoomH},
-        };
-        if (room_declare(out, naveBoxes, 4, 0u, naveOwner, decl) != kNoRoom)
-            ++n;
-    }
-
-    for (int si = 0; si < 2; ++si) {
-        const SecretNiche& sn = kS1Candidates[plan.s1Pick[si]];
-        for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
-        decl[kVerbStore] = 24;
-        const std::uint16_t s1Owner =
-            floor_room_owner(seed, number, n, 0u);
-        const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[0]);
-        const RoomBox s1Box{w8(sn.cx - 1),
-                            w8(sn.openDirY > 0 ? sn.cy - 1 : sn.cy - 4),
-                            z0, 3u, 6u, kRoomH};
-        if (room_declare(out, &s1Box, 1, 0u, s1Owner, decl) != kNoRoom) ++n;
-    }
-
-    for (int vi = 0; vi < 2; ++vi) {
-        const int* sv = kS2Candidates[plan.s2Pick[vi]];
-        for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
-        decl[kVerbStore] = 20;
-        const std::uint16_t s2Owner =
-            floor_room_owner(seed, number, n, 0u);
-        const std::uint8_t z0 = static_cast<std::uint8_t>(kTierWalkZ[0]);
-        const RoomBox s2Box{w8(sv[0] - 2), w8(sv[1] - 4), z0, 5u, 9u,
-                            kRoomH};
-        if (room_declare(out, &s2Box, 1, 0u, s2Owner, decl) != kNoRoom) ++n;
-    }
+    dp_room_plan(number, seed,
+                 [&](const RoomBox* boxes, int count, std::uint16_t tag,
+                     const std::int16_t* decl) {
+                     const std::uint16_t owner =
+                         floor_room_owner(seed, number, n, tag);
+                     if (room_declare(out, boxes, count, tag, owner, decl) !=
+                         kNoRoom)
+                         ++n;
+                 });
     return n;
+}
+
+std::uint32_t depot_points(const World& world, int number, std::uint32_t seed,
+                           SpawnPoints& out) {
+    const DpView v{world.grid(),
+                   world.subfields().find<CellType>(kSubMaterialName)};
+    std::vector<std::uint64_t> roomCells(kMacroCells / 64u, 0u);
+    std::vector<DpCell> cells;
+    std::uint32_t residents = 0u;
+    std::uint32_t room = 0u;
+    dp_room_plan(number, seed,
+                 [&](const RoomBox* boxes, int count, std::uint16_t,
+                     const std::int16_t*) {
+                     cells.clear();
+                     for (int i = 0; i < count; ++i) {
+                         const RoomBox& b = boxes[i];
+                         for (int dy = 0; dy < b.sy; ++dy)
+                             for (int dx = 0; dx < b.sx; ++dx) {
+                                 cells.push_back(DpCell{w8(b.x + dx), w8(b.y + dy), b.z});
+                                 for (int dz = 0; dz < b.sz; ++dz) {
+                                     const std::size_t bit =
+                                         dp_room_bit(b.x + dx, b.y + dy, b.z + dz);
+                                     roomCells[bit / 64u] |= std::uint64_t{1} << (bit % 64u);
+                                 }
+                             }
+                     }
+                     residents += dp_spread(
+                         v, cells, kDpResidentSpacing,
+                         hash3(static_cast<std::uint32_t>(number), seed, room++),
+                         SpawnWho::Resident, out);
+                 });
+
+    cells.clear();
+    for (int z : kDpMobLevels)
+        for (int y = 0; y < kDim; y += kDpMobLattice)
+            for (int x = 0; x < kDim; x += kDpMobLattice) {
+                const std::size_t bit = dp_room_bit(x, y, z);
+                if (((roomCells[bit / 64u] >> (bit % 64u)) & 1u) != 0u) continue;
+                if (dp_near_lift(x, y)) continue;
+                int h = 0;
+                if (!dp_foot(v, x * kSubDim + kSubDim / 2, y * kSubDim + kSubDim / 2,
+                             z, h))
+                    continue;
+                cells.push_back(DpCell{w8(x), w8(y), w8(z)});
+            }
+    const std::uint32_t mobs = dp_spread(
+        v, cells, kDpMobSpacing,
+        hash3(static_cast<std::uint32_t>(number), seed, 0x6D6F62u),
+        SpawnWho::Mob, out);
+    std::printf("[depot] точки воплощения: жителей %u, мобов %u\n", residents,
+                mobs);
+    return residents + mobs;
 }
 
 }
