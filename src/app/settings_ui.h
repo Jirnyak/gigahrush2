@@ -47,7 +47,6 @@ struct UiConfig {
     float mouseSensitivity = 0.0025f;
     bool invertY = false;
     float uiScale = 1.0f;
-    float renderScale = 1.0f;
     float gammaLift = 0.0f;
     bool safeNoFlicker = false;
     bool crtScanlines = true;

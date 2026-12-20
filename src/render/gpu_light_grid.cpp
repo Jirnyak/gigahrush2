@@ -577,16 +577,14 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
                 uploadedStaticIntensity_[i] = stagingLights_[i].colorIntensity.w;
             }
         } else {
-            constexpr std::size_t kIntensityOff =
-                offsetof(GpuPointLight, colorIntensity) + 3u * sizeof(float);
+            uint32_t copyLo = UINT32_MAX;
+            uint32_t copyHi = 0u;
             for (uint32_t i = 0; i < staticCount_; ++i) {
                 const float w = stagingLights_[i].colorIntensity.w;
                 if (w != uploadedStaticIntensity_[i]) {
                     uploadedStaticIntensity_[i] = w;
-                    std::memcpy(
-                        lightDst + static_cast<std::size_t>(i) * sizeof(GpuPointLight) +
-                            kIntensityOff,
-                        &w, sizeof(float));
+                    if (i < copyLo) copyLo = i;
+                    copyHi = i + 1u;
                     if (!staticGridDirty) {
                         const bool alive = w > kTombstoneIntensity;
                         const bool wasAlive =
@@ -594,6 +592,13 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
                         if (alive != wasAlive) staticGridDirty = true;
                     }
                 }
+            }
+            if (copyLo < copyHi) {
+                const std::size_t off =
+                    static_cast<std::size_t>(copyLo) * sizeof(GpuPointLight);
+                const std::size_t bytes =
+                    static_cast<std::size_t>(copyHi - copyLo) * sizeof(GpuPointLight);
+                std::memcpy(lightDst + off, stagingLights_.data() + copyLo, bytes);
             }
         }
     } else {

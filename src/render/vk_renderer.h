@@ -82,10 +82,14 @@ struct VulkanRenderer {
 
     VkRenderPass renderPass = VK_NULL_HANDLE;
     VkFormat depthFormat = VK_FORMAT_D32_SFLOAT;
+    VkImage depthImage = VK_NULL_HANDLE;
     VkDeviceMemory depthMemory = VK_NULL_HANDLE;
+    VkImageView depthView = VK_NULL_HANDLE;
 
     VkFormat hdrFormat = VK_FORMAT_R16G16B16A16_SFLOAT;
+    VkImage hdrImage = VK_NULL_HANDLE;
     VkDeviceMemory hdrMemory = VK_NULL_HANDLE;
+    VkImageView hdrView = VK_NULL_HANDLE;
     VkSampler hdrSampler = VK_NULL_HANDLE;
 
     VkRenderPass postRenderPass = VK_NULL_HANDLE;
@@ -145,10 +149,6 @@ struct VulkanRenderer {
 
     // Owned swapchain access for the cube pass (viewport, extent, format).
     const VulkanSwapchain& swap() const { return *swapchain_; }
-    void set_render_scale(float scale) noexcept;
-    VkExtent2D scene_extent() const noexcept { return sceneExtent_; }
-    float render_scale() const noexcept { return activeRenderScale_; }
-    std::uint32_t scene_target_gen() const noexcept { return sceneTargetGen_; }
     bool recreate(SDL_Window* window);
 
 private:
@@ -156,25 +156,15 @@ private:
     VkBuffer captureTo_ = VK_NULL_HANDLE;
     VkExtent2D captureExtent_{0, 0}; // extent, под который сайзился буфер
     bool captureDone_ = false;
-    VkExtent2D sceneExtent_{0, 0};
-    float activeRenderScale_ = 1.0f;
-    float desiredRenderScale_ = 1.0f;
-    bool sceneScaleDirty_ = false;
-    std::uint32_t sceneTargetGen_ = 0u;
-
-    VkImage hdrImages_[kMaxFramesInFlight] = {};
-    VkImageView hdrViews_[kMaxFramesInFlight] = {};
-    VkImage depthImages_[kMaxFramesInFlight] = {};
-    VkImageView depthViews_[kMaxFramesInFlight] = {};
-    VkFramebuffer sceneFramebuffers_[kMaxFramesInFlight] = {};
+    VkFramebuffer sceneFramebuffer_ = VK_NULL_HANDLE; // hdrView + depthView
     std::vector<VkFramebuffer> postFramebuffers_;     // по свопчейн-имиджу
 
     VkDescriptorSetLayout postSetLayout_ = VK_NULL_HANDLE;
     VkDescriptorPool postPool_ = VK_NULL_HANDLE;
-    VkDescriptorSet postSets_[kMaxFramesInFlight] = {};
+    VkDescriptorSet postSet_ = VK_NULL_HANDLE;
     VkPipelineLayout postLayout_ = VK_NULL_HANDLE;
     VkPipeline postPipeline_ = VK_NULL_HANDLE;
-    VkImageView boundPostHdrViews_[kMaxFramesInFlight] = {};
+    VkImageView boundPostHdrView_ = VK_NULL_HANDLE;
     VkDeviceSize hdrTalliedBytes_ = 0;
     VkDeviceSize depthTalliedBytes_ = 0;
     bool sceneMemShared_ = false;
@@ -182,13 +172,10 @@ private:
     bool inScenePass_ = false;
     bool inPostPass_ = false;
 
-    bool apply_scene_scale();
     bool create_render_pass();
     bool create_post_render_pass();
     bool create_scene_targets();
     void destroy_scene_targets();
-    bool create_scene_framebuffers();
-    void destroy_scene_framebuffers();
     bool create_framebuffers();
     void destroy_framebuffers();
     bool create_post_descriptors();

@@ -96,6 +96,17 @@ bool aabb_in_query(const vec3& center, const vec3& half,
     return true;
 }
 
+bool brick_visible_fog(const vec3& center, const vec3& half, bool alwaysVisible,
+                       const PropPass::CullQuery& q) noexcept {
+    if (alwaysVisible || q.passThrough || !q.torusValid || q.fogEnd <= 0.0f) return true;
+    const vec3 d = wrap_delta3(q.camPos, center, q.period);
+    const float mx = std::max(0.0f, std::fabs(d.x) - half.x);
+    const float my = std::max(0.0f, std::fabs(d.y) - half.y);
+    const float mz = std::max(0.0f, std::fabs(d.z) - half.z);
+    const float lim = q.fogEnd + kBrickFogSlack;
+    return mx * mx + my * my + mz * mz <= lim * lim;
+}
+
 bool brick_visible_query(const vec3& center, const vec3& half, bool alwaysVisible,
                          const PropPass::CullQuery& q) noexcept {
     if (alwaysVisible || q.passThrough || !q.torusValid) return true;
@@ -202,6 +213,48 @@ uint32_t brick_packet_visible_mask(const Packet& pkt,
         const vec3 c{pkt.cx[i], pkt.cy[i], pkt.cz[i]};
         const vec3 h{pkt.hx[i], pkt.hy[i], pkt.hz[i]};
         if (brick_visible_query(c, h, always, q)) mask |= (1u << i);
+    }
+    return mask;
+#endif
+}
+
+template <typename Packet>
+uint32_t brick_packet_fog_mask(const Packet& pkt,
+                               const PropPass::CullQuery& q) noexcept {
+    const uint32_t validMask = (pkt.validCount >= 4u) ? 0xFu : ((1u << pkt.validCount) - 1u);
+    if (validMask == 0u) return 0u;
+    if (q.passThrough || !q.torusValid || q.fogEnd <= 0.0f) return validMask;
+
+#if GIGA_PROP_SSE2
+    const __m128 vPeriod   = _mm_set1_ps(q.period);
+    const __m128 vHalf     = _mm_set1_ps(q.period * 0.5f);
+    const __m128 vNegHalf  = _mm_set1_ps(-q.period * 0.5f);
+    const __m128 vSignMask = _mm_set1_ps(-0.0f);
+    const __m128 vZero     = _mm_setzero_ps();
+    auto wrap_axis = [&](const float* cPtr, float camW) noexcept -> __m128 {
+        __m128 d = _mm_sub_ps(_mm_load_ps(cPtr), _mm_set1_ps(camW));
+        d = _mm_sub_ps(d, _mm_and_ps(_mm_cmpgt_ps(d, vHalf), vPeriod));
+        d = _mm_add_ps(d, _mm_and_ps(_mm_cmplt_ps(d, vNegHalf), vPeriod));
+        return d;
+    };
+    const __m128 ax = _mm_andnot_ps(vSignMask, wrap_axis(pkt.cx, q.camWrapped.x));
+    const __m128 ay = _mm_andnot_ps(vSignMask, wrap_axis(pkt.cy, q.camWrapped.y));
+    const __m128 az = _mm_andnot_ps(vSignMask, wrap_axis(pkt.cz, q.camWrapped.z));
+    const __m128 mx = _mm_max_ps(vZero, _mm_sub_ps(ax, _mm_load_ps(pkt.hx)));
+    const __m128 my = _mm_max_ps(vZero, _mm_sub_ps(ay, _mm_load_ps(pkt.hy)));
+    const __m128 mz = _mm_max_ps(vZero, _mm_sub_ps(az, _mm_load_ps(pkt.hz)));
+    const float lim = q.fogEnd + kBrickFogSlack;
+    const __m128 d2 = _mm_add_ps(_mm_mul_ps(mx, mx),
+                                 _mm_add_ps(_mm_mul_ps(my, my), _mm_mul_ps(mz, mz)));
+    const uint32_t fogMask = static_cast<uint32_t>(_mm_movemask_ps(_mm_cmple_ps(d2, _mm_set1_ps(lim * lim))));
+    return (fogMask | pkt.alwaysMask) & validMask;
+#else
+    uint32_t mask = 0u;
+    for (uint32_t i = 0; i < pkt.validCount; ++i) {
+        const bool always = ((pkt.alwaysMask >> i) & 1u) != 0u;
+        const vec3 c{pkt.cx[i], pkt.cy[i], pkt.cz[i]};
+        const vec3 h{pkt.hx[i], pkt.hy[i], pkt.hz[i]};
+        if (brick_visible_fog(c, h, always, q)) mask |= (1u << i);
     }
     return mask;
 #endif
@@ -468,21 +521,18 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
             cmdStride * static_cast<VkDeviceSize>(kMeshRangeCount) * kMaxFramesInFlight;
         VkPhysicalDeviceMemoryProperties mp{};
         vkGetPhysicalDeviceMemoryProperties(dev_->physical, &mp);
-        auto pick_mem = [&](VkMemoryPropertyFlags want) -> std::uint32_t {
-            for (std::uint32_t i = 0; i < mp.memoryTypeCount; ++i) {
-                if ((typeBits & (1u << i)) &&
-                    (mp.memoryTypes[i].propertyFlags & want) == want)
-                    return i;
+        const VkMemoryPropertyFlags wantProps =
+            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+        std::uint32_t memType = UINT32_MAX;
+        for (std::uint32_t i = 0; i < mp.memoryTypeCount; ++i) {
+            if ((typeBits & (1u << i)) &&
+                (mp.memoryTypes[i].propertyFlags & wantProps) == wantProps) {
+                memType = i;
+                break;
             }
-            return UINT32_MAX;
-        };
-        std::uint32_t memType = pick_mem(VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-        if (memType == UINT32_MAX) {
-            memType = pick_mem(VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-                               VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
         }
         if (memType == UINT32_MAX) {
-            std::fprintf(stderr, "[prop] no compatible memory type for indirect cmds\n");
+            std::fprintf(stderr, "[prop] no HOST_VISIBLE memory type for indirect cmds\n");
             destroy();
             return false;
         }
@@ -496,6 +546,12 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
         }
         indirectCmdAllocBytes_ = totalCmdBytes;
         mem_tally("prop-indirect-cmds", indirectCmdAllocBytes_);
+        if (vkMapMemory(dev_->device, indirectCmdMem_, 0, totalCmdBytes, 0,
+                        &indirectCmdBase_) != VK_SUCCESS) {
+            destroy();
+            return false;
+        }
+        std::memset(indirectCmdBase_, 0, static_cast<std::size_t>(totalCmdBytes));
         VkDeviceSize offset = 0;
         for (int r = 0; r < kMeshRangeCount; ++r) {
             for (int f = 0; f < kMaxFramesInFlight; ++f) {
@@ -504,6 +560,8 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
                     destroy();
                     return false;
                 }
+                indirectCmdMapped_[r][f] =
+                    static_cast<std::uint8_t*>(indirectCmdBase_) + offset;
                 offset += cmdStride;
             }
         }
@@ -519,7 +577,6 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
     activeRangeCount_ = {};
     firstActiveRange_.fill(-1);
     lastActiveRange_.fill(-1);
-    hasCullView_.fill(false);
     for (auto& arr : rangeCulledEmpty_) arr.fill(0u);
     register_prop_pass(this);
 
@@ -657,8 +714,13 @@ void PropPass::destroy() {
     unregister_prop_pass(this);
     if (!dev_) return;
     catalog_.destroy(dev_->device);
+    if (indirectCmdBase_ && indirectCmdMem_) {
+        vkUnmapMemory(dev_->device, indirectCmdMem_);
+        indirectCmdBase_ = nullptr;
+    }
     for (int r = 0; r < kMeshRangeCount; ++r) {
         for (int f = 0; f < kMaxFramesInFlight; ++f) {
+            indirectCmdMapped_[r][f] = nullptr;
             if (indirectCmdBufs_[r][f] != VK_NULL_HANDLE) {
                 vkDestroyBuffer(dev_->device, indirectCmdBufs_[r][f], nullptr);
                 indirectCmdBufs_[r][f] = VK_NULL_HANDLE;
@@ -693,7 +755,6 @@ void PropPass::destroy() {
     activeRangeCount_ = {};
     firstActiveRange_.fill(-1);
     lastActiveRange_.fill(-1);
-    hasCullView_.fill(false);
     for (auto& arr : rangeCulledEmpty_) arr.fill(0u);
     dev_ = nullptr;
 }
@@ -994,11 +1055,22 @@ void PropPass::compute_ranges() {
 
 void PropPass::upload_instances(uint32_t frameIndex) {
     if (frameIndex >= kMaxFramesInFlight) return;
-    hasCullView_[frameIndex] = false;
+    lastCulled_ = {};
+    if (useGpuCulling_) {
+        for (int r = 0; r < kMeshRangeCount; ++r) {
+            if (cutCount_[frameIndex][r] == 0u) continue;
+            const auto* cmdMem = static_cast<const VkDrawIndexedIndirectCommand*>(
+                indirectCmdMapped_[r][frameIndex]);
+            if (cmdMem != nullptr)
+                lastCulled_[static_cast<std::size_t>(range_set(r))] +=
+                    cmdMem->instanceCount;
+        }
+    }
 
     rebuild_static_spatial();
     compute_ranges();
     rebuild_dynamic_bounds();
+    cutCount_[frameIndex] = rangeCount_;
     rangeCulledEmpty_[frameIndex].fill(0u);
     int firstR = -1;
     int lastR  = -1;
@@ -1093,15 +1165,7 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
     uint32_t drawn = 0;
 
     if (useGpuCulling_) {
-        const bool sameCullView =
-            hasCullView_[frameIndex] &&
-            lastCullFog_[frameIndex] == fogEnd &&
-            lastCullPeriod_[frameIndex] == period &&
-            std::memcmp(&lastCullVp_[frameIndex], &push.viewProj, sizeof(mat4)) == 0;
-        CullQuery query{};
-        if (!passThrough && !sameCullView) {
-            query = make_cull_query(push.viewProj, camPos, fogEnd, period, passThrough);
-        }
+        const CullQuery query = make_cull_query(push.viewProj, camPos, fogEnd, period, passThrough);
         std::array<uint16_t, kMeshCount> drawMeshes{};
         uint32_t drawMeshN = 0u;
         for (uint32_t i = 0; i < activeN; ++i) {
@@ -1110,21 +1174,19 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
             if (rangeCount_[r] == 0u || !catalog_.meshes[s].valid()) continue;
             if (!passThrough) {
                 if (rangeCulledEmpty_[frameIndex][static_cast<std::size_t>(r)] != 0u) continue;
-                if (!sameCullView) {
-                    bool anyVisible = false;
-                    if (set == MeshSet::Static) {
-                        for (const BrickPacket4& pkt : staticBricks_[s]) {
-                            if (brick_packet_visible_mask(pkt, query) != 0u) {
-                                anyVisible = true;
-                                break;
-                            }
+                bool anyVisible = false;
+                if (set == MeshSet::Static) {
+                    for (const BrickPacket4& pkt : staticBricks_[s]) {
+                        if (brick_packet_visible_mask(pkt, query) != 0u) {
+                            anyVisible = true;
+                            break;
                         }
-                    } else {
-                        const auto& b = dynBounds_[s];
-                        anyVisible = brick_visible_query(b.center, b.half, b.alwaysVisible, query);
                     }
-                    if (!anyVisible) continue;
+                } else {
+                    const auto& b = dynBounds_[s];
+                    anyVisible = brick_visible_query(b.center, b.half, b.alwaysVisible, query);
                 }
+                if (!anyVisible) continue;
             }
             drawMeshes[drawMeshN++] = static_cast<uint16_t>(s);
         }
@@ -1164,12 +1226,11 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
 
         if (!passThrough && set == MeshSet::Dynamic) {
             const auto& b = dynBounds_[s];
-            if (!brick_visible_query(b.center, b.half, b.alwaysVisible, fogQuery)) continue;
+            if (!brick_visible_fog(b.center, b.half, b.alwaysVisible, fogQuery)) continue;
         }
 
         const vec3 bc = (catalog_.meshes[s].lo + catalog_.meshes[s].hi) * 0.5f;
         const vec3 bh = (catalog_.meshes[s].hi - catalog_.meshes[s].lo) * 0.5f;
-        const float halfPeriod = period > 0.0f ? period * 0.5f : 0.0f;
         auto* dst = dstBase + rangeBase_[r];
         uint32_t count = 0u;
 
@@ -1198,25 +1259,6 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
                 const float dist = std::sqrt(dx * dx + dy * dy + dz * dz) - boundR;
                 if (fogEnd > 0.0f && !(dist <= fogEnd)) continue;
 
-                if (fogQuery.torusValid &&
-                    std::fabs(dx) + boundR < halfPeriod &&
-                    std::fabs(dy) + boundR < halfPeriod &&
-                    std::fabs(dz) + boundR < halfPeriod) {
-                    const float wx = camPos.x + dx;
-                    const float wy = camPos.y + dy;
-                    const float wz = camPos.z + dz;
-                    bool inside = true;
-                    for (int p = 0; p < 6; ++p) {
-                        if (fogQuery.absPlanes[p].w == 0.0f) continue;
-                        const vec4& pl = fogQuery.planes[p];
-                        if (pl.x * wx + pl.y * wy + pl.z * wz + pl.w + boundR < 0.0f) {
-                            inside = false;
-                            break;
-                        }
-                    }
-                    if (!inside) continue;
-                }
-
                 dst[count++] = inst;
             }
         };
@@ -1224,7 +1266,7 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
         if (set == MeshSet::Static && !passThrough) {
             for (const BrickPacket4& pkt : staticBricks_[s]) {
                 if (count >= limit) break;
-                const uint32_t mask = brick_packet_visible_mask(pkt, fogQuery);
+                const uint32_t mask = brick_packet_fog_mask(pkt, fogQuery);
                 if (mask == 0u) continue;
                 for (uint32_t lane = 0u; lane < pkt.validCount; ++lane) {
                     if (((mask >> lane) & 1u) == 0u) continue;

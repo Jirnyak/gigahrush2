@@ -709,18 +709,14 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
                                 const ScreenRect* eyeRects,
                                 std::uint32_t eyeCount,
                                 VkDescriptorSet lightGridSet,
-                                VkExtent2D fullExtent,
-                                std::uint32_t sceneTargetGen) {
+                                VkExtent2D fullExtent) {
     if (!ready() || halfPipeline_ == VK_NULL_HANDLE || !pushes || !eyeRects) return;
     if (eyeCount == 0 || eyeCount > static_cast<std::uint32_t>(kStereoEyes)) return;
     if (fullExtent.width == 0 || fullExtent.height == 0) return;
     const VkExtent2D he{(fullExtent.width + 1u) / 2u, (fullExtent.height + 1u) / 2u};
     if (he.width != halfExtent_.width || he.height != halfExtent_.height) {
         if (halfExtent_.width != 0u || halfExtent_.height != 0u) {
-            const bool alreadySynced =
-                sceneTargetGen != 0u && sceneTargetGen != lastSceneTargetGen_;
-            if (!alreadySynced && vkDeviceWaitIdle(dev_->device) != VK_SUCCESS)
-                return;
+            if (vkDeviceWaitIdle(dev_->device) != VK_SUCCESS) return;
             destroy_half_targets();
         }
         if (!create_half_targets(he)) {
@@ -728,7 +724,6 @@ void RaymarchPass::record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
             return;
         }
     }
-    if (sceneTargetGen != 0u) lastSceneTargetGen_ = sceneTargetGen;
     const std::uint32_t f =
         frameIndex % static_cast<std::uint32_t>(kMaxFramesInFlight);
 
@@ -878,7 +873,6 @@ void RaymarchPass::destroy() {
     texSet_ = VK_NULL_HANDLE;
     textured_ = false;
     uboStride_ = 0;
-    lastSceneTargetGen_ = 0u;
     dev_ = nullptr;
 }
 
