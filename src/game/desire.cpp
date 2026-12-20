@@ -90,8 +90,8 @@ bool customer_live(const DesireCtx& c) {
 }
 
 bool can_hand_over(const DesireCtx& c, const Desire& d, NpcHandle me) {
-    if (d.target.kind != ObjectKind::Item || d.quest >= kQuestCount || d.amount == 0) return false;
-    const ItemId item = item_of_row(d.target.id);
+    if (!is_row(d.target, RowTable::Items) || d.quest >= kQuestCount || d.amount == 0) return false;
+    const ItemId item = item_of(d.target);
     if (!item_valid(item)) return false;
     CondCtx cc;
     cc.view = c.cond;
@@ -192,8 +192,8 @@ void desire_sweep(Desires& t, const NpcPool& pool, std::uint64_t tick) {
     std::size_t w = 0;
     for (Desire d : t.rows) {
         if (!pool.handle_valid(d.customer)) continue;
-        if (d.quest >= kQuestCount || d.target.kind != ObjectKind::Item) continue;
-        if (d.amount > 0 && !item_valid(item_of_row(d.target.id))) continue;
+        if (d.quest >= kQuestCount || !is_row(d.target, RowTable::Items)) continue;
+        if (d.amount > 0 && !item_valid(item_of(d.target))) continue;
         if (!pool.handle_valid(d.executor)) {
             d.executor = kInvalidHandle;
             d.debt = 0;
@@ -261,7 +261,7 @@ DesireTalk desire_talk(const DesireCtx& c) {
         row.since = c.tick;
         row.customer = customer;
         row.executor = me;
-        row.target = ObjectRef{ObjectKind::Item, 0, 0, item_row(target)};
+        row.target = item_ref(target);
         row.amount = amount;
         row.quest = qid;
         c.desires->rows.push_back(row);
@@ -274,7 +274,7 @@ DesireTalk desire_talk(const DesireCtx& c) {
     }
 
     if (d->quest >= kQuestCount) return out;
-    out.target = item_of_row(d->target.id);
+    out.target = item_of(d->target);
     out.amount = d->amount;
     out.xp = kQuestTable[d->quest].fulfilXp;
     if (d->amount == 0) {
@@ -327,7 +327,7 @@ bool desire_marked(const DesireCtx& c) {
     };
     for (const Desire& d : c.desires->rows) {
         if (d.customer != customer) continue;
-        if (d.quest >= kQuestCount || d.target.kind != ObjectKind::Item) continue;
+        if (d.quest >= kQuestCount || !is_row(d.target, RowTable::Items)) continue;
         if (d.amount == 0)
             return (d.executor == me && d.debt > 0) ||
                    (d.debt == 0 && c.tick >= d.since && (c.tick - d.since) >= kDesireRestTicks &&

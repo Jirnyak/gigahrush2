@@ -16,15 +16,6 @@ void Chronicle::init() {
     planCount_ = 0;
 }
 
-namespace {
-
-bool same_deed(const Deed& a, const Deed& b) {
-    return a.verb == b.verb && a.amount == b.amount && a.object.kind == b.object.kind &&
-           a.object.floor == b.object.floor && a.object.id == b.object.id;
-}
-
-}
-
 bool Chronicle::put(const Fact& in) {
     if (in.what.verb >= kVerbCount) return false;
     if (next_ == kFactNone) return false;
@@ -35,7 +26,7 @@ bool Chronicle::put(const Fact& in) {
             Fact& f = ring_[--at % kCapacity];
             if (f.tick < in.tick) break;
             if (f.tick == in.tick && f.floor == in.floor && f.subject == kInvalidHandle &&
-                same_deed(f.what, in.what)) {
+                f.what == in.what) {
                 f.subject = in.subject;
                 if (in.value > f.value) f.value = in.value;
                 return true;

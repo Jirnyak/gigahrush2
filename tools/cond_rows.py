@@ -17,13 +17,13 @@ import re
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "conditions.csv")
-ITEMS_CSV = os.path.join(REPO, "data", "items.csv")
 ATOM_H = os.path.join(REPO, "src", "game", "condition_atom.h")
 RPG_H = os.path.join(REPO, "src", "game", "rpg.h")
 PERKS_CSV = os.path.join(REPO, "data", "perks.csv")
 VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
 FACTION_H = os.path.join(REPO, "src", "game", "faction.h")
 ROOM_H = os.path.join(REPO, "src", "game", "room.h")
+OBJECT_REF_H = os.path.join(REPO, "src", "game", "object_ref.h")
 ANOMALIES_CSV = os.path.join(REPO, "data", "anomalies.csv")
 ANOMALY_MODES = ("called", "permanent")
 ANOMALY_MODE_BASE = 32
@@ -48,17 +48,27 @@ def enum_members(text, name):
     return [t for t in members if t not in ("Count", "None")]
 
 
-ITEMS = "item"
-OBJECT_TABLES = (("item", "Item", ITEMS_CSV, 1), ("anomaly", "Anomaly", ANOMALIES_CSV, 0))
+ITEMS = "items"
+RECORDS = "personas"
+
+
+def row_ids(path):
+    with open(path, encoding="utf-8", newline="") as fh:
+        return {(r["id"] or "").strip(): i for i, r in enumerate(csv.DictReader(fh))}
 
 
 def row_tables():
-    """{имя таблицы: (род ObjectKind, сдвиг номера, {имя строки: номер строки с нуля})}."""
+    """{имя таблицы: (род и таблица литерала C++, {имя строки: номер строки с нуля})}.
+
+    Таблица — член RowTable из object_ref.h, её файл — data/<член в snake_case>.csv; номер
+    таблицы — номер члена. personas — не член: строка анкеты k — запись пула с хэндлом k.
+    """
     out = {}
-    for name, kind, path, base in OBJECT_TABLES:
-        with open(path, encoding="utf-8", newline="") as fh:
-            out[name] = (kind, base,
-                         {(r["id"] or "").strip(): i for i, r in enumerate(csv.DictReader(fh))})
+    for member in enum_members(open(OBJECT_REF_H, encoding="utf-8").read(), "RowTable"):
+        name = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", member).lower()
+        out[name] = ("ObjectKind::Row, RowTable::%s" % member,
+                     row_ids(os.path.join(REPO, "data", name + ".csv")))
+    out[RECORDS] = ("ObjectKind::Record, {}", row_ids(PERSONAS_CSV))
     return out
 
 
@@ -68,10 +78,10 @@ def object_ref(text, tables):
     if not colon or table not in tables:
         raise CondError("object %r is not <table>:<row> — tables: %s"
                         % (text, ", ".join(sorted(tables))))
-    kind, base, rows = tables[table]
+    kind, rows = tables[table]
     if name not in rows:
-        raise CondError("object %r: %r is not an id of its table" % (text, name))
-    return ("ObjectRef{ObjectKind::%s, 0, 0, %du}" % (kind, rows[name] + base), table, rows[name])
+        raise CondError("object %r: %r is not an id in data/%s.csv" % (text, name, table))
+    return ("ObjectRef{%s, 0, %du}" % (kind, rows[name]), table, rows[name])
 
 
 class Atom:
@@ -185,7 +195,7 @@ def load():
                 if a.n is not None and a.n < 1:
                     raise CondError("%s: bag threshold %d < 1 is always true" % (cid, a.n))
                 if obj == "@item":
-                    a.ref = "ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}"
+                    a.ref = "ObjectRef{ObjectKind::CtxItem, {}, 0, 0u}"
                 elif obj in item_id:
                     a.ref, table, row = object_ref(ITEMS + ":" + obj, tables)
                     a.row = (table, row)

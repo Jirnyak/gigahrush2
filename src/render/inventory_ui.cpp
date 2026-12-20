@@ -1340,7 +1340,7 @@ void format_cond_atom_ru(const game::CondAtom& a, char* out, std::size_t cap) {
             std::snprintf(out, cap, "при аномалии");
             break;
         case game::CondAtomKind::Worn: {
-            const game::ItemId it = game::item_of_row(a.obj.id);
+            const game::ItemId it = game::item_of(a.obj);
             const char* name = game::item_valid(it) ? game::item_name(it) : "предмет";
             std::snprintf(out, cap, "%s %s", a.negate ? "без" : "с", name);
             break;

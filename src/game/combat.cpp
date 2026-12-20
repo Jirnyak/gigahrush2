@@ -434,7 +434,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
         const Dead& d = reg.get<const Dead>(e);
 
         std::uint32_t victim = kInvalidNpc;
-        ObjectRef victimRef{ObjectKind::Body, 0, 0,
+        ObjectRef victimRef{ObjectKind::Body, {}, 0,
                             static_cast<std::uint32_t>(entt::to_integral(e))};
         std::uint32_t kind = 0xFFu;
         Inventory spilledInv{};

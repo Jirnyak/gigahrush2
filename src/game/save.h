@@ -113,8 +113,8 @@ inline constexpr std::size_t kFactionWire =
 // 1 ГиБ: битая шапка с гигабайтами отвергается, а сильно разрушенный этаж законно растёт
 inline constexpr std::uint32_t kMaxSnapBytes = 1024u * 1024u * 1024u;
 
-inline constexpr std::size_t kItemInstanceWire = 2 + 1 + 2 + 4; // строка, род, этаж, объект привязки
-inline constexpr std::size_t kDesireWire = 8 + 4 + 4 + (1 + 2 + 4) + 2 + 1 + 4; // тик, заказчик, исполнитель, цель, сколько, квест, долг
+inline constexpr std::size_t kItemInstanceWire = 2 + (1 + 1 + 2 + 4); // строка; привязка: род, таблица, этаж, номер
+inline constexpr std::size_t kDesireWire = 8 + 4 + 4 + (1 + 1 + 2 + 4) + 2 + 1 + 4; // тик, заказчик, исполнитель, цель, сколько, квест, долг
 
 inline std::size_t save_bytes_for(std::size_t macroBytes = 0,
                                   std::size_t factCount = 0,

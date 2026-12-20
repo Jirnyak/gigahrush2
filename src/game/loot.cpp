@@ -330,7 +330,7 @@ bool loot_lock(Registry& reg, ItemInstances& inst, const World& world, LayerId l
     if (box == entt::null) return false;
     const ItemId item =
         item_born(inst, item_of_row(interact_def(lock).needItem),
-                  ObjectRef{ObjectKind::Anomaly, 0, static_cast<std::int16_t>(floor), anomaly});
+                  row_ref(RowTable::Anomalies, anomaly, static_cast<std::int16_t>(floor)));
     if (item == kInvalidItem) return false;
     const vec3 home = reg.get<const Transform>(box).pos;
     vec3 at = home;

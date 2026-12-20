@@ -43,7 +43,7 @@ static_assert(npc_handle(kNpcPoolSize - 1u, kInvalidGen) == kInvalidHandle,
               "which is what makes 0xFFF a reserved generation and not a usable one");
 
 constexpr ObjectRef record_ref(NpcHandle h) {
-    return h == kInvalidHandle ? ObjectRef{} : ObjectRef{ObjectKind::Record, 0, 0, h};
+    return h == kInvalidHandle ? ObjectRef{} : ObjectRef{ObjectKind::Record, {}, 0, h};
 }
 constexpr NpcHandle record_of(const ObjectRef& o) {
     return o.kind == ObjectKind::Record ? o.id : kInvalidHandle;

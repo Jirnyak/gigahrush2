@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "game/object_ref.h"
+
 namespace giga::game {
 
 inline constexpr int kInvCols = 8;
@@ -22,6 +24,13 @@ constexpr std::uint16_t item_inst(ItemId id) {
 }
 constexpr ItemId item_of_row(std::uint32_t row) {
     return static_cast<ItemId>(row & 0xFFFFu);
+}
+constexpr ObjectRef item_ref(ItemId id) {
+    return item_row(id) == 0 ? ObjectRef{} : row_ref(RowTable::Items, item_row(id) - 1u);
+}
+constexpr ItemId item_of(const ObjectRef& o) {
+    return is_row(o, RowTable::Items) && o.id < (1u << kItemRowBits) - 1u ? item_of_row(o.id + 1u)
+                                                                          : kInvalidItem;
 }
 constexpr std::uint32_t item_bits(ItemId id) { return static_cast<std::uint32_t>(id); }
 

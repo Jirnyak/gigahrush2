@@ -70,8 +70,8 @@ bool body_answer(const BodyView& v, const CondAtom& a, const CondWho& subject, I
         case CondAtomKind::Bag: {
             ItemId item = kInvalidItem;
             bool ofRow = false;
-            if (a.obj.kind == ObjectKind::Item) {
-                item = item_of_row(a.obj.id);
+            if (is_row(a.obj, RowTable::Items)) {
+                item = item_of(a.obj);
                 ofRow = true;
             } else if (a.obj.kind == ObjectKind::CtxItem) {
                 item = ctxItem;
@@ -105,8 +105,8 @@ bool body_answer(const BodyView& v, const CondAtom& a, const CondWho& subject, I
             return true;
         }
         case CondAtomKind::Worn: {
-            const ItemId row = item_of_row(a.obj.id);
-            if (a.obj.kind != ObjectKind::Item || !item_valid(row)) return false;
+            const ItemId row = item_of(a.obj);
+            if (!item_valid(row)) return false;
             const Inventory* inv = bag;
             const Equipped* eq = v.reg->try_get<Equipped>(who);
             if (inv == nullptr || eq == nullptr) return true;

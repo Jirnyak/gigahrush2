@@ -9,6 +9,7 @@
 #include "core/tick.h"
 #include "ecs/components.h"
 #include "game/action_table.h"
+#include "game/anomaly_table.h"
 #include "game/appearance.h"
 #include "game/body_pose.h"
 #include "game/container.h"
@@ -215,16 +216,31 @@ void visit_inventory(Ar& ar, I& inv) {
     }
 }
 
+template <class Ar, class O>
+void visit_ref(Ar& ar, O& o) {
+    std::uint8_t kind = static_cast<std::uint8_t>(o.kind);
+    std::uint8_t table = static_cast<std::uint8_t>(o.table);
+    ar.u8(kind);
+    ar.u8(table);
+    if constexpr (!std::is_const_v<O>) {
+        o.kind = static_cast<ObjectKind>(kind);
+        o.table = static_cast<RowTable>(table);
+    }
+    ar.i16(o.floor);
+    ar.u32(o.id);
+}
+
+bool ref_valid(const ObjectRef& o) {
+    return o.kind < ObjectKind::Count &&
+           (o.kind == ObjectKind::Row ? o.table < RowTable::Count : o.table == RowTable{});
+}
+
 template <class Ar, class F>
 void visit_fact(Ar& ar, F& f) {
     ar.u64(f.tick);
     ar.u32(f.seq);
     ar.u32(f.subject);
-    std::uint8_t objectKind = static_cast<std::uint8_t>(f.what.object.kind);
-    ar.u8(objectKind);
-    if constexpr (!std::is_const_v<F>) f.what.object.kind = static_cast<ObjectKind>(objectKind);
-    ar.i16(f.what.object.floor);
-    ar.u32(f.what.object.id);
+    visit_ref(ar, f.what.object);
     ar.u32(f.what.amount);
     ar.u32(f.value);
     ar.u32(f.duration);
@@ -383,6 +399,7 @@ static std::uint32_t row_table_fingerprint() {
     for (std::size_t i = 0; i < kActionCount; ++i) h = fnv1a_cstr(h, kActionIds[i]);
     for (std::size_t i = 0; i < kVerbCount; ++i) h = fnv1a_cstr(h, kVerbIds[i]);
     for (std::size_t i = 0; i < kPersonSlots; ++i) h = fnv1a_cstr(h, slot_name(slot_of_row(i)));
+    for (std::size_t i = 0; i < kAnomalyCount; ++i) h = fnv1a_cstr(h, kAnomalies[i].id);
     return h;
 }
 
@@ -457,17 +474,13 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     for (const Fact& f : st.facts) visit_fact(bw, f);
     for (const ItemInstance& r : st.instances) {
         bw.u16(r.row);
-        bw.u8(static_cast<std::uint8_t>(r.bound.kind));
-        bw.i16(r.bound.floor);
-        bw.u32(r.bound.id);
+        visit_ref(bw, r.bound);
     }
     for (const Desire& d : st.desires) {
         bw.u64(d.since);
         bw.u32(d.customer);
         bw.u32(d.executor);
-        bw.u8(static_cast<std::uint8_t>(d.target.kind));
-        bw.i16(d.target.floor);
-        bw.u32(d.target.id);
+        visit_ref(bw, d.target);
         bw.u16(d.amount);
         bw.u8(d.quest);
         bw.u32(d.debt);
@@ -617,54 +630,47 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     tmp.facts.resize(h.factCount);
     for (std::uint32_t i = 0; i < h.factCount; ++i) {
         visit_fact(r, tmp.facts[i]);
-        if (tmp.facts[i].what.verb >= kVerbCount) {
+        if (tmp.facts[i].what.verb >= kVerbCount || !ref_valid(tmp.facts[i].what.object)) {
             std::fprintf(stderr,
-                         "[save] fact %u has invalid verb kind %u (max %zu)\n",
-                         i, static_cast<unsigned>(tmp.facts[i].what.verb),
-                         kVerbCount);
+                         "[save] fact %u has invalid verb %u (max %zu) or object (kind=%u table=%u)\n",
+                         i, static_cast<unsigned>(tmp.facts[i].what.verb), kVerbCount,
+                         static_cast<unsigned>(tmp.facts[i].what.object.kind),
+                         static_cast<unsigned>(tmp.facts[i].what.object.table));
             return fail(SaveError::SizeMismatch);
         }
     }
     tmp.instances.resize(h.instanceCount);
     for (ItemInstance& row : tmp.instances) {
-        std::uint8_t kind = 0;
         r.u16(row.row);
-        r.u8(kind);
-        r.i16(row.bound.floor);
-        r.u32(row.bound.id);
-        if (kind >= static_cast<std::uint8_t>(ObjectKind::Count) || row.row == 0 ||
-            row.row > h.itemCount) {
+        visit_ref(r, row.bound);
+        if (!ref_valid(row.bound) || row.row == 0 || row.row > h.itemCount) {
             std::fprintf(stderr,
-                         "[save] invalid item instance (kind=%u row=%u)\n",
-                         static_cast<unsigned>(kind),
+                         "[save] invalid item instance (kind=%u table=%u row=%u)\n",
+                         static_cast<unsigned>(row.bound.kind),
+                         static_cast<unsigned>(row.bound.table),
                          static_cast<unsigned>(row.row));
             return fail(SaveError::SizeMismatch);
         }
-        row.bound.kind = static_cast<ObjectKind>(kind);
     }
     tmp.desires.reserve(h.desireCount);
     for (std::uint32_t di = 0; di < h.desireCount; ++di) {
         Desire d{};
-        std::uint8_t kind = 0;
         r.u64(d.since);
         r.u32(d.customer);
         r.u32(d.executor);
-        r.u8(kind);
-        r.i16(d.target.floor);
-        r.u32(d.target.id);
+        visit_ref(r, d.target);
         r.u16(d.amount);
         r.u8(d.quest);
         r.u32(d.debt);
-        if (kind != static_cast<std::uint8_t>(ObjectKind::Item) || d.target.id == 0 ||
-            d.target.id > h.itemCount || d.quest >= kQuestCount) {
+        if (!ref_valid(d.target) || !item_valid(item_of(d.target)) || d.quest >= kQuestCount) {
             std::fprintf(stderr,
-                         "[save] invalid desire (kind=%u target=%u quest=%u)\n",
-                         static_cast<unsigned>(kind),
+                         "[save] invalid desire (kind=%u table=%u target=%u quest=%u)\n",
+                         static_cast<unsigned>(d.target.kind),
+                         static_cast<unsigned>(d.target.table),
                          static_cast<unsigned>(d.target.id),
                          static_cast<unsigned>(d.quest));
             return fail(SaveError::SizeMismatch);
         }
-        d.target.kind = ObjectKind::Item;
         tmp.desires.push_back(d);
     }
     if (!r.ok()) return fail(SaveError::TooShort);

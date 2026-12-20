@@ -778,7 +778,7 @@ void draw_journal_modal(GameUiDispatchCtx& ctx) {
                 !ctx.pool.handle_valid(d.customer))
                 continue;
             const game::NpcId cid = game::npc_handle_id(d.customer);
-            const game::ItemId want = game::item_of_row(d.target.id);
+            const game::ItemId want = game::item_of(d.target);
             JournalRow r{};
             npc_title(ctx.pool, cid, r.who, sizeof r.who);
             r.want = game::item_name(want);
