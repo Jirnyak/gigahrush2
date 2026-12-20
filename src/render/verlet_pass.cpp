@@ -570,7 +570,7 @@ void VerletPass::maybe_pin_dump(BankPin& s, const char* tag,
     s.pinDumped = true;
     vkDeviceWaitIdle(dev_->device);
     const auto* pts = static_cast<const VerletPoint*>(points_.mapped);
-    std::uint64_t h = 1469598103934665603ull; // FNV-1a offset basis
+    std::uint64_t h = 14695981039346656037ull; // FNV-1a offset basis
     for (std::uint32_t i = 0; i < count; ++i)
         for (std::uint32_t k = 0; k < pointsPer; ++k)
             h = fnv1a(&pts[pointBase + i * pointsPer + k].cur,

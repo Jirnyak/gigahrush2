@@ -218,14 +218,18 @@ inline const ContainerDef& container_def(ContainerKind k) {
 // имя без строки containers.csv — ошибка компиляции
 void no_such_container_row();
 consteval ContainerKind container_row(const char* id) {
+    ContainerKind found = ContainerKind::Count;
     for (std::size_t i = 0; i < kContainerKindCount; ++i) {
         const char* a = kContainerDefs[i].id;
         const char* b = id;
         while (*a && *a == *b) { ++a; ++b; }
-        if (*a == 0 && *b == 0) return static_cast<ContainerKind>(i);
+        if (*a == 0 && *b == 0) {
+            found = static_cast<ContainerKind>(i);
+            break;
+        }
     }
-    no_such_container_row();
-    return ContainerKind::Count;
+    if (found == ContainerKind::Count) no_such_container_row();
+    return found;
 }
 
 } // namespace giga::game

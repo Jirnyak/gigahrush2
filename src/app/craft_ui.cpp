@@ -120,7 +120,7 @@ std::uint64_t hash_craft_view_key(const game::CraftingState& crafting,
                                   int categoryFilter,
                                   bool showUnknown,
                                   const char* filterText) noexcept {
-    std::uint64_t h = 1469598103934665603ull;
+    std::uint64_t h = 14695981039346656037ull;
     auto mix = [&](std::uint64_t v) noexcept {
         h ^= v;
         h *= 1099511628211ull;

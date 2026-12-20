@@ -591,7 +591,7 @@ void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
 
 std::uint64_t light_vis_fnv(const LightVisBake& b) {
     // FNV-1a по словам содержимого — тот же приём, что верле-пин.
-    std::uint64_t h = 1469598103934665603ull;
+    std::uint64_t h = 14695981039346656037ull;
     for (std::uint32_t w : b.cells) {
         h ^= w;
         h *= 1099511628211ull;

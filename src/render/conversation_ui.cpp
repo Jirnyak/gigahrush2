@@ -88,7 +88,7 @@ void format_option_line(std::size_t idx, const game::ConvOption& opt, char* out,
 }
 std::uint64_t hash_conv_node(const char* line, const game::ConvOption* options,
                              std::size_t n) noexcept {
-    std::uint64_t h = 1469598103934665603ull;
+    std::uint64_t h = 14695981039346656037ull;
     auto mix_str = [&](const char* s) noexcept {
         if (!s) return;
         for (const char* p = s; *p != '\0'; ++p) {
