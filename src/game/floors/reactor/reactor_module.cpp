@@ -99,80 +99,61 @@ void rea_attach_preset_crate(Registry& reg, Entity e, ReaCratePreset preset,
                              int floorNumber, std::uint32_t seed) {
     switch (preset) {
         case kReaCrateNiiLocker:
-            (void)attach_crate(reg, e, container_row("nii_locker"), floorNumber,
-                               seed);
+            (void)attach_crate(reg, e, container_row("nii_locker"));
             break;
         case kReaCrateSwitchboard:
-            (void)attach_crate(reg, e, container_row("switchboard_box"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("switchboard_box"));
             break;
         case kReaCrateShelterReserve:
-            (void)attach_crate(reg, e, container_row("shelter_reserve"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("shelter_reserve"));
             break;
         case kReaCrateMedCabinet:
-            (void)attach_crate(reg, e, container_row("med_cabinet"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("med_cabinet"));
             break;
         case kReaCrateMedicalCrate:
-            (void)attach_crate(reg, e, container_row("medical_crate"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("medical_crate"));
             break;
         case kReaCrateTechCloset:
-            (void)attach_crate(reg, e, container_row("technical_closet"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("technical_closet"));
             break;
         case kReaCrateWorkshopCab:
-            (void)attach_crate(reg, e, container_row("workshop_cabinet"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("workshop_cabinet"));
             break;
         case kReaCrateGuardLocker:
-            (void)attach_crate(reg, e, container_row("guard_locker"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("guard_locker"));
             break;
         case kReaCrateCableDrum:
-            (void)attach_crate(reg, e, container_row("substation_cable_drum"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("substation_cable_drum"));
             break;
         case kReaCrateRoomStash:
-            (void)attach_crate(reg, e, container_row("room_stash"), floorNumber,
-                               seed);
+            (void)attach_crate(reg, e, container_row("room_stash"));
             break;
         case kReaCratePublicBox:
-            (void)attach_crate(reg, e, container_row("public_box"), floorNumber,
-                               seed);
+            (void)attach_crate(reg, e, container_row("public_box"));
             break;
         case kReaCrateCoreSafe:
-            (void)attach_crate(reg, e, container_row("reactor_core_safe"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("reactor_core_safe"));
             break;
         case kReaCrateMilitaryLocker:
-            (void)attach_crate(reg, e, container_row("military_locker"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("military_locker"));
             break;
         case kReaCrateDeconCase:
-            (void)attach_crate(reg, e, container_row("reactor_decon_case"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("reactor_decon_case"));
             break;
         case kReaCrateWeapon:
-            (void)attach_crate(reg, e, container_row("weapon_crate"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("weapon_crate"));
             break;
         case kReaCrateHvLocker:
-            (void)attach_crate(reg, e, container_row("substation_hv_locker"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("substation_hv_locker"));
             break;
         case kReaCrateRelayRack:
-            (void)attach_crate(reg, e, container_row("substation_relay_rack"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("substation_relay_rack"));
             break;
         case kReaCratePharmaSafe:
-            (void)attach_crate(reg, e, container_row("infirmary_pharma_safe"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("infirmary_pharma_safe"));
             break;
         case kReaCrateLiquidator:
-            (void)attach_crate(reg, e, container_row("conduit_liquidator_drop"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("conduit_liquidator_drop"));
             break;
         default:
             break;
@@ -772,9 +753,7 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                 anchor_face_pack(0, -1), PropId::SupplyCrate, kNoInteract,
                 kNoLight, kReaCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("reactor_core_safe"),
-                               ctx.number,
-                               salt ^ static_cast<std::uint32_t>(0xB2A2u + t * 16));
+            (void)attach_crate(reg, e, container_row("reactor_core_safe"));
             ++placed;
         }
         if (Entity e = rea_stand_prop_entity(
@@ -785,10 +764,7 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                 kNoLight, kReaCrateNone);
             e != entt::null) {
             (void)attach_crate(reg, e,
-                               t == 0 ? container_row("reactor_decon_case")
-                                      : container_row("nii_locker"),
-                               ctx.number,
-                               salt ^ static_cast<std::uint32_t>(0xB2A3u + t * 16));
+                               t == 0 ? container_row("reactor_decon_case") : container_row("nii_locker"));
             ++placed;
         }
         if (Entity e = rea_stand_prop_entity(
@@ -799,10 +775,7 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                 kNoLight, kReaCrateNone);
             e != entt::null) {
             (void)attach_crate(reg, e,
-                               t == 0 ? container_row("substation_relay_rack")
-                                      : container_row("military_locker"),
-                               ctx.number,
-                               salt ^ static_cast<std::uint32_t>(0xB2A4u + t * 16));
+                               t == 0 ? container_row("substation_relay_rack") : container_row("military_locker"));
             ++placed;
         }
     }
@@ -1203,8 +1176,7 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
             upFace, anchor_face_pack(1, -1), PropId::SupplyCrate, kNoInteract,
             kNoLight, kReaCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("nii_locker"), ctx.number,
-                           salt ^ 0xA06u);
+        (void)attach_crate(reg, e, container_row("nii_locker"));
         ++placed;
     }
     if (Entity e = rea_stand_prop_entity(
@@ -1212,8 +1184,7 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
             upFace, anchor_face_pack(0, -1), PropId::SupplyCrate, kNoInteract,
             kNoLight, kReaCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("infirmary_pharma_safe"),
-                           ctx.number, salt ^ 0xA13u);
+        (void)attach_crate(reg, e, container_row("infirmary_pharma_safe"));
         ++placed;
     }
     if (Entity e = rea_stand_prop_entity(
@@ -1221,8 +1192,7 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
             upFace, anchor_face_pack(0, +1), PropId::SupplyCrate, kNoInteract,
             kNoLight, kReaCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("substation_hv_locker"),
-                           ctx.number, salt ^ 0xA14u);
+        (void)attach_crate(reg, e, container_row("substation_hv_locker"));
         ++placed;
     }
     if (Entity e = rea_stand_prop_entity(
@@ -1231,8 +1201,7 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
             anchor_face_pack(0, +1), PropId::SupplyCrate, kNoInteract, kNoLight,
             kReaCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("conduit_liquidator_drop"),
-                           ctx.number, salt ^ 0xA15u);
+        (void)attach_crate(reg, e, container_row("conduit_liquidator_drop"));
         ++placed;
     }
     if (Entity e = rea_stand_prop_entity(
@@ -1241,8 +1210,7 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
             anchor_face_pack(0, -1), PropId::SupplyCrate, kNoInteract, kNoLight,
             kReaCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("weapon_crate"), ctx.number,
-                           salt ^ 0xA16u);
+        (void)attach_crate(reg, e, container_row("weapon_crate"));
         ++placed;
     }
     if (Entity e = rea_stand_prop_entity(
@@ -1251,8 +1219,7 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
             anchor_face_pack(1, +1), PropId::SupplyCrate, kNoInteract, kNoLight,
             kReaCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("reactor_core_safe"),
-                           ctx.number, salt ^ 0xA17u);
+        (void)attach_crate(reg, e, container_row("reactor_core_safe"));
         ++placed;
     }
     if (rea_try_hang_light(reg, world, layer, occupied,
@@ -1300,8 +1267,7 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                 82, 2, upFace, anchor_face_pack(1, +1), PropId::SupplyCrate,
                 kNoInteract, kNoLight, kReaCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("reactor_core_safe"),
-                               ctx.number, salt ^ 0x52E3u);
+            (void)attach_crate(reg, e, container_row("reactor_core_safe"));
             ++placed;
         }
         if (Entity e = rea_stand_prop_entity(
@@ -1309,8 +1275,7 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                 84, 2, upFace, anchor_face_pack(1, -1), PropId::SupplyCrate,
                 kNoInteract, kNoLight, kReaCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("conduit_liquidator_drop"),
-                               ctx.number, salt ^ 0x52E4u);
+            (void)attach_crate(reg, e, container_row("conduit_liquidator_drop"));
             ++placed;
         }
         if (Entity e = rea_stand_prop_entity(
@@ -1318,8 +1283,7 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
                 83, 2, upFace, anchor_face_pack(0, -1), PropId::SupplyCrate,
                 kNoInteract, kNoLight, kReaCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("weapon_crate"),
-                               ctx.number, salt ^ 0x52E5u);
+            (void)attach_crate(reg, e, container_row("weapon_crate"));
             ++placed;
         }
     }
@@ -1380,8 +1344,7 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
             s1cy - 1, 2, upFace, anchor_face_pack(0, +1), PropId::SupplyCrate,
             kNoInteract, kNoLight, kReaCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("reactor_core_safe"),
-                           ctx.number, salt ^ 0x51C1u);
+        (void)attach_crate(reg, e, container_row("reactor_core_safe"));
         ++placed;
     }
     if (Entity e = rea_stand_prop_entity(
@@ -1389,8 +1352,7 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
             s1cy + 1, 2, upFace, anchor_face_pack(0, +1), PropId::WoodBox,
             kNoInteract, kNoLight, kReaCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("reactor_decon_case"),
-                           ctx.number, salt ^ 0x51C2u);
+        (void)attach_crate(reg, e, container_row("reactor_decon_case"));
         ++placed;
     }
     if (Entity e = rea_stand_prop_entity(
@@ -1398,8 +1360,7 @@ std::uint32_t reactor_place(const FloorPlaceCtx& ctx) {
             s1cy + 1, 2, upFace, anchor_face_pack(0, -1), PropId::SupplyCrate,
             kNoInteract, kNoLight, kReaCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("infirmary_pharma_safe"),
-                           ctx.number, salt ^ 0x51C4u);
+        (void)attach_crate(reg, e, container_row("infirmary_pharma_safe"));
         ++placed;
     }
     if (rea_try_stand_prop(reg, world, layer, occupied, ctx.number,

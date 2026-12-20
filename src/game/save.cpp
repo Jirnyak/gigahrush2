@@ -474,9 +474,9 @@ static_assert(FastTravelState::wire_bytes() == kFastTravelWire);
 static_assert(kSaveFixedWire ==
               kPassportWire + kLedgerWire + kPlayerWire + kCraftingWire +
                   kCombatSaveWire + kEffectWire + kFastTravelWire);
-static_assert(kFactionWire == 36);
+static_assert(kFactionWire == 64);
 static_assert(kSaveHeaderWire + kSaveFixedWire + kFactionWire ==
-              803 + kCraftingWire + kEffectWire); // 72 + 695 + 36
+              831 + kCraftingWire + kEffectWire); // 72 + 695 + 64
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 

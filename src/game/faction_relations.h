@@ -31,7 +31,7 @@ extern const FactionRelations kBaseFactionMatrix;
 
 
 // Which matrix row a record occupies: the number of its faction, the player's
-// record included («Свои», row 5) — no singleton, no flag.
+// record included («Свои») — no singleton, no flag.
 std::uint8_t rel_row(const NpcPool& pool, NpcId id);
 
 // Строка ТЕЛА (`body_row`) и «добыча ли тело для монстра» (`mob_hostile_to`) —

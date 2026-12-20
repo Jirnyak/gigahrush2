@@ -15,6 +15,7 @@
 #include "game/embody.h"
 #include "game/faction.h"
 #include "game/fast_travel.h"
+#include "game/loot.h"
 #include "game/npc_ref.h"
 #include "game/settle.h"
 #include "game/tier.h"
@@ -57,7 +58,7 @@ MobKind mob_row_by_tier(std::uint8_t floorTier, std::uint32_t roll,
         return def.widthMm <= fitWidthMm &&
                def.heightMm + static_cast<std::uint32_t>(kContactSkin * 1000.0f) <=
                    fitHeightMm
-                   ? tier_match(def.tier, floorTier)
+                   ? tier_weight(def.tier, floorTier)
                    : 0u;
     };
     std::uint32_t total = 0;
@@ -145,6 +146,7 @@ Entity emplace_mob(Registry& reg, LayerId layer, MobKind kind,
     reg.emplace<MobRef>(e, MobRef{static_cast<std::uint8_t>(kind), packId,
                                   static_cast<std::int16_t>(hp),
                                   static_cast<std::int16_t>(hp)});
+    loot_request(reg, e, headHash);
     Acting act{};
     const std::uint32_t staggerMs = headHash % (def.attackCdMs + 1u);
     act_start(act, kActMaul, ActCarrier{.lenMs = staggerMs}, tick);
@@ -166,6 +168,7 @@ EmbodyCensus embody_points(Registry& reg, NpcPool* pool, const FloorRooms* rooms
         const auto stand = [&](NpcId id, const SpawnPoint& pt, bool seated) {
             const Entity e = seated ? order.seatedBody : embody(reg, *pool, id, layer);
             if (e == entt::null) return false;
+            if (!pool->bag_filled(id)) loot_request(reg, e, id);
             reg.get<Transform>(e).pos = wrap_pos(
                 stand_centre(world, place_foot(world, pt.at),
                              body_half_of(pool->height_mm(id))),

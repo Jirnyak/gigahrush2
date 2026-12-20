@@ -225,9 +225,7 @@ Entity baz_place_crate(const FloorPlaceCtx& ctx, BazLightBudget& budget, int cx,
                        K ckind, std::uint32_t salt) {
     const Entity e = baz_place_stand(ctx, budget, cx, cy, floorZ, backFace, id);
     if (e == entt::null) return entt::null;
-    attach_crate(
-        ctx.reg, e, ckind, ctx.number,
-        hash3(ctx.seed, salt, static_cast<std::uint32_t>(cx * 131 + cy)));
+    attach_crate(ctx.reg, e, ckind);
     return e;
 }
 

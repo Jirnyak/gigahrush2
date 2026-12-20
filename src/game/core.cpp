@@ -561,9 +561,9 @@ void step_needs(Core& c) {
     t.crowdDead += t.needs.crowdKilled;
 }
 
-void step_loot_dead_mobs(Core& c) {
-    loot_dead_mobs(c.floor.reg, c.floor.layer, c.floor.number,
-                   static_cast<std::uint32_t>(tick_of(c)));
+void step_loot_direct(Core& c) {
+    if (const FloorRow* row = c.tower.floors.at(c.floor.number))
+        loot_direct(c.floor.reg, c.tower.pool, c.floor.layer, *row);
 }
 
 void step_drop_dead_hands(Core& c) {
@@ -758,7 +758,7 @@ constexpr FloorStepRow kFloorSteps[] = {
     {"combat_carve", step_combat_carve},
     {"encumbrance", step_encumbrance},
     {"needs", step_needs},
-    {"loot_dead_mobs", step_loot_dead_mobs},
+    {"loot_direct", step_loot_direct},
     {"drop_dead_hands", step_drop_dead_hands},
     {"deaths", step_deaths},
     {"body_parts", step_body_parts},
@@ -941,6 +941,7 @@ std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
         row.seed = world_floor_seed(worldSeed, n);
         row.mobs = claim->mobs;
         row.tier = claim->tier;
+        row.value = claim->value;
         t.registry.assign(n, static_cast<ModuleId>(col.count));
         col.numbers[col.count++] = static_cast<std::int16_t>(n);
     }
@@ -1005,6 +1006,7 @@ FloorUp core_floor_up(Core& c, int floor, NpcId seat) {
     f.player = start.player;
     if (seat != kInvalidNpc && start.layer != kInvalidLayer) {
         f.player = embody_as_player(f.reg, t.pool, seat, start.layer);
+        if (!t.pool.bag_filled(seat)) loot_request(f.reg, f.player, seat);
         c.streamer.add_body(t.registry, floor, f.player);
     }
     f.number = floor;

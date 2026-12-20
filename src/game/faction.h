@@ -15,11 +15,13 @@ enum class Faction : std::uint8_t {
     Cultists,
     Scientists,
     Wild,
+    Party,
+    Bandits,
     Own,
     Count
 };
-inline constexpr std::size_t kFactionCount = 6;
-inline constexpr std::size_t kSocietyCount = 5;
+inline constexpr std::size_t kFactionCount = 8;
+inline constexpr std::size_t kSocietyCount = 7;
 inline constexpr std::uint8_t kFactionOwn = static_cast<std::uint8_t>(Faction::Own);
 inline constexpr std::size_t kRelFactionCount = kFactionCount;
 
@@ -30,9 +32,11 @@ inline vec3 faction_color(std::uint16_t faction, std::uint32_t jitterKey) {
         {0.737f, 0.349f, 1.000f},  // cultists
         {0.404f, 0.847f, 0.910f},  // scientists
         {0.878f, 0.655f, 0.271f},  // wild
+        {0.851f, 0.263f, 0.227f},  // party
+        {0.561f, 0.420f, 0.310f},  // bandits
         {0.349f, 0.949f, 0.400f},  // own
     };
-    // остаток, а не маска: число фракций не степень двойки, `& 3` складывало диких на жильцов
+    // остаток, а не маска: число фракций не обязано быть степенью двойки, `& 3` складывало диких на жильцов
     vec3 c = kFactionHue[faction % kFactionCount];
     std::uint32_t h = jitterKey * 0x9e3779b9u;
     h ^= h >> 15;
@@ -47,6 +51,8 @@ inline const char* faction_token(Faction f) {
         case Faction::Cultists: return "cultists";
         case Faction::Scientists: return "scientists";
         case Faction::Wild: return "wild";
+        case Faction::Party: return "party";
+        case Faction::Bandits: return "bandits";
         case Faction::Own: return "own";
         case Faction::Count: break;
     }
@@ -60,6 +66,8 @@ inline const char* faction_name(Faction f) {
         case Faction::Cultists: return "Культисты";
         case Faction::Scientists: return "Научные";
         case Faction::Wild: return "Дикие";
+        case Faction::Party: return "Партия";
+        case Faction::Bandits: return "Бандиты";
         case Faction::Own: return "Свои";
         case Faction::Count: break;
     }
@@ -75,6 +83,8 @@ inline constexpr std::int8_t kMobVsFaction[kRelFactionCount] = {
     50,  // cultists
     -80,  // scientists
     -60,  // wild
+    -80,  // party
+    -80,  // bandits
     -100,  // own
 };
 
@@ -84,16 +94,20 @@ inline constexpr std::uint16_t kFactionSellMultE3[kFactionCount] = {
     850,  // cultists
     920,  // scientists
     720,  // wild
+    900,  // party
+    720,  // bandits
     850,  // own
 };
 
 inline constexpr std::int8_t kBaseFactionRel[kRelFactionCount * kRelFactionCount] = {
-     100,   50,    0,   50,  -50,   50,  // citizens
-      50,  100,  -50,   50,  -50,   25,  // liquidators
-       0,  -50,  100,  -20,  -50,    0,  // cultists
-      50,   50,  -20,  100,  -50,   25,  // scientists
-     -50,  -50,  -50,  -50,  100,  -50,  // wild
-      50,   25,    0,   25,  -50,  100,  // own
+     100,   50,    0,   50,  -50,   25,  -20,   50,  // citizens
+      50,  100,  -50,   50,  -50,   50,  -50,   25,  // liquidators
+       0,  -50,  100,  -20,  -50,  -50,    0,    0,  // cultists
+      50,   50,  -20,  100,  -50,   50,  -20,   25,  // scientists
+     -50,  -50,  -50,  -50,  100,  -50,  -50,  -50,  // wild
+      25,   50,  -50,   50,  -50,  100,  -50,   25,  // party
+     -20,  -50,    0,  -20,  -50,  -50,  100,  -25,  // bandits
+      50,   25,    0,   25,  -50,   25,  -25,  100,  // own
 };
 
 } // namespace giga::game

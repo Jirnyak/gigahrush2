@@ -83,84 +83,64 @@ void cryo_attach_crate_preset(Registry& reg, Entity e, CryoCratePreset preset,
                               int floorNumber, std::uint32_t seed) {
     switch (preset) {
         case kCryoCrateGuardLocker:
-            (void)attach_crate(reg, e, container_row("guard_locker"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("guard_locker"));
             break;
         case kCryoCrateShelterReserve:
-            (void)attach_crate(reg, e, container_row("shelter_reserve"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("shelter_reserve"));
             break;
         case kCryoCrateNiiLocker:
-            (void)attach_crate(reg, e, container_row("nii_locker"), floorNumber,
-                               seed);
+            (void)attach_crate(reg, e, container_row("nii_locker"));
             break;
         case kCryoCrateColdLocker:
-            (void)attach_crate(reg, e, container_row("slaughter_cold_locker"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("slaughter_cold_locker"));
             break;
         case kCryoCrateSwitchboard:
-            (void)attach_crate(reg, e, container_row("switchboard_box"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("switchboard_box"));
             break;
         case kCryoCrateWorkshopCab:
-            (void)attach_crate(reg, e, container_row("workshop_cabinet"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("workshop_cabinet"));
             break;
         case kCryoCrateBoilerBox:
-            (void)attach_crate(reg, e, container_row("boiler_box"), floorNumber,
-                               seed);
+            (void)attach_crate(reg, e, container_row("boiler_box"));
             break;
         case kCryoCratePlumberCloset:
-            (void)attach_crate(reg, e, container_row("plumber_closet"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("plumber_closet"));
             break;
         case kCryoCrateMedCabinet:
-            (void)attach_crate(reg, e, container_row("med_cabinet"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("med_cabinet"));
             break;
         case kCryoCratePharmaSafe:
-            (void)attach_crate(reg, e, container_row("infirmary_pharma_safe"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("infirmary_pharma_safe"));
             break;
         case kCryoCrateTriageTray:
-            (void)attach_crate(reg, e, container_row("infirmary_triage_tray"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("infirmary_triage_tray"));
             break;
         case kCryoCrateMilitaryLocker:
-            (void)attach_crate(reg, e, container_row("military_locker"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("military_locker"));
             break;
         case kCryoCrateWeaponCrate:
-            (void)attach_crate(reg, e, container_row("weapon_crate"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("weapon_crate"));
             break;
         case kCryoCrateSafe:
-            (void)attach_crate(reg, e, container_row("safe"), floorNumber,
-                               seed);
+            (void)attach_crate(reg, e, container_row("safe"));
             break;
         case kCryoCrateCoreSafe:
-            (void)attach_crate(reg, e, container_row("cryo_vault_safe"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("cryo_vault_safe"));
             break;
         case kCryoCrateTechCloset:
-            (void)attach_crate(reg, e, container_row("technical_closet"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("technical_closet"));
             break;
         case kCryoCrateDeconCase:
-            (void)attach_crate(reg, e, container_row("archive_cryo_case"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("archive_cryo_case"));
             break;
         case kCryoCrateCryoSafe:
-            (void)attach_crate(reg, e, container_row("cryo_vault_safe"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("cryo_vault_safe"));
             break;
         case kCryoCrateArchiveCryo:
-            (void)attach_crate(reg, e, container_row("archive_cryo_case"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("archive_cryo_case"));
             break;
         case kCryoCrateReactorSafe:
-            (void)attach_crate(reg, e, container_row("reactor_core_safe"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("reactor_core_safe"));
             break;
         default:
             break;

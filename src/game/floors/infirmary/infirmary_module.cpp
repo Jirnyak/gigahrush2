@@ -156,9 +156,7 @@ Entity inf_place_crate(const FloorPlaceCtx& ctx, int cx, int cy, int floorZ,
                        std::uint32_t salt) {
     const Entity e = inf_place_stand(ctx, cx, cy, floorZ, backFace, id);
     if (e == entt::null) return entt::null;
-    attach_crate(
-        ctx.reg, e, ckind, ctx.number,
-        hash3(ctx.seed, salt, static_cast<std::uint32_t>(cx * 131 + cy)));
+    attach_crate(ctx.reg, e, ckind);
     return e;
 }
 

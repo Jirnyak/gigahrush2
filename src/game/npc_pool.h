@@ -156,6 +156,7 @@ enum NpcFlag : std::uint8_t {
     NpcAlive    = 1u << 0,
     NpcEmbodied = 1u << 1,
     NpcPlayer   = 1u << 3,
+    NpcBagFilled = 1u << 4,
 };
 
 enum NpcSex : std::uint8_t { SexUnset = 0, SexMale = 1, SexFemale = 2 };
@@ -189,6 +190,10 @@ public:
     bool alive(NpcId id) const { return valid(id) && (flags_[id] & NpcAlive) != 0; }
     bool embodied(NpcId id) const { return valid(id) && (flags_[id] & NpcEmbodied) != 0; }
     bool is_player(NpcId id) const { return valid(id) && (flags_[id] & NpcPlayer) != 0; }
+    bool bag_filled(NpcId id) const { return valid(id) && (flags_[id] & NpcBagFilled) != 0; }
+    void set_bag_filled(NpcId id) {
+        if (valid(id)) flags_[id] |= NpcBagFilled;
+    }
 
     void set_embodied(NpcId id, bool on) {
         if (!valid(id)) return;

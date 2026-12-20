@@ -243,10 +243,7 @@ Entity hz_place_crate(const FloorPlaceCtx& ctx, HzPlaceBudget& budget, int cx,
                       K ckind, std::uint32_t salt) {
     const Entity e = hz_place_stand(ctx, budget, cx, cy, floorZ, backFace, id);
     if (e == entt::null) return entt::null;
-    attach_crate(ctx.reg, e, ckind, ctx.number,
-                 hash3(ctx.seed, salt,
-                       static_cast<std::uint32_t>(cx * 131 + cy * 17 +
-                                                  floorZ * 7)));
+    attach_crate(ctx.reg, e, ckind);
     return e;
 }
 
@@ -291,9 +288,7 @@ Entity hz_place_wall_med(const FloorPlaceCtx& ctx, HzPlaceBudget& budget,
     const Entity e = hz_place_wall_prop(ctx, budget, wallCx, wallCy, wallCz,
                                         face, PropId::MedicineCabinet);
     if (e == entt::null) return entt::null;
-    attach_crate(ctx.reg, e, ckind, ctx.number,
-                 hash3(ctx.seed, salt,
-                       static_cast<std::uint32_t>(wallCx * 97 + wallCy * 13)));
+    attach_crate(ctx.reg, e, ckind);
     return e;
 }
 

@@ -177,9 +177,11 @@ def main():
         if req_sep not in sep_indices:
             die("missing required SEP row %r" % req_sep)
 
+    voiced = [(fi, fac) for fi, fac in enumerate(FACTIONS)
+              if any(k[2] == fi for k in spans)]
     open_si = SLOTS.index("OPEN")
     any_ti = TAGS.index("ANY")
-    for fi, fac in enumerate(FACTIONS):
+    for fi, fac in voiced:
         cnt = spans.get((open_si, any_ti, fi), [0, 0])[1]
         if cnt < 25:
             die("OPEN x %s has only %d rows (need >= 25)" % (fac, cnt))
@@ -200,7 +202,7 @@ def main():
             die("DETAIL x %s x ANY has too few rows" % tag)
 
     tail_si = SLOTS.index("TAIL")
-    for fi, fac in enumerate(FACTIONS):
+    for fi, fac in voiced:
         if spans.get((tail_si, any_ti, fi), [0, 0])[1] < 8:
             die("TAIL x ANY x %s has too few rows" % fac)
     if spans.get((tail_si, any_ti, ANY_FACTION), [0, 0])[1] < 8:

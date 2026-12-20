@@ -372,54 +372,53 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
     };
 
     auto attach_blame_crate = [&](Entity ce, std::uint32_t h, bool hermetic) {
-        const std::uint32_t cseed = hash_u32(h ^ 0xC2B2AE35u);
         if (hermetic) {
             switch (h % 6u) {
                 case 0u:
-                    attach_crate(reg, ce, container_row("shelter_reserve"), ctx.number, cseed);
+                    attach_crate(reg, ce, container_row("shelter_reserve"));
                     break;
                 case 1u:
-                    attach_crate(reg, ce, container_row("switchboard_box"), ctx.number, cseed);
+                    attach_crate(reg, ce, container_row("switchboard_box"));
                     break;
                 case 2u:
-                    attach_crate(reg, ce, container_row("weapon_crate"), ctx.number, cseed);
+                    attach_crate(reg, ce, container_row("weapon_crate"));
                     break;
                 case 3u:
-                    attach_crate(reg, ce, container_row("technical_closet"), ctx.number, cseed);
+                    attach_crate(reg, ce, container_row("technical_closet"));
                     break;
                 case 4u:
-                    attach_crate(reg, ce, container_row("workshop_cabinet"), ctx.number, cseed);
+                    attach_crate(reg, ce, container_row("workshop_cabinet"));
                     break;
                 default:
-                    attach_crate(reg, ce, container_row("public_box"), ctx.number, cseed);
+                    attach_crate(reg, ce, container_row("public_box"));
                     break;
             }
             return;
         }
         switch (h % 8u) {
             case 0u:
-                attach_crate(reg, ce, container_row("blame_relay_pod"), ctx.number, cseed);
+                attach_crate(reg, ce, container_row("blame_relay_pod"));
                 break;
             case 1u:
-                attach_crate(reg, ce, container_row("weapon_crate"), ctx.number, cseed);
+                attach_crate(reg, ce, container_row("weapon_crate"));
                 break;
             case 2u:
-                attach_crate(reg, ce, container_row("conduit_liquidator_drop"), ctx.number, cseed);
+                attach_crate(reg, ce, container_row("conduit_liquidator_drop"));
                 break;
             case 3u:
-                attach_crate(reg, ce, container_row("substation_hv_locker"), ctx.number, cseed);
+                attach_crate(reg, ce, container_row("substation_hv_locker"));
                 break;
             case 4u:
-                attach_crate(reg, ce, container_row("conduit_airlock_cache"), ctx.number, cseed);
+                attach_crate(reg, ce, container_row("conduit_airlock_cache"));
                 break;
             case 5u:
-                attach_crate(reg, ce, container_row("workshop_cabinet"), ctx.number, cseed);
+                attach_crate(reg, ce, container_row("workshop_cabinet"));
                 break;
             case 6u:
-                attach_crate(reg, ce, container_row("reactor_core_safe"), ctx.number, cseed);
+                attach_crate(reg, ce, container_row("reactor_core_safe"));
                 break;
             default:
-                attach_crate(reg, ce, container_row("contraband_stash"), ctx.number, cseed);
+                attach_crate(reg, ce, container_row("contraband_stash"));
                 break;
         }
     };
@@ -473,8 +472,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 wrap_macro(secretS1Y + 1), 2, upFace, anchor_face_pack(0, +1),
                 PropId::SupplyCrate, kNoInteract, kNoLight);
             ce != entt::null) {
-            attach_crate(reg, ce, container_row("blame_relay_pod"), ctx.number,
-                         salt ^ 0x51A1u);
+            attach_crate(reg, ce, container_row("blame_relay_pod"));
             ++placed;
         }
         if (const Entity we = bl_try_stand_prop(
@@ -482,8 +480,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 wrap_macro(secretS1Y + 2), 2, upFace, anchor_face_pack(0, +1),
                 PropId::WoodBox, kNoInteract, kNoLight);
             we != entt::null) {
-            attach_crate(reg, we, container_row("contraband_stash"), ctx.number,
-                         salt ^ 0x51A2u);
+            attach_crate(reg, we, container_row("contraband_stash"));
             ++placed;
         }
         if (bl_try_hang_light(reg, world, layer, occupied,
@@ -509,8 +506,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 wrap_macro(secretS2Y), 2, upFace, anchor_face_pack(0, -1),
                 PropId::SupplyCrate, kNoInteract, kNoLight);
             s2Pod != entt::null) {
-            attach_crate(reg, s2Pod, container_row("blame_relay_pod"),
-                         ctx.number, salt ^ 0x52A1u);
+            attach_crate(reg, s2Pod, container_row("blame_relay_pod"));
             ++placed;
         }
         if (const Entity s2Drop = bl_try_stand_prop(
@@ -518,8 +514,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 wrap_macro(secretS2Y + 1), 2, upFace, anchor_face_pack(0, -1),
                 PropId::WoodBox, kNoInteract, kNoLight);
             s2Drop != entt::null) {
-            attach_crate(reg, s2Drop, container_row("reactor_core_safe"),
-                         ctx.number, salt ^ 0x52A2u);
+            attach_crate(reg, s2Drop, container_row("reactor_core_safe"));
             ++placed;
         }
         if (const Entity s2Arm = bl_try_stand_prop(
@@ -527,8 +522,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 wrap_macro(secretS2Y + 1), 2, upFace, anchor_face_pack(0, -1),
                 PropId::SupplyCrate, kNoInteract, kNoLight);
             s2Arm != entt::null) {
-            attach_crate(reg, s2Arm, container_row("weapon_crate"),
-                         ctx.number, salt ^ 0x52A3u);
+            attach_crate(reg, s2Arm, container_row("weapon_crate"));
             ++placed;
         }
         if (const Entity te = bl_try_stand_prop(
@@ -536,8 +530,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 wrap_macro(secretS1Y + 1), 2, upFace, anchor_face_pack(0, +1),
                 PropId::WoodBox, kNoInteract, kNoLight);
             te != entt::null) {
-            attach_crate(reg, te, container_row("weapon_crate"), ctx.number,
-                         salt ^ 0x51A3u);
+            attach_crate(reg, te, container_row("weapon_crate"));
             ++placed;
         }
         if (bl_try_stand_prop(reg, world, layer, occupied,
@@ -568,8 +561,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 anchor_face_pack(0, +1), PropId::SupplyCrate, kNoInteract,
                 kNoLight);
             se != entt::null) {
-            attach_crate(reg, se, container_row("blame_relay_pod"), ctx.number,
-                         salt ^ 0x5AFEu);
+            attach_crate(reg, se, container_row("blame_relay_pod"));
             ++placed;
         }
 
@@ -587,12 +579,8 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     anchor_face_pack(0, +1), PropId::SupplyCrate, kNoInteract,
                     kNoLight);
                 pPod != entt::null) {
-                attach_crate(
-                    reg, pPod,
-                    (pi & 1) == 0 ? container_row("blame_relay_pod")
-                                  : container_row("conduit_liquidator_drop"),
-                    ctx.number,
-                    hash_u32(salt ^ (0x7E20u + static_cast<std::uint32_t>(pi))));
+                attach_crate(reg, pPod,
+                             (pi & 1) == 0 ? container_row("blame_relay_pod") : container_row("conduit_liquidator_drop"));
                 ++placed;
             }
             if (const Entity pBox = bl_try_stand_prop(
@@ -600,12 +588,8 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     fz, upFace, anchor_face_pack(0, -1), PropId::WoodBox,
                     kNoInteract, kNoLight);
                 pBox != entt::null) {
-                attach_crate(
-                    reg, pBox,
-                    (pi & 1) == 0 ? container_row("conduit_airlock_cache")
-                                  : container_row("weapon_crate"),
-                    ctx.number,
-                    hash_u32(salt ^ (0x7E40u + static_cast<std::uint32_t>(pi))));
+                attach_crate(reg, pBox,
+                             (pi & 1) == 0 ? container_row("conduit_airlock_cache") : container_row("weapon_crate"));
                 ++placed;
             }
             if (bl_try_hang_light(reg, world, layer, occupied,
@@ -664,12 +648,9 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     PropId::SupplyCrate, kNoInteract, kNoLight);
                 ce != entt::null) {
                 if (ci == 3) {
-                    attach_crate(reg, ce, container_row("reactor_core_safe"),
-                                 ctx.number, salt ^ 0xC301u);
+                    attach_crate(reg, ce, container_row("reactor_core_safe"));
                 } else if (ci == 2) {
-                    attach_crate(reg, ce,
-                                 container_row("weapon_crate"),
-                                 ctx.number, salt ^ 0xC201u);
+                    attach_crate(reg, ce, container_row("weapon_crate"));
                 } else {
                     attach_blame_crate(
                         ce, salt ^ static_cast<std::uint32_t>(ci * 41), false);
@@ -749,8 +730,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                         anchor_face_pack(0, -1), PropId::WoodBox, kNoInteract,
                         kNoLight);
                     wb != entt::null) {
-                    attach_crate(reg, wb, container_row("workshop_cabinet"),
-                                 ctx.number, salt ^ 0x5E17u);
+                    attach_crate(reg, wb, container_row("workshop_cabinet"));
                     ++placed;
                 }
                 for (const int dz : {1, 2}) {
@@ -843,15 +823,8 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                     PropId::SupplyCrate, kNoInteract,
                                     kNoLight);
                                 cr != entt::null) {
-                                attach_crate(
-                                    reg, cr,
-                                    (guardPosts & 1u) != 0u
-                                        ? container_row("military_locker")
-                                        : container_row("guard_locker"),
-                                    ctx.number,
-                                    hash_u32(salt ^ (0x6050u +
-                                                     static_cast<std::uint32_t>(
-                                                         guardPosts))));
+                                attach_crate(reg, cr,
+                                             (guardPosts & 1u) != 0u ? container_row("military_locker") : container_row("guard_locker"));
                             }
                             if (bl_place_wall_fixture(
                                     reg, world, layer, wrap_macro(x - 1), yy,
@@ -875,11 +848,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                 kNoInteract, kNoLight);
                             sh != entt::null) {
                             if (sp == PropId::SupplyCrate)
-                                attach_crate(reg, sh,
-                                             container_row("public_box"),
-                                             ctx.number,
-                                             hash_u32(salt ^ (0x60B0u +
-                                                              shelves)));
+                                attach_crate(reg, sh, container_row("public_box"));
                             ++shelves;
                             ++placed;
                         }
@@ -1085,8 +1054,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     anchor_face_pack(1, +1), PropId::SupplyCrate, kNoInteract,
                     kNoLight);
                 ml != entt::null) {
-                attach_crate(reg, ml, container_row("military_locker"),
-                             ctx.number, hash_u32(rh ^ 0x4D494C01u));
+                attach_crate(reg, ml, container_row("military_locker"));
                 ++placed;
             }
         }
@@ -1133,8 +1101,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     wrap_macro(cz), anchor_face_pack(0, +1),
                     PropId::MedicineCabinet, 0.159f, 0.28f);
                 lmc != entt::null) {
-                attach_crate(reg, lmc, container_row("med_cabinet"), ctx.number,
-                             hash_u32(rh ^ 0x4D454409u));
+                attach_crate(reg, lmc, container_row("med_cabinet"));
                 ++placed;
             }
             if (bl_wall_at(0, -3, 1, +1, PropId::Radiator, 0.14f, 0.26f))
@@ -1192,9 +1159,7 @@ std::uint32_t bl_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 wfe != entt::null) {
                 if (wf.pid == PropId::MedicineCabinet) {
                     attach_crate(reg, wfe,
-                                 (rh & 2u) != 0u ? container_row("med_cabinet")
-                                                 : container_row("medical_crate"),
-                                 ctx.number, hash_u32(rh ^ 0x4D454401u));
+                                 (rh & 2u) != 0u ? container_row("med_cabinet") : container_row("medical_crate"));
                 }
                 bl_bit_set(occupied, wci);
                 ++placed;

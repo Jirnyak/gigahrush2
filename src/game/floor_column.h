@@ -18,6 +18,7 @@ struct FloorRow {
     std::uint32_t seed = 0;
     NpcHandle candidate = kInvalidHandle;
     std::uint32_t mobs = 0;
+    std::uint32_t value = 0;
 };
 
 struct FloorColumn {

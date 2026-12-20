@@ -85,49 +85,40 @@ void ca_attach_crate_kind(Registry& reg, Entity e, CaCrateKind kind, int number,
     if (kind == kCaCrateNone || e == entt::null) return;
     switch (kind) {
         case kCaCrateKitchen:
-            (void)attach_crate(reg, e, container_row("kitchen_cupboard"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("kitchen_cupboard"));
             break;
         case kCaCratePantry:
-            (void)attach_crate(reg, e, container_row("tenant_pantry"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("tenant_pantry"));
             break;
         case kCaCratePublic:
-            (void)attach_crate(reg, e, container_row("public_box"), number, seed);
+            (void)attach_crate(reg, e, container_row("public_box"));
             break;
         case kCaCrateSafe:
-            (void)attach_crate(reg, e, container_row("safe"), number, seed);
+            (void)attach_crate(reg, e, container_row("safe"));
             break;
         case kCaCrateShelter:
-            (void)attach_crate(reg, e, container_row("shelter_reserve"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("shelter_reserve"));
             break;
         case kCaCratePlumber:
-            (void)attach_crate(reg, e, container_row("plumber_closet"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("plumber_closet"));
             break;
         case kCaCrateFreezer:
-            (void)attach_crate(reg, e, container_row("cantina_ration_freezer"),
-                               number, seed);
+            (void)attach_crate(reg, e, container_row("cantina_ration_freezer"));
             break;
         case kCaCrateColdLocker:
-            (void)attach_crate(reg, e, container_row("slaughter_cold_locker"),
-                               number, seed);
+            (void)attach_crate(reg, e, container_row("slaughter_cold_locker"));
             break;
         case kCaCrateContraband:
-            (void)attach_crate(reg, e, container_row("contraband_stash"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("contraband_stash"));
             break;
         case kCaCrateMed:
-            (void)attach_crate(reg, e, container_row("med_cabinet"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("med_cabinet"));
             break;
         case kCaCrateTech:
-            (void)attach_crate(reg, e, container_row("technical_closet"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("technical_closet"));
             break;
         case kCaCrateBoiler:
-            (void)attach_crate(reg, e, container_row("boiler_box"), number, seed);
+            (void)attach_crate(reg, e, container_row("boiler_box"));
             break;
         default:
             break;

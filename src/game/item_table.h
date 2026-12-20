@@ -46,9 +46,10 @@ struct ItemDef {
     ActionId useAction;
     std::int8_t resist[kItemResistChannels];
     std::uint8_t parPct;
+    std::uint8_t tier;
     PropId prop;
 };
-static_assert(sizeof(ItemDef) == 28);
+static_assert(sizeof(ItemDef) == 32);
 static_assert(alignof(ItemDef) == 4);
 static_assert(std::is_trivially_copyable_v<ItemDef>);
 

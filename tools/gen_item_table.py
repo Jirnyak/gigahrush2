@@ -319,7 +319,7 @@ def main():
             "    // [%d] id %d  %s  (%d g)\n"
             "    ItemDef{ %d, %d, %d, %d, %d, %d,\n"
             "             u8(ItemCategory::%s), FormRole::%s,\n"
-            "             %s, {%s}, %d, PropId(%d) },"
+            "             %s, {%s}, %d, %d, PropId(%d) },"
             % (i, i + 1, r["id"], massG,
                num(r, "value", i, 0, 2000000000),
                massG,
@@ -335,6 +335,7 @@ def main():
                ("%d" % act) if act is not None else "kActionCount",
                ", ".join(str(x) for x in resists),
                num(r, "par_pct", i, 0, 100) if (r.get("par_pct") or "").strip() else 0,
+               num(r, "tier", i, 0, 255),
                props[prop_tok]))
         vec = [0] * len(verbs)
         vec[verbs["profit"]] = min(num(r, "value", i, 0, 2000000000), 32767)

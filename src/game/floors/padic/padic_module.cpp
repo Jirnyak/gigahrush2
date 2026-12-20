@@ -402,10 +402,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                             reg, world, layer, fx, fy, b - 1, upFace,
                             anchor_face_pack(1, -1), PropId::WoodBox);
                         fe != entt::null) {
-                        attach_crate(reg, fe, container_row("padic_fuse_stash"),
-                                     ctx.number,
-                                     hash_u32(ctx.seed ^ 0x50465300u ^
-                                              static_cast<std::uint32_t>(hub)));
+                        attach_crate(reg, fe, container_row("padic_fuse_stash"));
                         ++count;
                     }
                 }
@@ -523,10 +520,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                                         anchor_face_pack(1, -1), PropId::WoodBox);
                                     se != entt::null) {
                                     attach_crate(reg, se,
-                                                 basement
-                                                     ? container_row("plumber_closet")
-                                                     : container_row("padic_fuse_stash"),
-                                                 ctx.number, lh ^ 0xC2B2AE35u);
+                                                 basement ? container_row("plumber_closet") : container_row("padic_fuse_stash"));
                                     ++count;
                                 }
                             } else {
@@ -598,8 +592,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                     reg, world, layer, px, py, floorZ, upFace,
                     anchor_face_pack(1, -1), PropId::SupplyCrate);
                 el != entt::null) {
-                attach_crate(reg, el, container_row("guard_locker"), ctx.number,
-                             hash_u32(liqHash ^ 0x47555244u));
+                attach_crate(reg, el, container_row("guard_locker"));
                 ++count;
             }
         }
@@ -654,8 +647,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 reg, world, layer, bbx, bby, attFloor, upFace,
                 anchor_face_pack(1, -1), PropId::WoodBox);
             if (bb != entt::null) {
-                attach_crate(reg, bb, container_row("switchboard_box"),
-                             ctx.number, hash_u32(liqHash ^ 0x41545449u));
+                attach_crate(reg, bb, container_row("switchboard_box"));
                 ++count;
             }
         }
@@ -726,16 +718,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                 anchor_face_pack(1, +1), PropId::SupplyCrate);
             se != entt::null) {
             attach_crate(reg, se,
-                         ss.kind == 3u
-                             ? container_row("technical_closet")
-                             : (ss.kind == 2u
-                                    ? container_row("safe")
-                                    : ((si & 1u) == 0u
-                                           ? container_row("padic_fuse_stash")
-                                           : container_row("contraband_stash"))),
-                         ctx.number,
-                         hash_u32(ctx.seed ^ 0x51530000u ^
-                                  static_cast<std::uint32_t>(si)));
+                         ss.kind == 3u ? container_row("technical_closet") : (ss.kind == 2u ? container_row("safe") : ((si & 1u) == 0u ? container_row("padic_fuse_stash") : container_row("contraband_stash"))));
             ++count;
         }
         const int bx2 = wrap_macro(static_cast<int>(ss.x) + 1);
@@ -746,11 +729,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                     anchor_face_pack(1, +1), PropId::WoodBox);
                 wb != entt::null) {
                 attach_crate(reg, wb,
-                             ss.kind == 2u ? container_row("switchboard_box")
-                                           : container_row("plumber_closet"),
-                             ctx.number,
-                             hash_u32(ctx.seed ^ 0x5153A000u ^
-                                      static_cast<std::uint32_t>(si)));
+                             ss.kind == 2u ? container_row("switchboard_box") : container_row("plumber_closet"));
                 ++count;
             }
         }
@@ -799,8 +778,6 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
     }
 
     std::uint32_t wingStashes = 0;
-    const std::uint32_t plumHash =
-        hash_u32(ctx.seed ^ 0x70616469u ^ 0x504C554Du);
     {
         std::uint8_t hx3 = 0u, hy3 = 0u;
         fast_hub_cell(3, hx3, hy3);
@@ -823,12 +800,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                         anchor_face_pack(1, -1), kit[j]);
                     if (ek != entt::null) {
                         if (j == 3)
-                            attach_crate(reg, ek,
-                                         container_row("plumber_closet"),
-                                         ctx.number,
-                                         hash_u32(plumHash ^
-                                                  (static_cast<std::uint32_t>(k) *
-                                                   0x9E3779B9u)));
+                            attach_crate(reg, ek, container_row("plumber_closet"));
                         ++count;
                     }
                 }
@@ -860,10 +832,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                             anchor_face_pack(1, -1), line[j]);
                         be != entt::null) {
                         if (j == 1) {
-                            attach_crate(reg, be, container_row("padic_fuse_stash"),
-                                         ctx.number,
-                                         hash_u32(barrHash ^
-                                                  static_cast<std::uint32_t>(k * 17 + j)));
+                            attach_crate(reg, be, container_row("padic_fuse_stash"));
                         }
                         ++count;
                     }
@@ -886,13 +855,8 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                         reg, world, layer, bx, by, floorZ, upFace,
                         anchor_face_pack(1, -1), PropId::SupplyCrate);
                     ec != entt::null) {
-                    attach_crate(
-                        reg, ec,
-                        (k & 1) == 0 ? container_row("contraband_stash")
-                                     : container_row("weapon_crate"),
-                        ctx.number,
-                        hash_u32(barrHash ^
-                                 (0xB4170000u + static_cast<std::uint32_t>(k))));
+                    attach_crate(reg, ec,
+                                 (k & 1) == 0 ? container_row("contraband_stash") : container_row("weapon_crate"));
                     ++count;
                 }
             }
@@ -938,15 +902,8 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                             reg, world, layer, cx, hy, floorZ, upFace,
                             anchor_face_pack(1, -1), PropId::SupplyCrate);
                         ec != entt::null) {
-                        attach_crate(
-                            reg, ec,
-                            ((li + si) & 1) == 0
-                                ? container_row("guard_locker")
-                                : container_row("contraband_stash"),
-                            ctx.number,
-                            hash_u32(barrHash ^
-                                     (0x534B0000u +
-                                      static_cast<std::uint32_t>(li * 8 + si))));
+                        attach_crate(reg, ec,
+                                     ((li + si) & 1) == 0 ? container_row("guard_locker") : container_row("contraband_stash"));
                         ++count;
                     }
                 }
@@ -985,9 +942,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                     anchor_face_pack(1, +1), PropId::SupplyCrate);
                 es != entt::null) {
                 attach_crate(reg, es,
-                             (sh & 4u) != 0u ? container_row("safe")
-                                             : container_row("room_stash"),
-                             ctx.number, hash_u32(sh ^ 0x53544153u));
+                             (sh & 4u) != 0u ? container_row("safe") : container_row("room_stash"));
                 ++count;
                 ++wingStashes;
             }
@@ -1037,10 +992,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                         s.backFace, PropId::SupplyCrate);
                     ec != entt::null) {
                     attach_crate(reg, ec,
-                                 (kitchen || communal)
-                                     ? container_row("kitchen_cupboard")
-                                     : container_row("residential_closet"),
-                                 ctx.number, hash_u32(ch ^ 0xC2B2AE35u));
+                                 (kitchen || communal) ? container_row("kitchen_cupboard") : container_row("residential_closet"));
                     ++count;
                     ++crates;
                     ++si;
@@ -1084,8 +1036,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                         reg, world, layer, s.cx, s.cy, s.cz, s.floorFace,
                         s.backFace, PropId::MedicineCabinet);
                     mc != entt::null) {
-                    attach_crate(reg, mc, container_row("med_cabinet"),
-                                 ctx.number, hash_u32(ch ^ 0x4D454400u));
+                    attach_crate(reg, mc, container_row("med_cabinet"));
                     ++count;
                     ++crates;
                     ++si;
@@ -1167,9 +1118,7 @@ std::uint32_t padic_place(const FloorPlaceCtx& ctx) {
                     attach_prop_light(reg, ef, light_row("terminal"));
                 if (si == 0 && (kind == 5u || kind == 6u)) {
                     attach_crate(reg, ef,
-                                 kind == 5u ? container_row("technical_closet")
-                                            : container_row("tenant_pantry"),
-                                 ctx.number, hash_u32(rh ^ 0xC2B2AE35u));
+                                 kind == 5u ? container_row("technical_closet") : container_row("tenant_pantry"));
                     ++crates;
                 }
                 ++count;

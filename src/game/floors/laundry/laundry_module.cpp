@@ -227,9 +227,7 @@ Entity ld_place_crate(const FloorPlaceCtx& ctx, LdLightBudget& budget, int cx,
     const Entity e =
         ld_place_stand(ctx, budget, cx, cy, floorZ, backFace, id);
     if (e == entt::null) return entt::null;
-    attach_crate(
-        ctx.reg, e, ckind, ctx.number,
-        hash3(ctx.seed, salt, static_cast<std::uint32_t>(cx * 131 + cy)));
+    attach_crate(ctx.reg, e, ckind);
     return e;
 }
 
@@ -272,9 +270,7 @@ Entity ld_place_wall_crate(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
                            std::uint32_t salt) {
     const Entity e = ld_place_wall_prop(ctx, wallCx, wallCy, wallCz, face, id);
     if (e == entt::null) return entt::null;
-    attach_crate(ctx.reg, e, ckind, ctx.number,
-                 hash3(ctx.seed, salt,
-                       static_cast<std::uint32_t>(wallCx * 131 + wallCy)));
+    attach_crate(ctx.reg, e, ckind);
     return e;
 }
 

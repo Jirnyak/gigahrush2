@@ -4,7 +4,7 @@
 РЕЕСТР ЭТАЖЕЙ (core-closure §00, шаг Э1; CANON S35 п.2 — строка реестра вместо правок ядра).
 
 data/floors.csv — строка «этаж N → модуль M»: `number`, `module`, `start`, `ride_ms`, `door`, `shaft`,
-`population`, `mix`, `tier`, `mobs`, `age_lo`, `age_hi`, `ru`, `note`.
+`population`, `mix`, `tier`, `mobs`, `value`, `age_lo`, `age_hi`, `ru`, `note`.
   `ru` — имя этажа, которое видит игрок (kFloorTitleRu по FloorKind).
   `door` — материал дверей этажа (полотна проёмов и створок лифта) по имени строки
   data/materials.csv: ядро не называет строк контента (core-closure Р14).
@@ -14,7 +14,8 @@ data/floors.csv — строка «этаж N → модуль M»: `number`, `m
   Начальные условия этажа (BASIS.md системы 28 и 30): `population` — сколько записей жителей раскатать
   на этаж; `mix` — доли контроля фракций `Имя:вес|Имя:вес` по именам `Faction` (src/game/faction.h,
   до `Own`), они же веса хозяев комнат; `tier` — тир этажа 0..255, одна ось с тиром строк мобов и предметов; `mobs` — сколько мобов на
-  этаже при рождении мира; `age_lo`..`age_hi` — окно возраста раскатки.
+  этаже при рождении мира; `value` — стоимость этажа, общий кошелёк режиссёра лута на все
+  инвентари этажа; `age_lo`..`age_hi` — окно возраста раскатки.
 
 Перечисление FloorKind — модули в порядке первого упоминания (дописывать строки в конец:
 номер вида едет в ключ файла этажа). Манифест обязан объявить
@@ -39,7 +40,7 @@ FLOORS_DIR = os.path.join(REPO, "src", "game", "floors")
 KIND_H = os.path.join(REPO, "src", "game", "floor_kind.h")
 MODULES_H = os.path.join(REPO, "src", "game", "floor_modules.h")
 EXPECTED_COLS = ["number", "module", "start", "ride_ms", "door", "shaft",
-                 "population", "mix", "tier", "mobs", "age_lo", "age_hi", "ru", "note"]
+                 "population", "mix", "tier", "mobs", "value", "age_lo", "age_hi", "ru", "note"]
 MATERIALS_CSV = os.path.join(REPO, "data", "materials.csv")
 FACTION_H = os.path.join(REPO, "src", "game", "faction.h")
 POOL_CAP = 1 << 20
@@ -157,11 +158,12 @@ def main():
             die("строка %d: population %d при пустом mix — у раскатки нет фракций" % (i, pop))
         tier = int_col(i, r, "tier", 0, 255)
         mobs = int_col(i, r, "mobs", 0, 65535)
+        value = int_col(i, r, "value", 0, 4294967295)
         age_lo = int_col(i, r, "age_lo", 0, 255)
         age_hi = int_col(i, r, "age_hi", 0, 255)
         if age_lo > age_hi:
             die("строка %d: age_lo %d > age_hi %d" % (i, age_lo, age_hi))
-        specs[m] = (pop, weights, tier, age_lo, age_hi, mobs)
+        specs[m] = (pop, weights, tier, age_lo, age_hi, mobs, value)
         title = r["ru"].strip()
         if not title:
             die("строка %d: пустой ru — имя этажа, которое видит игрок" % i)
@@ -202,11 +204,12 @@ def main():
     kinds = "".join("    %s,\n" % cap(m) for m in modules)
     names = "".join('    "%s",\n' % m for m in modules)
     title_rows = "".join("    %s,\n" % cpp_string(titles[m]) for m in modules)
-    claim_rows = "".join('    FloorClaimRow{%d, %du, %du, FloorKind::%s, %d, %d, %d, {%s}},\n'
-                         % (n, specs[m][0], specs[m][5], cap(m), specs[m][3], specs[m][4], specs[m][2],
+    claim_rows = "".join('    FloorClaimRow{%d, %du, %du, %du, FloorKind::%s, %d, %d, %d, {%s}},\n'
+                         % (n, specs[m][0], specs[m][5], specs[m][6], cap(m), specs[m][3], specs[m][4], specs[m][2],
                             ", ".join(str(w) for w in specs[m][1]))
                          for n, m, _ in claims)
     ride_rows = "".join('    %du,\n' % rms for _, _, rms in claims)
+    claim_bytes = (20 + len(socs) + 3) // 4 * 4
     kind_h = (hdr + "#pragma once\n\n#include <array>\n#include <cstddef>\n#include <cstdint>\n\n"
               "#include \"game/faction.h\"\n\n"
               "namespace giga::game {\n\n"
@@ -217,10 +220,11 @@ def main():
               "inline constexpr std::array<const char*, kFloorKindCount> kFloorTitleRu = {{\n"
               + title_rows + "}};\n\n"
               "struct FloorClaimRow {\n    int number;\n    std::uint32_t population;\n"
-              "    std::uint32_t mobs;\n    FloorKind kind;\n    std::uint8_t ageLo;\n    std::uint8_t ageHi;\n    std::uint8_t tier;\n"
+              "    std::uint32_t mobs;\n    std::uint32_t value;\n    FloorKind kind;\n    std::uint8_t ageLo;\n    std::uint8_t ageHi;\n    std::uint8_t tier;\n"
               "    std::uint8_t mix[kSocietyCount];\n};\n"
               "static_assert(kSocietyCount == %d, \"mix columns follow Faction up to Own\");\n" % len(socs) +
-              "static_assert(sizeof(FloorClaimRow) == 24, \"FloorClaimRow: 24 bytes\");\n\n"
+              "static_assert(sizeof(FloorClaimRow) == %d, \"FloorClaimRow: %d bytes\");\n\n"
+              % (claim_bytes, claim_bytes) +
               "inline constexpr std::size_t kFloorClaimCount = %d;\n" % len(claims) +
               "inline constexpr std::array<FloorClaimRow, kFloorClaimCount> kFloorClaims = {{\n"
               + claim_rows + "}};\n\n"

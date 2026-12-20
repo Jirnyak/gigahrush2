@@ -1266,14 +1266,7 @@ bool cmd_crate(ConsoleContext& ctx, int argc, const char* const* argv, char* out
     vec3 at{};
     const Entity e = place_ahead(ctx, PropId::SupplyCrate, "crate", out, cap, &at);
     if (e == entt::null) return false;
-    const std::uint32_t seed = giga::hash_u32(
-        static_cast<std::uint32_t>(ctx.tick) ^
-        (static_cast<std::uint32_t>(entt::to_integral(e)) * 0x9e3779b9u));
-    const Container& c = attach_crate(*ctx.ecs, e, static_cast<ContainerKind>(kind),
-                                      ctx.currentFloor, seed);
-    std::uint32_t items = 0;
-    for (const ItemSlot& sl : c.inv.slots)
-        if (item_valid(sl.item)) items += sl.count;
+    (void)attach_crate(*ctx.ecs, e, static_cast<ContainerKind>(kind));
     ItemId key = kInvalidItem;
     NpcId holder{};
     if (ctx.instances != nullptr && equip_ctx(ctx, "crate", nullptr, 0, &holder)) {
@@ -1281,10 +1274,9 @@ bool cmd_crate(ConsoleContext& ctx, int argc, const char* const* argv, char* out
         if (key != kInvalidItem) inventory_give(ctx.pool->inventory(holder), key, 1);
     }
     if (out && cap)
-        std::snprintf(out, cap, "crate: %s at (%.1f, %.1f, %.1f): предметов %u, ₽ %d%s",
+        std::snprintf(out, cap, "crate: %s at (%.1f, %.1f, %.1f)%s",
                       kContainerDefs[kind].title, static_cast<double>(at.x),
-                      static_cast<double>(at.y), static_cast<double>(at.z), items,
-                      inventory_value(c.inv),
+                      static_cast<double>(at.y), static_cast<double>(at.z),
                       key != kInvalidItem ? ", предмет замка — в сумке" : "");
     return true;
 }

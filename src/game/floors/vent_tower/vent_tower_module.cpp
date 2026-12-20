@@ -98,66 +98,52 @@ void vt_attach_crate_kind(Registry& reg, Entity e, VtCrateKind kind, int number,
     if (kind == kVtCrateNone || e == entt::null) return;
     switch (kind) {
         case kVtCrateTechnical:
-            (void)attach_crate(reg, e, container_row("technical_closet"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("technical_closet"));
             break;
         case kVtCrateSwitchboard:
-            (void)attach_crate(reg, e, container_row("switchboard_box"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("switchboard_box"));
             break;
         case kVtCrateGuard:
-            (void)attach_crate(reg, e, container_row("guard_locker"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("guard_locker"));
             break;
         case kVtCrateWorkshop:
-            (void)attach_crate(reg, e, container_row("workshop_cabinet"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("workshop_cabinet"));
             break;
         case kVtCrateMed:
-            (void)attach_crate(reg, e, container_row("med_cabinet"), number, seed);
+            (void)attach_crate(reg, e, container_row("med_cabinet"));
             break;
         case kVtCratePublic:
-            (void)attach_crate(reg, e, container_row("public_box"), number, seed);
+            (void)attach_crate(reg, e, container_row("public_box"));
             break;
         case kVtCrateMilitary:
-            (void)attach_crate(reg, e, container_row("military_locker"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("military_locker"));
             break;
         case kVtCrateVentRelay:
-            (void)attach_crate(reg, e, container_row("vent_relay_cabinet"),
-                               number, seed);
+            (void)attach_crate(reg, e, container_row("vent_relay_cabinet"));
             break;
         case kVtCrateSubRelay:
-            (void)attach_crate(reg, e, container_row("substation_relay_rack"),
-                               number, seed);
+            (void)attach_crate(reg, e, container_row("substation_relay_rack"));
             break;
         case kVtCrateHvLocker:
-            (void)attach_crate(reg, e, container_row("substation_hv_locker"),
-                               number, seed);
+            (void)attach_crate(reg, e, container_row("substation_hv_locker"));
             break;
         case kVtCrateCableDrum:
-            (void)attach_crate(reg, e, container_row("substation_cable_drum"),
-                               number, seed);
+            (void)attach_crate(reg, e, container_row("substation_cable_drum"));
             break;
         case kVtCrateWeapon:
-            (void)attach_crate(reg, e, container_row("weapon_crate"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("weapon_crate"));
             break;
         case kVtCrateShelter:
-            (void)attach_crate(reg, e, container_row("shelter_reserve"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("shelter_reserve"));
             break;
         case kVtCrateCaisson:
-            (void)attach_crate(reg, e, container_row("conduit_caisson_stash"),
-                               number, seed);
+            (void)attach_crate(reg, e, container_row("conduit_caisson_stash"));
             break;
         case kVtCrateLiquidator:
-            (void)attach_crate(reg, e, container_row("conduit_liquidator_drop"),
-                               number, seed);
+            (void)attach_crate(reg, e, container_row("conduit_liquidator_drop"));
             break;
         case kVtCratePlumber:
-            (void)attach_crate(reg, e, container_row("plumber_closet"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("plumber_closet"));
             break;
         default:
             break;
@@ -1015,8 +1001,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                          PropId::SupplyCrate, kNoInteract,
                                          kNoLight, kVtCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("substation_relay_rack"),
-                               ctx.number, salt ^ static_cast<std::uint32_t>(mx * 41 + 1));
+            (void)attach_crate(reg, e, container_row("substation_relay_rack"));
             ++placed;
         }
         if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
@@ -1027,8 +1012,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                          PropId::SupplyCrate, kNoInteract,
                                          kNoLight, kVtCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("substation_hv_locker"),
-                               ctx.number, salt ^ static_cast<std::uint32_t>(mx * 41 + 2));
+            (void)attach_crate(reg, e, container_row("substation_hv_locker"));
             ++placed;
         }
         if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
@@ -1194,8 +1178,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                      PropId::SupplyCrate, kNoInteract, kNoLight,
                                      kVtCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("vent_relay_cabinet"),
-                           ctx.number, salt ^ 0xE402u);
+        (void)attach_crate(reg, e, container_row("vent_relay_cabinet"));
         ++placed;
     }
     if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
@@ -1204,8 +1187,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                      anchor_face_pack(0, -1), PropId::WoodBox,
                                      kNoInteract, kNoLight, kVtCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("substation_relay_rack"),
-                           ctx.number, salt ^ 0xE404u);
+        (void)attach_crate(reg, e, container_row("substation_relay_rack"));
         ++placed;
     }
     if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
@@ -1243,8 +1225,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                          PropId::SupplyCrate, kNoInteract,
                                          kNoLight, kVtCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("conduit_liquidator_drop"),
-                               ctx.number, salt ^ 0xE503u);
+            (void)attach_crate(reg, e, container_row("conduit_liquidator_drop"));
             ++placed;
         }
         if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
@@ -1254,8 +1235,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                          PropId::SupplyCrate, kNoInteract,
                                          kNoLight, kVtCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("weapon_crate"),
-                               ctx.number, salt ^ 0xE504u);
+            (void)attach_crate(reg, e, container_row("weapon_crate"));
             ++placed;
         }
         if (vt_place_wall_fixture(reg, world, layer, s2x0 + 4, s2y0, 4,
@@ -1281,8 +1261,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                          PropId::SupplyCrate, kNoInteract,
                                          kNoLight, kVtCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("vent_relay_cabinet"),
-                               ctx.number, salt ^ 0xE601u);
+            (void)attach_crate(reg, e, container_row("vent_relay_cabinet"));
             ++placed;
         }
         if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
@@ -1292,8 +1271,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                          PropId::CableDrum, kNoInteract,
                                          kNoLight, kVtCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("substation_cable_drum"),
-                               ctx.number, salt ^ 0xE602u);
+            (void)attach_crate(reg, e, container_row("substation_cable_drum"));
             ++placed;
         }
         if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
@@ -1315,10 +1293,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                          kNoLight, kVtCrateNone);
             e != entt::null) {
             (void)attach_crate(reg, e,
-                               (t & 1) == 0 ? container_row("vent_relay_cabinet")
-                                            : container_row("conduit_caisson_stash"),
-                               ctx.number,
-                               salt ^ static_cast<std::uint32_t>(0xE700 + th));
+                               (t & 1) == 0 ? container_row("vent_relay_cabinet") : container_row("conduit_caisson_stash"));
             ++placed;
         }
         if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
@@ -1330,10 +1305,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                          kVtCrateNone);
             e != entt::null) {
             (void)attach_crate(reg, e,
-                               t == 3 ? container_row("military_locker")
-                                      : container_row("technical_closet"),
-                               ctx.number,
-                               salt ^ static_cast<std::uint32_t>(0xE710 + th));
+                               t == 3 ? container_row("military_locker") : container_row("technical_closet"));
             ++placed;
         }
         if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,
@@ -1381,8 +1353,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                          PropId::SupplyCrate, kNoInteract,
                                          kNoLight, kVtCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("conduit_caisson_stash"),
-                               ctx.number, salt ^ 0xE801u);
+            (void)attach_crate(reg, e, container_row("conduit_caisson_stash"));
             ++placed;
         }
         if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
@@ -1391,8 +1362,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                          PropId::SupplyCrate, kNoInteract,
                                          kNoLight, kVtCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("substation_hv_locker"),
-                               ctx.number, salt ^ 0xE802u);
+            (void)attach_crate(reg, e, container_row("substation_hv_locker"));
             ++placed;
         }
     }
@@ -1416,8 +1386,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                          PropId::SupplyCrate, kNoInteract,
                                          kNoLight, kVtCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("workshop_cabinet"),
-                               ctx.number, salt ^ 0xE903u);
+            (void)attach_crate(reg, e, container_row("workshop_cabinet"));
             ++placed;
         }
         if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
@@ -1426,8 +1395,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                          PropId::WoodBox, kNoInteract, kNoLight,
                                          kVtCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("shelter_reserve"),
-                               ctx.number, salt ^ 0xE904u);
+            (void)attach_crate(reg, e, container_row("shelter_reserve"));
             ++placed;
         }
         if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
@@ -1436,8 +1404,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                          PropId::SupplyCrate, kNoInteract,
                                          kNoLight, kVtCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("plumber_closet"),
-                               ctx.number, salt ^ 0xE905u);
+            (void)attach_crate(reg, e, container_row("plumber_closet"));
             ++placed;
         }
         if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
@@ -1446,8 +1413,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                          PropId::MedicineCabinet, kNoInteract,
                                          kNoLight, kVtCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("med_cabinet"), ctx.number,
-                               salt ^ 0xE906u);
+            (void)attach_crate(reg, e, container_row("med_cabinet"));
             ++placed;
         }
         if (vt_try_hang_light(reg, world, layer, occupied, 80, 106, 6,
@@ -1481,8 +1447,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                          PropId::SupplyCrate, kNoInteract,
                                          kNoLight, kVtCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("vent_relay_cabinet"),
-                               ctx.number, salt ^ 0xF101u);
+            (void)attach_crate(reg, e, container_row("vent_relay_cabinet"));
             ++placed;
         }
         if (Entity e = vt_try_stand_prop(reg, world, layer, occupied,
@@ -1492,8 +1457,7 @@ std::uint32_t vent_tower_place(const FloorPlaceCtx& ctx) {
                                          PropId::SupplyCrate, kNoInteract,
                                          kNoLight, kVtCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("conduit_liquidator_drop"),
-                               ctx.number, salt ^ 0xF108u);
+            (void)attach_crate(reg, e, container_row("conduit_liquidator_drop"));
             ++placed;
         }
         if (vt_try_stand_prop(reg, world, layer, occupied, ctx.number,

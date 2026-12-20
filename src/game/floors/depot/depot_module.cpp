@@ -535,9 +535,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                         reg, world, layer, wx, wy, fz, sp.backFace,
                         PropId::MedicineCabinet, 0.159f, 0.26f);
                     if (we != entt::null) {
-                        (void)attach_crate(reg, we,
-                                           container_row("med_cabinet"),
-                                           ctx.number, rh ^ 0xD20404u);
+                        (void)attach_crate(reg, we, container_row("med_cabinet"));
                         dp_bit_set(occupied, wci);
                         ++placed;
                     }
@@ -644,7 +642,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                   : (cratePid == PropId::SupplyCrate
                                          ? container_row("depot_tool_bay")
                                          : container_row("depot_fuel_crib"))));
-                (void)attach_crate(reg, ce, ck, ctx.number, rh ^ 0xD20101u);
+                (void)attach_crate(reg, ce, ck);
                 ++used;
                 ++placed;
             }
@@ -688,8 +686,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     wf.depthM, wf.heightShiftM);
                 if (we != entt::null) {
                     if (wf.pid == PropId::MedicineCabinet) {
-                        (void)attach_crate(reg, we, container_row("med_cabinet"),
-                                           ctx.number, rh ^ 0xD20303u);
+                        (void)attach_crate(reg, we, container_row("med_cabinet"));
                     }
                     dp_bit_set(occupied, wci);
                     ++placed;
@@ -827,9 +824,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     anchor_face_pack(0, +1), PropId::WoodBox, kNoInteract,
                     kNoLight);
                 if (stand != entt::null) {
-                    (void)attach_crate(
-                        reg, stand, container_row("shelter_reserve"), ctx.number,
-                        spatial_hash(ax + 5, ay - 1, 2, salt ^ 0xD2D101u));
+                    (void)attach_crate(reg, stand, container_row("shelter_reserve"));
                     ++placed;
                 }
                 if (dp_try_stand_prop(reg, world, layer, occupied, ax + 5,
@@ -870,9 +865,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 kNoInteract, kNoLight);
             if (b != entt::null) {
                 if ((x & 32) != 0) {
-                    (void)attach_crate(
-                        reg, b, container_row("depot_freight_car"), ctx.number,
-                        spatial_hash(x, ty - 2, 2, salt ^ 0xD20A1u));
+                    (void)attach_crate(reg, b, container_row("depot_freight_car"));
                 }
                 ++placed;
             }
@@ -897,9 +890,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             if (cart == entt::null) continue;
             ++placed;
             if (((ti + ci) & 1) == 0)
-                (void)attach_crate(
-                    reg, cart, container_row("depot_freight_car"), ctx.number,
-                    spatial_hash(x, ty, 2, salt ^ 0xD2091u));
+                (void)attach_crate(reg, cart, container_row("depot_freight_car"));
             if (dp_try_stand_prop(reg, world, layer, occupied, x + 1, ty, 2,
                                   upFace, anchor_face_pack(1, +1),
                                   (ti & 1) == 0 ? PropId::FuelBarrel
@@ -925,9 +916,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             if (pe == entt::null) continue;
             ++placed;
             if (baySeq[qi] == PropId::WoodBox)
-                (void)attach_crate(reg, pe, container_row("depot_tool_bay"),
-                                   ctx.number,
-                                   spatial_hash(gx + qi, gy, 2, salt ^ 0xD2094u));
+                (void)attach_crate(reg, pe, container_row("depot_tool_bay"));
         }
         const int pilX = 48 + (ti & 1) * 64;
         const Entity vv = dp_place_wall_fixture(
@@ -953,9 +942,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 anchor_face_pack(0, +1), PropId::WoodBox, kNoInteract,
                 kNoLight);
             if (cbox != entt::null) {
-                (void)attach_crate(
-                    reg, cbox, container_row("depot_tool_bay"), ctx.number,
-                    spatial_hash(x, ny + 1, 19, salt ^ 0xD2097u));
+                (void)attach_crate(reg, cbox, container_row("depot_tool_bay"));
                 ++placed;
             }
         }
@@ -977,18 +964,14 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             anchor_face_pack(1, -sc.openDirY), PropId::SupplyCrate,
             kNoInteract, kNoLight);
         if (ce != entt::null) {
-            (void)attach_crate(
-                reg, ce, container_row("contraband_stash"), ctx.number,
-                spatial_hash(sc.cx, sc.cy, 2, salt ^ 0xD2051u));
+            (void)attach_crate(reg, ce, container_row("contraband_stash"));
             ++placed;
         }
         const Entity ce2 = dp_try_stand_prop(
             reg, world, layer, occupied, sc.cx - 1, sc.cy, 2, upFace,
             anchor_face_pack(0, +1), PropId::WoodBox, kNoInteract, kNoLight);
         if (ce2 != entt::null) {
-            (void)attach_crate(
-                reg, ce2, container_row("depot_tool_bay"), ctx.number,
-                spatial_hash(sc.cx - 1, sc.cy, 2, salt ^ 0xD2054u));
+            (void)attach_crate(reg, ce2, container_row("depot_tool_bay"));
             ++placed;
         }
         if (dp_try_stand_prop(reg, world, layer, occupied, sc.cx, sc.hintY, 2,
@@ -1006,9 +989,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             anchor_face_pack(1, sc.openDirY), PropId::WoodBox, kNoInteract,
             kNoLight);
         if (de != entt::null) {
-            (void)attach_crate(
-                reg, de, container_row("depot_freight_car"), ctx.number,
-                spatial_hash(sc.cx + 1, sc.hintY, 2, salt ^ 0xD2053u));
+            (void)attach_crate(reg, de, container_row("depot_freight_car"));
             ++placed;
         }
         if (dp_try_hang_prop(reg, world, layer, occupied, sc.cx + 1, sc.hintY,
@@ -1028,9 +1009,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             reg, world, layer, occupied, cx, cy, 2, upFace,
             anchor_face_pack(0, +1), PropId::WoodBox, kNoInteract, kNoLight);
         if (ce != entt::null) {
-            (void)attach_crate(
-                reg, ce, container_row("depot_fuel_crib"), ctx.number,
-                spatial_hash(cx, cy, 2, salt ^ 0xD2052u));
+            (void)attach_crate(reg, ce, container_row("depot_fuel_crib"));
             ++placed;
         }
         const Entity sf = dp_try_stand_prop(
@@ -1038,9 +1017,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             anchor_face_pack(0, +1), PropId::SupplyCrate, kNoInteract,
             kNoLight);
         if (sf != entt::null) {
-            (void)attach_crate(
-                reg, sf, container_row("safe"), ctx.number,
-                spatial_hash(cx - 1, cy, 2, salt ^ 0xD2055u));
+            (void)attach_crate(reg, sf, container_row("safe"));
             ++placed;
         }
         if (dp_try_stand_prop(reg, world, layer, occupied, cx + 1, cy, 2,
@@ -1073,9 +1050,7 @@ std::uint32_t dp_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             anchor_face_pack(1, +1), PropId::SupplyCrate, kNoInteract,
             kNoLight);
         if (tc != entt::null) {
-            (void)attach_crate(
-                reg, tc, container_row("contraband_stash"), ctx.number,
-                spatial_hash(tx, ty, 2, salt ^ 0xD27A9u));
+            (void)attach_crate(reg, tc, container_row("contraband_stash"));
             ++placed;
         }
         if (dp_try_stand_prop(reg, world, layer, occupied, tx + 1, ty, 2, upFace,

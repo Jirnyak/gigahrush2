@@ -91,72 +91,55 @@ void met_attach_preset_crate(Registry& reg, Entity e, MetCratePreset preset,
                              int floorNumber, std::uint32_t seed) {
     switch (preset) {
         case kMetCratePublicBox:
-            (void)attach_crate(reg, e, container_row("public_box"), floorNumber,
-                               seed);
+            (void)attach_crate(reg, e, container_row("public_box"));
             break;
         case kMetCrateRoomStash:
-            (void)attach_crate(reg, e, container_row("room_stash"), floorNumber,
-                               seed);
+            (void)attach_crate(reg, e, container_row("room_stash"));
             break;
         case kMetCrateShelterReserve:
-            (void)attach_crate(reg, e, container_row("shelter_reserve"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("shelter_reserve"));
             break;
         case kMetCrateGuardLocker:
-            (void)attach_crate(reg, e, container_row("guard_locker"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("guard_locker"));
             break;
         case kMetCrateTechCloset:
-            (void)attach_crate(reg, e, container_row("technical_closet"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("technical_closet"));
             break;
         case kMetCratePlumberCloset:
-            (void)attach_crate(reg, e, container_row("plumber_closet"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("plumber_closet"));
             break;
         case kMetCrateMedCabinet:
-            (void)attach_crate(reg, e, container_row("med_cabinet"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("med_cabinet"));
             break;
         case kMetCrateMedicalCrate:
-            (void)attach_crate(reg, e, container_row("medical_crate"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("medical_crate"));
             break;
         case kMetCrateDepotFreight:
-            (void)attach_crate(reg, e, container_row("depot_freight_car"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("depot_freight_car"));
             break;
         case kMetCrateDepotTool:
-            (void)attach_crate(reg, e, container_row("depot_tool_bay"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("depot_tool_bay"));
             break;
         case kMetCrateMetroLocker:
-            (void)attach_crate(reg, e, container_row("metro_locker"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("metro_locker"));
             break;
         case kMetCrateMilitaryLocker:
-            (void)attach_crate(reg, e, container_row("military_locker"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("military_locker"));
             break;
         case kMetCrateArmoryBox:
-            (void)attach_crate(reg, e, container_row("metro_armory_box"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("metro_armory_box"));
             break;
         case kMetCrateDepotFuel:
-            (void)attach_crate(reg, e, container_row("depot_fuel_crib"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("depot_fuel_crib"));
             break;
         case kMetCrateContraband:
-            (void)attach_crate(reg, e, container_row("contraband_stash"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("contraband_stash"));
             break;
         case kMetCrateWeapon:
-            (void)attach_crate(reg, e, container_row("weapon_crate"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("weapon_crate"));
             break;
         case kMetCrateSwitchboard:
-            (void)attach_crate(reg, e, container_row("switchboard_box"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("switchboard_box"));
             break;
         default:
             break;
@@ -826,8 +809,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                         PropId::SupplyCrate, kNoInteract, kNoLight,
                         kMetCrateNone);
                     e != entt::null) {
-                    (void)attach_crate(reg, e, container_row("depot_tool_bay"),
-                                       ctx.number, ch ^ 7u);
+                    (void)attach_crate(reg, e, container_row("depot_tool_bay"));
                     ++placed;
                 }
             }
@@ -855,9 +837,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                 yBase + 1, 8, upFace, anchor_face_pack(0, +1),
                 PropId::SupplyCrate, kNoInteract, kNoLight, kMetCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("metro_armory_box"),
-                               ctx.number,
-                               salt ^ static_cast<std::uint32_t>(0x9A01 + line * 16));
+            (void)attach_crate(reg, e, container_row("metro_armory_box"));
             ++placed;
         }
         if (Entity e = met_stand_prop_entity(
@@ -866,9 +846,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                 yBase + 8, 8, upFace, anchor_face_pack(0, -1),
                 PropId::SupplyCrate, kNoInteract, kNoLight, kMetCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("guard_locker"),
-                               ctx.number,
-                               salt ^ static_cast<std::uint32_t>(0x9A02 + line * 16));
+            (void)attach_crate(reg, e, container_row("guard_locker"));
             ++placed;
         }
         if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
@@ -986,8 +964,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
             upFace, anchor_face_pack(0, -1), PropId::SupplyCrate, kNoInteract,
             kNoLight, kMetCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("depot_fuel_crib"), ctx.number,
-                           salt ^ 24u);
+        (void)attach_crate(reg, e, container_row("depot_fuel_crib"));
         ++placed;
     }
     if (Entity e = met_stand_prop_entity(
@@ -995,8 +972,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
             upFace, anchor_face_pack(0, -1), PropId::MedicineCabinet,
             kNoInteract, kNoLight, kMetCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("med_cabinet"), ctx.number,
-                           salt ^ 25u);
+        (void)attach_crate(reg, e, container_row("med_cabinet"));
         ++placed;
     }
     if (met_place_wall_fixture(reg, world, layer, 42, 55, 4,
@@ -1089,8 +1065,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
             s2yFar, 2, upFace, anchor_face_pack(1, -1), PropId::SupplyCrate,
             kNoInteract, kNoLight, kMetCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("metro_armory_box"),
-                           ctx.number, salt ^ 0x52D2u);
+        (void)attach_crate(reg, e, container_row("metro_armory_box"));
         ++placed;
     }
     if (Entity e = met_stand_prop_entity(
@@ -1098,8 +1073,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
             s2yFar, 2, upFace, anchor_face_pack(1, -1), PropId::SupplyCrate,
             kNoInteract, kNoLight, kMetCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("weapon_crate"), ctx.number,
-                           salt ^ 0x52D3u);
+        (void)attach_crate(reg, e, container_row("weapon_crate"));
         ++placed;
     }
 
@@ -1112,8 +1086,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
             108, 2, upFace, anchor_face_pack(1, -1), PropId::SupplyCrate,
             kNoInteract, kNoLight, kMetCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("metro_locker"), ctx.number,
-                           salt ^ 0x51B1u);
+        (void)attach_crate(reg, e, container_row("metro_locker"));
         ++placed;
     }
     if (Entity e = met_stand_prop_entity(
@@ -1121,8 +1094,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
             108, 2, upFace, anchor_face_pack(1, -1), PropId::WoodBox,
             kNoInteract, kNoLight, kMetCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("contraband_stash"),
-                           ctx.number, salt ^ 0x51B2u);
+        (void)attach_crate(reg, e, container_row("contraband_stash"));
         ++placed;
     }
 
@@ -1160,8 +1132,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
             upFace, anchor_face_pack(0, +1), PropId::SupplyCrate, kNoInteract,
             kNoLight, kMetCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("military_locker"), ctx.number,
-                           salt ^ 0xB11u);
+        (void)attach_crate(reg, e, container_row("military_locker"));
         ++placed;
     }
     if (Entity e = met_stand_prop_entity(
@@ -1169,8 +1140,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
             upFace, anchor_face_pack(0, -1), PropId::WoodBox, kNoInteract,
             kNoLight, kMetCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("contraband_stash"),
-                           ctx.number, salt ^ 0xB12u);
+        (void)attach_crate(reg, e, container_row("contraband_stash"));
         ++placed;
     }
     if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
@@ -1183,8 +1153,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
             upFace, anchor_face_pack(1, -1), PropId::SupplyCrate, kNoInteract,
             kNoLight, kMetCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("depot_fuel_crib"), ctx.number,
-                           salt ^ 0xB14u);
+        (void)attach_crate(reg, e, container_row("depot_fuel_crib"));
         ++placed;
     }
     if (met_try_stand_prop(reg, world, layer, occupied, ctx.number,
@@ -1241,9 +1210,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                 kNoLight, kMetCrateNone);
             e != entt::null) {
             (void)attach_crate(reg, e,
-                               (ki & 1) == 0 ? container_row("metro_locker")
-                                             : container_row("guard_locker"),
-                               ctx.number, kh ^ 1u);
+                               (ki & 1) == 0 ? container_row("metro_locker") : container_row("guard_locker"));
             ++placed;
         }
         if (Entity e = met_stand_prop_entity(
@@ -1252,8 +1219,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                 anchor_face_pack(1, -1), PropId::MedicineCabinet, kNoInteract,
                 kNoLight, kMetCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("med_cabinet"), ctx.number,
-                               kh ^ 2u);
+            (void)attach_crate(reg, e, container_row("med_cabinet"));
             ++placed;
         }
         if (met_try_hang_light(reg, world, layer, occupied,

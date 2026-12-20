@@ -4,8 +4,6 @@
 #include "core/rng.h"
 #include "game/population.h"
 
-#include "game/loot_roll.h"
-
 #include "game/item_table.h"
 #include "game/name_table.h"
 
@@ -39,16 +37,6 @@ constexpr bool names_fit() {
     return true;
 }
 static_assert(names_fit(), "форма имени в names.csv длиннее столбца имени пула");
-
-std::int32_t pocket_fill(std::uint16_t faction, int floor, const char* module,
-                         std::uint32_t r, Inventory& inv) {
-    const LootProfile* lo =
-        loot_profile_pick(kLootProfiles, kLootProfileCount, faction, module);
-    if (lo == nullptr) return 0;
-    LootQuery q = loot_query_of(*lo, floor);
-    q.budget = record_wealth(q.budget, r);
-    return loot_roll(q, r, inv).bank;
-}
 
 } // namespace
 
@@ -129,8 +117,6 @@ NpcId seed_floor(NpcPool& pool, const FloorClaimRow& row, std::uint32_t seed) {
         b.sheet = random_rpg(static_cast<std::uint8_t>(1 + (r % 10u)), id);
         b.faction = sample_faction(row.mix, hash_u32(r ^ 0x51ed270bu));
         b.brain = static_cast<std::uint8_t>(b.faction);
-        b.account = pocket_fill(b.faction, row.number,
-                                kFloorKindNames[static_cast<std::size_t>(row.kind)], r, b.bag);
         birth_record(pool, id, b);
         ++placed;
     }
@@ -157,6 +143,8 @@ void birth_record(NpcPool& pool, NpcId id, const RecordBirth& b) {
         if (!perk_buyable(p) && perk_in(b.gifts, p)) take_perk(sheet, p, b.gifts);
     pool.hp(id) = static_cast<std::int16_t>(max_hp(sheet));
     pool.inventory(id) = b.bag;
+    for (const ItemSlot& s : b.bag.slots)
+        if (s.item != kInvalidItem && s.count > 0) pool.set_bag_filled(id);
     pool.account(id) = b.account;
     if (b.name != nullptr || b.surname != nullptr)
         pool.set_name(id, b.name, b.surname);

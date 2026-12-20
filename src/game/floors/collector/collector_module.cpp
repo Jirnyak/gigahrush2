@@ -685,8 +685,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 anchor_face_pack(0, -1), PropId::MedicineCabinet, 0.159f,
                 0.28f);
             if (mc != entt::null) {
-                (void)attach_crate(reg, mc, container_row("med_cabinet"),
-                                   ctx.number, rh ^ 0xC30307u);
+                (void)attach_crate(reg, mc, container_row("med_cabinet"));
                 ++placed;
             }
         }
@@ -737,9 +736,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     sp.floorFace, sp.backFace, cpid, kNoInteract, kNoLight);
                 if (ce != entt::null) {
                     if (cpid == PropId::WoodBox) {
-                        (void)attach_crate(
-                            reg, ce, container_row("collector_sump"),
-                            ctx.number, rh ^ (0xC33000u + static_cast<std::uint32_t>(cv)));
+                        (void)attach_crate(reg, ce, container_row("collector_sump"));
                     }
                     ++used;
                     ++placed;
@@ -752,11 +749,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 anchor_face_pack(0, +1), PropId::HeavyBox, kNoInteract,
                 kNoLight);
             if (bp != entt::null) {
-                (void)attach_crate(reg, bp,
-                                   container_row("collector_diver_cache"),
-                                   ctx.number,
-                                   spatial_hash(bcx - 8, bcy - 8, 2,
-                                                salt ^ 0xC30B1u));
+                (void)attach_crate(reg, bp, container_row("collector_diver_cache"));
                 ++placed;
             }
         }
@@ -836,7 +829,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                                                                              "safe")
                                                                          : container_row(
                                                                              "technical_closet"))))))));
-                (void)attach_crate(reg, ce, ck, ctx.number, rh ^ 0xC30101u);
+                (void)attach_crate(reg, ce, ck);
                 ++used;
                 ++placed;
             }
@@ -890,8 +883,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     wf.depthM, wf.heightShiftM);
                 if (we != entt::null) {
                     if (wf.pid == PropId::MedicineCabinet) {
-                        (void)attach_crate(reg, we, container_row("med_cabinet"),
-                                           ctx.number, rh ^ 0xC30303u);
+                        (void)attach_crate(reg, we, container_row("med_cabinet"));
                     }
                     co_bit_set(occupied, wci);
                     ++placed;
@@ -921,12 +913,8 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 kNoInteract, kNoLight);
             if (cr != entt::null) {
                 if ((x & 16) == 0) {
-                    (void)attach_crate(
-                        reg, cr,
-                        (x & 32) == 0 ? container_row("collector_sump")
-                                      : container_row("plumber_closet"),
-                        ctx.number,
-                        spatial_hash(x, ay - 5, 2, salt ^ 0xC30A1u));
+                    (void)attach_crate(reg, cr,
+                                       (x & 32) == 0 ? container_row("collector_sump") : container_row("plumber_closet"));
                 }
                 ++placed;
             }
@@ -954,12 +942,8 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 kNoInteract, kNoLight);
             if (cr != entt::null) {
                 if ((y & 16) == 0) {
-                    (void)attach_crate(
-                        reg, cr,
-                        (y & 32) == 0 ? container_row("collector_acid_locker")
-                                      : container_row("technical_closet"),
-                        ctx.number,
-                        spatial_hash(ax + 5, y, 2, salt ^ 0xC30B2u));
+                    (void)attach_crate(reg, cr,
+                                       (y & 32) == 0 ? container_row("collector_acid_locker") : container_row("technical_closet"));
                 }
                 ++placed;
             }
@@ -1066,9 +1050,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     anchor_face_pack(0, +1), PropId::WoodBox, kNoInteract,
                     kNoLight);
                 if (stand != entt::null) {
-                    (void)attach_crate(
-                        reg, stand, container_row("shelter_reserve"), ctx.number,
-                        spatial_hash(ax + 5, ay - 1, 2, salt ^ 0xC3D101u));
+                    (void)attach_crate(reg, stand, container_row("shelter_reserve"));
                     ++placed;
                 }
                 if (co_try_stand_prop(reg, world, layer, occupied, ax + 5,
@@ -1087,11 +1069,8 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             anchor_face_pack(0, -1), PropId::SupplyCrate, kNoInteract,
             kNoLight);
         if (sc1 != entt::null) {
-            (void)attach_crate(
-                reg, sc1,
-                si == 0 ? container_row("collector_diver_cache")
-                        : container_row("collector_sump"),
-                ctx.number, spatial_hash(s1.cx, s1.cy, 2, salt ^ 0xC3051u));
+            (void)attach_crate(reg, sc1,
+                               si == 0 ? container_row("collector_diver_cache") : container_row("collector_sump"));
             ++placed;
         }
         const Entity sc2 = co_try_stand_prop(
@@ -1099,9 +1078,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             upFace, anchor_face_pack(0, -1), PropId::WoodBox, kNoInteract,
             kNoLight);
         if (sc2 != entt::null) {
-            (void)attach_crate(
-                reg, sc2, container_row("plumber_closet"), ctx.number,
-                spatial_hash(s1.cx, s1.cy + 1, 2, salt ^ 0xC3053u));
+            (void)attach_crate(reg, sc2, container_row("plumber_closet"));
             ++placed;
         }
         if (co_try_hang_light(reg, world, layer, occupied, s1.cx - 1, s1.cy, 6,
@@ -1126,9 +1103,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             reg, world, layer, occupied, sc.cacheX, sc.cacheY, 2, upFace,
             anchor_face_pack(0, +1), PropId::SupplyCrate, kNoInteract, kNoLight);
         if (ce != entt::null) {
-            (void)attach_crate(
-                reg, ce, container_row("collector_diver_cache"), ctx.number,
-                spatial_hash(sc.cacheX, sc.cacheY, 2, salt ^ 0xC3052u));
+            (void)attach_crate(reg, ce, container_row("collector_diver_cache"));
             ++placed;
         }
         const Entity ce2 = co_try_stand_prop(
@@ -1136,9 +1111,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             2, upFace, anchor_face_pack(0, +1), PropId::WoodBox, kNoInteract,
             kNoLight);
         if (ce2 != entt::null) {
-            (void)attach_crate(
-                reg, ce2, container_row("collector_acid_locker"), ctx.number,
-                spatial_hash(sc.cacheX, sc.cacheY + 1, 2, salt ^ 0xC3054u));
+            (void)attach_crate(reg, ce2, container_row("collector_acid_locker"));
             ++placed;
         }
         if (co_try_stand_prop(reg, world, layer, occupied, sc.hintX, sc.hintY,
@@ -1164,9 +1137,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 anchor_face_pack(1, +1), PropId::SupplyCrate, kNoInteract,
                 kNoLight);
             if (uc != entt::null) {
-                (void)attach_crate(
-                    reg, uc, container_row("collector_diver_cache"), ctx.number,
-                    spatial_hash(x, ay - 4, 12, salt ^ 0xC30D1u));
+                (void)attach_crate(reg, uc, container_row("collector_diver_cache"));
                 ++placed;
             }
         }
@@ -1203,11 +1174,7 @@ std::uint32_t co_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     kNoLight);
                 if (pe == entt::null) continue;
                 if (spurProps[pj] == PropId::WoodBox)
-                    (void)attach_crate(reg, pe,
-                                       container_row("collector_acid_locker"),
-                                       ctx.number,
-                                       spatial_hash(fx, fy, 12,
-                                                    salt ^ 0xC30C1u));
+                    (void)attach_crate(reg, pe, container_row("collector_acid_locker"));
                 ++placed;
                 break;
             }

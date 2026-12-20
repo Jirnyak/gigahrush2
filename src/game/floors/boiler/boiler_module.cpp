@@ -94,60 +94,49 @@ void bo_attach_crate_kind(Registry& reg, Entity e, BoCrateKind kind, int number,
     if (kind == kBoCrateNone || e == entt::null) return;
     switch (kind) {
         case kBoCrateBoilerBox:
-            (void)attach_crate(reg, e, container_row("boiler_box"), number, seed);
+            (void)attach_crate(reg, e, container_row("boiler_box"));
             break;
         case kBoCrateWorkshop:
-            (void)attach_crate(reg, e, container_row("workshop_cabinet"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("workshop_cabinet"));
             break;
         case kBoCrateShelter:
-            (void)attach_crate(reg, e, container_row("shelter_reserve"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("shelter_reserve"));
             break;
         case kBoCratePlumber:
-            (void)attach_crate(reg, e, container_row("plumber_closet"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("plumber_closet"));
             break;
         case kBoCrateMed:
-            (void)attach_crate(reg, e, container_row("med_cabinet"), number, seed);
+            (void)attach_crate(reg, e, container_row("med_cabinet"));
             break;
         case kBoCrateWeapon:
-            (void)attach_crate(reg, e, container_row("weapon_crate"), number, seed);
+            (void)attach_crate(reg, e, container_row("weapon_crate"));
             break;
         case kBoCrateSwitchboard:
-            (void)attach_crate(reg, e, container_row("switchboard_box"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("switchboard_box"));
             break;
         case kBoCrateGuard:
-            (void)attach_crate(reg, e, container_row("guard_locker"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("guard_locker"));
             break;
         case kBoCratePublic:
-            (void)attach_crate(reg, e, container_row("public_box"), number, seed);
+            (void)attach_crate(reg, e, container_row("public_box"));
             break;
         case kBoCrateMilitary:
-            (void)attach_crate(reg, e, container_row("military_locker"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("military_locker"));
             break;
         case kBoCrateTurbine:
-            (void)attach_crate(reg, e, container_row("boiler_turbine"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("boiler_turbine"));
             break;
         case kBoCrateFuelLocker:
-            (void)attach_crate(reg, e, container_row("boiler_fuel_locker"),
-                               number, seed);
+            (void)attach_crate(reg, e, container_row("boiler_fuel_locker"));
             break;
         case kBoCrateSteamChest:
-            (void)attach_crate(reg, e, container_row("boiler_steam_chest"),
-                               number, seed);
+            (void)attach_crate(reg, e, container_row("boiler_steam_chest"));
             break;
         case kBoCrateDepotTool:
-            (void)attach_crate(reg, e, container_row("depot_tool_bay"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("depot_tool_bay"));
             break;
         case kBoCrateDepotFuel:
-            (void)attach_crate(reg, e, container_row("depot_fuel_crib"), number,
-                               seed);
+            (void)attach_crate(reg, e, container_row("depot_fuel_crib"));
             break;
         default:
             break;
@@ -826,8 +815,7 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                          PropId::SupplyCrate, kNoInteract,
                                          kNoLight, kBoCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("boiler_steam_chest"),
-                               ctx.number, salt ^ 0x7A11u);
+            (void)attach_crate(reg, e, container_row("boiler_steam_chest"));
             ++placed;
         }
         if (Entity e = bo_try_stand_prop(reg, world, layer, occupied,
@@ -836,8 +824,7 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                          PropId::SupplyCrate, kNoInteract,
                                          kNoLight, kBoCrateNone);
             e != entt::null) {
-            (void)attach_crate(reg, e, container_row("boiler_fuel_locker"),
-                               ctx.number, salt ^ 0x7A12u);
+            (void)attach_crate(reg, e, container_row("boiler_fuel_locker"));
             ++placed;
         }
         if (bo_place_wall_fixture(reg, world, layer, 77, 39, 28,
@@ -1063,8 +1050,7 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                      PropId::SupplyCrate, kNoInteract, kNoLight,
                                      kBoCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("boiler_turbine"), ctx.number,
-                           salt ^ 0x7003u);
+        (void)attach_crate(reg, e, container_row("boiler_turbine"));
         ++placed;
     }
     if (Entity e = bo_try_stand_prop(reg, world, layer, occupied,
@@ -1073,8 +1059,7 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                      PropId::SupplyCrate, kNoInteract, kNoLight,
                                      kBoCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("boiler_turbine"), ctx.number,
-                           salt ^ 0x7004u);
+        (void)attach_crate(reg, e, container_row("boiler_turbine"));
         ++placed;
     }
     if (Entity e = bo_try_stand_prop(reg, world, layer, occupied,
@@ -1083,8 +1068,7 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                      PropId::SupplyCrate, kNoInteract, kNoLight,
                                      kBoCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("boiler_steam_chest"),
-                           ctx.number, salt ^ 0x7005u);
+        (void)attach_crate(reg, e, container_row("boiler_steam_chest"));
         ++placed;
     }
     if (Entity e = bo_try_stand_prop(reg, world, layer, occupied,
@@ -1093,8 +1077,7 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                      PropId::SupplyCrate, kNoInteract, kNoLight,
                                      kBoCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("boiler_steam_chest"),
-                           ctx.number, salt ^ 0x7006u);
+        (void)attach_crate(reg, e, container_row("boiler_steam_chest"));
         ++placed;
     }
     if (Entity e = bo_try_stand_prop(reg, world, layer, occupied,
@@ -1103,8 +1086,7 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                      PropId::SupplyCrate, kNoInteract, kNoLight,
                                      kBoCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("depot_tool_bay"), ctx.number,
-                           salt ^ 0x7007u);
+        (void)attach_crate(reg, e, container_row("depot_tool_bay"));
         ++placed;
     }
     if (bo_try_stand_prop(reg, world, layer, occupied, ctx.number,
@@ -1119,8 +1101,7 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                      PropId::SupplyCrate, kNoInteract, kNoLight,
                                      kBoCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("boiler_fuel_locker"),
-                           ctx.number, salt ^ 0x7009u);
+        (void)attach_crate(reg, e, container_row("boiler_fuel_locker"));
         ++placed;
     }
     if (Entity e = bo_try_stand_prop(reg, world, layer, occupied,
@@ -1129,8 +1110,7 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                      PropId::SupplyCrate, kNoInteract, kNoLight,
                                      kBoCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("depot_fuel_crib"), ctx.number,
-                           salt ^ 0x700Au);
+        (void)attach_crate(reg, e, container_row("depot_fuel_crib"));
         ++placed;
     }
     if (Entity e = bo_try_stand_prop(reg, world, layer, occupied,
@@ -1139,8 +1119,7 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                      PropId::SupplyCrate, kNoInteract, kNoLight,
                                      kBoCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("switchboard_box"), ctx.number,
-                           salt ^ 0x700Bu);
+        (void)attach_crate(reg, e, container_row("switchboard_box"));
         ++placed;
     }
     if (Entity e = bo_try_stand_prop(reg, world, layer, occupied,
@@ -1149,8 +1128,7 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                      PropId::SupplyCrate, kNoInteract, kNoLight,
                                      kBoCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("guard_locker"), ctx.number,
-                           salt ^ 0x700Cu);
+        (void)attach_crate(reg, e, container_row("guard_locker"));
         ++placed;
     }
     if (Entity e = bo_try_stand_prop(reg, world, layer, occupied,
@@ -1159,8 +1137,7 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                      PropId::SupplyCrate, kNoInteract, kNoLight,
                                      kBoCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("plumber_closet"), ctx.number,
-                           salt ^ 0x700Du);
+        (void)attach_crate(reg, e, container_row("plumber_closet"));
         ++placed;
     }
     if (Entity e = bo_try_stand_prop(reg, world, layer, occupied,
@@ -1169,8 +1146,7 @@ std::uint32_t boiler_place(const FloorPlaceCtx& ctx) {
                                      PropId::MedicineCabinet, kNoInteract,
                                      kNoLight, kBoCrateNone);
         e != entt::null) {
-        (void)attach_crate(reg, e, container_row("med_cabinet"), ctx.number,
-                           salt ^ 0x700Eu);
+        (void)attach_crate(reg, e, container_row("med_cabinet"));
         ++placed;
     }
     if (bo_try_stand_prop(reg, world, layer, occupied, ctx.number,

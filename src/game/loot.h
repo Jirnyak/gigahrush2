@@ -7,14 +7,21 @@
 #include "game/event_bus.h"
 #include "game/item_table.h"
 #include "game/inventory.h"
-#include "game/loot_roll.h"
 #include "game/npc_pool.h"
 #include "world/level_stack.h"
 
 namespace giga::game {
 
-std::uint32_t loot_dead_mobs(Registry& reg, LayerId layer, int floorNumber,
-                             std::uint32_t seed);
+struct FloorRow;
+
+struct Bag {
+    Inventory inv{};
+};
+
+void loot_request(Registry& reg, Entity holder, std::uint32_t seed);
+
+std::uint32_t loot_direct(Registry& reg, NpcPool& pool, LayerId layer,
+                          const FloorRow& row);
 
 struct PickupTakeResult {
     std::int32_t gained = 0;    // рубли ценности подобранного (HUD)
@@ -30,8 +37,5 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
 
 std::uint32_t drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& stack,
                               LayerId layer);
-
-// Total rouble value of an inventory. For the HUD and the extraction score.
-std::int32_t inventory_value(const Inventory& inv);
 
 } // namespace giga::game

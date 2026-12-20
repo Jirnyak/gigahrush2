@@ -16,11 +16,12 @@
 
 Столбцы:
     id           — имя строки, ASCII snake_case, уникально (по нему ссылаются);
-    faction      — имя `Faction` или ПУСТО: строку не выбирают по фракции, а
-                   называют по `id` (моб, ящик); тогда и `module` пуст; имя — `id` строки-общества
-                   data/factions.csv в виде перечислителя (citizens → Citizens);
+    faction      — имя фракции или ПУСТО: строку не выбирают по фракции, а
+                   называют по `id` (моб, ящик); тогда и `module` пуст; имя — `id` строки
+                   data/factions.csv в виде перечислителя (citizens → Citizens); в таблицу
+                   идёт номер этой строки, пустому — NO_FACTION;
     module       — пусто или имя модуля этажа: значение `module` строки data/floors.csv;
-    budget_pct   — бюджет выдачи в процентах капа денежной полосы этажа;
+    share        — доля инвентаря в стоимости этажа: вес среди всех инвентарей этажа;
     items_min    — сколько предметов выдача кладёт не меньше (если бюджет
                    позволяет; босс и сейф не пустеют), <= items_max;
     items_max    — сколько предметов выдача может положить (items_min..N);
@@ -50,8 +51,12 @@ FLOORS_CSV = os.path.join(REPO, "data", "floors.csv")
 FACTIONS_CSV = os.path.join(REPO, "data", "factions.csv")
 
 with open(FACTIONS_CSV, encoding="utf-8", newline="") as _fh:
-    FACTIONS = list("".join(p.capitalize() for p in r["id"].strip().split("_"))
-                    for r in csv.DictReader(_fh) if r["society"].strip() == "1")
+    _FACTION_ROWS = list(csv.DictReader(_fh))
+FACTION_ROW = {"".join(p.capitalize() for p in r["id"].strip().split("_")): i
+               for i, r in enumerate(_FACTION_ROWS)}
+SOCIETIES = ["".join(p.capitalize() for p in r["id"].strip().split("_"))
+             for r in _FACTION_ROWS if r["society"].strip() == "1"]
+NO_FACTION = 255
 # Порядок — `ItemCategory` в [game/item_table.h]; гейт ниже сверяет длину.
 CATS = ["misc", "weapon", "food", "medicine", "ammo", "tool", "drink", "key",
         "note"]
@@ -84,8 +89,11 @@ def main():
         if None in r:
             die("row %s: лишние столбцы %r — запятая в неэкранированном поле "
                 "(возьми его в кавычки)" % (r.get("id"), r[None]))
+    if len(FACTION_ROW) >= NO_FACTION:
+        die("data/factions.csv: %d строк — номер фракции не помещается в u8 под NO_FACTION"
+            % len(FACTION_ROW))
     seen = set()
-    for f in FACTIONS:
+    for f in SOCIETIES:
         if not any(r["faction"].strip() == f and not r["module"].strip()
                    for r in rows):
             die("faction %s has no default row (empty module)" % f)
@@ -110,9 +118,9 @@ def main():
             # Строка по имени (моб, ящик): по фракции её не выбирают.
             if m:
                 die("row %s: module %r without faction" % (rid, m))
-            f = "Count"
+            f = None
         else:
-            if f not in FACTIONS:
+            if f not in FACTION_ROW:
                 die("unknown faction %r" % f)
             key = (f, m)
             if key in seen:
@@ -136,10 +144,11 @@ def main():
         if cash_tok and cash_tok not in item_row:
             die("row %s: cash_item %r is not an id in data/items.csv" % (rid, cash_tok))
         bank = num(r, "bank_pct", 0, 100)
-        if bank and f == "Count":
+        if bank and f is None:
             die("row %s: bank_pct %d on a row without faction — only a record has an account"
                 % (rid, bank))
-        out.append((rid, f, m, num(r, "budget_pct", 0, 10000),
+        out.append((rid, NO_FACTION if f is None else FACTION_ROW[f], m,
+                    num(r, "share", 0, 10000),
                     imin, imax, w, num(r, "w_wear", 0, 10000),
                     num(r, "mags_per_gun", 0, 16), cash,
                     item_row[cash_tok] if cash_tok else 0, bank, note))
@@ -166,9 +175,9 @@ inline constexpr std::uint8_t kLootProfileCount = %du;
 
 struct LootProfile {
     const char* id;
-    Faction faction;             // Count — строка по имени (моб, ящик)
+    std::uint8_t faction;        // номер строки фракции; %d — строка по имени (моб, ящик)
     const char* module;          // "" — умолчание фракции
-    std::uint16_t budgetPct;     // проценты капа денежной полосы этажа
+    std::uint16_t share;         // вес инвентаря в стоимости этажа
     std::uint8_t itemsMin;       // не меньше (если бюджет позволяет)
     std::uint8_t itemsMax;       // предметов за выдачу, itemsMin..N
     std::uint8_t magsPerGun;     // магазинов к выпавшему стволу
@@ -182,10 +191,10 @@ static_assert(static_cast<std::size_t>(ItemCategory::Count) == %d,
               "столбцы w_<категория> обязаны покрывать ItemCategory");
 
 inline constexpr LootProfile kLootProfiles[kLootProfileCount] = {
-""" % (len(out), len(CATS)))
+""" % (len(out), NO_FACTION, len(CATS)))
         for (rid, f, m, b, nmin, n, w, wear, mags, cash, cash_item, bank, note) in out:
             fh.write("    // %s\n" % note)
-            fh.write("    {\"%s\", Faction::%s, \"%s\", %d, %d, %d, %d, {%s}, %d, %d, ItemId{%d}, %d},\n"
+            fh.write("    {\"%s\", %du, \"%s\", %d, %d, %d, %d, {%s}, %d, %d, ItemId{%d}, %d},\n"
                      % (rid, f, m, b, nmin, n, mags, ", ".join(str(x) for x in w), wear,
                         cash, cash_item, bank))
         fh.write("""};

@@ -48,8 +48,8 @@ enum class GrammarTag : std::uint8_t {
 inline constexpr std::size_t kSpeechGrammarTagCount =
     static_cast<std::size_t>(GrammarTag::Count);
 
-inline constexpr std::uint8_t kSpeechGrammarAnyFaction = 6u;
-inline constexpr std::size_t kSpeechGrammarFactionSlots = 7u;
+inline constexpr std::uint8_t kSpeechGrammarAnyFaction = 8u;
+inline constexpr std::size_t kSpeechGrammarFactionSlots = 9u;
 inline constexpr std::size_t kSpeechGrammarSpanCount =
     kSpeechGrammarSlotCount * kSpeechGrammarTagCount * kSpeechGrammarFactionSlots;
 

@@ -218,9 +218,7 @@ Entity lab_place_crate(const FloorPlaceCtx& ctx, LabLightState& st, int cx,
                        K ckind, std::uint32_t salt) {
     const Entity e = lab_place_stand(ctx, st, cx, cy, floorZ, backFace, id);
     if (e == entt::null) return entt::null;
-    attach_crate(
-        ctx.reg, e, ckind, ctx.number,
-        hash3(ctx.seed, salt, static_cast<std::uint32_t>(cx * 131 + cy)));
+    attach_crate(ctx.reg, e, ckind);
     return e;
 }
 

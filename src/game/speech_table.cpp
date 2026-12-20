@@ -2,7 +2,7 @@
 // hand-edit. Edit the CSV and re-run the generator; see [speech.h].
 //
 // 6657 lines, sorted by (situation, faction slot) with the wildcard slot last, so
-// every one of the 13 x 6 (situation, faction) pairs is two contiguous ranges and
+// every one of the 13 x 8 (situation, faction) pairs is two contiguous ranges and
 // the runtime pick needs no index list. The bucket table below IS the baked index.
 //
 // This file carries Cyrillic string literals (the lines themselves), which is what
@@ -13334,50 +13334,50 @@ const std::array<SpeechMeta, kSpeechLineCount> kSpeechMeta = {{
 
 const std::array<std::uint16_t, kSpeechSituationCount * kSpeechFactionSlots>
     kSpeechCondCount = {{
-     79u,  89u,  70u,  81u,  80u,  87u,
-     50u,  47u,  36u,  42u,  41u,  42u,
-     50u,  50u,  48u,  50u,  50u,  47u,
-     30u,  42u,  30u,  26u,  37u,  27u,
-     30u,  46u,  21u,  34u,  38u,  32u,
-     47u,  57u,  34u,  52u,  53u,  45u,
-     56u,  60u,  43u,  68u,  56u,  52u,
-     72u,  77u,  58u,  73u,  75u,  58u,
-     51u,  62u,  50u,  54u,  53u,  62u,
-     63u,  65u,  64u,  64u,  63u,  63u,
-     47u,  60u,  50u,  54u,  54u,  52u,
-     69u,  67u,  50u,  59u,  67u,  56u,
-     49u,  51u,  41u,  48u,  50u,  51u,
+     79u,  89u,  70u,  81u,  80u,   0u,   0u,  87u,
+     50u,  47u,  36u,  42u,  41u,   0u,   0u,  42u,
+     50u,  50u,  48u,  50u,  50u,   0u,   0u,  47u,
+     30u,  42u,  30u,  26u,  37u,   0u,   0u,  27u,
+     30u,  46u,  21u,  34u,  38u,   0u,   0u,  32u,
+     47u,  57u,  34u,  52u,  53u,   0u,   0u,  45u,
+     56u,  60u,  43u,  68u,  56u,   0u,   0u,  52u,
+     72u,  77u,  58u,  73u,  75u,   0u,   0u,  58u,
+     51u,  62u,  50u,  54u,  53u,   0u,   0u,  62u,
+     63u,  65u,  64u,  64u,  63u,   0u,   0u,  63u,
+     47u,  60u,  50u,  54u,  54u,   0u,   0u,  52u,
+     69u,  67u,  50u,  59u,  67u,   0u,   0u,  56u,
+     49u,  51u,  41u,  48u,  50u,   0u,   0u,  51u,
 }};
 
 namespace {
 const std::array<SpeechBucket, kSpeechSituationCount * kSpeechFactionSlots>
     kSpeechBuckets = {{
-    // AMBIENT   CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       ANY      
-    {  0,120}, {120,118}, {238,115}, {353,115}, {468,115}, {583,129},
-    // HUNGER    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       ANY      
-    {712, 73}, {785, 69}, {854, 71}, {925, 71}, {996, 71}, {1067, 69},
-    // THIRST    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       ANY      
-    {1136, 71}, {1207, 69}, {1276, 71}, {1347, 71}, {1418, 71}, {1489, 68},
-    // SLEEP     CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       ANY      
-    {1557, 68}, {1625, 66}, {1691, 68}, {1759, 68}, {1827, 68}, {1895, 66},
-    // RELIEF    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       ANY      
-    {1961, 68}, {2029, 66}, {2095, 68}, {2163, 66}, {2229, 68}, {2297, 68},
-    // WOUNDED   CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       ANY      
-    {2365, 86}, {2451, 89}, {2540, 87}, {2627, 85}, {2712, 87}, {2799, 86},
-    // FEAR      CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       ANY      
-    {2885,100}, {2985, 97}, {3082, 96}, {3178, 97}, {3275, 95}, {3370, 96},
-    // COMBAT    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       ANY      
-    {3466, 99}, {3565,108}, {3673,101}, {3774,101}, {3875,103}, {3978, 94},
-    // HIDE      CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       ANY      
-    {4072, 87}, {4159, 89}, {4248, 88}, {4336, 88}, {4424, 86}, {4510, 89},
-    // FOG       CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       ANY      
-    {4599, 88}, {4687, 91}, {4778, 90}, {4868, 89}, {4957, 88}, {5045, 90},
-    // AFTER     CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       ANY      
-    {5135, 84}, {5219, 85}, {5304, 82}, {5386, 82}, {5468, 84}, {5552, 85},
-    // SOCIAL    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       ANY      
-    {5637, 95}, {5732, 92}, {5824, 89}, {5913, 89}, {6002, 92}, {6094, 82},
-    // WORK      CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       ANY      
-    {6176, 80}, {6256, 80}, {6336, 78}, {6414, 81}, {6495, 80}, {6575, 82},
+    // AMBIENT   CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {  0,120}, {120,118}, {238,115}, {353,115}, {468,115}, {  0,  0}, {  0,  0}, {583,129},
+    // HUNGER    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {712, 73}, {785, 69}, {854, 71}, {925, 71}, {996, 71}, {  0,  0}, {  0,  0}, {1067, 69},
+    // THIRST    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {1136, 71}, {1207, 69}, {1276, 71}, {1347, 71}, {1418, 71}, {  0,  0}, {  0,  0}, {1489, 68},
+    // SLEEP     CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {1557, 68}, {1625, 66}, {1691, 68}, {1759, 68}, {1827, 68}, {  0,  0}, {  0,  0}, {1895, 66},
+    // RELIEF    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {1961, 68}, {2029, 66}, {2095, 68}, {2163, 66}, {2229, 68}, {  0,  0}, {  0,  0}, {2297, 68},
+    // WOUNDED   CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {2365, 86}, {2451, 89}, {2540, 87}, {2627, 85}, {2712, 87}, {  0,  0}, {  0,  0}, {2799, 86},
+    // FEAR      CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {2885,100}, {2985, 97}, {3082, 96}, {3178, 97}, {3275, 95}, {  0,  0}, {  0,  0}, {3370, 96},
+    // COMBAT    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {3466, 99}, {3565,108}, {3673,101}, {3774,101}, {3875,103}, {  0,  0}, {  0,  0}, {3978, 94},
+    // HIDE      CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {4072, 87}, {4159, 89}, {4248, 88}, {4336, 88}, {4424, 86}, {  0,  0}, {  0,  0}, {4510, 89},
+    // FOG       CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {4599, 88}, {4687, 91}, {4778, 90}, {4868, 89}, {4957, 88}, {  0,  0}, {  0,  0}, {5045, 90},
+    // AFTER     CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {5135, 84}, {5219, 85}, {5304, 82}, {5386, 82}, {5468, 84}, {  0,  0}, {  0,  0}, {5552, 85},
+    // SOCIAL    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {5637, 95}, {5732, 92}, {5824, 89}, {5913, 89}, {6002, 92}, {  0,  0}, {  0,  0}, {6094, 82},
+    // WORK      CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {6176, 80}, {6256, 80}, {6336, 78}, {6414, 81}, {6495, 80}, {  0,  0}, {  0,  0}, {6575, 82},
 }};
 } // namespace
 

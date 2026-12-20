@@ -366,52 +366,40 @@ void sla_attach_preset_crate(Registry& reg, Entity e, SlaCratePreset preset,
                              int floorNumber, std::uint32_t seed) {
     switch (preset) {
         case kSlaCrateSlaughterVault:
-            (void)attach_crate(reg, e, container_row("slaughterhouse_vault"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("slaughterhouse_vault"));
             break;
         case kSlaCrateGuardLocker:
-            (void)attach_crate(reg, e, container_row("guard_locker"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("guard_locker"));
             break;
         case kSlaCrateMedCabinet:
-            (void)attach_crate(reg, e, container_row("med_cabinet"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("med_cabinet"));
             break;
         case kSlaCrateTechCloset:
-            (void)attach_crate(reg, e, container_row("technical_closet"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("technical_closet"));
             break;
         case kSlaCratePublicBox:
-            (void)attach_crate(reg, e, container_row("public_box"), floorNumber,
-                               seed);
+            (void)attach_crate(reg, e, container_row("public_box"));
             break;
         case kSlaCrateSafe:
-            (void)attach_crate(reg, e, container_row("safe"), floorNumber,
-                               seed);
+            (void)attach_crate(reg, e, container_row("safe"));
             break;
         case kSlaCrateWorkshop:
-            (void)attach_crate(reg, e, container_row("workshop_cabinet"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("workshop_cabinet"));
             break;
         case kSlaCrateNiiLocker:
-            (void)attach_crate(reg, e, container_row("nii_locker"), floorNumber,
-                               seed);
+            (void)attach_crate(reg, e, container_row("nii_locker"));
             break;
         case kSlaCrateShelterReserve:
-            (void)attach_crate(reg, e, container_row("shelter_reserve"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("shelter_reserve"));
             break;
         case kSlaCrateMedical:
-            (void)attach_crate(reg, e, container_row("medical_crate"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("medical_crate"));
             break;
         case kSlaCrateColdLocker:
-            (void)attach_crate(reg, e, container_row("slaughter_cold_locker"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("slaughter_cold_locker"));
             break;
         case kSlaCrateAcidLocker:
-            (void)attach_crate(reg, e, container_row("collector_acid_locker"),
-                               floorNumber, seed);
+            (void)attach_crate(reg, e, container_row("collector_acid_locker"));
             break;
         default:
             break;
@@ -863,7 +851,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     ? ((rh & 2u) == 0u ? container_row("shelter_reserve")
                                        : container_row("medical_crate"))
                     : container_row("technical_closet");
-                (void)attach_crate(reg, ce, ck, ctx.number, rh ^ 0x51A0101u);
+                (void)attach_crate(reg, ce, ck);
                 ++used;
                 ++placed;
             }
@@ -904,8 +892,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     wf.depthM, wf.heightShiftM);
                 if (we != entt::null) {
                     if (wf.pid == PropId::MedicineCabinet) {
-                        (void)attach_crate(reg, we, container_row("med_cabinet"),
-                                           ctx.number, rh ^ 0x51A0303u);
+                        (void)attach_crate(reg, we, container_row("med_cabinet"));
                     }
                     sla_bit_set(occupied, wci);
                     ++placed;
@@ -944,11 +931,8 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                 anchor_face_pack(0, +1), PropId::SupplyCrate, kNoInteract,
                 kNoLight);
             if (cr != entt::null) {
-                (void)attach_crate(
-                    reg, cr,
-                    (y & 16) == 0 ? container_row("medical_crate")
-                                  : container_row("slaughter_cold_locker"),
-                    ctx.number, spatial_hash(nx - 2, y, 2, salt ^ 0x51A0A1u));
+                (void)attach_crate(reg, cr,
+                                   (y & 16) == 0 ? container_row("medical_crate") : container_row("slaughter_cold_locker"));
                 ++placed;
             }
         }
@@ -1172,9 +1156,7 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
                     anchor_face_pack(0, +1), PropId::WoodBox, kNoInteract,
                     kNoLight);
                 if (stand != entt::null) {
-                    (void)attach_crate(
-                        reg, stand, container_row("shelter_reserve"), ctx.number,
-                        spatial_hash(ax + 6, ay - 1, 2, salt ^ 0x51AD01u));
+                    (void)attach_crate(reg, stand, container_row("shelter_reserve"));
                     ++placed;
                 }
                 if (sla_try_stand_prop(reg, world, layer, occupied, ax + 6,
@@ -1193,11 +1175,8 @@ std::uint32_t sla_dress_props_and_lights(const FloorPlaceCtx& ctx) {
             anchor_face_pack(0, sc.openDirX), PropId::SupplyCrate, kNoInteract,
             kNoLight);
         if (ce != entt::null) {
-            (void)attach_crate(
-                reg, ce,
-                si == 0 ? container_row("slaughterhouse_vault")
-                        : container_row("nii_locker"),
-                ctx.number, spatial_hash(sc.cx, sc.cy, 2, salt ^ 0x51A051u));
+            (void)attach_crate(reg, ce,
+                               si == 0 ? container_row("slaughterhouse_vault") : container_row("nii_locker"));
             ++placed;
         }
         if (sla_try_stand_prop(reg, world, layer, occupied, sc.hintX, sc.cy, 2,

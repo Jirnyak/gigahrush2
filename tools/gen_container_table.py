@@ -12,6 +12,7 @@
     id        — имя вида, ASCII snake_case;
     interact  — `id` строки interactables.csv (навес ящика);
     profile   — `id` строки loot_profiles.csv, по которой ящик наполняется;
+    tier      — тир ящика 0..255, одна ось с тиром этажа, моба и предмета;
     title_ru  — заголовок окна обыска;
     note      — довод строки (не читается).
 
@@ -26,7 +27,7 @@ CSV_PATH = os.path.join(REPO, "data", "containers.csv")
 INTERACT_CSV = os.path.join(REPO, "data", "interactables.csv")
 PROFILE_CSV = os.path.join(REPO, "data", "loot_profiles.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "container_kind.h")
-COLUMNS = ["id", "interact", "profile", "title_ru", "note"]
+COLUMNS = ["id", "interact", "profile", "tier", "title_ru", "note"]
 
 
 def die(msg):
@@ -80,10 +81,16 @@ def main():
         if profile_faction[pr]:
             die("%s: profile %r carries faction %r — a box is no faction's record, its "
                 "profile row has an empty faction" % (rid, pr, profile_faction[pr]))
+        try:
+            tier = int(r["tier"].strip())
+        except ValueError:
+            die("%s: tier %r is not an integer" % (rid, r["tier"]))
+        if tier < 0 or tier > 255:
+            die("%s: tier %d outside 0..255" % (rid, tier))
         title = r["title_ru"].strip()
         if not title or '"' in title or "\\" in title:
             die("%s: title_ru empty or carries a quote/backslash" % rid)
-        out.append((rid, camel(rid), interact[it], profile[pr], title,
+        out.append((rid, camel(rid), interact[it], profile[pr], tier, title,
                     r["note"].strip().replace("*/", "* /")))
     if len(out) > 255:
         die("%d kinds do not fit the u8 kind of Container" % len(out))
@@ -104,7 +111,7 @@ inline constexpr std::uint8_t kContainerKindCount = %du;
 
 enum class ContainerKind : std::uint8_t {
 """ % len(out))
-        for (_, name, _, _, _, _) in out:
+        for (_, name, _, _, _, _, _) in out:
             fh.write("    %s,\n" % name)
         fh.write("""    Count
 };
@@ -113,14 +120,15 @@ struct ContainerDef {
     const char* id;
     InteractId interact;
     std::uint8_t profile;
+    std::uint8_t tier;
     const char* title;
 };
 
 inline constexpr ContainerDef kContainerDefs[kContainerKindCount] = {
 """)
-        for (rid, name, it, pr, title, note) in out:
+        for (rid, name, it, pr, tier, title, note) in out:
             fh.write("    // %s\n" % note)
-            fh.write("    {\"%s\", interact_row(\"%s\"), %d, \"%s\"},\n" % (rid, it, pr, title))
+            fh.write("    {\"%s\", interact_row(\"%s\"), %d, %d, \"%s\"},\n" % (rid, it, pr, tier, title))
         fh.write("""};
 
 inline const ContainerDef& container_def(ContainerKind k) {
