@@ -32,9 +32,9 @@ inline constexpr float kWalkSpeedMps =
 static_assert(kWalkSpeedMps > 3.05f && kWalkSpeedMps < 3.07f,
               "вывод: √(1 · 9.81 · 0.53 · 1.8) ≈ 3.059 м/с");
 
-// Доли своего веса без ноши при 1g (закон Ньютона: ноги сильнее веса)
-inline constexpr float kHumanLegsOfWeight = 1.6f;
-inline constexpr float kHumanGripOfWeight = 1.2f;
+// Доли своего веса без ноши при 1g: подъём = скорость × min(1, F / (m·|g|))
+inline constexpr float kHumanLegsOfWeight = 0.5f;
+inline constexpr float kHumanGripOfWeight = 0.15f;
 
 inline constexpr float kRunOfWalk = 2.0f;
 inline constexpr float kRunSpeedMps = kWalkSpeedMps * kRunOfWalk;
@@ -63,6 +63,19 @@ inline vec3 steer_tangent(const GravityFrame& gf, float x, float y, float z) {
     else if (gf.axis == 1) y = 0.0f;
     else z = 0.0f;
     return vec3{x, y, z};
+}
+
+inline void steer_write(const GravityFrame& gf, Velocity& vel, const vec3& dir,
+                        float speed) {
+    if (gf.axis != 0) vel.v.x = dir.x * speed;
+    if (gf.axis != 1) vel.v.y = dir.y * speed;
+    if (gf.axis != 2) vel.v.z = dir.z * speed;
+}
+
+inline void steer_stop(const GravityFrame& gf, Velocity& vel) {
+    if (gf.axis != 0) vel.v.x = 0.0f;
+    if (gf.axis != 1) vel.v.y = 0.0f;
+    if (gf.axis != 2) vel.v.z = 0.0f;
 }
 
 }

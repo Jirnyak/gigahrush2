@@ -49,7 +49,6 @@ struct SteerStep {
     vec3 dir{0.0f, 0.0f, 0.0f};
     SteerFail fail = SteerFail::None;
     bool up = false;
-    float turnDist = 0.0f;
 };
 
 inline bool steer_climbs(const Registry& reg, Entity e) {

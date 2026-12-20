@@ -35,6 +35,11 @@ struct Impact {
     CellType mat = kCellAir;
 };
 
+// Удар меряется ею, а не Velocity: ведение переписывает Velocity каждый тик, и упор в стену читался бы ударом
+struct CarriedVelocity {
+    vec3 v{0, 0, 0};
+};
+
 // Marks an entity as subject to the layer's gravity field.
 struct GravityAffected {
     float scale = 1.0f;   // multiplier on the gravity vector
@@ -60,7 +65,6 @@ struct Climb {
     std::uint8_t ledge = 0;  // ФИЗИКА: атомов подъёма до края у этого удара; 0 — края нет
     float pace = 1.0f;
     float run = 1.0f;
-    vec3 wishVel{0.0f, 0.0f, 0.0f};
 };
 
 struct Camera {
@@ -212,6 +216,7 @@ GIGA_ROW(giga::Velocity);
 GIGA_ROW(giga::AABB);
 GIGA_ROW(giga::Mass);
 GIGA_ROW(giga::Impact);
+GIGA_ROW(giga::CarriedVelocity);
 GIGA_ROW(giga::GravityAffected);
 GIGA_ROW(giga::Jump);
 GIGA_ROW(giga::Climb);
