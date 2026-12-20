@@ -29,7 +29,7 @@ public:
     void record_light(VkCommandBuffer cmd, std::uint32_t frameIndex,
                       const CubePush* pushes, const ScreenRect* eyeRects,
                       std::uint32_t eyeCount, VkDescriptorSet lightGridSet,
-                      VkExtent2D fullExtent);
+                      VkExtent2D fullExtent, std::uint32_t sceneTargetGen = 0u);
 
     void record(VkCommandBuffer cmd, std::uint32_t frameIndex,
                 const CubePush& push, VkDescriptorSet lightGridSet,
@@ -72,6 +72,7 @@ private:
     VkImageView halfView_[kMaxFramesInFlight][2] = {};
     VkFramebuffer halfFb_[kMaxFramesInFlight] = {};
     VkExtent2D halfExtent_{0, 0};
+    std::uint32_t lastSceneTargetGen_ = 0u;
 };
 
 } // namespace giga::gpu

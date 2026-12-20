@@ -129,6 +129,15 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
     if (c.fullscreen && ImGui::Checkbox("Во весь экран", c.fullscreen))
         req.uiChanged = true;
 
+    int renderStep = std::clamp(
+        static_cast<int>(std::lround(g_runtimeCfg.renderScale * 20.0f)), 10, 20);
+    char renderFmt[16];
+    std::snprintf(renderFmt, sizeof renderFmt, "%d%%", renderStep * 5);
+    if (ImGui::SliderInt("Масштаб рендера", &renderStep, 10, 20, renderFmt)) {
+        g_runtimeCfg.renderScale = static_cast<float>(renderStep) * 0.05f;
+        req.uiChanged = true;
+    }
+
     static constexpr int kFpsCaps[] = {0, 30, 40, 60, 90, 120, 144};
     char fpsText[24];
     const auto fps_text = [&fpsText](int cap) {
@@ -448,6 +457,9 @@ bool ui_cfg_load(const char* uiCfgPath, UiConfig& out, bool applyHud) {
         } else if (match_key(p, "ui_scale", rest) && parse_float_finite(rest, fv)) {
             out.uiScale = std::clamp(fv, 0.75f, 1.75f);
             out.hasExtended = true;
+        } else if (match_key(p, "render_scale", rest) && parse_float_finite(rest, fv)) {
+            out.renderScale = std::clamp(fv, 0.50f, 1.00f);
+            out.hasExtended = true;
         } else if (match_key(p, "gamma_lift", rest) && parse_float_finite(rest, fv)) {
             out.gammaLift = std::clamp(fv, kGammaMin, kGammaMax);
             out.hasExtended = true;
@@ -512,6 +524,7 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
         merged.mouseSensitivity = g_runtimeCfg.mouseSensitivity;
         merged.invertY = g_runtimeCfg.invertY;
         merged.uiScale = g_runtimeCfg.uiScale;
+        merged.renderScale = g_runtimeCfg.renderScale;
         merged.gammaLift = g_runtimeCfg.gammaLift;
         merged.safeNoFlicker = g_runtimeCfg.safeNoFlicker;
         merged.crtScanlines = g_runtimeCfg.crtScanlines;
@@ -576,7 +589,7 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
     writeOk = writeOk &&
               (std::fprintf(
                    f,
-                   "mouse_sens %.5f\ninvert_y %d\nui_scale %.2f\ngamma_lift %.3f\n"
+                   "mouse_sens %.5f\ninvert_y %d\nui_scale %.2f\nrender_scale %.2f\ngamma_lift %.3f\n"
                    "safe_no_flicker %d\ncrt_scanlines_on %d\n"
                    "crt_aberration %.5f\ncrt_vignette_on %d\ncolorblind_mode %d\n"
                    "fps_cap %d\npause_on_focus_lost %d\ngamepad_deadzone %.3f\n"
@@ -584,6 +597,7 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
                    static_cast<double>(std::clamp(merged.mouseSensitivity, kSensMin, kSensMax)),
                    merged.invertY ? 1 : 0,
                    static_cast<double>(std::clamp(merged.uiScale, 0.75f, 1.75f)),
+                   static_cast<double>(std::clamp(merged.renderScale, 0.50f, 1.00f)),
                    static_cast<double>(std::clamp(merged.gammaLift, kGammaMin, kGammaMax)),
                    merged.safeNoFlicker ? 1 : 0,
                    merged.crtScanlines ? 1 : 0,

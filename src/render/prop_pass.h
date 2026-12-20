@@ -109,9 +109,6 @@ public:
     uint32_t dynamic_overflow_dropped() const { return dynOverflowDropped_; }
     uint32_t dynamic_overflow_peak() const { return dynOverflowPeak_; }
     uint32_t range_truncated_count() const { return rangeTruncated_; }
-    uint32_t culled_count(MeshSet set) const {
-        return lastCulled_[static_cast<int>(set)];
-    }
     const PropMesh& mesh(int s) const { return catalog_.meshes[s]; }
 
     uint32_t     range_count(int r) const {
@@ -156,6 +153,15 @@ public:
     void mark_range_culled_empty(uint32_t frameIndex, int range) noexcept {
         if (frameIndex < kMaxFramesInFlight && range >= 0 && range < kMeshRangeCount)
             rangeCulledEmpty_[frameIndex][static_cast<std::size_t>(range)] = 1u;
+    }
+    void note_cull_view(uint32_t frameIndex, const mat4& vp, float fogEnd,
+                        float torusPeriod) noexcept {
+        if (frameIndex < kMaxFramesInFlight) {
+            lastCullVp_[frameIndex] = vp;
+            lastCullFog_[frameIndex] = fogEnd;
+            lastCullPeriod_[frameIndex] = torusPeriod;
+            hasCullView_[frameIndex] = true;
+        }
     }
 
     std::vector<vec3> get_prop_positions(PropShape shape) const {
@@ -245,13 +251,12 @@ private:
     std::array<VulkanBuffer, kMaxFramesInFlight> instBuf_;
     std::array<VulkanBuffer, kMaxFramesInFlight> culledInstBuf_;
     std::array<std::array<VkBuffer, kMaxFramesInFlight>, kMeshRangeCount> indirectCmdBufs_{};
-    std::array<std::array<void*, kMaxFramesInFlight>, kMeshRangeCount> indirectCmdMapped_{};
     VkDeviceMemory indirectCmdMem_ = VK_NULL_HANDLE;
     VkDeviceSize indirectCmdAllocBytes_ = 0;
-    void* indirectCmdBase_ = nullptr;
-    // Что слот отдал отбору в прошлый раз: команду пустого диапазона GPU не пишет — её не читать
-    std::array<std::array<uint32_t, kMeshRangeCount>, kMaxFramesInFlight> cutCount_{};
-    std::array<uint32_t, kMeshSetCount> lastCulled_{};
+    std::array<mat4, kMaxFramesInFlight> lastCullVp_{};
+    std::array<float, kMaxFramesInFlight> lastCullFog_{};
+    std::array<float, kMaxFramesInFlight> lastCullPeriod_{};
+    std::array<bool, kMaxFramesInFlight> hasCullView_{};
 
     uint32_t lastDrawCount_ = 0;
     bool useGpuCulling_ = false;
