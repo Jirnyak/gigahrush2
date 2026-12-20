@@ -2025,21 +2025,9 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
             if (const char* eqWhere = equip_slot_card_name(eq, st.sel))
                 ImGui::TextColored(crt::kPhosphor, "Экипировано: %s", eqWhere);
         }
-        if (game::item_inst(sel.item) != 0) {
-            const game::ItemInstance* in =
-                policy.instances != nullptr
-                    ? game::item_instance_of(*policy.instances, sel.item)
-                    : nullptr;
-            if (in != nullptr && in->bound.kind == game::ObjectKind::Room)
-                ImGui::TextColored(
-                    crt::kAmber, "№ %u · этаж %d",
-                    static_cast<unsigned>(game::item_inst(sel.item)),
-                    static_cast<int>(in->bound.floor));
-            else
-                ImGui::TextColored(
-                    crt::kAmber, "№ %u",
-                    static_cast<unsigned>(game::item_inst(sel.item)));
-        }
+        if (game::item_inst(sel.item) != 0)
+            ImGui::TextColored(crt::kAmber, "№ %u",
+                               static_cast<unsigned>(game::item_inst(sel.item)));
         char unitMass[32];
         format_mass(d.massG, unitMass, sizeof unitMass);
         if (sel.count > 1u) {

@@ -9,7 +9,6 @@ namespace giga::game {
 enum class ObjectKind : std::uint8_t {
     None = 0,
     Item,
-    Room,
     CtxItem,
     Zone,
     SpawnPoint,

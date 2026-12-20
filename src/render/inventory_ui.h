@@ -58,7 +58,6 @@ struct InvUiPolicy {
     const std::uint16_t* otherCap = nullptr;
     const char* dealLine = nullptr;  // строка баланса; амбер при dealOk
     bool dealOk = false;             // сделка подписуема (красит строку/T)
-    const game::ItemInstances* instances = nullptr;
     const game::RpgStats* rpg = nullptr;
     const game::PerkMask* perksAllowed = nullptr;
     std::uint16_t maxHp = 0;

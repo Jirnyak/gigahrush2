@@ -25,6 +25,5 @@ struct ItemInstances {
 
 ItemId item_born(ItemInstances& t, ItemId parent, const ObjectRef& bound);
 
-const ItemInstance* item_instance_of(const ItemInstances& t, ItemId id);
 
 }

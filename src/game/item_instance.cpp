@@ -19,11 +19,4 @@ ItemId item_born(ItemInstances& t, ItemId parent, const ObjectRef& bound) {
     return static_cast<ItemId>(item_row(parent) | (n << kItemRowBits));
 }
 
-const ItemInstance* item_instance_of(const ItemInstances& t, ItemId id) {
-    const std::uint32_t n = item_inst(id);
-    if (n == 0 || n > t.rows.size()) return nullptr;
-    const ItemInstance& r = t.rows[n - 1];
-    return r.row == item_row(id) ? &r : nullptr;
-}
-
 }
