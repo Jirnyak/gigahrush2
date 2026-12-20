@@ -35,6 +35,16 @@ static_assert(kWalkSpeedMps > 3.05f && kWalkSpeedMps < 3.07f,
 inline constexpr float kHumanLegsOfWeight = 1.6f;
 inline constexpr float kHumanGripOfWeight = 1.2f;
 
+inline constexpr float kJumpStrokeOfLeg = 0.5f;
+static_assert(kJumpStrokeOfLeg * kLegOfHeight * 1.8f * (kHumanLegsOfWeight - 1.0f) > 0.28f &&
+                  kJumpStrokeOfLeg * kLegOfHeight * 1.8f * (kHumanLegsOfWeight - 1.0f) < 0.30f,
+              "вывод: толчок с полуприседа, ход ноги 0.5 · 0.53 · 1.8 = 0.48 м; ноги в 1.6 веса "
+              "поднимают тело на 0.6 хода — 0.29 м, 2.37 м/с");
+
+inline float jump_stroke_m(float heightM) {
+    return heightM > 0.0f ? kJumpStrokeOfLeg * kLegOfHeight * heightM : 0.0f;
+}
+
 inline constexpr float kRunOfWalk = 2.0f;
 inline constexpr float kRunSpeedMps = kWalkSpeedMps * kRunOfWalk;
 
@@ -52,7 +62,7 @@ inline float step_stride_m(float heightM) {
     return kStepStrideOfHeight * heightM;
 }
 
-// Прыжок (5 м/с) и шаг с клетки 2 м (~6.3 м/с) приземляются даром — с запасом
+// Шаг с клетки 2 м (~6.3 м/с) приземляется даром — с запасом
 inline constexpr float kImpactFreeSpeed = 6.5f;
 // 70 кг с 10 м: ½·70·(14 − 6.5)²·0.05 ≈ 98 HP из базовых 100 — смертельно
 inline constexpr float kImpactHpPerJoule = 0.05f;

@@ -67,7 +67,6 @@ SoundRow impact_sound_row(const Registry& reg, Entity e, CellType mat) {
     return mat < kMaterialStepCount ? kMaterialImpact[mat] : SoundRow::Count;
 }
 
-// Живое тело звучит той же энергией, что и ранит: без даровой скорости ведение без инерции стучало бы о каждый угол
 float impact_energy(const Registry& reg, Entity e) {
     const Impact& im = reg.get<const Impact>(e);
     if (im.mat >= kMaterialStepCount || impact_sound_row(reg, e, im.mat) == SoundRow::Count)

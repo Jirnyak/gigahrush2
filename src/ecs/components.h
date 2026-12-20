@@ -41,19 +41,12 @@ struct GravityAffected {
     bool grounded = false; // set by the physics system each step
 };
 
-// Jump parameters + request. Set `wants_jump` from input; the physics system
-// consumes it when grounded and applies `impulse` along -gravity.
-struct Jump {
-    float impulse = 5.0f;
-    bool wants_jump = false;
-};
-
 struct Climb {
     float legs = 0.0f;       // Н — сила ног против веса
     float grip = 0.0f;       // Н — сила хвата против веса
-    float drive = 0.0f;      // м/с — своя скорость замысла; 0 — замысла нет
+    float stroke = 0.0f;
     float rate = 0.0f;       // ФИЗИКА: м/с подъёма в этом тике; 0 — не поднималось
-    bool up = false;         // замысел — шаг нава вдоль «вверх»
+    bool jump = false;
     bool hit = false;        // ФИЗИКА: прошлый подшаг ударился в мир по касательной
     bool pressed = false;    // ФИЗИКА: удар — упор (мир съел больше половины хода)
     bool rising = false;     // ФИЗИКА: прошлый подшаг поднимался
@@ -214,7 +207,6 @@ GIGA_ROW(giga::AABB);
 GIGA_ROW(giga::Mass);
 GIGA_ROW(giga::Impact);
 GIGA_ROW(giga::GravityAffected);
-GIGA_ROW(giga::Jump);
 GIGA_ROW(giga::Climb);
 GIGA_ROW(giga::Camera);
 GIGA_ROW(giga::Look);

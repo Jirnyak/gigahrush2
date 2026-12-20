@@ -791,7 +791,7 @@ if(GIGA_BUILD_TESTS)
         COMMAND ${CMAKE_COMMAND} -DGIGA_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_row_law.cmake)
     set_tests_properties(row_law PROPERTIES
-        PASS_REGULAR_EXPRESSION "GIGA_ROW_LAW=PASS structs=40 contours=41")
+        PASS_REGULAR_EXPRESSION "GIGA_ROW_LAW=PASS structs=39 contours=40")
 
     # ЛЕСТНИЦА — закон зависимости (CANON S33, владелец 2026-12-01): ациклический
     # граф ступеней, нижняя о верхней не знает. Текстовый гейт той же формы, что

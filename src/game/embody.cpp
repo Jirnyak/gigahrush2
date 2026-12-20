@@ -85,8 +85,8 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     reg.emplace<AABB>(e, AABB{body_half_of(pool.height_mm(id))});
     reg.emplace<Mass>(e, Mass{body_mass_kg(pool.height_mm(id))});
     reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
-    reg.emplace<Jump>(e, Jump{});
     Climb climb;
+    climb.stroke = jump_stroke_m(static_cast<float>(pool.height_mm(id)) * 0.001f);
     const float strength = sheet_quantity(pool.rpg(id), Quantity::Force);
     body_forces(climb, body_mass_kg(pool.height_mm(id)), kHumanLegsOfWeight * strength,
                 kHumanGripOfWeight * strength);

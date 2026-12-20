@@ -224,19 +224,17 @@ CellType struck_atom(const World& w, const vec3& pos, const vec3& half, int comp
 constexpr float kLiquidDensity = 1000.0f;
 constexpr float kBodyDensity = 985.0f;
 
-bool touching_tangential(const World& w, const vec3& pos, const vec3& half,
-                         int upComp) {
+vec3 touching_face(const World& w, const vec3& pos, const vec3& half, int upComp) {
     constexpr float kProbe = 2.0f * kContactSkin;
     for (int comp = 0; comp < 3; ++comp) {
         if (comp == upComp) continue;
         for (int side = -1; side <= 1; side += 2) {
-            vec3 p = pos;
-            float& c = vec_axis(p, comp);
-            c += static_cast<float>(side) * kProbe;
-            if (aabb_overlaps_solid(w, p, half)) return true;
+            vec3 probe{0.0f, 0.0f, 0.0f};
+            vec_axis(probe, comp) = static_cast<float>(side) * kProbe;
+            if (aabb_overlaps_solid(w, pos + probe, half)) return probe;
         }
     }
-    return false;
+    return vec3{0.0f, 0.0f, 0.0f};
 }
 
 constexpr int kStepAtoms = 1;
@@ -403,14 +401,6 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                     const float damp = liquid * kWaterDrag * h;
                     vel.v = vel.v * (damp < 1.0f ? 1.0f - damp : 0.0f);
                 }
-
-                if (auto* j = reg.try_get<Jump>(e)) {
-                    if (j->wants_jump && g->grounded && std::isfinite(j->impulse)) {
-                        vel.v += up * j->impulse;
-                        g->grounded = false;
-                    }
-                    j->wants_jump = false;
-                }
             }
 
             const float kg =
@@ -426,31 +416,51 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
             float climbForce = 0.0f;
             if (climb != nullptr) {
                 if (s == 0) climb->rate = 0.0f;
-                if (hasGravity && climb->drive > 0.0f) {
+                const float drive = length(climb->wishVel);
+                float top = -1.0f;
+                const float rise =
+                    vec_axis(tr.pos, upComp) * (vec_axis(up, upComp) >= 0.0f ? 1.0f : -1.0f) -
+                    vec_axis(half, upComp);
+                const float onAtom = rise - std::floor(rise / kVoxelSize) * kVoxelSize;
+                if (hasGravity && drive > 0.0f) {
                     if (climb->hit && climb->ledge > 0) {
                         if (climb->ledge <= kStepAtoms)
                             climbForce = climb->legs;
                         if (climbForce <= 0.0f && climb->pressed)
                             climbForce = climb->grip;
+                        top = static_cast<float>(climb->ledge) * kVoxelSize - onAtom;
                     }
-                    if (climbForce <= 0.0f && climb->up &&
-                        touching_tangential(w, tr.pos, half, upComp))
-                        climbForce = climb->grip;
+                    if (climbForce <= 0.0f && dot(climb->wishVel, up) > 0.0f) {
+                        const vec3 face = touching_face(w, tr.pos, half, upComp);
+                        if (dot(face, face) > 0.0f) {
+                            climbForce = climb->grip;
+                            const std::uint8_t k = ledge_atoms(w, tr.pos, half, up, upComp, face);
+                            if (k > 0) top = static_cast<float>(k) * kVoxelSize - onAtom;
+                        }
+                    }
                 }
                 const float weight = kg * gMag;
                 if (climbForce > weight && kg > 0.0f) {
                     const float curUp = dot(vel.v, up);
-                    const float dv = climb->drive - curUp;
+                    const float aim =
+                        top >= 0.0f ? std::fmin(drive, std::sqrt(2.0f * gMag * std::fmax(top, 0.0f)))
+                                    : drive;
+                    const float dv = aim - curUp;
                     const float cap = (climbForce / kg) * h;
                     const float add = dv > 0.0f ? (dv < cap ? dv : cap) : 0.0f;
                     const float nextUp = curUp + add;
                     vel.v = vel.v - up * curUp + up * nextUp;
                     climbNow = true;
                     climb->rate = nextUp > 0.0f ? nextUp : 0.0f;
-                } else if (climb->rising) {
-                    const float vu = dot(vel.v, up);
-                    if (vu > 0.0f) vel.v = vel.v - up * vu;
                 }
+                if (climb->jump && hasGravity && g != nullptr && g->grounded && kg > 0.0f) {
+                    const float lift = climb->legs / kg - gMag;
+                    if (lift > 0.0f) {
+                        vel.v += up * std::sqrt(2.0f * lift * climb->stroke);
+                        g->grounded = false;
+                    }
+                }
+                climb->jump = false;
 
                 float tanForce = 0.0f;
                 if (climb->legs > 0.0f && kg > 0.0f) {
@@ -537,15 +547,11 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                                  wrap_delta_f(posBefore.y, tr.pos.y, kWorldExtent),
                                  wrap_delta_f(posBefore.z, tr.pos.z, kWorldExtent)};
                 const vec3 movedTan = moved - up * dot(moved, up);
-                const bool wasHit = climb->hit;
                 climb->hit = tanHit;
                 climb->pressed = tanHit && dot(movedTan, movedTan) <
                                                0.25f * dot(wishTan, wishTan);
-                if (!tanHit)
-                    climb->ledge = 0;
-                else if (!wasHit)
-                    climb->ledge =
-                        ledge_atoms(w, tr.pos, half, up, upComp, wishTan);
+                climb->ledge = tanHit ? ledge_atoms(w, tr.pos, half, up, upComp, wishTan)
+                                      : std::uint8_t{0};
             }
 
             if (g) {
