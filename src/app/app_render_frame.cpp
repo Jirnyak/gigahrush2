@@ -467,17 +467,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                     }
                 }
             }
-            if (ctx.prof.carveT.carved && ctx.prof.carveT.cells > 0u) {
-                const float breach =
-                    std::clamp(static_cast<float>(ctx.prof.carveT.cells) / 28.0f, 0.22f, 1.0f);
-                const float brSign =
-                    ((++g_combatPulse.recoilSignFlip & 1u) != 0u) ? 1.0f : -1.0f;
-                g_combatPulse.recoilKickVel =
-                    std::min(g_combatPulse.recoilKickVel + 1.55f * breach * safeScale, 2.10f);
-                g_combatPulse.recoilRollVel =
-                    std::clamp(g_combatPulse.recoilRollVel + brSign * 0.85f * breach * safeScale,
-                               -0.65f, 0.65f);
-            }
             if (const auto* off = ctx.reg.try_get<const game::Offence>(ctx.player);
                 off != nullptr && off->tick != g_combatPulse.lastOffenceTick &&
                 ctx.simTick >= off->tick && ctx.simTick - off->tick <= 12u) {
