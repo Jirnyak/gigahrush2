@@ -6,7 +6,6 @@
 #include "game/embody.h"
 #include "game/floor_registry.h"
 #include "game/npc_pool.h"
-#include "game/settle.h"
 #include "world/level_stack.h"
 #include "world/world.h"
 
@@ -32,10 +31,6 @@ struct ReincarnateResult {
 };
 
 Entity embody_as_player(Registry& reg, NpcPool& pool, NpcId id, LayerId layer);
-
-Entity embody_settled(Registry& reg, NpcPool& pool, NpcId id, LayerId layer,
-                      Settlement& s, std::uint32_t floorSeed,
-                      bool asPlayer = false);
 
 ReincarnatePick reincarnate_pick_host(const NpcPool& pool, int currentFloor,
                                       NpcId prevNpc, std::uint32_t runSeed,

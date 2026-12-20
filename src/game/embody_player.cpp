@@ -142,21 +142,6 @@ static void take_pult(Registry& reg, NpcPool& pool, Entity e, NpcId id) {
     pool.set_player(id, true);
 }
 
-Entity embody_settled(Registry& reg, NpcPool& pool, NpcId id, LayerId layer,
-                      Settlement& s, std::uint32_t floorSeed, bool asPlayer) {
-    if (!pool.valid(id)) return entt::null;
-    const vec3 half = body_half_of(pool.height_mm(id));
-    const std::uint32_t key =
-        static_cast<std::uint32_t>(id) * 0x9E3779B9u ^ floorSeed;
-    vec3 centre{};
-    if (!settle_spot(s, key, half, pool.faction(id), centre)) return entt::null;
-    const Entity e = asPlayer ? embody_as_player(reg, pool, id, layer)
-                              : embody(reg, pool, id, layer);
-    if (e == entt::null) return e;
-    reg.get<Transform>(e).pos = centre;
-    return e;
-}
-
 ReincarnatePick reincarnate_pick_host(const NpcPool& pool, int currentFloor,
                                       NpcId prevNpc, std::uint32_t runSeed,
                                       std::uint32_t deathCount,

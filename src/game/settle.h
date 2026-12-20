@@ -24,41 +24,4 @@ bool cell_standable_on_grid(const MacroGrid& grid, GravityRegime regime,
 // Запечь `fr.boxAnchors` по фактической геометрии `world` при входе на этаж.
 void rooms_bake_anchors(FloorRooms& fr, const World& world);
 
-inline constexpr std::uint32_t kSettleProbeCells =
-    static_cast<std::uint32_t>(kRoomBinEdge) * kRoomBinEdge * kRoomBinEdge;
-
-// СОСТОЯНИЕ ОДНОГО ПРИХОДА НА ЭТАЖ. Живёт, пока идёт расселение, и ничего не
-// переживает: ни сейва, ни следующего входа.
-struct FactionSpan {
-    std::vector<std::uint32_t> boxIdx;  // индексы в rooms->boxes
-    std::vector<std::uint32_t> cellEnd; // префикс объёмов внутри бакета
-    std::uint32_t total = 0;            // суммарное число клеток в бакете
-};
-
-struct Settlement {
-    const World* world = nullptr;
-    const FloorRooms* rooms = nullptr;
-    std::vector<std::uint32_t> boxEnd;
-    // Индекс по хозяину земли (`0` = нейтральные `owner == 0`, `1..kSocietyCount`
-    // = общество `f = owner - 1`; «Свои» землёй не владеют).
-    std::array<FactionSpan, kSocietyCount + 1> byOwner;
-    std::uint32_t total = 0; // размер пространства; 0 зон → весь тор
-    std::vector<std::uint64_t> taken; // бит на макроклетку: место занято телом
-    std::uint32_t settled = 0;               // мест выдано
-    std::uint32_t homeless = 0;              // отказов: предел поиска исчерпан
-    std::uint32_t probes = 0;                // клеток перебрано всего
-    std::uint32_t settledOwnOwner = 0;       // селилось на землю своей фракции
-    std::uint32_t settledNeutral = 0;        // на нейтральную землю (owner==0) или без зон
-    std::uint32_t settledOtherOwner = 0;     // вынужденный фолбек на чужую землю
-    std::uint32_t settledFloorStandable = 0; // прошло строгий floor_standable
-    std::uint32_t settledSubSupport = 0;     // подтверждён >=16-колонный якорь + выход
-};
-
-// Подготовить расселение по зонам `rooms` на геометрии `world`. Пустой список
-// зон законен: пространством мест становится весь тор («просто где-то»).
-void settle_begin(Settlement& s, const World& world, const FloorRooms& rooms);
-
-bool settle_spot(Settlement& s, std::uint32_t key, vec3 half,
-                 std::uint16_t faction, vec3& centreOut);
-
 } // namespace giga::game

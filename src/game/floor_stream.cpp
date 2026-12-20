@@ -14,7 +14,6 @@
 #include "game/floor_gen.h"
 #include "game/mob_spawn.h"
 #include "world/floor_awaken.h"
-#include "game/settle.h"
 #include "sim/physics.h"
 #include "world/stain.h"
 
@@ -122,10 +121,7 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
         if (!(needPlayer && id == designate)) order.push_back(id);
     std::sort(order.begin() + (needPlayer ? 1 : 0), order.end());
 
-    std::uint32_t residentPoints = 0;
-    for (std::uint32_t i = 0; i < points.count; ++i)
-        if (points.at[i].who == SpawnWho::Resident) ++residentPoints;
-    if (residentPoints != 0) {
+    {
         std::vector<NpcId> take;
         take.reserve(order.size());
         for (NpcId id : order)
@@ -168,65 +164,7 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
                      number, c.residents, standing, hanging,
                      static_cast<double>(maxM), noSolid, c.residentPoints,
                      c.noPoint, c.ownLand, c.neutralLand, c.otherLand);
-        return;
     }
-
-    Settlement settle;
-    settle_begin(settle, world, zones);
-
-    std::uint32_t censusBodies = 0, censusStanding = 0, censusVoid = 0;
-    std::uint32_t censusDrop[4] = {0, 0, 0, 0}; // ≤1 м, ≤3 м, ≤10 м, выше
-    float censusMaxM = 0.0f;
-    bool cameraGiven = false;
-
-    for (NpcId id : order) {
-        if (pool.embodied(id)) continue;
-        // игрока пропускаем явно: сейв снимает NpcEmbodied, тест выше его не отсеет — вышел бы клон
-        if (id == playerId) continue;
-
-        const bool asPlayer = needPlayer && !cameraGiven;
-        const Entity e =
-            embody_settled(ecs, pool, id, layer, settle, row.seed, asPlayer);
-        if (e == entt::null) continue;
-        if (asPlayer) {
-            playerId = id;
-            outPlayer = e;
-            cameraGiven = true;
-            if (id != designate) row.candidate = pool.handle(id);
-            needs_new_trip(pool, id);
-            pool.faction(id) = kFactionOwn;
-            pool.brain(id) = kBrainOwn; // мозг «Своих»
-        }
-        bodies.push_back(e);
-
-        ++censusBodies;
-        const int gap = support_gap_sub(world, ecs.get<Transform>(e).pos,
-                                        ecs.get<AABB>(e).half);
-        if (gap == 0) {
-            ++censusStanding;
-        } else if (gap == kNoSupportSub) {
-            ++censusVoid;
-        } else {
-            const float m = static_cast<float>(gap) * kVoxelSize;
-            ++censusDrop[m <= 1.0f ? 0 : m <= 3.0f ? 1 : m <= 10.0f ? 2 : 3];
-            if (m > censusMaxM) censusMaxM = m;
-        }
-    }
-    if (censusBodies != 0 || settle.homeless != 0)
-        std::fprintf(stderr,
-                     "[voploshenie] этаж %d: тел %u, стоят %u, в воздухе %u "
-                     "(до 1 м %u, до 3 м %u, до 10 м %u, выше %u; макс %.2f м), "
-                     "без тверди под ногами %u | без места %u (остались на "
-                     "числе), зон %zu, клеток перебрано %u | земля: своя %u / "
-                     "нейтр %u / чужая %u, floor_standable %u, якорь %u\n",
-                     number, censusBodies, censusStanding,
-                     censusDrop[0] + censusDrop[1] + censusDrop[2] + censusDrop[3],
-                     censusDrop[0], censusDrop[1], censusDrop[2], censusDrop[3],
-                     static_cast<double>(censusMaxM), censusVoid,
-                     settle.homeless, zones.size(), settle.probes,
-                     settle.settledOwnOwner, settle.settledNeutral,
-                     settle.settledOtherOwner, settle.settledFloorStandable,
-                     settle.settledSubSupport);
 }
 
 void FloorStreamer::embody_mobs(Registry& ecs, const World& world, int number,
