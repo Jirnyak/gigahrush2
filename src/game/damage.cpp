@@ -3,6 +3,8 @@
 #include <cmath>
 #include <limits>
 
+#include "core/calendar.h"
+#include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/action.h"
@@ -11,6 +13,7 @@
 #include "game/mob_ref.h"
 #include "game/noise.h"
 #include "game/npc_ref.h"
+#include "game/verb_table.h"
 #include "world/materials.h"
 #include "world/stain.h"
 #include "world/world.h"
@@ -18,6 +21,14 @@
 namespace giga::game {
 
 namespace {
+
+// 900 с × 125 Гц × 365 / 2^22 = 9,79 суток: обида гаснет на 10-й границе суток, живёт 9–10 суток
+constexpr std::uint64_t kGrudgeDaysWide =
+    calendar_day(static_cast<std::uint64_t>(kVerbMemTtlS[kVerbCombat]) *
+                 static_cast<std::uint64_t>(kSimHz)) +
+    1u;
+static_assert(kGrudgeDaysWide <= 255u, "срок обиды — байт слота отношений записи");
+constexpr std::uint8_t kGrudgeDays = static_cast<std::uint8_t>(kGrudgeDaysWide);
 
 // Percentage mitigation, clamped. A negative resist is a vulnerability, which is
 // why this does not clamp the low end at zero.
@@ -181,8 +192,15 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
             st != nullptr && vec3_finite(st->pos)) {
             NpcHandle srcHandle = kInvalidHandle;
             if (const NpcRef* sr = reg.try_get<const NpcRef>(source);
-                sr != nullptr && npc_ref_current(pool, *sr))
+                sr != nullptr && npc_ref_current(pool, *sr)) {
                 srcHandle = npc_handle(sr->id, sr->gen);
+                if (aliveNpc != kInvalidNpc && sr->id != aliveNpc && !out.lethal) {
+                    (void)pool.set_relation(aliveNpc, sr->id, kRelHostile, RelKind::None,
+                                            kGrudgeDays);
+                    (void)pool.set_relation(sr->id, aliveNpc, kRelHostile, RelKind::None,
+                                            kGrudgeDays);
+                }
+            }
             const Offence* srcOff = reg.try_get<const Offence>(source);
             const bool retaliatory = srcOff != nullptr && srcOff->who == target &&
                                      !srcOff->retaliatory;

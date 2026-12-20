@@ -6,7 +6,6 @@
 #include <cstdlib>
 #include <span>
 
-#include "core/calendar.h"
 #include "core/math.h"
 #include "core/rng.h"
 #include "core/tick.h"
@@ -45,14 +44,6 @@ namespace giga::game {
 namespace {
 
 constexpr std::uint8_t kAlarmNoiseDb = 85u;
-
-// 900 с × 125 Гц × 365 / 2^22 = 9,79 суток: обида гаснет на 10-й границе суток, живёт 9–10 суток
-constexpr std::uint64_t kGrudgeDaysWide =
-    calendar_day(static_cast<std::uint64_t>(kVerbMemTtlS[kVerbCombat]) *
-                 static_cast<std::uint64_t>(kSimHz)) +
-    1u;
-static_assert(kGrudgeDaysWide <= 255u, "срок обиды — байт слота отношений записи");
-constexpr std::uint8_t kGrudgeDays = static_cast<std::uint8_t>(kGrudgeDaysWide);
 
 constexpr VerbId kDecisionVerbs[] = {
     kVerbSafety, kVerbCombat, kVerbFlee, kVerbToilet, kVerbDrink, kVerbEat,
@@ -477,19 +468,6 @@ void rethink(BrainCtx& c, BrainSelf& s) {
     const int cz = wrap_macro(static_cast<int>(std::floor(tr.pos.z / kCellSize)));
 
     const std::int16_t hpNow = pool.hp(id);
-    if (hpNow < static_cast<std::int16_t>(words.w[kResidentWordLastHp])) {
-        if (const Offence* off = reg.try_get<const Offence>(e);
-            off != nullptr && off->tick != kNoTick &&
-            tick >= off->tick && tick - off->tick <= kPerceivePeriod * 2u &&
-            reg.valid(off->who)) {
-            if (const NpcRef* onr = reg.try_get<const NpcRef>(off->who);
-                onr != nullptr && pool.valid(onr->id) && onr->id != id) {
-                (void)pool.set_relation(id, onr->id, kRelHostile, RelKind::None, kGrudgeDays);
-                (void)pool.set_relation(onr->id, id, kRelHostile, RelKind::None, kGrudgeDays);
-            }
-        }
-    }
-    words.w[kResidentWordLastHp] = static_cast<std::uint16_t>(hpNow);
 
     const Senses* senNow = reg.try_get<const Senses>(e);
     const bool alarmHeard =
