@@ -183,9 +183,9 @@ struct PatrolTick {
     std::uint32_t zoneDistBodies = 0;
 };
 
-PatrolTick ai_patrol_step(Registry& reg, const ZoneNav& zones, LayerId layer,
-                          const GravityField* gravity, std::uint64_t tick,
-                          const MacroGrid* grid = nullptr);
+PatrolTick ai_patrol_step(Registry& reg, NpcPool& pool, const ZoneNav& zones,
+                          LayerId layer, const GravityField* gravity,
+                          std::uint64_t tick, const MacroGrid* grid = nullptr);
 
 void ai_equip_step(Registry& reg, const NpcPool& pool, LayerId layer,
                    std::uint64_t tick);

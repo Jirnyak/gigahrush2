@@ -16,6 +16,7 @@
 #include "game/embody.h"
 #include "game/action_table.h"
 #include "game/brains/brain_window.h"
+#include "game/brains/resident_brain.h"
 #include "game/effect.h"
 #include "game/guide.h"
 #include "game/item_table.h"
@@ -216,9 +217,9 @@ void rooms_occupants_rebuild(FloorRooms& fr, const Registry& reg,
                                   cell_of_metres(tr.pos.y),
                                   cell_of_metres(tr.pos.z));
         if (at != kNoRoom) room_occupant_add(fr, at, +1);
-        const ErrandPlan* plan = reg.try_get<const ErrandPlan>(e);
-        if (plan != nullptr && plan->room != kNoRoom && plan->room != at)
-            room_occupant_add(fr, plan->room, +1);
+        const Claim* claim = reg.try_get<const Claim>(e);
+        const RoomId want = claim != nullptr ? claim_zone(*claim) : kNoRoom;
+        if (want != kNoRoom && want != at) room_occupant_add(fr, want, +1);
     }
 }
 
@@ -324,7 +325,6 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
     if (fr.roomAt.empty() || fr.empty()) return out;
 
     // Пулы греются до открытия вида: рождение пула внутри обхода дангл'ит живой вид
-    (void)reg.storage<ErrandPlan>();
     (void)reg.storage<Acting>();
     (void)reg.storage<Dead>();
     (void)reg.storage<EffectSlots>();
@@ -360,10 +360,16 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
         if (!pool.valid(id)) continue;
         ++out.considered;
 
-        // Ленивое навешивание — правило `PlayerMelee`/`PatrolPlan`: эмплейс
-        // компоненты, которой вид не обходит, итерацию не ломает.
-        if (!reg.all_of<ErrandPlan>(e)) reg.emplace<ErrandPlan>(e);
-        ErrandPlan& plan = reg.get<ErrandPlan>(e);
+        Claim& claim = claim_of(reg, e);
+        BrainWords& words = pool.words(id);
+        RoomId room = claim_zone(claim);
+        const auto set_room = [&claim, &room](RoomId to) {
+            room = to;
+            claim_zone_set(claim, to);
+        };
+        const auto set_next_pick = [&words](float at) {
+            word_f32_set(words, kResidentWordNextPick, at);
+        };
 
         const int cx = cell_of_metres(tr.pos.x);
         const int cy = cell_of_metres(tr.pos.y);
@@ -380,39 +386,39 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
         // Цель могла исчезнуть вместе с этажом: комнаты пересоздаются на каждом
         // входе (закон 2 room.h), а компонента живёт с телом.
         bool goalValid =
-            (plan.room != kNoRoom && plan.room <= fr.features.size());
-        if (plan.room != kNoRoom && !goalValid) plan.room = kNoRoom;
+            (room != kNoRoom && room <= fr.features.size());
+        if (room != kNoRoom && !goalValid) set_room(kNoRoom);
 
         int tx = 0, ty = 0, tz = 0;
         bool haveTarget = false;
-        if (plan.room != kNoRoom && goalValid) {
+        if (room != kNoRoom && goalValid) {
             haveTarget =
-                errand_target_cell(fr, plan.room, zones, grid, gravity,
+                errand_target_cell(fr, room, zones, grid, gravity,
                                    cx, cy, cz, tx, ty, tz) >= 0;
-            if (room_at(fr, cx, cy, cz) == plan.room) {
+            if (room_at(fr, cx, cy, cz) == room) {
                 ++out.arrived;
-                plan.room = kNoRoom;
-                plan.nextPickAt = stagger();
+                set_room(kNoRoom);
+                set_next_pick(stagger());
                 goalValid = false;
             } else if (!haveTarget) {
                 ++out.unreachable;
                 ++out.noCell;
-                room_occupant_add(fr, plan.room, -1);
-                plan.room = kNoRoom;
-                plan.nextPickAt = stagger();
+                room_occupant_add(fr, room, -1);
+                set_room(kNoRoom);
+                set_next_pick(stagger());
                 ++out.idle;
                 continue;
             }
         }
 
         // ВЫБОР — ПО СОБЫТИЮ: только когда цели нет и стаггер истёк.
-        if (plan.room == kNoRoom) {
+        if (room == kNoRoom) {
             if (serve_holding(reg, e, tick)) {
                 hold_still(e);
                 ++out.serving;
                 continue;
             }
-            if (now >= static_cast<double>(plan.nextPickAt)) {
+            if (now >= static_cast<double>(word_f32(words, kResidentWordNextPick))) {
                 const Needs row = needs_row_for(pool, id);
                 DemandE3 demand[kVerbCount];
                 body_demand(row, static_cast<float>(pool.hp(id)),
@@ -422,17 +428,17 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
                 const PlacePick pick = place_pick_impl(fr, demand, cx, cy, cz, carried);
                 out.judged += pick.judged;
                 out.bins += pick.bins;
-                plan.nextPickAt = stagger();
+                set_next_pick(stagger());
                 if (pick.room != kNoRoom) {
-                    plan.room = pick.room;
+                    set_room(pick.room);
                     ++out.picked;
                     if (fr.room_cells(pick.room) <= 2u) ++out.pickedTight;
-                    goalValid = (plan.room <= fr.features.size());
+                    goalValid = (room <= fr.features.size());
                     if (pick.room != room_at(fr, cx, cy, cz))
                         room_occupant_add(fr, pick.room, +1);
                 }
             }
-            if (plan.room == kNoRoom) {
+            if (room == kNoRoom) {
                 if (serve_begin(ServeCtx{reg, pool, fr, bus, tick}, e, id,
                                 tr.pos, srv)) {
                     hold_still(e);
@@ -459,29 +465,29 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
         const AABB* box = reg.try_get<const AABB>(e);
         const vec3 half = box != nullptr ? box->half : vec3{0.4f, 0.4f, 0.4f};
         const SteerStep st = steer_to_zone(
-            *zones, gf, ground, tr.pos, half, cx, cy, cz, myZone, plan.room,
+            *zones, gf, ground, tr.pos, half, cx, cy, cz, myZone, room,
             steer_climbs(reg, e));
         // Прибор прогресса: расстояние в ЗОНАХ до цели. Σ по ведомым телам
         // падает ⟺ ходок доходит.
         const std::uint16_t zd = zones->dist.at(
             static_cast<std::uint32_t>(myZone) - 1u,
-            static_cast<std::uint32_t>(plan.room) - 1u);
+            static_cast<std::uint32_t>(room) - 1u);
         if (zd != kZoneUnreachable) {
             out.zoneDistSum += zd;
             ++out.zoneDistBodies;
         }
         if (st.fail == SteerFail::NoRoute || st.fail == SteerFail::Edge ||
             st.fail == SteerFail::StepUp ||
-            steer_stalled(reg, e, plan.room)) {
+            steer_stalled(reg, e, room)) {
             if (st.fail == SteerFail::Edge) ++out.edge;
-            else if (st.fail == SteerFail::NoRoute && myZone == plan.room) ++out.ownZone;
+            else if (st.fail == SteerFail::NoRoute && myZone == room) ++out.ownZone;
             else if (st.fail == SteerFail::NoRoute) ++out.noRoute;
             else if (st.fail == SteerFail::StepUp) ++out.stepUp;
             else {
                 ++out.stalled;
                 if (zd <= 1u) ++out.stallNear;
                 if (zd >= 5u && zd != kZoneUnreachable) ++out.stallFar;
-                if (fr.room_cells(plan.room) <= 2u) ++out.stallTight;
+                if (fr.room_cells(room) <= 2u) ++out.stallTight;
                 if (room_at(fr, cx, cy, cz) == kNoRoom) ++out.stallCorridor;
                 for (auto [o, onr, ot] : reg.view<const NpcRef, const Transform>().each())
                     if (o != e && onr.id != id && ot.layer == layer &&
@@ -491,10 +497,10 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
                     }
             }
             ++out.unreachable;
-            if (plan.room != room_at(fr, cx, cy, cz))
-                room_occupant_add(fr, plan.room, -1);
-            plan.room = kNoRoom;
-            plan.nextPickAt = stagger();
+            if (room != room_at(fr, cx, cy, cz))
+                room_occupant_add(fr, room, -1);
+            set_room(kNoRoom);
+            set_next_pick(stagger());
             ++out.idle;
             continue;
         }
@@ -506,7 +512,7 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
 
         ++out.walking;
         steer_claim(reg, e, tick, SteerRank::Errand,
-                    target_zone(plan.room, kErrandSpeed));
+                    target_zone(room, kErrandSpeed));
     }
     return out;
 }

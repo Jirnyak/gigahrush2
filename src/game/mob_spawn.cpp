@@ -10,6 +10,7 @@
 #include "ecs/components.h"
 #include "game/body_mesh_table.h"
 #include "game/body_pose.h"
+#include "game/brains/brain_window.h"
 #include "game/combat.h"
 #include "game/condition_body.h"
 #include "game/embody.h"
@@ -19,7 +20,6 @@
 #include "game/npc_ref.h"
 #include "game/settle.h"
 #include "game/tier.h"
-#include "game/wander.h"
 #include "sim/physics.h"
 #include "world/anchor.h"
 #include "world/gravity.h"
@@ -120,7 +120,7 @@ Entity emplace_mob(Registry& reg, LayerId layer, MobKind kind,
     reg.emplace<AABB>(e, AABB{half});
     if (!has_flag(def.aiFlags, AiFlag::Immobile)) {
         reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
-        reg.emplace<WanderTarget>(e, WanderTarget{kNoRoom, 0, packId});
+        words_put(reg, e);
         Climb climb;
         body_forces(climb, static_cast<float>(def.massG) * 0.001f, 1.0f);
         climb.grip = 0.0f;

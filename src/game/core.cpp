@@ -75,15 +75,12 @@ void step_nav(Core& c) {
     if (!fresh) return;
     const LayerId l =
         f.reg.valid(f.player) ? f.reg.get<const Transform>(f.player).layer : f.layer;
-    const std::uint32_t legs = wander_init(f.reg, l);
     const std::uint32_t brains = ai_init(f.reg, l);
     std::fprintf(stderr,
                  "[nav] bake zones %.0f ms | resident %.1f MiB | "
-                 "%u residents given legs | %u AI brains attached "
-                 "(async, off the main thread)\n",
+                 "%u AI brains attached (async, off the main thread)\n",
                  static_cast<double>(f.nav.last_zones_ms()),
-                 static_cast<double>(f.nav.resident_bytes()) / (1024.0 * 1024.0), legs,
-                 brains);
+                 static_cast<double>(f.nav.resident_bytes()) / (1024.0 * 1024.0), brains);
 }
 
 void step_deed_xp(Core& c) {
@@ -324,7 +321,7 @@ void step_ai_fight(Core& c) {
 
 void step_patrol(Core& c) {
     World& w = world_of(c);
-    c.floor.tally.patrol = ai_patrol_step(c.floor.reg, c.floor.nav.zones(),
+    c.floor.tally.patrol = ai_patrol_step(c.floor.reg, c.tower.pool, c.floor.nav.zones(),
                                           c.floor.layer, &w.gravity(), tick_of(c),
                                           &w.grid());
 }

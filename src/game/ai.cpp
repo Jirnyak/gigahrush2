@@ -490,9 +490,9 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
     return out;
 }
 
-PatrolTick ai_patrol_step(Registry& reg, const ZoneNav& zones, LayerId layer,
-                          const GravityField* gravity, std::uint64_t tick,
-                          const MacroGrid* grid) {
+PatrolTick ai_patrol_step(Registry& reg, NpcPool& pool, const ZoneNav& zones,
+                          LayerId layer, const GravityField* gravity,
+                          std::uint64_t tick, const MacroGrid* grid) {
     PatrolTick out;
     if (!zones.built()) return out;
     const GravityFrame gf = steer_frame_of(gravity);
@@ -509,6 +509,8 @@ PatrolTick ai_patrol_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         // to_zone — только у patrol.
         if (verb >= kVerbCount || kVerbSteer[verb] != VerbSteer::ToZone)
             continue;
+        const NpcId id = view.get<const NpcRef>(e).id;
+        if (!pool.valid(id)) continue;
         if (steer_claimed_by_stronger(reg, e, SteerRank::Patrol, tick)) continue;
         // после отказа по токену: знаменатель доли прибытий — тела, которых вёл бы проход, а не чужой арбитраж
         ++out.considered;
@@ -539,8 +541,8 @@ PatrolTick ai_patrol_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         const int cy = wrap_macro(static_cast<int>(std::floor(tr.pos.y / kCellSize)));
         const int cz = wrap_macro(static_cast<int>(std::floor(tr.pos.z / kCellSize)));
 
-        if (!reg.all_of<PatrolPlan>(e)) reg.emplace<PatrolPlan>(e);
-        PatrolPlan& plan = reg.get<PatrolPlan>(e);
+        std::uint32_t& legWord = pool.words(id).w[kResidentWordPatrolLeg];
+        WordLeg plan = leg_of(legWord, zones);
 
         const RoomId myZone = zone_of_body(zones, cx, cy, cz);
         if (myZone == kNoRoom) {
@@ -553,9 +555,10 @@ PatrolTick ai_patrol_step(Registry& reg, const ZoneNav& zones, LayerId layer,
 
         if (plan.cooldown > 0) --plan.cooldown;
 
-        const bool hadLeg = plan.zoneTo != kNoRoom;
-        if (!hadLeg || myZone == plan.zoneTo) {
+        const bool hadLeg = plan.zone != kNoRoom;
+        if (!hadLeg || myZone == plan.zone) {
             if (plan.cooldown > 0) {
+                legWord = leg_word(plan);
                 ++out.idle;
                 continue;
             }
@@ -563,30 +566,32 @@ PatrolTick ai_patrol_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             ++plan.hops;
             const RoomId pick =
                 zone_pick_near(zones, myZone,
-                               hash3(identity_seed(view.get<const NpcRef>(e).id),
-                                     plan.hops, kPatrolSalt),
+                               hash3(identity_seed(id), plan.hops, kPatrolSalt),
                                zone_hops_for_metres(zones.part, kPatrolLegMetres));
             if (pick == kNoRoom) {
                 ++out.unreachable;
                 ++out.idle;
                 plan.cooldown = kPatrolRepickCooldown;
+                legWord = leg_word(plan);
                 continue; // изолированная зона — забота вандера
             }
-            plan.zoneTo = pick;
+            plan.zone = pick;
             ++out.repicked;
         }
+        legWord = leg_word(plan);
 
         const AABB* box = reg.try_get<const AABB>(e);
         const SteerStep st = steer_to_zone(
             zones, gf, ground, tr.pos,
             box != nullptr ? box->half : vec3{0.4f, 0.4f, 0.4f}, cx, cy, cz,
-            myZone, plan.zoneTo, steer_climbs(reg, e));
+            myZone, plan.zone, steer_climbs(reg, e));
         if (st.fail == SteerFail::NoRoute || st.fail == SteerFail::Edge ||
             st.fail == SteerFail::StepUp ||
-            steer_stalled(reg, e, plan.zoneTo)) {
+            steer_stalled(reg, e, plan.zone)) {
             ++out.unreachable;
-            plan.zoneTo = kNoRoom;
+            plan.zone = kNoRoom;
             plan.cooldown = kPatrolRepickCooldown;
+            legWord = leg_word(plan);
             ++out.idle;
             continue;
         }
@@ -594,7 +599,7 @@ PatrolTick ai_patrol_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         {
             const std::uint16_t zd = zones.dist.at(
                 static_cast<std::uint32_t>(myZone) - 1u,
-                static_cast<std::uint32_t>(plan.zoneTo) - 1u);
+                static_cast<std::uint32_t>(plan.zone) - 1u);
             if (zd != kZoneUnreachable) {
                 out.zoneDistSum += zd;
                 ++out.zoneDistBodies;
@@ -603,7 +608,7 @@ PatrolTick ai_patrol_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         steer_claim(reg, e, tick, SteerRank::Patrol,
                     st.fail == SteerFail::NoBearing
                         ? target_hold()
-                        : target_zone(plan.zoneTo, kErrandSpeed));
+                        : target_zone(plan.zone, kErrandSpeed));
     }
     return out;
 }

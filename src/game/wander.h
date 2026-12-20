@@ -17,16 +17,6 @@ struct GravityField;
 
 namespace giga::game {
 
-// Зона — RoomId (u16): зон на этаже тысячи, u8 их не назовёт; 2 + 1 + 1 = 4 без дырки
-struct WanderTarget {
-    RoomId zone = kNoRoom;      // зона-цель; kNoRoom = ноги ещё нет
-    std::uint8_t cooldown = 0;  // staggered visits to wait before repathing
-    std::uint8_t pack = 0;      // spawn group (MobRef::pack); 0 = walks alone
-};
-static_assert(sizeof(WanderTarget) == 4,
-              "вся навигация агента — четыре байта: зона (u16) и два байта, "
-              "купленных замером (стаггер пере-выбора и пачка)");
-
 // 8 тиков при 125 Гц ≈ 16 решений в секунду: ходоку довольно, а цена — восьмая часть обхода
 inline constexpr std::uint32_t kWanderPeriod = 8;
 
@@ -37,8 +27,6 @@ inline constexpr float kWanderLegMetres =
 inline constexpr float kMobMedianSpeedMps = 2.7f;  // медиана speed_mps, mobs.csv (СИ)
 inline constexpr float kWanderLegMetresMob =
     15.0f * kMobMedianSpeedMps;  // 40.5 м
-
-std::uint32_t wander_init(Registry& reg, LayerId layer);
 
 struct WanderTick {
     std::uint32_t considered = 0;  // тел, ПОСЕЩЁННЫХ этим тиком (стаггер учтён)

@@ -2,13 +2,15 @@
 #include "game/wander.h"
 
 #include <cmath>
-#include <vector>
 
 #include "core/math.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/ai.h"
 #include "game/brain_modules.h"
+#include "game/brains/beast_brain.h"
+#include "game/brains/brain_window.h"
+#include "game/brains/resident_brain.h"
 #include "game/embody.h"
 #include "game/guide.h"
 #include "game/mob_table.h"
@@ -37,30 +39,6 @@ void agent_cell(const vec3& pos, int& cx, int& cy, int& cz) {
 }
 
 } // namespace
-
-std::uint32_t wander_init(Registry& reg, LayerId layer) {
-    std::vector<Entity> fresh;
-
-    auto view = reg.view<const Transform>();
-    for (auto e : view) {
-        if (view.get<const Transform>(e).layer != layer) continue;
-        {
-            const Decider dec = decider_of(reg, e);
-            if (dec == Decider::Human) continue; // за человеком решает человек
-            if (dec == Decider::None) continue;
-        }
-        if (reg.all_of<WanderTarget>(e)) continue;       // already wandering
-        if (const MobRef* m = reg.try_get<const MobRef>(e)) {
-            // Immobile mobs are architecture; giving them a destination would only
-            // make them fight their own zero speed every pass.
-            if (has_flag(kMobTable[m->kind].aiFlags, AiFlag::Immobile)) continue;
-        }
-        fresh.push_back(e);
-    }
-
-    for (const Entity e : fresh) reg.emplace<WanderTarget>(e);
-    return static_cast<std::uint32_t>(fresh.size());
-}
 
 namespace {
 
@@ -103,7 +81,6 @@ bool wander_steer_stalled(void* raw, Entity self, RoomId target) {
 WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
                  const ZoneNav& zones, LayerId layer, std::uint64_t tick,
                  const GravityField* gravity) {
-    (void)pool;
     WanderTick out;
     if (!zones.built()) return out;
 
@@ -120,28 +97,21 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
     steer_pool_warm(reg);
     // СКОРОСТИ В ВИДЕ БОЛЬШЕ НЕТ: прогулка заявляет цель, а пишет
     // `guide_step`. Вид сузился до того, что проход читает и правит сам.
-    auto view = reg.view<const Transform, WanderTarget>();
-    for (auto e : view) {
-        const Transform& tr = view.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-
-        const MobRef* mr = reg.try_get<const MobRef>(e);
-
-        if (steer_claimed_by_stronger(reg, e, SteerRank::Walk, tick)) continue;
-
-        // Отсекает решатель, а не компонент: take_pult оставляет телу его WanderTarget
-        {
-            const Decider dec = decider_of(reg, e);
-            if (dec == Decider::Human || dec == Decider::None) continue;
-        }
-
+    const auto due = [&](Entity e, const Transform& tr) {
+        if (tr.layer != layer) return false;
+        if (steer_claimed_by_stronger(reg, e, SteerRank::Walk, tick)) return false;
+        // Отсекает решатель, а не компонент: take_pult оставляет телу его заявку и слова
+        const Decider dec = decider_of(reg, e);
+        if (dec == Decider::Human || dec == Decider::None) return false;
         // Identity-hash stagger: an agent's slot is a function of its own id, so
         // the crowd spreads evenly across the period with no scheduling state.
         const std::uint32_t id = static_cast<std::uint32_t>(entt::to_integral(e));
-        if (hash_u32(id) % kWanderPeriod != phase) continue;
+        return hash_u32(id) % kWanderPeriod == phase;
+    };
+    const auto visit = [&](Entity e, const Transform& tr, BrainWords& words, WordLeg& wt) {
+        const MobRef* mr = reg.try_get<const MobRef>(e);
+        const std::uint32_t id = static_cast<std::uint32_t>(entt::to_integral(e));
         ++out.considered;
-
-        WanderTarget& wt = view.get<WanderTarget>(e);
 
         int cx, cy, cz;
         agent_cell(tr.pos, cx, cy, cz);
@@ -156,7 +126,7 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
         if (myZone == kNoRoom) {
             ++out.offnav;
             stop();
-            continue;
+            return;
         }
 
         const bool arrived = (wt.zone != kNoRoom && myZone == wt.zone);
@@ -169,7 +139,7 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
                 else ++out.repicked;
             }
             stop();
-            continue;
+            return;
         }
 
         const AABB* box = reg.try_get<const AABB>(e);
@@ -196,16 +166,15 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
                     body.hasFoe = true;
                 }
             }
-            BrainWords localWords{};
             BrainRequest req;
-            mobDecide(worldView, body, e, localWords, req);
+            mobDecide(worldView, body, e, words, req);
 
             if (req.edgeFail) {
                 ++out.edge;
                 wt.zone = kNoRoom;
                 wt.cooldown = kRepathCooldown;
                 stop();
-                continue;
+                return;
             }
             if (req.routeFail || req.stepUpFail) {
                 if (req.routeFail) ++out.unreachable;
@@ -213,7 +182,7 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
                 wt.zone = kNoRoom;
                 wt.cooldown = kRepathCooldown;
                 stop();
-                continue;
+                return;
             }
             if (req.steerRank == SteerRank::Walk) {
                 const std::uint16_t zd = zones.dist.at(
@@ -226,13 +195,13 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
             }
             if (req.noBearing) {
                 stop();
-                continue;
+                return;
             }
             if (req.hasSteer) {
                 ++out.walking;
                 steer_claim(reg, e, tick, req.steerRank, req.steerTarget);
             }
-            continue;
+            return;
         }
 
         const SteerStep st = steer_to_zone(
@@ -243,7 +212,7 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
             wt.zone = kNoRoom;
             wt.cooldown = kRepathCooldown;
             stop();
-            continue;
+            return;
         }
         if (st.fail == SteerFail::NoRoute || st.fail == SteerFail::StepUp ||
             steer_stalled(reg, e, wt.zone)) {
@@ -252,7 +221,7 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
             wt.zone = kNoRoom;
             wt.cooldown = kRepathCooldown;
             stop();
-            continue;
+            return;
         }
         const std::uint16_t zd = zones.dist.at(
             static_cast<std::uint32_t>(myZone) - 1u,
@@ -264,13 +233,33 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
 
         if (st.fail == SteerFail::NoBearing) {
             stop();
-            continue;
+            return;
         }
 
         ++out.walking;
         // Заявка — только после найденного шага: неисполнимая цель отняла бы тело у того, кто его проведёт
         steer_claim(reg, e, tick, SteerRank::Walk,
                     target_zone(wt.zone, kWalkSpeedMps));
+    };
+
+    auto residents = reg.view<const Claim, const NpcRef, const Transform>();
+    for (auto e : residents) {
+        const Transform& tr = residents.get<const Transform>(e);
+        const NpcId nid = residents.get<const NpcRef>(e).id;
+        if (!due(e, tr) || !pool.valid(nid)) continue;
+        BrainWords& words = pool.words(nid);
+        WordLeg leg = leg_of(words.w[kResidentWordWanderLeg], zones);
+        visit(e, tr, words, leg);
+        words.w[kResidentWordWanderLeg] = leg_word(leg);
+    }
+    auto beasts = reg.view<const BrainWords, const MobRef, const Transform>();
+    for (auto e : beasts) {
+        const Transform& tr = beasts.get<const Transform>(e);
+        if (!due(e, tr)) continue;
+        BrainWords& words = body_words(reg, e);
+        WordLeg leg = leg_of(words.w[kBeastWordWanderLeg], zones);
+        visit(e, tr, words, leg);
+        words.w[kBeastWordWanderLeg] = leg_word(leg);
     }
     return out;
 }

@@ -27,11 +27,6 @@ inline constexpr std::int32_t kPlacePathCostPerCell = 1;
 // Лишнее тело стоит как путь в один бин: kPlacePathCostPerCell (1) × 8 клеток
 inline constexpr std::int32_t kRoomCrowdCostPerExtra = kRoomBinEdge;
 
-struct ErrandPlan {
-    RoomId room = kNoRoom;       // выбранное место; kNoRoom = цели нет
-    float nextPickAt = 0.0f;
-};
-
 // Канал стаггера пере-выбора. Отдельный поток хеша от `kRethinkChannel`, чтобы
 // фаза выбора места не коррелировала с фазой пере-решения интента.
 inline constexpr const char* kPlaceRepickChannel = "place_repick";
@@ -73,7 +68,3 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
                             const MacroGrid* grid = nullptr);
 
 } // namespace giga::game
-
-#include "core/row_law.h"
-
-GIGA_ROW_BYTES(giga::game::ErrandPlan, 8);

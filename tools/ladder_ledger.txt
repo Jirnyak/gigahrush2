@@ -31,7 +31,6 @@ cycle ai
 cycle combat
 cycle mob_spawn
 cycle perceive
-cycle place
 cycle wander
 
 # === faction: СОСТОЯНИЕ СТУПЕНИ ФРАКЦИЙ СНИЗУ (матрица отношений) ====================

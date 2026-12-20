@@ -33,9 +33,6 @@
 
 #include "game/ai.h"
 #include "game/prey.h"
-#include "game/place.h"
-#include "game/patrol.h"
-#include "game/wander.h"
 #include "game/mob_table.h"
 #include "game/ranged_pick.h"
 #include "game/ranged_table.h"
@@ -479,10 +476,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
             if (reg.all_of<MobRef>(e)) reg.remove<MobRef>(e);
             if (reg.all_of<Acting>(e)) reg.remove<Acting>(e);
             reg.remove<Dead>(e);
-            claim_drop(reg, e);
-            if (reg.all_of<WanderTarget>(e)) reg.remove<WanderTarget>(e);
-            if (reg.all_of<ErrandPlan>(e)) reg.remove<ErrandPlan>(e);
-            if (reg.all_of<PatrolPlan>(e)) reg.remove<PatrolPlan>(e);
+            brain_drop(reg, e);
 
             if (!reg.all_of<Velocity>(e)) reg.emplace<Velocity>(e);
             reg.emplace_or_replace<PropFallMode>(e, PropFallMode::RagdollRoll);
