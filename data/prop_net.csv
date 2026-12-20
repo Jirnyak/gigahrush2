@@ -1,5 +1,0 @@
-id,net_domain,net_kind,net_capacity,note
-terminal,power,consumer,0,лампа-навес: терминал горит от сети power
-bare_bulb,power,consumer,0,лампа-навес: Лампочка Ильича
-flood_lamp,power,consumer,0,лампа-навес: прожектор
-padic_stair_bulb,power,consumer,0,лампа-навес: лампочка падика

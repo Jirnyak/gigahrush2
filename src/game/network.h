@@ -31,9 +31,6 @@ inline constexpr bool light_phase_border(std::uint64_t prev, std::uint64_t now) 
 
 inline constexpr std::uint16_t kNoNetworkNode = 0xFFFFu;
 inline constexpr std::uint8_t kNoNetworkSource = 0u;
-// Форма Б24/Р10: ёмкость узла u16 — 0 = пустой, 0xFFFF = бесконечный
-// источник/магистраль (аккумулятор — source с конечной ёмкостью).
-inline constexpr std::uint16_t kCapInfinite = 0xFFFFu;
 inline constexpr std::size_t kMaxNetworkSources = 255u;
 inline constexpr std::size_t kMaxNetworkBreaches = 64u;
 inline constexpr std::size_t kMaxNetworkOutages = 64u;
@@ -146,32 +143,6 @@ inline void network_cell_coords(std::uint32_t ci, int& cx, int& cy, int& cz) {
     cy = static_cast<int>((ci / kMacroDim) % kMacroDim);
     cz = static_cast<int>(ci / (kMacroDim * kMacroDim));
 }
-
-void network_add_route_cell(NetworkTopology& topo, NetworkDomain domain,
-                            int cx, int cy, int cz);
-
-void network_add_route_mask(NetworkTopology& topo, NetworkDomain domain,
-                            int cx, int cy, int cz, const SubMask& allow);
-
-std::uint16_t network_add_source(NetworkTopology& topo, NetworkDomain domain,
-                                 int cx, int cy, int cz,
-                                 std::uint8_t supplyLevel = 0u,
-                                 bool enabled = true,
-                                 std::uint32_t userTag = 0u,
-                                 std::uint16_t capacity = kCapInfinite);
-
-std::uint16_t network_add_switch(NetworkTopology& topo, NetworkDomain domain,
-                                 int cx, int cy, int cz, bool enabled = true,
-                                 std::uint32_t userTag = 0u);
-
-std::uint16_t network_add_consumer(NetworkTopology& topo, NetworkDomain domain,
-                                   int cx, int cy, int cz,
-                                   std::uint32_t userTag = 0u);
-
-void network_set_source_phases(NetworkTopology& topo, std::uint16_t nodeId,
-                               std::uint8_t p0, std::uint8_t p1,
-                               std::uint8_t p2, std::uint8_t p3,
-                               std::uint8_t phaseOffset = 0u);
 
 void bake_network_field(const NetworkTopology& topo, const MacroGrid& grid,
                         NetworkField& out,
