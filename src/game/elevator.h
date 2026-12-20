@@ -8,7 +8,6 @@
 
 #include "game/fast_travel.h"
 #include "game/floor_registry.h"
-#include "game/network.h"
 #include "game/npc_pool.h"
 #include "world/gravity.h"
 #include "world/level_stack.h"
@@ -29,9 +28,6 @@ struct RideResult {
 
 std::uint32_t elevator_ride_ms(int fromFloor, int toFloor);
 std::uint32_t elevator_ride_ticks(int fromFloor, int toFloor);
-
-bool elevator_cabin_powered(const NetworkField* network, const CabinCell& cabin,
-                            std::uint64_t simTick = 0u);
 
 struct CabinCargo {
     std::vector<Entity> e;
@@ -67,8 +63,6 @@ RideResult ride_elevator(Registry& reg, NpcPool& pool,
                          Entity* outMovedBodies = nullptr,
                          std::uint32_t outMovedCap = 0,
                          std::uint32_t* outMovedWritten = nullptr,
-                         const NetworkField* network = nullptr,
-                         std::uint64_t simTick = 0u,
                          NoiseField* noise = nullptr);
 
 } // namespace giga::game

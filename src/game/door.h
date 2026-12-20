@@ -6,7 +6,6 @@
 #include "core/math.h"
 #include "ecs/registry.h"
 #include "game/fast_travel.h"
-#include "game/network.h"
 #include "game/room.h"
 #include "world/level_stack.h"
 #include "world/macro_grid.h"
@@ -49,13 +48,9 @@ bool door_closed(const World& w, const MaskGroup& g);
 std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
                                      const vec3& pos);
 
-bool door_in_hermetic_zone(const World& w, const MaskGroup& g);
-
 bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
                     const Registry& reg, LayerId layer,
                     std::vector<std::uint32_t>& dirty,
-                    const NetworkField* network = nullptr,
-                    std::uint64_t simTick = 0u,
                     NoiseField* noise = nullptr,
                     std::uint32_t actor = 0u);
 

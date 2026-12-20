@@ -2,11 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 
 #include "core/wrap.h"
-#include "game/noise.h"
-#include "world/destruct.h"
 #include "world/world.h"
 
 namespace giga::game {
@@ -467,29 +464,6 @@ void network_sync_nodes(NetworkField& field, const NetworkTopology& topo) {
     }
 }
 
-bool network_set_node_enabled(NetworkField& field, std::uint16_t nodeId,
-                              bool enabled, std::uint64_t simTick,
-                              NoiseField* noise, LayerId layer,
-                              std::uint32_t actor) {
-    if (!field.built() || nodeId >= field.nodes.size()) return false;
-    NetworkNode& nd = field.nodes[nodeId];
-    const std::uint8_t next = enabled ? 1u : 0u;
-    if (nd.enabled == next) return false;
-    nd.enabled = next;
-    rebuild_domain_bfs(field, nd.domain, true, simTick);
-    if (noise != nullptr) {
-        int ncx = 0, ncy = 0, ncz = 0;
-        network_cell_coords(nd.ci, ncx, ncy, ncz);
-        const vec3 pos{
-            (static_cast<float>(ncx) + 0.5f) * kCellSize,
-            (static_cast<float>(ncy) + 0.5f) * kCellSize,
-            (static_cast<float>(ncz) + 0.5f) * kCellSize};
-        noise_publish(*noise, layer, pos, sound_noise(SoundRow::BreakerSwitch),
-                      actor);
-    }
-    return true;
-}
-
 static std::uint8_t network_source_level(const NetworkField& field,
                                   std::uint16_t sourceSlot,
                                   std::uint64_t simTick) {
@@ -508,111 +482,6 @@ static std::uint8_t network_source_level(const NetworkField& field,
     return static_cast<std::uint8_t>((static_cast<std::uint32_t>(base) * pct +
                                       50u) /
                                      100u);
-}
-
-std::uint8_t network_cell_level(const NetworkField& field, NetworkDomain domain,
-                                int cx, int cy, int cz, std::uint64_t simTick) {
-    if (!field.has_domain(domain)) return 0u;
-    const std::size_t idx = static_cast<std::size_t>(domain);
-    const std::size_t ci =
-        macro_index(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz));
-    const std::uint8_t tag = field.cellSource[idx][ci];
-    if (tag == kNoNetworkSource) return 0u;
-    return network_source_level(field, static_cast<std::uint16_t>(tag - 1u),
-                                simTick);
-}
-
-std::uint8_t network_pos_level(const NetworkField& field, NetworkDomain domain,
-                               const vec3& pos, std::uint64_t simTick) {
-    if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || !std::isfinite(pos.z))
-        return 0u;
-    const vec3 wp = wrap_pos(pos, kWorldExtent);
-    return network_cell_level(field, domain, cell_of_metres(wp.x),
-                              cell_of_metres(wp.y), cell_of_metres(wp.z),
-                              simTick);
-}
-
-bool network_cell_powered(const NetworkField& field, NetworkDomain domain,
-                          int cx, int cy, int cz, std::uint64_t simTick) {
-    return network_cell_level(field, domain, cx, cy, cz, simTick) > 0u;
-}
-
-std::uint16_t network_find_switch_near(const NetworkField& field,
-                                       const vec3& pos, float maxDistM,
-                                       NetworkDomain domain) {
-    if (!field.built() || !network_valid(domain)) return kNoNetworkNode;
-    if (!std::isfinite(pos.x) || !std::isfinite(pos.y) ||
-        !std::isfinite(pos.z) || !std::isfinite(maxDistM) || maxDistM < 0.0f)
-        return kNoNetworkNode;
-    const vec3 wp = wrap_pos(pos, kWorldExtent);
-    const float maxDist2 = maxDistM * maxDistM;
-    const std::uint8_t domIdx = static_cast<std::uint8_t>(domain);
-    std::uint16_t bestId = kNoNetworkNode;
-    float bestDist2 = maxDist2;
-    const std::size_t n = field.nodes.size();
-    for (std::size_t i = 0; i < n; ++i) {
-        const NetworkNode& nd = field.nodes[i];
-        if (nd.domain != domIdx ||
-            nd.kind != static_cast<std::uint8_t>(NetworkNodeKind::Switch) ||
-            nd.ci >= kMacroCells)
-            continue;
-        int cx = 0;
-        int cy = 0;
-        int cz = 0;
-        network_cell_coords(nd.ci, cx, cy, cz);
-        const vec3 center{
-            (static_cast<float>(cx) + 0.5f) * kCellSize,
-            (static_cast<float>(cy) + 0.5f) * kCellSize,
-            (static_cast<float>(cz) + 0.5f) * kCellSize,
-        };
-        const float d2 = wrap_dist2(wp, center, kWorldExtent);
-        if (d2 <= maxDist2 && (bestId == kNoNetworkNode || d2 < bestDist2)) {
-            bestDist2 = d2;
-            bestId = static_cast<std::uint16_t>(i);
-        }
-    }
-    return bestId;
-}
-
-static std::size_t network_take_breaches(NetworkField& field, NetworkBreach* out,
-                                         std::size_t cap) {
-    if (out == nullptr || cap == 0u || field.breachCount == 0u) return 0u;
-    const std::size_t count =
-        std::min<std::size_t>(field.breachCount, kMaxNetworkBreaches);
-    const std::size_t take = count < cap ? count : cap;
-    std::memcpy(out, field.breaches.data(), take * sizeof(NetworkBreach));
-    const std::size_t rem = count - take;
-    if (rem > 0u)
-        std::memmove(field.breaches.data(), field.breaches.data() + take,
-                     rem * sizeof(NetworkBreach));
-    field.breachCount = static_cast<std::uint16_t>(rem);
-    return take;
-}
-
-int network_leak_step(NetworkField& field, World& world,
-                      std::vector<std::uint32_t>& wetCells) {
-    if (!field.built()) return 0;
-    NetworkBreach breaches[kLeakBreachesPerTick]{};
-    const std::size_t n =
-        network_take_breaches(field, breaches, kLeakBreachesPerTick);
-    int budget = kLeakAtomsPerTick;
-    for (std::size_t i = 0; i < n && budget > 0; ++i) {
-        const NetworkBreach& b = breaches[i];
-        if (b.breachMode != static_cast<std::uint8_t>(NetworkBreachMode::Leak) ||
-            b.material == kCellAir || b.material >= kMatCount || b.atomsPerSec == 0u)
-            continue;
-        int cx = 0;
-        int cy = 0;
-        int cz = 0;
-        network_cell_coords(b.ci, cx, cy, cz);
-        const vec3 centre{(static_cast<float>(cx) + 0.5f) * kCellSize,
-                          (static_cast<float>(cy) + 0.5f) * kCellSize,
-                          (static_cast<float>(cz) + 0.5f) * kCellSize};
-        const int want = std::min(static_cast<int>(b.atomsPerSec), budget);
-        const int poured = pour_matter(world, centre, b.material, want, wetCells);
-        if (poured > 0) budget -= poured;
-    }
-    return kLeakAtomsPerTick - budget;
 }
 
 }

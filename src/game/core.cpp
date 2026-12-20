@@ -88,8 +88,7 @@ void step_triggers(Core& c) {
 void step_bus_clear(Core& c) { c.floor.bus.clear(); }
 
 void step_lamp_levels(Core& c) {
-    lamp_levels_step(c.floor.reg, c.floor.layer, c.floor.lights.table,
-                     c.floor.nav.network(), tick_of(c));
+    lamp_levels_step(c.floor.reg, c.floor.layer, c.floor.lights.table);
 }
 
 bool anomaly_runs_here(const Fact& r, int floor, std::uint64_t now) {
@@ -215,11 +214,6 @@ void step_big_judge_debt(Core& c) {
     if (!c.floor.judgeDirty.empty())
         (void)core_geometry_changed(c, GeomWriter::JudgeBig, c.floor.layer,
                                     c.floor.judgeDirty, 0x5EEDBEEFu);
-}
-
-void step_network_leak(Core& c) {
-    if (NetworkField* nf = c.floor.nav.network_mut(); nf != nullptr)
-        (void)network_leak_step(*nf, world_of(c), c.floor.excretedCells);
 }
 
 void step_input(Core& c) {
@@ -660,7 +654,6 @@ constexpr FloorStepRow kFloorSteps[] = {
     {"equip_forget", step_equip_forget},
     {"big_judge", step_big_judge},
     {"big_judge_debt", step_big_judge_debt},
-    {"network_leak", step_network_leak},
     {"input", step_input},
     {"perceive", step_perceive},
     {"ai", step_ai},
@@ -731,7 +724,7 @@ std::uint32_t core_geometry_changed(Core& c, GeomWriter who, LayerId layer,
         f.lights.baked =
             bake_material_lights(w, f.lights.emitterField, f.lights.emitterClusters);
         lamp_table_rebuild(f.lights, f.reg, layer, false,
-                           f.nav.light_table_baked_tag(), f.nav.network(), tick);
+                           f.nav.light_table_baked_tag());
         f.nav.set_light_table(f.lights.table.lamps.data(), f.lights.table.lamps.size(),
                               kLightVisCellSlots, f.lights.tableGen);
     }

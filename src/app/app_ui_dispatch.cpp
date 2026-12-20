@@ -342,20 +342,6 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
                               bind_key_name(ctx.binds, "interact"), what);
             interactBuf[utf8_fit(interactBuf)] = '\0';
             hctx.interactPrompt = interactBuf;
-        } else if (const game::NetworkField* nf = ctx.nav.network();
-                   nf != nullptr && nf->built()) {
-            const std::uint16_t swId = game::network_find_switch_near(
-                *nf, ctx.reg.get<const Transform>(ctx.player).pos, 2.5f,
-                game::NetworkDomain::Power);
-            if (swId != game::kNoNetworkNode && swId < nf->nodes.size()) {
-                std::snprintf(interactBuf, sizeof interactBuf, "[%s]  %s",
-                              bind_key_name(ctx.binds, "interact"),
-                              nf->nodes[swId].enabled != 0u
-                                  ? "Щиток: обесточить линию"
-                                  : "Щиток: подать питание");
-                interactBuf[utf8_fit(interactBuf)] = '\0';
-                hctx.interactPrompt = interactBuf;
-            }
         }
     }
     if (ctx.deedNote && ctx.deedNote[0] != '\0' &&
@@ -961,20 +947,6 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                     crt::kAmber,
                     "[ПРОЁМ ЗАНЯТ] войдите в кабину — двери не закроются");
             if (cabin >= 0) ctx.fastTravel.unlock(ctx.currentFloor);
-            bool cabinPower = true;
-            if (cabin >= 0 && ctx.activeLayer != kInvalidLayer) {
-                const game::CabinCell curCabin = game::ride_from_cell(
-                    ctx.reg, ctx.player, cabin,
-                    lift_cabin_coord(ctx.floors,
-                                     ctx.currentFloor, cabin),
-                    steer_frame_of(
-                        &ctx.stack.layer(ctx.activeLayer).gravity()));
-                cabinPower = game::elevator_cabin_powered(
-                    ctx.nav.network(), curCabin, ctx.simTick);
-                if (!cabinPower)
-                    ImGui::TextColored(crt::kDanger,
-                                       "Лифт обесточен — проверьте щиток");
-            }
             ImGui::Separator();
             if (ctx.refreshConsoleCtx) ctx.refreshConsoleCtx(ctx.cbUser);
 
@@ -1019,7 +991,7 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                            ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) ||
                            ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, false)) {
                     const int targetF = s_previewFloor;
-                    if (cabin >= 0 && cabinPower && targetF != ctx.currentFloor) {
+                    if (cabin >= 0 && targetF != ctx.currentFloor) {
                         if (targetF == dstDown || targetF == dstUp) {
                             if (ctx.startLiftRide &&
                                 ctx.startLiftRide(ctx.cbUser, targetF, cabin, true)) {
@@ -1075,8 +1047,7 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                                   "▲ ВВЕРХ (конечная)##up");
                 upLabel[utf8_fit(upLabel)] = '\0';
 
-                ImGui::BeginDisabled(cabin < 0 || !cabinPower ||
-                                     dstDown == ctx.currentFloor);
+                ImGui::BeginDisabled(cabin < 0 || dstDown == ctx.currentFloor);
                 if (ImGui::Button(downLabel, ImVec2(-FLT_MIN, 0))) {
                     if (cabin >= 0 && dstDown != ctx.currentFloor &&
                         ctx.startLiftRide &&
@@ -1090,8 +1061,7 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                     s_previewFloor = dstDown;
                 ImGui::EndDisabled();
 
-                ImGui::BeginDisabled(cabin < 0 || !cabinPower ||
-                                     dstUp == ctx.currentFloor);
+                ImGui::BeginDisabled(cabin < 0 || dstUp == ctx.currentFloor);
                 if (ImGui::Button(upLabel, ImVec2(-FLT_MIN, 0))) {
                     if (cabin >= 0 && dstUp != ctx.currentFloor &&
                         ctx.startLiftRide &&
@@ -1127,7 +1097,7 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                                   badge,
                                   f, floor_title_for_no(f), f);
                     row[utf8_fit(row)] = '\0';
-                    const bool canJump = !isHere && (unlocked || isAdj) && cabin >= 0 && cabinPower;
+                    const bool canJump = !isHere && (unlocked || isAdj) && cabin >= 0;
                     ImGui::PushStyleColor(
                         ImGuiCol_Text,
                         isHere     ? crt::kAmber
@@ -1306,7 +1276,6 @@ void settle_program_board_consequence(GameUiDispatchCtx& ctx, Entity session,
     pctx.world = ctx.activeLayer != kInvalidLayer
                      ? &ctx.stack.layer(ctx.activeLayer)
                      : nullptr;
-    pctx.network = ctx.nav.network_mut();
     pctx.doors = &ctx.doors;
     pctx.rooms = &ctx.floorRooms;
     pctx.bus = &ctx.bus;

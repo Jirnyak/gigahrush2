@@ -177,7 +177,6 @@ void refresh_console_ctx(ConsoleShellCtx& ctx) {
     ctx.consoleCtx.instances = &ctx.itemInstances;
     ctx.consoleCtx.streamer = &ctx.streamer;
     ctx.consoleCtx.macro = &ctx.macroSim;
-    ctx.consoleCtx.network = ctx.nav.network();
 }
 
 void exec_shell_command(ConsoleShellCtx& ctx, const char* line) {
@@ -680,23 +679,11 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
         if (ctx.reg.valid(ctx.player) &&
             ctx.focus.what == game::Focus::What::Portal &&
             ctx.focus.portal < ctx.doors.list.size()) {
-            const MaskGroup& fp = ctx.doors.list[ctx.focus.portal];
-            const bool toggled = game::door_toggle_at(
+            game::door_toggle_at(
                 ctx.stack.layer(ctx.activeLayer), ctx.doors, ctx.focus.portal,
-                ctx.reg, ctx.activeLayer, ctx.doorDirty, ctx.nav.network(),
-                ctx.simTick, &ctx.noiseField,
+                ctx.reg, ctx.activeLayer, ctx.doorDirty, &ctx.noiseField,
                 game::noise_actor_token(static_cast<std::uint32_t>(
                     entt::to_integral(ctx.player))));
-            if (!toggled &&
-                game::door_in_hermetic_zone(
-                    ctx.stack.layer(ctx.activeLayer), fp) &&
-                game::door_closed(ctx.stack.layer(ctx.activeLayer), fp)) {
-                if (ctx.deedNote && ctx.deedNoteCap > 0) {
-                    std::snprintf(ctx.deedNote, ctx.deedNoteCap,
-                                  "Гермодверь обесточена — проверьте щиток");
-                }
-                ctx.deedNoteAt = ctx.simTick;
-            }
         }
     }
 
@@ -883,36 +870,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                                                ctx.serveTick,
                                                game::serve_interact_act(ia->row, v)),
                              v);
-                }
-            }
-            if (!handled && ctx.activeLayer != kInvalidLayer) {
-                if (const game::NetworkField* nf = ctx.nav.network();
-                    nf != nullptr && nf->built()) {
-                    const std::uint16_t swId = game::network_find_switch_near(
-                        *nf, ppos, 2.5f, game::NetworkDomain::Power);
-                    if (swId != game::kNoNetworkNode &&
-                        swId < nf->nodes.size()) {
-                        const bool wasEnabled = nf->nodes[swId].enabled != 0u;
-                        if (ctx.nav.set_network_node_enabled(
-                                swId, !wasEnabled, ctx.simTick, &ctx.noiseField,
-                                ctx.activeLayer,
-                                game::noise_actor_token(
-                                    static_cast<std::uint32_t>(
-                                        entt::to_integral(ctx.player))))) {
-                            handled = true;
-                            if (ctx.deedNote && ctx.deedNoteCap > 0) {
-                                std::snprintf(
-                                    ctx.deedNote, ctx.deedNoteCap, "%s",
-                                    wasEnabled ? "Щиток: линия обесточена"
-                                               : "Щиток: питание подано");
-                            }
-                            ctx.deedNoteAt = ctx.simTick;
-                            game::lamp_levels_step(ctx.reg, ctx.activeLayer,
-                                                   ctx.lightBridge.lights.table,
-                                                   ctx.nav.network(),
-                                                   ctx.simTick);
-                        }
-                    }
                 }
             }
         }

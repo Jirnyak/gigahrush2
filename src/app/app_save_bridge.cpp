@@ -400,27 +400,6 @@ game::RideResult lift_swap(SaveBridgeCtx& ctx, LiftRideState& lift, int dst,
     ride.player = ctx.player;
     ride.floor = fromFloor;
     ride.layer = fromLayer;
-    if (hub >= 0 && fromLayer != kInvalidLayer && ctx.reg.valid(ctx.player)) {
-        const game::CabinCell fromCabin = game::ride_from_cell(
-            ctx.reg, ctx.player, hub,
-            lift_cabin_coord(ctx.tower.floors, fromFloor, hub),
-            steer_frame_of(&ctx.stack.layer(fromLayer).gravity()));
-        if (!game::elevator_cabin_powered(ctx.nav.network(), fromCabin,
-                                          ctx.simTick)) {
-            if (ctx.deedNote && ctx.deedNoteCap > 0)
-                std::snprintf(ctx.deedNote, ctx.deedNoteCap,
-                              "Лифт обесточен — проверьте щиток");
-            ctx.deedNoteAt = ctx.simTick;
-            if (ctx.elevDiagLine && ctx.elevDiagLineCap > 0)
-                std::snprintf(ctx.elevDiagLine, ctx.elevDiagLineCap,
-                              "Лифт обесточен — проверьте щиток");
-            ctx.elevDiagAt = ctx.simTick;
-            std::fprintf(stderr,
-                         "[lift] отказ %d -> %d (хаб %d): кабина обесточена\n",
-                         fromFloor, dst, hub);
-            return ride;
-        }
-    }
     if (dstLayer == kInvalidLayer || dstLayer == fromLayer ||
         !ctx.streamer.cabin_depart(
             ctx.stack, ctx.registry, ctx.reg, ctx.pool, ctx.player, fromFloor,
@@ -740,28 +719,6 @@ bool do_ride(SaveBridgeCtx& ctx, LiftRideState& lift, int target, int landHub) {
 bool start_lift_ride(SaveBridgeCtx& ctx, LiftRideState& lift, int dst, int hub,
                      bool deferFallback) {
     if (lift.phase != LiftRide::Idle) return false;
-    if (hub >= 0 && ctx.activeLayer != kInvalidLayer &&
-        ctx.reg.valid(ctx.player)) {
-        const game::CabinCell fromCabin = game::ride_from_cell(
-            ctx.reg, ctx.player, hub,
-            lift_cabin_coord(ctx.tower.floors, ctx.currentFloor, hub),
-            steer_frame_of(&ctx.stack.layer(ctx.activeLayer).gravity()));
-        if (!game::elevator_cabin_powered(ctx.nav.network(), fromCabin,
-                                          ctx.simTick)) {
-            if (ctx.deedNote && ctx.deedNoteCap > 0)
-                std::snprintf(ctx.deedNote, ctx.deedNoteCap,
-                              "Лифт обесточен — проверьте щиток");
-            ctx.deedNoteAt = ctx.simTick;
-            if (ctx.elevDiagLine && ctx.elevDiagLineCap > 0)
-                std::snprintf(ctx.elevDiagLine, ctx.elevDiagLineCap,
-                              "Лифт обесточен — проверьте щиток");
-            ctx.elevDiagAt = ctx.simTick;
-            std::fprintf(stderr,
-                         "[lift] отказ %d -> %d (хаб %d): кабина обесточена\n",
-                         ctx.currentFloor, dst, hub);
-            return false;
-        }
-    }
     std::function<void()> job;
     if (!ctx.streamer.prebuild_begin(ctx.stack, ctx.registry, dst, job)) {
         if (deferFallback) {
@@ -1191,11 +1148,11 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.saveLineAt = ctx.simTick;
     std::fprintf(
         stderr,
-        "[load] %s; тик %llu, фаза света %d; "
+        "[load] %s; тик %llu; "
         "экземпляров предметов %zu из %u; желаний %zu (заказчик жив у %zu)\n",
         ctx.saveLine ? ctx.saveLine : "",
         static_cast<unsigned long long>(ctx.simTick),
-        game::light_phase(ctx.simTick), ctx.itemInstances.rows.size(),
+        ctx.itemInstances.rows.size(),
         game::kItemInstanceCap, ctx.desires.rows.size(),
         static_cast<std::size_t>(std::count_if(
             ctx.desires.rows.begin(), ctx.desires.rows.end(),
@@ -1457,11 +1414,10 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
         }
         ctx.saveLineAt = ctx.simTick;
         std::fprintf(stderr,
-                     "[save] %s; тик %llu, фаза света %d; "
+                     "[save] %s; тик %llu; "
                      "экземпляров предметов %zu из %u; желаний %zu\n",
                      ctx.saveLine ? ctx.saveLine : "",
                      static_cast<unsigned long long>(ctx.simTick),
-                     game::light_phase(ctx.simTick),
                      ctx.itemInstances.rows.size(), game::kItemInstanceCap,
                      ctx.desires.rows.size());
         if (const Controller* pc =

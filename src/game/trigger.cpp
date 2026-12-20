@@ -12,7 +12,6 @@
 #include "game/damage.h"
 #include "game/deed.h"
 #include "game/door.h"
-#include "game/network.h"
 #include "game/noise.h"
 #include "game/npc_ref.h"
 #include "game/room.h"
@@ -253,37 +252,6 @@ ProgramTerminalRecord* program_record_mut(ProgramWorldState& st, std::int16_t fl
     return &rec;
 }
 
-std::uint16_t find_network_node(const NetworkField& field, const vec3& pos,
-                                NetworkDomain domain, bool anyDomain) {
-    if (!field.built()) return kNoNetworkNode;
-    std::uint16_t id = network_find_switch_near(field, pos, 16.0f, domain);
-    if (id != kNoNetworkNode) return id;
-    id = network_find_switch_near(field, pos, kWorldExtent, domain);
-    if (id != kNoNetworkNode) return id;
-    const vec3 wp = wrap_pos(pos, kWorldExtent);
-    std::uint16_t best = kNoNetworkNode;
-    float bestD2 = 0.0f;
-    for (std::size_t i = 0; i < field.nodes.size(); ++i) {
-        const NetworkNode& nd = field.nodes[i];
-        if (nd.ci >= kMacroCells) continue;
-        if (!anyDomain && nd.domain != static_cast<std::uint8_t>(domain)) continue;
-        if (nd.kind != static_cast<std::uint8_t>(NetworkNodeKind::Switch) &&
-            nd.kind != static_cast<std::uint8_t>(NetworkNodeKind::Source))
-            continue;
-        int cx = 0, cy = 0, cz = 0;
-        network_cell_coords(nd.ci, cx, cy, cz);
-        const vec3 c{(static_cast<float>(cx) + 0.5f) * kCellSize,
-                     (static_cast<float>(cy) + 0.5f) * kCellSize,
-                     (static_cast<float>(cz) + 0.5f) * kCellSize};
-        const float d2 = wrap_dist2(wp, c, kWorldExtent);
-        if (best == kNoNetworkNode || d2 < bestD2) {
-            best = static_cast<std::uint16_t>(i);
-            bestD2 = d2;
-        }
-    }
-    return best;
-}
-
 bool cell_has_gas(const World& w, int cx, int cy, int cz) {
     const int wx = wrap_macro(cx), wy = wrap_macro(cy), wz = wrap_macro(cz);
     const std::size_t ci = macro_index(wx, wy, wz);
@@ -414,26 +382,8 @@ ProgramConsequenceReport program_apply_session_consequence(const ProgramWorldCtx
         rep.applied = true;
         bool primaryHit = false;
         switch (outcome.effect) {
-            case ProgramEffectKind::PowerGrid: {
-                if (ctx.network != nullptr && ctx.network->built()) {
-                    std::uint16_t id = ctx.targetNodeId < ctx.network->nodes.size()
-                                           ? ctx.targetNodeId
-                                           : find_network_node(*ctx.network, ctx.pos,
-                                                               NetworkDomain::Power, false);
-                    if (id == kNoNetworkNode)
-                        id = find_network_node(*ctx.network, ctx.pos, NetworkDomain::Power, true);
-                    if (id < ctx.network->nodes.size()) {
-                        const bool nextOn = ctx.network->nodes[id].enabled == 0u;
-                        if (network_set_node_enabled(*ctx.network, id, nextOn, ctx.simTick)) {
-                            rep.networkToggled = true;
-                            rep.networkEnabledNow = nextOn;
-                            rep.networkNodeId = id;
-                            primaryHit = true;
-                        }
-                    }
-                }
+            case ProgramEffectKind::PowerGrid:
                 break;
-            }
             case ProgramEffectKind::PressureVent: {
                 if (ctx.world != nullptr)
                     rep.gasAtomsVented = vent_gas_near(*ctx.world, ctx.pos, ctx.dirtyCells);
@@ -445,17 +395,7 @@ ProgramConsequenceReport program_apply_session_consequence(const ProgramWorldCtx
                         rep.doorOpened = true;
                     }
                 }
-                if (ctx.network != nullptr && ctx.network->built()) {
-                    const std::uint16_t wn =
-                        find_network_node(*ctx.network, ctx.pos, NetworkDomain::Water, false);
-                    if (wn < ctx.network->nodes.size() && ctx.network->nodes[wn].enabled == 0u &&
-                        network_set_node_enabled(*ctx.network, wn, true, ctx.simTick)) {
-                        rep.networkToggled = true;
-                        rep.networkEnabledNow = true;
-                        rep.networkNodeId = wn;
-                    }
-                }
-                primaryHit = rep.gasAtomsVented > 0u || rep.doorOpened || rep.networkToggled;
+                primaryHit = rep.gasAtomsVented > 0u || rep.doorOpened;
                 break;
             }
             case ProgramEffectKind::SignalIntel:
@@ -544,11 +484,7 @@ std::size_t program_format_report_ru(const ProgramConsequenceReport& rep,
     } else if (rep.outcome.kind == ProgramOutcomeKind::Won) {
         switch (rep.outcome.effect) {
             case ProgramEffectKind::PowerGrid:
-                w = rep.networkToggled
-                        ? std::snprintf(out, cap, "Реле щёлкнуло: щиток #%u %s.",
-                                        static_cast<unsigned>(rep.networkNodeId),
-                                        rep.networkEnabledNow ? "под напряжением" : "обесточен")
-                        : std::snprintf(out, cap, "Реле щёлкнуло: шина под нагрузкой.");
+                w = std::snprintf(out, cap, "Реле щёлкнуло: шина под нагрузкой.");
                 break;
             case ProgramEffectKind::PressureVent:
                 w = rep.gasAtomsVented > 0u

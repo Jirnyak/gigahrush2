@@ -16,8 +16,6 @@
 
 namespace giga::game {
 
-struct NoiseField;
-
 inline constexpr int kLightPhases = 4;
 inline constexpr std::uint64_t kLightPhaseTicks = kCycleTicks / kLightPhases;
 
@@ -153,30 +151,5 @@ std::uint64_t network_patch_cells(NetworkField& field, const MacroGrid& grid,
                                   std::uint64_t simTick, bool events);
 
 void network_sync_nodes(NetworkField& field, const NetworkTopology& topo);
-
-bool network_set_node_enabled(NetworkField& field, std::uint16_t nodeId,
-                              bool enabled, std::uint64_t simTick = 0u,
-                              NoiseField* noise = nullptr, LayerId layer = 0u,
-                              std::uint32_t actor = 0u);
-
-std::uint8_t network_cell_level(const NetworkField& field, NetworkDomain domain,
-                                int cx, int cy, int cz,
-                                std::uint64_t simTick = 0u);
-
-std::uint8_t network_pos_level(const NetworkField& field, NetworkDomain domain,
-                               const vec3& pos, std::uint64_t simTick = 0u);
-
-bool network_cell_powered(const NetworkField& field, NetworkDomain domain,
-                          int cx, int cy, int cz, std::uint64_t simTick = 0u);
-
-std::uint16_t network_find_switch_near(const NetworkField& field,
-                                       const vec3& pos, float maxDistM,
-                                       NetworkDomain domain = NetworkDomain::Power);
-
-inline constexpr std::size_t kLeakBreachesPerTick = 16u;
-inline constexpr int kLeakAtomsPerTick = 128;
-
-int network_leak_step(NetworkField& field, World& world,
-                      std::vector<std::uint32_t>& wetCells);
 
 }

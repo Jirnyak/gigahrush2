@@ -21,7 +21,6 @@ namespace giga::game {
 class Chronicle;
 struct Doors;
 struct FloorRooms;
-struct NetworkField;
 struct NoiseField;
 class NpcPool;
 
@@ -99,7 +98,6 @@ private:
 
 inline constexpr std::size_t kProgramRecordMax = 64u;
 inline constexpr std::uint64_t kProgramFailCooldownTicks = 625u;
-inline constexpr std::uint16_t kProgramNoNetworkNode = 0xFFFFu;
 
 struct ProgramTerminalRecord {
     std::uint32_t carrierKey = 0u;
@@ -125,7 +123,6 @@ struct ProgramWorldCtx {
     Registry* reg = nullptr;
     NpcPool* pool = nullptr;
     World* world = nullptr;
-    NetworkField* network = nullptr;
     Doors* doors = nullptr;
     const FloorRooms* rooms = nullptr;
     EventBus* bus = nullptr;
@@ -141,7 +138,6 @@ struct ProgramWorldCtx {
     std::int16_t floor = 0;
     std::uint32_t floorSeed = 0u;
     std::uint64_t simTick = 0u;
-    std::uint16_t targetNodeId = kProgramNoNetworkNode;
     Entity targetContainer = entt::null;
 };
 
@@ -150,9 +146,6 @@ struct ProgramConsequenceReport {
     bool applied = false;
     bool skippedIdempotent = false;
     bool alreadySolved = false;
-    bool networkToggled = false;
-    bool networkEnabledNow = false;
-    std::uint16_t networkNodeId = kProgramNoNetworkNode;
     std::uint32_t gasAtomsVented = 0u;
     bool doorOpened = false;
     bool containerUnlocked = false;

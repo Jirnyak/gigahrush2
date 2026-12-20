@@ -173,20 +173,11 @@ float group_dist2(const MaskGroup& g, const vec3& pos) {
     return dx * dx + dy * dy + dz * dz;
 }
 
-bool cell_or_neighbor_powered(const NetworkField& network,
-                              int cx, int cy, int cz,
-                              std::uint64_t simTick) {
-    static constexpr int kOff[7][3] = {
-        {0, 0, 0},
-        {1, 0, 0}, {-1, 0, 0},
-        {0, 1, 0}, {0, -1, 0},
-        {0, 0, 1}, {0, 0, -1},
-    };
-    for (const auto& d : kOff) {
-        if (network_cell_powered(network, NetworkDomain::Power,
-                                 cx + d[0], cy + d[1], cz + d[2], simTick))
+bool door_in_hermetic_zone(const World& w, const MaskGroup& g) {
+    const FloorMasks& fm = w.masks();
+    for (const MaskCell& mc : g.cells)
+        if (mc.ci < kMacroCells && fm.shield_overlap(mc.ci, mc.allow.words))
             return true;
-    }
     return false;
 }
 
@@ -370,45 +361,13 @@ std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
     return best;
 }
 
-bool door_in_hermetic_zone(const World& w, const MaskGroup& g) {
-    const FloorMasks& fm = w.masks();
-    for (const MaskCell& mc : g.cells)
-        if (mc.ci < kMacroCells && fm.shield_overlap(mc.ci, mc.allow.words))
-            return true;
-    return false;
-}
-
-static bool door_powered(const World& w, const NetworkField* network, const MaskGroup& g,
-                  std::uint64_t simTick) {
-    if (!door_in_hermetic_zone(w, g)) return true;
-    if (network == nullptr || !network->built() ||
-        !network->has_domain(NetworkDomain::Power))
-        return true;
-    for (const MaskCell& mc : g.cells) {
-        if (mc.ci >= kMacroCells) continue;
-        int cx = 0, cy = 0, cz = 0;
-        cell_coords(mc.ci, cx, cy, cz);
-        if (cell_or_neighbor_powered(*network, cx, cy, cz, simTick))
-            return true;
-    }
-    if (g.cells.empty() && finite_vec3(g.centre)) {
-        if (cell_or_neighbor_powered(*network, cell_of_metres(g.centre.x),
-                                     cell_of_metres(g.centre.y),
-                                     cell_of_metres(g.centre.z), simTick))
-            return true;
-    }
-    return false;
-}
-
 bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
                     const Registry& reg, LayerId layer,
                     std::vector<std::uint32_t>& dirty,
-                    const NetworkField* network, std::uint64_t simTick,
                     NoiseField* noise, std::uint32_t actor) {
     if (id >= doors.list.size()) return false;
     const MaskGroup& g = doors.list[id];
     if (g.mechanism) return false;
-    if (!door_powered(w, network, g, simTick)) return false;
     if (door_closed(w, g)) {
         if (clear_group(w, g, dirty))
             door_publish_sound(w, g, false, layer, noise, actor);

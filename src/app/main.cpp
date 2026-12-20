@@ -1737,8 +1737,6 @@ int main(int argc, char** argv) {
                             reg.try_get<game::PlayerMelee>(player))
                         kills = pm0->kills;
                 }
-                if (game::light_phase_border(simTick - 1, simTick))
-                    propPassNeedsRebuild = true;
                 const game::InputDeath& inputDeath = core.floor.tally.inputDeath;
                 if (inputDeath.died) {
                     switch (inputDeath.cause) {
