@@ -604,44 +604,26 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     (void)slot_continue(ctx.floorIo.saveSlot);
     clear_transient_ui_and_world(ctx, lift);
 
-    ctx.runState = in;
     mask_churn_report(ctx.prof.maskChurn, ctx.prof.maskChurnFloor);
     ctx.bus.clear();
-    const int savedFloor = ctx.runState.passport.floor;
 
     ctx.streamer.keep_only(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
                            ctx.currentFloor);
     ctx.streamer.unload(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
                         ctx.currentFloor);
-    if (ctx.runState.passport.seed != ctx.passport.seed)
-        birth_world(ctx, ctx.runState.passport.seed);
-    if (ctx.macroSim.raise(ctx.pool, ctx.tower.floors, ctx.runState.macroBlob.data(),
-                           ctx.runState.macroBlob.size())) {
-        ctx.factionRel = ctx.runState.factions;
-        ctx.itemInstances.rows = in.instances;
-        ctx.desires.rows = in.desires;
-    } else {
-        std::fprintf(stderr, "[load] pool blob refused; reseeding society\n");
-        birth_world(ctx, ctx.runState.passport.seed);
-    }
+    const bool reborn = in.passport.seed != ctx.passport.seed;
     ctx.floorIo.read_deltas(ctx.tower.floors, ctx.tower.deltas);
-    ctx.simTick = ctx.runState.passport.tick;
-    ctx.ledger = ctx.runState.passport.ledger;
-    const game::NpcId pid = ctx.pool.handle_valid(ctx.runState.passport.seat)
-                                ? game::npc_handle_id(ctx.runState.passport.seat)
-                                : game::kInvalidNpc;
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand);
-    const game::FloorUp up =
-        game::core_floor_up(ctx.core, savedFloor, pid);
+    const game::FloorUp up = game::core_world_up(ctx.core, in);
+    if (reborn) log_population_armament(ctx.pool);
     if (up.player == entt::null) {
-        std::fprintf(stderr, "[load] этаж %d не поднят: тела ввода нет\n", savedFloor);
+        std::fprintf(stderr, "[load] этаж %d не поднят: тела ввода нет\n",
+                     in.passport.floor);
         return;
     }
     const LayerId nl = ctx.activeLayer;
     floor_entered(ctx, nl);
-    if (pid != game::kInvalidNpc) game::sync_armour(ctx.reg, ctx.pool, ctx.player);
-    ctx.crafting = ctx.runState.craft;
-    ctx.kills = ctx.runState.kills;
+    ctx.kills = in.kills;
     ctx.deaths = 0;
     ctx.playerDeaths = ctx.ledger.deathCount;
     ctx.lastPlayerDeathCause = DeathScreenCause::Unknown;
@@ -651,34 +633,8 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.crafted = 0;
     ctx.scrapped = 0;
     ctx.recipesLearned = 0;
-    game::record_floor(ctx.ledger, ctx.currentFloor);
     crash_log_set_floor_seed(
         ctx.tower.floors.seed_of(ctx.currentFloor));
-    if (ctx.reg.valid(ctx.player)) {
-        if (ctx.runState.kills != 0u)
-            ctx.reg.emplace_or_replace<game::PlayerMelee>(
-                ctx.player, game::PlayerMelee{ctx.runState.kills});
-        else if (ctx.reg.all_of<game::PlayerMelee>(ctx.player))
-            ctx.reg.remove<game::PlayerMelee>(ctx.player);
-    }
-    ctx.fastTravel = ctx.runState.fastTravel;
-    // Журнал повторов — вторая правда сейва (В1): восстановить до рождения
-    // строк этажа, чтобы прожитые once-строки не выстрелили заново
-    if (!ctx.triggers.load_journal(ctx.runState.triggerJournal.data(),
-                                   ctx.runState.triggerJournal.size())) {
-        std::fprintf(stderr,
-                     "[load] журнал триггеров отвергнут (%zu строк) — строки "
-                     "помнят заново\n",
-                     ctx.runState.triggerJournal.size());
-    }
-    if (!ctx.chron.load_facts(ctx.runState.facts.data(),
-                              ctx.runState.facts.size())) {
-        std::fprintf(stderr,
-                     "[load] летопись отвергнута (%zu фактов, порядок seq "
-                     "не возрастает) — мир начинает помнить заново\n",
-                     ctx.runState.facts.size());
-        ctx.chron.init();
-    }
     game::noise_clear(ctx.noiseField);
     stop_spatial_audio(ctx);
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand);

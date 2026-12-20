@@ -254,6 +254,8 @@ struct SaveState;
 
 bool core_world_fold(Core& core, SaveState& out);
 
+FloorUp core_world_up(Core& core, const SaveState& in);
+
 void core_tick(Core& core);
 
 std::uint32_t core_geometry_changed(Core& core, GeomWriter who, LayerId layer,

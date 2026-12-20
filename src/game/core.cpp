@@ -1230,6 +1230,51 @@ bool core_world_fold(Core& c, SaveState& out) {
     return true;
 }
 
+FloorUp core_world_up(Core& c, const SaveState& in) {
+    ActiveFloor& f = c.floor;
+    Tower& t = c.tower;
+    const auto born = [&c, &t](std::uint32_t seed) {
+        FloorDeltas record = std::move(t.deltas);
+        world_birth(c, seed);
+        t.deltas = std::move(record);
+    };
+    if (in.passport.seed != t.passport.seed) born(in.passport.seed);
+    if (t.sim.raise(t.pool, t.floors, in.macroBlob.data(), in.macroBlob.size())) {
+        t.factionRel = in.factions;
+        t.itemInstances.rows = in.instances;
+        t.desires.rows = in.desires;
+    } else {
+        std::fprintf(stderr, "[load] pool blob refused; reseeding society\n");
+        born(in.passport.seed);
+    }
+    t.passport.tick = in.passport.tick;
+    t.passport.ledger = in.passport.ledger;
+    const NpcId seat = t.pool.handle_valid(in.passport.seat) ? npc_handle_id(in.passport.seat)
+                                                              : kInvalidNpc;
+    const FloorUp up = core_floor_up(c, in.passport.floor, seat);
+    if (up.player == entt::null) return up;
+    if (seat != kInvalidNpc) sync_armour(f.reg, t.pool, f.player);
+    t.crafting = in.craft;
+    record_floor(t.passport.ledger, f.number);
+    if (in.kills != 0u)
+        f.reg.emplace_or_replace<PlayerMelee>(f.player, PlayerMelee{in.kills});
+    else if (f.reg.all_of<PlayerMelee>(f.player))
+        f.reg.remove<PlayerMelee>(f.player);
+    t.fastTravel = in.fastTravel;
+    if (!f.triggers.load_journal(in.triggerJournal.data(), in.triggerJournal.size()))
+        std::fprintf(stderr,
+                     "[load] журнал триггеров отвергнут (%zu строк) — строки помнят заново\n",
+                     in.triggerJournal.size());
+    if (!t.chron.load_facts(in.facts.data(), in.facts.size())) {
+        std::fprintf(stderr,
+                     "[load] летопись отвергнута (%zu фактов, порядок seq не возрастает) — мир "
+                     "начинает помнить заново\n",
+                     in.facts.size());
+        t.chron.init();
+    }
+    return up;
+}
+
 void core_tick(Core& core) {
     for (const FloorStepRow& row : kFloorSteps) row.run(core);
 }
