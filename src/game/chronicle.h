@@ -142,10 +142,6 @@ std::uint32_t chronicle_floor_recent(const Chronicle& ch, std::int16_t floor,
 std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
                       char* out, std::size_t cap);
 
-bool chronicle_record_host_death(Chronicle& ch, std::uint64_t tick,
-                                 NpcHandle victim, NpcHandle killer,
-                                 std::int16_t floor, RoomId room);
-
 } // namespace giga::game
 
 #include "core/row_law.h"

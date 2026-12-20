@@ -85,10 +85,7 @@ struct CarveTally {
 struct InputDeath {
     bool died = false;
     NpcId id = kInvalidNpc;
-    NpcHandle handle = kInvalidHandle;
-    NpcHandle killer = kInvalidHandle;
     DeathCause cause = DeathCause::Unknown;
-    RoomId room = kNoRoom;
     std::int32_t account = 0;
     char name[2 * kNameLen + 2] = {};
 };

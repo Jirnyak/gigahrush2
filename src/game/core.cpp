@@ -583,7 +583,6 @@ InputDeath input_death(Core& c) {
     if (const NpcRef* nr = f.reg.try_get<const NpcRef>(f.player);
         nr != nullptr && pool.valid(nr->id)) {
         out.id = nr->id;
-        out.handle = npc_handle(nr->id, nr->gen);
         out.account = pool.account(nr->id);
         char first[kNameLen + 1] = {};
         char last[kNameLen + 1] = {};
@@ -594,13 +593,6 @@ InputDeath input_death(Core& c) {
         else if (first[0] != '\0')
             std::snprintf(out.name, sizeof out.name, "%s", first);
     }
-    if (f.reg.valid(dead->killer))
-        if (const NpcRef* kr = f.reg.try_get<const NpcRef>(dead->killer);
-            kr != nullptr && pool.valid(kr->id))
-            out.killer = npc_handle(kr->id, kr->gen);
-    if (const Transform* tr = f.reg.try_get<const Transform>(f.player))
-        out.room = room_at(f.rooms, cell_of_metres(tr->pos.x), cell_of_metres(tr->pos.y),
-                           cell_of_metres(tr->pos.z));
     return out;
 }
 
@@ -608,10 +600,20 @@ void step_deaths(Core& c) {
     ActiveFloor& f = c.floor;
     FloorTally& t = f.tally;
     t.inputDeath = input_death(c);
-    if (t.inputDeath.died)
-        (void)chronicle_record_host_death(
-            c.tower.chron, tick_of(c), t.inputDeath.handle, t.inputDeath.killer,
-            static_cast<std::int16_t>(f.number), t.inputDeath.room);
+    {
+        const NpcPool& pool = c.tower.pool;
+        auto dying = f.reg.view<const Dead, const NpcRef, const Transform>();
+        for (auto e : dying) {
+            const NpcRef& nr = dying.get<const NpcRef>(e);
+            if (!npc_ref_current(pool, nr) || !pool.alive(nr.id)) continue;
+            const vec3 at = dying.get<const Transform>(e).pos;
+            (void)c.tower.chron.file(
+                tick_of(c), Deed{record_ref(npc_handle(nr.id, nr.gen)), 0, kVerbKill},
+                kInvalidHandle, static_cast<std::int16_t>(f.number),
+                room_at(f.rooms, cell_of_metres(at.x), cell_of_metres(at.y),
+                        cell_of_metres(at.z)));
+        }
+    }
     {
         FloorColumn& col = c.tower.floors;
         auto dead = f.reg.view<const Dead, const MobRef, const Transform>();

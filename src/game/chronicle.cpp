@@ -38,10 +38,30 @@ void Chronicle::init() {
     planCount_ = 0;
 }
 
+namespace {
+
+bool same_deed(const Deed& a, const Deed& b) {
+    return a.verb == b.verb && a.amount == b.amount && a.object.kind == b.object.kind &&
+           a.object.floor == b.object.floor && a.object.id == b.object.id;
+}
+
+}
+
 bool Chronicle::put(const Fact& in) {
     if (fact_window_ticks(in.what.verb) == 0) return false;
     if (next_ == kFactNone) return false;
     if (ring_.empty()) init();
+
+    if (in.subject != kInvalidHandle)
+        for (std::uint32_t at = next_; at > first_;) {
+            Fact& f = ring_[--at % kCapacity];
+            if (f.tick < in.tick) break;
+            if (f.tick == in.tick && f.floor == in.floor && f.subject == kInvalidHandle &&
+                same_deed(f.what, in.what)) {
+                f.subject = in.subject;
+                return true;
+            }
+        }
 
     const std::uint32_t seq = next_++;
     if (next_ - first_ > kCapacity) ++first_;
@@ -227,28 +247,6 @@ std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
     }
     return static_cast<std::size_t>(w) < cap ? static_cast<std::size_t>(w)
                                              : cap - 1;
-}
-
-bool chronicle_record_host_death(Chronicle& ch, std::uint64_t tick,
-                                 NpcHandle victim, NpcHandle killer,
-                                 std::int16_t floor, RoomId room) {
-    if (victim == kInvalidHandle) return false;
-    bool alreadyFiled = false;
-    const std::uint32_t n = ch.live();
-    for (std::uint32_t i = n; i-- > 0u;) {
-        const Fact* f = ch.nth(i);
-        if (f == nullptr || f->tick < tick) break;
-        if (f->tick == tick && f->what.verb == kVerbKill &&
-            record_of(f->what.object) == victim) {
-            alreadyFiled = true;
-            break;
-        }
-    }
-    const bool filed = alreadyFiled
-                           ? true
-                           : ch.file(tick, Deed{record_ref(victim), 0, kVerbKill}, killer, floor,
-                                     room);
-    return filed;
 }
 
 } // namespace giga::game
