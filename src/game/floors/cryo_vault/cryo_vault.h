@@ -94,6 +94,9 @@ std::uint32_t cryo_vault_doorways(int number, std::uint32_t seed,
 struct FloorRooms;
 std::uint32_t cryo_vault_rooms(int number, std::uint32_t seed, FloorRooms& out);
 
+std::uint32_t cryo_vault_points(const World& world, int number, std::uint32_t seed,
+                                SpawnPoints& out);
+
 std::uint32_t cryo_vault_place(const FloorPlaceCtx& ctx);
 
 }

@@ -1186,10 +1186,17 @@ std::uint32_t cryo_vault_doorways(int, std::uint32_t,
     return static_cast<std::uint32_t>(out.size());
 }
 
-std::uint32_t cryo_vault_rooms(int number, std::uint32_t seed, FloorRooms& out) {
+namespace {
+
+struct CryoRoomPlan {
+    RoomBox box;
+    std::uint16_t tags;
+    std::array<std::int16_t, kVerbCount> verbs;
+};
+
+void cryo_room_plan(std::vector<CryoRoomPlan>& out) {
+    out.clear();
     std::int16_t decl[kVerbCount] = {};
-    std::uint32_t count = 0u;
-    std::uint32_t idx = 0u;
 
     auto push = [&](int x, int y, int z, int sx, int sy, int sz,
                     std::uint16_t tags) {
@@ -1201,9 +1208,9 @@ std::uint32_t cryo_vault_rooms(int number, std::uint32_t seed, FloorRooms& out) 
             static_cast<std::uint8_t>(sy),
             static_cast<std::uint8_t>(sz),
         };
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, idx++, tags);
-        if (room_declare(out, &b, 1, tags, owner, decl) != kNoRoom) ++count;
+        CryoRoomPlan r{b, tags, {}};
+        for (std::size_t i = 0; i < kVerbCount; ++i) r.verbs[i] = decl[i];
+        out.push_back(r);
     };
 
     cryo_clear_decl(decl);
@@ -1312,8 +1319,292 @@ std::uint32_t cryo_vault_rooms(int number, std::uint32_t seed, FloorRooms& out) 
     decl[kVerbWork] = 14;
     push(33, 32, kCryoTier3WalkZ, 31, 3, 3, 0u);
     push(33, 62, kCryoTier3WalkZ, 31, 3, 3, 0u);
+}
 
+}
+
+std::uint32_t cryo_vault_rooms(int number, std::uint32_t seed, FloorRooms& out) {
+    std::vector<CryoRoomPlan> plan;
+    cryo_room_plan(plan);
+    std::uint32_t count = 0u;
+    std::uint32_t idx = 0u;
+    for (const CryoRoomPlan& r : plan) {
+        const std::uint16_t owner = floor_room_owner(seed, number, idx++, r.tags);
+        if (room_declare(out, &r.box, 1, r.tags, owner, r.verbs.data()) != kNoRoom)
+            ++count;
+    }
     return count;
 }
 
+namespace {
+
+inline constexpr int kCryoCellsPerDweller = 24;
+inline constexpr int kCryoMobBlock = 16;
+inline constexpr int kCryoMobsPerBlock = 2;
+inline constexpr int kCryoMobLiftClear = 8 + kFastShaftR;
+inline constexpr int kCryoMobLevels[] = {kCryoTier1WalkZ, kCryoTier2WalkZ, kCryoTier3WalkZ};
+inline constexpr int kCryoDwellerHalf = 2;
+inline constexpr int kCryoDwellerHeight = 8;
+inline constexpr int kCryoMobHeightCap = 16;
+inline constexpr int kCryoMobMinSide = 4;
+inline constexpr int kCryoMobMinHeight = 4;
+inline constexpr int kCryoSupportMin = 12;
+inline constexpr int kCryoTankLoZ = 3;
+inline constexpr int kCryoTankHiZ = 7;
+
+struct CryoFrame {
+    int up[3];
+    int ta[3];
+    int tb[3];
+    int axis;
+    int tanA;
+    int tanB;
+};
+
+CryoFrame cryo_frame() {
+    const GravityFrame g = regime_frame(kCryo_vaultGravity);
+    CryoFrame f{};
+    f.up[g.axis] = g.upSign;
+    f.ta[g.tanA] = 1;
+    f.tb[g.tanB] = 1;
+    f.axis = g.axis;
+    f.tanA = g.tanA;
+    f.tanB = g.tanB;
+    return f;
+}
+
+struct CryoAtom {
+    int v[3];
+};
+
+CryoAtom cryo_step(const CryoAtom& a, const CryoFrame& f, int i, int j, int k) {
+    CryoAtom r{};
+    for (int d = 0; d < 3; ++d)
+        r.v[d] = a.v[d] + i * f.ta[d] + j * f.tb[d] + k * f.up[d];
+    return r;
+}
+
+bool cryo_atom_solid(const MacroGrid& g, const CryoAtom& a) {
+    const int n = kMacroDim * kSubDim;
+    const int ax = wrapi(a.v[0], n);
+    const int ay = wrapi(a.v[1], n);
+    const int az = wrapi(a.v[2], n);
+    const SubMask& m = g.mask(ax / kSubDim, ay / kSubDim, az / kSubDim);
+    const int bit = sub_bit(ax % kSubDim, ay % kSubDim, az % kSubDim);
+    return (m.words[bit / 64] >> (bit % 64)) & 1u;
+}
+
+bool cryo_foot_air(const World& world, const CryoAtom& a) {
+    const int n = kMacroDim * kSubDim;
+    const int ax = wrapi(a.v[0], n);
+    const int ay = wrapi(a.v[1], n);
+    const int az = wrapi(a.v[2], n);
+    return !cryo_atom_solid(world.grid(), a) &&
+           sub_material_at(world, ax / kSubDim, ay / kSubDim, az / kSubDim,
+                           ax % kSubDim, ay % kSubDim, az % kSubDim) == kCellAir;
+}
+
+bool cryo_supported(const MacroGrid& g, const CryoFrame& f, const CryoAtom& foot) {
+    int solid = 0;
+    for (int j = -2; j < 2; ++j)
+        for (int i = -2; i < 2; ++i)
+            if (cryo_atom_solid(g, cryo_step(foot, f, i, j, -1))) ++solid;
+    return solid >= kCryoSupportMin;
+}
+
+bool cryo_slab_clear(const MacroGrid& g, const CryoFrame& f, const CryoAtom& foot,
+                     int k, int half) {
+    for (int j = -half; j <= half; ++j)
+        for (int i = -half; i <= half; ++i)
+            if (cryo_atom_solid(g, cryo_step(foot, f, i, j, k))) return false;
+    return true;
+}
+
+int cryo_clear_height(const MacroGrid& g, const CryoFrame& f, const CryoAtom& foot,
+                      int half, int cap) {
+    int h = 0;
+    while (h < cap && cryo_slab_clear(g, f, foot, h, half)) ++h;
+    return h;
+}
+
+bool cryo_dweller_fits(const World& world, const CryoFrame& f, const CryoAtom& foot) {
+    const MacroGrid& g = world.grid();
+    return cryo_foot_air(world, foot) && cryo_supported(g, f, foot) &&
+           cryo_clear_height(g, f, foot, kCryoDwellerHalf, kCryoDwellerHeight) >=
+               kCryoDwellerHeight;
+}
+
+std::uint16_t cryo_mob_fit(const World& world, const CryoFrame& f, const CryoAtom& foot) {
+    const MacroGrid& g = world.grid();
+    if (!cryo_foot_air(world, foot) || !cryo_supported(g, f, foot)) return 0;
+    int bestW = 0;
+    int bestH = 0;
+    for (int w = 8; w >= kCryoMobMinSide; w -= 2) {
+        const int h = cryo_clear_height(g, f, foot, w / 2, kCryoMobHeightCap);
+        if (h >= kCryoMobMinHeight && w * w * h > bestW * bestW * bestH) {
+            bestW = w;
+            bestH = h;
+        }
+    }
+    return bestW == 0 ? std::uint16_t{0} : spawn_fit(bestW, bestH);
+}
+
+bool cryo_cell_foot(const MacroGrid& g, const CryoFrame& f, const int c[3], int cells,
+                    CryoAtom& out) {
+    CryoAtom a{};
+    for (int d = 0; d < 3; ++d)
+        a.v[d] = c[d] * kSubDim + (f.up[d] > 0 ? 0 : (f.up[d] < 0 ? kSubDim - 1 : 4));
+    for (int k = 0; k < cells * kSubDim; ++k) {
+        const CryoAtom at = cryo_step(a, f, 0, 0, k);
+        if (!cryo_atom_solid(g, at) && cryo_atom_solid(g, cryo_step(at, f, 0, 0, -1))) {
+            out = at;
+            return true;
+        }
+    }
+    return false;
+}
+
+Place cryo_place(const CryoAtom& a) {
+    return place_of_atoms(a.v[0], a.v[1], a.v[2]);
+}
+
+bool cryo_in_box(const RoomBox& b, const int c[3]) {
+    const int o[3] = {b.x, b.y, b.z};
+    const int s[3] = {b.sx, b.sy, b.sz};
+    for (int d = 0; d < 3; ++d)
+        if (wrapi(c[d] - o[d], kMacroDim) >= s[d]) return false;
+    return true;
+}
+
+bool cryo_near_lift(int u, int v, int reach) {
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hx8 = 0u, hy8 = 0u;
+        fast_hub_cell(hub, hx8, hy8);
+        const int du = wrap_delta(static_cast<int>(hx8), u, kMacroDim);
+        const int dv = wrap_delta(static_cast<int>(hy8), v, kMacroDim);
+        if (du >= -reach && du <= reach && dv >= -reach && dv <= reach) return true;
+    }
+    return false;
+}
+
+bool cryo_in_sealed_tank(const CryoFrame& f, const int c[3]) {
+    return c[f.axis] >= kCryoTankLoZ && c[f.axis] <= kCryoTankHiZ &&
+           cryo_in_any_tank(c[f.tanA], c[f.tanB]);
+}
+
+std::uint32_t cryo_dweller_points(const World& world, const CryoFrame& f,
+                                  const std::vector<CryoRoomPlan>& plan,
+                                  std::uint32_t seed, SpawnPoints& out) {
+    std::uint32_t placed = 0;
+    std::vector<std::array<int, 3>> floorCells;
+    for (std::size_t r = 0; r < plan.size(); ++r) {
+        const RoomBox& b = plan[r].box;
+        const int o[3] = {b.x, b.y, b.z};
+        const int s[3] = {b.sx, b.sy, b.sz};
+        const int base = f.up[f.axis] > 0 ? o[f.axis] : o[f.axis] + s[f.axis] - 1;
+        const int span = s[f.axis] < 2 ? s[f.axis] : 2;
+        auto owned = [&](const int c[3]) {
+            if (!cryo_in_box(b, c)) return false;
+            if (cryo_near_lift(c[f.tanA], c[f.tanB], kFastShaftR)) return false;
+            if (cryo_in_sealed_tank(f, c)) return false;
+            for (std::size_t q = 0; q < r; ++q)
+                if (cryo_in_box(plan[q].box, c)) return false;
+            return true;
+        };
+        floorCells.clear();
+        for (int j = 0; j < s[f.tanB]; ++j) {
+            for (int i = 0; i < s[f.tanA]; ++i) {
+                int c[3];
+                c[f.axis] = base;
+                c[f.tanA] = wrap_macro(o[f.tanA] + i);
+                c[f.tanB] = wrap_macro(o[f.tanB] + j);
+                if (owned(c)) floorCells.push_back({c[0], c[1], c[2]});
+            }
+        }
+        const int n = static_cast<int>(floorCells.size());
+        if (n == 0) continue;
+        const int quota = (n + kCryoCellsPerDweller - 1) / kCryoCellsPerDweller;
+        const int off = static_cast<int>(
+            hash_u32(seed ^ (static_cast<std::uint32_t>(r) * 0x9E3779B9u)) %
+            static_cast<std::uint32_t>(n));
+        for (int k = 0; k < quota; ++k) {
+            const int lo = k * n / quota;
+            const int hi = (k + 1) * n / quota;
+            for (int t = lo; t < hi; ++t) {
+                const std::array<int, 3>& cc = floorCells[static_cast<std::size_t>((off + t) % n)];
+                const int c[3] = {cc[0], cc[1], cc[2]};
+                CryoAtom foot{};
+                if (!cryo_cell_foot(world.grid(), f, c, span, foot)) continue;
+                int fc[3];
+                for (int d = 0; d < 3; ++d)
+                    fc[d] = wrapi(foot.v[d], kMacroDim * kSubDim) / kSubDim;
+                if (!owned(fc)) continue;
+                if (!cryo_dweller_fits(world, f, foot)) continue;
+                if (spawn_point(out, cryo_place(foot), SpawnWho::Resident)) ++placed;
+                break;
+            }
+        }
+    }
+    return placed;
+}
+
+std::uint32_t cryo_mob_points(const World& world, const CryoFrame& f,
+                              const std::vector<CryoRoomPlan>& plan,
+                              std::uint32_t seed, SpawnPoints& out) {
+    std::uint32_t placed = 0;
+    const int blocks = kMacroDim / kCryoMobBlock;
+    const int area = kCryoMobBlock * kCryoMobBlock;
+    for (int bv = 0; bv < blocks; ++bv) {
+        for (int bu = 0; bu < blocks; ++bu) {
+            int levels[kCryoMobsPerBlock] = {};
+            int got = 0;
+            const std::uint32_t bh = hash_u32(
+                seed ^ static_cast<std::uint32_t>(bv * blocks + bu) * 0x85EBCA6Bu);
+            const int start = static_cast<int>(bh % static_cast<std::uint32_t>(area));
+            const int stride = static_cast<int>((bh >> 16) % static_cast<std::uint32_t>(area)) | 1;
+            for (int t = 0; t < area && got < kCryoMobsPerBlock; ++t) {
+                const int cell = (start + t * stride) % area;
+                const int u = bu * kCryoMobBlock + cell % kCryoMobBlock;
+                const int v = bv * kCryoMobBlock + cell / kCryoMobBlock;
+                if (cryo_near_lift(u, v, kCryoMobLiftClear)) continue;
+                for (const int z : kCryoMobLevels) {
+                    if (got >= kCryoMobsPerBlock) break;
+                    bool used = false;
+                    for (int l = 0; l < got; ++l)
+                        if (levels[l] == z) used = true;
+                    if (used) continue;
+                    int c[3];
+                    c[f.axis] = z;
+                    c[f.tanA] = u;
+                    c[f.tanB] = v;
+                    if (cryo_in_sealed_tank(f, c)) continue;
+                    bool inRoom = false;
+                    for (const CryoRoomPlan& r : plan)
+                        if (cryo_in_box(r.box, c)) inRoom = true;
+                    if (inRoom) continue;
+                    CryoAtom foot{};
+                    if (!cryo_cell_foot(world.grid(), f, c, 1, foot)) continue;
+                    const std::uint16_t fit = cryo_mob_fit(world, f, foot);
+                    if (fit == 0) continue;
+                    if (!spawn_point(out, cryo_place(foot), SpawnWho::Mob, fit)) continue;
+                    ++placed;
+                    levels[got++] = z;
+                }
+            }
+        }
+    }
+    return placed;
+}
+
+}
+
+std::uint32_t cryo_vault_points(const World& world, int number, std::uint32_t seed,
+                                SpawnPoints& out) {
+    (void)number;
+    std::vector<CryoRoomPlan> plan;
+    cryo_room_plan(plan);
+    const CryoFrame f = cryo_frame();
+    return cryo_dweller_points(world, f, plan, seed, out) +
+           cryo_mob_points(world, f, plan, seed, out);
+}
 }
