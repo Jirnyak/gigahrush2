@@ -722,7 +722,7 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                 if (bestBox != entt::null &&
                     !game::cond_eval(
                         {.view = &ctx.condView,
-                         .self = ctx.player,
+                         .self = {ctx.player},
                          .item = game::need_item_of(ctx.reg, bestBox)},
                         lock)) {
                     handled = true;

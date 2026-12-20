@@ -10,6 +10,7 @@
 
 #include "core/rng.h"
 #include "game/npc_pool.h"
+#include "game/persona_table.h"
 #include "game/population.h"
 #include "game/rpg.h"
 
@@ -328,7 +329,6 @@ bool MacroStep::demography(MacroStep& s, Visit& v) {
         pool.height_mm(id) = height_for_age(static_cast<std::uint8_t>(age), hash2(id, p.seed));
     }
 
-    if (pool.is_story(id)) return true;
     if (age >= maxAge) {
         die(s, id, age, MacroEventKind::DeathOldAge);
         ++s.oldAgeDeaths;
@@ -784,6 +784,7 @@ std::uint32_t MacroSim::dump_layout(const NpcPool& pool, std::size_t& rowBytes) 
     NpcPool::for_each_record_column(pool, measure);
     for_each_column(*this, measure);
     layout = (layout ^ static_cast<std::uint32_t>(sizeof(FloorColumn))) * 16777619u;
+    layout = (layout ^ kPersonaPrint) * 16777619u;
     return (layout ^ static_cast<std::uint32_t>(sizeof(Journey))) * 16777619u;
 }
 
@@ -929,7 +930,6 @@ MacroDemographics macro_collect_demographics(const NpcPool& pool,
         if (!pool.alive(id)) continue;
         ++d.living;
         if (pool.embodied(id)) ++d.embodied;
-        if (pool.is_story(id)) ++d.storyPinned;
 
         const std::uint32_t age = static_cast<std::uint32_t>(pool.age(id));
         ageSum += age;
@@ -985,7 +985,7 @@ std::size_t macro_format_summary(const MacroDemographics& d, char* out,
         "[macro] cal=Y%" PRIu32 " S%02" PRIu32 "/%" PRIu32 " C%" PRIu32 "/%" PRIu32
         " step=%" PRIu32 "/%" PRIu64 " | "
         "pop=%" PRIu32 "/%" PRIu32 " (ch=%" PRIu32 " ad=%" PRIu32 " el=%" PRIu32
-        " avg_age=%.1f emb=%" PRIu32 " story=%" PRIu32 " tr=%" PRIu32 ") | "
+        " avg_age=%.1f emb=%" PRIu32 " tr=%" PRIu32 ") | "
         "fam=%" PRIu32 " married=%" PRIu32 " links=%" PRIu32 "/%" PRIu32 " | "
         "rpg=lv%.2f(max%" PRIu32 ") perks=%" PRIu32 " acc=%.0f | "
         "yr=%.2f rate/1k/yr=+%.1f/-%.1f (b=%" PRIu64 " d=%" PRIu64
@@ -995,7 +995,7 @@ std::size_t macro_format_summary(const MacroDemographics& d, char* out,
         static_cast<std::uint32_t>(d.calendar.cycleInYear), kCyclesPerYear,
         static_cast<std::uint32_t>(d.calendar.stepInYear), kMacroStepsPerYear,
         d.living, d.target, d.children, d.adults, d.elders, d.avgAge,
-        d.embodied, d.storyPinned, d.inTransit,
+        d.embodied, d.inTransit,
         d.families, d.married, d.parentLinks, d.childLinks,
         d.avgLevel, d.maxLevel, d.totalPerks, d.avgAccountRub,
         d.elapsedYears, d.birthRatePer1kYear, d.deathRatePer1kYear,

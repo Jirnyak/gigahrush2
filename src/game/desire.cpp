@@ -95,7 +95,7 @@ bool can_hand_over(const DesireCtx& c, const Desire& d, NpcHandle me) {
     if (!item_valid(item)) return false;
     CondCtx cc;
     cc.view = c.cond;
-    cc.self = c.executor;
+    cc.self = CondWho{c.executor};
     cc.item = item;
     cc.amount = d.amount;
     if (!cond_eval(cc, kQuestTable[d.quest].success)) return false;

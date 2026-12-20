@@ -143,7 +143,7 @@ bool speech_gate_before_speak(const SpeechMemory& mem, const SpeechContext& ctx,
         (m.afterVerb == kVerbStrike || m.afterVerb == kVerbCombat))
         return false;
     if ((m.flags & kSpeechFlagExpectReply) != 0u) {
-        const bool hasPartner = cond.partner != entt::null;
+        const bool hasPartner = cond.partner.body != entt::null;
         const bool lowPsi =
             ctx.maxPsi > 0 && static_cast<std::uint32_t>(ctx.psi) * 100u <
                                   static_cast<std::uint32_t>(ctx.maxPsi) * 40u;

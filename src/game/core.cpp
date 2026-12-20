@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <thread>
 
@@ -30,6 +31,7 @@
 #include "game/interactor.h"
 #include "game/loot.h"
 #include "game/needs_step.h"
+#include "game/persona_table.h"
 #include "game/population.h"
 #include "game/room_supply.h"
 #include "game/save.h"
@@ -952,6 +954,24 @@ std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
     }
 
     const NpcId before = t.pool.count();
+    for (std::uint32_t k = 0; k < kPersonaCount; ++k) {
+        const PersonaRow& p = kPersonaTable[k];
+        const NpcId id = t.pool.spawn();
+        if (id != k) std::abort();
+        RecordBirth b;
+        b.floor = p.personaFloor;
+        b.age = p.personaAge;
+        b.sex = p.personaSex;
+        b.heightMm = height_for_age(p.personaAge, hash_u32(id));
+        b.look = id;
+        b.faction = p.personaFaction;
+        b.brain = p.personaBrain;
+        b.name = p.personaName;
+        b.surname = p.personaSurname;
+        birth_record(t.pool, id, b);
+        std::fprintf(stderr, "[pop] анкета %s → запись %u, этаж %d\n", kPersonaIds[k], id,
+                     static_cast<int>(p.personaFloor));
+    }
     // по возрастанию номера этажа: от порядка посева зависят номера записей
     for (std::uint32_t i = 0; i < col.count; ++i) {
         const int n = col.numbers[i];

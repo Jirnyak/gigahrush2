@@ -1101,7 +1101,8 @@ bool hz_pt_stands(const MacroGrid& g, const GravityFrame& f, const int (&foot)[3
 }
 
 std::uint32_t hz_room_residents(const MacroGrid& g, const GravityFrame& f, const RoomBox& box,
-                                std::uint32_t key, SpawnPoints& out) {
+                                std::uint32_t key, SpawnPoints& out, SpawnWho firstWho,
+                                std::uint16_t firstRow) {
     const int o[3] = {box.x, box.y, box.z};
     const int s[3] = {box.sx, box.sy, box.sz};
     const std::uint32_t na = static_cast<std::uint32_t>(s[f.tanA]);
@@ -1133,7 +1134,9 @@ std::uint32_t hz_room_residents(const MacroGrid& g, const GravityFrame& f, const
             if (found) break;
         }
         if (!found) continue;
-        if (!spawn_point(out, place_of_atoms(foot[0], foot[1], foot[2]), SpawnWho::Resident))
+        if (!spawn_point(out, place_of_atoms(foot[0], foot[1], foot[2]),
+                         placed == 0 ? firstWho : SpawnWho::Resident,
+                         placed == 0 ? firstRow : std::uint16_t{0}))
             break;
         ++placed;
     }
@@ -1152,10 +1155,17 @@ std::uint32_t hub_zero_points(const World& world, int number, std::uint32_t seed
     const GravityFrame frame = regime_frame(kHub_zeroGravity);
     std::vector<RoomBox> boxes;
     hub_zero_room_boxes(boxes);
-    for (std::size_t i = 0; i < boxes.size(); ++i)
-        n += hz_room_residents(world.grid(), frame, boxes[i],
+    bool olgaPut = false;
+    for (std::size_t i = 0; i < boxes.size(); ++i) {
+        const RoomBox& b = boxes[i];
+        const bool med = !olgaPut && b.x >= kHzOlgaMed.x0 && b.x <= kHzOlgaMed.x1 &&
+                         b.y >= kHzOlgaMed.y0 && b.y <= kHzOlgaMed.y1;
+        olgaPut = olgaPut || med;
+        n += hz_room_residents(world.grid(), frame, b,
                                seed ^ (static_cast<std::uint32_t>(i) * 0x9E3779B9u) ^ 0x52455349u,
-                               out);
+                               out, med ? SpawnWho::ResidentCond : SpawnWho::Resident,
+                               med ? spawn_cond("is_olga") : std::uint16_t{0});
+    }
     return n;
 }
 

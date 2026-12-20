@@ -375,7 +375,7 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
     policy.allowUse = true;
     policy.rpg = ctx.reg.try_get<const game::RpgStats>(ctx.player);
     const game::PerkMask allowedPerks =
-        game::perks_allowed({.view = &ctx.condView, .self = ctx.player});
+        game::perks_allowed({.view = &ctx.condView, .self = {ctx.player}});
     policy.perksAllowed = &allowedPerks;
     policy.maxHp = static_cast<std::uint16_t>(
         std::max<int>(0, ctx.pool.max_hp(nrInv->id)));

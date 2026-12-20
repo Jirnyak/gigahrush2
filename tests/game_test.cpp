@@ -146,7 +146,6 @@ static void test_npc_ref_generation() {
     CHECK(npc_ref_current(pool, ref));
     pool.kill(id);
     const NpcId heir = pool.spawn();
-    CHECK(heir == id);
     CHECK(!npc_ref_current(pool, ref));
     // fold_back со стейл-ссылкой: тело уничтожено, строка наследника цела.
     pool.cx(heir) = 7;

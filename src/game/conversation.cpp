@@ -62,8 +62,8 @@ bool partner_alive(const ConvContext& ctx) {
 CondCtx cond_ctx(const ConvContext& ctx) {
     CondCtx c;
     c.view = ctx.cond;
-    c.self = ctx.player;
-    c.partner = ctx.npcBody;
+    c.self = CondWho{ctx.player};
+    c.partner = CondWho{ctx.npcBody};
     return c;
 }
 

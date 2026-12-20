@@ -21,6 +21,7 @@ enum class CondAtomKind : std::uint8_t {
     Anomaly,
     Medium,
     Light,
+    Persona,
     // граница ярусов: ниже — вопросы ступени тел, выше — ступени фракций; генератор режет по ней
     BodyRungEnd,
     Relation,
@@ -32,6 +33,11 @@ enum class CondAtomKind : std::uint8_t {
 
 constexpr bool cond_atom_on_body_rung(CondAtomKind k) {
     return k != CondAtomKind::None && k < CondAtomKind::BodyRungEnd;
+}
+
+constexpr bool cond_atom_of_record(CondAtomKind k) {
+    return k == CondAtomKind::Bag || k == CondAtomKind::Attr || k == CondAtomKind::Level ||
+           k == CondAtomKind::Perk || k == CondAtomKind::Faction || k == CondAtomKind::Persona;
 }
 
 enum class CondRole : std::uint8_t {

@@ -146,7 +146,6 @@ inline constexpr std::int16_t kRelFriendly    =   64;
 enum NpcFlag : std::uint8_t {
     NpcAlive    = 1u << 0,
     NpcEmbodied = 1u << 1,
-    NpcStory    = 1u << 2,
     NpcPlayer   = 1u << 3,
 };
 
@@ -178,18 +177,12 @@ public:
     bool valid(NpcId id) const { return id < count_; }
     bool alive(NpcId id) const { return valid(id) && (flags_[id] & NpcAlive) != 0; }
     bool embodied(NpcId id) const { return valid(id) && (flags_[id] & NpcEmbodied) != 0; }
-    bool is_story(NpcId id) const { return valid(id) && (flags_[id] & NpcStory) != 0; }
     bool is_player(NpcId id) const { return valid(id) && (flags_[id] & NpcPlayer) != 0; }
 
     void set_embodied(NpcId id, bool on) {
         if (!valid(id)) return;
         if (on) flags_[id] |= NpcEmbodied;
         else    flags_[id] &= static_cast<std::uint8_t>(~NpcEmbodied);
-    }
-    void set_story(NpcId id, bool on) {
-        if (!valid(id)) return;
-        if (on) flags_[id] |= NpcStory;
-        else    flags_[id] &= static_cast<std::uint8_t>(~NpcStory);
     }
     void set_player(NpcId id, bool on) {
         if (!valid(id)) return;

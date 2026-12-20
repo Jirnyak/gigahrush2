@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "game/condition_table.h"
 #include "game/verb_table.h"
 #include "world/anchor.h"
 #include "world/macro_grid.h"
@@ -200,6 +201,7 @@ enum class SpawnWho : std::uint8_t {
     Mob,
     MobRow,
     Resident,
+    ResidentCond,
 };
 
 struct SpawnPoint {
@@ -222,6 +224,28 @@ constexpr std::uint16_t spawn_fit(int widthAtoms, int heightAtoms) {
     const int w = widthAtoms < 0 ? 0 : (widthAtoms > 255 ? 255 : widthAtoms);
     const int h = heightAtoms < 0 ? 0 : (heightAtoms > 255 ? 255 : heightAtoms);
     return static_cast<std::uint16_t>((h << 8) | w);
+}
+
+void no_such_condition_row();
+void condition_needs_body();
+consteval std::uint16_t spawn_cond(const char* id) {
+    for (std::size_t i = 0; i < kCondCount; ++i) {
+        const char* a = kCondIds[i];
+        const char* b = id;
+        while (*a != '\0' && *a == *b) {
+            ++a;
+            ++b;
+        }
+        if (*a != '\0' || *b != '\0') continue;
+        for (const CondAtom& at : kCondTable[i].atoms)
+            if (at.kind != CondAtomKind::None &&
+                (!cond_atom_of_record(at.kind) || at.role != CondRole::Self ||
+                 at.n == kCondNFromCtx || at.obj.kind == ObjectKind::CtxItem))
+                condition_needs_body();
+        return static_cast<std::uint16_t>(i);
+    }
+    no_such_condition_row();
+    return kNoCond;
 }
 
 inline bool spawn_point(SpawnPoints& pts, Place at, SpawnWho who,

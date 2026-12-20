@@ -172,10 +172,11 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
         std::fprintf(stderr,
                      "[voploshenie] этаж %d: тел %u, стоят %u, в воздухе %u (макс "
                      "%.2f м), без тверди под ногами %u | точек жителей %u, без "
-                     "точки %u | земля: своя %u / ничья %u / чужая %u\n",
+                     "точки %u | земля: своя %u / ничья %u / чужая %u | по условию %u из %u\n",
                      number, c.residents, standing, hanging,
                      static_cast<double>(maxM), noSolid, c.residentPoints,
-                     c.noPoint, c.ownLand, c.neutralLand, c.otherLand);
+                     c.noPoint, c.ownLand, c.neutralLand, c.otherLand, c.condFilled,
+                     c.condPoints);
     }
 }
 

@@ -203,3 +203,5 @@ lv3_int_wil_3,level:self::3|attr:self:int:3|attr:self:wil:3,"уровень 3 и
 lv3_cha_2,level:self::3|attr:self:cha:2,уровень 3 и выше; харизма не ниже 2
 lv5_int_wil_3,level:self::5|attr:self:int:3|attr:self:wil:3,"уровень 5 и выше; интеллект не ниже 3, воля не ниже 3"
 lv3_smart_6,level:self::3|attr:self:int:6,уровень 3 и выше; интеллект не ниже 6
+is_olga,persona:self:olga_medic:1,запись — анкета olga_medic (врач Ольга Дмитриевна): точка медпункта этажа 0 ставит под неё тело
+partner_is_olga,persona:partner:olga_medic:1,собеседник — анкета olga_medic (врач Ольга Дмитриевна)

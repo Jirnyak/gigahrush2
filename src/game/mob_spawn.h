@@ -49,6 +49,8 @@ struct EmbodyCensus {
     std::uint32_t neutralLand = 0;
     std::uint32_t otherLand = 0;
     std::uint32_t noPoint = 0;
+    std::uint32_t condPoints = 0;
+    std::uint32_t condFilled = 0;
     bool seatedPlaced = false;
 };
 

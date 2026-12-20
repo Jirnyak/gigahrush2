@@ -72,6 +72,7 @@ SpawnWho                     # hub_zero,khrushi
 kNoRoom                      # blame,khrushi,padic
 kRoomTagHermetic             # blame
 room_declare                 # blame,khrushi,padic
+spawn_cond                   # hub_zero
 spawn_fit                    # hub_zero,khrushi
 spawn_point                  # hub_zero,khrushi
 
