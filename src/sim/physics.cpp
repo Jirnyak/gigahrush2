@@ -223,36 +223,16 @@ CellType struck_atom(const World& w, const vec3& pos, const vec3& half, int comp
     return kCellAir;
 }
 
-// Атом ступени + скин: повторный свип обязан пройти верх ступени, а не упереться в её кромку
-constexpr float kStepRise = kVoxelSize + kContactSkin;
-constexpr float kStepGainEps = 1e-4f;
-
-bool sweep_axis_walk(const World& w, vec3& pos, vec3 half, int comp,
-                     float delta, bool canStep, int upComp, float upSign) {
-    vec3 flush = pos;
-    const bool hit = sweep_axis(w, flush, half, comp, delta);
-    if (!hit || !canStep || comp == upComp) {
-        pos = flush;
-        return hit;
+bool touching_any_face(const World& w, const vec3& pos, const vec3& half) {
+    constexpr float kProbe = 2.0f * kContactSkin;
+    for (int comp = 0; comp < 3; ++comp) {
+        for (int side = -1; side <= 1; side += 2) {
+            vec3 p = pos;
+            vec_axis(p, comp) += static_cast<float>(side) * kProbe;
+            if (aabb_overlaps_solid(w, p, half)) return true;
+        }
     }
-
-    vec3 lifted = pos;
-    if (sweep_axis(w, lifted, half, upComp, kStepRise * upSign)) {
-        pos = flush; // no headroom above — nothing to step onto
-        return true;
-    }
-    const bool hitLifted = sweep_axis(w, lifted, half, comp, delta);
-    const float dir = delta > 0.0f ? 1.0f : -1.0f;
-    const float gain =
-        (vec_axis(lifted, comp) - vec_axis(flush, comp)) * dir;
-    if (gain <= kStepGainEps) {
-        pos = flush; // a real wall, not a one-atom step
-        return true;
-    }
-    // Settle flush onto the step; the landing is this sweep's own clamp.
-    sweep_axis(w, lifted, half, upComp, -kStepRise * upSign);
-    pos = lifted;
-    return hitLifted;
+    return false;
 }
 
 bool touching_tangential(const World& w, const vec3& pos, const vec3& half,
@@ -370,7 +350,6 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 vel.v = vec3{0.0f, 0.0f, 0.0f};
             }
             World& w = stack.layer(tr.layer);
-            CarriedVelocity& carried = reg.get_or_emplace<CarriedVelocity>(e);
 
             if (reg.all_of<NoClip>(e)) {
                 if (auto* g = reg.try_get<GravityAffected>(e))
@@ -379,7 +358,6 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 tr.pos.x = wrapf(tr.pos.x, kWorldExtent);
                 tr.pos.y = wrapf(tr.pos.y, kWorldExtent);
                 tr.pos.z = wrapf(tr.pos.z, kWorldExtent);
-                carried.v = vel.v;
                 continue;
             }
 
@@ -401,15 +379,16 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                     if (t > 0.0f) tr.pos += d * (std::min(t, kVoxelSize) / t);
                 }
                 tr.pos = wrap_pos(tr.pos, kWorldExtent);
-                vel.v = vec3{0.0f, 0.0f, 0.0f}; // в тверди падение копилось бы и выстрелило телом на выходе
-                carried.v = vel.v;
+                vel.v = vec3{0.0f, 0.0f, 0.0f};
                 continue;
             }
 
             vec3 up{0, 0, 1};
             bool hasGravity = false;
-            float gMag = 0.0f; // |g| тела — знаменатель веса в законе подъёма
-            if (auto* g = reg.try_get<GravityAffected>(e)) {
+            float gMag = 0.0f;
+            float frac = 0.0f;
+            auto* g = reg.try_get<GravityAffected>(e);
+            if (g != nullptr) {
                 const float gScale = std::isfinite(g->scale) ? g->scale : 1.0f;
                 vec3 accel = w.gravity().at(tr.pos) * gScale;
                 const float a2 = dot(accel, accel);
@@ -420,7 +399,7 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                     vel.v += accel * h;
                 }
 
-                const float frac = liquid_frac_at(
+                frac = liquid_frac_at(
                     w, macro_index(
                            wrap_macro(static_cast<int>(
                                std::floor(tr.pos.x / kCellSize))),
@@ -449,65 +428,94 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 reg.all_of<Mass>(e) ? reg.get<const Mass>(e).kg : Mass{}.kg;
             air_drag_step(vel.v, drag_q(half, kg), h);
 
-            // The dominant axis of "up", shared by the auto-step, the climb
-            // and the ground check below.
             float ax = std::fabs(up.x), ay = std::fabs(up.y),
                   az = std::fabs(up.z);
             int upComp = (az >= ax && az >= ay) ? 2 : (ay >= ax) ? 1 : 0;
-            float upSign = vec_axis(up, upComp) >= 0.0f ? 1.0f : -1.0f;
 
-            // После тяжести и сопротивления: подъём заменяет их вклад по оси вверх, а не складывается с ним
             Climb* climb = reg.try_get<Climb>(e);
             bool climbNow = false;
+            float climbForce = 0.0f;
             if (climb != nullptr) {
                 if (s == 0) climb->rate = 0.0f;
-                float force = 0.0f;
                 if (hasGravity && climb->drive > 0.0f) {
                     if (climb->hit && climb->ledge > 0) {
                         if (climb->ledge <= kStepAtoms)
-                            force = climb->legs;
-                        if (force <= 0.0f && climb->pressed) force = climb->grip;
+                            climbForce = climb->legs;
+                        if (climbForce <= 0.0f && climb->pressed)
+                            climbForce = climb->grip;
                     }
-                    if (force <= 0.0f && climb->up &&
+                    if (climbForce <= 0.0f && climb->up &&
                         touching_tangential(w, tr.pos, half, upComp))
-                        force = climb->grip;
+                        climbForce = climb->grip;
                 }
                 const float weight = kg * gMag;
-                if (force > 0.0f && weight > 0.0f) {
-                    const float rate =
-                        climb->drive * std::min(1.0f, force / weight);
+                if (climbForce > weight && kg > 0.0f) {
+                    const float curUp = dot(vel.v, up);
+                    const float dv = climb->drive - curUp;
+                    const float cap = (climbForce / kg) * h;
+                    const float add = dv > 0.0f ? (dv < cap ? dv : cap) : 0.0f;
+                    const float nextUp = curUp + add;
+                    vel.v = vel.v - up * curUp + up * nextUp;
                     climbNow = true;
-                    vel.v = vel.v - up * dot(vel.v, up) + up * rate;
-                    climb->rate = rate;
+                    climb->rate = nextUp > 0.0f ? nextUp : 0.0f;
                 } else if (climb->rising) {
-                    // Подъём кончился — без баллистики: тело перестало
-                    // толкаться, и скорость подъёма не уносит его вверх.
                     const float vu = dot(vel.v, up);
                     if (vu > 0.0f) vel.v = vel.v - up * vu;
+                }
+
+                constexpr float kGroundFriction = 1.6f;
+                constexpr float kWetGripFloor = 0.35f;
+                float tanForce = 0.0f;
+                if (climb->legs > 0.0f && kg > 0.0f) {
+                    if (hasGravity) {
+                        const float wet = std::clamp(frac, 0.0f, 1.0f);
+                        const bool onGround = g != nullptr && g->grounded;
+                        if (onGround) {
+                            const float hold = kGroundFriction * weight *
+                                               (1.0f - (1.0f - kWetGripFloor) * wet);
+                            tanForce = std::min(climb->legs, hold);
+                        } else if (climbNow || climb->rising) {
+                            tanForce = climbForce > 0.0f ? climbForce : climb->legs;
+                        } else if (wet > 0.0f) {
+                            tanForce = std::min(climb->legs,
+                                                kGroundFriction * kWetGripFloor * wet * weight);
+                        }
+                    } else if (touching_any_face(w, tr.pos, half)) {
+                        tanForce = climb->legs;
+                    }
+                }
+                if (tanForce > 0.0f) {
+                    const vec3 vTan = hasGravity ? (vel.v - up * dot(vel.v, up)) : vel.v;
+                    const vec3 wTan = hasGravity
+                                          ? (climb->wishVel - up * dot(climb->wishVel, up))
+                                          : climb->wishVel;
+                    const vec3 dv = wTan - vTan;
+                    const float dvLen = length(dv);
+                    const float cap = (tanForce / kg) * h;
+                    if (dvLen <= cap)
+                        vel.v += dv;
+                    else if (dvLen > 0.0f)
+                        vel.v += dv * (cap / dvLen);
                 }
                 climb->rising = climbNow;
             }
 
             bool movingDown = dot(vel.v, up) <= 0.0f;
 
-            auto* g = reg.try_get<GravityAffected>(e);
-            const bool canStep = g && g->grounded && climb == nullptr;
-
-            // Касательный ход, который тело ХОТЕЛО сделать в этом подшаге, —
-            // мера упора лазанья ниже (до свипов: удар обнулит скорость).
             const vec3 posBefore = tr.pos;
-            const vec3 wishTan = (vel.v - up * dot(vel.v, up)) * h;
+            const vec3 wishBase = (climb != nullptr && dot(climb->wishVel, climb->wishVel) > 1e-8f)
+                                      ? climb->wishVel
+                                      : vel.v;
+            const vec3 wishTan = (wishBase - up * dot(wishBase, up)) * h;
 
-            // Касательные оси первыми, ось тяжести последней — одинаково для всех 6 GravityFrame
             const int tanA = (upComp == 0) ? 1 : 0;
             const int tanB = (upComp == 2) ? 1 : 2;
             const int order[3] = {tanA, tanB, upComp};
             bool hitAxis[3] = {false, false, false};
             for (int k = 0; k < 3; ++k) {
                 const int comp = order[k];
-                hitAxis[comp] = sweep_axis_walk(w, tr.pos, half, comp,
-                                                vec_axis(vel.v, comp) * h,
-                                                canStep, upComp, upSign);
+                hitAxis[comp] = sweep_axis(w, tr.pos, half, comp,
+                                           vec_axis(vel.v, comp) * h);
             }
             const bool hitX = hitAxis[0];
             const bool hitY = hitAxis[1];
@@ -520,9 +528,7 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 for (int c = 0; c < 3; ++c) {
                     if (!hitAxis[c]) continue;
                     const float now = vec_axis(vel.v, c);
-                    const float was = vec_axis(carried.v, c);
-                    if (!(now * was > 0.0f)) continue;
-                    const float k = std::min(std::fabs(now), std::fabs(was));
+                    const float k = std::fabs(now);
                     killed2 += k * k;
                     if (k > strongest) {
                         strongest = k;
@@ -555,8 +561,6 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 climb->hit = tanHit;
                 climb->pressed = tanHit && dot(movedTan, movedTan) <
                                                0.25f * dot(wishTan, wishTan);
-                // Край меряется на ФРОНТЕ удара и держится, пока удар длится:
-                // поднимающееся тело его не перемеряет.
                 if (!tanHit)
                     climb->ledge = 0;
                 else if (!wasHit)
@@ -565,11 +569,10 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 if (s == steps - 1) {
                     climb->drive = 0.0f;
                     climb->up = false;
+                    climb->wishVel = vec3{0.0f, 0.0f, 0.0f};
                 }
             }
 
-            // Ground check: a collision on the axis most aligned with "up",
-            // while descending under active gravity, means we stand on solid.
             if (g) {
                 bool upAxisHit = upComp == 2 ? hitZ : upComp == 1 ? hitY : hitX;
                 g->grounded = hasGravity && upAxisHit && movingDown;
@@ -578,7 +581,6 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
             tr.pos.x = wrapf(tr.pos.x, kWorldExtent);
             tr.pos.y = wrapf(tr.pos.y, kWorldExtent);
             tr.pos.z = wrapf(tr.pos.z, kWorldExtent);
-            carried.v = vel.v;
         }
     }
     return nonFinite;
