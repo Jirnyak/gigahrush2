@@ -6,4 +6,4 @@ samosbor_meat,shift,56,all,,anomaly,anomaly:meat,138,26,красный биол�
 samosbor_maronary,shift,16,all,,anomaly,anomaly:maronary,98,16,маронарий: редкий и короткий
 samosbor_istotit,shift,12,all,,anomaly,anomaly:istotit,110,18,истотит: самый редкий
 samosbor_veretar,shift,16,all,,anomaly,anomaly:veretar,115,20,веретар: редкий
-lock,shift,200,all,,anomaly,anomaly:lock,60,2,"замок: раз в смену на каждом этаже с шансом 200 из 1000 где-то падает ключ, и ближайший к нему ящик заперт; ключ ищется в двух клетках от места рождения"
+lock,shift,200,all,,anomaly,anomaly:lock,60,6,замок: раз в смену на каждом этаже с шансом 200 из 1000 запирает один ящик; ключ лежит не дальше 6 клеток (12 м) от него — в соседней комнате или коридоре; большое число даёт ключ где угодно

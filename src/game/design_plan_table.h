@@ -35,7 +35,7 @@ inline constexpr std::array<DesignPlanRow, kDesignPlanCount> kDesignPlan = {{
     {0ull, Deed{ObjectRef{ObjectKind::Anomaly, 0, 0, 4u}, 16u, 24}, 0x2A1F8D77u, 98u * kSimHz, kNoCond, 16, kDesignAllFloors, DesignWhen::Shift},  // samosbor_maronary
     {0ull, Deed{ObjectRef{ObjectKind::Anomaly, 0, 0, 5u}, 18u, 24}, 0xE983FA68u, 110u * kSimHz, kNoCond, 12, kDesignAllFloors, DesignWhen::Shift},  // samosbor_istotit
     {0ull, Deed{ObjectRef{ObjectKind::Anomaly, 0, 0, 6u}, 20u, 24}, 0x44FF26D9u, 115u * kSimHz, kNoCond, 16, kDesignAllFloors, DesignWhen::Shift},  // samosbor_veretar
-    {0ull, Deed{ObjectRef{ObjectKind::Anomaly, 0, 0, 7u}, 2u, 24}, 0xEF0D7842u, 60u * kSimHz, kNoCond, 200, kDesignAllFloors, DesignWhen::Shift},  // lock
+    {0ull, Deed{ObjectRef{ObjectKind::Anomaly, 0, 0, 7u}, 6u, 24}, 0xEF0D7842u, 60u * kSimHz, kNoCond, 200, kDesignAllFloors, DesignWhen::Shift},  // lock
 }};
 
 } // namespace giga::game

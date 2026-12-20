@@ -447,13 +447,13 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
             }
         }
 
-        std::uint8_t victimLevel = 1;
+        RpgStats victimSheet{};
         if (const MobRef* m = reg.try_get<MobRef>(e)) {
             kind = m->kind;
         } else if (const RpgStats* vs = reg.try_get<const RpgStats>(e)) {
-            victimLevel = vs->level;
+            victimSheet = *vs;
         } else if (victim != kInvalidNpc && pool.valid(victim)) {
-            victimLevel = pool.level(victim);
+            victimSheet = pool.rpg(victim);
         }
 
         bus.publish(EventType::NpcDied, victim, kind,
@@ -463,7 +463,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                 d.killer == e ? 0u
                 : kind != 0xFFu
                     ? xp_for_monster_kill(static_cast<MobKind>(kind))
-                    : xp_for_npc_kill(victimLevel);
+                    : xp_for_npc_kill(victimSheet);
             deed_publish(bus, kVerbKill, d.killer, victimHandle, vt->pos, tick, price);
         }
 

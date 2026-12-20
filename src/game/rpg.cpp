@@ -32,14 +32,8 @@ std::uint16_t round_u16(float v) {
     return static_cast<std::uint16_t>(r > 65535 ? 65535 : r);
 }
 
-// base * (1 + 0.22*(level-1)), rounded — the shared curve of every kill price.
-std::uint32_t scale_kill_xp(std::uint32_t base, std::uint8_t level) {
-    const std::uint8_t lv = level < 1 ? 1 : level;
-    const float v = static_cast<float>(base) *
-                    (1.0f + 0.22f * (static_cast<float>(lv) - 1.0f));
-    const float r = v + 0.5f;
-    return r > 4294967040.0f ? 4294967040u : static_cast<std::uint32_t>(r);
-}
+// убийца берёт десятую долю опыта, накопленного жертвой, сверх цены самого деяния
+constexpr std::uint64_t kKillShareDiv = 10;
 
 // прирост листа поднимает и текущий HP до нового листового потолка: колонки-
 // носителя максимума больше нет ([npcs.md]) — максимум всегда вычисляется из rpg_
@@ -299,8 +293,12 @@ std::uint32_t xp_for_monster_kill(MobKind kind) {
     return kMobTable[static_cast<std::size_t>(kind)].killXp;
 }
 
-std::uint32_t xp_for_npc_kill(std::uint8_t npcLevel) {
-    return scale_kill_xp(kVerbXp[kVerbKill], npcLevel);
+std::uint32_t xp_for_npc_kill(const RpgStats& victim) {
+    std::uint64_t earned = victim.xp;
+    for (std::uint32_t l = 2; l <= victim.level; ++l)
+        earned += xp_for_level(static_cast<std::uint8_t>(l));
+    const std::uint64_t price = kVerbXp[kVerbKill] + earned / kKillShareDiv;
+    return price > 0xFFFFFFFFull ? 0xFFFFFFFFu : static_cast<std::uint32_t>(price);
 }
 
 XpAward award_xp(RpgStats& r, std::uint32_t amount,

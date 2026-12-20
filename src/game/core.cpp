@@ -230,9 +230,9 @@ void step_anomalies(Core& c) {
                                            sp.at, sp.count, now);
     t.spawnRefused = sp.refused;
     for (std::uint32_t i = 0; i < lk.count; ++i)
-        (void)loot_lock(f.reg, c.tower.itemInstances, f.layer, f.number,
+        (void)loot_lock(f.reg, c.tower.itemInstances, w, f.layer, f.number,
                         static_cast<InteractId>(kAnomalies[lk.row[i]].interact), lk.row[i],
-                        lk.key[i]);
+                        lk.near[i], lk.reach[i], lk.seed[i]);
     anomaly_pay_debt(c, seed);
 }
 

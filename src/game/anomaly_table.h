@@ -33,7 +33,7 @@ inline constexpr std::array<AnomalyDef, kAnomalyCount> kAnomalies = {{
     {"maronary", "Маронарий", "знакомые вещи в руках кажутся чужими, волна проходит короче", AnomalyMode::Called, 65535u},
     {"istotit", "Истотит", "гермы срываются раньше, за дверью теснее, чем людей в коридоре", AnomalyMode::Called, 65535u},
     {"veretar", "Веретар", "вещи и люди исчезают без следа, оставляя тёплый белый песок", AnomalyMode::Called, 65535u},
-    {"lock", "Замок", "ближайший ящик заперт, его ключ лежит на виду", AnomalyMode::Called, 24u},
+    {"lock", "Замок", "ближайший ящик заперт, его ключ лежит неподалёку", AnomalyMode::Called, 24u},
 }};
 
 inline constexpr std::array<std::uint32_t, kAnomalyModeCount> kAnomalyModeMask = {{

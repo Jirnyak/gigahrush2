@@ -132,7 +132,7 @@ std::int16_t melee_damage(const RpgStats& r, ItemId weaponId,
                           std::int16_t weaponDamage, std::uint16_t meleeE3);
 
 std::uint32_t xp_for_monster_kill(MobKind kind);
-std::uint32_t xp_for_npc_kill(std::uint8_t npcLevel);
+std::uint32_t xp_for_npc_kill(const RpgStats& victim);
 
 // What one `award_xp` call did. Returned rather than pushed to a message log,
 // because `giga_game` has no HUD — the caller turns this into a feed line.

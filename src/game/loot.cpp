@@ -26,6 +26,8 @@
 #include "game/ranged_table.h"
 #include "game/room_supply.h"
 #include "game/tier.h"
+#include "sim/cell_bins.h"
+#include "world/world.h"
 #include "world/types.h"
 
 
@@ -299,23 +301,27 @@ std::uint32_t drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& st
     return static_cast<std::uint32_t>(fallen.size());
 }
 
-bool loot_lock(Registry& reg, ItemInstances& inst, LayerId layer, int floor,
-               InteractId lock, std::uint32_t anomaly, Place key) {
+// проб клетки под ключ: куб вокруг ящика наполовину твёрд, восемь проб находят воздух 255 раз из 256
+constexpr std::uint32_t kKeyTries = 8;
+
+bool loot_lock(Registry& reg, ItemInstances& inst, const World& world, LayerId layer,
+               int floor, InteractId lock, std::uint32_t anomaly, Place near,
+               std::uint32_t reach, std::uint32_t seed) {
     if (!interact_valid(lock) || interact_def(lock).needItem == 0) return false;
-    const std::size_t cell = place_cell(key);
-    const int atom = place_atom(key);
-    const auto metres = [](std::size_t c, int a) {
+    const auto metres = [](int c, int a) {
         return (static_cast<float>(c) + (static_cast<float>(a) + 0.5f) / kSubDim) * kCellSize;
     };
-    const vec3 at{metres(cell % kMacroDim, atom % kSubDim),
-                  metres(cell / kMacroDim % kMacroDim, atom / kSubDim % kSubDim),
-                  metres(cell / kMacroDim / kMacroDim, atom / kSubDim / kSubDim)};
+    const int nc = static_cast<int>(place_cell(near));
+    const int na = place_atom(near);
+    const vec3 from{metres(nc % kMacroDim, na % kSubDim),
+                    metres(nc / kMacroDim % kMacroDim, na / kSubDim % kSubDim),
+                    metres(nc / kMacroDim / kMacroDim, na / kSubDim / kSubDim)};
     Entity box = entt::null;
     float best = 0.0f;
     for (auto [e, c, t] :
          reg.view<const Container, const Transform>(entt::exclude<Corpse, NeedItem>).each()) {
         if (t.layer != layer) continue;
-        const float d2 = wrap_dist2(at, t.pos, kWorldExtent);
+        const float d2 = wrap_dist2(from, t.pos, kWorldExtent);
         if (box == entt::null || d2 < best) {
             box = e;
             best = d2;
@@ -326,6 +332,21 @@ bool loot_lock(Registry& reg, ItemInstances& inst, LayerId layer, int floor,
         item_born(inst, item_of_row(interact_def(lock).needItem),
                   ObjectRef{ObjectKind::Anomaly, 0, static_cast<std::int16_t>(floor), anomaly});
     if (item == kInvalidItem) return false;
+    const vec3 home = reg.get<const Transform>(box).pos;
+    vec3 at = home;
+    const int span = 2 * static_cast<int>(reach) + 1;
+    for (std::uint32_t k = 0; k < kKeyTries; ++k) {
+        const std::uint32_t h = hash2(seed ^ 0x6B657973u, k);
+        const int x = wrap_macro(cell_coord(home.x) - static_cast<int>(reach) +
+                                 static_cast<int>(h % static_cast<std::uint32_t>(span)));
+        const int y = wrap_macro(cell_coord(home.y) - static_cast<int>(reach) +
+                                 static_cast<int>((h >> 10) % static_cast<std::uint32_t>(span)));
+        const int z = wrap_macro(cell_coord(home.z) - static_cast<int>(reach) +
+                                 static_cast<int>((h >> 20) % static_cast<std::uint32_t>(span)));
+        if (!world.grid().mask(x, y, z).empty()) continue;
+        at = vec3{metres(x, kSubDim / 2), metres(y, kSubDim / 2), metres(z, kSubDim / 2)};
+        break;
+    }
     if (container_lock(reg, box) == kNoCond)
         for (const ItemSlot& s : reg.get<const Container>(box).inv.slots)
             if (item_valid(s.item) && s.count > 0)
@@ -333,8 +354,9 @@ bool loot_lock(Registry& reg, ItemInstances& inst, LayerId layer, int floor,
     attach_prop_interact(reg, box, lock);
     reg.emplace_or_replace<NeedItem>(box, NeedItem{item});
     spawn_pickup(reg, layer, at, item, 1);
-    std::fprintf(stderr, "[замок] этаж %d: ящик заперт в %.1f м от ключа № %u\n", floor,
-                 static_cast<double>(std::sqrt(best)), static_cast<unsigned>(item_inst(item)));
+    std::fprintf(stderr, "[замок] этаж %d: ящик заперт, ключ № %u в %.1f м от него\n", floor,
+                 static_cast<unsigned>(item_inst(item)),
+                 static_cast<double>(std::sqrt(wrap_dist2(at, home, kWorldExtent))));
     return true;
 }
 

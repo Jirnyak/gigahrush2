@@ -30,7 +30,9 @@ struct AnomalySpawns {
 inline constexpr std::uint32_t kAnomalyLockBudget = kAnomalySpawnBudget;
 
 struct AnomalyLocks {
-    Place key[kAnomalyLockBudget] = {};
+    Place near[kAnomalyLockBudget] = {};
+    std::uint32_t reach[kAnomalyLockBudget] = {};
+    std::uint32_t seed[kAnomalyLockBudget] = {};
     std::uint8_t row[kAnomalyLockBudget] = {};
     std::uint32_t count = 0;
     std::uint32_t refused = 0;
@@ -94,13 +96,15 @@ inline bool anomaly_spawn(AnomalyCall& a, Place at, std::uint16_t fit) {
     return true;
 }
 
-inline bool anomaly_lock(AnomalyCall& a, Place key) {
+inline bool anomaly_lock(AnomalyCall& a, Place near, std::uint32_t reach) {
     AnomalyLocks& l = *a.locks;
     if (l.count >= kAnomalyLockBudget) {
         ++l.refused;
         return false;
     }
-    l.key[l.count] = key;
+    l.near[l.count] = near;
+    l.reach[l.count] = reach;
+    l.seed[l.count] = a.seed;
     l.row[l.count++] = a.row;
     return true;
 }
