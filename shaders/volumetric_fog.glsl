@@ -159,9 +159,7 @@ vec3 bounce_light(vec3 P, vec3 N, vec3 albedo, float wrapPeriod) {
     uint cellIdx = light_cell_index(pSample);
     uint n = min(uGridCells[cellIdx].count, min(kLightCellSlots, 16u));
     vec3 sum = vec3(0.0);
-#ifdef GIGA_BOUNCE_OCCLUDER
     uint occBudget = 3u;
-#endif
     for (uint k = 0u; k < n; ++k) {
         uint lightIdx = uGridCells[cellIdx].lightIndices[k];
         if (lightIdx >= uPointLightCount) continue;
@@ -184,12 +182,10 @@ vec3 bounce_light(vec3 P, vec3 N, vec3 albedo, float wrapPeriod) {
         float coneB = mix(spot_flux_fraction(lt.dirCone),
                           spot_factor(lt.dirCone, -L, d), 0.20);
         float att = a * a * coneB * ang;
-#ifdef GIGA_BOUNCE_OCCLUDER
         if (occBudget > 0u && att * lt.colorIntensity.w > 1e-3) {
             occBudget--;
             if (giga_shadow(pSample, L, d - 0.26) <= 0.0) continue;
         }
-#endif
         sum += lt.colorIntensity.rgb * (lt.colorIntensity.w * att);
     }
     return sum;
