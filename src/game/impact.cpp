@@ -25,8 +25,6 @@ namespace giga::game {
 
 namespace {
 
-constexpr std::uint16_t kMaxShellImpactPower =
-    std::numeric_limits<std::uint16_t>::max();
 constexpr std::int16_t kMaxImpactDamage =
     std::numeric_limits<std::int16_t>::max();
 
@@ -123,22 +121,6 @@ std::uint32_t impact_sound(Registry& reg, NoiseField& noise,
 
 }
 
-static std::uint16_t shell_impact_power(CellType shell, float speed) {
-    if (shell >= kMatCount || !std::isfinite(speed) || !(speed > 0.0f)) return 0u;
-    const float atomKg = kMatDensity[shell] * kVoxelSize * kVoxelSize * kVoxelSize;
-    if (!std::isfinite(atomKg) || !(atomKg > 0.0f)) return 0u;
-    const float p = kImpactHpPerJoule * 0.5f * atomKg * speed * speed;
-    if (!(p > 0.0f)) return 0u;
-    constexpr float kMaxPowerF = static_cast<float>(kMaxShellImpactPower);
-    return (!std::isfinite(p) || p >= kMaxPowerF)
-               ? kMaxShellImpactPower
-               : static_cast<std::uint16_t>(p);
-}
-
-static bool shell_breaks_on_impact(CellType shell, float speed, std::uint32_t roll) {
-    return carve_roll(roll, shell_impact_power(shell, speed),
-                      material_hardness(shell));
-}
 
 std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
                                  ParticleBurstQueue* particles,
@@ -163,19 +145,17 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
             if (const PropOf* po = reg.try_get<const PropOf>(e);
                 po && prop_valid(po->id) && !reg.all_of<ChargeArmed>(e)) {
                 const PropDef& pd = prop_def(po->id);
-                if (prop_has_filling(pd) ||
-                    pd.fallMode == static_cast<std::uint8_t>(PropFallMode::GpuHandoff)) {
-                    const CellType shell = static_cast<CellType>(pd.matId);
-                    const std::uint32_t h = static_cast<std::uint32_t>(
-                        entt::to_integral(e)) ^ std::bit_cast<std::uint32_t>(speed);
-                    if (shell_breaks_on_impact(shell, speed,
-                                               carve_hash(h, pd.matId, 0u))) {
-                        reg.emplace<ChargeArmed>(
-                            e, ChargeArmed{0u, entt::null,
-                                           static_cast<std::uint8_t>(
-                                               DamageChannel::Kinetic)});
-                        ++hurt;
-                    }
+                const Mass* pm = reg.try_get<const Mass>(e);
+                const float kg = pm != nullptr ? pm->kg : static_cast<float>(pd.massG) * 1e-3f;
+                const std::uint32_t h = static_cast<std::uint32_t>(
+                    entt::to_integral(e)) ^ std::bit_cast<std::uint32_t>(speed);
+                if (carve_roll(carve_hash(h, pd.matId, 0u),
+                               strike_power(0.5f * kg * speed * speed, 0.0f),
+                               material_hardness(static_cast<CellType>(pd.matId)))) {
+                    reg.emplace<ChargeArmed>(
+                        e, ChargeArmed{0u, entt::null,
+                                       static_cast<std::uint8_t>(DamageChannel::Kinetic)});
+                    ++hurt;
                 }
             }
             continue;

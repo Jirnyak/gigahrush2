@@ -1088,6 +1088,8 @@ static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
 
     static thread_local std::vector<Entity> caughtProps;
     caughtProps.clear();
+    const std::uint32_t propSeed =
+        static_cast<std::uint32_t>(tick) * 0x9e3779b9u ^ seedSalt;
     for (auto p : reg.view<const PropOf, const Transform>()) {
         if (reg.any_of<MobRef, NpcRef, ChargeArmed>(p)) continue;
         const Transform& pt = reg.get<const Transform>(p);
@@ -1095,15 +1097,19 @@ static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
         const PropOf& po = reg.get<const PropOf>(p);
         if (!prop_valid(po.id)) continue;
         const PropDef& pd = prop_def(po.id);
-        if (!prop_has_filling(pd) &&
-            pd.fallMode != static_cast<std::uint8_t>(PropFallMode::GpuHandoff))
-            continue;
         const float dx = wrap_delta_f(at.x, pt.pos.x, kWorldExtent);
         const float dy = wrap_delta_f(at.y, pt.pos.y, kWorldExtent);
         const float dz = wrap_delta_f(at.z, pt.pos.z, kWorldExtent);
-        if (dx * dx + dy * dy + dz * dz > R * R) continue;
         const vec3 seg{dx, dy, dz};
         const float len = std::sqrt(dot(seg, seg));
+        const float halfMin =
+            0.0005f * static_cast<float>(std::min({pd.sizeXMm, pd.sizeYMm, pd.sizeZMm}));
+        const float dAtom = std::max(len - halfMin, 0.0f) / kVoxelSize + 0.5f;
+        const std::uint16_t hardness = material_hardness(static_cast<CellType>(pd.matId));
+        const std::uint16_t power = strike_power(energy, dAtom * dAtom);
+        if (!carve_roll(carve_hash(propSeed, static_cast<std::uint32_t>(entt::to_integral(p)), 1u),
+                        power, hardness))
+            continue;
         if (len > kVoxelSize * 1.05f) {
             const float skip = kVoxelSize * 1.05f / len;
             const vec3 from{at.x + seg.x * skip, at.y + seg.y * skip,

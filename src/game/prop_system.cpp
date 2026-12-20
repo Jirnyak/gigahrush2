@@ -149,11 +149,6 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
     constexpr float kSimpleFallPush = 0.5f;
 
     if (world != nullptr && world->masks().shielded_at(pos)) return;
-    if (mode == PropFallMode::GpuHandoff) {
-        destroy_prop_at(reg, world, prop, impulse, pos, bus, bursts,
-                        matterDirty, seed);
-        return;
-    }
 
     publish_prop_detached(reg, prop, pos, bus);
 
@@ -277,7 +272,7 @@ bool prop_shot(Registry& reg, Entity prop, const vec3& projVel, EventBus& bus,
                 *outBurstProp = prop;
                 return true;
             }
-        } else if (prop_has_filling(d)) {
+        } else if (prop_has_filling(d) || hitMode == PropFallMode::GpuHandoff) {
             destroy_prop_at(reg, world, prop, impulse, hitPos, bus, bursts,
                             dirtyCells, seed);
             return true;
