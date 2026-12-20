@@ -180,7 +180,8 @@ vec3 hit_normal(const SubRayHit& h) {
 
 template <class F>
 void for_each_struck_prop(const Registry& reg, LayerId layer, F&& f) {
-    for (auto b : reg.view<const PropOf, const RigidBody, const Transform>()) {
+    for (auto b : reg.view<const PropOf, const Transform>()) {
+        if (!reg.any_of<RigidBody, StaticPropTag>(b)) continue;
         const PropOf& po = reg.get<const PropOf>(b);
         if (!prop_valid(po.id)) continue;
         const PropDef& pd = prop_def(po.id);
@@ -193,9 +194,9 @@ void for_each_struck_prop(const Registry& reg, LayerId layer, F&& f) {
     }
 }
 
-bool segment_touches(const MacroGrid& grid, const vec3& from, const vec3& seg,
-                     float tWall, bool hitWall, const vec3& at, vec3& hitPos,
-                     float& d2Out) {
+bool segment_touches(const Registry& reg, const MacroGrid& grid, LayerId layer,
+                     Entity cand, const vec3& from, const vec3& seg, float tWall,
+                     bool hitWall, const vec3& at, vec3& hitPos, float& d2Out) {
     const float segLen2 = dot(seg, seg);
     const vec3 rel{wrap_delta_f(from.x, at.x, kWorldExtent),
                    wrap_delta_f(from.y, at.y, kWorldExtent),
@@ -213,7 +214,10 @@ bool segment_touches(const MacroGrid& grid, const vec3& from, const vec3& seg,
     // зонд ровно на tWall лежит в атоме стены, и заслонённым вышло бы всё, что у неё стоит
     const float tProbe = (hitWall && tHit >= tWall) ? tWall * 0.999f : tHit;
     SubRayHit wallBlock;
-    if (sub_march(grid, from + seg * tProbe, from + rel, wallBlock)) return false;
+    Entity blocker = entt::null;
+    if (solid_march(reg, grid, layer, from + seg * tProbe, from + rel, wallBlock, blocker) &&
+        !(wallBlock.pinned && blocker == cand))
+        return false;
     hitPos = vec3{wrapf(from.x + closest.x, kWorldExtent),
                   wrapf(from.y + closest.y, kWorldExtent),
                   wrapf(from.z + closest.z, kWorldExtent)};
@@ -298,7 +302,7 @@ bool land_pinned_prop(Registry& reg, const HitSinks& s, Entity prop, const vec3&
     return hit;
 }
 
-bool land_free_prop(Registry& reg, const HitSinks& s, Entity prop, const vec3& at,
+bool land_struck_prop(Registry& reg, const HitSinks& s, Entity prop, const vec3& at,
                     std::int16_t dmg, const StrikeForm& form, Entity source,
                     std::uint32_t seed) {
     if (prop_withstands(reg, s, prop, at, dmg, form, source, seed)) return true;
@@ -1272,7 +1276,8 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                 const vec3& cp = reg.get<const Transform>(cand).pos;
                 vec3 hitPos{};
                 float d2 = 0.0f;
-                if (!segment_touches(grid, prevPos, seg, tWall, hitWall, cp, hitPos, d2))
+                if (!segment_touches(reg, grid, layer, cand, prevPos, seg, tWall, hitWall, cp,
+                                     hitPos, d2))
                     return;
                 if (d2 <= bestD2) {
                     bestD2 = d2;
@@ -1398,7 +1403,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         } else if (h.other != entt::null && reg.valid(h.other)) {
             if (const PropOf* po = reg.try_get<PropOf>(h.other);
                 po && prop_valid(po->id) && !reg.any_of<MobRef, NpcRef>(h.other)) {
-                landed = land_free_prop(reg, sinks, h.other, h.impactPos, h.dmg,
+                landed = land_struck_prop(reg, sinks, h.other, h.impactPos, h.dmg,
                                         kBulletStrike, h.source, seed);
             } else {
                 const LandCtx land{&grid, particles, &stack.layer(layer).gravity(), stainOf,
@@ -1860,8 +1865,8 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
 
             SubRayHit wall;
             Entity pinProp = entt::null;
-            Entity freeProp = entt::null;
-            vec3 freeAt{0.0f, 0.0f, 0.0f};
+            Entity struckProp = entt::null;
+            vec3 struckAt{0.0f, 0.0f, 0.0f};
             if (best == entt::null) {
                 if (grid == nullptr || sinks.world == nullptr) continue;
                 const vec3 to{eye.x + fwd.x * reach, eye.y + fwd.y * reach,
@@ -1873,16 +1878,17 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                     for_each_struck_prop(reg, layer, [&](Entity p, const vec3& at) {
                         vec3 hitPos{};
                         float d2 = 0.0f;
-                        if (!segment_touches(*grid, eye, seg, hitSolid ? wall.t : 1.0f, hitSolid,
-                                             at, hitPos, d2) ||
+                        if (!segment_touches(reg, *grid, layer, p, eye, seg,
+                                             hitSolid ? wall.t : 1.0f, hitSolid, at, hitPos,
+                                             d2) ||
                             d2 > propD2)
                             return;
                         propD2 = d2;
-                        freeProp = p;
-                        freeAt = hitPos;
+                        struckProp = p;
+                        struckAt = hitPos;
                     });
                 }
-                if (freeProp == entt::null && !hitSolid) continue;
+                if (struckProp == entt::null && !hitSolid) continue;
             }
 
             if (rs != nullptr) {
@@ -1922,8 +1928,8 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                     static_cast<std::uint32_t>(entt::to_integral(self));
                 const vec3 swingVel = fwd * 8.0f;
                 bool struck = false;
-                if (freeProp != entt::null) {
-                    struck = land_free_prop(reg, sinks, freeProp, freeAt, swingDmg,
+                if (struckProp != entt::null) {
+                    struck = land_struck_prop(reg, sinks, struckProp, struckAt, swingDmg,
                                             kHandStrike, self, seed);
                 } else if (wall.pinned) {
                     struck = land_pinned_prop(reg, sinks, pinProp, swingVel, swingDmg,
