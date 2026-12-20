@@ -19,8 +19,8 @@ struct CondView {
 
 struct CondCtx {
     const CondView* view = nullptr;
-    Entity self = entt::null;
-    Entity partner = entt::null;
+    CondWho self{};
+    CondWho partner{};
     ItemId item = kInvalidItem;
     std::int32_t amount = 0;
     // этаж контекста — читается атомом ChronicleFloor (сирена-навес, Б27);

@@ -87,7 +87,7 @@ float body_quantity(const Registry& reg, Entity e, Quantity q, std::uint64_t tic
             if (d.when == kNoCond || d.quantity != q ||
                 (d.op != EffectOp::Pct && d.op != EffectOp::Inv))
                 continue;
-            if (view == nullptr || !cond_holds_body(*view, d.when, e))
+            if (view == nullptr || !cond_holds_body(*view, d.when, CondWho{e}))
                 held.bits[w] &= ~(std::uint64_t{1} << bit);
         }
     return held_quantity(reg.try_get<const RpgStats>(e), held, q);

@@ -34,6 +34,11 @@ constexpr bool cond_atom_on_body_rung(CondAtomKind k) {
     return k != CondAtomKind::None && k < CondAtomKind::BodyRungEnd;
 }
 
+constexpr bool cond_atom_of_record(CondAtomKind k) {
+    return k == CondAtomKind::Bag || k == CondAtomKind::Attr || k == CondAtomKind::Level ||
+           k == CondAtomKind::Perk || k == CondAtomKind::Faction;
+}
+
 enum class CondRole : std::uint8_t {
     Self = 0,
     Partner,

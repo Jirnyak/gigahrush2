@@ -26,16 +26,6 @@ static_assert(std::is_same_v<LayerId, std::uint32_t>);
 
 namespace {
 
-const NpcRef* record_of(const BodyView& v, Entity e) {
-    const NpcRef* ref = v.reg->try_get<NpcRef>(e);
-    return ref != nullptr && npc_ref_current(*v.pool, *ref) ? ref : nullptr;
-}
-
-const Inventory* bag_of(const BodyView& v, Entity e) {
-    const NpcRef* ref = record_of(v, e);
-    return ref != nullptr ? &v.pool->inventory(ref->id) : nullptr;
-}
-
 std::int32_t clamp_count(std::int64_t k) {
     return static_cast<std::int32_t>(k < INT32_MAX ? k : INT32_MAX);
 }
@@ -66,10 +56,16 @@ std::int32_t medium_points(const World& w, const vec3& pos, const vec3& half, Ce
 
 }
 
-bool body_answer(const BodyView& v, const CondAtom& a, Entity who, ItemId ctxItem,
+bool body_answer(const BodyView& v, const CondAtom& a, const CondWho& subject, ItemId ctxItem,
                  std::int32_t& out) {
     out = 0;
-    if (v.reg == nullptr || v.pool == nullptr || !v.reg->valid(who)) return false;
+    NpcId rec = kInvalidNpc;
+    if (!cond_subject(v, subject, rec)) return false;
+    const Entity who = subject.body;
+    if (who == entt::null && !cond_atom_of_record(a.kind)) return false;
+    const Inventory* bag = rec != kInvalidNpc ? &v.pool->inventory(rec) : nullptr;
+    const RpgStats* sheet =
+        who != entt::null ? v.reg->try_get<const RpgStats>(who) : &v.pool->rpg(rec);
     switch (a.kind) {
         case CondAtomKind::Bag: {
             ItemId item = kInvalidItem;
@@ -81,34 +77,37 @@ bool body_answer(const BodyView& v, const CondAtom& a, Entity who, ItemId ctxIte
                 item = ctxItem;
             }
             if (!item_valid(item)) return false;
-            if (const Inventory* inv = bag_of(v, who))
-                out = clamp_count(ofRow ? inventory_count_of_row(*inv, item)
-                                        : inventory_count(*inv, item));
+            if (bag != nullptr)
+                out = clamp_count(ofRow ? inventory_count_of_row(*bag, item)
+                                        : inventory_count(*bag, item));
             return true;
         }
         case CondAtomKind::Attr: {
             if (a.arg >= kAttrCount) return false;
-            if (const RpgStats* r = v.reg->try_get<RpgStats>(who)) {
+            if (sheet != nullptr) {
                 EffectMask held;
-                body_held(*v.reg, &v, who, v.tick != nullptr ? *v.tick : ~std::uint64_t{0}, held);
-                out = static_cast<std::int32_t>(held_quantity(r, held, attr_quantity(a.arg)));
+                if (who != entt::null)
+                    body_held(*v.reg, &v, who, v.tick != nullptr ? *v.tick : ~std::uint64_t{0},
+                              held);
+                else
+                    perk_effects(*sheet, held);
+                out = static_cast<std::int32_t>(held_quantity(sheet, held, attr_quantity(a.arg)));
             }
             return true;
         }
         case CondAtomKind::Level: {
-            if (const RpgStats* r = v.reg->try_get<RpgStats>(who)) out = r->level;
+            if (sheet != nullptr) out = sheet->level;
             return true;
         }
         case CondAtomKind::Perk: {
             if (a.arg >= kPerkCount) return false;
-            if (const RpgStats* r = v.reg->try_get<RpgStats>(who))
-                out = has_perk(*r, static_cast<PerkId>(a.arg)) ? 1 : 0;
+            if (sheet != nullptr) out = has_perk(*sheet, static_cast<PerkId>(a.arg)) ? 1 : 0;
             return true;
         }
         case CondAtomKind::Worn: {
             const ItemId row = item_of_row(a.obj.id);
             if (a.obj.kind != ObjectKind::Item || !item_valid(row)) return false;
-            const Inventory* inv = bag_of(v, who);
+            const Inventory* inv = bag;
             const Equipped* eq = v.reg->try_get<Equipped>(who);
             if (inv == nullptr || eq == nullptr) return true;
             for (std::size_t r = 0; r < kPersonSlots; ++r) {
@@ -118,8 +117,7 @@ bool body_answer(const BodyView& v, const CondAtom& a, Entity who, ItemId ctxIte
             return true;
         }
         case CondAtomKind::Faction: {
-            if (const NpcRef* ref = record_of(v, who))
-                out = body_row(*v.pool, ref->id) == a.arg ? 1 : 0;
+            if (rec != kInvalidNpc) out = body_row(*v.pool, rec) == a.arg ? 1 : 0;
             return true;
         }
         case CondAtomKind::Room:
@@ -182,7 +180,7 @@ bool body_answer(const BodyView& v, const CondAtom& a, Entity who, ItemId ctxIte
     return false;
 }
 
-bool cond_holds_body(const BodyView& v, CondId cond, Entity self) {
+bool cond_holds_body(const BodyView& v, CondId cond, const CondWho& self) {
     if (cond == kNoCond) return true;
     if (cond >= kCondCount) return false;
     for (const CondAtom& a : kCondTable[cond].atoms) {

@@ -1686,7 +1686,7 @@ int main(int argc, char** argv) {
                                 }
                             }
                             game::CondCtx speechCond{
-                                &condView, talkerEnt, player,
+                                &condView, {talkerEnt}, {player},
                                 game::kInvalidItem, 0,
                                 static_cast<std::int16_t>(currentFloor)};
                             std::uint16_t lineIdx = game::kSpeechNoLine;
