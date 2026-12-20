@@ -248,12 +248,4 @@ EmbodyCensus embody_points(Registry& reg, NpcPool* pool, const FloorRooms* rooms
     return census;
 }
 
-std::uint32_t count_layer_mobs(const Registry& reg, LayerId layer) {
-    std::uint32_t n = 0;
-    auto view = reg.view<const MobRef, const Transform>();
-    for (auto e : view)
-        if (view.get<const Transform>(e).layer == layer) ++n;
-    return n;
-}
-
 } // namespace giga::game

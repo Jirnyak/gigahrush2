@@ -262,7 +262,7 @@ std::int16_t apply_heal(Registry& reg, NpcPool& pool, Entity target, std::int16_
     return static_cast<std::int16_t>(got);
 }
 
-ItemId equipped_armour(const Inventory& inv, const Equipped* eq) {
+static ItemId equipped_armour(const Inventory& inv, const Equipped* eq) {
     // Strict decision read, same rule as equipped_melee above. [equip.h]
     if (eq) return equipped_item(inv, *eq, kTorsoSlot);
     ItemId best = kInvalidItem;

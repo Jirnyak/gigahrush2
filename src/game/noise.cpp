@@ -110,21 +110,4 @@ NoiseProfile sound_noise_energy(SoundRow r, float joules) {
     return p;
 }
 
-const char* noise_source_name(NoiseSource s) {
-    switch (s) {
-        case NoiseSource::None:       return "-";
-        case NoiseSource::WeaponFire: return "shot";
-        case NoiseSource::Melee:      return "metal";
-        case NoiseSource::Footstep:   return "steps";
-        case NoiseSource::Door:       return "door";
-        case NoiseSource::Container:  return "crate";
-        case NoiseSource::Body:       return "body";
-        case NoiseSource::Siren:      return "siren";
-        case NoiseSource::Explosion:  return "blast";
-        case NoiseSource::Decoy:      return "decoy";
-        case NoiseSource::Count:      break;
-    }
-    return "?";
-}
-
 } // namespace giga::game

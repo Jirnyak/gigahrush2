@@ -56,7 +56,4 @@ EmbodyCensus embody_points(Registry& reg, NpcPool* pool, const FloorRooms* rooms
                            std::uint32_t last, const EmbodyOrder& order,
                            std::uint64_t tick, std::vector<Entity>& bodies);
 
-// How many mobs are currently live on a layer (HUD / tests).
-std::uint32_t count_layer_mobs(const Registry& reg, LayerId layer);
-
 } // namespace giga::game

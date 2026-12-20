@@ -48,10 +48,6 @@ static_assert(std::is_trivially_copyable_v<Corpse>, "Corpse component must stay 
 // body_mass_kg взрослого 1.75 м: 22 · 1.75² = 67.4 кг
 inline constexpr float kKnockbackRefMassKg = 67.4f;
 
-// The best armour in an inventory, by total resistance across all channels, or
-// kInvalidItem for none. Same `eq` strictness rule as equipped_melee.
-ItemId equipped_armour(const Inventory& inv, const Equipped* eq = nullptr);
-
 void sync_armour(Registry& reg, const NpcPool& pool, Entity e);
 
 struct DamageResult {

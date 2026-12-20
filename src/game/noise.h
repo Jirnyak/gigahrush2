@@ -89,6 +89,4 @@ NoiseProfile sound_noise(SoundRow r);
 
 NoiseProfile sound_noise_energy(SoundRow r, float joules);
 
-const char* noise_source_name(NoiseSource s);
-
 } // namespace giga::game

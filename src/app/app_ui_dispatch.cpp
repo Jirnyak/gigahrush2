@@ -12,7 +12,6 @@
 #include <filesystem>
 #include <system_error>
 
-#include "app/app_debug_overlay.h"
 #include "app/app_floor_io.h"
 #include "app/app_floor_setup.h"
 #include "app/app_paths.h"
@@ -2567,6 +2566,25 @@ void draw_screens(GameUiDispatchCtx& ctx) {
     }
 }
 
+void draw_fps_line(const GameUiDispatchCtx& ctx) {
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    const ImVec2 workPos = vp ? vp->WorkPos : ImVec2(0.0f, 0.0f);
+    ImGui::SetNextWindowPos(ImVec2(workPos.x + 10.0f, workPos.y + 10.0f),
+                            ImGuiCond_FirstUseEver);
+    if (!ImGui::Begin("gigahrush2", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::End();
+        return;
+    }
+    ImGui::Text("%.1f FPS (%.2f ms) @ %dx%d (%.1f Mpx)",
+                ctx.frameDt > 0.0f ? 1.0f / ctx.frameDt : 0.0f,
+                ctx.frameDt * 1000.0f, ctx.fbw, ctx.fbh,
+                static_cast<float>(ctx.fbw) * static_cast<float>(ctx.fbh) * 1e-6f);
+#ifndef NDEBUG
+    ImGui::TextColored(crt::kAmber, "%s", ctx.buildKind);
+#endif
+    ImGui::End();
+}
+
 }
 
 void draw_loading_frame(gpu::VulkanRenderer& renderer, gpu::ImGuiLayer& hud,
@@ -2631,59 +2649,7 @@ void draw_game_ui_dispatch(GameUiDispatchCtx& ctx) {
     if (ctx.shell.screen == AppScreen::Playing) draw_playing_hud(ctx);
     if (ctx.showHud && (ctx.shell.screen == AppScreen::Playing ||
                         ctx.shell.screen == AppScreen::Pause)) {
-        const DebugOverlayCtx dbg{
-            .reg = ctx.reg,
-            .pool = ctx.pool,
-            .stack = ctx.stack,
-            .player = ctx.player,
-            .activeLayer = ctx.activeLayer,
-            .currentFloor = ctx.currentFloor,
-            .simTick = ctx.simTick,
-            .frameDt = ctx.frameDt,
-            .fbw = ctx.fbw,
-            .fbh = ctx.fbh,
-            .cubeMs = ctx.cubeMs,
-            .bodyMs = ctx.bodyMs,
-            .buildKind = ctx.buildKind,
-            .account = camera_account(ctx.reg, ctx.pool, ctx.player),
-            .renderer = ctx.renderer,
-            .voxelMirror = ctx.voxelMirror,
-            .propPass = ctx.propPass,
-            .cullPass = ctx.cullPass,
-            .verletPass = ctx.verletPass,
-            .dripEmitters = ctx.dripEmitters,
-            .streamer = ctx.streamer,
-            .registry = ctx.registry,
-            .floors = ctx.floors,
-            .nav = ctx.nav,
-            .floorRooms = ctx.floorRooms,
-            .needs = ctx.needs,
-            .needsHpLost = ctx.needsHpLost,
-            .meleeHits = ctx.meleeHits,
-            .deaths = ctx.deaths,
-            .kills = ctx.kills,
-            .heardMobs = ctx.heardMobs,
-            .ledger = ctx.ledger,
-            .containerTake = ctx.containerTake,
-            .crafting = ctx.crafting,
-            .crafted = ctx.crafted,
-            .scrapped = ctx.scrapped,
-            .recipesLearned = ctx.recipesLearned,
-            .macroSim = ctx.macroSim,
-            .macroStats = ctx.macroStats,
-            .relTick = ctx.relTick,
-            .chron = ctx.chron,
-            .aiTick = ctx.aiTick,
-            .placeTick = ctx.placeTick,
-            .noiseField = ctx.noiseField,
-            .speechLine = ctx.speechLine,
-            .speechSit = ctx.speechSit,
-            .saveLine = ctx.saveLine,
-            .saveLineAt = ctx.saveLineAt,
-            .elevDiagLine = ctx.elevDiagLine,
-            .elevDiagAt = ctx.elevDiagAt,
-        };
-        draw_debug_overlay(dbg);
+        draw_fps_line(ctx);
     }
 
     if (ctx.showConsole) {

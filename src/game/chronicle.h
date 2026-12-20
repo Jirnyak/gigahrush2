@@ -54,7 +54,6 @@ inline constexpr std::uint8_t kFactBegun = 1u << 2;
 struct Fact {
     std::uint64_t tick = 0;
     std::uint32_t seq = 0;
-    std::uint32_t nextInRoom = kFactNone;
     NpcHandle subject = kInvalidHandle; // хэндл, не номер: слот пула переиспользуется
     NpcHandle object = kInvalidHandle;
     std::int16_t floor = 0;
@@ -65,10 +64,9 @@ struct Fact {
     std::uint32_t amount = 0;
     std::uint32_t duration = 0;
     std::uint32_t cell = kFactNoCell;
-    std::uint8_t pad_[4] = {};
 };
 
-// LE wire width without nextInRoom or padding: 8+4+4+4+(1+2+4)+4+4+4+2+2+1+1.
+// LE wire width without padding: 8+4+4+4+(1+2+4)+4+4+4+2+2+1+1.
 inline constexpr std::size_t kFactWire = 45;
 
 constexpr bool fact_running(const Fact& f, std::uint64_t now) {
@@ -79,9 +77,6 @@ class Chronicle {
 public:
     static constexpr std::uint32_t kCapacity = 4096;
     static constexpr std::uint32_t kPlanCapacity = 1024;
-
-    // корзин = фактов: различных комнат в кольце не больше, чем фактов в нём
-    static constexpr std::uint32_t kBuckets = kCapacity;
 
     void init();
 
@@ -116,11 +111,6 @@ public:
         return alive(seq) ? &ring_[seq % kCapacity] : nullptr;
     }
 
-    const Fact* bucket_head(RoomId room) const {
-        return room_bucket_valid() ? at(head_[bucket_of(room)]) : nullptr;
-    }
-    const Fact* chain_next(const Fact& f) const { return at(f.nextInRoom); }
-
     const Fact* nth(std::uint32_t i) const {
         if (i >= live()) return nullptr;
         return &ring_[(first_ + i) % kCapacity];
@@ -129,25 +119,14 @@ public:
     void save_facts(std::vector<Fact>& out) const;
     bool load_facts(const Fact* facts, std::size_t n);
 
-    static std::uint32_t bucket_of(RoomId room) {
-        return static_cast<std::uint32_t>(room) & (kBuckets - 1u);
-    }
-
 private:
-    bool room_bucket_valid() const { return !head_.empty(); }
-
     std::vector<Fact> ring_;
-    std::vector<std::uint32_t> head_;
     std::uint32_t first_ = 0;
     std::uint32_t next_ = 0;
     std::vector<Fact> plan_;
     std::uint32_t planCount_ = 0;
 
 };
-
-// «РЯДОМ»: что помнит ЭТА комната этого этажа — все роды, у каждого своё окно.
-std::uint32_t chronicle_near(const Chronicle& ch, std::int16_t floor, RoomId room,
-                             std::uint64_t now, const Fact** newest = nullptr);
 
 enum class FactSide : std::uint8_t { Any, Subject, Object };
 
@@ -157,11 +136,6 @@ std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind,
                                std::uint64_t now, const Fact** newest = nullptr,
                                NpcHandle who = kInvalidHandle,
                                FactSide side = FactSide::Any);
-
-// «РЯДОМ ЭТОГО РОДА»: пересечение двух предыдущих — цепь комнаты, фильтр рода.
-std::uint32_t chronicle_near_kind(const Chronicle& ch, std::int16_t floor,
-                                  RoomId room, VerbId kind, std::uint64_t now,
-                                  const Fact** newest = nullptr);
 
 // «Рядом на этаже»: плавающее окно летописи одного этажа без комнаты —
 // род фильтруется, участник не важен. Читается сиреной-навесом.
@@ -180,10 +154,9 @@ bool chronicle_record_host_death(Chronicle& ch, std::uint64_t tick,
 
 #include "core/row_law.h"
 
-GIGA_ROW_BYTES(giga::game::Fact, 56);
+GIGA_ROW_BYTES(giga::game::Fact, 48);
 
 #include "core/po2.h"
 
 GIGA_PO2(giga::game::Chronicle::kCapacity);
-GIGA_PO2(giga::game::Chronicle::kBuckets);
 GIGA_PO2(giga::game::Chronicle::kPlanCapacity);

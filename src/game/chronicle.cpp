@@ -32,7 +32,6 @@ static_assert(fact_window_ticks(kVerbWander) == 0,
 
 void Chronicle::init() {
     ring_.assign(kCapacity, Fact{});
-    head_.assign(kBuckets, kFactNone);
     first_ = 0;
     next_ = 0;
     plan_.assign(kPlanCapacity, Fact{});
@@ -50,11 +49,6 @@ bool Chronicle::put(const Fact& in) {
     f = in;
     f.seq = seq;
     f.flags = static_cast<std::uint8_t>(in.flags & kFactAnnounced);
-    for (std::uint8_t& b : f.pad_) b = 0;
-
-    const std::uint32_t b = bucket_of(f.room);
-    f.nextInRoom = head_[b];
-    head_[b] = seq;
     return true;
 }
 
@@ -65,9 +59,7 @@ bool Chronicle::plan(const Fact& in) {
     Fact& r = plan_[planCount_++];
     r = in;
     r.seq = 0;
-    r.nextInRoom = kFactNone;
     r.flags = static_cast<std::uint8_t>((in.flags & kFactAnnounced) | kFactPlanned);
-    for (std::uint8_t& b : r.pad_) b = 0;
     return true;
 }
 
@@ -115,14 +107,7 @@ bool Chronicle::load_facts(const Fact* facts, std::size_t total) {
     first_ = facts[0].seq;
     next_ = facts[n - 1].seq + 1;
 
-    for (std::size_t i = 0; i < n; ++i) {
-        Fact f = facts[i];
-        const std::uint32_t b = bucket_of(f.room);
-        f.nextInRoom = head_[b];
-        for (std::uint8_t& p : f.pad_) p = 0;
-        ring_[f.seq % kCapacity] = f;
-        head_[b] = f.seq;
-    }
+    for (std::size_t i = 0; i < n; ++i) ring_[facts[i].seq % kCapacity] = facts[i];
     return true;
 }
 
@@ -135,22 +120,6 @@ bool in_window(const Fact& f, std::uint64_t now) {
     return (now - f.tick) < w;
 }
 
-}
-
-std::uint32_t chronicle_near(const Chronicle& ch, std::int16_t floor, RoomId room,
-                             std::uint64_t now, const Fact** newest) {
-    if (newest) *newest = nullptr;
-    std::uint32_t n = 0;
-    for (const Fact* f = ch.bucket_head(room); f != nullptr;
-         f = ch.chain_next(*f)) {
-        if (now < f->tick) continue;
-        if ((now - f->tick) >= kFactWindowMax) break;
-        if (f->room != room || f->floor != floor) continue;
-        if (!in_window(*f, now)) continue;
-        if (newest && *newest == nullptr) *newest = f;
-        ++n;
-    }
-    return n;
 }
 
 std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind,
@@ -172,25 +141,6 @@ std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind,
             !(side != FactSide::Object && f->subject == who) &&
             !(side != FactSide::Subject && f->object == who))
             continue;
-        if (newest && *newest == nullptr) *newest = f;
-        ++n;
-    }
-    return n;
-}
-
-std::uint32_t chronicle_near_kind(const Chronicle& ch, std::int16_t floor,
-                                  RoomId room, VerbId kind, std::uint64_t now,
-                                  const Fact** newest) {
-    if (newest) *newest = nullptr;
-    const std::uint64_t w = fact_window_ticks(kind);
-    if (w == 0) return 0;
-    std::uint32_t n = 0;
-    for (const Fact* f = ch.bucket_head(room); f != nullptr;
-         f = ch.chain_next(*f)) {
-        if (now < f->tick) continue;
-        if ((now - f->tick) >= w) break;
-        if (f->kind != kind) continue;
-        if (f->room != room || f->floor != floor) continue;
         if (newest && *newest == nullptr) *newest = f;
         ++n;
     }
