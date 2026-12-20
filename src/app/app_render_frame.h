@@ -8,7 +8,6 @@
 #include "core/math.h"
 #include "ecs/registry.h"
 #include "game/antourage/antourage.h"
-#include "game/geom_writer.h"
 #include "render/screenshot.h"
 #include "sim/camera.h"
 #include "world/level_stack.h"
@@ -18,7 +17,6 @@ struct SDL_Window;
 namespace giga {
 namespace game {
 struct DetachedPiece;
-struct Doors;
 class FloorRegistry;
 class FloorStreamer;
 class RebakeScheduler;
@@ -91,7 +89,6 @@ struct RenderFrameCtx {
     game::FloorRegistry& registry;
     game::FloorStreamer& streamer;
     game::RebakeScheduler& nav;
-    const game::Doors& doors;
 
     AppProfState& prof;
     LightBridgeState& lightBridge;
@@ -136,8 +133,6 @@ struct RenderFrameCtx {
     float& cubeMs;
     float& bodyMs;
 
-    std::vector<std::uint32_t>& doorDirtyBuilt;
-    LayerId doorDirtyBuiltLayer = kInvalidLayer;
     std::vector<vec3>& dripEmitters;
     std::vector<game::DetachedPiece>& antourageFalling;
 
@@ -150,9 +145,6 @@ struct RenderFrameCtx {
     bool liftIdle = true;
 
     void* cbUser = nullptr;
-    std::uint32_t (*onGeomChanged)(void*, game::GeomWriter, LayerId,
-                                   const std::vector<std::uint32_t>&,
-                                   std::uint32_t) = nullptr;
     void (*syncSeam)(void*, LayerId, bool) = nullptr;
     bool (*startLiftRide)(void*, int dst, int hub) = nullptr;
     void (*doShotRide)(void*) = nullptr;

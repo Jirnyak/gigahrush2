@@ -530,16 +530,15 @@ static bool bucket_has(const NpcPool& pool, std::int16_t label, NpcId id) {
 }
 
 static void test_stream_migration_reembodies() {
-    Registry ecs;
-    const auto tower = std::make_unique<Tower>();
-    NpcPool& pool = tower->pool;
-    FloorRegistry& reg = tower->registry;
-    LevelStack stack;
-    FloorStreamer stream;
-    stream.init(stack, tower->floors, /*keepRadius=*/0);
-    world_birth(*tower, /*worldSeed=*/1234u);
-    const int home = tower->floors.numbers[0];
-    const int away = tower->floors.numbers[1];
+    const auto core = std::make_unique<Core>();
+    world_birth(*core, /*worldSeed=*/1234u);
+    Registry& ecs = core->floor.reg;
+    NpcPool& pool = core->tower.pool;
+    FloorRegistry& reg = core->tower.registry;
+    LevelStack& stack = core->floor.stack;
+    FloorStreamer& stream = core->streamer;
+    const int home = core->tower.floors.numbers[0];
+    const int away = core->tower.floors.numbers[1];
 
     // A player parked on an unrelated layer so no crowd member is claimed as the
     // player (keeps the migration assertions about the crowd, not the camera).

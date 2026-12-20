@@ -213,7 +213,6 @@ inline void regrow_check(World& w, gpu::VoxelMirror& mirror, const char* where,
                             where, tick);
 }
 
-using giga::app::finish_floor_nav;
 using giga::app::read_bytes_file;
 using giga::app::slot_occupied;
 
@@ -1167,19 +1166,6 @@ int main(int argc, char** argv) {
                          ss.wallMemoHits);
         }
 
-        bool navFresh = nav.step(simTick);
-        // вход не по лифту: кадр ждёт свежую перепечку, иначе тик её входа задаёт скорость потока и прогон не повторяется
-        while (!navFresh && liftRide.phase == giga::app::LiftRide::Idle &&
-               !nav.ready() && nav.baking()) {
-            SDL_Delay(1);
-            navFresh = nav.step(simTick);
-        }
-        if (navFresh) {
-            const LayerId l = reg.valid(player)
-                                  ? reg.get<Transform>(player).layer
-                                  : activeLayer;
-            finish_floor_nav(reg, l, nav);
-        }
         giga::app::step_lift_ride_machine(saveCtx, liftRide);
 
         consoleShellCtx.activeLayer = activeLayer;
@@ -1962,7 +1948,6 @@ int main(int argc, char** argv) {
             .registry = registry,
             .streamer = streamer,
             .nav = nav,
-            .doors = doors,
             .prof = g_prof,
             .lightBridge = g_lightBridge,
             .particleBridge = particleBridge,
@@ -2001,8 +1986,6 @@ int main(int argc, char** argv) {
             .bodiesCollected = bodiesCollected,
             .cubeMs = cubeMs,
             .bodyMs = bodyMs,
-            .doorDirtyBuilt = doorDirtyBuilt,
-            .doorDirtyBuiltLayer = doorDirtyBuiltLayer,
             .dripEmitters = dripEmitters,
             .antourageFalling = antourageFalling,
             .shotPath = shotPath,
@@ -2013,13 +1996,6 @@ int main(int argc, char** argv) {
             .mirrorVerify = mirrorVerify,
             .liftIdle = liftRide.phase == giga::app::LiftRide::Idle,
             .cbUser = &frameCb,
-            .onGeomChanged =
-                [](void* u, game::GeomWriter w, LayerId l,
-                   const std::vector<std::uint32_t>& cells,
-                   std::uint32_t seed) -> std::uint32_t {
-                    return static_cast<FrameBridgeCb*>(u)->geom(w, l, cells,
-                                                                seed);
-                },
             .syncSeam =
                 [](void* u, LayerId l, bool keep) {
                     auto* cb = static_cast<FrameBridgeCb*>(u);

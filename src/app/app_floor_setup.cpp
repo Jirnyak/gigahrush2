@@ -10,7 +10,6 @@
 #include "app/app_prof_stats.h"
 #include "core/text.h"
 #include "ecs/components.h"
-#include "game/ai.h"
 #include "game/container.h"
 #include "game/door.h"
 #include "game/faction.h"
@@ -20,10 +19,10 @@
 #include "game/mob_spawn.h"
 #include "game/prop_system.h"
 #include "game/ranged_pick.h"
+#include "game/ranged_table.h"
 #include "game/rebake.h"
 #include "game/room.h"
 #include "game/room_supply.h"
-#include "game/wander.h"
 #include "render/gpu_light_grid.h"
 #include "sim/physics.h"
 #include "world/world.h"
@@ -63,9 +62,6 @@ void npc_title(const game::NpcPool& pool, game::NpcId id, char* out,
         std::snprintf(out, cap, "%s", fac);
     out[utf8_fit(out)] = '\0';
 }
-
-// Легаси-заселение снесено (Б14/З11): refresh_floor_mobs удалён. Жителей воплощает
-// embody_crowd при загрузке модуля; прибытие — arrive_settle без респавна.
 
 std::uint32_t place_floor_content(Registry& reg, const World& world,
                                   int floorNumber, LayerId layer,
@@ -136,20 +132,6 @@ void begin_floor_nav(const World& world, int floorNumber,
     if (doors != nullptr) bake.sync_sound_doors(world, *doors);
     std::fprintf(stderr, "[nav] bake begins: nav holds %.1f MiB\n",
                  static_cast<double>(bake.resident_bytes()) / (1024.0 * 1024.0));
-}
-
-std::uint32_t finish_floor_nav(Registry& reg, LayerId layer,
-                               const game::RebakeScheduler& bake) {
-    const std::uint32_t n = game::wander_init(reg, layer);
-    const std::uint32_t aiCount = game::ai_init(reg, layer);
-    std::fprintf(stderr,
-                 "[nav] bake zones %.0f ms | resident %.1f MiB | "
-                 "%u residents given legs | %u AI brains attached "
-                 "(async, off the main thread)\n",
-                 bake.last_zones_ms(),
-                 static_cast<double>(bake.resident_bytes()) / (1024.0 * 1024.0),
-                 n, aiCount);
-    return n;
 }
 
 void log_population_armament(const game::NpcPool& pool) {

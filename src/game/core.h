@@ -184,6 +184,7 @@ struct ActiveFloor {
     Entity player = entt::null;
     InputSeat seat;
     bool witnessHold = false;
+    bool navWaitFresh = false;
 
     std::vector<std::uint32_t> doorDirty;
     std::vector<std::uint32_t> doorDirtyBuilt;
@@ -235,7 +236,7 @@ struct Core {
     }
 };
 
-std::uint32_t world_birth(Tower& t, std::uint32_t worldSeed);
+std::uint32_t world_birth(Core& core, std::uint32_t worldSeed);
 
 struct FloorEntityState;
 
@@ -246,7 +247,7 @@ struct FloorUp {
     bool restored = false;
 };
 
-FloorUp core_floor_up(Core& core, int floor, const FloorDeltaTake& delta);
+FloorUp core_floor_up(Core& core, int floor, NpcId seat, const FloorDeltaTake& delta);
 
 void core_tick(Core& core);
 

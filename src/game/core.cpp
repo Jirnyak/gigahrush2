@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <thread>
 
 #include "core/calendar.h"
 #include "core/rng.h"
@@ -19,6 +20,7 @@
 #include "game/door_crowd.h"
 #include "game/effect.h"
 #include "game/elevator.h"
+#include "game/embody_player.h"
 #include "game/equip.h"
 #include "game/equip_light.h"
 #include "game/floor_gen.h"
@@ -52,6 +54,32 @@ std::uint64_t tick_of(const Core& c) { return c.tower.passport.tick; }
 
 double seconds_of(const Core& c) {
     return static_cast<double>(tick_of(c)) * static_cast<double>(kSimDt);
+}
+
+void step_nav(Core& c) {
+    ActiveFloor& f = c.floor;
+    const std::uint64_t now = tick_of(c);
+    bool fresh = f.nav.step(now);
+    if (f.navWaitFresh) {
+        f.navWaitFresh = false;
+        if (c.streamer.prebuild_floor() == FloorRegistry::kNoFloor)
+            while (!fresh && !f.nav.ready() && f.nav.baking()) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                fresh = f.nav.step(now);
+            }
+    }
+    if (!fresh) return;
+    const LayerId l =
+        f.reg.valid(f.player) ? f.reg.get<const Transform>(f.player).layer : f.layer;
+    const std::uint32_t legs = wander_init(f.reg, l);
+    const std::uint32_t brains = ai_init(f.reg, l);
+    std::fprintf(stderr,
+                 "[nav] bake zones %.0f ms | resident %.1f MiB | "
+                 "%u residents given legs | %u AI brains attached "
+                 "(async, off the main thread)\n",
+                 static_cast<double>(f.nav.last_zones_ms()),
+                 static_cast<double>(f.nav.resident_bytes()) / (1024.0 * 1024.0), legs,
+                 brains);
 }
 
 void step_deed_xp(Core& c) {
@@ -332,10 +360,17 @@ void step_door_crowd(Core& c) {
     ActiveFloor& f = c.floor;
     f.tally.doorsOpened = door_crowd_step(world_of(c), f.doors, f.reg, f.layer, tick_of(c),
                                           f.doorDirty, &f.noise);
-    if (f.doorDirty.empty()) return;
-    (void)core_geometry_changed(c, GeomWriter::Door, f.layer, f.doorDirty, 0xD00Du);
-    f.nav.sync_sound_doors(world_of(c), f.doors);
-    f.doorDirty.clear();
+    if (!f.doorDirty.empty()) {
+        (void)core_geometry_changed(c, GeomWriter::Door, f.layer, f.doorDirty, 0xD00Du);
+        f.nav.sync_sound_doors(world_of(c), f.doors);
+        f.doorDirty.clear();
+    }
+    if (f.doorDirtyBuilt.empty()) return;
+    (void)core_geometry_changed(c, GeomWriter::Door, f.doorDirtyBuiltLayer,
+                                f.doorDirtyBuilt, 0xD00Du);
+    if (f.doorDirtyBuiltLayer == f.layer && f.layer != kInvalidLayer)
+        f.nav.sync_sound_doors(world_of(c), f.doors);
+    f.doorDirtyBuilt.clear();
 }
 
 void step_prop_pins(Core& c) {
@@ -673,6 +708,7 @@ struct FloorStepRow {
 };
 
 constexpr FloorStepRow kFloorSteps[] = {
+    {"nav", step_nav},
     {"deed_xp", step_deed_xp},
     {"witness", step_witness},
     {"supply", step_supply},
@@ -880,7 +916,11 @@ std::uint32_t core_geometry_changed(Core& c, GeomWriter who, LayerId layer,
     return woken;
 }
 
-std::uint32_t world_birth(Tower& t, std::uint32_t worldSeed) {
+std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
+    Tower& t = c.tower;
+    c.floor.stack = LevelStack{};
+    c.streamer = FloorStreamer{};
+    c.streamer.init(c.floor.stack, t.floors, 0);
     t.passport = WorldPassport{};
     t.passport.seed = worldSeed;
     t.chron.init();
@@ -926,13 +966,17 @@ std::uint32_t world_birth(Tower& t, std::uint32_t worldSeed) {
     return seeded;
 }
 
-FloorUp core_floor_up(Core& c, int floor, const FloorDeltaTake& delta) {
+FloorUp core_floor_up(Core& c, int floor, NpcId seat, const FloorDeltaTake& delta) {
     ActiveFloor& f = c.floor;
     Tower& t = c.tower;
-    NpcId playerId = kInvalidNpc;
+    NpcId playerId = seat;
     const LoadResult start = c.streamer.ensure_loaded(f.stack, t.registry, f.reg, t.pool,
                                                       floor, playerId, tick_of(c));
     f.player = start.player;
+    if (seat != kInvalidNpc && start.layer != kInvalidLayer) {
+        f.player = embody_as_player(f.reg, t.pool, seat, start.layer);
+        c.streamer.add_body(t.registry, floor, f.player);
+    }
     f.number = floor;
     FloorUp up;
     up.player = f.player;
@@ -956,6 +1000,7 @@ FloorUp core_floor_up(Core& c, int floor, const FloorDeltaTake& delta) {
                           kLightVisCellSlots, f.lights.tableGen);
     f.nav.start_fresh(w.grid(), row->kind, floor, &f.rooms, w.gravity().regime, false,
                       &f.doors);
+    f.navWaitFresh = true;
     f.nav.sync_sound_doors(w, f.doors);
     std::fprintf(stderr, "[nav] bake begins: nav holds %.1f MiB\n",
                  static_cast<double>(f.nav.resident_bytes()) / (1024.0 * 1024.0));
