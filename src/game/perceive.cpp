@@ -21,7 +21,6 @@
 #include "game/noise.h"
 #include "game/npc_pool.h"
 #include "game/sound_field.h"
-#include "game/wander.h"
 #include "world/macro_grid.h"
 #include "world/types.h"
 

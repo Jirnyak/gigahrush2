@@ -13,16 +13,13 @@
 
 namespace giga::game {
 
-struct BrainModuleRow {
-    BrainDecideFn decide;
-    BrainDecideFn combat;
-};
+using BrainThink = void (*)(BrainCtx&, BrainSelf&);
 
 inline constexpr std::size_t kBrainModuleCount = 2;
 
-inline constexpr BrainModuleRow kBrainModules[kBrainModuleCount] = {
-    /* resident */ {&resident_decide, &resident_combat},
-    /* beast */ {&beast_decide, nullptr},
+inline constexpr BrainThink kBrainModules[kBrainModuleCount] = {
+    /* resident */ &resident_think,
+    /* beast */ &beast_think,
 };
 
 inline constexpr std::uint8_t kBrainRowModule[kBrainCount] = {
@@ -36,7 +33,7 @@ inline constexpr BrainId kMobBrain[kMobKindCount] = {
     6, 6, 6, 6, 6, 6, 6, 6,
 };
 
-inline const BrainModuleRow& brain_module(BrainId row) {
+inline BrainThink brain_think(BrainId row) {
     const std::size_t i =
         static_cast<std::size_t>(row) < kBrainCount
             ? static_cast<std::size_t>(row)
@@ -44,12 +41,12 @@ inline const BrainModuleRow& brain_module(BrainId row) {
     return kBrainModules[kBrainRowModule[i]];
 }
 
-inline const BrainModuleRow& mob_brain_module(std::uint8_t kind) {
+inline BrainId mob_brain(std::uint8_t kind) {
     const std::size_t i =
         static_cast<std::size_t>(kind) < kMobKindCount
             ? static_cast<std::size_t>(kind)
             : kMobKindCount - 1;
-    return brain_module(kMobBrain[i]);
+    return kMobBrain[i];
 }
 
 } // namespace giga::game

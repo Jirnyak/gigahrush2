@@ -9,6 +9,11 @@
 
 namespace giga::game {
 
+static_assert(kVerbNeedFood == NeedFood && kVerbNeedWater == NeedWater &&
+                  kVerbNeedSleep == NeedSleep && kVerbNeedPee == NeedPee &&
+                  kVerbNeedPoo == NeedPoo,
+              "kVerbNeed* bit masks must match NeedBit in needs.h");
+
 namespace {
 
 inline constexpr std::uint32_t kSaltNeedsSubstitute = 0x0a1eed5u;

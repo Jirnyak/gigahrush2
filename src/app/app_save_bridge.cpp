@@ -1098,7 +1098,6 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
         arrive_settle(ctx, lift, nl);
         arrive_doors_nav(ctx, lift, nl, false);
         ctx.core.floor.navWaitFresh = true;
-        game::ai_init(ctx.reg, nl);
         arrive_upload(ctx, lift, nl, false);
         game::place_body_safely(ctx.reg, ctx.stack.layer(nl), ctx.player);
         camera_seat(ctx.reg, ctx.player, game::body_sense_node(ctx.reg, ctx.player));

@@ -5,14 +5,20 @@
 #include "game/appearance.h"
 #include "game/body_const.h"
 #include "game/body_pose.h"
+#include "game/brains/brain_window.h"
 #include "game/effect.h"
 #include "world/gravity.h"
 #include "game/faction.h"
 #include "game/prop_system.h"
+#include "game/room.h"
 #include "game/rpg.h"
 
 
 namespace giga::game {
+
+static_assert(kRoomBodiesPerCell ==
+                  (kSubDim / kBodyClearanceSub) * (kSubDim / kBodyClearanceSub),
+              "kRoomBodiesPerCell must match ceil(body_width / subvoxel) grid");
 
 namespace {
 
@@ -105,6 +111,7 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
 
     reg.emplace<Interactable>(
         e, Interactable{Interactable::Kind::Npc, true});
+    claim_put(reg, e);
 
     pool.set_embodied(id, true);
     return e;

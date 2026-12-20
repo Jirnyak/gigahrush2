@@ -22,8 +22,7 @@ namespace giga::game {
 // Ordinal into every verb-indexed vector (demand, offer, declared, price).
 using VerbId = std::uint8_t;
 
-// Класс исполнения — как тело ведёт себя, исполняя глагол (план §1;
-// замена switch по IntentId в ai_step/ai_patrol_step/ai_fight_step).
+// Класс исполнения — как тело ведёт себя, исполняя глагол.
 enum class VerbSteer : std::uint8_t {
     None,
     ToZone,

@@ -53,14 +53,12 @@
 #include "ecs/components.h"
 #include "ecs/registry.h"
 #include "game/ai.h"
-#include "game/patrol.h"
 #include "game/encumbrance.h"
 #include "game/door.h"
 #include "game/door_crowd.h"
 #include "game/room.h"
 #include "game/settle.h"
 #include "game/room_supply.h"
-#include "game/place.h"
 #include "game/serve.h"
 #include "game/serve_step.h"
 #include "game/sound_cue.h"
@@ -124,7 +122,6 @@
 #include "game/item_table.h"
 #include "game/session.h"
 #include "game/noise.h"
-#include "game/wander.h"
 #include "game/npc_pool.h"
 #include "input/input.h"
 #include "render/body_instances.h"
@@ -590,16 +587,11 @@ int main(int argc, char** argv) {
     char deedNote[128] = {};
     std::uint64_t deedNoteAt = 0;
     Entity deedBody = entt::null;
-    game::AiConfig& aiCfg = core.floor.aiCfg;
-    game::AiTick& aiTick = core.floor.tally.ai;
-    game::PlaceTick& placeTick = core.floor.tally.place;
     game::ServeTick& serveTick = core.floor.tally.serve;
     std::uint64_t voidPuddlesTotal = 0, reliefPuddlesTotal = 0;
     std::uint64_t serveBeganTotal = 0, serveAppliedTotal = 0;
     double serveReliefTotal = 0.0;
     std::uint64_t serveByVerbTotal[game::kVerbCount] = {};
-    game::PatrolTick& patrolTick = core.floor.tally.patrol;
-    game::WanderTick& wanderTick = core.floor.tally.wander;
     game::GuideTick& guideTick = core.floor.tally.guide;
     std::uint64_t lastAimemLogTick = ~0ull;
     std::uint32_t& crowdDead = core.floor.tally.crowdDead;
@@ -1339,20 +1331,8 @@ int main(int argc, char** argv) {
                 simAccum -= kSimDt;
 
                 const std::uint64_t doneTick = simTick - 1;
-                if (aiCfg.enabled && (lastAimemLogTick == ~0ull ||
-                                     doneTick - lastAimemLogTick >= 60ull)) {
+                if (lastAimemLogTick == ~0ull || doneTick - lastAimemLogTick >= 60ull) {
                     lastAimemLogTick = doneTick;
-                    std::fprintf(stderr,
-                                 "[errand] STEP tick=%llu seen=%u pick=%u walk=%u "
-                                 "arrive=%u serve=%u unreach=%u offnav=%u idle=%u "
-                                 "judged=%u bins=%u zdist=%u/%u\n",
-                                 static_cast<unsigned long long>(doneTick),
-                                 placeTick.considered, placeTick.picked,
-                                 placeTick.walking, placeTick.arrived,
-                                 placeTick.serving,
-                                 placeTick.unreachable, placeTick.offnav,
-                                 placeTick.idle, placeTick.judged, placeTick.bins,
-                                 placeTick.zoneDistSum, placeTick.zoneDistBodies);
                     std::fprintf(stderr,
                                  "[serve] STEP tick=%llu hold=%u began=%u "
                                  "applied=%u consumed=%u bag=%u broke=%u corridor=%u "
@@ -1369,61 +1349,6 @@ int main(int argc, char** argv) {
                                  serveTick.byVerb[game::kVerbEat],
                                  serveTick.byVerb[game::kVerbDrink],
                                  serveTick.byVerb[game::kVerbToilet]);
-                    // ТЕ ЖЕ ИМЕНА, что у дела, и тот же такт печати: три
-                    // прохода ходьбы сравниваются построчно, а не на глаз.
-                    std::fprintf(stderr,
-                                 "[patrol] STEP tick=%llu seen=%u walk=%u "
-                                 "arrive=%u repick=%u unreach=%u offnav=%u "
-                                 "idle=%u zdist=%u/%u\n",
-                                 static_cast<unsigned long long>(doneTick),
-                                 patrolTick.considered, patrolTick.walking,
-                                 patrolTick.arrived, patrolTick.repicked,
-                                 patrolTick.unreachable,
-                                 patrolTick.offnav, patrolTick.idle,
-                                 patrolTick.zoneDistSum,
-                                 patrolTick.zoneDistBodies);
-                    std::fprintf(stderr,
-                                 "[wander] STEP tick=%llu seen=%u walk=%u "
-                                 "arrive=%u repick=%u unreach=%u offnav=%u "
-                                 "stepup=%u packed=%u zdist=%u/%u\n",
-                                 static_cast<unsigned long long>(doneTick),
-                                 wanderTick.considered, wanderTick.walking,
-                                 wanderTick.arrived, wanderTick.repicked,
-                                 wanderTick.unreachable, wanderTick.offnav,
-                                 wanderTick.stepup, wanderTick.packed, wanderTick.zoneDistSum,
-                                 wanderTick.zoneDistBodies);
-                    std::fprintf(stderr,
-                                 "[aimem] STEP tick=%llu layer=%u seen=%u replan=%u "
-                                 "own_ai=%u own_wander=%u grudge=%u\n",
-                                 static_cast<unsigned long long>(doneTick),
-                                 static_cast<unsigned>(activeLayer),
-                                 aiTick.considered, aiTick.replanned,
-                                 aiTick.aiOwned, aiTick.wanderOwned, aiTick.grudges);
-                    // top-N активных глаголов, не весь словарь подряд —
-                    // строка не должна пережить 256 Б на растущем словаре.
-                    char intents[256] = {};
-                    std::size_t at = 0;
-                    {
-                        std::pair<std::uint32_t, std::uint8_t> top[game::kVerbCount];
-                        std::size_t topN = 0;
-                        for (std::size_t v = 0; v < game::kVerbCount; ++v) {
-                            if (aiTick.byVerb[v] == 0) continue;
-                            top[topN++] = {aiTick.byVerb[v], static_cast<std::uint8_t>(v)};
-                        }
-                        std::sort(top, top + topN,
-                                  [](const auto& a, const auto& b) {
-                                      return a.first > b.first; // убывание счёта
-                                  });
-                        constexpr std::size_t kTopVerbs = 8;
-                        const std::size_t n = topN < kTopVerbs ? topN : kTopVerbs;
-                        for (std::size_t k = 0; k < n; ++k) {
-                            giga::app::append_fmt(intents, sizeof intents, at,
-                                                  " %s=%u", game::kVerbIds[top[k].second],
-                                                  top[k].first);
-                        }
-                    }
-                    std::fprintf(stderr, "[aimem] VERB tick=%llu%s\n",
-                                 static_cast<unsigned long long>(doneTick), intents);
                 }
                 if ((doneTick % 60u) == 0u) {
                     std::uint32_t fxRes = 0, fxMob = 0, fxCam = 0, fxRoot = 0;
@@ -1487,7 +1412,6 @@ int main(int argc, char** argv) {
                     game::serve_holding(reg, player, doneTick))
                     deedBody = player;
                 g_edgeHeld += guideTick.edge;
-                g_edgeLegs += wanderTick.edge + placeTick.edge;
                 if (doneTick % 250u == 0u &&
                     g_edgeHeld + g_edgeLegs != g_edgePrinted) {
                     g_edgePrinted = g_edgeHeld + g_edgeLegs;
@@ -1625,7 +1549,7 @@ int main(int argc, char** argv) {
                 serveReliefTotal += serveTick.reliefSum;
                 for (std::size_t v = 0; v < game::kVerbCount; ++v)
                     serveByVerbTotal[v] += serveTick.byVerb[v];
-                if (aiCfg.enabled && lastAimemLogTick == doneTick)
+                if (lastAimemLogTick == doneTick)
                     std::fprintf(stderr,
                                  "[needs] tick=%llu bodies=%u "
                                  "crowd_dead_total=%u лужи_слива=%llu лужи_окна=%llu | деяний=%llu "
@@ -1790,8 +1714,6 @@ int main(int argc, char** argv) {
                 .macroStats = macroStats,
                 .relTick = relTick,
                 .chron = chron,
-                .aiTick = aiTick,
-                .placeTick = placeTick,
                 .noiseField = noiseField,
                 .binds = binds,
                 .rebindCapture = rebindCapture,

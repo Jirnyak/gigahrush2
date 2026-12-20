@@ -16,8 +16,7 @@ enum class GravityRegime : std::uint8_t;
 
 namespace giga::game {
 
-// Быстрая проверка опоры + высоты стояния + бокового выхода по `MacroGrid`
-// для наводки `place_errand_step` (без полного `World`).
+// Быстрая проверка опоры + высоты стояния + бокового выхода по `MacroGrid` (без полного `World`).
 bool cell_standable_on_grid(const MacroGrid& grid, GravityRegime regime,
                             int cx, int cy, int cz);
 

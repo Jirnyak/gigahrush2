@@ -5,12 +5,11 @@ data/brain_shares.csv and the `brain` column of data/mobs.csv.
 МОЗГ — ВИД МОДУЛЯ (BASIS.md, система 18). Мозг тела — номер строки `brains.csv` (BrainId,
 u16): у записи — столбец пула, у моба — строка `mobs.csv`, чей столбец `brain` называет
 строку `brains.csv` по имени. Столбец `module` строки называет модуль — пару файлов
-`src/game/brains/<имя>_brain.{h,cpp}` со входами `<имя>_decide` (обязателен) и
-`<имя>_combat` (если объявлен в заголовке). Манифест `brain_modules.h` — таблица входов
-модулей, карта «строка -> модуль» и мозг каждого вида моба; имени модуля и строки в коде
-ядра нет. Числа черт и чувств: пустая ячейка — 0 (модуль строки это число не читает),
+`src/game/brains/<имя>_brain.{h,cpp}` с одним входом `void <имя>_think(BrainCtx&, BrainSelf&)`.
+Манифест `brain_modules.h` — таблица входов модулей, карта «строка -> модуль» и мозг каждого
+вида моба; имени модуля и строки в коде ядра нет. Числа черт и чувств: пустая ячейка — 0 (модуль строки это число не читает),
 заполненная черта — в [0, 1000], заполненное чувство — в [1, предел столбца].
-Отказы: нет заголовка модуля, нет входа `<имя>_decide`, пустое имя модуля у строки,
+Отказы: нет заголовка модуля, нет входа `<имя>_think`, пустое имя модуля у строки,
 мозг моба — не имя строки `brains.csv`.
 
 ДОЛИ МОЗГОВ — попген (BASIS.md, система 18): строка `brain_shares.csv` — фракция (id строки
@@ -249,17 +248,14 @@ def main():
     if len(modules) > 255:
         die("%d brain modules — the module number is one byte" % len(modules))
 
-    entries = []
     for name in modules:
         header = os.path.join(BRAINS_DIR, name + "_brain.h")
         if not os.path.isfile(header):
             die("brain module %r: no header src/game/brains/%s_brain.h" % (name, name))
         with open(header, encoding="utf-8") as f:
             text = f.read()
-        if ("void %s_decide(" % name) not in text:
-            die("brain module %r: header declares no entry `%s_decide`" % (name, name))
-        combat = ("&%s_combat" % name) if ("void %s_combat(" % name) in text else "nullptr"
-        entries.append((name, "&%s_decide" % name, combat))
+        if ("void %s_think(" % name) not in text:
+            die("brain module %r: header declares no entry `%s_think`" % (name, name))
 
     out = []
     w = out.append
@@ -278,16 +274,13 @@ def main():
     w("")
     w("namespace giga::game {")
     w("")
-    w("struct BrainModuleRow {")
-    w("    BrainDecideFn decide;")
-    w("    BrainDecideFn combat;")
-    w("};")
+    w("using BrainThink = void (*)(BrainCtx&, BrainSelf&);")
     w("")
     w("inline constexpr std::size_t kBrainModuleCount = %d;" % len(modules))
     w("")
-    w("inline constexpr BrainModuleRow kBrainModules[kBrainModuleCount] = {")
-    for name, decide, combat in entries:
-        w("    /* %s */ {%s, %s}," % (name, decide, combat))
+    w("inline constexpr BrainThink kBrainModules[kBrainModuleCount] = {")
+    for name in modules:
+        w("    /* %s */ &%s_think," % (name, name))
     w("};")
     w("")
     w("inline constexpr std::uint8_t kBrainRowModule[kBrainCount] = {")
@@ -299,7 +292,7 @@ def main():
         w("    %s," % ", ".join(str(i) for i in mob_brain[at:at + 20]))
     w("};")
     w("")
-    w("inline const BrainModuleRow& brain_module(BrainId row) {")
+    w("inline BrainThink brain_think(BrainId row) {")
     w("    const std::size_t i =")
     w("        static_cast<std::size_t>(row) < kBrainCount")
     w("            ? static_cast<std::size_t>(row)")
@@ -307,12 +300,12 @@ def main():
     w("    return kBrainModules[kBrainRowModule[i]];")
     w("}")
     w("")
-    w("inline const BrainModuleRow& mob_brain_module(std::uint8_t kind) {")
+    w("inline BrainId mob_brain(std::uint8_t kind) {")
     w("    const std::size_t i =")
     w("        static_cast<std::size_t>(kind) < kMobKindCount")
     w("            ? static_cast<std::size_t>(kind)")
     w("            : kMobKindCount - 1;")
-    w("    return brain_module(kMobBrain[i]);")
+    w("    return kMobBrain[i];")
     w("}")
     w("")
     w("} // namespace giga::game")

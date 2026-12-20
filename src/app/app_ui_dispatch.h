@@ -26,7 +26,6 @@ struct InvUiState;
 struct JournalRow;
 struct UiShell;
 namespace game {
-struct AiTick;
 class Chronicle;
 struct CondView;
 class Console;
@@ -47,7 +46,6 @@ class KeybindTable;
 class MacroSim;
 struct MacroStats;
 struct NoiseField;
-struct PlaceTick;
 class RebakeScheduler;
 struct RelationTick;
 struct RunLedger;
@@ -124,8 +122,6 @@ struct GameUiDispatchCtx {
     const game::MacroStats& macroStats;
     const game::RelationTick& relTick;
     game::Chronicle& chron;
-    const game::AiTick& aiTick;
-    const game::PlaceTick& placeTick;
     game::NoiseField& noiseField;
     const game::KeybindTable& binds;
     int& rebindCapture;

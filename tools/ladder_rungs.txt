@@ -73,10 +73,10 @@ action              L7   # дверь занятости (S22)
 body_frame          L7   # геометрия тела вдоль «вверх» тяжести: подъём глаз
 condition_body      L7   # ответы ступени тел на вопросы атома: сумка, лист (S34 Б10, У1)
 ai                  L7
-brains/brain_window L7   # окно мозга: вид тела и мира, заявка, слова памяти (М1)
+brains/brain_window L7   # окно мозга: заявка, слова памяти, вход think (М1)
 brain_modules       L7   # кодоген gen_brain_table: манифест модулей мозга по строкам brains.csv и mobs.csv
-brains/resident_brain L7 # модуль мозга жителя: тактика боя и бегства (М1)
-brains/beast_brain  L7   # модуль мозга твари: погоня и обход (М1)
+brains/resident_brain L7 # модуль мозга жителя: глагол, снаряжение, бой, патруль, нужда, прогулка (М1)
+brains/beast_brain  L7   # модуль мозга твари: прогулка и погоня (М1)
 appearance          L7   # вид тела — функция записи (S28.8, И5б-2)
 barter              L7
 body_const          L7   # листовые постоянные походки, удара и проекции гравитации
@@ -118,16 +118,13 @@ mob_spawn           L7
 mob_ref             L7   # запись живого моба на теле
 needs               L7
 needs_step          L7   # проход needs_step и effect_land (S33 п.4)
-patrol              L7
 perceive            L7
-place               L7   # решение агента (S13)
 player_command      L7   # команда телу от корня ввода
 ranged_pick         L7
 serve               L7   # дверь утоления
 serve_step          L7   # проход serve_step и serve_busy (S33 п.4)
 settle              L7   # доселение (S26)
 sound_cue           L7   # звук по моментам окна действия: тело публикует строки sound_cues.csv в журнал шума
-wander              L7
 xp                  L7
 
 # --- L8 ФРАКЦИИ ------------------------------------------------------------------

@@ -54,7 +54,7 @@ SPEECH_GROUPS = ["none", "fear", "care", "work", "alarm", "smalltalk"]
 # аномалии. Словарь закрыт: новое значение — словом владельца.
 DOORS = ["none", "anomaly"]
 
-# Битовая маска нужд (lockstep с NeedBit в src/game/needs.h — place.cpp
+# Битовая маска нужд (lockstep с NeedBit в src/game/needs.h — needs.cpp
 # проверяет совпадение static_assert'ами).
 NEED_BITS = {
     "food":  1 << 0,
@@ -200,8 +200,7 @@ def main():
     w("// Ordinal into every verb-indexed vector (demand, offer, declared, price).")
     w("using VerbId = std::uint8_t;")
     w("")
-    w("// Класс исполнения — как тело ведёт себя, исполняя глагол (план §1;")
-    w("// замена switch по IntentId в ai_step/ai_patrol_step/ai_fight_step).")
+    w("// Класс исполнения — как тело ведёт себя, исполняя глагол.")
     w("enum class VerbSteer : std::uint8_t {")
     for s in STEERS:
         w("    %s," % camel(s))

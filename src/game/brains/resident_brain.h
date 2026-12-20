@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+
 #include "game/brains/brain_window.h"
 
 namespace giga::game {
@@ -13,9 +15,6 @@ inline constexpr std::size_t kResidentWordWanderLeg = 5;
 inline constexpr std::size_t kResidentWordManeuver = 6;
 inline constexpr std::size_t kResidentWordManeuverUntil = 7;
 
-void resident_decide(const BrainWorldView& world, const BrainBodyView& body, Entity self,
-                    BrainWords& words, BrainRequest& out);
-void resident_combat(const BrainWorldView& world, const BrainBodyView& body, Entity self,
-                    BrainWords& words, BrainRequest& out);
+void resident_think(BrainCtx& ctx, BrainSelf& self);
 
 } // namespace giga::game

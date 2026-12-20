@@ -4,12 +4,12 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "core/math.h"
 #include "core/row_law.h"
 #include "ecs/registry.h"
 #include "game/brain_table.h"
 #include "game/brain_words.h"
 #include "game/guide.h"
+#include "game/npc_pool.h"
 #include "game/object_ref.h"
 #include "game/verb_table.h"
 #include "world/gravity.h"
@@ -21,6 +21,9 @@ class MacroGrid;
 }
 
 namespace giga::game {
+
+class EventBus;
+struct ServeTick;
 
 struct Claim {
     Deed what{};
@@ -44,8 +47,9 @@ inline RoomId claim_zone(const Claim& c) {
                                                   : kNoRoom;
 }
 
-inline void claim_zone_set(Claim& c, RoomId zone) {
-    c.what.object = zone == kNoRoom ? ObjectRef{} : ObjectRef{ObjectKind::Zone, {}, 0, zone};
+inline void claim_say(Claim& c, VerbId verb, RoomId zone) {
+    c.what = Deed{zone == kNoRoom ? ObjectRef{} : ObjectRef{ObjectKind::Zone, {}, 0, zone}, 0,
+                  verb};
 }
 
 struct WordLeg {
@@ -62,75 +66,30 @@ inline WordLeg leg_of(std::uint32_t word, const ZoneNav& zones) {
 
 inline std::uint32_t leg_word(const WordLeg& leg) { return std::bit_cast<std::uint32_t>(leg); }
 
-struct BrainWorldView {
-    GravityFrame gf{};
-    SteerGround ground{};
-    const ZoneNav* zones = nullptr;
-    const MacroGrid* grid = nullptr;
-    LayerId layer = 0;
-    std::uint64_t tick = 0;
-    double now = 0.0;
-    float dt = 0.0f;
-    void* driverCtx = nullptr;
-    bool (*steerPursue)(void* ctx, Entity self, const vec3& pos,
-                        const vec3& toTarget, const vec3& bearing,
-                        float speed, SteerRank rank, Target& out) = nullptr;
-    bool (*steerQuit)(void* ctx, Entity self, SteerRank rank, RoomId here) = nullptr;
-    RoomId (*steerExit)(void* ctx, Entity self, const vec3& pos,
-                        RoomId from, const vec3& want) = nullptr;
-    bool (*steerStalled)(void* ctx, Entity self, RoomId target) = nullptr;
+struct BrainCtx {
+    Registry& reg;
+    NpcPool& pool;
+    FloorRooms& rooms;
+    EventBus& bus;
+    ServeTick& serve;
+    const ZoneNav& zones;
+    const MacroGrid& grid;
+    const GravityField* gravity;
+    GravityFrame gf;
+    SteerGround ground;
+    LayerId layer;
+    std::uint64_t tick;
+    double now;
+    float dt;
 };
 
-struct BrainBodyView {
-    vec3 pos{0.0f, 0.0f, 0.0f};
-    vec3 eye{0.0f, 0.0f, 0.0f};
-    vec3 half{0.4f, 0.4f, 0.4f};
-    vec3 lookDir{1.0f, 0.0f, 0.0f};
-    vec3 foePos{0.0f, 0.0f, 0.0f};
-    vec3 foeEye{0.0f, 0.0f, 0.0f};
-    vec3 aimPoint{0.0f, 0.0f, 0.0f};
-    vec3 friendlyAvoidDir{0.0f, 0.0f, 0.0f};
-    std::uint32_t idSeed = 0;
-    float stateTimer = 0.0f;
-    float foeDist = -1.0f;
-    float meleeReach = 0.0f;
-    float moveSpeed = kWalkSpeedMps;
-    float hpFrac = 1.0f;
-    RoomId myZone = kNoRoom;
-    RoomId wanderZone = kNoRoom;
-    std::uint8_t currentVerb = kVerbNone;
-    std::uint8_t gunSockets = 0;
-    std::uint8_t readyGunSockets = 0;
-    std::uint8_t meleeSockets = 0;
-    std::uint8_t heardDb = 0;
-    bool hasLook = false;
-    bool hasFoe = false;
-    bool hasAim = false;
-    bool aimFresh = false;
-    bool reloading = false;
-    bool rapidGunInBurst = false;
-    bool losBlocked = false;
-    bool friendlyBlockingFire = false;
-    bool climbs = false;
+struct BrainSelf {
+    Entity e;
+    NpcId id;
+    BrainId brain;
+    Claim& claim;
+    BrainWords& words;
 };
-
-struct BrainRequest {
-    Target steerTarget{};
-    SteerRank steerRank = SteerRank::None;
-    std::uint8_t triggerSockets = 0;
-    bool hasSteer = false;
-    bool offnav = false;
-    bool edgeFail = false;
-    bool routeFail = false;
-    bool stepUpFail = false;
-    bool noBearing = false;
-};
-
-using BrainDecideFn = void (*)(const BrainWorldView& world,
-                               const BrainBodyView& body,
-                               Entity self,
-                               BrainWords& words,
-                               BrainRequest& out);
 
 } // namespace giga::game
 

@@ -18,6 +18,7 @@
 #include "game/design_plan_table.h"
 #include "game/body_pose.h"
 #include "game/body_pose_step.h"
+#include "game/brain_modules.h"
 #include "game/container.h"
 #include "game/door_crowd.h"
 #include "game/effect.h"
@@ -73,14 +74,10 @@ void step_nav(Core& c) {
             }
     }
     if (!fresh) return;
-    const LayerId l =
-        f.reg.valid(f.player) ? f.reg.get<const Transform>(f.player).layer : f.layer;
-    const std::uint32_t brains = ai_init(f.reg, l);
     std::fprintf(stderr,
-                 "[nav] bake zones %.0f ms | resident %.1f MiB | "
-                 "%u AI brains attached (async, off the main thread)\n",
+                 "[nav] bake zones %.0f ms | resident %.1f MiB (async, off the main thread)\n",
                  static_cast<double>(f.nav.last_zones_ms()),
-                 static_cast<double>(f.nav.resident_bytes()) / (1024.0 * 1024.0), brains);
+                 static_cast<double>(f.nav.resident_bytes()) / (1024.0 * 1024.0));
 }
 
 void step_deed_xp(Core& c) {
@@ -292,16 +289,66 @@ void step_perceive(Core& c) {
     t.boi.turned += t.perceive.turned;
 }
 
-void step_ai(Core& c) {
-    World& w = world_of(c);
-    c.floor.tally.ai = ai_step(
-        c.floor.reg, c.tower.pool, w.grid(),
-        c.floor.layer, seconds_of(c), kSimDt, c.floor.aiCfg, nullptr,
-        &w, tick_of(c), &c.floor.nav.zones());
+void step_occupancy(Core& c) {
+    ActiveFloor& f = c.floor;
+    FloorRooms& fr = f.rooms;
+    rooms_occupants_clear(fr);
+    if (fr.empty()) return;
+    auto view = f.reg.view<const NpcRef, const Transform>();
+    for (auto e : view) {
+        if (f.reg.any_of<Dead, Corpse>(e)) continue;
+        const Transform& tr = view.get<const Transform>(e);
+        if (tr.layer != f.layer) continue;
+        const RoomId at = room_at(fr, cell_of_metres(tr.pos.x), cell_of_metres(tr.pos.y),
+                                  cell_of_metres(tr.pos.z));
+        if (at != kNoRoom) room_occupant_add(fr, at, +1);
+        const Claim* claim = f.reg.try_get<const Claim>(e);
+        const RoomId want = claim != nullptr ? claim_zone(*claim) : kNoRoom;
+        if (want != kNoRoom && want != at) room_occupant_add(fr, want, +1);
+    }
 }
 
-void step_ai_equip(Core& c) {
-    ai_equip_step(c.floor.reg, c.tower.pool, c.floor.layer, tick_of(c));
+void step_brains(Core& c) {
+    ActiveFloor& f = c.floor;
+    Registry& reg = f.reg;
+    NpcPool& pool = c.tower.pool;
+    World& w = world_of(c);
+    f.tally.serve = ServeTick{};
+    // рождение пула внутри обхода вида дангл'ит живой вид: пулы, что пишут модули, греются до него
+    (void)reg.storage<Acting>();
+    (void)reg.storage<Dead>();
+    (void)reg.storage<EffectSlots>();
+    (void)reg.storage<MoveLock>();
+    (void)reg.storage<HandTrigger>();
+    (void)reg.storage<Equipped>();
+    steer_pool_warm(reg);
+    BrainCtx ctx{reg,
+                 pool,
+                 f.rooms,
+                 f.bus,
+                 f.tally.serve,
+                 f.nav.zones(),
+                 w.grid(),
+                 &w.gravity(),
+                 steer_frame_of(&w.gravity()),
+                 steer_ground_of(&w.grid(), &w.gravity()),
+                 f.layer,
+                 tick_of(c),
+                 seconds_of(c),
+                 kSimDt};
+    auto view = reg.view<const Claim, const Transform>();
+    for (auto e : view) {
+        if (view.get<const Transform>(e).layer != f.layer || e == f.player) continue;
+        if (const NpcRef* nr = reg.try_get<const NpcRef>(e)) {
+            if (!pool.valid(nr->id)) continue;
+            BrainSelf self{e, nr->id, pool.brain(nr->id), claim_of(reg, e), pool.words(nr->id)};
+            brain_think(self.brain)(ctx, self);
+        } else if (const MobRef* mr = reg.try_get<const MobRef>(e)) {
+            BrainSelf self{e, kInvalidNpc, mob_brain(mr->kind), claim_of(reg, e),
+                           body_words(reg, e)};
+            brain_think(self.brain)(ctx, self);
+        }
+    }
 }
 
 void step_controller(Core& c) {
@@ -313,40 +360,10 @@ void step_input_steer(Core& c) {
                            tick_of(c));
 }
 
-void step_ai_fight(Core& c) {
-    World& w = world_of(c);
-    ai_fight_step(c.floor.reg, c.tower.pool, c.floor.layer, tick_of(c),
-                  &c.floor.nav.zones(), &w.gravity(), &w.grid());
-}
-
-void step_patrol(Core& c) {
-    World& w = world_of(c);
-    c.floor.tally.patrol = ai_patrol_step(c.floor.reg, c.tower.pool, c.floor.nav.zones(),
-                                          c.floor.layer, &w.gravity(), tick_of(c),
-                                          &w.grid());
-}
-
 void step_serve(Core& c) {
-    c.floor.tally.serve = ServeTick{};
     serve_step(ServeCtx{c.floor.reg, c.tower.pool, c.floor.rooms, &c.floor.bus,
                         tick_of(c), &world_of(c), &c.floor.excretedCells},
                c.floor.layer, c.floor.tally.serve);
-}
-
-void step_place(Core& c) {
-    World& w = world_of(c);
-    FloorTally& t = c.floor.tally;
-    t.place = place_errand_step(c.floor.reg, c.tower.pool, c.floor.rooms,
-                                c.floor.layer, seconds_of(c), tick_of(c),
-                                &w.gravity(), &c.floor.nav.zones(), &t.serve,
-                                &c.floor.bus, &w.grid());
-}
-
-void step_wander(Core& c) {
-    World& w = world_of(c);
-    c.floor.tally.wander = wander_step(c.floor.reg, w.grid(), c.tower.pool,
-                                       c.floor.nav.zones(), c.floor.layer,
-                                       tick_of(c), &w.gravity());
 }
 
 void step_guide(Core& c) {
@@ -732,15 +749,11 @@ constexpr FloorStepRow kFloorSteps[] = {
     {"big_judge_debt", step_big_judge_debt},
     {"input", step_input},
     {"perceive", step_perceive},
-    {"ai", step_ai},
-    {"ai_equip", step_ai_equip},
+    {"occupancy", step_occupancy},
+    {"brains", step_brains},
     {"controller", step_controller},
     {"input_steer", step_input_steer},
-    {"ai_fight", step_ai_fight},
-    {"patrol", step_patrol},
     {"serve", step_serve},
-    {"place", step_place},
-    {"wander", step_wander},
     {"guide", step_guide},
     {"look", step_look},
     {"door_crowd", step_door_crowd},
@@ -1037,7 +1050,6 @@ FloorUp core_floor_up(Core& c, int floor, NpcId seat) {
     f.nav.sync_sound_doors(w, f.doors);
     std::fprintf(stderr, "[nav] bake begins: nav holds %.1f MiB\n",
                  static_cast<double>(f.nav.resident_bytes()) / (1024.0 * 1024.0));
-    (void)ai_init(f.reg, layer);
     f.layer = layer;
     return up;
 }

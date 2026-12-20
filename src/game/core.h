@@ -4,7 +4,6 @@
 #include <vector>
 
 #include "ecs/registry.h"
-#include "game/ai.h"
 #include "game/anomalies/anomaly_window.h"
 #include "game/antourage/antourage.h"
 #include "game/chronicle.h"
@@ -30,7 +29,6 @@
 #include "game/npc_pool.h"
 #include "game/particles.h"
 #include "game/perceive.h"
-#include "game/place.h"
 #include "game/player_command.h"
 #include "game/prop_light.h"
 #include "game/prop_system.h"
@@ -38,7 +36,6 @@
 #include "game/room.h"
 #include "game/serve.h"
 #include "game/trigger.h"
-#include "game/wander.h"
 #include "game/world_passport.h"
 #include "world/destruct.h"
 #include "world/level_stack.h"
@@ -105,11 +102,7 @@ struct AnomalyTally {
 struct FloorTally {
     PerceiveTick perceive{};
     LookTick look{};
-    AiTick ai{};
-    PlaceTick place{};
     ServeTick serve{};
-    PatrolTick patrol{};
-    WanderTick wander{};
     GuideTick guide{};
     NeedsTick needs{};
     EncumbranceTick encumbrance{};
@@ -163,7 +156,6 @@ struct ActiveFloor {
     NoiseField noise;
     RebakeScheduler nav;
     Doors doors;
-    AiConfig aiCfg;
     FloorLights lights;
 
     int number = 0;
@@ -205,7 +197,6 @@ struct ActiveFloor {
     ActiveFloor() {
         bus.init();
         triggers.init();
-        aiCfg.enabled = true;
     }
     ActiveFloor(const ActiveFloor&) = delete;
     ActiveFloor& operator=(const ActiveFloor&) = delete;
