@@ -10,8 +10,10 @@
 #include "world/types.h"
 #include "world/world.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <vector>
 
 namespace giga::game {
@@ -846,18 +848,17 @@ std::uint32_t cantina_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
     return static_cast<std::uint32_t>(out.size());
 }
 
-std::uint32_t cantina_rooms(int number, std::uint32_t seed, FloorRooms& out) {
-    std::uint32_t n = 0u;
-    std::uint32_t idx = 0u;
+namespace {
+
+template <class Plan>
+void ca_room_plan(int number, std::uint32_t seed, Plan&& plan) {
     auto decl = [&](int x, int y, int z, int sx, int sy, int sz,
                     std::uint16_t tags, const std::int16_t* v) {
         const RoomBox box{w8(x), w8(y), static_cast<std::uint8_t>(z),
                           static_cast<std::uint8_t>(sx),
                           static_cast<std::uint8_t>(sy),
                           static_cast<std::uint8_t>(sz)};
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, idx++, tags);
-        if (room_declare(out, &box, 1, tags, owner, v) != kNoRoom) ++n;
+        plan(&box, 1, tags, v);
     };
 
     std::int16_t vGal[kVerbCount] = {};
@@ -936,8 +937,222 @@ std::uint32_t cantina_rooms(int number, std::uint32_t seed, FloorRooms& out) {
          kCantinaS1b.y1 - kCantinaS1b.y0 + 1, 3, 0u, vSecret);
     const CantinaRect s2 = cantina_s2_rect(number, seed);
     decl(s2.x0, s2.y0, 3, s2.x1 - s2.x0 + 1, s2.y1 - s2.y0 + 1, 3, 0u, vSecret);
+}
 
+inline constexpr GravityFrame kCaFrame = regime_frame(kCantinaGravity);
+inline constexpr int kCaResidentStride = 4;
+inline constexpr int kCaBodyW = 4;
+inline constexpr int kCaBodyH = 8;
+inline constexpr int kCaMobMinW = 4;
+inline constexpr int kCaMobMaxW = 8;
+inline constexpr int kCaMobMinH = 4;
+inline constexpr int kCaMobMaxH = 16;
+inline constexpr int kCaMobBin = 16;
+inline constexpr int kCaLiftClear = 8;
+
+struct CaPlanBox {
+    RoomBox box;
+    std::uint32_t room = 0;
+};
+
+bool ca_atom_solid(const MacroGrid& g, int u, int v, int h) {
+    const int n = kMacroDim * kSubDim;
+    int a[3];
+    a[kCaFrame.tanA] = wrapi(u, n);
+    a[kCaFrame.tanB] = wrapi(v, n);
+    a[kCaFrame.axis] = wrapi(h, n);
+    const SubMask& m = g.mask(a[0] / kSubDim, a[1] / kSubDim, a[2] / kSubDim);
+    const int bit = sub_bit(a[0] % kSubDim, a[1] % kSubDim, a[2] % kSubDim);
+    return (m.words[bit / 64] >> (bit % 64)) & 1u;
+}
+
+bool ca_foot(const MacroGrid& g, int u, int v, int h) {
+    const int below = h - kCaFrame.upSign;
+    if (ca_atom_solid(g, u, v, h) || !ca_atom_solid(g, u, v, below)) return false;
+    int solid = 0;
+    for (int dv = -2; dv < 2; ++dv)
+        for (int du = -2; du < 2; ++du)
+            if (ca_atom_solid(g, u + du, v + dv, below)) ++solid;
+    return solid >= 12;
+}
+
+int ca_free_height(const MacroGrid& g, int u, int v, int h, int w, int cap) {
+    const int lo = -(w / 2);
+    for (int k = 0; k < cap; ++k)
+        for (int dv = lo; dv < lo + w; ++dv)
+            for (int du = lo; du < lo + w; ++du)
+                if (ca_atom_solid(g, u + du, v + dv, h + k * kCaFrame.upSign))
+                    return k;
+    return cap;
+}
+
+std::uint16_t ca_mob_fit(const MacroGrid& g, int u, int v, int h) {
+    int bestW = 0, bestH = 0, bestScore = 0;
+    for (int w = kCaMobMaxW; w >= kCaMobMinW; --w) {
+        const int hh = ca_free_height(g, u, v, h, w, kCaMobMaxH);
+        const int score = std::min(2 * w, hh);
+        if (hh >= kCaMobMinH && score > bestScore) {
+            bestW = w;
+            bestH = hh;
+            bestScore = score;
+        }
+    }
+    return bestW == 0 ? 0u : spawn_fit(bestW, bestH);
+}
+
+bool ca_in_box(const RoomBox& b, const int c[3]) {
+    const int lo[3] = {b.x, b.y, b.z};
+    const int sz[3] = {b.sx, b.sy, b.sz};
+    for (int i = 0; i < 3; ++i)
+        if (wrapi(c[i] - lo[i], kMacroDim) >= sz[i]) return false;
+    return true;
+}
+
+bool ca_in_rooms(const std::vector<CaPlanBox>& plan, const int c[3],
+                 std::uint32_t before) {
+    for (const CaPlanBox& pb : plan)
+        if (pb.room < before && ca_in_box(pb.box, c)) return true;
+    return false;
+}
+
+int ca_lift_gap(int a, int b) {
+    int best = kMacroDim;
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t ha = 0u, hb = 0u;
+        fast_hub_cell(hub, ha, hb);
+        const int da = std::abs(wrap_delta(static_cast<int>(ha), a, kMacroDim));
+        const int db = std::abs(wrap_delta(static_cast<int>(hb), b, kMacroDim));
+        best = std::min(best, std::max(da, db));
+    }
+    return best;
+}
+
+Place ca_place(int u, int v, int h) {
+    int a[3];
+    a[kCaFrame.tanA] = u;
+    a[kCaFrame.tanB] = v;
+    a[kCaFrame.axis] = h;
+    return place_of_atoms(a[0], a[1], a[2]);
+}
+
+int ca_cell_of(int h) { return wrapi(h, kMacroDim * kSubDim) / kSubDim; }
+
+}
+
+std::uint32_t cantina_rooms(int number, std::uint32_t seed, FloorRooms& out) {
+    std::uint32_t n = 0u;
+    std::uint32_t idx = 0u;
+    ca_room_plan(number, seed,
+                 [&](const RoomBox* boxes, int count, std::uint16_t tags,
+                     const std::int16_t* v) {
+                     const std::uint16_t owner =
+                         floor_room_owner(seed, number, idx++, tags);
+                     if (room_declare(out, boxes, count, tags, owner, v) != kNoRoom)
+                         ++n;
+                 });
     return n;
+}
+
+std::uint32_t cantina_points(const World& world, int number, std::uint32_t seed,
+                             SpawnPoints& out) {
+    const MacroGrid& g = world.grid();
+    std::vector<CaPlanBox> plan;
+    std::uint32_t rooms = 0u;
+    ca_room_plan(number, seed,
+                 [&](const RoomBox* boxes, int count, std::uint16_t,
+                     const std::int16_t*) {
+                     for (int b = 0; b < count; ++b) plan.push_back(CaPlanBox{boxes[b], rooms});
+                     ++rooms;
+                 });
+    const std::uint32_t salt =
+        hash_u32(seed ^ (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^ 0x50544E53u);
+    const int ta = kCaFrame.tanA, tb = kCaFrame.tanB, ax = kCaFrame.axis;
+    std::uint32_t placed = 0u;
+
+    std::vector<Place> spots;
+    for (std::uint32_t r = 0; r < rooms; ++r) {
+        spots.clear();
+        for (const CaPlanBox& pb : plan) {
+            if (pb.room != r) continue;
+            const int lo[3] = {pb.box.x, pb.box.y, pb.box.z};
+            const int sz[3] = {pb.box.sx, pb.box.sy, pb.box.sz};
+            for (int j = 0; j < sz[tb]; ++j)
+                for (int i = 0; i < sz[ta]; ++i) {
+                    int c[3];
+                    c[ta] = wrap_macro(lo[ta] + i);
+                    c[tb] = wrap_macro(lo[tb] + j);
+                    if (fast_hub_near(c[ta], c[tb]) >= 0) continue;
+                    const int u = c[ta] * kSubDim + kSubDim / 2;
+                    const int v = c[tb] * kSubDim + kSubDim / 2;
+                    const int span = sz[ax] * kSubDim;
+                    const int h0 = kCaFrame.upSign > 0 ? lo[ax] * kSubDim
+                                                       : (lo[ax] + sz[ax]) * kSubDim - 1;
+                    for (int k = 0; k < span; ++k) {
+                        const int h = h0 + k * kCaFrame.upSign;
+                        if (!ca_foot(g, u, v, h)) continue;
+                        if (ca_free_height(g, u, v, h, kCaBodyW, kCaBodyH) < kCaBodyH) continue;
+                        c[ax] = ca_cell_of(h);
+                        if (ca_in_rooms(plan, c, r)) continue;
+                        spots.push_back(ca_place(u, v, h));
+                        break;
+                    }
+                }
+        }
+        const std::size_t valid = spots.size();
+        if (valid == 0) continue;
+        const std::size_t quota = (valid + kCaResidentStride - 1) / kCaResidentStride;
+        for (std::size_t q = 0; q < quota; ++q) {
+            const std::size_t a = q * valid / quota;
+            const std::size_t b = (q + 1) * valid / quota;
+            const std::uint32_t h =
+                hash_u32(salt ^ (r * 0x85EBCA6Bu) ^ (static_cast<std::uint32_t>(q) * 0x27220A95u));
+            if (spawn_point(out, spots[a + h % (b - a)], SpawnWho::Resident)) ++placed;
+        }
+    }
+
+    bool walk[kMacroDim] = {};
+    for (const CaPlanBox& pb : plan) {
+        const int lo[3] = {pb.box.x, pb.box.y, pb.box.z};
+        const int sz[3] = {pb.box.sx, pb.box.sy, pb.box.sz};
+        for (int k = 0; k < sz[ax]; ++k) walk[wrap_macro(lo[ax] + k)] = true;
+    }
+    const int bins = kMacroDim / kCaMobBin;
+    const int binCells = kCaMobBin * kCaMobBin;
+    for (int c0 = 0; c0 < kMacroDim; ++c0) {
+        if (!walk[c0] || (c0 > 0 && walk[c0 - 1])) continue;
+        int c1 = c0;
+        while (c1 + 1 < kMacroDim && walk[c1 + 1]) ++c1;
+        const int span = (c1 - c0 + 1) * kSubDim;
+        const int h0 = kCaFrame.upSign > 0 ? c0 * kSubDim : (c1 + 1) * kSubDim - 1;
+        for (int bv = 0; bv < bins; ++bv)
+            for (int bu = 0; bu < bins; ++bu) {
+                const std::uint32_t bh = hash_u32(
+                    salt ^ (static_cast<std::uint32_t>(c0) * 0x9E3779B9u) ^
+                    (static_cast<std::uint32_t>(bv * bins + bu) * 0x85EBCA6Bu));
+                bool done = false;
+                for (int t = 0; t < binCells && !done; ++t) {
+                    const int cell = static_cast<int>((bh + static_cast<std::uint32_t>(t) * 97u) %
+                                                      static_cast<std::uint32_t>(binCells));
+                    int c[3];
+                    c[ta] = bu * kCaMobBin + cell % kCaMobBin;
+                    c[tb] = bv * kCaMobBin + cell / kCaMobBin;
+                    if (ca_lift_gap(c[ta], c[tb]) < kCaLiftClear) continue;
+                    const int u = c[ta] * kSubDim + kSubDim / 2;
+                    const int v = c[tb] * kSubDim + kSubDim / 2;
+                    for (int k = 0; k < span && !done; ++k) {
+                        const int h = h0 + k * kCaFrame.upSign;
+                        if (!ca_foot(g, u, v, h)) continue;
+                        c[ax] = ca_cell_of(h);
+                        if (ca_in_rooms(plan, c, rooms)) continue;
+                        const std::uint16_t fit = ca_mob_fit(g, u, v, h);
+                        if (fit == 0u) continue;
+                        if (spawn_point(out, ca_place(u, v, h), SpawnWho::Mob, fit)) ++placed;
+                        done = true;
+                    }
+                }
+            }
+    }
+    return placed;
 }
 
 }
