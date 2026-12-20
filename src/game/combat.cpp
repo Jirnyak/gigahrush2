@@ -243,41 +243,6 @@ struct HitSinks {
     LayerId layer = kInvalidLayer;
 };
 
-bool land_pinned_prop(Registry& reg, const HitSinks& s, Entity prop, const vec3& vel,
-                      Entity source, std::uint32_t seed) {
-    if (s.bus == nullptr) return false;
-    Entity burst = entt::null;
-    const bool hit = prop_shot(reg, prop, vel, *s.bus, s.particles, seed, s.world,
-                               s.dirtyCells, &burst);
-    if (hit && s.boi != nullptr) ++s.boi->hitsProp;
-    if (burst != entt::null) arm_now(reg, burst, source);
-    return hit;
-}
-
-bool land_free_prop(Registry& reg, const HitSinks& s, Entity prop, const vec3& at,
-                    Entity source, std::uint32_t seed) {
-    const PropDef& pd = prop_def(reg.get<const PropOf>(prop).id);
-    if (prop_blast_eq_g(pd) > 0u) {
-        arm_now(reg, prop, source);
-        return false;
-    }
-    if (s.bus == nullptr) return false;
-    const vec3 up = s.world != nullptr ? s.world->gravity().at(at) * -1.0f : vec3{};
-    destroy_prop(reg, s.world, prop, up, *s.bus, s.particles, s.dirtyCells, seed);
-    if (s.noise != nullptr && pd.matId < kMaterialStepCount) {
-        const SoundRow st = kMaterialStep[pd.matId];
-        const SoundRow row =
-            (st == SoundRow::StepWood || st == SoundRow::StepParquet) ? SoundRow::WoodBreak
-            : st == SoundRow::StepGlass                                ? SoundRow::GlassShatter
-                                                                       : SoundRow::Count;
-        if (row != SoundRow::Count)
-            noise_publish(*s.noise, s.layer, at, sound_noise(row),
-                          noise_actor_token(
-                              static_cast<std::uint32_t>(entt::to_integral(source))));
-    }
-    return true;
-}
-
 using StrikeVoice = bool (*)(CellType mat, std::int16_t dmg, NoiseProfile& out);
 
 bool bullet_voice(CellType mat, std::int16_t dmg, NoiseProfile& out) {
@@ -300,6 +265,64 @@ struct StrikeForm {
 };
 constexpr StrikeForm kBulletStrike{kBulletCarveRadius, bullet_voice};
 constexpr StrikeForm kHandStrike{kMeleeCarveRadius, hand_voice};
+
+bool prop_withstands(Registry& reg, const HitSinks& s, Entity prop, const vec3& at,
+                     std::int16_t dmg, const StrikeForm& form, Entity source,
+                     std::uint32_t seed) {
+    const PropOf* po = reg.try_get<const PropOf>(prop);
+    if (po == nullptr || !prop_valid(po->id)) return false;
+    const CellType mat = static_cast<CellType>(prop_def(po->id).matId);
+    if (carve_roll(carve_hash(seed, static_cast<std::uint32_t>(entt::to_integral(prop)), 0u),
+                   carve_power_from_dmg(dmg), material_hardness(mat)))
+        return false;
+    NoiseProfile np;
+    if (s.noise != nullptr && form.voice(mat, dmg, np))
+        noise_publish(*s.noise, s.layer, at, np,
+                      noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(source))));
+    return true;
+}
+
+bool land_pinned_prop(Registry& reg, const HitSinks& s, Entity prop, const vec3& vel,
+                      std::int16_t dmg, const StrikeForm& form, Entity source,
+                      std::uint32_t seed) {
+    if (s.bus == nullptr) return false;
+    if (reg.valid(prop) && reg.all_of<Transform>(prop) &&
+        prop_withstands(reg, s, prop, reg.get<const Transform>(prop).pos, dmg, form, source,
+                        seed))
+        return true;
+    Entity burst = entt::null;
+    const bool hit = prop_shot(reg, prop, vel, *s.bus, s.particles, seed, s.world,
+                               s.dirtyCells, &burst);
+    if (hit && s.boi != nullptr) ++s.boi->hitsProp;
+    if (burst != entt::null) arm_now(reg, burst, source);
+    return hit;
+}
+
+bool land_free_prop(Registry& reg, const HitSinks& s, Entity prop, const vec3& at,
+                    std::int16_t dmg, const StrikeForm& form, Entity source,
+                    std::uint32_t seed) {
+    if (prop_withstands(reg, s, prop, at, dmg, form, source, seed)) return true;
+    const PropDef& pd = prop_def(reg.get<const PropOf>(prop).id);
+    if (prop_blast_eq_g(pd) > 0u) {
+        arm_now(reg, prop, source);
+        return false;
+    }
+    if (s.bus == nullptr) return false;
+    const vec3 up = s.world != nullptr ? s.world->gravity().at(at) * -1.0f : vec3{};
+    destroy_prop(reg, s.world, prop, up, *s.bus, s.particles, s.dirtyCells, seed);
+    if (s.noise != nullptr && pd.matId < kMaterialStepCount) {
+        const SoundRow st = kMaterialStep[pd.matId];
+        const SoundRow row =
+            (st == SoundRow::StepWood || st == SoundRow::StepParquet) ? SoundRow::WoodBreak
+            : st == SoundRow::StepGlass                                ? SoundRow::GlassShatter
+                                                                       : SoundRow::Count;
+        if (row != SoundRow::Count)
+            noise_publish(*s.noise, s.layer, at, sound_noise(row),
+                          noise_actor_token(
+                              static_cast<std::uint32_t>(entt::to_integral(source))));
+    }
+    return true;
+}
 
 struct MatterHit {
     vec3 at;
@@ -1370,11 +1393,13 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                                    static_cast<std::uint32_t>(entt::to_integral(h.proj));
         bool landed = false;
         if (h.onPin) {
-            landed = land_pinned_prop(reg, sinks, h.other, h.vel, h.source, seed);
+            landed = land_pinned_prop(reg, sinks, h.other, h.vel, h.dmg, kBulletStrike,
+                                      h.source, seed);
         } else if (h.other != entt::null && reg.valid(h.other)) {
             if (const PropOf* po = reg.try_get<PropOf>(h.other);
                 po && prop_valid(po->id) && !reg.any_of<MobRef, NpcRef>(h.other)) {
-                landed = land_free_prop(reg, sinks, h.other, h.impactPos, h.source, seed);
+                landed = land_free_prop(reg, sinks, h.other, h.impactPos, h.dmg,
+                                        kBulletStrike, h.source, seed);
             } else {
                 const LandCtx land{&grid, particles, &stack.layer(layer).gravity(), stainOf,
                                    tick, boi, &bus, h.impactPos, noise};
@@ -1898,9 +1923,11 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                 const vec3 swingVel = fwd * 8.0f;
                 bool struck = false;
                 if (freeProp != entt::null) {
-                    struck = land_free_prop(reg, sinks, freeProp, freeAt, self, seed);
+                    struck = land_free_prop(reg, sinks, freeProp, freeAt, swingDmg,
+                                            kHandStrike, self, seed);
                 } else if (wall.pinned) {
-                    struck = land_pinned_prop(reg, sinks, pinProp, swingVel, self, seed);
+                    struck = land_pinned_prop(reg, sinks, pinProp, swingVel, swingDmg,
+                                              kHandStrike, self, seed);
                 } else {
                     const CellType mat = sub_material_at(*sinks.world, wall.cx, wall.cy,
                                                          wall.cz, wall.sx, wall.sy, wall.sz);
