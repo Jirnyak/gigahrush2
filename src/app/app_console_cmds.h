@@ -22,7 +22,6 @@ struct SDL_Window;
 namespace giga {
 struct ConvUiState;
 class InputState;
-struct IntroFx;
 struct UiShell;
 namespace game {
 struct BarterOffer;
@@ -99,7 +98,6 @@ struct ConsoleShellCtx {
     gpu::VerletPass& verletPass;
 
     UiShell& shell;
-    IntroFx& introFx;
     InputState& input;
     SDL_Window* window = nullptr;
 

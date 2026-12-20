@@ -543,7 +543,6 @@ int main(int argc, char** argv) {
     InputState input;
     UiShell shell;
     IntroFx introFx;
-    std::uint32_t introBlink = 0;
     bool running = true;
     float simAccum = 0.0f;
     unsigned long long stuckDroppedTicks = 0;
@@ -928,9 +927,7 @@ int main(int argc, char** argv) {
         sctx.fullscreen = &fullscreenState;
         sctx.audio = &audioSys.mixer().config();
         sctx.texMipSkip = &texMipSkipState;
-        sctx.activeTexMipSkip = static_cast<int>(materialTex.mip_skip());
         sctx.texQuality = &texQualityState;
-        sctx.vramLiveReload = materialTex.textured();
         sctx.crtScanline = &renderer.scanlineIntensity;
         sctx.crtCurvature = &renderer.crtCurvature;
         sctx.crtVignette = &renderer.vignettePower;
@@ -984,7 +981,6 @@ int main(int argc, char** argv) {
         .voxelMirror = voxelMirror,
         .verletPass = verletPass,
         .shell = shell,
-        .introFx = introFx,
         .input = input,
         .window = window,
         .console = console,
@@ -1900,10 +1896,8 @@ int main(int argc, char** argv) {
                 .newRunWanted = newRunWanted,
                 .newRunWipeSlot = newRunWipeSlot,
                 .newRunEnterPlaying = newRunEnterPlaying,
-                .newRunRetargetIntro = newRunRetargetIntro,
                 .reincarnateWanted = reincarnateWanted,
                 .pauseMenuReturnWanted = pauseMenuReturnWanted,
-                .introBlink = introBlink,
                 .cbUser = &uiCb,
                 .refreshConsoleCtx =
                     [](void* u) {

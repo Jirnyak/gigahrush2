@@ -1821,7 +1821,8 @@ void begin_menu_window(const char* id) {
     ImGui::Begin(id, nullptr,
                  ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse |
                      ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoTitleBar |
-                     ImGuiWindowFlags_NoSavedSettings);
+                     ImGuiWindowFlags_NoSavedSettings |
+                     ImGuiWindowFlags_NoBackground);
 }
 
 bool slot_playable(int slot) {
@@ -1843,7 +1844,6 @@ void start_new_run(GameUiDispatchCtx& ctx, int slot) {
     ctx.newRunWanted = true;
     ctx.newRunWipeSlot = true;
     ctx.newRunEnterPlaying = true;
-    ctx.newRunRetargetIntro = false;
     ctx.shell.menuConfirm = 0;
 }
 
@@ -1954,11 +1954,16 @@ void menu_root_page(GameUiDispatchCtx& ctx, ImVec2 btn) {
 
 void draw_main_menu(GameUiDispatchCtx& ctx) {
     const ImGuiIO& io = ImGui::GetIO();
-    ImDrawList* bg = ImGui::GetBackgroundDrawList();
-    bg->AddRectFilled(ImVec2(0, 0), io.DisplaySize, crt::kBackdropU32);
-    ctx.introFx.step_draw(bg, io.DisplaySize.x, io.DisplaySize.y, io.DeltaTime);
+    ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), io.DisplaySize,
+                                                  crt::kBackdropU32);
     const ImVec2 btn(kMenuBtnW, 0.0f);
     begin_menu_window("##mainmenu");
+    if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
+    const char* title = "ГИГАХРУЩ 2";
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() +
+                         std::max(0.0f, (kMenuBtnW - ImGui::CalcTextSize(title).x) * 0.5f));
+    ImGui::TextUnformatted(title);
+    if (gpu::imgui_font_heading()) ImGui::PopFont();
     switch (ctx.shell.menuPage) {
     case kMenuRoot:   menu_root_page(ctx, btn); break;
     case kMenuLoad:   menu_load_page(ctx, btn); break;
@@ -2006,32 +2011,11 @@ void draw_pause_menu(GameUiDispatchCtx& ctx) {
 
 void draw_screens(GameUiDispatchCtx& ctx) {
     if (ctx.shell.screen == AppScreen::Intro) {
-        ImGuiIO& io = ImGui::GetIO();
-        ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
-        ImGui::SetNextWindowSize(io.DisplaySize, ImGuiCond_Always);
-        ImGui::Begin("##intro", nullptr,
-                     ImGuiWindowFlags_NoDecoration |
-                         ImGuiWindowFlags_NoBackground |
-                         ImGuiWindowFlags_NoInputs);
-        ImDrawList* idl = ImGui::GetWindowDrawList();
-        idl->AddRectFilled(ImVec2(0, 0), io.DisplaySize, crt::kBackdropU32);
-        const bool assembled = ctx.introFx.step_draw(
-            idl, io.DisplaySize.x, io.DisplaySize.y, io.DeltaTime);
-        const float cx = io.DisplaySize.x * 0.5f;
-        if (assembled) {
-            const char* sub = "экспериментальные независимые игры";
-            const ImVec2 ss = ImGui::CalcTextSize(sub);
-            idl->AddText(ImVec2(cx - ss.x * 0.5f, io.DisplaySize.y * 0.68f),
-                         crt::kPhosphorDimU32, sub);
-            if (((ctx.introBlink++) / 45u) % 2u == 0u) {
-                const char* hint = "[ нажмите любую клавишу ]";
-                const ImVec2 hs = ImGui::CalcTextSize(hint);
-                idl->AddText(
-                    ImVec2(cx - hs.x * 0.5f, io.DisplaySize.y * 0.74f),
-                    crt::kPhosphorHintU32, hint);
-            }
-        }
-        ImGui::End();
+        const ImGuiIO& io = ImGui::GetIO();
+        ImDrawList* bg = ImGui::GetBackgroundDrawList();
+        bg->AddRectFilled(ImVec2(0, 0), io.DisplaySize, crt::kBackdropU32);
+        if (ctx.introFx.step_draw(bg, io.DisplaySize.x, io.DisplaySize.y, io.DeltaTime))
+            ctx.shell.enter_main_menu();
     }
 
     if (ctx.shell.screen == AppScreen::Menu) draw_main_menu(ctx);
@@ -2058,12 +2042,10 @@ void draw_screens(GameUiDispatchCtx& ctx) {
             ctx.newRunWanted = true;
             ctx.newRunWipeSlot = true;
             ctx.newRunEnterPlaying = true;
-            ctx.newRunRetargetIntro = false;
         } else if (da == DeathScreenAction::MainMenu) {
             ctx.newRunWanted = true;
             ctx.newRunWipeSlot = false;
             ctx.newRunEnterPlaying = false;
-            ctx.newRunRetargetIntro = true;
         }
     }
 }
@@ -2073,7 +2055,11 @@ void draw_fps_line(const GameUiDispatchCtx& ctx) {
     const ImVec2 workPos = vp ? vp->WorkPos : ImVec2(0.0f, 0.0f);
     ImGui::SetNextWindowPos(ImVec2(workPos.x + 10.0f, workPos.y + 10.0f),
                             ImGuiCond_FirstUseEver);
-    if (!ImGui::Begin("gigahrush2", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    const bool open = ImGui::Begin(
+        "##fps", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar);
+    ImGui::PopStyleVar();
+    if (!open) {
         ImGui::End();
         return;
     }
@@ -2090,8 +2076,8 @@ void draw_fps_line(const GameUiDispatchCtx& ctx) {
 }
 
 void draw_loading_frame(gpu::VulkanRenderer& renderer, gpu::ImGuiLayer& hud,
-                        SDL_Window* window, bool autoStand,
-                        const char* statusText, float progress) {
+                        SDL_Window* window, bool autoStand, const char*,
+                        float) {
     if (autoStand) return;
     SDL_PumpEvents();
     if (!renderer.begin_frame(window, 0.0f, 0.0f, 0.0f)) return;
@@ -2108,38 +2094,11 @@ void draw_loading_frame(gpu::VulkanRenderer& renderer, gpu::ImGuiLayer& hud,
         const ImGuiIO& io = ImGui::GetIO();
         ImDrawList* bdl = ImGui::GetBackgroundDrawList();
         bdl->AddRectFilled(ImVec2(0, 0), io.DisplaySize, crt::kBackdropU32);
-        const float maxLoadW = std::max(260.0f, io.DisplaySize.x - 32.0f);
-        const float barW = std::min(380.0f, maxLoadW - 24.0f);
-        ImGui::SetNextWindowPos(
-            ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
-            ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-        ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, 0.0f),
-                                            ImVec2(maxLoadW, std::max(180.0f, io.DisplaySize.y - 32.0f)));
-        ImGui::Begin("##loading", nullptr,
-                     ImGuiWindowFlags_AlwaysAutoResize |
-                         ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove |
-                         ImGuiWindowFlags_NoTitleBar |
-                         ImGuiWindowFlags_NoSavedSettings |
-                         ImGuiWindowFlags_NoInputs);
-        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + barW);
-        if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
-        ImGui::TextColored(crt::kPhosphor,
-                           "ГИГАХРУЩ 2 · ПОГРУЖЕНИЕ В СЕКТОР");
-        if (gpu::imgui_font_heading()) ImGui::PopFont();
-        ImGui::Separator();
-        const char* shownStatus =
-            (statusText && std::strstr(statusText, "СБРОС СЕКТОРА") != nullptr)
-                ? "ПОГРУЖЕНИЕ В СЕКТОР · ЭТАЖ 6: ХРУЩИ"
-                : (statusText ? statusText : "ЗАГРУЗКА...");
-        ImGui::TextColored(crt::kAmber, "%s", shownStatus);
-        ImGui::Spacing();
-        const float p =
-            progress < 0.0f ? 0.0f : (progress > 1.0f ? 1.0f : progress);
-        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, crt::kPhosphor);
-        ImGui::ProgressBar(p, ImVec2(barW, 14.0f), "");
-        ImGui::PopStyleColor();
-        ImGui::PopTextWrapPos();
-        ImGui::End();
+        const char* word = "Загрузка";
+        const ImVec2 ts = ImGui::CalcTextSize(word);
+        bdl->AddText(ImVec2((io.DisplaySize.x - ts.x) * 0.5f,
+                            (io.DisplaySize.y - ts.y) * 0.5f),
+                     ImGui::GetColorU32(ImGuiCol_Text), word);
     }
     renderer.timer.pass_begin(lcmd, gpu::GpuPass::Hud);
     hud.render(lcmd);

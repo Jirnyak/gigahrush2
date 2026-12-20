@@ -49,7 +49,6 @@
 #include "input/input.h"
 #include "render/conversation_ui.h"
 #include "render/imgui_layer.h"
-#include "render/intro_ui.h"
 #include "render/verlet_pass.h"
 #include "render/voxel_mirror.h"
 #include "sim/camera.h"
@@ -243,10 +242,7 @@ void poll_sdl_events(ConsoleShellCtx& ctx) {
             (e.type == SDL_EVENT_KEY_DOWN ||
              e.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
              e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)) {
-            ctx.shell.screen = AppScreen::Menu;
-            ctx.shell.menuPage = 0;
-            ctx.introFx.retarget_title(ImGui::GetIO().DisplaySize.x,
-                                       ImGui::GetIO().DisplaySize.y);
+            ctx.shell.enter_main_menu();
             continue;
         }
         if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && ctx.rebindCapture < 0) {

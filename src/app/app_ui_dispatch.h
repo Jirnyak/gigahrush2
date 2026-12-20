@@ -194,10 +194,8 @@ struct GameUiDispatchCtx {
     bool& newRunWanted;
     bool& newRunWipeSlot;
     bool& newRunEnterPlaying;
-    bool& newRunRetargetIntro;
     bool& reincarnateWanted;
     bool& pauseMenuReturnWanted;
-    std::uint32_t& introBlink;
 
     void* cbUser = nullptr;
     void (*refreshConsoleCtx)(void*) = nullptr;
@@ -206,8 +204,8 @@ struct GameUiDispatchCtx {
 };
 
 void draw_loading_frame(gpu::VulkanRenderer& renderer, gpu::ImGuiLayer& hud,
-                        SDL_Window* window, bool autoStand,
-                        const char* statusText, float progress);
+                        SDL_Window* window, bool autoStand, const char*,
+                        float);
 
 void draw_game_ui_dispatch(GameUiDispatchCtx& ctx);
 

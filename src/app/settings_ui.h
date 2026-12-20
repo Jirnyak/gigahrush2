@@ -75,9 +75,7 @@ struct SettingsCtx {
     bool* fullscreen = nullptr;
     audio::AudioConfig* audio = nullptr;
     int* texMipSkip = nullptr;
-    int activeTexMipSkip = -1;
     int* texQuality = nullptr;
-    bool vramLiveReload = false;
     float* crtScanline = nullptr;
     float* crtCurvature = nullptr;
     float* crtVignette = nullptr;

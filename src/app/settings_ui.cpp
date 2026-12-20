@@ -125,9 +125,6 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
             req.uiChanged = true;
             req.texQualityChanged = true;
         }
-        if (!c.vramLiveReload && q != kTexQualityAuto && c.activeTexMipSkip >= 0 &&
-            c.activeTexMipSkip != q - 1)
-            ImGui::TextColored(crt::kAmber, "Включится после перезапуска");
     }
     if (c.fullscreen && ImGui::Checkbox("Во весь экран", c.fullscreen))
         req.uiChanged = true;
