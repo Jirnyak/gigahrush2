@@ -4,27 +4,13 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "core/math.h"
 #include "game/condition.h"
 #include "game/event_bus.h"
-#include "game/program_window.h"
-#include "game/sound_table.h"
 #include "game/trigger_row.h"
-#include "world/level_stack.h"
-
-namespace giga {
-class World;
-}
 
 namespace giga::game {
 
 class Chronicle;
-struct Doors;
-struct FloorRooms;
-struct NoiseField;
-class NpcPool;
-struct ProgramConsequenceReport;
-struct ProgramWorldCtx;
 
 // Журнал срабатываний: rowId → тик последнего выстрела. Ключ — id строки:
 // hash имени общих строк или hash параметров дефолтных — стабилен между запусками.
@@ -60,15 +46,12 @@ public:
                       std::size_t& count) const;
     bool load_journal(const TriggerJournalEntry* entries, std::size_t count);
 
+private:
     bool fired(std::uint32_t rowId) const {
         for (std::size_t i = 0; i < journalCount_; ++i)
             if (journal_[i].rowId == rowId) return true;
         return false;
     }
-
-private:
-    friend ProgramConsequenceReport program_apply_session_consequence(
-        const ProgramWorldCtx& ctx, Entity session, std::uint8_t actorSeat);
     void mark_fired(std::uint32_t rowId, std::uint64_t tick);
     bool repeat_opens(const TriggerRow& r, std::uint64_t now) const;
     void dispatch_bus(const TriggerCtx& ctx, const Event& e);
@@ -82,125 +65,5 @@ private:
     std::int16_t floorZ_ = 0;
     std::uint64_t lastDrainTick_ = 0;
 };
-
-inline constexpr std::size_t kProgramRecordMax = 64u;
-inline constexpr std::uint64_t kProgramFailCooldownTicks = 625u;
-
-struct ProgramTerminalRecord {
-    std::uint32_t carrierKey = 0u;
-    std::int16_t floor = 0;
-    std::uint8_t effect = 0u;
-    std::uint8_t solved = 0u;
-    std::uint64_t cooldownUntil = 0u;
-};
-static_assert(std::is_trivially_copyable_v<ProgramTerminalRecord>);
-
-struct ProgramWorldState {
-    std::array<ProgramTerminalRecord, kProgramRecordMax> records = {};
-    std::size_t recordCount = 0u;
-    std::uint32_t winsApplied = 0u;
-    std::uint32_t failsApplied = 0u;
-    std::uint32_t idempotentSkips = 0u;
-    std::uint8_t activeDepth = 0u;
-    std::uint8_t pad_[3] = {};
-};
-static_assert(std::is_trivially_copyable_v<ProgramWorldState>);
-
-struct ProgramWorldCtx {
-    Registry* reg = nullptr;
-    NpcPool* pool = nullptr;
-    World* world = nullptr;
-    Doors* doors = nullptr;
-    const FloorRooms* rooms = nullptr;
-    EventBus* bus = nullptr;
-    Chronicle* chron = nullptr;
-    NoiseField* noise = nullptr;
-    TriggerSystem* triggers = nullptr;
-    ProgramWorldState* state = nullptr;
-    std::vector<std::uint32_t>* dirtyCells = nullptr;
-    Entity actor = entt::null;
-    Entity carrier = entt::null;
-    vec3 pos{0.0f, 0.0f, 0.0f};
-    LayerId layer = kInvalidLayer;
-    std::int16_t floor = 0;
-    std::uint32_t floorSeed = 0u;
-    std::uint64_t simTick = 0u;
-    Entity targetContainer = entt::null;
-};
-
-struct ProgramConsequenceReport {
-    ProgramOutcome outcome{};
-    bool applied = false;
-    bool skippedIdempotent = false;
-    bool alreadySolved = false;
-    std::uint32_t gasAtomsVented = 0u;
-    bool doorOpened = false;
-    bool containerUnlocked = false;
-    Entity unlockedContainer = entt::null;
-    bool chronicleFiled = false;
-    bool noisePublished = false;
-    SoundRow soundPlayed = SoundRow::Count;
-    std::uint32_t xpPublished = 0u;
-    std::int16_t operatorDamage = 0;
-    std::uint64_t cooldownUntil = 0u;
-};
-
-inline std::uint32_t program_carrier_key(Entity carrier, const vec3& pos) {
-    const int cx = static_cast<int>(pos.x * 0.5f) & 0x7F;
-    const int cy = static_cast<int>(pos.y * 0.5f) & 0x7F;
-    const int cz = static_cast<int>(pos.z * 0.5f) & 0x7F;
-    const std::uint32_t cellKey = pack_event_cell(cx, cy, cz) | 0x80000000u;
-    if (pos.x != 0.0f || pos.y != 0.0f || pos.z != 0.0f) return cellKey;
-    if (carrier != entt::null) return static_cast<std::uint32_t>(carrier);
-    return cellKey;
-}
-
-inline std::uint32_t program_journal_row_id(std::int16_t floor,
-                                            std::uint32_t carrierKey,
-                                            ProgramEffectKind effect) {
-    const std::uint32_t eff = static_cast<std::uint32_t>(effect) & 0xFFu;
-    const std::uint32_t fl = static_cast<std::uint32_t>(static_cast<std::uint16_t>(floor));
-    std::uint32_t h = 0x50524731u ^ carrierKey;
-    h = (h ^ (fl << 16 | eff)) * 0x01000193u;
-    h ^= h >> 15;
-    h *= 0x85EBCA6Bu;
-    h ^= h >> 13;
-    return h | 0x80000000u;
-}
-
-inline bool program_terminal_solved(const ProgramWorldState& st, std::int16_t floor,
-                                    std::uint32_t carrierKey, ProgramEffectKind effect) {
-    const std::uint8_t eff = static_cast<std::uint8_t>(effect);
-    for (std::size_t i = 0; i < st.recordCount; ++i) {
-        const ProgramTerminalRecord& r = st.records[i];
-        if (r.floor == floor && r.carrierKey == carrierKey && r.effect == eff)
-            return r.solved != 0u;
-    }
-    return false;
-}
-
-inline bool program_terminal_on_cooldown(const ProgramWorldState& st, std::int16_t floor,
-                                         std::uint32_t carrierKey, ProgramEffectKind effect,
-                                         std::uint64_t nowTick,
-                                         std::uint64_t* remainingTicks = nullptr) {
-    if (remainingTicks != nullptr) *remainingTicks = 0u;
-    const std::uint8_t eff = static_cast<std::uint8_t>(effect);
-    for (std::size_t i = 0; i < st.recordCount; ++i) {
-        const ProgramTerminalRecord& r = st.records[i];
-        if (r.floor == floor && r.carrierKey == carrierKey && r.effect == eff) {
-            if (nowTick >= r.cooldownUntil) return false;
-            if (remainingTicks != nullptr) *remainingTicks = r.cooldownUntil - nowTick;
-            return true;
-        }
-    }
-    return false;
-}
-
-ProgramConsequenceReport program_apply_session_consequence(const ProgramWorldCtx& ctx,
-                                                           Entity session,
-                                                           std::uint8_t actorSeat = 0);
-
-std::size_t program_format_report_ru(const ProgramConsequenceReport& rep,
-                                     char* out, std::size_t cap);
 
 } // namespace giga::game

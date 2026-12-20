@@ -60,7 +60,6 @@
 #include "game/room.h"
 #include "game/rpg.h"
 #include "game/session.h"
-#include "game/trigger.h"
 #include "input/input.h"
 #include "render/crt_style.h"
 #include "render/gpu_timer.h"
@@ -1212,54 +1211,9 @@ void draw_tape_bits(const char* label, std::int32_t mask, std::int32_t ref,
     ImGui::PopID();
 }
 
-Entity g_lastProgramConsequenceSession = entt::null;
-char g_lastProgramConsequenceLine[192] = {};
-
-void settle_program_board_consequence(GameUiDispatchCtx& ctx, Entity session,
-                                      std::uint8_t seat) {
-    if (!ctx.reg.valid(session) || game::session_live(ctx.reg, session)) return;
-    vec3 origin{0.0f, 0.0f, 0.0f};
-    if (ctx.reg.valid(ctx.convEntity)) {
-        if (const auto* t = ctx.reg.try_get<const Transform>(ctx.convEntity))
-            origin = t->pos;
-    } else if (ctx.reg.valid(ctx.player)) {
-        if (const auto* t = ctx.reg.try_get<const Transform>(ctx.player))
-            origin = t->pos;
-    }
-    game::ProgramWorldCtx pctx;
-    pctx.reg = &ctx.reg;
-    pctx.pool = &ctx.pool;
-    pctx.world = ctx.activeLayer != kInvalidLayer
-                     ? &ctx.stack.layer(ctx.activeLayer)
-                     : nullptr;
-    pctx.doors = &ctx.doors;
-    pctx.rooms = &ctx.floorRooms;
-    pctx.bus = &ctx.bus;
-    pctx.chron = &ctx.chron;
-    pctx.noise = &ctx.noiseField;
-    pctx.triggers = &ctx.triggers;
-    pctx.state = &ctx.programWorld;
-    pctx.dirtyCells = &ctx.doorDirty;
-    pctx.actor = ctx.player;
-    pctx.carrier = ctx.convEntity;
-    pctx.pos = origin;
-    pctx.layer = ctx.activeLayer;
-    pctx.floor = static_cast<std::int16_t>(ctx.currentFloor);
-    pctx.floorSeed = ctx.floors.seed_of(ctx.currentFloor);
-    pctx.simTick = ctx.simTick;
-    const game::ProgramConsequenceReport rep =
-        game::program_apply_session_consequence(pctx, session, seat);
-    if (rep.applied || rep.alreadySolved) {
-        g_lastProgramConsequenceSession = session;
-        (void)game::program_format_report_ru(rep, g_lastProgramConsequenceLine,
-                                             sizeof g_lastProgramConsequenceLine);
-    }
-}
-
 void draw_program_verdict(GameUiDispatchCtx& ctx, Entity session,
                           std::uint8_t seat, std::int32_t paid) {
     if (game::session_live(ctx.reg, session)) return;
-    settle_program_board_consequence(ctx, session, seat);
     const std::uint8_t winner = game::session_winner(ctx.reg, session);
     const game::SessionEndReason reason = game::session_end_reason(ctx.reg, session);
     if (winner == seat) {
@@ -1274,11 +1228,6 @@ void draw_program_verdict(GameUiDispatchCtx& ctx, Entity session,
         ImGui::TextColored(crt::kAmber, "НИЧЬЯ · СТАВКА ПРИ СВОИХ");
     } else {
         ImGui::TextDisabled("СЕАНС ПРЕРВАН");
-    }
-    if (g_lastProgramConsequenceSession == session &&
-        g_lastProgramConsequenceLine[0] != '\0') {
-        ImGui::TextColored(winner == seat ? crt::kAmber : crt::kDanger, "%s",
-                           g_lastProgramConsequenceLine);
     }
 }
 
@@ -1739,12 +1688,6 @@ void draw_program_boards(GameUiDispatchCtx& ctx) {
     draw_tape_board(ctx);
     draw_tuner_board(ctx);
     draw_valve_board(ctx);
-    if (ctx.reg.valid(ctx.convState.session) &&
-        !game::session_live(ctx.reg, ctx.convState.session)) {
-        const std::uint8_t seat = program_board_seat(ctx, ctx.convState.session);
-        if (seat < game::kProgramSeats)
-            settle_program_board_consequence(ctx, ctx.convState.session, seat);
-    }
 }
 
 void draw_conversation_modal(GameUiDispatchCtx& ctx) {

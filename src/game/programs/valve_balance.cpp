@@ -41,19 +41,6 @@ void settle_valve(Session& s, SessionBoard& b, ValveBalanceState& d, NpcPool& po
     }
     d.settled = 1;
     d.winner = winner;
-    const bool solved = valve_in_norm(d);
-    std::int32_t maxDev = 0;
-    for (std::uint8_t i = 0; i < 4; ++i) {
-        const std::int32_t dev =
-            d.bar[i] < d.norm_lo ? (d.norm_lo - d.bar[i])
-                                 : (d.bar[i] > d.norm_hi ? (d.bar[i] - d.norm_hi) : 0);
-        if (dev > maxDev) maxDev = dev;
-    }
-    const std::uint8_t quality =
-        solved ? static_cast<std::uint8_t>(clamp_i32(60 + d.moves_left * 4, 60, 100)) : 0u;
-    const std::uint8_t severity =
-        solved ? 0u : static_cast<std::uint8_t>(clamp_i32(40 + maxDev * 2, 40, 100));
-    session_record_outcome(b, ProgramEffectKind::PressureVent, quality, severity);
     d.paid = session_settle(s, b, pool, d.stake, winner);
 }
 

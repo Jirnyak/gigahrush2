@@ -49,11 +49,9 @@ struct MacroStats;
 struct NeedsTick;
 struct NoiseField;
 struct PlaceTick;
-struct ProgramWorldState;
 class RebakeScheduler;
 struct RelationTick;
 struct RunLedger;
-class TriggerSystem;
 }
 namespace gpu {
 class GpuCullPass;
@@ -132,9 +130,6 @@ struct GameUiDispatchCtx {
     const game::AiTick& aiTick;
     const game::PlaceTick& placeTick;
     game::NoiseField& noiseField;
-    game::TriggerSystem& triggers;
-    game::ProgramWorldState& programWorld;
-    std::vector<std::uint32_t>& doorDirty;
     const game::KeybindTable& binds;
     int& rebindCapture;
     const game::CondView& condView;

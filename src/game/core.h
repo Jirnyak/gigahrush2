@@ -162,7 +162,6 @@ struct ActiveFloor {
     EventBus& bus = reg.ctx().emplace<EventBus>();
     FloorRooms& rooms = reg.ctx().emplace<FloorRooms>();
     TriggerSystem triggers;
-    ProgramWorldState programWorld{};
     NoiseField noise;
     RebakeScheduler nav;
     Doors doors;

@@ -251,50 +251,6 @@ std::uint8_t session_winner(const Registry& reg, Entity session) {
     return b != nullptr ? b->winner : kNoSeat;
 }
 
-bool session_claim_outcome(Registry& reg, Entity session, std::uint8_t actorSeat,
-                           ProgramOutcome& out) {
-    out = ProgramOutcome{};
-    if (!reg.valid(session)) return false;
-    const Session* s = reg.try_get<const Session>(session);
-    SessionBoard* b = reg.try_get<SessionBoard>(session);
-    if (s == nullptr || b == nullptr || s->phase == SessionPhase::Live) return false;
-    if (s->program >= kProgramCount) return false;
-    out.program = s->program;
-    out.module = kProgramModule[s->program];
-    out.actorSeat = actorSeat;
-    out.winner = b->winner;
-    out.endReason = b->endReason;
-    out.paid = b->paid;
-    if (b->outcomeEffect != 0u) {
-        out.effect = static_cast<ProgramEffectKind>(b->outcomeEffect);
-    } else {
-        static constexpr ProgramEffectKind kByMod[kProgramModuleCount] = {
-            ProgramEffectKind::None, ProgramEffectKind::TapeAccess,
-            ProgramEffectKind::SignalIntel, ProgramEffectKind::PressureVent,
-        };
-        out.effect = out.module < kProgramModuleCount ? kByMod[out.module]
-                                                      : ProgramEffectKind::None;
-    }
-    if (b->endReason == SessionEndReason::SeatDead) {
-        out.kind = ProgramOutcomeKind::Aborted;
-    } else if (actorSeat < s->seats && b->winner == actorSeat) {
-        out.kind = ProgramOutcomeKind::Won;
-        out.quality = b->outcomeQuality > 0u ? b->outcomeQuality : 60u;
-    } else if (b->winner < s->seats) {
-        out.kind = ProgramOutcomeKind::Lost;
-        out.severity = b->outcomeSeverity > 0u ? b->outcomeSeverity : 50u;
-    } else if (b->endReason == SessionEndReason::Normal) {
-        out.kind = ProgramOutcomeKind::Draw;
-    } else {
-        out.kind = ProgramOutcomeKind::Aborted;
-    }
-    if (b->consequenceApplied != 0u || out.kind == ProgramOutcomeKind::None ||
-        out.kind == ProgramOutcomeKind::Aborted)
-        return false;
-    b->consequenceApplied = 1u;
-    return true;
-}
-
 bool session_slot(const Registry& reg, Entity session, std::uint8_t seat, const char* name,
                   std::size_t len, std::int32_t& value) {
     if (!reg.valid(session)) return false;

@@ -495,7 +495,6 @@ int main(int argc, char** argv) {
     std::uint64_t soundStatsAt = 0;
     game::Chronicle& chron = core.tower.chron;
     game::TriggerSystem& triggers = core.floor.triggers;
-    game::ProgramWorldState& programWorld = core.floor.programWorld;
     game::NoiseField& noiseField = core.floor.noise;
     game::FloorRegistry& registry = core.tower.registry;
     game::FloorStreamer& streamer = core.streamer;
@@ -1802,9 +1801,6 @@ int main(int argc, char** argv) {
                 .aiTick = aiTick,
                 .placeTick = placeTick,
                 .noiseField = noiseField,
-                .triggers = triggers,
-                .programWorld = programWorld,
-                .doorDirty = doorDirty,
                 .binds = binds,
                 .rebindCapture = rebindCapture,
                 .condView = condView,
