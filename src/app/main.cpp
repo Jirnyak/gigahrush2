@@ -927,26 +927,14 @@ int main(int argc, char** argv) {
         sctx.vrIpd = &vrIpd;
         sctx.fullscreen = &fullscreenState;
         sctx.audio = &audioSys.mixer().config();
-        const gpu::VramBudgetInfo vramInfo = device.query_vram_budget();
         sctx.texMipSkip = &texMipSkipState;
         sctx.activeTexMipSkip = static_cast<int>(materialTex.mip_skip());
         sctx.texQuality = &texQualityState;
-        sctx.vramUsageBytes = vramInfo.usageBytes;
-        sctx.vramBudgetBytes = vramInfo.budgetBytes;
         sctx.vramLiveReload = materialTex.textured();
         sctx.crtScanline = &renderer.scanlineIntensity;
         sctx.crtCurvature = &renderer.crtCurvature;
         sctx.crtVignette = &renderer.vignettePower;
-        const SettingsRequest sreq =
-            settings_ui_draw(sctx, shell.settingsTab);
-        shell.settingsTab = nullptr;
-        if (sreq.bindsReset) {
-            binds.clear();
-            game::keybind_register_defaults(binds);
-            save_binds();
-            input.set_move_binds(game::keybind_move_binds(binds));
-            rebindCapture = -1;
-        }
+        const SettingsRequest sreq = settings_ui_draw(sctx);
         if (sreq.texQualityChanged) {
             if (materialTex.apply_quality_setting(device, texQualityState)) {
                 texMipSkipState = static_cast<int>(materialTex.mip_skip());

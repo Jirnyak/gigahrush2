@@ -77,8 +77,6 @@ struct SettingsCtx {
     int* texMipSkip = nullptr;
     int activeTexMipSkip = -1;
     int* texQuality = nullptr;
-    std::uint64_t vramUsageBytes = 0;
-    std::uint64_t vramBudgetBytes = 0;
     bool vramLiveReload = false;
     float* crtScanline = nullptr;
     float* crtCurvature = nullptr;
@@ -86,7 +84,6 @@ struct SettingsCtx {
 };
 
 struct SettingsRequest {
-    bool bindsReset = false;
     bool uiChanged = false;
     bool texQualityChanged = false;
 };
@@ -95,8 +92,6 @@ bool ui_cfg_load(const char* uiCfgPath, UiConfig& out, bool applyHud = true);
 bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg);
 int settings_read_tex_mip_skip(const char* uiCfgPath);
 
-SettingsRequest settings_ui_draw(SettingsCtx& ctx,
-                                   const char* selectTab = nullptr);
-float settings_min_content_width();
+SettingsRequest settings_ui_draw(SettingsCtx& ctx);
 
 }

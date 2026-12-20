@@ -15,6 +15,8 @@ enum class AppScreen : std::uint8_t {
     RunOver,  // выживших на слое не осталось: сводка RunLedger и перезапуск
 };
 
+enum MenuPage : int { kMenuRoot = 0, kMenuLoad, kMenuNewRun, kMenuSettings };
+
 enum class UiWindow : std::uint8_t {
     None = 0,
     Inventory,     // клеточная сетка ([inventory.md]); торговля — её deal-режим
@@ -71,15 +73,12 @@ struct DeathSummary {
     bool runDead = false;
     bool houseExtinct = false;
     bool canReincarnate = false;
-    bool nextHostNeedsFloorSwitch = false;
     std::int32_t nextHostFloor = 0;
     game::NpcId prevNpcId = game::kInvalidNpc;
     game::NpcId nextHostId = game::kInvalidNpc;
     std::uint16_t nextHostFaction = 0;
     char prevName[64] = {};
     char nextHostName[64] = {};
-    // Человеку под кнопкой отката: этаж, здоровье и повод записи снимка.
-    char savedRunHint[128] = {};
 };
 
 enum class DeathScreenAction : std::uint8_t {
@@ -93,8 +92,8 @@ enum class DeathScreenAction : std::uint8_t {
 struct UiShell {
     AppScreen screen = AppScreen::Intro;
     UiWindow window = UiWindow::None;  // осмысленно только в Playing
-    int menuPage = 0;  // 0 root, 1 load, 2 new-game, 3 settings (Menu и Pause)
-    const char* settingsTab = nullptr; // одноразовый фокус вкладки настроек ("controls")
+    int menuPage = kMenuRoot;
+    int menuConfirm = 0;
     DeathSummary death{};
 
     bool playing() const { return screen == AppScreen::Playing; }
@@ -115,22 +114,22 @@ struct UiShell {
         death = summary;
         screen = AppScreen::RunOver;
         window = UiWindow::None;
-        menuPage = 0;
-        settingsTab = nullptr;
+        menuPage = kMenuRoot;
+        menuConfirm = 0;
     }
 
     void enter_main_menu() {
         screen = AppScreen::Menu;
         window = UiWindow::None;
-        menuPage = 0;
-        settingsTab = nullptr;
+        menuPage = kMenuRoot;
+        menuConfirm = 0;
     }
 
     void enter_playing() {
         screen = AppScreen::Playing;
         window = UiWindow::None;
-        menuPage = 0;
-        settingsTab = nullptr;
+        menuPage = kMenuRoot;
+        menuConfirm = 0;
     }
 
     DeathScreenAction resolve_death_action(DeathScreenAction action) {

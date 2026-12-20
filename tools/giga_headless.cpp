@@ -4,11 +4,7 @@
 #include <cstdlib>
 #include <memory>
 
-#include "ecs/components.h"
 #include "game/core.h"
-#include "game/damage.h"
-#include "game/mob_ref.h"
-#include "game/npc_ref.h"
 #include "game/world_passport.h"
 
 using namespace giga;
@@ -48,30 +44,8 @@ int main(int argc, char** argv) {
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t1)
             .count();
 
-    std::uint32_t residents = 0;
-    std::uint32_t mobs = 0;
-    std::uint32_t dead = 0;
-    for (auto e : f.reg.view<const Transform>()) {
-        if (f.reg.get<const Transform>(e).layer != f.layer) continue;
-        const bool isNpc = f.reg.all_of<game::NpcRef>(e);
-        const bool isMob = f.reg.all_of<game::MobRef>(e);
-        if (!isNpc && !isMob) continue;
-        if (f.reg.any_of<game::Dead, game::Corpse>(e)) {
-            ++dead;
-            continue;
-        }
-        if (isNpc) ++residents;
-        if (isMob) ++mobs;
-    }
-    const game::NpcPool& pool = core.tower.pool;
-    std::uint32_t records = 0;
-    for (game::NpcId id = 0; id < pool.count(); ++id)
-        if (pool.alive(id) && pool.floor(id) == floor) ++records;
-    std::fprintf(stderr,
-                 "[headless] итог: тик %llu, тел на этаже %u (жителей %u, мобов %u, "
-                 "мёртвых %u), записей этажа %u, тики %.0f ms (%.3f ms на тик)\n",
-                 static_cast<unsigned long long>(tick), residents + mobs, residents, mobs,
-                 dead, records, tickMs,
+    std::fprintf(stderr, "[headless] тик %llu, тики %.0f ms (%.3f ms на тик)\n",
+                 static_cast<unsigned long long>(tick), tickMs,
                  ticks > 0 ? tickMs / static_cast<double>(ticks) : 0.0);
     return 0;
 }

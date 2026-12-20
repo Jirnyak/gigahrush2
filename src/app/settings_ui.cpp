@@ -27,30 +27,13 @@ namespace giga {
 
 namespace {
 
-constexpr float kBtnW = 240.0f;
 constexpr float kSensMin = 0.0004f;
 constexpr float kSensMax = 0.0100f;
 constexpr float kSensDef = 0.0025f;
 constexpr float kAberrationMax = 0.010f;
 constexpr float kGammaMin = -0.30f;
 constexpr float kGammaMax = 0.40f;
-
-float settings_btn_width(const char* label, float availW, float minW = kBtnW) {
-    const float textW =
-        ImGui::CalcTextSize(label, nullptr, true).x +
-        ImGui::GetStyle().FramePadding.x * 2.0f + 16.0f;
-    return std::min(availW, std::max(minW, textW));
-}
-
-void hover_tip(const char* text) {
-    if (!text || !*text || !ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-        return;
-    ImGui::BeginTooltip();
-    ImGui::PushTextWrapPos(std::max(280.0f, ImGui::GetFontSize() * 24.0f));
-    ImGui::TextUnformatted(text);
-    ImGui::PopTextWrapPos();
-    ImGui::EndTooltip();
-}
+constexpr float kCtrlW = 240.0f;
 
 UiConfig g_runtimeCfg{};
 
@@ -59,34 +42,32 @@ void sync_imgui_from_cfg(const UiConfig& cfg) noexcept {
     gpu::imgui_set_colorblind_mode(cfg.colorblindMode);
 }
 
-// Только для показа; в конфиге и KeybindTable сохраняется ASCII-ключ b.action.
 struct BindLabelRow {
     const char* action;
     const char* label;
-    bool service;
 };
 
 constexpr BindLabelRow kBindLabels[] = {
-    {"menu",            "Меню / Пауза",       false},
-    {"console",         "Консоль",            true},
-    {"hud",             "Частота кадров",     true},
-    {"inventory",       "Рюкзак",             false},
-    {"journal",         "Книжка ликвидатора", false},
-    {"mouselook",       "Захват мыши",        false},
-    {"fly",             "Полёт сквозь стены", true},
-    {"interact",        "Действие / Разговор", false},
-    {"relief",          "Нужда",              false},
-    {"save",            "Быстрое сохранение", false},
-    {"load",            "Быстрая загрузка",   false},
-    {"move_fwd",        "Шаг вперёд",         false},
-    {"move_back",       "Шаг назад",          false},
-    {"move_left",       "Шаг влево",          false},
-    {"move_right",      "Шаг вправо",         false},
-    {"fly_ascend",      "Полёт: вверх",       true},
-    {"fly_descend",     "Полёт: вниз",        true},
-    {"fly_descend_alt", "Полёт: вниз (доп.)", true},
-    {"jump",            "Прыжок",             false},
-    {"run",             "Бег",                false},
+    {"menu",            "Меню"},
+    {"console",         "Консоль"},
+    {"hud",             "Частота кадров"},
+    {"inventory",       "Рюкзак"},
+    {"journal",         "Книжка"},
+    {"mouselook",       "Захват мыши"},
+    {"fly",             "Полёт сквозь стены"},
+    {"interact",        "Действие"},
+    {"relief",          "Нужда"},
+    {"save",            "Быстрое сохранение"},
+    {"load",            "Быстрая загрузка"},
+    {"move_fwd",        "Вперёд"},
+    {"move_back",       "Назад"},
+    {"move_left",       "Влево"},
+    {"move_right",      "Вправо"},
+    {"fly_ascend",      "Полёт вверх"},
+    {"fly_descend",     "Полёт вниз"},
+    {"fly_descend_alt", "Полёт вниз, вторая"},
+    {"jump",            "Прыжок"},
+    {"run",             "Бег"},
 };
 
 const char* bind_action_label(const char* action) {
@@ -94,13 +75,6 @@ const char* bind_action_label(const char* action) {
     for (const BindLabelRow& row : kBindLabels)
         if (std::strcmp(row.action, action) == 0) return row.label;
     return action;
-}
-
-bool bind_action_is_service(const char* action) {
-    if (!action) return false;
-    for (const BindLabelRow& row : kBindLabels)
-        if (std::strcmp(row.action, action) == 0) return row.service;
-    return false;
 }
 
 std::string file_url_from_dir(const std::string& utf8Dir) {
@@ -126,231 +100,6 @@ std::string file_url_from_dir(const std::string& utf8Dir) {
     return url;
 }
 
-void tab_controls(SettingsCtx& c, SettingsRequest& req) {
-    const float availW = std::max(240.0f, ImGui::GetContentRegionAvail().x);
-    const float ctrlW = std::min(220.0f, std::max(120.0f, availW * 0.48f));
-    const float listW = std::min(580.0f, availW);
-
-    ImGui::TextColored(crt::kPhosphor, "МЫШЬ И ГЕЙМПАД");
-    ImGui::PushItemWidth(ctrlW);
-    {
-        float sensUi = std::clamp(g_runtimeCfg.mouseSensitivity / kSensDef, 0.16f, 4.0f);
-        if (ImGui::SliderFloat("Чувствительность мыши", &sensUi, 0.20f, 3.00f, "%.2f×")) {
-            g_runtimeCfg.mouseSensitivity = std::clamp(sensUi * kSensDef, kSensMin, kSensMax);
-            req.uiChanged = true;
-        }
-        hover_tip("Скорость поворота камеры мышью. Значение 1.00× задано по умолчанию.");
-        if (ImGui::Checkbox("Инвертировать ось Y", &g_runtimeCfg.invertY)) {
-            req.uiChanged = true;
-        }
-        float padSens = std::clamp(g_runtimeCfg.gamepadSensitivity, 0.30f, 3.00f);
-        if (ImGui::SliderFloat("Скорость стика (Deck/Геймпад)", &padSens, 0.30f, 2.50f, "%.2f×")) {
-            g_runtimeCfg.gamepadSensitivity = padSens;
-            req.uiChanged = true;
-        }
-        int dzPct = static_cast<int>(std::lround(std::clamp(g_runtimeCfg.gamepadDeadzone, 0.05f, 0.40f) * 100.0f));
-        if (ImGui::SliderInt("Мёртвая зона стиков", &dzPct, 5, 40, "%d%%")) {
-            g_runtimeCfg.gamepadDeadzone = static_cast<float>(dzPct) * 0.01f;
-            req.uiChanged = true;
-        }
-        hover_tip("Увеличьте, если камеру или шаг слегка ведёт при отпущенном стике.");
-    }
-    ImGui::PopItemWidth();
-    ImGui::Separator();
-
-    if (!c.binds || !c.rebindCapture) {
-        ImGui::TextUnformatted("Таблица клавиш недоступна");
-        return;
-    }
-    const float listH = std::clamp(ImGui::GetIO().DisplaySize.y * 0.32f, 160.0f, 280.0f);
-    ImGui::BeginChild("##bind_rows", ImVec2(listW, listH), true);
-    if (c.binds->count() == 0) {
-        ImGui::TextDisabled("Клавиши не назначены");
-    } else {
-        auto draw_bind_group = [&](const char* tableId, bool serviceGroup) {
-            bool any = false;
-            for (std::size_t i = 0; i < c.binds->count(); ++i) {
-                if (bind_action_is_service(c.binds->at(i).action) == serviceGroup) {
-                    any = true;
-                    break;
-                }
-            }
-            if (!any) return;
-            if (!serviceGroup) {
-                ImGui::TextColored(crt::kPhosphor, "ИГРОВЫЕ КЛАВИШИ");
-            }
-            const float padRebind = ImGui::GetStyle().FramePadding.x * 2.0f + 16.0f;
-            const float wantRebindW = std::max(
-                ImGui::CalcTextSize("Сменить").x,
-                ImGui::CalcTextSize("Отмена").x) + padRebind;
-            const float rebindColW = std::min(listW * 0.36f, std::max(84.0f, wantRebindW));
-            if (ImGui::BeginTable(tableId, 3,
-                                  ImGuiTableFlags_RowBg |
-                                      ImGuiTableFlags_SizingStretchProp)) {
-                ImGui::TableSetupColumn("Действие", ImGuiTableColumnFlags_WidthStretch, 1.25f);
-                ImGui::TableSetupColumn("Клавиша", ImGuiTableColumnFlags_WidthStretch, 1.15f);
-                ImGui::TableSetupColumn("##rebind", ImGuiTableColumnFlags_WidthFixed,
-                                        rebindColW);
-                for (std::size_t i = 0; i < c.binds->count(); ++i) {
-                    const game::KeyBind& b = c.binds->at(i);
-                    if (bind_action_is_service(b.action) != serviceGroup) continue;
-                    const bool capturingThis = (*c.rebindCapture == static_cast<int>(i));
-                    ImGui::TableNextRow();
-                    ImGui::TableSetColumnIndex(0);
-                    ImGui::TextWrapped("%s", bind_action_label(b.action));
-                    ImGui::TableSetColumnIndex(1);
-                    if (capturingThis) {
-                        ImGui::PushTextWrapPos(0.0f);
-                        ImGui::TextColored(crt::kAmber, "Нажмите клавишу (Esc — отмена)");
-                        ImGui::PopTextWrapPos();
-                    } else {
-                        const char* keyName = SDL_GetScancodeName(
-                            static_cast<SDL_Scancode>(b.scancode));
-                        ImGui::PushTextWrapPos(0.0f);
-                        ImGui::TextUnformatted((keyName && *keyName) ? keyName : "—");
-                        if (c.binds->conflicts(b.action) > 0) {
-                            ImGui::SameLine();
-                            ImGui::TextColored(crt::kDanger, "(конфликт)");
-                        }
-                        ImGui::PopTextWrapPos();
-                    }
-                    ImGui::TableSetColumnIndex(2);
-                    char rebindId[48];
-                    if (capturingThis) {
-                        std::snprintf(rebindId, sizeof rebindId, "Отмена##cancel_%zu", i);
-                        if (ImGui::Button(rebindId))
-                            *c.rebindCapture = -1;
-                    } else {
-                        std::snprintf(rebindId, sizeof rebindId, "Сменить##%zu", i);
-                        if (ImGui::Button(rebindId))
-                            *c.rebindCapture = static_cast<int>(i);
-                    }
-                }
-                ImGui::EndTable();
-            }
-        };
-        draw_bind_group("##binds_play", false);
-        ImGui::Spacing();
-        ImGui::Separator();
-        if (ImGui::TreeNode("Отладка (служебные клавиши)")) {
-            draw_bind_group("##binds_service", true);
-            ImGui::TreePop();
-        }
-    }
-    ImGui::EndChild();
-    if (ImGui::Button("Сбросить управление", ImVec2(settings_btn_width("Сбросить управление", availW), 0.0f))) {
-        g_runtimeCfg.mouseSensitivity = kSensDef;
-        g_runtimeCfg.invertY = false;
-        g_runtimeCfg.gamepadDeadzone = 0.15f;
-        g_runtimeCfg.gamepadSensitivity = 1.0f;
-        if (c.rebindCapture) *c.rebindCapture = -1;
-        req.bindsReset = true;
-        req.uiChanged = true;
-    }
-}
-
-void tab_accessibility(SettingsCtx&, SettingsRequest& req) {
-    const float availW = std::max(220.0f, ImGui::GetContentRegionAvail().x);
-    const float ctrlW = std::min(220.0f, std::max(120.0f, availW * 0.48f));
-    const float hintWrap = std::min(520.0f, availW);
-
-    ImGui::TextColored(crt::kPhosphor, "КОМФОРТ И ДОСТУПНОСТЬ");
-    ImGui::PushItemWidth(ctrlW);
-    {
-        int scalePct = static_cast<int>(std::lround(std::clamp(g_runtimeCfg.uiScale, 0.75f, 1.75f) * 100.0f));
-        if (ImGui::SliderInt("Масштаб интерфейса", &scalePct, 75, 175, "%d%%")) {
-            g_runtimeCfg.uiScale = static_cast<float>(scalePct) * 0.01f;
-            sync_imgui_from_cfg(g_runtimeCfg);
-            req.uiChanged = true;
-        }
-        if (gpu::imgui_is_deck_resolution()) {
-            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
-            ImGui::TextColored(crt::kAmber, "Режим 1280×800 (Steam Deck): масштаб и кнопки подстроены под экран.");
-            ImGui::PopTextWrapPos();
-        }
-
-        static constexpr const char* kCbLabels[] = {
-            "Стандарт (фосфор ЭЛТ)",
-            "Протанопия (синий / жёлтый)",
-            "Дейтеранопия (бирюза / золото)",
-            "Тританопия (бирюза / коралл)",
-        };
-        int cb = std::clamp(g_runtimeCfg.colorblindMode, 0, 3);
-        if (ImGui::Combo("Палитра и дальтонизм", &cb, kCbLabels, 4)) {
-            g_runtimeCfg.colorblindMode = std::clamp(cb, 0, 3);
-            sync_imgui_from_cfg(g_runtimeCfg);
-            req.uiChanged = true;
-        }
-        int gammaPct = static_cast<int>(std::lround(
-            std::clamp(g_runtimeCfg.gammaLift, kGammaMin, kGammaMax) * 100.0f));
-        if (ImGui::SliderInt("Яркость / Гамма###gamma_acc", &gammaPct, -30, 40,
-                             "%+d%%")) {
-            g_runtimeCfg.gammaLift = static_cast<float>(gammaPct) * 0.01f;
-            req.uiChanged = true;
-        }
-    }
-    ImGui::PopItemWidth();
-
-    if (ImGui::Checkbox("Безопасный режим (без мерцаний и резких вспышек)", &g_runtimeCfg.safeNoFlicker)) {
-        req.uiChanged = true;
-    }
-    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
-    ImGui::TextDisabled("Убирает мерцание ламп, резкие ПСИ-вспышки и приглушает вспышку урона.");
-    ImGui::PopTextWrapPos();
-
-    if (ImGui::Checkbox("Авто-пауза при сворачивании (Alt-Tab)", &g_runtimeCfg.pauseOnFocusLost)) {
-        req.uiChanged = true;
-    }
-
-    ImGui::Spacing();
-    ImGui::Separator();
-    std::size_t n = 0;
-    HudElement* els = hud_elements(n);
-    ImGui::TextColored(crt::kPhosphor, "ЭКРАННЫЕ ИНДИКАТОРЫ");
-    if (!els || n == 0) {
-        ImGui::TextDisabled("Список индикаторов недоступен");
-    } else {
-        const float hudH = std::clamp(ImGui::GetIO().DisplaySize.y * 0.24f, 110.0f, 200.0f);
-        if (ImGui::BeginChild("##hud_toggles", ImVec2(std::min(520.0f, availW), hudH), true)) {
-            for (std::size_t i = 0; i < n; ++i)
-                if (ImGui::Checkbox(els[i].label, &els[i].on)) req.uiChanged = true;
-        }
-        ImGui::EndChild();
-    }
-    ImGui::Spacing();
-    const float resetBtnW = settings_btn_width("Сбросить доступность", availW);
-    const float logsBtnW = settings_btn_width("Открыть папку журналов", availW);
-    if (ImGui::Button("Сбросить доступность", ImVec2(resetBtnW, 0.0f))) {
-        g_runtimeCfg.uiScale = 1.0f;
-        g_runtimeCfg.gammaLift = 0.0f;
-        g_runtimeCfg.colorblindMode = 0;
-        g_runtimeCfg.safeNoFlicker = false;
-        g_runtimeCfg.pauseOnFocusLost = true;
-        sync_imgui_from_cfg(g_runtimeCfg);
-        if (els) {
-            for (std::size_t i = 0; i < n; ++i) els[i].on = true;
-        }
-        req.uiChanged = true;
-    }
-    hover_tip("Вернёт масштаб, палитру, яркость, режим без вспышек и все индикаторы.");
-    if (resetBtnW + ImGui::GetStyle().ItemSpacing.x + logsBtnW <= availW) {
-        ImGui::SameLine();
-    }
-    if (ImGui::Button("Открыть папку журналов", ImVec2(logsBtnW, 0.0f))) {
-        const std::string logsDir = app::app_paths().logs_dir();
-        if (!app::ensure_directory(logsDir)) {
-            std::fprintf(stderr, "[settings] failed to create logs dir: %s\n",
-                         logsDir.c_str());
-        } else {
-            const std::string url = file_url_from_dir(logsDir);
-            if (!SDL_OpenURL(url.c_str())) {
-                std::fprintf(stderr, "[settings] SDL_OpenURL(%s) failed: %s\n",
-                             url.c_str(), SDL_GetError());
-            }
-        }
-    }
-}
-
 bool slider_pct(const char* label, float* value, float maxVal, float defVal) {
     if (!value || !std::isfinite(maxVal) || maxVal <= 0.0f) return false;
     const float raw = std::isfinite(*value) ? *value : defVal;
@@ -363,180 +112,65 @@ bool slider_pct(const char* label, float* value, float maxVal, float defVal) {
 }
 
 void tab_video(SettingsCtx& c, SettingsRequest& req) {
-    if (!c.crtEnabled && !c.fullscreen && !c.vrMode && !c.texMipSkip &&
-        !c.texQuality && c.vramBudgetBytes == 0 && !c.crtScanline &&
-        !c.crtCurvature && !c.crtVignette) {
-        ImGui::TextUnformatted("Видео недоступно");
-        return;
-    }
-    const float availW = std::max(240.0f, ImGui::GetContentRegionAvail().x);
-    const float hintWrap = std::min(560.0f, availW);
-    const float maxLblW = std::max({
-        ImGui::CalcTextSize("Качество поверхностей").x,
-        ImGui::CalcTextSize("Ограничение кадров").x,
-        ImGui::CalcTextSize("Хроматическая аберрация").x,
-        ImGui::CalcTextSize("Расстояние между зрачками").x,
-    });
-    const float ctrlW = std::clamp(
-        availW - maxLblW - ImGui::GetStyle().ItemInnerSpacing.x - 16.0f,
-        150.0f, 260.0f);
-    if (c.texQuality || c.texMipSkip || c.vramBudgetBytes > 0) {
-        if (c.texQuality) {
-            static constexpr const char* kSurfaceQualityLabels[] = {
-                "Авто", "Высокое", "Среднее", "Низкое"};
-            int q = clamp_tex_quality(*c.texQuality);
-            ImGui::PushItemWidth(ctrlW);
-            if (ImGui::Combo("Качество поверхностей", &q, kSurfaceQualityLabels, 4)) {
-                const int clamped = clamp_tex_quality(q);
-                if (*c.texQuality != clamped) {
-                    *c.texQuality = clamped;
-                    if (c.texMipSkip) {
-                        *c.texMipSkip = (clamped == kTexQualityAuto)
-                                            ? crt::CrtConfigLimits::kTexMipSkipDef
-                                            : crt::CrtConfigLimits::clamp_tex_mip_skip(clamped - 1);
-                    }
-                    req.uiChanged = true;
-                    req.texQualityChanged = true;
-                }
-            }
-            ImGui::PopItemWidth();
-            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
-            if (c.vramLiveReload) {
-                ImGui::TextDisabled("Меняется сразу. «Авто» подбирает чёткость под свободную видеопамять.");
-            } else if (q != kTexQualityAuto && c.activeTexMipSkip >= 0 &&
-                       c.activeTexMipSkip != (q - 1)) {
-                ImGui::TextColored(crt::kAmber, "Новое качество включится после перезапуска.");
-            } else {
-                ImGui::TextDisabled("Ниже качество — меньше расход видеопамяти.");
-            }
-            ImGui::PopTextWrapPos();
-        } else if (c.texMipSkip) {
-            static constexpr const char* kSurfaceManualLabels[] = {
-                "Высокое", "Среднее", "Низкое"};
-            int q = crt::CrtConfigLimits::clamp_tex_mip_skip(*c.texMipSkip);
-            ImGui::PushItemWidth(ctrlW);
-            if (ImGui::Combo("Качество поверхностей", &q, kSurfaceManualLabels, 3)) {
-                const int clamped = crt::CrtConfigLimits::clamp_tex_mip_skip(q);
-                if (*c.texMipSkip != clamped) {
-                    *c.texMipSkip = clamped;
-                    req.uiChanged = true;
-                    req.texQualityChanged = true;
-                }
-            }
-            ImGui::PopItemWidth();
-            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
-            if (c.activeTexMipSkip >= 0 && c.activeTexMipSkip != q) {
-                ImGui::TextColored(crt::kAmber, "Новое качество включится после перезапуска.");
-            } else {
-                ImGui::TextDisabled("Включится после перезапуска. Ниже качество — меньше расход видеопамяти.");
-            }
-            ImGui::PopTextWrapPos();
+    ImGui::PushItemWidth(kCtrlW);
+    if (c.texQuality) {
+        static constexpr const char* kQuality[] = {"Авто", "Высокое", "Среднее", "Низкое"};
+        int q = clamp_tex_quality(*c.texQuality);
+        if (ImGui::Combo("Качество поверхностей", &q, kQuality, 4) && *c.texQuality != q) {
+            *c.texQuality = q;
+            if (c.texMipSkip)
+                *c.texMipSkip = (q == kTexQualityAuto)
+                                    ? crt::CrtConfigLimits::kTexMipSkipDef
+                                    : crt::CrtConfigLimits::clamp_tex_mip_skip(q - 1);
+            req.uiChanged = true;
+            req.texQualityChanged = true;
         }
-        if (c.vramBudgetBytes > 0) {
-            constexpr double kMiB = 1024.0 * 1024.0;
-            const double usedMiB = static_cast<double>(c.vramUsageBytes) / kMiB;
-            const double budgetMiB = static_cast<double>(c.vramBudgetBytes) / kMiB;
-            const double ratio = budgetMiB > 0.0 ? usedMiB / budgetMiB : 0.0;
-            char vramLabel[64];
-            std::snprintf(vramLabel, sizeof vramLabel,
-                          "Видеопамять: %.0f / %.0f МБ", usedMiB, budgetMiB);
-            char vramPct[16];
-            std::snprintf(vramPct, sizeof vramPct, "%d%%",
-                          static_cast<int>(std::lround(std::clamp(ratio, 0.0, 1.0) * 100.0)));
-            const ImVec4 barCol =
-                (ratio > 0.88) ? crt::kDanger
-                               : ((ratio > 0.78) ? crt::kAmber : crt::kPhosphor);
-            ImGui::TextColored(barCol, "%s", vramLabel);
-            ImGui::PushStyleColor(ImGuiCol_PlotHistogram, barCol);
-            ImGui::ProgressBar(
-                static_cast<float>(std::clamp(ratio, 0.0, 1.0)),
-                ImVec2(std::min(340.0f, availW), std::max(16.0f, ImGui::GetFontSize() + 2.0f)),
-                vramPct);
-            ImGui::PopStyleColor();
-            if (ratio > 0.85) {
-                ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
-                ImGui::TextColored(
-                    crt::kAmber,
-                    "Памяти впритык: выберите «Качество поверхностей» — "
-                    "«Среднее» или «Низкое» (особенно на картах 4 ГБ).");
-                ImGui::PopTextWrapPos();
-            }
-        }
-        ImGui::Separator();
+        if (!c.vramLiveReload && q != kTexQualityAuto && c.activeTexMipSkip >= 0 &&
+            c.activeTexMipSkip != q - 1)
+            ImGui::TextColored(crt::kAmber, "Включится после перезапуска");
     }
     if (c.fullscreen && ImGui::Checkbox("Во весь экран", c.fullscreen))
         req.uiChanged = true;
 
-    ImGui::PushItemWidth(ctrlW);
-    {
-        static constexpr int kFpsValues[] = {0, 30, 40, 60, 90, 120, 144};
-        static constexpr const char* kFpsLabels[] = {
-            "Без лимита", "30 кадр/с", "40 кадр/с (Deck)", "60 кадр/с", "90 кадр/с", "120 кадр/с", "144 кадр/с"
-        };
-        int fpsIdx = -1;
-        for (int i = 0; i < 7; ++i) {
-            if (kFpsValues[i] == g_runtimeCfg.fpsCap) {
-                fpsIdx = i;
-                break;
+    static constexpr int kFpsCaps[] = {0, 30, 40, 60, 90, 120, 144};
+    char fpsText[24];
+    const auto fps_text = [&fpsText](int cap) {
+        if (cap == 0) std::snprintf(fpsText, sizeof fpsText, "Без лимита");
+        else std::snprintf(fpsText, sizeof fpsText, "%d кадр/с", cap);
+        return fpsText;
+    };
+    if (ImGui::BeginCombo("Ограничение кадров", fps_text(g_runtimeCfg.fpsCap))) {
+        for (const int cap : kFpsCaps) {
+            if (ImGui::Selectable(fps_text(cap), cap == g_runtimeCfg.fpsCap)) {
+                g_runtimeCfg.fpsCap = cap;
+                req.uiChanged = true;
             }
         }
-        char customFpsLabel[48];
-        const char* fpsPreview = nullptr;
-        if (fpsIdx >= 0) {
-            fpsPreview = kFpsLabels[fpsIdx];
-        } else {
-            std::snprintf(customFpsLabel, sizeof customFpsLabel, "%d кадр/с (свой)",
-                          g_runtimeCfg.fpsCap);
-            fpsPreview = customFpsLabel;
-        }
-        if (ImGui::BeginCombo("Ограничение кадров", fpsPreview)) {
-            for (int i = 0; i < 7; ++i) {
-                const bool selected = (i == fpsIdx);
-                if (ImGui::Selectable(kFpsLabels[i], selected)) {
-                    g_runtimeCfg.fpsCap = kFpsValues[i];
-                    req.uiChanged = true;
-                }
-                if (selected) ImGui::SetItemDefaultFocus();
-            }
-            ImGui::EndCombo();
-        }
-        hover_tip("Сдерживает нагрев и шум вентилятора; на Steam Deck удобны 40 кадр/с.");
-        int gammaPct = static_cast<int>(std::lround(
-            std::clamp(g_runtimeCfg.gammaLift, kGammaMin, kGammaMax) * 100.0f));
-        if (ImGui::SliderInt("Яркость / Гамма", &gammaPct, -30, 40, "%+d%%")) {
-            g_runtimeCfg.gammaLift = static_cast<float>(gammaPct) * 0.01f;
-            req.uiChanged = true;
-        }
-        hover_tip("Высветляет тёмные коридоры без потери контраста ламп.");
+        ImGui::EndCombo();
     }
-    ImGui::PopItemWidth();
-    ImGui::Separator();
-
-    if (c.crtEnabled &&
-        ImGui::Checkbox("ЭЛТ-трубка (общий эффект)", c.crtEnabled))
+    int gammaPct = static_cast<int>(std::lround(
+        std::clamp(g_runtimeCfg.gammaLift, kGammaMin, kGammaMax) * 100.0f));
+    if (ImGui::SliderInt("Яркость", &gammaPct, -30, 40, "%+d%%")) {
+        g_runtimeCfg.gammaLift = static_cast<float>(gammaPct) * 0.01f;
         req.uiChanged = true;
-    if (c.crtEnabled)
-        hover_tip("Кинескоп советского монитора: строки, зерно, виньетка и лёгкий изгиб стекла.");
-    const bool crtSlidersActive =
-        (!c.crtEnabled || *c.crtEnabled) && (!c.vrMode || !*c.vrMode);
-    if (crtSlidersActive) {
-        if (ImGui::Checkbox("Скан-строки ЭЛТ", &g_runtimeCfg.crtScanlines)) {
+    }
+
+    if (c.crtEnabled && ImGui::Checkbox("ЭЛТ-трубка", c.crtEnabled)) req.uiChanged = true;
+    if ((!c.crtEnabled || *c.crtEnabled) && (!c.vrMode || !*c.vrMode)) {
+        if (ImGui::Checkbox("Скан-строки", &g_runtimeCfg.crtScanlines)) {
             if (!g_runtimeCfg.crtScanlines && c.crtScanline) *c.crtScanline = 0.0f;
             else if (g_runtimeCfg.crtScanlines && c.crtScanline && *c.crtScanline <= 0.001f)
                 *c.crtScanline = crt::CrtConfigLimits::kScanlineDef;
             if (c.crtScanline) g_runtimeCfg.crtScanline = *c.crtScanline;
             req.uiChanged = true;
         }
-        ImGui::PushItemWidth(ctrlW);
         if (g_runtimeCfg.crtScanlines &&
             slider_pct("Сила развёртки", c.crtScanline, crt::CrtConfigLimits::kScanlineMax,
                        crt::CrtConfigLimits::kScanlineDef)) {
             if (c.crtScanline) g_runtimeCfg.crtScanline = *c.crtScanline;
             req.uiChanged = true;
         }
-        if (g_runtimeCfg.crtScanlines)
-            hover_tip("Чёткость горизонтальных полос кинескопа. Уберите до 0%, если устают глаза.");
-        if (ImGui::Checkbox("Виньетка краёв", &g_runtimeCfg.crtVignetteEnabled)) {
+        if (ImGui::Checkbox("Виньетка", &g_runtimeCfg.crtVignetteEnabled)) {
             if (!g_runtimeCfg.crtVignetteEnabled && c.crtVignette) *c.crtVignette = 0.0f;
             else if (g_runtimeCfg.crtVignetteEnabled && c.crtVignette && *c.crtVignette <= 0.001f)
                 *c.crtVignette = crt::CrtConfigLimits::kVignetteDef;
@@ -549,146 +183,133 @@ void tab_video(SettingsCtx& c, SettingsRequest& req) {
             if (c.crtVignette) g_runtimeCfg.crtVignette = *c.crtVignette;
             req.uiChanged = true;
         }
-        if (g_runtimeCfg.crtVignetteEnabled)
-            hover_tip("Мягко затемняет углы кадра, собирая взгляд на центре коридора.");
         if (slider_pct("Хроматическая аберрация", &g_runtimeCfg.crtAberration,
                        kAberrationMax, crt::CrtConfigLimits::kChromaticAberrationDef))
             req.uiChanged = true;
-        hover_tip("Лёгкое расслоение цветов по краям линзы. На чёткость текста не влияет.");
         if (slider_pct("Выпуклость экрана", c.crtCurvature, crt::CrtConfigLimits::kCurvatureMax,
                        crt::CrtConfigLimits::kCurvatureDef)) {
             if (c.crtCurvature) g_runtimeCfg.crtCurvature = *c.crtCurvature;
             req.uiChanged = true;
         }
-        hover_tip("Изгиб стекла старой трубки. При 0% картинка остаётся плоской.");
-        ImGui::PopItemWidth();
     }
-    if (c.vrMode && ImGui::TreeNode("Дополнительно (Стерео 3D)")) {
-        // Названо стереорежимом, а не VR, чтобы не обещать отсутствующий трекинг головы.
-        if (ImGui::Checkbox("Стереорежим (две картинки рядом)", c.vrMode))
+    if (c.vrMode && ImGui::Checkbox("Стереорежим", c.vrMode)) req.uiChanged = true;
+    if (c.vrMode && *c.vrMode && c.vrIpd) {
+        const float rawIpd = std::isfinite(*c.vrIpd) ? *c.vrIpd : kDefaultIpd;
+        float ipdMm = std::clamp(rawIpd, kMinIpd, kMaxIpd) * 1000.0f;
+        if (ImGui::SliderFloat("Расстояние между зрачками", &ipdMm, kMinIpd * 1000.0f,
+                               kMaxIpd * 1000.0f, "%.0f мм")) {
+            *c.vrIpd = std::clamp(ipdMm * 0.001f, kMinIpd, kMaxIpd);
             req.uiChanged = true;
-        if (*c.vrMode) {
-            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
-            ImGui::TextDisabled("Без отслеживания головы. В стереорежиме эффект ЭЛТ-трубки отключается.");
-            ImGui::PopTextWrapPos();
-            if (c.vrIpd) {
-                ImGui::PushItemWidth(ctrlW);
-                const float rawIpd = std::isfinite(*c.vrIpd) ? *c.vrIpd : kDefaultIpd;
-                float ipdMm = std::clamp(rawIpd, kMinIpd, kMaxIpd) * 1000.0f;
-                if (ImGui::SliderFloat("Расстояние между зрачками", &ipdMm,
-                                       kMinIpd * 1000.0f, kMaxIpd * 1000.0f,
-                                       "%.0f мм")) {
-                    *c.vrIpd = std::clamp(ipdMm * 0.001f, kMinIpd, kMaxIpd);
-                    req.uiChanged = true;
-                }
-                ImGui::PopItemWidth();
-            }
         }
-        ImGui::TreePop();
     }
-    ImGui::Spacing();
-    if (ImGui::Button("Сбросить экран", ImVec2(settings_btn_width("Сбросить экран", availW), 0.0f))) {
-        if (c.crtEnabled) *c.crtEnabled = true;
-        if (c.fullscreen) *c.fullscreen = false;
-        if (c.vrMode) *c.vrMode = false;
-        if (c.vrIpd) *c.vrIpd = kDefaultIpd;
-        if (c.texQuality) {
-            *c.texQuality = kTexQualityAuto;
-            req.texQualityChanged = true;
-        }
-        if (c.texMipSkip) {
-            *c.texMipSkip = crt::CrtConfigLimits::kTexMipSkipDef;
-            req.texQualityChanged = true;
-        }
-        if (c.crtScanline) *c.crtScanline = crt::CrtConfigLimits::kScanlineDef;
-        if (c.crtCurvature) *c.crtCurvature = crt::CrtConfigLimits::kCurvatureDef;
-        if (c.crtVignette) *c.crtVignette = crt::CrtConfigLimits::kVignetteDef;
-        g_runtimeCfg.gammaLift = 0.0f;
-        g_runtimeCfg.crtScanlines = true;
-        g_runtimeCfg.crtScanline = crt::CrtConfigLimits::kScanlineDef;
-        g_runtimeCfg.crtCurvature = crt::CrtConfigLimits::kCurvatureDef;
-        g_runtimeCfg.crtAberration = crt::CrtConfigLimits::kChromaticAberrationDef;
-        g_runtimeCfg.crtVignetteEnabled = true;
-        g_runtimeCfg.crtVignette = crt::CrtConfigLimits::kVignetteDef;
-        g_runtimeCfg.fpsCap = 0;
-        req.uiChanged = true;
-    }
+    ImGui::PopItemWidth();
 }
 
 void tab_audio(SettingsCtx& c, SettingsRequest& req) {
-    if (!c.audio) {
-        ImGui::TextUnformatted("Звук недоступен");
-        return;
-    }
-    const float availW = std::max(200.0f, ImGui::GetContentRegionAvail().x);
+    if (!c.audio) return;
     const audio::AudioConfig def{};
-    ImGui::PushItemWidth(std::min(240.0f, std::max(110.0f, availW * 0.55f)));
+    ImGui::PushItemWidth(kCtrlW);
     if (slider_pct("Общая", &c.audio->masterGain, 1.0f, def.masterGain)) req.uiChanged = true;
     if (slider_pct("Эффекты", &c.audio->sfxGain, 1.0f, def.sfxGain)) req.uiChanged = true;
     if (slider_pct("Окружение", &c.audio->ambientGain, 1.0f, def.ambientGain)) req.uiChanged = true;
     ImGui::PopItemWidth();
-    ImGui::Spacing();
-    if (ImGui::Button("Сбросить звук", ImVec2(settings_btn_width("Сбросить звук", availW), 0.0f))) {
-        c.audio->masterGain = def.masterGain;
-        c.audio->sfxGain = def.sfxGain;
-        c.audio->ambientGain = def.ambientGain;
-        req.uiChanged = true;
-    }
 }
 
-void tab_game(SettingsCtx&, SettingsRequest& req) {
-    const float availW = std::max(220.0f, ImGui::GetContentRegionAvail().x);
-    const float hintWrap = std::min(560.0f, availW);
+void tab_controls(SettingsCtx& c, SettingsRequest& req) {
+    ImGui::PushItemWidth(kCtrlW);
+    float sensUi = std::clamp(g_runtimeCfg.mouseSensitivity / kSensDef, 0.16f, 4.0f);
+    if (ImGui::SliderFloat("Чувствительность мыши", &sensUi, 0.20f, 3.00f, "%.2f×")) {
+        g_runtimeCfg.mouseSensitivity = std::clamp(sensUi * kSensDef, kSensMin, kSensMax);
+        req.uiChanged = true;
+    }
+    if (ImGui::Checkbox("Инвертировать ось Y", &g_runtimeCfg.invertY)) req.uiChanged = true;
+    float padSens = std::clamp(g_runtimeCfg.gamepadSensitivity, 0.30f, 3.00f);
+    if (ImGui::SliderFloat("Скорость стика", &padSens, 0.30f, 2.50f, "%.2f×")) {
+        g_runtimeCfg.gamepadSensitivity = padSens;
+        req.uiChanged = true;
+    }
+    int dzPct = static_cast<int>(std::lround(
+        std::clamp(g_runtimeCfg.gamepadDeadzone, 0.05f, 0.40f) * 100.0f));
+    if (ImGui::SliderInt("Мёртвая зона стика", &dzPct, 5, 40, "%d%%")) {
+        g_runtimeCfg.gamepadDeadzone = static_cast<float>(dzPct) * 0.01f;
+        req.uiChanged = true;
+    }
+    ImGui::PopItemWidth();
 
-    ImGui::TextColored(crt::kPhosphor, "ПОСЛЕ СМЕРТИ (ДЛЯ НОВЫХ ЗАБЕГОВ)");
-    const int dm = std::clamp(g_runtimeCfg.deathMode, 0, 2);
-    if (ImGui::Button(dm == 1 ? "[ ПЕРЕСЕЛЕНИЕ ]" : "  ПЕРЕСЕЛЕНИЕ  ")) {
-        if (dm != 1) {
-            g_runtimeCfg.deathMode = 1;
-            req.uiChanged = true;
+    if (!c.binds || !c.rebindCapture) return;
+    if (!ImGui::BeginTable("##binds", 3, ImGuiTableFlags_SizingFixedFit)) return;
+    for (std::size_t i = 0; i < c.binds->count(); ++i) {
+        const game::KeyBind& b = c.binds->at(i);
+        const bool capturing = *c.rebindCapture == static_cast<int>(i);
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::TextUnformatted(bind_action_label(b.action));
+        ImGui::TableSetColumnIndex(1);
+        if (capturing) {
+            ImGui::TextColored(crt::kAmber, "нажмите клавишу");
+        } else {
+            const char* keyName =
+                SDL_GetScancodeName(static_cast<SDL_Scancode>(b.scancode));
+            ImGui::TextColored(c.binds->conflicts(b.action) > 0 ? crt::kDanger : crt::kPhosphor,
+                               "%s", (keyName && *keyName) ? keyName : "—");
+        }
+        ImGui::TableSetColumnIndex(2);
+        char id[32];
+        std::snprintf(id, sizeof id, "%s##bind_%zu", capturing ? "Отмена" : "Сменить", i);
+        if (ImGui::Button(id)) *c.rebindCapture = capturing ? -1 : static_cast<int>(i);
+    }
+    ImGui::EndTable();
+}
+
+void tab_accessibility(SettingsCtx&, SettingsRequest& req) {
+    ImGui::PushItemWidth(kCtrlW);
+    int scalePct = static_cast<int>(std::lround(
+        std::clamp(g_runtimeCfg.uiScale, 0.75f, 1.75f) * 100.0f));
+    if (ImGui::SliderInt("Масштаб интерфейса", &scalePct, 75, 175, "%d%%")) {
+        g_runtimeCfg.uiScale = static_cast<float>(scalePct) * 0.01f;
+        sync_imgui_from_cfg(g_runtimeCfg);
+        req.uiChanged = true;
+    }
+    static constexpr const char* kPalettes[] = {"Фосфор", "Протанопия", "Дейтеранопия",
+                                                "Тританопия"};
+    int palette = std::clamp(g_runtimeCfg.colorblindMode, 0, 3);
+    if (ImGui::Combo("Палитра", &palette, kPalettes, 4)) {
+        g_runtimeCfg.colorblindMode = palette;
+        sync_imgui_from_cfg(g_runtimeCfg);
+        req.uiChanged = true;
+    }
+    ImGui::PopItemWidth();
+    if (ImGui::Checkbox("Без мерцаний и вспышек", &g_runtimeCfg.safeNoFlicker))
+        req.uiChanged = true;
+    if (ImGui::Checkbox("Пауза при сворачивании", &g_runtimeCfg.pauseOnFocusLost))
+        req.uiChanged = true;
+    std::size_t n = 0;
+    HudElement* els = hud_elements(n);
+    for (std::size_t i = 0; i < n; ++i)
+        if (ImGui::Checkbox(els[i].label, &els[i].on)) req.uiChanged = true;
+    if (ImGui::Button("Открыть папку журналов")) {
+        const std::string logsDir = app::app_paths().logs_dir();
+        if (!app::ensure_directory(logsDir)) {
+            std::fprintf(stderr, "[settings] failed to create logs dir: %s\n",
+                         logsDir.c_str());
+        } else if (const std::string url = file_url_from_dir(logsDir);
+                   !SDL_OpenURL(url.c_str())) {
+            std::fprintf(stderr, "[settings] SDL_OpenURL(%s) failed: %s\n", url.c_str(),
+                         SDL_GetError());
         }
     }
-    ImGui::SameLine();
-    if (ImGui::Button(dm == 0 ? "[ ОТКАТ ]" : "  ОТКАТ  ")) {
-        if (dm != 0) {
-            g_runtimeCfg.deathMode = 0;
-            req.uiChanged = true;
-        }
-    }
-    ImGui::SameLine();
-    if (ImGui::Button(dm == 2 ? "[ ОДНА ЖИЗНЬ ]" : "  ОДНА ЖИЗНЬ  ")) {
-        if (dm != 2) {
-            g_runtimeCfg.deathMode = 2;
-            req.uiChanged = true;
-        }
-    }
-    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + hintWrap);
-    if (dm == 1) {
-        ImGui::TextDisabled(
-            "Переселение: после гибели продолжаете за случайного живого соседа "
-            "со своими вещами и фракцией. Старое тело и рюкзак лежат там, где вы погибли.");
-    } else if (dm == 2) {
-        ImGui::TextDisabled(
-            "Одна жизнь: быстрый откат F9 отключён, а гибель закрывает слот навсегда.");
-    } else {
-        ImGui::TextDisabled(
-            "Откат: после гибели можно загрузить последнее сохранение.");
-    }
-    ImGui::PopTextWrapPos();
 }
 
 struct SettingsTab {
-    const char* id;
     const char* label;
     void (*draw)(SettingsCtx&, SettingsRequest&);
 };
 
 constexpr SettingsTab kTabs[] = {
-    {"video",         "Экран",       tab_video},
-    {"audio",         "Звук",        tab_audio},
-    {"game",          "Игра",        tab_game},
-    {"controls",      "Управление",  tab_controls},
-    {"accessibility", "Доступность", tab_accessibility},
+    {"Экран",       tab_video},
+    {"Звук",        tab_audio},
+    {"Управление",  tab_controls},
+    {"Доступность", tab_accessibility},
 };
 
 const char* skip_ws(const char* p) {
@@ -739,44 +360,6 @@ bool parse_float_finite(const char* p, float& out) {
     if (*end != '\0' || !std::isfinite(fv)) return false;
     out = fv;
     return true;
-}
-
-void reset_gfx_defaults(SettingsCtx& c, SettingsRequest& req) {
-    if (c.crtEnabled) *c.crtEnabled = true;
-    if (c.fullscreen) *c.fullscreen = false;
-    if (c.vrMode) *c.vrMode = false;
-    if (c.vrIpd) *c.vrIpd = kDefaultIpd;
-    if (c.texQuality) {
-        *c.texQuality = kTexQualityAuto;
-        req.texQualityChanged = true;
-    }
-    if (c.texMipSkip) {
-        *c.texMipSkip = crt::CrtConfigLimits::kTexMipSkipDef;
-        req.texQualityChanged = true;
-    }
-    if (c.crtScanline) *c.crtScanline = crt::CrtConfigLimits::kScanlineDef;
-    if (c.crtCurvature) *c.crtCurvature = crt::CrtConfigLimits::kCurvatureDef;
-    if (c.crtVignette) *c.crtVignette = crt::CrtConfigLimits::kVignetteDef;
-    g_runtimeCfg.gammaLift = 0.0f;
-    g_runtimeCfg.crtScanlines = true;
-    g_runtimeCfg.crtScanline = crt::CrtConfigLimits::kScanlineDef;
-    g_runtimeCfg.crtCurvature = crt::CrtConfigLimits::kCurvatureDef;
-    g_runtimeCfg.crtAberration =
-        crt::CrtConfigLimits::kChromaticAberrationDef;
-    g_runtimeCfg.crtVignetteEnabled = true;
-    g_runtimeCfg.crtVignette = crt::CrtConfigLimits::kVignetteDef;
-    g_runtimeCfg.fpsCap = 0;
-    g_runtimeCfg.uiScale = 1.0f;
-    g_runtimeCfg.colorblindMode = 0;
-    g_runtimeCfg.safeNoFlicker = false;
-    g_runtimeCfg.pauseOnFocusLost = true;
-    std::size_t n = 0;
-    HudElement* els = hud_elements(n);
-    if (els) {
-        for (std::size_t i = 0; i < n; ++i) els[i].on = true;
-    }
-    sync_imgui_from_cfg(g_runtimeCfg);
-    req.uiChanged = true;
 }
 
 }
@@ -1030,119 +613,18 @@ int settings_read_tex_mip_skip(const char* uiCfgPath) {
     return cfg.texMipSkip;
 }
 
-float settings_min_content_width() {
-    const ImGuiStyle& st = ImGui::GetStyle();
-    float tabsW = 0.0f;
-    for (const SettingsTab& t : kTabs) {
-        tabsW += ImGui::CalcTextSize(t.label).x + st.FramePadding.x * 2.0f +
-                 st.ItemInnerSpacing.x + 8.0f;
-    }
-    const float maxCtrlLbl = std::max({
-        ImGui::CalcTextSize("Качество поверхностей").x,
-        ImGui::CalcTextSize("Ограничение кадров").x,
-        ImGui::CalcTextSize("Хроматическая аберрация").x,
-        ImGui::CalcTextSize("Палитра и дальтонизм").x,
-        ImGui::CalcTextSize("Расстояние между зрачками").x,
-    });
-    const float ctrlRowW = 240.0f + st.ItemInnerSpacing.x + maxCtrlLbl + 24.0f;
-    const float resetW =
-        ImGui::CalcTextSize("Сбросить экран и доступность").x +
-        st.FramePadding.x * 2.0f + 20.0f;
-    const float innerW = std::max({tabsW + 24.0f, ctrlRowW, resetW, 540.0f});
-    return innerW + st.WindowPadding.x * 2.0f + st.ScrollbarSize;
-}
-
-SettingsRequest settings_ui_draw(SettingsCtx& ctx, const char* selectTab) {
+SettingsRequest settings_ui_draw(SettingsCtx& ctx) {
     SettingsRequest req;
-    const char* mappedTab =
-        (selectTab && std::strcmp(selectTab, "interface") == 0)
-            ? "accessibility"
-            : selectTab;
-    static constexpr int kTabCount = static_cast<int>(sizeof(kTabs) / sizeof(kTabs[0]));
-    static int sActiveTab = 0;
-    int forceTab = -1;
-    if (mappedTab) {
-        for (int i = 0; i < kTabCount; ++i) {
-            if (std::strcmp(kTabs[i].id, mappedTab) == 0) {
-                forceTab = i;
-                break;
-            }
-        }
+    if (!ImGui::BeginTabBar("##settings_tabs")) return req;
+    bool controlsOpen = false;
+    for (const SettingsTab& t : kTabs) {
+        if (!ImGui::BeginTabItem(t.label)) continue;
+        controlsOpen = t.draw == tab_controls;
+        t.draw(ctx, req);
+        ImGui::EndTabItem();
     }
-    const bool rebindActive = (ctx.rebindCapture && *ctx.rebindCapture >= 0);
-    const ImGuiIO& io = ImGui::GetIO();
-    if (forceTab < 0 && !rebindActive && !io.WantTextInput &&
-        !ImGui::IsAnyItemActive() &&
-        !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId)) {
-        if (ImGui::IsKeyPressed(ImGuiKey_Q, false) ||
-            ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false)) {
-            forceTab = (sActiveTab + kTabCount - 1) % kTabCount;
-        } else if (ImGui::IsKeyPressed(ImGuiKey_E, false) ||
-                   ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false)) {
-            forceTab = (sActiveTab + 1) % kTabCount;
-        } else {
-            static constexpr ImGuiKey kNumKeys[5] = {
-                ImGuiKey_1, ImGuiKey_2, ImGuiKey_3, ImGuiKey_4, ImGuiKey_5};
-            for (int i = 0; i < kTabCount && i < 5; ++i) {
-                if (ImGui::IsKeyPressed(kNumKeys[i], false)) {
-                    forceTab = i;
-                    break;
-                }
-            }
-        }
-    }
-    if (ImGui::BeginTabBar("##settings_tabs", ImGuiTabBarFlags_FittingPolicyScroll)) {
-        bool controlsActive = false;
-        bool anyTabOpen = false;
-        for (int i = 0; i < kTabCount; ++i) {
-            const SettingsTab& t = kTabs[i];
-            const ImGuiTabItemFlags flags =
-                (forceTab == i)
-                    ? ImGuiTabItemFlags_SetSelected
-                    : ImGuiTabItemFlags_None;
-            if (!ImGui::BeginTabItem(t.label, nullptr, flags)) continue;
-            sActiveTab = i;
-            anyTabOpen = true;
-            if (std::strcmp(t.id, "controls") == 0) controlsActive = true;
-            ImGui::Spacing();
-            t.draw(ctx, req);
-            ImGui::Spacing();
-            ImGui::EndTabItem();
-        }
-        if (anyTabOpen && !controlsActive && ctx.rebindCapture && *ctx.rebindCapture >= 0) {
-            *ctx.rebindCapture = -1;
-        }
-        ImGui::EndTabBar();
-    }
-    ImGui::TextDisabled("Вкладки: [1–5] · [Q / E] · [LB / RB]");
-    ImGui::Spacing();
-    const float availW = std::max(220.0f, ImGui::GetContentRegionAvail().x);
-    if (ImGui::Button("Сбросить экран и доступность",
-                      ImVec2(settings_btn_width("Сбросить экран и доступность", availW), 0.0f)))
-        ImGui::OpenPopup("Сбросить настройки?###reset_gfx_confirm");
-    if (ImGui::BeginPopupModal("Сбросить настройки?###reset_gfx_confirm", nullptr,
-                               ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::max(360.0f, ImGui::GetFontSize() * 22.0f));
-        ImGui::TextUnformatted(
-            "Экран, интерфейс и доступность вернутся к заводским. "
-            "Клавиши и звук не тронем.");
-        ImGui::PopTextWrapPos();
-        ImGui::Spacing();
-        const float modalBtnW = std::max(
-            120.0f,
-            std::max(ImGui::CalcTextSize("Сбросить").x, ImGui::CalcTextSize("Отмена").x) +
-                ImGui::GetStyle().FramePadding.x * 2.0f + 24.0f);
-        if (ImGui::Button("Сбросить", ImVec2(modalBtnW, 0.0f))) {
-            reset_gfx_defaults(ctx, req);
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Отмена", ImVec2(modalBtnW, 0.0f)) ||
-            ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndPopup();
-    }
+    if (!controlsOpen && ctx.rebindCapture) *ctx.rebindCapture = -1;
+    ImGui::EndTabBar();
     return req;
 }
 

@@ -225,43 +225,13 @@ void format_slot_meta(int slot, char* out, std::size_t cap) {
     if (!out || cap == 0u) return;
     out[0] = '\0';
     SlotMetaInfo meta{};
-    if (slot_read_meta(slot, meta) && meta.valid) {
-        const std::uint64_t totalMin =
-            (meta.simTick * static_cast<std::uint64_t>(kSimStepMs)) / 60000ull;
-        const std::uint64_t hours = totalMin / 60ull;
-        const std::uint64_t mins = totalMin % 60ull;
-        char timePart[32] = {};
-        if (hours > 0ull) {
-            std::snprintf(timePart, sizeof timePart, " · %llu ч %02llu м",
-                          static_cast<unsigned long long>(hours),
-                          static_cast<unsigned long long>(mins));
-        } else if (mins > 0ull) {
-            std::snprintf(timePart, sizeof timePart, " · %llu мин",
-                          static_cast<unsigned long long>(mins));
-        }
-        const char* deathTag = "";
-        if (meta.runDead) deathTag = " [ПОГИБ · ОДНА ЖИЗНЬ]";
-        else if (meta.deathMode == static_cast<std::uint8_t>(game::DeathMode::Reincarnate))
-            deathTag = " [ПЕРЕСЕЛЕНИЕ]";
-        else if (meta.deathMode == static_cast<std::uint8_t>(game::DeathMode::IronMan))
-            deathTag = " [ОДНА ЖИЗНЬ]";
-        std::snprintf(out, cap, " · Эт.%d · %d/%d ЗДР · %d ₽%s%s",
-                      meta.floor, meta.hp, meta.maxHp,
-                      static_cast<int>(meta.accountRub), timePart, deathTag);
-        out[utf8_fit(out)] = '\0';
-        return;
-    }
-    if (slot_occupied(slot)) {
-        std::snprintf(out, cap, " (занят)");
-    }
-}
-
-const char* save_reason_label_ru(const char* tag) {
-    if (std::strcmp(tag, "manual") == 0) return "F5";
-    if (std::strcmp(tag, "run_start") == 0) return "начало вахты";
-    if (std::strcmp(tag, "clean_exit") == 0) return "выход из игры";
-    if (std::strcmp(tag, "lift_arrival") == 0) return "прибытие лифта";
-    return tag;
+    if (!slot_read_meta(slot, meta) || !meta.valid) return;
+    const std::uint64_t totalMin =
+        (meta.simTick * static_cast<std::uint64_t>(kSimStepMs)) / 60000ull;
+    std::snprintf(out, cap, " · этаж %d · %llu ч %02llu м%s", meta.floor,
+                  static_cast<unsigned long long>(totalMin / 60ull),
+                  static_cast<unsigned long long>(totalMin % 60ull),
+                  meta.runDead ? " · погиб" : "");
 }
 
 const char* floor_title_ru(game::FloorKind kind) {
@@ -1827,6 +1797,213 @@ void draw_conversation_modal(GameUiDispatchCtx& ctx) {
     }
 }
 
+constexpr float kMenuBtnW = 260.0f;
+
+bool menu_back_pressed(const GameUiDispatchCtx& ctx) {
+    return ctx.rebindCapture < 0 && !ImGui::IsAnyItemActive() &&
+           (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+            ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false));
+}
+
+void menu_goto(GameUiDispatchCtx& ctx, int page) {
+    ctx.shell.menuPage = page;
+    ctx.shell.menuConfirm = 0;
+    ctx.rebindCapture = -1;
+}
+
+void begin_menu_window(const char* id) {
+    const ImVec2 ds = ImGui::GetIO().DisplaySize;
+    ImGui::SetNextWindowPos(ImVec2(ds.x * 0.5f, ds.y * 0.5f), ImGuiCond_Always,
+                            ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSizeConstraints(
+        ImVec2(0.0f, 0.0f),
+        ImVec2(std::max(kMenuBtnW, ds.x - 16.0f), std::max(kMenuBtnW, ds.y - 16.0f)));
+    ImGui::Begin(id, nullptr,
+                 ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse |
+                     ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoTitleBar |
+                     ImGuiWindowFlags_NoSavedSettings);
+}
+
+bool slot_playable(int slot) {
+    if (!slot_occupied(slot)) return false;
+    SlotMetaInfo sm{};
+    return !(slot_read_meta(slot, sm) && sm.valid && sm.runDead);
+}
+
+bool slot_button(int slot, const char* tag, ImVec2 size) {
+    char meta[96] = {};
+    format_slot_meta(slot, meta, sizeof meta);
+    char label[160];
+    std::snprintf(label, sizeof label, "Слот %d%s##%s_%d", slot, meta, tag, slot);
+    return ImGui::Button(label, size);
+}
+
+void start_new_run(GameUiDispatchCtx& ctx, int slot) {
+    ctx.saveSlot = slot;
+    ctx.newRunWanted = true;
+    ctx.newRunWipeSlot = true;
+    ctx.newRunEnterPlaying = true;
+    ctx.newRunRetargetIntro = false;
+    ctx.shell.menuConfirm = 0;
+}
+
+void menu_status_line(const GameUiDispatchCtx& ctx) {
+    if (!ctx.saveLine || !ctx.saveLine[0]) return;
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + kMenuBtnW);
+    ImGui::TextColored(crt::kAmber, "%s", ctx.saveLine);
+    ImGui::PopTextWrapPos();
+}
+
+void menu_settings_page(GameUiDispatchCtx& ctx, ImVec2 btn) {
+    if (ctx.drawSettingsPage) ctx.drawSettingsPage(ctx.cbUser);
+    if (ImGui::Button("Назад", btn) || menu_back_pressed(ctx))
+        menu_goto(ctx, kMenuRoot);
+}
+
+void menu_load_page(GameUiDispatchCtx& ctx, ImVec2 btn) {
+    int& confirm = ctx.shell.menuConfirm;
+    if (confirm > 0) {
+        if (ImGui::Button("Отмена", btn) || menu_back_pressed(ctx)) {
+            confirm = 0;
+            return;
+        }
+        char label[64];
+        std::snprintf(label, sizeof label, "Удалить слот %d", confirm);
+        ImGui::PushStyleColor(ImGuiCol_Text, crt::kDanger);
+        if (ImGui::Button(label, btn)) {
+            std::error_code ec;
+            std::filesystem::remove_all(
+                fs_path_from_utf8(app_paths().slot_dir(confirm)), ec);
+            confirm = 0;
+        }
+        ImGui::PopStyleColor();
+        return;
+    }
+    const float delW = ImGui::GetFrameHeight();
+    for (int s = 1; s <= kMaxSaveSlots; ++s) {
+        if (!slot_occupied(s)) continue;
+        ImGui::BeginDisabled(!slot_playable(s));
+        if (slot_button(s, "load", btn)) {
+            ctx.saveSlot = s;
+            ctx.loadWanted = true;
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        char del[24];
+        std::snprintf(del, sizeof del, "×##del_%d", s);
+        if (ImGui::Button(del, ImVec2(delW, 0.0f))) confirm = s;
+    }
+    menu_status_line(ctx);
+    if (ImGui::Button("Назад", btn) || menu_back_pressed(ctx))
+        menu_goto(ctx, kMenuRoot);
+}
+
+void menu_new_run_page(GameUiDispatchCtx& ctx, ImVec2 btn) {
+    int& confirm = ctx.shell.menuConfirm;
+    if (confirm > 0) {
+        if (ImGui::Button("Отмена", btn) || menu_back_pressed(ctx)) {
+            confirm = 0;
+            return;
+        }
+        char label[64];
+        std::snprintf(label, sizeof label, "Перезаписать слот %d", confirm);
+        ImGui::PushStyleColor(ImGuiCol_Text, crt::kDanger);
+        if (ImGui::Button(label, btn)) start_new_run(ctx, confirm);
+        ImGui::PopStyleColor();
+        return;
+    }
+    int mode = std::clamp(ui_runtime_config().deathMode, 0,
+                          static_cast<int>(game::kDeathModeCount) - 1);
+    const char* modes[game::kDeathModeCount];
+    for (std::uint8_t i = 0; i < game::kDeathModeCount; ++i)
+        modes[i] = death_mode_label_ru(static_cast<game::DeathMode>(i));
+    ImGui::SetNextItemWidth(btn.x);
+    if (ImGui::Combo("После смерти", &mode, modes,
+                     static_cast<int>(game::kDeathModeCount))) {
+        ui_runtime_config_mut().deathMode = mode;
+        (void)ui_cfg_save(app_paths().ui_config_file().c_str(), ui_runtime_config());
+    }
+    for (int s = 1; s <= kMaxSaveSlots; ++s) {
+        if (!slot_button(s, "new", btn)) continue;
+        if (slot_occupied(s)) confirm = s;
+        else start_new_run(ctx, s);
+    }
+    if (ImGui::Button("Назад", btn) || menu_back_pressed(ctx))
+        menu_goto(ctx, kMenuRoot);
+}
+
+void menu_root_page(GameUiDispatchCtx& ctx, ImVec2 btn) {
+    int continueSlot = slot_playable(ctx.saveSlot) ? ctx.saveSlot : 0;
+    bool anySave = false;
+    for (int s = 1; s <= kMaxSaveSlots; ++s) {
+        if (!slot_occupied(s)) continue;
+        anySave = true;
+        if (continueSlot == 0 && slot_playable(s)) continueSlot = s;
+    }
+    if (continueSlot > 0 && ImGui::Button("Продолжить", btn)) {
+        ctx.saveSlot = continueSlot;
+        ctx.loadWanted = true;
+    }
+    if (ImGui::Button("Новая игра", btn)) menu_goto(ctx, kMenuNewRun);
+    ImGui::BeginDisabled(!anySave);
+    if (ImGui::Button("Загрузить", btn)) menu_goto(ctx, kMenuLoad);
+    ImGui::EndDisabled();
+    if (ImGui::Button("Настройки", btn)) menu_goto(ctx, kMenuSettings);
+    if (ImGui::Button("Выход", btn)) ctx.running = false;
+}
+
+void draw_main_menu(GameUiDispatchCtx& ctx) {
+    const ImGuiIO& io = ImGui::GetIO();
+    ImDrawList* bg = ImGui::GetBackgroundDrawList();
+    bg->AddRectFilled(ImVec2(0, 0), io.DisplaySize, crt::kBackdropU32);
+    ctx.introFx.step_draw(bg, io.DisplaySize.x, io.DisplaySize.y, io.DeltaTime);
+    const ImVec2 btn(kMenuBtnW, 0.0f);
+    begin_menu_window("##mainmenu");
+    switch (ctx.shell.menuPage) {
+    case kMenuRoot:   menu_root_page(ctx, btn); break;
+    case kMenuLoad:   menu_load_page(ctx, btn); break;
+    case kMenuNewRun: menu_new_run_page(ctx, btn); break;
+    default:          menu_settings_page(ctx, btn); break;
+    }
+    ImGui::End();
+}
+
+void pause_root_page(GameUiDispatchCtx& ctx, ImVec2 btn) {
+    int& confirm = ctx.shell.menuConfirm;
+    if (ctx.refreshConsoleCtx) ctx.refreshConsoleCtx(ctx.cbUser);
+    if (confirm != 0) {
+        if (ImGui::Button("Отмена", btn) || menu_back_pressed(ctx)) {
+            confirm = 0;
+            return;
+        }
+        ImGui::PushStyleColor(ImGuiCol_Text, crt::kAmber);
+        if (ImGui::Button("Загрузить без сохранения", btn)) {
+            confirm = 0;
+            exec_console_cmd(ctx, "load");
+        }
+        ImGui::PopStyleColor();
+        return;
+    }
+    if (ImGui::Button("Продолжить", btn)) exec_console_cmd(ctx, "menu");
+    if (ImGui::Button("Сохранить", btn)) exec_console_cmd(ctx, "save");
+    ImGui::BeginDisabled(game::death_mode(ctx.ledger) == game::DeathMode::IronMan ||
+                         !slot_occupied(ctx.saveSlot));
+    if (ImGui::Button("Загрузить", btn)) confirm = 1;
+    ImGui::EndDisabled();
+    if (ImGui::Button("Настройки", btn)) menu_goto(ctx, kMenuSettings);
+    if (ImGui::Button("В главное меню", btn)) ctx.pauseMenuReturnWanted = true;
+    if (ImGui::Button("Выход", btn)) exec_console_cmd(ctx, "quit");
+    menu_status_line(ctx);
+}
+
+void draw_pause_menu(GameUiDispatchCtx& ctx) {
+    const ImVec2 btn(kMenuBtnW, 0.0f);
+    begin_menu_window("##pausemenu");
+    if (ctx.shell.menuPage == kMenuRoot) pause_root_page(ctx, btn);
+    else menu_settings_page(ctx, btn);
+    ImGui::End();
+}
+
 void draw_screens(GameUiDispatchCtx& ctx) {
     if (ctx.shell.screen == AppScreen::Intro) {
         ImGuiIO& io = ImGui::GetIO();
@@ -1857,526 +2034,9 @@ void draw_screens(GameUiDispatchCtx& ctx) {
         ImGui::End();
     }
 
-    static int pendingOverwriteSlot = 0;
-    static int pendingDeleteSlot = 0;
-    static bool pendingPauseLoad = false;
-    if (ctx.shell.screen != AppScreen::Menu || ctx.shell.menuPage != 2)
-        pendingOverwriteSlot = 0;
-    if (ctx.shell.screen != AppScreen::Menu || ctx.shell.menuPage != 1)
-        pendingDeleteSlot = 0;
-    if (ctx.shell.screen != AppScreen::Pause || ctx.shell.menuPage != 0)
-        pendingPauseLoad = false;
-
-    if (ctx.shell.screen == AppScreen::Menu) {
-        ImGuiIO& io = ImGui::GetIO();
-        ImDrawList* mdl = ImGui::GetBackgroundDrawList();
-        mdl->AddRectFilled(ImVec2(0, 0), io.DisplaySize, crt::kBackdropU32);
-        ctx.introFx.step_draw(mdl, io.DisplaySize.x, io.DisplaySize.y,
-                              io.DeltaTime);
-        const ImGuiStyle& st = ImGui::GetStyle();
-        const float maxWinW = std::max(260.0f, io.DisplaySize.x - 16.0f);
-        const float maxWinH = std::max(220.0f, io.DisplaySize.y - 16.0f);
-        const float minBtnLabelW =
-            ImGui::CalcTextSize("Продолжить (Слот 8)").x + st.FramePadding.x * 2.0f + 20.0f;
-        const ImVec2 btn(
-            std::min(maxWinW - st.WindowPadding.x * 2.0f,
-                     std::max(240.0f, minBtnLabelW)),
-            0.0f);
-        const bool wantMenuHints =
-            ctx.shell.menuPage == 0 && io.DisplaySize.y >= 640.0f &&
-            io.DisplaySize.x >= 500.0f;
-        float minWinW = std::min(maxWinW, btn.x + st.WindowPadding.x * 2.0f);
-        float minWinH = 0.0f;
-        if (ctx.shell.menuPage == 3) {
-            minWinW = std::min(maxWinW, settings_min_content_width());
-            minWinH = std::min(maxWinH, ImGui::GetFrameHeightWithSpacing() * 11.0f);
-        } else if (ctx.shell.menuPage == 1 || ctx.shell.menuPage == 2) {
-            minWinW = std::min(maxWinW, std::max(minWinW, 440.0f));
-        } else {
-            minWinH = std::min(maxWinH, ImGui::GetFrameHeightWithSpacing() * 7.5f + st.WindowPadding.y * 2.0f);
-        }
-        const float menuAnchorY = wantMenuHints
-            ? std::clamp(io.DisplaySize.y * 0.34f,
-                         16.0f + minWinH * 0.5f,
-                         io.DisplaySize.y * 0.45f)
-            : (io.DisplaySize.y * 0.5f);
-        ImGui::SetNextWindowPos(
-            ImVec2(io.DisplaySize.x * 0.5f, menuAnchorY),
-            ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-        ImGui::SetNextWindowSizeConstraints(
-            ImVec2(minWinW, minWinH),
-            ImVec2(maxWinW, maxWinH));
-        ImGui::Begin("##mainmenu", nullptr,
-                     ImGuiWindowFlags_AlwaysAutoResize |
-                         ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove |
-                         ImGuiWindowFlags_NoTitleBar |
-                         ImGuiWindowFlags_NoSavedSettings);
-        if (ctx.shell.menuPage == 0) {
-            if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
-            ImGui::TextColored(crt::kPhosphor, "ЭВМ-86 · ДОПУСК");
-            if (gpu::imgui_font_heading()) ImGui::PopFont();
-            ImGui::TextColored(crt::kPhosphorDim, "ТЕРМИНАЛ ГИГАХРУЩА");
-            ImGui::Separator();
-            auto slot_playable = [](int s) {
-                if (!slot_occupied(s)) return false;
-                SlotMetaInfo sm{};
-                return !(slot_read_meta(s, sm) && sm.valid && sm.runDead);
-            };
-            int continueSlot = slot_playable(ctx.saveSlot) ? ctx.saveSlot : 0;
-            if (continueSlot == 0) {
-                for (int s = 1; s <= kMaxSaveSlots; ++s) {
-                    if (slot_playable(s)) {
-                        continueSlot = s;
-                        break;
-                    }
-                }
-            }
-            if (continueSlot > 0) {
-                char contLabel[96];
-                std::snprintf(contLabel, sizeof contLabel,
-                              "Продолжить (Слот %d)", continueSlot);
-                contLabel[utf8_fit(contLabel)] = '\0';
-                ImGui::PushStyleColor(ImGuiCol_Text, crt::kPhosphor);
-                if (ImGui::Button(contLabel, btn)) {
-                    ctx.saveSlot = continueSlot;
-                    ctx.loadWanted = true;
-                }
-                ImGui::PopStyleColor();
-                char contMeta[160] = {};
-                format_slot_meta(continueSlot, contMeta, sizeof contMeta);
-                if (contMeta[0] != '\0') {
-                    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + btn.x);
-                    ImGui::TextDisabled("%s", contMeta + (contMeta[0] == ' ' ? 1 : 0));
-                    ImGui::PopTextWrapPos();
-                }
-            }
-            ImGui::PushStyleColor(ImGuiCol_Text, crt::kPhosphor);
-            if (ImGui::Button("Новая игра", btn)) ctx.shell.menuPage = 2;
-            ImGui::PopStyleColor();
-            ImGui::PushStyleColor(ImGuiCol_Text, crt::kPhosphorDim);
-            if (ImGui::Button("Загрузить", btn)) ctx.shell.menuPage = 1;
-            if (ImGui::Button("Управление", btn)) {
-                ctx.shell.menuPage = 3;
-                ctx.shell.settingsTab = "controls";
-            }
-            if (ImGui::Button("Настройки", btn)) {
-                ctx.shell.menuPage = 3;
-                ctx.shell.settingsTab = nullptr;
-            }
-            ImGui::Spacing();
-            if (ImGui::Button("Выход", btn)) ctx.running = false;
-            ImGui::PopStyleColor();
-        } else if (ctx.shell.menuPage == 1) {
-            if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
-            ImGui::TextColored(crt::kPhosphor, "ЗАГРУЗИТЬ");
-            if (gpu::imgui_font_heading()) ImGui::PopFont();
-            ImGui::Separator();
-            if (pendingDeleteSlot > 0) {
-                if (!ImGui::IsAnyItemActive() &&
-                    (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                     ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)))
-                    pendingDeleteSlot = 0;
-                static int sLastDelFocusSlot = 0;
-                const bool focusDelCancel = (sLastDelFocusSlot != pendingDeleteSlot);
-                sLastDelFocusSlot = pendingDeleteSlot;
-                ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::max(320.0f, btn.x));
-                ImGui::TextColored(
-                    crt::kDanger,
-                    "Удалить Слот %d навсегда? Это действие нельзя отменить.",
-                    pendingDeleteSlot);
-                char delMeta[160] = {};
-                format_slot_meta(pendingDeleteSlot, delMeta, sizeof delMeta);
-                if (delMeta[0] != '\0')
-                    ImGui::TextDisabled("Слот %d%s", pendingDeleteSlot, delMeta);
-                ImGui::PopTextWrapPos();
-                ImGui::Spacing();
-                if (focusDelCancel) ImGui::SetKeyboardFocusHere();
-                if (ImGui::Button("Отмена [Esc]", btn)) {
-                    pendingDeleteSlot = 0;
-                    sLastDelFocusSlot = 0;
-                }
-                ImGui::PushStyleColor(ImGuiCol_Text, crt::kDanger);
-                if (ImGui::Button("Да, удалить слот", btn)) {
-                    std::error_code ec;
-                    std::filesystem::remove_all(
-                        fs_path_from_utf8(app_paths().slot_dir(pendingDeleteSlot)), ec);
-                    pendingDeleteSlot = 0;
-                    sLastDelFocusSlot = 0;
-                }
-                ImGui::PopStyleColor();
-            } else {
-                if (!ImGui::IsAnyItemActive() &&
-                    (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                     ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))) {
-                    ctx.shell.menuPage = 0;
-                }
-                bool any = false;
-                const float delBtnW = std::max(
-                    44.0f,
-                    ImGui::CalcTextSize("×").x + st.FramePadding.x * 2.0f + 12.0f);
-                const float slotBtnW = std::clamp(
-                    maxWinW - st.WindowPadding.x * 2.0f - delBtnW - st.ItemSpacing.x,
-                    220.0f, 520.0f);
-                for (int s = 1; s <= kMaxSaveSlots; ++s) {
-                    if (!slot_occupied(s)) continue;
-                    any = true;
-                    SlotMetaInfo sm{};
-                    const bool deadRun = slot_read_meta(s, sm) && sm.valid && sm.runDead;
-                    char meta[160] = {};
-                    format_slot_meta(s, meta, sizeof meta);
-                    char label[224];
-                    std::snprintf(label, sizeof label, "Слот %d%s##load_%d", s, meta, s);
-                    label[utf8_fit(label)] = '\0';
-                    ImGui::BeginDisabled(deadRun);
-                    if (ImGui::Button(label, ImVec2(slotBtnW, 0.0f))) {
-                        ctx.saveSlot = s;
-                        ctx.loadWanted = true;
-                    }
-                    ImGui::EndDisabled();
-                    ImGui::SameLine();
-                    char delLbl[24];
-                    std::snprintf(delLbl, sizeof delLbl, "×##del_%d", s);
-                    ImGui::PushStyleColor(ImGuiCol_Text, crt::kDanger);
-                    if (ImGui::Button(delLbl, ImVec2(delBtnW, 0.0f))) {
-                        pendingDeleteSlot = s;
-                    }
-                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
-                        ImGui::SetTooltip("Удалить Слот %d", s);
-                    }
-                    ImGui::PopStyleColor();
-                }
-                if (!any) ImGui::TextUnformatted("(сохранений пока нет)");
-                if (ctx.saveLine && ctx.saveLine[0]) {
-                    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + slotBtnW);
-                    ImGui::TextColored(crt::kDanger, "%s", ctx.saveLine);
-                    ImGui::PopTextWrapPos();
-                }
-                ImGui::Spacing();
-                if (ImGui::Button("Назад [Esc]", btn)) ctx.shell.menuPage = 0;
-            }
-        } else if (ctx.shell.menuPage == 2) {
-            if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
-            ImGui::TextColored(crt::kPhosphor, "НОВАЯ ВАХТА · СЛОТ");
-            if (gpu::imgui_font_heading()) ImGui::PopFont();
-            ImGui::Separator();
-            {
-                const int dm = std::clamp(ui_runtime_config().deathMode, 0, 2);
-                ImGui::TextColored(crt::kPhosphorDim, "ПОСЛЕ СМЕРТИ:");
-                if (ImGui::Button(dm == 1 ? "[ ПЕРЕСЕЛЕНИЕ ]" : "  ПЕРЕСЕЛЕНИЕ  ")) {
-                    if (dm != 1) {
-                        ui_runtime_config_mut().deathMode = 1;
-                        (void)ui_cfg_save(app_paths().ui_config_file().c_str(),
-                                          ui_runtime_config());
-                    }
-                }
-                ImGui::SameLine();
-                if (ImGui::Button(dm == 0 ? "[ ОТКАТ ]" : "  ОТКАТ  ")) {
-                    if (dm != 0) {
-                        ui_runtime_config_mut().deathMode = 0;
-                        (void)ui_cfg_save(app_paths().ui_config_file().c_str(),
-                                          ui_runtime_config());
-                    }
-                }
-                ImGui::SameLine();
-                if (ImGui::Button(dm == 2 ? "[ ОДНА ЖИЗНЬ ]" : "  ОДНА ЖИЗНЬ  ")) {
-                    if (dm != 2) {
-                        ui_runtime_config_mut().deathMode = 2;
-                        (void)ui_cfg_save(app_paths().ui_config_file().c_str(),
-                                          ui_runtime_config());
-                    }
-                }
-                ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 380.0f);
-                if (dm == 1)
-                    ImGui::TextDisabled(
-                        "Переселение: после гибели продолжаете за живого соседа. Старое тело и вещи остаются в мире.");
-                else if (dm == 2)
-                    ImGui::TextDisabled(
-                        "Одна жизнь: без быстрого отката; гибель закрывает забег навсегда.");
-                else
-                    ImGui::TextDisabled(
-                        "Откат: после гибели можно загрузить последнее сохранение.");
-                ImGui::PopTextWrapPos();
-                ImGui::Spacing();
-            }
-            if (pendingOverwriteSlot > 0) {
-                if (!ImGui::IsAnyItemActive() &&
-                    (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                     ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)))
-                    pendingOverwriteSlot = 0;
-                static int sLastOvFocusSlot = 0;
-                const bool focusOvCancel = (sLastOvFocusSlot != pendingOverwriteSlot);
-                sLastOvFocusSlot = pendingOverwriteSlot;
-                ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::max(320.0f, btn.x));
-                ImGui::TextColored(
-                    crt::kAmber,
-                    "Слот %d уже занят. Перезаписать сохранение и начать заново?",
-                    pendingOverwriteSlot);
-                char ovMeta[160] = {};
-                format_slot_meta(pendingOverwriteSlot, ovMeta, sizeof ovMeta);
-                if (ovMeta[0] != '\0')
-                    ImGui::TextDisabled("Слот %d%s", pendingOverwriteSlot, ovMeta);
-                ImGui::PopTextWrapPos();
-                ImGui::Spacing();
-                if (focusOvCancel) ImGui::SetKeyboardFocusHere();
-                if (ImGui::Button("Отмена [Esc]", btn)) {
-                    pendingOverwriteSlot = 0;
-                    sLastOvFocusSlot = 0;
-                }
-                ImGui::PushStyleColor(ImGuiCol_Text, crt::kDanger);
-                if (ImGui::Button("Да, перезаписать", btn)) {
-                    ctx.saveSlot = pendingOverwriteSlot;
-                    ctx.newRunWanted = true;
-                    ctx.newRunWipeSlot = true;
-                    ctx.newRunEnterPlaying = true;
-                    ctx.newRunRetargetIntro = false;
-                    pendingOverwriteSlot = 0;
-                    sLastOvFocusSlot = 0;
-                }
-                ImGui::PopStyleColor();
-            } else {
-                if (!ImGui::IsAnyItemActive() &&
-                    (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                     ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))) {
-                    ctx.shell.menuPage = 0;
-                }
-                const float newBtnW = std::clamp(
-                    maxWinW - st.WindowPadding.x * 2.0f, 260.0f, 520.0f);
-                for (int s = 1; s <= kMaxSaveSlots; ++s) {
-                    char meta[160] = {};
-                    const bool occ = slot_occupied(s);
-                    if (occ) format_slot_meta(s, meta, sizeof meta);
-                    char label[224];
-                    std::snprintf(label, sizeof label, "Слот %d%s##new_%d", s,
-                                  occ ? meta : " (свободен)", s);
-                    label[utf8_fit(label)] = '\0';
-                    if (ImGui::Button(label, ImVec2(newBtnW, 0.0f))) {
-                        if (occ) {
-                            pendingOverwriteSlot = s;
-                        } else {
-                            ctx.saveSlot = s;
-                            ctx.newRunWanted = true;
-                            ctx.newRunWipeSlot = true;
-                            ctx.newRunEnterPlaying = true;
-                            ctx.newRunRetargetIntro = false;
-                        }
-                    }
-                }
-                ImGui::Spacing();
-                if (ImGui::Button("Назад [Esc]", btn)) ctx.shell.menuPage = 0;
-            }
-        } else {
-            if (ctx.rebindCapture < 0 && !ImGui::IsAnyItemActive() &&
-                (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                 ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))) {
-                ctx.shell.menuPage = 0;
-                ctx.shell.settingsTab = nullptr;
-                ctx.rebindCapture = -1;
-            }
-            if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
-            ImGui::TextColored(crt::kPhosphor, "ЭВМ-86 · НАСТРОЙКИ");
-            if (gpu::imgui_font_heading()) ImGui::PopFont();
-            ImGui::Separator();
-            if (ctx.drawSettingsPage) ctx.drawSettingsPage(ctx.cbUser);
-            ImGui::Spacing();
-            if (ImGui::Button("Назад", btn)) {
-                ctx.shell.menuPage = 0;
-                ctx.shell.settingsTab = nullptr;
-                ctx.rebindCapture = -1;
-            }
-        }
-        const float mainMenuBottomY = ImGui::GetWindowPos().y + ImGui::GetWindowSize().y;
-        ImGui::End();
-
-        const float availHintH = (io.DisplaySize.y - 16.0f) - (mainMenuBottomY + 14.0f);
-        if (wantMenuHints && availHintH >= 150.0f) {
-            const float hintW = std::min(700.0f, std::max(380.0f, io.DisplaySize.x - 32.0f));
-            ImGui::SetNextWindowPos(
-                ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y - 16.0f),
-                ImGuiCond_Always, ImVec2(0.5f, 1.0f));
-            ImGui::SetNextWindowSizeConstraints(
-                ImVec2(hintW, 0.0f), ImVec2(hintW, availHintH));
-            ImGui::Begin("##menu_hints", nullptr,
-                         ImGuiWindowFlags_AlwaysAutoResize |
-                             ImGuiWindowFlags_NoCollapse |
-                             ImGuiWindowFlags_NoMove |
-                             ImGuiWindowFlags_NoTitleBar |
-                             ImGuiWindowFlags_NoSavedSettings |
-                             ImGuiWindowFlags_NoInputs);
-            ImGui::TextColored(crt::kPhosphor,
-                               "ПАМЯТКА ЖИЛЬЦА · ПЕРВЫЕ ШАГИ");
-            ImGui::Separator();
-            char moveBuf[64], lookBuf[48], actBuf[48], invBuf[48], saveBuf[48];
-            std::snprintf(moveBuf, sizeof moveBuf, "[%s/%s/%s/%s] + [%s]",
-                          bind_key_name(ctx.binds, "move_fwd"),
-                          bind_key_name(ctx.binds, "move_left"),
-                          bind_key_name(ctx.binds, "move_back"),
-                          bind_key_name(ctx.binds, "move_right"),
-                          bind_key_name(ctx.binds, "jump"));
-            std::snprintf(lookBuf, sizeof lookBuf, "Мышь / [%s]",
-                          bind_key_name(ctx.binds, "mouselook"));
-            std::snprintf(actBuf, sizeof actBuf, "[%s]",
-                          bind_key_name(ctx.binds, "interact"));
-            std::snprintf(invBuf, sizeof invBuf, "[%s] / [%s] / [%s]",
-                          bind_key_name(ctx.binds, "inventory"),
-                          bind_key_name(ctx.binds, "journal"),
-                          bind_key_name(ctx.binds, "relief"));
-            std::snprintf(saveBuf, sizeof saveBuf, "[%s] / [%s] / [%s]",
-                          bind_key_name(ctx.binds, "save"),
-                          bind_key_name(ctx.binds, "load"),
-                          bind_key_name(ctx.binds, "menu"));
-            const float maxKeyW = std::max({
-                ImGui::CalcTextSize(moveBuf).x,
-                ImGui::CalcTextSize(lookBuf).x,
-                ImGui::CalcTextSize(actBuf).x,
-                ImGui::CalcTextSize(invBuf).x,
-                ImGui::CalcTextSize(saveBuf).x,
-            });
-            const float keyColW = std::clamp(maxKeyW + 18.0f, 120.0f, hintW * 0.38f);
-            if (ImGui::BeginTable("##hint_rows", 2,
-                                  ImGuiTableFlags_SizingStretchProp)) {
-                ImGui::TableSetupColumn("##k", ImGuiTableColumnFlags_WidthFixed, keyColW);
-                ImGui::TableSetupColumn("##d", ImGuiTableColumnFlags_WidthStretch, 1.0f);
-                auto hint_row = [](const char* keys, const char* desc) {
-                    ImGui::TableNextRow();
-                    ImGui::TableSetColumnIndex(0);
-                    ImGui::TextColored(crt::kAmber, "%s", keys);
-                    ImGui::TableSetColumnIndex(1);
-                    ImGui::TextWrapped("%s", desc);
-                };
-                hint_row(moveBuf, "Движение и прыжок");
-                hint_row(lookBuf, "Обзор и свободный курсор");
-                hint_row(actBuf,
-                         "Действие: двери, ящики, жильцы, станки, лифт");
-                hint_row("ЭВМ", "Программы ЭВМ — в разговоре с жильцом");
-                hint_row(invBuf, "Рюкзак (клик — надеть) / книжка и навыки / нужда");
-                hint_row(saveBuf, "Быстрая запись / загрузка / пауза");
-                ImGui::EndTable();
-            }
-            ImGui::End();
-        }
-    }
-
-    if (ctx.shell.screen == AppScreen::Pause) {
-        ImGuiIO& io = ImGui::GetIO();
-        const ImGuiStyle& st = ImGui::GetStyle();
-        const float maxWinW = std::max(260.0f, io.DisplaySize.x - 16.0f);
-        const float maxWinH = std::max(220.0f, io.DisplaySize.y - 16.0f);
-        const float minBtnLabelW =
-            ImGui::CalcTextSize("В главное меню").x + st.FramePadding.x * 2.0f + 24.0f;
-        const ImVec2 btn(
-            std::min(maxWinW - st.WindowPadding.x * 2.0f,
-                     std::max(220.0f, minBtnLabelW)),
-            0.0f);
-        float minWinW = std::min(maxWinW, btn.x + st.WindowPadding.x * 2.0f);
-        float minWinH = 0.0f;
-        if (ctx.shell.menuPage != 0) {
-            minWinW = std::min(maxWinW, settings_min_content_width());
-            minWinH = std::min(maxWinH, ImGui::GetFrameHeightWithSpacing() * 11.0f);
-        } else if (!pendingPauseLoad) {
-            minWinH = std::min(maxWinH,
-                               ImGui::GetFrameHeightWithSpacing() * 9.5f + st.WindowPadding.y * 2.0f);
-        }
-        ImGui::SetNextWindowPos(
-            ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
-            ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-        ImGui::SetNextWindowSizeConstraints(
-            ImVec2(minWinW, minWinH),
-            ImVec2(maxWinW, maxWinH));
-        ImGui::Begin("Menu", nullptr,
-                     ImGuiWindowFlags_AlwaysAutoResize |
-                         ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove |
-                         ImGuiWindowFlags_NoTitleBar |
-                         ImGuiWindowFlags_NoSavedSettings);
-        if (ctx.shell.menuPage == 0) {
-            if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
-            ImGui::TextColored(crt::kPhosphor, "ЭВМ-86 · ПАУЗА");
-            if (gpu::imgui_font_heading()) ImGui::PopFont();
-            ImGui::TextColored(crt::kPhosphorDim, "ЭТАЖ %d: %s",
-                               ctx.currentFloor, floor_title_for_no(ctx.currentFloor));
-            ImGui::Separator();
-            if (ctx.refreshConsoleCtx) ctx.refreshConsoleCtx(ctx.cbUser);
-            if (pendingPauseLoad) {
-                if (!ImGui::IsAnyItemActive() &&
-                    (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                     ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)))
-                    pendingPauseLoad = false;
-                ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::max(280.0f, btn.x));
-                ImGui::TextColored(
-                    crt::kAmber,
-                    "Загрузить последнее сохранение (Слот %d)? Несохранённый прогресс пропадёт.",
-                    ctx.saveSlot);
-                char pauseMeta[160] = {};
-                format_slot_meta(ctx.saveSlot, pauseMeta, sizeof pauseMeta);
-                if (pauseMeta[0] != '\0')
-                    ImGui::TextDisabled("Слот %d%s", ctx.saveSlot, pauseMeta);
-                ImGui::PopTextWrapPos();
-                ImGui::Spacing();
-                if (ImGui::Button("Отмена [Esc]", btn)) pendingPauseLoad = false;
-                ImGui::PushStyleColor(ImGuiCol_Text, crt::kAmber);
-                if (ImGui::Button("Да, загрузить", btn)) {
-                    pendingPauseLoad = false;
-                    exec_console_cmd(ctx, "load");
-                }
-                ImGui::PopStyleColor();
-            } else {
-                const bool hasCurSlot = slot_occupied(ctx.saveSlot);
-                ImGui::PushStyleColor(ImGuiCol_Text, crt::kPhosphor);
-                if (ImGui::Button("Продолжить", btn))
-                    exec_console_cmd(ctx, "menu");
-                ImGui::PopStyleColor();
-                ImGui::PushStyleColor(ImGuiCol_Text, crt::kPhosphorDim);
-                if (ImGui::Button("Сохранить", btn))
-                    exec_console_cmd(ctx, "save");
-                const bool ironMan =
-                    game::death_mode(ctx.ledger) == game::DeathMode::IronMan;
-                ImGui::BeginDisabled(ironMan || !hasCurSlot);
-                if (ImGui::Button(ironMan ? "Загрузить (Одна жизнь)"
-                                          : (hasCurSlot ? "Загрузить" : "Загрузить (нет записи)"),
-                                  btn))
-                    pendingPauseLoad = true;
-                ImGui::EndDisabled();
-                if (ImGui::Button("Управление", btn)) {
-                    ctx.shell.menuPage = 3;
-                    ctx.shell.settingsTab = "controls";
-                }
-                if (ImGui::Button("Настройки", btn)) {
-                    ctx.shell.menuPage = 3;
-                    ctx.shell.settingsTab = nullptr;
-                }
-                ImGui::Spacing();
-                if (ImGui::Button("В главное меню", btn))
-                    ctx.pauseMenuReturnWanted = true;
-                if (ImGui::Button("Выйти", btn)) exec_console_cmd(ctx, "quit");
-                ImGui::PopStyleColor();
-                if (ctx.saveLine && ctx.saveLine[0]) {
-                    ImGui::Spacing();
-                    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + btn.x);
-                    ImGui::TextColored(crt::kAmber, "%s", ctx.saveLine);
-                    ImGui::PopTextWrapPos();
-                }
-            }
-        } else {
-            if (ctx.rebindCapture < 0 && !ImGui::IsAnyItemActive() &&
-                (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                 ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))) {
-                ctx.shell.menuPage = 0;
-                ctx.shell.settingsTab = nullptr;
-                ctx.rebindCapture = -1;
-            }
-            if (ImFont* hf = gpu::imgui_font_heading()) ImGui::PushFont(hf);
-            ImGui::TextColored(crt::kPhosphor, "ЭВМ-86 · НАСТРОЙКИ");
-            if (gpu::imgui_font_heading()) ImGui::PopFont();
-            ImGui::Separator();
-            if (ctx.drawSettingsPage) ctx.drawSettingsPage(ctx.cbUser);
-            ImGui::Spacing();
-            if (ImGui::Button("Назад", btn)) {
-                ctx.shell.menuPage = 0;
-                ctx.shell.settingsTab = nullptr;
-                ctx.rebindCapture = -1;
-            }
-        }
-        ImGui::End();
-    }
+    if (ctx.shell.screen == AppScreen::Menu) draw_main_menu(ctx);
+    else if (ctx.shell.screen == AppScreen::Pause) draw_pause_menu(ctx);
+    else ctx.shell.menuConfirm = 0;
 
     if (ctx.shell.screen == AppScreen::RunOver) {
         const bool reloadMode =
@@ -2385,24 +2045,8 @@ void draw_screens(GameUiDispatchCtx& ctx) {
         ctx.shell.death.hasSavedRun = reloadMode && slot_occupied(ctx.saveSlot);
         if (ctx.shell.death.hasSavedRun) {
             SlotMetaInfo sm{};
-            if (slot_read_meta(ctx.saveSlot, sm) && sm.valid) {
-                if (sm.runDead) {
-                    ctx.shell.death.hasSavedRun = false;
-                    ctx.shell.death.savedRunHint[0] = '\0';
-                } else {
-                    std::snprintf(
-                        ctx.shell.death.savedRunHint,
-                        sizeof ctx.shell.death.savedRunHint,
-                        "Эт.%d · %d/%d ЗДР · %d ₽ · запись: %s",
-                        sm.floor, sm.hp, sm.maxHp,
-                        static_cast<int>(sm.accountRub),
-                        save_reason_label_ru(sm.reason));
-                }
-            } else {
-                ctx.shell.death.savedRunHint[0] = '\0';
-            }
-        } else {
-            ctx.shell.death.savedRunHint[0] = '\0';
+            if (slot_read_meta(ctx.saveSlot, sm) && sm.valid && sm.runDead)
+                ctx.shell.death.hasSavedRun = false;
         }
         const DeathScreenAction da =
             draw_death_screen_ui(ctx.shell, ctx.saveLine);

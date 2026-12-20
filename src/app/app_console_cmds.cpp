@@ -235,7 +235,6 @@ void poll_sdl_events(ConsoleShellCtx& ctx) {
             if (!ctx.shotPath && ctx.shell.playing() && ucfg.pauseOnFocusLost) {
                 ctx.shell.screen = AppScreen::Pause;
                 ctx.shell.menuPage = 0;
-                ctx.shell.settingsTab = nullptr;
                 ctx.rebindCapture = -1;
             }
             sync_mouse_capture(ctx.input, ctx.window, false);
@@ -390,7 +389,6 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
                                    ? AppScreen::Playing
                                    : AppScreen::Pause;
             ctx.shell.menuPage = 0;
-            ctx.shell.settingsTab = nullptr;
             if (ctx.shell.playing()) ctx.rebindCapture = -1;
             sync_mouse_capture(ctx.input, ctx.window,
                                ctx.shell.playing() &&

@@ -157,7 +157,6 @@ void mark_run_dead_on_disk(SaveBridgeCtx& ctx, LiftRideState& lift) {
 void menu_start_playing(SaveBridgeCtx& ctx) {
     ctx.shell.screen = AppScreen::Playing;
     ctx.shell.menuPage = 0;
-    ctx.shell.settingsTab = nullptr;
     sync_mouse_capture(ctx.input, ctx.window, true);
     crash_log_set_context(ctx.currentFloor, ctx.simTick, ctx.floorIo.saveSlot,
                           "playing");
@@ -831,7 +830,6 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     } else {
         ctx.shell.screen = AppScreen::Menu;
         ctx.shell.menuPage = 0;
-        ctx.shell.settingsTab = nullptr;
         sync_mouse_capture(ctx.input, ctx.window, false);
         crash_log_set_context(ctx.currentFloor, ctx.simTick,
                               ctx.floorIo.saveSlot, "menu");
@@ -1185,7 +1183,6 @@ void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
             ds.canReincarnate = true;
             ds.nextHostId = pick.hostId;
             ds.nextHostFloor = pick.targetFloor;
-            ds.nextHostNeedsFloorSwitch = pick.needFloorSwitch;
             ds.nextHostFaction = ctx.pool.faction(pick.hostId);
             format_npc_full_name(ctx.pool, pick.hostId, ds.nextHostName,
                                  sizeof ds.nextHostName);
