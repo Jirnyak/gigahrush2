@@ -1,7 +1,10 @@
 #include "game/floors/conduit/conduit.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 #include "core/rng.h"
@@ -971,26 +974,21 @@ std::uint32_t conduit_doorways(int, std::uint32_t, std::vector<Doorway>& out) {
     return static_cast<std::uint32_t>(out.size());
 }
 
-std::uint32_t conduit_rooms(int number, std::uint32_t seed, FloorRooms& out) {
-    std::uint32_t count = 0u;
-    std::uint32_t idx = 0u;
+namespace {
 
-    auto decl = [&](int x, int y, int z, int sx, int sy, int sz,
-                    std::uint16_t tags,
-                    const std::array<std::int16_t, kVerbCount>& v) {
-        RoomBox b;
-        b.x = static_cast<std::uint8_t>(wrap_macro(x));
-        b.y = static_cast<std::uint8_t>(wrap_macro(y));
-        b.z = static_cast<std::uint8_t>(z);
-        b.sx = static_cast<std::uint8_t>(sx);
-        b.sy = static_cast<std::uint8_t>(sy);
-        b.sz = static_cast<std::uint8_t>(sz);
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, idx++, tags);
-        if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom)
-            ++count;
-    };
+RoomBox cn_box(int x, int y, int z, int sx, int sy, int sz) {
+    RoomBox b;
+    b.x = static_cast<std::uint8_t>(wrap_macro(x));
+    b.y = static_cast<std::uint8_t>(wrap_macro(y));
+    b.z = static_cast<std::uint8_t>(z);
+    b.sx = static_cast<std::uint8_t>(sx);
+    b.sy = static_cast<std::uint8_t>(sy);
+    b.sz = static_cast<std::uint8_t>(sz);
+    return b;
+}
 
+template <class Emit>
+void cn_room_plan(int number, std::uint32_t seed, Emit&& decl) {
     std::array<std::int16_t, kVerbCount> vShelter{};
     vShelter[kVerbShelter] = 48;
     vShelter[kVerbStore] = 20;
@@ -1054,8 +1052,264 @@ std::uint32_t conduit_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     const CnRect s2 = cn_pick_s2(number, seed);
     decl(s2.x0 + 1, s2.y0 + 1, 3, s2.x1 - s2.x0 - 1, s2.y1 - s2.y0 - 1, 4, 0u,
          vCaisson);
+}
 
+}
+
+std::uint32_t conduit_rooms(int number, std::uint32_t seed, FloorRooms& out) {
+    std::uint32_t count = 0u;
+    std::uint32_t idx = 0u;
+    cn_room_plan(number, seed,
+                 [&](int x, int y, int z, int sx, int sy, int sz,
+                     std::uint16_t tags,
+                     const std::array<std::int16_t, kVerbCount>& v) {
+                     const RoomBox b = cn_box(x, y, z, sx, sy, sz);
+                     const std::uint16_t owner =
+                         floor_room_owner(seed, number, idx++, tags);
+                     if (room_declare(out, &b, 1, tags, owner, v.data()) !=
+                         kNoRoom)
+                         ++count;
+                 });
     return count;
+}
+
+namespace {
+
+inline constexpr int kCnFootSubs[5][2] = {{4, 4}, {2, 2}, {6, 2}, {2, 6}, {6, 6}};
+inline constexpr int kCnMobLoZ = 1;
+inline constexpr int kCnMobBlock = 8;
+inline constexpr int kCnMobTries = 16;
+inline constexpr int kCnMobPerBlock = 3;
+inline constexpr int kCnLiftClear = 8;
+
+void cn_shift(const int (&a)[3], const GravityFrame& gf, int up, int ta, int tb,
+              int (&out)[3]) {
+    out[0] = a[0];
+    out[1] = a[1];
+    out[2] = a[2];
+    out[gf.axis] += gf.upSign * up;
+    out[gf.tanA] += ta;
+    out[gf.tanB] += tb;
+}
+
+bool cn_solid(const MacroGrid& g, const int (&a)[3]) {
+    const int n = kMacroDim * kSubDim;
+    const int x = wrapi(a[0], n);
+    const int y = wrapi(a[1], n);
+    const int z = wrapi(a[2], n);
+    return g.mask(x / kSubDim, y / kSubDim, z / kSubDim)
+        .test(sub_bit(x % kSubDim, y % kSubDim, z % kSubDim));
+}
+
+bool cn_slab_free(const MacroGrid& g, const GravityFrame& gf,
+                  const int (&foot)[3], int up, int w) {
+    for (int j = -w / 2; j <= w / 2; ++j)
+        for (int i = -w / 2; i <= w / 2; ++i) {
+            int p[3];
+            cn_shift(foot, gf, up, i, j, p);
+            if (cn_solid(g, p)) return false;
+        }
+    return true;
+}
+
+bool cn_foot_ok(const World& world, const GravityFrame& gf,
+                const int (&foot)[3]) {
+    const MacroGrid& g = world.grid();
+    int p[3];
+    cn_shift(foot, gf, -1, 0, 0, p);
+    if (cn_solid(g, foot) || !cn_solid(g, p)) return false;
+    int support = 0;
+    for (int j = -2; j < 2; ++j)
+        for (int i = -2; i < 2; ++i) {
+            cn_shift(foot, gf, -1, i, j, p);
+            if (cn_solid(g, p)) ++support;
+        }
+    if (support < 12) return false;
+    const int n = kMacroDim * kSubDim;
+    const int x = wrapi(foot[0], n);
+    const int y = wrapi(foot[1], n);
+    const int z = wrapi(foot[2], n);
+    return sub_material_at(world, x / kSubDim, y / kSubDim, z / kSubDim,
+                           x % kSubDim, y % kSubDim, z % kSubDim) == kCellAir;
+}
+
+bool cn_body_free(const MacroGrid& g, const GravityFrame& gf,
+                  const int (&foot)[3]) {
+    for (int k = 0; k < 8; ++k)
+        if (!cn_slab_free(g, gf, foot, k, 4)) return false;
+    return true;
+}
+
+std::uint16_t cn_free_box(const MacroGrid& g, const GravityFrame& gf,
+                          const int (&foot)[3]) {
+    std::uint16_t best = 0;
+    int bestScore = 0;
+    for (int w = 8; w >= 4; --w) {
+        int h = 0;
+        while (h < 16 && cn_slab_free(g, gf, foot, h, w)) ++h;
+        if (h < 4) continue;
+        const int score = std::min(2 * w, h);
+        if (score > bestScore) {
+            bestScore = score;
+            best = spawn_fit(w, h);
+        }
+    }
+    return best;
+}
+
+template <class Take>
+void cn_column_feet(const World& world, const GravityFrame& gf, int ca, int cb,
+                    int sa, int sb, int hLo, int hHi, Take&& take) {
+    const MacroGrid& g = world.grid();
+    for (int s = 0; s <= hHi - hLo; ++s) {
+        const int h = gf.upSign > 0 ? hLo + s : hHi - s;
+        int c[3];
+        c[gf.tanA] = wrap_macro(ca);
+        c[gf.tanB] = wrap_macro(cb);
+        c[gf.axis] = wrap_macro(h);
+        const SubMask& m = g.mask(c[0], c[1], c[2]);
+        if (m.full()) continue;
+        const int kEnd = m.empty() ? 1 : kSubDim;
+        for (int k = 0; k < kEnd; ++k) {
+            int foot[3];
+            foot[gf.tanA] = c[gf.tanA] * kSubDim + sa;
+            foot[gf.tanB] = c[gf.tanB] * kSubDim + sb;
+            foot[gf.axis] =
+                c[gf.axis] * kSubDim + (gf.upSign > 0 ? k : kSubDim - 1 - k);
+            if (cn_foot_ok(world, gf, foot) && take(foot)) return;
+        }
+    }
+}
+
+bool cn_near_lift(int ca, int cb, int r) {
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t ha = 0, hb = 0;
+        fast_hub_cell(hub, ha, hb);
+        const int da = wrap_delta(static_cast<int>(ha), ca, kMacroDim);
+        const int db = wrap_delta(static_cast<int>(hb), cb, kMacroDim);
+        if (std::abs(da) <= r && std::abs(db) <= r) return true;
+    }
+    return false;
+}
+
+bool cn_box_has(const RoomBox& b, const int (&c)[3]) {
+    const int lo[3] = {b.x, b.y, b.z};
+    const int size[3] = {b.sx, b.sy, b.sz};
+    for (int i = 0; i < 3; ++i)
+        if (wrapi(c[i] - lo[i], kMacroDim) >= size[i]) return false;
+    return true;
+}
+
+std::uint32_t cn_room_points(const World& world, const GravityFrame& gf,
+                             const RoomBox& b, std::uint32_t salt,
+                             SpawnPoints& out) {
+    const int lo[3] = {b.x, b.y, b.z};
+    const int size[3] = {b.sx, b.sy, b.sz};
+    const int na = size[gf.tanA];
+    const int nb = size[gf.tanB];
+    const int hLo = lo[gf.axis];
+    const int hHi = lo[gf.axis] + size[gf.axis] - 1;
+    std::uint32_t placed = 0;
+    for (int bj = 0; bj < nb; bj += 2) {
+        for (int bi = 0; bi < na; bi += 2) {
+            const std::uint32_t h = hash3(salt, static_cast<std::uint32_t>(bi),
+                                          static_cast<std::uint32_t>(bj));
+            bool done = false;
+            for (std::uint32_t t = 0; t < 4u && !done; ++t) {
+                const std::uint32_t q = (h + t) & 3u;
+                const int i = bi + static_cast<int>(q & 1u);
+                const int j = bj + static_cast<int>(q >> 1);
+                if (i >= na || j >= nb) continue;
+                const int ca = lo[gf.tanA] + i;
+                const int cb = lo[gf.tanB] + j;
+                if (cn_near_lift(ca, cb, kFastShaftR)) continue;
+                for (const auto& s : kCnFootSubs) {
+                    if (done) break;
+                    cn_column_feet(world, gf, ca, cb, s[0], s[1], hLo, hHi,
+                                   [&](const int (&foot)[3]) {
+                                       if (!cn_body_free(world.grid(), gf, foot))
+                                           return false;
+                                       if (spawn_point(out,
+                                                       place_of_atoms(foot[0], foot[1],
+                                                                      foot[2]),
+                                                       SpawnWho::Resident))
+                                           ++placed;
+                                       done = true;
+                                       return true;
+                                   });
+                }
+            }
+        }
+    }
+    return placed;
+}
+
+std::uint32_t cn_mob_points(const World& world, const GravityFrame& gf,
+                            const std::vector<RoomBox>& rooms,
+                            std::uint32_t salt, SpawnPoints& out) {
+    const int blocks = kMacroDim / kCnMobBlock;
+    std::uint32_t placed = 0;
+    for (int bj = 0; bj < blocks; ++bj) {
+        for (int bi = 0; bi < blocks; ++bi) {
+            int heights[kCnMobPerBlock] = {};
+            int got = 0;
+            const std::uint32_t h0 = hash3(salt, static_cast<std::uint32_t>(bi),
+                                           static_cast<std::uint32_t>(bj));
+            for (std::uint32_t t = 0; t < kCnMobTries && got < kCnMobPerBlock; ++t) {
+                const std::uint32_t h = hash_u32(h0 + t * 0x9E3779B9u);
+                const int ca = bi * kCnMobBlock + static_cast<int>(h & 7u);
+                const int cb = bj * kCnMobBlock + static_cast<int>((h >> 3) & 7u);
+                if (cn_near_lift(ca, cb, kCnLiftClear - 1)) continue;
+                if (cn_in_any_aqua(ca, cb)) continue;
+                cn_column_feet(
+                    world, gf, ca, cb, 4, 4, kCnMobLoZ, kCnVaultZ,
+                    [&](const int (&foot)[3]) {
+                        const int fc[3] = {wrapi(foot[0] >> 3, kMacroDim),
+                                           wrapi(foot[1] >> 3, kMacroDim),
+                                           wrapi(foot[2] >> 3, kMacroDim)};
+                        for (const RoomBox& b : rooms)
+                            if (cn_box_has(b, fc)) return false;
+                        for (int q = 0; q < got; ++q)
+                            if (std::abs(heights[q] - fc[gf.axis]) < 2) return false;
+                        const std::uint16_t fit = cn_free_box(world.grid(), gf, foot);
+                        if (fit == 0) return false;
+                        if (spawn_point(out, place_of_atoms(foot[0], foot[1], foot[2]),
+                                        SpawnWho::Mob, fit))
+                            ++placed;
+                        heights[got++] = fc[gf.axis];
+                        return got >= kCnMobPerBlock;
+                    });
+            }
+        }
+    }
+    return placed;
+}
+
+}
+
+std::uint32_t conduit_points(const World& world, int number, std::uint32_t seed,
+                             SpawnPoints& out) {
+    const GravityFrame gf = regime_frame(kConduitGravity);
+    std::vector<RoomBox> rooms;
+    cn_room_plan(number, seed,
+                 [&](int x, int y, int z, int sx, int sy, int sz, std::uint16_t,
+                     const std::array<std::int16_t, kVerbCount>&) {
+                     rooms.push_back(cn_box(x, y, z, sx, sy, sz));
+                 });
+    const std::uint32_t salt =
+        hash3(static_cast<std::uint32_t>(number), seed, 0xC1F7u);
+    std::uint32_t residents = 0;
+    std::uint32_t roomsWith = 0;
+    for (std::size_t r = 0; r < rooms.size(); ++r) {
+        const std::uint32_t n = cn_room_points(
+            world, gf, rooms[r], hash_u32(salt ^ static_cast<std::uint32_t>(r)), out);
+        residents += n;
+        if (n != 0) ++roomsWith;
+    }
+    const std::uint32_t mobs = cn_mob_points(world, gf, rooms, salt, out);
+    std::printf("[conduit] точки: жителей %u в %u комнатах из %zu, мобов %u\n",
+                residents, roomsWith, rooms.size(), mobs);
+    return residents + mobs;
 }
 
 }

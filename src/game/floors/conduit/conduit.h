@@ -38,4 +38,7 @@ std::uint32_t conduit_rooms(int number, std::uint32_t seed, FloorRooms& out);
 
 std::uint32_t conduit_place(const FloorPlaceCtx& ctx);
 
+std::uint32_t conduit_points(const World& world, int number, std::uint32_t seed,
+                             SpawnPoints& out);
+
 }
