@@ -928,12 +928,19 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
         std::uint16_t fillAtoms;
     };
     static thread_local std::vector<Boom> due;
+    static thread_local std::vector<Entity> spared;
     due.clear();
+    spared.clear();
+    const World* const law = stack.valid(layer) ? &stack.layer(layer) : nullptr;
     for (auto e : reg.view<const ChargeArmed, const Transform>()) {
         const Transform& tr = reg.get<const Transform>(e);
         if (tr.layer != layer) continue;
         const ChargeArmed& arm = reg.get<const ChargeArmed>(e);
         if (tick < arm.atTick) continue;
+        if (law != nullptr && law->masks().shielded_at(tr.pos)) {
+            spared.push_back(e);
+            continue;
+        }
         std::uint16_t eqG = 0, atoms = 0;
         std::uint8_t fillMat = 0;
         if (const PropOf* po = reg.try_get<const PropOf>(e);
@@ -946,6 +953,7 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
         due.push_back(Boom{e, tr.pos, eqG, arm.source, arm.channel, fillMat,
                            atoms});
     }
+    for (const Entity e : spared) reg.remove<ChargeArmed>(e);
     EventBus localBus;
     EventBus& outBus = bus ? *bus : localBus;
     for (const Boom& b : due) {

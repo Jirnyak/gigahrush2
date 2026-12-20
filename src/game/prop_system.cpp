@@ -70,6 +70,7 @@ static void destroy_prop_at(Registry& reg, World* world, Entity prop,
                             EventBus& bus, ParticleBurstQueue* bursts,
                             std::vector<std::uint32_t>* dirtyCells,
                             std::uint32_t seed) {
+    if (world != nullptr && world->masks().shielded_at(pos)) return;
     publish_prop_detached(reg, prop, pos, bus);
     if (bursts != nullptr) {
         std::uint16_t matId = 0;
@@ -147,6 +148,7 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
 {
     constexpr float kSimpleFallPush = 0.5f;
 
+    if (world != nullptr && world->masks().shielded_at(pos)) return;
     if (mode == PropFallMode::GpuHandoff) {
         destroy_prop_at(reg, world, prop, impulse, pos, bus, bursts,
                         matterDirty, seed);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -77,6 +78,18 @@ struct FloorMasks {
             [](const MaskCell& a, std::uint32_t key) { return a.ci < key; });
         return it != shieldSub_.end() &&
                it->ci == static_cast<std::uint32_t>(ci) && it->allow.test(bit);
+    }
+
+    bool shielded_at(const vec3& p) const {
+        const float m[3] = {p.x, p.y, p.z};
+        int c[3], s[3];
+        for (int a = 0; a < 3; ++a) {
+            const int g = static_cast<int>(std::floor(m[a] / kVoxelSize));
+            const int cell = g >= 0 ? g / kSubDim : (g - (kSubDim - 1)) / kSubDim;
+            c[a] = wrap_macro(cell);
+            s[a] = g - cell * kSubDim;
+        }
+        return shielded(macro_index(c[0], c[1], c[2]), sub_bit(s[0], s[1], s[2]));
     }
 
     bool shield_overlap(std::size_t ci, const std::uint64_t* words) const {
