@@ -229,7 +229,7 @@ Entity cn_place_stand(const FloorPlaceCtx& ctx, CnPlaceState& st, int cx,
         constexpr float kHalfPi = 1.5707963267948966f;
         constexpr float kPi = 3.1415926535897932f;
         const float yaw = (bax == 0) ? (bdir > 0 ? kHalfPi : -kHalfPi)
-                                     : (bdir > 0 ? 0.0f : kPi);
+                                     : (bdir > 0 ? kPi : 0.0f);
         e = cn_put(ctx.reg, ctx.world, ctx.layer, pos, anchor_from_surface(sff),
                    id, yaw);
     }

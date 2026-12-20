@@ -21,7 +21,7 @@ inline constexpr GravityRegime kHydroponicsGravity = GravityRegime::NegZ;
 inline constexpr int kHydroponicsGroundCoord = 3;
 
 
-inline constexpr std::uint32_t kHydroponicsGenVersion = 12;
+inline constexpr std::uint32_t kHydroponicsGenVersion = 13;
 
 void hydroponics_declare_rules(World& world, int number, std::uint32_t seed);
 

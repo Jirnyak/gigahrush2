@@ -70,3 +70,6 @@ outfit,mob_robot,body,default,mob_robot/body_default_atlas.png,mob_robot/body_de
 outfit,mob_pechateed,body,default,mob_pechateed/body_default_atlas.png,mob_pechateed/body_default_mask.png,256,256,149,,,,,,,,
 outfit,mob_pomoyny_roy,body,default,mob_pomoyny_roy/body_default_atlas.png,mob_pomoyny_roy/body_default_mask.png,256,256,149,,,,,,,,
 outfit,mob_betonnik,body,default,mob_betonnik/body_default_atlas.png,mob_betonnik/body_default_mask.png,256,256,149,,,,,,,,
+outfit,mob_spider,body,default,mob_spider/body_default_atlas.png,mob_spider/body_default_mask.png,256,256,149,,,,,,,,
+outfit,mob_idol,body,default,mob_idol/body_default_atlas.png,mob_idol/body_default_mask.png,256,256,149,,,,,,,,
+outfit,mob_liquidator,body,default,mob_liquidator/body_default_atlas.png,mob_liquidator/body_default_mask.png,256,256,149,,,,,,,,

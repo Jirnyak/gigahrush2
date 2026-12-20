@@ -21,7 +21,7 @@ inline constexpr GravityRegime kArchiveGravity = GravityRegime::NegZ;
 inline constexpr int kArchiveGroundCoord = 3;
 
 
-inline constexpr std::uint32_t kArchiveGenVersion = 15;
+inline constexpr std::uint32_t kArchiveGenVersion = 16;
 
 void archive_declare_rules(World& world, int number, std::uint32_t seed);
 

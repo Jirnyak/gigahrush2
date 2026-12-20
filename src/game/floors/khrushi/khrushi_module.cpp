@@ -1436,15 +1436,21 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
                          (ai & 1) == 0 ? container_row("guard_locker") : container_row("khrushi_courtyard_cache"));
         }
         (void)kh_put_curb(ax, ay - 1, PropId::CableDrum, yaw);
-        if (const Entity bl = kh_hang(reg, world, layer, ax, ay + 2,
-                                      kKhrushiGroundCoord, upFace,
-                                      PropId::BareBulb, 0.08f);
-            bl != entt::null) {
-            attach_prop_light(
-                reg, bl,
-                (ai & 1) == 0 ? light_row("emergency_red_plafon")
-                              : light_row("duty_lantern"));
-            ++count;
+        const int blx = wrap_macro(ax);
+        const int bly = wrap_macro(ay + 2);
+        const std::uint32_t blci = kh_ci(blx, bly, kKhrushiGroundCoord);
+        if (!court_busy(blci) && grid.mask(blx, bly, kKhrushiGroundCoord).empty()) {
+            if (const Entity bl = kh_hang(reg, world, layer, blx, bly,
+                                          kKhrushiSlabZ, upFace,
+                                          PropId::BareBulb, 0.08f);
+                bl != entt::null) {
+                attach_prop_light(
+                    reg, bl,
+                    (ai & 1) == 0 ? light_row("emergency_red_plafon")
+                                  : light_row("duty_lantern"));
+                courtUsed.push_back(blci);
+                ++count;
+            }
         }
     }
     for (std::size_t di = 0u; di < doors.size(); ++di) {

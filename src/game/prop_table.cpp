@@ -124,7 +124,7 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     // [58] medkit
     PropDef{ 180, 0, 0, 1, 32, 0, 200, 130, 60, 255, 0 },
     // [59] ammo_pack
-    PropDef{ 45, 0, 0, 1, 33, 0, 100, 60, 40, 255, 0 },
+    PropDef{ 45, 0, 0, 1, 33, 0, 100, 60, 44, 6, 0 },
     // [60] paper_sheet
     PropDef{ 20, 0, 0, 1, 50, 0, 210, 150, 15, 255, 0 },
     // [61] book_block
@@ -136,7 +136,7 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     // [64] meat_lump
     PropDef{ 400, 0, 0, 1, 37, 0, 180, 120, 60, 255, 0 },
     // [65] device_box
-    PropDef{ 600, 0, 0, 1, 32, 0, 120, 70, 180, 255, 0 },
+    PropDef{ 600, 0, 0, 1, 32, 0, 115, 72, 195, 37, 0 },
     // [66] jar
     PropDef{ 200, 0, 3, 1, 17, 0, 90, 90, 120, 255, 0 },
     // [67] bucket
@@ -251,6 +251,8 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     PropDef{ 85000, 0, 0, 0, 20, 0, 483, 850, 1787, 80, 0 },
     // [122] ecm_rack
     PropDef{ 320000, 0, 0, 0, 20, 0, 780, 731, 1728, 42, 0 },
+    // [123] office_desk
+    PropDef{ 42000, 0, 0, 0, 33, 0, 1500, 780, 780, 84, 0 },
 }};
 
 const std::array<const char*, kPropCount> kPropIds = {{
@@ -377,6 +379,7 @@ const std::array<const char*, kPropCount> kPropIds = {{
     "cash_register",
     "military_locker_prop",
     "ecm_rack",
+    "office_desk",
 }};
 
 } // namespace giga::game

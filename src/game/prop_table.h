@@ -18,7 +18,7 @@
 
 namespace giga::game {
 
-inline constexpr std::size_t kPropCount = 123;
+inline constexpr std::size_t kPropCount = 124;
 
 // Row order is data/props.csv row order and is load-bearing: a PropId is an
 // index into the generated table. Append only — never reorder or insert.
@@ -146,6 +146,7 @@ enum class PropId : std::uint16_t {
     CashRegister = 120,
     MilitaryLockerProp = 121,
     EcmRack = 122,
+    OfficeDesk = 123,
 };
 
 // POD model row. shape is the PropShape ordinal (render/prop_mesh.h); game
