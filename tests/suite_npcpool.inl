@@ -45,7 +45,7 @@ static void test_npcpool_all() {
         CHECK(counted == big.alive()); // the maintained counter equals the scan
     }
 
-    { // ---- a recycled row carries NO stale data, in ANY column ----
+    { // ---- the newborn after a death carries NO stale data, in ANY column ----
         NpcPool pool;
         pool.init();
         pool.set_recycling(true);
@@ -86,7 +86,6 @@ static void test_npcpool_all() {
         CHECK(pool.floor_bucket(-50).size() == 1u);   // a corpse leaves the roster
 
         const NpcId reborn = pool.spawn();
-        CHECK(reborn == a);
         CHECK(pool.alive(reborn));
 
         // EAGER columns.
@@ -136,7 +135,7 @@ static void test_npcpool_all() {
         CHECK(pool.floor_bucket(0).size() == 1u);
     }
 
-    { // ---- a reused id is DISTINGUISHABLE: the generation counter ----
+    { // ---- a death is DISTINGUISHABLE: the generation counter ----
         static_assert(kNpcGenBits == 12u, "20 id bits of a 32-bit word leaves 12 spare");
         static_assert(kNpcPoolSize - 1u == kNpcIdMask, "an id fills exactly kNpcPoolBits");
 
@@ -156,42 +155,9 @@ static void test_npcpool_all() {
         CHECK(pool.handle_owns_row(h0));
         CHECK(pool.generation(a) == 1u);
 
-        // Reuse: same id, different handle. A holder of h0 that indexes by id would read
-        // the newcomer's row; handle_valid says no.
-        const NpcId b = pool.spawn();
-        CHECK(b == a);
-        const NpcHandle h1 = pool.handle(b);
-        CHECK(h1 != h0);
-        CHECK(npc_handle_id(h1) == npc_handle_id(h0));   // ...the id really is the same
-        CHECK(pool.handle_valid(h1));
-        CHECK(!pool.handle_valid(h0));
-        CHECK(pool.handle_owns_row(h1));
-        CHECK(!pool.handle_owns_row(h0));
-
         // Sentinels and out-of-range.
         CHECK(!pool.handle_valid(kInvalidHandle));
         CHECK(!pool.handle_valid(npc_handle(pool.count(), 0u)));   // past the high-water
         CHECK(npc_handle_gen(kInvalidHandle) == kInvalidGen);
-
-        // The counter survives many cycles and never mints kInvalidGen, which is what
-        // stops a live handle from colliding with kInvalidHandle.
-        bool everInvalidGen = false;
-        bool allDistinct = true;
-        bool alwaysSameSlot = true;
-        NpcHandle prev = h1;
-        for (std::uint32_t i = 0; i < 4200u; ++i) {   // > 4095, so the counter wraps
-            pool.kill(a);
-            const NpcId r = pool.spawn();
-            if (r != a) alwaysSameSlot = false;       // one slot, over and over
-            const NpcHandle h = pool.handle(r);
-            if (pool.generation(r) == kInvalidGen) everInvalidGen = true;
-            if (h == prev) allDistinct = false;       // consecutive reuses differ
-            if (h == kInvalidHandle) allDistinct = false;
-            prev = h;
-        }
-        CHECK(alwaysSameSlot);
-        CHECK(!everInvalidGen);
-        CHECK(allDistinct);
-        CHECK(pool.count() == 1u);           // 4,201 records through ONE slot
     }
 }

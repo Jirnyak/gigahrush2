@@ -6,6 +6,12 @@
 
 namespace giga::game {
 
+namespace {
+
+constexpr NpcId kFixedRecords = 0;
+
+}
+
 void NpcPool::init() {
     if (!block_) {
         std::size_t bytes = 0;
@@ -56,7 +62,7 @@ void NpcPool::rebuild_free_list() {
     freeCount_ = 0;
     // Не ускорение: до init() flags_ пуст, а set_recycling(true) до init() законен
     if (count_ == 0u) return;
-    for (NpcId id = 0; id < count_; ++id) {
+    for (NpcId id = kFixedRecords; id < count_; ++id) {
         if (flags_[id] & NpcAlive) continue;
         push_free(id);
     }
@@ -105,7 +111,8 @@ void NpcPool::reset_row(NpcId id) {
 
 NpcId NpcPool::spawn() {
     if (!block_) init();
-    if (recycle_ && freeCount_ != 0u) {
+    if (count_ >= kNpcPoolSize) {
+        if (!recycle_ || freeCount_ == 0u) return kInvalidNpc;
         const NpcId id = pop_free();
         ++recycled_;
         reset_row(id);
@@ -116,7 +123,6 @@ NpcId NpcPool::spawn() {
         return id;
     }
 
-    if (count_ >= kNpcPoolSize) return kInvalidNpc;
     NpcId id = count_++;
     rpg_[id] = RpgStats{};
     inv_[id] = Inventory{};
@@ -145,7 +151,7 @@ void NpcPool::kill(NpcId id) {
     const std::uint16_t next = static_cast<std::uint16_t>(gen_[id] + 1u);
     gen_[id] = next >= kInvalidGen ? static_cast<std::uint16_t>(0) : next;
 
-    if (recycle_) push_free(id);
+    if (recycle_ && id >= kFixedRecords) push_free(id);
 }
 
 void NpcPool::set_floor(NpcId id, std::int16_t label) {
