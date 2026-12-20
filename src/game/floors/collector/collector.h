@@ -38,4 +38,7 @@ std::uint32_t collector_rooms(int number, std::uint32_t seed, FloorRooms& out);
 
 std::uint32_t collector_place(const FloorPlaceCtx& ctx);
 
+std::uint32_t collector_points(const World& world, int number, std::uint32_t seed,
+                               SpawnPoints& out);
+
 }
