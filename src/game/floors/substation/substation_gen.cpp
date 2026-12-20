@@ -1,7 +1,12 @@
 #include "game/floors/substation/substation.h"
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <limits>
 #include <vector>
 
 #include "core/rng.h"
@@ -754,6 +759,280 @@ void sub_stamp_stair_towers(MacroGrid& g, SubField<CellType>& sm) {
     }
 }
 
+template <class SubRoomFn>
+void sub_room_plan(int number, std::uint32_t seed, SubRoomFn&& room) {
+    auto decl = [&](int x, int y, int z, int sx, int sy, int sz,
+                    std::uint16_t tags,
+                    const std::array<std::int16_t, kVerbCount>& v) {
+        RoomBox b;
+        b.x = static_cast<std::uint8_t>(wrap_macro(x));
+        b.y = static_cast<std::uint8_t>(wrap_macro(y));
+        b.z = static_cast<std::uint8_t>(z);
+        b.sx = static_cast<std::uint8_t>(sx);
+        b.sy = static_cast<std::uint8_t>(sy);
+        b.sz = static_cast<std::uint8_t>(sz);
+        room(b, tags, v);
+    };
+
+    std::array<std::int16_t, kVerbCount> vShelter{};
+    vShelter[kVerbShelter] = 44;
+    vShelter[kVerbStore] = 20;
+    vShelter[kVerbDrink] = 10;
+
+    std::array<std::int16_t, kVerbCount> vGallery{};
+    vGallery[kVerbSocial] = 10;
+    vGallery[kVerbDrink] = 10;
+
+    std::array<std::int16_t, kVerbCount> vHall{};
+    vHall[kVerbStore] = 24;
+
+    std::array<std::int16_t, kVerbCount> vRelay{};
+    vRelay[kVerbStore] = 28;
+    vRelay[kVerbEat] = 8;
+    vRelay[kVerbDrink] = 12;
+    vRelay[kVerbToilet] = 14;
+    vRelay[kVerbSleep] = 6;
+    vRelay[kVerbPatrol] = 12;
+    vRelay[kVerbSocial] = 6;
+
+    std::array<std::int16_t, kVerbCount> vWorkshop{};
+    vWorkshop[kVerbWork] = 30;
+    vWorkshop[kVerbStore] = 28;
+    vWorkshop[kVerbDrink] = 12;
+    vWorkshop[kVerbEat] = 8;
+
+    std::array<std::int16_t, kVerbCount> vSan{};
+    vSan[kVerbToilet] = 20;
+    vSan[kVerbDrink] = 14;
+    vSan[kVerbSleep] = 6;
+    vSan[kVerbStore] = 20;
+
+    for (const SubHubInfo& h : kSubHubs) {
+        decl(h.shelter.x0 + 1, h.shelter.y0 + 1, 3,
+             h.shelter.x1 - h.shelter.x0 - 1,
+             h.shelter.y1 - h.shelter.y0 - 1, 3, kRoomTagHermetic, vShelter);
+    }
+
+    for (int i = 0; i < 4; ++i) {
+        const int bx = i * 32 + 4;
+        decl(bx, 30, 3, 24, 14, 10, 0u, vHall);
+        decl(bx, 50, 3, 24, 14, 10, 0u, vHall);
+        decl(bx, 46, 15, 24, 6, 6, 0u, vHall);
+        decl(bx, 46, 27, 24, 6, 6, 0u, vHall);
+    }
+
+    decl(97, 9, 3, 20, 12, 5, 0u, vWorkshop);
+    decl(5, 97, 3, 16, 20, 5, 0u, vSan);
+    decl(75, 97, 3, 14, 20, 5, 0u, vRelay);
+
+    decl(41, 26, kSubCatwalkZ1, 15, 4, 4, 0u, vRelay);
+    decl(35, 47, 1, 22, 3, 1, 0u, vHall);
+    decl(58, 45, 1, 5, 7, 1, 0u, vHall);
+    decl(32, 8, 3, 15, 13, 5, 0u, vRelay);
+    decl(50, 8, 3, 15, 13, 5, 0u, vRelay);
+    decl(32, 74, 3, 15, 13, 5, 0u, vRelay);
+    decl(50, 74, 3, 15, 13, 5, 0u, vRelay);
+
+    decl(kSubS1Vault.x0 + 1, kSubS1Vault.y0 + 1, 3, 2, 2, 4, 0u, vHall);
+
+    const SubRect s2 = sub_pick_s2(number, seed);
+    decl(s2.x0 + 1, s2.y0 + 1, 3, s2.x1 - s2.x0 - 1, s2.y1 - s2.y0 - 1, 4, 0u,
+         vHall);
+
+    (void)kSubWingPostsDecl;
+    (void)vGallery;
+}
+
+inline constexpr GravityFrame kSubFrame = regime_frame(kSubstationGravity);
+inline constexpr int kSubAtomDim = kMacroDim * kSubDim;
+inline constexpr int kSubSupportPatch = 4;
+inline constexpr int kSubSupportSolid = 12;
+inline constexpr int kSubResidentWidth = 4;
+inline constexpr int kSubResidentHeight = 8;
+inline constexpr int kSubMobWidthMax = 8;
+inline constexpr int kSubMobWidthMin = 4;
+inline constexpr int kSubMobHeightMin = 4;
+inline constexpr int kSubMobRiseCap = 16;
+inline constexpr int kSubMobLiftClear = 8;
+inline constexpr int kSubMobLattice = 2;
+inline constexpr int kSubResidentSpacing = 5;
+inline constexpr int kSubMobSpacing = 16;
+inline constexpr int kSubMobLevels[3] = {kSubstationGroundCoord, kSubCatwalkZ1,
+                                         kSubCatwalkZ2};
+inline constexpr int kSubSpotOffsets[5][2] = {
+    {4, 4}, {2, 2}, {6, 6}, {2, 6}, {6, 2},
+};
+
+struct SubCell {
+    std::uint8_t x, y, z;
+};
+
+struct SubSpot {
+    Place at;
+    std::uint16_t fit = 0;
+};
+
+struct SubView {
+    const MacroGrid& g;
+    const SubField<CellType>* mat;
+};
+
+std::size_t sub_atom_index(int a, int b, int h, int& bit) {
+    int p[3];
+    p[kSubFrame.tanA] = wrapi(a, kSubAtomDim);
+    p[kSubFrame.tanB] = wrapi(b, kSubAtomDim);
+    p[kSubFrame.axis] = wrapi(h, kSubAtomDim);
+    bit = sub_bit(p[0] % kSubDim, p[1] % kSubDim, p[2] % kSubDim);
+    return macro_index(p[0] / kSubDim, p[1] / kSubDim, p[2] / kSubDim);
+}
+
+bool sub_atom_solid(const SubView& v, int a, int b, int h) {
+    int bit = 0;
+    const std::size_t ci = sub_atom_index(a, b, h, bit);
+    return v.g.masks()[ci].test(bit);
+}
+
+bool sub_atom_clear(const SubView& v, int a, int b, int h) {
+    int bit = 0;
+    const std::size_t ci = sub_atom_index(a, b, h, bit);
+    const SubMask& m = v.g.masks()[ci];
+    if (m.test(bit)) return false;
+    if (v.mat != nullptr)
+        if (const CellType* page = v.mat->page(ci)) return page[bit] == kCellAir;
+    return !m.empty() || !material_is_medium(v.g.types()[ci]);
+}
+
+Place sub_spawn_place(int a, int b, int h) {
+    int bit = 0;
+    const std::size_t ci = sub_atom_index(a, b, h, bit);
+    return place_of_index(ci, bit);
+}
+
+bool sub_slab_free(const SubView& v, int a, int b, int h, int w) {
+    for (int db = -w / 2; db <= w / 2; ++db)
+        for (int da = -w / 2; da <= w / 2; ++da)
+            if (!sub_atom_clear(v, a + da, b + db, h)) return false;
+    return true;
+}
+
+int sub_rise(const SubView& v, int a, int b, int h, int w, int cap) {
+    int k = 0;
+    while (k < cap && sub_slab_free(v, a, b, h + k * kSubFrame.upSign, w)) ++k;
+    return k;
+}
+
+bool sub_supported(const SubView& v, int a, int b, int h) {
+    const int under = h - kSubFrame.upSign;
+    for (int ob = -kSubSupportPatch / 2; ob < 0; ++ob)
+        for (int oa = -kSubSupportPatch / 2; oa < 0; ++oa) {
+            int solid = 0;
+            for (int db = 0; db < kSubSupportPatch; ++db)
+                for (int da = 0; da < kSubSupportPatch; ++da)
+                    if (sub_atom_solid(v, a + oa + da, b + ob + db, under)) ++solid;
+            if (solid < kSubSupportSolid) return false;
+        }
+    return true;
+}
+
+bool sub_foot(const SubView& v, int a, int b, int cellH, int& h) {
+    const int h0 = cellH * kSubDim + (kSubFrame.upSign > 0 ? 0 : kSubDim - 1);
+    for (int k = 0; k < kSubDim; ++k) {
+        h = h0 + k * kSubFrame.upSign;
+        if (sub_atom_clear(v, a, b, h) &&
+            sub_atom_solid(v, a, b, h - kSubFrame.upSign))
+            return true;
+    }
+    return false;
+}
+
+std::uint16_t sub_mob_fit(const SubView& v, int a, int b, int h) {
+    std::uint16_t fit = 0;
+    int area = 0;
+    for (int w = kSubMobWidthMax; w >= kSubMobWidthMin; w -= 2) {
+        const int r = sub_rise(v, a, b, h, w, kSubMobRiseCap);
+        if (r >= kSubMobHeightMin && w * r > area) {
+            area = w * r;
+            fit = spawn_fit(w, r);
+        }
+        if (r == kSubMobRiseCap) break;
+    }
+    return fit;
+}
+
+bool sub_spot(const SubView& v, const SubCell& c, SpawnWho who, SubSpot& out) {
+    for (const auto& o : kSubSpotOffsets) {
+        const int a = c.x * kSubDim + o[0];
+        const int b = c.y * kSubDim + o[1];
+        int h = 0;
+        if (!sub_foot(v, a, b, c.z, h) || !sub_supported(v, a, b, h)) continue;
+        std::uint16_t fit = 0;
+        if (who == SpawnWho::Mob) {
+            fit = sub_mob_fit(v, a, b, h);
+            if (fit == 0) continue;
+        } else if (sub_rise(v, a, b, h, kSubResidentWidth, kSubResidentHeight) <
+                   kSubResidentHeight) {
+            continue;
+        }
+        out = SubSpot{sub_spawn_place(a, b, h), fit};
+        return true;
+    }
+    return false;
+}
+
+int sub_dist2(const SubCell& p, const SubCell& q) {
+    const int dx = wrap_delta(p.x, q.x, kSubDimG);
+    const int dy = wrap_delta(p.y, q.y, kSubDimG);
+    const int dz = wrap_delta(p.z, q.z, kSubDimG);
+    return dx * dx + dy * dy + dz * dz;
+}
+
+std::uint32_t sub_spread(const SubView& v, const std::vector<SubCell>& cells,
+                         int spacing, std::uint32_t start, SpawnWho who,
+                         SpawnPoints& out) {
+    const std::size_t n = cells.size();
+    if (n == 0) return 0u;
+    std::vector<int> d2(n, std::numeric_limits<int>::max());
+    std::uint32_t placed = 0u;
+    for (;;) {
+        std::size_t best = n;
+        int bestD = -1;
+        for (std::size_t k = 0; k < n; ++k) {
+            const std::size_t i = (start + k) % n;
+            if (d2[i] > bestD) {
+                bestD = d2[i];
+                best = i;
+            }
+        }
+        if (best == n || bestD < spacing * spacing) break;
+        SubSpot s;
+        if (!sub_spot(v, cells[best], who, s)) {
+            d2[best] = -1;
+            continue;
+        }
+        if (!spawn_point(out, s.at, who, s.fit)) break;
+        ++placed;
+        for (std::size_t i = 0; i < n; ++i)
+            if (d2[i] > 0) d2[i] = std::min(d2[i], sub_dist2(cells[i], cells[best]));
+        d2[best] = -1;
+    }
+    return placed;
+}
+
+std::size_t sub_room_bit(int x, int y, int z) {
+    return macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z));
+}
+
+bool sub_near_lift(int x, int y) {
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t ca = 0, cb = 0;
+        fast_hub_cell(hub, ca, cb);
+        if (std::abs(wrap_delta(ca, x, kSubDimG)) < kSubMobLiftClear + kFastShaftR &&
+            std::abs(wrap_delta(cb, y, kSubDimG)) < kSubMobLiftClear + kFastShaftR)
+            return true;
+    }
+    return false;
+}
+
 }
 
 void substation_declare_rules(World& world, int, std::uint32_t) {
@@ -1029,91 +1308,70 @@ std::uint32_t substation_doorways(int, std::uint32_t,
 std::uint32_t substation_rooms(int number, std::uint32_t seed, FloorRooms& out) {
     std::uint32_t count = 0u;
     std::uint32_t idx = 0u;
-
-    auto decl = [&](int x, int y, int z, int sx, int sy, int sz,
-                    std::uint16_t tags,
-                    const std::array<std::int16_t, kVerbCount>& v) {
-        RoomBox b;
-        b.x = static_cast<std::uint8_t>(wrap_macro(x));
-        b.y = static_cast<std::uint8_t>(wrap_macro(y));
-        b.z = static_cast<std::uint8_t>(z);
-        b.sx = static_cast<std::uint8_t>(sx);
-        b.sy = static_cast<std::uint8_t>(sy);
-        b.sz = static_cast<std::uint8_t>(sz);
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, idx++, tags);
-        if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom)
-            ++count;
-    };
-
-    std::array<std::int16_t, kVerbCount> vShelter{};
-    vShelter[kVerbShelter] = 44;
-    vShelter[kVerbStore] = 20;
-    vShelter[kVerbDrink] = 10;
-
-    std::array<std::int16_t, kVerbCount> vGallery{};
-    vGallery[kVerbSocial] = 10;
-    vGallery[kVerbDrink] = 10;
-
-    std::array<std::int16_t, kVerbCount> vHall{};
-    vHall[kVerbStore] = 24;
-
-    std::array<std::int16_t, kVerbCount> vRelay{};
-    vRelay[kVerbStore] = 28;
-    vRelay[kVerbEat] = 8;
-    vRelay[kVerbDrink] = 12;
-    vRelay[kVerbToilet] = 14;
-    vRelay[kVerbSleep] = 6;
-    vRelay[kVerbPatrol] = 12;
-    vRelay[kVerbSocial] = 6;
-
-    std::array<std::int16_t, kVerbCount> vWorkshop{};
-    vWorkshop[kVerbWork] = 30;
-    vWorkshop[kVerbStore] = 28;
-    vWorkshop[kVerbDrink] = 12;
-    vWorkshop[kVerbEat] = 8;
-
-    std::array<std::int16_t, kVerbCount> vSan{};
-    vSan[kVerbToilet] = 20;
-    vSan[kVerbDrink] = 14;
-    vSan[kVerbSleep] = 6;
-    vSan[kVerbStore] = 20;
-
-    for (const SubHubInfo& h : kSubHubs) {
-        decl(h.shelter.x0 + 1, h.shelter.y0 + 1, 3,
-             h.shelter.x1 - h.shelter.x0 - 1,
-             h.shelter.y1 - h.shelter.y0 - 1, 3, kRoomTagHermetic, vShelter);
-    }
-
-    for (int i = 0; i < 4; ++i) {
-        const int bx = i * 32 + 4;
-        decl(bx, 30, 3, 24, 14, 10, 0u, vHall);
-        decl(bx, 50, 3, 24, 14, 10, 0u, vHall);
-        decl(bx, 46, 15, 24, 6, 6, 0u, vHall);
-        decl(bx, 46, 27, 24, 6, 6, 0u, vHall);
-    }
-
-    decl(97, 9, 3, 20, 12, 5, 0u, vWorkshop);
-    decl(5, 97, 3, 16, 20, 5, 0u, vSan);
-    decl(75, 97, 3, 14, 20, 5, 0u, vRelay);
-
-    decl(41, 26, kSubCatwalkZ1, 15, 4, 4, 0u, vRelay);
-    decl(35, 47, 1, 22, 3, 1, 0u, vHall);
-    decl(58, 45, 1, 5, 7, 1, 0u, vHall);
-    decl(32, 8, 3, 15, 13, 5, 0u, vRelay);
-    decl(50, 8, 3, 15, 13, 5, 0u, vRelay);
-    decl(32, 74, 3, 15, 13, 5, 0u, vRelay);
-    decl(50, 74, 3, 15, 13, 5, 0u, vRelay);
-
-    decl(kSubS1Vault.x0 + 1, kSubS1Vault.y0 + 1, 3, 2, 2, 4, 0u, vHall);
-
-    const SubRect s2 = sub_pick_s2(number, seed);
-    decl(s2.x0 + 1, s2.y0 + 1, 3, s2.x1 - s2.x0 - 1, s2.y1 - s2.y0 - 1, 4, 0u,
-         vHall);
-
-    (void)kSubWingPostsDecl;
-    (void)vGallery;
+    sub_room_plan(number, seed,
+                  [&](const RoomBox& b, std::uint16_t tags,
+                      const std::array<std::int16_t, kVerbCount>& v) {
+                      const std::uint16_t owner =
+                          floor_room_owner(seed, number, idx++, tags);
+                      if (room_declare(out, &b, 1, tags, owner, v.data()) !=
+                          kNoRoom)
+                          ++count;
+                  });
     return count;
+}
+
+std::uint32_t substation_points(const World& world, int number,
+                                std::uint32_t seed, SpawnPoints& out) {
+    const SubView v{world.grid(),
+                    world.subfields().find<CellType>(kSubMaterialName)};
+    std::vector<std::uint64_t> roomCells(kMacroCells / 64u, 0u);
+    std::vector<SubCell> cells;
+    std::uint32_t residents = 0u;
+    std::uint32_t room = 0u;
+    sub_room_plan(number, seed,
+                  [&](const RoomBox& b, std::uint16_t,
+                      const std::array<std::int16_t, kVerbCount>&) {
+                      cells.clear();
+                      for (int dy = 0; dy < b.sy; ++dy)
+                          for (int dx = 0; dx < b.sx; ++dx) {
+                              cells.push_back(SubCell{
+                                  static_cast<std::uint8_t>(wrap_macro(b.x + dx)),
+                                  static_cast<std::uint8_t>(wrap_macro(b.y + dy)),
+                                  b.z});
+                              for (int dz = 0; dz < b.sz; ++dz) {
+                                  const std::size_t bit =
+                                      sub_room_bit(b.x + dx, b.y + dy, b.z + dz);
+                                  roomCells[bit / 64u] |= std::uint64_t{1} << (bit % 64u);
+                              }
+                          }
+                      residents += sub_spread(
+                          v, cells, kSubResidentSpacing,
+                          hash3(static_cast<std::uint32_t>(number), seed, room++),
+                          SpawnWho::Resident, out);
+                  });
+
+    cells.clear();
+    for (int z : kSubMobLevels)
+        for (int y = 0; y < kSubDimG; y += kSubMobLattice)
+            for (int x = 0; x < kSubDimG; x += kSubMobLattice) {
+                const std::size_t bit = sub_room_bit(x, y, z);
+                if (((roomCells[bit / 64u] >> (bit % 64u)) & 1u) != 0u) continue;
+                if (sub_near_lift(x, y)) continue;
+                int h = 0;
+                if (!sub_foot(v, x * kSubDim + kSubDim / 2, y * kSubDim + kSubDim / 2,
+                              z, h))
+                    continue;
+                cells.push_back(SubCell{static_cast<std::uint8_t>(x),
+                                        static_cast<std::uint8_t>(y),
+                                        static_cast<std::uint8_t>(z)});
+            }
+    const std::uint32_t mobs = sub_spread(
+        v, cells, kSubMobSpacing,
+        hash3(static_cast<std::uint32_t>(number), seed, 0x6D6F62u),
+        SpawnWho::Mob, out);
+    std::printf("[substation] точки воплощения: жителей %u, мобов %u\n",
+                residents, mobs);
+    return residents + mobs;
 }
 
 }
