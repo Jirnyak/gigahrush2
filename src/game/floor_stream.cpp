@@ -189,10 +189,11 @@ void FloorStreamer::embody_mobs(Registry& ecs, const World& world, int number,
                       EmbodyOrder{row.mobs, row.seed, row.tier}, tick, bodies);
     std::fprintf(stderr,
                  "[voploshenie] этаж %d: мобов в столбе %u, тир этажа %u, точек "
-                 "мобов %u, воплощено %u, без точки %u; точек всего %u, отказов "
-                 "ёмкости %u\n",
+                 "мобов %u, воплощено %u, не влезло в габарит точки %u, без "
+                 "точки %u; точек всего %u, отказов ёмкости %u\n",
                  number, row.mobs, static_cast<unsigned>(row.tier), c.mobPoints,
-                 c.mobs, row.mobs - c.mobs, points.count, points.refused);
+                 c.mobs, c.unfit, row.mobs - c.mobs - c.unfit, points.count,
+                 points.refused);
     std::uint32_t byKind[kMobKindCount] = {};
     for (std::size_t i = before; i < bodies.size(); ++i)
         if (const MobRef* m = ecs.try_get<const MobRef>(bodies[i]))

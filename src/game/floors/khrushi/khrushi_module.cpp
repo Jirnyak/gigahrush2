@@ -2554,6 +2554,32 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
     return count;
 }
 
+bool kh_atom_solid(const MacroGrid& g, int ax, int ay, int az) {
+    const int n = kMacroDim * kSubDim;
+    ax = wrapi(ax, n);
+    ay = wrapi(ay, n);
+    az = wrapi(az, n);
+    const SubMask& m = g.mask(ax / kSubDim, ay / kSubDim, az / kSubDim);
+    const int bit = sub_bit(ax % kSubDim, ay % kSubDim, az % kSubDim);
+    return (m.words[bit / 64] >> (bit % 64)) & 1u;
+}
+
+bool kh_slab_free(const MacroGrid& g, int ax, int ay, int az, int w) {
+    for (int dy = -w / 2; dy <= w / 2; ++dy)
+        for (int dx = -w / 2; dx <= w / 2; ++dx)
+            if (kh_atom_solid(g, ax + dx, ay + dy, az)) return false;
+    return true;
+}
+
+std::uint16_t kh_free_box(const MacroGrid& g, int ax, int ay, int az) {
+    for (int w = 8; w >= 4; w -= 2) {
+        int h = 0;
+        while (h < 16 && kh_slab_free(g, ax, ay, az + h, w)) ++h;
+        if (h >= 4) return spawn_fit(w, h);
+    }
+    return 0;
+}
+
 std::uint32_t khrushi_points(const World& world, int number, std::uint32_t seed,
                              SpawnPoints& out) {
     std::vector<KhrushiRoof> roofs;
@@ -2572,8 +2598,12 @@ std::uint32_t khrushi_points(const World& world, int number, std::uint32_t seed,
             cy = wrap_macro(rf.y0 + static_cast<int>((ph >> 16) % rf.lenY));
             okSpot = floor_standable(world, cx, cy, rf.z);
         }
-        if (okSpot &&
-            spawn_point(out, place_of(cx, cy, rf.z, 4, 4, 0), SpawnWho::Mob))
+        if (!okSpot) continue;
+        const std::uint16_t fit =
+            kh_free_box(world.grid(), cx * kSubDim + 4, cy * kSubDim + 4,
+                        rf.z * kSubDim);
+        if (fit != 0 &&
+            spawn_point(out, place_of(cx, cy, rf.z, 4, 4, 0), SpawnWho::Mob, fit))
             ++onRoof;
     }
     std::printf("[khrushi] крыши: %u точек мобов на %zu крышах\n", onRoof,

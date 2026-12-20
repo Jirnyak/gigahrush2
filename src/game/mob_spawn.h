@@ -35,6 +35,7 @@ struct EmbodyOrder {
 struct EmbodyCensus {
     std::uint32_t mobPoints = 0;
     std::uint32_t mobs = 0;
+    std::uint32_t unfit = 0;
 };
 
 EmbodyCensus embody_points(Registry& reg, const World& world, LayerId layer,

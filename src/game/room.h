@@ -218,6 +218,12 @@ struct SpawnPoints {
     std::uint32_t refused = 0;
 };
 
+constexpr std::uint16_t spawn_fit(int widthAtoms, int heightAtoms) {
+    const int w = widthAtoms < 0 ? 0 : (widthAtoms > 255 ? 255 : widthAtoms);
+    const int h = heightAtoms < 0 ? 0 : (heightAtoms > 255 ? 255 : heightAtoms);
+    return static_cast<std::uint16_t>((h << 8) | w);
+}
+
 inline bool spawn_point(SpawnPoints& pts, Place at, SpawnWho who,
                         std::uint16_t row = 0) {
     if (pts.count >= kSpawnPointCap) {

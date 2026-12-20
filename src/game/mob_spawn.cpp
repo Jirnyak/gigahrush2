@@ -48,16 +48,23 @@ vec3 mob_half_extents(const MobDef& def) {
     return vec3{halfXy, halfXy, static_cast<float>(def.heightMm) / 2000.0f};
 }
 
-MobKind mob_row_by_tier(std::uint8_t floorTier, std::uint32_t roll) {
+MobKind mob_row_by_tier(std::uint8_t floorTier, std::uint32_t roll,
+                        std::uint32_t fitWidthMm, std::uint32_t fitHeightMm) {
+    auto weight = [&](const MobDef& def) -> std::uint32_t {
+        return def.widthMm <= fitWidthMm && def.heightMm <= fitHeightMm
+                   ? tier_match(def.tier, floorTier)
+                   : 0u;
+    };
     std::uint32_t total = 0;
-    for (const MobDef& def : kMobTable) total += tier_match(def.tier, floorTier);
+    for (const MobDef& def : kMobTable) total += weight(def);
+    if (total == 0) return MobKind::Count;
     roll %= total;
     for (const MobDef& def : kMobTable) {
-        const std::uint32_t w = tier_match(def.tier, floorTier);
+        const std::uint32_t w = weight(def);
         if (roll < w) return static_cast<MobKind>(def.kind);
         roll -= w;
     }
-    return static_cast<MobKind>(0);
+    return MobKind::Count;
 }
 
 vec3 place_foot(const World& world, Place at) {
@@ -153,10 +160,16 @@ EmbodyCensus embody_points(Registry& reg, const World& world, LayerId layer,
         const SpawnPoint& pt = pts.at[mobPoints[static_cast<std::size_t>(
             (start + static_cast<std::uint64_t>(k) * stride) % n)]];
         const std::uint32_t head = hash2(order.seed ^ 0x6D6F6273u, k);
+        const std::uint32_t atomMm = static_cast<std::uint32_t>(kVoxelSize * 1000.0f);
         const MobKind kind =
-            pt.who == SpawnWho::MobRow && pt.row < kMobKindCount
+            pt.who == SpawnWho::MobRow
                 ? static_cast<MobKind>(pt.row)
-                : mob_row_by_tier(order.tier, hash_u32(head ^ 0x74696572u));
+                : mob_row_by_tier(order.tier, hash_u32(head ^ 0x74696572u),
+                                  (pt.row & 0xFFu) * atomMm, (pt.row >> 8) * atomMm);
+        if (static_cast<std::size_t>(kind) >= kMobKindCount) {
+            ++census.unfit;
+            continue;
+        }
         const MobDef& def = mob_def(kind);
         const vec3 pos = wrap_pos(
             stand_centre(world, place_foot(world, pt.at), mob_half_extents(def)),

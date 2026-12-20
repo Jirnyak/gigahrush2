@@ -294,14 +294,41 @@ Entity hz_place_wall_med(const FloorPlaceCtx& ctx, HzPlaceBudget& budget,
     return e;
 }
 
+bool hz_atom_solid(const MacroGrid& g, int ax, int ay, int az) {
+    const int n = kMacroDim * kSubDim;
+    ax = wrapi(ax, n);
+    ay = wrapi(ay, n);
+    az = wrapi(az, n);
+    const SubMask& m = g.mask(ax / kSubDim, ay / kSubDim, az / kSubDim);
+    const int bit = sub_bit(ax % kSubDim, ay % kSubDim, az % kSubDim);
+    return (m.words[bit / 64] >> (bit % 64)) & 1u;
+}
+
+bool hz_slab_free(const MacroGrid& g, int ax, int ay, int az, int w) {
+    for (int dy = -w / 2; dy <= w / 2; ++dy)
+        for (int dx = -w / 2; dx <= w / 2; ++dx)
+            if (hz_atom_solid(g, ax + dx, ay + dy, az)) return false;
+    return true;
+}
+
+std::uint16_t hz_free_box(const MacroGrid& g, int ax, int ay, int az) {
+    for (int w = 8; w >= 4; w -= 2) {
+        int h = 0;
+        while (h < 16 && hz_slab_free(g, ax, ay, az + h, w)) ++h;
+        if (h >= 4) return spawn_fit(w, h);
+    }
+    return 0;
+}
+
 bool hz_mob_point(const World& world, SpawnPoints& out, int cx, int cy, int cz) {
     const int wx = wrap_macro(cx);
     const int wy = wrap_macro(cy);
     const MacroGrid& grid = world.grid();
-    if (grid.mask(wx, wy, cz - 1).empty() || !grid.mask(wx, wy, cz).empty() ||
-        !grid.mask(wx, wy, cz + 1).empty())
-        return false;
-    return spawn_point(out, place_of(wx, wy, cz, 4, 4, 0), SpawnWho::Mob);
+    if (grid.mask(wx, wy, cz - 1).empty()) return false;
+    const std::uint16_t fit =
+        hz_free_box(grid, wx * kSubDim + 4, wy * kSubDim + 4, cz * kSubDim);
+    return fit != 0 &&
+           spawn_point(out, place_of(wx, wy, cz, 4, 4, 0), SpawnWho::Mob, fit);
 }
 
 void hz_place_hubs_and_avenues(const FloorPlaceCtx& ctx, HzPlaceBudget& budget,
