@@ -74,9 +74,8 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
 
         const VerbId verb = ev.what.verb;
         if (verb >= kVerbCount) continue;
-        // Деяние без цены — не деяние для этой системы (publish легален,
-        // цена нулевая: новая цена = правка CSV, не правка здесь).
-        if (kVerbRelDelta[verb] == 0 && kVerbRepDelta[verb] == 0) continue;
+        const bool priced = kVerbRelDelta[verb] != 0 || kVerbRepDelta[verb] != 0;
+        if (!priced && ev.value == 0) continue;
         if (ev.what.object.kind == ObjectKind::Body) continue;
 
         constexpr std::uint32_t kDim = static_cast<std::uint32_t>(kMacroDim);
@@ -206,7 +205,8 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             }
             const std::uint64_t at = ev.tick != 0 ? ev.tick : tick;
             const Deed what{record_ref(hasVictim ? victimHandle : kInvalidHandle), 0, verb};
-            if (chron.file(at, what, npc_handle(actorId, actorRef.gen), floor, ev.value))
+            if (ev.value > 0 &&
+                chron.file(at, what, npc_handle(actorId, actorRef.gen), floor, ev.value))
                 ++out.filed;
         }
     }

@@ -8,28 +8,6 @@
 
 namespace giga::game {
 
-constexpr int remembered_kind_count() {
-    int n = 0;
-    for (VerbId v = 0; v < kVerbCount; ++v)
-        if (fact_kind_remembered(v)) ++n;
-    return n;
-}
-static_assert(remembered_kind_count() == 7,
-              "роды летописи = строки verbs.csv с ненулевой ценой деяния "
-              "(toilet, heal, strike, kill, rob; samosbor, samosbor_end — "
-              "Б27: факты самосбора для сирены-навеса, rep-дельта — цена "
-              "окна, свидетелем не потребляется). Число поехало — значит "
-              "поехал словарь: сверь rel_delta/rep_delta и скажи вслух, что "
-              "именно мир начал (или перестал) помнить");
-
-static_assert(fact_window_ticks(kVerbStrike) == 32768);
-static_assert(fact_window_ticks(kVerbHeal) == 32768);
-static_assert(fact_window_ticks(kVerbToilet) == 65536);
-static_assert(fact_window_ticks(kVerbRob) == 65536);
-static_assert(fact_window_ticks(kVerbKill) == 131072);
-static_assert(fact_window_ticks(kVerbWander) == 0,
-              "глагол без цены мир не помнит — окно ноль, и это ЗНАЧЕНИЕ");
-
 void Chronicle::init() {
     ring_.assign(kCapacity, Fact{});
     first_ = 0;
@@ -48,7 +26,7 @@ bool same_deed(const Deed& a, const Deed& b) {
 }
 
 bool Chronicle::put(const Fact& in) {
-    if (fact_window_ticks(in.what.verb) == 0) return false;
+    if (in.what.verb >= kVerbCount) return false;
     if (next_ == kFactNone) return false;
     if (ring_.empty()) init();
 
@@ -132,58 +110,25 @@ bool Chronicle::load_facts(const Fact* facts, std::size_t total) {
     return true;
 }
 
-namespace {
-
-bool in_window(const Fact& f, std::uint64_t now) {
-    if (now < f.tick) return false;
-    const std::uint64_t w = fact_window_ticks(f.what.verb);
-    if (w == 0) return false;
-    return (now - f.tick) < w;
-}
-
-}
-
-std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind,
-                               std::uint64_t now, const Fact** newest,
-                               NpcHandle who, FactSide side) {
-    if (newest) *newest = nullptr;
-    const bool anyKind = kind == kVerbCount;
-    const std::uint64_t w = anyKind ? kFactWindowMax : fact_window_ticks(kind);
-    if (w == 0) return 0;
+std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind, std::uint64_t now,
+                               NpcHandle subject) {
     std::uint32_t n = 0;
-    const std::uint32_t live = ch.live();
-    for (std::uint32_t i = live; i-- > 0;) {
+    for (std::uint32_t i = ch.live(); i-- > 0;) {
         const Fact* f = ch.nth(i);
         if (f == nullptr) break;
-        if (now < f->tick) continue;
-        if ((now - f->tick) >= w) break;
-        if (anyKind ? !in_window(*f, now) : f->what.verb != kind) continue;
-        if (who != kInvalidHandle &&
-            !(side != FactSide::Object && f->subject == who) &&
-            !(side != FactSide::Subject && record_of(f->what.object) == who))
-            continue;
-        if (newest && *newest == nullptr) *newest = f;
+        if (now < f->tick || f->what.verb != kind) continue;
+        if (subject != kInvalidHandle && f->subject != subject) continue;
         ++n;
     }
     return n;
 }
 
-std::uint32_t chronicle_floor_recent(const Chronicle& ch, std::int16_t floor,
-                                     VerbId kind, std::uint64_t now,
-                                     const Fact** newest) {
-    if (newest) *newest = nullptr;
-    const std::uint64_t w = fact_window_ticks(kind);
-    if (w == 0) return 0;
+std::uint32_t plan_running(const Chronicle& ch, std::int16_t floor, VerbId kind,
+                           std::uint64_t now) {
     std::uint32_t n = 0;
-    const std::uint32_t live = ch.live();
-    for (std::uint32_t i = live; i-- > 0;) {
-        const Fact* f = ch.nth(i);
-        if (f == nullptr) break;
-        if (now < f->tick) continue;
-        if ((now - f->tick) >= w) break;
-        if (f->what.verb != kind || f->floor != floor) continue;
-        if (newest && *newest == nullptr) *newest = f;
-        ++n;
+    for (std::uint32_t i = 0; i < ch.plan_live(); ++i) {
+        const Fact* r = ch.plan_nth(i);
+        if (r->what.verb == kind && r->floor == floor && fact_running(*r, now)) ++n;
     }
     return n;
 }

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -12,34 +11,6 @@
 #include "game/verb_table.h"
 
 namespace giga::game {
-
-inline constexpr std::uint64_t kFactWindowBaseTicks = 32 * kMacroStepTicks;  // 8192 тиков = 65.5 с
-
-constexpr int fact_price_bits(int d) {
-    return d > 0 ? std::bit_width(static_cast<std::uint32_t>(d)) : 0;
-}
-
-constexpr std::uint64_t fact_window_ticks(VerbId kind) {
-    if (kind >= kVerbCount) return 0;
-    const int rep = static_cast<int>(kVerbRepDelta[kind]);
-    const int mag = rep < 0 ? -rep : rep;
-    if (mag == 0) return 0;
-    return kFactWindowBaseTicks << (fact_price_bits(mag) - 1);
-}
-
-constexpr bool fact_kind_remembered(VerbId kind) {
-    return fact_window_ticks(kind) != 0;
-}
-
-constexpr std::uint64_t fact_window_max() {
-    std::uint64_t m = 0;
-    for (VerbId v = 0; v < kVerbCount; ++v) {
-        const std::uint64_t w = fact_window_ticks(v);
-        if (w > m) m = w;
-    }
-    return m;
-}
-inline constexpr std::uint64_t kFactWindowMax = fact_window_max();
 
 class Chronicle {
 public:
@@ -95,20 +66,11 @@ private:
 
 };
 
-enum class FactSide : std::uint8_t { Any, Subject, Object };
+std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind, std::uint64_t now,
+                               NpcHandle subject);
 
-// «НЕДАВНО»: что помнит МИР об этом роде — любая комната, любой этаж.
-// kind == kVerbCount — любой род; who — участник на стороне side
-std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind,
-                               std::uint64_t now, const Fact** newest = nullptr,
-                               NpcHandle who = kInvalidHandle,
-                               FactSide side = FactSide::Any);
-
-// «Рядом на этаже»: плавающее окно летописи одного этажа без комнаты —
-// род фильтруется, участник не важен. Читается сиреной-навесом.
-std::uint32_t chronicle_floor_recent(const Chronicle& ch, std::int16_t floor,
-                                     VerbId kind, std::uint64_t now,
-                                     const Fact** newest = nullptr);
+std::uint32_t plan_running(const Chronicle& ch, std::int16_t floor, VerbId kind,
+                           std::uint64_t now);
 
 std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
                       char* out, std::size_t cap);

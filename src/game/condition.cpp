@@ -25,11 +25,10 @@ bool faction_answer(const CondCtx& c, const CondAtom& a, const CondWho& who, std
     out = 0;
     const CondView& v = *c.view;
     if (a.kind == CondAtomKind::ChronicleFloor) {
-        // плавающее окно летописи ЭТАЖА (Б27): телу отвечать не надо — род и этаж
         if (v.chron == nullptr || v.body.tick == nullptr || a.arg >= kVerbCount)
             return false;
-        out = static_cast<std::int32_t>(chronicle_floor_recent(
-            *v.chron, c.floor, static_cast<VerbId>(a.arg), *v.body.tick));
+        out = static_cast<std::int32_t>(
+            plan_running(*v.chron, c.floor, static_cast<VerbId>(a.arg), *v.body.tick));
         return true;
     }
     NpcId them = kInvalidNpc;
@@ -47,9 +46,9 @@ bool faction_answer(const CondCtx& c, const CondAtom& a, const CondWho& who, std
             if (v.chron == nullptr || v.body.tick == nullptr || a.arg >= kVerbCount)
                 return false;
             if (them != kInvalidNpc)
-                out = static_cast<std::int32_t>(chronicle_recent(
-                    *v.chron, static_cast<VerbId>(a.arg), *v.body.tick, nullptr,
-                    v.body.pool->handle(them), FactSide::Subject));
+                out = static_cast<std::int32_t>(
+                    chronicle_recent(*v.chron, static_cast<VerbId>(a.arg), *v.body.tick,
+                                     v.body.pool->handle(them)));
             return true;
         }
         default:

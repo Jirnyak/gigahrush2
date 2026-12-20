@@ -11,15 +11,13 @@
 плюс смена года << kShiftShift; `chance_e3` — шанс в тысячных за смену на этаж, у строки
 `at` пусто (она верна, в таблицу идёт 1000); `floors` — all или номер этажа из floors.csv;
 `cond` — имя строки conditions.csv или пусто: условие мира, его судят в момент жребия на
-этаже строки, роль только world; `verb` — имя строки verbs.csv (летопись обязана его
-помнить: rep_delta != 0); `object` — род:имя (anomaly:<строка anomalies.csv>);
+этаже строки, роль только world; `verb` — имя строки verbs.csv; `object` — род:имя (anomaly:<строка anomalies.csv>);
 `duration_s` — сколько секунд идёт запись; `amount` — «сколько» записи: число, смысл
 которого задаёт исполнитель глагола (у аномалии — её модуль: сила); `note`.
 
 Отказы: дубль или не-идентификатор `id`; неизвестный период, глагол, род или имя объекта,
 этаж; дата не в том виде, в каком её печатает календарь, или смена года вне календаря;
-шанс у строки `at`; условие, которого нет или которое мир не может судить; глагол, которого
-летопись не помнит; шанс вне 1..1000; длительность вне 0..65535; `amount` не целое в
+шанс у строки `at`; условие, которого нет или которое мир не может судить; шанс вне 1..1000; длительность вне 0..65535; `amount` не целое в
 0..4294967295.
 
     python tools/gen_design_plan_table.py
@@ -104,8 +102,6 @@ def main():
     with open(VERBS_CSV, encoding="utf-8", newline="") as fh:
         verb_rows = list(csv.DictReader(fh))
     verb_id = {(r["id"] or "").strip(): i for i, r in enumerate(verb_rows)}
-    remembered = {(r["id"] or "").strip() for r in verb_rows
-                  if int((r["rep_delta"] or "0").strip()) != 0}
     objects = {"anomaly": ("Anomaly", {n: i for i, n in enumerate(ids_of(ANOMALIES_CSV))})}
     floors = {int(n) for n in ids_of(FLOORS_CSV, "number")}
     try:
@@ -160,9 +156,6 @@ def main():
         verb = (r["verb"] or "").strip()
         if verb not in verb_id:
             die("%s: verb %r is not an id in data/verbs.csv" % (rid, verb))
-        if verb not in remembered:
-            die("%s: verb %r has rep_delta 0 — the chronicle does not remember it, the "
-                "record could never become a fact" % (rid, verb))
         kind, _, name = (r["object"] or "").strip().partition(":")
         if kind not in objects:
             die("%s: object kind %r — known: %s" % (rid, kind, ", ".join(sorted(objects))))

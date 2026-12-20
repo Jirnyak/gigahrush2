@@ -260,8 +260,8 @@ inline constexpr std::int16_t kVerbRepDelta[kVerbCount] = {
     0,  // safety
     0,  // combat
     0,  // flee
-    -16,  // anomaly
-    1,  // samosbor_end
+    0,  // anomaly
+    0,  // samosbor_end
 };
 
 inline constexpr std::uint16_t kVerbTurfMultE3[kVerbCount] = {

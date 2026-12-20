@@ -80,8 +80,6 @@ def load():
     with open(VERBS_CSV, encoding="utf-8", newline="") as fh:
         verb_rows = list(csv.DictReader(fh))
     verb_id = {(r["id"] or "").strip(): i for i, r in enumerate(verb_rows)}
-    remembered = {(r["id"] or "").strip() for r in verb_rows
-                  if int((r["rep_delta"] or "0").strip()) != 0}
     factions = {f.lower(): i for i, f in
                 enumerate(enum_members(open(FACTION_H, encoding="utf-8").read(), "Faction"))}
     room_tags = {m.group(1).lower(): int(m.group(2)) for m in re.finditer(
@@ -185,7 +183,7 @@ def load():
                 if rule is None:
                     raise CondError("%s: atom kind %r has no object rule in the generator"
                                     % (cid, kind))
-                names, n_lo, n_hi, what = rule(item_id, perk_id, verb_id, remembered,
+                names, n_lo, n_hi, what = rule(item_id, perk_id, verb_id,
                                                factions, room_tags, phases, materials,
                                                personas)
                 if names is None:
@@ -225,26 +223,24 @@ def load():
 WORLD_KINDS = frozenset({"chroniclefloor"})
 
 NAMED = {
-    "level": lambda it, pk, vb, rm, fa, rt, ph, mt, pe: (None, 1, 255, ""),
-    "perk": lambda it, pk, vb, rm, fa, rt, ph, mt, pe: (pk, 1, 1, "an id in data/perks.csv"),
-    "worn": lambda it, pk, vb, rm, fa, rt, ph, mt, pe: (it, 1, 3, "an id in data/items.csv"),
-    "faction": lambda it, pk, vb, rm, fa, rt, ph, mt, pe: (fa, 1, 1, "a Faction of faction.h"),
-    "room": lambda it, pk, vb, rm, fa, rt, ph, mt, pe: (rt, 1, 1, "a kRoomTag of room.h"),
-    "offers": lambda it, pk, vb, rm, fa, rt, ph, mt, pe: (vb, 1, 1, "an id in data/verbs.csv"),
-    "anomaly": lambda it, pk, vb, rm, fa, rt, ph, mt, pe: (
+    "level": lambda it, pk, vb, fa, rt, ph, mt, pe: (None, 1, 255, ""),
+    "perk": lambda it, pk, vb, fa, rt, ph, mt, pe: (pk, 1, 1, "an id in data/perks.csv"),
+    "worn": lambda it, pk, vb, fa, rt, ph, mt, pe: (it, 1, 3, "an id in data/items.csv"),
+    "faction": lambda it, pk, vb, fa, rt, ph, mt, pe: (fa, 1, 1, "a Faction of faction.h"),
+    "room": lambda it, pk, vb, fa, rt, ph, mt, pe: (rt, 1, 1, "a kRoomTag of room.h"),
+    "offers": lambda it, pk, vb, fa, rt, ph, mt, pe: (vb, 1, 1, "an id in data/verbs.csv"),
+    "anomaly": lambda it, pk, vb, fa, rt, ph, mt, pe: (
         ph, 1, 1, "an id in data/anomalies.csv or a mode (called, permanent)"),
-    "medium": lambda it, pk, vb, rm, fa, rt, ph, mt, pe: (
+    "medium": lambda it, pk, vb, fa, rt, ph, mt, pe: (
         mt, 1, 3, "a name in data/materials.csv"),
-    "light": lambda it, pk, vb, rm, fa, rt, ph, mt, pe: (None, 1, 2**31 - 2, ""),
-    "persona": lambda it, pk, vb, rm, fa, rt, ph, mt, pe: (
+    "light": lambda it, pk, vb, fa, rt, ph, mt, pe: (None, 1, 2**31 - 2, ""),
+    "persona": lambda it, pk, vb, fa, rt, ph, mt, pe: (
         pe, 1, 1, "an id in data/personas.csv"),
-    "relation": lambda it, pk, vb, rm, fa, rt, ph, mt, pe: (None, -128, 127, ""),
-    "deed": lambda it, pk, vb, rm, fa, rt, ph, mt, pe: (
-        {v: vb[v] for v in rm}, 1, 4096,
-        "a verb the chronicle remembers (rep_delta != 0 in data/verbs.csv)"),
-    "chroniclefloor": lambda it, pk, vb, rm, fa, rt, ph, mt, pe: (
-        {v: vb[v] for v in rm}, 1, 4096,
-        "a verb the chronicle remembers (rep_delta != 0 in data/verbs.csv)"),
+    "relation": lambda it, pk, vb, fa, rt, ph, mt, pe: (None, -128, 127, ""),
+    "deed": lambda it, pk, vb, fa, rt, ph, mt, pe: (
+        vb, 1, 4096, "an id in data/verbs.csv"),
+    "chroniclefloor": lambda it, pk, vb, fa, rt, ph, mt, pe: (
+        vb, 1, 4096, "an id in data/verbs.csv"),
 }
 
 

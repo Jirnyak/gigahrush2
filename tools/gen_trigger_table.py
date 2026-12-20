@@ -16,8 +16,7 @@
   cond      — имя data/conditions.csv (пусто — безусловный); субъект строки —
               мир: условие говорит только ролью world, тела у строки нет
   where     — пусто (весь активный этаж) | floor:<n>
-  verb      — глагол «что»: id data/verbs.csv. Глагол обязан оставить след: либо мир его
-              помнит (rep_delta != 0), либо у него дверь исполнения (door != none)
+  verb      — глагол «что»: id data/verbs.csv; исполненная запись плана ложится фактом
   object    — объект «что»: пусто | anomaly:<id data/anomalies.csv>; этаж объекта — этаж
               записи в момент срабатывания
   amount    — «сколько»: целое 0..4294967295
@@ -195,10 +194,6 @@ def main():
         if not duration.isdigit():
             die("%s: duration_s %r is not a whole number of seconds" % (rid, duration))
         door = (verbs[verb]["door"] or "").strip()
-        remembered = int((verbs[verb]["rep_delta"] or "0").strip()) != 0
-        if door == "none" and not remembered:
-            die("%s: verb %r leaves no trace — the chronicle does not remember it "
-                "(rep_delta 0) and it has no door (door none)" % (rid, verb))
         if door != "none" and int(duration) == 0:
             die("%s: verb %r runs through door %r while its plan record lasts — "
                 "duration_s must be above zero" % (rid, verb, door))
