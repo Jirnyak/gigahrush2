@@ -1,4 +1,5 @@
 #include "core/rng.h"
+#include "core/wrap.h"
 #include "game/floors/padic/padic.h"
 
 #include "world/destruct.h"
@@ -14,7 +15,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
+#include <numeric>
 #include <vector>
 
 namespace giga::game {
@@ -1101,10 +1104,10 @@ std::uint32_t padic_secrets(int number, std::uint32_t seed,
     return static_cast<std::uint32_t>(p.secrets.size());
 }
 
-std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out) {
-    Plan p;
-    build_plan(p, seed, number);
+namespace {
 
+template <class Visit>
+void pd_room_plan(const Plan& p, Visit&& visit) {
     enum : std::uint8_t {
         kRoleDwelling = 0,
         kRoleToilet = 1,
@@ -1150,7 +1153,6 @@ std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out) {
 
     std::int16_t declStair[kVerbCount] = {};
     declStair[kVerbSocial] = 2;
-    std::uint32_t n = 0;
     for (int b = 0; b <= kLastBase; b += kStorey) {
         const bool basement = b <= kBasementTopZ;
         const bool attic = b > kHiveTopZ;
@@ -1160,10 +1162,7 @@ std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out) {
                 w8(static_cast<int>(st.y) - 3),
                 static_cast<std::uint8_t>(b),
                 6u, 2u, static_cast<std::uint8_t>(kStorey)};
-            const std::uint16_t owner =
-                floor_room_owner(seed, number, n, 0u);
-            if (room_declare(out, &landing, 1, 0u, owner, declStair) != kNoRoom)
-                ++n;
+            visit(landing, 0u, declStair);
         }
         if (basement) {
             for (int bj = 0; bj < kLatticeDim; ++bj) {
@@ -1173,11 +1172,7 @@ std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out) {
                     const RoomBox collector{
                         w8(bx + 17), w8(by - 2), static_cast<std::uint8_t>(b),
                         13u, 2u, static_cast<std::uint8_t>(kStorey)};
-                    const std::uint16_t owner =
-                        floor_room_owner(seed, number, n, 0u);
-                    if (room_declare(out, &collector, 1, 0u, owner,
-                                     declared[kRoleBasementCollector]) != kNoRoom)
-                        ++n;
+                    visit(collector, 0u, declared[kRoleBasementCollector]);
                 }
             }
         }
@@ -1189,11 +1184,7 @@ std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out) {
                     const RoomBox well{
                         w8(bx + 17), w8(by - 2), static_cast<std::uint8_t>(b),
                         13u, 2u, static_cast<std::uint8_t>(kStorey)};
-                    const std::uint16_t owner =
-                        floor_room_owner(seed, number, n, 0u);
-                    if (room_declare(out, &well, 1, 0u, owner,
-                                     declared[kRoleAtticWell]) != kNoRoom)
-                        ++n;
+                    visit(well, 0u, declared[kRoleAtticWell]);
                 }
             }
         }
@@ -1221,14 +1212,209 @@ std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out) {
                 role = kRoleBath;
             }
             const std::uint16_t tag = tags[role];
-            const std::uint16_t owner =
-                floor_room_owner(seed, number, n, tag);
-            if (room_declare(out, &box, 1, tag, owner,
-                             declared[role]) != kNoRoom)
-                ++n;
+            visit(box, tag, declared[role]);
         }
     }
+}
+
+constexpr int kPdBodyAtoms = 4;
+constexpr int kPdBodyRise = 8;
+constexpr int kPdFootPad = 4;
+constexpr int kPdFootSolid = 12;
+constexpr int kPdFootSpots[5][2] = {{4, 4}, {2, 2}, {6, 6}, {2, 6}, {6, 2}};
+constexpr int kPdMobWide = 8;
+constexpr int kPdMobTall = 16;
+constexpr int kPdMobLeast = 4;
+constexpr int kPdMobsPerStorey = 2;
+constexpr int kPdMobTries = 16;
+constexpr int kPdLiftClear = 8;
+
+bool pd_pt_solid(const MacroGrid& g, const GravityFrame& f, const int (&foot)[3], int da,
+                 int db, int du) {
+    const int n = kMacroDim * kSubDim;
+    int q[3] = {foot[0], foot[1], foot[2]};
+    q[f.tanA] += da;
+    q[f.tanB] += db;
+    q[f.axis] += du * f.upSign;
+    for (int& c : q) c = wrapi(c, n);
+    return g.mask(q[0] / kSubDim, q[1] / kSubDim, q[2] / kSubDim)
+        .test(sub_bit(q[0] % kSubDim, q[1] % kSubDim, q[2] % kSubDim));
+}
+
+bool pd_pt_footing(const MacroGrid& g, const GravityFrame& f, const int (&foot)[3]) {
+    if (pd_pt_solid(g, f, foot, 0, 0, 0) || !pd_pt_solid(g, f, foot, 0, 0, -1)) return false;
+    for (int sa = -kPdFootPad / 2; sa < 0; ++sa)
+        for (int sb = -kPdFootPad / 2; sb < 0; ++sb) {
+            int solid = 0;
+            for (int da = sa; da < sa + kPdFootPad; ++da)
+                for (int db = sb; db < sb + kPdFootPad; ++db)
+                    if (pd_pt_solid(g, f, foot, da, db, -1)) ++solid;
+            if (solid < kPdFootSolid) return false;
+        }
+    return true;
+}
+
+bool pd_pt_layer_free(const MacroGrid& g, const GravityFrame& f, const int (&foot)[3], int w,
+                      int du) {
+    for (int da = -w / 2; da <= w / 2; ++da)
+        for (int db = -w / 2; db <= w / 2; ++db)
+            if (pd_pt_solid(g, f, foot, da, db, du)) return false;
+    return true;
+}
+
+bool pd_pt_stands(const MacroGrid& g, const GravityFrame& f, const int (&foot)[3]) {
+    if (!pd_pt_footing(g, f, foot)) return false;
+    for (int du = 0; du < kPdBodyRise; ++du)
+        if (!pd_pt_layer_free(g, f, foot, kPdBodyAtoms, du)) return false;
+    return true;
+}
+
+std::uint16_t pd_mob_fit(const MacroGrid& g, const GravityFrame& f, const int (&foot)[3]) {
+    for (int w = kPdMobWide; w >= kPdMobLeast; w -= 2) {
+        int h = 0;
+        while (h < kPdMobTall && pd_pt_layer_free(g, f, foot, w, h)) ++h;
+        if (h >= kPdMobLeast) return spawn_fit(w, h);
+    }
+    return 0;
+}
+
+bool pd_far_from_lift(int ca, int cb) {
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t ha = 0, hb = 0;
+        fast_hub_cell(hub, ha, hb);
+        const int da = std::abs(wrap_delta(static_cast<int>(ha), ca, kMacroDim));
+        const int db = std::abs(wrap_delta(static_cast<int>(hb), cb, kMacroDim));
+        if (da < kPdLiftClear && db < kPdLiftClear) return false;
+    }
+    return true;
+}
+
+void pd_mark_box(std::vector<std::uint64_t>& bits, const RoomBox& box) {
+    for (int dz = 0; dz < box.sz; ++dz)
+        for (int dy = 0; dy < box.sy; ++dy)
+            for (int dx = 0; dx < box.sx; ++dx) {
+                const std::size_t ci = macro_index(wrap_macro(box.x + dx), wrap_macro(box.y + dy),
+                                                   wrap_macro(box.z + dz));
+                bits[ci >> 6] |= std::uint64_t{1} << (ci & 63u);
+            }
+}
+
+std::uint32_t pd_room_resident(const MacroGrid& g, const GravityFrame& f, const RoomBox& box,
+                               std::uint32_t key, SpawnPoints& out) {
+    const int o[3] = {box.x, box.y, box.z};
+    const int s[3] = {box.sx, box.sy, box.sz};
+    const std::uint32_t na = static_cast<std::uint32_t>(s[f.tanA]);
+    const std::uint32_t cols = na * static_cast<std::uint32_t>(s[f.tanB]);
+    if (cols == 0) return 0;
+    std::uint32_t stride = cols * 618u / 1000u;
+    if (stride == 0) stride = 1;
+    while (std::gcd(stride, cols) != 1u) ++stride;
+    const std::uint32_t start = hash_u32(key) % cols;
+    const int rise = s[f.axis] * kSubDim;
+    const int bottom = f.upSign > 0 ? o[f.axis] * kSubDim : o[f.axis] * kSubDim + rise - 1;
+    for (std::uint32_t k = 0; k < cols; ++k) {
+        const std::uint32_t col =
+            static_cast<std::uint32_t>((start + static_cast<std::uint64_t>(k) * stride) % cols);
+        const int ca = o[f.tanA] + static_cast<int>(col % na);
+        const int cb = o[f.tanB] + static_cast<int>(col / na);
+        if (fast_hub_near(ca, cb) >= 0) continue;
+        int foot[3] = {};
+        bool found = false;
+        for (const auto& spot : kPdFootSpots) {
+            for (int du = 0; du < rise && !found; ++du) {
+                foot[f.tanA] = ca * kSubDim + spot[0];
+                foot[f.tanB] = cb * kSubDim + spot[1];
+                foot[f.axis] = bottom + du * f.upSign;
+                found = pd_pt_stands(g, f, foot);
+            }
+            if (found) break;
+        }
+        if (!found) continue;
+        return spawn_point(out, place_of_atoms(foot[0], foot[1], foot[2]), SpawnWho::Resident)
+                   ? 1u
+                   : 0u;
+    }
+    return 0;
+}
+
+std::uint32_t pd_mob_points(const MacroGrid& g, const GravityFrame& f,
+                            const std::vector<std::uint64_t>& roomBits, int number,
+                            std::uint32_t seed, SpawnPoints& out) {
+    const int rise = kStorey * kSubDim;
+    std::uint32_t placed = 0;
+    for (int b = 0; b <= kLastBase; b += kStorey) {
+        const int bottom = f.upSign > 0 ? b * kSubDim : b * kSubDim + rise - 1;
+        for (int j = 0; j < kPdMobsPerStorey; ++j) {
+            for (int t = 0; t < kPdMobTries; ++t) {
+                const std::uint32_t h = hash_u32(
+                    seed ^ (static_cast<std::uint32_t>(number) * 0x51ED270Bu) ^
+                    (static_cast<std::uint32_t>(b) * 0x9E3779B9u) ^
+                    (static_cast<std::uint32_t>(j * kPdMobTries + t) * 0x85EBCA6Bu) ^ 0x4D4F4253u);
+                const int line = static_cast<int>(h & 7u);
+                const int along = static_cast<int>((h >> 3) % static_cast<std::uint32_t>(kMacroDim));
+                const int lane = kCorr0 + (line & 3) * kLatticeSpacing + static_cast<int>((h >> 10) & 1u);
+                const int ca = wrap_macro(line < 4 ? along : lane);
+                const int cb = wrap_macro(line < 4 ? lane : along);
+                if (!pd_far_from_lift(ca, cb)) continue;
+                int foot[3] = {};
+                bool found = false;
+                for (int du = 0; du < rise && !found; ++du) {
+                    foot[f.tanA] = ca * kSubDim + kSubDim / 2;
+                    foot[f.tanB] = cb * kSubDim + kSubDim / 2;
+                    foot[f.axis] = bottom + du * f.upSign;
+                    found = pd_pt_footing(g, f, foot);
+                }
+                if (!found) continue;
+                const int n = kMacroDim * kSubDim;
+                const std::size_t ci = macro_index(wrapi(foot[0], n) / kSubDim, wrapi(foot[1], n) / kSubDim,
+                                                   wrapi(foot[2], n) / kSubDim);
+                if ((roomBits[ci >> 6] >> (ci & 63u)) & 1u) continue;
+                const std::uint16_t fit = pd_mob_fit(g, f, foot);
+                if (fit == 0) continue;
+                if (!spawn_point(out, place_of_atoms(foot[0], foot[1], foot[2]), SpawnWho::Mob, fit))
+                    return placed;
+                ++placed;
+                break;
+            }
+        }
+    }
+    return placed;
+}
+
+}
+
+std::uint32_t padic_rooms(int number, std::uint32_t seed, FloorRooms& out) {
+    Plan p;
+    build_plan(p, seed, number);
+    std::uint32_t n = 0;
+    pd_room_plan(p, [&](const RoomBox& box, std::uint16_t tags, const std::int16_t* decl) {
+        const std::uint16_t owner = floor_room_owner(seed, number, n, tags);
+        if (room_declare(out, &box, 1, tags, owner, decl) != kNoRoom) ++n;
+    });
     return n;
+}
+
+std::uint32_t padic_points(const World& world, int number, std::uint32_t seed,
+                           SpawnPoints& out) {
+    Plan p;
+    build_plan(p, seed, number);
+    const GravityFrame frame = regime_frame(kPadicGravity);
+    const MacroGrid& g = world.grid();
+    std::vector<RoomBox> boxes;
+    std::vector<std::uint64_t> roomBits(kMacroCells / 64u, 0ull);
+    pd_room_plan(p, [&](const RoomBox& box, std::uint16_t, const std::int16_t*) {
+        boxes.push_back(box);
+        pd_mark_box(roomBits, box);
+    });
+    const std::uint32_t mobs = pd_mob_points(g, frame, roomBits, number, seed, out);
+    std::uint32_t residents = 0;
+    for (std::size_t i = 0; i < boxes.size(); ++i)
+        residents += pd_room_resident(
+            g, frame, boxes[i], seed ^ (static_cast<std::uint32_t>(i) * 0x9E3779B9u) ^ 0x52455349u,
+            out);
+    std::printf("[padic] точки: мобов %u, жителей %u в %zu комнатах\n", mobs, residents,
+                boxes.size());
+    return mobs + residents;
 }
 
 }

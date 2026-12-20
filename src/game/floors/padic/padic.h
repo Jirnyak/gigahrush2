@@ -45,4 +45,7 @@ std::uint32_t padic_secrets(int number, std::uint32_t seed,
 
 std::uint32_t padic_place(const FloorPlaceCtx& ctx);
 
+std::uint32_t padic_points(const World& world, int number, std::uint32_t seed,
+                           SpawnPoints& out);
+
 }
