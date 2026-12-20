@@ -2,6 +2,7 @@
 
 #include "ecs/components.h"
 #include "game/body_const.h"
+#include "game/brain.h"
 #include "game/body_pose.h"
 #include "game/combat.h"
 #include "game/damage.h"
@@ -137,6 +138,7 @@ static void take_pult(Registry& reg, NpcPool& pool, Entity e, NpcId id) {
     reg.emplace_or_replace<Controller>(e,
                                        Controller{kWalkSpeedMps, {0, 0, 0}, false});
     (void)reg.get_or_emplace<PlayerMelee>(e);
+    claim_put(reg, e);
     pool.set_player(id, true);
 }
 

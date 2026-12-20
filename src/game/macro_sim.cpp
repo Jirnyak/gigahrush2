@@ -889,6 +889,8 @@ bool MacroSim::raise(NpcPool& pool, FloorColumn& floors, const std::uint8_t* byt
         at += sizeof(T) * h.rows;
     };
     NpcPool::for_each_record_column(pool, take);
+    for (NpcId i = 0; i < h.rows; ++i)
+        if (pool.brain(i) >= kBrainCount) return false;
     for_each_column(*this, take);
     std::memcpy(&floors, at, sizeof(FloorColumn));
     at += sizeof(FloorColumn);

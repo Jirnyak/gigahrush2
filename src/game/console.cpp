@@ -439,7 +439,8 @@ bool cmd_perk(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     if (argc < 2 || !argv[1] || !argv[1][0]) {
         int at = std::snprintf(out, cap, "очков %u:", perk_points(*rs));
         for (PerkId p = 0; p < kPerkCount && at > 0 && static_cast<std::size_t>(at) < cap; ++p) {
-            const bool gate = !has_perk(*rs, p) && !perk_in(allowed, p);
+            const bool gate =
+                !has_perk(*rs, p) && !perk_in(allowed, p) && kPerkTable[p].need != kNoCond;
             at += std::snprintf(out + at, cap - static_cast<std::size_t>(at), " %s%s (%s%s%s)",
                                 has_perk(*rs, p) ? "+" : "", kPerkIds[p], kPerkNames[p],
                                 gate ? "; нужно " : "",
@@ -449,7 +450,8 @@ bool cmd_perk(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     }
     for (PerkId p = 0; p < kPerkCount; ++p) {
         if (!text_eq(argv[1], kPerkIds[p])) continue;
-        const bool gate = !has_perk(*rs, p) && !perk_in(allowed, p);
+        const bool gate =
+            !has_perk(*rs, p) && !perk_in(allowed, p) && kPerkTable[p].need != kNoCond;
         const bool ok =
             ctx.pool != nullptr && grant_perk(*ctx.ecs, *ctx.pool, ctx.player, p, allowed);
         const char* why = ok     ? "взят"
