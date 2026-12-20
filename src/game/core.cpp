@@ -263,7 +263,7 @@ void step_ai(Core& c) {
     World& w = world_of(c);
     c.floor.tally.ai = ai_step(
         c.floor.reg, c.tower.pool, w.grid(),
-        c.floor.layer, seconds_of(c), kSimDt, c.floor.aiCfg, &c.floor.aiMem, nullptr,
+        c.floor.layer, seconds_of(c), kSimDt, c.floor.aiCfg, nullptr,
         &w, tick_of(c), &c.floor.nav.zones());
 }
 

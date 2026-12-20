@@ -96,11 +96,9 @@ inline float unitish(float v) {
     return giga::clamp01(v / 255.0f);
 }
 
-// максимум, а не сумма: память не досчитывает поверх живого поля той же силы
 inline float compute_threat_pressure(const Perception& p) {
     float m = unitish(p.monster);
     m = std::max(m, unitish(p.gunfire) * 0.75f);
-    m = std::max(m, unitish(p.rememberedThreat) * kMemThreatWeight);
     m = std::max(m, giga::clamp01(p.visibleHostiles / 3.0f) * 0.85f);
     m = std::max(m, p.threatDistance < 0.0f
                     ? 0.0f
@@ -214,12 +212,6 @@ void score_verbs(const Perception& p, const Needs& needs,
     const bool stronger =
         p.strongerHostile || (p.hostilePower > p.allyPower + 0.15f);
 
-    const auto local = [&](std::uint8_t intent) -> float {
-        return p.localScore[intent];
-    };
-    const auto tpen = [&](std::uint8_t intent) -> float {
-        return p.targetPenalty[intent];
-    };
     const auto stick = [&](std::uint8_t intent) -> float {
         return p.currentVerb == intent ? p.stickinessAmount : 0.0f;
     };
@@ -233,62 +225,49 @@ void score_verbs(const Perception& p, const Needs& needs,
     const auto threatW = [](VerbId v) { return static_cast<float>(kVerbThreatW[v]); };
 
     out[kVerbSafety] = clamp_score(
-        threat * 44.0f +
-        local(kVerbSafety) + stick(kVerbSafety) - tpen(kVerbSafety));
+        threat * 44.0f + stick(kVerbSafety));
 
     out[kVerbCombat] = clamp_score(
         vhp * 34.0f + ctp * 12.0f + (p.armed ? 18.0f : -16.0f) +
         tr.risk * 22.0f + tr.duty * 10.0f - hpP * 30.0f - tr.panic * 12.0f -
-        (stronger ? 14.0f : 0.0f) + local(kVerbCombat) + stick(kVerbCombat) -
-        tpen(kVerbCombat));
+        (stronger ? 14.0f : 0.0f) + stick(kVerbCombat));
 
     out[kVerbFlee] = clamp_score(
         vhp * 24.0f + threat * 42.0f + unitish(p.monster) * 24.0f +
         hpP * 32.0f + (stronger ? 18.0f : 0.0f) +
         (1.0f - tr.risk) * 15.0f + tr.panic * 18.0f +
-        -(p.armed ? 5.0f : 0.0f) +
-        local(kVerbFlee) + stick(kVerbFlee) - tpen(kVerbFlee));
+        -(p.armed ? 5.0f : 0.0f) + stick(kVerbFlee));
 
     out[kVerbToilet] =
-        clamp_score(toiletP * baseW(kVerbToilet) + local(kVerbToilet) +
-                    stick(kVerbToilet) - threatW(kVerbToilet) * threat -
-                    tpen(kVerbToilet));
+        clamp_score(toiletP * baseW(kVerbToilet) + stick(kVerbToilet) -
+                    threatW(kVerbToilet) * threat);
 
     out[kVerbDrink] =
-        clamp_score(drinkP * baseW(kVerbDrink) + local(kVerbDrink) +
-                    stick(kVerbDrink) - threatW(kVerbDrink) * threat -
-                    tpen(kVerbDrink));
+        clamp_score(drinkP * baseW(kVerbDrink) + stick(kVerbDrink) -
+                    threatW(kVerbDrink) * threat);
 
-    out[kVerbEat] = clamp_score(eatP * baseW(kVerbEat) + local(kVerbEat) +
-                                 stick(kVerbEat) - threatW(kVerbEat) * threat -
-                                 tpen(kVerbEat));
+    out[kVerbEat] = clamp_score(eatP * baseW(kVerbEat) + stick(kVerbEat) -
+                                 threatW(kVerbEat) * threat);
 
     out[kVerbSleep] = clamp_score(
-        sleepP * baseW(kVerbSleep) +
-        local(kVerbSleep) + stick(kVerbSleep) - threatW(kVerbSleep) * threat -
-        tpen(kVerbSleep));
+        sleepP * baseW(kVerbSleep) + stick(kVerbSleep) - threatW(kVerbSleep) * threat);
 
     out[kVerbWork] = clamp_score(
         tr.duty * baseW(kVerbWork) + tr.driveWork * kWorkDriveW +
-        local(kVerbWork) +
-        stick(kVerbWork) - urgentW(kVerbWork) * urgent - threatW(kVerbWork) * threat -
-        tpen(kVerbWork));
+        stick(kVerbWork) - urgentW(kVerbWork) * urgent - threatW(kVerbWork) * threat);
 
     out[kVerbHeal] = clamp_score(
         hpP * baseW(kVerbHeal) /* + occupation heal-idle bonus (0: no occupations) */ +
-        local(kVerbHeal) + stick(kVerbHeal) - threatW(kVerbHeal) * threat -
-        tpen(kVerbHeal));
+        stick(kVerbHeal) - threatW(kVerbHeal) * threat);
 
     out[kVerbSocial] = clamp_score(
-        tr.sociability * baseW(kVerbSocial) + local(kVerbSocial) +
-        stick(kVerbSocial) - urgentW(kVerbSocial) * urgent - threatW(kVerbSocial) * threat -
-        tpen(kVerbSocial));
+        tr.sociability * baseW(kVerbSocial) +
+        stick(kVerbSocial) - urgentW(kVerbSocial) * urgent - threatW(kVerbSocial) * threat);
 
     out[kVerbPatrol] = clamp_score(
         tr.drivePatrol * baseW(kVerbPatrol) + tr.duty * kPatrolDutyW -
         threatW(kVerbPatrol) * threat + // угроза питает: threat_w = -10 в CSV
-        local(kVerbPatrol) + stick(kVerbPatrol) - urgentW(kVerbPatrol) * urgent -
-        tpen(kVerbPatrol));
+        stick(kVerbPatrol) - urgentW(kVerbPatrol) * urgent);
 
     // wander carries its own internal signed jitter (channel "wander_score",
     // amp 3) on top of the shared body.
@@ -296,8 +275,8 @@ void score_verbs(const Perception& p, const Needs& needs,
         jitter_signed(channel_seed(p.idSeed, "wander_score"), 3.0f);
     out[kVerbWander] = clamp_score(
         baseW(kVerbWander) + wanderJitter +
-        local(kVerbWander) + stick(kVerbWander) - urgentW(kVerbWander) * urgent -
-        threatW(kVerbWander) * threat - tpen(kVerbWander));
+        stick(kVerbWander) - urgentW(kVerbWander) * urgent -
+        threatW(kVerbWander) * threat);
 
     // Дрожж канала "score:<id>" — только решающим глаголам: имена каналов не фиксируются.
     for (std::size_t d = 0; d < kDecisionVerbCount; ++d) {
@@ -309,145 +288,6 @@ void score_verbs(const Perception& p, const Needs& needs,
 }
 
 } // namespace
-
-bool AiMemory::remember(NpcId id, std::uint8_t kind, std::uint32_t payload,
-                        float strength01, double now) {
-    if (kind == FactNone || kind >= kFactKindCount) return false;
-    if (id >= kNpcPoolSize) return false; // the column can never cover it
-    if (id >= rows_.size()) {
-        std::size_t want = rows_.empty() ? static_cast<std::size_t>(kMemChunk)
-                                         : rows_.size() * 2;
-        while (want <= static_cast<std::size_t>(id)) want *= 2;
-        if (want > static_cast<std::size_t>(kNpcPoolSize))
-            want = static_cast<std::size_t>(kNpcPoolSize);
-        rows_.resize(want);
-    }
-
-    MemoryRow& row = rows_[id];
-    const float t = static_cast<float>(now);
-    const std::uint32_t pay = payload & kMemPayloadMask;
-
-    for (int i = 0; i < kMemSlots; ++i) {
-        MemoryTrace& s = row.slot[i];
-        if (s.kind() != kind || s.payload() != pay) continue;
-        if (t - s.seenAt >= mem_ttl_sec(kind)) continue; // dead; stage 2 reuses it
-        const float have = s.strength();
-        s = mem_trace(kind, pay, have > strength01 ? have : strength01, t);
-        ++coalesced_;
-        return true;
-    }
-
-    for (int i = 0; i < kMemSlots; ++i) {
-        MemoryTrace& s = row.slot[i];
-        const std::uint8_t k = s.kind();
-        if (k != FactNone && t - s.seenAt < mem_ttl_sec(k)) continue;
-        s = mem_trace(kind, pay, strength01, t);
-        ++writes_;
-        return true;
-    }
-
-    int victim = 0;
-    float worst = 1e30f;
-    for (int i = 0; i < kMemSlots; ++i) {
-        const MemoryTrace& s = row.slot[i];
-        const float rank =
-            s.strength() * 100.0f + mem_freshness(t - s.seenAt);
-        if (rank < worst) {
-            worst = rank;
-            victim = i;
-        }
-    }
-    row.slot[victim] = mem_trace(kind, pay, strength01, t);
-    ++writes_;
-    ++evictions_;
-    return true;
-}
-
-namespace {
-
-MemoryRecall ai_recall(const AiMemory& mem, NpcId id, int cx, int cy, int cz,
-                       double now) {
-    MemoryRecall out;
-    const MemoryRow& r = mem.row(id);
-    const float t = static_cast<float>(now);
-    float sumX = 0.0f;
-    float sumY = 0.0f;
-
-    for (int i = 0; i < kMemSlots; ++i) {
-        const MemoryTrace& s = r.slot[i];
-        const std::uint8_t kind = s.kind();
-        if (kind == FactNone) continue;
-        if (kind >= kFactKindCount) continue;
-        const float age = t - s.seenAt;
-        if (age >= mem_ttl_sec(kind)) continue; // expired: invisible, not deleted
-        ++out.live;
-
-        const float str = s.strength();
-        // 1 when just seen, 0 at the TTL. The reference's freshness curve,
-        // renormalised to a multiplier.
-        const float fresh = mem_freshness(age) / kMemFreshnessMax;
-
-        if (fact_is_actor(kind)) {
-            const float w = str * fresh;
-            const VerbId actor = fact_verb(kind);
-            if (w > out.siteStrength[actor]) {
-                out.siteStrength[actor] = w;
-                out.siteDistCells[actor] = 0.0f; // a person is not a place
-            }
-            continue;
-        }
-
-        // A place. Toroidal on all three axes — a memory two cells away across the
-        // seam must not read as 126 cells away ([AGENTS.md] toroidal invariants).
-        const int dx = wrap_delta(cx, mem_cell_x(s.payload()), kMacroDim);
-        const int dy = wrap_delta(cy, mem_cell_y(s.payload()), kMacroDim);
-        const int dz = wrap_delta(cz, mem_cell_z(s.payload()), kMacroDim);
-        const int d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 > kMemRecallCells * kMemRecallCells) continue; // too far to matter
-        const float dist = std::sqrt(static_cast<float>(d2));
-        // 1 at the cell itself, 0 at the recall radius.
-        const float prox = 1.0f - dist / static_cast<float>(kMemRecallCells);
-
-        if (kind == FactThreat) { // один факт угрозы
-            const float th = giga::clamp01(str * prox * fresh);
-            if (th > out.threat) out.threat = th;
-            sumX -= static_cast<float>(dx) * th;
-            sumY -= static_cast<float>(dy) * th;
-        } else {
-            const float w = giga::clamp01(str * fresh);
-            if (w > out.siteStrength[kind]) {
-                out.siteStrength[kind] = w;
-                out.siteDistCells[kind] = dist;
-            }
-        }
-    }
-
-    const float mag2 = sumX * sumX + sumY * sumY;
-    if (mag2 > kMinFleeGrad2) {
-        const float inv = 1.0f / std::sqrt(mag2);
-        out.awayX = sumX * inv;
-        out.awayY = sumY * inv;
-        out.haveAway = true;
-    }
-    return out;
-}
-
-void apply_recall(const MemoryRecall& r, Perception& p) {
-    p.rememberedThreat = r.threat;
-
-    // Аффорданс добавляется факту памяти (+= не =): знание, где кухня, должно
-    // ДОБАВЛЯТЬ к стоянию в ней. Дальность — прежний targetPenalty: clamp01(d/96)*24.
-    for (std::size_t v = 0; v < kVerbCount; ++v) {
-        const float s = r.siteStrength[v];
-        if (s <= 0.0f) continue;
-        p.localScore[v] += kMemAffordanceCap * s;
-        const float metres = r.siteDistCells[v] * kCellSize;
-        p.targetPenalty[v] +=
-            giga::clamp01(metres / kMemTargetDistSpan) * kMemTargetDistWeight;
-    }
-}
-
-}
 
 std::uint32_t ai_init(Registry& reg, LayerId layer) {
     std::vector<Entity> fresh;
@@ -466,22 +306,13 @@ std::uint32_t ai_init(Registry& reg, LayerId layer) {
 
 AiTick ai_step(Registry& reg, NpcPool& pool,
                const MacroGrid& grid, LayerId layer, double now, float dt,
-               const AiConfig& cfg, AiMemory* mem,
+               const AiConfig& cfg,
                const void* doorsDead, const World* world,
                std::uint64_t tick, const ZoneNav* zones) {
     AiTick out;
     if (!cfg.enabled) return out;
 
-    const bool useMem = (mem != nullptr) && cfg.memory;
     const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
-    if (useMem) {
-        auto deadView = reg.view<const NpcRef, const Corpse>();
-        for (auto de : deadView) {
-            const NpcRef& dnr = deadView.get<const NpcRef>(de);
-            if (dnr.id < mem->rows() && !pool.alive(dnr.id))
-                mem->forget(dnr.id);
-        }
-    }
     const GravityFrame gf =
         steer_frame_of(world != nullptr ? &world->gravity() : nullptr);
     // Земля сторожа края — та же, что возьмёт писатель: выход упёршегося
@@ -492,7 +323,6 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
     const BrainWorldView worldView{
         gf, ground, zones, &grid, layer, tick, now, dt, &driverCtx,
         &driver_steer_pursue, &driver_steer_quit, &driver_steer_exit, nullptr};
-    MemoryRecall recall;
 
     steer_pool_warm(reg);
     (void)reg.storage<BrainWordState>();
@@ -508,10 +338,7 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
 
         const NpcId id = view.get<const NpcRef>(e).id;
         if (!pool.valid(id)) continue;
-        if (reg.all_of<Dead>(e)) {
-            if (useMem) mem->forget(id);
-            continue;
-        }
+        if (reg.all_of<Dead>(e)) continue;
         ++out.considered;
         const std::uint32_t idSeed = identity_seed(id);
 
@@ -521,15 +348,6 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
 
         const std::int16_t hpNow = pool.hp(id);
         if (hpNow < brain.lastHp) {
-            if (useMem) {
-                const float maxHp = static_cast<float>(pool.max_hp(id));
-                const float lost = static_cast<float>(brain.lastHp - hpNow);
-                // Strength is the FRACTION of max HP lost — a real varying number, not
-                // a constant standing in for one.
-                const float frac = maxHp > 0.0f ? lost / maxHp : 1.0f;
-                if (ai_remember_cell(*mem, id, FactThreat, cx, cy, cz, frac, now))
-                    ++out.remembered;
-            }
             if (const Offence* off = reg.try_get<const Offence>(e);
                 off != nullptr && off->tick != kNoTick &&
                 tick >= off->tick && tick - off->tick <= kPerceivePeriod * 2u &&
@@ -562,13 +380,6 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
                      tick - off->tick <= kPerceivePeriod * 2u)
                 wantReplan = true;
         }
-        bool haveRecall = false;
-        if (useMem && (wantReplan || brain.currentVerb == kVerbFlee)) {
-            recall = ai_recall(*mem, id, cx, cy, cz, now);
-            haveRecall = true;
-            ++out.recalled;
-        }
-
         if (wantReplan) {
             Perception p;
             p.idSeed = idSeed;
@@ -615,9 +426,6 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
             // differ in exactly the mechanism under test and nothing else.
             p.stickinessAmount =
                 cfg.hysteresis ? stickiness_amount(brain.stateTimer) : 0.0f;
-            if (haveRecall) apply_recall(recall, p);
-            // Every other Perception field stays at its stubbed default, so its
-            // scorer term contributes 0 — the faithful-port invariant.
 
             const Needs needs = needs_row_for(pool, id);
             float scores[kVerbCount];
@@ -640,30 +448,6 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
                 static_cast<double>(rand01(channel_seed(idSeed, kRethinkChannel))) *
                     static_cast<double>(cfg.rethinkSpreadSec));
             ++out.replanned;
-
-            if (useMem) {
-                if (foeEnt != entt::null) {
-                    if (const Transform* ft = reg.try_get<const Transform>(foeEnt);
-                        ft != nullptr && ft->layer == layer && finite3(ft->pos)) {
-                        const int fcx = wrap_macro(static_cast<int>(std::floor(ft->pos.x / kCellSize)));
-                        const int fcy = wrap_macro(static_cast<int>(std::floor(ft->pos.y / kCellSize)));
-                        const int fcz = wrap_macro(static_cast<int>(std::floor(ft->pos.z / kCellSize)));
-                        if (ai_remember_cell(*mem, id, FactThreat, fcx, fcy, fcz, 0.85f, now))
-                            ++out.remembered;
-                    }
-                } else if (alarmHeard && p.gunfire >= kMemGunfireRecordUnit) {
-                    if (const Aim* aim = reg.try_get<const Aim>(e);
-                        aim != nullptr &&
-                        stamp - aim->tick <= static_cast<std::uint32_t>(kPerceivePeriod * 2u) &&
-                        finite3(aim->point)) {
-                        const int scx = wrap_macro(static_cast<int>(std::floor(aim->point.x / kCellSize)));
-                        const int scy = wrap_macro(static_cast<int>(std::floor(aim->point.y / kCellSize)));
-                        const int scz = wrap_macro(static_cast<int>(std::floor(aim->point.z / kCellSize)));
-                        if (ai_remember_cell(*mem, id, FactThreat, scx, scy, scz, p.gunfire, now))
-                            ++out.remembered;
-                    }
-                }
-            }
         }
         brain.stateTimer += dt;
 
@@ -691,10 +475,6 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
                     body.hasFoe = true;
                 }
             }
-            if (haveRecall && recall.haveAway) {
-                body.memoryAway = vec3{recall.awayX, recall.awayY, 0.0f};
-                body.hasMemoryAway = true;
-            }
             if (const Aim* aim = reg.try_get<const Aim>(e);
                 aim != nullptr && finite3(aim->point)) {
                 body.aimPoint = aim->point;
@@ -712,7 +492,6 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
         }
 
         ++out.aiOwned;
-        if (req.viaMemory) ++out.memoryFled;
         steer_claim(reg, e, tick, req.steerRank, req.steerTarget);
     }
     return out;

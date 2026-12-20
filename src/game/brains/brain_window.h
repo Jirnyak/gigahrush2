@@ -53,7 +53,6 @@ struct BrainBodyView {
     vec3 lookDir{1.0f, 0.0f, 0.0f};
     vec3 foePos{0.0f, 0.0f, 0.0f};
     vec3 foeEye{0.0f, 0.0f, 0.0f};
-    vec3 memoryAway{0.0f, 0.0f, 0.0f};
     vec3 aimPoint{0.0f, 0.0f, 0.0f};
     vec3 friendlyAvoidDir{0.0f, 0.0f, 0.0f};
     std::uint32_t idSeed = 0;
@@ -73,7 +72,6 @@ struct BrainBodyView {
     std::uint8_t wanderPack = 0;
     bool hasLook = false;
     bool hasFoe = false;
-    bool hasMemoryAway = false;
     bool hasAim = false;
     bool aimFresh = false;
     bool reloading = false;
@@ -88,7 +86,6 @@ struct BrainRequest {
     SteerRank steerRank = SteerRank::None;
     std::uint8_t triggerSockets = 0;
     bool hasSteer = false;
-    bool viaMemory = false;
     bool dropZone = false;
     bool offnav = false;
     bool edgeFail = false;

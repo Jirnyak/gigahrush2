@@ -601,7 +601,6 @@ int main(int argc, char** argv) {
     std::uint64_t deedNoteAt = 0;
     Entity deedBody = entt::null;
     game::AiConfig& aiCfg = core.floor.aiCfg;
-    game::AiMemory& aiMem = core.floor.aiMem;
     game::AiTick& aiTick = core.floor.tally.ai;
     game::PlaceTick& placeTick = core.floor.tally.place;
     game::ServeTick& serveTick = core.floor.tally.serve;
@@ -666,7 +665,6 @@ int main(int argc, char** argv) {
         .crafting = crafting,
         .itemInstances = g_itemInstances,
         .desires = g_desires,
-        .aiMem = aiMem,
         .runState = runState,
         .ledger = ledger,
         .floorIo = floorIo,
@@ -1438,17 +1436,11 @@ int main(int argc, char** argv) {
                                  wanderTick.zoneDistBodies);
                     std::fprintf(stderr,
                                  "[aimem] STEP tick=%llu layer=%u seen=%u replan=%u "
-                                 "own_ai=%u own_wander=%u "
-                                 "recall=%u filed=%u fled=%u grudge=%u "
-                                 "rows=%u writes=%u coal=%u evict=%u bytes=%zu\n",
+                                 "own_ai=%u own_wander=%u grudge=%u\n",
                                  static_cast<unsigned long long>(doneTick),
                                  static_cast<unsigned>(activeLayer),
                                  aiTick.considered, aiTick.replanned,
-                                 aiTick.aiOwned, aiTick.wanderOwned,
-                                 aiTick.recalled, aiTick.remembered,
-                                 aiTick.memoryFled, aiTick.grudges, aiMem.rows(),
-                                 aiMem.writes(), aiMem.coalesced(),
-                                 aiMem.evictions(), aiMem.resident_bytes());
+                                 aiTick.aiOwned, aiTick.wanderOwned, aiTick.grudges);
                     // top-N активных глаголов, не весь словарь подряд —
                     // строка не должна пережить 256 Б на растущем словаре.
                     char intents[256] = {};
