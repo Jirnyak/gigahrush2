@@ -2134,22 +2134,30 @@ std::uint32_t khrushi_points(const World& world, int number, std::uint32_t seed,
         const KhrushiRoof& rf = roofs[i];
         const std::uint32_t h = hash_u32(
             seed ^ (static_cast<std::uint32_t>(i) * 0x9E3779B9u));
-        int cx = wrap_macro(rf.x0 + static_cast<int>((h >> 8) % rf.lenX));
-        int cy = wrap_macro(rf.y0 + static_cast<int>((h >> 16) % rf.lenY));
-        bool okSpot = floor_standable(world, cx, cy, rf.z);
-        for (std::uint32_t p = 1; !okSpot && p < 16u; ++p) {
-            const std::uint32_t ph = hash_u32(h ^ (p * 0x85EBCA6Bu));
-            cx = wrap_macro(rf.x0 + static_cast<int>((ph >> 8) % rf.lenX));
-            cy = wrap_macro(rf.y0 + static_cast<int>((ph >> 16) % rf.lenY));
-            okSpot = floor_standable(world, cx, cy, rf.z);
-        }
-        if (!okSpot) continue;
-        const std::uint16_t fit =
-            kh_free_box(world.grid(), cx * kSubDim + 4, cy * kSubDim + 4,
-                        rf.z * kSubDim);
-        if (fit != 0 &&
-            spawn_point(out, place_of(cx, cy, rf.z, 4, 4, 0), SpawnWho::Mob, fit))
+        // 3 точки на крышу: в столбе 24 моба на 16–24 крыши, до 1,5 на крышу — запас вдвое
+        constexpr std::uint32_t kRoofMobPoints = 3;
+        int taken[kRoofMobPoints][2];
+        std::uint32_t n = 0;
+        for (std::uint32_t p = 0; p < 16u && n < kRoofMobPoints; ++p) {
+            const std::uint32_t ph = p == 0 ? h : hash_u32(h ^ (p * 0x85EBCA6Bu));
+            const int cx = wrap_macro(rf.x0 + static_cast<int>((ph >> 8) % rf.lenX));
+            const int cy = wrap_macro(rf.y0 + static_cast<int>((ph >> 16) % rf.lenY));
+            if (!floor_standable(world, cx, cy, rf.z)) continue;
+            bool same = false;
+            for (std::uint32_t j = 0; j < n; ++j)
+                same = same || (taken[j][0] == cx && taken[j][1] == cy);
+            if (same) continue;
+            const std::uint16_t fit =
+                kh_free_box(world.grid(), cx * kSubDim + 4, cy * kSubDim + 4,
+                            rf.z * kSubDim);
+            if (fit == 0 ||
+                !spawn_point(out, place_of(cx, cy, rf.z, 4, 4, 0), SpawnWho::Mob, fit))
+                continue;
+            taken[n][0] = cx;
+            taken[n][1] = cy;
+            ++n;
             ++onRoof;
+        }
     }
     std::printf("[khrushi] крыши: %u точек мобов на %zu крышах\n", onRoof,
                 roofs.size());
