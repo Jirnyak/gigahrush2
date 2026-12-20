@@ -54,7 +54,7 @@ Target backpedal_target(const GravityFrame& gf, const vec3& toFoe,
 void resident_decide(const BrainWorldView& world,
                      const BrainBodyView& body,
                      Entity self,
-                     BrainWordState& state,
+                     BrainWordState&,
                      BrainRequest& out) {
     if (body.currentVerb >= kVerbCount ||
         kVerbSteer[body.currentVerb] != VerbSteer::Away)
@@ -101,7 +101,6 @@ void resident_decide(const BrainWorldView& world,
                          body.currentVerb == kVerbSafety)
                             ? kRunSpeedMps
                             : kWalkSpeedMps;
-    state.words[0] = static_cast<std::uint32_t>(world.tick);
     out.hasSteer = true;
     out.steerRank = SteerRank::Flee;
     out.steerTarget = fleeExit != kNoRoom ? target_zone(fleeExit, speed)
@@ -200,7 +199,6 @@ void resident_combat(const BrainWorldView& world,
             out.steerTarget = pauseMove;
             return;
         }
-        state.words[1] = nowTick;
         state.words[2] = kModeNone;
         out.hasSteer = true;
         out.steerRank = SteerRank::Fight;
@@ -226,7 +224,6 @@ void resident_combat(const BrainWorldView& world,
         return;
     }
 
-    state.words[1] = static_cast<std::uint32_t>(world.tick);
     out.hasSteer = true;
     out.steerRank = SteerRank::Fight;
     out.steerTarget = target_hold();

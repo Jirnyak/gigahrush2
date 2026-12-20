@@ -30,15 +30,10 @@ static_assert(sizeof(WanderTarget) == 4,
 // 8 тиков при 125 Гц ≈ 16 решений в секунду: ходоку довольно, а цена — восьмая часть обхода
 inline constexpr std::uint32_t kWanderPeriod = 8;
 
-inline constexpr float kAggroRadius = 20.0f;
-
-// Квант, а не решение: цель пачки — функция (пачка, эпоха), члены в разных слотах согласны
-inline constexpr std::uint64_t kPackEpochTicks = 15u * static_cast<std::uint64_t>(kSimHz);
-
 inline constexpr float kWanderLegMetres =
-    15.0f * kWalkSpeedMps; // kPackEpochTicks / kSimHz × шаг ≈ 45.9 м
+    15.0f * kWalkSpeedMps; // 15 с × шаг ≈ 45.9 м
 
-// Нога моба по его скорости, а не по шагу жителя: 15 с × 2.7 = 40.5 м длиннее kAggroRadius
+// Нога моба по его скорости, а не по шагу жителя: 15 с × 2.7 = 40.5 м
 inline constexpr float kMobMedianSpeedMps = 2.7f;  // медиана speed_mps, mobs.csv (СИ)
 inline constexpr float kWanderLegMetresMob =
     15.0f * kMobMedianSpeedMps;  // 40.5 м

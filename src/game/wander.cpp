@@ -36,27 +36,10 @@ void agent_cell(const vec3& pos, int& cx, int& cy, int& cz) {
     cz = wrap_macro(static_cast<int>(std::floor(pos.z / kCellSize)));
 }
 
-RoomId pack_target_zone(std::uint8_t pack, std::uint64_t tick,
-                        std::uint32_t zones) {
-    // Ноль зон — бейк не построен или этаж пуст. Делить на него нельзя, а
-    // «цели нет» уже имеет имя.
-    if (zones == 0) return kNoRoom;
-    const std::uint32_t epoch = static_cast<std::uint32_t>(tick / kPackEpochTicks);
-    const std::uint32_t h =
-        hash_u32((static_cast<std::uint32_t>(pack) * 0x9e3779b9u) ^ hash_u32(epoch));
-    // `RoomId` нумерует с единицы (ноль занят `kNoRoom`), таблица зон — с нуля.
-    // Та же поправка на единицу, что у наряда ([game/ai.cpp] выбор зоны).
-    return static_cast<RoomId>(h % zones + 1u);
-}
-
 } // namespace
 
 std::uint32_t wander_init(Registry& reg, LayerId layer) {
-    struct Candidate {
-        Entity e;
-        std::uint8_t pack;
-    };
-    std::vector<Candidate> fresh;
+    std::vector<Entity> fresh;
 
     auto view = reg.view<const Transform>();
     for (auto e : view) {
@@ -67,19 +50,15 @@ std::uint32_t wander_init(Registry& reg, LayerId layer) {
             if (dec == Decider::None) continue;
         }
         if (reg.all_of<WanderTarget>(e)) continue;       // already wandering
-        std::uint8_t pack = 0;
         if (const MobRef* m = reg.try_get<const MobRef>(e)) {
             // Immobile mobs are architecture; giving them a destination would only
             // make them fight their own zero speed every pass.
             if (has_flag(kMobTable[m->kind].aiFlags, AiFlag::Immobile)) continue;
-            pack = m->pack;
         }
-        fresh.push_back(Candidate{e, pack});
+        fresh.push_back(e);
     }
 
-    for (const Candidate& c : fresh) {
-        reg.emplace<WanderTarget>(c.e, WanderTarget{kNoRoom, 0, c.pack});
-    }
+    for (const Entity e : fresh) reg.emplace<WanderTarget>(e);
     return static_cast<std::uint32_t>(fresh.size());
 }
 
@@ -164,12 +143,6 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
 
         WanderTarget& wt = view.get<WanderTarget>(e);
 
-        // Цель пачки выводится каждый проход, не запоминается: иначе члены в разных слотах разойдутся
-        if (wt.pack != 0) {
-            wt.zone = pack_target_zone(wt.pack, tick, zones.dist.zones);
-            ++out.packed;
-        }
-
         int cx, cy, cz;
         agent_cell(tr.pos, cx, cy, cz);
 
@@ -189,7 +162,7 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
         const bool arrived = (wt.zone != kNoRoom && myZone == wt.zone);
         if (arrived) ++out.arrived;
         if (wt.zone == kNoRoom || arrived) {
-            if (wt.pack == 0 && wt.cooldown == 0) {
+            if (wt.cooldown == 0) {
                 wt.zone = pick_leg_zone(zones, myZone, id, tick, mr != nullptr);
                 wt.cooldown = kRepathCooldown;
                 if (wt.zone == kNoRoom) ++out.unreachable;
@@ -210,7 +183,6 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
             body.half = half;
             body.myZone = myZone;
             body.wanderZone = wt.zone;
-            body.wanderPack = wt.pack;
             body.climbs = steer_climbs(reg, e);
             body.moveSpeed =
                 static_cast<float>(kMobTable[mr->kind].speedMmps) * 0.001f;
@@ -225,13 +197,12 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
                 }
             }
             BrainWordState localState{};
-            localState.words[1] = static_cast<std::uint32_t>(wt.zone);
             BrainRequest req;
             mobDecide(worldView, body, e, localState, req);
 
             if (req.edgeFail) {
                 ++out.edge;
-                if (req.dropZone) wt.zone = kNoRoom;
+                wt.zone = kNoRoom;
                 wt.cooldown = kRepathCooldown;
                 stop();
                 continue;
@@ -239,12 +210,12 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
             if (req.routeFail || req.stepUpFail) {
                 if (req.routeFail) ++out.unreachable;
                 else ++out.stepup;
-                if (req.dropZone) wt.zone = kNoRoom;
+                wt.zone = kNoRoom;
                 wt.cooldown = kRepathCooldown;
                 stop();
                 continue;
             }
-            if (wt.pack == 0 && req.steerRank == SteerRank::Walk) {
+            if (req.steerRank == SteerRank::Walk) {
                 const std::uint16_t zd = zones.dist.at(
                     static_cast<std::uint32_t>(myZone) - 1u,
                     static_cast<std::uint32_t>(wt.zone) - 1u);
@@ -269,7 +240,7 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
             myZone, wt.zone, steer_climbs(reg, e));
         if (st.fail == SteerFail::Edge) {
             ++out.edge;
-            if (wt.pack == 0) wt.zone = kNoRoom;
+            wt.zone = kNoRoom;
             wt.cooldown = kRepathCooldown;
             stop();
             continue;
@@ -278,19 +249,17 @@ WanderTick wander_step(Registry& reg, const MacroGrid& grid, NpcPool& pool,
             steer_stalled(reg, e, wt.zone)) {
             if (st.fail == SteerFail::NoRoute) ++out.unreachable;
             else ++out.stepup;
-            if (wt.pack == 0) wt.zone = kNoRoom;
+            wt.zone = kNoRoom;
             wt.cooldown = kRepathCooldown;
             stop();
             continue;
         }
-        if (wt.pack == 0) {
-            const std::uint16_t zd = zones.dist.at(
-                static_cast<std::uint32_t>(myZone) - 1u,
-                static_cast<std::uint32_t>(wt.zone) - 1u);
-            if (zd != kZoneUnreachable) {
-                out.zoneDistSum += zd;
-                ++out.zoneDistBodies;
-            }
+        const std::uint16_t zd = zones.dist.at(
+            static_cast<std::uint32_t>(myZone) - 1u,
+            static_cast<std::uint32_t>(wt.zone) - 1u);
+        if (zd != kZoneUnreachable) {
+            out.zoneDistSum += zd;
+            ++out.zoneDistBodies;
         }
 
         if (st.fail == SteerFail::NoBearing) {

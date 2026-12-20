@@ -55,22 +55,13 @@ int cell_dist_l1(int ax, int ay, int az, int bx, int by, int bz) {
 
 std::int32_t place_interest_adj(std::span<const std::int16_t, kVerbCount> decl,
                                 std::span<const std::int32_t, kVerbCount> sup,
-                                const DemandE3 demand[kVerbCount],
-                                VerbId* topVerb) {
+                                const DemandE3 demand[kVerbCount]) {
     std::int64_t acc = 0;
-    std::int64_t top = 0;
-    VerbId topV = static_cast<VerbId>(kVerbCount);
     for (std::size_t v = 0; v < kVerbCount; ++v) {
         const std::int64_t offer =
             static_cast<std::int64_t>(decl[v]) + static_cast<std::int64_t>(sup[v]);
-        const std::int64_t term = static_cast<std::int64_t>(demand[v]) * offer;
-        acc += term;
-        if (term > top) {
-            top = term;
-            topV = static_cast<VerbId>(v);
-        }
+        acc += static_cast<std::int64_t>(demand[v]) * offer;
     }
-    if (topVerb != nullptr) *topVerb = topV;
     return static_cast<std::int32_t>(acc / kDemandFull);
 }
 
@@ -239,7 +230,6 @@ std::int32_t place_cost(const FloorRooms& fr, RoomId id, int cx, int cy, int cz)
 
 struct PlacePick {
     RoomId room = kNoRoom;      // kNoRoom = ничего не обгоняет место под ногами
-    VerbId verb = static_cast<VerbId>(kVerbCount);
     std::int32_t score = 0;     // интерес − издержка
     std::int32_t cost = 0;      // издержка выбранного
     std::uint32_t judged = 0;   // СУЖДЕНИЙ комнат (комната в N бинах судится N раз)
@@ -255,18 +245,13 @@ PlacePick place_pick_impl(const FloorRooms& fr, const DemandE3 demand[kVerbCount
 
     std::int32_t best = carried != nullptr ? dot_e3(demand, carried) : 0;
     std::int32_t bestCost = 0;
-    VerbId bestVerb = static_cast<VerbId>(kVerbCount);
     const RoomId hereId = room_at(fr, cx, cy, cz);
     if (hereId != kNoRoom && hereId <= fr.features.size()) {
-        VerbId hereVerb = static_cast<VerbId>(kVerbCount);
         const std::int32_t hereNet =
             place_interest_adj(fr.room_declared(hereId), fr.room_supply(hereId),
-                               demand, &hereVerb) -
+                               demand) -
             place_crowd_cost(fr, hereId, cx, cy, cz);
-        if (hereNet > 0) {
-            best += hereNet;
-            bestVerb = hereVerb;
-        }
+        if (hereNet > 0) best += hereNet;
     }
 
     const std::int32_t top = dot_e3(demand, fr.maxOffer);
@@ -301,11 +286,9 @@ PlacePick place_pick_impl(const FloorRooms& fr, const DemandE3 demand[kVerbCount
                         }
                         ++out.judged;
                         const std::int32_t cost = place_cost(fr, id, cx, cy, cz);
-                        VerbId candVerb = static_cast<VerbId>(kVerbCount);
                         const std::int32_t score =
                             place_interest_adj(fr.room_declared(id),
-                                               fr.room_supply(id), demand,
-                                               &candVerb) -
+                                               fr.room_supply(id), demand) -
                             cost;
                         const bool better =
                             score > best ||
@@ -315,16 +298,12 @@ PlacePick place_pick_impl(const FloorRooms& fr, const DemandE3 demand[kVerbCount
                         if (!better) continue;
                         best = score;
                         bestCost = cost;
-                        bestVerb = candVerb;
                         out.room = id;
                     }
                 }
     }
     out.score = best;
     out.cost = out.room == kNoRoom ? 0 : bestCost;
-    // Ярлык осмыслен ровно тогда, когда есть пара: без комнаты не выиграл
-    // никто, и называть глагол места под ногами было бы ложью о решении.
-    out.verb = out.room == kNoRoom ? static_cast<VerbId>(kVerbCount) : bestVerb;
     return out;
 }
 
@@ -401,10 +380,7 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
         // входе (закон 2 room.h), а компонента живёт с телом.
         bool goalValid =
             (plan.room != kNoRoom && plan.room <= fr.features.size());
-        if (plan.room != kNoRoom && !goalValid) {
-            plan.room = kNoRoom;
-            plan.verb = static_cast<VerbId>(kVerbCount);
-        }
+        if (plan.room != kNoRoom && !goalValid) plan.room = kNoRoom;
 
         int tx = 0, ty = 0, tz = 0;
         bool haveTarget = false;
@@ -415,7 +391,6 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
             if (room_at(fr, cx, cy, cz) == plan.room) {
                 ++out.arrived;
                 plan.room = kNoRoom;
-                plan.verb = static_cast<VerbId>(kVerbCount);
                 plan.nextPickAt = stagger();
                 goalValid = false;
             } else if (!haveTarget) {
@@ -423,7 +398,6 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
                 ++out.noCell;
                 room_occupant_add(fr, plan.room, -1);
                 plan.room = kNoRoom;
-                plan.verb = static_cast<VerbId>(kVerbCount);
                 plan.nextPickAt = stagger();
                 ++out.idle;
                 continue;
@@ -450,8 +424,6 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
                 plan.nextPickAt = stagger();
                 if (pick.room != kNoRoom) {
                     plan.room = pick.room;
-                    plan.verb = pick.verb;  // ярлык пары — ЗАЧЕМ тело идёт
-                    ++plan.picks;
                     ++out.picked;
                     if (fr.room_cells(pick.room) <= 2u) ++out.pickedTight;
                     goalValid = (plan.room <= fr.features.size());
@@ -474,7 +446,6 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
             ++out.idle;
             continue;
         }
-        if (plan.verb < kVerbCount) ++out.byVerb[plan.verb];
 
         const RoomId myZone = zone_of_body(*zones, cx, cy, cz);
         if (myZone == kNoRoom) {

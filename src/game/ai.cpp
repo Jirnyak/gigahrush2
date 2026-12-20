@@ -422,27 +422,18 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
                 }
             }
             p.currentVerb = brain.currentVerb;
-            // Zeroed when hysteresis is off, so the two arms of the measurement
-            // differ in exactly the mechanism under test and nothing else.
-            p.stickinessAmount =
-                cfg.hysteresis ? stickiness_amount(brain.stateTimer) : 0.0f;
+            p.stickinessAmount = stickiness_amount(brain.stateTimer);
 
             const Needs needs = needs_row_for(pool, id);
             float scores[kVerbCount];
             score_verbs(p, needs, scores);
 
-            const std::uint8_t next = cfg.hysteresis
-                                          ? select_verb(scores, brain.currentVerb)
-                                          : select_verb_raw(scores);
+            const std::uint8_t next = select_verb(scores, brain.currentVerb);
             if (next != brain.currentVerb) {
-                if (brain.currentVerb != kVerbNone) {
-                    ++brain.switches;
-                    ++out.switches;
-                }
+                if (brain.currentVerb != kVerbNone) ++out.switches;
                 brain.currentVerb = next;
                 brain.stateTimer = 0.0f;
             }
-            ++brain.decisions;
             brain.nextDecisionAt = static_cast<float>(
                 now + static_cast<double>(cfg.rethinkBaseSec) +
                 static_cast<double>(rand01(channel_seed(idSeed, kRethinkChannel))) *
@@ -463,7 +454,6 @@ AiTick ai_step(Registry& reg, NpcPool& pool,
             BrainBodyView body;
             body.pos = tr.pos;
             body.idSeed = idSeed;
-            body.brainProfileId = pool.brain(id);
             body.currentVerb = brain.currentVerb;
             body.stateTimer = brain.stateTimer;
             body.myZone = zones != nullptr ? zone_of_body(*zones, cx, cy, cz) : kNoRoom;
@@ -758,7 +748,6 @@ std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
         body.foePos = ft->pos;
         body.foeEye = body_eye_at(reg, foe, ft->pos, gf);
         body.hasFoe = true;
-        body.brainProfileId = pool.brain(id);
         body.currentVerb = brain.currentVerb;
         body.stateTimer = brain.stateTimer;
         const float maxHp = static_cast<float>(pool.max_hp(id));

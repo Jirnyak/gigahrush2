@@ -22,14 +22,6 @@ namespace giga::game {
 // Ordinal into every verb-indexed vector (demand, offer, declared, price).
 using VerbId = std::uint8_t;
 
-// Б28 ЭТАП 1 (§1): род цели глагола — «что ищет» (решение владельца:
-// намерение = строка verbs.csv + что ищет).
-enum class VerbTarget : std::uint8_t {
-    None,
-    Npc,
-    Cell,
-};
-
 // Класс исполнения — как тело ведёт себя, исполняя глагол (план §1;
 // замена switch по IntentId в ai_step/ai_patrol_step/ai_fight_step).
 enum class VerbSteer : std::uint8_t {
@@ -392,41 +384,12 @@ inline constexpr std::uint16_t kVerbXp[kVerbCount] = {
     0,  // samosbor_end
 };
 
-// Б28 ЭТАП 1 (§1): словарь исполнения глагола — род цели («что ищет»),
-// класс исполнения (как ведёт себя тело), веса режима, TTL факта памяти,
+// Б28 ЭТАП 1 (§1): словарь исполнения глагола — класс исполнения (как
+// ведёт себя тело), веса режима, TTL факта памяти,
 // группа речи. Веса — ЦЕЛЫЕ литералы весовой функции score_intents как в
 // коде (план §1 «- urgent*30, - threat*42 ... по строкам»); суффикс _e3 —
 // из плана, деления на 1000 при чтении НЕТ. Отрицательный threat_w_e3
 // (patrol) означает, что угроза питает глагол, а не гасит его.
-inline constexpr VerbTarget kVerbTarget[kVerbCount] = {
-    VerbTarget::Cell,  // sleep
-    VerbTarget::Cell,  // eat
-    VerbTarget::Cell,  // drink
-    VerbTarget::Cell,  // toilet
-    VerbTarget::None,  // work
-    VerbTarget::None,  // heal
-    VerbTarget::None,  // trade
-    VerbTarget::None,  // store
-    VerbTarget::Npc,  // social
-    VerbTarget::None,  // shelter
-    VerbTarget::None,  // patrol
-    VerbTarget::None,  // wander
-    VerbTarget::None,  // nest
-    VerbTarget::Npc,  // hunt
-    VerbTarget::None,  // haul
-    VerbTarget::None,  // profit
-    VerbTarget::Npc,  // strike
-    VerbTarget::Npc,  // kill
-    VerbTarget::Npc,  // rob
-    VerbTarget::None,  // craft
-    VerbTarget::Npc,  // fulfil
-    VerbTarget::None,  // safety
-    VerbTarget::Npc,  // combat
-    VerbTarget::None,  // flee
-    VerbTarget::None,  // anomaly
-    VerbTarget::None,  // samosbor_end
-};
-
 inline constexpr VerbSteer kVerbSteer[kVerbCount] = {
     VerbSteer::None,  // sleep
     VerbSteer::None,  // eat

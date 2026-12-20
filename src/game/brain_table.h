@@ -58,24 +58,4 @@ inline const BrainTraits& brain_traits(std::uint8_t moduleId) {
     return kBrainTraits[i];
 }
 
-// CSV tokens — for the HUD, debug output and spawn profiles.
-inline constexpr const char* kBrainIds[kBrainCount] = {
-    "citizens",
-    "liquidators",
-    "cultists",
-    "scientists",
-    "wild",
-    "own",
-};
-
-// Display names — text for the player, never a lookup key.
-inline constexpr const char* kBrainNames[kBrainCount] = {
-    "Жильцы",
-    "Ликвидаторы",
-    "Культисты",
-    "Учёные",
-    "Дикие",
-    "Свои",
-};
-
 } // namespace giga::game

@@ -63,13 +63,11 @@ struct BrainBodyView {
     float hpFrac = 1.0f;
     RoomId myZone = kNoRoom;
     RoomId wanderZone = kNoRoom;
-    std::uint8_t brainProfileId = 0;
     std::uint8_t currentVerb = kVerbNone;
     std::uint8_t gunSockets = 0;
     std::uint8_t readyGunSockets = 0;
     std::uint8_t meleeSockets = 0;
     std::uint8_t heardDb = 0;
-    std::uint8_t wanderPack = 0;
     bool hasLook = false;
     bool hasFoe = false;
     bool hasAim = false;
@@ -86,7 +84,6 @@ struct BrainRequest {
     SteerRank steerRank = SteerRank::None;
     std::uint8_t triggerSockets = 0;
     bool hasSteer = false;
-    bool dropZone = false;
     bool offnav = false;
     bool edgeFail = false;
     bool routeFail = false;

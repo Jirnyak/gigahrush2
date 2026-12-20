@@ -13,7 +13,7 @@ namespace giga::game {
 void beast_decide(const BrainWorldView& world,
                   const BrainBodyView& body,
                   Entity self,
-                  BrainWordState& state,
+                  BrainWordState&,
                   BrainRequest& out) {
     if (body.hasFoe && world.steerPursue != nullptr) {
         const bool chaseStalled =
@@ -24,7 +24,6 @@ void beast_decide(const BrainWorldView& world,
             Target chase = target_hold();
             if (world.steerPursue(world.driverCtx, self, body.pos, toFoe, toFoe,
                                   body.moveSpeed, SteerRank::Chase, chase)) {
-                state.words[0] = static_cast<std::uint32_t>(world.tick);
                 out.hasSteer = true;
                 out.steerRank = SteerRank::Chase;
                 out.steerTarget = chase;
@@ -60,7 +59,6 @@ void beast_decide(const BrainWorldView& world,
 
     if (st.fail == SteerFail::Edge) {
         out.edgeFail = true;
-        out.dropZone = (body.wanderPack == 0u);
         out.hasSteer = true;
         out.steerRank = SteerRank::Walk;
         out.steerTarget = target_hold();
@@ -72,7 +70,6 @@ void beast_decide(const BrainWorldView& world,
     if (st.fail == SteerFail::NoRoute || st.fail == SteerFail::StepUp || stalled) {
         out.routeFail = (st.fail == SteerFail::NoRoute);
         out.stepUpFail = !out.routeFail;
-        out.dropZone = (body.wanderPack == 0u);
         out.hasSteer = true;
         out.steerRank = SteerRank::Walk;
         out.steerTarget = target_hold();
@@ -86,7 +83,6 @@ void beast_decide(const BrainWorldView& world,
         return;
     }
 
-    state.words[1] = static_cast<std::uint32_t>(body.wanderZone);
     out.hasSteer = true;
     out.steerRank = SteerRank::Walk;
     out.steerTarget = target_zone(body.wanderZone, body.moveSpeed);

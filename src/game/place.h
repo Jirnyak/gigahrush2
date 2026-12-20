@@ -29,8 +29,6 @@ inline constexpr std::int32_t kRoomCrowdCostPerExtra = kRoomBinEdge;
 
 struct ErrandPlan {
     RoomId room = kNoRoom;       // выбранное место; kNoRoom = цели нет
-    VerbId verb = static_cast<VerbId>(kVerbCount);
-    std::uint16_t picks = 0;     // сколько раз выбирал — телеметрия и соль стаггера
     float nextPickAt = 0.0f;
 };
 
@@ -49,7 +47,6 @@ struct PlaceTick {
     std::uint32_t offnav = 0;
     std::uint32_t idle = 0;        // тел без цели (делегируют wander_step)
     std::uint32_t serving = 0;
-    std::uint32_t byVerb[kVerbCount] = {};
     std::uint32_t judged = 0;      // Σ суждений комнат — ЦЕНА запроса числом
     std::uint32_t bins = 0;
     std::uint32_t zoneDistSum = 0;
@@ -79,4 +76,4 @@ PlaceTick place_errand_step(Registry& reg, NpcPool& pool, FloorRooms& fr,
 
 #include "core/row_law.h"
 
-GIGA_ROW_BYTES(giga::game::ErrandPlan, 12);
+GIGA_ROW_BYTES(giga::game::ErrandPlan, 8);

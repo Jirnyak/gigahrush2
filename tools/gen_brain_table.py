@@ -152,18 +152,6 @@ def main():
     w("    return kBrainTraits[i];")
     w("}")
     w("")
-    w("// CSV tokens — for the HUD, debug output and spawn profiles.")
-    w("inline constexpr const char* kBrainIds[kBrainCount] = {")
-    for row in rows:
-        w("    \"%s\"," % row["id"].strip())
-    w("};")
-    w("")
-    w("// Display names — text for the player, never a lookup key.")
-    w("inline constexpr const char* kBrainNames[kBrainCount] = {")
-    for row in rows:
-        w("    \"%s\"," % row["name"].strip())
-    w("};")
-    w("")
     w("} // namespace giga::game")
     w("")
 
