@@ -115,9 +115,10 @@ private:
                                               std::uint32_t seed) const;
 
     void embody_crowd(Registry& ecs, NpcPool& pool, const World& world,
-                      const FloorRooms& zones, int number, FloorRow& row,
-                      std::vector<Entity>& bodies, LayerId layer,
-                      NpcId& playerId, Entity& outPlayer);
+                      const FloorRooms& zones, const SpawnPoints& points,
+                      int number, FloorRow& row, std::vector<Entity>& bodies,
+                      LayerId layer, NpcId& playerId, Entity& outPlayer,
+                      std::uint64_t tick);
 
     void embody_mobs(Registry& ecs, const World& world, int number,
                      const FloorRow& row, const SpawnPoints& points,

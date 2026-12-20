@@ -11,6 +11,7 @@
 #include "game/body_pose.h"
 #include "game/combat.h"
 #include "game/embody.h"
+#include "game/faction.h"
 #include "game/fast_travel.h"
 #include "game/npc_ref.h"
 #include "game/settle.h"
@@ -67,12 +68,25 @@ MobKind mob_row_by_tier(std::uint8_t floorTier, std::uint32_t roll,
     return MobKind::Count;
 }
 
-vec3 place_foot(const World& world, Place at) {
+void place_cell_xyz(Place at, int c[3]) {
     const std::size_t cell = place_cell(at);
+    c[0] = static_cast<int>(cell % kMacroDim);
+    c[1] = static_cast<int>(cell / kMacroDim % kMacroDim);
+    c[2] = static_cast<int>(cell / kMacroDim / kMacroDim);
+}
+
+// шаг по списку точек около золотого сечения и взаимно прост с n: n тел занимают n разных точек
+std::uint32_t point_stride(std::uint32_t n) {
+    std::uint32_t stride = n * 618u / 1000u;
+    if (stride == 0) stride = 1;
+    while (std::gcd(stride, n) != 1u) ++stride;
+    return stride;
+}
+
+vec3 place_foot(const World& world, Place at) {
     const int atom = place_atom(at);
-    const int c[3] = {static_cast<int>(cell % kMacroDim),
-                      static_cast<int>(cell / kMacroDim % kMacroDim),
-                      static_cast<int>(cell / kMacroDim / kMacroDim)};
+    int c[3];
+    place_cell_xyz(at, c);
     const int a[3] = {atom % kSubDim, atom / kSubDim % kSubDim,
                       atom / kSubDim / kSubDim};
     const CellStep d = regime_down(world.gravity().effective_regime());
@@ -136,12 +150,63 @@ Entity emplace_mob(Registry& reg, LayerId layer, MobKind kind,
 
 } // namespace
 
-EmbodyCensus embody_points(Registry& reg, const World& world, LayerId layer,
+EmbodyCensus embody_points(Registry& reg, NpcPool* pool, const FloorRooms* rooms,
+                           const World& world, LayerId layer,
                            const SpawnPoints& pts, std::uint32_t first,
                            std::uint32_t last, const EmbodyOrder& order,
                            std::uint64_t tick, std::vector<Entity>& bodies) {
     EmbodyCensus census;
     if (last > pts.count) last = pts.count;
+
+    if (pool != nullptr && order.residentCount != 0) {
+        constexpr std::size_t kAnyLand = kSocietyCount + 1;
+        std::vector<std::uint32_t> land[kSocietyCount + 2];
+        for (std::uint32_t i = first; i < last; ++i) {
+            if (pts.at[i].who != SpawnWho::Resident) continue;
+            int c[3];
+            place_cell_xyz(pts.at[i].at, c);
+            std::size_t owner =
+                rooms != nullptr ? rooms->room_owner(room_at(*rooms, c[0], c[1], c[2]))
+                                 : 0u;
+            if (owner > kSocietyCount) owner = 0;
+            land[owner].push_back(i);
+            land[kAnyLand].push_back(i);
+        }
+        census.residentPoints = static_cast<std::uint32_t>(land[kAnyLand].size());
+        std::uint32_t taken[kSocietyCount + 2] = {};
+        for (std::uint32_t k = 0; k < order.residentCount; ++k) {
+            const NpcId id = order.residents[k];
+            const std::size_t own = static_cast<std::size_t>(pool->faction(id)) + 1u;
+            const std::size_t li = own <= kSocietyCount && !land[own].empty()
+                                       ? own
+                                       : (!land[0].empty() ? 0u : kAnyLand);
+            const std::uint32_t n = static_cast<std::uint32_t>(land[li].size());
+            if (n == 0) {
+                ++census.noPoint;
+                continue;
+            }
+            const std::uint32_t start =
+                hash2(order.seed ^ 0x72657369u, static_cast<std::uint32_t>(li)) % n;
+            const SpawnPoint& pt = pts.at[land[li][static_cast<std::size_t>(
+                (start + static_cast<std::uint64_t>(taken[li]) * point_stride(n)) %
+                n)]];
+            const bool seated = id == order.seated;
+            const Entity e = seated ? order.seatedBody : embody(reg, *pool, id, layer);
+            if (e == entt::null) continue;
+            ++taken[li];
+            reg.get<Transform>(e).pos = wrap_pos(
+                stand_centre(world, place_foot(world, pt.at),
+                             body_half_of(pool->height_mm(id))),
+                kWorldExtent);
+            bodies.push_back(e);
+            ++census.residents;
+            if (li == own) ++census.ownLand;
+            else if (li == 0) ++census.neutralLand;
+            else ++census.otherLand;
+            if (seated) census.seatedPlaced = true;
+        }
+    }
+
     std::vector<std::uint32_t> mobPoints;
     for (std::uint32_t i = first; i < last; ++i)
         if (pts.at[i].who == SpawnWho::Mob || pts.at[i].who == SpawnWho::MobRow)
@@ -150,10 +215,7 @@ EmbodyCensus embody_points(Registry& reg, const World& world, LayerId layer,
     census.mobPoints = n;
     if (n == 0) return census;
 
-    // шаг по списку точек около золотого сечения и взаимно прост с n: n тел занимают n разных точек
-    std::uint32_t stride = n * 618u / 1000u;
-    if (stride == 0) stride = 1;
-    while (std::gcd(stride, n) != 1u) ++stride;
+    const std::uint32_t stride = point_stride(n);
     const std::uint32_t start = hash_u32(order.seed ^ 0x6D6F6273u) % n;
 
     for (std::uint32_t k = 0; k < order.mobs; ++k) {
