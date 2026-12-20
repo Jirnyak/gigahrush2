@@ -8,6 +8,7 @@
 #include "game/effect.h"
 #include "sim/anchor.h"
 #include "sim/physics.h"
+#include "world/nav.h"
 #include "world/types.h"
 
 namespace giga::game {
@@ -15,6 +16,28 @@ namespace giga::game {
 static_assert(kWalkSpeedMps / (kContactFriction * kStdGravityMps2) > 0.55f &&
                   kWalkSpeedMps / (kContactFriction * kStdGravityMps2) < 0.65f,
               "вывод сцепления: шаг набирается около 0,6 с");
+
+namespace {
+
+float turn_gap(const ZoneNav& zones, const GravityFrame& gf, const vec3& pos,
+               const SteerStep& st, RoomId target) {
+    if (st.d >= 6) return 0.0f;
+    const int nx = wrap_macro(st.at.x + nav::kNavDir[st.d][0]);
+    const int ny = wrap_macro(st.at.y + nav::kNavDir[st.d][1]);
+    const int nz = wrap_macro(st.at.z + nav::kNavDir[st.d][2]);
+    const RoomId nextZone = zone_of_body(zones, nx, ny, nz);
+    if (nextZone != target &&
+        zone_walk_dir(zones, nextZone, target, nx, ny, nz, gf.pull ? gf.axis : -1) == st.d)
+        return 0.0f;
+    const int a = st.d >> 1;
+    const int nCell[3] = {nx, ny, nz};
+    const float p[3] = {pos.x, pos.y, pos.z};
+    const float gap = std::fabs(wrap_delta_f(
+        p[a], (static_cast<float>(nCell[a]) + 0.5f) * kCellSize, kWorldExtent));
+    return gap > kVoxelSize ? gap : kVoxelSize;
+}
+
+}
 
 GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
                      std::uint64_t tick, const GravityField* gravity,
@@ -182,8 +205,10 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             continue;
         }
         float legSpeed = speed;
-        if (st.turnDist > 0.0f && accel > 0.0f)
-            legSpeed = motor_speed(st.turnDist, kSimDt, accel, speed);
+        if (accel > 0.0f) {
+            const float gap = turn_gap(zones, gf, tr.pos, st, s.target.zone);
+            if (gap > 0.0f) legSpeed = motor_speed(gap, kSimDt, accel, speed);
+        }
         set_wish(climb, st.dir * legSpeed, legSpeed);
         ++out.led;
         ++out.byRank[rank];
