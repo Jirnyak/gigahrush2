@@ -268,6 +268,14 @@ struct StrikeForm {
 constexpr StrikeForm kBulletStrike{bullet_voice};
 constexpr StrikeForm kHandStrike{hand_voice};
 
+void strike_noise(const HitSinks& s, const vec3& at, CellType mat, std::int16_t dmg,
+                  const StrikeForm& form, Entity source) {
+    NoiseProfile np;
+    if (s.noise != nullptr && form.voice(mat, dmg, np))
+        noise_publish(*s.noise, s.layer, at, np,
+                      noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(source))));
+}
+
 bool prop_withstands(Registry& reg, const HitSinks& s, Entity prop, const vec3& at,
                      std::int16_t dmg, float energy, const StrikeForm& form, Entity source,
                      std::uint32_t seed) {
@@ -281,10 +289,7 @@ bool prop_withstands(Registry& reg, const HitSinks& s, Entity prop, const vec3& 
         carve_roll(carve_hash(seed, static_cast<std::uint32_t>(entt::to_integral(prop)), 0u),
                    strike_power(energy, 0.0f), material_hardness(mat)))
         return false;
-    NoiseProfile np;
-    if (s.noise != nullptr && form.voice(mat, dmg, np))
-        noise_publish(*s.noise, s.layer, at, np,
-                      noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(source))));
+    strike_noise(s, at, mat, dmg, form, source);
     return true;
 }
 
@@ -353,10 +358,7 @@ bool land_matter(const HitSinks& s, const MatterHit& h, const StrikeForm& form,
         emit_wall_impact_particles(*s.particles, h.at, h.normal, h.vel, h.mat, h.dmg, up,
                                    fxSeed);
     }
-    NoiseProfile np;
-    if (s.noise != nullptr && form.voice(h.mat, h.dmg, np))
-        noise_publish(*s.noise, s.layer, h.at, np,
-                      noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(source))));
+    strike_noise(s, h.at, h.mat, h.dmg, form, source);
     return carved;
 }
 
@@ -1227,6 +1229,8 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         bodyBinsBuilt = true;
     };
 
+    const HitSinks sinks{&bus, &stack.layer(layer), dirtyCells, carves, particles, noise,
+                         &stack.layer(layer).gravity(), boi, layer};
     for (auto e : reg.view<Projectile, Transform, Velocity>()) {
         Transform& tr = reg.get<Transform>(e);
         if (tr.layer != layer) continue;
@@ -1370,6 +1374,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                                         particle_row("spark"),
                                         static_cast<std::uint8_t>(6 + std::lround(6.0f * steel)),
                                         mat, rseed);
+                    strike_noise(sinks, tr.pos, mat, p.dmg, kBulletStrike, p.source);
                     continue;
                 }
             }
@@ -1394,8 +1399,6 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
     }
 
 
-    const HitSinks sinks{&bus, &stack.layer(layer), dirtyCells, carves, particles, noise,
-                         &stack.layer(layer).gravity(), boi, layer};
     std::uint32_t hits = 0;
     for (const Hit& h : resolved) {
         const std::uint32_t seed = static_cast<std::uint32_t>(tick) ^
