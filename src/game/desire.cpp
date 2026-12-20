@@ -5,7 +5,6 @@
 
 #include "core/rng.h"
 #include "ecs/components.h"
-#include "game/condition.h"
 #include "game/damage.h"
 #include "game/deed.h"
 #include "game/equip.h"
@@ -94,12 +93,6 @@ bool can_hand_over(const DesireCtx& c, const Desire& d, NpcHandle me) {
         return false;
     const ItemId item = item_of(d.what.object);
     if (!item_valid(item)) return false;
-    CondCtx cc;
-    cc.view = c.cond;
-    cc.self = CondWho{c.executor};
-    cc.item = item;
-    cc.amount = static_cast<std::int32_t>(d.what.amount);
-    if (!cond_eval(cc, kQuestTable[d.quest].success)) return false;
     const Inventory& inv = c.pool->inventory(npc_handle_id(me));
     return inventory_count(inv, item, hand_over_skip(inv, c.reg->try_get<const Equipped>(c.executor),
                                                      item)) >= d.what.amount;
@@ -117,25 +110,31 @@ struct StockAsk {
     std::uint16_t amount = 0;
 };
 
+bool asks(const QuestDef& quest, const ObjectRef& customer) {
+    return quest.customer.kind == ObjectKind::None || quest.customer == customer;
+}
+
 StockAsk desire_stock(const NpcPool& pool, NpcId id, std::uint32_t seed) {
     if (!pool.valid(id) || !pool.alive(id)) return {};
     const Inventory& inv = pool.inventory(id);
+    const ObjectRef me = record_ref(pool.handle(id));
+    const auto open = [&](const QuestDef& quest) {
+        const ItemId item = item_of(quest.what.object);
+        return quest.source == QuestSource::Stock && quest.what.amount > 0 &&
+               item_valid(item) && asks(quest, me) &&
+               inventory_count(inv, item) < quest.what.amount;
+    };
     std::size_t eligible = 0;
-    for (std::size_t i = 0; i < kQuestCount; ++i) {
-        const QuestDef& q = kQuestTable[i];
-        if (q.source != QuestSource::Stock || q.stockAmount == 0) continue;
-        const ItemId item = item_of_row(q.stockItemRow);
-        if (!item_valid(item) || inventory_count(inv, item) >= q.stockAmount) continue;
-        ++eligible;
-    }
+    for (const QuestDef& quest : kQuestTable)
+        if (open(quest)) ++eligible;
     if (eligible == 0) return {};
     std::size_t pick = static_cast<std::size_t>(seed) % eligible;
     for (std::size_t i = 0; i < kQuestCount; ++i) {
-        const QuestDef& q = kQuestTable[i];
-        if (q.source != QuestSource::Stock || q.stockAmount == 0) continue;
-        const ItemId item = item_of_row(q.stockItemRow);
-        if (!item_valid(item) || inventory_count(inv, item) >= q.stockAmount) continue;
-        if (pick-- == 0) return StockAsk{static_cast<QuestId>(i), item, q.stockAmount};
+        const QuestDef& quest = kQuestTable[i];
+        if (!open(quest)) continue;
+        if (pick-- == 0)
+            return StockAsk{static_cast<QuestId>(i), item_of(quest.what.object),
+                            static_cast<std::uint16_t>(quest.what.amount)};
     }
     return {};
 }
@@ -143,7 +142,9 @@ StockAsk desire_stock(const NpcPool& pool, NpcId id, std::uint32_t seed) {
 }
 
 static NeedAsk desire_need(const NpcPool& pool, NpcId id, std::uint32_t seed) {
-    if (!pool.valid(id) || !pool.alive(id)) return {};
+    if (!pool.valid(id) || !pool.alive(id) ||
+        !asks(kQuestTable[kQuestFromNeed], record_ref(pool.handle(id))))
+        return {};
     const Inventory& inv = pool.inventory(id);
     bool heal = false;
     bool food = false;
@@ -259,18 +260,19 @@ DesireTalk desire_talk(const DesireCtx& c) {
                          c.desires->rows.size());
             return out;
         }
+        const QuestDef& quest = kQuestTable[qid];
         Desire row;
         row.since = c.tick;
         row.customer = record_ref(customer);
         row.executor = me;
-        row.what = Deed{item_ref(target), amount, kVerbGive};
+        row.what = Deed{item_ref(target), amount, quest.what.verb};
         row.quest = qid;
         c.desires->rows.push_back(row);
         out.outcome = DesireOutcome::Asked;
         out.need = urgent;
         out.target = target;
         out.amount = amount;
-        out.xp = kQuestTable[row.quest].fulfilXp;
+        out.xp = quest.fulfilXp;
         return out;
     }
 

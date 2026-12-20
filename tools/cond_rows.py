@@ -3,7 +3,7 @@
 Атом пишется `[!]вид:роль:объект:n`. Вид и роль — перечислители `CondAtomKind` и
 `CondRole` из src/game/condition_atom.h в нижнем регистре. Виды до `BodyRungEnd` —
 вопросы ступени тел (их судит и читатель L7), после — ступени фракций. Читатель
-(перк, замок, разговор, сдача желания, контекст эффекта) объявляет, что он даёт
+(перк, замок, разговор, контекст эффекта) объявляет, что он даёт
 условию: роли, предмет `@item`, «сколько» `@n`, ярус, суд каждый тик — и `check`
 отказывает строке, которую он не сможет судить или не по карману тику. Второй копии
 разбора нет: читатели не ищут подстрок.
@@ -292,7 +292,6 @@ class Reader:
 PERK = Reader("a perk")
 LOCK = Reader("a lock", item=True)
 DIALOGUE = Reader("dialogue", roles=("Self", "Partner"))
-HAND_OVER = Reader("the hand-over", item=True, amount=True)
 EFFECT = Reader("an effect", body=True, tick=True)
 TRIGGER = Reader("a trigger", roles=())
 

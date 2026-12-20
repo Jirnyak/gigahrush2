@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Generate src/game/quest_table.h from data/quests.csv.
 
-ЖЕЛАНИЕ (CANON S34 Б11): строка — правило желания заказчика. `source` — кто
-заполняет пустые слоты строки (цель и «сколько»): `need` — острая нужда заказчика
-(src/game/desire.cpp). `success` — имя строки data/conditions.csv, её судят на
-исполнителе в момент сдачи; цель желания — `@item`, «сколько» — `@n`. `xp` — цена
-опыта деяния `fulfil` (data/verbs.csv), которое сдача публикует. `bonus` — надбавка
-к долгу заказчика сверх стоимости принесённого (value × сколько): долг исполнитель
-выбирает товаром заказчика в торге.
+ЖЕЛАНИЕ — фраза тела (BASIS 24): строка — «что» желания деянием и заказчик.
+`verb` — имя строки data/verbs.csv, у которого в желании есть исполнитель (сегодня
+`give` — сдача за столом сделки). `object` — `items:<id>` (адрес строки словаря, разбор —
+cond_rows.object_ref), `amount` — сколько; у строки `need` оба пусты: их заполняет
+острая нужда заказчика (src/game/desire.cpp). `customer` — пусто (просит любой
+собеседник) или `personas:<id>` (просит только эта анкета). `xp` — цена опыта деяния,
+которое сдача публикует. `bonus` — надбавка к долгу заказчика сверх стоимости
+принесённого (value × сколько): долг исполнитель выбирает товаром заказчика в торге.
 
 Читатель называет строку не по имени, а по источнику: строка с `source=need` одна,
 её номер — `kQuestFromNeed`. Вторая строка того же источника потребует селектора
@@ -27,12 +28,15 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "quests.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "quest_table.h")
 
-EXPECTED_COLS = ["id", "source", "success", "xp", "bonus", "note"]
+EXPECTED_COLS = ["id", "source", "verb", "object", "amount", "customer", "xp", "bonus",
+                 "note"]
 SOURCES = {
     "need": "QuestSource::Need",
     "stock": "QuestSource::Stock",
 }
 SINGLETON_SOURCES = {"need": "kQuestFromNeed"}
+EXECUTED_VERBS = ("give",)
+VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
 NO_QUEST = 0xFF
 
 
@@ -43,9 +47,10 @@ def die(msg):
 
 def main():
     try:
-        conds, _, _ = cond_rows.load()
+        tables = cond_rows.row_tables()
     except cond_rows.CondError as e:
-        die("conditions: %s" % e)
+        die("row tables: %s" % e)
+    verb_id = cond_rows.row_ids(VERBS_CSV)
 
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
@@ -74,26 +79,37 @@ def main():
                 die("%s: second row with source %r (first: %s) — singleton source "
                     "takes one row" % (qid, src, rows[by_source[src]]["id"]))
             by_source[src] = i
-        ok = (r["success"] or "").strip()
-        why = cond_rows.check(conds, ok, cond_rows.HAND_OVER)
-        if why:
-            die("%s: success %s" % (qid, why))
-        c = conds[ok]
-        stock_item, stock_amount = 0, 0
-        if src == "stock":
-            if c.item or c.amount:
-                die("%s: source 'stock' cannot use @item/@n in success %r" % (qid, ok))
-            bag_atoms = [a for a in c.atoms
-                         if a.kind == "Bag" and a.role == "Self" and not a.neg and a.n is not None]
-            if len(bag_atoms) != 1:
-                die("%s: source 'stock' needs exactly one positive bag:self:<item>:<n> "
-                    "atom in %r (got %d)" % (qid, ok, len(bag_atoms)))
-            if bag_atoms[0].row is None:
-                die("%s: source 'stock' bag atom in %r must name a concrete item" % (qid, ok))
-            stock_item = bag_atoms[0].row[1] + 1
-            stock_amount = bag_atoms[0].n
-            if not (1 <= stock_item <= 0xFFFF and 1 <= stock_amount <= 0xFFFF):
-                die("%s: stock target (%d, %d) out of u16" % (qid, stock_item, stock_amount))
+        verb = (r["verb"] or "").strip()
+        if verb not in EXECUTED_VERBS or verb not in verb_id:
+            die("%s: verb %r has no executor in the desire — %s"
+                % (qid, verb, ", ".join(EXECUTED_VERBS)))
+        obj_text = (r["object"] or "").strip()
+        amount_text = (r["amount"] or "").strip()
+        what_object, amount = "ObjectRef{}", 0
+        if src == "need":
+            if obj_text or amount_text:
+                die("%s: source 'need' fills object and amount itself — leave them empty"
+                    % qid)
+        else:
+            try:
+                what_object, table, _ = cond_rows.object_ref(obj_text, tables)
+            except cond_rows.CondError as e:
+                die("%s: %s" % (qid, e))
+            if table != cond_rows.ITEMS:
+                die("%s: object %r is not items:<id> — the hand-over carries items"
+                    % (qid, obj_text))
+            if not amount_text.isdigit() or not (1 <= int(amount_text) <= 0xFFFF):
+                die("%s: amount %r is not an integer in [1..65535]" % (qid, amount_text))
+            amount = int(amount_text)
+        cust_text = (r["customer"] or "").strip()
+        customer = "ObjectRef{}"
+        if cust_text:
+            try:
+                customer, table, _ = cond_rows.object_ref(cust_text, tables)
+            except cond_rows.CondError as e:
+                die("%s: %s" % (qid, e))
+            if table != cond_rows.RECORDS:
+                die("%s: customer %r is not personas:<id>" % (qid, cust_text))
         try:
             xp = int((r["xp"] or "").strip())
         except ValueError:
@@ -107,24 +123,16 @@ def main():
         if not (0 <= bonus <= 0xFFFF):
             die("%s: bonus %d out of u16" % (qid, bonus))
         note = (r["note"] or "").strip()
-        defs.append("    QuestDef{%d, %s, %du, %du, %du, %du},  // %s%s"
-                    % (c.index, SOURCES[src], xp, bonus, stock_item, stock_amount,
-                       qid, (": " + note) if note else ""))
+        defs.append("    QuestDef{Deed{%s, %du, %d}, %s, %du, %du, %s},  // %s%s"
+                    % (what_object, amount, verb_id[verb], customer, xp, bonus,
+                       SOURCES[src], qid, (": " + note) if note else ""))
         ids.append('    "%s",' % qid)
     for src, sym in SINGLETON_SOURCES.items():
         if src not in by_source:
             die("no row with source %r — %s has nothing to name" % (src, sym))
 
-    cond_width = None
-    cond_hdr = os.path.join(REPO, "src", "game", "condition_table.h")
-    with open(cond_hdr, encoding="utf-8") as fh:
-        m = re.search(r"using CondId = std::uint(\d+)_t;", fh.read())
-    if m is None:
-        die("condition_table.h: cannot read the CondId width — the sizeof "
-            "assert below would be a guess")
-    cond_width = int(m.group(1)) // 8
-    # CondId + QuestSource(u8) + 4 x u16, padded to the u16 alignment.
-    quest_def_size = (cond_width + 1 + 4 * 2 + 1) // 2 * 2
+    # Deed (16) + ObjectRef (8) + 2 x u16 + QuestSource (u8), padded to the u32 alignment.
+    quest_def_size = (16 + 8 + 2 * 2 + 1 + 3) // 4 * 4
 
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(
@@ -136,7 +144,7 @@ def main():
             "#include <cstddef>\n"
             "#include <cstdint>\n"
             "\n"
-            "#include \"game/condition_table.h\"\n"
+            "#include \"game/object_ref.h\"\n"
             "\n"
             "namespace giga::game {\n"
             "\n"
@@ -150,12 +158,11 @@ def main():
             "};\n"
             "\n"
             "struct QuestDef {\n"
-            "    CondId success;\n"
-            "    QuestSource source;\n"
+            "    Deed what;\n"
+            "    ObjectRef customer;\n"
             "    std::uint16_t fulfilXp;\n"
             "    std::uint16_t bonusValue;\n"
-            "    std::uint16_t stockItemRow;\n"
-            "    std::uint16_t stockAmount;\n"
+            "    QuestSource source;\n"
             "};\n"
             "static_assert(sizeof(QuestDef) == %d);\n"
             "\n"

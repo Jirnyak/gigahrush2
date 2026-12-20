@@ -69,7 +69,6 @@ CondCtx cond_ctx(const ConvContext& ctx) {
 
 DesireCtx desire_ctx(const ConvContext& ctx) {
     DesireCtx d;
-    d.cond = ctx.cond;
     d.reg = ctx.reg;
     d.pool = ctx.pool;
     d.desires = ctx.desires;

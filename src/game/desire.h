@@ -14,7 +14,6 @@
 namespace giga::game {
 
 class EventBus;
-struct CondView;
 
 struct Desire {
     std::uint64_t since = 0;
@@ -68,7 +67,6 @@ struct DesireTalk {
 };
 
 struct DesireCtx {
-    const CondView* cond = nullptr;
     Registry* reg = nullptr;
     NpcPool* pool = nullptr;
     Desires* desires = nullptr;
