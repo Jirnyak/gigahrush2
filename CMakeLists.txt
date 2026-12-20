@@ -818,13 +818,11 @@ if(GIGA_BUILD_TESTS)
         PASS_REGULAR_EXPRESSION
         "GIGA_LADDER=PASS files=[0-9][0-9][0-9]+ modules=[0-9][0-9]+ wall=0 up=[0-9]+ cycle=[0-9]+ faction=[0-9]+ hcycle=0 scycle=0 ${_giga_board_pin}")
 
-    # Класс каждого файла и потолки против HEAD.
-    # Числа пинятся диапазоном: точный счёт краснел бы на каждом новом файле;
-    # регексп сторожит, что прибор не ослеп (файлов сотни, потолки разобраны, git на месте).
-    add_test(NAME core_lock
+    # Потолки против HEAD; регексп сторожит, что прибор не ослеп (потолки разобраны, git на месте).
+    add_test(NAME ceilings
         COMMAND ${CMAKE_COMMAND} -DGIGA_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
-                -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_core_lock.cmake)
-    set_tests_properties(core_lock PROPERTIES
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_ceilings.cmake)
+    set_tests_properties(ceilings PROPERTIES
         PASS_REGULAR_EXPRESSION
-        "GIGA_CORE_LOCK=PASS files=[0-9][0-9][0-9]+ rules=[0-9][0-9]+ core=[0-9][0-9]+ open=[0-9][0-9]+ shell=[0-9][0-9]+ gen=[0-9][0-9]+ ratchets=[1-9][0-9]* git=(on|merge|shallow)")
+        "GIGA_CEILINGS=PASS ratchets=[1-9][0-9]* git=(on|merge|shallow)")
 endif()

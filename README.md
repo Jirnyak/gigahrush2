@@ -113,7 +113,7 @@
 
 `AGENTS.md` states that this README orchestrates the per-system docs.
 
-**Authority, in order.** [AGENTS.md](AGENTS.md) (hard rules, working method, `tools/core_boundary.txt`) →
+**Authority, in order.** [AGENTS.md](AGENTS.md) (hard rules, working method) →
 [CANON.md](CANON.md) (**эталон замысла, S1–S35** — всё судится относительно него, включая **S33 Лестница**: ациклический граф ступеней ядра и `src/game/` от каркаса `L0` к фракциям `L8` под гейтом `ctest ladder`, **S34 Базис**, **S35 Замок**)
 → the live code map `python3 tools/code_map.py` (code as it IS, derived from the include graph, never stored) →
 [markoaudit/plans/basis-cut-2026-12-17.md](markoaudit/plans/basis-cut-2026-12-17.md) (the single live core queue; the old `core-closure.md` is archived in `history/`), [NEXT_SESSION.md](NEXT_SESSION.md), [markoaudit/plans/INDEX.md](markoaudit/plans/INDEX.md), and [CONTINUE.md](CONTINUE.md).
