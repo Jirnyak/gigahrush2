@@ -41,7 +41,7 @@ EXPECTED_COLS = ["id", "name", "patience_e3", "need", "demand_weight_e3",
                  # Б28 ЭТАП 1 (§1): «намерение = строка + что ищет» + класс
                  # исполнения + веса режима + TTL памяти + группа речи.
                  "target", "steer", "base_w_e3", "urgent_w_e3",
-                 "threat_w_e3", "mem_ttl_s", "speech_group"]
+                 "threat_w_e3", "mem_ttl_s", "speech_group", "door"]
 
 # Род цели глагола.
 TARGETS = ["none", "npc", "cell"]
@@ -49,6 +49,10 @@ TARGETS = ["none", "npc", "cell"]
 STEERS = ["none", "to_zone", "away", "pursue"]
 # Группа для speech_situation (план §1).
 SPEECH_GROUPS = ["none", "fear", "care", "work", "alarm", "smalltalk"]
+# Дверь исполнения записи плана с этим глаголом (BASIS 23: дверь у глагола одна):
+# none — запись только ложится фактом; anomaly — идущая запись каждый тик зовёт модуль
+# аномалии. Словарь закрыт: новое значение — словом владельца.
+DOORS = ["none", "anomaly"]
 
 # Битовая маска нужд (lockstep с NeedBit в src/game/needs.h — place.cpp
 # проверяет совпадение static_assert'ами).
@@ -147,7 +151,7 @@ def main():
                 die("%r: %s %d out of [%d, %d]" % (vid, col, val, lo, hi))
         # Б28 ЭТАП 1: цель, класс исполнения, веса режима, TTL памяти, группа речи.
         for col, allowed in (("target", TARGETS), ("steer", STEERS),
-                             ("speech_group", SPEECH_GROUPS)):
+                             ("speech_group", SPEECH_GROUPS), ("door", DOORS)):
             tok = (row[col] or "").strip()
             if tok not in allowed:
                 die("%r: %s %r is not one of %s"
@@ -214,6 +218,11 @@ def main():
     w("enum class VerbSpeechGroup : std::uint8_t {")
     for g in SPEECH_GROUPS:
         w("    %s," % camel(g))
+    w("};")
+    w("")
+    w("enum class VerbDoor : std::uint8_t {")
+    for d in DOORS:
+        w("    %s," % camel(d))
     w("};")
     w("")
     for i, row in enumerate(rows):
@@ -331,6 +340,11 @@ def main():
     w("inline constexpr VerbSpeechGroup kVerbSpeechGroup[kVerbCount] = {")
     for row in rows:
         w("    VerbSpeechGroup::%s,  // %s" % (camel((row["speech_group"] or "none").strip()), row["id"].strip()))
+    w("};")
+    w("")
+    w("inline constexpr VerbDoor kVerbDoor[kVerbCount] = {")
+    for row in rows:
+        w("    VerbDoor::%s,  // %s" % (camel(row["door"].strip()), row["id"].strip()))
     w("};")
     w("")
     w("// «Нет назначенного глагола» — 0xFF-стиль прежнего kIntentNone (решение")

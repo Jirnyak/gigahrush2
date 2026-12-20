@@ -53,7 +53,7 @@ bool Chronicle::put(const Fact& in) {
 }
 
 bool Chronicle::plan(const Fact& in) {
-    if (fact_window_ticks(in.what.verb) == 0) return false;
+    if (in.what.verb >= kVerbCount) return false;
     if (ring_.empty()) init();
     if (planCount_ >= kPlanCapacity) return false;
     Fact& r = plan_[planCount_++];

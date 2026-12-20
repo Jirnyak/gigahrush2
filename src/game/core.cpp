@@ -129,7 +129,8 @@ void step_lamp_levels(Core& c) {
 }
 
 bool anomaly_runs_here(const Fact& r, int floor, std::uint64_t now) {
-    return r.what.verb == kVerbAnomaly && r.floor == floor &&
+    return r.what.verb < kVerbCount && kVerbDoor[r.what.verb] == VerbDoor::Anomaly &&
+           r.floor == floor &&
            r.what.object.kind == ObjectKind::Anomaly && r.what.object.id < kAnomalyCount &&
            r.cell < kMacroCells && fact_running(r, now);
 }

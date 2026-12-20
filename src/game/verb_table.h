@@ -49,6 +49,11 @@ enum class VerbSpeechGroup : std::uint8_t {
     Smalltalk,
 };
 
+enum class VerbDoor : std::uint8_t {
+    None,
+    Anomaly,
+};
+
 inline constexpr VerbId kVerbSleep = 0;  // канон S13.5
 inline constexpr VerbId kVerbEat = 1;  // канон S13.5
 inline constexpr VerbId kVerbDrink = 2;  // реф npc_utility: жажда чуть острее голода
@@ -595,6 +600,35 @@ inline constexpr VerbSpeechGroup kVerbSpeechGroup[kVerbCount] = {
     VerbSpeechGroup::Fear,  // flee
     VerbSpeechGroup::None,  // anomaly
     VerbSpeechGroup::None,  // samosbor_end
+};
+
+inline constexpr VerbDoor kVerbDoor[kVerbCount] = {
+    VerbDoor::None,  // sleep
+    VerbDoor::None,  // eat
+    VerbDoor::None,  // drink
+    VerbDoor::None,  // toilet
+    VerbDoor::None,  // work
+    VerbDoor::None,  // heal
+    VerbDoor::None,  // trade
+    VerbDoor::None,  // store
+    VerbDoor::None,  // social
+    VerbDoor::None,  // shelter
+    VerbDoor::None,  // patrol
+    VerbDoor::None,  // wander
+    VerbDoor::None,  // nest
+    VerbDoor::None,  // hunt
+    VerbDoor::None,  // haul
+    VerbDoor::None,  // profit
+    VerbDoor::None,  // strike
+    VerbDoor::None,  // kill
+    VerbDoor::None,  // rob
+    VerbDoor::None,  // craft
+    VerbDoor::None,  // fulfil
+    VerbDoor::None,  // safety
+    VerbDoor::None,  // combat
+    VerbDoor::None,  // flee
+    VerbDoor::Anomaly,  // anomaly
+    VerbDoor::None,  // samosbor_end
 };
 
 // «Нет назначенного глагола» — 0xFF-стиль прежнего kIntentNone (решение
