@@ -79,6 +79,142 @@ void step_nav(Core& c) {
                  static_cast<double>(f.nav.resident_bytes()) / (1024.0 * 1024.0));
 }
 
+float ms_since(std::chrono::steady_clock::time_point t0);
+bool floor_up_entities(Core& c, LayerId layer, int floor);
+void floor_up_doors_nav(Core& c, LayerId layer, int floor, const FloorRow& row,
+                        bool restored, bool lightAsync);
+
+std::uint8_t lift_cabin_coord(const FloorColumn& floors, int floor, int hub) {
+    const FloorRow* row = floors.at(floor);
+    if (hub < 0 || row == nullptr) return kArrivalCoord;
+    return static_cast<std::uint8_t>(lift_entrance(row->kind, floor, hub, row->seed).h);
+}
+
+const MaskGroup* lift_leaf(const ActiveFloor& f, int hub) {
+    if (hub < 0 || hub >= kFastHubsPerFloor || f.doors.lift[hub] == kNoPortal)
+        return nullptr;
+    return &f.doors.list[f.doors.lift[hub]];
+}
+
+// порядок — ловушка: этаж отправления сворачивается после ухода груза кабины и до подъёма вещей назначения, назначение готовится до прибытия груза
+void lift_swap(Core& c) {
+    ActiveFloor& f = c.floor;
+    Tower& t = c.tower;
+    LiftState& l = f.lift;
+    const auto t0 = std::chrono::steady_clock::now();
+    const int fromFloor = f.number;
+    const LayerId fromLayer = f.layer;
+    const int dst = l.dstFloor;
+    const int hub = l.hub;
+    const LayerId dstLayer = l.swapLayer;
+    if (dstLayer == fromLayer ||
+        !c.streamer.cabin_depart(f.stack, t.registry, f.reg, t.pool, f.player, fromFloor,
+                                 hub, lift_cabin_coord(t.floors, fromFloor, hub), l.cargo,
+                                 &f.noise)) {
+        c.streamer.keep_only(f.stack, t.registry, f.reg, t.pool, fromFloor);
+        if (const MaskGroup* leaf = lift_leaf(f, hub))
+            door_open(world_of(c), *leaf, f.doorDirty);
+        std::fprintf(stderr,
+                     "[lift] отказ поездки %d -> %d: ездок не уехал, этаж назначения "
+                     "выгружен\n",
+                     fromFloor, dst);
+        l.phase = LiftPhase::Idle;
+        return;
+    }
+    core_floor_fold(c, true);
+    f.nav.forget_live_graph();
+    l.restored = floor_up_entities(c, dstLayer, dst);
+    const RideResult ride =
+        c.streamer.cabin_arrive(f.stack, t.registry, f.reg, t.pool, l.cargo, dst, hub,
+                                lift_cabin_coord(t.floors, dst, hub), &f.noise);
+    c.streamer.keep_only(f.stack, t.registry, f.reg, t.pool, dst);
+    std::fprintf(stderr,
+                 "[lift] кабина %d -> %d (хаб %d): груз %zu (тел %u, прочего %u, из них "
+                 "мобов %u); этаж %d записан со своего слоя %u\n",
+                 fromFloor, dst, hub, l.cargo.e.size(), ride.movedBodies, ride.movedOther,
+                 ride.movedMobs, fromFloor, static_cast<unsigned>(fromLayer));
+    f.doorDirty.clear();
+    f.player = ride.player;
+    f.number = ride.floor;
+    if (hub >= 0) t.fastTravel.unlock(f.number);
+    noise_clear(f.noise);
+    f.layer = f.reg.get<const Transform>(f.player).layer;
+    l.swapLayer = f.layer;
+    std::fprintf(stderr, "[lift] swap: refresh+cabin %.0f ms (moved %u)\n",
+                 static_cast<double>(ms_since(t0)), ride.movedTotal);
+    l.phase = LiftPhase::DoorsNav;
+}
+
+void step_lift(Core& c) {
+    ActiveFloor& f = c.floor;
+    Tower& t = c.tower;
+    LiftState& l = f.lift;
+    const std::uint64_t now = tick_of(c);
+    if (l.phase == LiftPhase::Idle && l.wantFloor != FloorRegistry::kNoFloor) {
+        const int dst = l.wantFloor;
+        const int hub = l.wantHub;
+        l.wantFloor = FloorRegistry::kNoFloor;
+        l.wantHub = -1;
+        std::function<void()> job;
+        if (dst == f.number ||
+            !c.streamer.prebuild_begin(f.stack, t.registry, dst, job)) {
+            std::fprintf(stderr,
+                         "[lift] отказ поездки %d -> %d: этаж назначения не строится\n",
+                         f.number, dst);
+        } else {
+            if (const MaskGroup* leaf = lift_leaf(f, hub))
+                door_close(world_of(c), *leaf, f.reg, f.layer, f.doorDirty);
+            f.nav.start_prebuild(std::move(job));
+            l.phase = LiftPhase::Prebuilding;
+            l.fromFloor = f.number;
+            l.dstFloor = dst;
+            l.hub = hub;
+            l.t0 = now;
+        }
+    } else if (l.phase == LiftPhase::Prebuilding && f.nav.take_prebuilt()) {
+        const NpcRef* ref =
+            f.reg.valid(f.player) ? f.reg.try_get<const NpcRef>(f.player) : nullptr;
+        NpcId rider = ref != nullptr ? ref->id : kInvalidNpc;
+        c.streamer.prebuild_finish(f.stack, t.registry, f.reg, t.pool, rider, now);
+        l.swapLayer = t.registry.layer_at(l.dstFloor);
+        if (l.swapLayer == kInvalidLayer) {
+            c.streamer.prebuild_cancel();
+            l.phase = LiftPhase::Idle;
+        } else {
+            l.phase = LiftPhase::Seam;
+            l.seamSynced = !l.handoff;
+        }
+    } else if (l.phase == LiftPhase::Seam && l.seamSynced) {
+        lift_swap(c);
+    } else if (l.phase == LiftPhase::DoorsNav) {
+        const auto t0 = std::chrono::steady_clock::now();
+        World& w = world_of(c);
+        if (const FloorRow* row = t.floors.at(f.number))
+            floor_up_doors_nav(c, f.layer, f.number, *row, l.restored, true);
+        if (const MaskGroup* leaf = lift_leaf(f, l.hub)) {
+            l.arrivalDirt.clear();
+            door_close(w, *leaf, f.reg, f.layer, l.arrivalDirt);
+            core_geometry_changed(c, GeomWriter::Door, f.layer, l.arrivalDirt, 0xD00Du);
+        }
+        (void)place_body_safely(f.reg, w, f.player);
+        std::fprintf(stderr, "[lift] swap: doors+nav %.0f ms\n",
+                     static_cast<double>(ms_since(t0)));
+        l.phase = LiftPhase::Upload;
+        l.uploaded = !l.handoff;
+    } else if (l.phase == LiftPhase::Upload && l.uploaded) {
+        l.phase = LiftPhase::WaitFresh;
+    } else if (l.phase == LiftPhase::WaitFresh && f.nav.ready() && !l.shellHold &&
+               now - l.t0 >= elevator_ride_ticks(l.fromFloor, l.dstFloor)) {
+        l.phase = LiftPhase::Idle;
+        if (const MaskGroup* leaf = lift_leaf(f, l.hub))
+            door_open(world_of(c), *leaf, f.doorDirty);
+        std::fprintf(stderr, "[lift] ride to %d: %llu ticks cabin-to-doors (baked+woken)\n",
+                     f.number, static_cast<unsigned long long>(now - l.t0));
+    }
+    f.witnessHold = l.phase == LiftPhase::Seam || l.phase == LiftPhase::DoorsNav ||
+                    l.phase == LiftPhase::Upload;
+}
+
 void step_deed_xp(Core& c) {
     deed_xp_step(c.floor.reg, c.tower.pool, c.floor.bus);
 }
@@ -708,6 +844,7 @@ struct FloorStepRow {
 
 constexpr FloorStepRow kFloorSteps[] = {
     {"nav", step_nav},
+    {"lift", step_lift},
     {"deed_xp", step_deed_xp},
     {"witness", step_witness},
     {"supply", step_supply},
@@ -840,6 +977,26 @@ bool floor_up_entities(Core& c, LayerId layer, int floor) {
                  "bake + static table)\n",
                  static_cast<double>(ms_since(t0)));
     return restored;
+}
+
+void floor_up_doors_nav(Core& c, LayerId layer, int floor, const FloorRow& row,
+                        bool restored, bool lightAsync) {
+    ActiveFloor& f = c.floor;
+    World& w = f.stack.layer(layer);
+    rooms_supply_rebuild(f.rooms, f.reg, layer);
+    floor_places_print(f.reg, f.rooms, layer, floor);
+    floor_declare_doors(f.doors, floor, row.kind, row.seed);
+    if (!restored) f.doorDirtyBuiltLayer = layer;
+    floor_dress_lift_portals(f.reg, w, f.doors, floor, row.kind, row.seed, layer,
+                             f.doorDirtyBuilt, !restored);
+    f.nav.set_light_table(f.lights.table.lamps.data(), f.lights.table.lamps.size(),
+                          kLightVisCellSlots, f.lights.tableGen);
+    f.nav.start_fresh(w.grid(), row.kind, floor, &f.rooms, w.gravity().regime, lightAsync,
+                      &f.doors);
+    f.navWaitFresh = !lightAsync;
+    f.nav.sync_sound_doors(w, f.doors);
+    std::fprintf(stderr, "[nav] bake begins: nav holds %.1f MiB\n",
+                 static_cast<double>(f.nav.resident_bytes()) / (1024.0 * 1024.0));
 }
 
 } // namespace
@@ -1007,20 +1164,7 @@ FloorUp core_floor_up(Core& c, int floor, NpcId seat) {
     World& w = f.stack.layer(layer);
     pult_from_look(f.reg, f.player, steer_frame_of(&w.gravity()));
     up.restored = floor_up_entities(c, layer, floor);
-    rooms_supply_rebuild(f.rooms, f.reg, layer);
-    floor_places_print(f.reg, f.rooms, layer, floor);
-    floor_declare_doors(f.doors, floor, row->kind, row->seed);
-    if (!up.restored) f.doorDirtyBuiltLayer = layer;
-    floor_dress_lift_portals(f.reg, w, f.doors, floor, row->kind, row->seed, layer,
-                             f.doorDirtyBuilt, !up.restored);
-    f.nav.set_light_table(f.lights.table.lamps.data(), f.lights.table.lamps.size(),
-                          kLightVisCellSlots, f.lights.tableGen);
-    f.nav.start_fresh(w.grid(), row->kind, floor, &f.rooms, w.gravity().regime, false,
-                      &f.doors);
-    f.navWaitFresh = true;
-    f.nav.sync_sound_doors(w, f.doors);
-    std::fprintf(stderr, "[nav] bake begins: nav holds %.1f MiB\n",
-                 static_cast<double>(f.nav.resident_bytes()) / (1024.0 * 1024.0));
+    floor_up_doors_nav(c, layer, floor, *row, up.restored, false);
     f.layer = layer;
     return up;
 }

@@ -197,7 +197,4 @@ void draw_game_ui_dispatch(GameUiDispatchCtx& ctx);
 void sync_mouse_capture(InputState& input, SDL_Window* window, bool on);
 game::InteractId craft_station_under_aim(const Registry& reg,
                                          const game::Focus& focus);
-std::uint8_t lift_cabin_coord(const game::FloorColumn& floors, int floorNo,
-                              int hub);
-
 }

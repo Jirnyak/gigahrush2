@@ -526,6 +526,7 @@ int main(int argc, char** argv) {
 
     Entity& player = core.floor.player;
     LayerId& activeLayer = core.floor.layer;
+    core.floor.lift.handoff = true;
     LayerId mediumLayer = kInvalidLayer;
     CameraMatrices lastCamMat{};
     std::vector<std::uint32_t> seamSyncMasks, seamSyncPages;
@@ -1281,10 +1282,6 @@ int main(int argc, char** argv) {
                 const CameraMatrices bubble = compute_camera(reg, 1.0f);
                 giga::presence_set_centers(&bubble.eye, bubble.valid ? 1u : 0u);
             }
-            core.floor.witnessHold =
-                liftRide.phase == giga::app::LiftRide::SwapRefresh ||
-                liftRide.phase == giga::app::LiftRide::SwapDoorsNav ||
-                liftRide.phase == giga::app::LiftRide::SwapUpload;
             if (reg.valid(player)) {
                 const Entity camE = camera_entity(reg);
                 const Anchor* seat = camE != entt::null ? reg.try_get<const Anchor>(camE) : nullptr;
@@ -1775,11 +1772,9 @@ int main(int argc, char** argv) {
                             static_cast<UiDispatchCb*>(u)->con);
                     },
                 .startLiftRide =
-                    [](void* u, int dst, int hub, bool deferFallback) -> bool {
+                    [](void* u, int dst, int hub, bool) -> bool {
                         auto* cb = static_cast<UiDispatchCb*>(u);
-                        return giga::app::start_lift_ride(cb->save, cb->lift,
-                                                          dst, hub,
-                                                          deferFallback);
+                        return giga::app::start_lift_ride(cb->save, dst, hub);
                     },
                 .drawSettingsPage =
                     [](void* u) { static_cast<UiDispatchCb*>(u)->drawSettings(); }};
@@ -1837,7 +1832,7 @@ int main(int argc, char** argv) {
             .shotLift = shotLift,
             .shotLiftWanted = shotLiftWanted,
             .mirrorVerify = mirrorVerify,
-            .liftIdle = liftRide.phase == giga::app::LiftRide::Idle,
+            .liftIdle = giga::app::lift_idle(saveCtx),
             .cbUser = &frameCb,
             .syncSeam =
                 [](void* u, LayerId l, bool keep) {
@@ -1847,9 +1842,7 @@ int main(int argc, char** argv) {
             .startLiftRide =
                 [](void* u, int dst, int hub) -> bool {
                     auto* cb = static_cast<FrameBridgeCb*>(u);
-                    (void)giga::app::start_lift_ride(cb->save, cb->lift, dst,
-                                                     hub);
-                    return cb->lift.phase == giga::app::LiftRide::Prebuilding;
+                    return giga::app::start_lift_ride(cb->save, dst, hub);
                 }};
         giga::app::render_frame_prep_physics(renderState, rfCtx);
         if (giga::app::render_frame_record(renderState, rfCtx)) {
@@ -1911,7 +1904,7 @@ int main(int argc, char** argv) {
     if (!autoStand && !shotPath &&
         (shell.screen == AppScreen::Playing ||
          shell.screen == AppScreen::Pause) &&
-        liftRide.phase == giga::app::LiftRide::Idle && reg.valid(player) &&
+        giga::app::lift_idle(saveCtx) && reg.valid(player) &&
         reg.all_of<Controller>(player)) {
         (void)giga::app::save_run_now(saveCtx, liftRide,
                                       giga::app::AutosaveReason::CleanExit);

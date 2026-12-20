@@ -66,28 +66,11 @@ class FloorIoState;
 class LightBridgeState;
 class ParticleBridgeState;
 
-enum class LiftRide : std::uint8_t {
-    Idle,
-    Prebuilding,
-    SwapRefresh,
-    SwapDoorsNav,
-    SwapUpload,
-    WaitFresh
-};
-
 struct LiftRideState {
-    LiftRide phase = LiftRide::Idle;
-    int fromFloor = 0;
-    int dstFloor = 0;
-    int hub = -1;
-    std::uint64_t t0 = 0;
-    LayerId swapLayer = kInvalidLayer;
     bool arrivedRestored = false;
     bool rideAutosaveArmed = false;
     bool rideAutosaveAlive = false;
     game::SaveState rideAutosaveSnap{};
-    game::CabinCargo cargo{};
-    std::vector<std::uint32_t> arrivalDirt;
 };
 
 struct SaveBridgeCtx {
@@ -240,15 +223,8 @@ void land_armed_autosave(SaveBridgeCtx& ctx, LiftRideState& lift);
 void leave_current_floor(SaveBridgeCtx& ctx, LiftRideState& lift,
                          LayerId leaveLayer);
 
-bool arrive_after_ride(SaveBridgeCtx& ctx, LiftRideState& lift,
-                       game::RideResult ride, int landHub,
-                       bool refreshed = false);
-
-bool do_ride(SaveBridgeCtx& ctx, LiftRideState& lift, int target,
-             int landHub = -1);
-
-bool start_lift_ride(SaveBridgeCtx& ctx, LiftRideState& lift, int dst, int hub,
-                     bool deferFallback = false);
+bool lift_idle(const SaveBridgeCtx& ctx);
+bool start_lift_ride(SaveBridgeCtx& ctx, int dst, int hub);
 
 void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
                       bool enterPlaying);

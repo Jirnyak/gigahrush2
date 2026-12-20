@@ -88,14 +88,6 @@ game::InteractId craft_station_under_aim(const Registry& reg,
     return game::kNoInteract;
 }
 
-std::uint8_t lift_cabin_coord(const game::FloorColumn& floors, int floorNo,
-                              int hub) {
-    const game::FloorRow* row = floors.at(floorNo);
-    if (hub < 0 || row == nullptr) return game::kArrivalCoord;
-    return static_cast<std::uint8_t>(
-        game::lift_entrance(row->kind, floorNo, hub, row->seed).h);
-}
-
 namespace {
 
 void remap_slot_index(std::uint8_t& ref, const int (&oldToNew)[game::kInvSlots]) noexcept {

@@ -222,35 +222,10 @@ void schedule_ride_autosave(SaveBridgeCtx& ctx, LiftRideState& lift) {
     lift.rideAutosaveArmed = true;
 }
 
-LayerId arrive_head(SaveBridgeCtx& ctx, game::RideResult ride, int landHub) {
-    if (!ride.moved) return kInvalidLayer;
-    ctx.doorDirty.clear();
-    ctx.player = ride.player;
-    ctx.currentFloor = ride.floor;
-    if (landHub >= 0) ctx.fastTravel.unlock(ctx.currentFloor);
-    game::record_floor(ctx.ledger, ctx.currentFloor);
-    const LayerId pl = ctx.reg.get<const Transform>(ctx.player).layer;
-    game::noise_clear(ctx.noiseField);
-    stop_spatial_audio(ctx);
-    ctx.activeLayer = pl;
-    crash_log_set_floor_seed(
-        ctx.tower.floors.seed_of(ctx.currentFloor));
-    return ctx.activeLayer;
-}
-
 // Б14/З11 шаг 1: одна копия прибытия вместо четырёх. Заселение уже случилось
 // при загрузке модуля — прибытие телам их записи оставляет, респавна нет.
 void arrive_settle(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl) {
     lift.arrivedRestored = floor_entity_half(ctx, nl, ctx.currentFloor);
-}
-
-void arrive_refresh(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl) {
-    const auto tR0 = std::chrono::steady_clock::now();
-    arrive_settle(ctx, lift, nl);
-    const auto tR1 = std::chrono::steady_clock::now();
-    std::fprintf(stderr,
-                 "[entry] refresh: rooms+entities %.0f ms\n",
-                 elapsed_ms(tR0, tR1));
 }
 
 void arrive_doors_nav(SaveBridgeCtx& ctx, const LiftRideState& lift, LayerId nl,
@@ -296,49 +271,11 @@ void arrive_upload(SaveBridgeCtx& ctx, LiftRideState& lift, LayerId nl,
             ctx.verletPass, ctx.streamer.antourage_at_layer(ctx.registry, nl));
     }
     const auto tU2 = std::chrono::steady_clock::now();
-    game::place_body_safely(ctx.reg, ctx.stack.layer(nl), ctx.player);
-    const auto tU3 = std::chrono::steady_clock::now();
     schedule_ride_autosave(ctx, lift);
-    const auto tU4 = std::chrono::steady_clock::now();
+    const auto tU3 = std::chrono::steady_clock::now();
     std::fprintf(stderr,
-                 "[entry] upload: mirror %.0f | props+wires %.0f | "
-                 "place %.0f | save-snap %.0f ms\n",
-                 elapsed_ms(tU0, tU1), elapsed_ms(tU1, tU2),
-                 elapsed_ms(tU2, tU3), elapsed_ms(tU3, tU4));
-}
-
-// порядок — ловушка: этаж отправления пишется после ухода груза кабины и до переобъявления комнат, назначение готовится до прибытия груза
-game::RideResult lift_swap(SaveBridgeCtx& ctx, LiftRideState& lift, int dst,
-                           int hub) {
-    const int fromFloor = ctx.currentFloor;
-    const LayerId fromLayer = ctx.activeLayer;
-    const LayerId dstLayer = ctx.registry.layer_at(dst);
-    game::RideResult ride;
-    ride.player = ctx.player;
-    ride.floor = fromFloor;
-    ride.layer = fromLayer;
-    if (dstLayer == kInvalidLayer || dstLayer == fromLayer ||
-        !ctx.streamer.cabin_depart(
-            ctx.stack, ctx.registry, ctx.reg, ctx.pool, ctx.player, fromFloor,
-            hub, lift_cabin_coord(ctx.tower.floors, fromFloor, hub),
-            lift.cargo, &ctx.noiseField))
-        return ride;
-    leave_current_floor(ctx, lift, fromLayer);
-    ctx.currentFloor = dst;
-    arrive_refresh(ctx, lift, dstLayer);
-    ctx.currentFloor = fromFloor;
-    ride = ctx.streamer.cabin_arrive(
-        ctx.stack, ctx.registry, ctx.reg, ctx.pool, lift.cargo, dst, hub,
-        lift_cabin_coord(ctx.tower.floors, dst, hub), &ctx.noiseField);
-    ctx.streamer.keep_only(ctx.stack, ctx.registry, ctx.reg, ctx.pool, dst);
-    std::fprintf(
-        stderr,
-        "[lift] кабина %d -> %d (хаб %d): груз %zu (тел %u, прочего "
-        "%u, из них мобов %u); этаж %d записан со своего слоя %u\n",
-        fromFloor, dst, hub, lift.cargo.e.size(), ride.movedBodies,
-        ride.movedOther, ride.movedMobs, fromFloor,
-        static_cast<unsigned>(fromLayer));
-    return ride;
+                 "[entry] upload: mirror %.0f | props+wires %.0f | save-snap %.0f ms\n",
+                 elapsed_ms(tU0, tU1), elapsed_ms(tU1, tU2), elapsed_ms(tU2, tU3));
 }
 
 void clear_transient_ui_and_world(SaveBridgeCtx& ctx, LiftRideState& lift) {
@@ -531,86 +468,28 @@ void leave_current_floor(SaveBridgeCtx& ctx, LiftRideState& lift,
     ctx.nav.forget_live_graph();
 }
 
-bool arrive_after_ride(SaveBridgeCtx& ctx, LiftRideState& lift,
-                       game::RideResult ride, int landHub, bool refreshed) {
-    const auto t0 = std::chrono::steady_clock::now();
-    const LayerId nl = arrive_head(ctx, ride, landHub);
-    if (nl == kInvalidLayer) return false;
-    const auto t1 = std::chrono::steady_clock::now();
-    if (!refreshed) arrive_refresh(ctx, lift, nl);
-    const auto t2 = std::chrono::steady_clock::now();
-    arrive_doors_nav(ctx, lift, nl);
-    const auto t3 = std::chrono::steady_clock::now();
-    arrive_upload(ctx, lift, nl);
-    if (ctx.reg.valid(ctx.player) && lift.phase == LiftRide::Idle) {
-        const Transform& at = ctx.reg.get<const Transform>(ctx.player);
-        const int hub = game::fast_hub_at(
-            wrap_macro(static_cast<int>(at.pos.x / kCellSize)),
-            wrap_macro(static_cast<int>(at.pos.y / kCellSize)));
-        if (hub >= 0) {
-            lift.phase = LiftRide::WaitFresh;
-            lift.fromFloor = ctx.currentFloor;
-            lift.dstFloor = ctx.currentFloor;
-            lift.hub = hub;
-            lift.t0 = ctx.simTick;
-        }
-    }
-    ctx.core.floor.navWaitFresh = lift.phase == LiftRide::Idle;
-    const auto t4 = std::chrono::steady_clock::now();
-    std::fprintf(stderr,
-                 "[lift] arrive %d: %.0f ms (sync, one frame) = head %.0f "
-                 "+ refresh %.0f + doors+nav %.0f + upload %.0f\n",
-                 ctx.currentFloor, elapsed_ms(t0, t4), elapsed_ms(t0, t1),
-                 elapsed_ms(t1, t2), elapsed_ms(t2, t3), elapsed_ms(t3, t4));
-    crash_log_breadcrumb("lift", "arrive_after_ride");
-    return true;
+bool lift_idle(const SaveBridgeCtx& ctx) {
+    const game::LiftState& l = ctx.core.floor.lift;
+    return l.phase == game::LiftPhase::Idle &&
+           l.wantFloor == game::FloorRegistry::kNoFloor;
 }
 
-bool do_ride(SaveBridgeCtx& ctx, LiftRideState& lift, int target, int landHub) {
-    if (target == ctx.currentFloor ||
-        ctx.registry.module_at(target) == game::kInvalidModule) {
-        return false;
+void lift_abort(SaveBridgeCtx& ctx) {
+    game::LiftState& l = ctx.core.floor.lift;
+    if (l.phase != game::LiftPhase::Idle) {
+        (void)ctx.nav.take_prebuilt();
+        ctx.streamer.prebuild_cancel();
     }
-    draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand);
-    const game::NpcRef* doNr =
-        ctx.reg.valid(ctx.player)
-            ? ctx.reg.try_get<const game::NpcRef>(ctx.player)
-            : nullptr;
-    game::NpcId pid = doNr ? doNr->id : game::kInvalidNpc;
-    ctx.streamer.ensure_loaded(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
-                               target, pid, ctx.simTick);
-    const game::RideResult ride = lift_swap(ctx, lift, target, landHub);
-    if (!ride.moved) {
-        ctx.streamer.keep_only(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
-                               ctx.currentFloor);
-        return false;
-    }
-    return arrive_after_ride(ctx, lift, ride, landHub, true);
+    const bool handoff = l.handoff;
+    l = game::LiftState{};
+    l.handoff = handoff;
 }
 
-bool start_lift_ride(SaveBridgeCtx& ctx, LiftRideState& lift, int dst, int hub,
-                     bool deferFallback) {
-    if (lift.phase != LiftRide::Idle) return false;
-    std::function<void()> job;
-    if (!ctx.streamer.prebuild_begin(ctx.stack, ctx.registry, dst, job)) {
-        if (deferFallback) {
-            ctx.pendingTeleport = dst;
-            ctx.pendingLandHub = hub;
-            return true;
-        }
-        return do_ride(ctx, lift, dst, hub);
-    }
-    if (hub >= 0 && hub < 4 && ctx.doors.lift[hub] != game::kNoPortal) {
-        game::door_close(ctx.stack.layer(ctx.activeLayer),
-                         ctx.doors.list[ctx.doors.lift[hub]], ctx.reg,
-                         ctx.activeLayer, ctx.doorDirty);
-    }
-    ctx.nav.start_prebuild(std::move(job));
-    lift.phase = LiftRide::Prebuilding;
-    lift.fromFloor = ctx.currentFloor;
-    lift.dstFloor = dst;
-    lift.hub = hub;
-    lift.t0 = ctx.simTick;
+bool start_lift_ride(SaveBridgeCtx& ctx, int dst, int hub) {
+    if (!lift_idle(ctx)) return false;
+    game::LiftState& l = ctx.core.floor.lift;
+    l.wantFloor = dst;
+    l.wantHub = hub;
     crash_log_set_context(ctx.currentFloor, ctx.simTick, ctx.floorIo.saveSlot,
                           "lift");
     crash_log_breadcrumb("lift", "start_lift_ride");
@@ -637,12 +516,7 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
         ctx.nav.step(ctx.simTick);
         SDL_Delay(2);
     }
-    if (lift.phase != LiftRide::Idle) {
-        (void)ctx.nav.take_prebuilt();
-        ctx.streamer.prebuild_cancel();
-        lift.phase = LiftRide::Idle;
-        lift.swapLayer = kInvalidLayer;
-    }
+    lift_abort(ctx);
     lift.rideAutosaveArmed = false;
     ctx.streamer.fold_wait();
     ctx.floorIo.flush_light_vis_store();
@@ -827,12 +701,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
         ctx.nav.step(ctx.simTick);
         SDL_Delay(2);
     }
-    if (lift.phase != LiftRide::Idle) {
-        (void)ctx.nav.take_prebuilt();
-        ctx.streamer.prebuild_cancel();
-        lift.phase = LiftRide::Idle;
-        lift.swapLayer = kInvalidLayer;
-    }
+    lift_abort(ctx);
     (void)slot_continue(ctx.floorIo.saveSlot);
     clear_transient_ui_and_world(ctx, lift);
 
@@ -951,15 +820,12 @@ void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
     ctx.reincarnateWanted = false;
 
     ctx.nav.cancel();
-    if (lift.phase != LiftRide::Idle) {
+    if (!lift_idle(ctx)) {
         while (ctx.nav.baking()) {
             ctx.nav.step(ctx.simTick);
             SDL_Delay(2);
         }
-        (void)ctx.nav.take_prebuilt();
-        ctx.streamer.prebuild_cancel();
-        lift.phase = LiftRide::Idle;
-        lift.swapLayer = kInvalidLayer;
+        lift_abort(ctx);
     }
     ctx.runStartAutosaveWanted = false;
     clear_transient_ui_and_world(ctx, lift);
@@ -1161,7 +1027,7 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
         ctx.newRunEnterPlaying = false;
         reset_to_new_run(ctx, lift, wipe, enter);
     }
-    if (ctx.saveWanted && lift.phase == LiftRide::Idle) {
+    if (ctx.saveWanted && lift_idle(ctx)) {
         ctx.saveWanted = false;
         if (save_run_now(ctx, lift, AutosaveReason::Manual)) {
             if (ctx.saveLine && ctx.saveLineCap > 0)
@@ -1189,7 +1055,7 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
                 static_cast<double>(std::remainder(pc->yaw, 6.2831853f)),
                 static_cast<double>(pc->pitch));
         }
-    } else if (ctx.saveWanted && lift.phase != LiftRide::Idle) {
+    } else if (ctx.saveWanted && !lift_idle(ctx)) {
         ctx.saveWanted = false;
         if (ctx.deedNote && ctx.deedNoteCap > 0)
             std::snprintf(ctx.deedNote, ctx.deedNoteCap,
@@ -1199,7 +1065,7 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
     if (ctx.loadWanted) {
         perform_load_run(ctx, lift);
     }
-    if (ctx.pauseMenuReturnWanted && lift.phase == LiftRide::Idle) {
+    if (ctx.pauseMenuReturnWanted && lift_idle(ctx)) {
         ctx.pauseMenuReturnWanted = false;
         if (!ctx.autoStand && !ctx.shotPath && ctx.reg.valid(ctx.player) &&
             ctx.reg.all_of<Controller>(ctx.player)) {
@@ -1209,7 +1075,7 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
         ctx.newRunWipeSlot = false;
         ctx.newRunEnterPlaying = false;
     }
-    if (ctx.runStartAutosaveWanted && lift.phase == LiftRide::Idle &&
+    if (ctx.runStartAutosaveWanted && lift_idle(ctx) &&
         ctx.shell.playing() && ctx.reg.valid(ctx.player) &&
         ctx.reg.all_of<Controller>(ctx.player)) {
         ctx.runStartAutosaveWanted = false;
@@ -1220,7 +1086,7 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
         const int hub = ctx.pendingLandHub;
         ctx.pendingTeleport = game::ConsoleContext::kNoRequest;
         ctx.pendingLandHub = -1;
-        if (lift.phase == LiftRide::Idle) do_ride(ctx, lift, dst, hub);
+        (void)start_lift_ride(ctx, dst, hub);
         if (ctx.shotPath && ctx.reg.valid(ctx.player)) {
             if (ctx.hasCustomPos)
                 ctx.reg.get<Transform>(ctx.player).pos = ctx.customPos;
@@ -1234,91 +1100,25 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
 }
 
 void step_lift_ride_machine(SaveBridgeCtx& ctx, LiftRideState& lift) {
-    if (lift.phase == LiftRide::Prebuilding && ctx.nav.take_prebuilt()) {
-        const auto tP0 = std::chrono::steady_clock::now();
-        const game::NpcRef* pnr =
-            ctx.reg.valid(ctx.player)
-                ? ctx.reg.try_get<const game::NpcRef>(ctx.player)
-                : nullptr;
-        game::NpcId pid = pnr ? pnr->id : game::kInvalidNpc;
-        ctx.streamer.prebuild_finish(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
-                                     pid, ctx.simTick);
-        lift.swapLayer = ctx.registry.layer_at(lift.dstFloor);
-        std::fprintf(stderr, "[lift] take_prebuilt: finish %.0f ms\n",
-                     elapsed_ms(tP0, std::chrono::steady_clock::now()));
-        if (lift.swapLayer != kInvalidLayer) {
-            lift.phase = LiftRide::SwapRefresh;
-        } else {
-            ctx.streamer.prebuild_cancel();
-            lift.phase = LiftRide::Idle;
-        }
-    } else if (lift.phase == LiftRide::SwapRefresh) {
+    game::LiftState& l = ctx.core.floor.lift;
+    if (l.phase == game::LiftPhase::Seam && !l.seamSynced) {
+        land_armed_autosave(ctx, lift);
+        sync_seam(ctx, ctx.activeLayer, false);
+        l.seamSynced = true;
+    }
+    if (l.phase == game::LiftPhase::Upload && !l.uploaded) {
         const auto tS = std::chrono::steady_clock::now();
-        const game::RideResult ride = lift_swap(ctx, lift, lift.dstFloor, lift.hub);
-        if (!ride.moved) {
-            ctx.streamer.keep_only(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
-                                   ctx.currentFloor);
-            if (lift.hub >= 0 && lift.hub < 4 &&
-                ctx.doors.lift[lift.hub] != game::kNoPortal) {
-                game::door_open(ctx.stack.layer(ctx.activeLayer),
-                                ctx.doors.list[ctx.doors.lift[lift.hub]],
-                                ctx.doorDirty);
-            }
-            std::fprintf(stderr,
-                         "[lift] отказ поездки %d -> %d: ездок не уехал, "
-                         "этаж назначения выгружен\n",
-                         ctx.currentFloor, lift.dstFloor);
-        }
-        lift.swapLayer = arrive_head(ctx, ride, lift.hub);
-        std::fprintf(stderr, "[lift] swap: refresh+cabin %.0f ms (moved %u)\n",
-                     elapsed_ms(tS, std::chrono::steady_clock::now()),
-                     ride.movedTotal);
-        lift.phase = lift.swapLayer != kInvalidLayer ? LiftRide::SwapDoorsNav
-                                                     : LiftRide::Idle;
-    } else if (lift.phase == LiftRide::SwapDoorsNav) {
-        const auto tS = std::chrono::steady_clock::now();
-        arrive_doors_nav(ctx, lift, lift.swapLayer, true);
-        if (lift.hub >= 0 && lift.hub < 4 &&
-            ctx.doors.lift[lift.hub] != game::kNoPortal) {
-            lift.arrivalDirt.clear();
-            game::door_close(ctx.stack.layer(lift.swapLayer),
-                             ctx.doors.list[ctx.doors.lift[lift.hub]], ctx.reg,
-                             lift.swapLayer, lift.arrivalDirt);
-            if (ctx.onGeomChanged) {
-                ctx.onGeomChanged(ctx.cbUser, game::GeomWriter::Door,
-                                  lift.swapLayer, lift.arrivalDirt, 0xD00Du);
-            }
-        }
-        std::fprintf(stderr, "[lift] swap: doors+nav %.0f ms\n",
-                     elapsed_ms(tS, std::chrono::steady_clock::now()));
-        lift.phase = LiftRide::SwapUpload;
-    } else if (lift.phase == LiftRide::SwapUpload) {
-        const auto tS = std::chrono::steady_clock::now();
-        arrive_upload(ctx, lift, lift.swapLayer, true);
+        game::record_floor(ctx.ledger, ctx.currentFloor);
+        stop_spatial_audio(ctx);
+        crash_log_set_floor_seed(ctx.tower.floors.seed_of(ctx.currentFloor));
+        ctx.prof.frameMark.floorEntry = true;
+        arrive_upload(ctx, lift, ctx.activeLayer, true);
         std::fprintf(stderr, "[lift] swap: upload %.0f ms\n",
                      elapsed_ms(tS, std::chrono::steady_clock::now()));
-        lift.phase = LiftRide::WaitFresh;
+        l.uploaded = true;
     }
-    // Уровень ready(), не край nav.step(): Fresh может лечь ещё в SwapUpload, и край бы потерялся
-    const std::uint64_t minRideTicks = static_cast<std::uint64_t>(
-        game::elevator_ride_ticks(lift.fromFloor, lift.dstFloor));
-    if (lift.phase == LiftRide::WaitFresh && ctx.nav.ready() &&
-        !ctx.mediumPass.wakes_pending() &&
-        !ctx.voxelMirror.entry_upload_pending() &&
-        ctx.simTick - lift.t0 >= minRideTicks) {
-        lift.phase = LiftRide::Idle;
-        if (lift.hub >= 0 && lift.hub < 4 &&
-            ctx.doors.lift[lift.hub] != game::kNoPortal) {
-            game::door_open(ctx.stack.layer(ctx.activeLayer),
-                            ctx.doors.list[ctx.doors.lift[lift.hub]],
-                            ctx.doorDirty);
-        }
-        std::fprintf(stderr,
-                     "[lift] ride to %d: %llu ticks cabin-to-doors "
-                     "(baked+woken)\n",
-                     ctx.currentFloor,
-                     static_cast<unsigned long long>(ctx.simTick - lift.t0));
-    }
+    l.shellHold = ctx.mediumPass.wakes_pending() ||
+                  ctx.voxelMirror.entry_upload_pending();
     if (ctx.voxelMirror.entry_upload_pending())
         ctx.voxelMirror.upload_entry_step(ctx.stack.layer(ctx.activeLayer));
     if (lift.rideAutosaveArmed && ctx.streamer.fold_ready()) {
@@ -1337,14 +1137,6 @@ void step_lift_ride_machine(SaveBridgeCtx& ctx, LiftRideState& lift) {
                      "[save] ride autosave: run.sav %s (deferred, "
                      "departed floor's tail landed)\n",
                      ok ? "written" : "FAILED/SKIPPED");
-    }
-    if (lift.phase != LiftRide::Idle && ctx.reg.valid(ctx.player) &&
-        lift.hub >= 0) {
-        std::uint8_t ccx = 0, ccy = 0;
-        game::fast_hub_cell(lift.hub, ccx, ccy);
-        auto& ltr = ctx.reg.get<Transform>(ctx.player);
-        ltr.pos.x = (static_cast<float>(ccx) + 0.5f) * kCellSize;
-        ltr.pos.y = (static_cast<float>(ccy) + 0.5f) * kCellSize;
     }
 }
 

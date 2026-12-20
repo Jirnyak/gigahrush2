@@ -147,6 +147,26 @@ struct InputSeat {
     std::uint32_t prevButtons = 0;
 };
 
+enum class LiftPhase : std::uint8_t { Idle, Prebuilding, Seam, DoorsNav, Upload, WaitFresh };
+
+struct LiftState {
+    LiftPhase phase = LiftPhase::Idle;
+    int wantFloor = FloorRegistry::kNoFloor;
+    int wantHub = -1;
+    int fromFloor = 0;
+    int dstFloor = 0;
+    int hub = -1;
+    std::uint64_t t0 = 0;
+    LayerId swapLayer = kInvalidLayer;
+    bool restored = false;
+    bool handoff = false;
+    bool seamSynced = false;
+    bool uploaded = false;
+    bool shellHold = false;
+    CabinCargo cargo;
+    std::vector<std::uint32_t> arrivalDirt;
+};
+
 struct ActiveFloor {
     LevelStack stack;
     Registry reg;
@@ -168,6 +188,7 @@ struct ActiveFloor {
     std::vector<std::uint32_t> anomalyMatter;
     Entity player = entt::null;
     InputSeat seat;
+    LiftState lift;
     bool witnessHold = false;
     bool navWaitFresh = false;
 
