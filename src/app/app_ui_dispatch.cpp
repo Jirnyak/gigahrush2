@@ -31,6 +31,7 @@
 #include "game/container.h"
 #include "game/conversation.h"
 #include "game/craft.h"
+#include "game/damage.h"
 #include "game/deed.h"
 #include "game/desire.h"
 #include "game/effect.h"
@@ -51,6 +52,7 @@
 #include "game/keybind.h"
 #include "game/loot.h"
 #include "game/npc_ref.h"
+#include "game/perceive.h"
 #include "game/programs/dice.h"
 #include "game/programs/signal_tuner.h"
 #include "game/programs/tape_decrypt.h"
@@ -60,6 +62,7 @@
 #include "game/room.h"
 #include "game/rpg.h"
 #include "game/session.h"
+#include "game/speech.h"
 #include "input/input.h"
 #include "render/crt_style.h"
 #include "render/gpu_timer.h"
@@ -68,6 +71,7 @@
 #include "render/inventory_ui.h"
 #include "render/journal_ui.h"
 #include "render/vk_renderer.h"
+#include "sim/camera.h"
 #include "sim/controller.h"
 #include "world/medium.h"
 #include "world/world.h"
@@ -264,6 +268,80 @@ void exec_console_cmd(GameUiDispatchCtx& ctx, const char* line) {
     if (ctx.showConsole && len > 0u) ctx.consoleLog.emplace_back(msg, len);
 }
 
+// 15 знаков в секунду — темп беглого чтения с экрана; полторы секунды — заметить надпись
+constexpr float kNoteReadCps = 15.0f;
+constexpr float kNoteBaseSec = 1.5f;
+constexpr float kNoteLiftM = 0.25f;
+
+void note_hear(const GameUiDispatchCtx& ctx, const game::Senses& sen) {
+    HudNote* slot = nullptr;
+    for (HudNote& n : ctx.notes.note) {
+        if (n.anchor != sen.speaker) continue;
+        if (n.key == sen.phraseSeq) return;
+        slot = &n;
+        break;
+    }
+    if (slot == nullptr) {
+        for (HudNote& n : ctx.notes.note) {
+            if (n.anchor == entt::null) {
+                slot = &n;
+                break;
+            }
+            if (slot == nullptr || n.until < slot->until) slot = &n;
+        }
+    }
+    const auto* nr = ctx.reg.try_get<const game::NpcRef>(sen.speaker);
+    const std::uint16_t voice = nr != nullptr && ctx.pool.valid(nr->id)
+                                    ? ctx.pool.faction(nr->id)
+                                    : static_cast<std::uint16_t>(game::kSocietyCount);
+    const std::size_t bytes =
+        game::speech_text(sen.phrase, voice, sen.phraseSeq, slot->text, sizeof slot->text);
+    if (bytes == 0) return;
+    std::size_t chars = 0;
+    for (std::size_t i = 0; i < bytes; ++i) chars += utf8_tail(slot->text + i) ? 0u : 1u;
+    slot->anchor = sen.speaker;
+    slot->key = sen.phraseSeq;
+    slot->until = ctx.simTick + static_cast<std::uint64_t>(
+                                    (kNoteBaseSec + static_cast<float>(chars) / kNoteReadCps) *
+                                    static_cast<float>(kSimHz));
+}
+
+std::size_t note_pins(const GameUiDispatchCtx& ctx, HudPin* out) {
+    if (ctx.activeLayer == kInvalidLayer || !ctx.camMat.valid) return 0;
+    const Entity cam = camera_entity(ctx.reg);
+    const Anchor* an = cam != entt::null ? ctx.reg.try_get<const Anchor>(cam) : nullptr;
+    const Entity ear = an != nullptr ? an->to : Entity{entt::null};
+    if (ear != entt::null && ctx.reg.valid(ear))
+        if (const auto* sen = ctx.reg.try_get<const game::Senses>(ear);
+            sen != nullptr && sen->speaker != entt::null && ctx.reg.valid(sen->speaker))
+            note_hear(ctx, *sen);
+    const World& w = ctx.stack.layer(ctx.activeLayer);
+    const GravityFrame gf = steer_frame_of(&w.gravity());
+    std::size_t pins = 0;
+    for (HudNote& n : ctx.notes.note) {
+        if (n.anchor == entt::null) continue;
+        const Transform* tr =
+            ctx.reg.valid(n.anchor) ? ctx.reg.try_get<const Transform>(n.anchor) : nullptr;
+        const AABB* box = tr != nullptr ? ctx.reg.try_get<const AABB>(n.anchor) : nullptr;
+        if (n.until <= ctx.simTick || tr == nullptr || box == nullptr ||
+            tr->layer != ctx.activeLayer || ctx.reg.any_of<game::Dead, game::Corpse>(n.anchor)) {
+            n.anchor = entt::null;
+            continue;
+        }
+        vec3 top = tr->pos;
+        const float lift = static_cast<float>(gf.upSign) *
+                           ((gf.axis == 0 ? box->half.x : gf.axis == 1 ? box->half.y : box->half.z) +
+                            kNoteLiftM);
+        if (gf.axis == 0) top.x += lift;
+        else if (gf.axis == 1) top.y += lift;
+        else top.z += lift;
+        const vec3 at = ctx.camMat.eye + wrap_delta3(ctx.camMat.eye, top, kWorldExtent);
+        if (game::sight_blocked(w.grid(), ctx.camMat.eye, at)) continue;
+        out[pins++] = HudPin{top, n.text};
+    }
+    return pins;
+}
+
 void draw_playing_hud(const GameUiDispatchCtx& ctx) {
     char interactBuf[256] = {};
     HudContext hctx;
@@ -298,6 +376,12 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
     if (ctx.deedNote && ctx.deedNote[0] != '\0' &&
         ctx.simTick - ctx.deedNoteAt < static_cast<std::uint64_t>(2 * kSimHz))
         hctx.deedNote = ctx.deedNote;
+    HudPin pins[kHudNoteCap];
+    if (ctx.shell.playing()) {
+        hctx.cam = &ctx.camMat;
+        hctx.pins = pins;
+        hctx.pinCount = note_pins(ctx, pins);
+    }
     hud_ui_draw(hctx);
 }
 

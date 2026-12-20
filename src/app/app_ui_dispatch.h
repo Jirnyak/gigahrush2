@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "app/craft_ui.h"
+#include "app/hud_ui.h"
 #include "core/math.h"
 #include "ecs/registry.h"
 #include "game/barter.h"
@@ -151,6 +152,8 @@ struct GameUiDispatchCtx {
     game::ConvState& convState;
     int& convAnswerWanted;
     ConvUiState& convUi;
+    HudNotes& notes;
+    const CameraMatrices& camMat;
     std::vector<JournalRow>& journalRows;
     game::BarterOffer& barterOffer;
     char* dealLine = nullptr;

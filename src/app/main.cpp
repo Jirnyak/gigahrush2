@@ -544,6 +544,7 @@ int main(int argc, char** argv) {
     std::uint32_t& meleeHits = core.floor.tally.meleeHits;
     std::uint32_t& heardMobs = core.floor.tally.heardMobs;
     game::SaveState runState;
+    HudNotes hudNotes;
     game::NeedsTick& needs = core.floor.tally.needs;
     game::RunLedger& ledger = runState.ledger;
     bool saveWanted = false;
@@ -1727,6 +1728,8 @@ int main(int argc, char** argv) {
                 .convState = convState,
                 .convAnswerWanted = convAnswerWanted,
                 .convUi = convUi,
+                .notes = hudNotes,
+                .camMat = camMat,
                 .journalRows = journalRows,
                 .barterOffer = barterOffer,
                 .dealLine = dealLine,

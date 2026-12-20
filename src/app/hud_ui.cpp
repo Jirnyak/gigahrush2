@@ -7,6 +7,7 @@
 #include <imgui.h>
 
 #include "core/tick.h"
+#include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/action.h"
 #include "game/combat.h"
@@ -20,6 +21,8 @@
 #include "game/npc_pool.h"
 #include "render/crt_style.h"
 #include "render/imgui_layer.h"
+#include "sim/camera.h"
+#include "world/types.h"
 
 namespace giga {
 
@@ -281,12 +284,55 @@ void draw_deed(const HudContext& c) {
     }
 }
 
+bool project_pin(const CameraMatrices& cam, const vec3& at, ImVec2& out) {
+    const vec3 p = cam.eye + wrap_delta3(cam.eye, at, kWorldExtent);
+    const mat4 vp = mat4_mul(cam.proj, cam.view);
+    const float cx = vp.m[0] * p.x + vp.m[4] * p.y + vp.m[8] * p.z + vp.m[12];
+    const float cy = vp.m[1] * p.x + vp.m[5] * p.y + vp.m[9] * p.z + vp.m[13];
+    const float cw = vp.m[3] * p.x + vp.m[7] * p.y + vp.m[11] * p.z + vp.m[15];
+    if (!(cw > 0.0f)) return false;
+    const float nx = cx / cw;
+    const float ny = cy / cw;
+    if (!(nx >= -1.0f && nx <= 1.0f && ny >= -1.0f && ny <= 1.0f)) return false;
+    const ImVec2 ds = ImGui::GetIO().DisplaySize;
+    out = ImVec2{(nx * 0.5f + 0.5f) * ds.x, (ny * 0.5f + 0.5f) * ds.y};
+    return true;
+}
+
+bool anchor_live(const HudContext& c) { return c.cam != nullptr && c.pinCount != 0; }
+
+void draw_anchor(const HudContext& c) {
+    const float wrapW = std::min(320.0f, std::max(160.0f, ImGui::GetIO().DisplaySize.x * 0.3f));
+    for (std::size_t i = 0; i < c.pinCount; ++i) {
+        const HudPin& pin = c.pins[i];
+        ImVec2 at;
+        if (pin.text == nullptr || pin.text[0] == '\0' || !project_pin(*c.cam, pin.at, at))
+            continue;
+        char id[16];
+        std::snprintf(id, sizeof id, "##pin%zu", i);
+        ImGui::SetNextWindowPos(at, ImGuiCond_Always, ImVec2{0.5f, 1.0f});
+        ImGui::SetNextWindowBgAlpha(crt::kHudBgAlpha);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+        ImGui::Begin(id, nullptr,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs |
+                         ImGuiWindowFlags_AlwaysAutoResize |
+                         ImGuiWindowFlags_NoSavedSettings |
+                         ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav);
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrapW);
+        ImGui::TextColored(crt::kPhosphor, "%s", pin.text);
+        ImGui::PopTextWrapPos();
+        ImGui::End();
+        ImGui::PopStyleVar();
+    }
+}
+
 HudElement g_elements[] = {
     {"crosshair", "Прицел",             HudSlot::Center,     true, draw_crosshair},
     {"health",    "Здоровье",           HudSlot::BottomLeft, true, draw_health},
     {"needs",     "Потребности",        HudSlot::BottomLeft, true, draw_needs, needs_live},
     {"interact",  "Подсказка действия", HudSlot::Center,     true, draw_interact, interact_live},
     {"deed",      "Полоса действия",    HudSlot::Center,     true, draw_deed, deed_live},
+    {"anchor",    "Надписи",            HudSlot::Anchor,     true, draw_anchor, anchor_live},
 };
 
 void begin_slot_window(HudSlot slot) {
@@ -300,6 +346,8 @@ void begin_slot_window(HudSlot slot) {
         pos = {kPad, ds.y - kPad}; pivot = {0, 1}; id = "##hud_bl"; break;
     case HudSlot::Center:
         pos = {ds.x * 0.5f, ds.y * 0.5f + 48.0f}; pivot = {0.5f, 0}; id = "##hud_c";
+        break;
+    case HudSlot::Anchor:
         break;
     }
     ImGui::SetNextWindowPos(pos, ImGuiCond_Always, pivot);
@@ -321,7 +369,7 @@ HudElement* hud_elements(std::size_t& count) {
 
 void hud_ui_draw(const HudContext& ctx) {
     if (ctx.stereo3d) return;
-    constexpr HudSlot kSlots[] = {HudSlot::BottomLeft, HudSlot::Center};
+    constexpr HudSlot kSlots[] = {HudSlot::Anchor, HudSlot::BottomLeft, HudSlot::Center};
     for (HudSlot slot : kSlots) {
         bool opened = false;
         for (const HudElement& el : g_elements) {
@@ -329,6 +377,10 @@ void hud_ui_draw(const HudContext& ctx) {
             if (el.live && !el.live(ctx)) continue;
             if (el.draw == draw_crosshair) {
                 if (!ctx.hideCrosshair) el.draw(ctx);
+                continue;
+            }
+            if (slot == HudSlot::Anchor) {
+                el.draw(ctx);
                 continue;
             }
             if (!opened) { begin_slot_window(slot); opened = true; }
