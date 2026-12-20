@@ -253,7 +253,6 @@ void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx) {
         std::chrono::duration<float, std::milli>(
             std::chrono::steady_clock::now() - ctx.prof.frameT0)
             .count();
-    ++ctx.prof.profSpans;
     if (ctx.renderer.deviceLost) {
         crash_log_write_fatal("VK_ERROR_DEVICE_LOST — устройство Vulkan потеряно");
         ctx.running = false;
@@ -724,12 +723,10 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
         }
         const CellStep md =
             regime_down(ctx.stack.layer(ctx.activeLayer).gravity().regime);
-        const auto ctMedR = std::chrono::steady_clock::now();
         ctx.mediumPass.record_substeps(
             cmd, static_cast<std::uint32_t>(owed), md, ctx.mediumSubstepsDone,
             ctx.stack.layer(ctx.activeLayer), ctx.renderer.currentFrame,
             ctx.voxelMirror.flush_gen());
-        ctx.prof.mediumRecMs = carve_ms_since(ctMedR);
         ctx.mediumSubstepsDone += owed;
     }
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::Medium);

@@ -149,8 +149,6 @@ RotatingBufferedLog& soak_log_sink() {
     return sink;
 }
 
-} // namespace
-
 bool soak_log_enabled() {
     static const bool on = [] {
         const char* e = std::getenv("GIGA_SOAK");
@@ -159,10 +157,7 @@ bool soak_log_enabled() {
     return on;
 }
 
-void flush_app_logs() {
-    light_log_sink().flush();
-    soak_log_sink().flush();
-}
+} // namespace
 
 void light_log(const char* fmt, ...) {
     static const bool on = [] {
@@ -230,10 +225,6 @@ bool prof_env_enabled() {
         return e != nullptr && e[0] != '\0' && e[0] != '0';
     }();
     return on;
-}
-
-const char* prof_name(std::uint32_t slot) {
-    return slot < kProfCount ? kProfRows[slot].name : "?";
 }
 
 float carve_ms_since(std::chrono::steady_clock::time_point t0) {
