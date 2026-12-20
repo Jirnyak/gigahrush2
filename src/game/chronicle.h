@@ -67,7 +67,7 @@ private:
 };
 
 std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind, std::uint64_t now,
-                               NpcHandle subject);
+                               NpcHandle subject, const ObjectRef& object);
 
 std::uint32_t plan_running(const Chronicle& ch, std::int16_t floor, VerbId kind,
                            std::uint64_t now);

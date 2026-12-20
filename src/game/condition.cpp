@@ -31,30 +31,27 @@ bool faction_answer(const CondCtx& c, const CondAtom& a, const CondWho& who, std
             plan_running(*v.chron, c.floor, static_cast<VerbId>(a.arg), *v.body.tick));
         return true;
     }
-    NpcId them = kInvalidNpc;
-    if (!cond_subject(v.body, who, them)) return false;
-    switch (a.kind) {
-        case CondAtomKind::Relation: {
-            NpcId me = kInvalidNpc;
-            if (v.rel == nullptr || !cond_subject(v.body, c.self, me) || me == kInvalidNpc ||
-                them == kInvalidNpc)
-                return false;
-            out = v.rel->at(rel_row(*v.body.pool, me), rel_row(*v.body.pool, them));
-            return true;
+    if (a.kind == CondAtomKind::Deed) {
+        if (v.chron == nullptr || v.body.tick == nullptr || a.arg >= kVerbCount) return false;
+        NpcHandle subject = kInvalidHandle;
+        if (a.role != CondRole::World) {
+            NpcId them = kInvalidNpc;
+            if (!cond_subject(v.body, who, them)) return false;
+            if (them == kInvalidNpc) return true;
+            subject = v.body.pool->handle(them);
         }
-        case CondAtomKind::Deed: {
-            if (v.chron == nullptr || v.body.tick == nullptr || a.arg >= kVerbCount)
-                return false;
-            if (them != kInvalidNpc)
-                out = static_cast<std::int32_t>(
-                    chronicle_recent(*v.chron, static_cast<VerbId>(a.arg), *v.body.tick,
-                                     v.body.pool->handle(them)));
-            return true;
-        }
-        default:
-            break;
+        out = static_cast<std::int32_t>(chronicle_recent(
+            *v.chron, static_cast<VerbId>(a.arg), *v.body.tick, subject, a.obj));
+        return true;
     }
-    return false;
+    NpcId them = kInvalidNpc;
+    NpcId me = kInvalidNpc;
+    if (a.kind != CondAtomKind::Relation || v.rel == nullptr ||
+        !cond_subject(v.body, who, them) || !cond_subject(v.body, c.self, me) ||
+        me == kInvalidNpc || them == kInvalidNpc)
+        return false;
+    out = v.rel->at(rel_row(*v.body.pool, me), rel_row(*v.body.pool, them));
+    return true;
 }
 
 bool atom_eval(const CondCtx& c, const CondAtom& a) {

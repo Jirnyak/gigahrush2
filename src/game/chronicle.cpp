@@ -102,13 +102,14 @@ bool Chronicle::load_facts(const Fact* facts, std::size_t total) {
 }
 
 std::uint32_t chronicle_recent(const Chronicle& ch, VerbId kind, std::uint64_t now,
-                               NpcHandle subject) {
+                               NpcHandle subject, const ObjectRef& object) {
     std::uint32_t n = 0;
     for (std::uint32_t i = ch.live(); i-- > 0;) {
         const Fact* f = ch.nth(i);
         if (f == nullptr) break;
         if (now < f->tick || f->what.verb != kind) continue;
         if (subject != kInvalidHandle && f->subject != subject) continue;
+        if (object.kind != ObjectKind::None && f->what.object != object) continue;
         ++n;
     }
     return n;

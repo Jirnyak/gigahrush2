@@ -1,7 +1,8 @@
 """Разбор data/conditions.csv — одно ядро для генератора условий и для генераторов-читателей.
 
 Атом пишется `[!]вид:роль:объект:n`. Вид и роль — перечислители `CondAtomKind` и
-`CondRole` из src/game/condition_atom.h в нижнем регистре. Виды до `BodyRungEnd` —
+`CondRole` из src/game/condition_atom.h в нижнем регистре. У `deed` объект —
+`глагол[/таблица:имя строки]` (адрес разбирает object_ref), роль `world` — любой субъект. Виды до `BodyRungEnd` —
 вопросы ступени тел (их судит и читатель L7), после — ступени фракций. Читатель
 (перк, замок, разговор, контекст эффекта) объявляет, что он даёт
 условию: роли, предмет `@item`, «сколько» `@n`, ярус, суд каждый тик — и `check`
@@ -85,7 +86,7 @@ def object_ref(text, tables):
 
 
 class Atom:
-    __slots__ = ("kind", "role", "neg", "obj", "n", "attr", "ref", "row", "body")
+    __slots__ = ("kind", "role", "neg", "obj", "n", "attr", "ref", "body")
 
 
 class Cond:
@@ -162,25 +163,26 @@ def load():
         c.id, c.index, c.atoms, c.note = cid, i, [], (r["note"] or "").strip()
         for t in toks:
             neg = t.startswith("!")
-            parts = t[1:].split(":") if neg else t.split(":")
-            if len(parts) != 4:
+            parts = [p.strip() for p in (t[1:] if neg else t).split(":")]
+            if len(parts) < 4 or (len(parts) > 4 and parts[0] != "deed"):
                 raise CondError("%s: atom %r is not kind:role:object:n" % (cid, t))
-            kind, role, obj, n = (p.strip() for p in parts)
+            kind, role, n = parts[0], parts[1], parts[-1]
+            obj = ":".join(parts[2:-1])
             if kind not in kinds:
                 raise CondError("%s: atom kind %r not in CondAtomKind (%s)"
                                 % (cid, kind, ", ".join(sorted(kinds))))
             if role not in roles:
                 raise CondError("%s: role %r not in CondRole (%s)"
                                 % (cid, role, ", ".join(sorted(roles))))
-            if (role == "world") != (kind in WORLD_KINDS):
+            if (kind in WORLD_ONLY) != (role == "world") and kind not in ANY_SUBJECT:
                 raise CondError(
-                    "%s: %s is asked of %s — role %s; the world answers only %s"
-                    % (cid, kind, "the floor" if kind in WORLD_KINDS else "a body",
-                       "world" if kind in WORLD_KINDS else "self|partner",
-                       ", ".join(sorted(WORLD_KINDS))))
+                    "%s: %s is asked of %s — role %s; the world answers %s, any subject — %s"
+                    % (cid, kind, "the floor" if kind in WORLD_ONLY else "a body",
+                       "world" if kind in WORLD_ONLY else "self|partner",
+                       ", ".join(sorted(WORLD_ONLY)), ", ".join(sorted(ANY_SUBJECT))))
             a = Atom()
             a.kind, a.role, a.neg, a.obj = kinds[kind][0], roles[role], neg, obj
-            a.body, a.row = kinds[kind][1], None
+            a.body = kinds[kind][1]
             if n == "@n":
                 if kind != "bag":
                     raise CondError("%s: @n is a bag threshold only, not %r" % (cid, kind))
@@ -197,8 +199,7 @@ def load():
                 if obj == "@item":
                     a.ref = "ObjectRef{ObjectKind::CtxItem, {}, 0, 0u}"
                 elif obj in item_id:
-                    a.ref, table, row = object_ref(ITEMS + ":" + obj, tables)
-                    a.row = (table, row)
+                    a.ref = object_ref(ITEMS + ":" + obj, tables)[0]
                 else:
                     raise CondError("%s: item %r is neither an id in data/items.csv nor "
                                     "@item" % (cid, obj))
@@ -230,8 +231,18 @@ def load():
                     if obj not in names:
                         raise CondError("%s: worn %r is not an id in data/items.csv"
                                         % (cid, obj))
-                    a.ref, table, row = object_ref(ITEMS + ":" + obj, tables)
-                    a.row = (table, row)
+                    a.ref = object_ref(ITEMS + ":" + obj, tables)[0]
+                elif kind == "deed":
+                    verb, slash, what = obj.partition("/")
+                    if verb not in names:
+                        raise CondError("%s: deed verb %r is not an id in data/verbs.csv"
+                                        % (cid, verb))
+                    a.attr = names[verb]
+                    if slash:
+                        try:
+                            a.ref = object_ref(what, tables)[0]
+                        except CondError as e:
+                            raise CondError("%s: deed %s" % (cid, e)) from None
                 else:
                     if obj not in names:
                         raise CondError("%s: %s %r is not %s (%s)" % (
@@ -258,7 +269,8 @@ def load():
     return out, order, max_atoms
 
 
-WORLD_KINDS = frozenset({"chroniclefloor"})
+WORLD_ONLY = frozenset({"chroniclefloor"})
+ANY_SUBJECT = frozenset({"deed"})
 
 NAMED = {
     "level": lambda it, pk, vb, fa, rt, ph, mt, pe: (None, 1, 255, ""),
