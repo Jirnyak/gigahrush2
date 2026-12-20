@@ -142,8 +142,8 @@ public:
     MacroStats step_world(NpcPool& pool, std::uint64_t simTick,
                           const MacroParams& params, const FloorColumn& floors);
 
-    void save_state(std::vector<std::uint8_t>& out) const;
-    bool load_state(const std::uint8_t* bytes, std::size_t n);
+    void save_state(std::vector<std::uint8_t>& out, const FloorColumn& floors) const;
+    bool load_state(const std::uint8_t* bytes, std::size_t n, FloorColumn& floors);
 
     const MacroStats& stats() const { return stats_; }
     std::uint64_t tick() const { return tick_; }

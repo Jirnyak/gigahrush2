@@ -733,13 +733,15 @@ MacroStats MacroSim::step_impl(NpcPool& pool, const MacroParams& params,
     return stats_;
 }
 
-void MacroSim::save_state(std::vector<std::uint8_t>& out) const {
+void MacroSim::save_state(std::vector<std::uint8_t>& out,
+                          const FloorColumn& floors) const {
     const std::size_t rows = ageUnits_.size();
     const std::size_t jn = journeys_.size();
     const std::size_t headerBytes = 4 + 8 * 3 + 4 * 4 + 8 * 8 + 4;
     const std::size_t rowBytes = rows * (2 + 4 + 2 + 1);
     const std::size_t journeyBytes = 4 + jn * (4 + 2 + 2 + 8 + 8);
-    out.resize(headerBytes + rowBytes + journeyBytes);
+    const std::size_t floorBytes = 4 + floors.count * (2 + 4 + 1);
+    out.resize(headerBytes + rowBytes + journeyBytes + floorBytes);
     std::uint8_t* dst = out.data();
 
     write_u32(dst, kMacroBlobMagic);
@@ -773,9 +775,19 @@ void MacroSim::save_state(std::vector<std::uint8_t>& out) const {
         write_u64(dst, j.etaTenths);
         write_u64(dst, j.etaWorldTick);
     }
+
+    write_u32(dst, floors.count);
+    for (std::uint32_t i = 0; i < floors.count; ++i) {
+        const int number = floors.numbers[i];
+        const FloorRow& row = floors.rows[number - kMinFloor];
+        write_u16(dst, static_cast<std::uint16_t>(number));
+        write_u32(dst, row.mobs);
+        write_u8(dst, row.tier);
+    }
 }
 
-bool MacroSim::load_state(const std::uint8_t* bytes, std::size_t n) {
+bool MacroSim::load_state(const std::uint8_t* bytes, std::size_t n,
+                          FloorColumn& floors) {
     constexpr std::size_t kMinBytes = 4 + 8 * 3 + 4 * 4 + 8 * 8 + 4 + 4;
     if (!bytes || n < kMinBytes) return false;
     MsReader r{bytes, n};
@@ -814,7 +826,7 @@ bool MacroSim::load_state(const std::uint8_t* bytes, std::size_t n) {
     const std::uint32_t jn = r.u32();
     if (!r.ok || jn > kNpcPoolSize) return false;
     const std::size_t journeyBytes = static_cast<std::size_t>(jn) * 24u;
-    if (n - r.at != journeyBytes) return false;
+    if (n - r.at < journeyBytes + 4u) return false;
     std::vector<Journey> journeys(jn);
     for (std::uint32_t i = 0; i < jn; ++i) {
         journeys[i].id = r.u32();
@@ -826,7 +838,27 @@ bool MacroSim::load_state(const std::uint8_t* bytes, std::size_t n) {
             journeys[i].toFloor > kMaxFloor)
             return false;
     }
+
+    struct SavedFloor {
+        std::int16_t number;
+        std::uint32_t mobs;
+        std::uint8_t tier;
+    };
+    const std::uint32_t fn = r.u32();
+    if (!r.ok || fn > static_cast<std::uint32_t>(kFloorSlots)) return false;
+    if (n - r.at != static_cast<std::size_t>(fn) * 7u) return false;
+    std::vector<SavedFloor> saved(fn);
+    for (std::uint32_t i = 0; i < fn; ++i) {
+        saved[i].number = static_cast<std::int16_t>(r.u16());
+        saved[i].mobs = r.u32();
+        saved[i].tier = r.u8();
+    }
     if (!r.ok || r.at != n) return false;
+    for (const SavedFloor& sf : saved)
+        if (FloorRow* row = floors.at(sf.number)) {
+            row->mobs = sf.mobs;
+            row->tier = sf.tier;
+        }
 
     tick_ = tick;
     worldTick_ = worldTick;

@@ -277,7 +277,7 @@ bool fill_run_state(SaveBridgeCtx& ctx) {
     ctx.runState.fastTravel = ctx.fastTravel;
     game::sheets_to_rows(ctx.reg, ctx.pool);
     ctx.pool.save_rows(ctx.runState.poolBlob);
-    ctx.macroSim.save_state(ctx.runState.macroBlob);
+    ctx.macroSim.save_state(ctx.runState.macroBlob, ctx.tower.floors);
     ctx.runState.factions = ctx.factionRel;
     ctx.chron.save_facts(ctx.runState.facts);
     // Журнал повторов триггеров — вторая правда сейва (В1)
@@ -1043,7 +1043,8 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
                            ctx.runState.poolBlob.size())) {
         if (!ctx.runState.macroBlob.empty() &&
             !ctx.macroSim.load_state(ctx.runState.macroBlob.data(),
-                                     ctx.runState.macroBlob.size())) {
+                                     ctx.runState.macroBlob.size(),
+                                     ctx.tower.floors)) {
             std::fprintf(stderr, "[load] macro blob refused; clock restarts\n");
         }
         ctx.factionRel = ctx.runState.factions;
