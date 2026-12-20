@@ -614,7 +614,7 @@ add_custom_target(giga_shaders DEPENDS ${_giga_spv_files})
 # cause.
 file(GLOB_RECURSE GIGA_RENDER_SOURCES CONFIGURE_DEPENDS src/render/*.cpp)
 file(GLOB_RECURSE GIGA_APP_SOURCES CONFIGURE_DEPENDS
-    src/app/*.cpp src/input/*.cpp src/audio/audio_system.cpp src/audio/vpk_voice.cpp)
+    src/app/*.cpp src/input/*.cpp src/audio/audio_system.cpp)
 
 # Dear ImGui is third-party: its own target with default warnings, so our
 # zero-warning policy applies to *our* code only and never has to be relaxed

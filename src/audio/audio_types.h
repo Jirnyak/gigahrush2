@@ -47,13 +47,6 @@ struct SpatialVoice {
     std::uint32_t ageSamples = 0;
     std::uint32_t totalSamples = 0;
     std::uint32_t clip = kNoClip;
-    std::uint32_t pcmOffset = 0u;
-    std::uint32_t pcmCount = 0u;
-    double pcmCursor = 0.0;
-    float dryMix = 0.0f;
-    float dryTarget = 0.0f;
-    std::uint32_t actorToken = 0u;
-    bool followActor = false;
     float pitch = 1.0f;
     std::uint8_t row = kNoSound;
     bool active = false;

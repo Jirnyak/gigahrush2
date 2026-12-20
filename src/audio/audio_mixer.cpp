@@ -2,7 +2,6 @@
 #include "audio/spatial_audio.h"
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 
 namespace giga::audio {
 
@@ -89,7 +88,6 @@ void AudioMixer::clear_spatial_voices() {
     std::fill(std::begin(hopL_), std::end(hopL_), 0.0f);
     std::fill(std::begin(hopR_), std::end(hopR_), 0.0f);
     hopPos_ = kBasisHop;
-    for (int i = 0; i < kMaxSpeechVoices; ++i) speechVoices_[i] = SpeechVoice{};
 }
 
 void AudioMixer::reset() {
@@ -106,8 +104,7 @@ int AudioMixer::active_voice_count() const {
 
 int AudioMixer::play_spatial_sound(std::uint8_t row, const vec3& pos, float gain,
                                    float level, float sourceDb, std::uint32_t delaySamples,
-                                   std::uint32_t noiseId, std::uint32_t actorToken,
-                                   bool followActor, float dryTarget) {
+                                   std::uint32_t noiseId) {
     if (row >= game::kSoundCount || !(gain > 1e-4f)) return -1;
 
     int bestSlot = -1;
@@ -136,8 +133,6 @@ int AudioMixer::play_spatial_sound(std::uint8_t row, const vec3& pos, float gain
     v.sourceDb = sourceDb;
     v.delaySamples = delaySamples;
     v.noiseId = noiseId;
-    v.actorToken = actorToken;
-    v.followActor = followActor;
     v.row = row;
     v.active = true;
     v.serial = ++serial_;
@@ -160,133 +155,13 @@ int AudioMixer::play_spatial_sound(std::uint8_t row, const vec3& pos, float gain
         if (t == last) ++takeStats_.repeats;
         lastTake_[row] = t;
         const BasisClip& c = take_[row][t];
-        const TakePcm& tp = takePcm_[row][t];
         v.clip = c.first;
-        v.pcmOffset = tp.offset;
-        v.pcmCount = tp.count;
-        v.pcmCursor = 0.0;
-        const float clampedDry = (tp.count > 0u) ? std::clamp(dryTarget, 0.0f, 1.0f) : 0.0f;
-        v.dryMix = clampedDry;
-        v.dryTarget = clampedDry;
-        const std::uint32_t basisLen = (c.frames - 1u) * static_cast<std::uint32_t>(kBasisHop);
-        const std::uint32_t pcmLen =
-            tp.count > 0u ? static_cast<std::uint32_t>(static_cast<double>(tp.count) /
-                                                       std::max(static_cast<double>(v.pitch), 0.5))
-                          : 0u;
-        v.totalSamples = std::max(basisLen, pcmLen);
+        v.totalSamples = (c.frames - 1) * kBasisHop;
     } else {
         v.totalSamples = static_cast<std::uint32_t>(snd.lenMs) *
                          static_cast<std::uint32_t>(kAudioSampleRate / 1000.0f);
     }
     return bestSlot;
-}
-
-void AudioMixer::prepare_speech_pool() {
-    if (speechPoolReady_) return;
-    for (int i = 0; i < kMaxSpeechVoices; ++i) {
-        speechPcm_[i] = std::make_unique<std::int16_t[]>(kMaxSpeechSamples);
-    }
-    speechPoolReady_ = true;
-}
-
-int AudioMixer::play_speech_pcm(const std::int16_t* pcm, std::size_t sampleCount,
-                                const vec3& pos, float gain, float level, float sourceDb,
-                                float pitch, std::uint32_t actorId, std::uint8_t priority,
-                                bool muffled) {
-    if (!speechPoolReady_ || !pcm || sampleCount == 0u || !(gain > 1e-4f)) return -1;
-
-    int bestSlot = -1;
-    if (actorId != 0u) {
-        for (int i = 0; i < kMaxSpeechVoices; ++i) {
-            if (speechVoices_[i].active && speechVoices_[i].actorId == actorId) {
-                bestSlot = i;
-                break;
-            }
-        }
-    }
-    if (bestSlot < 0) {
-        for (int i = 0; i < kMaxSpeechVoices; ++i) {
-            if (!speechVoices_[i].active) {
-                bestSlot = i;
-                break;
-            }
-        }
-    }
-    if (bestSlot < 0) {
-        std::uint8_t lowestPrio = priority;
-        float lowestScore = level + 1e6f;
-        for (int i = 0; i < kMaxSpeechVoices; ++i) {
-            const SpeechVoice& o = speechVoices_[i];
-            if (o.priority > priority) continue;
-            const float rem =
-                1.0f - static_cast<float>(o.cursor) /
-                           static_cast<float>(std::max<std::size_t>(o.sampleCount, 1u));
-            const float score = o.level * std::max(rem, 0.05f);
-            if (bestSlot < 0 || o.priority < lowestPrio ||
-                (o.priority == lowestPrio && score < lowestScore)) {
-                lowestPrio = o.priority;
-                lowestScore = score;
-                bestSlot = i;
-            }
-        }
-    }
-    if (bestSlot < 0) return -1;
-
-    const std::size_t n = std::min(sampleCount, kMaxSpeechSamples);
-    std::memcpy(speechPcm_[bestSlot].get(), pcm, n * sizeof(std::int16_t));
-
-    SpeechVoice& sv = speechVoices_[bestSlot];
-    sv = SpeechVoice{};
-    sv.pos = pos;
-    sv.apparentPos = pos;
-    sv.gain = gain;
-    sv.level = level;
-    sv.sourceDb = sourceDb;
-    sv.pitch = std::clamp(pitch, 0.75f, 1.35f);
-    sv.cursor = 0.0;
-    sv.sampleCount = n;
-    sv.actorId = actorId;
-    sv.serial = ++serial_;
-    sv.priority = priority;
-    sv.active = true;
-    sv.audible = level > 0.0f;
-    sv.muffled = muffled;
-    sv.stopping = false;
-    sv.fadeOutRem = 0u;
-    sv.lpState = 0.0f;
-    return bestSlot;
-}
-
-void AudioMixer::set_speech_eval(int slot, std::uint32_t serial, const vec3& apparentPos,
-                                 float level) {
-    if (slot < 0 || slot >= kMaxSpeechVoices) return;
-    SpeechVoice& sv = speechVoices_[slot];
-    if (!sv.active || sv.serial != serial) return;
-    sv.apparentPos = apparentPos;
-    sv.level = level;
-    sv.audible = level > 0.0f;
-}
-
-void AudioMixer::stop_speech_actor(std::uint32_t actorId) {
-    if (actorId == 0u) return;
-    constexpr std::size_t kKillFadeSamples = 720u;
-    for (int i = 0; i < kMaxSpeechVoices; ++i) {
-        SpeechVoice& sv = speechVoices_[i];
-        if (sv.active && sv.actorId == actorId && !sv.stopping) {
-            sv.stopping = true;
-            sv.fadeOutRem = kKillFadeSamples;
-        }
-    }
-}
-
-int AudioMixer::active_speech_actors(std::uint32_t* outIds, int maxIds) const {
-    if (!outIds || maxIds <= 0) return 0;
-    int n = 0;
-    for (int i = 0; i < kMaxSpeechVoices && n < maxIds; ++i) {
-        const SpeechVoice& sv = speechVoices_[i];
-        if (sv.active && !sv.stopping && sv.actorId != 0u) outIds[n++] = sv.actorId;
-    }
-    return n;
 }
 
 AudioMixer::TakeStats AudioMixer::take_stats_take() {
@@ -304,19 +179,7 @@ BasisTranscodeStats AudioMixer::load_take(std::uint8_t row, const float* pcm,
         bank_.resize(first);
         return {};
     }
-    const std::uint8_t slot = takeCount_[row]++;
-    take_[row][slot] = BasisClip{static_cast<std::uint32_t>(first), st.frames};
-    if (pcm && samples > 0u && pcmBank_.size() + samples <= 0x7FFFFFFFu) {
-        const std::uint32_t pcmOff = static_cast<std::uint32_t>(pcmBank_.size());
-        pcmBank_.resize(pcmOff + samples);
-        for (std::size_t i = 0; i < samples; ++i) {
-            const float x = std::clamp(pcm[i], -1.0f, 1.0f);
-            pcmBank_[pcmOff + i] = static_cast<std::int16_t>(std::lrintf(x * 32767.0f));
-        }
-        takePcm_[row][slot] = TakePcm{pcmOff, static_cast<std::uint32_t>(samples)};
-    } else {
-        takePcm_[row][slot] = TakePcm{0u, 0u};
-    }
+    take_[row][takeCount_[row]++] = BasisClip{static_cast<std::uint32_t>(first), st.frames};
     return st;
 }
 
@@ -359,12 +222,7 @@ void AudioMixer::render_hop() {
         if (!v.active || v.delaySamples > 0) continue;
         const bool first = v.ageSamples == 0;
         if (v.clip != kNoClip) {
-            const float wet = 1.0f - v.dryMix;
-            if (!(wet > 1e-4f)) continue;
             const std::uint32_t h = v.ageSamples / kBasisHop;
-            const std::uint32_t clipFrames =
-                static_cast<std::uint32_t>(bank_.size() > v.clip ? bank_.size() - v.clip : 0u);
-            if (h + 1u >= clipFrames) continue;
             const BasisFrame& from = bank_[v.clip + h];
             const BasisFrame& to = bank_[v.clip + h + 1];
             for (int s = 0; s < kClipSlots; ++s) {
@@ -377,7 +235,7 @@ void AudioMixer::render_hop() {
                     c.aL = c.aR = c.a0L = c.a0R = 0.0f;
                     continue;
                 }
-                const float g = v.gain * wet * band_gain_at(v.band, c.freq);
+                const float g = v.gain * band_gain_at(v.band, c.freq);
                 c.aL = a1 * g * v.gainL;
                 c.aR = a1 * g * v.gainR;
                 c.a0L = a0 * g * v.gainL;
@@ -385,7 +243,7 @@ void AudioMixer::render_hop() {
                 order_[nc++] = static_cast<std::uint16_t>(ci);
             }
             for (int b = 0; b < kBasisBands; ++b) {
-                const float w = v.gain * wet * v.band[b];
+                const float w = v.gain * v.band[b];
                 add_noise(v, b, to.band[b] * w, first ? from.band[b] * w : 0.0f);
             }
             continue;
@@ -532,19 +390,6 @@ void AudioMixer::mix_frames(float* outStereo, int numFrames,
         std::copy(std::begin(v.acoustic.band), std::end(v.acoustic.band), v.band);
     }
 
-    for (int sIdx = 0; sIdx < kMaxSpeechVoices; ++sIdx) {
-        SpeechVoice& sv = speechVoices_[sIdx];
-        if (!sv.active) continue;
-        spatial_pan_gain(listenerPos, basis, sv.apparentPos,
-                         sv.audible ? sv.level : 0.0f, sv.gainL, sv.gainR);
-    }
-
-    constexpr double kFadeSamples = 240.0;
-    constexpr float kKillFadeInv = 1.0f / 720.0f;
-    constexpr float kInvInt16 = 1.0f / 32768.0f;
-    constexpr float kDryFadePerSample = 1.0f / (0.012f * kAudioSampleRate);
-    constexpr float kMuffleAlpha = 0.22f;
-
     int done = 0;
     while (done < numFrames) {
         const int chunk = std::min(numFrames - done, kAudioBlockFrames);
@@ -553,76 +398,9 @@ void AudioMixer::mix_frames(float* outStereo, int numFrames,
                 render_hop();
                 hopPos_ = 0;
             }
-            float sumL = hopL_[hopPos_] * live_.sfxGain;
-            float sumR = hopR_[hopPos_] * live_.sfxGain;
+            const float sumL = hopL_[hopPos_] * live_.sfxGain;
+            const float sumR = hopR_[hopPos_] * live_.sfxGain;
             ++hopPos_;
-            if (!pcmBank_.empty()) {
-                for (int vIdx = 0; vIdx < kMaxSpatialVoices; ++vIdx) {
-                    SpatialVoice& v = voices_[vIdx];
-                    if (!v.active || v.delaySamples > 0u || v.pcmCount == 0u) continue;
-                    if (v.dryMix < v.dryTarget)
-                        v.dryMix = std::min(v.dryTarget, v.dryMix + kDryFadePerSample);
-                    else if (v.dryMix > v.dryTarget)
-                        v.dryMix = std::max(v.dryTarget, v.dryMix - kDryFadePerSample);
-                    if (v.pcmCursor < static_cast<double>(v.pcmCount)) {
-                        if (v.dryMix > 1e-4f && v.acoustic.valid && v.acoustic.audible) {
-                            const std::size_t i0 = static_cast<std::size_t>(v.pcmCursor);
-                            const std::size_t i1 =
-                                std::min<std::size_t>(i0 + 1u, static_cast<std::size_t>(v.pcmCount) - 1u);
-                            const float frac =
-                                static_cast<float>(v.pcmCursor - static_cast<double>(i0));
-                            const float s0 = static_cast<float>(pcmBank_[v.pcmOffset + i0]);
-                            const float s1 = static_cast<float>(pcmBank_[v.pcmOffset + i1]);
-                            const float dry =
-                                (s0 + (s1 - s0) * frac) * kInvInt16 * v.dryMix * v.level * live_.sfxGain;
-                            sumL += dry * v.gainL;
-                            sumR += dry * v.gainR;
-                        }
-                        v.pcmCursor += static_cast<double>(v.pitch);
-                    }
-                }
-            }
-            if (speechPoolReady_) {
-                for (int sIdx = 0; sIdx < kMaxSpeechVoices; ++sIdx) {
-                    SpeechVoice& sv = speechVoices_[sIdx];
-                    if (!sv.active) continue;
-                    if (sv.cursor >= static_cast<double>(sv.sampleCount) || sv.sampleCount == 0u) {
-                        sv.active = false;
-                        continue;
-                    }
-                    const std::int16_t* buf = speechPcm_[sIdx].get();
-                    const std::size_t i0 = static_cast<std::size_t>(sv.cursor);
-                    const std::size_t i1 = std::min(i0 + 1u, sv.sampleCount - 1u);
-                    const float frac = static_cast<float>(sv.cursor - static_cast<double>(i0));
-                    const float s0 = static_cast<float>(buf[i0]);
-                    const float s1 = static_cast<float>(buf[i1]);
-                    float pcmSample = (s0 + (s1 - s0) * frac) * kInvInt16;
-                    if (sv.muffled) {
-                        sv.lpState += kMuffleAlpha * (pcmSample - sv.lpState);
-                        pcmSample = sv.lpState;
-                    }
-                    const double rem = static_cast<double>(sv.sampleCount) - sv.cursor;
-                    float env = 1.0f;
-                    if (sv.cursor < kFadeSamples)
-                        env = static_cast<float>(sv.cursor * (1.0 / kFadeSamples));
-                    if (rem < kFadeSamples)
-                        env = std::min(env,
-                                       static_cast<float>(std::max(rem, 0.0) * (1.0 / kFadeSamples)));
-                    if (sv.stopping) {
-                        env *= static_cast<float>(sv.fadeOutRem) * kKillFadeInv;
-                        if (sv.fadeOutRem <= 1u) {
-                            sv.active = false;
-                            continue;
-                        }
-                        --sv.fadeOutRem;
-                    }
-                    const float scaled = pcmSample * env * sv.gain * live_.sfxGain;
-                    sumL += scaled * sv.gainL;
-                    sumR += scaled * sv.gainR;
-                    sv.cursor += static_cast<double>(sv.pitch);
-                    if (sv.cursor >= static_cast<double>(sv.sampleCount)) sv.active = false;
-                }
-            }
             outStereo[(done + n) * 2 + 0] = master_limiter(sumL * live_.masterGain);
             outStereo[(done + n) * 2 + 1] = master_limiter(sumR * live_.masterGain);
         }

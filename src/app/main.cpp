@@ -121,8 +121,6 @@
 #include "game/look_step.h"
 #include "game/perceive.h"
 #include "game/item_charge.h"
-#include "game/damage_channel.h"
-#include "game/equip.h"
 #include "game/item_table.h"
 #include "game/session.h"
 #include "game/noise.h"
@@ -616,8 +614,6 @@ int main(int argc, char** argv) {
     game::NpcId convNpc = game::kInvalidNpc;
     Entity convEntity = entt::null;
     char convLine[512] = {};
-    std::uint64_t lastConvVoiceHash = 0u;
-    game::NpcId lastConvVoiceNpc = game::kInvalidNpc;
     game::ConvState convState;
     int convAnswerWanted = -1;
     std::vector<JournalRow> journalRows;
@@ -827,10 +823,6 @@ int main(int argc, char** argv) {
         const std::string soundDir = giga::app::resolve_resource_dir(
             "GIGA_SOUND_DIR", "data/sounds", SDL_GetBasePath(), soundProbe, "");
         audioSys.init(soundDir.c_str());
-        const std::string voiceDir = giga::app::resolve_resource_dir(
-            "GIGA_VOICEPACK_DIR", "data/voicepacks", SDL_GetBasePath(),
-            "voice_ru_v2.vpk", "");
-        audioSys.mount_voicepacks(voiceDir.c_str(), SDL_GetBasePath(), "ru");
     } else
         std::fprintf(stderr, "[audio] звук ВЫКЛЮЧЕН (%s) — устройство не открыто\n",
                      cliSoundSet ? "--no-sound" : "--shot; вернуть: --sound");
@@ -1870,34 +1862,6 @@ int main(int argc, char** argv) {
                 .drawSettingsPage =
                     [](void* u) { static_cast<UiDispatchCb*>(u)->drawSettings(); }};
             giga::app::draw_game_ui_dispatch(uiCtx);
-            if (shell.window == UiWindow::Conversation && convLine[0] != '\0' &&
-                reg.valid(convEntity) && pool.valid(convNpc) && pool.alive(convNpc)) {
-                const std::uint64_t ch = audio::vpk_fnv1a64(convLine);
-                if (convNpc != lastConvVoiceNpc || ch != lastConvVoiceHash) {
-                    lastConvVoiceNpc = convNpc;
-                    lastConvVoiceHash = ch;
-                    bool muffled = false;
-                    if (const auto* eq = reg.try_get<const game::Equipped>(convEntity);
-                        eq != nullptr) {
-                        if (const auto* inv = reg.try_get<const game::Inventory>(convEntity);
-                            inv != nullptr) {
-                            const game::ItemId sense =
-                                game::equipped_item(*inv, *eq, game::kSenseSlot);
-                            if (game::item_valid(sense)) {
-                                muffled =
-                                    game::item_def(sense).resist[static_cast<std::size_t>(
-                                        game::DamageChannel::Chemistry)] > 0;
-                            }
-                        }
-                    }
-                    audioSys.play_speech(
-                        convLine, reg.get<const Transform>(convEntity).pos,
-                        static_cast<std::uint32_t>(convNpc), 60.0f, 2u, muffled);
-                }
-            } else if (shell.window != UiWindow::Conversation) {
-                lastConvVoiceNpc = game::kInvalidNpc;
-                lastConvVoiceHash = 0u;
-            }
         }
 
         giga::app::RenderFrameCtx rfCtx{
@@ -1988,12 +1952,8 @@ int main(int argc, char** argv) {
                 static vec3 lastAudioPos{0.0f, 0.0f, 0.0f};
                 static float lastAudioYaw = 0.0f;
                 static float lastAudioPitch = 0.0f;
-                if (camMat.valid) {
-                    lastAudioPos = camMat.eye;
-                } else if (reg.valid(player)) {
-                    lastAudioPos = reg.get<Transform>(player).pos;
-                }
                 if (reg.valid(player)) {
+                    lastAudioPos = reg.get<Transform>(player).pos;
                     if (const Controller* acam = reg.try_get<Controller>(player)) {
                         lastAudioYaw = acam->yaw;
                         lastAudioPitch = acam->pitch;
@@ -2003,16 +1963,6 @@ int main(int argc, char** argv) {
                     !shell.sim_frozen() && activeLayer != kInvalidLayer &&
                     reg.valid(player);
                 if (!worldAudioLive) audioSys.stop_spatial();
-                if (worldAudioLive) {
-                    std::uint32_t activeSpeakers[audio::AudioMixer::kMaxSpeechVoices]{};
-                    const int nSpeakers = audioSys.active_speech_actors(
-                        activeSpeakers, audio::AudioMixer::kMaxSpeechVoices);
-                    for (int si = 0; si < nSpeakers; ++si) {
-                        const game::NpcId sid = static_cast<game::NpcId>(activeSpeakers[si]);
-                        if (!pool.valid(sid) || !pool.alive(sid))
-                            audioSys.stop_speech_actor(activeSpeakers[si]);
-                    }
-                }
                 static const game::NoiseField kSilentNoise{};
                 const World& aworld = stack.layer(
                     activeLayer != kInvalidLayer ? activeLayer : 0u);
@@ -2027,7 +1977,7 @@ int main(int argc, char** argv) {
                     worldAudioLive ? noiseField : kSilentNoise,
                     activeLayer != kInvalidLayer ? activeLayer : LayerId{0},
                     worldAudioLive ? &nav.sound_field() : nullptr, asubMat,
-                    &agravity, worldAudioLive ? &reg : nullptr);
+                    &agravity);
             }
             if (giga::app::render_frame_present_and_shot(renderState, shotState,
                                                          rfCtx)) {

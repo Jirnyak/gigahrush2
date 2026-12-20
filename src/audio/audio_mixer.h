@@ -19,45 +19,7 @@ public:
     void clear_spatial_voices();
 
     int play_spatial_sound(std::uint8_t row, const vec3& pos, float gain, float level,
-                           float sourceDb, std::uint32_t delaySamples, std::uint32_t noiseId,
-                           std::uint32_t actorToken = 0u, bool followActor = false,
-                           float dryTarget = 0.0f);
-
-    static constexpr int kMaxSpeechVoices = 3;
-    static constexpr std::size_t kMaxSpeechSamples = 480000u;
-
-    struct SpeechVoice {
-        vec3 pos{0.0f, 0.0f, 0.0f};
-        vec3 apparentPos{0.0f, 0.0f, 0.0f};
-        float gain = 1.0f;
-        float level = 0.0f;
-        float sourceDb = 60.0f;
-        float pitch = 1.0f;
-        float gainL = 0.0f;
-        float gainR = 0.0f;
-        float lpState = 0.0f;
-        double cursor = 0.0;
-        std::size_t sampleCount = 0u;
-        std::size_t fadeOutRem = 0u;
-        std::uint32_t actorId = 0u;
-        std::uint32_t serial = 0u;
-        std::uint8_t priority = 0u;
-        bool active = false;
-        bool audible = false;
-        bool muffled = false;
-        bool stopping = false;
-    };
-
-    void prepare_speech_pool();
-    int play_speech_pcm(const std::int16_t* pcm, std::size_t sampleCount, const vec3& pos,
-                        float gain, float level, float sourceDb, float pitch,
-                        std::uint32_t actorId, std::uint8_t priority = 0u,
-                        bool muffled = false);
-    void set_speech_eval(int slot, std::uint32_t serial, const vec3& apparentPos, float level);
-    void stop_speech_actor(std::uint32_t actorId);
-    int active_speech_actors(std::uint32_t* outIds, int maxIds) const;
-    SpeechVoice& speech_voice(int index) { return speechVoices_[index]; }
-    const SpeechVoice& speech_voice(int index) const { return speechVoices_[index]; }
+                           float sourceDb, std::uint32_t delaySamples, std::uint32_t noiseId);
 
     AudioConfig& config() { return config_; }
 
@@ -85,7 +47,6 @@ public:
     };
     TakeStats take_stats_take();
     std::size_t bank_frames() const { return bank_.size(); }
-    std::size_t pcm_bank_samples() const { return pcmBank_.size(); }
 
 private:
     struct Candidate {
@@ -113,15 +74,8 @@ private:
     float bandLastR_[kBasisBands]{};
     float bandLastX_[kBasisBands]{};
 
-    struct TakePcm {
-        std::uint32_t offset = 0u;
-        std::uint32_t count = 0u;
-    };
-
     std::vector<BasisFrame> bank_;
-    std::vector<std::int16_t> pcmBank_;
     BasisClip take_[game::kSoundCount][game::kSoundTakeMax]{};
-    TakePcm takePcm_[game::kSoundCount][game::kSoundTakeMax]{};
     std::uint8_t takeCount_[game::kSoundCount]{};
     std::uint8_t lastTake_[game::kSoundCount]{};
     TakeStats takeStats_{};
@@ -134,10 +88,6 @@ private:
     float hopL_[kBasisHop]{};
     float hopR_[kBasisHop]{};
     int hopPos_ = kBasisHop;
-
-    SpeechVoice speechVoices_[kMaxSpeechVoices]{};
-    std::unique_ptr<std::int16_t[]> speechPcm_[kMaxSpeechVoices]{};
-    bool speechPoolReady_ = false;
 
 
     void init_bands();
