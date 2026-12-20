@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "core/rng.h"
 #include "render/mem_tally.h"
 #include "render/render_io.h"
 #include "render/vk_device.h"
@@ -94,15 +95,6 @@ int verlet_pin_sims() {
         return e != nullptr ? std::atoi(e) : 0;
     }();
     return n;
-}
-
-std::uint64_t fnv1a(const void* data, std::size_t bytes, std::uint64_t h) {
-    const auto* p = static_cast<const std::uint8_t*>(data);
-    for (std::size_t i = 0; i < bytes; ++i) {
-        h ^= p[i];
-        h *= 1099511628211ull;
-    }
-    return h;
 }
 
 } // namespace
@@ -570,11 +562,10 @@ void VerletPass::maybe_pin_dump(BankPin& s, const char* tag,
     s.pinDumped = true;
     vkDeviceWaitIdle(dev_->device);
     const auto* pts = static_cast<const VerletPoint*>(points_.mapped);
-    std::uint64_t h = 14695981039346656037ull; // FNV-1a offset basis
+    std::uint64_t h = kFnv64Basis;
     for (std::uint32_t i = 0; i < count; ++i)
         for (std::uint32_t k = 0; k < pointsPer; ++k)
-            h = fnv1a(&pts[pointBase + i * pointsPer + k].cur,
-                      sizeof(float) * 3, h);
+            h = fnv64_bytes(h, &pts[pointBase + i * pointsPer + k].cur, sizeof(float) * 3);
     const vec4 f0 = pts[pointBase + 0].cur;
     const vec4 f1 = pts[pointBase + 1].cur;
     const std::uint32_t lastBase = pointBase + (count - 1u) * pointsPer;

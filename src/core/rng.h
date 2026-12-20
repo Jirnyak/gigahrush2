@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 namespace giga {
@@ -30,6 +31,18 @@ constexpr std::uint64_t hash_u64(std::uint64_t x) {
     x *= 0x94d049bb133111ebull;
     x ^= x >> 31;
     return x;
+}
+
+inline constexpr std::uint64_t kFnv64Basis = 14695981039346656037ull;
+
+constexpr std::uint64_t fnv64_step(std::uint64_t h, std::uint64_t v) {
+    return (h ^ v) * 1099511628211ull;
+}
+
+inline std::uint64_t fnv64_bytes(std::uint64_t h, const void* data, std::size_t n) {
+    const auto* p = static_cast<const unsigned char*>(data);
+    for (std::size_t i = 0; i < n; ++i) h = fnv64_step(h, p[i]);
+    return h;
 }
 
 constexpr std::uint32_t hash2(std::uint32_t a, std::uint32_t b) {

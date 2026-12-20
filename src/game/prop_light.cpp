@@ -3,30 +3,12 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <cstring>
 
+#include "core/rng.h"
 #include "ecs/components.h"
 #include "game/flicker.h"
 
 namespace giga::game {
-
-namespace {
-
-// FNV-1a по байтам значения: отпечаток одного навеса.
-inline void fnv_bytes(std::uint64_t& h, const void* p, std::size_t n) {
-    const auto* b = static_cast<const unsigned char*>(p);
-    for (std::size_t i = 0; i < n; ++i) {
-        h ^= b[i];
-        h *= 0x100000001b3ull;
-    }
-}
-inline void fnv_f(std::uint64_t& h, float v) {
-    std::uint32_t u;
-    std::memcpy(&u, &v, sizeof u);
-    fnv_bytes(h, &u, sizeof u);
-}
-
-} // namespace
 
 LightCensus light_census(const Registry& reg, LayerId layer) {
     LightCensus c{};
@@ -42,21 +24,16 @@ LightCensus light_census(const Registry& reg, LayerId layer) {
             ++c.glowing;
             if (pl.slot > c.maxSlot) c.maxSlot = pl.slot;
         }
-        std::uint64_t h = 0xcbf29ce484222325ull;
-        fnv_f(h, tr.pos.x);
-        fnv_f(h, tr.pos.y);
-        fnv_f(h, tr.pos.z);
-        fnv_f(h, pl.color.x);
-        fnv_f(h, pl.color.y);
-        fnv_f(h, pl.color.z);
-        fnv_f(h, pl.radiusM);
-        fnv_f(h, pl.intensity);
-        fnv_f(h, pl.dropM);
-        fnv_bytes(h, &pl.coneDeg, 1);
-        fnv_bytes(h, &pl.flicker, 1);
+        std::uint64_t h = fnv64_bytes(kFnv64Basis, &tr.pos, sizeof tr.pos);
+        h = fnv64_bytes(h, &pl.color, sizeof pl.color);
+        h = fnv64_bytes(h, &pl.radiusM, sizeof pl.radiusM);
+        h = fnv64_bytes(h, &pl.intensity, sizeof pl.intensity);
+        h = fnv64_bytes(h, &pl.dropM, sizeof pl.dropM);
+        h = fnv64_bytes(h, &pl.coneDeg, 1);
+        h = fnv64_bytes(h, &pl.flicker, 1);
         const PropMesh* pm = reg.try_get<const PropMesh>(e);
         const std::uint8_t meshFlags = pm != nullptr ? pm->flags : 0xFFu;
-        fnv_bytes(h, &meshFlags, 1);
+        h = fnv64_bytes(h, &meshFlags, 1);
         c.print += h;
     }
     return c;

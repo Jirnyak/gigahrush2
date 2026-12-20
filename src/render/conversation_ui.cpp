@@ -1,4 +1,5 @@
 #include "render/conversation_ui.h"
+#include "core/rng.h"
 #include "core/text.h"
 #include "render/crt_style.h"
 
@@ -88,16 +89,10 @@ void format_option_line(std::size_t idx, const game::ConvOption& opt, char* out,
 }
 std::uint64_t hash_conv_node(const char* line, const game::ConvOption* options,
                              std::size_t n) noexcept {
-    std::uint64_t h = 14695981039346656037ull;
+    std::uint64_t h = fnv64_step(kFnv64Basis, static_cast<std::uint64_t>(n));
     auto mix_str = [&](const char* s) noexcept {
-        if (!s) return;
-        for (const char* p = s; *p != '\0'; ++p) {
-            h ^= static_cast<unsigned char>(*p);
-            h *= 1099511628211ull;
-        }
+        if (s) h = fnv64_bytes(h, s, std::strlen(s));
     };
-    h ^= static_cast<std::uint64_t>(n);
-    h *= 1099511628211ull;
     mix_str(line);
     if (options && n > 0u) {
         mix_str(options[0].label);

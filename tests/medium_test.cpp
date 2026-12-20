@@ -4,6 +4,7 @@
 #include <memory>
 #include <vector>
 
+#include "core/rng.h"
 #include "render/gpu_medium_pass.h"
 #include "render/vk_device.h"
 #include "render/voxel_mirror.h"
@@ -111,12 +112,9 @@ std::uint64_t cadence_digest(World& w, std::size_t* waterOut,
                               std::size_t* outsideOut) {
     const SubField<CellType>* f =
         w.subfields().find<CellType>(kSubMaterialName);
-    std::uint64_t h = 1469598103934665603ull;
+    std::uint64_t h = kFnv64Basis;
     auto fold = [&h](std::uint64_t v) {
-        for (int i = 0; i < 8; ++i) {
-            h ^= (v >> (i * 8)) & 0xFFull;
-            h *= 1099511628211ull;
-        }
+        for (int i = 0; i < 8; ++i) h = fnv64_step(h, (v >> (i * 8)) & 0xFFull);
     };
     std::size_t water = 0;
     std::size_t outside = 0;

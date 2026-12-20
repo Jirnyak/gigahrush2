@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "core/rng.h"
 #include "game/container.h"
 #include "game/event_bus.h"
 #include "game/item_table.h"
@@ -82,7 +83,7 @@ void rooms_supply_rebuild(FloorRooms& fr, Registry& reg, LayerId layer) {
 
 std::uint64_t rooms_supply_print(const FloorRooms& fr, std::uint32_t& rooms) {
     rooms = 0;
-    std::uint64_t h = 0xcbf29ce484222325ull;
+    std::uint64_t h = kFnv64Basis;
     for (std::size_t i = 0; i < fr.records.size(); ++i) {
         const RoomId id = static_cast<RoomId>(i + 1);
         const auto sup = fr.room_supply(id);
@@ -90,11 +91,9 @@ std::uint64_t rooms_supply_print(const FloorRooms& fr, std::uint32_t& rooms) {
         for (std::size_t v = 0; v < kVerbCount; ++v) {
             const std::int32_t x = sup[v];
             any = any || x != 0;
-            for (int b = 0; b < 4; ++b) {
-                h ^= static_cast<std::uint8_t>(
-                    static_cast<std::uint32_t>(x) >> (8 * b));
-                h *= 0x100000001b3ull;
-            }
+            for (int b = 0; b < 4; ++b)
+                h = fnv64_step(h, static_cast<std::uint8_t>(
+                                      static_cast<std::uint32_t>(x) >> (8 * b)));
         }
         rooms += any ? 1u : 0u;
     }

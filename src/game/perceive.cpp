@@ -79,27 +79,22 @@ float effective_fov_cos(float baseFovCos, float fovMult) {
     return std::cos(halfRad);
 }
 
-std::uint64_t hash_mix_u32(std::uint64_t h, std::uint32_t v) {
-    h ^= static_cast<std::uint64_t>(v);
-    return h * 1099511628211ull;
-}
-
 std::uint64_t lamps_fingerprint(const LampTable& lamps) {
-    std::uint64_t h = 14695981039346656037ull;
-    h = hash_mix_u32(h, static_cast<std::uint32_t>(lamps.level.size()));
-    h = hash_mix_u32(h, static_cast<std::uint32_t>(lamps.hands.size()));
+    std::uint64_t h = kFnv64Basis;
+    h = fnv64_step(h, static_cast<std::uint32_t>(lamps.level.size()));
+    h = fnv64_step(h, static_cast<std::uint32_t>(lamps.hands.size()));
     for (float lv : lamps.level)
-        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(lv));
+        h = fnv64_step(h, std::bit_cast<std::uint32_t>(lv));
     for (const HandLamp& hl : lamps.hands) {
-        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(hl.pos.x));
-        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(hl.pos.y));
-        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(hl.pos.z));
-        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(hl.dir.x));
-        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(hl.dir.y));
-        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(hl.dir.z));
-        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(hl.level));
-        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(hl.radiusM));
-        h = hash_mix_u32(h, std::bit_cast<std::uint32_t>(hl.cosOuter));
+        h = fnv64_step(h, std::bit_cast<std::uint32_t>(hl.pos.x));
+        h = fnv64_step(h, std::bit_cast<std::uint32_t>(hl.pos.y));
+        h = fnv64_step(h, std::bit_cast<std::uint32_t>(hl.pos.z));
+        h = fnv64_step(h, std::bit_cast<std::uint32_t>(hl.dir.x));
+        h = fnv64_step(h, std::bit_cast<std::uint32_t>(hl.dir.y));
+        h = fnv64_step(h, std::bit_cast<std::uint32_t>(hl.dir.z));
+        h = fnv64_step(h, std::bit_cast<std::uint32_t>(hl.level));
+        h = fnv64_step(h, std::bit_cast<std::uint32_t>(hl.radiusM));
+        h = fnv64_step(h, std::bit_cast<std::uint32_t>(hl.cosOuter));
     }
     return h;
 }

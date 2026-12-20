@@ -5,6 +5,7 @@
 #include <memory>
 #include <vector>
 
+#include "core/rng.h"
 #include "game/core.h"
 #include "game/embody.h"
 #include "game/npc_ref.h"
@@ -14,19 +15,13 @@ using namespace giga;
 
 namespace {
 
-std::uint64_t fnv64(const std::vector<std::uint8_t>& bytes) {
-    std::uint64_t h = 1469598103934665603ull;
-    for (const std::uint8_t b : bytes) h = (h ^ b) * 1099511628211ull;
-    return h;
-}
-
 std::vector<std::uint8_t> floor_record(game::Core& core, const char* when) {
     game::core_floor_fold(core, false);
     const std::vector<std::uint8_t>* rec = core.tower.deltas.at(core.floor.number);
     std::vector<std::uint8_t> out = rec != nullptr ? *rec : std::vector<std::uint8_t>{};
     std::fprintf(stderr, "[otpechatok] %s: запись этажа %d — %zu Б, отпечаток %016llx\n",
                  when, core.floor.number, out.size(),
-                 static_cast<unsigned long long>(fnv64(out)));
+                 static_cast<unsigned long long>(fnv64_bytes(kFnv64Basis, out.data(), out.size())));
     return out;
 }
 
@@ -35,7 +30,8 @@ std::vector<std::uint8_t> world_record(game::Core& core, const char* when) {
     std::vector<std::uint8_t> out;
     core.tower.sim.dump(core.tower.pool, core.tower.floors, out);
     std::fprintf(stderr, "[otpechatok] %s: запись мира (макропоп) — %zu Б, отпечаток %016llx\n",
-                 when, out.size(), static_cast<unsigned long long>(fnv64(out)));
+                 when, out.size(),
+                 static_cast<unsigned long long>(fnv64_bytes(kFnv64Basis, out.data(), out.size())));
     return out;
 }
 

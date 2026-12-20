@@ -1,4 +1,5 @@
 #include "app/craft_ui.h"
+#include "core/rng.h"
 #include "core/text.h"
 #include "game/item_table.h"
 #include "render/crt_style.h"
@@ -120,11 +121,8 @@ std::uint64_t hash_craft_view_key(const game::CraftingState& crafting,
                                   int categoryFilter,
                                   bool showUnknown,
                                   const char* filterText) noexcept {
-    std::uint64_t h = 14695981039346656037ull;
-    auto mix = [&](std::uint64_t v) noexcept {
-        h ^= v;
-        h *= 1099511628211ull;
-    };
+    std::uint64_t h = kFnv64Basis;
+    auto mix = [&](std::uint64_t v) noexcept { h = fnv64_step(h, v); };
     mix(static_cast<std::uint64_t>(station));
     mix(static_cast<std::uint64_t>(scope));
     mix(static_cast<std::uint64_t>(categoryFilter));
