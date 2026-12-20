@@ -142,7 +142,8 @@ void main() {
     } else {
         look = material_look(vMat, vColor, vObjPos, nObj);
     }
-    vec3 n_shading = safe_normalize(quat_rotate(vRot, look.n), vec3(0.0, 0.0, 1.0));
+    vec3 nGeom = safe_normalize(quat_rotate(vRot, nObj), vec3(0.0, 0.0, 1.0));
+    vec3 n_shading = safe_normalize(quat_rotate(vRot, look.n), nGeom);
     vec3 albedo = look.albedo;
     uint lookLayer = vLook & 0xFFFFu;
     uint lookSlot = 0u;
@@ -169,14 +170,10 @@ void main() {
     float specPow, specIntensity;
     spec_terms(roughness, specPow, specIntensity);
 
-    vec3 directDiffuse = vec3(0.0), directSpec = vec3(0.0);
+    vec3 directDiffuse = vec3(0.0), directSpec = vec3(0.0), amb = vec3(0.0);
     if ((skip & kSkipMeshLit) == 0u)
-        surface_light(vWorldPos, n_shading, V, specPow, specIntensity, pc.torus.x,
-                      d, pc.fog.x, directDiffuse, directSpec);
-
-    vec3 amb = (skip & kSkipMeshLit) == 0u
-                   ? bounce_light(vWorldPos, n_shading, albedo, pc.torus.x)
-                   : vec3(0.0);
+        surface_light(vWorldPos, n_shading, nGeom, V, specPow, specIntensity, pc.torus.x,
+                      d, pc.fog.x, directDiffuse, directSpec, amb);
 
     float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
     float aoDirect = mix(1.0, ao, pc.torus.y);

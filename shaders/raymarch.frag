@@ -37,6 +37,13 @@ layout(push_constant) uniform Push {
     vec4 torus;    // x = wrap period, y = AO direct share, w = uTime
 } pc;
 
+float face_id_of_normal(vec3 n) {
+    vec3 a = abs(n);
+    if (a.x >= a.y && a.x >= a.z) return n.x >= 0.0 ? 0.0 : 1.0;
+    if (a.y >= a.z) return n.y >= 0.0 ? 2.0 : 3.0;
+    return n.z >= 0.0 ? 4.0 : 5.0;
+}
+
 #ifdef GIGA_LIGHT_SAMPLED
 #ifdef GIGA_ALBEDO_ARRAY
 layout(set = 3, binding = 0) uniform sampler2D uHalfDiffuse;
@@ -46,42 +53,55 @@ layout(set = 2, binding = 0) uniform sampler2D uHalfDiffuse;
 layout(set = 2, binding = 1) uniform sampler2D uHalfSpec;
 #endif
 
-void sample_half_light(float d, out vec3 outDiff, out vec3 outSpec) {
+void sample_half_light(float d, vec3 nGeom, out vec3 outDiff, out vec3 outSpec) {
     vec2 hxy = gl_FragCoord.xy * 0.5 - 0.5;
     ivec2 base = ivec2(floor(hxy));
     vec2 f = hxy - vec2(base);
     ivec2 sz = textureSize(uHalfDiffuse, 0);
+    float myFace = face_id_of_normal(nGeom);
     vec3 accD = vec3(0.0), accS = vec3(0.0);
     float accW = 0.0;
-    vec3 bestD = vec3(0.0), bestS = vec3(0.0);
-    float bestErr = 1e30;
+    vec3 bestSameD = vec3(0.0), bestSameS = vec3(0.0);
+    float bestSameErr = 1e30;
+    vec3 bestAnyD = vec3(0.0), bestAnyS = vec3(0.0);
+    float bestAnyErr = 1e30;
     float invDenom = 1.0 / max(d, 1.0);
     for (int i = 0; i < 4; ++i) {
         ivec2 o = ivec2(i & 1, i >> 1);
         ivec2 c = clamp(base + o, ivec2(0), sz - 1);
         vec4 sd = texelFetch(uHalfDiffuse, c, 0);
-        if (sd.a < 0.0 || isnan(sd.a)) continue; // полутексель промахнулся (пустота/даль)
+        if (sd.a < 0.0 || isnan(sd.a)) continue;
         vec4 sp = texelFetch(uHalfSpec, c, 0);
         vec3 dCol = max(mix(sd.rgb, vec3(0.0), isnan(sd.rgb)), vec3(0.0));
         vec3 sCol = max(mix(sp.rgb, vec3(0.0), isnan(sp.rgb)), vec3(0.0));
         float bw = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
         float err = abs(sd.a - d) * invDenom;
-        float w = bw / (1.0 + 32.0 * err);
-        accD += dCol * w;
-        accS += sCol * w;
-        accW += w;
-        if (err < bestErr) { bestErr = err; bestD = dCol; bestS = sCol; }
+        if (abs(sp.a - myFace) < 0.25) {
+            float w = bw / (1.0 + 12.0 * err + 48.0 * err * err);
+            accD += dCol * w;
+            accS += sCol * w;
+            accW += w;
+            if (err < bestSameErr) { bestSameErr = err; bestSameD = dCol; bestSameS = sCol; }
+        } else if (err < bestAnyErr) {
+            bestAnyErr = err;
+            bestAnyD = dCol;
+            bestAnyS = sCol;
+        }
     }
-    if (bestErr < 1e20) {
-        float depthTrust = 1.0 / (1.0 + 3.5 * bestErr * bestErr);
+    if (bestSameErr < 1e20) {
+        float depthTrust = 1.0 / (1.0 + 4.5 * bestSameErr * bestSameErr);
         if (accW > 1e-4) {
             float invW = depthTrust / accW;
             outDiff = accD * invW;
             outSpec = accS * invW;
         } else {
-            outDiff = bestD * depthTrust;
-            outSpec = bestS * depthTrust;
+            outDiff = bestSameD * depthTrust;
+            outSpec = bestSameS * depthTrust;
         }
+    } else if (bestAnyErr < 0.06) {
+        float depthTrust = 0.5 / (1.0 + 8.0 * bestAnyErr * bestAnyErr);
+        outDiff = bestAnyD * depthTrust;
+        outSpec = bestAnyS * depthTrust;
     } else {
         outDiff = vec3(0.0);
         outSpec = vec3(0.0);
@@ -442,7 +462,12 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
     return h;
 }
 
-float voxel_ao(vec3 hitP, vec3 n) {
+float ao_curve(float distSub) {
+    float t = clamp(1.0 - distSub * (1.0 / 1.5), 0.0, 1.0);
+    return t * t;
+}
+
+float voxel_ao(vec3 hitP, vec3 n, out vec3 cornerTilt) {
     ivec3 ni = ivec3(round(n));
     vec3 pVox = hitP * kInvVoxel;
     ivec3 g = ivec3(floor(pVox - 0.5 * vec3(ni)));
@@ -454,17 +479,50 @@ float voxel_ao(vec3 hitP, vec3 n) {
     float fv = dot(f, vec3(v));
     int du = fu > 0.5 ? 1 : -1;
     int dv = fv > 0.5 ? 1 : -1;
-    float wu = abs(fu - 0.5) * 2.0;
-    float wv = abs(fv - 0.5) * 2.0;
-    float s1 = sub_solid_global(a + u * du) ? 1.0 : 0.0;
-    float s2 = sub_solid_global(a + v * dv) ? 1.0 : 0.0;
-    float s3 = sub_solid_global(a + u * du + v * dv) ? 1.0 : 0.0;
-    // Both edges solid = a closed inside corner: full occlusion, like the
-    // special case in corner_ao that stops seams glowing.
-    float occ = (s1 > 0.5 && s2 > 0.5)
-                    ? max(wu, wv)
-                    : (s1 * wu + s2 * wv + s3 * min(wu, wv)) / 3.0;
-    return 1.0 - clamp(occ, 0.0, 1.0);
+    float dNearU = fu > 0.5 ? (1.0 - fu) : fu;
+    float dFarU = 1.0 - dNearU;
+    float dNearV = fv > 0.5 ? (1.0 - fv) : fv;
+    float dFarV = 1.0 - dNearV;
+
+    bool sNearU = sub_solid_global(a + u * du);
+    float occNearU = 0.0;
+    if (sNearU) {
+        occNearU = ao_curve(dNearU);
+    } else if (sub_solid_global(a + u * (du * 2))) {
+        occNearU = ao_curve(1.0 + dNearU);
+    }
+    float occFarU = sub_solid_global(a - u * du) ? ao_curve(dFarU) : 0.0;
+
+    bool sNearV = sub_solid_global(a + v * dv);
+    float occNearV = 0.0;
+    if (sNearV) {
+        occNearV = ao_curve(dNearV);
+    } else if (sub_solid_global(a + v * (dv * 2))) {
+        occNearV = ao_curve(1.0 + dNearV);
+    }
+    float occFarV = sub_solid_global(a - v * dv) ? ao_curve(dFarV) : 0.0;
+
+    float occDiag = 0.0;
+    if (!sNearU && !sNearV && sub_solid_global(a + u * du + v * dv)) {
+        float dDiag = length(vec2(dNearU, dNearV));
+        float td = clamp(1.0 - dDiag, 0.0, 1.0);
+        occDiag = td * td;
+    }
+
+    cornerTilt = vec3(0.0);
+    if (sNearU && dNearU < 0.16) {
+        float bu = 1.0 - dNearU * (1.0 / 0.16);
+        cornerTilt -= vec3(u * du) * (0.26 * bu * bu);
+    }
+    if (sNearV && dNearV < 0.16) {
+        float bv = 1.0 - dNearV * (1.0 / 0.16);
+        cornerTilt -= vec3(v * dv) * (0.26 * bv * bv);
+    }
+
+    float visU = (1.0 - 0.56 * occNearU) * (1.0 - 0.56 * occFarU);
+    float visV = (1.0 - 0.56 * occNearV) * (1.0 - 0.56 * occFarV);
+    float visD = 1.0 - 0.36 * occDiag;
+    return clamp(visU * visV * visD, 0.0, 1.0);
 }
 
 bool shadow_cell_occluded(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp,
@@ -561,7 +619,7 @@ float giga_shadow(vec3 p, vec3 dirToLight, float dist) {
 void surface_env_and_spec(vec3 P, vec3 N, vec3 V, float specPow,
                           float wrapPeriod,
                           out vec3 outEnv, out vec3 outSpec) {
-    uint cellIdx = light_cell_index(P + N * 0.35);
+    uint cellIdx = light_cell_index(P + N * 0.05);
     uint n = min(uGridCells[cellIdx].count, 6u);
     vec3 envSum = vec3(0.0);
     vec3 specSum = vec3(0.0);
@@ -739,7 +797,7 @@ void main() {
 #ifdef GIGA_LIGHT_HALF
     if (!h.ok) {
         outLightDiffuse = vec4(0.0, 0.0, 0.0, -1.0);
-        outLightSpec = vec4(0.0);
+        outLightSpec = vec4(0.0, 0.0, 0.0, -1.0);
         return;
     }
     {
@@ -749,13 +807,13 @@ void main() {
         vec3 V = -rd;
         float specPow, specIntensity;
         spec_terms(0.50, specPow, specIntensity);
-        vec3 dd, ss;
-        surface_light(P, n, V, specPow, specIntensity, pc.torus.x, d, pc.fog.x,
-                      dd, ss);
+        vec3 dd, ss, unusedBounce;
+        surface_light(P, n, n, V, specPow, specIntensity, pc.torus.x, d, pc.fog.x,
+                      dd, ss, unusedBounce);
         dd = clamp(mix(dd, vec3(0.0), isnan(dd)), vec3(0.0), vec3(65000.0));
         ss = clamp(mix(ss, vec3(0.0), isnan(ss)), vec3(0.0), vec3(65000.0));
         outLightDiffuse = vec4(dd, h.t);
-        outLightSpec = vec4(ss, 0.0);
+        outLightSpec = vec4(ss, face_id_of_normal(n));
     }
 #else
     const uint skip = skip_mask();
@@ -802,7 +860,9 @@ void main() {
     float stainAmt = max(stain.r, max(stain.g, stain.b));
     if (stainAmt > 0.0)
         baseColor = mix(baseColor, stain * 0.85, clamp(stainAmt * 1.2, 0.0, 0.92));
-    vAo = (skip & kSkipRmAo) != 0u ? 1.0 : voxel_ao(vWorldPos, h.n);
+    vec3 nGeom = normalize(h.n);
+    vec3 cornerTilt = vec3(0.0);
+    vAo = (skip & kSkipRmAo) != 0u ? 1.0 : voxel_ao(vWorldPos, nGeom, cornerTilt);
 
     vec4 clip = pc.viewProj * vec4(vWorldPos, 1.0);
     gl_FragDepth = abs(clip.w) > 1e-6 ? clamp(clip.z / clip.w, 0.0, 1.0) : 1.0;
@@ -810,13 +870,13 @@ void main() {
     MatLook look;
     if ((skip & kSkipRmMat) != 0u) {
         look.albedo = pow(max(baseColor, vec3(0.0)), vec3(kGamma));
-        look.n = normalize(h.n);
+        look.n = nGeom;
         look.roughness = kMatRoughness[mid];
     } else {
-        look = material_look(mid, baseColor, vWorldPos, normalize(h.n));
+        look = material_look(mid, baseColor, vWorldPos, nGeom);
     }
     vec3 albedo = look.albedo;
-    vec3 n = look.n;
+    vec3 n = safe_normalize(look.n + cornerTilt, look.n);
     float surfRough = look.roughness;
 
     float d = max(h.t, 0.0);
@@ -825,27 +885,21 @@ void main() {
     float specPow, specIntensity;
     spec_terms(surfRough, specPow, specIntensity);
 
-    vec3 directDiffuse = vec3(0.0), directSpec = vec3(0.0);
+    vec3 directDiffuse = vec3(0.0), directSpec = vec3(0.0), amb = vec3(0.0);
     if ((skip & kSkipRmLit) == 0u) {
+        surface_light(vWorldPos, n, nGeom, V, specPow, specIntensity, pc.torus.x,
+                      d, pc.fog.x, directDiffuse, directSpec, amb);
 #ifdef GIGA_LIGHT_SAMPLED
-        surface_light(vWorldPos, n, V, specPow, specIntensity, pc.torus.x,
-                      d, pc.fog.x, directDiffuse, directSpec);
         if ((skip & kSkipHalfLight) == 0u) {
             vec3 tailD, tailS;
-            sample_half_light(d, tailD, tailS);
+            sample_half_light(d, nGeom, tailD, tailS);
+            float microMod = mix(0.84, 1.0, clamp(dot(n, nGeom), 0.0, 1.0));
             float tailSpecK = clamp(1.45 - surfRough * 1.15, 0.20, 1.25);
-            directDiffuse += tailD;
+            directDiffuse += tailD * microMod;
             directSpec += tailS * tailSpecK;
         }
-#else
-        surface_light(vWorldPos, n, V, specPow, specIntensity, pc.torus.x,
-                      d, pc.fog.x, directDiffuse, directSpec);
 #endif
     }
-
-    vec3 amb = (skip & kSkipRmLit) == 0u
-                   ? bounce_light(vWorldPos, n, albedo, pc.torus.x)
-                   : vec3(0.0);
 
     float ao = kAoFloor + (1.0 - kAoFloor) * vAo;
     float aoDirect = mix(1.0, ao, pc.torus.y);
