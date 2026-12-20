@@ -587,7 +587,6 @@ int main(int argc, char** argv) {
     bool rmbHeld = false;
     CarveScratch& carveScratch = core.floor.carveScratch;
     CarveResult& carveResult = core.floor.carveResult;
-    std::vector<std::uint32_t>& stainDirty = core.floor.stainDirty;
     std::vector<std::uint32_t>& excretedCells = core.floor.excretedCells;
     game::ParticleBurstQueue& particleBursts = core.floor.particleBursts;
     bool reliefWanted = false;
@@ -2001,11 +2000,8 @@ int main(int argc, char** argv) {
             .bodiesCollected = bodiesCollected,
             .cubeMs = cubeMs,
             .bodyMs = bodyMs,
-            .doorDirty = doorDirty,
             .doorDirtyBuilt = doorDirtyBuilt,
             .doorDirtyBuiltLayer = doorDirtyBuiltLayer,
-            .stainDirty = stainDirty,
-            .excretedCells = excretedCells,
             .dripEmitters = dripEmitters,
             .antourageFalling = antourageFalling,
             .shotPath = shotPath,

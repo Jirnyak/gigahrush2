@@ -136,11 +136,8 @@ struct RenderFrameCtx {
     float& cubeMs;
     float& bodyMs;
 
-    std::vector<std::uint32_t>& doorDirty;
     std::vector<std::uint32_t>& doorDirtyBuilt;
     LayerId doorDirtyBuiltLayer = kInvalidLayer;
-    std::vector<std::uint32_t>& stainDirty;
-    std::vector<std::uint32_t>& excretedCells;
     std::vector<vec3>& dripEmitters;
     std::vector<game::DetachedPiece>& antourageFalling;
 

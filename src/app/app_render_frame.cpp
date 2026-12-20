@@ -232,13 +232,6 @@ void pace_frame_to_cap() noexcept {
 }
 
 void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx) {
-    if (!ctx.doorDirty.empty()) {
-        emit_geom_changed(ctx, game::GeomWriter::Door, ctx.activeLayer,
-                          ctx.doorDirty, 0xD00Du);
-        if (ctx.activeLayer != kInvalidLayer)
-            ctx.nav.sync_sound_doors(ctx.stack.layer(ctx.activeLayer), ctx.doors);
-        ctx.doorDirty.clear();
-    }
     if (!ctx.doorDirtyBuilt.empty()) {
         emit_geom_changed(ctx, game::GeomWriter::Door, ctx.doorDirtyBuiltLayer,
                           ctx.doorDirtyBuilt, 0xD00Du);
@@ -255,10 +248,6 @@ void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx) {
                      ctx.simTick);
     }
 
-    if (!ctx.antourageFalling.empty() && ctx.activeLayer != kInvalidLayer) {
-        game::antourage_detach_step(ctx.stack.layer(ctx.activeLayer),
-                                    ctx.antourageFalling, ctx.frameDt);
-    }
     st.wireAliveFrame.clear();
     st.wirePinsFrame.clear();
     st.clothAliveFrame.clear();
@@ -735,21 +724,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             ctx.verletPass.write_cloth_alive(st.clothAliveFrame.data(), clothN);
             ctx.verletPass.write_cloth_pins(st.clothPinsFrame.data(), clothN);
         }
-    }
-
-    if (!ctx.stainDirty.empty()) {
-        emit_geom_changed(ctx, game::GeomWriter::Stain, ctx.activeLayer,
-                          ctx.stainDirty, 0u);
-        ctx.stainDirty.clear();
-    }
-    if (!ctx.excretedCells.empty()) {
-        std::sort(ctx.excretedCells.begin(), ctx.excretedCells.end());
-        ctx.excretedCells.erase(
-            std::unique(ctx.excretedCells.begin(), ctx.excretedCells.end()),
-            ctx.excretedCells.end());
-        emit_geom_changed(ctx, game::GeomWriter::Excretion, ctx.activeLayer,
-                          ctx.excretedCells, 0u);
-        ctx.excretedCells.clear();
     }
 
     const bool mirrorCurrent =

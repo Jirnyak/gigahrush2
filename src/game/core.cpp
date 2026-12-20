@@ -323,9 +323,13 @@ void step_look(Core& c) {
 }
 
 void step_door_crowd(Core& c) {
-    c.floor.tally.doorsOpened =
-        door_crowd_step(world_of(c), c.floor.doors, c.floor.reg, c.floor.layer,
-                        tick_of(c), c.floor.doorDirty, &c.floor.noise);
+    ActiveFloor& f = c.floor;
+    f.tally.doorsOpened = door_crowd_step(world_of(c), f.doors, f.reg, f.layer, tick_of(c),
+                                          f.doorDirty, &f.noise);
+    if (f.doorDirty.empty()) return;
+    (void)core_geometry_changed(c, GeomWriter::Door, f.layer, f.doorDirty, 0xD00Du);
+    f.nav.sync_sound_doors(world_of(c), f.doors);
+    f.doorDirty.clear();
 }
 
 void step_prop_pins(Core& c) {
@@ -636,6 +640,27 @@ void step_world_clock(Core& c) {
                                      c.floor.rooms, c.floor.number, now);
 }
 
+void step_antourage_fall(Core& c) {
+    if (!c.floor.antourageFalling.empty())
+        antourage_detach_step(world_of(c), c.floor.antourageFalling, kSimDt);
+}
+
+void step_surface_debt(Core& c) {
+    ActiveFloor& f = c.floor;
+    if (!f.stainDirty.empty()) {
+        (void)core_geometry_changed(c, GeomWriter::Stain, f.layer, f.stainDirty, 0u);
+        f.stainDirty.clear();
+    }
+    if (!f.excretedCells.empty()) {
+        std::sort(f.excretedCells.begin(), f.excretedCells.end());
+        f.excretedCells.erase(
+            std::unique(f.excretedCells.begin(), f.excretedCells.end()),
+            f.excretedCells.end());
+        (void)core_geometry_changed(c, GeomWriter::Excretion, f.layer, f.excretedCells, 0u);
+        f.excretedCells.clear();
+    }
+}
+
 struct FloorStepRow {
     const char* name;
     void (*run)(Core&);
@@ -694,6 +719,8 @@ constexpr FloorStepRow kFloorSteps[] = {
     {"body_parts", step_body_parts},
     {"anchors", step_anchors},
     {"equip_lamps", step_equip_lamps},
+    {"antourage_fall", step_antourage_fall},
+    {"surface_debt", step_surface_debt},
     {"world_clock", step_world_clock},
 };
 
