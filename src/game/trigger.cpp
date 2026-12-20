@@ -25,13 +25,6 @@
 namespace giga::game {
 namespace {
 
-// Аргументы дверей читаются/пишутся LE-побайтово: раскладка args — часть
-// словаря дверей, а хостовый паддинг в файл не едет.
-std::uint16_t args_u16(const TriggerRow& r, std::size_t at) {
-    return static_cast<std::uint16_t>(static_cast<std::uint16_t>(r.args[at]) |
-                                      static_cast<std::uint16_t>(r.args[at + 1]) << 8);
-}
-
 // Тик последнего срабатывания строки — nullptr, если строка ещё не стреляла
 const std::uint64_t* journal_last(const std::array<TriggerJournalEntry,
                                                   kTriggerJournalMax>& journal,
@@ -41,21 +34,20 @@ const std::uint64_t* journal_last(const std::array<TriggerJournalEntry,
     return nullptr;
 }
 
-// Фильтр bus-строки: бит i в filterMask — поле i события названо и обязано
-// сойтись. Поле 3 — tick — не предикатится: время источника, не содержание.
 bool event_matches(const TriggerRow& r, const Event& e) {
     if ((r.filterMask & 0x1u) != 0u && r.filterA != e.a) return false;
     if ((r.filterMask & 0x2u) != 0u && r.filterB != e.b) return false;
     if ((r.filterMask & 0x4u) != 0u && r.filterC != e.c) return false;
+    if ((r.filterMask & 0x8u) != 0u &&
+        r.filterC != static_cast<std::uint32_t>(deed_verb(e.c)))
+        return false;
     return true;
 }
 
-// Место холодной строки: этаж строки и связность клеточного тора — расстояние
-// Чебышёва по клеткам от якоря (В6: шум опрашивается по локальности мира).
 bool where_holds(const TriggerCtx& ctx, const TriggerRow& r) {
     switch (static_cast<TriggerWhere>(r.where)) {
         case TriggerWhere::None: return true;
-        case TriggerWhere::Floor: return r.anchor.floor == ctx.floor;
+        case TriggerWhere::Floor: return r.whereFloor == ctx.floor;
         default: return false;
     }
 }
@@ -105,20 +97,17 @@ void TriggerSystem::mark_fired(std::uint32_t rowId, std::uint64_t tick) {
     ++journalCount_;
 }
 
-void TriggerSystem::drain(const TriggerCtx& ctx, TriggerDrainReport& rep) {
-    // Горячий дрен — по снапшоту пачки: двери могут публиковать в шину
-    // свободно, события за снапшотом не съедаются собственным выходом.
+void TriggerSystem::drain(const TriggerCtx& ctx) {
     if (ctx.bus != nullptr) {
         const std::size_t n = ctx.bus->size();
         const Event* evs = ctx.bus->events();
-        for (std::size_t i = 0; i < n; ++i) dispatch_bus(ctx, evs[i], rep);
+        for (std::size_t i = 0; i < n; ++i) dispatch_bus(ctx, evs[i]);
     }
-    dispatch_cold(ctx, rep);
+    dispatch_cold(ctx);
     lastDrainTick_ = ctx.simTick;
 }
 
-void TriggerSystem::dispatch_bus(const TriggerCtx& ctx, const Event& e,
-                                 TriggerDrainReport& rep) {
+void TriggerSystem::dispatch_bus(const TriggerCtx& ctx, const Event& e) {
     for (std::size_t i = 0; i < rowsCount_; ++i) {
         const TriggerRow& r = rows_[i];
         if (!r.enabled) continue;
@@ -127,31 +116,32 @@ void TriggerSystem::dispatch_bus(const TriggerCtx& ctx, const Event& e,
         if (!event_matches(r, e)) continue;
         if (!repeat_opens(r, ctx.simTick)) continue;
         if (!cond_holds(ctx, r)) continue;
-        fire(ctx, r, rep);
+        std::uint32_t cell = kFactNoCell;
+        if (e.type == EventType::Deed) {
+            int x = 0, y = 0, z = 0;
+            deed_cell(e.c, x, y, z);
+            cell = static_cast<std::uint32_t>(
+                macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z)));
+        }
+        fire(ctx, r, cell);
     }
 }
 
-void TriggerSystem::dispatch_cold(const TriggerCtx& ctx, TriggerDrainReport& rep) {
+void TriggerSystem::dispatch_cold(const TriggerCtx& ctx) {
     for (std::size_t i = 0; i < rowsCount_; ++i) {
         const TriggerRow& r = rows_[i];
         if (!r.enabled) continue;
-        if (r.source == static_cast<std::uint8_t>(TriggerSource::At)) {
-            // Окно разовое — once независимо от колонки repeat. Пarity кадра:
-            // дрен на T ведёт шаг (T → T+1), граница ложится на достигший её тик.
-            if (r.atTick > ctx.simTick + 1ull) continue;
-            if (fired(r.id)) continue;
-            if (!cond_holds(ctx, r)) continue;
-            fire(ctx, r, rep);
-        } else if (r.source == static_cast<std::uint8_t>(TriggerSource::Poll)) {
-            // кадр шагает несколько тиков: равенство тика кратному теряло периоды
-            if (r.pollPeriod == 0u ||
-                ctx.simTick / r.pollPeriod == lastDrainTick_ / r.pollPeriod)
-                continue;
-            if (!where_holds(ctx, r)) continue;
-            if (!repeat_opens(r, ctx.simTick)) continue;
-            if (!cond_holds(ctx, r)) continue;
-            fire(ctx, r, rep);
-        }
+        if (r.source != static_cast<std::uint8_t>(TriggerSource::Poll)) continue;
+        // кадр шагает несколько тиков: равенство тика кратному теряло периоды
+        if (r.pollPeriod == 0u ||
+            ctx.simTick / r.pollPeriod == lastDrainTick_ / r.pollPeriod)
+            continue;
+        if (!where_holds(ctx, r)) continue;
+        if (!repeat_opens(r, ctx.simTick)) continue;
+        if (!cond_holds(ctx, r)) continue;
+        fire(ctx, r,
+             hash2(r.id, static_cast<std::uint32_t>(ctx.simTick)) %
+                 static_cast<std::uint32_t>(kMacroCells));
     }
 }
 
@@ -169,29 +159,19 @@ bool TriggerSystem::repeat_opens(const TriggerRow& r, std::uint64_t now) const {
     }
 }
 
-void TriggerSystem::fire(const TriggerCtx& ctx, const TriggerRow& r,
-                         TriggerDrainReport& rep) {
-    // Якорь выстрела: у at-строк — сама граница (переход ложится на тик
-    // машины, где она и была в прежней машине), у bus/poll — текущий тик.
-    const std::uint64_t fireTick =
-        r.source == static_cast<std::uint8_t>(TriggerSource::At) ? r.atTick
-                                                                 : ctx.simTick;
+void TriggerSystem::fire(const TriggerCtx& ctx, const TriggerRow& r, std::uint32_t cell) {
     // память ограниченного повтора пишется самим выстрелом
     if (static_cast<TriggerRepeat>(r.repeat) != TriggerRepeat::Every)
-        mark_fired(r.id, fireTick);
-    switch (static_cast<TriggerDoor>(r.door)) {
-        case TriggerDoor::FileFact: {
-            if (ctx.chron == nullptr) break;
-            ctx.chron->file(
-                ctx.simTick,
-                Deed{ObjectRef{}, 0, static_cast<VerbId>(args_u16(r, kTriggerArgsFactVerb))},
-                kInvalidHandle, ctx.floor, kNoRoom);
-            break;
-        }
-        case TriggerDoor::Count:
-            break;
-    }
-    ++rep.fired;
+        mark_fired(r.id, ctx.simTick);
+    if (ctx.chron == nullptr) return;
+    Fact f;
+    f.tick = ctx.simTick;
+    f.what = r.what;
+    if (f.what.object.kind != ObjectKind::None) f.what.object.floor = ctx.floor;
+    f.duration = r.durationTicks;
+    f.cell = cell;
+    f.floor = ctx.floor;
+    (void)ctx.chron->plan(f);
 }
 
 void TriggerSystem::save_journal(TriggerJournalEntry* out, std::size_t cap,

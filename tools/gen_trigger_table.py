@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
 """Generate src/game/trigger_table.h from data/triggers.csv.
 
-ТРИГГЕР — СТРОКА ДАННЫХ (Б27): когда (шина «сейчас» / опрос / разовое окно),
-что (дверь — API, не контент), повтор, где. Генератор переводит имена CSV в
-перечислители кода и ВАЛИДИРУЕТ словарь: неизвестное имя — отказ генерации.
-Дефолтные самосборные строки здесь НЕ живут: они рождаются при загрузке
-этажа от floorSeed внутри trigger.cpp (решение владельца В4).
+ТРИГГЕР — ФРАЗА МИРА: когда (шина или опрос, условие, повтор, где) → что
+(глагол, объект, сколько). Сработав, строка кладёт запись плана с датой «сейчас»;
+исполняет её общая строка тика плана. Неизвестное имя — отказ генерации.
 
 Колонки data/triggers.csv:
   id        — имя строки; ключ журнала повторов — FNV-1a32 байтов имени
-              (та же формула, что trigger_row_id в src/game/trigger.h)
-  source    — bus:<EventType> | poll:<N> | at:<tick>; poll: стреляет на переходе
-              границы периода между двумя дренами; источника macro: НЕТ
-              (решение владельца В3 — макролетопись в триггерах этажа не участвует)
+  source    — bus:<EventType> | poll:<N>; poll: стреляет на переходе
+              границы периода между двумя дренами
   filter    — для bus: `a=V,b=V,c=V` — предикат payload события (числа);
-              для poll:/at: — пусто
+              для bus:Deed ещё `verb=<id data/verbs.csv>` — глагол деяния
+              (вместе с c= не пишется: оба судят слово c); для poll: — пусто
   cond      — имя data/conditions.csv (пусто — безусловный); субъект строки —
               мир: условие говорит только ролью world, тела у строки нет
   where     — пусто (весь активный этаж) | floor:<n>
-  target    — пусто | item:<id>|room:<id>|ctxitem:<id>|zone:<id>|spawn:<id>|interactor:<id>
-  door      — перечислитель TriggerDoor в snake_case (двери — API, В7)
-  args      — аргументы двери:
-              file_fact:      verb=<id data/verbs.csv>
+  verb      — глагол «что»: id data/verbs.csv. Глагол обязан оставить след: либо мир его
+              помнит (rep_delta != 0), либо у него дверь исполнения (door != none)
+  object    — объект «что»: пусто | anomaly:<id data/anomalies.csv>; этаж объекта — этаж
+              записи в момент срабатывания
+  amount    — «сколько»: целое 0..4294967295
+  duration_s — сколько секунд идёт запись плана; 0 — запись ложится фактом тем же тиком.
+              Глаголу с длящейся дверью (door = anomaly) нужна длительность больше нуля
   repeat    — once | every | cooldown:<тиков>
   enabled   — 0/1
 
@@ -39,10 +39,11 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "triggers.csv")
 EVENT_BUS_H = os.path.join(REPO, "src", "game", "event_bus.h")
 VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
+ANOMALIES_CSV = os.path.join(REPO, "data", "anomalies.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "trigger_table.h")
 
-COLS = ["id", "source", "filter", "cond", "where", "target", "door", "args",
-        "repeat", "enabled", "note"]
+COLS = ["id", "source", "filter", "cond", "where", "verb", "object", "amount",
+        "duration_s", "repeat", "enabled", "note"]
 
 
 def die(msg):
@@ -69,24 +70,14 @@ def enum_members(path, name):
     return [t for t in members if t != "Count"]
 
 
-def snake(member):
-    return re.sub(r"(?<!^)(?=[A-Z])", "_", member).lower()
+def ids_of(path):
+    with open(path, encoding="utf-8", newline="") as fh:
+        return [(r["id"] or "").strip() for r in csv.DictReader(fh)]
 
 
-def camel(ident):
-    return "".join(p.capitalize() for p in ident.split("_"))
-
-
-def kv_list(text, row_id, what):
-    out = {}
-    for part in (t.strip() for t in text.split(",") if t.strip()):
-        if "=" not in part:
-            die("%s: %s %r is not key=value" % (row_id, what, part))
-        k, v = (p.strip() for p in part.split("=", 1))
-        if k in out:
-            die("%s: %s names %r twice" % (row_id, what, k))
-        out[k] = v
-    return out
+def verb_rows(path):
+    with open(path, encoding="utf-8", newline="") as fh:
+        return {(r["id"] or "").strip(): r for r in csv.DictReader(fh)}
 
 
 def main():
@@ -95,9 +86,9 @@ def main():
         conds, _, _ = cond_rows.load()
     except cond_rows.CondError as e:
         die("conditions.csv: %s" % e)
-    with open(VERBS_CSV, encoding="utf-8", newline="") as fh:
-        verb_id = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
-    doors = {snake(m): m for m in enum_members_from_door_dict()}
+    verb_id = {n: i for i, n in enumerate(ids_of(VERBS_CSV))}
+    verbs = verb_rows(VERBS_CSV)
+    objects = {"anomaly": ("Anomaly", {n: i for i, n in enumerate(ids_of(ANOMALIES_CSV))})}
 
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
@@ -115,7 +106,7 @@ def main():
         seen.add(rid)
 
         src_text = (row["source"] or "").strip()
-        source, poll_period, at_tick, event_type = "Bus", 0, 0, ""
+        source, poll_period, event_type = "Bus", 0, ""
         if src_text.startswith("bus:"):
             event_type = src_text[4:]
             if event_type not in events:
@@ -126,10 +117,8 @@ def main():
             source, poll_period = "Poll", int(src_text[5:])
             if poll_period <= 0:
                 die("%s: poll period must be positive" % rid)
-        elif src_text.startswith("at:"):
-            source, at_tick = "At", int(src_text[3:])
         else:
-            die("%s: source %r is not bus:|poll:|at:" % (rid, src_text))
+            die("%s: source %r is not bus:|poll:" % (rid, src_text))
 
         filter_mask, fa, fb, fc = 0, 0, 0, 0
         filter_text = (row["filter"] or "").strip()
@@ -137,17 +126,27 @@ def main():
             if source != "Bus":
                 die("%s: filter belongs to bus rows only" % rid)
             for part in filter_text.split(","):
-                k, v = (p.strip() for p in part.split("=", 1))
-                if k not in ("a", "b", "c"):
-                    die("%s: filter field %r is not a|b|c" % (rid, k))
-                bit = {"a": 1, "b": 2, "c": 4}[k]
+                k, _, v = (p.strip() for p in part.partition("="))
+                if k not in ("a", "b", "c", "verb"):
+                    die("%s: filter field %r is not a|b|c|verb" % (rid, k))
+                bit = {"a": 1, "b": 2, "c": 4, "verb": 8}[k]
+                if filter_mask & bit:
+                    die("%s: filter names %r twice" % (rid, k))
                 filter_mask |= bit
                 if k == "a":
                     fa = int(v)
                 elif k == "b":
                     fb = int(v)
-                else:
+                elif k == "c":
                     fc = int(v)
+                else:
+                    if event_type != "Deed":
+                        die("%s: filter verb= belongs to bus:Deed rows only" % rid)
+                    if v not in verb_id:
+                        die("%s: filter verb %r is not an id in data/verbs.csv" % (rid, v))
+                    fc = verb_id[v]
+            if filter_mask & 4 and filter_mask & 8:
+                die("%s: filter c= and verb= both judge the word c — name one" % rid)
         elif source == "Bus":
             die("%s: a bus row names no payload filter — it would fire on every "
                 "event of the type" % rid)
@@ -159,7 +158,7 @@ def main():
         cond_index = conds[cond_text].index if cond_text else 0xFFFF
 
         where_text = (row["where"] or "").strip()
-        where, floor_n, radius = "None", 0, 0
+        where, floor_n = "None", 0
         if where_text:
             if source == "Bus":
                 die("%s: bus rows take the place from the event payload, not "
@@ -169,36 +168,37 @@ def main():
             else:
                 die("%s: where %r is not floor:<n>" % (rid, where_text))
 
-        target_text = (row["target"] or "").strip()
-        target = "ObjectRef{}"
-        if target_text:
-            kinds = {"item": "Item", "room": "Room", "ctxitem": "CtxItem",
-                     "zone": "Zone", "spawn": "SpawnPoint",
-                     "interactor": "Interactor"}
-            kind, _, val = target_text.partition(":")
-            if kind not in kinds or not val.isdigit():
-                die("%s: target %r is not kind:id (%s)"
-                    % (rid, target_text, ", ".join(sorted(kinds))))
-            target = "ObjectRef{ObjectKind::%s, 0, %d, %du}" % (
-                kinds[kind], floor_n, int(val))
+        verb = (row["verb"] or "").strip()
+        if verb not in verb_id:
+            die("%s: verb %r is not an id in data/verbs.csv" % (rid, verb))
 
-        door_text = (row["door"] or "").strip()
-        if door_text not in doors:
-            die("%s: door %r is not in TriggerDoor (%s)"
-                % (rid, door_text, ", ".join(sorted(doors))))
-        door = doors[door_text]
+        object_text = (row["object"] or "").strip()
+        what_object = "ObjectRef{}"
+        if object_text:
+            kind, _, name = object_text.partition(":")
+            if kind not in objects:
+                die("%s: object kind %r — known: %s"
+                    % (rid, kind, ", ".join(sorted(objects))))
+            if name not in objects[kind][1]:
+                die("%s: object %r is not a row of its table" % (rid, object_text))
+            what_object = "ObjectRef{ObjectKind::%s, 0, 0, %du}" % (
+                objects[kind][0], objects[kind][1][name])
 
-        args = kv_list(row["args"] or "", rid, "args")
-        arg_bytes = [0] * 16
-        if door == "FileFact":
-            if set(args) != {"verb"}:
-                die("%s: file_fact args are verb=<id>" % rid)
-            if args["verb"] not in verb_id:
-                die("%s: verb %r is not an id in data/verbs.csv" % (rid, args["verb"]))
-            v = verb_id[args["verb"]]
-            arg_bytes[0], arg_bytes[1] = v & 0xFF, (v >> 8) & 0xFF
-        else:
-            die("%s: door %s takes no args yet — wire the door first" % (rid, door))
+        amount = (row["amount"] or "").strip()
+        if not amount.isdigit() or int(amount) > 0xFFFFFFFF:
+            die("%s: amount %r is not an integer in [0..4294967295]" % (rid, amount))
+
+        duration = (row["duration_s"] or "").strip()
+        if not duration.isdigit():
+            die("%s: duration_s %r is not a whole number of seconds" % (rid, duration))
+        door = (verbs[verb]["door"] or "").strip()
+        remembered = int((verbs[verb]["rep_delta"] or "0").strip()) != 0
+        if door == "none" and not remembered:
+            die("%s: verb %r leaves no trace — the chronicle does not remember it "
+                "(rep_delta 0) and it has no door (door none)" % (rid, verb))
+        if door != "none" and int(duration) == 0:
+            die("%s: verb %r runs through door %r while its plan record lasts — "
+                "duration_s must be above zero" % (rid, verb, door))
 
         rep_text = (row["repeat"] or "").strip()
         repeat, cooldown = "Every", 0
@@ -208,9 +208,6 @@ def main():
             repeat, cooldown = "Cooldown", int(rep_text[9:])
         elif rep_text != "every":
             die("%s: repeat %r is not once|every|cooldown:<ticks>" % (rid, rep_text))
-        if source == "At" and repeat != "Every":
-            # окно разовое по природе — once структурно, а не колонкой
-            die("%s: an at: window is once by nature — repeat must be every" % rid)
 
         enabled = (row["enabled"] or "").strip()
         if enabled not in ("0", "1"):
@@ -218,22 +215,21 @@ def main():
 
         out_rows.append(
             "    TriggerRow{"
-            ".atTick = %uu, .id = 0x%08Xu, .pollPeriod = %uu, "
-            ".anchor = ObjectRef{ObjectKind::None, 0, %d, 0u}, "
-            ".cooldownTicks = %uu, .condId = %su, .radiusCells = %uu, "
+            ".id = 0x%08Xu, .pollPeriod = %uu, .cooldownTicks = %uu, "
+            ".durationTicks = %uu * kSimHz, "
+            ".filterA = %uu, .filterB = %uu, .filterC = %uu, "
+            ".what = Deed{%s, %du, %d}, "
+            ".condId = %su, .whereFloor = %d, "
             ".source = static_cast<std::uint8_t>(TriggerSource::%s), "
             ".eventType = static_cast<std::uint8_t>(EventType::%s), "
             ".filterMask = 0x%02Xu, .where = static_cast<std::uint8_t>(TriggerWhere::%s), "
-            ".door = static_cast<std::uint8_t>(TriggerDoor::%s), "
             ".repeat = static_cast<std::uint8_t>(TriggerRepeat::%s), "
-            ".enabled = %su, "
-            ".filterA = %uu, .filterB = %uu, .filterC = %uu, "
-            ".args = {%s}},  // %s"
-            % (at_tick, fnv1a32(rid), poll_period, floor_n, cooldown,
-               ("0x%X" % cond_index) if cond_index != 0xFFFF else "0xFFFF",
-               radius, source, event_type or "None", filter_mask, where, door,
-               repeat, enabled, fa, fb, fc,
-               ", ".join("0x%02X" % b for b in arg_bytes), rid))
+            ".enabled = %su},  // %s"
+            % (fnv1a32(rid), poll_period, cooldown, int(duration), fa, fb, fc,
+               what_object, int(amount), verb_id[verb],
+               ("0x%X" % cond_index) if cond_index != 0xFFFF else "0xFFFF", floor_n,
+               source, event_type or "None", filter_mask, where,
+               repeat, enabled, rid))
 
     header = (
         "// GENERATED by tools/gen_trigger_table.py from data/triggers.csv — do\n"
@@ -241,6 +237,7 @@ def main():
         "// fails on drift.\n"
         "#pragma once\n\n"
         "#include <array>\n#include <cstddef>\n#include <cstdint>\n\n"
+        "#include \"core/tick.h\"\n"
         "#include \"game/event_bus.h\"\n"
         "#include \"game/trigger_row.h\"\n\n"
         "namespace giga::game {\n\n"
@@ -256,12 +253,6 @@ def main():
         fh.write(header)
     sys.stderr.write("gen_trigger_table: wrote %d trigger rows to %s\n"
                      % (len(out_rows), OUT_PATH))
-
-
-def enum_members_from_door_dict():
-    # Словарь дверей читается из trigger_row.h — единственного его места.
-    return enum_members(os.path.join(REPO, "src", "game", "trigger_row.h"),
-                        "TriggerDoor")
 
 
 if __name__ == "__main__":

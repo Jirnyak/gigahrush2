@@ -1,1 +1,1 @@
-id,source,filter,cond,where,target,door,args,repeat,enabled,note
+id,source,filter,cond,where,verb,object,amount,duration_s,repeat,enabled,note

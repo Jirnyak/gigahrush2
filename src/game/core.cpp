@@ -113,13 +113,10 @@ void step_triggers(Core& c) {
     TriggerCtx tctx;
     tctx.bus = &c.floor.bus;
     tctx.chron = &c.tower.chron;
-    tctx.noise = &c.floor.noise;
     tctx.view = &c.condView;
-    tctx.layer = c.floor.layer;
     tctx.floor = static_cast<std::int16_t>(c.floor.number);
     tctx.simTick = tick_of(c);
-    TriggerDrainReport report{};
-    c.floor.triggers.drain(tctx, report);
+    c.floor.triggers.drain(tctx);
 }
 
 void step_bus_clear(Core& c) { c.floor.bus.clear(); }
@@ -650,10 +647,10 @@ void step_equip_lamps(Core& c) {
 // соль потока населения: другое значение перебрасывает номера записей, облик и лист всех жителей
 constexpr std::uint32_t kPopSeedSalt = 0x51ed270bu;
 
-std::uint32_t design_plan_cast(Tower& t, std::uint64_t shift) {
+std::uint32_t design_plan_cast(Tower& t, const CondView& view, std::uint64_t shift) {
     std::uint32_t cast = 0;
     for (const DesignPlanRow& row : kDesignPlan) {
-        if (row.planWhen != DesignWhen::Shift) continue;
+        if (row.planWhen == DesignWhen::At && calendar_shift(row.planTick) != shift) continue;
         for (const FloorClaimRow& fl : kFloorClaims) {
             if (row.planFloor != kDesignAllFloors && row.planFloor != fl.number) continue;
             const std::uint32_t h =
@@ -661,12 +658,18 @@ std::uint32_t design_plan_cast(Tower& t, std::uint64_t shift) {
                       static_cast<std::uint32_t>(fl.number),
                       static_cast<std::uint32_t>(shift));
             if (h % 1000u >= row.chanceE3) continue;
+            CondCtx world;
+            world.view = &view;
+            world.floor = static_cast<std::int16_t>(fl.number);
+            if (!cond_eval(world, row.planCond)) continue;
             Fact r;
-            r.tick = (shift << kShiftShift) + (hash_u32(h) & (kShiftTicks - 1));
+            r.tick = row.planWhen == DesignWhen::At
+                         ? row.planTick
+                         : (shift << kShiftShift) + (hash_u32(h) & (kShiftTicks - 1));
             r.duration = row.durationTicks;
-            r.floor = static_cast<std::int16_t>(fl.number);
-            r.what = Deed{ObjectRef{row.objectKind, 0, r.floor, row.objectId}, row.planAmount,
-                          row.planVerb};
+            r.floor = world.floor;
+            r.what = row.planWhat;
+            r.what.object.floor = r.floor;
             r.cell = hash2(h, 0x43454C4Cu) % static_cast<std::uint32_t>(kMacroCells);
             if (t.chron.plan(r)) ++cast;
         }
@@ -681,9 +684,9 @@ void step_world_clock(Core& c) {
     const std::uint64_t now = t.passport.tick;
     ft.lotsCast = 0;
     if (prev == 0)
-        ft.lotsCast = design_plan_cast(t, 0) + design_plan_cast(t, 1);
+        ft.lotsCast = design_plan_cast(t, c.condView, 0) + design_plan_cast(t, c.condView, 1);
     else if (calendar_shift_border(prev, now))
-        ft.lotsCast = design_plan_cast(t, calendar_shift(now) + 1);
+        ft.lotsCast = design_plan_cast(t, c.condView, calendar_shift(now) + 1);
     ft.planBegun = t.chron.plan_step(now);
     if (!calendar_macro_border(prev, t.passport.tick)) return;
     t.stats = t.sim.step_world(t.pool, t.passport.tick, t.params, t.floors);

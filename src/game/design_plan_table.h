@@ -7,36 +7,35 @@
 #include <cstdint>
 
 #include "core/tick.h"
+#include "game/condition_table.h"
 #include "game/object_ref.h"
-#include "game/verb_table.h"
 
 namespace giga::game {
 
-enum class DesignWhen : std::uint8_t { Shift, Count };
+enum class DesignWhen : std::uint8_t { At, Shift, Count };
 inline constexpr std::int16_t kDesignAllFloors = 0x7FFF;
 
 struct DesignPlanRow {
+    std::uint64_t planTick;
+    Deed planWhat;
     std::uint32_t planSeed;
     std::uint32_t durationTicks;
-    std::uint32_t objectId;
-    std::uint32_t planAmount;
+    CondId planCond;
     std::uint16_t chanceE3;
     std::int16_t planFloor;
-    VerbId planVerb;
-    ObjectKind objectKind;
     DesignWhen planWhen;
 };
 
 inline constexpr std::size_t kDesignPlanCount = 8;
 inline constexpr std::array<DesignPlanRow, kDesignPlanCount> kDesignPlan = {{
-    {0xCD26A996u, 120u * kSimHz, 0u, 24u, 240, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_classic
-    {0xCE7810AEu, 130u * kSimHz, 1u, 28u, 80, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_wet
-    {0x905EAB2Du, 114u * kSimHz, 2u, 20u, 64, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_electric
-    {0xCAC6EC5Du, 138u * kSimHz, 3u, 26u, 56, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_meat
-    {0x2A1F8D77u, 98u * kSimHz, 4u, 16u, 16, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_maronary
-    {0xE983FA68u, 110u * kSimHz, 5u, 18u, 12, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_istotit
-    {0x44FF26D9u, 115u * kSimHz, 6u, 20u, 16, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // samosbor_veretar
-    {0xEF0D7842u, 60u * kSimHz, 7u, 2u, 200, kDesignAllFloors, 24, ObjectKind::Anomaly, DesignWhen::Shift},  // lock
+    {0ull, Deed{ObjectRef{ObjectKind::Anomaly, 0, 0, 0u}, 24u, 24}, 0xCD26A996u, 120u * kSimHz, kNoCond, 240, kDesignAllFloors, DesignWhen::Shift},  // samosbor_classic
+    {0ull, Deed{ObjectRef{ObjectKind::Anomaly, 0, 0, 1u}, 28u, 24}, 0xCE7810AEu, 130u * kSimHz, kNoCond, 80, kDesignAllFloors, DesignWhen::Shift},  // samosbor_wet
+    {0ull, Deed{ObjectRef{ObjectKind::Anomaly, 0, 0, 2u}, 20u, 24}, 0x905EAB2Du, 114u * kSimHz, kNoCond, 64, kDesignAllFloors, DesignWhen::Shift},  // samosbor_electric
+    {0ull, Deed{ObjectRef{ObjectKind::Anomaly, 0, 0, 3u}, 26u, 24}, 0xCAC6EC5Du, 138u * kSimHz, kNoCond, 56, kDesignAllFloors, DesignWhen::Shift},  // samosbor_meat
+    {0ull, Deed{ObjectRef{ObjectKind::Anomaly, 0, 0, 4u}, 16u, 24}, 0x2A1F8D77u, 98u * kSimHz, kNoCond, 16, kDesignAllFloors, DesignWhen::Shift},  // samosbor_maronary
+    {0ull, Deed{ObjectRef{ObjectKind::Anomaly, 0, 0, 5u}, 18u, 24}, 0xE983FA68u, 110u * kSimHz, kNoCond, 12, kDesignAllFloors, DesignWhen::Shift},  // samosbor_istotit
+    {0ull, Deed{ObjectRef{ObjectKind::Anomaly, 0, 0, 6u}, 20u, 24}, 0x44FF26D9u, 115u * kSimHz, kNoCond, 16, kDesignAllFloors, DesignWhen::Shift},  // samosbor_veretar
+    {0ull, Deed{ObjectRef{ObjectKind::Anomaly, 0, 0, 7u}, 2u, 24}, 0xEF0D7842u, 60u * kSimHz, kNoCond, 200, kDesignAllFloors, DesignWhen::Shift},  // lock
 }};
 
 } // namespace giga::game

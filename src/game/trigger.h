@@ -35,19 +35,12 @@ struct TriggerJournalEntry {
 };
 static_assert(sizeof(TriggerJournalEntry) == 16);
 
-// Контекст дрена: всё, что строке можно читать, и куда дверь может писать.
 struct TriggerCtx {
     EventBus* bus = nullptr;
     Chronicle* chron = nullptr;
-    NoiseField* noise = nullptr;
     const CondView* view = nullptr; // cond_eval общий с Б26
-    LayerId layer = kInvalidLayer;
     std::int16_t floor = 0;
     std::uint64_t simTick = 0;
-};
-
-struct TriggerDrainReport {
-    std::uint32_t fired = 0;
 };
 
 // Вся память преаллоцирована при init — после него ни одной аллокации
@@ -60,20 +53,12 @@ public:
 
     void set_floor(std::int16_t floorZ, std::uint64_t simTick);
 
-    // Один вызов в кадре, до bus.clear(): горячий дрен — снапшот пачки событий
-    // кадра, холодный планировщик — окна at: и опрос poll:.
-    void drain(const TriggerCtx& ctx, TriggerDrainReport& rep);
+    void drain(const TriggerCtx& ctx);
 
     // Журнал повторов — в сейв забега (В1: минимальная вторая правда).
     void save_journal(TriggerJournalEntry* out, std::size_t cap,
                       std::size_t& count) const;
     bool load_journal(const TriggerJournalEntry* entries, std::size_t count);
-
-    std::size_t rows() const { return rowsCount_; }
-    const TriggerRow* row(std::size_t i) const {
-        return i < rowsCount_ ? &rows_[i] : nullptr;
-    }
-    std::size_t journal_size() const { return journalCount_; }
 
     bool fired(std::uint32_t rowId) const {
         for (std::size_t i = 0; i < journalCount_; ++i)
@@ -86,11 +71,9 @@ private:
         const ProgramWorldCtx& ctx, Entity session, std::uint8_t actorSeat);
     void mark_fired(std::uint32_t rowId, std::uint64_t tick);
     bool repeat_opens(const TriggerRow& r, std::uint64_t now) const;
-    void dispatch_bus(const TriggerCtx& ctx, const Event& e,
-                      TriggerDrainReport& rep);
-    void dispatch_cold(const TriggerCtx& ctx, TriggerDrainReport& rep);
-    void fire(const TriggerCtx& ctx, const TriggerRow& row,
-              TriggerDrainReport& rep);
+    void dispatch_bus(const TriggerCtx& ctx, const Event& e);
+    void dispatch_cold(const TriggerCtx& ctx);
+    void fire(const TriggerCtx& ctx, const TriggerRow& row, std::uint32_t cell);
 
     std::array<TriggerRow, kTriggerRowsMax> rows_ = {};
     std::array<TriggerJournalEntry, kTriggerJournalMax> journal_ = {};
