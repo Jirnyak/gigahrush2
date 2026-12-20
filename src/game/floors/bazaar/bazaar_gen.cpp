@@ -1059,13 +1059,22 @@ int baz_lift_distance(const GravityFrame& f, const int cell[3]) {
     return best;
 }
 
+bool baz_in_doorway(const std::vector<Doorway>& doors, const int cell[3]) {
+    for (const Doorway& d : doors)
+        if (d.cx == cell[0] && d.cy == cell[1] && cell[2] >= d.cz &&
+            cell[2] < d.cz + d.h)
+            return true;
+    return false;
+}
+
 bool baz_in_box(const RoomBox& b, const int cell[3]) {
     return wrap_macro(cell[0] - b.x) < b.sx && wrap_macro(cell[1] - b.y) < b.sy &&
            wrap_macro(cell[2] - b.z) < b.sz;
 }
 
 std::uint32_t baz_resident_points(const World& world, const GravityFrame& f,
-                                  const std::vector<RoomBox>& boxes, int number,
+                                  const std::vector<RoomBox>& boxes,
+                                  const std::vector<Doorway>& doors, int number,
                                   std::uint32_t seed, SpawnPoints& out) {
     std::vector<Place> cands;
     std::vector<std::uint32_t> first(boxes.size() + 1, 0u);
@@ -1080,7 +1089,8 @@ std::uint32_t baz_resident_points(const World& world, const GravityFrame& f,
                     bool claimed = false;
                     for (std::size_t j = 0; j < i && !claimed; ++j)
                         claimed = baz_in_box(boxes[j], cell);
-                    if (claimed || baz_lift_distance(f, cell) <= kFastShaftR) continue;
+                    if (claimed || baz_in_doorway(doors, cell) ||
+                        baz_lift_distance(f, cell) <= kFastShaftR) continue;
                     int foot[3];
                     if (baz_foot_in_cell(world, f, cell, kBazBodyR, kBazBodyH, foot))
                         cands.push_back(baz_foot_place(f, foot));
@@ -1131,7 +1141,8 @@ std::uint32_t baz_resident_points(const World& world, const GravityFrame& f,
 }
 
 std::uint32_t baz_mob_points(const World& world, const GravityFrame& f,
-                             const std::vector<RoomBox>& boxes, SpawnPoints& out) {
+                             const std::vector<RoomBox>& boxes,
+                             const std::vector<Doorway>& doors, SpawnPoints& out) {
     std::vector<BazMobZone> zones;
     zones.push_back({{0, 0, kBazDim - 1, kBazDim - 1}, kBazTierWalkZ[0]});
     for (const BazWell& w : kBazWells) {
@@ -1155,6 +1166,7 @@ std::uint32_t baz_mob_points(const World& world, const GravityFrame& f,
                 const std::size_t ci = macro_index(cell[0], cell[1], cell[2]);
                 if ((seen[ci / 64] >> (ci % 64)) & 1u) continue;
                 seen[ci / 64] |= std::uint64_t{1} << (ci % 64);
+                if (baz_in_doorway(doors, cell)) continue;
                 if (baz_lift_distance(f, cell) < kBazMobLiftClear) continue;
                 bool inRoom = false;
                 for (const RoomBox& b : boxes) inRoom = inRoom || baz_in_box(b, cell);
@@ -1287,9 +1299,11 @@ std::uint32_t bazaar_points(const World& world, int number, std::uint32_t seed,
         boxes.push_back(b);
     });
     const GravityFrame f = regime_frame(kBazaarGravity);
+    std::vector<Doorway> doors;
+    bazaar_doorways(number, seed, doors);
     const std::uint32_t residents =
-        baz_resident_points(world, f, boxes, number, seed, out);
-    const std::uint32_t mobs = baz_mob_points(world, f, boxes, out);
+        baz_resident_points(world, f, boxes, doors, number, seed, out);
+    const std::uint32_t mobs = baz_mob_points(world, f, boxes, doors, out);
     std::printf("[bazaar] точки: жителей %u, мобов %u\n", residents, mobs);
     return residents + mobs;
 }
