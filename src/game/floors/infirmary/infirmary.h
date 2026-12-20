@@ -38,4 +38,7 @@ std::uint32_t infirmary_rooms(int number, std::uint32_t seed, FloorRooms& out);
 
 std::uint32_t infirmary_place(const FloorPlaceCtx& ctx);
 
+std::uint32_t infirmary_points(const World& world, int number,
+                               std::uint32_t seed, SpawnPoints& out);
+
 }
