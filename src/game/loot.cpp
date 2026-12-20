@@ -501,7 +501,6 @@ PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
     r.placed = placed;
     r.gained = item_def(p.item).value * static_cast<std::int32_t>(placed);
 
-    bus.publish(EventType::ItemTransferred, kInvalidNpc, to, item_bits(p.item), tick);
     if (unplaced == 0) {
         reg.destroy(pickup);
         r.destroyed = true;

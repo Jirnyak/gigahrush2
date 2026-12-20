@@ -458,8 +458,6 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
             victimSheet = pool.rpg(victim);
         }
 
-        bus.publish(EventType::NpcDied, victim, kind,
-                    static_cast<std::uint32_t>(entt::to_integral(d.killer)), tick);
         if (const Transform* vt = reg.try_get<Transform>(e)) {
             const std::uint32_t value =
                 d.killer == e ? 0u

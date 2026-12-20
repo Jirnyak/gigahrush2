@@ -45,7 +45,7 @@ inline constexpr int kKillRelationDelta = -10;
 // What one drain of the death events did to the matrix. Returned rather than only
 // published, so a HUD can print it without the caller having to re-scan the ring.
 struct RelationTick {
-    std::uint32_t kills = 0;    // NpcDied events with a resolvable PERSON as killer
+    std::uint32_t kills = 0;
     std::uint32_t changes = 0;  // pairs actually shifted
     std::uint8_t lastA = 0;     // the pair from the last change...
     std::uint8_t lastB = 0;

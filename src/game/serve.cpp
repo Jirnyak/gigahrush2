@@ -228,9 +228,6 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
         }
         for (const EffectId fx : item_effects(item))
             (void)effect_land(ctx.reg, ctx.pool, e, id, fx, ctx.tick);
-        if (ctx.bus != nullptr)
-            ctx.bus->publish(EventType::ItemTransferred, id, kInvalidNpc, item_bits(item),
-                             ctx.tick);
     }
     if (ctx.bus != nullptr)
         deed_publish(*ctx.bus, Deed{record_ref(whom), 0, verb}, e, pos, ctx.tick);

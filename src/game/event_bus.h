@@ -11,8 +11,6 @@ namespace giga::game {
 
 enum class EventType : std::uint16_t {
     None = 0,
-    NpcDied,
-    ItemTransferred,
     // A prop fell out of the world and needs a GPU handoff.
     // a = pos.x, b = pos.y, c = pos.z
     PropDetached,
@@ -20,7 +18,7 @@ enum class EventType : std::uint16_t {
     InteractSupply,
 };
 
-inline constexpr std::size_t kEventTypeCount = 6;
+inline constexpr std::size_t kEventTypeCount = 4;
 static_assert(static_cast<std::size_t>(EventType::InteractSupply) + 1 ==
                   kEventTypeCount,
               "kEventTypeCount must cover every EventType value");
