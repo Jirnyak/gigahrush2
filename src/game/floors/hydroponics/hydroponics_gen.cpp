@@ -1,7 +1,10 @@
 #include "game/floors/hydroponics/hydroponics.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 #include "core/rng.h"
@@ -25,6 +28,8 @@ inline constexpr int kHpDim = kMacroDim;
 inline constexpr int kHpCatwalkZ = 11;
 inline constexpr int kHpDomeCrownZ = 20;
 inline constexpr int kHpRoofCapZ = 22;
+inline constexpr int kHpSprayerDx = -8;
+inline constexpr int kHpSprayerDy = 6;
 
 inline constexpr std::uint64_t kHpAllBits = ~std::uint64_t{0};
 
@@ -531,8 +536,8 @@ void hp_stamp_terraces_and_catwalks(MacroGrid& g, SubField<CellType>& sm,
             }
         }
 
-        const int spX = d.midX - 8;
-        const int spY = d.midY + 6;
+        const int spX = d.midX + kHpSprayerDx;
+        const int spY = d.midY + kHpSprayerDy;
         for (int dy = 0; dy <= 2; ++dy) {
             for (int dx = 0; dx <= 2; ++dx) {
                 const bool wall = (dx == 0 || dx == 2 || dy == 0 || dy == 2);
@@ -969,10 +974,10 @@ std::uint32_t hydroponics_doorways(int, std::uint32_t,
     return static_cast<std::uint32_t>(out.size());
 }
 
-std::uint32_t hydroponics_rooms(int number, std::uint32_t seed, FloorRooms& out) {
-    std::uint32_t count = 0u;
-    std::uint32_t idx = 0u;
+namespace {
 
+template <class Visit>
+void hp_room_plan(int number, std::uint32_t seed, Visit&& visit) {
     auto decl = [&](int x, int y, int z, int sx, int sy, int sz,
                     std::uint16_t tags,
                     const std::array<std::int16_t, kVerbCount>& v) {
@@ -983,10 +988,7 @@ std::uint32_t hydroponics_rooms(int number, std::uint32_t seed, FloorRooms& out)
         b.sx = static_cast<std::uint8_t>(sx);
         b.sy = static_cast<std::uint8_t>(sy);
         b.sz = static_cast<std::uint8_t>(sz);
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, idx++, tags);
-        if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom)
-            ++count;
+        visit(b, tags, v);
     };
 
     std::array<std::int16_t, kVerbCount> vShelter{};
@@ -1050,8 +1052,286 @@ std::uint32_t hydroponics_rooms(int number, std::uint32_t seed, FloorRooms& out)
     const HpRect s2 = hp_pick_s2(number, seed);
     decl(s2.x0 + 1, s2.y0 + 1, 3, s2.x1 - s2.x0 - 1, s2.y1 - s2.y0 - 1, 3, 0u,
          vLab);
+}
 
+inline constexpr int kHpFootSub = 4;
+inline constexpr int kHpBodyR = 2;
+inline constexpr int kHpBodyH = 8;
+inline constexpr int kHpSupportMin = 12;
+inline constexpr int kHpMobMinH = 4;
+inline constexpr int kHpMobMaxH = 16;
+inline constexpr int kHpMobLiftClear = 8;
+inline constexpr std::uint32_t kHpResidentPoints = 2u * 84u;
+inline constexpr std::uint32_t kHpMobPoints = 32u;
+
+struct HpMobZone {
+    HpRect r;
+    int z;
+};
+
+void hp_atom_xyz(const GravityFrame& f, int a, int b, int u, int w[3]) {
+    constexpr int n = kMacroDim * kSubDim;
+    w[f.tanA] = wrapi(a, n);
+    w[f.tanB] = wrapi(b, n);
+    w[f.axis] = wrapi(f.upSign * u, n);
+}
+
+bool hp_solid(const World& world, const GravityFrame& f, int a, int b, int u) {
+    int w[3];
+    hp_atom_xyz(f, a, b, u, w);
+    const SubMask& m =
+        world.grid().mask(w[0] / kSubDim, w[1] / kSubDim, w[2] / kSubDim);
+    const int bit = sub_bit(w[0] % kSubDim, w[1] % kSubDim, w[2] % kSubDim);
+    return (m.words[bit / 64] >> (bit % 64)) & 1u;
+}
+
+bool hp_clear(const World& world, const GravityFrame& f, int a, int b, int u) {
+    if (hp_solid(world, f, a, b, u)) return false;
+    int w[3];
+    hp_atom_xyz(f, a, b, u, w);
+    return sub_material_at(world, w[0] / kSubDim, w[1] / kSubDim, w[2] / kSubDim,
+                           w[0] % kSubDim, w[1] % kSubDim,
+                           w[2] % kSubDim) == kCellAir;
+}
+
+bool hp_supported(const World& world, const GravityFrame& f, int a, int b, int u) {
+    int solid = 0;
+    for (int db = -2; db < 2; ++db)
+        for (int da = -2; da < 2; ++da)
+            if (hp_solid(world, f, a + da, b + db, u - 1)) ++solid;
+    return solid >= kHpSupportMin;
+}
+
+int hp_free_height(const World& world, const GravityFrame& f, int a, int b, int u,
+                   int r, int maxH) {
+    for (int h = 0; h < maxH; ++h)
+        for (int db = -r; db <= r; ++db)
+            for (int da = -r; da <= r; ++da)
+                if (hp_solid(world, f, a + da, b + db, u + h)) return h;
+    return maxH;
+}
+
+std::uint16_t hp_mob_fit(const World& world, const GravityFrame& f, int a, int b,
+                         int u) {
+    std::uint16_t best = 0;
+    int bestVolume = 0;
+    for (int w = 8; w >= 4; w -= 2) {
+        const int h = hp_free_height(world, f, a, b, u, w / 2, kHpMobMaxH);
+        if (h >= kHpMobMinH && w * w * h > bestVolume) {
+            bestVolume = w * w * h;
+            best = spawn_fit(w, h);
+        }
+    }
+    return best;
+}
+
+bool hp_foot_in_cell(const World& world, const GravityFrame& f, const int cell[3],
+                     int bodyR, int bodyH, int foot[3]) {
+    const int a = cell[f.tanA] * kSubDim + kHpFootSub;
+    const int b = cell[f.tanB] * kSubDim + kHpFootSub;
+    const int u0 = f.upSign > 0 ? cell[f.axis] * kSubDim
+                                : -(cell[f.axis] * kSubDim + kSubDim - 1);
+    for (int u = u0; u < u0 + kSubDim; ++u) {
+        if (!hp_clear(world, f, a, b, u)) continue;
+        if (!hp_solid(world, f, a, b, u - 1)) continue;
+        if (!hp_supported(world, f, a, b, u)) continue;
+        if (hp_free_height(world, f, a, b, u, bodyR, bodyH) < bodyH) continue;
+        foot[0] = a;
+        foot[1] = b;
+        foot[2] = u;
+        return true;
+    }
+    return false;
+}
+
+Place hp_foot_place(const GravityFrame& f, const int foot[3]) {
+    int w[3];
+    hp_atom_xyz(f, foot[0], foot[1], foot[2], w);
+    return place_of_atoms(w[0], w[1], w[2]);
+}
+
+int hp_lift_distance(const GravityFrame& f, const int cell[3]) {
+    int best = kMacroDim;
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t ha = 0u, hb = 0u;
+        fast_hub_cell(hub, ha, hb);
+        const int da = std::abs(wrap_delta(ha, cell[f.tanA], kMacroDim));
+        const int db = std::abs(wrap_delta(hb, cell[f.tanB], kMacroDim));
+        best = std::min(best, std::max(da, db));
+    }
+    return best;
+}
+
+bool hp_sealed(int number, std::uint32_t seed, const int cell[3]) {
+    if (hp_in_rect(cell[0], cell[1], hp_pick_s1(number, seed)) ||
+        hp_in_rect(cell[0], cell[1], hp_pick_s2(number, seed)))
+        return true;
+    for (const HpDome& d : kHpDomes)
+        if (hp_in_rect(cell[0], cell[1],
+                       HpRect{d.midX + kHpSprayerDx, d.midY + kHpSprayerDy,
+                              d.midX + kHpSprayerDx + 2, d.midY + kHpSprayerDy + 2}))
+            return true;
+    return false;
+}
+
+bool hp_in_box(const RoomBox& b, const int cell[3]) {
+    return wrap_macro(cell[0] - b.x) < b.sx && wrap_macro(cell[1] - b.y) < b.sy &&
+           wrap_macro(cell[2] - b.z) < b.sz;
+}
+
+std::uint32_t hp_resident_points(const World& world, const GravityFrame& f,
+                                 const std::vector<RoomBox>& boxes, int number,
+                                 std::uint32_t seed, SpawnPoints& out) {
+    std::vector<Place> cands;
+    std::vector<std::uint32_t> first(boxes.size() + 1, 0u);
+    for (std::size_t i = 0; i < boxes.size(); ++i) {
+        first[i] = static_cast<std::uint32_t>(cands.size());
+        const RoomBox& b = boxes[i];
+        for (int dz = 0; dz < b.sz; ++dz)
+            for (int dy = 0; dy < b.sy; ++dy)
+                for (int dx = 0; dx < b.sx; ++dx) {
+                    const int cell[3] = {wrap_macro(b.x + dx), wrap_macro(b.y + dy),
+                                         wrap_macro(b.z + dz)};
+                    bool claimed = false;
+                    for (std::size_t j = 0; j < i && !claimed; ++j)
+                        claimed = hp_in_box(boxes[j], cell);
+                    if (claimed || hp_lift_distance(f, cell) <= kFastShaftR ||
+                        hp_sealed(number, seed, cell))
+                        continue;
+                    int foot[3];
+                    if (hp_foot_in_cell(world, f, cell, kHpBodyR, kHpBodyH, foot))
+                        cands.push_back(hp_foot_place(f, foot));
+                }
+    }
+    first[boxes.size()] = static_cast<std::uint32_t>(cands.size());
+    if (cands.empty()) return 0u;
+
+    const std::uint64_t area = cands.size();
+    std::vector<std::uint32_t> quota(boxes.size(), 0u);
+    std::vector<std::uint64_t> rest(boxes.size(), 0u);
+    std::uint32_t sum = 0u;
+    for (std::size_t i = 0; i < boxes.size(); ++i) {
+        const std::uint32_t n = first[i + 1] - first[i];
+        if (n == 0u) continue;
+        const std::uint64_t share = std::uint64_t{kHpResidentPoints} * n;
+        quota[i] = std::min<std::uint32_t>(
+            n, std::max<std::uint32_t>(1u, static_cast<std::uint32_t>(share / area)));
+        rest[i] = share % area;
+        sum += quota[i];
+    }
+    while (sum < kHpResidentPoints) {
+        std::size_t best = boxes.size();
+        for (std::size_t i = 0; i < boxes.size(); ++i)
+            if (quota[i] < first[i + 1] - first[i] &&
+                (best == boxes.size() || rest[i] > rest[best]))
+                best = i;
+        if (best == boxes.size()) break;
+        ++quota[best];
+        rest[best] = 0u;
+        ++sum;
+    }
+
+    std::uint32_t placed = 0u;
+    for (std::size_t i = 0; i < boxes.size(); ++i) {
+        const std::uint32_t n = first[i + 1] - first[i];
+        if (quota[i] == 0u) continue;
+        const std::uint32_t off =
+            hash3(static_cast<std::uint32_t>(number), seed,
+                  static_cast<std::uint32_t>(i)) % n;
+        for (std::uint32_t k = 0; k < quota[i]; ++k) {
+            const std::uint32_t j = static_cast<std::uint32_t>(
+                (off + std::uint64_t{k} * n / quota[i]) % n);
+            if (spawn_point(out, cands[first[i] + j], SpawnWho::Resident)) ++placed;
+        }
+    }
+    return placed;
+}
+
+std::uint32_t hp_mob_points(const World& world, const GravityFrame& f,
+                            const std::vector<RoomBox>& boxes, SpawnPoints& out) {
+    std::vector<HpMobZone> zones;
+    zones.push_back({{0, 0, kHpDim - 1, kHpDim - 1}, kHydroponicsGroundCoord});
+    zones.push_back({{0, 0, kHpDim - 1, kHpDim - 1}, kHpCatwalkZ});
+
+    std::vector<std::uint64_t> seen(kMacroCells / 64, 0u);
+    std::vector<std::array<int, 3>> cells;
+    std::vector<Place> cands;
+    for (const HpMobZone& zn : zones)
+        for (int y = zn.r.y0; y <= zn.r.y1; ++y)
+            for (int x = zn.r.x0; x <= zn.r.x1; ++x) {
+                const int cell[3] = {wrap_macro(x), wrap_macro(y), wrap_macro(zn.z)};
+                const std::size_t ci = macro_index(cell[0], cell[1], cell[2]);
+                if ((seen[ci / 64] >> (ci % 64)) & 1u) continue;
+                seen[ci / 64] |= std::uint64_t{1} << (ci % 64);
+                if (hp_lift_distance(f, cell) < kHpMobLiftClear) continue;
+                bool inRoom = false;
+                for (const RoomBox& b : boxes) inRoom = inRoom || hp_in_box(b, cell);
+                if (inRoom) continue;
+                int foot[3];
+                if (!hp_foot_in_cell(world, f, cell, kHpBodyR, kHpMobMinH, foot))
+                    continue;
+                cells.push_back({cell[0], cell[1], cell[2]});
+                cands.push_back(hp_foot_place(f, foot));
+            }
+
+    std::vector<std::uint32_t> far(cands.size());
+    for (std::size_t i = 0; i < cands.size(); ++i) {
+        const int d = hp_lift_distance(f, cells[i].data());
+        far[i] = static_cast<std::uint32_t>(d * d);
+    }
+    std::uint32_t placed = 0u;
+    for (std::uint32_t k = 0; k < kHpMobPoints; ++k) {
+        std::size_t pick = cands.size();
+        for (std::size_t i = 0; i < cands.size(); ++i)
+            if (far[i] > 0u && (pick == cands.size() || far[i] > far[pick])) pick = i;
+        if (pick == cands.size()) break;
+        int foot[3];
+        hp_foot_in_cell(world, f, cells[pick].data(), kHpBodyR, kHpMobMinH, foot);
+        if (spawn_point(out, cands[pick], SpawnWho::Mob,
+                        hp_mob_fit(world, f, foot[0], foot[1], foot[2])))
+            ++placed;
+        for (std::size_t i = 0; i < cands.size(); ++i) {
+            int d2 = 0;
+            for (int ax = 0; ax < 3; ++ax) {
+                const int d = wrap_delta(cells[pick][ax], cells[i][ax], kMacroDim);
+                d2 += d * d;
+            }
+            far[i] = std::min(far[i], static_cast<std::uint32_t>(d2));
+        }
+    }
+    return placed;
+}
+
+}
+
+std::uint32_t hydroponics_rooms(int number, std::uint32_t seed, FloorRooms& out) {
+    std::uint32_t count = 0u;
+    std::uint32_t idx = 0u;
+    hp_room_plan(number, seed,
+                 [&](const RoomBox& b, std::uint16_t tags,
+                     const std::array<std::int16_t, kVerbCount>& v) {
+                     const std::uint16_t owner =
+                         floor_room_owner(seed, number, idx++, tags);
+                     if (room_declare(out, &b, 1, tags, owner, v.data()) != kNoRoom)
+                         ++count;
+                 });
     return count;
+}
+
+std::uint32_t hydroponics_points(const World& world, int number, std::uint32_t seed,
+                                 SpawnPoints& out) {
+    std::vector<RoomBox> boxes;
+    hp_room_plan(number, seed,
+                 [&](const RoomBox& b, std::uint16_t,
+                     const std::array<std::int16_t, kVerbCount>&) {
+                     boxes.push_back(b);
+                 });
+    const GravityFrame f = regime_frame(kHydroponicsGravity);
+    const std::uint32_t residents =
+        hp_resident_points(world, f, boxes, number, seed, out);
+    const std::uint32_t mobs = hp_mob_points(world, f, boxes, out);
+    std::printf("[hydroponics] точки: жителей %u, мобов %u\n", residents, mobs);
+    return residents + mobs;
 }
 
 }
