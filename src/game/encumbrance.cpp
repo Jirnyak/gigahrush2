@@ -164,7 +164,9 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
                 pool.needs(id), eff,
                 body_walk_scale(pool.height_mm(id), length(gHere)));
             climb->run = body_run_share(pool.needs(id));
-            body_forces(*climb, bodyKg, body_quantity(reg, e, Quantity::Force, tick));
+            const float strength = body_quantity(reg, e, Quantity::Force, tick);
+            body_forces(*climb, bodyKg, kHumanLegsOfWeight * strength,
+                        kHumanGripOfWeight * strength);
             paceAll = climb->pace * body_quantity(reg, e, Quantity::Speed, tick);
         }
         body_ceilings(reg, pool, e, id, tick);

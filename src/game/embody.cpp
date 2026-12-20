@@ -63,10 +63,10 @@ float body_walk_scale(std::uint16_t height_mm, float gravityMps2) {
                      static_cast<float>(kDefaultHeightMm) * (gravityMps2 / g0));
 }
 
-void body_forces(Climb& c, float bodyKg, float strength) {
+void body_forces(Climb& c, float bodyKg, float legsOfWeight, float gripOfWeight) {
     const float weight0 = bodyKg * length(GravityField{}.global);
-    c.legs = kHumanLegsOfWeight * weight0 * strength;
-    c.grip = kHumanGripOfWeight * weight0 * strength;
+    c.legs = legsOfWeight * weight0;
+    c.grip = gripOfWeight * weight0;
 }
 
 Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
@@ -87,8 +87,9 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
     reg.emplace<Jump>(e, Jump{});
     Climb climb;
-    body_forces(climb, body_mass_kg(pool.height_mm(id)),
-                sheet_quantity(pool.rpg(id), Quantity::Force));
+    const float strength = sheet_quantity(pool.rpg(id), Quantity::Force);
+    body_forces(climb, body_mass_kg(pool.height_mm(id)), kHumanLegsOfWeight * strength,
+                kHumanGripOfWeight * strength);
     reg.emplace<Climb>(e, climb);
 
     reg.emplace<RpgStats>(e, pool.rpg(id));

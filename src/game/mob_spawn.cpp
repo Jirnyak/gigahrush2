@@ -121,8 +121,9 @@ Entity emplace_mob(Registry& reg, LayerId layer, MobKind kind,
     if (!has_flag(def.aiFlags, AiFlag::Immobile)) {
         reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
         Climb climb;
-        body_forces(climb, static_cast<float>(def.massG) * 0.001f, 1.0f);
-        climb.grip = 0.0f;
+        body_forces(climb, static_cast<float>(def.massG) * 0.001f,
+                    static_cast<float>(def.legsOfWeightE3) * 0.001f,
+                    static_cast<float>(def.gripOfWeightE3) * 0.001f);
         reg.emplace<Climb>(e, climb);
     }
     claim_put(reg, e);
