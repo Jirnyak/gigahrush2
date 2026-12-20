@@ -23,15 +23,9 @@ inline const char* autosave_reason_tag(AutosaveReason reason) {
 
 struct SlotMetaInfo {
     int floor = 0;
-    int hp = 0;
-    int maxHp = 0;
-    std::int32_t accountRub = 0;
     std::uint64_t simTick = 0;
-    std::int64_t timestampSec = 0;
     char reason[32]{};
-    std::uint8_t deathMode = 0;
     bool runDead = false;
-    std::uint16_t deathCount = 0;
     bool valid = false;
 };
 

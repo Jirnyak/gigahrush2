@@ -405,14 +405,6 @@ bool parse_u64_strict(const std::string& s, std::uint64_t& out) noexcept {
     return true;
 }
 
-bool parse_u32_strict(const std::string& s, std::uint32_t& out) noexcept {
-    std::uint64_t v = 0;
-    if (!parse_u64_strict(s, v)) return false;
-    if (v > std::numeric_limits<std::uint32_t>::max()) return false;
-    out = static_cast<std::uint32_t>(v);
-    return true;
-}
-
 void sanitize_reason(const char* src, char* dst, std::size_t cap) noexcept {
     if (!dst || cap == 0u) return;
     if (!src || src[0] == '\0') {
@@ -444,23 +436,13 @@ bool slot_write_meta(int slot, const SlotMetaInfo& meta) {
         "version=1\n"
         "slot=%d\n"
         "floor=%d\n"
-        "hp=%d\n"
-        "max_hp=%d\n"
-        "account_rub=%d\n"
         "sim_tick=%llu\n"
-        "timestamp=%lld\n"
         "reason=%s\n"
-        "death_mode=%u\n"
-        "run_dead=%d\n"
-        "death_count=%u\n",
-        slot, meta.floor, meta.hp, meta.maxHp,
-        static_cast<int>(meta.accountRub),
+        "run_dead=%d\n",
+        slot, meta.floor,
         static_cast<unsigned long long>(meta.simTick),
-        static_cast<long long>(meta.timestampSec),
         cleanReason,
-        static_cast<unsigned>(meta.deathMode),
-        meta.runDead ? 1 : 0,
-        static_cast<unsigned>(meta.deathCount));
+        meta.runDead ? 1 : 0);
     if (n <= 0) return false;
     const std::size_t len =
         static_cast<std::size_t>(n) < sizeof buf ? static_cast<std::size_t>(n)
@@ -499,42 +481,19 @@ bool slot_read_meta(int slot, SlotMetaInfo& out) {
                     out.floor = static_cast<int>(fl);
                     gotFloor = true;
                 }
-            } else if (key == "hp") {
-                std::int32_t hp = 0;
-                if (parse_i32_strict(val, hp) && hp >= 0)
-                    out.hp = static_cast<int>(hp);
-            } else if (key == "max_hp") {
-                std::int32_t mhp = 0;
-                if (parse_i32_strict(val, mhp) && mhp >= 0)
-                    out.maxHp = static_cast<int>(mhp);
-            } else if (key == "account_rub") {
-                std::int32_t rub = 0;
-                if (parse_i32_strict(val, rub)) out.accountRub = rub;
             } else if (key == "sim_tick") {
                 std::uint64_t tk = 0;
                 if (parse_u64_strict(val, tk)) out.simTick = tk;
-            } else if (key == "timestamp") {
-                std::int64_t ts = 0;
-                if (parse_i64_strict(val, ts)) out.timestampSec = ts;
             } else if (key == "reason") {
                 std::snprintf(out.reason, sizeof out.reason, "%s", val.c_str());
                 out.reason[utf8_fit(out.reason)] = '\0';
-            } else if (key == "death_mode") {
-                std::uint32_t m = 0u;
-                if (parse_u32_strict(val, m))
-                    out.deathMode = m <= 2u ? static_cast<std::uint8_t>(m) : 0u;
             } else if (key == "run_dead") {
                 std::int32_t rd = 0;
                 if (parse_i32_strict(val, rd)) out.runDead = (rd != 0);
-            } else if (key == "death_count") {
-                std::uint32_t dc = 0u;
-                if (parse_u32_strict(val, dc))
-                    out.deathCount = static_cast<std::uint16_t>(dc > 4095u ? 4095u : dc);
             }
         }
         pos = eol + 1;
     }
-    if (out.maxHp > 0 && out.hp > out.maxHp) out.hp = out.maxHp;
     out.valid = gotFloor;
     return out.valid;
 }

@@ -80,13 +80,6 @@ void sync_mouse_capture(InputState& input, SDL_Window* window, bool on) {
     if (window) SDL_SetWindowRelativeMouseMode(window, on);
 }
 
-std::int32_t camera_account(const Registry& reg, const game::NpcPool& pool,
-                            Entity player) {
-    const auto* nr =
-        reg.valid(player) ? reg.try_get<const game::NpcRef>(player) : nullptr;
-    return nr != nullptr && pool.valid(nr->id) ? pool.account(nr->id) : 0;
-}
-
 game::InteractId craft_station_under_aim(const Registry& reg,
                                          const game::Focus& focus) {
     if (focus.what == game::Focus::What::Entity && reg.valid(focus.entity)) {
@@ -2076,8 +2069,7 @@ void draw_fps_line(const GameUiDispatchCtx& ctx) {
 }
 
 void draw_loading_frame(gpu::VulkanRenderer& renderer, gpu::ImGuiLayer& hud,
-                        SDL_Window* window, bool autoStand, const char*,
-                        float) {
+                        SDL_Window* window, bool autoStand) {
     if (autoStand) return;
     SDL_PumpEvents();
     if (!renderer.begin_frame(window, 0.0f, 0.0f, 0.0f)) return;

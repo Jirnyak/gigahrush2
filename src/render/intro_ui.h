@@ -20,7 +20,6 @@ struct IntroFx {
     float clock = 0.0f;
     float lastW = 0.0f, lastH = 0.0f;
 
-    void retarget_title(float, float) {}
     bool step_draw(ImDrawList* dl, float w, float h, float dt);
 };
 

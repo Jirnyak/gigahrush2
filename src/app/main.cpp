@@ -473,11 +473,10 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    auto draw_loading_frame = [&](const char* statusText, float progress) {
-        giga::app::draw_loading_frame(renderer, hud, window, autoStand,
-                                      statusText, progress);
+    auto draw_loading_frame = [&]() {
+        giga::app::draw_loading_frame(renderer, hud, window, autoStand);
     };
-    draw_loading_frame("ИНИЦИАЛИЗАЦИЯ СЛУЖЕБНЫХ СЕКТОРОВ...", 0.15f);
+    draw_loading_frame();
 
     // --- World + ECS setup -------------------------------------------------
     // Build the world population-first, then embody the player from it ([npcs.md]).
@@ -568,7 +567,6 @@ int main(int argc, char** argv) {
     bool newRunWanted = false;
     bool newRunWipeSlot = false;
     bool newRunEnterPlaying = false;
-    bool newRunRetargetIntro = false;
     bool reincarnateWanted = false;
     bool wireClockReset = false;
     bool clothClockReset = false;
@@ -676,7 +674,6 @@ int main(int argc, char** argv) {
         .verletPass = verletPass,
         .mediumPass = mediumPass,
         .shell = shell,
-        .introFx = introFx,
         .input = input,
         .window = window,
         .player = player,
@@ -741,7 +738,6 @@ int main(int argc, char** argv) {
         .newRunWanted = newRunWanted,
         .newRunWipeSlot = newRunWipeSlot,
         .newRunEnterPlaying = newRunEnterPlaying,
-        .newRunRetargetIntro = newRunRetargetIntro,
         .reincarnateWanted = reincarnateWanted,
         .runStartAutosaveWanted = runStartAutosaveWanted,
         .pauseMenuReturnWanted = pauseMenuReturnWanted,
@@ -760,7 +756,7 @@ int main(int argc, char** argv) {
         .elevDiagLineCap = sizeof elevDiagLine,
         .elevDiagAt = elevDiagAt};
 
-    draw_loading_frame("ПОСЕВ НАСЕЛЕНИЯ И ЗАГРУЗКА ЭТАЖА...", 0.45f);
+    draw_loading_frame();
     if (giga::app::slot_recover(floorIo.saveSlot))
         (void)giga::app::slot_new_run(floorIo.saveSlot);
     giga::app::birth_world(saveCtx, passport.seed);
@@ -790,7 +786,7 @@ int main(int argc, char** argv) {
         if (snap0.valid) lastCamMat = snap0;
     }
 
-    draw_loading_frame("СИНХРОНИЗАЦИЯ ВОКСЕЛЬНОЙ МАТРИЦЫ...", 0.85f);
+    draw_loading_frame();
     {
         World& w0 = stack.layer(activeLayer);
         voxelMirror.upload_all(w0);

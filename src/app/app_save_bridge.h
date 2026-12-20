@@ -24,7 +24,6 @@ struct SDL_Window;
 
 namespace giga {
 class InputState;
-struct IntroFx;
 namespace game {
 struct BarterOffer;
 struct BoiTally;
@@ -132,7 +131,6 @@ struct SaveBridgeCtx {
     gpu::GpuMediumPass& mediumPass;
 
     UiShell& shell;
-    IntroFx& introFx;
     InputState& input;
     SDL_Window* window = nullptr;
 
@@ -201,7 +199,6 @@ struct SaveBridgeCtx {
     bool& newRunWanted;
     bool& newRunWipeSlot;
     bool& newRunEnterPlaying;
-    bool& newRunRetargetIntro;
     bool& reincarnateWanted;
     bool& runStartAutosaveWanted;
     bool& pauseMenuReturnWanted;
