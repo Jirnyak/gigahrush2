@@ -82,11 +82,7 @@ __pycache__/
 /golden_cellclass.bin
 /golden_instances.bin
 
-# Scratch directory for the nav-cache round-trip tests (tests/game_test.cpp:3720, :3760).
-# The tests std::remove their own files, and an EMPTY directory does not dirty git status,
-# so this is insurance rather than a live fix: there is no remove_all, so a run that fails
-# part-way leaves a .bin behind with nothing ignoring it.
-navcache_test_tmp/
+
 gigahrush2_save/
 
 # Agent scratch that is not ours. The markololo fork (force-pushed off main on
@@ -114,3 +110,5 @@ run_ninja.bat
 /Temp/
 # Замороженная копия бинарника для стенда владельца: сборка в build/ её не трогает.
 /build-stand*/
+
+.agent_mem/

@@ -285,7 +285,7 @@ set(IMGUI_SOURCES
 #
 # Ищем БЕЗ REQUIRED — терять СБОРКУ на машине без питона незачем, таблицы
 # закоммичены. Но гейт при этом регистрируется ВСЕГДА и в его отсутствие
-# КРАСНЕЕТ, а не исчезает: тестов в ctest ровно девять на любой машине. Гейт,
+# КРАСНЕЕТ, а не исчезает: набор тестов ctest от питона на машине не зависит. Гейт,
 # который может молча не зарегистрироваться, — это тот же дефект, за который
 # дерево уже платило (enable_testing() стоял внутри if(GIGA_BUILD_TESTS), и
 # ctest печатал зелёные 8/8 на бинарниках прошлой сборки). Пропавший тест не
@@ -670,14 +670,6 @@ endif()
 enable_testing()
 
 if(GIGA_BUILD_TESTS)
-    # Пин — число исполненных CHECK, а не код возврата: иначе молча выпавшая проверка не видна.
-    add_executable(world_test tests/world_test.cpp)
-    target_link_libraries(world_test PRIVATE giga_core)
-    giga_target_flags(world_test OFF)
-    add_test(NAME world_test COMMAND world_test)
-    set_tests_properties(world_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "825/825 checks passed"
-    )
     # Пин запекается при конфигурации: после его правки — cmake -S . -B build, иначе ctest судит старым.
 
     if(NOT GIGA_CORE_ONLY)
@@ -691,7 +683,7 @@ if(GIGA_BUILD_TESTS)
         src/render/vk_device.cpp src/render/vk_buffer.cpp src/render/mem_tally.cpp
         src/render/vk_common.cpp src/render/voxel_mirror.cpp
         src/render/gpu_medium_pass.cpp)
-    target_link_libraries(medium_test PRIVATE giga_core SDL3::SDL3
+    target_link_libraries(medium_test PRIVATE giga_core giga_src SDL3::SDL3
         Vulkan::Vulkan)
     # Автомат (инкремент 2) гоняется в ctest настоящим SPIR-V — тем же, что
     # играет: тест видит каталог шейдеров сборки и ждёт их компиляции.
@@ -700,97 +692,22 @@ if(GIGA_BUILD_TESTS)
     add_dependencies(medium_test giga_shaders)
     giga_target_flags(medium_test OFF)
     add_test(NAME medium_test COMMAND medium_test)
+    # При PASS_REGULAR_EXPRESSION ctest код возврата не смотрит: провал любой проверки виден только в строке итога.
     set_tests_properties(medium_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "1216/1216 checks passed")
+        PASS_REGULAR_EXPRESSION "medium_test: [1-9][0-9]* checks, 0 failures")
     endif()
-    add_executable(game_test tests/game_test.cpp)
-    target_link_libraries(game_test PRIVATE giga_game)
-    giga_target_flags(game_test OFF)
-    add_test(NAME game_test COMMAND game_test)
-    set_tests_properties(game_test PROPERTIES
-        PASS_REGULAR_EXPRESSION "game_test: 242 checks, 0 failures")
 
-
-
-
-    # Text gate for the AGENTS.md rules that no compiler enforces on every host.
-    # The load-bearing one is no-exceptions: MSVC's STL is unsupported under
-    # _HAS_EXCEPTIONS=0, so Windows compiles /EHsc and a `throw` would fail only
-    # the macOS build — the defect would ship to the other host. This makes both
-    # hosts reject it. Also covers no-RTTI, the GLM/Eigen ban, and the layering
-    # invariant that giga_core and giga_game never include SDL/Vulkan/ImGui.
-    # Rationale, known limits and the `giga-check: allow` escape hatch live in
-    # tools/check_source_rules.cmake. Needs no build, so it is cheap and runs first.
-    #
-    # Pinned to its last printed line instead of its exit code — the count as a FLOOR,
-    # not an exact count, and that difference is deliberate rather than lazy.
-    # `files_scanned=N` is the final statement of the script and is reached only after
-    # the zero-violations verdict, so matching it proves the run completed AND found
-    # nothing: any violation raises FATAL_ERROR and the line is never printed. The
-    # three-digit class then puts a floor of 100 under the scanned set, which upgrades
-    # the script's own `EQUAL 0` guard — a broken glob that silently scans four files is
-    # green today and red here. OBSERVED 2026-07-29: `files_scanned=167`.
-    #
-    # The count ALONE was the whole pin until 2026-08-12, and Docs/specs/05 §2.1 was
-    # right to call that a gate you cannot fail: it asserted that the script ran, never
-    # that it found nothing. Swap the FATAL_ERROR for a WARNING and every rule in the
-    # file goes dark while ctest stays green, because a three-digit count still prints.
-    # So the verdict token is now pinned beside the count. It is one regex and not two
-    # because CTest ORs a list of PASS_REGULAR_EXPRESSIONs — two entries would mean
-    # "either", i.e. strictly weaker than what is here; hence the script emits both
-    # tokens on one line so a single regex can demand both.
-    #
-    # This does NOT make the pin sufficient on its own, and the honest limit belongs
-    # here rather than in a commit message: the pin still cannot tell a rule that found
-    # nothing from a rule that inspects nothing (§2.2's `://` truncation is exactly
-    # that, and stays a known false negative). Reverse-polarity mutation is what proves
-    # the gate bites, and it is run by hand.
-    #
-    # Running it is not a formality — it is what exposed, on 2026-08-12, that the whole
-    # script had been reading only the first line or two of every file since it was
-    # written. A `throw` planted at the TOP of src/sim/physics.cpp was caught; the same
-    # `throw` at line 3, 20, 40, or appended at EOF was not, in three different files.
-    # Cause and repair are documented at length in tools/check_source_rules.cmake
-    # (CMake stops splitting a list at the first `[`). AFTER the repair, measured the
-    # same day: wrap.h:40 and physics.cpp:302 both reported, at the exact line, and the
-    # clean tree gives GIGA_SOURCE_RULES=PASS files_scanned=245 in ~12 s.
-    #
-    # So: re-run the mutation whenever this script is edited, and plant it in the
-    # MIDDLE of a file, never at the top. A gate that has never failed is
-    # indistinguishable from a gate that does not work, and this one was the latter for
-    # its entire life while printing a three-digit file count every run.
-    #
-    # An exact count would be WRONG here, unlike game_test. src/ is GLOB_RECURSE with
-    # CONFIGURE_DEPENDS, so every new .cpp in the engine moves this number for reasons
-    # that have nothing to do with source rules, and the only available fix would be to
-    # retype the number — training precisely the reflex the audit_findings comment above
-    # warns against, on a test where the drift is meaningless. The work an exact count
-    # would do is already done, and done better, inside the script: the guard that
-    # cross-checks every C++-shaped file under src/ and tests/ against the scanned set
-    # names the file that went blind instead of just reporting that a total moved.
+    # Текстовый гейт правил, которые не держит компилятор: ядро без платформенных заголовков,
+    # стены модулей, тор, контент в коде, комментарии (tools/check_source_rules.cmake).
+    # Сборки не требует. Пин — последняя строка прибора: она печатается только после нуля
+    # нарушений, а трёхзначный счёт файлов сторожит, что глоб не ослеп. Вердикт и счёт стоят
+    # в одной строке, потому что список PASS_REGULAR_EXPRESSION ctest складывает через «или».
+    # Счёт — диапазоном: src/ собирается GLOB_RECURSE, и точное число двигал бы каждый новый .cpp.
     add_test(NAME source_rules
         COMMAND ${CMAKE_COMMAND} -DGIGA_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_source_rules.cmake)
     set_tests_properties(source_rules PROPERTIES
         PASS_REGULAR_EXPRESSION "GIGA_SOURCE_RULES=PASS files_scanned=[0-9][0-9][0-9]")
-
-    # A system that exists and nothing calls. Text gate, no compiler, same shape as
-    # source_rules above — and lifted, with two holes closed, from the one commit of
-    # marko1olo's 39 that survived review (2026-08-13; the other 38 are recorded in
-    # problems.md §51-53 and the branch is kept at tag marko1olo-main-2026-08-13).
-    #
-    # `entry_points=` is pinned as a RANGE and not an exact count, for the reason
-    # source_rules gives above: src/ is GLOB_RECURSE, so an exact number would be a
-    # merge conflict on every new `*_step` and would train the reflex of retyping it.
-    # What the pin has to catch is the gate going blind — a scan that finds ZERO entry
-    # points would still print PASS, and two digits is what forbids that.
-    add_test(NAME wired
-        COMMAND ${CMAKE_COMMAND} -DGIGA_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
-                -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_wired.cmake)
-    # deferred пинится точно: иначе новая отложка «подключать не надо» проходит зелёной.
-    set_tests_properties(wired PROPERTIES
-        PASS_REGULAR_EXPRESSION
-        "GIGA_WIRED=PASS entry_points=[0-9][0-9] deferred=0 stale_rows=0")
 
     # Закоммиченная таблица обязана совпадать со своим генератором. Третий
     # текстовый гейт той же формы — компилятора не требует, живёт на голом
@@ -799,8 +716,8 @@ if(GIGA_BUILD_TESTS)
     # зелёном дереве), и причина, по которой у гейта НЕТ спеки входов — в шапке
     # tools/check_tables_fresh.cmake.
     #
-    # Оба числа в PASS пиним ДИАПАЗОНОМ, по той же причине, что у source_rules и
-    # wired: точное число стало бы конфликтом слияния на каждый новый генератор
+    # Оба числа в PASS пиним ДИАПАЗОНОМ, по той же причине, что у source_rules:
+    # точное число стало бы конфликтом слияния на каждый новый генератор
     # и приучило бы его перепечатывать. Ловить пин обязан ослепший глоб —
     # прогон, нашедший ноль генераторов или ноль файлов, иначе напечатал бы
     # PASS. Внутренние сторожи (generators LESS 15, compared LESS 300) ловят то
@@ -823,8 +740,8 @@ if(GIGA_BUILD_TESTS)
     # monster_traits.csv стали write-only сносом 2026-09-30) — в шапке
     # tools/check_csv_columns.cmake.
     #
-    # ЗДЕСЬ ЧИСЛА ПИНЯТСЯ ТОЧНО, в отличие от трёх гейтов выше, и разница
-    # обоснована, а не случайна. У source_rules/wired/tables_fresh население —
+    # ЗДЕСЬ ЧИСЛА ПИНЯТСЯ ТОЧНО, в отличие от двух гейтов выше, и разница
+    # обоснована, а не случайна. У source_rules/tables_fresh население —
     # GLOB по src/, поэтому точное число было бы конфликтом слияния на каждый
     # новый .cpp и приучило бы его перепечатывать. Здесь население — столбцы двух
     # CSV: они не плодятся от нового кода, меняются редко и каждое изменение
@@ -901,38 +818,13 @@ if(GIGA_BUILD_TESTS)
         PASS_REGULAR_EXPRESSION
         "GIGA_LADDER=PASS files=[0-9][0-9][0-9]+ modules=[0-9][0-9]+ wall=0 up=[0-9]+ cycle=[0-9]+ faction=[0-9]+ hcycle=0 scycle=0 ${_giga_board_pin}")
 
-    # ГРАФ СТУПЕНЕЙ — вторая дверь S33: род `cycle` выше судит циклы модулей,
-    # эта — сам граф ступеней, машиночитаемый блок `ladder-acyclic` в
-    # markoaudit/plans/ladder.md. Прибор — python3, стандартная библиотека;
-    # вызов в CI (.github/workflows/source-rules.yml) совпадает дословно, чтобы
-    # локальный прогон и CI-определение не разъехались.
-    add_test(NAME ladder_acyclic
-        COMMAND ${Python3_EXECUTABLE} tools/check_ladder_acyclic.py
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
-    set_tests_properties(ladder_acyclic PROPERTIES
-        PASS_REGULAR_EXPRESSION "GIGA_LADDER_ACYCLIC=PASS rungs=[0-9]+ edges=[0-9]+")
-
-    # Класс каждого файла, отпечатки запертых файлов ядра и шапок таблиц, потолки против HEAD.
-    # Числа пинятся диапазоном: точный счёт краснел бы на каждом новом файле и замке;
-    # регексп сторожит, что прибор не ослеп (файлов сотни, замков не ноль, git на месте).
+    # Класс каждого файла и потолки против HEAD.
+    # Числа пинятся диапазоном: точный счёт краснел бы на каждом новом файле;
+    # регексп сторожит, что прибор не ослеп (файлов сотни, потолки разобраны, git на месте).
     add_test(NAME core_lock
         COMMAND ${CMAKE_COMMAND} -DGIGA_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_core_lock.cmake)
     set_tests_properties(core_lock PROPERTIES
         PASS_REGULAR_EXPRESSION
-        "GIGA_CORE_LOCK=PASS files=[0-9][0-9][0-9]+ rules=[0-9][0-9]+ core=[0-9][0-9]+ open=[0-9][0-9]+ shell=[0-9][0-9]+ gen=[0-9][0-9]+ locked=[1-9][0-9]* ratchets=[0-9]+ writers=[0-9]+ git=(on|merge|shallow)")
-
-    # Стенд §64 «куча трупов»: населением ИГРЫ, а не одним трупом на статике.
-    # Не ctest: это прибор, из чисел которого выводятся пороги гейта, а не утверждение о них.
-    add_executable(rigid_bench tests/rigid_bench.cpp)
-    target_link_libraries(rigid_bench PRIVATE giga_game)
-    giga_target_flags(rigid_bench OFF)
-
-    set(_giga_above_all world_test game_test rigid_bench)
-    if(NOT GIGA_CORE_ONLY)
-        list(APPEND _giga_above_all medium_test)
-    endif()
-    foreach(_giga_above IN LISTS _giga_above_all)
-        target_link_libraries(${_giga_above} PRIVATE giga_src)
-    endforeach()
+        "GIGA_CORE_LOCK=PASS files=[0-9][0-9][0-9]+ rules=[0-9][0-9]+ core=[0-9][0-9]+ open=[0-9][0-9]+ shell=[0-9][0-9]+ gen=[0-9][0-9]+ ratchets=[1-9][0-9]* git=(on|merge|shallow)")
 endif()

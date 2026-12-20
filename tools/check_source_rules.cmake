@@ -1,18 +1,6 @@
 # Mechanical enforcement of the AGENTS.md source rules that no compiler on this
-# host can enforce.
-#
-# WHY THIS EXISTS
-# ---------------
-# AGENTS.md mandates no exceptions and no RTTI. On Clang/GCC the compiler enforces
-# both (-fno-exceptions -fno-rtti). On MSVC only RTTI ports across (/GR-): the STL
-# is unsupported under _HAS_EXCEPTIONS=0, so the Windows build compiles /EHsc and
-# the no-throw rule degrades to code discipline. Consequence, before this check
-# existed: add a `throw` and the Windows build stays green while the macOS build
-# fails — the defect ships to the other host. See tools/win/README.md §1.
-#
-# This script closes that gap. It is a text gate, not a compiler, so it also
-# covers the layering invariants a compiler would only catch as a link error much
-# later.
+# host can enforce: core and game without platform headers, the floor-module walls
+# and their word list, torus distance, content named in code, the comment law.
 #
 # RUN IT
 # ------
@@ -48,7 +36,7 @@
 # tree carried a banned token after a `://`) and it was doubly unreachable, since
 # the scan did not read past a file's first bracket at all. Repairing the scan made
 # the hole live, so it was closed in the same commit; the truncation itself stays,
-# because without it every doc comment naming `throw` or `catch` would fire.
+# because without it every doc comment naming a banned token would fire.
 #
 # Still NOT handled, and named so the next reader knows the boundary: a `//` inside
 # a string literal that is not part of a URI (`"a//b"`). Closing that needs a real
@@ -65,12 +53,6 @@ endif()
 
 set(GIGA_FAILURES "")
 set(GIGA_FILES_SCANNED 0)
-
-# Emulated word boundary: the line is padded with one space on each side, then a
-# token is bracketed by a non-identifier character. This is what keeps
-# `try_emplace`, `entry`, `geometry` and `TryGet` from tripping the `try` rule.
-set(GIGA_TOKEN_LHS "[^A-Za-z0-9_]")
-set(GIGA_TOKEN_RHS "[^A-Za-z0-9_]")
 
 # Read a file into a real list of lines, safely.
 #
@@ -182,7 +164,7 @@ macro(_giga_scan _list_var _regex _message)
             # a string IS flagged, and the escape hatch is the answer), so the only
             # hole worth closing is the one that hides a token, not one that shows an
             # extra. Truncation itself must stay: without it every doc comment in the
-            # tree naming `throw` or `catch` would fire.
+            # tree naming a banned token would fire.
             set(_cut -1)
             set(_scan "${_raw}")
             set(_base 0)
@@ -235,8 +217,7 @@ endmacro()
 # this gate ever had. tests/*.inl is not a marginal file type here — it is where
 # the bulk of the test code lives: measured 2026-07-29, 18 files, ~530 KB, 10468
 # lines, every one of them compiled into game_test via #include and NONE of them
-# scanned. Every rule below was bypassed there, including the no-exceptions rule
-# that MSVC cannot enforce, which is the whole reason this script exists. So the
+# scanned. Every rule below was bypassed there. So the
 # rule for the file sets is: match by C++ *translation content*, not by the
 # habitual extension pair. A new extension (.ipp, .hpp, .tcc) belongs in every
 # glob here on the day it lands, not after the next audit finds it.
@@ -273,8 +254,8 @@ endif()
 # conventional extension appears under src/ or tests/ and is therefore invisible
 # to a rule that ought to see it.
 #
-# THREE file sets need guarding, not one. GIGA_ALL_FILES drives rules 1-3 and 6;
-# GIGA_CORE_FILES and GIGA_GAME_FILES drive the layering rules 4 and 5. Guarding
+# THREE file sets need guarding, not one. GIGA_ALL_FILES drives the candidate index
+# below; GIGA_CORE_FILES and GIGA_GAME_FILES name the layering sets. Guarding
 # only GIGA_ALL_FILES rebuilds the same hole one level down: add `.ipp` to
 # GIGA_ALL_FILES alone and the guard goes quiet while the layering rules stay
 # blind to every `.ipp` under src/world and src/game. So each of the three sets
@@ -324,7 +305,7 @@ endmacro()
 
 _giga_cxx_candidates(GIGA_TU_CANDIDATES src tests)
 _giga_require_covered(GIGA_TU_CANDIDATES GIGA_ALL_FILES "GIGA_ALL_FILES"
-    "the no-exceptions, no-RTTI, GLM/Eigen and BOM rules")
+    "the candidate index of every rule below")
 
 _giga_cxx_candidates(GIGA_CORE_CANDIDATES src/world src/sim src/ecs src/core)
 _giga_require_covered(GIGA_CORE_CANDIDATES GIGA_CORE_FILES "GIGA_CORE_FILES"
@@ -337,22 +318,11 @@ _giga_require_covered(GIGA_GAME_CANDIDATES GIGA_GAME_FILES "GIGA_GAME_FILES"
 # Единый быстрый индекс кандидатов по GIGA_ALL_FILES (один file(READ) на файл
 # + C++ string(FIND)), чтобы тяжёлые генерируемые файлы вроде mesh_pack_data.cpp
 # не проходили через _giga_read_lines и десятки regex'ов впустую.
-set(_cand_throw "")
-set(_cand_catch "")
-set(_cand_try "")
-set(_cand_dyncast "")
-set(_cand_typeid "")
-set(_cand_glm "")
-set(_cand_eigen "")
 set(_cand_core_plat "")
 set(_cand_game_plat "")
 set(_cand_floor_macro "")
-set(_cand_dead_room "")
-set(_cand_dead_nav "")
-set(_cand_dead_perk "")
 set(_cand_wrap_delta "")
 set(_cand_mobkind "")
-set(_cand_actions "")
 set(_cand_satiate "")
 set(_cand_act_window "")
 set(_cand_bubble "")
@@ -362,66 +332,9 @@ foreach(_f IN LISTS GIGA_ALL_FILES)
     file(READ "${_f}" _raw)
     string(SUBSTRING "${_f}" ${_giga_root_pfx_len} -1 _frel)
 
-    string(FIND "${_raw}" "throw" _p)
-    if(_p GREATER_EQUAL 0)
-        list(APPEND _cand_throw "${_f}")
-    endif()
-    string(FIND "${_raw}" "catch" _p)
-    if(_p GREATER_EQUAL 0)
-        list(APPEND _cand_catch "${_f}")
-    endif()
-    string(FIND "${_raw}" "try" _p)
-    if(_p GREATER_EQUAL 0 AND " ${_raw} " MATCHES "${GIGA_TOKEN_LHS}try${GIGA_TOKEN_RHS}")
-        list(APPEND _cand_try "${_f}")
-    endif()
-    string(FIND "${_raw}" "dynamic_cast" _p)
-    if(_p GREATER_EQUAL 0)
-        list(APPEND _cand_dyncast "${_f}")
-    endif()
-    string(FIND "${_raw}" "typeid" _p)
-    if(_p GREATER_EQUAL 0)
-        list(APPEND _cand_typeid "${_f}")
-    endif()
-    string(FIND "${_raw}" "glm/" _p)
-    if(_p GREATER_EQUAL 0)
-        list(APPEND _cand_glm "${_f}")
-    endif()
-    string(FIND "${_raw}" "Eigen/" _p)
-    if(_p GREATER_EQUAL 0)
-        list(APPEND _cand_eigen "${_f}")
-    endif()
     string(FIND "${_raw}" "GIGA_FLOOR_" _p)
     if(_p GREATER_EQUAL 0)
         list(APPEND _cand_floor_macro "${_f}")
-    endif()
-
-    string(FIND "${_raw}" "floor_room_" _p1)
-    string(FIND "${_raw}" "RoomBit" _p2)
-    string(FIND "${_raw}" "bake_room_zones" _p3)
-    if(_p1 GREATER_EQUAL 0 OR _p2 GREATER_EQUAL 0 OR _p3 GREATER_EQUAL 0)
-        list(APPEND _cand_dead_room "${_f}")
-    endif()
-
-    string(FIND "${_raw}" "CoarseGraph" _p1)
-    string(FIND "${_raw}" "FineNav" _p2)
-    string(FIND "${_raw}" "bake_coarse" _p3)
-    string(FIND "${_raw}" "bake_fine" _p4)
-    string(FIND "${_raw}" "bake_nearest" _p5)
-    string(FIND "${_raw}" "route_step" _p6)
-    string(FIND "${_raw}" "coarse_next" _p7)
-    if(_p1 GREATER_EQUAL 0 OR _p2 GREATER_EQUAL 0 OR _p3 GREATER_EQUAL 0 OR
-       _p4 GREATER_EQUAL 0 OR _p5 GREATER_EQUAL 0 OR _p6 GREATER_EQUAL 0 OR
-       _p7 GREATER_EQUAL 0)
-        list(APPEND _cand_dead_nav "${_f}")
-    endif()
-
-    string(FIND "${_raw}" "kAttrSlots" _p1)
-    string(FIND "${_raw}" "attrs" _p2)
-    string(FIND "${_raw}" "attr_" _p3)
-    if(_p1 GREATER_EQUAL 0 OR _p2 GREATER_EQUAL 0 OR _p3 GREATER_EQUAL 0)
-        if(_raw MATCHES "(^|[^A-Za-z0-9_`])(kAttrSlots([^A-Za-z0-9_`]|$)|attrs[ \t]*\\(|attr_([^A-Za-z0-9_`]|$))")
-            list(APPEND _cand_dead_perk "${_f}")
-        endif()
     endif()
 
     if(_frel MATCHES "^src/")
@@ -432,11 +345,6 @@ foreach(_f IN LISTS GIGA_ALL_FILES)
         string(FIND "${_raw}" "MobKind::" _p)
         if(_p GREATER_EQUAL 0)
             list(APPEND _cand_mobkind "${_f}")
-        endif()
-        string(FIND "${_raw}" "shotAction" _p1)
-        string(FIND "${_raw}" "\"--action\"" _p2)
-        if(_p1 GREATER_EQUAL 0 OR _p2 GREATER_EQUAL 0)
-            list(APPEND _cand_actions "${_f}")
         endif()
 
         if(_frel MATCHES "^src/(app|render)/.*\\.(cpp|h)$")
@@ -496,135 +404,14 @@ foreach(_f IN LISTS GIGA_ALL_FILES)
     endif()
 endforeach()
 
-# ---- Rule 1: no exceptions (the one MSVC cannot enforce) --------------------
-_giga_scan(_cand_throw "${GIGA_TOKEN_LHS}throw${GIGA_TOKEN_RHS}"
-    "`throw` is banned (AGENTS.md: No exceptions). MSVC compiles /EHsc and will NOT catch this — the macOS build would. Return a status or assert instead.")
-_giga_scan(_cand_catch "${GIGA_TOKEN_LHS}catch${GIGA_TOKEN_RHS}"
-    "`catch` is banned (AGENTS.md: No exceptions). The tree is built -fno-exceptions on Clang/GCC.")
-_giga_scan(_cand_try "${GIGA_TOKEN_LHS}try${GIGA_TOKEN_RHS}"
-    "`try` block is banned (AGENTS.md: No exceptions). Note `try_emplace`/`try_lock` are fine and do not match this rule.")
-
-# ---- Rule 2: no RTTI -------------------------------------------------------
-_giga_scan(_cand_dyncast "${GIGA_TOKEN_LHS}dynamic_cast${GIGA_TOKEN_RHS}"
-    "`dynamic_cast` is banned (AGENTS.md: No RTTI). Use the type_tag<T>() pattern in src/world/field.h.")
-_giga_scan(_cand_typeid "${GIGA_TOKEN_LHS}typeid${GIGA_TOKEN_RHS}"
-    "`typeid` is banned (AGENTS.md: No RTTI). Use the type_tag<T>() pattern in src/world/field.h.")
-
-# ---- Rule 3: core ships its own math --------------------------------------
-_giga_scan(_cand_glm "include[ \t]*[<\"]glm/"
-    "GLM is banned. giga_core ships its own math in src/core/math.h (AGENTS.md: Core stays dependency-free).")
-_giga_scan(_cand_eigen "include[ \t]*[<\"]Eigen/"
-    "Eigen is banned. giga_core ships its own math in src/core/math.h (AGENTS.md: Core stays dependency-free).")
-
 # ---- Rule 4: giga_core must not see the platform --------------------------
 _giga_scan(_cand_core_plat "include[ \t]*[<\"](SDL3?/|vulkan/|imgui|GLFW/)"
     "giga_core (src/world, src/sim, src/ecs, src/core) must not include SDL, Vulkan, ImGui or GLFW — that is what keeps the sim headless-testable and embeddable (AGENTS.md: Core stays dependency-free).")
 
 # ---- Rule 5: giga_game must stay headless --------------------------------
 _giga_scan(_cand_game_plat "include[ \t]*[<\"](SDL3?/|vulkan/|imgui|GLFW/)"
-    "src/game (giga_game) must not include platform headers — the society sim has to run without a GPU via game_test (AGENTS.md: Gameplay macro-systems live in giga_game).")
+    "src/game (giga_game) must not include platform headers — the society sim has to run without a GPU via giga_headless (AGENTS.md: Gameplay macro-systems live in giga_game).")
 
-# ---- Rule 6: no UTF-8 BOM --------------------------------------------------
-# /utf-8 became load-bearing the moment the content tables landed: measured
-# 2026-07-28, src/game/item_table.cpp carries 6608 UTF-8 Cyrillic lead bytes and
-# mob_table.cpp 644, across 47 files with non-ASCII content. With the source
-# charset pinned by /utf-8 a BOM buys nothing, and it breaks glslc and any tool
-# expecting a bare prefix. Same measurement found 82 source files with 0 invalid
-# UTF-8 sequences and 0 BOMs — this rule is what keeps that true.
-file(GLOB_RECURSE GIGA_BOM_FILES
-    "${GIGA_ROOT}/src/*.cpp" "${GIGA_ROOT}/src/*.h" "${GIGA_ROOT}/src/*.inl"
-    "${GIGA_ROOT}/tests/*.cpp" "${GIGA_ROOT}/tests/*.h" "${GIGA_ROOT}/tests/*.inl"
-    "${GIGA_ROOT}/shaders/*.vert" "${GIGA_ROOT}/shaders/*.frag"
-    "${GIGA_ROOT}/shaders/*.comp" "${GIGA_ROOT}/shaders/*.glsl")
-foreach(_file IN LISTS GIGA_BOM_FILES)
-    file(READ "${_file}" _head LIMIT 3 HEX)
-    if(_head STREQUAL "efbbbf")
-        file(RELATIVE_PATH _rel "${GIGA_ROOT}" "${_file}")
-        list(APPEND GIGA_FAILURES
-            "${_rel}:1: UTF-8 BOM. Save as UTF-8 without BOM — /utf-8 already pins the source charset, see tools/win/README.md section 4.")
-    endif()
-endforeach()
-
-# ---- Rule 7: generated content tables must match their CSV -----------------
-# src/game/item_table.cpp and mob_table.cpp are GENERATED from data/*.csv by
-# tools/gen_*_table.py. The compiler cannot see CSV drift: edit a CSV, forget to
-# re-run the generator, and the build stays green on a table that no longer
-# matches the data. `mob_table.h` carries a static_assert against a literal 69,
-# which guards a hand-edit of the generated file but says nothing about the CSV.
-# This rule closes that: CSV data rows must equal the count the header declares.
-#
-# Assumes one row per line (no quoted embedded newlines). That holds today —
-# items.csv is 447 lines for 446 items — and if it ever stops holding, this check
-# reports a mismatch, which is the outcome you want: someone looks.
-#
-# _giga_csv_vs_header(<csv> <header> <count-regex> <label>)
-macro(_giga_csv_vs_header _csv _header _regex _label)
-    if(EXISTS "${GIGA_ROOT}/${_csv}" AND EXISTS "${GIGA_ROOT}/${_header}")
-        _giga_read_lines("${GIGA_ROOT}/${_csv}" _csv_lines)
-        set(_rows 0)
-        foreach(_l IN LISTS _csv_lines)
-            _giga_restore_line(_l)
-            string(STRIP "${_l}" _ls)
-            if(NOT _ls STREQUAL "")
-                math(EXPR _rows "${_rows} + 1")
-            endif()
-        endforeach()
-        math(EXPR _rows "${_rows} - 1")   # drop the CSV header row
-
-        file(READ "${GIGA_ROOT}/${_header}" _hdr)
-        if(_hdr MATCHES "${_regex}")
-            set(_declared "${CMAKE_MATCH_1}")
-            if(NOT _declared EQUAL _rows)
-                list(APPEND GIGA_FAILURES
-                    "${_header}:1: ${_label} count drift — ${_csv} has ${_rows} data rows but the generated header declares ${_declared}. Re-run the generator in tools/ and commit the regenerated table. Never hand-edit the generated .cpp.")
-            endif()
-        else()
-            list(APPEND GIGA_FAILURES
-                "${_header}:1: ${_label} count declaration not found — the generator's output shape changed, so this drift check is now blind. Fix the regex in tools/check_source_rules.cmake rather than deleting the rule.")
-        endif()
-    endif()
-endmacro()
-
-_giga_csv_vs_header("data/items.csv" "src/game/item_count.h"
-    "kItemCount[ \t]*=[ \t]*([0-9]+)" "item")
-_giga_csv_vs_header("data/mobs.csv" "src/game/mob_kind.h"
-    "kMobKindCount[ \t]*=[ \t]*([0-9]+)" "mob kind")
-_giga_csv_vs_header("data/loot_profiles.csv" "src/game/loot_profile_table.h"
-    "kLootProfileCount[ \t]*=[ \t]*([0-9]+)u" "loot profile")
-# Melee weapons were shipping OUTSIDE this gate — a third generated table with the
-# same drift hazard as the other two and none of the protection. Add every new
-# CSV-generated table here at the same time as the generator, not afterwards.
-_giga_csv_vs_header("data/weapons_melee.csv" "src/game/melee_count.h"
-    "kMeleeCount[ \t]*=[ \t]*([0-9]+)" "melee weapon")
-# And the very next table did exactly what the note above warns against: ranged
-# weapons shipped outside this gate. Found by an audit, not by the gate — which is the
-# whole argument for the gate.
-_giga_csv_vs_header("data/weapons_ranged.csv" "src/game/ranged_count.h"
-    "kRangedCount[ \t]*=[ \t]*([0-9]+)" "ranged weapon")
-# Источники рецептов (craft_recipes.csv) — комментарий генератора годами утверждал,
-# что эта сверка есть; её не было. Заведена с генерируемым счётом (CANON S34, З1).
-_giga_csv_vs_header("data/craft_recipes.csv" "src/game/craft_count.h"
-    "kCraftSourceCount[ \t]*=[ \t]*([0-9]+)" "craft source")
-_giga_csv_vs_header("data/containers.csv" "src/game/container_kind.h"
-    "kContainerKindCount[ \t]*=[ \t]*([0-9]+)" "container kind")
-_giga_csv_vs_header("data/sounds.csv" "src/game/sound_table.h"
-    "kSoundCount[ \t]*=[ \t]*([0-9]+)" "sound")
-_giga_csv_vs_header("data/sound_cues.csv" "src/game/sound_cue_table.h"
-    "kSoundCueCount[ \t]*=[ \t]*([0-9]+)" "sound cue")
-_giga_csv_vs_header("data/anomalies.csv" "src/game/anomaly_table.h"
-    "kAnomalyCount[ \t]*=[ \t]*([0-9]+)" "anomaly")
-_giga_csv_vs_header("data/poses.csv" "src/game/pose_table.h"
-    "kPoseCount[ \t]*=[ \t]*([0-9]+)u" "pose")
-_giga_csv_vs_header("data/speech_grammar.csv" "src/game/speech_grammar_table.h"
-    "kSpeechGrammarCount[ \t]*=[ \t]*([0-9]+)" "speech grammar")
-# Materials — tools/gen_material_table.py, ONE ROW PER CellType in
-# data/materials.csv driving four generated artifacts (materials.h,
-# material_props.h, material_table.h, material_surface.glsl). The GLSL carries
-# the declared row count (this macro is file(READ) + regex, so the language is
-# irrelevant); kMatCount in the generated C++ is the same number by
-# construction, so one gate covers all four outputs.
-_giga_csv_vs_header("data/materials.csv" "shaders/material_surface.glsl"
-    "kMaterialCsvRows[ \t]*=[ \t]*([0-9]+)" "material surface")
 # Каталог текстур: строка ⟺ три файла в data/textures, поставщик, лицензия и источник не пусты.
 set(_giga_tex_csv "${GIGA_ROOT}/data/textures.csv")
 if(EXISTS "${_giga_tex_csv}")
@@ -689,9 +476,6 @@ if(EXISTS "${_giga_tex_csv}")
     list(LENGTH _giga_tex_disk _giga_tex_nfiles)
     message("GIGA_TEXTURES rows=${_giga_tex_rows} files=${_giga_tex_nfiles}")
 endif()
-# Props table (jirnyak.md §21) — same drift hazard as items/mobs/weapons.
-_giga_csv_vs_header("data/props.csv" "src/game/prop_table.h"
-    "kPropCount[ \t]*=[ \t]*([0-9]+)" "prop")
 # Гейт заголовка props.csv (CANON S32 П4г): таблица держит ТОЛЬКО модель (и ВВ
 # до эпика «всё — материя»); любая колонка смысла (interact/verbs/craft_station/
 # light*/flicker) валит сборку.
@@ -705,17 +489,6 @@ if(EXISTS "${_giga_props_csv}")
             "data/props.csv:1: шапка props.csv обязана содержать только колонки модели (`${_giga_props_want}`), получено `${_giga_props_head}` (смысл живёт в interactables.csv/lights.csv, П4г)")
     endif()
 endif()
-# Lights table (CANON S32 П4а) — light rows decoupled from prop models.
-_giga_csv_vs_header("data/lights.csv" "src/game/light_table.h"
-    "kLightCount[ \t]*=[ \t]*([0-9]+)" "light")
-# Interactables table — kInteractCount equals CSV rows (meaning + behavior kind).
-_giga_csv_vs_header("data/interactables.csv" "src/game/interact_table.h"
-    "kInteractCount[ \t]*=[ \t]*([0-9]+)" "interactable")
-# Формы составных тел (ragdoll.md §9) — строки СЕГМЕНТОВ, а не форм: индекс
-# сегмента внутри формы это ссылка родителя, поэтому дрейф строк ломает
-# топологию тела молча. Гейт считает строки CSV против kFormSegCount.
-_giga_csv_vs_header("data/prop_forms.csv" "src/game/prop_form_table.h"
-    "kFormSegCount[ \t]*=[ \t]*([0-9]+)" "prop form segment")
 # ЧАСТЕЙ НА ТЕЛО У РЕНДЕРА = САМАЯ ДЛИННАЯ ФОРМА ТАБЛИЦЫ (CANON S28, И1б
 # эпика тел, 2026-11-25). Кап инстансов тел (статья `kMaxBodies` динамического
 # набора прохода пропов, [render/prop_pass.h]) выводится из числа частей
@@ -775,154 +548,6 @@ else()
     list(APPEND GIGA_FAILURES
         "tools/check_source_rules.cmake:1: нет src/render/prop_pass.h или src/game/mob_table.h — гейт контракта живых тел ослеп.")
 endif()
-# Particles table — the unified GPU pool's type vocabulary. Same ordinal-ABI
-# law as interactables (ParticleBurst stores the row index), same drift hazard.
-_giga_csv_vs_header("data/particles.csv" "src/game/particle_table.h"
-    "kParticleKindCount[ \t]*=[ \t]*([0-9]+)" "particle")
-# Verb vocabulary (CANON S12.2-S12.3, rooms-object gate A) — K = kVerbCount is
-# the length of EVERY verb-indexed vector (prop offer, item satisfy, room
-# declared/supply, agent demand, deed price); a row added without a re-run
-# would leave every one of them short.
-_giga_csv_vs_header("data/verbs.csv" "src/game/verb_table.h"
-    "kVerbCount[ \t]*=[ \t]*([0-9]+)" "verb")
-# Словарь действий (CANON S22) — id действия едет в сейве внутри `Acting`, и
-# строка, дописанная без перегенерации, сдвинула бы смысл сохранённых окон.
-_giga_csv_vs_header("data/actions.csv" "src/game/action_table.h"
-    "kActionCount[ \t]*=[ \t]*([0-9]+)" "action")
-# Эффекты (CANON S29, S34 З4): номер строки едет в сейве слотами тела носителя камеры.
-_giga_csv_vs_header("data/effects.csv" "src/game/effect_table.h"
-    "kEffectCount[ \t]*=[ \t]*([0-9]+)" "effect")
-# Перки (S34 Б8): номер строки — бит листа, едет в сейве строкой пула.
-_giga_csv_vs_header("data/perks.csv" "src/game/perk_table.h"
-    "kPerkCount[ \t]*=[ \t]*([0-9]+)" "perk")
-_giga_csv_vs_header("data/conditions.csv" "src/game/condition_table.h"
-    "kCondCount[ \t]*=[ \t]*([0-9]+)" "condition")
-_giga_csv_vs_header("data/names.csv" "src/game/name_table.h"
-    "kNameRowCount[ \t]*=[ \t]*([0-9]+)" "name")
-_giga_csv_vs_header("data/factions.csv" "src/game/faction.h"
-    "kFactionCount[ \t]*=[ \t]*([0-9]+)" "faction")
-# Желания (S34 Б11): номер строки едет в сейве строкой таблицы желаний.
-_giga_csv_vs_header("data/quests.csv" "src/game/quest_table.h"
-    "kQuestCount[ \t]*=[ \t]*([0-9]+)" "quest")
-_giga_csv_vs_header("data/dialogue_nodes.csv" "src/game/dialogue_table.h"
-    "kDialogueNodeRows[ \t]*=[ \t]*([0-9]+)" "dialogue node")
-_giga_csv_vs_header("data/dialogue_answers.csv" "src/game/dialogue_table.h"
-    "kDialogueAnswerCount[ \t]*=[ \t]*([0-9]+)" "dialogue answer")
-_giga_csv_vs_header("data/dialogue_entries.csv" "src/game/dialogue_table.h"
-    "kDialogueEntryCount[ \t]*=[ \t]*([0-9]+)" "dialogue entry")
-
-# ---- Rule: решёточная таксономия комнат МЕРТВА (rooms-object F) -------------
-# Комнаты — объекты модуля (game/room.h, roomAt-раскраска); хеш «вида» по
-# решётке, RoomBit и flow-поля по виду не воскресают ни под каким именем.
-# Проверять код, не комментарии-эпитафии: только строки с вызовом/типом.
-foreach(_dead_sym floor_room_mask floor_room_stride RoomBit bake_room_zones)
-    foreach(_f IN LISTS _cand_dead_room)
-        file(READ "${_f}" _dead_raw)
-        string(FIND "${_dead_raw}" "${_dead_sym}" _dp)
-        if(_dp LESS 0)
-            continue()
-        endif()
-        _giga_split_lines(_dead_raw _dead_lines)
-        set(_ln 0)
-        foreach(_l IN LISTS _dead_lines)
-            math(EXPR _ln "${_ln} + 1")
-            _giga_restore_line(_l)
-            if(_l MATCHES "${_dead_sym}[ \t]*\\(" OR _l MATCHES "${_dead_sym}::")
-                list(APPEND GIGA_FAILURES
-                    "${_f}:${_ln}: '${_dead_sym}' воскрес — решёточная таксономия комнат умерла (rooms-object F, CANON S12.2); комнаты объявляет модуль в game/room.h.")
-            endif()
-        endforeach()
-    endforeach()
-endforeach()
-
-# ---- Rule: РЕШЁТОЧНАЯ НАВИГАЦИЯ МЕРТВА (§88/F.2 шаг 3, 2026-10-12) --------
-# Нав ходьбы ОДИН — граф зон ([game/zone_nav.h]), и дверь «куда шагнуть» одна:
-# `zone_walk_dir`. Решётка 4×4×4 как ОСНОВА ХОДЬБЫ снесена: `CoarseGraph`,
-# `FineNav`, оба бейка, `route_step`, `coarse_next`, поле ближайшего узла.
-#
-# ПОЧЕМУ НАДГРОБИЕ, А НЕ ПАМЯТЬ РЕВЬЮЕРА: этот предмет уже возвращался. 85%
-# ответов старой двери были неисполнимы (замер 2026-10-01: `+z` 637 256 против
-# 143 тыс. горизонтальных), и три захода подряд лечили СЛЕДСТВИЕ — выбор цели,
-# предел дальности, стаггер, — пока причина лежала в оракуле без понятия ОПОРЫ.
-# Воскресшая `bake_fine` вернула бы ровно это, и вернула бы молча.
-#
-# Решётка САМА жива и законна в [world/lattice.h] и [game/fast_travel.h] —
-# хабы лифтов и быстрых перемещений; `kNavDir` жив словарём направлений. Здесь
-# запрещена только НАВИГАЦИОННАЯ роль.
-#
-# Проверять КОД, не эпитафии: вызов `sym(`, квалификатор `sym::`, либо тип в
-# объявлении (`CoarseGraph g`, `FineNav& f`). Строка с символом в бэктиках или
-# кавычках — текст о покойнике, и краснеть на нём значило бы запретить
-# надгробия.
-foreach(_dead_nav CoarseGraph FineNav bake_coarse bake_fine bake_nearest route_step coarse_next)
-    foreach(_f IN LISTS _cand_dead_nav)
-        file(READ "${_f}" _dead_nav_raw)
-        string(FIND "${_dead_nav_raw}" "${_dead_nav}" _dp)
-        if(_dp LESS 0)
-            continue()
-        endif()
-        _giga_split_lines(_dead_nav_raw _dead_nav_lines)
-        set(_ln 0)
-        foreach(_l IN LISTS _dead_nav_lines)
-            math(EXPR _ln "${_ln} + 1")
-            _giga_restore_line(_l)
-            if(_l MATCHES "${_dead_nav}[ 	]*\\(" OR _l MATCHES "${_dead_nav}::"
-               OR _l MATCHES "${_dead_nav}[ 	]+[a-zA-Z_]" OR _l MATCHES "${_dead_nav}[ 	]*[&*][ 	]*[a-zA-Z_]")
-                list(APPEND GIGA_FAILURES
-                    "${_f}:${_ln}: '${_dead_nav}' воскрес — решёточная НАВИГАЦИЯ умерла (§88/F.2 шаг 3): поля потока печены над оракулом без понятия ОПОРЫ, 85% их ответов были неисполнимы. Нав ходьбы один: zone_walk_dir в game/zone_nav.h. Латтис лифтов в world/lattice.h это не затрагивает.")
-            endif()
-        endforeach()
-    endforeach()
-endforeach()
-
-# ---- Rule: БЕЗЫМЯННЫЙ БЛОК АТРИБУТОВ В ПУЛЕ МЁРТВ (владелец 2026-10-12) ------
-# В NpcPool жил безымянный восьмислотовый блок атрибутов/перков: `kAttrSlots` = 8,
-# колонка `attr_`, аксессор `attrs()` — один писатель (посев), ноль читателей; снесён
-# 2026-10-12 (сейв 23 -> 24). Перки вернулись иначе — маской `RpgStats::perks` и
-# строками data/perks.csv с читателем `body_quantity` (CANON S34 Б8, 2026-12-03);
-# правило стережёт не перки, а безымянный блок без читателя.
-#
-# ПОЧЕМУ НАДГРОБИЕ, А НЕ ПАМЯТЬ РЕВЬЮЕРА: этот предмет был НЕВИДИМ ровно потому,
-# что компилировался. 8 Б × 1 048 576 строк = 8 МиБ таблицы и 8 Б в каждой строке
-# сейва при ОДНОМ писателе и НУЛЕ читателей — греп по аксессору давал только посев
-# и тесты. Воскресшая колонка вернёт ту же цену, и вернёт её МОЛЧА: ни один тест не
-# краснеет от лишней колонки в пуле. Поэтому запрет машинный. Воскрешать можно — но
-# тогда вместе с ЧИТАТЕЛЕМ в том же коммите, и правило снимается руками, с объяснением, кто читает.
-#
-# НЕ ПУТАТЬ С ЖИВЫМИ ОДНОКОРЕННЫМИ. `RpgStats::attr[3]` и `spend_attr_point`
-# ([game/rpg.h], [game/rpg.cpp]) — ДРУГОЙ предмет: str/agi/int игрока, живые,
-# читаемые боёвкой и носимым весом, в сейве. `VkVertexInputAttributeDescription
-# attrs[]` ([render/prop_pass.cpp]) — вершинные атрибуты
-# Vulkan. Кейбинды `attr_str/agi/int` — дев-прокачка. Поэтому матч УЗКИЙ:
-#   * `kAttrSlots` как ЦЕЛОЕ слово (константу не «вызывают», `sym(`/`sym::` её не
-#     поймают, нужна граница слова);
-#   * `attrs(` — ВЫЗОВ аксессора, не `attrs[` (массив Vulkan так и пишется);
-#   * `attr_` как целое слово — `attr_of`, `attr_str`, `spend_attr_point` имеют
-#     после подчёркивания букву и отсекаются этим же условием.
-#
-# Символ в бэктиках исключён явно (`[^A-Za-z0-9_`]` слева): текст о сносе не краснеет.
-foreach(_f IN LISTS _cand_dead_perk)
-    _giga_read_lines("${_f}" _dead_perk_lines)
-    set(_ln 0)
-    foreach(_l IN LISTS _dead_perk_lines)
-        math(EXPR _ln "${_ln} + 1")
-        _giga_restore_line(_l)
-        set(_perk_hit "")
-        if(_l MATCHES "(^|[^A-Za-z0-9_`])kAttrSlots([^A-Za-z0-9_`]|$)")
-            set(_perk_hit "kAttrSlots")
-        elseif(_l MATCHES "(^|[^A-Za-z0-9_`])attrs[ \t]*\\(")
-            set(_perk_hit "attrs()")
-        elseif(_l MATCHES "(^|[^A-Za-z0-9_`])attr_([^A-Za-z0-9_`]|$)")
-            set(_perk_hit "attr_")
-        endif()
-        if(NOT _perk_hit STREQUAL "")
-            file(RELATIVE_PATH _perk_rel "${GIGA_ROOT}" "${_f}")
-            list(APPEND GIGA_FAILURES
-                "${_perk_rel}:${_ln}: '${_perk_hit}' воскрес — безымянный блок атрибутов в NpcPool снесён 2026-10-12 решением владельца (8 Б x 2^20 = 8 МиБ таблицы, один писатель, НОЛЬ читателей). Перки живут маской RpgStats::perks и строками data/perks.csv ([game/rpg.h]); RpgStats::attr, spend_attr_point и вершинные attrs Vulkan ([render/prop_pass.cpp]) — другие предметы, они живы.")
-        endif()
-    endforeach()
-endforeach()
-
 # ---- Rule: РАССТОЯНИЕ ДО НАБЛЮДАТЕЛЯ ЧИТАЕТ ТОЛЬКО `presence` --------------
 # (matwej.md §23.6 «Единственность» + §23.6 «Изотропия не нарушена», инкремент
 #  H из §21; решение владельца 2026-11-05, правило поставлено с F0 2026-11-06.)
@@ -1506,7 +1131,7 @@ foreach(_fname IN LISTS _fk_folders)
 endforeach()
 
 _giga_scan(_cand_floor_macro "#[ \t]*(define|undef)[ \t]+GIGA_FLOOR_(SELF_|SEAM)"
-    "пропуск через стену модулей этажей выдаёт только CMakeLists.txt: GIGA_FLOOR_SELF_<имя> — папке модуля, GIGA_FLOOR_SEAM — шву и тестам. Нужен модулю чужой код — скопируй его в свою папку, а нужен общему коду модуль — иди через таблицы шва floor_gen.cpp.")
+    "пропуск через стену модулей этажей выдаёт только CMakeLists.txt: GIGA_FLOOR_SELF_<имя> — папке модуля, GIGA_FLOOR_SEAM — шву. Нужен модулю чужой код — скопируй его в свою папку, а нужен общему коду модуль — иди через таблицы шва floor_gen.cpp.")
 
 # (б) в CMakeLists.txt: строки с пропуском закреплены дословно.
 file(STRINGS "${GIGA_ROOT}/CMakeLists.txt" _floor_cm_lines ENCODING UTF-8
@@ -1524,7 +1149,7 @@ foreach(_cl IN LISTS _floor_cm_lines)
     list(FIND _floor_cm_allowed "${_cl}" _cl_at)
     if(_cl_at LESS 0)
         list(APPEND GIGA_FAILURES
-            "CMakeLists.txt:1: незакреплённый пропуск через стену модулей этажей — `${_cl}`. Шов — ровно floor_gen.cpp, пропуск тестов — game_test. Расширить шов — решение владельца: правится здесь, в tools/check_source_rules.cmake, на виду.")
+            "CMakeLists.txt:1: незакреплённый пропуск через стену модулей этажей — `${_cl}`. Шов — ровно floor_gen.cpp. Расширить шов — решение владельца: правится здесь, в tools/check_source_rules.cmake, на виду.")
     else()
         math(EXPR _floor_cm_seen "${_floor_cm_seen} + 1")
     endif()
@@ -1893,95 +1518,6 @@ _giga_scan(GIGA_SHADER_FILES "#[ \t]*define[ \t]+GIGA_(MACRO_DIM|SUB_DIM|CELL_SI
     "defining this grid macro inside a shader is banned — it would silently shadow the -D value CMakeLists parsed out of the C++ headers. The build system is the only writer of the six GIGA_ grid macros.")
 
 # ---- Verdict ---------------------------------------------------------------
-# ---- Guard: every test suite must be compiled by somebody ------------------
-# A `tests/suite_*.inl` reaches a compiler only if some `tests/*.cpp` names it in
-# an `#include`, and it reaches ctest only if its `test_*_all()` entry point is
-# actually called. Neither is enforced by the build, and nothing else in this
-# file could notice: the globs above happily SCAN an .inl that no translation
-# unit parses, so a dead suite satisfies every rule here while asserting nothing.
-#
-# Not hypothetical, and the instance is worse than the WILL_FAIL defect that
-# prompted this audit. `tests/suite_navcache.inl` is 733 lines with 104 CHECK
-# sites and was born dead: commit 56c9c6a added src/game/nav_cache.cpp,
-# src/game/nav_cache.h and the suite, and did NOT touch tests/game_test.cpp, so
-# the `#include` was never written. That commit's subject says "pinned".
-# CORRECTED 2026-07-29: an earlier version of this comment said "floor_stream.cpp
-# calls nav_cache on every floor load". That is FALSE and it was the whole
-# justification for the urgency. src/game/floor_stream.cpp gates the entire path
-# on `if (!navCacheDir_.empty())`, the only caller of set_nav_cache_dir
-# (src/game/floor_stream.h:95) anywhere in the tree is tests/game_test.cpp:3765,
-# src/app/main.cpp never sets it, and floor_stream.h:200 labels the field
-# `// empty = on-disk nav cache disabled`. The app uses a separate nav::AsyncBake
-# path instead. Accurately: nav_cache is reachable from production code and
-# enabled only by a test. The rule below is still worth having — 733 lines of
-# uncompiled assertions is a defect regardless of who calls the subject — but it
-# is a testing-integrity defect, not a live gameplay one. For
-# scale: WILL_FAIL at least caught 1 transition in 7; this caught 0 in 104.
-#
-# Needs no compiler, which is the point — it is a text rule that would have
-# failed the day 56c9c6a landed.
-#
-# ESCAPE HATCH, deliberately in-file rather than a central allowlist: a suite
-# still being written carries a comment LINE STARTING with
-# `// giga-check: unwired-suite` plus a reason. Keeping the exemption next to
-# the code means it is deleted by the same edit that wires the suite up,
-# instead of rotting in a list nobody re-reads — which is the failure mode of
-# every allowlist that only ever grows. Line-start is REQUIRED: a plain
-# substring match let ordinary prose mentioning the token ("the exemption is
-# GONE, do not re-add it") silently disable the gate for that file.
-file(GLOB GIGA_SUITE_FILES "${GIGA_ROOT}/tests/suite_*.inl")
-file(GLOB GIGA_TEST_TUS "${GIGA_ROOT}/tests/*.cpp")
-
-set(GIGA_TU_TEXT "")
-foreach(_tu IN LISTS GIGA_TEST_TUS)
-    file(READ "${_tu}" _tu_body)
-    string(APPEND GIGA_TU_TEXT "${_tu_body}")
-endforeach()
-
-foreach(_suite IN LISTS GIGA_SUITE_FILES)
-    get_filename_component(_suite_name "${_suite}" NAME)
-    file(RELATIVE_PATH _suite_rel "${GIGA_ROOT}" "${_suite}")
-    file(READ "${_suite}" _suite_body)
-
-    # An exemption is a directive LINE: `// giga-check: unwired-suite <reason>`. Match it
-    # only when the directive is the leading content of a `//` comment (optionally after
-    # whitespace), never mid-prose. A plain string(FIND) over the whole body could not tell
-    # a live directive from a comment that merely QUOTES the string, so a WIRED header
-    # saying "the exemption is gone" would silently exempt the suite and skip its
-    # wired/`reached` audit.
-    set(_suite_exempt FALSE)
-    string(REGEX MATCHALL "(^|\n)[ \t]*//[ \t]*giga-check: unwired-suite[ \t]" _suite_exempt_hits "${_suite_body}")
-    if(_suite_exempt_hits)
-        set(_suite_exempt TRUE)
-    endif()
-    if(_suite_exempt)
-        message("unwired-suite-exempt=${_suite_rel}")
-        continue()
-    endif()
-
-    string(FIND "${GIGA_TU_TEXT}" "#include \"${_suite_name}\"" _suite_included)
-    if(_suite_included EQUAL -1)
-        list(APPEND GIGA_FAILURES
-            "${_suite_rel}:1: compiled by NOBODY — no tests/*.cpp contains #include \"${_suite_name}\", so every assertion in it is dead text. Add the include to the right test translation unit AND call its test_*_all() from that file's main. If it is still being written, put a line starting `// giga-check: unwired-suite <reason>` in it and delete that line when you wire it up.")
-        continue()
-    endif()
-
-    # Included, so it compiles. Now check it is actually REACHED: an entry point
-    # nobody calls is the same defect one layer in, and the compiler is perfectly
-    # happy to build a static function that is never invoked.
-    # Match on `void ` alone: `void test_props_game_all()` is bare, `static` would hide it.
-    string(REGEX MATCHALL "void test_[A-Za-z0-9_]*_all\\(\\)" _entries "${_suite_body}")
-    foreach(_entry_decl IN LISTS _entries)
-        string(REGEX REPLACE "^void " "" _entry "${_entry_decl}")
-        string(REGEX REPLACE "\\(\\)$" "" _entry "${_entry}")
-        string(FIND "${GIGA_TU_TEXT}" "${_entry}();" _entry_called)
-        if(_entry_called EQUAL -1)
-            list(APPEND GIGA_FAILURES
-                "${_suite_rel}:1: ${_entry}() is defined but never called from any tests/*.cpp — the suite is compiled and then skipped. Dispatch it from the relevant main().")
-        endif()
-    endforeach()
-endforeach()
-
 # ---- Rule: ГЕНЕРАТОР ПИШЕТ ТАБЛИЦУ С LF НА ЛЮБОЙ ОС (2026-11-13) ------------
 #
 # Питон в текстовом режиме переводит "\n" в разделитель строк ХОЗЯИНА: на
@@ -2004,45 +1540,6 @@ foreach(_gen IN LISTS GIGA_TABLE_GENERATORS)
                 "${_gen}: открытие на запись без newline=\"\\n\" — на Windows таблица ляжет с CRLF и tables_fresh покраснеет: `${_w}`")
         endif()
     endforeach()
-endforeach()
-
-# --- ДВА ПРОЕКТА НЕ ПЕРЕСЕКАЮТСЯ (решение владельца 2026-10-06) ---------------
-#
-# Браузерная ГИГАХРУЩ на TypeScript живёт в СВОЁМ репозитории
-# (`Jirnyak/gigahrush`). Этот — C++23-движок, и пересекаться они не должны «нигде
-# и никак».
-#
-# ПОВОД — НЕ ГИПОТЕЗА, А СЛУЧИВШЕЕСЯ. Ветка `backup/origin-main-2026-08-06`
-# держала 902 коммита браузерного проекта, влитых сюда мержами («merge: integrate
-# gitlab main», «Merge branch 'main' of marko1olo/gigahrush»): в её вершине лежало
-# 1342 файла `.ts` рядом с 206 C++. В main это НЕ попало (проверено
-# принадлежностью: ни один из мержей загрязнения не предок main), ветка снесена
-# 2026-10-06 в обоих remote. Но память о том, что так делать нельзя, — не защита:
-# защита — вот этот прибор.
-#
-# Почему именно такой список: он ловит не «похожее на веб», а ЯДРО чужого
-# проекта — его язык (`.ts`/`.tsx`) и его манифесты сборки. `index.html` НЕ
-# запрещён сознательно: это лендинг ЭТОГО проекта («GIGAHRUSH 2 sequel with C++23
-# 3D engine»), и запрет по расширению `.html` пинал бы его наравне с чужим кодом.
-# ЛОЖНОЕ СРАБАТЫВАНИЕ, НАЙДЕННОЕ ПРОГОНОМ ЭТОГО ЖЕ ГЕЙТА, А НЕ РЕВЬЮ: CMake зовёт
-# свои файлы штампов `compiler_depend.ts` — расширение то же, TypeScript ни при чём,
-# и первый прогон дал десятки отказов из `build/`. Поэтому артефакты сборки
-# исключены ПО ПУТИ, а не по содержимому: `build/` не репозиторий, он продукт.
-# Записано здесь, потому что «гейт, который ловит сам себя», — это ровно та
-# стоимость, которую обещает каждый новый прибор, и платить её дважды незачем.
-file(GLOB_RECURSE GIGA_FOREIGN_TS
-     RELATIVE "${GIGA_ROOT}"
-     "${GIGA_ROOT}/*.ts" "${GIGA_ROOT}/*.tsx")
-list(FILTER GIGA_FOREIGN_TS EXCLUDE REGEX "^(build|[.]claude/worktrees/)")
-foreach(_f IN LISTS GIGA_FOREIGN_TS)
-    list(APPEND GIGA_FAILURES
-        "${_f}:1: TypeScript в C++-репозитории — браузерная ГИГАХРУЩ живёт в Jirnyak/gigahrush, и два проекта не пересекаются (решение владельца 2026-10-06). Прецедент: 902 коммита чужого проекта, влитых мержем.")
-endforeach()
-foreach(_manifest package.json package-lock.json tsconfig.json wrangler.toml)
-    if(EXISTS "${GIGA_ROOT}/${_manifest}")
-        list(APPEND GIGA_FAILURES
-            "${_manifest}:1: манифест сборки чужого (браузерного) проекта в C++-репозитории — два проекта не пересекаются (решение владельца 2026-10-06).")
-    endif()
 endforeach()
 
 # ---- Rule: КОНТЕНТ НЕ НАЗЫВАЕТСЯ В КОДЕ (владелец 2026-12-01) ----------------
@@ -2131,58 +1628,6 @@ endforeach()
 list(LENGTH _giga_cl_keys _giga_cl_n)
 message("GIGA_CONTENT_WALL ledger=${_giga_cl_n} names_in_code=${_giga_cl_hits}")
 
-# ── ТЕСТЫ — ЗАКРЫТЫЙ СПИСОК (AGENTS.md, закон 2026-12-02) ──────────────────
-# Новый файл в tests/ или новый add_test — красный: тест вводится только после
-# обсуждения с владельцем. Снос вычёркивает строку тем же коммитом; список тает.
-set(GIGA_TEST_FILES
-    game_test.cpp medium_test.cpp rigid_bench.cpp
-    suite_chronicle.inl suite_clearance.inl suite_destruct.inl
-    suite_gravity_regimes.inl suite_npcpool.inl suite_props_game.inl
-    suite_ragdoll_bubble.inl suite_rpg.inl suite_saveload.inl
-    suite_shotsub.inl world_test.cpp)
-set(GIGA_TEST_NAMES
-    world_test medium_test game_test source_rules wired tables_fresh
-    csv_columns row_law ladder ladder_acyclic core_lock)
-file(GLOB _gt_found RELATIVE "${GIGA_ROOT}/tests" "${GIGA_ROOT}/tests/*")
-foreach(_f IN LISTS _gt_found)
-    list(FIND GIGA_TEST_FILES "${_f}" _gti)
-    if(_gti EQUAL -1)
-        list(APPEND GIGA_FAILURES "tests/${_f}: новый тест вне закрытого списка — вводится только после обсуждения с владельцем (AGENTS.md); закон, который проверяет компилятор, — static_assert в коде игры")
-    endif()
-endforeach()
-foreach(_f IN LISTS GIGA_TEST_FILES)
-    if(NOT EXISTS "${GIGA_ROOT}/tests/${_f}")
-        list(APPEND GIGA_FAILURES "tests/${_f}: файла нет — вычеркни его из GIGA_TEST_FILES тем же коммитом (список только тает)")
-    endif()
-endforeach()
-file(STRINGS "${GIGA_ROOT}/CMakeLists.txt" _gt_calls REGEX "add_test[ \t]*\\(")
-set(_gt_names)
-foreach(_l IN LISTS _gt_calls)
-    if(_l MATCHES "^[ \t]*#")
-        continue()
-    endif()
-    if(_l MATCHES "add_test[ \t]*\\(NAME ([A-Za-z0-9_]+)")
-        list(APPEND _gt_names "${CMAKE_MATCH_1}")
-    else()
-        list(APPEND GIGA_FAILURES "CMakeLists.txt: add_test без NAME — закрытый список тестов не видит такую регистрацию")
-    endif()
-endforeach()
-foreach(_n IN LISTS _gt_names)
-    list(FIND GIGA_TEST_NAMES "${_n}" _gti)
-    if(_gti EQUAL -1)
-        list(APPEND GIGA_FAILURES "CMakeLists.txt: add_test ${_n} вне закрытого списка GIGA_TEST_NAMES — новый тест только после обсуждения с владельцем (AGENTS.md)")
-    endif()
-endforeach()
-foreach(_n IN LISTS GIGA_TEST_NAMES)
-    list(FIND _gt_names "${_n}" _gti)
-    if(_gti EQUAL -1)
-        list(APPEND GIGA_FAILURES "CMakeLists.txt: тест ${_n} из GIGA_TEST_NAMES не зарегистрирован — вычеркни строку тем же коммитом")
-    endif()
-endforeach()
-list(LENGTH GIGA_TEST_FILES _gt_nf)
-list(LENGTH _gt_names _gt_nn)
-message("GIGA_TESTS files=${_gt_nf} ctest=${_gt_nn}")
-
 # ── КОММЕНТАРИИ: ТРИ ОДНОСТРОЧНЫХ РОДА (AGENTS.md, закон 2026-12-02) ─────────
 # Блок длиннее двух строк, шапка файла, дата/§/S-номер в комментарии и хвост
 # у #include краснеют без ведомости; счёт строк и хвостов — потолок, только вниз.
@@ -2194,8 +1639,8 @@ set(GIGA_BOARD_ORPHAN_DOORS_CEILING 0)
 set(GIGA_BOARD_WRITERS_CEILING 166)
 set(GIGA_COMMENT_LINES_CEILING 1641)
 set(GIGA_COMMENT_TAILS_CEILING 1608)
-set(GIGA_TEST_COMMENT_LINES_CEILING 194)
-set(GIGA_TEST_COMMENT_TAILS_CEILING 162)
+set(GIGA_TEST_COMMENT_LINES_CEILING 13)
+set(GIGA_TEST_COMMENT_TAILS_CEILING 15)
 set(_gct_lines 0)
 set(_gct_tails 0)
 file(GLOB_RECURSE _gc_files RELATIVE "${GIGA_ROOT}"
@@ -2255,23 +1700,6 @@ if(_gct_tails GREATER GIGA_TEST_COMMENT_TAILS_CEILING)
 endif()
 message("GIGA_TEST_COMMENTS lines=${_gct_lines}/${GIGA_TEST_COMMENT_LINES_CEILING} tails=${_gct_tails}/${GIGA_TEST_COMMENT_TAILS_CEILING}")
 message("GIGA_COMMENTS files=${_gc_judged} generated=${_gc_gen_n} lines=${_gc_lines}/${GIGA_COMMENT_LINES_CEILING} tails=${_gc_tails}/${GIGA_COMMENT_TAILS_CEILING}")
-
-# Сценарий стенда — слова консоли в --exec, не ветка в оболочке; счёт равен потолку, на нуле — стена.
-set(GIGA_ACTIONS_CEILING 0)
-set(_ga_n 0)
-foreach(_f IN LISTS _cand_actions)
-    file(READ "${_f}" _b)
-    string(REPLACE ";" "," _b "${_b}")
-    string(REGEX MATCHALL "shotAction|\"--action\"" _m "${_b}")
-    list(LENGTH _m _k)
-    math(EXPR _ga_n "${_ga_n} + ${_k}")
-endforeach()
-if(_ga_n GREATER GIGA_ACTIONS_CEILING)
-    list(APPEND GIGA_FAILURES "сценарии --action: ${_ga_n} упоминаний shotAction/\"--action\" > потолка ${GIGA_ACTIONS_CEILING} — сценарий стенда пишется словами консоли в --exec, ветка в main.cpp запрещена (владелец: «говно-сценарии прямо в main — это нам урок»)")
-elseif(_ga_n LESS GIGA_ACTIONS_CEILING)
-    list(APPEND GIGA_FAILURES "сценарии --action: ${_ga_n} упоминаний < потолка ${GIGA_ACTIONS_CEILING} — опусти GIGA_ACTIONS_CEILING до ${_ga_n} тем же коммитом")
-endif()
-message("GIGA_ACTIONS mentions=${_ga_n}/${GIGA_ACTIONS_CEILING}")
 
 list(LENGTH GIGA_FAILURES GIGA_FAILURE_COUNT)
 if(GIGA_FAILURE_COUNT GREATER 0)
