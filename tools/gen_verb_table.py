@@ -39,16 +39,14 @@ EXPECTED_COLS = ["id", "name", "patience_e3", "need", "demand_weight_e3",
                  "demand_floor_e3", "rel_delta", "rep_delta", "turf_mult_e3",
                  "victim_mult_e3", "sound", "xp", "note",
                  # Б28 ЭТАП 1 (§1): «намерение = строка + что ищет» + класс
-                 # исполнения + веса режима + TTL памяти + группа речи.
+                 # исполнения + веса режима + TTL памяти.
                  "target", "steer", "base_w_e3", "urgent_w_e3",
-                 "threat_w_e3", "mem_ttl_s", "speech_group", "door"]
+                 "threat_w_e3", "mem_ttl_s", "door"]
 
 # Род цели глагола.
 TARGETS = ["none", "npc", "cell"]
 # Класс исполнения — как тело ведёт себя, исполняя глагол.
 STEERS = ["none", "to_zone", "away", "pursue"]
-# Группа для speech_situation (план §1).
-SPEECH_GROUPS = ["none", "fear", "care", "work", "alarm", "smalltalk"]
 # Дверь исполнения глагола (BASIS 23: дверь у глагола одна). Двери мира исполняет запись
 # плана: none — запись только ложится фактом; anomaly — идущая запись каждый тик зовёт
 # модуль аномалии. Двери тела исполняет ответ разговора — у него есть собеседник и сумка:
@@ -153,9 +151,8 @@ def main():
                 die("%r: %s %r is not an integer" % (vid, col, row[col]))
             if not (lo <= val <= hi):
                 die("%r: %s %d out of [%d, %d]" % (vid, col, val, lo, hi))
-        # Б28 ЭТАП 1: цель, класс исполнения, веса режима, TTL памяти, группа речи.
-        for col, allowed in (("target", TARGETS), ("steer", STEERS),
-                             ("speech_group", SPEECH_GROUPS), ("door", DOORS)):
+        # Б28 ЭТАП 1: цель, класс исполнения, веса режима, TTL памяти.
+        for col, allowed in (("target", TARGETS), ("steer", STEERS), ("door", DOORS)):
             tok = (row[col] or "").strip()
             if tok not in allowed:
                 die("%r: %s %r is not one of %s"
@@ -208,12 +205,6 @@ def main():
     w("enum class VerbSteer : std::uint8_t {")
     for s in STEERS:
         w("    %s," % camel(s))
-    w("};")
-    w("")
-    w("// Группа речи для speech_situation (план §1; none = речевой ситуации нет).")
-    w("enum class VerbSpeechGroup : std::uint8_t {")
-    for g in SPEECH_GROUPS:
-        w("    %s," % camel(g))
     w("};")
     w("")
     w("enum class VerbDoor : std::uint8_t {")
@@ -326,11 +317,6 @@ def main():
     w("inline constexpr std::uint16_t kVerbMemTtlS[kVerbCount] = {")
     for row in rows:
         w("    %s,  // %s" % (row["mem_ttl_s"].strip(), row["id"].strip()))
-    w("};")
-    w("")
-    w("inline constexpr VerbSpeechGroup kVerbSpeechGroup[kVerbCount] = {")
-    for row in rows:
-        w("    VerbSpeechGroup::%s,  // %s" % (camel((row["speech_group"] or "none").strip()), row["id"].strip()))
     w("};")
     w("")
     w("inline constexpr VerbDoor kVerbDoor[kVerbCount] = {")

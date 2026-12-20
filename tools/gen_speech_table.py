@@ -55,17 +55,22 @@ FLAG_BITS = {
 # speech_count.h (`kSpeechLineCount`), рукописного пина нет.
 OUT_COUNT_H = os.path.join(REPO, "src", "game", "speech_count.h")
 
-# Order MUST match `enum class SpeechSituation` in src/game/speech.h: it is the
-# generated bucket table's major index.
+# The key vocabulary of the `situation` column of speech_lines.csv. The rows are
+# sorted by it, so every (situation, faction) pair is two contiguous ranges.
 SITUATIONS = [
     "AMBIENT", "HUNGER", "THIRST", "SLEEP", "RELIEF", "WOUNDED", "FEAR",
     "COMBAT", "HIDE", "FOG", "AFTER", "SOCIAL", "WORK",
 ]
-SITUATION_ENUM = {
-    "AMBIENT": "Ambient", "HUNGER": "Hunger", "THIRST": "Thirst",
-    "SLEEP": "Sleep", "RELIEF": "Relief", "WOUNDED": "Wounded",
-    "FEAR": "Fear", "COMBAT": "Combat", "HIDE": "Hide", "FOG": "Fog",
-    "AFTER": "After", "SOCIAL": "Social", "WORK": "Work",
+# Stub of the text road "phrase -> line": the runtime keys a line by the VERB of the
+# said phrase, the table keys it by situation. Until the column names verbs, this
+# map is the bridge: a verb of data/verbs.csv -> the situation whose lines render it.
+# A verb not named here, and a phrase with no verb, render as BACKGROUND.
+BACKGROUND = "AMBIENT"
+VERB_LINES = {
+    "eat": "HUNGER", "drink": "THIRST", "sleep": "SLEEP", "toilet": "RELIEF",
+    "heal": "WOUNDED", "flee": "FEAR", "safety": "FEAR", "combat": "COMBAT",
+    "shelter": "HIDE", "social": "SOCIAL", "work": "WORK", "patrol": "WORK",
+    "samosbor_end": "AFTER",
 }
 
 # Societies of data/factions.csv in row order — the order of `enum class Faction`.
@@ -100,6 +105,11 @@ def die(msg):
 
 def cpp_string(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def load_ids(path):
+    with open(path, encoding="utf-8", newline="") as fh:
+        return [(r.get("id") or "").strip() for r in csv.DictReader(fh)]
 
 
 def load_id_map(path):
@@ -159,6 +169,12 @@ def load_sidecar_meta():
 def main():
     cond_ids = load_id_map(COND_CSV_PATH)
     verb_ids = load_id_map(VERB_CSV_PATH)
+    verbs = load_ids(VERB_CSV_PATH)
+    for verb, sit in VERB_LINES.items():
+        if verb not in verb_ids:
+            die("VERB_LINES names verb %r, not a row of data/verbs.csv" % verb)
+        if sit not in SITUATIONS:
+            die("VERB_LINES maps %r to unknown situation %r" % (verb, sit))
     sidecar = load_sidecar_meta()
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
@@ -175,8 +191,8 @@ def main():
         text = (r.get("text_ru") or "").strip()
 
         if sit not in SITUATIONS:
-            die("line %d: unknown situation %r — add it to SITUATIONS here AND to "
-                "SpeechSituation in src/game/speech.h" % (line_no, sit))
+            die("line %d: unknown situation %r — add it to SITUATIONS here"
+                % (line_no, sit))
         if fac != "ANY" and fac not in FACTIONS:
             die("line %d: unknown faction %r — expected ANY or one of %s"
                 % (line_no, fac, "|".join(FACTIONS)))
@@ -291,38 +307,35 @@ def main():
             die("situation %s has no ANY line. Every situation needs a wildcard "
                 "register, or a faction with no authored line for it goes MUTE."
                 % sit)
-        n_any = buckets[(si, ANY_SLOT)][1]
-        for slot, fac in enumerate(FACTIONS):
-            total = buckets.get((si, slot), [0, 0])[1] + n_any
-            if total < 2:
-                die("situation %s x faction %s can draw from %d line(s). Under two, "
-                    "speech_say cannot honour 'never the same line twice in a row'."
-                    % (sit, fac, total))
 
     text_rows = []
     for si, slot, _is_cond, _negp, text, sit, fac, wi, vi, ai, pr, fl in parsed:
         text_rows.append("    /* %-7s %-11s */ %s," % (sit, fac, cpp_string(text)))
 
     bucket_rows = []
-    for si, sit in enumerate(SITUATIONS):
+    for verb in ["(none)"] + verbs:
+        sit = VERB_LINES.get(verb, BACKGROUND)
+        si = SITUATIONS.index(sit)
         cells = []
         for slot in range(ANY_SLOT + 1):
             first, count = buckets.get((si, slot), [0, 0])
             cells.append("{%3d,%3d}" % (first, count))
-        bucket_rows.append("    // %-7s   %s\n    %s,"
-                           % (sit,
+        bucket_rows.append("    // %-12s %-7s %s\n    %s,"
+                           % (verb, sit,
                               "  ".join("%-9s" % f for f in FACTIONS + ["ANY"]),
                               ", ".join(cells)))
 
     write_count_header(OUT_COUNT_H, "gen_speech_table.py", "speech_lines.csv",
                        "kSpeechLineCount", len(rows), "Число реплик")
     with open(OUT_PATH, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(HEADER % (len(parsed), len(SITUATIONS), ANY_SLOT + 1))
+        fh.write(HEADER % (len(parsed), len(verbs) + 1, ANY_SLOT + 1))
+        fh.write("static_assert(kVerbCount == %d, \"verb rows are baked against "
+                 "data/verbs.csv\");\n\n" % len(verbs))
         fh.write("const std::array<const char*, kSpeechLineCount> kSpeechText = {{\n")
         fh.write("\n".join(text_rows))
         fh.write("\n}};\n\n")
         fh.write("namespace {\n"
-                 "const std::array<SpeechBucket, kSpeechSituationCount * "
+                 "const std::array<SpeechBucket, kSpeechVerbRows * "
                  "kSpeechFactionSlots>\n    kSpeechBuckets = {{\n")
         fh.write("\n".join(bucket_rows))
         fh.write("\n}};\n} // namespace\n\n")
@@ -330,17 +343,18 @@ def main():
 
     cyr = sum(1 for b in open(OUT_PATH, "rb").read() if b in (0xD0, 0xD1))
     sys.stderr.write(
-        "gen_speech_table: wrote %d lines (%d situations x %d slots) to %s; "
+        "gen_speech_table: wrote %d lines (%d verb rows x %d slots) to %s; "
         "%d UTF-8 Cyrillic lead bytes\n"
-        % (len(parsed), len(SITUATIONS), ANY_SLOT + 1, OUT_PATH, cyr))
+        % (len(parsed), len(verbs) + 1, ANY_SLOT + 1, OUT_PATH, cyr))
 
 
 HEADER = """// GENERATED by tools/gen_speech_table.py from data/speech_lines.csv — do not
 // hand-edit. Edit the CSV and re-run the generator; see [speech.h].
 //
 // %d lines, sorted by (situation, faction slot) with the wildcard slot last, so
-// every one of the %d x %d (situation, faction) pairs is two contiguous ranges and
-// the runtime pick needs no index list. The bucket table below IS the baked index.
+// every (situation, faction) pair is two contiguous ranges. The bucket table below
+// is the baked index: %d rows (no verb, then the verbs of verbs.csv) x %d slots,
+// each naming the ranges of the situation that renders the verb.
 //
 // This file carries Cyrillic string literals (the lines themselves), which is what
 // makes /utf-8 load-bearing on MSVC rather than merely defensive — same reason as
@@ -351,15 +365,12 @@ namespace giga::game {
 
 """
 
-FOOTER = """const SpeechBucket& speech_bucket(SpeechSituation s, std::uint8_t factionSlot) {
-    // Bounds-tolerant, mirroring `item_def`: a bad index answers Ambient/ANY rather
-    // than reading off the end, because a generic line is a recoverable content bug
-    // and an out-of-bounds read is not.
-    const std::size_t si = static_cast<std::size_t>(s);
-    const std::size_t fi = factionSlot;
-    if (si >= kSpeechSituationCount || fi >= kSpeechFactionSlots)
-        return kSpeechBuckets[kSpeechAnySlot];
-    return kSpeechBuckets[si * kSpeechFactionSlots + fi];
+FOOTER = """const SpeechBucket& speech_bucket(VerbId verb, std::uint8_t factionSlot) {
+    // Bounds-tolerant, mirroring `item_def`: no verb or a bad one answers the
+    // background row, a bad slot the wildcard.
+    const std::size_t vi = verb < kVerbCount ? static_cast<std::size_t>(verb) + 1u : 0u;
+    const std::size_t fi = factionSlot < kSpeechFactionSlots ? factionSlot : kSpeechAnySlot;
+    return kSpeechBuckets[vi * kSpeechFactionSlots + fi];
 }
 
 } // namespace giga::game

@@ -135,8 +135,6 @@ condition           L8   # оценщик условия: строка condition
 trigger             L8   # каркас триггеров активного этажа: строки triggers.csv, журнал повторов (Б27)
 desire              L8   # таблица желаний мира: заказчик, цель, исполнитель; сдача судит условие (S34 Б11)
 conversation        L8   # вход разговора: желание заказчика — его ступень (S34 Б11, Б13)
-speech              L8
-speech_table        L8   # кодоген, реализует объявление speech.h
 
 # --- T ТАБЛИЦЫ -------------------------------------------------------------------
 action_table        T
@@ -172,7 +170,8 @@ craft_count         T    # кодоген: число строк craft_recipes.c
 ranged_count        T    # кодоген: число строк weapons_ranged.csv (S34, З1)
 melee_count         T    # кодоген: число строк weapons_melee.csv (S34, З1)
 speech_count        T    # кодоген: число строк speech_lines.csv (S34, З1)
-speech_grammar_table T   # кодоген gen_speech_grammar: модульная грамматика речи (speech_grammar.csv)
+speech              T    # дорога текста «фраза + голос → строка» над таблицей реплик (BASIS 24)
+speech_table        T    # кодоген gen_speech_table: реплики speech_lines.csv и строки глаголов
 particle_table      T
 prop_form_table     T
 prop_table          T

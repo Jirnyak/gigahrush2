@@ -173,7 +173,6 @@ set(GIGA_CSV_COVERED
     "design_plan.csv"
     "personas.csv"
     "poses.csv"
-    "speech_grammar.csv"
     "names.csv"
     "factions.csv"
     "faction_relations.csv"
@@ -213,6 +212,9 @@ set(GIGA_CSV_UNCOVERED
     # `bloknet_grammar.csv` — контент без генератора и читателя, ждёт модуля программы
     # «Хрущнет»; вердикт DEAD невыразим: имена id/slot/board/weight/text_ru/note есть в других генераторах и в коде.
     "bloknet_grammar.csv"
+    # `speech_grammar.csv` — клаузы речи без генератора и читателя: сборщик реплик в C++ снесён,
+    # дорога текста одна — строка таблицы реплик по фразе; таблица — контент, ждёт ядра текста.
+    "speech_grammar.csv"
 )
 
 # ---------------------------------------------------------------------------
@@ -584,13 +586,6 @@ set(GIGA_CSV_COLUMNS
     "brain_shares.csv:brain:LIVE:->shareBrain"
     "brain_shares.csv:share:LIVE:.shareWeight"
     "brain_shares.csv:note:GEN:довод строки — в код не идёт"
-    "speech_grammar.csv:id:GEN:ASCII-ключ клаузы грамматики речи (задел локализации S27.4)"
-    "speech_grammar.csv:slot:LIVE:GrammarSlot"
-    "speech_grammar.csv:tag:LIVE:GrammarTag"
-    "speech_grammar.csv:faction:LIVE:kSpeechGrammarAnyFaction"
-    "speech_grammar.csv:psi_band:LIVE:.psiBand"
-    "speech_grammar.csv:ru:LIVE:kSpeechGrammarRu"
-    "speech_grammar.csv:note:GEN:авторское пояснение клаузы — в код не идёт"
 )
 
 # Разбиение строк, переживающее `;` И `[ ]`. Перенесено из check_source_rules.cmake,

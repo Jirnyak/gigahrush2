@@ -13,7 +13,6 @@
 #include "game/interact_table.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
-#include "game/speech.h"
 #include "render/conversation_ui.h"
 #include "world/level_stack.h"
 
@@ -152,7 +151,6 @@ struct GameUiDispatchCtx {
     game::ConvState& convState;
     int& convAnswerWanted;
     ConvUiState& convUi;
-    game::SpeechMemory& speechMem;
     std::vector<JournalRow>& journalRows;
     game::BarterOffer& barterOffer;
     char* dealLine = nullptr;

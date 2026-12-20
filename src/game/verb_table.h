@@ -30,16 +30,6 @@ enum class VerbSteer : std::uint8_t {
     Pursue,
 };
 
-// Группа речи для speech_situation (план §1; none = речевой ситуации нет).
-enum class VerbSpeechGroup : std::uint8_t {
-    None,
-    Fear,
-    Care,
-    Work,
-    Alarm,
-    Smalltalk,
-};
-
 enum class VerbDoor : std::uint8_t {
     None,
     Anomaly,
@@ -568,37 +558,6 @@ inline constexpr std::uint16_t kVerbMemTtlS[kVerbCount] = {
     0,  // samosbor_end
     0,  // play
     0,  // grant_perk
-};
-
-inline constexpr VerbSpeechGroup kVerbSpeechGroup[kVerbCount] = {
-    VerbSpeechGroup::None,  // sleep
-    VerbSpeechGroup::None,  // eat
-    VerbSpeechGroup::None,  // drink
-    VerbSpeechGroup::None,  // toilet
-    VerbSpeechGroup::Work,  // work
-    VerbSpeechGroup::Care,  // heal
-    VerbSpeechGroup::None,  // trade
-    VerbSpeechGroup::None,  // store
-    VerbSpeechGroup::Smalltalk,  // social
-    VerbSpeechGroup::None,  // shelter
-    VerbSpeechGroup::Work,  // patrol
-    VerbSpeechGroup::None,  // wander
-    VerbSpeechGroup::None,  // nest
-    VerbSpeechGroup::None,  // hunt
-    VerbSpeechGroup::None,  // haul
-    VerbSpeechGroup::None,  // profit
-    VerbSpeechGroup::None,  // strike
-    VerbSpeechGroup::None,  // kill
-    VerbSpeechGroup::None,  // rob
-    VerbSpeechGroup::None,  // craft
-    VerbSpeechGroup::None,  // give
-    VerbSpeechGroup::Fear,  // safety
-    VerbSpeechGroup::Alarm,  // combat
-    VerbSpeechGroup::Fear,  // flee
-    VerbSpeechGroup::None,  // anomaly
-    VerbSpeechGroup::None,  // samosbor_end
-    VerbSpeechGroup::None,  // play
-    VerbSpeechGroup::None,  // grant_perk
 };
 
 inline constexpr VerbDoor kVerbDoor[kVerbCount] = {

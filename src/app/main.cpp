@@ -83,7 +83,6 @@
 #include "game/mob_spawn.h"
 #include "game/needs.h"
 #include "game/needs_step.h"
-#include "game/speech.h"
 #include "game/trigger.h"
 #include "game/barter.h"
 #include "game/conversation.h"
@@ -545,9 +544,6 @@ int main(int argc, char** argv) {
     std::uint32_t& meleeHits = core.floor.tally.meleeHits;
     std::uint32_t& heardMobs = core.floor.tally.heardMobs;
     game::SaveState runState;
-    const char* speechLine = nullptr;
-    game::SpeechMemory speechMem;
-    std::uint64_t speechAt = 0;
     game::NeedsTick& needs = core.floor.tally.needs;
     game::RunLedger& ledger = runState.ledger;
     bool saveWanted = false;
@@ -725,8 +721,6 @@ int main(int argc, char** argv) {
         .pauseMenuReturnWanted = pauseMenuReturnWanted,
         .pendingTeleport = pendingTeleport,
         .pendingLandHub = pendingLandHub,
-        .speechLine = speechLine,
-        .speechAt = speechAt,
         .saveLine = saveLine,
         .saveLineCap = sizeof saveLine,
         .saveLineAt = saveLineAt,
@@ -950,7 +944,6 @@ int main(int argc, char** argv) {
         .desires = g_desires,
         .floors = core.tower.floors,
         .condView = condView,
-        .speechMem = speechMem,
         .focus = g_focus,
         .serveTick = serveTick,
         .prof = g_prof,
@@ -1734,7 +1727,6 @@ int main(int argc, char** argv) {
                 .convState = convState,
                 .convAnswerWanted = convAnswerWanted,
                 .convUi = convUi,
-                .speechMem = speechMem,
                 .journalRows = journalRows,
                 .barterOffer = barterOffer,
                 .dealLine = dealLine,

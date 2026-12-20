@@ -46,7 +46,6 @@ class MacroSim;
 struct NoiseField;
 class RebakeScheduler;
 struct ServeTick;
-struct SpeechMemory;
 }
 namespace gpu {
 class ImGuiLayer;
@@ -85,7 +84,6 @@ struct ConsoleShellCtx {
     game::Desires& desires;
     const game::FloorColumn& floors;
     game::CondView& condView;
-    game::SpeechMemory& speechMem;
     game::Focus& focus;
     game::ServeTick& serveTick;
 

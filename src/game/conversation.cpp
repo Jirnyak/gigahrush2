@@ -7,6 +7,7 @@
 #include "core/rng.h"
 
 #include "ecs/components.h"
+#include "game/brain.h"
 #include "game/condition.h"
 #include "game/damage.h"
 #include "game/deed.h"
@@ -15,6 +16,7 @@
 #include "game/npc_ref.h"
 #include "game/session.h"
 #include "game/session_types.h"
+#include "game/speech.h"
 #include "game/xp.h"
 
 namespace giga::game {
@@ -156,31 +158,15 @@ void say_node(const ConvContext& ctx, const ConvState& st) {
                 std::snprintf(num, sizeof num, "%u", static_cast<unsigned>(st.debt));
                 put(num);
                 break;
-            case DialogueSlot::Bark:
-                if (ctx.speech != nullptr) {
-                    char barkBuf[kSpeechComposeCap] = {};
-                    SpeechContext sc = (ctx.reg != nullptr)
-                                           ? speech_context(*ctx.reg, *ctx.pool, ctx.npc)
-                                           : SpeechContext{};
-                    if (ctx.reg == nullptr) {
-                        sc.hp = ctx.pool->hp(ctx.npc);
-                        sc.maxHp = ctx.pool->max_hp(ctx.npc);
-                        sc.needs = ctx.pool->needs(ctx.npc);
-                        const RpgStats& r = ctx.pool->rpg(ctx.npc);
-                        sc.psi = r.psi;
-                        sc.maxPsi = max_psi(r);
-                        const std::int16_t fl = ctx.pool->floor(ctx.npc);
-                        sc.floorZ = (fl == kNoFloorLabel) ? 0 : fl;
-                    }
-                    if (speech_compose(*ctx.speech, ctx.npc, sc, faction, ctx.seed,
-                                       barkBuf, sizeof(barkBuf)) > 0) {
-                        put(barkBuf);
-                    } else {
-                        put(speech_say(*ctx.speech, ctx.npc, SpeechSituation::Ambient, faction,
-                                       ctx.seed));
-                    }
-                }
+            case DialogueSlot::Bark: {
+                Deed phrase{};
+                if (ctx.reg != nullptr && ctx.npcBody != entt::null && ctx.reg->valid(ctx.npcBody))
+                    if (const Claim* claim = ctx.reg->try_get<const Claim>(ctx.npcBody))
+                        phrase = claim->what;
+                char bark[kSpeechTextCap];
+                if (speech_text(phrase, faction, ctx.seed, bark, sizeof bark) > 0) put(bark);
                 break;
+            }
             case DialogueSlot::Count: break;
         }
         p = close + 1;

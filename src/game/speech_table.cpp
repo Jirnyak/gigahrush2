@@ -2,8 +2,9 @@
 // hand-edit. Edit the CSV and re-run the generator; see [speech.h].
 //
 // 6817 lines, sorted by (situation, faction slot) with the wildcard slot last, so
-// every one of the 13 x 8 (situation, faction) pairs is two contiguous ranges and
-// the runtime pick needs no index list. The bucket table below IS the baked index.
+// every (situation, faction) pair is two contiguous ranges. The bucket table below
+// is the baked index: 29 rows (no verb, then the verbs of verbs.csv) x 8 slots,
+// each naming the ranges of the situation that renders the verb.
 //
 // This file carries Cyrillic string literals (the lines themselves), which is what
 // makes /utf-8 load-bearing on MSVC rather than merely defensive — same reason as
@@ -11,6 +12,8 @@
 #include "game/speech.h"
 
 namespace giga::game {
+
+static_assert(kVerbCount == 28, "verb rows are baked against data/verbs.csv");
 
 const std::array<const char*, kSpeechLineCount> kSpeechText = {{
     /* AMBIENT CITIZENS    */ "Мы с Толиком договорились: кто первый ревун услышит, тот держит дверь.",
@@ -6833,46 +6836,75 @@ const std::array<const char*, kSpeechLineCount> kSpeechText = {{
 }};
 
 namespace {
-const std::array<SpeechBucket, kSpeechSituationCount * kSpeechFactionSlots>
+const std::array<SpeechBucket, kSpeechVerbRows * kSpeechFactionSlots>
     kSpeechBuckets = {{
-    // AMBIENT   CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    // (none)       AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
     {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
-    // HUNGER    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
-    {742, 73}, {815, 69}, {884, 71}, {955, 71}, {1026, 71}, {1097,  4}, {1101,  4}, {1105, 69},
-    // THIRST    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
-    {1174, 71}, {1245, 69}, {1314, 71}, {1385, 71}, {1456, 71}, {1527,  4}, {1531,  4}, {1535, 68},
-    // SLEEP     CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    // sleep        SLEEP   CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
     {1603, 68}, {1671, 66}, {1737, 68}, {1805, 68}, {1873, 68}, {1941,  4}, {1945,  4}, {1949, 66},
-    // RELIEF    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    // eat          HUNGER  CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {742, 73}, {815, 69}, {884, 71}, {955, 71}, {1026, 71}, {1097,  4}, {1101,  4}, {1105, 69},
+    // drink        THIRST  CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {1174, 71}, {1245, 69}, {1314, 71}, {1385, 71}, {1456, 71}, {1527,  4}, {1531,  4}, {1535, 68},
+    // toilet       RELIEF  CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
     {2015, 68}, {2083, 66}, {2149, 68}, {2217, 66}, {2283, 68}, {2351,  3}, {2354,  3}, {2357, 68},
-    // WOUNDED   CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
-    {2425, 86}, {2511, 89}, {2600, 87}, {2687, 85}, {2772, 87}, {2859,  6}, {2865,  6}, {2871, 86},
-    // FEAR      CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
-    {2957,110}, {3067,107}, {3174,106}, {3280,107}, {3387,105}, {3492,  7}, {3499,  7}, {3506, 96},
-    // COMBAT    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
-    {3602, 99}, {3701,108}, {3809,101}, {3910,101}, {4011,103}, {4114, 10}, {4124, 10}, {4134, 94},
-    // HIDE      CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
-    {4228, 83}, {4311, 85}, {4396, 84}, {4480, 84}, {4564, 82}, {4646,  6}, {4652,  6}, {4658, 89},
-    // FOG       CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
-    {4747, 82}, {4829, 85}, {4914, 84}, {4998, 83}, {5081, 82}, {5163,  6}, {5169,  6}, {5175, 90},
-    // AFTER     CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
-    {5265, 82}, {5347, 83}, {5430, 80}, {5510, 80}, {5590, 82}, {5672,  6}, {5678,  6}, {5684, 85},
-    // SOCIAL    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
-    {5769, 95}, {5864, 92}, {5956, 89}, {6045, 89}, {6134, 92}, {6226,  8}, {6234,  8}, {6242, 82},
-    // WORK      CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    // work         WORK    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
     {6324, 80}, {6404, 80}, {6484, 78}, {6562, 81}, {6643, 80}, {6723,  6}, {6729,  6}, {6735, 82},
+    // heal         WOUNDED CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {2425, 86}, {2511, 89}, {2600, 87}, {2687, 85}, {2772, 87}, {2859,  6}, {2865,  6}, {2871, 86},
+    // trade        AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
+    // store        AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
+    // social       SOCIAL  CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {5769, 95}, {5864, 92}, {5956, 89}, {6045, 89}, {6134, 92}, {6226,  8}, {6234,  8}, {6242, 82},
+    // shelter      HIDE    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {4228, 83}, {4311, 85}, {4396, 84}, {4480, 84}, {4564, 82}, {4646,  6}, {4652,  6}, {4658, 89},
+    // patrol       WORK    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {6324, 80}, {6404, 80}, {6484, 78}, {6562, 81}, {6643, 80}, {6723,  6}, {6729,  6}, {6735, 82},
+    // wander       AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
+    // nest         AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
+    // hunt         AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
+    // haul         AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
+    // profit       AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
+    // strike       AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
+    // kill         AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
+    // rob          AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
+    // craft        AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
+    // give         AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
+    // safety       FEAR    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {2957,110}, {3067,107}, {3174,106}, {3280,107}, {3387,105}, {3492,  7}, {3499,  7}, {3506, 96},
+    // combat       COMBAT  CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {3602, 99}, {3701,108}, {3809,101}, {3910,101}, {4011,103}, {4114, 10}, {4124, 10}, {4134, 94},
+    // flee         FEAR    CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {2957,110}, {3067,107}, {3174,106}, {3280,107}, {3387,105}, {3492,  7}, {3499,  7}, {3506, 96},
+    // anomaly      AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
+    // samosbor_end AFTER   CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {5265, 82}, {5347, 83}, {5430, 80}, {5510, 80}, {5590, 82}, {5672,  6}, {5678,  6}, {5684, 85},
+    // play         AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
+    // grant_perk   AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
 }};
 } // namespace
 
-const SpeechBucket& speech_bucket(SpeechSituation s, std::uint8_t factionSlot) {
-    // Bounds-tolerant, mirroring `item_def`: a bad index answers Ambient/ANY rather
-    // than reading off the end, because a generic line is a recoverable content bug
-    // and an out-of-bounds read is not.
-    const std::size_t si = static_cast<std::size_t>(s);
-    const std::size_t fi = factionSlot;
-    if (si >= kSpeechSituationCount || fi >= kSpeechFactionSlots)
-        return kSpeechBuckets[kSpeechAnySlot];
-    return kSpeechBuckets[si * kSpeechFactionSlots + fi];
+const SpeechBucket& speech_bucket(VerbId verb, std::uint8_t factionSlot) {
+    // Bounds-tolerant, mirroring `item_def`: no verb or a bad one answers the
+    // background row, a bad slot the wildcard.
+    const std::size_t vi = verb < kVerbCount ? static_cast<std::size_t>(verb) + 1u : 0u;
+    const std::size_t fi = factionSlot < kSpeechFactionSlots ? factionSlot : kSpeechAnySlot;
+    return kSpeechBuckets[vi * kSpeechFactionSlots + fi];
 }
 
 } // namespace giga::game

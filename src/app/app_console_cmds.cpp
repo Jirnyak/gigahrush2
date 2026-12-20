@@ -69,8 +69,7 @@ game::ConvContext make_conv_ctx(const ConsoleShellCtx& ctx) {
     c.player = ctx.player;
     c.npcBody = ctx.convEntity;
     c.npc = ctx.convNpc;
-    c.speech = &ctx.speechMem;
-    c.seed = hash2(ctx.convNpc, static_cast<std::uint32_t>(ctx.simTick / kSimHz));
+    c.seed = hash2(ctx.convNpc, static_cast<std::uint32_t>(ctx.simTick));
     c.desires = &ctx.desires;
     c.bus = &ctx.bus;
     c.floors = &ctx.floors;

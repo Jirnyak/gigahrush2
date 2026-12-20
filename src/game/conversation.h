@@ -7,7 +7,6 @@
 #include "game/dialogue_table.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
-#include "game/speech.h"
 
 namespace giga::game {
 
@@ -23,7 +22,6 @@ struct ConvContext {
     Entity player = entt::null;
     Entity npcBody = entt::null;
     NpcId npc = kInvalidNpc;
-    SpeechMemory* speech = nullptr;
     std::uint32_t seed = 0;
     Desires* desires = nullptr;
     EventBus* bus = nullptr;
@@ -59,7 +57,7 @@ struct ConvOption {
 
 inline constexpr std::size_t kConvMaxOptions = 24;
 
-// текст узла пишется в ctx.line ОДИН раз, на входе в узел: слот реплики тянет память речи и повторный вызов сменил бы фразу
+// текст узла пишется в ctx.line ОДИН раз, на входе в узел: слот реплики берёт сид от тика, и повторный вызов сменил бы фразу
 bool conv_enter(ConvContext& ctx, VerbId verb, ConvState& st);
 
 std::size_t conv_options(const ConvContext& ctx, const ConvState& st, ConvOption* out,

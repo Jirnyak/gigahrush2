@@ -237,8 +237,6 @@ void clear_transient_ui_and_world(SaveBridgeCtx& ctx, LiftRideState& lift) {
     lift.rideAutosaveArmed = false;
     ctx.pendingTeleport = game::ConsoleContext::kNoRequest;
     ctx.pendingLandHub = -1;
-    ctx.speechLine = nullptr;
-    ctx.speechAt = 0;
     if (ctx.deedNote && ctx.deedNoteCap > 0) ctx.deedNote[0] = '\0';
     ctx.deedNoteAt = 0;
     ctx.deedBody = entt::null;

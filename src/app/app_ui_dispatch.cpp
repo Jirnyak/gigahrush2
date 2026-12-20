@@ -247,8 +247,7 @@ game::ConvContext build_conv_ctx(GameUiDispatchCtx& ctx) {
     c.player = ctx.player;
     c.npcBody = ctx.convEntity;
     c.npc = ctx.convNpc;
-    c.speech = &ctx.speechMem;
-    c.seed = giga::hash2(ctx.convNpc, static_cast<std::uint32_t>(ctx.simTick / kSimHz));
+    c.seed = giga::hash2(ctx.convNpc, static_cast<std::uint32_t>(ctx.simTick));
     c.desires = &ctx.desires;
     c.bus = &ctx.bus;
     c.floors = &ctx.floors;
