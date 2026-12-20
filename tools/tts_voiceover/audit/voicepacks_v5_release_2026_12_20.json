@@ -1,0 +1,39 @@
+{
+  "release_tag": "voicepacks-v5-2026-12-20",
+  "release_url": "https://github.com/Jirnyak/gigahrush2/releases/tag/voicepacks-v5-2026-12-20",
+  "created_at": "2026-12-20",
+  "format": "GH2VPK1",
+  "overlay_over": "voicepacks-v2-2026-12-19",
+  "source_rows": "data/speech_lines.csv rows 6357..6656 (NEON-85)",
+  "gpu_profile": "RTX 3060 Laptop (clocks capped 210..1650 MHz, vram_frac=0.88, PowerGuard<=40%)",
+  "packs": [
+    {
+      "name": "voice_reactive_v5_ru.vpk",
+      "lang": "ru",
+      "engine": "f5-tts-russian-emotional",
+      "clips": 300,
+      "bytes": 5721951,
+      "sha256": "E3DF2FB57F2C652927D18E5E96F4E31AF65A1E31319EE178C70ED8FEC02B3F8C"
+    },
+    {
+      "name": "voice_reactive_v5_ru.vpk.json",
+      "lang": "ru",
+      "bytes": 211933,
+      "sha256": "8B5193F221E6CD9AD7B79B530C3F0C9C73119D1615E8480223F8D6A3F9AFAB5A"
+    },
+    {
+      "name": "voice_reactive_v5_en.vpk",
+      "lang": "en",
+      "engine": "chatterbox-multilingual-v3",
+      "clips": 300,
+      "bytes": 4330412,
+      "sha256": "9A7DEA8970CB617BDE8BE77C145A0FC444326628812C6F373E9F13371104F340"
+    },
+    {
+      "name": "voice_reactive_v5_en.vpk.json",
+      "lang": "en",
+      "bytes": 211895,
+      "sha256": "EEB5F7EB425C6D448EE5A59E22CB4D88D7F7D4CA33D6060C81777F4031F15E0B"
+    }
+  ]
+}
