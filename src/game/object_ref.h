@@ -15,6 +15,7 @@ enum class ObjectKind : std::uint8_t {
     Interactor,
     Anomaly,
     Record,
+    Body,
     Count
 };
 

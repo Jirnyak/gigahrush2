@@ -7,7 +7,7 @@
 
 namespace giga::game {
 
-enum class TriggerSource : std::uint8_t { Bus = 0, Poll };
+enum class TriggerSource : std::uint8_t { Bus = 0, Poll, Deed };
 
 enum class TriggerRepeat : std::uint8_t { Every = 0, Once, Cooldown };
 

@@ -12,6 +12,9 @@ void EventBus::init() {
     for (std::size_t i = 0; i < kEventTypeCount; ++i) {
         cycle_[i] = 0;
     }
+    deeds_.assign(kDeedWindowCap, Fact{});
+    deedActors_.assign(kDeedWindowCap, Entity{entt::null});
+    deeds_forget();
 }
 
 bool EventBus::publish(const Event& e) {

@@ -233,7 +233,7 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
                              ctx.tick);
     }
     if (ctx.bus != nullptr)
-        deed_publish(*ctx.bus, verb, e, whom, pos, ctx.tick);
+        deed_publish(*ctx.bus, Deed{record_ref(whom), 0, verb}, e, pos, ctx.tick);
     ++out.began;
     ++out.byVerb[verb];
     return ServeRefusal::None;

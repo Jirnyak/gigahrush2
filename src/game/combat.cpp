@@ -404,7 +404,8 @@ static Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity ta
     } else if (c.bus != nullptr) {
         if (const NpcRef* v = reg.try_get<const NpcRef>(target);
             v != nullptr && npc_ref_current(pool, *v) && pool.alive(v->id))
-            deed_publish(*c.bus, kVerbStrike, source, npc_handle(v->id, v->gen), c.at, c.tick);
+            deed_publish(*c.bus, Deed{record_ref(npc_handle(v->id, v->gen)), 0, kVerbStrike}, source,
+                         c.at, c.tick);
     }
     return out;
 }
@@ -433,13 +434,14 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
         const Dead& d = reg.get<const Dead>(e);
 
         std::uint32_t victim = kInvalidNpc;
-        NpcHandle victimHandle = kDeedNotPerson;
+        ObjectRef victimRef{ObjectKind::Body, 0, 0,
+                            static_cast<std::uint32_t>(entt::to_integral(e))};
         std::uint32_t kind = 0xFFu;
         Inventory spilledInv{};
         if (const NpcRef* n = reg.try_get<NpcRef>(e)) {
             if (npc_ref_current(pool, *n) && pool.alive(n->id)) {
                 victim = n->id;
-                victimHandle = npc_handle(n->id, n->gen);
+                victimRef = record_ref(npc_handle(n->id, n->gen));
                 Inventory& live = pool.inventory(n->id);
                 spilledInv = live;
                 for (ItemSlot& s : live.slots) s = ItemSlot{};
@@ -463,7 +465,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                 d.killer == e ? 0u
                 : kind != 0xFFu ? kMobTable[kind].value
                                 : xp_for_npc_kill(victimSheet);
-            deed_publish(bus, kVerbKill, d.killer, victimHandle, vt->pos, tick, value);
+            deed_publish(bus, Deed{victimRef, 0, kVerbKill}, d.killer, vt->pos, tick, value);
         }
 
         if (reg.all_of<Controller>(e)) {

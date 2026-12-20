@@ -4,6 +4,9 @@
 #include <cstdint>
 #include <vector>
 
+#include "ecs/registry.h"
+#include "game/fact.h"
+
 namespace giga::game {
 
 enum class EventType : std::uint16_t {
@@ -15,11 +18,10 @@ enum class EventType : std::uint16_t {
     PropDetached,
     ContainerSupply,
     InteractSupply,
-    Deed,
 };
 
-inline constexpr std::size_t kEventTypeCount = 7;
-static_assert(static_cast<std::size_t>(EventType::Deed) + 1 ==
+inline constexpr std::size_t kEventTypeCount = 6;
+static_assert(static_cast<std::size_t>(EventType::InteractSupply) + 1 ==
                   kEventTypeCount,
               "kEventTypeCount must cover every EventType value");
 
@@ -37,6 +39,8 @@ public:
     // Ring capacity for a single drain cycle. Sized once at init(); the surplus
     // in an overfull cycle is dropped, never grown.
     static constexpr std::size_t kCapacity = 4096;
+    // 4 деяния на место тела этажа: 2^14 тел × 4
+    static constexpr std::uint32_t kDeedWindowCap = 1u << 16;
 
     // Allocate the ring once; idempotent, resets counters.
     void init();
@@ -55,6 +59,28 @@ public:
         size_ = 0;
         ++epoch_;
         for (std::size_t i = 0; i < kEventTypeCount; ++i) cycle_[i] = 0;
+        deedRead_ = deedNext_;
+    }
+
+    void deed_put(const Fact& f, Entity actor) {
+        if (deeds_.empty()) return;
+        const std::uint32_t seq = deedNext_++;
+        Fact& slot = deeds_[seq & (kDeedWindowCap - 1u)];
+        slot = f;
+        slot.seq = seq;
+        deedActors_[seq & (kDeedWindowCap - 1u)] = actor;
+    }
+    std::uint32_t deeds_begin() const {
+        return deedNext_ - deedRead_ > kDeedWindowCap ? deedNext_ - kDeedWindowCap : deedRead_;
+    }
+    std::uint32_t deeds_end() const { return deedNext_; }
+    const Fact& deed(std::uint32_t seq) const { return deeds_[seq & (kDeedWindowCap - 1u)]; }
+    Entity deed_actor(std::uint32_t seq) const {
+        return deedActors_[seq & (kDeedWindowCap - 1u)];
+    }
+    void deeds_forget() {
+        deedNext_ = 0;
+        deedRead_ = 0;
     }
 
     std::uint32_t epoch() const { return epoch_; }
@@ -74,6 +100,10 @@ private:
     std::uint64_t dropped_ = 0;
     std::uint32_t cycle_[kEventTypeCount] = {};
     std::uint32_t epoch_ = 0;
+    std::vector<Fact> deeds_;
+    std::vector<Entity> deedActors_;
+    std::uint32_t deedNext_ = 0;
+    std::uint32_t deedRead_ = 0;
 };
 
 inline std::uint32_t pack_event_cell(int cx, int cy, int cz) {
@@ -92,3 +122,8 @@ inline void unpack_event_cell(std::uint32_t packed, int& cx, int& cy, int& cz) {
 #include "core/row_law.h"
 
 GIGA_ROW_BYTES(giga::game::Event, 24);
+
+#include "core/po2.h"
+
+GIGA_PO2(giga::game::EventBus::kDeedWindowCap);
+static_assert(giga::game::EventBus::kDeedWindowCap >= giga::game::EventBus::kCapacity);

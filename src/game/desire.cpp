@@ -300,8 +300,8 @@ DesireTalk desire_talk(const DesireCtx& c) {
     pool.inventory(mine) = from;
     pool.inventory(c.customer) = to;
     const Transform* tf = c.reg->try_get<const Transform>(c.executor);
-    deed_publish(*c.bus, kVerbFulfil, c.executor, customer, tf != nullptr ? tf->pos : vec3{},
-                 c.tick, out.xp);
+    deed_publish(*c.bus, Deed{record_ref(customer), 0, kVerbFulfil}, c.executor,
+                 tf != nullptr ? tf->pos : vec3{}, c.tick, out.xp);
     const std::int64_t unitVal = item_def(out.target).value > 0 ? item_def(out.target).value : 0;
     const std::int64_t totalDebt =
         unitVal * static_cast<std::int64_t>(d->amount) +

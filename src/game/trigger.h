@@ -51,6 +51,7 @@ private:
     void mark_fired(std::uint32_t rowId, std::uint64_t tick);
     bool repeat_opens(const TriggerRow& r, std::uint64_t now) const;
     void dispatch_bus(const TriggerCtx& ctx, const Event& e);
+    void dispatch_deed(const TriggerCtx& ctx, const Fact& f, Entity actor);
     void dispatch_cold(const TriggerCtx& ctx);
     void fire(const TriggerCtx& ctx, const TriggerRow& row, std::uint32_t cell);
 

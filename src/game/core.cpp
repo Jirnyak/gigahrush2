@@ -53,6 +53,8 @@ namespace {
 
 World& world_of(Core& c) { return c.floor.stack.layer(c.floor.layer); }
 
+static_assert(EventBus::kDeedWindowCap == kEmbodiedCap * 4u);
+
 std::uint64_t tick_of(const Core& c) { return c.tower.passport.tick; }
 
 double seconds_of(const Core& c) {
@@ -1009,6 +1011,7 @@ std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
 
 FloorUp core_floor_up(Core& c, int floor, NpcId seat) {
     ActiveFloor& f = c.floor;
+    f.bus.deeds_forget();
     Tower& t = c.tower;
     NpcId playerId = seat;
     const LoadResult start = c.streamer.ensure_loaded(f.stack, t.registry, f.reg, t.pool,
@@ -1056,6 +1059,7 @@ FloorUp core_floor_up(Core& c, int floor, NpcId seat) {
 void core_floor_fold(Core& c, bool leaving) {
     ActiveFloor& f = c.floor;
     c.streamer.fold(f.stack, c.tower.registry, f.reg, f.rooms, f.number, leaving);
+    if (leaving) f.bus.deeds_forget();
 }
 
 void core_tick(Core& core) {

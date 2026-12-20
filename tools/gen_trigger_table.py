@@ -7,10 +7,12 @@
 
 Колонки data/triggers.csv:
   id        — имя строки; ключ журнала повторов — FNV-1a32 байтов имени
-  source    — bus:<EventType> | poll:<N>; poll: стреляет на тике, кратном N
+  source    — bus:<EventType> | bus:Deed | poll:<N>; bus:Deed читает окно деяний этажа;
+              poll: стреляет на тике, кратном N
   filter    — для bus: `a=V,b=V,c=V` — предикат payload события (числа);
-              для bus:Deed ещё `verb=<id data/verbs.csv>` — глагол деяния
-              (вместе с c= не пишется: оба судят слово c); для poll: — пусто
+              для bus:Deed: a — тело-актор, b — хэндл записи-объекта, c — клетка,
+              `verb=<id data/verbs.csv>` — глагол деяния (вместе с c= не пишется:
+              оба лежат в одном поле строки); для poll: — пусто
   cond      — имя data/conditions.csv (пусто — безусловный); субъект строки —
               мир: условие говорит только ролью world, тела у строки нет
   where     — пусто (весь активный этаж) | floor:<n>
@@ -106,7 +108,9 @@ def main():
 
         src_text = (row["source"] or "").strip()
         source, poll_period, event_type = "Bus", 0, ""
-        if src_text.startswith("bus:"):
+        if src_text == "bus:Deed":
+            source, event_type = "Deed", "Deed"
+        elif src_text.startswith("bus:"):
             event_type = src_text[4:]
             if event_type not in events:
                 die("%s: bus type %r not in EventType (%s)"
@@ -122,7 +126,7 @@ def main():
         filter_mask, fa, fb, fc = 0, 0, 0, 0
         filter_text = (row["filter"] or "").strip()
         if filter_text:
-            if source != "Bus":
+            if source == "Poll":
                 die("%s: filter belongs to bus rows only" % rid)
             for part in filter_text.split(","):
                 k, _, v = (p.strip() for p in part.partition("="))
@@ -146,7 +150,7 @@ def main():
                     fc = verb_id[v]
             if filter_mask & 4 and filter_mask & 8:
                 die("%s: filter c= and verb= both judge the word c — name one" % rid)
-        elif source == "Bus":
+        elif source != "Poll":
             die("%s: a bus row names no payload filter — it would fire on every "
                 "event of the type" % rid)
 
@@ -159,7 +163,7 @@ def main():
         where_text = (row["where"] or "").strip()
         where, floor_n = "None", 0
         if where_text:
-            if source == "Bus":
+            if source != "Poll":
                 die("%s: bus rows take the place from the event payload, not "
                     "the where column" % rid)
             if where_text.startswith("floor:"):
@@ -227,7 +231,7 @@ def main():
             % (fnv1a32(rid), poll_period, cooldown, int(duration), fa, fb, fc,
                what_object, int(amount), verb_id[verb],
                ("0x%X" % cond_index) if cond_index != 0xFFFF else "0xFFFF", floor_n,
-               source, event_type or "None", filter_mask, where,
+               source, event_type if source == "Bus" else "None", filter_mask, where,
                repeat, enabled, rid))
 
     header = (

@@ -37,7 +37,7 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
                                 ex != nullptr ? ex->overload : 0.0f},
                       &voided, tick);
         if (bus != nullptr && (voided.pee > 0.0f || voided.poo > 0.0f))
-            deed_publish(*bus, kVerbToilet, e, kInvalidHandle, tr.pos, tick);
+            deed_publish(*bus, Deed{{}, 0, kVerbToilet}, e, tr.pos, tick);
         if (voided.pee > 0.0f && world != nullptr && excreted != nullptr)
             out.puddles += static_cast<std::uint32_t>(
                 relief_urine(*world, tr.pos, kReliefUrineAtoms, *excreted));

@@ -25,9 +25,16 @@ bool event_matches(const TriggerRow& r, const Event& e) {
     if ((r.filterMask & 0x1u) != 0u && r.filterA != e.a) return false;
     if ((r.filterMask & 0x2u) != 0u && r.filterB != e.b) return false;
     if ((r.filterMask & 0x4u) != 0u && r.filterC != e.c) return false;
-    if ((r.filterMask & 0x8u) != 0u &&
-        r.filterC != static_cast<std::uint32_t>(deed_verb(e.c)))
+    return true;
+}
+
+bool deed_matches(const TriggerRow& r, const Fact& f, Entity actor) {
+    if ((r.filterMask & 0x1u) != 0u &&
+        r.filterA != static_cast<std::uint32_t>(entt::to_integral(actor)))
         return false;
+    if ((r.filterMask & 0x2u) != 0u && r.filterB != record_of(f.what.object)) return false;
+    if ((r.filterMask & 0x4u) != 0u && r.filterC != f.cell) return false;
+    if ((r.filterMask & 0x8u) != 0u && r.filterC != f.what.verb) return false;
     return true;
 }
 
@@ -74,6 +81,8 @@ void TriggerSystem::drain(const TriggerCtx& ctx) {
         const std::size_t n = ctx.bus->size();
         const Event* evs = ctx.bus->events();
         for (std::size_t i = 0; i < n; ++i) dispatch_bus(ctx, evs[i]);
+        for (std::uint32_t s = ctx.bus->deeds_begin(); s != ctx.bus->deeds_end(); ++s)
+            dispatch_deed(ctx, ctx.bus->deed(s), ctx.bus->deed_actor(s));
     }
     dispatch_cold(ctx);
 }
@@ -86,14 +95,18 @@ void TriggerSystem::dispatch_bus(const TriggerCtx& ctx, const Event& e) {
         if (!event_matches(r, e)) continue;
         if (!repeat_opens(r, ctx.simTick)) continue;
         if (!cond_holds(ctx, r)) continue;
-        std::uint32_t cell = kFactNoCell;
-        if (e.type == EventType::Deed) {
-            int x = 0, y = 0, z = 0;
-            deed_cell(e.c, x, y, z);
-            cell = static_cast<std::uint32_t>(
-                macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z)));
-        }
-        fire(ctx, r, cell);
+        fire(ctx, r, kFactNoCell);
+    }
+}
+
+void TriggerSystem::dispatch_deed(const TriggerCtx& ctx, const Fact& f, Entity actor) {
+    for (const TriggerRow& r : kTriggerTable) {
+        if (!r.enabled) continue;
+        if (r.source != static_cast<std::uint8_t>(TriggerSource::Deed)) continue;
+        if (!deed_matches(r, f, actor)) continue;
+        if (!repeat_opens(r, ctx.simTick)) continue;
+        if (!cond_holds(ctx, r)) continue;
+        fire(ctx, r, f.cell);
     }
 }
 

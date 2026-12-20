@@ -488,8 +488,8 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
             roomOwner <= game::kSocietyCount &&
             ctx.pool.faction(pref->id) + 1u == roomOwner)
             return;
-        game::deed_publish(ctx.bus, game::kVerbRob, ctx.player,
-                           game::kInvalidHandle, pp, ctx.simTick);
+        game::deed_publish(ctx.bus, game::Deed{{}, 0, game::kVerbRob}, ctx.player, pp,
+                           ctx.simTick);
     };
     auto mark_if_empty = [&]() {
         if (boxC && boxC->inv.empty()) {

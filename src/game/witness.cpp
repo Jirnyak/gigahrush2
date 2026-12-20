@@ -21,9 +21,6 @@ static_assert(kVerbRelDelta[kVerbKill] == kKillRelationDelta,
               "цена глагола «убить» (verbs.csv) обязана равняться прежней "
               "kKillRelationDelta — поведение матрицы сохранено по выводу");
 
-static_assert(kDeedNotPerson == kInvalidNpc - 1u,
-              "kDeedNotPerson обязан быть kInvalidNpc - 1 (deed.h)");
-
 namespace {
 
 // rep −= rep / 256 раз в секунду: полураспад ≈ 3 мин — место помнит стычку дольше боя
@@ -53,44 +50,43 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         }
     }
 
-    const std::size_t n = bus.size();
-    const Event* batch = bus.events();
     constexpr std::size_t kDedupCap = 64;
-    std::uint16_t seenDeeds[kDedupCap];
+    std::uint32_t seenDeeds[kDedupCap];
     std::size_t seenDeedCount = 0;
 
-    for (std::size_t i = 0; i < n; ++i) {
-        const Event& ev = batch[i];
-        if (ev.type != EventType::Deed) continue;
+    for (std::uint32_t i = bus.deeds_begin(); i != bus.deeds_end(); ++i) {
+        const Fact& ev = bus.deed(i);
+        const Entity actor = bus.deed_actor(i);
         bool duplicate = false;
         for (std::size_t s = 0; s < seenDeedCount; ++s) {
-            const Event& prev = batch[seenDeeds[s]];
-            if (prev.a == ev.a && prev.b == ev.b && prev.c == ev.c && prev.tick == ev.tick) {
+            const Fact& prev = bus.deed(seenDeeds[s]);
+            if (bus.deed_actor(seenDeeds[s]) == actor && prev.tick == ev.tick &&
+                prev.cell == ev.cell && prev.what.verb == ev.what.verb &&
+                prev.what.object.kind == ev.what.object.kind &&
+                prev.what.object.id == ev.what.object.id) {
                 duplicate = true;
                 break;
             }
         }
         if (duplicate) continue;
-        if (seenDeedCount < kDedupCap) seenDeeds[seenDeedCount++] = static_cast<std::uint16_t>(i);
+        if (seenDeedCount < kDedupCap) seenDeeds[seenDeedCount++] = i;
         ++out.deeds;
 
-        const std::uint8_t verb = deed_verb(ev.c);
+        const VerbId verb = ev.what.verb;
         if (verb >= kVerbCount) continue;
         // Деяние без цены — не деяние для этой системы (publish легален,
         // цена нулевая: новая цена = правка CSV, не правка здесь).
         if (kVerbRelDelta[verb] == 0 && kVerbRepDelta[verb] == 0) continue;
-        if (ev.b == kDeedNotPerson) continue;
+        if (ev.what.object.kind == ObjectKind::Body) continue;
 
-        int dx = 0, dy = 0, dz = 0;
-        deed_cell(ev.c, dx, dy, dz);
-        dx = wrap_macro(dx);
-        dy = wrap_macro(dy);
-        dz = wrap_macro(dz);
+        constexpr std::uint32_t kDim = static_cast<std::uint32_t>(kMacroDim);
+        const int dx = static_cast<int>(ev.cell % kDim);
+        const int dy = static_cast<int>((ev.cell / kDim) % kDim);
+        const int dz = static_cast<int>(ev.cell / (kDim * kDim));
         const vec3 deedPos{(static_cast<float>(dx) + 0.5f) * kCellSize,
                            (static_cast<float>(dy) + 0.5f) * kCellSize,
                            (static_cast<float>(dz) + 0.5f) * kCellSize};
 
-        const Entity actor = static_cast<Entity>(ev.a);
         if (actor == entt::null || !reg.valid(actor)) continue;
         if (!reg.all_of<NpcRef>(actor)) continue;
         if (const auto* actorTr = reg.try_get<const Transform>(actor);
@@ -105,7 +101,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
 
         // Жертва (опционально) — её строка нужна и гейту «враг свидетеля»,
         // и множителю «своя жертва».
-        const NpcHandle victimHandle = ev.b;
+        const NpcHandle victimHandle = record_of(ev.what.object);
         const NpcId victim = npc_handle_id(victimHandle);
         const bool hasVictim = victimHandle != kInvalidHandle && pool.handle_owns_row(victimHandle);
         const bool overSelf = hasVictim && victimHandle == actorHandle;
@@ -210,7 +206,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             }
             const std::uint64_t at = ev.tick != 0 ? ev.tick : tick;
             const Deed what{record_ref(hasVictim ? victimHandle : kInvalidHandle), 0, verb};
-            if (chron.file(at, what, npc_handle(actorId, actorRef.gen), floor, ev.d))
+            if (chron.file(at, what, npc_handle(actorId, actorRef.gen), floor, ev.value))
                 ++out.filed;
         }
     }
