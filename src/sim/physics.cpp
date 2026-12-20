@@ -235,6 +235,23 @@ bool touching_any_face(const World& w, const vec3& pos, const vec3& half) {
     return false;
 }
 
+float medium_share(const World& w, const vec3& pos, const vec3& half, const vec3& up,
+                   int upComp, float kg) {
+    const float upHalf = vec_axis(half, upComp);
+    const int n = std::max(1, static_cast<int>(std::ceil(2.0f * upHalf / kVoxelSize)));
+    float rho = 0.0f;
+    for (int k = 0; k < n; ++k) {
+        const float along = upHalf * ((2.0f * static_cast<float>(k) + 1.0f) /
+                                          static_cast<float>(n) - 1.0f);
+        const CellType m = atom_at(w, pos + up * along);
+        rho += kMatDensity[m < kMatCount ? m : kCellAir];
+    }
+    rho /= static_cast<float>(n);
+    const float vol = 8.0f * half.x * half.y * half.z;
+    const float body = vol > 0.0f ? kg / vol : 0.0f;
+    return rho + body > 0.0f ? rho / (rho + body) : 0.0f;
+}
+
 bool touching_tangential(const World& w, const vec3& pos, const vec3& half,
                          int upComp) {
     constexpr float kProbe = 2.0f * kContactSkin;
@@ -386,7 +403,6 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
             vec3 up{0, 0, 1};
             bool hasGravity = false;
             float gMag = 0.0f;
-            float frac = 0.0f;
             auto* g = reg.try_get<GravityAffected>(e);
             if (g != nullptr) {
                 const float gScale = std::isfinite(g->scale) ? g->scale : 1.0f;
@@ -399,7 +415,7 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                     vel.v += accel * h;
                 }
 
-                frac = liquid_frac_at(
+                const float frac = liquid_frac_at(
                     w, macro_index(
                            wrap_macro(static_cast<int>(
                                std::floor(tr.pos.x / kCellSize))),
@@ -464,25 +480,17 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 }
 
                 constexpr float kGroundFriction = 1.6f;
-                constexpr float kWetGripFloor = 0.35f;
                 float tanForce = 0.0f;
                 if (climb->legs > 0.0f && kg > 0.0f) {
-                    if (hasGravity) {
-                        const float wet = std::clamp(frac, 0.0f, 1.0f);
-                        const bool onGround = g != nullptr && g->grounded;
-                        if (onGround) {
-                            const float hold = kGroundFriction * weight *
-                                               (1.0f - (1.0f - kWetGripFloor) * wet);
-                            tanForce = std::min(climb->legs, hold);
-                        } else if (climbNow || climb->rising) {
-                            tanForce = climbForce > 0.0f ? climbForce : climb->legs;
-                        } else if (wet > 0.0f) {
-                            tanForce = std::min(climb->legs,
-                                                kGroundFriction * kWetGripFloor * wet * weight);
-                        }
-                    } else if (touching_any_face(w, tr.pos, half)) {
-                        tanForce = climb->legs;
-                    }
+                    const bool onGround = hasGravity && g != nullptr && g->grounded;
+                    float hold = climb->legs * medium_share(w, tr.pos, half, up, upComp, kg);
+                    if (onGround)
+                        hold += kGroundFriction * weight;
+                    else if (!hasGravity && touching_any_face(w, tr.pos, half))
+                        hold += kGroundFriction * climb->legs;
+                    tanForce = std::min(climb->legs, hold);
+                    if (hasGravity && !onGround && (climbNow || climb->rising))
+                        tanForce = climbForce > 0.0f ? climbForce : climb->legs;
                 }
                 if (tanForce > 0.0f) {
                     const vec3 vTan = hasGravity ? (vel.v - up * dot(vel.v, up)) : vel.v;
