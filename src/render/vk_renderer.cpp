@@ -146,7 +146,6 @@ bool VulkanRenderer::create_render_pass() {
     sub.pDepthStencilAttachment = &depthRef;
 
     VkSubpassDependency deps[2]{};
-    // hdrImage и depthImage одни на kMaxFramesInFlight: ждём запись глубины и чтение пост-паса прошлого кадра
     deps[0].srcSubpass = VK_SUBPASS_EXTERNAL;
     deps[0].dstSubpass = 0;
     deps[0].srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
@@ -398,8 +397,6 @@ void VulkanRenderer::destroy_scene_targets() {
 
 bool VulkanRenderer::create_framebuffers() {
     auto build = [&]() -> bool {
-        // Сцена рисует в ЕДИНСТВЕННЫЙ HDR-таргет — один фреймбуфер, не по
-        // свопчейн-имиджу (гонку кадров закрывает external-зависимость паса).
         {
             VkImageView att[2] = {hdrView, depthView};
             VkFramebufferCreateInfo ci{};

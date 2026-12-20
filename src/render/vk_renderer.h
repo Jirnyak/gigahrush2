@@ -156,7 +156,7 @@ private:
     VkBuffer captureTo_ = VK_NULL_HANDLE;
     VkExtent2D captureExtent_{0, 0}; // extent, под который сайзился буфер
     bool captureDone_ = false;
-    VkFramebuffer sceneFramebuffer_ = VK_NULL_HANDLE; // hdrView + depthView
+    VkFramebuffer sceneFramebuffer_ = VK_NULL_HANDLE;
     std::vector<VkFramebuffer> postFramebuffers_;     // по свопчейн-имиджу
 
     VkDescriptorSetLayout postSetLayout_ = VK_NULL_HANDLE;
