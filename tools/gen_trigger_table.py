@@ -39,7 +39,6 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "triggers.csv")
 EVENT_BUS_H = os.path.join(REPO, "src", "game", "event_bus.h")
 VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
-ANOMALIES_CSV = os.path.join(REPO, "data", "anomalies.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "trigger_table.h")
 
 COLS = ["id", "source", "filter", "cond", "where", "verb", "object", "amount",
@@ -88,7 +87,7 @@ def main():
         die("conditions.csv: %s" % e)
     verb_id = {n: i for i, n in enumerate(ids_of(VERBS_CSV))}
     verbs = verb_rows(VERBS_CSV)
-    objects = {"anomaly": ("Anomaly", {n: i for i, n in enumerate(ids_of(ANOMALIES_CSV))})}
+    tables = cond_rows.row_tables()
 
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
@@ -177,14 +176,10 @@ def main():
         object_text = (row["object"] or "").strip()
         what_object = "ObjectRef{}"
         if object_text:
-            kind, _, name = object_text.partition(":")
-            if kind not in objects:
-                die("%s: object kind %r — known: %s"
-                    % (rid, kind, ", ".join(sorted(objects))))
-            if name not in objects[kind][1]:
-                die("%s: object %r is not a row of its table" % (rid, object_text))
-            what_object = "ObjectRef{ObjectKind::%s, 0, 0, %du}" % (
-                objects[kind][0], objects[kind][1][name])
+            try:
+                what_object = cond_rows.object_ref(object_text, tables)[0]
+            except cond_rows.CondError as e:
+                die("%s: %s" % (rid, e))
 
         amount = (row["amount"] or "").strip()
         if not amount.isdigit() or int(amount) > 0xFFFFFFFF:

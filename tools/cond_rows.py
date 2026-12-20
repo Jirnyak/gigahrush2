@@ -48,8 +48,34 @@ def enum_members(text, name):
     return [t for t in members if t not in ("Count", "None")]
 
 
+ITEMS = "item"
+OBJECT_TABLES = (("item", "Item", ITEMS_CSV, 1), ("anomaly", "Anomaly", ANOMALIES_CSV, 0))
+
+
+def row_tables():
+    """{имя таблицы: (род ObjectKind, сдвиг номера, {имя строки: номер строки с нуля})}."""
+    out = {}
+    for name, kind, path, base in OBJECT_TABLES:
+        with open(path, encoding="utf-8", newline="") as fh:
+            out[name] = (kind, base,
+                         {(r["id"] or "").strip(): i for i, r in enumerate(csv.DictReader(fh))})
+    return out
+
+
+def object_ref(text, tables):
+    """`таблица:имя строки` -> (литерал C++, имя таблицы, номер строки с нуля); иначе CondError."""
+    table, colon, name = text.partition(":")
+    if not colon or table not in tables:
+        raise CondError("object %r is not <table>:<row> — tables: %s"
+                        % (text, ", ".join(sorted(tables))))
+    kind, base, rows = tables[table]
+    if name not in rows:
+        raise CondError("object %r: %r is not an id of its table" % (text, name))
+    return ("ObjectRef{ObjectKind::%s, 0, 0, %du}" % (kind, rows[name] + base), table, rows[name])
+
+
 class Atom:
-    __slots__ = ("kind", "role", "neg", "obj", "n", "attr", "ref", "body")
+    __slots__ = ("kind", "role", "neg", "obj", "n", "attr", "ref", "row", "body")
 
 
 class Cond:
@@ -73,8 +99,8 @@ def load():
         raise CondError("Attr in rpg.h carries an explicit non-zero value — numbering "
                         "by order breaks")
     attrs = {a.lower(): i for i, a in enumerate(enum_members(rpg_text, "Attr"))}
-    with open(ITEMS_CSV, encoding="utf-8", newline="") as fh:
-        item_id = {(r["id"] or "").strip(): i + 1 for i, r in enumerate(csv.DictReader(fh))}
+    tables = row_tables()
+    item_id = tables[ITEMS][-1]
     with open(PERKS_CSV, encoding="utf-8", newline="") as fh:
         perk_id = {(r["id"] or "").strip(): i for i, r in enumerate(csv.DictReader(fh))}
     with open(VERBS_CSV, encoding="utf-8", newline="") as fh:
@@ -144,7 +170,7 @@ def load():
                        ", ".join(sorted(WORLD_KINDS))))
             a = Atom()
             a.kind, a.role, a.neg, a.obj = kinds[kind][0], roles[role], neg, obj
-            a.body = kinds[kind][1]
+            a.body, a.row = kinds[kind][1], None
             if n == "@n":
                 if kind != "bag":
                     raise CondError("%s: @n is a bag threshold only, not %r" % (cid, kind))
@@ -161,7 +187,8 @@ def load():
                 if obj == "@item":
                     a.ref = "ObjectRef{ObjectKind::CtxItem, 0, 0, 0u}"
                 elif obj in item_id:
-                    a.ref = "ObjectRef{ObjectKind::Item, 0, 0, %du}" % item_id[obj]
+                    a.ref, table, row = object_ref(ITEMS + ":" + obj, tables)
+                    a.row = (table, row)
                 else:
                     raise CondError("%s: item %r is neither an id in data/items.csv nor "
                                     "@item" % (cid, obj))
@@ -193,7 +220,8 @@ def load():
                     if obj not in names:
                         raise CondError("%s: worn %r is not an id in data/items.csv"
                                         % (cid, obj))
-                    a.ref = "ObjectRef{ObjectKind::Item, 0, 0, %du}" % names[obj]
+                    a.ref, table, row = object_ref(ITEMS + ":" + obj, tables)
+                    a.row = (table, row)
                 else:
                     if obj not in names:
                         raise CondError("%s: %s %r is not %s (%s)" % (
@@ -211,7 +239,7 @@ def load():
                                     "name the other role" % cid)
             c.atoms.append(a)
         c.roles = {a.role for a in c.atoms}
-        c.item = any(a.ref.startswith("ObjectRef{ObjectKind::CtxItem") for a in c.atoms)
+        c.item = any(a.obj == "@item" for a in c.atoms)
         c.amount = any(a.n is None for a in c.atoms)
         c.body = all(a.body for a in c.atoms)
         c.rays = any(a.kind == kinds["light"][0] for a in c.atoms)

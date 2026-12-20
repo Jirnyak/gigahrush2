@@ -88,10 +88,9 @@ def main():
             if len(bag_atoms) != 1:
                 die("%s: source 'stock' needs exactly one positive bag:self:<item>:<n> "
                     "atom in %r (got %d)" % (qid, ok, len(bag_atoms)))
-            m = re.fullmatch(r"ObjectRef\{ObjectKind::Item, 0, 0, (\d+)u\}", bag_atoms[0].ref)
-            if not m:
+            if bag_atoms[0].row is None:
                 die("%s: source 'stock' bag atom in %r must name a concrete item" % (qid, ok))
-            stock_item = int(m.group(1))
+            stock_item = bag_atoms[0].row[1] + 1
             stock_amount = bag_atoms[0].n
             if not (1 <= stock_item <= 0xFFFF and 1 <= stock_amount <= 0xFFFF):
                 die("%s: stock target (%d, %d) out of u16" % (qid, stock_item, stock_amount))
