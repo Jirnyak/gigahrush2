@@ -37,6 +37,7 @@ kWirePoints                  # khrushi
 
 # --- game/body_const.h
 gait_speed                   # мозг: input
+kImpactHpPerJoule            # мозг: resident
 kRunSpeedMps                 # мозг: input,resident
 kWalkSpeedMps                # мозг: input,resident
 steer_tangent                # мозг: resident
