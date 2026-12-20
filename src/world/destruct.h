@@ -145,25 +145,4 @@ void big_judge_reset();
 
 void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut);
 
-struct BigJudgeCounters {
-    std::uint64_t cases = 0;      // дел ВЗЯТО в фазе 0 (включая оправданные)
-    std::uint64_t opens = 0;      // из них ОТКРЫТО (big_open_case == true)
-    std::uint64_t floodNodes = 0; // узлов флуда пройдено фазой 1
-    std::uint64_t steps = 0;      // вызовов big_judge_step (= сим-тиков)
-};
-BigJudgeCounters big_judge_counters();
-
-std::uint32_t big_judge_flood_budget();
-
-struct BigCourtStatus {
-    std::uint32_t pending = 0;           // дел в очереди
-    std::uint32_t phase = 0;             // 0 idle / 1 флуд / 2 конверсия
-    std::uint32_t caseNodes = 0;         // узлов собрано текущим делом
-    std::uint32_t convertLeft = 0;       // узлов осталось конвертировать
-    std::uint32_t verdictsLoose = 0;
-    std::uint32_t verdictsSupported = 0; // оправданий (перколяция/щит)
-    std::uint32_t retries = 0;           // пересуды по грязи
-};
-BigCourtStatus big_judge_status();
-
 } // namespace giga

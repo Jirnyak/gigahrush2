@@ -4,7 +4,6 @@
 
 #include "core/row_law.h"
 #include "core/tick.h"
-#include "core/table_guard.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
 #include "game/body_const.h"
@@ -95,18 +94,6 @@ enum class SteerRank : std::uint8_t {
     Count
 };
 constexpr std::size_t kSteerRankCount = static_cast<std::size_t>(SteerRank::Count);
-
-// Имя ранга несёт СВОЙ ЭНУМ КОЛОНКОЙ ([core/table_guard.h]).
-struct SteerRankRow {
-    SteerRank rank;
-    const char* name;
-};
-inline constexpr SteerRankRow kSteerRankRows[] = {
-    {SteerRank::None, "нет"},     {SteerRank::Walk, "прогулка"},
-    {SteerRank::Noise, "слух"},   {SteerRank::Chase, "погоня"},
-    {SteerRank::Errand, "дело"},  {SteerRank::Patrol, "наряд"},
-    {SteerRank::Fight, "бой"},    {SteerRank::Flee, "бегство"}};
-GIGA_TABLE_BY_ENUM(kSteerRankRows, &SteerRankRow::rank, kSteerRankCount);
 
 struct Target {
     vec3 dir{0.0f, 0.0f, 0.0f};  // Dir: пеленг (ненормированный)

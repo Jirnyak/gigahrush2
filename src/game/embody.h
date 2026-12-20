@@ -63,12 +63,4 @@ void fold_back(Registry& reg, NpcPool& pool, const NpcRef& ref, Entity e);
 
 void sheets_to_rows(const Registry& reg, NpcPool& pool);
 
-struct SheetCensus {
-    std::uint32_t bodies = 0;  // живых тел слоя с листом
-    std::uint32_t grown = 0;   // лист впереди строки (опыт или уровень)
-    std::uint32_t levels = 0;  // уровней набрано сверх строки, сумма
-    std::uint8_t top = 0;      // высший уровень живого листа на слое
-};
-SheetCensus sheet_census(const Registry& reg, const NpcPool& pool, LayerId layer);
-
 } // namespace giga::game

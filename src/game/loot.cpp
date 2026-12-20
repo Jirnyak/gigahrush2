@@ -31,35 +31,6 @@ std::int32_t inventory_value(const Inventory& inv) {
     return total;
 }
 
-ThingCensus thing_census(const Registry& reg, NpcPool& pool, LayerId layer) {
-    ThingCensus c;
-    for (auto [e, tr, pk] : reg.view<const Transform, const Pickup>().each()) {
-        if (tr.layer != layer) continue;
-        ++c.lying;
-        c.lyingItems += pk.count;
-    }
-    for (auto [e, tr, ref] : reg.view<const Transform, const NpcRef>().each()) {
-        if (tr.layer != layer || reg.any_of<Dead, Corpse>(e)) continue;
-        if (!pool.valid(ref.id)) continue;
-        ++c.bodies;
-        const Equipped* eq = reg.try_get<const Equipped>(e);
-        if (eq == nullptr) continue;
-        const Inventory& inv = pool.inventory(ref.id);
-        const std::uint32_t held =
-            (equipped_hand(inv, *eq, false) != kInvalidItem ? 1u : 0u) +
-            (equipped_hand(inv, *eq, true) != kInvalidItem ? 1u : 0u);
-        c.hands += held;
-        if (held > 0) ++c.armed;
-        const BodyParts* bp = reg.try_get<const BodyParts>(e);
-        const BodyPlan* plan = reg.try_get<const BodyPlan>(e);
-        if (bp != nullptr && plan != nullptr && bp->count > form_def(plan->form).count)
-            c.shown += bp->count - form_def(plan->form).count;
-    }
-    for (auto [e, tr, a, rb] : reg.view<const Transform, const Anchor, const RigidBody>().each())
-        if (tr.layer == layer) ++c.carried;
-    return c;
-}
-
 Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
                     std::uint16_t count, std::uint16_t charge, const quat& q,
                     const vec3& vel) {

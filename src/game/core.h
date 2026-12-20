@@ -118,7 +118,6 @@ struct FloorTally {
     EncumbranceTick encumbrance{};
     RelationTick relations{};
     BoiTally boi{};
-    PlaceWindow hod{};
     SwingLog swings{};
     PinTally pins{};
     std::uint32_t doorsOpened = 0;
@@ -132,7 +131,6 @@ struct FloorTally {
     std::uint32_t planBegun = 0;
     CarveTally carve{};
     AnomalyTally anomaly{};
-    DeathCauses deathCauses{};
     InputDeath inputDeath{};
     int needsHpLost = 0;
 };

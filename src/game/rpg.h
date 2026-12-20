@@ -118,13 +118,10 @@ inline constexpr std::uint16_t kHpPerLevel = 1;
 inline constexpr std::uint16_t kBasePsi = 100;
 inline constexpr std::uint16_t kPsiPerLevel = 1;
 
-std::uint16_t hp_ceiling(std::uint8_t level, float hpmaxQ);
 std::uint16_t psi_ceiling(std::uint8_t level, float psimaxQ);
 std::uint16_t max_hp(const RpgStats& r);
 std::uint16_t max_psi(const RpgStats& r);
 void psi_add(RpgStats& r, int delta, std::uint16_t cap);
-
-std::uint64_t xp_total(const RpgStats& r);
 
 RpgStats random_rpg(std::uint8_t level, std::uint32_t seed);
 
@@ -152,8 +149,5 @@ XpAward award_granted(RpgStats& r, std::uint32_t granted,
                       std::int16_t* hp = nullptr);
 
 bool spend_attr_point(RpgStats& r, Attr a, std::int16_t* hp = nullptr);
-
-void sheet_laws_print(const double attrSum[kAttrCount], double bodies, std::uint64_t tick,
-                      int floor);
 
 } // namespace giga::game

@@ -31,17 +31,6 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
 std::uint32_t drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& stack,
                               LayerId layer);
 
-struct ThingCensus {
-    std::uint32_t lying = 0;       // тел-вещей (Pickup) на слое
-    std::uint32_t lyingItems = 0;  // предметов в них (Σ count)
-    std::uint32_t bodies = 0;      // живых тел с записью (NpcRef) на слое
-    std::uint32_t armed = 0;       // из них с непустой рукой (хотя бы одной)
-    std::uint32_t hands = 0;       // непустых рук всего (0..2 на тело)
-    std::uint32_t shown = 0;
-    std::uint32_t carried = 0;     // тел на якоре носителя на слое
-};
-ThingCensus thing_census(const Registry& reg, NpcPool& pool, LayerId layer);
-
 // Total rouble value of an inventory. For the HUD and the extraction score.
 std::int32_t inventory_value(const Inventory& inv);
 

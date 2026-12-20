@@ -1117,8 +1117,6 @@ std::uint32_t g_bigConvertBudget = [] {
     const char* e = std::getenv("GIGA_BIGJUDGE_CONVERT");
     return e ? static_cast<std::uint32_t>(std::atol(e)) : 512u;
 }();
-// Счётчики работы суда, монотонные за прогон ([destruct.h] BigJudgeCounters).
-BigJudgeCounters g_bigCounters;
 
 struct BigCourt {
     // Очередь дел (A): кольцо на векторе + дедуп-битсет по клеткам.
@@ -1151,8 +1149,6 @@ struct BigCourt {
     };
     std::vector<StoredNode> convert;
     std::size_t convertHead = 0;
-
-    BigCourtStatus stat;
 };
 BigCourt g_bigCourt;
 
@@ -1201,7 +1197,6 @@ int big_probe(BigCourt& c, std::uint32_t node, std::uint32_t offIdx,
 void big_close_case(bool supported) {
     BigCourt& c = g_bigCourt;
     if (supported) {
-        ++c.stat.verdictsSupported;
         // Оправдание РЕГИОНОМ: все пройденные клетки — при этой эпохе.
         if (c.acqEpoch != g_supportGen) {
             std::fill(c.acqBits.begin(), c.acqBits.end(), 0ull);
@@ -1250,7 +1245,6 @@ bool big_open_case(const World& w, const SubField<CellType>* mats) {
     }
     if (c.queue.empty()) return false;
     c.phase = 1;
-    ++g_bigCounters.opens;
     return true;
 }
 
@@ -1275,10 +1269,6 @@ void big_judge_enqueue(std::uint32_t cell) {
 
 } // namespace
 
-BigJudgeCounters big_judge_counters() { return g_bigCounters; }
-
-std::uint32_t big_judge_flood_budget() { return g_bigFloodBudget; }
-
 void big_judge_reset() {
     BigCourt& c = g_bigCourt;
     c.pending.clear();
@@ -1287,30 +1277,15 @@ void big_judge_reset() {
     std::fill(c.acqBits.begin(), c.acqBits.end(), 0ull);
     c.acqEpoch = ~0ull;
     big_close_case(false);
-    c.stat = BigCourtStatus{};
-}
-
-BigCourtStatus big_judge_status() {
-    BigCourt& c = g_bigCourt;
-    BigCourtStatus st = c.stat;
-    st.pending =
-        static_cast<std::uint32_t>(c.pending.size() - c.pendingHead);
-    st.phase = static_cast<std::uint32_t>(c.phase);
-    st.caseNodes = static_cast<std::uint32_t>(c.queue.size());
-    st.convertLeft =
-        static_cast<std::uint32_t>(c.convert.size() - c.convertHead);
-    return st;
 }
 
 void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut) {
     BigCourt& c = g_bigCourt;
     SubField<CellType>* mats = w.cached_sub_material();
-    ++g_bigCounters.steps;
 
     if (c.phase == 0) {
         // Взять следующее дело.
         while (c.pendingHead < c.pending.size()) {
-            ++g_bigCounters.cases;
             c.seedCell = c.pending[c.pendingHead++];
             c.pendingBits[c.seedCell >> 6] &=
                 ~(1ull << (c.seedCell & 63u));
@@ -1332,7 +1307,6 @@ void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut) {
         // Порция флуда.
         std::uint32_t budget = g_bigFloodBudget;
         while (budget-- > 0 && c.head < c.queue.size()) {
-            ++g_bigCounters.floodNodes;
             const std::uint32_t node = c.queue[c.head];
             const std::int32_t ox = c.qOff[c.head * 3 + 0];
             const std::int32_t oy = c.qOff[c.head * 3 + 1];
@@ -1396,7 +1370,6 @@ void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut) {
         if (c.head < c.queue.size()) return; // порция кончилась — дособерём
         // Дособрали: валидация грязи (big-judge.md C).
         if (g_supportGen != c.genAtStart) {
-            ++c.stat.retries;
             if (!c.retried) {
                 c.retried = true;
                 if (!big_open_case(w, mats)) big_close_case(false);
@@ -1419,7 +1392,6 @@ void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut) {
             for (int wi = 0; wi < 8; ++wi) sn.wv[wi] = src[wi];
             c.convert.push_back(sn);
         }
-        ++c.stat.verdictsLoose;
         std::fprintf(stderr,
                      "[big-judge] вердикт: БЕЗ ОПОРЫ, %zu узлов — конверсия "
                      "порциями по %u\n",

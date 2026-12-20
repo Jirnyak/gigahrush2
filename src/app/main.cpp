@@ -314,7 +314,6 @@ int main(int argc, char** argv) {
 
     giga::app::FloorIoState floorIo;
     giga::app::ParticleBridgeState particleBridge;
-    giga::app::TelemetryState telemetry;
     giga::app::CrashBuildInfo crashBuild{};
     crashBuild.buildKind = kBuildKind;
     giga::app::crash_log_install(paths.crash_log_file().c_str(), crashBuild);
@@ -522,7 +521,6 @@ int main(int argc, char** argv) {
     game::FactionRelations& factionRel = core.tower.factionRel;
     game::RelationTick& relTick = core.floor.tally.relations;
     game::BoiTally& boiWindow = core.floor.tally.boi;
-    game::PlaceWindow& hodWindow = core.floor.tally.hod;
     game::EventBus& bus = core.floor.bus;
     std::uint64_t soundStatsAt = 0;
     game::Chronicle& chron = core.tower.chron;
@@ -594,8 +592,6 @@ int main(int argc, char** argv) {
     game::SpeechMemory speechMem;
     std::uint64_t speechAt = 0;
     game::NeedsTick& needs = core.floor.tally.needs;
-    game::EncumbranceTick& encumbrance = core.floor.tally.encumbrance;
-    std::uint64_t runPaidVisits = 0;
     int& needsHpLost = core.floor.tally.needsHpLost;
     game::RunLedger& ledger = runState.ledger;
     bool saveWanted = false;
@@ -1169,13 +1165,6 @@ int main(int argc, char** argv) {
         std::uint64_t now = SDL_GetPerformanceCounter();
         float frameDt = static_cast<float>((now - prevTicks) / freq);
         prevTicks = now;
-        giga::app::telemetry_frame_step(
-            telemetry,
-            giga::app::FrameTelemetryCtx{
-                g_prof, renderer.timer, mediumPass, propPass, voxelMirror, reg,
-                pool, stack, window, player, activeLayer, currentFloor, frameDt,
-                simAccum, crowdDead, macroStats, kBuildKind, __DATE__,
-                __TIME__});
 
         giga::app::process_save_and_run_requests(saveCtx, liftRide);
         if (consoleCtx.propsChanged) {
@@ -1373,7 +1362,6 @@ int main(int argc, char** argv) {
             // полшага сверху: N вычитаний kSimDt во float иначе дают то N-1, то N+1 тиков
             simAccum = shotStep > 0 ? (static_cast<float>(shotStep) + 0.5f) * kSimDt
                                     : simAccum + frameDt;
-            World& activeWorld = stack.layer(activeLayer);
             {
                 const CameraMatrices bubble = compute_camera(reg, 1.0f);
                 giga::presence_set_centers(&bubble.eye, bubble.valid ? 1u : 0u);
@@ -1389,7 +1377,6 @@ int main(int argc, char** argv) {
                     camera_seat(reg, player, game::body_sense_node(reg, player));
             }
             int guard = 0;
-            static std::uint32_t anomaliesPrinted = 0;
             const auto profTickT0 = prof_now();
             while (simAccum >= kSimDt && guard++ < 8) {
                 game::core_tick_rows(core, game::FloorStep::DeedXp,
@@ -1649,11 +1636,6 @@ int main(int argc, char** argv) {
                     g_pelengDir[r] += guideTick.pelengByRank[r];
                     g_pelengStalled[r] += guideTick.stalledByRank[r];
                 }
-                if (simTick % 1250u == 0u) {
-                    giga::app::telemetry_sim_1250_census(
-                        g_prof, reg, pool, condView, player, activeLayer,
-                        currentFloor, simTick, runPaidVisits);
-                }
                 game::core_tick_rows(core, game::FloorStep::Look,
                                      game::FloorStep::Look);
                 const auto profDoorsT0 = prof_now();
@@ -1691,8 +1673,6 @@ int main(int argc, char** argv) {
                 prof_add(kProfPhysics, profPhysT0);
                 game::core_tick_rows(core, game::FloorStep::Gait,
                                      game::FloorStep::BodyCarriers);
-                giga::app::telemetry_shag_step(telemetry.shag, reg, pool,
-                                               activeWorld, player, simTick);
                 const auto profRigidT0 = prof_now();
                 game::core_tick_rows(core, game::FloorStep::Rigid,
                                      game::FloorStep::Rigid);
@@ -1932,7 +1912,6 @@ int main(int argc, char** argv) {
                 game::core_tick_rows(core, game::FloorStep::Encumbrance,
                                      game::FloorStep::Needs);
                 prof_add(kProfNeeds, profNeedsT0);
-                runPaidVisits += encumbrance.running;
                 voidPuddlesTotal += needs.puddles;
                 reliefPuddlesTotal += serveTick.puddles;
                 serveBeganTotal += serveTick.began;
@@ -1994,12 +1973,6 @@ int main(int argc, char** argv) {
                         break;
                     }
                 }
-                if (simTick % 250u == 0u) {
-                    giga::app::telemetry_sim_250_census(
-                        g_prof, core.floor.tally.deathCauses, reg, pool,
-                        factionRel, boiWindow, hodWindow,
-                        activeLayer, currentFloor, simTick);
-                }
                 if (!reg.valid(player) || !reg.all_of<Controller>(player)) {
                     if (shotPath) {
                         ++playerDeaths;
@@ -2022,7 +1995,6 @@ int main(int argc, char** argv) {
                 }
                 game::core_tick_rows(core, game::FloorStep::BodyParts,
                                      game::FloorStep::WorldClock);
-                giga::app::telemetry_plan_print(core, anomaliesPrinted);
                 if (game::light_phase_border(simTick - 1, simTick))
                     propPassNeedsRebuild = true;
                 simAccum -= kSimDt;
@@ -2335,11 +2307,6 @@ int main(int argc, char** argv) {
             }
             if (giga::app::render_frame_present_and_shot(renderState, shotState,
                                                          rfCtx)) {
-                giga::app::telemetry_shot_pre_action_report(
-                    g_prof, renderer, reg, player, input, currentFloor, vrMode,
-                    audioSys.is_device_open());
-                giga::app::telemetry_shot_post_action_report(
-                    renderer, propPass, bodiesCollected);
                 running = false;
             }
         }
@@ -2352,7 +2319,6 @@ int main(int argc, char** argv) {
     giga::app::shot_verify_on_exit(shotState, shotPath, shotFrames, device,
                                    renderer, exitCode);
     g_prof.geomStats = core.floor.geomStats;
-    giga::app::telemetry_report_geom_exit(g_prof);
     mask_churn_report(g_maskChurnFloor);
     gpu::write_device_report(device, "на выходе");
 

@@ -16,7 +16,6 @@ void effect_restore(Registry& reg, Entity e, const EffectSlots& slots,
 
 float body_quantity(const Registry& reg, Entity e, Quantity q, std::uint64_t tick);
 std::uint16_t body_e3(const Registry& reg, Entity e, Quantity q, std::uint64_t tick);
-std::uint16_t body_max_hp(const Registry& reg, Entity e, std::uint64_t tick);
 std::uint16_t body_max_psi(const Registry& reg, Entity e, std::uint64_t tick);
 
 

@@ -1064,37 +1064,4 @@ std::uint32_t ai_fight_step(Registry& reg, const NpcPool& pool, LayerId layer,
     return triggered;
 }
 
-BoiCensus boi_census(const Registry& reg, const NpcPool& pool, LayerId layer) {
-    BoiCensus out;
-    auto view = reg.view<const NpcRef, const Transform>();
-    for (auto e : view) {
-        if (view.get<const Transform>(e).layer != layer) continue;
-        if (decider_of(reg, e) != Decider::Resident || reg.all_of<Dead>(e)) continue;
-        const NpcId id = view.get<const NpcRef>(e).id;
-        if (!pool.valid(id) || !pool.alive(id)) continue;
-        ++out.bodies;
-        const Offence* off = reg.try_get<const Offence>(e);
-        if (off != nullptr) ++out.offended;
-        if (const Senses* s = reg.try_get<const Senses>(e);
-            s != nullptr && s->foe != entt::null && reg.valid(s->foe) &&
-            !reg.any_of<Dead, Corpse>(s->foe)) {
-            ++out.seeFoe;
-            if (off != nullptr && off->who == s->foe) ++out.foeIsOffender;
-        }
-        if (const AiBrain* b = reg.try_get<const AiBrain>(e);
-            b != nullptr && b->currentVerb == kVerbCombat)
-            ++out.fight;
-        const Inventory& inv = pool.inventory(id);
-        const Equipped* eq = reg.try_get<const Equipped>(e);
-        if (loaded_gun(inv, eq) != kInvalidItem) {
-            ++out.gunLoaded;
-        } else if (equipped_ranged(inv, eq) != kInvalidItem) {
-            ++out.gunEmpty;
-        } else if (equipped_melee(inv, eq) != kInvalidItem) {
-            ++out.blade;
-        }
-    }
-    return out;
-}
-
 } // namespace giga::game

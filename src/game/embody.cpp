@@ -115,23 +115,6 @@ void sheets_to_rows(const Registry& reg, NpcPool& pool) {
     }
 }
 
-SheetCensus sheet_census(const Registry& reg, const NpcPool& pool, LayerId layer) {
-    SheetCensus out;
-    auto view = reg.view<const NpcRef, const RpgStats, const Transform>();
-    for (auto e : view) {
-        if (view.get<const Transform>(e).layer != layer) continue;
-        const NpcRef& ref = view.get<const NpcRef>(e);
-        if (!npc_ref_current(pool, ref) || !pool.alive(ref.id)) continue;
-        const RpgStats& live = view.get<const RpgStats>(e);
-        const RpgStats& row = pool.rpg(ref.id);
-        ++out.bodies;
-        if (live.level > out.top) out.top = live.level;
-        if (live.level > row.level) out.levels += live.level - row.level;
-        if (live.level > row.level || live.xp > row.xp) ++out.grown;
-    }
-    return out;
-}
-
 void fold_back(Registry& reg, NpcPool& pool, const NpcRef& ref, Entity e) {
     const NpcId id = ref.id;
     if (npc_ref_current(pool, ref) && reg.valid(e)) {

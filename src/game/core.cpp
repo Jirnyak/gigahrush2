@@ -282,7 +282,6 @@ void step_place(Core& c) {
                                 c.floor.layer, seconds_of(c), tick_of(c),
                                 &w.gravity(), &c.floor.nav.zones(), &t.serve,
                                 &c.floor.bus, &w.grid());
-    place_window_add(t.hod, t.place);
 }
 
 void step_wander(Core& c) {
@@ -519,8 +518,7 @@ void step_deaths(Core& c) {
             if (row.mobs != 0) --row.mobs;
         }
     }
-    t.deaths += finalize_deaths(f.reg, f.stack, c.tower.pool, f.bus, tick_of(c),
-                                &t.deathCauses);
+    t.deaths += finalize_deaths(f.reg, f.stack, c.tower.pool, f.bus, tick_of(c));
 }
 
 void step_body_parts(Core& c) {

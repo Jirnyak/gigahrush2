@@ -97,12 +97,6 @@ std::uint16_t body_e3(const Registry& reg, Entity e, Quantity q, std::uint64_t t
     return quantity_e3(body_quantity(reg, e, q, tick));
 }
 
-std::uint16_t body_max_hp(const Registry& reg, Entity e, std::uint64_t tick) {
-    const RpgStats* rs = reg.valid(e) ? reg.try_get<const RpgStats>(e) : nullptr;
-    return hp_ceiling(rs != nullptr ? rs->level : std::uint8_t{1},
-                      body_quantity(reg, e, Quantity::Hpmax, tick));
-}
-
 std::uint16_t body_max_psi(const Registry& reg, Entity e, std::uint64_t tick) {
     const RpgStats* rs = reg.valid(e) ? reg.try_get<const RpgStats>(e) : nullptr;
     return psi_ceiling(rs != nullptr ? rs->level : std::uint8_t{1},

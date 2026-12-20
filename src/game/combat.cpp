@@ -237,14 +237,6 @@ static Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity ta
     return out;
 }
 
-void boi_channel_print(const BoiTally& b, std::uint64_t tick, int floor) {
-    std::fprintf(stderr, "[boi-kanal] tick=%llu этаж=%d | урон/срез бронёй:",
-                 static_cast<unsigned long long>(tick), floor);
-    for (std::size_t i = 0; i < kDamageChannels; ++i)
-        std::fprintf(stderr, " %s %d/%d", kDamageChannelNames[i], b.dmg[i], b.blocked[i]);
-    std::fprintf(stderr, " | эффектов легло %u\n", b.effects);
-}
-
 DeathCause death_cause(const Registry& reg, Entity victim, const Dead& d) {
     if (d.killer == kWorldActor)
         return d.channel == static_cast<std::uint8_t>(kDamageChannels)
@@ -259,24 +251,11 @@ DeathCause death_cause(const Registry& reg, Entity victim, const Dead& d) {
 
 std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                               NpcPool& pool, EventBus& bus,
-                              std::uint64_t tick,
-                              DeathCauses* causes) {
+                              std::uint64_t tick) {
     // Collect before destroying: mutating while iterating a view invalidates it.
     static thread_local std::vector<Entity> doomed;
     doomed.clear();
     for (auto e : reg.view<const Dead>()) doomed.push_back(e);
-
-    // ПРИЧИНЫ — ПРЕД-ПРОХОДОМ (довод в заголовке): цикл ниже меняет убийц
-    // того же пакета.
-    if (causes != nullptr)
-        for (Entity e : doomed) {
-            const std::size_t c = static_cast<std::size_t>(
-                death_cause(reg, e, reg.get<const Dead>(e)));
-            if (reg.all_of<MobRef>(e))
-                ++causes->mob[c];
-            else if (reg.all_of<NpcRef>(e))
-                ++causes->resident[c];
-        }
 
     for (Entity e : doomed) {
         const Dead& d = reg.get<const Dead>(e);

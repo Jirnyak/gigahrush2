@@ -20,32 +20,11 @@ inline constexpr float kEncumbranceMinScale = 0.35f;
 
 inline constexpr float kNoiseLoadGain = 0.6f;
 
-struct EncumbranceEffect {
-    float speedScale = 1.0f;
-    float overload = 0.0f;
-    float noiseMult = 1.0f;
-    bool overloaded = false;
-};
-
-EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t capacityG);
-
 float body_carry_force(const Registry& reg, Entity e, std::uint64_t tick);
-
-struct PaceCensus {
-    std::uint32_t bodies = 0;
-    std::uint32_t slower = 0;   // темп < 1
-    std::uint32_t faster = 0;   // темп > 1
-    float slowest = 1.0f;
-    float mean = 1.0f;
-    std::uint32_t halfRun = 0;  // доля бега < 0.5 — жажда режет бег больше чем вдвое
-    float runMean = 1.0f;       // средняя доля бега (запас воды) живых тел
-};
-PaceCensus pace_census(const Registry& reg, LayerId layer);
 
 struct EncumbranceTick {
     std::uint32_t visited = 0;
     std::uint32_t overloaded = 0;
-    std::uint32_t running = 0;
     std::uint32_t footsteps = 0;
 };
 

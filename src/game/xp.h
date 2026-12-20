@@ -23,21 +23,4 @@ struct XpTick {
 // строке пула, поэтому рост максимума при уровне кладётся туда же.
 XpTick deed_xp_step(Registry& reg, NpcPool& pool, const EventBus& bus);
 
-
-inline constexpr std::size_t kRankTop = 5;
-struct RankEntry {
-    NpcId id = 0xFFFFFFFFu;     // kInvalidNpc — пустая строка таблицы
-    std::uint64_t xp = 0;       // нажитый опыт целиком
-    std::int64_t value = 0;     // стоимость сумки, рубли
-    std::uint64_t score = 0;    // xp + value
-    std::uint8_t level = 0;
-};
-struct RankCensus {
-    std::uint32_t records = 0;          // живых записей пула
-    RankEntry top[kRankTop];            // по убыванию счёта
-    std::uint32_t place = 0;            // место `who` (1 = первый), 0 — нет
-    RankEntry who;                      // запись, о чьём месте спросили
-};
-RankCensus rank_census(const Registry& reg, const NpcPool& pool, NpcId who);
-
 } // namespace giga::game

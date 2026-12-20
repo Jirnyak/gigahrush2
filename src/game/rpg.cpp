@@ -75,13 +75,6 @@ std::uint32_t xp_for_level(std::uint8_t level) {
     return 75u + 25u * rank + 10u * rank * (rank - 1u);
 }
 
-std::uint64_t xp_total(const RpgStats& r) {
-    const std::uint64_t m = r.level > 1 ? static_cast<std::uint64_t>(r.level) - 1u : 0u;
-    const std::uint64_t sum = 75u * m + 25u * m * (m + 1u) / 2u +
-                              (m > 0 ? 10u * (m - 1u) * m * (m + 1u) / 3u : 0u);
-    return sum + r.xp;
-}
-
 void perk_effects(const RpgStats& r, EffectMask& m) {
     for (std::size_t w = 0; w < kPerkWords; ++w)
         for (std::uint32_t bits = r.perks[w]; bits != 0; bits &= bits - 1u) {
@@ -181,7 +174,7 @@ std::uint32_t carry_capacity_g(const RpgStats& r) {
     return carry_capacity_g(sheet_quantity(r, Quantity::Carry));
 }
 
-std::uint16_t hp_ceiling(std::uint8_t level, float hpmaxQ) {
+static std::uint16_t hp_ceiling(std::uint8_t level, float hpmaxQ) {
     return round_u16(static_cast<float>(level_hp(level)) * hpmaxQ);
 }
 
@@ -385,32 +378,6 @@ bool spend_attr_point(RpgStats& r, Attr a, std::int16_t* hp) {
         r.psi = static_cast<std::uint16_t>(raised > newMax ? newMax : raised);
     }
     return true;
-}
-
-void sheet_laws_print(const double attrSum[kAttrCount], double bodies, std::uint64_t tick,
-                      int floor) {
-    char row[1536];
-    std::size_t at = 0;
-    const auto put = [&](const char* fmt, auto... args) {
-        if (at >= sizeof(row)) return;
-        const int n = std::snprintf(row + at, sizeof(row) - at, fmt, args...);
-        if (n > 0) at += static_cast<std::size_t>(n);
-    };
-    put("[законы] tick=%llu этаж=%d", static_cast<unsigned long long>(tick), floor);
-    for (std::size_t a = 0; a < kAttrCount; ++a) {
-        const double mean = bodies > 0.0 ? attrSum[a] / bodies : 0.0;
-        unsigned laws = 0;
-        for (const EffectDef& d : kEffectTable) laws += d.per == a ? 1u : 0u;
-        put(" | %s %.2f: законов %u", kAttrTag[a], mean, laws);
-        for (std::size_t i = 0; i < kEffectCount; ++i) {
-            const EffectDef& d = kEffectTable[i];
-            if (d.per != a) continue;
-            put(" %s %s%.2f%%/оч ×%.3f", kEffectIds[i], d.op == EffectOp::Inv ? "÷" : "+",
-                static_cast<double>(d.value) * 100.0,
-                static_cast<double>(op_factor(d.op, d.value, static_cast<float>(mean))));
-        }
-    }
-    std::fprintf(stderr, "%s\n", row);
 }
 
 } // namespace giga::game

@@ -6,7 +6,6 @@
 #include <cstdio>
 
 #include "ecs/components.h"
-#include "core/table_guard.h"
 #include "ecs/registry.h"
 #include "game/action.h"
 #include "game/charge.h"
@@ -155,35 +154,12 @@ struct Landing {
     bool effects = false;
 };
 
-void boi_channel_print(const BoiTally& b, std::uint64_t tick, int floor);
-
 std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                               NpcPool& pool, EventBus& bus,
-                              std::uint64_t tick,
-                              struct DeathCauses* causes = nullptr);
+                              std::uint64_t tick);
 
 enum class DeathCause : std::uint8_t {
     Attrition = 0, World, Monster, Human, Resident, Unknown, Count
-};
-inline constexpr std::size_t kDeathCauseCount =
-    static_cast<std::size_t>(DeathCause::Count);
-
-struct DeathCauseRow {
-    DeathCause cause;
-    const char* name;
-};
-inline constexpr DeathCauseRow kDeathCauseRows[] = {
-    {DeathCause::Attrition, "нужды"},   {DeathCause::World, "мир"},
-    {DeathCause::Monster, "монстр"},    {DeathCause::Human, "человек"},
-    {DeathCause::Resident, "житель"},   {DeathCause::Unknown, "неизвестно"},
-};
-GIGA_TABLE_BY_ENUM(kDeathCauseRows, &DeathCauseRow::cause, kDeathCauseCount);
-
-// Счёт по классу ЖЕРТВЫ: житель и монстр гибнут от разного, и сумма по обоим
-// скрыла бы ровно тот вопрос, ради которого счёт заведён.
-struct DeathCauses {
-    std::uint32_t resident[kDeathCauseCount] = {};
-    std::uint32_t mob[kDeathCauseCount] = {};
 };
 
 DeathCause death_cause(const Registry& reg, Entity victim, const Dead& d);

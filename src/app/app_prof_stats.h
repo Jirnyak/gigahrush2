@@ -148,7 +148,6 @@ struct AppProfState {
     float profFrameMs[kProfCount] = {};
     prof::Ring profRing[kProfCount];
     std::uint32_t profSpans = 0;
-    BigJudgeCounters bjBase{};
     std::uint64_t profMediumRigidWakes = 0;
 
     FrameMark frameMark{};

@@ -52,7 +52,18 @@ SoundRow sole_step(const World& w, const vec3& pos, const vec3& half) {
 static_assert(kGaitRefHeightMm == kDefaultHeightMm,
               "опорный рост походки обязан совпадать с kDefaultHeightMm");
 
-EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t capacityG) {
+namespace {
+
+struct EncumbranceEffect {
+    float speedScale = 1.0f;
+    float overload = 0.0f;
+    float noiseMult = 1.0f;
+    bool overloaded = false;
+};
+
+}
+
+static EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t capacityG) {
     EncumbranceEffect out;
     if (capacityG == 0) return out; // no budget known: no penalty, not an infinite one
 
@@ -86,31 +97,6 @@ static float run_load(float speed, float pace) {
     if (pace <= 0.0f || speed <= 0.0f) return 0.0f;
     const float x = (speed / pace - kWalkSpeedMps) / (kRunSpeedMps - kWalkSpeedMps);
     return x < 0.0f ? 0.0f : (x > 1.0f ? 1.0f : x);
-}
-
-PaceCensus pace_census(const Registry& reg, LayerId layer) {
-    PaceCensus out;
-    double sum = 0.0;
-    double runSum = 0.0;
-    auto view = reg.view<const NpcRef, const Transform, const Climb>();
-    for (auto e : view) {
-        if (view.get<const Transform>(e).layer != layer) continue;
-        if (reg.any_of<Dead, Corpse>(e)) continue;
-        const float p = view.get<const Climb>(e).pace;
-        ++out.bodies;
-        const float r = view.get<const Climb>(e).run;
-        if (r < 0.5f) ++out.halfRun;
-        runSum += static_cast<double>(r);
-        if (p < 0.999f) ++out.slower;
-        if (p > 1.001f) ++out.faster;
-        if (p < out.slowest) out.slowest = p;
-        sum += static_cast<double>(p);
-    }
-    if (out.bodies > 0) {
-        out.mean = static_cast<float>(sum / static_cast<double>(out.bodies));
-        out.runMean = static_cast<float>(runSum / static_cast<double>(out.bodies));
-    }
-    return out;
 }
 
 float body_carry_force(const Registry& reg, Entity e, std::uint64_t tick) {
@@ -206,7 +192,6 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         ex.run = climb != nullptr && grounded != nullptr && grounded->grounded
                      ? run_load(std::sqrt(vt2), paceAll)
                      : 0.0f;
-        if (ex.run > 0.0f) ++out.running;
 
         Gait& gt = reg.get_or_emplace<Gait>(e);
         if (noiseField && grounded && grounded->grounded && vt2 > 0.25f) {
