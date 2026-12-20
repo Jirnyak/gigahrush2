@@ -516,7 +516,6 @@ void step_combat_carve(Core& c) {
     t.proposals = q.count;
     t.droppedFull = q.droppedFull;
     t.droppedDegenerate = q.droppedDegenerate;
-    t.clampedRadius = q.clampedRadius;
     World& w = world_of(c);
     for (std::uint8_t i = 0; i < q.count; ++i) {
         const CarveProposal& pr = q.items[i];

@@ -1568,12 +1568,12 @@ int main(int argc, char** argv) {
                         std::getenv("GIGA_CARVE_DBG") != nullptr;
                     if (carveDbg &&
                         (ct.proposals > 0 || ct.droppedFull > 0 ||
-                         ct.droppedDegenerate > 0 || ct.clampedRadius > 0)) {
+                         ct.droppedDegenerate > 0)) {
                         std::fprintf(stderr,
                                      "[carve] proposals=%u dropped_full=%u "
-                                     "dropped_degen=%u clamped=%u\n",
+                                     "dropped_degen=%u\n",
                                      ct.proposals, ct.droppedFull,
-                                     ct.droppedDegenerate, ct.clampedRadius);
+                                     ct.droppedDegenerate);
                     }
                     const auto ctShow = std::chrono::steady_clock::now();
                     for (const game::CarveEcho& ce : fl.carveEchoes) {
@@ -1592,11 +1592,11 @@ int main(int argc, char** argv) {
                             ce.destroyedCount, vox + ce.detachedFirst,
                             ce.detachedCount, pr.seed);
                         std::fprintf(stderr,
-                                     "[carve] COMBAT removed=%d power=%u "
-                                     "r=%.2f at (%.1f,%.1f,%.1f)\n",
+                                     "[carve] COMBAT removed=%d energy=%.0f J "
+                                     "at (%.1f,%.1f,%.1f)\n",
                                      ce.applied.removed,
-                                     static_cast<unsigned>(pr.power),
-                                     pr.radius, pr.x, pr.y, pr.z);
+                                     static_cast<double>(pr.energy),
+                                     pr.x, pr.y, pr.z);
                     }
                     fl.carveEchoes.clear();
                     fl.carveEchoVoxels.clear();

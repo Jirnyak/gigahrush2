@@ -74,7 +74,6 @@ struct CarveTally {
     std::uint32_t proposals = 0;
     std::uint32_t droppedFull = 0;
     std::uint32_t droppedDegenerate = 0;
-    std::uint32_t clampedRadius = 0;
     std::uint32_t sites = 0;
     std::uint64_t cells = 0;
     float sphereMs = 0.0f;

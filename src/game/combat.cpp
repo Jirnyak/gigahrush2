@@ -10,6 +10,7 @@
 #include "core/rng.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/body_const.h"
 #include "game/body_pose.h"
 #include "game/container.h"
 #include "game/room_supply.h"
@@ -264,20 +265,19 @@ bool hand_voice(CellType mat, std::int16_t dmg, NoiseProfile& out) {
 }
 
 struct StrikeForm {
-    float carveRadius;
     StrikeVoice voice;
 };
-constexpr StrikeForm kBulletStrike{kBulletCarveRadius, bullet_voice};
-constexpr StrikeForm kHandStrike{kMeleeCarveRadius, hand_voice};
+constexpr StrikeForm kBulletStrike{bullet_voice};
+constexpr StrikeForm kHandStrike{hand_voice};
 
 bool prop_withstands(Registry& reg, const HitSinks& s, Entity prop, const vec3& at,
-                     std::int16_t dmg, const StrikeForm& form, Entity source,
+                     std::int16_t dmg, float energy, const StrikeForm& form, Entity source,
                      std::uint32_t seed) {
     const PropOf* po = reg.try_get<const PropOf>(prop);
     if (po == nullptr || !prop_valid(po->id)) return false;
     const CellType mat = static_cast<CellType>(prop_def(po->id).matId);
     if (carve_roll(carve_hash(seed, static_cast<std::uint32_t>(entt::to_integral(prop)), 0u),
-                   carve_power_from_dmg(dmg), material_hardness(mat)))
+                   strike_power(energy, 0.0f), material_hardness(mat)))
         return false;
     NoiseProfile np;
     if (s.noise != nullptr && form.voice(mat, dmg, np))
@@ -287,12 +287,12 @@ bool prop_withstands(Registry& reg, const HitSinks& s, Entity prop, const vec3& 
 }
 
 bool land_pinned_prop(Registry& reg, const HitSinks& s, Entity prop, const vec3& vel,
-                      std::int16_t dmg, const StrikeForm& form, Entity source,
+                      std::int16_t dmg, float energy, const StrikeForm& form, Entity source,
                       std::uint32_t seed) {
     if (s.bus == nullptr) return false;
     if (reg.valid(prop) && reg.all_of<Transform>(prop) &&
-        prop_withstands(reg, s, prop, reg.get<const Transform>(prop).pos, dmg, form, source,
-                        seed))
+        prop_withstands(reg, s, prop, reg.get<const Transform>(prop).pos, dmg, energy, form,
+                        source, seed))
         return true;
     Entity burst = entt::null;
     const bool hit = prop_shot(reg, prop, vel, *s.bus, s.particles, seed, s.world,
@@ -303,9 +303,9 @@ bool land_pinned_prop(Registry& reg, const HitSinks& s, Entity prop, const vec3&
 }
 
 bool land_struck_prop(Registry& reg, const HitSinks& s, Entity prop, const vec3& at,
-                    std::int16_t dmg, const StrikeForm& form, Entity source,
+                    std::int16_t dmg, float energy, const StrikeForm& form, Entity source,
                     std::uint32_t seed) {
-    if (prop_withstands(reg, s, prop, at, dmg, form, source, seed)) return true;
+    if (prop_withstands(reg, s, prop, at, dmg, energy, form, source, seed)) return true;
     const PropDef& pd = prop_def(reg.get<const PropOf>(prop).id);
     if (prop_blast_eq_g(pd) > 0u) {
         arm_now(reg, prop, source);
@@ -334,13 +334,13 @@ struct MatterHit {
     vec3 vel;
     CellType mat;
     std::int16_t dmg;
+    float energy;
 };
 
 bool land_matter(const HitSinks& s, const MatterHit& h, const StrikeForm& form,
                  std::uint32_t carveSeed, std::uint32_t fxSeed, Entity source) {
     if (s.carves == nullptr) return false;
-    const bool carved = s.carves->push(h.at.x, h.at.y, h.at.z, form.carveRadius,
-                                       carve_power_from_dmg(h.dmg), carveSeed);
+    const bool carved = s.carves->push(h.at.x, h.at.y, h.at.z, h.energy, carveSeed);
     if (s.particles != nullptr) {
         vec3 up{0.0f, 0.0f, 1.0f};
         if (s.gravity != nullptr) {
@@ -638,7 +638,8 @@ static void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
     const bool web = static_cast<ProjType>(projType) == ProjType::Web;
     reg.emplace<Renderable>(e, Renderable{web ? vec3{0.72f, 0.86f, 0.74f}
                                               : vec3{1.00f, 0.95f, 0.70f}});
-    reg.emplace<Projectile>(e, Projectile{source, dmg, kProjTtlMs, projType, action});
+    reg.emplace<Projectile>(e, Projectile{source, dmg, kProjTtlMs, projType, action, kNoLight,
+                                          static_cast<float>(dmg) / kImpactHpPerJoule});
 }
 
 std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
@@ -823,7 +824,7 @@ ItemId equipped_melee(const Inventory& inv, const Equipped* eq) {
 }
 
 static void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
-                                 const vec3& dir, std::int16_t dmg,
+                                 const vec3& dir, std::int16_t dmg, float energy,
                                  float speedMps, Entity source, ActionId action,
                                  LightId light) {
     if (action >= kActionCount || !vec3_finite(from) || !vec3_finite(dir)) return;
@@ -854,7 +855,7 @@ static void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
     reg.emplace<Renderable>(e, Renderable{vec3{1.00f, 0.95f, 0.70f}});
     reg.emplace<Projectile>(
         e, Projectile{source, dmg, kProjTtlMs,
-                      static_cast<std::uint8_t>(ProjType::Bullet), action, light});
+                      static_cast<std::uint8_t>(ProjType::Bullet), action, light, energy});
 }
 
 static Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
@@ -918,8 +919,7 @@ CarveApplied apply_carve_proposal(World& w, const CarveProposal& pr,
     op.x = pr.x;
     op.y = pr.y;
     op.z = pr.z;
-    op.radius = pr.radius;
-    op.power = pr.power;
+    op.energy = pr.energy;
     op.seed = pr.seed;
     CarveApplied out;
     out.removed = carve_sphere(w, op, scratch, res);
@@ -931,8 +931,8 @@ CarveApplied apply_carve_proposal(World& w, const CarveProposal& pr,
 }
 
 static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
-                     const vec3& at, std::int16_t dmg, float radiusM, Entity source,
-                     DamageChannel channel, std::uint64_t tick,
+                     const vec3& at, std::int16_t dmg, float radiusM, float energy,
+                     Entity source, DamageChannel channel, std::uint64_t tick,
                      std::uint32_t seedSalt, CarveProposalQueue* carves,
                      ParticleBurstQueue* particles);
 
@@ -991,7 +991,8 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
         if (b.explosiveG > 0u) {
             const std::uint8_t carvesBefore = carves ? carves->count : 0u;
             detonate(reg, pool, stack, layer, b.at, charge_dmg(b.explosiveG),
-                     charge_radius_m(b.explosiveG), b.src,
+                     charge_radius_m(b.explosiveG),
+                     static_cast<float>(b.explosiveG) * kTntJoulePerGram, b.src,
                      static_cast<DamageChannel>(b.ch), tick, seed, carves,
                      particles);
             const std::uint32_t actorTok = noise_actor_token(
@@ -1036,8 +1037,8 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
 
 
 static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
-              const vec3& at, std::int16_t dmg, float radiusM, Entity source,
-              DamageChannel channel, std::uint64_t tick,
+              const vec3& at, std::int16_t dmg, float radiusM, float energy,
+              Entity source, DamageChannel channel, std::uint64_t tick,
               std::uint32_t seedSalt, CarveProposalQueue* carves,
               ParticleBurstQueue* particles) {
     if (!stack.valid(layer) || radiusM <= 0.0f) return false;
@@ -1144,8 +1145,7 @@ static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
     if (carves) {
         const std::uint32_t seed =
             static_cast<std::uint32_t>(tick) * 0x9e3779b9u ^ seedSalt;
-        if (carves->push(at.x, at.y, at.z, R * kBlastCarveScale,
-                         carve_power_from_dmg(dmg), seed)) {
+        if (carves->push(at.x, at.y, at.z, energy, seed)) {
             landed = true;
         }
     }
@@ -1194,6 +1194,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         vec3 hitNormal{0, 0, 0};
         vec3 impactPos{0, 0, 0};
         vec3 vel{0, 0, 0};
+        float energy = 0.0f;
     };
     static thread_local std::vector<Hit> resolved;
     resolved.clear();
@@ -1305,6 +1306,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                                              consider);
             if (best != entt::null) {
                 Hit h{e, p.dmg, p.source, best, p.proj, p.action};
+                h.energy = p.energy;
                 h.impactPos = bestImpactPos;
                 resolved.push_back(h);
                 continue;
@@ -1317,6 +1319,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             tr.pos.y = wrapf(stopP.y, kWorldExtent);
             tr.pos.z = wrapf(stopP.z, kWorldExtent);
             Hit h{e, p.dmg, p.source, pinProp, p.proj, p.action};
+            h.energy = p.energy;
             h.onPin = true;
             h.impactPos = tr.pos;
             h.vel = v.v;
@@ -1347,6 +1350,9 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                     const vec3 vn = n * dot(v.v, n);
                     const vec3 vt = v.v - vn;
                     v.v = vt * fFric - vn * eRest;
+                    const float kept = dot(v.v, v.v) / (spd * spd);
+                    const float spent = p.energy * (1.0f - kept);
+                    p.energy *= kept;
                     // Точка контакта + отжим от грани, чтобы следующий шаг
                     // спрашивал воздух, а не тот же субвоксель.
                     vec3 hitP = prevPos + (to - prevPos) * sub.t;
@@ -1359,10 +1365,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                     const std::uint32_t rseed =
                         static_cast<std::uint32_t>(tick) ^
                         static_cast<std::uint32_t>(entt::to_integral(e));
-                    if (carves)
-                        carves->push(tr.pos.x, tr.pos.y, tr.pos.z,
-                                     kBulletCarveRadius * 0.6f,
-                                     carve_power_from_dmg(p.dmg), rseed);
+                    if (carves) carves->push(tr.pos.x, tr.pos.y, tr.pos.z, spent, rseed);
                     if (particles)
                         particles->push(tr.pos, n * 0.5f - dir * 0.5f,
                                         particle_row("spark"),
@@ -1378,6 +1381,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             tr.pos.y = wrapf(stopP.y, kWorldExtent);
             tr.pos.z = wrapf(stopP.z, kWorldExtent);
             Hit h{e, p.dmg, p.source};
+            h.energy = p.energy;
             h.onWall = true;
             h.hitMat = mat;
             h.hitNormal = hit_normal(sub);
@@ -1399,12 +1403,12 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                                    static_cast<std::uint32_t>(entt::to_integral(h.proj));
         bool landed = false;
         if (h.onPin) {
-            landed = land_pinned_prop(reg, sinks, h.other, h.vel, h.dmg, kBulletStrike,
-                                      h.source, seed);
+            landed = land_pinned_prop(reg, sinks, h.other, h.vel, h.dmg, h.energy,
+                                      kBulletStrike, h.source, seed);
         } else if (h.other != entt::null && reg.valid(h.other)) {
             if (const PropOf* po = reg.try_get<PropOf>(h.other);
                 po && prop_valid(po->id) && !reg.any_of<MobRef, NpcRef>(h.other)) {
-                landed = land_struck_prop(reg, sinks, h.other, h.impactPos, h.dmg,
+                landed = land_struck_prop(reg, sinks, h.other, h.impactPos, h.dmg, h.energy,
                                         kBulletStrike, h.source, seed);
             } else {
                 const LandCtx land{&grid, particles, &stack.layer(layer).gravity(), stainOf,
@@ -1414,7 +1418,9 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             }
         } else if (h.onWall && static_cast<ProjType>(h.projType) != ProjType::Web &&
                    h.dmg > 0) {
-            landed = land_matter(sinks, MatterHit{h.impactPos, h.hitNormal, h.vel, h.hitMat, h.dmg},
+            landed = land_matter(sinks,
+                                 MatterHit{h.impactPos, h.hitNormal, h.vel, h.hitMat, h.dmg,
+                                           h.energy},
                                  kBulletStrike,
                                  static_cast<std::uint32_t>(tick) * 0x9e3779b9u ^
                                      static_cast<std::uint32_t>(entt::to_integral(h.proj)),
@@ -1512,6 +1518,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
         vec3 eye;
         vec3 dir;
         std::int16_t dmg;
+        float energy;
         float speedMps;
         ActionId action;
         LightId light;
@@ -1644,9 +1651,12 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
                 const vec3 dir{fwd.x + rt.x * ox + ud.x * oy,
                                fwd.y + rt.y * ox + ud.y * oy,
                                fwd.z + rt.z * ox + ud.z * oy};
+                const float speed = proj_speed_mps(def->projSpeedDmps);
+                const float pelletKg = static_cast<float>(item_def(def->ammo).massG) * 1e-3f /
+                                       static_cast<float>(std::max<std::uint8_t>(def->pellets, 1u));
                 shots.push_back(Shot{shooter, eye, dir,
                                      static_cast<std::int16_t>(def->dmg),
-                                     proj_speed_mps(def->projSpeedDmps), def->action,
+                                     0.5f * pelletKg * speed * speed, speed, def->action,
                                      static_cast<LightId>(item_flight_light(def->ammo))});
             }
 
@@ -1657,7 +1667,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
     }
     // Фаза 2 — вид закрыт, рождать можно.
     for (const Shot& sh : shots)
-        spawn_projectile_dir(reg, layer, sh.eye, sh.dir, sh.dmg, sh.speedMps,
+        spawn_projectile_dir(reg, layer, sh.eye, sh.dir, sh.dmg, sh.energy, sh.speedMps,
                              sh.shooter, sh.action, sh.light);
     return fired;
 }
@@ -1928,18 +1938,20 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                     static_cast<std::uint32_t>(tick) ^
                     static_cast<std::uint32_t>(entt::to_integral(self));
                 const vec3 swingVel = fwd * 8.0f;
+                const float swingEnergy = static_cast<float>(swingDmg) / kImpactHpPerJoule;
                 bool struck = false;
                 if (struckProp != entt::null) {
                     struck = land_struck_prop(reg, sinks, struckProp, struckAt, swingDmg,
-                                            kHandStrike, self, seed);
+                                            swingEnergy, kHandStrike, self, seed);
                 } else if (wall.pinned) {
                     struck = land_pinned_prop(reg, sinks, pinProp, swingVel, swingDmg,
-                                              kHandStrike, self, seed);
+                                              swingEnergy, kHandStrike, self, seed);
                 } else {
                     const CellType mat = sub_material_at(*sinks.world, wall.cx, wall.cy,
                                                          wall.cz, wall.sx, wall.sy, wall.sz);
                     struck = land_matter(
-                        sinks, MatterHit{atom_centre(wall), hit_normal(wall), swingVel, mat, swingDmg},
+                        sinks, MatterHit{atom_centre(wall), hit_normal(wall), swingVel, mat, swingDmg,
+                                         swingEnergy},
                         kHandStrike, static_cast<std::uint32_t>(tick), seed, self);
                 }
                 if (struck) ++landed;

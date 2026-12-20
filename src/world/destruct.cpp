@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 #include "world/matter_stamp.h"
 #include "world/medium.h"
@@ -893,96 +894,190 @@ int pour_matter(World& w, const vec3& pos, CellType mat, int count,
             .written);
 }
 
+namespace {
+
+constexpr std::uint16_t min_solid_hardness() {
+    std::uint16_t m = 0xFFFF;
+    for (std::size_t i = 0; i < kMatCount; ++i)
+        if (kMatPhase[i] == static_cast<std::uint8_t>(MatPhase::Solid) &&
+            kMatHardness[i] > 0 && kMatHardness[i] < m)
+            m = kMatHardness[i];
+    return m;
+}
+constexpr std::uint16_t kMinSolidHardness = min_solid_hardness();
+// доля ниже предела выносливости самого мягкого твёрдого не ломает ничего
+constexpr float kStrikeFloorShare =
+    static_cast<float>(kMinSolidHardness) / static_cast<float>(kCarveEnduranceInv);
+
+constexpr std::uint32_t kStrikeRelBias = 128u;
+
+std::uint32_t pack_rel(int rx, int ry, int rz) {
+    return static_cast<std::uint32_t>(rx + static_cast<int>(kStrikeRelBias)) |
+           (static_cast<std::uint32_t>(ry + static_cast<int>(kStrikeRelBias)) << 8) |
+           (static_cast<std::uint32_t>(rz + static_cast<int>(kStrikeRelBias)) << 16);
+}
+
+int unpack_rel(std::uint32_t v, int shift) {
+    return static_cast<int>((v >> shift) & 0xFFu) - static_cast<int>(kStrikeRelBias);
+}
+
+bool strike_nearer(const StrikeAtom& a, const StrikeAtom& b) {
+    return a.d2 > b.d2 || (a.d2 == b.d2 && a.tie > b.tie);
+}
+
+float cell_dmin(float c, int m) {
+    const float lo = static_cast<float>(m * kSubDim) + 0.5f;
+    const float hi = static_cast<float>(m * kSubDim + kSubDim) - 0.5f;
+    return c < lo ? lo - c : (c > hi ? c - hi : 0.0f);
+}
+
+} // namespace
+
 std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
                           CarveResult& out) {
     out.clear();
-    if (!(op.radius > 0.0f) || !std::isfinite(op.radius) ||
-        !std::isfinite(op.x) || !std::isfinite(op.y) ||
-        !std::isfinite(op.z) || op.power == 0)
+    if (!(op.energy > 0.0f) || !std::isfinite(op.energy) ||
+        !std::isfinite(op.x) || !std::isfinite(op.y) || !std::isfinite(op.z))
         return 0;
     SubField<CellType>* mats = w.cached_sub_material();
     SubField<StainRGB>* stains = w.cached_stain();
+    const MacroGrid& grid = w.grid();
 
-    // Радиус зажат до четверти тора (64 м): коробка обхода не перекрывает сама себя через шов
     const float inv = 1.0f / kVoxelSize;
-    const float cx = wrapf(op.x, kWorldExtent) * inv;
-    const float cy = wrapf(op.y, kWorldExtent) * inv;
-    const float cz = wrapf(op.z, kWorldExtent) * inv;
-    const float r =
-        std::min(op.radius * inv, static_cast<float>(kSubGridDim) * 0.25f);
-    const float r2 = r * r;
-    const int lo[3] = {static_cast<int>(std::floor(cx - r)),
-                       static_cast<int>(std::floor(cy - r)),
-                       static_cast<int>(std::floor(cz - r))};
-    const int hi[3] = {static_cast<int>(std::ceil(cx + r)),
-                       static_cast<int>(std::ceil(cy + r)),
-                       static_cast<int>(std::ceil(cz + r))};
+    const float c[3] = {wrapf(op.x, kWorldExtent) * inv,
+                        wrapf(op.y, kWorldExtent) * inv,
+                        wrapf(op.z, kWorldExtent) * inv};
+    const float fourPi = 4.0f * std::numbers::pi_v<float>;
+    // Досягаемость зажата до четверти тора (64 м): коробка обхода не перекрывает сама себя через шов
+    const float reach =
+        std::min(std::sqrt(op.energy / (fourPi * kStrikeFloorShare)),
+                 static_cast<float>(kSubGridDim) * 0.25f);
+    const float reach2 = reach * reach;
+    int home[3];
+    int lo[3];
+    int hi[3];
+    for (int a = 0; a < 3; ++a) {
+        home[a] = static_cast<int>(std::floor(c[a])) / kSubDim;
+        lo[a] = static_cast<int>(std::floor((c[a] - reach) / kSubDim));
+        hi[a] = static_cast<int>(std::floor((c[a] + reach) / kSubDim));
+    }
 
-    for (int az = lo[2]; az <= hi[2]; ++az) {
-        const float dz = (static_cast<float>(az) + 0.5f) - cz;
-        const float dz2 = dz * dz;
-        if (dz2 >= r2) continue;
-        const int waz = az & kSubGridMask;
-        const int czM = waz >> 3;
-        const int sz = waz & 7;
-        for (int ay = lo[1]; ay <= hi[1]; ++ay) {
-            const float dy = (static_cast<float>(ay) + 0.5f) - cy;
-            const float dy2 = dy * dy;
-            if (dy2 + dz2 >= r2) continue;
-            const int way = ay & kSubGridMask;
-            const int cyM = way >> 3;
-            const int sy = way & 7;
-            const int rowBitBase = (sz << 6) | (sy << 3);
-            for (int ax = lo[0]; ax <= hi[0];) {
-                const int wax = ax & kSubGridMask;
-                const int cxM = wax >> 3;
-                const int sx0 = wax & 7;
-                const int run = std::min(7 - sx0, hi[0] - ax) + 1;
-                const std::uint32_t ci =
-                    static_cast<std::uint32_t>(macro_index(cxM, cyM, czM));
-                const SubMask& m = w.grid().masks()[ci];
-                const CellType* pg = mats ? mats->page(ci) : nullptr;
-                const CellType base = w.grid().types()[ci];
-                const bool uniformMed =
-                    !pg && m.empty() && material_is_medium(base);
-                if (!pg && !uniformMed &&
-                    ((m.words[sz] >> (sy << 3)) & 0xFFull) == 0ull) {
-                    ax += run;
+    const std::size_t buckets = static_cast<std::size_t>(std::ceil(reach)) + 2u;
+    scratch.strikeCellCount.assign(buckets + 1u, 0u);
+    scratch.strikeCells.clear();
+    for (int mz = lo[2]; mz <= hi[2]; ++mz) {
+        const float dz = cell_dmin(c[2], mz);
+        for (int my = lo[1]; my <= hi[1]; ++my) {
+            const float dy = cell_dmin(c[1], my);
+            for (int mx = lo[0]; mx <= hi[0]; ++mx) {
+                const float dx = cell_dmin(c[0], mx);
+                const float dmin2 = dx * dx + dy * dy + dz * dz;
+                if (dmin2 > reach2) continue;
+                const std::size_t ci =
+                    macro_index(wrap_macro(mx), wrap_macro(my), wrap_macro(mz));
+                if (grid.masks()[ci].empty()) continue;
+                if ((mats == nullptr || mats->page(ci) == nullptr) &&
+                    static_cast<std::uint32_t>(strike_power(op.energy, dmin2)) *
+                            kCarveEnduranceInv <
+                        material_hardness(grid.types()[ci]))
                     continue;
-                }
-                const bool cellShielded = w.masks().shielded_cell(ci);
-                for (int k = 0; k < run; ++k, ++ax) {
-                    const float dx = (static_cast<float>(ax) + 0.5f) - cx;
-                    const float d2 = (dx * dx + dy2) + dz2;
-                    if (d2 >= r2) continue;
-                    const int bit = rowBitBase | (sx0 + k);
-                    if (!m.test(bit)) {
-                        if (pg) {
-                            if (pg[bit] == kCellAir) continue;
-                        } else if (!uniformMed) {
-                            continue;
-                        }
-                    }
-                    const CellType mat = pg ? pg[bit] : base;
-                    const std::uint16_t hardness = material_hardness(mat);
-                    // Quadratic falloff: full power at the centre, zero at the
-                    // rim. Stays within uint16 because the scale factor is <= 1.
-                    const std::uint16_t peff = static_cast<std::uint16_t>(
-                        static_cast<float>(op.power) * (r2 - d2) / r2);
-                    if (peff == 0) continue;
-                    if (!carve_roll(carve_hash(op.seed, ci,
-                                               static_cast<std::uint32_t>(bit)),
-                                    peff, hardness))
-                        continue;
-                    if (!remove_key_raw(w, mats, stains, ci, bit, cellShielded,
-                                        out.dirtyCells, &out.shielded))
-                        continue;
-                    pg = mats ? mats->page(ci) : nullptr;
-                    out.destroyed.push_back(CarvedVoxel{
-                        ci, static_cast<std::uint16_t>(bit), mat});
-                }
+                const std::uint32_t b =
+                    static_cast<std::uint32_t>(std::sqrt(dmin2));
+                ++scratch.strikeCellCount[b];
+                scratch.strikeCells.push_back(b);
+                scratch.strikeCells.push_back(
+                    pack_rel(mx - home[0], my - home[1], mz - home[2]));
             }
         }
+    }
+    const std::size_t nCells = scratch.strikeCells.size() / 2u;
+    std::uint32_t run = 0;
+    for (std::size_t b = 0; b <= buckets; ++b) {
+        const std::uint32_t n = scratch.strikeCellCount[b];
+        scratch.strikeCellCount[b] = run;
+        run += n;
+    }
+    scratch.strikeCells.resize(nCells * 3u);
+    for (std::size_t i = 0; i < nCells; ++i) {
+        const std::uint32_t b = scratch.strikeCells[2u * i];
+        scratch.strikeCells[2u * nCells + scratch.strikeCellCount[b]++] =
+            scratch.strikeCells[2u * i + 1u];
+    }
+    const std::uint32_t* sorted = scratch.strikeCells.data() + 2u * nCells;
+
+    auto activate = [&](std::uint32_t rel) {
+        const int m[3] = {home[0] + unpack_rel(rel, 0), home[1] + unpack_rel(rel, 8),
+                          home[2] + unpack_rel(rel, 16)};
+        const std::uint32_t ci = static_cast<std::uint32_t>(
+            macro_index(wrap_macro(m[0]), wrap_macro(m[1]), wrap_macro(m[2])));
+        const SubMask& mask = grid.masks()[ci];
+        const CellType* pg = mats ? mats->page(ci) : nullptr;
+        const CellType base = grid.types()[ci];
+        const bool cellShielded = w.masks().shielded_cell(ci);
+        for (std::size_t word = 0; word < kSubMaskWords; ++word) {
+            std::uint64_t bits = mask.words[word];
+            while (bits != 0u) {
+                const int bit = static_cast<int>(word) * 64 + std::countr_zero(bits);
+                bits &= bits - 1u;
+                const float dx = static_cast<float>(m[0] * kSubDim + (bit & 7)) + 0.5f - c[0];
+                const float dy =
+                    static_cast<float>(m[1] * kSubDim + ((bit >> 3) & 7)) + 0.5f - c[1];
+                const float dz = static_cast<float>(m[2] * kSubDim + (bit >> 6)) + 0.5f - c[2];
+                const float d2 = dx * dx + dy * dy + dz * dz;
+                if (d2 > reach2) continue;
+                if (cellShielded && w.masks().shielded(ci, bit)) continue;
+                if (static_cast<std::uint32_t>(strike_power(op.energy, d2)) * kCarveEnduranceInv <
+                    material_hardness(pg ? pg[bit] : base))
+                    continue;
+                scratch.strikeAtoms.push_back(StrikeAtom{
+                    d2, carve_hash(~op.seed, ci, static_cast<std::uint32_t>(bit)), ci,
+                    static_cast<std::uint32_t>(bit)});
+                std::push_heap(scratch.strikeAtoms.begin(), scratch.strikeAtoms.end(),
+                               strike_nearer);
+            }
+        }
+    };
+
+    scratch.strikeAtoms.clear();
+    float budget = op.energy;
+    std::size_t next = 0;
+    while (budget >= static_cast<float>(kMinSolidHardness)) {
+        const bool haveAtom = !scratch.strikeAtoms.empty();
+        if (next < nCells) {
+            const std::uint32_t rel = sorted[next];
+            const int m[3] = {home[0] + unpack_rel(rel, 0),
+                              home[1] + unpack_rel(rel, 8),
+                              home[2] + unpack_rel(rel, 16)};
+            const float ddx = cell_dmin(c[0], m[0]);
+            const float ddy = cell_dmin(c[1], m[1]);
+            const float ddz = cell_dmin(c[2], m[2]);
+            const float cellD2 = ddx * ddx + ddy * ddy + ddz * ddz;
+            if (!haveAtom || cellD2 <= scratch.strikeAtoms.front().d2) {
+                activate(rel);
+                ++next;
+                continue;
+            }
+        } else if (!haveAtom) {
+            break;
+        }
+        std::pop_heap(scratch.strikeAtoms.begin(), scratch.strikeAtoms.end(),
+                      strike_nearer);
+        const StrikeAtom at = scratch.strikeAtoms.back();
+        scratch.strikeAtoms.pop_back();
+        const std::uint16_t power = strike_power(op.energy, at.d2);
+        if (static_cast<float>(power) < kStrikeFloorShare) break;
+        const CellType* pg = mats ? mats->page(at.cell) : nullptr;
+        const CellType mat = pg ? pg[at.bit] : grid.types()[at.cell];
+        const std::uint16_t hardness = material_hardness(mat);
+        if (static_cast<float>(hardness) > budget) continue;
+        if (!carve_roll(carve_hash(op.seed, at.cell, at.bit), power, hardness)) continue;
+        if (!remove_key_raw(w, mats, stains, at.cell, static_cast<int>(at.bit),
+                            w.masks().shielded_cell(at.cell), out.dirtyCells,
+                            &out.shielded))
+            continue;
+        budget -= static_cast<float>(hardness);
+        out.destroyed.push_back(
+            CarvedVoxel{at.cell, static_cast<std::uint16_t>(at.bit), mat});
     }
 
     if (!out.dirtyCells.empty()) {

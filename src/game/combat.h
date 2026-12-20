@@ -51,6 +51,7 @@ struct Projectile {
     std::uint8_t proj = 0;
     ActionId action = static_cast<ActionId>(kActionCount);
     LightId light = kNoLight;
+    float energy = 0.0f;
 };
 
 // лишь нижняя граница: выход ствола из своей сферы попадания гарантирует muzzle_point, не это число
@@ -132,8 +133,6 @@ inline constexpr float kGrenadeRestitution = 0.38f;   // normal component kept
 inline constexpr float kGrenadeFriction    = 0.72f;   // tangential kept per bounce
 inline constexpr float kGrenadeRestSpeed   = 0.55f;   // m/s below which it settles
 
-// доля радиуса урона: 0.35 × 5 м (Ф-1) = 1.75 м карва — один проём, а не воронка в комнату
-inline constexpr float kBlastCarveScale = 0.35f;
 
 ItemId equipped_melee(const Inventory& inv, const Equipped* eq = nullptr);
 
@@ -183,8 +182,7 @@ struct CarveProposal {
     float x = 0.0f;
     float y = 0.0f;
     float z = 0.0f;
-    float radius = 0.0f;       // metres
-    std::uint16_t power = 0;   // hardness scale ([material_props.h])
+    float energy = 0.0f;
     std::uint32_t seed = 0;
     std::uint16_t pourMat = 0;   // CellType
     std::uint16_t pourAtoms = 0;
@@ -197,31 +195,24 @@ struct CarveProposalQueue {
     std::uint8_t count = 0;
     std::uint16_t droppedFull = 0;
     std::uint16_t droppedDegenerate = 0;
-    std::uint16_t clampedRadius = 0;
 
     void clear() {
         count = 0;
         droppedFull = 0;
         droppedDegenerate = 0;
-        clampedRadius = 0;
     }
 
-    bool push(float x, float y, float z, float radius, std::uint16_t power,
-              std::uint32_t seed) {
+    bool push(float x, float y, float z, float energy, std::uint32_t seed) {
         if (count >= kMaxCarveProposals) {
             ++droppedFull;
             return false;
         }
         if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z) ||
-            !std::isfinite(radius) || radius <= 0.0f || power == 0) {
+            !std::isfinite(energy) || !(energy > 0.0f)) {
             ++droppedDegenerate;
             return false;
         }
-        if (radius > 8.0f) {
-            radius = 8.0f; // one carve, not a demolition service
-            ++clampedRadius;
-        }
-        items[count++] = CarveProposal{x, y, z, radius, power, seed};
+        items[count++] = CarveProposal{x, y, z, energy, seed};
         return true;
     }
 };
@@ -236,17 +227,6 @@ CarveApplied apply_carve_proposal(World& w, const CarveProposal& pr,
                                   CarveScratch& scratch, CarveResult& res,
                                   std::vector<std::uint32_t>& matterDirty);
 
-inline std::uint16_t carve_power_from_dmg(std::int16_t dmg) {
-    if (dmg < 0) dmg = 0;
-    int p = 32 + static_cast<int>(dmg) * 4;
-    if (p > 512) p = 512;
-    return static_cast<std::uint16_t>(p);
-}
-
-// Bullet pockmark radius (metres). Small on purpose: a round scars a wall, it
-// does not open a door-sized hole. Melee uses a larger chip.
-inline constexpr float kBulletCarveRadius = 0.35f;
-inline constexpr float kMeleeCarveRadius = 0.55f;
 
 std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
                           LayerId layer, std::uint64_t tick,

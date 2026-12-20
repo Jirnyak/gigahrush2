@@ -141,7 +141,7 @@ $SceneTable = @(
         Pitch  = "0.00"
         Frames = 90
         Step   = 4
-        Exec   = "god; give ak47 1; give ammo_762 60; equip ak47 lmb; prop glass_bottle; wait 40; carve 1.1 160; wait 80"
+        Exec   = "god; give ak47 1; give ammo_762 60; equip ak47 lmb; prop glass_bottle; wait 40; carve 7000; wait 80"
     },
     [PSCustomObject]@{
         Id     = 9

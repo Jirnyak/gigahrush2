@@ -63,9 +63,6 @@ class ParticleBridgeState;
 struct ConsoleShellState {
     CarveResult paintDetach{};
     bool regrowWatchInit = false;
-    vec3 carveProbePos{};
-    bool carveProbeInit = false;
-    std::vector<std::pair<std::uint32_t, CellType>> carveProbeAtoms;
 };
 
 struct ConsoleShellCtx {

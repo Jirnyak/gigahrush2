@@ -1,5 +1,7 @@
 #pragma once
+#include <algorithm>
 #include <cstdint>
+#include <numbers>
 #include <vector>
 
 #include "core/math.h"
@@ -23,10 +25,9 @@ struct CarvedVoxel {
 };
 
 struct CarveOp {
-    float x = 0, y = 0, z = 0; // centre, world metres (toroidal)
-    float radius = 0;          // metres; power falls off quadratically to 0 here
-    std::uint16_t power = 0;   // applied power at the centre (hardness scale)
-    std::uint32_t seed = 0;    // deterministic stream id — server's choice
+    float x = 0, y = 0, z = 0;
+    float energy = 0;
+    std::uint32_t seed = 0;
     std::int32_t detachLimit = kSubVoxels;
 };
 
@@ -43,6 +44,13 @@ struct CarveResult {
     }
 };
 
+struct StrikeAtom {
+    float d2;
+    std::uint32_t tie;
+    std::uint32_t cell;
+    std::uint32_t bit;
+};
+
 struct CarveScratch {
     std::vector<std::uint32_t> slots; // open addressing, stores key+1, 0=empty
     std::vector<std::uint32_t> runs;  // run id per slot (valid where slots!=0)
@@ -57,6 +65,10 @@ struct CarveScratch {
     std::vector<std::uint16_t> partCount;   // entry -> число компонентов
     std::vector<std::uint64_t> compWords;   // 8 слов маски на компонент
     std::vector<std::uint32_t> nodeQueue;   // BFS узлов: (cell<<8)|comp
+
+    std::vector<std::uint32_t> strikeCellCount;
+    std::vector<std::uint32_t> strikeCells;
+    std::vector<StrikeAtom> strikeAtoms;
 };
 
 inline constexpr std::int32_t kDetachNodeBudget = 512;
@@ -72,6 +84,12 @@ inline constexpr std::uint32_t kCarveEnduranceInv =
 
 // power — сила, дошедшая до атома (после спада), а не в центре удара: порог — закон материала
 bool carve_roll(std::uint32_t h, std::uint16_t power, std::uint16_t hardness);
+
+// d2 — квадрат расстояния в атомах; центр атома не ближе половины атома к точке удара
+inline std::uint16_t strike_power(float energy, float d2) {
+    const float share = energy / (4.0f * std::numbers::pi_v<float> * std::max(d2, 0.25f));
+    return share >= 65535.0f ? std::uint16_t{0xFFFF} : static_cast<std::uint16_t>(share);
+}
 
 // Material of one sub-voxel: the sub_material page if the cell is mixed, else
 // the cell's uniform CellType.

@@ -75,8 +75,7 @@ struct ConsoleContext {
 
     int requestLandHub = -1;
 
-    float carveRadius = 0.0f;
-    std::uint32_t carvePower = 0;
+    float carveEnergy = 0.0f;
 
     float paintRadius = 0.0f;
     std::uint16_t paintMat = 0;

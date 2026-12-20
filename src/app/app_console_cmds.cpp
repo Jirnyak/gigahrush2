@@ -542,101 +542,7 @@ void step_console_paint_and_carve(ConsoleShellState& st, ConsoleShellCtx& ctx) {
                      ctx.simTick);
     }
 
-    static const char* kCarveProbeEnv = std::getenv("GIGA_CARVE_PROBE");
-    if (kCarveProbeEnv && ctx.activeLayer != kInvalidLayer) {
-        if (!st.carveProbeInit && ctx.simTick >= 250) {
-            st.carveProbeInit = true;
-            float px = 0.0f, py = 0.0f, pz = 0.0f;
-            if (std::sscanf(kCarveProbeEnv, "%f,%f,%f", &px, &py, &pz) == 3)
-                st.carveProbePos = vec3{px, py, pz};
-            else if (ctx.reg.valid(ctx.player)) {
-                const vec3 pp = ctx.reg.get<Transform>(ctx.player).pos;
-                st.carveProbePos = vec3{pp.x, pp.y, pp.z - 1.0f};
-            }
-        }
-        static const float kOff[8][2] = {{0.0f, 0.0f}, {0.9f, 0.8f},
-                                         {0.8f, 0.5f}, {1.4f, 0.9f},
-                                         {2.2f, 0.8f}, {1.0f, 0.0f},
-                                         {0.3f, 0.4f}, {1.8f, 0.4f}};
-        const bool hitNow = st.carveProbeInit && ctx.simTick >= 300 &&
-                            ctx.simTick < 300 + 8 * 60 &&
-                            ((ctx.simTick - 300) % 60u) == 0u;
-        if (hitNow) {
-            const auto hi = (ctx.simTick - 300) / 60u;
-            CarveOp op;
-            op.x = st.carveProbePos.x + kOff[hi][0];
-            op.y = st.carveProbePos.y + kOff[hi][1];
-            op.z = st.carveProbePos.z;
-            op.radius = 0.55f;
-            op.power = 64;
-            op.seed = static_cast<std::uint32_t>(ctx.simTick);
-            const std::int32_t rem =
-                carve_sphere(ctx.stack.layer(ctx.activeLayer), op,
-                             ctx.carveScratch, ctx.carveResult);
-            if (rem > 0) carve_settle(ctx, op.seed);
-            for (const CarvedVoxel& v : ctx.carveResult.destroyed)
-                st.carveProbeAtoms.emplace_back(place_of_index(v.cell, v.bit).key, v.mat);
-            std::fprintf(stderr,
-                         "[carve-probe] hit %llu at "
-                         "(%.1f,%.1f,%.1f) removed %d (det %zu, "
-                         "tracked %zu)\n",
-                         static_cast<unsigned long long>(hi), op.x, op.y, op.z,
-                         rem, ctx.carveResult.detached.size(),
-                         st.carveProbeAtoms.size());
-        }
-        const bool checkNow = st.carveProbeInit &&
-                              ((ctx.simTick >= 330 && ctx.simTick < 850 &&
-                                ((ctx.simTick - 330) % 60u) == 0u) ||
-                               ctx.simTick == 1000);
-        if (checkNow && !st.carveProbeAtoms.empty()) {
-            World& pw = ctx.stack.layer(ctx.activeLayer);
-            const SubField<CellType>* pf =
-                pw.subfields().find<CellType>(kSubMaterialName);
-            int solidAgain = 0, mobileNow = 0;
-            CellType firstMat = 0;
-            for (auto& [k, was] : st.carveProbeAtoms) {
-                (void)was;
-                const std::size_t ci = place_cell(Place{k});
-                const int bit = place_atom(Place{k});
-                const CellType* pg = pf ? pf->page(ci) : nullptr;
-                CellType m = kCellAir;
-                if (pg)
-                    m = pg[bit];
-                else {
-                    const CellType base = pw.grid().types()[ci];
-                    const SubMask& mk = pw.grid().masks()[ci];
-                    if (mk.test(bit))
-                        m = base;
-                    else if (mk.empty() && material_is_medium(base))
-                        m = base;
-                }
-                if (m == kCellAir) continue;
-                if (material_is_medium(m))
-                    ++mobileNow;
-                else {
-                    ++solidAgain;
-                    if (!firstMat) firstMat = m;
-                }
-            }
-            std::fprintf(
-                stderr,
-                "[carve-probe] tick %llu: %zu atoms -> "
-                "mobile %d, SOLID AGAIN %d%s%s\n",
-                static_cast<unsigned long long>(ctx.simTick),
-                st.carveProbeAtoms.size(), mobileNow, solidAgain,
-                solidAgain ? " мат " : "",
-                solidAgain ? kMatNames[static_cast<int>(firstMat)] : "");
-            if (ctx.simTick == 1000) {
-                if (ctx.syncSeam) ctx.syncSeam(ctx.cbUser, ctx.activeLayer, true);
-                const bool ok =
-                    ctx.voxelMirror.verify(ctx.stack.layer(ctx.activeLayer));
-                std::fprintf(stderr, "[carve-probe] mirror verify: %s\n",
-                             ok ? "OK" : "DIVERGED");
-            }
-        }
-    }
-
-    if (ctx.consoleCtx.carveRadius > 0.0f && ctx.reg.valid(ctx.player)) {
+    if (ctx.consoleCtx.carveEnergy > 0.0f && ctx.reg.valid(ctx.player)) {
         const vec3 ppos = ctx.reg.get<Transform>(ctx.player).pos;
         const auto& camTag = ctx.reg.get<Controller>(ctx.player);
         const vec3 fwd = camera_forward(
@@ -644,15 +550,13 @@ void step_console_paint_and_carve(ConsoleShellState& st, ConsoleShellCtx& ctx) {
             steer_frame_of(
                 &ctx.stack.layer(ctx.reg.get<Transform>(ctx.player).layer)
                      .gravity()));
-        const float reach = 1.0f + ctx.consoleCtx.carveRadius;
         CarveOp op;
-        op.x = ppos.x + fwd.x * reach;
-        op.y = ppos.y + fwd.y * reach;
-        op.z = ppos.z + fwd.z * reach;
-        op.radius = ctx.consoleCtx.carveRadius;
-        op.power = static_cast<std::uint16_t>(ctx.consoleCtx.carvePower);
+        op.x = ppos.x + fwd.x;
+        op.y = ppos.y + fwd.y;
+        op.z = ppos.z + fwd.z;
+        op.energy = ctx.consoleCtx.carveEnergy;
         op.seed = static_cast<std::uint32_t>(ctx.simTick);
-        ctx.consoleCtx.carveRadius = 0.0f;
+        ctx.consoleCtx.carveEnergy = 0.0f;
         const auto ctSite = std::chrono::steady_clock::now();
         const auto ct0 = std::chrono::steady_clock::now();
         const std::int32_t removed =

@@ -576,34 +576,20 @@ std::uint32_t complete_fasttravel(const ConsoleContext& ctx, int argIndex,
 
 bool cmd_carve(ConsoleContext& ctx, int argc, const char* const* argv,
                char* out, std::size_t cap) {
-    float radius = 1.0f;
-    long power = 256; // one certain concrete voxel per roll at the centre
-    if (argc >= 2) {
-        char* end = nullptr;
-        radius = std::strtof(argv[1], &end);
-        if (end == argv[1] || (end && *end) || !(radius > 0.0f)) {
-            if (out && cap)
-                std::snprintf(out, cap, "carve: '%s' is not a radius (metres)",
-                              argv[1]);
-            return false;
-        }
+    if (argc != 2) {
+        if (out && cap) std::snprintf(out, cap, "carve <joules>");
+        return false;
     }
-    if (argc >= 3) {
-        char* end = nullptr;
-        power = std::strtol(argv[2], &end, 10);
-        if (end == argv[2] || (end && *end) || power <= 0 || power > 0xFFFF) {
-            if (out && cap)
-                std::snprintf(out, cap,
-                              "carve: '%s' is not a power (1..65535)", argv[2]);
-            return false;
-        }
+    char* end = nullptr;
+    const float energy = std::strtof(argv[1], &end);
+    if (end == argv[1] || (end && *end) || !(energy > 0.0f) || !std::isfinite(energy)) {
+        if (out && cap)
+            std::snprintf(out, cap, "carve: '%s' is not an energy (joules)", argv[1]);
+        return false;
     }
-    if (radius > 8.0f) radius = 8.0f; // one carve, not a demolition service
-    ctx.carveRadius = radius;
-    ctx.carvePower = static_cast<std::uint32_t>(power);
+    ctx.carveEnergy = energy;
     if (out && cap)
-        std::snprintf(out, cap, "carve: r=%.2f m, power=%ld — next tick", radius,
-                      power);
+        std::snprintf(out, cap, "carve: %.0f J — next tick", static_cast<double>(energy));
     return true;
 }
 
@@ -2164,8 +2150,8 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"ft", "ft <floor>", "alias of fasttravel", cmd_fasttravel,
                    complete_fasttravel});
 
-    ok &= con.add({"carve", "carve [radius] [power]",
-                   "blast a sphere out of the world ahead of the camera",
+    ok &= con.add({"carve", "carve <joules>",
+                   "release a strike of this energy ahead of the camera",
                    cmd_carve, nullptr});
     ok &= con.add({"sphere", "sphere <material> [radius_m]",
                    "spawn a sphere of any materials.csv row ahead of the camera",
