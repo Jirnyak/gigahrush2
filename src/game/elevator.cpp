@@ -296,42 +296,4 @@ RideResult cabin_arrive(Registry& reg, NpcPool& pool, FloorColumn& floors,
     return r;
 }
 
-RideResult ride_elevator(Registry& reg, NpcPool& pool, FloorColumn& floors,
-                         const FloorRegistry& registry, Entity rider,
-                         int fromFloor, int dir, std::uint8_t arrivalCoord,
-                         int landHub, const GravityFrame& fromFrame,
-                         const GravityFrame& dstFrame,
-                         Entity* outMovedBodies, std::uint32_t outMovedCap,
-                         std::uint32_t* outMovedWritten,
-                         NoiseField* noise) {
-    RideResult r;
-    r.player = rider;
-    r.floor = fromFloor;
-    if (outMovedWritten) *outMovedWritten = 0u;
-    if (rider == entt::null || !reg.valid(rider)) return r;
-    const Transform* tr = reg.try_get<const Transform>(rider);
-    if (!tr) return r;
-    r.layer = tr->layer;
-
-    const int dstFloor = fromFloor + dir;
-    const LayerId fromLayer = registry.layer_at(fromFloor);
-    const LayerId dstLayer = registry.layer_at(dstFloor);
-    if (dstFloor == fromFloor || dstLayer == kInvalidLayer ||
-        fromLayer == kInvalidLayer || fromLayer == dstLayer)
-        return r;
-
-    const CabinCell fromCabin =
-        ride_from_cell(reg, rider, landHub, arrivalCoord, fromFrame);
-    CabinCargo cargo;
-    if (!cabin_depart(reg, pool, fromFloor, fromLayer, fromCabin, fromFrame,
-                      landHub >= 0, rider, cargo, noise))
-        return r;
-    RideResult out = cabin_arrive(
-        reg, pool, floors, cargo, dstFloor, dstLayer,
-        ride_to_cell(fromCabin, landHub, arrivalCoord, dstFrame), dstFrame,
-        outMovedBodies, outMovedCap, outMovedWritten, noise);
-    out.player = rider;
-    return out;
-}
-
 } // namespace giga::game

@@ -719,87 +719,6 @@ void FloorStreamer::keep_only(LevelStack& stack, FloorRegistry& reg, Registry& e
     }
 }
 
-RideResult FloorStreamer::travel(LevelStack& stack, FloorRegistry& reg,
-                                 Registry& ecs, NpcPool& pool, Entity player,
-                                 int fromFloor, int dir, std::uint8_t arrivalCoord,
-                                 NpcId& playerId, std::uint64_t tick) {
-    RideResult r;
-    r.player = player;
-    r.floor = fromFloor;
-    if (auto* tr = ecs.try_get<Transform>(player)) r.layer = tr->layer;
-
-    const int dstFloor = next_labelled_floor(reg, fromFloor, dir);
-    if (dstFloor == fromFloor) return r; // end of the stack
-    return teleport(stack, reg, ecs, pool, player, fromFloor, dstFloor, arrivalCoord,
-                    playerId, tick);
-}
-
-RideResult FloorStreamer::ride_cabin(LevelStack& stack,
-                                     const FloorRegistry& reg, Registry& ecs,
-                                     NpcPool& pool, Entity rider, int fromFloor,
-                                     int toFloor, std::uint8_t arrivalCoord,
-                                     int landHub) {
-    RideResult r;
-    r.player = rider;
-    r.floor = fromFloor;
-    if (auto* tr = ecs.try_get<Transform>(rider)) r.layer = tr->layer;
-
-    if (toFloor == fromFloor) return r;
-    const LayerId fromLayer = reg.layer_at(fromFloor);
-    const LayerId dstLayer = reg.layer_at(toFloor);
-    if (fromLayer == kInvalidLayer || dstLayer == kInvalidLayer || column_ == nullptr ||
-        !stack.valid(fromLayer) || !stack.valid(dstLayer)) {
-        ++diag_.rideRejects;
-        std::fprintf(stderr,
-                     "[floor_stream] WARN ride_cabin(%d->%d): invalid layer (%u->%u)\n",
-                     fromFloor, toFloor, fromLayer, dstLayer);
-        return r;
-    }
-
-    const GravityFrame fromFrame =
-        steer_frame_of(&stack.layer(fromLayer).gravity());
-    const GravityFrame dstFrame =
-        steer_frame_of(&stack.layer(dstLayer).gravity());
-
-    constexpr std::uint32_t kMovedBufCap = 64u;
-    Entity movedBodies[kMovedBufCap];
-    std::uint32_t movedWritten = 0u;
-    RideResult ride = ride_elevator(ecs, pool, *column_, reg, rider, fromFloor,
-                                    toFloor - fromFloor, arrivalCoord, landHub,
-                                    fromFrame, dstFrame, movedBodies,
-                                    kMovedBufCap, &movedWritten);
-    if (!ride.moved) {
-        ++diag_.rideRejects;
-        return ride;
-    }
-
-    bool riderListed = false;
-    for (std::uint32_t i = 0u; i < movedWritten; ++i) {
-        add_body(reg, toFloor, movedBodies[i]);
-        if (movedBodies[i] == ride.player) riderListed = true;
-    }
-    if (ride.movedBodies > movedWritten) {
-        ++diag_.cabinOverflows;
-        std::fprintf(stderr,
-                     "[floor_stream] WARN ride_cabin(%d->%d): %u bodies exceeded cap %u\n",
-                     fromFloor, toFloor, ride.movedBodies, kMovedBufCap);
-        const ModuleId dstMod = reg.module_at(toFloor);
-        if (dstMod != kInvalidModule) {
-            auto& dstBodies = bodies_[dstMod];
-            for (auto e : ecs.view<const NpcRef, const Transform>()) {
-                if (ecs.get<const Transform>(e).layer != dstLayer) continue;
-                if (std::find(dstBodies.begin(), dstBodies.end(), e) ==
-                    dstBodies.end())
-                    dstBodies.push_back(e);
-                if (e == ride.player) riderListed = true;
-            }
-        }
-    }
-    if (!riderListed && ride.player != entt::null)
-        add_body(reg, toFloor, ride.player);
-    return ride;
-}
-
 bool FloorStreamer::cabin_depart(LevelStack& stack, const FloorRegistry& reg,
                                  Registry& ecs, const NpcPool& pool,
                                  Entity rider, int fromFloor, int hub,
@@ -841,34 +760,6 @@ RideResult FloorStreamer::cabin_arrive(LevelStack& stack,
     }
     if (!riderListed && ride.player != entt::null)
         add_body(reg, toFloor, ride.player);
-    return ride;
-}
-
-RideResult FloorStreamer::teleport(LevelStack& stack, FloorRegistry& reg,
-                                   Registry& ecs, NpcPool& pool, Entity player,
-                                   int fromFloor, int toFloor,
-                                   std::uint8_t arrivalCoord, NpcId& playerId,
-                                   std::uint64_t tick, int landHub) {
-    RideResult r;
-    r.player = player;
-    r.floor = fromFloor;
-    if (auto* tr = ecs.try_get<Transform>(player)) r.layer = tr->layer;
-
-    if (toFloor == fromFloor) return r;
-    if (reg.module_at(toFloor) == kInvalidModule) return r;
-
-    const bool wasResident = loaded(reg, toFloor);
-    const LoadResult loadRes =
-        ensure_loaded(stack, reg, ecs, pool, toFloor, playerId, tick);
-    if (loadRes.layer == kInvalidLayer) return r;
-    RideResult ride = ride_cabin(stack, reg, ecs, pool, player, fromFloor,
-                                 toFloor, arrivalCoord, landHub);
-    if (!ride.moved) {
-        if (!wasResident) unload(stack, reg, ecs, pool, toFloor);
-        return ride;
-    }
-
-    keep_only(stack, reg, ecs, pool, toFloor);
     return ride;
 }
 

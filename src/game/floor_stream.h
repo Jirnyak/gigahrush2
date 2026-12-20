@@ -36,8 +36,6 @@ struct LoadResult {
 struct StreamerDiagnostics {
     std::uint32_t slotExhaustions = 0;
     std::uint32_t duplicateSlotFrees = 0;
-    std::uint32_t rideRejects = 0;
-    std::uint32_t cabinOverflows = 0;
 };
 
 class FloorStreamer {
@@ -75,11 +73,6 @@ public:
     void keep_only(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
                    NpcPool& pool, int activeNumber);
 
-    RideResult travel(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
-                      NpcPool& pool, Entity player, int fromFloor, int dir,
-                      std::uint8_t arrivalCoord, NpcId& playerId,
-                      std::uint64_t tick);
-
     bool cabin_depart(LevelStack& stack, const FloorRegistry& reg,
                       Registry& ecs, const NpcPool& pool, Entity rider,
                       int fromFloor, int hub, std::uint8_t cabinCoord,
@@ -113,16 +106,6 @@ public:
     std::size_t free_slot_count() const { return freeSlots_.size(); }
 
 private:
-    RideResult ride_cabin(LevelStack& stack, const FloorRegistry& reg,
-                          Registry& ecs, NpcPool& pool, Entity rider,
-                          int fromFloor, int toFloor, std::uint8_t arrivalCoord,
-                          int landHub = -1);
-
-    RideResult teleport(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
-                        NpcPool& pool, Entity player, int fromFloor, int toFloor,
-                        std::uint8_t arrivalCoord, NpcId& playerId,
-                        std::uint64_t tick, int landHub = -1);
-
     LayerId alloc_slot();
     void free_slot(LayerId slot);
 

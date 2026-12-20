@@ -1025,10 +1025,6 @@ bool render_frame_present_and_shot(RenderFrameState& st, ShotCaptureState& shot,
             ++shot.liftLeg;
         }
     }
-    if (shot.rideDone < ctx.shotRide && shot.framesSeen % 420 == 0) {
-        if (ctx.doShotRide) ctx.doShotRide(ctx.cbUser);
-        ++shot.rideDone;
-    }
 
     if (shot.framesSeen < ctx.shotFrames || shot.saved) return false;
 

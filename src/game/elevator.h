@@ -59,15 +59,4 @@ RideResult cabin_arrive(Registry& reg, NpcPool& pool, FloorColumn& floors,
                         std::uint32_t* outMovedWritten = nullptr,
                         NoiseField* noise = nullptr);
 
-RideResult ride_elevator(Registry& reg, NpcPool& pool, FloorColumn& floors,
-                         const FloorRegistry& registry, Entity rider,
-                         int fromFloor, int dir, std::uint8_t arrivalCoord,
-                         int landHub = -1,
-                         const GravityFrame& fromFrame = regime_frame(GravityRegime::NegZ),
-                         const GravityFrame& dstFrame = regime_frame(GravityRegime::NegZ),
-                         Entity* outMovedBodies = nullptr,
-                         std::uint32_t outMovedCap = 0,
-                         std::uint32_t* outMovedWritten = nullptr,
-                         NoiseField* noise = nullptr);
-
 } // namespace giga::game

@@ -13,7 +13,6 @@ struct CliOptions {
     const char* shotPath = nullptr;
     int shotFrames = 600;
     int shotStep = 0;
-    int shotRide = 0;
     int shotFloor = 0;
     bool shotFloorWanted = false;
     int shotLift = 0;

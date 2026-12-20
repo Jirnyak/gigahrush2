@@ -235,7 +235,6 @@ int main(int argc, char** argv) {
     const char* shotPath = cli.shotPath;
     int shotFrames = cli.shotFrames;
     const int shotStep = cli.shotStep;
-    const int shotRide = cli.shotRide;
     const int shotLift = cli.shotLift;
     const bool shotLiftWanted = cli.shotLiftWanted;
     giga::app::ShotCaptureState shotState{};
@@ -1835,7 +1834,6 @@ int main(int argc, char** argv) {
             .antourageFalling = antourageFalling,
             .shotPath = shotPath,
             .shotFrames = shotFrames,
-            .shotRide = shotRide,
             .shotLift = shotLift,
             .shotLiftWanted = shotLiftWanted,
             .mirrorVerify = mirrorVerify,
@@ -1852,22 +1850,6 @@ int main(int argc, char** argv) {
                     (void)giga::app::start_lift_ride(cb->save, cb->lift, dst,
                                                      hub);
                     return cb->lift.phase == giga::app::LiftRide::Prebuilding;
-                },
-            .doShotRide =
-                [](void* u) {
-                    auto* cb = static_cast<FrameBridgeCb*>(u);
-                    game::NpcId pid =
-                        cb->save.reg.valid(cb->save.player)
-                            ? cb->save.reg.get<game::NpcRef>(cb->save.player).id
-                            : game::kInvalidNpc;
-                    giga::app::leave_current_floor(cb->save, cb->lift,
-                                                   cb->save.activeLayer);
-                    const game::RideResult r = cb->save.streamer.travel(
-                        cb->save.stack, cb->save.registry, cb->save.reg,
-                        cb->save.pool, cb->save.player, cb->save.currentFloor,
-                        -1, game::kArrivalCoord, pid, cb->save.simTick);
-                    (void)giga::app::arrive_after_ride(cb->save, cb->lift, r,
-                                                       -1);
                 }};
         giga::app::render_frame_prep_physics(renderState, rfCtx);
         if (giga::app::render_frame_record(renderState, rfCtx)) {
