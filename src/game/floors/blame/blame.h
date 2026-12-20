@@ -36,6 +36,9 @@ std::uint32_t blame_doorways(int number, std::uint32_t seed,
 struct FloorRooms;
 std::uint32_t blame_rooms(int number, std::uint32_t seed, FloorRooms& out);
 
+std::uint32_t blame_points(const World& world, int number, std::uint32_t seed,
+                           SpawnPoints& out);
+
 std::uint32_t blame_place(const FloorPlaceCtx& ctx);
 
 }

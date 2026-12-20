@@ -10,6 +10,7 @@
 #include "world/types.h"
 #include "world/world.h"
 
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <vector>
@@ -1716,17 +1717,24 @@ void generate_blame_floor(World& world, int number, std::uint32_t seed) {
     stamp_pylon_slits_and_grates(world, g, sm, nodes);
 }
 
-std::uint32_t blame_rooms(int number, std::uint32_t seed, FloorRooms& out) {
+namespace {
+
+struct BlRoomPlan {
+    RoomBox box;
+    std::uint16_t tags;
+    std::array<std::int16_t, kVerbCount> verbs;
+};
+
+void bl_room_plan(int number, std::uint32_t seed, std::vector<BlRoomPlan>& out) {
+    out.clear();
     Plan p;
     build_plan(p, seed, number);
     const int r = p.rot;
-    std::uint32_t n = 0u;
-    std::uint32_t idx = 0u;
     auto declare_zone = [&](const RoomBox& box, std::uint16_t tags,
                             const std::int16_t* verbs) {
-        const std::uint16_t owner =
-            floor_room_owner(seed, number, idx++, tags);
-        if (room_declare(out, &box, 1, tags, owner, verbs) != kNoRoom) ++n;
+        BlRoomPlan z{box, tags, {}};
+        for (std::size_t i = 0; i < kVerbCount; ++i) z.verbs[i] = verbs[i];
+        out.push_back(z);
     };
 
     static constexpr int kBastionCount = 4;
@@ -1793,7 +1801,287 @@ std::uint32_t blame_rooms(int number, std::uint32_t seed, FloorRooms& out) {
                 declare_zone(box, kRoomTagHermetic, zoneVerbs);
             }
         }
+}
+
+}
+
+std::uint32_t blame_rooms(int number, std::uint32_t seed, FloorRooms& out) {
+    std::vector<BlRoomPlan> plan;
+    bl_room_plan(number, seed, plan);
+    std::uint32_t n = 0u;
+    std::uint32_t idx = 0u;
+    for (const BlRoomPlan& z : plan) {
+        const std::uint16_t owner = floor_room_owner(seed, number, idx++, z.tags);
+        if (room_declare(out, &z.box, 1, z.tags, owner, z.verbs.data()) != kNoRoom) ++n;
+    }
     return n;
 }
 
+namespace {
+
+inline constexpr int kBlCellsPerDweller = 24;
+inline constexpr int kBlMobBlock = 32;
+inline constexpr int kBlMobTries = 64;
+inline constexpr int kBlMobsPerBlock = 2;
+inline constexpr int kBlMobLevelGap = 8;
+inline constexpr int kBlMobLiftClear = 8 + kFastShaftR;
+inline constexpr int kBlDwellerHalf = 2;
+inline constexpr int kBlDwellerHeight = 8;
+inline constexpr int kBlMobHeightCap = 16;
+inline constexpr int kBlMobMinSide = 4;
+inline constexpr int kBlMobMinHeight = 4;
+inline constexpr int kBlSupportMin = 12;
+
+struct BlFrame {
+    int up[3];
+    int ta[3];
+    int tb[3];
+    int axis;
+    int tanA;
+    int tanB;
+};
+
+BlFrame bl_frame() {
+    const GravityFrame g = regime_frame(kBlameGravity);
+    BlFrame f{};
+    f.up[g.axis] = g.upSign;
+    f.ta[g.tanA] = 1;
+    f.tb[g.tanB] = 1;
+    f.axis = g.axis;
+    f.tanA = g.tanA;
+    f.tanB = g.tanB;
+    return f;
+}
+
+struct BlAtom {
+    int v[3];
+};
+
+BlAtom bl_step(const BlAtom& a, const BlFrame& f, int i, int j, int k) {
+    BlAtom r{};
+    for (int d = 0; d < 3; ++d)
+        r.v[d] = a.v[d] + i * f.ta[d] + j * f.tb[d] + k * f.up[d];
+    return r;
+}
+
+bool bl_atom_solid(const MacroGrid& g, const BlAtom& a) {
+    const int n = kMacroDim * kSubDim;
+    const int ax = wrapi(a.v[0], n);
+    const int ay = wrapi(a.v[1], n);
+    const int az = wrapi(a.v[2], n);
+    const SubMask& m = g.mask(ax / kSubDim, ay / kSubDim, az / kSubDim);
+    const int bit = sub_bit(ax % kSubDim, ay % kSubDim, az % kSubDim);
+    return (m.words[bit / 64] >> (bit % 64)) & 1u;
+}
+
+bool bl_foot_air(const World& world, const BlAtom& a) {
+    const int n = kMacroDim * kSubDim;
+    const int ax = wrapi(a.v[0], n);
+    const int ay = wrapi(a.v[1], n);
+    const int az = wrapi(a.v[2], n);
+    return !bl_atom_solid(world.grid(), a) &&
+           sub_material_at(world, ax / kSubDim, ay / kSubDim, az / kSubDim,
+                           ax % kSubDim, ay % kSubDim, az % kSubDim) == kCellAir;
+}
+
+bool bl_supported(const MacroGrid& g, const BlFrame& f, const BlAtom& foot) {
+    int solid = 0;
+    for (int j = -2; j < 2; ++j)
+        for (int i = -2; i < 2; ++i)
+            if (bl_atom_solid(g, bl_step(foot, f, i, j, -1))) ++solid;
+    return solid >= kBlSupportMin;
+}
+
+bool bl_slab_clear(const MacroGrid& g, const BlFrame& f, const BlAtom& foot,
+                   int k, int half) {
+    for (int j = -half; j <= half; ++j)
+        for (int i = -half; i <= half; ++i)
+            if (bl_atom_solid(g, bl_step(foot, f, i, j, k))) return false;
+    return true;
+}
+
+int bl_clear_height(const MacroGrid& g, const BlFrame& f, const BlAtom& foot,
+                    int half, int cap) {
+    int h = 0;
+    while (h < cap && bl_slab_clear(g, f, foot, h, half)) ++h;
+    return h;
+}
+
+bool bl_dweller_fits(const World& world, const BlFrame& f, const BlAtom& foot) {
+    const MacroGrid& g = world.grid();
+    return bl_foot_air(world, foot) && bl_supported(g, f, foot) &&
+           bl_clear_height(g, f, foot, kBlDwellerHalf, kBlDwellerHeight) >=
+               kBlDwellerHeight;
+}
+
+std::uint16_t bl_mob_fit(const World& world, const BlFrame& f, const BlAtom& foot) {
+    const MacroGrid& g = world.grid();
+    if (!bl_foot_air(world, foot) || !bl_supported(g, f, foot)) return 0;
+    int bestW = 0;
+    int bestH = 0;
+    for (int w = 8; w >= kBlMobMinSide; w -= 2) {
+        const int h = bl_clear_height(g, f, foot, w / 2, kBlMobHeightCap);
+        if (h >= kBlMobMinHeight && w * w * h > bestW * bestW * bestH) {
+            bestW = w;
+            bestH = h;
+        }
+    }
+    return bestW == 0 ? std::uint16_t{0} : spawn_fit(bestW, bestH);
+}
+
+bool bl_cell_foot(const MacroGrid& g, const BlFrame& f, const int c[3], int cells,
+                  BlAtom& out) {
+    BlAtom a{};
+    for (int d = 0; d < 3; ++d)
+        a.v[d] = c[d] * kSubDim + (f.up[d] > 0 ? 0 : (f.up[d] < 0 ? kSubDim - 1 : 4));
+    for (int k = 0; k < cells * kSubDim; ++k) {
+        const BlAtom at = bl_step(a, f, 0, 0, k);
+        if (!bl_atom_solid(g, at) && bl_atom_solid(g, bl_step(at, f, 0, 0, -1))) {
+            out = at;
+            return true;
+        }
+    }
+    return false;
+}
+
+Place bl_place(const BlAtom& a) {
+    return place_of_atoms(a.v[0], a.v[1], a.v[2]);
+}
+
+bool bl_in_box(const RoomBox& b, const int c[3]) {
+    const int o[3] = {b.x, b.y, b.z};
+    const int s[3] = {b.sx, b.sy, b.sz};
+    for (int d = 0; d < 3; ++d)
+        if (wrapi(c[d] - o[d], kMacroDim) >= s[d]) return false;
+    return true;
+}
+
+bool bl_near_lift(int u, int v, int reach) {
+    for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
+        std::uint8_t hx8 = 0u, hy8 = 0u;
+        fast_hub_cell(hub, hx8, hy8);
+        const int du = wrap_delta(static_cast<int>(hx8), u, kMacroDim);
+        const int dv = wrap_delta(static_cast<int>(hy8), v, kMacroDim);
+        if (du >= -reach && du <= reach && dv >= -reach && dv <= reach) return true;
+    }
+    return false;
+}
+
+std::uint32_t bl_dweller_points(const World& world, const BlFrame& f,
+                                const std::vector<BlRoomPlan>& plan,
+                                std::uint32_t seed, SpawnPoints& out) {
+    std::uint32_t placed = 0;
+    std::vector<std::array<int, 3>> floorCells;
+    for (std::size_t r = 0; r < plan.size(); ++r) {
+        const RoomBox& b = plan[r].box;
+        const int o[3] = {b.x, b.y, b.z};
+        const int s[3] = {b.sx, b.sy, b.sz};
+        const int base = f.up[f.axis] > 0 ? o[f.axis] : o[f.axis] + s[f.axis] - 1;
+        const int span = s[f.axis] < 2 ? s[f.axis] : 2;
+        auto owned = [&](const int c[3]) {
+            if (!bl_in_box(b, c)) return false;
+            if (bl_near_lift(c[f.tanA], c[f.tanB], kFastShaftR)) return false;
+            for (std::size_t q = 0; q < r; ++q)
+                if (bl_in_box(plan[q].box, c)) return false;
+            return true;
+        };
+        floorCells.clear();
+        for (int j = 0; j < s[f.tanB]; ++j) {
+            for (int i = 0; i < s[f.tanA]; ++i) {
+                int c[3];
+                c[f.axis] = base;
+                c[f.tanA] = wrap_macro(o[f.tanA] + i);
+                c[f.tanB] = wrap_macro(o[f.tanB] + j);
+                if (owned(c)) floorCells.push_back({c[0], c[1], c[2]});
+            }
+        }
+        const int n = static_cast<int>(floorCells.size());
+        if (n == 0) continue;
+        const int quota = (n + kBlCellsPerDweller - 1) / kBlCellsPerDweller;
+        const int off = static_cast<int>(
+            hash_u32(seed ^ (static_cast<std::uint32_t>(r) * 0x9E3779B9u)) %
+            static_cast<std::uint32_t>(n));
+        for (int k = 0; k < quota; ++k) {
+            const int lo = k * n / quota;
+            const int hi = (k + 1) * n / quota;
+            for (int t = lo; t < hi; ++t) {
+                const std::array<int, 3>& cc = floorCells[static_cast<std::size_t>((off + t) % n)];
+                const int c[3] = {cc[0], cc[1], cc[2]};
+                BlAtom foot{};
+                if (!bl_cell_foot(world.grid(), f, c, span, foot)) continue;
+                int fc[3];
+                for (int d = 0; d < 3; ++d)
+                    fc[d] = wrapi(foot.v[d], kMacroDim * kSubDim) / kSubDim;
+                if (!owned(fc)) continue;
+                if (!bl_dweller_fits(world, f, foot)) continue;
+                if (spawn_point(out, bl_place(foot), SpawnWho::Resident)) ++placed;
+                break;
+            }
+        }
+    }
+    return placed;
+}
+
+std::uint32_t bl_mob_points(const World& world, const BlFrame& f,
+                            const std::vector<BlRoomPlan>& plan,
+                            std::uint32_t seed, SpawnPoints& out) {
+    std::uint32_t placed = 0;
+    const int blocks = kMacroDim / kBlMobBlock;
+    for (int bw = 0; bw < blocks; ++bw) {
+        for (int bv = 0; bv < blocks; ++bv) {
+            for (int bu = 0; bu < blocks; ++bu) {
+                int levels[kBlMobsPerBlock] = {};
+                int got = 0;
+                const std::uint32_t bh = hash_u32(
+                    seed ^ static_cast<std::uint32_t>((bw * blocks + bv) * blocks + bu) *
+                               0x85EBCA6Bu);
+                for (int t = 0; t < kBlMobTries && got < kBlMobsPerBlock; ++t) {
+                    const std::uint32_t h =
+                        hash_u32(bh ^ static_cast<std::uint32_t>(t) * 0x9E3779B9u);
+                    const int u = bu * kBlMobBlock + static_cast<int>(h % kBlMobBlock);
+                    const int v = bv * kBlMobBlock + static_cast<int>((h >> 8) % kBlMobBlock);
+                    if (bl_near_lift(u, v, kBlMobLiftClear)) continue;
+                    const int z0 = static_cast<int>((h >> 16) % kBlMobBlock);
+                    for (int dz = 0; dz < kBlMobBlock && got < kBlMobsPerBlock; ++dz) {
+                        const int z = bw * kBlMobBlock + (z0 + dz) % kBlMobBlock;
+                        bool near = false;
+                        for (int l = 0; l < got; ++l)
+                            if (std::abs(levels[l] - z) < kBlMobLevelGap) near = true;
+                        if (near) continue;
+                        int c[3];
+                        c[f.axis] = z;
+                        c[f.tanA] = u;
+                        c[f.tanB] = v;
+                        BlAtom foot{};
+                        if (!bl_cell_foot(world.grid(), f, c, 1, foot)) continue;
+                        bool inRoom = false;
+                        for (const BlRoomPlan& r : plan)
+                            if (bl_in_box(r.box, c)) {
+                                inRoom = true;
+                                break;
+                            }
+                        if (inRoom) continue;
+                        const std::uint16_t fit = bl_mob_fit(world, f, foot);
+                        if (fit == 0) continue;
+                        if (!spawn_point(out, bl_place(foot), SpawnWho::Mob, fit)) continue;
+                        ++placed;
+                        levels[got++] = z;
+                    }
+                }
+            }
+        }
+    }
+    return placed;
+}
+
+}
+
+std::uint32_t blame_points(const World& world, int number, std::uint32_t seed,
+                           SpawnPoints& out) {
+    std::vector<BlRoomPlan> plan;
+    bl_room_plan(number, seed, plan);
+    const BlFrame f = bl_frame();
+    return bl_dweller_points(world, f, plan, seed, out) +
+           bl_mob_points(world, f, plan, seed, out);
+}
 }
