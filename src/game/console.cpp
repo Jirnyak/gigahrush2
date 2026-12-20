@@ -1896,7 +1896,7 @@ bool cmd_npc(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         return false;
     }
     if (f == kFactionOwn) {
-        pool.faction(id) = kFactionOwn;
+        pool.set_faction(id, kFactionOwn);
         pool.brain(id) = kBrainOwn; // мозг «Своих» — профиль спавна
     }
 

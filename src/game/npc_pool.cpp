@@ -78,6 +78,7 @@ void NpcPool::init() {
 
     floorBuckets_.assign(static_cast<std::size_t>(kFloorSlots),
                          std::vector<NpcId>{});
+    floorFaction_ = {};
 }
 
 // ---- Горячая арена: шов воплощения ([npcs.md]) ----
@@ -229,6 +230,7 @@ void NpcPool::kill(NpcId id) {
     if (!valid(id)) return;
     // Повторное убийство дважды уменьшило бы alive_ и дважды поставило слот в очередь
     if (!(flags_[id] & NpcAlive)) return;
+    tally(id, -1);
     // NpcPlayer снимается и тут: смерть идёт мимо fold_back, иначе мёртвый остался бы «игроком»
     flags_[id] &=
         static_cast<std::uint8_t>(~(NpcAlive | NpcEmbodied | NpcPlayer));
@@ -247,6 +249,7 @@ void NpcPool::set_floor(NpcId id, std::int16_t label) {
     if (!valid(id)) return;
     const std::int16_t old = floor_[id];
     if (old == label) return;
+    tally(id, -1);
 
     const std::size_t oldSlot = bucket_slot(old);
     if (oldSlot < kInvalidBucketSlot) {
@@ -261,6 +264,7 @@ void NpcPool::set_floor(NpcId id, std::int16_t label) {
     }
 
     floor_[id] = label;
+    tally(id, +1);
 
     const std::size_t newSlot = bucket_slot(label);
     if (newSlot < kInvalidBucketSlot) {
@@ -596,6 +600,7 @@ bool NpcPool::load_rows(const std::uint8_t* bytes, std::size_t n) {
                 b.push_back(id);
             }
             floor_[id] = label;
+            tally(id, +1);
         } else {
             floor_[id] = label;
         }

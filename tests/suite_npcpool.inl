@@ -52,7 +52,7 @@ static void test_npcpool_all() {
         const NpcId a = pool.spawn();
         const NpcId keep = pool.spawn();      // a neighbour, to prove the blast radius
 
-        pool.faction(a) = 4;
+        pool.set_faction(a, 4);
         pool.hp(a) = 77;
         pool.rpg(a).level = 3; // вычисляемый максимум 102 — отличим от чистого листа
         pool.cx(a) = 11;

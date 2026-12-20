@@ -157,7 +157,7 @@ void birth_record(NpcPool& pool, NpcId id, const RecordBirth& b) {
     pool.sex(id) = b.sex;
     pool.height_mm(id) = b.heightMm;
     pool.look(id) = b.look;
-    pool.faction(id) = b.faction;
+    pool.set_faction(id, b.faction);
     pool.brain(id) = b.brain;
     RpgStats& sheet = pool.rpg(id);
     sheet = b.sheet;

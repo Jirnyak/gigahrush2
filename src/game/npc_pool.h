@@ -10,6 +10,7 @@
 
 #include "game/inventory.h"
 #include "game/brain_table.h"
+#include "game/faction.h"
 #include "game/rpg.h"
 #include "game/floor_registry.h"
 
@@ -252,9 +253,19 @@ public:
 
     bool load_rows(const std::uint8_t* bytes, std::size_t n);
 
-    std::uint8_t&  flags(NpcId id)   { return flags_[id]; }
-    std::uint16_t& faction(NpcId id) { return faction_[id]; }
+    std::uint8_t   flags(NpcId id) const { return flags_[id]; }
     std::uint16_t  faction(NpcId id) const { return faction_[id]; }
+    void set_faction(NpcId id, std::uint16_t f) {
+        if (!valid(id)) return;
+        tally(id, -1);
+        faction_[id] = f;
+        tally(id, +1);
+    }
+    std::uint16_t residents(std::int16_t label, std::uint16_t faction) const {
+        const std::size_t s = bucket_slot(label);
+        return s < kInvalidBucketSlot && faction < kFactionCount ? floorFaction_[s][faction]
+                                                                 : static_cast<std::uint16_t>(0);
+    }
     // Модуль — ИИ-мозг NPC: ключ modules.csv, фракция чертами не занимается.
     std::uint8_t&  brain(NpcId id)  { return brain_[id]; }
     std::uint8_t   brain(NpcId id) const { return brain_[id]; }
@@ -342,6 +353,12 @@ private:
     }
 
     void reset_row(NpcId id);
+    void tally(NpcId id, int delta) {
+        const std::size_t s = bucket_slot(floor_[id]);
+        const std::uint16_t f = faction_[id];
+        if (s >= kInvalidBucketSlot || f >= kFactionCount || (flags_[id] & NpcAlive) == 0) return;
+        floorFaction_[s][f] = static_cast<std::uint16_t>(floorFaction_[s][f] + delta);
+    }
 
     void push_free(NpcId id);
     NpcId pop_free();
@@ -396,6 +413,7 @@ private:
 
 
     std::vector<std::vector<NpcId>> floorBuckets_;
+    std::array<std::array<std::uint16_t, kFactionCount>, kFloorSlots> floorFaction_{};
     NpcColumn<std::uint32_t> slotInBucket_;
 
     static constexpr std::size_t kInvalidBucketSlot = static_cast<std::size_t>(kFloorSlots);
