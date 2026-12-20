@@ -252,10 +252,6 @@ LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
         return out;
     }
 
-    // Пересменка арены ([npcs.md]): все горячие строки возвращаются в холодные чанки (переписывание,
-    // не аллокация); новые резиденты свяжутся при воплощении — в embody(), через шов.
-    pool.arena_fold_all();
-
     LayerId slot = alloc_slot();
     if (slot == kInvalidLayer) {
         ++diag_.slotExhaustions;

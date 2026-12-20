@@ -154,21 +154,7 @@ enum NpcFlag : std::uint8_t {
 
 enum NpcSex : std::uint8_t { SexUnset = 0, SexMale = 1, SexFemale = 2 };
 
-// Горячая арена ([npcs.md]): кап АКТИВНОГО этажа = 2^14 тел; арена выделена ОДИН РАЗ при загрузке
-// игры, пересменка этажей только переписывает значения. Пустые слоты — норма: ёмкость от капа, не от населения.
-inline constexpr std::uint32_t kHotSlotBits = 14;
-inline constexpr std::uint32_t kHotSlots = 1u << kHotSlotBits; // 16 384
-// Маркер «не в арене» для idSlot_ (валидных слотов ровно kHotSlots)
-inline constexpr std::uint32_t kInvalidHotSlot = kHotSlots;
-
-// Бюджет воплощения: арена = kHotSlots × (inv 512 + rel 128 + имена 48 +
-// needs 16 + таблицы 2×4) ≈ 11,1 МиБ — один платёж при загрузке игры
-static_assert(kHotSlots * (sizeof(Inventory) + sizeof(Needs) +
-                           sizeof(std::array<Relationship, kRelSlots>) +
-                           2 * kNameLen + 2 * sizeof(NpcId)) <=
-                  12u * 1024u * 1024u,
-              "горячая арена дороже бюджета ~11,1 МиБ — проверить kHotSlots и "
-              "размеры строк ([npcs.md])");
+inline constexpr std::uint32_t kEmbodiedCap = 1u << 14;
 
 class NpcPool {
 public:
@@ -195,10 +181,18 @@ public:
     bool is_story(NpcId id) const { return valid(id) && (flags_[id] & NpcStory) != 0; }
     bool is_player(NpcId id) const { return valid(id) && (flags_[id] & NpcPlayer) != 0; }
 
-    void set_embodied(NpcId id, bool on) {
-        if (!valid(id)) return;
-        if (on) flags_[id] |= NpcEmbodied;
-        else    flags_[id] &= static_cast<std::uint8_t>(~NpcEmbodied);
+    bool set_embodied(NpcId id, bool on) {
+        if (!valid(id)) return false;
+        if (on == ((flags_[id] & NpcEmbodied) != 0)) return true;
+        if (on) {
+            if (embodied_ >= kEmbodiedCap) return false;
+            flags_[id] |= NpcEmbodied;
+            ++embodied_;
+        } else {
+            flags_[id] &= static_cast<std::uint8_t>(~NpcEmbodied);
+            --embodied_;
+        }
+        return true;
     }
     void set_story(NpcId id, bool on) {
         if (!valid(id)) return;
@@ -301,56 +295,25 @@ public:
     std::int32_t&  account(NpcId id)       { return account_[id]; }
     std::int32_t   account(NpcId id) const { return account_[id]; }
 
-    Inventory&     inventory(NpcId id) { return hot_or_cold_inv(id); }
+    Inventory&     inventory(NpcId id) { return inv_[id]; }
     // Const read side, same rule as faction() above: the equip decider scores
     // the bag without earning write access to it.
-    const Inventory& inventory(NpcId id) const { return hot_or_cold_inv(id); }
+    const Inventory& inventory(NpcId id) const { return inv_[id]; }
     // The survival clock. Canonical here, not on the entity, so it survives the
     // body swap an elevator ride performs ([needs.h]).
-    Needs&         needs(NpcId id)     { return hot_or_cold_needs(id); }
-    const Needs&   needs(NpcId id) const { return hot_or_cold_needs(id); }
+    Needs&         needs(NpcId id)     { return needs_[id]; }
+    const Needs&   needs(NpcId id) const { return needs_[id]; }
     const std::array<Relationship, kRelSlots>* relations_if_present(NpcId id) const;
-    bool has_names() const { return named_; }
+    bool has_names() const { return true; }
     bool set_relation(NpcId a, NpcId b, std::int16_t affinity,
                       RelKind kind = RelKind::None);
     NpcId find_relation(NpcId id, RelKind kind, bool requireAlive = true) const;
     const std::array<char, kNameLen>& name(NpcId id) const;
     const std::array<char, kNameLen>& surname(NpcId id) const;
 
-    // ---- Шов воплощения ([npcs.md]) ----
-    // Строки воплощённого тела живут в арене (канонический носитель); false — арена исчерпана.
-    bool arena_bind(NpcId id);
-    // Арена → холодная строка, слот освобождён (переписывание, не аллокация);
-    // для не связанного id — тиший no-op.
-    void arena_fold_back(NpcId id);
-    // Пересменка: вернуть ВСЕ горячие строки в холод (вызывается из
-    // ensure_loaded перед воплощением нового этажа).
-    void arena_fold_all();
-    std::uint32_t arena_used() const { return arenaUsed_; }
-    bool arena_bound(NpcId id) const { return idSlot_[id] != kInvalidHotSlot; }
-
 private:
-    std::array<Relationship, kRelSlots>& relations(NpcId id);
     template <class F>
     void for_each_column(F&& f);
-
-    // Двухъярусный доступ: связанный id читает/пишет арену, холодный — столбец
-    Inventory& hot_or_cold_inv(NpcId id) {
-        const std::uint32_t s = idSlot_[id];
-        return s != kInvalidHotSlot ? arenaInv_[s] : inv_[id];
-    }
-    const Inventory& hot_or_cold_inv(NpcId id) const {
-        const std::uint32_t s = idSlot_[id];
-        return s != kInvalidHotSlot ? arenaInv_[s] : inv_[id];
-    }
-    Needs& hot_or_cold_needs(NpcId id) {
-        const std::uint32_t s = idSlot_[id];
-        return s != kInvalidHotSlot ? arenaNeeds_[s] : needs_[id];
-    }
-    const Needs& hot_or_cold_needs(NpcId id) const {
-        const std::uint32_t s = idSlot_[id];
-        return s != kInvalidHotSlot ? arenaNeeds_[s] : needs_[id];
-    }
 
     void reset_row(NpcId id);
     void tally(NpcId id, int delta) {
@@ -385,22 +348,9 @@ private:
     NpcColumn<std::array<Relationship, kRelSlots>> rel_;
     NpcColumn<Inventory> inv_;
     NpcColumn<Needs> needs_;
-    bool named_ = false;
-    bool related_ = false;
-
-    // Горячая арена: плоские массивы на кап этажа, выделены ОДИН РАЗ в init(); заселение и пересменка
-    // только переписывают значения. Канонический носитель холодных строк, пока тело воплощено.
-    std::vector<Inventory> arenaInv_;
-    std::vector<Needs> arenaNeeds_;
-    std::vector<std::array<Relationship, kRelSlots>> arenaRel_;
-    std::vector<std::array<char, kNameLen>> arenaName_;
-    std::vector<std::array<char, kNameLen>> arenaSurname_;
-    std::vector<NpcId> slotId_;        // hot slot → NpcId (kInvalidNpc — пусто)
-    NpcColumn<std::uint32_t> idSlot_; // NpcId → hot slot (kInvalidHotSlot — холодный)
-    std::vector<std::uint32_t> arenaFree_; // стек свободных слотов, преаллокован
-    std::uint32_t arenaUsed_ = 0;
 
     std::uint32_t alive_ = 0;
+    std::uint32_t embodied_ = 0;
 
     NpcColumn<std::uint16_t> gen_;
 

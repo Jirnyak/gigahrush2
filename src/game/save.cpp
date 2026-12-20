@@ -1,6 +1,5 @@
 #include "game/save.h"
 
-#include <bit>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -408,31 +407,13 @@ bool validate_pool_blob(const std::vector<std::uint8_t>& blob) {
     if (blob.size() < kPoolHeadWire) return false;
     Reader hr(blob.data(), kPoolHeadWire);
     std::uint32_t count = 0u, recycled = 0u;
-    std::uint8_t recycle = 0u, colFlags = 0u;
+    std::uint8_t recycle = 0u;
     hr.u32(count);
     hr.u32(recycled);
     hr.u8(recycle);
-    hr.u8(colFlags);
     (void)recycled;
-    if (!hr.ok() || count > kNpcPoolSize || recycle > 1u ||
-        (colFlags & ~static_cast<std::uint8_t>(kPoolFlagNames | kPoolFlagRelations)) != 0u)
-        return false;
-    const bool names = (colFlags & kPoolFlagNames) != 0u;
-    const bool relations = (colFlags & kPoolFlagRelations) != 0u;
-    const std::size_t bitmapBytes =
-        relations ? (static_cast<std::size_t>(count) + 7) / 8 : 0u;
-    if (blob.size() < kPoolHeadWire + bitmapBytes) return false;
-    std::size_t relBlocks = 0;
-    for (std::size_t b = 0; b < bitmapBytes; ++b)
-        relBlocks += static_cast<std::size_t>(
-            std::popcount(blob[kPoolHeadWire + b]));
-    const std::size_t stride =
-        kPoolRowWire + (names ? kPoolNamesTailWire : 0u);
-    const std::size_t body = blob.size() - kPoolHeadWire - bitmapBytes;
-    if (body < relBlocks * kRelRowBlockWire) return false;
-    const std::size_t rowsBody = body - relBlocks * kRelRowBlockWire;
-    return rowsBody % stride == 0u &&
-           rowsBody / stride == static_cast<std::size_t>(count);
+    if (!hr.ok() || count > kNpcPoolSize || recycle > 1u) return false;
+    return blob.size() - kPoolHeadWire == static_cast<std::size_t>(count) * kPoolRowWire;
 }
 
 } // namespace
