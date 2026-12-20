@@ -2555,7 +2555,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
     return count;
 }
 
-bool kh_atom_solid(const MacroGrid& g, int ax, int ay, int az) {
+static bool kh_atom_solid(const MacroGrid& g, int ax, int ay, int az) {
     const int n = kMacroDim * kSubDim;
     ax = wrapi(ax, n);
     ay = wrapi(ay, n);
@@ -2565,14 +2565,14 @@ bool kh_atom_solid(const MacroGrid& g, int ax, int ay, int az) {
     return (m.words[bit / 64] >> (bit % 64)) & 1u;
 }
 
-bool kh_slab_free(const MacroGrid& g, int ax, int ay, int az, int w) {
+static bool kh_slab_free(const MacroGrid& g, int ax, int ay, int az, int w) {
     for (int dy = -w / 2; dy <= w / 2; ++dy)
         for (int dx = -w / 2; dx <= w / 2; ++dx)
             if (kh_atom_solid(g, ax + dx, ay + dy, az)) return false;
     return true;
 }
 
-std::uint16_t kh_free_box(const MacroGrid& g, int ax, int ay, int az) {
+static std::uint16_t kh_free_box(const MacroGrid& g, int ax, int ay, int az) {
     for (int w = 8; w >= 4; w -= 2) {
         int h = 0;
         while (h < 16 && kh_slab_free(g, ax, ay, az + h, w)) ++h;
