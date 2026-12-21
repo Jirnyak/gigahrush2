@@ -1255,10 +1255,7 @@ FloorUp core_world_up(Core& c, const SaveState& in) {
     if (up.player == entt::null) return up;
     if (seat != kInvalidNpc) sync_armour(f.reg, t.pool, f.player);
     t.crafting = in.craft;
-    if (in.kills != 0u)
-        f.reg.emplace_or_replace<PlayerMelee>(f.player, PlayerMelee{in.kills});
-    else if (f.reg.all_of<PlayerMelee>(f.player))
-        f.reg.remove<PlayerMelee>(f.player);
+    f.reg.emplace_or_replace<PlayerMelee>(f.player, PlayerMelee{in.kills});
     t.fastTravel = in.fastTravel;
     if (!f.triggers.load_journal(in.triggerJournal.data(), in.triggerJournal.size()))
         std::fprintf(stderr,
