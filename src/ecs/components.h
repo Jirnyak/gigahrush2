@@ -207,7 +207,6 @@ inline bool locked_now(const Registry& reg, Entity e, std::uint64_t tick) {
 
 struct StaticPropTag {};
 struct DynamicBodyTag {};
-struct PropMeshTag {};
 
 } // namespace giga
 
@@ -241,4 +240,3 @@ GIGA_ROW(giga::MoveLock);
 GIGA_ROW(giga::ActLock);
 GIGA_ROW(giga::StaticPropTag);
 GIGA_ROW(giga::DynamicBodyTag);
-GIGA_ROW(giga::PropMeshTag);

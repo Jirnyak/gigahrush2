@@ -632,7 +632,6 @@ Entity put_prop(Registry& reg, LayerId layer, PropId id,
     reg.emplace<PropFallMode>(prop, fall_mode_from_u8(d.fallMode));
     reg.emplace<Renderable>(prop, prop_renderable(d));
     reg.emplace<StaticPropTag>(prop);
-    reg.emplace<PropMeshTag>(prop);
     PropMesh mesh{};
     mesh.scale = vec3{static_cast<float>(d.sizeXMm) * 0.001f,
                       static_cast<float>(d.sizeYMm) * 0.001f,

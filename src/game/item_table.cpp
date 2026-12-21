@@ -6349,17 +6349,4 @@ const std::array<std::array<std::int16_t, kVerbCount>, kItemCount> kItemVerbs = 
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2400, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // copper_anchor_belt
 }};
 
-// --- Depth gating ---------------------------------------------------------
-
-std::uint8_t economy_band(int floorZ) {
-    const int a = floorZ < 0 ? -floorZ : floorZ;
-    // Bands widen with depth: the hub and its neighbours are E0, and only the
-    // extremes reach E4. Thresholds follow the reference's |z| brackets.
-    if (a <= 3) return 0;
-    if (a <= 10) return 1;
-    if (a <= 22) return 2;
-    if (a <= 38) return 3;
-    return 4;
-}
-
 } // namespace giga::game

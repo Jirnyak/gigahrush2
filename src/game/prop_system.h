@@ -39,7 +39,6 @@ inline Renderable prop_renderable(const PropDef& d) {
 
 using StaticPropTag  = giga::StaticPropTag;
 using DynamicBodyTag = giga::DynamicBodyTag;
-using PropMeshTag    = giga::PropMeshTag;
 
 
 struct PropMesh {

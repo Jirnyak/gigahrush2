@@ -69,14 +69,7 @@ void record_floor(RunLedger& led, int floorZ) {
     const std::int64_t best = led.deepestFloor < 0
                                   ? -static_cast<std::int64_t>(led.deepestFloor)
                                   : static_cast<std::int64_t>(led.deepestFloor);
-    if (a > best) {
-        led.deepestFloor = floorZ;
-        const int safeFloor =
-            floorZ == std::numeric_limits<int>::min()
-                ? std::numeric_limits<int>::max()
-                : floorZ;
-        led.deepestBand = economy_band(safeFloor);
-    }
+    if (a > best) led.deepestFloor = floorZ;
 }
 
 } // namespace giga::game

@@ -28,7 +28,6 @@ inline Atom sub_atom(const MacroGrid& grid, const ivec3& v, RaySees sees) {
         macro_index(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz));
     const int bit = sub_bit(sx, sy, sz);
     if (grid.masks()[ci].test(bit)) return Atom::Matter;
-    if (sees == RaySees::Matter) return Atom::Air;
     if (const SubMask* pin = grid.pinned(ci); pin != nullptr && pin->test(bit))
         return Atom::Pinned;
     if (sees != RaySees::Strike) return Atom::Air;

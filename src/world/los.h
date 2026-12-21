@@ -12,7 +12,7 @@ class SubField;
 
 
 
-enum class RaySees : std::uint8_t { Solid, Matter, Strike };
+enum class RaySees : std::uint8_t { Solid, Strike };
 
 struct SubRayHit {
     float t = 0.0f;             // параметр контакта вдоль [a,b], 0..1

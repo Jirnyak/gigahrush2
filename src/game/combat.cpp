@@ -1602,10 +1602,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, L
                                  (hIdx != 0 ? 0xB16B00B5u : 0u); // руки — разные роллы
             for (std::uint8_t i = 0; i < def->pellets; ++i) {
                 seed += 0x9e3779b9u;
-                std::uint32_t h = seed;
-                h ^= h >> 16; h *= 0x7feb352du;
-                h ^= h >> 15; h *= 0x846ca68bu;
-                h ^= h >> 16;
+                const std::uint32_t h = hash_u32(seed);
                 const float a =
                     static_cast<float>(h & 0xFFFFu) / 65535.0f * 6.2831853f;
                 const float r = static_cast<float>((h >> 16) & 0xFFFFu) / 65535.0f;

@@ -1,5 +1,6 @@
 #include "game/embody_player.h"
 
+#include "core/rng.h"
 #include "ecs/components.h"
 #include "game/body_const.h"
 #include "game/brain.h"
@@ -20,14 +21,8 @@ namespace {
 
 std::uint32_t reincarnate_mix(NpcId id, std::uint32_t runSeed,
                               std::uint32_t deathCount, NpcId prevNpc) {
-    std::uint32_t h = runSeed ^ (deathCount * 0x9E3779B9u) ^
-                      (prevNpc * 0x85EBCA6Bu) ^ (id * 0xC2B2AE35u);
-    h ^= h >> 16;
-    h *= 0x7FEB352Du;
-    h ^= h >> 15;
-    h *= 0x846CA68Bu;
-    h ^= h >> 16;
-    return h;
+    return hash_u32(runSeed ^ (deathCount * 0x9E3779B9u) ^ (prevNpc * 0x85EBCA6Bu) ^
+                    (id * 0xC2B2AE35u));
 }
 
 bool embodied_entity_blocked(const Registry* reg, const NpcPool& pool, NpcId id) {

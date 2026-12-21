@@ -206,7 +206,6 @@ void visit_header(Ar& ar, H& h) {
 template <class Ar, class L>
 void visit_ledger(Ar& ar, L& led) {
     ar.i32(led.deepestFloor);
-    ar.u8(led.deepestBand);
 }
 
 template <class Ar, class I>
@@ -448,7 +447,7 @@ const char* save_error_text(SaveError e) {
 static_assert(sizeof(SaveHeader) == kSaveHeaderWire,
               "SaveHeader happens to have no padding; if that changes, the wire size "
               "stays kSaveHeaderWire and only this assert needs relaxing");
-static_assert(kLedgerWire == 4 + 1);
+static_assert(kLedgerWire == 4);
 static_assert(kInventoryWire == 64 * 8);
 static_assert(kFastTravelWire == 32);
 // The wire size and the runtime footprint of the unlock set must not drift apart:
@@ -456,7 +455,7 @@ static_assert(kFastTravelWire == 32);
 static_assert(FastTravelState::wire_bytes() == kFastTravelWire);
 static_assert(kFactionWire == 64);
 static_assert(kSaveHeaderWire + kSaveFixedWire + kFactionWire ==
-              197 + kCraftingWire); // 72 + 61 + 64
+              196 + kCraftingWire); // 72 + 60 + 64
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 

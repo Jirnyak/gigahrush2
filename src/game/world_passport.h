@@ -11,7 +11,6 @@ inline constexpr std::uint32_t kMacroSeedStream = kDefaultWorldSeed ^ 0x9e3779b9
 
 struct RunLedger {
     std::int32_t deepestFloor = 0; // подписанный: подвал [-127, +127] — та половина, что важна
-    std::uint8_t deepestBand = 0;
     std::uint8_t runFlags = 0;
     std::uint16_t deathCount = 0;
 };

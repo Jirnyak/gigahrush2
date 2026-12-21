@@ -186,7 +186,4 @@ struct Pickup {
     std::uint16_t charge = kChargeNew;
 };
 
-// Economy band for a floor: driven by |floor|, like every other depth budget.
-std::uint8_t economy_band(int floorZ);
-
 } // namespace giga::game

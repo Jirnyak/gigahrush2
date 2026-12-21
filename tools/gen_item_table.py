@@ -493,20 +493,7 @@ constexpr std::uint8_t u8(ItemCategory v) { return static_cast<std::uint8_t>(v);
 
 """
 
-FOOTER = """// --- Depth gating ---------------------------------------------------------
-
-std::uint8_t economy_band(int floorZ) {
-    const int a = floorZ < 0 ? -floorZ : floorZ;
-    // Bands widen with depth: the hub and its neighbours are E0, and only the
-    // extremes reach E4. Thresholds follow the reference's |z| brackets.
-    if (a <= 3) return 0;
-    if (a <= 10) return 1;
-    if (a <= 22) return 2;
-    if (a <= 38) return 3;
-    return 4;
-}
-
-} // namespace giga::game
+FOOTER = """} // namespace giga::game
 """
 
 if __name__ == "__main__":
