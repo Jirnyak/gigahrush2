@@ -109,9 +109,6 @@ def use_effects(row, i, has_action, equip_slot, fx_index):
             die("row %d (%s): effect %r — не id строки data/effects.csv"
                 % (i, row["id"], t))
         n, r = fx_index[t]
-        if (r["per"] or "").strip():
-            die("row %d (%s): effect %r — закон листа (per), предмет его не называет"
-                % (i, row["id"], t))
         op = (r["op"] or "").strip()
         dur = (r["dur_ms"] or "").strip()
         if has_action:

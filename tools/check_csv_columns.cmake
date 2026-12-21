@@ -151,6 +151,8 @@ set(GIGA_CSV_COVERED
     # `effects.csv` (CANON S29, S34 З4, 2026-12-03) разобран тем же коммитом, что
     # родился: каждый столбец читает дверь эффекта ([game/effect.cpp]) или HUD.
     "effects.csv"
+    "attributes.csv"
+    "attr_laws.csv"
     # `perks.csv` (CANON S34 Б8, З5, 2026-12-03) — тем же коммитом: столбцы читают
     # свёртка величины, законы перка в rpg и консоль.
     "perks.csv"
@@ -291,8 +293,22 @@ set(GIGA_CSV_COLUMNS
     "effects.csv:value:LIVE:effect_factor"
     "effects.csv:dur_ms:LIVE:effect_apply"
     "effects.csv:when:LIVE:cond_holds_body"
-    "effects.csv:per:LIVE:sheet_quantity"
     "effects.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
+    "attributes.csv:id:GEN:имя атрибута — сверка порядка с enum Attr"
+    "attributes.csv:ru:LIVE:kAttrRu"
+    "attributes.csv:note:GEN:довод строки"
+    "attr_laws.csv:id:GEN:имя величины — индекс строки матрицы"
+    "attr_laws.csv:ru:LIVE:kAttrLawRu"
+    "attr_laws.csv:shape:LIVE:kAttrLaws"
+    "attr_laws.csv:str:LIVE:kAttrLaws"
+    "attr_laws.csv:agi:LIVE:kAttrLaws"
+    "attr_laws.csv:int:LIVE:kAttrLaws"
+    "attr_laws.csv:cha:LIVE:kAttrLaws"
+    "attr_laws.csv:wil:LIVE:kAttrLaws"
+    "attr_laws.csv:end:LIVE:kAttrLaws"
+    "attr_laws.csv:vit:LIVE:kAttrLaws"
+    "attr_laws.csv:spd:LIVE:kAttrLaws"
+    "attr_laws.csv:note:GEN:довод строки"
     "perks.csv:id:LIVE:kPerkIds"
     "perks.csv:name:LIVE:kPerkNames"
     "perks.csv:prev:LIVE:take_perk"

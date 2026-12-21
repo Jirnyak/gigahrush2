@@ -19,14 +19,11 @@ CSV — правда, сгенерированный заголовок комм
 (величина-бар, значение в единицах бара): срока у неё нет, в слот она не ложится,
 её исполняет дверь `effect_land@src/game/needs.h` в момент наложения. Вид величины
 (бар или множитель) судит компилятор: стена `effect_rows_lawful@src/game/effect.cpp`.
-Столбец `per` — атрибут листа (перечислитель `Attr` из rpg.h в нижнем регистре):
-строка с ним — закон листа «за очко», множитель op(значение × очки); носитель —
-сам лист (`sheet_quantity@src/game/rpg.cpp`), другой носитель её не называет.
 Операция `inv` — делитель 1/(1 + значение): убывающий закон не доходит до нуля.
 Операция `add` — сложение в атрибут (величины `str` … `spd`, восемь атрибутов листа):
 действующий атрибут — база листа плюс сложения носителей (перк, вещь, состояние),
-его читают все — законы листа «за очко» и условие. Значение целое, без `when` и без
-`per`; в атрибут другой операции нет.
+его читают все — законы кортежа (data/attr_laws.csv) и условие. Значение целое, без
+`when`; в атрибут другой операции нет.
 
 Номер строки — производное порядка CSV; ссылаются на строку по `id`
 (`hit_effects`/`aura_effects` в data/mobs.csv, `effects` в data/perks.csv). Номер
@@ -48,8 +45,7 @@ CSV_PATH = os.path.join(REPO, "data", "effects.csv")
 QUANTITY_H = os.path.join(REPO, "src", "game", "quantity.h")
 OUT_PATH = os.path.join(REPO, "src", "game", "effect_table.h")
 
-EXPECTED_COLS = ["id", "name", "quantity", "op", "value", "dur_ms", "when", "per",
-                 "note"]
+EXPECTED_COLS = ["id", "name", "quantity", "op", "value", "dur_ms", "when", "note"]
 
 TICK_HZ = int(re.search(r"kSimHz\s*=\s*(\d+)",
                         open(os.path.join(REPO, "src", "core", "tick.h"),
@@ -175,23 +171,9 @@ def main():
         if why:
             die("%s: when %s" % (eid, why))
         when_cpp = str(conds[when].index) if when else "kNoCond"
-        per = (r["per"] or "").strip()
-        if per:
-            if per not in attrs:
-                die("%s: per %r is not in Attr (%s)" % (eid, per, ", ".join(attrs)))
-            if op_name not in ("pct", "inv"):
-                die("%s: a sheet law scales a factor, op must be pct or inv, got %r"
-                    % (eid, op_name))
-            if op_name == "pct" and value < 0.0:
-                die("%s: falling sheet law %r — pct per point reaches zero, write inv"
-                    % (eid, value_text))
-            if dur_text or when:
-                die("%s: the sheet holds its laws for good, dur_ms and when must be "
-                    "empty" % eid)
-        per_cpp = str(attrs[per]) if per else "kPerNone"
         note = (r["note"] or "").strip()
-        defs.append("    EffectDef{Quantity::%s, EffectOp::%s, %rf, %du, %s, %s},  // %s%s"
-                    % (q_cpp, ops[op_name], value, dur_ticks, when_cpp, per_cpp, eid,
+        defs.append("    EffectDef{Quantity::%s, EffectOp::%s, %rf, %du, %s},  // %s%s"
+                    % (q_cpp, ops[op_name], value, dur_ticks, when_cpp, eid,
                        (": " + note) if note else ""))
         ids.append("    %s," % cpp_string(eid))
         names.append("    %s," % cpp_string(name))
@@ -222,7 +204,6 @@ def main():
             "\n"
             "using EffectId = std::uint16_t;\n"
             "inline constexpr EffectId kNoEffect = 0xFFFFu;\n"
-            "inline constexpr std::uint8_t kPerNone = 0xFF;\n"
             "inline constexpr std::size_t kEffectCount = %d;\n"
             "\n"
             "struct EffectDef {\n"
@@ -231,7 +212,6 @@ def main():
             "    float value;\n"
             "    std::uint32_t durTicks;\n"
             "    CondId when;\n"
-            "    std::uint8_t per;\n"
             "};\n"
             "\n"
             "inline constexpr std::array<EffectDef, kEffectCount> kEffectTable = {{\n"

@@ -5,25 +5,30 @@
 #include <cstdio>
 
 #include "core/rng.h"
+#include "game/attr_table.h"
 #include "game/verb_table.h"
 
 namespace giga::game {
 namespace {
 
-consteval bool sheet_laws_lawful() {
-    for (const EffectDef& d : kEffectTable)
-        if (d.per != kPerNone &&
-            (d.per >= kAttrCount || d.durTicks != 0 || d.when != kNoCond ||
-             (d.op != EffectOp::Pct && d.op != EffectOp::Inv) || quantity_is_bar(d.quantity)))
-            return false;
-    for (const PerkDef& p : kPerkTable)
-        for (const EffectId id : p.effects)
-            if (id < kEffectCount && kEffectTable[id].per != kPerNone) return false;
+static_assert(kAttrTupleWidth == kAttrCount, "кортеж матрицы законов — восемь атрибутов листа");
+
+consteval bool attr_laws_lawful() {
+    for (std::size_t q = 0; q < kQuantityCount; ++q) {
+        const AttrLaw& l = kAttrLaws[q];
+        if (l.shape != EffectOp::Pct && l.shape != EffectOp::Inv) return false;
+        bool any = false;
+        for (const float k : l.k) {
+            if (k < 0.0f) return false;
+            any = any || k > 0.0f;
+        }
+        const Quantity qq = static_cast<Quantity>(q);
+        if (any && (quantity_is_bar(qq) || quantity_is_attr(qq))) return false;
+    }
     return true;
 }
-static_assert(sheet_laws_lawful(),
-              "effects.csv: закон листа (per) — pct или inv в множитель, навсегда, без условия; "
-              "перк его не называет, носитель — лист");
+static_assert(attr_laws_lawful(),
+              "attr_laws.csv: отклик pct или inv, коэффициенты не меньше нуля, только множители");
 
 // Round-half-up into u16, the same shape `mob_table.cpp` uses.
 std::uint16_t round_u16(float v) {
@@ -84,7 +89,7 @@ float effect_factor(EffectId id, Quantity q) {
     if (id >= kEffectCount) return 1.0f;
     const EffectDef& d = kEffectTable[id];
     if ((d.op != EffectOp::Pct && d.op != EffectOp::Inv) || d.quantity != q ||
-        d.per != kPerNone || !std::isfinite(d.value))
+        !std::isfinite(d.value))
         return 1.0f;
     const float f = op_factor(d.op, d.value, 1.0f);
     if (!std::isfinite(f)) return 1.0f;
@@ -106,11 +111,10 @@ void held_attrs(const RpgStats* r, const EffectMask& held, float out[kAttrCount]
 }
 
 float laws_at(const float attrs[kAttrCount], Quantity q) {
-    float k = 1.0f;
-    for (const EffectDef& d : kEffectTable)
-        if (d.per < kAttrCount && d.quantity == q)
-            k *= op_factor(d.op, d.value, attrs[d.per]);
-    return k;
+    const AttrLaw& law = kAttrLaws[static_cast<std::size_t>(q)];
+    float s = 1.0f;
+    for (std::size_t a = 0; a < kAttrCount; ++a) s = std::fma(law.k[a], attrs[a], s);
+    return law.shape == EffectOp::Inv ? 1.0f / s : s;
 }
 
 } // namespace
@@ -335,13 +339,11 @@ bool spend_attr_point(RpgStats& r, Attr a, std::int16_t* hp) {
     --r.attrPoints;
     ++r.attr[slot];
 
-    if (a == Attr::Vit) credit_max_hp_gain(r, oldHpMax, hp);
-    if (a == Attr::Wil) {
-        const std::uint16_t newMax = max_psi(r);
-        const int gain = static_cast<int>(newMax) - static_cast<int>(oldPsiMax);
-        const int raised = static_cast<int>(r.psi) + (gain > 0 ? gain : 0);
-        r.psi = static_cast<std::uint16_t>(raised > newMax ? newMax : raised);
-    }
+    credit_max_hp_gain(r, oldHpMax, hp);
+    const std::uint16_t newMax = max_psi(r);
+    const int gain = static_cast<int>(newMax) - static_cast<int>(oldPsiMax);
+    const int raised = static_cast<int>(r.psi) + (gain > 0 ? gain : 0);
+    r.psi = static_cast<std::uint16_t>(raised > newMax ? newMax : raised);
     return true;
 }
 

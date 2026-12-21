@@ -81,7 +81,6 @@ void npc_spend_attrs(RpgStats& r, std::uint32_t seed, std::int16_t* hp = nullptr
 void npc_spend_perks(RpgStats& r, std::uint32_t seed, const PerkMask& allowed);
 static_assert(std::is_trivially_copyable_v<RpgStats>);
 
-static_assert(kPerNone >= kAttrCount);
 static_assert(static_cast<std::size_t>(Quantity::Count) - static_cast<std::size_t>(Quantity::Str) ==
               kAttrCount);
 static_assert(attr_quantity(static_cast<std::size_t>(Attr::Str)) == Quantity::Str &&

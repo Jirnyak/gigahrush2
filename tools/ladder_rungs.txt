@@ -155,6 +155,7 @@ object_ref          T    # адрес объекта: род, таблица, н
 look_table          T    # кодоген gen_look_table: «кто что носит» (И5в+г)
 damage_channel      T    # словарь каналов урона: номер, не закон
 effect_table        T    # кодоген gen_effect_table: строки effects.csv (S34 Б5)
+attr_table          T    # кодоген gen_attr_table: имена атрибутов и матрица «величина × атрибут» (BASIS 13)
 faction             T    # кодоген gen_faction_table: строки factions.csv и пары faction_relations.csv — не состояние
 floor_kind          T    # кодоген gen_floor_table: виды модулей и заявки этажей по строкам floors.csv
 interact_table      T

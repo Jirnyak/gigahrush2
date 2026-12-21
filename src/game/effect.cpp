@@ -30,7 +30,7 @@ consteval bool effect_rows_lawful() {
              d.value != static_cast<float>(static_cast<int>(d.value))))
             return false;
         if (d.op == EffectOp::Add &&
-            (!quantity_is_attr(d.quantity) || d.when != kNoCond || d.per != kPerNone ||
+            (!quantity_is_attr(d.quantity) || d.when != kNoCond ||
              d.value != static_cast<float>(static_cast<int>(d.value))))
             return false;
         if (d.op != EffectOp::Add && quantity_is_attr(d.quantity)) return false;
@@ -39,7 +39,7 @@ consteval bool effect_rows_lawful() {
 }
 static_assert(effect_rows_lawful(),
               "effects.csv: bar — только в величину-бар, мгновенно, без условия, HP целым в int16; "
-              "pct и inv — только в множитель; add — только в атрибут, целым, без условия и per");
+              "pct и inv — только в множитель; add — только в атрибут, целым, без условия");
 
 } // namespace
 

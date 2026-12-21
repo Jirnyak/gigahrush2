@@ -13,6 +13,7 @@
 #include "core/rng.h"
 #include "core/text.h"
 #include "core/tick.h"
+#include "game/attr_table.h"
 #include "game/body_const.h"
 #include "game/condition_table.h"
 #include "game/craft.h"
@@ -1224,66 +1225,25 @@ void move_cursor(int* sel, int count) {
 }
 
 const char* attr_name_ru(game::Attr a) {
-    switch (a) {
-        case game::Attr::Str: return "Сила";
-        case game::Attr::Agi: return "Ловкость";
-        case game::Attr::Int: return "Интеллект";
-        case game::Attr::Cha: return "Харизма";
-        case game::Attr::Wil: return "Воля";
-        case game::Attr::End: return "Выносливость";
-        case game::Attr::Vit: return "Живучесть";
-        case game::Attr::Spd: return "Скорость";
-        case game::Attr::Count: break;
-    }
-    return "?";
+    const std::size_t i = static_cast<std::size_t>(a);
+    return i < game::kAttrRu.size() ? game::kAttrRu[i] : "?";
 }
 
 void format_attr_law_ru(const game::RpgStats& r, game::Attr a, char* out, std::size_t cap) {
     if (!out || cap == 0) return;
-    switch (a) {
-        case game::Attr::Str: {
-            const float carryQ = game::sheet_laws(r, game::Quantity::Carry);
-            const float meleeQ = game::sheet_laws(r, game::Quantity::Melee);
-            const float forceQ = game::sheet_laws(r, game::Quantity::Force);
-            const float heavyQ = game::sheet_laws(r, game::Quantity::Heavycooldown);
-            const double kg = static_cast<double>(game::carry_capacity_g(carryQ)) / 1000.0;
-            std::snprintf(out, cap, "груз %.1f кг | урон ×%.2f | толчок ×%.2f | откат тяж. ×%.2f",
-                          kg, static_cast<double>(meleeQ),
-                          static_cast<double>(forceQ), static_cast<double>(heavyQ));
-            break;
-        }
-        case game::Attr::Agi:
-            std::snprintf(out, cap, "разброс ×%.2f | откат атак ×%.2f",
-                          static_cast<double>(game::sheet_laws(r, game::Quantity::Spread)),
-                          static_cast<double>(game::sheet_laws(r, game::Quantity::Cooldown)));
-            break;
-        case game::Attr::Int:
-            std::snprintf(out, cap, "опыт ×%.2f",
-                          static_cast<double>(game::sheet_laws(r, game::Quantity::Xp)));
-            break;
-        case game::Attr::Cha:
-            std::snprintf(out, cap, "торг и общение (баз. ×1.00)");
-            break;
-        case game::Attr::Wil:
-            std::snprintf(out, cap, "запас ПСИ ×%.2f",
-                          static_cast<double>(game::sheet_laws(r, game::Quantity::Psimax)));
-            break;
-        case game::Attr::End:
-            std::snprintf(out, cap, "расход нужд ×%.2f",
-                          static_cast<double>(game::sheet_laws(r, game::Quantity::Upkeep)));
-            break;
-        case game::Attr::Vit:
-            std::snprintf(out, cap, "запас ОЗ ×%.2f",
-                          static_cast<double>(game::sheet_laws(r, game::Quantity::Hpmax)));
-            break;
-        case game::Attr::Spd:
-            std::snprintf(out, cap, "скорость шага ×%.2f",
-                          static_cast<double>(game::sheet_laws(r, game::Quantity::Speed)));
-            break;
-        case game::Attr::Count:
-            out[0] = '\0';
-            break;
+    out[0] = '\0';
+    const std::size_t col = static_cast<std::size_t>(a);
+    if (col >= game::kAttrTupleWidth) return;
+    std::size_t pos = 0;
+    for (std::size_t q = 0; q < game::kQuantityCount; ++q) {
+        if (!(game::kAttrLaws[q].k[col] > 0.0f)) continue;
+        const int n = std::snprintf(
+            out + pos, cap - pos, "%s%s ×%.2f", pos == 0 ? "" : " | ", game::kAttrLawRu[q],
+            static_cast<double>(game::sheet_laws(r, static_cast<game::Quantity>(q))));
+        if (n <= 0 || static_cast<std::size_t>(n) >= cap - pos) break;
+        pos += static_cast<std::size_t>(n);
     }
+    if (pos == 0) std::snprintf(out, cap, "не меняет ни одной величины");
 }
 
 const char* quantity_label_ru(game::Quantity q) {
