@@ -399,6 +399,40 @@ float hand_lamp_light_at(const HandLamp& h, const vec3& p) {
     return std::max(spot, spill);
 }
 
+vec3 light_cell_centre(std::size_t ci) {
+    const std::size_t d = static_cast<std::size_t>(kLightVisDim);
+    return vec3{(static_cast<float>(ci % d) + 0.5f) * kLightVisCellM,
+                (static_cast<float>((ci / d) % d) + 0.5f) * kLightVisCellM,
+                (static_cast<float>(ci / (d * d)) + 0.5f) * kLightVisCellM};
+}
+
+float field_cell(const LightVisBake& b, std::size_t ci) {
+    const std::size_t stride = static_cast<std::size_t>(1u) + b.slots;
+    const std::uint32_t* c = b.cells.data() + ci * stride;
+    const std::uint32_t n = std::min(c[0], b.slots);
+    const vec3 at = light_cell_centre(ci);
+    float sum = 0.0f;
+    for (std::uint32_t k = 0; k < n; ++k) {
+        if ((c[1 + k] & kLampDilatedBit) != 0u) continue;
+        const std::uint32_t id = c[1 + k] & kLampIdMask;
+        if (id >= b.luxLamps.size()) continue;
+        sum += lamp_light_at(b.luxLamps[id], b.luxLevel[id], at);
+    }
+    return sum;
+}
+
+void field_fill(LightVisBake& b, const LightVisLamp* lamps, const float* levels,
+                std::size_t n) {
+    b.luxLamps.assign(lamps, lamps + n);
+    b.luxLevel.assign(n, 0.0f);
+    if (levels != nullptr) b.luxLevel.assign(levels, levels + n);
+    b.lux.assign(kLightVisCells, 0.0f);
+    const std::size_t stride = static_cast<std::size_t>(1u) + b.slots;
+    if (b.slots == 0u || b.cells.size() < kLightVisCells * stride) return;
+    for (std::size_t ci = 0; ci < kLightVisCells; ++ci)
+        if (b.cells[ci * stride] != 0u) b.lux[ci] = field_cell(b, ci);
+}
+
 } // namespace
 
 float light_at(const LightVisBake& vis, const LampTable& t, const MacroGrid& grid,
@@ -410,32 +444,34 @@ float light_at(const LightVisBake& vis, const LampTable& t, const MacroGrid& gri
         if (part > 0.0f && light_ray_passes(grid, h.pos, h.pos + wrap_delta3(h.pos, p, kWorldExtent)))
             sum += part;
     }
-    if (!vis.valid() || vis.slots == 0u) return sum;
-    const std::size_t stride = 1 + vis.slots;
-    if (vis.cells.size() < kLightVisCells * stride) return sum;
+    const std::size_t stride = static_cast<std::size_t>(1u) + vis.slots;
+    if (!vis.valid() || vis.slots == 0u || vis.lux.size() != kLightVisCells ||
+        vis.cells.size() < kLightVisCells * stride)
+        return sum;
     const vec3 wp = wrap_pos(p, kWorldExtent);
-    const std::uint32_t* c =
-        vis.cells.data() +
+    const std::size_t ci =
         light_vis_index(static_cast<int>(std::floor(wp.x / kLightVisCellM)),
                         static_cast<int>(std::floor(wp.y / kLightVisCellM)),
-                        static_cast<int>(std::floor(wp.z / kLightVisCellM))) *
-            stride;
+                        static_cast<int>(std::floor(wp.z / kLightVisCellM)));
+    sum += vis.lux[ci];
+    const std::uint32_t* c = vis.cells.data() + ci * stride;
     const std::uint32_t n = std::min(c[0], vis.slots);
-    const std::size_t lamps = std::min(t.lamps.size(), t.level.size());
+    const std::size_t known = std::min(vis.luxLamps.size(), t.level.size());
+    const vec3 at = light_cell_centre(ci);
     for (std::uint32_t k = 0; k < n; ++k) {
+        if ((c[1 + k] & kLampDilatedBit) != 0u) continue;
         const std::uint32_t id = c[1 + k] & kLampIdMask;
-        if (id >= lamps) continue;
-        const LightVisLamp& l = t.lamps[id];
-        const float part = lamp_light_at(l, t.level[id], p);
-        if (part > 0.0f && light_ray_passes(grid, l.pos, l.pos + wrap_delta3(l.pos, p, kWorldExtent)))
-            sum += part;
+        if (id >= known) continue;
+        const float dl = t.level[id] - vis.luxLevel[id];
+        if (dl != 0.0f && std::isfinite(dl))
+            sum += dl * lamp_light_at(vis.luxLamps[id], 1.0f, at);
     }
-    return sum;
+    return sum > 0.0f ? sum : 0.0f;
 }
 
 void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
-                           std::size_t lampCount, std::uint32_t slots,
-                           LightVisBake& out, int threads,
+                           const float* levels, std::size_t lampCount,
+                           std::uint32_t slots, LightVisBake& out, int threads,
                            const std::atomic<bool>* cancel) {
     const auto t0 = std::chrono::steady_clock::now();
     if (lamps == nullptr) lampCount = 0u;
@@ -585,6 +621,7 @@ void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
                           ? static_cast<float>(totalHits) /
                                 static_cast<float>(out.litCells)
                           : 0.0f;
+    field_fill(out, lamps, levels, lampCount);
     out.bakeMs = std::chrono::duration<float, std::milli>(
                      std::chrono::steady_clock::now() - t0)
                      .count();
@@ -639,7 +676,7 @@ std::uint64_t mix_lanes(std::uint64_t seed, const void* data,
 
 // Версия формата кэша: менять при ЛЮБОЙ правке алгоритма бейка или кодека —
 // ключ включает её, значит старые файлы просто перестают находиться.
-constexpr std::uint32_t kLightVisCacheVersion = 3; // v2: + хэш нагрузки
+constexpr std::uint32_t kLightVisCacheVersion = 4; // v2: + хэш нагрузки
 constexpr std::uint32_t kLightVisCacheMagic = 0x3143564Cu; // "LVC1" LE
 
 void put_u32(std::vector<std::uint8_t>& v, std::uint32_t x) {
@@ -691,7 +728,7 @@ struct Reader {
 } // namespace
 
 std::uint64_t light_vis_cache_key(const MacroGrid& grid,
-                                  const LightVisLamp* lamps,
+                                  const LightVisLamp* lamps, const float* levels,
                                   std::size_t lampCount, std::uint32_t slots) {
     static_assert(sizeof(LightVisLamp) == 7 * sizeof(float),
                   "LightVisLamp отрастил паддинг/поле — сырые байты таблицы "
@@ -706,6 +743,8 @@ std::uint64_t light_vis_cache_key(const MacroGrid& grid,
     if (lamps == nullptr) lampCount = 0u;
     if (lampCount > 0)
         h = mix_lanes(h, lamps, lampCount * sizeof(LightVisLamp));
+    if (lampCount > 0 && levels != nullptr)
+        h = mix_lanes(h, levels, lampCount * sizeof(float));
     h = (h ^ slots) * 0x9E3779B97F4A7C15ull;
     h = (h ^ lampCount) * 0x9E3779B97F4A7C15ull;
     return h;
@@ -741,6 +780,7 @@ void light_vis_cache_encode(const LightVisBake& b, std::uint64_t key,
         put_u32(out, static_cast<std::uint32_t>(c));
         put_u32(out, n);
         for (std::uint32_t k = 0; k < n; ++k) put_u32(out, src[1 + k]);
+        put_f32(out, b.lux.size() == kLightVisCells ? b.lux[c] : 0.0f);
         ++entries;
     }
     std::memcpy(out.data() + entriesAt, &entries, 4);
@@ -773,6 +813,7 @@ bool light_vis_cache_decode(const std::uint8_t* bytes, std::size_t len,
         return false;
     const std::size_t stride = static_cast<std::size_t>(1u) + slots;
     std::vector<std::uint32_t> cells(kLightVisCells * stride, 0);
+    std::vector<float> lux(kLightVisCells, 0.0f);
     for (std::uint32_t e = 0; e < entries; ++e) {
         const std::uint32_t c = r.u32();
         const std::uint32_t n = r.u32();
@@ -782,9 +823,12 @@ bool light_vis_cache_decode(const std::uint8_t* bytes, std::size_t len,
         if (dst[0] != 0u) return false;
         dst[0] = n;
         for (std::uint32_t k = 0; k < n; ++k) dst[1 + k] = r.u32();
+        lux[c] = r.f32();
+        if (!std::isfinite(lux[c])) return false;
     }
     if (!r.ok || r.left != 0) return false;
     out.cells = std::move(cells);
+    out.lux = std::move(lux);
     out.slots = slots;
     out.lampCount = lampCount;
     out.rMaxM = rMaxM;
@@ -970,6 +1014,7 @@ std::size_t light_vis_apply_patch(LightVisBake& live,
             live.maxPerCell = std::max(live.maxPerCell, count);
             ++changed;
             if (changedCells) changedCells->push_back(cell);
+            if (live.lux.size() == kLightVisCells) live.lux[cell] = field_cell(live, cell);
         }
     }
     return changed;

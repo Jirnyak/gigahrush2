@@ -999,8 +999,8 @@ void floor_up_doors_nav(Core& c, LayerId layer, int floor, const FloorRow& row,
     if (!restored) f.doorDirtyBuiltLayer = layer;
     floor_dress_lift_portals(f.reg, w, f.doors, floor, row.kind, row.seed, layer,
                              f.doorDirtyBuilt, !restored);
-    f.nav.set_light_table(f.lights.table.lamps.data(), f.lights.table.lamps.size(),
-                          kLightVisCellSlots, f.lights.tableGen);
+    f.nav.set_light_table(f.lights.table.lamps.data(), lamp_levels_of(f.lights.table),
+                          f.lights.table.lamps.size(), kLightVisCellSlots, f.lights.tableGen);
     f.nav.start_fresh(w.grid(), row.kind, floor, &f.rooms, w.gravity().regime, lightAsync,
                       &f.doors);
     f.navWaitFresh = !lightAsync;
@@ -1033,8 +1033,9 @@ std::uint32_t core_geometry_changed(Core& c, GeomWriter who, LayerId layer,
             bake_material_lights(w, f.lights.emitterField, f.lights.emitterClusters);
         lamp_table_rebuild(f.lights, f.reg, layer, false,
                            f.nav.light_table_baked_tag());
-        f.nav.set_light_table(f.lights.table.lamps.data(), f.lights.table.lamps.size(),
-                              kLightVisCellSlots, f.lights.tableGen);
+        f.nav.set_light_table(f.lights.table.lamps.data(), lamp_levels_of(f.lights.table),
+                              f.lights.table.lamps.size(), kLightVisCellSlots,
+                              f.lights.tableGen);
     }
     lap(&GeomDebtMs::light);
     if ((debt & kDebtRebake) != 0)

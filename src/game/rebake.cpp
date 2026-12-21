@@ -105,6 +105,7 @@ struct RebakeSection {
 
     static void snap_light(Self& s) {
         s.lampsSnap_ = s.lampsLive_;
+        s.levelsSnap_ = s.levelsLive_;
         s.lightSlotsSnap_ = s.lightSlots_;
         s.lightTableGenSnap_ = s.lightTableGen_;
         s.lightTableTagSnap_ = s.lightTableTag_;
@@ -127,12 +128,17 @@ struct RebakeSection {
         if (fresh && (s.lightCacheLoad_ || s.lightCacheStore_)) {
             const auto tKey = Clock::now();
             cacheKey = light_vis_cache_key(*s.shadowGrid_, s.lampsSnap_.data(),
-                                           s.lampsSnap_.size(), s.lightSlotsSnap_);
+                                           s.levelsSnap_.data(), s.lampsSnap_.size(),
+                                           s.lightSlotsSnap_);
             keyMs = ms_between(tKey, Clock::now());
         }
         if (fresh && s.lightCacheLoad_ && !cancelled(s)) {
             const auto tLoad = Clock::now();
             cached = s.lightCacheLoad_(cacheKey, s.pendingLight_);
+            if (cached) {
+                s.pendingLight_.luxLamps = s.lampsSnap_;
+                s.pendingLight_.luxLevel = s.levelsSnap_;
+            }
             if (cached && !cancelled(s))
                 std::fprintf(stderr,
                              "[lightvis] floor %d CACHED: %u lamps -> %u lit cells, "
@@ -143,8 +149,8 @@ struct RebakeSection {
         }
         if (!cached && !cancelled(s)) {
             bake_light_visibility(*s.shadowGrid_, s.lampsSnap_.data(),
-                                  s.lampsSnap_.size(), s.lightSlotsSnap_,
-                                  s.pendingLight_, threads, &s.cancel_);
+                                  s.levelsSnap_.data(), s.lampsSnap_.size(),
+                                  s.lightSlotsSnap_, s.pendingLight_, threads, &s.cancel_);
             if (!cancelled(s)) {
                 s.lightBaked_ = true;
                 if (fresh && s.lightCacheStore_)
@@ -353,10 +359,12 @@ void RebakeScheduler::join_worker() {
     running_ = false;
 }
 
-void RebakeScheduler::set_light_table(const LightVisLamp* lamps, std::size_t n,
-                                      std::uint32_t slots,
+void RebakeScheduler::set_light_table(const LightVisLamp* lamps, const float* levels,
+                                      std::size_t n, std::uint32_t slots,
                                       std::uint32_t tableGen) {
     lampsLive_.assign(lamps, lamps + n);
+    levelsLive_.assign(n, 0.0f);
+    if (levels != nullptr) levelsLive_.assign(levels, levels + n);
     lightSlots_ = slots;
     lightTableTag_ = tableGen;
     ++lightTableGen_;

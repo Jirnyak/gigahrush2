@@ -47,7 +47,7 @@ public:
     RebakeScheduler(const RebakeScheduler&) = delete;
     RebakeScheduler& operator=(const RebakeScheduler&) = delete;
 
-    void set_light_table(const LightVisLamp* lamps, std::size_t n,
+    void set_light_table(const LightVisLamp* lamps, const float* levels, std::size_t n,
                          std::uint32_t slots, std::uint32_t tableGen);
 
     void set_light_cache(
@@ -153,6 +153,8 @@ private:
     const MacroGrid* liveGrid_ = nullptr;
     LightVisBake lightVis_;
     std::vector<LightVisLamp> lampsLive_;
+    std::vector<float> levelsLive_;
+    std::vector<float> levelsSnap_;
     std::function<bool(std::uint64_t, LightVisBake&)> lightCacheLoad_;
     std::function<void(std::uint64_t, const LightVisBake&)> lightCacheStore_;
     std::uint32_t lightSlots_ = 0;

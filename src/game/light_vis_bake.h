@@ -59,6 +59,10 @@ struct LampTable {
     std::vector<HandLamp> hands;
 };
 
+inline const float* lamp_levels_of(const LampTable& t) {
+    return t.level.size() == t.lamps.size() ? t.level.data() : nullptr;
+}
+
 // CMake вычитывает эту строку в GIGA_LAMP_DILATED_BIT шейдера — имя и форму не менять
 inline constexpr std::uint32_t kLampDilatedBit = 0x80000000u;
 inline constexpr std::uint32_t kLampIdMask = kLampDilatedBit - 1u;
@@ -76,10 +80,15 @@ struct LightVisBake {
     // реально платит пиксель; сравнивать с meanPerCell (достижимых).
     float packedMeanPerCell = 0.0f;
     float bakeMs = 0.0f;
+    std::vector<float> lux;
+    std::vector<float> luxLevel;
+    std::vector<LightVisLamp> luxLamps;
 
     bool valid() const { return !cells.empty(); }
     std::size_t resident_bytes() const {
-        return cells.capacity() * sizeof(std::uint32_t);
+        return cells.capacity() * sizeof(std::uint32_t) +
+               (lux.capacity() + luxLevel.capacity()) * sizeof(float) +
+               luxLamps.capacity() * sizeof(LightVisLamp);
     }
 };
 
@@ -87,8 +96,8 @@ float light_at(const LightVisBake& vis, const LampTable& t, const MacroGrid& gri
                const vec3& p);
 
 void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
-                           std::size_t lampCount, std::uint32_t slots,
-                           LightVisBake& out, int threads = 0,
+                           const float* levels, std::size_t lampCount,
+                           std::uint32_t slots, LightVisBake& out, int threads = 0,
                            const std::atomic<bool>* cancel = nullptr);
 
 // FNV-1a содержимого клеток — пин воспроизводимости (GIGA_LIGHT_VIS_PIN,
@@ -96,7 +105,7 @@ void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
 std::uint64_t light_vis_fnv(const LightVisBake& b);
 
 std::uint64_t light_vis_cache_key(const MacroGrid& grid,
-                                  const LightVisLamp* lamps,
+                                  const LightVisLamp* lamps, const float* levels,
                                   std::size_t lampCount, std::uint32_t slots);
 void light_vis_cache_encode(const LightVisBake& b, std::uint64_t key,
                             std::vector<std::uint8_t>& out);
