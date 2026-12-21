@@ -604,7 +604,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     (void)slot_continue(ctx.floorIo.saveSlot);
     clear_transient_ui_and_world(ctx, lift);
 
-    mask_churn_report(ctx.prof.maskChurn, ctx.prof.maskChurnFloor);
     ctx.bus.clear();
 
     ctx.streamer.keep_only(ctx.stack, ctx.registry, ctx.reg, ctx.pool,

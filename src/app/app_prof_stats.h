@@ -7,7 +7,6 @@
 
 #include "game/geom_writer.h"
 #include "game/guide.h"
-#include "game/mask_churn.h"
 
 namespace giga::gpu {
 class VoxelMirror;
@@ -50,15 +49,12 @@ float march_measure_mode();
 float march_fog_mul();
 float carve_ms_since(std::chrono::steady_clock::time_point t0);
 
-void mask_churn_report(game::MaskChurn& churn, int floor);
 void regrow_check(std::vector<RegrowAtom>& ring, std::uint32_t& verifies,
                   World& w, gpu::VoxelMirror& mirror, const char* where,
                   std::uint64_t tick);
 
 struct AppProfState {
     CarveTiming carveT{};
-    game::MaskChurn maskChurn{};
-    int maskChurnFloor = 0;
 
     std::uint64_t edgeHeld = 0;
     std::uint64_t edgePrinted = 0;

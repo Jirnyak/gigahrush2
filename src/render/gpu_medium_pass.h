@@ -263,8 +263,6 @@ public:
     std::uint32_t apply_seq() const noexcept { return applySeq_; }
     std::uint32_t apply_cmp_only() const noexcept { return applyCmpOnly_; }
     std::uint32_t apply_copied() const noexcept { return applyCopied_; }
-    std::uint32_t apply_bits_laid() const noexcept { return applyBitsLaid_; }
-    std::uint32_t apply_bits_gone() const noexcept { return applyBitsGone_; }
     std::uint32_t apply_lazy() const noexcept { return applyLazy_; }
     std::uint32_t apply_skip_fresh() const noexcept { return applySkipFresh_; }
 
@@ -276,8 +274,6 @@ private:
     std::uint32_t applySeq_ = 0;
     std::uint32_t applyCmpOnly_ = 0;
     std::uint32_t applyCopied_ = 0;
-    std::uint32_t applyBitsLaid_ = 0;
-    std::uint32_t applyBitsGone_ = 0;
     std::uint32_t applyLazy_ = 0;
     std::uint32_t applySkipFresh_ = 0;
     bool wakeCapHit_ = false;

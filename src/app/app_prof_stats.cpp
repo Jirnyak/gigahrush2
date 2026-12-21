@@ -225,25 +225,6 @@ float carve_ms_since(std::chrono::steady_clock::time_point t0) {
         .count();
 }
 
-void mask_churn_report(game::MaskChurn& churn, int floor) {
-    if (churn.records == 0) return;
-    const game::MaskChurnSummary cs = game::mask_churn_summary(churn);
-    std::fprintf(stderr,
-                 "[sreda] этаж %d, маски от автомата: клетко-записей %llu, "
-                 "разных клеток %u, колонн %u (сквозных, от %d слоёв: %u), "
-                 "слоёв вдоль низа занято %u из %d | поток: первая половина "
-                 "окон %u, вторая %u | битов улеглось %llu / %llu, ушло %llu "
-                 "/ %llu (те же половины)\n",
-                 floor, static_cast<unsigned long long>(cs.records), cs.cells,
-                 cs.columns, game::kChurnThroughDepths, cs.through,
-                 cs.depthsUsed, kMacroDim, cs.flowFirst, cs.flowLast,
-                 static_cast<unsigned long long>(cs.laidFirst),
-                 static_cast<unsigned long long>(cs.laidLast),
-                 static_cast<unsigned long long>(cs.goneFirst),
-                 static_cast<unsigned long long>(cs.goneLast));
-    churn = game::MaskChurn{};
-}
-
 void regrow_check(std::vector<RegrowAtom>& ring, std::uint32_t& verifies,
                   World& w, gpu::VoxelMirror& mirror, const char* where,
                   std::uint64_t tick) {

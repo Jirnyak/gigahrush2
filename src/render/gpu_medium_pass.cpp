@@ -797,7 +797,6 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
     applyCarried_ = carried;
     ++applySeq_;
     applyCmpOnly_ = applyCopied_ = applyLazy_ = applySkipFresh_ = 0;
-    applyBitsLaid_ = applyBitsGone_ = 0;
     const auto applyLoopT0 = std::chrono::steady_clock::now();
     for (std::uint32_t i = 0; i < count; ++i) {
         const std::uint32_t word = list[kListHeader + i];
@@ -904,12 +903,6 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
                 changedPages->push_back(ci);
         }
         if (!maskSame) {
-            for (std::size_t k = 0; k < kSubMaskWords; ++k) {
-                applyBitsLaid_ += static_cast<std::uint32_t>(
-                    std::popcount(incoming.words[k] & ~m.words[k]));
-                applyBitsGone_ += static_cast<std::uint32_t>(
-                    std::popcount(m.words[k] & ~incoming.words[k]));
-            }
             m = incoming;
             if (changedMasks) changedMasks->push_back(ci);
         }

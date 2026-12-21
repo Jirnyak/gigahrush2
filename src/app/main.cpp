@@ -109,7 +109,6 @@
 #include "game/interactor.h"
 #include "game/prop_system.h"
 #include "game/geom_writer.h"
-#include "game/mask_churn.h"
 #include "game/body_pose.h"
 #include "game/body_pose_step.h"
 #include "game/look.h"
@@ -188,15 +187,10 @@ using giga::app::soak_log;
 
 static giga::app::AppProfState g_prof;
 static CarveTiming& g_carveT = g_prof.carveT;
-static game::MaskChurn& g_maskChurn = g_prof.maskChurn;
-static int& g_maskChurnFloor = g_prof.maskChurnFloor;
 static std::uint64_t& g_edgeHeld = g_prof.edgeHeld;
 static std::uint64_t& g_edgePrinted = g_prof.edgePrinted;
 static int& g_regrowWatch = g_prof.regrowWatch;
 
-inline void mask_churn_report(int floor) {
-    giga::app::mask_churn_report(g_prof.maskChurn, floor);
-}
 inline void regrow_check(World& w, gpu::VoxelMirror& mirror, const char* where,
                          std::uint64_t tick) {
     giga::app::regrow_check(g_prof.regrowRing, g_prof.regrowVerifies, w, mirror,
@@ -1242,21 +1236,6 @@ int main(int argc, char** argv) {
                 regrow_check(stack.layer(activeLayer), voxelMirror, "шов",
                              simTick);
             if (!mediumMaskChanged.empty()) {
-                {
-                    if (currentFloor != g_maskChurnFloor) {
-                        mask_churn_report(g_maskChurnFloor);
-                        g_maskChurnFloor = currentFloor;
-                    }
-                    const GravityFrame mf =
-                        steer_frame_of(&stack.layer(activeLayer).gravity());
-                    game::mask_churn_add(g_maskChurn, mediumMaskChanged.data(),
-                                         mediumMaskChanged.size(), mf.axis,
-                                         simTick);
-                    game::mask_churn_bits(g_maskChurn,
-                                          mediumPass.apply_bits_laid(),
-                                          mediumPass.apply_bits_gone(),
-                                          simTick);
-                }
                 (void)geometry_changed(
                     game::GeomWriter::Medium, activeLayer, mediumMaskChanged,
                     0x3ED1A000u);
@@ -1881,7 +1860,6 @@ int main(int argc, char** argv) {
 
     giga::app::shot_verify_on_exit(shotState, shotPath, shotFrames, device,
                                    renderer, exitCode);
-    mask_churn_report(g_maskChurnFloor);
     gpu::write_device_report(device, "на выходе");
 
     // Завершаем фоновые потоки записи и бейка ДО разрушения статиков и Vulkan.
