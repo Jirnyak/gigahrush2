@@ -67,7 +67,7 @@ SITUATIONS = [
 BACKGROUND = "AMBIENT"
 SPEECH_VERBS_CSV = os.path.join(REPO, "data", "speech_verbs.csv")
 
-# Societies of data/factions.csv in row order — the order of `enum class Faction`.
+# Societies of data/factions.csv in row order — the faction number is the row number.
 # ANY is the wildcard slot and sorts LAST within a situation, which is what lets
 # the runtime treat (specific, wildcard) as two ranges in a fixed order.
 with open(os.path.join(REPO, "data", "factions.csv"), encoding="utf-8", newline="") as _fh:

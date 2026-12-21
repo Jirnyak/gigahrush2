@@ -98,10 +98,7 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
                 row("Потеряно тел", val, crt::kAmber);
             }
             if (reincarnateReady) {
-                const char* hostFac =
-                    d.nextHostFaction < game::kFactionCount
-                        ? game::faction_name(static_cast<game::Faction>(d.nextHostFaction))
-                        : "";
+                const char* hostFac = game::faction_name(d.nextHostFaction);
                 std::snprintf(val, sizeof val, "%s, %s, этаж %d", d.nextHostName, hostFac,
                               d.nextHostFloor);
                 row("Новый носитель", val, crt::kPhosphor);

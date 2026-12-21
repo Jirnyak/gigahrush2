@@ -9,20 +9,9 @@
 
 namespace giga::game {
 
-enum class Faction : std::uint8_t {
-    Citizens = 0,
-    Liquidators,
-    Cultists,
-    Scientists,
-    Wild,
-    Party,
-    Bandits,
-    Own,
-    Count
-};
 inline constexpr std::size_t kFactionCount = 8;
 inline constexpr std::size_t kSocietyCount = 7;
-inline constexpr std::uint8_t kFactionOwn = static_cast<std::uint8_t>(Faction::Own);
+inline constexpr std::uint8_t kFactionOwn = 7;
 inline constexpr std::size_t kRelFactionCount = kFactionCount;
 
 inline vec3 faction_color(std::uint16_t faction, std::uint32_t jitterKey) {
@@ -44,34 +33,32 @@ inline vec3 faction_color(std::uint16_t faction, std::uint32_t jitterKey) {
     return vec3{clamp01(c.x + j), clamp01(c.y + j), clamp01(c.z + j)};
 }
 
-inline const char* faction_token(Faction f) {
-    switch (f) {
-        case Faction::Citizens: return "citizens";
-        case Faction::Liquidators: return "liquidators";
-        case Faction::Cultists: return "cultists";
-        case Faction::Scientists: return "scientists";
-        case Faction::Wild: return "wild";
-        case Faction::Party: return "party";
-        case Faction::Bandits: return "bandits";
-        case Faction::Own: return "own";
-        case Faction::Count: break;
-    }
-    return "?";
+inline const char* faction_token(std::uint16_t f) {
+    static constexpr const char* kText[kFactionCount] = {
+        "citizens",
+        "liquidators",
+        "cultists",
+        "scientists",
+        "wild",
+        "party",
+        "bandits",
+        "own",
+    };
+    return f < kFactionCount ? kText[f] : "?";
 }
 
-inline const char* faction_name(Faction f) {
-    switch (f) {
-        case Faction::Citizens: return "Жильцы";
-        case Faction::Liquidators: return "Ликвидаторы";
-        case Faction::Cultists: return "Культисты";
-        case Faction::Scientists: return "Научные";
-        case Faction::Wild: return "Дикие";
-        case Faction::Party: return "Партия";
-        case Faction::Bandits: return "Бандиты";
-        case Faction::Own: return "Свои";
-        case Faction::Count: break;
-    }
-    return "?";
+inline const char* faction_name(std::uint16_t f) {
+    static constexpr const char* kText[kFactionCount] = {
+        "Жильцы",
+        "Ликвидаторы",
+        "Культисты",
+        "Научные",
+        "Дикие",
+        "Партия",
+        "Бандиты",
+        "Свои",
+    };
+    return f < kFactionCount ? kText[f] : "?";
 }
 
 // граница включительна: строка диких — ровно −50, строгое < оставило бы ноль враждебных пар

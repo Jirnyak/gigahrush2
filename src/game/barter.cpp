@@ -66,11 +66,10 @@ bool place_taken(Inventory& to, const ItemSlot* items, int n) {
 
 } // namespace
 
-BarterTerms barter_terms_for(Faction who) {
-    const std::size_t f = static_cast<std::size_t>(who);
+BarterTerms barter_terms_for(std::uint16_t faction) {
     BarterTerms t;
     t.chargeMultE3 = e3(kBuyMult);
-    t.payMultE3 = kFactionSellMultE3[f < kFactionCount ? f : static_cast<std::size_t>(Faction::Citizens)];
+    t.payMultE3 = kFactionSellMultE3[faction < kFactionCount ? faction : 0u];
     return t;
 }
 

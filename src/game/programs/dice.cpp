@@ -77,14 +77,6 @@ std::int32_t dice_risk_profile(const Session& s, const DiceState& d, const NpcPo
         hash_u32(static_cast<std::uint32_t>(npc) * 0x9e3779b9u + 0x7f4a7c15u);
     std::int32_t risk = static_cast<std::int32_t>(trait % 5u) - 2;
     if (pool.valid(npc)) {
-        switch (pool.faction(npc)) {
-            case 0u: risk -= 1; break;
-            case 1u: break;
-            case 2u: risk += ((hash_u32(s.rng ^ trait) & 1u) != 0u) ? 2 : -1; break;
-            case 3u: risk = clamp_i32(risk, -1, 1); break;
-            case 4u: risk += 2; break;
-            default: break;
-        }
         const std::int64_t cash = inventory_money(pool.inventory(npc));
         const std::int64_t stake = d.stake > 0 ? static_cast<std::int64_t>(d.stake) : 1;
         if (cash <= stake * 2) {

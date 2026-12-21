@@ -12,8 +12,8 @@ data/floors.csv — строка «этаж N → модуль M»: `number`, `m
   `module` — папка src/game/floors/<module>/ с манифестом <module>.h; `ride_ms` — время перегона
   лифта по шахте этого этажа в мс (физический вывод в `note`). `start` = 1 ровно у одной строки — этаж старта новой игры.
   Начальные условия этажа (BASIS.md системы 28 и 30): `population` — сколько записей жителей раскатать
-  на этаж; `mix` — доли контроля фракций `Имя:вес|Имя:вес` по именам `Faction` (src/game/faction.h,
-  до `Own`), они же веса хозяев комнат; `tier` — тир этажа 0..255, одна ось с тиром строк мобов и предметов; `mobs` — сколько мобов на
+  на этаж; `mix` — доли контроля фракций `Имя:вес|Имя:вес` по именам строк-обществ
+  `data/factions.csv` в CamelCase), они же веса хозяев комнат; `tier` — тир этажа 0..255, одна ось с тиром строк мобов и предметов; `mobs` — сколько мобов на
   этаже при рождении мира; `value` — стоимость этажа, общий кошелёк режиссёра лута на все
   инвентари этажа; `age_lo`..`age_hi` — окно возраста раскатки.
 
@@ -42,7 +42,7 @@ MODULES_H = os.path.join(REPO, "src", "game", "floor_modules.h")
 EXPECTED_COLS = ["number", "module", "start", "ride_ms", "door", "shaft",
                  "population", "mix", "tier", "mobs", "value", "age_lo", "age_hi", "ru", "note"]
 MATERIALS_CSV = os.path.join(REPO, "data", "materials.csv")
-FACTION_H = os.path.join(REPO, "src", "game", "faction.h")
+FACTIONS_CSV = os.path.join(REPO, "data", "factions.csv")
 POOL_CAP = 1 << 20
 
 
@@ -63,14 +63,10 @@ def required(m):
 
 
 def societies():
-    text = open(FACTION_H, encoding="utf-8").read()
-    body = re.search(r"enum class Faction\s*:\s*std::uint8_t\s*\{(.*?)\};", text, re.S)
-    if not body:
-        die("src/game/faction.h: нет enum class Faction")
-    names = re.findall(r"^\s*([A-Z][A-Za-z]*)\b", body.group(1), re.M)
-    if "Own" not in names:
-        die("src/game/faction.h: в Faction нет Own — граница обществ")
-    return names[:names.index("Own")]
+    with open(FACTIONS_CSV, encoding="utf-8", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    return ["".join(p.capitalize() for p in r["id"].strip().split("_"))
+            for r in rows if r["society"].strip() == "1"]
 
 
 def cpp_string(s):
@@ -143,7 +139,7 @@ def main():
         for part in r["mix"].strip().split("|") if r["mix"].strip() else []:
             name, _, w = part.partition(":")
             if name not in socs:
-                die("строка %d: mix %r — нет общества %r в Faction (%s)"
+                die("строка %d: mix %r — нет общества %r в factions.csv (%s)"
                     % (i, r["mix"], name, ", ".join(socs)))
             k = socs.index(name)
             if weights[k]:
@@ -222,7 +218,7 @@ def main():
               "struct FloorClaimRow {\n    int number;\n    std::uint32_t population;\n"
               "    std::uint32_t mobs;\n    std::uint32_t value;\n    FloorKind kind;\n    std::uint8_t ageLo;\n    std::uint8_t ageHi;\n    std::uint8_t tier;\n"
               "    std::uint8_t mix[kSocietyCount];\n};\n"
-              "static_assert(kSocietyCount == %d, \"mix columns follow Faction up to Own\");\n" % len(socs) +
+              "static_assert(kSocietyCount == %d, \"mix columns follow society rows of factions.csv\");\n" % len(socs) +
               "static_assert(sizeof(FloorClaimRow) == %d, \"FloorClaimRow: %d bytes\");\n\n"
               % (claim_bytes, claim_bytes) +
               "inline constexpr std::size_t kFloorClaimCount = %d;\n" % len(claims) +

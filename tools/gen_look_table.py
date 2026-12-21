@@ -16,7 +16,7 @@ build_models.py); веса и цвета переехали оттуда сюд�
     любой), насыщенность, яркость;
   * data/silhouettes.csv, assets/models/looks.csv — сверка имён (ссылки по
     ИМЕНИ строки, неизвестное имя роняет генератор);
-  * src/game/faction.h    — порядок фракций (enum class Faction).
+  * data/factions.csv    — порядок фракций (номер строки).
 
 Что пишет:
   * src/game/look_table.h     — правила выбора (игра, `appearance_of`);
@@ -36,7 +36,7 @@ SETS_CSV = os.path.join(DATA, "palette_sets.csv")
 GAMUT_CSV = os.path.join(DATA, "faction_gamut.csv")
 SILS_CSV = os.path.join(DATA, "silhouettes.csv")
 LOOKS_CSV = os.path.join(REPO, "assets", "models", "looks.csv")
-FACTION_H = os.path.join(REPO, "src", "game", "faction.h")
+FACTIONS_CSV = os.path.join(DATA, "factions.csv")
 OUT_H = os.path.join(REPO, "src", "game", "look_table.h")
 OUT_GLSL = os.path.join(REPO, "shaders", "look_palette.glsl")
 
@@ -56,21 +56,8 @@ def rows_of(path):
 
 
 def factions():
-    with open(FACTION_H, encoding="utf-8") as fh:
-        src = fh.read()
-    m = re.search(r"enum class Faction\s*:\s*std::uint8_t\s*\{(.*?)\};", src, re.S)
-    if not m:
-        die("src/game/faction.h: enum class Faction не найден")
-    names = []
-    for line in m.group(1).splitlines():
-        line = line.split("//")[0].strip().rstrip(",")
-        if not line:
-            continue
-        name = line.split("=")[0].strip()
-        if name == "Count":
-            break
-        names.append(name)
-    return names
+    return ["".join(p.capitalize() for p in r["id"].strip().split("_"))
+            for r in rows_of(FACTIONS_CSV)]
 
 
 def flt(v, what):
@@ -114,7 +101,7 @@ def main():
             die("%s: %s «%s» силуэта %s нет в looks.csv" % (where, kind, name, sil))
         fac = r["faction"].strip()
         if fac and fac not in facs:
-            die("%s: фракции «%s» нет в enum Faction (%s)" % (where, fac, facs))
+            die("%s: фракции «%s» нет в factions.csv (%s)" % (where, fac, facs))
         with_ = r["with"].strip()
         if with_ and (sil, with_) not in known["hair"]:
             die("%s: причёски «%s» (with) нет у силуэта %s" % (where, with_, sil))
@@ -145,7 +132,7 @@ def main():
     for r in rows_of(GAMUT_CSV):
         f, slot = r["faction"].strip(), r["slot"].strip()
         if f not in facs:
-            die("faction_gamut.csv: фракции «%s» нет в enum Faction" % f)
+            die("faction_gamut.csv: фракции «%s» нет в factions.csv" % f)
         if slot not in GAMUT_SLOTS:
             die("faction_gamut.csv: слот «%s» не из %s" % (slot, GAMUT_SLOTS))
         hl, hh = r["hue_lo"].strip(), r["hue_hi"].strip()
@@ -185,7 +172,7 @@ struct LookRuleDef {
     LookKind ruleKind;
     std::uint8_t ruleSilhouette; // индекс в kSilhouettes (body_mesh_table.h)
     const char* ruleName;        // стиль looks.csv или раскладка головы
-    std::uint8_t ruleFaction;    // номер Faction, kLookAnyFaction — любая
+    std::uint8_t ruleFaction;    // номер строки factions.csv, kLookAnyFaction — любая
     std::uint8_t ruleAgeMin;     // включительно, лет
     std::uint8_t ruleAgeMax;
     const char* ruleWithHair;    // голова: только при этой причёске ("" — любая)
@@ -221,7 +208,7 @@ struct LookRuleDef {
         fh.write("const vec3 kGreyHair = %s;\n\n" % glsl_vec3(sets["grey"][0]))
         n = len(facs) * len(GAMUT_SLOTS)
         fh.write("// Гамма [фракция * %d + слот] (слоты: %s; порядок фракций —\n"
-                 "// enum Faction: %s). x,y — оттенок (x < 0 — любой), z,w —\n"
+                 "// строки factions.csv: %s). x,y — оттенок (x < 0 — любой), z,w —\n"
                  "// насыщенность; kGamutValue — яркость.\n"
                  % (len(GAMUT_SLOTS), ", ".join(GAMUT_SLOTS), ", ".join(facs)))
         fh.write("const uint kGamutFactions = %du;\n" % len(facs))

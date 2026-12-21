@@ -52,7 +52,7 @@ ANSWERS_CSV = os.path.join(REPO, "data", "dialogue_answers.csv")
 ENTRIES_CSV = os.path.join(REPO, "data", "dialogue_entries.csv")
 VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
 DOOR_H = os.path.join(REPO, "src", "game", "dialogue_door.h")
-FACTION_H = os.path.join(REPO, "src", "game", "faction.h")
+FACTIONS_CSV = os.path.join(REPO, "data", "factions.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "dialogue_table.h")
 
 NODE_COLS = ["id", "voice", "show", "menu", "ru", "note"]
@@ -143,11 +143,9 @@ def main():
     text_slots = slot_names + [sl for mod in prog["order"]
                                for sl in prog["modules"][mod]["slots"]]
 
-    faction_text = open(FACTION_H, encoding="utf-8").read()
-    factions = enum_members(faction_text, "Faction")
-    if not factions or "Own" not in factions:
-        die("enum class Faction with Own not found in %s" % FACTION_H)
-    societies = [f.lower() for f in factions[:factions.index("Own")]]
+    with open(FACTIONS_CSV, encoding="utf-8", newline="") as fh:
+        societies = [(r["id"] or "").strip() for r in csv.DictReader(fh)
+                     if (r["society"] or "").strip() == "1"]
 
     try:
         conds, _, _ = cond_rows.load()

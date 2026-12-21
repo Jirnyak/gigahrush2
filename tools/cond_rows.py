@@ -22,7 +22,7 @@ ATOM_H = os.path.join(REPO, "src", "game", "condition_atom.h")
 RPG_H = os.path.join(REPO, "src", "game", "rpg.h")
 PERKS_CSV = os.path.join(REPO, "data", "perks.csv")
 VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
-FACTION_H = os.path.join(REPO, "src", "game", "faction.h")
+FACTIONS_CSV = os.path.join(REPO, "data", "factions.csv")
 ROOM_H = os.path.join(REPO, "src", "game", "room.h")
 OBJECT_REF_H = os.path.join(REPO, "src", "game", "object_ref.h")
 ANOMALIES_CSV = os.path.join(REPO, "data", "anomalies.csv")
@@ -117,8 +117,8 @@ def load():
     with open(VERBS_CSV, encoding="utf-8", newline="") as fh:
         verb_rows = list(csv.DictReader(fh))
     verb_id = {(r["id"] or "").strip(): i for i, r in enumerate(verb_rows)}
-    factions = {f.lower(): i for i, f in
-                enumerate(enum_members(open(FACTION_H, encoding="utf-8").read(), "Faction"))}
+    with open(FACTIONS_CSV, encoding="utf-8", newline="") as fh:
+        factions = {(r["id"] or "").strip(): i for i, r in enumerate(csv.DictReader(fh))}
     room_tags = {m.group(1).lower(): int(m.group(2)) for m in re.finditer(
         r"kRoomTag(\w+)\s*=\s*1u\s*<<\s*(\d+)", open(ROOM_H, encoding="utf-8").read())}
     with open(ANOMALIES_CSV, encoding="utf-8", newline="") as fh:
@@ -269,7 +269,7 @@ NAMED = {
     "level": lambda it, pk, vb, fa, rt, ph, mt, pe: (None, 1, 255, ""),
     "perk": lambda it, pk, vb, fa, rt, ph, mt, pe: (pk, 1, 1, "an id in data/perks.csv"),
     "worn": lambda it, pk, vb, fa, rt, ph, mt, pe: (it, 1, 3, "an id in data/items.csv"),
-    "faction": lambda it, pk, vb, fa, rt, ph, mt, pe: (fa, 1, 1, "a Faction of faction.h"),
+    "faction": lambda it, pk, vb, fa, rt, ph, mt, pe: (fa, 1, 1, "a row of factions.csv"),
     "room": lambda it, pk, vb, fa, rt, ph, mt, pe: (rt, 1, 1, "a kRoomTag of room.h"),
     "offers": lambda it, pk, vb, fa, rt, ph, mt, pe: (vb, 1, 1, "an id in data/verbs.csv"),
     "anomaly": lambda it, pk, vb, fa, rt, ph, mt, pe: (

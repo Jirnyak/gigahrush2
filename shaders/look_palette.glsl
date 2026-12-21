@@ -34,7 +34,7 @@ const vec3 kEyeSet[4] = vec3[4](
 const vec3 kGreyHair = vec3(0.658824, 0.650980, 0.627451);
 
 // Гамма [фракция * 5 + слот] (слоты: top, bottom, shoes, accent, headwear; порядок фракций —
-// enum Faction: Citizens, Liquidators, Cultists, Scientists, Wild, Party, Bandits, Own). x,y — оттенок (x < 0 — любой), z,w —
+// строки factions.csv: Citizens, Liquidators, Cultists, Scientists, Wild, Party, Bandits, Own). x,y — оттенок (x < 0 — любой), z,w —
 // насыщенность; kGamutValue — яркость.
 const uint kGamutFactions = 8u;
 const vec4 kGamutHueSat[40] = vec4[40](

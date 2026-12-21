@@ -233,7 +233,6 @@ void floor_entered(SaveBridgeCtx& ctx, LayerId layer) {
 
 void birth_world(SaveBridgeCtx& ctx, std::uint32_t worldSeed) {
     game::world_birth(ctx.core, worldSeed);
-    log_population_armament(ctx.pool);
 }
 
 void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
@@ -610,11 +609,9 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
                            ctx.currentFloor);
     ctx.streamer.unload(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
                         ctx.currentFloor);
-    const bool reborn = in.passport.seed != ctx.passport.seed;
     ctx.floorIo.read_deltas(ctx.tower.floors, ctx.tower.deltas);
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand);
     const game::FloorUp up = game::core_world_up(ctx.core, in);
-    if (reborn) log_population_armament(ctx.pool);
     if (up.player == entt::null) {
         std::fprintf(stderr, "[load] этаж %d не поднят: тела ввода нет\n",
                      in.passport.floor);
@@ -815,10 +812,7 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
     char hostName[64] = {};
     format_npc_full_name(ctx.pool, res.hostId, hostName, sizeof hostName);
     const std::uint16_t fac = ctx.pool.faction(res.hostId);
-    const char* facName =
-        fac < game::kFactionCount
-            ? game::faction_name(static_cast<game::Faction>(fac))
-            : "?";
+    const char* facName = game::faction_name(fac);
     if (ctx.deedNote && ctx.deedNoteCap > 0) {
         std::snprintf(ctx.deedNote, ctx.deedNoteCap,
                       "Пробуждение: %s (%s, этаж %d)",

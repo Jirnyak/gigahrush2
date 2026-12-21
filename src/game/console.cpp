@@ -1455,8 +1455,7 @@ void describe_body(const ConsoleContext& ctx, Entity e, char* buf, std::size_t c
     } else if (const NpcRef* nr = reg.try_get<NpcRef>(e);
                nr != nullptr && ctx.pool != nullptr && ctx.pool->valid(nr->id)) {
         std::snprintf(buf, cap, "житель #%u (%s)", static_cast<std::uint32_t>(nr->id),
-                      faction_name(static_cast<Faction>(ctx.pool->faction(nr->id) %
-                                                        kFactionCount)));
+                      faction_name(ctx.pool->faction(nr->id)));
     } else {
         std::snprintf(buf, cap, "тело");
     }
@@ -1848,7 +1847,7 @@ bool cmd_npc(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     }
     std::size_t f = kFactionCount;
     for (std::size_t i = 0; i < kFactionCount; ++i)
-        if (text_eq(argv[1], faction_token(static_cast<Faction>(i)))) f = i;
+        if (text_eq(argv[1], faction_token(static_cast<std::uint16_t>(i)))) f = i;
     if (f == kFactionCount) {
         if (out && cap) std::snprintf(out, cap, "npc: нет фракции '%s'", argv[1]);
         return false;
@@ -1869,7 +1868,7 @@ bool cmd_npc(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         put(out, cap, "npc: пул записей полон");
         return false;
     }
-    if (f == kFactionOwn) pool.set_faction(id, kFactionOwn);
+    if (f >= kSocietyCount) pool.set_faction(id, static_cast<std::uint16_t>(f));
 
     Registry& reg = *ctx.ecs;
     const Transform& me = reg.get<Transform>(ctx.player);
@@ -1914,7 +1913,7 @@ std::uint32_t complete_npc(const ConsoleContext&, int argIndex, const char* pref
     if (argIndex != 1) return 0;
     std::uint32_t n = 0;
     for (std::size_t i = 0; i < kFactionCount && n < cap; ++i) {
-        const char* t = faction_token(static_cast<Faction>(i));
+        const char* t = faction_token(static_cast<std::uint16_t>(i));
         if (text_starts(t, prefix)) out[n++] = t;
     }
     return n;

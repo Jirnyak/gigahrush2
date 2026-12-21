@@ -23,6 +23,4 @@ namespace giga::app {
 void npc_title(const game::NpcPool& pool, game::NpcId id, char* out,
                std::size_t cap);
 
-void log_population_armament(const game::NpcPool& pool);
-
 } // namespace giga::app

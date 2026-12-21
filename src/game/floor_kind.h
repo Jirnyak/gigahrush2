@@ -94,7 +94,7 @@ struct FloorClaimRow {
     std::uint8_t tier;
     std::uint8_t mix[kSocietyCount];
 };
-static_assert(kSocietyCount == 7, "mix columns follow Faction up to Own");
+static_assert(kSocietyCount == 7, "mix columns follow society rows of factions.csv");
 static_assert(sizeof(FloorClaimRow) == 28, "FloorClaimRow: 28 bytes");
 
 inline constexpr std::size_t kFloorClaimCount = 21;

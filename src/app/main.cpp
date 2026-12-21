@@ -1421,8 +1421,7 @@ int main(int argc, char** argv) {
                                  tn != nullptr && pool.valid(tn->id))
                             std::snprintf(who, sizeof who, "житель #%u (%s)",
                                           static_cast<unsigned>(tn->id),
-                                          game::faction_name(static_cast<game::Faction>(
-                                              pool.faction(tn->id) % game::kFactionCount)));
+                                          game::faction_name(pool.faction(tn->id)));
                     }
                     std::fprintf(stderr,
                                  "[zamah] t=%llu рука %s %s → %s, урон %d%s\n",

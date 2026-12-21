@@ -572,7 +572,7 @@ set(GIGA_CSV_COLUMNS
     "names.csv:ru_m:LIVE:.ruM"
     "names.csv:ru_f:LIVE:.ruF"
     "names.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
-    "factions.csv:id:GEN:ascii-имя строки — перечислитель Faction и ключ пар faction_relations.csv"
+    "factions.csv:id:GEN:ascii-имя строки — ключ пар faction_relations.csv и ссылок других таблиц"
     "factions.csv:ru:LIVE:faction_name"
     "factions.csv:color_r_e3:LIVE:faction_color"
     "factions.csv:color_g_e3:LIVE:faction_color"

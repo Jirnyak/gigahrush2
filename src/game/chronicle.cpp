@@ -140,8 +140,7 @@ void write_who(const NpcPool& pool, NpcHandle h, char* buf, std::size_t cap) {
     }
     const char* dead = pool.alive(id) ? "" : " †";
     const std::uint16_t fx = pool.faction(id);
-    const char* fxName =
-        fx < kFactionCount ? faction_name(static_cast<Faction>(fx)) : "?";
+    const char* fxName = faction_name(fx);
     const char* nm = pool.name(id).data();
     const char* sn = pool.surname(id).data();
     if (nm[0] != '\0') {

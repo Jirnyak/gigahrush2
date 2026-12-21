@@ -15,7 +15,7 @@ struct BarterTerms {
     std::uint16_t payMultE3 = 850;
 };
 
-BarterTerms barter_terms_for(Faction who);
+BarterTerms barter_terms_for(std::uint16_t faction);
 
 enum class BarterSide : std::uint8_t { Own = 0, Their, Count };
 

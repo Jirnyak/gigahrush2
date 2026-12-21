@@ -97,7 +97,8 @@ std::uint8_t host_tier(const NpcPool& pool, NpcId id, int currentFloor,
                        const Registry* reg, const World* activeWorld) {
     const bool sameFloor = static_cast<int>(pool.floor(id)) == currentFloor;
     const bool civil =
-        pool.faction(id) != static_cast<std::uint16_t>(Faction::Wild);
+        kBaseFactionRel[pool.faction(id) * kRelFactionCount + kFactionOwn] >
+        kHostileRelation;
     if (sameFloor) {
         const bool inHazard = host_in_hazard(reg, activeWorld, pool, id);
         if (!inHazard) {

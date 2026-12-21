@@ -435,8 +435,7 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
     if (ctx.lootEntity != entt::null && ctx.lootIsBarter) {
         npcInv = &ctx.pool.inventory(ctx.convNpc);
         npcEq = ctx.reg.try_get<const game::Equipped>(ctx.lootEntity);
-        bterms = game::barter_terms_for(
-            static_cast<game::Faction>(ctx.pool.faction(ctx.convNpc)));
+        bterms = game::barter_terms_for(ctx.pool.faction(ctx.convNpc));
         std::snprintf(barterTitleBuf, sizeof barterTitleBuf, "БАРТЕР (%u%%)",
                       static_cast<unsigned>(bterms.payMultE3 / 10u));
         side.title = barterTitleBuf;

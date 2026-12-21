@@ -34,10 +34,6 @@ def die(msg):
     sys.exit(1)
 
 
-def camel(ident):
-    return "".join(p.capitalize() for p in ident.split("_"))
-
-
 def cpp_string(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
@@ -133,17 +129,12 @@ def main():
              "#include \"core/math.h\"\n"
              "\n"
              "namespace giga::game {\n"
-             "\n"
-             "enum class Faction : std::uint8_t {\n")
-    for n, f in enumerate(facs):
-        w.append("    %s%s,\n" % (camel(f["id"]), " = 0" if n == 0 else ""))
-    w.append("    Count\n"
-             "};\n"
-             "inline constexpr std::size_t kFactionCount = %d;\n"
+             "\n")
+    w.append("inline constexpr std::size_t kFactionCount = %d;\n"
              "inline constexpr std::size_t kSocietyCount = %d;\n"
-             "inline constexpr std::uint8_t kFactionOwn = static_cast<std::uint8_t>(Faction::%s);\n"
+             "inline constexpr std::uint8_t kFactionOwn = %d;\n"
              "inline constexpr std::size_t kRelFactionCount = kFactionCount;\n"
-             "\n" % (count, societies, camel(OWN)))
+             "\n" % (count, societies, index[OWN]))
     w.append("inline vec3 faction_color(std::uint16_t faction, std::uint32_t jitterKey) {\n"
              "    static const vec3 kFactionHue[kFactionCount] = {\n")
     for f in facs:
@@ -159,13 +150,12 @@ def main():
              "}\n"
              "\n")
     for fn, key in (("faction_token", "id"), ("faction_name", "ru")):
-        w.append("inline const char* %s(Faction f) {\n"
-                 "    switch (f) {\n" % fn)
+        w.append("inline const char* %s(std::uint16_t f) {\n"
+                 "    static constexpr const char* kText[kFactionCount] = {\n" % fn)
         for f in facs:
-            w.append("        case Faction::%s: return %s;\n" % (camel(f["id"]), cpp_string(f[key])))
-        w.append("        case Faction::Count: break;\n"
-                 "    }\n"
-                 "    return \"?\";\n"
+            w.append("        %s,\n" % cpp_string(f[key]))
+        w.append("    };\n"
+                 "    return f < kFactionCount ? kText[f] : \"?\";\n"
                  "}\n"
                  "\n")
     w.append("// граница включительна: строка диких — ровно −50, строгое < оставило бы ноль враждебных пар\n"

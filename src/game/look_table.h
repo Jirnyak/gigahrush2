@@ -21,7 +21,7 @@ struct LookRuleDef {
     LookKind ruleKind;
     std::uint8_t ruleSilhouette; // индекс в kSilhouettes (body_mesh_table.h)
     const char* ruleName;        // стиль looks.csv или раскладка головы
-    std::uint8_t ruleFaction;    // номер Faction, kLookAnyFaction — любая
+    std::uint8_t ruleFaction;    // номер строки factions.csv, kLookAnyFaction — любая
     std::uint8_t ruleAgeMin;     // включительно, лет
     std::uint8_t ruleAgeMax;
     const char* ruleWithHair;    // голова: только при этой причёске ("" — любая)

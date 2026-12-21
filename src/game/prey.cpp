@@ -8,7 +8,7 @@ std::uint8_t body_row(const NpcPool& pool, NpcId id) {
     // const_cast: NpcPool's accessors are non-const by design (it is an SoA table
     // meant to be written through), but this is genuinely a read.
     NpcPool& p = const_cast<NpcPool&>(pool);
-    if (!p.valid(id)) return static_cast<std::uint8_t>(Faction::Citizens);
+    if (!p.valid(id)) return 0u;
     return static_cast<std::uint8_t>(p.faction(id) % kFactionCount);
 }
 

@@ -112,8 +112,7 @@ void conv_log(const ConsoleShellCtx& ctx, const char* what) {
         static_cast<unsigned long long>(ctx.simTick), what,
         static_cast<unsigned>(ctx.convNpc),
         ctx.pool.valid(ctx.convNpc)
-            ? game::faction_token(static_cast<game::Faction>(
-                  ctx.pool.faction(ctx.convNpc) % game::kFactionCount))
+            ? game::faction_token(ctx.pool.faction(ctx.convNpc))
             : "?",
         ctx.convState.node < game::kDialogueCount
             ? game::kDialogueIds[ctx.convState.node]

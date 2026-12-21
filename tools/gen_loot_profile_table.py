@@ -18,7 +18,7 @@
     id           — имя строки, ASCII snake_case, уникально (по нему ссылаются);
     faction      — имя фракции или ПУСТО: строку не выбирают по фракции, а
                    называют по `id` (моб, ящик); тогда и `module` пуст; имя — `id` строки
-                   data/factions.csv в виде перечислителя (citizens → Citizens); в таблицу
+                   data/factions.csv в CamelCase (citizens → Citizens); в таблицу
                    идёт номер этой строки, пустому — NO_FACTION;
     module       — пусто или имя модуля этажа: значение `module` строки data/floors.csv;
     share        — доля инвентаря в стоимости этажа: вес среди всех инвентарей этажа;
