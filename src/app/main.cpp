@@ -1814,16 +1814,6 @@ int main(int argc, char** argv) {
         giga::app::render_frame_prep_physics(renderState, rfCtx);
         if (giga::app::render_frame_record(renderState, rfCtx)) {
             {
-                static vec3 lastAudioPos{0.0f, 0.0f, 0.0f};
-                static float lastAudioYaw = 0.0f;
-                static float lastAudioPitch = 0.0f;
-                if (reg.valid(player)) {
-                    lastAudioPos = reg.get<Transform>(player).pos;
-                    if (const Controller* acam = reg.try_get<Controller>(player)) {
-                        lastAudioYaw = acam->yaw;
-                        lastAudioPitch = acam->pitch;
-                    }
-                }
                 const bool worldAudioLive =
                     !shell.sim_frozen() && activeLayer != kInvalidLayer &&
                     reg.valid(player);
@@ -1837,6 +1827,16 @@ int main(int argc, char** argv) {
                         ? aworld.subfields().find<CellType>(kSubMaterialName)
                         : nullptr;
                 const GravityFrame agravity = steer_frame_of(&aworld.gravity());
+                static vec3 lastAudioPos{0.0f, 0.0f, 0.0f};
+                static float lastAudioYaw = 0.0f;
+                static float lastAudioPitch = 0.0f;
+                if (camMat.valid) {
+                    lastAudioPos = camMat.eye;
+                    const LookAngles la =
+                        camera_angles(camMat.forward, agravity);
+                    lastAudioYaw = la.yaw;
+                    lastAudioPitch = la.pitch;
+                }
                 audioSys.update(
                     frameDt, lastAudioPos, lastAudioYaw, lastAudioPitch, agrid,
                     worldAudioLive ? noiseField : kSilentNoise,
