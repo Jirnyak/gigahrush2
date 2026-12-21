@@ -37,11 +37,7 @@ struct WitnessTick {
 
 WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
                          EventBus& bus, FloorRooms& rooms, Chronicle& chron,
-                         const World& world, LayerId layer, std::int16_t floor,
-                         std::uint64_t tick,
-                         const SoundField* sound = nullptr,
-                         const SubField<std::uint16_t>* subMat = nullptr,
-                         const LightVisBake* lightVis = nullptr,
-                         const LampTable* lamps = nullptr);
+                         std::uint16_t* witnessed, std::uint32_t& cursor, LayerId layer,
+                         std::int16_t floor, std::uint64_t tick);
 
 } // namespace giga::game

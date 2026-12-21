@@ -10,6 +10,7 @@
 #include "game/damage.h"
 #include "game/effect.h"
 #include "game/event_bus.h"
+#include "game/floor_place.h"
 #include "game/prey.h"
 #include "game/light_vis_bake.h"
 #include "game/look.h"
@@ -74,23 +75,6 @@ float effective_fov_cos(float baseFovCos, float fovMult) {
     return std::cos(halfRad);
 }
 
-constexpr int kBucketDim = 16;
-constexpr int kBucketMask = kBucketDim - 1;
-constexpr float kBucketM = kWorldExtent / static_cast<float>(kBucketDim);
-constexpr std::size_t kBucketCount =
-    static_cast<std::size_t>(kBucketDim * kBucketDim * kBucketDim);
-
-int bucket_coord(float v) {
-    return static_cast<int>(std::floor(wrapf(v, kWorldExtent) / kBucketM)) &
-           kBucketMask;
-}
-
-std::uint32_t bucket_index(int bx, int by, int bz) {
-    return static_cast<std::uint32_t>(((bz & kBucketMask) << 8) |
-                                      ((by & kBucketMask) << 4) |
-                                      (bx & kBucketMask));
-}
-
 bool foe_pair(const NpcPool& pool, const FoeMasks& foes,
                   bool selfIsMob, NpcId selfId, bool otherIsMob, NpcId otherId) {
     if (selfIsMob) {
@@ -128,10 +112,12 @@ vec3 eye_of(const Registry& reg, Entity e, const vec3& pos,
                                                   : pos;
 }
 
-float census_bodies(Registry& reg, LayerId layer, const GravityFrame& gf,
-                    std::uint64_t tick, std::vector<Body>& out) {
+void census_bodies(Registry& reg, const NpcPool& pool, LayerId layer, const GravityFrame& gf,
+                   std::uint64_t tick, std::vector<Body>& out, FloorPlace& place,
+                   float (&sideVis)[kPlaceSides]) {
     out.clear();
-    float maxVis = 1.0f;
+    place_clear(place);
+    for (float& v : sideVis) v = 0.0f;
     auto mobs = reg.view<const Transform, const MobRef>();
     for (auto e : mobs) {
         const Transform& tr = mobs.get<const Transform>(e);
@@ -141,8 +127,9 @@ float census_bodies(Registry& reg, LayerId layer, const GravityFrame& gf,
         const NpcRef* nr = reg.try_get<const NpcRef>(e);
         const float vis = std::max(
             0.0f, sense_base_of(mr).vis * body_quantity(reg, e, Quantity::Visibility, tick));
-        if (vis > maxVis) maxVis = vis;
+        sideVis[kPlaceSideBeast] = std::max(sideVis[kPlaceSideBeast], vis);
         out.push_back(Body{e, tr.pos, mr, nr, eye_of(reg, e, tr.pos, gf), vis, -1.0f});
+        place_put(place, e, tr.pos, kPlaceSideBeast);
     }
     auto npcs = reg.view<const Transform, const NpcRef>();
     for (auto e : npcs) {
@@ -153,10 +140,69 @@ float census_bodies(Registry& reg, LayerId layer, const GravityFrame& gf,
         const NpcRef* nr = &npcs.get<const NpcRef>(e);
         const float vis = std::max(
             0.0f, sense_base_of(nullptr).vis * body_quantity(reg, e, Quantity::Visibility, tick));
-        if (vis > maxVis) maxVis = vis;
+        const std::uint8_t side = body_row(pool, nr->id);
+        sideVis[side] = std::max(sideVis[side], vis);
         out.push_back(Body{e, tr.pos, nullptr, nr, eye_of(reg, e, tr.pos, gf), vis, -1.0f});
+        place_put(place, e, tr.pos, side);
     }
-    return maxVis;
+}
+
+std::uint16_t foe_sides(const Registry& reg, const NpcPool& pool, const FoeMasks& foes,
+                        const MobRef* mr, const NpcRef* nr, Entity offender) {
+    std::uint16_t sides = 0;
+    if (mr != nullptr) {
+        for (std::size_t r = 0; r < kFactionCount; ++r)
+            if (kMobVsFaction[r] <= kHostileRelation) sides |= static_cast<std::uint16_t>(1u << r);
+    } else if (nr != nullptr && pool.valid(nr->id)) {
+        sides |= static_cast<std::uint16_t>(1u << kPlaceSideBeast);
+        sides |= foes.of[body_row(pool, nr->id)];
+        if (const auto* rels = pool.relations_if_present(nr->id))
+            for (const Relationship& r : *rels)
+                if (r.affinity <= kRelHostile && pool.valid(r.target))
+                    sides |= static_cast<std::uint16_t>(1u << body_row(pool, r.target));
+    }
+    if (offender != entt::null) {
+        if (reg.all_of<MobRef>(offender))
+            sides |= static_cast<std::uint16_t>(1u << kPlaceSideBeast);
+        else if (const NpcRef* on = reg.try_get<const NpcRef>(offender); on != nullptr && pool.valid(on->id))
+            sides |= static_cast<std::uint16_t>(1u << body_row(pool, on->id));
+    }
+    return sides;
+}
+
+struct WitnessDeed {
+    std::uint32_t seq;
+    Entity actor;
+    vec3 at;
+    float db;
+    float vis;
+};
+
+void collect_witness_deeds(const Registry& reg, const EventBus& bus, LayerId layer,
+                           std::uint64_t tick, std::vector<WitnessDeed>& out) {
+    out.clear();
+    const std::uint32_t end = bus.deeds_end();
+    for (std::uint32_t k = 1; k <= end && k <= EventBus::kDeedWindowCap; ++k) {
+        const std::uint32_t seq = end - k;
+        const Fact& f = bus.deed(seq);
+        if (f.tick + 2u * kPerceivePeriod < tick) break;
+        if (f.tick >= tick || f.tick + kPerceivePeriod < tick) continue;
+        const VerbId verb = f.what.verb;
+        if (verb >= kVerbCount || (kVerbRelDelta[verb] == 0 && f.value == 0) ||
+            f.what.object.kind == ObjectKind::Body)
+            continue;
+        const Entity who = bus.deed_actor(seq);
+        if (who == entt::null || !reg.valid(who) || !reg.all_of<NpcRef>(who)) continue;
+        const Transform* tr = reg.try_get<const Transform>(who);
+        if (tr == nullptr || tr->layer != layer) continue;
+        constexpr std::uint32_t kDim = static_cast<std::uint32_t>(kMacroDim);
+        const vec3 at{(static_cast<float>(f.cell % kDim) + 0.5f) * kCellSize,
+                      (static_cast<float>((f.cell / kDim) % kDim) + 0.5f) * kCellSize,
+                      (static_cast<float>(f.cell / (kDim * kDim)) + 0.5f) * kCellSize};
+        const float vis = std::max(0.0f, sense_base_of(reg.try_get<const MobRef>(who)).vis *
+                                             body_quantity(reg, who, Quantity::Visibility, tick));
+        out.push_back(WitnessDeed{seq, who, at, deed_level_db(reg, who, verb, tick), vis});
+    }
 }
 
 void collect_said(const Registry& reg, const EventBus& bus, LayerId layer,
@@ -248,35 +294,10 @@ static_assert(kAimFreshTicks == kPerceivePeriod,
 
 } // namespace
 
-bool perceive_sees(const Registry& reg, const MacroGrid& grid,
-                   Entity observer, Entity target, const vec3& targetPos,
-                   const vec3& targetEye, const GravityField* gravity,
-                   std::uint64_t tick, const LightVisBake* lightVis,
-                   const LampTable* lamps,
-                   const SubField<std::uint16_t>* subMat,
-                   const NpcPool*) {
-    if (observer == entt::null || !reg.valid(observer)) return false;
-    if (!finite3(targetPos) || !finite3(targetEye)) return false;
-    const Transform* tr = reg.try_get<const Transform>(observer);
-    if (tr == nullptr || !finite3(tr->pos)) return false;
-    const GravityFrame gf = steer_frame_of(gravity);
-    const vec3 eye = eye_of(reg, observer, tr->pos, gf);
-    if (!finite3(eye)) return false;
-    Watcher w;
-    if (!watcher_of(reg, observer, reg.try_get<const MobRef>(observer), tr->pos, eye, tick, w))
-        return false;
-    float targetVis = 1.0f;
-    if (target != entt::null && reg.valid(target))
-        targetVis = std::max(0.0f, sense_base_of(reg.try_get<const MobRef>(target)).vis *
-                                       body_quantity(reg, target, Quantity::Visibility, tick));
-    return sight_law(grid, subMat, w, targetPos, targetEye, targetVis, [&] {
-               return body_light(lightVis, lamps, grid, targetPos, targetEye);
-           }) == SightCut::Seen;
-}
-
 PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                            const NoiseField& noise, const EventBus& bus, NpcPool& pool,
-                           const FoeMasks& foes, LayerId layer,
+                           const FoeMasks& foes, FloorPlace& place, std::uint16_t* witnessed,
+                           LayerId layer,
                            std::uint64_t tick, const GravityField* gravity,
                            const SoundField* sound,
                            const SubField<std::uint16_t>* subMat,
@@ -290,31 +311,12 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
     (void)reg.storage<Senses>();
     (void)reg.storage<Offence>();
     static thread_local std::vector<Body> bodies;
-    const float maxVisInLayer = census_bodies(reg, layer, gf, tick, bodies);
+    float sideVis[kPlaceSides];
+    census_bodies(reg, pool, layer, gf, tick, bodies, place, sideVis);
     static thread_local std::vector<Said> said;
     collect_said(reg, bus, layer, gf, tick, said);
-
-    static thread_local std::uint32_t bucketHead[kBucketCount];
-    static thread_local bool bucketInit = false;
-    static thread_local std::vector<std::uint32_t> bucketNext;
-    static thread_local std::vector<std::uint32_t> touchedBuckets;
-    const bool useBuckets = bodies.size() > 32u;
-    if (useBuckets) {
-        if (!bucketInit) {
-            std::fill_n(bucketHead, kBucketCount, ~std::uint32_t{0});
-            bucketInit = true;
-        }
-        bucketNext.resize(bodies.size());
-        for (std::size_t i = 0; i < bodies.size(); ++i) {
-            const vec3& bp = bodies[i].pos;
-            const std::uint32_t bi =
-                bucket_index(bucket_coord(bp.x), bucket_coord(bp.y),
-                             bucket_coord(bp.z));
-            if (bucketHead[bi] == ~std::uint32_t{0}) touchedBuckets.push_back(bi);
-            bucketNext[i] = bucketHead[bi];
-            bucketHead[bi] = static_cast<std::uint32_t>(i);
-        }
-    }
+    static thread_local std::vector<WitnessDeed> deeds;
+    collect_witness_deeds(reg, bus, layer, tick, deeds);
 
     for (std::size_t si = 0; si < bodies.size(); ++si) {
         const Body& self = bodies[si];
@@ -393,24 +395,28 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                 }
             };
 
-            const float searchR = w.sightM * maxVisInLayer;
-            const int radCells = static_cast<int>(std::ceil(searchR / kBucketM));
-            if (useBuckets && radCells < kBucketDim / 2) {
-                const int cx = bucket_coord(pos.x);
-                const int cy = bucket_coord(pos.y);
-                const int cz = bucket_coord(pos.z);
-                for (int dz = -radCells; dz <= radCells; ++dz)
-                    for (int dy = -radCells; dy <= radCells; ++dy)
-                        for (int dx = -radCells; dx <= radCells; ++dx) {
-                            std::uint32_t idx =
-                                bucketHead[bucket_index(cx + dx, cy + dy, cz + dz)];
-                            while (idx != ~std::uint32_t{0}) {
-                                check_candidate(bodies[idx]);
-                                idx = bucketNext[idx];
-                            }
-                        }
-            } else {
-                for (Body& other : bodies) check_candidate(other);
+            const std::uint16_t sides = foe_sides(reg, pool, foes, mr, nr, offender);
+            float sideMaxVis = 0.0f;
+            for (std::size_t sd = 0; sd < kPlaceSides; ++sd)
+                if (((sides >> sd) & 1u) != 0u) sideMaxVis = std::max(sideMaxVis, sideVis[sd]);
+            place_near(place, pos, w.sightM * sideMaxVis, sides,
+                       [&](std::uint32_t i) { check_candidate(bodies[i]); });
+        }
+
+        if (mr == nullptr && nr != nullptr && witnessed != nullptr && pool.valid(nr->id)) {
+            const std::uint16_t row = static_cast<std::uint16_t>(1u << body_row(pool, nr->id));
+            for (WitnessDeed& d : deeds) {
+                if (d.actor == e) continue;
+                std::uint16_t& mark = witnessed[d.seq & (EventBus::kDeedWindowCap - 1u)];
+                if ((mark & row) != 0u) continue;
+                bool perceived =
+                    d.db > 0.0f && w.hearing > 0.0f &&
+                    sound_heard_point(sound, grid, subMat, d.at, pos, d.db, w.hearing).audible;
+                if (!perceived && !blind)
+                    perceived = sight_law(grid, subMat, w, d.at, d.at, d.vis, [&] {
+                                    return body_light(lightVis, lamps, grid, d.at, d.at);
+                                }) == SightCut::Seen;
+                if (perceived) mark = static_cast<std::uint16_t>(mark | row);
             }
         }
 
@@ -443,10 +449,6 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         sen.heardAt = se.apparentPos;
         sen.heardSource = vec3{n->x, n->y, n->z};
         sen.heardPathM = se.pathM;
-    }
-    if (useBuckets) {
-        for (std::uint32_t bi : touchedBuckets) bucketHead[bi] = ~std::uint32_t{0};
-        touchedBuckets.clear();
     }
     return out;
 }

@@ -119,6 +119,7 @@ mob_spawn           L7
 mob_ref             L7   # запись живого моба на теле
 needs               L7
 needs_step          L7   # проход needs_step и effect_land (S33 п.4)
+floor_place         L7   # место этажа: тела по блокам 16 м и сторонам вражды (BASIS, теорема, условие 1)
 perceive            L7
 player_command      L7   # команда телу от корня ввода
 ranged_pick         L7

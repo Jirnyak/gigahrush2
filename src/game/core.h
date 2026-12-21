@@ -14,6 +14,7 @@
 #include "game/door.h"
 #include "game/encumbrance.h"
 #include "game/event_bus.h"
+#include "game/floor_place.h"
 #include "game/faction_relations.h"
 #include "game/fast_travel.h"
 #include "game/floor_column.h"
@@ -173,6 +174,10 @@ struct ActiveFloor {
     FloorRooms& rooms = reg.ctx().emplace<FloorRooms>();
     TriggerSystem triggers;
     NoiseField noise;
+    FloorPlace place;
+    std::vector<std::uint16_t> witnessed =
+        std::vector<std::uint16_t>(EventBus::kDeedWindowCap, std::uint16_t{0});
+    std::uint32_t witnessCursor = 0;
     RebakeScheduler nav;
     Doors doors;
     FloorLights lights;

@@ -29,6 +29,7 @@ struct MobRef;
 struct SoundField;
 struct LightVisBake;
 struct LampTable;
+struct FloorPlace;
 
 inline constexpr float kBodySightM = 25.0f;
 inline constexpr std::uint8_t kBodyFovDeg = 45;
@@ -52,14 +53,6 @@ inline float perceive_light_factor(float light, float dark) {
 }
 
 bool sight_blocked(const MacroGrid& grid, const vec3& eye, const vec3& at);
-
-bool perceive_sees(const Registry& reg, const MacroGrid& grid,
-                   Entity observer, Entity target, const vec3& targetPos,
-                   const vec3& targetEye, const GravityField* gravity,
-                   std::uint64_t tick, const LightVisBake* lightVis = nullptr,
-                   const LampTable* lamps = nullptr,
-                   const SubField<std::uint16_t>* subMat = nullptr,
-                   const NpcPool* pool = nullptr);
 
 struct Senses {
     Entity foe = entt::null;     // ближайший ВОСПРИНЯТЫЙ враг (не ближайший вообще)
@@ -94,7 +87,8 @@ struct PerceiveTick {
 
 PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                            const NoiseField& noise, const EventBus& bus, NpcPool& pool,
-                           const FoeMasks& foes, LayerId layer,
+                           const FoeMasks& foes, FloorPlace& place, std::uint16_t* witnessed,
+                           LayerId layer,
                            std::uint64_t tick, const GravityField* gravity,
                            const SoundField* sound = nullptr,
                            const SubField<std::uint16_t>* subMat = nullptr,

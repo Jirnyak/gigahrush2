@@ -228,13 +228,10 @@ void step_witness(Core& c) {
     FloorTally& t = c.floor.tally;
     t.relations = {};
     if (c.floor.witnessHold) return;
-    const World& w = world_of(c);
     const WitnessTick wt = witness_step(
         c.floor.reg, c.tower.pool, c.tower.factionRel, c.floor.bus, c.floor.rooms,
-        c.tower.chron, w, c.floor.layer, static_cast<std::int16_t>(c.floor.number),
-        tick_of(c), &c.floor.nav.sound_field(),
-        w.subfields().find<CellType>(kSubMaterialName), &c.floor.nav.light_vis(),
-        &c.floor.lights.table);
+        c.tower.chron, c.floor.witnessed.data(), c.floor.witnessCursor, c.floor.layer,
+        static_cast<std::int16_t>(c.floor.number), tick_of(c));
     t.relations.kills = wt.witnessed;
     t.relations.changes = wt.changes;
 }
@@ -397,7 +394,8 @@ void step_perceive(Core& c) {
     FloorTally& t = c.floor.tally;
     t.perceive = perceive_step(
         c.floor.reg, w.grid(), c.floor.noise, c.floor.bus, c.tower.pool,
-        foe_masks(c.tower.factionRel), c.floor.layer, tick_of(c), &w.gravity(),
+        foe_masks(c.tower.factionRel), c.floor.place, c.floor.witnessed.data(), c.floor.layer,
+        tick_of(c), &w.gravity(),
         &c.floor.nav.sound_field(),
         w.subfields().find<CellType>(kSubMaterialName), &c.floor.nav.light_vis(),
         &c.floor.lights.table);
@@ -1158,6 +1156,8 @@ FloorUp core_floor_up(Core& c, int floor, NpcId seat) {
     NpcId playerId = seat;
     const LoadResult start = c.streamer.ensure_loaded(f.stack, t.registry, f.reg, t.pool,
                                                       floor, playerId, tick_of(c));
+    f.witnessCursor = f.bus.deeds_end();
+    std::fill(f.witnessed.begin(), f.witnessed.end(), std::uint16_t{0});
     f.player = start.player;
     if (seat != kInvalidNpc && start.layer != kInvalidLayer) {
         if (f.player == entt::null) {

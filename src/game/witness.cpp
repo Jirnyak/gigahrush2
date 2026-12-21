@@ -21,29 +21,28 @@ static_assert(kVerbRelDelta[kVerbKill] == kKillRelationDelta,
               "цена глагола «убить» (verbs.csv) обязана равняться прежней "
               "kKillRelationDelta — поведение матрицы сохранено по выводу");
 
-namespace {
-
-bool finite3(const vec3& v) {
-    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
-}
-
-} // namespace
-
 WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
                          EventBus& bus, FloorRooms& rooms, Chronicle& chron,
-                         const World& world, LayerId layer, std::int16_t floor,
-                         std::uint64_t tick, const SoundField* sound,
-                         const SubField<CellType>* subMat,
-                         const LightVisBake* lightVis,
-                         const LampTable* lamps) {
+                         std::uint16_t* witnessed, std::uint32_t& cursor, LayerId layer,
+                         std::int16_t floor, std::uint64_t tick) {
     WitnessTick out;
+    constexpr std::uint32_t kCap = EventBus::kDeedWindowCap;
+    const std::uint32_t end = bus.deeds_end();
+    if (cursor > end || end - cursor > kCap) {
+        std::fill_n(witnessed, kCap, std::uint16_t{0});
+        cursor = end;
+    }
 
     constexpr std::size_t kDedupCap = 64;
     std::uint32_t seenDeeds[kDedupCap];
     std::size_t seenDeedCount = 0;
 
-    for (std::uint32_t i = bus.deeds_begin(); i != bus.deeds_end(); ++i) {
+    for (; cursor != end; ++cursor) {
+        const std::uint32_t i = cursor;
         const Fact& ev = bus.deed(i);
+        if (ev.tick + kPerceivePeriod + 1u > tick) break;
+        const std::uint16_t marks = witnessed[i & (kCap - 1u)];
+        witnessed[i & (kCap - 1u)] = 0;
         const Entity actor = bus.deed_actor(i);
         bool duplicate = false;
         for (std::size_t s = 0; s < seenDeedCount; ++s) {
@@ -70,9 +69,6 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         const int dx = static_cast<int>(ev.cell % kDim);
         const int dy = static_cast<int>((ev.cell / kDim) % kDim);
         const int dz = static_cast<int>(ev.cell / (kDim * kDim));
-        const vec3 deedPos{(static_cast<float>(dx) + 0.5f) * kCellSize,
-                           (static_cast<float>(dy) + 0.5f) * kCellSize,
-                           (static_cast<float>(dz) + 0.5f) * kCellSize};
 
         if (actor == entt::null || !reg.valid(actor)) continue;
         if (!reg.all_of<NpcRef>(actor)) continue;
@@ -107,52 +103,9 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             continue;
         }
 
-        // СВИДЕТЕЛИ: воплощённые записи слоя, кроме актора. Дедуп по строке
-        // матрицы — толпа одной фракции гнёт пару один раз за деяние.
-        bool rowSeen[kRelFactionCount] = {};
-        bool anyWitness = false;
-        const float effDeedDb = deed_level_db(reg, actor, verb, tick);
-        auto view = reg.view<const NpcRef, const Transform>();
-        for (auto w : view) {
-            if (w == actor) continue;
-            if (reg.any_of<Dead, Corpse>(w)) continue;
-            const Transform& tr = view.get<const Transform>(w);
-            if (tr.layer != layer || !finite3(tr.pos)) continue;
-            const NpcRef& wref = view.get<const NpcRef>(w);
-            const NpcId wid = wref.id;
-            if (wid == actorId || !npc_ref_current(pool, wref) || !pool.alive(wid)) continue;
-
-            const std::uint8_t rowW = rel_row(pool, wid);
-            if (rowW >= kRelFactionCount) continue;
-            if (anyWitness && (rowW == rowA || rowSeen[rowW])) continue;
-
-            const float dist2 = wrap_dist2(tr.pos, deedPos, kWorldExtent);
-            if (!std::isfinite(dist2)) continue;
-
-            bool perceived = false;
-            if (effDeedDb > 0.0f) {
-                const float rawWitHear =
-                    kBodyHearing *
-                    body_quantity(reg, w, Quantity::Hearing, tick);
-                const float witHear =
-                    (std::isfinite(rawWitHear) && rawWitHear > 0.0f) ? rawWitHear : 0.0f;
-                perceived = sound_heard_point(sound, world.grid(), subMat, deedPos, tr.pos,
-                                              effDeedDb, witHear)
-                                .audible;
-            }
-            if (!perceived) {
-                perceived = perceive_sees(reg, world.grid(), w, actor, deedPos,
-                                          deedPos, &world.gravity(), tick,
-                                          lightVis, lamps, subMat, &pool);
-            }
-            if (!perceived) continue;
-            anyWitness = true;
-            if (overSelf) break;
-
-            if (rowW == rowA) continue;      // свои — преступление, не дипломатия
-            if (rowSeen[rowW]) continue;     // эта фракция уже отреагировала
-            rowSeen[rowW] = true;
-
+        const bool anyWitness = marks != 0u;
+        for (std::uint8_t rowW = 0; anyWitness && !overSelf && rowW < kRelFactionCount; ++rowW) {
+            if (((marks >> rowW) & 1u) == 0u || rowW == rowA) continue;
             // Жертва, ВРАЖДЕБНАЯ свидетелю, зануляет цену для него:
             // лечишь врага — не заслуга, бьёшь врага — не преступление.
             if (hasVictim && rel.at(rowW, rowV) < 0) continue;
