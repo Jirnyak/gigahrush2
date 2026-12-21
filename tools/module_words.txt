@@ -169,9 +169,9 @@ light_row                    # blame,khrushi,padic
 LightId                      # все модули: носитель значения light_row
 
 # --- game/look.h
-Aim                          # мозг: resident
+Aim                          # мозг: beast,resident
 aim_claim                    # мозг: beast,resident
-kAimFreshTicks               # мозг: resident
+kAimFreshTicks               # мозг: beast,resident
 look_birth_dir               # мозг: resident
 looking_at                   # мозг: resident
 

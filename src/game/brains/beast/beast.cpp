@@ -72,7 +72,8 @@ void sense(BrainCtx& c, BrainSelf& s, const MobRef& mr, bool immobile) {
         steer_claim(reg, e, c.tick, SteerRank::Noise, heard);
 }
 
-void walk(BrainCtx& c, Entity e, const MobRef& mr, const Transform& tr, WordLeg& wt) {
+void walk(BrainCtx& c, BrainSelf& s, const MobRef& mr, const Transform& tr, WordLeg& wt) {
+    const Entity e = s.e;
     Registry& reg = c.reg;
     const ZoneNav& zones = c.zones;
     const std::uint64_t tick = c.tick;
@@ -112,13 +113,11 @@ void walk(BrainCtx& c, Entity e, const MobRef& mr, const Transform& tr, WordLeg&
 
     const float speed = static_cast<float>(kMobTable[mr.kind].speedMmps) * 0.001f;
 
-    if (const Senses* sen = reg.try_get<const Senses>(e);
-        sen != nullptr && sen->foe != entt::null && reg.valid(sen->foe) &&
-        !reg.any_of<Dead, Corpse>(sen->foe)) {
-        if (const Transform* ft = reg.try_get<const Transform>(sen->foe);
-            ft != nullptr && ft->layer == c.layer &&
-            !steer_quit(reg, e, SteerRank::Chase, myZone)) {
-            const vec3 toFoe = wrap_delta3(tr.pos, ft->pos, kWorldExtent);
+    if (const Aim* aim = reg.try_get<const Aim>(e);
+        aim != nullptr && s.claim.what.verb == kVerbCombat &&
+        static_cast<std::uint32_t>(tick) - aim->tick <= kAimFreshTicks) {
+        if (!steer_quit(reg, e, SteerRank::Chase, myZone)) {
+            const vec3 toFoe = wrap_delta3(tr.pos, aim->point, kWorldExtent);
             Target chase = target_hold();
             if (steer_pursue(reg, e, &zones, c.gf, c.ground, tr.pos, toFoe, toFoe, speed,
                              SteerRank::Chase, chase)) {
@@ -163,7 +162,7 @@ void beast_think(BrainCtx& c, BrainSelf& s) {
         return;
     const Transform& tr = reg.get<const Transform>(e);
     WordLeg wt = leg_of(s.words.w[kBeastWordWanderLeg], c.zones);
-    walk(c, e, *mr, tr, wt);
+    walk(c, s, *mr, tr, wt);
     s.words.w[kBeastWordWanderLeg] = leg_word(wt);
 }
 

@@ -388,30 +388,15 @@ void flee(BrainCtx& c, BrainSelf& s, const Transform& tr, RoomId myZone,
 
     vec3 dir{0.0f, 0.0f, 0.0f};
     bool owned = false;
-    if (senNow != nullptr && senNow->foe != entt::null && reg.valid(senNow->foe) &&
-        !reg.any_of<Dead, Corpse>(senNow->foe)) {
-        if (const Transform* ft = reg.try_get<const Transform>(senNow->foe);
-            ft != nullptr && ft->layer == c.layer && finite3(ft->pos)) {
-            const vec3 fromFoe = wrap_delta3(ft->pos, tr.pos, kWorldExtent);
-            const vec3 away = steer_tangent(c.gf, fromFoe.x, fromFoe.y, fromFoe.z);
-            const float d2 = dot(away, away);
-            if (d2 > 1e-8f) {
-                dir = away * (1.0f / std::sqrt(d2));
-                owned = true;
-            }
-        }
-    }
-    if (!owned) {
-        if (const Aim* aim = reg.try_get<const Aim>(e);
-            aim != nullptr && finite3(aim->point) &&
-            stamp - aim->tick <= static_cast<std::uint32_t>(kSimHz) * 3u) {
-            const vec3 fromNoise = wrap_delta3(aim->point, tr.pos, kWorldExtent);
-            const vec3 away = steer_tangent(c.gf, fromNoise.x, fromNoise.y, fromNoise.z);
-            const float d2 = dot(away, away);
-            dir = d2 > 1e-8f ? away * (1.0f / std::sqrt(d2))
-                             : look_birth_dir(c.gf, identity_seed(s.id));
-            owned = true;
-        }
+    if (const Aim* aim = reg.try_get<const Aim>(e);
+        aim != nullptr && finite3(aim->point) &&
+        stamp - aim->tick <= static_cast<std::uint32_t>(kSimHz) * 3u) {
+        const vec3 fromThreat = wrap_delta3(aim->point, tr.pos, kWorldExtent);
+        const vec3 away = steer_tangent(c.gf, fromThreat.x, fromThreat.y, fromThreat.z);
+        const float d2 = dot(away, away);
+        dir = d2 > 1e-8f ? away * (1.0f / std::sqrt(d2))
+                         : look_birth_dir(c.gf, identity_seed(s.id));
+        owned = true;
     }
 
     RoomId fleeExit = kNoRoom;
@@ -769,9 +754,6 @@ void fight(BrainCtx& c, BrainSelf& s) {
     if (foe == entt::null || !reg.valid(foe) || reg.any_of<Dead, Corpse>(foe)) return;
     if (stamp - aim->tick >= kAimFreshTicks) return;
     if (!pool.alive(id)) return;
-    const Transform* ft = reg.try_get<const Transform>(foe);
-    if (ft == nullptr || ft->layer != c.layer) return;
-
     const Inventory& inv = pool.inventory(id);
     const Equipped& eq = *eqp;
     const vec3 pos = reg.get<const Transform>(e).pos;
@@ -780,8 +762,8 @@ void fight(BrainCtx& c, BrainSelf& s) {
     const float stateTimer = word_f32(s.words, kResidentWordStateTimer);
     f.pos = pos;
     f.eye = body_eye_at(reg, e, pos, c.gf);
-    f.foePos = ft->pos;
-    f.foeEye = body_eye_at(reg, foe, ft->pos, c.gf);
+    f.foePos = pos + sen->foeBearing;
+    f.foeEye = aim->point;
     f.stateTimer = stateTimer;
     const float maxHp = static_cast<float>(pool.max_hp(id));
     f.hpFrac = maxHp > 0.0f ? giga::clamp01(static_cast<float>(pool.hp(id)) / maxHp) : 1.0f;
