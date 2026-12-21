@@ -350,6 +350,12 @@ void sense(BrainCtx& c, BrainSelf& s) {
     const vec3 pos = reg.get<const Transform>(e).pos;
     if (sen->foe != entt::null) {
         aim_claim(reg, e, body_eye_at(reg, e, pos, c.gf) + sen->foeBearing, stamp);
+        const vec3 foeAt = wrap_pos(pos + sen->foeBearing, kWorldExtent);
+        s.words.w[kResidentWordFoeCell] =
+            1u + static_cast<std::uint32_t>(macro_index(cell_of_metres(foeAt.x),
+                                                        cell_of_metres(foeAt.y),
+                                                        cell_of_metres(foeAt.z)));
+        s.words.w[kResidentWordFoeTick] = stamp;
         Target chase;
         if (steer_pursue(reg, e, &c.zones, c.gf, c.ground, pos, sen->foeBearing,
                          sen->foeBearing, kWalkSpeedMps, SteerRank::Chase, chase))
@@ -388,10 +394,24 @@ void flee(BrainCtx& c, BrainSelf& s, const Transform& tr, RoomId myZone,
 
     vec3 dir{0.0f, 0.0f, 0.0f};
     bool owned = false;
-    if (const Aim* aim = reg.try_get<const Aim>(e);
-        aim != nullptr && finite3(aim->point) &&
-        stamp - aim->tick <= static_cast<std::uint32_t>(kSimHz) * 3u) {
-        const vec3 fromThreat = wrap_delta3(aim->point, tr.pos, kWorldExtent);
+    vec3 threat{0.0f, 0.0f, 0.0f};
+    bool threatKnown = false;
+    if (const std::uint32_t mem = s.words.w[kResidentWordFoeCell];
+        mem != 0u && stamp - s.words.w[kResidentWordFoeTick] <= static_cast<std::uint32_t>(kSimHz) * 3u) {
+        const std::uint32_t i = mem - 1u;
+        const std::uint32_t d = static_cast<std::uint32_t>(kMacroDim);
+        threat = vec3{(static_cast<float>(i % d) + 0.5f) * kCellSize,
+                      (static_cast<float>((i / d) % d) + 0.5f) * kCellSize,
+                      (static_cast<float>(i / (d * d)) + 0.5f) * kCellSize};
+        threatKnown = true;
+    } else if (const Aim* aim = reg.try_get<const Aim>(e);
+               aim != nullptr && finite3(aim->point) &&
+               stamp - aim->tick <= static_cast<std::uint32_t>(kSimHz) * 3u) {
+        threat = aim->point;
+        threatKnown = true;
+    }
+    if (threatKnown) {
+        const vec3 fromThreat = wrap_delta3(threat, tr.pos, kWorldExtent);
         const vec3 away = steer_tangent(c.gf, fromThreat.x, fromThreat.y, fromThreat.z);
         const float d2 = dot(away, away);
         dir = d2 > 1e-8f ? away * (1.0f / std::sqrt(d2))

@@ -28,6 +28,21 @@ bool finite3(const vec3& v) {
     return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
 }
 
+std::uint32_t cell_word(const vec3& p) {
+    return 1u + static_cast<std::uint32_t>(
+                    macro_index(wrap_macro(static_cast<int>(std::floor(p.x / kCellSize))),
+                                wrap_macro(static_cast<int>(std::floor(p.y / kCellSize))),
+                                wrap_macro(static_cast<int>(std::floor(p.z / kCellSize)))));
+}
+
+vec3 word_cell_centre(std::uint32_t w) {
+    const std::uint32_t i = w - 1u;
+    const std::uint32_t d = static_cast<std::uint32_t>(kMacroDim);
+    return vec3{(static_cast<float>(i % d) + 0.5f) * kCellSize,
+                (static_cast<float>((i / d) % d) + 0.5f) * kCellSize,
+                (static_cast<float>(i / (d * d)) + 0.5f) * kCellSize};
+}
+
 void sense(BrainCtx& c, BrainSelf& s, const MobRef& mr, bool immobile) {
     Registry& reg = c.reg;
     const Entity e = s.e;
@@ -41,6 +56,8 @@ void sense(BrainCtx& c, BrainSelf& s, const MobRef& mr, bool immobile) {
         const AABB* box = reg.try_get<const AABB>(e);
         const vec3 eye = box != nullptr ? body_eye(pos, box->half, c.gf) : pos;
         aim_claim(reg, e, eye + sen->foeBearing, stamp);
+        s.words.w[kBeastWordFoeCell] = cell_word(pos + sen->foeBearing);
+        s.words.w[kBeastWordFoeTick] = stamp;
         if (immobile) return;
         Target chase;
         if (steer_pursue(reg, e, &c.zones, c.gf, c.ground, pos, sen->foeBearing,
@@ -125,6 +142,20 @@ void walk(BrainCtx& c, BrainSelf& s, const MobRef& mr, const Transform& tr, Word
                 return;
             }
         }
+    }
+
+    if (const std::uint32_t mem = s.words.w[kBeastWordFoeCell];
+        mem != 0u && static_cast<std::uint32_t>(tick) - s.words.w[kBeastWordFoeTick] <=
+                         static_cast<std::uint32_t>(kWanderLegSeconds * kSimHz)) {
+        const vec3 toMem = wrap_delta3(tr.pos, word_cell_centre(mem), kWorldExtent);
+        Target search = target_hold();
+        if (cell_word(tr.pos) != mem &&
+            steer_pursue(reg, e, &zones, c.gf, c.ground, tr.pos, toMem, toMem, speed,
+                         SteerRank::Chase, search)) {
+            steer_claim(reg, e, tick, SteerRank::Chase, search);
+            return;
+        }
+        s.words.w[kBeastWordFoeCell] = 0u;
     }
 
     const AABB* box = reg.try_get<const AABB>(e);

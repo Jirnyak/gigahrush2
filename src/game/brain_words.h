@@ -8,7 +8,7 @@
 
 namespace giga::game {
 
-inline constexpr std::size_t kBrainWordCount = 8;
+inline constexpr std::size_t kBrainWordCount = 16;
 
 struct BrainWords {
     std::uint32_t w[kBrainWordCount] = {};
@@ -24,4 +24,4 @@ inline void word_f32_set(BrainWords& b, std::size_t i, float v) {
 
 } // namespace giga::game
 
-GIGA_ROW_BYTES(giga::game::BrainWords, 32);
+GIGA_ROW_BYTES(giga::game::BrainWords, 64);

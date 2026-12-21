@@ -14,6 +14,8 @@ inline constexpr std::size_t kResidentWordPatrolLeg = 4;
 inline constexpr std::size_t kResidentWordWanderLeg = 5;
 inline constexpr std::size_t kResidentWordManeuver = 6;
 inline constexpr std::size_t kResidentWordManeuverUntil = 7;
+inline constexpr std::size_t kResidentWordFoeCell = 8;
+inline constexpr std::size_t kResidentWordFoeTick = 9;
 
 void resident_think(BrainCtx& ctx, BrainSelf& self);
 
