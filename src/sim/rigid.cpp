@@ -11,7 +11,6 @@
 #include "ecs/components.h"
 #include "sim/anchor.h"
 #include "sim/cell_bins.h"
-#include "sim/drag.h"
 #include "sim/physics.h"
 #include "sim/presence.h"
 #include "world/destruct.h"
@@ -1316,10 +1315,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 rb.invMass > 0.0f ? (1.0f / std::max(rb.invMass, 1e-6f)) : 0.0f;
             if (rb.invMass > 0.0f) {
                 vel.v += gVec * h;
-                // Тот же квадратичный закон воздуха, что у всех тел ([sim/drag.h]).
-                air_drag_step(vel.v,
-                              drag_q(vec3{rb.radius, rb.radius, rb.radius}, mass),
-                              h);
                 if (const Anchor* a = reg.try_get<const Anchor>(e)) {
                     const Velocity* cv = reg.try_get<const Velocity>(a->to);
                     motor_drive(*a, tr, cv != nullptr ? cv->v : vec3{0.0f, 0.0f, 0.0f},

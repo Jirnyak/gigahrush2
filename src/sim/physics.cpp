@@ -7,7 +7,6 @@
 #include "core/math.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
-#include "sim/drag.h"
 #include "world/destruct.h"
 #include "world/medium.h"
 #include "world/world.h"
@@ -26,9 +25,6 @@ int floor_div(float v, float s) {
 
 static_assert(wrapi(0, kMacroDim) == 0 && wrapi(kMacroDim, kMacroDim) == 0 &&
               wrapi(-1, kMacroDim) == kMacroDim - 1 && wrapi(kMacroDim + 1, kMacroDim) == 1);
-static_assert(-GravityField{}.global.z / drag_q(AABB{}.half, Mass{}.kg) > 50.0f * 50.0f &&
-                  -GravityField{}.global.z / drag_q(AABB{}.half, Mass{}.kg) < 60.0f * 60.0f,
-              "терминал тела по умолчанию в тяжести по умолчанию — 50–60 м/с");
 
 static bool aabb_overlaps_solid(const MacroGrid& grid, vec3 pos, vec3 half);
 
@@ -445,7 +441,6 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
 
             const float kg =
                 reg.all_of<Mass>(e) ? reg.get<const Mass>(e).kg : Mass{}.kg;
-            air_drag_step(vel.v, drag_q(half, kg), h);
 
             float ax = std::fabs(up.x), ay = std::fabs(up.y),
                   az = std::fabs(up.z);

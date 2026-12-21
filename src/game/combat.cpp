@@ -41,7 +41,6 @@
 #include "game/effect.h"
 #include "game/weapon_table.h"
 #include "sim/camera.h"
-#include "sim/drag.h"
 #include "world/macro_grid.h"
 #include "world/material_props.h"
 #include "world/destruct.h"
@@ -1075,14 +1074,6 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             p.ttlMs = 0;
 
         v.v = v.v + stack.layer(layer).gravity().at(tr.pos) * dt;
-        {
-            const Mass* pm = reg.try_get<Mass>(e);
-            const AABB* bb = reg.try_get<AABB>(e);
-            air_drag_step(v.v,
-                          drag_q(bb ? bb->half : AABB{}.half,
-                                 pm ? pm->kg : Mass{}.kg),
-                          dt);
-        }
         const vec3 prevPos = tr.pos;
         const vec3 to = prevPos + v.v * dt; // непрерывные координаты, обернёт финал
         tr.pos.x = wrapf(to.x, kWorldExtent);

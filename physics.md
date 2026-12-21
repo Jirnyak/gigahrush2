@@ -38,9 +38,7 @@ ran at double speed and double gravity:
      upward buoyancy `-accel * (frac * kBuoyancy * h)` (`kBuoyancy = 1000/985`)
      and linear water damping (`kWaterDrag = 4.9f`).
    - **Jump:** if `Jump::wants_jump && g->grounded`, applies `vel.v += up * j->impulse`.
-4. **Air drag:** `air_drag_step(vel.v, drag_q(half, kg), h)` using live `Mass::kg`
-   (default 70 kg; body + carried inventory via `encumbrance_step`).
-5. **Move against weight — `Climb` (CANON S30):** after gravity and drag,
+4. **Move against weight — `Climb` (CANON S30):** after gravity,
    bodies carrying `Climb` climb when `hasGravity && climb->drive > 0`:
    - *Legs* (`Climb::legs`): any tangential collision (`climb->hit`) with a
      ledge height `climb->ledge <= kStepAtoms` (`1` sub-voxel = `0.25 m`, measured
@@ -108,28 +106,13 @@ run in `rigid_body_step` (substeps ≤ `0.004f` s):
   contacts, or dirty world cells (`rigid_wake_dirty_cells`). Single bodies
   (`chain == 0`) are not suspended by F1.
 
-## Трение воздуха — один закон для всего с Velocity
+## Сопротивления воздуха нет
 
-**F = −k·|v|²·v̂**, где **k = kAirDragCoef · A(AABB)**, A — средняя площадь
-грани бокса (изотропная прокси сечения). Одна формула из Mass + AABB, ноль
-таблиц; одна ручка — `kAirDragCoef` ([src/sim/drag.h](src/sim/drag.h)).
-
-Следствие — **терминальная скорость** `v_t = sqrt(g/q)`, `q = k/m`: вечное
-падение в шахте тора превращается в падение с капом. Тело 70 кг в дефолтном
-AABB капится на **~55.5 м/с** (полоса приёмки 50–60); пуля (AABB 0.1,
-Mass-фолбэк 70) имеет q ≈ 1e-4/м и теряет ~1 % на 100 м — долетает; плотный
-обломок бетона падает быстрее тела. Всё из одной формулы, без веток по типу.
-
-Интеграторов два, закон один: `physics_step` применяет его ко всем телам
-(после гравитации, до свипа), `projectile_step`
-([src/game/combat.cpp](src/game/combat.cpp)) — к снарядам, которые несут
-`SelfIntegrating`. Шаг — замкнутая форма `v ← v/(1+q·|v|·h)`, точное решение
-`dv/dt = −q·|v|·v`: устойчива на любом h (скорость только убывает, знака не
-меняет), и неподвижная точка пары «+g·h, затем трение» — в точности
-`sqrt(g/q)` при любом шаге; тест пинит это равенство
-(`test_air_drag_terminal_velocity`, `test_projectile_air_drag`). Mass, как
-всегда, один универсальный контекст: гружёное тело падает быстрее — через
-закон, не через ветку.
+Снято владельцем 2026-12-21: «это плохо, что есть сопротивление воздуха, но оно не работает и у него
+какая-то своя масса — просто снести нафиг». Оно сечение брало с бокса вида, а массу — по умолчанию
+70 кг, поэтому пулю не тормозило, а честная масса пули превращала её в «улитку». Следствие сноса: у
+живого тела нет терминальной скорости — падение в сквозной шахте тора разгоняет его без предела; у
+твёрдого тела потолок — `kMaxLinSpeed`.
 
 Пока не построено (одобрено, отложено владельцем 2026-08-17): **сгорание** —
 урон от нагрева выше пороговой скорости через Mass/Impact-шов (E = m·v²/2),
