@@ -275,7 +275,7 @@ static Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity ta
     const DamageChannel ch = kActionChannel[action];
     if (ch >= DamageChannel::Count) return out;
     out.dmg = apply_damage(reg, pool, target, raw, ch, source, c.grid, c.particles, c.gravity,
-                           0u, c.stain, c.tick, c.noise, &c.at, c.part);
+                           0u, c.tick, c.noise, &c.at, c.part);
     if (!out.dmg.hit) return out;
     const bool flight = kActionDelivery[action] != ActDelivery::Contact;
     if (c.boi != nullptr) {
@@ -315,7 +315,7 @@ struct Touch {
 };
 
 Touch strike_touch(Registry& reg, NpcPool& pool, const HitSinks& s, const MacroGrid& grid,
-                   const StainSink* stain, std::uint64_t tick, Entity self, const vec3& eye,
+                   std::uint64_t tick, Entity self, const vec3& eye,
                    const vec3& dir, float reach, float kg, const vec3& vel, ActionId action,
                    std::uint8_t cond) {
     Touch out;
@@ -339,7 +339,7 @@ Touch strike_touch(Registry& reg, NpcPool& pool, const HitSinks& s, const MacroG
             const std::int16_t raw =
                 wear_damage_scale(static_cast<std::int16_t>(std::min(scaled, 32767.0f)), cond);
             const Landing l = act_land(reg, pool, action, hit.owner, raw, self,
-                                       LandCtx{&grid, s.particles, s.gravity, stain, tick, s.boi,
+                                       LandCtx{&grid, s.particles, s.gravity, tick, s.boi,
                                                s.bus, at, s.noise, hit.part});
             impulse_at(reg, hit.owner, c.push, at);
             out.owner = hit.owner;
@@ -573,7 +573,7 @@ static void spawn_projectile(Registry& reg, const MacroGrid& grid, LayerId layer
                                      : (dUp >= 0.0f ? up : up * -1.0f);
     // For steep shots (|dUp| > flat), derive flight time from 3D range and
     // scale horizontal velocity down so vertical speed cannot spike to >2 km/s.
-    const vec3 muzzle = from + up * 0.6f;
+    const vec3 muzzle = from;
     const float out = shot_birth(reg, grid, source, muzzle, fwd);
     const bool steep = std::abs(dUp) > flat;
     const float dist3 = std::sqrt(flat * flat + dUp * dUp);
@@ -608,12 +608,11 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              LayerId layer, std::uint64_t tick,
                              ParticleBurstQueue* particles,
                              const GravityField* gravity,
-                             const StainSink* stain, BoiTally* boi,
+                             World* world, BoiTally* boi,
                              NoiseField* noise, CarveProposalQueue* carves,
                              std::vector<std::uint32_t>* dirtyCells) {
     const GravityFrame gf = steer_frame_of(gravity);
-    const HitSinks sinks{&bus, stain != nullptr ? stain->world : nullptr, dirtyCells, carves,
-                         particles, noise, gravity, boi, layer};
+    const HitSinks sinks{&bus, world, dirtyCells, carves, particles, noise, gravity, boi, layer};
     struct Swing {
         Entity mob;
         float kg;
@@ -722,7 +721,11 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         if (s.ranged) {
             // `gravity` forwarded, the same pointer this pass already hands
             // apply_damage: the lob is solved in the layer's frame, not in Z.
-            spawn_projectile(reg, grid, layer, s.from, s.to, s.kg,
+            const AABB* shooterBox = reg.try_get<const AABB>(s.mob);
+            spawn_projectile(reg, grid, layer,
+                             shooterBox != nullptr ? body_eye(s.from, shooterBox->half, gf)
+                                                   : s.from,
+                             s.to, s.kg,
                              s.projSpeedMps, s.mob, s.act, s.proj, gravity);
             ++swings;
             // Темпа здесь больше НЕ НАЗНАЧАЮТ: окно выстрела открылось на
@@ -736,7 +739,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         if (!(apart > 1e-3f)) continue;
         const vec3 dir = toward * (1.0f / apart);
         const Velocity* mv = reg.try_get<const Velocity>(s.mob);
-        const Touch t = strike_touch(reg, pool, sinks, grid, stain, tick, s.mob, eye, dir,
+        const Touch t = strike_touch(reg, pool, sinks, grid, tick, s.mob, eye, dir,
                                      s.reach, s.kg,
                                      dir * s.speed + (mv != nullptr ? mv->v : vec3{}), s.act,
                                      255);
@@ -864,37 +867,28 @@ static Entity spawn_grenade(Registry& reg, LayerId layer, const Frame& at, PropI
 
 static void carve_particles(ParticleBurstQueue& q, const World& w, const CarveProposal& pr,
                             const CarveResult& res) {
-    static thread_local std::vector<std::uint64_t> keys;
-    keys.clear();
-    for (const auto* list : {&res.destroyed, &res.detached})
-        for (const CarvedVoxel& v : *list)
-            keys.push_back((std::uint64_t{v.cell} << 17) | (std::uint64_t{v.mat} << 9) | v.bit);
-    std::sort(keys.begin(), keys.end());
+    const std::size_t n = res.destroyed.size();
+    const std::size_t left = q.count < kMaxParticleBursts ? kMaxParticleBursts - q.count : 0u;
+    if (n == 0 || left == 0) return;
+    const std::size_t bursts = std::min(n, std::max<std::size_t>(left / 2, 1u));
     const vec3 at{pr.x, pr.y, pr.z};
-    for (std::size_t i = 0; i < keys.size();) {
-        const std::uint64_t group = keys[i] >> 9;
-        const std::uint32_t cell = static_cast<std::uint32_t>(group >> 8);
-        const std::uint16_t mat = static_cast<std::uint16_t>(group & 0xFFu);
-        const int cx = static_cast<int>(cell % kMacroDim);
-        const int cy = static_cast<int>((cell / kMacroDim) % kMacroDim);
-        const int cz = static_cast<int>(cell / (kMacroDim * kMacroDim));
-        vec3 sum{};
-        std::uint32_t n = 0;
-        for (; i < keys.size() && (keys[i] >> 9) == group; ++i, ++n) {
-            const int bit = static_cast<int>(keys[i] & 0x1FFu);
-            sum = sum + vec3{static_cast<float>(cx * kSubDim + (bit & 7)) + 0.5f,
-                             static_cast<float>(cy * kSubDim + ((bit >> 3) & 7)) + 0.5f,
-                             static_cast<float>(cz * kSubDim + (bit >> 6)) + 0.5f};
-        }
-        const vec3 centre = sum * (kVoxelSize / static_cast<float>(n));
-        const vec3 out{wrap_delta_f(at.x, centre.x, kWorldExtent),
-                       wrap_delta_f(at.y, centre.y, kWorldExtent),
-                       wrap_delta_f(at.z, centre.z, kWorldExtent)};
+    for (std::size_t k = 0; k < bursts; ++k) {
+        const std::size_t i0 = k * n / bursts;
+        const std::size_t i1 = (k + 1) * n / bursts;
+        const CarvedVoxel& v = res.destroyed[i0];
+        const int cx = static_cast<int>(v.cell % kMacroDim);
+        const int cy = static_cast<int>((v.cell / kMacroDim) % kMacroDim);
+        const int cz = static_cast<int>(v.cell / (kMacroDim * kMacroDim));
+        const vec3 atom{(static_cast<float>(cx * kSubDim + (v.bit & 7)) + 0.5f) * kVoxelSize,
+                        (static_cast<float>(cy * kSubDim + ((v.bit >> 3) & 7)) + 0.5f) * kVoxelSize,
+                        (static_cast<float>(cz * kSubDim + (v.bit >> 6)) + 0.5f) * kVoxelSize};
+        const vec3 out = wrap_delta3(at, atom, kWorldExtent);
         const float len = length(out);
         const vec3 dir = len > 1e-3f ? out * (kBurstAim / len)
-                                     : w.gravity().at(centre) * (-kBurstAim / std::max(
-                                           length(w.gravity().at(centre)), 1e-6f));
-        push_broken(q, mat, centre, dir, n, pr.seed ^ cell);
+                                     : w.gravity().at(atom) * (-kBurstAim / std::max(
+                                           length(w.gravity().at(atom)), 1e-6f));
+        push_broken(q, v.mat, atom, dir, static_cast<std::uint32_t>(i1 - i0),
+                    pr.seed ^ v.cell ^ static_cast<std::uint32_t>(k));
     }
 }
 
@@ -1035,43 +1029,104 @@ static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
     const MacroGrid& grid = stack.layer(layer).grid();
     bool landed = false;
 
-    struct Caught { Entity e; std::int16_t hp; vec3 push; vec3 pos; };
+    struct Caught { Entity e; std::int16_t hp; vec3 push; vec3 pos; std::uint8_t part; };
     const float blastMomentum = chargeKg * blastMps;
+    constexpr float kAtomArea = kVoxelSize * kVoxelSize;
     static thread_local std::vector<Caught> caught;
+    static thread_local std::vector<std::uint32_t> touched;
     caught.clear();
     const Entity blastProp = pinned_prop_at(reg, grid, layer, at);
     auto sweep = [&](Entity cand, const vec3& cp) {
-        const float dx = wrap_delta_f(at.x, cp.x, kWorldExtent);
-        const float dy = wrap_delta_f(at.y, cp.y, kWorldExtent);
-        const float dz = wrap_delta_f(at.z, cp.z, kWorldExtent);
-        const float d2 = dx * dx + dy * dy + dz * dz;
-        const AABB* box = reg.try_get<const AABB>(cand);
-        const vec3 h = box != nullptr ? box->half : vec3{};
-        // средняя площадь проекции выпуклого тела — четверть его поверхности (Коши)
-        const float silhouette = 2.0f * (h.x * h.y + h.y * h.z + h.x * h.z);
-        const float share =
-            std::min(1.0f, silhouette / (4.0f * std::numbers::pi_v<float> * std::max(d2, 1e-6f)));
-        const std::int16_t hp = hp_of_energy(energy * share);
-        if (hp < 1) return;
-        {
-            const vec3 seg{dx, dy, dz};
-            const float len = std::sqrt(dot(seg, seg));
-            if (len > kVoxelSize * 1.05f) {
-                const float skip = kVoxelSize * 1.05f / len;
-                const vec3 from{at.x + seg.x * skip, at.y + seg.y * skip,
-                                at.z + seg.z * skip};
-                const vec3 wrappedTarget{at.x + dx, at.y + dy, at.z + dz};
-                SubRayHit frag;
-                Entity shield = entt::null;
-                if (solid_march(reg, grid, layer, from, wrappedTarget, frag,
-                                shield, blastProp))
-                    return;
-            }
+        const HitStamp* stamp = reg.try_get<const HitStamp>(cand);
+        if (stamp == nullptr || stamp->layer != layer || stamp->count == 0) return;
+        float reach = 0.0f;
+        float area = 0.0f;
+        for (std::uint8_t i = 0; i < stamp->count; ++i) {
+            const AtomRange& r = stamp->part[i];
+            const float nx = static_cast<float>(r.g1[0] - r.g0[0] + 1) * kVoxelSize;
+            const float ny = static_cast<float>(r.g1[1] - r.g0[1] + 1) * kVoxelSize;
+            const float nz = static_cast<float>(r.g1[2] - r.g0[2] + 1) * kVoxelSize;
+            area += nx * ny + ny * nz + nx * nz;
+            const vec3 mid{0.5f * static_cast<float>(r.g0[0] + r.g1[0] + 1) * kVoxelSize,
+                           0.5f * static_cast<float>(r.g0[1] + r.g1[1] + 1) * kVoxelSize,
+                           0.5f * static_cast<float>(r.g0[2] + r.g1[2] + 1) * kVoxelSize};
+            reach = std::max(reach, length(wrap_delta3(cp, mid, kWorldExtent)) +
+                                        0.5f * length(vec3{nx, ny, nz}));
         }
-        const float dl = std::sqrt(std::max(d2, 1e-12f));
-        caught.push_back(Caught{cand, hp,
-                                vec3{dx, dy, dz} * (blastMomentum * share / dl), cp});
+        const float near = std::max(length(wrap_delta3(at, cp, kWorldExtent)) - reach, kVoxelSize);
+        if (hp_of_energy(energy * std::min(1.0f, area / (4.0f * std::numbers::pi_v<float> *
+                                                         near * near))) < 1)
+            return;
+        bool seen = false;
+        for (std::uint8_t i = 0; i < stamp->count && !seen; ++i) {
+            const AtomRange& r = stamp->part[i];
+            const vec3 mid{0.5f * static_cast<float>(r.g0[0] + r.g1[0] + 1) * kVoxelSize,
+                           0.5f * static_cast<float>(r.g0[1] + r.g1[1] + 1) * kVoxelSize,
+                           0.5f * static_cast<float>(r.g0[2] + r.g1[2] + 1) * kVoxelSize};
+            const vec3 seg = wrap_delta3(at, mid, kWorldExtent);
+            const float len = length(seg);
+            const vec3 u = len > 1e-4f ? seg * (1.0f / len) : vec3{0.0f, 0.0f, 1.0f};
+            SubRayHit ray;
+            Entity pin = entt::null;
+            StrikeHit hit;
+            seen = strike_march(reg, grid, layer,
+                                len > kVoxelSize * 1.05f ? at + u * (kVoxelSize * 1.05f) : at,
+                                at + u * (len + kVoxelSize), ray, pin, hit, blastProp) &&
+                   ray.struck && hit.owner == cand;
+        }
+        if (!seen) return;
+        touched.clear();
+        float share = 0.0f;
+        float best = 0.0f;
+        vec3 push{0.0f, 0.0f, 0.0f};
+        vec3 woundAt = cp;
+        std::uint8_t woundPart = 0;
+        for (std::uint8_t i = 0; i < stamp->count; ++i) {
+            const AtomRange& r = stamp->part[i];
+            for (int gz = r.g0[2]; gz <= r.g1[2]; ++gz)
+                for (int gy = r.g0[1]; gy <= r.g1[1]; ++gy)
+                    for (int gx = r.g0[0]; gx <= r.g1[0]; ++gx) {
+                        const vec3 atomC{(static_cast<float>(gx) + 0.5f) * kVoxelSize,
+                                         (static_cast<float>(gy) + 0.5f) * kVoxelSize,
+                                         (static_cast<float>(gz) + 0.5f) * kVoxelSize};
+                        const vec3 seg = wrap_delta3(at, atomC, kWorldExtent);
+                        const float len = length(seg);
+                        if (!(len > 1e-4f)) continue;
+                        const vec3 u = seg * (1.0f / len);
+                        const vec3 from =
+                            len > kVoxelSize * 1.05f ? at + u * (kVoxelSize * 1.05f) : at;
+                        SubRayHit ray;
+                        Entity pin = entt::null;
+                        StrikeHit hit;
+                        if (!strike_march(reg, grid, layer, from, at + u * (len + 0.5f * kVoxelSize),
+                                          ray, pin, hit, blastProp) ||
+                            !ray.struck || hit.owner != cand)
+                            continue;
+                        const std::uint32_t key =
+                            (static_cast<std::uint32_t>(ray.cx * kSubDim + ray.sx) << 20) |
+                            (static_cast<std::uint32_t>(ray.cy * kSubDim + ray.sy) << 10) |
+                            static_cast<std::uint32_t>(ray.cz * kSubDim + ray.sz);
+                        if (std::find(touched.begin(), touched.end(), key) != touched.end())
+                            continue;
+                        touched.push_back(key);
+                        const vec3 hitAt = from + (at + u * (len + 0.5f * kVoxelSize) - from) * ray.t;
+                        const float d = std::max(length(wrap_delta3(at, hitAt, kWorldExtent)),
+                                                 0.5f * kVoxelSize);
+                        const float s1 = kAtomArea / (4.0f * std::numbers::pi_v<float> * d * d);
+                        share += s1;
+                        push += u * (blastMomentum * s1);
+                        if (s1 > best) {
+                            best = s1;
+                            woundAt = wrap_pos(hitAt, kWorldExtent);
+                            woundPart = hit.part;
+                        }
+                    }
+        }
+        const std::int16_t hp = hp_of_energy(energy * std::min(share, 1.0f));
+        if (hp < 1) return;
+        caught.push_back(Caught{cand, hp, push, woundAt, woundPart});
     };
+
     for (auto m : reg.view<const MobRef, const Transform>()) {
         const Transform& mt = reg.get<const Transform>(m);
         if (mt.layer != layer) continue;
@@ -1134,7 +1189,8 @@ static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
         impulse_at(reg, c.e, c.push, c.pos);
         DamageResult r =
             apply_damage(reg, pool, c.e, c.hp, channel, source, &grid,
-                         particles, &stack.layer(layer).gravity(), 0u, nullptr, tick);
+                         particles, &stack.layer(layer).gravity(), 0u, tick, nullptr, &c.pos,
+                         c.part);
         if (!r.hit) continue;
         landed = true;
         if (reg.valid(source)) {
@@ -1158,15 +1214,12 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                               LevelStack& stack, LayerId layer, float dt,
                               std::uint64_t tick,
                               CarveProposalQueue* carves,
-                              std::vector<std::uint32_t>* stainDirty,
                               ParticleBurstQueue* particles,
                               NoiseField* noise,
                               std::vector<std::uint32_t>* dirtyCells,
                               BoiTally* boi) {
     if (!stack.valid(layer)) return 0;
     const MacroGrid& grid = stack.layer(layer).grid();
-    StainSink stainSink{&stack.layer(layer), stainDirty};
-    const StainSink* stainOf = stainDirty != nullptr ? &stainSink : nullptr;
 
     const std::uint16_t elapsedMs =
         static_cast<std::uint16_t>(dt * 1000.0f + 0.5f);
@@ -1333,8 +1386,8 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         } else if (alive && !living(reg, h.other)) {
             landed = land_thing(reg, sinks, h.seg, h.other, thing, c.push, h.source, seed);
         } else if (alive) {
-            const LandCtx land{&grid, particles, &stack.layer(layer).gravity(), stainOf,
-                               tick, boi, &bus, h.impactPos, noise, h.part};
+            const LandCtx land{&grid, particles, &stack.layer(layer).gravity(), tick, boi, &bus,
+                               h.impactPos, noise, h.part};
             const Landing l = act_land(reg, pool, h.action, h.other, hp_of_energy(c.energy),
                                        h.source, land);
             landed = l.effects || l.dmg.hit;
@@ -1681,14 +1734,13 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                          CarveProposalQueue* carves,
                          ParticleBurstQueue* particles,
                          const GravityField* gravity, BoiTally* boi,
-                         const StainSink* stain, SwingLog* log,
+                         World* world, SwingLog* log,
                          NoiseField* noise,
                          std::vector<std::uint32_t>* dirtyCells) {
     const GravityFrame gf = steer_frame_of(gravity);
     (void)reg.storage<Acting>();
     (void)reg.storage<Dead>();
-    const HitSinks sinks{bus, stain != nullptr ? stain->world : nullptr, dirtyCells, carves,
-                         particles, noise, gravity, boi, layer};
+    const HitSinks sinks{bus, world, dirtyCells, carves, particles, noise, gravity, boi, layer};
     std::uint32_t landed = 0;
     auto view = reg.view<const HandTrigger, const Transform, const Look>();
     for (auto self : view) {
@@ -1758,7 +1810,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                 continue;
             const Velocity* selfVel = reg.try_get<const Velocity>(self);
             const Touch t = strike_touch(
-                reg, pool, sinks, *grid, stain, tick, self, eye, fwd, melee_reach(*wp),
+                reg, pool, sinks, *grid, tick, self, eye, fwd, melee_reach(*wp),
                 heldWeapon != kInvalidItem ? item_kg(heldWeapon) : grasp_kg(reg, self),
                 fwd * proj_speed_mps(wp->speedDmps) + (selfVel != nullptr ? selfVel->v : vec3{}),
                 wp->action, weaponCond);
@@ -1883,7 +1935,7 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
 
         const DamageResult r = apply_damage(
             reg, pool, h.e, dmg, ch, kWorldActor, &w.grid(), particles,
-            &w.gravity(), kDmgPremitigated, nullptr, kNoTick, noise);
+            &w.gravity(), kDmgPremitigated, kNoTick, noise);
         if (r.applied > 0) {
             ++hurt;
             if (!r.lethal && noise != nullptr &&

@@ -131,7 +131,6 @@ struct LandCtx {
     const MacroGrid* grid = nullptr;
     ParticleBurstQueue* particles = nullptr;
     const GravityField* gravity = nullptr;
-    const StainSink* stain = nullptr;
     std::uint64_t tick = kNoTick;
     BoiTally* boi = nullptr;
     EventBus* bus = nullptr;
@@ -160,7 +159,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              LayerId layer, std::uint64_t tick,
                              ParticleBurstQueue* particles = nullptr,
                              const GravityField* gravity = nullptr,
-                             const StainSink* stain = nullptr,
+                             World* world = nullptr,
                              BoiTally* boi = nullptr,
                              NoiseField* noise = nullptr,
                              CarveProposalQueue* carves = nullptr,
@@ -235,7 +234,6 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                               LevelStack& stack, LayerId layer, float dt,
                               std::uint64_t tick,
                               CarveProposalQueue* carves = nullptr,
-                              std::vector<std::uint32_t>* stainDirty = nullptr,
                               ParticleBurstQueue* particles = nullptr,
                               NoiseField* noise = nullptr,
                               std::vector<std::uint32_t>* dirtyCells = nullptr,
@@ -271,7 +269,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                          ParticleBurstQueue* particles = nullptr,
                          const GravityField* gravity = nullptr,
                          BoiTally* boi = nullptr,
-                         const StainSink* stain = nullptr,
+                         World* world = nullptr,
                          SwingLog* log = nullptr,
                          NoiseField* noise = nullptr,
                          std::vector<std::uint32_t>* dirtyCells = nullptr);

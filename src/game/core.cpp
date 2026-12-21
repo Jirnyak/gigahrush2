@@ -600,11 +600,10 @@ void step_hurl(Core& c) {
 
 void step_swing(Core& c) {
     World& w = world_of(c);
-    const StainSink stain{&w, &c.floor.stainDirty};
     c.floor.tally.swings = SwingLog{};
     swing_step(c.floor.reg, c.tower.pool, &c.floor.bus, c.floor.layer, tick_of(c),
                &w.grid(), &c.floor.combatCarves, &c.floor.particleBursts,
-               &w.gravity(), &c.floor.tally.boi, &stain, &c.floor.tally.swings,
+               &w.gravity(), &c.floor.tally.boi, &w, &c.floor.tally.swings,
                &c.floor.noise, &c.floor.excretedCells);
 }
 
@@ -626,19 +625,17 @@ void step_drop_carried(Core& c) {
 
 void step_mob_attack(Core& c) {
     World& w = world_of(c);
-    const StainSink stain{&w, &c.floor.stainDirty};
     c.floor.tally.meleeHits +=
         mob_attack_step(c.floor.reg, w.grid(), c.tower.pool, c.floor.bus,
                         c.floor.layer, tick_of(c), &c.floor.particleBursts,
-                        &w.gravity(), &stain, &c.floor.tally.boi, &c.floor.noise,
+                        &w.gravity(), &w, &c.floor.tally.boi, &c.floor.noise,
                         &c.floor.combatCarves, &c.floor.excretedCells);
 }
 
 void step_projectile(Core& c) {
     c.floor.tally.meleeHits += projectile_step(
         c.floor.reg, c.tower.pool, c.floor.bus, c.floor.stack, c.floor.layer, kSimDt,
-        tick_of(c), &c.floor.combatCarves, &c.floor.stainDirty,
-        &c.floor.particleBursts, &c.floor.noise, &c.floor.excretedCells,
+        tick_of(c), &c.floor.combatCarves, &c.floor.particleBursts, &c.floor.noise, &c.floor.excretedCells,
         &c.floor.tally.boi);
 }
 
@@ -852,10 +849,6 @@ void step_antourage_fall(Core& c) {
 
 void step_surface_debt(Core& c) {
     ActiveFloor& f = c.floor;
-    if (!f.stainDirty.empty()) {
-        (void)core_geometry_changed(c, GeomWriter::Stain, f.layer, f.stainDirty, 0u);
-        f.stainDirty.clear();
-    }
     if (!f.excretedCells.empty()) {
         std::sort(f.excretedCells.begin(), f.excretedCells.end());
         f.excretedCells.erase(

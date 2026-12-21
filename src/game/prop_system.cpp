@@ -272,7 +272,7 @@ bool prop_shot(Registry& reg, Entity prop, const vec3& p, const vec3& at, EventB
                 return true;
             }
         } else if (prop_has_filling(d) || hitMode == PropFallMode::GpuHandoff) {
-            destroy_prop_at(reg, world, prop, p, hitPos, bus, bursts, dirtyCells, seed);
+            destroy_prop_at(reg, world, prop, p, at, bus, bursts, dirtyCells, seed);
             return true;
         }
     }

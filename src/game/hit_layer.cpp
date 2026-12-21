@@ -236,13 +236,13 @@ std::uint32_t hit_layer_step(Registry& reg, LevelStack& stack, LayerId layer,
 
 bool strike_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
                   const vec3& a, const vec3& b, SubRayHit& out, Entity& pin,
-                  StrikeHit& hit) {
+                  StrikeHit& hit, Entity ignore) {
     hit = StrikeHit{};
     const vec3 d = b - a;
     const float len = length(d);
     float t0 = 0.0f;
     for (int pass = 0; pass < kStaleSkips; ++pass) {
-        if (!solid_march(reg, grid, layer, a + d * t0, b, out, pin, entt::null, RaySees::Strike))
+        if (!solid_march(reg, grid, layer, a + d * t0, b, out, pin, ignore, RaySees::Strike))
             return false;
         out.t = t0 + out.t * (1.0f - t0);
         if (!out.struck) return true;

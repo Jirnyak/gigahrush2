@@ -195,7 +195,6 @@ struct ActiveFloor {
     std::vector<std::uint32_t> doorDirty;
     std::vector<std::uint32_t> doorDirtyBuilt;
     LayerId doorDirtyBuiltLayer = kInvalidLayer;
-    std::vector<std::uint32_t> stainDirty;
     std::vector<std::uint32_t> excretedCells;
     std::vector<DetachedPiece> antourageFalling;
     CarveProposalQueue combatCarves;

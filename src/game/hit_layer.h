@@ -38,7 +38,7 @@ std::uint32_t hit_layer_step(Registry& reg, LevelStack& stack, LayerId layer,
 
 bool strike_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
                   const vec3& a, const vec3& b, SubRayHit& out, Entity& pin,
-                  StrikeHit& hit);
+                  StrikeHit& hit, Entity ignore = entt::null);
 
 float shot_birth(const Registry& reg, const MacroGrid& grid, Entity shooter,
                  const vec3& eye, const vec3& dir);

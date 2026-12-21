@@ -57,11 +57,6 @@ struct DamageResult {
 
 inline constexpr std::uint8_t kDmgPremitigated = 1u;
 
-struct StainSink {
-    World* world = nullptr;
-    std::vector<std::uint32_t>* dirty = nullptr;
-};
-
 struct Offence {
     Entity who = entt::null;
     vec3 from{0.0f, 0.0f, 0.0f};
@@ -78,7 +73,6 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                           ParticleBurstQueue* particles = nullptr,
                           const GravityField* gravity = nullptr,
                           std::uint8_t flags = 0u,
-                          const StainSink* stain = nullptr,
                           std::uint64_t tick = kNoTick,
                           NoiseField* noise = nullptr,
                           const vec3* woundAt = nullptr,

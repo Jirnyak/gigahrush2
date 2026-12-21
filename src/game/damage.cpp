@@ -15,7 +15,6 @@
 #include "game/npc_ref.h"
 #include "game/verb_table.h"
 #include "world/materials.h"
-#include "world/stain.h"
 #include "world/world.h"
 
 namespace giga::game {
@@ -84,7 +83,7 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                           std::int16_t raw, DamageChannel ch, Entity source,
                           const MacroGrid* grid, ParticleBurstQueue* particles,
                           const GravityField* gravity, std::uint8_t flags,
-                          const StainSink* stain, std::uint64_t tick,
+                          std::uint64_t tick,
                           NoiseField* noise, const vec3* woundAt,
                           std::uint8_t woundPart) {
     DamageResult out;
@@ -170,9 +169,8 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                 target, Offence{source, st->pos, tick, srcHandle, retaliatory});
         }
 
-    const bool bleeds = stain != nullptr && stain->world != nullptr && stain->dirty != nullptr;
     const BodyParts* bp = reg.try_get<const BodyParts>(target);
-    if ((particles || bleeds) && out.applied > 0 && ch != DamageChannel::Psi && bp != nullptr &&
+    if (particles != nullptr && out.applied > 0 && ch != DamageChannel::Psi && bp != nullptr &&
         bp->count > 0u) {
         const BodyPart& wound = bp->part[woundPart < bp->count ? woundPart : 0u];
         const vec3 at = woundAt != nullptr ? *woundAt : wound.pos;
@@ -196,23 +194,12 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                     if (std::isfinite(len) && len > 1e-3f) dir = dir + away * (0.8f / len);
                 }
             }
-            const int n = 2 + out.applied / 3;
-            const int drops = n > 18 ? 18 : n;
             const std::uint32_t seed =
                 static_cast<std::uint32_t>(entt::to_integral(target)) ^
                 (static_cast<std::uint32_t>(before) << 16) ^
                 static_cast<std::uint32_t>(out.applied);
-            if (particles != nullptr)
-                push_broken(*particles, wound.matId, at, dir,
-                            static_cast<std::uint32_t>(out.applied), seed);
-            if (bleeds) {
-                const CellStep down = regime_down(stain->world->gravity().effective_regime());
-                const vec3 bias{static_cast<float>(down.x) * 0.35f,
-                                static_cast<float>(down.y) * 0.35f,
-                                static_cast<float>(down.z) * 0.35f};
-                stain_splat(*stain->world, at, bias, 1.6f, drops, kStainBlood, seed,
-                            *stain->dirty);
-            }
+            push_broken(*particles, wound.matId, at, dir,
+                        static_cast<std::uint32_t>(out.applied), seed);
         }
     }
 
