@@ -797,4 +797,11 @@ if(GIGA_BUILD_TESTS)
     set_tests_properties(docs PROPERTIES
         PASS_REGULAR_EXPRESSION
         "GIGA_DOCS=PASS docs=[1-9] refs=[0-9][0-9]+ agents_lines=[0-9]+/[0-9]+ dates=0")
+
+    # Сторож команд git «на всё дерево» при ошибке разбора пропускает команду, поэтому его
+    # стережёт самопроверка: случаи обеих полярностей и то, что хук подключён в .claude/settings.json.
+    add_test(NAME git_guard
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/git_tree_guard.py --selftest)
+    set_tests_properties(git_guard PROPERTIES
+        PASS_REGULAR_EXPRESSION "GIT_GUARD=PASS cases=[0-9][0-9]+ hook=on")
 endif()
