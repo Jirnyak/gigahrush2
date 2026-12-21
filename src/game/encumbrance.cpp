@@ -57,7 +57,6 @@ namespace {
 struct EncumbranceEffect {
     float speedScale = 1.0f;
     float overload = 0.0f;
-    float noiseMult = 1.0f;
     bool overloaded = false;
 };
 
@@ -68,8 +67,6 @@ static EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t ca
     if (capacityG == 0) return out; // no budget known: no penalty, not an infinite one
 
     const float ratio = static_cast<float>(carriedG) / static_cast<float>(capacityG);
-
-    out.noiseMult = 1.0f + kNoiseLoadGain * ratio;
 
     if (ratio <= 1.0f) return out; // inside the free band: nothing else applies
     out.overloaded = true;
@@ -192,56 +189,45 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         ex.run = climb != nullptr && grounded != nullptr && grounded->grounded
                      ? run_load(std::sqrt(vt2), paceAll)
                      : 0.0f;
+    }
 
-        Gait& gt = reg.get_or_emplace<Gait>(e);
-        if (noiseField && grounded && grounded->grounded && vt2 > 0.25f) {
-            if (gt.stepAtMetres > gt.metres) gt.stepAtMetres = gt.metres;
-            const float stride =
-                step_stride_m(static_cast<float>(pool.height_mm(id)) * 0.001f);
-            if (stride > 0.0f && gt.metres - gt.stepAtMetres >= stride) {
-                const float stepsPassed =
-                    std::floor((gt.metres - gt.stepAtMetres) / stride);
-                gt.stepAtMetres += stepsPassed * stride;
-                ++out.footsteps;
-                const vec3& pos = view.get<const Transform>(e).pos;
-                const AABB* box = reg.try_get<const AABB>(e);
-                const SoundRow step = world != nullptr && box != nullptr
-                                          ? sole_step(*world, pos, box->half)
-                                          : SoundRow::Count;
-                if (step != SoundRow::Count) {
-                    const float noiseQ = body_quantity(reg, e, Quantity::Noise, tick);
-                    const float safeNoiseQ =
-                        (std::isfinite(noiseQ) && noiseQ > 0.0f) ? noiseQ : 0.0f;
-                    const float noiseScale = eff.noiseMult * safeNoiseQ;
-                    if (noiseScale > 0.0f) {
-                        const std::uint32_t actorTok = noise_actor_token(
-                            static_cast<std::uint32_t>(entt::to_integral(e)));
-                        const float vTan = std::sqrt(vt2);
-                        const float speedRatio =
-                            std::max(vTan, kStepMinSpeedMps) / kWalkSpeedMps;
-                        const float totalKg = view.get<const Mass>(e).kg;
-                        const float massRatio =
-                            std::max(std::isfinite(totalKg) ? totalKg : kStepRefMassKg,
-                                     kStepMinMassKg) /
-                            kStepRefMassKg;
-                        const float deltaDb =
-                            30.0f * std::log10(speedRatio) +
-                            15.0f * std::log10(massRatio) +
-                            20.0f * std::log10(noiseScale);
-                        NoiseProfile np = sound_noise(step);
-                        np.levelDb += deltaDb;
-                        if (np.levelDb > 0.0f)
-                            noise_publish(*noiseField, layer, pos, np, actorTok);
-                        NoiseProfile cloth = sound_noise(SoundRow::StepCloth);
-                        const float clothDb = cloth.levelDb + deltaDb;
-                        const float capDb = np.levelDb - 3.0f;
-                        cloth.levelDb = clothDb < capDb ? clothDb : capDb;
-                        if (cloth.levelDb > 0.0f)
-                            noise_publish(*noiseField, layer, pos, cloth, actorTok);
-                    }
-                }
-            }
-        }
+    if (noiseField == nullptr || world == nullptr) return out;
+    const vec3 up = world->gravity().up_vector();
+    const vec3 upAbs{std::fabs(up.x), std::fabs(up.y), std::fabs(up.z)};
+    for (auto [e, gt, tr, mass, ga, box] :
+         reg.view<Gait, const Transform, const Mass, const GravityAffected, const AABB>().each()) {
+        if (tr.layer != layer || !ga.grounded || reg.any_of<Dead, Corpse>(e)) continue;
+        const Velocity* vel = reg.try_get<const Velocity>(e);
+        if (vel == nullptr) continue;
+        const float v2 = dot(vel->v, vel->v);
+        const float along = dot(vel->v, up);
+        const float vt2 = std::max(0.0f, v2 - along * along);
+        if (!(vt2 > 0.25f)) continue;
+        if (gt.stepAtMetres > gt.metres) gt.stepAtMetres = gt.metres;
+        const float heightM =
+            2.0f * (upAbs.x * box.half.x + upAbs.y * box.half.y + upAbs.z * box.half.z);
+        const float stride = step_stride_m(heightM);
+        if (!(stride > 0.0f) || gt.metres - gt.stepAtMetres < stride) continue;
+        gt.stepAtMetres += std::floor((gt.metres - gt.stepAtMetres) / stride) * stride;
+        ++out.footsteps;
+        const SoundRow step = sole_step(*world, tr.pos, box.half);
+        if (step == SoundRow::Count) continue;
+        const float noiseQ = body_quantity(reg, e, Quantity::Noise, tick);
+        if (!std::isfinite(noiseQ) || !(noiseQ > 0.0f)) continue;
+        const float speedRatio = std::max(std::sqrt(vt2), kStepMinSpeedMps) / kWalkSpeedMps;
+        const float massRatio =
+            std::max(std::isfinite(mass.kg) ? mass.kg : kStepRefMassKg, kStepMinMassKg) /
+            kStepRefMassKg;
+        const float deltaDb = 30.0f * std::log10(speedRatio) + 10.0f * std::log10(massRatio) +
+                              20.0f * std::log10(noiseQ);
+        const std::uint32_t actorTok =
+            noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e)));
+        NoiseProfile np = sound_noise(step);
+        np.levelDb += deltaDb;
+        if (np.levelDb > 0.0f) noise_publish(*noiseField, layer, tr.pos, np, actorTok);
+        NoiseProfile cloth = sound_noise(SoundRow::StepCloth);
+        cloth.levelDb = std::min(cloth.levelDb + deltaDb, np.levelDb - 3.0f);
+        if (cloth.levelDb > 0.0f) noise_publish(*noiseField, layer, tr.pos, cloth, actorTok);
     }
     return out;
 }
