@@ -411,7 +411,8 @@ ctest --test-dir build-core -j4 --output-on-failure --no-tests=error
   `grep CMAKE_BUILD_TYPE build/CMakeCache.txt`. Debug примерно вдесятеро медленнее и читается как
   регрессия последнего диффа ([performance.md](performance.md)). Время кадра называют наклоном
   двух прогонов с разным числом кадров и вместе с типом сборки; число из одного прогона не цитируют.
-- Windows — [tools/win/README.md](tools/win/README.md). Флаг `/utf-8` обязателен: в таблицах
+- Windows — [tools/win/README.md](tools/win/README.md); дерево ядра там собирает
+  `tools\win\build-core.bat`. Флаг `/utf-8` обязателен: в таблицах
   кириллические литералы. «Кириллицы нет» проверяют счётом байт, а не текстовым поиском.
 - CI нет: единственный гейт — локальный зелёный `ctest` того же дерева в том же коммите.
 

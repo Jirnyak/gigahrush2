@@ -162,3 +162,12 @@ comment can swallow the following quote and break the parse outright.
 The lesson worth keeping: the measurement was correct when taken and the conclusion
 expired anyway. A "measured, therefore settled" note needs the *thing measured*
 written down, not just the verdict.
+
+## Core-only build
+
+`tools\win\build-core.bat` configures with `-DGIGA_CORE_ONLY=ON` into `build-core-win\`: `giga_core`,
+`giga_game` (every floor module), the gates and `giga_headless`. No Vulkan SDK, SDL, ImGui, KTX or
+shaders, about half the compile units of the full tree. Use it for commits that touch only
+`src/core`, `src/world`, `src/sim`, `src/ecs`, `src/game`, `tests`, `tools` and `data/*.csv`; the
+full build (`tools\win\build.bat`) is still required once per batch before a push. The script has
+not been run on Windows yet; its MSVC and tool lookup is copied unchanged from `build.bat`.

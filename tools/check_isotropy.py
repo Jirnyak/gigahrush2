@@ -145,4 +145,8 @@ def main():
 
 
 if __name__ == "__main__":
+    # Консоль Windows не обязана уметь кириллицу: вывод всегда UTF-8.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main())
