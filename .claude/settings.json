@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "i=$(cat); case \"$i\" in *git*) f=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}/tools/git_tree_guard.py\"; [ -f \"$f\" ] || exit 0; printf '%s' \"$i\" | python3 \"$f\";; esac",
+            "command": "i=$(cat); case \"$i\" in *git*) f=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}/tools/git_tree_guard.py\"; [ -f \"$f\" ] || exit 0; printf '%s' \"$i\" | python3 \"$f\"; r=$?; [ $r -ne 1 ] || { echo 'сторож git сломан: почини tools/git_tree_guard.py (проверка: python3 tools/git_tree_guard.py --selftest); до починки команды с git не выполняются' >&2; r=2; }; exit $r;; esac",
             "timeout": 10
           }
         ]

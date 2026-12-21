@@ -7,13 +7,13 @@
 сессий сразу, индекс и стопка stash у них общие.
 
 Запрещено: `add -A`, `add --all`, `add .`, `add -u` без путей; `commit -a`; `stash`, кроме
-`list` и `show`; `reset --hard`; `clean` без `-n`; `checkout` и `restore` с путём `.`;
-`checkout -f`, `switch -f`.
+`list` и `show`; `reset --hard`; `clean` без `-n`; `checkout`, `restore` и `rm` с путём `.`;
+`checkout -f`, `switch -f`; `pull`, `rebase` и `merge` с `--autostash`.
 
-Чего сторож не видит: команду, собранную переменной или подстановкой, и git, позванный из
-скрипта. Чужое дерево (другой репозиторий, временная рабочая копия) он не судит. Ошибка
-разбора — пропуск, а не отказ: сломанный сторож не должен останавливать работу, поэтому его
-самого стережёт гейт `git_guard`.
+Разбор идёт внутрь `sh -c`, `eval`, `$( )` и обратных кавычек. Чего сторож не видит: команду,
+собранную переменной, и git, позванный из файла скрипта. Чужое дерево (другой репозиторий,
+временная рабочая копия) он не судит. Строку, которую не смог разобрать, пропускает; упавший
+скрипт команда хука превращает в отказ, а его самого стережёт гейт `git_guard`.
 
 Самопроверка:  python3 tools/git_tree_guard.py --selftest
 """
@@ -26,39 +26,125 @@ import sys
 
 GUARD_ROOT = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-SEPARATORS = ";&|()<>\n"
-WRAPPERS = {"sudo", "command", "env", "time", "nohup", "exec", "nice", "builtin"}
+SEPARATORS = ";&|()<>\n`"
+WRAPPERS = {"sudo", "command", "env", "time", "nohup", "exec", "nice", "builtin", "xargs"}
+KEYWORDS = {"if", "then", "else", "elif", "fi", "do", "done", "while", "until", "{", "}", "!"}
+SHELLS = {"sh", "bash", "zsh", "dash"}
 GIT_GLOBAL_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
 WHOLE_TREE = {".", "./", ":/", "*", ":/*"}
 COMMIT_SHORT_VALUE = set("mFCct")
+COMMIT_SHORT_GLUED = set("uS")
 COMMIT_LONG_VALUE = {"--message", "--file", "--reuse-message", "--reedit-message", "--author",
                      "--date", "--fixup", "--squash", "--template", "--cleanup",
                      "--pathspec-from-file", "--trailer"}
+HEREDOC_AT = re.compile(r"<<-?[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([A-Za-z_][\w.-]*))")
 
 
-def drop_heredocs(text):
-    out, waiting = [], []
-    for line in text.split("\n"):
-        if waiting:
-            if line.strip() == waiting[0]:
-                waiting.pop(0)
+def clean(text):
+    """Текст без тел heredoc, без комментариев и без переносов строки через `\\`.
+
+    Кавычки учитываются: `<<` и `#` внутри строки — не heredoc и не комментарий. `#` открывает
+    комментарий только в начале слова; `<<` внутри арифметики `(( ))` — сдвиг.
+    """
+    text = text.replace("\\\n", "")
+    out, quote, word_start, arith, waiting, i, n = [], "", True, 0, [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if quote:
+            if c == "\\" and quote == '"' and i + 1 < n:
+                out.append(text[i:i + 2])
+                i += 2
+                continue
+            if c == quote:
+                quote = ""
+            out.append(c)
+            i += 1
             continue
-        out.append(line)
-        for m in re.finditer(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1", line):
-            waiting.append(m.group(2))
-    return "\n".join(out)
+        if c == "\\" and i + 1 < n:
+            out.append(text[i:i + 2])
+            i += 2
+            word_start = False
+            continue
+        if c in "'\"":
+            quote = c
+            out.append(c)
+            i += 1
+            word_start = False
+            continue
+        if text.startswith("((", i):
+            arith += 1
+            out.append("((")
+            i += 2
+            word_start = True
+            continue
+        if arith and text.startswith("))", i):
+            arith -= 1
+            out.append("))")
+            i += 2
+            word_start = True
+            continue
+        if c == "#" and word_start:
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        if c == "<" and not arith and text.startswith("<<", i) and not text.startswith("<<<", i) \
+                and (i == 0 or text[i - 1] != "<"):
+            m = HEREDOC_AT.match(text, i)
+            if m:
+                waiting.append(m.group(1) or m.group(2) or m.group(3))
+                out.append(" ")
+                i = m.end()
+                word_start = True
+                continue
+        if c == "\n" and waiting:
+            out.append("\n")
+            i += 1
+            while waiting and i < n:
+                end = text.find("\n", i)
+                line = text[i:end if end >= 0 else n]
+                i = end + 1 if end >= 0 else n
+                if line.strip() == waiting[0]:
+                    waiting.pop(0)
+            word_start = True
+            continue
+        out.append(c)
+        word_start = c in " \t" + SEPARATORS
+        i += 1
+    return "".join(out)
 
 
-def simple_commands(text):
-    lexer = shlex.shlex(drop_heredocs(text), posix=True, punctuation_chars=SEPARATORS)
+def substitutions(word):
+    """Тексты подстановок `$( )` и обратных кавычек внутри слова."""
+    i = 0
+    while True:
+        i = word.find("$(", i)
+        if i < 0:
+            break
+        depth, k = 1, i + 2
+        while k < len(word) and depth:
+            depth += (word[k] == "(") - (word[k] == ")")
+            k += 1
+        yield word[i + 2:k - 1 if depth == 0 else k]
+        i = k
+    for m in re.finditer(r"`([^`]*)`", word):
+        yield m.group(1)
+
+
+def events(text):
+    """Простые команды по порядку; между ними — скобки подоболочек `(` и `)`."""
+    lexer = shlex.shlex(clean(text), posix=True, punctuation_chars=SEPARATORS)
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
+    lexer.commenters = ""
     current = []
     for token in lexer:
         if token and all(c in SEPARATORS for c in token):
             if current:
                 yield current
             current = []
+            for c in token:
+                if c in "()":
+                    yield c
         else:
             current.append(token)
     if current:
@@ -96,6 +182,8 @@ def commit_takes_all(args):
                 skip = True
         elif a.startswith("-") and len(a) > 1:
             for k, ch in enumerate(a[1:]):
+                if ch in COMMIT_SHORT_GLUED:
+                    break
                 if ch in COMMIT_SHORT_VALUE:
                     skip = k == len(a) - 2
                     break
@@ -133,6 +221,12 @@ def banned(sub, args):
             return "возвращает к индексу всё дерево"
         if sub != "restore" and ("f" in shorts or "--force" in longs or "--discard-changes" in longs):
             return "стирает незакоммиченные правки всего дерева"
+    elif sub == "rm":
+        if any(p in WHOLE_TREE for p in paths):
+            return "убирает из индекса всё дерево"
+    elif sub in ("pull", "rebase", "merge"):
+        if "--autostash" in longs:
+            return "прячет в stash правки всего дерева, чужие тоже"
     return None
 
 
@@ -153,17 +247,51 @@ def resolve(base, target):
     return os.path.normpath(os.path.join(base, target))
 
 
-def first_banned(text, cwd, root=GUARD_ROOT, top_of=toplevel):
-    here = cwd
-    for words in simple_commands(text):
-        i = 0
-        while i < len(words) and (words[i] in WRAPPERS or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[i])):
+def first_banned(text, cwd, root=GUARD_ROOT, top_of=toplevel, dir_exists=os.path.isdir, depth=0):
+    here, saved = cwd, []
+    for words in events(text):
+        if words == "(":
+            saved.append(here)
+            continue
+        if words == ")":
+            here = saved.pop() if saved else here
+            continue
+        if depth < 4:
+            for word in words:
+                for inner in substitutions(word):
+                    hit = first_banned(inner, here, root, top_of, dir_exists, depth + 1)
+                    if hit:
+                        return hit
+        i, wrapped = 0, False
+        while i < len(words) and (words[i] in WRAPPERS or words[i] in KEYWORDS
+                                  or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[i])):
+            wrapped = wrapped or words[i] in WRAPPERS
             i += 1
         words = words[i:]
+        if wrapped:
+            for k, w in enumerate(words):
+                if os.path.basename(w) in SHELLS | {"git", "eval"}:
+                    words = words[k:]
+                    break
         if not words:
             continue
-        if words[0] == "cd" and len(words) > 1:
-            here = resolve(here, words[1])
+        if words[0] == "cd":
+            # Несуществующий каталог оболочка не откроет: следующая команда пойдёт в прежнем.
+            if len(words) > 1 and dir_exists(resolve(here, words[1])):
+                here = resolve(here, words[1])
+            continue
+        inner = None
+        if words[0] == "eval":
+            inner = " ".join(words[1:])
+        elif os.path.basename(words[0]) in SHELLS:
+            for k, w in enumerate(words[1:], 1):
+                if re.match(r"^-[A-Za-z]*c$", w) and k + 1 < len(words):
+                    inner = words[k + 1]
+                    break
+        if inner is not None:
+            hit = first_banned(inner, here, root, top_of, dir_exists, depth + 1) if depth < 4 else None
+            if hit:
+                return hit
             continue
         if os.path.basename(words[0]) != "git":
             continue
@@ -191,6 +319,20 @@ CASES_BANNED = [
     "git status && git add -A", "sudo git add -A", "FOO=1 git add -A", "/usr/bin/git add -A",
     "# заметка\ngit add -A", "git status\ngit commit -a -m x", "(cd /r/src; git add .)",
     "cat > f <<'EOF' && git add -A\nтекст\nEOF",
+    "echo a#b; git add -A", "git reset \\\n  --hard", "git add ./", "git add '*'",
+    "git checkout -- ./", "git stash clear", "sudo -u x git add -A", "env -i git add -A",
+    "bash -c 'git add -A'", "sh -c \"cd src && git commit -am x\"", "bash -lc 'git stash'",
+    "eval 'git add -A'", "x=$(git add -A)", "`git add -A`", "echo \"$(git stash)\"",
+    "echo \"`git add -A`\"", "git --no-pager add -A", "if true; then git add -A; fi",
+    "for f in a b; do git add -A; done", "while true; do git stash; done", "{ git add -A; }",
+    "! git add -A", "git status&&git add -A", "git add -A 2>&1 | tail -3",
+    "cat <<'END-OF'\nтекст\nEND-OF\ngit add -A", "git pull --rebase --autostash",
+    "git rebase --autostash origin/main", "git rm -r --cached .", "git add -Af",
+    "echo x | xargs git add -A", "git status # заметка\ngit add -A",
+    "git status # don't\ngit add -A", "curl http://x/y#frag && git reset --hard",
+    "echo \"a << EOF\"\ngit add -A", "x=$((1 << n))\ngit add -A", "(( n = 1 << 3 ))\ngit add -A",
+    "(cd /o && ls); git add -A", "cd /nowhere; git add -A", "(cd /o; (cd /o/x; ls)); git stash",
+    "cat <<EOF\nтекст\nEOF\ngit clean -fd",
 ]
 CASES_ALLOWED = [
     "git add src/a.cpp", "git add -- AGENTS.md tools/x.py", "git add --pathspec-from-file=list",
@@ -203,15 +345,25 @@ CASES_ALLOWED = [
     "grep -n \"git add -A\" AGENTS.md", "python3 - <<'EOF'\nprint('git add -A')\nEOF",
     "cat <<EOF\ngit add -A\nEOF", "git log --oneline -5", "git diff --stat",
     "git commit -m \"$(cat <<'EOF'\nтекст: git add -A\nEOF\n)\"", "ls -a", "git push origin main",
+    "cat <<'END-OF'\ngit add -A\nEND-OF", "git commit -m \"it's fine # не комментарий\" -- a.cpp",
+    "git log --format='%h #%s' -3", "# git reset --hard", "git status # git reset --hard",
+    "echo a#b; git log -1", "git commit -ma -- src/a.cpp", "git commit --message -a -- src/a.cpp",
+    "git commit -m x -- -a", "cat > f <<-EOF\n\tgit clean -fd\n\tEOF\ngit status",
+    "bash -c 'git status'", "echo \"$(git rev-parse --short HEAD)\"", "git pull --rebase",
+    "git rm --cached src/a.cpp", "for f in a b; do git add -- \"$f\"; done",
+    "sh tools/build.sh -c release", "git commit -uall -m x -- a.cpp", "git commit -Skey -m x -- a.cpp",
+    "(cd /o && git add -A); git status", "echo \"a << EOF\"\ngit status",
+    "cat <<< 'git add -A'", "x=$((1 << n)); git status",
 ]
 
 
 def selftest():
     fake_top = lambda folder: "/r" if folder.startswith("/r") else "/o" if folder.startswith("/o") else None
+    fake_dir = lambda folder: folder.startswith(("/r", "/o"))
     fails = []
     for line, want in [(c, True) for c in CASES_BANNED] + [(c, False) for c in CASES_ALLOWED]:
         try:
-            got = first_banned(line, "/r", "/r", fake_top) is not None
+            got = first_banned(line, "/r", "/r", fake_top, fake_dir) is not None
         except Exception as error:
             fails.append("%r: разбор упал — %s" % (line, error))
             continue
@@ -232,7 +384,7 @@ def selftest():
         print("- " + f)
     if fails:
         print("GIT_GUARD=FAIL violations=%d" % len(fails))
-        return 1
+        return 3
     print("GIT_GUARD=PASS cases=%d hook=%s" % (len(CASES_BANNED) + len(CASES_ALLOWED), hook))
     return 0
 
