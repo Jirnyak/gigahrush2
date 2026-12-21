@@ -1731,7 +1731,7 @@ set(GIGA_TEST_COMMENT_LINES_CEILING 13)
 set(GIGA_TEST_COMMENT_TAILS_CEILING 15)
 # Место этажа одно (FloorPlace, BASIS теорема, условие 1): копии вёдер тел и статика ядра — только вниз.
 set(GIGA_PLACE_COPIES_CEILING 14)
-set(GIGA_STATIC_LOCAL_CEILING 49)
+set(GIGA_STATIC_LOCAL_CEILING 46)
 set(_gct_lines 0)
 set(_gct_tails 0)
 file(GLOB_RECURSE _gc_files RELATIVE "${GIGA_ROOT}"

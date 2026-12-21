@@ -175,6 +175,7 @@ struct ActiveFloor {
     TriggerSystem triggers;
     NoiseField noise;
     FloorPlace place;
+    PerceiveScratch perceiveScratch;
     std::vector<std::uint16_t> witnessed =
         std::vector<std::uint16_t>(EventBus::kDeedWindowCap, std::uint16_t{0});
     std::uint32_t witnessCursor = 0;

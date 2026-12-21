@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 #include "core/table_guard.h"
 #include "ecs/components.h"
@@ -26,6 +27,7 @@ class EventBus;
 struct NoiseField;
 struct FoeMasks;
 struct MobRef;
+struct NpcRef;
 struct SoundField;
 struct LightVisBake;
 struct LampTable;
@@ -85,9 +87,42 @@ struct PerceiveTick {
     std::uint32_t offended = 0;
 };
 
+struct PerceiveBody {
+    Entity e;
+    vec3 pos;
+    const MobRef* mr;
+    const NpcRef* nr;
+    vec3 eye;
+    float vis;
+    float light;
+};
+
+struct PerceiveSaid {
+    Entity who;
+    std::uint32_t seq;
+    vec3 at;
+    float db;
+    Deed phrase;
+};
+
+struct PerceiveDeed {
+    std::uint32_t seq;
+    Entity actor;
+    vec3 at;
+    float db;
+    float vis;
+};
+
+struct PerceiveScratch {
+    std::vector<PerceiveBody> bodies;
+    std::vector<PerceiveSaid> said;
+    std::vector<PerceiveDeed> deeds;
+};
+
 PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                            const NoiseField& noise, const EventBus& bus, NpcPool& pool,
-                           const FoeMasks& foes, FloorPlace& place, std::uint16_t* witnessed,
+                           const FoeMasks& foes, FloorPlace& place, PerceiveScratch& scratch,
+                           std::uint16_t* witnessed,
                            LayerId layer,
                            std::uint64_t tick, const GravityField* gravity,
                            const SoundField* sound = nullptr,

@@ -32,6 +32,10 @@ bool sight_blocked(const MacroGrid& grid, const vec3& eye, const vec3& at) {
 
 namespace {
 
+using Body = PerceiveBody;
+using Said = PerceiveSaid;
+using WitnessDeed = PerceiveDeed;
+
 constexpr float kDegToRad = 3.14159265f / 180.0f;
 
 float fov_cos_of_deg(std::uint8_t deg) {
@@ -87,23 +91,7 @@ bool foe_pair(const NpcPool& pool, const FoeMasks& foes,
     return bodies_foes(foes, pool, selfId, otherId);
 }
 
-struct Body {
-    Entity e;
-    vec3 pos;
-    const MobRef* mr;
-    const NpcRef* nr;
-    vec3 eye;
-    float vis;
-    float light;
-};
 
-struct Said {
-    Entity who;
-    std::uint32_t seq;
-    vec3 at;
-    float db;
-    Deed phrase;
-};
 
 vec3 eye_of(const Registry& reg, Entity e, const vec3& pos,
             const GravityFrame& gf) {
@@ -170,13 +158,6 @@ std::uint16_t foe_sides(const Registry& reg, const NpcPool& pool, const FoeMasks
     return sides;
 }
 
-struct WitnessDeed {
-    std::uint32_t seq;
-    Entity actor;
-    vec3 at;
-    float db;
-    float vis;
-};
 
 void collect_witness_deeds(const Registry& reg, const EventBus& bus, LayerId layer,
                            std::uint64_t tick, std::vector<WitnessDeed>& out) {
@@ -296,7 +277,8 @@ static_assert(kAimFreshTicks == kPerceivePeriod,
 
 PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                            const NoiseField& noise, const EventBus& bus, NpcPool& pool,
-                           const FoeMasks& foes, FloorPlace& place, std::uint16_t* witnessed,
+                           const FoeMasks& foes, FloorPlace& place, PerceiveScratch& scratch,
+                           std::uint16_t* witnessed,
                            LayerId layer,
                            std::uint64_t tick, const GravityField* gravity,
                            const SoundField* sound,
@@ -310,12 +292,12 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
 
     (void)reg.storage<Senses>();
     (void)reg.storage<Offence>();
-    static thread_local std::vector<Body> bodies;
+    std::vector<Body>& bodies = scratch.bodies;
     float sideVis[kPlaceSides];
     census_bodies(reg, pool, layer, gf, tick, bodies, place, sideVis);
-    static thread_local std::vector<Said> said;
+    std::vector<Said>& said = scratch.said;
     collect_said(reg, bus, layer, gf, tick, said);
-    static thread_local std::vector<WitnessDeed> deeds;
+    std::vector<WitnessDeed>& deeds = scratch.deeds;
     collect_witness_deeds(reg, bus, layer, tick, deeds);
 
     for (std::size_t si = 0; si < bodies.size(); ++si) {
