@@ -657,25 +657,16 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
             def.shotRangeMm != 0;
         if (def.strikeDmps == 0 && !control) continue;
 
-        const Senses* sen = reg.try_get<const Senses>(e);
-        if (sen == nullptr) continue;
-        const Entity victim = sen->foe;
-        if (victim == entt::null || !reg.valid(victim) || reg.any_of<Dead, Corpse>(victim))
+        const Claim* claim = reg.try_get<const Claim>(e);
+        const Aim* aim = reg.try_get<const Aim>(e);
+        if (claim == nullptr || claim->what.verb != kVerbCombat || aim == nullptr ||
+            static_cast<std::uint32_t>(tick) - aim->tick > kAimFreshTicks)
             continue;
-        if (const NpcRef* vn = reg.try_get<const NpcRef>(victim);
-            vn != nullptr && !reg.all_of<MobRef>(victim) &&
-            (!npc_ref_current(pool, *vn) || !pool.alive(vn->id)))
-            continue;
-        const Transform* vt = reg.try_get<const Transform>(victim);
-        if (vt == nullptr || vt->layer != layer) continue;
-        const vec3 victimPos = vt->pos;
+        const vec3 victimPos = aim->point;
         if (!vec3_finite(tr.pos) || !vec3_finite(victimPos)) continue;
-
-        // Distances are toroidal.
-        const float dx = wrap_delta_f(tr.pos.x, victimPos.x, kWorldExtent);
-        const float dy = wrap_delta_f(tr.pos.y, victimPos.y, kWorldExtent);
-        const float dz = wrap_delta_f(tr.pos.z, victimPos.z, kWorldExtent);
-        const float d2 = dx * dx + dy * dy + dz * dz;
+        const AABB* selfBox = reg.try_get<const AABB>(e);
+        const vec3 selfEye = selfBox != nullptr ? body_eye(tr.pos, selfBox->half, gf) : tr.pos;
+        const float d2 = wrap_dist2(selfEye, victimPos, kWorldExtent);
         if (!std::isfinite(d2)) continue;
 
         const float strike = proj_speed_mps(def.strikeDmps);
@@ -1640,27 +1631,24 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, L
     return fired;
 }
 
-std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
-                                bool wantL, bool wantR, bool wantBag,
-                                std::uint64_t tick, const GravityField* gravity) {
-    const GravityFrame gf = steer_frame_of(gravity);
-    Entity thrower = entt::null;
-    for (auto e : reg.view<const Controller, const Transform>()) {
-        if (reg.get<const Transform>(e).layer != layer) continue;
-        thrower = e;
-        break;
-    }
-    if (thrower == entt::null) return 0;
+static std::uint32_t throw_one(Registry& reg, NpcPool& pool, LayerId layer, Entity thrower,
+                               std::uint64_t tick, const GravityFrame& gf) {
+    const NpcRef* nr = reg.try_get<NpcRef>(thrower);
+    if (!nr || !pool.valid(nr->id)) return 0;
+    Inventory& inv = pool.inventory(nr->id);
+    const Equipped* eqp = reg.try_get<Equipped>(thrower);
+    const auto hand_throws = [&](bool right) {
+        return eqp != nullptr && hand_verb(equipped_hand(inv, *eqp, right)) == HandVerb::Throw;
+    };
+    const bool wantL = hand_triggered(reg, thrower, tick, 0) && hand_throws(false);
+    const bool wantR = hand_triggered(reg, thrower, tick, 1) && hand_throws(true);
+    const bool wantBag = hand_triggered(reg, thrower, tick, kBagSocket);
     if (!wantL && !wantR && !wantBag) return 0;
     const Look* look = reg.try_get<const Look>(thrower);
     if (look == nullptr) return 0;
 
     PlayerRanged& pr = reg.get_or_emplace<PlayerRanged>(thrower);
     Acting& act = reg.get_or_emplace<Acting>(thrower);
-    const NpcRef* nr = reg.try_get<NpcRef>(thrower);
-    if (!nr || !pool.valid(nr->id)) return 0;
-    Inventory& inv = pool.inventory(nr->id);
-    const Equipped* eqp = reg.try_get<Equipped>(thrower);
 
     auto equipped_thrown = [&](bool right) -> ItemId {
         if (!eqp) return kInvalidItem;
@@ -1711,6 +1699,22 @@ std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
         ++pr.shots;
         ++thrown;
     }
+    return thrown;
+}
+
+std::uint32_t throw_step(Registry& reg, NpcPool& pool, LayerId layer, std::uint64_t tick,
+                         const GravityField* gravity) {
+    const GravityFrame gf = steer_frame_of(gravity);
+    (void)reg.storage<PlayerRanged>();
+    (void)reg.storage<Acting>();
+    static thread_local std::vector<Entity> throwers;
+    throwers.clear();
+    for (auto [e, ht, tr] : reg.view<const HandTrigger, const Transform>().each())
+        if (ht.tick == static_cast<std::uint32_t>(tick) && tr.layer == layer &&
+            !reg.any_of<Dead, Corpse>(e))
+            throwers.push_back(e);
+    std::uint32_t thrown = 0;
+    for (const Entity e : throwers) thrown += throw_one(reg, pool, layer, e, tick, gf);
     return thrown;
 }
 

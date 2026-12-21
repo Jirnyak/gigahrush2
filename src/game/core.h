@@ -144,7 +144,6 @@ struct CarveEcho {
 
 struct InputSeat {
     PlayerCommand cmd{};
-    std::uint32_t prevButtons = 0;
 };
 
 enum class LiftPhase : std::uint8_t { Idle, Prebuilding, Seam, DoorsNav, Upload, WaitFresh };

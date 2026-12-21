@@ -17,7 +17,8 @@ void input_think(BrainCtx& c, BrainSelf& s) {
     apply_player_command(reg, e, cmd, c.dt);
     const std::uint8_t hands = static_cast<std::uint8_t>(
         (has_button(cmd.buttons, Button::HandL) ? 1u : 0u) |
-        (has_button(cmd.buttons, Button::HandR) ? 2u : 0u));
+        (has_button(cmd.buttons, Button::HandR) ? 2u : 0u) |
+        (has_button(cmd.buttons, Button::ThrowBag) ? 4u : 0u));
     if (hands != 0) hand_trigger(reg, e, c.tick, hands);
 
     Controller* ctl = reg.try_get<Controller>(e);

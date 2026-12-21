@@ -30,11 +30,13 @@ bool finite3(const vec3& v) {
     return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
 }
 
-void sense(BrainCtx& c, Entity e, const MobRef& mr, bool immobile) {
+void sense(BrainCtx& c, BrainSelf& s, const MobRef& mr, bool immobile) {
     Registry& reg = c.reg;
+    const Entity e = s.e;
     const std::uint32_t stamp = static_cast<std::uint32_t>(c.tick);
     const Senses* sen = reg.try_get<const Senses>(e);
     if (sen == nullptr || sen->tick != stamp) return;
+    claim_do(s.claim, sen->foe != entt::null ? kVerbCombat : kVerbNone, kNoRoom);
     const vec3 pos = reg.get<const Transform>(e).pos;
     const float speed = static_cast<float>(kMobTable[mr.kind].speedMmps) * 0.001f;
     if (sen->foe != entt::null) {
@@ -151,7 +153,7 @@ void beast_think(BrainCtx& c, BrainSelf& s) {
     if (mr == nullptr) return;
     const bool immobile = static_cast<std::size_t>(mr->kind) < kMobKindCount &&
                           has_flag(kMobTable[mr->kind].aiFlags, AiFlag::Immobile);
-    sense(c, e, *mr, immobile);
+    sense(c, s, *mr, immobile);
     if (immobile || !c.zones.built()) return;
     if (steer_claimed_by_stronger(reg, e, SteerRank::Walk, c.tick)) return;
     const std::uint32_t id = static_cast<std::uint32_t>(entt::to_integral(e));

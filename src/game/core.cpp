@@ -578,24 +578,7 @@ void step_hand_switch(Core& c) {
 }
 
 void step_hurl(Core& c) {
-    Registry& reg = c.floor.reg;
-    const Entity body = c.floor.player;
-    const std::uint32_t buttons = c.floor.seat.cmd.buttons;
-    bool wantL = false;
-    bool wantR = false;
-    if (reg.valid(body))
-        if (const NpcRef* n = reg.try_get<const NpcRef>(body);
-            n != nullptr && c.tower.pool.valid(n->id))
-            if (const Equipped* eq = reg.try_get<const Equipped>(body)) {
-                const Inventory& inv = c.tower.pool.inventory(n->id);
-                wantL = has_button(buttons, Button::HandL) &&
-                        hand_verb(equipped_hand(inv, *eq, false)) == HandVerb::Throw;
-                wantR = has_button(buttons, Button::HandR) &&
-                        hand_verb(equipped_hand(inv, *eq, true)) == HandVerb::Throw;
-            }
-    player_throw_step(reg, c.tower.pool, c.floor.layer, wantL, wantR,
-                      has_button(buttons, Button::ThrowBag), tick_of(c),
-                      &world_of(c).gravity());
+    throw_step(c.floor.reg, c.tower.pool, c.floor.layer, tick_of(c), &world_of(c).gravity());
 }
 
 void step_swing(Core& c) {
@@ -609,18 +592,22 @@ void step_swing(Core& c) {
 
 void step_drop_carried(Core& c) {
     Registry& reg = c.floor.reg;
-    InputSeat& seat = c.floor.seat;
-    const std::uint32_t pressed = seat.cmd.buttons & ~seat.prevButtons;
-    seat.prevButtons = seat.cmd.buttons;
-    const Entity body = c.floor.player;
-    if (!reg.valid(body)) return;
-    const Look* look = reg.try_get<const Look>(body);
-    if (look == nullptr) return;
-    for (int h = 0; h < 2; ++h) {
-        if (!has_button(pressed, h == 0 ? Button::HandL : Button::HandR)) continue;
-        if (!anchor_loaded(reg, body, body_hand_node(reg, body, h))) continue;
-        drop_carried(reg, body, look->dir, kMotorSpeedMps, h);
+    const auto now = static_cast<std::uint32_t>(tick_of(c));
+    struct Drop {
+        Entity body;
+        vec3 dir;
+        int hand;
+    };
+    static thread_local std::vector<Drop> drops;
+    drops.clear();
+    for (auto [e, ht, look, tr] : reg.view<const HandTrigger, const Look, const Transform>().each()) {
+        if (ht.tick != now || tr.layer != c.floor.layer || reg.any_of<Dead, Corpse>(e)) continue;
+        const std::uint8_t pressed = static_cast<std::uint8_t>(ht.sockets & ~ht.held);
+        for (int h = 0; h < 2; ++h)
+            if ((pressed & (1u << h)) != 0u && anchor_loaded(reg, e, body_hand_node(reg, e, h)))
+                drops.push_back(Drop{e, look.dir, h});
     }
+    for (const Drop& d : drops) drop_carried(reg, d.body, d.dir, kMotorSpeedMps, d.hand);
 }
 
 void step_mob_attack(Core& c) {

@@ -48,7 +48,7 @@ body_eye                     # мозг: beast,resident
 BrainCtx                     # мозг: beast,input,resident
 BrainSelf                    # мозг: beast,input,resident
 Claim                        # мозг: resident
-claim_do                     # мозг: resident
+claim_do                     # мозг: beast,resident
 claim_utter                  # мозг: resident
 claim_zone                   # мозг: resident
 
@@ -287,10 +287,10 @@ kVerbToilet                  # khrushi,padic · мозг: resident
 VerbId                       # мозг: resident
 VerbSteer                    # мозг: resident
 kVerbBaseW                   # мозг: resident
-kVerbCombat                  # мозг: resident
+kVerbCombat                  # мозг: beast,resident
 kVerbFlee                    # мозг: resident
 kVerbHeal                    # мозг: resident
-kVerbNone                    # мозг: resident
+kVerbNone                    # мозг: beast,resident
 kVerbSafety                  # мозг: resident
 kVerbScoreChannel            # мозг: resident
 kVerbSteer                   # мозг: resident

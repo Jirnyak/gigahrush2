@@ -160,9 +160,10 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              CarveProposalQueue* carves = nullptr,
                              std::vector<std::uint32_t>* dirtyCells = nullptr);
 
-std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
-                                bool wantL, bool wantR, bool wantBag,
-                                std::uint64_t tick, const GravityField* gravity = nullptr);
+inline constexpr int kBagSocket = 2;
+
+std::uint32_t throw_step(Registry& reg, NpcPool& pool, LayerId layer, std::uint64_t tick,
+                         const GravityField* gravity = nullptr);
 
 inline constexpr std::size_t kMaxCarveProposals = 128;
 
