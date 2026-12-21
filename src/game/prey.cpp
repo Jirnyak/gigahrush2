@@ -9,7 +9,6 @@ std::uint8_t body_row(const NpcPool& pool, NpcId id) {
     // meant to be written through), but this is genuinely a read.
     NpcPool& p = const_cast<NpcPool&>(pool);
     if (!p.valid(id)) return static_cast<std::uint8_t>(Faction::Citizens);
-    // No is_player() check, deliberately: this is the body's own faction.
     return static_cast<std::uint8_t>(p.faction(id) % kFactionCount);
 }
 

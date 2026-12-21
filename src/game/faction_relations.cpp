@@ -33,8 +33,6 @@ std::uint8_t rel_row(const NpcPool& pool, NpcId id) {
     // meant to be written through), but this is genuinely a read.
     NpcPool& p = const_cast<NpcPool&>(pool);
     if (!p.valid(id)) return static_cast<std::uint8_t>(Faction::Citizens);
-    // Строка — номер фракции записи, у игрока тоже («Свои», Ш3): флаг
-    // `is_player` о вражде ничего не говорит.
     const std::uint16_t f = p.faction(id);
     return static_cast<std::uint8_t>(f % kFactionCount);
 }

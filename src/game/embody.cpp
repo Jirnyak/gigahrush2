@@ -145,7 +145,6 @@ void fold_back(Registry& reg, NpcPool& pool, const NpcRef& ref, Entity e) {
         body_to_row(reg, pool, id, e);
         if (pool.hp(id) > pool.max_hp(id)) pool.hp(id) = pool.max_hp(id);
         pool.set_embodied(id, false);
-        pool.set_player(id, false);
     }
     if (reg.valid(e)) reg.destroy(e);
 }

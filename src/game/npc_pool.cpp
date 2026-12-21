@@ -145,9 +145,7 @@ void NpcPool::kill(NpcId id) {
     // Повторное убийство дважды уменьшило бы alive_ и дважды поставило слот в очередь
     if (!(flags_[id] & NpcAlive)) return;
     tally(id, -1);
-    // NpcPlayer снимается и тут: смерть идёт мимо fold_back, иначе мёртвый остался бы «игроком»
-    flags_[id] &=
-        static_cast<std::uint8_t>(~(NpcAlive | NpcEmbodied | NpcPlayer));
+    flags_[id] &= static_cast<std::uint8_t>(~(NpcAlive | NpcEmbodied));
     --alive_;
     // ...and a corpse is on no floor: drop it from its bucket so a floor roster stays a
     // clean list of the living, which is what streaming enumerates.

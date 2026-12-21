@@ -23,9 +23,6 @@ static_assert(kVerbRelDelta[kVerbKill] == kKillRelationDelta,
 
 namespace {
 
-// rep −= rep / 256 раз в секунду: полураспад ≈ 3 мин — место помнит стычку дольше боя
-constexpr int kRepDecayShift = 8;
-
 bool finite3(const vec3& v) {
     return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
 }
@@ -40,15 +37,6 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
                          const LightVisBake* lightVis,
                          const LampTable* lamps) {
     WitnessTick out;
-
-    if (tick % static_cast<std::uint64_t>(kSimHz) == 0) {
-        for (RoomRecord& rec : rooms.records) {
-            if (rec.rep == 0) continue;
-            int step = rec.rep / (1 << kRepDecayShift);
-            if (step == 0) step = rec.rep > 0 ? 1 : -1;
-            rec.rep = static_cast<std::int16_t>(rec.rep - step);
-        }
-    }
 
     constexpr std::size_t kDedupCap = 64;
     std::uint32_t seenDeeds[kDedupCap];
@@ -74,7 +62,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
 
         const VerbId verb = ev.what.verb;
         if (verb >= kVerbCount) continue;
-        const bool priced = kVerbRelDelta[verb] != 0 || kVerbRepDelta[verb] != 0;
+        const bool priced = kVerbRelDelta[verb] != 0;
         if (!priced && ev.value == 0) continue;
         if (ev.what.object.kind == ObjectKind::Body) continue;
 
@@ -183,14 +171,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             ++out.changes;
         }
 
-        if (anyWitness) {
-            ++out.witnessed;
-            if (rec != nullptr && !overSelf && !selfDefense) {
-                const int nr = rec->rep + kVerbRepDelta[verb];
-                rec->rep = static_cast<std::int16_t>(
-                    nr < -32000 ? -32000 : (nr > 32000 ? 32000 : nr));
-            }
-        }
+        if (anyWitness) ++out.witnessed;
         if ((anyWitness || (ev.flags & kFactKnown) != 0) && ev.value > 0 &&
             chron.file(ev.tick != 0 ? ev.tick : tick, ev.what, actorHandle, floor, ev.value))
             ++out.filed;

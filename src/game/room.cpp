@@ -186,7 +186,6 @@ RoomId room_declare(FloorRooms& fr, const RoomBox* boxes, int boxCount,
     fr.features.push_back(feat);
     RoomRecord rec{};
     rec.owner = owner;
-    rec.rep = 0;
     rec.supplyIdx = 0;
     rec.occupants = 0;
     fr.records.push_back(rec);

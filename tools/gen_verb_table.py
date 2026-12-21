@@ -248,7 +248,7 @@ def main():
     w("};")
     w("")
     w("// ЦЕНЫ ДЕЯНИЙ (CANON S19.2) — колонки CSV, кодоген как materials.csv:")
-    w("// базовая дельта матрицы фракций, дельта репутации комнаты, множитель")
+    w("// базовая дельта матрицы фракций, множитель")
     w("// своей территории (свидетель из фракции собственника), множитель")
     w("// своей жертвы (жертва из фракции свидетеля), радиус слышимости деяния")
     w("// в метрах (0 = только видимое). Уместность (комната предлагает глагол)")
@@ -256,11 +256,6 @@ def main():
     w("inline constexpr std::int8_t kVerbRelDelta[kVerbCount] = {")
     for row in rows:
         w("    %s,  // %s" % (row["rel_delta"].strip(), row["id"].strip()))
-    w("};")
-    w("")
-    w("inline constexpr std::int16_t kVerbRepDelta[kVerbCount] = {")
-    for row in rows:
-        w("    %s,  // %s" % (row["rep_delta"].strip(), row["id"].strip()))
     w("};")
     w("")
     w("inline constexpr std::uint16_t kVerbTurfMultE3[kVerbCount] = {")

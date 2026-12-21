@@ -208,7 +208,7 @@ inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
 };
 
 // ЦЕНЫ ДЕЯНИЙ (CANON S19.2) — колонки CSV, кодоген как materials.csv:
-// базовая дельта матрицы фракций, дельта репутации комнаты, множитель
+// базовая дельта матрицы фракций, множитель
 // своей территории (свидетель из фракции собственника), множитель
 // своей жертвы (жертва из фракции свидетеля), радиус слышимости деяния
 // в метрах (0 = только видимое). Уместность (комната предлагает глагол)
@@ -233,38 +233,6 @@ inline constexpr std::int8_t kVerbRelDelta[kVerbCount] = {
     -2,  // strike
     -10,  // kill
     -5,  // rob
-    0,  // craft
-    0,  // give
-    0,  // safety
-    0,  // combat
-    0,  // flee
-    0,  // anomaly
-    0,  // samosbor_end
-    0,  // play
-    0,  // grant_perk
-    0,  // say
-};
-
-inline constexpr std::int16_t kVerbRepDelta[kVerbCount] = {
-    0,  // sleep
-    0,  // eat
-    0,  // drink
-    -8,  // toilet
-    0,  // work
-    6,  // heal
-    0,  // trade
-    0,  // store
-    0,  // social
-    0,  // shelter
-    0,  // patrol
-    0,  // wander
-    0,  // nest
-    0,  // hunt
-    0,  // haul
-    0,  // profit
-    -5,  // strike
-    -30,  // kill
-    -12,  // rob
     0,  // craft
     0,  // give
     0,  // safety

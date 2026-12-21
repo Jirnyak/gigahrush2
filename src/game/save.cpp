@@ -913,10 +913,9 @@ static std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floor
             const auto& rec = rooms->records[i];
             const std::uint16_t baseOwner =
                 (i < rooms->features.size()) ? rooms->features[i].baseOwner : 0u;
-            if (rec.rep != 0 || rec.owner != baseOwner) {
+            if (rec.owner != baseOwner) {
                 RoomDelta d{};
                 d.roomId = static_cast<std::uint16_t>(i + 1);
-                d.rep = rec.rep;
                 d.owner = rec.owner;
                 out.roomDeltas.push_back(d);
             }
@@ -1000,7 +999,6 @@ static void restore_room_deltas(FloorRooms& rooms, std::span<const RoomDelta> de
             continue;
         }
         RoomRecord& rec = rooms.records[d.roomId - 1];
-        rec.rep = d.rep;
         rec.owner = d.owner;
     }
 }
@@ -1871,7 +1869,6 @@ static void floor_file_write(const World& w, int floorNumber,
         bw.u32(static_cast<std::uint32_t>(e.roomDeltas.size()));
         for (const RoomDelta& d : e.roomDeltas) {
             bw.u16(d.roomId);
-            bw.u16(static_cast<std::uint16_t>(d.rep));
             bw.u16(d.owner);
         }
         bw.b8(e.bodies);
@@ -2055,15 +2052,12 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
     if (!take(4)) return fail(SaveError::SizeMismatch);
     br.u32(cnt);
     if (cnt > kMaxFloorRecords) return fail(SaveError::SizeMismatch);
-    if (!take(static_cast<std::size_t>(cnt) * 6))
+    if (!take(static_cast<std::size_t>(cnt) * 4))
         return fail(SaveError::SizeMismatch);
     ents.roomDeltas.resize(cnt);
     for (RoomDelta& d : ents.roomDeltas) {
-        std::uint16_t repU = 0;
         br.u16(d.roomId);
-        br.u16(repU);
         br.u16(d.owner);
-        d.rep = static_cast<std::int16_t>(repU);
     }
     if (!take(1)) return fail(SaveError::SizeMismatch);
     br.b8(ents.bodies);

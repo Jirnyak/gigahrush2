@@ -120,11 +120,6 @@ float melee_reach(const MeleeDef& w);
 
 inline constexpr std::uint16_t kProjTtlMs = 4000;
 
-inline constexpr float kGrenadeRestitution = 0.38f;   // normal component kept
-inline constexpr float kGrenadeFriction    = 0.72f;   // tangential kept per bounce
-inline constexpr float kGrenadeRestSpeed   = 0.55f;   // m/s below which it settles
-
-
 ItemId equipped_melee(const Inventory& inv, const Equipped* eq = nullptr);
 
 struct LandCtx {

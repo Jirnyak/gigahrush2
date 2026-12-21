@@ -858,10 +858,8 @@ void MacroSim::dump(const NpcPool& pool, const FloorColumn& floors,
         at += sizeof(T) * rows;
     };
     NpcPool::for_each_record_column(pool, put);
-    for (std::uint32_t i = 0; i < rows; ++i) {
+    for (std::uint32_t i = 0; i < rows; ++i)
         flags[i] &= static_cast<std::uint8_t>(~NpcEmbodied);
-        if ((flags[i] & NpcAlive) == 0) flags[i] &= static_cast<std::uint8_t>(~NpcPlayer);
-    }
     for_each_column(*this, put);
     std::memcpy(at, &floors, sizeof(FloorColumn));
     at += sizeof(FloorColumn);

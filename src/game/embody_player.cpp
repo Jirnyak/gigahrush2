@@ -80,7 +80,7 @@ bool host_in_hazard(const Registry* reg, const World* world,
 bool host_candidate_ok(const NpcPool& pool, NpcId id, NpcId prevNpc,
                        const FloorRegistry* floorReg, const Registry* reg) {
     if (!pool.valid(id) || !pool.alive(id)) return false;
-    if (id == prevNpc || pool.is_player(id)) return false;
+    if (id == prevNpc) return false;
     if (pool.hp(id) <= 0) return false;
     if (pool.age(id) < kReincarnateMinAge) return false;
     const std::int16_t fl = pool.floor(id);
@@ -139,7 +139,6 @@ static void take_pult(Registry& reg, NpcPool& pool, Entity e, NpcId id) {
                                        Controller{kWalkSpeedMps, {0, 0, 0}, false});
     (void)reg.get_or_emplace<PlayerMelee>(e);
     claim_put(reg, e);
-    pool.set_player(id, true);
 }
 
 ReincarnatePick reincarnate_pick_host(const NpcPool& pool, int currentFloor,
@@ -224,7 +223,6 @@ ReincarnateResult reincarnate_transfer(Registry& reg, NpcPool& pool,
         return out;
     }
 
-    if (pool.valid(prevNpc)) pool.set_player(prevNpc, false);
     for (;;) {
         Entity stale = entt::null;
         for (auto e : reg.view<const Controller>()) {
@@ -232,10 +230,6 @@ ReincarnateResult reincarnate_transfer(Registry& reg, NpcPool& pool,
             break;
         }
         if (stale == entt::null) break;
-        if (const NpcRef* nr = reg.try_get<const NpcRef>(stale);
-            nr != nullptr && pool.valid(nr->id)) {
-            pool.set_player(nr->id, false);
-        }
         reg.remove<Controller>(stale);
     }
 

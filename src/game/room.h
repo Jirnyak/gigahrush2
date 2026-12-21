@@ -47,7 +47,6 @@ struct RoomFeature {
 };
 
 struct RoomRecord {
-    std::int16_t rep = 0;         // репутация/отношение к игроку
     std::uint16_t owner = 0;
     std::uint16_t supplyIdx = 0;  // слот в FloorRooms::supplies (0 = нулевой)
     std::uint16_t occupants = 0;  // текущая занятость (живых тел внутри + в пути)
@@ -120,9 +119,6 @@ struct FloorRooms {
     }
     [[nodiscard]] std::uint16_t room_owner(RoomId id) const noexcept {
         return (id != kNoRoom && id <= records.size()) ? records[id - 1].owner : 0u;
-    }
-    [[nodiscard]] std::int16_t room_rep(RoomId id) const noexcept {
-        return (id != kNoRoom && id <= records.size()) ? records[id - 1].rep : 0;
     }
     [[nodiscard]] std::uint16_t room_cells(RoomId id) const noexcept {
         return (id != kNoRoom && id <= features.size()) ? features[id - 1].cells : 0u;
@@ -257,7 +253,7 @@ inline bool room_offers(const FloorRooms& fr, RoomId id, VerbId v) noexcept {
 
 GIGA_ROW_BYTES(giga::game::RoomBox, 6);
 GIGA_ROW_BYTES(giga::game::RoomFeature, 16);
-GIGA_ROW_BYTES(giga::game::RoomRecord, 8);
+GIGA_ROW_BYTES(giga::game::RoomRecord, 6);
 GIGA_ROW_BYTES(giga::game::SpawnPoint, 8);
 
 GIGA_PO2(giga::game::kRoomBinDim);
