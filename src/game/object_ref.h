@@ -24,6 +24,7 @@ using NpcHandle = std::uint32_t;
 inline constexpr NpcHandle kInvalidHandle = 0xFFFFFFFFu;
 
 using NpcId = std::uint32_t;
+inline constexpr NpcId kInvalidNpc = 0xFFFFFFFFu;
 
 using RoomId = std::uint16_t;
 inline constexpr RoomId kNoRoom = 0;

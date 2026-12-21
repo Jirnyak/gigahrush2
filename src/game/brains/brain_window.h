@@ -6,7 +6,10 @@
 #include "core/math.h"
 #include "core/row_law.h"
 #include "game/brain_face.h"
+#include "game/equip.h"
+#include "game/ranged_table.h"
 #include "game/steer_rank.h"
+#include "game/weapon_table.h"
 
 namespace giga::game {
 
@@ -30,12 +33,16 @@ enum class GoKind : std::uint8_t {
     Hold,
     Zone,
     Toward,
+    Along,
+    Away,
 };
 
 struct BrainGo {
     vec3 toTarget{0.0f, 0.0f, 0.0f};
     vec3 bearing{0.0f, 0.0f, 0.0f};
+    vec3 from{0.0f, 0.0f, 0.0f};
     float speed = 0.0f;
+    std::uint32_t lot = 0;
     RoomId zone = kNoRoom;
     GoKind kind = GoKind::Hold;
 };
@@ -59,6 +66,23 @@ inline BrainGo go_toward(const vec3& toTarget, const vec3& bearing, float speed)
     return g;
 }
 
+inline BrainGo go_along(const vec3& bearing, float speed) {
+    BrainGo g;
+    g.kind = GoKind::Along;
+    g.bearing = bearing;
+    g.speed = speed;
+    return g;
+}
+
+inline BrainGo go_away(const vec3& from, float speed, std::uint32_t lot) {
+    BrainGo g;
+    g.kind = GoKind::Away;
+    g.from = from;
+    g.speed = speed;
+    g.lot = lot;
+    return g;
+}
+
 struct BrainGoing {
     std::uint32_t age = 0;
     RoomId quitZone = kNoRoom;
@@ -69,17 +93,83 @@ struct BrainGoing {
     bool stalled = false;
 };
 
-bool brain_go(BrainCtx& c, BrainSelf& s, SteerRank rank, const BrainGo& go);
+inline bool going_stronger(const BrainGoing& g, SteerRank mine) { return g.live && g.rank > mine; }
+
+inline bool going_quit(const BrainGoing& g, SteerRank rank, RoomId here) {
+    return (g.quitRanks & (1u << static_cast<unsigned>(rank))) != 0 && g.quitZone == here;
+}
+
+inline bool going_stalled(const BrainGoing& g, RoomId zone) {
+    return g.stalled && g.stallZone == zone && zone != kNoRoom;
+}
+
+struct BrainBag {
+    ItemId item = kInvalidItem;
+    std::uint16_t count = 0;
+    bool loaded = false;
+};
+
+struct BrainHand {
+    ItemId item = kInvalidItem;
+    float reach = 0.0f;
+    HandVerb verb = HandVerb::Swing;
+    bool worn = false;
+    bool loaded = false;
+    bool reloading = false;
+};
+
+inline constexpr std::uint8_t kBagNone = 0xFFu;
+
+struct BrainKit {
+    std::uint8_t left = kBagNone;
+    std::uint8_t right = kBagNone;
+    std::uint8_t body = kBagNone;
+};
+
+enum class Lane : std::uint8_t {
+    Clear,
+    Wall,
+    Friend,
+};
+
+struct BrainLane {
+    vec3 aside{0.0f, 0.0f, 0.0f};
+    Lane what = Lane::Clear;
+};
+
+float brain_need(const BrainCtx& c, const BrainSelf& s, VerbId verb);
+
+BrainBag brain_bag(const BrainCtx& c, const BrainSelf& s, int slot);
+
+BrainHand brain_hand(const BrainCtx& c, const BrainSelf& s, bool right);
+
+bool brain_serving(const BrainCtx& c, const BrainSelf& s);
 
 BrainGoing brain_going(const BrainCtx& c, const BrainSelf& s);
 
-void brain_aim(BrainCtx& c, BrainSelf& s, const vec3& point);
+bool brain_aimed(const BrainCtx& c, const BrainSelf& s, std::uint32_t fresh, vec3& point);
 
-bool brain_aimed(const BrainCtx& c, const BrainSelf& s, vec3& point);
+bool brain_looking(const BrainCtx& c, const BrainSelf& s, const vec3& toPoint, float cosHalf);
+
+BrainLane brain_lane(const BrainCtx& c, const BrainSelf& s, const vec3& toPoint);
 
 RoomId brain_zone_stroll(const BrainCtx& c, const BrainSelf& s, std::uint32_t salt, float metres);
 
 SteerFail brain_zone_reach(const BrainCtx& c, const BrainSelf& s, RoomId target);
+
+RoomId brain_zone_serve(const BrainCtx& c, const BrainSelf& s);
+
+bool brain_zone_open(BrainCtx& c, const BrainSelf& s, RoomId zone);
+
+bool brain_go(BrainCtx& c, BrainSelf& s, SteerRank rank, const BrainGo& go);
+
+void brain_aim(BrainCtx& c, BrainSelf& s, const vec3& point);
+
+void brain_hands(BrainCtx& c, BrainSelf& s, std::uint8_t sockets);
+
+void brain_equip(BrainCtx& c, BrainSelf& s, const BrainKit& kit);
+
+bool brain_serve(BrainCtx& c, BrainSelf& s);
 
 }
 

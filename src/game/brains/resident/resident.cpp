@@ -2,18 +2,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
-#include <cstdlib>
-#include <span>
 
 #include "core/math.h"
 #include "core/rng.h"
 #include "core/tick.h"
 #include "core/wrap.h"
-#include "ecs/components.h"
-#include "world/gravity.h"
-#include "world/macro_grid.h"
-#include "world/surface.h"
 #include "world/types.h"
 
 namespace giga::game {
@@ -44,22 +39,14 @@ constexpr float kStickPerSec = 0.18f;
 constexpr const char* kRethinkChannel = "utility_rethink";
 constexpr const char* kPlaceRepickChannel = "place_repick";
 
-constexpr float kErrandSpeed = kWalkSpeedMps;
-
 // "patr"
 constexpr std::uint32_t kPatrolSalt = 0x70617472u;
 
-// Нога ≈45 с хода в метрах, а не в зонах: размер зоны задаёт генератор модуля
-// ≈138 м
-constexpr float kPatrolLegMetres = 45.0f * kWalkSpeedMps;
+// Нога — 45 с хода, а не число зон: размер зоны задаёт генератор модуля
+constexpr float kPatrolLegSeconds = 45.0f;
 
 // 64 тика при 125 Гц ≈ 0.5 с: отказ не виден в кадре, а тело после карва не стоит заметно
 constexpr std::uint8_t kPatrolRepickCooldown = 64;
-
-constexpr std::int32_t kPlacePathCostPerCell = 1;
-
-// Лишнее тело стоит как путь в один бин: kPlacePathCostPerCell (1) × 8 клеток
-constexpr std::int32_t kRoomCrowdCostPerExtra = kRoomBinEdge;
 
 // 8 тиков при 125 Гц ≈ 16 решений в секунду: ходоку довольно, а цена — восьмая часть обхода
 constexpr std::uint32_t kWanderPeriod = 8;
@@ -67,8 +54,8 @@ constexpr std::uint32_t kWanderPeriod = 8;
 static_assert(kPerceivePeriod == static_cast<std::uint64_t>(kWanderPeriod),
               "perception and wander must share one stagger schedule");
 
-// 15 с × шаг ≈ 45.9 м
-constexpr float kWanderLegMetres = 15.0f * kWalkSpeedMps;
+// 15 с хода: на шаге жителя ≈ 45.9 м
+constexpr float kWanderLegSeconds = 15.0f;
 
 // 16 посещений по kWanderPeriod = 8 при 125 Гц ≈ 1 с
 constexpr std::uint8_t kRepathCooldown = 16;
@@ -108,8 +95,12 @@ float jitter_signed(std::uint32_t channelSeed, float amp) {
 struct Perception {
     std::uint32_t idSeed = 0;
     BrainId brainId = 0;
-    float hp = 0.0f;
-    float maxHp = 0.0f;
+    float health = 1.0f;
+    float healP = 0.0f;
+    float toiletP = 0.0f;
+    float drinkP = 0.0f;
+    float eatP = 0.0f;
+    float sleepP = 0.0f;
 
     std::uint8_t currentVerb = kVerbNone;
     float stickinessAmount = 0.0f;
@@ -173,100 +164,22 @@ float compute_threat_pressure(const Perception& p) {
     return giga::clamp01(m);
 }
 
-float npc_combat_power(float hp, float maxHp, bool hasRanged, bool hasMelee) noexcept {
-    const float hp01 = maxHp > 0.0f ? giga::clamp01(hp / maxHp) : 0.0f;
+float npc_combat_power(float health01, bool hasRanged, bool hasMelee) noexcept {
     const float weaponFactor = hasRanged ? 1.6f : (hasMelee ? 1.2f : 0.6f);
-    return hp01 * weaponFactor;
+    return health01 * weaponFactor;
 }
 
-float foe_combat_power(const Registry& reg, NpcPool& pool, Entity foeEnt) noexcept {
-    if (const NpcRef* nr = reg.try_get<const NpcRef>(foeEnt)) {
-        if (!pool.valid(nr->id) || !pool.alive(nr->id)) return 0.0f;
-        const Equipped* feq = reg.try_get<const Equipped>(foeEnt);
-        const Inventory& finv = pool.inventory(nr->id);
-        return npc_combat_power(static_cast<float>(pool.hp(nr->id)),
-                                static_cast<float>(pool.max_hp(nr->id)),
-                                loaded_gun(finv, feq) != kInvalidItem,
-                                equipped_melee(finv, feq) != kInvalidItem);
-    }
-    if (const MobRef* mr = reg.try_get<const MobRef>(foeEnt)) {
-        const float hp01 = mr->maxHp > 0
-                               ? giga::clamp01(static_cast<float>(mr->hp) /
-                                               static_cast<float>(mr->maxHp))
-                               : 0.0f;
-        if (static_cast<std::size_t>(mr->kind) >= kMobKindCount)
-            return hp01 * 1.2f;
-        const MobDef& def = mob_def(static_cast<MobKind>(mr->kind));
-        const bool isRanged =
-            has_flag(def.aiFlags, AiFlag::Ranged) || def.shotRangeMm > 0;
-        const float weaponFactor = isRanged ? 1.6f : (def.strikeDmps > 0 ? 1.2f : 0.6f);
-        return hp01 * weaponFactor;
-    }
-    return 0.0f;
-}
-
-vec3 body_eye_at(const Registry& reg, Entity e, const vec3& pos, const GravityFrame& gf) {
-    const AABB* box = reg.try_get<const AABB>(e);
-    return box != nullptr ? body_eye(pos, box->half, gf) : pos;
-}
-
-bool friendly_in_line_of_fire(const Registry& reg, const NpcPool& pool, LayerId layer,
-                              Entity shooter, NpcId shooterId, Entity foe,
-                              const vec3& eye, const vec3& dirEye, float eyeDist,
-                              const GravityFrame& gf, vec3& outSideDir) {
-    constexpr float kFriendlyFireRadius = 0.72f;
-    const std::uint16_t myFaction = pool.faction(shooterId);
-    auto view = reg.view<const NpcRef, const Transform>();
-    for (auto other : view) {
-        if (other == shooter || other == foe) continue;
-        if (reg.any_of<Dead, Corpse>(other)) continue;
-        const Transform& ot = view.get<const Transform>(other);
-        if (ot.layer != layer) continue;
-        const NpcId otherId = view.get<const NpcRef>(other).id;
-        if (!pool.valid(otherId) || !pool.alive(otherId)) continue;
-        if (pool.faction(otherId) != myFaction) continue;
-        const vec3 otherPts[2] = {ot.pos, body_eye_at(reg, other, ot.pos, gf)};
-        vec3 hitPerp{0.0f, 0.0f, 0.0f};
-        bool blocked = false;
-        for (const vec3& op : otherPts) {
-            const vec3 rel = wrap_delta3(eye, op, kWorldExtent);
-            const float proj = dot(rel, dirEye);
-            if (!(proj > 0.30f && proj < eyeDist - 0.30f)) continue;
-            const vec3 perp = rel - dirEye * proj;
-            if (dot(perp, perp) < kFriendlyFireRadius * kFriendlyFireRadius) {
-                hitPerp = perp;
-                blocked = true;
-                break;
-            }
-        }
-        if (!blocked) continue;
-        const vec3 tanFwd = steer_tangent(gf, dirEye.x, dirEye.y, dirEye.z);
-        const float fLen = length(tanFwd);
-        vec3 up{0.0f, 0.0f, 0.0f};
-        if (gf.axis == 0) up.x = static_cast<float>(gf.upSign);
-        else if (gf.axis == 1) up.y = static_cast<float>(gf.upSign);
-        else up.z = static_cast<float>(gf.upSign);
-        vec3 side = fLen > 1e-4f ? cross(up, tanFwd * (1.0f / fLen)) : vec3{0.0f, 0.0f, 0.0f};
-        if (dot(side, hitPerp) > 0.0f) side = side * -1.0f;
-        const float sLen = length(side);
-        outSideDir = sLen > 1e-4f ? side * (1.0f / sLen) : vec3{0.0f, 0.0f, 0.0f};
-        return true;
-    }
-    return false;
-}
-
-void score_verbs(const Perception& p, const Needs& needs, float out[kVerbCount]) {
+void score_verbs(const Perception& p, float out[kVerbCount]) {
     const BrainTraits& tr = brain_traits(p.brainId);
 
     for (std::size_t v = 0; v < kVerbCount; ++v) out[v] = -1.0f;
 
     const float threat = compute_threat_pressure(p);
-    const float hpP = needs_health_pressure(p.hp, p.maxHp);
-    const float toiletP = std::max(needs_high_pressure(kVerbToilet, needs.pee),
-                                   needs_high_pressure(kVerbToilet, needs.poo));
-    const float drinkP = needs_low_pressure(kVerbDrink, needs.water);
-    const float eatP = needs_low_pressure(kVerbEat, needs.food);
-    const float sleepP = needs_low_pressure(kVerbSleep, needs.sleep);
+    const float hpP = p.healP;
+    const float toiletP = p.toiletP;
+    const float drinkP = p.drinkP;
+    const float eatP = p.eatP;
+    const float sleepP = p.sleepP;
     const float urgent = std::max(std::max(std::max(toiletP, drinkP), std::max(eatP, sleepP)), hpP);
 
     const float vhp = giga::clamp01(p.visibleHostiles / 4.0f);
@@ -346,183 +259,156 @@ void score_verbs(const Perception& p, const Needs& needs, float out[kVerbCount])
     }
 }
 
+bool gun_ready(const BrainHand& h) { return h.verb == HandVerb::Shoot && h.loaded; }
+
+bool bag_gun_ready(const BrainCtx& c, const BrainSelf& s) {
+    bool loaded = false;
+    float bestDps = 0.0f;
+    for (int i = 0; i < kInvSlots; ++i) {
+        const BrainBag b = brain_bag(c, s, i);
+        if (!item_valid(b.item) || b.count == 0) continue;
+        const RangedDef* d = ranged_for_item(b.item);
+        if (d == nullptr || ranged_is_thrown(b.item)) continue;
+        const float dps = ranged_dps(*d);
+        if (dps > bestDps) {
+            bestDps = dps;
+            loaded = b.loaded;
+        }
+    }
+    return loaded;
+}
+
+bool bag_melee_ready(const BrainCtx& c, const BrainSelf& s) {
+    for (int i = 0; i < kInvSlots; ++i) {
+        const BrainBag b = brain_bag(c, s, i);
+        if (b.item == kInvalidItem || b.count == 0) continue;
+        const MeleeDef* md = melee_for_item(b.item);
+        if (md == nullptr) continue;
+        const float v = static_cast<float>(md->speedDmps);
+        if (static_cast<float>(item_def(b.item).massG) * v * v > 0.0f) return true;
+    }
+    return false;
+}
+
 void sense(BrainCtx& c, BrainSelf& s) {
-    Registry& reg = c.reg;
-    const Entity e = s.e;
-    const std::uint32_t stamp = static_cast<std::uint32_t>(c.tick);
-    const Senses* sen = reg.try_get<const Senses>(e);
-    if (sen == nullptr || sen->tick != stamp) return;
-    const vec3 pos = reg.get<const Transform>(e).pos;
-    if (sen->foe != entt::null) {
-        aim_claim(reg, e, body_eye_at(reg, e, pos, c.gf) + sen->foeBearing, stamp);
-        const vec3 foeAt = wrap_pos(pos + sen->foeBearing, kWorldExtent);
+    const BrainSensed& sen = s.sensed;
+    if (sen.age != 0u) return;
+    const vec3 pos = s.body.pos;
+    const float speed = s.body.speed;
+    if (sen.foe) {
+        brain_aim(c, s, s.body.eye + sen.foeBearing);
+        const vec3 foeAt = wrap_pos(pos + sen.foeBearing, kWorldExtent);
         s.words.w[kResidentWordFoeCell] =
             1u + static_cast<std::uint32_t>(macro_index(cell_of_metres(foeAt.x),
                                                         cell_of_metres(foeAt.y),
                                                         cell_of_metres(foeAt.z)));
-        s.words.w[kResidentWordFoeTick] = stamp;
-        Target chase;
-        if (steer_pursue(reg, e, &c.zones, c.gf, c.ground, pos, sen->foeBearing,
-                         sen->foeBearing, kWalkSpeedMps, SteerRank::Chase, chase))
-            steer_claim(reg, e, c.tick, SteerRank::Chase, chase);
+        s.words.w[kResidentWordFoeTick] = s.tick;
+        brain_go(c, s, SteerRank::Chase, go_toward(sen.foeBearing, sen.foeBearing, speed));
         return;
     }
-    if (const Offence* off = reg.try_get<const Offence>(e);
-        off != nullptr && sen->blind == 0u && c.tick - off->tick <= kPerceivePeriod) {
-        aim_claim(reg, e, off->from, stamp);
+    if (!sen.blind && sen.hitAge <= static_cast<std::uint32_t>(kPerceivePeriod)) {
+        brain_aim(c, s, sen.hitFrom);
         return;
     }
-    if (!(static_cast<float>(sen->heardDb) > kInvestigateDb)) return;
-    const Steer* prevSteer = reg.try_get<const Steer>(e);
-    const bool fleeing = prevSteer != nullptr && prevSteer->rank == SteerRank::Flee &&
-                         stamp - prevSteer->tick <= static_cast<std::uint32_t>(kPerceivePeriod);
-    if (sen->blind == 0u && !fleeing && finite3(sen->heardAt))
-        aim_claim(reg, e, sen->heardAt, stamp);
-    if (sen->heardPathM <= kInvestigateArriveRadius) {
-        steer_claim(reg, e, c.tick, SteerRank::Noise, target_hold());
+    if (!(static_cast<float>(sen.heardDb) > kInvestigateDb)) return;
+    const BrainGoing was = brain_going(c, s);
+    const bool fleeing = was.rank == SteerRank::Flee &&
+                         was.age <= static_cast<std::uint32_t>(kPerceivePeriod);
+    if (!sen.blind && !fleeing && finite3(sen.heardAt)) brain_aim(c, s, sen.heardAt);
+    if (sen.heardPathM <= kInvestigateArriveRadius) {
+        brain_go(c, s, SteerRank::Noise, go_hold());
         return;
     }
-    Target heard;
-    if (steer_pursue(reg, e, &c.zones, c.gf, c.ground, pos,
-                     wrap_delta3(pos, sen->heardSource, kWorldExtent),
-                     wrap_delta3(pos, sen->heardAt, kWorldExtent), kWalkSpeedMps,
-                     SteerRank::Noise, heard))
-        steer_claim(reg, e, c.tick, SteerRank::Noise, heard);
+    brain_go(c, s, SteerRank::Noise,
+             go_toward(wrap_delta3(pos, sen.heardSource, kWorldExtent),
+                       wrap_delta3(pos, sen.heardAt, kWorldExtent), speed));
 }
 
-void flee(BrainCtx& c, BrainSelf& s, const Transform& tr, RoomId myZone,
-          const Senses* senNow) {
-    Registry& reg = c.reg;
-    const Entity e = s.e;
-    const std::uint32_t stamp = static_cast<std::uint32_t>(c.tick);
+void flee(BrainCtx& c, BrainSelf& s) {
     const VerbId verb = s.claim.what.verb;
 
-    vec3 dir{0.0f, 0.0f, 0.0f};
-    bool owned = false;
     vec3 threat{0.0f, 0.0f, 0.0f};
     bool threatKnown = false;
     if (const std::uint32_t mem = s.words.w[kResidentWordFoeCell];
-        mem != 0u && stamp - s.words.w[kResidentWordFoeTick] <= static_cast<std::uint32_t>(kSimHz) * 3u) {
+        mem != 0u &&
+        s.tick - s.words.w[kResidentWordFoeTick] <= static_cast<std::uint32_t>(kSimHz) * 3u) {
         const std::uint32_t i = mem - 1u;
         const std::uint32_t d = static_cast<std::uint32_t>(kMacroDim);
         threat = vec3{(static_cast<float>(i % d) + 0.5f) * kCellSize,
                       (static_cast<float>((i / d) % d) + 0.5f) * kCellSize,
                       (static_cast<float>(i / (d * d)) + 0.5f) * kCellSize};
         threatKnown = true;
-    } else if (const Aim* aim = reg.try_get<const Aim>(e);
-               aim != nullptr && finite3(aim->point) &&
-               stamp - aim->tick <= static_cast<std::uint32_t>(kSimHz) * 3u) {
-        threat = aim->point;
+    } else if (vec3 aimed{0.0f, 0.0f, 0.0f};
+               brain_aimed(c, s, static_cast<std::uint32_t>(kSimHz) * 3u, aimed) &&
+               finite3(aimed)) {
+        threat = aimed;
         threatKnown = true;
     }
-    if (threatKnown) {
-        const vec3 fromThreat = wrap_delta3(threat, tr.pos, kWorldExtent);
-        const vec3 away = steer_tangent(c.gf, fromThreat.x, fromThreat.y, fromThreat.z);
-        const float d2 = dot(away, away);
-        dir = d2 > 1e-8f ? away * (1.0f / std::sqrt(d2))
-                         : look_birth_dir(c.gf, identity_seed(s.id));
-        owned = true;
-    }
+    if (!threatKnown) return;
 
-    RoomId fleeExit = kNoRoom;
-    if (owned && steer_quit(reg, e, SteerRank::Flee, myZone)) {
-        fleeExit = steer_exit_toward(reg, e, c.zones, c.gf, c.ground, tr.pos, myZone, dir);
-        if (fleeExit == kNoRoom) owned = false;
-    }
-    if (!owned) return;
-
-    const float speed = (verb == kVerbFlee || verb == kVerbSafety) ? kRunSpeedMps
-                                                                   : kWalkSpeedMps;
-    steer_claim(reg, e, c.tick, SteerRank::Flee,
-                fleeExit != kNoRoom ? target_zone(fleeExit, speed) : target_dir(dir, speed));
+    const float speed =
+        (verb == kVerbFlee || verb == kVerbSafety) ? s.body.run : s.body.speed;
+    brain_go(c, s, SteerRank::Flee, go_away(threat, speed, identity_seed(s.id)));
 }
 
 void rethink(BrainCtx& c, BrainSelf& s) {
-    Registry& reg = c.reg;
-    NpcPool& pool = c.pool;
-    const Entity e = s.e;
-    const NpcId id = s.id;
-    if (reg.all_of<Dead>(e)) return;
-    const Transform& tr = reg.get<const Transform>(e);
     Claim& claim = s.claim;
     BrainWords& words = s.words;
-    const std::uint64_t tick = c.tick;
-    const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
-    const double now = c.now;
-    const std::uint32_t idSeed = identity_seed(id);
+    const BrainSensed& sen = s.sensed;
+    const double now = s.now;
+    const std::uint32_t idSeed = identity_seed(s.id);
 
-    const int cx = wrap_macro(static_cast<int>(std::floor(tr.pos.x / kCellSize)));
-    const int cy = wrap_macro(static_cast<int>(std::floor(tr.pos.y / kCellSize)));
-    const int cz = wrap_macro(static_cast<int>(std::floor(tr.pos.z / kCellSize)));
-
-    const std::int16_t hpNow = pool.hp(id);
-
-    const Senses* senNow = reg.try_get<const Senses>(e);
-    const bool alarmHeard =
-        senNow != nullptr && senNow->heardDb >= kAlarmNoiseDb &&
-        stamp - senNow->tick <= static_cast<std::uint32_t>(kPerceivePeriod * 2u);
+    const bool alarmHeard = sen.heardDb >= kAlarmNoiseDb &&
+                            sen.age <= static_cast<std::uint32_t>(kPerceivePeriod * 2u);
     bool wantReplan =
         now >= static_cast<double>(word_f32(words, kResidentWordNextDecision));
     if (!wantReplan && claim.what.verb != kVerbCombat &&
         claim.what.verb != kVerbFlee && claim.what.verb != kVerbSafety) {
-        if (senNow != nullptr && senNow->foe != entt::null && reg.valid(senNow->foe) &&
-            !reg.any_of<Dead, Corpse>(senNow->foe))
-            wantReplan = true;
-        else if (alarmHeard)
-            wantReplan = true;
-        else if (const Offence* off = reg.try_get<const Offence>(e);
-                 off != nullptr && tick >= off->tick &&
-                 tick - off->tick <= kPerceivePeriod * 2u)
-            wantReplan = true;
+        wantReplan = sen.foeLive || alarmHeard ||
+                     sen.hitAge <= static_cast<std::uint32_t>(kPerceivePeriod * 2u);
     }
     if (wantReplan) {
         Perception p;
         p.idSeed = idSeed;
         p.brainId = s.brain;
-        p.hp = static_cast<float>(hpNow);
-        p.maxHp = static_cast<float>(pool.max_hp(id));
-        const Equipped* eq = reg.try_get<const Equipped>(e);
-        const Inventory& inv = pool.inventory(id);
-        const bool selfRanged = loaded_gun(inv, eq) != kInvalidItem;
-        const bool selfMelee = (equipped_melee(inv, eq) != kInvalidItem);
+        p.health = s.body.health;
+        const BrainHand hand[2] = {brain_hand(c, s, false), brain_hand(c, s, true)};
+        const bool worn = hand[0].worn;
+        const bool selfRanged =
+            worn ? gun_ready(hand[0]) || gun_ready(hand[1]) : bag_gun_ready(c, s);
+        const bool selfMelee = worn ? melee_for_item(hand[0].item) != nullptr ||
+                                          melee_for_item(hand[1].item) != nullptr
+                                    : bag_melee_ready(c, s);
         p.armed = selfRanged || selfMelee;
-        Entity foeEnt = entt::null;
-        if (senNow != nullptr) {
-            p.visibleHostiles = static_cast<float>(senNow->visible);
-            p.threatDistance = senNow->foeDist;
-            if (senNow->heardDb > 0u)
-                p.gunfire = giga::clamp01((static_cast<float>(senNow->heardDb) - kInvestigateDb) /
-                                          (kPainDb - kInvestigateDb));
-            if (senNow->foe != entt::null && reg.valid(senNow->foe) &&
-                !reg.any_of<Dead, Corpse>(senNow->foe)) {
-                foeEnt = senNow->foe;
-                if (reg.all_of<MobRef>(foeEnt))
-                    p.monster = 1.0f;
-            } else if (alarmHeard) {
-                if (const Aim* aim = reg.try_get<const Aim>(e);
-                    aim != nullptr &&
-                    stamp - aim->tick <= static_cast<std::uint32_t>(kPerceivePeriod * 2u) &&
-                    finite3(aim->point)) {
-                    p.threatDistance =
-                        length(wrap_delta3(tr.pos, aim->point, kWorldExtent));
-                }
-            }
-        }
-        if (foeEnt != entt::null) {
-            const float foePow = foe_combat_power(reg, pool, foeEnt);
-            if (foePow > 0.0f) {
-                p.hostilePower = foePow;
-                p.allyPower = npc_combat_power(p.hp, p.maxHp, selfRanged, selfMelee);
+        p.visibleHostiles = static_cast<float>(sen.foes);
+        p.threatDistance = sen.foeDist;
+        if (sen.heardDb > 0u)
+            p.gunfire = giga::clamp01((static_cast<float>(sen.heardDb) - kInvestigateDb) /
+                                      (kPainDb - kInvestigateDb));
+        if (sen.foeLive) {
+            if (sen.foeBeast) p.monster = 1.0f;
+            if (sen.foePower > 0.0f) {
+                p.hostilePower = sen.foePower;
+                p.allyPower = npc_combat_power(p.health, selfRanged, selfMelee);
                 p.strongerHostile = (p.hostilePower > p.allyPower * 1.25f);
             }
+        } else if (alarmHeard) {
+            if (vec3 aimed{0.0f, 0.0f, 0.0f};
+                brain_aimed(c, s, static_cast<std::uint32_t>(kPerceivePeriod * 2u), aimed) &&
+                finite3(aimed))
+                p.threatDistance = length(wrap_delta3(s.body.pos, aimed, kWorldExtent));
         }
         p.currentVerb = claim.what.verb;
         p.stickinessAmount =
             stickiness_amount(word_f32(words, kResidentWordStateTimer));
 
-        const Needs needs = needs_row_for(pool, id);
+        p.healP = brain_need(c, s, kVerbHeal);
+        p.toiletP = brain_need(c, s, kVerbToilet);
+        p.drinkP = brain_need(c, s, kVerbDrink);
+        p.eatP = brain_need(c, s, kVerbEat);
+        p.sleepP = brain_need(c, s, kVerbSleep);
         float scores[kVerbCount];
-        score_verbs(p, needs, scores);
+        score_verbs(p, scores);
 
         const std::uint8_t next = select_verb(scores, claim.what.verb);
         if (next != claim.what.verb) {
@@ -535,46 +421,39 @@ void rethink(BrainCtx& c, BrainSelf& s) {
                 static_cast<double>(kRethinkSpreadSec)));
     }
     word_f32_set(words, kResidentWordStateTimer,
-                 word_f32(words, kResidentWordStateTimer) + c.dt);
+                 word_f32(words, kResidentWordStateTimer) + kSimDt);
 
     if (claim.what.verb >= kVerbCount || kVerbSteer[claim.what.verb] != VerbSteer::Away)
         return;
-    flee(c, s, tr, zone_of_body(c.zones, cx, cy, cz), senNow);
+    flee(c, s);
 }
 
 void equip(BrainCtx& c, BrainSelf& s) {
-    Registry& reg = c.reg;
-    const NpcPool& pool = c.pool;
-    const Entity e = s.e;
-    const NpcId id = s.id;
-    const std::uint64_t tick = c.tick;
     const VerbId verb = s.claim.what.verb;
     const bool inCombat = verb < kVerbCount && kVerbSteer[verb] == VerbSteer::Pursue;
     bool urgentEquip = false;
     if (inCombat) {
-        const Inventory& invCheck = pool.inventory(id);
-        const Equipped* eqCheck = reg.try_get<const Equipped>(e);
-        const bool emptyGun = eqCheck != nullptr &&
-                              equipped_ranged(invCheck, eqCheck) != kInvalidItem &&
-                              loaded_gun(invCheck, eqCheck) == kInvalidItem;
-        const bool bareHand = eqCheck == nullptr ||
-                              equipped_hand(invCheck, *eqCheck, false) == kInvalidItem;
-        urgentEquip = emptyGun || (bareHand && loaded_gun(invCheck, nullptr) != kInvalidItem);
+        const BrainHand hand[2] = {brain_hand(c, s, false), brain_hand(c, s, true)};
+        const bool emptyGun =
+            hand[0].worn &&
+            (hand[0].verb == HandVerb::Shoot || hand[1].verb == HandVerb::Shoot) &&
+            !(gun_ready(hand[0]) || gun_ready(hand[1]));
+        const bool bareHand = hand[0].item == kInvalidItem;
+        urgentEquip = emptyGun || (bareHand && bag_gun_ready(c, s));
     }
-    if (!urgentEquip && (tick + id * 37ull) % kEquipDecideTicks != 0) return;
-
-    const Inventory& inv = pool.inventory(id);
-    Equipped& eq = reg.get_or_emplace<Equipped>(e);
+    if (!urgentEquip &&
+        (static_cast<std::uint64_t>(s.tick) + s.id * 37ull) % kEquipDecideTicks != 0)
+        return;
 
     int bestIdx = -1;
     bool bestIsGun = false;
     float bestScore = 0.0f;
     for (int i = 0; i < kInvSlots; ++i) {
-        const ItemSlot& sl = inv.slots[i];
+        const BrainBag sl = brain_bag(c, s, i);
         if (sl.item == kInvalidItem || sl.count == 0 || !item_valid(sl.item)) continue;
         if (const RangedDef* rd = ranged_for_item(sl.item)) {
             if (ranged_is_thrown(sl.item)) continue;
-            if (!gun_loaded(inv, sl.item)) continue;
+            if (!sl.loaded) continue;
             const float score = ranged_dps(*rd);
             if (!bestIsGun || score > bestScore) {
                 bestIdx = i; bestScore = score; bestIsGun = true;
@@ -588,15 +467,11 @@ void equip(BrainCtx& c, BrainSelf& s) {
             }
         }
     }
-    if (bestIdx >= 0)
-        equip_hand(inv, eq, static_cast<std::uint8_t>(bestIdx), false);
-    else
-        unequip_slot(eq, hand_slot(false));
 
     int bestArm = -1;
     int bestSum = 0;
     for (int i = 0; i < kInvSlots; ++i) {
-        const ItemSlot& sl = inv.slots[i];
+        const BrainBag sl = brain_bag(c, s, i);
         if (sl.item == kInvalidItem || sl.count == 0 || !item_valid(sl.item)) continue;
         const ItemDef& d = item_def(sl.item);
         if (d.equipRole != FormRole::Rigid) continue;
@@ -604,42 +479,32 @@ void equip(BrainCtx& c, BrainSelf& s) {
         for (std::size_t ch = 0; ch < kItemResistChannels; ++ch) sum += d.resist[ch];
         if (sum > bestSum) { bestSum = sum; bestArm = i; }
     }
-    if (bestArm >= 0)
-        equip_item(inv, eq, static_cast<std::uint8_t>(bestArm));
-    else
-        unequip_slot(eq, kTorsoSlot);
 
     int bestThr = -1;
     for (int i = 0; i < kInvSlots; ++i) {
-        const ItemSlot& sl = inv.slots[i];
+        const BrainBag sl = brain_bag(c, s, i);
         if (sl.item == kInvalidItem || sl.count == 0 || !item_valid(sl.item)) continue;
         const RangedDef* rd = ranged_for_item(sl.item);
         if (!rd || !ranged_is_thrown(sl.item) || !ranged_is_explosive(*rd)) continue;
         if (bestThr < 0) bestThr = i;
     }
-    if (bestThr >= 0)
-        equip_hand(inv, eq, static_cast<std::uint8_t>(bestThr), true);
-    else
-        unequip_slot(eq, hand_slot(true));
 
-    sync_armour(reg, pool, e);
+    BrainKit kit;
+    kit.left = bestIdx >= 0 ? static_cast<std::uint8_t>(bestIdx) : kBagNone;
+    kit.body = bestArm >= 0 ? static_cast<std::uint8_t>(bestArm) : kBagNone;
+    kit.right = bestThr >= 0 ? static_cast<std::uint8_t>(bestThr) : kBagNone;
+    brain_equip(c, s, kit);
 }
 
 struct FightSense {
-    vec3 pos{0.0f, 0.0f, 0.0f};
-    vec3 eye{0.0f, 0.0f, 0.0f};
-    vec3 lookDir{1.0f, 0.0f, 0.0f};
     vec3 foePos{0.0f, 0.0f, 0.0f};
     vec3 foeEye{0.0f, 0.0f, 0.0f};
     vec3 friendlyAvoidDir{0.0f, 0.0f, 0.0f};
     float stateTimer = 0.0f;
     float meleeReach = 0.0f;
-    float hpFrac = 1.0f;
-    RoomId myZone = kNoRoom;
     std::uint8_t gunSockets = 0;
     std::uint8_t readyGunSockets = 0;
     std::uint8_t meleeSockets = 0;
-    bool hasLook = false;
     bool reloading = false;
     bool rapidGunInBurst = false;
     bool losBlocked = false;
@@ -654,227 +519,176 @@ bool should_backpedal(const BrainWords& words, std::uint32_t nowTick,
     return dist2 <= limit * limit;
 }
 
-Target backpedal_target(const GravityFrame& gf, const vec3& toFoe,
-                        BrainWords& words, std::uint32_t nowTick) {
-    const vec3 back = steer_tangent(gf, -toFoe.x, -toFoe.y, -toFoe.z);
-    const float bLen = length(back);
-    if (bLen > 1e-4f) {
-        words.w[kResidentWordManeuver] = kModeBackpedal;
-        words.w[kResidentWordManeuverUntil] = nowTick + kManeuverCommitTicks;
-        return target_dir(back * (1.0f / bLen), kWalkSpeedMps);
-    }
-    return target_hold();
+void fight_claim(BrainCtx& c, BrainSelf& s, const BrainGo& move, std::uint8_t trigger) {
+    if (!brain_go(c, s, SteerRank::Fight, move)) return;
+    if (trigger != 0u) brain_hands(c, s, trigger);
 }
 
-void fight_claim(BrainCtx& c, Entity e, const Target& move, std::uint8_t trigger) {
-    if (!steer_claim(c.reg, e, c.tick, SteerRank::Fight, move)) return;
-    if (trigger != 0u) hand_trigger(c.reg, e, c.tick, trigger);
+void fight_maneuver(BrainCtx& c, BrainSelf& s, const vec3& dir, std::uint32_t mode) {
+    if (brain_go(c, s, SteerRank::Fight, go_along(dir, s.body.speed))) {
+        s.words.w[kResidentWordManeuver] = mode;
+        s.words.w[kResidentWordManeuverUntil] = s.tick + kManeuverCommitTicks;
+    } else {
+        brain_go(c, s, SteerRank::Fight, go_hold());
+    }
+}
+
+void fight_approach(BrainCtx& c, BrainSelf& s, const vec3& toFoe) {
+    if (brain_go(c, s, SteerRank::Fight, go_toward(toFoe, toFoe, s.body.run))) return;
+    if (going_quit(brain_going(c, s), SteerRank::Fight, s.body.zone)) return;
+    brain_go(c, s, SteerRank::Fight, go_hold());
 }
 
 void fight_tactic(BrainCtx& c, BrainSelf& s, const FightSense& f) {
-    Registry& reg = c.reg;
-    const Entity e = s.e;
     BrainWords& words = s.words;
-    const vec3 toFoe = wrap_delta3(f.pos, f.foePos, kWorldExtent);
-    const std::uint32_t nowTick = static_cast<std::uint32_t>(c.tick);
+    const vec3 toFoe = wrap_delta3(s.body.pos, f.foePos, kWorldExtent);
+    const std::uint32_t nowTick = s.tick;
 
     if (f.gunSockets != 0u) {
         const float dist2 = dot(toFoe, toFoe);
-        const bool criticalHp = f.hpFrac < kLowHpFrac;
+        const bool criticalHp = s.body.health < kLowHpFrac;
         if (f.readyGunSockets == 0u && f.reloading) {
             const float enterD = criticalHp ? kLowHpKiteEnter : kReloadRetreatEnter;
             const float exitD = criticalHp ? (kLowHpKiteEnter + 1.0f) : kReloadRetreatExit;
-            Target reloadMove = target_hold();
-            if (should_backpedal(words, nowTick, dist2, enterD, exitD))
-                reloadMove = backpedal_target(c.gf, toFoe, words, nowTick);
-            else
-                words.w[kResidentWordManeuver] = kModeNone;
-            fight_claim(c, e, reloadMove, 0u);
+            if (should_backpedal(words, nowTick, dist2, enterD, exitD)) {
+                fight_maneuver(c, s, toFoe * -1.0f, kModeBackpedal);
+                return;
+            }
+            words.w[kResidentWordManeuver] = kModeNone;
+            fight_claim(c, s, go_hold(), 0u);
             return;
         }
         if (f.losBlocked) {
             words.w[kResidentWordManeuver] = kModeNone;
-            Target walk = target_hold();
-            const bool pursued = steer_pursue(reg, e, &c.zones, c.gf, c.ground, f.pos, toFoe,
-                                              toFoe, kRunSpeedMps, SteerRank::Fight, walk);
-            if (!pursued && steer_quit(reg, e, SteerRank::Fight, f.myZone)) return;
-            fight_claim(c, e, walk, 0u);
+            fight_approach(c, s, toFoe);
             return;
         }
-        const vec3 toFoeEye = wrap_delta3(f.eye, f.foeEye, kWorldExtent);
+        const vec3 toFoeEye = wrap_delta3(s.body.eye, f.foeEye, kWorldExtent);
         const float eyeDist = length(toFoeEye);
         if (eyeDist > 0.35f) {
-            if (f.friendlyBlockingFire ||
-                (words.w[kResidentWordManeuver] == kModeSidestep &&
-                 words.w[kResidentWordManeuverUntil] > nowTick)) {
-                const bool haveSide = dot(f.friendlyAvoidDir, f.friendlyAvoidDir) > 1e-4f;
-                if (f.friendlyBlockingFire && haveSide) {
-                    words.w[kResidentWordManeuver] = kModeSidestep;
-                    words.w[kResidentWordManeuverUntil] = nowTick + kManeuverCommitTicks;
-                }
-                fight_claim(c, e,
-                            haveSide ? target_dir(f.friendlyAvoidDir, kWalkSpeedMps)
-                                     : target_hold(),
-                            0u);
+            if (f.friendlyBlockingFire) {
+                fight_maneuver(c, s, f.friendlyAvoidDir, kModeSidestep);
                 return;
             }
-            if (f.hasLook &&
-                !looking_at(f.lookDir, toFoeEye.x, toFoeEye.y, toFoeEye.z, kAimCosThreshold)) {
-                fight_claim(c, e, target_hold(), 0u);
+            if (words.w[kResidentWordManeuver] == kModeSidestep &&
+                words.w[kResidentWordManeuverUntil] > nowTick) {
+                fight_claim(c, s, go_hold(), 0u);
+                return;
+            }
+            if (!brain_looking(c, s, toFoeEye, kAimCosThreshold)) {
+                fight_claim(c, s, go_hold(), 0u);
                 return;
             }
         }
         if (f.stateTimer < kAimTelegraphSec) {
-            Target prepMove = target_hold();
             if (criticalHp && should_backpedal(words, nowTick, dist2, kLowHpKiteEnter,
-                                               kLowHpKiteEnter + 1.0f))
-                prepMove = backpedal_target(c.gf, toFoe, words, nowTick);
-            fight_claim(c, e, prepMove, 0u);
+                                               kLowHpKiteEnter + 1.0f)) {
+                fight_maneuver(c, s, toFoe * -1.0f, kModeBackpedal);
+                return;
+            }
+            fight_claim(c, s, go_hold(), 0u);
             return;
         }
         if (f.rapidGunInBurst) {
             const float enterD = criticalHp ? kLowHpKiteEnter : kBurstKiteEnter;
             const float exitD = criticalHp ? (kLowHpKiteEnter + 1.0f) : kBurstKiteExit;
-            Target pauseMove = target_hold();
-            if (should_backpedal(words, nowTick, dist2, enterD, exitD))
-                pauseMove = backpedal_target(c.gf, toFoe, words, nowTick);
-            else
-                words.w[kResidentWordManeuver] = kModeNone;
-            fight_claim(c, e, pauseMove, 0u);
+            if (should_backpedal(words, nowTick, dist2, enterD, exitD)) {
+                fight_maneuver(c, s, toFoe * -1.0f, kModeBackpedal);
+                return;
+            }
+            words.w[kResidentWordManeuver] = kModeNone;
+            fight_claim(c, s, go_hold(), 0u);
             return;
         }
         words.w[kResidentWordManeuver] = kModeNone;
-        fight_claim(c, e, target_hold(), f.readyGunSockets);
+        fight_claim(c, s, go_hold(), f.readyGunSockets);
         return;
     }
 
     if (f.meleeSockets == 0u) return;
 
     if (dot(toFoe, toFoe) > f.meleeReach * f.meleeReach) {
-        Target walk = target_hold();
-        const bool pursued = steer_pursue(reg, e, &c.zones, c.gf, c.ground, f.pos, toFoe,
-                                          toFoe, kRunSpeedMps, SteerRank::Fight, walk);
-        if (!pursued && steer_quit(reg, e, SteerRank::Fight, f.myZone)) return;
-        fight_claim(c, e, walk, 0u);
+        fight_approach(c, s, toFoe);
         return;
     }
 
-    fight_claim(c, e, target_hold(), f.meleeSockets);
+    fight_claim(c, s, go_hold(), f.meleeSockets);
 }
 
 void fight(BrainCtx& c, BrainSelf& s) {
-    Registry& reg = c.reg;
-    NpcPool& pool = c.pool;
-    const Entity e = s.e;
-    const NpcId id = s.id;
-    const std::uint64_t tick = c.tick;
-    const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
-    const Senses* sen = reg.try_get<const Senses>(e);
-    const Aim* aim = reg.try_get<const Aim>(e);
-    const Equipped* eqp = reg.try_get<const Equipped>(e);
-    if (sen == nullptr || aim == nullptr || eqp == nullptr) return;
+    const BrainSensed& sen = s.sensed;
     const VerbId verb = s.claim.what.verb;
     if (verb >= kVerbCount || kVerbSteer[verb] != VerbSteer::Pursue) return;
-    const Entity foe = sen->foe;
-    if (foe == entt::null || !reg.valid(foe) || reg.any_of<Dead, Corpse>(foe)) return;
-    if (stamp - aim->tick >= kAimFreshTicks) return;
-    if (!pool.alive(id)) return;
-    const Inventory& inv = pool.inventory(id);
-    const Equipped& eq = *eqp;
-    const vec3 pos = reg.get<const Transform>(e).pos;
+    if (!sen.foeLive) return;
+    vec3 aimed{0.0f, 0.0f, 0.0f};
+    if (!brain_aimed(c, s, static_cast<std::uint32_t>(kPerceivePeriod) - 1u, aimed)) return;
+    const BrainHand hand[2] = {brain_hand(c, s, false), brain_hand(c, s, true)};
+    if (!hand[0].worn) return;
 
     FightSense f;
     const float stateTimer = word_f32(s.words, kResidentWordStateTimer);
-    f.pos = pos;
-    f.eye = body_eye_at(reg, e, pos, c.gf);
-    f.foePos = pos + sen->foeBearing;
-    f.foeEye = aim->point;
+    f.foePos = s.body.pos + sen.foeBearing;
+    f.foeEye = aimed;
     f.stateTimer = stateTimer;
-    const float maxHp = static_cast<float>(pool.max_hp(id));
-    f.hpFrac = maxHp > 0.0f ? giga::clamp01(static_cast<float>(pool.hp(id)) / maxHp) : 1.0f;
-    f.myZone = zone_of_body(c.zones, cell_of_metres(pos.x), cell_of_metres(pos.y),
-                            cell_of_metres(pos.z));
-    if (const Look* lk = reg.try_get<const Look>(e)) {
-        f.lookDir = lk->dir;
-        f.hasLook = true;
-    }
 
-    const Acting* act = reg.try_get<const Acting>(e);
     for (int h = 0; h < 2; ++h) {
-        const ItemId it = equipped_hand(inv, eq, h == 1);
-        const HandVerb hv = hand_verb(it);
-        if (hv == HandVerb::Shoot && gun_loaded(inv, it)) {
+        if (gun_ready(hand[h])) {
             f.gunSockets = static_cast<std::uint8_t>(f.gunSockets | (1u << h));
-            const ActSlot hs = h == 1 ? ActSlot::HandR : ActSlot::HandL;
-            if (act != nullptr && acting_what(*act, hs, tick) == kActReload) {
+            if (hand[h].reloading) {
                 f.reloading = true;
             } else {
                 f.readyGunSockets = static_cast<std::uint8_t>(f.readyGunSockets | (1u << h));
-                const RangedDef* rd = ranged_for_item(it);
+                const RangedDef* rd = ranged_for_item(hand[h].item);
                 if (rd != nullptr && rd->cooldownMs <= 160u && stateTimer >= 0.28f) {
                     const float phase = std::fmod(stateTimer - 0.28f, 0.93f);
                     if (phase >= 0.55f) f.rapidGunInBurst = true;
                 }
             }
-        } else if (hv == HandVerb::Swing) {
+        } else if (hand[h].verb == HandVerb::Swing) {
             f.meleeSockets = static_cast<std::uint8_t>(f.meleeSockets | (1u << h));
-            f.meleeReach = std::max(f.meleeReach, melee_reach(hand_melee(&inv, &eq, h == 1)));
+            f.meleeReach = std::max(f.meleeReach, hand[h].reach);
         }
     }
 
     if (f.gunSockets != 0u) {
-        const vec3 toFoeEye = wrap_delta3(f.eye, f.foeEye, kWorldExtent);
-        const float eyeDist = length(toFoeEye);
-        f.losBlocked = eyeDist > 0.25f && sight_blocked(c.grid, f.eye, f.eye + toFoeEye);
-        if (!f.losBlocked && eyeDist > 0.35f) {
-            const vec3 dirEye = toFoeEye * (1.0f / eyeDist);
-            f.friendlyBlockingFire = friendly_in_line_of_fire(
-                reg, pool, c.layer, e, id, foe, f.eye, dirEye, eyeDist, c.gf,
-                f.friendlyAvoidDir);
-        }
+        const BrainLane lane =
+            brain_lane(c, s, wrap_delta3(s.body.eye, f.foeEye, kWorldExtent));
+        f.losBlocked = lane.what == Lane::Wall;
+        f.friendlyBlockingFire = lane.what == Lane::Friend;
+        f.friendlyAvoidDir = lane.aside;
     }
 
     fight_tactic(c, s, f);
 }
 
 void patrol(BrainCtx& c, BrainSelf& s) {
-    const ZoneNav& zones = c.zones;
-    if (!zones.built()) return;
-    Registry& reg = c.reg;
-    const Entity e = s.e;
-    const std::uint64_t tick = c.tick;
+    if (!s.body.map) return;
     const VerbId verb = s.claim.what.verb;
     if (verb >= kVerbCount || kVerbSteer[verb] != VerbSteer::ToZone) return;
-    if (steer_claimed_by_stronger(reg, e, SteerRank::Patrol, tick)) return;
-    const Transform& tr = reg.get<const Transform>(e);
+    const BrainGoing going = brain_going(c, s);
+    if (going_stronger(going, SteerRank::Patrol)) return;
+    const float speed = s.body.speed;
 
-    const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
-    if (const Senses* sen = reg.try_get<const Senses>(e);
-        sen != nullptr && sen->foe == entt::null &&
-        sen->heardDb >= kAlarmNoiseDb &&
-        stamp - sen->tick <= static_cast<std::uint32_t>(kPerceivePeriod)) {
-        if (const Aim* aim = reg.try_get<const Aim>(e);
-            aim != nullptr && stamp - aim->tick < kAimFreshTicks && finite3(aim->point)) {
-            const vec3 toSound = wrap_delta3(tr.pos, aim->point, kWorldExtent);
+    const BrainSensed& sen = s.sensed;
+    if (!sen.foe && sen.heardDb >= kAlarmNoiseDb &&
+        sen.age <= static_cast<std::uint32_t>(kPerceivePeriod)) {
+        if (vec3 aimed{0.0f, 0.0f, 0.0f};
+            brain_aimed(c, s, static_cast<std::uint32_t>(kPerceivePeriod) - 1u, aimed) &&
+            finite3(aimed)) {
+            const vec3 toSound = wrap_delta3(s.body.pos, aimed, kWorldExtent);
             const float d2 = dot(toSound, toSound);
-            Target inspect = target_hold();
-            if (d2 > kInvestigateArriveRadius * kInvestigateArriveRadius) {
-                (void)steer_pursue(reg, e, &zones, c.gf, c.ground, tr.pos, toSound, toSound,
-                                   kErrandSpeed, SteerRank::Patrol, inspect);
-            }
-            steer_claim(reg, e, tick, SteerRank::Patrol, inspect);
+            if (d2 > kInvestigateArriveRadius * kInvestigateArriveRadius &&
+                brain_go(c, s, SteerRank::Patrol, go_toward(toSound, toSound, speed)))
+                return;
+            brain_go(c, s, SteerRank::Patrol, go_hold());
             return;
         }
     }
 
-    const int cx = wrap_macro(static_cast<int>(std::floor(tr.pos.x / kCellSize)));
-    const int cy = wrap_macro(static_cast<int>(std::floor(tr.pos.y / kCellSize)));
-    const int cz = wrap_macro(static_cast<int>(std::floor(tr.pos.z / kCellSize)));
-
     std::uint32_t& legWord = s.words.w[kResidentWordPatrolLeg];
-    WordLeg plan = leg_of(legWord, zones);
+    WordLeg plan = leg_of(legWord, s.body.zones);
 
-    const RoomId myZone = zone_of_body(zones, cx, cy, cz);
+    const RoomId myZone = s.body.zone;
     if (myZone == kNoRoom) return;
 
     if (plan.cooldown > 0) --plan.cooldown;
@@ -887,8 +701,8 @@ void patrol(BrainCtx& c, BrainSelf& s) {
         }
         ++plan.hops;
         const RoomId pick =
-            zone_pick_near(zones, myZone, hash3(identity_seed(s.id), plan.hops, kPatrolSalt),
-                           zone_hops_for_metres(zones.part, kPatrolLegMetres));
+            brain_zone_stroll(c, s, hash3(identity_seed(s.id), plan.hops, kPatrolSalt),
+                              kPatrolLegSeconds * speed);
         if (pick == kNoRoom) {
             plan.cooldown = kPatrolRepickCooldown;
             legWord = leg_word(plan);
@@ -898,266 +712,29 @@ void patrol(BrainCtx& c, BrainSelf& s) {
     }
     legWord = leg_word(plan);
 
-    const AABB* box = reg.try_get<const AABB>(e);
-    const SteerStep st = steer_to_zone(
-        zones, c.gf, c.ground, tr.pos, box != nullptr ? box->half : vec3{0.4f, 0.4f, 0.4f},
-        cx, cy, cz, myZone, plan.zone, steer_climbs(reg, e));
-    if (st.fail == SteerFail::NoRoute || st.fail == SteerFail::Edge ||
-        st.fail == SteerFail::StepUp || steer_stalled(reg, e, plan.zone)) {
+    const SteerFail fail = brain_zone_reach(c, s, plan.zone);
+    if (fail == SteerFail::NoRoute || fail == SteerFail::Edge || fail == SteerFail::StepUp ||
+        going_stalled(going, plan.zone)) {
         plan.zone = kNoRoom;
         plan.cooldown = kPatrolRepickCooldown;
         legWord = leg_word(plan);
         return;
     }
-    steer_claim(reg, e, tick, SteerRank::Patrol,
-                st.fail == SteerFail::NoBearing ? target_hold()
-                                                : target_zone(plan.zone, kErrandSpeed));
-}
-
-// Накопитель i64: спрос (до 1000) × предложение i32 переполняет i32 уже одним слагаемым
-std::int32_t dot_e3(const DemandE3 demand[kVerbCount], const std::int32_t* v) {
-    std::int64_t acc = 0;
-    for (std::size_t i = 0; i < kVerbCount; ++i)
-        acc += static_cast<std::int64_t>(demand[i]) * static_cast<std::int64_t>(v[i]);
-    return static_cast<std::int32_t>(acc / kDemandFull);
-}
-
-int cell_dist_l1(int ax, int ay, int az, int bx, int by, int bz) {
-    return std::abs(wrap_delta(ax, bx, kMacroDim)) +
-           std::abs(wrap_delta(ay, by, kMacroDim)) +
-           std::abs(wrap_delta(az, bz, kMacroDim));
-}
-
-std::int32_t place_interest_adj(std::span<const std::int16_t, kVerbCount> decl,
-                                std::span<const std::int32_t, kVerbCount> sup,
-                                const DemandE3 demand[kVerbCount]) {
-    std::int64_t acc = 0;
-    for (std::size_t v = 0; v < kVerbCount; ++v) {
-        const std::int64_t offer =
-            static_cast<std::int64_t>(decl[v]) + static_cast<std::int64_t>(sup[v]);
-        acc += static_cast<std::int64_t>(demand[v]) * offer;
-    }
-    return static_cast<std::int32_t>(acc / kDemandFull);
-}
-
-int place_target_cell(const FloorRooms& fr, RoomId id, int cx, int cy, int cz,
-                      int& tx, int& ty, int& tz) {
-    if (id == kNoRoom || id > fr.features.size()) return -1;
-    const RoomFeature& f = fr.features[id - 1];
-    if (f.boxCount == 0) return -1;
-    const bool useAnchors =
-        !fr.boxAnchors.empty() && fr.boxAnchors.size() == fr.boxes.size();
-    int best = -1;
-    for (std::uint32_t b = 0; b < f.boxCount; ++b) {
-        const std::size_t bi = static_cast<std::size_t>(f.boxFirst) + b;
-        if (bi >= fr.boxes.size()) break;
-        int ox = 0, oy = 0, oz = 0;
-        if (useAnchors) {
-            const RoomTargetAnchor& anc = fr.boxAnchors[bi];
-            if (!anc.valid) continue;
-            ox = anc.cx;
-            oy = anc.cy;
-            oz = anc.cz;
-        } else {
-            const RoomBox& box = fr.boxes[bi];
-            ox = wrap_macro(box.x + box.sx / 2);
-            oy = wrap_macro(box.y + box.sy / 2);
-            oz = wrap_macro(box.z + box.sz / 2);
-        }
-        const int d = cell_dist_l1(cx, cy, cz, ox, oy, oz);
-        if (best < 0 || d < best) {
-            best = d;
-            tx = ox;
-            ty = oy;
-            tz = oz;
-        }
-    }
-    return best;
-}
-
-int errand_target_cell(FloorRooms& fr, RoomId roomId, const ZoneNav& zones,
-                       const MacroGrid& grid, const GravityField* gravity,
-                       int cx, int cy, int cz, int& tx, int& ty, int& tz) {
-    if (roomId == kNoRoom || roomId > fr.features.size()) return -1;
-    const int fallback = place_target_cell(fr, roomId, cx, cy, cz, tx, ty, tz);
-    const GravityRegime reg =
-        gravity != nullptr ? gravity->regime : GravityRegime::NegZ;
-    auto cell_ok = [&](int ox, int oy, int oz, bool needZone) {
-        if (room_at(fr, ox, oy, oz) != roomId) return false;
-        if (grid.mask(ox, oy, oz).full()) return false;
-        if (!cell_standable_on_grid(grid, reg, ox, oy, oz)) return false;
-        if (needZone && zones.part.built() && zones.part.cell(ox, oy, oz) != roomId)
-            return false;
-        return true;
-    };
-    const bool hasZones = zones.part.built();
-    if (fallback >= 0 && cell_ok(tx, ty, tz, hasZones)) return fallback;
-
-    const RoomFeature& rf = fr.features[roomId - 1];
-    int bestDist = -1;
-    int bx = tx, by = ty, bz = tz;
-    std::size_t bestBi = fr.boxes.size();
-    for (int pass = 0; pass < 2 && bestDist < 0; ++pass) {
-        const bool needZone = (pass == 0);
-        if (needZone && !hasZones) continue;
-        for (std::uint32_t b = 0; b < rf.boxCount; ++b) {
-            const std::size_t bi = static_cast<std::size_t>(rf.boxFirst) + b;
-            if (bi >= fr.boxes.size()) break;
-            const RoomBox& box = fr.boxes[bi];
-            for (int dz = 0; dz < box.sz; ++dz)
-                for (int dy = 0; dy < box.sy; ++dy)
-                    for (int dx = 0; dx < box.sx; ++dx) {
-                        const int ox = wrap_macro(box.x + dx);
-                        const int oy = wrap_macro(box.y + dy);
-                        const int oz = wrap_macro(box.z + dz);
-                        if (!cell_ok(ox, oy, oz, needZone)) continue;
-                        const int d = cell_dist_l1(cx, cy, cz, ox, oy, oz);
-                        if (bestDist < 0 || d < bestDist) {
-                            bestDist = d;
-                            bx = ox;
-                            by = oy;
-                            bz = oz;
-                            bestBi = bi;
-                        }
-                    }
-        }
-    }
-    if (bestDist >= 0) {
-        tx = bx;
-        ty = by;
-        tz = bz;
-        if (!fr.boxAnchors.empty() && fr.boxAnchors.size() == fr.boxes.size() &&
-            bestBi < fr.boxAnchors.size()) {
-            RoomTargetAnchor& a = fr.boxAnchors[bestBi];
-            a.cx = static_cast<std::uint8_t>(bx);
-            a.cy = static_cast<std::uint8_t>(by);
-            a.cz = static_cast<std::uint8_t>(bz);
-            a.valid = 1u;
-            const GravityFrame gf = regime_frame(reg);
-            if (gf.pull) {
-                const CellStep step = regime_down(reg);
-                const SurfaceFace sf = surface_face_at(
-                    grid, wrap_macro(bx + step.x), wrap_macro(by + step.y),
-                    wrap_macro(bz + step.z), anchor_face_pack(gf.axis, gf.upSign));
-                if (sf.columns > 0) a.support = anchor_from_surface(sf);
-            }
-        }
-        return bestDist;
-    }
-    if (!fr.boxAnchors.empty() && fr.boxAnchors.size() == fr.boxes.size()) {
-        for (std::uint32_t b = 0; b < rf.boxCount; ++b) {
-            const std::size_t bi = static_cast<std::size_t>(rf.boxFirst) + b;
-            if (bi >= fr.boxAnchors.size()) break;
-            fr.boxAnchors[bi].valid = 0;
-        }
-    }
-    return -1;
-}
-
-std::int32_t place_crowd_cost(const FloorRooms& fr, RoomId id, int cx, int cy, int cz) {
-    if (id == kNoRoom || id > fr.records.size()) return 0;
-    const std::uint16_t occ = room_occupants(fr, id);
-    if (occ == 0) return 0;
-    const bool isHere = room_at(fr, cx, cy, cz) == id;
-    const std::uint32_t others =
-        isHere ? static_cast<std::uint32_t>(occ - 1u) : static_cast<std::uint32_t>(occ);
-    const std::uint32_t cap = fr.room_capacity(id);
-    if (cap == 0 || others < cap) return 0;
-    const std::uint32_t excess = (others - cap) + 1u;
-    return static_cast<std::int32_t>(excess) * kRoomCrowdCostPerExtra;
-}
-
-std::int32_t place_cost(const FloorRooms& fr, RoomId id, int cx, int cy, int cz) {
-    int tx = 0, ty = 0, tz = 0;
-    const int cells = place_target_cell(fr, id, cx, cy, cz, tx, ty, tz);
-    if (cells < 0) return 0;
-    return cells * kPlacePathCostPerCell + place_crowd_cost(fr, id, cx, cy, cz);
-}
-
-RoomId place_pick(const FloorRooms& fr, const DemandE3 demand[kVerbCount],
-                  int cx, int cy, int cz, const std::int32_t* carried) {
-    RoomId room = kNoRoom;
-    if (fr.empty() || fr.bins.empty() || fr.binCeil.empty()) return room;
-
-    std::int32_t best = carried != nullptr ? dot_e3(demand, carried) : 0;
-    std::int32_t bestCost = 0;
-    const RoomId hereId = room_at(fr, cx, cy, cz);
-    if (hereId != kNoRoom && hereId <= fr.features.size()) {
-        const std::int32_t hereNet =
-            place_interest_adj(fr.room_declared(hereId), fr.room_supply(hereId), demand) -
-            place_crowd_cost(fr, hereId, cx, cy, cz);
-        if (hereNet > 0) best += hereNet;
-    }
-
-    const std::int32_t top = dot_e3(demand, fr.maxOffer);
-    if (top <= best) return room;
-
-    const int bx = cx >> kRoomBinShift;
-    const int by = cy >> kRoomBinShift;
-    const int bz = cz >> kRoomBinShift;
-
-    for (int r = 0; r <= kRoomBinDim / 2; ++r) {
-        const std::int32_t lower =
-            r > 1 ? static_cast<std::int32_t>(r - 1) * kRoomBinEdge : 0;
-        if (top - lower <= best) break;
-
-        for (int dz = -r; dz <= r; ++dz)
-            for (int dy = -r; dy <= r; ++dy)
-                for (int dx = -r; dx <= r; ++dx) {
-                    if (std::abs(dx) != r && std::abs(dy) != r && std::abs(dz) != r)
-                        continue;
-                    const std::size_t bi = room_bin_index(bx + dx, by + dy, bz + dz);
-                    const std::int32_t ceilBound =
-                        dot_e3(demand, &fr.binCeil[bi * kVerbCount]);
-                    if (ceilBound - lower <= best) continue;
-                    for (const RoomId id : fr.bins[bi]) {
-                        if (id == kNoRoom || id > fr.features.size()) continue;
-                        if (!fr.boxAnchors.empty() &&
-                            fr.boxAnchors.size() == fr.boxes.size()) {
-                            int ax = 0, ay = 0, az = 0;
-                            if (place_target_cell(fr, id, cx, cy, cz, ax, ay, az) < 0)
-                                continue;
-                        }
-                        const std::int32_t cost = place_cost(fr, id, cx, cy, cz);
-                        const std::int32_t score =
-                            place_interest_adj(fr.room_declared(id), fr.room_supply(id),
-                                               demand) -
-                            cost;
-                        const bool better =
-                            score > best ||
-                            (score == best && room != kNoRoom && cost < bestCost) ||
-                            (score == best && room != kNoRoom && cost == bestCost &&
-                             id < room);
-                        if (!better) continue;
-                        best = score;
-                        bestCost = cost;
-                        room = id;
-                    }
-                }
-    }
-    return room;
+    brain_go(c, s, SteerRank::Patrol,
+             fail == SteerFail::NoBearing ? go_hold() : go_zone(plan.zone, speed));
 }
 
 void errand(BrainCtx& c, BrainSelf& s) {
-    const ZoneNav& zones = c.zones;
-    FloorRooms& fr = c.rooms;
-    if (!zones.built()) return;
-    if (fr.roomAt.empty() || fr.empty()) return;
-    Registry& reg = c.reg;
-    NpcPool& pool = c.pool;
-    const Entity e = s.e;
-    const NpcId id = s.id;
-    const std::uint64_t tick = c.tick;
-    const double now = c.now;
-    if (steer_claimed_by_stronger(reg, e, SteerRank::Errand, tick)) return;
+    if (!s.body.map) return;
+    if (s.body.rooms == 0u) return;
+    const BrainGoing going = brain_going(c, s);
+    if (going_stronger(going, SteerRank::Errand)) return;
     Claim& claim = s.claim;
     if (!errand_verb(claim.what.verb)) return;
-    const Transform& tr = reg.get<const Transform>(e);
     BrainWords& words = s.words;
+    const double now = s.now;
 
-    const auto hold_still = [&] {
-        steer_claim(reg, e, tick, SteerRank::Errand, target_hold());
-    };
+    const auto hold_still = [&] { brain_go(c, s, SteerRank::Errand, go_hold()); };
     RoomId room = claim_zone(claim);
     const auto set_room = [&](RoomId to) {
         room = to;
@@ -1167,11 +744,7 @@ void errand(BrainCtx& c, BrainSelf& s) {
         word_f32_set(words, kResidentWordNextPick, at);
     };
 
-    const int cx = cell_of_metres(tr.pos.x);
-    const int cy = cell_of_metres(tr.pos.y);
-    const int cz = cell_of_metres(tr.pos.z);
-
-    const std::uint32_t idSeed = identity_seed(id);
+    const std::uint32_t idSeed = identity_seed(s.id);
     const auto stagger = [&] {
         return static_cast<float>(
             now + static_cast<double>(kRethinkBaseSec) +
@@ -1179,14 +752,12 @@ void errand(BrainCtx& c, BrainSelf& s) {
                 static_cast<double>(kRethinkSpreadSec));
     };
 
-    bool goalValid = (room != kNoRoom && room <= fr.features.size());
+    bool goalValid = (room != kNoRoom && room <= s.body.rooms);
     if (room != kNoRoom && !goalValid) set_room(kNoRoom);
 
-    int tx = 0, ty = 0, tz = 0;
     if (room != kNoRoom && goalValid) {
-        const bool haveTarget = errand_target_cell(fr, room, zones, c.grid, c.gravity,
-                                                   cx, cy, cz, tx, ty, tz) >= 0;
-        if (room_at(fr, cx, cy, cz) == room) {
+        const bool haveTarget = brain_zone_open(c, s, room);
+        if (s.body.room == room) {
             set_room(kNoRoom);
             set_next_pick(stagger());
             goalValid = false;
@@ -1198,66 +769,44 @@ void errand(BrainCtx& c, BrainSelf& s) {
     }
 
     if (room == kNoRoom) {
-        if (serve_holding(reg, e, tick)) {
+        if (brain_serving(c, s)) {
             hold_still();
             return;
         }
         if (now >= static_cast<double>(word_f32(words, kResidentWordNextPick))) {
-            const Needs row = needs_row_for(pool, id);
-            DemandE3 demand[kVerbCount];
-            body_demand(row, static_cast<float>(pool.hp(id)),
-                        static_cast<float>(pool.max_hp(id)), demand);
-            std::int32_t carried[kVerbCount];
-            carried_offer(pool.inventory(id), carried);
-            const RoomId pick = place_pick(fr, demand, cx, cy, cz, carried);
+            const RoomId pick = brain_zone_serve(c, s);
             set_next_pick(stagger());
             if (pick != kNoRoom) {
                 set_room(pick);
-                goalValid = (room <= fr.features.size());
+                goalValid = (room <= s.body.rooms);
             }
         }
         if (room == kNoRoom) {
-            if (serve_begin(ServeCtx{reg, pool, fr, &c.bus, tick}, e, id, tr.pos, c.serve))
-                hold_still();
+            if (brain_serve(c, s)) hold_still();
             return;
         }
     }
     if (!goalValid) return;
 
-    const RoomId myZone = zone_of_body(zones, cx, cy, cz);
-    if (myZone == kNoRoom) return;
-    const AABB* box = reg.try_get<const AABB>(e);
-    const vec3 half = box != nullptr ? box->half : vec3{0.4f, 0.4f, 0.4f};
-    const SteerStep st = steer_to_zone(zones, c.gf, c.ground, tr.pos, half, cx, cy, cz,
-                                       myZone, room, steer_climbs(reg, e));
-    if (st.fail == SteerFail::NoRoute || st.fail == SteerFail::Edge ||
-        st.fail == SteerFail::StepUp || steer_stalled(reg, e, room)) {
+    if (s.body.zone == kNoRoom) return;
+    const SteerFail fail = brain_zone_reach(c, s, room);
+    if (fail == SteerFail::NoRoute || fail == SteerFail::Edge || fail == SteerFail::StepUp ||
+        going_stalled(going, room)) {
         set_room(kNoRoom);
         set_next_pick(stagger());
         return;
     }
-    if (st.fail == SteerFail::NoBearing) return;
+    if (fail == SteerFail::NoBearing) return;
 
-    steer_claim(reg, e, tick, SteerRank::Errand, target_zone(room, kErrandSpeed));
+    brain_go(c, s, SteerRank::Errand, go_zone(room, s.body.speed));
 }
 
-void wander_walk(BrainCtx& c, Entity e, const Transform& tr, WordLeg& wt) {
-    const ZoneNav& zones = c.zones;
-    Registry& reg = c.reg;
-    const std::uint64_t tick = c.tick;
-    const std::uint32_t id = static_cast<std::uint32_t>(entt::to_integral(e));
-
-    const int cx = wrap_macro(static_cast<int>(std::floor(tr.pos.x / kCellSize)));
-    const int cy = wrap_macro(static_cast<int>(std::floor(tr.pos.y / kCellSize)));
-    const int cz = wrap_macro(static_cast<int>(std::floor(tr.pos.z / kCellSize)));
-
+void wander_walk(BrainCtx& c, BrainSelf& s, const BrainGoing& going, WordLeg& wt) {
     if (wt.cooldown > 0) --wt.cooldown;
 
-    const auto stop = [&] {
-        steer_claim(reg, e, tick, SteerRank::Walk, target_hold());
-    };
+    const auto stop = [&] { brain_go(c, s, SteerRank::Walk, go_hold()); };
 
-    const RoomId myZone = zone_of_body(zones, cx, cy, cz);
+    const RoomId myZone = s.body.zone;
     if (myZone == kNoRoom) {
         stop();
         return;
@@ -1266,59 +815,53 @@ void wander_walk(BrainCtx& c, Entity e, const Transform& tr, WordLeg& wt) {
     const bool arrived = (wt.zone != kNoRoom && myZone == wt.zone);
     if (wt.zone == kNoRoom || arrived) {
         if (wt.cooldown == 0) {
-            wt.zone = zone_pick_near(zones, myZone,
-                                     hash_u32(id ^ static_cast<std::uint32_t>(tick)),
-                                     zone_hops_for_metres(zones.part, kWanderLegMetres));
+            wt.zone = brain_zone_stroll(c, s, hash_u32(s.lot ^ s.tick),
+                                        kWanderLegSeconds * s.body.speed);
             wt.cooldown = kRepathCooldown;
         }
         stop();
         return;
     }
 
-    const AABB* box = reg.try_get<const AABB>(e);
-    const vec3 half = box != nullptr ? box->half : vec3{0.4f, 0.4f, 0.4f};
-    const SteerStep st = steer_to_zone(zones, c.gf, c.ground, tr.pos, half, cx, cy, cz,
-                                       myZone, wt.zone, steer_climbs(reg, e));
-    if (st.fail == SteerFail::Edge || st.fail == SteerFail::NoRoute ||
-        st.fail == SteerFail::StepUp || steer_stalled(reg, e, wt.zone)) {
+    const SteerFail fail = brain_zone_reach(c, s, wt.zone);
+    if (fail == SteerFail::Edge || fail == SteerFail::NoRoute || fail == SteerFail::StepUp ||
+        going_stalled(going, wt.zone)) {
         wt.zone = kNoRoom;
         wt.cooldown = kRepathCooldown;
         stop();
         return;
     }
-    if (st.fail == SteerFail::NoBearing) {
+    if (fail == SteerFail::NoBearing) {
         stop();
         return;
     }
-    steer_claim(reg, e, tick, SteerRank::Walk, target_zone(wt.zone, kWalkSpeedMps));
+    brain_go(c, s, SteerRank::Walk, go_zone(wt.zone, s.body.speed));
 }
 
 void wander(BrainCtx& c, BrainSelf& s) {
-    if (!c.zones.built()) return;
-    const Entity e = s.e;
-    if (steer_claimed_by_stronger(c.reg, e, SteerRank::Walk, c.tick)) return;
-    const std::uint32_t id = static_cast<std::uint32_t>(entt::to_integral(e));
-    if (hash_u32(id) % kWanderPeriod != static_cast<std::uint32_t>(c.tick % kWanderPeriod))
-        return;
-    WordLeg wt = leg_of(s.words.w[kResidentWordWanderLeg], c.zones);
-    wander_walk(c, e, c.reg.get<const Transform>(e), wt);
+    if (!s.body.map) return;
+    const BrainGoing going = brain_going(c, s);
+    if (going_stronger(going, SteerRank::Walk)) return;
+    if (hash_u32(s.lot) % kWanderPeriod != s.tick % kWanderPeriod) return;
+    WordLeg wt = leg_of(s.words.w[kResidentWordWanderLeg], s.body.zones);
+    wander_walk(c, s, going, wt);
     s.words.w[kResidentWordWanderLeg] = leg_word(wt);
 }
 
-void say(BrainCtx& c, BrainSelf& s, const Claim& was) {
+void say(BrainSelf& s, const Claim& was) {
     if (s.claim.what == was.what || s.claim.what.verb >= kVerbCount ||
         was.what.verb >= kVerbCount)
         return;
-    if (c.now < static_cast<double>(word_f32(s.words, kResidentWordNextSay))) return;
+    if (s.now < static_cast<double>(word_f32(s.words, kResidentWordNextSay))) return;
     claim_utter(s.claim, s.claim.what);
     word_f32_set(s.words, kResidentWordNextSay,
-                 static_cast<float>(c.now + static_cast<double>(kSayEverySec)));
+                 static_cast<float>(s.now + static_cast<double>(kSayEverySec)));
 }
 
 }
 
 void resident_think(BrainCtx& c, BrainSelf& s) {
-    if (!c.pool.valid(s.id)) return;
+    if (s.id == kInvalidNpc) return;
     if (s.claim.what.verb >= kVerbCount) {
         s.words.w[kResidentWordPatrolLeg] = leg_word(WordLeg{});
         s.words.w[kResidentWordWanderLeg] = leg_word(WordLeg{});
@@ -1332,7 +875,7 @@ void resident_think(BrainCtx& c, BrainSelf& s) {
     patrol(c, s);
     errand(c, s);
     wander(c, s);
-    say(c, s, was);
+    say(s, was);
 }
 
 }

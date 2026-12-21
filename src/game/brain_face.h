@@ -18,8 +18,13 @@ inline constexpr std::uint64_t kPerceivePeriod = 8;
 // stub until noise is a term of place_pick: louder than normal speech at 1 m (about 60 dBA) draws a look
 inline constexpr float kInvestigateDb = 60.0f;
 
+// threshold of pain: the loudest sound a body still reads as a measure of threat
+inline constexpr float kPainDb = 120.0f;
+
 // Ближе — стоять у звука: без радиуса тело перелетает точку и качается через неё
 inline constexpr float kInvestigateArriveRadius = 1.5f;
+
+inline constexpr std::uint32_t kBrainNever = 0xFFFFFFFFu;
 
 struct Claim {
     Deed what{};
@@ -43,8 +48,12 @@ struct BrainBody {
     vec3 eye{0.0f, 0.0f, 0.0f};
     vec3 half{0.0f, 0.0f, 0.0f};
     float speed = 0.0f;
+    float run = 0.0f;
+    float health = 1.0f;
     std::uint32_t zones = 0;
+    std::uint32_t rooms = 0;
     RoomId zone = kNoRoom;
+    RoomId room = kNoRoom;
     bool map = false;
     bool rooted = false;
 };
@@ -55,12 +64,16 @@ struct BrainSensed {
     vec3 heardSource{0.0f, 0.0f, 0.0f};
     vec3 hitFrom{0.0f, 0.0f, 0.0f};
     float foeDist = -1.0f;
+    float foePower = 0.0f;
     float heardPathM = 0.0f;
+    std::uint32_t age = kBrainNever;
+    std::uint32_t hitAge = kBrainNever;
     std::uint8_t heardDb = 0;
-    bool fresh = false;
+    std::uint8_t foes = 0;
     bool foe = false;
+    bool foeLive = false;
+    bool foeBeast = false;
     bool blind = false;
-    bool hit = false;
 };
 
 struct BrainSelf {
@@ -72,6 +85,7 @@ struct BrainSelf {
     const PlayerCommand* command = nullptr;
     BrainBody body{};
     BrainSensed sensed{};
+    double now = 0.0;
     std::uint32_t tick = 0;
     std::uint32_t lot = 0;
 };

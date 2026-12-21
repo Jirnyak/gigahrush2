@@ -15,14 +15,6 @@
 # «мозг: <модули>», а «вопрос формы» — слово, которым мозг говорит сегодня, но говорить
 # не должен: оно ждёт решения владельца.
 
-# --- game/action.h
-ActSlot                      # мозг: resident
-Acting                       # мозг: resident
-acting_what                  # мозг: resident
-
-# --- game/action_table.h
-kActReload                   # мозг: resident
-
 # --- game/anomalies/anomaly_window.h
 AnomalyCall                  # lock,samosbor (аномалия)
 anomaly_claim                # lock,samosbor (аномалия)
@@ -39,10 +31,6 @@ kWirePoints                  # khrushi
 gait_speed                   # мозг: input
 kRunSpeedMps                 # мозг: input,resident
 kWalkSpeedMps                # мозг: input,resident
-steer_tangent                # мозг: resident
-
-# --- game/body_frame.h
-body_eye                     # мозг: beast,resident
 
 # --- game/brain.h
 BrainCtx                     # мозг: beast,input,resident
@@ -63,62 +51,60 @@ word_f32                     # мозг: resident
 word_f32_set                 # мозг: resident
 
 # --- game/brain_face.h
-BrainSensed                  # мозг: beast
+BrainSensed                  # мозг: beast,resident
+kInvestigateArriveRadius     # мозг: beast,resident
+kInvestigateDb               # мозг: beast,resident
+kPainDb                      # мозг: resident
 
 # --- game/brains/brain_window.h
-BrainGoing                   # мозг: beast
+BrainBag                     # мозг: resident
+BrainGo                      # мозг: resident
+BrainGoing                   # мозг: beast,resident
+BrainHand                    # мозг: resident
+BrainKit                     # мозг: resident
+BrainLane                    # мозг: resident
+Lane                         # мозг: resident
 WordLeg                      # мозг: beast,resident
-brain_aim                    # мозг: beast
-brain_aimed                  # мозг: beast
-brain_go                     # мозг: beast
-brain_going                  # мозг: beast
-brain_zone_reach             # мозг: beast
-brain_zone_stroll            # мозг: beast
-go_hold                      # мозг: beast
-go_toward                    # мозг: beast
-go_zone                      # мозг: beast
+brain_aim                    # мозг: beast,resident
+brain_aimed                  # мозг: beast,resident
+brain_bag                    # мозг: resident
+brain_equip                  # мозг: resident
+brain_go                     # мозг: beast,resident
+brain_going                  # мозг: beast,resident
+brain_hand                   # мозг: resident
+brain_hands                  # мозг: resident
+brain_lane                   # мозг: resident
+brain_looking                # мозг: resident
+brain_need                   # мозг: resident
+brain_serve                  # мозг: resident
+brain_serving                # мозг: resident
+brain_zone_open              # мозг: resident
+brain_zone_reach             # мозг: beast,resident
+brain_zone_serve             # мозг: resident
+brain_zone_stroll            # мозг: beast,resident
+go_along                     # мозг: resident
+go_away                      # мозг: resident
+go_hold                      # мозг: beast,resident
+go_toward                    # мозг: beast,resident
+go_zone                      # мозг: beast,resident
+going_quit                   # мозг: beast,resident
+going_stalled                # мозг: beast,resident
+going_stronger               # мозг: beast,resident
+kBagNone                     # мозг: resident
 leg_of                       # мозг: beast,resident
 leg_word                     # мозг: beast,resident
 
 # --- game/combat.h
-equipped_melee               # мозг: resident
-gun_loaded                   # мозг: resident
-hand_melee                   # мозг: resident
 hand_trigger                 # мозг: input,resident
-loaded_gun                   # мозг: resident
-melee_reach                  # мозг: resident
 
 # --- game/container_kind.h
 container_row                # padic
-
-# --- game/damage.h
-Corpse                       # мозг: beast,resident
-Dead                         # мозг: beast,resident
-Offence                      # мозг: beast,resident
-sync_armour                  # мозг: resident — вопрос формы: мозг пересчитывает броню тела после смены снаряжения — долг двери снаряжения
-
-# --- game/demand.h
-DemandE3                     # мозг: resident
-body_demand                  # мозг: resident
-carried_offer                # мозг: resident
-kDemandFull                  # мозг: resident
-needs_health_pressure        # мозг: resident
-needs_high_pressure          # мозг: resident
-needs_low_pressure           # мозг: resident
 
 # --- game/effect.h
 body_quantity                # мозг: input
 
 # --- game/equip.h
-Equipped                     # мозг: resident
 HandVerb                     # мозг: resident
-equip_hand                   # мозг: resident — вопрос формы: мозг пишет снаряжение тела сам, а не заявкой
-equip_item                   # мозг: resident — вопрос формы: мозг пишет снаряжение тела сам, а не заявкой
-equipped_hand                # мозг: resident
-hand_slot                    # мозг: resident
-hand_verb                    # мозг: resident
-kTorsoSlot                   # мозг: resident
-unequip_slot                 # мозг: resident — вопрос формы: мозг пишет снаряжение тела сам, а не заявкой
 
 # --- game/fast_travel.h
 fast_hub_cell                # blame,khrushi,padic
@@ -135,23 +121,13 @@ FloorPlaceCtx                # blame,khrushi,padic
 floor_room_owner             # khrushi,padic
 
 # --- game/guide.h
-Steer                        # мозг: beast,resident
 SteerFail                    # мозг: beast,resident
 SteerRank                    # мозг: beast,input,resident
-SteerStep                    # мозг: beast,resident
 Target                       # мозг: beast,input,resident
 kDropAny                     # мозг: input
 steer_claim                  # мозг: beast,input,resident
-steer_claimed_by_stronger    # мозг: beast,resident
-steer_climbs                 # мозг: beast,resident
-steer_exit_toward            # мозг: resident
-steer_pursue                 # мозг: beast,resident
-steer_quit                   # мозг: beast,resident
-steer_stalled                # мозг: beast,resident
-steer_to_zone                # мозг: beast,resident
 target_dir                   # мозг: input,resident
 target_hold                  # мозг: beast,input,resident
-target_zone                  # мозг: beast,resident
 
 # --- game/interact_table.h
 interact_row                 # blame,khrushi,padic
@@ -159,16 +135,8 @@ InteractId                   # все модули: носитель значе�
 kNoInteract                  # blame,khrushi,padic
 
 # --- game/inventory.h
-Inventory                    # мозг: resident
-ItemId                       # мозг: resident
-ItemSlot                     # мозг: resident
 kInvSlots                    # мозг: resident
 kInvalidItem                 # мозг: resident
-
-# --- game/investigate.h
-kInvestigateArriveRadius     # мозг: beast,resident
-kInvestigateDb               # мозг: beast,resident
-kPainDb                      # мозг: resident
 
 # --- game/item_table.h
 ItemDef                      # мозг: resident
@@ -181,44 +149,14 @@ kNoLight                     # blame,khrushi,padic
 light_row                    # blame,khrushi,padic
 LightId                      # все модули: носитель значения light_row
 
-# --- game/look.h
-Aim                          # мозг: beast,resident
-aim_claim                    # мозг: beast,resident
-kAimFreshTicks               # мозг: beast,resident
-look_birth_dir               # мозг: resident
-looking_at                   # мозг: resident
-
-# --- game/mob_kind.h
-MobKind                      # мозг: resident
-kMobKindCount                # мозг: beast,resident
-
-# --- game/mob_ref.h
-MobRef                       # мозг: beast,resident
-
-# --- game/mob_table.h
-AiFlag                       # мозг: beast,resident
-MobDef                       # мозг: resident
-has_flag                     # мозг: beast,resident
-mob_def                      # мозг: resident
-
-# --- game/needs.h
-needs_row_for                # мозг: resident
-
 # --- game/noise.h
 Noise                        # мозг: beast,resident — совпадение имени: модули пишут SteerRank::Noise, struct Noise не зовут (гейт текстовый)
 
-# --- game/npc_pool.h
-Needs                        # мозг: resident
-NpcId                        # мозг: resident
-NpcPool                      # мозг: resident
-
-# --- game/npc_ref.h
-NpcRef                       # мозг: resident
-
 # --- game/perceive.h
-Senses                       # мозг: beast,resident
 kPerceivePeriod              # мозг: beast,resident
-sight_blocked                # мозг: resident — вопрос формы: мозг сам судит прямую видимость — работа восприятия
+
+# --- game/object_ref.h
+kInvalidNpc                  # мозг: resident
 
 # --- game/player_command.h
 Button                       # мозг: input
@@ -244,9 +182,6 @@ prop_def                     # infirmary
 # --- game/quantity.h
 Quantity                     # мозг: input
 
-# --- game/ranged_pick.h
-equipped_ranged              # мозг: resident
-
 # --- game/ranged_table.h
 RangedDef                    # мозг: resident
 ranged_dps                   # мозг: resident
@@ -267,22 +202,6 @@ room_declare                 # blame,khrushi,padic
 spawn_cond                   # hub_zero
 spawn_fit                    # hub_zero,khrushi
 spawn_point                  # hub_zero,khrushi
-RoomFeature                  # мозг: resident
-RoomTargetAnchor             # мозг: resident — вопрос формы: мозг пишет кэш опорных клеток комнаты (FloorRooms::boxAnchors)
-kRoomBinDim                  # мозг: resident
-kRoomBinEdge                 # мозг: resident
-kRoomBinShift                # мозг: resident
-room_at                      # мозг: resident
-room_bin_index               # мозг: resident
-room_occupants               # мозг: resident
-
-# --- game/serve.h
-ServeCtx                     # мозг: resident — вопрос формы: см. serve_begin
-serve_begin                  # мозг: resident — вопрос формы: мозг сам открывает окно деяния нужды и пишет в шину, а не заявкой
-serve_holding                # мозг: resident
-
-# --- game/settle.h
-cell_standable_on_grid       # мозг: resident
 
 # --- game/verb_table.h
 kVerbCount                   # blame,khrushi,padic · мозг: resident
@@ -312,9 +231,3 @@ kVerbUrgentW                 # мозг: resident
 # --- game/weapon_table.h
 MeleeDef                     # мозг: resident
 melee_for_item               # мозг: resident
-
-# --- game/zone_nav.h
-ZoneNav                      # мозг: beast,resident
-zone_hops_for_metres         # мозг: beast,resident
-zone_of_body                 # мозг: beast,resident
-zone_pick_near               # мозг: beast,resident

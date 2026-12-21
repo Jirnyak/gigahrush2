@@ -472,6 +472,7 @@ void step_brains(Core& c) {
     auto view = reg.view<const Claim, const Transform>();
     for (auto e : view) {
         if (view.get<const Transform>(e).layer != f.layer) continue;
+        if (reg.all_of<Dead>(e)) continue;
         const PlayerCommand* seat = e == f.player ? &f.seat.cmd : nullptr;
         if (const NpcRef* nr = reg.try_get<const NpcRef>(e)) {
             if (!pool.valid(nr->id)) continue;

@@ -1020,13 +1020,9 @@ foreach(_bf IN LISTS _brain_module_files)
     endforeach()
 endforeach()
 set(_bwin_want_brain_window "bit" "cstdint" "core/math.h" "core/row_law.h" "game/brain_face.h"
-    "game/steer_rank.h")
-set(_bwin_want_brain_legacy "game/body_const.h" "game/body_frame.h"
-    "game/brain.h" "game/brains/brain_window.h" "game/combat.h" "game/demand.h" "game/effect.h"
-    "game/equip.h" "game/guide.h" "game/investigate.h" "game/item_table.h" "game/look.h"
-    "game/mob_ref.h" "game/mob_table.h" "game/needs.h" "game/npc_pool.h" "game/npc_ref.h"
-    "game/perceive.h" "game/player_command.h" "game/ranged_pick.h" "game/room.h" "game/serve.h"
-    "game/settle.h" "game/verb_table.h" "game/weapon_table.h" "game/zone_nav.h")
+    "game/equip.h" "game/ranged_table.h" "game/steer_rank.h" "game/weapon_table.h")
+set(_bwin_want_brain_legacy "game/body_const.h" "game/brain.h" "game/brains/brain_window.h"
+    "game/combat.h" "game/effect.h" "game/guide.h" "game/player_command.h")
 foreach(_bw IN ITEMS brain_window brain_legacy)
     file(STRINGS "${GIGA_ROOT}/src/game/brains/${_bw}.h" _bwin_incs ENCODING UTF-8
          REGEX "^[ \t]*#[ \t]*include")
