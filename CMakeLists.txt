@@ -804,4 +804,12 @@ if(GIGA_BUILD_TESTS)
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/git_tree_guard.py --selftest)
     set_tests_properties(git_guard PROPERTIES
         PASS_REGULAR_EXPRESSION "GIT_GUARD=PASS cases=[0-9][0-9]+ hook=on")
+
+    # Изотропия: вертикаль литералом в ядре и оболочке. Две стены на нуле и храповик векторов;
+    # пин сторожит слепоту обхода и обе стены.
+    add_test(NAME isotropy
+        COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_isotropy.py)
+    set_tests_properties(isotropy PROPERTIES
+        PASS_REGULAR_EXPRESSION
+        "GIGA_ISOTROPY=PASS files=[0-9][0-9][0-9]+ neighbor_z=0 point_z=0 literals=[0-9]+/[0-9]+")
 endif()

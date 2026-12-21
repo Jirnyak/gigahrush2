@@ -6,7 +6,8 @@
 дереве захватывает или стирает незакоммиченные файлы всей папки: в ней работают несколько
 сессий сразу, индекс и стопка stash у них общие.
 
-Запрещено: `add -A`, `add --all`, `add .`, `add -u` без путей; `commit -a`; `stash`, кроме
+Запрещено: `add -A`, `add --all`, `add .`, `add -u` без путей; `commit -a` и `commit` без
+названных файлов (вне слияния); `stash`, кроме
 `list` и `show`; `reset --hard`; `clean` без `-n`; `checkout`, `restore` и `rm` с путём `.`;
 `checkout -f`, `switch -f`; `pull`, `rebase` и `merge` с `--autostash`.
 
@@ -167,17 +168,22 @@ def split_args(args):
     return shorts, longs, paths
 
 
-def commit_takes_all(args):
-    skip = False
-    for a in args:
+def commit_parse(args):
+    """Флаг «всё дерево», названные пути и флаги коммита; значения опций пропускаются."""
+    takes_all, paths, flags, skip = False, [], set(), False
+    for i, a in enumerate(args):
         if skip:
             skip = False
             continue
         if a == "--":
+            paths.extend(args[i + 1:])
             break
         if a.startswith("--"):
-            if a == "--all":
-                return True
+            name = a.split("=", 1)[0]
+            flags.add(name)
+            takes_all = takes_all or name == "--all"
+            if name == "--pathspec-from-file":
+                paths.append(a)
             if a in COMMIT_LONG_VALUE:
                 skip = True
         elif a.startswith("-") and len(a) > 1:
@@ -187,12 +193,29 @@ def commit_takes_all(args):
                 if ch in COMMIT_SHORT_VALUE:
                     skip = k == len(a) - 2
                     break
-                if ch == "a":
-                    return True
-    return False
+                flags.add(ch)
+                takes_all = takes_all or ch == "a"
+        else:
+            paths.append(a)
+    return takes_all, paths, flags
 
 
-def banned(sub, args):
+def in_progress(folder):
+    """Идёт слияние, перенос или откат: такой коммит путей не принимает."""
+    try:
+        out = subprocess.run(["git", "-C", folder, "rev-parse", "--git-dir"],
+                             capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    git_dir = out.stdout.strip()
+    if out.returncode != 0 or not git_dir:
+        return False
+    git_dir = git_dir if os.path.isabs(git_dir) else os.path.join(folder, git_dir)
+    return any(os.path.exists(os.path.join(git_dir, n))
+               for n in ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply"))
+
+
+def banned(sub, args, merging=False):
     shorts, longs, paths = split_args(args)
     dry = "--dry-run" in longs
     if sub == "add":
@@ -205,8 +228,14 @@ def banned(sub, args):
         if ("u" in shorts or "--update" in longs) and not paths:
             return "берёт в индекс все изменённые файлы дерева"
     elif sub == "commit":
-        if not dry and commit_takes_all(args):
+        takes_all, named, flags = commit_parse(args)
+        if dry:
+            return None
+        if takes_all:
             return "коммитит все изменённые файлы дерева"
+        rewording = "--amend" in flags and ("--only" in flags or "o" in flags)
+        if not named and not rewording and not merging:
+            return "коммитит весь индекс, а он у сессий папки общий: назови файлы после `--`"
     elif sub == "stash":
         if not paths or paths[0] not in ("list", "show"):
             return "стопка stash общая на папку, а запись в неё уводит чужие правки"
@@ -247,7 +276,8 @@ def resolve(base, target):
     return os.path.normpath(os.path.join(base, target))
 
 
-def first_banned(text, cwd, root=GUARD_ROOT, top_of=toplevel, dir_exists=os.path.isdir, depth=0):
+def first_banned(text, cwd, root=GUARD_ROOT, top_of=toplevel, dir_exists=os.path.isdir,
+                 merging_of=in_progress, depth=0):
     here, saved = cwd, []
     for words in events(text):
         if words == "(":
@@ -259,7 +289,7 @@ def first_banned(text, cwd, root=GUARD_ROOT, top_of=toplevel, dir_exists=os.path
         if depth < 4:
             for word in words:
                 for inner in substitutions(word):
-                    hit = first_banned(inner, here, root, top_of, dir_exists, depth + 1)
+                    hit = first_banned(inner, here, root, top_of, dir_exists, merging_of, depth + 1)
                     if hit:
                         return hit
         i, wrapped = 0, False
@@ -289,7 +319,7 @@ def first_banned(text, cwd, root=GUARD_ROOT, top_of=toplevel, dir_exists=os.path
                     inner = words[k + 1]
                     break
         if inner is not None:
-            hit = first_banned(inner, here, root, top_of, dir_exists, depth + 1) if depth < 4 else None
+            hit = first_banned(inner, here, root, top_of, dir_exists, merging_of, depth + 1) if depth < 4 else None
             if hit:
                 return hit
             continue
@@ -302,7 +332,7 @@ def first_banned(text, cwd, root=GUARD_ROOT, top_of=toplevel, dir_exists=os.path
             i += 2 if words[i] in GIT_GLOBAL_VALUE else 1
         if i >= len(words) or top_of(folder) != root:
             continue
-        reason = banned(words[i], words[i + 1:])
+        reason = banned(words[i], words[i + 1:], words[i] == "commit" and merging_of(folder))
         if reason:
             return "git " + " ".join(words[i:]), reason
     return None
@@ -333,18 +363,20 @@ CASES_BANNED = [
     "echo \"a << EOF\"\ngit add -A", "x=$((1 << n))\ngit add -A", "(( n = 1 << 3 ))\ngit add -A",
     "(cd /o && ls); git add -A", "cd /nowhere; git add -A", "(cd /o; (cd /o/x; ls)); git stash",
     "cat <<EOF\nтекст\nEOF\ngit clean -fd",
+    "git commit -m x", "git commit -q -m 'msg'", "git commit --amend -m x", "git commit -F msg.txt",
+    "git commit --allow-empty -m x", "git commit", "git add -- a.cpp && git commit -m x",
 ]
 CASES_ALLOWED = [
     "git add src/a.cpp", "git add -- AGENTS.md tools/x.py", "git add --pathspec-from-file=list",
     "git add -u src/a.cpp", "git add -A -n", "git add -A --dry-run",
-    "git commit -m 'git add -A запрещён'", "git commit -m \"x\" -- a b", "git commit -q -m x",
-    "git commit --amend -m x", "git commit -m a", "git commit -F msg.txt", "git commit -a --dry-run",
+    "git commit -m 'git add -A запрещён' -- a.cpp", "git commit -m \"x\" -- a b", "git commit -q -m x -- a.cpp",
+    "git commit --amend --only -m x", "git commit -m a -- b.cpp", "git commit -F msg.txt -- a.cpp", "git commit -a --dry-run",
     "git stash list", "git stash show -p", "git reset --soft HEAD~1", "git reset -- file",
     "git clean -n", "git clean -nd", "git checkout -- src/a.cpp", "git restore src/a.cpp",
     "git checkout main", "git -C /o add -A", "cd /o && git add -A", "echo 'git add -A'",
     "grep -n \"git add -A\" AGENTS.md", "python3 - <<'EOF'\nprint('git add -A')\nEOF",
     "cat <<EOF\ngit add -A\nEOF", "git log --oneline -5", "git diff --stat",
-    "git commit -m \"$(cat <<'EOF'\nтекст: git add -A\nEOF\n)\"", "ls -a", "git push origin main",
+    "git commit -m \"$(cat <<'EOF'\nтекст: git add -A\nEOF\n)\" -- a.cpp", "ls -a", "git push origin main",
     "cat <<'END-OF'\ngit add -A\nEND-OF", "git commit -m \"it's fine # не комментарий\" -- a.cpp",
     "git log --format='%h #%s' -3", "# git reset --hard", "git status # git reset --hard",
     "echo a#b; git log -1", "git commit -ma -- src/a.cpp", "git commit --message -a -- src/a.cpp",
@@ -354,6 +386,8 @@ CASES_ALLOWED = [
     "sh tools/build.sh -c release", "git commit -uall -m x -- a.cpp", "git commit -Skey -m x -- a.cpp",
     "(cd /o && git add -A); git status", "echo \"a << EOF\"\ngit status",
     "cat <<< 'git add -A'", "x=$((1 << n)); git status",
+    "git commit -m x a.cpp", "git commit --pathspec-from-file=list -m x", "git commit --amend -o -m x",
+    "git commit --dry-run",
 ]
 
 
@@ -364,12 +398,14 @@ def selftest():
     fails = []
     for line, want in [(c, True) for c in CASES_BANNED] + [(c, False) for c in CASES_ALLOWED]:
         try:
-            got = first_banned(line, "/r", "/r", fake_top, fake_dir) is not None
+            got = first_banned(line, "/r", "/r", fake_top, fake_dir, lambda folder: False) is not None
         except Exception as error:
             fails.append("%r: разбор упал — %s" % (line, error))
             continue
         if got != want:
             fails.append("%r: ждали %s" % (line, "отказ" if want else "пропуск"))
+    if first_banned("git commit -m x", "/r", "/r", fake_top, fake_dir, lambda folder: True) is not None:
+        fails.append("коммит без путей во время слияния должен проходить")
     hook = "off"
     try:
         settings = json.load(open(os.path.join(GUARD_ROOT, ".claude", "settings.json"), encoding="utf-8"))

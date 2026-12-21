@@ -1736,6 +1736,8 @@ set(GIGA_BOARD_ORPHAN_DOORS_CEILING 0)
 set(GIGA_BOARD_WRITERS_CEILING 153)
 # 32 строки-комментария на 1024 строки кода = одна на 32.
 set(GIGA_COMMENTS_PER_1024_CEILING 32)
+# Векторы {0,0,±1} в роли вертикали в ядре и оболочке: судит tools/check_isotropy.py, число только вниз.
+set(GIGA_ISOTROPY_LITERALS_CEILING 18)
 # Место этажа одно (FloorPlace, BASIS теорема, условие 1): копии вёдер тел и статика ядра — только вниз.
 set(GIGA_PLACE_COPIES_CEILING 14)
 set(GIGA_STATIC_LOCAL_CEILING 46)
