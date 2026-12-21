@@ -118,15 +118,8 @@ Entity emplace_mob(Registry& reg, LayerId layer, MobKind kind,
     reg.emplace<Transform>(e, tr);
     reg.emplace<Velocity>(e);
     reg.emplace<AABB>(e, AABB{half});
-    if (!has_flag(def.aiFlags, AiFlag::Immobile)) {
+    if (!has_flag(def.aiFlags, AiFlag::Immobile))
         reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
-        Climb climb;
-        climb.stroke = jump_stroke_m(2.0f * half.z);
-        body_forces(climb, static_cast<float>(def.massG) * 0.001f,
-                    static_cast<float>(def.legsOfWeightE3) * 0.001f,
-                    static_cast<float>(def.gripOfWeightE3) * 0.001f);
-        reg.emplace<Climb>(e, climb);
-    }
     claim_put(reg, e);
     words_put(reg, e);
     reg.emplace<Renderable>(e, Renderable{tier_color(def.tier, headHash)});

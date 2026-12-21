@@ -24,7 +24,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 12000, 5,
              {4, kNoMobAct, kNoMobAct},
              22, 55, 1800, 750,
-             600, 700, 1600, 0 },
+             600, 700 },
     // [1] TVAR
     MobDef{ 0u,
              56, 280, 3400, 1100, 3100,
@@ -36,7 +36,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              50, 85000, 7,
              {4, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             840, 1600, 1600, 0 },
+             840, 1600 },
     // [2] POLZUN
     MobDef{ 0u,
              180, 480, 1600, 1850, 2800,
@@ -48,7 +48,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              205, 400000, 9,
              {4, kNoMobAct, kNoMobAct},
              18, 40, 850, 1500,
-             1200, 2400, 1600, 0 },
+             1200, 2400 },
     // [3] BETONNIK
     MobDef{ 0u,
              480, 960, 1500, 2100, 3000,
@@ -60,7 +60,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              240, 900000, 10,
              {4, kNoMobAct, kNoMobAct},
              18, 40, 850, 1500,
-             1500, 2600, 1600, 0 },
+             1500, 2600 },
     // [4] ZOMBIE
     MobDef{ 0u,
              36, 180, 2800, 1450, 2400,
@@ -72,7 +72,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              38, 85000, 7,
              {4, kNoMobAct, kNoMobAct},
              18, 40, 1000, 1500,
-             840, 1600, 1600, 0 },
+             840, 1600 },
     // [5] EYE
     MobDef{ f(AiFlag::Ranged),
              26, 300, 4400, 1650, 2400,
@@ -84,7 +84,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              38, 40000, 6,
              {4, 5, kNoMobAct},
              36, 180, 1200, 1300,
-             700, 1100, 1600, 0 },
+             700, 1100 },
     // [6] NIGHTMARE
     MobDef{ 0u,
              270, 600, 2800, 1400, 2600,
@@ -96,7 +96,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              310, 400000, 9,
              {4, kNoMobAct, kNoMobAct},
              46, 60, 1600, 350,
-             1200, 2400, 1600, 0 },
+             1200, 2400 },
     // [7] SHADOW
     MobDef{ 0u,
              52, 300, 5200, 900, 2400,
@@ -108,7 +108,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              78, 85000, 52,
              {4, kNoMobAct, kNoMobAct},
              46, 60, 1600, 350,
-             840, 1600, 1600, 0 },
+             840, 1600 },
     // [8] REBAR
     MobDef{ 0u,
              220, 520, 1600, 1900, 2700,
@@ -120,7 +120,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              235, 400000, 51,
              {4, kNoMobAct, kNoMobAct},
              18, 40, 850, 1500,
-             1200, 2400, 1600, 0 },
+             1200, 2400 },
     // [9] MATKA
     MobDef{ 0u,
              380, 520, 850, 2000, 2600,
@@ -132,7 +132,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              430, 900000, 10,
              {4, kNoMobAct, kNoMobAct},
              18, 40, 850, 1500,
-             1800, 3400, 1600, 0 },
+             1800, 3400 },
     // [10] IDOL
     MobDef{ f(AiFlag::Ranged) | f(AiFlag::Immobile),
              130, 600, 0, 1800, 2400,
@@ -144,7 +144,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              140, 220000, 53,
              {4, 5, kNoMobAct},
              36, 180, 1200, 1300,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [11] JIRNYAK
     MobDef{ f(AiFlag::Ranged),
              440, 880, 1450, 2700, 2800,
@@ -156,7 +156,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              400, 900000, 10,
              {4, 5, kNoMobAct},
              18, 40, 850, 1500,
-             1800, 3400, 1600, 0 },
+             1800, 3400 },
     // [12] HERALD
     MobDef{ f(AiFlag::Ranged),
              280, 640, 2800, 1850, 2500,
@@ -168,7 +168,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              390, 900000, 54,
              {4, 5, kNoMobAct},
              36, 180, 1200, 1300,
-             1800, 3400, 1600, 0 },
+             1800, 3400 },
     // [13] CREATOR
     MobDef{ f(AiFlag::Ranged),
              620, 960, 2300, 1950, 2600,
@@ -180,7 +180,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10000, 900000, 54,
              {4, 5, kNoMobAct},
              36, 180, 1200, 1300,
-             1800, 3400, 1600, 0 },
+             1800, 3400 },
     // [14] SPIRIT
     MobDef{ 0u,
              44, 360, 4400, 1300, 2400,
@@ -192,7 +192,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              90, 85000, 52,
              {4, kNoMobAct, kNoMobAct},
              46, 60, 1600, 350,
-             840, 1600, 1600, 0 },
+             840, 1600 },
     // [15] ROBOT
     MobDef{ f(AiFlag::Ranged),
              88, 380, 3500, 1350, 2400,
@@ -204,7 +204,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              88, 220000, 50,
              {4, 5, kNoMobAct},
              34, 32, 1100, 1400,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [16] SHOVNIK
     MobDef{ 0u,
              46, 240, 4400, 1050, 2400,
@@ -216,7 +216,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              66, 85000, 49,
              {4, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             840, 1600, 1600, 0 },
+             840, 1600 },
     // [17] LAMPOVY
     MobDef{ 0u,
              40, 240, 3700, 950, 2400,
@@ -228,7 +228,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              60, 85000, 49,
              {4, kNoMobAct, kNoMobAct},
              34, 32, 1100, 1400,
-             840, 1600, 1600, 0 },
+             840, 1600 },
     // [18] PECHATEED
     MobDef{ 0u,
              58, 240, 3600, 1250, 2400,
@@ -240,7 +240,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              78, 85000, 38,
              {15, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             840, 1600, 1600, 0 },
+             840, 1600 },
     // [19] PARAGRAPH
     MobDef{ f(AiFlag::Ranged),
              50, 320, 2200, 1650, 2400,
@@ -252,7 +252,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              82, 85000, 38,
              {15, 12, kNoMobAct},
              24, 48, 1200, 1000,
-             840, 1600, 1600, 0 },
+             840, 1600 },
     // [20] NELYUD
     MobDef{ 0u,
              88, 380, 3500, 1500, 2500,
@@ -264,7 +264,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              110, 220000, 8,
              {4, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [21] KRYSNOZHKA
     MobDef{ 0u,
              14, 100, 5500, 900, 2300,
@@ -276,7 +276,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              24, 40000, 6,
              {4, kNoMobAct, kNoMobAct},
              22, 55, 1800, 750,
-             700, 1100, 1600, 0 },
+             700, 1100 },
     // [22] KOSTOREZ
     MobDef{ 0u,
              165, 560, 3200, 1650, 2700,
@@ -288,7 +288,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              210, 400000, 51,
              {4, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             1200, 2400, 1600, 0 },
+             1200, 2400 },
     // [23] SAFEGUARD
     MobDef{ 0u,
              210, 560, 4100, 1650, 2600,
@@ -300,7 +300,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              260, 400000, 41,
              {4, kNoMobAct, kNoMobAct},
              34, 32, 1100, 1400,
-             1200, 2400, 1600, 0 },
+             1200, 2400 },
     // [24] BLACK_LIQUIDATOR
     MobDef{ 0u,
              115, 420, 2900, 1400, 2700,
@@ -312,7 +312,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              145, 220000, 40,
              {4, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [25] KHOROVAYA_MATKA
     MobDef{ 0u,
              450, 560, 600, 2100, 2600,
@@ -324,7 +324,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              490, 900000, 10,
              {4, kNoMobAct, kNoMobAct},
              18, 40, 850, 1500,
-             1800, 3400, 1600, 0 },
+             1800, 3400 },
     // [26] SLIMEVIK
     MobDef{ 0u,
              24, 140, 2400, 1250, 2400,
@@ -336,7 +336,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              22, 40000, 42,
              {14, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             700, 1100, 1600, 0 },
+             700, 1100 },
     // [27] SOBRANNYY
     MobDef{ 0u,
              275, 560, 2200, 2100, 2700,
@@ -348,7 +348,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              315, 400000, 9,
              {4, kNoMobAct, kNoMobAct},
              18, 40, 850, 1500,
-             1200, 2400, 1600, 0 },
+             1200, 2400 },
     // [28] ZHORNAYA_TVAR
     MobDef{ 0u,
              78, 420, 3500, 1550, 2500,
@@ -360,7 +360,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              98, 220000, 45,
              {4, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [29] BEZEKHIY
     MobDef{ 0u,
              58, 220, 2700, 1400, 2400,
@@ -372,7 +372,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              64, 85000, 52,
              {4, kNoMobAct, kNoMobAct},
              0, 0, 3200, 1000,
-             840, 1600, 1600, 0 },
+             840, 1600 },
     // [30] PSEUDOLIFT
     MobDef{ 0u,
              155, 560, 1350, 1250, 2800,
@@ -384,7 +384,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              210, 400000, 41,
              {4, kNoMobAct, kNoMobAct},
              18, 40, 850, 1500,
-             1200, 2400, 1600, 0 },
+             1200, 2400 },
     // [31] SLEPOGLAZ
     MobDef{ 0u,
              56, 400, 1400, 1750, 2500,
@@ -396,7 +396,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              74, 85000, 7,
              {4, kNoMobAct, kNoMobAct},
              0, 0, 3200, 1000,
-             840, 1600, 1600, 0 },
+             840, 1600 },
     // [32] OLGOY
     MobDef{ 0u,
              145, 540, 2100, 1900, 3100,
@@ -408,7 +408,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              175, 220000, 45,
              {14, kNoMobAct, kNoMobAct},
              0, 0, 3200, 1000,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [33] VODYANOY_KOSHMAR
     MobDef{ 0u,
              96, 300, 3000, 1100, 2500,
@@ -420,7 +420,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              110, 220000, 44,
              {14, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [34] LAMPOGLAZ
     MobDef{ f(AiFlag::Ranged),
              46, 260, 600, 1500, 2400,
@@ -432,7 +432,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              68, 85000, 49,
              {4, 5, kNoMobAct},
              34, 32, 1100, 1400,
-             840, 1600, 1600, 0 },
+             840, 1600 },
     // [35] TUMANNIK
     MobDef{ 0u,
              78, 260, 4500, 680, 2400,
@@ -444,7 +444,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              98, 220000, 44,
              {4, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [36] CHERNOSLIZ
     MobDef{ f(AiFlag::Ranged),
              22, 240, 1100, 1750, 2400,
@@ -456,7 +456,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              34, 40000, 42,
              {14, 11, kNoMobAct},
              24, 48, 1200, 1000,
-             700, 1100, 1600, 0 },
+             700, 1100 },
     // [37] RZHAVNIK
     MobDef{ 0u,
              78, 300, 2700, 1450, 2400,
@@ -468,7 +468,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              90, 220000, 50,
              {4, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [38] BETONOED
     MobDef{ 0u,
              380, 640, 1850, 2000, 2700,
@@ -480,7 +480,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              440, 900000, 10,
              {4, kNoMobAct, kNoMobAct},
              18, 40, 850, 1500,
-             1800, 3400, 1600, 0 },
+             1800, 3400 },
     // [39] PANELNIK
     MobDef{ 0u,
              108, 360, 2000, 1500, 2400,
@@ -492,7 +492,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 220000, 50,
              {4, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [40] PAUPSINA
     MobDef{ f(AiFlag::Ranged),
              34, 0, 4000, 1850, 2400,
@@ -504,7 +504,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 85000, 7,
              {10, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             840, 1600, 1600, 0 },
+             840, 1600 },
     // [41] BORSHCHEVIK
     MobDef{ f(AiFlag::Immobile),
              85, 360, 0, 1250, 2900,
@@ -516,7 +516,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              82, 220000, 45,
              {4, kNoMobAct, kNoMobAct},
              0, 0, 1400, 1100,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [42] OBZHIVALSHCHIK
     MobDef{ 0u,
              96, 340, 2100, 1500, 2400,
@@ -528,7 +528,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              108, 220000, 47,
              {4, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [43] HEAD_SLUG
     MobDef{ 0u,
              54, 260, 3400, 1050, 2400,
@@ -540,7 +540,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              68, 85000, 43,
              {14, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             840, 1600, 1600, 0 },
+             840, 1600 },
     // [44] PROTOKOLNIK
     MobDef{ 0u,
              124, 380, 2200, 1550, 2400,
@@ -552,7 +552,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              130, 220000, 39,
              {15, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [45] DIKIY_MERTVYAK
     MobDef{ 0u,
              24, 160, 5200, 1150, 2400,
@@ -564,7 +564,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              26, 40000, 6,
              {4, kNoMobAct, kNoMobAct},
              22, 55, 1800, 750,
-             700, 1100, 1600, 0 },
+             700, 1100 },
     // [46] KONTORSHCHIK
     MobDef{ 0u,
              74, 260, 1900, 1600, 2400,
@@ -576,7 +576,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              84, 220000, 47,
              {4, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [47] TONKAYA_TEN
     MobDef{ 0u,
              30, 280, 5800, 1000, 2400,
@@ -588,7 +588,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              62, 85000, 52,
              {4, kNoMobAct, kNoMobAct},
              46, 60, 1600, 350,
-             840, 1600, 1600, 0 },
+             840, 1600 },
     // [48] KANTSELYARSKIY_IDOL
     MobDef{ f(AiFlag::Ranged) | f(AiFlag::Immobile),
              98, 440, 0, 1750, 2400,
@@ -600,7 +600,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              110, 220000, 39,
              {16, 13, kNoMobAct},
              36, 180, 1200, 1300,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [49] LOZHNYY_DUKH
     MobDef{ 0u,
              38, 260, 4800, 1350, 2400,
@@ -612,7 +612,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              98, 85000, 52,
              {4, kNoMobAct, kNoMobAct},
              46, 60, 1600, 350,
-             840, 1600, 1600, 0 },
+             840, 1600 },
     // [50] CHERVIE_AVATAR
     MobDef{ f(AiFlag::Ranged),
              125, 400, 2900, 1650, 2400,
@@ -624,7 +624,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              165, 220000, 53,
              {4, 5, kNoMobAct},
              24, 48, 1200, 1000,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [51] POMOYNY_ROY
     MobDef{ 0u,
              16, 100, 5000, 750, 2300,
@@ -636,7 +636,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              28, 85000, 46,
              {4, kNoMobAct, kNoMobAct},
              22, 55, 1800, 750,
-             840, 1600, 1600, 0 },
+             840, 1600 },
     // [52] SCULPTURE
     MobDef{ 0u,
              215, 880, 5600, 1400, 2600,
@@ -648,7 +648,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              350, 400000, 9,
              {4, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             1200, 2400, 1600, 0 },
+             1200, 2400 },
     // [53] TRUBNYY_AVTOMAT
     MobDef{ f(AiFlag::Ranged),
              165, 480, 1800, 1350, 2400,
@@ -660,7 +660,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              200, 400000, 41,
              {4, 5, kNoMobAct},
              34, 32, 1100, 1400,
-             1200, 2400, 1600, 0 },
+             1200, 2400 },
     // [54] LOTOCHNIK
     MobDef{ 0u,
              76, 280, 2500, 1250, 2400,
@@ -672,7 +672,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              88, 220000, 47,
              {4, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [55] TRESKOTNIK
     MobDef{ 0u,
              20, 340, 5800, 1450, 2400,
@@ -684,7 +684,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              32, 40000, 6,
              {4, kNoMobAct, kNoMobAct},
              22, 55, 1800, 750,
-             700, 1100, 1600, 0 },
+             700, 1100 },
     // [56] ZAKALENNAYA_ARMATURA
     MobDef{ 0u,
              290, 720, 1350, 1950, 2800,
@@ -696,7 +696,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              290, 400000, 51,
              {4, kNoMobAct, kNoMobAct},
              18, 40, 850, 1500,
-             1200, 2400, 1600, 0 },
+             1200, 2400 },
     // [57] GLUBINNAYA_TEN
     MobDef{ 0u,
              72, 440, 4100, 1400, 2500,
@@ -708,7 +708,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              140, 220000, 44,
              {4, kNoMobAct, kNoMobAct},
              46, 60, 1600, 350,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [58] GREEN_DOG
     MobDef{ 0u,
              36, 200, 5500, 1000, 2400,
@@ -720,7 +720,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              45, 85000, 46,
              {4, kNoMobAct, kNoMobAct},
              22, 55, 1800, 750,
-             840, 1600, 1600, 0 },
+             840, 1600 },
     // [59] SLIME_WOMAN
     MobDef{ 0u,
              130, 420, 2450, 1450, 2900,
@@ -732,7 +732,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              145, 220000, 44,
              {14, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [60] GNILUSHKA
     MobDef{ 0u,
              82, 360, 3100, 1050, 2400,
@@ -744,7 +744,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              115, 220000, 44,
              {14, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [61] MUKHOZHUK_HOST
     MobDef{ 0u,
              122, 300, 2600, 1250, 2400,
@@ -756,7 +756,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              125, 220000, 44,
              {4, kNoMobAct, kNoMobAct},
              24, 48, 1200, 1000,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [62] FOG_SHARK
     MobDef{ 0u,
              24, 320, 6150, 1000, 2400,
@@ -768,7 +768,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              32, 40000, 6,
              {4, kNoMobAct, kNoMobAct},
              22, 55, 1800, 750,
-             700, 1100, 1600, 0 },
+             700, 1100 },
     // [63] BLOOD_PLANT
     MobDef{ f(AiFlag::Immobile),
              125, 520, 0, 1500, 3000,
@@ -780,7 +780,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              135, 220000, 45,
              {4, kNoMobAct, kNoMobAct},
              0, 0, 1400, 1100,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [64] SWARM
     MobDef{ 0u,
              10, 40, 5800, 600, 2100,
@@ -792,7 +792,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              10, 12000, 5,
              {4, kNoMobAct, kNoMobAct},
              22, 55, 1800, 750,
-             600, 700, 1600, 0 },
+             600, 700 },
     // [65] SPORE_CARPET
     MobDef{ 0u,
              28, 160, 1800, 1150, 2400,
@@ -804,7 +804,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              26, 40000, 42,
              {14, kNoMobAct, kNoMobAct},
              0, 0, 1400, 1100,
-             700, 1100, 1600, 0 },
+             700, 1100 },
     // [66] LISHENNYY
     MobDef{ 0u,
              88, 320, 3800, 950, 2400,
@@ -816,7 +816,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              115, 220000, 53,
              {4, kNoMobAct, kNoMobAct},
              46, 60, 1600, 350,
-             1100, 2000, 1600, 0 },
+             1100, 2000 },
     // [67] GNOME
     MobDef{ 0u,
              22, 180, 5800, 950, 2400,
@@ -828,7 +828,7 @@ const std::array<MobDef, kMobKindCount> kMobTable = {{
              30, 40000, 48,
              {4, kNoMobAct, kNoMobAct},
              22, 55, 1800, 750,
-             700, 1100, 1600, 0 },
+             700, 1100 },
 }};
 
 const std::array<const char*, kMobKindCount> kMobNames = {{

@@ -131,6 +131,45 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
     out.applied = before > after ? static_cast<std::int16_t>(before - after)
                                  : std::int16_t{0};
 
+    if (out.applied > 0 && reg.all_of<Velocity, Transform>(target)) {
+        if (reg.valid(source) && reg.all_of<Transform>(source)) {
+            const Transform& srcTr = reg.get<const Transform>(source);
+            const Transform& tgtTr = reg.get<const Transform>(target);
+            const vec3& srcPos = srcTr.pos;
+            const vec3& tgtPos = tgtTr.pos;
+            if (srcTr.layer == tgtTr.layer && vec3_finite(srcPos) && vec3_finite(tgtPos)) {
+                // Toroidal on every axis — the world wraps in z exactly as in x/y
+                // ([AGENTS.md]), and a knockback across the seam must not reverse.
+                vec3 d{wrap_delta_f(srcPos.x, tgtPos.x, kWorldExtent),
+                       wrap_delta_f(srcPos.y, tgtPos.y, kWorldExtent),
+                       wrap_delta_f(srcPos.z, tgtPos.z, kWorldExtent)};
+                if (gravity) {
+                    const vec3 g = gravity->at(tgtPos);
+                    const float gLen = length(g);
+                    if (std::isfinite(gLen) && gLen > 1e-6f) {
+                        // Strip the component along gravity: what is left is the floor plane.
+                        const vec3 up = g * (-1.0f / gLen);
+                        d = d - up * dot(d, up);
+                    }
+                }
+                const float lenSq = dot(d, d);
+                if (std::isfinite(lenSq) && lenSq > 0.001f) {
+                    const Mass* km = reg.try_get<const Mass>(target);
+                    const float kmass =
+                        km != nullptr && std::isfinite(km->kg) && km->kg > 1.0f
+                            ? km->kg
+                            : kKnockbackRefMassKg;
+                    const float dmgScale = std::fmax(
+                        0.45f,
+                        std::fmin(2.2f, 0.45f + static_cast<float>(out.applied) * 0.035f));
+                    const float impulse = 2.5f * dmgScale * (kKnockbackRefMassKg / kmass);
+                    auto& vel = reg.get<Velocity>(target);
+                    if (vec3_finite(vel.v))
+                        vel.v = vel.v + d * (impulse / std::sqrt(lenSq));
+                }
+            }
+        }
+    }
     out.lethal = (after == 0 && before > 0);
 
     if (noise != nullptr && ch != DamageChannel::Psi) {

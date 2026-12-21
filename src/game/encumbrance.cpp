@@ -100,8 +100,7 @@ static float run_load(float speed, float pace) {
 }
 
 float body_carry_force(const Registry& reg, Entity e, std::uint64_t tick) {
-    const Climb* c = reg.valid(e) ? reg.try_get<const Climb>(e) : nullptr;
-    if (c == nullptr || !(c->grip > 0.0f)) return 0.0f;
+    if (!reg.valid(e) || !reg.all_of<Climb>(e)) return 0.0f;
     return static_cast<float>(carry_capacity_g(body_quantity(reg, e, Quantity::Carry, tick))) *
            0.001f * kStdGravityMps2;
 }
@@ -165,9 +164,7 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
                 pool.needs(id), eff,
                 body_walk_scale(pool.height_mm(id), length(gHere)));
             climb->run = body_run_share(pool.needs(id));
-            const float strength = body_quantity(reg, e, Quantity::Force, tick);
-            body_forces(*climb, bodyKg, kHumanLegsOfWeight * strength,
-                        kHumanGripOfWeight * strength);
+            body_forces(*climb, bodyKg, body_quantity(reg, e, Quantity::Force, tick));
             paceAll = climb->pace * body_quantity(reg, e, Quantity::Speed, tick);
         }
         body_ceilings(reg, pool, e, id, tick);

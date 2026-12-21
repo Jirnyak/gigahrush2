@@ -84,7 +84,7 @@ Entity link_attach(Registry& reg, Entity a, Entity b, const vec3& anchorA,
                    const vec3& anchorB, float restLen, bool rope);
 void link_detach(Registry& reg, Entity link);
 
-bool prop_shot(Registry& reg, Entity prop, const vec3& p, const vec3& at, EventBus& bus,
+bool prop_shot(Registry& reg, Entity prop, const vec3& projVel, EventBus& bus,
                ParticleBurstQueue* bursts = nullptr, std::uint32_t seed = 0,
                World* world = nullptr,
                std::vector<std::uint32_t>* dirtyCells = nullptr,

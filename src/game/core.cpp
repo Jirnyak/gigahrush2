@@ -598,7 +598,13 @@ void step_hurl(Core& c) {
 }
 
 void step_swing(Core& c) {
-    swing_step(c.floor.reg, c.tower.pool, c.floor.layer, tick_of(c), &world_of(c).gravity());
+    World& w = world_of(c);
+    const StainSink stain{&w, &c.floor.stainDirty};
+    c.floor.tally.swings = SwingLog{};
+    swing_step(c.floor.reg, c.tower.pool, &c.floor.bus, c.floor.layer, tick_of(c),
+               &w.grid(), &c.floor.combatCarves, &c.floor.particleBursts,
+               &w.gravity(), &c.floor.tally.boi, &stain, &c.floor.tally.swings,
+               &c.floor.noise, &c.floor.excretedCells);
 }
 
 void step_drop_carried(Core& c) {

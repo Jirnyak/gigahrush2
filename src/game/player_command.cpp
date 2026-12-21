@@ -28,7 +28,7 @@ void apply_player_command(Registry& reg, Entity avatar, const PlayerCommand& cmd
     ctl->run = has_button(cmd.buttons, Button::Run);
 
     if (has_button(cmd.buttons, Button::Jump) && !ctl->fly) {
-        if (auto* c = reg.try_get<Climb>(avatar)) c->jump = true;
+        if (auto* j = reg.try_get<Jump>(avatar)) j->wants_jump = true;
     }
 }
 

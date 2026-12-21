@@ -72,13 +72,13 @@ SteerGround steer_ground_of(const MacroGrid* grid,
 }
 
 bool steer_off_edge(const SteerGround& ground, const vec3& pos,
-                    const vec3& half, const vec3& dir, std::uint8_t drop, float brake) {
+                    const vec3& half, const vec3& dir, std::uint8_t drop) {
     if (ground.grid == nullptr || drop == kDropAny) return false;
     const int layers = drop == kDropSafe ? ground.dropLayers : static_cast<int>(drop);
     const float wa = ground.down.x != 0 ? half.y : half.x;
     const float wb = ground.down.z != 0 ? half.y : half.z;
     const float width = 2.0f * (wa > wb ? wa : wb);
-    const vec3 ahead = pos + dir * (width + kEdgeReachM + brake);
+    const vec3 ahead = pos + dir * (width + kEdgeReachM);
     return support_gap_sub(*ground.grid, ground.down, ahead, half, layers) ==
            kNoSupportSub;
 }
@@ -86,7 +86,7 @@ bool steer_off_edge(const SteerGround& ground, const vec3& pos,
 SteerStep steer_to_zone(const ZoneNav& zones, const GravityFrame& gf,
                         const SteerGround& ground, const vec3& pos,
                         const vec3& half, int cx, int cy, int cz, RoomId from,
-                        RoomId target, bool climbs, std::uint8_t drop, float brake) {
+                        RoomId target, bool climbs, std::uint8_t drop) {
     SteerStep out;
     CellStep at{};
     const std::uint8_t d =
@@ -113,13 +113,10 @@ SteerStep steer_to_zone(const ZoneNav& zones, const GravityFrame& gf,
         return out;
     }
     out.dir = dir * (1.0f / std::sqrt(d2));
-    if (steer_off_edge(ground, pos, half, out.dir, drop, brake)) {
+    if (steer_off_edge(ground, pos, half, out.dir, drop)) {
         out.dir = vec3{0.0f, 0.0f, 0.0f};
         out.fail = SteerFail::Edge;
-        return out;
     }
-    out.at = at;
-    out.d = d;
     return out;
 }
 

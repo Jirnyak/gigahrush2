@@ -161,10 +161,6 @@ def main():
             die("row %d (%s): empty name_ru — the kind has no name for the player"
                 % (i, r["id"]))
 
-        legs = fixed(r.get("legs_of_weight") or "", 1000, "legs_of_weight", i)
-        if legs == 0 and float(r["speed_mps"] or 0) != 0.0:
-            die("row %d (%s): legs_of_weight = 0 at speed_mps > 0 — the kind has no force "
-                "to push off and never moves" % (i, r["id"]))
         reach = fixed(r["melee_reach_m"], 1000, "melee_reach_m", i)
         pspd = fixed(r["proj_speed_mps"], 10, "proj_speed_mps", i)
         shot = fixed(r["shot_range_m"], 1000, "shot_range_m", i)
@@ -195,7 +191,7 @@ def main():
              {value}, {massx10}, {loot},
              {{{acts}}},
              {sight_m}, {fov_deg}, {hearing_e3}, {vis_e3},
-             {width_mm}, {height_mm}, {legs}, {grip} }},"""
+             {width_mm}, {height_mm} }},"""
             .format(
                 idx=i, rid=r["id"],
                 flags=" | ".join(flags) if flags else "0u",
@@ -239,8 +235,7 @@ def main():
                 hearing_e3=fixed(r.get("hearing_e3") or "", 1, "hearing_e3", i, 1, 65535),
                 vis_e3=fixed(r.get("vis_e3") or "", 1, "vis_e3", i, 1, 65535),
                 width_mm=fixed(r.get("width_mm") or "", 1, "width_mm", i, 1, 65535),
-                height_mm=fixed(r.get("height_mm") or "", 1, "height_mm", i, 1, 65535),
-                legs=legs, grip=fixed(r.get("grip_of_weight") or "", 1000, "grip_of_weight", i)))
+                height_mm=fixed(r.get("height_mm") or "", 1, "height_mm", i, 1, 65535)))
         names.append("    %s," % cpp_string(r["name_ru"]))
         # Latin console token: the CSV id lowercased. ASCII by construction (the
         # id column doubles as the enumerator map key), so a console can match it

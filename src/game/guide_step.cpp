@@ -6,38 +6,9 @@
 #include "core/wrap.h"
 #include "game/brain.h"
 #include "game/effect.h"
-#include "sim/anchor.h"
-#include "sim/physics.h"
-#include "world/nav.h"
 #include "world/types.h"
 
 namespace giga::game {
-
-static_assert(kWalkSpeedMps / (kContactFriction * kStdGravityMps2) > 0.55f &&
-                  kWalkSpeedMps / (kContactFriction * kStdGravityMps2) < 0.65f,
-              "вывод сцепления: шаг набирается около 0,6 с");
-
-namespace {
-
-float turn_gap(const ZoneNav& zones, const GravityFrame& gf, const vec3& pos,
-               const SteerStep& st, RoomId target) {
-    if (st.d >= 6) return 0.0f;
-    const int nx = wrap_macro(st.at.x + nav::kNavDir[st.d][0]);
-    const int ny = wrap_macro(st.at.y + nav::kNavDir[st.d][1]);
-    const int nz = wrap_macro(st.at.z + nav::kNavDir[st.d][2]);
-    const RoomId nextZone = zone_of_body(zones, nx, ny, nz);
-    if (nextZone != target &&
-        zone_walk_dir(zones, nextZone, target, nx, ny, nz, gf.pull ? gf.axis : -1) == st.d)
-        return 0.0f;
-    const int a = st.d >> 1;
-    const int nCell[3] = {nx, ny, nz};
-    const float p[3] = {pos.x, pos.y, pos.z};
-    const float gap = std::fabs(wrap_delta_f(
-        p[a], (static_cast<float>(nCell[a]) + 0.5f) * kCellSize, kWorldExtent));
-    return gap > kVoxelSize ? gap : kVoxelSize;
-}
-
-}
 
 GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
                      std::uint64_t tick, const GravityField* gravity,
@@ -46,9 +17,9 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
     const GravityFrame gf = steer_frame_of(gravity);
     const SteerGround ground = steer_ground_of(grid, gravity);
     const auto half_of = [&reg](Entity e) { return steer_body_half(reg, e); };
-    vec3 upward{0.0f, 0.0f, 0.0f};
-    vec_axis(upward, gf.axis) = static_cast<float>(gf.upSign);
-    const auto set_wish = [](Climb& c, const vec3& wish) { c.wishVel = wish; };
+    const auto ask_drive = [&reg](Entity e, float speed) {
+        if (Climb* c = reg.try_get<Climb>(e)) c->drive = speed;
+    };
     (void)reg.storage<SteerProgress>();
     const std::uint32_t now = static_cast<std::uint32_t>(tick);
     const auto watch_off = [&reg](Entity e) {
@@ -59,7 +30,7 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         }
     };
     const auto watch = [&](Entity e, const vec3& pos, RoomId zone,
-                           SteerRank rank, float speed, float accel) {
+                           SteerRank rank, float speed) {
         SteerProgress& p = reg.get_or_emplace<SteerProgress>(e);
         if (p.zone != zone || (zone == kNoRoom && p.rank != rank)) {
             p.ref = pos;
@@ -80,12 +51,8 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         float slow = speed;
         if (c != nullptr && c->rate > 0.0f && c->rate < slow) slow = c->rate;
         if (slow <= 0.0f) return;
-        float stepSec = kProgressMetres / slow;
-        if (accel > 0.0f)
-            stepSec = kProgressMetres * 2.0f * accel <= slow * slow
-                          ? std::sqrt(2.0f * kProgressMetres / accel)
-                          : stepSec + slow / (2.0f * accel);
-        const float windowTicks = 2.0f * stepSec * static_cast<float>(kSimHz);
+        const float windowTicks =
+            2.0f * kProgressMetres / slow * static_cast<float>(kSimHz);
         p.stalled = static_cast<float>(now - p.since) > windowTicks;
         if (!p.stalled) return;
         ++out.stalled;
@@ -98,14 +65,13 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         }
         p.quitRanks |= steer_rank_bit(rank);
     };
-    auto view = reg.view<const Steer, const Transform, Climb>();
+    auto view = reg.view<const Steer, const Transform, Velocity>();
     for (auto e : view) {
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        Climb& climb = view.get<Climb>(e);
         if (locked_now<MoveLock>(reg, e, tick) && decider_of(reg, e) != Decider::None) {
             watch_off(e);
-            set_wish(climb, vec3{0.0f, 0.0f, 0.0f});
+            steer_stop(gf, view.get<Velocity>(e));
             ++out.held;
             continue;
         }
@@ -124,21 +90,13 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             ++out.foreign;
             continue;
         }
+        Velocity& vel = view.get<Velocity>(e);
         const std::size_t rank = static_cast<std::size_t>(s.rank);
+        const Climb* paceOf = reg.try_get<const Climb>(e);
         const float speed =
-            gait_speed(s.target.speed, climb.run) * climb.pace *
+            gait_speed(s.target.speed, paceOf != nullptr ? paceOf->run : 1.0f) *
+            (paceOf != nullptr ? paceOf->pace : 1.0f) *
             body_quantity(reg, e, Quantity::Speed, tick);
-        const Mass* mass = reg.try_get<const Mass>(e);
-        const float kg = mass != nullptr && mass->kg > 0.0f ? mass->kg : Mass{}.kg;
-        const float gMag =
-            length(gravity != nullptr ? gravity->at(tr.pos) : GravityField{}.global);
-        const float accel =
-            std::fmin(climb.legs, kContactFriction * kg * gMag) / kg;
-        float brake = 0.0f;
-        if (const Velocity* v = reg.try_get<const Velocity>(e); v != nullptr && accel > 0.0f) {
-            const vec3 vt = steer_tangent(gf, v->v.x, v->v.y, v->v.z);
-            brake = dot(vt, vt) / (2.0f * accel);
-        }
         if (SteerProgress* p = reg.try_get<SteerProgress>(e);
             p != nullptr && p->quitRanks != 0 &&
             steer_zone_at(zones, tr.pos) != p->quitZone) {
@@ -147,7 +105,7 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         }
         if (s.target.kind == TargetKind::Hold) {
             watch_off(e);
-            set_wish(climb, vec3{0.0f, 0.0f, 0.0f});
+            steer_stop(gf, vel);
             ++out.held;
             ++out.byRank[rank];
             continue;
@@ -159,26 +117,27 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             const float d2 = d.x * d.x + d.y * d.y + d.z * d.z;
             if (d2 <= kSteerMinBearing2) {
                 watch_off(e);
-                set_wish(climb, vec3{0.0f, 0.0f, 0.0f});
+                steer_stop(gf, vel);
                 ++out.held;
                 ++out.byRank[rank];
                 continue;
             }
             const vec3 unit = d * (1.0f / std::sqrt(d2));
-            if (steer_off_edge(ground, tr.pos, half_of(e), unit, s.target.drop, brake)) {
+            if (steer_off_edge(ground, tr.pos, half_of(e), unit, s.target.drop)) {
                 watch_off(e);
-                set_wish(climb, vec3{0.0f, 0.0f, 0.0f});
+                steer_stop(gf, vel);
                 ++out.edge;
                 ++out.byRank[rank];
                 continue;
             }
-            watch(e, tr.pos, kNoRoom, s.rank, speed, accel);
-            set_wish(climb, unit * speed);
+            watch(e, tr.pos, kNoRoom, s.rank, speed);
+            steer_write(gf, vel, unit, speed);
+            ask_drive(e, speed);
             ++out.led;
             ++out.byRank[rank];
             continue;
         }
-        watch(e, tr.pos, s.target.zone, s.rank, speed, accel);
+        watch(e, tr.pos, s.target.zone, s.rank, speed);
         const int cx = cell_of_metres(tr.pos.x);
         const int cy = cell_of_metres(tr.pos.y);
         const int cz = cell_of_metres(tr.pos.z);
@@ -188,9 +147,9 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
                 ? SteerStep{vec3{0.0f, 0.0f, 0.0f}, SteerFail::NoRoute}
                 : steer_to_zone(zones, gf, ground, tr.pos, half_of(e), cx, cy,
                                 cz, from, s.target.zone, steer_climbs(reg, e),
-                                s.target.drop, brake);
+                                s.target.drop);
         if (st.fail == SteerFail::Edge) {
-            set_wish(climb, vec3{0.0f, 0.0f, 0.0f});
+            steer_stop(gf, vel);
             ++out.edge;
             ++out.byRank[rank];
             continue;
@@ -200,18 +159,16 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             continue;
         }
         if (st.up) {
-            set_wish(climb, upward * speed);
+            steer_stop(gf, vel);
+            if (Climb* c = reg.try_get<Climb>(e)) c->up = true;
+            ask_drive(e, speed);
             ++out.climbUp;
             ++out.led;
             ++out.byRank[rank];
             continue;
         }
-        float legSpeed = speed;
-        if (accel > 0.0f) {
-            const float gap = turn_gap(zones, gf, tr.pos, st, s.target.zone);
-            if (gap > 0.0f) legSpeed = motor_speed(gap, kSimDt, accel, speed);
-        }
-        set_wish(climb, st.dir * legSpeed);
+        steer_write(gf, vel, st.dir, speed);
+        ask_drive(e, speed);
         ++out.led;
         ++out.byRank[rank];
     }
