@@ -54,7 +54,7 @@ footstep. У каждого твёрдого вещества он обязан 
 бьётся). Генератор пишет `kMaterialImpact` так же, как `kMaterialStep`.
 
 Взрыв называет вещество-наполнитель: столбец `blast_sound` — имя строки с `ref_j`. У
-вещества с `blast_g_per_kg` > 0 обязателен, у прочих пуст. Таблица — `kMaterialBlast`.
+вещества с `blast_mps` > 0 обязателен, у прочих пуст. Таблица — `kMaterialBlast`.
 
     python tools/gen_sound_table.py
 """
@@ -247,12 +247,12 @@ def main():
         impact = (m.get("impact") or "").strip()
         blast = (m.get("blast_sound") or "").strip()
         try:
-            explosive = float(m["blast_g_per_kg"] or 0) > 0.0
+            explosive = float(m["blast_mps"] or 0) > 0.0
         except ValueError:
-            die("materials.csv %s: blast_g_per_kg must be a number" % name)
+            die("materials.csv %s: blast_mps must be a number" % name)
         if not explosive:
             if blast:
-                die("materials.csv %s: blast_sound %r without blast_g_per_kg — нечему взрываться"
+                die("materials.csv %s: blast_sound %r without blast_mps — нечему взрываться"
                     % (name, blast))
             blasts.append((name, None))
         else:

@@ -126,9 +126,6 @@ RpgStats random_rpg(std::uint8_t level, std::uint32_t seed);
 inline constexpr std::uint16_t kHeavyWeaponCooldownMs = 650;
 std::uint16_t heavy_cooldown_e3(std::uint16_t heavyE3, std::uint16_t baseCooldownMs);
 
-std::int16_t melee_damage(const RpgStats& r, ItemId weaponId,
-                          std::int16_t weaponDamage, std::uint16_t meleeE3);
-
 std::uint32_t xp_for_npc_kill(const RpgStats& victim);
 
 struct XpAward {

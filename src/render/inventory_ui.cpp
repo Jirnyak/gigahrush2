@@ -668,16 +668,14 @@ void draw_equip_comparison(const ItemSlot& hovered, const game::Inventory& ownIn
     const game::MeleeDef* hm = game::melee_for_item(hovered.item);
     const game::MeleeDef* cm = game::melee_for_item(cur.item);
     if (hr || cr || hm || cm) {
-        const float hdps = hr ? game::ranged_dps(*hr)
-                              : (hm && hm->cooldownMs > 0u
-                                     ? static_cast<float>(hm->energyJ) * 1000.0f /
-                                           static_cast<float>(hm->cooldownMs)
-                                     : 0.0f);
-        const float cdps = cr ? game::ranged_dps(*cr)
-                              : (cm && cm->cooldownMs > 0u
-                                     ? static_cast<float>(cm->energyJ) * 1000.0f /
-                                           static_cast<float>(cm->cooldownMs)
-                                     : 0.0f);
+        auto melee_dps = [](game::ItemId it, const game::MeleeDef* m) {
+            if (m == nullptr || m->cooldownMs == 0u) return 0.0f;
+            const float v = game::proj_speed_mps(m->speedDmps);
+            return 0.5f * static_cast<float>(game::item_def(it).massG) * 0.001f * v * v *
+                   1000.0f / static_cast<float>(m->cooldownMs);
+        };
+        const float hdps = hr ? game::ranged_dps(*hr) : melee_dps(hovered.item, hm);
+        const float cdps = cr ? game::ranged_dps(*cr) : melee_dps(cur.item, cm);
         const float diff = hdps - cdps;
         if (std::fabs(diff) >= 0.5f) {
             ImGui::TextColored(diff > 0.0f ? crt::kPhosphor : crt::kDanger,
@@ -741,25 +739,26 @@ void draw_item_ttx(const ItemSlot& s, const game::Inventory& ownInv,
         if (!game::ranged_is_thrown(id)) {
             const double cdSec = static_cast<double>(r->cooldownMs) * 0.001;
             const double spd = static_cast<double>(game::proj_speed_mps(r->projSpeedDmps));
+            const unsigned pelletHp = static_cast<unsigned>(game::hp_of_energy(
+                0.5f * static_cast<float>(
+                           game::prop_def(static_cast<game::PropId>(r->projProp)).massG) *
+                0.001f * static_cast<float>(spd * spd)));
             if (r->pellets > 1u) {
                 if (compact)
-                    ImGui::TextColored(crt::kText, "Урон: %u×%u | Темп: %.2f с",
-                                       static_cast<unsigned>(game::hp_of_energy(static_cast<float>(r->energyJ))),
+                    ImGui::TextColored(crt::kText, "Урон: %u×%u | Темп: %.2f с", pelletHp,
                                        static_cast<unsigned>(r->pellets), cdSec);
                 else
                     ImGui::TextColored(
                         crt::kText,
-                        "Урон: %u×%u | Темп: %.2f с | Пуля: %.0f м/с",
-                        static_cast<unsigned>(game::hp_of_energy(static_cast<float>(r->energyJ))),
+                        "Урон: %u×%u | Темп: %.2f с | Пуля: %.0f м/с", pelletHp,
                         static_cast<unsigned>(r->pellets), cdSec, spd);
             } else {
                 if (compact)
-                    ImGui::TextColored(crt::kText, "Урон: %u | Темп: %.2f с",
-                                       static_cast<unsigned>(game::hp_of_energy(static_cast<float>(r->energyJ))), cdSec);
+                    ImGui::TextColored(crt::kText, "Урон: %u | Темп: %.2f с", pelletHp, cdSec);
                 else
                     ImGui::TextColored(
-                        crt::kText, "Урон: %u | Темп: %.2f с | Пуля: %.0f м/с",
-                        static_cast<unsigned>(game::hp_of_energy(static_cast<float>(r->energyJ))), cdSec, spd);
+                        crt::kText, "Урон: %u | Темп: %.2f с | Пуля: %.0f м/с", pelletHp, cdSec,
+                        spd);
             }
             const std::uint16_t mag = game::charge_of(s);
             const double reloadSec = static_cast<double>(r->reloadMs) * 0.001;
@@ -792,17 +791,15 @@ void draw_item_ttx(const ItemSlot& s, const game::Inventory& ownInv,
         }
     } else if (const game::MeleeDef* m = game::melee_for_item(id)) {
         const double reach = static_cast<double>(m->reachMm) * 0.001;
-        const double knock = static_cast<double>(m->knockbackMm) * 0.001;
         const double cdSec = static_cast<double>(m->cooldownMs) * 0.001;
+        const float sv = game::proj_speed_mps(m->speedDmps);
+        const unsigned hp = static_cast<unsigned>(
+            game::hp_of_energy(0.5f * static_cast<float>(d.massG) * 0.001f * sv * sv));
         if (compact)
-            ImGui::TextColored(
-                crt::kText, "Урон: %u | Дальн.: %.1f м | Отброс: %.2f м",
-                static_cast<unsigned>(game::hp_of_energy(static_cast<float>(m->energyJ))), reach, knock);
+            ImGui::TextColored(crt::kText, "Урон: %u | Дальн.: %.1f м", hp, reach);
         else
-            ImGui::TextColored(
-                crt::kText,
-                "Урон: %u | Дальн.: %.1f м | Отброс: %.2f м | Замах: %.2f с",
-                static_cast<unsigned>(game::hp_of_energy(static_cast<float>(m->energyJ))), reach, knock, cdSec);
+            ImGui::TextColored(crt::kText, "Урон: %u | Дальн.: %.1f м | Замах: %.2f с", hp,
+                               reach, cdSec);
     }
 
     const game::VerbId verb = game::serve_item_verb(id);

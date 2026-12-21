@@ -1229,7 +1229,7 @@ bool cmd_prop(ConsoleContext& ctx, int argc, const char* const* argv,
                       prop_id_str(id), static_cast<double>(at.x),
                       static_cast<double>(at.y), static_cast<double>(at.z),
                       interact_valid(iid) ? " [навес]" : "",
-                      prop_blast_eq_g(d) > 0
+                      prop_blast_mps(d) > 0.0f
                           ? " [CHARGE]"
                           : (prop_has_filling(d) ? " [VESSEL]" : ""));
     return true;
@@ -2004,7 +2004,7 @@ bool mat_matches_filter(CellType i, const char* filter) {
     if (text_eq(filter, "emit"))   return material_emits_light(i);
     if (text_eq(filter, "transp")) return material_passes_light(i);
     if (text_eq(filter, "hazard")) return kMatDamageHps[i] > 0.0f;
-    if (text_eq(filter, "blast"))  return kMatBlastGPerKg[i] > 0.0f;
+    if (text_eq(filter, "blast"))  return kMatBlastMps[i] > 0.0f;
     return false;
 }
 
@@ -2053,7 +2053,7 @@ bool cmd_materials(ConsoleContext&, int argc, const char* const* argv,
             if (material_emits_light(i)) ++emitN;
             if (material_passes_light(i)) ++transpN;
             if (kMatDamageHps[i] > 0.0f) ++dmgN;
-            if (kMatBlastGPerKg[i] > 0.0f) ++blastN;
+            if (kMatBlastMps[i] > 0.0f) ++blastN;
         }
         if (out && cap)
             std::snprintf(out, cap,
@@ -2120,10 +2120,10 @@ bool cmd_materials(ConsoleContext&, int argc, const char* const* argv,
                             " dmg=%.0f/s(ch%u)",
                             static_cast<double>(kMatDamageHps[id]),
                             static_cast<std::uint32_t>(kMatDamageChannel[id]));
-    if (kMatBlastGPerKg[id] > 0.0f && at > 0 && static_cast<std::size_t>(at) < cap)
+    if (kMatBlastMps[id] > 0.0f && at > 0 && static_cast<std::size_t>(at) < cap)
         at += std::snprintf(out + at, cap - static_cast<std::size_t>(at),
-                            " blast=%.1fg/kg->%s",
-                            static_cast<double>(kMatBlastGPerKg[id]),
+                            " blast=%.1fm/s->%s",
+                            static_cast<double>(kMatBlastMps[id]),
                             kMatNames[material_blast_product(id)]);
     if (kMatDetachProduct[id] != id && at > 0 && static_cast<std::size_t>(at) < cap)
         std::snprintf(out + at, cap - static_cast<std::size_t>(at),

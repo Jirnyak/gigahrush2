@@ -70,6 +70,10 @@ CHANNEL = {
 NO_CHANNEL = 0xFF
 
 
+# объём атома (субвокселя 0.25 м) — тот же, что kVoxelSize³ ядра
+ATOM_M3 = 0.25 ** 3
+
+
 def die(msg):
     sys.stderr.write("gen_material_table: %s\n" % msg)
     sys.exit(1)
@@ -197,7 +201,6 @@ def main():
             die("row %d (%s): sigma %.4f outside [0, 1)" % (i, r["name"], sigma))
         mats.append({
             "id": i, "name": r["name"],
-            "hardness": int(r["hardness"]),
             "albedo": (fnum(r, "albedo_r", i, 0, 1), fnum(r, "albedo_g", i, 0, 1),
                        fnum(r, "albedo_b", i, 0, 1)),
             "tex": texId, "fam": fam, "cv": cv, "sigma": sigma, "src": src,
@@ -208,6 +211,7 @@ def main():
             "bump": fnum(r, "bump_scale", i, 0),
             "roughness": fnum(r, "roughness", i, 0.05, 0.98),
             "density": fnum(r, "density_kg_m3", i, 0),
+            "chip_mps": fnum(r, "chip_mps", i, 0.0, 1000.0),
             "emissive_e3": int(fnum(r, "emissive_e3", i, 0, 4000)),
             "light_radius_mm": int(fnum(r, "light_radius_mm", i, 0, 65535)),
             "light_intensity_e3": int(fnum(r, "light_intensity_e3", i, 0, 65535)),
@@ -247,10 +251,14 @@ def main():
         if dmg_mhps(mats[-1]) * 512 > 0xFFFFFFFF:
             die("row %d (%s): dmg_hps %s overflows the u32 page sum (512 atoms x mHP/s)"
                 % (i, r["name"], dmgHps))
-        # ЭНЕРГИЯ ВЗРЫВА — граммы тротилового эквивалента на КИЛОГРАММ материала
-        # (владелец 2026-12-01: количество наполнения — в кг, атомы — лишь квант
-        # пролива). Тротил — 1000 по определению; у прочих — баланс.
-        mats[-1]["blast_g_per_kg"] = fnum(r, "blast_g_per_kg", i, 0.0, 100000.0)
+        # Твёрдость в джоулях на атом — производная скорости скола: ½·m_атома·v²
+        mats[-1]["hardness"] = min(65535, int(round(
+            0.5 * mats[-1]["density"] * ATOM_M3 * mats[-1]["chip_mps"] ** 2)))
+        if mats[-1]["chip_mps"] > 0.0 and mats[-1]["hardness"] == 0:
+            die("row %d (%s): chip_mps %g gives 0 J per atom"
+                % (i, r["name"], mats[-1]["chip_mps"]))
+        # Скорость продуктов взрыва, м/с: энергия наполнения ½·m·v², импульс m·v
+        mats[-1]["blast_mps"] = fnum(r, "blast_mps", i, 0.0, 10000.0)
         if (mats[-1]["light_radius_mm"] == 0) != (mats[-1]["light_intensity_e3"] == 0):
             die("row %d (%s): light_radius_mm and light_intensity_e3 must be "
                 "both zero or both set" % (i, r["name"]))
@@ -285,7 +293,7 @@ def main():
     # ПОСЛЕ карва). Не правило автомата, а событие CPU: дверь уничтожения
     # пропа в миг взрыва превращает всё наполнение по этой строке и льёт
     # продукт уже после карва того же взрыва. Закон: материал с энергией
-    # (blast_g_per_kg > 0) обязан иметь ровно одну строку blast — энергия без
+    # (blast_mps > 0) обязан иметь ровно одну строку blast — энергия без
     # продукта не определена; строка у материала без энергии мертва.
     # Продукт — воздух или текучее: пролив пишет атомы без маски, а твёрдое
     # без маски ломает инвариант геометрии. Времени у взрыва нет (мгновенно) —
@@ -307,8 +315,8 @@ def main():
             die("transitions.csv:%d: blast мгновенен и без условия — by и "
                 "time_s пусты" % line)
         src, dst = mats[id_by_name[fr]], mats[id_by_name[to]]
-        if src["blast_g_per_kg"] <= 0:
-            die("transitions.csv:%d: %s без энергии (blast_g_per_kg = 0) — "
+        if src["blast_mps"] <= 0:
+            die("transitions.csv:%d: %s без энергии (blast_mps = 0) — "
                 "строка blast мертва" % (line, fr))
         if dst["id"] != 0 and not is_mobile(dst):
             die("transitions.csv:%d: продукт взрыва %s твёрд — пролив пишет "
@@ -319,10 +327,10 @@ def main():
             die("transitions.csv:%d: у %s вторая строка blast" % (line, fr))
         blastTo[src["id"]] = dst["id"]
     for m in mats:
-        if m["blast_g_per_kg"] > 0 and blastTo[m["id"]] == m["id"]:
-            die("material %s: blast_g_per_kg = %g без строки blast в "
+        if m["blast_mps"] > 0 and blastTo[m["id"]] == m["id"]:
+            die("material %s: blast_mps = %g без строки blast в "
                 "transitions.csv — продукт взрыва не определён"
-                % (m["name"], m["blast_g_per_kg"]))
+                % (m["name"], m["blast_mps"]))
 
     detachTo = {m["id"]: m["id"] for m in mats}
     for k, r in enumerate(trRows):
@@ -412,7 +420,7 @@ consteval CellType material_row(const char* name) {
         fh.write(gen_header("props"))
         fh.write("""//
 // Physical material properties — the SIMULATION side of the vocabulary.
-// Hardness is the integer resistance a hit's `power` is rolled against
+// Hardness is joules per atom, ½·m_atom·v² of the row's chip speed, the resistance a hit's `power` is rolled against
 // ([destruct.h]): power == hardness removes the sub-voxel with certainty,
 // power == hardness/2 with probability 1/2, down to hardness/4; below that
 // nothing (endurance threshold, kCarveEnduranceInv). 0 = removed by any
@@ -424,7 +432,7 @@ consteval CellType material_row(const char* name) {
 
 namespace giga {
 
-// Indexed by CellType. Scale anchored on concrete = 256 ([jirnyak.md] §1).
+// Indexed by CellType.
 inline constexpr std::uint16_t kMatHardness[kMatCount] = {
 """)
         vals = ["%d" % m["hardness"] for m in mats]
@@ -576,16 +584,13 @@ inline std::uint32_t material_damage_mhps(CellType t) {
     return t < kMatCount ? kMatDamageMhps[t] : 0u;
 }
 
-// ЭНЕРГИЯ ВЗРЫВА МАТЕРИАЛА (CANON S16, «всё — материя»): граммы тротилового
-// эквивалента на КИЛОГРАММ (`blast_g_per_kg` data/materials.csv; тротил — 1000
-// по определению, прочие — баланс). Количество — свойство модели в кг
-// (props.csv `fill_kg`): граната 0.06 кг тротила = 60 г, бочка 160 кг топлива
-// × 0.94 = 150 г.
-inline constexpr float kMatBlastGPerKg[kMatCount] = {
-%(blast_g_per_kg)s};
+// Скорость продуктов взрыва, м/с (`blast_mps` data/materials.csv): масса
+// наполнения модели (props.csv `fill_kg`) разлетается с ней — E = ½·m·v², p = m·v.
+inline constexpr float kMatBlastMps[kMatCount] = {
+%(blast_mps)s};
 
-inline float material_blast_g_per_kg(CellType t) {
-    return t < kMatCount ? kMatBlastGPerKg[t] : 0.0f;
+inline float material_blast_mps(CellType t) {
+    return t < kMatCount ? kMatBlastMps[t] : 0.0f;
 }
 
 // ПРОДУКТ ВЗРЫВА (строка when=blast data/transitions.csv): во что превращается
@@ -642,7 +647,7 @@ inline std::uint16_t material_sight_att_e3(CellType t) {
             "dmg_channel": elements(mats, ["%d" % m["dmg_channel"] for m in mats], names),
             "dmg_hps": elements(mats, ["%.3ff" % m["dmg_hps"] for m in mats], names),
             "dmg_mhps": elements(mats, ["%du" % dmg_mhps(m) for m in mats], names),
-            "blast_g_per_kg": elements(mats, ["%.4ff" % m["blast_g_per_kg"] for m in mats], names),
+            "blast_mps": elements(mats, ["%.1ff" % m["blast_mps"] for m in mats], names),
             "blast_product": elements(mats, ["%d" % blastTo[m["id"]] for m in mats], names),
             "albedo_r": elements(mats, ["%.3ff" % m["albedo"][0] for m in mats], names),
             "albedo_g": elements(mats, ["%.3ff" % m["albedo"][1] for m in mats], names),
@@ -814,7 +819,7 @@ const uint kMaterialCsvRows = %du;
         # владельца 2026-08-25: первая калибровка «газ-секунда» была на
         # порядок вялее — брызги должны быть конечны ощутимо).
         # Воздух (материал 0) — вытесняемая пустота, не истаивает.
-        kSubVolume = 0.25 ** 3
+        kSubVolume = ATOM_M3
         kGasRefDensity = 3.0
         kLoneGasLifeSubsteps = SUBSTEP_HZ / 10.0
         loneC = kGasRefDensity * kSubVolume / kLoneGasLifeSubsteps

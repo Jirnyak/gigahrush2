@@ -27,8 +27,6 @@ constexpr bool has_flag(std::uint32_t set, AiFlag bit) noexcept {
 
 enum class MobPackMode : std::uint8_t { Loner = 0, Crowd, Territorial, Roamer, Count };
 
-enum class ProjType : std::uint8_t { Bullet = 0, Web, Grenade, Count };
-
 inline constexpr std::size_t kMobActsMax = 3;
 inline constexpr ActionId kNoMobAct = static_cast<ActionId>(kActionCount);
 inline constexpr std::uint8_t kMobNoSilhouette = 0xFFu;
@@ -38,7 +36,7 @@ inline constexpr std::uint8_t kMobNoSilhouette = 0xFFu;
 struct MobDef {
     std::uint32_t aiFlags;         //  0  AiFlag bitmask
     std::uint16_t hp;              //  4  8..1000
-    std::uint16_t energyJ;         //  6  энергия удара, Дж
+    std::uint16_t strikeDmps;      //  6  скорость удара руки, дм/с
     std::uint16_t speedMmps;       //  8  м/с * 1000 (мм/с), 0..17000
     std::uint16_t attackCdMs;      // 10  seconds * 1000, 240..3800
     std::uint16_t meleeReachMm;    // 12  м * 1000 (мм), 2100..3100
@@ -65,6 +63,7 @@ struct MobDef {
     std::uint16_t visE3;
     std::uint16_t widthMm;
     std::uint16_t heightMm;
+    std::uint8_t projProp;         // 50  строка props.csv снаряда, 255 — не стреляет
 };
 static_assert(sizeof(MobDef) == 52, "MobDef: 52 байта");
 static_assert(offsetof(MobDef, massG) == 32 && offsetof(MobDef, lootProfile) == 36,

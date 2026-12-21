@@ -3,7 +3,7 @@
 // `source_rules` ctest fails on drift.
 //
 // Physical material properties — the SIMULATION side of the vocabulary.
-// Hardness is the integer resistance a hit's `power` is rolled against
+// Hardness is joules per atom, ½·m_atom·v² of the row's chip speed, the resistance a hit's `power` is rolled against
 // ([destruct.h]): power == hardness removes the sub-voxel with certainty,
 // power == hardness/2 with probability 1/2, down to hardness/4; below that
 // nothing (endurance threshold, kCarveEnduranceInv). 0 = removed by any
@@ -15,10 +15,10 @@
 
 namespace giga {
 
-// Indexed by CellType. Scale anchored on concrete = 256 ([jirnyak.md] §1).
+// Indexed by CellType.
 inline constexpr std::uint16_t kMatHardness[kMatCount] = {
     0    ,  //  0 air
-    256  ,  //  1 concrete
+    257  ,  //  1 concrete
     64   ,  //  2 soil
     96   ,  //  3 water
     192  ,  //  4 slab_tan
@@ -37,7 +37,7 @@ inline constexpr std::uint16_t kMatHardness[kMatCount] = {
     96   ,  // 17 glass
     0    ,  // 18 toxic_gas
     224  ,  // 19 asphalt
-    384  ,  // 20 door_steel
+    385  ,  // 20 door_steel
     65535,  // 21 door_hermetic
     96   ,  // 22 urine
     96   ,  // 23 acid
@@ -58,11 +58,11 @@ inline constexpr std::uint16_t kMatHardness[kMatCount] = {
     40   ,  // 38 rubber
     16   ,  // 39 skin
     224  ,  // 40 brick
-    240  ,  // 41 terrazzo
+    241  ,  // 41 terrazzo
     208  ,  // 42 dirty_concrete
     88   ,  // 43 ceramic_tile
     14   ,  // 44 burlap
-    256  ,  // 45 painted_concrete
+    257  ,  // 45 painted_concrete
     40   ,  // 46 painted_wood
     40   ,  // 47 rubber_floor
     112  ,  // 48 asbestos_slate
@@ -71,8 +71,8 @@ inline constexpr std::uint16_t kMatHardness[kMatCount] = {
     32   ,  // 51 rubble_concrete
     8    ,  // 52 rubble_soil
     24   ,  // 53 rubble_slab_tan
-    8191 ,  // 54 rubble_door
-    8191 ,  // 55 rubble_hub_pad
+    8194 ,  // 54 rubble_door
+    8188 ,  // 55 rubble_hub_pad
     8    ,  // 56 rubble_plaster
     8    ,  // 57 rubble_parquet
     16   ,  // 58 rubble_shop_shutter
@@ -85,7 +85,7 @@ inline constexpr std::uint16_t kMatHardness[kMatCount] = {
     12   ,  // 65 rubble_glass
     28   ,  // 66 rubble_asphalt
     48   ,  // 67 rubble_door_steel
-    8191 ,  // 68 rubble_door_hermetic
+    8194 ,  // 68 rubble_door_hermetic
     8    ,  // 69 rubble_tnt
     8    ,  // 70 rubble_wood
     8    ,  // 71 rubble_fabric
@@ -1511,106 +1511,103 @@ inline std::uint32_t material_damage_mhps(CellType t) {
     return t < kMatCount ? kMatDamageMhps[t] : 0u;
 }
 
-// ЭНЕРГИЯ ВЗРЫВА МАТЕРИАЛА (CANON S16, «всё — материя»): граммы тротилового
-// эквивалента на КИЛОГРАММ (`blast_g_per_kg` data/materials.csv; тротил — 1000
-// по определению, прочие — баланс). Количество — свойство модели в кг
-// (props.csv `fill_kg`): граната 0.06 кг тротила = 60 г, бочка 160 кг топлива
-// × 0.94 = 150 г.
-inline constexpr float kMatBlastGPerKg[kMatCount] = {
-    0.0000f   ,  //  0 air
-    0.0000f   ,  //  1 concrete
-    0.0000f   ,  //  2 soil
-    0.0000f   ,  //  3 water
-    0.0000f   ,  //  4 slab_tan
-    0.0000f   ,  //  5 door
-    0.0000f   ,  //  6 hub_pad
-    0.0000f   ,  //  7 plaster
-    0.0000f   ,  //  8 parquet
-    0.0000f   ,  //  9 shop_shutter
-    0.0000f   ,  // 10 lino
-    0.0000f   ,  // 11 factory_wall
-    0.0000f   ,  // 12 tread
-    0.0000f   ,  // 13 rust
-    0.0000f   ,  // 14 rubble
-    0.0000f   ,  // 15 pipe_metal
-    0.0000f   ,  // 16 neon_tube
-    0.0000f   ,  // 17 glass
-    0.0000f   ,  // 18 toxic_gas
-    0.0000f   ,  // 19 asphalt
-    0.0000f   ,  // 20 door_steel
-    0.0000f   ,  // 21 door_hermetic
-    0.0000f   ,  // 22 urine
-    0.0000f   ,  // 23 acid
-    0.0000f   ,  // 24 smoke
-    0.0000f   ,  // 25 blood
-    0.0000f   ,  // 26 fire
-    0.9400f   ,  // 27 fuel
-    1000.0000f,  // 28 tnt
-    0.0000f   ,  // 29 wood
-    0.0000f   ,  // 30 fabric
-    0.0000f   ,  // 31 ceramic
-    0.0000f   ,  // 32 plastic
-    0.0000f   ,  // 33 tin
-    12.0000f  ,  // 34 methane
-    0.0000f   ,  // 35 alcohol
-    0.0000f   ,  // 36 napalm
-    0.0000f   ,  // 37 flesh
-    0.0000f   ,  // 38 rubber
-    0.0000f   ,  // 39 skin
-    0.0000f   ,  // 40 brick
-    0.0000f   ,  // 41 terrazzo
-    0.0000f   ,  // 42 dirty_concrete
-    0.0000f   ,  // 43 ceramic_tile
-    0.0000f   ,  // 44 burlap
-    0.0000f   ,  // 45 painted_concrete
-    0.0000f   ,  // 46 painted_wood
-    0.0000f   ,  // 47 rubber_floor
-    0.0000f   ,  // 48 asbestos_slate
-    0.0000f   ,  // 49 white_ceramic_tile
-    0.0000f   ,  // 50 wallpaper
-    0.0000f   ,  // 51 rubble_concrete
-    0.0000f   ,  // 52 rubble_soil
-    0.0000f   ,  // 53 rubble_slab_tan
-    0.0000f   ,  // 54 rubble_door
-    0.0000f   ,  // 55 rubble_hub_pad
-    0.0000f   ,  // 56 rubble_plaster
-    0.0000f   ,  // 57 rubble_parquet
-    0.0000f   ,  // 58 rubble_shop_shutter
-    0.0000f   ,  // 59 rubble_lino
-    0.0000f   ,  // 60 rubble_factory_wall
-    0.0000f   ,  // 61 rubble_tread
-    0.0000f   ,  // 62 rubble_rust
-    0.0000f   ,  // 63 rubble_pipe_metal
-    0.0000f   ,  // 64 rubble_neon_tube
-    0.0000f   ,  // 65 rubble_glass
-    0.0000f   ,  // 66 rubble_asphalt
-    0.0000f   ,  // 67 rubble_door_steel
-    0.0000f   ,  // 68 rubble_door_hermetic
-    1000.0000f,  // 69 rubble_tnt
-    0.0000f   ,  // 70 rubble_wood
-    0.0000f   ,  // 71 rubble_fabric
-    0.0000f   ,  // 72 rubble_ceramic
-    0.0000f   ,  // 73 rubble_plastic
-    0.0000f   ,  // 74 rubble_tin
-    0.0000f   ,  // 75 rubble_flesh
-    0.0000f   ,  // 76 rubble_rubber
-    0.0000f   ,  // 77 rubble_skin
-    0.0000f   ,  // 78 rubble_brick
-    0.0000f   ,  // 79 rubble_terrazzo
-    0.0000f   ,  // 80 rubble_dirty_concrete
-    0.0000f   ,  // 81 rubble_ceramic_tile
-    0.0000f   ,  // 82 rubble_burlap
-    0.0000f   ,  // 83 rubble_painted_concrete
-    0.0000f   ,  // 84 rubble_painted_wood
-    0.0000f   ,  // 85 rubble_rubber_floor
-    0.0000f   ,  // 86 rubble_asbestos_slate
-    0.0000f   ,  // 87 rubble_white_ceramic_tile
-    0.0000f   ,  // 88 rubble_wallpaper
-    0.0000f      // 89 samosbor_fog
+// Скорость продуктов взрыва, м/с (`blast_mps` data/materials.csv): масса
+// наполнения модели (props.csv `fill_kg`) разлетается с ней — E = ½·m·v², p = m·v.
+inline constexpr float kMatBlastMps[kMatCount] = {
+    0.0f   ,  //  0 air
+    0.0f   ,  //  1 concrete
+    0.0f   ,  //  2 soil
+    0.0f   ,  //  3 water
+    0.0f   ,  //  4 slab_tan
+    0.0f   ,  //  5 door
+    0.0f   ,  //  6 hub_pad
+    0.0f   ,  //  7 plaster
+    0.0f   ,  //  8 parquet
+    0.0f   ,  //  9 shop_shutter
+    0.0f   ,  // 10 lino
+    0.0f   ,  // 11 factory_wall
+    0.0f   ,  // 12 tread
+    0.0f   ,  // 13 rust
+    0.0f   ,  // 14 rubble
+    0.0f   ,  // 15 pipe_metal
+    0.0f   ,  // 16 neon_tube
+    0.0f   ,  // 17 glass
+    0.0f   ,  // 18 toxic_gas
+    0.0f   ,  // 19 asphalt
+    0.0f   ,  // 20 door_steel
+    0.0f   ,  // 21 door_hermetic
+    0.0f   ,  // 22 urine
+    0.0f   ,  // 23 acid
+    0.0f   ,  // 24 smoke
+    0.0f   ,  // 25 blood
+    0.0f   ,  // 26 fire
+    88.7f  ,  // 27 fuel
+    2892.7f,  // 28 tnt
+    0.0f   ,  // 29 wood
+    0.0f   ,  // 30 fabric
+    0.0f   ,  // 31 ceramic
+    0.0f   ,  // 32 plastic
+    0.0f   ,  // 33 tin
+    316.9f ,  // 34 methane
+    0.0f   ,  // 35 alcohol
+    0.0f   ,  // 36 napalm
+    0.0f   ,  // 37 flesh
+    0.0f   ,  // 38 rubber
+    0.0f   ,  // 39 skin
+    0.0f   ,  // 40 brick
+    0.0f   ,  // 41 terrazzo
+    0.0f   ,  // 42 dirty_concrete
+    0.0f   ,  // 43 ceramic_tile
+    0.0f   ,  // 44 burlap
+    0.0f   ,  // 45 painted_concrete
+    0.0f   ,  // 46 painted_wood
+    0.0f   ,  // 47 rubber_floor
+    0.0f   ,  // 48 asbestos_slate
+    0.0f   ,  // 49 white_ceramic_tile
+    0.0f   ,  // 50 wallpaper
+    0.0f   ,  // 51 rubble_concrete
+    0.0f   ,  // 52 rubble_soil
+    0.0f   ,  // 53 rubble_slab_tan
+    0.0f   ,  // 54 rubble_door
+    0.0f   ,  // 55 rubble_hub_pad
+    0.0f   ,  // 56 rubble_plaster
+    0.0f   ,  // 57 rubble_parquet
+    0.0f   ,  // 58 rubble_shop_shutter
+    0.0f   ,  // 59 rubble_lino
+    0.0f   ,  // 60 rubble_factory_wall
+    0.0f   ,  // 61 rubble_tread
+    0.0f   ,  // 62 rubble_rust
+    0.0f   ,  // 63 rubble_pipe_metal
+    0.0f   ,  // 64 rubble_neon_tube
+    0.0f   ,  // 65 rubble_glass
+    0.0f   ,  // 66 rubble_asphalt
+    0.0f   ,  // 67 rubble_door_steel
+    0.0f   ,  // 68 rubble_door_hermetic
+    2892.7f,  // 69 rubble_tnt
+    0.0f   ,  // 70 rubble_wood
+    0.0f   ,  // 71 rubble_fabric
+    0.0f   ,  // 72 rubble_ceramic
+    0.0f   ,  // 73 rubble_plastic
+    0.0f   ,  // 74 rubble_tin
+    0.0f   ,  // 75 rubble_flesh
+    0.0f   ,  // 76 rubble_rubber
+    0.0f   ,  // 77 rubble_skin
+    0.0f   ,  // 78 rubble_brick
+    0.0f   ,  // 79 rubble_terrazzo
+    0.0f   ,  // 80 rubble_dirty_concrete
+    0.0f   ,  // 81 rubble_ceramic_tile
+    0.0f   ,  // 82 rubble_burlap
+    0.0f   ,  // 83 rubble_painted_concrete
+    0.0f   ,  // 84 rubble_painted_wood
+    0.0f   ,  // 85 rubble_rubber_floor
+    0.0f   ,  // 86 rubble_asbestos_slate
+    0.0f   ,  // 87 rubble_white_ceramic_tile
+    0.0f   ,  // 88 rubble_wallpaper
+    0.0f      // 89 samosbor_fog
 };
 
-inline float material_blast_g_per_kg(CellType t) {
-    return t < kMatCount ? kMatBlastGPerKg[t] : 0.0f;
+inline float material_blast_mps(CellType t) {
+    return t < kMatCount ? kMatBlastMps[t] : 0.0f;
 }
 
 // ПРОДУКТ ВЗРЫВА (строка when=blast data/transitions.csv): во что превращается

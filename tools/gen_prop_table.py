@@ -290,7 +290,7 @@ BODY_H = """// POD model row. shape is the PropShape ordinal (render/prop_mesh.h
 // Модель держит геометрию, материал оболочки (`matId`) и наполнение
 // (`fillMatId`, `fillG` — ГРАММЫ, эпик «всё — материя»; владелец 2026-12-01:
 // «количество — в кг, атомы выводятся»). Взрыв = свойство наполнения
-// (кг × `material_blast_g_per_kg`), атомы — лишь квант пролива.
+// (кг наполнения со скоростью `material_blast_mps`), атомы — лишь квант пролива.
 // Layout is explicit: 2 x uint32, 4 x uint8, 3 x uint16, 2 x uint8 = 20 bytes.
 struct PropDef {
     std::uint32_t massG;            // 0  universal mass, GRAMS ([ecs] Mass)
@@ -326,12 +326,9 @@ inline std::uint16_t prop_fill_atoms(const PropDef& d) {
     return static_cast<std::uint16_t>(n < 1.0f ? 1.0f : (n > 65535.0f ? 65535.0f : n));
 }
 
-// Тротиловый эквивалент наполнения, граммы: кг × энергия строки материала.
-inline std::uint16_t prop_blast_eq_g(const PropDef& d) {
-    if (!prop_has_filling(d)) return 0u;
-    const float eq = static_cast<float>(d.fillG) * 0.001f *
-                     material_blast_g_per_kg(d.fillMatId) + 0.5f;
-    return static_cast<std::uint16_t>(eq > 65535.0f ? 65535.0f : eq);
+// Скорость продуктов взрыва наполнения, м/с; 0 — модель не взрывается.
+inline float prop_blast_mps(const PropDef& d) {
+    return prop_has_filling(d) ? material_blast_mps(d.fillMatId) : 0.0f;
 }
 
 

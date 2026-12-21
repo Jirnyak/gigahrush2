@@ -89,16 +89,13 @@ def main():
     item_stack = {r["id"]: int((r.get("stack_max") or "1").strip() or "1") for r in items}
     item_dur = {r["id"]: (r.get("durability") or "").strip() for r in items}
     item_prop = {r["id"]: (r.get("prop") or "").strip() for r in items}
-    item_mass_g = {r["id"]: float((r.get("mass_g") or "0").strip() or "0") for r in items}
 
-    # props.csv — для резолюции «метательное → проп-заряд» (thrownPropId).
-    # Индекс нулевой (PropId — прямой индекс таблицы пропов).
+    # Снаряд — строка props.csv по имени (столбец `proj`): масса, вещество и габарит
+    # того, что летит; взрывчат проп, у наполнения которого есть скорость продуктов.
     with open(os.path.join(REPO, "data", "materials.csv"),
               encoding="utf-8", newline="") as fh:
         mats = list(csv.DictReader(fh))
-    # Наполнение пропа — ИМЯ строки materials.csv (владелец 2026-12-01: ссылки
-    # между таблицами только по имени); неизвестное имя — отказ.
-    mat_blast = {r["name"].strip(): float((r.get("blast_g_per_kg") or "0").strip() or "0")
+    mat_blast = {r["name"].strip(): float((r.get("blast_mps") or "0").strip() or "0")
                  for r in mats}
     with open(os.path.join(REPO, "data", "props.csv"),
               encoding="utf-8", newline="") as fh:
@@ -110,13 +107,11 @@ def main():
         if fill and fill not in mat_blast:
             die("props.csv %r: fill_mat %r — no such material (by name)"
                 % (r["id"].strip(), fill))
-        # Тот же вывод, что prop_blast_eq_g: кг наполнения × г ТНТ на кг.
-        prop_explosive[r["id"].strip()] = int(round(
-            float((r.get("fill_kg") or "0").strip() or "0") *
-            (mat_blast[fill] if fill else 0.0)))
+        prop_explosive[r["id"].strip()] = (
+            float((r.get("fill_kg") or "0").strip() or "0") > 0.0
+            and fill != "" and mat_blast[fill] > 0.0)
     if len(props) > 255:
-        die("props.csv has %d rows — thrownPropId is a uint8 with 255 = none"
-            % len(props))
+        die("props.csv has %d rows — projProp is a uint8" % len(props))
 
     action_index = action_rows.load()
     by_item = [0] * (len(items) + 1)
@@ -166,44 +161,39 @@ def main():
                 % (name, projTok, "/".join(sorted(PROJ_TYPES))))
         projType = PROJ_TYPES[projTok]
 
-        # Заряд метательного — ПРОП (решение владельца 2026-08-21): урон и
-        # радиус выводятся из массы ВВ строки props.csv, оружейная строка
-        # лишь называет проп. Связь — конвенцией «prop id == item_id», как
-        # ranged_is_thrown выводится из ammo == self, а не объявляется.
         fuseDs = fixed(r, "fuse_s", 10, 0, 255)
         explosive = projTok == "grenade"
         lob = projTok == "lob"
         thrown_prop = explosive or lob
-        thrownProp = 255
-        prop_name = ""
+        prop_name = (r.get("proj") or "").strip()
+        if prop_name not in prop_index:
+            die("%r: proj %r is not an id in props.csv — нечему лететь" % (name, prop_name))
+        if thrown_prop:
+            own = name if name in prop_index else item_prop.get(name, "")
+            if prop_name != own:
+                die("%r: proj %r — метательное летит своим пропом %r" % (name, prop_name, own))
         if explosive:
             if fuseDs == 0:
                 die("%r: proj_type=grenade needs fuse_s — заряд без фитиля "
                     "не взводится" % name)
-            if name not in prop_index:
-                die("%r: proj_type=grenade has no props.csv row with the same "
-                    "id — метательному нечем стать после броска" % name)
-            prop_name = name
-            thrownProp = prop_index[name]
-            if int(prop_explosive[name]) <= 0:
-                die("%r: props.csv row %r carries 0 TNT-equivalent filling — бросаемый "
-                    "проп без взрывного наполнения никогда не взорвётся" % (name, name))
+            if not prop_explosive[prop_name]:
+                die("%r: props.csv row %r has no blast filling — бросаемый "
+                    "проп без взрывного наполнения никогда не взорвётся" % (name, prop_name))
         elif lob:
             if ammo != name:
                 die("%r: proj_type=lob must be its own ammunition (ammo_item == item_id)" % name)
             if fuseDs != 0:
                 die("%r: proj_type=lob must carry no fuse_s (got %d)" % (name, fuseDs))
-            prop_name = name if name in prop_index else item_prop.get(name, "")
-            if prop_name not in prop_index:
-                die("%r: proj_type=lob has no matching props.csv row (id or items.csv prop=%r)"
-                    % (name, prop_name))
-            if int(prop_explosive[prop_name]) > 0:
+            if prop_explosive[prop_name]:
                 die("%r: proj_type=lob resolves to explosive prop %r — use proj_type=grenade"
                     % (name, prop_name))
-            thrownProp = prop_index[prop_name]
-        elif fuseDs:
-            die("%r: proj_type=%s carries fuse=%d, which nothing reads"
-                % (name, projTok, fuseDs))
+        else:
+            if fuseDs:
+                die("%r: proj_type=%s carries fuse=%d, which nothing reads"
+                    % (name, projTok, fuseDs))
+            if prop_explosive[prop_name]:
+                die("%r: пуля %r со взрывным наполнением не взорвётся" % (name, prop_name))
+        projProp = prop_index[prop_name]
 
         # ствол стреляет снарядом и платит зарядом магазина, метательное уходит из руки само
         action, err = action_rows.check(
@@ -214,22 +204,14 @@ def main():
             die("%r: %s" % (name, err))
 
         pellets = fixed(r, "pellets", 1, 1, 255)
-        # энергия дробины ½mv²: масса патрона строки на дробину, скорость строки; метательное бьёт физикой пропа
-        speed = float(r["proj_speed_mps"].strip())
-        energy = 0 if thrown_prop else int(round(
-            0.5 * item_mass_g[ammo] / 1000.0 / pellets * speed * speed))
-        if not thrown_prop and energy <= 0:
-            die("%r: projectile energy is 0 — ammo %r has no mass_g" % (name, ammo))
         note = (r.get("note") or "").strip().replace("\n", " ")
         out.append(
-            "    // [%2d] %-24s %s x%d%s%s\n"
-            "    RangedDef{ ItemId{%du}, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d }," % (
-                i, name, ammo, pellets,
-                (" prop %s fuse %.1f s" % (prop_name, fuseDs * 0.1))
-                if explosive else ((" prop %s lob" % prop_name) if lob else ""),
+            "    // [%2d] %-24s %s x%d proj %s%s%s\n"
+            "    RangedDef{ ItemId{%du}, %d, %d, %d, %d, %d, %d, %d, ProjType(%d), %d, %d }," % (
+                i, name, ammo, pellets, prop_name,
+                (" fuse %.1f s" % (fuseDs * 0.1)) if explosive else (" lob" if lob else ""),
                 (" | " + note) if note else "",
                 ammoId,
-                energy,
                 fixed(r, "cooldown_s", 1000, 20, 20000),
                 fixed(r, "proj_speed_mps", 10, 10, 65000),  # дм/с (м/с * 10), u16 до 6500 м/с
                 # 1e-4 rad, NOT milliradians: ptrs_liquidator is 0.0015 rad, which
@@ -241,7 +223,7 @@ def main():
                 fixed(r, "magazine", 1, 1, 255),
                 action,
                 projType,
-                thrownProp,
+                projProp,
                 fuseDs))
 
     mapped = sum(1 for v in by_item if v)

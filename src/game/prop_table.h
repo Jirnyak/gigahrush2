@@ -18,7 +18,7 @@
 
 namespace giga::game {
 
-inline constexpr std::size_t kPropCount = 124;
+inline constexpr std::size_t kPropCount = 159;
 
 // Row order is data/props.csv row order and is load-bearing: a PropId is an
 // index into the generated table. Append only — never reorder or insert.
@@ -147,6 +147,41 @@ enum class PropId : std::uint16_t {
     MilitaryLockerProp = 121,
     EcmRack = 122,
     OfficeDesk = 123,
+    Bullet9mm = 124,
+    Bullet762tt = 125,
+    BulletNagant = 126,
+    Bullet762 = 127,
+    BulletBelt = 128,
+    RifleBolt = 129,
+    Harpoon = 130,
+    Buckshot = 131,
+    BuckshotFine = 132,
+    ShotPellet = 133,
+    BuckshotCoarse = 134,
+    Nail = 135,
+    EnergyBolt = 136,
+    FuelSpurt = 137,
+    FuelJet = 138,
+    NapalmSpurt = 139,
+    NapalmDrop = 140,
+    FuelDrop = 141,
+    EnergySpark = 142,
+    VogShell = 143,
+    FoamGlob = 144,
+    FoamSlug = 145,
+    EyeShot = 146,
+    IdolShot = 147,
+    JirnyakShot = 148,
+    HeraldShot = 149,
+    CreatorShot = 150,
+    RobotShot = 151,
+    ParagraphShot = 152,
+    LampoglazShot = 153,
+    ChernoslizShot = 154,
+    PaupsinaWeb = 155,
+    KantselyarskiyIdolShot = 156,
+    ChervieAvatarShot = 157,
+    TrubnyyAvtomatShot = 158,
 };
 
 // POD model row. shape is the PropShape ordinal (render/prop_mesh.h); game
@@ -159,7 +194,7 @@ enum class PropId : std::uint16_t {
 // Модель держит геометрию, материал оболочки (`matId`) и наполнение
 // (`fillMatId`, `fillG` — ГРАММЫ, эпик «всё — материя»; владелец 2026-12-01:
 // «количество — в кг, атомы выводятся»). Взрыв = свойство наполнения
-// (кг × `material_blast_g_per_kg`), атомы — лишь квант пролива.
+// (кг наполнения со скоростью `material_blast_mps`), атомы — лишь квант пролива.
 // Layout is explicit: 2 x uint32, 4 x uint8, 3 x uint16, 2 x uint8 = 20 bytes.
 struct PropDef {
     std::uint32_t massG;            // 0  universal mass, GRAMS ([ecs] Mass)
@@ -195,12 +230,9 @@ inline std::uint16_t prop_fill_atoms(const PropDef& d) {
     return static_cast<std::uint16_t>(n < 1.0f ? 1.0f : (n > 65535.0f ? 65535.0f : n));
 }
 
-// Тротиловый эквивалент наполнения, граммы: кг × энергия строки материала.
-inline std::uint16_t prop_blast_eq_g(const PropDef& d) {
-    if (!prop_has_filling(d)) return 0u;
-    const float eq = static_cast<float>(d.fillG) * 0.001f *
-                     material_blast_g_per_kg(d.fillMatId) + 0.5f;
-    return static_cast<std::uint16_t>(eq > 65535.0f ? 65535.0f : eq);
+// Скорость продуктов взрыва наполнения, м/с; 0 — модель не взрывается.
+inline float prop_blast_mps(const PropDef& d) {
+    return prop_has_filling(d) ? material_blast_mps(d.fillMatId) : 0.0f;
 }
 
 

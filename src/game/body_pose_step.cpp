@@ -58,8 +58,10 @@ float weapon_recoil_impulse(ItemId item) {
     const RangedDef* def = ranged_for_item(item);
     if (def == nullptr) return 0.0f;
     const float pellets = static_cast<float>(def->pellets > 0u ? def->pellets : 1u);
-    const float energy = static_cast<float>(def->energyJ) * kImpactHpPerJoule * pellets;
     const float v = proj_speed_mps(def->projSpeedDmps);
+    const float bulletKg =
+        static_cast<float>(prop_def(static_cast<PropId>(def->projProp)).massG) * 0.001f;
+    const float energy = 0.5f * bulletKg * v * v * kImpactHpPerJoule * pellets;
     const float velScale = 0.35f + 0.65f * std::fmin(v, 1000.0f) * 0.002f;
     const float massKg = std::fmax(0.5f, static_cast<float>(item_def(item).massG) * 0.001f);
     const float raw = std::sqrt(std::fmax(energy, 0.0f)) * velScale / std::pow(massKg, 0.45f);

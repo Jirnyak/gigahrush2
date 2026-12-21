@@ -6,9 +6,6 @@
 #include "game/damage_channel.h"
 
 namespace giga::game {
-// тонна ТНТ по определению — 4.184 ГДж
-inline constexpr float kTntJoulePerGram = 4184.0f;
-
 struct ChargeArmed {
     std::uint64_t atTick = 0;
     Entity source = entt::null;

@@ -253,6 +253,76 @@ const std::array<PropDef, kPropCount> kPropTable = {{
     PropDef{ 320000, 0, 0, 0, 20, 0, 780, 731, 1728, 42, 0 },
     // [123] office_desk
     PropDef{ 42000, 0, 0, 0, 33, 0, 1500, 780, 780, 84, 0 },
+    // [124] bullet_9mm
+    PropDef{ 8, 0, 4, 0, 15, 0, 9, 9, 9, 255, 0 },
+    // [125] bullet_762tt
+    PropDef{ 11, 0, 4, 0, 15, 0, 8, 8, 8, 255, 0 },
+    // [126] bullet_nagant
+    PropDef{ 12, 0, 4, 0, 15, 0, 8, 8, 8, 255, 0 },
+    // [127] bullet_762
+    PropDef{ 16, 0, 4, 0, 15, 0, 8, 8, 8, 255, 0 },
+    // [128] bullet_belt
+    PropDef{ 30, 0, 4, 0, 15, 0, 13, 13, 13, 255, 0 },
+    // [129] rifle_bolt
+    PropDef{ 420, 0, 4, 0, 15, 0, 20, 20, 20, 255, 0 },
+    // [130] harpoon
+    PropDef{ 480, 0, 4, 0, 15, 0, 30, 30, 30, 255, 0 },
+    // [131] buckshot
+    PropDef{ 6, 0, 4, 0, 15, 0, 7, 7, 7, 255, 0 },
+    // [132] buckshot_fine
+    PropDef{ 5, 0, 4, 0, 15, 0, 6, 6, 6, 255, 0 },
+    // [133] shot_pellet
+    PropDef{ 4, 0, 4, 0, 15, 0, 5, 5, 5, 255, 0 },
+    // [134] buckshot_coarse
+    PropDef{ 8, 0, 4, 0, 15, 0, 8, 8, 8, 255, 0 },
+    // [135] nail
+    PropDef{ 6, 0, 4, 0, 15, 0, 4, 4, 4, 255, 0 },
+    // [136] energy_bolt
+    PropDef{ 160, 0, 4, 0, 16, 0, 50, 50, 50, 255, 0 },
+    // [137] fuel_spurt
+    PropDef{ 600, 0, 4, 0, 27, 0, 80, 80, 80, 255, 0 },
+    // [138] fuel_jet
+    PropDef{ 1200, 0, 4, 0, 27, 0, 100, 100, 100, 255, 0 },
+    // [139] napalm_spurt
+    PropDef{ 750, 0, 4, 0, 36, 0, 80, 80, 80, 255, 0 },
+    // [140] napalm_drop
+    PropDef{ 500, 0, 4, 0, 36, 0, 60, 60, 60, 255, 0 },
+    // [141] fuel_drop
+    PropDef{ 150, 0, 4, 0, 27, 0, 40, 40, 40, 255, 0 },
+    // [142] energy_spark
+    PropDef{ 80, 0, 4, 0, 16, 0, 40, 40, 40, 255, 0 },
+    // [143] vog_shell
+    PropDef{ 250, 0, 4, 0, 15, 0, 40, 40, 40, 255, 0 },
+    // [144] foam_glob
+    PropDef{ 207, 0, 4, 0, 32, 0, 50, 50, 50, 255, 0 },
+    // [145] foam_slug
+    PropDef{ 620, 0, 4, 0, 32, 0, 80, 80, 80, 255, 0 },
+    // [146] eye_shot
+    PropDef{ 1500, 0, 4, 0, 37, 0, 150, 150, 150, 255, 0 },
+    // [147] idol_shot
+    PropDef{ 1775, 0, 4, 0, 7, 0, 150, 150, 150, 255, 0 },
+    // [148] jirnyak_shot
+    PropDef{ 7822, 0, 4, 0, 37, 0, 150, 150, 150, 255, 0 },
+    // [149] herald_shot
+    PropDef{ 3951, 0, 4, 0, 7, 0, 150, 150, 150, 255, 0 },
+    // [150] creator_shot
+    PropDef{ 3967, 0, 4, 0, 7, 0, 150, 150, 150, 255, 0 },
+    // [151] robot_shot
+    PropDef{ 1124, 0, 4, 0, 15, 0, 150, 150, 150, 255, 0 },
+    // [152] paragraph_shot
+    PropDef{ 2215, 0, 4, 0, 30, 0, 150, 150, 150, 255, 0 },
+    // [153] lampoglaz_shot
+    PropDef{ 769, 0, 4, 0, 17, 0, 150, 150, 150, 255, 0 },
+    // [154] chernosliz_shot
+    PropDef{ 1200, 0, 4, 0, 37, 0, 150, 150, 150, 255, 0 },
+    // [155] paupsina_web
+    PropDef{ 10, 0, 4, 0, 30, 0, 100, 100, 100, 255, 0 },
+    // [156] kantselyarskiy_idol_shot
+    PropDef{ 2200, 0, 4, 0, 30, 0, 150, 150, 150, 255, 0 },
+    // [157] chervie_avatar_shot
+    PropDef{ 3125, 0, 4, 0, 37, 0, 150, 150, 150, 255, 0 },
+    // [158] trubnyy_avtomat_shot
+    PropDef{ 1067, 0, 4, 0, 15, 0, 150, 150, 150, 255, 0 },
 }};
 
 const std::array<const char*, kPropCount> kPropIds = {{
@@ -380,6 +450,41 @@ const std::array<const char*, kPropCount> kPropIds = {{
     "military_locker_prop",
     "ecm_rack",
     "office_desk",
+    "bullet_9mm",
+    "bullet_762tt",
+    "bullet_nagant",
+    "bullet_762",
+    "bullet_belt",
+    "rifle_bolt",
+    "harpoon",
+    "buckshot",
+    "buckshot_fine",
+    "shot_pellet",
+    "buckshot_coarse",
+    "nail",
+    "energy_bolt",
+    "fuel_spurt",
+    "fuel_jet",
+    "napalm_spurt",
+    "napalm_drop",
+    "fuel_drop",
+    "energy_spark",
+    "vog_shell",
+    "foam_glob",
+    "foam_slug",
+    "eye_shot",
+    "idol_shot",
+    "jirnyak_shot",
+    "herald_shot",
+    "creator_shot",
+    "robot_shot",
+    "paragraph_shot",
+    "lampoglaz_shot",
+    "chernosliz_shot",
+    "paupsina_web",
+    "kantselyarskiy_idol_shot",
+    "chervie_avatar_shot",
+    "trubnyy_avtomat_shot",
 }};
 
 } // namespace giga::game

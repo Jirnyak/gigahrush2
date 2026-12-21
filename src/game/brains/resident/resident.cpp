@@ -194,7 +194,7 @@ float foe_combat_power(const Registry& reg, NpcPool& pool, Entity foeEnt) noexce
         const MobDef& def = mob_def(static_cast<MobKind>(mr->kind));
         const bool isRanged =
             has_flag(def.aiFlags, AiFlag::Ranged) || def.shotRangeMm > 0;
-        const float weaponFactor = isRanged ? 1.6f : (def.energyJ > 0 ? 1.2f : 0.6f);
+        const float weaponFactor = isRanged ? 1.6f : (def.strikeDmps > 0 ? 1.2f : 0.6f);
         return hp01 * weaponFactor;
     }
     return 0.0f;
@@ -571,8 +571,10 @@ void equip(BrainCtx& c, BrainSelf& s) {
             }
         } else if (const MeleeDef* md = melee_for_item(sl.item)) {
             if (bestIsGun) continue;
-            if (static_cast<float>(md->energyJ) > bestScore) {
-                bestIdx = i; bestScore = static_cast<float>(md->energyJ);
+            const float v = static_cast<float>(md->speedDmps);
+            const float strike = static_cast<float>(item_def(sl.item).massG) * v * v;
+            if (strike > bestScore) {
+                bestIdx = i; bestScore = strike;
             }
         }
     }
@@ -598,17 +600,12 @@ void equip(BrainCtx& c, BrainSelf& s) {
         unequip_slot(eq, kTorsoSlot);
 
     int bestThr = -1;
-    float bestThrScore = 0.0f;
     for (int i = 0; i < kInvSlots; ++i) {
         const ItemSlot& sl = inv.slots[i];
         if (sl.item == kInvalidItem || sl.count == 0 || !item_valid(sl.item)) continue;
         const RangedDef* rd = ranged_for_item(sl.item);
         if (!rd || !ranged_is_thrown(sl.item) || !ranged_is_explosive(*rd)) continue;
-        const float sc = static_cast<float>(rd->energyJ) * kImpactHpPerJoule + 1.0f;
-        if (bestThr < 0 || sc > bestThrScore) {
-            bestThr = i;
-            bestThrScore = sc;
-        }
+        if (bestThr < 0) bestThr = i;
     }
     if (bestThr >= 0)
         equip_hand(inv, eq, static_cast<std::uint8_t>(bestThr), true);

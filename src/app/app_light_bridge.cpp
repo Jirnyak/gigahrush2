@@ -176,8 +176,12 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
                 const float fade = safeNoFlicker ? (0.55f * f) : (f * f);
                 float energyScale = 1.0f;
                 if (const game::RangedDef* rd = game::ranged_for_item(w.item)) {
-                    const float eTot = static_cast<float>(rd->energyJ) * game::kImpactHpPerJoule *
-                                       static_cast<float>(rd->pellets > 0u ? rd->pellets : 1u);
+                    const float rv = game::proj_speed_mps(rd->projSpeedDmps);
+                    const float eTot =
+                        0.5f * static_cast<float>(
+                                   game::prop_def(static_cast<game::PropId>(rd->projProp)).massG) *
+                        0.001f * rv * rv * game::kImpactHpPerJoule *
+                        static_cast<float>(rd->pellets > 0u ? rd->pellets : 1u);
                     energyScale = std::clamp(std::sqrt(std::max(eTot, 1.0f)) * 0.16f, 0.70f, 1.65f);
                 }
                 const Look* lk = reg.try_get<const Look>(e);

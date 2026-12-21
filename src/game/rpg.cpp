@@ -267,24 +267,6 @@ std::uint16_t heavy_cooldown_e3(std::uint16_t heavyE3, std::uint16_t baseCooldow
     return baseCooldownMs < kHeavyWeaponCooldownMs ? std::uint16_t{1000} : heavyE3;
 }
 
-std::int16_t melee_damage(const RpgStats& r, ItemId weaponId,
-                          std::int16_t weaponDamage, std::uint16_t meleeE3) {
-    const int levelBonus = static_cast<int>(r.level) - 1;
-    int base;
-    if (weaponId != kInvalidItem) {
-        const int wd = weaponDamage > 0 ? static_cast<int>(weaponDamage) : 0;
-        base = wd + levelBonus;
-    } else {
-        // Bare-handed damage is the level itself and ignores the weapon number
-        // entirely — the reference's `Math.max(1, Math.floor(rpg.level))`.
-        base = r.level < 1 ? 1 : static_cast<int>(r.level);
-    }
-    const float scaled = static_cast<float>(base) *
-                         (static_cast<float>(meleeE3) / 1000.0f);
-    const int out = static_cast<int>(scaled + 0.5f);
-    return static_cast<std::int16_t>(out > 32767 ? 32767 : (out < 0 ? 0 : out));
-}
-
 std::uint32_t xp_for_npc_kill(const RpgStats& victim) {
     std::uint64_t earned = victim.xp;
     for (std::uint32_t l = 2; l <= victim.level; ++l)

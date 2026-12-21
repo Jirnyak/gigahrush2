@@ -50,7 +50,6 @@ struct Projectile {
     std::uint8_t proj = 0;
     ActionId action = static_cast<ActionId>(kActionCount);
     LightId light = kNoLight;
-    float energy = 0.0f;
 };
 
 inline constexpr float kMuzzleForward = 1.7f;

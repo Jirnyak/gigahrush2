@@ -97,7 +97,7 @@ static void destroy_prop_at(Registry& reg, World* world, Entity prop,
             po && prop_valid(po->id)) {
             const PropDef& d = prop_def(po->id);
             if (prop_has_filling(d) &&
-                !(material_blast_g_per_kg(d.fillMatId) > 0.0f)) {
+                !(material_blast_mps(d.fillMatId) > 0.0f)) {
                 (void)pour_matter(*world, pos, d.fillMatId, prop_fill_atoms(d),
                                   *dirtyCells);
             }
@@ -266,7 +266,7 @@ bool prop_shot(Registry& reg, Entity prop, const vec3& p, const vec3& at, EventB
     if (const PropOf* po = reg.try_get<PropOf>(prop);
         po && prop_valid(po->id)) {
         const PropDef& d = prop_def(po->id);
-        if (prop_blast_eq_g(d) > 0u) {
+        if (prop_blast_mps(d) > 0.0f) {
             if (outBurstProp != nullptr) {
                 *outBurstProp = prop;
                 return true;

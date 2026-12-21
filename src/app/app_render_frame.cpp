@@ -195,8 +195,10 @@ float camera_recoil_impulse(game::ItemId item) noexcept {
     const game::RangedDef* def = game::ranged_for_item(item);
     if (def == nullptr) return 0.55f;
     const float pellets = static_cast<float>(def->pellets > 0u ? def->pellets : 1u);
-    const float energy = static_cast<float>(def->energyJ) * game::kImpactHpPerJoule * pellets;
     const float v = game::proj_speed_mps(def->projSpeedDmps);
+    const float bulletKg = static_cast<float>(
+        game::prop_def(static_cast<game::PropId>(def->projProp)).massG) * 0.001f;
+    const float energy = 0.5f * bulletKg * v * v * game::kImpactHpPerJoule * pellets;
     const float velScale = 0.35f + 0.65f * std::fmin(v, 1000.0f) * 0.002f;
     const float massKg =
         std::fmax(0.5f, static_cast<float>(game::item_def(item).massG) * 0.001f);
@@ -411,9 +413,12 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                         g_combatPulse.lastSwingStart[h] = w.startTick;
                         const float side = h == 0 ? -1.0f : 1.0f;
                         const game::MeleeDef* md = game::melee_for_item(w.item);
-                        const float dmg = static_cast<float>(
-                            md != nullptr ? md->energyJ : game::unarmed_melee().energyJ) *
-                                          game::kImpactHpPerJoule;
+                        const float kg = md != nullptr
+                                             ? static_cast<float>(game::item_def(w.item).massG) * 0.001f
+                                             : 0.0f;
+                        const float sv = game::proj_speed_mps(
+                            (md != nullptr ? *md : game::unarmed_melee()).speedDmps);
+                        const float dmg = 0.5f * kg * sv * sv * game::kImpactHpPerJoule;
                         const float heft =
                             std::clamp(std::sqrt(std::max(dmg, 1.0f)) * 0.24f, 0.45f, 1.45f) *
                             safeScale;

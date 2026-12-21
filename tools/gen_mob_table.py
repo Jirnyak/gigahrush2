@@ -133,6 +133,9 @@ def main():
     prof_csv = os.path.join(os.path.dirname(CSV_PATH), "loot_profiles.csv")
     with open(prof_csv, encoding="utf-8", newline="") as fh:
         profile_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
+    props_csv = os.path.join(os.path.dirname(CSV_PATH), "props.csv")
+    with open(props_csv, encoding="utf-8", newline="") as fh:
+        prop_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
     sil_csv = os.path.join(os.path.dirname(CSV_PATH), "silhouettes.csv")
     with open(sil_csv, encoding="utf-8", newline="") as fh:
         sil_index = {r["silhouette"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
@@ -182,7 +185,7 @@ def main():
 
         out.append("""    // [{idx}] {rid}
     MobDef{{ {flags},
-             {hp}, {energy}, {spd}, {cd}, {reach},
+             {hp}, {strike}, {spd}, {cd}, {reach},
              {pspd},
              {shot}, {minr}, {wind},
              u8(MobKind::{kind}), {tier},
@@ -191,12 +194,12 @@ def main():
              {value}, {massx10}, {loot},
              {{{acts}}},
              {sight_m}, {fov_deg}, {hearing_e3}, {vis_e3},
-             {width_mm}, {height_mm} }},"""
+             {width_mm}, {height_mm}, {proj_prop} }},"""
             .format(
                 idx=i, rid=r["id"],
                 flags=" | ".join(flags) if flags else "0u",
                 hp=fixed(r["hp"], 1, "hp", i, 1),
-                energy=fixed(r["energy_j"], 1, "energy_j", i),
+                strike=fixed(r["strike_mps"], 10, "strike_mps", i),
                 spd=fixed(r["speed_mps"], 1000, "speed_mps", i),
                 cd=fixed(r["attack_cd_s"], 1000, "attack_cd_s", i),
                 reach=reach,
@@ -235,7 +238,8 @@ def main():
                 hearing_e3=fixed(r.get("hearing_e3") or "", 1, "hearing_e3", i, 1, 65535),
                 vis_e3=fixed(r.get("vis_e3") or "", 1, "vis_e3", i, 1, 65535),
                 width_mm=fixed(r.get("width_mm") or "", 1, "width_mm", i, 1, 65535),
-                height_mm=fixed(r.get("height_mm") or "", 1, "height_mm", i, 1, 65535)))
+                height_mm=fixed(r.get("height_mm") or "", 1, "height_mm", i, 1, 65535),
+                proj_prop=mob_proj(r, i, prop_index)))
         names.append("    %s," % cpp_string(r["name_ru"]))
         # Latin console token: the CSV id lowercased. ASCII by construction (the
         # id column doubles as the enumerator map key), so a console can match it
@@ -261,6 +265,23 @@ def main():
 
 
 MOB_ACTS_MAX = 3
+MOB_NO_PROJ = 255
+
+
+def mob_proj(r, i, prop_index):
+    """Снаряд моба — строка props.csv по имени: масса того, что летит."""
+    name = (r.get("proj") or "").strip()
+    if (r["is_ranged"] == "1") != bool(name):
+        die("row %d (%s): is_ranged=%s, а proj %r — стрелку нужен снаряд, бойцу — нет"
+            % (i, r["id"], r["is_ranged"], name))
+    if not name:
+        return MOB_NO_PROJ
+    if name not in prop_index:
+        die("row %d (%s): proj %r is not an id in props.csv" % (i, r["id"], name))
+    if prop_index[name] >= MOB_NO_PROJ:
+        die("row %d (%s): proj %r has index %d — MobDef keeps a uint8"
+            % (i, r["id"], name, prop_index[name]))
+    return prop_index[name]
 # ИИ моба читает две доставки: контакт (удар вплотную) и снаряд (выстрел из полосы)
 MOB_DELIVERIES = ("contact", "projectile")
 
