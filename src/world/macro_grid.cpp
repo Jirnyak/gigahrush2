@@ -12,21 +12,21 @@ void MacroGrid::clear_cell(int x, int y, int z) {
     masks_[i].clear_all();
 }
 
-void MacroGrid::pin_add(std::size_t ci, int bit) {
-    if (pinOf_.empty()) pinOf_.assign(kMacroCells, kNoPin);
-    std::uint32_t p = pinOf_[ci];
-    if (p == kNoPin) {
-        if (!pinFree_.empty()) {
-            p = pinFree_.back();
-            pinFree_.pop_back();
-            pins_[p] = PinPage{};
+void AtomPages::add(std::size_t ci, int bit) {
+    if (of_.empty()) of_.assign(kMacroCells, kNone);
+    std::uint32_t p = of_[ci];
+    if (p == kNone) {
+        if (!free_.empty()) {
+            p = free_.back();
+            free_.pop_back();
+            pages_[p] = Page{};
         } else {
-            p = static_cast<std::uint32_t>(pins_.size());
-            pins_.emplace_back();
+            p = static_cast<std::uint32_t>(pages_.size());
+            pages_.emplace_back();
         }
-        pinOf_[ci] = p;
+        of_[ci] = p;
     }
-    PinPage& pg = pins_[p];
+    Page& pg = pages_[p];
     if (pg.count[bit] == 0) {
         pg.bits.set(bit);
         ++pg.live;
@@ -34,25 +34,25 @@ void MacroGrid::pin_add(std::size_t ci, int bit) {
     if (pg.count[bit] < 0xFFu) ++pg.count[bit];
 }
 
-void MacroGrid::pin_assign(std::size_t ci, const SubMask* bits) {
-    if (!pinOf_.empty() && pinOf_[ci] != kNoPin) {
-        pinFree_.push_back(pinOf_[ci]);
-        pinOf_[ci] = kNoPin;
+void AtomPages::assign(std::size_t ci, const SubMask* bits) {
+    if (!of_.empty() && of_[ci] != kNone) {
+        free_.push_back(of_[ci]);
+        of_[ci] = kNone;
     }
     if (bits == nullptr) return;
     for (int bit = 0; bit < kSubVoxels; ++bit)
-        if (bits->test(bit)) pin_add(ci, bit);
+        if (bits->test(bit)) add(ci, bit);
 }
 
-void MacroGrid::pin_remove(std::size_t ci, int bit) {
-    if (pinOf_.empty() || pinOf_[ci] == kNoPin) return;
-    const std::uint32_t p = pinOf_[ci];
-    PinPage& pg = pins_[p];
+void AtomPages::remove(std::size_t ci, int bit) {
+    if (of_.empty() || of_[ci] == kNone) return;
+    const std::uint32_t p = of_[ci];
+    Page& pg = pages_[p];
     if (pg.count[bit] == 0 || --pg.count[bit] != 0) return;
     pg.bits.clear(bit);
     if (--pg.live != 0) return;
-    pinOf_[ci] = kNoPin;
-    pinFree_.push_back(p);
+    of_[ci] = kNone;
+    free_.push_back(p);
 }
 
 } // namespace giga

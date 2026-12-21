@@ -12,7 +12,7 @@ class SubField;
 
 
 
-enum class RaySees : std::uint8_t { Solid, Matter };
+enum class RaySees : std::uint8_t { Solid, Matter, Strike };
 
 struct SubRayHit {
     float t = 0.0f;             // параметр контакта вдоль [a,b], 0..1
@@ -21,6 +21,7 @@ struct SubRayHit {
     int axis = -1;              // ось грани входа: 0=x 1=y 2=z; -1 = старт в тверди
     float sign = 0.0f;          // нормаль грани входа = sign по axis (против хода)
     bool pinned = false;
+    bool struck = false;
 };
 bool sub_march(const MacroGrid& grid, const vec3& a, const vec3& b,
                SubRayHit& out, RaySees sees = RaySees::Solid);

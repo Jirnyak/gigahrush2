@@ -19,6 +19,7 @@
 #include "game/body_frame.h"
 #include "game/body_pose.h"
 #include "game/body_pose_step.h"
+#include "game/hit_layer.h"
 #include "game/brain_modules.h"
 #include "game/container.h"
 #include "game/deed.h"
@@ -568,7 +569,7 @@ void step_material_damage(Core& c) {
 }
 
 void step_ranged(Core& c) {
-    ranged_step(c.floor.reg, c.tower.pool, c.floor.layer, kSimDt, tick_of(c),
+    ranged_step(c.floor.reg, c.tower.pool, world_of(c).grid(), c.floor.layer, kSimDt, tick_of(c),
                 &world_of(c).gravity(), &c.floor.tally.boi, &c.floor.noise);
 }
 
@@ -780,6 +781,10 @@ void step_body_parts(Core& c) {
                           tick_of(c));
 }
 
+void step_hit_layer(Core& c) {
+    (void)hit_layer_step(c.floor.reg, c.floor.stack, c.floor.layer, tick_of(c));
+}
+
 void step_anchors(Core& c) { (void)anchor_step(c.floor.reg); }
 
 void step_equip_lamps(Core& c) {
@@ -912,6 +917,7 @@ constexpr FloorStepRow kFloorSteps[] = {
     {"drop_dead_hands", step_drop_dead_hands},
     {"deaths", step_deaths},
     {"body_parts", step_body_parts},
+    {"hit_layer", step_hit_layer},
     {"anchors", step_anchors},
     {"equip_lamps", step_equip_lamps},
     {"antourage_fall", step_antourage_fall},

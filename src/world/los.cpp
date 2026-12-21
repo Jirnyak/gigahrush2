@@ -17,7 +17,7 @@ inline void split_sub(int v, int& c, int& s) {
     s = v - c * kSubDim;
 }
 
-enum class Atom : std::uint8_t { Air, Matter, Pinned };
+enum class Atom : std::uint8_t { Air, Matter, Pinned, Struck };
 
 inline Atom sub_atom(const MacroGrid& grid, const ivec3& v, RaySees sees) {
     int cx, cy, cz, sx, sy, sz;
@@ -29,8 +29,11 @@ inline Atom sub_atom(const MacroGrid& grid, const ivec3& v, RaySees sees) {
     const int bit = sub_bit(sx, sy, sz);
     if (grid.masks()[ci].test(bit)) return Atom::Matter;
     if (sees == RaySees::Matter) return Atom::Air;
-    const SubMask* pin = grid.pinned(ci);
-    return pin != nullptr && pin->test(bit) ? Atom::Pinned : Atom::Air;
+    if (const SubMask* pin = grid.pinned(ci); pin != nullptr && pin->test(bit))
+        return Atom::Pinned;
+    if (sees != RaySees::Strike) return Atom::Air;
+    const SubMask* hit = grid.struck().at(ci);
+    return hit != nullptr && hit->test(bit) ? Atom::Struck : Atom::Air;
 }
 
 } // namespace
@@ -63,6 +66,7 @@ bool sub_march(const MacroGrid& grid, const vec3& a, const vec3& b,
     if (const Atom k = sub_atom(grid, sv, sees); k != Atom::Air) {
         fill(0.0f, -1, 0.0f);
         out.pinned = k == Atom::Pinned;
+        out.struck = k == Atom::Struck;
         return true;
     }
 
@@ -110,6 +114,7 @@ bool sub_march(const MacroGrid& grid, const vec3& a, const vec3& b,
             fill(tEnter, stepAxis,
                  vec_axis(stepDir, stepAxis) > 0 ? -1.0f : 1.0f);
             out.pinned = k == Atom::Pinned;
+            out.struck = k == Atom::Struck;
             return true;
         }
     }

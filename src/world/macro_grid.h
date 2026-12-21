@@ -93,6 +93,29 @@ struct SubMask {
     }
 };
 
+class AtomPages {
+public:
+    const SubMask* at(std::size_t ci) const {
+        if (of_.empty() || of_[ci] == kNone) return nullptr;
+        return &pages_[of_[ci]].bits;
+    }
+    void add(std::size_t ci, int bit);
+    void remove(std::size_t ci, int bit);
+    void assign(std::size_t ci, const SubMask* bits);
+    std::size_t cells() const { return pages_.size() - free_.size(); }
+
+private:
+    static constexpr std::uint32_t kNone = 0xFFFFFFFFu;
+    struct Page {
+        SubMask bits;
+        std::uint8_t count[kSubVoxels] = {};
+        std::uint16_t live = 0;
+    };
+    std::vector<std::uint32_t> of_;
+    std::vector<Page> pages_;
+    std::vector<std::uint32_t> free_;
+};
+
 class MacroGrid {
 public:
     MacroGrid();
@@ -127,27 +150,21 @@ public:
     std::vector<SubMask>& masks_mut() { return masks_; }
 
     // Не в masks_: маска — материя (рисуют, режут, пишут в сейв), закреплённое тело стало бы в ней стеной
-    const SubMask* pinned(std::size_t ci) const {
-        if (pinOf_.empty() || pinOf_[ci] == kNoPin) return nullptr;
-        return &pins_[pinOf_[ci]].bits;
-    }
-    void pin_add(std::size_t ci, int bit);
-    void pin_remove(std::size_t ci, int bit);
-    void pin_assign(std::size_t ci, const SubMask* bits);
-    std::size_t pinned_cells() const { return pins_.size() - pinFree_.size(); }
+    const SubMask* pinned(std::size_t ci) const { return pins_.at(ci); }
+    void pin_add(std::size_t ci, int bit) { pins_.add(ci, bit); }
+    void pin_remove(std::size_t ci, int bit) { pins_.remove(ci, bit); }
+    void pin_assign(std::size_t ci, const SubMask* bits) { pins_.assign(ci, bits); }
+    std::size_t pinned_cells() const { return pins_.cells(); }
+
+    // Не в pins_: атом тела попадаем, но не твердь — иначе тело застрянет в своих атомах
+    const AtomPages& struck() const { return struck_; }
+    AtomPages& struck() { return struck_; }
 
 private:
-    static constexpr std::uint32_t kNoPin = 0xFFFFFFFFu;
-    struct PinPage {
-        SubMask bits;
-        std::uint8_t count[kSubVoxels] = {};
-        std::uint16_t live = 0;
-    };
     std::vector<CellType> types_;
     std::vector<SubMask> masks_;
-    std::vector<std::uint32_t> pinOf_;
-    std::vector<PinPage> pins_;
-    std::vector<std::uint32_t> pinFree_;
+    AtomPages pins_;
+    AtomPages struck_;
 };
 
 } // namespace giga

@@ -1,4 +1,5 @@
 #include "game/combat.h"
+#include "game/hit_layer.h"
 #include <cstdio>
 
 #include <algorithm>
@@ -68,26 +69,6 @@ inline bool vec3_finite(const vec3& v) {
     return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
 }
 
-vec3 muzzle_point(const vec3& from, const vec3& unitDir, const vec3& sourcePos) {
-    // Clearance, not just contact: the hit test is `<=`, and the shot's own first
-    // integration step must not walk it back in.
-    const float r = kProjHitRadius + 0.05f;
-    const vec3 d{wrap_delta_f(sourcePos.x, from.x, kWorldExtent),
-                 wrap_delta_f(sourcePos.y, from.y, kWorldExtent),
-                 wrap_delta_f(sourcePos.z, from.z, kWorldExtent)};
-    const float b = dot(unitDir, d);
-    const float c = dot(d, d) - r * r;
-    const float disc = b * b - c;
-    float t = kMuzzleForward;
-    if (disc > 0.0f) {
-        const float exit = -b + std::sqrt(disc);
-        if (exit > t) t = exit;
-    }
-    return vec3{wrapf(from.x + unitDir.x * t, kWorldExtent),
-                wrapf(from.y + unitDir.y * t, kWorldExtent),
-                wrapf(from.z + unitDir.z * t, kWorldExtent)};
-}
-
 vec3 atom_centre(const SubRayHit& h) {
     return vec3{(static_cast<float>(h.cx * kSubDim + h.sx) + 0.5f) * kVoxelSize,
                 (static_cast<float>(h.cy * kSubDim + h.sy) + 0.5f) * kVoxelSize,
@@ -98,53 +79,6 @@ vec3 hit_normal(const SubRayHit& h) {
     vec3 n{0.0f, 0.0f, 0.0f};
     if (h.axis >= 0) vec_axis(n, h.axis) = h.sign;
     return n;
-}
-
-template <class F>
-void for_each_struck_prop(const Registry& reg, LayerId layer, F&& f) {
-    for (auto b : reg.view<const PropOf, const Transform>()) {
-        if (!reg.any_of<RigidBody, StaticPropTag>(b)) continue;
-        const PropOf& po = reg.get<const PropOf>(b);
-        if (!prop_valid(po.id)) continue;
-        const PropDef& pd = prop_def(po.id);
-        if (!prop_has_filling(pd) &&
-            pd.fallMode != static_cast<std::uint8_t>(PropFallMode::GpuHandoff))
-            continue;
-        const Transform& bt = reg.get<const Transform>(b);
-        if (bt.layer != layer) continue;
-        f(b, bt.pos);
-    }
-}
-
-bool segment_touches(const Registry& reg, const MacroGrid& grid, LayerId layer,
-                     Entity cand, const vec3& from, const vec3& seg, float tWall,
-                     bool hitWall, const vec3& at, vec3& hitPos, float& d2Out) {
-    const float segLen2 = dot(seg, seg);
-    const vec3 rel{wrap_delta_f(from.x, at.x, kWorldExtent),
-                   wrap_delta_f(from.y, at.y, kWorldExtent),
-                   wrap_delta_f(from.z, at.z, kWorldExtent)};
-    float tHit = 0.0f;
-    if (segLen2 > 1e-12f) {
-        tHit = dot(rel, seg) / segLen2;
-        if (tHit < 0.0f) tHit = 0.0f;
-        if (tHit > tWall) tHit = tWall;
-    }
-    const vec3 closest = seg * tHit;
-    const vec3 diff = rel - closest;
-    const float d2 = dot(diff, diff);
-    if (d2 > kProjHitRadius * kProjHitRadius) return false;
-    // зонд ровно на tWall лежит в атоме стены, и заслонённым вышло бы всё, что у неё стоит
-    const float tProbe = (hitWall && tHit >= tWall) ? tWall * 0.999f : tHit;
-    SubRayHit wallBlock;
-    Entity blocker = entt::null;
-    if (solid_march(reg, grid, layer, from + seg * tProbe, from + rel, wallBlock, blocker) &&
-        !(wallBlock.pinned && blocker == cand))
-        return false;
-    hitPos = vec3{wrapf(from.x + closest.x, kWorldExtent),
-                  wrapf(from.y + closest.y, kWorldExtent),
-                  wrapf(from.z + closest.z, kWorldExtent)};
-    d2Out = d2;
-    return true;
 }
 
 void arm_now(Registry& reg, Entity prop, Entity source) {
@@ -467,8 +401,8 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
 
 
 
-static void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
-                             const vec3& to, float energy,
+static void spawn_projectile(Registry& reg, const MacroGrid& grid, LayerId layer,
+                             const vec3& from, const vec3& to, float energy,
                              float speedMps, Entity source, ActionId action,
                              std::uint8_t projType, const GravityField* gravity) {
     if (action >= kActionCount || !vec3_finite(from) || !vec3_finite(to)) return;
@@ -501,9 +435,11 @@ static void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
                                      : (dUp >= 0.0f ? up : up * -1.0f);
     // For steep shots (|dUp| > flat), derive flight time from 3D range and
     // scale horizontal velocity down so vertical speed cannot spike to >2 km/s.
+    const vec3 muzzle = from + up * 0.6f;
+    const float out = shot_birth(reg, grid, source, muzzle, fwd);
     const bool steep = std::abs(dUp) > flat;
     const float dist3 = std::sqrt(flat * flat + dUp * dUp);
-    const float travel = (steep ? dist3 : flat) - kMuzzleForward;
+    const float travel = (steep ? dist3 : flat) - out;
     const float tof = (travel > 0.1f ? travel : 0.1f) / speed;
     const float vHoriz = steep ? (flat / tof) : speed;
     // The compensation, now on the axis that actually has the acceleration.
@@ -513,7 +449,8 @@ static void spawn_projectile(Registry& reg, LayerId layer, const vec3& from,
 
     Entity e = reg.create();
     Transform tr;
-    tr.pos = muzzle_point(from + up * 0.6f, fwd, from);
+    const vec3 launch = v0 * (1.0f / length(v0));
+    tr.pos = wrap_pos(muzzle + launch * shot_birth(reg, grid, source, muzzle, launch), kWorldExtent);
     tr.layer = layer;
     reg.emplace<Transform>(e, tr);
     // v0 = fwd*vHoriz + up*vUp — expressed in the layer's gravity frame.
@@ -644,7 +581,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         if (s.ranged) {
             // `gravity` forwarded, the same pointer this pass already hands
             // apply_damage: the lob is solved in the layer's frame, not in Z.
-            spawn_projectile(reg, layer, s.from, s.to, s.energy,
+            spawn_projectile(reg, grid, layer, s.from, s.to, s.energy,
                              s.projSpeedMps, s.mob, s.act, s.proj, gravity);
             ++swings;
             // Темпа здесь больше НЕ НАЗНАЧАЮТ: окно выстрела открылось на
@@ -705,8 +642,8 @@ ItemId equipped_melee(const Inventory& inv, const Equipped* eq) {
     return best;
 }
 
-static void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
-                                 const vec3& dir, float energy,
+static void spawn_projectile_dir(Registry& reg, const MacroGrid& grid, LayerId layer,
+                                 const vec3& from, const vec3& dir, float energy,
                                  float speedMps, Entity source, ActionId action,
                                  LightId light) {
     if (action >= kActionCount || !vec3_finite(from) || !vec3_finite(dir)) return;
@@ -718,14 +655,7 @@ static void spawn_projectile_dir(Registry& reg, LayerId layer, const vec3& from,
     Entity e = reg.create();
     Transform tr;
     const vec3 u{dir.x * inv, dir.y * inv, dir.z * inv};
-    const Transform* stf = reg.valid(source) ? reg.try_get<Transform>(source)
-                                             : nullptr;
-    tr.pos = (stf != nullptr && vec3_finite(stf->pos))
-                 ? muzzle_point(from, u, stf->pos)
-                 : wrap_pos(vec3{from.x + u.x * kMuzzleForward,
-                                 from.y + u.y * kMuzzleForward,
-                                 from.z + u.z * kMuzzleForward},
-                            kWorldExtent);
+    tr.pos = wrap_pos(from + u * shot_birth(reg, grid, source, from, u), kWorldExtent);
     tr.layer = layer;
     reg.emplace<Transform>(e, tr);
     reg.emplace<Velocity>(e, Velocity{vec3{dir.x * inv * speed,
@@ -755,14 +685,7 @@ static Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
     Entity e = reg.create();
     Transform tr;
     const vec3 u{dir.x * inv, dir.y * inv, dir.z * inv};
-    const Transform* stf = reg.valid(source) ? reg.try_get<Transform>(source)
-                                             : nullptr;
-    tr.pos = (stf != nullptr && vec3_finite(stf->pos))
-                 ? muzzle_point(from, u, stf->pos)
-                 : wrap_pos(vec3{from.x + u.x * kMuzzleForward,
-                                 from.y + u.y * kMuzzleForward,
-                                 from.z + u.z * kMuzzleForward},
-                            kWorldExtent);
+    tr.pos = wrap_pos(from + u * kMuzzleForward, kWorldExtent);
     tr.layer = layer;
     reg.emplace<Transform>(e, tr);
     reg.emplace<Velocity>(e, Velocity{vec3{dir.x * inv * speed,
@@ -1114,35 +1037,6 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
     static thread_local std::vector<Hit> resolved;
     resolved.clear();
 
-    static thread_local CellBins bodyBins;
-    bool bodyBinsBuilt = false;
-    auto build_body_bins = [&]() {
-        bodyBins.clear();
-        for (auto m : reg.view<const MobRef, const Transform>()) {
-            const Transform& mt = reg.get<const Transform>(m);
-            if (mt.layer != layer) continue;
-            bodyBins.add(cell_bin_key(layer, cell_coord(mt.pos.x),
-                                      cell_coord(mt.pos.y),
-                                      cell_coord(mt.pos.z)),
-                         m);
-        }
-        for (auto b : reg.view<const NpcRef, const Transform>()) {
-            const Transform& bt = reg.get<const Transform>(b);
-            if (bt.layer != layer) continue;
-            bodyBins.add(cell_bin_key(layer, cell_coord(bt.pos.x),
-                                      cell_coord(bt.pos.y),
-                                      cell_coord(bt.pos.z)),
-                         b);
-        }
-        for_each_struck_prop(reg, layer, [&](Entity b, const vec3& at) {
-            bodyBins.add(cell_bin_key(layer, cell_coord(at.x), cell_coord(at.y),
-                                      cell_coord(at.z)),
-                         b);
-        });
-        bodyBins.build();
-        bodyBinsBuilt = true;
-    };
-
     const HitSinks sinks{&bus, &stack.layer(layer), dirtyCells, carves, particles, noise,
                          &stack.layer(layer).gravity(), boi, layer};
     for (auto e : reg.view<Projectile, Transform, Velocity>()) {
@@ -1181,54 +1075,20 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
 
         SubRayHit sub;
         Entity pinProp = entt::null;
+        StrikeHit body;
         const bool hitWall =
-            solid_march(reg, grid, layer, prevPos, to, sub, pinProp);
-        const float tWall = hitWall ? sub.t : 1.0f;
-        const vec3 seg = to - prevPos;
-        const bool inSolidStart = hitWall && sub.axis < 0;
+            strike_march(reg, grid, layer, prevPos, to, sub, pinProp, body);
 
-        if (!inSolidStart) {
-            Entity best = entt::null;
-            float bestD2 = kProjHitRadius * kProjHitRadius;
-            vec3 bestImpactPos{};
-            auto consider = [&](Entity cand) {
-                const vec3& cp = reg.get<const Transform>(cand).pos;
-                vec3 hitPos{};
-                float d2 = 0.0f;
-                if (!segment_touches(reg, grid, layer, cand, prevPos, seg, tWall, hitWall, cp,
-                                     hitPos, d2))
-                    return;
-                if (d2 <= bestD2) {
-                    bestD2 = d2;
-                    best = cand;
-                    bestImpactPos = hitPos;
-                }
-            };
-            if (!bodyBinsBuilt) build_body_bins();
-            const vec3 endPos = prevPos + seg * tWall;
-            const int cx0 = cell_coord(std::min(prevPos.x, endPos.x) - kProjHitRadius);
-            const int cx1 = cell_coord(std::max(prevPos.x, endPos.x) + kProjHitRadius);
-            const int cy0 = cell_coord(std::min(prevPos.y, endPos.y) - kProjHitRadius);
-            const int cy1 = cell_coord(std::max(prevPos.y, endPos.y) + kProjHitRadius);
-            const int cz0 = cell_coord(std::min(prevPos.z, endPos.z) - kProjHitRadius);
-            const int cz1 = cell_coord(std::max(prevPos.z, endPos.z) + kProjHitRadius);
-            // Ограничиваем охват периодом тора, чтобы на сверхшаге не обходить бины дважды.
-            const int xEnd = (cx1 - cx0 >= kMacroDim) ? cx0 + kMacroDim - 1 : cx1;
-            const int yEnd = (cy1 - cy0 >= kMacroDim) ? cy0 + kMacroDim - 1 : cy1;
-            const int zEnd = (cz1 - cz0 >= kMacroDim) ? cz0 + kMacroDim - 1 : cz1;
-            for (int cz = cz0; cz <= zEnd; ++cz)
-                for (int cy = cy0; cy <= yEnd; ++cy)
-                    for (int cx = cx0; cx <= xEnd; ++cx)
-                        bodyBins.for_each_in(cell_bin_key(layer, cx, cy, cz),
-                                             consider);
-            if (best != entt::null) {
-                Hit h{e, p.source, best, p.proj, p.action};
-                h.energy = p.energy;
-                h.impactPos = bestImpactPos;
-                h.vel = v.v;
-                resolved.push_back(h);
-                continue;
-            }
+        if (hitWall && sub.struck) {
+            const vec3 stopP = prevPos + (to - prevPos) * sub.t;
+            tr.pos = wrap_pos(stopP, kWorldExtent);
+            Hit h{e, p.source, body.owner, p.proj, p.action};
+            h.energy = p.energy;
+            h.impactPos = tr.pos;
+            h.hitNormal = hit_normal(sub);
+            h.vel = v.v;
+            resolved.push_back(h);
+            continue;
         }
 
         if (hitWall && sub.pinned) {
@@ -1420,7 +1280,7 @@ ItemId loaded_gun(const Inventory& inv, const Equipped* eq) {
     return kInvalidItem;
 }
 
-std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
+std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, LayerId layer,
                           float dt, std::uint64_t tick,
                           const GravityField* gravity, BoiTally* boi,
                           NoiseField* noise) {
@@ -1574,7 +1434,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
     }
     // Фаза 2 — вид закрыт, рождать можно.
     for (const Shot& sh : shots)
-        spawn_projectile_dir(reg, layer, sh.eye, sh.dir, sh.energy, sh.speedMps,
+        spawn_projectile_dir(reg, grid, layer, sh.eye, sh.dir, sh.energy, sh.speedMps,
                              sh.shooter, sh.action, sh.light);
     return fired;
 }
@@ -1787,26 +1647,18 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
             vec3 struckAt{0.0f, 0.0f, 0.0f};
             if (best == entt::null) {
                 if (grid == nullptr || sinks.world == nullptr) continue;
-                const vec3 to{eye.x + fwd.x * reach, eye.y + fwd.y * reach,
-                              eye.z + fwd.z * reach};
-                const vec3 seg = to - eye;
-                const bool hitSolid = solid_march(reg, *grid, layer, eye, to, wall, pinProp);
-                if (!(hitSolid && wall.axis < 0)) {
-                    float propD2 = kProjHitRadius * kProjHitRadius;
-                    for_each_struck_prop(reg, layer, [&](Entity p, const vec3& at) {
-                        vec3 hitPos{};
-                        float d2 = 0.0f;
-                        if (!segment_touches(reg, *grid, layer, p, eye, seg,
-                                             hitSolid ? wall.t : 1.0f, hitSolid, at, hitPos,
-                                             d2) ||
-                            d2 > propD2)
-                            return;
-                        propD2 = d2;
-                        struckProp = p;
-                        struckAt = hitPos;
-                    });
+                const float out = shot_birth(reg, *grid, self, eye, fwd);
+                if (!(out < reach)) continue;
+                const vec3 from = eye + fwd * out;
+                const vec3 to = eye + fwd * reach;
+                StrikeHit hit;
+                if (!strike_march(reg, *grid, layer, from, to, wall, pinProp, hit)) continue;
+                if (wall.struck) {
+                    if (!reg.all_of<PropOf>(hit.owner) || reg.any_of<MobRef, NpcRef>(hit.owner))
+                        continue;
+                    struckProp = hit.owner;
+                    struckAt = wrap_pos(from + (to - from) * wall.t, kWorldExtent);
                 }
-                if (struckProp == entt::null && !hitSolid) continue;
             }
 
             if (rs != nullptr) {

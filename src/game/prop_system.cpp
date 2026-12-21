@@ -6,6 +6,7 @@
 #include "sim/cell_bins.h"
 #include "sim/rigid.h"
 #include "world/anchor.h"
+#include "world/atom_box.h"
 #include "world/destruct.h"
 #include "world/gravity.h"
 #include "world/material_props.h"
@@ -465,72 +466,13 @@ void pin_queue_unstamp(Registry& reg, Entity e) {
     reg.ctx().get<PinQueue>().unstamp.push_back(reg.get<PropPin>(e));
 }
 
-int atom_cell(int g) {
-    return g >= 0 ? g / kSubDim : (g - (kSubDim - 1)) / kSubDim;
-}
-
-struct PinAxes {
-    vec3 x, y, z;
-};
-
-PinAxes pin_axes(const PropPin& p) {
-    return PinAxes{quat_rotate(p.q, vec3{1.0f, 0.0f, 0.0f}),
-                   quat_rotate(p.q, vec3{0.0f, 1.0f, 0.0f}),
-                   quat_rotate(p.q, vec3{0.0f, 0.0f, 1.0f})};
-}
-
-bool pin_holds(const PropPin& p, const PinAxes& a, int gx, int gy, int gz) {
-    if (gx == static_cast<int>(std::floor(p.pos.x / kVoxelSize)) &&
-        gy == static_cast<int>(std::floor(p.pos.y / kVoxelSize)) &&
-        gz == static_cast<int>(std::floor(p.pos.z / kVoxelSize)))
-        return true;
-    const vec3 d{(static_cast<float>(gx) + 0.5f) * kVoxelSize - p.pos.x,
-                 (static_cast<float>(gy) + 0.5f) * kVoxelSize - p.pos.y,
-                 (static_cast<float>(gz) + 0.5f) * kVoxelSize - p.pos.z};
-    return std::fabs(dot(d, a.x)) <= p.half.x &&
-           std::fabs(dot(d, a.y)) <= p.half.y &&
-           std::fabs(dot(d, a.z)) <= p.half.z;
-}
-
-int atom_near(int wrappedAtom, float centre) {
-    constexpr int kRing = kMacroDim * kSubDim;
-    const int c = static_cast<int>(std::floor(centre / kVoxelSize));
-    int d = (wrappedAtom - c) % kRing;
-    if (d >= kRing / 2) d -= kRing;
-    else if (d < -kRing / 2) d += kRing;
-    return c + d;
+AtomBox pin_box(const PropPin& p) {
+    return AtomBox{p.pos, p.q, p.half};
 }
 
 template <class F>
 std::uint32_t for_each_pin_atom(const PropPin& p, F&& f) {
-    const PinAxes pa = pin_axes(p);
-    const vec3 ax = pa.x, ay = pa.y, az = pa.z;
-    const float c[3] = {p.pos.x, p.pos.y, p.pos.z};
-    const float e[3] = {
-        std::fabs(ax.x) * p.half.x + std::fabs(ay.x) * p.half.y +
-            std::fabs(az.x) * p.half.z,
-        std::fabs(ax.y) * p.half.x + std::fabs(ay.y) * p.half.y +
-            std::fabs(az.y) * p.half.z,
-        std::fabs(ax.z) * p.half.x + std::fabs(ay.z) * p.half.y +
-            std::fabs(az.z) * p.half.z};
-    int g0[3], g1[3];
-    for (int a = 0; a < 3; ++a) {
-        g0[a] = static_cast<int>(std::floor((c[a] - e[a]) / kVoxelSize));
-        g1[a] = static_cast<int>(std::floor((c[a] + e[a]) / kVoxelSize));
-    }
-    std::uint32_t n = 0;
-    for (int gz = g0[2]; gz <= g1[2]; ++gz)
-        for (int gy = g0[1]; gy <= g1[1]; ++gy)
-            for (int gx = g0[0]; gx <= g1[0]; ++gx) {
-                if (!pin_holds(p, pa, gx, gy, gz)) continue;
-                const int cx = atom_cell(gx), cy = atom_cell(gy),
-                          cz = atom_cell(gz);
-                f(macro_index(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz)),
-                  sub_bit(gx - cx * kSubDim, gy - cy * kSubDim,
-                          gz - cz * kSubDim));
-                ++n;
-            }
-    return n;
+    return for_each_box_atom(pin_box(p), f);
 }
 
 } // namespace
@@ -614,8 +556,8 @@ static Entity pin_owner(const Registry& reg, LayerId layer, const SubRayHit& hit
         if (owner != entt::null || !reg.valid(e)) return;
         const PropPin* p = reg.try_get<const PropPin>(e);
         if (p == nullptr || p->layer != layer) return;
-        if (pin_holds(*p, pin_axes(*p), atom_near(A[0], p->pos.x),
-                      atom_near(A[1], p->pos.y), atom_near(A[2], p->pos.z)))
+        if (atom_box_holds(pin_box(*p), atom_axes(p->q), atom_near(A[0], p->pos.x),
+                           atom_near(A[1], p->pos.y), atom_near(A[2], p->pos.z)))
             owner = e;
     });
     return owner;
@@ -642,7 +584,7 @@ Entity pinned_prop_at(const Registry& reg, const MacroGrid& grid,
 
 bool solid_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
                  const vec3& a, const vec3& b, SubRayHit& out, Entity& prop,
-                 Entity seeThrough) {
+                 Entity seeThrough, RaySees sees) {
     constexpr int kStaleSkips = 16; // граней на пути сквозь кровать 1.9×0.85×0.5: 3.25 / 0.25 = 13
     constexpr float kNudgeM = 1e-3f; // ≫ ulp 3e-5 м у 256 м: floor за гранью выхода — уже следующий атом
     prop = entt::null;
@@ -652,7 +594,7 @@ bool solid_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
     int enterAxis = -1;
     float enterSign = 0.0f;
     for (int pass = 0; pass < kStaleSkips; ++pass) {
-        if (!sub_march(grid, a + d * t0, b, out)) return false;
+        if (!sub_march(grid, a + d * t0, b, out, sees)) return false;
         out.t = t0 + out.t * (1.0f - t0);
         if (out.axis < 0 && pass > 0) {
             out.axis = enterAxis;
@@ -663,25 +605,10 @@ bool solid_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
         if (prop != entt::null && prop != seeThrough) return true;
         prop = entt::null;
         if (!(len > kNudgeM)) return true;
-        const vec3 in = a + d * out.t;
-        const int A[3] = {out.cx * kSubDim + out.sx, out.cy * kSubDim + out.sy,
-                          out.cz * kSubDim + out.sz};
-        const float av[3] = {a.x, a.y, a.z}, dv[3] = {d.x, d.y, d.z},
-                    iv[3] = {in.x, in.y, in.z};
-        float tExit = 2.0f;
-        for (int i = 0; i < 3; ++i) {
-            if (std::fabs(dv[i]) < 1e-9f) continue;
-            const int g = atom_near(A[i], iv[i]);
-            const float bound =
-                static_cast<float>(dv[i] > 0.0f ? g + 1 : g) * kVoxelSize;
-            const float te = (bound - av[i]) / dv[i];
-            if (te < tExit) {
-                tExit = te;
-                enterAxis = i;
-                enterSign = dv[i] > 0.0f ? -1.0f : 1.0f;
-            }
-        }
-        t0 = tExit + kNudgeM / len;
+        const AtomExit ex = atom_exit(out, a, d);
+        enterAxis = ex.axis;
+        enterSign = ex.sign;
+        t0 = ex.t + kNudgeM / len;
         if (!(t0 < 1.0f)) return false;
     }
     return true;

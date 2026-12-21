@@ -53,7 +53,6 @@ struct Projectile {
     float energy = 0.0f;
 };
 
-// лишь нижняя граница: выход ствола из своей сферы попадания гарантирует muzzle_point, не это число
 inline constexpr float kMuzzleForward = 1.7f;
 
 struct GunHand {
@@ -125,7 +124,6 @@ struct MeleeDef;
 float melee_reach(const MeleeDef& w);
 
 inline constexpr std::uint16_t kProjTtlMs = 4000;
-inline constexpr float kProjHitRadius = 0.75f;     // metres
 
 inline constexpr float kGrenadeRestitution = 0.38f;   // normal component kept
 inline constexpr float kGrenadeFriction    = 0.72f;   // tangential kept per bounce
@@ -245,7 +243,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                               std::vector<std::uint32_t>* dirtyCells = nullptr,
                               BoiTally* boi = nullptr);
 
-std::uint32_t ranged_step(Registry& reg, NpcPool& pool, LayerId layer,
+std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, LayerId layer,
                           float dt, std::uint64_t tick,
                           const GravityField* gravity = nullptr,
                           BoiTally* boi = nullptr,
