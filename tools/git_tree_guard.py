@@ -12,8 +12,8 @@
 
 Разбор идёт внутрь `sh -c`, `eval`, `$( )` и обратных кавычек. Чего сторож не видит: команду,
 собранную переменной, и git, позванный из файла скрипта. Чужое дерево (другой репозиторий,
-временная рабочая копия) он не судит. Строку, которую не смог разобрать, пропускает; упавший
-скрипт команда хука превращает в отказ, а его самого стережёт гейт `git_guard`.
+временная рабочая копия) он не судит. Строку, которую не смог разобрать, пропускает; об упавшем
+скрипте хук предупреждает и работу не стопорит, а сам скрипт стережёт гейт `git_guard`.
 
 Самопроверка:  python3 tools/git_tree_guard.py --selftest
 """
@@ -358,8 +358,9 @@ CASES_ALLOWED = [
 
 
 def selftest():
-    fake_top = lambda folder: "/r" if folder.startswith("/r") else "/o" if folder.startswith("/o") else None
-    fake_dir = lambda folder: folder.startswith(("/r", "/o"))
+    posix = lambda folder: folder.replace("\\", "/")
+    fake_top = lambda folder: "/r" if posix(folder).startswith("/r") else "/o" if posix(folder).startswith("/o") else None
+    fake_dir = lambda folder: posix(folder).startswith(("/r", "/o"))
     fails = []
     for line, want in [(c, True) for c in CASES_BANNED] + [(c, False) for c in CASES_ALLOWED]:
         try:
