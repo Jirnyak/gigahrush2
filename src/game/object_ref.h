@@ -23,6 +23,11 @@ enum class RowTable : std::uint8_t { Items, Anomalies, Programs, Perks, Count };
 using NpcHandle = std::uint32_t;
 inline constexpr NpcHandle kInvalidHandle = 0xFFFFFFFFu;
 
+using NpcId = std::uint32_t;
+
+using RoomId = std::uint16_t;
+inline constexpr RoomId kNoRoom = 0;
+
 struct ObjectRef {
     ObjectKind kind = ObjectKind::None;
     RowTable table{};

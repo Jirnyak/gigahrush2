@@ -988,7 +988,8 @@ endif()
 # (е-м) ОКНО МОДУЛЯ МОЗГА: модуль src/game/brains/<имя>/ видит игру только через
 # game/brains/brain_window.h и свою папку; файл вне папки модуля судится тем же правилом.
 file(GLOB_RECURSE _brain_module_files "${GIGA_ROOT}/src/game/brains/*.h" "${GIGA_ROOT}/src/game/brains/*.cpp")
-list(REMOVE_ITEM _brain_module_files "${GIGA_ROOT}/src/game/brains/brain_window.h")
+list(REMOVE_ITEM _brain_module_files "${GIGA_ROOT}/src/game/brains/brain_window.h"
+     "${GIGA_ROOT}/src/game/brains/brain_legacy.h")
 file(GLOB _brain_entries LIST_DIRECTORIES true "${GIGA_ROOT}/src/game/brains/*")
 set(_brain_mods 0)
 foreach(_be IN LISTS _brain_entries)
@@ -1009,7 +1010,8 @@ foreach(_bf IN LISTS _brain_module_files)
             continue()
         endif()
         set(_bi "${CMAKE_MATCH_1}")
-        if(_bi STREQUAL "game/brains/brain_window.h" OR _bi MATCHES "${_win_allowed_prefix}"
+        if(_bi STREQUAL "game/brains/brain_window.h" OR _bi STREQUAL "game/brains/brain_legacy.h"
+           OR _bi MATCHES "${_win_allowed_prefix}"
            OR (NOT _bf_self STREQUAL "" AND _bi MATCHES "^game/brains/${_bf_self}/"))
             continue()
         endif()
@@ -1017,26 +1019,30 @@ foreach(_bf IN LISTS _brain_module_files)
             "${_bf_rel}:1: модуль мозга включает `${_bi}` мимо окна. Модуль живёт в src/game/brains/<имя>/ и пишет мир словами из game/brains/brain_window.h и субстратом (world/, core/, ecs/, sim/), а новая дверь идёт в окно на виду со строкой в tools/check_source_rules.cmake.")
     endforeach()
 endforeach()
-set(_bwin_want "bit" "cstdint" "core/row_law.h" "game/body_const.h" "game/body_frame.h"
-    "game/brain.h" "game/combat.h" "game/demand.h" "game/effect.h" "game/equip.h"
-    "game/guide.h" "game/investigate.h" "game/item_table.h" "game/look.h" "game/mob_ref.h"
-    "game/mob_table.h" "game/needs.h" "game/npc_pool.h" "game/npc_ref.h" "game/perceive.h"
-    "game/player_command.h" "game/ranged_pick.h" "game/room.h" "game/serve.h" "game/settle.h"
-    "game/verb_table.h" "game/weapon_table.h" "game/zone_nav.h")
-file(STRINGS "${GIGA_ROOT}/src/game/brains/brain_window.h" _bwin_incs ENCODING UTF-8
-     REGEX "^[ \t]*#[ \t]*include")
-set(_bwin_have "")
-foreach(_wi IN LISTS _bwin_incs)
-    if(_wi MATCHES "^[ \t]*#[ \t]*include[ \t]*[\"<]([^\">]+)[\">]")
-        list(APPEND _bwin_have "${CMAKE_MATCH_1}")
+set(_bwin_want_brain_window "bit" "cstdint" "core/math.h" "core/row_law.h" "game/brain_face.h"
+    "game/steer_rank.h")
+set(_bwin_want_brain_legacy "game/body_const.h" "game/body_frame.h"
+    "game/brain.h" "game/brains/brain_window.h" "game/combat.h" "game/demand.h" "game/effect.h"
+    "game/equip.h" "game/guide.h" "game/investigate.h" "game/item_table.h" "game/look.h"
+    "game/mob_ref.h" "game/mob_table.h" "game/needs.h" "game/npc_pool.h" "game/npc_ref.h"
+    "game/perceive.h" "game/player_command.h" "game/ranged_pick.h" "game/room.h" "game/serve.h"
+    "game/settle.h" "game/verb_table.h" "game/weapon_table.h" "game/zone_nav.h")
+foreach(_bw IN ITEMS brain_window brain_legacy)
+    file(STRINGS "${GIGA_ROOT}/src/game/brains/${_bw}.h" _bwin_incs ENCODING UTF-8
+         REGEX "^[ \t]*#[ \t]*include")
+    set(_bwin_have "")
+    foreach(_wi IN LISTS _bwin_incs)
+        if(_wi MATCHES "^[ \t]*#[ \t]*include[ \t]*[\"<]([^\">]+)[\">]")
+            list(APPEND _bwin_have "${CMAKE_MATCH_1}")
+        endif()
+    endforeach()
+    if(NOT "${_bwin_have}" STREQUAL "${_bwin_want_${_bw}}")
+        string(JOIN ", " _bwin_have_s ${_bwin_have})
+        string(JOIN ", " _bwin_want_s ${_bwin_want_${_bw}})
+        list(APPEND GIGA_FAILURES
+            "src/game/brains/${_bw}.h:1: список включений окна мозга разошёлся с закреплённым — есть `${_bwin_have_s}`, закреплено `${_bwin_want_s}`. Правка окна расширяет каждый модуль мозга: закрепи её здесь тем же коммитом.")
     endif()
 endforeach()
-if(NOT "${_bwin_have}" STREQUAL "${_bwin_want}")
-    string(JOIN ", " _bwin_have_s ${_bwin_have})
-    string(JOIN ", " _bwin_want_s ${_bwin_want})
-    list(APPEND GIGA_FAILURES
-        "src/game/brains/brain_window.h:1: список включений окна мозга разошёлся с закреплённым — есть `${_bwin_have_s}`, закреплено `${_bwin_want_s}`. Правка окна расширяет каждый модуль мозга: закрепи её здесь тем же коммитом.")
-endif()
 if(_brain_mods LESS 2)
     list(APPEND GIGA_FAILURES
         "src/game/brains:1: модулей мозга ${_brain_mods} при закреплённом минимуме 2 — стена окна мозга на пустом каталоге прошла бы вхолостую.")
@@ -1065,7 +1071,7 @@ endforeach()
 # локальное имя не делает словом имя из окна мозга.
 set(_mw_root_floor "game/floor_window.h" "game/anomalies/anomaly_window.h")
 set(_mw_root_anomaly "game/floor_window.h" "game/anomalies/anomaly_window.h")
-set(_mw_root_brain "game/brains/brain_window.h")
+set(_mw_root_brain "game/brains/brain_window.h" "game/brains/brain_legacy.h")
 set(_mw_files_floor ${_floor_module_files})
 set(_mw_files_anomaly ${_anom_module_files})
 set(_mw_files_brain ${_brain_module_files})

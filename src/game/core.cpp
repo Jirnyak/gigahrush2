@@ -476,11 +476,13 @@ void step_brains(Core& c) {
             if (!pool.valid(nr->id)) continue;
             BrainSelf self{e, nr->id, pool.brain(nr->id), claim_of(reg, e), pool.words(nr->id),
                            seat};
+            brain_face(ctx, self);
             (seat != nullptr ? kBrainModules[kInputModule] : brain_think(self.brain))(ctx, self);
             claim_said(f, ctx.gf, e, self.claim, ctx.tick);
         } else if (const MobRef* mr = reg.try_get<const MobRef>(e)) {
             BrainSelf self{e, kInvalidNpc, mob_brain(mr->kind), claim_of(reg, e),
                            body_words(reg, e), seat};
+            brain_face(ctx, self);
             (seat != nullptr ? kBrainModules[kInputModule] : brain_think(self.brain))(ctx, self);
             claim_said(f, ctx.gf, e, self.claim, ctx.tick);
         }

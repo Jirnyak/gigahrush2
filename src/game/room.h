@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "game/condition_table.h"
+#include "game/object_ref.h"
 #include "game/verb_table.h"
 #include "world/anchor.h"
 #include "world/macro_grid.h"
@@ -23,9 +24,6 @@ struct Doorway {
     // Сечение стены в проёме задаёт модуль: из мира его не вывести, когда косяки выбиты карвом
     SubMask leaf;
 };
-
-using RoomId = std::uint16_t;
-inline constexpr RoomId kNoRoom = 0;
 
 inline constexpr std::uint16_t kRoomTagHermetic = 1u << 0;
 inline constexpr std::uint16_t kRoomTagNest = 1u << 1;

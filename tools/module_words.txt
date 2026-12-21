@@ -62,8 +62,21 @@ BrainWords                   # мозг: resident
 word_f32                     # мозг: resident
 word_f32_set                 # мозг: resident
 
+# --- game/brain_face.h
+BrainSensed                  # мозг: beast
+
 # --- game/brains/brain_window.h
+BrainGoing                   # мозг: beast
 WordLeg                      # мозг: beast,resident
+brain_aim                    # мозг: beast
+brain_aimed                  # мозг: beast
+brain_go                     # мозг: beast
+brain_going                  # мозг: beast
+brain_zone_reach             # мозг: beast
+brain_zone_stroll            # мозг: beast
+go_hold                      # мозг: beast
+go_toward                    # мозг: beast
+go_zone                      # мозг: beast
 leg_of                       # мозг: beast,resident
 leg_word                     # мозг: beast,resident
 

@@ -8,6 +8,7 @@
 #include "ecs/registry.h"
 #include "game/body_const.h"
 #include "game/room.h"
+#include "game/steer_rank.h"
 #include "game/zone_nav.h"
 #include "world/gravity.h"
 #include "world/level_stack.h"
@@ -17,14 +18,6 @@ namespace giga::game {
 
 // (1e-5 м)²: нормировка вектора короче сотой миллиметра несёт шум float, а не пеленг
 inline constexpr float kSteerMinBearing2 = 1e-10f;
-
-enum class SteerFail : std::uint8_t {
-    None = 0,    // шаг есть
-    NoRoute,     // маршрута нет: другая компонента связности либо цель в толще
-    StepUp,      // единственный шаг — вдоль гравитации: ступенька и есть выход
-    NoBearing,   // шаг есть, но пеленга нет (см. kSteerMinBearing2)
-    Edge,        // шаг есть, но за ним обрыв, падение с которого ранит
-};
 
 struct SteerGround {
     const MacroGrid* grid = nullptr; // nullptr — мира не дали, сторожить нечего
@@ -82,19 +75,6 @@ enum class TargetKind : std::uint8_t {
     Count
 };
 
-// Ноль — «заявки нет», сильнее — больше: занулённый или битый байт не станет бегством
-enum class SteerRank : std::uint8_t {
-    None = 0,  // заявки нет
-    Walk,      // прогулка: слабейший заявитель, за ним никого
-    Noise,     // СЛУХ: идти на услышанное — слабее зрения ПО ПОСТРОЕНИЮ
-    Chase,     // погоня моба за жертвой (зрение)
-    Errand,
-    Patrol,    // наряд
-    Fight,
-    Flee,      // бегство от опасности: сильнейший
-    Count
-};
-constexpr std::size_t kSteerRankCount = static_cast<std::size_t>(SteerRank::Count);
 
 struct Target {
     vec3 dir{0.0f, 0.0f, 0.0f};  // Dir: пеленг (ненормированный)

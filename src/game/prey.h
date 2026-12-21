@@ -3,11 +3,11 @@
 #include <cstdint>
 
 #include "game/faction.h"
+#include "game/object_ref.h"
 
 namespace giga::game {
 
 class NpcPool;
-using NpcId = std::uint32_t;   // тот же псевдоним, что в [npc_pool.h]
 
 std::uint8_t body_row(const NpcPool& pool, NpcId id);
 

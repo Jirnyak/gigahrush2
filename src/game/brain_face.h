@@ -1,0 +1,81 @@
+#pragma once
+
+#include <cstdint>
+
+#include "core/math.h"
+#include "core/row_law.h"
+#include "ecs/registry.h"
+#include "game/brain_table.h"
+#include "game/brain_words.h"
+#include "game/object_ref.h"
+
+namespace giga::game {
+
+struct PlayerCommand;
+
+inline constexpr std::uint64_t kPerceivePeriod = 8;
+
+// stub until noise is a term of place_pick: louder than normal speech at 1 m (about 60 dBA) draws a look
+inline constexpr float kInvestigateDb = 60.0f;
+
+// Ближе — стоять у звука: без радиуса тело перелетает точку и качается через неё
+inline constexpr float kInvestigateArriveRadius = 1.5f;
+
+struct Claim {
+    Deed what{};
+    Deed say{};
+};
+
+inline RoomId claim_zone(const Claim& c) {
+    return c.what.object.kind == ObjectKind::Zone ? static_cast<RoomId>(c.what.object.id)
+                                                  : kNoRoom;
+}
+
+inline void claim_do(Claim& c, VerbId verb, RoomId zone) {
+    c.what = Deed{zone == kNoRoom ? ObjectRef{} : ObjectRef{ObjectKind::Zone, {}, 0, zone}, 0,
+                  verb};
+}
+
+inline void claim_utter(Claim& c, const Deed& phrase) { c.say = phrase; }
+
+struct BrainBody {
+    vec3 pos{0.0f, 0.0f, 0.0f};
+    vec3 eye{0.0f, 0.0f, 0.0f};
+    vec3 half{0.0f, 0.0f, 0.0f};
+    float speed = 0.0f;
+    std::uint32_t zones = 0;
+    RoomId zone = kNoRoom;
+    bool map = false;
+    bool rooted = false;
+};
+
+struct BrainSensed {
+    vec3 foeBearing{0.0f, 0.0f, 0.0f};
+    vec3 heardAt{0.0f, 0.0f, 0.0f};
+    vec3 heardSource{0.0f, 0.0f, 0.0f};
+    vec3 hitFrom{0.0f, 0.0f, 0.0f};
+    float foeDist = -1.0f;
+    float heardPathM = 0.0f;
+    std::uint8_t heardDb = 0;
+    bool fresh = false;
+    bool foe = false;
+    bool blind = false;
+    bool hit = false;
+};
+
+struct BrainSelf {
+    Entity e;
+    NpcId id;
+    BrainId brain;
+    Claim& claim;
+    BrainWords& words;
+    const PlayerCommand* command = nullptr;
+    BrainBody body{};
+    BrainSensed sensed{};
+    std::uint32_t tick = 0;
+    std::uint32_t lot = 0;
+};
+
+}
+
+GIGA_ROW_BYTES(giga::game::Claim, 32);

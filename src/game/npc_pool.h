@@ -24,7 +24,6 @@ inline constexpr std::uint32_t kNpcPoolBits = 20;
 inline constexpr std::uint32_t kNpcPoolSize = 1u << kNpcPoolBits; // 1,048,576
 inline constexpr std::uint32_t kNpcIdMask = kNpcPoolSize - 1;
 
-using NpcId = std::uint32_t;
 inline constexpr NpcId kInvalidNpc = 0xFFFFFFFFu;
 
 inline constexpr std::uint32_t kNpcGenBits = 32u - kNpcPoolBits;          // 12

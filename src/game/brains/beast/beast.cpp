@@ -5,8 +5,8 @@
 
 #include "core/math.h"
 #include "core/rng.h"
+#include "core/tick.h"
 #include "core/wrap.h"
-#include "ecs/components.h"
 #include "world/types.h"
 
 namespace giga::game {
@@ -43,70 +43,52 @@ vec3 word_cell_centre(std::uint32_t w) {
                 (static_cast<float>(i / (d * d)) + 0.5f) * kCellSize};
 }
 
-void sense(BrainCtx& c, BrainSelf& s, const MobRef& mr, bool immobile) {
-    Registry& reg = c.reg;
-    const Entity e = s.e;
-    const std::uint32_t stamp = static_cast<std::uint32_t>(c.tick);
-    const Senses* sen = reg.try_get<const Senses>(e);
-    if (sen == nullptr || sen->tick != stamp) return;
-    claim_do(s.claim, sen->foe != entt::null ? kVerbCombat : kVerbNone, kNoRoom);
-    const vec3 pos = reg.get<const Transform>(e).pos;
-    const float speed = static_cast<float>(kMobTable[mr.kind].speedMmps) * 0.001f;
-    if (sen->foe != entt::null) {
-        const AABB* box = reg.try_get<const AABB>(e);
-        const vec3 eye = box != nullptr ? body_eye(pos, box->half, c.gf) : pos;
-        aim_claim(reg, e, eye + sen->foeBearing, stamp);
-        s.words.w[kBeastWordFoeCell] = cell_word(pos + sen->foeBearing);
-        s.words.w[kBeastWordFoeTick] = stamp;
-        if (immobile) return;
-        Target chase;
-        if (steer_pursue(reg, e, &c.zones, c.gf, c.ground, pos, sen->foeBearing,
-                         sen->foeBearing, speed, SteerRank::Chase, chase))
-            steer_claim(reg, e, c.tick, SteerRank::Chase, chase);
-        return;
-    }
-    if (const Offence* off = reg.try_get<const Offence>(e);
-        off != nullptr && sen->blind == 0u && c.tick - off->tick <= kPerceivePeriod) {
-        aim_claim(reg, e, off->from, stamp);
-        return;
-    }
-    if (!(static_cast<float>(sen->heardDb) > kInvestigateDb)) return;
-    const Steer* prevSteer = reg.try_get<const Steer>(e);
-    const bool fleeing = prevSteer != nullptr && prevSteer->rank == SteerRank::Flee &&
-                         stamp - prevSteer->tick <= static_cast<std::uint32_t>(kPerceivePeriod);
-    if (sen->blind == 0u && !fleeing && finite3(sen->heardAt))
-        aim_claim(reg, e, sen->heardAt, stamp);
-    if (immobile) return;
-    if (sen->heardPathM <= kInvestigateArriveRadius) {
-        steer_claim(reg, e, c.tick, SteerRank::Noise, target_hold());
-        return;
-    }
-    Target heard;
-    if (steer_pursue(reg, e, &c.zones, c.gf, c.ground, pos,
-                     wrap_delta3(pos, sen->heardSource, kWorldExtent),
-                     wrap_delta3(pos, sen->heardAt, kWorldExtent), speed,
-                     SteerRank::Noise, heard))
-        steer_claim(reg, e, c.tick, SteerRank::Noise, heard);
+bool quit_here(const BrainGoing& g, SteerRank rank, RoomId here) {
+    return (g.quitRanks & (1u << static_cast<unsigned>(rank))) != 0 && g.quitZone == here;
 }
 
-void walk(BrainCtx& c, BrainSelf& s, const MobRef& mr, const Transform& tr, WordLeg& wt) {
-    const Entity e = s.e;
-    Registry& reg = c.reg;
-    const ZoneNav& zones = c.zones;
-    const std::uint64_t tick = c.tick;
-    const std::uint32_t id = static_cast<std::uint32_t>(entt::to_integral(e));
+void sense(BrainCtx& c, BrainSelf& s) {
+    const BrainSensed& sen = s.sensed;
+    if (!sen.fresh) return;
+    claim_do(s.claim, sen.foe ? kVerbCombat : kVerbNone, kNoRoom);
+    const vec3 pos = s.body.pos;
+    const float speed = s.body.speed;
+    if (sen.foe) {
+        brain_aim(c, s, s.body.eye + sen.foeBearing);
+        s.words.w[kBeastWordFoeCell] = cell_word(pos + sen.foeBearing);
+        s.words.w[kBeastWordFoeTick] = s.tick;
+        if (s.body.rooted) return;
+        brain_go(c, s, SteerRank::Chase, go_toward(sen.foeBearing, sen.foeBearing, speed));
+        return;
+    }
+    if (sen.hit && !sen.blind) {
+        brain_aim(c, s, sen.hitFrom);
+        return;
+    }
+    if (!(static_cast<float>(sen.heardDb) > kInvestigateDb)) return;
+    const BrainGoing was = brain_going(c, s);
+    const bool fleeing = was.rank == SteerRank::Flee &&
+                         was.age <= static_cast<std::uint32_t>(kPerceivePeriod);
+    if (!sen.blind && !fleeing && finite3(sen.heardAt)) brain_aim(c, s, sen.heardAt);
+    if (s.body.rooted) return;
+    if (sen.heardPathM <= kInvestigateArriveRadius) {
+        brain_go(c, s, SteerRank::Noise, go_hold());
+        return;
+    }
+    brain_go(c, s, SteerRank::Noise,
+             go_toward(wrap_delta3(pos, sen.heardSource, kWorldExtent),
+                       wrap_delta3(pos, sen.heardAt, kWorldExtent), speed));
+}
 
-    const int cx = wrap_macro(static_cast<int>(std::floor(tr.pos.x / kCellSize)));
-    const int cy = wrap_macro(static_cast<int>(std::floor(tr.pos.y / kCellSize)));
-    const int cz = wrap_macro(static_cast<int>(std::floor(tr.pos.z / kCellSize)));
+void walk(BrainCtx& c, BrainSelf& s, WordLeg& wt) {
+    const vec3 pos = s.body.pos;
+    const float speed = s.body.speed;
 
     if (wt.cooldown > 0) --wt.cooldown;
 
-    const auto stop = [&] {
-        steer_claim(reg, e, tick, SteerRank::Walk, target_hold());
-    };
+    const auto stop = [&] { brain_go(c, s, SteerRank::Walk, go_hold()); };
 
-    const RoomId myZone = zone_of_body(zones, cx, cy, cz);
+    const RoomId myZone = s.body.zone;
     if (myZone == kNoRoom) {
         stop();
         return;
@@ -115,85 +97,57 @@ void walk(BrainCtx& c, BrainSelf& s, const MobRef& mr, const Transform& tr, Word
     const bool arrived = (wt.zone != kNoRoom && myZone == wt.zone);
     if (wt.zone == kNoRoom || arrived) {
         if (wt.cooldown == 0) {
-            wt.zone = zone_pick_near(zones, myZone,
-                                     hash_u32(id ^ static_cast<std::uint32_t>(tick)),
-                                     zone_hops_for_metres(
-                                         zones.part,
-                                         kWanderLegSeconds *
-                                             static_cast<float>(kMobTable[mr.kind].speedMmps) *
-                                             0.001f));
+            wt.zone = brain_zone_stroll(c, s, hash_u32(s.lot ^ s.tick), kWanderLegSeconds * speed);
             wt.cooldown = kRepathCooldown;
         }
         stop();
         return;
     }
 
-    const float speed = static_cast<float>(kMobTable[mr.kind].speedMmps) * 0.001f;
+    const BrainGoing going = brain_going(c, s);
 
-    if (const Aim* aim = reg.try_get<const Aim>(e);
-        aim != nullptr && s.claim.what.verb == kVerbCombat &&
-        static_cast<std::uint32_t>(tick) - aim->tick <= kAimFreshTicks) {
-        if (!steer_quit(reg, e, SteerRank::Chase, myZone)) {
-            const vec3 toFoe = wrap_delta3(tr.pos, aim->point, kWorldExtent);
-            Target chase = target_hold();
-            if (steer_pursue(reg, e, &zones, c.gf, c.ground, tr.pos, toFoe, toFoe, speed,
-                             SteerRank::Chase, chase)) {
-                steer_claim(reg, e, tick, SteerRank::Chase, chase);
-                return;
-            }
+    if (vec3 aimed{0.0f, 0.0f, 0.0f};
+        s.claim.what.verb == kVerbCombat && brain_aimed(c, s, aimed)) {
+        if (!quit_here(going, SteerRank::Chase, myZone)) {
+            const vec3 toFoe = wrap_delta3(pos, aimed, kWorldExtent);
+            if (brain_go(c, s, SteerRank::Chase, go_toward(toFoe, toFoe, speed))) return;
         }
     }
 
     if (const std::uint32_t mem = s.words.w[kBeastWordFoeCell];
-        mem != 0u && static_cast<std::uint32_t>(tick) - s.words.w[kBeastWordFoeTick] <=
+        mem != 0u && s.tick - s.words.w[kBeastWordFoeTick] <=
                          static_cast<std::uint32_t>(kWanderLegSeconds * kSimHz)) {
-        const vec3 toMem = wrap_delta3(tr.pos, word_cell_centre(mem), kWorldExtent);
-        Target search = target_hold();
-        if (cell_word(tr.pos) != mem &&
-            steer_pursue(reg, e, &zones, c.gf, c.ground, tr.pos, toMem, toMem, speed,
-                         SteerRank::Chase, search)) {
-            steer_claim(reg, e, tick, SteerRank::Chase, search);
+        const vec3 toMem = wrap_delta3(pos, word_cell_centre(mem), kWorldExtent);
+        if (cell_word(pos) != mem &&
+            brain_go(c, s, SteerRank::Chase, go_toward(toMem, toMem, speed)))
             return;
-        }
         s.words.w[kBeastWordFoeCell] = 0u;
     }
 
-    const AABB* box = reg.try_get<const AABB>(e);
-    const vec3 half = box != nullptr ? box->half : vec3{0.4f, 0.4f, 0.4f};
-    const SteerStep st = steer_to_zone(zones, c.gf, c.ground, tr.pos, half, cx, cy, cz,
-                                       myZone, wt.zone, steer_climbs(reg, e));
-    if (st.fail == SteerFail::Edge || st.fail == SteerFail::NoRoute ||
-        st.fail == SteerFail::StepUp || steer_stalled(reg, e, wt.zone)) {
+    const SteerFail fail = brain_zone_reach(c, s, wt.zone);
+    if (fail == SteerFail::Edge || fail == SteerFail::NoRoute || fail == SteerFail::StepUp ||
+        (going.stalled && going.stallZone == wt.zone && wt.zone != kNoRoom)) {
         wt.zone = kNoRoom;
         wt.cooldown = kRepathCooldown;
         stop();
         return;
     }
-    if (st.fail == SteerFail::NoBearing) {
+    if (fail == SteerFail::NoBearing) {
         stop();
         return;
     }
-    steer_claim(reg, e, tick, SteerRank::Walk, target_zone(wt.zone, speed));
+    brain_go(c, s, SteerRank::Walk, go_zone(wt.zone, speed));
 }
 
 } // namespace
 
 void beast_think(BrainCtx& c, BrainSelf& s) {
-    Registry& reg = c.reg;
-    const Entity e = s.e;
-    const MobRef* mr = reg.try_get<const MobRef>(e);
-    if (mr == nullptr) return;
-    const bool immobile = static_cast<std::size_t>(mr->kind) < kMobKindCount &&
-                          has_flag(kMobTable[mr->kind].aiFlags, AiFlag::Immobile);
-    sense(c, s, *mr, immobile);
-    if (immobile || !c.zones.built()) return;
-    if (steer_claimed_by_stronger(reg, e, SteerRank::Walk, c.tick)) return;
-    const std::uint32_t id = static_cast<std::uint32_t>(entt::to_integral(e));
-    if (hash_u32(id) % kWanderPeriod != static_cast<std::uint32_t>(c.tick % kWanderPeriod))
-        return;
-    const Transform& tr = reg.get<const Transform>(e);
-    WordLeg wt = leg_of(s.words.w[kBeastWordWanderLeg], c.zones);
-    walk(c, s, *mr, tr, wt);
+    sense(c, s);
+    if (s.body.rooted || !s.body.map) return;
+    if (const BrainGoing g = brain_going(c, s); g.live && g.rank > SteerRank::Walk) return;
+    if (hash_u32(s.lot) % kWanderPeriod != s.tick % kWanderPeriod) return;
+    WordLeg wt = leg_of(s.words.w[kBeastWordWanderLeg], s.body.zones);
+    walk(c, s, wt);
     s.words.w[kBeastWordWanderLeg] = leg_word(wt);
 }
 

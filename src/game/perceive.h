@@ -7,6 +7,7 @@
 #include "core/table_guard.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
+#include "game/brain_face.h"
 #include "game/effect.h"
 #include "game/object_ref.h"
 #include "game/verb_table.h"
@@ -72,7 +73,6 @@ struct Senses {
     Deed phrase{};
 };
 
-inline constexpr std::uint64_t kPerceivePeriod = 8;
 
 struct PerceiveTick {
     std::uint32_t bodies = 0;     // тел посещено
