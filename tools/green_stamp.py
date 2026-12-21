@@ -9,6 +9,10 @@
   python3 tools/green_stamp.py            проверить HEAD и поставить отметку
   python3 tools/green_stamp.py --status   есть ли отметка у HEAD
   python3 tools/green_stamp.py --force    проверить заново, даже если отметка есть
+  python3 tools/green_stamp.py --mark-built
+        отметить HEAD без своей сборки: только сразу после зелёной полной сборки и ctest этого
+        же дерева (так делает tools\\win\\green.bat после build.bat); при несохранённых правках
+        отслеживаемых файлов отметка не ставится
 
 Копия и каталог сборки живут в ~/.cache/giga-green/<имя>-<хеш пути>/ и переиспользуются:
 переписываются только изменившиеся файлы, сборка идёт инкрементно. Предупреждение компилятора
@@ -124,6 +128,14 @@ def run(step, cmd, log, cwd=None):
     return code
 
 
+def write_stamp(stamps, tree, commit, how):
+    lines = []
+    if os.path.exists(stamps):
+        lines = [l.rstrip("\n") for l in open(stamps, encoding="utf-8") if l.strip()]
+    lines.append("%s %s %s %s" % (tree, commit, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), how))
+    open(stamps, "w", encoding="utf-8").write("\n".join(lines[-KEEP_STAMPS:]) + "\n")
+
+
 def tail(log, lines=40):
     text = open(log, encoding="utf-8", errors="replace").read().split("\n")
     print("\n".join(text[-lines:]))
@@ -139,6 +151,16 @@ def main():
         return 0 if tree in have else 1
     if tree in have and "--force" not in sys.argv:
         print("green_stamp: у HEAD %s отметка уже есть" % commit)
+        return 0
+    if "--mark-built" in sys.argv:
+        dirty = git("status", "--porcelain", "--untracked-files=no")
+        if dirty:
+            print("green_stamp: отметка НЕ поставлена — отслеживаемые файлы отличаются от HEAD %s:" % commit)
+            print("\n".join(dirty.split("\n")[:10]))
+            print("green_stamp: закоммить срез и собери это дерево заново")
+            return 1
+        write_stamp(stamps, tree, commit, "built")
+        print("green_stamp: отметка поставлена для HEAD %s (собрано и проверено вызывающим)" % commit)
         return 0
 
     key = hashlib.sha1(REPO.encode("utf-8")).hexdigest()[:8]
@@ -190,11 +212,7 @@ def main():
         if git("rev-parse", "HEAD^{tree}") != tree:
             print("green_stamp: HEAD сменился за время проверки — отметка не поставлена, запусти снова")
             return 1
-        lines = []
-        if os.path.exists(stamps):
-            lines = [l.rstrip("\n") for l in open(stamps, encoding="utf-8") if l.strip()]
-        lines.append("%s %s %s" % (tree, commit, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())))
-        open(stamps, "w", encoding="utf-8").write("\n".join(lines[-KEEP_STAMPS:]) + "\n")
+        write_stamp(stamps, tree, commit, "copy")
         print("green_stamp: ЗЕЛЁНЫЙ — отметка поставлена для HEAD %s (дерево %s)" % (commit, tree[:12]))
         return 0
     finally:

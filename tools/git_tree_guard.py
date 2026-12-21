@@ -11,7 +11,7 @@
 `list` и `show`; `reset --hard`; `clean` без `-n`; `checkout`, `restore` и `rm` с путём `.`;
 `checkout -f`, `switch -f`; `pull`, `rebase` и `merge` с `--autostash`; `push` дерева без
 отметки зелёной полной проверки (её ставит tools/green_stamp.py; пачка из одних `.md` отметки
-не требует).
+не требует). То же правило вне исполнителя включает git-хук tools/hooks/pre-push.
 
 Разбор идёт внутрь `sh -c`, `eval`, `$( )` и обратных кавычек. Чего сторож не видит: команду,
 собранную переменной, и git, позванный из файла скрипта. Чужое дерево (другой репозиторий,
@@ -290,24 +290,41 @@ def only_docs(names):
     return names is not None and all(n.endswith(".md") for n in names.split("\n") if n)
 
 
-def push_blocked(folder):
-    """Причина отказа в пуше или None. Не смог спросить git — пропуск."""
-    tree = git_out(folder, "rev-parse", "HEAD^{tree}")
+NO_STAMP = ("нет отметки зелёной полной проверки. Запусти `python3 tools/green_stamp.py` "
+            "(на Windows — `tools\\win\\green.bat`), затем пуш; пачка из одних `.md` отметки не требует")
+
+
+def push_blocked(folder, commit="HEAD", base=None):
+    """Причина отказа в пуше коммита или None. Не смог спросить git — пропуск."""
+    tree = git_out(folder, "rev-parse", commit + "^{tree}")
     if not tree:
         return None
-    base = git_out(folder, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}") or "origin/main"
-    if git_out(folder, "rev-parse", "--verify", "--quiet", base) is None:
+    if base is None:
+        base = git_out(folder, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}") or "origin/main"
+    if git_out(folder, "rev-parse", "--verify", "--quiet", base + "^{commit}") is None:
         return None
-    if only_docs(git_out(folder, "diff", "--name-only", base, "HEAD")):
+    if only_docs(git_out(folder, "diff", "--name-only", base, commit)):
         return None
     trees = stamped_trees(folder)
     if tree in trees:
         return None
     for old in reversed(trees[-8:]):
-        if only_docs(git_out(folder, "diff", "--name-only", old, "HEAD")):
+        if only_docs(git_out(folder, "diff", "--name-only", old, commit)):
             return None
-    return ("у дерева HEAD нет отметки зелёной полной проверки. Запусти `python3 tools/green_stamp.py` "
-            "(полная сборка и ctest чистой копии HEAD), затем пуш; пачка из одних `.md` отметки не требует")
+    return "у дерева " + (commit if commit == "HEAD" else commit[:9]) + " " + NO_STAMP
+
+
+def pre_push(lines, folder):
+    """Хук git pre-push: строки «локальная ссылка, её хеш, удалённая ссылка, её хеш»."""
+    for line in lines:
+        parts = line.split()
+        if len(parts) != 4 or set(parts[1]) == {"0"}:
+            continue
+        remote_sha = None if set(parts[3]) == {"0"} else parts[3]
+        reason = push_blocked(folder, parts[1], remote_sha)
+        if reason:
+            return reason
+    return None
 
 
 def toplevel(folder):
@@ -494,6 +511,15 @@ def selftest():
 def main():
     if "--selftest" in sys.argv:
         return selftest()
+    if "--pre-push" in sys.argv:
+        try:
+            reason = pre_push(sys.stdin.read().split("\n"), os.getcwd())
+        except Exception:
+            return 0
+        if reason:
+            sys.stderr.write("ОТКАЗ В ПУШЕ (AGENTS.md, раздел 5): %s.\n" % reason)
+            return 2
+        return 0
     try:
         event = json.load(sys.stdin)
         line = (event.get("tool_input") or {}).get("command") or ""

@@ -1,0 +1,14 @@
+#!/bin/sh
+# Перед пушем у дерева должна быть отметка зелёной полной проверки (AGENTS.md, раздел 5).
+# Включается на машине один раз:   git config core.hooksPath tools/hooks
+# Выключается:                     git config --unset core.hooksPath
+# Не смог проверить (нет python, прибор упал) - пуш проходит: хук работу не стопорит.
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+tool="$root/tools/git_tree_guard.py"
+[ -f "$tool" ] || exit 0
+py=$(command -v python3 2>/dev/null || command -v python 2>/dev/null) || exit 0
+"$py" -B "$tool" --pre-push
+code=$?
+[ $code -eq 2 ] && exit 1
+[ $code -eq 0 ] || echo "pre-push: tools/git_tree_guard.py упал (код $code), пуш не проверен" >&2
+exit 0
