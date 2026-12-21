@@ -274,7 +274,6 @@ kRoomBinEdge                 # мозг: resident
 kRoomBinShift                # мозг: resident
 room_at                      # мозг: resident
 room_bin_index               # мозг: resident
-room_occupant_add            # мозг: resident — вопрос формы: мозг пишет столбец занятости зоны, его же пересчитывает строка тика occupancy
 room_occupants               # мозг: resident
 
 # --- game/serve.h

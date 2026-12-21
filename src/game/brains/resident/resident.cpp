@@ -1191,7 +1191,6 @@ void errand(BrainCtx& c, BrainSelf& s) {
             set_next_pick(stagger());
             goalValid = false;
         } else if (!haveTarget) {
-            room_occupant_add(fr, room, -1);
             set_room(kNoRoom);
             set_next_pick(stagger());
             return;
@@ -1215,7 +1214,6 @@ void errand(BrainCtx& c, BrainSelf& s) {
             if (pick != kNoRoom) {
                 set_room(pick);
                 goalValid = (room <= fr.features.size());
-                if (pick != room_at(fr, cx, cy, cz)) room_occupant_add(fr, pick, +1);
             }
         }
         if (room == kNoRoom) {
@@ -1234,7 +1232,6 @@ void errand(BrainCtx& c, BrainSelf& s) {
                                        myZone, room, steer_climbs(reg, e));
     if (st.fail == SteerFail::NoRoute || st.fail == SteerFail::Edge ||
         st.fail == SteerFail::StepUp || steer_stalled(reg, e, room)) {
-        if (room != room_at(fr, cx, cy, cz)) room_occupant_add(fr, room, -1);
         set_room(kNoRoom);
         set_next_pick(stagger());
         return;
