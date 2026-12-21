@@ -254,7 +254,7 @@ void rebuild_anchor_bins(Registry& reg, AnchorBins& ab) {
 
 } // namespace
 
-bool prop_shot(Registry& reg, Entity prop, const vec3& projVel, EventBus& bus,
+bool prop_shot(Registry& reg, Entity prop, const vec3& p, const vec3& at, EventBus& bus,
                ParticleBurstQueue* bursts, std::uint32_t seed, World* world,
                std::vector<std::uint32_t>* dirtyCells, Entity* outBurstProp) {
     if (!reg.valid(prop) || !reg.all_of<StaticPropTag, Transform>(prop))
@@ -263,11 +263,6 @@ bool prop_shot(Registry& reg, Entity prop, const vec3& projVel, EventBus& bus,
                                      ? reg.get<PropFallMode>(prop)
                                      : PropFallMode::SimpleFall;
     const vec3 hitPos = reg.get<Transform>(prop).pos;
-    const vec3 velDir =
-        (vec3_finite(projVel) && std::isfinite(length(projVel)))
-            ? normalize(projVel)
-            : vec3{};
-    vec3 impulse = velDir * 3.0f + gravity_up_or_z(world);
     if (const PropOf* po = reg.try_get<PropOf>(prop);
         po && prop_valid(po->id)) {
         const PropDef& d = prop_def(po->id);
@@ -277,13 +272,13 @@ bool prop_shot(Registry& reg, Entity prop, const vec3& projVel, EventBus& bus,
                 return true;
             }
         } else if (prop_has_filling(d) || hitMode == PropFallMode::GpuHandoff) {
-            destroy_prop_at(reg, world, prop, impulse, hitPos, bus, bursts,
-                            dirtyCells, seed);
+            destroy_prop_at(reg, world, prop, p, hitPos, bus, bursts, dirtyCells, seed);
             return true;
         }
     }
-    detach_single_prop(reg, prop, hitMode, impulse, hitPos, bus, bursts, seed,
-                       world, dirtyCells);
+    detach_single_prop(reg, prop, hitMode, vec3{}, hitPos, bus, bursts, seed, world,
+                       dirtyCells);
+    impulse_at(reg, prop, p, at);
     return true;
 }
 
@@ -669,6 +664,7 @@ Entity spawn_prop_body(Registry& reg, LayerId layer, const vec3& pos,
     mesh.matId = d.matId;
     mesh.flags = 0;
     reg.emplace<PropMesh>(e, mesh);
+    reg.emplace<PropOf>(e, PropOf{id});
     return e;
 }
 

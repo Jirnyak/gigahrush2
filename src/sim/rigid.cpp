@@ -1777,13 +1777,19 @@ void rigid_wake_body(Registry& reg, Entity e) {
 
 void impulse_at(Registry& reg, Entity e, const vec3& p, const vec3& at) {
     if (e == entt::null || !reg.valid(e) || !finite_vec3(p) || !finite_vec3(at)) return;
-    RigidBody* rb = reg.try_get<RigidBody>(e);
     Velocity* v = reg.try_get<Velocity>(e);
-    const Transform* tr = reg.try_get<const Transform>(e);
-    if (rb == nullptr || v == nullptr || tr == nullptr) return;
-    rigid_wake_body(reg, e);
-    v->v += p * rb->invMass;
-    rb->w += cross(wrap_delta3(tr->pos, at, kWorldExtent), p) * rb->invInertia;
+    if (v == nullptr) return;
+    if (RigidBody* rb = reg.try_get<RigidBody>(e)) {
+        const Transform* tr = reg.try_get<const Transform>(e);
+        if (tr == nullptr) return;
+        rigid_wake_body(reg, e);
+        v->v += p * rb->invMass;
+        rb->w += cross(wrap_delta3(tr->pos, at, kWorldExtent), p) * rb->invInertia;
+        return;
+    }
+    const Mass* m = reg.try_get<const Mass>(e);
+    if (m == nullptr || !(m->kg > 0.0f)) return;
+    v->v += p * (1.0f / m->kg);
 }
 
 } // namespace giga

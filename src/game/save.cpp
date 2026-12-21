@@ -817,6 +817,7 @@ static std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floor
         const Transform& t = reg.get<const Transform>(e);
         if (t.layer != layer) continue;
         if (reg.all_of<Corpse>(e)) continue; // труп — своя секция
+        if (reg.all_of<Pickup>(e)) continue;
         if (reg.all_of<CabinFixture>(e)) continue;
         PropRecord rec;
         rec.propId = static_cast<std::uint16_t>(reg.get<const PropOf>(e).id);
@@ -932,7 +933,7 @@ static std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId
     // Destroy-first по PropOf (идемпотентность F9 на резидентный этаж) —
     // покрывает и статику, и сорванные; трупы не PropOf и не задеваются.
     std::vector<Entity> stale;
-    for (auto e : reg.view<const PropOf, const Transform>())
+    for (auto e : reg.view<const PropOf, const Transform>(entt::exclude<Pickup>))
         if (reg.get<const Transform>(e).layer == layer) stale.push_back(e);
     for (Entity e : stale) reg.destroy(e);
 

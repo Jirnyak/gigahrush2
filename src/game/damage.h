@@ -45,8 +45,6 @@ struct Corpse {
 };
 static_assert(std::is_trivially_copyable_v<Corpse>, "Corpse component must stay a pure POD struct");
 
-// body_mass_kg взрослого 1.75 м: 22 · 1.75² = 67.4 кг
-inline constexpr float kKnockbackRefMassKg = 67.4f;
 
 void sync_armour(Registry& reg, const NpcPool& pool, Entity e);
 
