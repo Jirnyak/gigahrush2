@@ -157,7 +157,6 @@
 #include "sim/rigid.h"
 #include "world/destruct.h"
 #include "world/floor_awaken.h"
-#include "world/stain.h"
 #include "world/level_stack.h"
 #include "game/rebake.h"
 

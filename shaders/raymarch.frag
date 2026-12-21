@@ -27,8 +27,6 @@ layout(set = 0, binding = 5) uniform MarchUbo {
     vec4 timeParams; // x = timeSec, z = GIGA_SKIP mask
 } ub;
 layout(set = 0, binding = 6, std430) readonly buffer OccBuf { uint uOcc[]; };
-layout(set = 0, binding = 7, std430) readonly buffer StainIdxBuf { uint uStainIdx[]; }; // 1/cell
-layout(set = 0, binding = 8, std430) readonly buffer StainPool { uint uStainPool[]; };  // 512 u32/page (RGBA8)
 
 layout(push_constant) uniform Push {
     mat4 viewProj;
@@ -181,17 +179,6 @@ uint sub_mat(uint ci, ivec3 s) {
     return sub_mat_pg(ci, uPageIdx[ci], s);
 }
 
-// The stain of one sub-voxel ([world/stain.h]): additive RGB painted by
-// blood/urine/scorch. RGBA8 in the pool; alpha unused.
-vec3 sub_stain(uint ci, ivec3 s) {
-    uint pg = uStainIdx[ci];
-    if (pg == 0xFFFFFFFFu) return vec3(0.0);
-    uint bit = uint(s.x) | (uint(s.y) << 3) | (uint(s.z) << 6);
-    uint w = uStainPool[pg * 512u + bit];
-    return vec3(float(w & 0xFFu), float((w >> 8) & 0xFFu),
-                float((w >> 16) & 0xFFu)) * (1.0 / 255.0);
-}
-
 // Solidity of one sub-voxel by GLOBAL (unwrapped) sub coordinates — the AO taps.
 bool sub_solid_global(ivec3 g) {
     ivec3 wc = (g >> 3) & (kMacroDim - 1);
@@ -209,7 +196,6 @@ struct Hit {
     vec3 n;
     uint mat;
     uint ci; // wrapped macro cell index of the solid voxel, for the fluid tint
-    ivec3 sub; // the solid atom's local 0..7 coords, for the stain fetch
     bool ok;
 };
 
@@ -249,7 +235,6 @@ bool march_cell_solid(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp,
             h.n = dda_face_normal(axis, stp, rd);
             h.mat = sub_mat(ci, s);
             h.ci = ci;
-            h.sub = s;
             h.ok = true;
             return true;
         }
@@ -330,7 +315,6 @@ bool march_cell(uint ci, vec3 ro, vec3 rd, vec3 rinv, ivec3 stp, vec3 cellLo,
                 h.n = dda_face_normal(axis, stp, rd);
                 h.mat = sm;
                 h.ci = ci;
-                h.sub = s;
                 h.ok = true;
                 return true;
             }
@@ -399,7 +383,6 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
                     h.n = dda_face_normal(axis, stp, rd);
                     h.mat = sub_mat(ci, ivec3(4));
                     h.ci = ci;
-                    h.sub = ivec3(4);
                     h.ok = true;
                     return h;
                 }
@@ -417,7 +400,6 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
                         h.n = dda_face_normal(axis, stp, rd);
                         h.mat = em;
                         h.ci = ci;
-                        h.sub = s;
                         h.ok = true;
                         return h;
                     }
@@ -437,7 +419,6 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
                     h.n = vec3(0.0, 0.0, 1.0);
                     h.mat = 0u;
                     h.ci = 0u;
-                    h.sub = ivec3(0);
                     h.ok = false;
                     return h;
                 }
@@ -457,7 +438,6 @@ Hit march(vec3 ro, vec3 rd, float tCap) {
     h.n = vec3(0.0, 0.0, 1.0);
     h.mat = 0u;
     h.ci = 0u;
-    h.sub = ivec3(0);
     h.ok = false;
     return h;
 }
@@ -856,10 +836,6 @@ void main() {
     vWorldPos = ro + rd * h.t;
     uint mid = min(h.mat, kMatSurfaceCount - 1u);
     vec3 baseColor = h.mat < kMatSurfaceCount ? kMatAlbedo[mid] : vec3(1.0, 0.0, 1.0);
-    vec3 stain = sub_stain(h.ci, h.sub);
-    float stainAmt = max(stain.r, max(stain.g, stain.b));
-    if (stainAmt > 0.0)
-        baseColor = mix(baseColor, stain * 0.85, clamp(stainAmt * 1.2, 0.0, 0.92));
     vec3 nGeom = normalize(h.n);
     vec3 cornerTilt = vec3(0.0);
     vAo = (skip & kSkipRmAo) != 0u ? 1.0 : voxel_ao(vWorldPos, nGeom, cornerTilt);

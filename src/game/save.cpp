@@ -38,7 +38,6 @@
 #include "world/floor_awaken.h"
 #include "world/material_props.h"
 #include "world/materials.h"
-#include "world/stain.h"
 #include "world/types.h"
 #include "world/world.h"
 
@@ -1367,120 +1366,6 @@ bool read_sub_page_rle(Reader& r, CellType* pg, const SubMask& pm) {
     return true;
 }
 
-void write_stain_pages(std::vector<std::uint8_t>& out, Writer& wr,
-                       const World& w) {
-    const std::size_t countOff = out.size();
-    wr.u32(0u);
-    const SubField<StainRGB>* stains =
-        w.subfields().find<StainRGB>(kStainFieldName);
-    if (!stains || stains->pages_in_use() == 0u) return;
-
-    std::uint32_t stainCount = 0u;
-    for (std::size_t ci = 0; ci < kMacroCells; ++ci) {
-        const StainRGB* pg = stains->page(ci);
-        if (!pg) continue;
-        if (SubField<StainRGB>::is_page_uniform(pg) && pg[0] == StainRGB{})
-            continue;
-        wr.u32(static_cast<std::uint32_t>(ci));
-        std::uint32_t runs = 0;
-        for (int b = 0; b < kSubVoxels;) {
-            int e = b + 1;
-            while (e < kSubVoxels && pg[e] == pg[b]) ++e;
-            ++runs;
-            b = e;
-        }
-        wr.u16(static_cast<std::uint16_t>(runs));
-        for (int b = 0; b < kSubVoxels;) {
-            int e = b + 1;
-            while (e < kSubVoxels && pg[e] == pg[b]) ++e;
-            wr.u8(pg[b].r);
-            wr.u8(pg[b].g);
-            wr.u8(pg[b].b);
-            wr.u16(static_cast<std::uint16_t>(e - b));
-            b = e;
-        }
-        ++stainCount;
-    }
-    patch_u32_le(out, countOff, stainCount);
-}
-
-bool validate_stain_pages(Reader& r) {
-    std::uint32_t stainCount = 0;
-    r.u32(stainCount);
-    if (!r.ok() || stainCount > kMacroCells) return false;
-    std::uint32_t prevCi = 0;
-    for (std::uint32_t p = 0; p < stainCount && r.ok(); ++p) {
-        std::uint32_t cell = 0;
-        r.u32(cell);
-        if (cell >= kMacroCells || (p > 0u && cell <= prevCi)) return false;
-        prevCi = cell;
-        std::uint16_t runs = 0;
-        r.u16(runs);
-        if (!r.ok() || runs == 0u ||
-            runs > static_cast<std::uint16_t>(kSubVoxels))
-            return false;
-        int at = 0;
-        for (std::uint16_t k = 0; k < runs && r.ok(); ++k) {
-            std::uint8_t cr = 0, cg = 0, cb = 0;
-            std::uint16_t len = 0;
-            r.u8(cr);
-            r.u8(cg);
-            r.u8(cb);
-            r.u16(len);
-            (void)cr;
-            (void)cg;
-            (void)cb;
-            if (len == 0 || len > static_cast<std::uint16_t>(kSubVoxels - at))
-                return false;
-            at += static_cast<int>(len);
-        }
-        if (at != kSubVoxels) return false;
-    }
-    return r.ok();
-}
-
-bool apply_stain_pages(Reader& r, World& w) {
-    if (SubField<StainRGB>* existing =
-            w.subfields().find<StainRGB>(kStainFieldName)) {
-        existing->clear();
-    }
-    std::uint32_t stainCount = 0;
-    r.u32(stainCount);
-    if (!r.ok() || stainCount > kMacroCells) return false;
-    if (stainCount == 0u) return r.ok();
-
-    SubField<StainRGB>& stains =
-        w.subfields().get_or_create<StainRGB>(kStainFieldName);
-    stains.reserve_pages(stainCount);
-    std::uint32_t prevCi = 0;
-    for (std::uint32_t p = 0; p < stainCount && r.ok(); ++p) {
-        std::uint32_t cell = 0;
-        r.u32(cell);
-        if (cell >= kMacroCells || (p > 0u && cell <= prevCi)) return false;
-        prevCi = cell;
-        StainRGB* pg = stains.ensure_page(cell, StainRGB{});
-        std::uint16_t runs = 0;
-        r.u16(runs);
-        if (!r.ok() || runs == 0u ||
-            runs > static_cast<std::uint16_t>(kSubVoxels))
-            return false;
-        int at = 0;
-        for (std::uint16_t k = 0; k < runs && r.ok(); ++k) {
-            StainRGB c{};
-            std::uint16_t len = 0;
-            r.u8(c.r);
-            r.u8(c.g);
-            r.u8(c.b);
-            r.u16(len);
-            if (len == 0 || len > static_cast<std::uint16_t>(kSubVoxels - at))
-                return false;
-            for (std::uint16_t q = 0; q < len; ++q) pg[at++] = c;
-        }
-        if (at != kSubVoxels) return false;
-    }
-    return r.ok();
-}
-
 bool validate_snapshot_blob(const std::uint8_t* bytes, std::size_t n,
                             std::int32_t* floorOut, std::uint8_t* modeOut) {
     if (!bytes || n < 5u) return false;
@@ -1553,8 +1438,6 @@ bool validate_snapshot_blob(const std::uint8_t* bytes, std::size_t n,
             prevPageCi = cell;
             if (!validate_sub_page_rle(r)) return false;
         }
-        if (!r.ok()) return false;
-        if (!validate_stain_pages(r)) return false;
         return r.ok() && r.at() == n;
     }
 
@@ -1601,8 +1484,6 @@ bool validate_snapshot_blob(const std::uint8_t* bytes, std::size_t n,
                 if (!validate_sub_page_rle(r)) return false;
             }
         }
-        if (!r.ok()) return false;
-        if (!validate_stain_pages(r)) return false;
         return r.ok() && r.at() == n;
     }
 
@@ -1722,7 +1603,6 @@ static std::size_t snapshot_floor(const World& w, int floorNumber,
                 write_sub_page_rle(wr, pg);
             }
         }
-        write_stain_pages(out, wr, w);
         return out.size();
     }
 
@@ -1806,7 +1686,6 @@ static std::size_t snapshot_floor(const World& w, int floorNumber,
         ++deltaCount;
     }
     patch_u32_le(out, deltaCountOff, deltaCount);
-    write_stain_pages(out, wr, w);
     return out.size();
 }
 
@@ -1879,7 +1758,6 @@ static bool apply_floor_snapshot(World& w, const std::uint8_t* bytes, std::size_
                 if (!read_sub_page_rle(r, pg, *m)) return false;
             }
         }
-        if (!apply_stain_pages(r, w)) return false;
         return r.ok() && r.at() == n;
     }
 
@@ -1951,7 +1829,6 @@ static bool apply_floor_snapshot(World& w, const std::uint8_t* bytes, std::size_
         CellType* pg = mats.ensure_page(cell, types[cell]);
         if (!read_sub_page_rle(r, pg, masks[cell])) return false;
     }
-    if (!apply_stain_pages(r, w)) return false;
     return r.ok() && r.at() == n;
 }
 
@@ -2068,21 +1945,15 @@ std::shared_future<void> floor_fold(Registry& reg, World& w, LayerId layer,
     std::shared_ptr<SubField<CellType>> mats;
     if (SubField<CellType>* f = w.subfields().find<CellType>(kSubMaterialName))
         mats = std::make_shared<SubField<CellType>>(std::move(*f));
-    std::shared_ptr<SubField<StainRGB>> stains;
-    if (SubField<StainRGB>* f = w.subfields().find<StainRGB>(kStainFieldName))
-        stains = std::make_shared<SubField<StainRGB>>(std::move(*f));
     FloorDeltas* out = &deltas;
     return std::async(std::launch::async,
-                      [types, masks, mats, stains, ents, key, floorNumber, out]() {
+                      [types, masks, mats, ents, key, floorNumber, out]() {
                           World tmp;
                           tmp.grid().types_mut() = std::move(*types);
                           tmp.grid().masks_mut() = std::move(*masks);
                           if (mats)
                               tmp.subfields().get_or_create<CellType>(kSubMaterialName) =
                                   std::move(*mats);
-                          if (stains)
-                              tmp.subfields().get_or_create<StainRGB>(kStainFieldName) =
-                                  std::move(*stains);
                           (void)settle_uniform_pages(tmp);
                           std::vector<std::uint8_t> bytes;
                           floor_file_write(tmp, floorNumber, bytes, ents.get(), &key);

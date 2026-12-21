@@ -3,7 +3,6 @@
 namespace giga {
 
 inline constexpr const char* kSubMaterialName = "sub_material";
-inline constexpr const char* kStainFieldName = "stain";
 inline constexpr const char* kMediumLevelField = "medium_level";
 
 // Подвижность — по строке материала (flow>0 || diffusion>0), не по фазе: рыхлое Solid, а течёт

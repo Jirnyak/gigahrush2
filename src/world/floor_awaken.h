@@ -69,7 +69,6 @@ struct PageCollapseStats {
     std::size_t scanned = 0;        // клеток пройдено курсором
     std::size_t heldSkipped = 0;    // пропущено по держ-решётке 16³
     std::size_t matCollapsed = 0;   // схлопнуто однородных страниц sub_material
-    std::size_t stainCollapsed = 0; // схлопнуто все-нулевых страниц stain
 };
 
 // Индекс блока 8³ в держ-решётке 16³ для клетки `ci`.

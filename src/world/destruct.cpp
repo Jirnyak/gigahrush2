@@ -10,7 +10,6 @@
 
 #include "world/matter_stamp.h"
 #include "world/medium.h"
-#include "world/stain.h"
 
 namespace giga {
 namespace {
@@ -65,8 +64,7 @@ void dedup_dirty_tail(std::vector<std::uint32_t>& dirty, std::size_t from) {
 }
 
 inline bool remove_key_raw(World& w, SubField<CellType>*& mats,
-                           SubField<StainRGB>* stains, std::uint32_t ci,
-                           int bit, bool cellShielded,
+                           std::uint32_t ci, int bit, bool cellShielded,
                            std::vector<std::uint32_t>& dirty,
                            std::uint32_t* shieldedOut = nullptr) {
     if (cellShielded && w.masks().shielded(ci, bit)) {
@@ -95,12 +93,10 @@ inline bool remove_key_raw(World& w, SubField<CellType>*& mats,
     } else if (m.empty()) {
         grid.types_mut()[ci] = kCellAir;
     }
-    if (stains && stains->paged(ci)) stains->page(ci)[bit] = StainRGB{};
     return true;
 }
 
 void settle_carved_dirty(World& w, SubField<CellType>* mats,
-                         SubField<StainRGB>* stains,
                          const std::vector<std::uint32_t>& dirty) {
     MacroGrid& grid = w.grid();
     for (const std::uint32_t ci : dirty) {
@@ -108,10 +104,6 @@ void settle_carved_dirty(World& w, SubField<CellType>* mats,
             CellType uniform{};
             if (mats->collapse_if_uniform(ci, &uniform))
                 grid.types_mut()[ci] = uniform;
-        }
-        if (stains && stains->paged(ci)) {
-            const StainRGB* sp = stains->page(ci);
-            if (sp[0] == StainRGB{}) stains->collapse_if_uniform(ci, nullptr);
         }
     }
 }
@@ -623,17 +615,6 @@ inline MatterAtomStatus write_matter_atom_impl(
     SubField<CellType>& sm = sf ? *sf : w.get_or_create_sub_material();
     matter_page(grid, sm, ci);
     matter_row(grid, sm, ci, bit >> 6, std::uint64_t{1} << (bit & 63), mat);
-    if (!wantBit) {
-        SubField<StainRGB>* stains = w.cached_stain();
-        if (stains && stains->paged(ci)) {
-            StainRGB* sp = stains->page(ci);
-            sp[bit] = StainRGB{};
-            if constexpr (kImmediatePost) {
-                if (sp[0] == StainRGB{})
-                    stains->collapse_if_uniform(ci, nullptr);
-            }
-        }
-    }
     const bool maskChg = hadBit != wantBit;
     const bool solidChg = maskChg || material_bears_load(curMat) ||
                           material_bears_load(mat);
@@ -652,7 +633,6 @@ void settle_and_recount_dirty_cells(World& w,
                                     std::size_t from) {
     if (from >= dirty.size()) return;
     SubField<CellType>* mats = w.cached_sub_material();
-    SubField<StainRGB>* stains = w.cached_stain();
     const bool hasMed = w.has_any_medium_field();
     MacroGrid& grid = w.grid();
     for (std::size_t i = from; i < dirty.size(); ++i) {
@@ -661,10 +641,6 @@ void settle_and_recount_dirty_cells(World& w,
             CellType uniform{};
             if (mats->collapse_if_uniform(ci, &uniform))
                 grid.types_mut()[ci] = uniform;
-        }
-        if (stains && stains->paged(ci)) {
-            const StainRGB* sp = stains->page(ci);
-            if (sp[0] == StainRGB{}) stains->collapse_if_uniform(ci, nullptr);
         }
         if (hasMed) medium_recount_if_present(w, ci);
     }
@@ -751,15 +727,6 @@ void write_matter_cell(World& w, const MaskCell& cell, CellType mat,
     matter_page(grid, sm, ci);
     for (int layer = 0; layer < kSubDim; ++layer)
         matter_row(grid, sm, ci, layer, cell.allow.words[layer], mat);
-    if (mat == kCellAir || material_phase(mat) != MatPhase::Solid) {
-        SubField<StainRGB>* stains = w.cached_stain();
-        if (stains && stains->paged(ci)) {
-            StainRGB* sp = stains->page(ci);
-            for (int b = 0; b < kSubVoxels; ++b)
-                if (cell.allow.test(b)) sp[b] = StainRGB{};
-            if (sp[0] == StainRGB{}) stains->collapse_if_uniform(ci, nullptr);
-        }
-    }
     ++g_supportGen;
     medium_recount_if_present(w, ci);
     dirtyCells.push_back(static_cast<std::uint32_t>(ci));
@@ -940,7 +907,6 @@ std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
         !std::isfinite(op.x) || !std::isfinite(op.y) || !std::isfinite(op.z))
         return 0;
     SubField<CellType>* mats = w.cached_sub_material();
-    SubField<StainRGB>* stains = w.cached_stain();
     const MacroGrid& grid = w.grid();
 
     const float inv = 1.0f / kVoxelSize;
@@ -1071,7 +1037,7 @@ std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
         const std::uint16_t hardness = material_hardness(mat);
         if (static_cast<float>(hardness) > budget) continue;
         if (!carve_roll(carve_hash(op.seed, at.cell, at.bit), power, hardness)) continue;
-        if (!remove_key_raw(w, mats, stains, at.cell, static_cast<int>(at.bit),
+        if (!remove_key_raw(w, mats, at.cell, static_cast<int>(at.bit),
                             w.masks().shielded_cell(at.cell), out.dirtyCells,
                             &out.shielded))
             continue;
@@ -1082,7 +1048,7 @@ std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
 
     if (!out.dirtyCells.empty()) {
         finalize_dirty(out);
-        settle_carved_dirty(w, mats, stains, out.dirtyCells);
+        settle_carved_dirty(w, mats, out.dirtyCells);
     }
     detach_sweep(w, mats, op.detachLimit, scratch, out);
     finalize_dirty(out);

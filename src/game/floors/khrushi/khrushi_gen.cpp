@@ -5,7 +5,6 @@
 #include "world/destruct.h"
 #include "world/lattice.h"
 #include "world/materials.h"
-#include "world/stain.h"
 #include "world/subfield.h"
 #include "world/matter_stamp.h"
 #include "world/types.h"
@@ -1502,9 +1501,6 @@ void generate_khrushi_floor(World& world, int number, std::uint32_t seed) {
         world.subfields().get_or_create<CellType>(kSubMaterialName);
 
     sm.clear();
-    if (SubField<StainRGB>* st =
-            world.subfields().find<StainRGB>(kStainFieldName))
-        st->clear();
     for (int z = 0; z < kMacroDim; ++z)
         for (int y = 0; y < kMacroDim; ++y)
             for (int x = 0; x < kMacroDim; ++x) put_cell(g, sm, x, y, z, kCellAir);

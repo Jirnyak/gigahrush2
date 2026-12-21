@@ -12,7 +12,6 @@
 #include "world/macro_grid.h"
 #include "world/materials.h"
 #include "world/matter_stamp.h"
-#include "world/stain.h"
 #include "world/subfield.h"
 #include "world/types.h"
 #include "world/world.h"
@@ -1025,26 +1024,6 @@ void cryo_stamp_secrets(MacroGrid& g, SubField<CellType>& sm) {
     }
 }
 
-void cryo_paint_stains(World& world, std::uint32_t salt) {
-    const StainRGB grime = stain_of(cryo_mats().dirty_concrete, 52);
-    std::vector<std::uint32_t> dirty;
-    dirty.reserve(32);
-    static constexpr int kPts[4][2] = {
-        {48, 38}, {48, 58}, {38, 48}, {58, 48},
-    };
-    for (int i = 0; i < 4; ++i) {
-        const vec3 origin{
-            (static_cast<float>(kPts[i][0]) + 0.5f) * kCellSize,
-            (static_cast<float>(kPts[i][1]) + 0.5f) * kCellSize,
-            3.2f * kCellSize,
-        };
-        (void)stain_splat(world, origin, vec3{0.0f, 0.0f, -0.7f}, 3.4f, 10,
-                          grime,
-                          hash_u32(salt ^ static_cast<std::uint32_t>(i * 37)),
-                          dirty);
-    }
-}
-
 void cryo_clear_decl(std::int16_t (&decl)[kVerbCount]) {
     for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
 }
@@ -1125,10 +1104,6 @@ void cryo_vault_apply_rules(World& world, int number, std::uint32_t seed) {
                     put_atom(world, cx, cy, 5, sx, sy, sz, m.toxic_gas);
     }
 
-    const std::uint32_t salt =
-        hash_u32(seed ^ (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^
-                 0xC4107A15u);
-    cryo_paint_stains(world, salt);
 }
 
 void generate_cryo_vault_floor(World& world, int, std::uint32_t) {
@@ -1136,9 +1111,6 @@ void generate_cryo_vault_floor(World& world, int, std::uint32_t) {
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
     sm.clear();
-    if (SubField<StainRGB>* st =
-            world.subfields().find<StainRGB>(kStainFieldName))
-        st->clear();
     for (int z = 0; z < kCryoDim; ++z)
         for (int y = 0; y < kCryoDim; ++y)
             for (int x = 0; x < kCryoDim; ++x) put_cell(g, sm, x, y, z, kCellAir);

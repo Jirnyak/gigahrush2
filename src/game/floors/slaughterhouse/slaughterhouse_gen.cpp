@@ -6,7 +6,6 @@
 #include "world/lattice.h"
 #include "world/materials.h"
 #include "world/matter_stamp.h"
-#include "world/stain.h"
 #include "world/subfield.h"
 #include "world/types.h"
 #include "world/world.h"
@@ -1411,20 +1410,6 @@ void slaughterhouse_apply_rules(World& world, int number, std::uint32_t seed) {
         }
     }
 
-    std::vector<std::uint32_t> dirty;
-    dirty.reserve(64);
-    for (int tx : kSlaTroughX) {
-        for (int y = 8; y < kSlaDim; y += 16) {
-            const vec3 origin{
-                (static_cast<float>(tx + 1) + 0.5f) * kCellSize,
-                (static_cast<float>(y) + 0.5f) * kCellSize,
-                3.1f * kCellSize};
-            (void)stain_splat(world, origin, vec3{0.2f, 0.0f, -0.7f}, 4.2f, 14,
-                              kStainBlood,
-                              spatial_hash(tx, y, 3, plan.salt ^ 0xB100Du),
-                              dirty);
-        }
-    }
 }
 
 void generate_slaughterhouse_floor(World& world, int number, std::uint32_t seed) {
@@ -1432,9 +1417,6 @@ void generate_slaughterhouse_floor(World& world, int number, std::uint32_t seed)
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
     sm.clear();
-    if (SubField<StainRGB>* st =
-            world.subfields().find<StainRGB>(kStainFieldName))
-        st->clear();
     for (int z = 0; z < kSlaDim; ++z)
         for (int y = 0; y < kSlaDim; ++y)
             for (int x = 0; x < kSlaDim; ++x) put_cell(g, sm, x, y, z, kCellAir);

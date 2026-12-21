@@ -5,7 +5,6 @@
 #include "world/lattice.h"
 #include "world/materials.h"
 #include "world/matter_stamp.h"
-#include "world/stain.h"
 #include "world/subfield.h"
 #include "world/types.h"
 #include "world/world.h"
@@ -1663,9 +1662,6 @@ void generate_blame_floor(World& world, int number, std::uint32_t seed) {
     MacroGrid& g = world.grid();
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
-    if (SubField<StainRGB>* st =
-            world.subfields().find<StainRGB>(kStainFieldName))
-        st->clear();
 
     Plan p;
     build_plan(p, seed, number);

@@ -170,9 +170,9 @@ bool RaymarchPass::init(VulkanDevice& dev, VkRenderPass renderPass,
 }
 
 bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
-    constexpr std::uint32_t kBindIds[9] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
-    VkDescriptorSetLayoutBinding b[9]{};
-    for (std::uint32_t i = 0; i < 9; ++i) {
+    constexpr std::uint32_t kBindIds[7] = {0, 1, 2, 3, 4, 5, 6};
+    VkDescriptorSetLayoutBinding b[7]{};
+    for (std::uint32_t i = 0; i < 7; ++i) {
         b[i].binding = kBindIds[i];
         b[i].descriptorType = kBindIds[i] == 5
                                   ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER
@@ -183,7 +183,7 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
 
     VkDescriptorSetLayoutCreateInfo li{};
     li.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    li.bindingCount = 9;
+    li.bindingCount = 7;
     li.pBindings = b;
     VK_TRY(vkCreateDescriptorSetLayout(dev_->device, &li, nullptr, &setLayout_));
 
@@ -217,7 +217,7 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
     constexpr std::uint32_t kEyes = static_cast<std::uint32_t>(kStereoEyes);
     VkDescriptorPoolSize sizes[3]{};
     sizes[0].type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-    sizes[0].descriptorCount = 9u * kFrames * kEyes;
+    sizes[0].descriptorCount = 7u * kFrames * kEyes;
     sizes[1].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     sizes[1].descriptorCount = kFrames * kEyes;
     sizes[2].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
@@ -257,8 +257,8 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
         VoxelMirror::kPageIdxBytes, mirror.pool_bytes(),
         VoxelMirror::kClassBytes};
 
-    VkDescriptorBufferInfo bi[kMaxFramesInFlight * kStereoEyes][10]{};
-    VkWriteDescriptorSet w[kMaxFramesInFlight * kStereoEyes * 10]{};
+    VkDescriptorBufferInfo bi[kMaxFramesInFlight * kStereoEyes][7]{};
+    VkWriteDescriptorSet w[kMaxFramesInFlight * kStereoEyes * 7]{};
     std::uint32_t wn = 0;
     for (int f = 0; f < kMaxFramesInFlight; ++f) {
         for (int eye = 0; eye < kStereoEyes; ++eye) {
@@ -304,18 +304,14 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
             }
             bi[slot][6].buffer = mirror.occ_buffer();
             bi[slot][6].range = VoxelMirror::kOccTotalBytes;
-            bi[slot][7].buffer = mirror.stain_index_buffer();
-            bi[slot][7].range = VoxelMirror::kStainIdxBytes;
-            bi[slot][8].buffer = mirror.stain_pool_buffer();
-            bi[slot][8].range = VoxelMirror::kStainPoolBytes;
-            for (std::uint32_t k = 6; k <= 8; ++k) {
+            {
                 VkWriteDescriptorSet& wr = w[wn++];
                 wr.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
                 wr.dstSet = sets_[f][eye];
-                wr.dstBinding = k;
+                wr.dstBinding = 6;
                 wr.descriptorCount = 1;
                 wr.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-                wr.pBufferInfo = &bi[slot][k];
+                wr.pBufferInfo = &bi[slot][6];
             }
         }
     }

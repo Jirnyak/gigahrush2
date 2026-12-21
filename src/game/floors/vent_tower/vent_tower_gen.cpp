@@ -5,7 +5,6 @@
 #include "world/lattice.h"
 #include "world/materials.h"
 #include "world/matter_stamp.h"
-#include "world/stain.h"
 #include "world/subfield.h"
 #include "world/types.h"
 #include "world/world.h"
@@ -954,9 +953,6 @@ void generate_vent_tower_floor(World& world, int number, std::uint32_t seed) {
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
     sm.clear();
-    if (SubField<StainRGB>* st =
-            world.subfields().find<StainRGB>(kStainFieldName))
-        st->clear();
 
     sm.reserve_pages(240000);
     for (int z = 0; z < kDim; ++z)

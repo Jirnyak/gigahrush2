@@ -11,7 +11,6 @@
 #include "render/vk_common.h"
 #include "world/mask.h"
 #include "world/materials.h"
-#include "world/stain.h"
 #include "world/types.h"
 
 namespace giga {
@@ -84,11 +83,6 @@ public:
     static constexpr std::uint32_t kMaxFillPerFlush = 131072u;
     static constexpr std::uint32_t kMaxOccPatchPerFlush = 131072u;
     static constexpr std::uint32_t kMaxAtomPatchPerFlush = 131072u;
-    static constexpr std::uint32_t kStainPageCap =
-        static_cast<std::uint32_t>(kStainPageBudget);
-    static constexpr std::size_t kStainPageBytes = kSubVoxels * 4;
-    static constexpr std::size_t kStainIdxBytes = kMacroCells * sizeof(std::uint32_t);
-    static constexpr std::size_t kStainPoolBytes = kStainPageCap * kStainPageBytes;
     // 128 MiB: Vulkan 1.0 guaranteed minimum maxStorageBufferRange
     static constexpr std::uint64_t kVulkanMinStorageRange = 128ull * 1024ull * 1024ull;
     // UINT32_MAX: maxStorageBufferRange ceiling on 32-bit-range NVIDIA/AMD/Intel drivers
@@ -103,10 +97,6 @@ public:
                   "class SSBO exceeds Vulkan 1.0 minimum maxStorageBufferRange");
     static_assert(kOccTotalBytes <= kVulkanMinStorageRange,
                   "occ SSBO exceeds Vulkan 1.0 minimum maxStorageBufferRange");
-    static_assert(kStainIdxBytes <= kVulkanMinStorageRange,
-                  "stainIdx SSBO exceeds Vulkan 1.0 minimum maxStorageBufferRange");
-    static_assert(kStainPoolBytes <= kVulkanMinStorageRange,
-                  "stainPool SSBO exceeds Vulkan 1.0 minimum maxStorageBufferRange");
     static_assert(kShieldTotalBytes <= kVulkanMinStorageRange,
                   "shield SSBO exceeds Vulkan 1.0 minimum maxStorageBufferRange");
     static_assert(static_cast<std::uint64_t>(kPageCap) * kPageBytes <=
@@ -178,8 +168,6 @@ public:
     VkBuffer page_pool_buffer() const { return pagePool_.buffer; }
     VkBuffer class_buffer() const { return classes_.buffer; }
     VkBuffer occ_buffer() const { return occ_.buffer; }
-    VkBuffer stain_index_buffer() const { return stainIdx_.buffer; }
-    VkBuffer stain_pool_buffer() const { return stainPool_.buffer; }
     VkBuffer shield_buffer() const { return shield_.buffer; }
 
     VkDescriptorSetLayout shadow_set_layout() const { return shadowSetLayout_; }
@@ -209,8 +197,6 @@ private:
     VulkanBuffer pagePool_;
     VulkanBuffer classes_;
     VulkanBuffer occ_;
-    VulkanBuffer stainIdx_;
-    VulkanBuffer stainPool_;
     VulkanBuffer shield_;
     VulkanBuffer staging_[kMaxFramesInFlight];
     // Пул ~1 ГиБ — за ≤ 16 сабмитов; кадровый staging_ не годится: его читает flush в полёте
@@ -252,8 +238,6 @@ private:
     std::vector<VkBufferCopy> idxCopies_;
     std::vector<VkBufferCopy> poolCopies_;
     std::vector<VkBufferCopy> classCopies_;
-    std::vector<VkBufferCopy> stainIdxCopies_;
-    std::vector<VkBufferCopy> stainPoolCopies_;
     bool upload_wholesale_(World& world, bool darkIdx);
     std::vector<std::uint32_t> idxScratch_;
     std::vector<std::uint8_t> classScratch_;
@@ -261,7 +245,6 @@ private:
     std::vector<std::uint32_t> occScratch_;
     std::vector<std::uint32_t> shieldScratch_;
     std::vector<MaskCell> shieldMergeScratch_;
-    std::vector<std::uint8_t> stainRepack_;
     bool shieldOverflowLogged_ = false;
 
     std::uint32_t lastFlushCells_ = 0;

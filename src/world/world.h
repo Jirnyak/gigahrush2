@@ -8,8 +8,6 @@
 
 namespace giga {
 
-struct StainRGB;
-
 class World {
 public:
     World() = default;
@@ -66,14 +64,6 @@ public:
             subfields_.get_or_create<CellType>(kSubMaterialName);
         sync_subfields();
         return ref;
-    }
-    SubField<StainRGB>* cached_stain() {
-        if (slots_.subFieldsCount != subfields_.count()) sync_subfields();
-        return slots_.stain;
-    }
-    const SubField<StainRGB>* cached_stain() const {
-        if (slots_.subFieldsCount == subfields_.count()) return slots_.stain;
-        return subfields_.find<StainRGB>(kStainFieldName);
     }
     Field<std::uint32_t>* cached_medium_level() {
         if (slots_.fieldsCount != fields_.count()) sync_fields();
@@ -148,7 +138,6 @@ private:
         std::size_t fieldsCount = 0;
         std::size_t subFieldsCount = 0;
         SubField<CellType>* subMat = nullptr;
-        SubField<StainRGB>* stain = nullptr;
         Field<std::uint32_t>* medLevel = nullptr;
         Field<std::uint8_t>* medMobile = nullptr;
         Field<std::uint32_t>* medHarm = nullptr;
@@ -159,7 +148,6 @@ private:
         slots_.fieldsCount = ~std::size_t{0};
         slots_.subFieldsCount = ~std::size_t{0};
         slots_.subMat = nullptr;
-        slots_.stain = nullptr;
         slots_.medLevel = nullptr;
         slots_.medMobile = nullptr;
         slots_.medHarm = nullptr;
@@ -167,7 +155,6 @@ private:
     }
     void sync_subfields() {
         slots_.subMat = subfields_.find<CellType>(kSubMaterialName);
-        slots_.stain = subfields_.find<StainRGB>(kStainFieldName);
         slots_.subFieldsCount = subfields_.count();
     }
     void sync_fields() {

@@ -17,15 +17,12 @@
 #include "game/settle.h"
 #include "world/floor_awaken.h"
 #include "sim/physics.h"
-#include "world/stain.h"
 
 namespace giga::game {
 
 namespace {
 
 void scrub_world_slot(World& w) {
-    if (SubField<StainRGB>* st = w.subfields().find<StainRGB>(kStainFieldName))
-        st->clear();
     w.masks().clear_all();
 }
 

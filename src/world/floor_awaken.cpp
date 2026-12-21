@@ -11,7 +11,6 @@
 #include "world/gravity.h"
 #include "world/matter_stamp.h"
 #include "world/medium.h"
-#include "world/stain.h"
 #include "world/subfield.h"
 #include "world/types.h"
 
@@ -156,7 +155,6 @@ FloorAwakenStats floor_awaken(World& w) {
 
     SubField<CellType>& mats =
         w.subfields().get_or_create<CellType>(kSubMaterialName);
-    SubField<StainRGB>* stains = w.subfields().find<StainRGB>(kStainFieldName);
     // Поля создаём ДО параллели: get_or_create трогает реестр полей, и делать
     // это из воркеров значило бы гонку на самом реестре.
     std::uint32_t* lvl = medium_level_field(w).data().data();
@@ -168,7 +166,6 @@ FloorAwakenStats floor_awaken(World& w) {
     const SubMask* maskData = masks.data();
 
     const bool hasMats = mats.pages_in_use() > 0u;
-    const bool hasStains = stains != nullptr && stains->pages_in_use() > 0u;
     const std::uint32_t* matPageTbl = hasMats ? mats.page_table() : nullptr;
     const CellType* matPages = hasMats ? mats.pages_data() : nullptr;
     const bool matHasRemote = hasMats && !mats.remote_bits().empty();
@@ -177,14 +174,10 @@ FloorAwakenStats floor_awaken(World& w) {
     std::vector<std::uint64_t> uniformBits(
         hasMats ? (kMacroCells / 64u) : 0u, 0ull);
     std::uint64_t* ub = uniformBits.empty() ? nullptr : uniformBits.data();
-    std::vector<std::uint64_t> stainZeroBits(
-        hasStains ? (kMacroCells / 64u) : 0u, 0ull);
-    std::uint64_t* szb = stainZeroBits.empty() ? nullptr : stainZeroBits.data();
 
     std::array<std::size_t, kMacroDim> pagedPerZ{};
     std::array<std::size_t, kMacroDim> mobilePerZ{};
     std::array<std::uint8_t, kMacroDim> sliceUniform{};
-    std::array<std::uint8_t, kMacroDim> sliceStainZero{};
 
     constexpr std::size_t kSlice =
         static_cast<std::size_t>(kMacroDim) * kMacroDim;
@@ -194,16 +187,7 @@ FloorAwakenStats floor_awaken(World& w) {
         std::size_t zPaged = 0u;
         std::size_t zMobile = 0u;
         std::uint8_t zUnif = 0u;
-        std::uint8_t zStain = 0u;
         for (std::size_t ci = lo; ci < lo + kSlice; ++ci) {
-            if (hasStains) {
-                const StainRGB* sp = stains->page(ci);
-                if (sp && *sp == StainRGB{} &&
-                    SubField<StainRGB>::is_page_uniform(sp)) {
-                    szb[ci >> 6] |= 1ull << (ci & 63u);
-                    zStain = 1u;
-                }
-            }
             const std::uint32_t p = hasMats ? matPageTbl[ci] : kNoPage;
             if (p == kNoPage) {
                 const CellType t = typeData[ci];
@@ -294,7 +278,6 @@ FloorAwakenStats floor_awaken(World& w) {
         pagedPerZ[static_cast<std::size_t>(z)] = zPaged;
         mobilePerZ[static_cast<std::size_t>(z)] = zMobile;
         sliceUniform[static_cast<std::size_t>(z)] = zUnif;
-        sliceStainZero[static_cast<std::size_t>(z)] = zStain;
     });
 
     for (std::size_t z = 0; z < static_cast<std::size_t>(kMacroDim); ++z) {
@@ -324,22 +307,6 @@ FloorAwakenStats floor_awaken(World& w) {
             }
         }
     }
-    if (hasStains) {
-        for (std::size_t z = 0; z < static_cast<std::size_t>(kMacroDim); ++z) {
-            if (!sliceStainZero[z]) continue;
-            const std::size_t wLo = z * kSliceWords;
-            for (std::size_t wi = wLo; wi < wLo + kSliceWords; ++wi) {
-                std::uint64_t word = stainZeroBits[wi];
-                while (word) {
-                    const int b = std::countr_zero(word);
-                    word &= word - 1;
-                    stains->drop_page((wi << 6) + static_cast<std::size_t>(b));
-                }
-            }
-        }
-    }
-    if (stains && stains->page_count() != stains->pages_in_use())
-        stains->compact();
 
     constexpr std::size_t kFullPoolBytes =
         kMacroCells * static_cast<std::size_t>(kSubVoxels) * sizeof(CellType);
@@ -376,25 +343,17 @@ FloorAwakenStats floor_awaken(World& w) {
 
 std::size_t settle_uniform_pages(World& w) {
     SubField<CellType>* mats = w.subfields().find<CellType>(kSubMaterialName);
-    SubField<StainRGB>* stains = w.subfields().find<StainRGB>(kStainFieldName);
     const bool hasMats = mats && mats->pages_in_use() > 0u;
-    const bool hasStains = stains && stains->pages_in_use() > 0u;
-    if (!hasMats && !hasStains) return 0;
+    if (!hasMats) return 0;
     std::size_t settled = 0;
     MacroGrid& grid = w.grid();
     const SubMask* maskData = grid.masks().data();
     // Серийно: путь фонового кодека, не кадра; settle_sub_page правит общий
     // свободный список — тот же довод, что у серийного схлопывания рождения.
     for (std::size_t ci = 0; ci < kMacroCells; ++ci) {
-        if (hasMats && mats->paged(ci) && uniform_mask(maskData[ci]) &&
+        if (mats->paged(ci) && uniform_mask(maskData[ci]) &&
             collapse_mat_page(*mats, grid, ci))
             ++settled;
-        if (hasStains && stains->paged(ci)) {
-            const StainRGB* sp = stains->page(ci);
-            if (sp && *sp == StainRGB{} &&
-                stains->collapse_if_uniform(ci, nullptr))
-                ++settled;
-        }
     }
     return settled;
 }
@@ -654,14 +613,12 @@ PageCollapseStats collapse_uniform_cursor_step(
     if (cursor >= kMacroCells) cursor %= kMacroCells;
 
     SubField<CellType>* mats = w.subfields().find<CellType>(kSubMaterialName);
-    SubField<StainRGB>* stains = w.subfields().find<StainRGB>(kStainFieldName);
     const bool hasFrontier =
         frontierDoneBits && frontierDoneBits->size() >= kMacroCells / 64u;
     std::uint64_t* fd = hasFrontier ? frontierDoneBits->data() : nullptr;
 
     const bool hasMats = mats && mats->pages_in_use() > 0u;
-    const bool hasStains = stains && stains->pages_in_use() > 0u;
-    if (!hasMats && !hasStains && !holdGrid && !hasFrontier) {
+    if (!hasMats && !holdGrid && !hasFrontier) {
         st.scanned = cellsToScan;
         cursor = (cursor + cellsToScan) % kMacroCells;
         return st;
@@ -685,14 +642,6 @@ PageCollapseStats collapse_uniform_cursor_step(
             if (hasMats && mats->paged(ci) && uniform_mask(maskData[ci]) &&
                 collapse_mat_page(*mats, grid, ci)) {
                 ++st.matCollapsed;
-                dirty = true;
-            }
-        }
-        if (hasStains && stains->paged(ci)) {
-            const StainRGB* sp = stains->page(ci);
-            if (sp && *sp == StainRGB{} &&
-                stains->collapse_if_uniform(ci, nullptr)) {
-                ++st.stainCollapsed;
                 dirty = true;
             }
         }

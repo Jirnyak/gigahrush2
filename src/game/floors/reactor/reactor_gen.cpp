@@ -6,7 +6,6 @@
 #include "world/lattice.h"
 #include "world/materials.h"
 #include "world/matter_stamp.h"
-#include "world/stain.h"
 #include "world/subfield.h"
 #include "world/types.h"
 #include "world/world.h"
@@ -1044,25 +1043,6 @@ void rea_pour_acid_and_traps(World& world, const ReaSeedLayout& lay) {
     }
 }
 
-void rea_paint_stains(World& world, std::uint32_t salt) {
-    const StainRGB grimeStain = stain_of(rea_mats().dirty_concrete, 55);
-    std::vector<std::uint32_t> dirty;
-    dirty.reserve(32);
-    static constexpr int kStainPts[4][2] = {
-        {48, 34}, {48, 62}, {34, 48}, {62, 48},
-    };
-    for (int i = 0; i < 4; ++i) {
-        const vec3 origin{
-            (static_cast<float>(kStainPts[i][0]) + 0.5f) * kCellSize,
-            (static_cast<float>(kStainPts[i][1]) + 0.5f) * kCellSize,
-            3.2f * kCellSize};
-        (void)stain_splat(world, origin, vec3{0.0f, 0.0f, -0.7f}, 3.6f, 10,
-                          grimeStain,
-                          hash_u32(salt ^ static_cast<std::uint32_t>(i * 41)),
-                          dirty);
-    }
-}
-
 void rea_clear_decl(std::int16_t (&decl)[kVerbCount]) {
     for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
 }
@@ -1077,11 +1057,7 @@ void reactor_declare_rules(World& world, int, std::uint32_t) {
 
 void reactor_apply_rules(World& world, int number, std::uint32_t seed) {
     const ReaSeedLayout lay = rea_layout_of(seed, number);
-    const std::uint32_t salt =
-        hash_u32(seed ^ (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^
-                 0x5EAC7015u);
     rea_pour_acid_and_traps(world, lay);
-    rea_paint_stains(world, salt);
 }
 
 void generate_reactor_floor(World& world, int number, std::uint32_t seed) {
@@ -1090,9 +1066,6 @@ void generate_reactor_floor(World& world, int number, std::uint32_t seed) {
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
     sm.clear();
-    if (SubField<StainRGB>* st =
-            world.subfields().find<StainRGB>(kStainFieldName))
-        st->clear();
     for (int z = 0; z < kReaDimG; ++z)
         for (int y = 0; y < kReaDimG; ++y)
             for (int x = 0; x < kReaDimG; ++x) put_cell(g, sm, x, y, z, kCellAir);

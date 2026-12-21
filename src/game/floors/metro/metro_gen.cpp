@@ -6,7 +6,6 @@
 #include "world/lattice.h"
 #include "world/materials.h"
 #include "world/matter_stamp.h"
-#include "world/stain.h"
 #include "world/subfield.h"
 #include "world/types.h"
 #include "world/world.h"
@@ -920,25 +919,6 @@ void met_pour_track_flooding(World& world, int floodShift) {
     }
 }
 
-void met_paint_stains(World& world, std::uint32_t salt) {
-    const StainRGB rustStain = stain_of(met_mats().rust, 70);
-    std::vector<std::uint32_t> dirty;
-    dirty.reserve(32);
-    for (int line = 0; line < 2; ++line) {
-        const MetStationSpec& st = kMetStations[line];
-        for (int gx : {st.x0, st.x1}) {
-            const vec3 origin{
-                (static_cast<float>(gx) + 0.5f) * kCellSize,
-                (static_cast<float>(st.yTrackS + 5) + 0.5f) * kCellSize,
-                4.0f * kCellSize};
-            (void)stain_splat(world, origin, vec3{0.0f, 0.0f, -0.6f}, 3.6f, 10,
-                              rustStain,
-                              hash_u32(salt ^ static_cast<std::uint32_t>(gx * 37)),
-                              dirty);
-        }
-    }
-}
-
 void met_clear_decl(std::int16_t (&decl)[kVerbCount]) {
     for (std::size_t i = 0; i < kVerbCount; ++i) decl[i] = 0;
 }
@@ -953,11 +933,7 @@ void metro_declare_rules(World& world, int, std::uint32_t) {
 
 void metro_apply_rules(World& world, int number, std::uint32_t seed) {
     const MetSeedLayout lay = met_layout_of(seed, number);
-    const std::uint32_t salt =
-        hash_u32(seed ^ (static_cast<std::uint32_t>(number) * 0x9E3779B9u) ^
-                 0x4E7A014Eu);
     met_pour_track_flooding(world, lay.floodShift);
-    met_paint_stains(world, salt);
 }
 
 void generate_metro_floor(World& world, int number, std::uint32_t seed) {
@@ -966,9 +942,6 @@ void generate_metro_floor(World& world, int number, std::uint32_t seed) {
     SubField<CellType>& sm =
         world.subfields().get_or_create<CellType>(kSubMaterialName);
     sm.clear();
-    if (SubField<StainRGB>* st =
-            world.subfields().find<StainRGB>(kStainFieldName))
-        st->clear();
     for (int z = 0; z < kMetDimG; ++z)
         for (int y = 0; y < kMetDimG; ++y)
             for (int x = 0; x < kMetDimG; ++x) put_cell(g, sm, x, y, z, kCellAir);

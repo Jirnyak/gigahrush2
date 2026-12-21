@@ -45,7 +45,6 @@
 #include "world/material_props.h"
 #include "world/destruct.h"
 #include "world/los.h"
-#include "world/stain.h"
 #include "world/subfield.h"
 #include "world/world.h"
 #include "world/types.h"

@@ -14,7 +14,6 @@
 #include "world/destruct.h"
 #include "world/macro_grid.h"
 #include "world/material_props.h"
-#include "world/stain.h"
 #include "world/subfield.h"
 #include "world/world.h"
 
@@ -128,15 +127,6 @@ std::uint8_t classify(const SubMask& m, CellType type, const CellType* page,
         ((acc & kMatLight) != 0u ? VoxelMirror::kClassLightPass : 0u));
 }
 
-void repack_stain_page(const StainRGB* src, std::uint8_t* dst) {
-    for (int i = 0; i < kSubVoxels; ++i) {
-        dst[i * 4 + 0] = src[i].r;
-        dst[i * 4 + 1] = src[i].g;
-        dst[i * 4 + 2] = src[i].b;
-        dst[i * 4 + 3] = 0;
-    }
-}
-
 void build_occ_from_classes(const std::vector<std::uint8_t>& classes,
                             std::vector<std::uint32_t>& out) {
     static_assert(kMacroDim == 128 && VoxelMirror::kBrickDim == 8 &&
@@ -233,8 +223,6 @@ bool VoxelMirror::init(VulkanDevice& dev) {
         !check_ssbo_range(dev, kPageIdxBytes, "voxel-mirror page-index") ||
         !check_ssbo_range(dev, kClassBytes, "voxel-mirror class") ||
         !check_ssbo_range(dev, kOccTotalBytes, "voxel-mirror occ") ||
-        !check_ssbo_range(dev, kStainIdxBytes, "voxel-mirror stain-index") ||
-        !check_ssbo_range(dev, kStainPoolBytes, "voxel-mirror stain-pool") ||
         !check_ssbo_range(dev, kShieldTotalBytes, "voxel-mirror shield"))
         return false;
 
@@ -262,12 +250,6 @@ bool VoxelMirror::init(VulkanDevice& dev) {
             return false;
         if (!occ_.create_device_local_empty(dev, kOccTotalBytes, usage,
                                             "voxel-mirror occ"))
-            return false;
-        if (!stainIdx_.create_device_local_empty(dev, kStainIdxBytes, usage,
-                                                 "voxel-mirror stain-index"))
-            return false;
-        if (!stainPool_.create_device_local_empty(dev, kStainPoolBytes, usage,
-                                                  "voxel-mirror stain-pool"))
             return false;
         if (!shield_.create_device_local_empty(dev, kShieldTotalBytes, usage,
                                                "voxel-mirror shield"))
@@ -378,10 +360,6 @@ bool VoxelMirror::init(VulkanDevice& dev) {
     poolCopies_.reserve(2048);
     classCopies_.clear();
     classCopies_.reserve(1024);
-    stainIdxCopies_.clear();
-    stainIdxCopies_.reserve(1024);
-    stainPoolCopies_.clear();
-    stainPoolCopies_.reserve(256);
     shieldScratch_.resize(kShieldTotalWords, 0u);
     shieldMergeScratch_.reserve(256);
     shieldOverflowLogged_ = false;
@@ -411,8 +389,6 @@ void VoxelMirror::clear_dirty_() {
     idxCopies_.clear();
     poolCopies_.clear();
     classCopies_.clear();
-    stainIdxCopies_.clear();
-    stainPoolCopies_.clear();
     lastFlushCells_ = 0;
     lastFlushBytes_ = 0;
 }
@@ -487,8 +463,6 @@ void VoxelMirror::destroy() {
         destroy_tallied_buffer(*dev_, staging_[i], "voxel-mirror staging");
     destroy_tallied_buffer(*dev_, bulkStaging_, "voxel-mirror bulk-staging");
     destroy_tallied_buffer(*dev_, shield_, "voxel-mirror shield");
-    destroy_tallied_buffer(*dev_, stainPool_, "voxel-mirror stain-pool");
-    destroy_tallied_buffer(*dev_, stainIdx_, "voxel-mirror stain-index");
     destroy_tallied_buffer(*dev_, occ_, "voxel-mirror occ");
     destroy_tallied_buffer(*dev_, classes_, "voxel-mirror class");
     destroy_tallied_buffer(*dev_, pagePool_, "voxel-mirror page-pool");
@@ -779,18 +753,8 @@ bool VoxelMirror::upload_wholesale_(World& world, bool darkIdx) {
             idxScratch_[i] = tab[i] < poolPages_ ? tab[i] : kNoPage;
     }
     ok = ok && upload_via_staging(pageIdx_, idxScratch_.data(), kPageIdxBytes);
-
-    // Индекс пятен не оставлять сырым: sub_stain разыменует его на каждом пикселе попадания
-    idxScratch_.assign(kMacroCells, kNoPage);
-    ok = ok && upload_via_staging(stainIdx_, idxScratch_.data(), kStainIdxBytes);
     if (!ok) return false;
     held_ = &world;
-    if (const SubField<StainRGB>* stainF =
-            world.subfields().find<StainRGB>(kStainFieldName)) {
-        const std::uint32_t* tab = stainF->page_table();
-        for (std::uint32_t ci = 0; ci < kMacroCells; ++ci)
-            if (tab[ci] != kNoPage) mark_dirty(&ci, 1);
-    }
     return true;
 }
 
@@ -998,14 +962,6 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
             : 0u;
     pageOverflow_ = sub && sub->page_count() > poolCap_;
     poolPages_ = poolCount;
-    const SubField<StainRGB>* stainF =
-        world.subfields().find<StainRGB>(kStainFieldName);
-    const std::uint32_t* stainTab = stainF ? stainF->page_table() : nullptr;
-    const std::uint32_t stainPages =
-        stainF ? static_cast<std::uint32_t>(
-                     stainF->page_count() < kStainPageCap ? stainF->page_count()
-                                                          : kStainPageCap)
-               : 0u;
 
     // +3 Б на клетку — потолок выравнивания рана до 4 Б (ранов не больше клеток), иначе выход за staging
     std::size_t take = 0;
@@ -1018,10 +974,9 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
             sub->page(ci) != nullptr;
         if (!remote && baseOf_[ci] != kNoPage) base_release_(ci);
         std::size_t c = kMaskBytesPerCell + sizeof(CellType) +
-                        sizeof(std::uint32_t) * 2 + 1 /* class byte */ +
+                        sizeof(std::uint32_t) + 1 /* class byte */ +
                         3 /* потолок выравнивания рана — вывод выше */;
         if (!remote && pageTab && pageTab[ci] < poolCount) c += kPageBytes;
-        if (stainTab && stainTab[ci] < stainPages) c += kStainPageBytes;
         if (need + c > kStagingBytes) break;
         if (remote) {
             const CellType* pg = sub->page(ci);
@@ -1058,8 +1013,6 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
     idxCopies_.clear();
     poolCopies_.clear();
     classCopies_.clear();
-    stainIdxCopies_.clear();
-    stainPoolCopies_.clear();
 
     std::size_t i = 0;
     while (i < take) {
@@ -1104,15 +1057,6 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
             {off, static_cast<VkDeviceSize>(c0) * sizeof(std::uint32_t), bytes});
         off += bytes;
 
-        std::uint32_t* sdst = reinterpret_cast<std::uint32_t*>(base + off);
-        for (std::uint32_t k = 0; k < len; ++k) {
-            const std::uint32_t slot = stainTab ? stainTab[c0 + k] : kNoPage;
-            sdst[k] = slot < stainPages ? slot : kNoPage;
-        }
-        stainIdxCopies_.push_back(
-            {off, static_cast<VkDeviceSize>(c0) * sizeof(std::uint32_t), bytes});
-        off += bytes;
-
         if (poolData)
             for (std::uint32_t k = 0; k < len; ++k) {
                 const std::uint32_t slot = pageTab[c0 + k];
@@ -1126,18 +1070,6 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
                     {off, static_cast<VkDeviceSize>(slot) * kPageBytes,
                      kPageBytes});
                 off += kPageBytes;
-            }
-        if (stainF)
-            for (std::uint32_t k = 0; k < len; ++k) {
-                const std::uint32_t slot = stainTab[c0 + k];
-                if (slot >= stainPages) continue;
-                repack_stain_page(stainF->pages_data() +
-                                      static_cast<std::size_t>(slot) * kSubVoxels,
-                                  base + off);
-                stainPoolCopies_.push_back(
-                    {off, static_cast<VkDeviceSize>(slot) * kStainPageBytes,
-                     kStainPageBytes});
-                off += kStainPageBytes;
             }
         i = j;
     }
@@ -1210,14 +1142,6 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
         vkCmdCopyBuffer(cmd, st.buffer, pagePool_.buffer,
                         static_cast<std::uint32_t>(poolCopies_.size()),
                         poolCopies_.data());
-    if (!stainIdxCopies_.empty())
-        vkCmdCopyBuffer(cmd, st.buffer, stainIdx_.buffer,
-                        static_cast<std::uint32_t>(stainIdxCopies_.size()),
-                        stainIdxCopies_.data());
-    if (!stainPoolCopies_.empty())
-        vkCmdCopyBuffer(cmd, st.buffer, stainPool_.buffer,
-                        static_cast<std::uint32_t>(stainPoolCopies_.size()),
-                        stainPoolCopies_.data());
 
     barrier_transfer_to_shader(cmd);
 
@@ -1418,43 +1342,17 @@ bool VoxelMirror::verify(const World& world) {
                               static_cast<std::size_t>(poolCount) * kPageBytes,
                               "page-pool", &m3) && ok;
 
-    const SubField<StainRGB>* stainF =
-        world.subfields().find<StainRGB>(kStainFieldName);
-    const std::uint32_t stainPages =
-        stainF ? (stainF->page_count() < kStainPageCap
-                      ? static_cast<std::uint32_t>(stainF->page_count())
-                      : kStainPageCap)
-               : 0u;
-    idxScratch_.assign(kMacroCells, kNoPage);
-    if (stainF) {
-        const std::uint32_t* tab = stainF->page_table();
-        for (std::size_t i = 0; i < kMacroCells; ++i)
-            idxScratch_[i] = tab[i] < stainPages ? tab[i] : kNoPage;
-    }
-    std::uint32_t m5 = 0, m6 = 0, m8 = 0;
-    ok = readback_compare(stainIdx_, idxScratch_.data(), kStainIdxBytes,
-                          "stain-index", &m5) && ok;
-    if (stainF && stainPages > 0) {
-        std::vector<std::uint8_t> repacked(
-            static_cast<std::size_t>(stainPages) * kStainPageBytes);
-        for (std::uint32_t p = 0; p < stainPages; ++p)
-            repack_stain_page(stainF->pages_data() +
-                                  static_cast<std::size_t>(p) * kSubVoxels,
-                              repacked.data() +
-                                  static_cast<std::size_t>(p) * kStainPageBytes);
-        ok = readback_compare(stainPool_, repacked.data(), repacked.size(),
-                              "stain-pool", &m6) && ok;
-    }
+    std::uint32_t m8 = 0;
     build_shield_from_masks(world.masks(), shieldScratch_, shieldMergeScratch_,
                             nullptr);
     ok = readback_compare(shield_, shieldScratch_.data(), kShieldTotalBytes,
                           "shield", &m8) && ok;
     std::fprintf(stderr,
                  "[mirror] verify %s: %u+%u dirty queued | masks %u types %u "
-                 "pageIdx %u pool %u class %u occ %u stainIdx %u stainPool %u "
+                 "pageIdx %u pool %u class %u occ %u "
                  "shield %u mismatching bytes\n",
                  ok ? "OK" : "FAIL", dirty_backlog(), idx_dirty_backlog(), m0,
-                 m1, m2, m3, m4, m7, m5, m6, m8);
+                 m1, m2, m3, m4, m7, m8);
     return ok;
 }
 
