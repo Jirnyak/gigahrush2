@@ -789,4 +789,12 @@ if(GIGA_BUILD_TESTS)
     set_tests_properties(ceilings PROPERTIES
         PASS_REGULAR_EXPRESSION
         "GIGA_CEILINGS=PASS ratchets=[1-9][0-9]* git=(on|merge|shallow)")
+
+    # Входные документы: названные пути существуют, в AGENTS.md нет дат, строк не больше потолка.
+    add_test(NAME docs
+        COMMAND ${CMAKE_COMMAND} -DGIGA_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_docs.cmake)
+    set_tests_properties(docs PROPERTIES
+        PASS_REGULAR_EXPRESSION
+        "GIGA_DOCS=PASS docs=[1-9] refs=[0-9][0-9]+ agents_lines=[0-9]+/[0-9]+ dates=0")
 endif()
