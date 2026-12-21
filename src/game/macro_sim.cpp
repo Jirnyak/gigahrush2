@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <limits>
+#include <type_traits>
 #include <utility>
 
 #include "core/rng.h"
@@ -30,15 +31,10 @@ constexpr std::uint32_t kSaltFamily   = 0x0fa3117u;
 constexpr std::uint32_t kSaltXp       = 0x0e89031u;
 constexpr std::uint32_t kSaltGrowth   = 0x090077bu;
 constexpr std::uint32_t kSaltIncome   = 0x01c03e5u;
-constexpr std::uint32_t kSaltMigrate  = 0x0319a70u;
-constexpr std::uint32_t kSaltDest     = 0x0de5700u;
-constexpr std::uint32_t kSaltEta      = 0x0e7a411u;
 
 constexpr int kReservoir = 64;
 constexpr int kSingleReservoir = 64;
 constexpr std::uint8_t kAdultAge = 18;
-constexpr std::uint8_t kMilestoneStep = 5;
-constexpr std::uint8_t kMilestoneMin = 10;
 
 float year_death_prob(int age, const MacroParams& p) {
     const int onset = static_cast<int>(p.mortalityOnset);
@@ -78,21 +74,14 @@ std::uint32_t stochastic_round(float expected, std::uint32_t h) {
 }
 
 std::uint32_t grant_cold_xp(NpcPool& pool, NpcId id, std::uint32_t xpAmount,
-                            std::uint32_t seed, const PerkMask& freePerks,
-                            std::uint8_t& milestoneLevel) {
-    milestoneLevel = 0;
+                            std::uint32_t seed, const PerkMask& freePerks) {
     if (xpAmount == 0u) return 0u;
-    const std::uint8_t beforeLv = pool.rpg(id).level;
     const XpAward aw =
         award_xp(pool.rpg(id), xpAmount,
                       quantity_e3(sheet_quantity(pool.rpg(id), Quantity::Xp)), &pool.hp(id));
     if (aw.levelsGained == 0) return 0u;
     npc_spend_attrs(pool.rpg(id), seed, &pool.hp(id));
     npc_spend_perks(pool.rpg(id), seed ^ 0x51a7b3c1u, freePerks);
-    if (aw.newLevel >= kMilestoneMin &&
-        (aw.newLevel / kMilestoneStep) > (beforeLv / kMilestoneStep)) {
-        milestoneLevel = aw.newLevel;
-    }
     return static_cast<std::uint32_t>(aw.levelsGained);
 }
 
@@ -148,11 +137,6 @@ void MacroSim::init() {
         std::fill_n(seenGen_.rows, rows_, kInvalidGen);
     }
     rows_ = 0;
-    journeys_.clear();
-    journeys_.shrink_to_fit();
-    staleScratch_.clear();
-    staleScratch_.shrink_to_fit();
-    migCursor_ = 0;
     demoCursor_ = 0;
     latchedTarget_ = 0;
     clockUnits_ = 0;
@@ -166,20 +150,13 @@ void MacroSim::init() {
     cumAccidentDeaths_ = 0;
     cumMarriages_ = 0;
     cumLevelUps_ = 0;
-    cumArrivals_ = 0;
-    stepEventCount_ = 0;
     stats_ = MacroStats{};
-}
-
-void MacroSim::emit_event(const MacroEvent& e) {
-    if (stepEventCount_ < kMacroEventCap) stepEvents_[stepEventCount_++] = e;
 }
 
 struct MacroStep {
     MacroSim& sim;
     NpcPool& pool;
     const MacroParams& params;
-    const FloorColumn& floors;
     std::uint32_t stepUnits;
     float stepYearFrac;
     std::uint64_t prevWorldTick;
@@ -197,8 +174,6 @@ struct MacroStep {
     std::uint32_t levelUps = 0;
     std::uint32_t births = 0;
     std::uint32_t blocked = 0;
-    std::uint32_t departures = 0;
-    std::uint32_t arrivals = 0;
 
     NpcId* parents;
     NpcId* singles;
@@ -221,9 +196,7 @@ private:
     };
 
     static void records(MacroStep& s);
-    static void die(MacroStep& s, NpcId id, int age, MacroEventKind kind);
-    static void land(MacroStep& s);
-    static void depart(MacroStep& s);
+    static void die(MacroStep& s, NpcId id);
 
     static bool demography(MacroStep& s, Visit& v);
     static bool experience(MacroStep& s, Visit& v);
@@ -232,9 +205,7 @@ private:
     static void marry(MacroStep& s);
     static bool seek_parent(MacroStep& s, Visit& v);
     static void give_birth(MacroStep& s);
-    static void migrate(MacroStep& s);
     static void age_relations(MacroStep& s);
-    static void turn_year(MacroStep& s);
 
     static constexpr Row kRows[] = {
         {"demography", demography, nullptr},
@@ -242,9 +213,7 @@ private:
         {"income", income, nullptr},
         {"marriage", seek_spouse, marry},
         {"birth", seek_parent, give_birth},
-        {"migration", nullptr, migrate},
         {"relations", nullptr, age_relations},
-        {"calendar", nullptr, turn_year},
     };
 };
 
@@ -260,16 +229,12 @@ void MacroStep::records(MacroStep& s) {
     const std::uint32_t nextClockUnits = s.nextClockUnits;
     NpcId id = n > 0u ? (m.demoCursor_ % n) : 0u;
     for (std::uint32_t k = 0; k < budget; ++k, id = (id + 1u) % n) {
-        if (!pool.alive(id)) {
-            m.traveling_[id] = 0;
-            continue;
-        }
+        if (!pool.alive(id)) continue;
         const std::uint16_t curGen = pool.generation(id);
         std::uint32_t deltaUnits = stepUnits;
         if (m.seenGen_[id] != curGen) {
             m.seenGen_[id] = curGen;
             m.ageUnits_[id] = 0;
-            m.traveling_[id] = 0;
             m.lastVisitUnits_[id] = nextClockUnits;
         } else {
             deltaUnits = nextClockUnits - m.lastVisitUnits_[id];
@@ -291,14 +256,9 @@ void MacroStep::records(MacroStep& s) {
     if (n > 0u) m.demoCursor_ = id;
 }
 
-void MacroStep::die(MacroStep& s, NpcId id, int age, MacroEventKind kind) {
-    const NpcHandle h = s.pool.handle(id);
-    const std::int16_t fl = s.pool.floor(id);
-    s.sim.traveling_[id] = 0;
+void MacroStep::die(MacroStep& s, NpcId id) {
     s.pool.kill(id);
     ++s.deaths;
-    s.sim.emit_event(MacroEvent{s.nextWorldTick, h, kInvalidHandle, fl, kNoFloorLabel,
-                                static_cast<std::uint16_t>(age), kind, 0});
 }
 
 bool MacroStep::demography(MacroStep& s, Visit& v) {
@@ -333,19 +293,19 @@ bool MacroStep::demography(MacroStep& s, Visit& v) {
     }
 
     if (age >= maxAge) {
-        die(s, id, age, MacroEventKind::DeathOldAge);
+        die(s, id);
         ++s.oldAgeDeaths;
         return false;
     }
     const float yp = year_death_prob(age, p);
     if (yp > 0.0f && rand01(hash3(id, s.t32, kSaltDeath ^ p.seed)) < yp * v.yearFrac) {
-        die(s, id, age, MacroEventKind::DeathOldAge);
+        die(s, id);
         ++s.oldAgeDeaths;
         return false;
     }
     if (age >= static_cast<int>(kAdultAge) && p.accidentRatePerYear > 0.0f &&
         rand01(hash3(id, s.t32, kSaltAccident ^ p.seed)) < p.accidentRatePerYear * v.yearFrac) {
-        die(s, id, age, MacroEventKind::DeathAccident);
+        die(s, id);
         ++s.accidentDeaths;
         return false;
     }
@@ -359,15 +319,8 @@ bool MacroStep::experience(MacroStep& s, Visit& v) {
         const std::uint32_t t32 = s.t32;
         const std::uint32_t xpGrant =
             stochastic_round(p.liveXpPerYear * v.yearFrac, hash3(v.id, t32, kSaltXp ^ p.seed));
-        std::uint8_t milestone = 0;
         s.levelUps += grant_cold_xp(pool, v.id, xpGrant, hash3(v.id, t32, kSaltGrowth ^ p.seed),
-                                    s.freePerks, milestone);
-        if (milestone > 0) {
-            s.sim.emit_event(MacroEvent{s.nextWorldTick, pool.handle(v.id), kInvalidHandle,
-                                        pool.floor(v.id), kNoFloorLabel,
-                                        static_cast<std::uint16_t>(milestone),
-                                        MacroEventKind::LevelMilestone, 0});
-        }
+                                    s.freePerks);
     }
     return true;
 }
@@ -431,8 +384,6 @@ void MacroStep::marry(MacroStep& s) {
         pool.set_relation(a, b, kRelFriendly, RelKind::Spouse);
         pool.set_relation(b, a, kRelFriendly, RelKind::Spouse);
         ++s.marriages;
-        s.sim.emit_event(MacroEvent{s.nextWorldTick, pool.handle(a), pool.handle(b), flA,
-                                    kNoFloorLabel, 0u, MacroEventKind::Marriage, 0});
     }
 }
 
@@ -494,7 +445,6 @@ void MacroStep::give_birth(MacroStep& s) {
         m.ageUnits_[baby] = 0;
         m.lastVisitUnits_[baby] = s.nextClockUnits;
         m.seenGen_[baby] = pool.generation(baby);
-        m.traveling_[baby] = 0;
         const std::uint32_t babyRoll = hash3(baby, s.t32, sBaby);
         RecordBirth b;
         b.sex = (hash3(s.t32, k, sBaby) & 1u) ? SexFemale : SexMale;
@@ -515,142 +465,8 @@ void MacroStep::give_birth(MacroStep& s) {
         if (p.familyRatePerYear > 0.0f) {
             link_newborn_family(pool, baby, parent, spouse);
         }
-        m.emit_event(MacroEvent{s.nextWorldTick, pool.handle(baby), pool.handle(parent),
-                                pool.floor(baby), kNoFloorLabel, 0u, MacroEventKind::Birth,
-                                0});
         ++s.births;
     }
-}
-
-void MacroStep::migrate(MacroStep& s) {
-    // Посадка — вне ворот миграции: выключи её на ходу, и летящие застрянут с traveling_
-    land(s);
-    depart(s);
-}
-
-void MacroStep::land(MacroStep& s) {
-    MacroSim& m = s.sim;
-    NpcPool& pool = s.pool;
-    if (m.journeys_.empty()) return;
-    m.staleScratch_.clear();
-    std::size_t w = 0;
-    for (std::size_t r = 0; r < m.journeys_.size(); ++r) {
-        const MacroSim::Journey j = m.journeys_[r];
-        if (!pool.alive(j.id)) {
-            m.traveling_[j.id] = 0;
-            continue;
-        }
-        // Слот переработан: traveling_ не сносить — новый жилец мог уже выехать; добивается после
-        if (pool.generation(j.id) != j.gen) {
-            m.staleScratch_.emplace_back(j.id);
-            continue;
-        }
-        if (j.etaWorldTick > s.nextWorldTick) {
-            m.journeys_[w++] = j;
-            continue;
-        }
-        m.traveling_[j.id] = 0;
-        if (pool.embodied(j.id)) continue;
-        const std::int16_t fromFloor = pool.floor(j.id);
-        pool.set_floor(j.id, j.toFloor);
-        ++s.arrivals;
-        if (s.params.travelXpPerTrip > 0u && pool.age(j.id) >= kAdultAge) {
-            std::uint8_t milestone = 0;
-            s.levelUps += grant_cold_xp(pool, j.id, s.params.travelXpPerTrip,
-                                        hash3(j.id, s.t32, (kSaltGrowth ^ s.params.seed) ^ 0x17u),
-                                        s.freePerks, milestone);
-            if (milestone > 0) {
-                m.emit_event(MacroEvent{s.nextWorldTick, pool.handle(j.id), kInvalidHandle,
-                                        j.toFloor, fromFloor,
-                                        static_cast<std::uint16_t>(milestone),
-                                        MacroEventKind::LevelMilestone, 0});
-            }
-        }
-        m.emit_event(MacroEvent{s.nextWorldTick, pool.handle(j.id), kInvalidHandle,
-                                j.toFloor, fromFloor, 0u, MacroEventKind::Migration, 0});
-    }
-    m.journeys_.resize(w);
-    for (const NpcId sid : m.staleScratch_) {
-        if (!m.traveling_[sid]) continue;
-        bool hasLive = false;
-        for (const MacroSim::Journey& liveJ : m.journeys_) {
-            if (liveJ.id == sid) {
-                hasLive = true;
-                break;
-            }
-        }
-        if (!hasLive) m.traveling_[sid] = 0;
-    }
-}
-
-void MacroStep::depart(MacroStep& s) {
-    MacroSim& m = s.sim;
-    NpcPool& pool = s.pool;
-    const MacroParams& p = s.params;
-    if (!(s.floors.count >= 2u && p.migrateRatePerYear > 0.0f)) return;
-    const std::uint32_t total = pool.count();
-    std::uint32_t budget = p.migrateRecordsPerTick;
-    if (budget > total) budget = total;
-    if (budget == 0u) return;
-    const float visitYears =
-        s.stepYearFrac * static_cast<float>(total) / static_cast<float>(budget);
-    const float departProb = p.migrateRatePerYear * visitYears;
-    const std::uint32_t inFlight = static_cast<std::uint32_t>(m.journeys_.size());
-    const std::uint32_t room = p.maxJourneys > inFlight ? p.maxJourneys - inFlight : 0u;
-    const std::uint32_t nFloors = s.floors.count;
-    const std::uint32_t sMigrate = kSaltMigrate ^ p.seed;
-    const std::uint32_t sDest = kSaltDest ^ p.seed;
-    const std::uint32_t sEta = kSaltEta ^ p.seed;
-
-    NpcId id = m.migCursor_ % total;
-    for (std::uint32_t k = 0; k < budget; ++k, id = (id + 1u) % total) {
-        if (!pool.alive(id) || pool.embodied(id) || m.traveling_[id]) continue;
-        // continue, не break: break заморозил бы курсор у капа, остаток пула не обходился бы
-        if (s.departures >= room) continue;
-        if (rand01(hash3(id, s.t32, sMigrate)) >= departProb) continue;
-
-        const std::int16_t cur = pool.floor(id);
-        int ci = -1;
-        for (std::uint32_t f = 0; f < nFloors; ++f)
-            if (s.floors.numbers[f] == cur) ci = static_cast<int>(f);
-
-        const std::uint32_t h = hash3(id, s.t32, sDest);
-        std::int16_t dst = 0;
-        int dz = 1;
-        if (ci < 0) {
-            dst = s.floors.numbers[h % nFloors];
-        } else {
-            std::uint32_t d = h % (nFloors - 1u);
-            if (d >= static_cast<std::uint32_t>(ci)) ++d;
-            dst = s.floors.numbers[d];
-            dz = static_cast<int>(dst) - static_cast<int>(cur);
-            if (dz < 0) dz = -dz;
-        }
-
-        const float jitter = 0.8f + rand01(hash3(id, s.t32, sEta)) * 0.55f;
-        float travelDays =
-            (p.travelBaseDays + p.travelPerFloorDays * static_cast<float>(dz)) * jitter;
-        if (!std::isfinite(travelDays) || travelDays < 0.0f) travelDays = 0.0f;
-        if (travelDays > 36500.0f) travelDays = 36500.0f;
-        std::uint64_t travelTenths = static_cast<std::uint64_t>(
-            travelDays * static_cast<float>(kTenthsPerDay) + 0.5f);
-        if (travelTenths == 0ull) travelTenths = 1ull;
-        std::uint64_t travelWorldTicks = static_cast<std::uint64_t>(
-            (travelDays / static_cast<float>(kDaysPerYear)) * static_cast<float>(kYearTicks) +
-            0.5f);
-        if (travelWorldTicks < kMacroStepTicks) travelWorldTicks = kMacroStepTicks;
-
-        MacroSim::Journey j{};
-        j.id = id;
-        j.toFloor = dst;
-        j.gen = pool.generation(id);
-        j.etaTenths = sat_add_u64(s.afterTenths, travelTenths);
-        j.etaWorldTick = sat_add_u64(s.nextWorldTick, travelWorldTicks);
-        m.journeys_.emplace_back(j);
-        m.traveling_[id] = 1;
-        ++s.departures;
-    }
-    m.migCursor_ = id;
 }
 
 void MacroStep::age_relations(MacroStep& s) {
@@ -675,23 +491,9 @@ void MacroStep::age_relations(MacroStep& s) {
     }
 }
 
-void MacroStep::turn_year(MacroStep& s) {
-    if (!calendar_year_border(s.prevWorldTick, s.nextWorldTick)) return;
-    const std::uint32_t newYear = static_cast<std::uint32_t>(calendar_year(s.nextWorldTick));
-    s.sim.emit_event(MacroEvent{s.nextWorldTick, kInvalidHandle, kInvalidHandle, kNoFloorLabel,
-                                kNoFloorLabel,
-                                static_cast<std::uint16_t>(newYear > 65535u ? 65535u : newYear),
-                                MacroEventKind::YearTurned, 0});
-}
-
 MacroStats MacroSim::step_world(NpcPool& pool, std::uint64_t simTick,
-                                const MacroParams& params,
-                                const FloorColumn& floors) {
-    if (tick_ > 0ull && simTick <= worldTick_) {
-        stepEventCount_ = 0;
-        stats_.eventsEmitted = 0;
-        return stats_;
-    }
+                                const MacroParams& params) {
+    if (tick_ > 0ull && simTick <= worldTick_) return stats_;
     const std::uint64_t deltaTicks =
         simTick > worldTick_ ? (simTick - worldTick_) : kMacroStepTicks;
     const std::uint32_t stepUnits = ticks_to_step_units(deltaTicks);
@@ -704,9 +506,6 @@ MacroStats MacroSim::step_world(NpcPool& pool, std::uint64_t simTick,
 
     const std::uint32_t n = pool.count();
     if (rows_ < n) rows_ = n;
-    if (journeys_.capacity() < params.maxJourneys)
-        journeys_.reserve(params.maxJourneys);
-    stepEventCount_ = 0;
     if (latchedTarget_ == 0u) latchedTarget_ = pool.alive();
     const PerkMask freePerks = perk_free_mask();
     NpcId parents[kReservoir] = {};
@@ -715,7 +514,6 @@ MacroStats MacroSim::step_world(NpcPool& pool, std::uint64_t simTick,
     MacroStep s{.sim = *this,
            .pool = pool,
            .params = params,
-           .floors = floors,
            .stepUnits = stepUnits,
            .stepYearFrac = calendar_year_frac(deltaTicks),
            .prevWorldTick = worldTick_,
@@ -744,15 +542,11 @@ MacroStats MacroSim::step_world(NpcPool& pool, std::uint64_t simTick,
     cumAccidentDeaths_ += s.accidentDeaths;
     cumMarriages_ += s.marriages;
     cumLevelUps_ += s.levelUps;
-    cumArrivals_ += s.arrivals;
 
     stats_.living = pool.alive();
     stats_.deaths = s.deaths;
     stats_.births = s.births;
     stats_.birthsBlocked = s.blocked;
-    stats_.departures = s.departures;
-    stats_.arrivals = s.arrivals;
-    stats_.inTransit = static_cast<std::uint32_t>(journeys_.size());
     stats_.reserveRemaining = pool.reserve_remaining();
     stats_.target = s.target;
     stats_.tick = tick_;
@@ -762,7 +556,6 @@ MacroStats MacroSim::step_world(NpcPool& pool, std::uint64_t simTick,
     stats_.marriages = s.marriages;
     stats_.levelUps = s.levelUps;
     stats_.accidentDeaths = s.accidentDeaths;
-    stats_.eventsEmitted = stepEventCount_;
     return stats_;
 }
 
@@ -772,14 +565,12 @@ struct DumpHead {
     std::uint32_t magic;
     std::uint32_t layout;
     std::uint32_t rows;
-    std::uint32_t journeys;
     std::uint32_t recycled;
     std::uint32_t freeHead;
     std::uint32_t freeTail;
     std::uint32_t freeCount;
     std::uint32_t recycle;
     std::uint32_t clockUnits;
-    std::uint32_t migCursor;
     std::uint32_t demoCursor;
     std::uint32_t latchedTarget;
     std::uint32_t pad;
@@ -793,14 +584,12 @@ struct DumpHead {
     std::uint64_t cumAccidentDeaths;
     std::uint64_t cumMarriages;
     std::uint64_t cumLevelUps;
-    std::uint64_t cumArrivals;
 };
 static_assert(std::has_unique_object_representations_v<DumpHead>);
 
 } // namespace
 
 std::uint32_t MacroSim::dump_layout(const NpcPool& pool, std::size_t& rowBytes) const {
-    static_assert(std::has_unique_object_representations_v<Journey>);
     static_assert(std::has_unique_object_representations_v<FloorColumn>);
     std::uint32_t layout = 2166136261u;
     auto measure = [&]<class T>(const NpcColumn<T>&) {
@@ -811,8 +600,7 @@ std::uint32_t MacroSim::dump_layout(const NpcPool& pool, std::size_t& rowBytes) 
     NpcPool::for_each_record_column(pool, measure);
     for_each_column(*this, measure);
     layout = (layout ^ static_cast<std::uint32_t>(sizeof(FloorColumn))) * 16777619u;
-    layout = (layout ^ kPersonaPrint) * 16777619u;
-    return (layout ^ static_cast<std::uint32_t>(sizeof(Journey))) * 16777619u;
+    return (layout ^ kPersonaPrint) * 16777619u;
 }
 
 void MacroSim::dump(const NpcPool& pool, const FloorColumn& floors,
@@ -825,14 +613,12 @@ void MacroSim::dump(const NpcPool& pool, const FloorColumn& floors,
     h.magic = kMacroDumpMagic;
     h.layout = layout;
     h.rows = rows;
-    h.journeys = static_cast<std::uint32_t>(journeys_.size());
     h.recycled = pool.recycled_;
     h.freeHead = pool.freeHead_;
     h.freeTail = pool.freeTail_;
     h.freeCount = pool.freeCount_;
     h.recycle = pool.recycle_ ? 1u : 0u;
     h.clockUnits = clockUnits_;
-    h.migCursor = migCursor_;
     h.demoCursor = demoCursor_;
     h.latchedTarget = latchedTarget_;
     h.tick = tick_;
@@ -845,10 +631,8 @@ void MacroSim::dump(const NpcPool& pool, const FloorColumn& floors,
     h.cumAccidentDeaths = cumAccidentDeaths_;
     h.cumMarriages = cumMarriages_;
     h.cumLevelUps = cumLevelUps_;
-    h.cumArrivals = cumArrivals_;
 
-    out.resize(sizeof(DumpHead) + rowBytes * rows + sizeof(FloorColumn) +
-               journeys_.size() * sizeof(Journey));
+    out.resize(sizeof(DumpHead) + rowBytes * rows + sizeof(FloorColumn));
     std::uint8_t* at = out.data();
     std::memcpy(at, &h, sizeof h);
     at += sizeof h;
@@ -862,9 +646,6 @@ void MacroSim::dump(const NpcPool& pool, const FloorColumn& floors,
         flags[i] &= static_cast<std::uint8_t>(~NpcEmbodied);
     for_each_column(*this, put);
     std::memcpy(at, &floors, sizeof(FloorColumn));
-    at += sizeof(FloorColumn);
-    if (!journeys_.empty())
-        std::memcpy(at, journeys_.data(), journeys_.size() * sizeof(Journey));
 }
 
 bool MacroSim::raise(NpcPool& pool, FloorColumn& floors, const std::uint8_t* bytes,
@@ -874,12 +655,9 @@ bool MacroSim::raise(NpcPool& pool, FloorColumn& floors, const std::uint8_t* byt
     std::memcpy(&h, bytes, sizeof h);
     std::size_t rowBytes = 0;
     const std::uint32_t layout = dump_layout(pool, rowBytes);
-    if (h.magic != kMacroDumpMagic || h.layout != layout || h.rows > kNpcPoolSize ||
-        h.journeys > kNpcPoolSize)
+    if (h.magic != kMacroDumpMagic || h.layout != layout || h.rows > kNpcPoolSize)
         return false;
-    if (n != sizeof(DumpHead) + rowBytes * h.rows + sizeof(FloorColumn) +
-                 static_cast<std::size_t>(h.journeys) * sizeof(Journey))
-        return false;
+    if (n != sizeof(DumpHead) + rowBytes * h.rows + sizeof(FloorColumn)) return false;
 
     pool.init();
     init();
@@ -893,10 +671,6 @@ bool MacroSim::raise(NpcPool& pool, FloorColumn& floors, const std::uint8_t* byt
         if (pool.brain(i) >= kBrainCount) return false;
     for_each_column(*this, take);
     std::memcpy(&floors, at, sizeof(FloorColumn));
-    at += sizeof(FloorColumn);
-    journeys_.resize(h.journeys);
-    if (h.journeys != 0u)
-        std::memcpy(journeys_.data(), at, static_cast<std::size_t>(h.journeys) * sizeof(Journey));
 
     pool.count_ = h.rows;
     pool.recycled_ = h.recycled;
@@ -910,7 +684,6 @@ bool MacroSim::raise(NpcPool& pool, FloorColumn& floors, const std::uint8_t* byt
     worldTick_ = h.worldTick;
     dayTenths_ = h.dayTenths;
     clockUnits_ = h.clockUnits;
-    migCursor_ = h.migCursor;
     demoCursor_ = h.demoCursor;
     latchedTarget_ = h.latchedTarget;
     elapsedYearUnits_ = h.elapsedYearUnits;
@@ -920,14 +693,11 @@ bool MacroSim::raise(NpcPool& pool, FloorColumn& floors, const std::uint8_t* byt
     cumAccidentDeaths_ = h.cumAccidentDeaths;
     cumMarriages_ = h.cumMarriages;
     cumLevelUps_ = h.cumLevelUps;
-    cumArrivals_ = h.cumArrivals;
-    stepEventCount_ = 0;
     stats_ = MacroStats{};
     stats_.tick = tick_;
     stats_.worldTick = worldTick_;
     stats_.dayTenths = dayTenths_;
     stats_.year = static_cast<std::uint32_t>(calendar_year(worldTick_));
-    stats_.inTransit = static_cast<std::uint32_t>(journeys_.size());
     stats_.target = latchedTarget_;
     return true;
 }
@@ -937,7 +707,6 @@ MacroDemographics macro_collect_demographics(const NpcPool& pool,
     MacroDemographics d{};
     d.calendar = sim.calendar();
     d.totalSlots = pool.count();
-    d.inTransit = sim.in_transit();
     d.reserveRemaining = pool.reserve_remaining();
     d.target = sim.latched_target();
     d.cumBirths = sim.cum_births();
@@ -946,7 +715,6 @@ MacroDemographics macro_collect_demographics(const NpcPool& pool,
     d.cumAccidentDeaths = sim.cum_accident_deaths();
     d.cumMarriages = sim.cum_marriages();
     d.cumLevelUps = sim.cum_level_ups();
-    d.cumArrivals = sim.cum_arrivals();
 
     std::uint64_t ageSum = 0;
     std::uint64_t levelSum = 0;
@@ -1012,7 +780,7 @@ std::size_t macro_format_summary(const MacroDemographics& d, char* out,
         "[macro] cal=Y%" PRIu32 " S%02" PRIu32 "/%" PRIu32 " C%" PRIu32 "/%" PRIu32
         " step=%" PRIu32 "/%" PRIu64 " | "
         "pop=%" PRIu32 "/%" PRIu32 " (ch=%" PRIu32 " ad=%" PRIu32 " el=%" PRIu32
-        " avg_age=%.1f emb=%" PRIu32 " tr=%" PRIu32 ") | "
+        " avg_age=%.1f emb=%" PRIu32 ") | "
         "fam=%" PRIu32 " married=%" PRIu32 " links=%" PRIu32 "/%" PRIu32 " | "
         "rpg=lv%.2f(max%" PRIu32 ") perks=%" PRIu32 " acc=%.0f | "
         "yr=%.2f rate/1k/yr=+%.1f/-%.1f (b=%" PRIu64 " d=%" PRIu64
@@ -1022,7 +790,7 @@ std::size_t macro_format_summary(const MacroDemographics& d, char* out,
         static_cast<std::uint32_t>(d.calendar.cycleInYear), kCyclesPerYear,
         static_cast<std::uint32_t>(d.calendar.stepInYear), kMacroStepsPerYear,
         d.living, d.target, d.children, d.adults, d.elders, d.avgAge,
-        d.embodied, d.inTransit,
+        d.embodied,
         d.families, d.married, d.parentLinks, d.childLinks,
         d.avgLevel, d.maxLevel, d.totalPerks, d.avgAccountRub,
         d.elapsedYears, d.birthRatePer1kYear, d.deathRatePer1kYear,

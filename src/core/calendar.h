@@ -86,9 +86,6 @@ inline constexpr bool calendar_macro_border(std::uint64_t prev, std::uint64_t no
 inline constexpr bool calendar_shift_border(std::uint64_t prev, std::uint64_t now) {
     return calendar_shift(prev) != calendar_shift(now);
 }
-inline constexpr bool calendar_year_border(std::uint64_t prev, std::uint64_t now) {
-    return calendar_year(prev) != calendar_year(now);
-}
 inline constexpr float calendar_year_frac(std::uint64_t deltaTicks) {
     return static_cast<float>(deltaTicks) / static_cast<float>(kYearTicks);
 }

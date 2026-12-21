@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <type_traits>
 #include <vector>
 
 #include "core/po2.h"
@@ -20,32 +19,6 @@ inline constexpr std::uint32_t kMacroAgeUnitsPerYear =
 static_assert(kMacroAgeUnitsPerYear <= 65535u,
               "sub-year age accumulator must fit uint16_t");
 
-inline constexpr std::uint32_t kMacroEventCap = 64u;
-
-enum class MacroEventKind : std::uint8_t {
-    None = 0,
-    Birth,
-    DeathOldAge,
-    DeathAccident,
-    Marriage,
-    Migration,
-    LevelMilestone,
-    YearTurned,
-};
-
-struct MacroEvent {
-    std::uint64_t simTick = 0;
-    NpcHandle subject = kInvalidHandle;
-    NpcHandle object = kInvalidHandle;
-    std::int16_t floor = kNoFloorLabel;
-    std::int16_t auxFloor = kNoFloorLabel;
-    std::uint16_t param = 0;
-    MacroEventKind kind = MacroEventKind::None;
-    std::uint8_t pad = 0;
-};
-static_assert(sizeof(MacroEvent) == 24);
-static_assert(std::is_trivially_copyable_v<MacroEvent>);
-
 struct MacroParams {
     std::uint8_t maxAge = 100;
     std::uint8_t mortalityOnset = 55;
@@ -61,17 +34,10 @@ struct MacroParams {
 
     std::uint32_t reserveFloor = 16384;
 
-    std::uint32_t migrateRecordsPerTick = 64;
-    float migrateRatePerYear = 0.5f;
-    float travelBaseDays = 0.5f;
-    float travelPerFloorDays = 0.25f;
-    std::uint32_t maxJourneys = 8192;
-
     std::uint32_t demoBudgetPerTick = 4096u;
     float accidentRatePerYear = 0.004f;
     float familyRatePerYear = 0.25f;
     float liveXpPerYear = 180.0f;
-    std::uint32_t travelXpPerTrip = 15u;
     float incomePerYearRub = 240.0f;
 
     static constexpr MacroParams world_calendar(std::uint32_t seedVal = 0x9e3779b9u) {
@@ -86,9 +52,6 @@ struct MacroStats {
     std::uint32_t deaths = 0;
     std::uint32_t births = 0;
     std::uint32_t birthsBlocked = 0;
-    std::uint32_t departures = 0;
-    std::uint32_t arrivals = 0;
-    std::uint32_t inTransit = 0;
     std::uint32_t reserveRemaining = 0;
     std::uint32_t target = 0;
     std::uint64_t tick = 0;
@@ -98,7 +61,6 @@ struct MacroStats {
     std::uint32_t marriages = 0;
     std::uint32_t levelUps = 0;
     std::uint32_t accidentDeaths = 0;
-    std::uint32_t eventsEmitted = 0;
 };
 
 struct MacroDemographics {
@@ -106,7 +68,6 @@ struct MacroDemographics {
     std::uint32_t living = 0;
     std::uint32_t totalSlots = 0;
     std::uint32_t embodied = 0;
-    std::uint32_t inTransit = 0;
     std::uint32_t reserveRemaining = 0;
     std::uint32_t target = 0;
     std::uint32_t children = 0;
@@ -128,7 +89,6 @@ struct MacroDemographics {
     std::uint64_t cumAccidentDeaths = 0;
     std::uint64_t cumMarriages = 0;
     std::uint64_t cumLevelUps = 0;
-    std::uint64_t cumArrivals = 0;
     float elapsedYears = 0.0f;
     float birthRatePer1kYear = 0.0f;
     float deathRatePer1kYear = 0.0f;
@@ -138,8 +98,7 @@ class MacroSim {
 public:
     void init();
 
-    MacroStats step_world(NpcPool& pool, std::uint64_t simTick,
-                          const MacroParams& params, const FloorColumn& floors);
+    MacroStats step_world(NpcPool& pool, std::uint64_t simTick, const MacroParams& params);
 
     void dump(const NpcPool& pool, const FloorColumn& floors, std::vector<std::uint8_t>& out) const;
     bool raise(NpcPool& pool, FloorColumn& floors, const std::uint8_t* bytes, std::size_t n);
@@ -150,12 +109,6 @@ public:
     WorldCalendar calendar() const { return calendar_at(worldTick_); }
     std::uint64_t day_tenths() const { return dayTenths_; }
     double day() const { return static_cast<double>(dayTenths_) * 0.1; }
-    std::uint32_t in_transit() const {
-        return static_cast<std::uint32_t>(journeys_.size());
-    }
-
-    const MacroEvent* last_events() const { return stepEvents_; }
-    std::uint32_t last_event_count() const { return stepEventCount_; }
 
     std::uint64_t cum_births() const { return cumBirths_; }
     std::uint64_t cum_deaths() const { return cumDeaths_; }
@@ -163,21 +116,18 @@ public:
     std::uint64_t cum_accident_deaths() const { return cumAccidentDeaths_; }
     std::uint64_t cum_marriages() const { return cumMarriages_; }
     std::uint64_t cum_level_ups() const { return cumLevelUps_; }
-    std::uint64_t cum_arrivals() const { return cumArrivals_; }
     std::uint64_t elapsed_year_units() const { return elapsedYearUnits_; }
     std::uint32_t latched_target() const { return latchedTarget_; }
 
 private:
     friend struct MacroStep;
 
-    void emit_event(const MacroEvent& e);
     std::uint32_t dump_layout(const NpcPool& pool, std::size_t& rowBytes) const;
     template <class P, class F>
     static void for_each_column(P& p, F&& f) {
         f(p.ageUnits_);
         f(p.lastVisitUnits_);
         f(p.seenGen_);
-        f(p.traveling_);
     }
 
     // Отдельно от NpcPool, чтобы таблица демографии не несла субгодовые остатки
@@ -185,19 +135,8 @@ private:
     NpcColumn<std::uint16_t> ageUnits_;
     NpcColumn<std::uint32_t> lastVisitUnits_;
     NpcColumn<std::uint16_t> seenGen_;
-    NpcColumn<std::uint8_t> traveling_;
     std::uint32_t rows_ = 0;
 
-    struct Journey {
-        NpcId id;
-        std::int16_t toFloor;
-        std::uint16_t gen;
-        std::uint64_t etaTenths;
-        std::uint64_t etaWorldTick;
-    };
-    std::vector<Journey> journeys_;
-    std::vector<NpcId> staleScratch_;
-    std::uint32_t migCursor_ = 0;
     std::uint32_t demoCursor_ = 0;
 
     std::uint32_t latchedTarget_ = 0;
@@ -214,10 +153,6 @@ private:
     std::uint64_t cumAccidentDeaths_ = 0;
     std::uint64_t cumMarriages_ = 0;
     std::uint64_t cumLevelUps_ = 0;
-    std::uint64_t cumArrivals_ = 0;
-
-    MacroEvent stepEvents_[kMacroEventCap] = {};
-    std::uint32_t stepEventCount_ = 0;
 
     MacroStats stats_;
 };
