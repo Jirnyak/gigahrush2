@@ -132,7 +132,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             bool perceived = false;
             if (effDeedDb > 0.0f) {
                 const float rawWitHear =
-                    brain_traits(pool.brain(wid)).hearing *
+                    kBodyHearing *
                     body_quantity(reg, w, Quantity::Hearing, tick);
                 const float witHear =
                     (std::isfinite(rawWitHear) && rawWitHear > 0.0f) ? rawWitHear : 0.0f;

@@ -64,6 +64,7 @@ struct MobDef {
     std::uint16_t widthMm;
     std::uint16_t heightMm;
     std::uint8_t projProp;         // 50  строка props.csv снаряда, 255 — не стреляет
+    std::uint8_t darkPct;
 };
 static_assert(sizeof(MobDef) == 52, "MobDef: 52 байта");
 static_assert(offsetof(MobDef, massG) == 32 && offsetof(MobDef, lootProfile) == 36,

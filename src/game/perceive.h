@@ -30,7 +30,11 @@ struct SoundField;
 struct LightVisBake;
 struct LampTable;
 
-inline constexpr float kLightDarkFloor = 0.12f;
+inline constexpr float kBodySightM = 25.0f;
+inline constexpr std::uint8_t kBodyFovDeg = 45;
+inline constexpr float kBodyHearing = 1.0f;
+inline constexpr float kBodyVis = 1.0f;
+inline constexpr float kBodyDarkSight = 0.12f;
 inline constexpr float kLightHalfSat = 0.30f;
 inline constexpr float kSightCloseFloorM = 1.75f;
 
@@ -42,9 +46,9 @@ inline float deed_level_db(const Registry& reg, Entity actor, VerbId verb, std::
     return db + 20.0f * std::log10(q);
 }
 
-inline float perceive_light_factor(float light) {
-    if (!std::isfinite(light) || !(light > 0.0f)) return kLightDarkFloor;
-    return kLightDarkFloor + (1.0f - kLightDarkFloor) * (light / (light + kLightHalfSat));
+inline float perceive_light_factor(float light, float dark) {
+    if (!std::isfinite(light) || !(light > 0.0f)) return dark;
+    return dark + (1.0f - dark) * (light / (light + kLightHalfSat));
 }
 
 bool sight_blocked(const MacroGrid& grid, const vec3& eye, const vec3& at);

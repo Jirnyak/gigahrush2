@@ -28,6 +28,7 @@ enum class Quantity : std::uint8_t {
     Hearing,
     Visibility,
     Noise,
+    DarkSight,
     Str,
     Agi,
     Int,
@@ -59,6 +60,7 @@ constexpr bool quantity_is_bar(Quantity q) {
         case Quantity::Hearing:
         case Quantity::Visibility:
         case Quantity::Noise:
+        case Quantity::DarkSight:
         case Quantity::Str:
         case Quantity::Agi:
         case Quantity::Int:

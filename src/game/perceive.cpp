@@ -1,14 +1,12 @@
 #include "game/perceive.h"
 
 #include <algorithm>
-#include <bit>
 #include <cmath>
 #include <vector>
 
 #include "core/rng.h"
 #include "core/wrap.h"
 #include "game/body_frame.h"
-#include "game/brain_table.h"
 #include "game/damage.h"
 #include "game/effect.h"
 #include "game/event_bus.h"
@@ -46,21 +44,19 @@ struct SenseBase {
     float fovCos;
     float hearing;
     float vis;
+    float dark;
 };
 
-SenseBase sense_base_of(const NpcPool* pool, const MobRef* mr, const NpcRef* nr) {
+SenseBase sense_base_of(const MobRef* mr) {
     if (mr != nullptr) {
         const MobDef& d = mob_def(static_cast<MobKind>(mr->kind));
         return SenseBase{static_cast<float>(d.sightM), fov_cos_of_deg(d.fovDeg),
                          static_cast<float>(d.hearingE3) * 0.001f,
-                         static_cast<float>(d.visE3) * 0.001f};
+                         static_cast<float>(d.visE3) * 0.001f,
+                         static_cast<float>(d.darkPct) * 0.01f};
     }
-    const BrainId bid =
-        (pool != nullptr && nr != nullptr && pool->valid(nr->id))
-            ? pool->brain(nr->id)
-            : BrainId{};
-    const BrainTraits& bt = brain_traits(bid);
-    return SenseBase{bt.sightM, bt.fovCos, bt.hearing, bt.vis};
+    return SenseBase{kBodySightM, fov_cos_of_deg(kBodyFovDeg), kBodyHearing, kBodyVis,
+                     kBodyDarkSight};
 }
 
 bool finite3(const vec3& v) {
@@ -76,72 +72,6 @@ float effective_fov_cos(float baseFovCos, float fovMult) {
         std::clamp(std::acos(std::clamp(baseFovCos, -1.0f, 1.0f)) * fovMult,
                    0.0f, kPi);
     return std::cos(halfRad);
-}
-
-std::uint64_t lamps_fingerprint(const LampTable& lamps) {
-    std::uint64_t h = kFnv64Basis;
-    h = fnv64_step(h, static_cast<std::uint32_t>(lamps.level.size()));
-    h = fnv64_step(h, static_cast<std::uint32_t>(lamps.hands.size()));
-    for (float lv : lamps.level)
-        h = fnv64_step(h, std::bit_cast<std::uint32_t>(lv));
-    for (const HandLamp& hl : lamps.hands) {
-        h = fnv64_step(h, std::bit_cast<std::uint32_t>(hl.pos.x));
-        h = fnv64_step(h, std::bit_cast<std::uint32_t>(hl.pos.y));
-        h = fnv64_step(h, std::bit_cast<std::uint32_t>(hl.pos.z));
-        h = fnv64_step(h, std::bit_cast<std::uint32_t>(hl.dir.x));
-        h = fnv64_step(h, std::bit_cast<std::uint32_t>(hl.dir.y));
-        h = fnv64_step(h, std::bit_cast<std::uint32_t>(hl.dir.z));
-        h = fnv64_step(h, std::bit_cast<std::uint32_t>(hl.level));
-        h = fnv64_step(h, std::bit_cast<std::uint32_t>(hl.radiusM));
-        h = fnv64_step(h, std::bit_cast<std::uint32_t>(hl.cosOuter));
-    }
-    return h;
-}
-
-struct LightCacheSlot {
-    const void* regPtr = nullptr;
-    const void* visPtr = nullptr;
-    const void* gridPtr = nullptr;
-    std::uint64_t period = ~0ull;
-    std::uint64_t lampsHash = 0;
-    std::uint32_t entity = ~0u;
-    std::int16_t qx = 0;
-    std::int16_t qy = 0;
-    std::int16_t qz = 0;
-    float factor = 1.0f;
-};
-
-constexpr std::size_t kLightCacheSize = 4096u;
-constexpr std::size_t kLightCacheMask = kLightCacheSize - 1u;
-
-float target_light_factor(const void* regPtr, const MacroGrid& grid,
-                          const LightVisBake& lightVis, const LampTable& lamps,
-                          std::uint64_t lampsHash, std::uint64_t period,
-                          Entity target, const vec3& pos, const vec3& eye) {
-    static thread_local LightCacheSlot cache[kLightCacheSize];
-    const std::uint32_t eid = static_cast<std::uint32_t>(entt::to_integral(target));
-    const std::int16_t qx = static_cast<std::int16_t>(std::lround(pos.x * 4.0f));
-    const std::int16_t qy = static_cast<std::int16_t>(std::lround(pos.y * 4.0f));
-    const std::int16_t qz = static_cast<std::int16_t>(std::lround(pos.z * 4.0f));
-    LightCacheSlot& slot = cache[hash_u32(eid) & kLightCacheMask];
-    if (slot.regPtr == regPtr && slot.visPtr == &lightVis && slot.gridPtr == &grid &&
-        slot.period == period && slot.lampsHash == lampsHash && slot.entity == eid &&
-        slot.qx == qx && slot.qy == qy && slot.qz == qz)
-        return slot.factor;
-    const float lPos = light_at(lightVis, lamps, grid, pos);
-    const float lEye = light_at(lightVis, lamps, grid, eye);
-    const float f = perceive_light_factor(std::max(lPos, lEye));
-    slot.regPtr = regPtr;
-    slot.visPtr = &lightVis;
-    slot.gridPtr = &grid;
-    slot.period = period;
-    slot.lampsHash = lampsHash;
-    slot.entity = eid;
-    slot.qx = qx;
-    slot.qy = qy;
-    slot.qz = qz;
-    slot.factor = f;
-    return f;
 }
 
 constexpr int kBucketDim = 16;
@@ -180,6 +110,7 @@ struct Body {
     const NpcRef* nr;
     vec3 eye;
     float vis;
+    float light;
 };
 
 struct Said {
@@ -197,9 +128,8 @@ vec3 eye_of(const Registry& reg, Entity e, const vec3& pos,
                                                   : pos;
 }
 
-float census_bodies(Registry& reg, const NpcPool& pool, LayerId layer,
-                    const GravityFrame& gf, std::uint64_t tick,
-                    std::vector<Body>& out) {
+float census_bodies(Registry& reg, LayerId layer, const GravityFrame& gf,
+                    std::uint64_t tick, std::vector<Body>& out) {
     out.clear();
     float maxVis = 1.0f;
     auto mobs = reg.view<const Transform, const MobRef>();
@@ -209,11 +139,10 @@ float census_bodies(Registry& reg, const NpcPool& pool, LayerId layer,
         if (reg.any_of<Dead, Corpse>(e)) continue;
         const MobRef* mr = &mobs.get<const MobRef>(e);
         const NpcRef* nr = reg.try_get<const NpcRef>(e);
-        const SenseBase sb = sense_base_of(&pool, mr, nr);
-        const float vis =
-            std::max(0.0f, sb.vis * body_quantity(reg, e, Quantity::Visibility, tick));
+        const float vis = std::max(
+            0.0f, sense_base_of(mr).vis * body_quantity(reg, e, Quantity::Visibility, tick));
         if (vis > maxVis) maxVis = vis;
-        out.push_back(Body{e, tr.pos, mr, nr, eye_of(reg, e, tr.pos, gf), vis});
+        out.push_back(Body{e, tr.pos, mr, nr, eye_of(reg, e, tr.pos, gf), vis, -1.0f});
     }
     auto npcs = reg.view<const Transform, const NpcRef>();
     for (auto e : npcs) {
@@ -222,11 +151,10 @@ float census_bodies(Registry& reg, const NpcPool& pool, LayerId layer,
         if (tr.layer != layer) continue;
         if (reg.any_of<Dead, Corpse>(e)) continue;
         const NpcRef* nr = &npcs.get<const NpcRef>(e);
-        const SenseBase sb = sense_base_of(&pool, nullptr, nr);
-        const float vis =
-            std::max(0.0f, sb.vis * body_quantity(reg, e, Quantity::Visibility, tick));
+        const float vis = std::max(
+            0.0f, sense_base_of(nullptr).vis * body_quantity(reg, e, Quantity::Visibility, tick));
         if (vis > maxVis) maxVis = vis;
-        out.push_back(Body{e, tr.pos, nullptr, nr, eye_of(reg, e, tr.pos, gf), vis});
+        out.push_back(Body{e, tr.pos, nullptr, nr, eye_of(reg, e, tr.pos, gf), vis, -1.0f});
     }
     return maxVis;
 }
@@ -252,6 +180,68 @@ void collect_said(const Registry& reg, const EventBus& bus, LayerId layer,
     }
 }
 
+struct Watcher {
+    vec3 pos;
+    vec3 eye;
+    vec3 dir;
+    float sightM;
+    float fovCos;
+    float dark;
+    float hearing;
+};
+
+bool watcher_of(const Registry& reg, Entity e, const MobRef* mr, const vec3& pos,
+                const vec3& eye, std::uint64_t tick, Watcher& out) {
+    const SenseBase base = sense_base_of(mr);
+    const float sightM =
+        base.sightM * std::max(0.0f, body_quantity(reg, e, Quantity::SightRange, tick));
+    const float dark = base.dark * body_quantity(reg, e, Quantity::DarkSight, tick);
+    const float hearing = base.hearing * body_quantity(reg, e, Quantity::Hearing, tick);
+    const Look* look = reg.try_get<const Look>(e);
+    out = Watcher{pos,
+                  eye,
+                  look != nullptr ? look->dir : vec3{},
+                  std::isfinite(sightM) ? sightM : 0.0f,
+                  effective_fov_cos(base.fovCos,
+                                    body_quantity(reg, e, Quantity::SightFov, tick)),
+                  std::isfinite(dark) ? std::clamp(dark, 0.0f, 1.0f) : 0.0f,
+                  std::isfinite(hearing) && hearing > 0.0f ? hearing : 0.0f};
+    return look != nullptr && !(out.fovCos > 1.0f) && out.sightM > 0.0f;
+}
+
+enum class SightCut : std::uint8_t { Far, Cone, Dark, Occluded, Seen };
+
+template <class LightOf>
+SightCut sight_law(const MacroGrid& grid, const SubField<std::uint16_t>* subMat,
+                   const Watcher& w, const vec3& targetPos, const vec3& targetEye,
+                   float targetVis, LightOf&& light_of) {
+    const float maxSight = w.sightM * targetVis;
+    if (!(maxSight > 0.0f)) return SightCut::Far;
+    const float d2 = wrap_dist2(w.pos, targetPos, kWorldExtent);
+    if (!std::isfinite(d2) || d2 > maxSight * maxSight) return SightCut::Far;
+    const vec3 delta = wrap_delta3(w.eye, targetEye, kWorldExtent);
+    if (!looking_at(w.dir, delta.x, delta.y, delta.z, w.fovCos)) return SightCut::Cone;
+    float effSight = maxSight;
+    const float light = light_of();
+    if (light >= 0.0f) {
+        effSight = std::min(maxSight, std::max(maxSight * perceive_light_factor(light, w.dark),
+                                               kSightCloseFloorM));
+        if (d2 > effSight * effSight) return SightCut::Dark;
+    }
+    const vec3 at{w.eye.x + delta.x, w.eye.y + delta.y, w.eye.z + delta.z};
+    if (!finite3(at)) return SightCut::Occluded;
+    const float trMed = sight_transmittance(grid, subMat, w.eye, at);
+    if (!(trMed > 0.0f)) return SightCut::Occluded;
+    if (trMed < 1.0f && d2 > (effSight * trMed) * (effSight * trMed)) return SightCut::Occluded;
+    return SightCut::Seen;
+}
+
+float body_light(const LightVisBake* vis, const LampTable* lamps, const MacroGrid& grid,
+                 const vec3& pos, const vec3& eye) {
+    if (vis == nullptr || lamps == nullptr || !vis->valid()) return -1.0f;
+    return std::max(light_at(*vis, *lamps, grid, pos), light_at(*vis, *lamps, grid, eye));
+}
+
 static_assert(kAimFreshTicks == kPerceivePeriod,
               "заявка прицела живёт ровно период восприятия: мозг "
               "перезаявляет её на свежем восприятии ([look.h] Aim)");
@@ -264,58 +254,24 @@ bool perceive_sees(const Registry& reg, const MacroGrid& grid,
                    std::uint64_t tick, const LightVisBake* lightVis,
                    const LampTable* lamps,
                    const SubField<std::uint16_t>* subMat,
-                   const NpcPool* pool) {
+                   const NpcPool*) {
     if (observer == entt::null || !reg.valid(observer)) return false;
     if (!finite3(targetPos) || !finite3(targetEye)) return false;
     const Transform* tr = reg.try_get<const Transform>(observer);
     if (tr == nullptr || !finite3(tr->pos)) return false;
-    const Look* look = reg.try_get<const Look>(observer);
-    if (look == nullptr) return false;
-    const SenseBase obsBase =
-        sense_base_of(pool, reg.try_get<const MobRef>(observer),
-                      reg.try_get<const NpcRef>(observer));
-    const float rawSightM =
-        obsBase.sightM *
-        std::max(0.0f, body_quantity(reg, observer, Quantity::SightRange, tick));
-    const float sightM = std::isfinite(rawSightM) ? rawSightM : 0.0f;
-    const float fovCos = effective_fov_cos(
-        obsBase.fovCos, body_quantity(reg, observer, Quantity::SightFov, tick));
-    if (fovCos > 1.0f || !(sightM > 0.0f)) return false;
-    float targetVis = 1.0f;
-    if (target != entt::null && reg.valid(target)) {
-        const SenseBase tgtBase =
-            sense_base_of(pool, reg.try_get<const MobRef>(target),
-                          reg.try_get<const NpcRef>(target));
-        targetVis = std::max(
-            0.0f, tgtBase.vis * body_quantity(reg, target, Quantity::Visibility, tick));
-    }
-    const float maxSight = sightM * targetVis;
-    if (!(maxSight > 0.0f)) return false;
-    const float d2 = wrap_dist2(tr->pos, targetPos, kWorldExtent);
-    if (!std::isfinite(d2) || d2 > maxSight * maxSight) return false;
     const GravityFrame gf = steer_frame_of(gravity);
     const vec3 eye = eye_of(reg, observer, tr->pos, gf);
     if (!finite3(eye)) return false;
-    const vec3 delta = wrap_delta3(eye, targetEye, kWorldExtent);
-    if (!looking_at(look->dir, delta.x, delta.y, delta.z, fovCos)) return false;
-    float effSight = maxSight;
-    if (lightVis != nullptr && lamps != nullptr && lightVis->valid()) {
-        const float lPos = light_at(*lightVis, *lamps, grid, targetPos);
-        const float lEye = light_at(*lightVis, *lamps, grid, targetEye);
-        const float lightSight =
-            maxSight * perceive_light_factor(std::max(lPos, lEye));
-        effSight = std::min(maxSight, std::max(lightSight, kSightCloseFloorM));
-        if (d2 > effSight * effSight) return false;
-    }
-    const vec3 at{eye.x + delta.x, eye.y + delta.y, eye.z + delta.z};
-    if (!finite3(at)) return false;
-    const float trMed = sight_transmittance(grid, subMat, eye, at);
-    if (!(trMed > 0.0f)) return false;
-    if (trMed < 1.0f) {
-        const float medSight = effSight * trMed;
-        if (d2 > medSight * medSight) return false;
-    }
-    return true;
+    Watcher w;
+    if (!watcher_of(reg, observer, reg.try_get<const MobRef>(observer), tr->pos, eye, tick, w))
+        return false;
+    float targetVis = 1.0f;
+    if (target != entt::null && reg.valid(target))
+        targetVis = std::max(0.0f, sense_base_of(reg.try_get<const MobRef>(target)).vis *
+                                       body_quantity(reg, target, Quantity::Visibility, tick));
+    return sight_law(grid, subMat, w, targetPos, targetEye, targetVis, [&] {
+               return body_light(lightVis, lamps, grid, targetPos, targetEye);
+           }) == SightCut::Seen;
 }
 
 PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
@@ -329,16 +285,12 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
     PerceiveTick out{};
     const GravityFrame gf = steer_frame_of(gravity);
     const std::uint64_t phase = tick % kPerceivePeriod;
-    const std::uint64_t period = tick / kPerceivePeriod;
     const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
-    const bool hasLight =
-        lightVis != nullptr && lamps != nullptr && lightVis->valid();
-    const std::uint64_t lampsHash = hasLight ? lamps_fingerprint(*lamps) : 0ull;
 
     (void)reg.storage<Senses>();
     (void)reg.storage<Offence>();
     static thread_local std::vector<Body> bodies;
-    const float maxVisInLayer = census_bodies(reg, pool, layer, gf, tick, bodies);
+    const float maxVisInLayer = census_bodies(reg, layer, gf, tick, bodies);
     static thread_local std::vector<Said> said;
     collect_said(reg, bus, layer, gf, tick, said);
 
@@ -364,7 +316,8 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         }
     }
 
-    for (const Body& self : bodies) {
+    for (std::size_t si = 0; si < bodies.size(); ++si) {
+        const Body& self = bodies[si];
         const Entity e = self.e;
         const vec3& pos = self.pos;
         const MobRef* mr = self.mr;
@@ -375,15 +328,8 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
             continue;
         ++out.bodies;
 
-        const SenseBase base = sense_base_of(&pool, mr, nr);
-        const float rawSightM =
-            base.sightM *
-            std::max(0.0f, body_quantity(reg, e, Quantity::SightRange, tick));
-        const float sightM = std::isfinite(rawSightM) ? rawSightM : 0.0f;
-        const float fovCos = effective_fov_cos(
-            base.fovCos, body_quantity(reg, e, Quantity::SightFov, tick));
-        const Look* look = reg.try_get<const Look>(e);
-        const bool blind = fovCos > 1.0f || !(sightM > 0.0f) || look == nullptr;
+        Watcher w;
+        const bool blind = !watcher_of(reg, e, mr, pos, self.eye, tick, w);
         if (blind) ++out.blind;
 
         Senses& sen = reg.get_or_emplace<Senses>(e);
@@ -404,19 +350,14 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
             }
         }
 
-        const vec3 eye = self.eye;
         float bestDist2 = 1e30f;
         vec3 bestBearing{0.0f, 0.0f, 0.0f};
 
         if (!blind) {
-            auto check_candidate = [&](const Body& other) {
+            auto check_candidate = [&](Body& other) {
                 const Entity t = other.e;
                 if (t == e) return;
                 ++out.scanned;
-                const float maxSight = sightM * other.vis;
-                if (!(maxSight > 0.0f)) return;
-                const float d2 = wrap_dist2(pos, other.pos, kWorldExtent);
-                if (d2 > maxSight * maxSight) return;
                 const MobRef* tmr = other.mr;
                 const NpcRef* tnr = other.nr;
                 if (t != offender &&
@@ -425,47 +366,34 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                               tmr != nullptr,
                               tnr != nullptr ? tnr->id : kInvalidNpc))
                     return;
+                const SightCut cut =
+                    sight_law(grid, subMat, w, other.pos, other.eye, other.vis, [&] {
+                        if (other.light < 0.0f)
+                            other.light = body_light(lightVis, lamps, grid, other.pos, other.eye);
+                        return other.light;
+                    });
+                if (cut == SightCut::Far) return;
                 ++out.pairsNear;
-                const float bx = wrap_delta_f(eye.x, other.eye.x, kWorldExtent);
-                const float by = wrap_delta_f(eye.y, other.eye.y, kWorldExtent);
-                const float bz = wrap_delta_f(eye.z, other.eye.z, kWorldExtent);
-                if (!looking_at(look->dir, bx, by, bz, fovCos)) return;
-                float effSight = maxSight;
-                if (hasLight) {
-                    const float lf = target_light_factor(
-                        &reg, grid, *lightVis, *lamps, lampsHash, period, t,
-                        other.pos, other.eye);
-                    const float lightSight = maxSight * lf;
-                    effSight =
-                        std::min(maxSight, std::max(lightSight, kSightCloseFloorM));
-                    if (d2 > effSight * effSight) return;
-                }
+                if (cut == SightCut::Cone || cut == SightCut::Dark) return;
                 ++out.pairsCone;
                 ++out.rays;
-                const vec3 at{eye.x + bx, eye.y + by, eye.z + bz};
-                const float trMed = sight_transmittance(grid, subMat, eye, at);
-                if (!(trMed > 0.0f)) {
+                if (cut == SightCut::Occluded) {
                     ++out.occluded;
                     return;
                 }
-                if (trMed < 1.0f) {
-                    const float medSight = effSight * trMed;
-                    if (d2 > medSight * medSight) {
-                        ++out.occluded;
-                        return;
-                    }
-                }
+                const float d2 = wrap_dist2(pos, other.pos, kWorldExtent);
+                const vec3 bearing = wrap_delta3(self.eye, other.eye, kWorldExtent);
                 if (sen.visible < 255) ++sen.visible;
                 if (sen.foe == entt::null || d2 < bestDist2 ||
                     (d2 == bestDist2 && t < sen.foe)) {
                     bestDist2 = d2;
-                    bestBearing = vec3{bx, by, bz};
+                    bestBearing = bearing;
                     sen.foe = t;
                     sen.foeDist = std::sqrt(d2);
                 }
             };
 
-            const float searchR = sightM * maxVisInLayer;
+            const float searchR = w.sightM * maxVisInLayer;
             const int radCells = static_cast<int>(std::ceil(searchR / kBucketM));
             if (useBuckets && radCells < kBucketDim / 2) {
                 const int cx = bucket_coord(pos.x);
@@ -482,7 +410,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                             }
                         }
             } else {
-                for (const Body& other : bodies) check_candidate(other);
+                for (Body& other : bodies) check_candidate(other);
             }
         }
 
@@ -491,10 +419,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
             sen.foeBearing = bestBearing;
         }
 
-        const float rawHear =
-            base.hearing * body_quantity(reg, e, Quantity::Hearing, tick);
-        const float hearMult =
-            (std::isfinite(rawHear) && rawHear > 0.0f) ? rawHear : 0.0f;
+        const float hearMult = w.hearing;
         if (hearMult <= 0.0f) continue;
         float saidDb = 0.0f;
         for (const Said& sd : said) {
