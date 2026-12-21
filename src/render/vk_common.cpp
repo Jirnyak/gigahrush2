@@ -43,4 +43,4 @@ const char* vk_result_str(VkResult r) {
     }
 }
 
-} // namespace giga::gpu
+}

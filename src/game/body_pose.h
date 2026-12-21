@@ -43,8 +43,10 @@ struct PartPose {
 };
 
 struct PartJoint {
-    vec3 inPart{0.0f, 0.0f, 0.0f};    // в осях самой части (якорь a связи)
-    vec3 inParent{0.0f, 0.0f, 0.0f};  // в осях родителя (якорь b связи)
+    // в осях самой части (якорь a связи)
+    vec3 inPart{0.0f, 0.0f, 0.0f};
+    // в осях родителя (якорь b связи)
+    vec3 inParent{0.0f, 0.0f, 0.0f};
 };
 PartJoint form_part_joint(FormId form, BodyScale s, std::uint16_t seg);
 
@@ -57,8 +59,10 @@ inline constexpr std::uint8_t form_role_seg(FormId form, FormRole role) {
 }
 
 struct GaitState {
-    float phase = 0.0f; // 0..1 — цикл из ДВУХ шагов (левая и правая нога)
-    float amp = 0.0f;   // 0..1 — доля пешей скорости; 0 = поза покоя ровно
+    // 0..1 — цикл из ДВУХ шагов (левая и правая нога)
+    float phase = 0.0f;
+    // 0..1 — доля пешей скорости; 0 = поза покоя ровно
+    float amp = 0.0f;
 };
 
 struct SlotPoseInput {
@@ -140,4 +144,4 @@ std::uint32_t drop_carried(Registry& reg, Entity carrier, const vec3& forward,
 
 std::uint32_t attachment_reaper_step(Registry& reg);
 
-} // namespace giga::game
+}

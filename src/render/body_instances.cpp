@@ -47,7 +47,7 @@ auto pool_get(const Pool* pool, Entity e) -> decltype(&pool->get(e)) {
     return (pool != nullptr && pool->contains(e)) ? &pool->get(e) : nullptr;
 }
 
-} // namespace
+}
 
 std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
                                      const vec3& camPos, float fogEnd,
@@ -145,4 +145,4 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
     return bodies;
 }
 
-} // namespace giga::gpu
+}

@@ -12,7 +12,8 @@ inline constexpr ModuleId kInvalidModule = 0xFFFFu;
 
 inline constexpr int kMinFloor = -127;
 inline constexpr int kMaxFloor = 127;
-inline constexpr int kFloorSlots = kMaxFloor - kMinFloor + 1; // 255
+// 255
+inline constexpr int kFloorSlots = kMaxFloor - kMinFloor + 1;
 
 inline constexpr int kMaxModules = 256;
 
@@ -66,4 +67,4 @@ private:
 
 int next_labelled_floor(const FloorRegistry& reg, int from, int dir);
 
-} // namespace giga::game
+}

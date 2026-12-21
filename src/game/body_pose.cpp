@@ -203,7 +203,7 @@ void aim_seg(FormId form, BodyScale s, const PartPose* pose, std::uint16_t i, st
                      : 0.0f;
 }
 
-} // namespace
+}
 
 BodyFrame body_frame(const GravityFrame& g, vec3 look) {
     BodyFrame f;
@@ -539,7 +539,8 @@ static float body_reach(const Registry& reg, Entity e, vec3 dir) {
 
 Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
                           float reachM, std::uint8_t freeHands, float forceN) {
-    if ((freeHands & 0x3u) == 0) return entt::null; // обе руки заняты
+    // обе руки заняты
+    if ((freeHands & 0x3u) == 0) return entt::null;
     if (!reg.valid(carrier) || !reg.all_of<Transform>(carrier))
         return entt::null;
     const Transform& ctr = reg.get<Transform>(carrier);
@@ -550,7 +551,8 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
     auto view = reg.view<const RigidBody, Transform>();
     for (auto e : view) {
         if (e == carrier) continue;
-        if (reg.all_of<Anchor>(e)) continue; // уже в чьих-то руках
+        // уже в чьих-то руках
+        if (reg.all_of<Anchor>(e)) continue;
         // Сегмент чужого тела не берётся сам — берётся его КОРЕНЬ, иначе
         // игрок таскал бы труп за голову, а таз оставался на полу.
         if (reg.all_of<BodySegment>(e)) continue;
@@ -564,7 +566,8 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
     }
     if (best == entt::null) return entt::null;
 
-    const int hand = (freeHands & 0x1u) != 0 ? 0 : 1; // младшая свободная рука
+    // младшая свободная рука
+    const int hand = (freeHands & 0x1u) != 0 ? 0 : 1;
     const std::uint8_t node = body_hand_node(reg, carrier, hand);
     const BodyFrame bf = carrier_frame(reg, carrier, gf);
     const quat bestQ = reg.get<Transform>(best).q;
@@ -635,4 +638,4 @@ void destroy_body_segments(Registry& reg, const std::vector<Entity>& roots) {
     for (Entity e : doomed) reg.destroy(e);
 }
 
-} // namespace giga::game
+}

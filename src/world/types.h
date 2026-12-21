@@ -47,7 +47,7 @@ inline int sub_bit(int sx, int sy, int sz) {
     return sx + sy * kSubDim + sz * kSubDim * kSubDim;
 }
 
-} // namespace giga
+}
 
 #include "core/po2.h"
 

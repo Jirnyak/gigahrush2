@@ -63,22 +63,30 @@ std::string join(const char* dir, const char* file) {
 }
 
 struct VerletPush {
-    vec4 dims; // x point count (this dispatch), y point base, z cloth point base, w phase
+    // x point count (this dispatch), y point base, z cloth point base, w phase
+    vec4 dims;
                //   z cloth point base, w phase
-    vec4 sim;  // x dt, y damping, z wrap period (m), w element count
-    vec4 grav; // xyz gravity vector (m/s^2), w body count — NEVER assume -Z
+    // x dt, y damping, z wrap period (m), w element count
+    vec4 sim;
+    // xyz gravity vector (m/s^2), w body count — NEVER assume -Z
+    vec4 grav;
 };
 static_assert(sizeof(VerletPush) == 48,
               "sim push must stay under the 128-byte guaranteed range");
 
 // Демпфер среды γ = ½·C_d·A·v₀·ρ/m: CPU кладёт в els.w всё, кроме ρ; плотность клетки множит GPU
-constexpr float kCdCylinder = 1.2f;  // цилиндр поперёк потока (справочный)
-constexpr float kCdPlate = 1.2f;     // пластина ткани — тот же порядок
-constexpr float kSwingV0 = 0.5f;     // м/с — масштаб скорости качания точек
+// цилиндр поперёк потока (справочный)
+constexpr float kCdCylinder = 1.2f;
+// пластина ткани — тот же порядок
+constexpr float kCdPlate = 1.2f;
+// м/с — масштаб скорости качания точек
+constexpr float kSwingV0 = 0.5f;
                                      // (линеаризация квадратичного закона)
-constexpr float kWireDiameterM = 0.044f; // = 2·kHalfWidth (wire.vert)
+// = 2·kHalfWidth (wire.vert)
+constexpr float kWireDiameterM = 0.044f;
                                          // диаметр из бейка — будущий шов
-constexpr float kClothThickM = 0.001f;   // лист рисуется без толщины; грубое полотно ~1 мм
+// лист рисуется без толщины; грубое полотно ~1 мм
+constexpr float kClothThickM = 0.001f;
 
 // els.z провода и ткани: 0 — мёртв, иначе 1 + строка материала; шейдеры судят «мёртв» по z < 0.5
 float elem_state(bool alive, float mat) { return alive ? 1.0f + mat : 0.0f; }
@@ -97,7 +105,7 @@ int verlet_pin_sims() {
     return n;
 }
 
-} // namespace
+}
 
 bool VerletPass::init(VulkanDevice* dev, VkRenderPass renderPass,
                       const char* shaderDir, VkBuffer masksBuffer,
@@ -283,7 +291,8 @@ bool VerletPass::create_pipelines(VkRenderPass renderPass,
             const char* vert;
             const char* frag;
             VkPipeline* out;
-            bool translucent; // particles: alpha-blend, no depth write
+            // particles: alpha-blend, no depth write
+            bool translucent;
         };
         const DrawSpec specs[4] = {
             {"wire.vert.spv", "wire.frag.spv", &wireDrawPipeline_, false},
@@ -335,7 +344,8 @@ bool VerletPass::create_pipelines(VkRenderPass renderPass,
             rs.sType =
                 VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
             rs.polygonMode = VK_POLYGON_MODE_FILL;
-            rs.cullMode = VK_CULL_MODE_NONE; // ribbon and cloth: two faces each
+            // ribbon and cloth: two faces each
+            rs.cullMode = VK_CULL_MODE_NONE;
             rs.lineWidth = 1.0f;
 
             VkPipelineMultisampleStateCreateInfo ms{};
@@ -944,4 +954,4 @@ void VerletPass::destroy() {
     dev_ = nullptr;
 }
 
-} // namespace giga::gpu
+}

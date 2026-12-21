@@ -13,7 +13,7 @@ inline constexpr std::uint16_t kA = 4, kB = 5, kC = 6, kD = 7, kE = 8, kF = 9,
     kRightBracket = 48, kGrave = 53, kF1 = 58, kF5 = 62, kF9 = 66,
     k1 = 30, k2 = 31, k3 = 32,
     kLCtrl = 224, kLShift = 225;
-} // namespace scan
+}
 
 // SDL_SCANCODE_COUNT: ребинд дальше отвергается, битый файл не выйдет за массив клавиш
 inline constexpr std::uint16_t kScancodeCount = 512;
@@ -72,4 +72,4 @@ bool keybind_register_defaults(KeybindTable& t);
 
 MoveBinds keybind_move_binds(const KeybindTable& t);
 
-} // namespace giga::game
+}

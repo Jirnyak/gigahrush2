@@ -188,4 +188,4 @@ std::uint32_t collect_static_prop_mesh_instances(const Registry& reg, LayerId la
     return n;
 }
 
-} // namespace giga::game
+}

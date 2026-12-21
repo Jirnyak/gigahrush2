@@ -27,7 +27,7 @@ inline vec3 embody_cell_centre(NpcPool& pool, NpcId id) {
 
 // A record shorter than this (mm) is treated as unset and embodied at a default
 // adult stature, so a zeroed reserve slot still produces a sane body.
-inline constexpr std::uint16_t kDefaultHeightMm = 1800; // 1.8 m
+inline constexpr std::uint16_t kDefaultHeightMm = 1800;
 
 inline constexpr float kBodyHalfWidth = 0.4f;
 
@@ -63,4 +63,4 @@ void fold_back(Registry& reg, NpcPool& pool, const NpcRef& ref, Entity e);
 
 void sheets_to_rows(const Registry& reg, NpcPool& pool);
 
-} // namespace giga::game
+}

@@ -105,4 +105,4 @@ int equipped_intact_index(const Inventory& inv, const Equipped& eq, EquipSlot sl
 }
 
 
-} // namespace giga::game
+}

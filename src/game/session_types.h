@@ -19,4 +19,4 @@ struct Session {
     std::uint32_t rng = 0;
 };
 
-} // namespace giga::game
+}

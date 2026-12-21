@@ -28,11 +28,12 @@
 #include "world/materials.h"
 
 namespace giga {
-struct CarveScratch;  // world/destruct.h — слив предложения карва
+// world/destruct.h — слив предложения карва
+struct CarveScratch;
 struct CarveResult;
 template <typename T>
 class SubField;
-} // namespace giga
+}
 
 namespace giga::game {
 
@@ -46,8 +47,10 @@ struct CarveProposalQueue;
 inline constexpr std::size_t kMaxCorpseSlots = 8;
 
 struct Projectile {
-    Entity source = entt::null;   // for the kill feed; may already be dead
-    std::uint16_t ttlMs = 0;      // hard bound, so a stray shot cannot live forever
+    // for the kill feed; may already be dead
+    Entity source = entt::null;
+    // hard bound, so a stray shot cannot live forever
+    std::uint16_t ttlMs = 0;
     std::uint8_t proj = 0;
     ActionId action = static_cast<ActionId>(kActionCount);
     LightId light = kNoLight;
@@ -58,7 +61,8 @@ struct GunHand {
 };
 
 struct PlayerRanged {
-    GunHand hand[2];            // [0] = ЛКМ, [1] = ПКМ
+    // [0] = ЛКМ, [1] = ПКМ
+    GunHand hand[2];
     std::uint32_t shots = 0;
     std::uint32_t hits = 0;
 };
@@ -113,7 +117,8 @@ struct PlayerMelee {
 };
 
 // луч удара идёт от глаза, а дальность строки — от края тела: без надбавки метровый кулак не вышел бы за своё тело
-inline constexpr float kMeleeReachSlack = 0.9f;   // metres
+// metres
+inline constexpr float kMeleeReachSlack = 0.9f;
 
 struct MeleeDef;
 float melee_reach(const MeleeDef& w);
@@ -173,7 +178,8 @@ struct CarveProposal {
     float z = 0.0f;
     float energy = 0.0f;
     std::uint32_t seed = 0;
-    std::uint16_t pourMat = 0;   // CellType
+    // CellType
+    std::uint16_t pourMat = 0;
     std::uint16_t pourAtoms = 0;
 };
 static_assert(std::is_trivially_copyable_v<CarveProposal>,
@@ -209,8 +215,10 @@ static_assert(std::is_trivially_copyable_v<CarveProposalQueue>,
               "CarveProposalQueue must stay a pure POD struct");
 
 struct CarveApplied {
-    std::int32_t removed = 0;  // снято субвокселей карвом
-    std::int32_t poured = 0;   // налито атомов продукта
+    // снято субвокселей карвом
+    std::int32_t removed = 0;
+    // налито атомов продукта
+    std::int32_t poured = 0;
 };
 CarveApplied apply_carve_proposal(World& w, const CarveProposal& pr,
                                   CarveScratch& scratch, CarveResult& res,
@@ -271,7 +279,8 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                          std::vector<std::uint32_t>* dirtyCells = nullptr);
 
 struct MatterExposure {
-    float debt = 0.0f;      // HP после брони, ещё не нанесённые
+    // HP после брони, ещё не нанесённые
+    float debt = 0.0f;
     float elapsed = 0.25f;
     float coughCd = 0.0f;
     std::uint8_t channel = 0xFFu;
@@ -284,4 +293,4 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
                                    ParticleBurstQueue* particles = nullptr,
                                    NoiseField* noise = nullptr);
 
-} // namespace giga::game
+}

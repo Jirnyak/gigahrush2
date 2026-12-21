@@ -28,7 +28,8 @@ float medium_density(vec3 w) {
     ivec3 c = ivec3(floor(q)) & (GIGA_MACRO_DIM - 1);
     uint ci = uint(c.x) | (uint(c.y) << 7) | (uint(c.z) << 14);
     uint t = (uTypes[ci >> 1] >> ((ci & 1u) * 16u)) & 0xFFFFu;
-    if (kMatPhase[t] == 0u) return rho_air(); // solid → точка в воздухе дыр
+    // solid → точка в воздухе дыр
+    if (kMatPhase[t] == 0u) return rho_air();
     return max(kMatDensity[t], rho_air());
 }
 
@@ -63,10 +64,13 @@ vec3 world_land(vec3 cur, vec3 np) {
 
 // One name, one meaning per field — mirrors gpu::VerletPush.
 layout(push_constant) uniform VerletPush {
-    vec4 dims; // x = point count (this dispatch), y = point base, z = cloth point base, w = phase
+    // x = point count (this dispatch), y = point base, z = cloth point base, w = phase
+    vec4 dims;
                //   z = cloth point base, w = phase
-    vec4 sim;  // x = dt, y = damping, z = wrap period (m), w = element count
-    vec4 grav; // xyz = gravity VECTOR (m/s^2), w = body count — NEVER assume -Z
+    // x = dt, y = damping, z = wrap period (m), w = element count
+    vec4 sim;
+    // xyz = gravity VECTOR (m/s^2), w = body count — NEVER assume -Z
+    vec4 grav;
 } pc;
 
 const int kWireW = 8;
@@ -94,7 +98,8 @@ void particle_point(uint i) {
     vec4 cur = eb.p[i].cur;
     vec4 prev = eb.p[i].prev;
     float life = prev.w;
-    if (life <= 0.0) return; // dead slot
+    // dead slot
+    if (life <= 0.0) return;
     const float dt = pc.sim.x;
     const float per = pc.sim.z;
     life -= dt;
@@ -129,7 +134,8 @@ void particle_point(uint i) {
 
 void shard_point(uint i) {
     const uint e = kShardElem + (i - kShardBase) / 2u;
-    if (el.e[e].z < 0.5) return; // пустой слот кольца
+    // пустой слот кольца
+    if (el.e[e].z < 0.5) return;
     vec4 cur = eb.p[i].cur;
     vec4 prev = eb.p[i].prev;
     float life = prev.w;
@@ -162,10 +168,12 @@ void phase_points(uint gid) {
     const uint e = i < clothBase
                        ? i / uint(kWireW)
                        : nWires + (i - clothBase) / uint(kClothP);
-    if (el.e[e].z < 0.5) return; // dead element: anchors carved away
+    // dead element: anchors carved away
+    if (el.e[e].z < 0.5) return;
 
     vec4 cur = eb.p[i].cur;
-    if (cur.w == 0.0) return; // pinned point
+    // pinned point
+    if (cur.w == 0.0) return;
 
     const float dt = pc.sim.x;
     const float per = pc.sim.z;
@@ -184,10 +192,12 @@ void phase_points(uint gid) {
 
 void phase_elements(uint gid) {
     if (gid >= uint(pc.sim.w)) return;
-    const uint k = uint(pc.dims.y) + gid; // в фазе 1 dims.y = база ЭЛЕМЕНТОВ
+    // в фазе 1 dims.y = база ЭЛЕМЕНТОВ
+    const uint k = uint(pc.dims.y) + gid;
     const uint clothBase = uint(pc.dims.z);
     const uint nWires = clothBase / uint(kWireW);
-    if (el.e[k].z < 0.5) return; // dead element / пустой слот черепка
+    // dead element / пустой слот черепка
+    if (el.e[k].z < 0.5) return;
 
     const bool isShard = k >= kShardElem;
     const bool isWire = !isShard && k < nWires;
@@ -197,7 +207,8 @@ void phase_elements(uint gid) {
                           ? kShardBase + (k - kShardElem) * 2u
                           : (isWire ? k * uint(kWireW)
                                     : clothBase + (k - nWires) * uint(kClothP));
-    if (isShard && eb.p[base].prev.w <= 0.0) return; // черепок дожил
+    // черепок дожил
+    if (isShard && eb.p[base].prev.w <= 0.0) return;
     const float restX = el.e[k].x;
     const float restY = el.e[k].y;
 

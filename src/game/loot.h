@@ -34,9 +34,12 @@ std::uint32_t loot_direct(Registry& reg, NpcPool& pool, LayerId layer,
                           const FloorRow& row);
 
 struct PickupTakeResult {
-    std::int32_t gained = 0;    // рубли ценности подобранного (HUD)
-    std::uint16_t placed = 0;   // сколько единиц легло в инвентарь
-    bool destroyed = false;     // пикап забран целиком и уничтожен
+    // рубли ценности подобранного (HUD)
+    std::int32_t gained = 0;
+    // сколько единиц легло в инвентарь
+    std::uint16_t placed = 0;
+    // пикап забран целиком и уничтожен
+    bool destroyed = false;
 };
 PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
                              Entity pickup, NpcId to, std::uint64_t tick);
@@ -48,4 +51,4 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
 std::uint32_t drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& stack,
                               LayerId layer);
 
-} // namespace giga::game
+}

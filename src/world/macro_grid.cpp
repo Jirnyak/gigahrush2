@@ -55,4 +55,4 @@ void AtomPages::remove(std::size_t ci, int bit) {
     free_.push_back(p);
 }
 
-} // namespace giga
+}

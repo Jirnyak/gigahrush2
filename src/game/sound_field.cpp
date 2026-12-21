@@ -84,7 +84,7 @@ struct SoundMassRay {
     std::uint8_t reached = 0;
 };
 
-} // namespace
+}
 
 struct SoundSpreadCache {
     std::array<SoundSpreadSlot, kNoiseCap> noiseSlots{};
@@ -874,7 +874,7 @@ void report_node_tails(const SoundField& sf, std::uint32_t orphans, float bakeMs
                  orphans, bakeMs);
 }
 
-} // namespace
+}
 
 SoundField::SoundField() = default;
 SoundField::~SoundField() = default;
@@ -954,7 +954,8 @@ static SoundMassRay sound_trace_mass(const MacroGrid& grid,
         if (cachedPage != nullptr) {
             const CellType m = cachedPage[bit];
             if (m == kCellAir && cachedMask->test(bit))
-                return CellType{1}; // concrete fallback for untyped solid test bits
+                // concrete fallback for untyped solid test bits
+                return CellType{1};
             return m;
         }
         if (cachedMask->test(bit))
@@ -1828,7 +1829,7 @@ float listener_db(float levelDb, float hearingMult) noexcept {
     return levelDb + 20.0f * std::log10(hearingMult);
 }
 
-} // namespace
+}
 
 SoundEval sound_eval_noise(const SoundField& sf, const MacroGrid& grid,
                            const SubField<CellType>* subMat,
@@ -1926,4 +1927,4 @@ const Noise* sound_loudest_heard(const SoundField* sf, const MacroGrid& grid,
     return best;
 }
 
-} // namespace giga::game
+}

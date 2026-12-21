@@ -25,7 +25,8 @@ class VoxelMirror;
 
 // Зеркало Push в shaders/medium_sim.comp.
 struct alignas(16) MediumPush {
-    ivec4 downStep; // xyz = regime_down фрейма
+    // xyz = regime_down фрейма
+    ivec4 downStep;
     std::uint32_t params[4];
 };
 static_assert(sizeof(MediumPush) == 32, "MediumPush layout must be 32 bytes");
@@ -299,4 +300,4 @@ private:
     std::uint32_t seamDbgCell_ = 0xFFFFFFFFu;
 };
 
-} // namespace giga::gpu
+}

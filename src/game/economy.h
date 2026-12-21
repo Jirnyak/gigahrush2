@@ -88,4 +88,4 @@ std::int32_t teller_deposit_cash(Inventory& inv, std::int32_t& account);
 std::int32_t teller_withdraw_cash(Inventory& inv, std::int32_t& account,
                                   std::int32_t amount);
 
-} // namespace giga::game
+}

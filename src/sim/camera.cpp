@@ -39,7 +39,7 @@ CameraMatrices camera_matrices(vec3 eye, vec3 fwd, vec3 up, float fovY,
     return out;
 }
 
-} // namespace
+}
 
 vec3 camera_forward(float yaw, float pitch, const GravityFrame& frame) {
     const float cp = std::cos(pitch), sp = std::sin(pitch);
@@ -117,4 +117,4 @@ StereoCameraMatrices compute_stereo_camera(const Registry& reg, float eyeAspect,
     return out;
 }
 
-} // namespace giga
+}

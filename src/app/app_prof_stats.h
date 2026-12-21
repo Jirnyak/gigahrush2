@@ -68,4 +68,4 @@ struct AppProfState {
     std::chrono::steady_clock::time_point frameT0{};
 };
 
-} // namespace giga::app
+}

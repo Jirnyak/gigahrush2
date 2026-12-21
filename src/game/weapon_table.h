@@ -13,11 +13,16 @@
 namespace giga::game {
 
 struct MeleeDef {
-    std::uint16_t speedDmps;   // 0  скорость удара, дм/с: масса — у вещи или руки
-    std::uint16_t reachMm;     // 2  м * 1000 (мм)
-    std::uint16_t cooldownMs;  // 4  seconds * 1000
-    std::uint16_t durability;  // 6  0 = never wears (fists, and a few others)
-    std::uint16_t hitRadiusMm; // 8  0 = use reach alone
+    // 0  скорость удара, дм/с: масса — у вещи или руки
+    std::uint16_t speedDmps;
+    // 2  м * 1000 (мм)
+    std::uint16_t reachMm;
+    // 4  seconds * 1000
+    std::uint16_t cooldownMs;
+    // 6  0 = never wears (fists, and a few others)
+    std::uint16_t durability;
+    // 8  0 = use reach alone
+    std::uint16_t hitRadiusMm;
     ActionId action;
 };
 static_assert(sizeof(MeleeDef) == 12);
@@ -42,4 +47,4 @@ inline std::uint16_t item_durability(ItemId id) {
     return item_def(id).durability;
 }
 
-} // namespace giga::game
+}

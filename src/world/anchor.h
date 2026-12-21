@@ -17,9 +17,12 @@ inline constexpr int anchor_face_dir(std::uint8_t face) {
 }
 
 struct SubVoxelAnchor {
-    int cx = 0, cy = 0, cz = 0;                // опорная макро-клетка (128³)
-    std::uint8_t subX = 0, subY = 0, subZ = 0; // субвоксель точки крепления
-    std::uint8_t face = 0; // anchor_face_pack(axis, dir) = axis*2 + (dir<0): 0=X+ 1=X- 2=Y+ 3=Y- 4=Z+ 5=Z-
+    // опорная макро-клетка (128³)
+    int cx = 0, cy = 0, cz = 0;
+    // субвоксель точки крепления
+    std::uint8_t subX = 0, subY = 0, subZ = 0;
+    // anchor_face_pack(axis, dir) = axis*2 + (dir<0): 0=X+ 1=X- 2=Y+ 3=Y- 4=Z+ 5=Z-
+    std::uint8_t face = 0;
                            // 0=X+ 1=X- 2=Y+ 3=Y- 4=Z+ 5=Z-; dir — шаг ОТ
                            // опоры К вещи (нормаль крепления).
 };
@@ -82,7 +85,7 @@ inline SubVoxelAnchor anchor_centre(int cx, int cy, int cz,
     return a;
 }
 
-} // namespace giga
+}
 
 #include "core/row_law.h"
 

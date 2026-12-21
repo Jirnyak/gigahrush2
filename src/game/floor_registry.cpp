@@ -91,4 +91,4 @@ int next_labelled_floor(const FloorRegistry& reg, int from, int dir) {
     return best;
 }
 
-} // namespace giga::game
+}

@@ -17,7 +17,8 @@ std::uint16_t inventory_give(Inventory& inv, ItemId id, std::uint16_t count,
     for (ItemSlot& s : inv.slots) {
         if (left <= 0) break;
         if (s.item != id || s.count == 0) continue;
-        if (charge_of(s) != c) continue;  // law 1: wear splits stacks
+        // law 1: wear splits stacks
+        if (charge_of(s) != c) continue;
         // Addition law ([inventory.h]): sum in int, clamp, then store.
         const int room = cap - static_cast<int>(s.count);
         if (room <= 0) continue;
@@ -106,4 +107,4 @@ std::int64_t money_move(Inventory& from, Inventory& to, std::int64_t value,
     return moved;
 }
 
-} // namespace giga::game
+}

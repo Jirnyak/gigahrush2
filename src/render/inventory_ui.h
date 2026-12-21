@@ -19,22 +19,31 @@ struct InvUiRequest {
         Offer, Commit, AddAttr, TakePerk, BalanceRubles, MoveSlot, Sort
     };
     Kind kind = Kind::None;
-    std::uint16_t slot = 0;              // индекс клетки 0..63 или attr/perk индекс
-    game::EquipSlot eqSlot = game::EquipSlot::None;  // для Unequip/Equip
+    // индекс клетки 0..63 или attr/perk индекс
+    std::uint16_t slot = 0;
+    // для Unequip/Equip
+    game::EquipSlot eqSlot = game::EquipSlot::None;
     bool other = false;
     std::int32_t n = 0;
-    std::uint8_t dstSlot = 0;            // целевая клетка для MoveSlot
-    std::uint8_t sortMode = 0;           // 0=Категория, 1=Вес, 2=Цена
+    // целевая клетка для MoveSlot
+    std::uint8_t dstSlot = 0;
+    // 0=Категория, 1=Вес, 2=Цена
+    std::uint8_t sortMode = 0;
 };
 
 struct InvUiState {
-    int sel = 0;       // выбранная клетка своей сетки 0..63
-    int selOther = 0;  // выбранная клетка чужой стороны
-    bool focusOther = false;  // Tab: чья сетка держит курсор
-    int activeTab = 0;        // 0 = Рюкзак, 1 = Лист и навыки
+    // выбранная клетка своей сетки 0..63
+    int sel = 0;
+    // выбранная клетка чужой стороны
+    int selOther = 0;
+    // Tab: чья сетка держит курсор
+    bool focusOther = false;
+    // 0 = Рюкзак, 1 = Лист и навыки
+    int activeTab = 0;
     bool perksOnlyAvailable = true;
     char perkFilter[48] = "";
-    int sortMode = 0;         // 0=Категория, 1=Вес, 2=Цена
+    // 0=Категория, 1=Вес, 2=Цена
+    int sortMode = 0;
 };
 
 struct InvUiSide {
@@ -50,14 +59,17 @@ struct InvUiPolicy {
     bool allowEquip = true;
     bool allowUse = true;
     bool allowDrop = true;
-    bool allowRepair = true;  // починка у станции рецепта ([craft.h])
+    // починка у станции рецепта ([craft.h])
+    bool allowRepair = true;
     bool deal = false;
     const std::uint16_t* ownQty = nullptr;
     const std::uint16_t* otherQty = nullptr;
     const std::uint16_t* ownCap = nullptr;
     const std::uint16_t* otherCap = nullptr;
-    const char* dealLine = nullptr;  // строка баланса; амбер при dealOk
-    bool dealOk = false;             // сделка подписуема (красит строку/T)
+    // строка баланса; амбер при dealOk
+    const char* dealLine = nullptr;
+    // сделка подписуема (красит строку/T)
+    bool dealOk = false;
     const game::RpgStats* rpg = nullptr;
     const game::PerkMask* perksAllowed = nullptr;
     std::uint16_t maxHp = 0;
@@ -75,4 +87,4 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                                std::uint32_t capacityG = 0,
                                const InvUiSide* other = nullptr);
 
-} // namespace giga
+}

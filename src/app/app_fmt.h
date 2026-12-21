@@ -17,4 +17,4 @@ inline void append_fmt(char* buf, std::size_t cap, std::size_t& at, const char* 
     at += static_cast<std::size_t>(n) < rem ? static_cast<std::size_t>(n) : rem;
 }
 
-} // namespace giga::app
+}

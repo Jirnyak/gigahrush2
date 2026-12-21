@@ -9,21 +9,29 @@ namespace giga {
 
 enum class AppScreen : std::uint8_t {
     Intro,
-    Menu,     // стартовый экран (страницы в UiShell::menuPage)
-    Playing,  // сим тикает, ввод у тела (если окно не открыто)
-    Pause,    // Esc из игры: сим заморожен, поверх — страницы меню
-    RunOver,  // выживших на слое не осталось: сводка RunLedger и перезапуск
+    // стартовый экран (страницы в UiShell::menuPage)
+    Menu,
+    // сим тикает, ввод у тела (если окно не открыто)
+    Playing,
+    // Esc из игры: сим заморожен, поверх — страницы меню
+    Pause,
+    // выживших на слое не осталось: сводка RunLedger и перезапуск
+    RunOver,
 };
 
 enum MenuPage : int { kMenuRoot = 0, kMenuLoad, kMenuNewRun, kMenuSettings };
 
 enum class UiWindow : std::uint8_t {
     None = 0,
-    Inventory,     // клеточная сетка ([inventory.md]); торговля — её deal-режим
-    Conversation,  // меню взаимодействия с NPC ([conversation.md]) — сменило
+    // клеточная сетка ([inventory.md]); торговля — её deal-режим
+    Inventory,
+    // меню взаимодействия с NPC ([conversation.md]) — сменило
+    Conversation,
                    // окно Vendor: торговец больше не окно, а опция «Торг»
-    Craft,         // верстак — то же
-    Elevator,      // меню кабины лифта
+    // верстак — то же
+    Craft,
+    // меню кабины лифта
+    Elevator,
     Journal,
     Teller,
 };
@@ -90,7 +98,8 @@ enum class DeathScreenAction : std::uint8_t {
 
 struct UiShell {
     AppScreen screen = AppScreen::Intro;
-    UiWindow window = UiWindow::None;  // осмысленно только в Playing
+    // осмысленно только в Playing
+    UiWindow window = UiWindow::None;
     int menuPage = kMenuRoot;
     int menuConfirm = 0;
     DeathSummary death{};
@@ -145,4 +154,4 @@ struct UiShell {
 DeathScreenAction draw_death_screen_ui(UiShell& shell,
                                        const char* statusLine = nullptr);
 
-} // namespace giga
+}

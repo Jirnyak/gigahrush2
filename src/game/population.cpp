@@ -48,7 +48,7 @@ constexpr bool names_fit() {
 }
 static_assert(names_fit(), "форма имени в names.csv длиннее столбца имени пула");
 
-} // namespace
+}
 
 NameRoll roll_name(std::uint8_t sex, std::uint32_t r,
                    const char* inheritSurname) {
@@ -161,4 +161,4 @@ void birth_record(NpcPool& pool, NpcId id, const RecordBirth& b) {
         pool.set_name(id, b.name, b.surname);
 }
 
-} // namespace giga::game
+}

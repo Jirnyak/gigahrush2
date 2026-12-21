@@ -21,7 +21,8 @@ inline constexpr int kYearShift = kCycleShift + 3;
 inline constexpr std::uint64_t kShiftTicks = 1ull << kShiftShift;
 inline constexpr std::uint64_t kCycleTicks = 1ull << kCycleShift;
 inline constexpr float kShiftSeconds =
-    static_cast<float>(kShiftTicks) / static_cast<float>(kSimHz);  // 2097.152
+    // 2097.152
+    static_cast<float>(kShiftTicks) / static_cast<float>(kSimHz);
 inline constexpr std::uint64_t kYearTicks = 1ull << kYearShift;
 
 inline constexpr std::uint64_t kMacroStepsPerShift = kShiftTicks >> kMacroStepShift;
@@ -125,4 +126,4 @@ inline std::size_t calendar_date_text(std::uint64_t tick, char* out, std::size_t
     return static_cast<std::size_t>(w) < cap ? static_cast<std::size_t>(w) : cap - 1;
 }
 
-} // namespace giga
+}

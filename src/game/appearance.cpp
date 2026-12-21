@@ -39,10 +39,12 @@ const char* pick(LookKind kind, std::uint8_t sil, std::uint16_t faction,
         if (k == n) {
             if (n == kMaxCandidates) continue;
             names[n] = r.ruleName;
-            w[n] = -1.0; // «ни одна строка не совпала»
+            // «ни одна строка не совпала»
+            w[n] = -1.0;
             ++n;
         }
-        if (w[k] >= 0.0) continue; // имя уже взвешено первой подходящей
+        // имя уже взвешено первой подходящей
+        if (w[k] >= 0.0) continue;
         const bool facOk =
             r.ruleFaction == kLookAnyFaction || r.ruleFaction == faction;
         const bool ageOk = age >= r.ruleAgeMin && age <= r.ruleAgeMax;
@@ -90,7 +92,7 @@ std::uint8_t silhouette_for_sex(std::uint8_t sexCode) {
     return kNoSilhouette;
 }
 
-} // namespace
+}
 
 Appearance appearance_of(std::uint8_t sexCode, std::uint8_t age,
                          std::uint16_t faction, std::uint32_t seed) {
@@ -123,4 +125,4 @@ Appearance appearance_of(std::uint8_t sexCode, std::uint8_t age,
     return a;
 }
 
-} // namespace giga::game
+}

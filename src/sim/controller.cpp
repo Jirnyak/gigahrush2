@@ -35,4 +35,4 @@ void controller_step(Registry& reg, float dt, const GravityField* gravity) {
     (void)dt;
 }
 
-} // namespace giga
+}

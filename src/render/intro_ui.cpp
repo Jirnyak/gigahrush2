@@ -89,7 +89,7 @@ void build_logo(IntroFx& fx, float w, float h) {
     fx.lastH = h;
 }
 
-} // namespace
+}
 
 bool IntroFx::step_draw(ImDrawList* dl, float w, float h, float dt) {
     if (std::abs(w - lastW) > 0.5f || std::abs(h - lastH) > 0.5f)
@@ -107,4 +107,4 @@ bool IntroFx::step_draw(ImDrawList* dl, float w, float h, float dt) {
     return clock >= kAssembleSec + kHoldSec;
 }
 
-} // namespace giga
+}

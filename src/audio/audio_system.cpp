@@ -335,4 +335,4 @@ void AudioSystem::update(float dt, const vec3& listenerPos, float listenerYaw, f
     }
 }
 
-} // namespace giga::audio
+}

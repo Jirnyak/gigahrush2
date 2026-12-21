@@ -14,4 +14,4 @@ FastTravelGate fast_travel_gate(const FastTravelState& ft,
     return FastTravelGate::Ok;
 }
 
-} // namespace giga::game
+}

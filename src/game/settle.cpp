@@ -42,7 +42,8 @@ bool stand_point_in_cell(const World& world, vec3 half, int cx, int cy, int cz,
 
     const vec3 up{static_cast<float>(-d.x), static_cast<float>(-d.y),
                   static_cast<float>(-d.z)};
-    const vec3 bottom = c + up * (-kCellSize * 0.5f); // низ клетки по фрейму
+    // низ клетки по фрейму
+    const vec3 bottom = c + up * (-kCellSize * 0.5f);
     for (int k = 0; k < kSubDim; ++k) {
         const vec3 foot = bottom + up * (static_cast<float>(k) * kVoxelSize);
         const vec3 centre = stand_centre(world, foot, half);
@@ -80,7 +81,8 @@ bool sub_cell_clear_at(const MacroGrid& g, int x, int y, int z, int axis,
 
 bool has_stand_headroom(const MacroGrid& grid, const GravityFrame& gf,
                         int wx, int wy, int wz, int kFromFloor) {
-    constexpr int kHeadHeightSub = 6; // >= 1.5 м, тело 1.75 м = 7 субвокселей
+    // >= 1.5 м, тело 1.75 м = 7 субвокселей
+    constexpr int kHeadHeightSub = 6;
     const CellStep d = regime_down(
         gf.axis == 0 ? (gf.upSign > 0 ? GravityRegime::NegX : GravityRegime::PosX)
         : gf.axis == 1 ? (gf.upSign > 0 ? GravityRegime::NegY : GravityRegime::PosY)
@@ -133,7 +135,7 @@ bool cell_has_exit_clearance(const MacroGrid& grid, GravityRegime regime,
     return false;
 }
 
-} // namespace
+}
 
 bool cell_standable_on_grid(const MacroGrid& grid, GravityRegime regime,
                             int cx, int cy, int cz) {
@@ -142,7 +144,8 @@ bool cell_standable_on_grid(const MacroGrid& grid, GravityRegime regime,
     if (own.full()) return false;
     const GravityFrame gf = regime_frame(regime);
     if (!cell_has_exit_clearance(grid, regime, wx, wy, wz)) return false;
-    if (!gf.pull) return true; // невесомость: опора не нужна
+    // невесомость: опора не нужна
+    if (!gf.pull) return true;
 
     const CellStep d = regime_down(regime);
     const int sx = wrap_macro(wx + d.x), sy = wrap_macro(wy + d.y),
@@ -326,4 +329,4 @@ void rooms_bake_anchors(FloorRooms& fr, const World& world) {
     }
 }
 
-} // namespace giga::game
+}

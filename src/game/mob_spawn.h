@@ -60,4 +60,4 @@ EmbodyCensus embody_points(Registry& reg, NpcPool* pool, const FloorRooms* rooms
                            std::uint32_t last, const EmbodyOrder& order,
                            std::uint64_t tick, std::vector<Entity>& bodies);
 
-} // namespace giga::game
+}

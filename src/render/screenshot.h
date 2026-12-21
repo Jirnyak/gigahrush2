@@ -23,4 +23,4 @@ bool capture_request(VulkanDevice& dev, VulkanRenderer& ren, Capture& cap);
 bool capture_save(VulkanDevice& dev, VulkanRenderer& ren, Capture& cap,
                   const char* path);
 
-} // namespace giga::gpu
+}

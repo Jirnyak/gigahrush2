@@ -16,4 +16,4 @@ void draw_console_ui(bool* p_open,
                      std::vector<std::string>& history,
                      int& histPos);
 
-} // namespace giga
+}

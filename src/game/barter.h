@@ -57,4 +57,4 @@ BarterPreview barter_commit(Inventory& own, const Equipped* ownEq,
                             const BarterOffer& offer, const BarterTerms& terms,
                             std::int64_t credit = 0);
 
-} // namespace giga::game
+}

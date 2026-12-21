@@ -32,4 +32,4 @@ void apply_player_command(Registry& reg, Entity avatar, const PlayerCommand& cmd
     }
 }
 
-} // namespace giga::game
+}

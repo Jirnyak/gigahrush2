@@ -59,4 +59,4 @@ std::uint8_t session_leave(Registry& reg, NpcPool& pool, EventBus* bus, std::uin
 
 void session_end(Registry& reg, Entity session);
 
-} // namespace giga::game
+}

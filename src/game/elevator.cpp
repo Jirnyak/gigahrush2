@@ -60,7 +60,7 @@ void set_cell_axis(CabinCell& c, int axis, std::uint8_t val) {
     else c.cz = val;
 }
 
-} // namespace
+}
 
 std::uint32_t elevator_ride_ms(int fromFloor, int toFloor) {
     if (fromFloor == toFloor) return 0u;
@@ -296,4 +296,4 @@ RideResult cabin_arrive(Registry& reg, NpcPool& pool, FloorColumn& floors,
     return r;
 }
 
-} // namespace giga::game
+}

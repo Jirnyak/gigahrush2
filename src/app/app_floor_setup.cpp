@@ -50,4 +50,4 @@ void npc_title(const game::NpcPool& pool, game::NpcId id, char* out,
     out[utf8_fit(out)] = '\0';
 }
 
-} // namespace giga::app
+}

@@ -37,4 +37,4 @@ bool grant_perk(Registry& reg, NpcPool& pool, Entity body, PerkId perk,
     return true;
 }
 
-} // namespace giga::game
+}

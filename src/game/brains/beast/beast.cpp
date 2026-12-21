@@ -139,7 +139,7 @@ void walk(BrainCtx& c, BrainSelf& s, WordLeg& wt) {
     brain_go(c, s, SteerRank::Walk, go_zone(wt.zone, speed));
 }
 
-} // namespace
+}
 
 void beast_think(BrainCtx& c, BrainSelf& s) {
     sense(c, s);
@@ -151,4 +151,4 @@ void beast_think(BrainCtx& c, BrainSelf& s) {
     s.words.w[kBeastWordWanderLeg] = leg_word(wt);
 }
 
-} // namespace giga::game
+}

@@ -61,4 +61,4 @@ int support_gap_sub(const class World& world, vec3 centre, vec3 half);
 int support_gap_sub(const class MacroGrid& grid, CellStep down, vec3 centre,
                     vec3 half, int maxLayers);
 
-} // namespace giga
+}

@@ -20,4 +20,4 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
                                  const GravityField* gravity = nullptr,
                                  NoiseField* noise = nullptr);
 
-} // namespace giga::game
+}

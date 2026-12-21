@@ -113,7 +113,7 @@ std::uint8_t tuner_apply(SignalTunerState& d, std::uint8_t move) {
     return 0xFF;
 }
 
-} // namespace
+}
 
 std::uint8_t signal_tuner_start(Registry& reg, NpcPool& pool, Entity session, Session& s,
                                 SessionBoard& b) {
@@ -313,4 +313,4 @@ std::int32_t signal_tuner_slot(const Registry& reg, Entity session, std::uint8_t
     return 0;
 }
 
-} // namespace giga::game
+}

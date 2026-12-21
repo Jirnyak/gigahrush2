@@ -167,7 +167,7 @@ private:
     AtomPages struck_;
 };
 
-} // namespace giga
+}
 
 #include "core/row_law.h"
 

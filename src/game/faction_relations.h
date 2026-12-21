@@ -46,11 +46,14 @@ inline constexpr int kKillRelationDelta = -10;
 // published, so a HUD can print it without the caller having to re-scan the ring.
 struct RelationTick {
     std::uint32_t kills = 0;
-    std::uint32_t changes = 0;  // pairs actually shifted
-    std::uint8_t lastA = 0;     // the pair from the last change...
+    // pairs actually shifted
+    std::uint32_t changes = 0;
+    // the pair from the last change...
+    std::uint8_t lastA = 0;
     std::uint8_t lastB = 0;
-    std::int8_t lastValue = 0;  // ...and its new relation value
+    // ...and its new relation value
+    std::int8_t lastValue = 0;
     std::uint8_t pad_ = 0;
 };
 
-} // namespace giga::game
+}

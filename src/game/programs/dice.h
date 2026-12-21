@@ -34,4 +34,4 @@ std::int32_t dice_slot(const Registry& reg, Entity session, std::uint8_t seat,
 std::uint8_t dice_ai_move(const Registry& reg, const NpcPool& pool, Entity session,
                           std::uint8_t seat);
 
-} // namespace giga::game
+}

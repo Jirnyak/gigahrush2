@@ -33,4 +33,4 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
                                  NoiseField* noiseField = nullptr,
                                  const World* world = nullptr);
 
-} // namespace giga::game
+}

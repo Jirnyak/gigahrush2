@@ -45,4 +45,4 @@ inline constexpr std::array<const char*, kDamageChannels> kDamageChannelNames = 
     return out;
 }();
 
-} // namespace giga::game
+}

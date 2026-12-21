@@ -108,4 +108,4 @@ inline std::int8_t wear_resist_scale(std::int8_t resist, std::uint8_t cond) {
         (static_cast<std::int32_t>(resist) * (51 + (204 * cond) / 255)) / 255);
 }
 
-} // namespace giga::game
+}

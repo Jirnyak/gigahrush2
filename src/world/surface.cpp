@@ -82,7 +82,7 @@ bool cell_full_solid(const World& w, int cx, int cy, int cz) {
     return true;
 }
 
-} // namespace
+}
 
 SurfaceFace surface_face_at(const World& w, int cx, int cy, int cz,
                             std::uint8_t face) {
@@ -180,4 +180,4 @@ bool floor_standable(const World& w, int x, int y, int z) {
     return topCols >= kMinSupportColumns;
 }
 
-} // namespace giga
+}

@@ -20,9 +20,12 @@ namespace giga::game {
 inline constexpr float kSteerMinBearing2 = 1e-10f;
 
 struct SteerGround {
-    const MacroGrid* grid = nullptr; // nullptr — мира не дали, сторожить нечего
-    CellStep down{};                 // низ фрейма
-    int dropLayers = 0;              // безвредная высота, субвокселей
+    // nullptr — мира не дали, сторожить нечего
+    const MacroGrid* grid = nullptr;
+    // низ фрейма
+    CellStep down{};
+    // безвредная высота, субвокселей
+    int dropLayers = 0;
 };
 
 SteerGround steer_ground_of(const MacroGrid* grid, const GravityField* gravity);
@@ -69,19 +72,26 @@ SteerStep steer_to_zone(const ZoneNav& zones, const GravityFrame& gf,
 // шапке файла). `None` = заявки нет; стоит нулём не для красоты, см. ранг.
 enum class TargetKind : std::uint8_t {
     None = 0,
-    Hold,  // стоять: владеемый ноль в плоскости ходьбы
-    Zone,  // идти в зону: нав по зонам даёт шаг
-    Dir,   // идти по пеленгу: заявитель построил вектор сам
+    // стоять: владеемый ноль в плоскости ходьбы
+    Hold,
+    // идти в зону: нав по зонам даёт шаг
+    Zone,
+    // идти по пеленгу: заявитель построил вектор сам
+    Dir,
     Count
 };
 
 
 struct Target {
-    vec3 dir{0.0f, 0.0f, 0.0f};  // Dir: пеленг (ненормированный)
-    float speed = 0.0f;          // м/с, уже со всеми множителями
-    RoomId zone = kNoRoom;       // Zone
+    // Dir: пеленг (ненормированный)
+    vec3 dir{0.0f, 0.0f, 0.0f};
+    // м/с, уже со всеми множителями
+    float speed = 0.0f;
+    // Zone
+    RoomId zone = kNoRoom;
     TargetKind kind = TargetKind::None;
-    std::uint8_t drop = kDropSafe;  // допустимый пролёт, субвокселей; решает мозг заявителя
+    // допустимый пролёт, субвокселей; решает мозг заявителя
+    std::uint8_t drop = kDropSafe;
 };
 
 inline Target target_hold() {
@@ -113,13 +123,20 @@ GIGA_ROW(giga::game::Steer);
 GIGA_ROW_BYTES(giga::game::Steer, 28);
 
 struct SteerProgress {
-    vec3 ref{0.0f, 0.0f, 0.0f};  // где тело было, когда ход засчитан последний раз
-    std::uint32_t since = 0;     // тик засчитанного хода
-    RoomId zone = kNoRoom;       // цель-зона; kNoRoom — пеленг (ключ — ранг) или не меряется
-    bool stalled = false;        // ход не засчитан дольше окна
-    SteerRank rank = SteerRank::None;  // ранг пеленга; None при kNoRoom — не меряется
-    RoomId quitZone = kNoRoom;   // зона, где тело упёрлось (ключ отказа)
-    std::uint8_t quitRanks = 0;  // маска рангов, чью цель дозор бросил в этой зоне
+    // где тело было, когда ход засчитан последний раз
+    vec3 ref{0.0f, 0.0f, 0.0f};
+    // тик засчитанного хода
+    std::uint32_t since = 0;
+    // цель-зона; kNoRoom — пеленг (ключ — ранг) или не меряется
+    RoomId zone = kNoRoom;
+    // ход не засчитан дольше окна
+    bool stalled = false;
+    // ранг пеленга; None при kNoRoom — не меряется
+    SteerRank rank = SteerRank::None;
+    // зона, где тело упёрлось (ключ отказа)
+    RoomId quitZone = kNoRoom;
+    // маска рангов, чью цель дозор бросил в этой зоне
+    std::uint8_t quitRanks = 0;
     RoomId exit = kNoRoom;
 };
 GIGA_ROW(giga::game::SteerProgress);

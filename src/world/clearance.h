@@ -7,7 +7,8 @@
 
 namespace giga {
 
-struct SubMask;  // world/macro_grid.h — источник правды, 8³ атомов клетки
+// world/macro_grid.h — источник правды, 8³ атомов клетки
+struct SubMask;
 class MacroGrid;
 
 std::uint8_t face_clearance(const SubMask& a, const SubMask& b, int axis);
@@ -16,13 +17,15 @@ std::uint8_t face_clearance_at(const MacroGrid& grid, int x, int y, int z,
                                int axis);
 
 struct ClearanceField {
-    std::vector<std::uint16_t> vals; // [macro_index] = c_x | c_y<<4 | c_z<<8
+    // [macro_index] = c_x | c_y<<4 | c_z<<8
+    std::vector<std::uint16_t> vals;
 
     bool built() const { return !vals.empty(); }
 
     std::uint8_t at(int x, int y, int z, int dir) const {
         const int axis = dir >> 1;
-        if ((dir & 1) == 0) { // -axis: плюс-грань соседа снизу по оси
+        // -axis: плюс-грань соседа снизу по оси
+        if ((dir & 1) == 0) {
             if (axis == 0) x -= 1;
             else if (axis == 1) y -= 1;
             else z -= 1;
@@ -43,4 +46,4 @@ struct ClearanceField {
     }
 };
 
-} // namespace giga
+}

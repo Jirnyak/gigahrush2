@@ -50,7 +50,7 @@ bool read_file_bytes(const std::string& utf8Path,
     return true;
 }
 
-} // namespace
+}
 
 bool BodyAtlas::create_image(std::uint32_t w, std::uint32_t h,
                              std::uint32_t layers) {
@@ -364,4 +364,4 @@ void BodyAtlas::destroy() {
     dev_ = nullptr;
 }
 
-} // namespace giga::gpu
+}

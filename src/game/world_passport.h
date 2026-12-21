@@ -10,7 +10,8 @@ inline constexpr std::uint32_t kFloorSeedStride = 0x9e3779b9u;
 inline constexpr std::uint32_t kMacroSeedStream = kDefaultWorldSeed ^ 0x9e3779b9u;
 
 struct RunLedger {
-    std::int32_t deepestFloor = 0; // подписанный: подвал [-127, +127] — та половина, что важна
+    // подписанный: подвал [-127, +127] — та половина, что важна
+    std::int32_t deepestFloor = 0;
     std::uint8_t runFlags = 0;
     std::uint16_t deathCount = 0;
 };
@@ -36,4 +37,4 @@ constexpr std::uint32_t world_macro_seed(std::uint32_t worldSeed) {
     return worldSeed ^ kMacroSeedStream;
 }
 
-} // namespace giga::game
+}

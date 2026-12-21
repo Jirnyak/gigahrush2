@@ -88,7 +88,7 @@ VkExtent2D scaled_extent(VkExtent2D full, float scale) {
     return VkExtent2D{dim(full.width), dim(full.height)};
 }
 
-} // namespace
+}
 
 bool VulkanRenderer::init(VulkanDevice& d, SDL_Window* window,
                           const char* shaderDir) {
@@ -1152,4 +1152,4 @@ void VulkanRenderer::destroy() {
     dev = nullptr;
 }
 
-} // namespace giga::gpu
+}

@@ -16,12 +16,18 @@ inline constexpr std::size_t kMaxParticleBursts = 256;
 inline constexpr float kBurstAim = 0.35f;
 
 struct ParticleBurst {
-    vec3 pos{};                 // world metres (toroidal)
-    vec3 dir{};                 // burst direction, need not be normalised
-    std::uint8_t kind = 0;      // ParticleKind ordinal (CSV row — the ABI)
-    std::uint8_t count = 0;     // particles to emit
-    std::uint16_t matId = 0;    // tint source for colorFromMaterial rows
-    std::uint32_t seed = 0;     // deterministic jitter stream
+    // world metres (toroidal)
+    vec3 pos{};
+    // burst direction, need not be normalised
+    vec3 dir{};
+    // ParticleKind ordinal (CSV row — the ABI)
+    std::uint8_t kind = 0;
+    // particles to emit
+    std::uint8_t count = 0;
+    // tint source for colorFromMaterial rows
+    std::uint16_t matId = 0;
+    // deterministic jitter stream
+    std::uint32_t seed = 0;
 };
 static_assert(std::is_trivially_copyable_v<ParticleBurst>,
               "ParticleBurst must stay a pure POD struct");
@@ -66,4 +72,4 @@ inline void push_broken(ParticleBurstQueue& q, std::uint16_t mat, const vec3& at
     }
 }
 
-} // namespace giga::game
+}

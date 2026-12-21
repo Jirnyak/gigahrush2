@@ -54,9 +54,12 @@ namespace giga::game {
 
 namespace {
 
-constexpr std::uint16_t kRicochetMinHardness = 128; // лист ставня: мягче пуля входит, а не скользит
-constexpr float kRicochetStoneDensity = 2400.0f;    // бетон, кг/м³: край «камень»
-constexpr float kRicochetSteelDensity = 7800.0f;    // сталь, кг/м³: край «металл»
+// лист ставня: мягче пуля входит, а не скользит
+constexpr std::uint16_t kRicochetMinHardness = 128;
+// бетон, кг/м³: край «камень»
+constexpr float kRicochetStoneDensity = 2400.0f;
+// сталь, кг/м³: край «металл»
+constexpr float kRicochetSteelDensity = 7800.0f;
 
 float ricochet_steel(CellType mat) {
     return clamp01((kMatDensity[mat] - kRicochetStoneDensity) /
@@ -252,7 +255,7 @@ bool land_matter(const HitSinks& s, const MatterHit& h, std::uint32_t carveSeed,
     return carved;
 }
 
-} // namespace
+}
 
 static Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity target,
                  std::int16_t raw, Entity source, const LandCtx& c) {
@@ -619,11 +622,15 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         float reach;
         std::uint16_t cd;
         ActionId act;
-        bool ranged;         // launch a projectile instead of touching the victim
-        vec3 from;           // launch origin, captured while the view was alive
-        vec3 to;             // aim point, captured with it
+        // launch a projectile instead of touching the victim
+        bool ranged;
+        // launch origin, captured while the view was alive
+        vec3 from;
+        // aim point, captured with it
+        vec3 to;
         float projSpeedMps;
-        std::uint8_t proj;   // ProjType, copied off the row so the launch can read it
+        // ProjType, copied off the row so the launch can read it
+        std::uint8_t proj;
     };
     static thread_local std::vector<Swing> queued;
     queued.clear();
@@ -681,7 +688,8 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         }
 
         if (shotAct == kNoMobAct || def.shotRangeMm == 0) continue;
-        const float maxR = static_cast<float>(def.shotRangeMm) * 0.001f;  // мм → м
+        // мм → м
+        const float maxR = static_cast<float>(def.shotRangeMm) * 0.001f;
         const float minR = static_cast<float>(def.minRangeMm) * 0.001f;
         if (d2 > maxR * maxR || d2 < minR * minR) {
             if (aiming) break_action(act, ActSlot::Body, kBreakTarget, tick);
@@ -689,7 +697,8 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         }
 
         if (aiming) {
-            if (!acting_take_apply(act, ActSlot::Body, tick)) continue; // ещё замах
+            // ещё замах
+            if (!acting_take_apply(act, ActSlot::Body, tick)) continue;
             queued.push_back(Swing{e, proj_kg(def.projProp), 0.0f, 0.0f, 0, doing, true,
                                    tr.pos, victimPos, proj_speed_mps(def.projSpeedDmps),
                                    def.projType});
@@ -720,7 +729,9 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
             ++swings;
             // Темпа здесь больше НЕ НАЗНАЧАЮТ: окно выстрела открылось на
             // замахе и держит виндап + кулдаун целиком (`s.cd` у выстрела 0).
-            continue;   // a shot in flight is not a hit yet
+
+            // a shot in flight is not a hit yet
+            continue;
         }
         const AABB* box = reg.try_get<const AABB>(s.mob);
         const vec3 eye = box != nullptr ? body_eye(s.from, box->half, gf) : s.from;
@@ -1252,7 +1263,8 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
 
         v.v = v.v + stack.layer(layer).gravity().at(tr.pos) * dt;
         const vec3 prevPos = tr.pos;
-        const vec3 to = prevPos + v.v * dt; // непрерывные координаты, обернёт финал
+        // непрерывные координаты, обернёт финал
+        const vec3 to = prevPos + v.v * dt;
         tr.pos.x = wrapf(to.x, kWorldExtent);
         tr.pos.y = wrapf(to.y, kWorldExtent);
         tr.pos.z = wrapf(to.z, kWorldExtent);
@@ -1599,7 +1611,8 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, L
             std::uint32_t seed = static_cast<std::uint32_t>(tick) * 0x9e3779b9u ^
                                  static_cast<std::uint32_t>(
                                      entt::to_integral(shooter)) ^
-                                 (hIdx != 0 ? 0xB16B00B5u : 0u); // руки — разные роллы
+                                 // руки — разные роллы
+                                 (hIdx != 0 ? 0xB16B00B5u : 0u);
             for (std::uint8_t i = 0; i < def->pellets; ++i) {
                 seed += 0x9e3779b9u;
                 const std::uint32_t h = hash_u32(seed);
@@ -1663,7 +1676,8 @@ static std::uint32_t throw_one(Registry& reg, NpcPool& pool, LayerId layer, Enti
                 : (wantL || wantBag);
         if (!want) continue;
         const ActSlot hs = isR ? ActSlot::HandR : ActSlot::HandL;
-        if (acting_busy(act, hs, tick)) continue; // рука занята действием
+        // рука занята действием
+        if (acting_busy(act, hs, tick)) continue;
         ItemId item = isR ? eqThrownR : eqThrownL;
         if (item == kInvalidItem && !isR && wantBag && eqThrownR == kInvalidItem)
             item = equipped_throwable(inv);
@@ -1784,7 +1798,8 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                 (inv && selfEq && melee_for_item(equipped_hand(*inv, *selfEq, right)) != nullptr)
                     ? equipped_hand(*inv, *selfEq, right)
                     : kInvalidItem;
-            std::uint8_t weaponCond = 255;  // fists: mint by definition
+            // fists: mint by definition
+            std::uint8_t weaponCond = 255;
             if (inv && selfEq && heldWeapon != kInvalidItem) {
                 const int wi = equipped_index(*inv, *selfEq, hand_slot(right));
                 if (wi >= 0) weaponCond = wear255(heldWeapon, inv->slots[wi].charge);
@@ -1857,7 +1872,7 @@ void body_cells_harm(const std::uint32_t* harm, const std::uint32_t* level,
             }
 }
 
-} // namespace
+}
 
 std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
                                    const LevelStack& stack, LayerId layer,
@@ -1959,4 +1974,4 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
     return hurt;
 }
 
-} // namespace giga::game
+}

@@ -35,7 +35,8 @@ struct Lying {
     int slot = -1;
     ItemId item = kInvalidItem;
     std::int16_t amount = 0;
-    bool free = false; // цена HP == 0
+    // цена HP == 0
+    bool free = false;
 };
 void best_in_slots(const ItemSlot* slots, int n, VerbId verb, Entity holder,
                    Lying& out) {
@@ -52,7 +53,8 @@ void best_in_slots(const ItemSlot* slots, int n, VerbId verb, Entity holder,
                 if (!noCost) continue;
             } else if (amt < out.amount ||
                        (amt == out.amount && s.item >= out.item)) {
-                continue; // КЛЮЧ 2: величина, ничья — младшему id
+                // КЛЮЧ 2: величина, ничья — младшему id
+                continue;
             }
         }
         out.box = holder;
@@ -114,11 +116,13 @@ float would_gain(const Needs& row, VerbId verb, float amount) {
 
 struct ServePick {
     VerbId verb = static_cast<VerbId>(kVerbCount);
-    std::int32_t offer = 0;   // declared + supply по этому глаголу, очки
-    std::int64_t term = 0;    // спрос × предложение — слагаемое ТОЙ ЖЕ суммы
+    // declared + supply по этому глаголу, очки
+    std::int32_t offer = 0;
+    // спрос × предложение — слагаемое ТОЙ ЖЕ суммы
+    std::int64_t term = 0;
 };
 
-} // namespace
+}
 
 float serve_flow_total(Registry& reg, const FloorRooms& fr, RoomId room,
                        LayerId layer, VerbId verb) {
@@ -136,7 +140,8 @@ static ServePick serve_pick_offer(const std::int32_t offerVec[kVerbCount],
         const std::int32_t offer = offerVec[v];
         const std::int64_t term =
             static_cast<std::int64_t>(demand[v]) * static_cast<std::int64_t>(offer);
-        if (term <= out.term) continue; // ничья уходит МЛАДШЕМУ глаголу
+        // ничья уходит МЛАДШЕМУ глаголу
+        if (term <= out.term) continue;
         out.term = term;
         out.offer = offer;
         out.verb = static_cast<VerbId>(v);
@@ -299,4 +304,4 @@ bool serve_holding(const Registry& reg, Entity e, std::uint64_t tick) {
     return act_open(w, tick);
 }
 
-} // namespace giga::game
+}

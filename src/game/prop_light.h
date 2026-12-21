@@ -22,17 +22,22 @@ struct PropLight {
     float intensity = 0.0f;
     float dropM     = 0.0f;
     std::uint32_t slot = kNoLightSlot;
-    std::uint8_t coneDeg = 0; // полуугол, 0 = омни
-    std::uint8_t flicker = 0; // FlickerProfile ordinal
+    // полуугол, 0 = омни
+    std::uint8_t coneDeg = 0;
+    // FlickerProfile ordinal
+    std::uint8_t flicker = 0;
     std::uint16_t lightId = kNoLightId;
 };
 
 struct LightCensus {
-    std::uint32_t lights = 0; // навесов света на слое
-    std::uint32_t mains = 0;  // из них с профилем мерцания сети
+    // навесов света на слое
+    std::uint32_t lights = 0;
+    // из них с профилем мерцания сети
+    std::uint32_t mains = 0;
     std::uint32_t glowing = 0;
     std::uint32_t maxSlot = 0;
-    std::uint64_t print = 0;  // отпечаток
+    // отпечаток
+    std::uint64_t print = 0;
 };
 LightCensus light_census(const Registry& reg, LayerId layer);
 
@@ -75,4 +80,4 @@ void lamp_table_rebuild(FloorLights& fl, Registry& reg, LayerId layer, bool rese
 std::uint32_t collect_static_prop_mesh_instances(const Registry& reg, LayerId layer,
                                                  std::vector<PropMeshInstance>& out);
 
-} // namespace giga::game
+}

@@ -161,4 +161,4 @@ private:
     bool                     batchAuto_      = false;
 };
 
-} // namespace giga::gpu
+}

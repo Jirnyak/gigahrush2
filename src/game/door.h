@@ -20,7 +20,8 @@ namespace giga::game {
 struct NoiseField;
 
 inline constexpr std::uint32_t kNoPortal = 0xFFFFFFFFu;
-inline constexpr int kDoorBinShift = 2; // 4 клетки = 8 м (> дальности открытия)
+// 4 клетки = 8 м (> дальности открытия)
+inline constexpr int kDoorBinShift = 2;
 inline constexpr int kDoorBinDim = kMacroDim >> kDoorBinShift;
 inline constexpr std::size_t kDoorBinCount =
     static_cast<std::size_t>(kDoorBinDim) * kDoorBinDim * kDoorBinDim;
@@ -29,13 +30,16 @@ struct Doors {
     std::vector<MaskGroup> list;
     // Лифтовые створки по хабам [0, kFastHubsPerFloor) — индексы в list.
     std::uint32_t lift[4] = {kNoPortal, kNoPortal, kNoPortal, kNoPortal};
-    std::vector<std::uint32_t> binOffsets; // kDoorBinCount + 1, пуст до door_declare
+    // kDoorBinCount + 1, пуст до door_declare
+    std::vector<std::uint32_t> binOffsets;
     std::vector<std::uint32_t> binIds;
-    std::size_t indexedCount = 0; // list.size() на момент build; при дрейфе — откат на скан
+    // list.size() на момент build; при дрейфе — откат на скан
+    std::size_t indexedCount = 0;
 };
 
 struct DoorRef {
-    std::uint32_t group = kNoPortal; // индекс в Doors.list этого этажа
+    // индекс в Doors.list этого этажа
+    std::uint32_t group = kNoPortal;
 };
 
 struct CabinFixture {};
@@ -70,4 +74,4 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                         const LiftEntrances& lifts, LayerId layer,
                         std::vector<std::uint32_t>& dirty, bool corridor);
 
-} // namespace giga::game
+}

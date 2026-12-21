@@ -58,4 +58,4 @@ void floor_antourage_extra(const World& world, int number,
                            FloorKind kind, unsigned seed,
                            AntourageBake& out);
 
-} // namespace giga::game
+}

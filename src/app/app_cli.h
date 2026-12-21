@@ -47,4 +47,4 @@ void redirect_prof_log(const CliOptions& cli, const AppPaths& paths,
 
 int resolve_start_floor(bool& floorWanted, int requestedFloor);
 
-} // namespace giga::app
+}

@@ -261,4 +261,4 @@ const std::array<char, kNameLen>& NpcPool::name(NpcId id) const { return name_[i
 
 const std::array<char, kNameLen>& NpcPool::surname(NpcId id) const { return surname_[id]; }
 
-} // namespace giga::game
+}

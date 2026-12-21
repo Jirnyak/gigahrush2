@@ -32,8 +32,10 @@ struct LampCellHit {
 
 // Скретч лучевого бейка одной лампы; буферы переиспользуются воркером.
 struct RayScratch {
-    std::vector<std::uint8_t> reached; // бокс клеток светосетки: прямая видимость
-    std::vector<std::uint8_t> corner;  // мемо углов: 0 не считан / 1 чист / 2 блок
+    // бокс клеток светосетки: прямая видимость
+    std::vector<std::uint8_t> reached;
+    // мемо углов: 0 не считан / 1 чист / 2 блок
+    std::vector<std::uint8_t> corner;
     std::vector<float> d2x;
     std::vector<float> d2y;
     std::vector<float> d2z;
@@ -433,7 +435,7 @@ void field_fill(LightVisBake& b, const LightVisLamp* lamps, const float* levels,
         if (b.cells[ci * stride] != 0u) b.lux[ci] = field_cell(b, ci);
 }
 
-} // namespace
+}
 
 float light_at(const LightVisBake& vis, const LampTable& t, const MacroGrid& grid,
                const vec3& p) {
@@ -676,8 +678,9 @@ std::uint64_t mix_lanes(std::uint64_t seed, const void* data,
 
 // Версия формата кэша: менять при ЛЮБОЙ правке алгоритма бейка или кодека —
 // ключ включает её, значит старые файлы просто перестают находиться.
-constexpr std::uint32_t kLightVisCacheVersion = 4; // v2: + хэш нагрузки
-constexpr std::uint32_t kLightVisCacheMagic = 0x3143564Cu; // "LVC1" LE
+constexpr std::uint32_t kLightVisCacheVersion = 4;
+// "LVC1" LE
+constexpr std::uint32_t kLightVisCacheMagic = 0x3143564Cu;
 
 void put_u32(std::vector<std::uint8_t>& v, std::uint32_t x) {
     const std::size_t at = v.size();
@@ -725,7 +728,7 @@ struct Reader {
     }
 };
 
-} // namespace
+}
 
 std::uint64_t light_vis_cache_key(const MacroGrid& grid,
                                   const LightVisLamp* lamps, const float* levels,
@@ -988,11 +991,13 @@ std::size_t light_vis_apply_patch(LightVisBake& live,
             const int lz = static_cast<int>(cell) /
                            (kLightVisDim * kLightVisDim);
             float worstScore = patch.hits[i].score;
-            std::uint32_t worstK = live.slots; // «вытеснять некого»
+            // «вытеснять некого»
+            std::uint32_t worstK = live.slots;
             for (std::uint32_t k = 0; k < count; ++k) {
                 const std::uint32_t raw = dst[1 + k];
                 const std::uint32_t eid = raw & kLampIdMask;
-                if (eid >= lampCount) continue; // кластерная ссылка
+                // кластерная ссылка
+                if (eid >= lampCount) continue;
                 const float s =
                     light_cell_score(lamps[eid].pos, lamps[eid].radiusM, lx,
                                      ly, lz) +
@@ -1020,4 +1025,4 @@ std::size_t light_vis_apply_patch(LightVisBake& live,
     return changed;
 }
 
-} // namespace giga::game
+}

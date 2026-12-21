@@ -83,4 +83,4 @@ std::int32_t tape_decrypt_slot(const Registry& reg, Entity session, std::uint8_t
 std::uint8_t tape_decrypt_ai_move(const Registry& reg, const NpcPool& pool, Entity session,
                                   std::uint8_t seat);
 
-} // namespace giga::game
+}

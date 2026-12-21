@@ -10,9 +10,11 @@ void rooms_reset(FloorRooms& fr) {
     fr.boxes.clear();
     fr.boxAnchors.clear();
     fr.declaredArchetypes.clear();
-    fr.declaredArchetypes.push_back({}); // слот 0: нулевой профиль декларации
+    // слот 0: нулевой профиль декларации
+    fr.declaredArchetypes.push_back({});
     fr.supplies.clear();
-    fr.supplies.push_back({});           // слот 0: нулевой запас комнаты
+    // слот 0: нулевой запас комнаты
+    fr.supplies.push_back({});
     fr.supplyCounted = false;
     fr.overlapCells = 0;
     fr.refused = 0;
@@ -167,9 +169,12 @@ RoomId room_declare(FloorRooms& fr, const RoomBox* boxes, int boxCount,
         const int bx0 = box.x >> kRoomBinShift;
         const int by0 = box.y >> kRoomBinShift;
         const int bz0 = box.z >> kRoomBinShift;
-        const int bx1 = (box.x + box.sx - 1) >> kRoomBinShift; // без wrap:
-        const int by1 = (box.y + box.sy - 1) >> kRoomBinShift; // завернёт
-        const int bz1 = (box.z + box.sz - 1) >> kRoomBinShift; // room_bin_index
+        // без wrap:
+        const int bx1 = (box.x + box.sx - 1) >> kRoomBinShift;
+        // завернёт
+        const int by1 = (box.y + box.sy - 1) >> kRoomBinShift;
+        // room_bin_index
+        const int bz1 = (box.z + box.sz - 1) >> kRoomBinShift;
         for (int bz = bz0; bz <= bz1; ++bz)
             for (int by = by0; by <= by1; ++by)
                 for (int bx = bx0; bx <= bx1; ++bx) {
@@ -189,7 +194,8 @@ RoomId room_declare(FloorRooms& fr, const RoomBox* boxes, int boxCount,
     rec.supplyIdx = 0;
     rec.occupants = 0;
     fr.records.push_back(rec);
-    rooms_bin_ceil_raise(fr, feat); // потолки — после посадки боксов
+    // потолки — после посадки боксов
+    rooms_bin_ceil_raise(fr, feat);
     return id;
 }
 
@@ -221,4 +227,4 @@ void rooms_occupants_clear(FloorRooms& fr) {
 
 
 
-} // namespace giga::game
+}

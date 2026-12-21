@@ -57,4 +57,4 @@ inline vec3 wrap_pos(const vec3& p, float period) {
     return vec3{wrapf(p.x, period), wrapf(p.y, period), wrapf(p.z, period)};
 }
 
-} // namespace giga
+}

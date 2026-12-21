@@ -87,7 +87,8 @@ bool foe_pair(const NpcPool& pool, const FoeMasks& foes,
         if (otherIsMob) return false;
         return mob_hostile_to(pool, otherId);
     }
-    if (otherIsMob) return true;  // монстр враждебен любому телу с тождеством
+    // монстр враждебен любому телу с тождеством
+    if (otherIsMob) return true;
     return bodies_foes(foes, pool, selfId, otherId);
 }
 
@@ -273,7 +274,7 @@ static_assert(kAimFreshTicks == kPerceivePeriod,
               "заявка прицела живёт ровно период восприятия: мозг "
               "перезаявляет её на свежем восприятии ([look.h] Aim)");
 
-} // namespace
+}
 
 PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                            const NoiseField& noise, const EventBus& bus, NpcPool& pool,
@@ -435,4 +436,4 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
     return out;
 }
 
-} // namespace giga::game
+}

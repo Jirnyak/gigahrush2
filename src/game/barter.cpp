@@ -64,7 +64,7 @@ bool place_taken(Inventory& to, const ItemSlot* items, int n) {
     return true;
 }
 
-} // namespace
+}
 
 BarterTerms barter_terms_for(std::uint16_t faction) {
     BarterTerms t;
@@ -168,4 +168,4 @@ BarterPreview barter_commit(Inventory& own, const Equipped* ownEq,
     return p;
 }
 
-} // namespace giga::game
+}

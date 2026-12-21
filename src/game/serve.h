@@ -22,16 +22,25 @@ namespace giga::game {
 class EventBus;
 
 struct ServeTick {
-    std::uint32_t holding = 0;  // тел держит открытое окно деяния
-    std::uint32_t began = 0;    // деяний начато этим тиком
-    std::uint32_t applied = 0;  // окон отдало ВСЁ (последний квант потока)
-    std::uint32_t broke = 0;    // деяний сорвано: тело ушло от дела (закон 5)
-    std::uint32_t corridor = 0; // тел стоит вне комнат: деяние недоступно ПО МЕСТУ
-    std::uint32_t nothing = 0;  // тел в комнате, которой нечего им дать
-    std::uint32_t consumed = 0; // начато над ПРЕДМЕТОМ ИЗ ЯЩИКА (взят, запас упал)
-    std::uint32_t bag = 0;      // начато над ПРЕДМЕТОМ СВОЕЙ СУМКИ (взят)
+    // тел держит открытое окно деяния
+    std::uint32_t holding = 0;
+    // деяний начато этим тиком
+    std::uint32_t began = 0;
+    // окон отдало ВСЁ (последний квант потока)
+    std::uint32_t applied = 0;
+    // деяний сорвано: тело ушло от дела (закон 5)
+    std::uint32_t broke = 0;
+    // тел стоит вне комнат: деяние недоступно ПО МЕСТУ
+    std::uint32_t corridor = 0;
+    // тел в комнате, которой нечего им дать
+    std::uint32_t nothing = 0;
+    // начато над ПРЕДМЕТОМ ИЗ ЯЩИКА (взят, запас упал)
+    std::uint32_t consumed = 0;
+    // начато над ПРЕДМЕТОМ СВОЕЙ СУМКИ (взят)
+    std::uint32_t bag = 0;
     std::uint32_t puddles = 0;
-    std::uint32_t byVerb[kVerbCount] = {}; // чем именно начинали
+    // чем именно начинали
+    std::uint32_t byVerb[kVerbCount] = {};
     float reliefSum = 0.0f;
 };
 
@@ -39,8 +48,10 @@ struct ServeTick {
 struct ServeCtx {
     Registry& reg;
     NpcPool& pool;
-    FloorRooms& fr;        // не const: расходуемая часть предложения падает
-    EventBus* bus = nullptr; // nullptr законен: деяние свершится, факт не поедет
+    // не const: расходуемая часть предложения падает
+    FloorRooms& fr;
+    // nullptr законен: деяние свершится, факт не поедет
+    EventBus* bus = nullptr;
     std::uint64_t tick = 0;
     World* world = nullptr;
     std::vector<std::uint32_t>* excreted = nullptr;
@@ -49,12 +60,18 @@ struct ServeCtx {
 // ПОЧЕМУ ДВЕРЬ ОТКАЗАЛА — значением, а не тишиной: человеку нужна строка
 // («не хочется» и «здесь нечем» — разные ответы), прибору — счётчик.
 enum class ServeRefusal : std::uint8_t {
-    None = 0, // окно открыто
-    Busy,     // слот тела занят: окно идёт или ещё должно свой эффект
-    NoRow,    // у глагола нет строки деяния (`kVerbAction`) — это данные
-    NoItem,   // предмета нет в своей сумке
-    Full,     // этому бару некуда расти; у облегчения — нечем облегчаться
-    NoPlace,  // место этот глагол не даёт (коридор, пустая комната)
+    // окно открыто
+    None = 0,
+    // слот тела занят: окно идёт или ещё должно свой эффект
+    Busy,
+    // у глагола нет строки деяния (`kVerbAction`) — это данные
+    NoRow,
+    // предмета нет в своей сумке
+    NoItem,
+    // этому бару некуда расти; у облегчения — нечем облегчаться
+    Full,
+    // место этот глагол не даёт (коридор, пустая комната)
+    NoPlace,
 };
 
 const char* serve_refusal_text(ServeRefusal r);
@@ -74,4 +91,4 @@ bool serve_begin(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
 
 bool serve_holding(const Registry& reg, Entity e, std::uint64_t tick);
 
-} // namespace giga::game
+}

@@ -8,8 +8,10 @@ namespace giga {
 
 enum class GravityRegime : std::uint8_t {
     NegX, PosX, NegY, PosY, NegZ, PosZ,
-    Zero,   // no gravity: every air cell is valid ground, agents fly
-    Custom, // mixed/regional: consumers must fall back to the vector field
+    // no gravity: every air cell is valid ground, agents fly
+    Zero,
+    // mixed/regional: consumers must fall back to the vector field
+    Custom,
 };
 
 struct CellStep {
@@ -28,10 +30,14 @@ constexpr CellStep regime_down(GravityRegime r) {
 }
 
 struct GravityFrame {
-    int axis = 2;            // 0 = X, 1 = Y, 2 = Z — the axis gravity runs on
-    int upSign = 1;          // +1 when "up" is +axis (-Z pull => up is +Z)
-    int tanA = 0, tanB = 1;  // the other two axes, ascending
-    bool pull = true;        // does gravity actually pull along it?
+    // 0 = X, 1 = Y, 2 = Z — the axis gravity runs on
+    int axis = 2;
+    // +1 when "up" is +axis (-Z pull => up is +Z)
+    int upSign = 1;
+    // the other two axes, ascending
+    int tanA = 0, tanB = 1;
+    // does gravity actually pull along it?
+    bool pull = true;
 };
 
 constexpr GravityFrame axis_frame(int axis, int upSign, bool pull) {
@@ -134,4 +140,4 @@ inline int gravity_frames(const GravityField& g, GravityFrame* out) {
     return kMaxGravityFrames;
 }
 
-} // namespace giga
+}

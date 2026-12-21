@@ -43,4 +43,4 @@ NameRoll roll_name(std::uint8_t sex, std::uint32_t r,
 
 std::uint16_t height_for_age(std::uint8_t age, std::uint32_t jitter);
 
-} // namespace giga::game
+}

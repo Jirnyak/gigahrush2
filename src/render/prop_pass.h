@@ -16,7 +16,8 @@
 namespace giga::gpu {
 
 // Кап на все меши статики вместе, не на меш; статья — 2^17 × 64 Б = 8 МиБ в буфере кадра
-static constexpr uint32_t kRootPropInstances = 1u << 17; // 131072
+// 131072
+static constexpr uint32_t kRootPropInstances = 1u << 17;
 
 enum class MeshSet : uint8_t { Static = 0, Dynamic = 1 };
 inline constexpr int kMeshSetCount = 2;
@@ -30,10 +31,12 @@ constexpr int range_set(int range) { return range / kMeshCount; }
 inline constexpr std::uint32_t kActorContract = 4096;
 inline constexpr std::uint32_t kFrozenCorpseCeiling = 7168;
 inline constexpr std::uint32_t kPartsPerBody = game::kMaxFormSegs;
-inline constexpr std::uint32_t kThingsPerBody = game::kMaxFormSockets; // вещи гнёзд — только у живого
+// вещи гнёзд — только у живого
+inline constexpr std::uint32_t kThingsPerBody = game::kMaxFormSockets;
 inline constexpr std::uint32_t kBodyInstances =
     kActorContract * (kPartsPerBody + kThingsPerBody) + kFrozenCorpseCeiling * kPartsPerBody;
-inline constexpr std::uint32_t kMaxBodies = std::bit_ceil(kBodyInstances); // = 131072
+// = 131072
+inline constexpr std::uint32_t kMaxBodies = std::bit_ceil(kBodyInstances);
 inline constexpr std::uint32_t kPropReserve = kMaxBodies - kBodyInstances;
 static_assert(kMaxBodies == (1u << 17) && kPropReserve == 44032,
               "кап инстансов = степень двойки над контрактом акторов × (части + "
@@ -250,7 +253,7 @@ private:
     bool useGpuCulling_ = false;
 };
 
-} // namespace giga::gpu
+}
 
 #include "core/po2.h"
 

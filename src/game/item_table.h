@@ -19,15 +19,24 @@
 namespace giga::game {
 
 enum class ItemCategory : std::uint8_t {
-    Misc = 0,   // 268
-    Weapon,     //  88
-    Food,       //  22
-    Medicine,   //  20
-    Ammo,       //  17
-    Tool,       //  17
-    Drink,      //   9
-    Key,        //   3
-    Note,       //   2
+    // 268
+    Misc = 0,
+    //  88
+    Weapon,
+    //  22
+    Food,
+    //  20
+    Medicine,
+    //  17
+    Ammo,
+    //  17
+    Tool,
+    //   9
+    Drink,
+    //   3
+    Key,
+    //   2
+    Note,
     Count
 };
 
@@ -186,4 +195,4 @@ struct Pickup {
     std::uint16_t charge = kChargeNew;
 };
 
-} // namespace giga::game
+}

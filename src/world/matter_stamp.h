@@ -134,4 +134,4 @@ inline void put_atom(World& w, int cx, int cy, int cz, int sx, int sy, int sz,
                az & 7, std::uint64_t{1} << ((ax & 7) + (ay & 7) * kSubDim), mat);
 }
 
-} // namespace giga
+}

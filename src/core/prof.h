@@ -7,9 +7,11 @@ namespace giga {
 namespace prof {
 
 struct Ring {
-    static constexpr std::uint32_t kCap = 256u;  // степень двойки: индекс = маска
+    // степень двойки: индекс = маска
+    static constexpr std::uint32_t kCap = 256u;
     float v[kCap];
-    std::uint32_t head = 0;  // всего записей за жизнь; пишем по head & (kCap-1)
+    // всего записей за жизнь; пишем по head & (kCap-1)
+    std::uint32_t head = 0;
 
     void push(float ms) noexcept {
         v[head & (kCap - 1u)] = ms;
@@ -39,5 +41,5 @@ inline Stats ring_stats(const Ring& r) noexcept {
     return s;
 }
 
-}  // namespace prof
-}  // namespace giga
+}
+}

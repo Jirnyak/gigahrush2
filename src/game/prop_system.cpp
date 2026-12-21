@@ -252,7 +252,7 @@ void rebuild_anchor_bins(Registry& reg, AnchorBins& ab) {
     ab.dirty = false;
 }
 
-} // namespace
+}
 
 bool prop_shot(Registry& reg, Entity prop, const vec3& p, const vec3& at, EventBus& bus,
                ParticleBurstQueue* bursts, std::uint32_t seed, World* world,
@@ -291,10 +291,12 @@ Entity link_attach_world(Registry& reg, Entity body, const vec3& anchorA,
     Entity link = reg.create();
     JointLink jl;
     jl.a = body;
-    jl.b = entt::null; // мировой якорь
+    // мировой якорь
+    jl.b = entt::null;
     jl.anchorA = anchorA;
     {
-        const float sub = kCellSize / static_cast<float>(kSubDim); // 0.25 м
+        // 0.25 м
+        const float sub = kCellSize / static_cast<float>(kSubDim);
         vec3 p{(static_cast<float>(wrap_macro(a.cx)) * kSubDim +
                 static_cast<float>(a.subX) + 0.5f) *
                    sub,
@@ -312,7 +314,8 @@ Entity link_attach_world(Registry& reg, Entity body, const vec3& anchorA,
     jl.restLen = restLen;
     jl.rope = rope;
     reg.emplace<JointLink>(link, jl);
-    reg.emplace<SubVoxelAnchor>(link, a); // карв рвёт подвес той же пробой
+    // карв рвёт подвес той же пробой
+    reg.emplace<SubVoxelAnchor>(link, a);
     return link;
 }
 
@@ -470,7 +473,7 @@ std::uint32_t for_each_pin_atom(const PropPin& p, F&& f) {
     return for_each_box_atom(pin_box(p), f);
 }
 
-} // namespace
+}
 
 PinTally prop_pins_sync(Registry& reg, LevelStack& stack, LayerId watch,
                         std::vector<std::uint32_t>* cells) {
@@ -580,8 +583,10 @@ Entity pinned_prop_at(const Registry& reg, const MacroGrid& grid,
 bool solid_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
                  const vec3& a, const vec3& b, SubRayHit& out, Entity& prop,
                  Entity seeThrough, RaySees sees) {
-    constexpr int kStaleSkips = 16; // граней на пути сквозь кровать 1.9×0.85×0.5: 3.25 / 0.25 = 13
-    constexpr float kNudgeM = 1e-3f; // ≫ ulp 3e-5 м у 256 м: floor за гранью выхода — уже следующий атом
+    // граней на пути сквозь кровать 1.9×0.85×0.5: 3.25 / 0.25 = 13
+    constexpr int kStaleSkips = 16;
+    // ≫ ulp 3e-5 м у 256 м: floor за гранью выхода — уже следующий атом
+    constexpr float kNudgeM = 1e-3f;
     prop = entt::null;
     const vec3 d = b - a;
     const float len = length(d);
@@ -709,4 +714,4 @@ bool interact_fits_room(InteractId id,
     return false;
 }
 
-} // namespace giga::game
+}

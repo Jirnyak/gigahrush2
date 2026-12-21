@@ -46,4 +46,4 @@ inline constexpr EquipSlot role_slot(FormRole role, std::uint8_t socket = kFormN
     return EquipSlot::None;
 }
 
-}  // namespace giga::game
+}

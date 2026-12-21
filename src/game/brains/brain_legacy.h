@@ -33,4 +33,4 @@ inline WordLeg leg_of(std::uint32_t word, const ZoneNav& zones) {
     return leg_of(word, zones.dist.zones);
 }
 
-} // namespace giga::game
+}

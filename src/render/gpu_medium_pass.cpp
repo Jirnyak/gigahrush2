@@ -83,17 +83,23 @@ constexpr std::uint32_t kListHarmOff = kListDigOff + GpuMediumPass::kRbSumCap;
 constexpr std::uint32_t kListPageAtOff = kListHarmOff + GpuMediumPass::kRbSumCap;
 constexpr std::uint32_t kListStride = kListPageAtOff + GpuMediumPass::kRbSumCap;
 // Слоты заголовка, которые читаются по имени (run_pack_header).
-constexpr std::uint32_t kHdrPackGen = 8;  // подпись пака
-constexpr std::uint32_t kHdrSeamOwe = 12; // меченых, не влезших в этот пак
-constexpr std::uint32_t kHdrFrozen = 13;  // стоявших подтиков всего
+// подпись пака
+constexpr std::uint32_t kHdrPackGen = 8;
+// меченых, не влезших в этот пак
+constexpr std::uint32_t kHdrSeamOwe = 12;
+// стоявших подтиков всего
+constexpr std::uint32_t kHdrFrozen = 13;
 constexpr std::uint32_t kHdrPagesCarried = 14;
 constexpr std::uint32_t kNoPageAt = 0xFFFFFFFFu;
 constexpr std::uint32_t kPageAtDeferred = 0xFFFFFFFEu;
 constexpr std::uint32_t kPageAtNone = 0xFFFFFFFDu;
-constexpr std::uint32_t kDigQuantaMask = 0x3FFu; // 10 бит: 0..512
+// 10 бит: 0..512
+constexpr std::uint32_t kDigQuantaMask = 0x3FFu;
 constexpr std::uint32_t kDigGasShift = 10;
-constexpr std::uint32_t kDigMobile = 1u << 20;  // kMatDigestFlags бит 0
-constexpr std::uint32_t kDigEmits = 1u << 22;   // бит 2 — излучает свет
+// kMatDigestFlags бит 0
+constexpr std::uint32_t kDigMobile = 1u << 20;
+// бит 2 — излучает свет
+constexpr std::uint32_t kDigEmits = 1u << 22;
 
 // Режимы шейдера ([shaders/medium_sim.comp] pc.params.y).
 constexpr std::uint32_t kModePrepare = 0;
@@ -102,11 +108,16 @@ constexpr std::uint32_t kModeSettle = 2;
 constexpr std::uint32_t kModeInject = 3;
 constexpr std::uint32_t kModePack = 4;
 constexpr std::uint32_t kModePackHeader = 5;
-constexpr std::uint32_t kModeGate = 6;     // словный гейт битсета
-constexpr std::uint32_t kModeFinalize = 7; // счёт гейта -> 2D indirect
-constexpr std::uint32_t kModeFill = 8;     // Ход I: 4 Б фронтир заполняет uPagePool
-constexpr std::uint32_t kModeOccPatch = 9; // Ход D: атомарный патч uOcc от CPU dirty
-constexpr std::uint32_t kModeOccSummary = 10; // Ход D: точная OR-сводка 16³ бриков
+// словный гейт битсета
+constexpr std::uint32_t kModeGate = 6;
+// счёт гейта -> 2D indirect
+constexpr std::uint32_t kModeFinalize = 7;
+// Ход I: 4 Б фронтир заполняет uPagePool
+constexpr std::uint32_t kModeFill = 8;
+// Ход D: атомарный патч uOcc от CPU dirty
+constexpr std::uint32_t kModeOccPatch = 9;
+// Ход D: точная OR-сводка 16³ бриков
+constexpr std::uint32_t kModeOccSummary = 10;
 constexpr std::uint32_t kModePackScan = 11;
 constexpr std::uint32_t kModePackArgs = 12;
 constexpr std::uint32_t kModePackCopy = 13;
@@ -135,7 +146,7 @@ static_assert(kFrontierRadius ==
               "радиус фронтира выведен из круга доставки страницы: "
               "(kRbRegions + 2) кадров * 8 подтиков / 8 субвокселей + 1 запаса");
 
-} // namespace
+}
 
 void GpuMediumPass::open_frontier(World& world, VoxelMirror& mirror,
                                   const std::uint32_t* cells, std::size_t n) {
@@ -173,7 +184,8 @@ void GpuMediumPass::drain_page_requests(World& world, VoxelMirror& mirror) {
     if (!pageReqBack_.mapped) return;
     auto* req = static_cast<std::uint32_t*>(pageReqBack_.mapped);
     const std::uint32_t asked = req[0];
-    if (asked == 0u) return; // НОРМА: канал молчит
+    // НОРМА: канал молчит
+    if (asked == 0u) return;
     // Голову гасит CPU: кадр без новой копии оставил бы её прежней, и список обслужился бы дважды
     req[0] = 0u;
     const std::uint32_t taken = std::min(asked, kPageReqCap);
@@ -744,11 +756,13 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
                        static_cast<std::size_t>(region) * kListStride;
     const std::uint32_t count = std::min(list[0], kRbSlotCap);
     if (list[kHdrPackGen] != rec.packGen) {
-        rec.valid = true; // вернуть — попробуем на следующем кадре
+        // вернуть — попробуем на следующем кадре
+        rec.valid = true;
         return;
     }
     listTotal_ = list[4];
-    activeTotal_ = list[9];   // активные биты (зомби-класс мёртв инкр. 2)
+    // активные биты (зомби-класс мёртв инкр. 2)
+    activeTotal_ = list[9];
     lastCount_ = list[4];
     lastQuanta_ = list[1];
     wakeCapHit_ = list[5] != 0;
@@ -1418,4 +1432,4 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
                          0, nullptr);
 }
 
-} // namespace giga::gpu
+}

@@ -42,4 +42,4 @@ bool EventBus::publish(EventType type, std::uint32_t a, std::uint32_t b,
     return publish(e);
 }
 
-} // namespace giga::game
+}

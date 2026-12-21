@@ -41,7 +41,7 @@ static_assert(effect_rows_lawful(),
               "effects.csv: bar — только в величину-бар, мгновенно, без условия, HP целым в int16; "
               "pct и inv — только в множитель; add — только в атрибут, целым, без условия");
 
-} // namespace
+}
 
 bool effect_apply(Registry& reg, Entity e, EffectId id, std::uint64_t tick) {
     const std::uint64_t maxTick = std::numeric_limits<std::uint64_t>::max();
@@ -109,4 +109,4 @@ bool effects_any(const EffectSlots& s, std::uint64_t tick) {
     return false;
 }
 
-} // namespace giga::game
+}

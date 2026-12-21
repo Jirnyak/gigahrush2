@@ -17,4 +17,4 @@ inline void deed_publish(EventBus& bus, const Deed& what, Entity actor, const ve
     deed_publish(bus, what, actor, pos, tick, kVerbXp[what.verb]);
 }
 
-} // namespace giga::game
+}

@@ -159,4 +159,4 @@ private:
     StreamerDiagnostics diag_{};
 };
 
-} // namespace giga::game
+}

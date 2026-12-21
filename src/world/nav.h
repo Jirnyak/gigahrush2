@@ -19,5 +19,5 @@ static_assert(kNavDir[0][0] == -1 && kNavDir[1][0] == 1 &&
                   kNavDir[4][2] == -1 && kNavDir[5][2] == 1,
               "kNavDir order changed — nav_dir_to_anchor_face is now wrong");
 
-} // namespace nav
-} // namespace giga
+}
+}

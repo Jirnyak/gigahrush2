@@ -56,4 +56,4 @@ inline std::int32_t session_settle(Session& s, SessionBoard& b, NpcPool& pool,
 static_assert(std::is_trivially_copyable_v<SessionSeat>);
 static_assert(std::is_trivially_copyable_v<SessionBoard>);
 
-} // namespace giga::game
+}

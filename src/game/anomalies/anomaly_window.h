@@ -133,4 +133,4 @@ inline bool anomaly_put(AnomalyCall& a, Place at, CellType mat) {
     return true;
 }
 
-} // namespace giga::game
+}

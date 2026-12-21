@@ -325,7 +325,7 @@ bool box_ok(StandBox b) {
     return true;
 }
 
-} // namespace
+}
 
 StandBox stand_box(vec3 half) {
     const float e[3] = {half.x, half.y, half.z};
@@ -389,4 +389,4 @@ bool stand_cell_masks(const MacroGrid& grid, StandBox b, GravityRegime r, int x,
     return true;
 }
 
-} // namespace giga
+}

@@ -19,4 +19,4 @@ std::uint64_t rooms_supply_print(const FloorRooms& fr, std::uint32_t& rooms);
 
 void rooms_supply_step(FloorRooms& fr, const EventBus& bus);
 
-} // namespace giga::game
+}

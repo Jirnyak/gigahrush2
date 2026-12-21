@@ -153,7 +153,7 @@ void write_who(const NpcPool& pool, NpcHandle h, char* buf, std::size_t cap) {
     std::snprintf(buf, cap, "%s #%" PRIu32 "%s", fxName, id, dead);
 }
 
-} // namespace
+}
 
 std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
                       char* out, std::size_t cap) {
@@ -184,4 +184,4 @@ std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
                                              : cap - 1;
 }
 
-} // namespace giga::game
+}

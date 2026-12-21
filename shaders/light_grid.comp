@@ -3,9 +3,12 @@
 layout(local_size_x = 8, local_size_y = 4, local_size_z = 8) in;
 
 struct PointLight {
-    vec4 posRadius;      // xyz = world position (m), w = radius (m)
-    vec4 colorIntensity; // rgb = linear color (0..1), w = effective intensity
-    vec4 dirCone;        // xyz = spot dir, w = cos(outer half-angle); <= -1.5 = омни.
+    // xyz = world position (m), w = radius (m)
+    vec4 posRadius;
+    // rgb = linear color (0..1), w = effective intensity
+    vec4 colorIntensity;
+    // xyz = spot dir, w = cos(outer half-angle); <= -1.5 = омни.
+    vec4 dirCone;
                          // Биннинг конус НЕ режет — сфера радиуса консервативна;
                          // конус применяют потребители (surface_light / fog march).
 };
@@ -16,15 +19,18 @@ const uint kCellSlots = uint(GIGA_LIGHT_CELL_BYTES) / 4u - 1u;
 const float kTombstone = 0.001;
 
 struct LightGridCell {
-    uint count;                    // number of intersecting lights (max kCellSlots)
-    uint lightIndices[kCellSlots]; // indices into uPointLights array
+    // number of intersecting lights (max kCellSlots)
+    uint count;
+    // indices into uPointLights array
+    uint lightIndices[kCellSlots];
 };
 
 layout(set = 0, binding = 0, std430) buffer PointLightBuffer {
     uint uPointLightCount;
     uint uCellOverflow;
     uint uReserved1;
-    uint uShadowRayOverride; // компьют не читает; потребитель — surface_light
+    // компьют не читает; потребитель — surface_light
+    uint uShadowRayOverride;
     PointLight uPointLights[];
 };
 
@@ -43,13 +49,19 @@ const uint kDynFallback = 0xFFFFFFFFu;
 
 
 layout(push_constant) uniform GridPush {
-    vec4 gridMin;   // xyz = min-угол сетки в мире, w = размер клетки x/z (4.0 м)
-    vec4 gridExt;   // xyz = размеры сетки (64,64,64), w = размер клетки y (4.0 м)
-    vec4 params;    // x = activeLightCount, y = период тора, м (kWorldExtent)
+    // xyz = min-угол сетки в мире, w = размер клетки x/z (4.0 м)
+    vec4 gridMin;
+    // xyz = размеры сетки (64,64,64), w = размер клетки y (4.0 м)
+    vec4 gridExt;
+    // x = activeLightCount, y = период тора, м (kWorldExtent)
+    vec4 params;
                     // y = TORUS WRAP PERIOD in metres (kWorldExtent, pushed by the host)
-    uint genStaticCount; // граница секций таблицы: [0..S) статики, [S..N) динамики
-    uint dynBucketDim;   // решётка бакетов динамиков (= kDynBucketDim хоста)
-    uint dynBucketSlots; // слотов на бакет (= kDynBucketSlots хоста)
+    // граница секций таблицы: [0..S) статики, [S..N) динамики
+    uint genStaticCount;
+    // решётка бакетов динамиков (= kDynBucketDim хоста)
+    uint dynBucketDim;
+    // слотов на бакет (= kDynBucketSlots хоста)
+    uint dynBucketSlots;
 } pc;
 
 float dist_sq_toroidal(vec3 p, vec3 cCenter, vec3 cHalf, float L, float invL) {

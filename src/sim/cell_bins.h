@@ -49,7 +49,8 @@ struct CellBins {
         std::uint64_t key;
         Entity e;
     };
-    std::vector<Entry> entries; // после build() отсортированы по (key, e)
+    // после build() отсортированы по (key, e)
+    std::vector<Entry> entries;
 
     void clear() { entries.clear(); }
     void add(std::uint64_t key, Entity e) { entries.push_back({key, e}); }
@@ -122,7 +123,8 @@ struct CellBins {
                 const float d2 = wrap_dist2(centers[c], p, period);
                 if (d2 < best) best = d2;
             }
-            if (!std::isfinite(best) || !(best <= r2)) continue; // NaN позиция или центры не проходят
+            // NaN позиция или центры не проходят
+            if (!std::isfinite(best) || !(best <= r2)) continue;
             ++eligible;
             if (cap == 0) continue;
             const Near cand{best, en.e};
@@ -142,4 +144,4 @@ struct CellBins {
     }
 };
 
-} // namespace giga
+}

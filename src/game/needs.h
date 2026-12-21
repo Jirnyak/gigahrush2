@@ -23,9 +23,12 @@ namespace giga::game {
 inline constexpr float kWaterBarsPerShift = 3.0f;
 inline constexpr float kFoodBarsPerShift = 2.0f;
 inline constexpr float kSleepBarsPerShift = 1.0f;
-inline constexpr float kFoodDrainPerSec = kNeedMax * kFoodBarsPerShift / kShiftSeconds;  // 0.0954
-inline constexpr float kWaterDrainPerSec = kNeedMax * kWaterBarsPerShift / kShiftSeconds;  // 0.1431
-inline constexpr float kSleepDrainPerSec = kNeedMax * kSleepBarsPerShift / kShiftSeconds;  // 0.0477
+// 0.0954
+inline constexpr float kFoodDrainPerSec = kNeedMax * kFoodBarsPerShift / kShiftSeconds;
+// 0.1431
+inline constexpr float kWaterDrainPerSec = kNeedMax * kWaterBarsPerShift / kShiftSeconds;
+// 0.0477
+inline constexpr float kSleepDrainPerSec = kNeedMax * kSleepBarsPerShift / kShiftSeconds;
 static_assert(kWaterDrainPerSec > kFoodDrainPerSec,
               "water must run out before food — that ordering IS the design");
 
@@ -59,12 +62,17 @@ static_assert(kStartSleepLo < kStartFoodLo, "sleep must start lower than food");
 
 // Середина 90–150 с, за которые находят и выпивают бутылку
 inline constexpr float kNeedWarnLeadSec = 120.0f;
-inline constexpr float kFoodWarnAt  = kFoodDrainPerSec  * kNeedWarnLeadSec;  // 11.4
-inline constexpr float kWaterWarnAt = kWaterDrainPerSec * kNeedWarnLeadSec;  // 17.2
-inline constexpr float kSleepWarnAt = kSleepDrainPerSec * kNeedWarnLeadSec;  //  5.7
+// 11.4
+inline constexpr float kFoodWarnAt  = kFoodDrainPerSec  * kNeedWarnLeadSec;
+// 17.2
+inline constexpr float kWaterWarnAt = kWaterDrainPerSec * kNeedWarnLeadSec;
+//  5.7
+inline constexpr float kSleepWarnAt = kSleepDrainPerSec * kNeedWarnLeadSec;
 // Давление растёт темпом траты своего запаса (вода → моча, еда → кал), пока запас не пуст
-inline constexpr float kPeeWarnAt = kNeedMax - kWaterDrainPerSec * kNeedWarnLeadSec; // 82.8
-inline constexpr float kPooWarnAt = kNeedMax - kFoodDrainPerSec * kNeedWarnLeadSec;  // 88.6
+// 82.8
+inline constexpr float kPeeWarnAt = kNeedMax - kWaterDrainPerSec * kNeedWarnLeadSec;
+// 88.6
+inline constexpr float kPooWarnAt = kNeedMax - kFoodDrainPerSec * kNeedWarnLeadSec;
 
 // За последним каналом; каст законен — enum на uint8_t вмещает любой байт
 inline constexpr DamageChannel kAttritionChannel =
@@ -85,7 +93,8 @@ enum NeedBit : std::uint8_t {
 };
 
 struct NeedsTick {
-    std::uint32_t puddles = 0;    // субвокселей мочи невольного слива этим шагом — у ЛЮБОГО тела
+    // субвокселей мочи невольного слива этим шагом — у ЛЮБОГО тела
+    std::uint32_t puddles = 0;
     std::uint32_t bodies = 0;
     std::uint32_t crowdKilled = 0;
 };
@@ -141,12 +150,14 @@ bool effect_land_needs(Registry& reg, NpcPool& pool, Entity e, NpcId id,
                        std::int16_t* hpDeltaOut = nullptr);
 
 struct SatisfyResult {
-    float gained = 0.0f;    // очков легло на бар (или снято с давлений)
+    // очков легло на бар (или снято с давлений)
+    float gained = 0.0f;
     float relievedPee = 0.0f;
-    bool served = false;    // этот глагол клок нужд обслуживает
+    // этот глагол клок нужд обслуживает
+    bool served = false;
 };
 SatisfyResult needs_satisfy(Needs& n, VerbId verb, float amount);
 
 float needs_body_total(VerbId verb);
 
-} // namespace giga::game
+}

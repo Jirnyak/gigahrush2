@@ -235,4 +235,4 @@ BasisTranscodeStats basis_transcode(const float* pcm, std::size_t samples,
     return stats;
 }
 
-} // namespace giga::audio
+}

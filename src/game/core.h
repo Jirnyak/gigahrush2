@@ -266,4 +266,4 @@ std::uint32_t core_geometry_changed(Core& core, GeomWriter who, LayerId layer,
                                     const std::vector<std::uint32_t>& cells,
                                     std::uint32_t seed, GeomDebtMs* ms = nullptr);
 
-} // namespace giga::game
+}

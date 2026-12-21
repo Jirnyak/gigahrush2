@@ -99,4 +99,4 @@ inline std::FILE* fopen_utf8(const char* utf8Path, const char* mode) {
     return utf8Path ? fopen_utf8(std::string(utf8Path), mode) : nullptr;
 }
 
-} // namespace giga::gpu
+}

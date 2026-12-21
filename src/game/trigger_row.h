@@ -38,4 +38,4 @@ struct TriggerRow {
 };
 GIGA_ROW_BYTES(TriggerRow, 64);
 
-} // namespace giga::game
+}

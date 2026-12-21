@@ -59,4 +59,4 @@ RideResult cabin_arrive(Registry& reg, NpcPool& pool, FloorColumn& floors,
                         std::uint32_t* outMovedWritten = nullptr,
                         NoiseField* noise = nullptr);
 
-} // namespace giga::game
+}

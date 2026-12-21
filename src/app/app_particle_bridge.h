@@ -73,4 +73,4 @@ private:
     std::vector<CachedPropInstance> propMergeCache_;
 };
 
-} // namespace giga::app
+}

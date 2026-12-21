@@ -24,4 +24,4 @@ constexpr bool rows_in_enum_order(const Row (&rows)[N], Enum Row::*key) {
                          "Поправь порядок строк, а не это утверждение.");      \
     static_assert(true, "") /* макрос требует ';' на месте вызова */
 
-} // namespace giga
+}

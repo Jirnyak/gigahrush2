@@ -15,12 +15,12 @@ struct Doors;
 struct FloorRooms;
 struct ItemInstances;
 class RebakeScheduler;
-} // namespace game
-} // namespace giga
+}
+}
 
 namespace giga::app {
 
 void npc_title(const game::NpcPool& pool, game::NpcId id, char* out,
                std::size_t cap);
 
-} // namespace giga::app
+}

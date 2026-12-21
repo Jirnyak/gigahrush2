@@ -28,7 +28,7 @@ std::uint16_t resolved_height_mm(std::uint16_t stored) {
     return stored != 0 ? stored : kDefaultHeightMm;
 }
 
-} // namespace
+}
 
 float body_half_height(std::uint16_t height_mm) {
     return resolved_height_mm(height_mm) * 0.001f * 0.5f;
@@ -150,4 +150,4 @@ void fold_back(Registry& reg, NpcPool& pool, const NpcRef& ref, Entity e) {
 }
 
 
-} // namespace giga::game
+}

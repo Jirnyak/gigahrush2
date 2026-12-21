@@ -91,4 +91,4 @@ void place_near(const FloorPlace& p, const vec3& at, float radiusM, std::uint16_
     }
 }
 
-} // namespace giga::game
+}

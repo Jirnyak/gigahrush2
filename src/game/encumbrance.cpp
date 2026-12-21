@@ -64,11 +64,13 @@ struct EncumbranceEffect {
 
 static EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t capacityG) {
     EncumbranceEffect out;
-    if (capacityG == 0) return out; // no budget known: no penalty, not an infinite one
+    // no budget known: no penalty, not an infinite one
+    if (capacityG == 0) return out;
 
     const float ratio = static_cast<float>(carriedG) / static_cast<float>(capacityG);
 
-    if (ratio <= 1.0f) return out; // inside the free band: nothing else applies
+    // inside the free band: nothing else applies
+    if (ratio <= 1.0f) return out;
     out.overloaded = true;
 
     float scale = 1.0f / ratio;
@@ -232,4 +234,4 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
     return out;
 }
 
-} // namespace giga::game
+}

@@ -10,4 +10,4 @@ inline constexpr float kWishMinLen = 1e-4f;
 void controller_step(Registry& reg, float dt,
                      const GravityField* gravity = nullptr);
 
-} // namespace giga
+}

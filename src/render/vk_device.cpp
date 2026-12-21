@@ -173,7 +173,7 @@ int score_device(const VkPhysicalDeviceProperties& p) {
     return s;
 }
 
-} // namespace
+}
 
 bool VulkanDevice::init(SDL_Window* window, bool enableValidation) {
     if (instance != VK_NULL_HANDLE) destroy();
@@ -730,4 +730,4 @@ void write_device_report(const VulkanDevice& dev, const char* when) {
                          / static_cast<double>(limit));
 }
 
-} // namespace giga::gpu
+}

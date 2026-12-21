@@ -12,4 +12,4 @@ inline constexpr std::size_t kBeastWordFoeTick = 2;
 
 void beast_think(BrainCtx& ctx, BrainSelf& self);
 
-} // namespace giga::game
+}

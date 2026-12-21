@@ -20,4 +20,4 @@ std::uint32_t door_crowd_step(World& w, Doors& doors, Registry& reg,
                               std::vector<std::uint32_t>& dirty,
                               NoiseField* noise = nullptr);
 
-} // namespace giga::game
+}

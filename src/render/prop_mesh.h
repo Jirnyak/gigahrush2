@@ -22,11 +22,14 @@ inline constexpr std::uint16_t kNoGlowSlot = 0xFFFFu;
 
 // Зеркало PropInstance в cull.comp (четыре vec4 std430) и атрибутов экземпляра в prop.vert
 struct PropInstance {
-    vec3    origin;    // world-space CENTRE of the unit mesh
+    // world-space CENTRE of the unit mesh
+    vec3    origin;
     // Четвёртая лейна первого vec4: без неё rot съехал бы с 16-байтной границы vec4 в cull.comp
     std::uint32_t seed = 0;
-    quat    rot;       // orientation, applied after `scale` (identity = authored axes)
-    vec3    color;     // display-referred RGB (prop.frag gamma-expands it)
+    // orientation, applied after `scale` (identity = authored axes)
+    quat    rot;
+    // display-referred RGB (prop.frag gamma-expands it)
+    vec3    color;
     uint8_t matId = 0;
     uint8_t flags = 0;
     std::uint16_t lightSlot = kNoGlowSlot;
@@ -96,4 +99,4 @@ static_assert(kPropShapeCount == kMeshProceduralCount &&
 
 bool build_catalog_mega_buffers(const VulkanDevice& dev, PropMeshCatalog& out);
 
-} // namespace giga::gpu
+}

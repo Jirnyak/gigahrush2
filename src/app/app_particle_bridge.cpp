@@ -191,4 +191,4 @@ void ParticleBridgeState::upload_cloths(gpu::VerletPass& verletPass,
         static_cast<std::uint32_t>(clothsScratch_.size()));
 }
 
-} // namespace giga::app
+}

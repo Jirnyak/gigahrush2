@@ -229,7 +229,7 @@ void spawn_beast(AnomalyCall& a, float radius) {
     }
 }
 
-} // namespace
+}
 
 void samosbor_act(AnomalyCall& a) {
     const float radius = wave_radius(a);
@@ -240,4 +240,4 @@ void samosbor_act(AnomalyCall& a) {
     spawn_beast(a, radius);
 }
 
-} // namespace giga::game
+}

@@ -40,10 +40,14 @@ std::uint32_t xp_for_level(std::uint8_t level);
 inline constexpr std::size_t kPerkWords = 12;
 
 struct RpgStats {
-    std::uint32_t xp = 0;          // 0  toward the NEXT level, not cumulative
-    std::uint16_t psi = 100;       // 4  current; max is derived
-    std::uint8_t level = 1;        // 6
-    std::uint8_t attrPoints = 0;   // 7  unspent
+    // 0  toward the NEXT level, not cumulative
+    std::uint32_t xp = 0;
+    // 4  current; max is derived
+    std::uint16_t psi = 100;
+    // 6
+    std::uint8_t level = 1;
+    // 7  unspent
+    std::uint8_t attrPoints = 0;
     std::uint8_t attr[kAttrCount] = {kAttrBase, kAttrBase, kAttrBase, kAttrBase,
                                      kAttrBase, kAttrBase, kAttrBase, kAttrBase};
     std::uint32_t perks[kPerkWords] = {};
@@ -128,7 +132,8 @@ std::uint16_t heavy_cooldown_e3(std::uint16_t heavyE3, std::uint16_t baseCooldow
 std::uint32_t xp_for_npc_kill(const RpgStats& victim);
 
 struct XpAward {
-    std::uint32_t granted = 0;      // after the INT multiplier
+    // after the INT multiplier
+    std::uint32_t granted = 0;
     std::uint8_t levelsGained = 0;
     std::uint8_t newLevel = 1;
     bool atCap = false;
@@ -139,4 +144,4 @@ XpAward award_xp(RpgStats& r, std::uint32_t amount, std::uint16_t xpE3,
 
 bool spend_attr_point(RpgStats& r, Attr a, std::int16_t* hp = nullptr);
 
-} // namespace giga::game
+}

@@ -1017,7 +1017,8 @@ int main(int argc, char** argv) {
                             : (shell.screen == AppScreen::RunOver ? "run_over"
                                                                   : "menu")));
         if (reg.valid(player)) activeLayer = reg.get<Transform>(player).layer;
-        project_god_onto_body(); // Б4: тело могло смениться с прошлого кадра
+        // Б4: тело могло смениться с прошлого кадра
+        project_god_onto_body();
         bool propPassNeedsRebuild = false;
 
         const auto pay_shell_debt = [&](CarveTiming* t = nullptr) {
@@ -1149,7 +1150,8 @@ int main(int argc, char** argv) {
             if (mediumLayer != activeLayer) {
                 mediumLayer = activeLayer;
                 mediumPass.clear_live();
-                big_judge_reset(); // очередь дел указывала в уехавший этаж
+                // очередь дел указывала в уехавший этаж
+                big_judge_reset();
                 mediumSubstepsDone = simTick / 4;
                 {
                     World& mw = stack.layer(activeLayer);

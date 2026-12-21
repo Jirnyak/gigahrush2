@@ -173,4 +173,4 @@ private:
     FieldSlots slots_;
 };
 
-} // namespace giga
+}

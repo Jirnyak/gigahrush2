@@ -132,4 +132,4 @@ private:
     game::GamepadAxes poll_gamepad() const;
 };
 
-} // namespace giga
+}

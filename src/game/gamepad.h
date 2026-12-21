@@ -20,23 +20,36 @@ inline constexpr float kRefWalkSpeed = kRunSpeedMps;
 inline constexpr float kGamepadLookSpeed = kRefWalkSpeed / kCellSize;
 
 struct GamepadAxes {
-    float moveX = 0.0f;    // левый стик: + вправо,  [-1, 1]
-    float moveY = 0.0f;    // левый стик: + ВНИЗ,    [-1, 1]
-    float lookX = 0.0f;    // правый стик: + вправо, [-1, 1]
-    float lookY = 0.0f;    // правый стик: + ВНИЗ,   [-1, 1]
-    float triggerL = 0.0f; // левый триггер,  [0, 1]
-    float triggerR = 0.0f; // правый триггер, [0, 1]
-    bool ascend = false;   // вертикаль полёта вверх (RB / крестовина вверх)
-    bool descend = false;  // вертикаль полёта вниз  (LB / крестовина вниз)
+    // левый стик: + вправо,  [-1, 1]
+    float moveX = 0.0f;
+    // левый стик: + ВНИЗ,    [-1, 1]
+    float moveY = 0.0f;
+    // правый стик: + вправо, [-1, 1]
+    float lookX = 0.0f;
+    // правый стик: + ВНИЗ,   [-1, 1]
+    float lookY = 0.0f;
+    // левый триггер,  [0, 1]
+    float triggerL = 0.0f;
+    // правый триггер, [0, 1]
+    float triggerR = 0.0f;
+    // вертикаль полёта вверх (RB / крестовина вверх)
+    bool ascend = false;
+    // вертикаль полёта вниз  (LB / крестовина вниз)
+    bool descend = false;
 };
 
 // Намерение, снятое с осей за один тик.
 struct GamepadIntent {
-    vec3 wishDir{0, 0, 0};   // вклад в движение (вперёд, вправо, вверх), каждый [-1, 1]
-    float yawDelta = 0.0f;   // радианы за тик, знак МЫШИНЫЙ: вычитается из yaw
-    float pitchDelta = 0.0f; // то же для pitch
-    bool handL = false;      // левый триггер  -> ЛЕВАЯ рука  (ЛКМ, [two-hands.md])
-    bool handR = false;      // правый триггер -> ПРАВАЯ рука (ПКМ)
+    // вклад в движение (вперёд, вправо, вверх), каждый [-1, 1]
+    vec3 wishDir{0, 0, 0};
+    // радианы за тик, знак МЫШИНЫЙ: вычитается из yaw
+    float yawDelta = 0.0f;
+    // то же для pitch
+    float pitchDelta = 0.0f;
+    // левый триггер  -> ЛЕВАЯ рука  (ЛКМ, [two-hands.md])
+    bool handL = false;
+    // правый триггер -> ПРАВАЯ рука (ПКМ)
+    bool handR = false;
 };
 
 constexpr float gamepad_deadzone(float v, float deadzone) {
@@ -77,4 +90,4 @@ inline GamepadIntent gamepad_fold(const GamepadAxes& ax, bool fly,
     return out;
 }
 
-} // namespace giga::game
+}

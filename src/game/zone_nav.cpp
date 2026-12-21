@@ -12,7 +12,8 @@
 namespace giga::game {
 namespace {
 
-inline constexpr int kZoneCliffCheckCells = 8; // макс. глубина обрыва 16 м (штраф <= 448 << kZoneUnreachable)
+// макс. глубина обрыва 16 м (штраф <= 448 << kZoneUnreachable)
+inline constexpr int kZoneCliffCheckCells = 8;
 
 struct ZonePairEdge {
     std::uint32_t pair;
@@ -88,7 +89,8 @@ bool sector_connected_without(const ZoneGraph& g,
                               std::vector<std::uint32_t>& stamp,
                               std::uint32_t& curStamp,
                               std::vector<std::uint32_t>& bfsQ) {
-    if (verts.size() <= 2u) return verts.size() == 2u; // 1 оставшаяся вершина всегда связна
+    // 1 оставшаяся вершина всегда связна
+    if (verts.size() <= 2u) return verts.size() == 2u;
     std::uint32_t start = UINT32_MAX;
     for (std::uint32_t u : verts) {
         if (u != dropV) {
@@ -553,7 +555,7 @@ void bake_zone_home(const FloorRooms& fr, const ZonePartition& part,
     flood_toward(out.home.data(), q, next, part.at.data(), stand);
 }
 
-} // namespace
+}
 
 RoomId ZonePartition::cell(int x, int y, int z) const {
     if (at.size() < kMacroCells) return kNoRoom;
@@ -617,7 +619,8 @@ static void bake_zone_graph(const ZonePartition& part, const StandField& stand, 
         part.at.size() < kMacroCells)
         return;
     // Кап u16 как у RoomId: зона 65536 молча свернулась бы в 0 = kNoRoom
-    if (zones >= kZoneUnreachable) return; // не бейкуем ложь; вызывающий увидит !built()
+    // не бейкуем ложь; вызывающий увидит !built()
+    if (zones >= kZoneUnreachable) return;
     out.zones = static_cast<std::uint32_t>(zones);
 
     std::vector<ZonePairEdge> pairs;
@@ -973,7 +976,8 @@ static RoomId zone_next(const ZoneGraph& g, const ZoneDist& dist, RoomId from,
 
     // Случай 2: разные секторы -> сначала проверяем достижимость на графе секторов.
     const std::uint16_t sd = dist.sector_dist(sA, sB);
-    if (sd == kZoneUnreachable) return kNoRoom; // другая компонента связности
+    // другая компонента связности
+    if (sd == kZoneUnreachable) return kNoRoom;
 
     // 2a. Переходим напрямую в соседний сектор только если вес ребра укладывается
     //     в кратчайший секторный бюджет (не прыгаем в обрыв мимо дешёвого портала).
@@ -1095,7 +1099,8 @@ static void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g, const 
     std::uint32_t planes = 0;
     for (std::uint32_t z = 0; z < Z; ++z)
         if (g.degree(z) > planes) planes = g.degree(z);
-    if (planes == 0) return; // граф без рёбер — вести некуда
+    // граф без рёбер — вести некуда
+    if (planes == 0) return;
     out.planes = planes;
     out.dir.assign(static_cast<std::size_t>(planes) * kMacroCells, kZoneFlowNone);
 
@@ -1336,14 +1341,17 @@ RoomId zone_pick_near(const ZoneNav& zn, RoomId from, std::uint32_t salt,
     const std::uint32_t fromIdx = static_cast<std::uint32_t>(from) - 1u;
     if (fromIdx >= zn.graph.zones) return kNoRoom;
 
-    constexpr std::uint32_t kZoneWalkSalt = 0x7A6F6E65u; // "zone"
+    // "zone"
+    constexpr std::uint32_t kZoneWalkSalt = 0x7A6F6E65u;
 
     RoomId at = from;
-    RoomId last = kNoRoom; // последняя зона, ОТЛИЧНАЯ от стартовой
+    // последняя зона, ОТЛИЧНАЯ от стартовой
+    RoomId last = kNoRoom;
     for (std::uint16_t step = 0; step < legZones; ++step) {
         const std::uint32_t idx = static_cast<std::uint32_t>(at) - 1u;
         const std::uint32_t deg = zn.graph.degree(idx);
-        if (deg == 0) break; // тупик: дальше идти нечем
+        // тупик: дальше идти нечем
+        if (deg == 0) break;
         // Шаг зависит от НОМЕРА ШАГА, а не только от соли: иначе блуждание из
         // одной зоны с одной солью топталось бы по одному ребру туда-обратно.
         const std::uint32_t h = hash3(salt, step, kZoneWalkSalt);
@@ -1389,7 +1397,8 @@ std::uint8_t zone_walk_dir(const ZoneNav& zn, RoomId myZone, RoomId target,
     // перестаёт быть ступенькой, и честнее отказать, чем вести тело в уступ.
     for (int guard = 0; guard <= kSubDim; ++guard) {
         if (d >= kZoneFlowHome) return kZoneFlowNone;
-        if (gravityAxis < 0 || gravityAxis > 2 || (d >> 1) != gravityAxis) return step(d); // ходьба тратит
+        // ходьба тратит
+        if (gravityAxis < 0 || gravityAxis > 2 || (d >> 1) != gravityAxis) return step(d);
         const int nx = wrap_macro(x + nav::kNavDir[d][0]);
         const int ny = wrap_macro(y + nav::kNavDir[d][1]);
         const int nz = wrap_macro(z + nav::kNavDir[d][2]);
@@ -1409,4 +1418,4 @@ std::uint8_t zone_walk_dir(const ZoneNav& zn, RoomId myZone, RoomId target,
     return kZoneFlowNone;
 }
 
-} // namespace giga::game
+}

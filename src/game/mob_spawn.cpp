@@ -33,12 +33,18 @@ namespace {
 vec3 tier_color(std::uint8_t tier, std::uint32_t jitterKey) {
     constexpr std::size_t kHues = 6;
     static const vec3 kTierHue[kHues] = {
-        {0.30f, 0.26f, 0.22f}, // Trash  — near-black; chaff should barely register
-        {0.42f, 0.30f, 0.18f}, // Light  — dark olive
-        {0.56f, 0.26f, 0.15f}, // Medium — dark rust
-        {0.68f, 0.14f, 0.13f}, // Heavy  — deep blood
-        {0.90f, 0.31f, 0.36f}, // Elite  — signal red
-        {1.00f, 0.58f, 0.52f}, // Boss   — red-shifted near-white, unmistakable
+        // Trash  — near-black; chaff should barely register
+        {0.30f, 0.26f, 0.22f},
+        // Light  — dark olive
+        {0.42f, 0.30f, 0.18f},
+        // Medium — dark rust
+        {0.56f, 0.26f, 0.15f},
+        // Heavy  — deep blood
+        {0.68f, 0.14f, 0.13f},
+        // Elite  — signal red
+        {0.90f, 0.31f, 0.36f},
+        // Boss   — red-shifted near-white, unmistakable
+        {1.00f, 0.58f, 0.52f},
     };
     vec3 c = kTierHue[static_cast<std::size_t>(tier) * kHues / 256u];
     std::uint32_t h = hash_u32(jitterKey);
@@ -154,7 +160,7 @@ Entity emplace_mob(Registry& reg, LayerId layer, MobKind kind,
     return e;
 }
 
-} // namespace
+}
 
 EmbodyCensus embody_points(Registry& reg, NpcPool* pool, const FloorRooms* rooms,
                            const World& world, LayerId layer,
@@ -285,4 +291,4 @@ EmbodyCensus embody_points(Registry& reg, NpcPool* pool, const FloorRooms* rooms
     return census;
 }
 
-} // namespace giga::game
+}

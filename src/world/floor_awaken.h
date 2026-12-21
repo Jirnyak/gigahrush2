@@ -9,9 +9,11 @@
 namespace giga {
 
 struct FloorAwakenStats {
-    std::size_t paged = 0;   // страниц было на входе
+    // страниц было на входе
+    std::size_t paged = 0;
     std::size_t settled = 0;
-    std::size_t mobile = 0;  // клеток с материей, которую автомат может двинуть
+    // клеток с материей, которую автомат может двинуть
+    std::size_t mobile = 0;
     double ms = 0.0;
 };
 
@@ -20,8 +22,10 @@ struct FloorAwakenStats {
 FloorAwakenStats floor_awaken(World& w);
 
 struct MaskAuditStats {
-    std::size_t loose = 0;         // атомов подвижной твёрдой материи
-    std::size_t loose_unlaid = 0;  // из них без бита: летит или не улеглось
+    // атомов подвижной твёрдой материи
+    std::size_t loose = 0;
+    // из них без бита: летит или не улеглось
+    std::size_t loose_unlaid = 0;
     std::size_t loose_unlaid_supported = 0;
     // НАРУШЕНИЕ: бит над не-твёрдым (воздух, жидкость, газ) — в страничной
     // клетке по материалу атома, в бесстраничной по её типу.
@@ -44,8 +48,10 @@ std::size_t open_frontier_cube(World& w, std::uint32_t ci,
                                std::vector<std::uint32_t>* opened);
 
 struct FloorFrontierStats {
-    std::size_t sources = 0; // клеток с подвижной материей (не полная статика)
-    std::size_t pages = 0;   // страниц раскрыто
+    // клеток с подвижной материей (не полная статика)
+    std::size_t sources = 0;
+    // страниц раскрыто
+    std::size_t pages = 0;
     double ms = 0.0;
 };
 
@@ -66,9 +72,12 @@ static_assert(kHoldGridCells == 4096u, "держ-решётка 16^3 = 4096 ба
 inline constexpr std::size_t kCollapseCellsPerSubstep = 2048u;
 
 struct PageCollapseStats {
-    std::size_t scanned = 0;        // клеток пройдено курсором
-    std::size_t heldSkipped = 0;    // пропущено по держ-решётке 16³
-    std::size_t matCollapsed = 0;   // схлопнуто однородных страниц sub_material
+    // клеток пройдено курсором
+    std::size_t scanned = 0;
+    // пропущено по держ-решётке 16³
+    std::size_t heldSkipped = 0;
+    // схлопнуто однородных страниц sub_material
+    std::size_t matCollapsed = 0;
 };
 
 // Индекс блока 8³ в держ-решётке 16³ для клетки `ci`.
@@ -91,4 +100,4 @@ PageCollapseStats collapse_uniform_cursor_step(
     const std::uint8_t* holdGrid, std::vector<std::uint64_t>* frontierDoneBits,
     std::vector<std::uint32_t>& collapsedOut);
 
-} // namespace giga
+}

@@ -404,7 +404,7 @@ std::uint32_t roll_world_seed(const SaveBridgeCtx& ctx) {
                     hash_u32(static_cast<std::uint32_t>(t >> 32)));
 }
 
-} // namespace
+}
 
 void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
                       bool enterPlaying) {

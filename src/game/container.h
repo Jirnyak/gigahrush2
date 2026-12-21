@@ -17,7 +17,8 @@ struct NoiseField;
 
 struct Container {
     Inventory inv{};
-    std::uint8_t kind = 0;      // ContainerKind
+    // ContainerKind
+    std::uint8_t kind = 0;
     bool opened = false;
 };
 
@@ -42,4 +43,4 @@ std::uint16_t container_put(Registry& reg, Entity box, ItemSlot& from,
                             std::uint16_t want, EventBus* bus = nullptr,
                             NoiseField* noise = nullptr);
 
-} // namespace giga::game
+}

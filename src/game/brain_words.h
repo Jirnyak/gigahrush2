@@ -22,6 +22,6 @@ inline void word_f32_set(BrainWords& b, std::size_t i, float v) {
     b.w[i] = std::bit_cast<std::uint32_t>(v);
 }
 
-} // namespace giga::game
+}
 
 GIGA_ROW_BYTES(giga::game::BrainWords, 64);

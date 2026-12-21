@@ -18,9 +18,11 @@ namespace giga::gpu {
 
 namespace {
 
-constexpr std::uint32_t kMaxShotDim = 16384u; // <= 1 GiB staging, < 2 GiB PNG IDAT
+// <= 1 GiB staging, < 2 GiB PNG IDAT
+constexpr std::uint32_t kMaxShotDim = 16384u;
 constexpr std::size_t kMaxStoredBlock = 65535u;
-constexpr std::size_t kAdlerNMax = 5552u; // макс. байт без переполнения u32 (RFC 1950)
+// макс. байт без переполнения u32 (RFC 1950)
+constexpr std::size_t kAdlerNMax = 5552u;
 
 constexpr std::array<std::uint32_t, 256> make_crc32_table() {
     std::array<std::uint32_t, 256> t{};

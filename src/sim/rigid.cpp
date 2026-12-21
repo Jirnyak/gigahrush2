@@ -62,7 +62,8 @@ vec3 safe_wrap_pos(const vec3& p) {
 struct SphereContact {
     vec3 n{0.0f, 0.0f, 1.0f};
     float depth = -1.0f;
-    CellType mat = 0; // материал клетки контакта — вторая половина мат-пары
+    // материал клетки контакта — вторая половина мат-пары
+    CellType mat = 0;
 };
 
 SphereContact sphere_deepest_contact(const World& world, vec3 pos, float r) {
@@ -164,7 +165,8 @@ constexpr int kSuspendQuietTicks = kSleepAfter;
 
 constexpr float kRollCrr = 0.03f;
 
-constexpr float kSpinDamp = 3.0f; // 1/с
+// 1/с
+constexpr float kSpinDamp = 3.0f;
 
 // Гаусс-Зейдель в худшем порядке двигает импульс на звено за проход: 8 ≥ звеньев тела
 constexpr int kJointIters = 8;
@@ -172,16 +174,20 @@ constexpr float kJointBias = 0.2f;
 
 struct BinRun {
     std::uint64_t key;
-    std::uint32_t lo, hi; // [lo, hi) в entries соответствующего CellBins
-    int cx, cy, cz;       // клетка (wrap), для ключей соседей
+    // [lo, hi) в entries соответствующего CellBins
+    std::uint32_t lo, hi;
+    // клетка (wrap), для ключей соседей
+    int cx, cy, cz;
     LayerId layer;
-    bool awake;           // есть ли бодрое тело (снимок начала тика)
+    // есть ли бодрое тело (снимок начала тика)
+    bool awake;
 };
 
 struct AgentForm {
     vec3 off[2];
     float r;
-    float bound; // радиус ограничивающей сферы — брод-фаза
+    // радиус ограничивающей сферы — брод-фаза
+    float bound;
 };
 
 AgentForm agent_form(vec3 half) {
@@ -219,7 +225,7 @@ void motor_drive(const Anchor& a, const Transform& tr, vec3 carrierV, float left
     motor_push(rb.w, motor_want(turn, left, spinAccel, kMotorSpeedMps / rb.radius), spinAccel, h);
 }
 
-} // namespace
+}
 
 void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     if (dt == 0.0f) return;
@@ -311,7 +317,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         const bool bKinematic =
             rbB && (held_rigid(jl.b) || rbB->asleep ||
                     rbB->suspended);
-        if (aKinematic && (bKinematic || !rbB)) return; // двигать нечего
+        // двигать нечего
+        if (aKinematic && (bKinematic || !rbB)) return;
         const float imA = aKinematic ? 0.0f : ra.invMass;
         const float iiA = aKinematic ? 0.0f : ra.invInertia;
         const float imB = !rbB ? 0.0f : (bKinematic ? 0.0f : rbB->invMass);
@@ -325,7 +332,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             rcB = quat_rotate(tb->q, jl.anchorB);
             pb = tb->pos + rcB;
         } else {
-            pb = jl.anchorB; // мировой якорь (подвес)
+            // мировой якорь (подвес)
+            pb = jl.anchorB;
         }
         // Кратчайший вектор ТОРА от a к b — линк через шов не рвётся.
         const vec3 d = wrap_delta3(pa, pb, kWorldExtent);
@@ -345,7 +353,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                     const vec3 rxB = cross(rcB, n);
                     k += imB + iiB * dot(rxB, rxB);
                 }
-                if (k < 1e-9f) continue; // обе стороны кинематичны
+                // обе стороны кинематичны
+                if (k < 1e-9f) continue;
                 const float j = -vRel / k;
                 va.v += n * (-j * imA);
                 ra.w += cross(rcA, n * (-j)) * iiA;
@@ -361,12 +370,14 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         if (dist < 1e-4f) return;
         const vec3 dir = d * (1.0f / dist);
         const float C = dist - jl.restLen;
-        if (jl.rope && C <= 0.0f) return; // верёвка не толкает
+        // верёвка не толкает
+        if (jl.rope && C <= 0.0f) return;
 
         const vec3 vpA = va.v + cross(ra.w, rcA);
         const vec3 vpB =
             rbB ? vb->v + cross(rbB->w, rcB) : vec3{0.0f, 0.0f, 0.0f};
-        const float vRel = dot(vpB - vpA, dir); // >0 — растягивается
+        // >0 — растягивается
+        const float vRel = dot(vpB - vpA, dir);
         const vec3 rxA = cross(rcA, dir);
         const float kA = imA + iiA * dot(rxA, rxA);
         float kB = 0.0f;
@@ -374,7 +385,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             const vec3 rxB = cross(rcB, dir);
             kB = imB + iiB * dot(rxB, rxB);
         }
-        if (kA + kB < 1e-9f) return; // обе стороны кинематичны/мировые
+        // обе стороны кинематичны/мировые
+        if (kA + kB < 1e-9f) return;
         const float j = -(vRel + kJointBias * C / h) / (kA + kB);
         // j<0 при растяжении: B тянется к A, A — к B.
         va.v += dir * (-j * imA);
@@ -479,13 +491,17 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     };
 
     struct ChainContact {
-        Entity a;      // entt::null — мир
+        // entt::null — мир
+        Entity a;
         Entity b;
-        vec3 offA;     // центр контактной сферы A в осях A (у мира не нужен)
+        // центр контактной сферы A в осях A (у мира не нужен)
+        vec3 offA;
         float rA;
-        vec3 offB;     // центр контактной сферы B в осях B
+        // центр контактной сферы B в осях B
+        vec3 offB;
         float rB;
-        vec3 n;        // от A к B
+        // от A к B
+        vec3 n;
         float mu;
     };
     static thread_local std::vector<ChainContact> chainContacts;
@@ -531,7 +547,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 const float d2 = dot(d, d);
                 if (d2 >= rSum * rSum || d2 < 1e-8f) continue;
                 const float dist = std::sqrt(d2);
-                const vec3 n = d * (1.0f / dist); // A → B
+                // A → B
+                const vec3 n = d * (1.0f / dist);
                 const float depth = rSum - dist;
 
                 if (rbA.suspended) {
@@ -640,7 +657,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 rP = form->r[i];
             }
             for (int j = 0; j < 2; ++j) {
-                const vec3 d = dPG + ag.off[j] - offP; // проп → сфера агента
+                // проп → сфера агента
+                const vec3 d = dPG + ag.off[j] - offP;
                 const float rSum = rP + ag.r;
                 const float d2 = dot(d, d);
                 if (d2 >= rSum * rSum || d2 < 1e-8f) continue;
@@ -823,11 +841,14 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 const Velocity* cv = reg.try_get<const Velocity>(a.to);
                 heldView.get<Velocity>(e).v =
                     clamp_vec_mag(cv != nullptr ? cv->v : vec3{0.0f, 0.0f, 0.0f}, kMaxLinSpeed);
-                rb.w = vec3{0.0f, 0.0f, 0.0f}; // в руках не крутится
+                // в руках не крутится
+                rb.w = vec3{0.0f, 0.0f, 0.0f};
             }
-            rb.asleep = false; // кинематика жива для линков
+            // кинематика жива для линков
+            rb.asleep = false;
             rb.sleepTicks = 0;
-            rb.quietTicks = 0; // несомое тело никогда не копит тишину для F2
+            // несомое тело никогда не копит тишину для F2
+            rb.quietTicks = 0;
             if (rb.suspended) {
                 rb.suspended = false;
                 ++stats.unsuspCarry;
@@ -863,7 +884,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     chainNodes.clear();
     for (auto le : links) {
         const JointLink& jl = links.get<const JointLink>(le);
-        if (jl.a == entt::null || jl.b == entt::null) continue; // мировой якорь
+        // мировой якорь
+        if (jl.a == entt::null || jl.b == entt::null) continue;
         if (!reg.valid(jl.a) || !reg.valid(jl.b)) continue;
         if (!reg.all_of<RigidBody>(jl.a) || !reg.all_of<RigidBody>(jl.b))
             continue;
@@ -904,7 +926,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         static const PresenceId kRagdollPresence = presence_register({
             "ragdolls:chains",
             PresenceLevel::kFull,
-            PresenceClass::kFreeze, // не считается вовсе; гейт — дайджест
+            // не считается вовсе; гейт — дайджест
+            PresenceClass::kFreeze,
             2.0f,
             17.9f,
             "matwej.md §17.2: кривая стенда (решётка 0.7 м, худшая плотность) "
@@ -956,21 +979,25 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         auto root_of = [](const RigidBody& rb) {
             return static_cast<Entity>(rb.chain - 1u);
         };
-        for (Entity e : chainNodes) { // A — решение, в ГОЛОС, не в бит
+        // A — решение, в ГОЛОС, не в бит
+        for (Entity e : chainNodes) {
             RigidBody& rb = reg.get<RigidBody>(e);
             if (rb.chain != static_cast<std::uint32_t>(e) + 1u) continue;
             const bool inBubble = std::binary_search(
                 bubbleRoots.begin(), bubbleRoots.end(), e);
             rb.suspendVote = !inBubble && is_ready(e, rb);
         }
-        for (Entity e : chainNodes) { // B — единогласие
+        // B — единогласие
+        for (Entity e : chainNodes) {
             const RigidBody& rb = reg.get<RigidBody>(e);
             if (rb.chain == static_cast<std::uint32_t>(e) + 1u) continue;
             RigidBody& root = reg.get<RigidBody>(root_of(rb));
-            if (!root.suspendVote) continue; // уже погашен — не тратить пробу
+            // уже погашен — не тратить пробу
+            if (!root.suspendVote) continue;
             if (!is_ready(e, rb)) root.suspendVote = false;
         }
-        for (Entity e : chainNodes) { // C — трансляция голоса в бит
+        // C — трансляция голоса в бит
+        for (Entity e : chainNodes) {
             RigidBody& rb = reg.get<RigidBody>(e);
             const bool want = reg.get<RigidBody>(root_of(rb)).suspendVote;
             if (rb.suspended == want) continue;
@@ -984,7 +1011,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         static const PresenceId kDebrisPresence = presence_register({
                 "debris:settled",
                 PresenceLevel::kFull,
-                PresenceClass::kFreeze, // класс 1: осевший дебрис не двигается
+                // класс 1: осевший дебрис не двигается
+                PresenceClass::kFreeze,
                 // Бюджет 0.5 мс; верхняя оценка 2.5 мкс/тело (бины rigid +
                 // шаг/сон одиночного тела -> N=200 в радиусе 64 м).
                 0.5f,
@@ -1052,7 +1080,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 ++stats.unsuspBubble;
             }
         }
-        } // if (presence_center_count() != 0)
+        }
     }
     awakeCount = 0;
     for (auto e : view) {
@@ -1087,7 +1115,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     bodyBins.clear();
     binRuns.clear();
     for (auto e : view) {
-        if (held_rigid(e)) continue; // стоящее в цели жёстко пар не порождает
+        // стоящее в цели жёстко пар не порождает
+        if (held_rigid(e)) continue;
         const auto& tr = view.get<const Transform>(e);
         bodyBins.add(cell_bin_key(tr.layer, cell_coord(tr.pos.x),
                                   cell_coord(tr.pos.y), cell_coord(tr.pos.z)),
@@ -1122,7 +1151,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
 
     static thread_local std::vector<std::pair<std::uint32_t, std::uint32_t>>
         runPairs;
-    static thread_local std::vector<Entity> liveLinks; // связи с бодрой стороной
+    // связи с бодрой стороной
+    static thread_local std::vector<Entity> liveLinks;
     runPairs.clear();
     constexpr int kFwd[13][3] = {
         {1, 0, 0},  {-1, 1, 0}, {0, 1, 0},  {1, 1, 0},
@@ -1223,7 +1253,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                         agentPairs.push_back({i, j});
                 }
             }
-    } // if (!agents.empty())
+    }
 
     stats.binsMs = std::chrono::duration<float, std::milli>(
                        std::chrono::steady_clock::now() - statsBinsT0)
@@ -1647,7 +1677,7 @@ float form_from_box(vec3 half, ContactForm& out) {
     return bound;
 }
 
-} // namespace
+}
 
 void rigid_attach_sphere(Registry& reg, Entity e, float radius, float massKg,
                          float restitution, float friction) {
@@ -1708,7 +1738,8 @@ void rigid_attach_box(Registry& reg, Entity e, vec3 half, float massKg,
     const float dy = safeHalf.y * 2.0f;
     const float dz = safeHalf.z * 2.0f;
     RigidBody rb;
-    rb.radius = std::min(bound, kMaxBodyRadius); // ограничивающая сфера — брод-фаза
+    // ограничивающая сфера — брод-фаза
+    rb.radius = std::min(bound, kMaxBodyRadius);
     rb.invMass = 1.0f / m;
     const float boxDenom = m * (dx * dx + dy * dy + dz * dz);
     rb.invInertia = (std::isfinite(boxDenom) && boxDenom > 1e-8f)
@@ -1756,7 +1787,8 @@ std::uint32_t rigid_wake_dirty_cells(Registry& reg, LayerId layer,
         rb.asleep = false;
         rb.sleepTicks = 0;
         rb.suspended = false;
-        rb.quietTicks = 0; // стаж тишины сброшен: тело снова обязан проверить мир
+        // стаж тишины сброшен: тело снова обязан проверить мир
+        rb.quietTicks = 0;
         ++woken;
     }
     return woken;
@@ -1788,4 +1820,4 @@ void impulse_at(Registry& reg, Entity e, const vec3& p, const vec3& at) {
     v->v += p * (1.0f / m->kg);
 }
 
-} // namespace giga
+}

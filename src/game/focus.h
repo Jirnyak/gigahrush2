@@ -17,9 +17,12 @@ namespace giga::game {
 struct Focus {
     enum class What : std::uint8_t { None = 0, Entity, Portal };
     What what = What::None;
-    Entity entity = entt::null;      // What::Entity
-    std::uint32_t portal = kNoPortal; // What::Portal
-    InteractKind kind = InteractKind::Terminal; // строка таблицы (для Entity)
+    // What::Entity
+    Entity entity = entt::null;
+    // What::Portal
+    std::uint32_t portal = kNoPortal;
+    // строка таблицы (для Entity)
+    InteractKind kind = InteractKind::Terminal;
     vec3 pos{0.0f, 0.0f, 0.0f};
     float dist = 0.0f;
     bool valid() const { return what != What::None; }
@@ -32,4 +35,4 @@ Focus focus_pick(const Registry& reg, const World& w, LayerId layer,
 const char* focus_prompt(const Focus& f, const World& w, const Doors& doors,
                          const Registry* reg = nullptr);
 
-} // namespace giga::game
+}

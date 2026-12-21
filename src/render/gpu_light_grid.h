@@ -12,7 +12,8 @@
 
 #ifdef _MSC_VER
 #pragma warning(push)
-#pragma warning(disable: 4324) // structure was padded due to alignment specifier
+// structure was padded due to alignment specifier
+#pragma warning(disable: 4324)
 #endif
 
 namespace giga::gpu {
@@ -22,7 +23,8 @@ static constexpr uint32_t kGridDimX = 64;
 static constexpr uint32_t kGridDimY = 64;
 static constexpr uint32_t kGridDimZ = 64;
 static constexpr float kGridCellMeters = 4.0f;
-static constexpr uint32_t kTotalGridCells = kGridDimX * kGridDimY * kGridDimZ; // 262144
+// 262144
+static constexpr uint32_t kTotalGridCells = kGridDimX * kGridDimY * kGridDimZ;
 static constexpr uint32_t kRootLights = 131072;
 // Слот «не в статик-таблице»: проп, сорванный в RagdollRoll, или лампа,
 // рождённая после постройки таблицы, идут динамическим хвостом.
@@ -50,9 +52,12 @@ static_assert(offsetof(GpuPointLightHeader, pointLightCount) == 0 &&
 
 // Matches PointLight in shaders/light_grid.comp and shaders/volumetric_fog.glsl (std430)
 struct alignas(16) GpuPointLight {
-    vec4 posRadius;      // xyz = world pos (m), w = radius (m)
-    vec4 colorIntensity; // rgb = linear color (0..1), w = effective intensity scale
-    vec4 dirCone;        // xyz = spot direction, w = cos(outer half-angle); w <= -1.5 — омни
+    // xyz = world pos (m), w = radius (m)
+    vec4 posRadius;
+    // rgb = linear color (0..1), w = effective intensity scale
+    vec4 colorIntensity;
+    // xyz = spot direction, w = cos(outer half-angle); w <= -1.5 — омни
+    vec4 dirCone;
                          // w <= -1.5 — сентинель «омни» (см. add_light)
 };
 static_assert(sizeof(GpuPointLight) == 48 && alignof(GpuPointLight) == 16 &&
@@ -66,7 +71,8 @@ static_assert(sizeof(vec4) == 16 &&
 
 static constexpr uint32_t kGridCellBytes = 256;
 static constexpr uint32_t kGridCellSlots =
-    kGridCellBytes / sizeof(uint32_t) - 1; // 63: счётчик + 63 индекса
+    // 63: счётчик + 63 индекса
+    kGridCellBytes / sizeof(uint32_t) - 1;
 struct alignas(16) GpuGridCell {
     uint32_t count = 0;
     uint32_t lightIndices[kGridCellSlots]{};
@@ -80,17 +86,25 @@ static_assert(offsetof(GpuGridCell, count) == 0 &&
 
 static constexpr uint32_t kDynBucketDim = 16;
 static constexpr uint32_t kDynBucketCount =
-    kDynBucketDim * kDynBucketDim * kDynBucketDim; // 4096
-static constexpr uint32_t kDynBucketSlots = 15;    // 16 слов: счётчик + 15 id
+    // 4096
+    kDynBucketDim * kDynBucketDim * kDynBucketDim;
+// 16 слов: счётчик + 15 id
+static constexpr uint32_t kDynBucketSlots = 15;
 static constexpr uint32_t kDynBucketFallback = 0xFFFFFFFFu;
 
 struct alignas(16) GridPush {
-    vec4 gridMin; // xyz = min-угол сетки в мире, w = размер клетки x/z (4.0 м)
-    vec4 gridExt; // xyz = размеры сетки (64,64,64), w = размер клетки y (4.0 м)
-    vec4 params;  // x = activeLightCount, y = wrap period (kWorldExtent); z/w свободны
-    uint32_t genStaticCount = 0; // граница секций: [0..S) статики, [S..N) динамики
-    uint32_t dynBucketDim = 0;   // решётка бакетов динамиков (= kDynBucketDim)
-    uint32_t dynBucketSlots = 0; // слотов на бакет (= kDynBucketSlots)
+    // xyz = min-угол сетки в мире, w = размер клетки x/z (4.0 м)
+    vec4 gridMin;
+    // xyz = размеры сетки (64,64,64), w = размер клетки y (4.0 м)
+    vec4 gridExt;
+    // x = activeLightCount, y = wrap period (kWorldExtent); z/w свободны
+    vec4 params;
+    // граница секций: [0..S) статики, [S..N) динамики
+    uint32_t genStaticCount = 0;
+    // решётка бакетов динамиков (= kDynBucketDim)
+    uint32_t dynBucketDim = 0;
+    // слотов на бакет (= kDynBucketSlots)
+    uint32_t dynBucketSlots = 0;
     uint32_t pad = 0;
 };
 static_assert(sizeof(GridPush) == 64 && alignof(GridPush) == 16 &&
@@ -162,18 +176,23 @@ private:
 
     VulkanDevice* dev_ = nullptr;
 
-    VulkanBuffer lightBuf_{}; // HOST_VISIBLE persistent mapped storage for point lights
-    VulkanBuffer gridSSBO_{}; // DEVICE_LOCAL storage for 3D grid cells
-    VulkanBuffer bakedGrid_{};    // DEVICE_LOCAL, kTotalGridCells × kGridCellBytes
+    // HOST_VISIBLE persistent mapped storage for point lights
+    VulkanBuffer lightBuf_{};
+    // DEVICE_LOCAL storage for 3D grid cells
+    VulkanBuffer gridSSBO_{};
+    // DEVICE_LOCAL, kTotalGridCells × kGridCellBytes
+    VulkanBuffer bakedGrid_{};
     static constexpr uint32_t kPatchMaxCells = 4096u;
     VulkanBuffer bakedPatchBuf_[kMaxFramesInFlight]{};
     VulkanBuffer bakedFullStaging_{};
-    VulkanBuffer dynBuckets_{};   // HOST_VISIBLE, бакеты динамиков (59.14), 256 КиБ
+    // HOST_VISIBLE, бакеты динамиков (59.14), 256 КиБ
+    VulkanBuffer dynBuckets_{};
 
     void* lightMapped_ = nullptr;
     void* bakedPatchMapped_[kMaxFramesInFlight]{};
     uint32_t* dynBucketsMapped_ = nullptr;
-    uint32_t dynBucketOverflowFrames_ = 0; // троттлинг строки перелива
+    // троттлинг строки перелива
+    uint32_t dynBucketOverflowFrames_ = 0;
     uint32_t bakedFullRetireIn_ = 0;
     uint32_t patchSlot_ = 0;
     uint32_t patchWriteCells_ = 0;
@@ -217,7 +236,7 @@ private:
 #pragma warning(pop)
 #endif
 
-} // namespace giga::gpu
+}
 
 #include "core/po2.h"
 

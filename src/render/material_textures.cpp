@@ -653,7 +653,7 @@ const char* slot_file_rel(const TextureSet& t, std::uint32_t slotIdx) {
     return t.roughness;
 }
 
-} // namespace
+}
 
 void MaterialTextures::destroy_slot(const VulkanDevice& dev,
                                     TextureArraySlot& slot) {
@@ -1476,4 +1476,4 @@ void MaterialTextures::destroy() {
     dev_ = nullptr;
 }
 
-} // namespace giga::gpu
+}

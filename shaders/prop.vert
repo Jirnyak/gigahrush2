@@ -2,25 +2,40 @@
 #extension GL_GOOGLE_include_directive : require
 #include "surface_lib.glsl"
 
-layout(location = 0) in vec3  inPos;       // per-vertex, prop-local space
-layout(location = 1) in vec3  inNormal;    // per-vertex, prop-local space
-layout(location = 2) in vec3  inOrigin;    // per-instance world base
-layout(location = 3) in vec4  inRot;       // per-instance orientation quat xyzw
-layout(location = 4) in vec3  inColor;     // per-instance base colour
-layout(location = 5) in uint  inMat;       // per-instance material id
-layout(location = 6) in uint  inLightSlot; // слот статик-таблицы света навеса; 0xFFFF — нет
-layout(location = 7) in uint  inFlags;     // per-instance flags bitfield
-layout(location = 9) in vec3  inScale;     // per-instance local scale (before inRot)
-layout(location = 10) in vec2 inUv;        // per-vertex atlas uv (models and procedural shapes)
-layout(location = 11) in uint inSeed;      // per-instance: зерно палитры вида (id записи)
-layout(location = 12) in uint inLook;      // per-instance: слой атласа | фракция | возраст
+// per-vertex, prop-local space
+layout(location = 0) in vec3  inPos;
+// per-vertex, prop-local space
+layout(location = 1) in vec3  inNormal;
+// per-instance world base
+layout(location = 2) in vec3  inOrigin;
+// per-instance orientation quat xyzw
+layout(location = 3) in vec4  inRot;
+// per-instance base colour
+layout(location = 4) in vec3  inColor;
+// per-instance material id
+layout(location = 5) in uint  inMat;
+// слот статик-таблицы света навеса; 0xFFFF — нет
+layout(location = 6) in uint  inLightSlot;
+// per-instance flags bitfield
+layout(location = 7) in uint  inFlags;
+// per-instance local scale (before inRot)
+layout(location = 9) in vec3  inScale;
+// per-vertex atlas uv (models and procedural shapes)
+layout(location = 10) in vec2 inUv;
+// per-instance: зерно палитры вида (id записи)
+layout(location = 11) in uint inSeed;
+// per-instance: слой атласа | фракция | возраст
+layout(location = 12) in uint inLook;
 
 // Shared push-constant block — must match prop.frag / raymarch.* EXACTLY.
 layout(push_constant) uniform Push {
     mat4 viewProj;
-    vec4 camPos;   // xyz = camera world pos, w = МЁРТВАЯ ЛЕЙНА (нуль)
-    vec4 fog;      // x = fog start, y = fog end, z = МЁРТВАЯ ЛЕЙНА, w = ambient
-    vec4 torus;    // x = wrap period (kWorldExtent), y = AO direct share, z = tex mask, w = uTime
+    // xyz = camera world pos, w = МЁРТВАЯ ЛЕЙНА (нуль)
+    vec4 camPos;
+    // x = fog start, y = fog end, z = МЁРТВАЯ ЛЕЙНА, w = ambient
+    vec4 fog;
+    // x = wrap period (kWorldExtent), y = AO direct share, z = tex mask, w = uTime
+    vec4 torus;
 } pc;
 
 layout(location = 0) out vec3  vObjNormal;
@@ -32,7 +47,8 @@ layout(location = 5) flat out uint  vLightSlot;
 layout(location = 6) flat out uint  vFlags;
 layout(location = 7) out vec3  vObjPos;
 layout(location = 11) flat out vec4 vRot;
-layout(location = 8) out vec2  vUv;        // атлас части модели (И5в)
+// атлас части модели (И5в)
+layout(location = 8) out vec2  vUv;
 layout(location = 9) flat out uint vSeed;
 layout(location = 10) flat out uint vLook;
 

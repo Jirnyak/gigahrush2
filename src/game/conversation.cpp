@@ -343,4 +343,4 @@ ConvStep conv_leave(ConvContext& ctx, ConvState& st) {
     return step;
 }
 
-} // namespace giga::game
+}

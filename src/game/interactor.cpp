@@ -25,4 +25,4 @@ InteractorCensus interactor_census(const Registry& reg, LayerId layer) {
     return c;
 }
 
-} // namespace giga::game
+}

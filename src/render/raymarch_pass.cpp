@@ -24,7 +24,8 @@ namespace {
 // Зеркало блока MarchUbo в shaders/raymarch.frag (std140): поле здесь без поля там ломает чтение
 struct MarchUbo {
     mat4 invViewProj;
-    vec4 timeParams; // x = timeSec, z = skip mask
+    // x = timeSec, z = skip mask
+    vec4 timeParams;
 };
 // mat4 64 Б + timeParams 16 Б = 80 Б.
 static_assert(sizeof(MarchUbo) == 80, "MarchUbo must match the shader block");
@@ -142,7 +143,7 @@ bool make_module(VkDevice dev, const std::vector<char>& code, VkShaderModule* ou
     return vkCreateShaderModule(dev, &ci, nullptr, out) == VK_SUCCESS;
 }
 
-} // namespace
+}
 
 bool RaymarchPass::init(VulkanDevice& dev, VkRenderPass renderPass,
                         const char* shaderDir, const VoxelMirror& mirror,
@@ -192,7 +193,8 @@ bool RaymarchPass::create_descriptors(const VoxelMirror& mirror) {
     {
         VkSamplerCreateInfo si{};
         si.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-        si.magFilter = VK_FILTER_NEAREST; // билатераль сама берёт 4 текселя
+        // билатераль сама берёт 4 текселя
+        si.magFilter = VK_FILTER_NEAREST;
         si.minFilter = VK_FILTER_NEAREST;
         si.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
         si.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
@@ -489,7 +491,8 @@ bool RaymarchPass::create_half_pass() {
     for (int i = 0; i < 2; ++i) {
         at[i].format = VK_FORMAT_R16G16B16A16_SFLOAT;
         at[i].samples = VK_SAMPLE_COUNT_1_BIT;
-        at[i].loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE; // перекрывается целиком
+        // перекрывается целиком
+        at[i].loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         at[i].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
         at[i].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         at[i].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
@@ -872,4 +875,4 @@ void RaymarchPass::destroy() {
     dev_ = nullptr;
 }
 
-} // namespace giga::gpu
+}

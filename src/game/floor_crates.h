@@ -15,4 +15,4 @@ namespace giga::game {
 
 Container& attach_crate(Registry& reg, Entity prop, ContainerKind kind);
 
-} // namespace giga::game
+}

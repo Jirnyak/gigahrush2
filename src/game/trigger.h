@@ -24,7 +24,8 @@ static_assert(sizeof(TriggerJournalEntry) == 16);
 struct TriggerCtx {
     EventBus* bus = nullptr;
     Chronicle* chron = nullptr;
-    const CondView* view = nullptr; // cond_eval общий с Б26
+    // cond_eval общий с Б26
+    const CondView* view = nullptr;
     std::int16_t floor = 0;
     std::uint64_t simTick = 0;
 };
@@ -59,4 +60,4 @@ private:
     std::size_t journalCount_ = 0;
 };
 
-} // namespace giga::game
+}

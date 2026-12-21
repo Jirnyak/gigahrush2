@@ -100,7 +100,8 @@ void push_box(std::vector<PropVertex>& v, std::vector<uint32_t>& idx) {
 void push_sphere(std::vector<PropVertex>& v, std::vector<uint32_t>& idx) {
     constexpr int kLon = 12, kLat = 8;
     auto point = [](int lon, int lat) {
-        const float th = kPi * static_cast<float>(lat) / kLat;   // 0..pi
+        // 0..pi
+        const float th = kPi * static_cast<float>(lat) / kLat;
         const float ph = 2.0f * kPi * static_cast<float>(lon) / kLon;
         return vec3{std::sin(th) * std::cos(ph) * 0.5f,
                     std::sin(th) * std::sin(ph) * 0.5f,
@@ -125,7 +126,8 @@ void push_sphere(std::vector<PropVertex>& v, std::vector<uint32_t>& idx) {
             const vec2 ud = uv_of(lon, lat + 1), ue = uv_of(lon + 1, lat + 1);
             // One flat normal per facet — faceted shading, like the box.
             const vec3 n = normalize(a + b + d + e);
-            if (lat > 0) tri(a, ua, e, ue, b, ub, n); // the pole rows are triangles
+            // the pole rows are triangles
+            if (lat > 0) tri(a, ua, e, ue, b, ub, n);
             if (lat < kLat - 1) tri(a, ua, d, ud, e, ue, n);
         }
 }
@@ -244,7 +246,7 @@ bool generate_catalog_mesh(std::uint16_t mesh,
     return true;
 }
 
-} // namespace
+}
 
 void PropMeshCatalog::destroy(VkDevice dev) {
     if (dev != VK_NULL_HANDLE) {
@@ -439,4 +441,4 @@ bool build_catalog_mega_buffers(const VulkanDevice& dev, PropMeshCatalog& out) {
     return true;
 }
 
-} // namespace giga::gpu
+}

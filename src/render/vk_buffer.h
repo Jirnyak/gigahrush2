@@ -13,7 +13,8 @@ struct VulkanBuffer {
     VkBuffer buffer = VK_NULL_HANDLE;
     VkDeviceMemory memory = VK_NULL_HANDLE;
     VkDeviceSize size = 0;
-    void* mapped = nullptr; // non-null for host-visible dynamic buffers
+    // non-null for host-visible dynamic buffers
+    void* mapped = nullptr;
 
     // One-time DEVICE_LOCAL upload (adds TRANSFER_DST to usage).
     bool create_device_local(const VulkanDevice& dev, const void* data,
@@ -37,4 +38,4 @@ struct VulkanBuffer {
     void destroy(const VulkanDevice& dev);
 };
 
-} // namespace giga::gpu
+}

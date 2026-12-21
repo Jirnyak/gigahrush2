@@ -26,4 +26,4 @@ inline std::uint16_t body_part_layer(const Appearance& a, std::uint16_t seg) {
     return seg == sd.hairSeg ? a.hairLayer : a.outfitLayer;
 }
 
-} // namespace giga::game
+}

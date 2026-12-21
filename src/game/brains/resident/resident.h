@@ -19,4 +19,4 @@ inline constexpr std::size_t kResidentWordFoeTick = 9;
 
 void resident_think(BrainCtx& ctx, BrainSelf& self);
 
-} // namespace giga::game
+}

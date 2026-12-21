@@ -3,8 +3,10 @@
 
 layout(location = 0) in vec2 vNdc;
 #ifdef GIGA_LIGHT_HALF
-layout(location = 0) out vec4 outLightDiffuse; // rgb = диффуз до альбедо, a = t (м; <0 = промах)
-layout(location = 1) out vec4 outLightSpec;    // rgb = спекуляр (окрашен светом)
+// rgb = диффуз до альбедо, a = t (м; <0 = промах)
+layout(location = 0) out vec4 outLightDiffuse;
+// rgb = спекуляр (окрашен светом)
+layout(location = 1) out vec4 outLightSpec;
 #else
 layout(location = 0) out vec4 outColor;
 #endif
@@ -17,22 +19,32 @@ layout(location = 0) out vec4 outColor;
 
 // --- set 0: the voxel mirror -------------------------------------------------
 // Layouts mirror the CPU byte-for-byte (world/types.h macro_index, sub_bit).
-layout(set = 0, binding = 0, std430) readonly buffer MaskBuf { uint uMasks[]; };     // 16 uints/cell
-layout(set = 0, binding = 1, std430) readonly buffer TypeBuf { uint uTypes[]; };     // 2 cells/uint
-layout(set = 0, binding = 2, std430) readonly buffer PageIdxBuf { uint uPageIdx[]; };// 1 uint/cell
-layout(set = 0, binding = 3, std430) readonly buffer PoolBuf { uint uPagePool[]; };  // 256 uints/page
-layout(set = 0, binding = 4, std430) readonly buffer ClassBuf { uint uClass[]; };    // 4 cells/uint
+
+// 16 uints/cell
+layout(set = 0, binding = 0, std430) readonly buffer MaskBuf { uint uMasks[]; };
+// 2 cells/uint
+layout(set = 0, binding = 1, std430) readonly buffer TypeBuf { uint uTypes[]; };
+// 1 uint/cell
+layout(set = 0, binding = 2, std430) readonly buffer PageIdxBuf { uint uPageIdx[]; };
+// 256 uints/page
+layout(set = 0, binding = 3, std430) readonly buffer PoolBuf { uint uPagePool[]; };
+// 4 cells/uint
+layout(set = 0, binding = 4, std430) readonly buffer ClassBuf { uint uClass[]; };
 layout(set = 0, binding = 5) uniform MarchUbo {
     mat4 invViewProj;
-    vec4 timeParams; // x = timeSec, z = GIGA_SKIP mask
+    // x = timeSec, z = GIGA_SKIP mask
+    vec4 timeParams;
 } ub;
 layout(set = 0, binding = 6, std430) readonly buffer OccBuf { uint uOcc[]; };
 
 layout(push_constant) uniform Push {
     mat4 viewProj;
-    vec4 camPos;   // xyz = camera world position, w = unused (0)
-    vec4 fog;      // x = fog start, y = fog end, z = marchMode (0 play, 1 opaque), w = ambient
-    vec4 torus;    // x = wrap period, y = AO direct share, w = uTime
+    // xyz = camera world position, w = unused (0)
+    vec4 camPos;
+    // x = fog start, y = fog end, z = marchMode (0 play, 1 opaque), w = ambient
+    vec4 fog;
+    // x = wrap period, y = AO direct share, w = uTime
+    vec4 torus;
 } pc;
 
 float face_id_of_normal(vec3 n) {
@@ -122,7 +134,8 @@ float gLiqT = 0.0;
 vec3  gLiqN = vec3(0.0, 0.0, 1.0);
 float gGasT = -1.0;
 
-const int kMacroDim = GIGA_MACRO_DIM;         // -D из CMakeLists <- world/types.h
+// -D из CMakeLists <- world/types.h
+const int kMacroDim = GIGA_MACRO_DIM;
 const uint kMacroDimU = uint(kMacroDim);
 const uint kBrickGridDim = kMacroDimU >> 3u;
 const uint kOccSummaryOff = (kMacroDimU * kMacroDimU * kMacroDimU) >> 5u;
@@ -130,10 +143,12 @@ const float kCell = GIGA_CELL_SIZE;
 const float kInvCell = 1.0 / kCell;
 const float kVoxel = kCell / float(GIGA_SUB_DIM);
 const float kInvVoxel = 1.0 / kVoxel;
-const int kSubDdaMax = 3 * GIGA_SUB_DIM; // 8^3 диагональ <= 3*(N-1)+1 = 22; 3*N с запасом
+// 8^3 диагональ <= 3*(N-1)+1 = 22; 3*N с запасом
+const int kSubDdaMax = 3 * GIGA_SUB_DIM;
 
 uint cell_index(ivec3 c) {
-    c &= (kMacroDim - 1); // torus: power-of-two wrap is one AND per axis
+    // torus: power-of-two wrap is one AND per axis
+    c &= (kMacroDim - 1);
     return uint(c.x) | (uint(c.y) << 7) | (uint(c.z) << 14);
 }
 
@@ -154,7 +169,8 @@ bool cell_occupied(ivec3 wc, uint brickIdx) {
 const uint kClassBaseMask = 3u;
 const uint kClassLightPass = 4u;
 
-uint cell_class(uint ci) { // bits 0..1: 0 empty, 1 full, 2 partial, 3 partial+материя сред; bit 2: kClassLightPass
+// bits 0..1: 0 empty, 1 full, 2 partial, 3 partial+материя сред; bit 2: kClassLightPass
+uint cell_class(uint ci) {
     return (uClass[ci >> 2] >> ((ci & 3u) * 8u)) & 0xFFu;
 }
 
@@ -195,7 +211,8 @@ struct Hit {
     float t;
     vec3 n;
     uint mat;
-    uint ci; // wrapped macro cell index of the solid voxel, for the fluid tint
+    // wrapped macro cell index of the solid voxel, for the fluid tint
+    uint ci;
     bool ok;
 };
 
@@ -908,5 +925,5 @@ void main() {
         outColor = vec4(eye_encode(lit, vWorldPos, pc.camPos.xyz, pc.fog.x, pc.fog.y),
                         1.0);
     }
-#endif // GIGA_LIGHT_HALF else-ветка (полный кадр)
+#endif
 }

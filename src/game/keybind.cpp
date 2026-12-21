@@ -160,4 +160,4 @@ MoveBinds keybind_move_binds(const KeybindTable& t) {
     return m;
 }
 
-} // namespace giga::game
+}

@@ -177,7 +177,8 @@ private:
     int floorNumber_ = 0;
 
     LightVisBake pendingLight_{};
-    ClearanceField snapClear_; // снапшот по значению (4 МиБ, доли мс)
+    // снапшот по значению (4 МиБ, доли мс)
+    ClearanceField snapClear_;
     game::ZoneNav zones_;
     game::ZoneNav zonesPending_;
     game::SoundField soundField_;
@@ -185,7 +186,8 @@ private:
     Doors doorsSnap_;
     const Doors* liveDoors_ = nullptr;
     const SubField<CellType>* liveSubMat_ = nullptr;
-    FloorRooms snapRooms_;  // только `roomAt` и `list.size()` — остальное бейку не нужно
+    // только `roomAt` и `list.size()` — остальное бейку не нужно
+    FloorRooms snapRooms_;
     GravityRegime snapGravity_ = GravityRegime::Zero;
     bool haveZones_ = false;
     std::unique_ptr<MacroGrid> shadowGrid_;
@@ -219,4 +221,4 @@ private:
     float snapCopyMs_ = 0.0f;
 };
 
-} // namespace giga::game
+}

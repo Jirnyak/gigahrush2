@@ -33,7 +33,8 @@ vec3 nearest_image(vec3 p, vec3 cam, float per) {
 
 void main() {
     uint chain = uint(gl_InstanceIndex);
-    uint s = uint(gl_VertexIndex) / 6u; // segment 0..6
+    // segment 0..6
+    uint s = uint(gl_VertexIndex) / 6u;
     uint corner = uint(gl_VertexIndex) % 6u;
     uint base = chain * 8u;
 

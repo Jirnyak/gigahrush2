@@ -27,4 +27,4 @@ inline constexpr int po2_log2(std::uint64_t v) { return std::countr_zero(v); }
                        "этого не поймает, потому что до смены числа оба "      \
                        "написания давали ПОБИТОВО одно и то же.")
 
-} // namespace giga
+}

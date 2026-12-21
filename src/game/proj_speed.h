@@ -11,4 +11,4 @@ inline constexpr float proj_speed_mps(std::uint16_t dmps) noexcept {
     return static_cast<float>(dmps) * 0.1f;
 }
 
-} // namespace giga::game
+}

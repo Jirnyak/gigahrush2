@@ -32,4 +32,4 @@ const SpeechBucket& speech_bucket(VerbId verb, std::uint8_t factionSlot);
 std::size_t speech_text(const Deed& phrase, std::uint16_t voice, std::uint32_t seed, char* out,
                         std::size_t cap);
 
-} // namespace giga::game
+}

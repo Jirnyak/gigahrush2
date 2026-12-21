@@ -79,4 +79,4 @@ std::int32_t valve_balance_slot(const Registry& reg, Entity session, std::uint8_
 std::uint8_t valve_balance_ai_move(const Registry& reg, const NpcPool& pool, Entity session,
                                    std::uint8_t seat);
 
-} // namespace giga::game
+}

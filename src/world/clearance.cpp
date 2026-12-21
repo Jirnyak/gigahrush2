@@ -72,7 +72,7 @@ int max_square(std::uint64_t bitmap) {
     return s;
 }
 
-} // namespace
+}
 
 std::uint8_t face_clearance_at(const MacroGrid& g, int x, int y, int z,
                                int axis) {
@@ -102,4 +102,4 @@ void ClearanceField::build(const MacroGrid& grid) {
     });
 }
 
-} // namespace giga
+}

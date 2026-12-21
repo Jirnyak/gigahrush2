@@ -94,4 +94,4 @@ struct GeomDebtMs {
     float anchors = 0.0f;
 };
 
-} // namespace giga::game
+}

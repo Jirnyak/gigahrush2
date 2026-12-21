@@ -114,7 +114,8 @@ struct VulkanRenderer {
 
     VkSemaphore imageAvailable[kMaxFramesInFlight] = {};
     VkFence inFlight[kMaxFramesInFlight] = {};
-    std::vector<VkSemaphore> renderFinished; // one per swapchain image
+    // one per swapchain image
+    std::vector<VkSemaphore> renderFinished;
     std::vector<VkFence> imagesInFlight;
 
     std::uint32_t currentFrame = 0;
@@ -158,14 +159,16 @@ struct VulkanRenderer {
 private:
     VulkanSwapchain* swapchain_ = nullptr;
     VkBuffer captureTo_ = VK_NULL_HANDLE;
-    VkExtent2D captureExtent_{0, 0}; // extent, под который сайзился буфер
+    // extent, под который сайзился буфер
+    VkExtent2D captureExtent_{0, 0};
     bool captureDone_ = false;
     VkFramebuffer sceneFramebuffer_ = VK_NULL_HANDLE;
     VkExtent2D sceneExtent_{0, 0};
     float sceneScale_ = 1.0f;
     float askedScale_ = 1.0f;
     bool rescalePending_ = false;
-    std::vector<VkFramebuffer> postFramebuffers_;     // по свопчейн-имиджу
+    // по свопчейн-имиджу
+    std::vector<VkFramebuffer> postFramebuffers_;
 
     VkDescriptorSetLayout postSetLayout_ = VK_NULL_HANDLE;
     VkDescriptorPool postPool_ = VK_NULL_HANDLE;
@@ -199,4 +202,4 @@ private:
     void begin_render_pass(float r, float g, float b);
 };
 
-} // namespace giga::gpu
+}

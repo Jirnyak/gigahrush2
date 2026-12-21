@@ -41,4 +41,4 @@ inline std::int64_t worn_value(ItemId id, std::uint16_t raw, std::int64_t face) 
     return face * wear255(id, raw) / 255;
 }
 
-} // namespace giga::game
+}

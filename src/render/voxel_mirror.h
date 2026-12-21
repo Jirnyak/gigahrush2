@@ -30,7 +30,8 @@ public:
     static constexpr std::uint32_t kPageCap =
         static_cast<std::uint32_t>(kMacroCells);
 
-    static constexpr std::size_t kMaskBytesPerCell = 64;                    // 8x uint64
+    // 8x uint64
+    static constexpr std::size_t kMaskBytesPerCell = 64;
     static constexpr std::size_t kPageBytes = kSubVoxels * sizeof(std::uint16_t);
     static constexpr std::size_t kMasksBytes = kMacroCells * kMaskBytesPerCell;
     static constexpr std::size_t kTypesBytes = kMacroCells * sizeof(std::uint16_t);
@@ -265,4 +266,4 @@ private:
     double entryStepMs_ = 0.0;
 };
 
-} // namespace giga::gpu
+}

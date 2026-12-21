@@ -67,4 +67,4 @@ ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option);
 
 ConvStep conv_leave(ConvContext& ctx, ConvState& st);
 
-} // namespace giga::game
+}

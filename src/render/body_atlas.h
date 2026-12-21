@@ -47,4 +47,4 @@ private:
     bool loaded_ = false;
 };
 
-} // namespace giga::gpu
+}

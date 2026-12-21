@@ -11,8 +11,10 @@ namespace giga::game {
 // Опорный рост взрослого 1.8 м; равенство с kDefaultHeightMm держит static_assert в encumbrance.cpp
 inline constexpr std::uint16_t kGaitRefHeightMm = 1800;
 
-inline constexpr float kWalkFroude = 1.0f;   // предел перевёрнутого маятника: выше нога отрывается от земли
-inline constexpr float kLegOfHeight = 0.53f; // длина ноги / рост
+// предел перевёрнутого маятника: выше нога отрывается от земли
+inline constexpr float kWalkFroude = 1.0f;
+// длина ноги / рост
+inline constexpr float kLegOfHeight = 0.53f;
 
 constexpr float ce_sqrt(float x) {
     if (x <= 0.0f) return 0.0f;

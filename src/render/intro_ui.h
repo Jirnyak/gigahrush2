@@ -23,4 +23,4 @@ struct IntroFx {
     bool step_draw(ImDrawList* dl, float w, float h, float dt);
 };
 
-} // namespace giga
+}

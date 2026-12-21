@@ -6,4 +6,4 @@ namespace giga::game {
 
 void samosbor_act(AnomalyCall& a);
 
-} // namespace giga::game
+}

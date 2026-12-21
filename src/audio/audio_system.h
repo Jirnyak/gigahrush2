@@ -65,4 +65,4 @@ private:
     float renderBuffer_[kAudioBlockFrames * kAudioChannels]{};
 };
 
-} // namespace giga::audio
+}

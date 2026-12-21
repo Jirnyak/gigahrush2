@@ -58,12 +58,17 @@ inline float perceive_light_factor(float light, float dark) {
 bool sight_blocked(const MacroGrid& grid, const vec3& eye, const vec3& at);
 
 struct Senses {
-    Entity foe = entt::null;     // ближайший ВОСПРИНЯТЫЙ враг (не ближайший вообще)
-    float foeDist = -1.0f;       // метры до него; <0 == «врага не видно»
-    std::uint8_t visible = 0;    // сколько врагов воспринято, кап 255
-    std::uint8_t heardDb = 0;    // уровень услышанного у тела, целые дБ, 0 == тишина
+    // ближайший ВОСПРИНЯТЫЙ враг (не ближайший вообще)
+    Entity foe = entt::null;
+    // метры до него; <0 == «врага не видно»
+    float foeDist = -1.0f;
+    // сколько врагов воспринято, кап 255
+    std::uint8_t visible = 0;
+    // уровень услышанного у тела, целые дБ, 0 == тишина
+    std::uint8_t heardDb = 0;
     std::uint8_t blind = 0;
-    std::uint32_t tick = 0;      // штамп последнего посещения — для старения
+    // штамп последнего посещения — для старения
+    std::uint32_t tick = 0;
     vec3 foeBearing{0.0f, 0.0f, 0.0f};
     vec3 heardAt{0.0f, 0.0f, 0.0f};
     vec3 heardSource{0.0f, 0.0f, 0.0f};
@@ -75,15 +80,23 @@ struct Senses {
 
 
 struct PerceiveTick {
-    std::uint32_t bodies = 0;     // тел посещено
-    std::uint32_t blind = 0;      // из них слепых по строке таблицы
+    // тел посещено
+    std::uint32_t bodies = 0;
+    // из них слепых по строке таблицы
+    std::uint32_t blind = 0;
     std::uint32_t scanned = 0;
-    std::uint32_t pairsNear = 0;  // пар прошло слой+дистанцию
-    std::uint32_t pairsCone = 0;  // из них прошло конус
-    std::uint32_t rays = 0;       // маршей заплачено
-    std::uint32_t occluded = 0;   // из них заслонено — ЧТО СИСТЕМА ОТКЛОНИЛА
-    std::uint32_t sawFoe = 0;     // тел, увидевших врага
-    std::uint32_t heard = 0;      // тел, услышавших шум
+    // пар прошло слой+дистанцию
+    std::uint32_t pairsNear = 0;
+    // из них прошло конус
+    std::uint32_t pairsCone = 0;
+    // маршей заплачено
+    std::uint32_t rays = 0;
+    // из них заслонено — ЧТО СИСТЕМА ОТКЛОНИЛА
+    std::uint32_t occluded = 0;
+    // тел, увидевших врага
+    std::uint32_t sawFoe = 0;
+    // тел, услышавших шум
+    std::uint32_t heard = 0;
     std::uint32_t offended = 0;
 };
 
@@ -130,7 +143,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                            const LightVisBake* lightVis = nullptr,
                            const LampTable* lamps = nullptr);
 
-} // namespace game
-} // namespace giga
+}
+}
 
 GIGA_ROW(giga::game::Senses);

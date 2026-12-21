@@ -52,19 +52,29 @@ struct StrikeAtom {
 };
 
 struct CarveScratch {
-    std::vector<std::uint32_t> slots; // open addressing, stores key+1, 0=empty
-    std::vector<std::uint32_t> runs;  // run id per slot (valid where slots!=0)
-    std::vector<std::uint32_t> used;  // occupied slot indices, for cheap wipe
+    // open addressing, stores key+1, 0=empty
+    std::vector<std::uint32_t> slots;
+    // run id per slot (valid where slots!=0)
+    std::vector<std::uint32_t> runs;
+    // occupied slot indices, for cheap wipe
+    std::vector<std::uint32_t> used;
 
     // --- кэш иерархического судьи (живёт одну развёртку: маски не меняются,
     // конверсия трогает только материалы) --------------------------------
-    std::vector<std::uint32_t> cellSlotKey; // open addressing: cell+1
-    std::vector<std::uint32_t> cellSlotVal; // -> entry-индекс разбиения
+
+    // open addressing: cell+1
+    std::vector<std::uint32_t> cellSlotKey;
+    // -> entry-индекс разбиения
+    std::vector<std::uint32_t> cellSlotVal;
     std::vector<std::uint32_t> cellSlotUsed;
-    std::vector<std::uint32_t> partFirst;   // entry -> первый компонент
-    std::vector<std::uint16_t> partCount;   // entry -> число компонентов
-    std::vector<std::uint64_t> compWords;   // 8 слов маски на компонент
-    std::vector<std::uint32_t> nodeQueue;   // BFS узлов: (cell<<8)|comp
+    // entry -> первый компонент
+    std::vector<std::uint32_t> partFirst;
+    // entry -> число компонентов
+    std::vector<std::uint16_t> partCount;
+    // 8 слов маски на компонент
+    std::vector<std::uint64_t> compWords;
+    // BFS узлов: (cell<<8)|comp
+    std::vector<std::uint32_t> nodeQueue;
 
     std::vector<std::uint32_t> strikeCellCount;
     std::vector<std::uint32_t> strikeCells;
@@ -78,9 +88,11 @@ inline constexpr std::int32_t kDetachNodeBudget = 512;
 std::uint32_t carve_hash(std::uint32_t seed, std::uint32_t cell,
                          std::uint32_t bit);
 
-inline constexpr std::uint32_t kCarveEnduranceStressInv = 2;  // σ_вын/σ_пр = 1/2
+// σ_вын/σ_пр = 1/2
+inline constexpr std::uint32_t kCarveEnduranceStressInv = 2;
 inline constexpr std::uint32_t kCarveEnduranceInv =
-    kCarveEnduranceStressInv * kCarveEnduranceStressInv;      // по энергии: 1/4
+    // по энергии: 1/4
+    kCarveEnduranceStressInv * kCarveEnduranceStressInv;
 
 // power — сила, дошедшая до атома (после спада), а не в центре удара: порог — закон материала
 bool carve_roll(std::uint32_t h, std::uint16_t power, std::uint16_t hardness);
@@ -163,4 +175,4 @@ void big_judge_reset();
 
 void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut);
 
-} // namespace giga
+}

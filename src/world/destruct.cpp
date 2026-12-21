@@ -21,8 +21,10 @@ inline std::uint32_t pack_key(std::uint32_t ci, std::uint32_t bit) {
 }
 
 struct SubCoord {
-    int cx, cy, cz; // macro cell, canonical range
-    int sx, sy, sz; // sub-voxel inside the cell
+    // macro cell, canonical range
+    int cx, cy, cz;
+    // sub-voxel inside the cell
+    int sx, sy, sz;
 };
 
 inline SubCoord unpack_key(std::uint32_t key) {
@@ -191,8 +193,10 @@ private:
 const int kDir6[6][3] = {{1, 0, 0},  {-1, 0, 0}, {0, 1, 0},
                          {0, -1, 0}, {0, 0, 1},  {0, 0, -1}};
 
-constexpr std::uint64_t kSxNo7 = 0x7F7F7F7F7F7F7F7Full; // sx<=6 (перед <<1)
-constexpr std::uint64_t kSxNo0 = 0xFEFEFEFEFEFEFEFEull; // sx>=1 (перед >>1)
+// sx<=6 (перед <<1)
+constexpr std::uint64_t kSxNo7 = 0x7F7F7F7F7F7F7F7Full;
+// sx>=1 (перед >>1)
+constexpr std::uint64_t kSxNo0 = 0xFEFEFEFEFEFEFEFEull;
 constexpr std::uint64_t kSx7 = ~kSxNo7;
 constexpr std::uint64_t kSx0 = ~kSxNo0;
 constexpr std::uint64_t kSy7 = 0xFF00000000000000ull;
@@ -312,7 +316,8 @@ std::uint32_t cell_partition(const World& w, const SubField<CellType>* mats,
                 }
             if (seedW < 0) break;
             for (int wi = 0; wi < 8; ++wi) comp[wi] = 0;
-            comp[seedW] = rest[seedW] & (~rest[seedW] + 1); // низший бит
+            // низший бит
+            comp[seedW] = rest[seedW] & (~rest[seedW] + 1);
             while (comp_grow(comp, sw)) {
             }
             for (int wi = 0; wi < 8; ++wi) {
@@ -434,8 +439,10 @@ bool flood_nodes(const World& w, const SubField<CellType>* mats,
                 const std::uint32_t nk =
                     (static_cast<std::uint32_t>(nci) << 8) | j;
                 const int r = vis.probe(nk, run);
-                if (r == 0) continue;    // свой фронтир
-                if (r < 0) { set_why(r == -2 ? 5 : 2); return false; } // слился с осуждённым/заведённым
+                // свой фронтир
+                if (r == 0) continue;
+                // слился с осуждённым/заведённым
+                if (r < 0) { set_why(r == -2 ? 5 : 2); return false; }
                 s.nodeQueue.push_back(nk);
             }
         }
@@ -461,7 +468,8 @@ void convert_nodes(World& w, SubField<CellType>*& mats, CarveScratch& s,
     for (const std::uint32_t node : s.nodeQueue) {
         const std::uint32_t ci = node >> 8;
         const bool cellShielded = w.masks().shielded_cell(ci);
-        const std::uint32_t e = cell_partition(w, mats, s, ci); // кэш-хит
+        // кэш-хит
+        const std::uint32_t e = cell_partition(w, mats, s, ci);
         const std::uint32_t base = (s.partFirst[e] + (node & 255u)) * 8;
         bool wrote = false;
         CellType* pg = mats ? mats->page(ci) : nullptr;
@@ -491,7 +499,8 @@ void convert_nodes(World& w, SubField<CellType>*& mats, CarveScratch& s,
         }
         if (wrote) {
             out.dirtyCells.push_back(ci);
-            ++g_supportGen; // конверсия выводит атомы из опорного множества
+            // конверсия выводит атомы из опорного множества
+            ++g_supportGen;
         }
     }
 }
@@ -646,7 +655,7 @@ void settle_and_recount_dirty_cells(World& w,
     }
 }
 
-} // namespace
+}
 
 std::uint32_t carve_hash(std::uint32_t seed, std::uint32_t cell,
                          std::uint32_t bit) {
@@ -898,7 +907,7 @@ float cell_dmin(float c, int m) {
     return c < lo ? lo - c : (c > hi ? c - hi : 0.0f);
 }
 
-} // namespace
+}
 
 std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
                           CarveResult& out) {
@@ -1189,11 +1198,13 @@ struct BigCourt {
         std::vector<std::uint64_t>(kMacroCells / 64, 0ull);
     std::uint64_t acqEpoch = ~0ull;
 
-    int phase = 0; // 0 idle / 1 флуд / 2 конверсия
+    // 0 idle / 1 флуд / 2 конверсия
+    int phase = 0;
     std::uint32_t seedCell = 0;
     std::uint64_t genAtStart = 0;
     bool retried = false;
-    CarveScratch s; // партиции клеток — свои, не карвовые
+    // партиции клеток — свои, не карвовые
+    CarveScratch s;
 
     // Пройденные узлы: open addressing node+1 → индекс в offs (перколяция).
     std::vector<std::uint32_t> vKey;
@@ -1201,7 +1212,8 @@ struct BigCourt {
     std::vector<std::uint32_t> vUsed;
     // Очередь дела + развёрнутое смещение КЛЕТКИ узла от сида (обмотка).
     std::vector<std::uint32_t> queue;
-    std::vector<std::int32_t> qOff; // 3 на узел
+    // 3 на узел
+    std::vector<std::int32_t> qOff;
     std::size_t head = 0;
 
     struct StoredNode {
@@ -1313,9 +1325,11 @@ void big_judge_enqueue(std::uint32_t cell) {
     BigCourt& c = g_bigCourt;
     if (cell >= kMacroCells) return;
     const std::uint64_t bit = 1ull << (cell & 63u);
-    if (c.pendingBits[cell >> 6] & bit) return; // уже в очереди/деле
+    // уже в очереди/деле
+    if (c.pendingBits[cell >> 6] & bit) return;
     if (c.acqEpoch == g_supportGen && (c.acqBits[cell >> 6] & bit))
-        return; // регион оправдан при этом же поколении опоры
+        // регион оправдан при этом же поколении опоры
+        return;
     c.pendingBits[cell >> 6] |= bit;
     c.pending.push_back(cell);
     static bool said = false;
@@ -1328,7 +1342,7 @@ void big_judge_enqueue(std::uint32_t cell) {
     }
 }
 
-} // namespace
+}
 
 void big_judge_reset() {
     BigCourt& c = g_bigCourt;
@@ -1428,7 +1442,8 @@ void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut) {
                 }
             }
         }
-        if (c.head < c.queue.size()) return; // порция кончилась — дособерём
+        // порция кончилась — дособерём
+        if (c.head < c.queue.size()) return;
         // Дособрали: валидация грязи (big-judge.md C).
         if (g_supportGen != c.genAtStart) {
             if (!c.retried) {
@@ -1483,7 +1498,8 @@ void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut) {
                     continue;
                 const CellType src = pg ? pg[bit] : w.grid().types()[ci];
                 const CellType dst = material_detach_product(src);
-                if (dst == src) continue; // уже рыхлое/не конвертируемо
+                // уже рыхлое/не конвертируемо
+                if (dst == src) continue;
                 if (!pg) {
                     SubField<CellType>& sm =
                         mats ? *mats : w.get_or_create_sub_material();
@@ -1500,7 +1516,8 @@ void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut) {
             wroteAny = true;
         }
     }
-    if (wroteAny) ++g_supportGen; // конверсия — писатель опоры
+    // конверсия — писатель опоры
+    if (wroteAny) ++g_supportGen;
     if (c.convertHead >= c.convert.size()) {
         std::fprintf(stderr, "[big-judge] конверсия завершена (%zu узлов)\n",
                      c.convert.size());
@@ -1508,4 +1525,4 @@ void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut) {
     }
 }
 
-} // namespace giga
+}

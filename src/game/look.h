@@ -18,7 +18,8 @@ struct Aim {
     vec3 point{0.0f, 0.0f, 0.0f};
     std::uint32_t tick = 0;
 };
-inline constexpr std::uint32_t kAimFreshTicks = 8; // = kPerceivePeriod
+// = kPerceivePeriod
+inline constexpr std::uint32_t kAimFreshTicks = 8;
 
 inline void aim_claim(Registry& reg, Entity e, const vec3& point, std::uint32_t tick) {
     reg.emplace_or_replace<Aim>(e, Aim{point, tick});
@@ -38,9 +39,11 @@ inline vec3 look_birth_dir(const GravityFrame& gf, std::uint32_t seed) {
 inline bool looking_at(const vec3& fwd, float dx, float dy, float dz,
                        float cosHalf) {
     const float d2 = dx * dx + dy * dy + dz * dz;
-    if (d2 < 1e-6f) return true;  // стою внутри — тот же закон, что у заморозки
+    // стою внутри — тот же закон, что у заморозки
+    if (d2 < 1e-6f) return true;
     const float f2 = fwd.x * fwd.x + fwd.y * fwd.y + fwd.z * fwd.z;
-    if (f2 < 1e-6f) return false;  // взгляда нет — не смотрит
+    // взгляда нет — не смотрит
+    if (f2 < 1e-6f) return false;
     return (dx * fwd.x + dy * fwd.y + dz * fwd.z) /
                (std::sqrt(d2) * std::sqrt(f2)) >=
            cosHalf;

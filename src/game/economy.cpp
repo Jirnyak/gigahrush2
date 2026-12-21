@@ -72,4 +72,4 @@ void record_floor(RunLedger& led, int floorZ) {
     if (a > best) led.deepestFloor = floorZ;
 }
 
-} // namespace giga::game
+}

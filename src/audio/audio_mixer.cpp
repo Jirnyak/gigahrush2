@@ -408,4 +408,4 @@ void AudioMixer::mix_frames(float* outStereo, int numFrames,
     }
 }
 
-} // namespace giga::audio
+}

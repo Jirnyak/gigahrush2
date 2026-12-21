@@ -9,7 +9,8 @@ namespace giga::game {
 
 inline constexpr int kInvCols = 8;
 inline constexpr int kInvRows = 8;
-inline constexpr int kInvSlots = kInvCols * kInvRows; // 64
+// 64
+inline constexpr int kInvSlots = kInvCols * kInvRows;
 
 // Низ 16 бит — номер строки items.csv (с единицы), верх 16 — номер экземпляра; enum class не даёт обрезать
 enum class ItemId : std::uint32_t {};
@@ -91,7 +92,7 @@ inline std::int64_t inventory_count_of_row(const Inventory& inv, ItemId item) {
     return n;
 }
 
-} // namespace giga::game
+}
 
 #include "core/po2.h"
 #include "core/row_law.h"

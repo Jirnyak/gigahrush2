@@ -114,7 +114,8 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
         const std::uint32_t h = hash_u32(pr ^ ((k + 1u) * 0x9E3779B9u));
         std::uint64_t total = 0;
         for (const ItemId id : item_rows()) total += roll_weight(q, id, left);
-        if (total == 0) break;  // в остаток не влезает ничего
+        // в остаток не влезает ничего
+        if (total == 0) break;
         const std::uint64_t pick =
             ((static_cast<std::uint64_t>(h) << 32) | hash_u32(h ^ 0x5EEDu)) % total;
         std::uint64_t acc = 0;
@@ -141,7 +142,8 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
         }
         const std::uint16_t got =
             static_cast<std::uint16_t>(cnt - inventory_give(into, it, cnt));
-        if (got == 0) break;  // сумка полна
+        // сумка полна
+        if (got == 0) break;
         const std::int64_t cost = static_cast<std::int64_t>(d.value) * got;
         left -= static_cast<std::int32_t>(cost);
         out.spent += static_cast<std::int32_t>(cost);
@@ -213,7 +215,7 @@ LootQuery loot_query_of(const LootProfile& def, std::int32_t budget,
     return q;
 }
 
-} // namespace
+}
 
 Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
                     std::uint16_t count, std::uint16_t charge, const quat& q,
@@ -506,4 +508,4 @@ PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
     return r;
 }
 
-} // namespace giga::game
+}

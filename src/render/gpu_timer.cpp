@@ -46,7 +46,7 @@ bool disabled_by_env() {
            || std::strcmp(e, "no") == 0;
 }
 
-} // namespace
+}
 
 void GpuTimer::init(VulkanDevice& d) {
     if (pool_ != VK_NULL_HANDLE) destroy();
@@ -276,4 +276,4 @@ void GpuTimer::push_sample(const float ms[kChannels]) {
         stats_of(ring_[c], ringCount_, &smoothed_[c], &peak_[c]);
 }
 
-} // namespace giga::gpu
+}

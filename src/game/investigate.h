@@ -16,4 +16,4 @@ namespace giga::game {
 inline constexpr float kPainDb = 120.0f;
 inline constexpr float kInvestigateHearing = 1.0f;
 
-} // namespace giga::game
+}

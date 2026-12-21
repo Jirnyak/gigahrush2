@@ -39,7 +39,7 @@ bool parse_finite_float_arg(const char* s, float& out) {
     return true;
 }
 
-} // namespace
+}
 
 CliOptions parse_cli_args(int argc, char** argv) {
     CliOptions o{};
@@ -174,4 +174,4 @@ int resolve_start_floor(bool& floorWanted, int requestedFloor) {
     return startFloor;
 }
 
-} // namespace giga::app
+}

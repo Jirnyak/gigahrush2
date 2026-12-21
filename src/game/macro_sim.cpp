@@ -116,7 +116,7 @@ void reservoir_put(NpcId* slots, int cap, int& seen, NpcId id, std::uint32_t t32
     ++seen;
 }
 
-} // namespace
+}
 
 void MacroSim::init() {
     if (!block_) {
@@ -587,7 +587,7 @@ struct DumpHead {
 };
 static_assert(std::has_unique_object_representations_v<DumpHead>);
 
-} // namespace
+}
 
 std::uint32_t MacroSim::dump_layout(const NpcPool& pool, std::size_t& rowBytes) const {
     static_assert(std::has_unique_object_representations_v<FloorColumn>);
@@ -811,4 +811,4 @@ void macro_probe_print(const NpcPool& pool, const MacroSim& sim) {
     std::printf("%s\n", buf);
 }
 
-} // namespace giga::game
+}

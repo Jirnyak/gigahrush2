@@ -19,9 +19,12 @@
 namespace giga::game {
 
 enum class PropFallMode : std::uint8_t {
-    SimpleFall,  // 1. Падение AABB на CPU (тяжелые щитки, терминалы)
-    RagdollRoll, // 2. Вращение/кувыркание на CPU (лампы, ведра, стулья)
-    GpuHandoff   // 3. Уничтожить сущность, осколки — всплеск в GPU-пул частиц
+    // 1. Падение AABB на CPU (тяжелые щитки, терминалы)
+    SimpleFall,
+    // 2. Вращение/кувыркание на CPU (лампы, ведра, стулья)
+    RagdollRoll,
+    // 3. Уничтожить сущность, осколки — всплеск в GPU-пул частиц
+    GpuHandoff
 };
 
 using giga::SubVoxelAnchor;
@@ -30,7 +33,8 @@ struct Interactable {
     using Kind = InteractKind;
     Kind kind = Kind::Terminal;
     bool active = true;
-    InteractId row = kNoInteract; // строка смысла data/interactables.csv (П4б)
+    // строка смысла data/interactables.csv (П4б)
+    InteractId row = kNoInteract;
 };
 
 inline Renderable prop_renderable(const PropDef& d) {
@@ -42,7 +46,8 @@ using DynamicBodyTag = giga::DynamicBodyTag;
 
 
 struct PropMesh {
-    vec3         scale{1.0f, 1.0f, 1.0f}; // authored size (props.csv size_*_m)
+    // authored size (props.csv size_*_m)
+    vec3         scale{1.0f, 1.0f, 1.0f};
     std::uint8_t matId     = 0;
     std::uint8_t flags     = 0;
 };
@@ -128,6 +133,6 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                                    AntourageBake* antourage = nullptr,
                                    std::vector<DetachedPiece>* fell = nullptr);
 
-} // namespace giga::game
+}
 
 GIGA_ROW(giga::game::PropPin);

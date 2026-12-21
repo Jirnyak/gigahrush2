@@ -13,12 +13,15 @@ struct MeshPackVertex {
 };
 
 struct MeshPackEntry {
-    const char*   name;        // «силуэт.сегмент» или «силуэт.раскладка»
+    // «силуэт.сегмент» или «силуэт.раскладка»
+    const char*   name;
     std::uint32_t firstVertex;
     std::uint32_t vertexCount;
-    std::uint32_t firstIndex;  // индексы локальны к своему мешу
+    // индексы локальны к своему мешу
+    std::uint32_t firstIndex;
     std::uint32_t indexCount;
-    float         lo[3];       // границы в единичном пространстве
+    // границы в единичном пространстве
+    float         lo[3];
     float         hi[3];
 };
 
@@ -29,4 +32,4 @@ extern const MeshPackVertex kMeshPackVerts[];
 extern const std::uint32_t  kMeshPackIndices[];
 extern const MeshPackEntry  kMeshPackEntries[kMeshPackCount];
 
-} // namespace giga::gpu
+}

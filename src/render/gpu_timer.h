@@ -19,15 +19,22 @@ enum class GpuPass : std::uint32_t {
     VoxelFlush,
     Cull,
     SimPhysics,
-    World,      // Raymarch
-    Bodies,     // prop_pass, dynamic set (bodies)
-    Props,      // prop_pass
-    DrawPhysics, // wire/cloth/particle draw
+    // Raymarch
+    World,
+    // prop_pass, dynamic set (bodies)
+    Bodies,
+    // prop_pass
+    Props,
+    // wire/cloth/particle draw
+    DrawPhysics,
     Hud,
     // Тайлер (MoltenVK) исполняет фрагменты на vkCmdEndRenderPass: честна лишь скобка целого пасса
-    Light,  // световой полупасс (полразрешения, свой рендер-пасс целиком)
-    Raster, // главный мировой рендер-пасс целиком (begin_pass..end)
-    Medium, // автомат материи вложен в SimPhysics: сумма скобок считала бы его дважды
+    // световой полупасс (полразрешения, свой рендер-пасс целиком)
+    Light,
+    // главный мировой рендер-пасс целиком (begin_pass..end)
+    Raster,
+    // автомат материи вложен в SimPhysics: сумма скобок считала бы его дважды
+    Medium,
     kCount
 };
 inline constexpr std::uint32_t kGpuPassCount =
@@ -151,4 +158,4 @@ private:
     void push_sample(const float ms[kChannels]);
 };
 
-} // namespace giga::gpu
+}

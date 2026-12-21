@@ -273,7 +273,8 @@ void visit_corpse_rec(Ar& ar, R& rec) {
     visit_vec3(ar, rec.half);
     ar.u8(rec.mobKind);
     ar.u8(rec.searched);
-    ar.u8(rec.lookSex); // v14: входы вида
+    // v14: входы вида
+    ar.u8(rec.lookSex);
     ar.u8(rec.lookAge);
     ar.u8(rec.lookFaction);
     ar.u32(rec.lookSeed);
@@ -297,7 +298,8 @@ void visit_prop_rec(Ar& ar, R& rec) {
     ar.u16(rec.propId);
     ar.u8(rec.flags);
     visit_vec3(ar, rec.pos);
-    ar.f32(rec.q.x); // ориентация вещи (v15: и статики) — см. PropRecord
+    // ориентация вещи (v15: и статики) — см. PropRecord
+    ar.f32(rec.q.x);
     ar.f32(rec.q.y);
     ar.f32(rec.q.z);
     ar.f32(rec.q.w);
@@ -384,7 +386,7 @@ std::uint8_t safe_macro_coord(float v) {
     return static_cast<std::uint8_t>(wrap_macro(static_cast<int>(v / kCellSize)));
 }
 
-} // namespace
+}
 
 static std::uint32_t item_table_fingerprint() {
     std::uint32_t h = 0x811C9DC5u;
@@ -455,7 +457,8 @@ static_assert(kFastTravelWire == 32);
 static_assert(FastTravelState::wire_bytes() == kFastTravelWire);
 static_assert(kFactionWire == 64);
 static_assert(kSaveHeaderWire + kSaveFixedWire + kFactionWire ==
-              196 + kCraftingWire); // 72 + 60 + 64
+              // 72 + 60 + 64
+              196 + kCraftingWire);
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 
@@ -814,7 +817,8 @@ static std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floor
         if (reg.all_of<ChargeArmed>(e)) continue;
         const Transform& t = reg.get<const Transform>(e);
         if (t.layer != layer) continue;
-        if (reg.all_of<Corpse>(e)) continue; // труп — своя секция
+        // труп — своя секция
+        if (reg.all_of<Corpse>(e)) continue;
         if (reg.all_of<Pickup>(e)) continue;
         if (reg.all_of<CabinFixture>(e)) continue;
         PropRecord rec;
@@ -1073,7 +1077,7 @@ void probe_cell(const World& world, const vec3& half, int cx, int cy, int cz,
     supported = p.supported;
 }
 
-} // namespace
+}
 
 static PlacedCell find_standable_cell(const World& world, const vec3& half, std::uint8_t cx,
                                std::uint8_t cy, std::uint8_t cz, int radius) {
@@ -1163,7 +1167,8 @@ PlacedCell place_body_at_cell(Registry& reg, const World& world, Entity body,
     out.cy = cy;
     out.cz = cz;
     Transform* tr = reg.try_get<Transform>(body);
-    if (!tr) return out;   // not an embodied body; there is nothing to place
+    // not an embodied body; there is nothing to place
+    if (!tr) return out;
 
     out = find_standable_cell(world, half_extents_of(reg, body), cx, cy, cz, radius);
     if (!out.ok) {
@@ -1171,7 +1176,8 @@ PlacedCell place_body_at_cell(Registry& reg, const World& world, Entity body,
                      "[place] REFUSE body req=(%u,%u,%u) r=%d (no standable cell)\n",
                      static_cast<unsigned>(cx), static_cast<unsigned>(cy),
                      static_cast<unsigned>(cz), radius);
-        return out;   // refuse rather than plant a body inside a wall
+        // refuse rather than plant a body inside a wall
+        return out;
     }
     if (out.moved) {
         std::fprintf(stderr,
@@ -1520,7 +1526,7 @@ bool valid_module_key_for_delta(const FloorModuleKey* key) {
            module_gen_version(static_cast<FloorKind>(key->kind));
 }
 
-} // namespace
+}
 
 static std::size_t snapshot_floor(const World& w, int floorNumber,
                            std::vector<std::uint8_t>& out,
@@ -2119,4 +2125,4 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
     return true;
 }
 
-} // namespace giga::game
+}

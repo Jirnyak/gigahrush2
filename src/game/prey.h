@@ -22,4 +22,4 @@ bool bodies_foes(const FoeMasks& foes, const NpcPool& pool, NpcId a, NpcId b);
 // through `body_row` and NOT `rel_row` — see above.
 bool mob_hostile_to(const NpcPool& pool, NpcId id);
 
-} // namespace giga::game
+}

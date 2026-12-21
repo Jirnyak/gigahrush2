@@ -29,7 +29,8 @@ struct Event {
     std::uint32_t a = 0;
     std::uint32_t b = 0;
     std::uint32_t c = 0;
-    std::uint64_t tick = 0; // producer-stamped time; 0 if the caller omits it
+    // producer-stamped time; 0 if the caller omits it
+    std::uint64_t tick = 0;
 };
 
 class EventBus {
@@ -104,8 +105,10 @@ public:
     }
 
 private:
-    std::vector<Event> ring_;  // fixed capacity, reused each cycle
-    std::size_t size_ = 0;     // live events in the ring this cycle
+    // fixed capacity, reused each cycle
+    std::vector<Event> ring_;
+    // live events in the ring this cycle
+    std::size_t size_ = 0;
     std::uint64_t dropped_ = 0;
     std::uint32_t cycle_[kEventTypeCount] = {};
     std::uint32_t epoch_ = 0;
@@ -126,7 +129,7 @@ inline void unpack_event_cell(std::uint32_t packed, int& cx, int& cy, int& cz) {
     cz = static_cast<int>((packed >> 16) & 0xFFu);
 }
 
-} // namespace giga::game
+}
 
 #include "core/row_law.h"
 

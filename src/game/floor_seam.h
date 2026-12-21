@@ -19,12 +19,16 @@ struct FloorRooms;
 struct FloorPlaceCtx {
     Registry& reg;
     const World& world;
-    const FloorRooms& rooms; // комнаты УЖЕ объявлены этим прибытием
+    // комнаты УЖЕ объявлены этим прибытием
+    const FloorRooms& rooms;
     FloorKind kind;
-    LayerId layer;           // слой-слот: Transform помечается им
-    int number;              // внутриигровой номер этажа
-    unsigned seed;           // сид ЭТОГО этажа (тот же, что у его геометрии)
+    // слой-слот: Transform помечается им
+    LayerId layer;
+    // внутриигровой номер этажа
+    int number;
+    // сид ЭТОГО этажа (тот же, что у его геометрии)
+    unsigned seed;
     std::uint64_t tick;
 };
 
-} // namespace giga::game
+}

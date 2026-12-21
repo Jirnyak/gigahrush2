@@ -9,7 +9,8 @@ struct vec2 { float x, y; };
 struct vec3 { float x, y, z; };
 struct vec4 { float x, y, z, w; };
 struct ivec3 { int x, y, z; };
-struct ivec4 { int x, y, z, w; };  // push-constant mirror of GLSL ivec4
+// push-constant mirror of GLSL ivec4
+struct ivec4 { int x, y, z, w; };
 
 inline vec3 v3(float x, float y, float z) { return {x, y, z}; }
 
@@ -132,7 +133,8 @@ inline mat4 mat4_perspective(float fovyRad, float aspect, float zn, float zf) {
     float f = 1.0f / std::tan(fovyRad * 0.5f);
     r.m[0] = f / aspect;
     r.m[5] = f;
-    r.m[10] = zf / (zn - zf);          // Vulkan [0, 1] depth
+    // Vulkan [0, 1] depth
+    r.m[10] = zf / (zn - zf);
     r.m[11] = -1.0f;
     r.m[14] = (zn * zf) / (zn - zf);
     return r;
@@ -161,4 +163,4 @@ inline mat4 mat4_lookAt(vec3 eye, vec3 center, vec3 up) {
     return r;
 }
 
-} // namespace giga
+}

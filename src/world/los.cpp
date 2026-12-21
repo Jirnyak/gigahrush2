@@ -35,7 +35,7 @@ inline Atom sub_atom(const MacroGrid& grid, const ivec3& v, RaySees sees) {
     return hit != nullptr && hit->test(bit) ? Atom::Struck : Atom::Air;
 }
 
-} // namespace
+}
 
 bool sub_march(const MacroGrid& grid, const vec3& a, const vec3& b,
                SubRayHit& out, RaySees sees) {
@@ -72,7 +72,8 @@ bool sub_march(const MacroGrid& grid, const vec3& a, const vec3& b,
     ivec3 stepDir{0, 0, 0};
     vec3 tMax{0.0f, 0.0f, 0.0f};
     vec3 tDelta{0.0f, 0.0f, 0.0f};
-    constexpr float kNever = 3.0e30f;   // «эта ось границ не пересекает»
+    // «эта ось границ не пересекает»
+    constexpr float kNever = 3.0e30f;
 
     for (int i = 0; i < 3; ++i) {
         const float di = vec_axis(d, i);
@@ -104,7 +105,8 @@ bool sub_march(const MacroGrid& grid, const vec3& a, const vec3& b,
                 stepAxis = k;
             }
         }
-        if (best > 1.0f) break;            // отрезок кончился в воздухе
+        // отрезок кончился в воздухе
+        if (best > 1.0f) break;
         vec_axis(sv, stepAxis) += vec_axis(stepDir, stepAxis);
         const float tEnter = best;
         vec_axis(tMax, stepAxis) += vec_axis(tDelta, stepAxis);
@@ -325,4 +327,4 @@ float sight_transmittance(const MacroGrid& grid,
     return tau <= 0.0f ? 1.0f : std::exp(-tau);
 }
 
-} // namespace giga
+}

@@ -32,4 +32,4 @@ std::uint16_t floor_room_owner(unsigned seed, int number, std::uint32_t roomIdx,
     return 0;
 }
 
-} // namespace giga::game
+}

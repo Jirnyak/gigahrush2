@@ -34,36 +34,59 @@ inline constexpr std::uint8_t kMobNoSilhouette = 0xFFu;
 // Легаси-заселение снесено (Б14/З11): FloorBit/floorMask, spawnWeightX10,
 // mob_count_for_floor и mob_level_for_floor ушли со спавном — жителей выдаёт макропоп.
 struct MobDef {
-    std::uint32_t aiFlags;         //  0  AiFlag bitmask
-    std::uint16_t hp;              //  4  8..1000
-    std::uint16_t strikeDmps;      //  6  скорость удара руки, дм/с
-    std::uint16_t speedMmps;       //  8  м/с * 1000 (мм/с), 0..17000
-    std::uint16_t attackCdMs;      // 10  seconds * 1000, 240..3800
-    std::uint16_t meleeReachMm;    // 12  м * 1000 (мм), 2100..3100
-    std::uint16_t projSpeedDmps;   // 14  дм/с, proj_speed_mps; 0 = melee only
-    std::uint16_t shotRangeMm;     // 16  м * 1000 (мм), 0 = melee only
-    std::uint16_t minRangeMm;      // 18  dead zone; inside it a ranged kind closes
-    std::uint16_t windupMs;        // 20  telegraph before the shot leaves
-    std::uint8_t kind;             // 22  MobKind; must equal the row index
-    std::uint8_t tier;             // 23  тир строки 0..255
-    std::uint8_t projType;         // 24  ProjType
-    std::uint8_t packMode;         // 25  MobPackMode
-    std::uint8_t packMin;          // 26  1..8
-    std::uint8_t packMax;          // 27  1..16
-    std::uint8_t packSpread;       // 28  клетки сетки (2 м), 0..10
-    std::uint8_t silhouette;       // 29  индекс data/silhouettes.csv (kMobNoSilhouette = примитив)
-    std::uint16_t value;           // 30
+    //  0  AiFlag bitmask
+    std::uint32_t aiFlags;
+    //  4  8..1000
+    std::uint16_t hp;
+    //  6  скорость удара руки, дм/с
+    std::uint16_t strikeDmps;
+    //  8  м/с * 1000 (мм/с), 0..17000
+    std::uint16_t speedMmps;
+    // 10  seconds * 1000, 240..3800
+    std::uint16_t attackCdMs;
+    // 12  м * 1000 (мм), 2100..3100
+    std::uint16_t meleeReachMm;
+    // 14  дм/с, proj_speed_mps; 0 = melee only
+    std::uint16_t projSpeedDmps;
+    // 16  м * 1000 (мм), 0 = melee only
+    std::uint16_t shotRangeMm;
+    // 18  dead zone; inside it a ranged kind closes
+    std::uint16_t minRangeMm;
+    // 20  telegraph before the shot leaves
+    std::uint16_t windupMs;
+    // 22  MobKind; must equal the row index
+    std::uint8_t kind;
+    // 23  тир строки 0..255
+    std::uint8_t tier;
+    // 24  ProjType
+    std::uint8_t projType;
+    // 25  MobPackMode
+    std::uint8_t packMode;
+    // 26  1..8
+    std::uint8_t packMin;
+    // 27  1..16
+    std::uint8_t packMax;
+    // 28  клетки сетки (2 м), 0..10
+    std::uint8_t packSpread;
+    // 29  индекс data/silhouettes.csv (kMobNoSilhouette = примитив)
+    std::uint8_t silhouette;
+    // 30
+    std::uint16_t value;
     // Граммы, как у пропов и предметов: u32 вмещает от патрона до кабины лифта
-    std::uint32_t massG;           // 32
-    std::uint8_t lootProfile;      // 36
-    ActionId acts[kMobActsMax];    // 37  строки actions.csv по имени, хвост — kNoMobAct
+    // 32
+    std::uint32_t massG;
+    // 36
+    std::uint8_t lootProfile;
+    // 37  строки actions.csv по имени, хвост — kNoMobAct
+    ActionId acts[kMobActsMax];
     std::uint8_t sightM;
     std::uint8_t fovDeg;
     std::uint16_t hearingE3;
     std::uint16_t visE3;
     std::uint16_t widthMm;
     std::uint16_t heightMm;
-    std::uint8_t projProp;         // 50  строка props.csv снаряда, 255 — не стреляет
+    // 50  строка props.csv снаряда, 255 — не стреляет
+    std::uint8_t projProp;
     std::uint8_t darkPct;
 };
 static_assert(sizeof(MobDef) == 52, "MobDef: 52 байта");
@@ -103,6 +126,7 @@ inline const char* mob_token(MobKind k) {
     return i < kMobKindCount ? kMobTokens[i] : "?";
 }
 
-inline constexpr int kMobBudgetCap = 4096;  // shared live-actor pool
+// shared live-actor pool
+inline constexpr int kMobBudgetCap = 4096;
 
-} // namespace giga::game
+}

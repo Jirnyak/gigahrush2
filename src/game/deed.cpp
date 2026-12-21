@@ -21,4 +21,4 @@ void deed_publish(EventBus& bus, const Deed& what, Entity actor, const vec3& pos
     bus.deed_put(f, actor);
 }
 
-} // namespace giga::game
+}

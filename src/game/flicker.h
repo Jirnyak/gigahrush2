@@ -6,11 +6,16 @@
 namespace giga::game {
 
 enum class FlickerProfile : std::uint8_t {
-    None  = 0, // ровный
-    Mains = 1, // хрущёвская сеть: синус ±18% + редкие просадки −50%
-    Arc   = 2, // электрический треск: стохастика 22 Гц + гул
-    Pulse = 3, // органическое дыхание
-    Crt   = 4, // свет ровный; анимация экрана — поверхностная (prop.frag)
+    // ровный
+    None  = 0,
+    // хрущёвская сеть: синус ±18% + редкие просадки −50%
+    Mains = 1,
+    // электрический треск: стохастика 22 Гц + гул
+    Arc   = 2,
+    // органическое дыхание
+    Pulse = 3,
+    // свет ровный; анимация экрана — поверхностная (prop.frag)
+    Crt   = 4,
 };
 
 inline float flicker_hash11(float p) {
@@ -61,4 +66,4 @@ inline float flicker_factor(FlickerProfile profile, std::uint32_t seed, float t)
     return std::isfinite(out) ? out : 1.0f;
 }
 
-} // namespace giga::game
+}

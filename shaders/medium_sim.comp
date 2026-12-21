@@ -2,31 +2,45 @@
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
-layout(std430, binding = 0) buffer MaskBuf           { uint uMasks[];   }; // 16 uint/клетку — автомат ПИШЕТ (кэш «твёрдое и улеглось»)
-layout(std430, binding = 1) readonly buffer TypeBuf  { uint uTypes[];   }; // 2 клетки/uint
-layout(std430, binding = 2) readonly buffer PageIdx  { uint uPageIdx[]; }; // 1 uint/клетку
-layout(std430, binding = 3) buffer PoolBuf           { uint uPagePool[];}; // 256 uint/страницу
-layout(std430, binding = 4) buffer ClassBuf          { uint uClass[];   }; // 4 клетки/uint
+// 16 uint/клетку — автомат ПИШЕТ (кэш «твёрдое и улеглось»)
+layout(std430, binding = 0) buffer MaskBuf           { uint uMasks[];   };
+// 2 клетки/uint
+layout(std430, binding = 1) readonly buffer TypeBuf  { uint uTypes[];   };
+// 1 uint/клетку
+layout(std430, binding = 2) readonly buffer PageIdx  { uint uPageIdx[]; };
+// 256 uint/страницу
+layout(std430, binding = 3) buffer PoolBuf           { uint uPagePool[];};
+// 4 клетки/uint
+layout(std430, binding = 4) buffer ClassBuf          { uint uClass[];   };
 layout(std430, binding = 5) buffer ListA             { uint uListA[];   };
-layout(std430, binding = 6) buffer ActBuf            { uint uCellAct[]; }; // 1 uint/клетку (device)
+// 1 uint/клетку (device)
+layout(std430, binding = 6) buffer ActBuf            { uint uCellAct[]; };
 layout(std430, binding = 7) buffer Counters          { uint uCnt[];     };
-layout(std430, binding = 8) readonly buffer AppendBuf { uint uAppend[]; }; // [0]=счёт, дальше клетки
+// [0]=счёт, дальше клетки
+layout(std430, binding = 8) readonly buffer AppendBuf { uint uAppend[]; };
 // Обратный шов, регионы кольца: pack-пассы пишут сами. Список НЕ writeonly:
 // копия пака читает директорию, которую перед ней записал скан.
-layout(std430, binding = 9) writeonly buffer RbPages  { uint uRbPages[]; }; // 256 u32/слот
-layout(std430, binding = 10) writeonly buffer RbMasks { uint uRbMasks[]; }; // 16 u32/слот
-layout(std430, binding = 11) buffer RbList            { uint uRbList[];  }; // заголовок kRbHeader, окно списка, директория
+
+// 256 u32/слот
+layout(std430, binding = 9) writeonly buffer RbPages  { uint uRbPages[]; };
+// 16 u32/слот
+layout(std430, binding = 10) writeonly buffer RbMasks { uint uRbMasks[]; };
+// заголовок kRbHeader, окно списка, директория
+layout(std430, binding = 11) buffer RbList            { uint uRbList[];  };
 layout(std430, binding = 12) buffer ActiveBits { uint uActiveBits[]; };
 layout(std430, binding = 13) writeonly buffer PageReq { uint uPageReq[]; };
-layout(std430, binding = 14) readonly buffer FillBuf     { uint uFill[]; };     // [0]=счёт, дальше ci (Ход I)
-layout(std430, binding = 15) buffer OccBuf               { uint uOcc[]; };      // 256 KiB брик-биты + 512 Б summary (Ход D)
+// [0]=счёт, дальше ci (Ход I)
+layout(std430, binding = 14) readonly buffer FillBuf     { uint uFill[]; };
+// 256 KiB брик-биты + 512 Б summary (Ход D)
+layout(std430, binding = 15) buffer OccBuf               { uint uOcc[]; };
 layout(std430, binding = 16) readonly buffer OccPatchBuf { uint uOccPatch[]; };
 layout(std430, binding = 17) readonly buffer AtomPatchBuf { uint uAtomPatch[]; };
 layout(std430, binding = 18) readonly buffer ShieldBuf { uint uShield[]; };
 layout(std430, binding = 19) writeonly buffer PageReclaim { uint uPageReclaim[]; };
 
 layout(push_constant) uniform Push {
-    ivec4 downStep; // xyz = regime_down фрейма (ровно одна компонента ±1)
+    // xyz = regime_down фрейма (ровно одна компонента ±1)
+    ivec4 downStep;
     uvec4 params;
 } pc;
 
@@ -99,7 +113,8 @@ void sleep_cell(uint ci) {
     uint old = atomicAnd(uActiveBits[ci >> 5u], ~m);
     if ((old & m) != 0u) {
         atomicAdd(uCnt[11], 1u);
-        atomicAdd(uCnt[4], 0xFFFFFFFFu); // −1: переход 1->0
+        // −1: переход 1->0
+        atomicAdd(uCnt[4], 0xFFFFFFFFu);
         if ((uCellAct[ci] & kActPageStale) != 0u) mark_dirty(ci, 0u);
     }
 }
@@ -150,7 +165,8 @@ void occ_clear(uint ci) {
 }
 
 uint cell_index(ivec3 c) {
-    c &= (kMacroDim - 1); // тор: степень двойки = AND по осям
+    // тор: степень двойки = AND по осям
+    c &= (kMacroDim - 1);
     return uint(c.x) | (uint(c.y) << 7) | (uint(c.z) << 14);
 }
 
@@ -256,13 +272,15 @@ void request_page(Sub a, uint matA, Sub b, uint matB, inout bool asked) {
 
 void run_move(uint slot, uint threadId) {
     uint ci = uListA[slot];
-    if (!cell_budgeted(ci)) return; // заморожен локально — ждёт очереди
+    // заморожен локально — ждёт очереди
+    if (!cell_budgeted(ci)) return;
     ivec3 cell = ivec3(int(ci % kMacroDimU),
                        int((ci / kMacroDimU) % kMacroDimU),
                        int(ci / (kMacroDimU * kMacroDimU)));
     int downAxis = pc.downStep.x != 0 ? 0 : (pc.downStep.y != 0 ? 1 : 2);
     bool downPos = pc.downStep[downAxis] > 0;
-    int axBit = 1 << downAxis; // шаг локального индекса вдоль оси
+    // шаг локального индекса вдоль оси
+    int axBit = 1 << downAxis;
 
     ivec3 off;
     off[downAxis] = int(gSub & 1u);
@@ -290,16 +308,19 @@ void run_move(uint slot, uint threadId) {
 
     if (hasGrav)
     for (int i = 0; i < 8; ++i) {
-        if ((i & axBit) != 0) continue; // берём нижний по индексу слот пары
+        // берём нижний по индексу слот пары
+        if ((i & axBit) != 0) continue;
         int a = i, b = i + axBit;
-        int up = downPos ? a : b;   // «выше» = дальше от направления вниз
+        // «выше» = дальше от направления вниз
+        int up = downPos ? a : b;
         int dn = downPos ? b : a;
         if (mats[up] >= kMatSurfaceCount || mats[dn] >= kMatSurfaceCount ||
             !(kMatDensity[mats[up]] > kMatDensity[mats[dn]])) continue;
         if (can_swap(sv[up], mats[up], sv[dn], mats[dn])) {
             uint t = mats[up]; mats[up] = mats[dn]; mats[dn] = t;
         } else {
-            request_page(sv[up], mats[up], sv[dn], mats[dn], asked); // ход хотела ПЛОТНОСТЬ
+            // ход хотела ПЛОТНОСТЬ
+            request_page(sv[up], mats[up], sv[dn], mats[dn], asked);
         }
     }
 
@@ -549,12 +570,14 @@ void run_prepare() {
     uCnt[1] = 1u;
     uCnt[2] = 1u;
     uCnt[3] = 0u;
-    uCnt[5] = uCnt[4]; // снапшот активных — знаменатель бюджета подтика
+    // снапшот активных — знаменатель бюджета подтика
+    uCnt[5] = uCnt[4];
     uCnt[8] = 0u;
 }
 
 void run_gate32(uint w) {
-    const uint kWordsPerRow = uint(kMacroDim) / 32u; // 4
+    // 4
+    const uint kWordsPerRow = uint(kMacroDim) / 32u;
     if (w >= kCells / 32u) return;
     uint wx = w % kWordsPerRow;
     uint y = (w / kWordsPerRow) % uint(kMacroDim);
@@ -575,7 +598,8 @@ void run_gate32(uint w) {
         uint b = uint(findLSB(execWord));
         execWord &= execWord - 1u;
         uint idx = atomicAdd(uCnt[3], 1u);
-        uListA[idx] = base + b; // капа нет: список вмещает 2М по построению
+        // капа нет: список вмещает 2М по построению
+        uListA[idx] = base + b;
     }
 }
 
@@ -596,7 +620,8 @@ void run_inject(uint j) {
 
 void run_pack(uint scan) {
     uint listBase = pc.params.w * kRbListStride;
-    uint total = uCnt[3]; // список-однодневка последнего гейта
+    // список-однодневка последнего гейта
+    uint total = uCnt[3];
     // pc.params.x = поколение кольца — фаза вращения окна.
     uint chunks = (total + kRbSlotCap - 1u) / kRbSlotCap;
     uint start = chunks <= 1u ? 0u : (pc.params.x % chunks) * kRbSlotCap;
@@ -628,7 +653,8 @@ void run_pack_scan(uint ci) {
     uint listBase = pc.params.w * kRbListStride;
     uRbList[listBase + kRbDirOff + slot] = ci;
     atomicAnd(uCellAct[ci], ~kActDirty);
-    atomicAdd(uCnt[kCntDirty], 0xFFFFFFFFu); // −1: переход 1 -> 0
+    // −1: переход 1 -> 0
+    atomicAdd(uCnt[kCntDirty], 0xFFFFFFFFu);
 }
 
 shared uint sDigLiq, sDigGas, sDigFlags;
@@ -656,7 +682,8 @@ void run_pack_copy(uint slot, uint threadId) {
             wv[k] = w;
             for (uint h = 0u; h < 2u; ++h) {
                 uint m = (w >> (16u * h)) & 0xFFFFu;
-                if (m == 0u || m >= kMatN) continue; // воздух и чужой id — ноль
+                // воздух и чужой id — ноль
+                if (m == 0u || m >= kMatN) continue;
                 uint ph = kMatPhase[m];
                 if (ph == 1u) ++liq;
                 else if (ph == 2u) ++gas;
@@ -725,14 +752,18 @@ void run_pack_header() {
     uint chunks = (total + kRbSlotCap - 1u) / kRbSlotCap;
     uint start = chunks <= 1u ? 0u : (pc.params.x % chunks) * kRbSlotCap;
     uint count = min(total - start, kRbSlotCap);
-    uRbList[listBase + 0u] = count; // ОТСКАНИРОВАНО (длина списка клеток)
+    // ОТСКАНИРОВАНО (длина списка клеток)
+    uRbList[listBase + 0u] = count;
     uRbList[listBase + 1u] = uCnt[8];
     uRbList[listBase + 2u] = uCnt[10];
     uRbList[listBase + 3u] = uCnt[11];
-    uRbList[listBase + 4u] = total;   // ЧЕСТНЫЙ размер списка (до окна)
-    uRbList[listBase + 5u] = uCnt[9]; // флаг капа wake_next
+    // ЧЕСТНЫЙ размер списка (до окна)
+    uRbList[listBase + 4u] = total;
+    // флаг капа wake_next
+    uRbList[listBase + 5u] = uCnt[9];
     uRbList[listBase + 6u] = start;
-    uRbList[listBase + 7u] = uCnt[12]; // истаявшие одиночки, всего
+    // истаявшие одиночки, всего
+    uRbList[listBase + 7u] = uCnt[12];
     uRbList[listBase + 8u] = pc.params.x;
     // Слот 9 — СЧЁТ АКТИВНЫХ битов: CPU печатает active рядом с exec
     // (live), их отношение = цена гало и честный знаменатель p.
@@ -742,13 +773,15 @@ void run_pack_header() {
     uint pagesFound = uCnt[kCntPageSlots];
     uint pagesCarried = min(pagesFound, kRbSlotCap);
     uRbList[listBase + 10u] = carried;
-    uRbList[listBase + 11u] = uCnt[15]; // живые с нулём квантов, голосов
+    // живые с нулём квантов, голосов
+    uRbList[listBase + 11u] = uCnt[15];
     uint owe = (found - carried) + (pagesFound - pagesCarried);
     uCnt[kCntSeamOwe] = owe;
     uRbList[listBase + 12u] = owe;
     uRbList[listBase + 13u] = uCnt[kCntFrozen];
     uRbList[listBase + 14u] = pagesCarried;
-    uRbList[listBase + 15u] = 0u; // резерв
+    // резерв
+    uRbList[listBase + 15u] = 0u;
 }
 
 shared uint sMaskNonZero;

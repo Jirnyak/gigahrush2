@@ -19,4 +19,4 @@ inline constexpr std::uint32_t ms_to_ticks(std::uint32_t ms) {
            static_cast<std::uint32_t>(kSimStepMs);
 }
 
-} // namespace giga
+}

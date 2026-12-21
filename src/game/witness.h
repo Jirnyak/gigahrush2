@@ -28,10 +28,14 @@ struct LampTable;
 
 // Что сделал один проход свидетеля — наблюдения для HUD/тестов.
 struct WitnessTick {
-    std::uint32_t deeds = 0;     // деяний рассмотрено
-    std::uint32_t witnessed = 0; // из них воспринято хотя бы кем-то
-    std::uint32_t free = 0;      // занулено уместностью (комната предлагает)
-    std::uint32_t changes = 0;   // сдвигов матрицы
+    // деяний рассмотрено
+    std::uint32_t deeds = 0;
+    // из них воспринято хотя бы кем-то
+    std::uint32_t witnessed = 0;
+    // занулено уместностью (комната предлагает)
+    std::uint32_t free = 0;
+    // сдвигов матрицы
+    std::uint32_t changes = 0;
     std::uint32_t filed = 0;
 };
 
@@ -40,4 +44,4 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
                          std::uint16_t* witnessed, std::uint32_t& cursor, LayerId layer,
                          std::int16_t floor, std::uint64_t tick);
 
-} // namespace giga::game
+}

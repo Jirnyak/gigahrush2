@@ -92,13 +92,17 @@ constexpr int kPipeOutlets = 700;
 constexpr int kPipeBranchCells = 8;
 // число котельных = число компонент сети: каждая растит своё дерево
 constexpr int kPipeSources = 3;
-constexpr int kPipeBracketEvery = 3; // cells between visible clamps
-constexpr int kPipeMaxRun = 4096;    // guard on a pathological trace
+// cells between visible clamps
+constexpr int kPipeBracketEvery = 3;
+// guard on a pathological trace
+constexpr int kPipeMaxRun = 4096;
 
 struct NetNode {
-    std::int32_t pred = -2;   // -2 = impossible, -3 = possible/unvisited, -1 = source, else predecessor state
+    // -2 = impossible, -3 = possible/unvisited, -1 = source, else predecessor state
+    std::int32_t pred = -2;
     std::uint8_t inNet = 0;
-    std::uint8_t axis = 0;    // move axis; 0xFF marks a same-cell face change
+    // move axis; 0xFF marks a same-cell face change
+    std::uint8_t axis = 0;
     std::uint8_t deg = 0;
 };
 
@@ -229,13 +233,15 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
         std::vector<std::uint32_t>& cur = bucket[d % kBuckets];
         for (std::size_t head = 0; head < cur.size(); ++head) {
             const std::uint32_t st = cur[head];
-            if (dist[st] != d) continue;        // stale entry, already improved
+            // stale entry, already improved
+            if (dist[st] != d) continue;
             const std::size_t ci = st / 6u;
             const int face = static_cast<int>(st % 6u);
             const WalkCell c = cell_of(ci);
             const int fax = anchor_face_axis(static_cast<std::uint8_t>(face));
             auto relax = [&](std::size_t ns, std::uint32_t cost, int axis) {
-                if (net[ns].pred == -2) return;             // not a place a pipe fits
+                // not a place a pipe fits
+                if (net[ns].pred == -2) return;
                 const std::uint32_t nd = d + cost;
                 if (nd >= 0xFFFFu || nd >= dist[ns]) return;
                 dist[ns] = static_cast<std::uint16_t>(nd);
@@ -274,11 +280,13 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
         const std::uint32_t h = hash_u32(fseed ^ 0x5BD1E995u ^
                                          (static_cast<std::uint32_t>(o) * 0x9E3779B9u));
         std::int32_t cur = static_cast<std::int32_t>(nodes[h % nodes.size()]);
-        if (net[cur].pred == -3) continue;      // the mains never reached it
+        // the mains never reached it
+        if (net[cur].pred == -3) continue;
         path.clear();
         while (!net[cur].inNet && static_cast<int>(path.size()) < kPipeMaxRun) {
             path.push_back(cur);
-            if (net[cur].pred < 0) break;       // reached the plant
+            // reached the plant
+            if (net[cur].pred < 0) break;
             cur = net[cur].pred;
         }
         if (path.empty()) continue;
@@ -334,7 +342,8 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
             const std::size_t os = state_of(ci, other);
             if (!linked(st, os)) continue;
             bends = true;
-            if (st < os) continue;      // one fitting per pair, not two
+            // one fitting per pair, not two
+            if (st < os) continue;
             const vec3 b = pipe_point(g, c, other);
             vec3 lo{std::fmin(a.x, b.x), std::fmin(a.y, b.y), std::fmin(a.z, b.z)};
             vec3 hi{std::fmax(a.x, b.x), std::fmax(a.y, b.y), std::fmax(a.z, b.z)};
@@ -362,7 +371,8 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
         for (int i = 0; i < links; ++i) {
             const WalkCell nb = stepped(c, link[i].axis, link[i].sgn);
             const std::size_t ns = state_of(macro_index(nb.x, nb.y, nb.z), face);
-            if (ns < st) continue;                  // the other side draws it
+            // the other side draws it
+            if (ns < st) continue;
             const vec3 nbPos = pipe_point(g, nb, face);
             const float mine = vec_axis(a, fax);
             const float theirs = vec_axis(nbPos, fax);
@@ -421,7 +431,8 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
 
 constexpr int kWireSpanMin = 3;
 constexpr int kWireSpanMax = 7;
-constexpr int kWireTriesPerRoomish = 12000; // draws over the whole floor
+// draws over the whole floor
+constexpr int kWireTriesPerRoomish = 12000;
 
 vec3 anchor_point(const GravityFrame& f, const WalkCell& c, float face,
                   float lift) {
@@ -449,7 +460,8 @@ void bake_wires(const World& w, const GravityFrame& f, std::uint32_t fseed,
                          static_cast<int>((h >> 21) %
                                           (kWireSpanMax - kWireSpanMin + 1u));
         const int spanAxis = ((h >> 27) & 1u) ? f.tanA : f.tanB;
-        const WalkCell c1 = offset(c0, spanAxis, span); // unwrapped: see offset()
+        // unwrapped: see offset()
+        const WalkCell c1 = offset(c0, spanAxis, span);
         if (!hug_ok(g, f, c0)) continue;
         if (!hug_ok(g, f, c1)) continue;
         bool clear = true;
@@ -489,9 +501,12 @@ void bake_wires(const World& w, const GravityFrame& f, std::uint32_t fseed,
     }
 }
 
-constexpr int kClothTries = 6000;       // draws over the whole floor
-constexpr float kClothWidthM = 1.8f;    // across, metres
-constexpr float kClothDropM = 1.6f;     // hang, metres
+// draws over the whole floor
+constexpr int kClothTries = 6000;
+// across, metres
+constexpr float kClothWidthM = 1.8f;
+// hang, metres
+constexpr float kClothDropM = 1.6f;
 
 void bake_cloths(const World& w, const GravityFrame& f, std::uint32_t fseed,
                  int tries, AntourageBake& out) {
@@ -503,7 +518,8 @@ void bake_cloths(const World& w, const GravityFrame& f, std::uint32_t fseed,
                           static_cast<int>((h >> 7) & 127u),
                           static_cast<int>((h >> 14) & 127u)};
         const int spanAxis = ((h >> 27) & 1u) ? f.tanA : f.tanB;
-        const WalkCell c1 = offset(c0, spanAxis, 1); // unwrapped: see offset()
+        // unwrapped: see offset()
+        const WalkCell c1 = offset(c0, spanAxis, 1);
         // Density roll: curtains are an accent, not a jungle — wires own the
         // ceilings, a sheet appears roughly once per eight candidate spots.
         if (((h >> 21) & 7u) != 0u) continue;
@@ -543,13 +559,14 @@ void bake_cloths(const World& w, const GravityFrame& f, std::uint32_t fseed,
                 vec_add(p, f.axis, -up * (static_cast<float>(r) * s.restY));
                 s.p[r * kClothW + c] = p;
             }
-        s.pinMask = 0xFFu; // the top row
+        // the top row
+        s.pinMask = 0xFFu;
         s.matId = static_cast<std::uint8_t>(material_row("fabric"));
         out.cloths.push_back(s);
     }
 }
 
-} // namespace
+}
 
 void bake_antourage(const World& w, int number, unsigned seed,
                     AntourageBake& out) {
@@ -575,7 +592,8 @@ void antourage_detach_step(const World& w, std::vector<DetachedPiece>& pieces,
     for (std::size_t i = 0; i < pieces.size();) {
         DetachedPiece& d = pieces[i];
         d.life -= dt;
-        if (d.life <= 0.0f) {           // spent: swap-erase keeps the array dense
+        // spent: swap-erase keeps the array dense
+        if (d.life <= 0.0f) {
             d = pieces.back();
             pieces.pop_back();
             continue;
@@ -720,7 +738,7 @@ bool let_go(const World& w, AntourageBake& b, const AntourageEnd& e,
     return true;
 }
 
-} // namespace
+}
 
 void antourage_index_anchors(const World& w, AntourageBake& b) {
     b.ends.clear();
@@ -763,11 +781,13 @@ std::uint8_t wire_live_pins(const WireChain& c) {
 
 std::uint32_t cloth_live_pins(const ClothSheet& s) {
     std::uint32_t m = s.pinMask;
-    constexpr std::uint32_t kLeft = (1u << (kClothW / 2)) - 1u;      // 0x0F
-    constexpr std::uint32_t kRight = ((1u << kClothW) - 1u) & ~kLeft; // 0xF0
+    // 0x0F
+    constexpr std::uint32_t kLeft = (1u << (kClothW / 2)) - 1u;
+    // 0xF0
+    constexpr std::uint32_t kRight = ((1u << kClothW) - 1u) & ~kLeft;
     if ((s.loose & kLooseA0) != 0) m &= ~kLeft;
     if ((s.loose & kLooseA1) != 0) m &= ~kRight;
     return m;
 }
 
-} // namespace giga::game
+}

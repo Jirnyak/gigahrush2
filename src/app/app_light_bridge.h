@@ -14,7 +14,7 @@
 
 namespace giga {
 class World;
-} // namespace giga
+}
 
 namespace giga::app {
 
@@ -53,4 +53,4 @@ private:
     std::uint32_t prevTopDynCount_ = 0u;
 };
 
-} // namespace giga::app
+}

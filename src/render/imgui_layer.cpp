@@ -41,7 +41,8 @@ constexpr float kFontHeadingPx = 21.0f;
 constexpr float kFontSmallPx = 13.0f;
 // 44 px — тап-цель геймпада/тача Steam Deck (Valve HIG), не сходит и на мыши
 constexpr float kMinTapTargetPx = 44.0f;
-float g_fontAtlasScale = 0.0f; // 0 — атлас не собран из нашего TTF, живёт FontGlobalScale
+// 0 — атлас не собран из нашего TTF, живёт FontGlobalScale
+float g_fontAtlasScale = 0.0f;
 bool g_backendReady = false;
 
 bool rebuild_fonts_at_scale(float scale) {

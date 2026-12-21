@@ -13,4 +13,4 @@ inline vec3 display_to_linear(vec3 c) {
             std::pow(c.z, kDisplayGamma)};
 }
 
-} // namespace giga
+}

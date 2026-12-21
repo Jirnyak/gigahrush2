@@ -21,13 +21,16 @@
 namespace giga::game {
 
 inline constexpr std::uint32_t kNpcPoolBits = 20;
-inline constexpr std::uint32_t kNpcPoolSize = 1u << kNpcPoolBits; // 1,048,576
+// 1,048,576
+inline constexpr std::uint32_t kNpcPoolSize = 1u << kNpcPoolBits;
 inline constexpr std::uint32_t kNpcIdMask = kNpcPoolSize - 1;
 
 inline constexpr NpcId kInvalidNpc = 0xFFFFFFFFu;
 
-inline constexpr std::uint32_t kNpcGenBits = 32u - kNpcPoolBits;          // 12
-inline constexpr std::uint32_t kNpcGenMask = (1u << kNpcGenBits) - 1u;    // 0xFFF
+// 12
+inline constexpr std::uint32_t kNpcGenBits = 32u - kNpcPoolBits;
+// 0xFFF
+inline constexpr std::uint32_t kNpcGenMask = (1u << kNpcGenBits) - 1u;
 inline constexpr std::uint16_t kInvalidGen = static_cast<std::uint16_t>(kNpcGenMask);
 
 inline constexpr NpcHandle npc_handle(NpcId id, std::uint16_t gen) {
@@ -104,7 +107,8 @@ struct NeedsBar {
         const double d = needs_dither01(static_cast<std::uint16_t>(salt));
         const int q = static_cast<int>(scaled + d >= 0.0
                                            ? scaled + d
-                                           : scaled + d - 1.0); // floor для отрицательных
+                                           // floor для отрицательных
+                                           : scaled + d - 1.0);
         raw = static_cast<std::uint16_t>(
             q < 0 ? 0 : (q > static_cast<int>(kNeedsFixedMax) ? kNeedsFixedMax : q));
         return *this;
@@ -366,19 +370,23 @@ private:
 
     void rebuild_free_list();
 
-    std::uint32_t count_ = 0;  // bump pointer / high-water mark
+    // bump pointer / high-water mark
+    std::uint32_t count_ = 0;
 
     std::unique_ptr<void, NpcBlockFree> block_;
     NpcColumn<std::uint8_t>  flags_;
     NpcColumn<std::uint16_t> faction_;
     NpcColumn<BrainId>       brain_;
     NpcColumn<std::int16_t>  hp_;
-    NpcColumn<std::int16_t>  floor_;  // signed logical floor label ([floors.md])
-    NpcColumn<std::uint8_t>  cx_, cy_, cz_;  // macro cell within the floor
+    // signed logical floor label ([floors.md])
+    NpcColumn<std::int16_t>  floor_;
+    // macro cell within the floor
+    NpcColumn<std::uint8_t>  cx_, cy_, cz_;
     NpcColumn<std::uint8_t>  age_;
     NpcColumn<std::uint8_t>  sex_;
     NpcColumn<std::uint32_t> look_;
-    NpcColumn<std::uint16_t> heightMm_; // stature in mm; drives embodied AABB
+    // stature in mm; drives embodied AABB
+    NpcColumn<std::uint16_t> heightMm_;
     NpcColumn<RpgStats>      rpg_;
     NpcColumn<std::int32_t>  account_;
     NpcColumn<std::array<char, kNameLen>> name_;
@@ -397,8 +405,10 @@ private:
     NpcColumn<NpcId> nextFree_;
     NpcId freeHead_ = kInvalidNpc;
     NpcId freeTail_ = kInvalidNpc;
-    std::uint32_t freeCount_ = 0;   // queued right now
-    std::uint32_t recycled_ = 0;    // cumulative reuses
+    // queued right now
+    std::uint32_t freeCount_ = 0;
+    // cumulative reuses
+    std::uint32_t recycled_ = 0;
     bool recycle_ = false;
 
 
@@ -416,7 +426,7 @@ private:
 
 };
 
-} // namespace giga::game
+}
 
 #include "core/po2.h"
 

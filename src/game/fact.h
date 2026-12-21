@@ -20,7 +20,8 @@ inline constexpr std::uint8_t kFactKnown = 1u << 3;
 struct Fact {
     std::uint64_t tick = 0;
     std::uint32_t seq = 0;
-    NpcHandle subject = kInvalidHandle; // хэндл, не номер: слот пула переиспользуется
+    // хэндл, не номер: слот пула переиспользуется
+    NpcHandle subject = kInvalidHandle;
     Deed what{};
     std::uint32_t value = 0;
     std::uint32_t duration = 0;

@@ -39,7 +39,8 @@ struct Dead {
 
 struct Corpse {
     std::uint32_t deathTick = 0;
-    std::uint8_t mobKind = 0xFF;  // 0xFF for NPC record, or MobKind
+    // 0xFF for NPC record, or MobKind
+    std::uint8_t mobKind = 0xFF;
     bool searched = false;
     vec3 bodyHalf{0.0f, 0.0f, 0.0f};
 };
@@ -49,10 +50,13 @@ static_assert(std::is_trivially_copyable_v<Corpse>, "Corpse component must stay 
 void sync_armour(Registry& reg, const NpcPool& pool, Entity e);
 
 struct DamageResult {
-    std::int16_t applied = 0;  // AFTER mitigation — the only number worth reporting
+    // AFTER mitigation — the only number worth reporting
+    std::int16_t applied = 0;
     std::int16_t blocked = 0;
-    bool lethal = false;       // this hit took it to zero
-    bool hit = false;          // false when the target holds no HP at all
+    // this hit took it to zero
+    bool lethal = false;
+    // false when the target holds no HP at all
+    bool hit = false;
 };
 
 inline constexpr std::uint8_t kDmgPremitigated = 1u;

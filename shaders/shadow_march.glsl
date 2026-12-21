@@ -6,13 +6,16 @@
 #include "eye_medium.glsl"
 
 layout(set = GIGA_SHADOW_SET, binding = 0, std430) readonly buffer ShadowMaskBuf {
-    uint sMasks[]; // 16 uints на клетку — суб-воксельная занятость
+    // 16 uints на клетку — суб-воксельная занятость
+    uint sMasks[];
 };
 layout(set = GIGA_SHADOW_SET, binding = 1, std430) readonly buffer ShadowClassBuf {
-    uint sClass[]; // 4 клетки на uint: биты 0..1 — 0 пусто, 1 цельно, 2 частично, 3 со средой; бит 2 — стекло
+    // 4 клетки на uint: биты 0..1 — 0 пусто, 1 цельно, 2 частично, 3 со средой; бит 2 — стекло
+    uint sClass[];
 };
 layout(set = GIGA_SHADOW_SET, binding = 2, std430) readonly buffer ShadowOccBuf {
-    uint sOcc[]; // 256 KiB брик-биты 8³ + 512 Б summary 16³ (Ход D)
+    // 256 KiB брик-биты 8³ + 512 Б summary 16³ (Ход D)
+    uint sOcc[];
 };
 layout(set = GIGA_SHADOW_SET, binding = 3, std430) readonly buffer ShadowTypeBuf {
     uint sTypes[];
@@ -24,7 +27,8 @@ layout(set = GIGA_SHADOW_SET, binding = 5, std430) readonly buffer ShadowPoolBuf
     uint sPagePool[];
 };
 
-const int   kSmMacroDim = GIGA_MACRO_DIM; // -D из CMakeLists <- world/types.h
+// -D из CMakeLists <- world/types.h
+const int   kSmMacroDim = GIGA_MACRO_DIM;
 const uint  kSmMacroDimU = uint(kSmMacroDim);
 const uint  kSmBrickGridDim = kSmMacroDimU >> 3u;
 const uint  kSmOccSummaryOff = (kSmMacroDimU * kSmMacroDimU * kSmMacroDimU) >> 5u;
@@ -32,11 +36,13 @@ const float kSmCell = GIGA_CELL_SIZE;
 const float kSmInvCell = 1.0 / kSmCell;
 const float kSmVoxel = kSmCell / float(GIGA_SUB_DIM);
 const float kSmInvVoxel = 1.0 / kSmVoxel;
-const int   kSmSubDdaMax = 3 * GIGA_SUB_DIM; // 8^3 диагональ <= 3*(N-1)+1 = 22; 3*N с запасом
+// 8^3 диагональ <= 3*(N-1)+1 = 22; 3*N с запасом
+const int   kSmSubDdaMax = 3 * GIGA_SUB_DIM;
 const uint  kSmClassLightPass = 4u;
 
 uint sm_cell_index(ivec3 c) {
-    c &= (kSmMacroDim - 1); // тор: врап на битовом И
+    // тор: врап на битовом И
+    c &= (kSmMacroDim - 1);
     return uint(c.x) | (uint(c.y) << 7) | (uint(c.z) << 14);
 }
 
@@ -195,7 +201,8 @@ float giga_shadow(vec3 ro, vec3 rd, float dist) {
         if (sm_cell_occupied(wc, bi)) {
             uint ci = uint(wc.x) | (uint(wc.y) << 7) | (uint(wc.z) << 14);
             uint cls = sm_class(ci);
-            if (cls == 1u) return 0.0; // цельная клетка без стекла — свет не пройдёт
+            // цельная клетка без стекла — свет не пройдёт
+            if (cls == 1u) return 0.0;
             float tExit = min(min(tMax.x, tMax.y), tMax.z);
             if (cls != 0u &&
                 sm_cell_blocked(ci, ro, rd, rinv, stp, vec3(c) * kSmCell, t,
@@ -279,6 +286,6 @@ EyeMedium eye_medium_march(vec3 ro, vec3 p) {
     return m;
 }
 
-#endif // GIGA_SHADOW_SET
+#endif
 
-#endif // SHADOW_MARCH_GLSL
+#endif

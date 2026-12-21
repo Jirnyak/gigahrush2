@@ -37,4 +37,4 @@ private:
     std::vector<std::unique_ptr<World>> layers_;
 };
 
-} // namespace giga
+}

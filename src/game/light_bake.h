@@ -82,4 +82,4 @@ void collect_mobile_emitter_lights(
     std::vector<BakedLight>& out,
     std::size_t maxLights = kMaxMobileLightClusters);
 
-} // namespace giga::game
+}

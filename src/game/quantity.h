@@ -117,4 +117,4 @@ constexpr float op_factor(EffectOp op, float v, float units) {
     return 1.0f;
 }
 
-} // namespace giga::game
+}

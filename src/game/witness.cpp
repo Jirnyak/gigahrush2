@@ -132,4 +132,4 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
     return out;
 }
 
-} // namespace giga::game
+}

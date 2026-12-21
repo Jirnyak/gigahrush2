@@ -94,7 +94,7 @@ void audit_stand_cell(const MacroGrid& g, const StandField& f, vec3 half, int x,
     }
 }
 
-} // namespace
+}
 
 struct RebakeSection {
     using Self = RebakeScheduler;
@@ -703,4 +703,4 @@ void RebakeScheduler::sync_sound_doors(const World& world, const Doors& doors) {
                            doors.list.data(), doors.list.size());
 }
 
-} // namespace giga::game
+}

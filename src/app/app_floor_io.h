@@ -47,4 +47,4 @@ private:
     std::uint32_t written_[game::kFloorSlots] = {};
 };
 
-} // namespace giga::app
+}

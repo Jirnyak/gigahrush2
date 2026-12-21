@@ -25,13 +25,17 @@ ConvUiRequest conversation_ui_draw(ConvUiState& st, const char* header,
                                    std::size_t n);
 
 struct TellerUiRequest {
-    bool depositAll = false;            // Enter / кнопка — вся наличка на счёт
-    bool withdraw = false;              // T / кнопка — снять withdrawAmount монетами
-    std::int32_t withdrawAmount = 1000; // сумма снятия для teller_withdraw_cash
-    bool close = false;                 // Esc / кнопка — от стойки
+    // Enter / кнопка — вся наличка на счёт
+    bool depositAll = false;
+    // T / кнопка — снять withdrawAmount монетами
+    bool withdraw = false;
+    // сумма снятия для teller_withdraw_cash
+    std::int32_t withdrawAmount = 1000;
+    // Esc / кнопка — от стойки
+    bool close = false;
 };
 
 TellerUiRequest teller_ui_draw(std::int64_t banked, std::int64_t cash,
                                const char* header);
 
-} // namespace giga
+}

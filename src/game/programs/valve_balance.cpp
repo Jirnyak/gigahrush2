@@ -131,7 +131,7 @@ std::int32_t valve_greedy_steps(ValveBalanceState sim, std::int32_t pump_step,
     return max_steps + 1;
 }
 
-} // namespace
+}
 
 std::uint8_t valve_balance_start(Registry& reg, NpcPool& pool, Entity session, Session& s,
                                  SessionBoard& b) {
@@ -287,4 +287,4 @@ std::int32_t valve_balance_slot(const Registry& reg, Entity session, std::uint8_
     return 0;
 }
 
-} // namespace giga::game
+}

@@ -72,7 +72,7 @@ void demand_add_health(float hp, float maxHp, DemandE3 out[kVerbCount]) {
     out[kVerbHeal] = static_cast<DemandE3>(sum > kDemandFull ? kDemandFull : sum);
 }
 
-} // namespace
+}
 
 void body_demand(const Needs& n, float hp, float maxHp, DemandE3 out[kVerbCount]) {
     demand_from_needs(n, out);
@@ -86,7 +86,8 @@ void carried_offer(const Inventory& inv, std::int32_t out[kVerbCount]) {
         if (sl.item == kInvalidItem || sl.count == 0 || !item_valid(sl.item))
             continue;
         for (std::size_t v = 0; v < kVerbCount; ++v) {
-            if (kVerbAction[v] >= kActionCount) continue; // не деянием — не в сумму
+            // не деянием — не в сумму
+            if (kVerbAction[v] >= kActionCount) continue;
             const std::int32_t amt = item_verbs(sl.item)[v];
             if (amt > out[v]) out[v] = amt;
         }

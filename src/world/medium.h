@@ -12,7 +12,8 @@
 
 namespace giga {
 
-inline constexpr int kMediumHarmChannels = 8; // сырые каналы строк материалов
+// сырые каналы строк материалов
+inline constexpr int kMediumHarmChannels = 8;
 
 inline std::uint32_t medium_harm_pack(std::uint32_t mhps, std::uint8_t ch) {
     if (mhps == 0u || ch >= kMediumHarmChannels) return 0u;
@@ -63,10 +64,14 @@ inline const std::uint8_t* medium_mobile_data(const World& w) {
 }
 
 struct MediumDigest {
-    std::uint32_t liq = 0; // квантов жидкости (фаза — геймплейный предикат)
-    std::uint32_t gas = 0; // квантов газа
-    bool mobile = false;   // есть ли атом, который АВТОМАТ может двинуть
-    std::uint32_t harm = 0; // урон клетки, упаковка medium_harm_pack
+    // квантов жидкости (фаза — геймплейный предикат)
+    std::uint32_t liq = 0;
+    // квантов газа
+    std::uint32_t gas = 0;
+    // есть ли атом, который АВТОМАТ может двинуть
+    bool mobile = false;
+    // урон клетки, упаковка medium_harm_pack
+    std::uint32_t harm = 0;
 };
 
 inline constexpr std::uint8_t kMedFlagLiquid = 1u << 0;
@@ -209,4 +214,4 @@ inline void medium_recount_if_present(World& w, std::size_t ci) {
     medium_store(out, ci, d);
 }
 
-} // namespace giga
+}

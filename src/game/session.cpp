@@ -83,7 +83,7 @@ void session_publish_key(const Registry& reg, const Session& s,
             entt::to_integral(s.body[seat]))));
 }
 
-} // namespace
+}
 
 static SessionStart session_open(Registry& reg, NpcPool& pool, ProgramId program,
                           const SessionSeat* seats, std::uint8_t n, std::uint32_t seed,
@@ -300,4 +300,4 @@ void session_end(Registry& reg, Entity session) {
     if (reg.valid(session) && reg.all_of<Session>(session)) reg.destroy(session);
 }
 
-} // namespace giga::game
+}

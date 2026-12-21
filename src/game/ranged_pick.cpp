@@ -55,4 +55,4 @@ ItemId equipped_throwable(const Inventory& inv) {
     return best;
 }
 
-} // namespace giga::game
+}

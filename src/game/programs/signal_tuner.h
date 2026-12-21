@@ -78,4 +78,4 @@ std::int32_t signal_tuner_slot(const Registry& reg, Entity session, std::uint8_t
 std::uint8_t signal_tuner_ai_move(const Registry& reg, const NpcPool& pool, Entity session,
                                   std::uint8_t seat);
 
-} // namespace giga::game
+}

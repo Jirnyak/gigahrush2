@@ -29,4 +29,4 @@ struct VulkanSwapchain {
     void destroy(const VulkanDevice& dev);
 };
 
-} // namespace giga::gpu
+}

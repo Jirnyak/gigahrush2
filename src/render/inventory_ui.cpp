@@ -1531,7 +1531,7 @@ void draw_character_sheet(InvUiState& st, const InvUiPolicy& policy, InvUiReques
     ImGui::EndChild();
 }
 
-} // namespace
+}
 
 InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                                const game::Inventory& inv,
@@ -2248,4 +2248,4 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     return req;
 }
 
-} // namespace giga
+}

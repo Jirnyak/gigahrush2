@@ -14,18 +14,29 @@
 namespace giga::game {
 
 struct RangedDef {
-    ItemId ammo;                  //  0  1-based ItemId, resolved at generation time
-    std::uint16_t cooldownMs;     //  4  45..4250
-    std::uint16_t projSpeedDmps;  //  6  дм/с, proj_speed_mps
+    //  0  1-based ItemId, resolved at generation time
+    ItemId ammo;
+    //  4  45..4250
+    std::uint16_t cooldownMs;
+    //  6  дм/с, proj_speed_mps
+    std::uint16_t projSpeedDmps;
     // Радианы × 1e-4: мрад округлили бы 0.0015 до 0.002, мкрад переполнили бы u16 уже на 0.0655
-    std::uint16_t spreadE4;       //  8  0..4600
-    std::uint16_t reloadMs;       // 10
-    std::uint8_t pellets;         // 12  1..12; >1 is a shotgun
-    std::uint8_t magazine;        // 13  1..100
-    ActionId action;              // 14  строка actions.csv по имени (выстрел, бросок)
-    ProjType projType;            // 15
-    std::uint8_t projProp;        // 16  строка props.csv того, что летит
-    std::uint8_t fuseDs;          // 17  0, or 1..255 (0.1..25.5 s)
+    //  8  0..4600
+    std::uint16_t spreadE4;
+    // 10
+    std::uint16_t reloadMs;
+    // 12  1..12; >1 is a shotgun
+    std::uint8_t pellets;
+    // 13  1..100
+    std::uint8_t magazine;
+    // 14  строка actions.csv по имени (выстрел, бросок)
+    ActionId action;
+    // 15
+    ProjType projType;
+    // 16  строка props.csv того, что летит
+    std::uint8_t projProp;
+    // 17  0, or 1..255 (0.1..25.5 s)
+    std::uint8_t fuseDs;
 };
 static_assert(sizeof(RangedDef) == 20, "RangedDef must stay a tight 20-byte row");
 static_assert(alignof(RangedDef) == 4);
@@ -65,4 +76,4 @@ inline float ranged_dps(const RangedDef& d) {
     return 0.5f * kg * v * v * static_cast<float>(d.pellets) / cd;
 }
 
-} // namespace giga::game
+}

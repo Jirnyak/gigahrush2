@@ -66,7 +66,7 @@ std::uint16_t level_psi(std::uint8_t level) {
     return static_cast<std::uint16_t>(kBasePsi + kPsiPerLevel * (lv - 1));
 }
 
-} // namespace
+}
 
 std::uint32_t xp_for_level(std::uint8_t level) {
     if (level <= 1) return 0;
@@ -117,7 +117,7 @@ float laws_at(const float attrs[kAttrCount], Quantity q) {
     return law.shape == EffectOp::Inv ? 1.0f / s : s;
 }
 
-} // namespace
+}
 
 float held_quantity(const RpgStats* r, const EffectMask& held, Quantity q) {
     float attrs[kAttrCount];
@@ -154,7 +154,8 @@ float sheet_quantity(const RpgStats& r, Quantity q) {
 // Зажим в u16, а не перенос: переполненный множитель читался бы как дебафф
 std::uint16_t quantity_e3(float k) {
     const float scaled = k * 1000.0f;
-    if (!(scaled > 0.0f)) return 0;              // also catches NaN
+    // also catches NaN
+    if (!(scaled > 0.0f)) return 0;
     const int r = static_cast<int>(scaled + 0.5f);
     return static_cast<std::uint16_t>(r > 65535 ? 65535 : r);
 }
@@ -315,7 +316,8 @@ XpAward award_xp(RpgStats& r, std::uint32_t amount, std::uint16_t xpE3,
         const std::uint16_t hpBefore = max_hp(r);
         ++r.level;
         if (r.attrPoints < 255) ++r.attrPoints;
-        r.psi = max_psi(r);   // full PSI on level up
+        // full PSI on level up
+        r.psi = max_psi(r);
         credit_max_hp_gain(r, hpBefore, hp);
         ++out.levelsGained;
     }
@@ -347,4 +349,4 @@ bool spend_attr_point(RpgStats& r, Attr a, std::int16_t* hp) {
     return true;
 }
 
-} // namespace giga::game
+}

@@ -33,7 +33,8 @@ constexpr std::uint8_t kGrudgeDays = static_cast<std::uint8_t>(kGrudgeDaysWide);
 // why this does not clamp the low end at zero.
 int clamp_resist(std::int8_t resistPct) {
     int r = resistPct;
-    if (r > 95) r = 95;    // never fully immune; a 100% wall is unkillable content
+    // never fully immune; a 100% wall is unkillable content
+    if (r > 95) r = 95;
     if (r < -100) r = -100;
     return r;
 }
@@ -51,7 +52,7 @@ std::int16_t mitigate(std::int16_t raw, std::int8_t resistPct) {
     return static_cast<std::int16_t>(out);
 }
 
-} // namespace
+}
 
 float armour_keep(const Registry& reg, Entity target, DamageChannel ch,
                   const NpcPool* pool, FormRole extraRole) {
@@ -102,7 +103,8 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
             aliveNpc = n->id;
         }
     }
-    if (!hp) return out;  // nothing to damage; `hit` stays false
+    // nothing to damage; `hit` stays false
+    if (!hp) return out;
 
     // Mitigation happens exactly once, here. Nothing downstream sees `raw`.
     std::int16_t dmg = raw;
@@ -189,7 +191,8 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                     vec3 away{wrap_delta_f(st->pos.x, tt->pos.x, kWorldExtent),
                               wrap_delta_f(st->pos.y, tt->pos.y, kWorldExtent),
                               wrap_delta_f(st->pos.z, tt->pos.z, kWorldExtent)};
-                    away = away - up * dot(away, up);  // drop the vertical part
+                    // drop the vertical part
+                    away = away - up * dot(away, up);
                     const float len = length(away);
                     if (std::isfinite(len) && len > 1e-3f) dir = dir + away * (0.8f / len);
                 }
@@ -273,4 +276,4 @@ void sync_armour(Registry& reg, const NpcPool& pool, Entity e) {
     reg.emplace_or_replace<Armour>(e, a);
 }
 
-} // namespace giga::game
+}

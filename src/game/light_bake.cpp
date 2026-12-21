@@ -211,7 +211,7 @@ BakedLight make_cluster_light(CellType mat, std::uint32_t atomCount,
     return l;
 }
 
-} // namespace
+}
 
 void rebuild_emitter_field(const World& world, EmitterField& f) {
     const auto t0 = std::chrono::steady_clock::now();
@@ -401,7 +401,9 @@ std::vector<BakedLight> bake_material_lights(const World& world,
 
     // НАСЛЕДОВАНИЕ ID ЧЕРЕЗ СВЯЗНОСТЬ. Все светящиеся атомы нового бейка,
     // отсортированные для поиска.
-    std::vector<std::pair<std::uint32_t, std::uint32_t>> newAtoms; // атом→комп
+
+    // атом→комп
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> newAtoms;
     std::size_t totalNewAtoms = 0;
     for (const Comp& comp : comps) totalNewAtoms += comp.atoms.size();
     newAtoms.reserve(totalNewAtoms);
@@ -662,4 +664,4 @@ void collect_mobile_emitter_lights(const MobileEmitterField& f,
     }
 }
 
-} // namespace giga::game
+}

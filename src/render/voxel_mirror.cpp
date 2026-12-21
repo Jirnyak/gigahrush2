@@ -215,7 +215,7 @@ void build_shield_from_masks(const FloorMasks& masks,
     }
 }
 
-} // namespace
+}
 
 bool VoxelMirror::init(VulkanDevice& dev) {
     if (!check_ssbo_range(dev, kMasksBytes, "voxel-mirror masks") ||
@@ -816,7 +816,8 @@ bool VoxelMirror::upload_entry_step(const World& world) {
     const auto t0 = std::chrono::steady_clock::now();
     const SubField<CellType>* sub =
         world.subfields().find<CellType>(kSubMaterialName);
-    if (!sub || held_ != &world) { // этаж сменили под хвостом — опт нового входа всё перекроет
+    // этаж сменили под хвостом — опт нового входа всё перекроет
+    if (!sub || held_ != &world) {
         entryPending_ = false;
         entryPoolOff_ = 0;
         held_ = nullptr;
@@ -1148,7 +1149,8 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
     for (std::size_t k = 0; k < take; ++k) {
         const std::uint32_t ci = dirty_[k];
         dirtyBits_[ci >> 6] &= ~(std::uint64_t{1} << (ci & 63u));
-        uploadGen_[ci] = thisFlush; // запись ДОСТАВЛЕНА этим флешем
+        // запись ДОСТАВЛЕНА этим флешем
+        uploadGen_[ci] = thisFlush;
     }
     if (take == dirty_.size()) {
         dirty_.clear();
@@ -1356,4 +1358,4 @@ bool VoxelMirror::verify(const World& world) {
     return ok;
 }
 
-} // namespace giga::gpu
+}

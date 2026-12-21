@@ -32,7 +32,8 @@ constexpr float    kBrickSize        = 32.0f;
 constexpr uint32_t kBrickDim         = 8u;
 constexpr uint32_t kBrickCount       = kBrickDim * kBrickDim * kBrickDim;
 constexpr float    kBrickFogSlack    = 0.25f;
-constexpr uint32_t kSpanMergeGap     = 128u; // 2 compute workgroups of 64 threads
+// 2 compute workgroups of 64 threads
+constexpr uint32_t kSpanMergeGap     = 128u;
 constexpr uint32_t kMaxLivePasses    = 8u;
 
 PropPass* gLivePropPasses[kMaxLivePasses]{};
@@ -301,7 +302,7 @@ bool make_module(VkDevice dev, const std::vector<char>& spv, VkShaderModule* m) 
     return vkCreateShaderModule(dev, &ci, nullptr, m) == VK_SUCCESS;
 }
 
-} // namespace
+}
 
 PropPass::CullQuery PropPass::make_cull_query(const mat4& vp, const vec3& camPos,
                                               float fogEnd, float torusPeriod,
@@ -461,10 +462,12 @@ bool PropPass::init(VulkanDevice* dev, VkPipelineLayout pipelineLayout,
     {
         const VkDeviceSize minAlign =
             dev_->props.limits.minStorageBufferOffsetAlignment;
-        const VkDeviceSize stride = sizeof(PropInstance); // 64
+        // 64
+        const VkDeviceSize stride = sizeof(PropInstance);
         VkDeviceSize alignBytes = stride;
         while (alignBytes % (minAlign > 0 ? minAlign : 1) != 0)
-            alignBytes += stride; // lcm(stride, minAlign)
+            // lcm(stride, minAlign)
+            alignBytes += stride;
         alignInstances_ = static_cast<uint32_t>(alignBytes / stride);
     }
 
@@ -1281,4 +1284,4 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
     if (set == MeshSet::Static) lastDrawCount_ = drawn;
 }
 
-} // namespace giga::gpu
+}

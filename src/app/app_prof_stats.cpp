@@ -157,7 +157,7 @@ bool soak_log_enabled() {
     return on;
 }
 
-} // namespace
+}
 
 void light_log(const char* fmt, ...) {
     static const bool on = [] {
@@ -271,4 +271,4 @@ void regrow_check(std::vector<RegrowAtom>& ring, std::uint32_t& verifies,
     }
 }
 
-} // namespace giga::app
+}

@@ -22,7 +22,7 @@ int floor_div(float v, float s) {
     return static_cast<int>(std::floor(v / s));
 }
 
-} // namespace
+}
 
 static_assert(wrapi(0, kMacroDim) == 0 && wrapi(kMacroDim, kMacroDim) == 0 &&
               wrapi(-1, kMacroDim) == kMacroDim - 1 && wrapi(kMacroDim + 1, kMacroDim) == 1);
@@ -119,7 +119,7 @@ CellStep world_down(const World& world, vec3 pos) {
     return regime_down(r);
 }
 
-} // namespace
+}
 
 StandProbe stand_probe(const MacroGrid& grid, CellStep down, vec3 centre, vec3 half) {
     StandProbe out;
@@ -144,7 +144,8 @@ vec3 stand_centre(const World& world, vec3 foot, vec3 half) {
 
 int support_gap_sub(const MacroGrid& grid, CellStep down, vec3 centre,
                     vec3 half, int maxLayers) {
-    if (!frame_has_down(down)) return 0; // падать некуда
+    // падать некуда
+    if (!frame_has_down(down)) return 0;
     constexpr int kAxisSub = kMacroDim * kSubDim;
     const int limit = std::min(maxLayers, kAxisSub - 1);
     for (int gap = 0; gap <= limit; ++gap)
@@ -153,7 +154,8 @@ int support_gap_sub(const MacroGrid& grid, CellStep down, vec3 centre,
 }
 
 int support_gap_sub(const World& world, vec3 centre, vec3 half) {
-    constexpr int kAxisSub = kMacroDim * kSubDim; // вся ось тора в субвокселях
+    // вся ось тора в субвокселях
+    constexpr int kAxisSub = kMacroDim * kSubDim;
     return support_gap_sub(world.grid(), world_down(world, centre),
                            centre, half, kAxisSub - 1);
 }
@@ -276,14 +278,16 @@ std::uint8_t ledge_atoms(const World& w, const vec3& pos, const vec3& half,
     for (int k = 1; k <= reach; ++k) {
         const vec3 lifted = pos + up * (static_cast<float>(k) * kVoxelSize +
                                         kContactSkin);
-        if (aabb_overlaps_solid(w, lifted, half)) return 0; // потолок
+        // потолок
+        if (aabb_overlaps_solid(w, lifted, half)) return 0;
         if (!aabb_overlaps_solid(w, lifted + move, half))
             return static_cast<std::uint8_t>(k);
     }
     return 0;
 }
 
-constexpr int kUnstickMaxAtoms = 8;  // выход не дальше 2 м — габарит тела в рост
+// выход не дальше 2 м — габарит тела в рост
+constexpr int kUnstickMaxAtoms = 8;
 
 float exit_along(const World& w, const vec3& pos, const vec3& half, int comp,
                  float sgn, float best) {
@@ -304,7 +308,7 @@ float exit_along(const World& w, const vec3& pos, const vec3& half, int comp,
     return best;
 }
 
-} // namespace
+}
 
 bool solid_exit(const World& w, const vec3& pos, const vec3& half, const vec3& up,
                 vec3& exitPos) {
@@ -571,4 +575,4 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
 }
 
 
-} // namespace giga
+}

@@ -187,7 +187,8 @@ public:
             pageOf_[ci] = static_cast<std::uint32_t>(t);
         }
         pages_.resize(keep);
-        pages_.shrink_to_fit(); // вернуть хвост, не только скрыть его
+        // вернуть хвост, не только скрыть его
+        pages_.shrink_to_fit();
         free_.clear();
         free_.shrink_to_fit();
     }
@@ -277,4 +278,4 @@ private:
     std::unordered_map<std::string, std::unique_ptr<Holder>> fields_;
 };
 
-} // namespace giga
+}

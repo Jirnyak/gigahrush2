@@ -142,4 +142,4 @@ private:
 
 bool console_register_defaults(Console& con);
 
-} // namespace giga::game
+}

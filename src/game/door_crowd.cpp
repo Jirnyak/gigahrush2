@@ -33,4 +33,4 @@ std::uint32_t door_crowd_step(World& w, Doors& doors, Registry& reg,
     return opened;
 }
 
-} // namespace giga::game
+}

@@ -88,7 +88,7 @@ bool same_cull_view(const mat4& aVp, const vec3& aCam, float aFog, float aPer,
            std::memcmp(aVp.m, bVp.m, sizeof(aVp.m)) == 0;
 }
 
-} // namespace
+}
 
 bool GpuCullPass::init(VulkanDevice* dev, const char* shaderDir) noexcept {
     dev_ = dev;
@@ -613,4 +613,4 @@ void GpuCullPass::record_cull(VkCommandBuffer cmd,
     flush_items(cmd, &item, 1u);
 }
 
-} // namespace giga::gpu
+}

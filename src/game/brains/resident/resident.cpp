@@ -28,13 +28,15 @@ constexpr VerbId kDecisionVerbs[] = {
 };
 constexpr std::size_t kDecisionVerbCount = sizeof(kDecisionVerbs);
 
-constexpr std::uint32_t kFnvPrime = 16777619u;    // FNV-1a 32
+// FNV-1a 32
+constexpr std::uint32_t kFnvPrime = 16777619u;
 constexpr std::uint32_t kHashGolden = 0x9e3779b9u;
 
 // 7 — отгружаемый порог FSM эталона, не дефолт 8: на 8 выбор расходится на границе гистерезиса
 constexpr float kSwitchMargin = 7.0f;
 constexpr float kRethinkBaseSec = 1.5f;
-constexpr float kRethinkSpreadSec = 2.5f; // + rand01*spread -> [1.5, 4.0]
+// + rand01*spread -> [1.5, 4.0]
+constexpr float kRethinkSpreadSec = 2.5f;
 constexpr float kSayEverySec = 20.0f;
 constexpr float kStickBase = 5.0f;
 constexpr float kStickCap = 7.0f;
@@ -44,10 +46,12 @@ constexpr const char* kPlaceRepickChannel = "place_repick";
 
 constexpr float kErrandSpeed = kWalkSpeedMps;
 
-constexpr std::uint32_t kPatrolSalt = 0x70617472u; // "patr"
+// "patr"
+constexpr std::uint32_t kPatrolSalt = 0x70617472u;
 
 // Нога ≈45 с хода в метрах, а не в зонах: размер зоны задаёт генератор модуля
-constexpr float kPatrolLegMetres = 45.0f * kWalkSpeedMps; // ≈138 м
+// ≈138 м
+constexpr float kPatrolLegMetres = 45.0f * kWalkSpeedMps;
 
 // 64 тика при 125 Гц ≈ 0.5 с: отказ не виден в кадре, а тело после карва не стоит заметно
 constexpr std::uint8_t kPatrolRepickCooldown = 64;
@@ -63,7 +67,8 @@ constexpr std::uint32_t kWanderPeriod = 8;
 static_assert(kPerceivePeriod == static_cast<std::uint64_t>(kWanderPeriod),
               "perception and wander must share one stagger schedule");
 
-constexpr float kWanderLegMetres = 15.0f * kWalkSpeedMps; // 15 с × шаг ≈ 45.9 м
+// 15 с × шаг ≈ 45.9 м
+constexpr float kWanderLegMetres = 15.0f * kWalkSpeedMps;
 
 // 16 посещений по kWanderPeriod = 8 при 125 Гц ≈ 1 с
 constexpr std::uint8_t kRepathCooldown = 16;
@@ -1313,7 +1318,7 @@ void say(BrainCtx& c, BrainSelf& s, const Claim& was) {
                  static_cast<float>(c.now + static_cast<double>(kSayEverySec)));
 }
 
-} // namespace
+}
 
 void resident_think(BrainCtx& c, BrainSelf& s) {
     if (!c.pool.valid(s.id)) return;
@@ -1333,4 +1338,4 @@ void resident_think(BrainCtx& c, BrainSelf& s) {
     say(c, s, was);
 }
 
-} // namespace giga::game
+}

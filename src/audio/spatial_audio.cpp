@@ -36,4 +36,4 @@ void spatial_pan_gain(const vec3& listenerPos, const CameraBasis& basis,
     outGainR = std::sin(angle) * gain01;
 }
 
-} // namespace giga::audio
+}

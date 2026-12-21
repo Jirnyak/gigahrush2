@@ -13,12 +13,15 @@ namespace giga {
 
 // «Эти субвоксели мои» — форма маски в клетке. Полная клетка = full-маска.
 struct MaskCell {
-    std::uint32_t ci = 0; // macro_index клетки
-    SubMask allow;        // какие атомы клетки принадлежат группе
+    // macro_index клетки
+    std::uint32_t ci = 0;
+    // какие атомы клетки принадлежат группе
+    SubMask allow;
 };
 
 struct MaskGroup {
-    CellType mat = 0;           // ЧЕМ (двери); 0 у чистого щита
+    // ЧЕМ (двери); 0 у чистого щита
+    CellType mat = 0;
     std::uint8_t mechanism = 0;
     // Представитель объёма для прицела и дистанций — ВЫВЕДЕН при
     // объявлении (wrap-осознанное среднее центров клеток), не назначен.
@@ -107,7 +110,8 @@ struct FloorMasks {
 private:
     std::vector<std::uint64_t> shieldCellBits_ =
         std::vector<std::uint64_t>(kMacroCells / 64, 0ull);
-    std::vector<MaskCell> shieldSub_; // слитые щит-биты, сортировка по ci
+    // слитые щит-биты, сортировка по ci
+    std::vector<MaskCell> shieldSub_;
 };
 
-} // namespace giga
+}

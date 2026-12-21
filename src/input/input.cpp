@@ -85,7 +85,8 @@ InputState::InputState(InputState&& o) noexcept
       lookSpeed_(o.lookSpeed_),
       deadzone_(o.deadzone_),
       padRunHeld_(o.padRunHeld_) {
-    o.gamepad_ = nullptr; // владение ушло: чужой деструктор устройство не закроет
+    // владение ушло: чужой деструктор устройство не закроет
+    o.gamepad_ = nullptr;
 }
 
 InputState& InputState::operator=(InputState&& o) noexcept {
@@ -135,7 +136,8 @@ void InputState::handle_event(const SDL_Event& e) {
         if (gamepad_ && SDL_GetGamepadID(gamepad_) == e.gdevice.which) {
             SDL_CloseGamepad(gamepad_);
             gamepad_ = nullptr;
-            gamepadAxes_ = game::GamepadAxes{}; // выдернутый шнур не держит ось
+            // выдернутый шнур не держит ось
+            gamepadAxes_ = game::GamepadAxes{};
             padRunHeld_ = false;
         }
         break;
@@ -357,4 +359,4 @@ game::PlayerCommand InputState::take_command(Registry& reg, float dt) {
     return cmd;
 }
 
-} // namespace giga
+}

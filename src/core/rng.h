@@ -63,4 +63,4 @@ constexpr std::uint32_t rand_below(std::uint32_t h, std::uint32_t n) {
     return n ? (h % n) : 0u;
 }
 
-} // namespace giga
+}

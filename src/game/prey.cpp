@@ -27,4 +27,4 @@ bool mob_hostile_to(const NpcPool& pool, NpcId id) {
     return kMobVsFaction[body_row(pool, id)] <= kHostileRelation;
 }
 
-} // namespace giga::game
+}

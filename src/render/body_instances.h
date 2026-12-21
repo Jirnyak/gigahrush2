@@ -14,4 +14,4 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
                                      const vec3& camPos, float fogEnd,
                                      PropPass& out);
 
-} // namespace giga::gpu
+}

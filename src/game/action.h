@@ -13,20 +13,28 @@
 namespace giga::game {
 
 enum class ActSlot : std::uint8_t {
-    HandL = 0, // левая рука (ЛКМ) — её ствол, её перезарядка, её бросок
-    HandR,     // правая (ПКМ)
-    Body,      // тело: замах игрока, удар и выстрел моба
+    // левая рука (ЛКМ) — её ствол, её перезарядка, её бросок
+    HandL = 0,
+    // правая (ПКМ)
+    HandR,
+    // тело: замах игрока, удар и выстрел моба
+    Body,
     Count
 };
 inline constexpr std::size_t kActSlotCount =
     static_cast<std::size_t>(ActSlot::Count);
 
 struct ActWindow {
-    std::uint64_t startTick = 0; // когда началось
-    std::uint16_t durTicks = 0;  // длина окна; 0 = слот свободен
-    std::uint16_t applyTicks = 0; // контактный кадр внутри окна (<= durTicks)
-    ActionId action = 0;         // строка actions.csv; осмыслен при durTicks > 0
-    std::uint8_t applied = 0;    // контактный кадр уже снят (одноразовость)
+    // когда началось
+    std::uint64_t startTick = 0;
+    // длина окна; 0 = слот свободен
+    std::uint16_t durTicks = 0;
+    // контактный кадр внутри окна (<= durTicks)
+    std::uint16_t applyTicks = 0;
+    // строка actions.csv; осмыслен при durTicks > 0
+    ActionId action = 0;
+    // контактный кадр уже снят (одноразовость)
+    std::uint8_t applied = 0;
     ItemId item = kInvalidItem;
 };
 
@@ -96,7 +104,8 @@ inline BreakResult break_action(Acting& a, ActSlot s, std::uint8_t reason,
     if ((kActionBreakMask[w.action] & reason) == 0) return out;
     out.broken = true;
     out.effectLanded = w.applied != 0;
-    w.durTicks = 0; // слот свободен; обнулять startTick незачем
+    // слот свободен; обнулять startTick незачем
+    w.durTicks = 0;
     w.applyTicks = 0;
     w.applied = 0;
     return out;
@@ -222,7 +231,8 @@ inline bool acting_take_apply(Acting& a, ActSlot s, std::uint64_t tick,
                               const ActPurse& p = {}) {
     ActWindow& w = act_slot(a, s);
     if (w.durTicks == 0 || w.applied != 0) return false;
-    if (act_is_flow(w)) return false; // у потока контакта нет — см. ниже
+    // у потока контакта нет — см. ниже
+    if (act_is_flow(w)) return false;
     if (act_elapsed(w, tick) < w.applyTicks) return false;
     w.applied = 1;
     if (w.action < kActionCount && kActionCost[w.action] == ActCost::Fill)
@@ -264,7 +274,7 @@ static_assert(std::is_trivially_copyable_v<Acting>,
               "компонент занятости обязан оставаться POD — EnTT держит его "
               "пулом и умножает на число тел");
 
-} // namespace giga::game
+}
 
 #include "core/row_law.h"
 

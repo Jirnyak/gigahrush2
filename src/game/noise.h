@@ -26,18 +26,30 @@ enum class NoiseSource : std::uint8_t {
 };
 
 struct Noise {
-    float x = 0.0f;              //  0  world metres; x/y/z all wrap toroidally
-    float y = 0.0f;              //  4
-    float z = 0.0f;              //  8
-    float levelDb = 0.0f;        // 12  sound pressure level at 1 m; the judge derives the range
-    std::uint32_t id = 0;        // 16  monotonic, never reused; 0 means "empty slot"
-    std::uint32_t actor = 0;     // 20
-    std::uint16_t ttlMs = 0;     // 24  remaining life — this is the fade
-    std::uint16_t lifeMs = 0;    // 26  life at publish, so age = lifeMs - ttlMs
-    std::uint8_t layer = 0;      // 28  LayerId, truncated; see kNoiseLayerMax
-    std::uint8_t source = 0;     // 29  NoiseSource
-    std::uint8_t pad_ = 0;       // 30
-    std::uint8_t sound = static_cast<std::uint8_t>(SoundRow::Count);   // 31
+    //  0  world metres; x/y/z all wrap toroidally
+    float x = 0.0f;
+    //  4
+    float y = 0.0f;
+    //  8
+    float z = 0.0f;
+    // 12  sound pressure level at 1 m; the judge derives the range
+    float levelDb = 0.0f;
+    // 16  monotonic, never reused; 0 means "empty slot"
+    std::uint32_t id = 0;
+    // 20
+    std::uint32_t actor = 0;
+    // 24  remaining life — this is the fade
+    std::uint16_t ttlMs = 0;
+    // 26  life at publish, so age = lifeMs - ttlMs
+    std::uint16_t lifeMs = 0;
+    // 28  LayerId, truncated; see kNoiseLayerMax
+    std::uint8_t layer = 0;
+    // 29  NoiseSource
+    std::uint8_t source = 0;
+    // 30
+    std::uint8_t pad_ = 0;
+    // 31
+    std::uint8_t sound = static_cast<std::uint8_t>(SoundRow::Count);
 };
 static_assert(static_cast<std::size_t>(SoundRow::Count) < 0xFFu,
               "the u8 row of Noise needs Count as its own sentinel");
@@ -51,9 +63,12 @@ inline constexpr std::size_t kNoiseCap = 64;
 
 struct NoiseField {
     std::array<Noise, kNoiseCap> slot{};
-    std::uint32_t nextId = 1;      // 0 is reserved for "no noise"
-    std::uint32_t dropped = 0;     // refused publishes since construction
-    std::uint16_t liveCount = 0;   // maintained by publish/sweep, so quiet() is O(1)
+    // 0 is reserved for "no noise"
+    std::uint32_t nextId = 1;
+    // refused publishes since construction
+    std::uint32_t dropped = 0;
+    // maintained by publish/sweep, so quiet() is O(1)
+    std::uint16_t liveCount = 0;
     std::uint16_t pad_ = 0;
 
     bool quiet() const { return liveCount == 0; }
@@ -89,4 +104,4 @@ NoiseProfile sound_noise(SoundRow r);
 
 NoiseProfile sound_noise_energy(SoundRow r, float joules);
 
-} // namespace giga::game
+}

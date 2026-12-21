@@ -46,7 +46,7 @@ float top_up(float& bar, float amount) {
     return bar - before;
 }
 
-} // namespace
+}
 
 NeedsFloat needs_unpack(const Needs& n) {
     NeedsFloat v;
@@ -310,4 +310,4 @@ SatisfyResult needs_satisfy(Needs& n, VerbId verb, float amount) {
     return out;
 }
 
-} // namespace giga::game
+}

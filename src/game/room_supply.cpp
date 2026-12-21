@@ -41,7 +41,8 @@ void supply_add_interact(FloorRooms& fr, RoomId room, InteractId id, int sign) {
 }
 
 void supply_count(FloorRooms& fr, const Registry& reg, LayerId layer) {
-    fr.supplies.assign(1, {}); // слот 0: дефолтное нулевое предложение
+    // слот 0: дефолтное нулевое предложение
+    fr.supplies.assign(1, {});
     for (auto& rec : fr.records) rec.supplyIdx = 0;
 
     for (auto [e, ia, t] : reg.view<const Interactable, const Transform>().each())
@@ -64,7 +65,7 @@ void supply_count(FloorRooms& fr, const Registry& reg, LayerId layer) {
                             static_cast<int>(p.count));
 }
 
-} // namespace
+}
 
 RoomId room_at_pos(const FloorRooms& fr, const vec3& pos) {
     return room_at(fr, cell_of_metres(pos.x), cell_of_metres(pos.y),
@@ -144,4 +145,4 @@ void rooms_supply_step(FloorRooms& fr, const EventBus& bus) {
     }
 }
 
-} // namespace giga::game
+}

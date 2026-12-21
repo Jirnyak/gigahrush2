@@ -206,4 +206,4 @@ const Noise* sound_loudest_heard(const SoundField* sf, const MacroGrid& grid,
                                  std::uint32_t ignoreActor,
                                  SoundEval* outEval = nullptr);
 
-} // namespace giga::game
+}

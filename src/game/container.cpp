@@ -57,7 +57,7 @@ std::uint16_t transfer_slot(Registry& reg, Entity box, ItemSlot& src,
     return moved;
 }
 
-} // namespace
+}
 
 void publish_item_supply(Registry& reg, Entity holder, ItemId item,
                          std::int32_t delta, EventBus* bus) {
@@ -135,4 +135,4 @@ std::uint16_t container_put(Registry& reg, Entity box, ItemSlot& from,
     return transfer_slot(reg, box, from, c->inv, want, +1, bus, noise);
 }
 
-} // namespace giga::game
+}

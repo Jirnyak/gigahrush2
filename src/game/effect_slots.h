@@ -17,4 +17,4 @@ inline std::uint64_t effect_until(const EffectSlots& s, EffectId id) {
     return s.until[kEffectTimedSlot[id]];
 }
 
-} // namespace giga::game
+}

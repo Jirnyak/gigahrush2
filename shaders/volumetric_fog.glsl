@@ -4,28 +4,36 @@
 #include "surface_lib.glsl"
 
 struct PointLight {
-    vec4 posRadius;      // xyz = world position (m), w = radius (m)
-    vec4 colorIntensity; // rgb = linear color (0..1), w = effective intensity
-    vec4 dirCone;        // xyz = spot direction (unit), w = cos(outer half-angle); w <= -1.5 — омни
+    // xyz = world position (m), w = radius (m)
+    vec4 posRadius;
+    // rgb = linear color (0..1), w = effective intensity
+    vec4 colorIntensity;
+    // xyz = spot direction (unit), w = cos(outer half-angle); w <= -1.5 — омни
+    vec4 dirCone;
 };
 
 // Байты клетки — из gpu_light_grid.h через -D: слоты = байты/4 минус слово счётчика
 const uint kLightCellSlots = uint(GIGA_LIGHT_CELL_BYTES) / 4u - 1u;
 
 struct LightGridCell {
-    uint count;                         // intersecting lights (max kLightCellSlots)
-    uint lightIndices[kLightCellSlots]; // indices into uPointLights array
+    // intersecting lights (max kLightCellSlots)
+    uint count;
+    // indices into uPointLights array
+    uint lightIndices[kLightCellSlots];
 };
 
-const int   kLightGridDim  = GIGA_LIGHT_GRID_DIM;  // -D из CMakeLists <- gpu_light_grid.h
+// -D из CMakeLists <- gpu_light_grid.h
+const int   kLightGridDim  = GIGA_LIGHT_GRID_DIM;
 const float kLightGridCell = GIGA_LIGHT_GRID_CELL;
 
 #ifdef GIGA_VOLUMETRIC_GRID_BINDINGS
 layout(set = 1, binding = 0, std430) readonly buffer PointLightBuffer {
     uint uPointLightCount;
-    uint uCellOverflow;   // атомарный счёт переливших клеток пишет light_grid.comp
+    // атомарный счёт переливших клеток пишет light_grid.comp
+    uint uCellOverflow;
     uint uReserved1;
-    uint uShadowRayOverride; // 0 = все лампы клетки; иначе бюджет лучей surface_light
+    // 0 = все лампы клетки; иначе бюджет лучей surface_light
+    uint uShadowRayOverride;
     PointLight uPointLights[];
 };
 
@@ -291,6 +299,6 @@ vec3 eye_encode(vec3 lit, vec3 P, vec3 camPos, float fogStart, float fogEnd) {
     float fog = distance_fog(length(P - camPos), fogStart, fogEnd);
     return display_encode(lit * (1.0 - fog));
 }
-#endif // GIGA_VOLUMETRIC_GRID_BINDINGS
+#endif
 
-#endif // VOLUMETRIC_FOG_GLSL
+#endif

@@ -16,4 +16,4 @@ void deed_xp_step(Registry& reg, NpcPool& pool, const EventBus& bus);
 bool grant_perk(Registry& reg, NpcPool& pool, Entity body, PerkId perk,
                 const PerkMask& allowed);
 
-} // namespace giga::game
+}

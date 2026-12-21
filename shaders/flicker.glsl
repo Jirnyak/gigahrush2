@@ -8,4 +8,4 @@ float flicker_hash11(float p) {
     return fract(p);
 }
 
-#endif // FLICKER_GLSL
+#endif

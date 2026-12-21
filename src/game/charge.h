@@ -13,4 +13,4 @@ struct ChargeArmed {
         static_cast<std::uint8_t>(DamageChannel::Kinetic);
 };
 
-} // namespace giga::game
+}

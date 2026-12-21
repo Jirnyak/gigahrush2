@@ -56,4 +56,4 @@ LookAngles camera_angles(vec3 fwd, const GravityFrame& frame);
 vec3 camera_right(float yaw, const GravityFrame& frame);
 CameraBasis camera_basis(float yaw, float pitch, const GravityFrame& frame);
 
-} // namespace giga
+}

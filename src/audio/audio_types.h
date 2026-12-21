@@ -65,4 +65,4 @@ struct AudioConfig {
     bool enabled = true;
 };
 
-} // namespace giga::audio
+}

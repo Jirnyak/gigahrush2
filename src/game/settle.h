@@ -23,4 +23,4 @@ bool cell_standable_on_grid(const MacroGrid& grid, GravityRegime regime,
 // Запечь `fr.boxAnchors` по фактической геометрии `world` при входе на этаж.
 void rooms_bake_anchors(FloorRooms& fr, const World& world);
 
-} // namespace giga::game
+}

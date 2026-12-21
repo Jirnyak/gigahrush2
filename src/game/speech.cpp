@@ -28,4 +28,4 @@ std::size_t speech_text(const Deed& phrase, std::uint16_t voice, std::uint32_t s
     return n;
 }
 
-} // namespace giga::game
+}

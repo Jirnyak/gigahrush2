@@ -13,10 +13,12 @@
 
 namespace giga::game {
 
-inline constexpr int kLightVisDim = kMacroDim / 2; // 64
+// 64
+inline constexpr int kLightVisDim = kMacroDim / 2;
 inline constexpr std::size_t kLightVisCells =
     static_cast<std::size_t>(kLightVisDim) * kLightVisDim * kLightVisDim;
-inline constexpr float kLightVisCellM = kCellSize * 2.0f; // 4 м
+// 4 м
+inline constexpr float kLightVisCellM = kCellSize * 2.0f;
 // 256 Б клетки светосетки / 4 Б на слот − 1 слот счёта = 63; рендер сверяет своим static_assert
 inline constexpr std::uint32_t kLightVisCellSlots = 63u;
 
@@ -71,9 +73,11 @@ struct LightVisBake {
     std::vector<std::uint32_t> cells;
     std::uint32_t slots = 0;
     std::uint32_t lampCount = 0;
-    float rMaxM = 0.0f; // максимальный радиус статика — вход дренажа карва
+    // максимальный радиус статика — вход дренажа карва
+    float rMaxM = 0.0f;
     std::uint32_t litCells = 0;
-    std::uint32_t overflowCells = 0; // клеток с достижимыми > slots (вслух!)
+    // клеток с достижимыми > slots (вслух!)
+    std::uint32_t overflowCells = 0;
     std::uint32_t maxPerCell = 0;
     float meanPerCell = 0.0f;
     // Средняя длина УПАКОВАННОГО списка (после top-K+кластеры) — то, что
@@ -116,9 +120,11 @@ struct LightVisPatch {
     struct Hit {
         std::uint32_t cell;
         std::uint32_t lamp;
-        float score; // light_cell_score — та же формула, что в полном бейке
+        // light_cell_score — та же формула, что в полном бейке
+        float score;
     };
-    std::vector<Hit> hits; // отсортированы (cell, lamp) — детерминизм слияния
+    // отсортированы (cell, lamp) — детерминизм слияния
+    std::vector<Hit> hits;
     std::uint32_t affectedLamps = 0;
     float bakeMs = 0.0f;
 };
@@ -137,4 +143,4 @@ std::size_t light_vis_apply_patch(LightVisBake& live,
                                   std::size_t lampCount,
                                   std::vector<std::uint32_t>* changedCells);
 
-} // namespace giga::game
+}

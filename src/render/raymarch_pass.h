@@ -55,8 +55,10 @@ private:
     bool uboValid_[kMaxFramesInFlight][kStereoEyes] = {};
 
     VkDescriptorSetLayout lightGridSetLayout_ = VK_NULL_HANDLE;
-    VkDescriptorSetLayout texSetLayout_ = VK_NULL_HANDLE; // borrowed, not owned
-    VkDescriptorSet texSet_ = VK_NULL_HANDLE;             // borrowed, not owned
+    // borrowed, not owned
+    VkDescriptorSetLayout texSetLayout_ = VK_NULL_HANDLE;
+    // borrowed, not owned
+    VkDescriptorSet texSet_ = VK_NULL_HANDLE;
     bool textured_ = false;
 
     VkRenderPass halfPass_ = VK_NULL_HANDLE;
@@ -74,4 +76,4 @@ private:
     VkExtent2D halfExtent_{0, 0};
 };
 
-} // namespace giga::gpu
+}

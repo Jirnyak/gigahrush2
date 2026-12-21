@@ -151,7 +151,8 @@ std::uint64_t cadence_digest(World& w, std::size_t* waterOut,
 }
 
 void test_cadence_equivalence(gpu::VulkanDevice& dev) {
-    constexpr std::uint64_t kTotalSubsteps = 200; // как пины формы: 6.4 с
+    // как пины формы: 6.4 с
+    constexpr std::uint64_t kTotalSubsteps = 200;
     constexpr std::size_t kPoured = 128;
     std::uint64_t dig[2] = {0, 0};
     std::size_t water[2] = {0, 0};
@@ -159,7 +160,8 @@ void test_cadence_equivalence(gpu::VulkanDevice& dev) {
     unsigned live[2] = {0, 0};
     unsigned fade[2] = {0, 0};
 
-    { // Каденс А — стендовый: батчи по 8, слот всегда 0.
+    // Каденс А — стендовый: батчи по 8, слот всегда 0.
+    {
         static World w;
         std::uint32_t pourCell = 0;
         cadence_build_scene(w, pourCell);
@@ -183,7 +185,8 @@ void test_cadence_equivalence(gpu::VulkanDevice& dev) {
         mirror.destroy();
     }
 
-    { // Каденс Б — игровой: 0..4 подтика/кадр, слот 0/1, шов каждый кадр.
+    // Каденс Б — игровой: 0..4 подтика/кадр, слот 0/1, шов каждый кадр.
+    {
         static World w;
         std::uint32_t pourCell = 0;
         cadence_build_scene(w, pourCell);
@@ -220,12 +223,17 @@ void test_cadence_equivalence(gpu::VulkanDevice& dev) {
                 fade[1], live[1],
                 dig[0] == dig[1] ? "" : "  [CADENCE DIVERGENCE — REGRESSION]");
     for (int c = 0; c < 2; ++c) {
-        CHECK(water[c] > 0);                      // сцена не пустая
-        CHECK(water[c] + fade[c] == kPoured);     // масса точна в КАЖДОМ каденсе
-        CHECK(outside[c] == 0);                   // вся вода в бассейне
+        // сцена не пустая
+        CHECK(water[c] > 0);
+        // масса точна в КАЖДОМ каденсе
+        CHECK(water[c] + fade[c] == kPoured);
+        // вся вода в бассейне
+        CHECK(outside[c] == 0);
     }
-    CHECK(dig[0] == dig[1]);      // ЗАКОН: физика не зависит от нарезки кадров
-    CHECK(water[0] == water[1]);  // и кванты сходятся квант в квант
+    // ЗАКОН: физика не зависит от нарезки кадров
+    CHECK(dig[0] == dig[1]);
+    // и кванты сходятся квант в квант
+    CHECK(water[0] == water[1]);
 }
 
 int seam_aggregate_mismatches(World& w, int lo, int hi, int z0, int z1) {
@@ -287,7 +295,8 @@ int seam_mass_run(gpu::VulkanDevice& dev, gpu::VoxelMirror& mirror,
                 pg[k] = mat;
                 ++poured;
             }
-            medium_recount(w, ci, pg); // агрегаты рождения — как у этажа
+            // агрегаты рождения — как у этажа
+            medium_recount(w, ci, pg);
             seeds.push_back(ci);
         }
     medium.clear_live();
@@ -443,19 +452,24 @@ void test_seam_snapshot(gpu::VulkanDevice& dev) {
                     medium.frozen_substeps_total()),
                 static_cast<unsigned long long>(replay),
                 agrees ? "СОГЛАСНО" : "РАСХОДИТСЯ");
-    CHECK(torn == 0);                    // масса точна на каждом кадре
+    // масса точна на каждом кадре
+    CHECK(torn == 0);
     CHECK(medium.seam_snapshot_max() > gpu::GpuMediumPass::kRbSlotCap);
     CHECK(medium.seam_snapshot_max() <=
           static_cast<std::uint32_t>(3 * kMacroDim * kMacroDim));
-    CHECK(medium.seam_wait_frames() > 0);         // автомат ждал шов
-    CHECK(medium.frozen_substeps_total() > 0);    // и подтики стояли
-    CHECK(replay == medium.frozen_substeps_total()); // все отданы доигрышу
-    CHECK(agrees);                       // после слива канон == GPU
+    // автомат ждал шов
+    CHECK(medium.seam_wait_frames() > 0);
+    // и подтики стояли
+    CHECK(medium.frozen_substeps_total() > 0);
+    // все отданы доигрышу
+    CHECK(replay == medium.frozen_substeps_total());
+    // после слива канон == GPU
+    CHECK(agrees);
     medium.destroy();
     mirror.destroy();
 }
 
-} // namespace
+}
 
 int main() {
     gpu::VulkanDevice dev;

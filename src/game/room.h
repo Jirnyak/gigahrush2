@@ -16,11 +16,16 @@
 namespace giga::game {
 
 struct Doorway {
-    std::uint8_t cx = 0;   // opening cell, X
-    std::uint8_t cy = 0;   // opening cell, Y
-    std::uint8_t cz = 0;   // BOTTOM cell of the opening
-    std::uint8_t h = 0;    // opening height in cells, >= 1
-    std::uint8_t axis = 0; // 0 = X, 1 = Y, 2 = Z
+    // opening cell, X
+    std::uint8_t cx = 0;
+    // opening cell, Y
+    std::uint8_t cy = 0;
+    // BOTTOM cell of the opening
+    std::uint8_t cz = 0;
+    // opening height in cells, >= 1
+    std::uint8_t h = 0;
+    // 0 = X, 1 = Y, 2 = Z
+    std::uint8_t axis = 0;
     // Сечение стены в проёме задаёт модуль: из мира его не вывести, когда косяки выбиты карвом
     SubMask leaf;
 };
@@ -29,36 +34,49 @@ inline constexpr std::uint16_t kRoomTagHermetic = 1u << 0;
 inline constexpr std::uint16_t kRoomTagNest = 1u << 1;
 
 struct RoomBox {
-    std::uint8_t x = 0, y = 0, z = 0;    // origin, wrapped
-    std::uint8_t sx = 0, sy = 0, sz = 0; // size >= 1 по каждой оси
+    // origin, wrapped
+    std::uint8_t x = 0, y = 0, z = 0;
+    // size >= 1 по каждой оси
+    std::uint8_t sx = 0, sy = 0, sz = 0;
 };
 
 struct RoomFeature {
-    std::uint32_t boxFirst = 0;         // композиция: боксы в общем пуле FloorRooms
-    std::uint16_t boxCount = 0;         // число боксов композиции
-    std::uint16_t cells = 0;            // Σ проштампованных клеток (вместимость, гейты)
-    std::uint16_t tags = 0;             // маска kRoomTag*
-    std::uint16_t baseOwner = 0;        // исходный автор/фракция при генерации
-    std::uint8_t declaredArchetype = 0; // индекс профиля в FloorRooms::declaredArchetypes
+    // композиция: боксы в общем пуле FloorRooms
+    std::uint32_t boxFirst = 0;
+    // число боксов композиции
+    std::uint16_t boxCount = 0;
+    // Σ проштампованных клеток (вместимость, гейты)
+    std::uint16_t cells = 0;
+    // маска kRoomTag*
+    std::uint16_t tags = 0;
+    // исходный автор/фракция при генерации
+    std::uint16_t baseOwner = 0;
+    // индекс профиля в FloorRooms::declaredArchetypes
+    std::uint8_t declaredArchetype = 0;
     std::uint8_t reserved_ = 0;
     std::uint16_t reserved2_ = 0;
 };
 
 struct RoomRecord {
     std::uint16_t owner = 0;
-    std::uint16_t supplyIdx = 0;  // слот в FloorRooms::supplies (0 = нулевой)
-    std::uint16_t occupants = 0;  // текущая занятость (живых тел внутри + в пути)
+    // слот в FloorRooms::supplies (0 = нулевой)
+    std::uint16_t supplyIdx = 0;
+    // текущая занятость (живых тел внутри + в пути)
+    std::uint16_t occupants = 0;
 };
 
 // Ребро 8: (128/8)³ = 4096 бинов дёшево судятся потолками; ребро 4 дало бы ×8 бинов ради 4 клеток
 inline constexpr int kRoomBinShift = 3;
-inline constexpr int kRoomBinEdge = 1 << kRoomBinShift;        // 8 клеток = 16 м
-inline constexpr int kRoomBinDim = kMacroDim >> kRoomBinShift; // 128 >> 3 = 16
+// 8 клеток = 16 м
+inline constexpr int kRoomBinEdge = 1 << kRoomBinShift;
+// 128 >> 3 = 16
+inline constexpr int kRoomBinDim = kMacroDim >> kRoomBinShift;
 inline constexpr std::size_t kRoomBinCount =
     static_cast<std::size_t>(kRoomBinDim) * kRoomBinDim * kRoomBinDim;
 
 inline std::size_t room_bin_index(int bx, int by, int bz) {
-    const int m = kRoomBinDim - 1; // dim — степень двойки, wrap маской
+    // dim — степень двойки, wrap маской
+    const int m = kRoomBinDim - 1;
     return (static_cast<std::size_t>(bz & m) * kRoomBinDim +
             static_cast<std::size_t>(by & m)) *
                kRoomBinDim +
@@ -78,24 +96,32 @@ inline std::uint32_t room_capacity(const RoomFeature& f) noexcept {
 // Опорная цель одного RoomBox (Инкремент D): O(1)-чтение для `place_target_cell`
 // вместо слепого центра бокса, не знавшего колонн, дыр в полу и гравитации.
 struct RoomTargetAnchor {
-    SubVoxelAnchor support{}; // субвоксельный якорь опоры под клеткой цели
-    std::uint8_t cx = 0;      // клетка стояния (0..127), внутри комнаты
+    // субвоксельный якорь опоры под клеткой цели
+    SubVoxelAnchor support{};
+    // клетка стояния (0..127), внутри комнаты
+    std::uint8_t cx = 0;
     std::uint8_t cy = 0;
     std::uint8_t cz = 0;
-    std::uint8_t valid = 0;   // 1 = опора + боковой выход подтверждены
+    // 1 = опора + боковой выход подтверждены
+    std::uint8_t valid = 0;
 };
 
 struct FloorRooms {
-    std::vector<RoomFeature> features; // неизменяемые фичи этажа; RoomId = индекс + 1
-    std::vector<RoomRecord> records;   // горячее изменяемое состояние комнат
-    std::vector<RoomBox> boxes;        // композиции всех комнат, подряд
+    // неизменяемые фичи этажа; RoomId = индекс + 1
+    std::vector<RoomFeature> features;
+    // горячее изменяемое состояние комнат
+    std::vector<RoomRecord> records;
+    // композиции всех комнат, подряд
+    std::vector<RoomBox> boxes;
     // Опорные цели параллельно `boxes` (`boxAnchors.size() == boxes.size()`
     // после `rooms_bake_anchors`, пусто до запекания по геометрии).
     std::vector<RoomTargetAnchor> boxAnchors;
     std::vector<std::array<std::int16_t, kVerbCount>> declaredArchetypes;
     std::vector<std::array<std::int32_t, kVerbCount>> supplies;
-    std::vector<RoomId> roomAt;  // kMacroDim^3, u16; пуст до rooms_reset
-    std::vector<std::vector<RoomId>> bins; // kRoomBinCount после rooms_reset
+    // kMacroDim^3, u16; пуст до rooms_reset
+    std::vector<RoomId> roomAt;
+    // kRoomBinCount после rooms_reset
+    std::vector<std::vector<RoomId>> bins;
     // Потолки бинов [бин × kVerbCount], храповик как maxOffer.
     std::vector<std::int32_t> binCeil;
     std::int32_t maxOffer[kVerbCount] = {};
@@ -243,7 +269,7 @@ inline bool room_offers(const FloorRooms& fr, RoomId id, VerbId v) noexcept {
     return fr.room_declared(id)[v] > 0 || fr.room_supply(id)[v] > 0;
 }
 
-} // namespace giga::game
+}
 
 #include "core/po2.h"
 

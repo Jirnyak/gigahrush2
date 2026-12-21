@@ -95,4 +95,4 @@ private:
     void render_hop();
 };
 
-} // namespace giga::audio
+}

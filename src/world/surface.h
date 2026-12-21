@@ -11,18 +11,26 @@ namespace giga {
 class World;
 
 struct SurfaceFace {
-    int cx = 0, cy = 0, cz = 0; // опорная клетка (в ней материя)
-    std::uint8_t face = 0;      // нормаль от опоры к воздуху (anchor_face_pack)
-    std::uint8_t su = 0, sv = 0; // тангенс-оси как в anchor_face_uv: X->(y,z), Y->(x,z), Z->(x,y)
-    std::uint8_t layer = 0;     // слой поверхности этой колонки вдоль оси, 0..7
-    std::uint8_t columns = 0;   // экспонированных колонок из 64 — площадь грани
+    // опорная клетка (в ней материя)
+    int cx = 0, cy = 0, cz = 0;
+    // нормаль от опоры к воздуху (anchor_face_pack)
+    std::uint8_t face = 0;
+    // тангенс-оси как в anchor_face_uv: X->(y,z), Y->(x,z), Z->(x,y)
+    std::uint8_t su = 0, sv = 0;
+    // слой поверхности этой колонки вдоль оси, 0..7
+    std::uint8_t layer = 0;
+    // экспонированных колонок из 64 — площадь грани
+    std::uint8_t columns = 0;
 };
 
 inline int surface_column_layer(const SubMask& m, const SubMask& nm, int axis,
                                 int dir, int u, int v) {
-    const int faceLayer = dir > 0 ? kSubDim - 1 : 0; // крайний слой опоры у грани
-    const int nTouch = dir > 0 ? 0 : kSubDim - 1;    // примыкающий слой соседа
-    int s = -1; // первый твёрдый слой колонки со стороны грани
+    // крайний слой опоры у грани
+    const int faceLayer = dir > 0 ? kSubDim - 1 : 0;
+    // примыкающий слой соседа
+    const int nTouch = dir > 0 ? 0 : kSubDim - 1;
+    // первый твёрдый слой колонки со стороны грани
+    int s = -1;
     for (int i = 0; i < kSubDim; ++i) {
         const int l = dir > 0 ? kSubDim - 1 - i : i;
         const int bit = axis == 0   ? sub_bit(l, u, v)
@@ -33,12 +41,14 @@ inline int surface_column_layer(const SubMask& m, const SubMask& nm, int axis,
             break;
         }
     }
-    if (s < 0) return -1; // в колонке нет материи
+    // в колонке нет материи
+    if (s < 0) return -1;
     if (s == faceLayer) {
         const int nbit = axis == 0   ? sub_bit(nTouch, u, v)
                          : axis == 1 ? sub_bit(u, nTouch, v)
                                      : sub_bit(u, v, nTouch);
-        if (nm.test(nbit)) return -1; // запечатано соседом — грань внутренняя
+        // запечатано соседом — грань внутренняя
+        if (nm.test(nbit)) return -1;
     }
     return s;
 }
@@ -129,7 +139,7 @@ SurfaceFace surface_face_at(const World& w, int cx, int cy, int cz,
 
 bool floor_standable(const World& w, int x, int y, int z);
 
-} // namespace giga
+}
 
 #include "core/row_law.h"
 

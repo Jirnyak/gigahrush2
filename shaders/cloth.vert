@@ -42,7 +42,8 @@ void main() {
     uint qc = quad % uint(W - 1);
     uint base = pc.clothPointBase + sheet * uint(W * H);
 
-    if (el.e[pc.wireElemCount + sheet].z < 0.5) { // dead sheet: clip
+    // dead sheet: clip
+    if (el.e[pc.wireElemCount + sheet].z < 0.5) {
         gl_Position = vec4(1e9, 1e9, 1e9, 1.0);
         vWorldPos = vec3(0.0);
         vNormal = vec3(0.0, 0.0, 1.0);

@@ -65,4 +65,4 @@ inline VkDeviceSize spill_threshold(VkDeviceSize limit) {
     return (limit / 5) * 4;
 }
 
-} // namespace giga::gpu
+}

@@ -96,12 +96,13 @@ MobKind mob_kind_from_token(const char* token) {
     return MobKind::Count;
 }
 
-} // namespace
+}
 
 bool Console::add(const ConsoleCommand& cmd) {
     if (!cmd.name || !*cmd.name || !cmd.run) return false;
     if (count_ >= kMaxCommands) return false;
-    if (find(cmd.name)) return false; // first registration wins, duplicate is loud
+    // first registration wins, duplicate is loud
+    if (find(cmd.name)) return false;
     commands_[count_++] = cmd;
     return true;
 }
@@ -169,9 +170,11 @@ std::uint32_t Console::complete(const ConsoleContext& ctx, const char* line,
             inWord = true;
         }
     }
-    if (!inWord) wordStart = line + std::strlen(line); // fresh word, empty prefix
+    // fresh word, empty prefix
+    if (!inWord) wordStart = line + std::strlen(line);
 
-    if (wordsBefore == 0) { // completing the command name itself
+    // completing the command name itself
+    if (wordsBefore == 0) {
         std::uint32_t n = 0;
         for (std::size_t i = 0; i < count_ && n < cap; ++i)
             if (text_starts(commands_[i].name, wordStart)) out[n++] = commands_[i].name;
@@ -218,7 +221,8 @@ bool cmd_spawn(ConsoleContext& ctx, int argc, const char* const* argv,
     }
     long count = argc >= 3 ? std::strtol(argv[2], nullptr, 10) : 1;
     if (count < 1) count = 1;
-    if (count > 64) count = 64; // one command must not detonate the frame
+    // one command must not detonate the frame
+    if (count > 64) count = 64;
     const auto& tr = ctx.ecs->get<Transform>(ctx.player);
     const GravityFrame gf = ctx.stack != nullptr && ctx.stack->valid(tr.layer)
                                 ? steer_frame_of(&ctx.stack->layer(tr.layer).gravity())
@@ -253,7 +257,8 @@ bool cmd_spawn(ConsoleContext& ctx, int argc, const char* const* argv,
 std::uint32_t complete_spawn(const ConsoleContext&, int argIndex,
                              const char* prefix, const char** out,
                              std::uint32_t cap) {
-    if (argIndex != 1) return 0; // count completes to nothing
+    // count completes to nothing
+    if (argIndex != 1) return 0;
     std::uint32_t n = 0;
     for (std::size_t i = 0; i < kMobKindCount && n < cap; ++i)
         if (text_starts(kMobTokens[i], prefix)) out[n++] = kMobTokens[i];
@@ -483,7 +488,8 @@ bool cmd_request(ConsoleContext& ctx, int, const char* const* argv, char* out,
         if (out && cap) std::snprintf(out, cap, "%s: requested", row.name);
         return true;
     }
-    put(out, cap, "request: unknown row"); // unreachable via a registered name
+    // unreachable via a registered name
+    put(out, cap, "request: unknown row");
     return false;
 }
 
@@ -625,7 +631,8 @@ bool cmd_sphere(ConsoleContext& ctx, int argc, const char* const* argv,
             return false;
         }
     }
-    if (radius > 2.0f) radius = 2.0f; // кисть, а не заливка этажа
+    // кисть, а не заливка этажа
+    if (radius > 2.0f) radius = 2.0f;
     ctx.paintRadius = radius;
     ctx.paintMat = mat;
     if (out && cap)
@@ -668,7 +675,8 @@ bool cmd_spawn_chain(ConsoleContext& ctx, int argc, const char* const* argv,
     bool haveSupport = false;
     if (anchored && ctx.stack && ctx.stack->valid(tr->layer)) {
         const World& w = ctx.stack->layer(tr->layer);
-        const std::uint8_t face = anchor_face_pack(2, -1); // вещь ПОД опорой
+        // вещь ПОД опорой
+        const std::uint8_t face = anchor_face_pack(2, -1);
         const int vx = static_cast<int>(anchor.x / kVoxelSize);
         const int vy = static_cast<int>(anchor.y / kVoxelSize);
         const int vz0 = static_cast<int>(anchor.z / kVoxelSize);
@@ -816,7 +824,8 @@ bool cmd_cut_link(ConsoleContext& ctx, int argc, const char* const* argv,
         if (out && cap) put(out, cap, "cut_link: player has no transform");
         return false;
     }
-    constexpr float kReach = 5.0f; // стенд: дотянуться до подвешенной цепи
+    // стенд: дотянуться до подвешенной цепи
+    constexpr float kReach = 5.0f;
     Entity bestLink = entt::null;
     float bestD2 = kReach * kReach;
     auto links = ctx.ecs->view<JointLink>();
@@ -1409,7 +1418,7 @@ bool cmd_gear(ConsoleContext& ctx, int, const char* const*, char* out,
     return true;
 }
 
-} // namespace
+}
 
 namespace {
 
@@ -1711,7 +1720,8 @@ bool cmd_need(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
               std::size_t cap) {
     struct Band {
         const char* name;
-        int field; // 0..4 = food/water/sleep/pee/poo ([needs.h] needs_band)
+        // 0..4 = food/water/sleep/pee/poo ([needs.h] needs_band)
+        int field;
     };
     static constexpr Band kBands[] = {{"food", 0},   {"water", 1},
                                       {"sleep", 2}, {"pee", 3},
@@ -2130,7 +2140,7 @@ bool cmd_materials(ConsoleContext&, int argc, const char* const* argv,
     return true;
 }
 
-} // namespace
+}
 
 bool console_register_defaults(Console& con) {
     bool ok = true;
@@ -2243,4 +2253,4 @@ bool console_register_defaults(Console& con) {
     return ok;
 }
 
-} // namespace giga::game
+}

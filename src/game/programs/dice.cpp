@@ -88,7 +88,7 @@ std::int32_t dice_risk_profile(const Session& s, const DiceState& d, const NpcPo
     return clamp_i32(risk, -4, 4);
 }
 
-} // namespace
+}
 
 std::uint8_t dice_start(Registry& reg, NpcPool& pool, Entity session, Session& s, SessionBoard& b) {
     const ProgramDiceRow& r = row_of(s);
@@ -226,4 +226,4 @@ std::int32_t dice_slot(const Registry& reg, Entity session, std::uint8_t seat,
     return 0;
 }
 
-} // namespace giga::game
+}

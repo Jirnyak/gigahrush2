@@ -174,4 +174,4 @@ bool FloorIoState::read_run(game::SaveState& st, const char* path,
     return game::save_read(bytes.data(), bytes.size(), st, &err);
 }
 
-} // namespace giga::app
+}

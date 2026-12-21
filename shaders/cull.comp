@@ -48,7 +48,8 @@ layout(std430, binding = 2) buffer IndirectCommand {
 const uint  kCullCountMask      = 0x3FFFFFFFu;
 const uint  kCullPassThroughBit = 0x40000000u;
 const uint  kNoLightSlot        = 0xFFFFu;
-const float kSubPixelNdcMin     = 0.00055; // <0.5 px radius @ 1440p
+// <0.5 px radius @ 1440p
+const float kSubPixelNdcMin     = 0.00055;
 const float kSubPixelMinDepth   = 4.0;
 
 shared vec4 sPlanes[6];

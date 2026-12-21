@@ -56,7 +56,7 @@ bool read_spv(const char* path, std::vector<char>& out) {
     return rd == static_cast<std::size_t>(n);
 }
 
-} // namespace
+}
 
 bool GpuLightGrid::init(VulkanDevice* dev, const char* shaderDir) {
     dev_ = dev;
@@ -321,7 +321,8 @@ void GpuLightGrid::set_static_table(const GpuPointLight* base, uint32_t n) noexc
 }
 
 void GpuLightGrid::set_static_intensity(uint32_t slot, float intensity) noexcept {
-    if (slot >= staticCount_ || slot >= stagingLights_.size()) return; // kNoLightSlot и чужой слой падают сюда
+    // kNoLightSlot и чужой слой падают сюда
+    if (slot >= staticCount_ || slot >= stagingLights_.size()) return;
     if (!std::isfinite(intensity) || intensity <= 0.0f) intensity = 0.0f;
     stagingLights_[slot].colorIntensity.w = intensity;
 }
@@ -422,7 +423,8 @@ void GpuLightGrid::upload_baked_grid(const uint32_t* cells, std::size_t words,
     bakedGen_ = bakedGen;
     bakedUploadPending_ = true;
     bakedFullRetireIn_ = 0u;
-    bakedRegions_.clear(); // полная копия кроет любые частичные диапазоны
+    // полная копия кроет любые частичные диапазоны
+    bakedRegions_.clear();
     patchWriteCells_ = 0u;
 }
 
@@ -441,7 +443,8 @@ void GpuLightGrid::upload_baked_cells(const uint32_t* cells, std::size_t words,
         return;
     }
     bakedGen_ = bakedGen;
-    if (bakedUploadPending_) return; // полная заливка того же кадра главнее
+    // полная заливка того же кадра главнее
+    if (bakedUploadPending_) return;
     if (changed == nullptr || nChanged == 0) return;
     if (static_cast<std::size_t>(patchWriteCells_) + nChanged > kPatchMaxCells ||
         bakedPatchMapped_[patchSlot_] == nullptr) {
@@ -907,4 +910,4 @@ void GpuLightGrid::destroy() noexcept {
     dev_ = nullptr;
 }
 
-} // namespace giga::gpu
+}

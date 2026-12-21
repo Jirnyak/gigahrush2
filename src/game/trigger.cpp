@@ -56,7 +56,7 @@ bool cond_holds(const TriggerCtx& ctx, const TriggerRow& r) {
     return cond_eval(c, r.condId);
 }
 
-} // namespace
+}
 
 void TriggerSystem::init() { journalCount_ = 0; }
 
@@ -170,4 +170,4 @@ bool TriggerSystem::load_journal(const TriggerJournalEntry* entries,
     return true;
 }
 
-} // namespace giga::game
+}

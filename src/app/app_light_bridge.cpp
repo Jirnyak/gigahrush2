@@ -44,7 +44,7 @@ static_assert(game::kNoLightSlot == gpu::kNoLightSlot,
 static_assert(gpu::kGridCellSlots == game::kLightVisCellSlots,
               "ёмкость клетки светосетки: рендер и бейк разошлись");
 
-} // namespace
+}
 
 void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
                                             const vec3& camPos, float timeSec,
@@ -376,4 +376,4 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
 
 void LightBridgeState::floor_entered() { prevTopDynCount_ = 0u; }
 
-} // namespace giga::app
+}

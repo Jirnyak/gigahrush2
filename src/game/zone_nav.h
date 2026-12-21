@@ -19,8 +19,10 @@ namespace game {
 inline constexpr std::uint16_t kZoneUnreachable = 0xFFFFu;
 
 struct ZonePartition {
-    std::uint32_t zones = 0;     // Z — столько же, сколько объявлено
-    std::vector<RoomId> at;      // kMacroCells, u16; kNoRoom = толща
+    // Z — столько же, сколько объявлено
+    std::uint32_t zones = 0;
+    // kMacroCells, u16; kNoRoom = толща
+    std::vector<RoomId> at;
     std::uint32_t cells = 0;
 
     bool built() const { return zones != 0 && at.size() >= kMacroCells; }
@@ -29,10 +31,14 @@ struct ZonePartition {
 
 // Индекс зоны с нуля (RoomId − 1): ноль RoomId занят kNoRoom
 struct ZoneGraph {
-    std::uint32_t zones = 0;            // Z
-    std::vector<std::uint32_t> offset;  // Z + 1, offset[0] == 0
-    std::vector<RoomId> nbr;            // offset[Z] элементов, RoomId как есть
-    std::vector<std::uint16_t> cost;    // offset[Z] весов ребра (>= 1); пуст -> 1
+    // Z
+    std::uint32_t zones = 0;
+    // Z + 1, offset[0] == 0
+    std::vector<std::uint32_t> offset;
+    // offset[Z] элементов, RoomId как есть
+    std::vector<RoomId> nbr;
+    // offset[Z] весов ребра (>= 1); пуст -> 1
+    std::vector<std::uint16_t> cost;
 
     bool built() const {
         return zones != 0 &&
@@ -58,24 +64,39 @@ struct ZoneGraph {
 };
 
 struct ZoneDist {
-    std::uint32_t zones = 0;       // Z
-    std::uint32_t sectors = 0;     // S (число связных секторов)
-    std::uint32_t distSectors = 0; // D <= S (секторов с внешними рёбрами)
+    // Z
+    std::uint32_t zones = 0;
+    // S (число связных секторов)
+    std::uint32_t sectors = 0;
+    // D <= S (секторов с внешними рёбрами)
+    std::uint32_t distSectors = 0;
 
-    std::vector<std::uint16_t> sectorOf;     // Z: индекс сектора [0..S-1]
-    std::vector<std::uint16_t> localIdx;     // Z: локальный индекс [0..Z_s-1]
-    std::vector<std::uint16_t> borderDist;   // Z: вес пути внутри сектора до границы
+    // Z: индекс сектора [0..S-1]
+    std::vector<std::uint16_t> sectorOf;
+    // Z: локальный индекс [0..Z_s-1]
+    std::vector<std::uint16_t> localIdx;
+    // Z: вес пути внутри сектора до границы
+    std::vector<std::uint16_t> borderDist;
 
-    std::vector<std::uint16_t> sectorSize;   // S: Z_s (число зон в секторе s)
-    std::vector<std::uint16_t> sectorDistId; // S: индекс в [0..D-1] или kZoneUnreachable (изолир.)
-    std::vector<std::uint32_t> intraOffset;  // S + 1: смещения квадратов Z_s² в intraDist
-    std::vector<std::uint16_t> intraDist;    // сумма Z_s²: точные расстояния внутри сектора
+    // S: Z_s (число зон в секторе s)
+    std::vector<std::uint16_t> sectorSize;
+    // S: индекс в [0..D-1] или kZoneUnreachable (изолир.)
+    std::vector<std::uint16_t> sectorDistId;
+    // S + 1: смещения квадратов Z_s² в intraDist
+    std::vector<std::uint32_t> intraOffset;
+    // сумма Z_s²: точные расстояния внутри сектора
+    std::vector<std::uint16_t> intraDist;
 
-    std::vector<std::uint16_t> sectorDist;     // D²: расстояния на графе связных секторов
-    std::vector<std::uint32_t> sectorOffset;   // S + 1: CSR смещений соседей сектора
-    std::vector<std::uint16_t> sectorNbr;      // отсортированные соседние секторы
-    std::vector<std::uint16_t> sectorEdgeCost; // мин. цена межсекторного перехода
-    std::vector<RoomId> sectorPortal;          // каноническая зона сектора sA, смежная с sectorNbr
+    // D²: расстояния на графе связных секторов
+    std::vector<std::uint16_t> sectorDist;
+    // S + 1: CSR смещений соседей сектора
+    std::vector<std::uint32_t> sectorOffset;
+    // отсортированные соседние секторы
+    std::vector<std::uint16_t> sectorNbr;
+    // мин. цена межсекторного перехода
+    std::vector<std::uint16_t> sectorEdgeCost;
+    // каноническая зона сектора sA, смежная с sectorNbr
+    std::vector<RoomId> sectorPortal;
 
     bool built() const {
         return zones != 0 && sectors != 0 &&
@@ -153,13 +174,17 @@ struct ZoneDist {
 inline constexpr int kZoneCliffFreeCells = 1;
 inline constexpr std::uint16_t kZoneCliffBaseCost = 64u;
 
-inline constexpr std::uint8_t kZoneFlowNone = 0xFFu; // не моя зона / не достигнута
+// не моя зона / не достигнута
+inline constexpr std::uint8_t kZoneFlowNone = 0xFFu;
 inline constexpr std::uint8_t kZoneFlowHome = 6u;
 
 struct ZoneFlow {
-    std::uint32_t planes = 0;      // = максимальная степень зоны в графе
-    std::vector<std::uint8_t> dir; // planes × kMacroCells
-    std::vector<std::uint8_t> home; // kMacroCells или пусто = шага к комнате нет
+    // = максимальная степень зоны в графе
+    std::uint32_t planes = 0;
+    // planes × kMacroCells
+    std::vector<std::uint8_t> dir;
+    // kMacroCells или пусто = шага к комнате нет
+    std::vector<std::uint8_t> home;
 
     bool built() const {
         return planes != 0 &&
@@ -211,5 +236,5 @@ RoomId zone_pick_near(const ZoneNav& zn, RoomId from, std::uint32_t salt,
 
 std::uint16_t zone_hops_for_metres(const ZonePartition& part, float metres);
 
-} // namespace game
-} // namespace giga
+}
+}

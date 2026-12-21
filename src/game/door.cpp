@@ -181,7 +181,7 @@ bool door_in_hermetic_zone(const World& w, const MaskGroup& g) {
     return false;
 }
 
-} // namespace
+}
 
 void door_declare(Doors& doors, const std::vector<Doorway>& ways,
                   const LiftEntrances& lifts, CellType leafMat) {
@@ -343,7 +343,7 @@ void door_publish_sound(const World& w, const MaskGroup& g, bool closing,
     noise_publish(*noise, layer, g.centre, sound_noise(row), actor);
 }
 
-} // namespace
+}
 
 std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
                                      const vec3& pos) {
@@ -373,7 +373,8 @@ bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
             door_publish_sound(w, g, false, layer, noise, actor);
         return true;
     }
-    if (body_in_portal(g, reg, layer)) return false; // не замуровываем
+    // не замуровываем
+    if (body_in_portal(g, reg, layer)) return false;
     if (stamp_group(w, g, dirty))
         door_publish_sound(w, g, true, layer, noise, actor);
     return true;
@@ -468,7 +469,8 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
         if (le.side < 0 || le.side > 3) continue;
         const int ox = le.side == 0 ? 1 : le.side == 1 ? -1 : 0;
         const int oy = le.side == 2 ? 1 : le.side == 3 ? -1 : 0;
-        const int jx = oy != 0 ? 1 : 0; // вдоль стены кольца
+        // вдоль стены кольца
+        const int jx = oy != 0 ? 1 : 0;
         const int jy = ox != 0 ? 1 : 0;
         const std::uint8_t outFace = anchor_face_pack(ox != 0 ? 0 : 1, ox + oy);
         if (corridor) {
@@ -514,4 +516,4 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
     }
 }
 
-} // namespace giga::game
+}

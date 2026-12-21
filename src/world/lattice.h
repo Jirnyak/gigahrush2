@@ -7,10 +7,13 @@ namespace giga {
 
 // Nodes per axis, and the total node count.
 inline constexpr int kLatticeDim = 4;
-inline constexpr int kLatticeCount = kLatticeDim * kLatticeDim * kLatticeDim; // 64
+// 64
+inline constexpr int kLatticeCount = kLatticeDim * kLatticeDim * kLatticeDim;
 
-inline constexpr int kLatticeSpacing = kMacroDim / kLatticeDim; // 32
-inline constexpr int kLatticeHalf = kLatticeSpacing / 2;        // 16
+// 32
+inline constexpr int kLatticeSpacing = kMacroDim / kLatticeDim;
+// 16
+inline constexpr int kLatticeHalf = kLatticeSpacing / 2;
 
 static_assert(kMacroDim % kLatticeDim == 0,
               "the lattice must tile the torus evenly");
@@ -52,7 +55,7 @@ inline constexpr int lattice_neighbor(int id, int dir) {
     return lattice_id(n.ix, n.iy, n.iz);
 }
 
-} // namespace giga
+}
 
 #include "core/po2.h"
 

@@ -331,7 +331,7 @@ void shield_hermetic_zones(World& world, const FloorRooms& rooms,
     }
 }
 
-} // namespace
+}
 
 static void stamp_protection(World& world, const FloorRooms& rooms,
                       const std::vector<Doorway>& ways) {
@@ -416,4 +416,4 @@ void floor_antourage_extra(const World& world, int number,
         fn(world, number, seed, out);
 }
 
-} // namespace giga::game
+}

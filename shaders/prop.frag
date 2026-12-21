@@ -10,9 +10,12 @@ layout(location = 5) flat in uint  vLightSlot;
 layout(location = 6) flat in uint  vFlags;
 layout(location = 7) in vec3  vObjPos;
 layout(location = 11) flat in vec4 vRot;
-layout(location = 8) in vec2  vUv;   // атлас части модели (И5в)
-layout(location = 9) flat in uint vSeed; // вид: зерно палитры (id записи)
-layout(location = 10) flat in uint vLook; // вид: слой атласа | фракция | возраст
+// атлас части модели (И5в)
+layout(location = 8) in vec2  vUv;
+// вид: зерно палитры (id записи)
+layout(location = 9) flat in uint vSeed;
+// вид: слой атласа | фракция | возраст
+layout(location = 10) flat in uint vLook;
 
 #ifndef GIGA_TEX_SET
 #define GIGA_TEX_SET 0
@@ -34,7 +37,8 @@ layout(push_constant) uniform Push {
     mat4 viewProj;
     vec4 camPos;
     vec4 fog;
-    vec4 torus; // w = uTime (seconds)
+    // w = uTime (seconds)
+    vec4 torus;
 } pc;
 
 layout(location = 0) out vec4 outColor;
@@ -69,7 +73,8 @@ float look_hash01(uint seed, uint salt) {
     return float(h & 0xFFFFu) / 65535.0;
 }
 
-vec3 look_hsv(float h, float s, float v) { // colorsys.hsv_to_rgb
+// colorsys.hsv_to_rgb
+vec3 look_hsv(float h, float s, float v) {
     vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0,
                    0.0, 1.0);
     return v * mix(vec3(1.0), k, s);
@@ -95,7 +100,8 @@ vec3 look_palette(uint slot, uint seed, uint faction, float age) {
     if (slot == 7u)
         return kEyeSet[uint(look_hash01(seed, 23u) * float(kEyeSetCount)) %
                        kEyeSetCount];
-    uint k = slot == 8u ? 4u : slot - 3u; // верх, низ, обувь, акцент, убор
+    // верх, низ, обувь, акцент, убор
+    uint k = slot == 8u ? 4u : slot - 3u;
     uint idx = min(faction, kGamutFactions - 1u) * 5u + k;
     vec4 hs = kGamutHueSat[idx];
     vec2 vv = kGamutValue[idx];

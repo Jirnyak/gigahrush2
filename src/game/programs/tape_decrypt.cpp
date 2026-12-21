@@ -65,7 +65,7 @@ void settle_tape(Session& s, SessionBoard& b, TapeDecryptState& d, NpcPool& pool
     d.paid = session_settle(s, b, pool, d.stake, winner);
 }
 
-} // namespace
+}
 
 std::uint8_t tape_decrypt_start(Registry& reg, NpcPool& pool, Entity session, Session& s,
                                 SessionBoard& b) {
@@ -264,4 +264,4 @@ std::int32_t tape_decrypt_slot(const Registry& reg, Entity session, std::uint8_t
     return 0;
 }
 
-} // namespace giga::game
+}

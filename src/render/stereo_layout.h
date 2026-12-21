@@ -35,4 +35,4 @@ inline float stereo_cull_pullback(float ipd, float projM0) {
     return halfIpd > 0.0f && projM0 > 0.0f ? halfIpd * projM0 : 0.0f;
 }
 
-} // namespace giga::gpu
+}

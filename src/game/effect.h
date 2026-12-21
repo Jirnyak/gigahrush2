@@ -21,4 +21,4 @@ std::uint16_t body_max_psi(const Registry& reg, Entity e, std::uint64_t tick);
 
 bool effects_any(const EffectSlots& s, std::uint64_t tick);
 
-} // namespace giga::game
+}

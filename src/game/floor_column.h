@@ -63,6 +63,6 @@ struct FloorDeltas {
     }
 };
 
-} // namespace giga::game
+}
 
 GIGA_ROW(giga::game::FloorRow);

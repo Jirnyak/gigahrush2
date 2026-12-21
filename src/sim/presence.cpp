@@ -37,7 +37,7 @@ float presence_level_radius(PresenceLevel level) {
                                          : kPresenceVisibleRadius;
 }
 
-} // namespace
+}
 
 void presence_set_centers(const vec3* centers, std::uint32_t n) {
     g_centerCount = 0;
@@ -151,4 +151,4 @@ std::uint32_t presence_query(PresenceId id, const CellBins& bins,
                                   pos, out, cap);
 }
 
-} // namespace giga
+}

@@ -107,7 +107,7 @@ VkCompositeAlphaFlagBitsKHR choose_composite_alpha(
     return VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
 }
 
-} // namespace
+}
 
 bool VulkanSwapchain::create(const VulkanDevice& d, int fbWidth, int fbHeight) {
     if (d.device == VK_NULL_HANDLE || d.physical == VK_NULL_HANDLE
@@ -281,4 +281,4 @@ void VulkanSwapchain::destroy(const VulkanDevice& d) {
     supportsTransferSrc = false;
 }
 
-} // namespace giga::gpu
+}

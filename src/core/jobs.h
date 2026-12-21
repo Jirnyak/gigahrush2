@@ -21,14 +21,16 @@ void parallel_for(int n, F body, int threads = 0) {
         return;
     }
 
-    const int chunk = (n + t - 1) / t; // ceil, so the last worker may be shorter
+    // ceil, so the last worker may be shorter
+    const int chunk = (n + t - 1) / t;
     std::vector<std::thread> pool;
     pool.reserve(static_cast<std::size_t>(t));
     for (int w = 0; w < t; ++w) {
         const int lo = w * chunk;
         int hi = lo + chunk;
         if (hi > n) hi = n;
-        if (lo >= hi) break; // n not divisible: trailing workers own nothing
+        // n not divisible: trailing workers own nothing
+        if (lo >= hi) break;
         pool.emplace_back([lo, hi, &body] {
             for (int i = lo; i < hi; ++i) body(i);
         });
@@ -36,4 +38,4 @@ void parallel_for(int n, F body, int threads = 0) {
     for (std::thread& th : pool) th.join();
 }
 
-} // namespace giga
+}

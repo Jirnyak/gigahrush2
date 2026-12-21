@@ -15,8 +15,10 @@ constexpr float kAimConeTan = 0.21f;
 constexpr float kAimFloorM = 0.20f;
 
 struct Cand {
-    float along = 0.0f; // расстояние вдоль луча
-    float off = 0.0f;   // отклонение от оси
+    // расстояние вдоль луча
+    float along = 0.0f;
+    // отклонение от оси
+    float off = 0.0f;
 };
 
 // Проекция точки на луч: (along, off). along < 0 — цель позади.
@@ -52,7 +54,7 @@ bool blocked(const Registry& reg, const World& w, LayerId layer,
     return hit.t * seg < seg - kCellSize * 0.5f;
 }
 
-} // namespace
+}
 
 Focus focus_pick(const Registry& reg, const World& w, LayerId layer,
                  const vec3& eye, const vec3& dir, float reachM,
@@ -81,7 +83,8 @@ Focus focus_pick(const Registry& reg, const World& w, LayerId layer,
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
         const Cand c = project(eye, dir, tr.pos);
-        float half = 0.45f; // последняя страховка: габарита нет вовсе
+        // последняя страховка: габарита нет вовсе
+        float half = 0.45f;
         if (const auto* pm = reg.try_get<const PropMesh>(e)) {
             const float mx =
                 pm->scale.x > pm->scale.y ? pm->scale.x : pm->scale.y;
@@ -137,7 +140,8 @@ const char* focus_prompt(const Focus& f, const World& w, const Doors& doors,
                     return interact_def(ia->row).prompt;
             }
         }
-        return interact_def(f.kind).prompt; // текст — из таблицы, не литерал
+        // текст — из таблицы, не литерал
+        return interact_def(f.kind).prompt;
     case Focus::What::Portal:
         if (f.portal >= doors.list.size()) return nullptr;
         return door_closed(w, doors.list[f.portal]) ? "ОТКРЫТЬ ДВЕРЬ"
@@ -147,4 +151,4 @@ const char* focus_prompt(const Focus& f, const World& w, const Doors& doors,
     }
 }
 
-} // namespace giga::game
+}

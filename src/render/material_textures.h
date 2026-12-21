@@ -16,9 +16,12 @@ struct VulkanDevice;
 
 struct CubePush {
     mat4 viewProj;
-    vec4 camPos;    // xyz = camera world position; w — мёртвая лейна, пушится нулём
-    vec4 fog;       // x = fog start, y = fog end, z = march_measure_mode()
-    vec4 torus;     // x = wrap period (kWorldExtent), y = AO strength 0..1
+    // xyz = camera world position; w — мёртвая лейна, пушится нулём
+    vec4 camPos;
+    // x = fog start, y = fog end, z = march_measure_mode()
+    vec4 fog;
+    // x = wrap period (kWorldExtent), y = AO strength 0..1
+    vec4 torus;
 };
 static_assert(sizeof(CubePush) == 112,
               "CubePush must not exceed the 128-byte guaranteed push-constant "
@@ -117,4 +120,4 @@ private:
     mutable std::mutex reloadMutex_;
 };
 
-} // namespace giga::gpu
+}

@@ -10,13 +10,17 @@
 namespace giga {
 
 enum class PresenceLevel : std::uint8_t {
-    kFull = 0,    // d ≤ 64 м — где только НАЧИНАЕТСЯ дымка
-    kVisible = 1, // d ≤ 128 м — предел однозначной дальности на торе (tCap)
+    // d ≤ 64 м — где только НАЧИНАЕТСЯ дымка
+    kFull = 0,
+    // d ≤ 128 м — предел однозначной дальности на торе (tCap)
+    kVisible = 1,
 };
 
 enum class PresenceClass : std::uint8_t {
-    kFreeze = 0,  // не считать вовсе; дайджест мира обязан совпасть бит-в-бит
-    kCoarsen = 1, // считать грубее; выход обязан не входить в дайджест вовсе
+    // не считать вовсе; дайджест мира обязан совпасть бит-в-бит
+    kFreeze = 0,
+    // считать грубее; выход обязан не входить в дайджест вовсе
+    kCoarsen = 1,
 };
 
 inline constexpr float kPresenceFullRadius = kWorldExtent * kFogStartFrac;
@@ -35,12 +39,15 @@ inline constexpr PresenceId kInvalidPresenceId = 0xFFFFFFFFu;
 inline constexpr std::uint32_t kMaxPresenceConsumers = 16;
 
 struct PresenceRegistration {
-    const char* name = nullptr;       // ПОИМЁННО: попадёт в печать белого списка
+    // ПОИМЁННО: попадёт в печать белого списка
+    const char* name = nullptr;
     PresenceLevel level = PresenceLevel::kFull;
     PresenceClass cls = PresenceClass::kFreeze;
     float budget_ms = 0.0f;
-    float cost_per_item_us = 0.0f;    // ЗАМЕР, не оценка — ноль ОТКАЗЫВАЕТ
-    const char* cost_source = nullptr; // откуда замер: документ, строка, сцена
+    // ЗАМЕР, не оценка — ноль ОТКАЗЫВАЕТ
+    float cost_per_item_us = 0.0f;
+    // откуда замер: документ, строка, сцена
+    const char* cost_source = nullptr;
 };
 
 PresenceId presence_register(const PresenceRegistration& reg);
@@ -55,4 +62,4 @@ std::uint32_t presence_query(PresenceId id, const CellBins& bins,
                              const Registry& reg, CellBins::Near* out,
                              std::uint32_t outCap);
 
-} // namespace giga
+}

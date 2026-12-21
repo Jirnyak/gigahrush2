@@ -75,7 +75,7 @@ std::uint32_t plan_running(const Chronicle& ch, std::int16_t floor, VerbId kind,
 std::size_t fact_line(const Fact& f, const NpcPool& pool, std::uint64_t now,
                       char* out, std::size_t cap);
 
-} // namespace giga::game
+}
 
 #include "core/po2.h"
 

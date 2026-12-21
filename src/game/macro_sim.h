@@ -165,7 +165,7 @@ std::size_t macro_format_summary(const MacroDemographics& d, char* out,
 
 void macro_probe_print(const NpcPool& pool, const MacroSim& sim);
 
-} // namespace giga::game
+}
 
 GIGA_PO2(giga::game::kMacroPeriodTicks);
 GIGA_PO2(giga::game::kMacroAgeUnitsPerYear);

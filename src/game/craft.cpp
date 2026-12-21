@@ -44,7 +44,7 @@ void craft_publish_sound(InteractId at, NoiseField* noise, LayerId layer,
     noise_publish(*noise, layer, pos, sound_noise(row), actor);
 }
 
-} // namespace
+}
 
 const char* craft_fail_text(CraftFail e) {
     switch (e) {
@@ -268,7 +268,7 @@ std::uint32_t get_u32(const std::uint8_t*& p) {
     return v;
 }
 
-} // namespace
+}
 
 void craft_write(const CraftingState& st, std::uint8_t* out) {
     if (!out) return;
@@ -281,7 +281,8 @@ void craft_write(const CraftingState& st, std::uint8_t* out) {
 }
 
 bool craft_read(const std::uint8_t* in, std::size_t n, CraftingState& st) {
-    if (!in || n < kCraftingWire) return false;   // untouched on refusal
+    // untouched on refusal
+    if (!in || n < kCraftingWire) return false;
     CraftingState tmp{};
     const std::uint8_t* p = in;
     for (std::size_t w = 0; w < kCraftKnownWords; ++w) {
@@ -321,11 +322,14 @@ RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
     out.chargeBefore = charge_of(s);
     out.chargeMax = item_charge_max(s.item);
     if (item_durability(s.item) == 0 || item_charge_capacity(s.item)) {
-        out.fail = CraftFail::NotRepairable;  // вечный предмет — чинить нечего
+        // вечный предмет — чинить нечего
+        out.fail = CraftFail::NotRepairable;
         return out;
     }
-    if (out.chargeBefore >= out.chargeMax) {   // минт: успех даром, не отказ — кнопка «починить
-        out.ok = true;          // всё» не должна спотыкаться о целые предметы
+    // минт: успех даром, не отказ — кнопка «починить
+    if (out.chargeBefore >= out.chargeMax) {
+        // всё» не должна спотыкаться о целые предметы
+        out.ok = true;
         return out;
     }
 
@@ -358,4 +362,4 @@ RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
     return out;
 }
 
-} // namespace giga::game
+}

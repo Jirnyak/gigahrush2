@@ -11,4 +11,4 @@ ItemId equipped_ranged(const Inventory& inv, const Equipped* eq = nullptr);
 
 ItemId equipped_throwable(const Inventory& inv);
 
-} // namespace giga::game
+}

@@ -28,4 +28,4 @@ Container& attach_crate(Registry& reg, Entity prop, ContainerKind kind) {
     return reg.emplace_or_replace<Container>(prop, box);
 }
 
-} // namespace giga::game
+}

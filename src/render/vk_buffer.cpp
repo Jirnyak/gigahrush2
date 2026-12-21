@@ -132,7 +132,7 @@ bool create_mapped_buffer(VulkanBuffer& out, const VulkanDevice& dev,
     return true;
 }
 
-} // namespace
+}
 
 bool VulkanBuffer::create_device_local(const VulkanDevice& dev,
                                        const void* data, VkDeviceSize bytes,
@@ -360,4 +360,4 @@ void VulkanBuffer::destroy(const VulkanDevice& dev) {
     size = 0;
 }
 
-} // namespace giga::gpu
+}

@@ -43,13 +43,15 @@ inline constexpr std::uint32_t kParticlePointBase = kRootAntouragePoints;
 inline constexpr std::uint32_t kPoolPoints =
     kRootAntouragePoints + kRootParticles;
 
-inline constexpr std::uint32_t kRootShards = kRootParticles / 32; // 1024
+// 1024
+inline constexpr std::uint32_t kRootShards = kRootParticles / 32;
 inline constexpr int kShardPoints = 2;
 inline constexpr std::uint32_t kShardPointBase =
     kParticlePointBase - kRootShards * kShardPoints;
 inline constexpr std::uint32_t kShardElemBase =
     kRootAntouragePoints / static_cast<std::uint32_t>(kWireChainPoints) -
-    kRootShards; // = kMaxAntourageElems − kRootShards (объявлен ниже)
+    // = kMaxAntourageElems − kRootShards (объявлен ниже)
+    kRootShards;
 
 inline constexpr std::uint32_t kMaxAntourageElems =
     kRootAntouragePoints / static_cast<std::uint32_t>(kWireChainPoints);
@@ -156,7 +158,8 @@ private:
     };
 
     bool create_pipelines(VkRenderPass renderPass, const char* shaderDir);
-    void repack();                      // stage vectors -> pool + element table
+    // stage vectors -> pool + element table
+    void repack();
     void maybe_pin_dump(BankPin& s, const char* tag, std::uint32_t elemBase,
                         std::uint32_t pointBase, std::uint32_t count,
                         std::uint32_t pointsPer);
@@ -165,10 +168,14 @@ private:
     }
 
     VulkanDevice* dev_ = nullptr;
-    VulkanBuffer points_; // persistent, host-visible: the ONE pool
-    VulkanBuffer elems_;  // persistent, host-visible: the element table
-    VulkanBuffer bodies_; // per-frame push bodies
-    VulkanBuffer aux_;    // persistent, host-visible: particle aux bank
+    // persistent, host-visible: the ONE pool
+    VulkanBuffer points_;
+    // persistent, host-visible: the element table
+    VulkanBuffer elems_;
+    // per-frame push bodies
+    VulkanBuffer bodies_;
+    // persistent, host-visible: particle aux bank
+    VulkanBuffer aux_;
     std::uint32_t bodyCount_ = 0;
     std::uint32_t wireCount_ = 0;
     std::uint32_t clothCount_ = 0;
@@ -186,7 +193,8 @@ private:
 
     VkDescriptorSetLayout setLayout_ = VK_NULL_HANDLE;
     VkDescriptorPool pool_ = VK_NULL_HANDLE;
-    VkDescriptorSet set_ = VK_NULL_HANDLE; // ONE set — banks share every binding
+    // ONE set — banks share every binding
+    VkDescriptorSet set_ = VK_NULL_HANDLE;
     VkPipelineLayout simLayout_ = VK_NULL_HANDLE;
     VkPipeline simPipeline_ = VK_NULL_HANDLE;
     VkPipelineLayout drawLayout_ = VK_NULL_HANDLE;
@@ -197,7 +205,7 @@ private:
     VkPipeline shardDrawPipeline_ = VK_NULL_HANDLE;
 };
 
-} // namespace giga::gpu
+}
 
 #include "core/po2.h"
 

@@ -139,4 +139,4 @@ FastTravelGate fast_travel_gate(const FastTravelState& ft,
                                 const FloorRegistry& floors, int fromFloor,
                                 int toFloor, int cx, int cy, int* hubOut);
 
-} // namespace giga::game
+}

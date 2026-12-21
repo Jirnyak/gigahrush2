@@ -147,7 +147,7 @@ inline void dilate_axis_r6(const std::uint64_t* in, std::uint64_t* tmp,
     shift_or(tmp, out, 6u);
 }
 
-} // namespace
+}
 
 FloorAwakenStats floor_awaken(World& w) {
     const auto t0 = std::chrono::steady_clock::now();
@@ -652,4 +652,4 @@ PageCollapseStats collapse_uniform_cursor_step(
     return st;
 }
 
-} // namespace giga
+}

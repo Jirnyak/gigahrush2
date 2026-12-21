@@ -51,7 +51,7 @@ std::unique_ptr<FloorLightFields> bake_light_fields(const World& world) {
     return fields;
 }
 
-} // namespace
+}
 
 void FloorStreamer::init(LevelStack& stack, FloorColumn& column, FloorDeltas& deltas,
                          int keepRadius) {
@@ -121,7 +121,8 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
         } else {
             std::uint32_t best = 0xFFFFFFFFu;
             for (NpcId id : crowd) {
-                if (id == stale) continue;      // the disqualified slot — see above
+                // the disqualified slot — see above
+                if (id == stale) continue;
                 if (pool.embodied(id)) continue;
                 const std::uint32_t d = id > stale ? id - stale : stale - id;
                 if (d < best || (d == best && id < designate)) {
@@ -404,11 +405,13 @@ LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
 
 bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
                                    int number, std::function<void()>& outJob) {
-    if (prebuildModule_ != kInvalidModule) return false; // один Prebuild за раз
+    // один Prebuild за раз
+    if (prebuildModule_ != kInvalidModule) return false;
     const ModuleId m = reg.module_at(number);
     const FloorRow* row = column_ != nullptr ? column_->at(number) : nullptr;
     if (m == kInvalidModule || row == nullptr) return false;
-    if (reg.layer_of(m) != kInvalidLayer) return false; // уже резидентен
+    // уже резидентен
+    if (reg.layer_of(m) != kInvalidLayer) return false;
     const LayerId slot = alloc_slot();
     if (slot == kInvalidLayer) {
         ++diag_.slotExhaustions;
@@ -458,7 +461,8 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
                                           Registry& ecs, NpcPool& pool,
                                           NpcId& playerId, std::uint64_t tick) {
     LoadResult out;
-    if (prebuildModule_ == kInvalidModule) return out; // нечего завершать
+    // нечего завершать
+    if (prebuildModule_ == kInvalidModule) return out;
     const auto t0 = std::chrono::steady_clock::now();
     const ModuleId m = prebuildModule_;
     const LayerId slot = prebuildSlot_;
@@ -541,7 +545,8 @@ void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
     if (m == kInvalidModule) return;
     std::vector<Entity>& bodies = bodies_[m];
     LayerId layer = reg.layer_of(m);
-    if (layer == kInvalidLayer) return; // already cold
+    // already cold
+    if (layer == kInvalidLayer) return;
 
     for (Entity e : bodies) {
         if (!ecs.valid(e)) continue;
@@ -761,4 +766,4 @@ RideResult FloorStreamer::cabin_arrive(LevelStack& stack,
     return ride;
 }
 
-} // namespace giga::game
+}

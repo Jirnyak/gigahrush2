@@ -1010,7 +1010,7 @@ void floor_up_doors_nav(Core& c, LayerId layer, int floor, const FloorRow& row,
                  static_cast<double>(f.nav.resident_bytes()) / (1024.0 * 1024.0));
 }
 
-} // namespace
+}
 
 std::uint32_t core_geometry_changed(Core& c, GeomWriter who, LayerId layer,
                                     const std::vector<std::uint32_t>& cells,
@@ -1260,4 +1260,4 @@ void core_tick(Core& core) {
     for (const FloorStepRow& row : kFloorSteps) row.run(core);
 }
 
-} // namespace giga::game
+}
