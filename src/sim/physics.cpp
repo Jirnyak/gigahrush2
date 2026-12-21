@@ -7,6 +7,7 @@
 #include "core/math.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "sim/anchor.h"
 #include "world/destruct.h"
 #include "world/medium.h"
 #include "world/world.h"
@@ -364,7 +365,6 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 vel.v = vec3{0.0f, 0.0f, 0.0f};
             }
             World& w = stack.layer(tr.layer);
-            CarriedVelocity& carried = reg.get_or_emplace<CarriedVelocity>(e);
 
             if (reg.all_of<NoClip>(e)) {
                 if (auto* g = reg.try_get<GravityAffected>(e))
@@ -373,7 +373,6 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 tr.pos.x = wrapf(tr.pos.x, kWorldExtent);
                 tr.pos.y = wrapf(tr.pos.y, kWorldExtent);
                 tr.pos.z = wrapf(tr.pos.z, kWorldExtent);
-                carried.v = vel.v;
                 continue;
             }
 
@@ -396,11 +395,11 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 }
                 tr.pos = wrap_pos(tr.pos, kWorldExtent);
                 vel.v = vec3{0.0f, 0.0f, 0.0f};
-                carried.v = vel.v;
                 continue;
             }
 
             vec3 up{0, 0, 1};
+            float wet = 0.0f;
             bool hasGravity = false;
             float gMag = 0.0f;
             if (auto* g = reg.try_get<GravityAffected>(e)) {
@@ -422,6 +421,7 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                                std::floor(tr.pos.y / kCellSize))),
                            wrap_macro(static_cast<int>(
                                std::floor(tr.pos.z / kCellSize)))));
+                wet = frac;
                 if (frac > 0.0f) {
                     constexpr float kBuoyancy = 1000.0f / 985.0f;
                     constexpr float kWaterDrag = 4.9f;
@@ -476,9 +476,18 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 climb->rising = climbNow;
             }
 
-            bool movingDown = dot(vel.v, up) <= 0.0f;
-
             auto* g = reg.try_get<GravityAffected>(e);
+            if (const Motor* m = reg.try_get<const Motor>(e); m != nullptr && m->accel > 0.0f) {
+                const float touch = (g != nullptr && g->grounded) || climbNow ? 1.0f : wet;
+                if (touch > 0.0f) {
+                    vec3 tan = vel.v - up * dot(vel.v, up);
+                    const vec3 along = vel.v - tan;
+                    motor_push(tan, m->want - up * dot(m->want, up), m->accel * touch, h);
+                    vel.v = along + tan;
+                }
+            }
+
+            bool movingDown = dot(vel.v, up) <= 0.0f;
             const bool canStep = g && g->grounded && climb == nullptr;
 
             const vec3 posBefore = tr.pos;
@@ -497,17 +506,24 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
             const bool hitX = hitAxis[0];
             const bool hitY = hitAxis[1];
             const bool hitZ = hitAxis[2];
+            const bool tanHit = (upComp != 0 && hitX) || (upComp != 1 && hitY) ||
+                                (upComp != 2 && hitZ);
+            std::uint8_t ledge = 0;
+            if (climb != nullptr && tanHit)
+                ledge = climb->hit ? climb->ledge
+                                   : ledge_atoms(w, tr.pos, half, up, upComp, wishTan);
+            // грань уступа, который ноги берут, скорость не гасит: тело несёт её на уступ
+            const bool stepping =
+                climb != nullptr && climb->drive > 0.0f && ledge > 0 && ledge <= kStepAtoms;
             {
                 float killed2 = 0.0f;
                 float strongest = 0.0f;
                 int struckAxis = -1;
                 float struckSign = 0.0f;
                 for (int c = 0; c < 3; ++c) {
-                    if (!hitAxis[c]) continue;
+                    if (!hitAxis[c] || (stepping && c != upComp)) continue;
                     const float now = vec_axis(vel.v, c);
-                    const float was = vec_axis(carried.v, c);
-                    if (!(now * was > 0.0f)) continue;
-                    const float k = std::min(std::fabs(now), std::fabs(was));
+                    const float k = std::fabs(now);
                     killed2 += k * k;
                     if (k > strongest) {
                         strongest = k;
@@ -523,28 +539,18 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                     impact_note_matter(reg, e, killed, mat, at);
                 }
             }
-            if (hitX) vel.v.x = 0.0f;
-            if (hitY) vel.v.y = 0.0f;
-            if (hitZ) vel.v.z = 0.0f;
+            for (int c = 0; c < 3; ++c)
+                if (hitAxis[c] && !(stepping && c != upComp)) vec_axis(vel.v, c) = 0.0f;
 
             if (climb != nullptr) {
-                const bool tx = upComp != 0 && hitX;
-                const bool ty = upComp != 1 && hitY;
-                const bool tz = upComp != 2 && hitZ;
-                const bool tanHit = tx || ty || tz;
                 const vec3 moved{wrap_delta_f(posBefore.x, tr.pos.x, kWorldExtent),
                                  wrap_delta_f(posBefore.y, tr.pos.y, kWorldExtent),
                                  wrap_delta_f(posBefore.z, tr.pos.z, kWorldExtent)};
                 const vec3 movedTan = moved - up * dot(moved, up);
-                const bool wasHit = climb->hit;
                 climb->hit = tanHit;
                 climb->pressed = tanHit && dot(movedTan, movedTan) <
                                                0.25f * dot(wishTan, wishTan);
-                if (!tanHit)
-                    climb->ledge = 0;
-                else if (!wasHit)
-                    climb->ledge =
-                        ledge_atoms(w, tr.pos, half, up, upComp, wishTan);
+                climb->ledge = ledge;
                 if (s == steps - 1) {
                     climb->drive = 0.0f;
                     climb->up = false;
@@ -559,7 +565,6 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
             tr.pos.x = wrapf(tr.pos.x, kWorldExtent);
             tr.pos.y = wrapf(tr.pos.y, kWorldExtent);
             tr.pos.z = wrapf(tr.pos.z, kWorldExtent);
-            carried.v = vel.v;
         }
     }
     return nonFinite;

@@ -146,10 +146,10 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         }
         const EncumbranceEffect eff = encumbrance_of(carriedG, capacityG);
 
-        // MASS = BODY + LOAD. This is the whole "no new mechanic" half: from here
-        // `E = m*v^2/2` and `p = m*v` see the pack without either law changing.
         const float bodyKg = body_mass_kg(pool.height_mm(id));
-        view.get<Mass>(e).kg = bodyKg + static_cast<float>(carriedG) * 0.001f;
+        Mass& mass = view.get<Mass>(e);
+        mass.load = static_cast<float>(carriedG) * 0.001f;
+        mass.kg = bodyKg + mass.load;
 
         Climb* climb = reg.try_get<Climb>(e);
         float paceAll = 1.0f;

@@ -37,8 +37,9 @@ SteerGround steer_ground_of(const MacroGrid* grid, const GravityField* gravity);
 inline constexpr std::uint8_t kDropSafe = 0xFEu;
 inline constexpr std::uint8_t kDropAny = 0xFFu;
 
-// Постоянная, не скорость тела: заявитель и писатель зовут одну дверь и видят одну кромку
-inline constexpr float kEdgeReachM = kRunSpeedMps * kSimDt;
+// тормозной путь с бега ногами тела: (2·v_шага)²/(2·v_шага²/шаг) = два шага
+inline constexpr float kEdgeReachM =
+    2.0f * kStepStrideOfHeight * static_cast<float>(kGaitRefHeightMm) * 0.001f;
 
 // Обрыв ли по ходу `dir` (единичный, в плоскости ходьбы) для тела габарита
 // `half` в точке `pos` — с запасом хода тика `kEdgeReachM`.

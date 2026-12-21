@@ -503,8 +503,13 @@ PoseDriveTick pose_drive_step(Registry& reg, const NpcPool& pool, const LevelSta
             }
             const float accel = force / inertiaOverLever;
             const float vMax = kMotorSpeedMps / lever;
-            motor_follow(target.pitch[i], accel, vMax, dt, d.at.pitch[i], d.rate.pitch[i]);
-            motor_follow(target.yaw[i], accel, vMax, dt, d.at.yaw[i], d.rate.yaw[i]);
+            vec3 at{d.at.pitch[i], d.at.yaw[i], 0.0f};
+            vec3 rate{d.rate.pitch[i], d.rate.yaw[i], 0.0f};
+            motor_reach(at, rate, vec3{target.pitch[i], target.yaw[i], 0.0f}, accel, vMax, dt);
+            d.at.pitch[i] = at.x;
+            d.at.yaw[i] = at.y;
+            d.rate.pitch[i] = rate.x;
+            d.rate.yaw[i] = rate.y;
         }
     }
     return out;

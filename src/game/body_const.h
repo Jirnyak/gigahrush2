@@ -70,17 +70,5 @@ inline vec3 steer_tangent(const GravityFrame& gf, float x, float y, float z) {
     return vec3{x, y, z};
 }
 
-inline void steer_write(const GravityFrame& gf, Velocity& vel, const vec3& dir,
-                        float speed) {
-    if (gf.axis != 0) vel.v.x = dir.x * speed;
-    if (gf.axis != 1) vel.v.y = dir.y * speed;
-    if (gf.axis != 2) vel.v.z = dir.z * speed;
-}
-
-inline void steer_stop(const GravityFrame& gf, Velocity& vel) {
-    if (gf.axis != 0) vel.v.x = 0.0f;
-    if (gf.axis != 1) vel.v.y = 0.0f;
-    if (gf.axis != 2) vel.v.z = 0.0f;
-}
 
 }

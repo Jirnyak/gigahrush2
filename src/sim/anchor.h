@@ -18,15 +18,24 @@ inline float motor_speed(float gap, float left, float accel, float vMax) {
     return std::fmin(std::fmin(gap / left, vMax), std::sqrt(2.0f * accel * gap));
 }
 
-inline void motor_follow(float target, float accel, float vMax, float h, float& x, float& v) {
-    const float gap = target - x;
-    const float want = std::copysign(motor_speed(std::fabs(gap), h, accel, vMax), gap);
-    const float dv = want - v;
+inline vec3 motor_want(const vec3& gap, float left, float accel, float vMax) {
+    const float g = length(gap);
+    return g > 1e-6f ? gap * (motor_speed(g, left, accel, vMax) / g) : vec3{0.0f, 0.0f, 0.0f};
+}
+
+inline void motor_push(vec3& v, const vec3& want, float accel, float h) {
+    const vec3 dv = want - v;
     const float cap = accel * h;
-    v += dv > cap ? cap : (dv < -cap ? -cap : dv);
-    if (v * h * gap >= gap * gap) {
+    const float d2 = dot(dv, dv);
+    v += d2 > cap * cap ? dv * (cap / std::sqrt(d2)) : dv;
+}
+
+inline void motor_reach(vec3& x, vec3& v, const vec3& target, float accel, float vMax, float h) {
+    const vec3 gap = target - x;
+    motor_push(v, motor_want(gap, h, accel, vMax), accel, h);
+    if (dot(v, gap) * h >= dot(gap, gap)) {
         x = target;
-        v = 0.0f;
+        v = vec3{0.0f, 0.0f, 0.0f};
         return;
     }
     x += v * h;

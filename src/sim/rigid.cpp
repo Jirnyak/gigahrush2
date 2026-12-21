@@ -203,24 +203,20 @@ AgentForm agent_form(vec3 half) {
 // Мотор якоря: догнать цель к концу тика, но не быстрее броска; прирост за подшаг — не больше силы
 void motor_drive(const Anchor& a, const Transform& tr, vec3 carrierV, float left, float h,
                  vec3& v, RigidBody& rb) {
-    const vec3 gap = wrap_delta3(tr.pos, a.at.pos, kWorldExtent);
     const float accel = a.force * rb.invMass;
-    const float gapLen = length(gap);
-    vec3 want = carrierV;
-    if (gapLen > 1e-6f)
-        want += gap * (motor_speed(gapLen, left, accel, kMotorSpeedMps) / gapLen);
-    v += clamp_vec_mag(want - v, accel * h);
+    motor_push(v,
+               carrierV + motor_want(wrap_delta3(tr.pos, a.at.pos, kWorldExtent), left, accel,
+                                     kMotorSpeedMps),
+               accel, h);
     quat dq = quat_mul(a.at.q, quat_conj(tr.q));
     if (dq.w < 0.0f) dq = quat{-dq.x, -dq.y, -dq.z, -dq.w};
     const vec3 axis{dq.x, dq.y, dq.z};
     const float sinHalf = length(axis);
     const float spinAccel = a.force * rb.radius * rb.invInertia;
-    vec3 wantW{0.0f, 0.0f, 0.0f};
-    if (sinHalf > 1e-6f) {
-        const float angle = 2.0f * std::atan2(sinHalf, dq.w);
-        wantW = axis * (motor_speed(angle, left, spinAccel, kMotorSpeedMps / rb.radius) / sinHalf);
-    }
-    rb.w += clamp_vec_mag(wantW - rb.w, spinAccel * h);
+    const vec3 turn = sinHalf > 1e-6f
+                          ? axis * (2.0f * std::atan2(sinHalf, dq.w) / sinHalf)
+                          : vec3{0.0f, 0.0f, 0.0f};
+    motor_push(rb.w, motor_want(turn, left, spinAccel, kMotorSpeedMps / rb.radius), spinAccel, h);
 }
 
 } // namespace

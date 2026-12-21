@@ -26,6 +26,7 @@ struct AABB {
 // У жителя kg = тело + ноша: encumbrance_step переписывает его, ставить руками бесполезно
 struct Mass {
     float kg = 70.0f;
+    float load = 0.0f;
 };
 
 struct Impact {
@@ -35,8 +36,9 @@ struct Impact {
     CellType mat = kCellAir;
 };
 
-struct CarriedVelocity {
-    vec3 v{0, 0, 0};
+struct Motor {
+    vec3 want{0.0f, 0.0f, 0.0f};
+    float accel = 0.0f;
 };
 
 // Marks an entity as subject to the layer's gravity field.
@@ -216,7 +218,7 @@ GIGA_ROW(giga::Velocity);
 GIGA_ROW(giga::AABB);
 GIGA_ROW(giga::Mass);
 GIGA_ROW(giga::Impact);
-GIGA_ROW(giga::CarriedVelocity);
+GIGA_ROW(giga::Motor);
 GIGA_ROW(giga::GravityAffected);
 GIGA_ROW(giga::Jump);
 GIGA_ROW(giga::Climb);
