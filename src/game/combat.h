@@ -39,6 +39,7 @@ namespace giga::game {
 // Строка таблицы пропов ([prop_table.h]) — forward: заголовок минимален,
 // enum с явным подлежащим типом декларируется без включения таблицы.
 enum class PropId : std::uint16_t;
+struct CarveProposalQueue;
 
 // Fixed corpse inventory. 8 slots covers Boss (5 rolls @ 100%) plus a bundled
 // ammo pack when a firearm pays — still a pure POD array, no heap, no vector.
@@ -51,8 +52,6 @@ struct Projectile {
     ActionId action = static_cast<ActionId>(kActionCount);
     LightId light = kNoLight;
 };
-
-inline constexpr float kMuzzleForward = 1.7f;
 
 struct GunHand {
     ItemId weapon = kInvalidItem;
@@ -113,10 +112,7 @@ struct PlayerMelee {
     std::uint32_t kills = 0;
 };
 
-// косинус полуугла: 0.35 ≈ 70° — щедро в тёмном коридоре, но за спину не достать
-inline constexpr float kMeleeFacingDot = 0.35f;
-
-// надбавка на габарит тела, не баф оружия: без неё метровый кулак не дотянулся бы до крупного тела
+// луч удара идёт от глаза, а дальность строки — от края тела: без надбавки метровый кулак не вышел бы за своё тело
 inline constexpr float kMeleeReachSlack = 0.9f;   // metres
 
 struct MeleeDef;
@@ -141,6 +137,7 @@ struct LandCtx {
     EventBus* bus = nullptr;
     vec3 at{0.0f, 0.0f, 0.0f};
     NoiseField* noise = nullptr;
+    std::uint8_t part = 0;
 };
 
 struct Landing {
@@ -165,7 +162,9 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              const GravityField* gravity = nullptr,
                              const StainSink* stain = nullptr,
                              BoiTally* boi = nullptr,
-                             NoiseField* noise = nullptr);
+                             NoiseField* noise = nullptr,
+                             CarveProposalQueue* carves = nullptr,
+                             std::vector<std::uint32_t>* dirtyCells = nullptr);
 
 std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
                                 bool wantL, bool wantR, bool wantBag,
@@ -257,7 +256,6 @@ struct SwingRecord {
     std::int16_t dmg = 0;
     bool right = false;
     bool lethal = false;
-    std::uint16_t blocked = 0;
 };
 
 struct SwingLog {

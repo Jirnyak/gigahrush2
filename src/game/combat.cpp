@@ -275,7 +275,7 @@ static Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity ta
     const DamageChannel ch = kActionChannel[action];
     if (ch >= DamageChannel::Count) return out;
     out.dmg = apply_damage(reg, pool, target, raw, ch, source, c.grid, c.particles, c.gravity,
-                           0u, c.stain, c.tick, c.noise);
+                           0u, c.stain, c.tick, c.noise, &c.at, c.part);
     if (!out.dmg.hit) return out;
     const bool flight = kActionDelivery[action] != ActDelivery::Contact;
     if (c.boi != nullptr) {
@@ -303,6 +303,74 @@ static Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity ta
                          c.at, c.tick);
     }
     return out;
+}
+
+namespace {
+
+struct Touch {
+    bool touched = false;
+    bool landed = false;
+    Entity owner = entt::null;
+    DamageResult dmg{};
+};
+
+Touch strike_touch(Registry& reg, NpcPool& pool, const HitSinks& s, const MacroGrid& grid,
+                   const StainSink* stain, std::uint64_t tick, Entity self, const vec3& eye,
+                   const vec3& dir, float reach, float kg, const vec3& vel, ActionId action,
+                   std::uint8_t cond) {
+    Touch out;
+    const float birth = shot_birth(reg, grid, self, eye, dir);
+    if (!(birth < reach)) return out;
+    const vec3 from = eye + dir * birth;
+    const vec3 to = eye + dir * reach;
+    SubRayHit wall;
+    Entity pin = entt::null;
+    StrikeHit hit;
+    if (!strike_march(reg, grid, s.layer, from, to, wall, pin, hit)) return out;
+    const std::uint32_t seed =
+        static_cast<std::uint32_t>(tick) ^ static_cast<std::uint32_t>(entt::to_integral(self));
+    out.touched = true;
+    if (wall.struck) {
+        const vec3 at = wrap_pos(from + (to - from) * wall.t, kWorldExtent);
+        if (living(reg, hit.owner)) {
+            const Contact c = contact(reg, kg, vel, hit.owner);
+            const float scaled = static_cast<float>(hp_of_energy(c.energy)) *
+                                 body_quantity(reg, self, Quantity::Melee, tick) + 0.5f;
+            const std::int16_t raw =
+                wear_damage_scale(static_cast<std::int16_t>(std::min(scaled, 32767.0f)), cond);
+            const Landing l = act_land(reg, pool, action, hit.owner, raw, self,
+                                       LandCtx{&grid, s.particles, s.gravity, stain, tick, s.boi,
+                                               s.bus, at, s.noise, hit.part});
+            impulse_at(reg, hit.owner, c.push, at);
+            out.owner = hit.owner;
+            out.dmg = l.dmg;
+            out.landed = l.dmg.hit || l.effects;
+            return out;
+        }
+        const Contact c = contact(reg, kg, vel, hit.body);
+        out.landed = land_thing(reg, s, hit.body, hit.owner,
+                                MatterHit{at, hit_normal(wall), vel, kCellAir, c.energy}, c.push,
+                                self, seed);
+        return out;
+    }
+    if (wall.pinned) {
+        const Contact c = contact(reg, kg, vel, pin);
+        out.landed = land_thing(reg, s, pin, pin,
+                                MatterHit{atom_centre(wall), hit_normal(wall), vel, kCellAir,
+                                          c.energy},
+                                c.push, self, seed);
+        return out;
+    }
+    if (s.world == nullptr) return out;
+    const CellType mat =
+        sub_material_at(*s.world, wall.cx, wall.cy, wall.cz, wall.sx, wall.sy, wall.sz);
+    out.landed = land_matter(s,
+                             MatterHit{atom_centre(wall), hit_normal(wall), vel, mat,
+                                       contact(reg, kg, vel, entt::null).energy},
+                             static_cast<std::uint32_t>(tick), self);
+    return out;
+}
+
 }
 
 DeathCause death_cause(const Registry& reg, Entity victim, const Dead& d) {
@@ -541,12 +609,16 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              ParticleBurstQueue* particles,
                              const GravityField* gravity,
                              const StainSink* stain, BoiTally* boi,
-                             NoiseField* noise) {
+                             NoiseField* noise, CarveProposalQueue* carves,
+                             std::vector<std::uint32_t>* dirtyCells) {
+    const GravityFrame gf = steer_frame_of(gravity);
+    const HitSinks sinks{&bus, stain != nullptr ? stain->world : nullptr, dirtyCells, carves,
+                         particles, noise, gravity, boi, layer};
     struct Swing {
         Entity mob;
-        Entity target;
         float kg;
         float speed;
+        float reach;
         std::uint16_t cd;
         ActionId act;
         bool ranged;         // launch a projectile instead of touching the victim
@@ -614,7 +686,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         const float reach = static_cast<float>(def.meleeReachMm) * 0.001f;
         if (meleeAct != kNoMobAct && strike > 0.0f && d2 <= reach * reach) {
             if (aiming) break_action(act, ActSlot::Body, kBreakTarget, tick);
-            queued.push_back(Swing{e, victim, grasp_kg(reg, e), strike, def.attackCdMs,
+            queued.push_back(Swing{e, grasp_kg(reg, e), strike, reach, def.attackCdMs,
                                    meleeAct, false, tr.pos, victimPos, 0, def.projType});
             continue;
         }
@@ -629,7 +701,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
 
         if (aiming) {
             if (!acting_take_apply(act, ActSlot::Body, tick)) continue; // ещё замах
-            queued.push_back(Swing{e, victim, proj_kg(def.projProp), 0.0f, 0, doing, true,
+            queued.push_back(Swing{e, proj_kg(def.projProp), 0.0f, 0.0f, 0, doing, true,
                                    tr.pos, victimPos, proj_speed_mps(def.projSpeedDmps),
                                    def.projType});
             continue;
@@ -639,8 +711,8 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                                  .lenMs = def.attackCdMs},
                       tick) &&
             acting_take_apply(act, ActSlot::Body, tick))
-            queued.push_back(Swing{e, victim, proj_kg(def.projProp), 0.0f, 0, shotAct, true,
-                                   tr.pos, victimPos, proj_speed_mps(def.projSpeedDmps),
+            queued.push_back(Swing{e, proj_kg(def.projProp), 0.0f, 0.0f, 0, shotAct,
+                                   true, tr.pos, victimPos, proj_speed_mps(def.projSpeedDmps),
                                    def.projType});
     }
 
@@ -657,38 +729,36 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
             // замахе и держит виндап + кулдаун целиком (`s.cd` у выстрела 0).
             continue;   // a shot in flight is not a hit yet
         }
-        // без break на смертельном: в очереди удары по разным целям, мёртвую цель apply_damage отвергнет сам
-        const vec3 toward{wrap_delta_f(s.from.x, s.to.x, kWorldExtent),
-                          wrap_delta_f(s.from.y, s.to.y, kWorldExtent),
-                          wrap_delta_f(s.from.z, s.to.z, kWorldExtent)};
+        const AABB* box = reg.try_get<const AABB>(s.mob);
+        const vec3 eye = box != nullptr ? body_eye(s.from, box->half, gf) : s.from;
+        const vec3 toward = wrap_delta3(eye, s.to, kWorldExtent);
         const float apart = length(toward);
+        if (!(apart > 1e-3f)) continue;
+        const vec3 dir = toward * (1.0f / apart);
         const Velocity* mv = reg.try_get<const Velocity>(s.mob);
-        const vec3 paw = (apart > 1e-3f ? toward * (s.speed / apart) : vec3{}) +
-                         (mv != nullptr ? mv->v : vec3{});
-        const std::int16_t raw = hp_of_energy(contact(reg, s.kg, paw, s.target).energy);
-        const DamageResult r =
-            act_land(reg, pool, s.act, s.target, raw, s.mob,
-                     LandCtx{&grid, particles, gravity, stain, tick, boi, &bus, s.to, noise})
-                .dmg;
-        if (r.hit) {
-            ++swings;
+        const Touch t = strike_touch(reg, pool, sinks, grid, stain, tick, s.mob, eye, dir,
+                                     s.reach, s.kg,
+                                     dir * s.speed + (mv != nullptr ? mv->v : vec3{}), s.act,
+                                     255);
+        // удар в воздух темпа не стоит: моб дотянется на следующем тике
+        if (!t.touched) continue;
+        if (t.landed) ++swings;
+        if (t.dmg.hit) {
             if (const MobRef* smr = reg.try_get<const MobRef>(s.mob)) {
-                const NpcRef* tnr = reg.try_get<const NpcRef>(s.target);
+                const NpcRef* tnr = reg.try_get<const NpcRef>(t.owner);
                 std::fprintf(stderr, "[mob] t=%llu %s #%u → %s #%u, урон %d, %.1f м\n",
                              static_cast<unsigned long long>(tick),
                              mob_name(static_cast<MobKind>(smr->kind)),
                              static_cast<unsigned>(entt::to_integral(s.mob)),
                              tnr != nullptr ? "житель" : "тело",
                              tnr != nullptr ? static_cast<unsigned>(tnr->id)
-                                            : static_cast<unsigned>(entt::to_integral(s.target)),
-                             static_cast<int>(raw),
+                                            : static_cast<unsigned>(entt::to_integral(t.owner)),
+                             static_cast<int>(t.dmg.applied),
                              std::sqrt(wrap_dist2(s.from, s.to, kWorldExtent)));
             }
-            // ТЕМП НАЗНАЧАЕТСЯ ТОЛЬКО ПОПАДАНИЕМ — как и прежде: промах
-            // (мёртвая цель, отказ `apply_damage`) занятости не стоит.
-            if (Acting* ma = reg.try_get<Acting>(s.mob))
-                act_start(*ma, s.act, ActCarrier{.lenMs = s.cd}, tick);
         }
+        if (Acting* ma = reg.try_get<Acting>(s.mob))
+            act_start(*ma, s.act, ActCarrier{.lenMs = s.cd}, tick);
     }
 
     return swings;
@@ -753,27 +823,19 @@ static void spawn_projectile_dir(Registry& reg, const MacroGrid& grid, LayerId l
                       static_cast<std::uint8_t>(ProjType::Bullet), action, light});
 }
 
-static Entity spawn_grenade(Registry& reg, LayerId layer, const vec3& from,
-                            const vec3& dir, PropId prop,
-                            float speedMps, Entity source,
-                            std::uint16_t fuseMs, std::uint64_t tick,
-                            std::uint8_t channel) {
-    if (!prop_valid(prop) || !vec3_finite(from) || !vec3_finite(dir)) return entt::null;
+static Entity spawn_grenade(Registry& reg, LayerId layer, const Frame& at, PropId prop,
+                            const vec3& vel, Entity source, std::uint16_t fuseMs,
+                            std::uint64_t tick, std::uint8_t channel) {
+    if (!prop_valid(prop) || !vec3_finite(at.pos) || !vec3_finite(vel)) return entt::null;
     const PropDef& def = prop_def(prop);
-    float speed = (std::isfinite(speedMps) && speedMps >= 1.0f) ? speedMps : 12.0f;
-    const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
-    if (!std::isfinite(len) || len < 1e-4f) return entt::null;
-    const float inv = 1.0f / len;
 
     Entity e = reg.create();
     Transform tr;
-    const vec3 u{dir.x * inv, dir.y * inv, dir.z * inv};
-    tr.pos = wrap_pos(from + u * kMuzzleForward, kWorldExtent);
+    tr.pos = wrap_pos(at.pos + quat_rotate(at.q, prop_grip_centre(def)), kWorldExtent);
+    tr.q = at.q;
     tr.layer = layer;
     reg.emplace<Transform>(e, tr);
-    reg.emplace<Velocity>(e, Velocity{vec3{dir.x * inv * speed,
-                                           dir.y * inv * speed,
-                                           dir.z * inv * speed}});
+    reg.emplace<Velocity>(e, Velocity{vel});
 
     const vec3 half{static_cast<float>(def.sizeXMm) * 0.0005f,
                     static_cast<float>(def.sizeYMm) * 0.0005f,
@@ -1125,6 +1187,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         vec3 vel{0, 0, 0};
         float kg = 0.0f;
         Entity seg = entt::null;
+        std::uint8_t part = 0;
     };
     static thread_local std::vector<Hit> resolved;
     resolved.clear();
@@ -1173,6 +1236,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             h.impactPos = tr.pos;
             h.hitNormal = hit_normal(sub);
             h.seg = body.body;
+            h.part = body.part;
             h.vel = v.v;
             resolved.push_back(h);
             continue;
@@ -1270,7 +1334,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             landed = land_thing(reg, sinks, h.seg, h.other, thing, c.push, h.source, seed);
         } else if (alive) {
             const LandCtx land{&grid, particles, &stack.layer(layer).gravity(), stainOf,
-                               tick, boi, &bus, h.impactPos, noise};
+                               tick, boi, &bus, h.impactPos, noise, h.part};
             const Landing l = act_land(reg, pool, h.action, h.other, hp_of_energy(c.energy),
                                        h.source, land);
             landed = l.effects || l.dmg.hit;
@@ -1568,6 +1632,8 @@ std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
             item = equipped_throwable(inv);
         const RangedDef* def = ranged_for_item(item);
         if (!def || !ranged_is_thrown_prop(*def)) continue;
+        Frame grip;
+        if (!body_slot_frame(reg, thrower, gf, hand_slot(isR), grip)) continue;
 
         ItemSlot* from = nullptr;
         for (ItemSlot& sl : inv.slots)
@@ -1580,17 +1646,16 @@ std::uint32_t player_throw_step(Registry& reg, NpcPool& pool, LayerId layer,
                        tick, ActPurse{.carrier = from, .bag = &inv}))
             continue;
 
-        const Transform& tr = reg.get<const Transform>(thrower);
-        const AABB* box = reg.try_get<const AABB>(thrower);
-        const vec3 eye = box != nullptr ? body_eye(tr.pos, box->half, gf) : tr.pos;
-        const vec3 dir = look->dir;
-        // Заряд-проп рагдолл-ядра, авторский фитиль; атрибуция броска.
-        // Тихо: этаж слышит детонацию (charge_step), не бросок.
-        spawn_grenade(reg, layer, eye, dir,
-                      static_cast<PropId>(def->projProp),
-                      proj_speed_mps(def->projSpeedDmps), thrower,
-                      static_cast<std::uint16_t>(def->fuseDs) * 100u, tick,
-                      static_cast<std::uint8_t>(kActionChannel[def->action]));
+        const Velocity* carrierVel = reg.try_get<const Velocity>(thrower);
+        const Entity g = spawn_grenade(
+            reg, layer, grip, static_cast<PropId>(def->projProp),
+            carrierVel != nullptr ? carrierVel->v : vec3{}, thrower,
+            static_cast<std::uint16_t>(def->fuseDs) * 100u, tick,
+            static_cast<std::uint8_t>(kActionChannel[def->action]));
+        if (g != entt::null) {
+            anchor_attach(reg, g, thrower, body_hand_node(reg, thrower, hIdx), Frame{}, 0.0f);
+            drop_carried(reg, thrower, look->dir, proj_speed_mps(def->projSpeedDmps), hIdx);
+        }
         ++pr.shots;
         ++thrown;
     }
@@ -1681,68 +1746,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                     (static_cast<std::uint32_t>(wp->cooldownMs) * allE3 * heavyE3) / 1000000u;
                 swingCd = static_cast<std::uint16_t>(cd > 65535u ? 65535u : (cd < 1u ? 1u : cd));
             }
-            const float reach = melee_reach(*wp);
-
-            Entity best = entt::null;
-            vec3 bestPos{0.0f, 0.0f, 0.0f};
-            float bestD2 = reach * reach;
-            std::uint16_t blocked = 0;
-            auto consider = [&](Entity e, const Transform& tr) {
-                if (e == self || tr.layer != layer) return;
-                const float dx = wrap_delta_f(me.pos.x, tr.pos.x, kWorldExtent);
-                const float dy = wrap_delta_f(me.pos.y, tr.pos.y, kWorldExtent);
-                const float dz = wrap_delta_f(me.pos.z, tr.pos.z, kWorldExtent);
-                const float d2 = dx * dx + dy * dy + dz * dz;
-                if (d2 > bestD2) return;
-                if (reg.any_of<Dead, Corpse>(e)) return;
-                if (const NpcRef* n = reg.try_get<NpcRef>(e);
-                    n != nullptr && (!pool.valid(n->id) || !pool.alive(n->id)))
-                    return;
-                const float len = std::sqrt(d2);
-                if (len > 1e-3f) {
-                    const float dot = (dx * fwd.x + dy * fwd.y + dz * fwd.z) / len;
-                    if (dot < kMeleeFacingDot) return;
-                }
-                if (grid != nullptr) {
-                    const vec3 to{eye.x + wrap_delta_f(eye.x, tr.pos.x, kWorldExtent),
-                                  eye.y + wrap_delta_f(eye.y, tr.pos.y, kWorldExtent),
-                                  eye.z + wrap_delta_f(eye.z, tr.pos.z, kWorldExtent)};
-                    SubRayHit block;
-                    if (sub_march(*grid, eye, to, block)) {
-                        ++blocked;
-                        return;
-                    }
-                }
-                bestD2 = d2;
-                best = e;
-                bestPos = tr.pos;
-            };
-            for (auto e : reg.view<const MobRef, const Transform>())
-                consider(e, reg.get<const Transform>(e));
-            for (auto e : reg.view<const NpcRef, const Transform>(entt::exclude<MobRef>))
-                consider(e, reg.get<const Transform>(e));
-
-            SubRayHit wall;
-            Entity pinProp = entt::null;
-            Entity struckProp = entt::null;
-            Entity struckOwner = entt::null;
-            vec3 struckAt{0.0f, 0.0f, 0.0f};
-            if (best == entt::null) {
-                if (grid == nullptr || sinks.world == nullptr) continue;
-                const float out = shot_birth(reg, *grid, self, eye, fwd);
-                if (!(out < reach)) continue;
-                const vec3 from = eye + fwd * out;
-                const vec3 to = eye + fwd * reach;
-                StrikeHit hit;
-                if (!strike_march(reg, *grid, layer, from, to, wall, pinProp, hit)) continue;
-                if (wall.struck) {
-                    if (living(reg, hit.owner)) continue;
-                    struckProp = hit.body;
-                    struckOwner = hit.owner;
-                    struckAt = wrap_pos(from + (to - from) * wall.t, kWorldExtent);
-                }
-            }
-
+            if (grid == nullptr) continue;
             const ItemId held = (inv && selfEq) ? equipped_hand(*inv, *selfEq, right)
                                                 : kInvalidItem;
             const int heldAt =
@@ -1752,64 +1756,20 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                            ActPurse{.carrier = heldAt >= 0 ? &inv->slots[heldAt] : nullptr,
                                     .bag = inv}))
                 continue;
-            SwingRecord* note = nullptr;
-            if (log != nullptr) {
-                if (log->count < std::size(log->rec)) {
-                    note = &log->rec[log->count++];
-                    *note = SwingRecord{self, best, heldWeapon, 0, right, false, blocked};
-                } else {
-                    ++log->dropped;
-                }
-            }
-
-            const float swingKg = heldWeapon != kInvalidItem ? item_kg(heldWeapon)
-                                                             : grasp_kg(reg, self);
             const Velocity* selfVel = reg.try_get<const Velocity>(self);
-            const vec3 swingVel = fwd * proj_speed_mps(wp->speedDmps) +
-                                  (selfVel != nullptr ? selfVel->v : vec3{});
-            if (best == entt::null) {
-                const std::uint32_t seed =
-                    static_cast<std::uint32_t>(tick) ^
-                    static_cast<std::uint32_t>(entt::to_integral(self));
-                bool struck = false;
-                if (struckProp != entt::null) {
-                    const Contact c = contact(reg, swingKg, swingVel, struckProp);
-                    struck = land_thing(reg, sinks, struckProp, struckOwner,
-                                        MatterHit{struckAt, {}, swingVel, kCellAir, c.energy},
-                                        c.push, self, seed);
-                } else if (wall.pinned) {
-                    const Contact c = contact(reg, swingKg, swingVel, pinProp);
-                    struck = land_thing(reg, sinks, pinProp, pinProp,
-                                        MatterHit{atom_centre(wall), hit_normal(wall), swingVel,
-                                                  kCellAir, c.energy},
-                                        c.push, self, seed);
-                } else {
-                    const CellType mat = sub_material_at(*sinks.world, wall.cx, wall.cy,
-                                                         wall.cz, wall.sx, wall.sy, wall.sz);
-                    struck = land_matter(
-                        sinks, MatterHit{atom_centre(wall), hit_normal(wall), swingVel, mat,
-                                         contact(reg, swingKg, swingVel, entt::null).energy},
-                        static_cast<std::uint32_t>(tick), self);
-                }
-                if (struck) ++landed;
-                continue;
+            const Touch t = strike_touch(
+                reg, pool, sinks, *grid, stain, tick, self, eye, fwd, melee_reach(*wp),
+                heldWeapon != kInvalidItem ? item_kg(heldWeapon) : grasp_kg(reg, self),
+                fwd * proj_speed_mps(wp->speedDmps) + (selfVel != nullptr ? selfVel->v : vec3{}),
+                wp->action, weaponCond);
+            if (t.landed) ++landed;
+            if (log != nullptr) {
+                if (log->count < std::size(log->rec))
+                    log->rec[log->count++] = SwingRecord{self, t.owner, heldWeapon, t.dmg.applied,
+                                                         right, t.dmg.lethal};
+                else
+                    ++log->dropped;
             }
-
-            const Contact c = contact(reg, swingKg, swingVel, best);
-            const float scaled = static_cast<float>(hp_of_energy(c.energy)) *
-                                 body_quantity(reg, self, Quantity::Melee, tick) + 0.5f;
-            const std::int16_t raw = wear_damage_scale(
-                static_cast<std::int16_t>(std::min(scaled, 32767.0f)), weaponCond);
-            const DamageResult r =
-                act_land(reg, pool, wp->action, best, raw, self,
-                         LandCtx{grid, particles, gravity, stain, tick, boi, bus, bestPos, noise})
-                    .dmg;
-            impulse_at(reg, best, c.push, bestPos);
-            if (note != nullptr) {
-                note->dmg = r.applied;
-                note->lethal = r.lethal;
-            }
-            if (r.hit) ++landed;
         }
     }
     return landed;

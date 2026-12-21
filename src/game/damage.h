@@ -80,7 +80,9 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                           std::uint8_t flags = 0u,
                           const StainSink* stain = nullptr,
                           std::uint64_t tick = kNoTick,
-                          NoiseField* noise = nullptr);
+                          NoiseField* noise = nullptr,
+                          const vec3* woundAt = nullptr,
+                          std::uint8_t woundPart = 0);
 
 std::int16_t apply_heal(Registry& reg, NpcPool& pool, Entity target, std::int16_t amount);
 

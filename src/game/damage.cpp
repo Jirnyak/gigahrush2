@@ -85,7 +85,8 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                           const MacroGrid* grid, ParticleBurstQueue* particles,
                           const GravityField* gravity, std::uint8_t flags,
                           const StainSink* stain, std::uint64_t tick,
-                          NoiseField* noise) {
+                          NoiseField* noise, const vec3* woundAt,
+                          std::uint8_t woundPart) {
     DamageResult out;
     if (!reg.valid(target) || raw <= 0) return out;
     if (reg.any_of<Dead, Corpse, GodMode>(target)) return out;
@@ -170,9 +171,13 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
         }
 
     const bool bleeds = stain != nullptr && stain->world != nullptr && stain->dirty != nullptr;
-    if ((particles || bleeds) && out.applied > 0 && ch != DamageChannel::Psi) {
+    const BodyParts* bp = reg.try_get<const BodyParts>(target);
+    if ((particles || bleeds) && out.applied > 0 && ch != DamageChannel::Psi && bp != nullptr &&
+        bp->count > 0u) {
+        const BodyPart& wound = bp->part[woundPart < bp->count ? woundPart : 0u];
+        const vec3 at = woundAt != nullptr ? *woundAt : wound.pos;
         if (const Transform* tt = reg.try_get<const Transform>(target);
-            tt != nullptr && vec3_finite(tt->pos)) {
+            tt != nullptr && vec3_finite(tt->pos) && vec3_finite(at)) {
             vec3 up{0.0f, 0.0f, 1.0f};
             if (gravity) {
                 const vec3 g = gravity->at(tt->pos);
@@ -198,16 +203,14 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                 (static_cast<std::uint32_t>(before) << 16) ^
                 static_cast<std::uint32_t>(out.applied);
             if (particles != nullptr)
-                if (const BodyParts* bp = reg.try_get<const BodyParts>(target);
-                    bp != nullptr && bp->count > 0u)
-                    push_broken(*particles, bp->part[0].matId, tt->pos + up * 0.9f, dir,
-                                static_cast<std::uint32_t>(out.applied), seed);
+                push_broken(*particles, wound.matId, at, dir,
+                            static_cast<std::uint32_t>(out.applied), seed);
             if (bleeds) {
                 const CellStep down = regime_down(stain->world->gravity().effective_regime());
                 const vec3 bias{static_cast<float>(down.x) * 0.35f,
                                 static_cast<float>(down.y) * 0.35f,
                                 static_cast<float>(down.z) * 0.35f};
-                stain_splat(*stain->world, tt->pos, bias, 1.6f, drops, kStainBlood, seed,
+                stain_splat(*stain->world, at, bias, 1.6f, drops, kStainBlood, seed,
                             *stain->dirty);
             }
         }

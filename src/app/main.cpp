@@ -1413,7 +1413,7 @@ int main(int argc, char** argv) {
                 for (std::uint32_t si = 0; si < swingLog.count; ++si) {
                     const game::SwingRecord& sr = swingLog.rec[si];
                     if (sr.self != player) continue;
-                    char who[64] = "стена (карв)";
+                    char who[64] = "не тело";
                     if (sr.target != entt::null && reg.valid(sr.target)) {
                         if (const auto* tm = reg.try_get<game::MobRef>(sr.target))
                             std::snprintf(who, sizeof who, "%s",
@@ -1426,13 +1426,12 @@ int main(int argc, char** argv) {
                                               pool.faction(tn->id) % game::kFactionCount)));
                     }
                     std::fprintf(stderr,
-                                 "[zamah] t=%llu рука %s %s → %s, урон %d%s | заслонено %u\n",
+                                 "[zamah] t=%llu рука %s %s → %s, урон %d%s\n",
                                  static_cast<unsigned long long>(doneTick),
                                  sr.right ? "ПКМ" : "ЛКМ",
                                  sr.item != game::kInvalidItem ? game::item_name(sr.item)
                                                                : "кулак",
-                                 who, static_cast<int>(sr.dmg), sr.lethal ? " насмерть" : "",
-                                 static_cast<unsigned>(sr.blocked));
+                                 who, static_cast<int>(sr.dmg), sr.lethal ? " насмерть" : "");
                 }
                 if (bus.cycle_count(game::EventType::PropDetached) > 0)
                     propPassNeedsRebuild = true;

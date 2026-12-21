@@ -630,7 +630,8 @@ void step_mob_attack(Core& c) {
     c.floor.tally.meleeHits +=
         mob_attack_step(c.floor.reg, w.grid(), c.tower.pool, c.floor.bus,
                         c.floor.layer, tick_of(c), &c.floor.particleBursts,
-                        &w.gravity(), &stain, &c.floor.tally.boi, &c.floor.noise);
+                        &w.gravity(), &stain, &c.floor.tally.boi, &c.floor.noise,
+                        &c.floor.combatCarves, &c.floor.excretedCells);
 }
 
 void step_projectile(Core& c) {
