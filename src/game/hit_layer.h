@@ -29,6 +29,7 @@ struct HitStamp {
 
 struct StrikeHit {
     Entity owner = entt::null;
+    Entity body = entt::null;
     std::uint8_t part = 0;
 };
 

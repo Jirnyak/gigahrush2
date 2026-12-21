@@ -112,6 +112,7 @@ inline constexpr float kFleshFriction = 0.8f;
 // чтобы уборка корня (ребилд трупов при загрузке этажа) забирала всё тело.
 struct BodySegment {
     Entity root = entt::null;
+    std::uint8_t mat = 0;
 };
 
 std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,

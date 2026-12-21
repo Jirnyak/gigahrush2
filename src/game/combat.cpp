@@ -149,6 +149,29 @@ bool land_pinned_prop(Registry& reg, const HitSinks& s, Entity prop, const Matte
     return hit;
 }
 
+bool land_corpse(Registry& reg, const HitSinks& s, Entity seg, Entity root, const MatterHit& h,
+                 const vec3& push, Entity source, std::uint32_t seed) {
+    CellType mat = kCellAir;
+    if (const BodySegment* bs = reg.try_get<const BodySegment>(seg)) {
+        mat = bs->mat;
+    } else if (const BodyPlan* plan = reg.try_get<const BodyPlan>(root)) {
+        const FormDef& def = form_def(plan->form);
+        if (def.count > 0) mat = kFormSegs[def.first].matId;
+    }
+    impulse_at(reg, seg, push, h.at);
+    if (s.particles != nullptr) {
+        const vec3 g = s.gravity != nullptr ? s.gravity->at(h.at) : vec3{};
+        const float gl = length(g);
+        const vec3 up = gl > 1e-6f ? g * (-1.0f / gl) : vec3{};
+        const float speed = length(h.vel);
+        const vec3 along = speed > 1e-3f ? h.vel * (1.0f / speed) : vec3{};
+        push_broken(*s.particles, mat, h.at, along * 0.8f + up * 0.45f,
+                    static_cast<std::uint32_t>(hp_of_energy(h.energy)), seed);
+    }
+    strike_noise(s, h.at, mat, h.energy, source);
+    return true;
+}
+
 bool land_struck_prop(Registry& reg, const HitSinks& s, Entity prop, const MatterHit& h,
                       Entity source, std::uint32_t seed) {
     if (prop_withstands(reg, s, prop, h, source, seed)) return true;
@@ -1033,6 +1056,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         vec3 impactPos{0, 0, 0};
         vec3 vel{0, 0, 0};
         float energy = 0.0f;
+        Entity seg = entt::null;
     };
     static thread_local std::vector<Hit> resolved;
     resolved.clear();
@@ -1086,6 +1110,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             h.energy = p.energy;
             h.impactPos = tr.pos;
             h.hitNormal = hit_normal(sub);
+            h.seg = body.body;
             h.vel = v.v;
             resolved.push_back(h);
             continue;
@@ -1178,12 +1203,19 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                                       MatterHit{h.impactPos, h.hitNormal, h.vel, kCellAir, h.energy},
                                       h.source, seed);
         } else if (h.other != entt::null && reg.valid(h.other)) {
+            const float speed = length(h.vel);
+            const vec3 push = speed > 1.0f ? h.vel * (2.0f * h.energy / (speed * speed)) : vec3{};
             if (const PropOf* po = reg.try_get<PropOf>(h.other);
                 po && prop_valid(po->id) && !reg.any_of<MobRef, NpcRef>(h.other)) {
                 landed = land_struck_prop(
                     reg, sinks, h.other,
                     MatterHit{h.impactPos, h.hitNormal, h.vel, kCellAir, h.energy},
                     h.source, seed);
+                impulse_at(reg, h.seg, push, h.impactPos);
+            } else if (reg.all_of<Corpse>(h.other)) {
+                landed = land_corpse(reg, sinks, h.seg, h.other,
+                                     MatterHit{h.impactPos, h.hitNormal, h.vel, kCellAir, h.energy},
+                                     push, h.source, seed);
             } else {
                 const LandCtx land{&grid, particles, &stack.layer(layer).gravity(), stainOf,
                                    tick, boi, &bus, h.impactPos, noise};

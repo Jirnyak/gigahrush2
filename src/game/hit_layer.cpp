@@ -133,6 +133,7 @@ StrikeHit strike_owner(const Registry& reg, LayerId layer, const SubRayHit& h) {
         if (!holds(*s, A, part)) return;
         const BodySegment* seg = reg.try_get<const BodySegment>(e);
         out.owner = seg != nullptr && reg.valid(seg->root) ? seg->root : e;
+        out.body = e;
         out.part = part;
     });
     return out;

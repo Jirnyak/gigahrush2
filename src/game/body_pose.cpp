@@ -435,7 +435,7 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
         // и возраст палитры (рендер связи сегмента с корнем не видит).
         if (silFirst != kMeshNone) reg.emplace<Appearance>(seg, bodyLook);
         reg.emplace<DynamicBodyTag>(seg);
-        reg.emplace<BodySegment>(seg, BodySegment{root});
+        reg.emplace<BodySegment>(seg, BodySegment{root, sd.matId});
         attach(seg, sd, pose[i], totalKg * sd.massFrac);
         made[i] = seg;
         ++n;
