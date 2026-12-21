@@ -9,7 +9,9 @@
 Запрещено: `add -A`, `add --all`, `add .`, `add -u` без путей; `commit -a` и `commit` без
 названных файлов (вне слияния); `stash`, кроме
 `list` и `show`; `reset --hard`; `clean` без `-n`; `checkout`, `restore` и `rm` с путём `.`;
-`checkout -f`, `switch -f`; `pull`, `rebase` и `merge` с `--autostash`.
+`checkout -f`, `switch -f`; `pull`, `rebase` и `merge` с `--autostash`; `push` дерева без
+отметки зелёной полной проверки (её ставит tools/green_stamp.py; пачка из одних `.md` отметки
+не требует).
 
 Разбор идёт внутрь `sh -c`, `eval`, `$( )` и обратных кавычек. Чего сторож не видит: команду,
 собранную переменной, и git, позванный из файла скрипта. Чужое дерево (другой репозиторий,
@@ -259,6 +261,55 @@ def banned(sub, args, merging=False):
     return None
 
 
+def git_out(folder, *args):
+    try:
+        out = subprocess.run(["git", "-C", folder] + list(args), capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout.strip() if out.returncode == 0 else None
+
+
+def stamp_path(folder):
+    """Файл отметок зелёной полной проверки: строки «хеш дерева, коммит, время»."""
+    common = git_out(folder, "rev-parse", "--git-common-dir")
+    if not common:
+        return None
+    common = common if os.path.isabs(common) else os.path.join(folder, common)
+    return os.path.join(common, "giga-green-stamps")
+
+
+def stamped_trees(folder):
+    path = stamp_path(folder)
+    try:
+        return [line.split()[0] for line in open(path, encoding="utf-8") if line.split()]
+    except (OSError, TypeError):
+        return []
+
+
+def only_docs(names):
+    return names is not None and all(n.endswith(".md") for n in names.split("\n") if n)
+
+
+def push_blocked(folder):
+    """Причина отказа в пуше или None. Не смог спросить git — пропуск."""
+    tree = git_out(folder, "rev-parse", "HEAD^{tree}")
+    if not tree:
+        return None
+    base = git_out(folder, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}") or "origin/main"
+    if git_out(folder, "rev-parse", "--verify", "--quiet", base) is None:
+        return None
+    if only_docs(git_out(folder, "diff", "--name-only", base, "HEAD")):
+        return None
+    trees = stamped_trees(folder)
+    if tree in trees:
+        return None
+    for old in reversed(trees[-8:]):
+        if only_docs(git_out(folder, "diff", "--name-only", old, "HEAD")):
+            return None
+    return ("у дерева HEAD нет отметки зелёной полной проверки. Запусти `python3 tools/green_stamp.py` "
+            "(полная сборка и ctest чистой копии HEAD), затем пуш; пачка из одних `.md` отметки не требует")
+
+
 def toplevel(folder):
     try:
         out = subprocess.run(["git", "-C", folder, "rev-parse", "--show-toplevel"],
@@ -277,7 +328,7 @@ def resolve(base, target):
 
 
 def first_banned(text, cwd, root=GUARD_ROOT, top_of=toplevel, dir_exists=os.path.isdir,
-                 merging_of=in_progress, depth=0):
+                 merging_of=in_progress, push_judge=push_blocked, depth=0):
     here, saved = cwd, []
     for words in events(text):
         if words == "(":
@@ -289,7 +340,7 @@ def first_banned(text, cwd, root=GUARD_ROOT, top_of=toplevel, dir_exists=os.path
         if depth < 4:
             for word in words:
                 for inner in substitutions(word):
-                    hit = first_banned(inner, here, root, top_of, dir_exists, merging_of, depth + 1)
+                    hit = first_banned(inner, here, root, top_of, dir_exists, merging_of, push_judge, depth + 1)
                     if hit:
                         return hit
         i, wrapped = 0, False
@@ -319,7 +370,7 @@ def first_banned(text, cwd, root=GUARD_ROOT, top_of=toplevel, dir_exists=os.path
                     inner = words[k + 1]
                     break
         if inner is not None:
-            hit = first_banned(inner, here, root, top_of, dir_exists, merging_of, depth + 1) if depth < 4 else None
+            hit = first_banned(inner, here, root, top_of, dir_exists, merging_of, push_judge, depth + 1) if depth < 4 else None
             if hit:
                 return hit
             continue
@@ -334,7 +385,12 @@ def first_banned(text, cwd, root=GUARD_ROOT, top_of=toplevel, dir_exists=os.path
             continue
         reason = banned(words[i], words[i + 1:], words[i] == "commit" and merging_of(folder))
         if reason:
-            return "git " + " ".join(words[i:]), reason
+            return "git " + " ".join(words[i:]), reason, "tree"
+        if words[i] == "push":
+            shorts, longs, _ = split_args(words[i + 1:])
+            reason = None if "--dry-run" in longs or "n" in shorts else push_judge(folder)
+            if reason:
+                return "git " + " ".join(words[i:]), reason, "push"
     return None
 
 
@@ -398,14 +454,23 @@ def selftest():
     fails = []
     for line, want in [(c, True) for c in CASES_BANNED] + [(c, False) for c in CASES_ALLOWED]:
         try:
-            got = first_banned(line, "/r", "/r", fake_top, fake_dir, lambda folder: False) is not None
+            got = first_banned(line, "/r", "/r", fake_top, fake_dir, lambda folder: False,
+                               lambda folder: None) is not None
         except Exception as error:
             fails.append("%r: разбор упал — %s" % (line, error))
             continue
         if got != want:
             fails.append("%r: ждали %s" % (line, "отказ" if want else "пропуск"))
-    if first_banned("git commit -m x", "/r", "/r", fake_top, fake_dir, lambda folder: True) is not None:
+    if first_banned("git commit -m x", "/r", "/r", fake_top, fake_dir, lambda folder: True,
+                    lambda folder: None) is not None:
         fails.append("коммит без путей во время слияния должен проходить")
+    no_stamp = lambda folder: "нет отметки"
+    for line, want in (("git push origin main", True), ("git push", True), ("cd /r && git push mirror main", True),
+                       ("git push --dry-run origin main", False), ("git push -n", False),
+                       ("git -C /o push", False), ("git fetch origin", False)):
+        got = first_banned(line, "/r", "/r", fake_top, fake_dir, lambda folder: False, no_stamp) is not None
+        if got != want:
+            fails.append("%r без отметки: ждали %s" % (line, "отказ" if want else "пропуск"))
     hook = "off"
     try:
         settings = json.load(open(os.path.join(GUARD_ROOT, ".claude", "settings.json"), encoding="utf-8"))
@@ -422,7 +487,7 @@ def selftest():
     if fails:
         print("GIT_GUARD=FAIL violations=%d" % len(fails))
         return 3
-    print("GIT_GUARD=PASS cases=%d hook=%s" % (len(CASES_BANNED) + len(CASES_ALLOWED), hook))
+    print("GIT_GUARD=PASS cases=%d hook=%s" % (len(CASES_BANNED) + len(CASES_ALLOWED) + 8, hook))
     return 0
 
 
@@ -437,10 +502,12 @@ def main():
         return 0
     if hit is None:
         return 0
-    sys.stderr.write(
-        "ОТКАЗ СТОРОЖА GIT (AGENTS.md, раздел 6): «%s» — %s. В папке работают несколько сессий "
-        "сразу: называй файлы среза поимённо (`git add -- <файлы>`, `git commit -- <файлы>`). "
-        "Нужна именно эта команда — её выполняет владелец сам.\n" % hit)
+    command, reason, kind = hit
+    advice = "" if kind == "push" else (
+        " В папке работают несколько сессий сразу: называй файлы среза поимённо "
+        "(`git add -- <файлы>`, `git commit -- <файлы>`). Нужна именно эта команда — её выполняет "
+        "владелец сам.")
+    sys.stderr.write("ОТКАЗ СТОРОЖА GIT (AGENTS.md, раздел 6): «%s» — %s.%s\n" % (command, reason, advice))
     return 2
 
 
