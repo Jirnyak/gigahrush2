@@ -50,7 +50,6 @@ void supply_count(FloorRooms& fr, const Registry& reg, LayerId layer) {
             !reg.all_of<DynamicBodyTag>(e))
             supply_add_interact(fr, room_at_pos(fr, t.pos), ia.row, +1);
 
-    // ЗАПАС: содержимое контейнеров (ящики и трупы — один Container).
     for (auto [e, c, t] : reg.view<const Container, const Transform>().each()) {
         if (t.layer != layer || container_lock(reg, e) != kNoCond) continue;
         const RoomId room = room_at_pos(fr, t.pos);

@@ -25,7 +25,6 @@ struct SurfaceFace {
 
 inline int surface_column_layer(const SubMask& m, const SubMask& nm, int axis,
                                 int dir, int u, int v) {
-    // крайний слой опоры у грани
     const int faceLayer = dir > 0 ? kSubDim - 1 : 0;
     // примыкающий слой соседа
     const int nTouch = dir > 0 ? 0 : kSubDim - 1;
@@ -41,7 +40,6 @@ inline int surface_column_layer(const SubMask& m, const SubMask& nm, int axis,
             break;
         }
     }
-    // в колонке нет материи
     if (s < 0) return -1;
     if (s == faceLayer) {
         const int nbit = axis == 0   ? sub_bit(nTouch, u, v)

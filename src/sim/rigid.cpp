@@ -62,7 +62,6 @@ vec3 safe_wrap_pos(const vec3& p) {
 struct SphereContact {
     vec3 n{0.0f, 0.0f, 1.0f};
     float depth = -1.0f;
-    // материал клетки контакта — вторая половина мат-пары
     CellType mat = 0;
 };
 
@@ -106,7 +105,6 @@ SphereContact sphere_deepest_contact(const World& world, vec3 pos, float r) {
                     1ULL << (sy * kSubDim + sx);
                 if (!(mask.words[sz] & bit)) continue;
 
-                // Ближайшая точка субвоксельного AABB к центру сферы.
                 const float bx0 = static_cast<float>(vx) * kVoxelSize;
                 const float by0 = static_cast<float>(vy) * kVoxelSize;
                 const float bz0 = static_cast<float>(vz) * kVoxelSize;
@@ -249,8 +247,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     auto view = reg.view<RigidBody, Transform, Velocity>();
     auto links = reg.view<const JointLink>();
 
-    // Объявлен ДО лямбд солвера: счётчики пробуждений по источнику стоят в
-    // самих точках сброса сна, а не считаются задним числом по сумме.
     RigidStats stats;
 
     auto held_rigid = [&](Entity e) {
@@ -317,7 +313,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         const bool bKinematic =
             rbB && (held_rigid(jl.b) || rbB->asleep ||
                     rbB->suspended);
-        // двигать нечего
         if (aKinematic && (bKinematic || !rbB)) return;
         const float imA = aKinematic ? 0.0f : ra.invMass;
         const float iiA = aKinematic ? 0.0f : ra.invInertia;
@@ -841,7 +836,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 const Velocity* cv = reg.try_get<const Velocity>(a.to);
                 heldView.get<Velocity>(e).v =
                     clamp_vec_mag(cv != nullptr ? cv->v : vec3{0.0f, 0.0f, 0.0f}, kMaxLinSpeed);
-                // в руках не крутится
                 rb.w = vec3{0.0f, 0.0f, 0.0f};
             }
             // кинематика жива для линков
@@ -987,16 +981,13 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 bubbleRoots.begin(), bubbleRoots.end(), e);
             rb.suspendVote = !inBubble && is_ready(e, rb);
         }
-        // B — единогласие
         for (Entity e : chainNodes) {
             const RigidBody& rb = reg.get<RigidBody>(e);
             if (rb.chain == static_cast<std::uint32_t>(e) + 1u) continue;
             RigidBody& root = reg.get<RigidBody>(root_of(rb));
-            // уже погашен — не тратить пробу
             if (!root.suspendVote) continue;
             if (!is_ready(e, rb)) root.suspendVote = false;
         }
-        // C — трансляция голоса в бит
         for (Entity e : chainNodes) {
             RigidBody& rb = reg.get<RigidBody>(e);
             const bool want = reg.get<RigidBody>(root_of(rb)).suspendVote;
@@ -1151,7 +1142,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
 
     static thread_local std::vector<std::pair<std::uint32_t, std::uint32_t>>
         runPairs;
-    // связи с бодрой стороной
     static thread_local std::vector<Entity> liveLinks;
     runPairs.clear();
     constexpr int kFwd[13][3] = {
@@ -1322,7 +1312,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                            wrapf(tb->pos.z, kWorldExtent)};
     };
 
-
     // Substep-major: тела интегрируются, ПОТОМ линки стягивают пары — иначе
     // констрейнт видел бы позиции разных подшагов у разных тел.
     for (int s = 0; s < steps; ++s) {
@@ -1467,8 +1456,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             }
         }
 
-        // Фаза пар: готовый список пар клеток (построен раз на тик выше) +
-        // пары внутри бодрых клеток. Спящая пара внутри resolve_pair — ноль.
         for (const BinRun& X : binRuns) {
             if (!X.awake) continue;
             for (std::uint32_t a = X.lo; a < X.hi; ++a)
@@ -1485,7 +1472,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                                  bodyBins.entries[b].e);
         }
 
-        // Фаза проп↔агент: готовые пары клеток, обе стороны честные.
         for (const auto& pr : agentPairs) {
             const BinRun& X = binRuns[pr.first];
             const BinRun& A = agRuns[pr.second];
@@ -1738,7 +1724,6 @@ void rigid_attach_box(Registry& reg, Entity e, vec3 half, float massKg,
     const float dy = safeHalf.y * 2.0f;
     const float dz = safeHalf.z * 2.0f;
     RigidBody rb;
-    // ограничивающая сфера — брод-фаза
     rb.radius = std::min(bound, kMaxBodyRadius);
     rb.invMass = 1.0f / m;
     const float boxDenom = m * (dx * dx + dy * dy + dz * dz);

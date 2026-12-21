@@ -28,15 +28,12 @@ enum class NoiseSource : std::uint8_t {
 struct Noise {
     //  0  world metres; x/y/z all wrap toroidally
     float x = 0.0f;
-    //  4
     float y = 0.0f;
-    //  8
     float z = 0.0f;
     // 12  sound pressure level at 1 m; the judge derives the range
     float levelDb = 0.0f;
     // 16  monotonic, never reused; 0 means "empty slot"
     std::uint32_t id = 0;
-    // 20
     std::uint32_t actor = 0;
     // 24  remaining life — this is the fade
     std::uint16_t ttlMs = 0;
@@ -46,9 +43,7 @@ struct Noise {
     std::uint8_t layer = 0;
     // 29  NoiseSource
     std::uint8_t source = 0;
-    // 30
     std::uint8_t pad_ = 0;
-    // 31
     std::uint8_t sound = static_cast<std::uint8_t>(SoundRow::Count);
 };
 static_assert(static_cast<std::size_t>(SoundRow::Count) < 0xFFu,
@@ -65,7 +60,6 @@ struct NoiseField {
     std::array<Noise, kNoiseCap> slot{};
     // 0 is reserved for "no noise"
     std::uint32_t nextId = 1;
-    // refused publishes since construction
     std::uint32_t dropped = 0;
     // maintained by publish/sweep, so quiet() is O(1)
     std::uint16_t liveCount = 0;

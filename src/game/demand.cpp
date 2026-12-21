@@ -86,7 +86,6 @@ void carried_offer(const Inventory& inv, std::int32_t out[kVerbCount]) {
         if (sl.item == kInvalidItem || sl.count == 0 || !item_valid(sl.item))
             continue;
         for (std::size_t v = 0; v < kVerbCount; ++v) {
-            // не деянием — не в сумму
             if (kVerbAction[v] >= kActionCount) continue;
             const std::int32_t amt = item_verbs(sl.item)[v];
             if (amt > out[v]) out[v] = amt;

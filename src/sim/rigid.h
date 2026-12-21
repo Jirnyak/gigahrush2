@@ -10,11 +10,9 @@
 
 namespace giga {
 
-// Advance every awake RigidBody + Transform + Velocity by dt against its layer.
 void rigid_body_step(Registry& reg, LevelStack& stack, float dt);
 
 struct RigidStats {
-    // все RigidBody слоя (вид целиком)
     std::uint32_t bodies = 0;
     // бодрые на входе тика
     std::uint32_t awake = 0;
@@ -28,15 +26,11 @@ struct RigidStats {
     std::uint32_t noisyLinear = 0;
     // |w|·r ≥ kSleepV (пересекается с первым)
     std::uint32_t noisySpin = 0;
-    // wakePass сустава
     std::uint32_t wokeLink = 0;
-    // контакт двух тел
     std::uint32_t wokePair = 0;
-    // контакт с агентом
     std::uint32_t wokeAgent = 0;
     // запись Velocity извне
     std::uint32_t wokeExtern = 0;
-    // худшая линейная скорость среди шумных
     float noisyMaxV = 0.0f;
     // Остаток выше kSleepV·h/β (1 мм при h = 4 мс): Baumgarte сам гонит такой сустав ≥ kSleepV
     std::uint32_t linksBeyondSlop = 0;
@@ -57,15 +51,10 @@ struct RigidStats {
     std::uint32_t notSuspendedCarried = 0;
     // вернулся в пузырь (решение присутствия)
     std::uint32_t unsuspBubble = 0;
-    // запись Velocity извне (взрыв, толчок)
     std::uint32_t unsuspExtern = 0;
-    // контакт ходячего — изотропия этажа
     std::uint32_t unsuspAgent = 0;
-    // контакт бодрого тела
     std::uint32_t unsuspPair = 0;
-    // сустав: цепь оживает через связь
     std::uint32_t unsuspLink = 0;
-    // подняли в руки
     std::uint32_t unsuspCarry = 0;
     std::uint32_t nonFinite = 0;
     float binsMs = 0.0f;

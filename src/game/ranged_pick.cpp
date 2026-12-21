@@ -5,11 +5,8 @@
 
 namespace giga::game {
 
-// Hand-written sibling of the generated table, so re-running the generator cannot
-// clobber it. Same split as [weapon_table.h]'s helpers.
 ItemId equipped_ranged(const Inventory& inv, const Equipped* eq) {
     if (eq) {
-        // ДВЕ РУКИ (two-hands.md): огнестрел ищется в обеих, ЛКМ первой.
         for (int r = 0; r < 2; ++r) {
             const ItemId chosen = equipped_hand(inv, *eq, r == 1);
             if (ranged_for_item(chosen) && !ranged_is_thrown(chosen))

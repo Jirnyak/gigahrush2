@@ -249,7 +249,6 @@ static std::uint16_t form_rest_pose(FormId form, BodyScale s, const BodyFrame& f
     return def.count;
 }
 
-// Ядро таблицу форм не видит: договор ёмкости держится здесь, где видны оба числа
 static_assert(kMaxFormSegs + kMaxFormSockets <= kMaxBodyParts,
               "форма с вещами в гнёздах длиннее ёмкости BodyParts — подними "
               "kMaxBodyParts в ecs/components.h");
@@ -539,7 +538,6 @@ static float body_reach(const Registry& reg, Entity e, vec3 dir) {
 
 Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
                           float reachM, std::uint8_t freeHands, float forceN) {
-    // обе руки заняты
     if ((freeHands & 0x3u) == 0) return entt::null;
     if (!reg.valid(carrier) || !reg.all_of<Transform>(carrier))
         return entt::null;
@@ -551,7 +549,6 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
     auto view = reg.view<const RigidBody, Transform>();
     for (auto e : view) {
         if (e == carrier) continue;
-        // уже в чьих-то руках
         if (reg.all_of<Anchor>(e)) continue;
         // Сегмент чужого тела не берётся сам — берётся его КОРЕНЬ, иначе
         // игрок таскал бы труп за голову, а таз оставался на полу.
@@ -566,7 +563,6 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
     }
     if (best == entt::null) return entt::null;
 
-    // младшая свободная рука
     const int hand = (freeHands & 0x1u) != 0 ? 0 : 1;
     const std::uint8_t node = body_hand_node(reg, carrier, hand);
     const BodyFrame bf = carrier_frame(reg, carrier, gf);

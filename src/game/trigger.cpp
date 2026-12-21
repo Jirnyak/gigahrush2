@@ -125,8 +125,6 @@ void TriggerSystem::dispatch_cold(const TriggerCtx& ctx) {
     }
 }
 
-// Разрешён ли повтор строки журналом: once — ровно один раз, cooldown — не
-// раньше конца кулдауна, every — всегда (журнал не тратится).
 bool TriggerSystem::repeat_opens(const TriggerRow& r, std::uint64_t now) const {
     switch (static_cast<TriggerRepeat>(r.repeat)) {
         case TriggerRepeat::Every: return true;
@@ -140,7 +138,6 @@ bool TriggerSystem::repeat_opens(const TriggerRow& r, std::uint64_t now) const {
 }
 
 void TriggerSystem::fire(const TriggerCtx& ctx, const TriggerRow& r, std::uint32_t cell) {
-    // память ограниченного повтора пишется самим выстрелом
     if (static_cast<TriggerRepeat>(r.repeat) != TriggerRepeat::Every)
         mark_fired(r.id, ctx.simTick);
     if (ctx.chron == nullptr) return;

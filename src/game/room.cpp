@@ -99,8 +99,6 @@ std::array<std::int32_t, kVerbCount>& room_ensure_supply(FloorRooms& fr,
 RoomId room_declare(FloorRooms& fr, const RoomBox* boxes, int boxCount,
                     std::uint16_t tags, std::uint16_t owner,
                     const std::int16_t* declared) {
-    // Комната без клеток запрещена (гейт 2 плана): пустая композиция или
-    // нулевая ось — отказ вслух, не молчаливый мусор в списке.
     if (boxes == nullptr || boxCount <= 0) {
         ++fr.refused;
         return kNoRoom;
@@ -224,7 +222,5 @@ void room_occupant_add(FloorRooms& fr, RoomId id, int delta) {
 void rooms_occupants_clear(FloorRooms& fr) {
     for (auto& rec : fr.records) rec.occupants = 0;
 }
-
-
 
 }

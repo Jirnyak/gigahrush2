@@ -32,7 +32,6 @@
 #include "world/material_props.h"
 #include "core/tick.h"
 
-
 #include "game/prey.h"
 #include "game/mob_table.h"
 #include "game/ranged_pick.h"
@@ -48,7 +47,6 @@
 #include "world/subfield.h"
 #include "world/world.h"
 #include "world/types.h"
-
 
 namespace giga::game {
 
@@ -437,9 +435,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
             if (reg.all_of<NoClip>(e)) reg.remove<NoClip>(e);
         }
 
-        // Convert NPC/mob entity to a persistent fallen Corpse on the floor
         if (reg.valid(e)) {
-            // Pure NPC deaths carry NpcRef only — MobRef is optional.
             if (reg.all_of<MobRef>(e)) reg.remove<MobRef>(e);
             if (reg.all_of<Acting>(e)) reg.remove<Acting>(e);
             reg.remove<Dead>(e);
@@ -467,7 +463,6 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                                     lk ? lk->dir : vec3{0.0f, 0.0f, 0.0f});
             }
             if (auto* rend = reg.try_get<Renderable>(e)) {
-                // Darken & desaturate tint to read as a cold fallen body
                 rend->color = vec3{rend->color.x * 0.35f, rend->color.y * 0.35f, rend->color.z * 0.40f};
             }
 
@@ -527,19 +522,15 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                 }
             }
 
-
             reg.emplace_or_replace<Corpse>(e, corpse);
             reg.emplace_or_replace<Interactable>(
                 e, Interactable{Interactable::Kind::Corpse, true});
 
         }
 
-
     }
     return static_cast<std::uint32_t>(doomed.size());
 }
-
-
 
 static void spawn_projectile(Registry& reg, const MacroGrid& grid, LayerId layer,
                              const vec3& from, const vec3& to, float kg,
@@ -565,8 +556,6 @@ static void spawn_projectile(Registry& reg, const MacroGrid& grid, LayerId layer
     const vec3 delta{wrap_delta_f(from.x, to.x, kWorldExtent),
                      wrap_delta_f(from.y, to.y, kWorldExtent),
                      wrap_delta_f(from.z, to.z, kWorldExtent)};
-    // Δ split into the part along the local vertical and the part perpendicular to
-    // it — the projection that `dz` and `sqrt(dx*dx + dy*dy)` were hardcoding.
     const float dUp = dot(delta, up);
     const vec3 across = delta - up * dUp;
     const float flat = length(across);
@@ -582,7 +571,6 @@ static void spawn_projectile(Registry& reg, const MacroGrid& grid, LayerId layer
     const float travel = (steep ? dist3 : flat) - out;
     const float tof = (travel > 0.1f ? travel : 0.1f) / speed;
     const float vHoriz = steep ? (flat / tof) : speed;
-    // The compensation, now on the axis that actually has the acceleration.
     const float vUp = dUp / tof + 0.5f * gMag * tof;
     const vec3 v0 = fwd * vHoriz + up * vUp;
     if (!vec3_finite(v0)) return;
@@ -593,7 +581,6 @@ static void spawn_projectile(Registry& reg, const MacroGrid& grid, LayerId layer
     tr.pos = wrap_pos(muzzle + launch * shot_birth(reg, grid, source, muzzle, launch), kWorldExtent);
     tr.layer = layer;
     reg.emplace<Transform>(e, tr);
-    // v0 = fwd*vHoriz + up*vUp — expressed in the layer's gravity frame.
     reg.emplace<Velocity>(e, Velocity{v0});
     reg.emplace<Mass>(e, Mass{kg});
     reg.emplace<AABB>(e, AABB{vec3{0.10f, 0.10f, 0.10f}});
@@ -622,7 +609,6 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         float reach;
         std::uint16_t cd;
         ActionId act;
-        // launch a projectile instead of touching the victim
         bool ranged;
         // launch origin, captured while the view was alive
         vec3 from;
@@ -688,7 +674,6 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         }
 
         if (shotAct == kNoMobAct || def.shotRangeMm == 0) continue;
-        // мм → м
         const float maxR = static_cast<float>(def.shotRangeMm) * 0.001f;
         const float minR = static_cast<float>(def.minRangeMm) * 0.001f;
         if (d2 > maxR * maxR || d2 < minR * minR) {
@@ -697,7 +682,6 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         }
 
         if (aiming) {
-            // ещё замах
             if (!acting_take_apply(act, ActSlot::Body, tick)) continue;
             queued.push_back(Swing{e, proj_kg(def.projProp), 0.0f, 0.0f, 0, doing, true,
                                    tr.pos, victimPos, proj_speed_mps(def.projSpeedDmps),
@@ -718,8 +702,6 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
     for (const Swing& s : queued) {
         if (!reg.valid(s.mob) || reg.any_of<Dead, Corpse>(s.mob)) continue;
         if (s.ranged) {
-            // `gravity` forwarded, the same pointer this pass already hands
-            // apply_damage: the lob is solved in the layer's frame, not in Z.
             const AABB* shooterBox = reg.try_get<const AABB>(s.mob);
             spawn_projectile(reg, grid, layer,
                              shooterBox != nullptr ? body_eye(s.from, shooterBox->half, gf)
@@ -927,8 +909,6 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
                           ParticleBurstQueue* particles, NoiseField* noise,
                           EventBus* bus,
                           std::vector<std::uint32_t>* dirtyCells) {
-    // Взрыв и наполнение — из строки модели носителя (PropOf): ChargeArmed
-    // несёт только фитиль, атрибуцию и канал. Без строки — нечему взорваться.
     struct Boom {
         Entity e;
         vec3 at;
@@ -1018,7 +998,6 @@ std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
     }
     return static_cast<std::uint32_t>(due.size());
 }
-
 
 static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId layer,
               const vec3& at, float chargeKg, float blastMps,
@@ -1270,8 +1249,6 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         tr.pos.z = wrapf(to.z, kWorldExtent);
 
         if (p.ttlMs == 0) {
-            // TTL is a backstop: reaching it means the shot is spent — dmg 0,
-            // nothing happens, the entity goes away.
             resolved.push_back(
                 Hit{e, p.source});
             continue;
@@ -1371,7 +1348,6 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         }
     }
 
-
     std::uint32_t hits = 0;
     for (const Hit& h : resolved) {
         const std::uint32_t seed = static_cast<std::uint32_t>(tick) ^
@@ -1407,7 +1383,6 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
     }
     return hits;
 }
-
 
 std::uint32_t hand_switch_step(Registry& reg, const NpcPool& pool,
                                std::uint64_t tick) {
@@ -1530,8 +1505,6 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, L
                 gunAt[0] = gun_slot_of(inv, guns[0]);
             }
         }
-        // Судить стоит только тело, у которого есть ЧТО судить: ствол в руке
-        // или ствольное состояние, которое надо сбросить при смене ствола.
         PlayerRanged* prp = reg.try_get<PlayerRanged>(shooter);
         if (guns[0] == kInvalidItem && guns[1] == kInvalidItem &&
             (prp == nullptr || (prp->hand[0].weapon == kInvalidItem &&
@@ -1555,7 +1528,6 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, L
             const ActPurse purse{.carrier = &gs, .bag = &inv};
             if (act_slot(act, hs).action == kActReload)
                 (void)acting_take_apply(act, hs, tick, purse);
-            // Рука занята (перезаряжает, стреляла, бросала) — дальше нечего.
             if (acting_busy(act, hs, tick)) continue;
 
             if (charge_of(gs) == 0) {
@@ -1676,7 +1648,6 @@ static std::uint32_t throw_one(Registry& reg, NpcPool& pool, LayerId layer, Enti
                 : (wantL || wantBag);
         if (!want) continue;
         const ActSlot hs = isR ? ActSlot::HandR : ActSlot::HandL;
-        // рука занята действием
         if (acting_busy(act, hs, tick)) continue;
         ItemId item = isR ? eqThrownR : eqThrownL;
         if (item == kInvalidItem && !isR && wantBag && eqThrownR == kInvalidItem)
@@ -1841,9 +1812,6 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
     }
     return landed;
 }
-
-
-
 
 namespace {
 

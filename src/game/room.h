@@ -16,9 +16,7 @@
 namespace giga::game {
 
 struct Doorway {
-    // opening cell, X
     std::uint8_t cx = 0;
-    // opening cell, Y
     std::uint8_t cy = 0;
     // BOTTOM cell of the opening
     std::uint8_t cz = 0;
@@ -43,7 +41,6 @@ struct RoomBox {
 struct RoomFeature {
     // композиция: боксы в общем пуле FloorRooms
     std::uint32_t boxFirst = 0;
-    // число боксов композиции
     std::uint16_t boxCount = 0;
     // Σ проштампованных клеток (вместимость, гейты)
     std::uint16_t cells = 0;
@@ -93,10 +90,7 @@ inline std::uint32_t room_capacity(const RoomFeature& f) noexcept {
     return room_capacity(f.cells);
 }
 
-// Опорная цель одного RoomBox (Инкремент D): O(1)-чтение для `place_target_cell`
-// вместо слепого центра бокса, не знавшего колонн, дыр в полу и гравитации.
 struct RoomTargetAnchor {
-    // субвоксельный якорь опоры под клеткой цели
     SubVoxelAnchor support{};
     // клетка стояния (0..127), внутри комнаты
     std::uint8_t cx = 0;
@@ -109,9 +103,7 @@ struct RoomTargetAnchor {
 struct FloorRooms {
     // неизменяемые фичи этажа; RoomId = индекс + 1
     std::vector<RoomFeature> features;
-    // горячее изменяемое состояние комнат
     std::vector<RoomRecord> records;
-    // композиции всех комнат, подряд
     std::vector<RoomBox> boxes;
     // Опорные цели параллельно `boxes` (`boxAnchors.size() == boxes.size()`
     // после `rooms_bake_anchors`, пусто до запекания по геометрии).
@@ -174,7 +166,6 @@ struct FloorRooms {
     }
 };
 
-// Очистить и подготовить к объявлениям нового этажа (аллоцирует roomAt).
 void rooms_reset(FloorRooms& fr);
 
 // до первого пересчёта факт запаса не нужен: пересчёт прочтёт мир сам, а рождение этажа переполнило бы кольцо шины
@@ -186,7 +177,6 @@ RoomId room_declare(FloorRooms& fr, const RoomBox* boxes, int boxCount,
                     std::uint16_t tags, std::uint16_t owner,
                     const std::int16_t* declared = nullptr);
 
-// Выделить/вернуть мутабельный слот запаса для комнаты.
 std::array<std::int32_t, kVerbCount>& room_ensure_supply(FloorRooms& fr, RoomId id);
 
 void rooms_bin_ceil_raise(FloorRooms& fr, RoomId id);
@@ -198,7 +188,6 @@ RoomId room_at(const FloorRooms& fr, int x, int y, int z);
 std::uint16_t room_occupants(const FloorRooms& fr, RoomId id);
 // Инкрементальное обновление занятости (с насыщением 0..0xFFFFu).
 void room_occupant_add(FloorRooms& fr, RoomId id, int delta);
-// Сброс всех счётчиков занятости в 0 (перед пересчётом за тик).
 void rooms_occupants_clear(FloorRooms& fr);
 
 enum class SpawnWho : std::uint8_t {

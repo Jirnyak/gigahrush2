@@ -22,31 +22,23 @@ struct FactionRelations {
         return at(a, b) <= kHostileRelation;
     }
 
-    // Shift a pair by `delta`, both ways, clamped. Returns the new value.
     std::int8_t add_mutual(std::uint8_t a, std::uint8_t b, int delta);
 };
 static_assert(sizeof(FactionRelations) == kRelFactionCount * kRelFactionCount);
 
 extern const FactionRelations kBaseFactionMatrix;
 
-
 // Which matrix row a record occupies: the number of its faction, the player's
 // record included («Свои») — no singleton, no flag.
 std::uint8_t rel_row(const NpcPool& pool, NpcId id);
-
-// Строка ТЕЛА (`body_row`) и «добыча ли тело для монстра» (`mob_hostile_to`) —
-// [prey.h], ступень тел: монстр судит тело, не зная ступени фракций.
 
 FoeMasks foe_masks(const FactionRelations& rel);
 
 // «Свои» к жильцам +50: десятое убийство кладёт пару ровно на −50 — враждебно, граница включительна
 inline constexpr int kKillRelationDelta = -10;
 
-// What one drain of the death events did to the matrix. Returned rather than only
-// published, so a HUD can print it without the caller having to re-scan the ring.
 struct RelationTick {
     std::uint32_t kills = 0;
-    // pairs actually shifted
     std::uint32_t changes = 0;
     // the pair from the last change...
     std::uint8_t lastA = 0;

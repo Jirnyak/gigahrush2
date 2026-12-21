@@ -50,7 +50,6 @@
 #include "world/materials.h"
 #include "world/types.h"
 
-
 namespace giga::game {
 
 namespace {
@@ -101,7 +100,6 @@ MobKind mob_kind_from_token(const char* token) {
 bool Console::add(const ConsoleCommand& cmd) {
     if (!cmd.name || !*cmd.name || !cmd.run) return false;
     if (count_ >= kMaxCommands) return false;
-    // first registration wins, duplicate is loud
     if (find(cmd.name)) return false;
     commands_[count_++] = cmd;
     return true;
@@ -170,10 +168,8 @@ std::uint32_t Console::complete(const ConsoleContext& ctx, const char* line,
             inWord = true;
         }
     }
-    // fresh word, empty prefix
     if (!inWord) wordStart = line + std::strlen(line);
 
-    // completing the command name itself
     if (wordsBefore == 0) {
         std::uint32_t n = 0;
         for (std::size_t i = 0; i < count_ && n < cap; ++i)
@@ -181,7 +177,6 @@ std::uint32_t Console::complete(const ConsoleContext& ctx, const char* line,
         return n;
     }
 
-    // Completing an argument: the command is the first word.
     char name[64];
     std::size_t len = 0;
     for (const char* p = line; *p && *p != ' ' && *p != '\t' && len + 1 < sizeof name; ++p)
@@ -196,8 +191,6 @@ namespace {
 
 bool cmd_help(ConsoleContext&, int, const char* const*, char* out,
               std::size_t cap) {
-    // The overlay prints per-command usage from the registry itself; this row
-    // only has to say so, keeping help output in ONE place (the table).
     put(out, cap, "commands are listed below — <> required, [] optional");
     return true;
 }
@@ -257,7 +250,6 @@ bool cmd_spawn(ConsoleContext& ctx, int argc, const char* const* argv,
 std::uint32_t complete_spawn(const ConsoleContext&, int argIndex,
                              const char* prefix, const char** out,
                              std::uint32_t cap) {
-    // count completes to nothing
     if (argIndex != 1) return 0;
     std::uint32_t n = 0;
     for (std::size_t i = 0; i < kMobKindCount && n < cap; ++i)
@@ -406,7 +398,6 @@ bool cmd_attr(ConsoleContext& ctx, int argc, const char* const* argv,
     if (const auto* nr = ctx.ecs->try_get<NpcRef>(ctx.player);
         nr != nullptr && ctx.pool != nullptr && ctx.pool->valid(nr->id)) {
         hp = &ctx.pool->hp(nr->id);
-        // Максимум вычисляется на чтении из листа ([npcs.md])
         maxHp = ctx.pool->max_hp(nr->id);
     }
     const bool ok = spend_attr_point(*rs, static_cast<Attr>(a), hp);
@@ -556,9 +547,7 @@ bool cmd_fasttravel(ConsoleContext& ctx, int argc, const char* const* argv,
                           toFloor);
         return false;
     }
-    // Boarding a hub discovers THIS floor for the network (elevators.md).
     ctx.fastTravel->unlock(ctx.currentFloor);
-    // REQUEST: app drains requestFloor + requestLandHub at frame top.
     ctx.requestFloor = toFloor;
     ctx.requestLandHub = hub;
     if (out && cap)
@@ -780,8 +769,6 @@ bool cmd_carry(ConsoleContext& ctx, int argc, const char* const* argv,
                           static_cast<double>(dot(fwd, bf.up)));
         return true;
     }
-    // ПРОП ЗАНИМАЕТ РУКУ (two-hands.md): свободна = ни экипировки, ни уже
-    // несомого. Маску выводит каллер — ядро Equipped не знает.
     std::uint8_t freeHands = 0x3u;
     if (const auto* nre = ctx.ecs->try_get<NpcRef>(ctx.player))
         if (const auto* peq = ctx.ecs->try_get<Equipped>(ctx.player);
@@ -863,7 +850,6 @@ bool cmd_cut_link(ConsoleContext& ctx, int argc, const char* const* argv,
     return true;
 }
 
-// Shared preamble: the player's pool row id, or false with a put() message.
 bool equip_ctx(ConsoleContext& ctx, const char* who, char* out, std::size_t cap,
                NpcId* id) {
     if (!ctx.pool || !ctx.ecs || ctx.player == entt::null ||
@@ -2211,7 +2197,6 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"unequip", "unequip <lmb|rmb|<body part>>",
                    "clear an equip decision back to fists/none",
                    cmd_unequip, nullptr});
-    // Every request row shares one handler — argv[0] selects the bit.
     for (const RequestRow& row : kRequestRows)
         ok &= con.add({row.name, row.name, row.help, cmd_request, nullptr});
     ok &= con.add({"attr", "attr [str|agi|int|cha|wil|end|vit|spd]",

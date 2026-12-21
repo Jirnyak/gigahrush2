@@ -69,20 +69,16 @@ bool equip_hand(const Inventory& inv, Equipped& eq, std::uint8_t slotIdx,
 // индекс протух / предмет уже не hand-категории).
 ItemId equipped_hand(const Inventory& inv, const Equipped& eq, bool right);
 
-// Снять решение. false — slot None/Count.
 bool unequip_slot(Equipped& eq, EquipSlot slot);
 
 // Прочитать решение: индекс слота инвентаря или -1 (нет решения / индекс
 // протух — слот пуст либо предмет уже не того equip_slot).
 int equipped_index(const Inventory& inv, const Equipped& eq, EquipSlot slot);
 
-// То же, но сразу ItemId (kInvalidItem, если решения нет).
 ItemId equipped_item(const Inventory& inv, const Equipped& eq, EquipSlot slot);
 
 bool equip_forget_stale(const Inventory& inv, Equipped& eq);
 
-// --- Свет из руки -----------------------------------------------------------
-// Строка несёт валидный индекс в data/lights.csv? (kNoLightId = не источник).
 inline bool item_lights(ItemId id) {
     if (!item_valid(id)) return false;
     return light_valid(static_cast<LightId>(item_def(id).light));

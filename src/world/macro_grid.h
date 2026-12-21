@@ -10,7 +10,6 @@ namespace giga {
 using CellType = std::uint16_t;
 inline constexpr CellType kCellAir = 0;
 
-// One macro cell's sub-voxel occupancy: kSubVoxels bits packed into words.
 struct SubMask {
     std::uint64_t words[kSubMaskWords] = {};
 
@@ -66,7 +65,6 @@ struct SubMask {
         return true;
     }
     bool full() const {
-        // Every bit up to kSubVoxels must be set.
         for (std::size_t i = 0; i + 1 < kSubMaskWords; ++i)
             if (words[i] != ~std::uint64_t{0}) return false;
         int rem = kSubVoxels - static_cast<int>((kSubMaskWords - 1) * 64);
@@ -85,7 +83,6 @@ struct SubMask {
     void clear_all() {
         for (auto& w : words) w = 0;
     }
-    // True if any bit overlaps between the two masks (collision fast path).
     bool intersects(const SubMask& o) const {
         for (std::size_t i = 0; i < kSubMaskWords; ++i)
             if (words[i] & o.words[i]) return true;
@@ -134,15 +131,12 @@ public:
         return masks_[macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z))];
     }
 
-    // Convenience: is a single sub-voxel solid? Coordinates are macro cell +
-    // local 0..kSubDim-1 sub index.
     bool solid(int cx, int cy, int cz, int sx, int sy, int sz) const {
         return mask(cx, cy, cz).test(sub_bit(sx, sy, sz));
     }
 
     void clear_cell(int x, int y, int z);
 
-    // Raw flat access for renderers and serializers.
     const std::vector<CellType>& types() const { return types_; }
     const std::vector<SubMask>& masks() const { return masks_; }
 

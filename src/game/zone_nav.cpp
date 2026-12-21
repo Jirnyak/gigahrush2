@@ -121,8 +121,6 @@ bool sector_connected_without(const ZoneGraph& g,
     return bfsQ.size() == verts.size() - 1u;
 }
 
-// Детерминированная разбивка `ZoneGraph` на связные сбалансированные секторы.
-// Возвращает число секторов S и плотный `sectorOf[0..Z-1]` в [0..S-1].
 std::uint32_t partition_zone_graph(const ZoneGraph& g,
                                    std::vector<std::uint16_t>& outSectorOf) {
     const std::uint32_t Z = g.zones;
@@ -140,7 +138,6 @@ std::uint32_t partition_zone_graph(const ZoneGraph& g,
     secIsIsolated.reserve(sTarget + 64u);
     std::uint32_t bigZ = 0u;
 
-    // Временные буферы переиспользуются по всем компонентам.
     std::vector<std::uint8_t> compVisited(Z, 0u);
     std::vector<std::uint8_t> inFrontier(Z, 0u);
     std::vector<std::uint32_t> comp;
@@ -152,7 +149,6 @@ std::uint32_t partition_zone_graph(const ZoneGraph& g,
 
     for (std::uint32_t root = 0; root < Z; ++root) {
         if (compVisited[root]) continue;
-        // 1. Выделяем связную компоненту в BFS-порядке.
         comp.clear();
         compVisited[root] = 1u;
         comp.push_back(root);
@@ -181,7 +177,6 @@ std::uint32_t partition_zone_graph(const ZoneGraph& g,
         }
         bigZ += K;
 
-        // 2. Крупная компонента: целимся в kK сбалансированных кусков по ~capK зон.
         const std::uint32_t kK =
             std::max<std::uint32_t>(2u, (K + idealCap / 2u) / idealCap);
         const std::uint32_t capK =
@@ -196,7 +191,6 @@ std::uint32_t partition_zone_graph(const ZoneGraph& g,
         std::size_t compCursor = 0;
         std::uint32_t assigned = 0;
 
-        // Фаза А: связное BFS-выращивание по фронту с капом capK.
         while (assigned < K) {
             std::uint32_t seed = UINT32_MAX;
             std::uint32_t bestDeg = UINT32_MAX;
@@ -270,7 +264,6 @@ std::uint32_t partition_zone_graph(const ZoneGraph& g,
 
         const std::uint32_t endSec = static_cast<std::uint32_t>(secVerts.size());
 
-        // Фаза Б: слияние мелких хвостов (< minK) с наименьшим смежным сектором в пределах maxK.
         bool mergedAny = true;
         while (mergedAny) {
             mergedAny = false;
@@ -311,8 +304,6 @@ std::uint32_t partition_zone_graph(const ZoneGraph& g,
             }
         }
 
-        // Фаза В: перетягивание неартикуляционных граничных вершин от крупных соседей
-        // в оставшиеся мелкие секторы (< minK), не допуская разрыва связности донора.
         for (std::uint32_t s = firstSec; s < endSec; ++s) {
             while (!secVerts[s].empty() && secVerts[s].size() < minK) {
                 std::uint32_t bestV = UINT32_MAX;
@@ -433,8 +424,6 @@ std::uint32_t partition_zone_graph(const ZoneGraph& g,
     };
     merge_rounds(softMax, 12);
     merge_rounds(hardMax, 16);
-    // Перетягиваем граничные неартикуляционные вершины от более крупных соседей
-    // к более мелким (уменьшая ΣZ_s²) и добиваем возможные слияния.
     for (int pass = 0; pass < 2; ++pass) {
         bool movedAny = false;
         for (std::uint32_t s = 0u; s < totalS; ++s) {
@@ -479,7 +468,6 @@ std::uint32_t partition_zone_graph(const ZoneGraph& g,
     }
     merge_rounds(hardMax, 8);
 
-    // Компактизация непустых секторов в плотный диапазон [0..S-1] в порядке зон 0..Z-1.
     std::vector<std::uint32_t> remap(secVerts.size(), UINT32_MAX);
     std::uint32_t S = 0u;
     for (std::uint32_t z = 0; z < Z; ++z) {
@@ -656,8 +644,6 @@ static void bake_zone_graph(const ZonePartition& part, const StandField& stand, 
                             }),
                 pairs.end());
 
-    // ВТОРОЙ ПРОХОД — степени, префиксная сумма, заполнение. Ребро
-    // неориентированное, поэтому каждая пара даёт ДВЕ записи.
     out.offset.assign(zones + 1, 0);
     for (const ZonePairEdge& e : pairs) {
         ++out.offset[static_cast<RoomId>(e.pair >> 16) - 1 + 1];
@@ -694,7 +680,6 @@ static void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
         return;
     }
 
-    // 1. Локальные индексы зон внутри своих секторов и CSR сектор -> зоны.
     out.sectorSize.assign(S, 0u);
     out.localIdx.assign(Z, 0u);
     for (std::uint32_t z = 0; z < Z; ++z) {
@@ -722,7 +707,6 @@ static void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
         secVerts[secVertOff[s] + out.localIdx[z]] = z;
     }
 
-    // 2. Собираем межсекторные рёбра и канонические порталы + флаг границы.
     std::vector<std::uint8_t> isBorder(Z, 0u);
     std::vector<SectorEdge> edges;
     edges.reserve(g.nbr.size() / 4u + 16u);
@@ -767,8 +751,6 @@ static void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
         out.sectorPortal[i] = edges[i].portal;
     }
 
-    // 3. Внутрисекторные таблицы кратчайших путей (Дейкстра строго в подграфе
-    //    сектора) и расстояние от каждой зоны до ближайшей границы своего сектора.
     out.intraDist.assign(out.intraOffset[S], kZoneUnreachable);
     out.borderDist.assign(Z, 0u);
     parallel_for(
@@ -784,7 +766,6 @@ static void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
             std::vector<HeapNode> pq;
             pq.reserve(sz * 2u);
 
-            // Матрица внутри сектора s.
             for (std::uint32_t srcLoc = 0; srcLoc < sz; ++srcLoc) {
                 std::uint16_t* row = mat + static_cast<std::size_t>(srcLoc) * sz;
                 row[srcLoc] = 0u;
@@ -817,7 +798,6 @@ static void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
                 }
             }
 
-            // Многоисточниковый Дейкстра от всех граничных зон сектора s.
             pq.clear();
             bool hasBorder = false;
             for (std::uint32_t loc = 0; loc < sz; ++loc) {
@@ -940,7 +920,6 @@ static RoomId zone_next(const ZoneGraph& g, const ZoneDist& dist, RoomId from,
     const std::uint16_t sA = dist.sectorOf[f];
     const std::uint16_t sB = dist.sectorOf[t];
 
-    // Случай 1: обе зоны в одном связном секторе -> строгий спуск по intraDist[sA].
     if (sA == sB) {
         const std::uint32_t sz = dist.sectorSize[sA];
         const std::uint32_t off = dist.intraOffset[sA];
@@ -974,9 +953,7 @@ static RoomId zone_next(const ZoneGraph& g, const ZoneDist& dist, RoomId from,
         return best;
     }
 
-    // Случай 2: разные секторы -> сначала проверяем достижимость на графе секторов.
     const std::uint16_t sd = dist.sector_dist(sA, sB);
-    // другая компонента связности
     if (sd == kZoneUnreachable) return kNoRoom;
 
     // 2a. Переходим напрямую в соседний сектор только если вес ребра укладывается
@@ -1099,7 +1076,6 @@ static void bake_zone_flow(const ZonePartition& part, const ZoneGraph& g, const 
     std::uint32_t planes = 0;
     for (std::uint32_t z = 0; z < Z; ++z)
         if (g.degree(z) > planes) planes = g.degree(z);
-    // граф без рёбер — вести некуда
     if (planes == 0) return;
     out.planes = planes;
     out.dir.assign(static_cast<std::size_t>(planes) * kMacroCells, kZoneFlowNone);
@@ -1350,7 +1326,6 @@ RoomId zone_pick_near(const ZoneNav& zn, RoomId from, std::uint32_t salt,
     for (std::uint16_t step = 0; step < legZones; ++step) {
         const std::uint32_t idx = static_cast<std::uint32_t>(at) - 1u;
         const std::uint32_t deg = zn.graph.degree(idx);
-        // тупик: дальше идти нечем
         if (deg == 0) break;
         // Шаг зависит от НОМЕРА ШАГА, а не только от соли: иначе блуждание из
         // одной зоны с одной солью топталось бы по одному ребру туда-обратно.
@@ -1397,7 +1372,6 @@ std::uint8_t zone_walk_dir(const ZoneNav& zn, RoomId myZone, RoomId target,
     // перестаёт быть ступенькой, и честнее отказать, чем вести тело в уступ.
     for (int guard = 0; guard <= kSubDim; ++guard) {
         if (d >= kZoneFlowHome) return kZoneFlowNone;
-        // ходьба тратит
         if (gravityAxis < 0 || gravityAxis > 2 || (d >> 1) != gravityAxis) return step(d);
         const int nx = wrap_macro(x + nav::kNavDir[d][0]);
         const int ny = wrap_macro(y + nav::kNavDir[d][1]);

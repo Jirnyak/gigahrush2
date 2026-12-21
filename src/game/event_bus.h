@@ -41,13 +41,10 @@ public:
     // 4 деяния на место тела этажа: 2^14 тел × 4
     static constexpr std::uint32_t kDeedWindowCap = 1u << 16;
 
-    // Allocate the ring once; idempotent, resets counters.
     void init();
 
-    // Publish an event for this cycle; returns false and bumps dropped() if full.
     bool publish(const Event& e);
 
-    // Convenience overload — build + publish without a temporary at call sites.
     bool publish(EventType type, std::uint32_t a = 0, std::uint32_t b = 0,
                  std::uint32_t c = 0, std::uint64_t tick = 0);
 
@@ -95,17 +92,14 @@ public:
 
     std::uint32_t epoch() const { return epoch_; }
 
-    // Events dropped since init() because the ring was full (a tuning signal).
     std::uint64_t dropped() const { return dropped_; }
 
-    // How many of `t` were published in the current cycle (reset by clear()).
     std::uint32_t cycle_count(EventType t) const {
         const std::size_t i = static_cast<std::size_t>(t);
         return i < kEventTypeCount ? cycle_[i] : 0u;
     }
 
 private:
-    // fixed capacity, reused each cycle
     std::vector<Event> ring_;
     // live events in the ring this cycle
     std::size_t size_ = 0;

@@ -10,7 +10,6 @@ namespace giga::game {
 
 class EventBus;
 
-// Комната клетки, в которой стоит сущность с позицией pos (клетка 2 м).
 RoomId room_at_pos(const FloorRooms& fr, const vec3& pos);
 
 void rooms_supply_rebuild(FloorRooms& fr, Registry& reg, LayerId layer);

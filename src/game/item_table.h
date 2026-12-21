@@ -130,15 +130,11 @@ inline ItemId item_by_string(const char* id) {
     return kInvalidItem;
 }
 
-// Authored flavour text (desc_ru), one per row by generator law — the
-// inventory card's line ([inventory.md]); nothing in the sim reads it.
 extern const std::array<const char*, kItemCount> kItemDescs;
 inline const char* item_desc(ItemId id) {
     return kItemDescs[static_cast<std::size_t>(item_row(id)) - 1];
 }
 
-// Документ — тег `document` столбца tags_all (генерируется). Карточка инвентаря
-// рисует такой предмет архивной рамкой; признак из данных, не из формы текста.
 extern const std::array<std::uint8_t, kItemCount> kItemIsDocument;
 inline bool item_is_document(ItemId id) {
     return kItemIsDocument[static_cast<std::size_t>(item_row(id)) - 1] != 0;
@@ -176,8 +172,6 @@ inline std::uint32_t inventory_mass_g(const Inventory& inv) {
     return g;
 }
 
-// A dropped item lying on the floor. Carries Transform + AABB + Renderable too, so
-// it renders through the existing body pass with no new render code.
 struct Pickup {
     ItemId item = kInvalidItem;
     // u16 like every other count ([inventory.h]): a dropped ruble stack is a

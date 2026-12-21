@@ -7,7 +7,6 @@ namespace giga {
 inline constexpr int kSimHz = 125;
 inline constexpr float kSimDt = 1.0f / static_cast<float>(kSimHz);
 
-// Milliseconds one tick advances an integer timer. Exact at 125 Hz, which is the point.
 inline constexpr int kSimStepMs = 1000 / kSimHz;
 static_assert(kSimStepMs * kSimHz == 1000,
               "the tick must divide a second exactly, or every integer-millisecond "

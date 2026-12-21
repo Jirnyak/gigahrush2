@@ -60,7 +60,6 @@ inline quat quat_normalize(quat q) {
     return {q.x * inv, q.y * inv, q.z * inv, q.w * inv};
 }
 
-// Rotate v by unit quaternion q: v' = v + 2*cross(q.xyz, cross(q.xyz, v) + w*v).
 inline vec3 quat_rotate(quat q, vec3 v) {
     const vec3 u{q.x, q.y, q.z};
     const vec3 t = cross(u, v) * 2.0f;

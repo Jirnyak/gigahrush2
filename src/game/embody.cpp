@@ -13,7 +13,6 @@
 #include "game/room.h"
 #include "game/rpg.h"
 
-
 namespace giga::game {
 
 static_assert(kRoomBodiesPerCell ==
@@ -81,7 +80,6 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     reg.emplace<Transform>(e, tr);
     reg.emplace<Velocity>(e);
 
-    // Stature drives the collider proportionally (width scales with height/1.8m).
     reg.emplace<AABB>(e, AABB{body_half_of(pool.height_mm(id))});
     reg.emplace<Mass>(e, Mass{body_mass_kg(pool.height_mm(id))});
     reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
@@ -148,6 +146,5 @@ void fold_back(Registry& reg, NpcPool& pool, const NpcRef& ref, Entity e) {
     }
     if (reg.valid(e)) reg.destroy(e);
 }
-
 
 }

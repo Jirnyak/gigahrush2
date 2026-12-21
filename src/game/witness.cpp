@@ -82,8 +82,6 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         const std::uint8_t rowA = rel_row(pool, actorId);
         if (rowA >= kRelFactionCount) continue;
 
-        // Жертва (опционально) — её строка нужна и гейту «враг свидетеля»,
-        // и множителю «своя жертва».
         const NpcHandle victimHandle = record_of(ev.what.object);
         const NpcId victim = npc_handle_id(victimHandle);
         const bool hasVictim = victimHandle != kInvalidHandle && pool.handle_owns_row(victimHandle);

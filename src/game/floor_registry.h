@@ -6,13 +6,11 @@
 
 namespace giga::game {
 
-// Dense handle indexing residency tables directly without a divide.
 using ModuleId = std::uint16_t;
 inline constexpr ModuleId kInvalidModule = 0xFFFFu;
 
 inline constexpr int kMinFloor = -127;
 inline constexpr int kMaxFloor = 127;
-// 255
 inline constexpr int kFloorSlots = kMaxFloor - kMinFloor + 1;
 
 inline constexpr int kMaxModules = 256;

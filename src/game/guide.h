@@ -22,7 +22,6 @@ inline constexpr float kSteerMinBearing2 = 1e-10f;
 struct SteerGround {
     // nullptr — мира не дали, сторожить нечего
     const MacroGrid* grid = nullptr;
-    // низ фрейма
     CellStep down{};
     // безвредная высота, субвокселей
     int dropLayers = 0;
@@ -68,19 +67,15 @@ SteerStep steer_to_zone(const ZoneNav& zones, const GravityFrame& gf,
                         const vec3& half, int cx, int cy, int cz, RoomId from,
                         RoomId target, bool climbs, std::uint8_t drop = kDropSafe);
 
-// КАК ДОЙТИ — три способа, и только они (довод о четырёх видах канона — в
-// шапке файла). `None` = заявки нет; стоит нулём не для красоты, см. ранг.
 enum class TargetKind : std::uint8_t {
     None = 0,
     // стоять: владеемый ноль в плоскости ходьбы
     Hold,
-    // идти в зону: нав по зонам даёт шаг
     Zone,
     // идти по пеленгу: заявитель построил вектор сам
     Dir,
     Count
 };
-
 
 struct Target {
     // Dir: пеленг (ненормированный)
@@ -141,7 +136,6 @@ struct SteerProgress {
 };
 GIGA_ROW(giga::game::SteerProgress);
 
-// Маска отказов — байт: рангов восемь, вместе с «заявки нет».
 static_assert(kSteerRankCount <= 8, "маска отказов дозора — один байт");
 static_assert(SteerRank::Walk < SteerRank::Noise && SteerRank::Noise < SteerRank::Chase &&
                   SteerRank::Chase < SteerRank::Flee &&

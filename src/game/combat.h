@@ -28,7 +28,6 @@
 #include "world/materials.h"
 
 namespace giga {
-// world/destruct.h — слив предложения карва
 struct CarveScratch;
 struct CarveResult;
 template <typename T>
@@ -37,8 +36,6 @@ class SubField;
 
 namespace giga::game {
 
-// Строка таблицы пропов ([prop_table.h]) — forward: заголовок минимален,
-// enum с явным подлежащим типом декларируется без включения таблицы.
 enum class PropId : std::uint16_t;
 struct CarveProposalQueue;
 
@@ -224,7 +221,6 @@ CarveApplied apply_carve_proposal(World& w, const CarveProposal& pr,
                                   CarveScratch& scratch, CarveResult& res,
                                   std::vector<std::uint32_t>& matterDirty,
                                   ParticleBurstQueue* particles);
-
 
 std::uint32_t charge_step(Registry& reg, NpcPool& pool, LevelStack& stack,
                           LayerId layer, std::uint64_t tick,

@@ -23,11 +23,8 @@ namespace giga::game {
 inline constexpr float kWaterBarsPerShift = 3.0f;
 inline constexpr float kFoodBarsPerShift = 2.0f;
 inline constexpr float kSleepBarsPerShift = 1.0f;
-// 0.0954
 inline constexpr float kFoodDrainPerSec = kNeedMax * kFoodBarsPerShift / kShiftSeconds;
-// 0.1431
 inline constexpr float kWaterDrainPerSec = kNeedMax * kWaterBarsPerShift / kShiftSeconds;
-// 0.0477
 inline constexpr float kSleepDrainPerSec = kNeedMax * kSleepBarsPerShift / kShiftSeconds;
 static_assert(kWaterDrainPerSec > kFoodDrainPerSec,
               "water must run out before food — that ordering IS the design");
@@ -51,8 +48,6 @@ struct NeedsFlow {
     float overload = 0.0f;
 };
 
-// Starting values, randomised per body (`names.ts:316-318`). The spread is the
-// point: the body you wake up in decides how long your first trip can be.
 inline constexpr float kStartFoodLo  = 70.0f, kStartFoodHi  = 100.0f;
 inline constexpr float kStartWaterLo = 70.0f, kStartWaterHi = 100.0f;
 inline constexpr float kStartSleepLo = 60.0f, kStartSleepHi = 100.0f;
@@ -62,16 +57,11 @@ static_assert(kStartSleepLo < kStartFoodLo, "sleep must start lower than food");
 
 // Середина 90–150 с, за которые находят и выпивают бутылку
 inline constexpr float kNeedWarnLeadSec = 120.0f;
-// 11.4
 inline constexpr float kFoodWarnAt  = kFoodDrainPerSec  * kNeedWarnLeadSec;
-// 17.2
 inline constexpr float kWaterWarnAt = kWaterDrainPerSec * kNeedWarnLeadSec;
-//  5.7
 inline constexpr float kSleepWarnAt = kSleepDrainPerSec * kNeedWarnLeadSec;
 // Давление растёт темпом траты своего запаса (вода → моча, еда → кал), пока запас не пуст
-// 82.8
 inline constexpr float kPeeWarnAt = kNeedMax - kWaterDrainPerSec * kNeedWarnLeadSec;
-// 88.6
 inline constexpr float kPooWarnAt = kNeedMax - kFoodDrainPerSec * kNeedWarnLeadSec;
 
 // За последним каналом; каст законен — enum на uint8_t вмещает любой байт
@@ -83,7 +73,6 @@ inline constexpr float kResidentPhaseMaxSec =
 static_assert(kStartWaterLo - kWaterDrainPerSec * kResidentPhaseMaxSec > 0.0f,
               "a resident must never be born already dehydrating");
 
-// One byte answers the HUD, the warning line and the damage sum at once.
 enum NeedBit : std::uint8_t {
     NeedFood  = 1u << 0,
     NeedWater = 1u << 1,

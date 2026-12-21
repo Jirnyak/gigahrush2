@@ -23,14 +23,12 @@ inline float shader_wrap_delta(float a, float b, float L) {
     return d - L * std::floor((d + L * 0.5f) / L);
 }
 
-// (лампа, клетка света, вклад) — сырая пара бейка до транспонирования.
 struct LampCellHit {
     std::uint32_t cell;
     std::uint32_t lamp;
     float score;
 };
 
-// Скретч лучевого бейка одной лампы; буферы переиспользуются воркером.
 struct RayScratch {
     // бокс клеток светосетки: прямая видимость
     std::vector<std::uint8_t> reached;

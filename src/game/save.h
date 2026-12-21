@@ -44,14 +44,10 @@ inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
 inline constexpr std::uint32_t kSaveVersion = 83u;
 
-
 enum class SaveError : std::uint8_t {
     None = 0,
-    // buffer ends before the format does
     TooShort,
-    // not a gigahrush2 save at all
     BadMagic,
-    // a different kSaveVersion wrote it
     BadVersion,
     // data/items.csv changed row count  (the weak check)
     ItemCountMismatch,
@@ -65,7 +61,6 @@ enum class SaveError : std::uint8_t {
     LayoutMismatch,
     // declared payload length disagrees with its own contents
     SizeMismatch,
-    // payload corrupt
     BadChecksum,
     ModuleChanged,
     RowTableChanged,
@@ -75,9 +70,7 @@ enum class SaveError : std::uint8_t {
 const char* save_error_text(SaveError e);
 
 struct SaveHeader {
-    //  0
     std::uint32_t magic = 0;
-    //  4
     std::uint32_t version = 0;
     //  8  giga::kSimHz at write time; advisory
     std::uint32_t tickHz = 0;
@@ -99,20 +92,15 @@ struct SaveHeader {
     std::uint16_t needsBytes = 0;
     // 38  sizeof(Inventory)
     std::uint16_t invBytes = 0;
-    // 40
     std::uint32_t payloadBytes = 0;
     // 44  CRC-32 of every byte after the header
     std::uint32_t payloadCrc = 0;
     // Счётчик в шапке, а не в секции: длина payload обязана сойтись до чтения тела
-    // 48
     std::uint32_t factCount = 0;
     // 52  effects/perks/quests/craft_axes/actions/verbs ids
     std::uint32_t rowFingerprint = 0;
-    // 56
     std::uint32_t macroBytes = 0;
-    // 60
     std::uint32_t instanceCount = 0;
-    // 64
     std::uint32_t desireCount = 0;
     // 68 — строк журнала повторов триггеров
     std::uint32_t journalCount = 0;
@@ -123,10 +111,8 @@ inline constexpr std::size_t kSaveHeaderWire = 72;
 inline constexpr std::size_t kLedgerWire = 4;
 inline constexpr std::size_t kInventoryWire = static_cast<std::size_t>(kInvSlots) * (4 + 2 + 2);
 inline constexpr std::size_t kFastTravelWire = 32;
-// 559
 inline constexpr std::size_t kCorpseRecWire = 2 + 36 + 2 + 7 + kInventoryWire;
 // 2 (floor) + 3 * 12 (pos/half/colour) + 3 * 4 (масса и контакт) + 1 (сфера) = 51
-// 51
 inline constexpr std::size_t kDebrisRecWire = 2 + 36 + 12 + 1;
 // сид u32, тик u64, этаж i32, место ввода u32
 inline constexpr std::size_t kPassportWire = 4 + 8 + 4 + 4;
@@ -176,13 +162,10 @@ struct DebrisRecord {
 };
 
 struct CorpseRecord {
-    // signed floor label, same convention as the key
     std::int16_t floor = 0;
     // exact resting position, not a cell
     vec3 pos{};
-    // the darkened body tint finalize computed
     vec3 colour{};
-    // the flattened silhouette
     vec3 half{};
     // MobKind, or 0xFF for an NPC's body
     std::uint8_t mobKind = 0xFF;
@@ -201,7 +184,6 @@ inline constexpr std::uint8_t kPropRecHasContainer = 1u << 2;
 inline constexpr std::uint8_t kPropRecLootPending = 1u << 3;
 
 struct PropRecord {
-    // строка props.csv (PropId)
     std::uint16_t propId = 0;
     // kPropRec*
     std::uint8_t flags = 0;
@@ -268,11 +250,8 @@ struct FloorEntityState {
 // Проводные ширины записей. Якорь: клетка 3×u8 (макро-координаты — байты по
 // построению) + субвоксель 3×u8 + грань u8 = 7.
 inline constexpr std::size_t kPropRecWire =
-    // 51
     2 + 1 + 12 + 16 + 1 + 7 + 4 + 2 + 2 + 4;
-// 514
 inline constexpr std::size_t kPropRecContainerWire = 1 + 1 + kInventoryWire;
-// 36
 inline constexpr std::size_t kPickupRecWire = 4 + 2 + 2 + 12 + 16;
 inline constexpr std::size_t kMobBodyWire = 2 + 2 + 12;
 inline constexpr std::size_t kResidentBodyWire = 4 + 12 + 12;
@@ -280,7 +259,6 @@ inline constexpr std::size_t kResidentBodyWire = 4 + 12 + 12;
 struct FloorModuleKey {
     // FloorKind
     std::uint8_t kind = 0;
-    // сид модуля (FloorModule.seed)
     std::uint32_t seed = 0;
     // module_gen_version(kind)
     std::uint32_t genVersion = 0;
@@ -337,13 +315,11 @@ inline constexpr std::uint8_t kArrivalCoord = 3;
 // Не меньше kFloorSlots: ход монотонен, каждую метку проходит не больше раза
 inline constexpr int kMaxLoadHops = 255;
 
-
 inline constexpr int kPlaceRadius = 8;
 
 // (2·24+1)³ = 117 649 клеток — уже в 24 раза больше 17³ по умолчанию
 inline constexpr int kPlaceRadiusMax = 24;
 
-// Where a body may actually stand, and how far that is from where it was asked to.
 struct PlacedCell {
     std::uint8_t cx = 0;
     std::uint8_t cy = 0;
@@ -354,15 +330,12 @@ struct PlacedCell {
     bool ok = false;
     // the requested cell was solid; this is a substitute
     bool moved = false;
-    // something solid under the feet (see below)
     bool supported = false;
 };
 
 void macro_cell_of(const vec3& pos, std::uint8_t& cx, std::uint8_t& cy,
                    std::uint8_t& cz);
 
-// The world-space centre of a macro cell — exactly where `embody` places a body standing
-// in it ([embody.cpp]), so a placed body and an embodied one are in the same place.
 vec3 macro_cell_centre(std::uint8_t cx, std::uint8_t cy, std::uint8_t cz);
 
 PlacedCell place_body_at_cell(Registry& reg, const World& world, Entity body,

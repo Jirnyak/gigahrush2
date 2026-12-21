@@ -17,8 +17,6 @@ struct PhysicsParams {
 std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                            const PhysicsParams& params = {});
 
-// True if the AABB centered at `pos` overlaps any solid sub-voxel in `world`.
-// Exposed for tests and for gameplay queries (line-of-fire, placement checks).
 bool aabb_overlaps_solid(const class World& world, vec3 pos, vec3 half);
 
 struct StandProbe {

@@ -25,7 +25,6 @@
 
 namespace giga::game {
 
-// ЕДИНСТВЕННЫЙ ЧИТАТЕЛЬ ЗАСЛОНЕНИЯ В ВОСПРИЯТИИ. Довод за дверь — в заголовке.
 bool sight_blocked(const MacroGrid& grid, const vec3& eye, const vec3& at) {
     return sight_transmittance(grid, nullptr, eye, at) <= 0.0f;
 }
@@ -87,12 +86,9 @@ bool foe_pair(const NpcPool& pool, const FoeMasks& foes,
         if (otherIsMob) return false;
         return mob_hostile_to(pool, otherId);
     }
-    // монстр враждебен любому телу с тождеством
     if (otherIsMob) return true;
     return bodies_foes(foes, pool, selfId, otherId);
 }
-
-
 
 vec3 eye_of(const Registry& reg, Entity e, const vec3& pos,
             const GravityFrame& gf) {
@@ -158,7 +154,6 @@ std::uint16_t foe_sides(const Registry& reg, const NpcPool& pool, const FoeMasks
     }
     return sides;
 }
-
 
 void collect_witness_deeds(const Registry& reg, const EventBus& bus, LayerId layer,
                            std::uint64_t tick, std::vector<WitnessDeed>& out) {

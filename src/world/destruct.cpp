@@ -23,7 +23,6 @@ inline std::uint32_t pack_key(std::uint32_t ci, std::uint32_t bit) {
 struct SubCoord {
     // macro cell, canonical range
     int cx, cy, cz;
-    // sub-voxel inside the cell
     int sx, sy, sz;
 };
 
@@ -316,7 +315,6 @@ std::uint32_t cell_partition(const World& w, const SubField<CellType>* mats,
                 }
             if (seedW < 0) break;
             for (int wi = 0; wi < 8; ++wi) comp[wi] = 0;
-            // низший бит
             comp[seedW] = rest[seedW] & (~rest[seedW] + 1);
             while (comp_grow(comp, sw)) {
             }
@@ -468,7 +466,6 @@ void convert_nodes(World& w, SubField<CellType>*& mats, CarveScratch& s,
     for (const std::uint32_t node : s.nodeQueue) {
         const std::uint32_t ci = node >> 8;
         const bool cellShielded = w.masks().shielded_cell(ci);
-        // кэш-хит
         const std::uint32_t e = cell_partition(w, mats, s, ci);
         const std::uint32_t base = (s.partFirst[e] + (node & 255u)) * 8;
         bool wrote = false;
@@ -579,7 +576,6 @@ void judge_cells(World& w, SubField<CellType>*& mats,
     }
 }
 
-
 void finalize_dirty(CarveResult& out) {
     std::sort(out.dirtyCells.begin(), out.dirtyCells.end());
     out.dirtyCells.erase(
@@ -671,7 +667,6 @@ std::uint32_t carve_hash(std::uint32_t seed, std::uint32_t cell,
 bool carve_roll(std::uint32_t h, std::uint16_t power, std::uint16_t hardness) {
     if (power == 0) return false;
     if (hardness == 0) return true;
-    // Ниже предела выносливости — ничего (вывод доли у kCarveEnduranceInv).
     if (static_cast<std::uint32_t>(power) * kCarveEnduranceInv < hardness)
         return false;
     // P(remove) = min(1, power / hardness), decided against a 16-bit slice of
@@ -1102,7 +1097,6 @@ void collect_mobile_support_cells(const World& w,
                                   std::vector<std::uint32_t>& out) {
     out.clear();
     const SubField<CellType>* mats = w.cached_sub_material();
-    // Плоский битсет пометок: клетка + 6 соседей, дубли гасятся даром.
     static_assert(kMacroCells % 64 == 0, "битсет пометок словами");
     std::vector<std::uint64_t> marked(kMacroCells / 64, 0);
     auto mark = [&](int x, int y, int z) {
@@ -1189,7 +1183,6 @@ std::uint32_t g_bigConvertBudget = [] {
 }();
 
 struct BigCourt {
-    // Очередь дел (A): кольцо на векторе + дедуп-битсет по клеткам.
     std::vector<std::uint32_t> pending;
     std::size_t pendingHead = 0;
     std::vector<std::uint64_t> pendingBits =
@@ -1229,7 +1222,6 @@ BigCourt g_bigCourt;
 int big_probe(BigCourt& c, std::uint32_t node, std::uint32_t offIdx,
               std::uint32_t* seenOffIdx) {
     if ((c.vUsed.size() + 1) * 2 > c.vKey.size()) {
-        // Перехэш ростом ×2 (тот же приём, что part_cache_grow).
         std::vector<std::uint32_t> keys, vals;
         keys.reserve(c.vUsed.size());
         vals.reserve(c.vUsed.size());
@@ -1325,10 +1317,8 @@ void big_judge_enqueue(std::uint32_t cell) {
     BigCourt& c = g_bigCourt;
     if (cell >= kMacroCells) return;
     const std::uint64_t bit = 1ull << (cell & 63u);
-    // уже в очереди/деле
     if (c.pendingBits[cell >> 6] & bit) return;
     if (c.acqEpoch == g_supportGen && (c.acqBits[cell >> 6] & bit))
-        // регион оправдан при этом же поколении опоры
         return;
     c.pendingBits[cell >> 6] |= bit;
     c.pending.push_back(cell);
@@ -1359,7 +1349,6 @@ void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut) {
     SubField<CellType>* mats = w.cached_sub_material();
 
     if (c.phase == 0) {
-        // Взять следующее дело.
         while (c.pendingHead < c.pending.size()) {
             c.seedCell = c.pending[c.pendingHead++];
             c.pendingBits[c.seedCell >> 6] &=
@@ -1379,7 +1368,6 @@ void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut) {
     }
 
     if (c.phase == 1) {
-        // Порция флуда.
         std::uint32_t budget = g_bigFloodBudget;
         while (budget-- > 0 && c.head < c.queue.size()) {
             const std::uint32_t node = c.queue[c.head];
@@ -1442,16 +1430,13 @@ void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut) {
                 }
             }
         }
-        // порция кончилась — дособерём
         if (c.head < c.queue.size()) return;
-        // Дособрали: валидация грязи (big-judge.md C).
         if (g_supportGen != c.genAtStart) {
             if (!c.retried) {
                 c.retried = true;
                 if (!big_open_case(w, mats)) big_close_case(false);
                 return;
             }
-            // Дважды грязно — в хвост очереди, судить позже.
             big_close_case(false);
             big_judge_enqueue(c.seedCell);
             return;

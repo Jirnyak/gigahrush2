@@ -152,8 +152,6 @@ struct ZoneDist {
                    ? static_cast<std::uint16_t>(kZoneUnreachable - 1u)
                    : static_cast<std::uint16_t>(est);
     }
-    // ОЗУ по капу — печатать вслух на бейке: «бейк без замера прячет свою
-    // регрессию».
     std::size_t bytes() const {
         return sectorOf.size() * sizeof(std::uint16_t) +
                localIdx.size() * sizeof(std::uint16_t) +

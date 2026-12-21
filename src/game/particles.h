@@ -22,11 +22,9 @@ struct ParticleBurst {
     vec3 dir{};
     // ParticleKind ordinal (CSV row — the ABI)
     std::uint8_t kind = 0;
-    // particles to emit
     std::uint8_t count = 0;
     // tint source for colorFromMaterial rows
     std::uint16_t matId = 0;
-    // deterministic jitter stream
     std::uint32_t seed = 0;
 };
 static_assert(std::is_trivially_copyable_v<ParticleBurst>,

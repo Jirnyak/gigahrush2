@@ -50,7 +50,6 @@ std::size_t open_frontier_cube(World& w, std::uint32_t ci,
 struct FloorFrontierStats {
     // клеток с подвижной материей (не полная статика)
     std::size_t sources = 0;
-    // страниц раскрыто
     std::size_t pages = 0;
     double ms = 0.0;
 };
@@ -72,15 +71,12 @@ static_assert(kHoldGridCells == 4096u, "держ-решётка 16^3 = 4096 ба
 inline constexpr std::size_t kCollapseCellsPerSubstep = 2048u;
 
 struct PageCollapseStats {
-    // клеток пройдено курсором
     std::size_t scanned = 0;
     // пропущено по держ-решётке 16³
     std::size_t heldSkipped = 0;
-    // схлопнуто однородных страниц sub_material
     std::size_t matCollapsed = 0;
 };
 
-// Индекс блока 8³ в держ-решётке 16³ для клетки `ci`.
 inline std::size_t hold_block_of_cell(std::size_t ci) {
     const std::size_t d = static_cast<std::size_t>(kMacroDim);
     const std::size_t sd = static_cast<std::size_t>(kSubDim);

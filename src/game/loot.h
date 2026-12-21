@@ -36,9 +36,7 @@ std::uint32_t loot_direct(Registry& reg, NpcPool& pool, LayerId layer,
 struct PickupTakeResult {
     // рубли ценности подобранного (HUD)
     std::int32_t gained = 0;
-    // сколько единиц легло в инвентарь
     std::uint16_t placed = 0;
-    // пикап забран целиком и уничтожен
     bool destroyed = false;
 };
 PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,

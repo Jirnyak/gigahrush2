@@ -13,8 +13,6 @@
 
 namespace giga {
 
-// A dense 128^3 array of T. Toroidal accessors mirror the macro grid so field
-// coordinates and cell coordinates always line up.
 template <class T>
 class Field {
 public:
@@ -43,7 +41,6 @@ inline TypeTag type_tag() {
     return &id;
 }
 
-// Type-erased ownership so fields of different T live in one registry.
 class FieldRegistry {
 public:
     // Fetch an existing field or create it (initialized to `init`). Returns a
@@ -81,8 +78,6 @@ public:
         if (it->second->tag != type_tag<T>()) return nullptr;
         return static_cast<Field<T>*>(it->second->ptr);
     }
-    // Const twin, mirroring SubFieldRegistry — read-only consumers (the GPU
-    // voxel mirror) take a const World&.
     template <class T>
     const Field<T>* find(const std::string& name) const {
         auto it = fields_.find(name);

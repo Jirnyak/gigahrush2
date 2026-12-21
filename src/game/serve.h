@@ -24,7 +24,6 @@ class EventBus;
 struct ServeTick {
     // тел держит открытое окно деяния
     std::uint32_t holding = 0;
-    // деяний начато этим тиком
     std::uint32_t began = 0;
     // окон отдало ВСЁ (последний квант потока)
     std::uint32_t applied = 0;
@@ -39,12 +38,10 @@ struct ServeTick {
     // начато над ПРЕДМЕТОМ СВОЕЙ СУМКИ (взят)
     std::uint32_t bag = 0;
     std::uint32_t puddles = 0;
-    // чем именно начинали
     std::uint32_t byVerb[kVerbCount] = {};
     float reliefSum = 0.0f;
 };
 
-// Контекст шва: те же четыре вещи, что у любого прохода игрового слоя.
 struct ServeCtx {
     Registry& reg;
     NpcPool& pool;
@@ -57,8 +54,6 @@ struct ServeCtx {
     std::vector<std::uint32_t>* excreted = nullptr;
 };
 
-// ПОЧЕМУ ДВЕРЬ ОТКАЗАЛА — значением, а не тишиной: человеку нужна строка
-// («не хочется» и «здесь нечем» — разные ответы), прибору — счётчик.
 enum class ServeRefusal : std::uint8_t {
     // окно открыто
     None = 0,

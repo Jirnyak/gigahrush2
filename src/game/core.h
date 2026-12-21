@@ -133,7 +133,6 @@ struct GeomEcho {
     std::uint32_t count = 0;
 };
 
-// оболочке: что снял один карв боя — пыль и обломки рисует она
 struct CarveEcho {
     CarveProposal proposal{};
     CarveApplied applied{};

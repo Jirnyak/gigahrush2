@@ -16,8 +16,6 @@ namespace giga {
 
 namespace {
 
-// Total voxels per axis across the whole world (wraps as a torus).
-
 int floor_div(float v, float s) {
     return static_cast<int>(std::floor(v / s));
 }
@@ -144,7 +142,6 @@ vec3 stand_centre(const World& world, vec3 foot, vec3 half) {
 
 int support_gap_sub(const MacroGrid& grid, CellStep down, vec3 centre,
                     vec3 half, int maxLayers) {
-    // падать некуда
     if (!frame_has_down(down)) return 0;
     constexpr int kAxisSub = kMacroDim * kSubDim;
     const int limit = std::min(maxLayers, kAxisSub - 1);
@@ -154,7 +151,6 @@ int support_gap_sub(const MacroGrid& grid, CellStep down, vec3 centre,
 }
 
 int support_gap_sub(const World& world, vec3 centre, vec3 half) {
-    // вся ось тора в субвокселях
     constexpr int kAxisSub = kMacroDim * kSubDim;
     return support_gap_sub(world.grid(), world_down(world, centre),
                            centre, half, kAxisSub - 1);
@@ -181,8 +177,6 @@ bool sweep_axis(const World& w, vec3& pos, vec3 half, int comp, float delta) {
             (step == numSteps) ? delta : (static_cast<float>(step) * stepDelta);
         *p = old + tCurr;
         if (aabb_overlaps_solid(w, pos, half)) {
-            // Collided: binary-search back to the last non-overlapping position
-            // so the box rests flush against the sub-voxel surface.
             float lo = static_cast<float>(step - 1) * stepDelta, hi = tCurr;
             for (int i = 0; i < 12; ++i) {
                 const float mid = 0.5f * (lo + hi);
@@ -573,6 +567,5 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
     }
     return nonFinite;
 }
-
 
 }

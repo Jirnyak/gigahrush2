@@ -67,13 +67,10 @@ struct FloorMasks {
         shieldSub_.resize(out);
     }
 
-    // Есть ли в клетке хоть один щит-бит — O(1), горячий отсев карва.
     bool shielded_cell(std::size_t ci) const {
         return ((shieldCellBits_[ci >> 6] >> (ci & 63u)) & 1u) != 0u;
     }
 
-    // Защищён ли АТОМ. Дешёвый промах по клеточному кэшу; bsearch — только
-    // в клетках со щитом (лифтовые столбы и т.п., доли процента мира).
     bool shielded(std::size_t ci, int bit) const {
         if (!shielded_cell(ci)) return false;
         const auto it = std::lower_bound(

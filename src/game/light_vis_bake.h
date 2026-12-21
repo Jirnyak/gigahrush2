@@ -13,7 +13,6 @@
 
 namespace giga::game {
 
-// 64
 inline constexpr int kLightVisDim = kMacroDim / 2;
 inline constexpr std::size_t kLightVisCells =
     static_cast<std::size_t>(kLightVisDim) * kLightVisDim * kLightVisDim;
@@ -104,8 +103,6 @@ void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
                            std::uint32_t slots, LightVisBake& out, int threads = 0,
                            const std::atomic<bool>* cancel = nullptr);
 
-// FNV-1a содержимого клеток — пин воспроизводимости (GIGA_LIGHT_VIS_PIN,
-// образец GIGA_VERLET_PIN).
 std::uint64_t light_vis_fnv(const LightVisBake& b);
 
 std::uint64_t light_vis_cache_key(const MacroGrid& grid,

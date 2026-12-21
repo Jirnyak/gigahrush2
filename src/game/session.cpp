@@ -14,7 +14,6 @@ namespace giga::game {
 
 namespace {
 
-// Upper bound for single-shot AI completion in legacy dialogue mode
 constexpr std::uint32_t kAutoAiTurnGuard = 64;
 
 const ProgramModule& module_of(const Session& s) {

@@ -15,14 +15,11 @@ namespace giga::game {
 
 namespace {
 
-
 struct WalkCell { int x, y, z; };
 
 int cell_axis(const WalkCell& c, int axis) {
     return axis == 0 ? c.x : axis == 1 ? c.y : c.z;
 }
-// One WRAPPED step along a world axis: the torus wraps all three, so no caller
-// keeps an out-of-range coordinate around.
 WalkCell stepped(const WalkCell& c, int axis, int d) {
     WalkCell r = c;
     if (axis == 0) r.x = wrap_macro(r.x + d);
@@ -58,14 +55,10 @@ bool is_air(const MacroGrid& g, const WalkCell& c) {
     return g.cell(c.x, c.y, c.z) == kCellAir;
 }
 
-// Can a hanging thing live in this cell? Air, ceiling on the UP side, air on
-// the DOWN side — the wire/cloth candidate test.
 bool hug_ok(const MacroGrid& g, const GravityFrame& f, const WalkCell& c) {
     return is_air(g, c) && !is_air(g, stepped(c, f.axis, f.upSign)) &&
            is_air(g, stepped(c, f.axis, -f.upSign));
 }
-
-
 
 float ceiling_face(const MacroGrid& g, const GravityFrame& f, const WalkCell& c,
                    bool centreOnly) {
@@ -78,13 +71,6 @@ float ceiling_face(const MacroGrid& g, const GravityFrame& f, const WalkCell& c,
     return static_cast<float>(cell_axis(cc, f.axis)) * kCellSize +
            static_cast<float>(edge) * (kCellSize / static_cast<float>(kSubDim));
 }
-
-
-
-
-
-
-
 
 constexpr int kPipeCellBudget = 3000;
 constexpr int kPipeOutlets = 700;
@@ -125,8 +111,6 @@ bool can_hug(const MacroGrid& g, const WalkCell& c, int face) {
     return g.mask(anchor.x, anchor.y, anchor.z).face_layer(ax, dr, true) >= 0;
 }
 
-// The world point a pipe sits at inside `c` on `face`: cell centre on the two
-// free axes, the REAL surface plus a radius on the third.
 vec3 pipe_point(const MacroGrid& g, const WalkCell& c, int face) {
     const int ax = anchor_face_axis(static_cast<std::uint8_t>(face));
     const int dr = anchor_face_dir(static_cast<std::uint8_t>(face));
@@ -240,7 +224,6 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
             const WalkCell c = cell_of(ci);
             const int fax = anchor_face_axis(static_cast<std::uint8_t>(face));
             auto relax = [&](std::size_t ns, std::uint32_t cost, int axis) {
-                // not a place a pipe fits
                 if (net[ns].pred == -2) return;
                 const std::uint32_t nd = d + cost;
                 if (nd >= 0xFFFFu || nd >= dist[ns]) return;
@@ -249,7 +232,6 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
                 net[ns].axis = static_cast<std::uint8_t>(axis);
                 bucket[nd % kBuckets].push_back(static_cast<std::uint32_t>(ns));
             };
-            // (a) along the surface
             for (int axis = 0; axis < 3; ++axis) {
                 if (axis == fax) continue;
                 for (int sgn = -1; sgn <= 1; sgn += 2) {
@@ -258,7 +240,6 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
                           kStraightCost, axis);
                 }
             }
-            // (b) around a corner, same cell — the expensive move
             for (int fi = 0; fi < kFaces; ++fi) {
                 const int other = faceOrder[fi];
                 if (other == face) continue;
@@ -280,12 +261,10 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
         const std::uint32_t h = hash_u32(fseed ^ 0x5BD1E995u ^
                                          (static_cast<std::uint32_t>(o) * 0x9E3779B9u));
         std::int32_t cur = static_cast<std::int32_t>(nodes[h % nodes.size()]);
-        // the mains never reached it
         if (net[cur].pred == -3) continue;
         path.clear();
         while (!net[cur].inNet && static_cast<int>(path.size()) < kPipeMaxRun) {
             path.push_back(cur);
-            // reached the plant
             if (net[cur].pred < 0) break;
             cur = net[cur].pred;
         }
@@ -323,7 +302,6 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
         const WalkCell an = face_anchor(c, face);
         const float d = 2.0f * kPipeRadius;
 
-        // The neighbourhood: which of the four in-surface directions carry pipe.
         struct Link { int axis; int sgn; };
         Link link[4];
         int links = 0;
@@ -396,7 +374,6 @@ void bake_pipes(const World& w, const GravityFrame& f, std::uint32_t fseed,
         if (straight) {
             emit_pipe(link[0].axis, kCellSize + 0.1f, a);
         } else {
-            // Half a cell toward each neighbour, from this cell's own centre.
             for (int i = 0; i < links; ++i) {
                 vec3 pos = a;
                 vec_add(pos, link[i].axis,
@@ -460,7 +437,6 @@ void bake_wires(const World& w, const GravityFrame& f, std::uint32_t fseed,
                          static_cast<int>((h >> 21) %
                                           (kWireSpanMax - kWireSpanMin + 1u));
         const int spanAxis = ((h >> 27) & 1u) ? f.tanA : f.tanB;
-        // unwrapped: see offset()
         const WalkCell c1 = offset(c0, spanAxis, span);
         if (!hug_ok(g, f, c0)) continue;
         if (!hug_ok(g, f, c1)) continue;
@@ -503,9 +479,7 @@ void bake_wires(const World& w, const GravityFrame& f, std::uint32_t fseed,
 
 // draws over the whole floor
 constexpr int kClothTries = 6000;
-// across, metres
 constexpr float kClothWidthM = 1.8f;
-// hang, metres
 constexpr float kClothDropM = 1.6f;
 
 void bake_cloths(const World& w, const GravityFrame& f, std::uint32_t fseed,
@@ -518,12 +492,10 @@ void bake_cloths(const World& w, const GravityFrame& f, std::uint32_t fseed,
                           static_cast<int>((h >> 7) & 127u),
                           static_cast<int>((h >> 14) & 127u)};
         const int spanAxis = ((h >> 27) & 1u) ? f.tanA : f.tanB;
-        // unwrapped: see offset()
         const WalkCell c1 = offset(c0, spanAxis, 1);
         // Density roll: curtains are an accent, not a jungle — wires own the
         // ceilings, a sheet appears roughly once per eight candidate spots.
         if (((h >> 21) & 7u) != 0u) continue;
-        // Both top-corner cells and the span between them under real ceiling.
         if (!hug_ok(g, f, c0)) continue;
         if (!hug_ok(g, f, c1)) continue;
         const float face0 = ceiling_face(g, f, c0, true);
@@ -592,7 +564,6 @@ void antourage_detach_step(const World& w, std::vector<DetachedPiece>& pieces,
     for (std::size_t i = 0; i < pieces.size();) {
         DetachedPiece& d = pieces[i];
         d.life -= dt;
-        // spent: swap-erase keeps the array dense
         if (d.life <= 0.0f) {
             d = pieces.back();
             pieces.pop_back();
@@ -781,9 +752,7 @@ std::uint8_t wire_live_pins(const WireChain& c) {
 
 std::uint32_t cloth_live_pins(const ClothSheet& s) {
     std::uint32_t m = s.pinMask;
-    // 0x0F
     constexpr std::uint32_t kLeft = (1u << (kClothW / 2)) - 1u;
-    // 0xF0
     constexpr std::uint32_t kRight = ((1u << kClothW) - 1u) & ~kLeft;
     if ((s.loose & kLooseA0) != 0) m &= ~kLeft;
     if ((s.loose & kLooseA1) != 0) m &= ~kRight;

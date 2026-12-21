@@ -5,14 +5,10 @@
 
 namespace giga {
 
-// Nodes per axis, and the total node count.
 inline constexpr int kLatticeDim = 4;
-// 64
 inline constexpr int kLatticeCount = kLatticeDim * kLatticeDim * kLatticeDim;
 
-// 32
 inline constexpr int kLatticeSpacing = kMacroDim / kLatticeDim;
-// 16
 inline constexpr int kLatticeHalf = kLatticeSpacing / 2;
 
 static_assert(kMacroDim % kLatticeDim == 0,

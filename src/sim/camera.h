@@ -27,7 +27,6 @@ Entity camera_seat(Registry& reg, Entity to, std::uint8_t node);
 
 CameraMatrices compute_camera(const Registry& reg, float aspect);
 
-// Пара глаз — левый и правый, разведённые на базу стерео.
 struct StereoCameraMatrices {
     CameraMatrices left;
     CameraMatrices right;
@@ -44,7 +43,6 @@ inline constexpr float kMaxIpd = 0.078f;
 StereoCameraMatrices compute_stereo_camera(const Registry& reg, float eyeAspect,
                                            float ipd = kDefaultIpd);
 
-// Forward direction from yaw/pitch in the given GravityFrame (right-handed).
 vec3 camera_forward(float yaw, float pitch, const GravityFrame& frame);
 
 struct LookAngles {

@@ -22,7 +22,6 @@ struct FloorPlaceCtx {
     // комнаты УЖЕ объявлены этим прибытием
     const FloorRooms& rooms;
     FloorKind kind;
-    // слой-слот: Transform помечается им
     LayerId layer;
     // внутриигровой номер этажа
     int number;

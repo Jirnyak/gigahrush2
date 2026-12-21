@@ -399,9 +399,6 @@ std::vector<BakedLight> bake_material_lights(const World& world,
         }
     }
 
-    // НАСЛЕДОВАНИЕ ID ЧЕРЕЗ СВЯЗНОСТЬ. Все светящиеся атомы нового бейка,
-    // отсортированные для поиска.
-
     // атом→комп
     std::vector<std::pair<std::uint32_t, std::uint32_t>> newAtoms;
     std::size_t totalNewAtoms = 0;

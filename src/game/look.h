@@ -42,7 +42,6 @@ inline bool looking_at(const vec3& fwd, float dx, float dy, float dz,
     // стою внутри — тот же закон, что у заморозки
     if (d2 < 1e-6f) return true;
     const float f2 = fwd.x * fwd.x + fwd.y * fwd.y + fwd.z * fwd.z;
-    // взгляда нет — не смотрит
     if (f2 < 1e-6f) return false;
     return (dx * fwd.x + dy * fwd.y + dz * fwd.z) /
                (std::sqrt(d2) * std::sqrt(f2)) >=

@@ -12,7 +12,6 @@ inline constexpr LayerId kInvalidLayer = 0xFFFFFFFFu;
 
 class LevelStack {
 public:
-    // Create a fresh empty layer, returning its W index.
     LayerId push_layer() {
         layers_.push_back(std::make_unique<World>());
         return static_cast<LayerId>(layers_.size() - 1);

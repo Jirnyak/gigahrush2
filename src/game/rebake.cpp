@@ -343,7 +343,6 @@ struct RebakeSection {
 };
 
 RebakeScheduler::RebakeScheduler() {
-    // max(2, hw/2) — вывод в заголовке у set_rebake_threads.
     int hw = static_cast<int>(std::thread::hardware_concurrency());
     if (hw < 1) hw = 1;
     rebakeThreads_ = hw / 2 < 2 ? 2 : hw / 2;

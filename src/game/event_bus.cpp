@@ -3,8 +3,6 @@
 namespace giga::game {
 
 void EventBus::init() {
-    // Size the ring to its fixed capacity once; index [0, kCapacity) is always
-    // valid so publish() never reallocates. size_ is the live-count high mark.
     ring_.assign(kCapacity, Event{});
     size_ = 0;
     ++epoch_;

@@ -32,13 +32,10 @@ struct GamepadAxes {
     float triggerL = 0.0f;
     // правый триггер, [0, 1]
     float triggerR = 0.0f;
-    // вертикаль полёта вверх (RB / крестовина вверх)
     bool ascend = false;
-    // вертикаль полёта вниз  (LB / крестовина вниз)
     bool descend = false;
 };
 
-// Намерение, снятое с осей за один тик.
 struct GamepadIntent {
     // вклад в движение (вперёд, вправо, вверх), каждый [-1, 1]
     vec3 wishDir{0, 0, 0};
@@ -46,9 +43,7 @@ struct GamepadIntent {
     float yawDelta = 0.0f;
     // то же для pitch
     float pitchDelta = 0.0f;
-    // левый триггер  -> ЛЕВАЯ рука  (ЛКМ, [two-hands.md])
     bool handL = false;
-    // правый триггер -> ПРАВАЯ рука (ПКМ)
     bool handR = false;
 };
 

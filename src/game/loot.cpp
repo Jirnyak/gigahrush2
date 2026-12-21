@@ -31,7 +31,6 @@
 #include "world/world.h"
 #include "world/types.h"
 
-
 namespace giga::game {
 
 namespace {
@@ -114,7 +113,6 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
         const std::uint32_t h = hash_u32(pr ^ ((k + 1u) * 0x9E3779B9u));
         std::uint64_t total = 0;
         for (const ItemId id : item_rows()) total += roll_weight(q, id, left);
-        // в остаток не влезает ничего
         if (total == 0) break;
         const std::uint64_t pick =
             ((static_cast<std::uint64_t>(h) << 32) | hash_u32(h ^ 0x5EEDu)) % total;
@@ -142,7 +140,6 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
         }
         const std::uint16_t got =
             static_cast<std::uint16_t>(cnt - inventory_give(into, it, cnt));
-        // сумка полна
         if (got == 0) break;
         const std::int64_t cost = static_cast<std::int64_t>(d.value) * got;
         left -= static_cast<std::int32_t>(cost);
@@ -473,7 +470,6 @@ std::uint32_t loot_direct(Registry& reg, NpcPool& pool, LayerId layer,
                  static_cast<long long>(spent));
     return filled;
 }
-
 
 PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
                              Entity pickup, NpcId to, std::uint64_t tick) {

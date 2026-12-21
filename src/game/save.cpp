@@ -156,7 +156,6 @@ public:
         std::memcpy(&v, &bits, sizeof(v));
     }
 
-    // Jump over `k` bytes handled out-of-band (the snapshot blob, the quest log).
     void skip(std::size_t k) {
         if (n_ - at_ < k) {
             ok_ = false;
@@ -273,7 +272,6 @@ void visit_corpse_rec(Ar& ar, R& rec) {
     visit_vec3(ar, rec.half);
     ar.u8(rec.mobKind);
     ar.u8(rec.searched);
-    // v14: входы вида
     ar.u8(rec.lookSex);
     ar.u8(rec.lookAge);
     ar.u8(rec.lookFaction);
@@ -298,7 +296,6 @@ void visit_prop_rec(Ar& ar, R& rec) {
     ar.u16(rec.propId);
     ar.u8(rec.flags);
     visit_vec3(ar, rec.pos);
-    // ориентация вещи (v15: и статики) — см. PropRecord
     ar.f32(rec.q.x);
     ar.f32(rec.q.y);
     ar.f32(rec.q.z);
@@ -1037,13 +1034,10 @@ void floor_things_by_seed(const World& world, const FloorRooms& rooms, FloorKind
     (void)gather_floor_entities(own, layer, floorNumber, out, nullptr, false);
 }
 
-// The hop ceiling must cover every label the registry can hold, or a deep travelling
-// load could stop short of the floor its own save named and report success.
 static_assert(kMaxLoadHops >= kFloorSlots,
               "kMaxLoadHops is FloorRegistry::kFloorSlots; keep them together");
 static_assert(kEmbodyCellSize == kCellSize,
               "embody and placement must agree on the size of a macro cell");
-
 
 void macro_cell_of(const vec3& pos, std::uint8_t& cx, std::uint8_t& cy,
                    std::uint8_t& cz) {
@@ -1167,7 +1161,6 @@ PlacedCell place_body_at_cell(Registry& reg, const World& world, Entity body,
     out.cy = cy;
     out.cz = cz;
     Transform* tr = reg.try_get<Transform>(body);
-    // not an embodied body; there is nothing to place
     if (!tr) return out;
 
     out = find_standable_cell(world, half_extents_of(reg, body), cx, cy, cz, radius);
@@ -1176,7 +1169,6 @@ PlacedCell place_body_at_cell(Registry& reg, const World& world, Entity body,
                      "[place] REFUSE body req=(%u,%u,%u) r=%d (no standable cell)\n",
                      static_cast<unsigned>(cx), static_cast<unsigned>(cy),
                      static_cast<unsigned>(cz), radius);
-        // refuse rather than plant a body inside a wall
         return out;
     }
     if (out.moved) {
@@ -1192,7 +1184,6 @@ PlacedCell place_body_at_cell(Registry& reg, const World& world, Entity body,
     if (Velocity* v = reg.try_get<Velocity>(body)) v->v = vec3{0.0f, 0.0f, 0.0f};
     return out;
 }
-
 
 PlacedCell place_body_safely(Registry& reg, const World& world, Entity body,
                              int radius) {
@@ -1609,7 +1600,6 @@ static std::size_t snapshot_floor(const World& w, int floorNumber,
         return out.size();
     }
 
-    // Дельта-режим (mode == 1): храним только расхождения с `*baseline`.
     wr.u8(kSnapModeDelta);
     const std::size_t deltaCountOff = out.size();
     wr.u32(0u);
@@ -1628,7 +1618,6 @@ static std::size_t snapshot_floor(const World& w, int floorNumber,
         const CellType* pgW = mats ? mats->page(ci) : nullptr;
         const CellType* pgB = bMats ? bMats->page(ci) : nullptr;
 
-        // Быстрый путь: абсолютно идентичная клетка без страниц (большинство мира).
         if (!pgW && !pgB && wType == bType && mask_eq(wMask, bMask))
             continue;
 

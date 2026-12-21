@@ -39,7 +39,6 @@ inline constexpr PresenceId kInvalidPresenceId = 0xFFFFFFFFu;
 inline constexpr std::uint32_t kMaxPresenceConsumers = 16;
 
 struct PresenceRegistration {
-    // ПОИМЁННО: попадёт в печать белого списка
     const char* name = nullptr;
     PresenceLevel level = PresenceLevel::kFull;
     PresenceClass cls = PresenceClass::kFreeze;
@@ -54,8 +53,6 @@ PresenceId presence_register(const PresenceRegistration& reg);
 
 std::uint32_t presence_budget_n(PresenceId id);
 
-// Радиус потребителя = радиус его уровня. Отдельная дверь, чтобы потребитель
-// (например отбор ламп в таблицу) мог взять ТОЛЬКО радиус, не трогая счёт.
 float presence_radius(PresenceId id);
 
 std::uint32_t presence_query(PresenceId id, const CellBins& bins,

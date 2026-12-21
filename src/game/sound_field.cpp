@@ -1227,7 +1227,6 @@ void bake_sound_field(const FloorRooms& fr, const ClearanceField& clear,
     }
 
     if (stop()) return;
-    // 8^3 bin connected components for kNoRoom corridors/shafts
     constexpr int kBinEdge = kRoomBinEdge;
     constexpr int kBinDim = kRoomBinDim;
     constexpr int kBinCells = kBinEdge * kBinEdge * kBinEdge;
@@ -1524,7 +1523,6 @@ void bake_sound_field(const FloorRooms& fr, const ClearanceField& clear,
         }
     }
 
-    // Index portals by 8^3 bin of cellA and cellB for O(1) dirty-cell lookup
     out.binPortalOffset.assign(kRoomBinCount + 1u, 0u);
     for (const SoundPortal& p : out.portals) {
         int x = 0, y = 0, z = 0;

@@ -19,7 +19,6 @@ inline constexpr int anchor_face_dir(std::uint8_t face) {
 struct SubVoxelAnchor {
     // опорная макро-клетка (128³)
     int cx = 0, cy = 0, cz = 0;
-    // субвоксель точки крепления
     std::uint8_t subX = 0, subY = 0, subZ = 0;
     // anchor_face_pack(axis, dir) = axis*2 + (dir<0): 0=X+ 1=X- 2=Y+ 3=Y- 4=Z+ 5=Z-
     std::uint8_t face = 0;
@@ -67,8 +66,6 @@ inline bool anchor_alive(const World& w, int x, int y, int z,
     return false;
 }
 
-// Проба ЗАПИСИ якоря — (u,v) выводится из её субвокселя. Единственная
-// форма вопроса для всех носителей записи (пропы, концы антуража, линки).
 inline bool anchor_alive(const World& w, const SubVoxelAnchor& a) {
     const AnchorUV uv = anchor_face_uv(a.face, a.subX, a.subY, a.subZ);
     return anchor_alive(w, a.cx, a.cy, a.cz, a.face, uv.u, uv.v);

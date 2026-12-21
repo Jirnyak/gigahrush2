@@ -26,9 +26,7 @@ struct SoundField;
 struct LightVisBake;
 struct LampTable;
 
-// Что сделал один проход свидетеля — наблюдения для HUD/тестов.
 struct WitnessTick {
-    // деяний рассмотрено
     std::uint32_t deeds = 0;
     // из них воспринято хотя бы кем-то
     std::uint32_t witnessed = 0;

@@ -9,7 +9,6 @@ namespace giga::game {
 
 inline constexpr int kInvCols = 8;
 inline constexpr int kInvRows = 8;
-// 64
 inline constexpr int kInvSlots = kInvCols * kInvRows;
 
 // Низ 16 бит — номер строки items.csv (с единицы), верх 16 — номер экземпляра; enum class не даёт обрезать
@@ -46,7 +45,6 @@ struct ItemSlot {
 };
 static_assert(sizeof(ItemSlot) == 8, "the 8-byte cell is the 512 B grid's law");
 
-// Fixed 8x8 rectangle. POD, trivially copyable — no methods that allocate.
 struct Inventory {
     ItemSlot slots[kInvSlots]{};
 

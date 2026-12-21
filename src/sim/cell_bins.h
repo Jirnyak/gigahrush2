@@ -132,7 +132,6 @@ struct CellBins {
                 out[n++] = cand;
                 std::push_heap(out, out + n, closer);
             } else if (closer(cand, out[0])) {
-                // Кандидат ближе самого дальнего из оставленных — тот уходит.
                 std::pop_heap(out, out + n, closer);
                 out[n - 1] = cand;
                 std::push_heap(out, out + n, closer);

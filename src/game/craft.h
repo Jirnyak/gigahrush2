@@ -48,9 +48,7 @@ struct CraftRecipe {
 static_assert(sizeof(CraftRecipe) == 12, "CraftRecipe must stay a tight 12-byte row");
 static_assert(std::is_trivially_copyable_v<CraftRecipe>);
 
-// in the starting set
 inline constexpr std::uint8_t kCraftKnownByDefault = 1u << 0;
-// learnable at all
 inline constexpr std::uint8_t kCraftDiscoverable   = 1u << 1;
 
 inline constexpr std::size_t kCraftRecipeCount = kItemCount;
@@ -97,19 +95,12 @@ enum class CraftFail : std::uint8_t {
     None = 0,
     // id 0, or past the end of the table
     UnknownItem,
-    // the recipe exists and you do not know it
     NotLearned,
-    // ...and you never can (nothing sets this today)
     NotDiscoverable,
-    // right recipe, wrong bench
     StationMismatch,
-    // the bank is short on at least one axis
     InsufficientMaterials,
-    // no slot and no stack with room
     InventoryFull,
-    // disassembly: nothing in that slot
     EmptySlot,
-    // disassembly: this station does not take things apart
     DisassemblyStation,
     // an all-zero vector; see craft_disassemble
     NoComposition,
@@ -132,7 +123,6 @@ RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
                                LayerId layer = 0u, vec3 pos = {},
                                std::uint32_t actor = 0u);
 
-// A fresh run: empty bank, kCraftKnownByDefault recipes known.
 void craft_init(CraftingState& st);
 
 bool craft_known(const CraftingState& st, ItemId id);
@@ -149,7 +139,6 @@ void craft_missing(const CraftingState& st, ItemId id, std::uint32_t* out);
 
 struct CraftResult {
     CraftFail fail = CraftFail::None;
-    // what was built
     ItemId item = kInvalidItem;
     // total material units debited
     std::uint32_t spent = 0;
@@ -175,7 +164,6 @@ DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
 std::size_t craft_source_for_item(ItemId id);
 
 struct LearnResult {
-    // recipes newly known
     std::uint32_t learned = 0;
     std::size_t source = kCraftSourceCount;
     bool consumed = false;

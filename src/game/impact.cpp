@@ -118,7 +118,6 @@ std::uint32_t impact_sound(Registry& reg, NoiseField& noise,
 
 }
 
-
 std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
                                  ParticleBurstQueue* particles,
                                  const GravityField* gravity,
@@ -160,7 +159,6 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
         const float eff = speed - kImpactFreeSpeed;
         if (!(eff > 0.0f)) continue;
         const Mass* m = reg.try_get<const Mass>(e);
-        // massless: no energy, no law
         if (m == nullptr || !std::isfinite(m->kg) || !(m->kg > 0.0f)) continue;
 
         const std::int16_t dmg = hp_of_energy(0.5f * m->kg * eff * eff);

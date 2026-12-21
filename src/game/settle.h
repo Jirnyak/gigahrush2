@@ -16,11 +16,9 @@ enum class GravityRegime : std::uint8_t;
 
 namespace giga::game {
 
-// Быстрая проверка опоры + высоты стояния + бокового выхода по `MacroGrid` (без полного `World`).
 bool cell_standable_on_grid(const MacroGrid& grid, GravityRegime regime,
                             int cx, int cy, int cz);
 
-// Запечь `fr.boxAnchors` по фактической геометрии `world` при входе на этаж.
 void rooms_bake_anchors(FloorRooms& fr, const World& world);
 
 }

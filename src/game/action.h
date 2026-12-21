@@ -15,7 +15,6 @@ namespace giga::game {
 enum class ActSlot : std::uint8_t {
     // левая рука (ЛКМ) — её ствол, её перезарядка, её бросок
     HandL = 0,
-    // правая (ПКМ)
     HandR,
     // тело: замах игрока, удар и выстрел моба
     Body,
@@ -25,7 +24,6 @@ inline constexpr std::size_t kActSlotCount =
     static_cast<std::size_t>(ActSlot::Count);
 
 struct ActWindow {
-    // когда началось
     std::uint64_t startTick = 0;
     // длина окна; 0 = слот свободен
     std::uint16_t durTicks = 0;
@@ -54,7 +52,6 @@ inline std::uint64_t act_elapsed(const ActWindow& w, std::uint64_t tick) {
     return tick >= w.startTick ? tick - w.startTick : 0u;
 }
 
-// ЗАНЯТ? Весь предикат целиком — ни одного состояния, которое можно испортить.
 inline bool act_busy(const ActWindow& w, std::uint64_t tick) {
     return w.durTicks != 0 && act_elapsed(w, tick) < w.durTicks;
 }
@@ -231,7 +228,6 @@ inline bool acting_take_apply(Acting& a, ActSlot s, std::uint64_t tick,
                               const ActPurse& p = {}) {
     ActWindow& w = act_slot(a, s);
     if (w.durTicks == 0 || w.applied != 0) return false;
-    // у потока контакта нет — см. ниже
     if (act_is_flow(w)) return false;
     if (act_elapsed(w, tick) < w.applyTicks) return false;
     w.applied = 1;
@@ -252,7 +248,6 @@ inline std::uint32_t acting_take_flow(Acting& a, ActSlot s, std::uint64_t tick) 
     return d;
 }
 
-// Упал ли уже эффект этого окна (для решения «обрыв = возврат или нет»).
 inline bool acting_applied(const Acting& a, ActSlot s) {
     return act_slot(a, s).applied != 0;
 }

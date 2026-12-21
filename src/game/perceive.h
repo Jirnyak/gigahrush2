@@ -78,24 +78,17 @@ struct Senses {
     Deed phrase{};
 };
 
-
 struct PerceiveTick {
-    // тел посещено
     std::uint32_t bodies = 0;
     // из них слепых по строке таблицы
     std::uint32_t blind = 0;
     std::uint32_t scanned = 0;
     // пар прошло слой+дистанцию
     std::uint32_t pairsNear = 0;
-    // из них прошло конус
     std::uint32_t pairsCone = 0;
-    // маршей заплачено
     std::uint32_t rays = 0;
-    // из них заслонено — ЧТО СИСТЕМА ОТКЛОНИЛА
     std::uint32_t occluded = 0;
-    // тел, увидевших врага
     std::uint32_t sawFoe = 0;
-    // тел, услышавших шум
     std::uint32_t heard = 0;
     std::uint32_t offended = 0;
 };

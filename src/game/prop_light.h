@@ -30,13 +30,11 @@ struct PropLight {
 };
 
 struct LightCensus {
-    // навесов света на слое
     std::uint32_t lights = 0;
     // из них с профилем мерцания сети
     std::uint32_t mains = 0;
     std::uint32_t glowing = 0;
     std::uint32_t maxSlot = 0;
-    // отпечаток
     std::uint64_t print = 0;
 };
 LightCensus light_census(const Registry& reg, LayerId layer);

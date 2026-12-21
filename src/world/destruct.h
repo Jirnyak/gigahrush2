@@ -83,8 +83,6 @@ struct CarveScratch {
 
 inline constexpr std::int32_t kDetachNodeBudget = 512;
 
-// The deterministic per-sub-voxel roll hash. Public so tests and future
-// consumers (e.g. a client-side predictor) can reproduce the server's rolls.
 std::uint32_t carve_hash(std::uint32_t seed, std::uint32_t cell,
                          std::uint32_t bit);
 
@@ -103,8 +101,6 @@ inline std::uint16_t strike_power(float energy, float d2) {
     return share >= 65535.0f ? std::uint16_t{0xFFFF} : static_cast<std::uint16_t>(share);
 }
 
-// Material of one sub-voxel: the sub_material page if the cell is mixed, else
-// the cell's uniform CellType.
 CellType sub_material_at(const World& w, int cx, int cy, int cz, int sx,
                          int sy, int sz);
 CellType atom_at(const World& w, const vec3& p);
@@ -170,7 +166,6 @@ std::int32_t detach_judge_cells(World& w, const std::uint32_t* cells,
 void collect_mobile_support_cells(const World& w,
                                   std::vector<std::uint32_t>& out);
 
-// Смена этажа: очередь и текущее дело гасятся (мир уехал).
 void big_judge_reset();
 
 void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut);

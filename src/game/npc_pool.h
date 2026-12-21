@@ -21,15 +21,12 @@
 namespace giga::game {
 
 inline constexpr std::uint32_t kNpcPoolBits = 20;
-// 1,048,576
 inline constexpr std::uint32_t kNpcPoolSize = 1u << kNpcPoolBits;
 inline constexpr std::uint32_t kNpcIdMask = kNpcPoolSize - 1;
 
 inline constexpr NpcId kInvalidNpc = 0xFFFFFFFFu;
 
-// 12
 inline constexpr std::uint32_t kNpcGenBits = 32u - kNpcPoolBits;
-// 0xFFF
 inline constexpr std::uint32_t kNpcGenMask = (1u << kNpcGenBits) - 1u;
 inline constexpr std::uint16_t kInvalidGen = static_cast<std::uint16_t>(kNpcGenMask);
 
@@ -257,7 +254,6 @@ public:
     BrainId        brain(NpcId id) const { return brain_[id]; }
     std::int16_t&  hp(NpcId id)      { return hp_[id]; }
     std::int16_t   hp(NpcId id) const { return hp_[id]; }
-    // Максимум — производная RPG-листа, как в MMORPG: колонки-носителя больше нет, вычисляется на чтении.
     std::int16_t   max_hp(NpcId id) const {
         const std::uint16_t cap = giga::game::max_hp(rpg_[id]);
         return static_cast<std::int16_t>(cap > 32767u ? 32767u : cap);
@@ -288,8 +284,6 @@ public:
     std::int32_t   account(NpcId id) const { return account_[id]; }
 
     Inventory&     inventory(NpcId id) { return inv_[id]; }
-    // Const read side, same rule as faction() above: the equip decider scores
-    // the bag without earning write access to it.
     const Inventory& inventory(NpcId id) const { return inv_[id]; }
     // The survival clock. Canonical here, not on the entity, so it survives the
     // body swap an elevator ride performs ([needs.h]).
@@ -380,12 +374,10 @@ private:
     NpcColumn<std::int16_t>  hp_;
     // signed logical floor label ([floors.md])
     NpcColumn<std::int16_t>  floor_;
-    // macro cell within the floor
     NpcColumn<std::uint8_t>  cx_, cy_, cz_;
     NpcColumn<std::uint8_t>  age_;
     NpcColumn<std::uint8_t>  sex_;
     NpcColumn<std::uint32_t> look_;
-    // stature in mm; drives embodied AABB
     NpcColumn<std::uint16_t> heightMm_;
     NpcColumn<RpgStats>      rpg_;
     NpcColumn<std::int32_t>  account_;
@@ -405,12 +397,9 @@ private:
     NpcColumn<NpcId> nextFree_;
     NpcId freeHead_ = kInvalidNpc;
     NpcId freeTail_ = kInvalidNpc;
-    // queued right now
     std::uint32_t freeCount_ = 0;
-    // cumulative reuses
     std::uint32_t recycled_ = 0;
     bool recycle_ = false;
-
 
     std::vector<std::vector<NpcId>> floorBuckets_;
     std::array<std::array<std::uint16_t, kFactionCount>, kFloorSlots> floorFaction_{};

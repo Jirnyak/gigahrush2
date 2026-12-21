@@ -71,7 +71,6 @@ public:
         return p == kNoPage ? base : pages_[p].v[bit];
     }
 
-    // Toroidal convenience mirroring Field<T>::at.
     T at(int cx, int cy, int cz, int sx, int sy, int sz, T base) const {
         return at(macro_index(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz)),
                   sub_bit(sx, sy, sz), base);
@@ -111,7 +110,6 @@ public:
         return pages_[p].v;
     }
 
-    // Return the cell to uniform, recycling its page slot.
     void drop_page(std::size_t ci) {
         const std::uint32_t p = pageOf_[ci];
         if (p == kNoPage) return;
@@ -187,7 +185,6 @@ public:
             pageOf_[ci] = static_cast<std::uint32_t>(t);
         }
         pages_.resize(keep);
-        // вернуть хвост, не только скрыть его
         pages_.shrink_to_fit();
         free_.clear();
         free_.shrink_to_fit();

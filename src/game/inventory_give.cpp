@@ -17,9 +17,7 @@ std::uint16_t inventory_give(Inventory& inv, ItemId id, std::uint16_t count,
     for (ItemSlot& s : inv.slots) {
         if (left <= 0) break;
         if (s.item != id || s.count == 0) continue;
-        // law 1: wear splits stacks
         if (charge_of(s) != c) continue;
-        // Addition law ([inventory.h]): sum in int, clamp, then store.
         const int room = cap - static_cast<int>(s.count);
         if (room <= 0) continue;
         const int take = room < left ? room : left;
@@ -27,7 +25,6 @@ std::uint16_t inventory_give(Inventory& inv, ItemId id, std::uint16_t count,
         left -= take;
     }
 
-    // Pass 2: fresh slots, charge written explicitly (law 2).
     for (ItemSlot& s : inv.slots) {
         if (left <= 0) break;
         if (s.item != kInvalidItem && s.count != 0) continue;

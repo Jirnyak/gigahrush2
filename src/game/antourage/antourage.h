@@ -21,7 +21,6 @@ inline constexpr int kWirePoints = 8;
 struct WireChain {
     // rest pose, world units
     vec3 p[kWirePoints];
-    // segment rest length (uniform per chain)
     float restLen = 0.0f;
     SubVoxelAnchor a0, a1;
     // бит i — точка i закреплена: 0x81 — оба конца (провод), 0x01 — только верх (полоса-занавеска)
@@ -37,9 +36,7 @@ inline constexpr int kClothPoints = kClothW * kClothH;
 struct ClothSheet {
     // rest pose, world units, row-major from the top
     vec3 p[kClothPoints];
-    // horizontal neighbour rest length
     float restX = 0.0f;
-    // vertical neighbour rest length
     float restY = 0.0f;
     SubVoxelAnchor a0, a1;
     // Bit i pins point i. Default: the whole top row hangs, the rest swings.
@@ -73,7 +70,6 @@ struct AntourageBake {
     std::vector<WireChain> wires;
     std::vector<ClothSheet> cloths;
     std::vector<AntourageEnd> ends;
-    // cells the pipe walker traversed (stats)
     std::uint32_t pipeCells = 0;
 };
 
@@ -99,14 +95,12 @@ struct FallClock {
     // holds it"). Returns whether the piece is still simulated and drawn.
     bool step(std::size_t i, bool held, float dt) {
         if (left.size() <= i) left.resize(i + 1, -1.0f);
-        // still hanging: no clock at all
         if (held) {
             left[i] = -1.0f;
             return true;
         }
         // spent, and stays spent
         if (left[i] == 0.0f) return false;
-        // severed THIS frame: start falling
         if (left[i] < 0.0f) {
             left[i] = kAntourageFallSec;
             return true;
@@ -124,7 +118,6 @@ struct DetachedPiece {
     vec3 vel;
     // metres per axis, as on AntourageInstance
     vec3 scale;
-    // current spin about the up axis
     float yaw = 0.0f;
     // rad/s, scrubbed by every contact
     float spin = 0.0f;

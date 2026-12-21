@@ -147,7 +147,6 @@ Entity emplace_mob(Registry& reg, LayerId layer, MobKind kind,
         reg.emplace<BodyPlan>(e, BodyPlan{FormId::Humanoid});
     }
 
-    // Universal mass ([ecs/components.h]): the table's authored kilograms.
     reg.emplace<Mass>(e, Mass{static_cast<float>(def.massG) * 0.001f});
     reg.emplace<MobRef>(e, MobRef{static_cast<std::uint8_t>(kind), packId,
                                   static_cast<std::int16_t>(hp),

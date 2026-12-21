@@ -21,7 +21,6 @@ inline constexpr int kYearShift = kCycleShift + 3;
 inline constexpr std::uint64_t kShiftTicks = 1ull << kShiftShift;
 inline constexpr std::uint64_t kCycleTicks = 1ull << kCycleShift;
 inline constexpr float kShiftSeconds =
-    // 2097.152
     static_cast<float>(kShiftTicks) / static_cast<float>(kSimHz);
 inline constexpr std::uint64_t kYearTicks = 1ull << kYearShift;
 

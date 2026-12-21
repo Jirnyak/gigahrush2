@@ -15,13 +15,10 @@
 #include "world/level_stack.h"
 #include "world/los.h"
 
-
 namespace giga::game {
 
 enum class PropFallMode : std::uint8_t {
-    // 1. Падение AABB на CPU (тяжелые щитки, терминалы)
     SimpleFall,
-    // 2. Вращение/кувыркание на CPU (лампы, ведра, стулья)
     RagdollRoll,
     // 3. Уничтожить сущность, осколки — всплеск в GPU-пул частиц
     GpuHandoff
@@ -33,7 +30,6 @@ struct Interactable {
     using Kind = InteractKind;
     Kind kind = Kind::Terminal;
     bool active = true;
-    // строка смысла data/interactables.csv (П4б)
     InteractId row = kNoInteract;
 };
 
@@ -43,7 +39,6 @@ inline Renderable prop_renderable(const PropDef& d) {
 
 using StaticPropTag  = giga::StaticPropTag;
 using DynamicBodyTag = giga::DynamicBodyTag;
-
 
 struct PropMesh {
     // authored size (props.csv size_*_m)

@@ -69,7 +69,6 @@ static EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t ca
 
     const float ratio = static_cast<float>(carriedG) / static_cast<float>(capacityG);
 
-    // inside the free band: nothing else applies
     if (ratio <= 1.0f) return out;
     out.overloaded = true;
 

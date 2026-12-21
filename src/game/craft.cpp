@@ -322,7 +322,6 @@ RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
     out.chargeBefore = charge_of(s);
     out.chargeMax = item_charge_max(s.item);
     if (item_durability(s.item) == 0 || item_charge_capacity(s.item)) {
-        // вечный предмет — чинить нечего
         out.fail = CraftFail::NotRepairable;
         return out;
     }

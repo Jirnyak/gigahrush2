@@ -86,8 +86,6 @@ public:
 
     bool prebuild_begin(LevelStack& stack, const FloorRegistry& reg, int number,
                         std::function<void()>& outJob);
-    // ecs-половина + строка `[lift] prebuild N: world X ms | ecs Y ms` —
-    // замер, который нельзя потерять (restore 6.4 с против generate 130 мс).
     LoadResult prebuild_finish(LevelStack& stack, FloorRegistry& reg,
                                Registry& ecs, NpcPool& pool, NpcId& playerId,
                                std::uint64_t tick);
@@ -96,7 +94,6 @@ public:
     // «второй поездки нет» и табло кабины читают отсюда.
     int prebuild_floor() const { return prebuildNumber_; }
 
-    // True when floor `number` currently has a resident layer.
     bool loaded(const FloorRegistry& reg, int number) const {
         return reg.layer_at(number) != kInvalidLayer;
     }

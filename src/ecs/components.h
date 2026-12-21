@@ -41,11 +41,8 @@ struct Motor {
     float accel = 0.0f;
 };
 
-// Marks an entity as subject to the layer's gravity field.
 struct GravityAffected {
-    // multiplier on the gravity vector
     float scale = 1.0f;
-    // set by the physics system each step
     bool grounded = false;
 };
 
@@ -115,7 +112,6 @@ struct RigidBody {
     vec3 w{0.0f, 0.0f, 0.0f};
     // коллизионная сфера БЕЗ ContactForm; с ней — радиус ограничивающей сферы
     float radius = 0.3f;
-                                 // радиус ограничивающей сферы (брод-фаза)
     // 1/кг
     float invMass = 1.0f;
     // 1/(кг·м²), скаляр
@@ -128,7 +124,6 @@ struct RigidBody {
     std::uint8_t sleepTicks = 0;
     // спит: v=w=0, интегратор пропускает; будит запись Velocity извне и линк
     bool asleep = false;
-                                 // будится записью Velocity извне и линком
     // ТРАНЗИТ: был контакт с миром в этом тике
     bool touchedTick = false;
     // Не asleep: asleep — вывод солвера, suspended — решение пузыря, и пузырь снимает только своё
@@ -158,7 +153,6 @@ struct ContactForm {
     std::uint8_t count = 0;
     // офсеты в ФРЕЙМЕ ТЕЛА
     vec3 off[kMaxContactSpheres]{};
-    // радиусы контактных сфер
     float r[kMaxContactSpheres]{};
 };
 

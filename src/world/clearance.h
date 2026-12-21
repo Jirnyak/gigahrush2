@@ -7,7 +7,6 @@
 
 namespace giga {
 
-// world/macro_grid.h — источник правды, 8³ атомов клетки
 struct SubMask;
 class MacroGrid;
 

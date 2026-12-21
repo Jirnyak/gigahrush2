@@ -15,9 +15,7 @@ constexpr float kAimConeTan = 0.21f;
 constexpr float kAimFloorM = 0.20f;
 
 struct Cand {
-    // расстояние вдоль луча
     float along = 0.0f;
-    // отклонение от оси
     float off = 0.0f;
 };
 
@@ -72,7 +70,6 @@ Focus focus_pick(const Registry& reg, const World& w, LayerId layer,
         return along < bestAlong;
     };
 
-    // 1. Сущности с Interactable — вид и досягаемость из таблицы.
     auto view = reg.view<const Interactable, const Transform>();
     for (auto e : view) {
         // Своё тело — не цель: оно тоже Interactable ([game/embody.cpp],
@@ -140,7 +137,6 @@ const char* focus_prompt(const Focus& f, const World& w, const Doors& doors,
                     return interact_def(ia->row).prompt;
             }
         }
-        // текст — из таблицы, не литерал
         return interact_def(f.kind).prompt;
     case Focus::What::Portal:
         if (f.portal >= doors.list.size()) return nullptr;

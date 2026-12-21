@@ -14,8 +14,6 @@ namespace giga::game {
 
 inline constexpr float kEmbodyCellSize = kCellSize;
 
-// Клетка записи <-> положение тела. Один дом на воплощение, свёртку и поездку
-// на лифте (та переносит живое тело и обязана звать те же две формулы).
 inline std::uint8_t cell_of_body(float metres) {
     return static_cast<std::uint8_t>(cell_of_metres(metres));
 }
@@ -38,8 +36,6 @@ inline constexpr int kBodyClearanceSub =
                                                                          : 0);
 static_assert(kBodyClearanceSub == 4, "derivation: ceil(0.8 m / 0.25 m) = 4");
 
-// Convert a record's stature to the collider half-height (world units). Half of
-// the height, since the AABB is expressed as half-extents around Transform::pos.
 float body_half_height(std::uint16_t height_mm);
 
 vec3 body_half_of(std::uint16_t height_mm);
@@ -47,7 +43,6 @@ vec3 body_half_of(std::uint16_t height_mm);
 float body_mass_kg(std::uint16_t height_mm);
 
 float body_walk_scale(std::uint16_t height_mm, float gravityMps2);
-
 
 void body_forces(Climb& c, float bodyKg, float strength);
 

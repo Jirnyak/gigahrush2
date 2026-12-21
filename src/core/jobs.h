@@ -21,7 +21,6 @@ void parallel_for(int n, F body, int threads = 0) {
         return;
     }
 
-    // ceil, so the last worker may be shorter
     const int chunk = (n + t - 1) / t;
     std::vector<std::thread> pool;
     pool.reserve(static_cast<std::size_t>(t));

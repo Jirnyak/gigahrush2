@@ -91,8 +91,6 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
     if (!reg.valid(target) || raw <= 0) return out;
     if (reg.any_of<Dead, Corpse, GodMode>(target)) return out;
 
-    // Where the HP lives depends on what the target is, and that is the only
-    // branch: everything above and below is common.
     std::int16_t* hp = nullptr;
     NpcId aliveNpc = kInvalidNpc;
     if (MobRef* m = reg.try_get<MobRef>(target)) {
@@ -103,7 +101,6 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
             aliveNpc = n->id;
         }
     }
-    // nothing to damage; `hit` stays false
     if (!hp) return out;
 
     // Mitigation happens exactly once, here. Nothing downstream sees `raw`.
@@ -191,7 +188,6 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                     vec3 away{wrap_delta_f(st->pos.x, tt->pos.x, kWorldExtent),
                               wrap_delta_f(st->pos.y, tt->pos.y, kWorldExtent),
                               wrap_delta_f(st->pos.z, tt->pos.z, kWorldExtent)};
-                    // drop the vertical part
                     away = away - up * dot(away, up);
                     const float len = length(away);
                     if (std::isfinite(len) && len > 1e-3f) dir = dir + away * (0.8f / len);
@@ -237,7 +233,6 @@ std::int16_t apply_heal(Registry& reg, NpcPool& pool, Entity target, std::int16_
 }
 
 static ItemId equipped_armour(const Inventory& inv, const Equipped* eq) {
-    // Strict decision read, same rule as equipped_melee above. [equip.h]
     if (eq) return equipped_item(inv, *eq, kTorsoSlot);
     ItemId best = kInvalidItem;
     int bestSum = 0;

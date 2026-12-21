@@ -46,14 +46,12 @@ struct Corpse {
 };
 static_assert(std::is_trivially_copyable_v<Corpse>, "Corpse component must stay a pure POD struct");
 
-
 void sync_armour(Registry& reg, const NpcPool& pool, Entity e);
 
 struct DamageResult {
     // AFTER mitigation — the only number worth reporting
     std::int16_t applied = 0;
     std::int16_t blocked = 0;
-    // this hit took it to zero
     bool lethal = false;
     // false when the target holds no HP at all
     bool hit = false;

@@ -30,7 +30,6 @@ consteval bool attr_laws_lawful() {
 static_assert(attr_laws_lawful(),
               "attr_laws.csv: отклик pct или inv, коэффициенты не меньше нуля, только множители");
 
-// Round-half-up into u16, the same shape `mob_table.cpp` uses.
 std::uint16_t round_u16(float v) {
     if (!(v > 0.0f)) return 0;
     const int r = static_cast<int>(v + 0.5f);
@@ -40,8 +39,6 @@ std::uint16_t round_u16(float v) {
 // убийца берёт десятую долю опыта, накопленного жертвой, сверх цены самого деяния
 constexpr std::uint64_t kKillShareDiv = 10;
 
-// прирост листа поднимает и текущий HP до нового листового потолка: колонки-
-// носителя максимума больше нет ([npcs.md]) — максимум всегда вычисляется из rpg_
 void credit_max_hp_gain(const RpgStats& r, std::uint16_t sheetBefore, std::int16_t* hp) {
     if (hp == nullptr) return;
     const int gain = static_cast<int>(max_hp(r)) - static_cast<int>(sheetBefore);
@@ -316,7 +313,6 @@ XpAward award_xp(RpgStats& r, std::uint32_t amount, std::uint16_t xpE3,
         const std::uint16_t hpBefore = max_hp(r);
         ++r.level;
         if (r.attrPoints < 255) ++r.attrPoints;
-        // full PSI on level up
         r.psi = max_psi(r);
         credit_max_hp_gain(r, hpBefore, hp);
         ++out.levelsGained;

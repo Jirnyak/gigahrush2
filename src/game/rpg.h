@@ -44,7 +44,6 @@ struct RpgStats {
     std::uint32_t xp = 0;
     // 4  current; max is derived
     std::uint16_t psi = 100;
-    // 6
     std::uint8_t level = 1;
     // 7  unspent
     std::uint8_t attrPoints = 0;
@@ -113,7 +112,6 @@ inline constexpr std::uint32_t kCarryBaseG = 64000;
 std::uint32_t carry_capacity_g(float carryQ);
 std::uint32_t carry_capacity_g(const RpgStats& r);
 
-// Base + per-level linear growth, straight from the reference constants.
 inline constexpr std::uint16_t kBaseHp = 100;
 inline constexpr std::uint16_t kHpPerLevel = 1;
 inline constexpr std::uint16_t kBasePsi = 100;

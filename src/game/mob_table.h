@@ -31,12 +31,9 @@ inline constexpr std::size_t kMobActsMax = 3;
 inline constexpr ActionId kNoMobAct = static_cast<ActionId>(kActionCount);
 inline constexpr std::uint8_t kMobNoSilhouette = 0xFFu;
 
-// Легаси-заселение снесено (Б14/З11): FloorBit/floorMask, spawnWeightX10,
-// mob_count_for_floor и mob_level_for_floor ушли со спавном — жителей выдаёт макропоп.
 struct MobDef {
     //  0  AiFlag bitmask
     std::uint32_t aiFlags;
-    //  4  8..1000
     std::uint16_t hp;
     //  6  скорость удара руки, дм/с
     std::uint16_t strikeDmps;
@@ -62,20 +59,15 @@ struct MobDef {
     std::uint8_t projType;
     // 25  MobPackMode
     std::uint8_t packMode;
-    // 26  1..8
     std::uint8_t packMin;
-    // 27  1..16
     std::uint8_t packMax;
     // 28  клетки сетки (2 м), 0..10
     std::uint8_t packSpread;
     // 29  индекс data/silhouettes.csv (kMobNoSilhouette = примитив)
     std::uint8_t silhouette;
-    // 30
     std::uint16_t value;
     // Граммы, как у пропов и предметов: u32 вмещает от патрона до кабины лифта
-    // 32
     std::uint32_t massG;
-    // 36
     std::uint8_t lootProfile;
     // 37  строки actions.csv по имени, хвост — kNoMobAct
     ActionId acts[kMobActsMax];
@@ -96,8 +88,6 @@ static_assert(alignof(MobDef) == 4);
 static_assert(std::is_trivially_copyable_v<MobDef>);
 static_assert(offsetof(MobDef, projSpeedDmps) == 14, "hot prefix boundary moved");
 
-// Generated from data/mobs.csv by tools/gen_mob_table.py. Do not hand-edit the
-// rows; edit the CSV and regenerate.
 extern const std::array<MobDef, kMobKindCount> kMobTable;
 
 // Display names, Russian, parallel to kMobTable. Kept out of MobDef so the row

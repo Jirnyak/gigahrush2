@@ -396,8 +396,6 @@ MaskAuditStats audit_mask_law(const World& w) {
                         const int cx = static_cast<int>(ci % kMacroDim);
                         const int cy = static_cast<int>((ci / kMacroDim) % kMacroDim);
                         const int cz = static_cast<int>(ci / (kMacroDim * kMacroDim));
-                        // Сосед по оси низа: глобальная суб-координата с
-                        // заворотом тора.
                         const int gx = (cx * kSubDim + (b % kSubDim) + down.x) &
                                        (kMacroDim * kSubDim - 1);
                         const int gy = (cy * kSubDim +

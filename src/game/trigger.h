@@ -24,7 +24,6 @@ static_assert(sizeof(TriggerJournalEntry) == 16);
 struct TriggerCtx {
     EventBus* bus = nullptr;
     Chronicle* chron = nullptr;
-    // cond_eval общий с Б26
     const CondView* view = nullptr;
     std::int16_t floor = 0;
     std::uint64_t simTick = 0;
@@ -38,7 +37,6 @@ public:
 
     void drain(const TriggerCtx& ctx);
 
-    // Журнал повторов — в сейв забега (В1: минимальная вторая правда).
     void save_journal(TriggerJournalEntry* out, std::size_t cap,
                       std::size_t& count) const;
     bool load_journal(const TriggerJournalEntry* entries, std::size_t count);

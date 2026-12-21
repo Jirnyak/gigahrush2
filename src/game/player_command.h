@@ -16,7 +16,6 @@ enum class Button : std::uint32_t {
     Run       = 1u << 15,
 };
 
-// Bit helpers, mirroring the AiFlag pattern in mob_table.h (RTTI-free, constexpr).
 constexpr std::uint32_t bit(Button b) noexcept {
     return static_cast<std::uint32_t>(b);
 }
@@ -27,7 +26,6 @@ constexpr bool has_button(std::uint32_t buttons, Button b) noexcept {
 struct PlayerCommand {
     static constexpr std::uint16_t kVersion = 2;
 
-    // bumped when the layout changes
     std::uint16_t version = kVersion;
     // explicit — keeps the u32s aligned on the wire
     std::uint16_t pad_ = 0;

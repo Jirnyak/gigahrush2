@@ -121,7 +121,6 @@ void FloorStreamer::embody_crowd(Registry& ecs, NpcPool& pool, const World& worl
         } else {
             std::uint32_t best = 0xFFFFFFFFu;
             for (NpcId id : crowd) {
-                // the disqualified slot — see above
                 if (id == stale) continue;
                 if (pool.embodied(id)) continue;
                 const std::uint32_t d = id > stale ? id - stale : stale - id;
@@ -405,12 +404,10 @@ LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
 
 bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
                                    int number, std::function<void()>& outJob) {
-    // один Prebuild за раз
     if (prebuildModule_ != kInvalidModule) return false;
     const ModuleId m = reg.module_at(number);
     const FloorRow* row = column_ != nullptr ? column_->at(number) : nullptr;
     if (m == kInvalidModule || row == nullptr) return false;
-    // уже резидентен
     if (reg.layer_of(m) != kInvalidLayer) return false;
     const LayerId slot = alloc_slot();
     if (slot == kInvalidLayer) {
@@ -461,7 +458,6 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
                                           Registry& ecs, NpcPool& pool,
                                           NpcId& playerId, std::uint64_t tick) {
     LoadResult out;
-    // нечего завершать
     if (prebuildModule_ == kInvalidModule) return out;
     const auto t0 = std::chrono::steady_clock::now();
     const ModuleId m = prebuildModule_;
@@ -545,7 +541,6 @@ void FloorStreamer::unload(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
     if (m == kInvalidModule) return;
     std::vector<Entity>& bodies = bodies_[m];
     LayerId layer = reg.layer_of(m);
-    // already cold
     if (layer == kInvalidLayer) return;
 
     for (Entity e : bodies) {
@@ -706,7 +701,6 @@ AntourageBake* FloorStreamer::antourage_at_layer(const FloorRegistry& reg,
     if (m == kInvalidModule) return nullptr;
     return antourage_[m].get();
 }
-
 
 void FloorStreamer::keep_only(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
                               NpcPool& pool, int activeNumber) {

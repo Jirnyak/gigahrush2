@@ -5,8 +5,6 @@
 
 namespace giga::game {
 
-// A live monster instance. Small and POD: the table row holds everything
-// static, so an instance only carries what differs per spawn.
 struct MobRef {
     std::uint8_t kind;
     std::uint8_t pack = 0;

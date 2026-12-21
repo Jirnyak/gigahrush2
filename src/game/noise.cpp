@@ -68,7 +68,6 @@ std::uint32_t noise_publish(NoiseField& field, LayerId layer, const vec3& pos,
 }
 
 std::uint32_t noise_step(NoiseField& field, std::uint32_t dtMs) {
-    // the common case, and it costs nothing
     if (field.liveCount == 0) return 0;
     const std::uint16_t d = dtMs > 0xFFFFu ? 0xFFFFu
                                            : static_cast<std::uint16_t>(dtMs);

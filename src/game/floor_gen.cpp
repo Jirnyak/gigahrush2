@@ -21,8 +21,6 @@
 
 namespace giga::game {
 
-
-
 static int floor_ground_z() { return kFloorArrivalCoord; }
 
 static_assert(kFloorArrivalCoord == 3,
@@ -63,8 +61,6 @@ static std::size_t kind_row(FloorKind kind) {
     const std::size_t k = static_cast<std::size_t>(kind);
     return k >= static_cast<std::size_t>(FloorKind::Count) ? 0 : k;
 }
-
-
 
 void floor_declare_rules(World& world, int number, FloorKind kind,
                          unsigned seed) {
@@ -116,7 +112,6 @@ void generate_floor(World& world, int number, FloorKind kind,
     stamp_lift_pillars(world, number, kind, seed);
 }
 
-
 void rooms_build(FloorRooms& rooms, SpawnPoints& points, const World& world,
                  int number, FloorKind kind, unsigned seed) {
     rooms_reset(rooms);
@@ -140,8 +135,6 @@ LiftEntrance lift_entrance(FloorKind kind, int number, int node, unsigned seed) 
     (void)kind;
     LiftEntrance e;
     e.h = floor_ground_z();
-    // Сторона проёма — чистый хеш идентичности столба: свой на каждом этаже,
-    // одинаковый в каждом прогоне (чистый хеш идентичности).
     e.side = static_cast<int>(
         hash_u32(static_cast<std::uint32_t>(seed) * 0x9E3779B9u ^
                  static_cast<std::uint32_t>(number) * 0x85EBCA6Bu ^

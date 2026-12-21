@@ -68,7 +68,6 @@ struct ConsoleContext {
 
     const MacroSim* macro = nullptr;
 
-    // Reset to kNoRequest by the app once handled.
     int requestFloor = kNoRequest;
 
     bool propsChanged = false;

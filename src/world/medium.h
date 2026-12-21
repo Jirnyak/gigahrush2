@@ -99,7 +99,6 @@ inline constexpr std::array<std::uint8_t, kMatCount> make_medium_mat_flags() {
 inline constexpr std::array<std::uint8_t, kMatCount> kMediumMatFlags =
     make_medium_mat_flags();
 
-// Страничная клетка: правда — атомы страницы.
 inline MediumDigest medium_digest_page(const CellType* page) {
     MediumDigest d;
     if (!page) return d;

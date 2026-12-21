@@ -373,7 +373,6 @@ bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
             door_publish_sound(w, g, false, layer, noise, actor);
         return true;
     }
-    // не замуровываем
     if (body_in_portal(g, reg, layer)) return false;
     if (stamp_group(w, g, dirty))
         door_publish_sound(w, g, true, layer, noise, actor);
@@ -510,8 +509,6 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                          "[lift] hub %d: у потолка кабины нет открытой "
                          "грани — лампа не рождена\n",
                          hub);
-        // Дефолт: створка закрыта (видима сталью — «где дверь» больше не
-        // вопрос); тело в проёме — оставим открытой.
         if (corridor) door_close(w, p, reg, layer, dirty);
     }
 }

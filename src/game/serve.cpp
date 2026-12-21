@@ -48,7 +48,6 @@ void best_in_slots(const ItemSlot* slots, int n, VerbId verb, Entity holder,
         if (amt <= 0) continue;
         const bool noCost = !item_hurts(s.item);
         if (out.slot >= 0) {
-            // КЛЮЧ 1: класс цены решает безусловно.
             if (noCost != out.free) {
                 if (!noCost) continue;
             } else if (amt < out.amount ||
@@ -169,8 +168,6 @@ VerbId serve_item_verb(ItemId item) {
 ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
                          const vec3& pos, VerbId verb, ItemId item,
                          ServeTick& out, const ActionId namedAct) {
-    // ДЕЯНИЕ НОСИТЕЛЯ (Б6/Р5): названное навесом обязано держать глагол окна;
-    // без имени — прежняя дверь словаря kVerbAction.
     if (verb >= kVerbCount) return ServeRefusal::NoRow;
     const ActionId a = namedAct < kActionCount ? namedAct : kVerbAction[verb];
     if (a >= kActionCount || (namedAct < kActionCount && kActionVerb[a] != verb))
@@ -258,7 +255,6 @@ bool serve_begin(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
         return false;
     }
 
-    // СТРОКА НУЖД — ОДНА НА ВСЕХ РЕШАТЕЛЕЙ (`needs_row_for`, [game/needs.h]).
     const Needs row = needs_row_for(ctx.pool, id);
     DemandE3 demand[kVerbCount];
     body_demand(row, static_cast<float>(ctx.pool.hp(id)),
@@ -287,7 +283,6 @@ bool serve_begin(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
         best_in_slots(ctx.pool.inventory(id).slots, kInvSlots, p.verb, e, own);
         item = own.item;
     }
-    // ОКНО ОТКРЫВАЕТ ОДНА ДВЕРЬ — та же, что у человека.
     if (serve_start(ctx, e, id, pos, p.verb, item, out) !=
         ServeRefusal::None) {
         ++out.nothing;

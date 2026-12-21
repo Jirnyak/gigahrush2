@@ -7,8 +7,6 @@
 
 namespace giga::game {
 
-// Голова (сегмент причёски) — вариант головы вида, прочие — меш сегмента
-// силуэта. Без силуэта — kMeshNone (зовущий рисует примитивом плана).
 inline std::uint16_t body_part_mesh(const Appearance& a, std::uint16_t seg) {
     if (a.silhouette >= kSilhouetteCount) return kMeshNone;
     const SilhouetteDef& sd = kSilhouettes[a.silhouette];

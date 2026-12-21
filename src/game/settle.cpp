@@ -42,7 +42,6 @@ bool stand_point_in_cell(const World& world, vec3 half, int cx, int cy, int cz,
 
     const vec3 up{static_cast<float>(-d.x), static_cast<float>(-d.y),
                   static_cast<float>(-d.z)};
-    // низ клетки по фрейму
     const vec3 bottom = c + up * (-kCellSize * 0.5f);
     for (int k = 0; k < kSubDim; ++k) {
         const vec3 foot = bottom + up * (static_cast<float>(k) * kVoxelSize);
