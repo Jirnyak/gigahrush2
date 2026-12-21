@@ -294,7 +294,8 @@ inline constexpr std::size_t kFloorHeaderWire = 20;
 
 struct FloorRooms;
 
-// leaving: страницы вещества уводятся из w, кодировка идёт в фоне — w после этого только под выгрузку; живые тела и окно деяний пишет только свёртка без ухода
+// leaving: страницы вещества уводятся из w, кодировка идёт в фоне — w после этого только под выгрузку;
+// живые тела и окно деяний пишет только свёртка без ухода
 std::shared_future<void> floor_fold(Registry& reg, World& w, LayerId layer,
                                     int floorNumber, const FloorRooms& rooms,
                                     const EventBus& bus, const FloorModuleKey& key,

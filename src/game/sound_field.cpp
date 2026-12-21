@@ -669,7 +669,8 @@ void run_dijkstra(const SoundField& sf, std::uint16_t srcNode,
     }
 }
 
-// keyed by the journal slot, not by id: live ids are not contiguous, so id & 63 let two live noises evict each other on every eval
+// keyed by the journal slot, not by id: live ids are not contiguous,
+// so id & 63 let two live noises evict each other on every eval
 const SoundSpreadSlot& ensure_noise_spread(const SoundField& sf,
                                            const Noise& n, std::size_t journalSlot,
                                            float sourceDb) {

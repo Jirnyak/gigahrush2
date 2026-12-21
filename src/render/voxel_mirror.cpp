@@ -974,9 +974,9 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
             sub && sub->remote(ci) && baseOf_[ci] != kNoPage &&
             sub->page(ci) != nullptr;
         if (!remote && baseOf_[ci] != kNoPage) base_release_(ci);
+        // слагаемые 1 и 3: байт класса и потолок выравнивания рана — вывод выше
         std::size_t c = kMaskBytesPerCell + sizeof(CellType) +
-                        sizeof(std::uint32_t) + 1 /* class byte */ +
-                        3 /* потолок выравнивания рана — вывод выше */;
+                        sizeof(std::uint32_t) + 1 + 3;
         if (!remote && pageTab && pageTab[ci] < poolCount) c += kPageBytes;
         if (need + c > kStagingBytes) break;
         if (remote) {
