@@ -19,9 +19,7 @@ constexpr std::uint32_t kWanderPeriod = 8;
 static_assert(kPerceivePeriod == static_cast<std::uint64_t>(kWanderPeriod),
               "perception and wander must share one stagger schedule");
 
-constexpr float kMobMedianSpeedMps = 2.7f;  // медиана speed_mps, mobs.csv (СИ)
-constexpr float kWanderLegMetresMob =
-    15.0f * kMobMedianSpeedMps;  // 40.5 м
+constexpr float kWanderLegSeconds = 15.0f;
 
 // 16 посещений по kWanderPeriod = 8 при 125 Гц ≈ 1 с
 constexpr std::uint8_t kRepathCooldown = 16;
@@ -101,7 +99,11 @@ void walk(BrainCtx& c, Entity e, const MobRef& mr, const Transform& tr, WordLeg&
         if (wt.cooldown == 0) {
             wt.zone = zone_pick_near(zones, myZone,
                                      hash_u32(id ^ static_cast<std::uint32_t>(tick)),
-                                     zone_hops_for_metres(zones.part, kWanderLegMetresMob));
+                                     zone_hops_for_metres(
+                                         zones.part,
+                                         kWanderLegSeconds *
+                                             static_cast<float>(kMobTable[mr.kind].speedMmps) *
+                                             0.001f));
             wt.cooldown = kRepathCooldown;
         }
         stop();

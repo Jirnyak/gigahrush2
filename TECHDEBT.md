@@ -90,7 +90,6 @@
 ## 10. Проверенные кодом хвосты из старой ревизии (`code-revision.md`)
 
 Перепроверено по `src/` на `d6062d36a` (2026-12-21):
-- `kMobMedianSpeedMps = 2.7f@src/game/brains/beast/beast.cpp:22` — медиана `mobs.csv` вбита руками (сегодня медиана таблицы 2,8). Вывод генератором даёт модулю мозга новое слово языка (`kMobMedianSpeedMmps`, гейт `source_rules` (е2)) — ждёт слова владельца: новое слово или прогулка «15 с своего хода» по `kMobTable[вид].speedMmps`.
 - Дубли файлового IO и поиска каталогов ресурсов (`fopen_utf8`, `resolve_texture_dir`, `resolve_sound_dir` в `src/render/` и `src/audio/` вместо единой `app_paths`).
 - Прямые `noise_publish` в `src/app/app_console_cmds.cpp:585,622,676`.
 
