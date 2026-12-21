@@ -46,10 +46,9 @@
 |  - Destructible materials & 147 transitions (burn, acid, detach/rubble) |
 |  - 4 live engineering domains (power / water / gas / vent via networks) |
 |  - Samosbor waves, StandField/ZoneNav baking & 4 elevator shafts (2x2)  |
-|  - 6 floor modules under src/game/floors/ (collector #3, padic #4,      |
-|    blame #5, khrushi #6, boiler #7, archive #8): the core hands a module |
+|  - 21 floor modules under src/game/floors/: the core hands a module     |
 |    a bare torus with 2x2 lifts; the module writes everything else in    |
-|    core words (tools/module_words.txt, 54 words)                        |
+|    core words (tools/module_words.txt, 196 words)                       |
 +-------------------------------------------------------------------------+
                                     | EnTT ECS Views / Zero-Alloc Ticks
                                     v
@@ -63,13 +62,13 @@
 
 ### 1. Active Floor Topology & Torus
 - **128³ Cell Grid:** Active floor is a $128 \times 128 \times 128$ toroidal world. `kMacroDim = 128` cells at `kCellSize = 2.0` m, so **`kWorldExtent = 256` m** — the wrap period is the METRE extent, never the cell count. (Writing 128 here is the half-period mistake `problems.md` §7 cost a month to find.)
-- **1024³ Sub-Voxel Atoms:** Each cell contains $8 \times 8 \times 8$ sub-voxel material atoms ($1024^3$ total sub-voxels per floor), backed by 89 materials (`data/materials.csv`, including honest `rubble_*` variants) and 147 transitions (`data/transitions.csv`).
+- **1024³ Sub-Voxel Atoms:** Each cell contains $8 \times 8 \times 8$ sub-voxel material atoms ($1024^3$ total sub-voxels per floor), backed by 90 materials (`data/materials.csv`, including honest `rubble_*` variants) and 147 transitions (`data/transitions.csv`).
 - **Engineering networks:** removed 2026-12-20 (route-and-node graph, lamp power, breakers). The form will be decided after the core frame is closed; visible pipes are antourage.
 - **Toroidal Wrapping:** X, Y, and Z axes wrap seamlessly (`wrap_macro` / `wrap_delta`). Falling off any face re-enters from the opposite side. Level stack (W axis) does not wrap.
 
 ### 2. Macropopulation — Cold Society Simulation (Single Source of Truth)
-- **Up to 1,000,000 ($2^{20}$) Cold Society NPCs:** Tracks the population of the Gigahrush tower (names, `RpgStats` sheet with `Str`/`Agi`/`Int` + `level`/`xp`/`psi` + perk mask, inventory, 6-faction matrix `FactionRelations`, home floor, calendar `WorldCalendar`).
-- **Embodiment Sync:** When a floor loads, active floor NPCs are embodied into ECS entities (`BodyParts` / `Appearance` silhouettes) and synced back on save/elevator transition (`kSaveVersion = 50`, `kFloorFileVersion = 26`).
+- **Up to 1,000,000 ($2^{20}$) Cold Society NPCs:** Tracks the population of the Gigahrush tower (names, `RpgStats` sheet with `Str`/`Agi`/`Int` + `level`/`xp`/`psi` + perk mask, inventory, 8-faction matrix `FactionRelations`, home floor, calendar `WorldCalendar`).
+- **Embodiment Sync:** When a floor loads, active floor NPCs are embodied into ECS entities (`BodyParts` / `Appearance` silhouettes) and synced back on save/elevator transition (`kSaveVersion = 81`, `kFloorFileVersion = 35`).
 
 ### 3. Samosbor Dynamics & Real-Time Reconfiguration
 - **Alarm & Crimson/Purple Fog:** `data/anomalies.csv` drives 7 deterministic Samosbor wave kinds keyed by seed, floor, and `simTick`; sealed rooms are judged symmetrically for all bodies.
@@ -81,11 +80,11 @@
 ### 5. RPG & 8-Attribute System ($2^3$ Power-of-Two Storage)
 - **Baseline (Level 0):** 8 attribute points, 1 perk point. Base HP = 100, Base Psi = 100 (`kBaseHp`/`kBasePsi`, [src/game/rpg.h](src/game/rpg.h) — the pool is symmetric with HP).
 - **Leveling:** Each level grants +1 Attribute Point. Every 2nd level grants +1 Perk Point.
-- **8 Attributes** — built 2026-12-05: `enum class Attr { Str, Agi, Int, Cha, Wil, End, Vit, Spd }`, `RpgStats.attr[8]` (one u64 word; the sheet is 64 B with a 384-bit perk mask, both held by `GIGA_PO2` in [src/game/rpg.h](src/game/rpg.h)), stored in `NpcPool::rpg_`; console `attr [name]`. Laws are rows of [data/effects.csv](data/effects.csv) with a `per` attribute (×(1 + v·points) or ×1/(1 + v·points)), folded by `sheet_laws` in [src/game/rpg.cpp](src/game/rpg.cpp); a body reads every quantity as laws × its effects through one door `body_quantity` ([src/game/effect.cpp](src/game/effect.cpp)), each effect once; the `[законы]` log line prints them per attribute:
+- **8 Attributes** — built 2026-12-05: `enum class Attr { Str, Agi, Int, Cha, Wil, End, Vit, Spd }`, `RpgStats.attr[8]` (one u64 word; the sheet is 64 B with a 384-bit perk mask, both held by `GIGA_PO2` in [src/game/rpg.h](src/game/rpg.h)), stored in `NpcPool::rpg_`; console `attr [name]`. Laws are the magnitude × attribute matrix in [data/attr_laws.csv](data/attr_laws.csv) (attribute names in [data/attributes.csv](data/attributes.csv), `1+s` / `1/(1+s)`), evaluated through one door `body_quantity` ([src/game/effect.cpp](src/game/effect.cpp)):
   1. **Strength (Сила):** melee damage +1%, heavy-weapon speed, body force (legs/grip, 1 + str/16), carry weight +4 kg.
   2. **Agility (Ловкость):** attack cooldown, ranged spread.
   3. **Intelligence (Интеллект):** XP gain +8%; psi damage when psi damage exists.
-  4. **Charisma (Харизма):** trading, relationships, stakes — no reader yet (first: dice stake).
+  4. **Charisma (Харизма):** currently modifies no quantities (see `data/attr_laws.csv`).
   5. **Willpower (Сила воли):** max psi +1%.
   6. **Endurance (Выносливость):** food and water spending (rest and running) ÷(1 + 1%).
   7. **Vitality (Живучесть):** max HP +1%.
@@ -98,7 +97,7 @@
 - **Probabilistic Voxel Erosion:** Material table maps damage types to destruction probability (zero-alloc, no per-voxel HP). Auto bursts on walls chip sub-voxel paint.
 
 ### 7. Inventory Grid, Craft & Body-Segment Equipment
-- **Grid & 8-Axis Craft:** Fixed $8 \times 8$ inventory grid over 471 items (`data/items.csv`), 107 craft recipes (`data/craft_recipes.csv`), 8 Qud-style material axes (`data/craft_axes.csv`), and carry weight — **64 kg + 4 kg per point of Strength** ([rpg.cpp](src/game/rpg.cpp) `carry_capacity_g`, row `str_carry` of `data/effects.csv`). Every item carries `mass_g` in whole grams, the same unit and column name props and mobs use. Overload costs pace, sleep and stealth — and, because the load joins the body's `Mass`, it also makes falls hurt and knockback shift you less ([items.md](items.md), [encumbrance.h](src/game/encumbrance.h)).
+- **Grid & 8-Axis Craft:** Fixed $8 \times 8$ inventory grid over 484 items (`data/items.csv`), 185 craft recipes (`data/craft_recipes.csv`), 8 Qud-style material axes (`data/craft_axes.csv`), and carry weight — **64 kg + 4 kg per point of Strength** ([rpg.cpp](src/game/rpg.cpp) `carry_capacity_g`, row `carry` of `data/attr_laws.csv`). Every item carries `mass_g` in whole grams, the same unit and column name props and mobs use. Overload costs pace, sleep and stealth — and, because the load joins the body's `Mass`, it also makes falls hurt and knockback shift you less ([items.md](items.md), [encumbrance.h](src/game/encumbrance.h)).
 - **Body-Segment Slots:** Equipment slots map directly to body segments in `data/prop_forms.csv` (`arm_l` / `arm_r` / `torso` … in [src/game/equip.h](src/game/equip.h); `off` bitmask toggles active items on any equipped segment such as hand lamps).
 - **Death Drops:** Dead NPCs drop inventory into floor cell containers ($128^3$) with zero item respawn.
 
@@ -119,12 +118,12 @@
 [markoaudit/plans/basis-cut-2026-12-17.md](markoaudit/plans/basis-cut-2026-12-17.md) (the single live core queue; the old `core-closure.md` is archived in `history/`), [NEXT_SESSION.md](NEXT_SESSION.md), [markoaudit/plans/INDEX.md](markoaudit/plans/INDEX.md), and [CONTINUE.md](CONTINUE.md).
 [problems.md](problems.md) is the defect registry (§1–§90; §90 is the 2026-11-29 release-stage baseline).
 
-**Team & Roles (equal revenue-share partners, 33/33/33):**
-- **Jirnyak** — **Game Director & Lead Architect** (vision, world design, `BASIS.md`/`GAME.md`, core engine architecture, final call on core design).
-- **marko1olo** — **Content & Production Lead** (data-driven content, 3D assets/props/textures, floor modules, voiceover pipeline, Windows build, QA, Steam release).
-- **kodoku3d** — **Audio Lead / Sound Designer & Composer** (`src/audio/`, sound design, acoustics, music).
+**Team & Credits (equal revenue-share partners, 33/33/33):**
+- **Jirnyak** — **Creator, Game Director & Lead Architect** (franchise & world vision, `BASIS.md`/`GAME.md`, core engine architecture, final call on design & core).
+- **marko1olo** — **Producer, Content & Technical Art Lead** (data-driven content, 3D assets/props/textures, floor modules, voiceover pipeline, Windows builds & profiling, QA, Steam release).
+- **kodoku3d** — **Audio Director, Sound Designer & Composer** (`src/audio/`, sound design, acoustics, original music).
 
-**Floor modules (`src/game/floors/`):** 6 modules — `collector` (floor #3), `padic` (floor #4, stairwell / подъезд — NOT p-adic geometry), `blame` (floor #5), `khrushi` (floor #6, start floor), `boiler` (floor #7), `archive` (floor #8). Each compiles behind its own `#if !defined(GIGA_FLOOR_SELF_<name>) && !defined(GIGA_FLOOR_SEAM)` wall and may name only the words of `tools/module_words.txt` (`source_rules` gate `е2`). The core seeds nothing: lamps, stations, crates and networks are the module's own output (CANON S34 p.10).
+**Floor modules (`src/game/floors/`):** 21 modules (`archive`, `bazaar`, `blame`, `boiler`, `cantina`, `clinic_lab`, `collector`, `conduit`, `cryo_vault`, `depot`, `hub_zero`, `hydroponics`, `infirmary`, `khrushi`, `laundry`, `metro`, `padic`, `reactor`, `slaughterhouse`, `substation`, `vent_tower`). Each compiles behind its own `#if !defined(GIGA_FLOOR_SELF_<name>) && !defined(GIGA_FLOOR_SEAM)` wall and may name only the words of `tools/module_words.txt` (`source_rules` gate `е2`). The core seeds nothing: lamps, stations, crates and networks are the module's own output (CANON S34 p.10).
 
 **Historical design snapshot (`2026-08-09`, ARCHIVED — DO NOT treat as current code):**
 These 20 early August files predate S33–S35, `save v50`, `networks.csv`, `StandField`, `SoundField`, and removal of `possess` — always verify claims against `src/`, `data/*.csv`, `tools/code_map.py`, and `markoaudit/plans/basis-cut-2026-12-17.md`:
