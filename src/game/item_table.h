@@ -19,23 +19,14 @@
 namespace giga::game {
 
 enum class ItemCategory : std::uint8_t {
-    // 268
     Misc = 0,
-    //  88
     Weapon,
-    //  22
     Food,
-    //  20
     Medicine,
-    //  17
     Ammo,
-    //  17
     Tool,
-    //   9
     Drink,
-    //   3
     Key,
-    //   2
     Note,
     Count
 };
