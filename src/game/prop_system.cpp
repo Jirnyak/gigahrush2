@@ -122,9 +122,6 @@ void destroy_prop(Registry& reg, World* world, Entity prop,
 static void attach_prop_form(Registry& reg, Entity e, const vec3& half,
                              std::uint8_t matId, bool roll, float massKg)
 {
-    // Пол 200 кг/м³: бытовой предмет полый, а воздух (matId 0, 1.2 кг/м³) дал бы огромную обратную массу
-    const float density =
-        std::max(200.0f, matId < kMatCount ? kMatDensity[matId] : 200.0f);
     const float hardness = static_cast<float>(
         matId < kMatCount ? kMatHardness[matId] : 64);
     const float e_ = restitution_from_hardness(hardness);
@@ -132,16 +129,10 @@ static void attach_prop_form(Registry& reg, Entity e, const vec3& half,
     // Аспект ≤ 1.25 — сфера, вытянутое — бокс: иначе стул катился бы вместо кувырка
     const float hMin = std::min({half.x, half.y, half.z});
     const float hMax = std::max({half.x, half.y, half.z});
-    if (roll && hMax <= hMin * 1.25f) {
-        const float mass = massKg > 0.0f
-            ? massKg
-            : density * (4.0f / 3.0f) * 3.14159265f * hMin * hMin * hMin;
-        rigid_attach_sphere(reg, e, hMin, mass, e_, mu);
-    } else {
-        const float mass =
-            massKg > 0.0f ? massKg : density * 8.0f * half.x * half.y * half.z;
-        rigid_attach_box(reg, e, half, mass, e_, mu);
-    }
+    if (roll && hMax <= hMin * 1.25f)
+        rigid_attach_sphere(reg, e, hMin, massKg, e_, mu);
+    else
+        rigid_attach_box(reg, e, half, massKg, e_, mu);
 }
 
 static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
@@ -190,8 +181,9 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
                 : gravity_up_or_z(world) * (-kSimpleFallPush);
         reg.emplace_or_replace<Velocity>(prop, Velocity{down});
     }
-    attach_prop_form(reg, prop, half, matId,
-                     mode == PropFallMode::RagdollRoll, 0.0f);
+    const Mass* row = reg.try_get<const Mass>(prop);
+    attach_prop_form(reg, prop, half, matId, mode == PropFallMode::RagdollRoll,
+                     row != nullptr ? row->kg : 0.0f);
 
     {
         RigidBody& rb = reg.get<RigidBody>(prop);
