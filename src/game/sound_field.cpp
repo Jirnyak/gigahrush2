@@ -9,6 +9,7 @@
 
 #include "core/wrap.h"
 #include "world/clearance.h"
+#include "world/grid_ray.h"
 #include "world/mask.h"
 #include "world/material_props.h"
 #include "world/nav.h"
@@ -930,28 +931,20 @@ static SoundMassRay sound_trace_mass(const MacroGrid& grid,
     if (!(dist >= 1.0e-4f) || !std::isfinite(dist)) return res;
     res.wall.flightS = 0.0f;
 
-    auto split_sub = [](int v, int& c, int& s) noexcept {
-        c = v >= 0 ? v / kSubDim : (v - (kSubDim - 1)) / kSubDim;
-        s = v - c * kSubDim;
-    };
     const auto& masks = grid.masks();
     const auto& types = grid.types();
-    auto sample_mat = [&](const ivec3& sv, std::size_t& cachedCi,
+    auto sample_mat = [&](const int sv[3], std::size_t& cachedCi,
                           const CellType*& cachedPage, CellType& cachedCellMat,
                           const SubMask*& cachedMask) noexcept -> CellType {
-        int cx = 0, cy = 0, cz = 0, sx = 0, sy = 0, sz = 0;
-        split_sub(sv.x, cx, sx);
-        split_sub(sv.y, cy, sy);
-        split_sub(sv.z, cz, sz);
-        const std::size_t ci =
-            macro_index(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz));
+        const SubSpot spot = sub_spot(sv);
+        const std::size_t ci = spot.cell();
         if (ci != cachedCi) {
             cachedCi = ci;
             cachedMask = &masks[ci];
             cachedCellMat = types[ci];
             cachedPage = subMat != nullptr ? subMat->page(ci) : nullptr;
         }
-        const int bit = sub_bit(sx, sy, sz);
+        const int bit = spot.bit();
         if (cachedPage != nullptr) {
             const CellType m = cachedPage[bit];
             if (m == kCellAir && cachedMask->test(bit))
@@ -967,9 +960,7 @@ static SoundMassRay sound_trace_mass(const MacroGrid& grid,
         return kCellAir;
     };
 
-    ivec3 sv{static_cast<int>(std::floor(from.x / kVoxelSize)),
-             static_cast<int>(std::floor(from.y / kVoxelSize)),
-             static_cast<int>(std::floor(from.z / kVoxelSize))};
+    AtomRay ray(from, d);
 
     std::size_t cachedCi = ~std::size_t{0};
     const CellType* cachedPage = nullptr;
@@ -977,26 +968,9 @@ static SoundMassRay sound_trace_mass(const MacroGrid& grid,
     const SubMask* cachedMask = nullptr;
 
     const CellType startMat =
-        sample_mat(sv, cachedCi, cachedPage, cachedCellMat, cachedMask);
+        sample_mat(ray.cell, cachedCi, cachedPage, cachedCellMat, cachedMask);
     const bool startLiquid =
         startMat != kCellAir && material_phase(startMat) == MatPhase::Liquid;
-
-    int stepDir[3] = {0, 0, 0};
-    float tMax[3] = {3.0e30f, 3.0e30f, 3.0e30f};
-    float tDelta[3] = {3.0e30f, 3.0e30f, 3.0e30f};
-    const float dv[3] = {d.x, d.y, d.z};
-    const float av[3] = {from.x, from.y, from.z};
-    const int sv0[3] = {sv.x, sv.y, sv.z};
-
-    for (int i = 0; i < 3; ++i) {
-        if (!(std::fabs(dv[i]) > 1.0e-9f)) continue;
-        const int s = dv[i] > 0.0f ? 1 : -1;
-        stepDir[i] = s;
-        const float boundary =
-            static_cast<float>(s > 0 ? sv0[i] + 1 : sv0[i]) * kVoxelSize;
-        tMax[i] = (boundary - av[i]) / dv[i];
-        tDelta[i] = kVoxelSize / std::fabs(dv[i]);
-    }
 
     float tPrev = 0.0f;
     CellType curMat = startMat;
@@ -1033,18 +1007,8 @@ static SoundMassRay sound_trace_mass(const MacroGrid& grid,
     };
 
     for (int step = 0; step < guard; ++step) {
-        int ax = 0;
-        float tNext = tMax[0];
-        if (tMax[1] < tNext) {
-            tNext = tMax[1];
-            ax = 1;
-        }
-        if (tMax[2] < tNext) {
-            tNext = tMax[2];
-            ax = 2;
-        }
-
-        const float tSegEnd = tNext < 1.0f ? tNext : 1.0f;
+        const GridFace f = ray.exit();
+        const float tSegEnd = f.t < 1.0f ? f.t : 1.0f;
         const float ds = (tSegEnd - tPrev) * dist;
 
         if (ds > 0.0f && curMat != kCellAir) {
@@ -1127,14 +1091,11 @@ static SoundMassRay sound_trace_mass(const MacroGrid& grid,
         }
 
         ++res.voxels;
-        if (tNext >= 1.0f) break;
-        tPrev = tNext;
-        tMax[ax] += tDelta[ax];
-        if (ax == 0) sv.x += stepDir[0];
-        else if (ax == 1) sv.y += stepDir[1];
-        else sv.z += stepDir[2];
+        if (f.t >= 1.0f) break;
+        tPrev = f.t;
+        ray.cross(f.axis);
 
-        curMat = sample_mat(sv, cachedCi, cachedPage, cachedCellMat, cachedMask);
+        curMat = sample_mat(ray.cell, cachedCi, cachedPage, cachedCellMat, cachedMask);
     }
     if (stopped || close_run()) {
         res.reached = 0;

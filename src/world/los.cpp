@@ -1,8 +1,8 @@
 #include "world/los.h"
 
-#include <algorithm>
 #include <cmath>
 
+#include "world/grid_ray.h"
 #include "world/macro_grid.h"
 #include "world/material_props.h"
 #include "world/subfield.h"
@@ -12,21 +12,14 @@ namespace giga {
 
 namespace {
 
-inline void split_sub(int v, int& c, int& s) {
-    c = v >= 0 ? v / kSubDim : (v - (kSubDim - 1)) / kSubDim;
-    s = v - c * kSubDim;
-}
+// отрезок не длиннее периода тора: по оси граней не больше kMacroDim * kSubDim, запас — по грани на ось
+constexpr int kSubRayGuard = 3 * kMacroDim * kSubDim + 3;
 
 enum class Atom : std::uint8_t { Air, Matter, Pinned, Struck };
 
-inline Atom sub_atom(const MacroGrid& grid, const ivec3& v, RaySees sees) {
-    int cx, cy, cz, sx, sy, sz;
-    split_sub(v.x, cx, sx);
-    split_sub(v.y, cy, sy);
-    split_sub(v.z, cz, sz);
-    const std::size_t ci =
-        macro_index(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz));
-    const int bit = sub_bit(sx, sy, sz);
+inline Atom sub_atom(const MacroGrid& grid, const SubSpot& spot, RaySees sees) {
+    const std::size_t ci = spot.cell();
+    const int bit = spot.bit();
     if (grid.masks()[ci].test(bit)) return Atom::Matter;
     if (const SubMask* pin = grid.pinned(ci); pin != nullptr && pin->test(bit))
         return Atom::Pinned;
@@ -39,83 +32,37 @@ inline Atom sub_atom(const MacroGrid& grid, const ivec3& v, RaySees sees) {
 
 bool sub_march(const MacroGrid& grid, const vec3& a, const vec3& b,
                SubRayHit& out, RaySees sees) {
-    const vec3 d{b.x - a.x, b.y - a.y, b.z - a.z};
+    AtomRay ray(a, vec3{b.x - a.x, b.y - a.y, b.z - a.z});
 
-    ivec3 sv{static_cast<int>(std::floor(a.x / kVoxelSize)),
-             static_cast<int>(std::floor(a.y / kVoxelSize)),
-             static_cast<int>(std::floor(a.z / kVoxelSize))};
-
-    auto fill = [&](float t, int hitAxis, float hitSign) {
+    auto land = [&](const SubSpot& spot, Atom k, float t, int hitAxis, float hitSign) {
         out.t = t;
-        int sx, sy, sz;
-        split_sub(sv.x, out.cx, sx);
-        split_sub(sv.y, out.cy, sy);
-        split_sub(sv.z, out.cz, sz);
-        out.cx = wrap_macro(out.cx);
-        out.cy = wrap_macro(out.cy);
-        out.cz = wrap_macro(out.cz);
-        out.sx = sx;
-        out.sy = sy;
-        out.sz = sz;
+        out.cx = wrap_macro(spot.c[0]);
+        out.cy = wrap_macro(spot.c[1]);
+        out.cz = wrap_macro(spot.c[2]);
+        out.sx = spot.s[0];
+        out.sy = spot.s[1];
+        out.sz = spot.s[2];
         out.axis = hitAxis;
         out.sign = hitSign;
+        out.pinned = k == Atom::Pinned;
+        out.struck = k == Atom::Struck;
     };
 
     // Старт в материи — контакт на месте, грани входа нет.
-    if (const Atom k = sub_atom(grid, sv, sees); k != Atom::Air) {
-        fill(0.0f, -1, 0.0f);
-        out.pinned = k == Atom::Pinned;
-        out.struck = k == Atom::Struck;
+    const SubSpot origin = sub_spot(ray.cell);
+    if (const Atom k = sub_atom(grid, origin, sees); k != Atom::Air) {
+        land(origin, k, 0.0f, -1, 0.0f);
         return true;
     }
 
-    ivec3 stepDir{0, 0, 0};
-    vec3 tMax{0.0f, 0.0f, 0.0f};
-    vec3 tDelta{0.0f, 0.0f, 0.0f};
-    // «эта ось границ не пересекает»
-    constexpr float kNever = 3.0e30f;
-
-    for (int i = 0; i < 3; ++i) {
-        const float di = vec_axis(d, i);
-        if (di > -1e-9f && di < 1e-9f) {
-            vec_axis(stepDir, i) = 0;
-            vec_axis(tMax, i) = kNever;
-            vec_axis(tDelta, i) = kNever;
-            continue;
-        }
-        const int s = di > 0.0f ? 1 : -1;
-        vec_axis(stepDir, i) = s;
-        const float origin = vec_axis(a, i);
-        const int c = vec_axis(sv, i);
-        const float boundary =
-            static_cast<float>(s > 0 ? c + 1 : c) * kVoxelSize;
-        vec_axis(tMax, i) = (boundary - origin) / di;
-        vec_axis(tDelta, i) = kVoxelSize / std::fabs(di);
-    }
-
-    // Тот же страховочный потолок, что у los_blockers, в субвоксельном масштабе;
-    // реальный выход из цикла — `best > 1`, отрезок шага короток.
-    const int guard = 3 * kMacroDim * kSubDim + 3;
-    for (int i = 0; i < guard; ++i) {
-        int stepAxis = 0;
-        float best = vec_axis(tMax, 0);
-        for (int k = 1; k < 3; ++k) {
-            if (vec_axis(tMax, k) < best) {
-                best = vec_axis(tMax, k);
-                stepAxis = k;
-            }
-        }
+    for (int i = 0; i < kSubRayGuard; ++i) {
+        const GridFace f = ray.exit();
         // отрезок кончился в воздухе
-        if (best > 1.0f) break;
-        vec_axis(sv, stepAxis) += vec_axis(stepDir, stepAxis);
-        const float tEnter = best;
-        vec_axis(tMax, stepAxis) += vec_axis(tDelta, stepAxis);
-
-        if (const Atom k = sub_atom(grid, sv, sees); k != Atom::Air) {
-            fill(tEnter, stepAxis,
-                 vec_axis(stepDir, stepAxis) > 0 ? -1.0f : 1.0f);
-            out.pinned = k == Atom::Pinned;
-            out.struck = k == Atom::Struck;
+        if (f.t > 1.0f) break;
+        ray.cross(f.axis);
+        const SubSpot spot = sub_spot(ray.cell);
+        if (const Atom k = sub_atom(grid, spot, sees); k != Atom::Air) {
+            land(spot, k, f.t, f.axis, ray.dir_at(f.axis) > 0 ? -1.0f : 1.0f);
             return true;
         }
     }
@@ -130,9 +77,7 @@ float sight_transmittance(const MacroGrid& grid,
         return 0.0f;
     const vec3 d{b.x - a.x, b.y - a.y, b.z - a.z};
     const float rayLen = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-    ivec3 sv{static_cast<int>(std::floor(a.x / kVoxelSize)),
-             static_cast<int>(std::floor(a.y / kVoxelSize)),
-             static_cast<int>(std::floor(a.z / kVoxelSize))};
+    AtomRay ray(a, d);
 
     enum class MacroMode : std::uint8_t { Sub, Opaque, Uniform };
     const SubMask* masks = grid.masks().data();
@@ -148,9 +93,7 @@ float sight_transmittance(const MacroGrid& grid,
     constexpr float kCutoffTau = 3.0f;
     const float invVoxelRay = rayLen / kVoxelSize;
 
-    auto load_cell = [&](int cx, int cy, int cz) {
-        const std::size_t ci =
-            macro_index(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz));
+    auto load_cell = [&](std::size_t ci) {
         if (ci != lastCi) {
             lastCi = ci;
             lastMask = &masks[ci];
@@ -192,8 +135,7 @@ float sight_transmittance(const MacroGrid& grid,
         }
     };
 
-    auto eval_voxel = [&](int sx, int sy, int sz, float segSub) -> bool {
-        const int bit = sub_bit(sx, sy, sz);
+    auto eval_voxel = [&](int bit, float segSub) -> bool {
         const bool solid = lastMask->test(bit);
         const bool pinned = !solid && lastPinned != nullptr && lastPinned->test(bit);
         const CellType mat = lastPage != nullptr ? lastPage[bit] : lastType;
@@ -219,110 +161,40 @@ float sight_transmittance(const MacroGrid& grid,
     };
 
     if (!(rayLen > 1e-6f)) {
-        int cx, cy, cz, sx, sy, sz;
-        split_sub(sv.x, cx, sx);
-        split_sub(sv.y, cy, sy);
-        split_sub(sv.z, cz, sz);
-        load_cell(cx, cy, cz);
+        const SubSpot spot = sub_spot(ray.cell);
+        load_cell(spot.cell());
         if (lastMode == MacroMode::Opaque) return 0.0f;
         if (lastMode == MacroMode::Uniform) return 1.0f;
-        return eval_voxel(sx, sy, sz, 0.0f) ? 1.0f : 0.0f;
-    }
-
-    ivec3 stepDir{0, 0, 0};
-    vec3 tMax{0.0f, 0.0f, 0.0f};
-    vec3 tDelta{0.0f, 0.0f, 0.0f};
-    constexpr float kNever = 3.0e30f;
-    for (int i = 0; i < 3; ++i) {
-        const float di = vec_axis(d, i);
-        if (di > -1e-9f && di < 1e-9f) {
-            vec_axis(stepDir, i) = 0;
-            vec_axis(tMax, i) = kNever;
-            vec_axis(tDelta, i) = kNever;
-            continue;
-        }
-        const int s = di > 0.0f ? 1 : -1;
-        vec_axis(stepDir, i) = s;
-        const float origin = vec_axis(a, i);
-        const int c = vec_axis(sv, i);
-        const float boundary =
-            static_cast<float>(s > 0 ? c + 1 : c) * kVoxelSize;
-        vec_axis(tMax, i) = (boundary - origin) / di;
-        vec_axis(tDelta, i) = kVoxelSize / std::fabs(di);
+        return eval_voxel(spot.bit(), 0.0f) ? 1.0f : 0.0f;
     }
 
     float tEnter = 0.0f;
-    const int guard = 3 * kMacroDim * kSubDim + 3;
-    for (int i = 0; i < guard; ++i) {
-        int cx, cy, cz, sx, sy, sz;
-        split_sub(sv.x, cx, sx);
-        split_sub(sv.y, cy, sy);
-        split_sub(sv.z, cz, sz);
-        load_cell(cx, cy, cz);
+    for (int i = 0; i < kSubRayGuard; ++i) {
+        const SubSpot spot = sub_spot(ray.cell);
+        load_cell(spot.cell());
 
         if (lastMode == MacroMode::Opaque) return 0.0f;
         if (lastMode == MacroMode::Uniform) {
-            const int macroC[3] = {cx, cy, cz};
-            int exitAxis = -1;
-            float tMacro = kNever;
-            for (int k = 0; k < 3; ++k) {
-                const int sd = vec_axis(stepDir, k);
-                if (sd == 0) continue;
-                const int exitSub =
-                    sd > 0 ? (macroC[k] + 1) * kSubDim : macroC[k] * kSubDim;
-                const float tm =
-                    (static_cast<float>(exitSub) * kVoxelSize - vec_axis(a, k)) /
-                    vec_axis(d, k);
-                if (tm < tMacro) {
-                    tMacro = tm;
-                    exitAxis = k;
-                }
-            }
-            const float tExit = tMacro < 1.0f ? tMacro : 1.0f;
+            const GridFace m = ray.leap(kSubDim);
+            const float tExit = m.t < 1.0f ? m.t : 1.0f;
             const float dt = tExit > tEnter ? (tExit - tEnter) : 0.0f;
             if (lastUniformAtt > 0u && dt > 0.0f) {
                 tau += static_cast<float>(lastUniformAtt) * 0.001f *
                        (dt * invVoxelRay);
                 if (tau >= kCutoffTau) return 0.0f;
             }
-            if (exitAxis < 0 || tMacro > 1.0f) break;
-            for (int k = 0; k < 3; ++k) {
-                const int sd = vec_axis(stepDir, k);
-                if (sd == 0) continue;
-                int nextSub = 0;
-                if (k == exitAxis) {
-                    nextSub = sd > 0 ? (macroC[k] + 1) * kSubDim
-                                     : (macroC[k] * kSubDim - 1);
-                } else {
-                    const float pAt = vec_axis(a, k) + vec_axis(d, k) * tMacro;
-                    const int raw = static_cast<int>(std::floor(pAt / kVoxelSize));
-                    nextSub = std::clamp(raw, macroC[k] * kSubDim,
-                                         (macroC[k] + 1) * kSubDim - 1);
-                }
-                vec_axis(sv, k) = nextSub;
-                const float boundary =
-                    static_cast<float>(sd > 0 ? nextSub + 1 : nextSub) * kVoxelSize;
-                vec_axis(tMax, k) = (boundary - vec_axis(a, k)) / vec_axis(d, k);
-            }
-            if (tMacro > tEnter) tEnter = tMacro;
+            if (m.axis < 0 || m.t > 1.0f) break;
+            if (m.t > tEnter) tEnter = m.t;
             continue;
         }
 
-        int stepAxis = 0;
-        float best = vec_axis(tMax, 0);
-        for (int k = 1; k < 3; ++k) {
-            if (vec_axis(tMax, k) < best) {
-                best = vec_axis(tMax, k);
-                stepAxis = k;
-            }
-        }
-        const float tExit = best < 1.0f ? best : 1.0f;
+        const GridFace f = ray.exit();
+        const float tExit = f.t < 1.0f ? f.t : 1.0f;
         const float dt = tExit > tEnter ? (tExit - tEnter) : 0.0f;
-        if (!eval_voxel(sx, sy, sz, dt * invVoxelRay)) return 0.0f;
-        if (best > 1.0f) break;
-        vec_axis(sv, stepAxis) += vec_axis(stepDir, stepAxis);
-        if (best > tEnter) tEnter = best;
-        vec_axis(tMax, stepAxis) += vec_axis(tDelta, stepAxis);
+        if (!eval_voxel(spot.bit(), dt * invVoxelRay)) return 0.0f;
+        if (f.t > 1.0f) break;
+        ray.cross(f.axis);
+        if (f.t > tEnter) tEnter = f.t;
     }
     return tau <= 0.0f ? 1.0f : std::exp(-tau);
 }

@@ -8,6 +8,7 @@
 
 #include "core/jobs.h"
 #include "core/rng.h"
+#include "world/grid_ray.h"
 
 namespace giga::game {
 
@@ -50,28 +51,10 @@ bool light_ray_passes(const MacroGrid& grid, const vec3& from, const vec3& to,
     const float dist = len - stopShortM;
     if (dist <= 1e-6f) return true;
     const float scale = dist / len;
-    const float d[3] = {rd.x * scale, rd.y * scale, rd.z * scale};
-    const vec3 wf = wrap_pos(from, kWorldExtent);
-    const float orig[3] = {wf.x, wf.y, wf.z};
-
-    int mc[3] = {static_cast<int>(std::floor(orig[0] / kCellSize)),
-                 static_cast<int>(std::floor(orig[1] / kCellSize)),
-                 static_cast<int>(std::floor(orig[2] / kCellSize))};
-    const int lampC[3] = {wrap_macro(mc[0]), wrap_macro(mc[1]),
-                          wrap_macro(mc[2])};
-
-    constexpr float kNever = 3.0e30f;
-    int stepDir[3] = {0, 0, 0};
-    float tMax[3] = {kNever, kNever, kNever};
-    float tDelta[3] = {kNever, kNever, kNever};
-    for (int a = 0; a < 3; ++a) {
-        if (d[a] > -1e-9f && d[a] < 1e-9f) continue;
-        const int s = d[a] > 0.0f ? 1 : -1;
-        stepDir[a] = s;
-        const float boundary = static_cast<float>(s > 0 ? mc[a] + 1 : mc[a]) * kCellSize;
-        tMax[a] = (boundary - orig[a]) / d[a];
-        tDelta[a] = kCellSize / std::fabs(d[a]);
-    }
+    CellRay ray(wrap_pos(from, kWorldExtent),
+                vec3{rd.x * scale, rd.y * scale, rd.z * scale});
+    const int lampC[3] = {wrap_macro(ray.cell[0]), wrap_macro(ray.cell[1]),
+                          wrap_macro(ray.cell[2])};
 
     const SubMask* masks = grid.masks().data();
     const CellType* types = grid.types().data();
@@ -79,29 +62,19 @@ bool light_ray_passes(const MacroGrid& grid, const vec3& from, const vec3& to,
         return true;
 
     const float stepsEst =
-        std::ceil(std::fabs(d[0]) / kCellSize) +
-        std::ceil(std::fabs(d[1]) / kCellSize) +
-        std::ceil(std::fabs(d[2]) / kCellSize) + 8.0f;
+        std::ceil(std::fabs(ray.d[0]) / kCellSize) +
+        std::ceil(std::fabs(ray.d[1]) / kCellSize) +
+        std::ceil(std::fabs(ray.d[2]) / kCellSize) + 8.0f;
     const int maxSteps =
         stepsEst > 4096.0f ? 4096 : static_cast<int>(stepsEst);
 
     float tEnter = 0.0f;
     int entryAxis = -1;
     for (int step = 0; step < maxSteps; ++step) {
-        int nextAxis = 0;
-        float tExit = tMax[0];
-        if (tMax[1] < tExit) {
-            tExit = tMax[1];
-            nextAxis = 1;
-        }
-        if (tMax[2] < tExit) {
-            tExit = tMax[2];
-            nextAxis = 2;
-        }
-
-        const int wcx = wrap_macro(mc[0]);
-        const int wcy = wrap_macro(mc[1]);
-        const int wcz = wrap_macro(mc[2]);
+        const GridFace f = ray.exit();
+        const int wcx = wrap_macro(ray.cell[0]);
+        const int wcy = wrap_macro(ray.cell[1]);
+        const int wcz = wrap_macro(ray.cell[2]);
         const bool ownCell =
             wcx == lampC[0] && wcy == lampC[1] && wcz == lampC[2];
         if (!ownCell) {
@@ -109,56 +82,24 @@ bool light_ray_passes(const MacroGrid& grid, const vec3& from, const vec3& to,
             const SubMask& m = masks[ci];
             if (!m.empty() && !material_passes_light(types[ci])) {
                 if (m.full()) return false;
-                const float tEnd = tExit < 1.0f ? tExit : 1.0f;
-                int sv[3];
-                float subTMax[3] = {kNever, kNever, kNever};
-                float subTDelta[3] = {kNever, kNever, kNever};
-                for (int a = 0; a < 3; ++a) {
-                    if (a == entryAxis) {
-                        sv[a] = stepDir[a] > 0 ? 0 : (kSubDim - 1);
-                    } else {
-                        const float posA = orig[a] + d[a] * tEnter;
-                        int v = static_cast<int>(std::floor(posA / kVoxelSize)) -
-                                mc[a] * kSubDim;
-                        if (v < 0) v = 0;
-                        else if (v >= kSubDim) v = kSubDim - 1;
-                        sv[a] = v;
-                    }
-                    if (stepDir[a] != 0) {
-                        const int nextSub =
-                            mc[a] * kSubDim + (stepDir[a] > 0 ? sv[a] + 1 : sv[a]);
-                        subTMax[a] =
-                            (static_cast<float>(nextSub) * kVoxelSize - orig[a]) /
-                            d[a];
-                        subTDelta[a] = tDelta[a] * (1.0f / static_cast<float>(kSubDim));
-                    }
-                }
-                if (m.test(sub_bit(sv[0], sv[1], sv[2]))) return false;
+                const float tEnd = f.t < 1.0f ? f.t : 1.0f;
+                AtomRay sub = ray.finer(tEnter, entryAxis);
+                if (m.test(sub_spot(sub.cell).bit())) return false;
                 for (int subStep = 0; subStep < 3 * kSubDim; ++subStep) {
-                    int sa = 0;
-                    float best = subTMax[0];
-                    if (subTMax[1] < best) {
-                        best = subTMax[1];
-                        sa = 1;
-                    }
-                    if (subTMax[2] < best) {
-                        best = subTMax[2];
-                        sa = 2;
-                    }
-                    if (best > tEnd) break;
-                    sv[sa] += stepDir[sa];
-                    if (sv[sa] < 0 || sv[sa] >= kSubDim) break;
-                    subTMax[sa] += subTDelta[sa];
-                    if (m.test(sub_bit(sv[0], sv[1], sv[2]))) return false;
+                    const GridFace sf = sub.exit();
+                    if (sf.t > tEnd) break;
+                    sub.cross(sf.axis);
+                    if (grid_block(sub.cell_at(sf.axis), kSubDim) != ray.cell_at(sf.axis))
+                        break;
+                    if (m.test(sub_spot(sub.cell).bit())) return false;
                 }
             }
         }
 
-        if (tExit > 1.0f) break;
-        mc[nextAxis] += stepDir[nextAxis];
-        tEnter = tExit;
-        tMax[nextAxis] += tDelta[nextAxis];
-        entryAxis = nextAxis;
+        if (f.t > 1.0f) break;
+        ray.cross(f.axis);
+        tEnter = f.t;
+        entryAxis = f.axis;
     }
     return true;
 }
