@@ -280,18 +280,6 @@ void visit_corpse_rec(Ar& ar, R& rec) {
 }
 
 template <class Ar, class R>
-void visit_debris_rec(Ar& ar, R& rec) {
-    ar.i16(rec.floor);
-    visit_vec3(ar, rec.pos);
-    visit_vec3(ar, rec.half);
-    visit_vec3(ar, rec.colour);
-    ar.f32(rec.massKg);
-    ar.f32(rec.restitution);
-    ar.f32(rec.friction);
-    ar.u8(rec.sphere);
-}
-
-template <class Ar, class R>
 void visit_prop_rec(Ar& ar, R& rec) {
     ar.u16(rec.propId);
     ar.u8(rec.flags);
@@ -698,41 +686,6 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     return true;
 }
 
-static std::size_t spawn_debris_records(Registry& reg, LayerId layer, int floorNumber,
-                                        const DebrisRecord* recs, std::size_t n) {
-    // Сперва снос: повторная загрузка резидентного этажа удвоила бы обломки; PropOf — своя секция
-    std::vector<Entity> stale;
-    for (auto e : reg.view<const RigidBody, const Transform>()) {
-        if (reg.all_of<Corpse>(e) || reg.all_of<Container>(e)) continue;
-        if (reg.all_of<BodySegment>(e)) continue;
-        if (reg.any_of<PropOf, Pickup>(e)) continue;
-        if (reg.get<const Transform>(e).layer == layer) stale.push_back(e);
-    }
-    for (Entity e : stale) reg.destroy(e);
-
-    if (!recs || n == 0) return 0;
-    const std::int16_t f = static_cast<std::int16_t>(floorNumber);
-    std::size_t made = 0;
-    for (std::size_t i = 0; i < n; ++i) {
-        const DebrisRecord& rec = recs[i];
-        if (rec.floor != f) continue;
-        Entity e = reg.create();
-        reg.emplace<Transform>(e, Transform{rec.pos, layer});
-        reg.emplace<AABB>(e, AABB{rec.half});
-        reg.emplace<Renderable>(e, Renderable{rec.colour});
-        reg.emplace<Velocity>(e);
-        reg.emplace<DynamicBodyTag>(e);
-        if (rec.sphere)
-            rigid_attach_sphere(reg, e, rec.half.x, rec.massKg, rec.restitution,
-                                rec.friction);
-        else
-            rigid_attach_box(reg, e, rec.half, rec.massKg, rec.restitution,
-                             rec.friction);
-        ++made;
-    }
-    return made;
-}
-
 static std::size_t spawn_corpse_records(Registry& reg, LayerId layer, int floorNumber,
                                         const CorpseRecord* recs, std::size_t n,
                                         const GravityFrame& gf) {
@@ -886,28 +839,6 @@ static std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floor
         rec.q = t.q;
         out.pickups.push_back(rec);
     }
-    for (auto e : reg.view<const RigidBody, const Transform>()) {
-        if (reg.all_of<Corpse>(e) || reg.all_of<Container>(e)) continue;
-        if (reg.all_of<BodySegment>(e)) continue;
-        if (reg.any_of<PropOf, Pickup>(e)) continue;
-        // Заряды в полёте (догорающий фитиль) — транзиент боя, не снимок этажа.
-        if (reg.all_of<ChargeArmed>(e)) continue;
-        const Transform& t = reg.get<const Transform>(e);
-        if (t.layer != layer) continue;
-        const RigidBody& rb = reg.get<const RigidBody>(e);
-        DebrisRecord rec;
-        rec.floor = f;
-        rec.pos = t.pos;
-        rec.half = reg.all_of<AABB>(e) ? reg.get<AABB>(e).half
-                                       : vec3{rb.radius, rb.radius, rb.radius};
-        if (const Renderable* rr = reg.try_get<Renderable>(e))
-            rec.colour = rr->color;
-        rec.massKg = 1.0f / (rb.invMass > 1e-9f ? rb.invMass : 1.0f);
-        rec.restitution = rb.restitution;
-        rec.friction = rb.friction;
-        rec.sphere = reg.all_of<ContactForm>(e) ? 0 : 1;
-        out.debris.push_back(rec);
-    }
     if (rooms != nullptr) {
         const std::size_t nRooms = rooms->records.size();
         for (std::size_t i = 0; i < nRooms; ++i) {
@@ -922,8 +853,7 @@ static std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floor
             }
         }
     }
-    return out.props.size() + out.corpses.size() + out.pickups.size() +
-           out.debris.size();
+    return out.props.size() + out.corpses.size() + out.pickups.size();
 }
 
 static std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
@@ -1012,13 +942,12 @@ void floor_things_raise(Registry& reg, const World& world, LayerId layer,
     spawn_corpse_records(reg, layer, floorNumber, ents.corpses.data(), ents.corpses.size(),
                          steer_frame_of(&world.gravity()));
     spawn_pickup_records(reg, layer, ents.pickups.data(), ents.pickups.size());
-    spawn_debris_records(reg, layer, floorNumber, ents.debris.data(), ents.debris.size());
     restore_room_deltas(rooms, ents.roomDeltas);
     std::fprintf(stderr,
                  "[persist] этаж %d, вещи встали из записи: %zu props, %zu corpses, "
-                 "%zu pickups, %zu debris, %zu room deltas\n",
+                 "%zu pickups, %zu room deltas\n",
                  floorNumber, np, ents.corpses.size(), ents.pickups.size(),
-                 ents.debris.size(), ents.roomDeltas.size());
+                 ents.roomDeltas.size());
     if (!ents.bodies) return;
     bus.deeds_load(ents.deeds.data(), static_cast<std::uint32_t>(ents.deeds.size()),
                    ents.deedsUnread);
@@ -1832,9 +1761,8 @@ static void floor_file_write(const World& w, int floorNumber,
                              const World* baseline = nullptr) {
     std::vector<std::uint8_t> blob;
     if (ents) {
-        const std::size_t counts[5] = {ents->props.size(), ents->corpses.size(),
-                                       ents->pickups.size(), ents->debris.size(),
-                                       ents->roomDeltas.size()};
+        const std::size_t counts[4] = {ents->props.size(), ents->corpses.size(),
+                                       ents->pickups.size(), ents->roomDeltas.size()};
         for (std::size_t c : counts)
             if (c > static_cast<std::size_t>(kMaxFloorRecords)) {
                 std::fprintf(stderr,
@@ -1859,8 +1787,6 @@ static void floor_file_write(const World& w, int floorNumber,
                              [](Writer& w2, CorpseRecord& r) { visit_corpse_rec(w2, r); });
         write_records_sorted(bw, e.pickups,
                              [](Writer& w2, PickupRecord& r) { visit_pickup_rec(w2, r); });
-        write_records_sorted(bw, e.debris,
-                             [](Writer& w2, DebrisRecord& r) { visit_debris_rec(w2, r); });
         bw.u32(static_cast<std::uint32_t>(e.roomDeltas.size()));
         for (const RoomDelta& d : e.roomDeltas) {
             bw.u16(d.roomId);
@@ -2037,13 +1963,6 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
         return fail(SaveError::SizeMismatch);
     ents.pickups.resize(cnt);
     for (PickupRecord& rec : ents.pickups) visit_pickup_rec(br, rec);
-    if (!take(4)) return fail(SaveError::SizeMismatch);
-    br.u32(cnt);
-    if (cnt > kMaxFloorRecords) return fail(SaveError::SizeMismatch);
-    if (!take(static_cast<std::size_t>(cnt) * kDebrisRecWire))
-        return fail(SaveError::SizeMismatch);
-    ents.debris.resize(cnt);
-    for (DebrisRecord& rec : ents.debris) visit_debris_rec(br, rec);
     if (!take(4)) return fail(SaveError::SizeMismatch);
     br.u32(cnt);
     if (cnt > kMaxFloorRecords) return fail(SaveError::SizeMismatch);

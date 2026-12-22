@@ -112,8 +112,6 @@ inline constexpr std::size_t kLedgerWire = 4;
 inline constexpr std::size_t kInventoryWire = static_cast<std::size_t>(kInvSlots) * (4 + 2 + 2);
 inline constexpr std::size_t kFastTravelWire = 32;
 inline constexpr std::size_t kCorpseRecWire = 2 + 36 + 2 + 7 + kInventoryWire;
-// 2 (floor) + 3 * 12 (pos/half/colour) + 3 * 4 (масса и контакт) + 1 (сфера) = 51
-inline constexpr std::size_t kDebrisRecWire = 2 + 36 + 12 + 1;
 // сид u32, тик u64, этаж i32, место ввода u32
 inline constexpr std::size_t kPassportWire = 4 + 8 + 4 + 4;
 inline constexpr std::size_t kSaveFixedWire =
@@ -147,19 +145,6 @@ inline std::size_t save_bytes_for(std::size_t macroBytes = 0,
            macroBytes + factCount * kFactWire + instanceCount * kItemInstanceWire +
            desireCount * kDesireWire + journalCount * (4 + 8);
 }
-
-struct DebrisRecord {
-    std::int16_t floor = 0;
-    vec3 pos{};
-    // габарит бокса; у сферы — все три равны радиусу
-    vec3 half{};
-    vec3 colour{};
-    float massKg = 1.0f;
-    float restitution = 0.3f;
-    float friction = 0.5f;
-    // 1 — тело-сфера (нет ContactForm)
-    std::uint8_t sphere = 0;
-};
 
 struct CorpseRecord {
     std::int16_t floor = 0;
@@ -237,8 +222,6 @@ struct FloorEntityState {
     std::vector<PropRecord> props;
     std::vector<CorpseRecord> corpses;
     std::vector<PickupRecord> pickups;
-    // тела БЕЗ PropOf (мяч стенда и т.п.)
-    std::vector<DebrisRecord> debris;
     std::vector<RoomDelta> roomDeltas;
     bool bodies = false;
     std::vector<MobBodyRecord> mobs;
@@ -266,7 +249,7 @@ struct FloorModuleKey {
 
 // 'G','H','2','F'
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u;
-inline constexpr std::uint32_t kFloorFileVersion = 35u;
+inline constexpr std::uint32_t kFloorFileVersion = 36u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 
