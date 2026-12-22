@@ -350,7 +350,6 @@ std::unique_ptr<AntourageBake> FloorStreamer::build_world_half(
     }
 
     auto ab = std::make_unique<AntourageBake>();
-    bake_antourage(w, number, seed, *ab);
     floor_antourage_extra(w, number, kind, seed, *ab);
     antourage_index_anchors(w, *ab);
     return ab;

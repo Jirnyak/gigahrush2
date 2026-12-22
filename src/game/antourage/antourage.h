@@ -9,7 +9,6 @@
 
 namespace giga {
 class World;
-class MacroGrid;
 }
 
 namespace giga::game {
@@ -70,14 +69,7 @@ struct AntourageBake {
     std::vector<WireChain> wires;
     std::vector<ClothSheet> cloths;
     std::vector<AntourageEnd> ends;
-    std::uint32_t pipeCells = 0;
 };
-
-// Pipe mesh radius. Purely visual — antourage carries no collision.
-inline constexpr float kPipeRadius = 0.30f;
-
-void bake_antourage(const World& w, int number, unsigned seed,
-                    AntourageBake& out);
 
 void antourage_index_anchors(const World& w, AntourageBake& b);
 

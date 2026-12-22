@@ -13,18 +13,6 @@ inline constexpr CellType kCellAir = 0;
 struct SubMask {
     std::uint64_t words[kSubMaskWords] = {};
 
-    int face_layer(int axis, int dir, bool centreOnly) const {
-        if (centreOnly)
-            return face_layer_window(axis, dir, kSubDim / 2 - 1, kSubDim / 2 - 1);
-        for (int i = 0; i < kSubDim; ++i) {
-            const int s = dir > 0 ? kSubDim - 1 - i : i;
-            const bool solid = axis == 2 ? words[s] != 0
-                                         : tangent_layer_solid(axis, s, false);
-            if (solid) return s;
-        }
-        return -1;
-    }
-
     int face_layer_window(int axis, int dir, int u, int v) const {
         const int u0 = u < 0 ? 0 : (u > kSubDim - 2 ? kSubDim - 2 : u);
         const int v0 = v < 0 ? 0 : (v > kSubDim - 2 ? kSubDim - 2 : v);
@@ -46,18 +34,6 @@ struct SubMask {
                         return s;
         }
         return -1;
-    }
-
-    // Is any sub-voxel of the layer `s` along a TANGENT axis (0 or 1) solid?
-    // The two axes that are not the packing axis stride across every word.
-    bool tangent_layer_solid(int axis, int s, bool centreOnly) const {
-        const int a0 = centreOnly ? kSubDim / 2 - 1 : 0;
-        const int a1 = centreOnly ? kSubDim / 2 : kSubDim - 1;
-        for (int a = a0; a <= a1; ++a)
-            for (int b = a0; b <= a1; ++b)
-                if (test(sub_bit(axis == 0 ? s : a, axis == 0 ? a : s, b)))
-                    return true;
-        return false;
     }
 
     bool empty() const {
