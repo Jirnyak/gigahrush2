@@ -903,7 +903,7 @@ static void gather_floor_entities(Registry& reg, LayerId layer, FloorEntityState
             if (rec.term != 0) rec.flags |= kPropRecTerm;
         }
         if (const PropMesh* pm = reg.try_get<const PropMesh>(e)) rec.meshFlags = pm->flags;
-        if (const Interactable* ia = reg.try_get<Interactable>(e)) {
+        if (const Interactable* ia = reg.try_get<const Interactable>(e)) {
             if (!ia->active) rec.flags |= kPropRecInactive;
             const InteractId iid = interact_valid(ia->row)
                                        ? ia->row
@@ -911,7 +911,7 @@ static void gather_floor_entities(Registry& reg, LayerId layer, FloorEntityState
             if (interact_valid(iid))
                 rec.interactId = static_cast<std::uint16_t>(iid);
         }
-        if (const Container* box = reg.try_get<Container>(e)) {
+        if (const Container* box = reg.try_get<const Container>(e)) {
             rec.flags |= kPropRecHasContainer;
             rec.box = *box;
         }
@@ -920,9 +920,9 @@ static void gather_floor_entities(Registry& reg, LayerId layer, FloorEntityState
             rec.lootSeed = want->seed;
         }
         rec.needItem = need_item_of(reg, e);
-        if (const DoorRef* dr = reg.try_get<DoorRef>(e))
+        if (const DoorRef* dr = reg.try_get<const DoorRef>(e))
             rec.doorGroup = dr->group;
-        if (const PropLight* pl = reg.try_get<PropLight>(e))
+        if (const PropLight* pl = reg.try_get<const PropLight>(e))
             rec.lightId = pl->lightId;
         out.props.push_back(rec);
     }
@@ -955,13 +955,6 @@ static void gather_floor_entities(Registry& reg, LayerId layer, FloorEntityState
 static std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
                                       const FloorEntityState& ents, EventBus& bus,
                                       std::uint64_t tick) {
-    // Destroy-first по PropOf (идемпотентность F9 на резидентный этаж) —
-    // покрывает статику, сорванные и предметы; трупы не PropOf и не задеваются.
-    std::vector<Entity> stale;
-    for (auto e : reg.view<const PropOf, const Transform>())
-        if (reg.get<const Transform>(e).layer == layer) stale.push_back(e);
-    for (Entity e : stale) reg.destroy(e);
-
     std::size_t made = 0;
     for (std::size_t i = 0; i < ents.props.size(); ++i) {
         const PropRecord& rec = ents.props[i];
@@ -1036,11 +1029,14 @@ void floor_things_raise(Registry& reg, const World& world, LayerId layer,
     spawn_body_rows(reg, layer, ents);
     const std::size_t ni = spawn_item_rows(reg, layer, ents.solids, tick);
     restore_room_deltas(rooms, ents.roomDeltas);
+    std::size_t moving = 0;
+    for (const SolidRow& r : ents.solids)
+        if (dot(r.at.v, r.at.v) > 0.0f || dot(r.at.w, r.at.w) > 0.0f) ++moving;
     std::fprintf(stderr,
                  "[persist] этаж %d, вещи встали из записи: %zu props, %zu bodies, %zu corpses, "
-                 "%zu pickups, %zu room deltas\n",
+                 "%zu pickups, %zu room deltas; твёрдых тел %zu, в движении %zu\n",
                  floorNumber, np, ents.formBodies.size(), ents.corpses.size(), ni,
-                 ents.roomDeltas.size());
+                 ents.roomDeltas.size(), ents.solids.size(), moving);
     if (!ents.bodies) return;
     bus.deeds_load(ents.deeds.data(), static_cast<std::uint32_t>(ents.deeds.size()),
                    ents.deedsUnread);
@@ -1078,7 +1074,7 @@ vec3 macro_cell_centre(std::uint8_t cx, std::uint8_t cy, std::uint8_t cz) {
 namespace {
 
 vec3 half_extents_of(Registry& reg, Entity e) {
-    if (const AABB* b = reg.try_get<AABB>(e)) return b->half;
+    if (const AABB* b = reg.try_get<const AABB>(e)) return b->half;
     return vec3{0.4f, 0.4f, 0.4f};
 }
 
@@ -1211,7 +1207,7 @@ PlacedCell place_body_at_cell(Registry& reg, const World& world, Entity body,
 PlacedCell place_body_safely(Registry& reg, const World& world, Entity body,
                              int radius) {
     PlacedCell out;
-    const Transform* tr = reg.try_get<Transform>(body);
+    const Transform* tr = reg.try_get<const Transform>(body);
     if (!tr) return out;
     std::uint8_t cx = 0, cy = 0, cz = 0;
     macro_cell_of(tr->pos, cx, cy, cz);
