@@ -28,6 +28,7 @@ inline constexpr std::uint32_t kBrainNever = 0xFFFFFFFFu;
 struct Claim {
     Deed what{};
     Deed say{};
+    Deed act{};
 };
 
 inline RoomId claim_zone(const Claim& c) {
@@ -41,6 +42,8 @@ inline void claim_do(Claim& c, VerbId verb, RoomId zone) {
 }
 
 inline void claim_utter(Claim& c, const Deed& phrase) { c.say = phrase; }
+
+inline void claim_act(Claim& c, const Deed& deed) { c.act = deed; }
 
 struct BrainBody {
     vec3 pos{0.0f, 0.0f, 0.0f};
@@ -92,4 +95,4 @@ struct BrainSelf {
 
 }
 
-GIGA_ROW_BYTES(giga::game::Claim, 32);
+GIGA_ROW_BYTES(giga::game::Claim, 48);

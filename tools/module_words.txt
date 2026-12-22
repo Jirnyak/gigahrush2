@@ -30,6 +30,7 @@ kWirePoints                  # khrushi
 # --- game/brain.h
 BrainSelf                    # мозг: beast,input,resident
 Claim                        # мозг: resident
+claim_act                    # мозг: input,resident
 claim_do                     # мозг: beast,resident
 claim_utter                  # мозг: resident
 claim_zone                   # мозг: resident
@@ -55,14 +56,12 @@ BrainBag                     # мозг: resident
 BrainGo                      # мозг: resident
 BrainGoing                   # мозг: beast,resident
 BrainHand                    # мозг: resident
-BrainKit                     # мозг: resident
 BrainLane                    # мозг: resident
 Lane                         # мозг: resident
 WordLeg                      # мозг: beast,resident
 brain_aim                    # мозг: beast,input,resident
 brain_aimed                  # мозг: beast,resident
 brain_bag                    # мозг: resident
-brain_equip                  # мозг: resident
 brain_go                     # мозг: beast,input,resident
 brain_going                  # мозг: beast,resident
 brain_hand                   # мозг: resident
@@ -76,6 +75,7 @@ brain_zone_open              # мозг: resident
 brain_zone_reach             # мозг: beast,resident
 brain_zone_serve             # мозг: resident
 brain_zone_stroll            # мозг: beast,resident
+deed_wear                    # мозг: resident
 go_along                     # мозг: resident
 go_away                      # мозг: resident
 go_hold                      # мозг: beast,input,resident
@@ -92,8 +92,13 @@ leg_word                     # мозг: beast,resident
 # --- game/container_kind.h
 container_row                # padic
 
+# --- game/equip_slot.h
+EquipSlot                    # мозг: resident
+
 # --- game/equip.h
 HandVerb                     # мозг: resident
+hand_slot                    # мозг: resident
+kTorsoSlot                   # мозг: resident
 
 # --- game/fast_travel.h
 fast_hub_cell                # blame,khrushi,padic

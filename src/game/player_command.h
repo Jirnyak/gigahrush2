@@ -3,6 +3,7 @@
 #include <type_traits>
 
 #include "core/math.h"
+#include "game/object_ref.h"
 
 namespace giga::game {
 
@@ -22,7 +23,7 @@ constexpr bool has_button(std::uint32_t buttons, Button b) noexcept {
 }
 
 struct PlayerCommand {
-    static constexpr std::uint16_t kVersion = 3;
+    static constexpr std::uint16_t kVersion = 4;
 
     std::uint16_t version = kVersion;
     // explicit — keeps the u32s aligned on the wire
@@ -34,6 +35,8 @@ struct PlayerCommand {
     vec3 wish{0, 0, 0};
     // Единичный вектор мира; ноль — заявки взгляда нет, тело смотрит по своему закону
     vec3 look{0, 0, 0};
+    // Деяние тика: глагол, объект, сколько и место на теле; пустой глагол — деяния нет
+    Deed act{};
 };
 
 static_assert(std::is_trivially_copyable_v<PlayerCommand>,

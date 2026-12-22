@@ -60,11 +60,6 @@ bool equip_to(const Inventory& inv, Equipped& eq, std::uint8_t slotIdx, EquipSlo
 
 bool equip_item(const Inventory& inv, Equipped& eq, std::uint8_t slotIdx);
 
-// Положить hand-предмет в НАЗВАННУЮ руку (right=true — ПКМ). false —
-// предмет не hand-категории или слот пуст/протух.
-bool equip_hand(const Inventory& inv, Equipped& eq, std::uint8_t slotIdx,
-                bool right);
-
 // Валидированное чтение руки: ItemId или kInvalidItem (решения нет /
 // индекс протух / предмет уже не hand-категории).
 ItemId equipped_hand(const Inventory& inv, const Equipped& eq, bool right);

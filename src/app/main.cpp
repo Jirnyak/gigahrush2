@@ -597,6 +597,7 @@ int main(int argc, char** argv) {
     std::vector<JournalRow> journalRows;
     ConvUiState convUi{};
     game::BarterOffer barterOffer{};
+    std::vector<game::Deed> seatDeeds;
     char dealLine[160] = {};
     Entity tellerEntity = entt::null;
     char consoleInput[256] = {};
@@ -1295,6 +1296,10 @@ int main(int argc, char** argv) {
                     cmd.buttons |= game::bit(game::Button::HandR);
                 if (throwWanted) cmd.buttons |= game::bit(game::Button::ThrowBag);
                 throwWanted = false;
+                if (!seatDeeds.empty()) {
+                    cmd.act = seatDeeds.front();
+                    seatDeeds.erase(seatDeeds.begin());
+                }
                 core.floor.seat.cmd = cmd;
                 game::core_tick(core);
                 simAccum -= kSimDt;
@@ -1711,6 +1716,7 @@ int main(int argc, char** argv) {
                 .camMat = camMat,
                 .journalRows = journalRows,
                 .barterOffer = barterOffer,
+                .deeds = seatDeeds,
                 .dealLine = dealLine,
                 .dealLineCap = sizeof dealLine,
                 .tellerEntity = tellerEntity,

@@ -156,6 +156,7 @@ struct GameUiDispatchCtx {
     const CameraMatrices& camMat;
     std::vector<JournalRow>& journalRows;
     game::BarterOffer& barterOffer;
+    std::vector<game::Deed>& deeds;
     char* dealLine = nullptr;
     std::size_t dealLineCap = 0;
     Entity& tellerEntity;

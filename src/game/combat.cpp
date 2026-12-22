@@ -1437,20 +1437,15 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, L
         if (!pool.valid(nr.id)) continue;
         Inventory& inv = pool.inventory(nr.id);
 
-        const Equipped* eqp = reg.try_get<Equipped>(shooter);
-        if (eqp == nullptr && !hand_triggered(reg, shooter, tick, 0)) continue;
+        const Equipped* eqp = reg.try_get<const Equipped>(shooter);
+        if (eqp == nullptr) continue;
         ItemId guns[2] = {kInvalidItem, kInvalidItem};
         int gunAt[2] = {-1, -1};
         for (int hIdx = 0; hIdx < 2; ++hIdx) {
-            if (eqp) {
-                const ItemId hi = equipped_hand(inv, *eqp, hIdx == 1);
-                if (ranged_for_item(hi) && !ranged_is_thrown(hi)) {
-                    guns[hIdx] = hi;
-                    gunAt[hIdx] = equipped_index(inv, *eqp, hand_slot(hIdx == 1));
-                }
-            } else if (hIdx == 0) {
-                guns[0] = equipped_ranged(inv, nullptr);
-                gunAt[0] = gun_slot_of(inv, guns[0]);
+            const ItemId hi = equipped_hand(inv, *eqp, hIdx == 1);
+            if (ranged_for_item(hi) && !ranged_is_thrown(hi)) {
+                guns[hIdx] = hi;
+                gunAt[hIdx] = equipped_index(inv, *eqp, hand_slot(hIdx == 1));
             }
         }
         PlayerRanged* prp = reg.try_get<PlayerRanged>(shooter);

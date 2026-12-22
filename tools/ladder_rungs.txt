@@ -126,6 +126,7 @@ perceive            L7
 player_command      L7   # команда телу от корня ввода
 ranged_pick         L7
 serve               L7   # дверь утоления
+wear                L7   # дверь глагола «надеть»: вещь сумки в гнездо тела, пустой объект освобождает гнездо
 serve_step          L7   # проход serve_step и serve_busy (S33 п.4)
 settle              L7   # доселение (S26)
 sound_cue           L7   # звук по моментам окна действия: тело публикует строки sound_cues.csv в журнал шума

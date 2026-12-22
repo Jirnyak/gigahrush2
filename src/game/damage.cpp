@@ -232,21 +232,6 @@ std::int16_t apply_heal(Registry& reg, NpcPool& pool, Entity target, std::int16_
     return static_cast<std::int16_t>(got);
 }
 
-static ItemId equipped_armour(const Inventory& inv, const Equipped* eq) {
-    if (eq) return equipped_item(inv, *eq, kTorsoSlot);
-    ItemId best = kInvalidItem;
-    int bestSum = 0;
-    for (const ItemSlot& s : inv.slots) {
-        if (s.item == kInvalidItem || s.count == 0 || !item_valid(s.item)) continue;
-        const ItemDef& d = item_def(s.item);
-        if (d.equipRole != FormRole::Rigid) continue;
-        int sum = 0;
-        for (std::size_t c = 0; c < kItemResistChannels; ++c) sum += d.resist[c];
-        if (sum > bestSum) { bestSum = sum; best = s.item; }
-    }
-    return best;
-}
-
 void sync_armour(Registry& reg, const NpcPool& pool, Entity e) {
     if (!reg.valid(e)) return;
     const NpcRef* n = reg.try_get<const NpcRef>(e);
@@ -254,16 +239,13 @@ void sync_armour(Registry& reg, const NpcPool& pool, Entity e) {
 
     const Equipped* eq = reg.try_get<const Equipped>(e);
     const Inventory& inv = pool.inventory(n->id);
-    const ItemId worn = equipped_armour(inv, eq);
-    if (worn == kInvalidItem) {
-        if (reg.all_of<Armour>(e)) reg.remove<Armour>(e);
+    const int ai = eq != nullptr ? equipped_index(inv, *eq, kTorsoSlot) : -1;
+    if (ai < 0) {
+        reg.remove<Armour>(e);
         return;
     }
-    std::uint8_t cond = 255;
-    if (eq) {
-        const int ai = equipped_index(inv, *eq, kTorsoSlot);
-        if (ai >= 0) cond = wear255(worn, inv.slots[ai].charge);
-    }
+    const ItemId worn = inv.slots[ai].item;
+    const std::uint8_t cond = wear255(worn, inv.slots[ai].charge);
     const ItemDef& d = item_def(worn);
     Armour a{};
     for (std::size_t c = 0; c < kDamageChannels; ++c)

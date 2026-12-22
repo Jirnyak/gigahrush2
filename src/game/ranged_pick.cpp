@@ -5,31 +5,6 @@
 
 namespace giga::game {
 
-ItemId equipped_ranged(const Inventory& inv, const Equipped* eq) {
-    if (eq) {
-        for (int r = 0; r < 2; ++r) {
-            const ItemId chosen = equipped_hand(inv, *eq, r == 1);
-            if (ranged_for_item(chosen) && !ranged_is_thrown(chosen))
-                return chosen;
-        }
-        return kInvalidItem;
-    }
-    ItemId best = kInvalidItem;
-    float bestDps = 0.0f;
-    for (const ItemSlot& sl : inv.slots) {
-        if (!item_valid(sl.item) || sl.count == 0) continue;
-        const RangedDef* d = ranged_for_item(sl.item);
-        if (!d) continue;
-        if (ranged_is_thrown(sl.item)) continue;
-        const float dps = ranged_dps(*d);
-        if (dps > bestDps) {
-            bestDps = dps;
-            best = sl.item;
-        }
-    }
-    return best;
-}
-
 ItemId equipped_throwable(const Inventory& inv) {
     ItemId best = kInvalidItem;
     float bestScore = 0.0f;
@@ -37,7 +12,7 @@ ItemId equipped_throwable(const Inventory& inv) {
         if (!item_valid(sl.item) || sl.count == 0) continue;
         const RangedDef* d = ranged_for_item(sl.item);
         if (!d || !ranged_is_thrown_prop(*d)) continue;
-        // Тот же предикат, что у equipped_ranged, наоборот: иначе оружие невыбираемо или выбрано дважды
+        // Только метательное: ствол в руке судит ranged_step, иначе вещь выбрана дважды
         if (!ranged_is_thrown(sl.item)) continue;
         const PropId pid = static_cast<PropId>(d->projProp);
         if (!prop_valid(pid)) continue;

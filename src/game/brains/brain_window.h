@@ -113,9 +113,12 @@ inline bool going_stalled(const BrainGoing& g, RoomId zone) {
     return g.stalled && g.stallZone == zone && zone != kNoRoom;
 }
 
+inline constexpr std::uint8_t kBagNone = 0xFFu;
+
 struct BrainBag {
     ItemId item = kInvalidItem;
     std::uint16_t count = 0;
+    EquipSlot worn = EquipSlot::None;
     bool loaded = false;
 };
 
@@ -123,18 +126,19 @@ struct BrainHand {
     ItemId item = kInvalidItem;
     float reach = 0.0f;
     HandVerb verb = HandVerb::Swing;
-    bool worn = false;
+    std::uint8_t cell = kBagNone;
     bool loaded = false;
     bool reloading = false;
 };
 
-inline constexpr std::uint8_t kBagNone = 0xFFu;
-
-struct BrainKit {
-    std::uint8_t left = kBagNone;
-    std::uint8_t right = kBagNone;
-    std::uint8_t body = kBagNone;
-};
+// Надеть вещь ячейки сумки в гнездо тела; kBagNone освобождает гнездо — слова «снять» нет
+inline Deed deed_wear(std::uint8_t cell, EquipSlot slot) {
+    Deed d;
+    if (cell != kBagNone) d.object = bag_ref(cell);
+    d.verb = kVerbWear;
+    d.slot = static_cast<std::uint8_t>(slot);
+    return d;
+}
 
 enum class Lane : std::uint8_t {
     Clear,
@@ -176,8 +180,6 @@ bool brain_go(BrainCtx& c, BrainSelf& s, SteerRank rank, const BrainGo& go);
 void brain_aim(BrainCtx& c, BrainSelf& s, const vec3& point, bool ready = true);
 
 void brain_hands(BrainCtx& c, BrainSelf& s, std::uint8_t sockets);
-
-void brain_equip(BrainCtx& c, BrainSelf& s, const BrainKit& kit);
 
 bool brain_serve(BrainCtx& c, BrainSelf& s);
 

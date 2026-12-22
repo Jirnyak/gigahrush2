@@ -402,7 +402,7 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
     if (!nrInv || !ctx.pool.valid(nrInv->id)) return;
 
     game::Inventory& pinv = ctx.pool.inventory(nrInv->id);
-    game::Equipped& peq = ctx.reg.get_or_emplace<game::Equipped>(ctx.player);
+    game::Equipped& peq = ctx.reg.get<game::Equipped>(ctx.player);
     InvUiPolicy policy{};
     policy.allowUse = true;
     policy.rpg = ctx.reg.try_get<const game::RpgStats>(ctx.player);
@@ -674,30 +674,24 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
     }
     case InvUiRequest::Kind::Equip: {
         if (r.slot >= game::kInvSlots) break;
-        const auto slotIdx = static_cast<std::uint8_t>(r.slot);
-        bool handBusy = false;
-        if (game::hand_accepts(r.eqSlot)) {
-            handBusy = anchor_loaded(
-                ctx.reg, ctx.player,
-                game::body_hand_node(ctx.reg, ctx.player,
-                                     r.eqSlot == game::hand_slot(true) ? 1 : 0));
-        }
-        const bool ok =
-            !handBusy &&
-            (game::hand_accepts(r.eqSlot)
-                 ? game::equip_hand(pinv, peq, slotIdx,
-                                    r.eqSlot == game::hand_slot(true))
-                 : (r.eqSlot != game::EquipSlot::None
-                        ? game::equip_to(pinv, peq, slotIdx, r.eqSlot)
-                        : game::equip_item(pinv, peq, slotIdx)));
-        if (ok)
-            game::sync_armour(ctx.reg, ctx.pool, ctx.player);
+        const game::ItemId worn = pinv.slots[r.slot].item;
+        game::Deed wear;
+        wear.object = game::bag_ref(r.slot);
+        wear.verb = game::kVerbWear;
+        wear.slot = static_cast<std::uint8_t>(
+            r.eqSlot != game::EquipSlot::None || !game::item_valid(worn)
+                ? r.eqSlot
+                : game::role_slot(game::item_def(worn).equipRole));
+        ctx.deeds.push_back(wear);
         break;
     }
-    case InvUiRequest::Kind::Unequip:
-        game::unequip_slot(peq, r.eqSlot);
-        game::sync_armour(ctx.reg, ctx.pool, ctx.player);
+    case InvUiRequest::Kind::Unequip: {
+        game::Deed bare;
+        bare.verb = game::kVerbWear;
+        bare.slot = static_cast<std::uint8_t>(r.eqSlot);
+        ctx.deeds.push_back(bare);
         break;
+    }
     case InvUiRequest::Kind::Drop: {
         if (r.slot >= game::kInvSlots) break;
         game::ItemSlot& s = pinv.slots[r.slot];

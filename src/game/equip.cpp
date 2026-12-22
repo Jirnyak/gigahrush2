@@ -42,11 +42,6 @@ int equipped_index(const Inventory& inv, const Equipped& eq, EquipSlot slot) {
     return static_cast<int>(cell);
 }
 
-bool equip_hand(const Inventory& inv, Equipped& eq, std::uint8_t slotIdx,
-                bool right) {
-    return equip_to(inv, eq, slotIdx, hand_slot(right));
-}
-
 ItemId equipped_hand(const Inventory& inv, const Equipped& eq, bool right) {
     return equipped_item(inv, eq, hand_slot(right));
 }

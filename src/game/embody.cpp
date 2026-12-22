@@ -6,6 +6,7 @@
 #include "game/body_const.h"
 #include "game/body_pose.h"
 #include "game/brain.h"
+#include "game/damage.h"
 #include "game/effect.h"
 #include "world/gravity.h"
 #include "game/faction.h"
@@ -90,10 +91,7 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     reg.emplace<Climb>(e, climb);
 
     reg.emplace<RpgStats>(e, pool.rpg(id));
-    // без выбранного надетого компонента нет: читатели отличают «не выбирал» от «выбрал пустое»
-    if (const Equipped& worn = pool.equipped(id);
-        worn.at != equip_cells_none() || worn.off != 0)
-        reg.emplace<Equipped>(e, worn);
+    reg.emplace<Equipped>(e, pool.equipped(id));
     const EffectSlots& terms = pool.effects(id);
     for (const std::uint64_t until : terms.until)
         if (until != 0) {
@@ -112,6 +110,7 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     claim_put(reg, e);
 
     pool.set_embodied(id, true);
+    sync_armour(reg, pool, e);
     return e;
 }
 

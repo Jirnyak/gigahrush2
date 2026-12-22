@@ -363,12 +363,11 @@ void rethink(BrainCtx& c, BrainSelf& s) {
         p.idSeed = idSeed;
         p.brainId = s.brain;
         const BrainHand hand[2] = {brain_hand(c, s, false), brain_hand(c, s, true)};
-        const bool worn = hand[0].worn;
         const bool selfRanged =
-            worn ? gun_ready(hand[0]) || gun_ready(hand[1]) : bag_gun_ready(c, s);
-        const bool selfMelee = worn ? melee_for_item(hand[0].item) != nullptr ||
-                                          melee_for_item(hand[1].item) != nullptr
-                                    : bag_melee_ready(c, s);
+            gun_ready(hand[0]) || gun_ready(hand[1]) || bag_gun_ready(c, s);
+        const bool selfMelee = melee_for_item(hand[0].item) != nullptr ||
+                               melee_for_item(hand[1].item) != nullptr ||
+                               bag_melee_ready(c, s);
         p.armed = selfRanged || selfMelee;
         p.visibleHostiles = static_cast<float>(sen.foes);
         p.threatDistance = sen.foeDist;
@@ -414,14 +413,71 @@ void rethink(BrainCtx& c, BrainSelf& s) {
     flee(c, s);
 }
 
-void equip(BrainCtx& c, BrainSelf& s) {
+struct WordKit {
+    std::uint8_t left = kBagNone;
+    std::uint8_t body = kBagNone;
+    std::uint8_t right = kBagNone;
+    std::uint8_t decided = 0;
+};
+static_assert(sizeof(WordKit) == sizeof(std::uint32_t), "задуманный набор — одно слово памяти мозга");
+
+inline constexpr std::uint8_t kKitDecided = 1;
+inline constexpr std::uint8_t kKitWaits = 2;
+
+bool bag_holds(const BrainCtx& c, const BrainSelf& s, std::uint8_t cell) {
+    if (cell == kBagNone) return false;
+    const BrainBag sl = brain_bag(c, s, cell);
+    return sl.item != kInvalidItem && sl.count != 0;
+}
+
+// Одно деяние на тик, по гнезду за проход. Гнездо, чьё деяние исполнитель не взял (рука с ношей),
+// мозг оставляет как есть до нового решения — иначе он просил бы вечно и не дрался
+bool wear_kit(BrainCtx& c, BrainSelf& s, WordKit& kit) {
+    if (!bag_holds(c, s, kit.left)) kit.left = kBagNone;
+    if (!bag_holds(c, s, kit.body)) kit.body = kBagNone;
+    if (!bag_holds(c, s, kit.right)) kit.right = kBagNone;
+    struct Nest {
+        std::uint8_t* want;
+        std::uint8_t have;
+        EquipSlot slot;
+    };
+    const bool armoured =
+        kit.body != kBagNone && brain_bag(c, s, kit.body).worn == kTorsoSlot;
+    const Nest nests[3] = {
+        {&kit.left, brain_hand(c, s, false).cell, hand_slot(false)},
+        {&kit.body, armoured ? kit.body : kBagNone, kTorsoSlot},
+        {&kit.right, brain_hand(c, s, true).cell, hand_slot(true)},
+    };
+    for (std::uint8_t i = 0; i < 3; ++i) {
+        const Nest& n = nests[i];
+        if (*n.want == n.have) continue;
+        const std::uint8_t waiting = static_cast<std::uint8_t>(kKitWaits + i);
+        if (kit.decided == waiting) {
+            *n.want = n.have;
+            kit.decided = kKitDecided;
+            continue;
+        }
+        claim_act(s.claim, deed_wear(*n.want, n.slot));
+        kit.decided = waiting;
+        return true;
+    }
+    kit.decided = kKitDecided;
+    return false;
+}
+
+bool equip(BrainCtx& c, BrainSelf& s) {
+    WordKit kit = std::bit_cast<WordKit>(s.words.w[kResidentWordKit]);
+    const auto wear = [&] {
+        const bool said = wear_kit(c, s, kit);
+        s.words.w[kResidentWordKit] = std::bit_cast<std::uint32_t>(kit);
+        return said;
+    };
     const VerbId verb = s.claim.what.verb;
     const bool inCombat = verb < kVerbCount && kVerbSteer[verb] == VerbSteer::Pursue;
-    bool urgentEquip = false;
-    if (inCombat) {
+    bool urgentEquip = kit.decided == 0;
+    if (inCombat && !urgentEquip) {
         const BrainHand hand[2] = {brain_hand(c, s, false), brain_hand(c, s, true)};
         const bool emptyGun =
-            hand[0].worn &&
             (hand[0].verb == HandVerb::Shoot || hand[1].verb == HandVerb::Shoot) &&
             !(gun_ready(hand[0]) || gun_ready(hand[1]));
         const bool bareHand = hand[0].item == kInvalidItem;
@@ -429,7 +485,7 @@ void equip(BrainCtx& c, BrainSelf& s) {
     }
     if (!urgentEquip &&
         (static_cast<std::uint64_t>(s.tick) + s.id * 37ull) % kEquipDecideTicks != 0)
-        return;
+        return wear();
 
     int bestIdx = -1;
     bool bestIsGun = false;
@@ -475,11 +531,11 @@ void equip(BrainCtx& c, BrainSelf& s) {
         if (bestThr < 0) bestThr = i;
     }
 
-    BrainKit kit;
     kit.left = bestIdx >= 0 ? static_cast<std::uint8_t>(bestIdx) : kBagNone;
     kit.body = bestArm >= 0 ? static_cast<std::uint8_t>(bestArm) : kBagNone;
     kit.right = bestThr >= 0 ? static_cast<std::uint8_t>(bestThr) : kBagNone;
-    brain_equip(c, s, kit);
+    if (kit.decided == 0) kit.decided = kKitDecided;
+    return wear();
 }
 
 struct FightSense {
@@ -609,7 +665,6 @@ void fight(BrainCtx& c, BrainSelf& s) {
     vec3 aimed{0.0f, 0.0f, 0.0f};
     if (!brain_aimed(c, s, static_cast<std::uint32_t>(kPerceivePeriod) - 1u, aimed)) return;
     const BrainHand hand[2] = {brain_hand(c, s, false), brain_hand(c, s, true)};
-    if (!hand[0].worn) return;
 
     FightSense f;
     const float stateTimer = word_f32(s.words, kResidentWordStateTimer);
@@ -851,13 +906,14 @@ void resident_think(BrainCtx& c, BrainSelf& s) {
     if (s.claim.what.verb >= kVerbCount) {
         s.words.w[kResidentWordPatrolLeg] = leg_word(WordLeg{});
         s.words.w[kResidentWordWanderLeg] = leg_word(WordLeg{});
+        s.words.w[kResidentWordKit] = 0u;
         word_f32_set(s.words, kResidentWordNextDecision, 0.0f);
     }
     const Claim was = s.claim;
     sense(c, s);
     rethink(c, s);
-    equip(c, s);
-    fight(c, s);
+    // Тик, в котором руки меняют вещь, бой пропускает: спуск решён по прежней руке
+    if (!equip(c, s)) fight(c, s);
     patrol(c, s);
     errand(c, s);
     wander(c, s);

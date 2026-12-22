@@ -123,6 +123,9 @@ BrainBag brain_bag(const BrainCtx& c, const BrainSelf& s, int slot) {
     bag.item = sl.item;
     bag.count = sl.count;
     bag.loaded = gun_loaded(inv, sl.item);
+    if (const Equipped* eq = c.reg.try_get<const Equipped>(s.e))
+        for (std::size_t r = 0; r < kEquipSlotCount; ++r)
+            if (eq->at[r] == slot) bag.worn = slot_of_row(r);
     return bag;
 }
 
@@ -132,8 +135,10 @@ BrainHand brain_hand(const BrainCtx& c, const BrainSelf& s, bool right) {
     const Equipped* eq = reg.try_get<const Equipped>(s.e);
     if (eq == nullptr || s.id == kInvalidNpc) return h;
     const Inventory& inv = c.pool.inventory(s.id);
-    h.worn = true;
-    h.item = equipped_hand(inv, *eq, right);
+    if (const int cell = equipped_index(inv, *eq, hand_slot(right)); cell >= 0) {
+        h.cell = static_cast<std::uint8_t>(cell);
+        h.item = inv.slots[cell].item;
+    }
     h.verb = hand_verb(h.item);
     if (h.verb == HandVerb::Shoot) {
         h.loaded = gun_loaded(inv, h.item);
@@ -285,19 +290,6 @@ void brain_aim(BrainCtx& c, BrainSelf& s, const vec3& point, bool ready) {
 
 void brain_hands(BrainCtx& c, BrainSelf& s, std::uint8_t sockets) {
     hand_trigger(c.reg, s.e, c.tick, sockets);
-}
-
-void brain_equip(BrainCtx& c, BrainSelf& s, const BrainKit& kit) {
-    if (s.id == kInvalidNpc) return;
-    const Inventory& inv = c.pool.inventory(s.id);
-    Equipped& eq = c.reg.get_or_emplace<Equipped>(s.e);
-    if (kit.left != kBagNone) equip_hand(inv, eq, kit.left, false);
-    else unequip_slot(eq, hand_slot(false));
-    if (kit.body != kBagNone) equip_item(inv, eq, kit.body);
-    else unequip_slot(eq, kTorsoSlot);
-    if (kit.right != kBagNone) equip_hand(inv, eq, kit.right, true);
-    else unequip_slot(eq, hand_slot(true));
-    sync_armour(c.reg, c.pool, s.e);
 }
 
 bool brain_serve(BrainCtx& c, BrainSelf& s) {

@@ -43,6 +43,7 @@
 #include "game/save.h"
 #include "game/serve_step.h"
 #include "game/sound_cue.h"
+#include "game/wear.h"
 #include "game/witness.h"
 #include "game/xp.h"
 #include "sim/anchor.h"
@@ -435,6 +436,13 @@ void claim_said(ActiveFloor& f, const GravityFrame& gf, Entity e, Claim& claim,
                             noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e))));
 }
 
+void claim_acted(Core& c, Entity e, NpcId id, Claim& claim) {
+    if (claim.act.verb >= kVerbCount) return;
+    const Deed act = claim.act;
+    claim.act = Deed{};
+    if (kVerbDoor[act.verb] == VerbDoor::Wear) (void)wear(c.floor.reg, c.tower.pool, e, id, act);
+}
+
 void step_brains(Core& c) {
     ActiveFloor& f = c.floor;
     Registry& reg = f.reg;
@@ -448,6 +456,7 @@ void step_brains(Core& c) {
     (void)reg.storage<MoveLock>();
     (void)reg.storage<HandTrigger>();
     (void)reg.storage<Equipped>();
+    (void)reg.storage<Armour>();
     (void)reg.storage<Aim>();
     steer_pool_warm(reg);
     BrainCtx ctx{reg,
@@ -478,6 +487,7 @@ void step_brains(Core& c) {
             brain_face(ctx, self);
             (seat != nullptr ? kBrainModules[kInputModule] : brain_think(self.brain))(ctx, self);
             claim_said(f, ctx.gf, e, self.claim, ctx.tick);
+            claim_acted(c, e, nr->id, self.claim);
         } else if (const MobRef* mr = reg.try_get<const MobRef>(e)) {
             BrainSelf self{e, kInvalidNpc, mob_brain(mr->kind), claim_of(reg, e),
                            body_words(reg, e), seat};
