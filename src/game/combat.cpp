@@ -451,8 +451,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                 const Look* lk = reg.try_get<const Look>(e);
                 const BodyPlan* plan = reg.try_get<const BodyPlan>(e);
                 const FormId form = plan ? plan->form : FormId::Humanoid;
-                spawn_form_segments(reg, e, form, bodyHalf, kg,
-                                    kFleshRestitution, kFleshFriction, gf,
+                spawn_form_segments(reg, e, form, bodyHalf, kg, gf,
                                     lk ? lk->dir : vec3{0.0f, 0.0f, 0.0f});
             }
             if (auto* rend = reg.try_get<Renderable>(e)) {

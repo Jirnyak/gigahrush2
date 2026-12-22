@@ -15,6 +15,7 @@
 #include "game/verb_table.h"
 #include "sim/anchor.h"
 #include "sim/rigid.h"
+#include "world/material_props.h"
 #include "world/types.h"
 
 namespace giga::game {
@@ -352,7 +353,6 @@ std::uint32_t attachment_reaper_step(Registry& reg) {
 
 std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
                                   vec3 bodyHalf, float totalKg,
-                                  float restitution, float friction,
                                   const GravityFrame& gf, vec3 look) {
     if (!reg.valid(root) || !reg.all_of<Transform>(root)) return 0;
     const FormDef& def = form_def(form);
@@ -395,6 +395,9 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
     auto attach = [&](Entity e, const FormSegDef& sd, const PartPose& pp,
                       float kg) {
         reg.emplace_or_replace<AABB>(e, AABB{pp.half});
+        const float hardness = static_cast<float>(material_hardness(sd.matId));
+        const float restitution = restitution_from_hardness(hardness);
+        const float friction = friction_from_hardness(hardness);
         if (sd.prim == FormPrim::Sphere)
             rigid_attach_sphere(reg, e, pp.half.x, kg, restitution, friction);
         else

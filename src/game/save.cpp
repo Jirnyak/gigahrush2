@@ -773,8 +773,7 @@ static std::size_t spawn_corpse_records(Registry& reg, LayerId layer, int floorN
             reg.emplace<Appearance>(e, appearance_of(rec.lookSex, rec.lookAge,
                                                      rec.lookFaction,
                                                      rec.lookSeed));
-        spawn_form_segments(reg, e, FormId::Humanoid, rec.half, Mass{}.kg,
-                            kFleshRestitution, kFleshFriction, gf,
+        spawn_form_segments(reg, e, FormId::Humanoid, rec.half, Mass{}.kg, gf,
                             vec3{0.0f, 0.0f, 0.0f});
         bool hasLoot = false;
         for (int s = 0; s < kInvSlots && !hasLoot; ++s)

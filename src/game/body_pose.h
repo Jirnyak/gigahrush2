@@ -109,16 +109,12 @@ struct BodyPlan {
     FormId form = FormId::Humanoid;
 };
 
-inline constexpr float kFleshRestitution = 0.05f;
-inline constexpr float kFleshFriction = 0.8f;
-
 struct BodySegment {
     std::uint8_t mat = 0;
 };
 
 std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
                                   vec3 bodyHalf, float totalKg,
-                                  float restitution, float friction,
                                   const GravityFrame& gf, vec3 look);
 
 bool root_take_segment(Registry& reg, Entity root);
