@@ -97,12 +97,12 @@ SphereContact sphere_deepest_contact(const World& world, vec3 pos, float r) {
                                          static_cast<float>(kSubDim));
                 const int sx = vx - cx * kSubDim;
 
-                const SubMask& mask =
-                    grid.mask(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz));
-                if (mask.empty()) continue;
-                const std::uint64_t bit =
-                    1ULL << (sy * kSubDim + sx);
-                if (!(mask.words[sz] & bit)) continue;
+                const std::size_t ci =
+                    macro_index(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz));
+                const SubMask* pin = grid.pinned(ci);
+                const std::uint64_t solid =
+                    grid.masks()[ci].words[sz] | (pin != nullptr ? pin->words[sz] : 0u);
+                if (!(solid & (1ULL << (sy * kSubDim + sx)))) continue;
 
                 const float bx0 = static_cast<float>(vx) * kVoxelSize;
                 const float by0 = static_cast<float>(vy) * kVoxelSize;
