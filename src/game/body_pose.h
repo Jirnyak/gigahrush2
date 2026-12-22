@@ -127,6 +127,8 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
 // Убрать сегменты и линки, чьи корни в списке (вызвать ДО destroy корней).
 void destroy_body_segments(Registry& reg, const std::vector<Entity>& roots);
 
+bool root_take_segment(Registry& reg, Entity root);
+
 BodyFrame carrier_frame(const Registry& reg, Entity carrier,
                         const GravityFrame& gf);
 
