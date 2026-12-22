@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "core/math.h"
+#include "core/row_law.h"
 #include "ecs/registry.h"
 #include "game/faction_relations.h"
 #include "game/chronicle.h"
@@ -203,20 +204,21 @@ struct RoomDelta {
     std::uint16_t roomId = 0;
     std::uint16_t owner = 0;
 };
-static_assert(sizeof(RoomDelta) == 4 && alignof(RoomDelta) == 2 &&
-              std::is_trivially_copyable_v<RoomDelta>);
+GIGA_ROW_BYTES(giga::game::RoomDelta, 2 + 2);
 
 struct MobBodyRecord {
     std::uint16_t kind = 0;
     std::int16_t hp = 0;
     vec3 pos{};
 };
+GIGA_ROW_BYTES(giga::game::MobBodyRecord, 2 + 2 + 12);
 
 struct ResidentBodyRecord {
     NpcHandle who = kInvalidHandle;
     vec3 pos{};
     vec3 look{};
 };
+GIGA_ROW_BYTES(giga::game::ResidentBodyRecord, 4 + 12 + 12);
 
 struct FloorEntityState {
     std::vector<PropRecord> props;
@@ -236,8 +238,6 @@ inline constexpr std::size_t kPropRecWire =
     2 + 1 + 12 + 16 + 1 + 7 + 4 + 2 + 2 + 4;
 inline constexpr std::size_t kPropRecContainerWire = 1 + 1 + kInventoryWire;
 inline constexpr std::size_t kPickupRecWire = 4 + 2 + 2 + 12 + 16;
-inline constexpr std::size_t kMobBodyWire = 2 + 2 + 12;
-inline constexpr std::size_t kResidentBodyWire = 4 + 12 + 12;
 
 struct FloorModuleKey {
     // FloorKind
@@ -249,7 +249,7 @@ struct FloorModuleKey {
 
 // 'G','H','2','F'
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u;
-inline constexpr std::uint32_t kFloorFileVersion = 36u;
+inline constexpr std::uint32_t kFloorFileVersion = 37u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 

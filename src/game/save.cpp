@@ -1,6 +1,7 @@
 #include "game/save.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -45,7 +46,10 @@ namespace giga::game {
 
 namespace {
 
-// Побайтно LE, не memcpy структуры: паддинг и порядок байт хоста попали бы в файл
+static_assert(std::endian::native == std::endian::little,
+              "строки таблиц идут в файл байтами памяти, а провод — little-endian");
+
+// Структуру с дырами — полями, не через block: паддинг хоста попал бы в файл
 class Writer {
 public:
     explicit Writer(std::vector<std::uint8_t>& out) : out_(&out) {}
@@ -83,6 +87,10 @@ public:
         std::uint32_t bits = 0;
         std::memcpy(&bits, &v, sizeof(bits));
         u32(bits);
+    }
+    void block(const void* p, std::size_t k) {
+        const std::uint8_t* b = static_cast<const std::uint8_t*>(p);
+        out_->insert(out_->end(), b, b + k);
     }
 
 private:
@@ -154,6 +162,15 @@ public:
         std::uint32_t bits = 0;
         u32(bits);
         std::memcpy(&v, &bits, sizeof(v));
+    }
+    void block(void* p, std::size_t k) {
+        if (n_ - at_ < k) {
+            ok_ = false;
+            at_ = n_;
+            return;
+        }
+        std::copy_n(p_ + at_, k, static_cast<std::uint8_t*>(p));
+        at_ += k;
     }
 
     void skip(std::size_t k) {
@@ -316,18 +333,26 @@ void visit_prop_rec(Ar& ar, R& rec) {
     if (rec.flags & kPropRecLootPending) ar.u32(rec.lootSeed);
 }
 
-template <class Ar, class R>
-void visit_mob_body(Ar& ar, R& rec) {
-    ar.u16(rec.kind);
-    ar.i16(rec.hp);
-    visit_vec3(ar, rec.pos);
+template <class Row>
+void put_table(Writer& bw, const std::vector<Row>& rows) {
+    bw.u32(static_cast<std::uint32_t>(sizeof(Row)));
+    bw.u32(static_cast<std::uint32_t>(rows.size()));
+    bw.block(rows.data(), rows.size() * sizeof(Row));
 }
 
-template <class Ar, class R>
-void visit_resident_body(Ar& ar, R& rec) {
-    ar.u32(rec.who);
-    visit_vec3(ar, rec.pos);
-    visit_vec3(ar, rec.look);
+template <class Row>
+bool get_table(Reader& br, std::size_t& left, std::vector<Row>& rows) {
+    if (left < 8) return false;
+    left -= 8;
+    std::uint32_t rowBytes = 0, count = 0;
+    br.u32(rowBytes);
+    br.u32(count);
+    const std::size_t bytes = static_cast<std::size_t>(count) * sizeof(Row);
+    if (rowBytes != sizeof(Row) || count > kMaxFloorRecords || bytes > left) return false;
+    left -= bytes;
+    rows.resize(count);
+    br.block(rows.data(), bytes);
+    return br.ok();
 }
 
 template <class Ar, class R>
@@ -759,6 +784,11 @@ static std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floor
             out.residents.push_back(ResidentBodyRecord{
                 npc_handle(r.id, r.gen), t.pos, look != nullptr ? look->dir : vec3{}});
         }
+        const auto byBytes = [](const auto& a, const auto& b) {
+            return std::memcmp(&a, &b, sizeof(a)) < 0;
+        };
+        std::sort(out.mobs.begin(), out.mobs.end(), byBytes);
+        std::sort(out.residents.begin(), out.residents.end(), byBytes);
     }
     // floor в записях трупов/обломков — этикетка спавнеров (они фильтруют по
     // ней при применении); у пропов/лута этажность даёт сам файл.
@@ -1787,18 +1817,11 @@ static void floor_file_write(const World& w, int floorNumber,
                              [](Writer& w2, CorpseRecord& r) { visit_corpse_rec(w2, r); });
         write_records_sorted(bw, e.pickups,
                              [](Writer& w2, PickupRecord& r) { visit_pickup_rec(w2, r); });
-        bw.u32(static_cast<std::uint32_t>(e.roomDeltas.size()));
-        for (const RoomDelta& d : e.roomDeltas) {
-            bw.u16(d.roomId);
-            bw.u16(d.owner);
-        }
+        put_table(bw, e.roomDeltas);
         bw.b8(e.bodies);
         if (e.bodies) {
-            write_records_sorted(bw, e.mobs,
-                                 [](Writer& w2, MobBodyRecord& r) { visit_mob_body(w2, r); });
-            write_records_sorted(
-                bw, e.residents,
-                [](Writer& w2, ResidentBodyRecord& r) { visit_resident_body(w2, r); });
+            put_table(bw, e.mobs);
+            put_table(bw, e.residents);
             bw.u32(static_cast<std::uint32_t>(e.deeds.size()));
             bw.u32(e.deedsUnread);
             for (const Fact& f : e.deeds) visit_fact(bw, f);
@@ -1963,33 +1986,12 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
         return fail(SaveError::SizeMismatch);
     ents.pickups.resize(cnt);
     for (PickupRecord& rec : ents.pickups) visit_pickup_rec(br, rec);
-    if (!take(4)) return fail(SaveError::SizeMismatch);
-    br.u32(cnt);
-    if (cnt > kMaxFloorRecords) return fail(SaveError::SizeMismatch);
-    if (!take(static_cast<std::size_t>(cnt) * 4))
-        return fail(SaveError::SizeMismatch);
-    ents.roomDeltas.resize(cnt);
-    for (RoomDelta& d : ents.roomDeltas) {
-        br.u16(d.roomId);
-        br.u16(d.owner);
-    }
+    if (!get_table(br, left, ents.roomDeltas)) return fail(SaveError::SizeMismatch);
     if (!take(1)) return fail(SaveError::SizeMismatch);
     br.b8(ents.bodies);
     if (ents.bodies) {
-        if (!take(4)) return fail(SaveError::SizeMismatch);
-        br.u32(cnt);
-        if (cnt > kMaxFloorRecords) return fail(SaveError::SizeMismatch);
-        if (!take(static_cast<std::size_t>(cnt) * kMobBodyWire))
+        if (!get_table(br, left, ents.mobs) || !get_table(br, left, ents.residents))
             return fail(SaveError::SizeMismatch);
-        ents.mobs.resize(cnt);
-        for (MobBodyRecord& rec : ents.mobs) visit_mob_body(br, rec);
-        if (!take(4)) return fail(SaveError::SizeMismatch);
-        br.u32(cnt);
-        if (cnt > kMaxFloorRecords) return fail(SaveError::SizeMismatch);
-        if (!take(static_cast<std::size_t>(cnt) * kResidentBodyWire))
-            return fail(SaveError::SizeMismatch);
-        ents.residents.resize(cnt);
-        for (ResidentBodyRecord& rec : ents.residents) visit_resident_body(br, rec);
         if (!take(8)) return fail(SaveError::SizeMismatch);
         br.u32(cnt);
         br.u32(ents.deedsUnread);
