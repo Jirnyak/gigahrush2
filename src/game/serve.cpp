@@ -165,19 +165,27 @@ VerbId serve_item_verb(ItemId item) {
     return a < kActionCount ? kActionVerb[a] : static_cast<VerbId>(kVerbCount);
 }
 
-ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
-                         const vec3& pos, VerbId verb, ItemId item,
-                         ServeTick& out, const ActionId namedAct) {
+namespace {
+
+struct ServePlan {
+    Lying lying;
+    ItemSlot* from = nullptr;
+    ItemId item = kInvalidItem;
+    NpcHandle whom = kInvalidHandle;
+    ActionId action = static_cast<ActionId>(kActionCount);
+};
+
+// Суд без записи: отказов у начала деяния ровно столько же, поэтому выбор и исполнение судят одно
+ServeRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos, VerbId verb,
+                         ItemId item, ActionId namedAct, ServePlan& plan) {
     if (verb >= kVerbCount) return ServeRefusal::NoRow;
     const ActionId a = namedAct < kActionCount ? namedAct : kVerbAction[verb];
     if (a >= kActionCount || (namedAct < kActionCount && kActionVerb[a] != verb))
         return ServeRefusal::NoRow;
-    Acting* act = ctx.reg.try_get<Acting>(e);
+    const Acting* act = ctx.reg.try_get<const Acting>(e);
     if (act != nullptr && act_open(act_slot(*act, ActSlot::Body), ctx.tick))
         return ServeRefusal::Busy;
 
-    // СТРОКА НУЖД — ОДНА НА ВСЕХ РЕШАТЕЛЕЙ (`needs_row_for`, [game/needs.h]):
-    // проба судит ту же строку, по которой решали «чего я хочу».
     const Needs row = needs_row_for(ctx.pool, id);
     const Transform* tr = ctx.reg.try_get<const Transform>(e);
     const LayerId layer = tr != nullptr ? tr->layer : LayerId{0};
@@ -209,21 +217,41 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
             return ServeRefusal::NoPlace;
     }
 
-    if (act == nullptr) act = &ctx.reg.emplace<Acting>(e);
-    const ActCarrier carrier{
-        .lenMs = item != kInvalidItem ? item_use_ms(item) : 0u, .item = item};
     Inventory& bag = ctx.pool.inventory(id);
     ItemSlot* from = nullptr;
     if (lying.slot >= 0)
         from = &ctx.reg.get<Container>(lying.box).inv.slots[lying.slot];
     else if (item != kInvalidItem)
         from = &bag.slots[bag_slot_of(bag, item)];
-    if (!act_start(*act, a, carrier, ctx.tick, ActPurse{.carrier = from, .bag = &bag}))
+    const ActCarrier carrier{
+        .lenMs = item != kInvalidItem ? item_use_ms(item) : 0u, .item = item};
+    if (act != nullptr && act_open(act_slot(*act, act_slot_of(a, carrier.right)), ctx.tick))
+        return ServeRefusal::Busy;
+    if (!act_can_pay(a, carrier, ActPurse{.carrier = from, .bag = &bag}))
+        return ServeRefusal::Busy;
+    plan = ServePlan{lying, from, item, whom, a};
+    return ServeRefusal::None;
+}
+
+}
+
+ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
+                         const vec3& pos, VerbId verb, ItemId named,
+                         ServeTick& out, const ActionId namedAct) {
+    ServePlan plan;
+    if (const ServeRefusal no = serve_judge(ctx, e, id, pos, verb, named, namedAct, plan);
+        no != ServeRefusal::None)
+        return no;
+    const ItemId item = plan.item;
+    const ActCarrier carrier{
+        .lenMs = item != kInvalidItem ? item_use_ms(item) : 0u, .item = item};
+    if (!act_start(ctx.reg.get_or_emplace<Acting>(e), plan.action, carrier, ctx.tick,
+                   ActPurse{.carrier = plan.from, .bag = &ctx.pool.inventory(id)}))
         return ServeRefusal::Busy;
 
     if (item != kInvalidItem) {
-        if (lying.slot >= 0) {
-            publish_item_supply(ctx.reg, lying.box, item, -1, ctx.bus);
+        if (plan.lying.slot >= 0) {
+            publish_item_supply(ctx.reg, plan.lying.box, item, -1, ctx.bus);
             ++out.consumed;
         } else {
             ++out.bag;
@@ -232,17 +260,16 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
             (void)effect_land(ctx.reg, ctx.pool, e, id, fx, ctx.tick);
     }
     if (ctx.bus != nullptr)
-        deed_publish(*ctx.bus, Deed{record_ref(whom), 0, verb}, e, pos, ctx.tick);
+        deed_publish(*ctx.bus, Deed{record_ref(plan.whom), 0, verb}, e, pos, ctx.tick);
     ++out.began;
     ++out.byVerb[verb];
     return ServeRefusal::None;
 }
 
-bool serve_begin(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
-                 ServeTick& out) {
-    if (const Acting* act = ctx.reg.try_get<Acting>(e);
+Deed serve_pick(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos, ServeTick& out) {
+    if (const Acting* act = ctx.reg.try_get<const Acting>(e);
         act != nullptr && act_open(act_slot(*act, ActSlot::Body), ctx.tick))
-        return false;
+        return Deed{};
 
     const RoomId room = room_at_pos(ctx.fr, pos);
     const bool hasRoom = (room != kNoRoom && room <= ctx.fr.features.size());
@@ -252,7 +279,7 @@ bool serve_begin(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
     for (std::size_t v = 0; v < kVerbCount; ++v) anyCarried |= carried[v] > 0;
     if (!hasRoom && !anyCarried) {
         ++out.corridor;
-        return false;
+        return Deed{};
     }
 
     const Needs row = needs_row_for(ctx.pool, id);
@@ -269,8 +296,10 @@ bool serve_begin(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
     const ServePick p = serve_pick_offer(offer, demand);
     if (p.verb >= kVerbCount) {
         ++out.nothing;
-        return false;
+        return Deed{};
     }
+    Deed deed;
+    deed.verb = p.verb;
     ItemId item = kInvalidItem;
     const Transform* tr = ctx.reg.try_get<const Transform>(e);
     const LayerId layer = tr != nullptr ? tr->layer : LayerId{0};
@@ -282,13 +311,15 @@ bool serve_begin(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
         Lying own;
         best_in_slots(ctx.pool.inventory(id).slots, kInvSlots, p.verb, e, own);
         item = own.item;
+        if (own.slot >= 0) deed.object = bag_ref(static_cast<std::uint32_t>(own.slot));
     }
-    if (serve_start(ctx, e, id, pos, p.verb, item, out) !=
+    ServePlan plan;
+    if (serve_judge(ctx, e, id, pos, p.verb, item, static_cast<ActionId>(kActionCount), plan) !=
         ServeRefusal::None) {
         ++out.nothing;
-        return false;
+        return Deed{};
     }
-    return true;
+    return deed;
 }
 
 bool serve_holding(const Registry& reg, Entity e, std::uint64_t tick) {

@@ -9,6 +9,7 @@
 #include "game/action_table.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
+#include "game/object_ref.h"
 #include "game/prop_table.h"
 #include "game/room.h"
 #include "world/level_stack.h"
@@ -81,8 +82,7 @@ VerbId serve_item_verb(ItemId item);
 float serve_flow_total(Registry& reg, const FloorRooms& fr, RoomId room,
                        LayerId layer, VerbId verb);
 
-bool serve_begin(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
-                 ServeTick& out);
+Deed serve_pick(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos, ServeTick& out);
 
 bool serve_holding(const Registry& reg, Entity e, std::uint64_t tick);
 

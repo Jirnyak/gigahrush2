@@ -294,8 +294,11 @@ void brain_hands(BrainCtx& c, BrainSelf& s, std::uint8_t sockets) {
 
 bool brain_serve(BrainCtx& c, BrainSelf& s) {
     if (s.id == kInvalidNpc) return false;
-    return serve_begin(ServeCtx{c.reg, c.pool, c.rooms, &c.bus, c.tick}, s.e, s.id, s.body.pos,
-                       c.serve);
+    const Deed deed = serve_pick(ServeCtx{c.reg, c.pool, c.rooms, &c.bus, c.tick}, s.e, s.id,
+                                 s.body.pos, c.serve);
+    if (deed.verb >= kVerbCount) return false;
+    claim_act(s.claim, deed);
+    return true;
 }
 
 }

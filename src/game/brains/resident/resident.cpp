@@ -823,6 +823,8 @@ void errand(BrainCtx& c, BrainSelf& s) {
             }
         }
         if (room == kNoRoom) {
+            // Деяние тика одно: пока его место занято сменой вещи, нужда ждёт следующего тика
+            if (s.claim.act.verb < kVerbCount) return;
             if (brain_serve(c, s)) hold_still();
             return;
         }

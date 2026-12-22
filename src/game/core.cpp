@@ -440,7 +440,16 @@ void claim_acted(Core& c, Entity e, NpcId id, Claim& claim) {
     if (claim.act.verb >= kVerbCount) return;
     const Deed act = claim.act;
     claim.act = Deed{};
-    if (kVerbDoor[act.verb] == VerbDoor::Wear) (void)wear(c.floor.reg, c.tower.pool, e, id, act);
+    ActiveFloor& f = c.floor;
+    NpcPool& pool = c.tower.pool;
+    if (kVerbDoor[act.verb] == VerbDoor::Wear) {
+        (void)wear(f.reg, pool, e, id, act);
+    } else if (kVerbDoor[act.verb] == VerbDoor::Serve) {
+        const bool bagged = act.object.kind == ObjectKind::Bag && act.object.id < kInvSlots;
+        const ItemId item = bagged ? pool.inventory(id).slots[act.object.id].item : kInvalidItem;
+        (void)serve_start(ServeCtx{f.reg, pool, f.rooms, &f.bus, tick_of(c)}, e, id,
+                          f.reg.get<const Transform>(e).pos, act.verb, item, f.tally.serve);
+    }
 }
 
 void step_brains(Core& c) {
@@ -486,8 +495,9 @@ void step_brains(Core& c) {
                            seat};
             brain_face(ctx, self);
             (seat != nullptr ? kBrainModules[kInputModule] : brain_think(self.brain))(ctx, self);
-            claim_said(f, ctx.gf, e, self.claim, ctx.tick);
+            // Деяние раньше фразы: его факт ложится в окно первым, а умершее от него тело молчит
             claim_acted(c, e, nr->id, self.claim);
+            claim_said(f, ctx.gf, e, self.claim, ctx.tick);
         } else if (const MobRef* mr = reg.try_get<const MobRef>(e)) {
             BrainSelf self{e, kInvalidNpc, mob_brain(mr->kind), claim_of(reg, e),
                            body_words(reg, e), seat};

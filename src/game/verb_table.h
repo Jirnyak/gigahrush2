@@ -37,6 +37,7 @@ enum class VerbDoor : std::uint8_t {
     Session,
     Perk,
     Wear,
+    Serve,
 };
 
 inline constexpr VerbId kVerbSleep = 0;  // канон S13.5
@@ -561,12 +562,12 @@ inline constexpr std::uint16_t kVerbMemTtlS[kVerbCount] = {
 };
 
 inline constexpr VerbDoor kVerbDoor[kVerbCount] = {
-    VerbDoor::None,  // sleep
-    VerbDoor::None,  // eat
-    VerbDoor::None,  // drink
-    VerbDoor::None,  // toilet
+    VerbDoor::Serve,  // sleep
+    VerbDoor::Serve,  // eat
+    VerbDoor::Serve,  // drink
+    VerbDoor::Serve,  // toilet
     VerbDoor::None,  // work
-    VerbDoor::None,  // heal
+    VerbDoor::Serve,  // heal
     VerbDoor::Deal,  // trade
     VerbDoor::None,  // store
     VerbDoor::None,  // social
