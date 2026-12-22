@@ -63,10 +63,8 @@ constexpr BindLabelRow kBindLabels[] = {
     {"move_back",       "Назад"},
     {"move_left",       "Влево"},
     {"move_right",      "Вправо"},
-    {"fly_ascend",      "Полёт вверх"},
-    {"fly_descend",     "Полёт вниз"},
-    {"fly_descend_alt", "Полёт вниз, вторая"},
-    {"jump",            "Прыжок"},
+    {"move_up",         "Вверх"},
+    {"move_down",       "Вниз"},
     {"run",             "Бег"},
 };
 

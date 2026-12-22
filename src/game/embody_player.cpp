@@ -131,8 +131,6 @@ Entity embody_as_player(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
 }
 
 static void take_pult(Registry& reg, NpcPool& pool, Entity e, NpcId id) {
-    reg.emplace_or_replace<Controller>(e,
-                                       Controller{kWalkSpeedMps, {0, 0, 0}, false});
     (void)reg.get_or_emplace<PlayerMelee>(e);
     claim_put(reg, e);
 }
@@ -219,16 +217,6 @@ ReincarnateResult reincarnate_transfer(Registry& reg, NpcPool& pool,
         return out;
     }
 
-    for (;;) {
-        Entity stale = entt::null;
-        for (auto e : reg.view<const Controller>()) {
-            stale = e;
-            break;
-        }
-        if (stale == entt::null) break;
-        reg.remove<Controller>(stale);
-    }
-
     Entity hostEnt = find_live_host_entity(reg, pool, pick.hostId, layer);
     if (hostEnt != entt::null) {
         take_pult(reg, pool, hostEnt, pick.hostId);
@@ -241,21 +229,7 @@ ReincarnateResult reincarnate_transfer(Registry& reg, NpcPool& pool,
 
     sync_armour(reg, pool, hostEnt);
 
-    const GravityFrame gf = steer_frame_of(&world.gravity());
-    if (Controller* ctl = reg.try_get<Controller>(hostEnt)) {
-        const Look* lk = reg.try_get<const Look>(hostEnt);
-        const vec3 dir =
-            lk != nullptr
-                ? lk->dir
-                : look_birth_dir(gf, static_cast<std::uint32_t>(
-                                         entt::to_integral(hostEnt)));
-        const LookAngles ang = camera_angles(dir, gf);
-        ctl->yaw = ang.yaw;
-        ctl->pitch = ang.pitch;
-        ctl->wishDir = vec3{0.0f, 0.0f, 0.0f};
-        ctl->fly = false;
-        ctl->run = false;
-    }
+    (void)look_born(reg, hostEnt, steer_frame_of(&world.gravity()));
 
     (void)camera_seat(reg, hostEnt, body_sense_node(reg, hostEnt));
     out.newPlayer = hostEnt;

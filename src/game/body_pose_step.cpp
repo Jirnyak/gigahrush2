@@ -142,7 +142,7 @@ void pose_input(const Registry& reg, const NpcPool& pool, const GravityFrame& gf
     if (nr != nullptr && eq != nullptr && npc_ref_current(pool, *nr) &&
         !reg.all_of<Dead>(e)) {
         const Aim* aim = reg.try_get<const Aim>(e);
-        const bool aimFresh = aim != nullptr &&
+        const bool aimFresh = aim != nullptr && aim->ready &&
                               static_cast<std::uint32_t>(tick) - aim->tick < kAimFreshTicks;
         const Inventory& inv = pool.inventory(nr->id);
         for (std::size_t r = 0; r < kPersonSlots; ++r) {

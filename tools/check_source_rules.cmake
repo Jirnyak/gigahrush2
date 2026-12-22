@@ -988,8 +988,7 @@ endif()
 # (е-м) ОКНО МОДУЛЯ МОЗГА: модуль src/game/brains/<имя>/ видит игру только через
 # game/brains/brain_window.h и свою папку; файл вне папки модуля судится тем же правилом.
 file(GLOB_RECURSE _brain_module_files "${GIGA_ROOT}/src/game/brains/*.h" "${GIGA_ROOT}/src/game/brains/*.cpp")
-list(REMOVE_ITEM _brain_module_files "${GIGA_ROOT}/src/game/brains/brain_window.h"
-     "${GIGA_ROOT}/src/game/brains/brain_legacy.h")
+list(REMOVE_ITEM _brain_module_files "${GIGA_ROOT}/src/game/brains/brain_window.h")
 file(GLOB _brain_entries LIST_DIRECTORIES true "${GIGA_ROOT}/src/game/brains/*")
 set(_brain_mods 0)
 foreach(_be IN LISTS _brain_entries)
@@ -1010,7 +1009,7 @@ foreach(_bf IN LISTS _brain_module_files)
             continue()
         endif()
         set(_bi "${CMAKE_MATCH_1}")
-        if(_bi STREQUAL "game/brains/brain_window.h" OR _bi STREQUAL "game/brains/brain_legacy.h"
+        if(_bi STREQUAL "game/brains/brain_window.h"
            OR _bi MATCHES "${_win_allowed_prefix}"
            OR (NOT _bf_self STREQUAL "" AND _bi MATCHES "^game/brains/${_bf_self}/"))
             continue()
@@ -1021,9 +1020,7 @@ foreach(_bf IN LISTS _brain_module_files)
 endforeach()
 set(_bwin_want_brain_window "bit" "cstdint" "core/math.h" "core/row_law.h" "game/brain_face.h"
     "game/equip.h" "game/ranged_table.h" "game/steer_rank.h" "game/weapon_table.h")
-set(_bwin_want_brain_legacy "game/body_const.h" "game/brain.h" "game/brains/brain_window.h"
-    "game/combat.h" "game/effect.h" "game/guide.h" "game/player_command.h")
-foreach(_bw IN ITEMS brain_window brain_legacy)
+foreach(_bw IN ITEMS brain_window)
     file(STRINGS "${GIGA_ROOT}/src/game/brains/${_bw}.h" _bwin_incs ENCODING UTF-8
          REGEX "^[ \t]*#[ \t]*include")
     set(_bwin_have "")
@@ -1067,7 +1064,7 @@ endforeach()
 # локальное имя не делает словом имя из окна мозга.
 set(_mw_root_floor "game/floor_window.h" "game/anomalies/anomaly_window.h")
 set(_mw_root_anomaly "game/floor_window.h" "game/anomalies/anomaly_window.h")
-set(_mw_root_brain "game/brains/brain_window.h" "game/brains/brain_legacy.h")
+set(_mw_root_brain "game/brains/brain_window.h")
 set(_mw_files_floor ${_floor_module_files})
 set(_mw_files_anomaly ${_anom_module_files})
 set(_mw_files_brain ${_brain_module_files})

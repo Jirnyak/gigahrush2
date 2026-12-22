@@ -85,17 +85,6 @@ struct Look {
     vec3 dir{1.0f, 0.0f, 0.0f};
 };
 
-struct Controller {
-    float moveSpeed = 0.0f;
-    vec3 wishDir{0, 0, 0};
-    bool fly = false;
-    bool run = false;
-    // radians, around the gravity frame's up
-    float yaw = 0.0f;
-    // radians, clamped to +/- ~89 deg
-    float pitch = 0.0f;
-};
-
 struct SelfIntegrating {};
 
 struct NoClip {};
@@ -262,7 +251,6 @@ GIGA_ROW(giga::Climb);
 GIGA_ROW(giga::Camera);
 GIGA_ROW(giga::Look);
 GIGA_ROW_BYTES(giga::Look, 12);
-GIGA_ROW(giga::Controller);
 GIGA_ROW(giga::SelfIntegrating);
 GIGA_ROW(giga::NoClip);
 GIGA_ROW(giga::Renderable);

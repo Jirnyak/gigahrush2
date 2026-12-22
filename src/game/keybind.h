@@ -61,10 +61,8 @@ struct MoveBinds {
     std::uint16_t back = scan::kS;
     std::uint16_t left = scan::kA;
     std::uint16_t right = scan::kD;
-    std::uint16_t up = scan::kE;
-    std::uint16_t down = scan::kQ;
-    std::uint16_t downAlt = scan::kLCtrl;
-    std::uint16_t jump = scan::kSpace;
+    std::uint16_t up = scan::kSpace;
+    std::uint16_t down = scan::kLCtrl;
     std::uint16_t run = scan::kLShift;
 };
 

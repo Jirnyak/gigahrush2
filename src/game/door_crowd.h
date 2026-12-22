@@ -16,7 +16,7 @@ namespace giga::game {
 struct NoiseField;
 
 std::uint32_t door_crowd_step(World& w, Doors& doors, Registry& reg,
-                              LayerId layer, std::uint64_t simTick,
+                              LayerId layer, Entity input, std::uint64_t simTick,
                               std::vector<std::uint32_t>& dirty,
                               NoiseField* noise = nullptr);
 

@@ -52,8 +52,6 @@
 #include "render/imgui_layer.h"
 #include "render/verlet_pass.h"
 #include "render/voxel_mirror.h"
-#include "sim/camera.h"
-#include "sim/controller.h"
 #include "world/material_props.h"
 #include "world/world.h"
 
@@ -190,12 +188,12 @@ void exec_shell_command(ConsoleShellCtx& ctx, const char* line) {
 }
 
 void step_focus_pick(ConsoleShellState& st, ConsoleShellCtx& ctx) {
-    if (ctx.reg.valid(ctx.player) && ctx.activeLayer != kInvalidLayer) {
-        const auto& camF = ctx.reg.get<Controller>(ctx.player);
+    if (ctx.reg.valid(ctx.player) && ctx.reg.all_of<Look>(ctx.player) &&
+        ctx.activeLayer != kInvalidLayer) {
+        const vec3 aimF = ctx.reg.get<const Look>(ctx.player).dir;
         const auto& trF = ctx.reg.get<Transform>(ctx.player);
         const GravityFrame gf = steer_frame_of(
             &ctx.stack.layer(trF.layer).gravity());
-        const vec3 aimF = camera_forward(camF.yaw, camF.pitch, gf);
         vec3 eyeF = trF.pos;
         float reachF = game::body_reach(0);
         const auto* nrF = ctx.reg.try_get<game::NpcRef>(ctx.player);
@@ -417,8 +415,6 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
                                ctx.shell.window == UiWindow::None &&
                                !ctx.showConsole);
     }
-    if (has(ConsoleRequest::Fly) && ctx.shell.playing())
-        ctx.input.queue_fly_toggle();
     if (has(ConsoleRequest::Relief)) ctx.reliefWanted = true;
     if (has(ConsoleRequest::Save)) ctx.saveWanted = true;
     if (has(ConsoleRequest::Load)) ctx.loadWanted = true;
@@ -466,17 +462,13 @@ void carve_show(ConsoleShellCtx& ctx, const CarvedVoxel* destroyed, std::size_t 
 }
 
 void step_console_paint_and_carve(ConsoleShellState& st, ConsoleShellCtx& ctx) {
-    if (ctx.consoleCtx.paintRadius > 0.0f && ctx.reg.valid(ctx.player)) {
+    if (ctx.consoleCtx.paintRadius > 0.0f && ctx.reg.valid(ctx.player) &&
+        ctx.reg.all_of<Look>(ctx.player)) {
         const float r = ctx.consoleCtx.paintRadius;
         const CellType paintMat = ctx.consoleCtx.paintMat;
         ctx.consoleCtx.paintRadius = 0.0f;
         const vec3 ppos = ctx.reg.get<Transform>(ctx.player).pos;
-        const auto& camTag = ctx.reg.get<Controller>(ctx.player);
-        const vec3 fwd = camera_forward(
-            camTag.yaw, camTag.pitch,
-            steer_frame_of(
-                &ctx.stack.layer(ctx.reg.get<Transform>(ctx.player).layer)
-                     .gravity()));
+        const vec3 fwd = ctx.reg.get<const Look>(ctx.player).dir;
         const float reach = 1.0f + r;
         const vec3 c{ppos.x + fwd.x * reach, ppos.y + fwd.y * reach,
                      ppos.z + fwd.z * reach};
@@ -534,14 +526,10 @@ void step_console_paint_and_carve(ConsoleShellState& st, ConsoleShellCtx& ctx) {
                      ctx.simTick);
     }
 
-    if (ctx.consoleCtx.carveEnergy > 0.0f && ctx.reg.valid(ctx.player)) {
+    if (ctx.consoleCtx.carveEnergy > 0.0f && ctx.reg.valid(ctx.player) &&
+        ctx.reg.all_of<Look>(ctx.player)) {
         const vec3 ppos = ctx.reg.get<Transform>(ctx.player).pos;
-        const auto& camTag = ctx.reg.get<Controller>(ctx.player);
-        const vec3 fwd = camera_forward(
-            camTag.yaw, camTag.pitch,
-            steer_frame_of(
-                &ctx.stack.layer(ctx.reg.get<Transform>(ctx.player).layer)
-                     .gravity()));
+        const vec3 fwd = ctx.reg.get<const Look>(ctx.player).dir;
         (void)ctx.carves.push(ppos.x + fwd.x, ppos.y + fwd.y, ppos.z + fwd.z,
                               ctx.consoleCtx.carveEnergy,
                               static_cast<std::uint32_t>(ctx.simTick));

@@ -268,12 +268,14 @@ bool brain_go(BrainCtx& c, BrainSelf& s, SteerRank rank, const BrainGo& go) {
                                exit != kNoRoom ? target_zone(exit, go.speed)
                                                : target_dir(dir, go.speed));
         }
+        case GoKind::Thrust:
+            return steer_claim(reg, s.e, c.tick, rank, target_thrust(go.bearing, go.speed));
     }
     return false;
 }
 
-void brain_aim(BrainCtx& c, BrainSelf& s, const vec3& point) {
-    aim_claim(c.reg, s.e, point, s.tick);
+void brain_aim(BrainCtx& c, BrainSelf& s, const vec3& point, bool ready) {
+    aim_claim(c.reg, s.e, point, s.tick, ready);
 }
 
 void brain_hands(BrainCtx& c, BrainSelf& s, std::uint8_t sockets) {

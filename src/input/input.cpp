@@ -6,7 +6,9 @@
 #include <cmath>
 
 #include "ecs/components.h"
+#include "game/damage.h"
 #include "game/player_command.h"
+#include "sim/camera.h"
 
 namespace giga {
 
@@ -71,7 +73,6 @@ InputState::InputState(InputState&& o) noexcept
       invertY_(o.invertY_),
       jumpEdge_(o.jumpEdge_),
       jumpBufferSec_(o.jumpBufferSec_),
-      toggleFlyEdge_(o.toggleFlyEdge_),
       keyTapMask_(o.keyTapMask_),
       handLeftPending_(o.handLeftPending_),
       handRightPending_(o.handRightPending_),
@@ -101,7 +102,6 @@ InputState& InputState::operator=(InputState&& o) noexcept {
         invertY_ = o.invertY_;
         jumpEdge_ = o.jumpEdge_;
         jumpBufferSec_ = o.jumpBufferSec_;
-        toggleFlyEdge_ = o.toggleFlyEdge_;
         keyTapMask_ = o.keyTapMask_;
         handLeftPending_ = o.handLeftPending_;
         handRightPending_ = o.handRightPending_;
@@ -207,7 +207,7 @@ void InputState::handle_event(const SDL_Event& e) {
         if (mouselook_ && !pinned_ && !e.key.repeat) {
             const auto sc = static_cast<std::uint16_t>(e.key.scancode);
             if (sc == 0u) break;
-            if (sc == binds_.jump) {
+            if (sc == binds_.up) {
                 jumpEdge_ = true;
                 jumpBufferSec_ = kJumpBufferWindowSec;
             }
@@ -215,8 +215,8 @@ void InputState::handle_event(const SDL_Event& e) {
             if (sc == binds_.back) keyTapMask_ |= kTapBack;
             if (sc == binds_.left) keyTapMask_ |= kTapLeft;
             if (sc == binds_.right) keyTapMask_ |= kTapRight;
-            if (sc == binds_.up || sc == binds_.jump) keyTapMask_ |= kTapUp;
-            if (sc == binds_.down || sc == binds_.downAlt) keyTapMask_ |= kTapDown;
+            if (sc == binds_.up) keyTapMask_ |= kTapUp;
+            if (sc == binds_.down) keyTapMask_ |= kTapDown;
             if (sc == binds_.run) keyTapMask_ |= kTapRun;
         }
         break;
@@ -244,30 +244,22 @@ game::GamepadAxes InputState::poll_gamepad() const {
     ax.lookY = norm(SDL_GetGamepadAxis(gamepad_, SDL_GAMEPAD_AXIS_RIGHTY));
     ax.triggerL = trig(SDL_GetGamepadAxis(gamepad_, SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
     ax.triggerR = trig(SDL_GetGamepadAxis(gamepad_, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
-    ax.ascend = SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) ||
+    ax.ascend = SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_SOUTH) ||
+                SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) ||
                 SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_DPAD_UP);
     ax.descend = SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) ||
                  SDL_GetGamepadButton(gamepad_, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
     return ax;
 }
 
-game::PlayerCommand InputState::build_command(Registry& reg, Entity avatar,
-                                              float dt) const {
+game::PlayerCommand InputState::build_command(const Registry& reg, Entity avatar,
+                                              const GravityFrame& gf, float dt) const {
     game::PlayerCommand cmd{};
+    if (!reg.valid(avatar) || reg.any_of<game::Dead, game::Corpse>(avatar)) return cmd;
+    const Look* look = reg.try_get<const Look>(avatar);
+    if (look == nullptr) return cmd;
 
-    // Фронт полёта без гейта mouselook_: его ставит консольный `fly`, а при консоли mouselook снят
-    bool willFly = false;
-    const auto* ctl = reg.try_get<Controller>(avatar);
-    if (ctl != nullptr) willFly = ctl->fly;
-    if (toggleFlyEdge_) {
-        cmd.buttons |= game::bit(game::Button::FlyToggle);
-        willFly = !willFly;
-    }
-
-    if (ctl != nullptr) {
-        cmd.yaw = ctl->yaw;
-        cmd.pitch = ctl->pitch;
-    }
+    cmd.look = look->dir;
     const float safeDt = (std::isfinite(dt) && dt > 0.0f) ? dt : 0.0f;
     const Stick2 moveStick = shape_stick_radial(
         gamepadAxes_.moveX, gamepadAxes_.moveY, deadzone_, false);
@@ -278,8 +270,16 @@ game::PlayerCommand InputState::build_command(Registry& reg, Entity avatar,
         const float dx = static_cast<float>(mouseDx_);
         const float dy = static_cast<float>(mouseDy_);
         const float ySign = invertY_ ? -1.0f : 1.0f;
-        cmd.yaw -= dx * sensitivity_ + lookStick.x * lookSpeed_ * safeDt;
-        cmd.pitch -= (dy * sensitivity_ + lookStick.y * lookSpeed_ * safeDt) * ySign;
+        const float turnYaw = dx * sensitivity_ + lookStick.x * lookSpeed_ * safeDt;
+        const float turnPitch =
+            (dy * sensitivity_ + lookStick.y * lookSpeed_ * safeDt) * ySign;
+        LookAngles a = camera_angles(look->dir, gf);
+        // Без поворота вектор идёт как есть: пересчёт через углы копил бы округление каждый тик
+        if (turnYaw != 0.0f || turnPitch != 0.0f) {
+            a.yaw -= turnYaw;
+            a.pitch = std::clamp(a.pitch - turnPitch, -kLookPitchLimit, kLookPitchLimit);
+            cmd.look = camera_forward(a.yaw, a.pitch, gf);
+        }
 
         int numKeys = 0;
         const bool* ks = SDL_GetKeyboardState(&numKeys);
@@ -292,23 +292,25 @@ game::PlayerCommand InputState::build_command(Registry& reg, Entity avatar,
         float fwd = -moveStick.y;
         float right = moveStick.x;
         float up = 0.0f;
-        if (willFly) {
-            if (gamepadAxes_.ascend || tapped(kTapPadAscend)) up += 1.0f;
-            if (gamepadAxes_.descend || tapped(kTapPadDescend)) up -= 1.0f;
-        }
         if (held(binds_.fwd) || tapped(kTapFwd)) fwd += 1.0f;
         if (held(binds_.back) || tapped(kTapBack)) fwd -= 1.0f;
         if (held(binds_.right) || tapped(kTapRight)) right += 1.0f;
         if (held(binds_.left) || tapped(kTapLeft)) right -= 1.0f;
-        if (willFly) {
-            if (held(binds_.up) || held(binds_.jump) || tapped(kTapUp)) up += 1.0f;
-            if (held(binds_.down) || held(binds_.downAlt) || tapped(kTapDown)) up -= 1.0f;
-        }
-        cmd.wishDir = vec3{std::clamp(fwd, -1.0f, 1.0f),
-                           std::clamp(right, -1.0f, 1.0f),
-                           std::clamp(up, -1.0f, 1.0f)};
+        const bool flying = reg.all_of<NoClip>(avatar);
+        if (held(binds_.up) || tapped(kTapUp) || gamepadAxes_.ascend || tapped(kTapPadAscend) ||
+            (!flying && (jumpEdge_ || jumpBufferSec_ > 0.0f)))
+            up += 1.0f;
+        if (held(binds_.down) || tapped(kTapDown) || gamepadAxes_.descend ||
+            tapped(kTapPadDescend))
+            up -= 1.0f;
 
-        if (jumpEdge_ || jumpBufferSec_ > 0.0f) cmd.buttons |= game::bit(game::Button::Jump);
+        const float headingPitch = flying ? a.pitch : 0.0f;
+        vec3 upAxis{0.0f, 0.0f, 0.0f};
+        vec_axis(upAxis, gf.axis) = static_cast<float>(gf.upSign);
+        cmd.wish = camera_forward(a.yaw, headingPitch, gf) * std::clamp(fwd, -1.0f, 1.0f) +
+                   camera_right(a.yaw, gf) * std::clamp(right, -1.0f, 1.0f) +
+                   upAxis * std::clamp(up, -1.0f, 1.0f);
+
         const bool stickMoving = (moveStick.x * moveStick.x + moveStick.y * moveStick.y) > 0.04f;
         if (held(binds_.run) || tapped(kTapRun) || (padRunHeld_ && stickMoving))
             cmd.buttons |= game::bit(game::Button::Run);
@@ -317,7 +319,8 @@ game::PlayerCommand InputState::build_command(Registry& reg, Entity avatar,
     return cmd;
 }
 
-game::PlayerCommand InputState::take_command(Registry& reg, float dt) {
+game::PlayerCommand InputState::take_command(const Registry& reg, Entity avatar,
+                                             const GravityFrame& gf, float dt) {
     gamepadAxes_ = poll_gamepad();
     if (gamepad_ != nullptr) {
         const Stick2 ms = shape_stick_radial(
@@ -331,29 +334,17 @@ game::PlayerCommand InputState::take_command(Registry& reg, float dt) {
     handLeftPending_ = false;
     handRightPending_ = false;
 
-    Entity avatar = entt::null;
-    auto view = reg.view<const Controller>();
-    for (auto ent : view) { avatar = ent; break; }
-    game::PlayerCommand cmd{};
+    const game::PlayerCommand cmd = build_command(reg, avatar, gf, dt);
 
     const float safeDt = (std::isfinite(dt) && dt > 0.0f) ? dt : 0.0f;
-    if (avatar != entt::null) {
-        const auto* ga = reg.try_get<const GravityAffected>(avatar);
-        const bool groundedNow = ga != nullptr && ga->grounded;
-        cmd = build_command(reg, avatar, dt);
-        if (groundedNow && (jumpEdge_ || jumpBufferSec_ > 0.0f)) {
-            jumpBufferSec_ = 0.0f;
-        } else if (jumpBufferSec_ > 0.0f) {
-            jumpBufferSec_ = std::max(0.0f, jumpBufferSec_ - safeDt);
-        }
-    } else if (jumpBufferSec_ > 0.0f) {
-        jumpBufferSec_ = std::max(0.0f, jumpBufferSec_ - safeDt);
-    }
+    const auto* ga =
+        reg.valid(avatar) ? reg.try_get<const GravityAffected>(avatar) : nullptr;
+    const bool groundedNow = ga != nullptr && ga->grounded;
+    jumpBufferSec_ = groundedNow ? 0.0f : std::max(0.0f, jumpBufferSec_ - safeDt);
 
     mouseDx_ = 0.0;
     mouseDy_ = 0.0;
     jumpEdge_ = false;
-    toggleFlyEdge_ = false;
     keyTapMask_ = 0u;
     warpGuard_ = false;
     return cmd;

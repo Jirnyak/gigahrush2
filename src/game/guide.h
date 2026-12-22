@@ -74,6 +74,8 @@ enum class TargetKind : std::uint8_t {
     Zone,
     // идти по пеленгу: заявитель построил вектор сам
     Dir,
+    // замысел в 3D: вдоль опоры — ход, вдоль «вверх» — прыжок; тело с NoClip летит по нему
+    Thrust,
     Count
 };
 
@@ -106,6 +108,14 @@ inline Target target_dir(const vec3& dir, float speed) {
     t.kind = TargetKind::Dir;
     t.dir = dir;
     t.speed = speed;
+    return t;
+}
+inline Target target_thrust(const vec3& wish, float speed) {
+    Target t;
+    t.kind = TargetKind::Thrust;
+    t.dir = wish;
+    t.speed = speed;
+    t.drop = kDropAny;
     return t;
 }
 

@@ -35,6 +35,7 @@ enum class GoKind : std::uint8_t {
     Toward,
     Along,
     Away,
+    Thrust,
 };
 
 struct BrainGo {
@@ -80,6 +81,15 @@ inline BrainGo go_away(const vec3& from, float speed, std::uint32_t lot) {
     g.from = from;
     g.speed = speed;
     g.lot = lot;
+    return g;
+}
+
+// Замысел как есть: вдоль опоры — ход, вдоль «вверх» — прыжок, подъём и спуск; край не сторожится
+inline BrainGo go_thrust(const vec3& wish, float speed) {
+    BrainGo g;
+    g.kind = GoKind::Thrust;
+    g.bearing = wish;
+    g.speed = speed;
     return g;
 }
 
@@ -163,7 +173,7 @@ bool brain_zone_open(BrainCtx& c, const BrainSelf& s, RoomId zone);
 
 bool brain_go(BrainCtx& c, BrainSelf& s, SteerRank rank, const BrainGo& go);
 
-void brain_aim(BrainCtx& c, BrainSelf& s, const vec3& point);
+void brain_aim(BrainCtx& c, BrainSelf& s, const vec3& point, bool ready = true);
 
 void brain_hands(BrainCtx& c, BrainSelf& s, std::uint8_t sockets);
 

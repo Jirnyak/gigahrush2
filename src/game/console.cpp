@@ -288,8 +288,6 @@ bool cmd_noclip(ConsoleContext& ctx, int, const char* const*, char* out,
         ctx.ecs->emplace<NoClip>(ctx.player);
     else
         ctx.ecs->remove<NoClip>(ctx.player);
-    // Fly follows noclip: a wall-phasing walker would fall through the world.
-    if (auto* ctl = ctx.ecs->try_get<Controller>(ctx.player)) ctl->fly = on;
     put(out, cap, on ? "noclip ON (fly)" : "noclip OFF (walk)");
     return true;
 }
@@ -358,7 +356,6 @@ constexpr RequestRow kRequestRows[] = {
     {"hud", "toggle the frame rate line", ConsoleRequest::Hud},
     {"console", "toggle this console", ConsoleRequest::Console},
     {"mouselook", "toggle mouse look", ConsoleRequest::Mouselook},
-    {"fly", "toggle fly mode", ConsoleRequest::Fly},
     {"save", "save the run", ConsoleRequest::Save},
     {"load", "load the saved run", ConsoleRequest::Load},
     {"relief", "relieve bladder and bowel here (a deed, takes time)", ConsoleRequest::Relief},
@@ -650,12 +647,12 @@ bool cmd_spawn_chain(ConsoleContext& ctx, int argc, const char* const* argv,
         else if (text_eq(argv[2], "rod")) rope = false;
     }
 
-    vec3 fwd{1.0f, 0.0f, 0.0f};
-    if (const auto* cam = ctx.ecs->try_get<Controller>(ctx.player)) {
-        fwd = vec3{std::cos(cam->yaw), std::sin(cam->yaw), 0.0f};
-    }
+    const GravityFrame gf = ctx.stack != nullptr && ctx.stack->valid(tr->layer)
+                                ? steer_frame_of(&ctx.stack->layer(tr->layer).gravity())
+                                : GravityFrame{};
+    const BodyFrame bf = carrier_frame(*ctx.ecs, ctx.player, gf);
 
-    vec3 anchor = tr->pos + fwd * 2.5f + vec3{0.0f, 0.0f, 1.2f};
+    vec3 anchor = tr->pos + bf.fwd * 2.5f + bf.up * 1.2f;
     anchor.x = wrapf(anchor.x, kWorldExtent);
     anchor.y = wrapf(anchor.y, kWorldExtent);
     anchor.z = wrapf(anchor.z, kWorldExtent);
@@ -709,8 +706,8 @@ bool cmd_spawn_chain(ConsoleContext& ctx, int argc, const char* const* argv,
         // Лёгкий сдвиг на звено: идеально вертикальная цепь с шар-шар
         // контактом складывается в устойчивую башню (вырожденная симметрия).
         const vec3 pos = anchor +
-            fwd * (0.03f * static_cast<float>(i)) -
-            vec3{0.0f, 0.0f, restLen * static_cast<float>(i + 1)};
+            bf.fwd * (0.03f * static_cast<float>(i)) -
+            bf.up * (restLen * static_cast<float>(i + 1));
         Entity ball = ctx.ecs->create();
         ctx.ecs->emplace<Transform>(ball, Transform{pos, tr->layer});
         ctx.ecs->emplace<AABB>(ball, AABB{vec3{radius, radius, radius}});
@@ -1112,25 +1109,11 @@ Entity place_ahead(ConsoleContext& ctx, PropId id, const char* who, char* out,
         if (out && cap) std::snprintf(out, cap, "%s: player layer not loaded", who);
         return entt::null;
     }
-    const Controller* cam = ctx.ecs->try_get<Controller>(ctx.player);
     const World& w = ctx.stack->layer(tr.layer);
     const GravityFrame gf = steer_frame_of(&w.gravity());
     const std::uint8_t face = anchor_face_pack(gf.axis, gf.upSign);
-    float look[3] = {1.0f, 0.0f, 0.0f};
-    if (cam != nullptr) {
-        const vec3 f = camera_forward(cam->yaw, 0.0f, gf);
-        look[0] = f.x;
-        look[1] = f.y;
-        look[2] = f.z;
-    }
-    look[gf.axis] = 0.0f;
-    const float len = std::sqrt(look[0] * look[0] + look[1] * look[1] + look[2] * look[2]);
-    if (len < 1e-3f) {
-        look[gf.tanA] = 1.0f;
-        look[gf.tanB] = 0.0f;
-    } else {
-        for (float& c : look) c /= len;
-    }
+    const vec3 fwd = carrier_frame(*ctx.ecs, ctx.player, gf).fwd;
+    const float look[3] = {fwd.x, fwd.y, fwd.z};
     const float from[3] = {tr.pos.x, tr.pos.y, tr.pos.z};
     float side[3] = {0.0f, 0.0f, 0.0f};
     side[gf.tanA] = look[gf.tanB];
@@ -1270,12 +1253,10 @@ bool cmd_drop(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     long count = 1;
     if (!item_args("drop", argc, argv, out, cap, &item, &count)) return false;
     const Transform& tr = ctx.ecs->get<Transform>(ctx.player);
-    const Controller* cam = ctx.ecs->try_get<Controller>(ctx.player);
     const GravityFrame gf = ctx.stack != nullptr && ctx.stack->valid(tr.layer)
                                 ? steer_frame_of(&ctx.stack->layer(tr.layer).gravity())
                                 : GravityFrame{};
-    const vec3 fwd = cam != nullptr ? camera_forward(cam->yaw, 0.0f, gf)
-                                    : vec3{1.0f, 0.0f, 0.0f};
+    const vec3 fwd = carrier_frame(*ctx.ecs, ctx.player, gf).fwd;
     const vec3 at{wrapf(tr.pos.x + fwd.x * 1.5f, kWorldExtent),
                   wrapf(tr.pos.y + fwd.y * 1.5f, kWorldExtent),
                   wrapf(tr.pos.z + fwd.z * 1.5f, kWorldExtent)};
@@ -1484,7 +1465,7 @@ bool cmd_pos(ConsoleContext& ctx, int, const char* const*, char* out, std::size_
         const float gl2 = dot(g, g);
         vt = length(gl2 > 0.0f ? v->v - g * (dot(v->v, g) / gl2) : v->v);
     }
-    const Controller* c = reg.try_get<Controller>(ctx.player);
+    const Motor* motor = reg.try_get<const Motor>(ctx.player);
     const GravityAffected* ga = reg.try_get<GravityAffected>(ctx.player);
     if (!out || cap == 0) return true;
     std::snprintf(out, cap,
@@ -1495,7 +1476,7 @@ bool cmd_pos(ConsoleContext& ctx, int, const char* const*, char* out, std::size_
                   static_cast<double>(tr.pos.z), static_cast<std::uint32_t>(cx),
                   static_cast<std::uint32_t>(cy), static_cast<std::uint32_t>(cz),
                   static_cast<double>(vt),
-                  static_cast<double>(c != nullptr ? c->moveSpeed : 0.0f),
+                  static_cast<double>(motor != nullptr ? length(motor->want) : 0.0f),
                   ga != nullptr && ga->grounded ? "на опоре" : "в воздухе");
     const GravityFrame gf = validLayer
                                 ? steer_frame_of(&ctx.stack->layer(tr.layer).gravity())
@@ -1652,12 +1633,19 @@ bool cmd_look(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         put(out, cap, "usage: look <yaw> <pitch> (радианы) | look npc|mob|<mob>");
         return false;
     }
-    if (!has_player(ctx) || !ctx.ecs->all_of<Controller>(ctx.player)) {
-        put(out, cap, "look: no live body with a pult");
+    if (!has_player(ctx) || ctx.ecs->any_of<Dead, Corpse>(ctx.player)) {
+        put(out, cap, "look: no live body");
         return false;
     }
     Registry& reg = *ctx.ecs;
-    Controller& cam = reg.get<Controller>(ctx.player);
+    const Transform& me = reg.get<Transform>(ctx.player);
+    const GravityFrame gf = ctx.stack != nullptr && ctx.stack->valid(me.layer)
+                                ? steer_frame_of(&ctx.stack->layer(me.layer).gravity())
+                                : GravityFrame{};
+    const auto look_to = [&](float yaw, float pitch) {
+        const float p = std::clamp(pitch, -kLookPitchLimit, kLookPitchLimit);
+        reg.emplace_or_replace<Look>(ctx.player, Look{camera_forward(yaw, p, gf)});
+    };
     if (argc >= 3) {
         char* end1 = nullptr;
         char* end2 = nullptr;
@@ -1669,11 +1657,10 @@ bool cmd_look(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
             put(out, cap, "look: yaw и pitch — конечные числа в радианах");
             return false;
         }
-        cam.yaw = yaw;
-        cam.pitch = pitch;
+        look_to(yaw, pitch);
         if (out && cap)
-            std::snprintf(out, cap, "look: yaw %.2f pitch %.2f", static_cast<double>(cam.yaw),
-                          static_cast<double>(cam.pitch));
+            std::snprintf(out, cap, "look: yaw %.2f pitch %.2f", static_cast<double>(yaw),
+                          static_cast<double>(pitch));
         return true;
     }
     float dist = 0.0f;
@@ -1683,22 +1670,17 @@ bool cmd_look(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
             std::snprintf(out, cap, "look: на слое нет живого тела '%s'", argv[1]);
         return false;
     }
-    const Transform& me = reg.get<Transform>(ctx.player);
     const Transform& it = reg.get<Transform>(target);
-    const GravityFrame gf = ctx.stack != nullptr && ctx.stack->valid(me.layer)
-                                ? steer_frame_of(&ctx.stack->layer(me.layer).gravity())
-                                : GravityFrame{};
     const AABB* box = reg.try_get<const AABB>(ctx.player);
     const vec3 eye = box != nullptr ? body_eye(me.pos, box->half, gf) : me.pos;
     const LookAngles a = camera_angles(wrap_delta3(eye, it.pos, kWorldExtent), gf);
-    cam.yaw = a.yaw;
-    cam.pitch = a.pitch;
+    look_to(a.yaw, a.pitch);
     char who[48];
     describe_body(ctx, target, who, sizeof who);
     if (out && cap)
         std::snprintf(out, cap, "look: на %s за %.1f м (yaw %.2f pitch %.2f)", who,
-                      static_cast<double>(dist), static_cast<double>(cam.yaw),
-                      static_cast<double>(cam.pitch));
+                      static_cast<double>(dist), static_cast<double>(a.yaw),
+                      static_cast<double>(a.pitch));
     return true;
 }
 
@@ -1869,12 +1851,8 @@ bool cmd_npc(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     Registry& reg = *ctx.ecs;
     const Transform& me = reg.get<Transform>(ctx.player);
     const LayerId layer = me.layer;
-    const Controller* cam = reg.try_get<Controller>(ctx.player);
-    const vec3 fwd =
-        cam != nullptr
-            ? camera_forward(cam->yaw, 0.0f,
-                             steer_frame_of(&ctx.stack->layer(layer).gravity()))
-            : vec3{1.0f, 0.0f, 0.0f};
+    const GravityFrame gf = steer_frame_of(&ctx.stack->layer(layer).gravity());
+    const vec3 fwd = carrier_frame(reg, ctx.player, gf).fwd;
     std::uint8_t cx = 0, cy = 0, cz = 0;
     macro_cell_of(me.pos + fwd * kCellSize, cx, cy, cz);
     pool.cx(id) = cx;

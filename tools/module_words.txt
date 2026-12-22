@@ -27,13 +27,7 @@ AntourageBake                # khrushi
 WireChain                    # khrushi
 kWirePoints                  # khrushi
 
-# --- game/body_const.h
-gait_speed                   # мозг: input
-kRunSpeedMps                 # мозг: input,resident
-kWalkSpeedMps                # мозг: input,resident
-
 # --- game/brain.h
-BrainCtx                     # мозг: beast,input,resident
 BrainSelf                    # мозг: beast,input,resident
 Claim                        # мозг: resident
 claim_do                     # мозг: beast,resident
@@ -65,26 +59,27 @@ BrainKit                     # мозг: resident
 BrainLane                    # мозг: resident
 Lane                         # мозг: resident
 WordLeg                      # мозг: beast,resident
-brain_aim                    # мозг: beast,resident
+brain_aim                    # мозг: beast,input,resident
 brain_aimed                  # мозг: beast,resident
 brain_bag                    # мозг: resident
 brain_equip                  # мозг: resident
-brain_go                     # мозг: beast,resident
+brain_go                     # мозг: beast,input,resident
 brain_going                  # мозг: beast,resident
 brain_hand                   # мозг: resident
-brain_hands                  # мозг: resident
+brain_hands                  # мозг: input,resident
 brain_lane                   # мозг: resident
 brain_looking                # мозг: resident
 brain_need                   # мозг: resident
 brain_serve                  # мозг: resident
-brain_serving                # мозг: resident
+brain_serving                # мозг: input,resident
 brain_zone_open              # мозг: resident
 brain_zone_reach             # мозг: beast,resident
 brain_zone_serve             # мозг: resident
 brain_zone_stroll            # мозг: beast,resident
 go_along                     # мозг: resident
 go_away                      # мозг: resident
-go_hold                      # мозг: beast,resident
+go_hold                      # мозг: beast,input,resident
+go_thrust                    # мозг: input
 go_toward                    # мозг: beast,resident
 go_zone                      # мозг: beast,resident
 going_quit                   # мозг: beast,resident
@@ -94,14 +89,8 @@ kBagNone                     # мозг: resident
 leg_of                       # мозг: beast,resident
 leg_word                     # мозг: beast,resident
 
-# --- game/combat.h
-hand_trigger                 # мозг: input,resident
-
 # --- game/container_kind.h
 container_row                # padic
-
-# --- game/effect.h
-body_quantity                # мозг: input
 
 # --- game/equip.h
 HandVerb                     # мозг: resident
@@ -123,11 +112,6 @@ floor_room_owner             # khrushi,padic
 # --- game/guide.h
 SteerFail                    # мозг: beast,resident
 SteerRank                    # мозг: beast,input,resident
-Target                       # мозг: beast,input,resident
-kDropAny                     # мозг: input
-steer_claim                  # мозг: beast,input,resident
-target_dir                   # мозг: input,resident
-target_hold                  # мозг: beast,input,resident
 
 # --- game/interact_table.h
 interact_row                 # blame,khrushi,padic
@@ -149,9 +133,6 @@ kNoLight                     # blame,khrushi,padic
 light_row                    # blame,khrushi,padic
 LightId                      # все модули: носитель значения light_row
 
-# --- game/noise.h
-Noise                        # мозг: beast,resident — совпадение имени: модули пишут SteerRank::Noise, struct Noise не зовут (гейт текстовый)
-
 # --- game/perceive.h
 kPerceivePeriod              # мозг: beast,resident
 
@@ -161,7 +142,6 @@ kInvalidNpc                  # мозг: resident
 # --- game/player_command.h
 Button                       # мозг: input
 PlayerCommand                # мозг: input
-apply_player_command         # мозг: input — вопрос формы: модуль ввода пишет Controller тела сам
 has_button                   # мозг: input
 
 # --- game/prop_form_table.h
@@ -178,9 +158,6 @@ put_prop                     # infirmary
 # --- game/prop_table.h
 PropId                       # blame,khrushi,padic
 prop_def                     # infirmary
-
-# --- game/quantity.h
-Quantity                     # мозг: input
 
 # --- game/ranged_table.h
 RangedDef                    # мозг: resident

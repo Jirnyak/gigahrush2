@@ -8,10 +8,9 @@
 #include "game/brain_table.h"
 #include "game/brain_words.h"
 #include "game/object_ref.h"
+#include "game/player_command.h"
 
 namespace giga::game {
-
-struct PlayerCommand;
 
 inline constexpr std::uint64_t kPerceivePeriod = 8;
 

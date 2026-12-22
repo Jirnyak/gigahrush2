@@ -380,7 +380,7 @@ DeathCause death_cause(const Registry& reg, Entity victim, const Dead& d) {
                    : DeathCause::World;
     if (!reg.valid(d.killer)) return DeathCause::Unknown;
     if (reg.all_of<MobRef>(d.killer)) return DeathCause::Monster;
-    if (reg.all_of<Controller>(d.killer)) return DeathCause::Human;
+    if (d.killer == victim) return DeathCause::Human;
     if (reg.all_of<NpcRef>(d.killer)) return DeathCause::Resident;
     return DeathCause::Unknown;
 }
@@ -429,11 +429,8 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
             deed_publish(bus, Deed{victimRef, 0, kVerbKill}, d.killer, vt->pos, tick, value);
         }
 
-        if (reg.all_of<Controller>(e)) {
-            reg.remove<Controller>(e);
-            if (reg.all_of<GodMode>(e)) reg.remove<GodMode>(e);
-            if (reg.all_of<NoClip>(e)) reg.remove<NoClip>(e);
-        }
+        reg.remove<GodMode>(e);
+        reg.remove<NoClip>(e);
 
         if (reg.valid(e)) {
             if (reg.all_of<MobRef>(e)) reg.remove<MobRef>(e);

@@ -11,17 +11,17 @@ namespace giga::game {
 static constexpr std::uint64_t kDoorCrowdStagger = 16;
 
 std::uint32_t door_crowd_step(World& w, Doors& doors, Registry& reg,
-                              LayerId layer, std::uint64_t simTick,
+                              LayerId layer, Entity input, std::uint64_t simTick,
                               std::vector<std::uint32_t>& dirty,
                               NoiseField* noise) {
     if (doors.list.empty()) return 0;
     std::uint32_t opened = 0;
     std::uint64_t seen = 0;
     auto view = reg.view<const Transform, const NpcRef>(
-        entt::exclude<Dead, Corpse, Controller>);
+        entt::exclude<Dead, Corpse>);
     for (auto e : view) {
         const Transform& t = view.get<const Transform>(e);
-        if (t.layer != layer) continue;
+        if (t.layer != layer || e == input) continue;
         if (((seen++) + simTick) % kDoorCrowdStagger != 0) continue;
         const std::uint32_t id = door_query_near_closed(w, doors, t.pos);
         if (id == kNoPortal) continue;

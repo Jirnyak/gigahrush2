@@ -140,8 +140,25 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             ++out.byRank[rank];
             continue;
         }
-        if (s.target.kind == TargetKind::Dir) {
+        if (s.target.kind == TargetKind::Dir || s.target.kind == TargetKind::Thrust) {
             ++out.pelengByRank[rank];
+            if (s.target.kind == TargetKind::Thrust) {
+                if (reg.all_of<NoClip>(e)) {
+                    const float l2 = dot(s.target.dir, s.target.dir);
+                    watch_off(e);
+                    if (l2 > kSteerMinBearing2) {
+                        motor.want = s.target.dir * (speed / std::sqrt(l2));
+                        ++out.led;
+                    } else {
+                        ++out.held;
+                    }
+                    ++out.byRank[rank];
+                    continue;
+                }
+                if (vec_axis(s.target.dir, gf.axis) * static_cast<float>(gf.upSign) > 0.0f) {
+                    if (Jump* j = reg.try_get<Jump>(e)) j->wants_jump = true;
+                }
+            }
             const vec3 d = steer_tangent(gf, s.target.dir.x, s.target.dir.y,
                                          s.target.dir.z);
             const float d2 = d.x * d.x + d.y * d.y + d.z * d.z;

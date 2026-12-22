@@ -72,7 +72,6 @@
 #include "render/journal_ui.h"
 #include "render/vk_renderer.h"
 #include "sim/camera.h"
-#include "sim/controller.h"
 #include "world/medium.h"
 #include "world/world.h"
 

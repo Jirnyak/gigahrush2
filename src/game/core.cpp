@@ -19,6 +19,7 @@
 #include "game/body_pose.h"
 #include "game/body_pose_step.h"
 #include "game/hit_layer.h"
+#include "game/brain.h"
 #include "game/brain_modules.h"
 #include "game/container.h"
 #include "game/deed.h"
@@ -45,7 +46,6 @@
 #include "game/witness.h"
 #include "game/xp.h"
 #include "sim/anchor.h"
-#include "sim/controller.h"
 #include "sim/physics.h"
 #include "sim/rigid.h"
 #include "world/gravity.h"
@@ -487,10 +487,6 @@ void step_brains(Core& c) {
     }
 }
 
-void step_controller(Core& c) {
-    controller_step(c.floor.reg, kSimDt, &world_of(c).gravity());
-}
-
 void step_serve(Core& c) {
     serve_step(ServeCtx{c.floor.reg, c.tower.pool, c.floor.rooms, &c.floor.bus,
                         tick_of(c), &world_of(c), &c.floor.excretedCells},
@@ -511,8 +507,8 @@ void step_look(Core& c) {
 
 void step_door_crowd(Core& c) {
     ActiveFloor& f = c.floor;
-    f.tally.doorsOpened = door_crowd_step(world_of(c), f.doors, f.reg, f.layer, tick_of(c),
-                                          f.doorDirty, &f.noise);
+    f.tally.doorsOpened = door_crowd_step(world_of(c), f.doors, f.reg, f.layer, f.player,
+                                          tick_of(c), f.doorDirty, &f.noise);
     if (!f.doorDirty.empty()) {
         (void)core_geometry_changed(c, GeomWriter::Door, f.layer, f.doorDirty, 0xD00Du);
         f.nav.sync_sound_doors(world_of(c), f.doors);
@@ -868,7 +864,6 @@ constexpr FloorStepRow kFloorSteps[] = {
     {"perceive", step_perceive},
     {"occupancy", step_occupancy},
     {"brains", step_brains},
-    {"controller", step_controller},
     {"serve", step_serve},
     {"guide", step_guide},
     {"look", step_look},
@@ -1174,7 +1169,7 @@ FloorUp core_floor_up(Core& c, int floor, NpcId seat) {
     if (f.player == entt::null || row == nullptr) return up;
     const LayerId layer = f.reg.get<const Transform>(f.player).layer;
     World& w = f.stack.layer(layer);
-    pult_from_look(f.reg, f.player, steer_frame_of(&w.gravity()));
+    (void)look_born(f.reg, f.player, steer_frame_of(&w.gravity()));
     up.restored = floor_up_entities(c, layer, floor);
     floor_up_doors_nav(c, layer, floor, *row, up.restored, false);
     f.layer = layer;

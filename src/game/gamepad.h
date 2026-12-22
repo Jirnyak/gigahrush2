@@ -1,8 +1,6 @@
 #pragma once
 
-#include "core/math.h"
-#include "ecs/components.h"
-#include "game/guide.h"
+#include "game/body_const.h"
 #include "world/types.h"
 
 namespace giga::game {
@@ -37,51 +35,14 @@ struct GamepadAxes {
 };
 
 struct GamepadIntent {
-    // вклад в движение (вперёд, вправо, вверх), каждый [-1, 1]
-    vec3 wishDir{0, 0, 0};
-    // радианы за тик, знак МЫШИНЫЙ: вычитается из yaw
-    float yawDelta = 0.0f;
-    // то же для pitch
-    float pitchDelta = 0.0f;
     bool handL = false;
     bool handR = false;
 };
 
-constexpr float gamepad_deadzone(float v, float deadzone) {
-    const float a = v < 0.0f ? -v : v;
-    if (a <= deadzone) return 0.0f;
-    const float span = 1.0f - deadzone;
-    const float out = (a - deadzone) / (span > 1e-6f ? span : 1e-6f);
-    const float clamped = out > 1.0f ? 1.0f : out;
-    return v < 0.0f ? -clamped : clamped;
-}
-
-inline GamepadIntent gamepad_fold(const GamepadAxes& ax, bool fly,
-                                  float lookSpeed, float dt) {
+inline GamepadIntent gamepad_fold(const GamepadAxes& ax) {
     GamepadIntent out;
-
-    const float lx = gamepad_deadzone(ax.moveX, kStickDeadzone);
-    const float ly = gamepad_deadzone(ax.moveY, kStickDeadzone);
-    const float rx = gamepad_deadzone(ax.lookX, kStickDeadzone);
-    const float ry = gamepad_deadzone(ax.lookY, kStickDeadzone);
-
-    // Левый стик: движение. Ось Y железа смотрит ВНИЗ, «вперёд» — это -Y.
-    out.wishDir.x = -ly;
-    out.wishDir.y = lx;
-
-    // Вертикаль — ТОЛЬКО в полёте: пешком её съедает `wishDir.z`, там прыжок
-    // ходит отдельной кнопкой ([player_command.h] Button::Jump).
-    if (fly) {
-        if (ax.ascend) out.wishDir.z += 1.0f;
-        if (ax.descend) out.wishDir.z -= 1.0f;
-    }
-
-    out.yawDelta = rx * lookSpeed * dt;
-    out.pitchDelta = ry * lookSpeed * dt;
-
     out.handL = ax.triggerL > kTriggerThreshold;
     out.handR = ax.triggerR > kTriggerThreshold;
-
     return out;
 }
 

@@ -367,6 +367,7 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
             if (reg.all_of<NoClip>(e)) {
                 if (auto* g = reg.try_get<GravityAffected>(e))
                     g->grounded = false;
+                if (const Motor* m = reg.try_get<const Motor>(e)) vel.v = m->want;
                 tr.pos += vel.v * h;
                 tr.pos.x = wrapf(tr.pos.x, kWorldExtent);
                 tr.pos.y = wrapf(tr.pos.y, kWorldExtent);

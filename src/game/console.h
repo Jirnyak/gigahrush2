@@ -27,7 +27,6 @@ enum class ConsoleRequest : std::uint32_t {
     Hud,
     Console,
     Mouselook,
-    Fly,
     Save,
     Load,
     Relief,

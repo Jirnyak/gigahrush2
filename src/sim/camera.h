@@ -50,6 +50,9 @@ struct LookAngles {
     float pitch = 0.0f;
 };
 
+// 89°: за π/2 косинус наклона меняет знак, и рысканье, снятое с вектора взгляда, разворачивается на π
+inline constexpr float kLookPitchLimit = 1.5533f;
+
 LookAngles camera_angles(vec3 fwd, const GravityFrame& frame);
 vec3 camera_right(float yaw, const GravityFrame& frame);
 CameraBasis camera_basis(float yaw, float pitch, const GravityFrame& frame);

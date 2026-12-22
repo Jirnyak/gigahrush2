@@ -2,8 +2,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <chrono>
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -28,6 +28,7 @@
 #include "game/console.h"
 #include "game/conversation.h"
 #include "game/craft.h"
+#include "game/damage.h"
 #include "game/desire.h"
 #include "game/door.h"
 #include "game/effect.h"
@@ -56,7 +57,7 @@
 #include "render/verlet_pass.h"
 #include "render/voxel_mirror.h"
 #include "sim/anchor.h"
-#include "sim/controller.h"
+#include "sim/camera.h"
 #include "world/destruct.h"
 #include "world/material_props.h"
 
@@ -229,6 +230,17 @@ void floor_entered(SaveBridgeCtx& ctx, LayerId layer) {
     ctx.prof.frameMark.floorEntry = true;
 }
 
+GravityFrame player_frame(const SaveBridgeCtx& ctx) {
+    return steer_frame_of(
+        &ctx.stack.layer(ctx.reg.get<const Transform>(ctx.player).layer).gravity());
+}
+
+void apply_custom_look(SaveBridgeCtx& ctx) {
+    const float pitch = std::clamp(ctx.customPitch, -kLookPitchLimit, kLookPitchLimit);
+    ctx.reg.emplace_or_replace<Look>(
+        ctx.player, Look{camera_forward(ctx.customYaw, pitch, player_frame(ctx))});
+}
+
 }
 
 void birth_world(SaveBridgeCtx& ctx, std::uint32_t worldSeed) {
@@ -245,11 +257,7 @@ void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
     if (applyCliPose && ctx.hasCustomPos)
         (void)game::place_body_at(ctx.reg, ctx.stack.layer(l0), ctx.player,
                                   ctx.customPos);
-    if (applyCliPose && ctx.hasCustomAng) {
-        auto& cam = ctx.reg.get<Controller>(ctx.player);
-        cam.yaw = ctx.customYaw;
-        cam.pitch = ctx.customPitch;
-    }
+    if (applyCliPose && ctx.hasCustomAng) apply_custom_look(ctx);
     if (ctx.propPass.ready()) {
         ctx.particleBridge.merge_ecs_prop_meshes(
             ctx.reg, l0, ctx.propPass,
@@ -641,14 +649,15 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.voxelMirror.upload_all(ctx.stack.layer(nl));
     if (ctx.mirrorVerify) ctx.voxelMirror.verify(ctx.stack.layer(nl));
 
-    if (ctx.reg.valid(ctx.player)) {
+    if (ctx.reg.valid(ctx.player) && ctx.reg.all_of<Look>(ctx.player)) {
         const vec3& lp = ctx.reg.get<const Transform>(ctx.player).pos;
-        const Controller& lc = ctx.reg.get<const Controller>(ctx.player);
+        const LookAngles la =
+            camera_angles(ctx.reg.get<const Look>(ctx.player).dir, player_frame(ctx));
         std::fprintf(
             stderr, "[load] тело @%.2f,%.2f,%.2f, взгляд yaw %.3f pitch %.3f\n",
             static_cast<double>(lp.x), static_cast<double>(lp.y),
-            static_cast<double>(lp.z), static_cast<double>(lc.yaw),
-            static_cast<double>(lc.pitch));
+            static_cast<double>(lp.z), static_cast<double>(la.yaw),
+            static_cast<double>(la.pitch));
     }
     if (ctx.saveLine && ctx.saveLineCap > 0)
         std::snprintf(ctx.saveLine, ctx.saveLineCap, "Загружено");
@@ -861,18 +870,16 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
         }
         ctx.saveLineAt = ctx.simTick;
         std::fprintf(stderr, "[save] %s\n", ctx.saveLine ? ctx.saveLine : "");
-        if (const Controller* pc =
-                ctx.reg.valid(ctx.player)
-                    ? ctx.reg.try_get<const Controller>(ctx.player)
-                    : nullptr) {
+        if (ctx.reg.valid(ctx.player) && ctx.reg.all_of<Look>(ctx.player)) {
             const vec3& sp = ctx.reg.get<const Transform>(ctx.player).pos;
+            const LookAngles sa =
+                camera_angles(ctx.reg.get<const Look>(ctx.player).dir, player_frame(ctx));
             std::fprintf(
                 stderr,
                 "[save] тело @%.2f,%.2f,%.2f, взгляд yaw %.3f pitch %.3f\n",
                 static_cast<double>(sp.x), static_cast<double>(sp.y),
-                static_cast<double>(sp.z),
-                static_cast<double>(std::remainder(pc->yaw, 6.2831853f)),
-                static_cast<double>(pc->pitch));
+                static_cast<double>(sp.z), static_cast<double>(sa.yaw),
+                static_cast<double>(sa.pitch));
         }
     } else if (ctx.saveWanted && !lift_idle(ctx)) {
         ctx.saveWanted = false;
@@ -887,7 +894,7 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
     if (ctx.pauseMenuReturnWanted && lift_idle(ctx)) {
         ctx.pauseMenuReturnWanted = false;
         if (!ctx.autoStand && !ctx.shotPath && ctx.reg.valid(ctx.player) &&
-            ctx.reg.all_of<Controller>(ctx.player)) {
+            !ctx.reg.any_of<game::Dead, game::Corpse>(ctx.player)) {
             (void)save_run_now(ctx, lift, AutosaveReason::CleanExit);
         }
         ctx.newRunWanted = true;
@@ -896,7 +903,7 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
     }
     if (ctx.runStartAutosaveWanted && lift_idle(ctx) &&
         ctx.shell.playing() && ctx.reg.valid(ctx.player) &&
-        ctx.reg.all_of<Controller>(ctx.player)) {
+        !ctx.reg.any_of<game::Dead, game::Corpse>(ctx.player)) {
         ctx.runStartAutosaveWanted = false;
         (void)save_run_now(ctx, lift, AutosaveReason::RunStart);
     }
@@ -909,11 +916,7 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
         if (ctx.shotPath && ctx.reg.valid(ctx.player)) {
             if (ctx.hasCustomPos)
                 ctx.reg.get<Transform>(ctx.player).pos = ctx.customPos;
-            if (ctx.hasCustomAng) {
-                auto& cam = ctx.reg.get<Controller>(ctx.player);
-                cam.yaw = ctx.customYaw;
-                cam.pitch = ctx.customPitch;
-            }
+            if (ctx.hasCustomAng) apply_custom_look(ctx);
         }
     }
 }

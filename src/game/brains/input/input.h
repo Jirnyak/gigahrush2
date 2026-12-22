@@ -1,6 +1,6 @@
 #pragma once
 
-#include "game/brains/brain_legacy.h"
+#include "game/brains/brain_window.h"
 
 namespace giga::game {
 

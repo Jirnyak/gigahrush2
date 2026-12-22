@@ -151,7 +151,6 @@
 #include "render/raymarch_pass.h"
 #include "render/screenshot.h"
 #include "sim/camera.h"
-#include "sim/controller.h"
 #include "sim/physics.h"
 #include "sim/presence.h"
 #include "sim/rigid.h"
@@ -1275,13 +1274,15 @@ int main(int argc, char** argv) {
                 const bool uiHolds = showConsole || shell.window != UiWindow::None;
                 game::PlayerCommand cmd{};
                 if (!uiHolds) {
-                    cmd = input.take_command(reg, kSimDt);
-                } else if (const Controller* held =
-                               reg.valid(player) ? reg.try_get<const Controller>(player)
-                                                 : nullptr) {
-                    cmd.yaw = held->yaw;
-                    cmd.pitch = held->pitch;
-                    if (held->run) cmd.buttons |= game::bit(game::Button::Run);
+                    cmd = input.take_command(
+                        reg, player,
+                        stack.valid(activeLayer)
+                            ? steer_frame_of(&stack.layer(activeLayer).gravity())
+                            : GravityFrame{},
+                        kSimDt);
+                } else if (const Look* held =
+                               reg.valid(player) ? reg.try_get<const Look>(player) : nullptr) {
+                    cmd.look = held->dir;
                 }
                 const bool handsLive = shell.playing() && !uiHolds;
                 if (!handsLive) {
@@ -1327,7 +1328,7 @@ int main(int argc, char** argv) {
                         if (!rooted &&
                             !game::effects_any(reg.get<game::EffectSlots>(fe), doneTick))
                             continue;
-                        if (reg.all_of<Controller>(fe)) ++fxCam;
+                        if (fe == player) ++fxCam;
                         else if (reg.all_of<game::MobRef>(fe)) ++fxMob;
                         else if (reg.all_of<game::NpcRef>(fe)) ++fxRes;
                         else continue;
@@ -1342,7 +1343,7 @@ int main(int argc, char** argv) {
                         std::uint32_t vN = 0;
                         for (auto re : reg.view<game::NpcRef, Transform, Velocity>()) {
                             if (reg.get<Transform>(re).layer != activeLayer) continue;
-                            if (reg.all_of<Controller>(re)) continue;
+                            if (re == player) continue;
                             const vec3& v = reg.get<Velocity>(re).v;
                             vSum += std::sqrt(static_cast<double>(v.x * v.x + v.y * v.y));
                             ++vN;
@@ -1564,7 +1565,7 @@ int main(int argc, char** argv) {
                         break;
                     }
                 }
-                if (!reg.valid(player) || !reg.all_of<Controller>(player)) {
+                if (!reg.valid(player) || reg.any_of<game::Dead, game::Corpse>(player)) {
                     if (shotPath) {
                         ++playerDeaths;
                         giga::app::shot_handle_early_player_death(
@@ -1870,7 +1871,7 @@ int main(int argc, char** argv) {
         (shell.screen == AppScreen::Playing ||
          shell.screen == AppScreen::Pause) &&
         giga::app::lift_idle(saveCtx) && reg.valid(player) &&
-        reg.all_of<Controller>(player)) {
+        !reg.any_of<game::Dead, game::Corpse>(player)) {
         (void)giga::app::save_run_now(saveCtx, liftRide,
                                       giga::app::AutosaveReason::CleanExit);
     }

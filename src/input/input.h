@@ -4,6 +4,7 @@
 #include "game/gamepad.h"
 #include "game/keybind.h"
 #include "game/player_command.h"
+#include "world/gravity.h"
 
 union SDL_Event;
 struct SDL_Gamepad;
@@ -57,12 +58,12 @@ public:
     bool hand_left_held() const {
         return mouselook_ && !pinned_ &&
                (handLeftActive_ || mouseLeftHeld_ ||
-                game::gamepad_fold(gamepadAxes_, false, 0.0f, 0.0f).handL);
+                game::gamepad_fold(gamepadAxes_).handL);
     }
     bool hand_right_held() const {
         return mouselook_ && !pinned_ &&
                (handRightActive_ || mouseRightHeld_ ||
-                game::gamepad_fold(gamepadAxes_, false, 0.0f, 0.0f).handR);
+                game::gamepad_fold(gamepadAxes_).handR);
     }
 
     void set_move_binds(const game::MoveBinds& b) {
@@ -75,18 +76,16 @@ public:
         binds_.right = sanitize(b.right);
         binds_.up = sanitize(b.up);
         binds_.down = sanitize(b.down);
-        binds_.downAlt = sanitize(b.downAlt);
-        binds_.jump = sanitize(b.jump);
         binds_.run = sanitize(b.run);
     }
 
-    void queue_fly_toggle() { toggleFlyEdge_ = true; }
-
     void handle_event(const SDL_Event& e);
 
-    game::PlayerCommand build_command(Registry& reg, Entity avatar, float dt) const;
+    game::PlayerCommand build_command(const Registry& reg, Entity avatar,
+                                      const GravityFrame& gf, float dt) const;
 
-    game::PlayerCommand take_command(Registry& reg, float dt);
+    game::PlayerCommand take_command(const Registry& reg, Entity avatar,
+                                     const GravityFrame& gf, float dt);
 
 private:
     void clear_transient_() {
@@ -113,7 +112,6 @@ private:
     bool invertY_ = false;
     bool jumpEdge_ = false;
     float jumpBufferSec_ = 0.0f;
-    bool toggleFlyEdge_ = false;
     std::uint16_t keyTapMask_ = 0u;
     bool handLeftPending_ = false;
     bool handRightPending_ = false;

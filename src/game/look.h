@@ -17,12 +17,14 @@ inline constexpr float kLookMovingFrac = 0.01f;
 struct Aim {
     vec3 point{0.0f, 0.0f, 0.0f};
     std::uint32_t tick = 0;
+    // Изготовка: ствол в руке встаёт в позу стрельбы; без неё тело только смотрит в точку
+    bool ready = true;
 };
 // = kPerceivePeriod
 inline constexpr std::uint32_t kAimFreshTicks = 8;
 
-inline void aim_claim(Registry& reg, Entity e, const vec3& point, std::uint32_t tick) {
-    reg.emplace_or_replace<Aim>(e, Aim{point, tick});
+inline void aim_claim(Registry& reg, Entity e, const vec3& point, std::uint32_t tick, bool ready) {
+    reg.emplace_or_replace<Aim>(e, Aim{point, tick, ready});
 }
 
 inline vec3 look_birth_dir(const GravityFrame& gf, std::uint32_t seed) {
@@ -34,6 +36,12 @@ inline vec3 look_birth_dir(const GravityFrame& gf, std::uint32_t seed) {
     *comp[gf.tanA] = ca;
     *comp[gf.tanB] = sa;
     return d;
+}
+
+inline Look& look_born(Registry& reg, Entity e, const GravityFrame& gf) {
+    if (Look* look = reg.try_get<Look>(e)) return *look;
+    return reg.emplace<Look>(
+        e, Look{look_birth_dir(gf, static_cast<std::uint32_t>(entt::to_integral(e)))});
 }
 
 inline bool looking_at(const vec3& fwd, float dx, float dy, float dz,
@@ -51,4 +59,4 @@ inline bool looking_at(const vec3& fwd, float dx, float dy, float dz,
 }
 
 GIGA_ROW(giga::game::Aim);
-GIGA_ROW_BYTES(giga::game::Aim, 16);
+GIGA_ROW_BYTES(giga::game::Aim, 20);

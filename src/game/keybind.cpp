@@ -124,7 +124,7 @@ bool keybind_register_defaults(KeybindTable& t) {
                  static_cast<std::uint8_t>(kBindTyping)});
     ok &= t.add({"journal", "journal", scan::kJ, 0});
     ok &= t.add({"mouselook", "mouselook", scan::kTab, 0});
-    ok &= t.add({"fly", "fly", 0, 0});
+    ok &= t.add({"fly", "noclip", 0, 0});
     ok &= t.add({"interact", "interact", scan::kF, 0});
     ok &= t.add({"relief", "relief", scan::kP, 0});
     ok &= t.add({"save", "save", scan::kF5, 0});
@@ -133,11 +133,8 @@ bool keybind_register_defaults(KeybindTable& t) {
     ok &= t.add({"move_back", "", scan::kS, 0});
     ok &= t.add({"move_left", "", scan::kA, 0});
     ok &= t.add({"move_right", "", scan::kD, 0});
-    ok &= t.add({"fly_ascend", "", scan::kE, 0});
-    ok &= t.add({"fly_descend", "", scan::kQ, 0});
-
-    ok &= t.add({"fly_descend_alt", "", scan::kLCtrl, 0});
-    ok &= t.add({"jump", "", scan::kSpace, 0});
+    ok &= t.add({"move_up", "", scan::kSpace, 0});
+    ok &= t.add({"move_down", "", scan::kLCtrl, 0});
     ok &= t.add({"run", "", scan::kLShift, 0});
     return ok;
 }
@@ -151,8 +148,7 @@ MoveBinds keybind_move_binds(const KeybindTable& t) {
     static constexpr Row kRows[] = {
         {"move_fwd", &MoveBinds::fwd},       {"move_back", &MoveBinds::back},
         {"move_left", &MoveBinds::left},     {"move_right", &MoveBinds::right},
-        {"fly_ascend", &MoveBinds::up},      {"fly_descend", &MoveBinds::down},
-        {"fly_descend_alt", &MoveBinds::downAlt}, {"jump", &MoveBinds::jump},
+        {"move_up", &MoveBinds::up},         {"move_down", &MoveBinds::down},
         {"run", &MoveBinds::run},
     };
     for (const Row& r : kRows)

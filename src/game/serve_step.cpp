@@ -11,7 +11,6 @@
 #include "game/needs.h"
 #include "game/npc_ref.h"
 #include "game/room_supply.h"
-#include "sim/controller.h"
 
 namespace giga::game {
 
@@ -62,18 +61,8 @@ float flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
 }
 
 bool body_left(const Registry& reg, Entity e, std::uint64_t tick) {
-    switch (decider_of(reg, e)) {
-        case Decider::Resident:
-            return steer_claimed_by_stronger(reg, e, SteerRank::Errand, tick);
-        case Decider::Human: {
-            const Controller* c = reg.try_get<const Controller>(e);
-            return c != nullptr && length(c->wishDir) > kWishMinLen;
-        }
-        case Decider::Monster:
-        case Decider::None:
-            return false;
-    }
-    return false;
+    return decider_of(reg, e) == Decider::Resident &&
+           steer_claimed_by_stronger(reg, e, SteerRank::Errand, tick);
 }
 
 bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
