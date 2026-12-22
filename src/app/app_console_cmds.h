@@ -45,7 +45,8 @@ class KeybindTable;
 class MacroSim;
 struct NoiseField;
 class RebakeScheduler;
-struct ServeTick;
+struct Deed;
+enum class ServeRefusal : std::uint8_t;
 }
 namespace gpu {
 class ImGuiLayer;
@@ -85,7 +86,7 @@ struct ConsoleShellCtx {
     const game::FloorColumn& floors;
     game::CondView& condView;
     game::Focus& focus;
-    game::ServeTick& serveTick;
+    std::vector<game::Deed>& deeds;
 
     AppProfState& prof;
     LightBridgeState& lightBridge;
@@ -192,5 +193,7 @@ void carve_show(ConsoleShellCtx& ctx, const CarvedVoxel* destroyed, std::size_t 
 void step_console_paint_and_carve(ConsoleShellState& st, ConsoleShellCtx& ctx);
 
 void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx);
+
+void deed_say(ConsoleShellCtx& ctx, game::ServeRefusal r, game::VerbId v);
 
 }

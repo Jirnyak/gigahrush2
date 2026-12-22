@@ -939,7 +939,7 @@ int main(int argc, char** argv) {
         .floors = core.tower.floors,
         .condView = condView,
         .focus = g_focus,
-        .serveTick = serveTick,
+        .deeds = seatDeeds,
         .prof = g_prof,
         .lightBridge = g_lightBridge,
         .particleBridge = particleBridge,
@@ -1302,6 +1302,9 @@ int main(int argc, char** argv) {
                 }
                 core.floor.seat.cmd = cmd;
                 game::core_tick(core);
+                if (core.floor.seat.acted < game::kVerbCount)
+                    giga::app::deed_say(consoleShellCtx, core.floor.seat.refused,
+                                        core.floor.seat.acted);
                 simAccum -= kSimDt;
 
                 const std::uint64_t doneTick = simTick - 1;

@@ -445,8 +445,13 @@ void claim_acted(Core& c, Entity e, NpcId id, Claim& claim) {
     if (kVerbDoor[act.verb] == VerbDoor::Wear) {
         (void)wear(f.reg, pool, e, id, act);
     } else if (kVerbDoor[act.verb] == VerbDoor::Serve) {
-        (void)serve_start(ServeCtx{f.reg, pool, f.rooms, &f.bus, tick_of(c)}, e, id,
-                          f.reg.get<const Transform>(e).pos, act, f.tally.serve);
+        const ServeRefusal no =
+            serve_start(ServeCtx{f.reg, pool, f.rooms, &f.bus, tick_of(c)}, e, id,
+                        f.reg.get<const Transform>(e).pos, act, f.tally.serve);
+        if (e == f.player) {
+            f.seat.acted = act.verb;
+            f.seat.refused = no;
+        }
     }
 }
 
@@ -456,6 +461,7 @@ void step_brains(Core& c) {
     NpcPool& pool = c.tower.pool;
     World& w = world_of(c);
     f.tally.serve = ServeTick{};
+    f.seat.acted = kVerbNone;
     // рождение пула внутри обхода вида дангл'ит живой вид: пулы, что пишут модули, греются до него
     (void)reg.storage<Acting>();
     (void)reg.storage<Dead>();

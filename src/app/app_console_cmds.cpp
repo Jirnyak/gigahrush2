@@ -130,6 +130,8 @@ void conv_leave_table(ConsoleShellCtx& ctx) {
                  game::dialogue_said_name(step.what, step.move, step.said));
 }
 
+}
+
 void deed_say(ConsoleShellCtx& ctx, game::ServeRefusal r, game::VerbId v) {
     const game::ActionId a =
         v < game::kVerbCount ? game::kVerbAction[v] : game::kActionCount;
@@ -149,6 +151,8 @@ void deed_say(ConsoleShellCtx& ctx, game::ServeRefusal r, game::VerbId v) {
     std::fprintf(stderr, "[deed] отказ: %s — %s\n", what,
                  ctx.deedNote ? ctx.deedNote : "");
 }
+
+namespace {
 
 void emit_geom_changed(ConsoleShellCtx& ctx, game::GeomWriter who, LayerId layer,
                        const std::vector<std::uint32_t>& cells,
@@ -722,19 +726,11 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                 const auto* ia = ctx.reg.try_get<game::Interactable>(aimed);
                 if (nrF != nullptr && ctx.pool.valid(nrF->id) &&
                     ia != nullptr) {
-                    const game::ServeCtx sc{
-                        ctx.reg,          ctx.pool,
-                        ctx.floorRooms,   &ctx.bus,
-                        ctx.simTick,      &ctx.stack.layer(ctx.activeLayer),
-                        &ctx.excretedCells};
-                    const game::VerbId v = game::serve_interact_verb(ia->row);
                     game::Deed at;
                     at.object = game::ObjectRef{game::ObjectKind::Interactor, {}, 0,
                                                 static_cast<std::uint32_t>(ia->row)};
-                    at.verb = v;
-                    deed_say(ctx,
-                             game::serve_start(sc, ctx.player, nrF->id, ppos, at, ctx.serveTick),
-                             v);
+                    at.verb = game::serve_interact_verb(ia->row);
+                    ctx.deeds.push_back(at);
                 }
             }
         }
@@ -800,16 +796,10 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                               : nullptr;
         if (nrU != nullptr && ctx.pool.valid(nrU->id) &&
             ctx.activeLayer != kInvalidLayer) {
-            const vec3 up = ctx.reg.get<Transform>(ctx.player).pos;
-            const game::ServeCtx sc{ctx.reg,          ctx.pool,
-                                    ctx.floorRooms,   &ctx.bus,
-                                    ctx.simTick,      &ctx.stack.layer(ctx.activeLayer),
-                                    &ctx.excretedCells};
             if (relief) {
                 game::Deed here;
                 here.verb = game::kVerbToilet;
-                deed_say(ctx, game::serve_start(sc, ctx.player, nrU->id, up, here, ctx.serveTick),
-                         game::kVerbToilet);
+                ctx.deeds.push_back(here);
             }
             if (useItem != game::kInvalidItem) {
                 const game::VerbId v = game::serve_item_verb(useItem);
@@ -822,8 +812,7 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                     game::Deed own;
                     own.object = game::bag_ref(cell);
                     own.verb = v;
-                    deed_say(ctx, game::serve_start(sc, ctx.player, nrU->id, up, own, ctx.serveTick),
-                             v);
+                    ctx.deeds.push_back(own);
                 } else if (game::craft_source_for_item(useItem) !=
                            game::kCraftSourceCount) {
                     const game::LearnResult lr = game::craft_learn_from_item(
