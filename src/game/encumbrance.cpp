@@ -8,6 +8,7 @@
 #include "ecs/components.h"
 #include "game/body_const.h"
 #include "game/body_pose.h"
+#include "game/container.h"
 #include "game/embody.h"
 #include "world/gravity.h"
 #include "game/item_table.h"
@@ -124,7 +125,9 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
     };
     bool chained = false;
     for (auto [he, a, rb] : reg.view<const Anchor, const RigidBody>().each()) {
-        held.push_back(Held{a.to, he, grams(rb), rb.chain});
+        const Container* box = reg.try_get<const Container>(he);
+        held.push_back(
+            Held{a.to, he, grams(rb) + (box != nullptr ? inventory_mass_g(box->inv) : 0u), rb.chain});
         chained = chained || rb.chain != 0u;
     }
     // Взят верх цепи, остальные звенья висят на нём суставами: без их массы труп весил бы один таз

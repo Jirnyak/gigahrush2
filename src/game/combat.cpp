@@ -442,7 +442,8 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                                       : vec3{0.4f, 0.4f, 0.9f};
             {
                 const Mass* own = reg.try_get<const Mass>(e);
-                const float kg = own != nullptr ? own->kg : Mass{}.kg;
+                // Звенья весят тело без ноши: ноша умершего легла в сумку трупа и весит как её содержимое
+                const float kg = own != nullptr ? own->kg - own->load : Mass{}.kg;
                 const Transform* btr = reg.try_get<const Transform>(e);
                 const GravityFrame gf =
                     (btr && stack.valid(btr->layer))
