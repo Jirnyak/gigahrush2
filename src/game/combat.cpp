@@ -441,8 +441,8 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                                       ? reg.get<AABB>(e).half
                                       : vec3{0.4f, 0.4f, 0.9f};
             {
-                const float kg =
-                    reg.all_of<Mass>(e) ? reg.get<Mass>(e).kg : Mass{}.kg;
+                const Mass* own = reg.try_get<const Mass>(e);
+                const float kg = own != nullptr ? own->kg : Mass{}.kg;
                 const Transform* btr = reg.try_get<const Transform>(e);
                 const GravityFrame gf =
                     (btr && stack.valid(btr->layer))
@@ -453,6 +453,8 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                 const FormId form = plan ? plan->form : FormId::Humanoid;
                 spawn_form_segments(reg, e, form, bodyHalf, kg, gf,
                                     lk ? lk->dir : vec3{0.0f, 0.0f, 0.0f});
+                // Масса тела разошлась по звеньям: оставшись на корне, она спорила бы с массой его звена
+                reg.remove<Mass>(e);
             }
             if (auto* rend = reg.try_get<Renderable>(e)) {
                 rend->color = vec3{rend->color.x * 0.35f, rend->color.y * 0.35f, rend->color.z * 0.40f};

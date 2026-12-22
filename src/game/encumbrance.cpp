@@ -115,14 +115,25 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         Entity carrier;
         Entity thing;
         std::uint32_t g;
+        std::uint32_t chain;
     };
     static thread_local std::vector<Held> held;
     held.clear();
+    auto grams = [](const RigidBody& rb) {
+        return rb.invMass > 0.0f ? static_cast<std::uint32_t>(1000.0f / rb.invMass + 0.5f) : 0u;
+    };
+    bool chained = false;
     for (auto [he, a, rb] : reg.view<const Anchor, const RigidBody>().each()) {
-        const Mass* m = reg.try_get<const Mass>(he);
-        const float kg = m != nullptr ? m->kg : (rb.invMass > 0.0f ? 1.0f / rb.invMass : 0.0f);
-        held.push_back(Held{a.to, he, static_cast<std::uint32_t>(kg * 1000.0f + 0.5f)});
+        held.push_back(Held{a.to, he, grams(rb), rb.chain});
+        chained = chained || rb.chain != 0u;
     }
+    // Взят верх цепи, остальные звенья висят на нём суставами: без их массы труп весил бы один таз
+    if (chained)
+        for (auto [le, rb] : reg.view<const RigidBody>().each()) {
+            if (rb.chain == 0u) continue;
+            for (Held& h : held)
+                if (h.chain == rb.chain && h.thing != le) h.g += grams(rb);
+        }
 
     const std::uint32_t phase =
         static_cast<std::uint32_t>(tick % kEncumbrancePeriod);
