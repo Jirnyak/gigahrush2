@@ -143,7 +143,10 @@ bool cabin_depart(Registry& reg, const NpcPool& pool, int fromFloor,
     };
 
     for (auto e : reg.view<const Transform>()) {
-        if (anchored(e) || reg.any_of<Anchor, BodySegment>(e)) continue;
+        if (anchored(e) || reg.all_of<Anchor>(e)) continue;
+        if (const RigidBody* rb = reg.try_get<const RigidBody>(e);
+            rb != nullptr && chain_top(e, *rb) != e)
+            continue;
         const Transform& tr = reg.get<const Transform>(e);
         if (tr.layer != fromLayer) continue;
         if (e == rider || (sweep && in_cabin(tr.pos, from))) take(e, true);
@@ -165,13 +168,13 @@ bool cabin_depart(Registry& reg, const NpcPool& pool, int fromFloor,
         if (follow) take(e, false);
     }
 
-    for (auto e : reg.view<const BodySegment, const Transform>()) {
+    for (auto e : reg.view<const RigidBody, const Transform>()) {
         if (anchored(e)) continue;
         const Transform& tr = reg.get<const Transform>(e);
         if (tr.layer != fromLayer) continue;
-        const BodySegment& bs = reg.get<const BodySegment>(e);
-        if (bs.root == entt::null || !reg.valid(bs.root)) continue;
-        const Transform* rt = reg.try_get<const Transform>(bs.root);
+        const Entity top = chain_top(e, reg.get<const RigidBody>(e));
+        if (top == e || !reg.valid(top)) continue;
+        const Transform* rt = reg.try_get<const Transform>(top);
         if (rt != nullptr && rt->layer == kInvalidLayer) take(e, false);
     }
     if (noise != nullptr)

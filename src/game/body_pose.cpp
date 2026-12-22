@@ -347,18 +347,7 @@ std::uint32_t attachment_reaper_step(Registry& reg) {
         if (!reg.valid(jl.a) || !reg.valid(jl.b)) doomed.push_back(le);
     }
     for (Entity le : doomed) link_detach(reg, le);
-    const std::uint32_t linksReaped =
-        static_cast<std::uint32_t>(doomed.size());
-    doomed.clear();
-    auto segs = reg.view<BodySegment>();
-    for (auto se : segs) {
-        const Entity root = segs.get<BodySegment>(se).root;
-        if (root == entt::null || !reg.valid(root)) doomed.push_back(se);
-    }
-    for (Entity se : doomed) {
-        if (reg.valid(se)) reg.destroy(se);
-    }
-    return linksReaped + static_cast<std::uint32_t>(doomed.size());
+    return static_cast<std::uint32_t>(doomed.size());
 }
 
 std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
@@ -431,7 +420,7 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
         // и возраст палитры (рендер связи сегмента с корнем не видит).
         if (silFirst != kMeshNone) reg.emplace<Appearance>(seg, bodyLook);
         reg.emplace<DynamicBodyTag>(seg);
-        reg.emplace<BodySegment>(seg, BodySegment{root, sd.matId});
+        reg.emplace<BodySegment>(seg, BodySegment{sd.matId});
         attach(seg, sd, pose[i], totalKg * sd.massFrac);
         made[i] = seg;
         ++n;
@@ -448,9 +437,12 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
         jl.restLen = 0.0f;
         jl.rope = sd.rope != 0;
         reg.emplace<JointLink>(link, jl);
-        reg.emplace<BodySegment>(link, BodySegment{root});
         ++n;
     }
+    // Труп рождается после шага решателя: до его пересчёта метку цепи уже читают лифт, удар и запись
+    if (def.count > 1)
+        for (std::uint16_t i = 0; i < def.count; ++i)
+            reg.get<RigidBody>(made[i]).chain = static_cast<std::uint32_t>(root) + 1u;
     // Узел стал телом: что на нём висело, держится теперь за это тело
     for (auto [held, a] : reg.view<Anchor>().each())
         if (a.to == root && a.node != 0u && a.node < def.count) {
@@ -547,9 +539,8 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
     for (auto e : view) {
         if (e == carrier) continue;
         if (reg.all_of<Anchor>(e)) continue;
-        // Сегмент чужого тела не берётся сам — берётся его КОРЕНЬ, иначе
-        // игрок таскал бы труп за голову, а таз оставался на полу.
-        if (reg.all_of<BodySegment>(e)) continue;
+        // Звено чужой цепи само не берётся — берётся её верх, иначе труп таскали бы за голову
+        if (chain_top(e, view.get<const RigidBody>(e)) != e) continue;
         const Transform& tr = view.get<Transform>(e);
         if (tr.layer != ctr.layer) continue;
         const float d2 = wrap_dist2(ctr.pos, tr.pos, kWorldExtent);
@@ -648,23 +639,6 @@ bool root_take_segment(Registry& reg, Entity root) {
     rigid_wake_body(reg, root);
     reg.destroy(heir);
     return true;
-}
-
-void destroy_body_segments(Registry& reg, const std::vector<Entity>& roots) {
-    if (roots.empty()) return;
-    static thread_local std::vector<Entity> doomed;
-    doomed.clear();
-    auto view = reg.view<BodySegment>();
-    for (auto e : view) {
-        const Entity root = view.get<BodySegment>(e).root;
-        for (Entity r : roots) {
-            if (r == root) {
-                doomed.push_back(e);
-                break;
-            }
-        }
-    }
-    for (Entity e : doomed) reg.destroy(e);
 }
 
 }

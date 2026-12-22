@@ -740,7 +740,9 @@ static std::size_t spawn_corpse_records(Registry& reg, LayerId layer, int floorN
     for (auto e : reg.view<const Corpse, const Transform>()) {
         if (reg.get<const Transform>(e).layer == layer) stale.push_back(e);
     }
-    destroy_body_segments(reg, stale);
+    for (auto e : reg.view<const BodySegment, const Transform>()) {
+        if (reg.get<const Transform>(e).layer == layer) stale.push_back(e);
+    }
     for (Entity e : stale) reg.destroy(e);
 
     if (!recs || n == 0) return 0;

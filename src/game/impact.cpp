@@ -36,8 +36,9 @@ static_assert(all_material_densities_positive(),
 static_assert(kMaterialStepCount == kMatCount, "удар называет каждое вещество — таблица удара по materials.csv");
 
 Entity impact_root(const Registry& reg, Entity e) {
-    const BodySegment* s = reg.try_get<const BodySegment>(e);
-    return s != nullptr && s->root != entt::null ? s->root : e;
+    const RigidBody* rb = reg.try_get<const RigidBody>(e);
+    const Entity top = rb != nullptr ? chain_top(e, *rb) : e;
+    return reg.valid(top) ? top : e;
 }
 
 float impact_kg(const Registry& reg, Entity e) {

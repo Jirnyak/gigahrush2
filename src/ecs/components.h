@@ -127,6 +127,10 @@ static_assert(sizeof(RigidBody) == 40,
               "флагов + 4 Б метки цепи) стал ложью. Если "
               "поле добавлено сознательно — перепиши ВЫВОД вместе с числом, а "
               "не число вместо вывода");
+inline Entity chain_top(Entity e, const RigidBody& rb) {
+    return rb.chain != 0u ? static_cast<Entity>(rb.chain - 1u) : e;
+}
+
 static_assert(alignof(RigidBody) == 4,
               "в RigidBody нет ни одного 8-байтного члена — выравнивание 4; "
               "появился double/указатель — цена структуры выросла на padding, "

@@ -180,7 +180,6 @@ void break_body_part(Registry& reg, Entity part, Entity root) {
     }
     if (root_take_segment(reg, root)) return;
     forget_holdings(reg, root);
-    destroy_body_segments(reg, std::vector<Entity>{root});
     reg.destroy(root);
 }
 

@@ -131,8 +131,9 @@ StrikeHit strike_owner(const Registry& reg, LayerId layer, const SubRayHit& h) {
         if (s == nullptr || s->layer != layer) return;
         std::uint8_t part = 0;
         if (!holds(*s, A, part)) return;
-        const BodySegment* seg = reg.try_get<const BodySegment>(e);
-        out.owner = seg != nullptr && reg.valid(seg->root) ? seg->root : e;
+        const RigidBody* rb = reg.try_get<const RigidBody>(e);
+        const Entity top = rb != nullptr ? chain_top(e, *rb) : e;
+        out.owner = reg.valid(top) ? top : e;
         out.body = e;
         out.part = part;
     });
