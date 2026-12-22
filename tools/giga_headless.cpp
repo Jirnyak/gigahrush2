@@ -26,6 +26,30 @@ constexpr Scene kScenes[] = {
     {20, 1000, 4242}, {6, 1000, 9001}, {6, 1000, 5357},
 };
 
+void matter_print(game::Core& core, const char* when) {
+    const World& w = core.floor.stack.layer(core.floor.layer);
+    const MacroGrid& g = w.grid();
+    const std::vector<CellType>& types = g.types();
+    const std::vector<SubMask>& masks = g.masks();
+    std::uint64_t h = fnv64_bytes(kFnv64Basis, types.data(), types.size() * sizeof(CellType));
+    h = fnv64_bytes(h, masks.data(), masks.size() * sizeof(SubMask));
+    const SubField<CellType>* sub = w.cached_sub_material();
+    std::uint32_t pages = 0;
+    for (std::uint32_t ci = 0; ci < types.size(); ++ci) {
+        if (const CellType* page = sub != nullptr ? sub->page(ci) : nullptr) {
+            h = fnv64_bytes(h, &ci, sizeof(ci));
+            h = fnv64_bytes(h, page, kSubVoxels * sizeof(CellType));
+            ++pages;
+        }
+        if (const SubMask* pin = g.pinned(ci)) {
+            h = fnv64_bytes(h, &ci, sizeof(ci));
+            h = fnv64_bytes(h, pin, sizeof(SubMask));
+        }
+    }
+    std::fprintf(stderr, "[otpechatok] %s: материя этажа %d — страниц атомов %u, отпечаток %016llx\n",
+                 when, core.floor.number, pages, static_cast<unsigned long long>(h));
+}
+
 std::vector<std::uint8_t> floor_record(game::Core& core, const char* when) {
     game::core_floor_fold(core, false);
     const std::vector<std::uint8_t>* rec = core.tower.deltas.at(core.floor.number);
@@ -101,6 +125,7 @@ int main(int argc, char** argv) {
     }
     std::fprintf(stderr, "[headless] этаж %d поднят за %.0f ms, слой %u\n", floor, upMs,
                  static_cast<unsigned>(f.layer));
+    matter_print(core, "тик 0");
     (void)floor_record(core, "тик 0");
 
     std::uint64_t& tick = core.tower.passport.tick;
@@ -117,6 +142,7 @@ int main(int argc, char** argv) {
                  static_cast<unsigned long long>(tick), tickMs,
                  ticks > 0 ? tickMs / static_cast<double>(ticks) : 0.0);
 
+    matter_print(core, "после тиков");
     game::SaveState record;
     const std::vector<std::uint8_t> world = world_record(core, record, "после тиков");
     const std::vector<std::uint8_t> folded = floor_record(core, "после тиков");
