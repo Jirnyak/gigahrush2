@@ -344,10 +344,7 @@ std::uint32_t attachment_reaper_step(Registry& reg) {
     auto links = reg.view<JointLink>();
     for (auto le : links) {
         const JointLink& jl = links.get<JointLink>(le);
-        const bool aDead = jl.a != entt::null && !reg.valid(jl.a);
-        const bool bDead = jl.b != entt::null && !reg.valid(jl.b);
-        const bool empty = jl.a == entt::null && jl.b == entt::null;
-        if (aDead || bDead || empty) doomed.push_back(le);
+        if (!reg.valid(jl.a) || !reg.valid(jl.b)) doomed.push_back(le);
     }
     for (Entity le : doomed) link_detach(reg, le);
     const std::uint32_t linksReaped =

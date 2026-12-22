@@ -262,65 +262,41 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     };
 
     auto solve_link = [&](const JointLink& jl, bool wakePass) {
-        if (jl.a == entt::null || !reg.valid(jl.a) ||
-            !reg.all_of<RigidBody, Transform, Velocity>(jl.a))
+        if (!reg.valid(jl.a) || !reg.valid(jl.b) ||
+            !reg.all_of<RigidBody, Transform, Velocity>(jl.a) ||
+            !reg.all_of<RigidBody, Transform, Velocity>(jl.b))
             return;
         auto& ra = reg.get<RigidBody>(jl.a);
         const auto& ta = reg.get<const Transform>(jl.a);
         auto& va = reg.get<Velocity>(jl.a);
-        RigidBody* rbB = nullptr;
-        const Transform* tb = nullptr;
-        Velocity* vb = nullptr;
-        if (jl.b != entt::null) {
-            if (!reg.valid(jl.b) ||
-                !reg.all_of<RigidBody, Transform, Velocity>(jl.b))
-                return;
-            rbB = &reg.get<RigidBody>(jl.b);
-            tb = &reg.get<const Transform>(jl.b);
-            vb = &reg.get<Velocity>(jl.b);
-            if (ta.layer != tb->layer) return;
-        }
+        auto& rbB = reg.get<RigidBody>(jl.b);
+        const auto& tb = reg.get<const Transform>(jl.b);
+        auto& vb = reg.get<Velocity>(jl.b);
+        if (ta.layer != tb.layer) return;
         if (!finite_vec3(jl.anchorA) || !finite_vec3(jl.anchorB) ||
             !std::isfinite(jl.restLen))
             return;
-        if (wakePass) {
-            const bool aAsleep = ra.asleep;
-            const bool bAsleep = rbB ? rbB->asleep : true;
-            if (aAsleep != bAsleep) {
-                const RigidBody& mover = aAsleep ? *rbB : ra;
-                const vec3& mv = aAsleep ? vb->v : va.v;
-                if (moving(mover, mv)) {
-                    RigidBody* sleeper = aAsleep ? &ra : rbB;
-                    if (sleeper) {
-                        if (sleeper->asleep) {
-                            sleeper->asleep = false;
-                            sleeper->sleepTicks = 0;
-                        }
-                    }
-                }
+        if (wakePass && ra.asleep != rbB.asleep) {
+            RigidBody& sleeper = ra.asleep ? ra : rbB;
+            if (moving(ra.asleep ? rbB : ra, ra.asleep ? vb.v : va.v)) {
+                sleeper.asleep = false;
+                sleeper.sleepTicks = 0;
             }
         }
-        if (ra.asleep && (!rbB || rbB->asleep)) return;
+        if (ra.asleep && rbB.asleep) return;
 
         const bool aKinematic = held_rigid(jl.a) || ra.asleep;
-        const bool bKinematic = rbB && (held_rigid(jl.b) || rbB->asleep);
-        if (aKinematic && (bKinematic || !rbB)) return;
+        const bool bKinematic = held_rigid(jl.b) || rbB.asleep;
+        if (aKinematic && bKinematic) return;
         const float imA = aKinematic ? 0.0f : ra.invMass;
         const float iiA = aKinematic ? 0.0f : ra.invInertia;
-        const float imB = !rbB ? 0.0f : (bKinematic ? 0.0f : rbB->invMass);
-        const float iiB = !rbB ? 0.0f : (bKinematic ? 0.0f : rbB->invInertia);
+        const float imB = bKinematic ? 0.0f : rbB.invMass;
+        const float iiB = bKinematic ? 0.0f : rbB.invInertia;
 
         const vec3 rcA = quat_rotate(ta.q, jl.anchorA);
         const vec3 pa = ta.pos + rcA;
-        vec3 rcB{0.0f, 0.0f, 0.0f};
-        vec3 pb;
-        if (rbB) {
-            rcB = quat_rotate(tb->q, jl.anchorB);
-            pb = tb->pos + rcB;
-        } else {
-            // мировой якорь (подвес)
-            pb = jl.anchorB;
-        }
+        const vec3 rcB = quat_rotate(tb.q, jl.anchorB);
+        const vec3 pb = tb.pos + rcB;
         // Кратчайший вектор ТОРА от a к b — линк через шов не рвётся.
         const vec3 d = wrap_delta3(pa, pb, kWorldExtent);
 
@@ -330,24 +306,19 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                                   vec3{0.0f, 0.0f, 1.0f}};
             for (const vec3& n : axes) {
                 const vec3 vpA = va.v + cross(ra.w, rcA);
-                const vec3 vpB = rbB ? vb->v + cross(rbB->w, rcB)
-                                     : vec3{0.0f, 0.0f, 0.0f};
+                const vec3 vpB = vb.v + cross(rbB.w, rcB);
                 const float vRel = dot(vpB - vpA, n);
                 const vec3 rxA = cross(rcA, n);
                 float k = imA + iiA * dot(rxA, rxA);
-                if (rbB) {
-                    const vec3 rxB = cross(rcB, n);
-                    k += imB + iiB * dot(rxB, rxB);
-                }
+                const vec3 rxB = cross(rcB, n);
+                k += imB + iiB * dot(rxB, rxB);
                 // обе стороны кинематичны
                 if (k < 1e-9f) continue;
                 const float j = -vRel / k;
                 va.v += n * (-j * imA);
                 ra.w += cross(rcA, n * (-j)) * iiA;
-                if (rbB) {
-                    vb->v += n * (j * imB);
-                    rbB->w += cross(rcB, n * j) * iiB;
-                }
+                vb.v += n * (j * imB);
+                rbB.w += cross(rcB, n * j) * iiB;
             }
             return;
         }
@@ -360,27 +331,21 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         if (jl.rope && C <= 0.0f) return;
 
         const vec3 vpA = va.v + cross(ra.w, rcA);
-        const vec3 vpB =
-            rbB ? vb->v + cross(rbB->w, rcB) : vec3{0.0f, 0.0f, 0.0f};
+        const vec3 vpB = vb.v + cross(rbB.w, rcB);
         // >0 — растягивается
         const float vRel = dot(vpB - vpA, dir);
         const vec3 rxA = cross(rcA, dir);
         const float kA = imA + iiA * dot(rxA, rxA);
-        float kB = 0.0f;
-        if (rbB) {
-            const vec3 rxB = cross(rcB, dir);
-            kB = imB + iiB * dot(rxB, rxB);
-        }
-        // обе стороны кинематичны/мировые
+        const vec3 rxB = cross(rcB, dir);
+        const float kB = imB + iiB * dot(rxB, rxB);
+        // обе стороны кинематичны
         if (kA + kB < 1e-9f) return;
         const float j = -(vRel + kJointBias * C / h) / (kA + kB);
         // j<0 при растяжении: B тянется к A, A — к B.
         va.v += dir * (-j * imA);
         ra.w += cross(rcA, dir * (-j)) * iiA;
-        if (rbB) {
-            vb->v += dir * (j * imB);
-            rbB->w += cross(rcB, dir * j) * iiB;
-        }
+        vb.v += dir * (j * imB);
+        rbB.w += cross(rcB, dir * j) * iiB;
     };
 
     auto contact_project = [](Transform* ta, RigidBody* ra, const vec3& rcA,
@@ -406,9 +371,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     };
 
     auto damp_point_joint = [&](const JointLink& jl) {
-        if (jl.restLen > 0.0f || jl.a == entt::null || jl.b == entt::null)
-            return;
-        if (!reg.valid(jl.a) || !reg.valid(jl.b) ||
+        if (jl.restLen > 0.0f || !reg.valid(jl.a) || !reg.valid(jl.b) ||
             !reg.all_of<RigidBody>(jl.a) || !reg.all_of<RigidBody>(jl.b))
             return;
         if (reg.all_of<Transform>(jl.a) && reg.all_of<Transform>(jl.b) &&
@@ -797,8 +760,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     chainNodes.clear();
     for (auto le : links) {
         const JointLink& jl = links.get<const JointLink>(le);
-        // мировой якорь
-        if (jl.a == entt::null || jl.b == entt::null) continue;
         if (!reg.valid(jl.a) || !reg.valid(jl.b)) continue;
         if (!reg.all_of<RigidBody>(jl.a) || !reg.all_of<RigidBody>(jl.b))
             continue;
@@ -1022,40 +983,34 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
 
     auto project_point_joint = [&](const JointLink& jl) {
         if (jl.restLen > 0.0f) return;
-        if (jl.a == entt::null || !reg.valid(jl.a) ||
-            !reg.all_of<RigidBody, Transform>(jl.a))
+        if (!reg.valid(jl.a) || !reg.valid(jl.b) ||
+            !reg.all_of<RigidBody, Transform>(jl.a) ||
+            !reg.all_of<RigidBody, Transform>(jl.b))
             return;
         auto& ra = reg.get<RigidBody>(jl.a);
         auto& ta = reg.get<Transform>(jl.a);
-        RigidBody* rbB = nullptr;
-        Transform* tb = nullptr;
-        if (jl.b != entt::null) {
-            if (!reg.valid(jl.b) || !reg.all_of<RigidBody, Transform>(jl.b))
-                return;
-            rbB = &reg.get<RigidBody>(jl.b);
-            tb = &reg.get<Transform>(jl.b);
-            if (ta.layer != tb->layer) return;
-        }
+        auto& rbB = reg.get<RigidBody>(jl.b);
+        auto& tb = reg.get<Transform>(jl.b);
+        if (ta.layer != tb.layer) return;
         if (!finite_vec3(jl.anchorA) || !finite_vec3(jl.anchorB) ||
             !std::isfinite(jl.restLen))
             return;
         const bool aFixed = ra.asleep || held_rigid(jl.a);
-        const bool bFixed = !rbB || rbB->asleep || held_rigid(jl.b);
+        const bool bFixed = rbB.asleep || held_rigid(jl.b);
         if (aFixed && bFixed) return;
         const float imA = aFixed ? 0.0f : ra.invMass;
         const float iiA = aFixed ? 0.0f : ra.invInertia;
-        const float imB = bFixed ? 0.0f : rbB->invMass;
-        const float iiB = bFixed ? 0.0f : rbB->invInertia;
+        const float imB = bFixed ? 0.0f : rbB.invMass;
+        const float iiB = bFixed ? 0.0f : rbB.invInertia;
         const vec3 axes[3] = {vec3{1.0f, 0.0f, 0.0f}, vec3{0.0f, 1.0f, 0.0f},
                               vec3{0.0f, 0.0f, 1.0f}};
         for (const vec3& n : axes) {
             // Плечи и ошибка — заново на каждой оси: проекция двигает тела,
             // и вторая ось обязана видеть сдвиг первой (Гаусс–Зейдель).
             const vec3 rcA = quat_rotate(ta.q, jl.anchorA);
-            const vec3 rcB =
-                rbB ? quat_rotate(tb->q, jl.anchorB) : vec3{0.0f, 0.0f, 0.0f};
+            const vec3 rcB = quat_rotate(tb.q, jl.anchorB);
             const vec3 pa = ta.pos + rcA;
-            const vec3 pb = rbB ? tb->pos + rcB : jl.anchorB;
+            const vec3 pb = tb.pos + rcB;
             const float C = dot(wrap_delta3(pa, pb, kWorldExtent), n);
             const vec3 rxA = cross(rcA, n);
             const vec3 rxB = cross(rcB, n);
@@ -1067,17 +1022,15 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 ta.pos += n * (lam * imA);
                 ta.q = quat_integrate(ta.q, rxA * (lam * iiA), 1.0f);
             }
-            if (rbB && (imB > 0.0f || iiB > 0.0f)) {
-                tb->pos += n * (-lam * imB);
-                tb->q = quat_integrate(tb->q, rxB * (-lam * iiB), 1.0f);
+            if (imB > 0.0f || iiB > 0.0f) {
+                tb.pos += n * (-lam * imB);
+                tb.q = quat_integrate(tb.q, rxB * (-lam * iiB), 1.0f);
             }
         }
         ta.pos = vec3{wrapf(ta.pos.x, kWorldExtent), wrapf(ta.pos.y, kWorldExtent),
                       wrapf(ta.pos.z, kWorldExtent)};
-        if (tb)
-            tb->pos = vec3{wrapf(tb->pos.x, kWorldExtent),
-                           wrapf(tb->pos.y, kWorldExtent),
-                           wrapf(tb->pos.z, kWorldExtent)};
+        tb.pos = vec3{wrapf(tb.pos.x, kWorldExtent), wrapf(tb.pos.y, kWorldExtent),
+                      wrapf(tb.pos.z, kWorldExtent)};
     };
 
     // Substep-major: тела интегрируются, ПОТОМ линки стягивают пары — иначе
@@ -1252,22 +1205,13 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         liveLinks.clear();
         for (auto le : links) {
             const JointLink& jl = links.get<const JointLink>(le);
-            if (jl.a == entt::null || !reg.valid(jl.a) ||
-                !reg.all_of<RigidBody>(jl.a))
+            if (!reg.valid(jl.a) || !reg.valid(jl.b) || !reg.all_of<RigidBody>(jl.a) ||
+                !reg.all_of<RigidBody>(jl.b))
                 continue;
             const RigidBody& ra = reg.get<RigidBody>(jl.a);
-            if (ra.waits) continue;
-            const bool aAwake = !ra.asleep;
-            bool bAwake = false;
-            if (jl.b != entt::null) {
-                if (!reg.valid(jl.b) || !reg.all_of<RigidBody>(jl.b)) continue;
-                const RigidBody& rb = reg.get<RigidBody>(jl.b);
-                if (rb.waits) continue;
-                bAwake = !rb.asleep;
-            }
-            // Спящий с МИРОВЫМ якорем тоже мёртв: якорь не движется, а
-            // проснуться телу даст разруб опоры (rigid_wake_dirty_cells).
-            if (aAwake || bAwake) liveLinks.push_back(le);
+            const RigidBody& rb = reg.get<RigidBody>(jl.b);
+            if (ra.waits || rb.waits) continue;
+            if (!ra.asleep || !rb.asleep) liveLinks.push_back(le);
         }
         for (Entity le : liveLinks)
             damp_point_joint(links.get<const JointLink>(le));
@@ -1310,7 +1254,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         bool spread = false;
         for (Entity le : liveLinks) {
             const JointLink& jl = links.get<const JointLink>(le);
-            if (jl.a == entt::null || jl.b == entt::null) continue;
             if (!reg.valid(jl.a) || !reg.valid(jl.b) ||
                 !reg.all_of<RigidBody>(jl.a) || !reg.all_of<RigidBody>(jl.b))
                 continue;

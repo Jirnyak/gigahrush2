@@ -77,10 +77,6 @@ bool interact_fits_room(InteractId id,
 
 void prop_make_dynamic(Registry& reg, Entity prop, EventBus& bus);
 
-Entity link_attach_world(Registry& reg, Entity body, const vec3& anchorA,
-                         const SubVoxelAnchor& a, float restLen, bool rope);
-Entity link_attach(Registry& reg, Entity a, Entity b, const vec3& anchorA,
-                   const vec3& anchorB, float restLen, bool rope);
 void link_detach(Registry& reg, Entity link);
 
 bool prop_shot(Registry& reg, Entity prop, const vec3& p, const vec3& at, EventBus& bus,

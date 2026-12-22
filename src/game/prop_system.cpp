@@ -274,60 +274,6 @@ bool prop_shot(Registry& reg, Entity prop, const vec3& p, const vec3& at, EventB
     return true;
 }
 
-Entity link_attach_world(Registry& reg, Entity body, const vec3& anchorA,
-                         const SubVoxelAnchor& a, float restLen, bool rope) {
-    if (!reg.valid(body) || a.face >= 6 || a.subX >= kSubDim ||
-        a.subY >= kSubDim || a.subZ >= kSubDim || !vec3_finite(anchorA) ||
-        !std::isfinite(restLen))
-        return entt::null;
-    Entity link = reg.create();
-    JointLink jl;
-    jl.a = body;
-    // мировой якорь
-    jl.b = entt::null;
-    jl.anchorA = anchorA;
-    {
-        // 0.25 м
-        const float sub = kCellSize / static_cast<float>(kSubDim);
-        vec3 p{(static_cast<float>(wrap_macro(a.cx)) * kSubDim +
-                static_cast<float>(a.subX) + 0.5f) *
-                   sub,
-               (static_cast<float>(wrap_macro(a.cy)) * kSubDim +
-                static_cast<float>(a.subY) + 0.5f) *
-                   sub,
-               (static_cast<float>(wrap_macro(a.cz)) * kSubDim +
-                static_cast<float>(a.subZ) + 0.5f) *
-                   sub};
-        const int axis = anchor_face_axis(a.face);
-        const float dir = static_cast<float>(anchor_face_dir(a.face));
-        vec_axis(p, axis) += dir * 0.5f * sub;
-        jl.anchorB = p;
-    }
-    jl.restLen = restLen;
-    jl.rope = rope;
-    reg.emplace<JointLink>(link, jl);
-    // карв рвёт подвес той же пробой
-    reg.emplace<SubVoxelAnchor>(link, a);
-    return link;
-}
-
-Entity link_attach(Registry& reg, Entity a, Entity b, const vec3& anchorA,
-                   const vec3& anchorB, float restLen, bool rope) {
-    if (!reg.valid(a) || !reg.valid(b) || !vec3_finite(anchorA) ||
-        !vec3_finite(anchorB) || !std::isfinite(restLen))
-        return entt::null;
-    Entity link = reg.create();
-    JointLink jl;
-    jl.a = a;
-    jl.b = b;
-    jl.anchorA = anchorA;
-    jl.anchorB = anchorB;
-    jl.restLen = restLen;
-    jl.rope = rope;
-    reg.emplace<JointLink>(link, jl);
-    return link;
-}
-
 void link_detach(Registry& reg, Entity link) {
     if (!reg.valid(link) || !reg.all_of<JointLink>(link)) return;
     const JointLink jl = reg.get<JointLink>(link);
@@ -400,37 +346,6 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                            seed ^ static_cast<std::uint32_t>(i) * 0x9E3779B9u,
                            &world, matterDirty);
     }
-
-    static thread_local std::vector<Entity> severedLinks;
-    severedLinks.clear();
-    auto linkView = reg.view<JointLink, SubVoxelAnchor>();
-    for (auto le : linkView) {
-        const auto& anchor = linkView.get<SubVoxelAnchor>(le);
-        const int cx = wrap_macro(anchor.cx);
-        const int cy = wrap_macro(anchor.cy);
-        const int cz = wrap_macro(anchor.cz);
-        const std::uint32_t key =
-            static_cast<std::uint32_t>(macro_index(cx, cy, cz));
-        if (!std::binary_search(dirtyKeys.begin(), dirtyKeys.end(), key))
-            continue;
-        {
-            const auto& jl0 = linkView.get<JointLink>(le);
-            LayerId linkLayer = layer;
-            for (Entity side : {jl0.a, jl0.b})
-                if (side != entt::null && reg.valid(side) &&
-                    reg.all_of<Transform>(side)) {
-                    linkLayer = reg.get<Transform>(side).layer;
-                    break;
-                }
-            if (linkLayer != layer) continue;
-        }
-        const AnchorUV uv =
-            anchor_face_uv(anchor.face, anchor.subX, anchor.subY, anchor.subZ);
-        if (anchor_alive(world, cx, cy, cz, anchor.face, uv.u, uv.v))
-            continue;
-        severedLinks.push_back(le);
-    }
-    for (Entity le : severedLinks) link_detach(reg, le);
 
     return static_cast<std::uint32_t>(detached.size()) + letGo;
 }

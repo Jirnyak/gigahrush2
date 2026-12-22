@@ -163,11 +163,10 @@ struct AnchorLoad {
 
 struct JointLink {
     Entity a = entt::null;
-    // entt::null = мировой якорь
     Entity b = entt::null;
     // фрейм тела a
     vec3 anchorA{0.0f, 0.0f, 0.0f};
-    // фрейм тела b, либо мировая точка
+    // фрейм тела b
     vec3 anchorB{0.0f, 0.0f, 0.0f};
     // покойная длина, м; 0 = шарнир (точки якорей совпадают)
     float restLen = 0.0f;

@@ -627,117 +627,6 @@ bool cmd_sphere(ConsoleContext& ctx, int argc, const char* const* argv,
     return true;
 }
 
-bool cmd_spawn_chain(ConsoleContext& ctx, int argc, const char* const* argv,
-                     char* out, std::size_t cap) {
-    if (!ctx.ecs || ctx.player == entt::null || !ctx.ecs->valid(ctx.player)) {
-        if (out && cap) put(out, cap, "spawn_chain: player or ecs missing");
-        return false;
-    }
-    const auto* tr = ctx.ecs->try_get<Transform>(ctx.player);
-    if (!tr) {
-        if (out && cap) put(out, cap, "spawn_chain: player has no transform");
-        return false;
-    }
-    int n = 5;
-    if (argc >= 2) n = std::clamp(std::atoi(argv[1]), 2, 12);
-    bool anchored = true;
-    bool rope = true;
-    if (argc >= 3) {
-        if (text_eq(argv[2], "free")) anchored = false;
-        else if (text_eq(argv[2], "rod")) rope = false;
-    }
-
-    const GravityFrame gf = ctx.stack != nullptr && ctx.stack->valid(tr->layer)
-                                ? steer_frame_of(&ctx.stack->layer(tr->layer).gravity())
-                                : GravityFrame{};
-    const BodyFrame bf = carrier_frame(*ctx.ecs, ctx.player, gf);
-
-    vec3 anchor = tr->pos + bf.fwd * 2.5f + bf.up * 1.2f;
-    anchor.x = wrapf(anchor.x, kWorldExtent);
-    anchor.y = wrapf(anchor.y, kWorldExtent);
-    anchor.z = wrapf(anchor.z, kWorldExtent);
-    SubVoxelAnchor sva{};
-    const bool wantAnchor = anchored;
-    bool haveSupport = false;
-    if (anchored && ctx.stack && ctx.stack->valid(tr->layer)) {
-        const World& w = ctx.stack->layer(tr->layer);
-        // вещь ПОД опорой
-        const std::uint8_t face = anchor_face_pack(2, -1);
-        const int vx = static_cast<int>(anchor.x / kVoxelSize);
-        const int vy = static_cast<int>(anchor.y / kVoxelSize);
-        const int vz0 = static_cast<int>(anchor.z / kVoxelSize);
-        // Скан 3 клетки (6 м) вверх: выше подвес стенда уже не читается.
-        for (int vz = vz0; vz < vz0 + 3 * kSubDim; ++vz) {
-            const int cx = wrap_macro(vx / kSubDim);
-            const int cy = wrap_macro(vy / kSubDim);
-            const int cz = wrap_macro(vz / kSubDim);
-            const int sx = vx % kSubDim;
-            const int sy = vy % kSubDim;
-            const int sz = vz % kSubDim;
-            const SubMask& mask = w.grid().mask(cx, cy, cz);
-            if (!(mask.words[sz] & (1ULL << (sy * kSubDim + sx)))) continue;
-            // Гейт = проба живости (один вопрос со спавном пропов): колонка
-            // у грани крепления должна жить, иначе якорь умрёт первым карвом.
-            const AnchorUV uv = anchor_face_uv(face, sx, sy, sz);
-            if (!anchor_alive(w, cx, cy, cz, face, uv.u, uv.v))
-                continue;
-            anchor = vec3{(static_cast<float>(vx) + 0.5f) * kVoxelSize,
-                          (static_cast<float>(vy) + 0.5f) * kVoxelSize,
-                          static_cast<float>(vz) * kVoxelSize};
-            sva = SubVoxelAnchor{cx, cy, cz,
-                                 static_cast<std::uint8_t>(sx),
-                                 static_cast<std::uint8_t>(sy),
-                                 static_cast<std::uint8_t>(sz), face};
-            haveSupport = true;
-            break;
-        }
-    }
-    if (anchored && !haveSupport) anchored = false;
-
-    const float radius = 0.15f;
-    const float restLen = 3.0f * radius;
-    const float density = kMatDensity[material_row("pipe_metal")];
-    const float mass =
-        density * (4.0f / 3.0f) * 3.14159265f * radius * radius * radius;
-    const float hardness = static_cast<float>(kMatHardness[material_row("pipe_metal")]);
-
-    Entity prev = entt::null;
-    for (int i = 0; i < n; ++i) {
-        // Лёгкий сдвиг на звено: идеально вертикальная цепь с шар-шар
-        // контактом складывается в устойчивую башню (вырожденная симметрия).
-        const vec3 pos = anchor +
-            bf.fwd * (0.03f * static_cast<float>(i)) -
-            bf.up * (restLen * static_cast<float>(i + 1));
-        Entity ball = ctx.ecs->create();
-        ctx.ecs->emplace<Transform>(ball, Transform{pos, tr->layer});
-        ctx.ecs->emplace<AABB>(ball, AABB{vec3{radius, radius, radius}});
-        ctx.ecs->emplace<Velocity>(ball, Velocity{vec3{0.0f, 0.0f, 0.0f}});
-        ctx.ecs->emplace<Renderable>(ball,
-                                     Renderable{vec3{0.65f, 0.68f, 0.72f}});
-        ctx.ecs->emplace<DynamicBodyTag>(ball);
-        rigid_attach_sphere(*ctx.ecs, ball, radius, mass,
-                            restitution_from_hardness(hardness),
-                            friction_from_hardness(hardness));
-
-        // Линк — отдельная сущность: разрубание = её destroy (cut_link).
-        if (i == 0) {
-            if (anchored)
-                link_attach_world(*ctx.ecs, ball, vec3{}, sva, restLen, rope);
-        } else {
-            link_attach(*ctx.ecs, ball, prev, vec3{}, vec3{}, restLen, rope);
-        }
-        prev = ball;
-    }
-
-    if (out && cap)
-        std::snprintf(out, cap, "spawn_chain: %d balls %s%s, cut with cut_link",
-                      n,
-                      anchored ? "anchored to ceiling"
-                               : (wantAnchor ? "free (no ceiling)" : "free"),
-                      rope ? "" : " (rod)");
-    return true;
-}
-
 bool cmd_carry(ConsoleContext& ctx, int argc, const char* const* argv,
                char* out, std::size_t cap) {
     if (!ctx.ecs || ctx.player == entt::null || !ctx.ecs->valid(ctx.player)) {
@@ -792,54 +681,6 @@ bool cmd_carry(ConsoleContext& ctx, int argc, const char* const* argv,
         return false;
     }
     if (out && cap) put(out, cap, "carry: picked up (carry again to toss it)");
-    return true;
-}
-
-bool cmd_cut_link(ConsoleContext& ctx, int argc, const char* const* argv,
-                  char* out, std::size_t cap) {
-    (void)argc;
-    (void)argv;
-    if (!ctx.ecs || ctx.player == entt::null || !ctx.ecs->valid(ctx.player)) {
-        if (out && cap) put(out, cap, "cut_link: player or ecs missing");
-        return false;
-    }
-    const auto* tr = ctx.ecs->try_get<Transform>(ctx.player);
-    if (!tr) {
-        if (out && cap) put(out, cap, "cut_link: player has no transform");
-        return false;
-    }
-    // стенд: дотянуться до подвешенной цепи
-    constexpr float kReach = 5.0f;
-    Entity bestLink = entt::null;
-    float bestD2 = kReach * kReach;
-    auto links = ctx.ecs->view<JointLink>();
-    for (auto le : links) {
-        const auto& jl = links.get<JointLink>(le);
-        vec3 pa{0.0f, 0.0f, 0.0f};
-        if (jl.a == entt::null || !ctx.ecs->valid(jl.a) ||
-            !ctx.ecs->all_of<Transform>(jl.a))
-            continue;
-        pa = ctx.ecs->get<Transform>(jl.a).pos;
-        vec3 pb = jl.anchorB;
-        if (jl.b != entt::null) {
-            if (!ctx.ecs->valid(jl.b) || !ctx.ecs->all_of<Transform>(jl.b))
-                continue;
-            pb = ctx.ecs->get<Transform>(jl.b).pos;
-        }
-        const vec3 mid = (pa + pb) * 0.5f;
-        const vec3 d = mid - tr->pos;
-        const float d2 = dot(d, d);
-        if (d2 < bestD2) {
-            bestD2 = d2;
-            bestLink = le;
-        }
-    }
-    if (bestLink == entt::null) {
-        if (out && cap) put(out, cap, "cut_link: no link within reach");
-        return false;
-    }
-    link_detach(*ctx.ecs, bestLink);
-    if (out && cap) put(out, cap, "cut_link: severed");
     return true;
 }
 
@@ -2129,12 +1970,6 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"sphere", "sphere <material> [radius_m]",
                    "spawn a sphere of any materials.csv row ahead of the camera",
                    cmd_sphere, complete_mat_name});
-    ok &= con.add({"spawn_chain", "spawn_chain [n] [free|rod]",
-                   "spawn rope-linked balls; anchored overhead by default",
-                   cmd_spawn_chain, nullptr});
-    ok &= con.add({"cut_link", "cut_link",
-                   "sever the nearest joint link within reach",
-                   cmd_cut_link, nullptr});
     ok &= con.add({"carry", "carry [toss_speed]",
                    "pick up the nearest body; carry again to toss it",
                    cmd_carry, nullptr});

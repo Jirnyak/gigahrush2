@@ -150,22 +150,6 @@ bool cabin_depart(Registry& reg, const NpcPool& pool, int fromFloor,
     }
     out.rider = rider;
 
-    // Мировой якорь связи (jl.b == null) держит геометрию покинутого этажа — рвём до переноса
-    for (;;) {
-        Entity staleLinks[32];
-        std::uint32_t staleN = 0u;
-        for (auto link : reg.view<const JointLink>()) {
-            const JointLink& jl = reg.get<const JointLink>(link);
-            if (jl.b != entt::null || !reg.valid(jl.a)) continue;
-            const Transform* tr = reg.try_get<const Transform>(jl.a);
-            if (!tr || tr->layer != kInvalidLayer) continue;
-            staleLinks[staleN++] = link;
-            if (staleN == 32u) break;
-        }
-        for (std::uint32_t i = 0u; i < staleN; ++i) link_detach(reg, staleLinks[i]);
-        if (staleN < 32u) break;
-    }
-
     for (auto e : reg.view<const Anchor, const Transform>()) {
         if (anchored(e)) continue;
         const Transform& tr = reg.get<const Transform>(e);
