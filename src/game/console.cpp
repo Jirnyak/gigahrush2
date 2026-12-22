@@ -36,6 +36,7 @@
 #include "game/prop_system.h"
 #include "game/prop_table.h"
 #include "game/rpg.h"
+#include "game/wear.h"
 #include "game/xp.h"
 #include "sim/camera.h"
 #include "sim/physics.h"
@@ -749,17 +750,20 @@ bool cmd_equip(ConsoleContext& ctx, int argc, const char* const* argv,
                           argv[2]);
         return false;
     }
-    Equipped& eq = ctx.ecs->get_or_emplace<Equipped>(ctx.player);
     const auto cell = static_cast<std::uint8_t>(idx);
-    const bool okEq = to != EquipSlot::None ? equip_to(inv, eq, cell, to)
-                                            : equip_item(inv, eq, cell);
-    if (!okEq) {
+    const ItemId item = inv.slots[idx].item;
+    Deed deed;
+    deed.object = bag_ref(cell);
+    deed.verb = kVerbWear;
+    deed.slot = static_cast<std::uint8_t>(
+        to != EquipSlot::None || !item_valid(item) ? to : role_slot(item_def(item).equipRole));
+    if (!wear(*ctx.ecs, *ctx.pool, ctx.player, id, deed)) {
         if (out && cap)
             std::snprintf(out, cap, "equip: slot %ld is empty or not wearable there",
                           idx);
         return false;
     }
-    sync_armour(*ctx.ecs, *ctx.pool, ctx.player);
+    const Equipped& eq = ctx.ecs->get<const Equipped>(ctx.player);
     const char* row = "?";
     for (std::size_t r = 0; r < kPersonSlots; ++r)
         if (eq.at[r] == cell) row = slot_name(slot_of_row(r));
@@ -778,9 +782,10 @@ bool cmd_unequip(ConsoleContext& ctx, int argc, const char* const* argv,
         put(out, cap, "usage: unequip <lmb|rmb|body part>");
         return false;
     }
-    Equipped& eq = ctx.ecs->get_or_emplace<Equipped>(ctx.player);
-    unequip_slot(eq, slot);
-    sync_armour(*ctx.ecs, *ctx.pool, ctx.player);
+    Deed deed;
+    deed.verb = kVerbWear;
+    deed.slot = static_cast<std::uint8_t>(slot);
+    (void)wear(*ctx.ecs, *ctx.pool, ctx.player, id, deed);
     if (out && cap) std::snprintf(out, cap, "unequipped %s", argv[1]);
     return true;
 }

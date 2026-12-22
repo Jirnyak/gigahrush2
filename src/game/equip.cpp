@@ -20,13 +20,6 @@ bool equip_to(const Inventory& inv, Equipped& eq, std::uint8_t slotIdx, EquipSlo
     return true;
 }
 
-bool equip_item(const Inventory& inv, Equipped& eq, std::uint8_t slotIdx) {
-    if (slotIdx >= kInvSlots) return false;
-    const ItemSlot& s = inv.slots[slotIdx];
-    if (s.item == kInvalidItem || s.count == 0 || !item_valid(s.item)) return false;
-    return equip_to(inv, eq, slotIdx, role_slot(item_def(s.item).equipRole));
-}
-
 bool unequip_slot(Equipped& eq, EquipSlot slot) {
     if (!equip_slot_valid(slot)) return false;
     eq.at[slot_row(slot)] = kEquipNone;
