@@ -71,6 +71,7 @@ int main(int argc, char** argv) {
 
     const auto owner = std::make_unique<game::Core>();
     game::Core& core = *owner;
+    core.navLockstep = true;
     game::ActiveFloor& f = core.floor;
     game::world_birth(core, seed);
     const auto t0 = std::chrono::steady_clock::now();

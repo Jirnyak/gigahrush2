@@ -643,6 +643,12 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
     return false;
 }
 
+bool RebakeScheduler::settle(std::uint64_t simTick) {
+    if (!running_) return false;
+    if (worker_.joinable()) worker_.join();
+    return step(simTick);
+}
+
 void RebakeScheduler::patch_carved_cells(const MacroGrid& grid,
                                          const std::uint32_t* cells,
                                          std::size_t n, std::uint64_t simTick) {

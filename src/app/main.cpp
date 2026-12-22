@@ -1863,10 +1863,7 @@ int main(int argc, char** argv) {
 
     // Завершаем фоновые потоки записи и бейка ДО разрушения статиков и Vulkan.
     nav.cancel();
-    while (nav.baking()) {
-        nav.step(simTick);
-        SDL_Delay(2);
-    }
+    nav.settle(simTick);
     (void)nav.take_prebuilt();
     streamer.prebuild_cancel();
     if (!autoStand && !shotPath &&

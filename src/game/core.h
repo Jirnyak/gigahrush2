@@ -231,6 +231,8 @@ struct Core {
     ActiveFloor floor;
     FloorStreamer streamer;
     CondView condView;
+    // Фон ложится в том же тике: исход не зависит от скорости машины. С окном не ставить — тик ждёт воркер.
+    bool navLockstep = false;
 
     Core() {
         condView.body = {&floor.reg,   &tower.pool,  &tower.passport.tick,

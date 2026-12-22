@@ -76,6 +76,9 @@ public:
 
     bool step(std::uint64_t simTick);
 
+    // Ждёт воркер на зовущем потоке: в кадре с окном — только там, где игра и так стоит.
+    bool settle(std::uint64_t simTick);
+
     void patch_carved_cells(const MacroGrid& grid, const std::uint32_t* cells,
                             std::size_t n, std::uint64_t simTick);
 
@@ -83,7 +86,6 @@ public:
 
     void set_rebake_threads(int t) { rebakeThreads_ = t; }
 
-    bool baking() const { return running_; }
     bool ready() const { return zones_.built(); }
 
     void forget_live_graph() {

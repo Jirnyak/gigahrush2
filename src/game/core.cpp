@@ -6,7 +6,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <thread>
 
 #include "core/calendar.h"
 #include "core/rng.h"
@@ -69,14 +68,10 @@ void step_nav(Core& c) {
     ActiveFloor& f = c.floor;
     const std::uint64_t now = tick_of(c);
     bool fresh = f.nav.step(now);
-    if (f.navWaitFresh) {
-        f.navWaitFresh = false;
-        if (c.streamer.prebuild_floor() == FloorRegistry::kNoFloor)
-            while (!fresh && !f.nav.ready() && f.nav.baking()) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(1));
-                fresh = f.nav.step(now);
-            }
-    }
+    const bool waitFresh = f.navWaitFresh && !f.nav.ready() &&
+                           c.streamer.prebuild_floor() == FloorRegistry::kNoFloor;
+    f.navWaitFresh = false;
+    if (!fresh && (waitFresh || c.navLockstep)) fresh = f.nav.settle(now);
     if (!fresh) return;
     std::fprintf(stderr,
                  "[nav] bake zones %.0f ms | resident %.1f MiB (async, off the main thread)\n",

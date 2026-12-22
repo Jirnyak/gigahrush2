@@ -410,10 +410,7 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
                       bool enterPlaying) {
     draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand);
     ctx.nav.cancel();
-    while (ctx.nav.baking()) {
-        ctx.nav.step(ctx.simTick);
-        SDL_Delay(2);
-    }
+    ctx.nav.settle(ctx.simTick);
     lift_abort(ctx);
     lift.rideAutosaveArmed = false;
     ctx.streamer.fold_wait();
@@ -595,10 +592,7 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
         return;
     }
     ctx.nav.cancel();
-    while (ctx.nav.baking()) {
-        ctx.nav.step(ctx.simTick);
-        SDL_Delay(2);
-    }
+    ctx.nav.settle(ctx.simTick);
     lift_abort(ctx);
     (void)slot_continue(ctx.floorIo.saveSlot);
     clear_transient_ui_and_world(ctx, lift);
@@ -672,10 +666,7 @@ void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
 
     ctx.nav.cancel();
     if (!lift_idle(ctx)) {
-        while (ctx.nav.baking()) {
-            ctx.nav.step(ctx.simTick);
-            SDL_Delay(2);
-        }
+        ctx.nav.settle(ctx.simTick);
         lift_abort(ctx);
     }
     ctx.runStartAutosaveWanted = false;
