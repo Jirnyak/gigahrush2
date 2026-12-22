@@ -234,8 +234,6 @@ set(GIGA_CSV_COLUMNS
     "loot_profiles.csv:faction:LIVE:.faction"
     "loot_profiles.csv:module:LIVE:.module"
     "loot_profiles.csv:share:LIVE:->share"
-    "loot_profiles.csv:items_min:LIVE:.itemsMin"
-    "loot_profiles.csv:items_max:LIVE:.itemsMax"
     "loot_profiles.csv:w_misc:LIVE:.catPct"
     "loot_profiles.csv:w_weapon:LIVE:.catPct"
     "loot_profiles.csv:w_food:LIVE:.catPct"

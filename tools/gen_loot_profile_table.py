@@ -22,19 +22,15 @@
                    идёт номер этой строки, пустому — NO_FACTION;
     module       — пусто или имя модуля этажа: значение `module` строки data/floors.csv;
     share        — доля инвентаря в стоимости этажа: вес среди всех инвентарей этажа;
-    items_min    — сколько предметов выдача кладёт не меньше (если бюджет
-                   позволяет; босс и сейф не пустеют), <= items_max;
-    items_max    — сколько предметов выдача может положить (items_min..N);
     w_<категория>— множитель веса предмета этой `ItemCategory`, проценты;
                    0 — «никогда» (горожанин без оружия — ноль, не ветка);
     w_wear       — множитель для носимого НЕ-оружия (слот брони/инструмента);
     mags_per_gun — магазинов патронов к выпавшему стволу, из того же бюджета;
-    cash_pct     — доля бюджета, выданная наличными (0..100), до вещей;
+    cash_pct     — доля бюджета после счёта, выданная наличными (0..100), до вещей;
     cash_item    — `id` строки items.csv, которой лежат наличные; пусто при
                    cash_pct = 0 (валюту называют данные, не код);
-    bank_pct     — доля НЕИСТРАЧЕННОГО остатка богатства (после наличных и вещей),
-                   рождённая на банковском счёте записи (0..100; у моба и ящика
-                   счёта нет);
+    bank_pct     — доля бюджета, рождённая на банковском счёте записи, до наличных и
+                   вещей (0..100; у моба и ящика счёта нет);
     note         — довод строки (не читается).
 
     python tools/gen_loot_profile_table.py
@@ -132,10 +128,6 @@ def main():
             die("module name %r longer than 15 bytes" % m)
         w = [num(r, "w_" + c, 0, 10000) for c in CATS]
         note = r["note"].strip().replace("*/", "* /")
-        imin = num(r, "items_min", 0, 16)
-        imax = num(r, "items_max", 0, 16)
-        if imin > imax:
-            die("row %s: items_min %d > items_max %d" % (rid, imin, imax))
         cash = num(r, "cash_pct", 0, 100)
         cash_tok = r["cash_item"].strip()
         if (cash == 0) != (cash_tok == ""):
@@ -149,7 +141,7 @@ def main():
                 % (rid, bank))
         out.append((rid, NO_FACTION if f is None else FACTION_ROW[f], m,
                     num(r, "share", 0, 10000),
-                    imin, imax, w, num(r, "w_wear", 0, 10000),
+                    w, num(r, "w_wear", 0, 10000),
                     num(r, "mags_per_gun", 0, 16), cash,
                     item_row[cash_tok] if cash_tok else 0, bank, note))
 
@@ -178,8 +170,6 @@ struct LootProfile {
     std::uint8_t faction;        // номер строки фракции; %d — строка по имени (моб, ящик)
     const char* module;          // "" — умолчание фракции
     std::uint16_t share;         // вес инвентаря в стоимости этажа
-    std::uint8_t itemsMin;       // не меньше (если бюджет позволяет)
-    std::uint8_t itemsMax;       // предметов за выдачу, itemsMin..N
     std::uint8_t magsPerGun;     // магазинов к выпавшему стволу
     std::uint16_t catPct[static_cast<std::size_t>(ItemCategory::Count)];
     std::uint16_t wearPct;       // носимое не-оружие
@@ -192,10 +182,10 @@ static_assert(static_cast<std::size_t>(ItemCategory::Count) == %d,
 
 inline constexpr LootProfile kLootProfiles[kLootProfileCount] = {
 """ % (len(out), NO_FACTION, len(CATS)))
-        for (rid, f, m, b, nmin, n, w, wear, mags, cash, cash_item, bank, note) in out:
+        for (rid, f, m, b, w, wear, mags, cash, cash_item, bank, note) in out:
             fh.write("    // %s\n" % note)
-            fh.write("    {\"%s\", %du, \"%s\", %d, %d, %d, %d, {%s}, %d, %d, ItemId{%d}, %d},\n"
-                     % (rid, f, m, b, nmin, n, mags, ", ".join(str(x) for x in w), wear,
+            fh.write("    {\"%s\", %du, \"%s\", %d, %d, {%s}, %d, %d, ItemId{%d}, %d},\n"
+                     % (rid, f, m, b, mags, ", ".join(str(x) for x in w), wear,
                         cash, cash_item, bank))
         fh.write("""};
 

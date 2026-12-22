@@ -39,8 +39,6 @@ struct LootQuery {
     std::int32_t budget = 0;
     std::uint8_t placeTier = 0;
     std::uint8_t holderTier = 0;
-    std::uint8_t itemsMin = 0;
-    std::uint8_t itemsMax = 0;
     std::uint8_t magsPerGun = 0;
     std::uint16_t catPct[static_cast<std::size_t>(ItemCategory::Count)] = {};
     std::uint16_t wearPct = 0;
@@ -69,7 +67,8 @@ std::int64_t bundle_cost(const LootQuery& q, ItemId id) {
 std::uint64_t roll_weight(const LootQuery& q, ItemId id, std::int32_t left) {
     if (!item_valid(id)) return 0;
     const ItemDef& d = item_def(id);
-    if (d.value < 0 || bundle_cost(q, id) > left) return 0;
+    // Вещь без стоимости бюджет не тратит: выдача по ней не кончилась бы до полной сумки
+    if (d.value <= 0 || bundle_cost(q, id) > left) return 0;
     const std::size_t cat = d.category < static_cast<std::uint8_t>(ItemCategory::Count)
                                 ? d.category
                                 : 0u;
@@ -86,6 +85,8 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
     std::int32_t left = q.budget;
     const std::uint8_t cashPct = q.cashPct > 100u ? 100u : q.cashPct;
     const std::uint8_t bankPct = q.bankPct > 100u ? 100u : q.bankPct;
+    out.bank = static_cast<std::int32_t>(static_cast<std::int64_t>(q.budget) * bankPct / 100);
+    left -= out.bank;
     if (left > 0 && cashPct != 0 && item_valid(q.cashItem) &&
         item_def(q.cashItem).value > 0) {
         const std::int32_t unit = item_def(q.cashItem).value;
@@ -104,12 +105,7 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
         }
     }
     const std::uint32_t pr = hash_u32(seed ^ 0xB0CCA700u);
-    const std::uint32_t lo = q.itemsMin <= q.itemsMax ? q.itemsMin : q.itemsMax;
-    const std::uint32_t n =
-        q.itemsMax == 0
-            ? 0u
-            : lo + pr % (static_cast<std::uint32_t>(q.itemsMax) - lo + 1u);
-    for (std::uint32_t k = 0; k < n; ++k) {
+    for (std::uint32_t k = 0;; ++k) {
         const std::uint32_t h = hash_u32(pr ^ ((k + 1u) * 0x9E3779B9u));
         const std::size_t row = row_lot(
             kItemCount, (static_cast<std::uint64_t>(h) << 32) | hash_u32(h ^ 0x5EEDu),
@@ -122,20 +118,9 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
         const RangedDef* rd = ranged_for_item(it);
         const bool gunWithAmmo = rd != nullptr && !ranged_is_thrown(it) &&
                                  item_valid(rd->ammo) && q.magsPerGun > 0;
-        std::uint16_t cnt = 1;
-        if (d.stackMax > 1 && !gunWithAmmo) {
-            cnt = static_cast<std::uint16_t>(1u + ((h >> 8) % 3u));
-            if (d.value > 0) {
-                const std::int32_t fit = left / d.value;
-                if (fit < cnt) cnt = static_cast<std::uint16_t>(fit < 1 ? 1 : fit);
-            }
-        }
-        const std::uint16_t got =
-            static_cast<std::uint16_t>(cnt - inventory_give(into, it, cnt));
-        if (got == 0) break;
-        const std::int64_t cost = static_cast<std::int64_t>(d.value) * got;
-        left -= static_cast<std::int32_t>(cost);
-        out.spent += static_cast<std::int32_t>(cost);
+        if (inventory_give(into, it, 1) != 0) break;
+        left -= d.value;
+        out.spent += d.value;
 
         if (gunWithAmmo) {
             std::uint32_t want = static_cast<std::uint32_t>(rd->magazine) * q.magsPerGun;
@@ -157,9 +142,6 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
             }
         }
     }
-    if (bankPct != 0 && left > 0)
-        out.bank = static_cast<std::int32_t>(static_cast<std::int64_t>(left) *
-                                             bankPct / 100);
     return out;
 }
 
@@ -191,8 +173,6 @@ LootQuery loot_query_of(const LootProfile& def, std::int32_t budget,
     q.budget = budget;
     q.placeTier = placeTier;
     q.holderTier = holderTier;
-    q.itemsMin = def.itemsMin;
-    q.itemsMax = def.itemsMax;
     q.magsPerGun = def.magsPerGun;
     for (std::size_t c = 0; c < static_cast<std::size_t>(ItemCategory::Count); ++c)
         q.catPct[c] = def.catPct[c];
