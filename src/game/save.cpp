@@ -1,6 +1,7 @@
 #include "game/save.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstdio>
@@ -12,7 +13,7 @@
 #include "ecs/components.h"
 #include "game/action_table.h"
 #include "game/anomaly_table.h"
-#include "game/appearance.h"
+#include "game/body_mesh_table.h"
 #include "game/body_pose.h"
 #include "game/brain_table.h"
 #include "game/container.h"
@@ -281,22 +282,6 @@ void visit_vec3(Ar& ar, vec3& v) {
     ar.f32(v.z);
 }
 
-// v15: one fallen body. deathTick deliberately absent ([save.h] — no reader).
-template <class Ar, class R>
-void visit_corpse_rec(Ar& ar, R& rec) {
-    ar.i16(rec.floor);
-    visit_vec3(ar, rec.pos);
-    visit_vec3(ar, rec.colour);
-    visit_vec3(ar, rec.half);
-    ar.u8(rec.mobKind);
-    ar.u8(rec.searched);
-    ar.u8(rec.lookSex);
-    ar.u8(rec.lookAge);
-    ar.u8(rec.lookFaction);
-    ar.u32(rec.lookSeed);
-    visit_inventory(ar, rec.inv);
-}
-
 template <class Ar, class R>
 void visit_prop_rec(Ar& ar, R& rec) {
     ar.u8(rec.flags);
@@ -372,15 +357,44 @@ bool body_state_finite(const BodyState& s) {
     return true;
 }
 
+bool form_body_valid(const FormBodyRow& b) {
+    for (const float v : {b.scale.W, b.scale.H, b.kg})
+        if (!std::isfinite(v) || !(v > 0.0f)) return false;
+    for (const float v : {b.colour.x, b.colour.y, b.colour.z})
+        if (!std::isfinite(v)) return false;
+    return b.form < FormId::Count && b.top < form_def(b.form).count &&
+           (b.silhouette < kSilhouetteCount || b.silhouette == kNoSilhouette);
+}
+
 bool solids_valid(const FloorEntityState& ents) {
+    for (const FormBodyRow& b : ents.formBodies)
+        if (!form_body_valid(b)) return false;
+    std::vector<std::uint32_t> segs(ents.formBodies.size(), 0u);
+    const auto link_known = [&ents, &segs](const SolidRow& r) {
+        if (r.who >= segs.size() || r.charge != 0 || r.term != 0 ||
+            r.count >= form_def(ents.formBodies[r.who].form).count)
+            return false;
+        const std::uint32_t bit = 1u << r.count;
+        const bool fresh = (segs[r.who] & bit) == 0u;
+        segs[r.who] |= bit;
+        return fresh;
+    };
     std::size_t propRows = 0;
     for (const SolidRow& r : ents.solids) {
         // who сверяется целиком: PropId шестнадцатибитный, и приведение спрятало бы старшие биты
         const bool known = r.kind == SolidKind::Prop   ? r.who < kPropCount
                            : r.kind == SolidKind::Item ? item_valid(static_cast<ItemId>(r.who))
+                           : r.kind == SolidKind::Link ? link_known(r)
                                                        : false;
         if (!known || r.channel >= kDamageChannels || !body_state_finite(r.at)) return false;
         if (r.kind == SolidKind::Prop) ++propRows;
+    }
+    for (std::size_t i = 0; i < segs.size(); ++i)
+        if (((segs[i] >> ents.formBodies[i].top) & 1u) == 0u) return false;
+    std::vector<bool> worn(ents.formBodies.size(), false);
+    for (const CorpseRow& c : ents.corpses) {
+        if (c.body >= worn.size() || worn[c.body]) return false;
+        worn[c.body] = true;
     }
     std::vector<bool> named(ents.solids.size(), false);
     for (const PropRecord& p : ents.props) {
@@ -462,6 +476,11 @@ static std::uint32_t floor_table_fingerprint() {
     for (std::size_t i = 0; i < kLightCount; ++i) h = fnv1a_cstr(h, kLightIds[i]);
     for (std::size_t i = 0; i < kContainerKindCount; ++i) h = fnv1a_cstr(h, kContainerDefs[i].id);
     for (std::size_t i = 0; i < kFloorKindCount; ++i) h = fnv1a_cstr(h, kFloorKindNames[i]);
+    for (const FormDef& f : kFormTable) {
+        h = fnv1a_cstr(h, f.id);
+        for (std::uint16_t s = 0; s < f.count; ++s) h = fnv1a_cstr(h, kFormSegs[f.first + s].seg);
+    }
+    for (const SilhouetteDef& s : kSilhouettes) h = fnv1a_cstr(h, s.id);
     return h ^ item_table_fingerprint() ^ (mob_table_fingerprint() * 0x01000193u);
 }
 
@@ -480,7 +499,7 @@ const char* save_error_text(SaveError e) {
         case SaveError::BadChecksum:       return "save file is corrupt";
         case SaveError::ModuleChanged:     return "floor module changed since this snapshot";
         case SaveError::RowTableChanged:   return "data/{effects,perks,quests,craft_axes,actions,verbs,anomalies,programs}.csv rows changed";
-        case SaveError::FloorTableChanged: return "data/{materials,props,interactables,lights,containers,floors,items,mobs}.csv rows changed";
+        case SaveError::FloorTableChanged: return "data/{materials,props,interactables,lights,containers,floors,prop_forms,silhouettes,items,mobs}.csv rows changed";
         default:                           return "unknown save error";
     }
 }
@@ -740,57 +759,25 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     return true;
 }
 
-static std::size_t spawn_corpse_records(Registry& reg, LayerId layer, int floorNumber,
-                                        const CorpseRecord* recs, std::size_t n,
-                                        const GravityFrame& gf) {
-    std::vector<Entity> stale;
-    for (auto e : reg.view<const Corpse, const Transform>()) {
-        if (reg.get<const Transform>(e).layer == layer) stale.push_back(e);
-    }
-    for (auto e : reg.view<const BodySegment, const Transform>(entt::exclude<Corpse>)) {
-        if (reg.get<const Transform>(e).layer == layer) stale.push_back(e);
-    }
-    for (Entity e : stale) reg.destroy(e);
-
-    if (!recs || n == 0) return 0;
-    const std::int16_t f = static_cast<std::int16_t>(floorNumber);
-    std::size_t made = 0;
-    for (std::size_t i = 0; i < n; ++i) {
-        const CorpseRecord& rec = recs[i];
-        if (rec.floor != f) continue;
-        Entity e = reg.create();
-        Transform tr;
-        tr.pos = rec.pos;
-        tr.layer = layer;
-        reg.emplace<Transform>(e, tr);
-        reg.emplace<AABB>(e, AABB{rec.half});
-        reg.emplace<Renderable>(e, Renderable{rec.colour});
-        Corpse c;
-        c.mobKind = rec.mobKind;
-        c.searched = rec.searched != 0;
-        c.bodyHalf = rec.half;
-        reg.emplace<Corpse>(e, c);
-        Container box{};
-        box.inv = rec.inv;
-        reg.emplace<Container>(e, box);
-        reg.emplace<Velocity>(e);
-        reg.emplace<PropFallMode>(e, PropFallMode::RagdollRoll);
-        reg.emplace<DynamicBodyTag>(e);
-        if (rec.lookSex != 0)
-            reg.emplace<Appearance>(e, appearance_of(rec.lookSex, rec.lookAge,
-                                                     rec.lookFaction,
-                                                     rec.lookSeed));
-        spawn_form_segments(reg, e, FormId::Humanoid, rec.half, Mass{}.kg, gf,
-                            vec3{0.0f, 0.0f, 0.0f});
+static void spawn_body_rows(Registry& reg, LayerId layer, const FloorEntityState& ents) {
+    std::vector<std::array<const BodyState*, kMaxFormSegs>> at(ents.formBodies.size());
+    for (const SolidRow& row : ents.solids)
+        if (row.kind == SolidKind::Link) at[row.who][row.count] = &row.at;
+    std::vector<Entity> tops;
+    tops.reserve(at.size());
+    for (std::size_t i = 0; i < at.size(); ++i)
+        tops.push_back(spawn_form_segments(reg, layer, ents.formBodies[i], at[i]));
+    for (const CorpseRow& row : ents.corpses) {
+        const Entity e = tops[row.body];
+        if (e == entt::null) continue;
+        reg.emplace<Corpse>(e, Corpse{row.searched != 0});
+        reg.emplace<Container>(e, Container{row.inv});
         bool hasLoot = false;
-        for (int s = 0; s < kInvSlots && !hasLoot; ++s)
-            hasLoot = box.inv.slots[s].item != kInvalidItem && box.inv.slots[s].count > 0;
+        for (const ItemSlot& s : row.inv.slots)
+            hasLoot = hasLoot || (s.item != kInvalidItem && s.count > 0);
         reg.emplace<Interactable>(
-            e, Interactable{Interactable::Kind::Corpse,
-                            hasLoot || rec.searched == 0});
-        ++made;
+            e, Interactable{Interactable::Kind::Corpse, hasLoot || row.searched == 0});
     }
-    return made;
 }
 
 static void term_fold(const Registry& reg, Entity e, std::uint64_t tick,
@@ -820,9 +807,57 @@ static SolidRow solid_row(const Registry& reg, Entity e, const Transform& t, Sol
     return row;
 }
 
-static void gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
-                                  FloorEntityState& out, const FloorRooms* rooms,
-                                  bool bodies, std::uint64_t tick) {
+static void gather_form_bodies(const Registry& reg, LayerId layer, FloorEntityState& out,
+                               std::uint64_t tick) {
+    struct Piece {
+        Entity chain;
+        std::uint8_t seg;
+        Entity e;
+    };
+    std::vector<Piece> pieces;
+    for (auto [e, bs, rb, t] : reg.view<const BodySegment, const RigidBody, const Transform>().each())
+        if (t.layer == layer) pieces.push_back(Piece{chain_top(e, rb), bs.seg, e});
+    std::sort(pieces.begin(), pieces.end(), [](const Piece& a, const Piece& b) {
+        return a.chain != b.chain ? a.chain < b.chain : a.seg < b.seg;
+    });
+    for (std::size_t from = 0, to = 0; from < pieces.size(); from = to) {
+        while (to < pieces.size() && pieces[to].chain == pieces[from].chain) ++to;
+        Entity top = pieces[from].e;
+        const std::uint32_t body = static_cast<std::uint32_t>(out.formBodies.size());
+        for (std::size_t i = from; i < to; ++i) {
+            const Entity e = pieces[i].e;
+            if (reg.all_of<Corpse>(e)) top = e;
+            SolidRow link = solid_row(reg, e, reg.get<const Transform>(e), SolidKind::Link, body, tick);
+            link.count = pieces[i].seg;
+            out.solids.push_back(link);
+        }
+        const BodySegment& bs = reg.get<const BodySegment>(top);
+        FormBodyRow row;
+        row.scale = bs.scale;
+        row.kg = bs.kg;
+        row.form = bs.form;
+        row.top = bs.seg;
+        if (const Renderable* rr = reg.try_get<const Renderable>(top)) row.colour = rr->color;
+        if (const Appearance* ap = reg.try_get<const Appearance>(top)) {
+            row.lookSeed = ap->seed;
+            row.silhouette = ap->silhouette;
+            row.sex = ap->sex;
+            row.age = ap->age;
+            row.faction = ap->faction;
+        }
+        out.formBodies.push_back(row);
+        const Corpse* dead = reg.try_get<const Corpse>(top);
+        if (dead == nullptr) continue;
+        CorpseRow bag;
+        bag.body = body;
+        bag.searched = dead->searched ? 1u : 0u;
+        if (const Container* box = reg.try_get<const Container>(top)) bag.inv = box->inv;
+        out.corpses.push_back(bag);
+    }
+}
+
+static void gather_floor_entities(Registry& reg, LayerId layer, FloorEntityState& out,
+                                  const FloorRooms* rooms, bool bodies, std::uint64_t tick) {
     out = FloorEntityState{};
     out.bodies = bodies;
     if (bodies) {
@@ -846,9 +881,6 @@ static void gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
         std::sort(out.mobs.begin(), out.mobs.end(), byBytes);
         std::sort(out.residents.begin(), out.residents.end(), byBytes);
     }
-    // floor в записях трупов/обломков — этикетка спавнеров (они фильтруют по
-    // ней при применении); у пропов/лута этажность даёт сам файл.
-    const std::int16_t f = static_cast<std::int16_t>(floorNumber);
     for (auto e : reg.view<const PropOf, const Transform>()) {
         const Transform& t = reg.get<const Transform>(e);
         if (t.layer != layer) continue;
@@ -894,30 +926,7 @@ static void gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
             rec.lightId = pl->lightId;
         out.props.push_back(rec);
     }
-    for (auto e : reg.view<const Corpse, const Transform>()) {
-        const Transform& t = reg.get<const Transform>(e);
-        if (t.layer != layer) continue;
-        const Corpse& c = reg.get<const Corpse>(e);
-        CorpseRecord rec;
-        rec.floor = f;
-        rec.pos = t.pos;
-        if (const Renderable* rr = reg.try_get<Renderable>(e))
-            rec.colour = rr->color;
-        // Силуэт ЖИВОГО тела, а не AABB корня: тот — габарит таза после
-        // сборки формы, и пересборка из него давала труп-карлик (Corpse).
-        rec.half = c.bodyHalf;
-        rec.mobKind = c.mobKind;
-        rec.searched = c.searched ? 1 : 0;
-        if (const Appearance* ap = reg.try_get<const Appearance>(e)) {
-            rec.lookSex = ap->sex;
-            rec.lookAge = ap->age;
-            rec.lookFaction = ap->faction;
-            rec.lookSeed = ap->seed;
-        }
-        if (const Container* box = reg.try_get<const Container>(e))
-            rec.inv = box->inv;
-        out.corpses.push_back(rec);
-    }
+    gather_form_bodies(reg, layer, out, tick);
     for (auto e : reg.view<const Pickup, const Transform>()) {
         const Transform& t = reg.get<const Transform>(e);
         if (t.layer != layer) continue;
@@ -1024,14 +1033,14 @@ void floor_things_raise(Registry& reg, const World& world, LayerId layer,
                         int floorNumber, const FloorEntityState& ents,
                         FloorRooms& rooms, EventBus& bus, std::uint64_t tick) {
     const std::size_t np = spawn_prop_records(reg, world, layer, ents, bus, tick);
-    spawn_corpse_records(reg, layer, floorNumber, ents.corpses.data(), ents.corpses.size(),
-                         steer_frame_of(&world.gravity()));
+    spawn_body_rows(reg, layer, ents);
     const std::size_t ni = spawn_item_rows(reg, layer, ents.solids, tick);
     restore_room_deltas(rooms, ents.roomDeltas);
     std::fprintf(stderr,
-                 "[persist] этаж %d, вещи встали из записи: %zu props, %zu corpses, "
+                 "[persist] этаж %d, вещи встали из записи: %zu props, %zu bodies, %zu corpses, "
                  "%zu pickups, %zu room deltas\n",
-                 floorNumber, np, ents.corpses.size(), ni, ents.roomDeltas.size());
+                 floorNumber, np, ents.formBodies.size(), ents.corpses.size(), ni,
+                 ents.roomDeltas.size());
     if (!ents.bodies) return;
     bus.deeds_load(ents.deeds.data(), static_cast<std::uint32_t>(ents.deeds.size()),
                    ents.deedsUnread);
@@ -1045,7 +1054,7 @@ void floor_things_by_seed(const World& world, const FloorRooms& rooms, FloorKind
     Registry own;
     (void)floor_place_content(
         FloorPlaceCtx{own, world, rooms, kind, layer, floorNumber, seed, 0u});
-    gather_floor_entities(own, layer, floorNumber, out, nullptr, false, 0u);
+    gather_floor_entities(own, layer, out, nullptr, false, 0u);
 }
 
 static_assert(kMaxLoadHops >= kFloorSlots,
@@ -1523,6 +1532,25 @@ void write_records_sorted(Writer& bw, const std::vector<Rec>& recs, Visit visit)
         for (std::size_t i = 0; i < sp.second; ++i) bw.u8(raw[sp.first + i]);
 }
 
+template <class Row, class Tie>
+std::vector<std::uint32_t> sort_rows(std::vector<Row>& rows, Tie tie) {
+    std::vector<std::uint32_t> order(rows.size()), place(rows.size());
+    std::iota(order.begin(), order.end(), 0u);
+    std::sort(order.begin(), order.end(), [&rows, &tie](std::uint32_t a, std::uint32_t b) {
+        int c = std::memcmp(&rows[a], &rows[b], sizeof(Row));
+        if (c == 0) c = tie(a, b);
+        return c != 0 ? c < 0 : a < b;
+    });
+    std::vector<Row> sorted;
+    sorted.reserve(rows.size());
+    for (const std::uint32_t from : order) {
+        place[from] = static_cast<std::uint32_t>(sorted.size());
+        sorted.push_back(rows[from]);
+    }
+    rows = std::move(sorted);
+    return place;
+}
+
 bool valid_module_key_for_delta(const FloorModuleKey* key) {
     if (!key) return false;
     if (key->kind >= static_cast<std::uint8_t>(FloorKind::Count)) return false;
@@ -1845,9 +1873,10 @@ static void floor_file_write(const World& w, int floorNumber,
                              const World* baseline = nullptr) {
     std::vector<std::uint8_t> blob;
     if (ents) {
-        const std::pair<std::size_t, std::uint32_t> counts[4] = {
+        const std::pair<std::size_t, std::uint32_t> counts[5] = {
             {ents->props.size(), kMaxFloorRecords},
-            {ents->corpses.size(), kMaxFloorRecords},
+            {ents->formBodies.size(), kMaxSolidRows},
+            {ents->corpses.size(), kMaxSolidRows},
             {ents->solids.size(), kMaxSolidRows},
             {ents->roomDeltas.size(), kMaxFloorRecords}};
         for (const auto& [rows, cap] : counts)
@@ -1868,25 +1897,35 @@ static void floor_file_write(const World& w, int floorNumber,
         bw.u32(k.genVersion);
         static const FloorEntityState kEmpty{};
         const FloorEntityState& e = ents ? *ents : kEmpty;
-        // Номер строки в записи пропа — место ПОСЛЕ сортировки, иначе он зависел бы от порядка обхода реестра
-        std::vector<std::uint32_t> order(e.solids.size()), place(e.solids.size());
-        std::iota(order.begin(), order.end(), 0u);
-        std::sort(order.begin(), order.end(), [&e](std::uint32_t a, std::uint32_t b) {
-            const int c = std::memcmp(&e.solids[a], &e.solids[b], sizeof(SolidRow));
-            return c != 0 ? c < 0 : a < b;
-        });
-        std::vector<SolidRow> solids;
-        solids.reserve(order.size());
-        for (const std::uint32_t from : order) {
-            place[from] = static_cast<std::uint32_t>(solids.size());
-            solids.push_back(e.solids[from]);
-        }
+        // У двух тварей одной строки тела равны до байта: порядок между ними решает наименьшее звено
+        std::vector<BodyState> low(e.formBodies.size());
+        std::vector<bool> seen(e.formBodies.size(), false);
+        for (const SolidRow& r : e.solids)
+            if (r.kind == SolidKind::Link &&
+                (!seen[r.who] || std::memcmp(&r.at, &low[r.who], sizeof(BodyState)) < 0)) {
+                seen[r.who] = true;
+                low[r.who] = r.at;
+            }
+        std::vector<FormBodyRow> formBodies = e.formBodies;
+        const std::vector<std::uint32_t> bodyPlace =
+            sort_rows(formBodies, [&low](std::uint32_t a, std::uint32_t b) {
+                return std::memcmp(&low[a], &low[b], sizeof(BodyState));
+            });
+        // Номера — места ПОСЛЕ сортировки, иначе они зависели бы от порядка обхода реестра
+        std::vector<SolidRow> solids = e.solids;
+        for (SolidRow& r : solids)
+            if (r.kind == SolidKind::Link) r.who = bodyPlace[r.who];
+        std::vector<CorpseRow> corpses = e.corpses;
+        for (CorpseRow& r : corpses) r.body = bodyPlace[r.body];
+        const auto same = [](std::uint32_t, std::uint32_t) { return 0; };
+        const std::vector<std::uint32_t> place = sort_rows(solids, same);
+        sort_rows(corpses, same);
         write_records_sorted(bw, e.props, [&place](Writer& w2, PropRecord& r) {
             if (r.flags & kPropRecDetached) r.solid = place[r.solid];
             visit_prop_rec(w2, r);
         });
-        write_records_sorted(bw, e.corpses,
-                             [](Writer& w2, CorpseRecord& r) { visit_corpse_rec(w2, r); });
+        put_table(bw, formBodies);
+        put_table(bw, corpses);
         put_table(bw, solids);
         put_table(bw, e.roomDeltas);
         bw.b8(e.bodies);
@@ -1939,7 +1978,7 @@ std::shared_future<void> floor_fold(Registry& reg, World& w, LayerId layer,
                                     const EventBus& bus, const FloorModuleKey& key,
                                     FloorDeltas& deltas, bool leaving, std::uint64_t tick) {
     auto ents = std::make_shared<FloorEntityState>();
-    gather_floor_entities(reg, layer, floorNumber, *ents, &rooms, !leaving, tick);
+    gather_floor_entities(reg, layer, *ents, &rooms, !leaving, tick);
     if (!leaving) {
         const std::uint32_t next = bus.deeds_end();
         const std::uint32_t kept =
@@ -2047,14 +2086,9 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
         visit_prop_rec(br, rec);
         ents.props.push_back(rec);
     }
-    if (!take(4)) return fail(SaveError::SizeMismatch);
-    br.u32(cnt);
-    if (cnt > kMaxFloorRecords) return fail(SaveError::SizeMismatch);
-    if (!take(static_cast<std::size_t>(cnt) * kCorpseRecWire))
-        return fail(SaveError::SizeMismatch);
-    ents.corpses.resize(cnt);
-    for (CorpseRecord& rec : ents.corpses) visit_corpse_rec(br, rec);
-    if (!get_table(br, left, ents.solids, kMaxSolidRows) || !solids_valid(ents))
+    if (!get_table(br, left, ents.formBodies, kMaxSolidRows) ||
+        !get_table(br, left, ents.corpses, kMaxSolidRows) ||
+        !get_table(br, left, ents.solids, kMaxSolidRows) || !solids_valid(ents))
         return fail(SaveError::SizeMismatch);
     if (!get_table(br, left, ents.roomDeltas)) return fail(SaveError::SizeMismatch);
     if (!take(1)) return fail(SaveError::SizeMismatch);

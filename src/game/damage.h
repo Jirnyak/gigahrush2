@@ -38,11 +38,7 @@ struct Dead {
 };
 
 struct Corpse {
-    std::uint32_t deathTick = 0;
-    // 0xFF for NPC record, or MobKind
-    std::uint8_t mobKind = 0xFF;
     bool searched = false;
-    vec3 bodyHalf{0.0f, 0.0f, 0.0f};
 };
 static_assert(std::is_trivially_copyable_v<Corpse>, "Corpse component must stay a pure POD struct");
 

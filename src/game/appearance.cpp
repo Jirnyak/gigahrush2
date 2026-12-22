@@ -95,12 +95,22 @@ std::uint8_t silhouette_for_sex(std::uint8_t sexCode) {
 }
 
 Appearance appearance_of(std::uint8_t sexCode, std::uint8_t age,
-                         std::uint16_t faction, std::uint32_t seed) {
+                         std::uint16_t faction, std::uint32_t seed,
+                         std::uint8_t silhouette) {
     Appearance a;
     a.sex = sexCode;
     a.age = age;
     a.faction = static_cast<std::uint8_t>(faction);
     a.seed = seed;
+    if (sexCode == SexUnset && silhouette < kSilhouetteCount) {
+        a.silhouette = silhouette;
+        for (const LookRowDef& r : kLookRows)
+            if (r.silhouette == silhouette && r.layer != 0) {
+                a.outfitLayer = a.hairLayer = r.layer;
+                break;
+            }
+        return a;
+    }
     a.silhouette = silhouette_for_sex(sexCode);
     if (a.silhouette == kNoSilhouette) return a;
     const SilhouetteDef& sd = kSilhouettes[a.silhouette];

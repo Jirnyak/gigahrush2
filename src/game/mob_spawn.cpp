@@ -9,6 +9,7 @@
 #include "core/rng.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/appearance.h"
 #include "game/body_mesh_table.h"
 #include "game/body_pose.h"
 #include "game/brain.h"
@@ -122,19 +123,9 @@ Entity emplace_mob(Registry& reg, LayerId layer, MobKind kind,
     words_put(reg, e);
     reg.emplace<Renderable>(e, Renderable{tier_color(def.tier, headHash)});
     if (def.silhouette < kSilhouetteCount) {
-        const SilhouetteDef& sd = kSilhouettes[def.silhouette];
-        reg.emplace<BodyPlan>(e, BodyPlan{sd.planForm});
-        std::uint16_t mobLayer = 0;
-        for (std::uint16_t i = 0; i < kBodyAtlasLayers; ++i) {
-            if (kLookRows[i].silhouette == def.silhouette &&
-                kLookRows[i].layer != 0) {
-                mobLayer = kLookRows[i].layer;
-                break;
-            }
-        }
+        reg.emplace<BodyPlan>(e, BodyPlan{kSilhouettes[def.silhouette].planForm});
         reg.emplace<Appearance>(
-            e, Appearance{def.silhouette, 0u, 0u, 0u, headHash, mobLayer,
-                          mobLayer, kMeshNone});
+            e, appearance_of(SexUnset, 0u, 0u, headHash, def.silhouette));
     } else {
         reg.emplace<BodyPlan>(e, BodyPlan{FormId::Humanoid});
     }

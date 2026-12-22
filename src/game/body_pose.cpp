@@ -7,6 +7,7 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/action_table.h"
+#include "game/appearance.h"
 #include "game/body_const.h"
 #include "game/body_look.h"
 #include "game/body_mesh_table.h"
@@ -339,110 +340,88 @@ static std::uint16_t form_action_pose(FormId form, BodyScale s, const BodyFrame&
     return assemble_form_pose(form, s, f, rootPos, g, target, act.lookPitch, out);
 }
 
-std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
-                                  vec3 bodyHalf, float totalKg,
-                                  const GravityFrame& gf, vec3 look) {
-    if (!reg.valid(root) || !reg.all_of<Transform>(root)) return 0;
-    const FormDef& def = form_def(form);
-    if (def.count == 0) return 0;
-    reg.remove<BodyParts>(root);
+Entity spawn_form_segments(Registry& reg, LayerId layer, const FormBodyRow& body,
+                           std::span<const BodyState* const> at, Entity root,
+                           const BodyFrame& rest) {
+    const FormDef& def = form_def(body.form);
+    const bool dying = root != entt::null;
+    if (dying && (!reg.valid(root) || !reg.all_of<Transform>(root))) return entt::null;
+    const vec3 rootPos = dying ? reg.get<const Transform>(root).pos : vec3{};
+    const Velocity* rootVel = dying ? reg.try_get<const Velocity>(root) : nullptr;
+    const vec3 vel0 = rootVel != nullptr ? rootVel->v : vec3{};
+    if (dying) reg.remove<BodyParts>(root);
 
-    const Transform& rootTr = reg.get<Transform>(root);
-    const vec3 basePos = rootTr.pos;
-    const LayerId layer = rootTr.layer;
-    const vec3 vel0 = reg.all_of<Velocity>(root)
-                          ? reg.get<Velocity>(root).v
-                          : vec3{0.0f, 0.0f, 0.0f};
-    const vec3 tint = reg.all_of<Renderable>(root)
-                          ? reg.get<Renderable>(root).color
-                          : vec3{0.5f, 0.5f, 0.5f};
-    std::uint16_t silFirst = kMeshNone;
-    if (const Appearance* ap = reg.try_get<const Appearance>(root);
-        ap != nullptr && ap->silhouette < kSilhouetteCount &&
-        kSilhouettes[ap->silhouette].planForm == form &&
-        kSilhouettes[ap->silhouette].segCount == def.count)
-        silFirst = kSilhouettes[ap->silhouette].firstMesh;
-    const Appearance bodyLook = silFirst != kMeshNone
-                                    ? reg.get<const Appearance>(root)
-                                    : Appearance{};
-    auto seg_mesh = [&](std::uint16_t i) {
-        return silFirst != kMeshNone ? body_part_mesh(bodyLook, i) : kMeshNone;
-    };
-    auto seg_layer = [&](std::uint16_t i) {
-        return silFirst != kMeshNone ? body_part_layer(bodyLook, i)
-                                     : static_cast<std::uint16_t>(0);
-    };
-    if (Renderable* rr = reg.try_get<Renderable>(root)) {
-        rr->mesh = seg_mesh(0);
-        rr->layer = seg_layer(0);
-    }
+    const Appearance look =
+        appearance_of(body.sex, body.age, body.faction, body.lookSeed, body.silhouette);
+    const bool drawn = look.silhouette < kSilhouetteCount &&
+                       kSilhouettes[look.silhouette].planForm == body.form &&
+                       kSilhouettes[look.silhouette].segCount == def.count;
 
     PartPose pose[kMaxFormSegs];
-    const BodyScale scale = body_scale(gf, bodyHalf);
-    form_rest_pose(form, scale, body_frame(gf, look), basePos, pose);
-    auto attach = [&](Entity e, std::uint16_t i) {
+    form_rest_pose(body.form, body.scale, rest, rootPos, pose);
+
+    Entity made[kMaxFormSegs];
+    for (Entity& m : made) m = entt::null;
+    std::uint32_t n = 0;
+    for (std::uint16_t i = 0; i < def.count; ++i) {
+        if (!dying && (i >= at.size() || at[i] == nullptr)) continue;
         const FormSegDef& sd = kFormSegs[def.first + i];
-        const PartPose& pp = pose[i];
-        const float kg = totalKg * sd.massFrac;
+        const bool top = i == body.top;
+        // Верх встаёт на место живого тела, а не на смещение своего сегмента: на нём сумка и обыск
+        const BodyState st =
+            dying ? BodyState{top ? rootPos : pose[i].pos, pose[i].q, vel0, vec3{}} : *at[i];
+        const Entity e = dying && top ? root : reg.create();
+        made[i] = e;
+        ++n;
+        reg.emplace_or_replace<Transform>(e, st.pos, layer, st.q);
+        reg.emplace_or_replace<Velocity>(e, Velocity{st.v});
+        reg.emplace_or_replace<Renderable>(
+            e, Renderable{body.colour, drawn ? body_part_mesh(look, i) : kMeshNone,
+                          drawn ? body_part_layer(look, i) : std::uint16_t{0}});
+        // Вид корня — каждой части: сборщик тел берёт из него зерно, фракцию
+        // и возраст палитры (рендер связи сегмента с корнем не видит).
+        if (drawn || top) reg.emplace_or_replace<Appearance>(e, look);
+        reg.emplace_or_replace<DynamicBodyTag>(e);
         reg.emplace_or_replace<BodySegment>(
-            e, BodySegment{scale, totalKg, form, static_cast<std::uint8_t>(i), 0u});
-        reg.emplace_or_replace<AABB>(e, AABB{pp.half});
+            e, BodySegment{body.scale, body.kg, body.form, static_cast<std::uint8_t>(i), 0u});
+        reg.emplace_or_replace<AABB>(e, AABB{pose[i].half});
         const float hardness = static_cast<float>(material_hardness(sd.matId));
         const float restitution = restitution_from_hardness(hardness);
         const float friction = friction_from_hardness(hardness);
+        const float kg = body.kg * sd.massFrac;
         if (sd.prim == FormPrim::Sphere)
-            rigid_attach_sphere(reg, e, pp.half.x, kg, restitution, friction);
+            rigid_attach_sphere(reg, e, pose[i].half.x, kg, restitution, friction);
         else
-            rigid_attach_box(reg, e, pp.half, kg, restitution, friction);
-        reg.get<Transform>(e).q = pp.q;
-    };
+            rigid_attach_box(reg, e, pose[i].half, kg, restitution, friction);
+        reg.get<RigidBody>(e).w = st.w;
 
-    // Сегмент 0 — САМ корень: на нём лут, интеракция и сейв-идентичность.
-    // Корень остаётся на месте живого тела (поза кладёт его в rootPos).
-    Entity made[kMaxFormSegs];
-    attach(root, 0);
-    made[0] = root;
-
-    std::uint32_t n = 0;
-    for (std::uint16_t i = 1; i < def.count; ++i) {
-        const FormSegDef& sd = kFormSegs[def.first + i];
-        Entity seg = reg.create();
-        reg.emplace<Transform>(seg, Transform{pose[i].pos, layer, pose[i].q});
-        reg.emplace<Velocity>(seg, Velocity{vel0});
-        reg.emplace<Renderable>(seg, Renderable{tint, seg_mesh(i), seg_layer(i)});
-        // Вид корня — каждой части: сборщик тел берёт из него зерно, фракцию
-        // и возраст палитры (рендер связи сегмента с корнем не видит).
-        if (silFirst != kMeshNone) reg.emplace<Appearance>(seg, bodyLook);
-        reg.emplace<DynamicBodyTag>(seg);
-        attach(seg, i);
-        made[i] = seg;
-        ++n;
-
-        const Entity parent =
-            (sd.parent == kFormNoParent) ? root : made[sd.parent];
-        const PartJoint pj = form_part_joint(form, scale, i);
+        if (sd.parent == kFormNoParent || made[sd.parent] == entt::null) continue;
+        const PartJoint pj = form_part_joint(body.form, body.scale, i);
         Entity link = reg.create();
         JointLink jl;
-        jl.a = seg;
-        jl.b = parent;
+        jl.a = e;
+        jl.b = made[sd.parent];
         jl.anchorA = pj.inPart;
         jl.anchorB = pj.inParent;
         jl.restLen = 0.0f;
         jl.rope = sd.rope != 0;
         reg.emplace<JointLink>(link, jl);
-        ++n;
     }
-    // Труп рождается после шага решателя: до его пересчёта метку цепи уже читают лифт, удар и запись
-    if (def.count > 1)
-        for (std::uint16_t i = 0; i < def.count; ++i)
-            reg.get<RigidBody>(made[i]).chain = static_cast<std::uint32_t>(root) + 1u;
+    const Entity top = made[body.top];
+    if (top == entt::null) return entt::null;
+    // Тело рождается вне шага решателя: до его пересчёта метку цепи уже читают лифт, удар и запись
+    if (n > 1)
+        for (const Entity e : made)
+            if (e != entt::null)
+                reg.get<RigidBody>(e).chain = static_cast<std::uint32_t>(top) + 1u;
+    if (!dying) return top;
     // Узел стал телом: что на нём висело, держится теперь за это тело
     for (auto [held, a] : reg.view<Anchor>().each())
         if (a.to == root && a.node != 0u && a.node < def.count) {
             a.to = made[a.node];
             a.node = 0;
         }
-    return n;
+    return top;
 }
 
 BodyFrame carrier_frame(const Registry& reg, Entity carrier,

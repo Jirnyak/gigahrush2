@@ -12,6 +12,7 @@
 #include "core/row_law.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
+#include "game/body_pose.h"
 #include "game/faction_relations.h"
 #include "game/chronicle.h"
 #include "game/equip.h"
@@ -113,7 +114,6 @@ inline constexpr std::size_t kSaveHeaderWire = 72;
 inline constexpr std::size_t kLedgerWire = 4;
 inline constexpr std::size_t kInventoryWire = static_cast<std::size_t>(kInvSlots) * (4 + 2 + 2);
 inline constexpr std::size_t kFastTravelWire = 32;
-inline constexpr std::size_t kCorpseRecWire = 2 + 36 + 2 + 7 + kInventoryWire;
 // сид u32, тик u64, этаж i32, место ввода u32
 inline constexpr std::size_t kPassportWire = 4 + 8 + 4 + 4;
 inline constexpr std::size_t kSaveFixedWire =
@@ -150,22 +150,6 @@ inline std::size_t save_bytes_for(std::size_t macroBytes = 0,
            desireCount * kDesireWire + journalCount * (4 + 8);
 }
 
-struct CorpseRecord {
-    std::int16_t floor = 0;
-    // exact resting position, not a cell
-    vec3 pos{};
-    vec3 colour{};
-    vec3 half{};
-    // MobKind, or 0xFF for an NPC's body
-    std::uint8_t mobKind = 0xFF;
-    std::uint8_t searched = 0;
-    std::uint8_t lookSex = 0;
-    std::uint8_t lookAge = 0;
-    std::uint8_t lookFaction = 0;
-    std::uint32_t lookSeed = 0;
-    Inventory inv{};
-};
-
 inline constexpr std::uint8_t kPropRecDetached = 1u << 0;
 // Interactable.active == false
 inline constexpr std::uint8_t kPropRecInactive = 1u << 1;
@@ -201,12 +185,13 @@ struct PropRecord {
     std::uint16_t term = 0;
 };
 
-enum class SolidKind : std::uint8_t { Prop = 0, Item, Count };
+enum class SolidKind : std::uint8_t { Prop = 0, Item, Link, Count };
 
 struct SolidRow {
     BodyState at{};
-    // PropId пропа или биты ItemId предмета
+    // PropId пропа, биты ItemId предмета или номер строки formBodies звена
     std::uint32_t who = 0;
+    // стопка предмета или сегмент формы у звена
     std::uint16_t count = 0;
     std::uint16_t charge = 0;
     SolidKind kind = SolidKind::Prop;
@@ -216,6 +201,15 @@ struct SolidRow {
 };
 // 52 состояние + 4 кто + 2 стопка + 2 заряд + 1 род + 1 канал + 2 срок
 GIGA_ROW_BYTES(giga::game::SolidRow, 52 + 4 + 2 + 2 + 1 + 1 + 2);
+
+struct CorpseRow {
+    // номер строки formBodies
+    std::uint32_t body = 0;
+    // 32 бита ради строки без дыры перед сумкой
+    std::uint32_t searched = 0;
+    Inventory inv{};
+};
+GIGA_ROW_BYTES(giga::game::CorpseRow, 4 + 4 + 512);
 
 struct RoomDelta {
     // 1-based RoomId
@@ -240,7 +234,8 @@ GIGA_ROW_BYTES(giga::game::ResidentBodyRecord, 4 + 12 + 12);
 
 struct FloorEntityState {
     std::vector<PropRecord> props;
-    std::vector<CorpseRecord> corpses;
+    std::vector<FormBodyRow> formBodies;
+    std::vector<CorpseRow> corpses;
     std::vector<SolidRow> solids;
     std::vector<RoomDelta> roomDeltas;
     bool bodies = false;
@@ -269,7 +264,7 @@ struct FloorModuleKey {
 
 // 'G','H','2','F'
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u;
-inline constexpr std::uint32_t kFloorFileVersion = 39u;
+inline constexpr std::uint32_t kFloorFileVersion = 40u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 

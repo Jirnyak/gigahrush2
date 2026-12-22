@@ -435,37 +435,35 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
             reg.remove<Dead>(e);
             brain_drop(reg, e);
 
-            if (!reg.all_of<Velocity>(e)) reg.emplace<Velocity>(e);
-            reg.emplace_or_replace<PropFallMode>(e, PropFallMode::RagdollRoll);
-            reg.emplace_or_replace<DynamicBodyTag>(e);
-            const vec3 bodyHalf = reg.all_of<AABB>(e)
-                                      ? reg.get<AABB>(e).half
-                                      : vec3{0.4f, 0.4f, 0.9f};
-            if (auto* rend = reg.try_get<Renderable>(e)) {
-                rend->color = vec3{rend->color.x * 0.35f, rend->color.y * 0.35f, rend->color.z * 0.40f};
-            }
-            {
+            if (const Transform* btr = reg.try_get<const Transform>(e)) {
+                const LayerId layer = btr->layer;
+                const GravityFrame gf =
+                    stack.valid(layer) ? steer_frame_of(&stack.layer(layer).gravity())
+                                       : regime_frame(GravityRegime::Zero);
+                FormBodyRow body;
+                const AABB* box = reg.try_get<const AABB>(e);
+                body.scale = body_scale(gf, box != nullptr ? box->half : AABB{}.half);
                 const Mass* own = reg.try_get<const Mass>(e);
                 // Звенья весят тело без ноши: ноша умершего легла в сумку трупа и весит как её содержимое
-                const float kg = own != nullptr ? own->kg - own->load : Mass{}.kg;
-                const Transform* btr = reg.try_get<const Transform>(e);
-                const GravityFrame gf =
-                    (btr && stack.valid(btr->layer))
-                        ? steer_frame_of(&stack.layer(btr->layer).gravity())
-                        : regime_frame(GravityRegime::Zero);
+                body.kg = own != nullptr ? own->kg - own->load : Mass{}.kg;
+                const Renderable* rend = reg.try_get<const Renderable>(e);
+                const vec3 lit = rend != nullptr ? rend->color : Renderable{}.color;
+                body.colour = vec3{lit.x * 0.35f, lit.y * 0.35f, lit.z * 0.40f};
+                if (const BodyPlan* plan = reg.try_get<const BodyPlan>(e)) body.form = plan->form;
+                if (const Appearance* ap = reg.try_get<const Appearance>(e)) {
+                    body.lookSeed = ap->seed;
+                    body.silhouette = ap->silhouette;
+                    body.sex = ap->sex;
+                    body.age = ap->age;
+                    body.faction = ap->faction;
+                }
                 const Look* lk = reg.try_get<const Look>(e);
-                const BodyPlan* plan = reg.try_get<const BodyPlan>(e);
-                const FormId form = plan ? plan->form : FormId::Humanoid;
-                spawn_form_segments(reg, e, form, bodyHalf, kg, gf,
-                                    lk ? lk->dir : vec3{0.0f, 0.0f, 0.0f});
-                // Масса тела разошлась по звеньям: оставшись на корне, она спорила бы с массой его звена
-                reg.remove<Mass>(e);
+                spawn_form_segments(reg, layer, body, {}, e,
+                                    body_frame(gf, lk != nullptr ? lk->dir : vec3{}));
             }
+            // Масса тела разошлась по звеньям: оставшись на корне, она спорила бы с массой его звена
+            reg.remove<Mass>(e);
 
-            Corpse corpse;
-            corpse.mobKind = static_cast<std::uint8_t>(kind);
-            corpse.deathTick = static_cast<std::uint32_t>(tick);
-            corpse.bodyHalf = bodyHalf;
             if (!reg.all_of<Container>(e)) reg.emplace<Container>(e);
             Container& lootBox = reg.get<Container>(e);
 
@@ -518,7 +516,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                 }
             }
 
-            reg.emplace_or_replace<Corpse>(e, corpse);
+            reg.emplace_or_replace<Corpse>(e);
             reg.emplace_or_replace<Interactable>(
                 e, Interactable{Interactable::Kind::Corpse, true});
 

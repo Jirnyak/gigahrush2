@@ -1,10 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <vector>
 
 #include "core/math.h"
 #include "core/row_law.h"
+#include "ecs/components.h"
 #include "ecs/registry.h"
 #include "game/action.h"
 #include "game/equip_slot.h"
@@ -119,9 +121,25 @@ struct BodySegment {
     std::uint8_t zero = 0;
 };
 
-std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
-                                  vec3 bodyHalf, float totalKg,
-                                  const GravityFrame& gf, vec3 look);
+struct FormBodyRow {
+    BodyScale scale;
+    // Масса целого тела: оторванная часть весит свою долю от неё, а не от суммы оставшихся звеньев
+    float kg = 0.0f;
+    vec3 colour{};
+    std::uint32_t lookSeed = 0;
+    FormId form = FormId::Humanoid;
+    std::uint8_t top = 0;
+    std::uint8_t zero = 0;
+    std::uint8_t silhouette = kNoSilhouette;
+    std::uint8_t sex = 0;
+    std::uint8_t age = 0;
+    std::uint8_t faction = 0;
+};
+
+// Без root части встают по at[сегмент], nullptr — части нет; с root at не читается: вся форма в позе покоя rest
+Entity spawn_form_segments(Registry& reg, LayerId layer, const FormBodyRow& body,
+                           std::span<const BodyState* const> at, Entity root = entt::null,
+                           const BodyFrame& rest = {});
 
 bool root_take_segment(Registry& reg, Entity root);
 
@@ -144,3 +162,4 @@ std::uint32_t drop_carried(Registry& reg, Entity carrier, const vec3& forward,
 }
 
 GIGA_ROW_BYTES(giga::game::BodySegment, 8 + 4 + 2 + 1 + 1);
+GIGA_ROW_BYTES(giga::game::FormBodyRow, 8 + 4 + 12 + 4 + 2 + 1 + 1 + 4);
