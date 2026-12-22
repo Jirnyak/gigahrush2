@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "core/math.h"
+#include "core/row_law.h"
 #include "ecs/registry.h"
 #include "game/action.h"
 #include "game/equip_slot.h"
@@ -110,7 +111,12 @@ struct BodyPlan {
 };
 
 struct BodySegment {
-    std::uint8_t mat = 0;
+    BodyScale scale;
+    // Масса целого тела, а не звена: взятая за массу звена, она утяжелит его в 1/massFrac раз
+    float kg = 0.0f;
+    FormId form = FormId::Humanoid;
+    std::uint8_t seg = 0;
+    std::uint8_t zero = 0;
 };
 
 std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
@@ -136,3 +142,5 @@ std::uint32_t drop_carried(Registry& reg, Entity carrier, const vec3& forward,
 
 
 }
+
+GIGA_ROW_BYTES(giga::game::BodySegment, 8 + 4 + 2 + 1 + 1);

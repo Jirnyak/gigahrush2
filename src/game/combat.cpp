@@ -151,7 +151,8 @@ float proj_kg(std::uint8_t prop) {
 CellType thing_material(const Registry& reg, Entity e, Entity owner) {
     if (const PropOf* po = reg.try_get<const PropOf>(e); po != nullptr && prop_valid(po->id))
         return static_cast<CellType>(prop_def(po->id).matId);
-    if (const BodySegment* bs = reg.try_get<const BodySegment>(e)) return bs->mat;
+    if (const BodySegment* bs = reg.try_get<const BodySegment>(e))
+        return kFormSegs[form_def(bs->form).first + bs->seg].matId;
     if (const BodyPlan* plan = reg.try_get<const BodyPlan>(owner)) {
         const FormDef& def = form_def(plan->form);
         if (def.count > 0) return kFormSegs[def.first].matId;
@@ -440,6 +441,9 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
             const vec3 bodyHalf = reg.all_of<AABB>(e)
                                       ? reg.get<AABB>(e).half
                                       : vec3{0.4f, 0.4f, 0.9f};
+            if (auto* rend = reg.try_get<Renderable>(e)) {
+                rend->color = vec3{rend->color.x * 0.35f, rend->color.y * 0.35f, rend->color.z * 0.40f};
+            }
             {
                 const Mass* own = reg.try_get<const Mass>(e);
                 // Звенья весят тело без ноши: ноша умершего легла в сумку трупа и весит как её содержимое
@@ -456,9 +460,6 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                                     lk ? lk->dir : vec3{0.0f, 0.0f, 0.0f});
                 // Масса тела разошлась по звеньям: оставшись на корне, она спорила бы с массой его звена
                 reg.remove<Mass>(e);
-            }
-            if (auto* rend = reg.try_get<Renderable>(e)) {
-                rend->color = vec3{rend->color.x * 0.35f, rend->color.y * 0.35f, rend->color.z * 0.40f};
             }
 
             Corpse corpse;

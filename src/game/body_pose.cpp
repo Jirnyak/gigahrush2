@@ -380,8 +380,12 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
     PartPose pose[kMaxFormSegs];
     const BodyScale scale = body_scale(gf, bodyHalf);
     form_rest_pose(form, scale, body_frame(gf, look), basePos, pose);
-    auto attach = [&](Entity e, const FormSegDef& sd, const PartPose& pp,
-                      float kg) {
+    auto attach = [&](Entity e, std::uint16_t i) {
+        const FormSegDef& sd = kFormSegs[def.first + i];
+        const PartPose& pp = pose[i];
+        const float kg = totalKg * sd.massFrac;
+        reg.emplace_or_replace<BodySegment>(
+            e, BodySegment{scale, totalKg, form, static_cast<std::uint8_t>(i), 0u});
         reg.emplace_or_replace<AABB>(e, AABB{pp.half});
         const float hardness = static_cast<float>(material_hardness(sd.matId));
         const float restitution = restitution_from_hardness(hardness);
@@ -396,8 +400,7 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
     // Сегмент 0 — САМ корень: на нём лут, интеракция и сейв-идентичность.
     // Корень остаётся на месте живого тела (поза кладёт его в rootPos).
     Entity made[kMaxFormSegs];
-    attach(root, kFormSegs[def.first], pose[0],
-           totalKg * kFormSegs[def.first].massFrac);
+    attach(root, 0);
     made[0] = root;
 
     std::uint32_t n = 0;
@@ -411,8 +414,7 @@ std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
         // и возраст палитры (рендер связи сегмента с корнем не видит).
         if (silFirst != kMeshNone) reg.emplace<Appearance>(seg, bodyLook);
         reg.emplace<DynamicBodyTag>(seg);
-        reg.emplace<BodySegment>(seg, BodySegment{sd.matId});
-        attach(seg, sd, pose[i], totalKg * sd.massFrac);
+        attach(seg, i);
         made[i] = seg;
         ++n;
 
@@ -619,6 +621,10 @@ bool root_take_segment(Registry& reg, Entity root) {
         reg.emplace_or_replace<ContactForm>(root, *form);
     else
         reg.remove<ContactForm>(root);
+    if (const BodySegment* seg = reg.try_get<const BodySegment>(heir))
+        reg.emplace_or_replace<BodySegment>(root, *seg);
+    else
+        reg.remove<BodySegment>(root);
     if (const Renderable* look = reg.try_get<const Renderable>(heir))
         reg.emplace_or_replace<Renderable>(root, *look);
     for (auto [l, jl] : reg.view<JointLink>().each()) {
