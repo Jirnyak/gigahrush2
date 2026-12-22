@@ -174,12 +174,10 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
     if (mode == PropFallMode::RagdollRoll) {
         reg.emplace_or_replace<Velocity>(prop, Velocity{safeImpulse});
     } else {
+        // Без толчка опоры срыв скорости не даёт: выдуманная скорость вбивает стоящую вещь в пол в тик срыва
         const float iLen = length(safeImpulse);
-        const vec3 down =
-            (std::isfinite(iLen) && iLen > 1e-6f)
-                ? safeImpulse * (kSimpleFallPush / iLen)
-                : gravity_up_or_z(world) * (-kSimpleFallPush);
-        reg.emplace_or_replace<Velocity>(prop, Velocity{down});
+        reg.emplace_or_replace<Velocity>(
+            prop, Velocity{iLen > 1e-6f ? safeImpulse * (kSimpleFallPush / iLen) : vec3{}});
     }
     const Mass* row = reg.try_get<const Mass>(prop);
     attach_prop_form(reg, prop, half, matId, mode == PropFallMode::RagdollRoll,
@@ -206,8 +204,6 @@ void prop_detach(Registry& reg, Entity prop, EventBus& bus,
     const vec3 pos = reg.all_of<Transform>(prop)
                          ? reg.get<Transform>(prop).pos
                          : vec3{};
-    // Нулевой импульс: детач без удара (restore, закон 3) — тело просто
-    // ложится физикой; ветки внутри честно берут свой запасной вектор.
     detach_single_prop(reg, prop, mode, vec3{}, pos, bus, bursts,
                        seed, nullptr, nullptr);
 }

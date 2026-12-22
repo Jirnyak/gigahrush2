@@ -1136,8 +1136,13 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                                                   : vec3{0.0f, 0.0f, 0.0f},
                             sr, c.n, muPair});
                     if (vn >= 0.0f) continue;
-                    if (-vn > kBounceMinV)
-                        impact_note_matter(reg, e, -vn, c.mat, tr.pos + rc);
+                    if (-vn > kBounceMinV) {
+                        // Бьёт приведённая масса точки касания, как в импульсе решателя, а не вся масса со скоростью угла
+                        const vec3 lever = cross(rc, c.n);
+                        const float kn = rb.invMass + rb.invInertia * dot(lever, lever);
+                        const float whole = kn > 1e-9f ? std::sqrt(rb.invMass / kn) : 1.0f;
+                        impact_note_matter(reg, e, -vn * whole, c.mat, tr.pos + rc);
+                    }
 
                     const float ePair = pair_restitution(
                         rb.restitution, restitution_from_hardness(surfH));
