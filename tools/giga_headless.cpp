@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <vector>
 
@@ -13,6 +14,17 @@
 using namespace giga;
 
 namespace {
+
+struct Scene {
+    int floor;
+    int ticks;
+    std::uint32_t seed;
+};
+
+constexpr Scene kScenes[] = {
+    {6, 1000, 1337}, {4, 1000, 5357}, {0, 1000, 1337},  {5, 1000, 77},
+    {20, 1000, 4242}, {6, 1000, 9001}, {6, 1000, 5357},
+};
 
 std::vector<std::uint8_t> floor_record(game::Core& core, const char* when) {
     game::core_floor_fold(core, false);
@@ -61,6 +73,10 @@ bool same_record(const std::vector<std::uint8_t>& a, const std::vector<std::uint
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc > 1 && std::strcmp(argv[1], "--scenes") == 0) {
+        for (const Scene& s : kScenes) std::printf("%d %d %u\n", s.floor, s.ticks, s.seed);
+        return 0;
+    }
     const int floor = argc > 1 ? std::atoi(argv[1]) : 0;
     const long long ticks = argc > 2 ? std::atoll(argv[2]) : 1280;
     const std::uint32_t seed =
