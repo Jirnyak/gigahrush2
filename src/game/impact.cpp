@@ -41,13 +41,6 @@ Entity impact_root(const Registry& reg, Entity e) {
     return reg.valid(top) ? top : e;
 }
 
-float impact_kg(const Registry& reg, Entity e) {
-    if (const Mass* m = reg.try_get<const Mass>(e)) return m->kg;
-    if (const RigidBody* rb = reg.try_get<const RigidBody>(e))
-        return rb->invMass > 0.0f ? 1.0f / rb->invMass : 0.0f;
-    return 0.0f;
-}
-
 // добротность Q = 1/loss >= 50 (loss <= 0.02) и c >= 4000 м/с — звонкий металл/стекло/фарфор ≤ 1 кг
 constexpr std::uint32_t kDecoyMaxMassG = 1000u;
 constexpr float kDecoyMinSoundMps = 4000.0f;
@@ -73,12 +66,10 @@ float impact_energy(const Registry& reg, Entity e) {
     const Impact& im = reg.get<const Impact>(e);
     if (im.mat >= kMaterialStepCount || impact_sound_row(reg, e, im.mat) == SoundRow::Count)
         return 0.0f;
-    const float kg = impact_kg(reg, e);
-    if (!(kg > 0.0f)) return 0.0f;
-    const float v = reg.any_of<NpcRef, MobRef>(e)
+    const float v = reg.any_of<NpcRef, MobRef>(e) && !reg.all_of<Corpse>(e)
                         ? std::max(0.0f, im.matSpeed - kImpactFreeSpeed)
                         : im.matSpeed;
-    return 0.5f * kg * v * v;
+    return 0.5f * im.matKg * v * v;
 }
 
 std::uint32_t impact_sound(Registry& reg, NoiseField& noise,
@@ -133,6 +124,7 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
 
     for (Entity e : reports) {
         const float speed = reg.get<const Impact>(e).speed;
+        const float kg = reg.get<const Impact>(e).kg;
         // Consume the report unconditionally — a free landing must not linger
         // and stack with next tick's.
         reg.remove<Impact>(e);
@@ -142,8 +134,6 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
             if (const PropOf* po = reg.try_get<const PropOf>(e);
                 po && prop_valid(po->id) && !reg.all_of<ChargeArmed>(e)) {
                 const PropDef& pd = prop_def(po->id);
-                const Mass* pm = reg.try_get<const Mass>(e);
-                const float kg = pm != nullptr ? pm->kg : static_cast<float>(pd.massG) * 1e-3f;
                 const std::uint32_t h = static_cast<std::uint32_t>(
                     entt::to_integral(e)) ^ std::bit_cast<std::uint32_t>(speed);
                 if (carve_roll(carve_hash(h, pd.matId, 0u),
@@ -159,10 +149,7 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
         }
         const float eff = speed - kImpactFreeSpeed;
         if (!(eff > 0.0f)) continue;
-        const Mass* m = reg.try_get<const Mass>(e);
-        if (m == nullptr || !std::isfinite(m->kg) || !(m->kg > 0.0f)) continue;
-
-        const std::int16_t dmg = hp_of_energy(0.5f * m->kg * eff * eff);
+        const std::int16_t dmg = hp_of_energy(0.5f * kg * eff * eff);
         if (dmg <= 0) continue;
         const DamageResult r = apply_damage(
             reg, pool, e, dmg, DamageChannel::Kinetic, kWorldActor, nullptr,

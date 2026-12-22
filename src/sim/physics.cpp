@@ -535,7 +535,7 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                     vec3 at = tr.pos;
                     const CellType mat =
                         struck_atom(w, tr.pos, half, struckAxis, struckSign, at);
-                    impact_note_matter(reg, e, killed, mat, at);
+                    impact_note_matter(reg, e, killed, kg, mat, at);
                 }
             }
             for (int c = 0; c < 3; ++c)

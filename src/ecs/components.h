@@ -31,7 +31,9 @@ struct Mass {
 
 struct Impact {
     float speed = 0.0f;
+    float kg = 0.0f;
     float matSpeed = 0.0f;
+    float matKg = 0.0f;
     vec3 at{0, 0, 0};
     CellType mat = kCellAir;
 };

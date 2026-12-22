@@ -36,17 +36,22 @@ inline constexpr float kContactSkin = 0.01f;
 // На порядок выше прироста падения за тик (9.8·0.008 ≈ 0.08 м/с): гасит дребезг, не удары
 inline constexpr float kBounceMinV = 0.8f;
 
-inline void impact_note(Registry& reg, Entity e, float speed) {
+// kg — масса, которая ударила: приведённая масса пары в точке касания, у мира — самого тела
+inline void impact_note(Registry& reg, Entity e, float speed, float kg) {
     Impact& im = reg.get_or_emplace<Impact>(e);
-    if (speed > im.speed) im.speed = speed;
+    if (kg * speed * speed > im.kg * im.speed * im.speed) {
+        im.speed = speed;
+        im.kg = kg;
+    }
 }
 
-inline void impact_note_matter(Registry& reg, Entity e, float speed, CellType mat,
+inline void impact_note_matter(Registry& reg, Entity e, float speed, float kg, CellType mat,
                                const vec3& at) {
-    Impact& im = reg.get_or_emplace<Impact>(e);
-    if (speed > im.speed) im.speed = speed;
-    if (speed > im.matSpeed) {
+    impact_note(reg, e, speed, kg);
+    Impact& im = reg.get<Impact>(e);
+    if (kg * speed * speed > im.matKg * im.matSpeed * im.matSpeed) {
         im.matSpeed = speed;
+        im.matKg = kg;
         im.mat = mat;
         im.at = at;
     }

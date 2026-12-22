@@ -544,8 +544,16 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                         rB, n, mu});
                 if (vn >= 0.0f) continue;
                 if (-vn > kBounceMinV) {
-                    impact_note(reg, ea, -vn);
-                    impact_note(reg, eb, -vn);
+                    // Спящая сторона в этот шаг неподвижна, как в импульсе ниже: её подвижность в массу удара не входит
+                    const vec3 xA = cross(rcA, n);
+                    const vec3 xB = cross(rcB, n);
+                    const float kn =
+                        (rbA.asleep ? 0.0f : rbA.invMass + rbA.invInertia * dot(xA, xA)) +
+                        (rbB.asleep ? 0.0f : rbB.invMass + rbB.invInertia * dot(xB, xB));
+                    if (kn > 1e-9f) {
+                        impact_note(reg, ea, -vn, 1.0f / kn);
+                        impact_note(reg, eb, -vn, 1.0f / kn);
+                    }
                 }
                 const float e_ =
                     (-vn > kBounceMinV)
@@ -641,10 +649,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 const vec3 vpP = vP.v + cross(rb.w, rcP);
                 const float vn = dot(vG.v - vpP, n);
                 if (vn >= 0.0f) continue;
-                if (-vn > kBounceMinV) {
-                    impact_note(reg, ep, -vn);
-                    impact_note(reg, eg, -vn);
-                }
                 // Плоть агента: мягкая (почти не отдаёт) и цепкая. Вывод: у
                 // мяса нет упругого звона, а хват — это одежда и кожа.
                 constexpr float kFleshRestitution = 0.05f;
@@ -656,6 +660,10 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 const float kP = rb.invMass + rb.invInertia * dot(rxP, rxP);
                 const float denom = kP + invMassG;
                 if (denom < 1e-9f) continue;
+                if (-vn > kBounceMinV) {
+                    impact_note(reg, ep, -vn, 1.0f / denom);
+                    impact_note(reg, eg, -vn, 1.0f / denom);
+                }
                 const float jn = -(1.0f + e_) * vn / denom;
                 vP.v += n * (-jn * rb.invMass);
                 rb.w += cross(rcP, n * (-jn)) * rb.invInertia;
@@ -1140,8 +1148,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                         // Бьёт приведённая масса точки касания, как в импульсе решателя, а не вся масса со скоростью угла
                         const vec3 lever = cross(rc, c.n);
                         const float kn = rb.invMass + rb.invInertia * dot(lever, lever);
-                        const float whole = kn > 1e-9f ? std::sqrt(rb.invMass / kn) : 1.0f;
-                        impact_note_matter(reg, e, -vn * whole, c.mat, tr.pos + rc);
+                        if (kn > 1e-9f)
+                            impact_note_matter(reg, e, -vn, 1.0f / kn, c.mat, tr.pos + rc);
                     }
 
                     const float ePair = pair_restitution(
