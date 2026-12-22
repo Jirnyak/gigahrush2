@@ -1,22 +1,26 @@
 #!/usr/bin/env python3
 """Отметка зелёной полной проверки (AGENTS.md, раздел 5).
 
-Полная сборка и полный ctest идут на чистой копии HEAD в отдельном каталоге вне папки проекта:
+Полная сборка и полный ctest идут на чистой копии дерева в отдельном каталоге вне папки проекта:
 чужие незакоммиченные правки и чужие каталоги сборки в проверку не попадают. При успехе в файл
-отметок в каталоге git дописывается хеш дерева HEAD; сторож tools/git_tree_guard.py пускает
-`git push` только для отмеченного дерева (пачка из одних `.md` отметки не требует).
+отметок в каталоге git дописывается хеш проверенного дерева; сторож tools/git_tree_guard.py
+пускает `git push` только для отмеченного дерева (пачка из одних `.md` отметки не требует).
 
-  python3 tools/green_stamp.py            проверить HEAD и поставить отметку
-  python3 tools/green_stamp.py --status   есть ли отметка у HEAD
-  python3 tools/green_stamp.py --force    проверить заново, даже если отметка есть
+  python3 tools/green_stamp.py              проверить HEAD и поставить отметку
+  python3 tools/green_stamp.py -- <пути>    проверить срез до коммита: HEAD плюс названные файлы
+        рабочей папки (пути от корня; удалённый файл тоже называют, у переименования — оба
+        пути). Отметку получает это дерево: коммит тех же файлов на той же голове уже отмечен
+  python3 tools/green_stamp.py --status     есть ли отметка у HEAD и пройдёт ли пуш
+  python3 tools/green_stamp.py --force      проверить заново, даже если отметка есть
   python3 tools/green_stamp.py --mark-built
         отметить HEAD без своей сборки: только сразу после зелёной полной сборки и ctest этого
         же дерева (так делает tools\\win\\green.bat после build.bat); при несохранённых правках
         отслеживаемых файлов отметка не ставится
 
+Дерево закрепляется, когда подошла очередь: чужой коммит во время проверки её не отменяет.
 Копия и каталог сборки живут в ~/.cache/giga-green/<имя>-<хеш пути>/ и переиспользуются:
-переписываются только изменившиеся файлы, сборка идёт инкрементно. Предупреждение компилятора
-в этой сборке — провал: закон «ноль предупреждений».
+переписываются только изменившиеся файлы, сборка идёт инкрементно. Копия одна, второй запуск
+ждёт первого. Предупреждение компилятора в этой сборке — ошибка: закон «ноль предупреждений».
 """
 import hashlib
 import io
@@ -33,12 +37,12 @@ sys.path.insert(0, HERE)
 import git_tree_guard as guard  # noqa: E402
 
 REPO = guard.GUARD_ROOT
-LOCK_STALE_SEC = 2 * 3600
+QUEUE_WAIT_SEC = 20 * 60
 KEEP_STAMPS = 50
 
 
-def git(*args, binary=False):
-    out = subprocess.run(["git", "-C", REPO] + list(args), capture_output=True)
+def git(*args, binary=False, env=None):
+    out = subprocess.run(["git", "-C", REPO] + list(args), capture_output=True, env=env)
     if out.returncode != 0:
         sys.exit("green_stamp: git %s: %s" % (" ".join(args), out.stderr.decode("utf-8", "replace").strip()))
     return out.stdout if binary else out.stdout.decode("utf-8").strip()
@@ -55,10 +59,38 @@ def jobs():
     return max(2, (os.cpu_count() or 4) // 2)
 
 
-def tree_listing():
-    """Путь -> (режим, хеш блоба) для HEAD."""
+def drop(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
+def scratch_index(cache, head):
+    """Временный индекс с деревом коммита head: общий индекс папки не трогается."""
+    index = os.path.join(cache, "index.%d" % os.getpid())
+    env = dict(os.environ, GIT_INDEX_FILE=index)
+    git("read-tree", head, env=env)
+    return index, env
+
+
+def pin(cache, paths):
+    """Закрепить, что проверяем: коммит HEAD и дерево — его собственное или с названными путями."""
+    head = git("rev-parse", "HEAD")
+    if not paths:
+        return head, git("rev-parse", head + "^{tree}")
+    index, env = scratch_index(cache, head)
+    try:
+        git("add", "--", *paths, env=env)
+        return head, git("write-tree", env=env)
+    finally:
+        drop(index)
+
+
+def tree_listing(tree):
+    """Путь -> (режим, хеш блоба) для дерева."""
     out = {}
-    for row in git("ls-tree", "-r", "-z", "HEAD", binary=True).split(b"\0"):
+    for row in git("ls-tree", "-r", "-z", tree, binary=True).split(b"\0"):
         if not row:
             continue
         meta, path = row.split(b"\t", 1)
@@ -67,12 +99,12 @@ def tree_listing():
     return out
 
 
-def extract(paths, dest):
-    """Выписать файлы HEAD в dest; время правки — сейчас, чтобы сборка их увидела."""
+def extract(tree, paths, dest):
+    """Выписать файлы дерева в dest; время правки — сейчас, чтобы сборка их увидела."""
     now = time.time()
     chunks = [paths[i:i + 200] for i in range(0, len(paths), 200)] if paths is not None else [None]
     for chunk in chunks:
-        data = git("archive", "HEAD", *(["--"] + chunk if chunk else []), binary=True)
+        data = git("archive", tree, *(["--"] + chunk if chunk else []), binary=True)
         with tarfile.open(fileobj=io.BytesIO(data)) as tar:
             members = tar.getmembers()
             try:
@@ -85,10 +117,10 @@ def extract(paths, dest):
                 os.utime(target, (now, now))
 
 
-def sync(cache):
+def sync(cache, tree):
     src = os.path.join(cache, "src")
     manifest_path = os.path.join(cache, "manifest.json")
-    new = tree_listing()
+    new = tree_listing(tree)
     old = {}
     if os.path.isdir(src) and os.path.exists(manifest_path):
         try:
@@ -99,30 +131,53 @@ def sync(cache):
         shutil.rmtree(src, ignore_errors=True)
         shutil.rmtree(os.path.join(cache, "build"), ignore_errors=True)
         os.makedirs(src)
-        extract(None, src)
+        extract(tree, None, src)
         changed, removed = len(new), 0
     else:
         stale = [p for p in old if p not in new]
         for p in stale:
-            try:
-                os.remove(os.path.join(src, p))
-            except OSError:
-                pass
+            drop(os.path.join(src, p))
         fresh = [p for p, v in new.items() if old.get(p) != v or not os.path.lexists(os.path.join(src, p))]
         if fresh:
-            extract(fresh, src)
+            extract(tree, fresh, src)
         changed, removed = len(fresh), len(stale)
     json.dump(new, open(manifest_path, "w", encoding="utf-8"))
     return src, changed, removed
 
 
-def run(step, cmd, log, cwd=None):
+def acquire(path, wait_sec):
+    """Встать в очередь к копии. Замок — захват файла: ОС снимает его сама, когда процесс умер."""
+    handle = open(path, "a+")
+    started, told = time.time(), False
+    while True:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return handle
+        except OSError:
+            pass
+        if time.time() - started > wait_sec:
+            handle.close()
+            return None
+        if not told:
+            print("green_stamp: копию занимает другая сессия — жду очереди (до %d мин)" % (wait_sec // 60),
+                  flush=True)
+            told = True
+        time.sleep(3)
+
+
+def run(step, cmd, log, env=None):
     print("green_stamp: %s" % step, flush=True)
     started = time.time()
     with open(log, "a", encoding="utf-8") as f:
         f.write("\n##### %s: %s\n" % (step, " ".join(cmd)))
         f.flush()
-        code = subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, cwd=cwd).returncode
+        code = subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, env=env).returncode
     print("green_stamp:   %s, %d с" % ("готово" if code == 0 else "ПРОВАЛ (код %d)" % code,
                                        time.time() - started), flush=True)
     return code
@@ -136,90 +191,112 @@ def write_stamp(stamps, tree, commit, how):
     open(stamps, "w", encoding="utf-8").write("\n".join(lines[-KEEP_STAMPS:]) + "\n")
 
 
-def tail(log, lines=40):
+def failed(step, log, lines=40):
     text = open(log, encoding="utf-8", errors="replace").read().split("\n")
     print("\n".join(text[-lines:]))
+    print("green_stamp: ПРОВАЛ на шаге «%s»; журнал: %s" % (step, log))
+    return 1
+
+
+def check(cache, head, tree, what):
+    """Сборка и гейты копии дерева tree; 0 — зелёное."""
+    log = os.path.join(cache, "last.log")
+    open(log, "w").close()
+    src, changed, removed = sync(cache, tree)
+    print("green_stamp: копия %s — обновлено файлов %d, убрано %d" % (what, changed, removed), flush=True)
+    build = os.path.join(cache, "build")
+
+    # Гейт потолков сверяет копию с HEAD через git папки: первым, пока HEAD тот же, что закреплён.
+    index, env = scratch_index(cache, head)
+    env.update(GIT_DIR=git("rev-parse", "--absolute-git-dir"), GIT_WORK_TREE=src)
+    step = "гейт ceilings: копия против HEAD"
+    try:
+        code = run(step, ["cmake", "-DGIGA_ROOT=" + src, "-P",
+                          os.path.join(src, "tools", "check_ceilings.cmake")], log, env)
+    finally:
+        drop(index)
+    if code != 0:
+        return failed(step, log)
+    if git("rev-parse", "HEAD") != head:
+        print("green_stamp: HEAD сменился за секунды гейта потолков, а он сверяет копию с HEAD — запусти снова")
+        return 1
+
+    configure = ["cmake", "-S", src, "-B", build, "-DCMAKE_BUILD_TYPE=Release",
+                 "-DCMAKE_COMPILE_WARNING_AS_ERROR=ON"]
+    if os.name == "nt":
+        configure += ["-G", "Ninja"]
+    for step, cmd in (("конфигурация", configure),
+                      ("сборка", ["cmake", "--build", build, "-j", str(jobs())])):
+        if run(step, cmd, log) != 0:
+            return failed(step, log)
+    warnings = [l for l in open(log, encoding="utf-8", errors="replace") if "warning:" in l or "warning C" in l]
+    if warnings:
+        # Не компилятор (линкер, шейдер, генератор): готовый выход повторно не строится и молчит.
+        shutil.rmtree(build, ignore_errors=True)
+        print("".join(warnings[:20]))
+        print("green_stamp: ПРОВАЛ — предупреждений %d; каталог сборки копии снесён, чтобы повторный "
+              "прогон их не пропустил; журнал: %s" % (len(warnings), log))
+        return 1
+    step = "гейты и тесты"
+    if run(step, ["ctest", "--test-dir", build, "-j", "4", "--output-on-failure",
+                  "--no-tests=error", "-E", "ceilings"], log) != 0:
+        return failed(step, log)
+    return 0
 
 
 def main():
-    tree = git("rev-parse", "HEAD^{tree}")
-    commit = git("rev-parse", "--short", "HEAD")
-    stamps = guard.stamp_path(REPO)
-    have = guard.stamped_trees(REPO)
-    if "--status" in sys.argv:
-        print("green_stamp: у HEAD %s отметка %s" % (commit, "есть" if tree in have else "НЕТ"))
-        return 0 if tree in have else 1
-    if tree in have and "--force" not in sys.argv:
-        print("green_stamp: у HEAD %s отметка уже есть" % commit)
-        return 0
-    if "--mark-built" in sys.argv:
-        dirty = git("status", "--porcelain", "--untracked-files=no")
-        if dirty:
-            print("green_stamp: отметка НЕ поставлена — отслеживаемые файлы отличаются от HEAD %s:" % commit)
-            print("\n".join(dirty.split("\n")[:10]))
-            print("green_stamp: закоммить срез и собери это дерево заново")
-            return 1
-        write_stamp(stamps, tree, commit, "built")
-        print("green_stamp: отметка поставлена для HEAD %s (собрано и проверено вызывающим)" % commit)
-        return 0
-
+    args = sys.argv[1:]
+    cut = args.index("--") if "--" in args else len(args)
+    flags, paths = set(args[:cut]), args[cut + 1:]
     key = hashlib.sha1(REPO.encode("utf-8")).hexdigest()[:8]
     cache = os.path.join(os.path.expanduser("~"), ".cache", "giga-green",
                          "%s-%s" % (os.path.basename(REPO), key))
     os.makedirs(cache, exist_ok=True)
-    lock = os.path.join(cache, "lock")
-    try:
-        os.mkdir(lock)
-    except FileExistsError:
-        if time.time() - os.path.getmtime(lock) < LOCK_STALE_SEC:
-            print("green_stamp: проверку уже ведёт другая сессия (%s). Дождись её и запусти снова." % lock)
-            return 4
-        os.utime(lock, None)
-    try:
-        log = os.path.join(cache, "last.log")
-        open(log, "w").close()
-        src, changed, removed = sync(cache)
-        print("green_stamp: копия HEAD %s — обновлено файлов %d, убрано %d" % (commit, changed, removed), flush=True)
-        build = os.path.join(cache, "build")
-        configure = ["cmake", "-S", src, "-B", build, "-DCMAKE_BUILD_TYPE=Release"]
-        if os.name == "nt":
-            configure += ["-G", "Ninja"]
-        steps = [
-            ("конфигурация", configure, None),
-            ("сборка", ["cmake", "--build", build, "-j", str(jobs())], None),
-        ]
-        for step, cmd, cwd in steps:
-            if run(step, cmd, log, cwd) != 0:
-                tail(log)
-                print("green_stamp: ПРОВАЛ на шаге «%s»; журнал: %s" % (step, log))
-                return 1
-        warnings = [l for l in open(log, encoding="utf-8", errors="replace") if "warning:" in l or "warning C" in l]
-        if warnings:
-            print("".join(warnings[:20]))
-            print("green_stamp: ПРОВАЛ — предупреждений компилятора %d; журнал: %s" % (len(warnings), log))
+
+    head, tree = pin(cache, paths)
+    what = "HEAD %s" % head[:9] + (" + срез (%d путей)" % len(paths) if paths else "")
+    stamps = guard.stamp_path(REPO)
+    have = guard.stamped_trees(REPO)
+    if "--status" in flags:
+        push = "" if paths else "; пуш %s" % ("пройдёт" if guard.push_blocked(REPO) is None else "получит отказ")
+        print("green_stamp: у %s отметка %s%s" % (what, "есть" if tree in have else "НЕТ", push))
+        return 0 if tree in have else 1
+    if tree in have and "--force" not in flags:
+        print("green_stamp: у %s отметка уже есть" % what)
+        return 0
+    if "--mark-built" in flags:
+        if paths:
+            print("green_stamp: --mark-built отмечает HEAD, путей не принимает")
             return 1
-        checks = [
-            ("гейты и тесты", ["ctest", "--test-dir", build, "-j", "4", "--output-on-failure",
-                               "--no-tests=error", "-E", "ceilings"], None),
-            ("гейт ceilings по настоящему дереву", ["cmake", "-DGIGA_ROOT=" + REPO, "-P",
-                                                   os.path.join(REPO, "tools", "check_ceilings.cmake")], None),
-        ]
-        for step, cmd, cwd in checks:
-            if run(step, cmd, log, cwd) != 0:
-                tail(log)
-                print("green_stamp: ПРОВАЛ на шаге «%s»; журнал: %s" % (step, log))
-                return 1
-        if git("rev-parse", "HEAD^{tree}") != tree:
-            print("green_stamp: HEAD сменился за время проверки — отметка не поставлена, запусти снова")
+        dirty = git("status", "--porcelain", "--untracked-files=no")
+        if dirty:
+            print("green_stamp: отметка НЕ поставлена — отслеживаемые файлы отличаются от %s:" % what)
+            print("\n".join(dirty.split("\n")[:10]))
+            print("green_stamp: закоммить срез и собери это дерево заново")
             return 1
-        write_stamp(stamps, tree, commit, "copy")
-        print("green_stamp: ЗЕЛЁНЫЙ — отметка поставлена для HEAD %s (дерево %s)" % (commit, tree[:12]))
+        write_stamp(stamps, tree, head[:9], "built")
+        print("green_stamp: отметка поставлена для %s (собрано и проверено вызывающим)" % what)
+        return 0
+
+    queue = acquire(os.path.join(cache, "queue.lock"), QUEUE_WAIT_SEC)
+    if queue is None:
+        print("green_stamp: очередь к копии не освободилась за %d мин — запусти снова" % (QUEUE_WAIT_SEC // 60))
+        return 4
+    try:
+        head, tree = pin(cache, paths)
+        what = "HEAD %s" % head[:9] + (" + срез (%d путей)" % len(paths) if paths else "")
+        if tree in guard.stamped_trees(REPO) and "--force" not in flags:
+            print("green_stamp: у %s отметка уже есть — её поставили, пока шла очередь" % what)
+            return 0
+        if check(cache, head, tree, what) != 0:
+            return 1
+        write_stamp(stamps, tree, head[:9], "slice" if paths else "copy")
+        print("green_stamp: ЗЕЛЁНЫЙ — отметка поставлена для %s (дерево %s)" % (what, tree[:12]))
+        if paths:
+            print("green_stamp: коммит этих же файлов на этой голове уже отмечен — второй прогон не нужен")
         return 0
     finally:
-        try:
-            os.rmdir(lock)
-        except OSError:
-            pass
+        queue.close()
 
 
 if __name__ == "__main__":

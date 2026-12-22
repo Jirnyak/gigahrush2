@@ -11,7 +11,9 @@
 `list` и `show`; `reset --hard`; `clean` без `-n`; `checkout`, `restore` и `rm` с путём `.`;
 `checkout -f`, `switch -f`; `pull`, `rebase` и `merge` с `--autostash`; `push` дерева без
 отметки зелёной полной проверки (её ставит tools/green_stamp.py; пачка из одних `.md` отметки
-не требует). То же правило вне исполнителя включает git-хук tools/hooks/pre-push.
+не требует); `push` в одной строке с командой, двигающей HEAD (`commit`, `pull`, `rebase` и
+родня): голову сторож судит до запуска строки. То же правило отметки вне исполнителя включает
+git-хук tools/hooks/pre-push.
 
 Разбор идёт внутрь `sh -c`, `eval`, `$( )` и обратных кавычек. Чего сторож не видит: команду,
 собранную переменной, и git, позванный из файла скрипта. Чужое дерево (другой репозиторий,
@@ -292,6 +294,9 @@ def only_docs(names):
 
 NO_STAMP = ("нет отметки зелёной полной проверки. Запусти `python3 tools/green_stamp.py` "
             "(на Windows — `tools\\win\\green.bat`), затем пуш; пачка из одних `.md` отметки не требует")
+HEAD_MOVERS = {"commit", "merge", "pull", "rebase", "cherry-pick", "revert", "am", "reset"}
+SAME_LINE = ("стоит в одной строке с `git %s`: сторож судит голову до запуска строки и новой головы "
+             "не видит. Пуш — отдельной командой")
 
 
 def push_blocked(folder, commit="HEAD", base=None):
@@ -345,8 +350,10 @@ def resolve(base, target):
 
 
 def first_banned(text, cwd, root=GUARD_ROOT, top_of=toplevel, dir_exists=os.path.isdir,
-                 merging_of=in_progress, push_judge=push_blocked, depth=0):
+                 merging_of=in_progress, push_judge=push_blocked, depth=0, moved=None):
     here, saved = cwd, []
+    # Команды строки, двигающие HEAD этого дерева: общий список на все вложенные разборы.
+    moved = [] if moved is None else moved
     for words in events(text):
         if words == "(":
             saved.append(here)
@@ -357,7 +364,8 @@ def first_banned(text, cwd, root=GUARD_ROOT, top_of=toplevel, dir_exists=os.path
         if depth < 4:
             for word in words:
                 for inner in substitutions(word):
-                    hit = first_banned(inner, here, root, top_of, dir_exists, merging_of, push_judge, depth + 1)
+                    hit = first_banned(inner, here, root, top_of, dir_exists, merging_of, push_judge,
+                                       depth + 1, moved)
                     if hit:
                         return hit
         i, wrapped = 0, False
@@ -387,7 +395,8 @@ def first_banned(text, cwd, root=GUARD_ROOT, top_of=toplevel, dir_exists=os.path
                     inner = words[k + 1]
                     break
         if inner is not None:
-            hit = first_banned(inner, here, root, top_of, dir_exists, merging_of, push_judge, depth + 1) if depth < 4 else None
+            hit = first_banned(inner, here, root, top_of, dir_exists, merging_of, push_judge,
+                               depth + 1, moved) if depth < 4 else None
             if hit:
                 return hit
             continue
@@ -403,9 +412,13 @@ def first_banned(text, cwd, root=GUARD_ROOT, top_of=toplevel, dir_exists=os.path
         reason = banned(words[i], words[i + 1:], words[i] == "commit" and merging_of(folder))
         if reason:
             return "git " + " ".join(words[i:]), reason, "tree"
+        if words[i] in HEAD_MOVERS:
+            moved.append(words[i])
         if words[i] == "push":
             shorts, longs, _ = split_args(words[i + 1:])
-            reason = None if "--dry-run" in longs or "n" in shorts else push_judge(folder)
+            if "--dry-run" in longs or "n" in shorts:
+                continue
+            reason = SAME_LINE % moved[0] if moved else push_judge(folder)
             if reason:
                 return "git " + " ".join(words[i:]), reason, "push"
     return None
@@ -488,6 +501,15 @@ def selftest():
         got = first_banned(line, "/r", "/r", fake_top, fake_dir, lambda folder: False, no_stamp) is not None
         if got != want:
             fails.append("%r без отметки: ждали %s" % (line, "отказ" if want else "пропуск"))
+    same_line = (("git commit -m x -- a.cpp && git push", True), ("git commit -m x -- a.cpp; git push origin main", True),
+                 ("bash -c 'git commit -m x -- a.cpp && git push'", True),
+                 ("git commit -m x -- a.cpp && bash -c 'git push'", True), ("git pull --rebase && git push", True),
+                 ("git push && git commit -m x -- a.cpp", False), ("git commit -m x -- a.cpp && git push -n", False),
+                 ("git -C /o commit -m x -- a.cpp && git push", False), ("git status && git push", False))
+    for line, want in same_line:
+        got = first_banned(line, "/r", "/r", fake_top, fake_dir, lambda folder: False, lambda folder: None) is not None
+        if got != want:
+            fails.append("%r при отметке: ждали %s" % (line, "отказ" if want else "пропуск"))
     hook = "off"
     try:
         settings = json.load(open(os.path.join(GUARD_ROOT, ".claude", "settings.json"), encoding="utf-8"))
@@ -504,7 +526,7 @@ def selftest():
     if fails:
         print("GIT_GUARD=FAIL violations=%d" % len(fails))
         return 3
-    print("GIT_GUARD=PASS cases=%d hook=%s" % (len(CASES_BANNED) + len(CASES_ALLOWED) + 8, hook))
+    print("GIT_GUARD=PASS cases=%d hook=%s" % (len(CASES_BANNED) + len(CASES_ALLOWED) + 8 + len(same_line), hook))
     return 0
 
 
