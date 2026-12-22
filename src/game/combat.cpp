@@ -750,36 +750,6 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
     return swings;
 }
 
-static float item_strike_j(ItemId it, const MeleeDef& m) {
-    const float v = proj_speed_mps(m.speedDmps);
-    return 0.5f * item_kg(it) * v * v;
-}
-
-ItemId equipped_melee(const Inventory& inv, const Equipped* eq) {
-    if (eq) {
-        ItemId best = kInvalidItem;
-        float bestJ = 0.0f;
-        for (int h = 0; h < 2; ++h) {
-            const ItemId it = equipped_hand(inv, *eq, h == 1);
-            const MeleeDef* m = melee_for_item(it);
-            if (m != nullptr && (best == kInvalidItem || item_strike_j(it, *m) > bestJ)) {
-                best = it;
-                bestJ = item_strike_j(it, *m);
-            }
-        }
-        return best;
-    }
-    ItemId best = kInvalidItem;
-    float bestJ = 0.0f;
-    for (const ItemSlot& s : inv.slots) {
-        if (s.item == kInvalidItem || s.count == 0) continue;
-        const MeleeDef* m = melee_for_item(s.item);
-        if (!m) continue;
-        if (item_strike_j(s.item, *m) > bestJ) { bestJ = item_strike_j(s.item, *m); best = s.item; }
-    }
-    return best;
-}
-
 static void spawn_projectile_dir(Registry& reg, const MacroGrid& grid, LayerId layer,
                                  const vec3& from, const vec3& dir, float kg,
                                  float speedMps, Entity source, ActionId action,
@@ -1441,22 +1411,6 @@ bool gun_loaded(const Inventory& inv, ItemId gun) {
     if (def == nullptr || ranged_is_thrown(gun)) return false;
     const int at = gun_slot_of(inv, gun);
     return (at >= 0 && charge_of(inv.slots[at]) > 0) || ammo_for(inv, *def);
-}
-
-ItemId loaded_gun(const Inventory& inv, const Equipped* eq) {
-    if (eq == nullptr) {
-        const ItemId gun = equipped_ranged(inv, nullptr);
-        return gun_loaded(inv, gun) ? gun : kInvalidItem;
-    }
-    for (int h = 0; h < 2; ++h) {
-        const int at = equipped_index(inv, *eq, hand_slot(h == 1));
-        if (at < 0) continue;
-        const ItemId gun = inv.slots[at].item;
-        const RangedDef* def = ranged_for_item(gun);
-        if (def == nullptr || ranged_is_thrown(gun)) continue;
-        if (charge_of(inv.slots[at]) > 0 || ammo_for(inv, *def)) return gun;
-    }
-    return kInvalidItem;
 }
 
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, LayerId layer,

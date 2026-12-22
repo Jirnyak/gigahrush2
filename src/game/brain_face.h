@@ -54,6 +54,7 @@ struct BrainBody {
     std::uint32_t rooms = 0;
     RoomId zone = kNoRoom;
     RoomId room = kNoRoom;
+    std::uint8_t tier = 0;
     bool map = false;
     bool rooted = false;
 };
@@ -64,14 +65,14 @@ struct BrainSensed {
     vec3 heardSource{0.0f, 0.0f, 0.0f};
     vec3 hitFrom{0.0f, 0.0f, 0.0f};
     float foeDist = -1.0f;
-    float foePower = 0.0f;
     float heardPathM = 0.0f;
     std::uint32_t age = kBrainNever;
     std::uint32_t hitAge = kBrainNever;
+    std::uint32_t foeValue = 0;
+    std::uint8_t foeTier = 0;
     std::uint8_t heardDb = 0;
     std::uint8_t foes = 0;
     bool foe = false;
-    bool foeLive = false;
     bool foeBeast = false;
     bool blind = false;
 };

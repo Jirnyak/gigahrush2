@@ -461,6 +461,7 @@ void step_brains(Core& c) {
                  f.bus,
                  f.tally.serve,
                  f.nav.zones(),
+                 f.place,
                  w.grid(),
                  &w.gravity(),
                  steer_frame_of(&w.gravity()),

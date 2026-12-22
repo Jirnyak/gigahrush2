@@ -62,6 +62,10 @@ struct Senses {
     Entity foe = entt::null;
     // метры до него; <0 == «врага не видно»
     float foeDist = -1.0f;
+    // стоимость инвентаря врага, кап u32
+    std::uint32_t foeValue = 0;
+    std::uint8_t foeTier = 0;
+    std::uint8_t foeSide = 0;
     // сколько врагов воспринято, кап 255
     std::uint8_t visible = 0;
     // уровень услышанного у тела, целые дБ, 0 == тишина

@@ -66,8 +66,6 @@ struct PlayerRanged {
 
 bool gun_loaded(const Inventory& inv, ItemId gun);
 
-ItemId loaded_gun(const Inventory& inv, const Equipped* eq);
-
 struct BoiTally {
     std::uint32_t shots = 0;
     std::uint32_t hits = 0;
@@ -121,8 +119,6 @@ struct MeleeDef;
 float melee_reach(const MeleeDef& w);
 
 inline constexpr std::uint16_t kProjTtlMs = 4000;
-
-ItemId equipped_melee(const Inventory& inv, const Equipped* eq = nullptr);
 
 struct LandCtx {
     const MacroGrid* grid = nullptr;

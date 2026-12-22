@@ -11,9 +11,12 @@
 #include "game/effect.h"
 #include "game/event_bus.h"
 #include "game/floor_place.h"
+#include "game/item_charge.h"
 #include "game/prey.h"
 #include "game/light_vis_bake.h"
 #include "game/look.h"
+#include "game/loot.h"
+#include "game/mob_kind.h"
 #include "game/mob_ref.h"
 #include "game/mob_table.h"
 #include "game/noise.h"
@@ -332,6 +335,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
 
         float bestDist2 = 1e30f;
         vec3 bestBearing{0.0f, 0.0f, 0.0f};
+        const Body* bestBody = nullptr;
 
         if (!blind) {
             auto check_candidate = [&](Body& other) {
@@ -368,6 +372,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                     (d2 == bestDist2 && t < sen.foe)) {
                     bestDist2 = d2;
                     bestBearing = bearing;
+                    bestBody = &other;
                     sen.foe = t;
                     sen.foeDist = std::sqrt(d2);
                 }
@@ -401,6 +406,19 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         if (sen.foe != entt::null) {
             ++out.sawFoe;
             sen.foeBearing = bestBearing;
+            std::int64_t value = 0;
+            if (bestBody->mr != nullptr) {
+                sen.foeSide = kPlaceSideBeast;
+                if (static_cast<std::size_t>(bestBody->mr->kind) < kMobKindCount)
+                    sen.foeTier = kMobTable[bestBody->mr->kind].tier;
+                if (const Bag* bag = reg.try_get<const Bag>(sen.foe)) value = inventory_value(bag->inv);
+            } else if (bestBody->nr != nullptr && pool.valid(bestBody->nr->id)) {
+                sen.foeSide = body_row(pool, bestBody->nr->id);
+                sen.foeTier = pool.rpg(bestBody->nr->id).level;
+                value = inventory_value(pool.inventory(bestBody->nr->id));
+            }
+            sen.foeValue = static_cast<std::uint32_t>(
+                std::clamp<std::int64_t>(value, 0, 0xFFFFFFFFll));
         }
 
         const float hearMult = w.hearing;

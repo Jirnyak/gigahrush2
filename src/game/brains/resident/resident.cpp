@@ -95,7 +95,6 @@ float jitter_signed(std::uint32_t channelSeed, float amp) {
 struct Perception {
     std::uint32_t idSeed = 0;
     BrainId brainId = 0;
-    float health = 1.0f;
     float healP = 0.0f;
     float toiletP = 0.0f;
     float drinkP = 0.0f;
@@ -107,8 +106,6 @@ struct Perception {
 
     float visibleHostiles = 0.0f;
     float threatDistance = -1.0f;
-    float hostilePower = 0.0f;
-    float allyPower = 0.0f;
     bool strongerHostile = false;
     bool armed = false;
     float monster = 0.0f;
@@ -164,11 +161,6 @@ float compute_threat_pressure(const Perception& p) {
     return giga::clamp01(m);
 }
 
-float npc_combat_power(float health01, bool hasRanged, bool hasMelee) noexcept {
-    const float weaponFactor = hasRanged ? 1.6f : (hasMelee ? 1.2f : 0.6f);
-    return health01 * weaponFactor;
-}
-
 void score_verbs(const Perception& p, float out[kVerbCount]) {
     const BrainTraits& tr = brain_traits(p.brainId);
 
@@ -186,8 +178,7 @@ void score_verbs(const Perception& p, float out[kVerbCount]) {
     const float ctp = p.threatDistance < 0.0f
                           ? 0.0f
                           : giga::clamp01((18.0f - p.threatDistance) / 18.0f);
-    const bool stronger =
-        p.strongerHostile || (p.hostilePower > p.allyPower + 0.15f);
+    const bool stronger = p.strongerHostile;
 
     const auto stick = [&](std::uint8_t intent) -> float {
         return p.currentVerb == intent ? p.stickinessAmount : 0.0f;
@@ -364,14 +355,13 @@ void rethink(BrainCtx& c, BrainSelf& s) {
         now >= static_cast<double>(word_f32(words, kResidentWordNextDecision));
     if (!wantReplan && claim.what.verb != kVerbCombat &&
         claim.what.verb != kVerbFlee && claim.what.verb != kVerbSafety) {
-        wantReplan = sen.foeLive || alarmHeard ||
+        wantReplan = sen.foe || alarmHeard ||
                      sen.hitAge <= static_cast<std::uint32_t>(kPerceivePeriod * 2u);
     }
     if (wantReplan) {
         Perception p;
         p.idSeed = idSeed;
         p.brainId = s.brain;
-        p.health = s.body.health;
         const BrainHand hand[2] = {brain_hand(c, s, false), brain_hand(c, s, true)};
         const bool worn = hand[0].worn;
         const bool selfRanged =
@@ -385,13 +375,9 @@ void rethink(BrainCtx& c, BrainSelf& s) {
         if (sen.heardDb > 0u)
             p.gunfire = giga::clamp01((static_cast<float>(sen.heardDb) - kInvestigateDb) /
                                       (kPainDb - kInvestigateDb));
-        if (sen.foeLive) {
+        if (sen.foe) {
             if (sen.foeBeast) p.monster = 1.0f;
-            if (sen.foePower > 0.0f) {
-                p.hostilePower = sen.foePower;
-                p.allyPower = npc_combat_power(p.health, selfRanged, selfMelee);
-                p.strongerHostile = (p.hostilePower > p.allyPower * 1.25f);
-            }
+            p.strongerHostile = sen.foeTier > s.body.tier;
         } else if (alarmHeard) {
             if (vec3 aimed{0.0f, 0.0f, 0.0f};
                 brain_aimed(c, s, static_cast<std::uint32_t>(kPerceivePeriod * 2u), aimed) &&
@@ -619,7 +605,7 @@ void fight(BrainCtx& c, BrainSelf& s) {
     const BrainSensed& sen = s.sensed;
     const VerbId verb = s.claim.what.verb;
     if (verb >= kVerbCount || kVerbSteer[verb] != VerbSteer::Pursue) return;
-    if (!sen.foeLive) return;
+    if (!sen.foe) return;
     vec3 aimed{0.0f, 0.0f, 0.0f};
     if (!brain_aimed(c, s, static_cast<std::uint32_t>(kPerceivePeriod) - 1u, aimed)) return;
     const BrainHand hand[2] = {brain_hand(c, s, false), brain_hand(c, s, true)};

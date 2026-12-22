@@ -41,4 +41,13 @@ inline std::int64_t worn_value(ItemId id, std::uint16_t raw, std::int64_t face) 
     return face * wear255(id, raw) / 255;
 }
 
+inline std::int64_t inventory_value(const Inventory& inv) {
+    std::int64_t v = 0;
+    for (const ItemSlot& s : inv.slots) {
+        if (s.count == 0 || !item_valid(s.item)) continue;
+        v += worn_value(s.item, s.charge, item_def(s.item).value) * s.count;
+    }
+    return v;
+}
+
 }

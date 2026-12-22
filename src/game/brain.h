@@ -26,6 +26,7 @@ class MacroGrid;
 namespace giga::game {
 
 class EventBus;
+struct FloorPlace;
 struct PlayerCommand;
 struct ServeTick;
 
@@ -64,6 +65,7 @@ struct BrainCtx {
     EventBus& bus;
     ServeTick& serve;
     const ZoneNav& zones;
+    const FloorPlace& place;
     const MacroGrid& grid;
     const GravityField* gravity;
     GravityFrame gf;

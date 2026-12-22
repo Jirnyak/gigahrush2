@@ -16,6 +16,7 @@
 #include "game/damage.h"
 #include "game/demand.h"
 #include "game/equip.h"
+#include "game/floor_place.h"
 #include "game/guide.h"
 #include "game/look.h"
 #include "game/mob_kind.h"
@@ -23,8 +24,8 @@
 #include "game/mob_table.h"
 #include "game/needs.h"
 #include "game/npc_pool.h"
-#include "game/npc_ref.h"
 #include "game/perceive.h"
+#include "game/prey.h"
 #include "game/room.h"
 #include "game/serve.h"
 #include "game/zone_nav.h"
@@ -35,33 +36,6 @@ namespace giga::game {
 namespace {
 
 constexpr float kLaneFriendRadius = 0.72f;
-
-float weapon_power(float health01, bool ranged, bool melee) {
-    return health01 * (ranged ? 1.6f : (melee ? 1.2f : 0.6f));
-}
-
-float foe_power(const Registry& reg, NpcPool& pool, Entity foe) {
-    if (const NpcRef* nr = reg.try_get<const NpcRef>(foe)) {
-        if (!pool.valid(nr->id) || !pool.alive(nr->id)) return 0.0f;
-        const Equipped* eq = reg.try_get<const Equipped>(foe);
-        const Inventory& inv = pool.inventory(nr->id);
-        const float maxHp = static_cast<float>(pool.max_hp(nr->id));
-        return weapon_power(
-            maxHp > 0.0f ? clamp01(static_cast<float>(pool.hp(nr->id)) / maxHp) : 0.0f,
-            loaded_gun(inv, eq) != kInvalidItem, equipped_melee(inv, eq) != kInvalidItem);
-    }
-    if (const MobRef* mr = reg.try_get<const MobRef>(foe)) {
-        const float hp01 =
-            mr->maxHp > 0
-                ? clamp01(static_cast<float>(mr->hp) / static_cast<float>(mr->maxHp))
-                : 0.0f;
-        if (static_cast<std::size_t>(mr->kind) >= kMobKindCount) return hp01 * 1.2f;
-        const MobDef& def = mob_def(static_cast<MobKind>(mr->kind));
-        return weapon_power(hp01, has_flag(def.aiFlags, AiFlag::Ranged) || def.shotRangeMm > 0,
-                            def.strikeDmps > 0);
-    }
-    return 0.0f;
-}
 
 }
 
@@ -91,6 +65,7 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
         const MobDef& def = kMobTable[mr->kind];
         b.speed = static_cast<float>(def.speedMmps) * 0.001f;
         b.rooted = has_flag(def.aiFlags, AiFlag::Immobile);
+        b.tier = def.tier;
     } else {
         b.speed = kWalkSpeedMps;
         b.rooted = false;
@@ -106,6 +81,7 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
             const float maxHp = static_cast<float>(c.pool.max_hp(s.id));
             b.health =
                 maxHp > 0.0f ? clamp01(static_cast<float>(c.pool.hp(s.id)) / maxHp) : 1.0f;
+            b.tier = c.pool.rpg(s.id).level;
         }
     }
 
@@ -114,11 +90,9 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
     if (const Senses* sen = reg.try_get<const Senses>(e)) {
         n.age = stamp - sen->tick;
         n.foe = sen->foe != entt::null;
-        n.foeLive = n.foe && reg.valid(sen->foe) && !reg.any_of<Dead, Corpse>(sen->foe);
-        if (n.foeLive) {
-            n.foeBeast = reg.all_of<MobRef>(sen->foe);
-            n.foePower = foe_power(reg, c.pool, sen->foe);
-        }
+        n.foeBeast = n.foe && sen->foeSide == kPlaceSideBeast;
+        n.foeTier = sen->foeTier;
+        n.foeValue = sen->foeValue;
         n.foes = sen->visible;
         n.blind = sen->blind != 0u;
         n.foeBearing = sen->foeBearing;
@@ -221,19 +195,14 @@ BrainLane brain_lane(const BrainCtx& c, const BrainSelf& s, const vec3& toPoint)
     const vec3 dir = toPoint * (1.0f / dist);
     const Senses* sen = reg.try_get<const Senses>(s.e);
     const Entity foe = sen != nullptr ? sen->foe : Entity{entt::null};
-    const std::uint16_t mine = c.pool.faction(s.id);
-    auto view = reg.view<const NpcRef, const Transform>();
-    for (auto other : view) {
-        if (other == s.e || other == foe) continue;
-        if (reg.any_of<Dead, Corpse>(other)) continue;
-        const Transform& ot = view.get<const Transform>(other);
-        if (ot.layer != c.layer) continue;
-        const NpcId otherId = view.get<const NpcRef>(other).id;
-        if (!c.pool.valid(otherId) || !c.pool.alive(otherId)) continue;
-        if (c.pool.faction(otherId) != mine) continue;
-        const AABB* box = reg.try_get<const AABB>(other);
-        const vec3 points[2] = {ot.pos,
-                                box != nullptr ? body_eye(ot.pos, box->half, c.gf) : ot.pos};
+    const std::uint16_t mine = static_cast<std::uint16_t>(1u << body_row(c.pool, s.id));
+    place_near(c.place, eye + toPoint * 0.5f, dist * 0.5f + kLaneFriendRadius, mine,
+               [&](std::uint32_t i) {
+        const PlaceBody& other = c.place.bodies[i];
+        if (lane.what == Lane::Friend || other.e == s.e || other.e == foe) return;
+        const AABB* box = reg.try_get<const AABB>(other.e);
+        const vec3 points[2] = {
+            other.pos, box != nullptr ? body_eye(other.pos, box->half, c.gf) : other.pos};
         vec3 off{0.0f, 0.0f, 0.0f};
         bool blocked = false;
         for (const vec3& point : points) {
@@ -247,7 +216,7 @@ BrainLane brain_lane(const BrainCtx& c, const BrainSelf& s, const vec3& toPoint)
                 break;
             }
         }
-        if (!blocked) continue;
+        if (!blocked) return;
         const vec3 fwd = steer_tangent(c.gf, dir.x, dir.y, dir.z);
         const float fwdLen = length(fwd);
         vec3 up{0.0f, 0.0f, 0.0f};
@@ -259,8 +228,7 @@ BrainLane brain_lane(const BrainCtx& c, const BrainSelf& s, const vec3& toPoint)
         if (dot(side, off) > 0.0f) side = side * -1.0f;
         lane.what = Lane::Friend;
         lane.aside = side;
-        return lane;
-    }
+    });
     return lane;
 }
 
