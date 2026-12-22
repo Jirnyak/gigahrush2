@@ -10,6 +10,7 @@
 
 #include "core/math.h"
 #include "core/row_law.h"
+#include "ecs/components.h"
 #include "ecs/registry.h"
 #include "game/faction_relations.h"
 #include "game/chronicle.h"
@@ -123,6 +124,8 @@ static_assert(kSaveFixedWire == 60 + kCraftingWire,
               "kSaveVersion в той же правке");
 
 inline constexpr std::uint32_t kMaxFloorRecords = 65536u;
+// объектов на этаж — до 2^20, номер строки 32-битный
+inline constexpr std::uint32_t kMaxSolidRows = 1u << 20;
 // 2^20 строк × (966 Б записи + 8 Б макропопа) ≈ 974 МиБ; 1024 — с запасом
 inline constexpr std::uint32_t kMaxMacroBytes = 1024u * 1024u * 1024u;
 // The faction matrix rides fixed-size: 64 signed bytes ([faction_relations.h]).
@@ -168,17 +171,21 @@ inline constexpr std::uint8_t kPropRecDetached = 1u << 0;
 inline constexpr std::uint8_t kPropRecInactive = 1u << 1;
 inline constexpr std::uint8_t kPropRecHasContainer = 1u << 2;
 inline constexpr std::uint8_t kPropRecLootPending = 1u << 3;
+// срок слома пропа на якоре; у сорванного срок лежит в его строке SolidRow
+inline constexpr std::uint8_t kPropRecTerm = 1u << 4;
 
 struct PropRecord {
-    std::uint16_t propId = 0;
     // kPropRec*
     std::uint8_t flags = 0;
+    // номер строки solids, осмыслен только под kPropRecDetached
+    std::uint32_t solid = 0xFFFFFFFFu;
+    // строка, место, поворот и якорь осмыслены только без kPropRecDetached
+    std::uint16_t propId = 0;
     vec3 pos{};
     quat q{};
+    SubVoxelAnchor anchor{};
     // PropMesh.flags как есть (мерцание и пр.)
     std::uint8_t meshFlags = 0;
-    // осмыслен только без kPropRecDetached
-    SubVoxelAnchor anchor{};
     // DoorRef (kNoPortal = нет)
     std::uint32_t doorGroup = 0xFFFFFFFFu;
     // строка lights.csv (v10, kNoLightId = нет)
@@ -189,15 +196,26 @@ struct PropRecord {
     // осмыслен только под kPropRecHasContainer
     Container box{};
     std::uint32_t lootSeed = 0;
+    // осмыслены только под kPropRecTerm, счёт — как у SolidRow
+    std::uint8_t channel = 0;
+    std::uint16_t term = 0;
 };
 
-struct PickupRecord {
-    ItemId item = kInvalidItem;
+enum class SolidKind : std::uint8_t { Prop = 0, Item, Count };
+
+struct SolidRow {
+    BodyState at{};
+    // PropId пропа или биты ItemId предмета
+    std::uint32_t who = 0;
     std::uint16_t count = 0;
-    std::uint16_t charge = kChargeNew;
-    vec3 pos{};
-    quat q{};
+    std::uint16_t charge = 0;
+    SolidKind kind = SolidKind::Prop;
+    std::uint8_t channel = 0;
+    // 0 — срока нет, k — слом через k−1 тиков: взведённое на этот же тик не должно читаться как «без срока»
+    std::uint16_t term = 0;
 };
+// 52 состояние + 4 кто + 2 стопка + 2 заряд + 1 род + 1 канал + 2 срок
+GIGA_ROW_BYTES(giga::game::SolidRow, 52 + 4 + 2 + 2 + 1 + 1 + 2);
 
 struct RoomDelta {
     // 1-based RoomId
@@ -223,7 +241,7 @@ GIGA_ROW_BYTES(giga::game::ResidentBodyRecord, 4 + 12 + 12);
 struct FloorEntityState {
     std::vector<PropRecord> props;
     std::vector<CorpseRecord> corpses;
-    std::vector<PickupRecord> pickups;
+    std::vector<SolidRow> solids;
     std::vector<RoomDelta> roomDeltas;
     bool bodies = false;
     std::vector<MobBodyRecord> mobs;
@@ -234,10 +252,12 @@ struct FloorEntityState {
 
 // Проводные ширины записей. Якорь: клетка 3×u8 (макро-координаты — байты по
 // построению) + субвоксель 3×u8 + грань u8 = 7.
-inline constexpr std::size_t kPropRecWire =
-    2 + 1 + 12 + 16 + 1 + 7 + 4 + 2 + 2 + 4;
+inline constexpr std::size_t kPropRecAnchoredWire = 2 + 12 + 16 + 7;
+inline constexpr std::size_t kPropRecDetachedWire = 4;
+// флаги и навесы — у обоих состояний пропа
+inline constexpr std::size_t kPropRecCommonWire = 1 + 1 + 4 + 2 + 2 + 4;
 inline constexpr std::size_t kPropRecContainerWire = 1 + 1 + kInventoryWire;
-inline constexpr std::size_t kPickupRecWire = 4 + 2 + 2 + 12 + 16;
+inline constexpr std::size_t kPropRecTermWire = 1 + 2;
 
 struct FloorModuleKey {
     // FloorKind
@@ -249,7 +269,7 @@ struct FloorModuleKey {
 
 // 'G','H','2','F'
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u;
-inline constexpr std::uint32_t kFloorFileVersion = 37u;
+inline constexpr std::uint32_t kFloorFileVersion = 38u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 
@@ -260,7 +280,7 @@ struct FloorRooms;
 std::shared_future<void> floor_fold(Registry& reg, World& w, LayerId layer,
                                     int floorNumber, const FloorRooms& rooms,
                                     const EventBus& bus, const FloorModuleKey& key,
-                                    FloorDeltas& deltas, bool leaving);
+                                    FloorDeltas& deltas, bool leaving, std::uint64_t tick);
 
 bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
                      std::int32_t* floorOut = nullptr, SaveError* err = nullptr,
@@ -287,7 +307,7 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st,
 
 void floor_things_raise(Registry& reg, const World& world, LayerId layer,
                         int floorNumber, const FloorEntityState& ents,
-                        FloorRooms& rooms, EventBus& bus);
+                        FloorRooms& rooms, EventBus& bus, std::uint64_t tick);
 
 void floor_things_by_seed(const World& world, const FloorRooms& rooms, FloorKind kind,
                           LayerId layer, int floorNumber, unsigned seed,

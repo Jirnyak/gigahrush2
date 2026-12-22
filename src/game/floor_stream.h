@@ -57,7 +57,8 @@ public:
 
     // leaving: страницы вещества уводятся из слоя, кодировка идёт в фоне — слой после этого только под выгрузку
     void fold(LevelStack& stack, const FloorRegistry& reg, Registry& ecs,
-              const FloorRooms& rooms, const EventBus& bus, int number, bool leaving);
+              const FloorRooms& rooms, const EventBus& bus, int number, bool leaving,
+              std::uint64_t tick);
     void fold_wait();
     bool fold_ready() const;
 

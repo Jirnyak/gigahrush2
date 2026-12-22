@@ -972,7 +972,8 @@ bool floor_up_entities(Core& c, LayerId layer, int floor) {
     if (took) f.rooms = std::move(raised.zones);
     const bool restored = raised.restored;
     if (raised.things != nullptr)
-        floor_things_raise(f.reg, w, layer, floor, *raised.things, f.rooms, f.bus);
+        floor_things_raise(f.reg, w, layer, floor, *raised.things, f.rooms, f.bus,
+                           tick_of(c));
     const PinTally pins = prop_pins_sync(f.reg, f.stack);
     const BodiesPlaced bodies = place_bodies_safely(f.reg, w, layer);
     std::fprintf(
@@ -1200,7 +1201,8 @@ FloorUp core_floor_up(Core& c, int floor, NpcId seat) {
 
 void core_floor_fold(Core& c, bool leaving) {
     ActiveFloor& f = c.floor;
-    c.streamer.fold(f.stack, c.tower.registry, f.reg, f.rooms, f.bus, f.number, leaving);
+    c.streamer.fold(f.stack, c.tower.registry, f.reg, f.rooms, f.bus, f.number, leaving,
+                    tick_of(c));
     if (leaving) f.bus.deeds_forget();
 }
 

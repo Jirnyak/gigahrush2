@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <numeric>
 #include <utility>
 
 #include "core/tick.h"
@@ -298,29 +299,33 @@ void visit_corpse_rec(Ar& ar, R& rec) {
 
 template <class Ar, class R>
 void visit_prop_rec(Ar& ar, R& rec) {
-    ar.u16(rec.propId);
     ar.u8(rec.flags);
-    visit_vec3(ar, rec.pos);
-    ar.f32(rec.q.x);
-    ar.f32(rec.q.y);
-    ar.f32(rec.q.z);
-    ar.f32(rec.q.w);
+    if (rec.flags & kPropRecDetached) {
+        ar.u32(rec.solid);
+    } else {
+        ar.u16(rec.propId);
+        visit_vec3(ar, rec.pos);
+        ar.f32(rec.q.x);
+        ar.f32(rec.q.y);
+        ar.f32(rec.q.z);
+        ar.f32(rec.q.w);
+        // SubVoxelAnchor.cx/cy/cz — int в записи движка; провод — байты (макро-
+        // координаты 0..127). Reader/Writer обеим сторонам нужен u8-посредник.
+        std::uint8_t acx = static_cast<std::uint8_t>(rec.anchor.cx);
+        std::uint8_t acy = static_cast<std::uint8_t>(rec.anchor.cy);
+        std::uint8_t acz = static_cast<std::uint8_t>(rec.anchor.cz);
+        ar.u8(acx);
+        ar.u8(acy);
+        ar.u8(acz);
+        rec.anchor.cx = acx;
+        rec.anchor.cy = acy;
+        rec.anchor.cz = acz;
+        ar.u8(rec.anchor.subX);
+        ar.u8(rec.anchor.subY);
+        ar.u8(rec.anchor.subZ);
+        ar.u8(rec.anchor.face);
+    }
     ar.u8(rec.meshFlags);
-    // SubVoxelAnchor.cx/cy/cz — int в записи движка; провод — байты (макро-
-    // координаты 0..127). Reader/Writer обеим сторонам нужен u8-посредник.
-    std::uint8_t acx = static_cast<std::uint8_t>(rec.anchor.cx);
-    std::uint8_t acy = static_cast<std::uint8_t>(rec.anchor.cy);
-    std::uint8_t acz = static_cast<std::uint8_t>(rec.anchor.cz);
-    ar.u8(acx);
-    ar.u8(acy);
-    ar.u8(acz);
-    rec.anchor.cx = acx;
-    rec.anchor.cy = acy;
-    rec.anchor.cz = acz;
-    ar.u8(rec.anchor.subX);
-    ar.u8(rec.anchor.subY);
-    ar.u8(rec.anchor.subZ);
-    ar.u8(rec.anchor.face);
     ar.u32(rec.doorGroup);
     ar.u16(rec.lightId);
     ar.u16(rec.interactId);
@@ -331,6 +336,10 @@ void visit_prop_rec(Ar& ar, R& rec) {
         visit_inventory(ar, rec.box.inv);
     }
     if (rec.flags & kPropRecLootPending) ar.u32(rec.lootSeed);
+    if (rec.flags & kPropRecTerm) {
+        ar.u8(rec.channel);
+        ar.u16(rec.term);
+    }
 }
 
 template <class Row>
@@ -341,30 +350,50 @@ void put_table(Writer& bw, const std::vector<Row>& rows) {
 }
 
 template <class Row>
-bool get_table(Reader& br, std::size_t& left, std::vector<Row>& rows) {
+bool get_table(Reader& br, std::size_t& left, std::vector<Row>& rows,
+               std::uint32_t cap = kMaxFloorRecords) {
     if (left < 8) return false;
     left -= 8;
     std::uint32_t rowBytes = 0, count = 0;
     br.u32(rowBytes);
     br.u32(count);
     const std::size_t bytes = static_cast<std::size_t>(count) * sizeof(Row);
-    if (rowBytes != sizeof(Row) || count > kMaxFloorRecords || bytes > left) return false;
+    if (rowBytes != sizeof(Row) || count > cap || bytes > left) return false;
     left -= bytes;
     rows.resize(count);
     br.block(rows.data(), bytes);
     return br.ok();
 }
 
-template <class Ar, class R>
-void visit_pickup_rec(Ar& ar, R& rec) {
-    ar.item(rec.item);
-    ar.u16(rec.count);
-    ar.u16(rec.charge);
-    visit_vec3(ar, rec.pos);
-    ar.f32(rec.q.x);
-    ar.f32(rec.q.y);
-    ar.f32(rec.q.z);
-    ar.f32(rec.q.w);
+bool body_state_finite(const BodyState& s) {
+    for (const float v : {s.pos.x, s.pos.y, s.pos.z, s.q.x, s.q.y, s.q.z, s.q.w,
+                          s.v.x, s.v.y, s.v.z, s.w.x, s.w.y, s.w.z})
+        if (!std::isfinite(v)) return false;
+    return true;
+}
+
+bool solids_valid(const FloorEntityState& ents) {
+    std::size_t propRows = 0;
+    for (const SolidRow& r : ents.solids) {
+        // who сверяется целиком: PropId шестнадцатибитный, и приведение спрятало бы старшие биты
+        const bool known = r.kind == SolidKind::Prop   ? r.who < kPropCount
+                           : r.kind == SolidKind::Item ? item_valid(static_cast<ItemId>(r.who))
+                                                       : false;
+        if (!known || r.channel >= kDamageChannels || !body_state_finite(r.at)) return false;
+        if (r.kind == SolidKind::Prop) ++propRows;
+    }
+    std::vector<bool> named(ents.solids.size(), false);
+    for (const PropRecord& p : ents.props) {
+        const bool term = (p.flags & kPropRecTerm) != 0;
+        if (term && (p.term == 0 || p.channel >= kDamageChannels)) return false;
+        if (!(p.flags & kPropRecDetached)) continue;
+        if (term || p.solid >= ents.solids.size() || named[p.solid] ||
+            ents.solids[p.solid].kind != SolidKind::Prop)
+            return false;
+        named[p.solid] = true;
+        --propRows;
+    }
+    return propRows == 0;
 }
 
 std::uint32_t crc32(const std::uint8_t* p, std::size_t n) {
@@ -764,9 +793,36 @@ static std::size_t spawn_corpse_records(Registry& reg, LayerId layer, int floorN
     return made;
 }
 
-static std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
-                                         FloorEntityState& out,
-                                         const FloorRooms* rooms, bool bodies) {
+static void term_fold(const Registry& reg, Entity e, std::uint64_t tick,
+                      std::uint16_t& term, std::uint8_t& channel) {
+    const ChargeArmed* arm = reg.try_get<const ChargeArmed>(e);
+    if (arm == nullptr) return;
+    const std::uint64_t left = arm->atTick > tick ? arm->atTick - tick : 0u;
+    term = static_cast<std::uint16_t>(std::min<std::uint64_t>(left, 0xFFFEu) + 1u);
+    channel = arm->channel;
+}
+
+static void term_raise(Registry& reg, Entity e, std::uint64_t tick, std::uint16_t term,
+                       std::uint8_t channel) {
+    if (term != 0) reg.emplace<ChargeArmed>(e, ChargeArmed{tick + term - 1u, entt::null, channel});
+}
+
+static SolidRow solid_row(const Registry& reg, Entity e, const Transform& t, SolidKind kind,
+                          std::uint32_t who, std::uint64_t tick) {
+    SolidRow row;
+    row.at.pos = t.pos;
+    row.at.q = t.q;
+    if (const Velocity* v = reg.try_get<const Velocity>(e)) row.at.v = v->v;
+    if (const RigidBody* rb = reg.try_get<const RigidBody>(e)) row.at.w = rb->w;
+    row.who = who;
+    row.kind = kind;
+    term_fold(reg, e, tick, row.term, row.channel);
+    return row;
+}
+
+static void gather_floor_entities(Registry& reg, LayerId layer, int floorNumber,
+                                  FloorEntityState& out, const FloorRooms* rooms,
+                                  bool bodies, std::uint64_t tick) {
     out = FloorEntityState{};
     out.bodies = bodies;
     if (bodies) {
@@ -794,8 +850,6 @@ static std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floor
     // ней при применении); у пропов/лута этажность даёт сам файл.
     const std::int16_t f = static_cast<std::int16_t>(floorNumber);
     for (auto e : reg.view<const PropOf, const Transform>()) {
-        // Взведённые заряды / гранаты в полёте — транзиент боя, не снимок.
-        if (reg.all_of<ChargeArmed>(e)) continue;
         const Transform& t = reg.get<const Transform>(e);
         if (t.layer != layer) continue;
         // труп — своя секция
@@ -803,13 +857,20 @@ static std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floor
         if (reg.all_of<Pickup>(e)) continue;
         if (reg.all_of<CabinFixture>(e)) continue;
         PropRecord rec;
-        rec.propId = static_cast<std::uint16_t>(reg.get<const PropOf>(e).id);
-        rec.pos = t.pos;
-        rec.q = t.q;
-        if (const PropMesh* pm = reg.try_get<PropMesh>(e)) rec.meshFlags = pm->flags;
-        if (const SubVoxelAnchor* a = reg.try_get<SubVoxelAnchor>(e))
-            rec.anchor = *a;
-        if (!reg.all_of<StaticPropTag>(e)) rec.flags |= kPropRecDetached;
+        const std::uint16_t pid = static_cast<std::uint16_t>(reg.get<const PropOf>(e).id);
+        if (!reg.all_of<StaticPropTag>(e)) {
+            rec.flags |= kPropRecDetached;
+            rec.solid = static_cast<std::uint32_t>(out.solids.size());
+            out.solids.push_back(solid_row(reg, e, t, SolidKind::Prop, pid, tick));
+        } else {
+            rec.propId = pid;
+            rec.pos = t.pos;
+            rec.q = t.q;
+            if (const SubVoxelAnchor* a = reg.try_get<const SubVoxelAnchor>(e)) rec.anchor = *a;
+            term_fold(reg, e, tick, rec.term, rec.channel);
+            if (rec.term != 0) rec.flags |= kPropRecTerm;
+        }
+        if (const PropMesh* pm = reg.try_get<const PropMesh>(e)) rec.meshFlags = pm->flags;
         if (const Interactable* ia = reg.try_get<Interactable>(e)) {
             if (!ia->active) rec.flags |= kPropRecInactive;
             const InteractId iid = interact_valid(ia->row)
@@ -861,13 +922,10 @@ static std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floor
         const Transform& t = reg.get<const Transform>(e);
         if (t.layer != layer) continue;
         const Pickup& p = reg.get<const Pickup>(e);
-        PickupRecord rec;
-        rec.item = p.item;
-        rec.count = p.count;
-        rec.charge = p.charge;
-        rec.pos = t.pos;
-        rec.q = t.q;
-        out.pickups.push_back(rec);
+        SolidRow row = solid_row(reg, e, t, SolidKind::Item, item_bits(p.item), tick);
+        row.count = p.count;
+        row.charge = p.charge;
+        out.solids.push_back(row);
     }
     if (rooms != nullptr) {
         const std::size_t nRooms = rooms->records.size();
@@ -883,32 +941,36 @@ static std::size_t gather_floor_entities(Registry& reg, LayerId layer, int floor
             }
         }
     }
-    return out.props.size() + out.corpses.size() + out.pickups.size();
 }
 
 static std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
-                                      const PropRecord* recs, std::size_t n,
-                                      EventBus& bus) {
+                                      const FloorEntityState& ents, EventBus& bus,
+                                      std::uint64_t tick) {
     // Destroy-first по PropOf (идемпотентность F9 на резидентный этаж) —
-    // покрывает и статику, и сорванные; трупы не PropOf и не задеваются.
+    // покрывает статику, сорванные и предметы; трупы не PropOf и не задеваются.
     std::vector<Entity> stale;
-    for (auto e : reg.view<const PropOf, const Transform>(entt::exclude<Pickup>))
+    for (auto e : reg.view<const PropOf, const Transform>())
         if (reg.get<const Transform>(e).layer == layer) stale.push_back(e);
     for (Entity e : stale) reg.destroy(e);
 
-    if (!recs || n == 0) return 0;
     std::size_t made = 0;
-    for (std::size_t i = 0; i < n; ++i) {
-        const PropRecord& rec = recs[i];
-        const PropId pid = static_cast<PropId>(rec.propId);
+    for (std::size_t i = 0; i < ents.props.size(); ++i) {
+        const PropRecord& rec = ents.props[i];
+        const SolidRow* body =
+            (rec.flags & kPropRecDetached) ? &ents.solids[rec.solid] : nullptr;
+        const PropId pid = static_cast<PropId>(body != nullptr ? body->who : rec.propId);
         // Судьбу якоря решает проба ниже, потеря вещи молчанием запрещена
-        Entity e = put_prop(reg, layer, pid, rec.anchor, rec.pos, rec.q);
+        const Entity e = body != nullptr
+                             ? spawn_prop_body(reg, layer, body->at, pid, 0.0f)
+                             : put_prop(reg, layer, pid, rec.anchor, rec.pos, rec.q);
         if (e == entt::null) {
             std::fprintf(stderr,
                          "[save] spawn_prop_records[%zu]: failed to spawn propId %u\n",
-                         i, static_cast<unsigned>(rec.propId));
+                         i, static_cast<unsigned>(pid));
             continue;
         }
+        term_raise(reg, e, tick, body != nullptr ? body->term : rec.term,
+                   body != nullptr ? body->channel : rec.channel);
         if (rec.interactId != kNoInteractId)
             attach_prop_interact(reg, e, static_cast<InteractId>(rec.interactId));
         if (rec.needItem != kInvalidItem)
@@ -926,27 +988,21 @@ static std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId
         if (rec.doorGroup != 0xFFFFFFFFu)
             reg.emplace_or_replace<DoorRef>(e, DoorRef{rec.doorGroup});
         ++made;
-        const bool shouldDetach = (rec.flags & kPropRecDetached) ||
-                                  !anchor_alive(world, rec.anchor);
-        if (shouldDetach) prop_detach(reg, e, bus);
+        if (body == nullptr && !anchor_alive(world, rec.anchor)) prop_detach(reg, e, bus);
     }
     return made;
 }
 
-static std::size_t spawn_pickup_records(Registry& reg, LayerId layer,
-                                        const PickupRecord* recs, std::size_t n) {
-    std::vector<Entity> stale;
-    for (auto e : reg.view<const Pickup, const Transform>())
-        if (reg.get<const Transform>(e).layer == layer) stale.push_back(e);
-    for (Entity e : stale) reg.destroy(e);
-
-    if (!recs || n == 0) return 0;
+static std::size_t spawn_item_rows(Registry& reg, LayerId layer,
+                                   std::span<const SolidRow> rows, std::uint64_t tick) {
     std::size_t made = 0;
-    for (std::size_t i = 0; i < n; ++i) {
-        const PickupRecord& rec = recs[i];
-        if (spawn_pickup(reg, layer, BodyState{.pos = rec.pos, .q = rec.q}, rec.item,
-                         rec.count, rec.charge) != entt::null)
-            ++made;
+    for (const SolidRow& row : rows) {
+        if (row.kind != SolidKind::Item) continue;
+        const Entity e = spawn_pickup(reg, layer, row.at, static_cast<ItemId>(row.who),
+                                      row.count, row.charge);
+        if (e == entt::null) continue;
+        term_raise(reg, e, tick, row.term, row.channel);
+        ++made;
     }
     return made;
 }
@@ -966,18 +1022,16 @@ static void restore_room_deltas(FloorRooms& rooms, std::span<const RoomDelta> de
 
 void floor_things_raise(Registry& reg, const World& world, LayerId layer,
                         int floorNumber, const FloorEntityState& ents,
-                        FloorRooms& rooms, EventBus& bus) {
-    const std::size_t np =
-        spawn_prop_records(reg, world, layer, ents.props.data(), ents.props.size(), bus);
+                        FloorRooms& rooms, EventBus& bus, std::uint64_t tick) {
+    const std::size_t np = spawn_prop_records(reg, world, layer, ents, bus, tick);
     spawn_corpse_records(reg, layer, floorNumber, ents.corpses.data(), ents.corpses.size(),
                          steer_frame_of(&world.gravity()));
-    spawn_pickup_records(reg, layer, ents.pickups.data(), ents.pickups.size());
+    const std::size_t ni = spawn_item_rows(reg, layer, ents.solids, tick);
     restore_room_deltas(rooms, ents.roomDeltas);
     std::fprintf(stderr,
                  "[persist] этаж %d, вещи встали из записи: %zu props, %zu corpses, "
                  "%zu pickups, %zu room deltas\n",
-                 floorNumber, np, ents.corpses.size(), ents.pickups.size(),
-                 ents.roomDeltas.size());
+                 floorNumber, np, ents.corpses.size(), ni, ents.roomDeltas.size());
     if (!ents.bodies) return;
     bus.deeds_load(ents.deeds.data(), static_cast<std::uint32_t>(ents.deeds.size()),
                    ents.deedsUnread);
@@ -991,7 +1045,7 @@ void floor_things_by_seed(const World& world, const FloorRooms& rooms, FloorKind
     Registry own;
     (void)floor_place_content(
         FloorPlaceCtx{own, world, rooms, kind, layer, floorNumber, seed, 0u});
-    (void)gather_floor_entities(own, layer, floorNumber, out, nullptr, false);
+    gather_floor_entities(own, layer, floorNumber, out, nullptr, false, 0u);
 }
 
 static_assert(kMaxLoadHops >= kFloorSlots,
@@ -1791,15 +1845,18 @@ static void floor_file_write(const World& w, int floorNumber,
                              const World* baseline = nullptr) {
     std::vector<std::uint8_t> blob;
     if (ents) {
-        const std::size_t counts[4] = {ents->props.size(), ents->corpses.size(),
-                                       ents->pickups.size(), ents->roomDeltas.size()};
-        for (std::size_t c : counts)
-            if (c > static_cast<std::size_t>(kMaxFloorRecords)) {
+        const std::pair<std::size_t, std::uint32_t> counts[4] = {
+            {ents->props.size(), kMaxFloorRecords},
+            {ents->corpses.size(), kMaxFloorRecords},
+            {ents->solids.size(), kMaxSolidRows},
+            {ents->roomDeltas.size(), kMaxFloorRecords}};
+        for (const auto& [rows, cap] : counts)
+            if (rows > cap) {
                 std::fprintf(stderr,
                              "[save] floor %d entity section holds %zu rows, "
                              "past the %u read cap — this file will be "
                              "REFUSED on load\n",
-                             floorNumber, c, kMaxFloorRecords);
+                             floorNumber, rows, cap);
                 break;
             }
     }
@@ -1811,12 +1868,26 @@ static void floor_file_write(const World& w, int floorNumber,
         bw.u32(k.genVersion);
         static const FloorEntityState kEmpty{};
         const FloorEntityState& e = ents ? *ents : kEmpty;
-        write_records_sorted(bw, e.props,
-                             [](Writer& w2, PropRecord& r) { visit_prop_rec(w2, r); });
+        // Номер строки в записи пропа — место ПОСЛЕ сортировки, иначе он зависел бы от порядка обхода реестра
+        std::vector<std::uint32_t> order(e.solids.size()), place(e.solids.size());
+        std::iota(order.begin(), order.end(), 0u);
+        std::sort(order.begin(), order.end(), [&e](std::uint32_t a, std::uint32_t b) {
+            const int c = std::memcmp(&e.solids[a], &e.solids[b], sizeof(SolidRow));
+            return c != 0 ? c < 0 : a < b;
+        });
+        std::vector<SolidRow> solids;
+        solids.reserve(order.size());
+        for (const std::uint32_t from : order) {
+            place[from] = static_cast<std::uint32_t>(solids.size());
+            solids.push_back(e.solids[from]);
+        }
+        write_records_sorted(bw, e.props, [&place](Writer& w2, PropRecord& r) {
+            if (r.flags & kPropRecDetached) r.solid = place[r.solid];
+            visit_prop_rec(w2, r);
+        });
         write_records_sorted(bw, e.corpses,
                              [](Writer& w2, CorpseRecord& r) { visit_corpse_rec(w2, r); });
-        write_records_sorted(bw, e.pickups,
-                             [](Writer& w2, PickupRecord& r) { visit_pickup_rec(w2, r); });
+        put_table(bw, solids);
         put_table(bw, e.roomDeltas);
         bw.b8(e.bodies);
         if (e.bodies) {
@@ -1866,9 +1937,9 @@ static void floor_file_write(const World& w, int floorNumber,
 std::shared_future<void> floor_fold(Registry& reg, World& w, LayerId layer,
                                     int floorNumber, const FloorRooms& rooms,
                                     const EventBus& bus, const FloorModuleKey& key,
-                                    FloorDeltas& deltas, bool leaving) {
+                                    FloorDeltas& deltas, bool leaving, std::uint64_t tick) {
     auto ents = std::make_shared<FloorEntityState>();
-    gather_floor_entities(reg, layer, floorNumber, *ents, &rooms, !leaving);
+    gather_floor_entities(reg, layer, floorNumber, *ents, &rooms, !leaving, tick);
     if (!leaving) {
         const std::uint32_t next = bus.deeds_end();
         const std::uint32_t kept =
@@ -1958,12 +2029,16 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
     if (!take(4)) return fail(SaveError::SizeMismatch);
     br.u32(cnt);
     if (cnt > kMaxFloorRecords ||
-        static_cast<std::size_t>(cnt) * kPropRecWire > left)
+        static_cast<std::size_t>(cnt) * (kPropRecCommonWire + kPropRecDetachedWire) > left)
         return fail(SaveError::SizeMismatch);
     ents.props.reserve(cnt);
     for (std::uint32_t i = 0; i < cnt; ++i) {
-        if (!take(kPropRecWire)) return fail(SaveError::SizeMismatch);
-        const std::uint8_t fl = br.peek(2);
+        const std::uint8_t fl = br.peek(0);
+        if (!take(kPropRecCommonWire +
+                  ((fl & kPropRecDetached) ? kPropRecDetachedWire : kPropRecAnchoredWire)))
+            return fail(SaveError::SizeMismatch);
+        if ((fl & kPropRecTerm) && !take(kPropRecTermWire))
+            return fail(SaveError::SizeMismatch);
         if ((fl & kPropRecHasContainer) &&
             !take(kPropRecContainerWire))
             return fail(SaveError::SizeMismatch);
@@ -1979,13 +2054,8 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
         return fail(SaveError::SizeMismatch);
     ents.corpses.resize(cnt);
     for (CorpseRecord& rec : ents.corpses) visit_corpse_rec(br, rec);
-    if (!take(4)) return fail(SaveError::SizeMismatch);
-    br.u32(cnt);
-    if (cnt > kMaxFloorRecords) return fail(SaveError::SizeMismatch);
-    if (!take(static_cast<std::size_t>(cnt) * kPickupRecWire))
+    if (!get_table(br, left, ents.solids, kMaxSolidRows) || !solids_valid(ents))
         return fail(SaveError::SizeMismatch);
-    ents.pickups.resize(cnt);
-    for (PickupRecord& rec : ents.pickups) visit_pickup_rec(br, rec);
     if (!get_table(br, left, ents.roomDeltas)) return fail(SaveError::SizeMismatch);
     if (!take(1)) return fail(SaveError::SizeMismatch);
     br.b8(ents.bodies);

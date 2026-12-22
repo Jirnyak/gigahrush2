@@ -546,6 +546,7 @@ Entity spawn_prop_body(Registry& reg, LayerId layer, const BodyState& at,
     const PropDef& d = prop_def(id);
     const vec3 half = prop_half(d);
     Entity e = reg.create();
+    reg.emplace<DynamicBodyTag>(e);
     reg.emplace<Transform>(e, at.pos, layer, at.q);
     reg.emplace<Velocity>(e, Velocity{vec3_finite(at.v) ? at.v : vec3{}});
     attach_prop_form(reg, e, half, d.matId, fall_mode_from_u8(d.fallMode),
