@@ -41,21 +41,6 @@ struct RigidStats {
     std::uint32_t chains = 0;
     // из них выдал пузырь (≤ N)
     std::uint32_t chainsInBubble = 0;
-    // тел вынуто из солвера
-    std::uint32_t suspended = 0;
-    // не набрал тишины (quietTicks < порога)
-    std::uint32_t notSuspendedNoisy = 0;
-    // вне цепей: F1 суспендит ТОЛЬКО цепи
-    std::uint32_t notSuspendedLoose = 0;
-    // в руках — кинематика носителя
-    std::uint32_t notSuspendedCarried = 0;
-    // вернулся в пузырь (решение присутствия)
-    std::uint32_t unsuspBubble = 0;
-    std::uint32_t unsuspExtern = 0;
-    std::uint32_t unsuspAgent = 0;
-    std::uint32_t unsuspPair = 0;
-    std::uint32_t unsuspLink = 0;
-    std::uint32_t unsuspCarry = 0;
     std::uint32_t nonFinite = 0;
     float binsMs = 0.0f;
     float solveMs = 0.0f;

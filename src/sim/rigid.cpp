@@ -159,8 +159,6 @@ constexpr float kSleepV2 = kSleepV * kSleepV;
 constexpr int kSleepAfter = 32;
 constexpr float kWakeV2 = (2.0f * kSleepV) * (2.0f * kSleepV);
 
-constexpr int kSuspendQuietTicks = kSleepAfter;
-
 constexpr float kRollCrr = 0.03f;
 
 // 1/с
@@ -282,37 +280,28 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             !std::isfinite(jl.restLen))
             return;
         if (wakePass) {
-            const bool aAsleep = ra.asleep || ra.suspended;
-            const bool bAsleep = rbB ? (rbB->asleep || rbB->suspended) : true;
+            const bool aAsleep = ra.asleep;
+            const bool bAsleep = rbB ? rbB->asleep : true;
             if (aAsleep != bAsleep) {
                 const RigidBody& mover = aAsleep ? *rbB : ra;
                 const vec3& mv = aAsleep ? vb->v : va.v;
                 if (moving(mover, mv)) {
                     RigidBody* sleeper = aAsleep ? &ra : rbB;
                     if (sleeper) {
-                        if (sleeper->suspended) {
-                            sleeper->suspended = false;
-                            sleeper->quietTicks = 0;
-                            ++stats.unsuspLink;
-                        }
                         if (sleeper->asleep) {
                             sleeper->asleep = false;
                             sleeper->sleepTicks = 0;
+                            sleeper->quietTicks = 0;
                         }
                     }
                     ++stats.wokeLink;
                 }
             }
         }
-        if ((ra.asleep || ra.suspended) &&
-            (!rbB || rbB->asleep || rbB->suspended))
-            return;
+        if (ra.asleep && (!rbB || rbB->asleep)) return;
 
-        const bool aKinematic = held_rigid(jl.a) || ra.asleep ||
-                                ra.suspended;
-        const bool bKinematic =
-            rbB && (held_rigid(jl.b) || rbB->asleep ||
-                    rbB->suspended);
+        const bool aKinematic = held_rigid(jl.a) || ra.asleep;
+        const bool bKinematic = rbB && (held_rigid(jl.b) || rbB->asleep);
         if (aKinematic && (bKinematic || !rbB)) return;
         const float imA = aKinematic ? 0.0f : ra.invMass;
         const float iiA = aKinematic ? 0.0f : ra.invInertia;
@@ -426,13 +415,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         auto& ra = reg.get<RigidBody>(jl.a);
         auto& rb = reg.get<RigidBody>(jl.b);
         const float iiA =
-            (ra.asleep || ra.suspended || held_rigid(jl.a))
-                ? 0.0f
-                : ra.invInertia;
+            (ra.asleep || held_rigid(jl.a)) ? 0.0f : ra.invInertia;
         const float iiB =
-            (rb.asleep || rb.suspended || held_rigid(jl.b))
-                ? 0.0f
-                : rb.invInertia;
+            (rb.asleep || held_rigid(jl.b)) ? 0.0f : rb.invInertia;
         if (iiA + iiB < 1e-9f) return;
         const vec3 L = (ra.w - rb.w) *
                        ((1.0f - std::exp(-kSpinDamp * h)) / (iiA + iiB));
@@ -505,8 +490,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         auto& rbA = view.get<RigidBody>(ea);
         auto& rbB = view.get<RigidBody>(eb);
         if (rbA.chain != 0u && rbA.chain == rbB.chain) return;
-        if ((rbA.asleep || rbA.suspended) && (rbB.asleep || rbB.suspended))
-            return;
+        if (rbA.asleep && rbB.asleep) return;
         auto& trA = view.get<Transform>(ea);
         auto& trB = view.get<Transform>(eb);
         // Образ B у A — кратчайший вектор тора: пары через шов честные.
@@ -546,19 +530,13 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 const vec3 n = d * (1.0f / dist);
                 const float depth = rSum - dist;
 
-                if (rbA.suspended) {
-                    rbA.suspended = false; rbA.quietTicks = 0;
-                    ++stats.unsuspPair;
-                }
-                if (rbB.suspended) {
-                    rbB.suspended = false; rbB.quietTicks = 0;
-                    ++stats.unsuspPair;
-                }
                 if (rbA.asleep && moving(rbB, vB.v)) {
-                    rbA.asleep = false; rbA.sleepTicks = 0; ++stats.wokePair;
+                    rbA.asleep = false; rbA.sleepTicks = 0; rbA.quietTicks = 0;
+                    ++stats.wokePair;
                 }
                 if (rbB.asleep && moving(rbA, vA.v)) {
-                    rbB.asleep = false; rbB.sleepTicks = 0; ++stats.wokePair;
+                    rbB.asleep = false; rbB.sleepTicks = 0; rbB.quietTicks = 0;
+                    ++stats.wokePair;
                 }
                 if (rbA.asleep && rbB.asleep) continue;
                 rbA.touchedTick = true;
@@ -660,12 +638,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 const float dist = std::sqrt(d2);
                 const vec3 n = d * (1.0f / dist);
                 const float depth = rSum - dist;
-                if (rb.suspended) {
-                    rb.suspended = false; rb.quietTicks = 0;
-                    ++stats.unsuspAgent;
-                }
                 if (rb.asleep) {
-                    rb.asleep = false; rb.sleepTicks = 0; ++stats.wokeAgent;
+                    rb.asleep = false; rb.sleepTicks = 0; rb.quietTicks = 0;
+                    ++stats.wokeAgent;
                 }
                 rb.touchedTick = true;
                 const float invSum = rb.invMass + invMassG;
@@ -807,23 +782,14 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         rb.chain = 0u;
         const vec3& v0 = vel0.v;
         const bool pushed = dot(v0, v0) >= kWakeV2;
-        if (rb.suspended && pushed) {
-            rb.suspended = false;
-            rb.quietTicks = 0;
-            ++stats.unsuspExtern;
-        }
+        // Стаж гаснет до блока пузыря: иначе он усыпит толкнутое в этом же шаге и съест толчок
+        if (pushed) rb.quietTicks = 0;
         if (rb.asleep && pushed) {
             rb.asleep = false;
             rb.sleepTicks = 0;
             ++stats.wokeExtern;
         }
-        // Стаж спящего копится здесь: свип сна стоит за ранним выходом и на спящей сцене не исполняется
-        if (rb.asleep && !rb.suspended &&
-            rb.quietTicks < static_cast<std::uint8_t>(kSuspendQuietTicks))
-            ++rb.quietTicks;
-        // «Бодрое» — ни спящее, ни застывшее: оба не входят в решатель, и
-        // ранний выход ниже обязан видеть их одинаково.
-        if (!rb.asleep && !rb.suspended) ++awakeCount;
+        if (!rb.asleep) ++awakeCount;
     }
 
     anchor_step(reg);
@@ -841,12 +807,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             // кинематика жива для линков
             rb.asleep = false;
             rb.sleepTicks = 0;
-            // несомое тело никогда не копит тишину для F2
             rb.quietTicks = 0;
-            if (rb.suspended) {
-                rb.suspended = false;
-                ++stats.unsuspCarry;
-            }
         }
     }
 
@@ -904,19 +865,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         reg.get<RigidBody>(e).chain = chain_root(e) + 1u;
 
     const auto statsPresT0 = std::chrono::steady_clock::now();
-    {
-        // Нет наблюдателя — не застывает ничто: прогон без камеры (тесты) обязан считать физику честно
-        if (presence_center_count() == 0) {
-            for (auto e : view) {
-                auto& rb = view.get<RigidBody>(e);
-                if (!rb.suspended) continue;
-                rb.suspended = false;
-                rb.quietTicks = 0;
-                ++stats.unsuspBubble;
-                // `awakeCount` здесь НЕ правится: его пересчитывает общий
-                // проход после этого if/else — одна арифметика вместо двух.
-            }
-        } else {
+    // Нет камеры — без контакта не засыпает никто: прогон без окна обязан считать физику честно
+    if (presence_center_count() != 0) {
         static const PresenceId kRagdollPresence = presence_register({
             "ragdolls:chains",
             PresenceLevel::kFull,
@@ -964,41 +914,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             bubbleRoots.push_back(nearBuf[i].e);
         std::sort(bubbleRoots.begin(), bubbleRoots.end());
 
-        // Голос корня за всю цепь: оживление по скорости не дошло бы до хвоста, и цепь рвалась бы
-        auto is_ready = [&](Entity e, const RigidBody& rb) {
-            return rb.quietTicks >=
-                       static_cast<std::uint8_t>(kSuspendQuietTicks) &&
-                   !reg.all_of<Anchor>(e);
-        };
-        auto root_of = [](const RigidBody& rb) {
-            return static_cast<Entity>(rb.chain - 1u);
-        };
-        // A — решение, в ГОЛОС, не в бит
-        for (Entity e : chainNodes) {
-            RigidBody& rb = reg.get<RigidBody>(e);
-            if (rb.chain != static_cast<std::uint32_t>(e) + 1u) continue;
-            const bool inBubble = std::binary_search(
-                bubbleRoots.begin(), bubbleRoots.end(), e);
-            rb.suspendVote = !inBubble && is_ready(e, rb);
-        }
-        for (Entity e : chainNodes) {
-            const RigidBody& rb = reg.get<RigidBody>(e);
-            if (rb.chain == static_cast<std::uint32_t>(e) + 1u) continue;
-            RigidBody& root = reg.get<RigidBody>(root_of(rb));
-            if (!root.suspendVote) continue;
-            if (!is_ready(e, rb)) root.suspendVote = false;
-        }
-        for (Entity e : chainNodes) {
-            RigidBody& rb = reg.get<RigidBody>(e);
-            const bool want = reg.get<RigidBody>(root_of(rb)).suspendVote;
-            if (rb.suspended == want) continue;
-            rb.suspended = want;
-            if (!want) {
-                rb.quietTicks = 0;
-                ++stats.unsuspBubble;
-            }
-        }
-
         static const PresenceId kDebrisPresence = presence_register({
                 "debris:settled",
                 PresenceLevel::kFull,
@@ -1017,14 +932,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             const RigidBody& rb = view.get<RigidBody>(e);
             if (rb.chain != 0u) continue;
             if (reg.all_of<Anchor>(e)) continue;
-            const Velocity& vel = view.get<const Velocity>(e);
-            const bool stoppedZero =
-                dot(vel.v, vel.v) == 0.0f && dot(rb.w, rb.w) == 0.0f;
-            const bool ready =
-                rb.asleep ||
-                (rb.quietTicks >= static_cast<std::uint8_t>(kSuspendQuietTicks) &&
-                 stoppedZero);
-            if (!ready) continue;
+            if (!rb.asleep && rb.quietTicks < kSleepAfter) continue;
             const Transform& tr = view.get<const Transform>(e);
             debrisBins.add(cell_bin_key(tr.layer, cell_coord(tr.pos.x),
                                         cell_coord(tr.pos.y),
@@ -1051,48 +959,29 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
 
         for (auto e : view) {
             RigidBody& rb = view.get<RigidBody>(e);
-            if (rb.chain != 0u) continue;
-            const Velocity& vel = view.get<const Velocity>(e);
-            const bool stoppedZero =
-                dot(vel.v, vel.v) == 0.0f && dot(rb.w, rb.w) == 0.0f;
-            const bool ready =
-                !reg.all_of<Anchor>(e) &&
-                (rb.asleep ||
-                 (rb.quietTicks >= static_cast<std::uint8_t>(kSuspendQuietTicks) &&
-                  stoppedZero));
+            if (rb.asleep || rb.quietTicks < kSleepAfter || reg.all_of<Anchor>(e))
+                continue;
             const bool inBubble =
-                ready && std::binary_search(bubbleDebris.begin(),
-                                            bubbleDebris.end(), e);
-            const bool want = ready && !inBubble;
-            if (rb.suspended == want) continue;
-            rb.suspended = want;
-            if (!want) {
-                rb.quietTicks = 0;
-                ++stats.unsuspBubble;
-            }
-        }
+                rb.chain != 0u
+                    ? std::binary_search(bubbleRoots.begin(), bubbleRoots.end(),
+                                         static_cast<Entity>(rb.chain - 1u))
+                    : std::binary_search(bubbleDebris.begin(),
+                                         bubbleDebris.end(), e);
+            if (inBubble) continue;
+            rb.asleep = true;
+            rb.sleepTicks = 0;
+            view.get<Velocity>(e).v = vec3{0.0f, 0.0f, 0.0f};
+            rb.w = vec3{0.0f, 0.0f, 0.0f};
         }
     }
     awakeCount = 0;
-    for (auto e : view) {
-        const auto& rb = view.get<RigidBody>(e);
-        if (!rb.suspended) {
-            if (rb.quietTicks < static_cast<std::uint8_t>(kSuspendQuietTicks))
-                ++stats.notSuspendedNoisy;
-            else if (reg.all_of<Anchor>(e))
-                ++stats.notSuspendedCarried;
-            else if (rb.chain == 0u && presence_center_count() == 0)
-                ++stats.notSuspendedLoose;
-        }
-        if (rb.suspended) ++stats.suspended;
-        else if (!rb.asleep) ++awakeCount;
-    }
+    for (auto e : view)
+        if (!view.get<RigidBody>(e).asleep) ++awakeCount;
     stats.awake = awakeCount;
     stats.presenceMs = std::chrono::duration<float, std::milli>(
                            std::chrono::steady_clock::now() - statsPresT0)
                            .count();
 
-    // Выход — после решателя пузыря: застывшую гору оживляет только он, и бежать ему каждый тик
     if (awakeCount == 0 && agents.empty()) {
         link_error_sweep();
         reg.ctx().insert_or_assign(stats);
@@ -1120,7 +1009,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         while (j < bodyBins.entries.size() &&
                bodyBins.entries[j].key == bodyBins.entries[i].key) {
             const RigidBody& rbj = view.get<RigidBody>(bodyBins.entries[j].e);
-            if (!rbj.asleep && !rbj.suspended) awake = true;
+            if (!rbj.asleep) awake = true;
             ++j;
         }
         const Entity first = bodyBins.entries[i].e;
@@ -1269,10 +1158,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         if (!finite_vec3(jl.anchorA) || !finite_vec3(jl.anchorB) ||
             !std::isfinite(jl.restLen))
             return;
-        const bool aFixed =
-            ra.asleep || ra.suspended || held_rigid(jl.a);
-        const bool bFixed = !rbB || rbB->asleep || rbB->suspended ||
-                            held_rigid(jl.b);
+        const bool aFixed = ra.asleep || held_rigid(jl.a);
+        const bool bFixed = !rbB || rbB->asleep || held_rigid(jl.b);
         if (aFixed && bFixed) return;
         const float imA = aFixed ? 0.0f : ra.invMass;
         const float iiA = aFixed ? 0.0f : ra.invInertia;
@@ -1318,7 +1205,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         chainContacts.clear();
         for (auto e : view) {
             auto& rb = view.get<RigidBody>(e);
-            if (rb.asleep || rb.suspended || held_rigid(e)) continue;
+            if (rb.asleep || held_rigid(e)) continue;
             auto& tr = view.get<Transform>(e);
             auto& vel = view.get<Velocity>(e);
             if (!stack.valid(tr.layer)) continue;
@@ -1487,14 +1374,11 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             if (jl.a == entt::null || !reg.valid(jl.a) ||
                 !reg.all_of<RigidBody>(jl.a))
                 continue;
-            auto link_dead = [&](const RigidBody& r) {
-                return r.asleep || r.suspended;
-            };
-            const bool aAwake = !link_dead(reg.get<RigidBody>(jl.a));
+            const bool aAwake = !reg.get<RigidBody>(jl.a).asleep;
             bool bAwake = false;
             if (jl.b != entt::null) {
                 if (!reg.valid(jl.b) || !reg.all_of<RigidBody>(jl.b)) continue;
-                bAwake = !link_dead(reg.get<RigidBody>(jl.b));
+                bAwake = !reg.get<RigidBody>(jl.b).asleep;
             }
             // Спящий с МИРОВЫМ якорем тоже мёртв: якорь не движется, а
             // проснуться телу даст разруб опоры (rigid_wake_dirty_cells).
@@ -1509,13 +1393,13 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             }
             for (const ChainContact& cc : chainContacts) {
                 RigidBody& rb = view.get<RigidBody>(cc.b);
-                const bool bDyn = !rb.asleep && !rb.suspended;
+                const bool bDyn = !rb.asleep;
                 const vec3 rcB =
                     quat_rotate(view.get<const Transform>(cc.b).q, cc.offB) + cc.n * (-cc.rB);
                 RigidBody* ra = cc.a == entt::null
                                     ? nullptr
                                     : &view.get<RigidBody>(cc.a);
-                const bool aDyn = ra && !ra->asleep && !ra->suspended;
+                const bool aDyn = ra && !ra->asleep;
                 const vec3 rcA =
                     ra ? quat_rotate(view.get<const Transform>(cc.a).q, cc.offA) + cc.n * cc.rA
                        : vec3{0.0f, 0.0f, 0.0f};
@@ -1563,7 +1447,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
 
     for (auto e : view) {
         auto& rb = view.get<RigidBody>(e);
-        if (rb.asleep || rb.suspended || reg.all_of<Anchor>(e)) continue;
+        if (rb.asleep || reg.all_of<Anchor>(e)) continue;
         auto& tr = view.get<Transform>(e);
         auto& vel = view.get<Velocity>(e);
         if (!finite_vec3(tr.pos) || !finite_vec3(vel.v) || !finite_vec3(rb.w) ||
@@ -1577,9 +1461,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         const float wr2 = dot(rb.w, rb.w) * rb.radius * rb.radius;
         const float v2 = dot(vel.v, vel.v);
         const bool quiet = v2 < kSleepV2 && wr2 < kSleepV2;
-        // Насыщение на пороге: u8 на 255 перешёл бы в 0 и размораживал гору каждые ~2 с
+        // Насыщение на пороге: u8 после 255 перешёл бы в 0, и тихое тело потеряло бы стаж
         if (!quiet) rb.quietTicks = 0;
-        else if (rb.quietTicks < static_cast<std::uint8_t>(kSuspendQuietTicks))
+        else if (rb.quietTicks < kSleepAfter)
             ++rb.quietTicks;
         if (!quiet) {
             if (v2 >= kSleepV2) ++stats.noisyLinear;
@@ -1755,7 +1639,7 @@ std::uint32_t rigid_wake_dirty_cells(Registry& reg, LayerId layer,
     auto view = reg.view<const Transform, RigidBody>();
     for (auto e : view) {
         auto& rb = view.get<RigidBody>(e);
-        if (!rb.asleep && !rb.suspended) continue;
+        if (!rb.asleep) continue;
         const auto& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
         const int cx = cell_coord(tr.pos.x);
@@ -1771,7 +1655,6 @@ std::uint32_t rigid_wake_dirty_cells(Registry& reg, LayerId layer,
         if (!hit) continue;
         rb.asleep = false;
         rb.sleepTicks = 0;
-        rb.suspended = false;
         // стаж тишины сброшен: тело снова обязан проверить мир
         rb.quietTicks = 0;
         ++woken;
@@ -1784,7 +1667,6 @@ void rigid_wake_body(Registry& reg, Entity e) {
     RigidBody& rb = reg.get<RigidBody>(e);
     rb.asleep = false;
     rb.sleepTicks = 0;
-    rb.suspended = false;
     rb.quietTicks = 0;
 }
 
