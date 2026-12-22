@@ -1,7 +1,6 @@
 #include "sim/rigid.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -245,7 +244,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     auto view = reg.view<RigidBody, Transform, Velocity>();
     auto links = reg.view<const JointLink>();
 
-    RigidStats stats;
+    std::uint32_t nonFinite = 0;
 
     auto held_rigid = [&](Entity e) {
         const Anchor* a = reg.try_get<const Anchor>(e);
@@ -294,7 +293,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                             sleeper->quietTicks = 0;
                         }
                     }
-                    ++stats.wokeLink;
                 }
             }
         }
@@ -532,11 +530,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
 
                 if (rbA.asleep && moving(rbB, vB.v)) {
                     rbA.asleep = false; rbA.sleepTicks = 0; rbA.quietTicks = 0;
-                    ++stats.wokePair;
                 }
                 if (rbB.asleep && moving(rbA, vA.v)) {
                     rbB.asleep = false; rbB.sleepTicks = 0; rbB.quietTicks = 0;
-                    ++stats.wokePair;
                 }
                 if (rbA.asleep && rbB.asleep) continue;
                 rbA.touchedTick = true;
@@ -608,8 +604,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         const float agMassRaw =
             reg.all_of<Mass>(eg) ? reg.get<const Mass>(eg).kg : Mass{}.kg;
         if (!std::isfinite(agMassRaw) || agMassRaw <= 0.0f) {
-            ++stats.nonFinite;
-            if (stats.nonFinite == 1u)
+            ++nonFinite;
+            if (nonFinite == 1u)
                 std::fprintf(stderr,
                              "[rigid] resolve_agent: invalid agent mass %.3f — clamped\n",
                              static_cast<double>(agMassRaw));
@@ -640,7 +636,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 const float depth = rSum - dist;
                 if (rb.asleep) {
                     rb.asleep = false; rb.sleepTicks = 0; rb.quietTicks = 0;
-                    ++stats.wokeAgent;
                 }
                 rb.touchedTick = true;
                 const float invSum = rb.invMass + invMassG;
@@ -692,41 +687,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         }
     };
 
-    auto link_error_sweep = [&]() {
-        for (auto le : links) {
-            const JointLink& jl = links.get<const JointLink>(le);
-            if (jl.a == entt::null || !reg.valid(jl.a) ||
-                !reg.all_of<RigidBody, Transform>(jl.a))
-                continue;
-            if (!finite_vec3(jl.anchorA) || !finite_vec3(jl.anchorB) ||
-                !std::isfinite(jl.restLen))
-                continue;
-            const auto& ta = reg.get<const Transform>(jl.a);
-            const vec3 pa = ta.pos + quat_rotate(ta.q, jl.anchorA);
-            vec3 pb;
-            if (jl.b != entt::null) {
-                if (!reg.valid(jl.b) || !reg.all_of<RigidBody, Transform>(jl.b))
-                    continue;
-                const auto& tb = reg.get<const Transform>(jl.b);
-                if (ta.layer != tb.layer) continue;
-                pb = tb.pos + quat_rotate(tb.q, jl.anchorB);
-            } else {
-                pb = jl.anchorB;
-            }
-            const float C =
-                length(wrap_delta3(pa, pb, kWorldExtent)) - jl.restLen;
-            // Верёвка не толкает — провис не ошибка сустава.
-            if (jl.rope && C <= 0.0f) continue;
-            const float absC = std::fabs(C);
-            const float noisyC = kSleepV * h / kJointBias;
-            if (absC > noisyC) ++stats.linksBeyondSlop;
-            stats.linkMaxAbsC = std::max(stats.linkMaxAbsC, absC);
-        }
-    };
-
     std::uint32_t awakeCount = 0;
     for (auto e : view) {
-        ++stats.bodies;
         auto& rb = view.get<RigidBody>(e);
         auto& tr0 = view.get<Transform>(e);
         auto& vel0 = view.get<Velocity>(e);
@@ -739,8 +701,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
               rb.invMass >= 0.0f && std::isfinite(rb.invInertia) &&
               rb.invInertia >= 0.0f && std::isfinite(rb.restitution) &&
               std::isfinite(rb.friction))) {
-            ++stats.nonFinite;
-            if (stats.nonFinite == 1u)
+            ++nonFinite;
+            if (nonFinite == 1u)
                 std::fprintf(stderr,
                              "[rigid] non-finite body state (entity=%u) — reset\n",
                              static_cast<unsigned>(entt::to_integral(e)));
@@ -787,7 +749,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         if (rb.asleep && pushed) {
             rb.asleep = false;
             rb.sleepTicks = 0;
-            ++stats.wokeExtern;
         }
         if (!rb.asleep) ++awakeCount;
     }
@@ -822,9 +783,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 agents.push_back(e);
         }
     }
-
-    stats.agents = static_cast<std::uint32_t>(agents.size());
-    stats.links = static_cast<std::uint32_t>(links.size());
 
     auto chain_root = [&](Entity e) {
         std::uint32_t v = static_cast<std::uint32_t>(e);
@@ -864,7 +822,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     for (Entity e : chainNodes)
         reg.get<RigidBody>(e).chain = chain_root(e) + 1u;
 
-    const auto statsPresT0 = std::chrono::steady_clock::now();
     // Нет камеры — без контакта не засыпает никто: прогон без окна обязан считать физику честно
     if (presence_center_count() != 0) {
         static const PresenceId kRagdollPresence = presence_register({
@@ -895,7 +852,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                           e);
         }
         chainBins.build();
-        stats.chains = static_cast<std::uint32_t>(chainBins.entries.size());
 
         static thread_local std::vector<CellBins::Near> nearBuf;
         static thread_local std::vector<Entity> bubbleRoots;
@@ -908,7 +864,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 ? 0u
                 : presence_query(kRagdollPresence, chainBins, reg,
                                  nearBuf.data(), outCap);
-        stats.chainsInBubble = got;
         bubbleRoots.clear();
         for (std::uint32_t i = 0; i < got; ++i)
             bubbleRoots.push_back(nearBuf[i].e);
@@ -977,18 +932,10 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     awakeCount = 0;
     for (auto e : view)
         if (!view.get<RigidBody>(e).asleep) ++awakeCount;
-    stats.awake = awakeCount;
-    stats.presenceMs = std::chrono::duration<float, std::milli>(
-                           std::chrono::steady_clock::now() - statsPresT0)
-                           .count();
 
     if (awakeCount == 0 && agents.empty()) {
-        link_error_sweep();
-        reg.ctx().insert_or_assign(stats);
         return;
     }
-
-    const auto statsBinsT0 = std::chrono::steady_clock::now();
 
     static thread_local CellBins bodyBins;
     static thread_local std::vector<BinRun> binRuns;
@@ -1133,11 +1080,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 }
             }
     }
-
-    stats.binsMs = std::chrono::duration<float, std::milli>(
-                       std::chrono::steady_clock::now() - statsBinsT0)
-                       .count();
-    const auto statsSolveT0 = std::chrono::steady_clock::now();
 
     auto project_point_joint = [&](const JointLink& jl) {
         if (jl.restLen > 0.0f) return;
@@ -1389,7 +1331,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         for (int it = 0; it < kJointIters; ++it) {
             for (Entity le : liveLinks) {
                 solve_link(links.get<const JointLink>(le), it == 0);
-                ++stats.linksSolved;
             }
             for (const ChainContact& cc : chainContacts) {
                 RigidBody& rb = view.get<RigidBody>(cc.b);
@@ -1422,10 +1363,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 project_point_joint(links.get<const JointLink>(le));
     }
 
-    stats.solveMs = std::chrono::duration<float, std::milli>(
-                        std::chrono::steady_clock::now() - statsSolveT0)
-                        .count();
-
     for (int pass = 0; pass < kJointIters; ++pass) {
         bool spread = false;
         for (Entity le : liveLinks) {
@@ -1452,7 +1389,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         auto& vel = view.get<Velocity>(e);
         if (!finite_vec3(tr.pos) || !finite_vec3(vel.v) || !finite_vec3(rb.w) ||
             !finite_quat(tr.q) || quat_norm2(tr.q) < 1e-12f) {
-            ++stats.nonFinite;
             tr.pos = safe_wrap_pos(tr.pos);
             vel.v = vec3{0.0f, 0.0f, 0.0f};
             rb.w = vec3{0.0f, 0.0f, 0.0f};
@@ -1465,11 +1401,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         if (!quiet) rb.quietTicks = 0;
         else if (rb.quietTicks < kSleepAfter)
             ++rb.quietTicks;
-        if (!quiet) {
-            if (v2 >= kSleepV2) ++stats.noisyLinear;
-            if (wr2 >= kSleepV2) ++stats.noisySpin;
-            stats.noisyMaxV = std::max(stats.noisyMaxV, std::sqrt(v2));
-        }
         if (quiet && rb.touchedTick) {
             if (++rb.sleepTicks >= kSleepAfter) {
                 rb.asleep = true;
@@ -1477,8 +1408,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 rb.w = vec3{0.0f, 0.0f, 0.0f};
             }
         } else {
-            if (!quiet) ++stats.noisyBodies;
-            else ++stats.quietNoTouch;
             rb.sleepTicks = 0;
         }
     }
@@ -1499,9 +1428,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         }
         for (Entity e : slipped) anchor_release(reg, e);
     }
-
-    link_error_sweep();
-    reg.ctx().insert_or_assign(stats);
 }
 
 namespace {
