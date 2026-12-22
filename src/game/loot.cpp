@@ -111,21 +111,13 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
             : lo + pr % (static_cast<std::uint32_t>(q.itemsMax) - lo + 1u);
     for (std::uint32_t k = 0; k < n; ++k) {
         const std::uint32_t h = hash_u32(pr ^ ((k + 1u) * 0x9E3779B9u));
-        std::uint64_t total = 0;
-        for (const ItemId id : item_rows()) total += roll_weight(q, id, left);
-        if (total == 0) break;
-        const std::uint64_t pick =
-            ((static_cast<std::uint64_t>(h) << 32) | hash_u32(h ^ 0x5EEDu)) % total;
-        std::uint64_t acc = 0;
-        ItemId it = kInvalidItem;
-        for (const ItemId id : item_rows()) {
-            acc += roll_weight(q, id, left);
-            if (pick < acc) {
-                it = id;
-                break;
-            }
-        }
-        if (it == kInvalidItem) break;
+        const std::size_t row = row_lot(
+            kItemCount, (static_cast<std::uint64_t>(h) << 32) | hash_u32(h ^ 0x5EEDu),
+            [&](std::size_t i) {
+                return roll_weight(q, item_of_row(static_cast<std::uint32_t>(i + 1)), left);
+            });
+        if (row == kItemCount) break;
+        const ItemId it = item_of_row(static_cast<std::uint32_t>(row + 1));
         const ItemDef& d = item_def(it);
         const RangedDef* rd = ranged_for_item(it);
         const bool gunWithAmmo = rd != nullptr && !ranged_is_thrown(it) &&
@@ -175,14 +167,13 @@ const LootProfile* loot_profile_pick(const LootProfile* table, std::size_t n,
                                      std::uint16_t faction, const char* module,
                                      std::uint32_t r) {
     if (table == nullptr) return nullptr;
-    return row_lot(
-        table, n, r,
-        [&](const LootProfile& d) {
-            if (static_cast<std::uint16_t>(d.faction) != faction) return false;
-            if (d.module == nullptr || d.module[0] == '\0') return true;
-            return module != nullptr && std::strcmp(d.module, module) == 0;
-        },
-        [](const LootProfile&) { return 1u; });
+    const std::size_t row = row_lot(n, r, [&](std::size_t i) {
+        const LootProfile& d = table[i];
+        if (static_cast<std::uint16_t>(d.faction) != faction) return 0u;
+        if (d.module == nullptr || d.module[0] == '\0') return 1u;
+        return module != nullptr && std::strcmp(d.module, module) == 0 ? 1u : 0u;
+    });
+    return row < n ? &table[row] : nullptr;
 }
 
 std::int32_t record_wealth(std::int32_t mean, std::uint32_t r) {

@@ -5,21 +5,19 @@
 
 namespace giga {
 
-template <class Row, class Fits, class Weight>
-constexpr const Row* row_lot(const Row* rows, std::size_t n, std::uint32_t r, Fits fits,
-                             Weight weight) {
+// r — 64 бита: сумма весов предметов больше 2^32, узкий бросок не дошёл бы до хвоста таблицы
+template <class Weight>
+constexpr std::size_t row_lot(std::size_t n, std::uint64_t r, Weight weight) {
     std::uint64_t total = 0;
-    for (std::size_t i = 0; i < n; ++i)
-        if (fits(rows[i])) total += static_cast<std::uint64_t>(weight(rows[i]));
-    if (total == 0) return nullptr;
-    std::uint64_t pick = r % total;
+    for (std::size_t i = 0; i < n; ++i) total += weight(i);
+    if (total == 0) return n;
+    r %= total;
     for (std::size_t i = 0; i < n; ++i) {
-        if (!fits(rows[i])) continue;
-        const std::uint64_t w = static_cast<std::uint64_t>(weight(rows[i]));
-        if (pick < w) return &rows[i];
-        pick -= w;
+        const std::uint64_t w = weight(i);
+        if (r < w) return i;
+        r -= w;
     }
-    return nullptr;
+    return n;
 }
 
 }

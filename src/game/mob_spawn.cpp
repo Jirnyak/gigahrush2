@@ -4,6 +4,7 @@
 #include <numeric>
 #include <vector>
 
+#include "core/lot.h"
 #include "core/math.h"
 #include "core/rng.h"
 #include "core/wrap.h"
@@ -60,23 +61,14 @@ vec3 mob_half_extents(const MobDef& def) {
 
 MobKind mob_row_by_tier(std::uint8_t floorTier, std::uint32_t roll,
                         std::uint32_t fitWidthMm, std::uint32_t fitHeightMm) {
-    auto weight = [&](const MobDef& def) -> std::uint32_t {
+    return static_cast<MobKind>(row_lot(kMobKindCount, roll, [&](std::size_t i) {
+        const MobDef& def = kMobTable[i];
         return def.widthMm <= fitWidthMm &&
                def.heightMm + static_cast<std::uint32_t>(kContactSkin * 1000.0f) <=
                    fitHeightMm
                    ? tier_weight(def.tier, floorTier)
                    : 0u;
-    };
-    std::uint32_t total = 0;
-    for (const MobDef& def : kMobTable) total += weight(def);
-    if (total == 0) return MobKind::Count;
-    roll %= total;
-    for (const MobDef& def : kMobTable) {
-        const std::uint32_t w = weight(def);
-        if (roll < w) return static_cast<MobKind>(def.kind);
-        roll -= w;
-    }
-    return MobKind::Count;
+    }));
 }
 
 void place_cell_xyz(Place at, int c[3]) {

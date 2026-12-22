@@ -16,11 +16,8 @@ namespace {
 
 std::uint16_t sample_faction(const std::uint8_t mix[kSocietyCount],
                             std::uint32_t r) {
-    const std::uint8_t* row = row_lot(
-        mix, kSocietyCount, r, [](std::uint8_t) { return true; },
-        [](std::uint8_t share) { return share; });
-    if (row == nullptr) return static_cast<std::uint16_t>(r % kSocietyCount);
-    return static_cast<std::uint16_t>(row - mix);
+    const std::size_t row = row_lot(kSocietyCount, r, [&](std::size_t f) { return mix[f]; });
+    return static_cast<std::uint16_t>(row < kSocietyCount ? row : r % kSocietyCount);
 }
 
 bool share_fits(const BrainShareRow& s, std::uint16_t faction, std::int16_t floor) {
@@ -29,12 +26,13 @@ bool share_fits(const BrainShareRow& s, std::uint16_t faction, std::int16_t floo
 }
 
 BrainId draw_brain(std::uint16_t faction, std::int16_t floor, std::uint32_t r) {
-    const BrainShareRow* row = row_lot(
-        kBrainShares, std::size(kBrainShares), r,
-        [&](const BrainShareRow& s) { return share_fits(s, faction, floor); },
-        [](const BrainShareRow& s) { return s.shareWeight; });
-    if (row == nullptr) std::abort();
-    return row->shareBrain;
+    const std::size_t row =
+        row_lot(std::size(kBrainShares), r, [&](std::size_t i) -> std::uint32_t {
+            const BrainShareRow& s = kBrainShares[i];
+            return share_fits(s, faction, floor) ? s.shareWeight : 0u;
+        });
+    if (row == std::size(kBrainShares)) std::abort();
+    return kBrainShares[row].shareBrain;
 }
 
 constexpr bool names_fit() {

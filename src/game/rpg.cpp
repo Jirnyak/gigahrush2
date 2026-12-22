@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "core/lot.h"
 #include "core/rng.h"
 #include "game/attr_table.h"
 #include "game/verb_table.h"
@@ -231,25 +232,16 @@ bool take_perk(RpgStats& r, PerkId p, const PerkMask& allowed) {
 }
 
 static PerkId pick_perk(const RpgStats& r, std::uint32_t seed, const PerkMask& allowed) {
-    std::uint32_t total = 0;
-    for (PerkId p = 0; p < kPerkCount; ++p) {
-        const PerkId prev = kPerkTable[p].prev;
-        if (!perk_in(allowed, p) || has_perk(r, p) ||
-            (prev != kNoPerk && !has_perk(r, prev)))
-            continue;
-        total += kPerkTable[p].weight;
-    }
-    if (total == 0) return kNoPerk;
-    std::uint32_t x = hash_u32(seed) % total;
-    for (PerkId p = 0; p < kPerkCount; ++p) {
-        const PerkId prev = kPerkTable[p].prev;
-        if (!perk_in(allowed, p) || has_perk(r, p) ||
-            (prev != kNoPerk && !has_perk(r, prev)))
-            continue;
-        if (x < kPerkTable[p].weight) return p;
-        x -= kPerkTable[p].weight;
-    }
-    return kNoPerk;
+    const std::size_t row =
+        row_lot(kPerkCount, hash_u32(seed), [&](std::size_t i) -> std::uint32_t {
+            const PerkId p = static_cast<PerkId>(i);
+            const PerkId prev = kPerkTable[i].prev;
+            if (!perk_in(allowed, p) || has_perk(r, p) ||
+                (prev != kNoPerk && !has_perk(r, prev)))
+                return 0;
+            return kPerkTable[i].weight;
+        });
+    return row < kPerkCount ? static_cast<PerkId>(row) : kNoPerk;
 }
 
 void npc_spend_attrs(RpgStats& r, std::uint32_t seed, std::int16_t* hp) {

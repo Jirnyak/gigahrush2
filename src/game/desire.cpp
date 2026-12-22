@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <limits>
 
+#include "core/lot.h"
 #include "core/rng.h"
 #include "ecs/components.h"
 #include "game/damage.h"
@@ -41,18 +42,11 @@ std::uint64_t row_weight(ItemId id, std::uint8_t tier) {
 }
 
 ItemId pick_row(RowTest test, std::uint8_t tier, std::uint32_t seed) {
-    std::uint64_t total = 0;
-    for (const ItemId id : item_rows())
-        if (test(id)) total += row_weight(id, tier);
-    if (total == 0) return kInvalidItem;
-    std::uint64_t r = seed % total;
-    for (const ItemId id : item_rows()) {
-        if (!test(id)) continue;
-        const std::uint64_t w = row_weight(id, tier);
-        if (r < w) return id;
-        r -= w;
-    }
-    return kInvalidItem;
+    const std::size_t row = row_lot(kItemCount, seed, [&](std::size_t i) -> std::uint64_t {
+        const ItemId id = item_of_row(static_cast<std::uint32_t>(i + 1));
+        return test(id) ? row_weight(id, tier) : 0u;
+    });
+    return row < kItemCount ? item_of_row(static_cast<std::uint32_t>(row + 1)) : kInvalidItem;
 }
 
 std::uint8_t floor_tier(const FloorColumn* floors, std::int16_t floor) {
@@ -126,19 +120,12 @@ StockAsk desire_stock(const NpcPool& pool, NpcId id, std::uint32_t seed) {
                item_valid(item) && asks(quest, me) &&
                inventory_count(inv, item) < quest.what.amount;
     };
-    std::size_t eligible = 0;
-    for (const QuestDef& quest : kQuestTable)
-        if (open(quest)) ++eligible;
-    if (eligible == 0) return {};
-    std::size_t pick = static_cast<std::size_t>(seed) % eligible;
-    for (std::size_t i = 0; i < kQuestCount; ++i) {
-        const QuestDef& quest = kQuestTable[i];
-        if (!open(quest)) continue;
-        if (pick-- == 0)
-            return StockAsk{static_cast<QuestId>(i), item_of(quest.what.object),
-                            static_cast<std::uint16_t>(quest.what.amount)};
-    }
-    return {};
+    const std::size_t row = row_lot(
+        kQuestCount, seed, [&](std::size_t i) { return open(kQuestTable[i]) ? 1u : 0u; });
+    if (row == kQuestCount) return {};
+    const QuestDef& quest = kQuestTable[row];
+    return StockAsk{static_cast<QuestId>(row), item_of(quest.what.object),
+                    static_cast<std::uint16_t>(quest.what.amount)};
 }
 
 }
