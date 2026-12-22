@@ -12,6 +12,10 @@
         пути). Отметку получает это дерево: коммит тех же файлов на той же голове уже отмечен
   python3 tools/green_stamp.py --status     есть ли отметка у HEAD и пройдёт ли пуш
   python3 tools/green_stamp.py --force      проверить заново, даже если отметка есть
+  python3 tools/green_stamp.py --keep <каталог> [-- <пути>]
+        после зелёной проверки положить в каталог giga_headless этого дерева, пока копия занята
+        нами: брать его из копии самому нельзя — её тут же перезаписывает следующая сессия.
+        Дерево с отметкой проверяется заново: в копии может лежать чужая сборка
   python3 tools/green_stamp.py --mark-built
         отметить HEAD без своей сборки: только сразу после зелёной полной сборки и ctest этого
         же дерева (так делает tools\\win\\green.bat после build.bat); при несохранённых правках
@@ -26,6 +30,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -198,6 +203,24 @@ def failed(step, log, lines=40):
     return 1
 
 
+def board_line(build):
+    """Доска ядра из вывода гейта ladder: ctest вывод зелёного теста не показывает."""
+    try:
+        text = open(os.path.join(build, "Testing", "Temporary", "LastTest.log"),
+                    encoding="utf-8", errors="replace").read()
+    except OSError:
+        text = ""
+    found = re.findall(r"^GIGA_LADDER=PASS .*?(board=.*)$", text, re.M)
+    return found[-1].strip() if found else "НЕТ строки GIGA_LADDER в журнале ctest"
+
+
+def keep_binary(build, dest):
+    name = "giga_headless" + (".exe" if os.name == "nt" else "")
+    target = os.path.join(dest, name)
+    shutil.copy2(os.path.join(build, name), target)
+    print("green_stamp: прибор без окна этого дерева — %s" % target)
+
+
 def check(cache, head, tree, what):
     """Сборка и гейты копии дерева tree; 0 — зелёное."""
     log = os.path.join(cache, "last.log")
@@ -241,13 +264,27 @@ def check(cache, head, tree, what):
     if run(step, ["ctest", "--test-dir", build, "-j", "4", "--output-on-failure",
                   "--no-tests=error", "-E", "ceilings"], log) != 0:
         return failed(step, log)
+    print("green_stamp: доска ядра, число/потолок: %s" % board_line(build))
     return 0
 
 
 def main():
     args = sys.argv[1:]
     cut = args.index("--") if "--" in args else len(args)
-    flags, paths = set(args[:cut]), args[cut + 1:]
+    opts, paths = args[:cut], args[cut + 1:]
+    keep = None
+    if "--keep" in opts:
+        at = opts.index("--keep")
+        if at + 1 >= len(opts) or opts[at + 1].startswith("--"):
+            sys.exit("green_stamp: у --keep нет каталога")
+        keep = os.path.abspath(opts[at + 1])
+        del opts[at:at + 2]
+        if "--status" in opts or "--mark-built" in opts:
+            sys.exit("green_stamp: --keep идёт только с проверкой копии")
+        os.makedirs(keep, exist_ok=True)
+    flags = set(opts)
+    if keep:
+        flags.add("--force")
     key = hashlib.sha1(REPO.encode("utf-8")).hexdigest()[:8]
     cache = os.path.join(os.path.expanduser("~"), ".cache", "giga-green",
                          "%s-%s" % (os.path.basename(REPO), key))
@@ -290,6 +327,8 @@ def main():
             return 0
         if check(cache, head, tree, what) != 0:
             return 1
+        if keep:
+            keep_binary(os.path.join(cache, "build"), keep)
         write_stamp(stamps, tree, head[:9], "slice" if paths else "copy")
         print("green_stamp: ЗЕЛЁНЫЙ — отметка поставлена для %s (дерево %s)" % (what, tree[:12]))
         if paths:

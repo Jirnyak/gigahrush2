@@ -66,10 +66,9 @@ endif()
 # нужны только .csv.
 #
 # Выходы одного генератора бывают входами другого: gen_craft_table.py читает
-# src/game/item_table.h и item_table.cpp. Поэтому прогон делается ДВА РАЗА —
-# второй проход видит уже свежие выходы первого. Два прохода settle'ят цепочку
-# зависимостей глубиной до двух, а перечислять порядок руками было бы ровно той
-# спекой, от которой этот гейт и отказывается.
+# src/game/item_table.h и item_table.cpp. Поэтому при расхождении прогон повторяется:
+# второй проход видит уже свежие выходы первого и называет отставшие файлы точно.
+# Когда первый проход совпал с репозиторием побайтно, второй не нужен: его входы те же.
 file(REMOVE_RECURSE "${GIGA_TMP}")
 file(MAKE_DIRECTORY "${GIGA_TMP}/data")
 file(COPY "${GIGA_ROOT}/tools" DESTINATION "${GIGA_TMP}")
@@ -138,6 +137,7 @@ if(_gen_count LESS 12)
 endif()
 
 foreach(_pass RANGE 1 2)
+    set(_passes ${_pass})
     foreach(_gen IN LISTS _gens)
         execute_process(
             COMMAND "${GIGA_PYTHON}" "tools/${_gen}"
@@ -151,57 +151,61 @@ foreach(_pass RANGE 1 2)
                 "(код ${_rc})\n${_out}${_err}")
         endif()
     endforeach()
-endforeach()
 
-# ---- 3. Сверка содержимого -------------------------------------------------
-# Сверяем ВСЁ под src/ и shaders/, а не список выходов: генератор, который
-# завтра начнёт писать новый файл, попадёт под гейт сам, без правки гейта.
-set(_stale "")
-set(_born "")
-set(_compared 0)
-foreach(_sub src shaders)
-    file(GLOB_RECURSE _files RELATIVE "${GIGA_TMP}/${_sub}" "${GIGA_TMP}/${_sub}/*")
-    foreach(_rel IN LISTS _files)
-        set(_gen_file "${GIGA_TMP}/${_sub}/${_rel}")
-        if(IS_DIRECTORY "${_gen_file}")
+    # ---- 3. Сверка содержимого -------------------------------------------------
+    # Сверяем ВСЁ под src/ и shaders/, а не список выходов: генератор, который
+    # завтра начнёт писать новый файл, попадёт под гейт сам, без правки гейта.
+    set(_stale "")
+    set(_born "")
+    set(_compared 0)
+    foreach(_sub src shaders)
+        file(GLOB_RECURSE _files RELATIVE "${GIGA_TMP}/${_sub}" "${GIGA_TMP}/${_sub}/*")
+        foreach(_rel IN LISTS _files)
+            set(_gen_file "${GIGA_TMP}/${_sub}/${_rel}")
+            if(IS_DIRECTORY "${_gen_file}")
+                continue()
+            endif()
+            set(_repo_file "${GIGA_ROOT}/${_sub}/${_rel}")
+            if(NOT EXISTS "${_repo_file}")
+                list(APPEND _born "${_sub}/${_rel}")
+                continue()
+            endif()
+            math(EXPR _compared "${_compared} + 1")
+            file(SHA256 "${_gen_file}" _h_gen)
+            file(SHA256 "${_repo_file}" _h_repo)
+            if(NOT _h_gen STREQUAL _h_repo)
+                file(READ "${_gen_file}" _tail_text)
+                string(FIND "${_tail_text}" "// giga-fresh-probe" _tail_at)
+                if(_tail_at GREATER -1)
+                    list(APPEND _stale "${_sub}/${_rel} (шапка GENERATED, но ни один генератор этот файл не пишет — подделка класса gen)")
+                else()
+                    list(APPEND _stale "${_sub}/${_rel}")
+                endif()
+            endif()
+        endforeach()
+    endforeach()
+
+    # Выходы-ассеты вне src/ и shaders/ — поштучным списком (их мало, и каждый
+    # назван своим генератором): атлас вида тел пишет tools/gen_mesh_pack.py (И5в).
+    foreach(_rel "data/textures/body_atlas.ktx2")
+        if(NOT EXISTS "${GIGA_TMP}/${_rel}")
+            list(APPEND _stale "${_rel} (генератор его не написал)")
             continue()
         endif()
-        set(_repo_file "${GIGA_ROOT}/${_sub}/${_rel}")
-        if(NOT EXISTS "${_repo_file}")
-            list(APPEND _born "${_sub}/${_rel}")
+        if(NOT EXISTS "${GIGA_ROOT}/${_rel}")
+            list(APPEND _born "${_rel}")
             continue()
         endif()
         math(EXPR _compared "${_compared} + 1")
-        file(SHA256 "${_gen_file}" _h_gen)
-        file(SHA256 "${_repo_file}" _h_repo)
+        file(SHA256 "${GIGA_TMP}/${_rel}" _h_gen)
+        file(SHA256 "${GIGA_ROOT}/${_rel}" _h_repo)
         if(NOT _h_gen STREQUAL _h_repo)
-            file(READ "${_gen_file}" _tail_text)
-            string(FIND "${_tail_text}" "// giga-fresh-probe" _tail_at)
-            if(_tail_at GREATER -1)
-                list(APPEND _stale "${_sub}/${_rel} (шапка GENERATED, но ни один генератор этот файл не пишет — подделка класса gen)")
-            else()
-                list(APPEND _stale "${_sub}/${_rel}")
-            endif()
+            list(APPEND _stale "${_rel}")
         endif()
     endforeach()
-endforeach()
 
-# Выходы-ассеты вне src/ и shaders/ — поштучным списком (их мало, и каждый
-# назван своим генератором): атлас вида тел пишет tools/gen_mesh_pack.py (И5в).
-foreach(_rel "data/textures/body_atlas.ktx2")
-    if(NOT EXISTS "${GIGA_TMP}/${_rel}")
-        list(APPEND _stale "${_rel} (генератор его не написал)")
-        continue()
-    endif()
-    if(NOT EXISTS "${GIGA_ROOT}/${_rel}")
-        list(APPEND _born "${_rel}")
-        continue()
-    endif()
-    math(EXPR _compared "${_compared} + 1")
-    file(SHA256 "${GIGA_TMP}/${_rel}" _h_gen)
-    file(SHA256 "${GIGA_ROOT}/${_rel}" _h_repo)
-    if(NOT _h_gen STREQUAL _h_repo)
-        list(APPEND _stale "${_rel}")
+    if(NOT _stale AND NOT _born)
+        break()
     endif()
 endforeach()
 
@@ -237,4 +241,4 @@ endif()
 
 file(REMOVE_RECURSE "${GIGA_TMP}")
 message(STATUS
-    "GIGA_TABLES_FRESH=PASS generators=${_gen_count} files_compared=${_compared} headers=${_probed}")
+    "GIGA_TABLES_FRESH=PASS generators=${_gen_count} files_compared=${_compared} headers=${_probed} passes=${_passes}")
