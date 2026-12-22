@@ -134,6 +134,5 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
 std::uint32_t drop_carried(Registry& reg, Entity carrier, const vec3& forward,
                            float throwSpeed, int hand = -1);
 
-std::uint32_t attachment_reaper_step(Registry& reg);
 
 }

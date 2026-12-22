@@ -77,8 +77,6 @@ bool interact_fits_room(InteractId id,
 
 void prop_make_dynamic(Registry& reg, Entity prop, EventBus& bus);
 
-void link_detach(Registry& reg, Entity link);
-
 bool prop_shot(Registry& reg, Entity prop, const vec3& p, const vec3& at, EventBus& bus,
                ParticleBurstQueue* bursts = nullptr, std::uint32_t seed = 0,
                World* world = nullptr,

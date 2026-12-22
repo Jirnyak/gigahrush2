@@ -274,14 +274,6 @@ bool prop_shot(Registry& reg, Entity prop, const vec3& p, const vec3& at, EventB
     return true;
 }
 
-void link_detach(Registry& reg, Entity link) {
-    if (!reg.valid(link) || !reg.all_of<JointLink>(link)) return;
-    const JointLink jl = reg.get<JointLink>(link);
-    rigid_wake_body(reg, jl.a);
-    rigid_wake_body(reg, jl.b);
-    reg.destroy(link);
-}
-
 void prop_make_dynamic(Registry& reg, Entity prop, EventBus& bus) {
     if (!reg.valid(prop) || !reg.all_of<Transform, PropFallMode>(prop)) return;
     const vec3 pos = reg.get<Transform>(prop).pos;

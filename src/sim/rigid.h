@@ -18,6 +18,8 @@ std::uint32_t rigid_wake_dirty_cells(Registry& reg, LayerId layer,
 
 void rigid_wake_body(Registry& reg, Entity e);
 
+void link_detach(Registry& reg, Entity link);
+
 void impulse_at(Registry& reg, Entity e, const vec3& p, const vec3& at);
 
 void rigid_attach_sphere(Registry& reg, Entity e, float radius, float massKg,

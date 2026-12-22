@@ -562,7 +562,6 @@ void step_body_carriers(Core& c) {
 
 void step_rigid(Core& c) { rigid_body_step(c.floor.reg, c.floor.stack, kSimDt); }
 
-void step_attachment_reaper(Core& c) { attachment_reaper_step(c.floor.reg); }
 
 void step_impact_damage(Core& c) {
     impact_damage_step(c.floor.reg, c.tower.pool, &c.floor.particleBursts, nullptr,
@@ -885,7 +884,6 @@ constexpr FloorStepRow kFloorSteps[] = {
     {"pose_drive", step_pose_drive},
     {"body_carriers", step_body_carriers},
     {"rigid", step_rigid},
-    {"attachment_reaper", step_attachment_reaper},
     {"impact_damage", step_impact_damage},
     {"material_damage", step_material_damage},
     {"ranged", step_ranged},

@@ -249,6 +249,20 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     auto view = reg.view<RigidBody, Transform, Velocity>();
     auto links = reg.view<const JointLink>();
 
+    // Сустав с погибшей стороной снимается до счёта бодрых: уцелевшая сторона падает в этом же шаге
+    for (;;) {
+        Entity dangling[kMaxBodyParts];
+        std::uint32_t n = 0;
+        for (auto le : links) {
+            const JointLink& jl = links.get<const JointLink>(le);
+            if (reg.valid(jl.a) && reg.valid(jl.b)) continue;
+            dangling[n++] = le;
+            if (n == kMaxBodyParts) break;
+        }
+        for (std::uint32_t i = 0; i < n; ++i) link_detach(reg, dangling[i]);
+        if (n < kMaxBodyParts) break;
+    }
+
     std::uint32_t nonFinite = 0;
 
     auto held_rigid = [&](Entity e) {
@@ -1473,6 +1487,14 @@ void rigid_wake_body(Registry& reg, Entity e) {
     RigidBody& rb = reg.get<RigidBody>(e);
     rb.asleep = false;
     rb.sleepTicks = 0;
+}
+
+void link_detach(Registry& reg, Entity link) {
+    if (!reg.valid(link) || !reg.all_of<JointLink>(link)) return;
+    const JointLink jl = reg.get<JointLink>(link);
+    rigid_wake_body(reg, jl.a);
+    rigid_wake_body(reg, jl.b);
+    reg.destroy(link);
 }
 
 void impulse_at(Registry& reg, Entity e, const vec3& p, const vec3& at) {

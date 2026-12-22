@@ -173,7 +173,7 @@ void forget_holdings(Registry& reg, Entity e) {
 }
 
 void break_body_part(Registry& reg, Entity part, Entity root) {
-    // Суставы ушедшего звена остаются висеть: их снимает жнец дверью link_detach, она и будит соседей
+    // Суставы ушедшего звена остаются висеть: решатель снимает их на своём шаге и будит соседей
     if (part != root) {
         reg.destroy(part);
         return;

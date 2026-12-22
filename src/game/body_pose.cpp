@@ -339,18 +339,6 @@ static std::uint16_t form_action_pose(FormId form, BodyScale s, const BodyFrame&
     return assemble_form_pose(form, s, f, rootPos, g, target, act.lookPitch, out);
 }
 
-std::uint32_t attachment_reaper_step(Registry& reg) {
-    static thread_local std::vector<Entity> doomed;
-    doomed.clear();
-    auto links = reg.view<JointLink>();
-    for (auto le : links) {
-        const JointLink& jl = links.get<JointLink>(le);
-        if (!reg.valid(jl.a) || !reg.valid(jl.b)) doomed.push_back(le);
-    }
-    for (Entity le : doomed) link_detach(reg, le);
-    return static_cast<std::uint32_t>(doomed.size());
-}
-
 std::uint32_t spawn_form_segments(Registry& reg, Entity root, FormId form,
                                   vec3 bodyHalf, float totalKg,
                                   const GravityFrame& gf, vec3 look) {
