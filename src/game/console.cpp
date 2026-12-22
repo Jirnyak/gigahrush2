@@ -838,11 +838,7 @@ bool cmd_cut_link(ConsoleContext& ctx, int argc, const char* const* argv,
         if (out && cap) put(out, cap, "cut_link: no link within reach");
         return false;
     }
-    // Разбудить обе стороны ДО разруба — обрубок падает, не спит в воздухе.
-    const auto jl = ctx.ecs->get<JointLink>(bestLink);
-    rigid_wake_body(*ctx.ecs, jl.a);
-    rigid_wake_body(*ctx.ecs, jl.b);
-    ctx.ecs->destroy(bestLink);
+    link_detach(*ctx.ecs, bestLink);
     if (out && cap) put(out, cap, "cut_link: severed");
     return true;
 }

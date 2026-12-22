@@ -1733,7 +1733,7 @@ set(GIGA_COMMENTS_PER_1024_CEILING 32)
 set(GIGA_ISOTROPY_LITERALS_CEILING 18)
 # Место этажа одно (FloorPlace, BASIS теорема, условие 1): копии вёдер тел и статика ядра — только вниз.
 set(GIGA_PLACE_COPIES_CEILING 6)
-set(GIGA_STATIC_LOCAL_CEILING 43)
+set(GIGA_STATIC_LOCAL_CEILING 42)
 file(GLOB_RECURSE _gc_files RELATIVE "${GIGA_ROOT}"
     "${GIGA_ROOT}/src/*.h" "${GIGA_ROOT}/src/*.cpp" "${GIGA_ROOT}/src/*.inl"
     "${GIGA_ROOT}/shaders/*.vert" "${GIGA_ROOT}/shaders/*.frag"

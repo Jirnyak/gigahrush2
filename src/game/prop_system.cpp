@@ -436,12 +436,9 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
             anchor_face_uv(anchor.face, anchor.subX, anchor.subY, anchor.subZ);
         if (anchor_alive(world, cx, cy, cz, anchor.face, uv.u, uv.v))
             continue;
-        const auto& jl = linkView.get<JointLink>(le);
-        rigid_wake_body(reg, jl.a);
-        rigid_wake_body(reg, jl.b);
         severedLinks.push_back(le);
     }
-    for (Entity le : severedLinks) reg.destroy(le);
+    for (Entity le : severedLinks) link_detach(reg, le);
 
     return static_cast<std::uint32_t>(detached.size()) + letGo;
 }

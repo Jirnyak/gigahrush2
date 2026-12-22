@@ -173,17 +173,48 @@ void forget_holdings(Registry& reg, Entity e) {
 }
 
 void break_body_part(Registry& reg, Entity part, Entity root) {
-    if (part == root) {
+    // Суставы ушедшего звена остаются висеть: их снимает жнец дверью link_detach, она и будит соседей
+    if (part != root) {
+        reg.destroy(part);
+        return;
+    }
+    Entity own[kMaxBodyParts];
+    std::uint32_t ownN = 0;
+    Entity heir = entt::null;
+    for (auto [l, jl] : reg.view<const JointLink>().each()) {
+        if (jl.a != root && jl.b != root) continue;
+        if (ownN < kMaxBodyParts) own[ownN++] = l;
+        const Entity other = jl.a == root ? jl.b : jl.a;
+        if (heir == entt::null && other != root && reg.valid(other) &&
+            reg.all_of<RigidBody, Transform, Velocity, AABB>(other))
+            heir = other;
+    }
+    if (heir == entt::null) {
+        forget_holdings(reg, root);
         destroy_body_segments(reg, std::vector<Entity>{root});
         reg.destroy(root);
         return;
     }
-    static thread_local std::vector<Entity> links;
-    links.clear();
-    for (auto [l, jl] : reg.view<const JointLink>().each())
-        if (jl.a == part || jl.b == part) links.push_back(l);
-    for (Entity l : links) reg.destroy(l);
-    reg.destroy(part);
+    // Сумка и обыск висят на корне: корень берёт тело соседнего звена, сосед уходит вместо него
+    for (std::uint32_t i = 0; i < ownN; ++i) link_detach(reg, own[i]);
+    reg.get<Transform>(root) = reg.get<Transform>(heir);
+    reg.get<Velocity>(root) = reg.get<Velocity>(heir);
+    reg.get<RigidBody>(root) = reg.get<RigidBody>(heir);
+    reg.get<AABB>(root) = reg.get<AABB>(heir);
+    if (const ContactForm* form = reg.try_get<const ContactForm>(heir))
+        reg.emplace_or_replace<ContactForm>(root, *form);
+    else
+        reg.remove<ContactForm>(root);
+    if (const Renderable* look = reg.try_get<const Renderable>(heir))
+        reg.emplace_or_replace<Renderable>(root, *look);
+    for (auto [l, jl] : reg.view<JointLink>().each()) {
+        if (jl.a == heir) jl.a = root;
+        if (jl.b == heir) jl.b = root;
+    }
+    for (auto [held, a] : reg.view<Anchor>().each())
+        if (a.to == heir) a.to = root;
+    rigid_wake_body(reg, root);
+    reg.destroy(heir);
 }
 
 bool land_thing(Registry& reg, const HitSinks& s, Entity e, Entity owner, const MatterHit& strike,
@@ -212,7 +243,6 @@ bool land_thing(Registry& reg, const HitSinks& s, Entity e, Entity owner, const 
             push_broken(*s.particles, h.mat, h.at, along * 0.8f + up * 0.45f,
                         static_cast<std::uint32_t>(hp_of_energy(h.energy)), seed);
         }
-        forget_holdings(reg, owner);
         break_body_part(reg, e, owner);
         return true;
     }

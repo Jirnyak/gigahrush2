@@ -162,8 +162,7 @@ bool cabin_depart(Registry& reg, const NpcPool& pool, int fromFloor,
             staleLinks[staleN++] = link;
             if (staleN == 32u) break;
         }
-        for (std::uint32_t i = 0u; i < staleN; ++i)
-            if (reg.valid(staleLinks[i])) reg.destroy(staleLinks[i]);
+        for (std::uint32_t i = 0u; i < staleN; ++i) link_detach(reg, staleLinks[i]);
         if (staleN < 32u) break;
     }
 
