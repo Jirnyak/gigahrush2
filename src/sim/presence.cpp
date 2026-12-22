@@ -1,9 +1,11 @@
 #include "sim/presence.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <limits>
 
+#include "core/wrap.h"
 #include "ecs/components.h"
 
 namespace giga {
@@ -26,15 +28,16 @@ vec3 g_centers[kMaxPresenceCenters];
 std::uint32_t g_centerCount = 0;
 
 const char* level_name(PresenceLevel l) {
-    return l == PresenceLevel::kFull ? "full" : "visible";
+    return l == PresenceLevel::kFull ? "full" : l == PresenceLevel::kVisible ? "visible" : "floor";
 }
 const char* class_name(PresenceClass c) {
     return c == PresenceClass::kFreeze ? "freeze/класс1" : "coarsen/класс2";
 }
 
 float presence_level_radius(PresenceLevel level) {
-    return level == PresenceLevel::kFull ? kPresenceFullRadius
-                                         : kPresenceVisibleRadius;
+    return level == PresenceLevel::kFull      ? kPresenceFullRadius
+           : level == PresenceLevel::kVisible ? kPresenceVisibleRadius
+                                              : kWorldExtent;
 }
 
 }
@@ -106,8 +109,9 @@ PresenceId presence_register(const PresenceRegistration& reg) {
         static_cast<double>(c.budgetMs) * 1000.0 / static_cast<double>(c.costUs);
     const double maxN =
         static_cast<double>(std::numeric_limits<std::uint32_t>::max());
+    // Ближайшее целое, не отсечение: 2,56 мс во float чуть меньше, и 1024 штуки стали бы 1023
     c.n = rawN >= maxN ? std::numeric_limits<std::uint32_t>::max()
-                       : static_cast<std::uint32_t>(rawN);
+                       : static_cast<std::uint32_t>(std::llround(rawN));
 
     std::fprintf(stderr,
                  "[presence] register '%s': level=%s (R=%.1f м) class=%s | "
@@ -129,26 +133,40 @@ float presence_radius(PresenceId id) {
     return presence_level_radius(g_consumers[id].level);
 }
 
-std::uint32_t presence_query(PresenceId id, const CellBins& bins,
-                             const Registry& reg, CellBins::Near* out,
-                             std::uint32_t outCap) {
-    if (id >= g_consumerCount || out == nullptr) return 0;
+std::uint32_t presence_query(PresenceId id, const Entity* items, std::uint32_t n,
+                             const Registry& reg, PresenceNear* out, std::uint32_t outCap) {
+    if (id >= g_consumerCount || items == nullptr || out == nullptr || g_centerCount == 0) return 0;
     const Consumer& c = g_consumers[id];
-    if (g_centerCount == 0) return 0;
-
-    const std::uint32_t budget = c.n;
-    const std::uint32_t cap = budget < outCap ? budget : outCap;
-
-    // NaN, не ноль: ноль втянул бы сущность без места в пузырь из начала координат
-    const float noPos = std::numeric_limits<float>::quiet_NaN();
-    auto pos = [&reg, noPos](Entity e) -> vec3 {
-        if (!reg.all_of<Transform>(e)) return vec3{noPos, noPos, noPos};
-        return reg.get<const Transform>(e).pos;
+    const std::uint32_t cap = c.n < outCap ? c.n : outCap;
+    if (cap == 0) return 0;
+    const float radius = presence_level_radius(c.level);
+    const float r2 = radius * radius;
+    auto closer = [](const PresenceNear& a, const PresenceNear& b) {
+        return a.d2 != b.d2 ? a.d2 < b.d2 : a.e < b.e;
     };
-
-    return bins.nearest_in_radius(g_centers, g_centerCount,
-                                  presence_level_radius(c.level), kWorldExtent,
-                                  pos, out, cap);
+    std::uint32_t got = 0;
+    for (std::uint32_t i = 0; i < n; ++i) {
+        const Transform* tr = reg.try_get<const Transform>(items[i]);
+        if (tr == nullptr) continue;
+        float best = std::numeric_limits<float>::infinity();
+        for (std::uint32_t k = 0; k < g_centerCount; ++k) {
+            const float d2 = wrap_dist2(g_centers[k], tr->pos, kWorldExtent);
+            if (d2 < best) best = d2;
+        }
+        // Сравнение, ложное для NaN: сущность с нечисловым местом в пузырь не входит
+        if (!(best <= r2)) continue;
+        const PresenceNear cand{best, items[i]};
+        if (got < cap) {
+            out[got++] = cand;
+            std::push_heap(out, out + got, closer);
+        } else if (closer(cand, out[0])) {
+            std::pop_heap(out, out + got, closer);
+            out[got - 1] = cand;
+            std::push_heap(out, out + got, closer);
+        }
+    }
+    std::sort(out, out + got, closer);
+    return got;
 }
 
 }

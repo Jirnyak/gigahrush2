@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <limits>
 #include <vector>
 
 #include "core/math.h"
@@ -91,55 +90,6 @@ struct CellBins {
                 for (int dx = -1; dx <= 1; ++dx)
                     for_each_in(
                         cell_bin_8m_key(layer, bx + dx, by + dy, bz + dz), f);
-    }
-
-    // Запись отбора: квадрат торического расстояния до БЛИЖАЙШЕГО из центров.
-    struct Near {
-        float d2;
-        Entity e;
-    };
-
-    template <class PosFn>
-    std::uint32_t nearest_in_radius(const vec3* centers,
-                                    std::uint32_t nCenters, float radius,
-                                    float period, PosFn&& pos, Near* out,
-                                    std::uint32_t outCap,
-                                    std::uint32_t* outEligible = nullptr) const {
-        if (outEligible) *outEligible = 0;
-        if (nCenters == 0 || centers == nullptr || !(radius >= 0.0f) ||
-            !(period > 0.0f) || !std::isfinite(period))
-            return 0;
-        const std::uint32_t cap = (out != nullptr) ? outCap : 0u;
-        const float r2 = radius * radius;
-        auto closer = [](const Near& a, const Near& b) {
-            return a.d2 != b.d2 ? a.d2 < b.d2 : a.e < b.e;
-        };
-        std::uint32_t n = 0;
-        std::uint32_t eligible = 0;
-        for (const Entry& en : entries) {
-            const vec3 p = pos(en.e);
-            float best = std::numeric_limits<float>::infinity();
-            for (std::uint32_t c = 0; c < nCenters; ++c) {
-                const float d2 = wrap_dist2(centers[c], p, period);
-                if (d2 < best) best = d2;
-            }
-            // NaN позиция или центры не проходят
-            if (!std::isfinite(best) || !(best <= r2)) continue;
-            ++eligible;
-            if (cap == 0) continue;
-            const Near cand{best, en.e};
-            if (n < cap) {
-                out[n++] = cand;
-                std::push_heap(out, out + n, closer);
-            } else if (closer(cand, out[0])) {
-                std::pop_heap(out, out + n, closer);
-                out[n - 1] = cand;
-                std::push_heap(out, out + n, closer);
-            }
-        }
-        if (outEligible) *outEligible = eligible;
-        if (n > 0) std::sort(out, out + n, closer);
-        return n;
     }
 };
 

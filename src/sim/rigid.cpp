@@ -167,6 +167,11 @@ constexpr float kSpinDamp = 3.0f;
 constexpr int kJointIters = 8;
 constexpr float kJointBias = 0.2f;
 
+struct QueueLink {
+    Entity root;
+    Entity e;
+};
+
 struct BinRun {
     std::uint64_t key;
     // [lo, hi) в entries соответствующего CellBins
@@ -290,7 +295,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                         if (sleeper->asleep) {
                             sleeper->asleep = false;
                             sleeper->sleepTicks = 0;
-                            sleeper->quietTicks = 0;
                         }
                     }
                 }
@@ -529,10 +533,10 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 const float depth = rSum - dist;
 
                 if (rbA.asleep && moving(rbB, vB.v)) {
-                    rbA.asleep = false; rbA.sleepTicks = 0; rbA.quietTicks = 0;
+                    rbA.asleep = false; rbA.sleepTicks = 0;
                 }
                 if (rbB.asleep && moving(rbA, vA.v)) {
-                    rbB.asleep = false; rbB.sleepTicks = 0; rbB.quietTicks = 0;
+                    rbB.asleep = false; rbB.sleepTicks = 0;
                 }
                 if (rbA.asleep && rbB.asleep) continue;
                 rbA.touchedTick = true;
@@ -635,7 +639,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 const vec3 n = d * (1.0f / dist);
                 const float depth = rSum - dist;
                 if (rb.asleep) {
-                    rb.asleep = false; rb.sleepTicks = 0; rb.quietTicks = 0;
+                    rb.asleep = false; rb.sleepTicks = 0;
                 }
                 rb.touchedTick = true;
                 const float invSum = rb.invMass + invMassG;
@@ -741,12 +745,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             }
         }
         rb.touchedTick = false;
+        rb.waits = false;
         rb.chain = 0u;
-        const vec3& v0 = vel0.v;
-        const bool pushed = dot(v0, v0) >= kWakeV2;
-        // Стаж гаснет до блока пузыря: иначе он усыпит толкнутое в этом же шаге и съест толчок
-        if (pushed) rb.quietTicks = 0;
-        if (rb.asleep && pushed) {
+        if (rb.asleep && dot(vel0.v, vel0.v) >= kWakeV2) {
             rb.asleep = false;
             rb.sleepTicks = 0;
         }
@@ -768,7 +769,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             // кинематика жива для линков
             rb.asleep = false;
             rb.sleepTicks = 0;
-            rb.quietTicks = 0;
         }
     }
 
@@ -822,116 +822,55 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     for (Entity e : chainNodes)
         reg.get<RigidBody>(e).chain = chain_root(e) + 1u;
 
-    // Нет камеры — без контакта не засыпает никто: прогон без окна обязан считать физику честно
-    if (presence_center_count() != 0) {
-        static const PresenceId kRagdollPresence = presence_register({
-            "ragdolls:chains",
-            PresenceLevel::kFull,
-            // не считается вовсе; гейт — дайджест
-            PresenceClass::kFreeze,
-            2.0f,
-            17.9f,
-            "matwej.md §17.2: кривая стенда (решётка 0.7 м, худшая плотность) "
-            "64 трупа = 0.54 мс, 256 = 5.8 мс => маргинальная 27.4 мкс/труп, "
-            "полная в точке 128 = 2.29 мс, средняя 17.9 мкс. ОПРОВЕРГАЕТСЯ "
-            "замером solve при N=111 на живом этаже 6 (там 341 труп и 2.974 мс "
-            "sim-кадра БЕЗ пузыря, §3.2)",
-            });
-
-        static thread_local CellBins chainBins;
-        chainBins.clear();
-        for (Entity e : chainNodes) {
-            const RigidBody& rb = reg.get<RigidBody>(e);
-            // Корень — тот, чья метка указывает на себя. После сжатия путей
-            // это ровно одна запись на цепь, без словаря и без дедупа.
-            if (rb.chain != static_cast<std::uint32_t>(e) + 1u) continue;
-            const Transform& tr = reg.get<const Transform>(e);
-            chainBins.add(cell_bin_key(tr.layer, cell_coord(tr.pos.x),
-                                       cell_coord(tr.pos.y),
-                                       cell_coord(tr.pos.z)),
-                          e);
-        }
-        chainBins.build();
-
-        static thread_local std::vector<CellBins::Near> nearBuf;
-        static thread_local std::vector<Entity> bubbleRoots;
-        const std::uint32_t outCap =
-            std::min(presence_budget_n(kRagdollPresence),
-                     static_cast<std::uint32_t>(chainBins.entries.size()));
-        nearBuf.resize(outCap);
-        const std::uint32_t got =
-            outCap == 0
-                ? 0u
-                : presence_query(kRagdollPresence, chainBins, reg,
-                                 nearBuf.data(), outCap);
-        bubbleRoots.clear();
-        for (std::uint32_t i = 0; i < got; ++i)
-            bubbleRoots.push_back(nearBuf[i].e);
-        std::sort(bubbleRoots.begin(), bubbleRoots.end());
-
-        static const PresenceId kDebrisPresence = presence_register({
-                "debris:settled",
-                PresenceLevel::kFull,
-                // класс 1: осевший дебрис не двигается
-                PresenceClass::kFreeze,
-                // Бюджет 0.5 мс; верхняя оценка 2.5 мкс/тело (бины rigid +
-                // шаг/сон одиночного тела -> N=200 в радиусе 64 м).
-                0.5f,
-                2.5f,
-                "rigid.cpp — 0.5 ms budget at 2.5 us/item -> N=200 cap",
-            });
-
-        static thread_local CellBins debrisBins;
-        debrisBins.clear();
-        for (auto e : view) {
-            const RigidBody& rb = view.get<RigidBody>(e);
-            if (rb.chain != 0u) continue;
-            if (reg.all_of<Anchor>(e)) continue;
-            if (!rb.asleep && rb.quietTicks < kSleepAfter) continue;
-            const Transform& tr = view.get<const Transform>(e);
-            debrisBins.add(cell_bin_key(tr.layer, cell_coord(tr.pos.x),
-                                        cell_coord(tr.pos.y),
-                                        cell_coord(tr.pos.z)),
-                           e);
-        }
-        debrisBins.build();
-
-        static thread_local std::vector<CellBins::Near> debrisNearBuf;
-        static thread_local std::vector<Entity> bubbleDebris;
-        const std::uint32_t debrisOutCap =
-            std::min(presence_budget_n(kDebrisPresence),
-                     static_cast<std::uint32_t>(debrisBins.entries.size()));
-        debrisNearBuf.resize(debrisOutCap);
-        const std::uint32_t gotDebris =
-            debrisOutCap == 0
-                ? 0u
-                : presence_query(kDebrisPresence, debrisBins, reg,
-                                 debrisNearBuf.data(), debrisOutCap);
-        bubbleDebris.clear();
-        for (std::uint32_t i = 0; i < gotDebris; ++i)
-            bubbleDebris.push_back(debrisNearBuf[i].e);
-        std::sort(bubbleDebris.begin(), bubbleDebris.end());
-
+    // Куча цепей по семь звеньев на решётке 0,7 м: 7,5 мкс на звено; 512 звеньев — 3,84 мс, половина тика 8 мс
+    static const PresenceId kLinkQueue = presence_register({
+        "rigid:links",
+        PresenceLevel::kFloor,
+        PresenceClass::kFreeze,
+        3.84f,
+        7.5f,
+        "проба очереди вне дерева: 256 цепей по 7 коробок падают кучей на решётке 0.7 м, считаются "
+        "ближние; одиночная коробка в такой же куче — 1.5 мкс",
+    });
+    // Без центров пузыря порядка «ближние первыми» нет: считаются все бодрые звенья
+    if (presence_center_count() != 0 && awakeCount > presence_budget_n(kLinkQueue)) {
+        static thread_local std::vector<QueueLink> queueLinks;
+        static thread_local std::vector<Entity> queueRoots;
+        static thread_local std::vector<PresenceNear> queueNear;
+        queueLinks.clear();
+        queueRoots.clear();
         for (auto e : view) {
             RigidBody& rb = view.get<RigidBody>(e);
-            if (rb.asleep || rb.quietTicks < kSleepAfter || reg.all_of<Anchor>(e))
-                continue;
-            const bool inBubble =
-                rb.chain != 0u
-                    ? std::binary_search(bubbleRoots.begin(), bubbleRoots.end(),
-                                         static_cast<Entity>(rb.chain - 1u))
-                    : std::binary_search(bubbleDebris.begin(),
-                                         bubbleDebris.end(), e);
-            if (inBubble) continue;
-            rb.asleep = true;
-            rb.sleepTicks = 0;
-            view.get<Velocity>(e).v = vec3{0.0f, 0.0f, 0.0f};
-            rb.w = vec3{0.0f, 0.0f, 0.0f};
+            if (rb.asleep || held_rigid(e) || !stack.valid(view.get<Transform>(e).layer)) continue;
+            rb.waits = true;
+            queueLinks.push_back({rb.chain != 0u ? static_cast<Entity>(rb.chain - 1u) : e, e});
         }
+        std::sort(queueLinks.begin(), queueLinks.end(), [](const QueueLink& a, const QueueLink& b) {
+            return a.root != b.root ? a.root < b.root : a.e < b.e;
+        });
+        for (std::size_t i = 0; i < queueLinks.size(); ++i)
+            if (i == 0 || queueLinks[i].root != queueLinks[i - 1].root)
+                queueRoots.push_back(queueLinks[i].root);
+        std::uint32_t left = presence_budget_n(kLinkQueue);
+        queueNear.resize(std::min<std::size_t>(left, queueRoots.size()));
+        const std::uint32_t got =
+            presence_query(kLinkQueue, queueRoots.data(), static_cast<std::uint32_t>(queueRoots.size()),
+                           reg, queueNear.data(), static_cast<std::uint32_t>(queueNear.size()));
+        std::uint32_t waiting = static_cast<std::uint32_t>(queueLinks.size());
+        for (std::uint32_t i = 0; i < got; ++i) {
+            auto it = std::lower_bound(queueLinks.begin(), queueLinks.end(), queueNear[i].e,
+                                       [](const QueueLink& l, Entity root) { return l.root < root; });
+            auto end = it;
+            while (end != queueLinks.end() && end->root == queueNear[i].e) ++end;
+            const std::uint32_t n = static_cast<std::uint32_t>(end - it);
+            // Цепь идёт в счёт целиком: сустав между считаемым и ждущим звеном растянулся бы
+            if (n > left) break;
+            left -= n;
+            waiting -= n;
+            for (; it != end; ++it) view.get<RigidBody>(it->e).waits = false;
+        }
+        awakeCount -= waiting;
     }
-    awakeCount = 0;
-    for (auto e : view)
-        if (!view.get<RigidBody>(e).asleep) ++awakeCount;
 
     if (awakeCount == 0 && agents.empty()) {
         return;
@@ -942,8 +881,8 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     bodyBins.clear();
     binRuns.clear();
     for (auto e : view) {
-        // стоящее в цели жёстко пар не порождает
-        if (held_rigid(e)) continue;
+        // стоящее в цели жёстко пар не порождает; ждущее очереди не считается ни с телом, ни с живым
+        if (held_rigid(e) || view.get<RigidBody>(e).waits) continue;
         const auto& tr = view.get<const Transform>(e);
         bodyBins.add(cell_bin_key(tr.layer, cell_coord(tr.pos.x),
                                   cell_coord(tr.pos.y), cell_coord(tr.pos.z)),
@@ -1147,7 +1086,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         chainContacts.clear();
         for (auto e : view) {
             auto& rb = view.get<RigidBody>(e);
-            if (rb.asleep || held_rigid(e)) continue;
+            if (rb.asleep || rb.waits || held_rigid(e)) continue;
             auto& tr = view.get<Transform>(e);
             auto& vel = view.get<Velocity>(e);
             if (!stack.valid(tr.layer)) continue;
@@ -1316,11 +1255,15 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             if (jl.a == entt::null || !reg.valid(jl.a) ||
                 !reg.all_of<RigidBody>(jl.a))
                 continue;
-            const bool aAwake = !reg.get<RigidBody>(jl.a).asleep;
+            const RigidBody& ra = reg.get<RigidBody>(jl.a);
+            if (ra.waits) continue;
+            const bool aAwake = !ra.asleep;
             bool bAwake = false;
             if (jl.b != entt::null) {
                 if (!reg.valid(jl.b) || !reg.all_of<RigidBody>(jl.b)) continue;
-                bAwake = !reg.get<RigidBody>(jl.b).asleep;
+                const RigidBody& rb = reg.get<RigidBody>(jl.b);
+                if (rb.waits) continue;
+                bAwake = !rb.asleep;
             }
             // Спящий с МИРОВЫМ якорем тоже мёртв: якорь не движется, а
             // проснуться телу даст разруб опоры (rigid_wake_dirty_cells).
@@ -1384,7 +1327,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
 
     for (auto e : view) {
         auto& rb = view.get<RigidBody>(e);
-        if (rb.asleep || reg.all_of<Anchor>(e)) continue;
+        if (rb.asleep || rb.waits || reg.all_of<Anchor>(e)) continue;
         auto& tr = view.get<Transform>(e);
         auto& vel = view.get<Velocity>(e);
         if (!finite_vec3(tr.pos) || !finite_vec3(vel.v) || !finite_vec3(rb.w) ||
@@ -1397,10 +1340,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         const float wr2 = dot(rb.w, rb.w) * rb.radius * rb.radius;
         const float v2 = dot(vel.v, vel.v);
         const bool quiet = v2 < kSleepV2 && wr2 < kSleepV2;
-        // Насыщение на пороге: u8 после 255 перешёл бы в 0, и тихое тело потеряло бы стаж
-        if (!quiet) rb.quietTicks = 0;
-        else if (rb.quietTicks < kSleepAfter)
-            ++rb.quietTicks;
         if (quiet && rb.touchedTick) {
             if (++rb.sleepTicks >= kSleepAfter) {
                 rb.asleep = true;
@@ -1581,8 +1520,6 @@ std::uint32_t rigid_wake_dirty_cells(Registry& reg, LayerId layer,
         if (!hit) continue;
         rb.asleep = false;
         rb.sleepTicks = 0;
-        // стаж тишины сброшен: тело снова обязан проверить мир
-        rb.quietTicks = 0;
         ++woken;
     }
     return woken;
@@ -1593,7 +1530,6 @@ void rigid_wake_body(Registry& reg, Entity e) {
     RigidBody& rb = reg.get<RigidBody>(e);
     rb.asleep = false;
     rb.sleepTicks = 0;
-    rb.quietTicks = 0;
 }
 
 void impulse_at(Registry& reg, Entity e, const vec3& p, const vec3& at) {

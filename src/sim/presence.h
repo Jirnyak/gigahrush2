@@ -4,7 +4,6 @@
 
 #include "core/math.h"
 #include "ecs/registry.h"
-#include "sim/cell_bins.h"
 #include "world/types.h"
 
 namespace giga {
@@ -14,6 +13,8 @@ enum class PresenceLevel : std::uint8_t {
     kFull = 0,
     // d ≤ 128 м — предел однозначной дальности на торе (tCap)
     kVisible = 1,
+    // весь тор: дальше √3·128 м ≈ 222 м точек нет, радиус 256 м берёт всех — очередь по дальности
+    kFloor = 2,
 };
 
 enum class PresenceClass : std::uint8_t {
@@ -55,8 +56,13 @@ std::uint32_t presence_budget_n(PresenceId id);
 
 float presence_radius(PresenceId id);
 
-std::uint32_t presence_query(PresenceId id, const CellBins& bins,
-                             const Registry& reg, CellBins::Near* out,
-                             std::uint32_t outCap);
+struct PresenceNear {
+    // квадрат расстояния по тору до ближайшего центра
+    float d2;
+    Entity e;
+};
+
+std::uint32_t presence_query(PresenceId id, const Entity* items, std::uint32_t n,
+                             const Registry& reg, PresenceNear* out, std::uint32_t outCap);
 
 }

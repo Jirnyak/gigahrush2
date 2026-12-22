@@ -242,7 +242,6 @@ RideResult cabin_arrive(Registry& reg, NpcPool& pool, FloorColumn& floors,
             rb->asleep = false;
             rb->touchedTick = false;
             rb->sleepTicks = 0u;
-            rb->quietTicks = 0u;
         }
         if (!sameFrame) {
             tr.q = quat_normalize(quat_mul(qDelta, tr.q));
