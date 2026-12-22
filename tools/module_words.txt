@@ -69,12 +69,13 @@ brain_hands                  # мозг: input,resident
 brain_lane                   # мозг: resident
 brain_looking                # мозг: resident
 brain_need                   # мозг: resident
-brain_serve                  # мозг: resident
 brain_serving                # мозг: input,resident
+brain_zone_offer             # мозг: resident
 brain_zone_open              # мозг: resident
 brain_zone_reach             # мозг: beast,resident
 brain_zone_serve             # мозг: resident
 brain_zone_stroll            # мозг: beast,resident
+deed_serve                   # мозг: resident
 deed_wear                    # мозг: resident
 go_along                     # мозг: resident
 go_away                      # мозг: resident

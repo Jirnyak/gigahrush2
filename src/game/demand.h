@@ -79,6 +79,4 @@ inline constexpr DemandE3 kDemandWanderFloor = kVerbDemandFloorE3[kVerbWander];
 
 void body_demand(const Needs& n, float hp, float maxHp, DemandE3 out[kVerbCount]);
 
-void carried_offer(const Inventory& inv, std::int32_t out[kVerbCount]);
-
 }

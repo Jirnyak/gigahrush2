@@ -445,10 +445,8 @@ void claim_acted(Core& c, Entity e, NpcId id, Claim& claim) {
     if (kVerbDoor[act.verb] == VerbDoor::Wear) {
         (void)wear(f.reg, pool, e, id, act);
     } else if (kVerbDoor[act.verb] == VerbDoor::Serve) {
-        const bool bagged = act.object.kind == ObjectKind::Bag && act.object.id < kInvSlots;
-        const ItemId item = bagged ? pool.inventory(id).slots[act.object.id].item : kInvalidItem;
         (void)serve_start(ServeCtx{f.reg, pool, f.rooms, &f.bus, tick_of(c)}, e, id,
-                          f.reg.get<const Transform>(e).pos, act.verb, item, f.tally.serve);
+                          f.reg.get<const Transform>(e).pos, act, f.tally.serve);
     }
 }
 
@@ -472,7 +470,6 @@ void step_brains(Core& c) {
                  pool,
                  f.rooms,
                  f.bus,
-                 f.tally.serve,
                  f.nav.zones(),
                  f.place,
                  foe_masks(c.tower.factionRel),

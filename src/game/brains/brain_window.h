@@ -120,6 +120,7 @@ struct BrainBag {
     std::uint16_t count = 0;
     EquipSlot worn = EquipSlot::None;
     bool loaded = false;
+    bool hurts = false;
 };
 
 struct BrainHand {
@@ -137,6 +138,14 @@ inline Deed deed_wear(std::uint8_t cell, EquipSlot slot) {
     if (cell != kBagNone) d.object = bag_ref(cell);
     d.verb = kVerbWear;
     d.slot = static_cast<std::uint8_t>(slot);
+    return d;
+}
+
+// Утолить нужду своей вещью из ячейки сумки; kBagNone — у места, где стоит тело
+inline Deed deed_serve(VerbId verb, std::uint8_t cell = kBagNone) {
+    Deed d;
+    if (cell != kBagNone) d.object = bag_ref(cell);
+    d.verb = verb;
     return d;
 }
 
@@ -171,7 +180,9 @@ RoomId brain_zone_stroll(const BrainCtx& c, const BrainSelf& s, std::uint32_t sa
 
 SteerFail brain_zone_reach(const BrainCtx& c, const BrainSelf& s, RoomId target);
 
-RoomId brain_zone_serve(const BrainCtx& c, const BrainSelf& s);
+RoomId brain_zone_serve(const BrainCtx& c, const BrainSelf& s, VerbId verb);
+
+int brain_zone_offer(const BrainCtx& c, const BrainSelf& s, VerbId verb);
 
 bool brain_zone_open(BrainCtx& c, const BrainSelf& s, RoomId zone);
 
@@ -180,8 +191,6 @@ bool brain_go(BrainCtx& c, BrainSelf& s, SteerRank rank, const BrainGo& go);
 void brain_aim(BrainCtx& c, BrainSelf& s, const vec3& point, bool ready = true);
 
 void brain_hands(BrainCtx& c, BrainSelf& s, std::uint8_t sockets);
-
-bool brain_serve(BrainCtx& c, BrainSelf& s);
 
 }
 

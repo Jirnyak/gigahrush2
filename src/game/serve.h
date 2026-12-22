@@ -30,12 +30,6 @@ struct ServeTick {
     std::uint32_t applied = 0;
     // деяний сорвано: тело ушло от дела (закон 5)
     std::uint32_t broke = 0;
-    // тел стоит вне комнат: деяние недоступно ПО МЕСТУ
-    std::uint32_t corridor = 0;
-    // тел в комнате, которой нечего им дать
-    std::uint32_t nothing = 0;
-    // начато над ПРЕДМЕТОМ ИЗ ЯЩИКА (взят, запас упал)
-    std::uint32_t consumed = 0;
     // начато над ПРЕДМЕТОМ СВОЕЙ СУМКИ (взят)
     std::uint32_t bag = 0;
     std::uint32_t puddles = 0;
@@ -72,17 +66,13 @@ enum class ServeRefusal : std::uint8_t {
 
 const char* serve_refusal_text(ServeRefusal r);
 
-ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id,
-                         const vec3& pos, VerbId verb, ItemId item,
-                         ServeTick& out,
-                         ActionId namedAct = static_cast<ActionId>(kActionCount));
+// Объект деяния — источник: ячейка своей сумки или названное место; без объекта — место тела
+ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
+                         const Deed& deed, ServeTick& out);
 
 VerbId serve_item_verb(ItemId item);
 
-float serve_flow_total(Registry& reg, const FloorRooms& fr, RoomId room,
-                       LayerId layer, VerbId verb);
-
-Deed serve_pick(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos, ServeTick& out);
+float serve_flow_total(const FloorRooms& fr, RoomId room, VerbId verb);
 
 bool serve_holding(const Registry& reg, Entity e, std::uint64_t tick);
 

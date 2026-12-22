@@ -23,7 +23,7 @@ VerbId window_verb(const ActWindow& w) {
 }
 
 float flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
-                  LayerId layer, VerbId verb, ItemId item, std::uint32_t ticks,
+                  VerbId verb, ItemId item, std::uint32_t ticks,
                   std::uint32_t dur, std::uint32_t done, std::uint64_t lastTick,
                   ServeTick& out) {
     if (ticks == 0 || dur == 0) return 0.0f;
@@ -42,7 +42,7 @@ float flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
         return sat.served ? sat.gained : 0.0f;
     }
     const RoomId room = room_at_pos(ctx.fr, pos);
-    const float total = serve_flow_total(ctx.reg, ctx.fr, room, layer, verb);
+    const float total = serve_flow_total(ctx.fr, room, verb);
     const SatisfyResult sat = needs_satisfy(n, verb, total * share);
     if (needs_body_total(verb) > 0.0f && ctx.world != nullptr &&
         ctx.excreted != nullptr) {
@@ -65,8 +65,7 @@ bool body_left(const Registry& reg, Entity e, std::uint64_t tick) {
            steer_claimed_by_stronger(reg, e, SteerRank::Errand, tick);
 }
 
-bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
-                LayerId layer, ServeTick& out) {
+bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos, ServeTick& out) {
     Acting* act = ctx.reg.try_get<Acting>(e);
     if (act == nullptr) return false;
     ActWindow& w = act_slot(*act, ActSlot::Body);
@@ -75,7 +74,7 @@ bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
     const bool wasDone = w.applied != 0;
     const std::uint32_t ticks = acting_take_flow(*act, ActSlot::Body, ctx.tick);
     if (ticks > 0)
-        out.reliefSum += flow_effect(ctx, e, id, pos, layer, mine, w.item, ticks,
+        out.reliefSum += flow_effect(ctx, e, id, pos, mine, w.item, ticks,
                                      w.durTicks, w.applyTicks, w.startTick + w.applyTicks,
                                      out);
     if (!wasDone && w.applied != 0) ++out.applied;
@@ -103,7 +102,7 @@ void serve_step(const ServeCtx& ctx, LayerId layer, ServeTick& out) {
                 ++out.broke;
             continue;
         }
-        serve_busy(ctx, e, id, tr.pos, layer, out);
+        serve_busy(ctx, e, id, tr.pos, out);
     }
 }
 

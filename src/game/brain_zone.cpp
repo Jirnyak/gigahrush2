@@ -44,14 +44,10 @@ int cell_dist_l1(int ax, int ay, int az, int bx, int by, int bz) {
 }
 
 std::int32_t place_interest_adj(std::span<const std::int16_t, kVerbCount> decl,
-                                std::span<const std::int32_t, kVerbCount> sup,
                                 const DemandE3 demand[kVerbCount]) {
     std::int64_t acc = 0;
-    for (std::size_t v = 0; v < kVerbCount; ++v) {
-        const std::int64_t offer =
-            static_cast<std::int64_t>(decl[v]) + static_cast<std::int64_t>(sup[v]);
-        acc += static_cast<std::int64_t>(demand[v]) * offer;
-    }
+    for (std::size_t v = 0; v < kVerbCount; ++v)
+        acc += static_cast<std::int64_t>(demand[v]) * static_cast<std::int64_t>(decl[v]);
     return static_cast<std::int32_t>(acc / kDemandFull);
 }
 
@@ -190,16 +186,16 @@ std::int32_t place_cost(const FloorRooms& fr, RoomId id, int cx, int cy, int cz)
 }
 
 RoomId place_pick(const FloorRooms& fr, const DemandE3 demand[kVerbCount],
-                  int cx, int cy, int cz, const std::int32_t* carried) {
+                  int cx, int cy, int cz) {
     RoomId room = kNoRoom;
     if (fr.empty() || fr.bins.empty() || fr.binCeil.empty()) return room;
 
-    std::int32_t best = carried != nullptr ? dot_e3(demand, carried) : 0;
+    std::int32_t best = 0;
     std::int32_t bestCost = 0;
     const RoomId hereId = room_at(fr, cx, cy, cz);
     if (hereId != kNoRoom && hereId <= fr.features.size()) {
         const std::int32_t hereNet =
-            place_interest_adj(fr.room_declared(hereId), fr.room_supply(hereId), demand) -
+            place_interest_adj(fr.room_declared(hereId), demand) -
             place_crowd_cost(fr, hereId, cx, cy, cz);
         if (hereNet > 0) best += hereNet;
     }
@@ -235,9 +231,7 @@ RoomId place_pick(const FloorRooms& fr, const DemandE3 demand[kVerbCount],
                         }
                         const std::int32_t cost = place_cost(fr, id, cx, cy, cz);
                         const std::int32_t score =
-                            place_interest_adj(fr.room_declared(id), fr.room_supply(id),
-                                               demand) -
-                            cost;
+                            place_interest_adj(fr.room_declared(id), demand) - cost;
                         const bool better =
                             score > best ||
                             (score == best && room != kNoRoom && cost < bestCost) ||
@@ -269,18 +263,21 @@ SteerFail brain_zone_reach(const BrainCtx& c, const BrainSelf& s, RoomId target)
         .fail;
 }
 
-RoomId brain_zone_serve(const BrainCtx& c, const BrainSelf& s) {
-    if (s.id == kInvalidNpc) return kNoRoom;
+RoomId brain_zone_serve(const BrainCtx& c, const BrainSelf& s, VerbId verb) {
+    if (s.id == kInvalidNpc || verb >= kVerbCount) return kNoRoom;
     NpcPool& pool = c.pool;
-    const Needs row = needs_row_for(pool, s.id);
-    DemandE3 demand[kVerbCount];
-    body_demand(row, static_cast<float>(pool.hp(s.id)), static_cast<float>(pool.max_hp(s.id)),
-                demand);
-    std::int32_t carried[kVerbCount];
-    carried_offer(pool.inventory(s.id), carried);
+    DemandE3 all[kVerbCount];
+    body_demand(needs_row_for(pool, s.id), static_cast<float>(pool.hp(s.id)),
+                static_cast<float>(pool.max_hp(s.id)), all);
+    DemandE3 demand[kVerbCount] = {};
+    demand[verb] = all[verb];
     const vec3& pos = s.body.pos;
     return place_pick(c.rooms, demand, cell_of_metres(pos.x), cell_of_metres(pos.y),
-                      cell_of_metres(pos.z), carried);
+                      cell_of_metres(pos.z));
+}
+
+int brain_zone_offer(const BrainCtx& c, const BrainSelf& s, VerbId verb) {
+    return verb < kVerbCount ? c.rooms.room_declared(s.body.room)[verb] : 0;
 }
 
 bool brain_zone_open(BrainCtx& c, const BrainSelf& s, RoomId zone) {

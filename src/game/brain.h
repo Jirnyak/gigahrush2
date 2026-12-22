@@ -62,7 +62,6 @@ struct BrainCtx {
     NpcPool& pool;
     FloorRooms& rooms;
     EventBus& bus;
-    ServeTick& serve;
     const ZoneNav& zones;
     const FloorPlace& place;
     FoeMasks foes;

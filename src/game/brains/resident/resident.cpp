@@ -23,6 +23,8 @@ constexpr VerbId kDecisionVerbs[] = {
 };
 constexpr std::size_t kDecisionVerbCount = sizeof(kDecisionVerbs);
 
+constexpr VerbId kNeedVerbs[] = {kVerbSleep, kVerbEat, kVerbDrink, kVerbToilet, kVerbHeal};
+
 // FNV-1a 32
 constexpr std::uint32_t kFnvPrime = 16777619u;
 constexpr std::uint32_t kHashGolden = 0x9e3779b9u;
@@ -765,6 +767,41 @@ void patrol(BrainCtx& c, BrainSelf& s) {
              fail == SteerFail::NoBearing ? go_hold() : go_zone(plan.zone, speed));
 }
 
+struct Relief {
+    float worth = 0.0f;
+    VerbId verb = kVerbCount;
+    std::uint8_t cell = kBagNone;
+};
+
+// Источник здесь: само место, затем своя сумка; вредная вещь — последней
+Relief relief_here(BrainCtx& c, BrainSelf& s, VerbId verb) {
+    Relief out;
+    out.verb = verb;
+    const float need = brain_need(c, s, verb);
+    if (!(need > 0.0f)) return out;
+    // Лечит только вещь: у места лечения нет
+    if (const int place = verb != kVerbHeal ? brain_zone_offer(c, s, verb) : 0; place > 0) {
+        out.worth = need * static_cast<float>(place);
+        return out;
+    }
+    BrainBag best;
+    std::int16_t gives = 0;
+    for (int i = 0; i < kInvSlots; ++i) {
+        const BrainBag b = brain_bag(c, s, i);
+        if (b.item == kInvalidItem || b.count == 0) continue;
+        const std::int16_t g = item_verbs(b.item)[verb];
+        if (g <= 0) continue;
+        if (best.item != kInvalidItem &&
+            (b.hurts != best.hurts ? b.hurts : g != gives ? g < gives : b.item >= best.item))
+            continue;
+        best = b;
+        gives = g;
+        out.cell = static_cast<std::uint8_t>(i);
+    }
+    if (out.cell != kBagNone) out.worth = need * static_cast<float>(gives);
+    return out;
+}
+
 void errand(BrainCtx& c, BrainSelf& s) {
     if (!s.body.map) return;
     if (s.body.rooms == 0u) return;
@@ -814,20 +851,40 @@ void errand(BrainCtx& c, BrainSelf& s) {
             hold_still();
             return;
         }
-        if (now >= static_cast<double>(word_f32(words, kResidentWordNextPick))) {
-            const RoomId pick = brain_zone_serve(c, s);
+        Relief here;
+        VerbId sharp = kVerbCount;
+        float sharpNeed = 0.0f;
+        bool meant = false;
+        for (const VerbId v : kNeedVerbs) {
+            const float need = brain_need(c, s, v);
+            if (!(need > 0.0f)) continue;
+            // Намерение-нужда первым: и источник здесь, и комната под него; прочее — по выгоде
+            const bool mine = v == claim.what.verb;
+            if (mine || (!meant && need > sharpNeed)) {
+                sharpNeed = need;
+                sharp = v;
+            }
+            const Relief r = relief_here(c, s, v);
+            if (r.worth > 0.0f && (mine || (!meant && r.worth > here.worth))) here = r;
+            meant = meant || mine;
+        }
+        if (here.worth > 0.0f) {
+            // Деяние тика одно: пока его место занято сменой вещи, нужда ждёт следующего тика
+            if (s.claim.act.verb < kVerbCount) return;
+            claim_act(claim, deed_serve(here.verb, here.cell));
+            hold_still();
+            return;
+        }
+        if (sharp < kVerbCount &&
+            now >= static_cast<double>(word_f32(words, kResidentWordNextPick))) {
+            const RoomId pick = brain_zone_serve(c, s, sharp);
             set_next_pick(stagger());
             if (pick != kNoRoom) {
                 set_room(pick);
                 goalValid = (room <= s.body.rooms);
             }
         }
-        if (room == kNoRoom) {
-            // Деяние тика одно: пока его место занято сменой вещи, нужда ждёт следующего тика
-            if (s.claim.act.verb < kVerbCount) return;
-            if (brain_serve(c, s)) hold_still();
-            return;
-        }
+        if (room == kNoRoom) return;
     }
     if (!goalValid) return;
 

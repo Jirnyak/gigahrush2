@@ -1309,15 +1309,13 @@ int main(int argc, char** argv) {
                     lastAimemLogTick = doneTick;
                     std::fprintf(stderr,
                                  "[serve] STEP tick=%llu hold=%u began=%u "
-                                 "applied=%u consumed=%u bag=%u broke=%u corridor=%u "
-                                 "nothing=%u relief=%.1f | сон=%u еда=%u "
+                                 "applied=%u bag=%u broke=%u "
+                                 "relief=%.1f | сон=%u еда=%u "
                                  "питьё=%u сортир=%u\n",
                                  static_cast<unsigned long long>(doneTick),
                                  serveTick.holding, serveTick.began,
-                                 serveTick.applied, serveTick.consumed,
+                                 serveTick.applied,
                                  serveTick.bag, serveTick.broke,
-                                 serveTick.corridor,
-                                 serveTick.nothing,
                                  static_cast<double>(serveTick.reliefSum),
                                  serveTick.byVerb[game::kVerbSleep],
                                  serveTick.byVerb[game::kVerbEat],

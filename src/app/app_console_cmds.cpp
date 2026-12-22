@@ -728,11 +728,12 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                         ctx.simTick,      &ctx.stack.layer(ctx.activeLayer),
                         &ctx.excretedCells};
                     const game::VerbId v = game::serve_interact_verb(ia->row);
+                    game::Deed at;
+                    at.object = game::ObjectRef{game::ObjectKind::Interactor, {}, 0,
+                                                static_cast<std::uint32_t>(ia->row)};
+                    at.verb = v;
                     deed_say(ctx,
-                             game::serve_start(sc, ctx.player, nrF->id, ppos, v,
-                                               game::kInvalidItem,
-                                               ctx.serveTick,
-                                               game::serve_interact_act(ia->row, v)),
+                             game::serve_start(sc, ctx.player, nrF->id, ppos, at, ctx.serveTick),
                              v);
                 }
             }
@@ -805,18 +806,23 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                                     ctx.simTick,      &ctx.stack.layer(ctx.activeLayer),
                                     &ctx.excretedCells};
             if (relief) {
-                deed_say(ctx,
-                         game::serve_start(sc, ctx.player, nrU->id, up,
-                                           game::kVerbToilet,
-                                           game::kInvalidItem, ctx.serveTick),
+                game::Deed here;
+                here.verb = game::kVerbToilet;
+                deed_say(ctx, game::serve_start(sc, ctx.player, nrU->id, up, here, ctx.serveTick),
                          game::kVerbToilet);
             }
             if (useItem != game::kInvalidItem) {
                 const game::VerbId v = game::serve_item_verb(useItem);
                 if (v < game::kVerbCount) {
-                    deed_say(ctx,
-                             game::serve_start(sc, ctx.player, nrU->id, up, v,
-                                               useItem, ctx.serveTick),
+                    const game::Inventory& inv = ctx.pool.inventory(nrU->id);
+                    std::uint32_t cell = 0;
+                    while (cell < game::kInvSlots &&
+                           (inv.slots[cell].item != useItem || inv.slots[cell].count == 0))
+                        ++cell;
+                    game::Deed own;
+                    own.object = game::bag_ref(cell);
+                    own.verb = v;
+                    deed_say(ctx, game::serve_start(sc, ctx.player, nrU->id, up, own, ctx.serveTick),
                              v);
                 } else if (game::craft_source_for_item(useItem) !=
                            game::kCraftSourceCount) {

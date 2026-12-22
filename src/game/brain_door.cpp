@@ -15,6 +15,7 @@
 #include "game/combat.h"
 #include "game/damage.h"
 #include "game/demand.h"
+#include "game/effect_table.h"
 #include "game/equip.h"
 #include "game/floor_place.h"
 #include "game/guide.h"
@@ -109,6 +110,15 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
     }
 }
 
+static bool item_hurts(ItemId item) {
+    if (!item_valid(item)) return false;
+    for (const EffectId fx : item_effects(item)) {
+        const EffectDef& d = kEffectTable[fx];
+        if (d.op == EffectOp::Bar && d.quantity == Quantity::Hp && d.value < 0.0f) return true;
+    }
+    return false;
+}
+
 float brain_need(const BrainCtx& c, const BrainSelf& s, VerbId verb) {
     if (s.id == kInvalidNpc) return 0.0f;
     return body_need_pressure(needs_row_for(c.pool, s.id), static_cast<float>(c.pool.hp(s.id)),
@@ -123,6 +133,7 @@ BrainBag brain_bag(const BrainCtx& c, const BrainSelf& s, int slot) {
     bag.item = sl.item;
     bag.count = sl.count;
     bag.loaded = gun_loaded(inv, sl.item);
+    bag.hurts = item_hurts(sl.item);
     if (const Equipped* eq = c.reg.try_get<const Equipped>(s.e))
         for (std::size_t r = 0; r < kEquipSlotCount; ++r)
             if (eq->at[r] == slot) bag.worn = slot_of_row(r);
@@ -290,15 +301,6 @@ void brain_aim(BrainCtx& c, BrainSelf& s, const vec3& point, bool ready) {
 
 void brain_hands(BrainCtx& c, BrainSelf& s, std::uint8_t sockets) {
     hand_trigger(c.reg, s.e, c.tick, sockets);
-}
-
-bool brain_serve(BrainCtx& c, BrainSelf& s) {
-    if (s.id == kInvalidNpc) return false;
-    const Deed deed = serve_pick(ServeCtx{c.reg, c.pool, c.rooms, &c.bus, c.tick}, s.e, s.id,
-                                 s.body.pos, c.serve);
-    if (deed.verb >= kVerbCount) return false;
-    claim_act(s.claim, deed);
-    return true;
 }
 
 }
