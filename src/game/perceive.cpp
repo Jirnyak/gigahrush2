@@ -81,18 +81,6 @@ float effective_fov_cos(float baseFovCos, float fovMult) {
     return std::cos(halfRad);
 }
 
-bool foe_pair(const NpcPool& pool, const FoeMasks& foes,
-                  bool selfIsMob, NpcId selfId, bool otherIsMob, NpcId otherId) {
-    if (selfIsMob) {
-        // Монстр и монстр не враждуют — у монстра нет строки алайфа вовсе,
-        // поэтому вопрос к нему невыразим (и это перепись, не выбор).
-        if (otherIsMob) return false;
-        return mob_hostile_to(pool, otherId);
-    }
-    if (otherIsMob) return true;
-    return bodies_foes(foes, pool, selfId, otherId);
-}
-
 vec3 eye_of(const Registry& reg, Entity e, const vec3& pos,
             const GravityFrame& gf) {
     const AABB* box = reg.try_get<const AABB>(e);
@@ -146,7 +134,7 @@ std::uint16_t foe_sides(const Registry& reg, const NpcPool& pool, const FoeMasks
         sides |= foes.of[body_row(pool, nr->id)];
         if (const auto* rels = pool.relations_if_present(nr->id))
             for (const Relationship& r : *rels)
-                if (r.affinity <= kRelHostile && pool.valid(r.target))
+                if (r.affinity <= kHostileRelation && pool.valid(r.target))
                     sides |= static_cast<std::uint16_t>(1u << body_row(pool, r.target));
     }
     if (offender != entt::null) {

@@ -50,7 +50,7 @@ bool faction_answer(const CondCtx& c, const CondAtom& a, const CondWho& who, std
         !cond_subject(v.body, who, them) || !cond_subject(v.body, c.self, me) ||
         me == kInvalidNpc || them == kInvalidNpc)
         return false;
-    out = v.rel->at(rel_row(*v.body.pool, me), rel_row(*v.body.pool, them));
+    out = v.rel->at(body_row(*v.body.pool, me), body_row(*v.body.pool, them));
     return true;
 }
 

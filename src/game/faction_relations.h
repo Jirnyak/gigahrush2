@@ -28,10 +28,6 @@ static_assert(sizeof(FactionRelations) == kRelFactionCount * kRelFactionCount);
 
 extern const FactionRelations kBaseFactionMatrix;
 
-// Which matrix row a record occupies: the number of its faction, the player's
-// record included («Свои») — no singleton, no flag.
-std::uint8_t rel_row(const NpcPool& pool, NpcId id);
-
 FoeMasks foe_masks(const FactionRelations& rel);
 
 // «Свои» к жильцам +50: десятое убийство кладёт пару ровно на −50 — враждебно, граница включительна

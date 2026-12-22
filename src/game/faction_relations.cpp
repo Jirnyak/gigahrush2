@@ -29,15 +29,6 @@ std::int8_t FactionRelations::add_mutual(std::uint8_t a, std::uint8_t b, int del
     return nv;
 }
 
-std::uint8_t rel_row(const NpcPool& pool, NpcId id) {
-    // const_cast: NpcPool's accessors are non-const by design (it is an SoA table
-    // meant to be written through), but this is genuinely a read.
-    NpcPool& p = const_cast<NpcPool&>(pool);
-    if (!p.valid(id)) return 0u;
-    const std::uint16_t f = p.faction(id);
-    return static_cast<std::uint8_t>(f % kFactionCount);
-}
-
 FoeMasks foe_masks(const FactionRelations& rel) {
     FoeMasks m;
     for (std::uint8_t a = 0; a < kRelFactionCount; ++a)

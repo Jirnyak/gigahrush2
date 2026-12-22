@@ -79,14 +79,14 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         const NpcId actorId = actorRef.id;
         const NpcHandle actorHandle = npc_handle(actorId, actorRef.gen);
         if (!pool.handle_owns_row(actorHandle)) continue;
-        const std::uint8_t rowA = rel_row(pool, actorId);
+        const std::uint8_t rowA = body_row(pool, actorId);
         if (rowA >= kRelFactionCount) continue;
 
         const NpcHandle victimHandle = record_of(ev.what.object);
         const NpcId victim = npc_handle_id(victimHandle);
         const bool hasVictim = victimHandle != kInvalidHandle && pool.handle_owns_row(victimHandle);
         const bool overSelf = hasVictim && victimHandle == actorHandle;
-        const std::uint8_t rowV = hasVictim ? rel_row(pool, victim) : 0;
+        const std::uint8_t rowV = hasVictim ? body_row(pool, victim) : 0;
         const bool combatVerb = (verb == kVerbStrike || verb == kVerbKill);
         const Offence* actorOff = combatVerb ? reg.try_get<const Offence>(actor) : nullptr;
         const bool selfDefense = hasVictim && actorOff != nullptr &&
