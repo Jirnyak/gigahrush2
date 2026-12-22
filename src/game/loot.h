@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "core/math.h"
+#include "ecs/components.h"
 #include "ecs/registry.h"
 #include "game/event_bus.h"
 #include "game/item_table.h"
@@ -42,9 +43,8 @@ struct PickupTakeResult {
 PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
                              Entity pickup, NpcId to, std::uint64_t tick);
 
-Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
-                    std::uint16_t count, std::uint16_t charge = kChargeNew,
-                    const quat& q = quat{}, const vec3& vel = vec3{});
+Entity spawn_pickup(Registry& reg, LayerId layer, const BodyState& at, ItemId id,
+                    std::uint16_t count = 1, std::uint16_t charge = kChargeNew);
 
 std::uint32_t drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& stack,
                               LayerId layer);

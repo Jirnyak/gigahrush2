@@ -944,8 +944,8 @@ static std::size_t spawn_pickup_records(Registry& reg, LayerId layer,
     std::size_t made = 0;
     for (std::size_t i = 0; i < n; ++i) {
         const PickupRecord& rec = recs[i];
-        if (spawn_pickup(reg, layer, rec.pos, rec.item,
-                         rec.count, rec.charge, rec.q) != entt::null)
+        if (spawn_pickup(reg, layer, BodyState{.pos = rec.pos, .q = rec.q}, rec.item,
+                         rec.count, rec.charge) != entt::null)
             ++made;
     }
     return made;

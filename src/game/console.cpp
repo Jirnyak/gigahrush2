@@ -1102,7 +1102,7 @@ bool cmd_drop(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     const vec3 at{wrapf(tr.pos.x + fwd.x * 1.5f, kWorldExtent),
                   wrapf(tr.pos.y + fwd.y * 1.5f, kWorldExtent),
                   wrapf(tr.pos.z + fwd.z * 1.5f, kWorldExtent)};
-    const Entity e = spawn_pickup(*ctx.ecs, tr.layer, at, item,
+    const Entity e = spawn_pickup(*ctx.ecs, tr.layer, BodyState{.pos = at}, item,
                                   static_cast<std::uint16_t>(count));
     if (out && cap)
         std::snprintf(out, cap, "drop: %s x%ld at (%.1f, %.1f, %.1f)", item_name(item),

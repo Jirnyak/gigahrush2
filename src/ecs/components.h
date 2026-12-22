@@ -138,6 +138,13 @@ static_assert(alignof(RigidBody) == 4,
               "появился double/указатель — цена структуры выросла на padding, "
               "и это надо увидеть здесь, а не в профиле памяти");
 
+struct BodyState {
+    vec3 pos{0.0f, 0.0f, 0.0f};
+    quat q{};
+    vec3 v{0.0f, 0.0f, 0.0f};
+    vec3 w{0.0f, 0.0f, 0.0f};
+};
+
 // 8 углов + 6 центров граней бокса (form_from_box) — самый жирный примитив словаря
 inline constexpr int kMaxContactSpheres = 14;
 
@@ -260,6 +267,8 @@ GIGA_ROW(giga::SelfIntegrating);
 GIGA_ROW(giga::NoClip);
 GIGA_ROW(giga::Renderable);
 GIGA_ROW(giga::RigidBody);
+// 12 pos + 16 q + 12 v + 12 w
+GIGA_ROW_BYTES(giga::BodyState, 52);
 GIGA_ROW(giga::ContactForm);
 GIGA_ROW(giga::Anchor);
 GIGA_ROW(giga::AnchorLoad);

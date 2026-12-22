@@ -697,7 +697,7 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
         game::ItemSlot& s = pinv.slots[r.slot];
         if (s.item != game::kInvalidItem && s.count > 0u) {
             const vec3 at = ctx.reg.get<const Transform>(ctx.player).pos;
-            game::spawn_pickup(ctx.reg, ctx.activeLayer, at, s.item, 1,
+            game::spawn_pickup(ctx.reg, ctx.activeLayer, BodyState{.pos = at}, s.item, 1,
                                s.charge);
             if (--s.count == 0u) s = game::ItemSlot{};
             game::equip_forget_stale(pinv, peq);
@@ -710,7 +710,7 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
         game::ItemSlot& s = pinv.slots[r.slot];
         if (s.item != game::kInvalidItem && s.count > 0u) {
             const vec3 at = ctx.reg.get<const Transform>(ctx.player).pos;
-            game::spawn_pickup(ctx.reg, ctx.activeLayer, at, s.item, s.count,
+            game::spawn_pickup(ctx.reg, ctx.activeLayer, BodyState{.pos = at}, s.item, s.count,
                                s.charge);
             s = game::ItemSlot{};
             game::equip_forget_stale(pinv, peq);

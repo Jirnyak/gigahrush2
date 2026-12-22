@@ -64,8 +64,8 @@ struct PropOf {
 Entity put_prop(Registry& reg, LayerId layer, PropId id,
                 const SubVoxelAnchor& anchor, const vec3& pos, const quat& q);
 
-Entity spawn_prop_body(Registry& reg, LayerId layer, const vec3& pos,
-                       const vec3& vel, const quat& q, PropId id, float massKg);
+Entity spawn_prop_body(Registry& reg, LayerId layer, const BodyState& at,
+                       PropId id, float massKg);
 
 Entity attach_prop_interact(Registry& reg, Entity prop, InteractId id);
 

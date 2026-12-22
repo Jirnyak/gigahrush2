@@ -778,32 +778,13 @@ static void spawn_projectile_dir(Registry& reg, const MacroGrid& grid, LayerId l
 static Entity spawn_grenade(Registry& reg, LayerId layer, const Frame& at, PropId prop,
                             const vec3& vel, Entity source, std::uint16_t fuseMs,
                             std::uint64_t tick, std::uint8_t channel) {
-    if (!prop_valid(prop) || !vec3_finite(at.pos) || !vec3_finite(vel)) return entt::null;
-    const PropDef& def = prop_def(prop);
-
-    Entity e = reg.create();
-    Transform tr;
-    tr.pos = wrap_pos(at.pos + quat_rotate(at.q, prop_grip_centre(def)), kWorldExtent);
-    tr.q = at.q;
-    tr.layer = layer;
-    reg.emplace<Transform>(e, tr);
-    reg.emplace<Velocity>(e, Velocity{vel});
-
-    const vec3 half{static_cast<float>(def.sizeXMm) * 0.0005f,
-                    static_cast<float>(def.sizeYMm) * 0.0005f,
-                    static_cast<float>(def.sizeZMm) * 0.0005f};
-    const float hardness = static_cast<float>(
-        def.matId < kMatCount ? kMatHardness[def.matId] : 64);
-    rigid_attach_sphere(reg, e, std::min({half.x, half.y, half.z}),
-                        static_cast<float>(def.massG) * 0.001f,
-                        restitution_from_hardness(hardness),
-                        friction_from_hardness(hardness));
-    // Сборщику тел нужен AABB — без него заряд невидим (закон детача).
-    reg.emplace<AABB>(e, AABB{half});
-    reg.emplace<Renderable>(e, prop_renderable(def));
-
-    reg.emplace<PropOf>(e, PropOf{prop});
-    if (fuseMs > 0) {
+    // wrapf делает из NaN ноль: после заворота испорченное место уже не отличить от угла мира
+    if (!prop_valid(prop) || !vec3_finite(at.pos)) return entt::null;
+    const vec3 pos =
+        wrap_pos(at.pos + quat_rotate(at.q, prop_grip_centre(prop_def(prop))), kWorldExtent);
+    const Entity e =
+        spawn_prop_body(reg, layer, BodyState{.pos = pos, .q = at.q, .v = vel}, prop, 0.0f);
+    if (e != entt::null && fuseMs > 0) {
         const std::uint64_t fuseTicks =
             (static_cast<std::uint64_t>(fuseMs) * kSimHz + 999u) / 1000u;
         const std::uint64_t maxTick = std::numeric_limits<std::uint64_t>::max();

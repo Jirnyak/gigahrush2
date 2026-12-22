@@ -120,7 +120,7 @@ void destroy_prop(Registry& reg, World* world, Entity prop,
 }
 
 static void attach_prop_form(Registry& reg, Entity e, const vec3& half,
-                             std::uint8_t matId, bool roll, float massKg)
+                             std::uint8_t matId, PropFallMode mode, float massKg)
 {
     const float hardness = static_cast<float>(
         matId < kMatCount ? kMatHardness[matId] : 64);
@@ -129,7 +129,7 @@ static void attach_prop_form(Registry& reg, Entity e, const vec3& half,
     // Аспект ≤ 1.25 — сфера, вытянутое — бокс: иначе стул катился бы вместо кувырка
     const float hMin = std::min({half.x, half.y, half.z});
     const float hMax = std::max({half.x, half.y, half.z});
-    if (roll && hMax <= hMin * 1.25f)
+    if (mode == PropFallMode::RagdollRoll && hMax <= hMin * 1.25f)
         rigid_attach_sphere(reg, e, hMin, massKg, e_, mu);
     else
         rigid_attach_box(reg, e, half, massKg, e_, mu);
@@ -180,8 +180,7 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
             prop, Velocity{iLen > 1e-6f ? safeImpulse * (kSimpleFallPush / iLen) : vec3{}});
     }
     const Mass* row = reg.try_get<const Mass>(prop);
-    attach_prop_form(reg, prop, half, matId, mode == PropFallMode::RagdollRoll,
-                     row != nullptr ? row->kg : 0.0f);
+    attach_prop_form(reg, prop, half, matId, mode, row != nullptr ? row->kg : 0.0f);
 
     {
         RigidBody& rb = reg.get<RigidBody>(prop);
@@ -540,17 +539,18 @@ Entity put_prop(Registry& reg, LayerId layer, PropId id,
     return prop;
 }
 
-Entity spawn_prop_body(Registry& reg, LayerId layer, const vec3& pos,
-                       const vec3& vel, const quat& q, PropId id, float massKg)
+Entity spawn_prop_body(Registry& reg, LayerId layer, const BodyState& at,
+                       PropId id, float massKg)
 {
-    if (!prop_valid(id) || !vec3_finite(pos)) return entt::null;
+    if (!prop_valid(id) || !vec3_finite(at.pos)) return entt::null;
     const PropDef& d = prop_def(id);
     const vec3 half = prop_half(d);
     Entity e = reg.create();
-    reg.emplace<Transform>(e, pos, layer, q);
-    reg.emplace<Velocity>(e, Velocity{vec3_finite(vel) ? vel : vec3{}});
-    attach_prop_form(reg, e, half, d.matId, true,
+    reg.emplace<Transform>(e, at.pos, layer, at.q);
+    reg.emplace<Velocity>(e, Velocity{vec3_finite(at.v) ? at.v : vec3{}});
+    attach_prop_form(reg, e, half, d.matId, fall_mode_from_u8(d.fallMode),
                      massKg > 0.0f ? massKg : static_cast<float>(d.massG) * 0.001f);
+    reg.get<RigidBody>(e).w = vec3_finite(at.w) ? at.w : vec3{};
     reg.emplace<AABB>(e, AABB{half});
     reg.emplace<Renderable>(e, prop_renderable(d));
     PropMesh mesh{};

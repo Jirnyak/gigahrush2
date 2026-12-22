@@ -185,9 +185,8 @@ LootQuery loot_query_of(const LootProfile& def, std::int32_t budget,
 
 }
 
-Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
-                    std::uint16_t count, std::uint16_t charge, const quat& q,
-                    const vec3& vel) {
+Entity spawn_pickup(Registry& reg, LayerId layer, const BodyState& at, ItemId id,
+                    std::uint16_t count, std::uint16_t charge) {
     if (count == 0u) return entt::null;
     if (!item_valid(id)) {
         std::fprintf(stderr,
@@ -201,8 +200,7 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const vec3& pos, ItemId id,
     // Масса всей стопки, как в inventory_mass_g: на полу и в кармане вес обязан совпадать
     const float massKg = static_cast<float>(item_def(id).massG) * 0.001f *
                          static_cast<float>(count);
-    const Entity e =
-        spawn_prop_body(reg, layer, pos, vel, q, item_def(id).prop, massKg);
+    const Entity e = spawn_prop_body(reg, layer, at, item_def(id).prop, massKg);
     if (e == entt::null) return entt::null;
     reg.emplace<Pickup>(e, Pickup{id, count, charge});
     publish_item_supply(reg, e, id, static_cast<int>(count));
@@ -217,9 +215,7 @@ std::uint32_t drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& st
     if (!stack.valid(layer)) return 0;
     const GravityFrame gf = steer_frame_of(&stack.layer(layer).gravity());
     struct Fallen {
-        vec3 pos;
-        quat q;
-        vec3 vel;
+        BodyState body;
         ItemSlot thing;
     };
     static thread_local std::vector<Fallen> fallen;
@@ -247,13 +243,13 @@ std::uint32_t drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& st
             const int idx = equipped_index(inv, eq, slot);
             if (idx < 0) continue;
             const ItemSlot thing = inv.slots[idx];
-            Fallen f{tr.pos, quat{}, vel != nullptr ? vel->v : vec3{}, thing};
+            Fallen f{BodyState{.pos = tr.pos, .v = vel != nullptr ? vel->v : vec3{}}, thing};
             const PropId prop = item_def(thing.item).prop;
             Frame at;
             if (prop_valid(prop) && body_slot_frame(reg, e, gf, slot, at)) {
-                f.pos = wrap_pos(at.pos + quat_rotate(at.q, prop_grip_centre(prop_def(prop))),
-                                 kWorldExtent);
-                f.q = at.q;
+                f.body.pos = wrap_pos(
+                    at.pos + quat_rotate(at.q, prop_grip_centre(prop_def(prop))), kWorldExtent);
+                f.body.q = at.q;
             }
             inv.slots[idx] = ItemSlot{};
             eq.at[r] = kEquipNone;
@@ -261,8 +257,7 @@ std::uint32_t drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& st
         }
     }
     for (const Fallen& f : fallen)
-        spawn_pickup(reg, layer, f.pos, f.thing.item, f.thing.count, f.thing.charge, f.q,
-                     f.vel);
+        spawn_pickup(reg, layer, f.body, f.thing.item, f.thing.count, f.thing.charge);
     return static_cast<std::uint32_t>(fallen.size());
 }
 
@@ -318,7 +313,7 @@ bool loot_lock(Registry& reg, ItemInstances& inst, const World& world, LayerId l
                 publish_item_supply(reg, box, s.item, -static_cast<std::int32_t>(s.count));
     attach_prop_interact(reg, box, lock);
     reg.emplace_or_replace<NeedItem>(box, NeedItem{item});
-    spawn_pickup(reg, layer, at, item, 1);
+    spawn_pickup(reg, layer, BodyState{.pos = at}, item);
     std::fprintf(stderr,
                  "[замок] этаж %d: ящик заперт в клетке %d %d %d, ключ № %u в клетке %d %d %d, "
                  "%.1f м от ящика\n",
