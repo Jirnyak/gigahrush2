@@ -457,6 +457,7 @@ void step_brains(Core& c) {
                  f.tally.serve,
                  f.nav.zones(),
                  f.place,
+                 foe_masks(c.tower.factionRel),
                  w.grid(),
                  &w.gravity(),
                  steer_frame_of(&w.gravity()),

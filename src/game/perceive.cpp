@@ -130,7 +130,8 @@ std::uint16_t foe_sides(const Registry& reg, const NpcPool& pool, const FoeMasks
         for (std::size_t r = 0; r < kFactionCount; ++r)
             if (kMobVsFaction[r] <= kHostileRelation) sides |= static_cast<std::uint16_t>(1u << r);
     } else if (nr != nullptr && pool.valid(nr->id)) {
-        sides |= static_cast<std::uint16_t>(1u << kPlaceSideBeast);
+        if (foe_pair(pool, foes, false, nr->id, true, kInvalidNpc))
+            sides |= static_cast<std::uint16_t>(1u << kPlaceSideBeast);
         sides |= foes.of[body_row(pool, nr->id)];
         if (const auto* rels = pool.relations_if_present(nr->id))
             for (const Relationship& r : *rels)

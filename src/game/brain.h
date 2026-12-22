@@ -14,6 +14,7 @@
 #include "game/npc_pool.h"
 #include "game/npc_ref.h"
 #include "game/object_ref.h"
+#include "game/prey.h"
 #include "game/verb_table.h"
 #include "world/gravity.h"
 #include "world/level_stack.h"
@@ -64,6 +65,7 @@ struct BrainCtx {
     ServeTick& serve;
     const ZoneNav& zones;
     const FloorPlace& place;
+    FoeMasks foes;
     const MacroGrid& grid;
     const GravityField* gravity;
     GravityFrame gf;

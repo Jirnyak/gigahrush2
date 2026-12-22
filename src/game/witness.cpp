@@ -106,7 +106,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             if (((marks >> rowW) & 1u) == 0u || rowW == rowA) continue;
             // Жертва, ВРАЖДЕБНАЯ свидетелю, зануляет цену для него:
             // лечишь врага — не заслуга, бьёшь врага — не преступление.
-            if (hasVictim && rel.at(rowW, rowV) < 0) continue;
+            if (hasVictim && rel.hostile(rowW, rowV)) continue;
             if (selfDefense) continue;
 
             int delta = kVerbRelDelta[verb];

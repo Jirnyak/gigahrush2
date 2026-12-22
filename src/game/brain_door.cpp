@@ -195,8 +195,9 @@ BrainLane brain_lane(const BrainCtx& c, const BrainSelf& s, const vec3& toPoint)
     const vec3 dir = toPoint * (1.0f / dist);
     const Senses* sen = reg.try_get<const Senses>(s.e);
     const Entity foe = sen != nullptr ? sen->foe : Entity{entt::null};
-    const std::uint16_t mine = static_cast<std::uint16_t>(1u << body_row(c.pool, s.id));
-    place_near(c.place, eye + toPoint * 0.5f, dist * 0.5f + kLaneFriendRadius, mine,
+    const bool selfIsMob = reg.all_of<MobRef>(s.e);
+    constexpr std::uint16_t kAllSides = static_cast<std::uint16_t>((1u << kPlaceSides) - 1u);
+    place_near(c.place, eye + toPoint * 0.5f, dist * 0.5f + kLaneFriendRadius, kAllSides,
                [&](std::uint32_t i) {
         const PlaceBody& other = c.place.bodies[i];
         if (lane.what == Lane::Friend || other.e == s.e || other.e == foe) return;
@@ -217,6 +218,10 @@ BrainLane brain_lane(const BrainCtx& c, const BrainSelf& s, const vec3& toPoint)
             }
         }
         if (!blocked) return;
+        const NpcRef* nr = reg.try_get<const NpcRef>(other.e);
+        if (foe_pair(c.pool, c.foes, selfIsMob, s.id, other.side == kPlaceSideBeast,
+                     nr != nullptr ? nr->id : kInvalidNpc))
+            return;
         const vec3 fwd = steer_tangent(c.gf, dir.x, dir.y, dir.z);
         const float fwdLen = length(fwd);
         vec3 up{0.0f, 0.0f, 0.0f};
