@@ -115,7 +115,7 @@ wearing_veretar_lens,worn:self:veretar_lens:1,на теле Глазница В�
 wearing_copper_anchor_belt,worn:self:copper_anchor_belt:1,на теле Медный Якорь Ликвидатора — Дар Шва
 has_contraband_manifest,bag:self:nii_contraband_manifest:1,в сумке есть ведомость утечки НИИ для контрабандной доставки
 samosbor_recent,chroniclefloor:world:anomaly:1,факт самосбора в плавающем окне летописи ЭТОГО этажа (Б27 В2): сирена-навес воет
-siren_howling,chroniclefloor:world:anomaly:1|!chroniclefloor:world:samosbor_end:1,сирена-навес (Б27 В2): «самосбор начался» свеж и «отгулял» ещё нет
+siren_howling,anomaly:self:called:1,"сирена воет, пока на этаже идёт вызываемая аномалия"
 cha_4,attr:self:cha:4,харизма не ниже 4: закрытые контрабандные сделки и выкуп долгов
 cha_6,attr:self:cha:6,харизма не ниже 6: перехват фракционных ордеров и мирный отвод патруля
 fast_2,attr:self:spd:2,скорость не ниже 2: рывок в закрывающийся шлюз и уход из засады

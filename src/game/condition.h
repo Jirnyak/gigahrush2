@@ -22,7 +22,7 @@ struct CondCtx {
     CondWho self{};
     CondWho partner{};
     ItemId item = kInvalidItem;
-    // этаж контекста — читается атомом ChronicleFloor (сирена-навес, Б27);
+    // этаж контекста — читается атомом ChronicleFloor (аномалия этажа);
     // читатели без этажа оставляют 0: ни одна их строка атом не называет
     std::int16_t floor = 0;
 };

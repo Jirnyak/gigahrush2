@@ -76,14 +76,13 @@ enum class PoseId : std::uint8_t {
     MedHold = 36,
     BottleHold = 37,
     Anomaly = 38,
-    SamosborEnd = 39,
-    Play = 40,
-    GrantPerk = 41,
-    Say = 42,
-    Wear = 43,
+    Play = 39,
+    GrantPerk = 40,
+    Say = 41,
+    Wear = 42,
     Count
 };
-inline constexpr std::size_t kPoseCount = 44u;
+inline constexpr std::size_t kPoseCount = 43u;
 
 inline constexpr PoseDef kPoseTable[kPoseCount] = {
     {{{FormRole::Rigid, kPoseEverySocket, 0.42f, 0.0f, 0.008f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.28f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Support, kPoseEverySocket, 0.12f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.55f, 0.15f, 0.04f, 0.0f, FormRole::Count, kPoseEverySocket}}, 4, 2.0f, PoseMotion::Cycle},  // sleep: спит: корпус и голова опущены, руки сведены, медленное дыхание
@@ -125,7 +124,6 @@ inline constexpr PoseDef kPoseTable[kPoseCount] = {
     {{{FormRole::Grasp, 0u, -0.5f, 0.24f, 0.0f, 1.0f, FormRole::Count, kPoseEverySocket}}, 1, 0.0f, PoseMotion::Hold},  // med_hold: аптечка или бинт в руке: прижаты к оси тела наготове к перевязке
     {{{FormRole::Grasp, 0u, -0.46f, 0.22f, 0.0f, 1.0f, FormRole::Count, kPoseEverySocket}}, 1, 0.0f, PoseMotion::Hold},  // bottle_hold: бутылка, термос или банка в руке: вертикальный хват у бедра и груди
     {{{FormRole::Rigid, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.25f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // anomaly: глагол мира: тело его не исполняет — поза-заглушка
-    {{{FormRole::Rigid, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.25f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // samosbor_end: факт-глагол (Б27): тело не воплощается — поза-заглушка
     {{{FormRole::Rigid, kPoseEverySocket, 0.1f, 0.0f, 0.03f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.12f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -1.0f, 0.28f, 0.15f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 2.0f, PoseMotion::Cycle},  // play: игра за столом: корпус подан к столу, руки над костями
     {{{FormRole::Rigid, kPoseEverySocket, 0.08f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.05f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.75f, 0.22f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // grant_perk
     {{{FormRole::Rigid, kPoseEverySocket, 0.04f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.08f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.45f, 0.15f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // say: говорит: голова подана к собеседнику, рука у груди; фраза мгновенна — поза нужна словарю поз
@@ -133,7 +131,7 @@ inline constexpr PoseDef kPoseTable[kPoseCount] = {
 };
 
 // Поза глагола — строка с его именем; порядок — data/verbs.csv.
-inline constexpr PoseId kVerbPose[30] = {
+inline constexpr PoseId kVerbPose[29] = {
     PoseId::Sleep,
     PoseId::Eat,
     PoseId::Drink,
@@ -159,7 +157,6 @@ inline constexpr PoseId kVerbPose[30] = {
     PoseId::Combat,
     PoseId::Flee,
     PoseId::Anomaly,
-    PoseId::SamosborEnd,
     PoseId::Play,
     PoseId::GrantPerk,
     PoseId::Say,

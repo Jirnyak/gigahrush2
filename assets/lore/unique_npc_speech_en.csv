@@ -544,15 +544,15 @@ unpc_pa_002,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_warning,anomaly,she
 unpc_pa_003,pa_samosbor_v3,unique_pa_samosbor_v3,PA,siren_howling,anomaly,shelter,3,Loud,pa,pa_siren_1,Attention sector residents. Pressure drop detected in adjacent wings. Proceed immediately to sealed zones.
 unpc_pa_004,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_active,anomaly,shelter,3,Loud,pa,pa_active_1,Samosbor in active phase. Entry into public corridors is strictly prohibited. Keep all bolts locked.
 unpc_pa_005,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_active,anomaly,shelter,3,Loud,pa,pa_active_2,Repeat: do not open blast doors for knocking or vocal pleas prior to the official all-clear signal.
-unpc_pa_006,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_aftermath,samosbor_end,patrol,3,Loud,pa,pa_after_1,Samosbor all-clear is declared. Unseal chambers strictly after verifying air quality gauges.
-unpc_pa_007,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_aftermath,samosbor_end,work,3,Loud,pa,pa_after_2,Emergency crews and liquidators commence wing sweeps and sanitary clearing of corridors.
+unpc_pa_006,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_aftermath,,patrol,3,Loud,pa,pa_after_1,Samosbor all-clear is declared. Unseal chambers strictly after verifying air quality gauges.
+unpc_pa_007,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_aftermath,,work,3,Loud,pa,pa_after_2,Emergency crews and liquidators commence wing sweeps and sanitary clearing of corridors.
 unpc_pa_008,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_warning,anomaly,shelter,3,Loud,pa,pa_timer_60,One minute remaining until main airlock closure. Personnel remaining in corridors are struck from roll.
 unpc_pa_009,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_warning,anomaly,shelter,3,Loud,pa,pa_timer_30,"Thirty seconds until automatic blast-door lock. Do not obstruct doorways, maintain order."
 unpc_pa_010,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_warning,anomaly,shelter,3,Loud,pa,pa_mask_order,"Citizens, bring respirators to ready status. Verify mask seal tightness and valve integrity."
 unpc_pa_011,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_active,anomaly,shelter,3,Loud,pa,pa_breach_1,Attention. Seal breach recorded on the lower tier. Liquidator posts assume firing positions.
 unpc_pa_012,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_active,anomaly,shelter,3,Loud,pa,pa_breach_2,Biological activity detected near the main lift shaft. Elevator cars placed on emergency halt.
 unpc_pa_013,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_warning,anomaly,shelter,2,Loud,pa,pa_planned,Attention. Scheduled Samosbor begins in five minutes per shift timetable. Please occupy shelters early.
-unpc_pa_014,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_aftermath,samosbor_end,heal,2,Loud,pa,pa_med_call,Persons injured by gas or thermal burns report immediately to the floor duty clinic.
+unpc_pa_014,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_aftermath,,heal,2,Loud,pa,pa_med_call,Persons injured by gas or thermal burns report immediately to the floor duty clinic.
 unpc_pa_015,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_recent,,,2,Loud,pa,pa_post_1,Attention residents. Water supply and far-wing lighting disruptions may follow wave passage.
 unpc_pa_016,pa_samosbor_v3,unique_pa_samosbor_v3,PA,samosbor_recent,,work,2,Loud,pa,pa_post_2,Report all slab collapses and foreign sounds from vent shafts to the post commander.
 unpc_pa_017,pa_samosbor_v3,unique_pa_samosbor_v3,PA,in_toxic_gas,,shelter,2,Loud,pa,pa_gas_zone,Attention. Toxic gas levels exceeded in the adjoining sector. Entry without respirator prohibited.

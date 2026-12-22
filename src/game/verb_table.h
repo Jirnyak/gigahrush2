@@ -65,13 +65,12 @@ inline constexpr VerbId kVerbSafety = 21;  // модуляция Б28: глаг�
 inline constexpr VerbId kVerbCombat = 22;  // модуляция Б28; факты памяти о враге (бывш. MemFoe) — 900 с
 inline constexpr VerbId kVerbFlee = 23;  // модуляция Б28: градиент поля опасности; речь — fear (бывш. IntentFlee/IntentSafety)
 inline constexpr VerbId kVerbAnomaly = 24;  // мир начинает аномалию на этаже: запись плана, объект — строка anomalies.csv; rep-дельта — только цена окна памяти, свидетелем не потребляется
-inline constexpr VerbId kVerbSamosborEnd = 25;  // факт конца самосбора в ленте этажа (Б27): гасит сирену-навес; окно памяти — самая короткая пауза до следующей волны
-inline constexpr VerbId kVerbPlay = 26;  // деяние: сыграть сеанс программы — объект строка programs.csv, сколько — выигрыш; исход сеанса с победителем ложится этим деянием; patience не читается — деяние не хотят
-inline constexpr VerbId kVerbGrantPerk = 27;  // деяние: дать перк — объект строка perks.csv; та же take_perk, что при росте уровня; дарёный перк очка не просит
-inline constexpr VerbId kVerbSay = 28;  // деяние: сказать фразу — второй глагол деяния и его объект со «сколько» несут сказанную фразу целиком; цены и опыта нет, в летопись не идёт; слышит его восприятие; patience не читается — деяние не хотят
-inline constexpr VerbId kVerbWear = 29;  // деяние: надеть — объект вещь сумки, место — гнездо тела; без объекта гнездо освобождается (слова «снять» нет); цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
+inline constexpr VerbId kVerbPlay = 25;  // деяние: сыграть сеанс программы — объект строка programs.csv, сколько — выигрыш; исход сеанса с победителем ложится этим деянием; patience не читается — деяние не хотят
+inline constexpr VerbId kVerbGrantPerk = 26;  // деяние: дать перк — объект строка perks.csv; та же take_perk, что при росте уровня; дарёный перк очка не просит
+inline constexpr VerbId kVerbSay = 27;  // деяние: сказать фразу — второй глагол деяния и его объект со «сколько» несут сказанную фразу целиком; цены и опыта нет, в летопись не идёт; слышит его восприятие; patience не читается — деяние не хотят
+inline constexpr VerbId kVerbWear = 28;  // деяние: надеть — объект вещь сумки, место — гнездо тела; без объекта гнездо освобождается (слова «снять» нет); цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
 
-inline constexpr std::size_t kVerbCount = 30;
+inline constexpr std::size_t kVerbCount = 29;
 
 // Patience x1000 (S13.5), CSV column patience_e3.
 inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
@@ -100,7 +99,6 @@ inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
     0,  // combat
     0,  // flee
     0,  // anomaly
-    0,  // samosbor_end
     1000,  // play
     1000,  // grant_perk
     1000,  // say
@@ -141,7 +139,6 @@ inline constexpr std::uint8_t kVerbNeedMask[kVerbCount] = {
     0x00u,  // combat (none)
     0x00u,  // flee (none)
     0x00u,  // anomaly (none)
-    0x00u,  // samosbor_end (none)
     0x00u,  // play (none)
     0x00u,  // grant_perk (none)
     0x00u,  // say (none)
@@ -174,7 +171,6 @@ inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
     0,  // combat
     0,  // flee
     0,  // anomaly
-    0,  // samosbor_end
     0,  // play
     0,  // grant_perk
     0,  // say
@@ -207,7 +203,6 @@ inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
     0,  // combat
     0,  // flee
     0,  // anomaly
-    0,  // samosbor_end
     0,  // play
     0,  // grant_perk
     0,  // say
@@ -246,7 +241,6 @@ inline constexpr std::int8_t kVerbRelDelta[kVerbCount] = {
     0,  // combat
     0,  // flee
     0,  // anomaly
-    0,  // samosbor_end
     0,  // play
     0,  // grant_perk
     0,  // say
@@ -279,7 +273,6 @@ inline constexpr std::uint16_t kVerbTurfMultE3[kVerbCount] = {
     1000,  // combat
     1000,  // flee
     1000,  // anomaly
-    1000,  // samosbor_end
     1000,  // play
     1000,  // grant_perk
     1000,  // say
@@ -312,7 +305,6 @@ inline constexpr std::uint16_t kVerbVictimMultE3[kVerbCount] = {
     1000,  // combat
     1000,  // flee
     1000,  // anomaly
-    1000,  // samosbor_end
     1000,  // play
     1000,  // grant_perk
     1000,  // say
@@ -346,7 +338,6 @@ inline constexpr SoundRow kVerbSound[kVerbCount] = {
     SoundRow::Count,  // combat
     SoundRow::Count,  // flee
     SoundRow::Count,  // anomaly
-    SoundRow::Count,  // samosbor_end
     SoundRow::Count,  // play
     SoundRow::Count,  // grant_perk
     SoundRow::Voice,  // say
@@ -382,7 +373,6 @@ inline constexpr std::uint16_t kVerbXp[kVerbCount] = {
     0,  // combat
     0,  // flee
     0,  // anomaly
-    0,  // samosbor_end
     0,  // play
     0,  // grant_perk
     0,  // say
@@ -421,7 +411,6 @@ inline constexpr VerbSteer kVerbSteer[kVerbCount] = {
     VerbSteer::Pursue,  // combat
     VerbSteer::Away,  // flee
     VerbSteer::None,  // anomaly
-    VerbSteer::None,  // samosbor_end
     VerbSteer::None,  // play
     VerbSteer::None,  // grant_perk
     VerbSteer::None,  // say
@@ -454,7 +443,6 @@ inline constexpr std::int16_t kVerbBaseW[kVerbCount] = {
     0,  // combat
     0,  // flee
     0,  // anomaly
-    0,  // samosbor_end
     0,  // play
     0,  // grant_perk
     0,  // say
@@ -487,7 +475,6 @@ inline constexpr std::int16_t kVerbUrgentW[kVerbCount] = {
     0,  // combat
     0,  // flee
     0,  // anomaly
-    0,  // samosbor_end
     0,  // play
     0,  // grant_perk
     0,  // say
@@ -520,7 +507,6 @@ inline constexpr std::int16_t kVerbThreatW[kVerbCount] = {
     0,  // combat
     0,  // flee
     0,  // anomaly
-    0,  // samosbor_end
     0,  // play
     0,  // grant_perk
     0,  // say
@@ -554,7 +540,6 @@ inline constexpr std::uint16_t kVerbMemTtlS[kVerbCount] = {
     900,  // combat
     0,  // flee
     0,  // anomaly
-    0,  // samosbor_end
     0,  // play
     0,  // grant_perk
     0,  // say
@@ -587,7 +572,6 @@ inline constexpr VerbDoor kVerbDoor[kVerbCount] = {
     VerbDoor::None,  // combat
     VerbDoor::None,  // flee
     VerbDoor::Anomaly,  // anomaly
-    VerbDoor::None,  // samosbor_end
     VerbDoor::Session,  // play
     VerbDoor::Perk,  // grant_perk
     VerbDoor::None,  // say
@@ -625,7 +609,6 @@ inline constexpr const char* kVerbIds[kVerbCount] = {
     "combat",
     "flee",
     "anomaly",
-    "samosbor_end",
     "play",
     "grant_perk",
     "say",
@@ -659,7 +642,6 @@ inline constexpr const char* kVerbNames[kVerbCount] = {
     "бой",
     "бежать",
     "начать аномалию",
-    "самосбор отгулял",
     "сыграть",
     "дать перк",
     "сказать",
@@ -695,7 +677,6 @@ inline constexpr const char* kVerbScoreChannel[kVerbCount] = {
     "score:combat",
     "score:flee",
     "score:anomaly",
-    "score:samosbor_end",
     "score:play",
     "score:grant_perk",
     "score:say",
