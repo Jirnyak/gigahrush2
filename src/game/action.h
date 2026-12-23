@@ -252,16 +252,6 @@ inline bool acting_applied(const Acting& a, ActSlot s) {
     return act_slot(a, s).applied != 0;
 }
 
-// Проводная ширина окна в сейве: startTick u64 + dur u16 + apply u16 + action u8 + applied u8 + item u16.
-inline constexpr std::size_t kActingWire = kActSlotCount * (8 + 2 + 2 + 1 + 1 + 4);
-
-// открыто, а не занято: окно с неоплаченным контактом, кончившееся на тике сейва, иначе теряет эффект
-inline bool acting_open(const Acting& a, std::uint64_t tick) {
-    for (std::size_t i = 0; i < kActSlotCount; ++i)
-        if (act_open(a.slot[i], tick)) return true;
-    return false;
-}
-
 static_assert(std::is_trivially_copyable_v<ActWindow>,
               "окно действия обязано оставаться POD: оно ездит в сейв "
               "поле-за-полем и переживает memcpy");

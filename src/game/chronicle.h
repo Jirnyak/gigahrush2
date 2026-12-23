@@ -39,7 +39,6 @@ public:
 
 
     std::uint32_t filed() const { return next_; }
-    std::uint32_t forgotten() const { return first_; }
     std::uint32_t live() const { return next_ - first_; }
 
     bool alive(std::uint32_t seq) const {

@@ -30,15 +30,6 @@ inline DeathMode death_mode_from_int(int v) noexcept {
     return DeathMode::Reload;
 }
 
-inline const char* death_mode_token(DeathMode mode) noexcept {
-    switch (mode) {
-    case DeathMode::Reload:      return "reload";
-    case DeathMode::Reincarnate: return "reincarnate";
-    case DeathMode::IronMan:     return "ironman";
-    }
-    return "reload";
-}
-
 inline DeathMode death_mode(const RunLedger& led) noexcept {
     const std::uint8_t raw = static_cast<std::uint8_t>(led.runFlags & kRunFlagModeMask);
     return raw < kDeathModeCount ? static_cast<DeathMode>(raw) : DeathMode::Reload;

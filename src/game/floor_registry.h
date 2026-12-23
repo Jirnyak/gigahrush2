@@ -33,16 +33,9 @@ public:
 
     ModuleId module_on_layer(LayerId layer) const;
 
-    bool resident(ModuleId module) const {
-        return layer_of(module) != kInvalidLayer;
-    }
-
     LayerId layer_at(int number) const;
 
     bool loaded(int number) const { return layer_at(number) != kInvalidLayer; }
-
-    std::uint32_t invalid_assigns() const { return invalidAssigns_; }
-    std::uint32_t layer_collisions() const { return layerCollisions_; }
 
     static bool valid_number(int number) {
         return number >= kMinFloor && number <= kMaxFloor;
@@ -59,8 +52,6 @@ private:
     ModuleId numberToModule_[kFloorSlots];
     int moduleToNumber_[kMaxModules];
     LayerId moduleToLayer_[kMaxModules];
-    std::uint32_t invalidAssigns_ = 0;
-    std::uint32_t layerCollisions_ = 0;
 };
 
 int next_labelled_floor(const FloorRegistry& reg, int from, int dir);

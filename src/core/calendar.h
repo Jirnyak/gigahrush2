@@ -25,17 +25,12 @@ inline constexpr float kShiftSeconds =
 inline constexpr std::uint64_t kYearTicks = 1ull << kYearShift;
 
 inline constexpr std::uint64_t kMacroStepsPerShift = kShiftTicks >> kMacroStepShift;
-inline constexpr std::uint64_t kMacroStepsPerCycle = kCycleTicks >> kMacroStepShift;
 inline constexpr std::uint64_t kMacroStepsPerYear = kYearTicks >> kMacroStepShift;
 inline constexpr std::uint32_t kShiftsPerYear =
     static_cast<std::uint32_t>(kYearTicks >> kShiftShift);
 inline constexpr std::uint32_t kCyclesPerYear =
     static_cast<std::uint32_t>(kYearTicks >> kCycleShift);
 
-inline constexpr float kMacroStepSeconds =
-    static_cast<float>(kMacroStepTicks) / static_cast<float>(kSimHz);
-inline constexpr float kYearSeconds =
-    static_cast<float>(kYearTicks) / static_cast<float>(kSimHz);
 inline constexpr float kMacroStepYearFrac =
     1.0f / static_cast<float>(kMacroStepsPerYear);
 inline constexpr std::uint32_t kDaysPerYear = 365u;

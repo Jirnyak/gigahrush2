@@ -75,8 +75,6 @@ using DemandE3 = std::int16_t;
 
 inline constexpr DemandE3 kDemandFull = 1000;
 
-inline constexpr DemandE3 kDemandWanderFloor = kVerbDemandFloorE3[kVerbWander];
-
 void body_demand(const Needs& n, float hp, float maxHp, DemandE3 out[kVerbCount]);
 
 }

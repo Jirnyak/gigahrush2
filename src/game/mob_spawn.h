@@ -24,9 +24,6 @@ namespace giga::game {
 struct FloorRooms;
 class NpcPool;
 
-// id стаи — байт по кругу: совпадение безвредно, общий id даёт лишь общую цель прогулки
-inline constexpr std::uint32_t kPackIdSpan = 255;
-
 inline constexpr std::uint32_t kEmbodiedCap = 1u << 14;
 
 struct EmbodyOrder {

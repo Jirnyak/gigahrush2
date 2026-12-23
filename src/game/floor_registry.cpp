@@ -14,10 +14,7 @@ FloorRegistry::FloorRegistry() {
 
 void FloorRegistry::assign(int number, ModuleId module) {
     int slot = slot_of(number);
-    if (slot < 0 || !valid_module(module)) {
-        ++invalidAssigns_;
-        return;
-    }
+    if (slot < 0 || !valid_module(module)) return;
 
     ModuleId prevModule = numberToModule_[slot];
     if (valid_module(prevModule)) moduleToNumber_[prevModule] = kNoFloor;
@@ -36,14 +33,10 @@ ModuleId FloorRegistry::module_at(int number) const {
 }
 
 void FloorRegistry::set_resident(ModuleId module, LayerId layer) {
-    if (!valid_module(module)) {
-        ++invalidAssigns_;
-        return;
-    }
+    if (!valid_module(module)) return;
     if (layer != kInvalidLayer) {
         for (int m = 0; m < kMaxModules; ++m) {
             if (static_cast<ModuleId>(m) != module && moduleToLayer_[m] == layer) {
-                ++layerCollisions_;
                 std::fprintf(stderr,
                              "[floor_registry] WARN layer %u reassigned from module %d to %u\n",
                              layer, m, static_cast<std::uint32_t>(module));

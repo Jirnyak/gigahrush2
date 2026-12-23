@@ -23,16 +23,6 @@ constexpr std::uint32_t spatial_hash(int x, int y, int z, std::uint32_t seed) {
     return h ^ (h >> 16);
 }
 
-// splitmix64 finalizer — for 64-bit mixing / combining wide keys.
-constexpr std::uint64_t hash_u64(std::uint64_t x) {
-    x ^= x >> 30;
-    x *= 0xbf58476d1ce4e5b9ull;
-    x ^= x >> 27;
-    x *= 0x94d049bb133111ebull;
-    x ^= x >> 31;
-    return x;
-}
-
 inline constexpr std::uint64_t kFnv64Basis = 14695981039346656037ull;
 
 constexpr std::uint64_t fnv64_step(std::uint64_t h, std::uint64_t v) {

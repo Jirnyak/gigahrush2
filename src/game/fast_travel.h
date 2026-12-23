@@ -38,8 +38,6 @@ inline int fast_hub_at(int cx, int cy) {
     return ly * kLiftGridDim + lx;
 }
 
-inline bool on_fast_hub(int cx, int cy) { return fast_hub_at(cx, cy) >= 0; }
-
 // радиусы штампа здесь, а не в генераторах: штамп и проба «у шахты» обязаны читать одно число
 inline constexpr int kFastShaftR = 1;
 inline constexpr int kFastLobbyR = 3;
@@ -102,13 +100,6 @@ struct FastTravelState {
         if (s < 0) return false;
         return (bits_[static_cast<std::size_t>(s >> 3)] &
                 static_cast<std::uint8_t>(1u << (s & 7))) != 0;
-    }
-
-    int unlocked_count() const {
-        int n = 0;
-        for (int f = kMinFloor; f <= kMaxFloor; ++f)
-            if (unlocked(f)) ++n;
-        return n;
     }
 
     static constexpr std::size_t wire_bytes() { return static_cast<std::size_t>(kBytes); }

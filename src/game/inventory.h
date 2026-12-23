@@ -64,13 +64,6 @@ struct Inventory {
     void clear() {
         for (auto& s : slots) s = ItemSlot{};
     }
-
-    // First empty slot index, or -1 if full. O(64), no allocation.
-    int first_free() const {
-        for (int i = 0; i < kInvSlots; ++i)
-            if (slots[i].item == kInvalidItem) return i;
-        return -1;
-    }
 };
 
 inline std::int64_t inventory_count(const Inventory& inv, ItemId item,

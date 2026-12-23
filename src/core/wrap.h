@@ -30,11 +30,6 @@ inline float wrap_delta_f(float a, float b, float period) {
     return d - period * std::floor(d / period + 0.5f);
 }
 
-// Шейдеры держат копию этой формулы (GLSL заголовок не включает) — менять вместе
-inline float nearest_image(float absPos, float ref, float period) {
-    return ref + wrap_delta_f(ref, absPos, period);
-}
-
 inline vec3 wrap_delta3(const vec3& a, const vec3& b, float period) {
     return vec3{wrap_delta_f(a.x, b.x, period), wrap_delta_f(a.y, b.y, period),
                 wrap_delta_f(a.z, b.z, period)};
