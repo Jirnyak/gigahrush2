@@ -1,4 +1,4 @@
-#include "game/keybind.h"
+#include "input/keybind.h"
 
 #include <cstdio>
 #include <cstring>

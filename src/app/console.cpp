@@ -1,4 +1,4 @@
-#include "game/console.h"
+#include "app/console.h"
 
 #include <algorithm>
 #include <cinttypes>
@@ -11,7 +11,6 @@
 #include "ecs/components.h"
 #include "game/combat.h"
 #include "game/encumbrance.h"
-#include "game/effect.h"
 #include "game/needs_step.h"
 #include "game/faction.h"
 #include "game/floor_stream.h"
@@ -1318,64 +1317,6 @@ bool cmd_look(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     return true;
 }
 
-bool cmd_effect(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
-                std::size_t cap) {
-    if (argc < 2) {
-        put(out, cap, "usage: effect <effects.csv id> [self|npc|mob|<mob>]");
-        return false;
-    }
-    if (!has_player(ctx)) {
-        put(out, cap, "effect: no live player");
-        return false;
-    }
-    EffectId id = kNoEffect;
-    for (std::size_t i = 0; i < kEffectCount; ++i)
-        if (text_eq(argv[1], kEffectIds[i])) id = static_cast<EffectId>(i);
-    if (id == kNoEffect) {
-        if (out && cap) std::snprintf(out, cap, "effect: нет строки '%s' в effects.csv", argv[1]);
-        return false;
-    }
-    Entity target = ctx.player;
-    float dist = 0.0f;
-    if (argc >= 3 && !text_eq(argv[2], "self")) {
-        target = nearest_body(ctx, argv[2], dist);
-        if (target == entt::null) {
-            if (out && cap)
-                std::snprintf(out, cap, "effect: на слое нет живого тела '%s'", argv[2]);
-            return false;
-        }
-    }
-    char who[48] = "себя";
-    if (target != ctx.player) describe_body(ctx, target, who, sizeof who);
-    const NpcRef* ref = ctx.ecs->try_get<const NpcRef>(target);
-    const bool landed =
-        ctx.pool != nullptr
-            ? effect_land(*ctx.ecs, *ctx.pool, target, ref != nullptr ? ref->id : kInvalidNpc,
-                          id, ctx.tick)
-            : effect_apply(*ctx.ecs, target, id, ctx.tick);
-    if (!landed) {
-        if (out && cap) std::snprintf(out, cap, "effect: %s не принял %s", who, kEffectIds[id]);
-        return false;
-    }
-    if (out && cap && kEffectTable[id].op == EffectOp::Bar)
-        std::snprintf(out, cap, "effect %s (%s) → %s, %+g в бар", kEffectIds[id], kEffectNames[id],
-                      who, static_cast<double>(kEffectTable[id].value));
-    else if (out && cap)
-        std::snprintf(out, cap, "effect %s (%s) → %s, %u мс", kEffectIds[id], kEffectNames[id],
-                      who, static_cast<std::uint32_t>(kEffectTable[id].durTicks * kSimStepMs));
-    return true;
-}
-
-std::uint32_t complete_effect(const ConsoleContext&, int argIndex, const char* prefix,
-                              const char** out, std::uint32_t cap) {
-    if (argIndex == 2) return complete_body(prefix, out, cap);
-    if (argIndex != 1) return 0;
-    std::uint32_t n = 0;
-    for (std::size_t i = 0; i < kEffectCount && n < cap; ++i)
-        if (text_starts(kEffectIds[i], prefix)) out[n++] = kEffectIds[i];
-    return n;
-}
-
 bool cmd_npc(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
              std::size_t cap) {
     if (argc < 2) {
@@ -1539,9 +1480,6 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"look", "look <yaw> <pitch> | look npc|mob|<mob>",
                    "turn the camera body, or aim it at the nearest live body",
                    cmd_look, complete_goto});
-    ok &= con.add({"effect", "effect <id> [self|npc|mob|<mob>]",
-                   "apply an effects.csv row to yourself or the nearest body",
-                   cmd_effect, complete_effect});
     ok &= con.add({"npc", "npc <faction>",
                    "seed one resident of a faction on this floor, a cell ahead",
                    cmd_npc, complete_npc});

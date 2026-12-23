@@ -3,7 +3,7 @@
 .SYNOPSIS
     Reproducible 14-scene Steam trailer preview & live-capture launcher for GigaHrush 2.
 .DESCRIPTION
-    Uses ONLY verified CLI flags (src/app/app_cli.cpp) and console commands (src/game/console.cpp).
+    Uses ONLY verified CLI flags (src/app/app_cli.cpp) and console commands (src/app/console.cpp).
     - Mode Preview (default): captures deterministic 1280x720 PNG preview frames via --shot + stderr logs
       and prints a summary table (PNG bytes, duration, log warnings/errors, exit code).
     - Mode Live: launches interactive session without --shot (--sound --window-front) for 1920x1080@60

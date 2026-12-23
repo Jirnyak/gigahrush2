@@ -283,7 +283,7 @@ set(GIGA_CSV_COLUMNS
     "craft_axes.csv:note:GEN:вывод цены оси — комментарий строки, в код не идёт"
     # --- data/actions.csv: 12 столбцов (CANON S22 + S24, дверь Д1, М3: цена, поза, доставка, канал, эффекты)
     "effects.csv:id:LIVE:kEffectIds"
-    "effects.csv:name:LIVE:kEffectNames"
+    "effects.csv:name:WRITEONLY:kEffectNames"
     "effects.csv:quantity:LIVE:effect_factor"
     "effects.csv:op:LIVE:effect_factor"
     "effects.csv:value:LIVE:effect_factor"

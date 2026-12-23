@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstdint>
 
-#include "game/keybind.h"
+#include "input/keybind.h"
 #include "render/crt_style.h"
 #include "sim/camera.h"
 

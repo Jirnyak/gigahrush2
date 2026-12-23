@@ -2,7 +2,7 @@
 
 #include "ecs/registry.h"
 #include "game/gamepad.h"
-#include "game/keybind.h"
+#include "input/keybind.h"
 #include "game/player_command.h"
 #include "world/gravity.h"
 

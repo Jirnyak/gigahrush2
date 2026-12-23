@@ -12,7 +12,7 @@ Verified CLI flags (src/app/main.cpp):
     --shot <png>        Capture path
     --frames <N>        Number of submitted frames before capture
     --floor <F>         Start floor (4=padic, 5=blame, 6=khrushi)
-    --exec "<cmds>"     Semicolon-separated console commands (src/game/console.cpp)
+    --exec "<cmds>"     Semicolon-separated console commands (src/app/console.cpp)
     --ride <N>          Optional elevator floor descents before capture
     --save-dir <dir>    Isolated save directory so player slots never collide
     --no-crt / --no-hud Optional presentation toggles
@@ -55,7 +55,7 @@ except ImportError:
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-# Verified console command verbs registered in src/game/console.cpp
+# Verified console command verbs registered in src/app/console.cpp
 KNOWN_CONSOLE_VERBS = frozenset({
     "prop",
     "crate",
@@ -72,7 +72,6 @@ KNOWN_CONSOLE_VERBS = frozenset({
     "pos",
     "goto",
     "look",
-    "effect",
     "npc",
     "spawn",
     "sphere",
