@@ -727,7 +727,6 @@ void patrol(BrainCtx& c, BrainSelf& s) {
     const VerbId verb = s.claim.what.verb;
     if (verb >= kVerbCount || kVerbSteer[verb] != VerbSteer::ToZone) return;
     const BrainGoing going = brain_going(c, s);
-    if (going_stronger(going, SteerRank::Patrol)) return;
     const float speed = s.body.speed;
 
     const BrainSensed& sen = s.sensed;
@@ -824,7 +823,6 @@ void errand(BrainCtx& c, BrainSelf& s) {
     if (!s.body.map) return;
     if (s.body.rooms == 0u) return;
     const BrainGoing going = brain_going(c, s);
-    if (going_stronger(going, SteerRank::Errand)) return;
     Claim& claim = s.claim;
     if (!errand_verb(claim.what.verb)) return;
     BrainWords& words = s.words;
@@ -962,7 +960,7 @@ void wander_walk(BrainCtx& c, BrainSelf& s, const BrainGoing& going, WordLeg& wt
 void wander(BrainCtx& c, BrainSelf& s) {
     if (!s.body.map) return;
     const BrainGoing going = brain_going(c, s);
-    if (going_stronger(going, SteerRank::Walk)) return;
+    if (going.live) return;
     if (hash_u32(s.lot) % kWanderPeriod != s.tick % kWanderPeriod) return;
     WordLeg wt = leg_of(s.words.w[kResidentWordWanderLeg], s.body.zones);
     wander_walk(c, s, going, wt);

@@ -62,10 +62,7 @@ void sense(BrainCtx& c, BrainSelf& s) {
         return;
     }
     if (!(static_cast<float>(sen.heardDb) > kInvestigateDb)) return;
-    const BrainGoing was = brain_going(c, s);
-    const bool fleeing = was.rank == SteerRank::Flee &&
-                         was.age <= static_cast<std::uint32_t>(kPerceivePeriod);
-    if (!sen.blind && !fleeing && finite3(sen.heardAt)) brain_aim(c, s, sen.heardAt);
+    if (!sen.blind && finite3(sen.heardAt)) brain_aim(c, s, sen.heardAt);
     if (s.body.rooted) return;
     if (sen.heardPathM <= kInvestigateArriveRadius) {
         brain_go(c, s, SteerRank::Noise, go_hold());
@@ -105,10 +102,8 @@ void walk(BrainCtx& c, BrainSelf& s, WordLeg& wt) {
     if (vec3 aimed{0.0f, 0.0f, 0.0f};
         s.claim.what.verb == kVerbCombat &&
         brain_aimed(c, s, static_cast<std::uint32_t>(kPerceivePeriod), aimed)) {
-        if (!going_quit(going, SteerRank::Chase, myZone)) {
-            const vec3 toFoe = wrap_delta3(pos, aimed, kWorldExtent);
-            if (brain_go(c, s, SteerRank::Chase, go_toward(toFoe, toFoe, speed))) return;
-        }
+        const vec3 toFoe = wrap_delta3(pos, aimed, kWorldExtent);
+        if (brain_go(c, s, SteerRank::Chase, go_toward(toFoe, toFoe, speed))) return;
     }
 
     if (const std::uint32_t mem = s.words.w[kBeastWordFoeCell];
@@ -163,7 +158,7 @@ void beast_think(BrainCtx& c, BrainSelf& s) {
     sense(c, s);
     strike(c, s);
     if (s.body.rooted || !s.body.map) return;
-    if (going_stronger(brain_going(c, s), SteerRank::Walk)) return;
+    if (brain_going(c, s).live) return;
     if (hash_u32(s.lot) % kWanderPeriod != s.tick % kWanderPeriod) return;
     WordLeg wt = leg_of(s.words.w[kBeastWordWanderLeg], s.body.zones);
     walk(c, s, wt);

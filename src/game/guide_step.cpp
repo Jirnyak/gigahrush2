@@ -97,8 +97,6 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             2.0f * kProgressMetres / slow * static_cast<float>(kSimHz);
         p.stalled = static_cast<float>(now - p.since) > windowTicks;
         if (!p.stalled) return;
-        ++out.stalled;
-        ++out.stalledByRank[static_cast<std::size_t>(rank)];
         const RoomId here = steer_zone_at(zones, pos);
         if (p.quitRanks == 0 || p.quitZone != here) {
             p.quitZone = here;
@@ -117,26 +115,16 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         if (tr.layer != layer) continue;
         if (locked_now<MoveLock>(reg, e, tick) && decider_of(reg, e) != Decider::None) {
             watch_off(e);
-            ++out.held;
             continue;
         }
         const Steer& s = view.get<const Steer>(e);
         if (s.rank == SteerRank::None || s.rank >= SteerRank::Count ||
             s.target.kind == TargetKind::None ||
-            s.target.kind >= TargetKind::Count) {
-            if (s.rank != SteerRank::None) ++out.bogus;
+            s.target.kind >= TargetKind::Count)
             continue;
-        }
-        if (static_cast<std::uint32_t>(tick) - s.tick >= kPerceivePeriod) {
-            ++out.stale;
-            continue;
-        }
-        if (decider_of(reg, e) == Decider::None) {
-            ++out.foreign;
-            continue;
-        }
+        if (static_cast<std::uint32_t>(tick) - s.tick >= kPerceivePeriod) continue;
+        if (decider_of(reg, e) == Decider::None) continue;
         Motor& motor = view.get<Motor>(e);
-        const std::size_t rank = static_cast<std::size_t>(s.rank);
         const float speed = body_pace(reg, e, s.target.speed,
                                       body_quantity(reg, e, Quantity::Speed, tick));
         if (SteerProgress* p = reg.try_get<SteerProgress>(e);
@@ -147,23 +135,15 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         }
         if (s.target.kind == TargetKind::Hold) {
             watch_off(e);
-            ++out.held;
-            ++out.byRank[rank];
             continue;
         }
         if (s.target.kind == TargetKind::Dir || s.target.kind == TargetKind::Thrust) {
-            ++out.pelengByRank[rank];
             if (s.target.kind == TargetKind::Thrust) {
                 if (reg.all_of<NoClip>(e)) {
                     const float l2 = dot(s.target.dir, s.target.dir);
                     watch_off(e);
-                    if (l2 > kSteerMinBearing2) {
+                    if (l2 > kSteerMinBearing2)
                         motor.want = s.target.dir * (speed / std::sqrt(l2));
-                        ++out.led;
-                    } else {
-                        ++out.held;
-                    }
-                    ++out.byRank[rank];
                     continue;
                 }
                 const float upSign = static_cast<float>(gf.upSign);
@@ -175,22 +155,17 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             const float d2 = d.x * d.x + d.y * d.y + d.z * d.z;
             if (d2 <= kSteerMinBearing2) {
                 watch_off(e);
-                ++out.held;
-                ++out.byRank[rank];
                 continue;
             }
             const vec3 unit = d * (1.0f / std::sqrt(d2));
             if (steer_off_edge(ground, tr.pos, half_of(e), unit, &motor, s.target.drop)) {
                 watch_off(e);
                 ++out.edge;
-                ++out.byRank[rank];
                 continue;
             }
             watch(e, tr.pos, kNoRoom, s.rank, speed);
             motor.want += unit * speed;
             ask_drive(e, speed);
-            ++out.led;
-            ++out.byRank[rank];
             continue;
         }
         watch(e, tr.pos, s.target.zone, s.rank, speed);
@@ -206,25 +181,16 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
                                 &motor, s.target.drop);
         if (st.fail == SteerFail::Edge) {
             ++out.edge;
-            ++out.byRank[rank];
             continue;
         }
-        if (st.fail != SteerFail::None) {
-            ++out.unresolved;
-            continue;
-        }
+        if (st.fail != SteerFail::None) continue;
         if (st.up) {
             if (Climb* c = reg.try_get<Climb>(e)) c->up = true;
             ask_drive(e, speed);
-            ++out.climbUp;
-            ++out.led;
-            ++out.byRank[rank];
             continue;
         }
         motor.want = st.dir * speed;
         ask_drive(e, speed);
-        ++out.led;
-        ++out.byRank[rank];
     }
     return out;
 }

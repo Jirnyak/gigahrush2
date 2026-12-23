@@ -85,9 +85,8 @@ go_hold                      # мозг: beast,input,resident
 go_thrust                    # мозг: input
 go_toward                    # мозг: beast,resident
 go_zone                      # мозг: beast,resident
-going_quit                   # мозг: beast,resident
+going_quit                   # мозг: resident
 going_stalled                # мозг: beast,resident
-going_stronger               # мозг: beast,resident
 kBagNone                     # мозг: resident
 leg_of                       # мозг: beast,resident
 leg_word                     # мозг: beast,resident

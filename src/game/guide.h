@@ -147,11 +147,6 @@ struct SteerProgress {
 GIGA_ROW(giga::game::SteerProgress);
 
 static_assert(kSteerRankCount <= 8, "маска отказов дозора — один байт");
-static_assert(SteerRank::Walk < SteerRank::Noise && SteerRank::Noise < SteerRank::Chase &&
-                  SteerRank::Chase < SteerRank::Flee &&
-                  SteerRank::Walk < SteerRank::Errand && SteerRank::Errand < SteerRank::Patrol &&
-                  SteerRank::Patrol < SteerRank::Fight && SteerRank::Fight < SteerRank::Flee,
-              "ранги от слабого к сильному: арбитраж сравнивает их числом");
 inline constexpr std::uint8_t steer_rank_bit(SteerRank r) {
     return static_cast<std::uint8_t>(1u << static_cast<unsigned>(r));
 }
@@ -187,20 +182,10 @@ inline bool steer_claimed_by_stronger(const Registry& reg, Entity e,
     return s != nullptr && steer_claim_live(*s, tick) && s->rank > mine;
 }
 
-// Заявлять только исполнимое: проваленная заявка отнимает тело у слабейшего, что мог вести
-inline bool steer_claim(Registry& reg, Entity e, std::uint64_t tick,
+// Заявлять только исполнимое: неисполнимая затёрла бы прежнюю заявку тика и остановила тело
+inline void steer_claim(Registry& reg, Entity e, std::uint64_t tick,
                         SteerRank rank, const Target& target) {
-    const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
-    Steer* s = reg.try_get<Steer>(e);
-    if (s == nullptr) {
-        reg.emplace<Steer>(e, Steer{target, stamp, rank});
-        return true;
-    }
-    if (steer_claim_live(*s, tick) && s->rank > rank) return false;
-    s->target = target;
-    s->tick = stamp;
-    s->rank = rank;
-    return true;
+    reg.emplace_or_replace<Steer>(e, Steer{target, static_cast<std::uint32_t>(tick), rank});
 }
 
 bool steer_pursue(const Registry& reg, Entity e, const ZoneNav* zones,

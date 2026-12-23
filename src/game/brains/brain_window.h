@@ -103,8 +103,6 @@ struct BrainGoing {
     bool stalled = false;
 };
 
-inline bool going_stronger(const BrainGoing& g, SteerRank mine) { return g.live && g.rank > mine; }
-
 inline bool going_quit(const BrainGoing& g, SteerRank rank, RoomId here) {
     return (g.quitRanks & (1u << static_cast<unsigned>(rank))) != 0 && g.quitZone == here;
 }

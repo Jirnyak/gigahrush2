@@ -293,21 +293,25 @@ bool brain_go(BrainCtx& c, BrainSelf& s, SteerRank rank, const BrainGo& go) {
     Registry& reg = c.reg;
     switch (go.kind) {
         case GoKind::Hold:
-            return steer_claim(reg, s.e, c.tick, rank, target_hold());
+            steer_claim(reg, s.e, c.tick, rank, target_hold());
+            return true;
         case GoKind::Zone:
-            return steer_claim(reg, s.e, c.tick, rank, target_zone(go.zone, go.speed));
+            steer_claim(reg, s.e, c.tick, rank, target_zone(go.zone, go.speed));
+            return true;
         case GoKind::Toward: {
             Target t = target_hold();
             if (!steer_pursue(reg, s.e, &c.zones, c.gf, c.ground, s.body.pos, go.toTarget,
                               go.bearing, go.speed, rank, t))
                 return false;
-            return steer_claim(reg, s.e, c.tick, rank, t);
+            steer_claim(reg, s.e, c.tick, rank, t);
+            return true;
         }
         case GoKind::Along: {
             const vec3 flat = steer_tangent(c.gf, go.bearing.x, go.bearing.y, go.bearing.z);
             const float len = length(flat);
             if (!(len > 1e-4f)) return false;
-            return steer_claim(reg, s.e, c.tick, rank, target_dir(flat * (1.0f / len), go.speed));
+            steer_claim(reg, s.e, c.tick, rank, target_dir(flat * (1.0f / len), go.speed));
+            return true;
         }
         case GoKind::Away: {
             const vec3 off = wrap_delta3(go.from, s.body.pos, kWorldExtent);
@@ -321,12 +325,14 @@ bool brain_go(BrainCtx& c, BrainSelf& s, SteerRank rank, const BrainGo& go) {
                                          s.body.zone, dir);
                 if (exit == kNoRoom) return false;
             }
-            return steer_claim(reg, s.e, c.tick, rank,
-                               exit != kNoRoom ? target_zone(exit, go.speed)
-                                               : target_dir(dir, go.speed));
+            steer_claim(reg, s.e, c.tick, rank,
+                        exit != kNoRoom ? target_zone(exit, go.speed)
+                                        : target_dir(dir, go.speed));
+            return true;
         }
         case GoKind::Thrust:
-            return steer_claim(reg, s.e, c.tick, rank, target_thrust(go.bearing, go.speed));
+            steer_claim(reg, s.e, c.tick, rank, target_thrust(go.bearing, go.speed));
+            return true;
     }
     return false;
 }
