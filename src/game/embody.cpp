@@ -80,13 +80,7 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
 
     reg.emplace<Equipped>(e, pool.equipped(id));
-    const EffectSlots& terms = pool.effects(id);
-    for (const std::uint64_t until : terms.until)
-        if (until != 0) {
-            // тик 0: замок хода ставится по сроку как есть, истёкший срок замком не служит
-            effect_restore(reg, e, terms, 0);
-            break;
-        }
+    effect_restore(reg, e, pool.effects(id));
 
     reg.emplace<Renderable>(e, Renderable{faction_color(pool.faction(id), id)});
     reg.emplace<BodyPlan>(e, BodyPlan{FormId::Humanoid});

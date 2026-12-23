@@ -487,6 +487,7 @@ static std::uint32_t floor_table_fingerprint() {
         for (std::uint16_t s = 0; s < f.count; ++s) h = fnv1a_cstr(h, kFormSegs[f.first + s].seg);
     }
     for (const SilhouetteDef& s : kSilhouettes) h = fnv1a_cstr(h, s.id);
+    for (const EffectId id : kTimedEffects) h = fnv1a_cstr(h, kEffectIds[id]);
     return h ^ item_table_fingerprint() ^ (mob_table_fingerprint() * 0x01000193u) ^
            look_rows_fingerprint();
 }
@@ -506,7 +507,7 @@ const char* save_error_text(SaveError e) {
         case SaveError::BadChecksum:       return "save file is corrupt";
         case SaveError::ModuleChanged:     return "floor module changed since this snapshot";
         case SaveError::RowTableChanged:   return "data/{effects,perks,quests,craft_axes,actions,verbs,anomalies,programs}.csv or assets/models/looks.csv rows changed";
-        case SaveError::FloorTableChanged: return "data/{materials,props,interactables,lights,containers,floors,prop_forms,silhouettes,items,mobs}.csv or assets/models/looks.csv rows changed";
+        case SaveError::FloorTableChanged: return "data/{materials,props,interactables,lights,containers,floors,prop_forms,silhouettes,items,mobs,effects}.csv or assets/models/looks.csv rows changed";
         default:                           return "unknown save error";
     }
 }
@@ -868,7 +869,9 @@ static void gather_floor_entities(Registry& reg, LayerId layer, FloorEntityState
             const Transform& t = reg.get<const Transform>(e);
             if (t.layer != layer || reg.any_of<Dead, Corpse>(e)) continue;
             const MobRef& m = reg.get<const MobRef>(e);
-            out.mobs.push_back(MobBodyRecord{m.kind, m.hp, t.pos});
+            const EffectSlots* terms = reg.try_get<const EffectSlots>(e);
+            out.mobs.push_back(MobBodyRecord{m.kind, m.hp, t.pos, m.rpg,
+                                             terms != nullptr ? *terms : EffectSlots{}});
         }
         for (auto e : reg.view<const NpcRef, const Transform>()) {
             const Transform& t = reg.get<const Transform>(e);

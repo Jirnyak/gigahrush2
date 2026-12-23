@@ -25,7 +25,8 @@
 #include "game/economy.h"
 #include "game/combat.h"
 #include "game/container.h"
-#include "game/effect.h"
+#include "game/effect_slots.h"
+#include "game/rpg.h"
 #include "game/fast_travel.h"
 #include "game/floor_column.h"
 #include "game/desire.h"
@@ -220,8 +221,10 @@ struct MobBodyRecord {
     std::uint16_t kind = 0;
     std::int16_t hp = 0;
     vec3 pos{};
+    RpgStats rpg;
+    EffectSlots terms;
 };
-GIGA_ROW_BYTES(giga::game::MobBodyRecord, 2 + 2 + 12);
+GIGA_ROW_BYTES(giga::game::MobBodyRecord, 2 + 2 + 12 + 64 + 8 * kTimedEffectCount);
 
 struct ResidentBodyRecord {
     NpcHandle who = kInvalidHandle;
@@ -262,7 +265,7 @@ struct FloorModuleKey {
 
 // 'G','H','2','F'
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u;
-inline constexpr std::uint32_t kFloorFileVersion = 42u;
+inline constexpr std::uint32_t kFloorFileVersion = 43u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 

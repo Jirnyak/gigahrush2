@@ -41,16 +41,6 @@ std::uint16_t round_u16(float v) {
 // убийца берёт десятую долю опыта, накопленного жертвой, сверх цены самого деяния
 constexpr std::uint64_t kKillShareDiv = 10;
 
-// вырос потолок — на столько же выросло и текущее, сколько бы его ни было
-void credit_growth(RpgStats& r, std::uint16_t hpCapWas, std::uint16_t psiCapWas,
-                   std::int16_t* hp) {
-    const int psi = std::max(static_cast<int>(max_psi(r)) - psiCapWas, 0);
-    r.psi = static_cast<std::uint16_t>(std::min(r.psi + psi, 65535));
-    if (hp == nullptr) return;
-    const int life = std::max(static_cast<int>(max_hp(r)) - hpCapWas, 0);
-    *hp = static_cast<std::int16_t>(std::min(*hp + life, 32767));
-}
-
 std::uint8_t clamp_rpg_level(int level) {
     if (level < 1) return 1;
     return static_cast<std::uint8_t>(level > kRpgLevelCap ? kRpgLevelCap : level);
@@ -148,30 +138,17 @@ std::uint32_t carry_capacity_g(float carryQ) {
 }
 
 std::uint16_t level_ceiling(std::uint16_t base, int levelsUp, float q) {
-    const float raised = static_cast<float>(base * (100 + std::max(levelsUp, 0))) / 100.0f;
+    const float raised = static_cast<float>(base * (100 + levelsUp)) / 100.0f;
     // здоровье лежит в int16: потолок выше его края читался бы отрицательным
     return std::min(round_u16(raised * q), std::uint16_t{32767});
 }
 
 std::uint16_t max_hp(const RpgStats& r, const BodyBase& base) {
-    return level_ceiling(base.hp, r.level - base.level, sheet_quantity(r, Quantity::Hpmax));
+    return level_ceiling(base.hp, levels_grown(r, base), sheet_quantity(r, Quantity::Hpmax));
 }
 
 std::uint16_t max_psi(const RpgStats& r, const BodyBase& base) {
-    return level_ceiling(base.psi, r.level - base.level, sheet_quantity(r, Quantity::Psimax));
-}
-
-RpgStats random_rpg(std::uint8_t level, std::uint32_t seed) {
-    RpgStats r;
-    r.level = clamp_rpg_level(level);
-    const std::uint32_t points = kStartAttrPoints + static_cast<std::uint32_t>(r.level) - 1u;
-    for (std::uint32_t i = 0; i < points; ++i) {
-        const std::size_t slot = hash2(seed, i) & (kAttrCount - 1u);
-        if (r.attr[slot] < kRpgAttributeCap) ++r.attr[slot];
-    }
-    npc_spend_perks(r, seed, perk_free_mask());
-    r.psi = max_psi(r);
-    return r;
+    return level_ceiling(base.psi, levels_grown(r, base), sheet_quantity(r, Quantity::Psimax));
 }
 
 PerkMask perk_free_mask() {
@@ -188,15 +165,16 @@ std::uint32_t perks_taken(const RpgStats& r) {
     return n;
 }
 
-std::uint32_t perk_points(const RpgStats& r) {
-    const std::uint32_t granted = (static_cast<std::uint32_t>(r.level) + 1u) / kPerkEveryLevels;
+std::uint32_t perk_points(const RpgStats& r, const BodyBase& base) {
+    const std::uint32_t granted =
+        (static_cast<std::uint32_t>(levels_grown(r, base)) + 2u) / kPerkEveryLevels;
     const std::uint32_t taken = perks_taken(r);
     return granted > taken ? granted - taken : 0u;
 }
 
-bool take_perk(RpgStats& r, PerkId p, const PerkMask& allowed) {
+bool take_perk(RpgStats& r, PerkId p, const PerkMask& allowed, const BodyBase& base) {
     if (!perk_in(allowed, p) || has_perk(r, p)) return false;
-    if (perk_buyable(p) && perk_points(r) == 0) return false;
+    if (perk_buyable(p) && perk_points(r, base) == 0) return false;
     const PerkId prev = kPerkTable[p].prev;
     if (prev != kNoPerk && !has_perk(r, prev)) return false;
     r.perks[p >> 5] |= 1u << (p & 31u);
@@ -216,90 +194,100 @@ static PerkId pick_perk(const RpgStats& r, std::uint32_t seed, const PerkMask& a
     return row < kPerkCount ? static_cast<PerkId>(row) : kNoPerk;
 }
 
-void npc_spend_attrs(RpgStats& r, std::uint32_t seed, std::int16_t* hp) {
-    for (std::uint32_t i = 0; r.attrPoints > 0; ++i) {
-        const Attr a = static_cast<Attr>(hash2(seed, i) & (kAttrCount - 1u));
-        if (!spend_attr_point(r, a, hp)) break;
-    }
+static void spend_perks(RpgStats& r, const BodyBase& base, std::uint32_t seed,
+                        const PerkMask& allowed) {
+    for (std::uint32_t k = 0; perk_points(r, base) > 0; ++k)
+        if (!take_perk(r, pick_perk(r, hash2(seed ^ 0x9E3779B9u, k), allowed), allowed, base))
+            break;
 }
 
-void npc_spend_perks(RpgStats& r, std::uint32_t seed, const PerkMask& allowed) {
-    for (std::uint32_t k = 0; perk_points(r) > 0; ++k)
-        if (!take_perk(r, pick_perk(r, hash2(seed ^ 0x9E3779B9u, k), allowed), allowed))
-            break;
+RpgStats random_rpg(std::uint8_t level, std::uint32_t seed) {
+    RpgStats r;
+    r.level = clamp_rpg_level(level);
+    const std::uint32_t points = kStartAttrPoints + static_cast<std::uint32_t>(r.level) - 1u;
+    for (std::uint32_t i = 0; i < points; ++i) {
+        const std::size_t slot = hash2(seed, i) & (kAttrCount - 1u);
+        if (r.attr[slot] < kRpgAttributeCap) ++r.attr[slot];
+    }
+    spend_perks(r, BodyBase{}, seed, perk_free_mask());
+    r.psi = max_psi(r);
+    return r;
 }
 
 std::uint16_t heavy_cooldown_e3(std::uint16_t heavyE3, std::uint16_t baseCooldownMs) {
     return baseCooldownMs < kHeavyWeaponCooldownMs ? std::uint16_t{1000} : heavyE3;
 }
 
-std::uint32_t xp_for_npc_kill(const RpgStats& victim) {
-    std::uint64_t earned = victim.xp;
-    for (std::uint32_t l = 2; l <= victim.level; ++l)
-        earned += xp_for_level(static_cast<std::uint8_t>(l));
-    const std::uint64_t price = kVerbXp[kVerbKill] + earned / kKillShareDiv;
+std::uint32_t kill_price(const BodySheetView& victim) {
+    std::uint64_t earned = 0;
+    if (victim.rpg != nullptr) {
+        earned = victim.rpg->xp;
+        for (int l = levels_grown(*victim.rpg, victim.base); l > 0; --l)
+            earned += xp_for_level(static_cast<std::uint8_t>(l + 1));
+    }
+    const std::uint64_t price = victim.base.killXp + earned / kKillShareDiv;
     return price > 0xFFFFFFFFull ? 0xFFFFFFFFu : static_cast<std::uint32_t>(price);
 }
 
-XpAward award_xp(RpgStats& r, std::uint32_t amount, std::uint16_t xpE3,
-                      std::int16_t* hp) {
-    XpAward out;
-    const std::uint64_t scaled =
-        (static_cast<std::uint64_t>(amount) * xpE3 + 500ull) / 1000ull;
-    const std::uint32_t granted =
-        scaled > 0xFFFFFFFFull ? 0xFFFFFFFFu : static_cast<std::uint32_t>(scaled);
-    r.level = clamp_rpg_level(r.level);
+namespace {
 
-    if (r.level >= kRpgLevelCap) {
-        r.xp = 0;
-        out.newLevel = r.level;
-        out.atCap = true;
-        return out;
-    }
-
-    out.newLevel = r.level;
-    if (granted == 0) return out;
-
-    out.granted = granted;
-    // Saturate rather than wrap: xp is spent down by every level-up below, so this
-    // only bites for an absurd single award.
-    const std::uint64_t pooled =
-        static_cast<std::uint64_t>(r.xp) + static_cast<std::uint64_t>(out.granted);
-    r.xp = pooled > 0xFFFFFFFFull ? 0xFFFFFFFFu
-                                  : static_cast<std::uint32_t>(pooled);
-
-    while (r.level < kRpgLevelCap) {
-        const std::uint32_t need = xp_for_level(static_cast<std::uint8_t>(r.level + 1));
-        if (r.xp < need) break;
-        r.xp -= need;
-        const std::uint16_t hpCapWas = max_hp(r);
-        const std::uint16_t psiCapWas = max_psi(r);
-        ++r.level;
-        if (r.attrPoints < 255) ++r.attrPoints;
-        credit_growth(r, hpCapWas, psiCapWas, hp);
-        ++out.levelsGained;
-    }
-
-    if (r.level >= kRpgLevelCap) {
-        r.xp = 0;
-        out.atCap = true;
-    }
-    out.newLevel = r.level;
-    return out;
+// вырос потолок — на столько же выросло и текущее, сколько бы его ни было
+template <class Grow>
+void credit_growth(const BodySheet& s, Grow&& grow) {
+    const int hpWas = max_hp(*s.rpg, s.base);
+    const int psiWas = max_psi(*s.rpg, s.base);
+    grow();
+    const int hp = *s.hp + std::max(max_hp(*s.rpg, s.base) - hpWas, 0);
+    const int psi = s.rpg->psi + std::max(max_psi(*s.rpg, s.base) - psiWas, 0);
+    *s.hp = static_cast<std::int16_t>(std::min(hp, 32767));
+    s.rpg->psi = static_cast<std::uint16_t>(std::min(psi, 65535));
 }
 
-bool spend_attr_point(RpgStats& r, Attr a, std::int16_t* hp) {
-    if (a >= Attr::Count) return false;
-    if (r.attrPoints == 0) return false;
-    const std::size_t slot = static_cast<std::size_t>(a);
-    if (r.attr[slot] >= kRpgAttributeCap) return false;
-
-    const std::uint16_t hpCapWas = max_hp(r);
-    const std::uint16_t psiCapWas = max_psi(r);
+bool raise_attr(RpgStats& r, Attr a) {
+    if (a >= Attr::Count || r.attrPoints == 0) return false;
+    std::uint8_t& attr = r.attr[static_cast<std::size_t>(a)];
+    if (attr >= kRpgAttributeCap) return false;
     --r.attrPoints;
-    ++r.attr[slot];
-    credit_growth(r, hpCapWas, psiCapWas, hp);
+    ++attr;
     return true;
+}
+
+}
+
+std::uint32_t sheet_grow(const BodySheet& s, std::uint32_t amount, std::uint16_t xpE3,
+                         const GrowthLot* lot) {
+    RpgStats& r = *s.rpg;
+    r.level = clamp_rpg_level(r.level);
+    const std::uint64_t pooled =
+        r.xp + (static_cast<std::uint64_t>(amount) * xpE3 + 500ull) / 1000ull;
+    r.xp = pooled > 0xFFFFFFFFull ? 0xFFFFFFFFu : static_cast<std::uint32_t>(pooled);
+    const auto need = [&] {
+        return xp_for_level(static_cast<std::uint8_t>(levels_grown(r, s.base) + 2));
+    };
+    const auto ripe = [&] { return r.level < kRpgLevelCap && r.xp >= need(); };
+    std::uint32_t levels = 0;
+    if (ripe())
+        credit_growth(s, [&] {
+            for (; ripe(); ++levels) {
+                r.xp -= need();
+                ++r.level;
+                if (r.attrPoints < 255) ++r.attrPoints;
+            }
+            if (lot == nullptr) return;
+            for (std::uint32_t i = 0; r.attrPoints > 0; ++i)
+                if (!raise_attr(r, static_cast<Attr>(hash2(lot->seed, i) & (kAttrCount - 1u))))
+                    break;
+        });
+    if (r.level >= kRpgLevelCap) r.xp = 0;
+    if (levels != 0 && lot != nullptr)
+        spend_perks(r, s.base, lot->seed ^ 0x51a7b3c1u, lot->perks);
+    return levels;
+}
+
+bool spend_attr_point(const BodySheet& s, Attr a) {
+    bool spent = false;
+    credit_growth(s, [&] { spent = raise_attr(*s.rpg, a); });
+    return spent;
 }
 
 }

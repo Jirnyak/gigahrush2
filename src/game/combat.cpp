@@ -6,6 +6,7 @@
 #include <cmath>
 #include <limits>
 #include <numbers>
+#include <utility>
 #include <vector>
 
 #include "core/math.h"
@@ -14,6 +15,7 @@
 #include "ecs/components.h"
 #include "game/body_const.h"
 #include "game/body_pose.h"
+#include "game/body_sheet.h"
 #include "game/brain.h"
 #include "game/container.h"
 #include "game/room_supply.h"
@@ -375,14 +377,14 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
     for (Entity e : doomed) {
         const Dead& d = reg.get<const Dead>(e);
 
-        std::uint32_t victim = kInvalidNpc;
         ObjectRef victimRef{ObjectKind::Body, {}, 0,
                             static_cast<std::uint32_t>(entt::to_integral(e))};
-        std::uint32_t kind = 0xFFu;
+        // до гибели записи: после неё лист тела уже не спросить
+        const std::uint32_t price =
+            d.killer != e ? kill_price(body_sheet(std::as_const(reg), pool, e)) : 0u;
         Inventory spilledInv{};
         if (const NpcRef* n = reg.try_get<NpcRef>(e)) {
             if (npc_ref_current(pool, *n) && pool.alive(n->id)) {
-                victim = n->id;
                 victimRef = record_ref(npc_handle(n->id, n->gen));
                 Inventory& live = pool.inventory(n->id);
                 spilledInv = live;
@@ -391,20 +393,8 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
             }
         }
 
-        RpgStats victimSheet{};
-        if (const MobRef* m = reg.try_get<MobRef>(e)) {
-            kind = m->kind;
-        } else if (victim != kInvalidNpc && pool.valid(victim)) {
-            victimSheet = pool.rpg(victim);
-        }
-
-        if (const Transform* vt = reg.try_get<Transform>(e)) {
-            const std::uint32_t value =
-                d.killer == e ? 0u
-                : kind != 0xFFu ? kMobTable[kind].value
-                                : xp_for_npc_kill(victimSheet);
-            deed_publish(bus, Deed{victimRef, 0, kVerbKill}, d.killer, vt->pos, tick, value);
-        }
+        if (const Transform* vt = reg.try_get<Transform>(e))
+            deed_publish(bus, Deed{victimRef, 0, kVerbKill}, d.killer, vt->pos, tick, price);
 
         reg.remove<GodMode>(e);
         reg.remove<NoClip>(e);

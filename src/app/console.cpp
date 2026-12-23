@@ -319,7 +319,7 @@ bool cmd_attr(ConsoleContext& ctx, int argc, const char* const* argv,
                                 kAttrTag[i], rs->attr[i]);
         return argc < 2;
     }
-    const bool ok = spend_attr_point(*rs, static_cast<Attr>(a), sheet.hp);
+    const bool ok = spend_attr_point(sheet, static_cast<Attr>(a));
     std::snprintf(out, cap, "attr %s: %s, теперь %u, очков %u, HP %u, пси %u/%u", kAttrTag[a],
                   ok ? "+1" : "отказ: очков нет или потолок", rs->attr[a], rs->attrPoints,
                   body_ceiling(*ctx.ecs, ctx.player, Quantity::Hpmax, ctx.tick), rs->psi,

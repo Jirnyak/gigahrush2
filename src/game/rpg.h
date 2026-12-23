@@ -7,6 +7,7 @@
 #include "core/table_guard.h"
 #include "game/item_table.h"
 #include "game/perk_table.h"
+#include "game/verb_table.h"
 
 namespace giga::game {
 
@@ -78,11 +79,33 @@ inline void perk_add(PerkMask& m, PerkId p) {
 PerkMask perk_free_mask();
 
 std::uint32_t perks_taken(const RpgStats& r);
-std::uint32_t perk_points(const RpgStats& r);
-bool take_perk(RpgStats& r, PerkId p, const PerkMask& allowed);
-void npc_spend_attrs(RpgStats& r, std::uint32_t seed, std::int16_t* hp = nullptr);
-void npc_spend_perks(RpgStats& r, std::uint32_t seed, const PerkMask& allowed);
 static_assert(std::is_trivially_copyable_v<RpgStats>);
+
+// числа строки вида; умолчание — человек, пока его строки нет в таблице тел
+struct BodyBase {
+    std::uint16_t hp = 100;
+    std::uint16_t psi = 100;
+    std::uint16_t killXp = kVerbXp[kVerbKill];
+    // уровень рождения: порог опыта, очки, потолок и цена убийства считают набранное сверх него
+    std::uint8_t level = 1;
+};
+
+// лист и здоровье лежат у жителя в записи, у твари на теле; пусто — нет ни того, ни другого
+template <class Rpg, class Hp>
+struct BodySheetOf {
+    Rpg* rpg = nullptr;
+    Hp* hp = nullptr;
+    BodyBase base;
+};
+using BodySheet = BodySheetOf<RpgStats, std::int16_t>;
+using BodySheetView = BodySheetOf<const RpgStats, const std::int16_t>;
+
+inline int levels_grown(const RpgStats& r, const BodyBase& base) {
+    return r.level > base.level ? r.level - base.level : 0;
+}
+
+std::uint32_t perk_points(const RpgStats& r, const BodyBase& base = {});
+bool take_perk(RpgStats& r, PerkId p, const PerkMask& allowed, const BodyBase& base = {});
 
 static_assert(static_cast<std::size_t>(Quantity::Count) - static_cast<std::size_t>(Quantity::Str) ==
               kAttrCount);
@@ -110,13 +133,6 @@ std::uint16_t quantity_e3(float k);
 inline constexpr std::uint32_t kCarryBaseG = 64000;
 std::uint32_t carry_capacity_g(float carryQ);
 
-// основа вида: сколько здоровья и пси у тела на уровне, с которым вид рождается
-struct BodyBase {
-    std::uint16_t hp = 100;
-    std::uint16_t psi = 100;
-    std::uint8_t level = 1;
-};
-
 // каждый уровень сверх уровня рождения прибавляет сотую долю основы
 std::uint16_t level_ceiling(std::uint16_t base, int levelsUp, float q);
 std::uint16_t max_hp(const RpgStats& r, const BodyBase& base = {});
@@ -136,19 +152,17 @@ RpgStats random_rpg(std::uint8_t level, std::uint32_t seed);
 inline constexpr std::uint16_t kHeavyWeaponCooldownMs = 650;
 std::uint16_t heavy_cooldown_e3(std::uint16_t heavyE3, std::uint16_t baseCooldownMs);
 
-std::uint32_t xp_for_npc_kill(const RpgStats& victim);
+std::uint32_t kill_price(const BodySheetView& victim);
 
-struct XpAward {
-    // after the INT multiplier
-    std::uint32_t granted = 0;
-    std::uint8_t levelsGained = 0;
-    std::uint8_t newLevel = 1;
-    bool atCap = false;
+// жребий, которым тело без пульта тратит очки нового уровня
+struct GrowthLot {
+    std::uint32_t seed = 0;
+    const PerkMask& perks;
 };
 
-XpAward award_xp(RpgStats& r, std::uint32_t amount, std::uint16_t xpE3,
-                      std::int16_t* hp = nullptr);
-
-bool spend_attr_point(RpgStats& r, Attr a, std::int16_t* hp = nullptr);
+// отдаёт число набранных уровней; без жребия очки ждут пульта
+std::uint32_t sheet_grow(const BodySheet& s, std::uint32_t amount, std::uint16_t xpE3,
+                         const GrowthLot* lot);
+bool spend_attr_point(const BodySheet& s, Attr a);
 
 }

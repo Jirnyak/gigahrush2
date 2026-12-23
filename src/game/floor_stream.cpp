@@ -282,7 +282,10 @@ bool FloorStreamer::embody_saved(Registry& ecs, NpcPool& pool, const World& worl
         if (c.mobs != 1) continue;
         const Entity e = bodies.back();
         (void)place_body_at(ecs, world, e, rec.pos);
-        ecs.get<MobRef>(e).hp = rec.hp;
+        MobRef& m = ecs.get<MobRef>(e);
+        m.hp = rec.hp;
+        m.rpg = rec.rpg;
+        effect_restore(ecs, e, rec.terms);
         ++mobs;
     }
     std::fprintf(stderr,

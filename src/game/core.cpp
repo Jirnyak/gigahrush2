@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 #include "core/calendar.h"
 #include "core/rng.h"
@@ -18,6 +19,7 @@
 #include "game/body_frame.h"
 #include "game/body_pose.h"
 #include "game/body_pose_step.h"
+#include "game/body_sheet.h"
 #include "game/hit_layer.h"
 #include "game/brain.h"
 #include "game/brain_modules.h"
@@ -225,7 +227,7 @@ void step_lift(Core& c) {
 }
 
 void step_deed_xp(Core& c) {
-    deed_xp_step(c.floor.reg, c.tower.pool, c.floor.bus);
+    deed_xp_step(c.floor.reg, c.tower.pool, c.floor.bus, c.floor.player);
 }
 
 void step_witness(Core& c) {
@@ -795,7 +797,7 @@ void step_deaths(Core& c) {
             (void)c.tower.chron.file(
                 tick_of(c), Deed{record_ref(npc_handle(nr.id, nr.gen)), 0, kVerbKill},
                 kInvalidHandle, static_cast<std::int16_t>(f.number),
-                xp_for_npc_kill(pool.rpg(nr.id)));
+                kill_price(body_sheet(std::as_const(f.reg), pool, e)));
         }
     }
     {

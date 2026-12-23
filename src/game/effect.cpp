@@ -73,13 +73,15 @@ bool effect_apply(Registry& reg, Entity e, EffectId id, std::uint64_t tick,
     return true;
 }
 
-void effect_restore(Registry& reg, Entity e, const EffectSlots& slots,
-                    std::uint64_t tick) {
-    if (!reg.valid(e) || reg.any_of<Dead, Corpse>(e)) return;
-    for (std::size_t i = 0; i < kTimedEffectCount; ++i)
-        if (tick < slots.until[i] && kEffectTable[kTimedEffects[i]].op == EffectOp::Root)
+void effect_restore(Registry& reg, Entity e, const EffectSlots& slots) {
+    bool any = false;
+    // замок хода ставится по сроку как есть: истёкший срок замком не служит
+    for (std::size_t i = 0; i < kTimedEffectCount; ++i) {
+        any = any || slots.until[i] != 0;
+        if (slots.until[i] != 0 && kEffectTable[kTimedEffects[i]].op == EffectOp::Root)
             lock_until<MoveLock>(reg, e, slots.until[i]);
-    reg.emplace_or_replace<EffectSlots>(e, slots);
+    }
+    if (any) reg.emplace_or_replace<EffectSlots>(e, slots);
 }
 
 float body_quantity(const Registry& reg, Entity e, Quantity q, std::uint64_t tick) {
@@ -110,7 +112,7 @@ std::uint16_t body_ceiling(const Registry& reg, Entity e, Quantity q, std::uint6
     const BodyView* view = body_view_of(reg);
     if (view == nullptr || view->pool == nullptr) return 0;
     const BodySheetView s = body_sheet(reg, *view->pool, e);
-    const int up = s.rpg != nullptr ? s.rpg->level - s.base.level : 0;
+    const int up = s.rpg != nullptr ? levels_grown(*s.rpg, s.base) : 0;
     return level_ceiling(q == Quantity::Hpmax ? s.base.hp : s.base.psi, up,
                          body_quantity(reg, e, q, tick));
 }

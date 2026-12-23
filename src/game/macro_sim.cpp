@@ -76,13 +76,9 @@ std::uint32_t stochastic_round(float expected, std::uint32_t h) {
 std::uint32_t grant_cold_xp(NpcPool& pool, NpcId id, std::uint32_t xpAmount,
                             std::uint32_t seed, const PerkMask& freePerks) {
     if (xpAmount == 0u) return 0u;
-    const XpAward aw =
-        award_xp(pool.rpg(id), xpAmount,
-                      quantity_e3(sheet_quantity(pool.rpg(id), Quantity::Xp)), &pool.hp(id));
-    if (aw.levelsGained == 0) return 0u;
-    npc_spend_attrs(pool.rpg(id), seed, &pool.hp(id));
-    npc_spend_perks(pool.rpg(id), seed ^ 0x51a7b3c1u, freePerks);
-    return static_cast<std::uint32_t>(aw.levelsGained);
+    const GrowthLot lot{seed, freePerks};
+    return sheet_grow(BodySheet{&pool.rpg(id), &pool.hp(id), {}}, xpAmount,
+                      quantity_e3(sheet_quantity(pool.rpg(id), Quantity::Xp)), &lot);
 }
 
 void link_newborn_family(NpcPool& pool, NpcId baby, NpcId parent, NpcId spouse) {

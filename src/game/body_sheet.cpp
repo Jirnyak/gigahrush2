@@ -21,6 +21,7 @@ Sheet sheet_at(Reg& reg, Pool& pool, Entity e) {
         s.rpg = &m->rpg;
         s.hp = &m->hp;
         s.base.hp = row.hp;
+        s.base.killXp = row.value;
         s.base.level = row.tier;
     } else if (const NpcRef* n = reg.template try_get<const NpcRef>(e);
                n != nullptr && npc_ref_current(pool, *n) && pool.alive(n->id)) {

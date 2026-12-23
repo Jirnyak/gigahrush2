@@ -27,8 +27,7 @@ inline constexpr std::int64_t effect_part_of(std::int64_t total, EffectPart part
 bool effect_apply(Registry& reg, Entity e, EffectId id, std::uint64_t tick,
                   EffectPart part = {});
 
-void effect_restore(Registry& reg, Entity e, const EffectSlots& slots,
-                    std::uint64_t tick);
+void effect_restore(Registry& reg, Entity e, const EffectSlots& slots);
 
 float body_quantity(const Registry& reg, Entity e, Quantity q, std::uint64_t tick);
 std::uint16_t body_e3(const Registry& reg, Entity e, Quantity q, std::uint64_t tick);
