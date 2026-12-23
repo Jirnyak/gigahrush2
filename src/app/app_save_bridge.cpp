@@ -458,6 +458,7 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
         if (ctx.mirrorVerify)
             ctx.voxelMirror.verify(ctx.stack.layer(ctx.activeLayer));
     }
+    ctx.camera = CameraSeat{};
     ctx.lastCamMat = CameraMatrices{};
     if (enterPlaying) {
         menu_start_playing(ctx);
@@ -758,8 +759,6 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
         stop_spatial_audio(ctx);
         floor_entered(ctx, nl);
         arrive_upload(ctx, lift, nl, false);
-        camera_seat(ctx.reg, ctx.player, game::body_sense_node(ctx.reg, ctx.player));
-        anchor_step(ctx.reg);
     } else {
         ctx.player = res.newPlayer;
         if (res.freshlyEmbodied) {
@@ -767,7 +766,6 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
             game::place_body_safely(ctx.reg, ctx.stack.layer(ctx.activeLayer),
                                     ctx.player);
         }
-        anchor_step(ctx.reg);
     }
 
     char hostName[64] = {};

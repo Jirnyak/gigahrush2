@@ -74,45 +74,30 @@ CameraBasis camera_basis(float yaw, float pitch, const GravityFrame& frame) {
     return b;
 }
 
-Entity camera_entity(const Registry& reg) {
-    auto view = reg.view<const Transform, const Camera>();
-    return view.begin() != view.end() ? *view.begin() : Entity{entt::null};
+static bool camera_frame(const Registry& reg, const CameraSeat& cam, Frame& out) {
+    if (!reg.valid(cam.to) || !reg.all_of<Transform>(cam.to)) return false;
+    out = frame_mul(anchor_node_frame(reg, cam.to, cam.node), cam.local);
+    return true;
 }
 
-Entity camera_seat(Registry& reg, Entity to, std::uint8_t node) {
-    Entity cam = camera_entity(reg);
-    if (cam == entt::null) {
-        cam = reg.create();
-        reg.emplace<Transform>(cam);
-        reg.emplace<Camera>(cam);
-    }
-    anchor_attach(reg, cam, to, node, Frame{});
-    const Frame at = reg.get<const Anchor>(cam).at;
-    reg.get<Transform>(cam) = Transform{at.pos, reg.get<const Transform>(to).layer, at.q};
-    return cam;
+CameraMatrices compute_camera(const Registry& reg, const CameraSeat& cam, float aspect) {
+    Frame at;
+    if (!camera_frame(reg, cam, at)) return CameraMatrices{};
+    return camera_matrices(wrap_pos(at.pos, kWorldExtent),
+                           quat_rotate(at.q, vec3{1.0f, 0.0f, 0.0f}),
+                           quat_rotate(at.q, vec3{0.0f, 0.0f, 1.0f}), cam.fovY, aspect);
 }
 
-CameraMatrices compute_camera(const Registry& reg, float aspect) {
-    const Entity cam = camera_entity(reg);
-    if (cam == entt::null) return CameraMatrices{};
-    const Transform& tr = reg.get<const Transform>(cam);
-    return camera_matrices(wrap_pos(tr.pos, kWorldExtent),
-                           quat_rotate(tr.q, vec3{1.0f, 0.0f, 0.0f}),
-                           quat_rotate(tr.q, vec3{0.0f, 0.0f, 1.0f}),
-                           reg.get<const Camera>(cam).fovY, aspect);
-}
-
-StereoCameraMatrices compute_stereo_camera(const Registry& reg, float eyeAspect, float ipd) {
+StereoCameraMatrices compute_stereo_camera(const Registry& reg, const CameraSeat& cam,
+                                           float eyeAspect, float ipd) {
     StereoCameraMatrices out;
-    const Entity cam = camera_entity(reg);
-    if (cam == entt::null) return out;
-    const Transform& tr = reg.get<const Transform>(cam);
-    const vec3 fwd = quat_rotate(tr.q, vec3{1.0f, 0.0f, 0.0f});
-    const vec3 up = quat_rotate(tr.q, vec3{0.0f, 0.0f, 1.0f});
-    const vec3 half = quat_rotate(tr.q, vec3{0.0f, -1.0f, 0.0f}) * (ipd * 0.5f);
-    const float fovY = reg.get<const Camera>(cam).fovY;
-    out.left = camera_matrices(wrap_pos(tr.pos - half, kWorldExtent), fwd, up, fovY, eyeAspect);
-    out.right = camera_matrices(wrap_pos(tr.pos + half, kWorldExtent), fwd, up, fovY, eyeAspect);
+    Frame at;
+    if (!camera_frame(reg, cam, at)) return out;
+    const vec3 fwd = quat_rotate(at.q, vec3{1.0f, 0.0f, 0.0f});
+    const vec3 up = quat_rotate(at.q, vec3{0.0f, 0.0f, 1.0f});
+    const vec3 half = quat_rotate(at.q, vec3{0.0f, -1.0f, 0.0f}) * (ipd * 0.5f);
+    out.left = camera_matrices(wrap_pos(at.pos - half, kWorldExtent), fwd, up, cam.fovY, eyeAspect);
+    out.right = camera_matrices(wrap_pos(at.pos + half, kWorldExtent), fwd, up, cam.fovY, eyeAspect);
     out.valid = true;
     return out;
 }

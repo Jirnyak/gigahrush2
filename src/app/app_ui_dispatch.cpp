@@ -279,10 +279,8 @@ void note_hear(const GameUiDispatchCtx& ctx, const game::Senses& sen) {
 
 std::size_t note_pins(const GameUiDispatchCtx& ctx, HudPin* out) {
     if (ctx.activeLayer == kInvalidLayer || !ctx.camMat.valid) return 0;
-    const Entity cam = camera_entity(ctx.reg);
-    const Anchor* an = cam != entt::null ? ctx.reg.try_get<const Anchor>(cam) : nullptr;
-    const Entity ear = an != nullptr ? an->to : Entity{entt::null};
-    if (ear != entt::null && ctx.reg.valid(ear))
+    const Entity ear = ctx.camera.to;
+    if (ctx.reg.valid(ear))
         if (const auto* sen = ctx.reg.try_get<const game::Senses>(ear);
             sen != nullptr && sen->speaker != entt::null && ctx.reg.valid(sen->speaker))
             note_hear(ctx, *sen);

@@ -793,8 +793,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         if (rootA != rootB)
             reg.get<RigidBody>(static_cast<Entity>(rootA)).chain = rootB + 1u;
     }
-    // Сжатие путей одним проходом: после него метка цепи у всех участников
-    // одинакова, и проверка пары — сравнение двух чисел.
     for (Entity e : chainNodes)
         reg.get<RigidBody>(e).chain = chain_root(e) + 1u;
 

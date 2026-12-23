@@ -114,6 +114,7 @@ struct RenderFrameCtx {
     float frameDt = 0.0f;
     double perfFreq = 1.0;
 
+    const CameraSeat& camera;
     const CameraMatrices& camMat;
     const StereoCameraMatrices& stereoCam;
     vec3 worldUp{0.0f, 0.0f, 1.0f};
@@ -158,7 +159,7 @@ void shot_handle_early_player_death(ShotCaptureState& shot,
                                     Registry& reg,
                                     const LevelStack& stack,
                                     LayerId activeLayer, SDL_Window* window,
-                                    CameraMatrices& lastCamMat);
+                                    const CameraSeat& camera, CameraMatrices& lastCamMat);
 
 void shot_verify_on_exit(ShotCaptureState& shot, const char* shotPath,
                          int shotFrames, gpu::VulkanDevice& device,

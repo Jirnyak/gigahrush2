@@ -119,6 +119,7 @@ struct SaveBridgeCtx {
     std::vector<vec3>& dripEmitters;
     std::vector<game::DetachedPiece>& antourageFalling;
     LayerId& mediumLayer;
+    CameraSeat& camera;
     CameraMatrices& lastCamMat;
 
     std::uint32_t& kills;

@@ -50,7 +50,7 @@ auto pool_get(const Pool* pool, Entity e) -> decltype(&pool->get(e)) {
 }
 
 std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
-                                     const vec3& camPos, float fogEnd,
+                                     const CameraSeat& cam, const vec3& camPos, float fogEnd,
                                      PropPass& out) {
     out.clear_dynamic();
     const float period = kWorldExtent;
@@ -61,13 +61,6 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
     const auto* rigidBodyPool   = reg.storage<RigidBody>();
     const auto* contactFormPool = reg.storage<ContactForm>();
     const auto* propMeshPool    = reg.storage<game::PropMesh>();
-    Entity seatOf = entt::null;
-    std::uint8_t seatNode = 0;
-    if (const Entity camE = camera_entity(reg); camE != entt::null)
-        if (const Anchor* seat = reg.try_get<const Anchor>(camE)) {
-            seatOf = seat->to;
-            seatNode = seat->node;
-        }
 
     auto view = reg.view<const Transform, const AABB, const Renderable>(
         entt::exclude<StaticPropTag>);
@@ -86,7 +79,7 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
         const vec3 c = camPos + d;
         const BodyParts* bp = pool_get(bodyPartsPool, e);
         const bool hasParts = bp != nullptr && bp->count != 0;
-        if (e == seatOf && !hasParts) continue;
+        if (e == cam.to && !hasParts) continue;
         if (out.dynamic_full()) {
             const std::uint32_t needed =
                 hasParts ? static_cast<std::uint32_t>(std::min(bp->count, kMaxBodyParts))
@@ -105,7 +98,7 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
             const std::uint8_t partCount = std::min(bp->count, kMaxBodyParts);
             for (std::uint8_t i = 0; i < partCount; ++i) {
                 const BodyPart& p = bp->part[i];
-                if (e == seatOf && seatNode == i) continue;
+                if (e == cam.to && cam.node == i) continue;
                 if (!vec3_finite(p.pos) || !vec3_finite(p.half) || !quat_valid(p.q)) continue;
                 stamp_look(inst, p.held != 0 ? nullptr : ap, p.layer);
                 inst.matId = p.held != 0 ? p.matId : 0;

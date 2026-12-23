@@ -14,6 +14,7 @@
 #include "game/item_table.h"
 #include "game/npc_pool.h"
 #include "render/conversation_ui.h"
+#include "sim/camera.h"
 #include "world/level_stack.h"
 
 struct SDL_Window;
@@ -113,6 +114,7 @@ struct GameUiDispatchCtx {
     int& convAnswerWanted;
     ConvUiState& convUi;
     HudNotes& notes;
+    const CameraSeat& camera;
     const CameraMatrices& camMat;
     std::vector<JournalRow>& journalRows;
     game::BarterOffer& barterOffer;

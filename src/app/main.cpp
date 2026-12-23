@@ -24,6 +24,7 @@
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 
+#include "app/app_camera.h"
 #include "app/app_cli.h"
 #include "app/app_console_cmds.h"
 #include "app/app_floor_io.h"
@@ -65,7 +66,6 @@
 #include "game/guide.h"
 #include "game/guide_step.h"
 #include "game/focus.h"
-#include "sim/camera.h"
 #include "game/embody.h"
 #include "game/embody_player.h"
 #include "game/impact.h"
@@ -490,6 +490,7 @@ int main(int argc, char** argv) {
     LayerId& activeLayer = core.floor.layer;
     core.floor.lift.handoff = true;
     LayerId mediumLayer = kInvalidLayer;
+    CameraSeat camera;
     CameraMatrices lastCamMat{};
     std::vector<std::uint32_t> seamSyncMasks, seamSyncPages;
 
@@ -622,6 +623,7 @@ int main(int argc, char** argv) {
         .dripEmitters = dripEmitters,
         .antourageFalling = antourageFalling,
         .mediumLayer = mediumLayer,
+        .camera = camera,
         .lastCamMat = lastCamMat,
         .kills = kills,
         .lastPlayerDeathCause = lastPlayerDeathCause,
@@ -688,8 +690,8 @@ int main(int argc, char** argv) {
         int rw = 0, rh = 0;
         SDL_GetWindowSizeInPixels(window, &rw, &rh);
         const float aspect0 = rh > 0 ? static_cast<float>(rw) / rh : 1.0f;
-        camera_seat(reg, player, game::body_sense_node(reg, player));
-        const CameraMatrices snap0 = compute_camera(reg, aspect0);
+        giga::app::camera_place(camera, reg, player);
+        const CameraMatrices snap0 = compute_camera(reg, camera, aspect0);
         if (snap0.valid) lastCamMat = snap0;
     }
 
@@ -1159,14 +1161,9 @@ int main(int argc, char** argv) {
             simAccum = shotStep > 0 ? (static_cast<float>(shotStep) + 0.5f) * kSimDt
                                     : simAccum + frameDt;
             {
-                const CameraMatrices bubble = compute_camera(reg, 1.0f);
+                giga::app::camera_place(camera, reg, player);
+                const CameraMatrices bubble = compute_camera(reg, camera, 1.0f);
                 giga::presence_set_centers(&bubble.eye, bubble.valid ? 1u : 0u);
-            }
-            if (reg.valid(player)) {
-                const Entity camE = camera_entity(reg);
-                const Anchor* seat = camE != entt::null ? reg.try_get<const Anchor>(camE) : nullptr;
-                if (seat == nullptr || seat->to != player)
-                    camera_seat(reg, player, game::body_sense_node(reg, player));
             }
             int guard = 0;
             while (simAccum >= kSimDt && guard++ < 8) {
@@ -1428,7 +1425,7 @@ int main(int argc, char** argv) {
                         giga::app::shot_handle_early_player_death(
                             shotState, shotPath, shotFrames, doneTick,
                             currentFloor, reg, stack, activeLayer, window,
-                            lastCamMat);
+                            camera, lastCamMat);
                     }
                     player = entt::null;
                     giga::app::crash_log_breadcrumb("run", "player_death");
@@ -1462,7 +1459,8 @@ int main(int argc, char** argv) {
         const vec3 worldUp = (activeLayer != kInvalidLayer)
             ? stack.layer(activeLayer).gravity().up_vector()
             : vec3{0.0f, 0.0f, 1.0f};
-        CameraMatrices camMat = compute_camera(reg, aspect);
+        giga::app::camera_place(camera, reg, player);
+        CameraMatrices camMat = compute_camera(reg, camera, aspect);
         if (camMat.valid)
             lastCamMat = camMat;
         else if (lastCamMat.valid)
@@ -1470,7 +1468,7 @@ int main(int argc, char** argv) {
         const float eyeAspect =
             fbh > 0 ? (static_cast<float>(fbw) * 0.5f) / fbh : 1.0f;
         StereoCameraMatrices stereoCam =
-            vrMode ? compute_stereo_camera(reg, eyeAspect, vrIpd)
+            vrMode ? compute_stereo_camera(reg, camera, eyeAspect, vrIpd)
                    : StereoCameraMatrices{};
         // Если пара не собралась (нет камеры) — 3D нечем рисовать, кадр
         // остаётся моно, а не чёрным.
@@ -1540,6 +1538,7 @@ int main(int argc, char** argv) {
                 .convAnswerWanted = convAnswerWanted,
                 .convUi = convUi,
                 .notes = hudNotes,
+                .camera = camera,
                 .camMat = camMat,
                 .journalRows = journalRows,
                 .barterOffer = barterOffer,
@@ -1607,6 +1606,7 @@ int main(int argc, char** argv) {
             .simTick = simTick,
             .frameDt = frameDt,
             .perfFreq = freq,
+            .camera = camera,
             .camMat = camMat,
             .stereoCam = stereoCam,
             .worldUp = worldUp,

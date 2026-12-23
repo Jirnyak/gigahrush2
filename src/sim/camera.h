@@ -22,10 +22,18 @@ struct CameraBasis {
     vec3 up{0.0f, 0.0f, 1.0f};
 };
 
-Entity camera_entity(const Registry& reg);
-Entity camera_seat(Registry& reg, Entity to, std::uint8_t node);
+// Место камеры — любой якорь: тело, его часть, проп, точка. Держит его оболочка, мир о камере не знает
+struct CameraSeat {
+    Entity to = entt::null;
+    // часть BodyParts якоря; 0 — сам якорь
+    std::uint8_t node = 0;
+    Frame local;
+    float fovY = 1.2f;
+    // тело с вводом, для которого место уже выбрано
+    Entity pilot = entt::null;
+};
 
-CameraMatrices compute_camera(const Registry& reg, float aspect);
+CameraMatrices compute_camera(const Registry& reg, const CameraSeat& cam, float aspect);
 
 struct StereoCameraMatrices {
     CameraMatrices left;
@@ -40,8 +48,8 @@ inline constexpr float kDefaultIpd = 0.064f;
 inline constexpr float kMinIpd = 0.050f;
 inline constexpr float kMaxIpd = 0.078f;
 
-StereoCameraMatrices compute_stereo_camera(const Registry& reg, float eyeAspect,
-                                           float ipd = kDefaultIpd);
+StereoCameraMatrices compute_stereo_camera(const Registry& reg, const CameraSeat& cam,
+                                           float eyeAspect, float ipd = kDefaultIpd);
 
 vec3 camera_forward(float yaw, float pitch, const GravityFrame& frame);
 

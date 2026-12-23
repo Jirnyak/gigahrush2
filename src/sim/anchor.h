@@ -44,6 +44,8 @@ inline vec3 turn_gap(const quat& from, const quat& to) {
     return turn_arc(dq.w < 0.0f ? quat{-dq.x, -dq.y, -dq.z, -dq.w} : dq);
 }
 
+Frame anchor_node_frame(const Registry& reg, Entity to, std::uint8_t node);
+
 void anchor_attach(Registry& reg, Entity e, Entity to, std::uint8_t node, const Frame& local,
                    float force = 0.0f, float reach = 0.0f);
 void anchor_release(Registry& reg, Entity e);

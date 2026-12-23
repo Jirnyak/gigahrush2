@@ -11,7 +11,6 @@
 #include "game/faction.h"
 #include "game/look.h"
 #include "game/mob_ref.h"
-#include "sim/camera.h"
 #include "world/material_props.h"
 #include "world/medium.h"
 
@@ -231,7 +230,6 @@ ReincarnateResult reincarnate_transfer(Registry& reg, NpcPool& pool,
 
     (void)look_born(reg, hostEnt, steer_frame_of(&world.gravity()));
 
-    (void)camera_seat(reg, hostEnt, body_sense_node(reg, hostEnt));
     out.newPlayer = hostEnt;
     out.ok = true;
     return out;

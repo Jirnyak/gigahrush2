@@ -507,7 +507,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     ctx.bodiesCollected = 0;
     if (!skip_pass("bodies"))
         ctx.bodiesCollected = gpu::collect_body_instances(
-            ctx.reg, ctx.activeLayer, ctx.camMat.eye, cullFogEnd, ctx.propPass);
+            ctx.reg, ctx.activeLayer, ctx.camera, ctx.camMat.eye, cullFogEnd, ctx.propPass);
     else
         ctx.propPass.clear_dynamic();
 
@@ -907,13 +907,13 @@ void shot_handle_early_player_death(ShotCaptureState& shot,
                                     Registry& reg,
                                     const LevelStack&,
                                     LayerId, SDL_Window* window,
-                                    CameraMatrices& lastCamMat) {
+                                    const CameraSeat& camera, CameraMatrices& lastCamMat) {
     if (!shotPath) return;
     if (!lastCamMat.valid && window != nullptr) {
         int rw = 0, rh = 0;
         SDL_GetWindowSizeInPixels(window, &rw, &rh);
         const float aspect = rh > 0 ? static_cast<float>(rw) / rh : 1.0f;
-        const CameraMatrices snap = compute_camera(reg, aspect);
+        const CameraMatrices snap = compute_camera(reg, camera, aspect);
         if (snap.valid) lastCamMat = snap;
     }
     if (!shot.playerDiedEarly) {

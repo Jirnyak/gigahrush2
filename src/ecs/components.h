@@ -54,11 +54,6 @@ struct GravityAffected {
     bool grounded = false;
 };
 
-struct Camera {
-    // radians
-    float fovY = 1.2f;
-};
-
 struct Look {
     vec3 dir{1.0f, 0.0f, 0.0f};
 };
@@ -252,7 +247,6 @@ GIGA_ROW(giga::Mass);
 GIGA_ROW(giga::Impact);
 GIGA_ROW(giga::Motor);
 GIGA_ROW(giga::GravityAffected);
-GIGA_ROW(giga::Camera);
 GIGA_ROW(giga::Look);
 GIGA_ROW_BYTES(giga::Look, 12);
 GIGA_ROW(giga::SelfIntegrating);
