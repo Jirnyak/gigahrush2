@@ -762,25 +762,25 @@ void draw_item_ttx(const ItemSlot& s, const game::Inventory& ownInv,
                         spd);
             }
             const std::uint16_t mag = game::charge_of(s);
-            const double reloadSec = static_cast<double>(r->reloadMs) * 0.001;
+            const double reloadSec = static_cast<double>(game::item_use_ms(id)) * 0.001;
             ImGui::TextColored(mag == 0u ? crt::kAmber : crt::kPhosphor,
                                "Магазин: %u/%u%s | Перезарядка: %.1f с",
                                static_cast<unsigned>(mag),
                                static_cast<unsigned>(r->magazine),
                                mag == 0u ? " [РАЗРЯЖЕНО]" : "", reloadSec);
-            if (game::item_valid(r->ammo)) {
+            if (const ItemId fill = game::item_charge_fill(id); game::item_valid(fill)) {
                 const std::int64_t inBag =
-                    game::inventory_count_of_row(ownInv, r->ammo);
+                    game::inventory_count_of_row(ownInv, fill);
                 if (compact) {
                     ImGui::TextColored(
                         inBag == 0 ? crt::kAmber : crt::kPhosphorDim,
-                        "Патроны: %s (%lld)", game::item_name(r->ammo),
+                        "Патроны: %s (%lld)", game::item_name(fill),
                         static_cast<long long>(inBag));
                 } else {
                     ImGui::TextColored(
                         inBag == 0 ? crt::kAmber : crt::kPhosphorDim,
                         "Боеприпас: %s (в сумке %lld)",
-                        game::item_name(r->ammo), static_cast<long long>(inBag));
+                        game::item_name(fill), static_cast<long long>(inBag));
                 }
             }
         } else {

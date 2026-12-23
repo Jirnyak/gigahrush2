@@ -12,7 +12,6 @@
 #include "game/floor_column.h"
 #include "game/item_table.h"
 #include "game/npc_ref.h"
-#include "game/ranged_table.h"
 #include "game/tier.h"
 #include "game/verb_table.h"
 #include "game/item_charge.h"
@@ -139,7 +138,7 @@ static NeedAsk desire_need(const NpcPool& pool, const FloorColumn* floors, NpcId
     bool heal = false;
     bool food = false;
     bool drink = false;
-    const RangedDef* dryGun = nullptr;
+    ItemId dryGun = kInvalidItem;
     ItemId broken = kInvalidItem;
     for (const ItemSlot& s : inv.slots) {
         if (s.item == kInvalidItem || s.count == 0 || !item_valid(s.item)) continue;
@@ -154,10 +153,10 @@ static NeedAsk desire_need(const NpcPool& pool, const FloorColumn* floors, NpcId
                     whole = true;
             if (!whole) broken = s.item;
         }
-        const RangedDef* rd = ranged_for_item(s.item);
-        if (dryGun == nullptr && rd != nullptr && !ranged_is_thrown(s.item) &&
-            rd->magazine > 0 && item_valid(rd->ammo) && inventory_count(inv, rd->ammo) == 0)
-            dryGun = rd;
+        const ItemId fill = item_charge_fill(s.item);
+        if (dryGun == kInvalidItem && item_charge_capacity(s.item) &&
+            item_charge_max(s.item) > 0 && item_valid(fill) && inventory_count(inv, fill) == 0)
+            dryGun = s.item;
     }
     const std::int16_t hp = pool.hp(id);
     const std::int16_t maxHp = pool.max_hp(id);
@@ -173,8 +172,8 @@ static NeedAsk desire_need(const NpcPool& pool, const FloorColumn* floors, NpcId
         a = ask(Urgent::Thirsty, pick_row(hydrates, tier, seed), 1);
     if (a.need == Urgent::None && nf.seeded != 0 && nf.food <= kFoodWarnAt && !food)
         a = ask(Urgent::Hungry, pick_row(feeds, tier, seed), 1);
-    if (a.need == Urgent::None && dryGun != nullptr)
-        a = ask(Urgent::NoAmmo, dryGun->ammo, dryGun->magazine);
+    if (a.need == Urgent::None && dryGun != kInvalidItem)
+        a = ask(Urgent::NoAmmo, item_charge_fill(dryGun), item_charge_max(dryGun));
     if (a.need == Urgent::None && broken != kInvalidItem)
         a = ask(Urgent::Broken, item_of_row(item_row(broken)), 1);
     return a;

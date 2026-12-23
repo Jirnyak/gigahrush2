@@ -17,6 +17,7 @@
 #include "game/damage.h"
 #include "game/equip.h"
 #include "game/floor_column.h"
+#include "game/item_charge.h"
 #include "game/item_instance.h"
 #include "game/item_need.h"
 #include "game/loot_profile_table.h"
@@ -56,10 +57,11 @@ std::int64_t bundle_cost(const LootQuery& q, ItemId id) {
     if (!item_valid(id)) return 0;
     const std::int64_t v = item_def(id).value;
     const RangedDef* rd = ranged_for_item(id);
-    if (rd == nullptr || ranged_is_thrown(id) || !item_valid(rd->ammo) ||
+    const ItemId fill = item_charge_fill(id);
+    if (rd == nullptr || ranged_is_thrown(id) || !item_valid(fill) ||
         q.magsPerGun == 0)
         return v;
-    const std::int64_t av = item_def(rd->ammo).value;
+    const std::int64_t av = item_def(fill).value;
     if (av <= 0) return v;
     return v + static_cast<std::int64_t>(rd->magazine) * q.magsPerGun * av;
 }
@@ -116,15 +118,16 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
         const ItemId it = item_of_row(static_cast<std::uint32_t>(row + 1));
         const ItemDef& d = item_def(it);
         const RangedDef* rd = ranged_for_item(it);
+        const ItemId fill = item_charge_fill(it);
         const bool gunWithAmmo = rd != nullptr && !ranged_is_thrown(it) &&
-                                 item_valid(rd->ammo) && q.magsPerGun > 0;
+                                 item_valid(fill) && q.magsPerGun > 0;
         if (inventory_give(into, it, 1) != 0) break;
         left -= d.value;
         out.spent += d.value;
 
         if (gunWithAmmo) {
             std::uint32_t want = static_cast<std::uint32_t>(rd->magazine) * q.magsPerGun;
-            const std::int32_t av = item_def(rd->ammo).value;
+            const std::int32_t av = item_def(fill).value;
             if (av > 0) {
                 const std::int32_t fit = left / av;
                 if (static_cast<std::int32_t>(want) > fit)
@@ -133,7 +136,7 @@ LootOut loot_roll(const LootQuery& q, std::uint32_t seed, Inventory& into) {
             if (want > 0xFFFFu) want = 0xFFFFu;
             if (want > 0) {
                 const std::uint16_t ag = static_cast<std::uint16_t>(
-                    want - inventory_give(into, rd->ammo,
+                    want - inventory_give(into, fill,
                                           static_cast<std::uint16_t>(want)));
                 const std::int64_t ammoCost =
                     av > 0 ? static_cast<std::int64_t>(av) * ag : 0;

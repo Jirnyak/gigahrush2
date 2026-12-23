@@ -2926,7 +2926,7 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "ПЕРФОЛЕНТА ОВБ (#5 ПЕРЕХОД / #15 СКОТОБОЙНЯ).\n«На #5 Переходе в Стене B заварена ржавой жестью ниша в обход моста, над провалом висят бочки. На #15 Скотобойне бочка кислоты стоит напротив замазанной стенки убойного нефа (внутри Сердечный Зажим Шва), а над желобами крови — 16 баков кислоты: 1 выстрел = хлор! Пробей трубу воды — осадит облако».",
     "ДАР ШВА (Пояс): стальная хирургическая скоба из убойного нефа #15, сросшаяся с живой жилой Самосбора. Бьётся в такт сирене.\n+ В активном Самосборе: +45% ближнего урона и +35% скорости хода (идеально в паре с перком «Хищник бури»).\n- Цена Шва: за сталью гермозоны давит на виски (-30% запаса ПСИ — гасится перком «Холод гермозоны» или ПСИ-стабилизатором).",
     "ДАР ШВА (Голова): латунная оправа из спецархива #8 с линзой, сплавленной из белого песка Веретара. Мир в ней режется как чертёж.\n+ Всегда: -55% разброса стрельбы (1/2.22) и -26% отката выстрела и удара (1/1.35) — синергия со «Вкопанным стрелком» и «Огненным навалом».\n- Цена Шва: сдирает корку с нервов (-45% запаса ПСИ и -30 к ПСИ-защите — держи под рукой ПСИ-стабилизатор).",
-    "ДАР ШВА (Пояс): плетёный медный заземляющий пояс с релейных шкафов #13 Подстанции и шлюзов #3 Коллектора. Гасит дугу и держит на ногах в кислотной волне.\n+ Всегда: +75% к силе ног и хвата, +60% к переносимому весу, +85 к энергозащите и +40 к химзащите (синергия с «Вьючным волом» и «Кувалдным махом»).\n- Цена Шва: 6.5 кг литой меди впечатывают в бетон (-22% скорости хода — компенсируй «Стеклянным бегуном»).",
+    "ДАР ШВА (Пояс): плетёный медный заземляющий пояс с релейных шкафов #13 Подстанции и шлюзов #3 Коллектора. Гасит дугу и держит на ногах в кислотной волне.\n+ Всегда: +75% к скорости лазанья, +60% к переносимому весу, +85 к энергозащите и +40 к химзащите (синергия с «Вьючным волом» и «Кувалдным махом»).\n- Цена Шва: 6.5 кг литой меди впечатывают в бетон (-22% скорости хода — компенсируй «Стеклянным бегуном»).",
 }};
 
 // CSV id strings, parallel to kItemTable — the console's `give`
@@ -3422,12 +3422,12 @@ const std::array<const char*, kItemCount> kItemIdStrs = {{
 // ВЫВЕДЕНЫ из value (нажива) и action/use_a
 // (есть/пить/лечиться/спать) — ручной разметки нет (S11).
 // Длина деяния предметом, мс (колонка use_ms; 0 = длина строки
-// действия actions.csv). Читатель — serve_start ([game/serve.h]).
+// действия actions.csv); у вещи с fill — длина пополнения.
 const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // acid_bottle
     0,  // aerosol_paint_maiden
-    0,  // agnia_a130
-    0,  // ak47
+    1750,  // agnia_a130
+    1200,  // ak47
     0,  // alcohol_bottle
     0,  // alkali_powder
     0,  // ammo_12g_chemical
@@ -3460,14 +3460,14 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // armor_liquidator
     0,  // armor_medium
     0,  // asbestos_cord
-    0,  // ato41_atomic_flamer
+    2200,  // ato41_atomic_flamer
     0,  // axe
     0,  // ballot
     0,  // bandage
     0,  // bank_debt_paper
     0,  // barrel_part
     0,  // bayonet
-    0,  // bau69
+    2250,  // bau69
     0,  // black_market_shells
     0,  // blank_form
     0,  // bleached_document
@@ -3489,7 +3489,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // breach_charge
     11250,  // bread
     0,  // brown_slime_cleanup_act
-    0,  // brt2_foam_projector
+    1750,  // brt2_foam_projector
     0,  // burn_gel
     3500,  // calm_brew
     0,  // camera
@@ -3510,7 +3510,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // chernobog_witness_correction
     0,  // chest_failsafe_charge
     0,  // child_map
-    0,  // chizh3_shotgun
+    1400,  // chizh3_shotgun
     0,  // cigs
     0,  // circuit_board
     0,  // clean_health_cert
@@ -3523,7 +3523,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // concrete_breaker_grenade
     0,  // confiscation_tag
     0,  // confiscation_warrant
-    0,  // conscripts_doublebarrel
+    1250,  // conscripts_doublebarrel
     0,  // container_key_label
     0,  // contaminated_gloves
     0,  // contaminated_sample_act
@@ -3553,7 +3553,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // empty_roks_tank
     0,  // empty_sample_jar
     0,  // entrenching_spade
-    0,  // eralashnikov_auto
+    1050,  // eralashnikov_auto
     24000,  // experimental_concentrate
     0,  // fake_pass
     0,  // felt_door_pad
@@ -3564,7 +3564,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // filter_receipt
     10000,  // filtered_water
     0,  // fire_hook
-    0,  // flamethrower
+    1950,  // flamethrower
     0,  // flashlight
     0,  // foam_grenade_6p10
     0,  // foam_grenade_act
@@ -3580,10 +3580,10 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // frozen_slime_core
     0,  // fuel_issue_stamp
     0,  // fuse
-    0,  // g41_grenade_launcher
+    2450,  // g41_grenade_launcher
     0,  // gas_sample_ampoule
     0,  // gasmask_filter
-    0,  // gauss
+    1500,  // gauss
     0,  // gear
     0,  // glass_ampoule_empty
     0,  // glass_shard
@@ -3592,17 +3592,17 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // govnyak_courier_package
     0,  // govnyak_roll
     0,  // govnyak_sample
-    0,  // granit4u_belt_shotgun
-    0,  // gravity_beam_emitter
+    2100,  // granit4u_belt_shotgun
+    2500,  // gravity_beam_emitter
     15000,  // green_briquette
     0,  // grenade
     13500,  // grey_briquette
-    0,  // grn420_gravizhernov
+    2000,  // grn420_gravizhernov
     0,  // gunstock
     0,  // gusl_index_fragment
     0,  // gusl_index_page
     0,  // hammer
-    0,  // harpoon_gun
+    1150,  // harpoon_gun
     0,  // hazard_shift_extension
     0,  // heating_element
     0,  // hermetic_tape
@@ -3611,7 +3611,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // holy_water
     0,  // homemade_9mm
     0,  // homemade_ammo_instruction
-    0,  // homemade_pistol
+    1100,  // homemade_pistol
     0,  // idol_chernobog
     0,  // import_toiletpaper
     9000,  // infected_mushroom
@@ -3623,7 +3623,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     3000,  // istotit_candle
     0,  // jackhammer
     0,  // junior_tech_case
-    0,  // karkarov_pistol
+    750,  // karkarov_pistol
     15000,  // kasha
     0,  // key
     0,  // key_tutorial_apartment
@@ -3645,11 +3645,11 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // liquidator_rake
     30000,  // liquidator_ration
     0,  // liquidator_token
-    0,  // losyash_rifle
-    0,  // machinegun
+    1200,  // losyash_rifle
+    1750,  // machinegun
     0,  // magazine_part
     0,  // mail_intercept_slip
-    0,  // makarov
+    850,  // makarov
     0,  // manometer
     0,  // market_weight_scale
     0,  // maronary_shaving
@@ -3663,11 +3663,11 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // missing_record_file
     0,  // moonshine_still_part
     0,  // morphine_ampoule
-    0,  // moskvin_rifle
+    1150,  // moskvin_rifle
     16500,  // mushroom_mass
     0,  // mutant_tissue_sample
-    0,  // nagant
-    0,  // nailgun
+    1550,  // nagant
+    850,  // nailgun
     0,  // napalm_mix
     0,  // neighbor_complaint
     0,  // nii_contraband_manifest
@@ -3676,34 +3676,34 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // nii_sample_container
     0,  // nii_sample_label
     0,  // noise_can
-    0,  // nosin_rifle
+    1350,  // nosin_rifle
     0,  // note
-    0,  // o15_multijet_flamer
+    2400,  // o15_multijet_flamer
     0,  // official_permit_slip
     0,  // official_quarantine_clearance
     0,  // ovb_search_warrant
     0,  // overexposed_photo
     0,  // ozk_patch
     0,  // p14_gasmask_receipt
-    0,  // p41_heavy_mg
+    2450,  // p41_heavy_mg
     2500,  // painkiller_pack
     0,  // part_ticket
-    0,  // party_might_launcher
+    1550,  // party_might_launcher
     0,  // party_portrait_pin
     0,  // passport_stub
-    0,  // pbrog1_foam_launcher
+    1350,  // pbrog1_foam_launcher
     18000,  // pearl_barley
     0,  // permanent_pass
     0,  // permanganate_vial
     0,  // personal_file_copy
     0,  // pills
-    0,  // pistol_grenade_launcher
-    0,  // plasma
+    1350,  // pistol_grenade_launcher
+    1500,  // plasma
     0,  // plastic_sheet
     0,  // pneumomail_capsule
     0,  // portable_siren_key
     0,  // post_samosbor_probe_kit
-    0,  // ppsh
+    1250,  // ppsh
     6000,  // pressed_sugar
     0,  // pressure_logbook
     0,  // protective_apron
@@ -3729,10 +3729,10 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // psi_strike
     0,  // psi_void_needle
     0,  // psychiatrist_referral
-    0,  // ptrs_liquidator
+    1700,  // ptrs_liquidator
     0,  // pump_impeller
     0,  // pump_passport
-    0,  // pushkin_shotgun
+    1300,  // pushkin_shotgun
     0,  // quarantine_breach_notice
     0,  // quarantine_medcard
     0,  // radio
@@ -3748,7 +3748,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // ration_registry_extract
     0,  // ration_stamp_pad
     7500,  // rawmeat
-    0,  // rb91_auto_shotgun
+    1750,  // rb91_auto_shotgun
     0,  // rebar
     0,  // record_exposure_notice
     19500,  // red_concentrate
@@ -3758,9 +3758,9 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // resident_trinket_box
     0,  // rifle_bolt_pack
     0,  // rock_salt
-    0,  // roks47_flamethrower
+    2200,  // roks47_flamethrower
     0,  // roller_brush
-    0,  // rpl23_lmg
+    2050,  // rpl23_lmg
     0,  // rubber_club
     0,  // rubber_door_wedge
     0,  // rubber_strip
@@ -3783,9 +3783,9 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // shelter_seat_card
     0,  // shelter_seat_forgery
     0,  // shelter_tally
-    0,  // shmk_disposable
+    1700,  // shmk_disposable
     0,  // shock_baton
-    0,  // shotgun
+    950,  // shotgun
     5400,  // siren_energy
     0,  // siren_instruction
     0,  // siren_shard
@@ -3809,7 +3809,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // slime_sample_white
     0,  // slime_scraper
     0,  // slime_sense_node
-    0,  // slyoznev_pps41
+    1850,  // slyoznev_pps41
     0,  // smoke_candle_check
     0,  // soap_72
     0,  // sound_emitter
@@ -3825,17 +3825,17 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // substrate_sack
     5000,  // sugar_pack
     0,  // syringe_empty
-    0,  // tanev_svt40
+    1300,  // tanev_svt40
     4500,  // tea
     0,  // technical_spirit
     0,  // temp_pass
     0,  // terminal_order_receipt
     0,  // toiletpaper
     0,  // tourniquet
-    0,  // toz_shotgun
+    1350,  // toz_shotgun
     0,  // track_diagram_scrap
     0,  // tracked_zhernov
-    0,  // tt_pistol
+    1050,  // tt_pistol
     0,  // tut_cafe_key
     0,  // unpeople_detector
     0,  // unsigned_order
@@ -3859,7 +3859,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // wet_rag_bundle
     0,  // wrench
     18750,  // yeast_bread
-    0,  // zatychkin_pistol
+    950,  // zatychkin_pistol
     0,  // zhek_seal
     0,  // zhelemish_boiled
     12000,  // zhelemish_dried
@@ -3908,6 +3908,494 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // seam_heart_clamp
     0,  // veretar_lens
     0,  // copper_anchor_belt
+}};
+
+// Чем пополнять вещь (колонка fill); ItemId{0} — не пополняется.
+const std::array<ItemId, kItemCount> kItemFill = {{
+    ItemId{0u},  // acid_bottle
+    ItemId{0u},  // aerosol_paint_maiden
+    ItemId{17u},  // agnia_a130: ammo_fuel
+    ItemId{10u},  // ak47: ammo_762
+    ItemId{0u},  // alcohol_bottle
+    ItemId{0u},  // alkali_powder
+    ItemId{0u},  // ammo_12g_chemical
+    ItemId{0u},  // ammo_12g_incendiary
+    ItemId{0u},  // ammo_12g_slug
+    ItemId{0u},  // ammo_762
+    ItemId{0u},  // ammo_762tt
+    ItemId{0u},  // ammo_9mm
+    ItemId{0u},  // ammo_belt
+    ItemId{0u},  // ammo_coupon_9mm
+    ItemId{0u},  // ammo_coupon_shells
+    ItemId{0u},  // ammo_energy
+    ItemId{0u},  // ammo_fuel
+    ItemId{0u},  // ammo_harpoon
+    ItemId{0u},  // ammo_issue_order
+    ItemId{0u},  // ammo_nagant
+    ItemId{0u},  // ammo_nails
+    ItemId{0u},  // ammo_rifle_coupon
+    ItemId{0u},  // ammo_shells
+    ItemId{0u},  // anti_spore_inhaler
+    ItemId{0u},  // antibiotic
+    ItemId{0u},  // antidep
+    ItemId{0u},  // antiemetic
+    ItemId{0u},  // antifungal_ointment
+    ItemId{0u},  // archive_access_permit
+    ItemId{0u},  // arena_gold_trophy
+    ItemId{0u},  // armor_cultist
+    ItemId{0u},  // armor_heavy
+    ItemId{0u},  // armor_light
+    ItemId{0u},  // armor_liquidator
+    ItemId{0u},  // armor_medium
+    ItemId{0u},  // asbestos_cord
+    ItemId{16u},  // ato41_atomic_flamer: ammo_energy
+    ItemId{0u},  // axe
+    ItemId{0u},  // ballot
+    ItemId{0u},  // bandage
+    ItemId{0u},  // bank_debt_paper
+    ItemId{0u},  // barrel_part
+    ItemId{0u},  // bayonet
+    ItemId{16u},  // bau69: ammo_energy
+    ItemId{0u},  // black_market_shells
+    ItemId{0u},  // blank_form
+    ItemId{0u},  // bleached_document
+    ItemId{0u},  // block_kit
+    ItemId{0u},  // blue_glow_sample_open
+    ItemId{0u},  // blue_glow_sample_sealed
+    ItemId{0u},  // blueprint_t1_folder
+    ItemId{0u},  // blueprint_t2_folder
+    ItemId{0u},  // blueprint_t3_folder
+    ItemId{0u},  // body_bag_roll
+    ItemId{0u},  // boiled_slime_residue
+    ItemId{0u},  // boiler_water
+    ItemId{0u},  // book
+    ItemId{0u},  // borrowed_kitchen_key
+    ItemId{0u},  // bottle_empty
+    ItemId{0u},  // bottled_voice
+    ItemId{0u},  // braga_bucket
+    ItemId{0u},  // brass_knuckles
+    ItemId{0u},  // breach_charge
+    ItemId{0u},  // bread
+    ItemId{0u},  // brown_slime_cleanup_act
+    ItemId{445u},  // brt2_foam_projector: ammo_foam_6p10
+    ItemId{0u},  // burn_gel
+    ItemId{0u},  // calm_brew
+    ItemId{0u},  // camera
+    ItemId{0u},  // canned
+    ItemId{0u},  // caravan_route
+    ItemId{0u},  // card_deck
+    ItemId{0u},  // cardboard_stack
+    ItemId{0u},  // ceramic_shards_pack
+    ItemId{0u},  // chain
+    ItemId{17u},  // chainsaw: ammo_fuel
+    ItemId{0u},  // chalk
+    ItemId{0u},  // checkers_board
+    ItemId{0u},  // chernobog_cell_map
+    ItemId{0u},  // chernobog_confiscation_act
+    ItemId{0u},  // chernobog_external_cell_index
+    ItemId{0u},  // chernobog_liquidator_memo
+    ItemId{0u},  // chernobog_redacted_central_note
+    ItemId{0u},  // chernobog_witness_correction
+    ItemId{0u},  // chest_failsafe_charge
+    ItemId{0u},  // child_map
+    ItemId{23u},  // chizh3_shotgun: ammo_shells
+    ItemId{0u},  // cigs
+    ItemId{0u},  // circuit_board
+    ItemId{0u},  // clean_health_cert
+    ItemId{0u},  // cleaning_kit
+    ItemId{0u},  // cleanup_order_stub
+    ItemId{0u},  // cleanup_tongs
+    ItemId{0u},  // cloth_roll
+    ItemId{0u},  // concentrate_bonus_coupon
+    ItemId{0u},  // concentrate_coupon
+    ItemId{0u},  // concrete_breaker_grenade
+    ItemId{0u},  // confiscation_tag
+    ItemId{0u},  // confiscation_warrant
+    ItemId{23u},  // conscripts_doublebarrel: ammo_shells
+    ItemId{0u},  // container_key_label
+    ItemId{0u},  // contaminated_gloves
+    ItemId{0u},  // contaminated_sample_act
+    ItemId{0u},  // contaminated_swab
+    ItemId{0u},  // contraband_receipt_blank
+    ItemId{0u},  // contraband_shocker_parts
+    ItemId{0u},  // corpse_number_tag
+    ItemId{0u},  // cotton_wool
+    ItemId{0u},  // cracked_sample_jar
+    ItemId{0u},  // crowbar
+    ItemId{0u},  // cult_supply_list
+    ItemId{0u},  // deactivated_residue
+    ItemId{0u},  // debt_settlement_receipt
+    ItemId{0u},  // decon_completion_stamp
+    ItemId{0u},  // decon_fluid
+    ItemId{0u},  // denunciation
+    ItemId{0u},  // dice_bone
+    ItemId{0u},  // diver_route_tag
+    ItemId{0u},  // domino_box
+    ItemId{0u},  // door_kit
+    ItemId{0u},  // duct_tape
+    ItemId{0u},  // easter_egg
+    ItemId{0u},  // electrode_pack
+    ItemId{0u},  // elevator_access_order
+    ItemId{0u},  // elevator_override_form
+    ItemId{0u},  // emergency_roster
+    ItemId{0u},  // empty_roks_tank
+    ItemId{0u},  // empty_sample_jar
+    ItemId{0u},  // entrenching_spade
+    ItemId{10u},  // eralashnikov_auto: ammo_762
+    ItemId{0u},  // experimental_concentrate
+    ItemId{0u},  // fake_pass
+    ItemId{0u},  // felt_door_pad
+    ItemId{0u},  // fibrous_capsule_cut
+    ItemId{0u},  // field_radio_battery
+    ItemId{0u},  // filter_canister
+    ItemId{0u},  // filter_layer
+    ItemId{0u},  // filter_receipt
+    ItemId{0u},  // filtered_water
+    ItemId{0u},  // fire_hook
+    ItemId{17u},  // flamethrower: ammo_fuel
+    ItemId{0u},  // flashlight
+    ItemId{0u},  // foam_grenade_6p10
+    ItemId{0u},  // foam_grenade_act
+    ItemId{0u},  // fog_detector
+    ItemId{0u},  // forged_bank_debt_paper
+    ItemId{0u},  // forged_permit_slip
+    ItemId{0u},  // forged_quarantine_clearance
+    ItemId{0u},  // forged_raionsovet_pass
+    ItemId{0u},  // forged_ration_card
+    ItemId{0u},  // forged_shelter_tally
+    ItemId{0u},  // forged_stamp_sheet
+    ItemId{0u},  // frozen_item_shard
+    ItemId{0u},  // frozen_slime_core
+    ItemId{0u},  // fuel_issue_stamp
+    ItemId{0u},  // fuse
+    ItemId{444u},  // g41_grenade_launcher: ammo_vog_25
+    ItemId{0u},  // gas_sample_ampoule
+    ItemId{0u},  // gasmask_filter
+    ItemId{16u},  // gauss: ammo_energy
+    ItemId{0u},  // gear
+    ItemId{0u},  // glass_ampoule_empty
+    ItemId{0u},  // glass_shard
+    ItemId{0u},  // govnyak_bad_batch
+    ItemId{0u},  // govnyak_brick
+    ItemId{0u},  // govnyak_courier_package
+    ItemId{0u},  // govnyak_roll
+    ItemId{0u},  // govnyak_sample
+    ItemId{23u},  // granit4u_belt_shotgun: ammo_shells
+    ItemId{16u},  // gravity_beam_emitter: ammo_energy
+    ItemId{0u},  // green_briquette
+    ItemId{0u},  // grenade
+    ItemId{0u},  // grey_briquette
+    ItemId{16u},  // grn420_gravizhernov: ammo_energy
+    ItemId{0u},  // gunstock
+    ItemId{0u},  // gusl_index_fragment
+    ItemId{0u},  // gusl_index_page
+    ItemId{0u},  // hammer
+    ItemId{18u},  // harpoon_gun: ammo_harpoon
+    ItemId{0u},  // hazard_shift_extension
+    ItemId{0u},  // heating_element
+    ItemId{0u},  // hermetic_tape
+    ItemId{0u},  // hermo_gasket
+    ItemId{0u},  // hermodoor_journal
+    ItemId{0u},  // holy_water
+    ItemId{0u},  // homemade_9mm
+    ItemId{0u},  // homemade_ammo_instruction
+    ItemId{12u},  // homemade_pistol: ammo_9mm
+    ItemId{0u},  // idol_chernobog
+    ItemId{0u},  // import_toiletpaper
+    ItemId{0u},  // infected_mushroom
+    ItemId{0u},  // ink_bottle
+    ItemId{0u},  // inspection_mirror
+    ItemId{0u},  // instant_coffee
+    ItemId{0u},  // iodine
+    ItemId{0u},  // ip4_gasmask
+    ItemId{0u},  // istotit_candle
+    ItemId{0u},  // jackhammer
+    ItemId{0u},  // junior_tech_case
+    ItemId{12u},  // karkarov_pistol: ammo_9mm
+    ItemId{0u},  // kasha
+    ItemId{0u},  // key
+    ItemId{0u},  // key_tutorial_apartment
+    ItemId{0u},  // keyboard_unit
+    ItemId{0u},  // knife
+    ItemId{0u},  // kompot
+    ItemId{0u},  // krona_battery
+    ItemId{0u},  // kulich
+    ItemId{0u},  // labor_shift_card
+    ItemId{0u},  // lamp_bulb
+    ItemId{0u},  // lice_shampoo
+    ItemId{0u},  // lift_scheme
+    ItemId{0u},  // lighter
+    ItemId{0u},  // lime_bucket
+    ItemId{0u},  // liquidator_axe
+    ItemId{0u},  // liquidator_field_roster
+    ItemId{0u},  // liquidator_flashlamp
+    ItemId{0u},  // liquidator_issue_card
+    ItemId{0u},  // liquidator_rake
+    ItemId{0u},  // liquidator_ration
+    ItemId{0u},  // liquidator_token
+    ItemId{333u},  // losyash_rifle: rifle_bolt_pack
+    ItemId{13u},  // machinegun: ammo_belt
+    ItemId{0u},  // magazine_part
+    ItemId{0u},  // mail_intercept_slip
+    ItemId{12u},  // makarov: ammo_9mm
+    ItemId{0u},  // manometer
+    ItemId{0u},  // market_weight_scale
+    ItemId{0u},  // maronary_shaving
+    ItemId{0u},  // meat_rune
+    ItemId{0u},  // metal_chair
+    ItemId{0u},  // metal_sheet
+    ItemId{0u},  // metal_water
+    ItemId{0u},  // metro_ticket
+    ItemId{0u},  // ministry_audit_forgery
+    ItemId{0u},  // ministry_clean_stamp
+    ItemId{0u},  // missing_record_file
+    ItemId{0u},  // moonshine_still_part
+    ItemId{0u},  // morphine_ampoule
+    ItemId{10u},  // moskvin_rifle: ammo_762
+    ItemId{0u},  // mushroom_mass
+    ItemId{0u},  // mutant_tissue_sample
+    ItemId{20u},  // nagant: ammo_nagant
+    ItemId{21u},  // nailgun: ammo_nails
+    ItemId{0u},  // napalm_mix
+    ItemId{0u},  // neighbor_complaint
+    ItemId{0u},  // nii_contraband_manifest
+    ItemId{0u},  // nii_forged_audit
+    ItemId{0u},  // nii_market_receipt
+    ItemId{0u},  // nii_sample_container
+    ItemId{0u},  // nii_sample_label
+    ItemId{0u},  // noise_can
+    ItemId{10u},  // nosin_rifle: ammo_762
+    ItemId{0u},  // note
+    ItemId{245u},  // o15_multijet_flamer: napalm_mix
+    ItemId{0u},  // official_permit_slip
+    ItemId{0u},  // official_quarantine_clearance
+    ItemId{0u},  // ovb_search_warrant
+    ItemId{0u},  // overexposed_photo
+    ItemId{0u},  // ozk_patch
+    ItemId{0u},  // p14_gasmask_receipt
+    ItemId{13u},  // p41_heavy_mg: ammo_belt
+    ItemId{0u},  // painkiller_pack
+    ItemId{0u},  // part_ticket
+    ItemId{444u},  // party_might_launcher: ammo_vog_25
+    ItemId{0u},  // party_portrait_pin
+    ItemId{0u},  // passport_stub
+    ItemId{445u},  // pbrog1_foam_launcher: ammo_foam_6p10
+    ItemId{0u},  // pearl_barley
+    ItemId{0u},  // permanent_pass
+    ItemId{0u},  // permanganate_vial
+    ItemId{0u},  // personal_file_copy
+    ItemId{0u},  // pills
+    ItemId{444u},  // pistol_grenade_launcher: ammo_vog_25
+    ItemId{16u},  // plasma: ammo_energy
+    ItemId{0u},  // plastic_sheet
+    ItemId{0u},  // pneumomail_capsule
+    ItemId{0u},  // portable_siren_key
+    ItemId{0u},  // post_samosbor_probe_kit
+    ItemId{12u},  // ppsh: ammo_9mm
+    ItemId{0u},  // pressed_sugar
+    ItemId{0u},  // pressure_logbook
+    ItemId{0u},  // protective_apron
+    ItemId{0u},  // protein_mold_cake
+    ItemId{0u},  // psi_beam
+    ItemId{0u},  // psi_brainburn
+    ItemId{0u},  // psi_concrete_splinter
+    ItemId{0u},  // psi_control
+    ItemId{0u},  // psi_dust
+    ItemId{0u},  // psi_madness
+    ItemId{0u},  // psi_mark
+    ItemId{0u},  // psi_meat_hook
+    ItemId{0u},  // psi_order_seal
+    ItemId{0u},  // psi_phase
+    ItemId{0u},  // psi_possession
+    ItemId{0u},  // psi_recall
+    ItemId{0u},  // psi_rupture
+    ItemId{0u},  // psi_shadow_lance
+    ItemId{0u},  // psi_shield
+    ItemId{0u},  // psi_siren_pulse
+    ItemId{0u},  // psi_stabilizer
+    ItemId{0u},  // psi_storm
+    ItemId{0u},  // psi_strike
+    ItemId{0u},  // psi_void_needle
+    ItemId{0u},  // psychiatrist_referral
+    ItemId{18u},  // ptrs_liquidator: ammo_harpoon
+    ItemId{0u},  // pump_impeller
+    ItemId{0u},  // pump_passport
+    ItemId{23u},  // pushkin_shotgun: ammo_shells
+    ItemId{0u},  // quarantine_breach_notice
+    ItemId{0u},  // quarantine_medcard
+    ItemId{0u},  // radio
+    ItemId{0u},  // radio_headset_liquidator
+    ItemId{0u},  // radio_jammer
+    ItemId{0u},  // rail_depot_pass
+    ItemId{0u},  // rail_signal_lamp
+    ItemId{0u},  // rail_spike_pack
+    ItemId{0u},  // rail_switch_handle
+    ItemId{0u},  // rail_switch_order
+    ItemId{0u},  // raionsovet_floor_pass
+    ItemId{0u},  // rake_bayonet
+    ItemId{0u},  // ration_registry_extract
+    ItemId{0u},  // ration_stamp_pad
+    ItemId{0u},  // rawmeat
+    ItemId{23u},  // rb91_auto_shotgun: ammo_shells
+    ItemId{0u},  // rebar
+    ItemId{0u},  // record_exposure_notice
+    ItemId{0u},  // red_concentrate
+    ItemId{0u},  // red_mold_sample
+    ItemId{0u},  // relay_diagram
+    ItemId{0u},  // resident_identity_stub
+    ItemId{0u},  // resident_trinket_box
+    ItemId{0u},  // rifle_bolt_pack
+    ItemId{0u},  // rock_salt
+    ItemId{245u},  // roks47_flamethrower: napalm_mix
+    ItemId{0u},  // roller_brush
+    ItemId{13u},  // rpl23_lmg: ammo_belt
+    ItemId{0u},  // rubber_club
+    ItemId{0u},  // rubber_door_wedge
+    ItemId{0u},  // rubber_strip
+    ItemId{0u},  // rubber_tube
+    ItemId{0u},  // ruble
+    ItemId{0u},  // rusty_rake
+    ItemId{0u},  // samosbor_alarm_schedule
+    ItemId{0u},  // samosbor_tally
+    ItemId{0u},  // sample_chain_form
+    ItemId{0u},  // sample_cork_seal
+    ItemId{0u},  // sand_spoiled_ration
+    ItemId{0u},  // sanitary_kit
+    ItemId{0u},  // screen_unit
+    ItemId{0u},  // scrubbed_weapon_tag
+    ItemId{0u},  // seal_wax
+    ItemId{0u},  // sealant_tube
+    ItemId{0u},  // sealed_complaint
+    ItemId{0u},  // sealed_veretar_sand
+    ItemId{0u},  // shark_scale
+    ItemId{0u},  // shelter_seat_card
+    ItemId{0u},  // shelter_seat_forgery
+    ItemId{0u},  // shelter_tally
+    ItemId{17u},  // shmk_disposable: ammo_fuel
+    ItemId{0u},  // shock_baton
+    ItemId{23u},  // shotgun: ammo_shells
+    ItemId{0u},  // siren_energy
+    ItemId{0u},  // siren_instruction
+    ItemId{0u},  // siren_shard
+    ItemId{0u},  // sledgehammer
+    ItemId{0u},  // sleeping_pills
+    ItemId{0u},  // slime_age_label_brown
+    ItemId{0u},  // slime_age_label_orange
+    ItemId{0u},  // slime_age_label_violet
+    ItemId{0u},  // slime_calcified_chip
+    ItemId{0u},  // slime_motor_node
+    ItemId{0u},  // slime_sample_black
+    ItemId{0u},  // slime_sample_blue
+    ItemId{0u},  // slime_sample_brown
+    ItemId{0u},  // slime_sample_contaminated
+    ItemId{0u},  // slime_sample_fake
+    ItemId{0u},  // slime_sample_green
+    ItemId{0u},  // slime_sample_red
+    ItemId{0u},  // slime_sample_seroburmaline
+    ItemId{0u},  // slime_sample_silver
+    ItemId{0u},  // slime_sample_silver_open
+    ItemId{0u},  // slime_sample_white
+    ItemId{0u},  // slime_scraper
+    ItemId{0u},  // slime_sense_node
+    ItemId{12u},  // slyoznev_pps41: ammo_9mm
+    ItemId{0u},  // smoke_candle_check
+    ItemId{0u},  // soap_72
+    ItemId{0u},  // sound_emitter
+    ItemId{0u},  // soup_cube
+    ItemId{0u},  // spore_print
+    ItemId{0u},  // spring
+    ItemId{0u},  // sterile_bandage
+    ItemId{0u},  // sterile_swab
+    ItemId{0u},  // stolen_archive_card
+    ItemId{0u},  // stolen_filter_pack
+    ItemId{0u},  // stolen_terminal_stamp
+    ItemId{0u},  // strange_clot
+    ItemId{0u},  // substrate_sack
+    ItemId{0u},  // sugar_pack
+    ItemId{0u},  // syringe_empty
+    ItemId{10u},  // tanev_svt40: ammo_762
+    ItemId{0u},  // tea
+    ItemId{0u},  // technical_spirit
+    ItemId{0u},  // temp_pass
+    ItemId{0u},  // terminal_order_receipt
+    ItemId{0u},  // toiletpaper
+    ItemId{0u},  // tourniquet
+    ItemId{23u},  // toz_shotgun: ammo_shells
+    ItemId{0u},  // track_diagram_scrap
+    ItemId{0u},  // tracked_zhernov
+    ItemId{11u},  // tt_pistol: ammo_762tt
+    ItemId{0u},  // tut_cafe_key
+    ItemId{0u},  // unpeople_detector
+    ItemId{0u},  // unsigned_order
+    ItemId{0u},  // used_gasmask_filter
+    ItemId{0u},  // uv_spotlight
+    ItemId{0u},  // vacuum
+    ItemId{0u},  // valve_tag
+    ItemId{0u},  // veretar_sand
+    ItemId{0u},  // void_archive_warrant
+    ItemId{0u},  // void_spike
+    ItemId{0u},  // voluntary_receipt
+    ItemId{0u},  // water
+    ItemId{0u},  // water_coupon
+    ItemId{0u},  // water_filter_regulator
+    ItemId{0u},  // water_reservoir_quota
+    ItemId{0u},  // water_reservoir_sample
+    ItemId{0u},  // weapon_blueprint_t2
+    ItemId{0u},  // weapon_checkout_tag
+    ItemId{0u},  // weapon_permit_forged
+    ItemId{0u},  // weapon_permit_signed
+    ItemId{0u},  // wet_rag_bundle
+    ItemId{0u},  // wrench
+    ItemId{0u},  // yeast_bread
+    ItemId{12u},  // zatychkin_pistol: ammo_9mm
+    ItemId{0u},  // zhek_seal
+    ItemId{0u},  // zhelemish_boiled
+    ItemId{0u},  // zhelemish_dried
+    ItemId{0u},  // zhelemish_raw
+    ItemId{0u},  // zhelemish_sample_contaminated
+    ItemId{0u},  // zhelemish_sample_sealed
+    ItemId{0u},  // zinc_slime_bucket
+    ItemId{0u},  // ammo_vog_25
+    ItemId{0u},  // ammo_foam_6p10
+    ItemId{0u},  // pipe_wrench
+    ItemId{0u},  // sharpened_file
+    ItemId{0u},  // heavy_bolt_cutter
+    ItemId{0u},  // welding_slag_hammer
+    ItemId{0u},  // voltage_tester
+    ItemId{0u},  // soldering_iron
+    ItemId{0u},  // pipe_cutter_manual
+    ItemId{0u},  // bunker_hand_lantern
+    ItemId{0u},  // insulated_gloves
+    ItemId{0u},  // copper_wire_coil
+    ItemId{0u},  // ceramic_fuse_pack
+    ItemId{0u},  // magnetic_starter_coil
+    ItemId{0u},  // plumbing_tow_hank
+    ItemId{0u},  // graphited_grease_tin
+    ItemId{0u},  // epoxy_resin_kit
+    ItemId{0u},  // condensed_milk_can
+    ItemId{0u},  // army_rusk_pack
+    ItemId{0u},  // pickled_sprats_can
+    ItemId{0u},  // chicory_thermos
+    ItemId{0u},  // ai2_medkit
+    ItemId{0u},  // ammonia_ampoules
+    ItemId{0u},  // zelenka_vial
+    ItemId{0u},  // activated_charcoal_pack
+    ItemId{0u},  // electrician_manual
+    ItemId{0u},  // plumber_manual
+    ItemId{0u},  // feldsher_handbook
+    ItemId{0u},  // note_khrushi_stair_stash
+    ItemId{0u},  // note_boiler_valve_sabotage
+    ItemId{0u},  // note_archive_missing_shift
+    ItemId{0u},  // note_collector_acid_bypass
+    ItemId{0u},  // note_hydro_quarantine_order
+    ItemId{0u},  // note_infirmary_box2
+    ItemId{0u},  // note_substation_arc_log
+    ItemId{0u},  // note_depot_dead_drop
+    ItemId{0u},  // note_padic_cult_chalk
+    ItemId{0u},  // note_blame_relay_cipher
+    ItemId{0u},  // seam_heart_clamp
+    ItemId{0u},  // veretar_lens
+    ItemId{0u},  // copper_anchor_belt
 }};
 
 // Свет летящего снаряда этого патрона (колонка flight_light; 0xFFFF — не светится).

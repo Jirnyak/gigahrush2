@@ -16,16 +16,12 @@ and took a separate commit to undo.
 
 Three things this generator does that gen_weapon_table.py does not:
 
-  * It resolves `ammo_item` to a 1-based ItemId at BUILD time. That is what dissolves
-    the "ammo_id needs interned string ids" deferral recorded in item_table.h — the
-    requirement was never string interning, it was an integer in a table that is not
-    the 20-byte ItemDef.
-  * It checks the resolved ammo item is actually `category == AMMO`, so pointing a
-    weapon at a tin of stew is a build failure rather than an unloadable gun. The one
-    exception is a weapon that is its OWN ammunition (`ammo_item == item_id`), which
-    is how data/items.csv already spells "thrown" — a grenade is not loaded from a
-    pouch of grenade-ammo, it IS the round. The exception is exact: same id, or the
-    AMMO check applies as before. It cannot be used to smuggle a stew tin in.
+  * It judges the gun's own items.csv row: `fill` (what reloads it) must be a row of
+    `category == AMMO` and `use_ms` (how long the reload takes) must be positive, so
+    pointing a weapon at a tin of stew is a build failure rather than an unloadable
+    gun. The numbers themselves are emitted by gen_item_table.py, not here.
+  * A THROWN weapon (its action is delivered by `throw`) must leave `fill` empty: a
+    grenade is not loaded from a pouch of grenade-ammo, it IS the round.
   * It refuses HALF an explosive. `proj_type = grenade` with no blast radius is a
     grenade that removes nothing; a blast radius with no fuse is one that never goes
     off; a blast radius on a `normal` row is a number nothing reads. All three are
@@ -88,6 +84,8 @@ def main():
     item_cat = {r["id"]: (r.get("category") or "").strip().upper() for r in items}
     item_stack = {r["id"]: int((r.get("stack_max") or "1").strip() or "1") for r in items}
     item_dur = {r["id"]: (r.get("durability") or "").strip() for r in items}
+    item_fill = {r["id"]: (r.get("fill") or "").strip() for r in items}
+    item_use = {r["id"]: (r.get("use_ms") or "").strip() for r in items}
     item_prop = {r["id"]: (r.get("prop") or "").strip() for r in items}
 
     # Снаряд — строка props.csv по имени (столбец `proj`): масса, вещество и габарит
@@ -133,28 +131,6 @@ def main():
         # raw index only because fists deliberately occupy slot 0.
         by_item[iid] = i + 1
 
-        ammo = (r.get("ammo_item") or "").strip()
-        if ammo not in item_index:
-            die("%r: ammo_item %r is not an id in items.csv" % (name, ammo))
-        # A THROWN weapon is its own ammunition, and items.csv already says so:
-        # `grenade` carries ammo_id `grenade`. Requiring category AMMO there would
-        # force a phantom "grenade_ammo" item into the drop tables, the vendor stock
-        # and the craft outputs — five systems lied to so one check could pass.
-        if ammo != name and item_cat.get(ammo) != "AMMO":
-            die("%r: ammo_item %r has category %r, expected AMMO — a weapon "
-                "pointed at a non-ammo item is an unloadable gun"
-                % (name, ammo, item_cat.get(ammo)))
-        ammoId = item_index[ammo]
-        if ammo != name and item_stack[name] != 1:
-            die("%r: ствол — ёмкость заряда (магазин живёт в экземпляре), stack_max %d "
-                "слил бы магазины; нужен 1" % (name, item_stack[name]))
-        if ammo != name and fixed(r, "reload_s", 1000, 0, 20000) == 0:
-            die("%r: магазин набивается контактом в конце окна перезарядки — окно нулевой "
-                "длины его не наберёт; reload_s > 0" % name)
-        if ammo != name and item_dur[name] not in ("", "0"):
-            die("%r: ствол тратит заряд на магазин — износа (durability %s) у него нет"
-                % (name, item_dur[name]))
-
         projTok = (r.get("proj_type") or "normal").strip().lower()
         if projTok not in PROJ_TYPES:
             die("%r: proj_type %r is not one of %s"
@@ -165,6 +141,24 @@ def main():
         explosive = projTok == "grenade"
         lob = projTok == "lob"
         thrown_prop = explosive or lob
+        fill = item_fill[name]
+        if thrown_prop:
+            if fill:
+                die("%r: fill %r у метательного — заряжать нечего, снаряд он сам" % (name, fill))
+        else:
+            if item_cat.get(fill) != "AMMO":
+                die("%r: fill %r has category %r, expected AMMO — a weapon "
+                    "pointed at a non-ammo item is an unloadable gun"
+                    % (name, fill, item_cat.get(fill)))
+            if item_stack[name] != 1:
+                die("%r: ствол — ёмкость заряда (магазин живёт в экземпляре), stack_max %d "
+                    "слил бы магазины; нужен 1" % (name, item_stack[name]))
+            if item_use[name] in ("", "0"):
+                die("%r: магазин набивается контактом в конце окна перезарядки — окно нулевой "
+                    "длины его не наберёт; use_ms строки items.csv > 0" % name)
+            if item_dur[name] not in ("", "0"):
+                die("%r: ствол тратит заряд на магазин — износа (durability %s) у него нет"
+                    % (name, item_dur[name]))
         prop_name = (r.get("proj") or "").strip()
         if prop_name not in prop_index:
             die("%r: proj %r is not an id in props.csv — нечему лететь" % (name, prop_name))
@@ -180,8 +174,6 @@ def main():
                 die("%r: props.csv row %r has no blast filling — бросаемый "
                     "проп без взрывного наполнения никогда не взорвётся" % (name, prop_name))
         elif lob:
-            if ammo != name:
-                die("%r: proj_type=lob must be its own ammunition (ammo_item == item_id)" % name)
             if fuseDs != 0:
                 die("%r: proj_type=lob must carry no fuse_s (got %d)" % (name, fuseDs))
             if prop_explosive[prop_name]:
@@ -207,18 +199,16 @@ def main():
         note = (r.get("note") or "").strip().replace("\n", " ")
         out.append(
             "    // [%2d] %-24s %s x%d proj %s%s%s\n"
-            "    RangedDef{ ItemId{%du}, %d, %d, %d, %d, %d, %d, %d, ProjType(%d), %d, %d }," % (
-                i, name, ammo, pellets, prop_name,
+            "    RangedDef{ %d, %d, %d, %d, %d, %d, ProjType(%d), %d, %d }," % (
+                i, name, fill or "-", pellets, prop_name,
                 (" fuse %.1f s" % (fuseDs * 0.1)) if explosive else (" lob" if lob else ""),
                 (" | " + note) if note else "",
-                ammoId,
                 fixed(r, "cooldown_s", 1000, 20, 20000),
                 fixed(r, "proj_speed_mps", 10, 10, 65000),  # дм/с (м/с * 10), u16 до 6500 м/с
                 # 1e-4 rad, NOT milliradians: ptrs_liquidator is 0.0015 rad, which
                 # milliradians would round to 2 (a 33% error). Microradians would
                 # overflow uint16 at 0.0655 rad and granit4u needs 0.46.
                 fixed(r, "spread_rad", 10000, 0, 65535),
-                fixed(r, "reload_s", 1000, 0, 20000),
                 pellets,
                 fixed(r, "magazine", 1, 1, 255),
                 action,

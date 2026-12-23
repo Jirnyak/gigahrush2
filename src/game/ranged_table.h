@@ -14,27 +14,24 @@
 namespace giga::game {
 
 struct RangedDef {
-    //  0  1-based ItemId, resolved at generation time
-    ItemId ammo;
     std::uint16_t cooldownMs;
-    //  6  дм/с, proj_speed_mps
+    //  2  дм/с, proj_speed_mps
     std::uint16_t projSpeedDmps;
     // Радианы × 1e-4: мрад округлили бы 0.0015 до 0.002, мкрад переполнили бы u16 уже на 0.0655
     std::uint16_t spreadE4;
-    std::uint16_t reloadMs;
-    // 12  1..12; >1 is a shotgun
+    //  6  1..12; >1 is a shotgun
     std::uint8_t pellets;
     std::uint8_t magazine;
-    // 14  строка actions.csv по имени (выстрел, бросок)
+    //  8  строка actions.csv по имени (выстрел, бросок)
     ActionId action;
     ProjType projType;
-    // 16  строка props.csv того, что летит
+    // 10  строка props.csv того, что летит
     std::uint8_t projProp;
-    // 17  0, or 1..255 (0.1..25.5 s)
+    // 11  0, or 1..255 (0.1..25.5 s)
     std::uint8_t fuseDs;
 };
-static_assert(sizeof(RangedDef) == 20, "RangedDef must stay a tight 20-byte row");
-static_assert(alignof(RangedDef) == 4);
+static_assert(sizeof(RangedDef) == 12, "RangedDef must stay a tight 12-byte row");
+static_assert(alignof(RangedDef) == 2);
 static_assert(std::is_trivially_copyable_v<RangedDef>);
 
 extern const std::array<RangedDef, kRangedCount> kRangedTable;
@@ -49,7 +46,7 @@ inline const RangedDef* ranged_for_item(ItemId id) {
 
 inline bool ranged_is_thrown(ItemId id) {
     const RangedDef* d = ranged_for_item(id);
-    return d != nullptr && d->ammo == id;
+    return d != nullptr && kActionDelivery[d->action] == ActDelivery::Throw;
 }
 
 inline bool ranged_is_thrown_prop(const RangedDef& d) {

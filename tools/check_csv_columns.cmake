@@ -15,10 +15,7 @@
 #     СЕМИ местах из четырнадцати. Четыре столбца, объявленных мёртвыми, давно
 #     ожили (`durability` → полоска износа и починка, `desc_ru` → карточка
 #     предмета, `craft_station`/`craft_tier` → гейт верстака и тира), а три
-#     мёртвых числились живыми (`spawn_count_max`, `use_b`, `ammo_id`; про
-#     последний спека прямо говорила «его читает gen_ranged_table.py», а тот
-#     читает `ammo_item` из `data/weapons_ranged.csv` и в items.csv за этим
-#     столбцом не ходит НИ РАЗУ). Число «14» при этом случайно осталось похожим
+#     мёртвых числились живыми (среди них `spawn_count_max` и `use_b`). Число «14» при этом случайно осталось похожим
 #     на правду — и именно поэтому прозе нельзя верить: она сходится в сумме и
 #     расходится в каждом слагаемом.
 #   * семь столбцов `monster_traits.csv` стали write-only 2026-09-30, когда снос
@@ -527,7 +524,7 @@ set(GIGA_CSV_COLUMNS
     # окна деяния предметом; читатель — дверь утоления (`serve_start`).
     "items.csv:use_ms:LIVE:kItemUseMs"
     "items.csv:par_pct:LIVE:.parPct"
-    "items.csv:ammo_id:DEAD:gen_ranged_table читает ammo_item из weapons_ranged.csv и в этот столбец не ходит — обвинение spec 17 §2.2 снято 2026-09-30"
+    "items.csv:fill:LIVE:item_charge_fill"
     "items.csv:craft_mechanics:LIVE:.comp"
     "items.csv:craft_electronics:LIVE:.comp"
     "items.csv:craft_consumables:LIVE:.comp"
@@ -800,9 +797,7 @@ function(_giga_count_readers _token _out_count _out_where)
 endfunction()
 
 # Закавыченное имя столбца в генераторе. Кавычки обязательны: имя столбца
-# встречается ещё и в прозе docstring'ов, а проза — не чтение. Ровно на этом
-# ловится `ammo_id`, чей единственный след в gen_ranged_table.py — фраза
-# «"ammo_id needs interned string ids"» внутри докстринга.
+# встречается ещё и в прозе docstring'ов, а проза — не чтение.
 function(_giga_in_generators _col _out)
     file(GLOB _gens "${GIGA_ROOT}/tools/gen_*.py")
     set(_hit FALSE)

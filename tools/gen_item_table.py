@@ -215,6 +215,29 @@ def item_mass_g(row, i):
     return g
 
 
+def item_fills(rows):
+    """Номер строки расходника (с единицы) на каждый предмет, 0 — не пополняется."""
+    index = {r["id"]: n for n, r in enumerate(rows, 1)}
+    name = {r["id"]: (r.get("fill") or "").strip() for r in rows}
+    out = []
+    for i, r in enumerate(rows):
+        f = name[r["id"]]
+        if not f:
+            out.append(0)
+            continue
+        if f not in index:
+            die("row %d (%s): fill %r — не id строки data/items.csv" % (i, r["id"], f))
+        if f == r["id"]:
+            die("row %d (%s): fill называет саму вещь" % (i, r["id"]))
+        if name[f]:
+            die("row %d (%s): расходник %r сам пополняется (fill %r)" % (i, r["id"], f, name[f]))
+        if num(r, "stack_max", i, 1, 65535) != 1:
+            die("row %d (%s): fill при stack_max > 1 — пустая вещь лежала бы под целыми"
+                % (i, r["id"]))
+        out.append(index[f])
+    return out
+
+
 def main():
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
@@ -232,6 +255,7 @@ def main():
     equip_slots = load_equip_roles()
     verb_vecs = []
     use_mss = []
+    fills = item_fills(rows)
     flight_lights = []
     from gen_pose_table import load_poses
     poses = load_poses()
@@ -340,15 +364,15 @@ def main():
         verb_vecs.append(vec)
         # ДЛИНА ДЕЯНИЯ ПРЕДМЕТОМ (решение владельца 2026-11-14: «завести каждому
         # предмету свою длину — колонка в items.csv»). Пусто = 0 = «длина строки
-        # действия» (meal/sip/rest в actions.csv). Осмыслена только у предмета
-        # с глаголом деяния: число у предмета без него было бы колонкой без
-        # читателя — генератор такое отвергает.
+        # действия» (meal/sip/rest в actions.csv). Осмыслена у предмета с глаголом
+        # деяния и у пополняемого (`fill`): там это длина пополнения. Число у прочих
+        # было бы колонкой без читателя — генератор такое отвергает.
         # НАЧАЛЬНЫЕ ЧИСЛА (2026-11-14) ВЫВЕДЕНЫ, а не назначены: еда — 0.75 с
         # на очко use_a (5–30 с), питьё — 0.3 с на очко (3–10 с), таблетка — 3 с
         # (проглотить). Тюнинг — правкой строки, правило здесь — лишь провенанс.
         use_ms = num(r, "use_ms", i, 0, 65535 * 8) if (r.get("use_ms") or "").strip() else 0
-        if use_ms > 0 and act is None:
-            die("row %d (%s): use_ms у предмета без action" % (i, r["id"]))
+        if use_ms > 0 and act is None and not fills[i]:
+            die("row %d (%s): use_ms у предмета без action и без fill" % (i, r["id"]))
         use_mss.append(use_ms)
         fl_tok = (r.get("flight_light") or "").strip()
         if fl_tok and fl_tok not in lights:
@@ -430,10 +454,16 @@ def main():
                  "// ВЫВЕДЕНЫ из value (нажива) и action/use_a\n"
                  "// (есть/пить/лечиться/спать) — ручной разметки нет (S11).\n")
         fh.write("// Длина деяния предметом, мс (колонка use_ms; 0 = длина строки\n"
-                 "// действия actions.csv). Читатель — serve_start ([game/serve.h]).\n")
+                 "// действия actions.csv); у вещи с fill — длина пополнения.\n")
         fh.write("const std::array<std::uint32_t, kItemCount> kItemUseMs = {{\n")
         for iid, ms in zip(ids, use_mss):
             fh.write("    %d,  // %s\n" % (ms, iid))
+        fh.write("}};\n\n")
+        fh.write("// Чем пополнять вещь (колонка fill); ItemId{0} — не пополняется.\n")
+        fh.write("const std::array<ItemId, kItemCount> kItemFill = {{\n")
+        for r, n in zip(rows, fills):
+            fh.write("    ItemId{%du},  // %s%s\n"
+                     % (n, r["id"], (": " + r["fill"].strip()) if n else ""))
         fh.write("}};\n\n")
         fh.write("// Свет летящего снаряда этого патрона (колонка flight_light; 0xFFFF — не светится).\n")
         fh.write("const std::array<std::uint16_t, kItemCount> kItemFlightLight = {{\n")

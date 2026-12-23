@@ -66,6 +66,7 @@ extern const std::array<std::array<std::int16_t, kVerbCount>, kItemCount>
     kItemVerbs;
 
 extern const std::array<std::uint32_t, kItemCount> kItemUseMs;
+extern const std::array<ItemId, kItemCount> kItemFill;
 extern const std::array<std::uint16_t, kItemCount> kItemFlightLight;
 extern const std::array<PoseId, kItemCount> kItemCarry;
 

@@ -1347,7 +1347,7 @@ bool reload(Registry& reg, NpcPool& pool, Entity e, NpcId id, const Deed& deed,
     const RangedDef* def = ranged_for_item(gs.item);
     if (def == nullptr || ranged_is_thrown(gs.item)) return false;
     return act_start(reg.get_or_emplace<Acting>(e), kActReload,
-                     ActCarrier{.windupMs = def->reloadMs, .item = gs.item,
+                     ActCarrier{.windupMs = item_use_ms(gs.item), .item = gs.item,
                                 .right = slot == hand_slot(true)},
                      tick, ActPurse{.carrier = &gs, .bag = &inv});
 }
@@ -1482,7 +1482,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, L
                                fwd.z + rt.z * ox + ud.z * oy};
                 shots.push_back(Shot{shooter, eye, dir, proj_kg(def->projProp),
                                      proj_speed_mps(def->projSpeedDmps), def->action,
-                                     static_cast<LightId>(item_flight_light(def->ammo))});
+                                     static_cast<LightId>(item_flight_light(item_charge_fill(gun)))});
             }
 
             ++pr.shots;

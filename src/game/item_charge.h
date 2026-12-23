@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 #include "game/inventory.h"
@@ -20,7 +21,7 @@ inline std::uint16_t item_charge_max(ItemId id) {
 }
 
 inline ItemId item_charge_fill(ItemId id) {
-    return item_charge_capacity(id) ? ranged_for_item(id)->ammo : kInvalidItem;
+    return item_valid(id) ? kItemFill[static_cast<std::size_t>(item_row(id)) - 1] : kInvalidItem;
 }
 
 inline std::uint16_t charge_of(ItemId id, std::uint16_t raw) {
