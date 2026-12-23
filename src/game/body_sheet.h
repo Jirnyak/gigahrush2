@@ -18,6 +18,8 @@ inline BodyBase body_base(const MobDef& row) {
     b.hp = row.hp;
     b.killXp = row.value;
     b.level = row.tier;
+    b.carryG = row.carryG;
+    b.perks = row.perks;
     return b;
 }
 

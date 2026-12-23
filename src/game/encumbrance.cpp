@@ -97,9 +97,7 @@ static float run_load(float speed, float pace) {
 }
 
 float body_carry_force(const Registry& reg, Entity e, std::uint64_t tick) {
-    if (!reg.valid(e) || !reg.all_of<NpcRef>(e)) return 0.0f;
-    return static_cast<float>(carry_capacity_g(body_quantity(reg, e, Quantity::Carry, tick))) *
-           0.001f * kStdGravityMps2;
+    return static_cast<float>(body_carry_g(reg, e, tick)) * 0.001f * kStdGravityMps2;
 }
 
 void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
@@ -145,8 +143,7 @@ void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         if (!pool.valid(id) || !pool.alive(id)) continue;
         if (hash_u32(id) % kEncumbrancePeriod != phase) continue;
         std::uint32_t carriedG = inventory_mass_g(pool.inventory(id));
-        const std::uint32_t capacityG =
-            carry_capacity_g(body_quantity(reg, e, Quantity::Carry, tick));
+        const std::uint32_t capacityG = body_carry_g(reg, e, tick);
         for (const Held& h : held) {
             if (h.carrier != e) continue;
             carriedG += h.g;

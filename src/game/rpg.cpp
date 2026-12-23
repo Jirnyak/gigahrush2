@@ -133,7 +133,7 @@ std::uint16_t quantity_e3(float k) {
 }
 
 std::uint32_t carry_capacity_g(float carryQ) {
-    const float g = static_cast<float>(kCarryBaseG) * carryQ;
+    const float g = static_cast<float>(BodyBase{}.carryG) * carryQ;
     return g > 0.0f ? static_cast<std::uint32_t>(g + 0.5f) : 0u;
 }
 
@@ -158,17 +158,19 @@ PerkMask perk_free_mask() {
     return m;
 }
 
-std::uint32_t perks_taken(const RpgStats& r) {
+std::uint32_t perks_taken(const RpgStats& r, const BodyBase& base) {
     std::uint32_t n = 0;
-    for (std::size_t w = 0; w < kPerkWords; ++w)
-        n += static_cast<std::uint32_t>(std::popcount(r.perks[w] & kPerkBuyable[w]));
+    for (std::size_t w = 0; w < kPerkWords; ++w) {
+        const std::uint32_t born = base.perks != nullptr ? base.perks[w] : 0u;
+        n += static_cast<std::uint32_t>(std::popcount(r.perks[w] & kPerkBuyable[w] & ~born));
+    }
     return n;
 }
 
 std::uint32_t perk_points(const RpgStats& r, const BodyBase& base) {
     const std::uint32_t granted =
         (static_cast<std::uint32_t>(levels_grown(r, base)) + 2u) / kPerkEveryLevels;
-    const std::uint32_t taken = perks_taken(r);
+    const std::uint32_t taken = perks_taken(r, base);
     return granted > taken ? granted - taken : 0u;
 }
 
@@ -231,7 +233,6 @@ std::uint32_t kill_price(const BodySheetView& victim) {
 
 namespace {
 
-// вырос потолок — на столько же выросло и текущее, сколько бы его ни было
 template <class Grow>
 void credit_growth(const BodySheet& s, Grow&& grow) {
     const int hpWas = max_hp(*s.rpg, s.base);

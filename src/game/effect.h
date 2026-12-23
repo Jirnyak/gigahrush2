@@ -31,8 +31,9 @@ void effect_restore(Registry& reg, Entity e, const EffectSlots& slots);
 
 float body_quantity(const Registry& reg, Entity e, Quantity q, std::uint64_t tick);
 std::uint16_t body_e3(const Registry& reg, Entity e, Quantity q, std::uint64_t tick);
-// потолок запаса тела: Hpmax — здоровье, Psimax — пси; условия видит, как всякая величина тела
 std::uint16_t body_ceiling(const Registry& reg, Entity e, Quantity q, std::uint64_t tick);
+
+std::uint32_t body_carry_g(const Registry& reg, Entity e, std::uint64_t tick);
 
 std::int16_t apply_heal(Registry& reg, NpcPool& pool, Entity e, std::int16_t amount,
                         std::uint64_t tick);

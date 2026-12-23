@@ -79,7 +79,6 @@ inline void perk_add(PerkMask& m, PerkId p) {
 }
 PerkMask perk_free_mask();
 
-std::uint32_t perks_taken(const RpgStats& r);
 static_assert(std::is_trivially_copyable_v<RpgStats>);
 
 // числа строки вида; умолчание — человек, пока его строки нет в таблице тел
@@ -87,6 +86,9 @@ struct BodyBase {
     std::uint16_t hp = 100;
     std::uint16_t psi = 100;
     std::uint16_t killXp = kVerbXp[kVerbKill];
+    std::uint32_t carryG = 64000;
+    // маска перков строки вида: очков они не тратят
+    const std::uint32_t* perks = nullptr;
     // уровень рождения: порог опыта, очки, потолок и цена убийства считают набранное сверх него
     std::uint8_t level = 1;
 };
@@ -112,6 +114,7 @@ inline int levels_grown(const RpgStats& r, const BodyBase& base) {
     return r.level > base.level ? r.level - base.level : 0;
 }
 
+std::uint32_t perks_taken(const RpgStats& r, const BodyBase& base = {});
 std::uint32_t perk_points(const RpgStats& r, const BodyBase& base = {});
 bool take_perk(RpgStats& r, PerkId p, const PerkMask& allowed, const BodyBase& base = {});
 
@@ -138,14 +141,11 @@ float held_quantity(const RpgStats* r, const EffectMask& held, Quantity q);
 float sheet_quantity(const RpgStats& r, Quantity q);
 std::uint16_t quantity_e3(float k);
 
-inline constexpr std::uint32_t kCarryBaseG = 64000;
 std::uint32_t carry_capacity_g(float carryQ);
 
-// каждый уровень сверх уровня рождения прибавляет сотую долю основы
 std::uint16_t level_ceiling(std::uint16_t base, int levelsUp, float q);
 std::uint16_t max_hp(const RpgStats& r, const BodyBase& base = {});
 std::uint16_t max_psi(const RpgStats& r, const BodyBase& base = {});
-// прирост — до потолка, убыль — до нуля; то, что уже выше потолка, не режется
 inline constexpr int resource_add(int now, int delta, int cap) {
     const int v = now + delta;
     if (delta < 0) return v > 0 ? v : 0;
@@ -168,7 +168,6 @@ struct GrowthLot {
     const PerkMask& perks;
 };
 
-// отдаёт число набранных уровней; без жребия очки ждут пульта
 std::uint32_t sheet_grow(const BodySheet& s, std::uint32_t amount, std::uint16_t xpE3,
                          const GrowthLot* lot);
 bool spend_attr_point(const BodySheet& s, Attr a);

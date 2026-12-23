@@ -235,7 +235,7 @@ def main():
              {sight_m}, {fov_deg}, {hearing_e3}, {vis_e3},
              {width_mm}, {height_mm}, {proj_prop}, {dark_pct}, {climb_pct}, {faction},
              {{{attr}}},
-             {{{perks}}} }},"""
+             {{{perks}}}, {carry_g} }},"""
             .format(
                 idx=i, rid=r["id"],
                 flags=" | ".join(flags) if flags else "0u",
@@ -247,7 +247,7 @@ def main():
                 # дм/с — единица proj_speed.h, общая со стволами (ranged_table.h)
                 pspd=pspd, shot=shot, minr=minr, wind=wind,
                 kind=kinds[i],
-                tier=fixed(r.get("tier") or "", 1, "tier", i, 0, 255), proj=PROJ[proj],
+                tier=fixed(r.get("tier") or "", 1, "tier", i, 1, 255), proj=PROJ[proj],
                 pack=PACK[pack],
                 pmin=fixed(r["pack_min"], 1, "pack_min", i, 0, 8),
                 pmax=fixed(r["pack_max"], 1, "pack_max", i, 0, 16),
@@ -285,7 +285,8 @@ def main():
                 climb_pct=fixed(r.get("climb_pct") or "", 1, "climb_pct", i, 0, 255),
                 faction=mob_faction(r, i, fac_index),
                 attr=", ".join(str(fixed(r.get(a) or "", 1, a, i, 0, 255)) for a in attr_ids),
-                perks=mob_perks(r, i, perk_index)))
+                perks=mob_perks(r, i, perk_index),
+                carry_g=fixed(r.get("carry_g") or "", 1, "carry_g", i, 1, 4294967295)))
         names.append("    %s," % cpp_string(r["name_ru"]))
         # Latin console token: the CSV id lowercased. ASCII by construction (the
         # id column doubles as the enumerator map key), so a console can match it

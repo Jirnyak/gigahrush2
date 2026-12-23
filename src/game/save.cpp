@@ -490,6 +490,8 @@ static std::uint32_t floor_table_fingerprint() {
     for (const SilhouetteDef& s : kSilhouettes) h = fnv1a_cstr(h, s.id);
     for (const EffectId id : kTimedEffects) h = fnv1a_cstr(h, kEffectIds[id]);
     for (std::size_t i = 0; i < kPerkCount; ++i) h = fnv1a_cstr(h, kPerkIds[i]);
+    // набранное тварью считается от тира строки: сменился тир — слепок читался бы ложным ростом
+    for (const MobDef& m : kMobTable) h = (h ^ m.tier) * 0x01000193u;
     return h ^ item_table_fingerprint() ^ (mob_table_fingerprint() * 0x01000193u) ^
            look_rows_fingerprint();
 }

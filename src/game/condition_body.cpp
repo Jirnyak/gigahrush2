@@ -117,7 +117,9 @@ bool body_answer(const BodyView& v, const CondAtom& a, const CondWho& subject, I
             return true;
         }
         case CondAtomKind::Faction: {
-            if (rec != kInvalidNpc) out = v.pool->faction(rec) == a.arg ? 1 : 0;
+            const std::uint16_t row = who != entt::null ? body_sheet(*v.reg, *v.pool, who).side.row
+                                                        : v.pool->faction(rec);
+            out = row == a.arg ? 1 : 0;
             return true;
         }
         case CondAtomKind::Persona: {

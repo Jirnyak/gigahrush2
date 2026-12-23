@@ -44,6 +44,8 @@ import git_tree_guard as guard  # noqa: E402
 REPO = guard.GUARD_ROOT
 QUEUE_WAIT_SEC = 20 * 60
 KEEP_STAMPS = 50
+# прежний хозяин очереди коммитит сразу после отметки: закрепить голову раньше него — проверить старое дерево
+SETTLE_SEC = 12
 
 
 def git(*args, binary=False, env=None):
@@ -163,6 +165,8 @@ def acquire(path, wait_sec):
             else:
                 import fcntl
                 fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if told:
+                time.sleep(SETTLE_SEC)
             return handle
         except OSError:
             pass

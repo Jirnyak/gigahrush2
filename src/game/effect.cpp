@@ -117,6 +117,15 @@ std::uint16_t body_ceiling(const Registry& reg, Entity e, Quantity q, std::uint6
                          body_quantity(reg, e, q, tick));
 }
 
+std::uint32_t body_carry_g(const Registry& reg, Entity e, std::uint64_t tick) {
+    const BodyView* view = body_view_of(reg);
+    if (view == nullptr || view->pool == nullptr) return 0;
+    const BodySheetView s = body_sheet(reg, *view->pool, e);
+    if (s.rpg == nullptr) return 0;
+    const float g = static_cast<float>(s.base.carryG) * body_quantity(reg, e, Quantity::Carry, tick);
+    return g > 0.0f ? static_cast<std::uint32_t>(g + 0.5f) : 0u;
+}
+
 std::int16_t apply_heal(Registry& reg, NpcPool& pool, Entity e, std::int16_t amount,
                         std::uint64_t tick) {
     if (amount <= 0 || !reg.valid(e) || reg.any_of<Dead, Corpse>(e)) return 0;
