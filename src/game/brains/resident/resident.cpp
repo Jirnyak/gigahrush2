@@ -379,7 +379,7 @@ void rethink(BrainCtx& c, BrainSelf& s) {
             p.gunfire = giga::clamp01((static_cast<float>(sen.heardDb) - kInvestigateDb) /
                                       (kPainDb - kInvestigateDb));
         if (sen.foe) {
-            if (sen.foeBeast) p.monster = 1.0f;
+            p.monster = sen.foeDread;
             p.strongerHostile = sen.foeTier > s.body.tier;
         } else if (alarmHeard) {
             if (vec3 aimed{0.0f, 0.0f, 0.0f};

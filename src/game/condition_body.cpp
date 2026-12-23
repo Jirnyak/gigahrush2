@@ -13,7 +13,6 @@
 #include "game/light_vis_bake.h"
 #include "game/npc_pool.h"
 #include "game/npc_ref.h"
-#include "game/prey.h"
 #include "game/room.h"
 #include "game/room_supply.h"
 #include "game/rpg.h"
@@ -118,7 +117,7 @@ bool body_answer(const BodyView& v, const CondAtom& a, const CondWho& subject, I
             return true;
         }
         case CondAtomKind::Faction: {
-            if (rec != kInvalidNpc) out = body_row(*v.pool, rec) == a.arg ? 1 : 0;
+            if (rec != kInvalidNpc) out = v.pool->faction(rec) == a.arg ? 1 : 0;
             return true;
         }
         case CondAtomKind::Persona: {

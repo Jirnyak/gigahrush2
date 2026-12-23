@@ -591,7 +591,7 @@ set(GIGA_CSV_COLUMNS
     "factions.csv:color_g_e3:LIVE:faction_color"
     "factions.csv:color_b_e3:LIVE:faction_color"
     "factions.csv:society:LIVE:kSocietyCount"
-    "factions.csv:mob_rel:LIVE:kMobVsFaction"
+    "factions.csv:dread_e3:LIVE:kFactionDreadE3"
     "factions.csv:sell_mult_e3:LIVE:kFactionSellMultE3"
     "factions.csv:note:GEN:довод строки — в код не идёт"
     "faction_relations.csv:a:GEN:имя строки factions.csv — генератор отказывает неизвестному и повторной паре"

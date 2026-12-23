@@ -9,6 +9,7 @@
 #include "core/wrap.h"
 #include "ecs/registry.h"
 #include "game/faction.h"
+#include "game/rpg.h"
 #include "world/types.h"
 
 namespace giga::game {
@@ -17,22 +18,20 @@ inline constexpr int kPlaceBlockDim = kMacroDim / 8;
 inline constexpr float kPlaceBlockM = kWorldExtent / static_cast<float>(kPlaceBlockDim);
 inline constexpr std::size_t kPlaceBlocks =
     static_cast<std::size_t>(kPlaceBlockDim) * kPlaceBlockDim * kPlaceBlockDim;
-inline constexpr std::size_t kPlaceSides = kFactionCount + 1;
-inline constexpr std::uint8_t kPlaceSideBeast = static_cast<std::uint8_t>(kFactionCount);
 inline constexpr std::uint32_t kPlaceNone = 0xFFFFFFFFu;
-static_assert(kPlaceSides <= 16, "маска сторон места — u16");
+static_assert(kFactionCount <= 16, "маска сторон места — u16");
 
 struct PlaceBody {
     Entity e;
     vec3 pos;
-    std::uint8_t side;
+    BodySide side;
 };
 
 struct FloorPlace {
     std::vector<PlaceBody> bodies;
     std::vector<std::uint32_t> next;
     std::vector<std::uint32_t> head =
-        std::vector<std::uint32_t>(kPlaceSides * kPlaceBlocks, kPlaceNone);
+        std::vector<std::uint32_t>(kFactionCount * kPlaceBlocks, kPlaceNone);
     std::vector<std::uint32_t> touched;
 };
 
@@ -55,11 +54,11 @@ inline void place_clear(FloorPlace& p) {
     p.next.clear();
 }
 
-inline void place_put(FloorPlace& p, Entity e, const vec3& pos, std::uint8_t side) {
+inline void place_put(FloorPlace& p, Entity e, const vec3& pos, const BodySide& side) {
     const std::uint32_t i = static_cast<std::uint32_t>(p.bodies.size());
     p.bodies.push_back(PlaceBody{e, pos, side});
     const std::uint32_t h = static_cast<std::uint32_t>(
-        side * kPlaceBlocks +
+        side.row * kPlaceBlocks +
         place_block_index(place_block_coord(pos.x), place_block_coord(pos.y),
                           place_block_coord(pos.z)));
     if (p.head[h] == kPlaceNone) p.touched.push_back(h);
@@ -73,13 +72,13 @@ void place_near(const FloorPlace& p, const vec3& at, float radiusM, std::uint16_
     const int r = static_cast<int>(std::ceil(radiusM / kPlaceBlockM));
     if (!(radiusM >= 0.0f) || 2 * r + 1 >= kPlaceBlockDim) {
         for (std::uint32_t i = 0; i < p.bodies.size(); ++i)
-            if (((sides >> p.bodies[i].side) & 1u) != 0u) visit(i);
+            if (((sides >> p.bodies[i].side.row) & 1u) != 0u) visit(i);
         return;
     }
     const int cx = place_block_coord(at.x);
     const int cy = place_block_coord(at.y);
     const int cz = place_block_coord(at.z);
-    for (std::size_t s = 0; s < kPlaceSides; ++s) {
+    for (std::size_t s = 0; s < kFactionCount; ++s) {
         if (((sides >> s) & 1u) == 0u) continue;
         for (int dz = -r; dz <= r; ++dz)
             for (int dy = -r; dy <= r; ++dy)

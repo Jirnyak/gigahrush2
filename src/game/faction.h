@@ -67,16 +67,16 @@ inline const char* faction_name(std::uint16_t f) {
 // граница включительна: строка диких — ровно −50, строгое < оставило бы ноль враждебных пар
 inline constexpr std::int8_t kHostileRelation = -50;
 
-inline constexpr std::int8_t kMobVsFaction[kRelFactionCount] = {
-    -80,  // citizens
-    -80,  // liquidators
-    50,  // cultists
-    -80,  // scientists
-    -60,  // wild
-    -80,  // party
-    -80,  // bandits
-    -100,  // own
-    100,  // beast
+inline constexpr std::uint16_t kFactionDreadE3[kFactionCount] = {
+    0,  // citizens
+    0,  // liquidators
+    0,  // cultists
+    0,  // scientists
+    0,  // wild
+    0,  // party
+    0,  // bandits
+    0,  // own
+    1000,  // beast
 };
 
 inline constexpr std::uint16_t kFactionSellMultE3[kFactionCount] = {

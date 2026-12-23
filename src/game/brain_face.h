@@ -69,6 +69,8 @@ struct BrainSensed {
     Deed said{};
     ObjectRef saidBy{};
     float foeDist = -1.0f;
+    // страх перед стороной врага, 0..1: число строки фракции
+    float foeDread = 0.0f;
     float heardPathM = 0.0f;
     std::uint32_t age = kBrainNever;
     std::uint32_t hitAge = kBrainNever;
@@ -77,7 +79,6 @@ struct BrainSensed {
     std::uint8_t heardDb = 0;
     std::uint8_t foes = 0;
     bool foe = false;
-    bool foeBeast = false;
     bool blind = false;
     bool saidFoe = false;
 };

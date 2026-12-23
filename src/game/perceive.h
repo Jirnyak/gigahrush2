@@ -10,6 +10,7 @@
 #include "game/brain_face.h"
 #include "game/effect.h"
 #include "game/object_ref.h"
+#include "game/rpg.h"
 #include "game/verb_table.h"
 #include "world/level_stack.h"
 #include "world/los.h"
@@ -101,7 +102,7 @@ struct PerceiveBody {
     Entity e;
     vec3 pos;
     const MobRef* mr;
-    const NpcRef* nr;
+    BodySide side;
     vec3 eye;
     float vis;
     float light;

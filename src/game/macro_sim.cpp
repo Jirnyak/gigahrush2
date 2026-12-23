@@ -77,7 +77,7 @@ std::uint32_t grant_cold_xp(NpcPool& pool, NpcId id, std::uint32_t xpAmount,
                             std::uint32_t seed, const PerkMask& freePerks) {
     if (xpAmount == 0u) return 0u;
     const GrowthLot lot{seed, freePerks};
-    return sheet_grow(BodySheet{&pool.rpg(id), &pool.hp(id), {}}, xpAmount,
+    return sheet_grow(BodySheet{&pool.rpg(id), &pool.hp(id), {}, {}}, xpAmount,
                       quantity_e3(sheet_quantity(pool.rpg(id), Quantity::Xp)), &lot);
 }
 

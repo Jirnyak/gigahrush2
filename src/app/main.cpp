@@ -91,7 +91,6 @@
 #include "game/combat.h"
 #include "game/rpg.h"
 #include "game/save.h"
-#include "game/prey.h"
 #include "game/witness.h"
 #include "game/loot.h"
 #include "game/floor_crates.h"

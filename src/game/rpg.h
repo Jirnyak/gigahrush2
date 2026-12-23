@@ -6,6 +6,7 @@
 #include "core/po2.h"
 #include "core/table_guard.h"
 #include "game/item_table.h"
+#include "game/object_ref.h"
 #include "game/perk_table.h"
 #include "game/verb_table.h"
 
@@ -90,12 +91,19 @@ struct BodyBase {
     std::uint8_t level = 1;
 };
 
+// чья сторона: строка фракции и запись мира, если тело в ней есть
+struct BodySide {
+    NpcId id = kInvalidNpc;
+    std::uint8_t row = 0;
+};
+
 // лист и здоровье лежат у жителя в записи, у твари на теле; пусто — нет ни того, ни другого
 template <class Rpg, class Hp>
 struct BodySheetOf {
     Rpg* rpg = nullptr;
     Hp* hp = nullptr;
     BodyBase base;
+    BodySide side;
 };
 using BodySheet = BodySheetOf<RpgStats, std::int16_t>;
 using BodySheetView = BodySheetOf<const RpgStats, const std::int16_t>;

@@ -91,7 +91,7 @@ vec3 eye_of(const Registry& reg, Entity e, const vec3& pos,
 
 void census_bodies(Registry& reg, const NpcPool& pool, LayerId layer, const GravityFrame& gf,
                    std::uint64_t tick, std::vector<Body>& out, FloorPlace& place,
-                   float (&sideVis)[kPlaceSides]) {
+                   float (&sideVis)[kFactionCount]) {
     out.clear();
     place_clear(place);
     for (float& v : sideVis) v = 0.0f;
@@ -101,12 +101,12 @@ void census_bodies(Registry& reg, const NpcPool& pool, LayerId layer, const Grav
         if (tr.layer != layer) continue;
         if (reg.any_of<Dead, Corpse>(e)) continue;
         const MobRef* mr = &mobs.get<const MobRef>(e);
-        const NpcRef* nr = reg.try_get<const NpcRef>(e);
         const float vis = std::max(
             0.0f, sense_base_of(mr).vis * body_quantity(reg, e, Quantity::Visibility, tick));
-        sideVis[kPlaceSideBeast] = std::max(sideVis[kPlaceSideBeast], vis);
-        out.push_back(Body{e, tr.pos, mr, nr, eye_of(reg, e, tr.pos, gf), vis, -1.0f});
-        place_put(place, e, tr.pos, kPlaceSideBeast);
+        const BodySide side = body_sheet(std::as_const(reg), pool, e).side;
+        sideVis[side.row] = std::max(sideVis[side.row], vis);
+        out.push_back(Body{e, tr.pos, mr, side, eye_of(reg, e, tr.pos, gf), vis, -1.0f});
+        place_put(place, e, tr.pos, side);
     }
     auto npcs = reg.view<const Transform, const NpcRef>();
     for (auto e : npcs) {
@@ -114,37 +114,25 @@ void census_bodies(Registry& reg, const NpcPool& pool, LayerId layer, const Grav
         const Transform& tr = npcs.get<const Transform>(e);
         if (tr.layer != layer) continue;
         if (reg.any_of<Dead, Corpse>(e)) continue;
-        const NpcRef* nr = &npcs.get<const NpcRef>(e);
         const float vis = std::max(
             0.0f, sense_base_of(nullptr).vis * body_quantity(reg, e, Quantity::Visibility, tick));
-        const std::uint8_t side = body_row(pool, nr->id);
-        sideVis[side] = std::max(sideVis[side], vis);
-        out.push_back(Body{e, tr.pos, nullptr, nr, eye_of(reg, e, tr.pos, gf), vis, -1.0f});
+        const BodySide side = body_sheet(std::as_const(reg), pool, e).side;
+        sideVis[side.row] = std::max(sideVis[side.row], vis);
+        out.push_back(Body{e, tr.pos, nullptr, side, eye_of(reg, e, tr.pos, gf), vis, -1.0f});
         place_put(place, e, tr.pos, side);
     }
 }
 
 std::uint16_t foe_sides(const Registry& reg, const NpcPool& pool, const FoeMasks& foes,
-                        const MobRef* mr, const NpcRef* nr, Entity offender) {
-    std::uint16_t sides = 0;
-    if (mr != nullptr) {
-        for (std::size_t r = 0; r < kFactionCount; ++r)
-            if (kMobVsFaction[r] <= kHostileRelation) sides |= static_cast<std::uint16_t>(1u << r);
-    } else if (nr != nullptr && pool.valid(nr->id)) {
-        if (foe_pair(pool, foes, false, nr->id, true, kInvalidNpc))
-            sides |= static_cast<std::uint16_t>(1u << kPlaceSideBeast);
-        sides |= foes.of[body_row(pool, nr->id)];
-        if (const auto* rels = pool.relations_if_present(nr->id))
+                        const BodySide& self, Entity offender) {
+    std::uint16_t sides = foes.of[self.row];
+    if (self.id != kInvalidNpc)
+        if (const auto* rels = pool.relations_if_present(self.id))
             for (const Relationship& r : *rels)
                 if (r.affinity <= kHostileRelation && pool.valid(r.target))
-                    sides |= static_cast<std::uint16_t>(1u << body_row(pool, r.target));
-    }
-    if (offender != entt::null) {
-        if (reg.all_of<MobRef>(offender))
-            sides |= static_cast<std::uint16_t>(1u << kPlaceSideBeast);
-        else if (const NpcRef* on = reg.try_get<const NpcRef>(offender); on != nullptr && pool.valid(on->id))
-            sides |= static_cast<std::uint16_t>(1u << body_row(pool, on->id));
-    }
+                    sides |= static_cast<std::uint16_t>(1u << pool.faction(r.target));
+    if (offender != entt::null)
+        sides |= static_cast<std::uint16_t>(1u << body_sheet(reg, pool, offender).side.row);
     return sides;
 }
 
@@ -282,7 +270,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
     (void)reg.storage<Senses>();
     (void)reg.storage<Offence>();
     std::vector<Body>& bodies = scratch.bodies;
-    float sideVis[kPlaceSides];
+    float sideVis[kFactionCount];
     census_bodies(reg, pool, layer, gf, tick, bodies, place, sideVis);
     std::vector<Said>& said = scratch.said;
     collect_said(reg, bus, layer, gf, tick, said);
@@ -294,7 +282,6 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         const Entity e = self.e;
         const vec3& pos = self.pos;
         const MobRef* mr = self.mr;
-        const NpcRef* nr = self.nr;
         if (hash_u32(static_cast<std::uint32_t>(entt::to_integral(e))) %
                 kPerceivePeriod !=
             phase)
@@ -332,14 +319,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                 const Entity t = other.e;
                 if (t == e) return;
                 ++out.scanned;
-                const MobRef* tmr = other.mr;
-                const NpcRef* tnr = other.nr;
-                if (t != offender &&
-                    !foe_pair(pool, foes, mr != nullptr,
-                              nr != nullptr ? nr->id : kInvalidNpc,
-                              tmr != nullptr,
-                              tnr != nullptr ? tnr->id : kInvalidNpc))
-                    return;
+                if (t != offender && !foe_pair(pool, foes, self.side, other.side)) return;
                 const SightCut cut =
                     sight_law(grid, subMat, w, other.pos, other.eye, other.vis, [&] {
                         if (other.light < 0.0f)
@@ -368,16 +348,17 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                 }
             };
 
-            const std::uint16_t sides = foe_sides(reg, pool, foes, mr, nr, offender);
+            const std::uint16_t sides = foe_sides(reg, pool, foes, self.side, offender);
             float sideMaxVis = 0.0f;
-            for (std::size_t sd = 0; sd < kPlaceSides; ++sd)
+            for (std::size_t sd = 0; sd < kFactionCount; ++sd)
                 if (((sides >> sd) & 1u) != 0u) sideMaxVis = std::max(sideMaxVis, sideVis[sd]);
             place_near(place, pos, w.sightM * sideMaxVis, sides,
                        [&](std::uint32_t i) { check_candidate(bodies[i]); });
         }
 
-        if (mr == nullptr && nr != nullptr && witnessed != nullptr && pool.valid(nr->id)) {
-            const std::uint16_t row = static_cast<std::uint16_t>(1u << body_row(pool, nr->id));
+        // метит только запись: иначе культист, убивший своего на глазах у твари, нажил бы её вражду
+        if (self.side.id != kInvalidNpc && witnessed != nullptr) {
+            const std::uint16_t row = static_cast<std::uint16_t>(1u << self.side.row);
             for (WitnessDeed& d : deeds) {
                 if (d.actor == e) continue;
                 std::uint16_t& mark = witnessed[d.seq & (EventBus::kDeedWindowCap - 1u)];
@@ -399,13 +380,11 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
             std::int64_t value = 0;
             if (const RpgStats* sheet = body_sheet(reg, pool, sen.foe).rpg)
                 sen.foeTier = sheet->level;
-            if (bestBody->mr != nullptr) {
-                sen.foeSide = kPlaceSideBeast;
-                if (const Bag* bag = reg.try_get<const Bag>(sen.foe)) value = inventory_value(bag->inv);
-            } else if (bestBody->nr != nullptr && pool.valid(bestBody->nr->id)) {
-                sen.foeSide = body_row(pool, bestBody->nr->id);
-                value = inventory_value(pool.inventory(bestBody->nr->id));
-            }
+            sen.foeSide = bestBody->side.row;
+            if (bestBody->side.id != kInvalidNpc)
+                value = inventory_value(pool.inventory(bestBody->side.id));
+            else if (const Bag* bag = reg.try_get<const Bag>(sen.foe))
+                value = inventory_value(bag->inv);
             sen.foeValue = static_cast<std::uint32_t>(
                 std::clamp<std::int64_t>(value, 0, 0xFFFFFFFFll));
         }

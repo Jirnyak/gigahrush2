@@ -77,14 +77,14 @@ void witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         const NpcId actorId = actorRef.id;
         const NpcHandle actorHandle = npc_handle(actorId, actorRef.gen);
         if (!pool.handle_owns_row(actorHandle)) continue;
-        const std::uint8_t rowA = body_row(pool, actorId);
-        if (rowA >= kRelFactionCount) continue;
+        const std::uint8_t rowA = static_cast<std::uint8_t>(pool.faction(actorId));
 
         const NpcHandle victimHandle = record_of(ev.what.object);
         const NpcId victim = npc_handle_id(victimHandle);
         const bool hasVictim = victimHandle != kInvalidHandle && pool.handle_owns_row(victimHandle);
         const bool overSelf = hasVictim && victimHandle == actorHandle;
-        const std::uint8_t rowV = hasVictim ? body_row(pool, victim) : 0;
+        const std::uint8_t rowV =
+            hasVictim ? static_cast<std::uint8_t>(pool.faction(victim)) : std::uint8_t{0};
         const bool combatVerb = (verb == kVerbStrike || verb == kVerbKill);
         const Offence* actorOff = combatVerb ? reg.try_get<const Offence>(actor) : nullptr;
         const bool selfDefense = hasVictim && actorOff != nullptr &&

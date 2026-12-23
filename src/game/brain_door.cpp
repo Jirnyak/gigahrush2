@@ -88,7 +88,7 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
     if (const Senses* sen = reg.try_get<const Senses>(e)) {
         n.age = stamp - sen->tick;
         n.foe = sen->foe != entt::null;
-        n.foeBeast = n.foe && sen->foeSide == kPlaceSideBeast;
+        if (n.foe) n.foeDread = static_cast<float>(kFactionDreadE3[sen->foeSide]) * 0.001f;
         n.foeTier = sen->foeTier;
         n.foeValue = sen->foeValue;
         n.foes = sen->visible;
@@ -106,8 +106,8 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
                            ? record_ref(npc_handle(who->id, who->gen))
                            : ObjectRef{ObjectKind::Body, {}, 0,
                                        static_cast<std::uint32_t>(entt::to_integral(sen->speaker))};
-            n.saidFoe = foe_pair(c.pool, c.foes, mr != nullptr, s.id, who == nullptr,
-                                 who != nullptr ? who->id : kInvalidNpc);
+            n.saidFoe = foe_pair(c.pool, c.foes, sheet.side,
+                                 body_sheet(reg, c.pool, sen->speaker).side);
         }
     }
     if (const Offence* off = reg.try_get<const Offence>(e); off != nullptr && c.tick >= off->tick) {
@@ -238,12 +238,12 @@ BrainLane brain_lane(const BrainCtx& c, const BrainSelf& s, const vec3& toPoint)
         lane.what = Lane::Wall;
         return lane;
     }
-    if (!(dist > 0.35f) || s.id == kInvalidNpc) return lane;
+    if (!(dist > 0.35f)) return lane;
     const vec3 dir = toPoint * (1.0f / dist);
     const Senses* sen = reg.try_get<const Senses>(s.e);
     const Entity foe = sen != nullptr ? sen->foe : Entity{entt::null};
-    const bool selfIsMob = reg.all_of<MobRef>(s.e);
-    constexpr std::uint16_t kAllSides = static_cast<std::uint16_t>((1u << kPlaceSides) - 1u);
+    const BodySide self = body_sheet(reg, c.pool, s.e).side;
+    constexpr std::uint16_t kAllSides = static_cast<std::uint16_t>((1u << kFactionCount) - 1u);
     place_near(c.place, eye + toPoint * 0.5f, dist * 0.5f + kLaneFriendRadius, kAllSides,
                [&](std::uint32_t i) {
         const PlaceBody& other = c.place.bodies[i];
@@ -265,10 +265,7 @@ BrainLane brain_lane(const BrainCtx& c, const BrainSelf& s, const vec3& toPoint)
             }
         }
         if (!blocked) return;
-        const NpcRef* nr = reg.try_get<const NpcRef>(other.e);
-        if (foe_pair(c.pool, c.foes, selfIsMob, s.id, other.side == kPlaceSideBeast,
-                     nr != nullptr ? nr->id : kInvalidNpc))
-            return;
+        if (foe_pair(c.pool, c.foes, self, other.side)) return;
         const vec3 fwd = steer_tangent(c.gf, dir.x, dir.y, dir.z);
         const float fwdLen = length(fwd);
         vec3 up{0.0f, 0.0f, 0.0f};

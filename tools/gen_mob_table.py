@@ -117,6 +117,14 @@ def mob_silhouette(r, i, sil_index):
     return "%du" % sil_index[tok]
 
 
+def mob_faction(r, i, fac_index):
+    """Сторона вида — строка factions.csv по имени; пусто — «Твари» (решение владельца 2026-12-06)."""
+    tok = (r.get("faction") or "").strip() or "beast"
+    if tok not in fac_index:
+        die("row %d (%s): faction %r is not an id in data/factions.csv" % (i, r["id"], tok))
+    return fac_index[tok]
+
+
 def cpp_string(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
@@ -139,6 +147,9 @@ def main():
     sil_csv = os.path.join(os.path.dirname(CSV_PATH), "silhouettes.csv")
     with open(sil_csv, encoding="utf-8", newline="") as fh:
         sil_index = {r["silhouette"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
+    fac_csv = os.path.join(os.path.dirname(CSV_PATH), "factions.csv")
+    with open(fac_csv, encoding="utf-8", newline="") as fh:
+        fac_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
     action_index = action_rows.load()
     if "actions" not in rows[0]:
         die("data/mobs.csv has no 'actions' column — the mob would know no action")
@@ -194,7 +205,7 @@ def main():
              {value}, {massx10}, {loot},
              {{{acts}}},
              {sight_m}, {fov_deg}, {hearing_e3}, {vis_e3},
-             {width_mm}, {height_mm}, {proj_prop}, {dark_pct}, {climb_pct} }},"""
+             {width_mm}, {height_mm}, {proj_prop}, {dark_pct}, {climb_pct}, {faction} }},"""
             .format(
                 idx=i, rid=r["id"],
                 flags=" | ".join(flags) if flags else "0u",
@@ -241,7 +252,8 @@ def main():
                 height_mm=fixed(r.get("height_mm") or "", 1, "height_mm", i, 1, 65535),
                 proj_prop=mob_proj(r, i, prop_index),
                 dark_pct=fixed(r.get("dark_pct") or "", 1, "dark_pct", i, 0, 100),
-                climb_pct=fixed(r.get("climb_pct") or "", 1, "climb_pct", i, 0, 255)))
+                climb_pct=fixed(r.get("climb_pct") or "", 1, "climb_pct", i, 0, 255),
+                faction=mob_faction(r, i, fac_index)))
         names.append("    %s," % cpp_string(r["name_ru"]))
         # Latin console token: the CSV id lowercased. ASCII by construction (the
         # id column doubles as the enumerator map key), so a console can match it

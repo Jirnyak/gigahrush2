@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate src/game/faction.h from data/factions.csv and data/faction_relations.csv.
 
-Фракция — строка (BASIS.md, система 19): имя, цвет, общество ли она, отношение
-тварей к ней и надбавка торговца. Номер фракции — номер строки: общества стоят
+Фракция — строка (BASIS.md, система 19): имя, цвет, общество ли она, страх перед
+ней и надбавка торговца. Номер фракции — номер строки: общества стоят
 первыми, за ними `own` — фракция записи игрока. Отношения — неупорядоченные
 пары по имени строки (`a`, `b`, `rel`), у каждой пары одно значение: матрица
 симметрична по построению.
@@ -21,7 +21,7 @@ REL_PATH = os.path.join(REPO, "data", "faction_relations.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "faction.h")
 
 HEADER = ["id", "ru", "color_r_e3", "color_g_e3", "color_b_e3", "society",
-          "mob_rel", "sell_mult_e3", "note"]
+          "dread_e3", "sell_mult_e3", "note"]
 REL_HEADER = ["a", "b", "rel"]
 ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 OWN = "own"
@@ -67,7 +67,7 @@ def main():
         where = "factions.csv:%d" % (n + 2)
         if len(r) != len(HEADER):
             die("%s: %d столбцов, ждали %d" % (where, len(r), len(HEADER)))
-        rid, ru, cr, cg, cb, soc, mob, sell, _note = (c.strip() for c in r)
+        rid, ru, cr, cg, cb, soc, dread, sell, _note = (c.strip() for c in r)
         if not ID_RE.match(rid):
             die("%s: id %r не ascii-имя" % (where, rid))
         if rid in index:
@@ -81,7 +81,7 @@ def main():
             "id": rid, "ru": ru, "society": soc == "1",
             "color": [integer(where, c, v, 0, 1000) for c, v in
                       (("color_r_e3", cr), ("color_g_e3", cg), ("color_b_e3", cb))],
-            "mob": integer(where, "mob_rel", mob, -128, 127),
+            "dread": integer(where, "dread_e3", dread, 0, 1000),
             "sell": integer(where, "sell_mult_e3", sell, 1, BUY_MULT_E3 - 1),
         })
 
@@ -161,9 +161,9 @@ def main():
     w.append("// граница включительна: строка диких — ровно −50, строгое < оставило бы ноль враждебных пар\n"
              "inline constexpr std::int8_t kHostileRelation = -50;\n"
              "\n"
-             "inline constexpr std::int8_t kMobVsFaction[kRelFactionCount] = {\n")
+             "inline constexpr std::uint16_t kFactionDreadE3[kFactionCount] = {\n")
     for f in facs:
-        w.append("    %d,  // %s\n" % (f["mob"], f["id"]))
+        w.append("    %d,  // %s\n" % (f["dread"], f["id"]))
     w.append("};\n"
              "\n"
              "inline constexpr std::uint16_t kFactionSellMultE3[kFactionCount] = {\n")

@@ -233,7 +233,7 @@ public:
     std::uint8_t   flags(NpcId id) const { return flags_[id]; }
     std::uint16_t  faction(NpcId id) const { return faction_[id]; }
     void set_faction(NpcId id, std::uint16_t f) {
-        if (!valid(id)) return;
+        if (!valid(id) || f >= kFactionCount) return;
         tally(id, -1);
         faction_[id] = f;
         tally(id, +1);

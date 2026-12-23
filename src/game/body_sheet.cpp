@@ -23,8 +23,11 @@ Sheet sheet_at(Reg& reg, Pool& pool, Entity e) {
         s.base.hp = row.hp;
         s.base.killXp = row.value;
         s.base.level = row.tier;
+        s.side.row = row.faction;
     } else if (const NpcRef* n = reg.template try_get<const NpcRef>(e);
-               n != nullptr && npc_ref_current(pool, *n) && pool.alive(n->id)) {
+               n != nullptr && pool.valid(n->id)) {
+        s.side = BodySide{n->id, static_cast<std::uint8_t>(pool.faction(n->id))};
+        if (!npc_ref_current(pool, *n) || !pool.alive(n->id)) return s;
         s.rpg = &pool.rpg(n->id);
         s.hp = &pool.hp(n->id);
     }
