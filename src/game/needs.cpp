@@ -108,14 +108,6 @@ Needs needs_roll_resident(std::uint32_t seed) {
     return n;
 }
 
-void body_ceilings(Registry& reg, NpcPool& pool, Entity e, NpcId id, std::uint64_t tick) {
-    RpgStats* rs = reg.try_get<RpgStats>(e);
-    if (rs == nullptr || !pool.valid(id)) return;
-    if (pool.hp(id) > pool.max_hp(id)) pool.hp(id) = pool.max_hp(id);
-    const std::uint16_t psiCap = body_max_psi(reg, e, tick);
-    if (rs->psi > psiCap) rs->psi = psiCap;
-}
-
 void needs_advance(Needs& n, float dt, const NeedsFlow& flow, ReliefResult* voided,
                    std::uint64_t tick) {
     if (dt <= 0.0f) return;
@@ -187,10 +179,9 @@ bool effect_land_needs(Registry& reg, NpcPool& pool, Entity e, NpcId id,
         }
         case Quantity::Psi: {
             RpgStats* rs = reg.try_get<RpgStats>(e);
-            if (rs != nullptr)
-                psi_add(*rs, points, body_max_psi(reg, e, tick));
-            else
-                psi_add(pool.rpg(id), points, max_psi(pool.rpg(id)));
+            RpgStats& sheet = rs != nullptr ? *rs : pool.rpg(id);
+            const int cap = rs != nullptr ? body_max_psi(reg, e, tick) : max_psi(sheet);
+            sheet.psi = static_cast<std::uint16_t>(resource_add(sheet.psi, points, cap));
             return true;
         }
         case Quantity::Speed:

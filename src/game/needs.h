@@ -121,8 +121,6 @@ struct ReliefResult {
     float poo = 0.0f;
 };
 
-void body_ceilings(Registry& reg, NpcPool& pool, Entity e, NpcId id, std::uint64_t tick);
-
 void needs_advance(Needs& n, float dt, const NeedsFlow& flow,
                    ReliefResult* voided = nullptr, std::uint64_t tick = 0);
 

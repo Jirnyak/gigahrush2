@@ -1,5 +1,6 @@
 #include "game/rpg.h"
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstdio>
@@ -40,13 +41,14 @@ std::uint16_t round_u16(float v) {
 // убийца берёт десятую долю опыта, накопленного жертвой, сверх цены самого деяния
 constexpr std::uint64_t kKillShareDiv = 10;
 
-void credit_max_hp_gain(const RpgStats& r, std::uint16_t sheetBefore, std::int16_t* hp) {
+// вырос потолок — на столько же выросло и текущее, сколько бы его ни было
+void credit_growth(RpgStats& r, std::uint16_t hpCapWas, std::uint16_t psiCapWas,
+                   std::int16_t* hp) {
+    const int psi = std::max(static_cast<int>(max_psi(r)) - psiCapWas, 0);
+    r.psi = static_cast<std::uint16_t>(std::min(r.psi + psi, 65535));
     if (hp == nullptr) return;
-    const int gain = static_cast<int>(max_hp(r)) - static_cast<int>(sheetBefore);
-    if (gain <= 0) return;
-    const int cap = static_cast<int>(max_hp(r));
-    const int raised = static_cast<int>(*hp) + gain;
-    *hp = static_cast<std::int16_t>(raised > cap ? cap : raised);
+    const int life = std::max(static_cast<int>(max_hp(r)) - hpCapWas, 0);
+    *hp = static_cast<std::int16_t>(std::min(*hp + life, 32767));
 }
 
 std::uint8_t clamp_rpg_level(int level) {
@@ -183,12 +185,6 @@ std::uint16_t max_psi(const RpgStats& r) {
     return psi_ceiling(r.level, sheet_quantity(r, Quantity::Psimax));
 }
 
-void psi_add(RpgStats& r, int delta, std::uint16_t cap) {
-    const int v = static_cast<int>(r.psi) + delta;
-    const int c = static_cast<int>(cap);
-    r.psi = static_cast<std::uint16_t>(v < 0 ? 0 : (v > c ? c : v));
-}
-
 RpgStats random_rpg(std::uint8_t level, std::uint32_t seed) {
     RpgStats r;
     r.level = clamp_rpg_level(level);
@@ -280,8 +276,6 @@ XpAward award_xp(RpgStats& r, std::uint32_t amount, std::uint16_t xpE3,
 
     if (r.level >= kRpgLevelCap) {
         r.xp = 0;
-        const std::uint16_t cap = max_psi(r);
-        if (r.psi > cap) r.psi = cap;
         out.newLevel = r.level;
         out.atCap = true;
         return out;
@@ -302,11 +296,11 @@ XpAward award_xp(RpgStats& r, std::uint32_t amount, std::uint16_t xpE3,
         const std::uint32_t need = xp_for_level(static_cast<std::uint8_t>(r.level + 1));
         if (r.xp < need) break;
         r.xp -= need;
-        const std::uint16_t hpBefore = max_hp(r);
+        const std::uint16_t hpCapWas = max_hp(r);
+        const std::uint16_t psiCapWas = max_psi(r);
         ++r.level;
         if (r.attrPoints < 255) ++r.attrPoints;
-        r.psi = max_psi(r);
-        credit_max_hp_gain(r, hpBefore, hp);
+        credit_growth(r, hpCapWas, psiCapWas, hp);
         ++out.levelsGained;
     }
 
@@ -324,16 +318,11 @@ bool spend_attr_point(RpgStats& r, Attr a, std::int16_t* hp) {
     const std::size_t slot = static_cast<std::size_t>(a);
     if (r.attr[slot] >= kRpgAttributeCap) return false;
 
-    const std::uint16_t oldPsiMax = max_psi(r);
-    const std::uint16_t oldHpMax = max_hp(r);
+    const std::uint16_t hpCapWas = max_hp(r);
+    const std::uint16_t psiCapWas = max_psi(r);
     --r.attrPoints;
     ++r.attr[slot];
-
-    credit_max_hp_gain(r, oldHpMax, hp);
-    const std::uint16_t newMax = max_psi(r);
-    const int gain = static_cast<int>(newMax) - static_cast<int>(oldPsiMax);
-    const int raised = static_cast<int>(r.psi) + (gain > 0 ? gain : 0);
-    r.psi = static_cast<std::uint16_t>(raised > newMax ? newMax : raised);
+    credit_growth(r, hpCapWas, psiCapWas, hp);
     return true;
 }
 

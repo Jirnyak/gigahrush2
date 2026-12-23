@@ -165,7 +165,6 @@ void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         const float pace = body_pace(pool.needs(id), eff,
                                      body_walk_scale(pool.height_mm(id), length(gHere)));
         const float paceAll = pace * body_quantity(reg, e, Quantity::Speed, tick);
-        body_ceilings(reg, pool, e, id, tick);
         const auto* grounded = reg.try_get<const GravityAffected>(e);
         const auto* vel = reg.try_get<const Velocity>(e);
         const float v2 = vel ? dot(vel->v, vel->v) : 0.0f;

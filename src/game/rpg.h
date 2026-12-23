@@ -120,7 +120,15 @@ inline constexpr std::uint16_t kPsiPerLevel = 1;
 std::uint16_t psi_ceiling(std::uint8_t level, float psimaxQ);
 std::uint16_t max_hp(const RpgStats& r);
 std::uint16_t max_psi(const RpgStats& r);
-void psi_add(RpgStats& r, int delta, std::uint16_t cap);
+// прирост — до потолка, убыль — до нуля; то, что уже выше потолка, не режется
+inline constexpr int resource_add(int now, int delta, int cap) {
+    const int v = now + delta;
+    if (delta < 0) return v > 0 ? v : 0;
+    if (now >= cap) return now;
+    return v < cap ? v : cap;
+}
+static_assert(resource_add(124, 9, 100) == 124 && resource_add(124, -9, 100) == 115 &&
+              resource_add(95, 9, 100) == 100 && resource_add(5, -9, 100) == 0);
 
 RpgStats random_rpg(std::uint8_t level, std::uint32_t seed);
 
