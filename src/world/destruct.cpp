@@ -983,7 +983,6 @@ std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
         const SubMask& mask = grid.masks()[ci];
         const CellType* pg = mats ? mats->page(ci) : nullptr;
         const CellType base = grid.types()[ci];
-        const bool cellShielded = w.masks().shielded_cell(ci);
         for (std::size_t word = 0; word < kSubMaskWords; ++word) {
             std::uint64_t bits = mask.words[word];
             while (bits != 0u) {
@@ -995,11 +994,8 @@ std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
                 const float dz = static_cast<float>(m[2] * kSubDim + (bit >> 6)) + 0.5f - c[2];
                 const float d2 = dx * dx + dy * dy + dz * dz;
                 if (d2 > reach2) continue;
-                const CellType mat = pg ? pg[bit] : base;
-                if (cellShielded && material_bears_load(mat) && w.masks().shielded(ci, bit))
-                    continue;
                 if (static_cast<std::uint32_t>(strike_power(op.energy, d2)) * kCarveEnduranceInv <
-                    material_hardness(mat))
+                    material_hardness(pg ? pg[bit] : base))
                     continue;
                 scratch.strikeAtoms.push_back(StrikeAtom{
                     d2, carve_hash(~op.seed, ci, static_cast<std::uint32_t>(bit)), ci,
@@ -1043,11 +1039,12 @@ std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
         const std::uint16_t hardness = material_hardness(mat);
         if (static_cast<float>(hardness) > budget) continue;
         if (!carve_roll(carve_hash(op.seed, at.cell, at.bit), power, hardness)) continue;
+        // Твёрдое под маской берёт из удара свою твёрдость, как сломанное, но остаётся: стена — щит
+        budget -= static_cast<float>(hardness);
         if (!remove_key_raw(w, mats, at.cell, static_cast<int>(at.bit),
                             material_bears_load(mat) && w.masks().shielded_cell(at.cell),
                             out.dirtyCells, &out.shielded))
             continue;
-        budget -= static_cast<float>(hardness);
         out.destroyed.push_back(
             CarvedVoxel{at.cell, static_cast<std::uint16_t>(at.bit), mat});
     }
