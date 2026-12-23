@@ -5,6 +5,7 @@
 
 #include "core/math.h"
 #include "ecs/registry.h"
+#include "game/deed.h"
 #include "game/demand.h"
 #include "game/action_table.h"
 #include "game/item_table.h"
@@ -49,26 +50,9 @@ struct ServeCtx {
     std::vector<std::uint32_t>* excreted = nullptr;
 };
 
-enum class ServeRefusal : std::uint8_t {
-    // окно открыто
-    None = 0,
-    // слот тела занят: окно идёт или ещё должно свой эффект
-    Busy,
-    // у глагола нет строки деяния (`kVerbAction`) — это данные
-    NoRow,
-    // предмета нет в своей сумке
-    NoItem,
-    // этому бару некуда расти; у облегчения — нечем облегчаться
-    Full,
-    // место этот глагол не даёт (коридор, пустая комната)
-    NoPlace,
-};
-
-const char* serve_refusal_text(ServeRefusal r);
-
 // Объект деяния — источник: ячейка своей сумки или названное место; без объекта — место тела
-ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
-                         const Deed& deed, ServeTick& out);
+DeedRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
+                        const Deed& deed, ServeTick& out);
 
 VerbId serve_item_verb(ItemId item);
 

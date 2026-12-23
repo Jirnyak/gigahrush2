@@ -26,11 +26,13 @@
 #include "game/door_crowd.h"
 #include "game/effect.h"
 #include "game/elevator.h"
+#include "game/embody.h"
 #include "game/embody_player.h"
 #include "game/encumbrance.h"
 #include "game/equip.h"
 #include "game/equip_light.h"
 #include "game/floor_gen.h"
+#include "game/focus.h"
 #include "game/impact.h"
 #include "game/interact_table.h"
 #include "game/interactor.h"
@@ -428,18 +430,46 @@ void claim_acted(Core& c, Entity e, NpcId id, Claim& claim) {
     claim.act = Deed{};
     ActiveFloor& f = c.floor;
     NpcPool& pool = c.tower.pool;
-    if (kVerbDoor[act.verb] == VerbDoor::Wear) {
+    const VerbDoor door = kVerbDoor[act.verb];
+    if (door == VerbDoor::Wear) {
         (void)wear(f.reg, pool, e, id, act);
-    } else if (kVerbDoor[act.verb] == VerbDoor::Serve) {
-        const ServeRefusal no =
-            serve_start(ServeCtx{f.reg, pool, f.rooms, &f.bus, tick_of(c)}, e, id,
-                        f.reg.get<const Transform>(e).pos, act, f.tally.serve);
-        if (e == f.player) {
-            f.seat.acted = act.verb;
-            f.seat.refused = no;
-        }
-    } else if (kVerbDoor[act.verb] == VerbDoor::Reload) {
+        return;
+    }
+    if (door == VerbDoor::Reload) {
         (void)reload(f.reg, pool, e, id, act, tick_of(c));
+        return;
+    }
+    // суд нужды читает запись жителя: тело без записи говорит только «включить»
+    if (door != VerbDoor::Switch && (door != VerbDoor::Serve || id == kInvalidNpc)) return;
+    World& w = world_of(c);
+    const Transform& tr = f.reg.get<const Transform>(e);
+    DeedRefusal no = DeedRefusal::None;
+    const Entity at = act.object.kind == ObjectKind::Interactor
+                          ? static_cast<Entity>(act.object.id)
+                          : Entity{entt::null};
+    if (act.object.kind == ObjectKind::Interactor) {
+        const GravityFrame gf = steer_frame_of(&w.gravity());
+        const AABB* box = f.reg.try_get<const AABB>(e);
+        const vec3 half = box != nullptr ? box->half : vec3{};
+        // рука тела — от его роста: у записи он свой, у тела без записи — высота коробки в миллиметрах
+        const float boxMm = 2000.0f * (gf.axis == 0 ? half.x : gf.axis == 1 ? half.y : half.z);
+        const std::uint16_t tall = id != kInvalidNpc && pool.valid(id)
+                                       ? pool.height_mm(id)
+                                       : static_cast<std::uint16_t>(boxMm + 0.5f);
+        if (!interactor_in_reach(f.reg, w, f.layer, at, body_eye(tr.pos, half, gf),
+                                 body_reach(tall)))
+            no = DeedRefusal::Far;
+    }
+    if (no == DeedRefusal::None)
+        no = door == VerbDoor::Serve
+                 ? serve_start(ServeCtx{f.reg, pool, f.rooms, &f.bus, tick_of(c)}, e, id, tr.pos,
+                               act, f.tally.serve)
+                 : switch_use(w, f.reg, f.doors, f.layer, at, act.amount != 0, f.doorDirty,
+                              &f.noise,
+                              noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e))));
+    if (e == f.player) {
+        f.seat.acted = act.verb;
+        f.seat.refused = no;
     }
 }
 
@@ -494,6 +524,7 @@ void step_brains(Core& c) {
                            body_words(reg, e), seat};
             brain_face(ctx, self);
             (seat != nullptr ? kBrainModules[kInputModule] : brain_think(self.brain))(ctx, self);
+            claim_acted(c, e, kInvalidNpc, self.claim);
             claim_said(f, ctx.gf, e, self.claim, ctx.tick);
         }
     }

@@ -32,7 +32,6 @@ struct ConsoleContext;
 struct ConvState;
 struct CraftingState;
 struct Desires;
-struct Doors;
 class EventBus;
 struct FastTravelState;
 struct FloorColumn;
@@ -83,7 +82,6 @@ struct GameUiDispatchCtx {
 
     const game::FloorRegistry& registry;
     const game::FloorColumn& floors;
-    game::Doors& doors;
     const game::FloorRooms& floorRooms;
     const game::Focus& focus;
     const game::RunLedger& ledger;

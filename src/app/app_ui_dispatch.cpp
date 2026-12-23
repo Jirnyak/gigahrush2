@@ -83,7 +83,7 @@ void sync_mouse_capture(InputState& input, SDL_Window* window, bool on) {
 
 game::InteractId craft_station_under_aim(const Registry& reg,
                                          const game::Focus& focus) {
-    if (focus.what == game::Focus::What::Entity && reg.valid(focus.entity)) {
+    if (focus.valid() && reg.valid(focus.entity)) {
         if (const auto* ia = reg.try_get<const game::Interactable>(focus.entity))
             return game::interact_craft_station(ia->row);
     }
@@ -334,11 +334,9 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
     hctx.tick = ctx.simTick;
     if (ctx.shell.playing() && ctx.reg.valid(ctx.player) &&
         ctx.activeLayer != kInvalidLayer) {
-        if (const char* what = game::focus_prompt(
-                ctx.focus, ctx.stack.layer(ctx.activeLayer), ctx.doors,
-                &ctx.reg)) {
+        if (const char* what = game::focus_prompt(ctx.focus, &ctx.reg)) {
             const game::ItemId need =
-                ctx.focus.what == game::Focus::What::Entity
+                ctx.focus.valid()
                     ? game::need_item_of(ctx.reg, ctx.focus.entity)
                     : game::kInvalidItem;
             if (need != game::kInvalidItem && game::item_valid(need))

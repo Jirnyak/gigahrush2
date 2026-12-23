@@ -13,6 +13,7 @@
 #include "game/item_table.h"
 #include "game/needs.h"
 #include "game/needs_step.h"
+#include "game/prop_system.h"
 #include "game/prop_verb.h"
 #include "game/room_supply.h"
 
@@ -42,23 +43,27 @@ struct ServePlan {
 };
 
 // Суд без записи: объект деяния называет источник — ячейку своей сумки или место
-ServeRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
-                         const Deed& deed, ServePlan& plan) {
+DeedRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
+                        const Deed& deed, ServePlan& plan) {
     const VerbId verb = deed.verb;
-    if (verb >= kVerbCount) return ServeRefusal::NoRow;
+    if (verb >= kVerbCount) return DeedRefusal::NoRow;
     const ObjectRef& what = deed.object;
-    const ActionId a = what.kind == ObjectKind::Interactor
-                           ? serve_interact_act(static_cast<InteractId>(what.id), verb)
-                           : kVerbAction[verb];
-    if (a >= kActionCount || kActionVerb[a] != verb) return ServeRefusal::NoRow;
+    ActionId a = kVerbAction[verb];
+    if (what.kind == ObjectKind::Interactor) {
+        const Entity at = static_cast<Entity>(what.id);
+        const Interactable* place = ctx.reg.valid(at) ? ctx.reg.try_get<const Interactable>(at) : nullptr;
+        if (place == nullptr) return DeedRefusal::Dead;
+        a = serve_interact_act(place->row, verb);
+    }
+    if (a >= kActionCount || kActionVerb[a] != verb) return DeedRefusal::NoRow;
     const Acting* act = ctx.reg.try_get<const Acting>(e);
     // новое занятие сменяет прежнее, если глагол другой; то же самое — «занят»
     // занятие не начинают на ходу: следующий же тик хода сорвал бы его, а вещь уже оплачена
-    if (steer_moves(ctx.reg, e, ctx.tick)) return ServeRefusal::Busy;
+    if (steer_moves(ctx.reg, e, ctx.tick)) return DeedRefusal::Busy;
     bool swap = false;
     if (act != nullptr && act_open(act_slot(*act, ActSlot::Body), ctx.tick)) {
         const VerbId doing = window_verb(act_slot(*act, ActSlot::Body));
-        if (doing >= kVerbCount || doing == verb) return ServeRefusal::Busy;
+        if (doing >= kVerbCount || doing == verb) return DeedRefusal::Busy;
         swap = true;
     }
 
@@ -69,27 +74,27 @@ ServeRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& po
     ItemId item = kInvalidItem;
     ItemSlot* from = nullptr;
     if (what.kind == ObjectKind::Bag) {
-        if (what.id >= kInvSlots) return ServeRefusal::NoItem;
+        if (what.id >= kInvSlots) return DeedRefusal::NoItem;
         from = &bag.slots[what.id];
-        if (from->item == kInvalidItem || from->count == 0) return ServeRefusal::NoItem;
+        if (from->item == kInvalidItem || from->count == 0) return DeedRefusal::NoItem;
         item = from->item;
-        if (!item_valid(item) || item_verbs(item)[verb] <= 0) return ServeRefusal::NoRow;
+        if (!item_valid(item) || item_verbs(item)[verb] <= 0) return DeedRefusal::NoRow;
     }
 
     NpcHandle whom = kInvalidHandle;
     float left = 0.0f;
     if (verb == kVerbHeal) {
-        if (item == kInvalidItem) return ServeRefusal::NoPlace;
+        if (item == kInvalidItem) return DeedRefusal::NoPlace;
         left = static_cast<float>(ctx.pool.max_hp(id)) - static_cast<float>(ctx.pool.hp(id));
         whom = ctx.pool.handle(id);
     } else {
         left = span_left(row, verb);
     }
     // таблицы дают утоление целыми очками: остаток меньше очка — не нужда
-    if (left < 1.0f) return ServeRefusal::Full;
+    if (left < 1.0f) return DeedRefusal::Full;
     const ServeFlow flow = serve_flow(ctx.fr, room, a, item);
-    if (flow.rowTicks == 0) return ServeRefusal::NoRow;
-    if (flow.points <= 0.0f) return ServeRefusal::NoPlace;
+    if (flow.rowTicks == 0) return DeedRefusal::NoRow;
+    if (flow.points <= 0.0f) return DeedRefusal::NoPlace;
 
     // шкала тратится и во время занятия: длину окна даёт чистая скорость, а не скорость источника
     float grow = 0.0f;
@@ -107,9 +112,9 @@ ServeRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& po
     const ActCarrier carrier{
         .lenMs = len * static_cast<std::uint32_t>(kSimStepMs), .item = item};
     if (!act_can_pay(a, carrier, ActPurse{.carrier = from, .bag = &bag}))
-        return ServeRefusal::Busy;
+        return DeedRefusal::Busy;
     plan = ServePlan{from, item, whom, a, carrier.lenMs, swap};
-    return ServeRefusal::None;
+    return DeedRefusal::None;
 }
 
 }
@@ -134,28 +139,16 @@ ServeFlow serve_flow(const FloorRooms& fr, RoomId room, ActionId a, ItemId item)
     return f;
 }
 
-const char* serve_refusal_text(ServeRefusal r) {
-    switch (r) {
-        case ServeRefusal::None: return "";
-        case ServeRefusal::Busy: return "ЗАНЯТ";
-        case ServeRefusal::NoRow: return "ЭТИМ НЕ УТОЛИТЬ";
-        case ServeRefusal::NoItem: return "ПРЕДМЕТА НЕТ";
-        case ServeRefusal::Full: return "НЕ ХОЧЕТСЯ";
-        case ServeRefusal::NoPlace: return "ЗДЕСЬ НЕЧЕМ";
-    }
-    return "";
-}
-
 VerbId serve_item_verb(ItemId item) {
     const ActionId a = item_action(item);
     return a < kActionCount ? kActionVerb[a] : static_cast<VerbId>(kVerbCount);
 }
 
-ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
-                         const Deed& deed, ServeTick& out) {
+DeedRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
+                        const Deed& deed, ServeTick& out) {
     ServePlan plan;
-    if (const ServeRefusal no = serve_judge(ctx, e, id, pos, deed, plan);
-        no != ServeRefusal::None)
+    if (const DeedRefusal no = serve_judge(ctx, e, id, pos, deed, plan);
+        no != DeedRefusal::None)
         return no;
     const ItemId item = plan.item;
     const ActCarrier carrier{.lenMs = plan.lenMs, .item = item};
@@ -164,7 +157,7 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& po
         ++out.broke;
     if (!act_start(acting, plan.action, carrier, ctx.tick,
                    ActPurse{.carrier = plan.from, .bag = &ctx.pool.inventory(id)}))
-        return ServeRefusal::Busy;
+        return DeedRefusal::Busy;
 
     if (item != kInvalidItem) {
         ++out.bag;
@@ -175,7 +168,7 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& po
         deed_publish(*ctx.bus, Deed{record_ref(plan.whom), 0, deed.verb}, e, pos, ctx.tick);
     ++out.began;
     ++out.byVerb[deed.verb];
-    return ServeRefusal::None;
+    return DeedRefusal::None;
 }
 
 VerbId serve_holding(const Registry& reg, Entity e, std::uint64_t tick) {

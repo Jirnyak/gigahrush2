@@ -117,7 +117,7 @@ struct InputSeat {
     PlayerCommand cmd{};
     // Итог деяния нужды тела с вводом в этом тике: оболочка показывает отказ, мир его не читает
     VerbId acted = kVerbNone;
-    ServeRefusal refused = ServeRefusal::None;
+    DeedRefusal refused = DeedRefusal::None;
 };
 
 enum class LiftPhase : std::uint8_t { Idle, Prebuilding, Seam, DoorsNav, Upload, WaitFresh };

@@ -486,7 +486,6 @@ int main(int argc, char** argv) {
     LayerId& doorDirtyBuiltLayer = core.floor.doorDirtyBuiltLayer;
     game::FloorRooms& floorRooms = core.floor.rooms;
     game::Focus g_focus;
-    bool doorWanted = false;
     bool interactWanted = false;
     bool throwWanted = false;
 
@@ -909,7 +908,6 @@ int main(int argc, char** argv) {
         .loadWanted = loadWanted,
         .throwWanted = throwWanted,
         .interactWanted = interactWanted,
-        .doorWanted = doorWanted,
         .useItemWanted = useItemWanted,
         .lootEntity = lootEntity,
         .lootIsCorpse = lootIsCorpse,
@@ -931,8 +929,7 @@ int main(int argc, char** argv) {
         .deedNote = deedNote,
         .deedNoteCap = sizeof deedNote,
         .deedNoteAt = deedNoteAt,
-        .deedBody = deedBody,
-        .doorDirty = doorDirty};
+        .deedBody = deedBody};
 
     std::uint32_t bodiesCollected = 0;
     std::uint64_t prevTicks = SDL_GetPerformanceCounter();
@@ -1524,7 +1521,6 @@ int main(int argc, char** argv) {
                 .running = running,
                 .registry = registry,
                 .floors = core.tower.floors,
-                .doors = doors,
                 .floorRooms = floorRooms,
                 .focus = g_focus,
                 .ledger = ledger,

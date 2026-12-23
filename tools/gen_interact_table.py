@@ -36,7 +36,7 @@ INTERACT_KINDS = (
     "Loot",
     "Npc",
     "Crate",
-    "LiftCall",
+    "Switch",
     "LiftPanel",
     "Workbench",
     "Lathe",

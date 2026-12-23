@@ -199,9 +199,9 @@ void door_declare(Doors& doors, const std::vector<Doorway>& ways,
     for (const Doorway& w : ways) {
         if (w.leaf.empty() || w.h == 0) {
             ++shapeless;
-            // mechanism=1: иначе прицел предложит открыть проём, в котором нет ни одной клетки
+            // пустая группа держит номер: он равен порядку проёма в списке модуля
             doors.list.push_back(column_group(w.cx, w.cy, w.cz, w.h, leafMat,
-                                              /*mechanism=*/1, w.leaf));
+                                              /*mechanism=*/0, w.leaf));
             doors.list.back().cells.clear();
             continue;
         }
@@ -372,6 +372,18 @@ bool group_switch(World& w, const MaskGroup& g, bool open, const Registry& reg,
     if (open ? clear_group(w, g, dirty) : stamp_group(w, g, dirty))
         door_publish_sound(w, g, !open, layer, noise, actor);
     return true;
+}
+
+DeedRefusal switch_use(World& w, const Registry& reg, const Doors& doors, LayerId layer,
+                       Entity sw, bool on, std::vector<std::uint32_t>& dirty,
+                       NoiseField* noise, std::uint32_t actor) {
+    const Interactable* ia = reg.valid(sw) ? reg.try_get<const Interactable>(sw) : nullptr;
+    // сорванная с якоря кнопка навес не теряет, но проводки у неё больше нет
+    if (ia == nullptr || !reg.all_of<StaticPropTag>(sw) || ia->group >= doors.list.size())
+        return DeedRefusal::Dead;
+    return group_switch(w, doors.list[ia->group], on, reg, layer, dirty, noise, actor)
+               ? DeedRefusal::None
+               : DeedRefusal::Body;
 }
 
 static Entity lift_put_on_wall(Registry& reg, const World& world, LayerId layer,

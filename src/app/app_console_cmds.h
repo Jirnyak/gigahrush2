@@ -41,7 +41,7 @@ struct Focus;
 class KeybindTable;
 struct NoiseField;
 struct Deed;
-enum class ServeRefusal : std::uint8_t;
+enum class DeedRefusal : std::uint8_t;
 }
 namespace gpu {
 class ImGuiLayer;
@@ -113,7 +113,6 @@ struct ConsoleShellCtx {
     bool& loadWanted;
     bool& throwWanted;
     bool& interactWanted;
-    bool& doorWanted;
     game::ItemId& useItemWanted;
 
     Entity& lootEntity;
@@ -140,8 +139,6 @@ struct ConsoleShellCtx {
     std::uint64_t& deedNoteAt;
     Entity& deedBody;
 
-    std::vector<std::uint32_t>& doorDirty;
-
     void* cbUser = nullptr;
     void (*saveBinds)(void*) = nullptr;
     std::uint32_t (*onGeomChanged)(void*, game::GeomWriter, LayerId,
@@ -165,6 +162,6 @@ void step_console_paint_and_carve(ConsoleShellState& st, ConsoleShellCtx& ctx);
 
 void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx);
 
-void deed_say(ConsoleShellCtx& ctx, game::ServeRefusal r, game::VerbId v);
+void deed_say(ConsoleShellCtx& ctx, game::DeedRefusal r, game::VerbId v);
 
 }

@@ -127,12 +127,19 @@ void conv_leave_table(ConsoleShellCtx& ctx) {
 
 }
 
-void deed_say(ConsoleShellCtx& ctx, game::ServeRefusal r, game::VerbId v) {
+void deed_say(ConsoleShellCtx& ctx, game::DeedRefusal r, game::VerbId v) {
     const game::ActionId a =
         v < game::kVerbCount ? game::kVerbAction[v] : game::kActionCount;
-    const char* what = a < game::kActionCount ? game::kActionNames[a] : "?";
-    if (r == game::ServeRefusal::None) {
+    const bool windowed = a < game::kActionCount;
+    const char* what = windowed               ? game::kActionNames[a]
+                       : v < game::kVerbCount ? game::kVerbNames[v]
+                                              : "?";
+    if (r == game::DeedRefusal::None) {
         if (ctx.deedNote && ctx.deedNoteCap > 0) ctx.deedNote[0] = '\0';
+        if (!windowed) {
+            std::fprintf(stderr, "[deed] начато: %s\n", what);
+            return;
+        }
         ctx.deedBody = ctx.player;
         const auto* act = ctx.reg.try_get<const game::Acting>(ctx.player);
         const std::uint32_t len =
@@ -143,7 +150,7 @@ void deed_say(ConsoleShellCtx& ctx, game::ServeRefusal r, game::VerbId v) {
     }
     if (ctx.deedNote && ctx.deedNoteCap > 0) {
         std::snprintf(ctx.deedNote, ctx.deedNoteCap, "%s",
-                      game::serve_refusal_text(r));
+                      game::deed_refusal_text(r));
     }
     ctx.deedNoteAt = ctx.simTick;
     std::fprintf(stderr, "[deed] отказ: %s — %s\n", what,
@@ -212,7 +219,7 @@ void step_focus_pick(ConsoleShellState& st, ConsoleShellCtx& ctx) {
         }
         ctx.focus = game::focus_pick(ctx.reg, ctx.stack.layer(ctx.activeLayer),
                                      ctx.activeLayer, eyeF, aimF, reachF,
-                                     ctx.doors, ctx.player);
+                                     ctx.player);
     } else {
         ctx.focus = game::Focus{};
     }
@@ -441,7 +448,6 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
     if (has(ConsoleRequest::Throw)) ctx.throwWanted = true;
     if (has(ConsoleRequest::Interact)) {
         ctx.interactWanted = true;
-        ctx.doorWanted = true;
     }
 }
 
@@ -508,30 +514,13 @@ void step_console_paint_and_carve(ConsoleShellState& st, ConsoleShellCtx& ctx) {
 }
 
 void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
-    if (ctx.doorWanted) {
-        ctx.doorWanted = false;
-        if (ctx.reg.valid(ctx.player) &&
-            ctx.focus.what == game::Focus::What::Portal &&
-            ctx.focus.portal < ctx.doors.list.size()) {
-            World& w = ctx.stack.layer(ctx.activeLayer);
-            const MaskGroup& g = ctx.doors.list[ctx.focus.portal];
-            if (!g.mechanism)
-                game::group_switch(
-                    w, g, game::door_closed(w, g), ctx.reg, ctx.activeLayer,
-                    ctx.doorDirty, &ctx.noiseField,
-                    game::noise_actor_token(static_cast<std::uint32_t>(
-                        entt::to_integral(ctx.player))));
-        }
-    }
-
     if (ctx.interactWanted) {
         ctx.interactWanted = false;
-        if (ctx.reg.valid(ctx.player) &&
-            ctx.focus.what != game::Focus::What::Portal) {
+        if (ctx.reg.valid(ctx.player)) {
             const vec3 ppos = ctx.reg.get<Transform>(ctx.player).pos;
             bool handled = false;
-            const bool aimedEnt = ctx.focus.what == game::Focus::What::Entity &&
-                                  ctx.reg.valid(ctx.focus.entity);
+            const bool aimedEnt =
+                ctx.focus.valid() && ctx.reg.valid(ctx.focus.entity);
             const Entity aimed = aimedEnt ? ctx.focus.entity : entt::null;
 
             if (aimedEnt && ctx.focus.kind == game::InteractKind::Corpse &&
@@ -606,25 +595,20 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
             }
 
             if (!handled && ctx.activeLayer != kInvalidLayer) {
-                if (aimedEnt &&
-                    ctx.focus.kind == game::InteractKind::LiftCall) {
+                if (aimedEnt && ctx.focus.kind == game::InteractKind::Switch) {
+                    handled = true;
                     const auto* sw = ctx.reg.try_get<game::Interactable>(aimed);
-                    if (sw && sw->group < ctx.doors.list.size()) {
-                        game::group_switch(
-                            ctx.stack.layer(ctx.activeLayer),
-                            ctx.doors.list[sw->group], true, ctx.reg,
-                            ctx.activeLayer, ctx.doorDirty, &ctx.noiseField,
-                            game::noise_actor_token(static_cast<std::uint32_t>(
-                                entt::to_integral(ctx.player))));
-                        handled = true;
-                        std::fprintf(stderr,
-                                     "[lift] called — door group %u opens\n",
-                                     sw->group);
-                    } else {
-                        std::fprintf(stderr,
-                                     "[lift] LiftCall БЕЗ номера группы — "
-                                     "дефект обвеса\n");
-                    }
+                    const bool open =
+                        sw != nullptr && sw->group < ctx.doors.list.size() &&
+                        !game::door_closed(ctx.stack.layer(ctx.activeLayer),
+                                           ctx.doors.list[sw->group]);
+                    game::Deed at;
+                    at.object = game::ObjectRef{
+                        game::ObjectKind::Interactor, {}, 0,
+                        static_cast<std::uint32_t>(entt::to_integral(aimed))};
+                    at.amount = open ? 0 : 1;
+                    at.verb = game::kVerbSwitch;
+                    ctx.deeds.push_back(at);
                 }
                 if (!handled && aimedEnt) {
                     const auto* ia = ctx.reg.try_get<game::Interactable>(aimed);
@@ -697,7 +681,8 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                     ia != nullptr) {
                     game::Deed at;
                     at.object = game::ObjectRef{game::ObjectKind::Interactor, {}, 0,
-                                                static_cast<std::uint32_t>(ia->row)};
+                                                static_cast<std::uint32_t>(
+                                                    entt::to_integral(aimed))};
                     at.verb = game::serve_interact_verb(ia->row);
                     ctx.deeds.push_back(at);
                 }

@@ -33,118 +33,90 @@ Cand project(const vec3& eye, const vec3& dir, const vec3& p) {
     return c;
 }
 
-// Стена между глазом и целью? Марш — субвоксельный (единственный в дереве);
-// касание ЗА целью не считается заслоном.
-bool blocked(const Registry& reg, const World& w, LayerId layer,
-             const vec3& eye, const vec3& dir, const vec3& target, float along,
-             Entity self) {
-    if (along <= 0.05f) return false;
-    const vec3 from{eye.x + dir.x * kVoxelSize, eye.y + dir.y * kVoxelSize,
-                    eye.z + dir.z * kVoxelSize};
+// Полуразмер вещи: модель, иначе коробка тела; последняя страховка — габарита нет вовсе
+float interact_half(const Registry& reg, Entity e) {
+    if (const auto* pm = reg.try_get<const PropMesh>(e)) {
+        const float mx = pm->scale.x > pm->scale.y ? pm->scale.x : pm->scale.y;
+        return 0.5f * (mx > pm->scale.z ? mx : pm->scale.z);
+    }
+    if (const auto* bb = reg.try_get<const AABB>(e)) {
+        const float mx = bb->half.x > bb->half.y ? bb->half.x : bb->half.y;
+        return mx > bb->half.z ? mx : bb->half.z;
+    }
+    return 0.45f;
+}
+
+// Заслон засчитан, только если он ближе цели на полклетки: иначе марш ловит саму цель
+bool walled(const Registry& reg, const World& w, LayerId layer, const vec3& eye,
+            const vec3& target, Entity self) {
+    const vec3 d{wrap_delta_f(eye.x, target.x, kWorldExtent),
+                 wrap_delta_f(eye.y, target.y, kWorldExtent),
+                 wrap_delta_f(eye.z, target.z, kWorldExtent)};
+    const float dist = length(d);
+    if (dist <= kVoxelSize) return false;
+    const float step = kVoxelSize / dist;
+    const vec3 from{eye.x + d.x * step, eye.y + d.y * step, eye.z + d.z * step};
     SubRayHit hit;
     Entity prop = entt::null;
-    if (!solid_march(reg, w.grid(), layer, from, target, hit, prop))
-        return false;
+    if (!solid_march(reg, w.grid(), layer, from, target, hit, prop)) return false;
     if (hit.pinned) return prop != self;
-    // Заслон засчитан, только если он ближе цели на полклетки — иначе марш
-    // ловит саму цель (полотно двери, корпус пропа).
-    const float seg = along - kVoxelSize;
+    const float seg = dist - kVoxelSize;
     return hit.t * seg < seg - kCellSize * 0.5f;
 }
 
 }
 
+bool interactor_in_reach(const Registry& reg, const World& w, LayerId layer, Entity e,
+                         const vec3& eye, float reachM) {
+    if (!reg.valid(e)) return false;
+    const Interactable* it = reg.try_get<const Interactable>(e);
+    const Transform* tr = reg.try_get<const Transform>(e);
+    if (it == nullptr || tr == nullptr || !it->active || tr->layer != layer) return false;
+    const float dx = wrap_delta_f(eye.x, tr->pos.x, kWorldExtent);
+    const float dy = wrap_delta_f(eye.y, tr->pos.y, kWorldExtent);
+    const float dz = wrap_delta_f(eye.z, tr->pos.z, kWorldExtent);
+    const float lim = reachM + interact_half(reg, e);
+    if (dx * dx + dy * dy + dz * dz > lim * lim) return false;
+    return !walled(reg, w, layer, eye, tr->pos, e);
+}
+
 Focus focus_pick(const Registry& reg, const World& w, LayerId layer,
-                 const vec3& eye, const vec3& dir, float reachM,
-                 const Doors& doors, Entity self) {
+                 const vec3& eye, const vec3& dir, float reachM, Entity self) {
     Focus best;
     float bestAlong = 1e9f;
 
-    auto slack_for = [](float along, float halfExtent) {
-        const float ang = along * kAimConeTan;
-        return halfExtent + (ang > kAimFloorM ? ang : kAimFloorM);
-    };
-    auto consider = [&](float along, float off, float reach, float halfExt) {
-        if (along <= 0.0f || along > reach) return false;
-        if (off > slack_for(along, halfExt)) return false;
-        return along < bestAlong;
-    };
-
     auto view = reg.view<const Interactable, const Transform>();
     for (auto e : view) {
-        // Своё тело — не цель: оно тоже Interactable ([game/embody.cpp],
-        // «finders skip self») и без пропуска перебивает всё как ближайшее.
+        // своё тело — тоже интерактор и без пропуска перебивает всё как ближайшее
         if (e == self) continue;
-        const Interactable& it = view.get<const Interactable>(e);
-        if (!it.active) continue;
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
         const Cand c = project(eye, dir, tr.pos);
-        // последняя страховка: габарита нет вовсе
-        float half = 0.45f;
-        if (const auto* pm = reg.try_get<const PropMesh>(e)) {
-            const float mx =
-                pm->scale.x > pm->scale.y ? pm->scale.x : pm->scale.y;
-            half = 0.5f * (mx > pm->scale.z ? mx : pm->scale.z);
-        } else if (const auto* bb = reg.try_get<const AABB>(e)) {
-            const float mx =
-                bb->half.x > bb->half.y ? bb->half.x : bb->half.y;
-            half = mx > bb->half.z ? mx : bb->half.z;
-        }
-        if (!consider(c.along, c.off, reachM, half)) continue;
-        if (blocked(reg, w, layer, eye, dir, tr.pos, c.along, e)) continue;
+        if (c.along <= 0.0f || c.along > reachM || c.along >= bestAlong) continue;
+        const float cone = c.along * kAimConeTan;
+        if (c.off > interact_half(reg, e) + (cone > kAimFloorM ? cone : kAimFloorM)) continue;
+        if (!interactor_in_reach(reg, w, layer, e, eye, reachM)) continue;
         bestAlong = c.along;
-        best.what = Focus::What::Entity;
         best.entity = e;
-        best.portal = kNoPortal;
-        best.kind = it.kind;
+        best.kind = view.get<const Interactable>(e).kind;
         best.pos = tr.pos;
         best.dist = c.along;
     }
-
-    for (std::uint32_t i = 0; i < doors.list.size(); ++i) {
-        const MaskGroup& p = doors.list[i];
-        if (p.mechanism) continue;
-        const vec3 pp = p.centre;
-        const Cand c = project(eye, dir, pp);
-        const float halfDoor = kCellSize * 0.5f;
-        if (!consider(c.along, c.off, reachM, halfDoor)) continue;
-        if (blocked(reg, w, layer, eye, dir, pp, c.along, entt::null))
-            continue;
-        bestAlong = c.along;
-        best.what = Focus::What::Portal;
-        best.entity = entt::null;
-        best.portal = i;
-        best.pos = pp;
-        best.dist = c.along;
-    }
-
     return best;
 }
 
-const char* focus_prompt(const Focus& f, const World& w, const Doors& doors,
-                         const Registry* reg) {
-    switch (f.what) {
-    case Focus::What::Entity:
-        if (reg != nullptr && reg->valid(f.entity)) {
-            if (const Interactable* ia = reg->try_get<const Interactable>(f.entity)) {
-                if (f.kind == Interactable::Kind::Serve) {
-                    const VerbId v = serve_interact_verb(ia->row);
-                    if (v < kVerbCount)
-                        return kActionNames[serve_interact_act(ia->row, v)];
-                }
-                if (interact_valid(ia->row))
-                    return interact_def(ia->row).prompt;
+const char* focus_prompt(const Focus& f, const Registry* reg) {
+    if (!f.valid()) return nullptr;
+    if (reg != nullptr && reg->valid(f.entity)) {
+        if (const Interactable* ia = reg->try_get<const Interactable>(f.entity)) {
+            if (f.kind == Interactable::Kind::Serve) {
+                const VerbId v = serve_interact_verb(ia->row);
+                if (v < kVerbCount) return kActionNames[serve_interact_act(ia->row, v)];
             }
+            if (interact_valid(ia->row)) return interact_def(ia->row).prompt;
         }
-        return interact_def(f.kind).prompt;
-    case Focus::What::Portal:
-        if (f.portal >= doors.list.size()) return nullptr;
-        return door_closed(w, doors.list[f.portal]) ? "ОТКРЫТЬ ДВЕРЬ"
-                                                    : "ЗАКРЫТЬ ДВЕРЬ";
-    default:
-        return nullptr;
     }
+    return interact_def(f.kind).prompt;
 }
 
 }
