@@ -27,6 +27,7 @@
 #include "game/effect.h"
 #include "game/elevator.h"
 #include "game/embody_player.h"
+#include "game/encumbrance.h"
 #include "game/equip.h"
 #include "game/equip_light.h"
 #include "game/floor_gen.h"
@@ -284,7 +285,6 @@ void sort_unique(std::vector<std::uint32_t>& cells) {
 
 void anomaly_pay_debt(Core& c, std::uint32_t seed) {
     ActiveFloor& f = c.floor;
-    AnomalyTally& t = f.tally.anomaly;
     if (!f.anomalyGeometry.empty()) {
         // твёрдое без опоры судит тот же суд, что после карва: иначе нарост висел бы в воздухе
         (void)detach_judge_cells(world_of(c), f.anomalyGeometry.data(),
@@ -292,12 +292,10 @@ void anomaly_pay_debt(Core& c, std::uint32_t seed) {
         f.anomalyGeometry.insert(f.anomalyGeometry.end(), f.carveResult.dirtyCells.begin(),
                                  f.carveResult.dirtyCells.end());
         sort_unique(f.anomalyGeometry);
-        t.geometryCells = static_cast<std::uint32_t>(f.anomalyGeometry.size());
         (void)core_geometry_changed(c, GeomWriter::Anomaly, f.layer, f.anomalyGeometry, seed);
     }
     if (!f.anomalyMatter.empty()) {
         sort_unique(f.anomalyMatter);
-        t.matterCells = static_cast<std::uint32_t>(f.anomalyMatter.size());
         (void)core_geometry_changed(c, GeomWriter::AnomalyMatter, f.layer, f.anomalyMatter,
                                     seed);
     }
@@ -350,14 +348,11 @@ void step_anomalies(Core& c) {
         t.rows |= std::uint32_t{1} << r.what.object.id;
         ++t.running;
     }
-    t.claimed = cl.count;
     t.refused = cl.refused;
     t.atoms = wr.written;
-    t.atomsRefused = wr.refused;
     if (sp.count != 0)
-        t.spawned = c.streamer.embody_live(c.tower.registry, f.reg, w, f.number,
-                                           sp.at, sp.count, now);
-    t.spawnRefused = sp.refused;
+        (void)c.streamer.embody_live(c.tower.registry, f.reg, w, f.number,
+                                     sp.at, sp.count, now);
     for (std::uint32_t i = 0; i < lk.count; ++i)
         (void)loot_lock(f.reg, c.tower.itemInstances, w, f.layer, f.number,
                         static_cast<InteractId>(kAnomalies[lk.row[i]].interact), lk.row[i],
@@ -397,7 +392,6 @@ void step_perceive(Core& c) {
         &c.floor.nav.sound_field(),
         w.subfields().find<CellType>(kSubMaterialName), &c.floor.nav.light_vis(),
         &c.floor.lights.table);
-    t.heardMobs = t.perceive.heard;
 }
 
 void step_occupancy(Core& c) {
@@ -588,7 +582,7 @@ void step_material_damage(Core& c) {
 
 void step_ranged(Core& c) {
     ranged_step(c.floor.reg, c.tower.pool, world_of(c).grid(), c.floor.layer, kSimDt, tick_of(c),
-                &world_of(c).gravity(), &c.floor.tally.boi, &c.floor.noise);
+                &world_of(c).gravity(), &c.floor.noise);
 }
 
 void step_hand_switch(Core& c) {
@@ -604,7 +598,7 @@ void step_swing(Core& c) {
     c.floor.tally.swings = SwingLog{};
     swing_step(c.floor.reg, c.tower.pool, &c.floor.bus, c.floor.layer, tick_of(c),
                &w.grid(), &c.floor.combatCarves, &c.floor.particleBursts,
-               &w.gravity(), &c.floor.tally.boi, &w, &c.floor.tally.swings,
+               &w.gravity(), &w, &c.floor.tally.swings,
                &c.floor.noise, &c.floor.excretedCells);
 }
 
@@ -630,22 +624,20 @@ void step_drop_carried(Core& c) {
 
 void step_mob_attack(Core& c) {
     World& w = world_of(c);
-    c.floor.tally.meleeHits +=
-        mob_attack_step(c.floor.reg, w.grid(), c.tower.pool, c.floor.bus,
+    (void)mob_attack_step(c.floor.reg, w.grid(), c.tower.pool, c.floor.bus,
                         c.floor.layer, tick_of(c), &c.floor.particleBursts,
-                        &w.gravity(), &w, &c.floor.tally.boi, &c.floor.noise,
+                        &w.gravity(), &w, &c.floor.noise,
                         &c.floor.combatCarves, &c.floor.excretedCells);
 }
 
 void step_projectile(Core& c) {
-    c.floor.tally.meleeHits += projectile_step(
+    (void)projectile_step(
         c.floor.reg, c.tower.pool, c.floor.bus, c.floor.stack, c.floor.layer, kSimDt,
-        tick_of(c), &c.floor.combatCarves, &c.floor.particleBursts, &c.floor.noise, &c.floor.excretedCells,
-        &c.floor.tally.boi);
+        tick_of(c), &c.floor.combatCarves, &c.floor.particleBursts, &c.floor.noise, &c.floor.excretedCells);
 }
 
 void step_charge(Core& c) {
-    c.floor.tally.meleeHits += charge_step(
+    (void)charge_step(
         c.floor.reg, c.tower.pool, c.floor.stack, c.floor.layer, tick_of(c),
         &c.floor.combatCarves, &c.floor.particleBursts, &c.floor.noise, &c.floor.bus,
         &c.floor.excretedCells);
@@ -700,9 +692,8 @@ void step_combat_carve(Core& c) {
 }
 
 void step_encumbrance(Core& c) {
-    c.floor.tally.encumbrance =
-        encumbrance_step(c.floor.reg, c.tower.pool, c.floor.layer, kSimDt, tick_of(c),
-                         &c.floor.noise, &world_of(c));
+    (void)encumbrance_step(c.floor.reg, c.tower.pool, c.floor.layer, kSimDt, tick_of(c),
+                           &c.floor.noise, &world_of(c));
 }
 
 void step_needs(Core& c) {
@@ -719,8 +710,7 @@ void step_loot_direct(Core& c) {
 }
 
 void step_drop_dead_hands(Core& c) {
-    c.floor.tally.handDrops =
-        drop_dead_hands(c.floor.reg, c.tower.pool, c.floor.stack, c.floor.layer);
+    (void)drop_dead_hands(c.floor.reg, c.tower.pool, c.floor.stack, c.floor.layer);
 }
 
 InputDeath input_death(Core& c) {
@@ -799,8 +789,7 @@ void step_equip_lamps(Core& c) {
 // соль потока населения: другое значение перебрасывает номера записей, облик и лист всех жителей
 constexpr std::uint32_t kPopSeedSalt = 0x51ed270bu;
 
-std::uint32_t design_plan_cast(Tower& t, const CondView& view, std::uint64_t shift) {
-    std::uint32_t cast = 0;
+void design_plan_cast(Tower& t, const CondView& view, std::uint64_t shift) {
     for (const DesignPlanRow& row : kDesignPlan) {
         if (row.planWhen == DesignWhen::At && calendar_shift(row.planTick) != shift) continue;
         for (const FloorClaimRow& fl : kFloorClaims) {
@@ -823,23 +812,22 @@ std::uint32_t design_plan_cast(Tower& t, const CondView& view, std::uint64_t shi
             r.what = row.planWhat;
             r.what.object.floor = r.floor;
             r.cell = hash2(h, 0x43454C4Cu) % static_cast<std::uint32_t>(kMacroCells);
-            if (t.chron.plan(r)) ++cast;
+            (void)t.chron.plan(r);
         }
     }
-    return cast;
 }
 
 void step_world_clock(Core& c) {
     Tower& t = c.tower;
-    FloorTally& ft = c.floor.tally;
     const std::uint64_t prev = t.passport.tick++;
     const std::uint64_t now = t.passport.tick;
-    ft.lotsCast = 0;
-    if (prev == 0)
-        ft.lotsCast = design_plan_cast(t, c.condView, 0) + design_plan_cast(t, c.condView, 1);
-    else if (calendar_shift_border(prev, now))
-        ft.lotsCast = design_plan_cast(t, c.condView, calendar_shift(now) + 1);
-    ft.planBegun = t.chron.plan_step(now);
+    if (prev == 0) {
+        design_plan_cast(t, c.condView, 0);
+        design_plan_cast(t, c.condView, 1);
+    } else if (calendar_shift_border(prev, now)) {
+        design_plan_cast(t, c.condView, calendar_shift(now) + 1);
+    }
+    (void)t.chron.plan_step(now);
     if (!calendar_macro_border(prev, t.passport.tick)) return;
     t.stats = t.sim.step_world(t.pool, t.passport.tick, t.params);
     macro_probe_print(t.pool, t.sim);

@@ -39,10 +39,6 @@ namespace giga::game {
 enum class PropId : std::uint16_t;
 struct CarveProposalQueue;
 
-// Fixed corpse inventory. 8 slots covers Boss (5 rolls @ 100%) plus a bundled
-// ammo pack when a firearm pays — still a pure POD array, no heap, no vector.
-inline constexpr std::size_t kMaxCorpseSlots = 8;
-
 struct Projectile {
     // for the kill feed; may already be dead
     Entity source = entt::null;
@@ -65,17 +61,6 @@ struct PlayerRanged {
 };
 
 bool gun_loaded(const Inventory& inv, ItemId gun);
-
-struct BoiTally {
-    std::uint32_t shots = 0;
-    std::uint32_t hits = 0;
-    std::uint32_t hitsMob = 0;
-    std::uint32_t hitsProp = 0;
-    std::uint32_t swings = 0;
-    std::int32_t dmg[kDamageChannels] = {};
-    std::int32_t blocked[kDamageChannels] = {};
-    std::uint32_t effects = 0;
-};
 
 // тик полем: команда чужого тика не исполняется — вселённое тело не наследует зажатый спуск
 struct HandTrigger {
@@ -125,7 +110,6 @@ struct LandCtx {
     ParticleBurstQueue* particles = nullptr;
     const GravityField* gravity = nullptr;
     std::uint64_t tick = kNoTick;
-    BoiTally* boi = nullptr;
     EventBus* bus = nullptr;
     vec3 at{0.0f, 0.0f, 0.0f};
     NoiseField* noise = nullptr;
@@ -153,7 +137,6 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              ParticleBurstQueue* particles = nullptr,
                              const GravityField* gravity = nullptr,
                              World* world = nullptr,
-                             BoiTally* boi = nullptr,
                              NoiseField* noise = nullptr,
                              CarveProposalQueue* carves = nullptr,
                              std::vector<std::uint32_t>* dirtyCells = nullptr);
@@ -232,13 +215,11 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                               CarveProposalQueue* carves = nullptr,
                               ParticleBurstQueue* particles = nullptr,
                               NoiseField* noise = nullptr,
-                              std::vector<std::uint32_t>* dirtyCells = nullptr,
-                              BoiTally* boi = nullptr);
+                              std::vector<std::uint32_t>* dirtyCells = nullptr);
 
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, LayerId layer,
                           float dt, std::uint64_t tick,
                           const GravityField* gravity = nullptr,
-                          BoiTally* boi = nullptr,
                           NoiseField* noise = nullptr);
 
 const MeleeDef& hand_melee(const Inventory* inv, const Equipped* eq, bool right);
@@ -264,7 +245,6 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                          CarveProposalQueue* carves = nullptr,
                          ParticleBurstQueue* particles = nullptr,
                          const GravityField* gravity = nullptr,
-                         BoiTally* boi = nullptr,
                          World* world = nullptr,
                          SwingLog* log = nullptr,
                          NoiseField* noise = nullptr,

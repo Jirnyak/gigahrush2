@@ -26,7 +26,6 @@ namespace giga {
 class InputState;
 namespace game {
 struct BarterOffer;
-struct BoiTally;
 class Chronicle;
 struct ConvState;
 struct Core;
@@ -90,7 +89,6 @@ struct SaveBridgeCtx {
     game::MacroStats& macroStats;
     game::FactionRelations& factionRel;
     game::RelationTick& relTick;
-    game::BoiTally& boiWindow;
     game::NoiseField& noiseField;
     game::Doors& doors;
     game::FloorRooms& floorRooms;
@@ -149,7 +147,6 @@ struct SaveBridgeCtx {
     std::uint32_t& playerDeaths;
     DeathScreenCause& lastPlayerDeathCause;
     std::int32_t& containerTake;
-    std::uint32_t& meleeHits;
     std::uint32_t& crowdDead;
     std::uint32_t& crafted;
     std::uint32_t& scrapped;

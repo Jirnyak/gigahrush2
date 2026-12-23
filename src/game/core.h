@@ -12,7 +12,6 @@
 #include "game/craft.h"
 #include "game/desire.h"
 #include "game/door.h"
-#include "game/encumbrance.h"
 #include "game/event_bus.h"
 #include "game/floor_place.h"
 #include "game/faction_relations.h"
@@ -90,14 +89,8 @@ struct InputDeath {
 struct AnomalyTally {
     std::uint32_t rows = 0;
     std::uint32_t running = 0;
-    std::uint32_t claimed = 0;
     std::uint32_t refused = 0;
     std::uint32_t atoms = 0;
-    std::uint32_t atomsRefused = 0;
-    std::uint32_t geometryCells = 0;
-    std::uint32_t matterCells = 0;
-    std::uint32_t spawned = 0;
-    std::uint32_t spawnRefused = 0;
 };
 
 struct FloorTally {
@@ -106,20 +99,13 @@ struct FloorTally {
     ServeTick serve{};
     GuideTick guide{};
     NeedsTick needs{};
-    EncumbranceTick encumbrance{};
     RelationTick relations{};
-    BoiTally boi{};
     SwingLog swings{};
     PinTally pins{};
     std::uint32_t doorsOpened = 0;
     std::uint32_t physicsBad = 0;
-    std::uint32_t handDrops = 0;
-    std::uint32_t meleeHits = 0;
-    std::uint32_t heardMobs = 0;
     std::uint32_t deaths = 0;
     std::uint32_t crowdDead = 0;
-    std::uint32_t lotsCast = 0;
-    std::uint32_t planBegun = 0;
     CarveTally carve{};
     AnomalyTally anomaly{};
     InputDeath inputDeath{};

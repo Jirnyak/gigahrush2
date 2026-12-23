@@ -98,7 +98,6 @@ struct HitSinks {
     ParticleBurstQueue* particles = nullptr;
     NoiseField* noise = nullptr;
     const GravityField* gravity = nullptr;
-    BoiTally* boi = nullptr;
     LayerId layer = kInvalidLayer;
 };
 
@@ -222,7 +221,6 @@ bool land_thing(Registry& reg, const HitSinks& s, Entity e, Entity owner, const 
         Entity burst = entt::null;
         const bool hit = prop_shot(reg, e, push, h.at, *s.bus, s.particles, seed, s.world,
                                    s.dirtyCells, &burst);
-        if (hit && s.boi != nullptr) ++s.boi->hitsProp;
         if (burst != entt::null) arm_now(reg, burst, source);
         return hit;
     }
@@ -264,10 +262,7 @@ static Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity ta
             tn != nullptr && npc_ref_current(pool, *tn) && pool.alive(tn->id);
         if (liveMob || liveNpc)
             for (const EffectId id : act_effects(action))
-                if (effect_apply(reg, target, id, c.tick)) {
-                    out.effects = true;
-                    if (c.boi != nullptr) ++c.boi->effects;
-                }
+                if (effect_apply(reg, target, id, c.tick)) out.effects = true;
     }
     const DamageChannel ch = kActionChannel[action];
     if (ch >= DamageChannel::Count) return out;
@@ -275,20 +270,7 @@ static Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity ta
                            0u, c.tick, c.noise, &c.at, c.part);
     if (!out.dmg.hit) return out;
     const bool flight = kActionDelivery[action] != ActDelivery::Contact;
-    if (c.boi != nullptr) {
-        const std::size_t i = static_cast<std::size_t>(ch);
-        c.boi->dmg[i] += out.dmg.applied;
-        c.boi->blocked[i] += out.dmg.blocked;
-    }
     if (source == entt::null || !reg.valid(source)) return out;
-    if (c.boi != nullptr && decider_of(reg, source) == Decider::Resident) {
-        if (!flight) {
-            ++c.boi->swings;
-        } else {
-            ++c.boi->hits;
-            if (reg.all_of<MobRef>(target)) ++c.boi->hitsMob;
-        }
-    }
     if (flight)
         if (PlayerRanged* pr = reg.try_get<PlayerRanged>(source)) ++pr->hits;
     if (out.dmg.lethal) {
@@ -336,7 +318,7 @@ Touch strike_touch(Registry& reg, NpcPool& pool, const HitSinks& s, const MacroG
             const std::int16_t raw =
                 wear_damage_scale(static_cast<std::int16_t>(std::min(scaled, 32767.0f)), cond);
             const Landing l = act_land(reg, pool, action, hit.owner, raw, self,
-                                       LandCtx{&grid, s.particles, s.gravity, tick, s.boi,
+                                       LandCtx{&grid, s.particles, s.gravity, tick,
                                                s.bus, at, s.noise, hit.part});
             impulse_at(reg, hit.owner, c.push, at);
             out.owner = hit.owner;
@@ -591,11 +573,11 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              LayerId layer, std::uint64_t tick,
                              ParticleBurstQueue* particles,
                              const GravityField* gravity,
-                             World* world, BoiTally* boi,
+                             World* world,
                              NoiseField* noise, CarveProposalQueue* carves,
                              std::vector<std::uint32_t>* dirtyCells) {
     const GravityFrame gf = steer_frame_of(gravity);
-    const HitSinks sinks{&bus, world, dirtyCells, carves, particles, noise, gravity, boi, layer};
+    const HitSinks sinks{&bus, world, dirtyCells, carves, particles, noise, gravity, layer};
     struct Swing {
         Entity mob;
         float kg;
@@ -1141,8 +1123,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                               CarveProposalQueue* carves,
                               ParticleBurstQueue* particles,
                               NoiseField* noise,
-                              std::vector<std::uint32_t>* dirtyCells,
-                              BoiTally* boi) {
+                              std::vector<std::uint32_t>* dirtyCells) {
     if (!stack.valid(layer)) return 0;
     const MacroGrid& grid = stack.layer(layer).grid();
 
@@ -1171,7 +1152,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
     resolved.clear();
 
     const HitSinks sinks{&bus, &stack.layer(layer), dirtyCells, carves, particles, noise,
-                         &stack.layer(layer).gravity(), boi, layer};
+                         &stack.layer(layer).gravity(), layer};
     for (auto e : reg.view<Projectile, Transform, Velocity>()) {
         Transform& tr = reg.get<Transform>(e);
         if (tr.layer != layer) continue;
@@ -1309,7 +1290,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
         } else if (alive && !living(reg, h.other)) {
             landed = land_thing(reg, sinks, h.seg, h.other, thing, c.push, h.source, seed);
         } else if (alive) {
-            const LandCtx land{&grid, particles, &stack.layer(layer).gravity(), tick, boi, &bus,
+            const LandCtx land{&grid, particles, &stack.layer(layer).gravity(), tick, &bus,
                                h.impactPos, noise, h.part};
             const Landing l = act_land(reg, pool, h.action, h.other, hp_of_energy(c.energy),
                                        h.source, land);
@@ -1390,7 +1371,7 @@ bool gun_loaded(const Inventory& inv, ItemId gun) {
 
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, LayerId layer,
                           float dt, std::uint64_t tick,
-                          const GravityField* gravity, BoiTally* boi,
+                          const GravityField* gravity,
                           NoiseField* noise) {
     const GravityFrame gf = steer_frame_of(gravity);
     struct Shot {
@@ -1527,7 +1508,6 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, L
 
             ++pr.shots;
             ++fired;
-            if (boi != nullptr && dec == Decider::Resident) ++boi->shots;
         }
     }
     // Фаза 2 — вид закрыт, рождать можно.
@@ -1642,14 +1622,14 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                          LayerId layer, std::uint64_t tick, const MacroGrid* grid,
                          CarveProposalQueue* carves,
                          ParticleBurstQueue* particles,
-                         const GravityField* gravity, BoiTally* boi,
+                         const GravityField* gravity,
                          World* world, SwingLog* log,
                          NoiseField* noise,
                          std::vector<std::uint32_t>* dirtyCells) {
     const GravityFrame gf = steer_frame_of(gravity);
     (void)reg.storage<Acting>();
     (void)reg.storage<Dead>();
-    const HitSinks sinks{bus, world, dirtyCells, carves, particles, noise, gravity, boi, layer};
+    const HitSinks sinks{bus, world, dirtyCells, carves, particles, noise, gravity, layer};
     std::uint32_t landed = 0;
     auto view = reg.view<const HandTrigger, const Transform, const Look>();
     for (auto self : view) {

@@ -437,7 +437,6 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
                         ctx.currentFloor);
     ctx.reg.clear();
     ctx.relTick = game::RelationTick{};
-    ctx.boiWindow = game::BoiTally{};
     ctx.bus.init();
     game::noise_clear(ctx.noiseField);
     stop_spatial_audio(ctx);
@@ -462,7 +461,6 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     ctx.pauseMenuReturnWanted = false;
     ctx.activeLayer = kInvalidLayer;
     ctx.containerTake = 0;
-    ctx.meleeHits = 0;
     ctx.crowdDead = 0;
     ctx.crafted = 0;
     ctx.scrapped = 0;
@@ -626,7 +624,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.playerDeaths = ctx.ledger.deathCount;
     ctx.lastPlayerDeathCause = DeathScreenCause::Unknown;
     ctx.containerTake = 0;
-    ctx.meleeHits = 0;
     ctx.crowdDead = 0;
     ctx.crafted = 0;
     ctx.scrapped = 0;

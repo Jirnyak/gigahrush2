@@ -132,7 +132,6 @@
 
 #include "render/gpu_timer.h"
 #include "render/gpu_light_grid.h"
-#include "core/prof.h"
 #include "core/table_guard.h"
 
 #include "render/gpu_cull_pass.h"
@@ -471,7 +470,6 @@ int main(int argc, char** argv) {
     game::MacroStats& macroStats = core.tower.stats;
     game::FactionRelations& factionRel = core.tower.factionRel;
     game::RelationTick& relTick = core.floor.tally.relations;
-    game::BoiTally& boiWindow = core.floor.tally.boi;
     game::EventBus& bus = core.floor.bus;
     std::uint64_t soundStatsAt = 0;
     game::Chronicle& chron = core.tower.chron;
@@ -533,8 +531,6 @@ int main(int argc, char** argv) {
     game::WorldPassport& passport = core.tower.passport;
     if (cli.hasWorldSeed) passport.seed = cli.worldSeed;
     std::uint64_t& simTick = passport.tick;
-    std::uint32_t& meleeHits = core.floor.tally.meleeHits;
-    std::uint32_t& heardMobs = core.floor.tally.heardMobs;
     game::SaveState runState;
     HudNotes hudNotes;
     game::NeedsTick& needs = core.floor.tally.needs;
@@ -626,7 +622,6 @@ int main(int argc, char** argv) {
         .macroStats = macroStats,
         .factionRel = factionRel,
         .relTick = relTick,
-        .boiWindow = boiWindow,
         .noiseField = noiseField,
         .doors = doors,
         .floorRooms = floorRooms,
@@ -679,7 +674,6 @@ int main(int argc, char** argv) {
         .playerDeaths = playerDeaths,
         .lastPlayerDeathCause = lastPlayerDeathCause,
         .containerTake = containerTake,
-        .meleeHits = meleeHits,
         .crowdDead = crowdDead,
         .crafted = crafted,
         .scrapped = scrapped,
@@ -1671,10 +1665,8 @@ int main(int argc, char** argv) {
                 .doors = doors,
                 .floorRooms = floorRooms,
                 .focus = g_focus,
-                .meleeHits = meleeHits,
                 .deaths = deaths,
                 .kills = kills,
-                .heardMobs = heardMobs,
                 .ledger = ledger,
                 .containerTake = containerTake,
                 .crafting = crafting,

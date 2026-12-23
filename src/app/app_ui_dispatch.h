@@ -108,10 +108,8 @@ struct GameUiDispatchCtx {
     game::Doors& doors;
     const game::FloorRooms& floorRooms;
     const game::Focus& focus;
-    std::uint32_t meleeHits = 0;
     std::uint32_t deaths = 0;
     std::uint32_t kills = 0;
-    std::uint32_t heardMobs = 0;
     const game::RunLedger& ledger;
     std::int32_t& containerTake;
     const game::CraftingState& crafting;
