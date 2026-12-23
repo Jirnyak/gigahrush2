@@ -1650,14 +1650,17 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
             const std::uint16_t swingCd =
                 static_cast<std::uint16_t>(cd > 65535u ? 65535u : (cd < 1u ? 1u : cd));
             if (grid == nullptr) continue;
+            const ItemId held =
+                (inv && selfEq) ? equipped_hand(*inv, *selfEq, right) : kInvalidItem;
+            const float struck =
+                grasp_kg(reg, self) + (held != kInvalidItem ? item_kg(held) : 0.0f);
             if (!act_start(act, wp->action,
                            ActCarrier{.lenMs = swingCd, .item = heldWeapon, .right = right},
                            tick, ActPurse{.carrier = tool, .bag = inv}))
                 continue;
             const Velocity* selfVel = reg.try_get<const Velocity>(self);
             const Touch t = strike_touch(
-                reg, pool, sinks, *grid, tick, self, eye, fwd, melee_reach(*wp),
-                heldWeapon != kInvalidItem ? item_kg(heldWeapon) : grasp_kg(reg, self),
+                reg, pool, sinks, *grid, tick, self, eye, fwd, melee_reach(*wp), struck,
                 fwd * proj_speed_mps(wp->speedDmps) + (selfVel != nullptr ? selfVel->v : vec3{}),
                 wp->action, weaponCond);
             if (t.landed) ++landed;
