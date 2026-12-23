@@ -30,15 +30,24 @@ inline void motor_push(vec3& v, const vec3& want, float accel, float h) {
     v += d2 > cap * cap ? dv * (cap / std::sqrt(d2)) : dv;
 }
 
-inline void motor_reach(vec3& x, vec3& v, const vec3& target, float accel, float vMax, float h) {
-    const vec3 gap = target - x;
-    motor_push(v, motor_want(gap, h, accel, vMax), accel, h);
-    if (dot(v, gap) * h >= dot(gap, gap)) {
-        x = target;
-        v = vec3{0.0f, 0.0f, 0.0f};
+inline vec3 turn_gap(const quat& from, const quat& to) {
+    quat dq = quat_mul(to, quat_conj(from));
+    if (dq.w < 0.0f) dq = quat{-dq.x, -dq.y, -dq.z, -dq.w};
+    const vec3 axis{dq.x, dq.y, dq.z};
+    const float sinHalf = length(axis);
+    return sinHalf > 1e-6f ? axis * (2.0f * std::atan2(sinHalf, dq.w) / sinHalf)
+                           : vec3{0.0f, 0.0f, 0.0f};
+}
+
+inline void motor_reach(quat& at, vec3& w, const quat& target, float accel, float vMax, float h) {
+    const vec3 gap = turn_gap(at, target);
+    motor_push(w, motor_want(gap, h, accel, vMax), accel, h);
+    if (dot(w, gap) * h >= dot(gap, gap)) {
+        at = target;
+        w = vec3{0.0f, 0.0f, 0.0f};
         return;
     }
-    x += v * h;
+    at = quat_integrate(at, w, h);
 }
 
 void anchor_attach(Registry& reg, Entity e, Entity to, std::uint8_t node, const Frame& local,

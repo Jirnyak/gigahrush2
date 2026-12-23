@@ -97,6 +97,18 @@ std::uint8_t form_sockets(const FormDef& def) {
     return n < kMaxFormSockets ? n : static_cast<std::uint8_t>(kMaxFormSockets);
 }
 
+struct JointAngles {
+    float pitch[kMaxFormSegs]{};
+    float yaw[kMaxFormSegs]{};
+};
+
+quat pitch_turn(float a) { return {0.0f, std::sin(0.5f * a), 0.0f, std::cos(0.5f * a)}; }
+
+quat angles_turn(float pitch, float yaw) {
+    if (pitch == 0.0f && yaw == 0.0f) return quat{};
+    return yaw != 0.0f ? quat_mul(quat_about_z(yaw), pitch_turn(pitch)) : pitch_turn(pitch);
+}
+
 inline constexpr std::uint8_t kNoAim = 0xFFu;
 
 bool seg_matches(const FormSegDef& sd, FormRole driver, std::uint8_t socket,
@@ -148,8 +160,13 @@ vec3 part_half(const FormSegDef& sd, BodyScale s) {
     return vec3{sd.sx * s.W, sd.sy * s.W, sd.sz * s.H};
 }
 
+// Голова смотрит по взгляду тела: наклон корпуса двигает шею, но не уводит взгляд
+const quat& joint_axes(const FormSegDef& sd, const quat& body, const quat& parent) {
+    return sd.partRole == FormRole::Sense ? body : parent;
+}
+
 std::uint16_t assemble_form_pose(FormId form, BodyScale s, const BodyFrame& f, vec3 rootPos,
-                                 const GaitState& g, const JointAngles& ja, float lookPitch,
+                                 const GaitState& g, const quat* at, float lookPitch,
                                  PartPose* out) {
     const FormDef& def = form_def(form);
     const quat qBody = body_frame_quat(f);
@@ -164,22 +181,14 @@ std::uint16_t assemble_form_pose(FormId form, BodyScale s, const BodyFrame& f, v
                     f.up * (sd.oz * s.H);
             continue;
         }
-        const float pitch = ja.pitch[i] + (sd.partRole == FormRole::Support ? seg_side(sd) * swing : 0.0f);
-        const float yaw = ja.yaw[i];
-        quat local{0.0f, std::sin(0.5f * pitch), 0.0f, std::cos(0.5f * pitch)};
-        if (yaw != 0.0f) {
-            const quat qYaw{0.0f, 0.0f, std::sin(0.5f * yaw),
-                            std::cos(0.5f * yaw)};
-            local = quat_mul(qYaw, local);
-        }
         const PartPose& par = out[sd.parent];
         const PartJoint pj = form_part_joint(form, s, i);
-        p.q = quat_normalize(quat_mul(par.q, local));
-        // Голова смотрит по взгляду тела: наклон корпуса двигает шею, но не уводит взгляд
-        if (sd.partRole == FormRole::Sense) {
-            const float nod = 0.5f * (ja.pitch[i] - lookPitch);
-            p.q = quat_normalize(quat_mul(qBody, quat{0.0f, std::sin(nod), 0.0f, std::cos(nod)}));
-        }
+        const float over = sd.partRole == FormRole::Sense     ? -lookPitch
+                           : sd.partRole == FormRole::Support ? seg_side(sd) * swing
+                                                              : 0.0f;
+        p.q = quat_mul(joint_axes(sd, qBody, par.q), at[i]);
+        if (over != 0.0f) p.q = quat_mul(p.q, pitch_turn(over));
+        p.q = quat_normalize(p.q);
         const vec3 joint = par.pos + quat_rotate(par.q, pj.inParent);
         p.pos = joint - quat_rotate(p.q, pj.inPart);
     }
@@ -187,7 +196,7 @@ std::uint16_t assemble_form_pose(FormId form, BodyScale s, const BodyFrame& f, v
 }
 
 void aim_seg(FormId form, BodyScale s, const PartPose* pose, std::uint16_t i, std::uint8_t t,
-             JointAngles& out) {
+             quat& out) {
     const FormSegDef& sd = kFormSegs[form_def(form).first + i];
     const PartPose& par = pose[sd.parent];
     const PartJoint pj = form_part_joint(form, s, i);
@@ -206,10 +215,10 @@ void aim_seg(FormId form, BodyScale s, const PartPose* pose, std::uint16_t i, st
     const float c = std::cos(pitch);
     const float sn = std::sin(pitch);
     const vec3 v{a.x * c + a.z * sn, a.y, a.z * c - a.x * sn};
-    out.pitch[i] = pitch;
-    out.yaw[i] = v.x * v.x + v.y * v.y > 1e-8f && d.x * d.x + d.y * d.y > 1e-8f
-                     ? std::remainder(std::atan2(d.y, d.x) - std::atan2(v.y, v.x), kPoseTwoPi)
-                     : 0.0f;
+    const float yaw = v.x * v.x + v.y * v.y > 1e-8f && d.x * d.x + d.y * d.y > 1e-8f
+                          ? std::remainder(std::atan2(d.y, d.x) - std::atan2(v.y, v.x), kPoseTwoPi)
+                          : 0.0f;
+    out = angles_turn(pitch, yaw);
 }
 
 }
@@ -269,11 +278,11 @@ const PoseDef& action_pose_def(ActionId id) {
 }
 
 void form_pose_targets(FormId form, BodyScale bs, const GaitState& g, const ActingPoseState& act,
-                       JointAngles& out) {
+                       quat* out) {
     const FormDef& fd = form_def(form);
     const std::uint8_t sockets = form_sockets(fd);
     const std::uint32_t every = (1u << sockets) - 1u;
-    out = JointAngles{};
+    JointAngles ja;
     std::uint8_t aim[kMaxFormSegs];
     for (std::uint8_t& a : aim) a = kNoAim;
     std::uint32_t posed = 0;
@@ -284,37 +293,37 @@ void form_pose_targets(FormId form, BodyScale bs, const GaitState& g, const Acti
     for (std::uint8_t s = 0; s < sockets; ++s)
         if (act.hold[s] != nullptr)
             holdLaid[s] = lay_pose(fd, sockets, *act.hold[s], 0u, s, (every & ~held) | (1u << s),
-                                   act.lookPitch, out, aim, posed);
+                                   act.lookPitch, ja, aim, posed);
     if (act.body.active) {
         std::uint8_t holder = 0;
         while (holder < sockets && (held & (1u << holder)) == 0u) ++holder;
         lay_pose(fd, sockets, action_pose_def(act.body.action), act.body.phaseE3,
-                 holder < sockets ? holder : std::uint8_t{0}, every, act.lookPitch, out, aim, posed);
+                 holder < sockets ? holder : std::uint8_t{0}, every, act.lookPitch, ja, aim, posed);
     }
     for (std::uint8_t s = 0; s < sockets; ++s)
         if (act.hand[s].active)
             lay_pose(fd, sockets, action_pose_def(act.hand[s].action), act.hand[s].phaseE3, s,
-                     (1u << s) | holdLaid[s], act.lookPitch, out, aim, posed);
+                     (1u << s) | holdLaid[s], act.lookPitch, ja, aim, posed);
     const float swing = gait_swing(form, g);
     const float standBlend = std::fmax(0.0f, 1.0f - clamp01(finite_or_zero(g.amp)));
     for (std::uint16_t i = 0; i < fd.count; ++i) {
         const FormSegDef& sd = kFormSegs[fd.first + i];
-        if (sd.parent == kFormNoParent) continue;
         if (sd.partRole == FormRole::Support)
-            out.pitch[i] *= standBlend;
+            ja.pitch[i] *= standBlend;
         else if (sd.partRole == FormRole::Grasp && (posed & (1u << i)) == 0u)
-            out.pitch[i] = -seg_side(sd) * swing;
+            ja.pitch[i] = -seg_side(sd) * swing;
+        out[i] = angles_turn(ja.pitch[i], ja.yaw[i]);
     }
     for (std::uint16_t i = 0; i < fd.count; ++i) {
         if (aim[i] == kNoAim) continue;
         PartPose pose[kMaxFormSegs];
         assemble_form_pose(form, bs, BodyFrame{}, vec3{0.0f, 0.0f, 0.0f}, g, out, act.lookPitch, pose);
-        aim_seg(form, bs, pose, i, aim[i], out);
+        aim_seg(form, bs, pose, i, aim[i], out[i]);
     }
 }
 
 std::uint16_t form_drive_pose(FormId form, BodyScale s, const BodyFrame& f, vec3 rootPos,
-                              const GaitState& g, const JointAngles& at, float lookPitch,
+                              const GaitState& g, const quat* at, float lookPitch,
                               PartPose* out) {
     return assemble_form_pose(form, s, f, rootPos, g, at, lookPitch, out);
 }
@@ -322,7 +331,7 @@ std::uint16_t form_drive_pose(FormId form, BodyScale s, const BodyFrame& f, vec3
 static std::uint16_t form_action_pose(FormId form, BodyScale s, const BodyFrame& f,
                                       vec3 rootPos, const GaitState& g,
                                       const ActingPoseState& act, PartPose* out) {
-    JointAngles target;
+    quat target[kMaxFormSegs];
     form_pose_targets(form, s, g, act, target);
     return assemble_form_pose(form, s, f, rootPos, g, target, act.lookPitch, out);
 }
@@ -353,12 +362,12 @@ static void live_states(const Registry& reg, Entity e, const FormBodyRow& body, 
         const PartJoint pj = form_part_joint(body.form, body.scale, i);
         const vec3 toJoint = quat_rotate(par.q, pj.inParent);
         const vec3 toPart = quat_rotate(st.q, pj.inPart) * -1.0f;
-        const float pitch = (driven ? drive->rate.pitch[i] : 0.0f) +
-                            (sd.partRole == FormRole::Support ? seg_side(sd) * swing : 0.0f);
-        const float yaw = driven ? drive->rate.yaw[i] : 0.0f;
         // Место — по суставам, а не из показа: показ отстаёт на тик и мог быть собран в другом росте
         st.pos = wrap_pos(par.pos + toJoint + toPart, kWorldExtent);
-        st.w = par.w + quat_rotate(par.q, vec3{0.0f, 0.0f, yaw}) + quat_rotate(st.q, vec3{0.0f, pitch, 0.0f});
+        st.w = par.w;
+        if (driven) st.w += quat_rotate(joint_axes(sd, out[0].q, par.q), drive->rate[i]);
+        if (sd.partRole == FormRole::Support)
+            st.w += quat_rotate(st.q, vec3{0.0f, seg_side(sd) * swing, 0.0f});
         st.v = par.v + cross(par.w, toJoint) + cross(st.w, toPart);
     }
 }

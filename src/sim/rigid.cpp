@@ -242,15 +242,10 @@ void motor_drive(const Anchor& a, const Transform& tr, vec3 carrierV, float left
                carrierV + motor_want(wrap_delta3(tr.pos, a.at.pos, kWorldExtent), left, accel,
                                      kMotorSpeedMps),
                accel, h);
-    quat dq = quat_mul(a.at.q, quat_conj(tr.q));
-    if (dq.w < 0.0f) dq = quat{-dq.x, -dq.y, -dq.z, -dq.w};
-    const vec3 axis{dq.x, dq.y, dq.z};
-    const float sinHalf = length(axis);
     const float spinAccel = a.force * rb.radius * rb.invInertia;
-    const vec3 turn = sinHalf > 1e-6f
-                          ? axis * (2.0f * std::atan2(sinHalf, dq.w) / sinHalf)
-                          : vec3{0.0f, 0.0f, 0.0f};
-    motor_push(rb.w, motor_want(turn, left, spinAccel, kMotorSpeedMps / rb.radius), spinAccel, h);
+    motor_push(rb.w,
+               motor_want(turn_gap(tr.q, a.at.q), left, spinAccel, kMotorSpeedMps / rb.radius),
+               spinAccel, h);
 }
 
 }

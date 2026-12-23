@@ -1,5 +1,6 @@
 #include "game/body_pose_step.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "core/wrap.h"
@@ -148,14 +149,14 @@ void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entit
     PartPose pose[kMaxFormSegs];
     const FormDef& def = form_def(form);
     const PoseDrive* drive = reg.try_get<const PoseDrive>(e);
-    JointAngles angles{};
-    if (drive != nullptr && drive->count == def.count) {
-        angles = drive->at;
-    } else {
-        form_pose_targets(form, in.scale, in.gait, in.act, angles);
-    }
+    quat target[kMaxFormSegs];
+    const quat* at = target;
+    if (drive != nullptr && drive->count == def.count)
+        at = drive->at;
+    else
+        form_pose_targets(form, in.scale, in.gait, in.act, target);
     const std::uint16_t n =
-        form_drive_pose(form, in.scale, in.frame, tr.pos, in.gait, angles,
+        form_drive_pose(form, in.scale, in.frame, tr.pos, in.gait, at,
                         in.act.lookPitch, pose);
     BodyParts& bp = reg.get_or_emplace<BodyParts>(e);
     std::uint16_t silFirst = kMeshNone;
@@ -202,12 +203,9 @@ void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entit
 }
 
 
-bool drive_still(const PoseDrive& d, const JointAngles& target) {
-    for (std::uint8_t i = 0; i < d.count; ++i)
-        if (d.at.pitch[i] != target.pitch[i] || d.at.yaw[i] != target.yaw[i] ||
-            d.rate.pitch[i] != 0.0f || d.rate.yaw[i] != 0.0f)
-            return false;
-    return true;
+bool joint_still(const quat& at, const vec3& rate, const quat& target) {
+    return at.x == target.x && at.y == target.y && at.z == target.z && at.w == target.w &&
+           rate.x == 0.0f && rate.y == 0.0f && rate.z == 0.0f;
 }
 
 }
@@ -226,16 +224,19 @@ PoseDriveTick pose_drive_step(Registry& reg, const NpcPool& pool, const LevelSta
         const FormDef& def = form_def(form);
         PoseInput in;
         pose_input(reg, pool, gf, e, form, view.get<const AABB>(e).half, tick, in);
-        JointAngles target;
+        quat target[kMaxFormSegs];
         form_pose_targets(form, in.scale, in.gait, in.act, target);
         PoseDrive& d = reg.get_or_emplace<PoseDrive>(e);
         if (d.count != def.count) {
-            d.at = target;
-            d.rate = JointAngles{};
+            d = PoseDrive{};
+            std::copy_n(target, def.count, d.at);
             d.count = static_cast<std::uint8_t>(def.count);
             continue;
         }
-        if (drive_still(d, target)) continue;
+        std::uint32_t moving = 0;
+        for (std::uint16_t i = 0; i < def.count; ++i)
+            if (!joint_still(d.at[i], d.rate[i], target[i])) moving |= 1u << i;
+        if (moving == 0u) continue;
         ++out.driven;
         const float force = body_carry_force(reg, e, tick);
         const Mass* mass = reg.try_get<const Mass>(e);
@@ -248,26 +249,18 @@ PoseDriveTick pose_drive_step(Registry& reg, const NpcPool& pool, const LevelSta
                 socketKg[socket] += 0.001f * static_cast<float>(item_def(in.held[r]).massG);
         }
         for (std::uint16_t i = 0; i < def.count; ++i) {
+            if ((moving & (1u << i)) == 0u) continue;
             const FormSegDef& sd = kFormSegs[def.first + i];
             const float lever = 2.0f * length(form_part_joint(form, in.scale, i).inPart);
             const float held = sd.socket < kMaxFormSockets ? socketKg[sd.socket] : 0.0f;
             const float inertiaOverLever = lever * (bodyKg * sd.massFrac / 3.0f + held);
             if (!(force > 0.0f) || !(inertiaOverLever > 0.0f)) {
-                d.at.pitch[i] = target.pitch[i];
-                d.at.yaw[i] = target.yaw[i];
-                d.rate.pitch[i] = 0.0f;
-                d.rate.yaw[i] = 0.0f;
+                d.at[i] = target[i];
+                d.rate[i] = vec3{0.0f, 0.0f, 0.0f};
                 continue;
             }
             const float accel = force / inertiaOverLever;
-            const float vMax = kMotorSpeedMps / lever;
-            vec3 at{d.at.pitch[i], d.at.yaw[i], 0.0f};
-            vec3 rate{d.rate.pitch[i], d.rate.yaw[i], 0.0f};
-            motor_reach(at, rate, vec3{target.pitch[i], target.yaw[i], 0.0f}, accel, vMax, dt);
-            d.at.pitch[i] = at.x;
-            d.at.yaw[i] = at.y;
-            d.rate.pitch[i] = rate.x;
-            d.rate.yaw[i] = rate.y;
+            motor_reach(d.at[i], d.rate[i], target[i], accel, kMotorSpeedMps / lever, dt);
         }
     }
     return out;

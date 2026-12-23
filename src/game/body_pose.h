@@ -85,22 +85,18 @@ const PoseDef& action_pose_def(ActionId id);
 const PoseDef& verb_pose_def(VerbId v);
 const PoseDef& carry_pose_def(PoseId p);
 
-struct JointAngles {
-    float pitch[kMaxFormSegs]{};
-    float yaw[kMaxFormSegs]{};
-};
-
 void form_pose_targets(FormId form, BodyScale s, const GaitState& g, const ActingPoseState& act,
-                       JointAngles& out);
+                       quat* out);
 
 struct PoseDrive {
-    JointAngles at;
-    JointAngles rate;
+    // Оси at и rate — joint_axes: у головы тела, у прочих родителя; толчок в осях мира лёг бы в чужую ось
+    quat at[kMaxFormSegs]{};
+    vec3 rate[kMaxFormSegs]{};
     std::uint8_t count = 0;
 };
 
 std::uint16_t form_drive_pose(FormId form, BodyScale s, const BodyFrame& f, vec3 rootPos,
-                              const GaitState& g, const JointAngles& at, float lookPitch,
+                              const GaitState& g, const quat* at, float lookPitch,
                               PartPose* out);
 
 struct Gait {
