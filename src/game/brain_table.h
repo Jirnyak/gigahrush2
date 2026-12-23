@@ -63,6 +63,7 @@ inline constexpr BrainShareRow kBrainShares[] = {
     /* party,,citizens */ {5, kShareAnyFloor, 0, 1},
     /* bandits,,citizens */ {6, kShareAnyFloor, 0, 1},
     /* own,,citizens */ {7, kShareAnyFloor, 0, 1},
+    /* beast,,beast */ {8, kShareAnyFloor, 6, 1},
 };
 
 } // namespace giga::game

@@ -471,6 +471,7 @@ static std::uint32_t row_table_fingerprint() {
     for (std::size_t i = 0; i < kAnomalyCount; ++i) h = fnv1a_cstr(h, kAnomalies[i].id);
     for (std::size_t i = 0; i < kProgramCount; ++i) h = fnv1a_cstr(h, kProgramIds[i]);
     for (std::size_t i = 0; i < kBrainCount; ++i) h = fnv1a_cstr(h, kBrainIds[i]);
+    for (std::uint16_t i = 0; i < kFactionCount; ++i) h = fnv1a_cstr(h, faction_token(i));
     return h ^ look_rows_fingerprint();
 }
 
@@ -506,7 +507,7 @@ const char* save_error_text(SaveError e) {
         case SaveError::SizeMismatch:      return "save header contradicts its payload";
         case SaveError::BadChecksum:       return "save file is corrupt";
         case SaveError::ModuleChanged:     return "floor module changed since this snapshot";
-        case SaveError::RowTableChanged:   return "data/{effects,perks,quests,craft_axes,actions,verbs,anomalies,programs}.csv or assets/models/looks.csv rows changed";
+        case SaveError::RowTableChanged:   return "data/{effects,perks,quests,craft_axes,actions,verbs,anomalies,programs,brains,factions}.csv or assets/models/looks.csv rows changed";
         case SaveError::FloorTableChanged: return "data/{materials,props,interactables,lights,containers,floors,prop_forms,silhouettes,items,mobs,effects}.csv or assets/models/looks.csv rows changed";
         default:                           return "unknown save error";
     }
@@ -522,10 +523,10 @@ static_assert(kFastTravelWire == 32);
 // The wire size and the runtime footprint of the unlock set must not drift apart:
 // widening kFloorSlots changes the struct and would silently change the format.
 static_assert(FastTravelState::wire_bytes() == kFastTravelWire);
-static_assert(kFactionWire == 64);
+static_assert(kFactionWire == 81);
 static_assert(kSaveHeaderWire + kSaveFixedWire + kFactionWire ==
-              // 72 + 60 + 64
-              196 + kCraftingWire);
+              // 72 + 60 + 81
+              213 + kCraftingWire);
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 

@@ -35,3 +35,12 @@ party,own,25
 bandits,bandits,100
 bandits,own,-25
 own,own,100
+citizens,beast,-80
+liquidators,beast,-80
+cultists,beast,50
+scientists,beast,-80
+wild,beast,-60
+party,beast,-80
+bandits,beast,-80
+own,beast,-100
+beast,beast,100
