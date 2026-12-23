@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <utility>
 #include <vector>
 
@@ -356,6 +357,58 @@ Entity ca_try_stand_prop(Registry& reg, const World& world, LayerId layer,
     return e;
 }
 
+bool ca_put_door_switch(Registry& reg, const World& world, LayerId layer,
+                        std::vector<std::uint64_t>& occupied, const Doorway& dw,
+                        int upAxis, int side, std::uint32_t group, int number,
+                        std::uint32_t seed) {
+    if (dw.axis == upAxis) return false;
+    const int tanAxis = 3 - dw.axis - upAxis;
+    constexpr PropId kSwitch = PropId::LiftButton;
+    constexpr float kHandM = 1.2f;
+    const float depthM = static_cast<float>(prop_def(kSwitch).sizeYMm) * 0.001f;
+    // проём бывает шире полотна: с одного бока вместо стены воздух
+    for (int along : {+1, -1}) {
+        int wall[3] = {dw.cx, dw.cy, dw.cz};
+        wall[tanAxis] = wrap_macro(wall[tanAxis] + along);
+        const Entity e = ca_place_wall_fixture(
+            reg, world, layer, wall[0], wall[1], wall[2],
+            anchor_face_pack(dw.axis, side), kSwitch, depthM,
+            kHandM - 0.5f * kCellSize, kCaCrateNone, number, seed);
+        if (e == entt::null) continue;
+        attach_prop_interact(reg, e, interact_row("door_switch"), group);
+        int air[3] = {wall[0], wall[1], wall[2]};
+        air[dw.axis] += side;
+        ca_bit_set(occupied, ca_ci(air[0], air[1], air[2]));
+        return true;
+    }
+    return false;
+}
+
+std::uint32_t ca_place_door_switches(const FloorPlaceCtx& ctx, int upAxis,
+                                     std::vector<std::uint64_t>& occupied) {
+    std::vector<Doorway> doorways;
+    cantina_doorways(ctx.number, ctx.seed, doorways);
+    std::vector<std::size_t> missed;
+    std::uint32_t put = 0u;
+    for (std::size_t i = 0; i < doorways.size(); ++i) {
+        if (doorways[i].leaf.empty()) continue;
+        for (int side : {+1, -1}) {
+            if (ca_put_door_switch(ctx.reg, ctx.world, ctx.layer, occupied,
+                                   doorways[i], upAxis, side,
+                                   static_cast<std::uint32_t>(i), ctx.number,
+                                   ctx.seed))
+                ++put;
+            else
+                missed.push_back(i);
+        }
+    }
+    std::fprintf(stderr, "[cantina] door switches: %u placed, %zu missed", put,
+                 missed.size());
+    for (const std::size_t i : missed) std::fprintf(stderr, " #%zu", i);
+    std::fprintf(stderr, "\n");
+    return put;
+}
+
 struct CaFurnSpec {
     PropId prop;
     InteractId interact;
@@ -473,7 +526,8 @@ std::uint32_t cantina_place(const FloorPlaceCtx& ctx) {
 
     std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
     constexpr float kHalfPi = 1.5707963267948966f;
-    std::uint32_t placed = 0u;
+    // до мебели: клетка перед кнопкой помечается занятой
+    std::uint32_t placed = ca_place_door_switches(ctx, gf.axis, occupied);
 
     const LightId lDrl = light_row("drl_fluorescent");
     const LightId lBulb = light_row("bare_bulb");

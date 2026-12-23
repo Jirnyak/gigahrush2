@@ -729,6 +729,109 @@ inline std::uint32_t kh_ci(int x, int y, int z) {
         macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z)));
 }
 
+// 1,0–1,25 м над полом: середина субвокселя — высота руки
+constexpr int kKhHandAtom = 4;
+
+Entity kh_put_switch(Registry& reg, const World& world, LayerId layer,
+                     const GravityFrame& gf, const int (&wall)[3], int beyondAxis,
+                     int beyondDir, std::uint8_t outFace, std::uint8_t holdFace) {
+    constexpr int kAtoms = kMacroDim * kSubDim;
+    const int at[3] = {wrapi(wall[0], kAtoms), wrapi(wall[1], kAtoms), wrapi(wall[2], kAtoms)};
+    const auto solid = [&](int axis, int step) {
+        int a[3] = {at[0], at[1], at[2]};
+        a[axis] = wrapi(a[axis] + step, kAtoms);
+        return kh_sub_solid(world.grid(), a[0] / kSubDim, a[1] / kSubDim, a[2] / kSubDim,
+                            a[0] % kSubDim, a[1] % kSubDim, a[2] % kSubDim);
+    };
+    const int axis = anchor_face_axis(outFace);
+    const int dir = anchor_face_dir(outFace);
+    if (!solid(axis, 0) || solid(axis, dir) || !solid(beyondAxis, beyondDir)) return entt::null;
+    SubVoxelAnchor anchor;
+    anchor.cx = at[0] / kSubDim;
+    anchor.cy = at[1] / kSubDim;
+    anchor.cz = at[2] / kSubDim;
+    anchor.subX = static_cast<std::uint8_t>(at[0] % kSubDim);
+    anchor.subY = static_cast<std::uint8_t>(at[1] % kSubDim);
+    anchor.subZ = static_cast<std::uint8_t>(at[2] % kSubDim);
+    anchor.face = holdFace;
+    if (!anchor_alive(world, anchor)) return entt::null;
+    const float thick = static_cast<float>(prop_def(PropId::LiftButton).sizeYMm) * 0.001f;
+    vec3 pos{(static_cast<float>(at[0]) + 0.5f) * kVoxelSize,
+             (static_cast<float>(at[1]) + 0.5f) * kVoxelSize,
+             (static_cast<float>(at[2]) + 0.5f) * kVoxelSize};
+    vec_axis(pos, axis) +=
+        static_cast<float>(dir) * (0.5f * kVoxelSize + 0.5f * thick + 0.02f);
+    vec3 up{};
+    vec_axis(up, gf.axis) = static_cast<float>(gf.upSign);
+    vec3 back{};
+    vec_axis(back, axis) = static_cast<float>(-dir);
+    return put_prop(reg, layer, PropId::LiftButton, anchor, pos,
+                    quat_from_basis(cross(back, up), back, up));
+}
+
+Entity kh_put_door_switch(Registry& reg, const World& world, LayerId layer,
+                          const GravityFrame& gf, const Doorway& dw, int side) {
+    const int axis = dw.axis;
+    if (axis == gf.axis) return entt::null;
+    const int tan = 3 - axis - gf.axis;
+    int lo = kSubDim, hi = -1;
+    for (int z = 0; z < kSubDim; ++z)
+        for (int y = 0; y < kSubDim; ++y)
+            for (int x = 0; x < kSubDim; ++x) {
+                if (!dw.leaf.test(sub_bit(x, y, z))) continue;
+                const int l = axis == 0 ? x : axis == 1 ? y : z;
+                lo = std::min(lo, l);
+                hi = std::max(hi, l);
+            }
+    if (hi < 0) return entt::null;
+    int base[3] = {dw.cx * kSubDim, dw.cy * kSubDim, dw.cz * kSubDim};
+    base[gf.axis] += gf.upSign > 0 ? kKhHandAtom : kSubDim - 1 - kKhHandAtom;
+    base[axis] += side > 0 ? hi : lo;
+    const std::uint8_t outFace = anchor_face_pack(axis, side);
+    for (int out : {-1, +1}) {
+        int jamb[3] = {base[0], base[1], base[2]};
+        jamb[tan] += out < 0 ? 0 : kSubDim - 1;
+        const Entity e =
+            kh_put_switch(reg, world, layer, gf, jamb, tan, out, outFace, outFace);
+        if (e != entt::null) return e;
+    }
+    // Опора вдоль вертикали: поперёк или вдоль прохода столбец якоря задел бы другую стену кладовки
+    const std::uint8_t holdFace = anchor_face_pack(gf.axis, -gf.upSign);
+    for (int out : {-1, +1}) {
+        int wall[3] = {base[0], base[1], base[2]};
+        wall[axis] += 2 * side;
+        wall[tan] += out < 0 ? 0 : kSubDim - 1;
+        const Entity e = kh_put_switch(reg, world, layer, gf, wall, axis, side,
+                                       anchor_face_pack(tan, -out), holdFace);
+        if (e != entt::null) return e;
+    }
+    return entt::null;
+}
+
+std::uint32_t kh_place_door_switches(const FloorPlaceCtx& ctx) {
+    std::vector<Doorway> ways;
+    khrushi_doorways(ctx.number, ctx.seed, ways);
+    const GravityFrame gf = steer_frame_of(&ctx.world.gravity());
+    std::uint32_t put = 0u, missed = 0u;
+    for (std::size_t i = 0; i < ways.size(); ++i) {
+        if (ways[i].leaf.empty()) continue;
+        for (int side : {-1, +1}) {
+            const Entity e =
+                kh_put_door_switch(ctx.reg, ctx.world, ctx.layer, gf, ways[i], side);
+            if (e == entt::null) {
+                ++missed;
+                continue;
+            }
+            attach_prop_interact(ctx.reg, e, interact_row("door_switch"),
+                                 static_cast<std::uint32_t>(i));
+            ++put;
+        }
+    }
+    std::fprintf(stderr, "[khrushi] кнопки дверей: проёмов %zu, поставлено %u, не встало %u\n",
+                 ways.size(), put, missed);
+    return put;
+}
+
 }
 
 std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
@@ -2021,6 +2124,7 @@ std::uint32_t khrushi_place(const FloorPlaceCtx& ctx) {
         }
         if (roomPlaced == 0u) ++noSpot;
     }
+    count += kh_place_door_switches(ctx);
     std::printf("[khrushi] мебель: %u вещей из %u заказанных, зон %zu, из них без места %u; "
                 "ламп комнат %u (погашено %u); ящиков %u\n",
                 furnished, wanted, ctx.rooms.size(), noSpot, roomLamps, burntLamps, crates);

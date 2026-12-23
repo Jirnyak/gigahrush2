@@ -21,7 +21,7 @@ inline constexpr GravityRegime kCantinaGravity = GravityRegime::NegZ;
 inline constexpr int kCantinaGroundCoord = 3;
 
 
-inline constexpr std::uint32_t kCantinaGenVersion = 10;
+inline constexpr std::uint32_t kCantinaGenVersion = 11;
 
 struct CantinaRect {
     int x0, y0, x1, y1;
