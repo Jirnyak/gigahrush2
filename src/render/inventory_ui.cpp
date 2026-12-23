@@ -51,13 +51,8 @@ void format_mass(std::uint32_t massG, char* out, std::size_t cap) {
     }
 }
 
-bool is_discharged_gun(ItemId id, std::uint16_t rawCharge) {
-    return game::item_charge_capacity(id) && game::charge_of(id, rawCharge) == 0u;
-}
-
-bool is_broken_gear(const ItemSlot& s) {
-    return game::item_durability(s.item) > 0u &&
-           !game::item_charge_capacity(s.item) && game::charge_of(s) == 0u;
+bool is_empty_item(const ItemSlot& s) {
+    return game::item_valid(s.item) && s.count != 0 && !game::item_serves(s);
 }
 
 const char* equip_slot_label(const game::Equipped* eq, int invSlot,
@@ -761,13 +756,8 @@ void draw_item_ttx(const ItemSlot& s, const game::Inventory& ownInv,
                         crt::kText, "Урон: %u | Темп: %.2f с | Пуля: %.0f м/с", pelletHp, cdSec,
                         spd);
             }
-            const std::uint16_t mag = game::charge_of(s);
             const double reloadSec = static_cast<double>(game::item_use_ms(id)) * 0.001;
-            ImGui::TextColored(mag == 0u ? crt::kAmber : crt::kPhosphor,
-                               "Магазин: %u/%u%s | Перезарядка: %.1f с",
-                               static_cast<unsigned>(mag),
-                               static_cast<unsigned>(r->magazine),
-                               mag == 0u ? " [РАЗРЯЖЕНО]" : "", reloadSec);
+            ImGui::TextColored(crt::kText, "Перезарядка: %.1f с", reloadSec);
             if (const ItemId fill = game::item_charge_fill(id); game::item_valid(fill)) {
                 const std::int64_t inBag =
                     game::inventory_count_of_row(ownInv, fill);
@@ -951,21 +941,13 @@ void draw_item_ttx(const ItemSlot& s, const game::Inventory& ownInv,
         }
     }
 
-    if (game::item_durability(id) > 0u && !game::item_charge_capacity(id)) {
-        const std::uint8_t w = game::wear255(id, s.charge);
-        const std::uint16_t cur = game::charge_of(s);
-        const std::uint16_t mx = game::item_charge_max(id);
-        const unsigned pct = (static_cast<unsigned>(w) * 100u + 127u) / 255u;
-        const ImVec4 col = (cur == 0u || w < 64u) ? crt::kDanger
-                           : (w < 128u)           ? crt::kAmber
-                                                  : crt::kPhosphorDim;
-        if (cur == 0u)
-            ImGui::TextColored(col, "Состояние: СЛОМАНО (0/%u)",
-                               static_cast<unsigned>(mx));
+    if (const std::uint16_t mx = game::item_charge_max(id); mx > 0u) {
+        if (is_empty_item(s))
+            ImGui::TextColored(crt::kAmber, "Пусто (0/%u)", static_cast<unsigned>(mx));
         else
-            ImGui::TextColored(col, "Прочность: %u/%u (%u%%)",
-                               static_cast<unsigned>(cur),
-                               static_cast<unsigned>(mx), pct);
+            ImGui::TextColored(crt::kPhosphor, "Заряд: %u/%u",
+                               static_cast<unsigned>(game::charge_of(s)),
+                               static_cast<unsigned>(mx));
     }
 }
 
@@ -1033,8 +1015,7 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
             s.item != kInvalidItem && s.count > 0 && game::item_valid(s.item);
         const bool selected = focused && (i == *sel);
         const bool equipped = isOwn && eq && game::equip_holds(*eq, i);
-        const bool broken = filled && is_broken_gear(s);
-        const bool emptyGun = filled && is_discharged_gun(s.item, s.charge);
+        const bool empty = is_empty_item(s);
         const ItemBadges badges = filled ? classify_item_badges(s.item) : ItemBadges{};
 
         dl->AddRectFilled(a, b, crt::kCellBgU32);
@@ -1047,10 +1028,7 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
         if (selected) {
             edgeCol = crt::kPhosphorU32;
             edgeW = 2.0f;
-        } else if (broken) {
-            edgeCol = crt::kDangerU32;
-            edgeW = 1.6f;
-        } else if (emptyGun) {
+        } else if (empty) {
             edgeCol = crt::kAmberU32;
             edgeW = 1.6f;
         } else if (equipped) {
@@ -1108,8 +1086,7 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
         if (!filled) continue;
 
         ImU32 glyphCol = crt::kPhosphorDimU32;
-        if (broken) glyphCol = crt::kDangerU32;
-        else if (emptyGun) glyphCol = crt::kAmberU32;
+        if (empty) glyphCol = crt::kAmberU32;
         else if (selected || equipped) glyphCol = crt::kPhosphorU32;
 
         draw_item_glyph(dl, ImVec2(a.x + 5.0f, a.y + 6.0f), ImVec2(b.x - 5.0f, b.y - 10.0f),
@@ -1117,6 +1094,9 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
 
         if (smallFont) ImGui::PushFont(smallFont);
 
+        const bool gun = game::item_charge_capacity(s.item);
+        const std::uint16_t charge = game::charge_of(s);
+        const std::uint16_t cap = game::item_charge_max(s.item);
         if (s.count > 1 || onScales > 0) {
             char cnt[16];
             if (onScales > 0)
@@ -1133,49 +1113,31 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
                               IM_COL32(2, 8, 3, 185));
             dl->AddText(ImVec2(tx, ty),
                         onScales > 0 ? crt::kAmberU32 : crt::kPhosphorU32, cnt);
-        } else if (game::item_charge_capacity(s.item)) {
-            char magBuf[16];
-            const std::uint16_t mag = game::charge_of(s);
-            const std::uint16_t cap = game::item_charge_max(s.item);
-            std::snprintf(magBuf, sizeof magBuf, "%u/%u",
-                          static_cast<unsigned>(mag), static_cast<unsigned>(cap));
-            const ImVec2 sz = ImGui::CalcTextSize(magBuf);
+        } else if (empty || gun) {
+            char chargeBuf[16];
+            if (empty)
+                std::snprintf(chargeBuf, sizeof chargeBuf, "пусто");
+            else
+                std::snprintf(chargeBuf, sizeof chargeBuf, "%u/%u",
+                              static_cast<unsigned>(charge), static_cast<unsigned>(cap));
+            const ImVec2 sz = ImGui::CalcTextSize(chargeBuf);
             const float tx = std::max(a.x + 2.0f, b.x - sz.x - 2.0f);
             const float ty = b.y - sz.y - 5.0f;
             dl->AddRectFilled(ImVec2(tx - 1.0f, ty), ImVec2(b.x - 1.0f, b.y - 5.0f),
                               IM_COL32(2, 8, 3, 185));
             dl->AddText(ImVec2(tx, ty),
-                        mag == 0u ? crt::kAmberU32 : crt::kPhosphorU32, magBuf);
-        } else if (broken) {
-            const char* btxt = "0%";
-            const ImVec2 sz = ImGui::CalcTextSize(btxt);
-            const float tx = std::max(a.x + 2.0f, b.x - sz.x - 2.0f);
-            const float ty = b.y - sz.y - 5.0f;
-            dl->AddText(ImVec2(tx, ty), crt::kDangerU32, btxt);
+                        empty ? crt::kAmberU32 : crt::kPhosphorU32, chargeBuf);
         }
 
-        // Полоска магазина или прочности внизу ячейки
-        if (game::item_charge_capacity(s.item)) {
-            const std::uint16_t mag = game::charge_of(s);
-            const std::uint16_t cap = game::item_charge_max(s.item);
-            const float frac = cap > 0u ? std::clamp(static_cast<float>(mag) / static_cast<float>(cap), 0.0f, 1.0f) : 0.0f;
+        if (cap > 0u && (gun || charge < cap)) {
+            const float frac = std::min(
+                static_cast<float>(charge) / static_cast<float>(cap), 1.0f);
             const float fullW = b.x - a.x - 4.0f;
             dl->AddRectFilled(ImVec2(a.x + 2.0f, b.y - 4.0f), ImVec2(b.x - 2.0f, b.y - 1.5f),
                               IM_COL32(10, 24, 12, 220));
-            const ImU32 mc = mag == 0u ? crt::kDangerU32
-                           : (frac < 0.3f ? crt::kAmberU32 : crt::kPhosphorU32);
             dl->AddRectFilled(ImVec2(a.x + 2.0f, b.y - 4.0f),
-                              ImVec2(a.x + 2.0f + fullW * frac, b.y - 1.5f), mc);
-        } else if (const std::uint8_t w = game::wear255(s.item, s.charge);
-                   game::item_durability(s.item) > 0 && w < 255) {
-            const float fullW = b.x - a.x - 4.0f;
-            const float barW = broken ? fullW : fullW * (static_cast<float>(w) / 255.0f);
-            const ImU32 wc = w < 64 ? crt::kDangerU32
-                             : (w < 128 ? crt::kAmberU32 : crt::kPhosphorDimU32);
-            dl->AddRectFilled(ImVec2(a.x + 2.0f, b.y - 4.0f), ImVec2(b.x - 2.0f, b.y - 1.5f),
-                              IM_COL32(10, 24, 12, 220));
-            dl->AddRectFilled(ImVec2(a.x + 2.0f, b.y - 4.0f),
-                              ImVec2(a.x + 2.0f + barW, b.y - 1.5f), wc);
+                              ImVec2(a.x + 2.0f + fullW * frac, b.y - 1.5f),
+                              frac < 0.3f ? crt::kAmberU32 : crt::kPhosphorU32);
         }
 
         if (heavyTop) {
@@ -1809,8 +1771,8 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     bool otherHasAny = false;
     CellDrawActions otherActs{};
     CellDrawActions ownActs{};
-    ImVec2 g0(top.x + otherW, top.y + (twoSided ? 18.0f : 0.0f));
-    float gridsBottomY = top.y + (twoSided ? 18.0f : 0.0f) + cell * kInvCols;
+    const ImVec2 g0(top.x, top.y + (twoSided ? 18.0f : 0.0f));
+    float gridsBottomY = g0.y + cell * kInvCols;
     bool heavyMask[kInvSlots]{};
     if (capacityG > 0u &&
         static_cast<std::uint64_t>(carriedG) * 100ull >
@@ -1849,26 +1811,18 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                 break;
             }
         }
-        dl->AddText(ImVec2(top.x, top.y),
+        const ImVec2 otherTop(top.x + otherW, stacked ? gridsBottomY + 8.0f : top.y);
+        dl->AddText(top, st.focusOther ? crt::kPhosphorDimU32 : crt::kPhosphorU32,
+                    "СВОЁ");
+        dl->AddText(otherTop,
                     st.focusOther ? crt::kPhosphorU32 : crt::kPhosphorDimU32,
                     other->title ? other->title : "");
-        draw_cells(dl, ImVec2(top.x, top.y + 18.0f), cell, other->slots,
+        draw_cells(dl, ImVec2(otherTop.x, otherTop.y + 18.0f), cell, other->slots,
                    otherCount, &st.selOther, st.focusOther, &clickOther,
                    nullptr, "oc", inv, false, nullptr, capacityG,
                    policy.otherQty, otherActs);
-        if (stacked) {
-            const float ownLabelY = top.y + 18.0f + cell * kInvCols + 8.0f;
-            g0 = ImVec2(top.x, ownLabelY + 18.0f);
-            dl->AddText(ImVec2(top.x, ownLabelY),
-                        st.focusOther ? crt::kPhosphorDimU32 : crt::kPhosphorU32,
-                        "СВОЁ");
-            gridsBottomY = g0.y + cell * kInvCols;
-        }
+        gridsBottomY = otherTop.y + 18.0f + cell * kInvCols;
     }
-    if (twoSided && !stacked)
-        dl->AddText(ImVec2(g0.x, top.y),
-                    st.focusOther ? crt::kPhosphorDimU32 : crt::kPhosphorU32,
-                    "СВОЁ");
     draw_cells(dl, g0, cell, inv.slots, kInvSlots, &st.sel, !st.focusOther,
                &clickOwn, eq, "cell", inv, true, heavyMask, capacityG,
                policy.ownQty, ownActs);
@@ -1961,7 +1915,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     const float winTopY = ImGui::GetWindowPos().y;
     const float maxCardBottomY = winTopY + availH - footerReserve;
     const float cardStartY = stacked ? (gridsBottomY + 8.0f) : top.y;
-    const float cardStartX = stacked ? top.x : (g0.x + gridW + pad);
+    const float cardStartX = stacked ? top.x : (g0.x + otherW + gridW + pad);
     const float cardMaxH = stacked
                                ? std::clamp(maxCardBottomY - cardStartY, 160.0f, 340.0f)
                                : std::max(240.0f, std::min(gridsBottomY - top.y + 12.0f, maxCardBottomY - cardStartY));

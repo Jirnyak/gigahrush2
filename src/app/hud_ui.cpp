@@ -121,8 +121,7 @@ BodySignals sample_body_signals(const HudContext& c) {
                         static_cast<std::size_t>(game::DamageChannel::Chemistry);
                     if (game::item_valid(s.item) &&
                         game::item_def(s.item).resist[chemCh] > 0 &&
-                        game::item_charge_max(s.item) > 0 &&
-                        game::wear255(s.item, s.charge) == 0) {
+                        !game::item_serves(s)) {
                         out.chemMaskSpent = true;
                     }
                 }
