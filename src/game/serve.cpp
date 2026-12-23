@@ -36,6 +36,7 @@ struct ServePlan {
     NpcHandle whom = kInvalidHandle;
     ActionId action = static_cast<ActionId>(kActionCount);
     std::uint32_t lenMs = 0;
+    bool swap = false;
 };
 
 // Суд без записи: объект деяния называет источник — ячейку своей сумки или место
@@ -49,8 +50,13 @@ ServeRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& po
                            : kVerbAction[verb];
     if (a >= kActionCount || kActionVerb[a] != verb) return ServeRefusal::NoRow;
     const Acting* act = ctx.reg.try_get<const Acting>(e);
-    if (act != nullptr && act_open(act_slot(*act, ActSlot::Body), ctx.tick))
-        return ServeRefusal::Busy;
+    // новое занятие сменяет прежнее, если глагол другой; то же самое — «занят»
+    bool swap = false;
+    if (act != nullptr && act_open(act_slot(*act, ActSlot::Body), ctx.tick)) {
+        const VerbId doing = window_verb(act_slot(*act, ActSlot::Body));
+        if (doing >= kVerbCount || doing == verb) return ServeRefusal::Busy;
+        swap = true;
+    }
 
     const Needs row = needs_row_for(ctx.pool, id);
     const RoomId room = room_at_pos(ctx.fr, pos);
@@ -75,22 +81,29 @@ ServeRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& po
     } else {
         left = span_left(row, verb);
     }
-    if (left <= 0.0f) return ServeRefusal::Full;
+    // таблицы дают утоление целыми очками: остаток меньше очка — не нужда
+    if (left < 1.0f) return ServeRefusal::Full;
     const ServeFlow flow = serve_flow(ctx.fr, room, a, item);
     if (flow.rowTicks == 0) return ServeRefusal::NoRow;
     if (flow.points <= 0.0f) return ServeRefusal::NoPlace;
 
-    // не короче тика: ноль в lenMs окно читает как «длина строки»; потолок — ширина durTicks
-    const float need = std::ceil(left / flow.points * static_cast<float>(flow.rowTicks));
+    // шкала тратится и во время занятия: длину окна даёт чистая скорость, а не скорость источника
+    float grow = 0.0f;
+    if (verb != kVerbHeal) {
+        Needs later = row;
+        needs_advance(later, 1.0f, NeedsFlow{body_upkeep(ctx.reg, e, ctx.tick), 0.0f, 0.0f});
+        grow = (span_left(later, verb) - left) * kSimDt;
+    }
+    const float net = flow.points / static_cast<float>(flow.rowTicks) - grow;
+    // ноль в lenMs окно читает как «длина строки»; потолок — ширина durTicks
+    const float need = net > 0.0f ? std::ceil(left / net) : 65536.0f;
     std::uint32_t len = need < 1.0f ? 1u : need > 65535.0f ? 0xFFFFu : static_cast<std::uint32_t>(need);
     if (item != kInvalidItem && len > flow.rowTicks) len = flow.rowTicks;
     const ActCarrier carrier{
         .lenMs = len * static_cast<std::uint32_t>(kSimStepMs), .item = item};
-    if (act != nullptr && act_open(act_slot(*act, act_slot_of(a, carrier.right)), ctx.tick))
-        return ServeRefusal::Busy;
     if (!act_can_pay(a, carrier, ActPurse{.carrier = from, .bag = &bag}))
         return ServeRefusal::Busy;
-    plan = ServePlan{from, item, whom, a, carrier.lenMs};
+    plan = ServePlan{from, item, whom, a, carrier.lenMs, swap};
     return ServeRefusal::None;
 }
 
@@ -141,7 +154,10 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& po
         return no;
     const ItemId item = plan.item;
     const ActCarrier carrier{.lenMs = plan.lenMs, .item = item};
-    if (!act_start(ctx.reg.get_or_emplace<Acting>(e), plan.action, carrier, ctx.tick,
+    Acting& acting = ctx.reg.get_or_emplace<Acting>(e);
+    if (plan.swap && break_action(acting, ActSlot::Body, kBreakLeave, ctx.tick).broken)
+        ++out.broke;
+    if (!act_start(acting, plan.action, carrier, ctx.tick,
                    ActPurse{.carrier = plan.from, .bag = &ctx.pool.inventory(id)}))
         return ServeRefusal::Busy;
 
@@ -157,12 +173,12 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& po
     return ServeRefusal::None;
 }
 
-bool serve_holding(const Registry& reg, Entity e, std::uint64_t tick) {
+VerbId serve_holding(const Registry& reg, Entity e, std::uint64_t tick) {
+    const VerbId none = static_cast<VerbId>(kVerbCount);
     const Acting* act = reg.try_get<const Acting>(e);
-    if (act == nullptr) return false;
+    if (act == nullptr) return none;
     const ActWindow& w = act_slot(*act, ActSlot::Body);
-    if (window_verb(w) >= kVerbCount) return false;
-    return act_open(w, tick);
+    return act_open(w, tick) ? window_verb(w) : none;
 }
 
 }

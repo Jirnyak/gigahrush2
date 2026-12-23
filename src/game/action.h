@@ -248,6 +248,14 @@ inline std::uint32_t acting_take_flow(Acting& a, ActSlot s, std::uint64_t tick) 
     return d;
 }
 
+// Поток иссяк раньше расчёта окна: окно закрывается свершившимся, а не идёт вхолостую
+inline void acting_finish_flow(Acting& a, ActSlot s) {
+    ActWindow& w = act_slot(a, s);
+    if (w.durTicks == 0 || w.applied != 0 || !act_is_flow(w)) return;
+    w.durTicks = w.applyTicks;
+    w.applied = 1;
+}
+
 inline bool acting_applied(const Acting& a, ActSlot s) {
     return act_slot(a, s).applied != 0;
 }

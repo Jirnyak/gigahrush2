@@ -181,7 +181,7 @@ BrainBag brain_bag(const BrainCtx& c, const BrainSelf& s, int slot);
 
 BrainHand brain_hand(const BrainCtx& c, const BrainSelf& s, int socket);
 
-bool brain_serving(const BrainCtx& c, const BrainSelf& s);
+VerbId brain_serving(const BrainCtx& c, const BrainSelf& s);
 
 BrainGoing brain_going(const BrainCtx& c, const BrainSelf& s);
 

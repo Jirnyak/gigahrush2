@@ -23,8 +23,8 @@ VerbId window_verb(const ActWindow& w) {
 }
 
 float flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
-                  const ActWindow& w, VerbId verb, std::uint32_t ticks, ServeTick& out) {
-    const ServeFlow f = serve_flow(ctx.fr, room_at_pos(ctx.fr, pos), w.action, w.item);
+                  const ActWindow& w, const ServeFlow& f, VerbId verb, std::uint32_t ticks,
+                  bool& full, ServeTick& out) {
     if (ticks == 0 || f.rowTicks == 0) return 0.0f;
     if (verb == kVerbHeal) {
         if (w.item == kInvalidItem) return 0.0f;
@@ -33,6 +33,7 @@ float flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
         const std::int64_t row = f.rowTicks;
         const std::int64_t got = a * done / row - a * (done - ticks) / row;
         (void)apply_heal(ctx.reg, ctx.pool, e, static_cast<std::int16_t>(got));
+        full = ctx.pool.hp(id) >= ctx.pool.max_hp(id);
         return 0.0f;
     }
     const std::uint64_t last = w.startTick + w.applyTicks;
@@ -40,6 +41,7 @@ float flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
         f.points * static_cast<float>(ticks) / static_cast<float>(f.rowTicks);
     const SatisfyResult sat = needs_satisfy(ctx.pool.needs(id), verb, amount,
                                             static_cast<std::uint32_t>(last));
+    full = !(sat.span > 0.0f);
     if (sat.relievedPee > 0.0f && ctx.world != nullptr && ctx.excreted != nullptr) {
         const float p = sat.relievedPee / kNeedMax *
                         static_cast<float>(kReliefUrineAtoms) / static_cast<float>(ticks);
@@ -67,9 +69,18 @@ bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos, ServeT
     const VerbId mine = window_verb(w);
     if (mine >= kVerbCount) return false;
     const bool wasDone = w.applied != 0;
+    const ServeFlow f = serve_flow(ctx.fr, room_at_pos(ctx.fr, pos), w.action, w.item);
+    // место перестало давать (тело вытолкнули, койку сломали): занятие сорвано, а не идёт вхолостую
+    if (!wasDone && f.points <= 0.0f) {
+        if (break_action(*act, ActSlot::Body, kBreakLeave, ctx.tick).broken) ++out.broke;
+        return false;
+    }
     const std::uint32_t ticks = acting_take_flow(*act, ActSlot::Body, ctx.tick);
-    if (ticks > 0)
-        out.reliefSum += flow_effect(ctx, e, id, pos, w, mine, ticks, out);
+    if (ticks > 0) {
+        bool full = false;
+        out.reliefSum += flow_effect(ctx, e, id, pos, w, f, mine, ticks, full, out);
+        if (full) acting_finish_flow(*act, ActSlot::Body);
+    }
     if (!wasDone && w.applied != 0) ++out.applied;
     if (!act_busy(w, ctx.tick)) return false;
     ++out.holding;

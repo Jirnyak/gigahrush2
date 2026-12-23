@@ -80,6 +80,7 @@ struct ServeFlow {
 // Очки источника за время строки: вещь, тело (облегчение) или объявленное комнатой
 ServeFlow serve_flow(const FloorRooms& fr, RoomId room, ActionId a, ItemId item);
 
-bool serve_holding(const Registry& reg, Entity e, std::uint64_t tick);
+// Глагол занятия, которое держит тело; kVerbCount — тело свободно
+VerbId serve_holding(const Registry& reg, Entity e, std::uint64_t tick);
 
 }

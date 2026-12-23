@@ -188,7 +188,7 @@ BrainHand brain_hand(const BrainCtx& c, const BrainSelf& s, int socket) {
     return h;
 }
 
-bool brain_serving(const BrainCtx& c, const BrainSelf& s) {
+VerbId brain_serving(const BrainCtx& c, const BrainSelf& s) {
     return serve_holding(c.reg, s.e, c.tick);
 }
 

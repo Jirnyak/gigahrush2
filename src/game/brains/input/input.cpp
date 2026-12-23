@@ -28,7 +28,7 @@ void input_think(BrainCtx& c, BrainSelf& s) {
     if (hands != 0) brain_hands(c, s, hands);
     if (cmd.act.verb < kVerbCount) {
         claim_act(s.claim, cmd.act);
-    } else if (!brain_serving(c, s)) {
+    } else if (brain_serving(c, s) >= kVerbCount) {
         for (int h = 0; h < 2; ++h) {
             const BrainHand hand = brain_hand(c, s, h == 1);
             if (hand.verb != HandVerb::Shoot || hand.busy || hand.charge != 0 || !hand.spare)
@@ -43,7 +43,7 @@ void input_think(BrainCtx& c, BrainSelf& s) {
         return;
     }
     // Занятие прерывает заявка сильнее дела: тело с вводом уходит с него своим ходом
-    const SteerRank rank = brain_serving(c, s) ? SteerRank::Patrol : SteerRank::Walk;
+    const SteerRank rank = brain_serving(c, s) < kVerbCount ? SteerRank::Patrol : SteerRank::Walk;
     brain_go(c, s, rank,
              go_thrust(cmd.wish, has_button(cmd.buttons, Button::Run) ? s.body.run : s.body.speed));
 }

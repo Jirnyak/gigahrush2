@@ -1246,7 +1246,7 @@ int main(int argc, char** argv) {
                     (!reg.valid(deedBody) || deedBody != player))
                     deedBody = entt::null;
                 if (deedBody != entt::null &&
-                    !game::serve_holding(reg, deedBody, doneTick)) {
+                    game::serve_holding(reg, deedBody, doneTick) >= game::kVerbCount) {
                     const auto* da = reg.try_get<game::Acting>(deedBody);
                     const std::uint8_t ap =
                         da != nullptr
@@ -1262,7 +1262,7 @@ int main(int argc, char** argv) {
                     deedBody = entt::null;
                 }
                 if (deedBody == entt::null && reg.valid(player) &&
-                    game::serve_holding(reg, player, doneTick))
+                    game::serve_holding(reg, player, doneTick) < game::kVerbCount)
                     deedBody = player;
                 g_edgeHeld += guideTick.edge;
                 if (doneTick % 250u == 0u && g_edgeHeld != g_edgePrinted) {

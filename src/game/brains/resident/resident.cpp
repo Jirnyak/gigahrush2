@@ -265,7 +265,7 @@ bool bag_gun_ready(const BrainCtx& c, const BrainSelf& s) {
         const RangedDef* d = ranged_for_item(b.item);
         if (d == nullptr || ranged_is_thrown(b.item)) continue;
         const float dps = ranged_dps(*d);
-        if (dps > bestDps) {
+        if (dps > bestDps || (dps == bestDps && b.loaded)) {
             bestDps = dps;
             loaded = b.loaded;
         }
@@ -667,7 +667,7 @@ void reload(BrainCtx& c, BrainSelf& s) {
     const VerbId verb = s.claim.what.verb;
     const bool armed = verb < kVerbCount && (kVerbSteer[verb] == VerbSteer::Pursue ||
                                              kVerbSteer[verb] == VerbSteer::Away);
-    if (!armed && brain_serving(c, s)) return;
+    if (!armed && brain_serving(c, s) < kVerbCount) return;
     for (int h = 0; h < 2; ++h) {
         const BrainHand hand = brain_hand(c, s, h == 1);
         if (hand.verb != HandVerb::Shoot || hand.busy || !hand.spare) continue;
@@ -865,7 +865,10 @@ void errand(BrainCtx& c, BrainSelf& s) {
     }
 
     if (room == kNoRoom) {
-        if (brain_serving(c, s)) {
+        // занятие бросают только ради нужды острее: долгий сон у бедного места не должен пережить жажду
+        if (const VerbId busy = brain_serving(c, s);
+            busy < kVerbCount && (busy == claim.what.verb ||
+                                  !(brain_need(c, s, claim.what.verb) > brain_need(c, s, busy)))) {
             hold_still();
             return;
         }
