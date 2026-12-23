@@ -157,10 +157,6 @@ struct JointLink {
     vec3 anchorA{0.0f, 0.0f, 0.0f};
     // фрейм тела b
     vec3 anchorB{0.0f, 0.0f, 0.0f};
-    // покойная длина, м; 0 = шарнир (точки якорей совпадают)
-    float restLen = 0.0f;
-    // true: только тянет
-    bool rope = false;
 };
 
 // Ёмкость ≥ сегменты самой длинной формы + её гнёзда; сверка — static_assert в game/body_pose.cpp

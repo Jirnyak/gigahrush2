@@ -287,9 +287,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         const auto& tb = reg.get<const Transform>(jl.b);
         auto& vb = reg.get<Velocity>(jl.b);
         if (ta.layer != tb.layer) return;
-        if (!finite_vec3(jl.anchorA) || !finite_vec3(jl.anchorB) ||
-            !std::isfinite(jl.restLen))
-            return;
+        if (!finite_vec3(jl.anchorA) || !finite_vec3(jl.anchorB)) return;
         if (wakePass && ra.asleep != rbB.asleep) {
             RigidBody& sleeper = ra.asleep ? ra : rbB;
             if (moving(ra.asleep ? rbB : ra, ra.asleep ? vb.v : va.v)) {
@@ -308,58 +306,25 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         const float iiB = bKinematic ? 0.0f : rbB.invInertia;
 
         const vec3 rcA = quat_rotate(ta.q, jl.anchorA);
-        const vec3 pa = ta.pos + rcA;
         const vec3 rcB = quat_rotate(tb.q, jl.anchorB);
-        const vec3 pb = tb.pos + rcB;
-        // Кратчайший вектор ТОРА от a к b — линк через шов не рвётся.
-        const vec3 d = wrap_delta3(pa, pb, kWorldExtent);
-
-        if (jl.restLen <= 0.0f) {
-            const vec3 axes[3] = {vec3{1.0f, 0.0f, 0.0f},
-                                  vec3{0.0f, 1.0f, 0.0f},
-                                  vec3{0.0f, 0.0f, 1.0f}};
-            for (const vec3& n : axes) {
-                const vec3 vpA = va.v + cross(ra.w, rcA);
-                const vec3 vpB = vb.v + cross(rbB.w, rcB);
-                const float vRel = dot(vpB - vpA, n);
-                const vec3 rxA = cross(rcA, n);
-                float k = imA + iiA * dot(rxA, rxA);
-                const vec3 rxB = cross(rcB, n);
-                k += imB + iiB * dot(rxB, rxB);
-                // обе стороны кинематичны
-                if (k < 1e-9f) continue;
-                const float j = -vRel / k;
-                va.v += n * (-j * imA);
-                ra.w += cross(rcA, n * (-j)) * iiA;
-                vb.v += n * (j * imB);
-                rbB.w += cross(rcB, n * j) * iiB;
-            }
-            return;
+        const vec3 axes[3] = {vec3{1.0f, 0.0f, 0.0f}, vec3{0.0f, 1.0f, 0.0f},
+                              vec3{0.0f, 0.0f, 1.0f}};
+        for (const vec3& n : axes) {
+            const vec3 vpA = va.v + cross(ra.w, rcA);
+            const vec3 vpB = vb.v + cross(rbB.w, rcB);
+            const float vRel = dot(vpB - vpA, n);
+            const vec3 rxA = cross(rcA, n);
+            float k = imA + iiA * dot(rxA, rxA);
+            const vec3 rxB = cross(rcB, n);
+            k += imB + iiB * dot(rxB, rxB);
+            // обе стороны кинематичны
+            if (k < 1e-9f) continue;
+            const float j = -vRel / k;
+            va.v += n * (-j * imA);
+            ra.w += cross(rcA, n * (-j)) * iiA;
+            vb.v += n * (j * imB);
+            rbB.w += cross(rcB, n * j) * iiB;
         }
-
-        const float dist = length(d);
-        if (dist < 1e-4f) return;
-        const vec3 dir = d * (1.0f / dist);
-        const float C = dist - jl.restLen;
-        // верёвка не толкает
-        if (jl.rope && C <= 0.0f) return;
-
-        const vec3 vpA = va.v + cross(ra.w, rcA);
-        const vec3 vpB = vb.v + cross(rbB.w, rcB);
-        // >0 — растягивается
-        const float vRel = dot(vpB - vpA, dir);
-        const vec3 rxA = cross(rcA, dir);
-        const float kA = imA + iiA * dot(rxA, rxA);
-        const vec3 rxB = cross(rcB, dir);
-        const float kB = imB + iiB * dot(rxB, rxB);
-        // обе стороны кинематичны
-        if (kA + kB < 1e-9f) return;
-        const float j = -(vRel + kJointBias * C / h) / (kA + kB);
-        // j<0 при растяжении: B тянется к A, A — к B.
-        va.v += dir * (-j * imA);
-        ra.w += cross(rcA, dir * (-j)) * iiA;
-        vb.v += dir * (j * imB);
-        rbB.w += cross(rcB, dir * j) * iiB;
     };
 
     auto contact_project = [](Transform* ta, RigidBody* ra, const vec3& rcA,
@@ -385,7 +350,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     };
 
     auto damp_point_joint = [&](const JointLink& jl) {
-        if (jl.restLen > 0.0f || !reg.valid(jl.a) || !reg.valid(jl.b) ||
+        if (!reg.valid(jl.a) || !reg.valid(jl.b) ||
             !reg.all_of<RigidBody>(jl.a) || !reg.all_of<RigidBody>(jl.b))
             return;
         if (reg.all_of<Transform>(jl.a) && reg.all_of<Transform>(jl.b) &&
@@ -1013,7 +978,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     }
 
     auto project_point_joint = [&](const JointLink& jl) {
-        if (jl.restLen > 0.0f) return;
         if (!reg.valid(jl.a) || !reg.valid(jl.b) ||
             !reg.all_of<RigidBody, Transform>(jl.a) ||
             !reg.all_of<RigidBody, Transform>(jl.b))
@@ -1023,9 +987,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         auto& rbB = reg.get<RigidBody>(jl.b);
         auto& tb = reg.get<Transform>(jl.b);
         if (ta.layer != tb.layer) return;
-        if (!finite_vec3(jl.anchorA) || !finite_vec3(jl.anchorB) ||
-            !std::isfinite(jl.restLen))
-            return;
+        if (!finite_vec3(jl.anchorA) || !finite_vec3(jl.anchorB)) return;
         const bool aFixed = ra.asleep || held_rigid(jl.a);
         const bool bFixed = rbB.asleep || held_rigid(jl.b);
         if (aFixed && bFixed) return;

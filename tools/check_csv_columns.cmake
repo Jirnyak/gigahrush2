@@ -490,7 +490,6 @@ set(GIGA_CSV_COLUMNS
     "prop_forms.csv:sy:LIVE:.sy"
     "prop_forms.csv:sz:LIVE:.sz"
     "prop_forms.csv:mass_frac:LIVE:.massFrac"
-    "prop_forms.csv:rope:LIVE:.rope"
     "prop_forms.csv:mat:LIVE:.matId"
     "prop_forms.csv:note:GEN:провенанс строки — комментарий у сегмента в заголовке"
     # --- data/items.csv: 44 столбца ---------------------------------------
