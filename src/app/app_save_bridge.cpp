@@ -195,6 +195,7 @@ void clear_transient_ui_and_world(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.pendingRepairSlot = -1;
     ctx.pendingTeller = TellerUiRequest{};
     ctx.throwWanted = false;
+    ctx.deeds.clear();
     ctx.saveWanted = false;
     lift.rideAutosaveArmed = false;
     if (ctx.deedNote && ctx.deedNoteCap > 0) ctx.deedNote[0] = '\0';
@@ -444,7 +445,6 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     ctx.runStartAutosaveWanted = false;
     ctx.pauseMenuReturnWanted = false;
     ctx.activeLayer = kInvalidLayer;
-    ctx.containerTake = 0;
     ctx.crowdDead = 0;
     if (ctx.saveLine && ctx.saveLineCap > 0) ctx.saveLine[0] = '\0';
     clear_transient_ui_and_world(ctx, lift);
@@ -595,7 +595,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     floor_entered(ctx, nl);
     ctx.kills = in.kills;
     ctx.lastPlayerDeathCause = DeathScreenCause::Unknown;
-    ctx.containerTake = 0;
     ctx.crowdDead = 0;
     crash_log_set_floor_seed(
         ctx.tower.floors.seed_of(ctx.currentFloor));
@@ -654,7 +653,6 @@ void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
     ds.accountRub = info.account;
     ds.kills = ctx.kills;
     ds.playerDeaths = ctx.ledger.deathCount;
-    ds.containerTake = ctx.containerTake;
     ds.survivedTicks = ctx.simTick;
     ds.prevNpcId = info.id;
     std::snprintf(ds.prevName, sizeof ds.prevName, "%s", info.name);

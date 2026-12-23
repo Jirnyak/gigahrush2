@@ -45,7 +45,7 @@ class EventBus;
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 85u;
+inline constexpr std::uint32_t kSaveVersion = 86u;
 
 enum class SaveError : std::uint8_t {
     None = 0,
@@ -205,11 +205,9 @@ GIGA_ROW_BYTES(giga::game::SolidRow, 52 + 4 + 2 + 2 + 1 + 1 + 2);
 struct CorpseRow {
     // номер строки formBodies
     std::uint32_t body = 0;
-    // 32 бита ради строки без дыры перед сумкой
-    std::uint32_t searched = 0;
     Inventory inv{};
 };
-GIGA_ROW_BYTES(giga::game::CorpseRow, 4 + 4 + 512);
+GIGA_ROW_BYTES(giga::game::CorpseRow, 4 + 512);
 
 struct RoomDelta {
     // 1-based RoomId
@@ -251,7 +249,7 @@ inline constexpr std::size_t kPropRecAnchoredWire = 2 + 12 + 16 + 7;
 inline constexpr std::size_t kPropRecDetachedWire = 4;
 // флаги и навесы — у обоих состояний пропа
 inline constexpr std::size_t kPropRecCommonWire = 1 + 1 + 4 + 2 + 2 + 4;
-inline constexpr std::size_t kPropRecContainerWire = 1 + 1 + kInventoryWire;
+inline constexpr std::size_t kPropRecContainerWire = 1 + kInventoryWire;
 inline constexpr std::size_t kPropRecTermWire = 1 + 2;
 
 struct FloorModuleKey {
@@ -264,7 +262,7 @@ struct FloorModuleKey {
 
 // 'G','H','2','F'
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u;
-inline constexpr std::uint32_t kFloorFileVersion = 41u;
+inline constexpr std::uint32_t kFloorFileVersion = 42u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 

@@ -210,6 +210,14 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const BodyState& at, ItemId id
     return e;
 }
 
+void pickup_leave(Registry& reg, Entity e, const ItemSlot& rest) {
+    if (rest.count == 0) {
+        reg.destroy(e);
+        return;
+    }
+    reg.get<Pickup>(e) = Pickup{rest.item, rest.count, rest.charge};
+}
+
 void drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& stack,
                      LayerId layer) {
     if (!stack.valid(layer)) return;
@@ -434,39 +442,6 @@ std::uint32_t loot_direct(Registry& reg, NpcPool& pool, LayerId layer,
                  static_cast<unsigned long long>(shares), filled,
                  static_cast<long long>(spent));
     return filled;
-}
-
-PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
-                             Entity pickup, NpcId to, std::uint64_t tick) {
-    PickupTakeResult r{};
-    if (!pool.valid(to)) return r;
-    if (!reg.valid(pickup) || !reg.all_of<Pickup>(pickup) ||
-        !reg.all_of<Transform>(pickup))
-        return r;
-
-    const Pickup p = reg.get<Pickup>(pickup);
-    if (!item_valid(p.item) || p.count == 0u) {
-        reg.destroy(pickup);
-        r.destroyed = true;
-        return r;
-    }
-
-    Inventory& inv = pool.inventory(to);
-    const std::uint16_t unplaced = inventory_give(inv, p.item, p.count, p.charge);
-    const std::uint16_t placed = static_cast<std::uint16_t>(p.count - unplaced);
-    if (placed == 0) return r;
-
-    publish_item_supply(reg, pickup, p.item, -static_cast<int>(placed));
-    r.placed = placed;
-    r.gained = item_def(p.item).value * static_cast<std::int32_t>(placed);
-
-    if (unplaced == 0) {
-        reg.destroy(pickup);
-        r.destroyed = true;
-    } else {
-        reg.get<Pickup>(pickup).count = unplaced;
-    }
-    return r;
 }
 
 }

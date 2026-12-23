@@ -53,6 +53,7 @@ struct Deed {
     VerbId verb = kVerbNone;
     VerbId said = kVerbNone;
     // u8: номер гнезда тела (слот формы), к которому относится деяние; ноль — места на теле нет
+    // у «взять» и «отдать» — ячейка источника +1; ноль — ячейка не названа
     std::uint8_t slot = 0;
     std::uint8_t pad_ = 0;
     friend constexpr bool operator==(const Deed&, const Deed&) = default;

@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <type_traits>
 #include <vector>
 
 #include "core/math.h"
@@ -37,10 +36,7 @@ struct Dead {
     std::uint8_t channel = 0;
 };
 
-struct Corpse {
-    bool searched = false;
-};
-static_assert(std::is_trivially_copyable_v<Corpse>, "Corpse component must stay a pure POD struct");
+struct Corpse {};
 
 void sync_armour(Registry& reg, const NpcPool& pool, Entity e);
 

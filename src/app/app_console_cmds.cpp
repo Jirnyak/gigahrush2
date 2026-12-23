@@ -36,7 +36,6 @@
 #include "game/faction.h"
 #include "game/focus.h"
 #include "game/item_need.h"
-#include "game/loot.h"
 #include "game/noise.h"
 #include "game/perk_table.h"
 #include "game/prop_light.h"
@@ -517,7 +516,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
     if (ctx.interactWanted) {
         ctx.interactWanted = false;
         if (ctx.reg.valid(ctx.player)) {
-            const vec3 ppos = ctx.reg.get<Transform>(ctx.player).pos;
             bool handled = false;
             const bool aimedEnt =
                 ctx.focus.valid() && ctx.reg.valid(ctx.focus.entity);
@@ -531,9 +529,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                 ctx.lootIsBarter = false;
                 ctx.shell.window = UiWindow::Inventory;
                 sync_mouse_capture(ctx.input, ctx.window, false);
-                game::noise_publish(
-                    ctx.noiseField, ctx.activeLayer, ppos,
-                    game::sound_noise(game::SoundRow::CorpseSearch), 0);
             }
 
             if (!handled) {
@@ -568,9 +563,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                     ctx.lootIsBarter = false;
                     ctx.shell.window = UiWindow::Inventory;
                     sync_mouse_capture(ctx.input, ctx.window, false);
-                    game::noise_publish(
-                        ctx.noiseField, ctx.activeLayer, ctx.focus.pos,
-                        game::sound_noise(game::SoundRow::CrateOpen), 0);
                 }
             }
 
@@ -602,13 +594,7 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                         sw != nullptr && sw->group < ctx.doors.list.size() &&
                         !game::door_closed(ctx.stack.layer(ctx.activeLayer),
                                            ctx.doors.list[sw->group]);
-                    game::Deed at;
-                    at.object = game::ObjectRef{
-                        game::ObjectKind::Interactor, {}, 0,
-                        static_cast<std::uint32_t>(entt::to_integral(aimed))};
-                    at.amount = open ? 0 : 1;
-                    at.verb = game::kVerbSwitch;
-                    ctx.deeds.push_back(at);
+                    deed_on(ctx.deeds, aimed, game::kVerbSwitch, open ? 0u : 1u);
                 }
                 if (!handled && aimedEnt) {
                     const auto* ia = ctx.reg.try_get<game::Interactable>(aimed);
@@ -657,17 +643,8 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                 }
                 if (!handled && aimedEnt &&
                     ctx.reg.all_of<game::Pickup>(aimed)) {
-                    if (const auto* nrk =
-                            ctx.reg.try_get<game::NpcRef>(ctx.player)) {
-                        if (ctx.pool.valid(nrk->id)) {
-                            const game::PickupTakeResult pr = game::pickup_take(
-                                ctx.reg, ctx.pool, ctx.bus, aimed, nrk->id,
-                                ctx.simTick);
-                            if (pr.placed > 0)
-                                game::sync_armour(ctx.reg, ctx.pool, ctx.player);
-                            handled = true;
-                        }
-                    }
+                    deed_on(ctx.deeds, aimed, game::kVerbTake);
+                    handled = true;
                 }
             }
 
@@ -679,12 +656,7 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                 const auto* ia = ctx.reg.try_get<game::Interactable>(aimed);
                 if (nrF != nullptr && ctx.pool.valid(nrF->id) &&
                     ia != nullptr) {
-                    game::Deed at;
-                    at.object = game::ObjectRef{game::ObjectKind::Interactor, {}, 0,
-                                                static_cast<std::uint32_t>(
-                                                    entt::to_integral(aimed))};
-                    at.verb = game::serve_interact_verb(ia->row);
-                    ctx.deeds.push_back(at);
+                    deed_on(ctx.deeds, aimed, game::serve_interact_verb(ia->row));
                 }
             }
         }

@@ -295,7 +295,7 @@ ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option) {
                 st.n = t.amount;
                 st.debt = t.debt;
                 step.said = static_cast<std::uint8_t>(give_said(t));
-            } else {
+            } else if (picked->what.verb == kVerbTrade) {
                 step.shell = ConvShell::Barter;
             }
             break;

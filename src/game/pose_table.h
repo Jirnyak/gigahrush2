@@ -81,9 +81,10 @@ enum class PoseId : std::uint8_t {
     Say = 41,
     Wear = 42,
     Switch = 43,
+    Take = 44,
     Count
 };
-inline constexpr std::size_t kPoseCount = 44u;
+inline constexpr std::size_t kPoseCount = 45u;
 
 inline constexpr PoseDef kPoseTable[kPoseCount] = {
     {{{FormRole::Rigid, kPoseEverySocket, 0.42f, 0.0f, 0.008f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.28f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Support, kPoseEverySocket, 0.12f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.55f, 0.15f, 0.04f, 0.0f, FormRole::Count, kPoseEverySocket}}, 4, 2.0f, PoseMotion::Cycle},  // sleep: спит: корпус и голова опущены, руки сведены, медленное дыхание
@@ -130,10 +131,11 @@ inline constexpr PoseDef kPoseTable[kPoseCount] = {
     {{{FormRole::Rigid, kPoseEverySocket, 0.04f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.08f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.45f, 0.15f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // say: говорит: голова подана к собеседнику, рука у груди; фраза мгновенна — поза нужна словарю поз
     {{{FormRole::Rigid, kPoseEverySocket, 0.08f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.05f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.75f, 0.22f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // wear: надевает: деяние мгновенно — поза нужна словарю поз
     {{{FormRole::Rigid, kPoseEverySocket, 0.08f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.05f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.75f, 0.22f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // switch: нажимает выключатель: деяние мгновенно — поза нужна словарю поз
+    {{{FormRole::Rigid, kPoseEverySocket, 0.08f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.05f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -0.75f, 0.22f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // take: берёт вещь: деяние мгновенно — поза нужна словарю поз
 };
 
 // Поза глагола — строка с его именем; порядок — data/verbs.csv.
-inline constexpr PoseId kVerbPose[31] = {
+inline constexpr PoseId kVerbPose[32] = {
     PoseId::Sleep,
     PoseId::Eat,
     PoseId::Drink,
@@ -165,6 +167,7 @@ inline constexpr PoseId kVerbPose[31] = {
     PoseId::Wear,
     PoseId::Reload,
     PoseId::Switch,
+    PoseId::Take,
 };
 
 } // namespace giga::game

@@ -86,10 +86,6 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
             row("Время вахты", val, crt::kPhosphor);
             std::snprintf(val, sizeof val, "%d ₽", d.accountRub);
             row("Счёт", val, crt::kPhosphor);
-            if (d.containerTake > 0) {
-                std::snprintf(val, sizeof val, "%d ₽", d.containerTake);
-                row("Вынесено из ящиков", val, crt::kPhosphor);
-            }
             std::snprintf(val, sizeof val, "%u", d.kills);
             row("Побеждено в бою", val, crt::kPhosphor);
             if (d.playerDeaths > 1u ||

@@ -253,6 +253,11 @@ inline bool spawn_point(SpawnPoints& pts, Place at, SpawnWho who,
     return true;
 }
 
+inline bool room_foreign(const FloorRooms& fr, RoomId id, std::uint16_t faction) noexcept {
+    const std::uint16_t owner = fr.room_owner(id);
+    return owner != 0 && faction + 1u != owner;
+}
+
 inline bool room_offers(const FloorRooms& fr, RoomId id, VerbId v) noexcept {
     if (id == kNoRoom || v >= kVerbCount) return false;
     return fr.room_declared(id)[v] > 0 || fr.room_supply(id)[v] > 0;

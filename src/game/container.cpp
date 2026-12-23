@@ -3,8 +3,6 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/event_bus.h"
-#include "game/item_charge.h"
-#include "game/noise.h"
 #include "game/prop_system.h"
 #include "game/room.h"
 #include "world/types.h"
@@ -32,33 +30,6 @@ void move_supply(EventBus& bus, std::uint32_t was, std::uint32_t now,
                 static_cast<std::uint32_t>(-n));
     bus.publish(EventType::ContainerSupply, now, item_bits(item),
                 static_cast<std::uint32_t>(n));
-}
-
-std::uint16_t transfer_slot(Registry& reg, Entity box, ItemSlot& src,
-                            Inventory& dst, std::uint16_t want,
-                            std::int32_t sign, EventBus* bus,
-                            NoiseField* noise) {
-    if (!item_valid(src.item) || src.count == 0 || want == 0) return 0;
-    for (const ItemSlot& s : dst.slots)
-        if (&src == &s) return 0;
-    const std::uint16_t n = want < src.count ? want : src.count;
-    const std::int64_t had = inventory_count(dst, src.item);
-    const std::uint16_t moved = static_cast<std::uint16_t>(
-        n - inventory_give(dst, src.item, n, stack_part(src, n).charge));
-    if (moved == 0) return 0;
-    // Две початые сливаются в одну: в ящике прибавилось меньше вещей, чем ушло из клетки
-    const std::int32_t delta =
-        sign < 0 ? -static_cast<std::int32_t>(moved)
-                 : static_cast<std::int32_t>(inventory_count(dst, src.item) - had);
-    if (container_lock(reg, box) == kNoCond)
-        publish_item_supply(reg, box, src.item, delta, bus);
-    if (noise != nullptr) {
-        if (const Transform* tr = reg.try_get<const Transform>(box))
-            noise_publish(*noise, tr->layer, tr->pos,
-                          sound_noise(SoundRow::CrateOpen), kNoiseAnonActor);
-    }
-    stack_drop(src, moved);
-    return moved;
 }
 
 }
@@ -119,24 +90,6 @@ CondId container_lock(const Registry& reg, Entity e) {
     const Interactable* ia = reg.try_get<const Interactable>(e);
     return ia != nullptr && interact_valid(ia->row) ? interact_def(ia->row).need
                                                     : kNoCond;
-}
-
-std::uint16_t container_take_slot(Registry& reg, Entity box, Inventory& to,
-                                  int slot, std::uint16_t want,
-                                  EventBus* bus, NoiseField* noise) {
-    if (!reg.valid(box) || slot < 0 || slot >= kInvSlots) return 0;
-    Container* c = reg.try_get<Container>(box);
-    if (c == nullptr || !reg.all_of<Transform>(box)) return 0;
-    return transfer_slot(reg, box, c->inv.slots[slot], to, want, -1, bus, noise);
-}
-
-std::uint16_t container_put(Registry& reg, Entity box, ItemSlot& from,
-                            std::uint16_t want, EventBus* bus,
-                            NoiseField* noise) {
-    if (!reg.valid(box)) return 0;
-    Container* c = reg.try_get<Container>(box);
-    if (c == nullptr || !reg.all_of<Transform>(box)) return 0;
-    return transfer_slot(reg, box, from, c->inv, want, +1, bus, noise);
 }
 
 }

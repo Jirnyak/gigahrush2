@@ -10,6 +10,7 @@
 #include "app/ui_shell.h"
 #include "core/math.h"
 #include "ecs/registry.h"
+#include "game/object_ref.h"
 #include "game/floor_stream.h"
 #include "game/interact_table.h"
 #include "game/item_table.h"
@@ -122,7 +123,6 @@ struct SaveBridgeCtx {
 
     std::uint32_t& kills;
     DeathScreenCause& lastPlayerDeathCause;
-    std::int32_t& containerTake;
     std::uint32_t& crowdDead;
 
     bool& wireClockReset;
@@ -146,6 +146,7 @@ struct SaveBridgeCtx {
     int& pendingRepairSlot;
     TellerUiRequest& pendingTeller;
     bool& throwWanted;
+    std::vector<game::Deed>& deeds;
     bool& saveWanted;
     bool& loadWanted;
     bool& newRunWanted;

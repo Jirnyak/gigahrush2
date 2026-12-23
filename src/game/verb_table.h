@@ -62,7 +62,7 @@ inline constexpr VerbId kVerbStrike = 16;  // деяние S19; rel = kill/5 (п
 inline constexpr VerbId kVerbKill = 17;  // деяние S19; rel = прежний kKillRelationDelta — матрица гнётся как раньше но ТОЛЬКО при свидетеле; xp = прежний литерал xp_for_npc_kill — цена убийства человека (у монстра цена — его строка mobs.csv)
 inline constexpr VerbId kVerbRob = 18;  // деяние S19; rel = kill/2; продюсер — сделка без согласия (S14.2 при посадке)
 inline constexpr VerbId kVerbCraft = 19;  // интеракция-навес (2026-11-07): предоставляют станки/терминал; станция — сам навес с этим глаголом, рецепт называет его id; плановое дело — терпение как у work
-inline constexpr VerbId kVerbGive = 20;  // деяние: отдать вещь — сдача желания; цена опыта — строка quests.csv (как у убийства моба — его строка); patience не читается — деяние не хотят
+inline constexpr VerbId kVerbGive = 20;  // деяние: отдать вещь — объект ящик или житель, без объекта вещь ложится под ноги, адрес сумки — своя ячейка; место — ячейка своей сумки, сколько — штук, 0 — вся стопка; ответом разговора — сдача желания, цена опыта — строка quests.csv; patience не читается — деяние не хотят
 inline constexpr VerbId kVerbSafety = 21;  // модуляция Б28: глагол со строки CSV, весовая формула — код (план §2); пеленг не ищет
 inline constexpr VerbId kVerbCombat = 22;  // модуляция Б28; факты памяти о враге (бывш. MemFoe) — 900 с
 inline constexpr VerbId kVerbFlee = 23;  // модуляция Б28: градиент поля опасности; речь — fear (бывш. IntentFlee/IntentSafety)
@@ -73,8 +73,9 @@ inline constexpr VerbId kVerbSay = 27;  // деяние: сказать фраз
 inline constexpr VerbId kVerbWear = 28;  // деяние: надеть — объект вещь сумки, место — гнездо тела; без объекта гнездо освобождается (слова «снять» нет); цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
 inline constexpr VerbId kVerbReload = 29;  // деяние: дозарядить ствол в руке до полного — место — рука, пустой ствол — частный случай; цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
 inline constexpr VerbId kVerbSwitch = 30;  // деяние: включить или выключить — объект выключатель-интерактор, сколько 1 или 0; что значит "включено" для вещества, говорит объявление группы; цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
+inline constexpr VerbId kVerbTake = 31;  // деяние: взять вещь — объект интерактор: ящик, труп, житель или сама вещь на полу; место — ячейка источника, 0 — всё, что влезет; сколько — штук, 0 — вся стопка; чужое ложится фактом «обобрать»; цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
 
-inline constexpr std::size_t kVerbCount = 31;
+inline constexpr std::size_t kVerbCount = 32;
 
 // Patience x1000 (S13.5), CSV column patience_e3.
 inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
@@ -109,6 +110,7 @@ inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
     1000,  // wear
     1000,  // reload
     1000,  // switch
+    1000,  // take
 };
 
 // СПРОС ОТ НУЖД (У1.9): какая нужда, вес и пол питают глагол в data/verbs.csv.
@@ -151,6 +153,7 @@ inline constexpr std::uint8_t kVerbNeedMask[kVerbCount] = {
     0x00u,  // wear (none)
     0x00u,  // reload (none)
     0x00u,  // switch (none)
+    0x00u,  // take (none)
 };
 
 inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
@@ -185,6 +188,7 @@ inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
     0,  // wear
     0,  // reload
     0,  // switch
+    0,  // take
 };
 
 inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
@@ -219,6 +223,7 @@ inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
     0,  // wear
     0,  // reload
     0,  // switch
+    0,  // take
 };
 
 // ЦЕНЫ ДЕЯНИЙ (CANON S19.2) — колонки CSV, кодоген как materials.csv:
@@ -259,6 +264,7 @@ inline constexpr std::int8_t kVerbRelDelta[kVerbCount] = {
     0,  // wear
     0,  // reload
     0,  // switch
+    0,  // take
 };
 
 inline constexpr std::uint16_t kVerbTurfMultE3[kVerbCount] = {
@@ -293,6 +299,7 @@ inline constexpr std::uint16_t kVerbTurfMultE3[kVerbCount] = {
     1000,  // wear
     1000,  // reload
     1000,  // switch
+    1000,  // take
 };
 
 inline constexpr std::uint16_t kVerbVictimMultE3[kVerbCount] = {
@@ -327,6 +334,7 @@ inline constexpr std::uint16_t kVerbVictimMultE3[kVerbCount] = {
     1000,  // wear
     1000,  // reload
     1000,  // switch
+    1000,  // take
 };
 
 // ЗВУК ДЕЯНИЯ — колонка sound: строка sounds.csv по имени; Count — деяние беззвучно.
@@ -362,6 +370,7 @@ inline constexpr SoundRow kVerbSound[kVerbCount] = {
     SoundRow::Count,  // wear
     SoundRow::Count,  // reload
     SoundRow::Count,  // switch
+    SoundRow::Count,  // take
 };
 
 // ЦЕНА ОПЫТА деяния (markoaudit/plans/verbs-xp.md О1) — колонка xp. База до
@@ -399,6 +408,7 @@ inline constexpr std::uint16_t kVerbXp[kVerbCount] = {
     0,  // wear
     0,  // reload
     0,  // switch
+    0,  // take
 };
 
 // Б28 ЭТАП 1 (§1): словарь исполнения глагола — класс исполнения (как
@@ -439,6 +449,7 @@ inline constexpr VerbSteer kVerbSteer[kVerbCount] = {
     VerbSteer::None,  // wear
     VerbSteer::None,  // reload
     VerbSteer::None,  // switch
+    VerbSteer::None,  // take
 };
 
 inline constexpr std::int16_t kVerbBaseW[kVerbCount] = {
@@ -473,6 +484,7 @@ inline constexpr std::int16_t kVerbBaseW[kVerbCount] = {
     0,  // wear
     0,  // reload
     0,  // switch
+    0,  // take
 };
 
 inline constexpr std::int16_t kVerbUrgentW[kVerbCount] = {
@@ -507,6 +519,7 @@ inline constexpr std::int16_t kVerbUrgentW[kVerbCount] = {
     0,  // wear
     0,  // reload
     0,  // switch
+    0,  // take
 };
 
 inline constexpr std::int16_t kVerbThreatW[kVerbCount] = {
@@ -541,6 +554,7 @@ inline constexpr std::int16_t kVerbThreatW[kVerbCount] = {
     0,  // wear
     0,  // reload
     0,  // switch
+    0,  // take
 };
 
 // TTL факта памяти этого глагола, секунд (0 = глагол памяти не заводит).
@@ -576,6 +590,7 @@ inline constexpr std::uint16_t kVerbMemTtlS[kVerbCount] = {
     0,  // wear
     0,  // reload
     0,  // switch
+    0,  // take
 };
 
 inline constexpr VerbDoor kVerbDoor[kVerbCount] = {
@@ -610,6 +625,7 @@ inline constexpr VerbDoor kVerbDoor[kVerbCount] = {
     VerbDoor::Wear,  // wear
     VerbDoor::Reload,  // reload
     VerbDoor::Switch,  // switch
+    VerbDoor::Deal,  // take
 };
 
 // «Нет назначенного глагола» — 0xFF-стиль прежнего kIntentNone (решение
@@ -649,6 +665,7 @@ inline constexpr const char* kVerbIds[kVerbCount] = {
     "wear",
     "reload",
     "switch",
+    "take",
 };
 
 // Display names — text for the player, never a lookup key (S13.9).
@@ -684,6 +701,7 @@ inline constexpr const char* kVerbNames[kVerbCount] = {
     "надеть",
     "перезарядить",
     "включить",
+    "взять",
 };
 
 // Каналы дрожжа скоринга (бывш. kIntentScoreChannel): "score:" + id.
@@ -721,6 +739,7 @@ inline constexpr const char* kVerbScoreChannel[kVerbCount] = {
     "score:wear",
     "score:reload",
     "score:switch",
+    "score:take",
 };
 
 } // namespace giga::game

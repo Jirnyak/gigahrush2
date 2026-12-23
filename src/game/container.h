@@ -13,13 +13,11 @@
 namespace giga::game {
 
 class EventBus;
-struct NoiseField;
 
 struct Container {
     Inventory inv{};
     // ContainerKind
     std::uint8_t kind = 0;
-    bool opened = false;
 };
 
 struct SupplyCell {
@@ -34,13 +32,5 @@ void publish_item_supply(Registry& reg, Entity holder, ItemId item,
 void supply_cells_book(Registry& reg, LayerId layer);
 
 std::uint32_t supply_cells_follow(Registry& reg, LayerId layer, EventBus& bus);
-
-std::uint16_t container_take_slot(Registry& reg, Entity box, Inventory& to,
-                                  int slot, std::uint16_t want,
-                                  EventBus* bus = nullptr,
-                                  NoiseField* noise = nullptr);
-std::uint16_t container_put(Registry& reg, Entity box, ItemSlot& from,
-                            std::uint16_t want, EventBus* bus = nullptr,
-                            NoiseField* noise = nullptr);
 
 }

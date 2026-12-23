@@ -317,7 +317,6 @@ void visit_prop_rec(Ar& ar, R& rec) {
     ar.item(rec.needItem);
     if (rec.flags & kPropRecHasContainer) {
         ar.u8(rec.box.kind);
-        ar.b8(rec.box.opened);
         visit_inventory(ar, rec.box.inv);
     }
     if (rec.flags & kPropRecLootPending) ar.u32(rec.lootSeed);
@@ -779,13 +778,9 @@ static void spawn_body_rows(Registry& reg, LayerId layer, const FloorEntityState
     for (const CorpseRow& row : ents.corpses) {
         const Entity e = tops[row.body];
         if (e == entt::null) continue;
-        reg.emplace<Corpse>(e, Corpse{row.searched != 0});
+        reg.emplace<Corpse>(e);
         reg.emplace<Container>(e, Container{row.inv});
-        bool hasLoot = false;
-        for (const ItemSlot& s : row.inv.slots)
-            hasLoot = hasLoot || (s.item != kInvalidItem && s.count > 0);
-        reg.emplace<Interactable>(
-            e, Interactable{Interactable::Kind::Corpse, hasLoot || row.searched == 0});
+        reg.emplace<Interactable>(e, Interactable{Interactable::Kind::Corpse});
     }
 }
 
@@ -856,11 +851,9 @@ static void gather_form_bodies(const Registry& reg, LayerId layer, FloorEntitySt
             row.hair = static_cast<std::uint8_t>(ap->hairLayer);
         }
         out.formBodies.push_back(row);
-        const Corpse* dead = reg.try_get<const Corpse>(top);
-        if (dead == nullptr) continue;
+        if (!reg.all_of<Corpse>(top)) continue;
         CorpseRow bag;
         bag.body = body;
-        bag.searched = dead->searched ? 1u : 0u;
         if (const Container* box = reg.try_get<const Container>(top)) bag.inv = box->inv;
         out.corpses.push_back(bag);
     }

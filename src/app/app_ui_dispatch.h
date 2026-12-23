@@ -36,10 +36,8 @@ class EventBus;
 struct FastTravelState;
 struct FloorColumn;
 class FloorRegistry;
-struct FloorRooms;
 struct Focus;
 class KeybindTable;
-struct NoiseField;
 struct RunLedger;
 }
 namespace gpu {
@@ -82,13 +80,10 @@ struct GameUiDispatchCtx {
 
     const game::FloorRegistry& registry;
     const game::FloorColumn& floors;
-    const game::FloorRooms& floorRooms;
     const game::Focus& focus;
     const game::RunLedger& ledger;
-    std::int32_t& containerTake;
     const game::CraftingState& crafting;
     game::Chronicle& chron;
-    game::NoiseField& noiseField;
     const game::KeybindTable& binds;
     int& rebindCapture;
     const game::CondView& condView;
@@ -157,6 +152,8 @@ void draw_loading_frame(gpu::VulkanRenderer& renderer, gpu::ImGuiLayer& hud,
 void draw_game_ui_dispatch(GameUiDispatchCtx& ctx);
 
 void sync_mouse_capture(InputState& input, SDL_Window* window, bool on);
+void deed_on(std::vector<game::Deed>& queue, Entity at, game::VerbId verb,
+             std::uint32_t amount = 0, std::uint8_t slot = 0);
 game::InteractId craft_station_under_aim(const Registry& reg,
                                          const game::Focus& focus);
 }

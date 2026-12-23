@@ -49,7 +49,6 @@
 #include "game/interactor.h"
 #include "game/item_charge.h"
 #include "game/item_need.h"
-#include "game/loot.h"
 #include "game/npc_ref.h"
 #include "game/perceive.h"
 #include "game/programs/dice.h"
@@ -57,7 +56,6 @@
 #include "game/programs/tape_decrypt.h"
 #include "game/programs/valve_balance.h"
 #include "game/prop_system.h"
-#include "game/room.h"
 #include "game/rpg.h"
 #include "game/session.h"
 #include "game/speech.h"
@@ -79,6 +77,18 @@ namespace giga::app {
 void sync_mouse_capture(InputState& input, SDL_Window* window, bool on) {
     input.set_mouselook(on);
     if (window) SDL_SetWindowRelativeMouseMode(window, on);
+}
+
+void deed_on(std::vector<game::Deed>& queue, Entity at, game::VerbId verb,
+             std::uint32_t amount, std::uint8_t slot) {
+    game::Deed d;
+    if (at != entt::null)
+        d.object = game::ObjectRef{game::ObjectKind::Interactor, {}, 0,
+                                   static_cast<std::uint32_t>(entt::to_integral(at))};
+    d.amount = amount;
+    d.verb = verb;
+    d.slot = slot;
+    queue.push_back(d);
 }
 
 game::InteractId craft_station_under_aim(const Registry& reg,
@@ -393,8 +403,7 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
     policy.keyInventory = bind_key_name(ctx.binds, "inventory");
     policy.keyMenu = bind_key_name(ctx.binds, "menu");
 
-    game::Container* boxC = nullptr;
-    game::Corpse* corpseC = nullptr;
+    const game::Container* boxC = nullptr;
     game::Inventory* npcInv = nullptr;
     InvUiSide side{};
     game::BarterPreview bpv{};
@@ -493,70 +502,27 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
                                  (bpv.cash < 0 && hasRublesOnScales));
         policy.dealOk = bpv.ok;
     } else if (ctx.lootEntity != entt::null) {
-        if (ctx.lootIsCorpse) {
-            corpseC = ctx.reg.try_get<game::Corpse>(ctx.lootEntity);
-            boxC = ctx.reg.try_get<game::Container>(ctx.lootEntity);
-            if (boxC) {
-                side.title = "ТРУП";
-                side.slots = boxC->inv.slots;
-                side.count = game::kInvSlots;
-            }
-        } else {
-            boxC = ctx.reg.try_get<game::Container>(ctx.lootEntity);
-            if (boxC) {
-                side.title = game::container_def(
-                                 static_cast<game::ContainerKind>(boxC->kind))
-                                 .title;
-                side.slots = boxC->inv.slots;
-                side.count = game::kInvSlots;
-            }
+        boxC = ctx.reg.try_get<const game::Container>(ctx.lootEntity);
+        if (boxC) {
+            side.title = ctx.lootIsCorpse
+                             ? "ТРУП"
+                             : game::container_def(
+                                   static_cast<game::ContainerKind>(boxC->kind))
+                                   .title;
+            side.slots = boxC->inv.slots;
+            side.count = game::kInvSlots;
         }
     }
     const bool twoSided = side.slots != nullptr;
     if (twoSided) policy.title = ctx.lootIsBarter ? "СДЕЛКА" : "ОБЫСК";
-
-    auto take_box_slot = [&](int i, std::int32_t want) {
-        if (!boxC || want <= 0 || i < 0 || i >= game::kInvSlots) return;
-        const game::ItemId it = boxC->inv.slots[i].item;
-        if (!game::item_valid(it)) return;
-        const std::uint16_t moved = game::container_take_slot(
-            ctx.reg, ctx.lootEntity, pinv, i,
-            static_cast<std::uint16_t>(want < kWholeStack ? want : kWholeStack),
-            &ctx.bus, &ctx.noiseField);
-        ctx.containerTake += game::item_def(it).value * moved;
-    };
-    auto publish_rob_if_owned = [&](std::int32_t takenBefore) {
-        if (ctx.containerTake == takenBefore || !ctx.reg.valid(ctx.player))
-            return;
-        const vec3 pp = ctx.reg.get<const Transform>(ctx.player).pos;
-        const game::RoomId rid = game::room_at(
-            ctx.floorRooms, static_cast<int>(pp.x / kCellSize),
-            static_cast<int>(pp.y / kCellSize),
-            static_cast<int>(pp.z / kCellSize));
-        const std::uint16_t roomOwner = ctx.floorRooms.room_owner(rid);
-        if (roomOwner == 0u) return;
-        if (const auto* pref = ctx.reg.try_get<const game::NpcRef>(ctx.player);
-            pref != nullptr && ctx.pool.valid(pref->id) &&
-            roomOwner <= game::kSocietyCount &&
-            ctx.pool.faction(pref->id) + 1u == roomOwner)
-            return;
-        game::deed_publish(ctx.bus, game::Deed{{}, 0, game::kVerbRob}, ctx.player, pp,
-                           ctx.simTick);
-    };
-    auto mark_if_empty = [&]() {
-        if (boxC && boxC->inv.empty()) {
-            if (corpseC)
-                corpseC->searched = true;
-            else
-                boxC->opened = true;
-        }
-    };
 
     InvUiRequest r = inventory_ui_draw(
         ctx.invUi, policy, pinv, &peq, game::inventory_mass_g(pinv),
         game::carry_capacity_g(game::body_quantity(
             ctx.reg, ctx.player, game::Quantity::Carry, ctx.simTick)),
         twoSided ? &side : nullptr);
+    const std::uint32_t lot =
+        r.n < kWholeStack ? static_cast<std::uint32_t>(std::max(r.n, 1)) : 0u;
 
     switch (r.kind) {
     case InvUiRequest::Kind::Offer: {
@@ -588,34 +554,19 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
         ctx.pendingBarter.armed = true;
         break;
     }
-    case InvUiRequest::Kind::Take: {
-        const std::int32_t before = ctx.containerTake;
-        if (boxC && r.slot < game::kInvSlots) take_box_slot(r.slot, r.n);
-        publish_rob_if_owned(before);
-        mark_if_empty();
-        game::sync_armour(ctx.reg, ctx.pool, ctx.player);
+    case InvUiRequest::Kind::Take:
+        if (boxC && r.slot < game::kInvSlots)
+            deed_on(ctx.deeds, ctx.lootEntity, game::kVerbTake, lot,
+                    static_cast<std::uint8_t>(r.slot + 1));
         break;
-    }
-    case InvUiRequest::Kind::TakeAll: {
-        const std::int32_t before = ctx.containerTake;
-        for (int i = 0; i < game::kInvSlots; ++i) take_box_slot(i, kWholeStack);
-        publish_rob_if_owned(before);
-        mark_if_empty();
-        game::sync_armour(ctx.reg, ctx.pool, ctx.player);
+    case InvUiRequest::Kind::TakeAll:
+        if (boxC) deed_on(ctx.deeds, ctx.lootEntity, game::kVerbTake);
         break;
-    }
-    case InvUiRequest::Kind::Give: {
-        if (r.slot >= game::kInvSlots) break;
-        game::ItemSlot& s = pinv.slots[r.slot];
-        if (!game::item_valid(s.item) || s.count == 0u) break;
-        if (boxC && r.n > 0 &&
-            game::container_put(
-                ctx.reg, ctx.lootEntity, s,
-                static_cast<std::uint16_t>(r.n < kWholeStack ? r.n : kWholeStack),
-                &ctx.bus, &ctx.noiseField) > 0u)
-            game::sync_armour(ctx.reg, ctx.pool, ctx.player);
+    case InvUiRequest::Kind::Give:
+        if (boxC && r.slot < game::kInvSlots)
+            deed_on(ctx.deeds, ctx.lootEntity, game::kVerbGive, lot,
+                    static_cast<std::uint8_t>(r.slot + 1));
         break;
-    }
     case InvUiRequest::Kind::Equip: {
         if (r.slot >= game::kInvSlots) break;
         const game::ItemId worn = pinv.slots[r.slot].item;
@@ -636,33 +587,13 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
         ctx.deeds.push_back(bare);
         break;
     }
-    case InvUiRequest::Kind::Drop: {
-        if (r.slot >= game::kInvSlots) break;
-        game::ItemSlot& s = pinv.slots[r.slot];
-        if (s.item != game::kInvalidItem && s.count > 0u) {
-            const vec3 at = ctx.reg.get<const Transform>(ctx.player).pos;
-            const game::ItemSlot one = game::stack_part(s, 1);
-            game::spawn_pickup(ctx.reg, ctx.activeLayer, BodyState{.pos = at}, one.item,
-                               one.count, one.charge);
-            game::stack_drop(s, 1);
-            game::equip_forget_stale(pinv, peq);
-            game::sync_armour(ctx.reg, ctx.pool, ctx.player);
-        }
+    case InvUiRequest::Kind::Drop:
+    case InvUiRequest::Kind::DropStack:
+        if (r.slot < game::kInvSlots)
+            deed_on(ctx.deeds, entt::null, game::kVerbGive,
+                    r.kind == InvUiRequest::Kind::Drop ? 1u : 0u,
+                    static_cast<std::uint8_t>(r.slot + 1));
         break;
-    }
-    case InvUiRequest::Kind::DropStack: {
-        if (r.slot >= game::kInvSlots) break;
-        game::ItemSlot& s = pinv.slots[r.slot];
-        if (s.item != game::kInvalidItem && s.count > 0u) {
-            const vec3 at = ctx.reg.get<const Transform>(ctx.player).pos;
-            game::spawn_pickup(ctx.reg, ctx.activeLayer, BodyState{.pos = at}, s.item, s.count,
-                               s.charge);
-            s = game::ItemSlot{};
-            game::equip_forget_stale(pinv, peq);
-            game::sync_armour(ctx.reg, ctx.pool, ctx.player);
-        }
-        break;
-    }
     case InvUiRequest::Kind::MoveSlot: {
         move_or_merge_inv_slot(pinv, peq, r.slot, r.dstSlot);
         game::sync_armour(ctx.reg, ctx.pool, ctx.player);

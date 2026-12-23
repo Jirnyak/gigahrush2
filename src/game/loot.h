@@ -34,17 +34,11 @@ bool loot_lock(Registry& reg, ItemInstances& inst, const World& world, LayerId l
 std::uint32_t loot_direct(Registry& reg, NpcPool& pool, LayerId layer,
                           const FloorRow& row);
 
-struct PickupTakeResult {
-    // рубли ценности подобранного (HUD)
-    std::int32_t gained = 0;
-    std::uint16_t placed = 0;
-    bool destroyed = false;
-};
-PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
-                             Entity pickup, NpcId to, std::uint64_t tick);
-
 Entity spawn_pickup(Registry& reg, LayerId layer, const BodyState& at, ItemId id,
                     std::uint16_t count = 1, std::uint16_t charge = kChargeNew);
+
+// Остаток вещи на полу после взятия: ноль штук — вещь снята с этажа
+void pickup_leave(Registry& reg, Entity e, const ItemSlot& rest);
 
 void drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& stack,
                      LayerId layer);

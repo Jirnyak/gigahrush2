@@ -74,7 +74,6 @@ struct DeathSummary {
     std::int32_t accountRub = 0;
     std::uint32_t kills = 0;
     std::uint32_t playerDeaths = 0;
-    std::int32_t containerTake = 0;
     std::uint64_t survivedTicks = 0;
     bool hasSavedRun = false;
     bool runDead = false;

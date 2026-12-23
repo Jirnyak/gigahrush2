@@ -21,7 +21,9 @@
 #include "game/hit_layer.h"
 #include "game/brain.h"
 #include "game/brain_modules.h"
+#include "game/condition.h"
 #include "game/container.h"
+#include "game/deal.h"
 #include "game/deed.h"
 #include "game/door_crowd.h"
 #include "game/effect.h"
@@ -36,12 +38,14 @@
 #include "game/impact.h"
 #include "game/interact_table.h"
 #include "game/interactor.h"
+#include "game/item_need.h"
 #include "game/loot.h"
 #include "game/needs_step.h"
 #include "game/noise.h"
 #include "game/perceive.h"
 #include "game/persona_table.h"
 #include "game/population.h"
+#include "game/prop_system.h"
 #include "game/room_supply.h"
 #include "game/save.h"
 #include "game/serve_step.h"
@@ -439,10 +443,14 @@ void claim_acted(Core& c, Entity e, NpcId id, Claim& claim) {
         (void)reload(f.reg, pool, e, id, act, tick_of(c));
         return;
     }
-    // суд нужды читает запись жителя: тело без записи говорит только «включить»
-    if (door != VerbDoor::Switch && (door != VerbDoor::Serve || id == kInvalidNpc)) return;
+    // суд нужды читает запись жителя: телу без записи её глаголы не даны
+    const bool serves = door == VerbDoor::Serve && id != kInvalidNpc;
+    // торг — тоже дверь сделки, но его подписывает ответ разговора
+    const bool deals = door == VerbDoor::Deal && act.verb != kVerbTrade;
+    if (door != VerbDoor::Switch && !serves && !deals) return;
     World& w = world_of(c);
-    const Transform& tr = f.reg.get<const Transform>(e);
+    // копия, а не ссылка: сделка рождает и сносит вещи, пул Transform под ссылкой переезжает
+    const vec3 pos = f.reg.get<const Transform>(e).pos;
     DeedRefusal no = DeedRefusal::None;
     const Entity at = act.object.kind == ObjectKind::Interactor
                           ? static_cast<Entity>(act.object.id)
@@ -456,14 +464,22 @@ void claim_acted(Core& c, Entity e, NpcId id, Claim& claim) {
         const std::uint16_t tall = id != kInvalidNpc && pool.valid(id)
                                        ? pool.height_mm(id)
                                        : static_cast<std::uint16_t>(boxMm + 0.5f);
-        if (!interactor_in_reach(f.reg, w, f.layer, at, body_eye(tr.pos, half, gf),
+        if (!interactor_in_reach(f.reg, w, f.layer, at, body_eye(pos, half, gf),
                                  body_reach(tall)))
             no = DeedRefusal::Far;
+        else if (!cond_eval({.view = &c.condView,
+                             .self = {e},
+                             .item = need_item_of(f.reg, at)},
+                            container_lock(f.reg, at)))
+            no = DeedRefusal::Locked;
     }
     if (no == DeedRefusal::None)
-        no = door == VerbDoor::Serve
-                 ? serve_start(ServeCtx{f.reg, pool, f.rooms, &f.bus, tick_of(c)}, e, id, tr.pos,
+        no = serves
+                 ? serve_start(ServeCtx{f.reg, pool, f.rooms, &f.bus, tick_of(c)}, e, id, pos,
                                act, f.tally.serve)
+             : deals
+                 ? deal(DealCtx{f.reg, pool, f.rooms, f.bus, &f.noise, f.layer, tick_of(c)}, e,
+                        act)
                  : switch_use(w, f.reg, f.doors, f.layer, at, act.amount != 0, f.doorDirty,
                               &f.noise,
                               noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e))));
@@ -489,6 +505,18 @@ void step_brains(Core& c) {
     (void)reg.storage<Equipped>();
     (void)reg.storage<Armour>();
     (void)reg.storage<Aim>();
+    (void)reg.storage<DynamicBodyTag>();
+    (void)reg.storage<Velocity>();
+    (void)reg.storage<RigidBody>();
+    (void)reg.storage<ContactForm>();
+    (void)reg.storage<AABB>();
+    (void)reg.storage<Renderable>();
+    (void)reg.storage<PropMesh>();
+    (void)reg.storage<PropOf>();
+    (void)reg.storage<Pickup>();
+    (void)reg.storage<SupplyCell>();
+    (void)reg.storage<Mass>();
+    (void)reg.storage<Interactable>();
     steer_pool_warm(reg);
     BrainCtx ctx{reg,
                  pool,

@@ -484,7 +484,6 @@ int main(int argc, char** argv) {
     std::vector<std::uint32_t>& doorDirty = core.floor.doorDirty;
     std::vector<std::uint32_t>& doorDirtyBuilt = core.floor.doorDirtyBuilt;
     LayerId& doorDirtyBuiltLayer = core.floor.doorDirtyBuiltLayer;
-    game::FloorRooms& floorRooms = core.floor.rooms;
     game::Focus g_focus;
     bool interactWanted = false;
     bool throwWanted = false;
@@ -524,7 +523,6 @@ int main(int argc, char** argv) {
     bool runStartAutosaveWanted = false;
     bool pauseMenuReturnWanted = false;
     char saveLine[96] = {};
-    std::int32_t containerTake = 0;
     std::uint32_t kills = 0;
     bool attackHeld = false;
     bool rmbHeld = false;
@@ -629,7 +627,6 @@ int main(int argc, char** argv) {
         .lastCamMat = lastCamMat,
         .kills = kills,
         .lastPlayerDeathCause = lastPlayerDeathCause,
-        .containerTake = containerTake,
         .crowdDead = crowdDead,
         .wireClockReset = wireClockReset,
         .clothClockReset = clothClockReset,
@@ -652,6 +649,7 @@ int main(int argc, char** argv) {
         .pendingRepairSlot = pendingRepairSlot,
         .pendingTeller = pendingTeller,
         .throwWanted = throwWanted,
+        .deeds = seatDeeds,
         .saveWanted = saveWanted,
         .loadWanted = loadWanted,
         .newRunWanted = newRunWanted,
@@ -1521,13 +1519,10 @@ int main(int argc, char** argv) {
                 .running = running,
                 .registry = registry,
                 .floors = core.tower.floors,
-                .floorRooms = floorRooms,
                 .focus = g_focus,
                 .ledger = ledger,
-                .containerTake = containerTake,
                 .crafting = crafting,
                 .chron = chron,
-                .noiseField = noiseField,
                 .binds = binds,
                 .rebindCapture = rebindCapture,
                 .condView = condView,
