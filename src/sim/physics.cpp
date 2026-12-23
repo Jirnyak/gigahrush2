@@ -409,13 +409,12 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 const float lift = dot(m->want, up);
                 const vec3 wantTan = m->want - up * lift;
                 const float tan2 = dot(wantTan, wantTan);
-                // Замысел вдоль «вверх» у любой грани — лазанье и спуск; на опоре «вниз» грань не берёт
-                const bool vertical =
-                    m->climb > 0.0f && (lift > 0.0f || (lift < 0.0f && !grounded));
+                // Замысел вдоль «вверх» берёт грань только без опоры: на опоре «вверх» — прыжок, «вниз» — присед
+                const bool vertical = m->climb > 0.0f && lift != 0.0f && !grounded;
                 const float along = std::clamp(lift, -m->climb, m->climb);
-                // край не выше двух ростов тела и плоскость, на которой оно стоит
-                const int reach = 1 + std::min(255, static_cast<int>(std::ceil(
-                                          4.0f * vec_axis(half, upComp) / kVoxelSize)));
+                // край не выше роста тела и плоскость, на которой оно стоит
+                const float tall = m->stroke > 0.0f ? m->stroke : 2.0f * vec_axis(half, upComp);
+                const int reach = 1 + std::min(255, static_cast<int>(tall / kVoxelSize));
                 float target = 0.0f;
                 for (int c = 0; c < 3; ++c) {
                     if (c == upComp) continue;
@@ -436,14 +435,19 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                         float pace = along;
                         bool step = false;
                         if (!vertical) {
-                            // Лезет упёртый прямо: мимо грани идёт меньше половины хода, в неё — больше 1 − 0.5²
+                            // Лезет на грань, в которую идёт не меньшая часть хода: вскользь тело идёт мимо
                             const bool climbs =
-                                m->climb > 0.0f && !(lift < 0.0f) && wc * wc > 0.75f * tan2;
+                                m->climb > 0.0f && !(lift < 0.0f) && 2.0f * wc * wc >= tan2;
                             const float gap = edge_gap(w, tr.pos, half, upComp, upSign, c, move,
                                                        climbs ? reach : 2);
                             step = gap <= kStepGap;
+                            // Выше ступеньки — в ту долю лазанья, в какую ход идёт в эту грань
+                            const float into = std::fabs(wc);
                             pace = motor_speed(gap, h, gMag,
-                                               step ? std::fabs(wc) : climbs ? m->climb : 0.0f);
+                                               step ? into
+                                               : climbs && gap <= tall + kContactSkin
+                                                   ? m->climb * into / std::sqrt(tan2)
+                                                   : 0.0f);
                             if (!(pace > 0.0f)) continue;
                         } else if (along > 0.0f) {
                             // Без хода в грань тело край не переваливает: висит под ним, пока касается грани
