@@ -205,7 +205,6 @@ struct Sub {
     uint bit;
     uint mat;
     bool writable;
-    bool shielded;
 };
 
 Sub load_sub(ivec3 g) {
@@ -214,7 +213,6 @@ Sub load_sub(ivec3 g) {
     s.ci = cell_index(c);
     ivec3 l = g & 7;
     s.bit = uint(l.x) | (uint(l.y) << 3) | (uint(l.z) << 6);
-    s.shielded = shield_atom(s.ci, s.bit);
     uint pg = uPageIdx[s.ci];
     if (pg == kNoPage) {
         s.mat = cell_type(s.ci);
@@ -222,7 +220,7 @@ Sub load_sub(ivec3 g) {
     } else {
         uint w = uPagePool[pg * 256u + (s.bit >> 1)];
         s.mat = (s.bit & 1u) != 0u ? (w >> 16) & 0xFFFFu : w & 0xFFFFu;
-        s.writable = !s.shielded;
+        s.writable = true;
     }
     return s;
 }
@@ -252,13 +250,11 @@ bool mobile(uint mat) {
 }
 
 bool can_swap(Sub a, uint matA, Sub b, uint matB) {
-    return !a.shielded && !b.shielded && a.writable && b.writable &&
-           mobile(matA) && mobile(matB);
+    return a.writable && b.writable && mobile(matA) && mobile(matB);
 }
 
 void request_page(Sub a, uint matA, Sub b, uint matB, inout bool asked) {
-    if (asked || a.shielded || b.shielded) return;
-    if (a.writable == b.writable) return;
+    if (asked || a.writable == b.writable) return;
     if (!mobile(matA) || !mobile(matB)) return;
     if (matA == 0u && matB == 0u) return;
     // Нечитающий гард переполнения: дальше капа atomicAdd только греет
@@ -392,7 +388,8 @@ void run_move(uint slot, uint threadId) {
     for (int i = 0; i < 8; ++i) m0[i] = mats[i];
     for (int i = 0; i < 8; ++i) {
         uint mv = m0[i];
-        if (mv == 0u || mv >= kMatSurfaceCount || !sv[i].writable || sv[i].shielded) continue;
+        if (mv == 0u || mv >= kMatSurfaceCount || !sv[i].writable) continue;
+        if (!mobile(mv) && shield_atom(sv[i].ci, sv[i].bit)) continue;
         uint r0 = kTrFirst[mv];
         uint rn = kTrCount[mv];
         for (uint k = 0u; k < rn; ++k) {
@@ -479,7 +476,6 @@ void run_settle(uint slot, uint threadId) {
         uint add = 0u;
         for (uint k = 0u; k < 8u; ++k) {
             uint bit = threadId * 8u + k;
-            if (shield_atom(ci, bit)) continue;
             uint mat = page_atom(pg, bit);
             if (mat != 0u && mat < kMatSurfaceCount && kMatPhase[mat] == 0u &&
                 (kMatMedium[mat].x > 0.0 || kMatMedium[mat].y > 0.0))
@@ -864,7 +860,6 @@ uint swap_half(uint word, uint shift, uint put) {
 bool claim_atom(uint ci, uint pg, uint want, uint put, uint from) {
     for (uint k = 0u; k < 512u; ++k) {
         uint bit = (from + k) & 511u;
-        if (shield_atom(ci, bit)) continue;
         if (cas_half(pg * 256u + (bit >> 1), (bit & 1u) != 0u ? 16u : 0u,
                      want, put))
             return true;
@@ -879,7 +874,6 @@ void run_atom_patch(uint i) {
     uint ci = w0 & 0x1FFFFFu;
     uint bit = w0 >> 21u;
     if (ci >= kCells || bit >= 512u) return;
-    if (shield_atom(ci, bit)) return;
     uint expect = w1 & 0xFFFFu;
     uint nw = w1 >> 16u;
     uint pg = uPageIdx[ci];
