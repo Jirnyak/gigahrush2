@@ -36,6 +36,7 @@ float span_left(const Needs& row, VerbId verb) {
 struct ServePlan {
     ItemSlot* from = nullptr;
     ItemId item = kInvalidItem;
+    InteractId place = kNoInteract;
     NpcHandle whom = kInvalidHandle;
     ActionId action = static_cast<ActionId>(kActionCount);
     std::uint32_t lenMs = 0;
@@ -49,17 +50,20 @@ DeedRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos
     if (verb >= kVerbCount) return DeedRefusal::NoRow;
     const ObjectRef& what = deed.object;
     ActionId a = kVerbAction[verb];
+    InteractId place = kNoInteract;
     if (what.kind == ObjectKind::Interactor) {
         const Entity at = static_cast<Entity>(what.id);
-        const Interactable* place = ctx.reg.valid(at) ? ctx.reg.try_get<const Interactable>(at) : nullptr;
-        if (place == nullptr) return DeedRefusal::Dead;
-        a = serve_interact_act(place->row, verb);
+        const Interactable* ia = ctx.reg.valid(at) ? ctx.reg.try_get<const Interactable>(at) : nullptr;
+        if (ia == nullptr || !interact_valid(ia->row) || !ctx.reg.all_of<StaticPropTag>(at))
+            return DeedRefusal::Dead;
+        place = ia->row;
+        a = serve_interact_act(place, verb);
     }
     if (a >= kActionCount || kActionVerb[a] != verb) return DeedRefusal::NoRow;
     const Acting* act = ctx.reg.try_get<const Acting>(e);
     // новое занятие сменяет прежнее, если глагол другой; то же самое — «занят»
     // занятие не начинают на ходу: следующий же тик хода сорвал бы его, а вещь уже оплачена
-    if (steer_moves(ctx.reg, e, ctx.tick)) return DeedRefusal::Busy;
+    if (steer_moves(ctx.reg, e, ctx.tick)) return DeedRefusal::Moving;
     bool swap = false;
     if (act != nullptr && act_open(act_slot(*act, ActSlot::Body), ctx.tick)) {
         const VerbId doing = window_verb(act_slot(*act, ActSlot::Body));
@@ -92,7 +96,7 @@ DeedRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos
     }
     // таблицы дают утоление целыми очками: остаток меньше очка — не нужда
     if (left < 1.0f) return DeedRefusal::Full;
-    const ServeFlow flow = serve_flow(ctx.fr, room, a, item);
+    const ServeFlow flow = serve_flow(ctx.fr, room, a, item, place);
     if (flow.rowTicks == 0) return DeedRefusal::NoRow;
     if (flow.points <= 0.0f) return DeedRefusal::NoPlace;
 
@@ -113,13 +117,13 @@ DeedRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos
         .lenMs = len * static_cast<std::uint32_t>(kSimStepMs), .item = item};
     if (!act_can_pay(a, carrier, ActPurse{.carrier = from, .bag = &bag}))
         return DeedRefusal::Busy;
-    plan = ServePlan{from, item, whom, a, carrier.lenMs, swap};
+    plan = ServePlan{from, item, place, whom, a, carrier.lenMs, swap};
     return DeedRefusal::None;
 }
 
 }
 
-ServeFlow serve_flow(const FloorRooms& fr, RoomId room, ActionId a, ItemId item) {
+ServeFlow serve_flow(const FloorRooms& fr, RoomId room, ActionId a, ItemId item, InteractId place) {
     ServeFlow f;
     if (a >= kActionCount) return f;
     const VerbId verb = kActionVerb[a];
@@ -132,6 +136,8 @@ ServeFlow serve_flow(const FloorRooms& fr, RoomId room, ActionId a, ItemId item)
     } else if (const float body = needs_body_total(verb); body > 0.0f) {
         f.points = body;
         return f;
+    } else if (interact_valid(place)) {
+        pts = kInteractVerbs[static_cast<std::size_t>(place)][verb];
     } else if (room != kNoRoom && room <= fr.features.size()) {
         pts = fr.room_declared(room)[verb];
     }
@@ -151,7 +157,7 @@ DeedRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos
         no != DeedRefusal::None)
         return no;
     const ItemId item = plan.item;
-    const ActCarrier carrier{.lenMs = plan.lenMs, .item = item};
+    const ActCarrier carrier{.lenMs = plan.lenMs, .item = item, .place = plan.place};
     Acting& acting = ctx.reg.get_or_emplace<Acting>(e);
     if (plan.swap && break_action(acting, ActSlot::Body, kBreakLeave, ctx.tick).broken)
         ++out.broke;

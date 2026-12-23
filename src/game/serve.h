@@ -8,6 +8,7 @@
 #include "game/deed.h"
 #include "game/demand.h"
 #include "game/action_table.h"
+#include "game/interact_table.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
 #include "game/object_ref.h"
@@ -61,8 +62,8 @@ struct ServeFlow {
     std::uint32_t rowTicks = 0;
 };
 
-// Очки источника за время строки: вещь, тело (облегчение) или объявленное комнатой
-ServeFlow serve_flow(const FloorRooms& fr, RoomId room, ActionId a, ItemId item);
+// Очки источника за время строки: вещь, тело (облегчение), названный интерактор или объявленное комнатой
+ServeFlow serve_flow(const FloorRooms& fr, RoomId room, ActionId a, ItemId item, InteractId place);
 
 // Глагол занятия, которое держит тело; kVerbCount — тело свободно
 VerbId serve_holding(const Registry& reg, Entity e, std::uint64_t tick);

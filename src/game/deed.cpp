@@ -17,6 +17,9 @@ const char* deed_refusal_text(DeedRefusal r) {
         case DeedRefusal::Far: return "НЕ ДОСТАТЬ";
         case DeedRefusal::Dead: return "НЕ РАБОТАЕТ";
         case DeedRefusal::Body: return "МЕШАЕТ ТЕЛО";
+        case DeedRefusal::Locked: return "ЗАПЕРТО";
+        case DeedRefusal::NoRoom: return "НЕТ МЕСТА";
+        case DeedRefusal::Moving: return "НА ХОДУ";
     }
     return "";
 }

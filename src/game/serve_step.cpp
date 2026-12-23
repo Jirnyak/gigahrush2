@@ -68,8 +68,8 @@ bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos, ServeT
     const VerbId mine = window_verb(w);
     if (mine >= kVerbCount) return false;
     const bool wasDone = w.applied != 0;
-    const ServeFlow f = serve_flow(ctx.fr, room_at_pos(ctx.fr, pos), w.action, w.item);
-    // место перестало давать (тело вытолкнули, койку сломали): занятие сорвано, а не идёт вхолостую
+    const ServeFlow f = serve_flow(ctx.fr, room_at_pos(ctx.fr, pos), w.action, w.item, w.place);
+    // комната тела перестала давать (тело вытолкнули): занятие сорвано, а не идёт вхолостую
     if (!wasDone && f.points <= 0.0f) {
         if (break_action(*act, ActSlot::Body, kBreakLeave, ctx.tick).broken) ++out.broke;
         return false;

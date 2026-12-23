@@ -7,6 +7,7 @@
 
 #include "core/tick.h"
 #include "game/action_table.h"
+#include "game/interact_table.h"
 #include "game/inventory.h"
 #include "game/item_charge.h"
 
@@ -33,6 +34,7 @@ struct ActWindow {
     ActionId action = 0;
     // контактный кадр уже снят (одноразовость)
     std::uint8_t applied = 0;
+    InteractId place = kNoInteract;
     ItemId item = kInvalidItem;
 };
 
@@ -118,6 +120,7 @@ struct ActCarrier {
     std::uint32_t windupMs = 0;
     std::uint32_t lenMs = 0;
     ItemId item = kInvalidItem;
+    InteractId place = kNoInteract;
     bool right = false;
 };
 
@@ -220,6 +223,7 @@ inline bool act_start(Acting& a, ActionId id, const ActCarrier& c,
     w.action = id;
     w.applied = 0;
     w.item = c.item;
+    w.place = c.place;
     act_pay(id, c, p);
     return true;
 }

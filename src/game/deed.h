@@ -28,6 +28,12 @@ enum class DeedRefusal : std::uint8_t {
     Dead,
     // в объёме вещества стоит тело
     Body,
+    // условие замка объекта ложно
+    Locked,
+    // в принимающий инвентарь не легло ничего
+    NoRoom,
+    // тело идёт: занятие сорвал бы следующий же тик хода
+    Moving,
 };
 
 const char* deed_refusal_text(DeedRefusal r);
