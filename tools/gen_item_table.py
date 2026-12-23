@@ -330,11 +330,6 @@ def main():
             die("row %d (%s): prop %r — нет строки data/props.csv с таким id; у каждого "
                 "предмета форма названа явно" % (i, r["id"], prop_tok))
 
-        if num(r, "durability", i, 0, 65534) > 0 and num(r, "stack_max", i, 1, 65535) > 1:
-            die("row %d (%s): durability — заряд экземпляра, а stack_max > 1: инструмент "
-                "на нуле остаётся сломанным, а в стопке он лежал бы под целыми"
-                % (i, r["id"]))
-
         out.append(
             "    // [%d] id %d  %s  (%d g)\n"
             "    ItemDef{ %d, %d, %d, %d, %d, %d,\n"
@@ -348,7 +343,6 @@ def main():
                # honest u16 ceiling); field order follows ItemDef, where the
                # width move re-slotted it beside the other u16s.
                num(r, "stack_max", i, 1, 65535),
-               # durability: USES until ruined; empty column = 0 = never wears.
                num(r, "durability", i, 0, 65534),
                light_id,
                cat, eq,

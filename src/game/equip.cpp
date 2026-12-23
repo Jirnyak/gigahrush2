@@ -68,26 +68,4 @@ bool equip_forget_stale(const Inventory& inv, Equipped& eq) {
     return forgot;
 }
 
-bool wear_equipped(Inventory& inv, const Equipped& eq, EquipSlot slot) {
-    const int idx = equipped_index(inv, eq, slot);
-    if (idx < 0) return false;
-    ItemSlot& s = inv.slots[idx];
-    if (item_durability(s.item) == 0) return false;
-    if (item_charge_capacity(s.item)) return false;
-    return stack_spend(s, 1) != 0;
-}
-
-static bool slot_is_ruined(const ItemSlot& s) {
-    if (!item_valid(s.item) || s.count == 0) return true;
-    if (item_durability(s.item) == 0 || item_charge_capacity(s.item)) return false;
-    return charge_of(s) == 0;
-}
-
-int equipped_intact_index(const Inventory& inv, const Equipped& eq, EquipSlot slot) {
-    const int idx = equipped_index(inv, eq, slot);
-    if (idx < 0) return -1;
-    return slot_is_ruined(inv.slots[idx]) ? -1 : idx;
-}
-
-
 }

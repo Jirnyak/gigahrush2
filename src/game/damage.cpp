@@ -112,8 +112,9 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
 
     if (out.blocked > 0 && aliveNpc != kInvalidNpc)
         if (const Equipped* teq = reg.try_get<const Equipped>(target)) {
-            if (wear_equipped(pool.inventory(aliveNpc), *teq, kTorsoSlot))
-                sync_armour(reg, pool, target);
+            Inventory& worn = pool.inventory(aliveNpc);
+            const int at = equipped_index(worn, *teq, kTorsoSlot);
+            if (at >= 0 && stack_spend(worn.slots[at], 1) != 0) sync_armour(reg, pool, target);
         }
 
     out.hit = true;

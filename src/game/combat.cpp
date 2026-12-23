@@ -1577,7 +1577,8 @@ float melee_reach(const MeleeDef& w) {
 
 const MeleeDef& hand_melee(const Inventory* inv, const Equipped* eq, bool right) {
     if (inv != nullptr && eq != nullptr)
-        if (const MeleeDef* m = melee_for_item(equipped_hand(*inv, *eq, right))) return *m;
+        if (const int at = equipped_intact_index(*inv, *eq, hand_slot(right)); at >= 0)
+            if (const MeleeDef* m = melee_for_item(inv->slots[at].item)) return *m;
     return unarmed_melee();
 }
 
@@ -1635,16 +1636,14 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
             if ((hands & (1u << h)) == 0) continue;
             const bool right = h == 1;
             const MeleeDef* wp = &hand_melee(inv, selfEq, right);
-            const ItemId heldWeapon =
-                (inv && selfEq && melee_for_item(equipped_hand(*inv, *selfEq, right)) != nullptr)
-                    ? equipped_hand(*inv, *selfEq, right)
-                    : kInvalidItem;
-            // fists: mint by definition
-            std::uint8_t weaponCond = 255;
-            if (inv && selfEq && heldWeapon != kInvalidItem) {
-                const int wi = equipped_index(*inv, *selfEq, hand_slot(right));
-                if (wi >= 0) weaponCond = wear255(heldWeapon, inv->slots[wi].charge);
-            }
+            const int at =
+                (inv && selfEq) ? equipped_intact_index(*inv, *selfEq, hand_slot(right)) : -1;
+            ItemSlot* const tool =
+                at >= 0 && melee_for_item(inv->slots[at].item) != nullptr ? &inv->slots[at]
+                                                                          : nullptr;
+            const ItemId heldWeapon = tool != nullptr ? tool->item : kInvalidItem;
+            const std::uint8_t weaponCond =
+                tool != nullptr ? wear255(tool->item, tool->charge) : std::uint8_t{255};
             const std::uint32_t allE3 = body_e3(reg, self, Quantity::Cooldown, tick);
             const std::uint32_t heavyE3 = heavy_cooldown_e3(
                 body_e3(reg, self, Quantity::Heavycooldown, tick), wp->cooldownMs);
@@ -1653,14 +1652,9 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
             const std::uint16_t swingCd =
                 static_cast<std::uint16_t>(cd > 65535u ? 65535u : (cd < 1u ? 1u : cd));
             if (grid == nullptr) continue;
-            const ItemId held = (inv && selfEq) ? equipped_hand(*inv, *selfEq, right)
-                                                : kInvalidItem;
-            const int heldAt =
-                held != kInvalidItem ? equipped_index(*inv, *selfEq, hand_slot(right)) : -1;
             if (!act_start(act, wp->action,
-                           ActCarrier{.lenMs = swingCd, .item = held, .right = right}, tick,
-                           ActPurse{.carrier = heldAt >= 0 ? &inv->slots[heldAt] : nullptr,
-                                    .bag = inv}))
+                           ActCarrier{.lenMs = swingCd, .item = heldWeapon, .right = right},
+                           tick, ActPurse{.carrier = tool, .bag = inv}))
                 continue;
             const Velocity* selfVel = reg.try_get<const Velocity>(self);
             const Touch t = strike_touch(

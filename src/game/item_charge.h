@@ -31,6 +31,11 @@ inline std::uint16_t charge_of(ItemId id, std::uint16_t raw) {
 
 inline std::uint16_t charge_of(const ItemSlot& s) { return charge_of(s.item, s.charge); }
 
+inline bool item_serves(const ItemSlot& s) {
+    return item_valid(s.item) && s.count != 0 &&
+           (item_charge_max(s.item) == 0 || charge_of(s) > 0);
+}
+
 inline std::uint8_t wear255(ItemId id, std::uint16_t raw) {
     const std::uint16_t m = item_charge_max(id);
     if (m == 0 || item_charge_capacity(id)) return 255;
@@ -66,7 +71,7 @@ inline std::uint16_t stack_pour(ItemSlot& from, ItemSlot& to) {
         stack_drop(from, k);
         return k;
     }
-    // При stackMax 1 слияния нет: два лома по половине стали бы одним, сломанный исчез бы
+    // При stackMax 1 слияния нет: два лома по половине стали бы одним, второй пропал бы
     if (to.item != from.item || cap <= 1) return 0;
     const std::uint32_t full = item_charge_max(from.item);
     const std::uint32_t top = charge_of(from);
@@ -93,8 +98,7 @@ inline std::uint16_t stack_spend(ItemSlot& s, std::uint16_t x) {
     const std::uint16_t spent = x < top ? x : top;
     if (spent == 0) return 0;
     s.charge = static_cast<std::uint16_t>(top - spent);
-    const bool tool = item_charge_capacity(s.item) || item_durability(s.item) > 0;
-    if (s.charge == 0 && !tool) {
+    if (s.charge == 0 && !item_valid(item_charge_fill(s.item))) {
         stack_drop(s, 1);
         if (s.count != 0) s.charge = item_charge_max(s.item);
     }

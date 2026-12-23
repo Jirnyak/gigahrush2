@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "game/inventory.h"
+#include "game/item_charge.h"
 #include "game/item_table.h"
 #include "game/light_table.h"
 
@@ -93,9 +94,10 @@ ItemId slot_lit(const Inventory& inv, const Equipped& eq, EquipSlot slot);
 enum class HandVerb : std::uint8_t { Swing, Shoot, Throw, Switch };
 HandVerb hand_verb(ItemId id);
 
-bool wear_equipped(Inventory& inv, const Equipped& eq, EquipSlot slot);
-
-int equipped_intact_index(const Inventory& inv, const Equipped& eq, EquipSlot slot);
+inline int equipped_intact_index(const Inventory& inv, const Equipped& eq, EquipSlot slot) {
+    const int idx = equipped_index(inv, eq, slot);
+    return idx >= 0 && item_serves(inv.slots[idx]) ? idx : -1;
+}
 
 inline std::int16_t wear_damage_scale(std::int16_t dmg, std::uint8_t cond) {
     // 60% + 40% * cond/255

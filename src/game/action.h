@@ -151,7 +151,7 @@ inline bool act_can_pay(ActionId id, const ActCarrier& c, const ActPurse& p) {
     if (!act_carried(c.item, p)) return false;
     switch (cost) {
         case ActCost::Charge:
-            return !item_charge_capacity(c.item) || charge_of(*p.carrier) > 0;
+            return item_serves(*p.carrier);
         case ActCost::Fill: {
             const ItemId unit = item_charge_fill(c.item);
             return p.bag != nullptr && item_valid(unit) &&
@@ -169,9 +169,7 @@ inline void act_pay(ActionId id, const ActCarrier& c, const ActPurse& p) {
     if (c.item == kInvalidItem) return;
     switch (kActionCost[id]) {
         case ActCost::Charge:
-            if (item_charge_max(c.item) == 0) return;
-            if (const std::uint16_t n = charge_of(*p.carrier); n > 0)
-                p.carrier->charge = static_cast<std::uint16_t>(n - 1);
+            (void)stack_spend(*p.carrier, 1);
             return;
         case ActCost::Carrier:
             stack_drop(*p.carrier, 1);
