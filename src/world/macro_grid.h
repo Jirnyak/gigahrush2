@@ -1,6 +1,8 @@
 #pragma once
 #include <array>
+#include <bit>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "world/types.h"
@@ -59,28 +61,90 @@ struct SubMask {
     void clear_all() {
         for (auto& w : words) w = 0;
     }
+    void merge(const SubMask& o) {
+        for (std::size_t i = 0; i < kSubMaskWords; ++i) words[i] |= o.words[i];
+    }
+    int count() const {
+        int n = 0;
+        for (auto w : words) n += std::popcount(w);
+        return n;
+    }
 };
 
-class AtomPages {
+struct AtomOwner {
+    SubMask bits;
+    std::uint32_t id;
+    std::uint32_t next;
+    std::uint32_t mate;
+    std::uint32_t cell;
+    std::uint8_t part;
+    // 1 — на якоре: твердь и мишень; 0 — свободное: только мишень, иначе тело застрянет в своих атомах
+    std::uint8_t solid;
+};
+
+class AtomOwners {
 public:
-    const SubMask* at(std::size_t ci) const {
-        if (of_.empty() || of_[ci] == kNone) return nullptr;
-        return &pages_[of_[ci]].bits;
+    static constexpr std::uint32_t kNone = 0xFFFFFFFFu;
+
+    AtomOwners() = default;
+    AtomOwners(const AtomOwners&) = default;
+    AtomOwners& operator=(const AtomOwners&) = default;
+    AtomOwners(AtomOwners&& o) noexcept { *this = std::move(o); }
+    // Векторы после переезда пусты, а головы свободных — числа: без сброса источник читал бы за краем
+    AtomOwners& operator=(AtomOwners&& o) noexcept {
+        of_ = std::move(o.of_);
+        cells_ = std::move(o.cells_);
+        rows_ = std::move(o.rows_);
+        freeCell_ = std::exchange(o.freeCell_, kNone);
+        freeRow_ = std::exchange(o.freeRow_, kNone);
+        solidAtoms_ = std::exchange(o.solidAtoms_, 0u);
+        return *this;
     }
-    void add(std::size_t ci, int bit);
-    void remove(std::size_t ci, int bit);
+
+    const SubMask* solid(std::size_t ci) const {
+        const Cell* c = cell_at(ci);
+        return c != nullptr && c->solids != 0 ? &c->solid : nullptr;
+    }
+    const SubMask* strike(std::size_t ci) const {
+        const Cell* c = cell_at(ci);
+        return c != nullptr ? &c->strike : nullptr;
+    }
+    std::uint64_t solid_atoms() const { return solidAtoms_; }
+
+    template <class F>
+    void for_each_owner(std::size_t ci, int bit, std::uint8_t solid, F&& f) const {
+        const Cell* c = cell_at(ci);
+        if (c == nullptr) return;
+        for (std::uint32_t r = c->head; r != kNone; r = rows_[r].next)
+            if (rows_[r].solid == solid && rows_[r].bits.test(bit)) f(rows_[r]);
+    }
+
+    std::uint32_t put(std::size_t ci, const SubMask& bits, std::uint32_t id,
+                      std::uint8_t part, std::uint8_t solid, std::uint32_t mate);
+    void drop(std::uint32_t head, std::uint32_t id,
+              std::vector<std::uint32_t>* cells = nullptr);
     void assign(std::size_t ci, const SubMask* bits);
 
 private:
-    static constexpr std::uint32_t kNone = 0xFFFFFFFFu;
-    struct Page {
-        SubMask bits;
-        std::uint8_t count[kSubVoxels] = {};
-        std::uint16_t live = 0;
+    struct Cell {
+        std::uint32_t head = kNone;
+        std::uint32_t solids = 0;
+        SubMask solid;
+        SubMask strike;
     };
+
+    const Cell* cell_at(std::size_t ci) const {
+        return of_.empty() || of_[ci] == kNone ? nullptr : &cells_[of_[ci]];
+    }
+    Cell& cell_make(std::size_t ci);
+    void cell_free(std::size_t ci);
+
     std::vector<std::uint32_t> of_;
-    std::vector<Page> pages_;
-    std::vector<std::uint32_t> free_;
+    std::vector<Cell> cells_;
+    std::vector<AtomOwner> rows_;
+    std::uint32_t freeCell_ = kNone;
+    std::uint32_t freeRow_ = kNone;
+    std::uint64_t solidAtoms_ = 0;
 };
 
 class MacroGrid {
@@ -114,20 +178,16 @@ public:
     std::vector<SubMask>& masks_mut() { return masks_; }
 
     // Не в masks_: маска — материя (рисуют, режут, пишут в сейв), закреплённое тело стало бы в ней стеной
-    const SubMask* pinned(std::size_t ci) const { return pins_.at(ci); }
-    void pin_add(std::size_t ci, int bit) { pins_.add(ci, bit); }
-    void pin_remove(std::size_t ci, int bit) { pins_.remove(ci, bit); }
-    void pin_assign(std::size_t ci, const SubMask* bits) { pins_.assign(ci, bits); }
+    const SubMask* pinned(std::size_t ci) const { return owners_.solid(ci); }
+    const SubMask* struck(std::size_t ci) const { return owners_.strike(ci); }
 
-    // Не в pins_: атом тела попадаем, но не твердь — иначе тело застрянет в своих атомах
-    const AtomPages& struck() const { return struck_; }
-    AtomPages& struck() { return struck_; }
+    const AtomOwners& owners() const { return owners_; }
+    AtomOwners& owners() { return owners_; }
 
 private:
     std::vector<CellType> types_;
     std::vector<SubMask> masks_;
-    AtomPages pins_;
-    AtomPages struck_;
+    AtomOwners owners_;
 };
 
 }
@@ -135,6 +195,7 @@ private:
 #include "core/row_law.h"
 
 GIGA_ROW_BYTES(giga::SubMask, 64);
+GIGA_ROW_BYTES(giga::AtomOwner, 88);
 
 static_assert(sizeof(giga::SubMask)
                   == sizeof(std::uint64_t) * giga::kSubMaskWords,

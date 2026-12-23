@@ -326,12 +326,15 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
 
 namespace {
 
+struct PinDebt {
+    Entity e;
+    PropPin pin;
+};
+
 struct PinQueue {
     std::vector<Entity> stamp;
-    std::vector<PropPin> unstamp;
+    std::vector<PinDebt> unstamp;
     std::uint32_t props = 0;
-    std::uint64_t atoms = 0;
-    CellBins owners;
 };
 
 void pin_queue_stamp(Registry& reg, Entity e) {
@@ -339,16 +342,7 @@ void pin_queue_stamp(Registry& reg, Entity e) {
 }
 
 void pin_queue_unstamp(Registry& reg, Entity e) {
-    reg.ctx().get<PinQueue>().unstamp.push_back(reg.get<PropPin>(e));
-}
-
-AtomBox pin_box(const PropPin& p) {
-    return AtomBox{p.pos, p.q, p.half};
-}
-
-template <class F>
-std::uint32_t for_each_pin_atom(const PropPin& p, F&& f) {
-    return for_each_box_atom(pin_box(p), f);
+    reg.ctx().get<PinQueue>().unstamp.push_back({e, reg.get<const PropPin>(e)});
 }
 
 }
@@ -363,19 +357,12 @@ PinTally prop_pins_sync(Registry& reg, LevelStack& stack, LayerId watch,
         for (const Entity e : reg.view<StaticPropTag>()) q->stamp.push_back(e);
     }
     PinTally t;
-    for (const PropPin& p : q->unstamp) {
-        std::uint32_t n = 0;
-        if (stack.valid(p.layer)) {
-            MacroGrid& g = stack.layer(p.layer).grid();
-            const bool tell = cells != nullptr && p.layer == watch;
-            n = for_each_pin_atom(p, [&](std::size_t ci, int bit) {
-                g.pin_remove(ci, bit);
-                if (tell) cells->push_back(static_cast<std::uint32_t>(ci));
-            });
-        }
+    for (const auto& [e, p] : q->unstamp) {
+        if (stack.valid(p.layer))
+            stack.layer(p.layer).grid().owners().drop(p.head, entt::to_integral(e),
+                                                      p.layer == watch ? cells : nullptr);
         ++t.removed;
         if (q->props > 0) --q->props;
-        q->atoms -= std::min<std::uint64_t>(q->atoms, n);
     }
     q->unstamp.clear();
     for (const Entity e : q->stamp) {
@@ -384,34 +371,26 @@ PinTally prop_pins_sync(Registry& reg, LevelStack& stack, LayerId watch,
             continue;
         const PropMesh& pm = reg.get<PropMesh>(e);
         const Transform& tr = reg.get<Transform>(e);
-        const PropPin p{tr.pos, tr.q, pm.scale * 0.5f, tr.layer};
-        if (!stack.valid(p.layer) || !vec3_finite(p.pos) ||
-            !vec3_finite(p.half) || !(p.half.x > 0.0f) ||
-            !(p.half.y > 0.0f) || !(p.half.z > 0.0f))
+        const AtomBox box{tr.pos, tr.q, pm.scale * 0.5f};
+        if (!stack.valid(tr.layer) || !vec3_finite(box.pos) ||
+            !vec3_finite(box.half) || !(box.half.x > 0.0f) ||
+            !(box.half.y > 0.0f) || !(box.half.z > 0.0f))
             continue;
-        MacroGrid& g = stack.layer(p.layer).grid();
-        const bool tell = cells != nullptr && p.layer == watch;
-        const std::uint32_t n = for_each_pin_atom(p, [&](std::size_t ci, int bit) {
-            g.pin_add(ci, bit);
+        AtomOwners& owners = stack.layer(tr.layer).grid().owners();
+        const bool tell = cells != nullptr && tr.layer == watch;
+        PropPin p{tr.layer, AtomOwners::kNone};
+        for_each_box_cell(box, [&](std::size_t ci, const SubMask& bits) {
+            p.head = owners.put(ci, bits, entt::to_integral(e), 0u, 1u, p.head);
             if (tell) cells->push_back(static_cast<std::uint32_t>(ci));
         });
         reg.emplace<PropPin>(e, p);
         ++t.added;
         ++q->props;
-        q->atoms += n;
     }
     q->stamp.clear();
-    if (t.added != 0 || t.removed != 0) {
-        q->owners.clear();
-        for (const auto [e, p] : reg.view<const PropPin>().each())
-            q->owners.add(cell_bin_8m_key(p.layer, cell_bin_8m_coord(p.pos.x),
-                                          cell_bin_8m_coord(p.pos.y),
-                                          cell_bin_8m_coord(p.pos.z)),
-                          e);
-        q->owners.build();
-    }
     t.props = q->props;
-    t.atoms = q->atoms;
+    for (LayerId l = 0; l < stack.size(); ++l)
+        t.atoms += stack.layer(l).grid().owners().solid_atoms();
     if (cells != nullptr) {
         std::sort(cells->begin(), cells->end());
         cells->erase(std::unique(cells->begin(), cells->end()), cells->end());
@@ -419,23 +398,17 @@ PinTally prop_pins_sync(Registry& reg, LevelStack& stack, LayerId watch,
     return t;
 }
 
-static Entity pin_owner(const Registry& reg, LayerId layer, const SubRayHit& hit) {
-    const PinQueue* q = reg.ctx().find<PinQueue>();
-    if (q == nullptr) return entt::null;
-    const int A[3] = {hit.cx * kSubDim + hit.sx, hit.cy * kSubDim + hit.sy,
-                      hit.cz * kSubDim + hit.sz};
-    const vec3 at{(static_cast<float>(A[0]) + 0.5f) * kVoxelSize,
-                  (static_cast<float>(A[1]) + 0.5f) * kVoxelSize,
-                  (static_cast<float>(A[2]) + 0.5f) * kVoxelSize};
+static Entity pin_owner(const Registry& reg, const MacroGrid& grid, LayerId layer,
+                        const SubRayHit& hit) {
     Entity owner = entt::null;
-    q->owners.for_each_near_8m(layer, at, [&](Entity e) {
-        if (owner != entt::null || !reg.valid(e)) return;
-        const PropPin* p = reg.try_get<const PropPin>(e);
-        if (p == nullptr || p->layer != layer) return;
-        if (atom_box_holds(pin_box(*p), atom_axes(p->q), atom_near(A[0], p->pos.x),
-                           atom_near(A[1], p->pos.y), atom_near(A[2], p->pos.z)))
-            owner = e;
-    });
+    grid.owners().for_each_owner(
+        macro_index(hit.cx, hit.cy, hit.cz), sub_bit(hit.sx, hit.sy, hit.sz), 1u,
+        [&](const AtomOwner& o) {
+            const Entity e{o.id};
+            // Сорванная вещь теряет PropPin сразу, а твёрдые кубики — на следующем тике
+            const PropPin* p = reg.valid(e) ? reg.try_get<const PropPin>(e) : nullptr;
+            if (p != nullptr && p->layer == layer && e < owner) owner = e;
+        });
     return owner;
 }
 
@@ -455,7 +428,7 @@ Entity pinned_prop_at(const Registry& reg, const MacroGrid& grid,
         grid.pinned(macro_index(at.cx, at.cy, at.cz));
     if (pin == nullptr || !pin->test(sub_bit(at.sx, at.sy, at.sz)))
         return entt::null;
-    return pin_owner(reg, layer, at);
+    return pin_owner(reg, grid, layer, at);
 }
 
 bool solid_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
@@ -479,7 +452,7 @@ bool solid_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
             out.sign = enterSign;
         }
         if (!out.pinned) return true;
-        prop = pin_owner(reg, layer, out);
+        prop = pin_owner(reg, grid, layer, out);
         if (prop != entt::null && prop != seeThrough) return true;
         prop = entt::null;
         if (!(len > kNudgeM)) return true;

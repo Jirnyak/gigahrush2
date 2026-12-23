@@ -378,7 +378,7 @@ void RebakeScheduler::sync_shadow() {
         const int z = static_cast<int>(idx / (kMacroDim * kMacroDim));
         shadowGrid_->mask(x, y, z) = masks[idx];
         shadowGrid_->set_cell(x, y, z, types[idx]);
-        shadowGrid_->pin_assign(idx, liveGrid_->pinned(idx));
+        shadowGrid_->owners().assign(idx, liveGrid_->pinned(idx));
     }
 }
 

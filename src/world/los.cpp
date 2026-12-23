@@ -24,7 +24,7 @@ inline Atom sub_atom(const MacroGrid& grid, const SubSpot& spot, RaySees sees) {
     if (const SubMask* pin = grid.pinned(ci); pin != nullptr && pin->test(bit))
         return Atom::Pinned;
     if (sees != RaySees::Strike) return Atom::Air;
-    const SubMask* hit = grid.struck().at(ci);
+    const SubMask* hit = grid.struck(ci);
     return hit != nullptr && hit->test(bit) ? Atom::Struck : Atom::Air;
 }
 

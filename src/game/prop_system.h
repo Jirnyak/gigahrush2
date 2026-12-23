@@ -91,10 +91,8 @@ void destroy_prop(Registry& reg, World* world, Entity prop,
                   std::uint32_t seed);
 
 struct PropPin {
-    vec3 pos{0.0f, 0.0f, 0.0f};
-    quat q{};
-    vec3 half{0.0f, 0.0f, 0.0f};
-    LayerId layer = 0;
+    LayerId layer = kInvalidLayer;
+    std::uint32_t head = AtomOwners::kNone;
 };
 
 struct PinTally {
@@ -124,4 +122,4 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
 
 }
 
-GIGA_ROW(giga::game::PropPin);
+GIGA_ROW_BYTES(giga::game::PropPin, 8);

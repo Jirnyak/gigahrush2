@@ -12,47 +12,90 @@ void MacroGrid::clear_cell(int x, int y, int z) {
     masks_[i].clear_all();
 }
 
-void AtomPages::add(std::size_t ci, int bit) {
+AtomOwners::Cell& AtomOwners::cell_make(std::size_t ci) {
     if (of_.empty()) of_.assign(kMacroCells, kNone);
-    std::uint32_t p = of_[ci];
-    if (p == kNone) {
-        if (!free_.empty()) {
-            p = free_.back();
-            free_.pop_back();
-            pages_[p] = Page{};
+    std::uint32_t& at = of_[ci];
+    if (at == kNone) {
+        if (freeCell_ != kNone) {
+            at = freeCell_;
+            freeCell_ = cells_[at].head;
+            cells_[at] = Cell{};
         } else {
-            p = static_cast<std::uint32_t>(pages_.size());
-            pages_.emplace_back();
+            at = static_cast<std::uint32_t>(cells_.size());
+            cells_.emplace_back();
         }
-        of_[ci] = p;
     }
-    Page& pg = pages_[p];
-    if (pg.count[bit] == 0) {
-        pg.bits.set(bit);
-        ++pg.live;
-    }
-    if (pg.count[bit] < 0xFFu) ++pg.count[bit];
+    return cells_[at];
 }
 
-void AtomPages::assign(std::size_t ci, const SubMask* bits) {
-    if (!of_.empty() && of_[ci] != kNone) {
-        free_.push_back(of_[ci]);
-        of_[ci] = kNone;
-    }
-    if (bits == nullptr) return;
-    for (int bit = 0; bit < kSubVoxels; ++bit)
-        if (bits->test(bit)) add(ci, bit);
-}
-
-void AtomPages::remove(std::size_t ci, int bit) {
-    if (of_.empty() || of_[ci] == kNone) return;
-    const std::uint32_t p = of_[ci];
-    Page& pg = pages_[p];
-    if (pg.count[bit] == 0 || --pg.count[bit] != 0) return;
-    pg.bits.clear(bit);
-    if (--pg.live != 0) return;
+void AtomOwners::cell_free(std::size_t ci) {
+    cells_[of_[ci]].head = freeCell_;
+    freeCell_ = of_[ci];
     of_[ci] = kNone;
-    free_.push_back(p);
+}
+
+std::uint32_t AtomOwners::put(std::size_t ci, const SubMask& bits, std::uint32_t id,
+                              std::uint8_t part, std::uint8_t solid, std::uint32_t mate) {
+    Cell& c = cell_make(ci);
+    std::uint32_t r = freeRow_;
+    if (r != kNone) {
+        freeRow_ = rows_[r].next;
+    } else {
+        r = static_cast<std::uint32_t>(rows_.size());
+        rows_.emplace_back();
+    }
+    rows_[r] = AtomOwner{bits, id, c.head, mate, static_cast<std::uint32_t>(ci), part, solid};
+    c.head = r;
+    (solid != 0 ? c.solid : c.strike).merge(bits);
+    if (solid != 0) {
+        ++c.solids;
+        solidAtoms_ += static_cast<std::uint64_t>(bits.count());
+    }
+    return r;
+}
+
+void AtomOwners::drop(std::uint32_t head, std::uint32_t id,
+                      std::vector<std::uint32_t>* cells) {
+    // Голова переживает свою сетку («новая игра»): на новой она за краем либо у чужой записи
+    if (head >= rows_.size() || rows_[head].id != id) return;
+    // У сорванной вещи цепочек две: твёрдая ждёт снятия, свободная уже мишень — снимается только род головы
+    const std::uint8_t solid = rows_[head].solid;
+    for (std::uint32_t r = head; r != kNone; r = rows_[r].mate) {
+        if (rows_[r].id != id) continue;
+        const std::uint32_t ci = rows_[r].cell;
+        if (cells != nullptr) cells->push_back(ci);
+        Cell& c = cells_[of_[ci]];
+        SubMask& mask = solid != 0 ? c.solid : c.strike;
+        mask.clear_all();
+        std::uint32_t* link = &c.head;
+        while (*link != kNone) {
+            const std::uint32_t at = *link;
+            AtomOwner& o = rows_[at];
+            if (o.id != id || o.solid != solid) {
+                if (o.solid == solid) mask.merge(o.bits);
+                link = &o.next;
+                continue;
+            }
+            if (solid != 0) {
+                --c.solids;
+                solidAtoms_ -= static_cast<std::uint64_t>(o.bits.count());
+            }
+            *link = o.next;
+            // mate снятой записи цел до put: по нему обход идёт дальше
+            o.id = kNone;
+            o.next = freeRow_;
+            freeRow_ = at;
+        }
+        if (c.head == kNone) cell_free(ci);
+    }
+}
+
+void AtomOwners::assign(std::size_t ci, const SubMask* bits) {
+    if (bits == nullptr && cell_at(ci) == nullptr) return;
+    Cell& c = cell_make(ci);
+    c.solid = bits != nullptr ? *bits : SubMask{};
+    c.solids = bits != nullptr ? 1u : 0u;
+    if (bits == nullptr && c.head == kNone) cell_free(ci);
 }
 
 }

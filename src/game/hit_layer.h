@@ -6,11 +6,11 @@
 #include "ecs/components.h"
 #include "ecs/registry.h"
 #include "world/los.h"
+#include "world/macro_grid.h"
 #include "world/types.h"
 
 namespace giga {
 class LevelStack;
-class MacroGrid;
 }
 
 namespace giga::game {
@@ -22,6 +22,7 @@ struct AtomRange {
 
 struct HitStamp {
     LayerId layer = kInvalidLayer;
+    std::uint32_t head = AtomOwners::kNone;
     std::uint8_t count = 0;
     std::uint32_t seen = 0;
     AtomRange part[kMaxBodyParts];

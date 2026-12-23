@@ -1,10 +1,13 @@
 #pragma once
 
+#include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 
 #include "core/math.h"
 #include "world/los.h"
+#include "world/macro_grid.h"
 #include "world/types.h"
 
 namespace giga {
@@ -76,7 +79,33 @@ inline AtomExit atom_exit(const SubRayHit& h, const vec3& a, const vec3& d) {
 }
 
 template <class F>
-std::uint32_t for_each_box_atom(const AtomBox& b, F&& f) {
+void for_each_range_cell(const int g0[3], const int g1[3], F&& f) {
+    static_assert(kSubDim * kSubDim == 64, "слой кубиков клетки — одно слово маски");
+    const int c0[3] = {atom_cell(g0[0]), atom_cell(g0[1]), atom_cell(g0[2])};
+    const int c1[3] = {atom_cell(g1[0]), atom_cell(g1[1]), atom_cell(g1[2])};
+    int c[3];
+    for (c[2] = c0[2]; c[2] <= c1[2]; ++c[2])
+        for (c[1] = c0[1]; c[1] <= c1[1]; ++c[1])
+            for (c[0] = c0[0]; c[0] <= c1[0]; ++c[0]) {
+                int o[3], lo[3], hi[3];
+                for (int i = 0; i < 3; ++i) {
+                    o[i] = c[i] * kSubDim;
+                    lo[i] = std::max(g0[i] - o[i], 0);
+                    hi[i] = std::min(g1[i] - o[i], kSubDim - 1);
+                }
+                std::uint64_t slab = 0;
+                for (int y = lo[1]; y <= hi[1]; ++y)
+                    slab |= ((std::uint64_t{2} << hi[0]) - (std::uint64_t{1} << lo[0]))
+                            << (y * kSubDim);
+                SubMask bits;
+                for (int s = lo[2]; s <= hi[2]; ++s)
+                    bits.words[static_cast<std::size_t>(s)] = slab;
+                f(macro_index(wrap_macro(c[0]), wrap_macro(c[1]), wrap_macro(c[2])), o, bits);
+            }
+}
+
+template <class F>
+void for_each_box_cell(const AtomBox& b, F&& f) {
     const AtomAxes a = atom_axes(b.q);
     const vec3 h = b.half;
     const float c[3] = {b.pos.x, b.pos.y, b.pos.z};
@@ -89,17 +118,16 @@ std::uint32_t for_each_box_atom(const AtomBox& b, F&& f) {
         g0[i] = static_cast<int>(std::floor((c[i] - e[i]) / kVoxelSize));
         g1[i] = static_cast<int>(std::floor((c[i] + e[i]) / kVoxelSize));
     }
-    std::uint32_t n = 0;
-    for (int gz = g0[2]; gz <= g1[2]; ++gz)
-        for (int gy = g0[1]; gy <= g1[1]; ++gy)
-            for (int gx = g0[0]; gx <= g1[0]; ++gx) {
-                if (!atom_box_holds(b, a, gx, gy, gz)) continue;
-                const int cx = atom_cell(gx), cy = atom_cell(gy), cz = atom_cell(gz);
-                f(macro_index(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz)),
-                  sub_bit(gx - cx * kSubDim, gy - cy * kSubDim, gz - cz * kSubDim));
-                ++n;
+    for_each_range_cell(g0, g1, [&](std::size_t ci, const int* o, const SubMask& range) {
+        SubMask bits;
+        for (int s = 0; s < kSubDim; ++s)
+            for (std::uint64_t w = range.words[static_cast<std::size_t>(s)]; w != 0; w &= w - 1) {
+                const int at = std::countr_zero(w);
+                const int x = at % kSubDim, y = at / kSubDim;
+                if (atom_box_holds(b, a, o[0] + x, o[1] + y, o[2] + s)) bits.set(sub_bit(x, y, s));
             }
-    return n;
+        if (!bits.empty()) f(ci, bits);
+    });
 }
 
 }
