@@ -199,7 +199,6 @@ void clear_transient_ui_and_world(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.saveWanted = false;
     lift.rideAutosaveArmed = false;
     ctx.pendingTeleport = game::ConsoleContext::kNoRequest;
-    ctx.pendingLandHub = -1;
     if (ctx.deedNote && ctx.deedNoteCap > 0) ctx.deedNote[0] = '\0';
     ctx.deedNoteAt = 0;
     ctx.deedBody = entt::null;
@@ -873,10 +872,8 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
     }
     if (ctx.pendingTeleport != game::ConsoleContext::kNoRequest) {
         const int dst = ctx.pendingTeleport;
-        const int hub = ctx.pendingLandHub;
         ctx.pendingTeleport = game::ConsoleContext::kNoRequest;
-        ctx.pendingLandHub = -1;
-        (void)start_lift_ride(ctx, dst, hub);
+        (void)start_lift_ride(ctx, dst, -1);
         if (ctx.shotPath && ctx.reg.valid(ctx.player)) {
             if (ctx.hasCustomPos)
                 ctx.reg.get<Transform>(ctx.player).pos = ctx.customPos;

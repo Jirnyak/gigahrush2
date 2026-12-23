@@ -573,7 +573,6 @@ int main(int argc, char** argv) {
     std::vector<std::string> consoleHistory;
     int consoleHistPos = -1;
     int pendingTeleport = game::ConsoleContext::kNoRequest;
-    int pendingLandHub = -1;
     game::FastTravelState& fastTravel = core.tower.fastTravel;
 
     giga::app::SaveBridgeCtx saveCtx{
@@ -664,7 +663,6 @@ int main(int argc, char** argv) {
         .runStartAutosaveWanted = runStartAutosaveWanted,
         .pauseMenuReturnWanted = pauseMenuReturnWanted,
         .pendingTeleport = pendingTeleport,
-        .pendingLandHub = pendingLandHub,
         .saveLine = saveLine,
         .saveLineCap = sizeof saveLine,
         .deedNote = deedNote,
@@ -875,7 +873,6 @@ int main(int argc, char** argv) {
         .bus = bus,
         .noiseField = noiseField,
         .doors = doors,
-        .fastTravel = fastTravel,
         .crafting = crafting,
         .desires = g_desires,
         .floors = core.tower.floors,
@@ -1575,7 +1572,6 @@ int main(int argc, char** argv) {
                 .deedNoteAt = deedNoteAt,
                 .saveLine = saveLine,
                 .pendingTeleport = pendingTeleport,
-                .pendingLandHub = pendingLandHub,
                 .useItemWanted = useItemWanted,
                 .pendingCraftReq = pendingCraftReq,
                 .pendingBarter = pendingBarter,

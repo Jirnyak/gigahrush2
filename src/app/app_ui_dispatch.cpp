@@ -560,40 +560,6 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
             ctx.reg, ctx.player, game::Quantity::Carry, ctx.simTick)),
         twoSided ? &side : nullptr);
 
-    if (ctx.lootIsBarter && npcInv &&
-        ctx.consoleCtx.dealVerb != game::DealVerb::None) {
-        const game::DealVerb dv = ctx.consoleCtx.dealVerb;
-        ctx.consoleCtx.dealVerb = game::DealVerb::None;
-        if (dv == game::DealVerb::Sign) {
-            r = {InvUiRequest::Kind::Commit};
-        } else {
-            const bool their = dv == game::DealVerb::Take;
-            const game::BarterSide sd =
-                their ? game::BarterSide::Their : game::BarterSide::Own;
-            const game::Inventory& from = their ? *npcInv : pinv;
-            const game::Equipped* fromEq = their ? npcEq : &peq;
-            std::int32_t left = ctx.consoleCtx.dealN;
-            for (int k = 0; k < game::kInvSlots && left != 0; ++k) {
-                const int i = left > 0 ? k : game::kInvSlots - 1 - k;
-                if (!game::item_valid(from.slots[i].item) ||
-                    game::item_row(from.slots[i].item) !=
-                        game::item_row(ctx.consoleCtx.dealItem))
-                    continue;
-                const std::int32_t was =
-                    game::barter_offered(ctx.barterOffer, sd, from, fromEq, i);
-                left -= game::barter_offer_step(ctx.barterOffer, sd, from,
-                                                fromEq, i, left) -
-                        was;
-            }
-            std::fprintf(stderr,
-                         "[торг] t=%llu весы консолью: %s %s %+d, сдвинуто %+d\n",
-                         static_cast<unsigned long long>(ctx.simTick),
-                         their ? "его" : "своё",
-                         game::item_name(ctx.consoleCtx.dealItem),
-                         ctx.consoleCtx.dealN, ctx.consoleCtx.dealN - left);
-        }
-    }
-
     switch (r.kind) {
     case InvUiRequest::Kind::Offer: {
         if (!ctx.lootIsBarter || !npcInv || r.slot >= game::kInvSlots) break;
@@ -2106,17 +2072,9 @@ void draw_game_ui_dispatch(GameUiDispatchCtx& ctx) {
 
     draw_inventory_modal(ctx);
 
-    if (ctx.consoleCtx.dealVerb != game::DealVerb::None) {
-        ctx.consoleCtx.dealVerb = game::DealVerb::None;
-        std::fprintf(stderr,
-                     "[торг] t=%llu deal: окно сделки не открыто — заявка снята\n",
-                     static_cast<unsigned long long>(ctx.simTick));
-    }
     if (ctx.consoleCtx.requestFloor != game::ConsoleContext::kNoRequest) {
         ctx.pendingTeleport = ctx.consoleCtx.requestFloor;
-        ctx.pendingLandHub = ctx.consoleCtx.requestLandHub;
         ctx.consoleCtx.requestFloor = game::ConsoleContext::kNoRequest;
-        ctx.consoleCtx.requestLandHub = -1;
     }
 
     draw_craft_modal(ctx);

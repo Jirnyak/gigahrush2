@@ -62,7 +62,6 @@ KNOWN_CONSOLE_VERBS = frozenset({
     "give",
     "drop",
     "use",
-    "deal",
     "answer",
     "wait",
     "gear",

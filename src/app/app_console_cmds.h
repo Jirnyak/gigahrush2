@@ -34,7 +34,6 @@ struct CraftingState;
 struct Desires;
 struct Doors;
 class EventBus;
-struct FastTravelState;
 struct FloorColumn;
 class FloorRegistry;
 class FloorStreamer;
@@ -67,7 +66,6 @@ struct ConsoleShellCtx {
     game::EventBus& bus;
     game::NoiseField& noiseField;
     game::Doors& doors;
-    game::FastTravelState& fastTravel;
     game::CraftingState& crafting;
     game::Desires& desires;
     const game::FloorColumn& floors;

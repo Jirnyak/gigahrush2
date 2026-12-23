@@ -133,7 +133,6 @@ struct GameUiDispatchCtx {
     const char* saveLine = nullptr;
 
     int& pendingTeleport;
-    int& pendingLandHub;
     game::ItemId& useItemWanted;
     CraftUiRequest& pendingCraftReq;
     BarterUiPending& pendingBarter;

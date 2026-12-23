@@ -18,7 +18,6 @@
 #include "game/population.h"
 #include "game/save.h"
 #include "game/embody.h"
-#include "game/fast_travel.h"
 #include "game/floor_crates.h"
 #include "game/floor_registry.h"
 #include "game/floor_kind.h"
@@ -456,95 +455,6 @@ bool cmd_request(ConsoleContext& ctx, int, const char* const* argv, char* out,
     // unreachable via a registered name
     put(out, cap, "request: unknown row");
     return false;
-}
-
-bool cmd_fasttravel(ConsoleContext& ctx, int argc, const char* const* argv,
-                    char* out, std::size_t cap) {
-    if (argc < 2) {
-        put(out, cap,
-            "usage: fasttravel <floor> — stand on a lattice hub; Tab lists unlocked");
-        return false;
-    }
-    if (!ctx.fastTravel) {
-        put(out, cap, "fasttravel: unlock state not wired");
-        return false;
-    }
-    if (!ctx.floors) {
-        put(out, cap, "fasttravel: no floor registry wired");
-        return false;
-    }
-    if (!ctx.pool || !ctx.ecs || ctx.player == entt::null ||
-        !ctx.ecs->valid(ctx.player)) {
-        put(out, cap, "fasttravel: no live player");
-        return false;
-    }
-    const auto* nr = ctx.ecs->try_get<NpcRef>(ctx.player);
-    if (!nr || !ctx.pool->valid(nr->id)) {
-        put(out, cap, "fasttravel: player has no pool body");
-        return false;
-    }
-    char* end = nullptr;
-    const long f = std::strtol(argv[1], &end, 10);
-    if (end == argv[1] || (end && *end)) {
-        if (out && cap)
-            std::snprintf(out, cap, "fasttravel: '%s' is not a floor number",
-                          argv[1]);
-        return false;
-    }
-    const int toFloor = static_cast<int>(f);
-    const int cx = static_cast<int>(ctx.pool->cx(nr->id));
-    const int cy = static_cast<int>(ctx.pool->cy(nr->id));
-    int hub = -1;
-    const FastTravelGate gate =
-        fast_travel_gate(*ctx.fastTravel, *ctx.floors, ctx.currentFloor, toFloor,
-                         cx, cy, &hub);
-    switch (gate) {
-    case FastTravelGate::Ok:
-        break;
-    case FastTravelGate::SameFloor:
-        put(out, cap, "fasttravel: already there");
-        return true;
-    case FastTravelGate::NotInCabin:
-        put(out, cap,
-            "fasttravel: not in a lift cabin (lifts sit on the 2x2 even "
-            "lattice nodes)");
-        return false;
-    case FastTravelGate::Locked:
-        if (out && cap)
-            std::snprintf(out, cap,
-                          "fasttravel: floor %d is locked — board a hub there first",
-                          toFloor);
-        return false;
-    case FastTravelGate::NoFloor:
-        if (out && cap)
-            std::snprintf(out, cap, "fasttravel: floor %d is not registered",
-                          toFloor);
-        return false;
-    }
-    ctx.fastTravel->unlock(ctx.currentFloor);
-    ctx.requestFloor = toFloor;
-    ctx.requestLandHub = hub;
-    if (out && cap)
-        std::snprintf(out, cap, "fast-travelling to floor %d via hub %d...",
-                      toFloor, hub);
-    return true;
-}
-
-std::uint32_t complete_fasttravel(const ConsoleContext& ctx, int argIndex,
-                                  const char* prefix, const char** out,
-                                  std::uint32_t cap) {
-    if (argIndex != 1 || !ctx.floors || !ctx.fastTravel) return 0;
-    static char scratch[kFloorSlots][8];
-    std::uint32_t n = 0;
-    for (int f = kMinFloor; f <= kMaxFloor && n < cap && n < kFloorSlots; ++f) {
-        if (ctx.floors->module_at(f) == kInvalidModule) continue;
-        if (!ctx.fastTravel->unlocked(f)) continue;
-        std::snprintf(scratch[n], sizeof scratch[n], "%d", f);
-        if (!text_starts(scratch[n], prefix)) continue;
-        out[n] = scratch[n];
-        ++n;
-    }
-    return n;
 }
 
 bool cmd_carve(ConsoleContext& ctx, int argc, const char* const* argv,
@@ -1104,47 +1014,6 @@ bool cmd_use(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     return true;
 }
 
-bool cmd_deal(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
-              std::size_t cap) {
-    if (argc >= 2 && text_eq(argv[1], "sign")) {
-        ctx.dealVerb = DealVerb::Sign;
-        put(out, cap, "deal sign — requested");
-        return true;
-    }
-    const bool give = argc >= 3 && text_eq(argv[1], "give");
-    const bool take = argc >= 3 && text_eq(argv[1], "take");
-    const ItemId item = give || take ? item_from_arg(argv[2]) : kInvalidItem;
-    long n = 1;
-    if (argc >= 4) {
-        char* end = nullptr;
-        n = std::strtol(argv[3], &end, 10);
-        if (end == argv[3] || (end && *end)) n = 0;
-    }
-    if (item == kInvalidItem || n == 0 || n < -65535 || n > 65535) {
-        put(out, cap,
-            "usage: deal give|take <item id> [n, минус — снять с весов] | deal sign");
-        return false;
-    }
-    ctx.dealVerb = give ? DealVerb::Give : DealVerb::Take;
-    ctx.dealItem = item;
-    ctx.dealN = static_cast<std::int32_t>(n);
-    if (out && cap)
-        std::snprintf(out, cap, "deal %s %s %+ld — requested", give ? "give" : "take",
-                      item_name(item), n);
-    return true;
-}
-
-std::uint32_t complete_deal(const ConsoleContext& ctx, int argIndex, const char* prefix,
-                            const char** out, std::uint32_t cap) {
-    if (argIndex == 2) return complete_item(ctx, 1, prefix, out, cap);
-    if (argIndex != 1 || !out) return 0;
-    static constexpr const char* kVerbs[] = {"give", "take", "sign"};
-    std::uint32_t n = 0;
-    for (const char* v : kVerbs)
-        if (n < cap && text_starts(v, prefix)) out[n++] = v;
-    return n;
-}
-
 bool cmd_answer(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
                 std::size_t cap) {
     char* end = nullptr;
@@ -1672,11 +1541,6 @@ bool console_register_defaults(Console& con) {
                    complete_teleport});
     ok &= con.add({"tp", "tp <floor>", "alias of teleport", cmd_teleport,
                    complete_teleport});
-    ok &= con.add({"fasttravel", "fasttravel <floor>",
-                   "hub jump to an unlocked floor (lattice cabin boarding)",
-                   cmd_fasttravel, complete_fasttravel});
-    ok &= con.add({"ft", "ft <floor>", "alias of fasttravel", cmd_fasttravel,
-                   complete_fasttravel});
 
     ok &= con.add({"carve", "carve <joules>",
                    "release a strike of this energy ahead of the camera",
@@ -1702,10 +1566,6 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"use", "use <item>",
                    "use an item from the pack (same door as the inventory key)",
                    cmd_use, complete_item});
-    ok &= con.add({"deal", "deal give|take <item> [n] | deal sign",
-                   "move n of an item onto the open deal's scales (minus takes back), "
-                   "or sign it (same requests as the deal window)",
-                   cmd_deal, complete_deal});
     ok &= con.add({"answer", "answer <n>",
                    "pick answer n of the open conversation (same request as a click)",
                    cmd_answer, nullptr});

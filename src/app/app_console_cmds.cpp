@@ -176,7 +176,6 @@ void refresh_console_ctx(ConsoleShellCtx& ctx) {
     ctx.consoleCtx.player = ctx.player;
     ctx.consoleCtx.currentFloor = ctx.currentFloor;
     ctx.consoleCtx.tick = ctx.simTick;
-    ctx.consoleCtx.fastTravel = &ctx.fastTravel;
     ctx.consoleCtx.godWanted = &ctx.godWanted;
     ctx.consoleCtx.streamer = &ctx.streamer;
 }

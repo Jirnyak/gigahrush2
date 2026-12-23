@@ -16,7 +16,6 @@ class FloorRegistry;
 class NpcPool;
 class EventBus;
 class FloorStreamer;
-struct FastTravelState;
 struct CondView;
 
 enum class ConsoleRequest : std::uint32_t {
@@ -41,8 +40,6 @@ constexpr std::uint32_t request_bit(ConsoleRequest r) {
     return 1u << static_cast<std::uint32_t>(r);
 }
 
-enum class DealVerb : std::uint8_t { None = 0, Give, Take, Sign };
-
 struct ConsoleContext {
     static constexpr int kNoRequest = 0x7fffffff;
 
@@ -55,8 +52,6 @@ struct ConsoleContext {
     int currentFloor = 0;
     std::uint64_t tick = 0;
 
-    FastTravelState* fastTravel = nullptr;
-
     EventBus* bus = nullptr;
 
     bool* godWanted = nullptr;
@@ -66,8 +61,6 @@ struct ConsoleContext {
 
     bool propsChanged = false;
 
-    int requestLandHub = -1;
-
     float carveEnergy = 0.0f;
 
     float paintRadius = 0.0f;
@@ -76,10 +69,6 @@ struct ConsoleContext {
     ItemId useItem = kInvalidItem;
 
     int convAnswer = -1;
-
-    DealVerb dealVerb = DealVerb::None;
-    ItemId dealItem = kInvalidItem;
-    std::int32_t dealN = 0;
 
     std::uint32_t waitTicks = 0;
 
