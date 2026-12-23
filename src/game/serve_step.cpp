@@ -58,8 +58,7 @@ float flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
 }
 
 bool body_left(const Registry& reg, Entity e, std::uint64_t tick) {
-    return decider_of(reg, e) == Decider::Resident &&
-           steer_claimed_by_stronger(reg, e, SteerRank::Errand, tick);
+    return decider_of(reg, e) == Decider::Resident && steer_moves(reg, e, tick);
 }
 
 bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos, ServeTick& out) {
@@ -101,7 +100,8 @@ void serve_step(const ServeCtx& ctx, LayerId layer, ServeTick& out) {
         if (!act_open(w, ctx.tick)) continue;
         const NpcId id = view.get<const NpcRef>(e).id;
         if (!ctx.pool.valid(id)) continue;
-        if (body_left(ctx.reg, e, ctx.tick)) {
+        // окно этого тика ход не рвёт: начавший есть на ходу остановится следующей заявкой
+        if (w.startTick < ctx.tick && body_left(ctx.reg, e, ctx.tick)) {
             if (break_action(act, ActSlot::Body, kBreakLeave, ctx.tick).broken)
                 ++out.broke;
             continue;

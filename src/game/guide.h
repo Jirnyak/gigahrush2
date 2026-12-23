@@ -176,10 +176,10 @@ inline bool steer_claim_live(const Steer& s, std::uint64_t tick) {
 
 inline void steer_pool_warm(Registry& reg) { (void)reg.storage<Steer>(); }
 
-inline bool steer_claimed_by_stronger(const Registry& reg, Entity e,
-                                      SteerRank mine, std::uint64_t tick) {
+// Заявку, а не Motor.want: занятие судится до ведения, там ещё ход прошлого тика
+inline bool steer_moves(const Registry& reg, Entity e, std::uint64_t tick) {
     const Steer* s = reg.try_get<Steer>(e);
-    return s != nullptr && steer_claim_live(*s, tick) && s->rank > mine;
+    return s != nullptr && steer_claim_live(*s, tick) && s->target.kind != TargetKind::Hold;
 }
 
 // Заявлять только исполнимое: неисполнимая затёрла бы прежнюю заявку тика и остановила тело

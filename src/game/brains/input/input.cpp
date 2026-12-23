@@ -42,9 +42,7 @@ void input_think(BrainCtx& c, BrainSelf& s) {
         brain_go(c, s, SteerRank::Walk, go_hold());
         return;
     }
-    // Занятие прерывает заявка сильнее дела: тело с вводом уходит с него своим ходом
-    const SteerRank rank = brain_serving(c, s) < kVerbCount ? SteerRank::Patrol : SteerRank::Walk;
-    brain_go(c, s, rank,
+    brain_go(c, s, SteerRank::Walk,
              go_thrust(cmd.wish, has_button(cmd.buttons, Button::Run) ? s.body.run : s.body.speed));
 }
 
