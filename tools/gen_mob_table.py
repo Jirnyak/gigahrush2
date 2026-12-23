@@ -194,7 +194,7 @@ def main():
              {value}, {massx10}, {loot},
              {{{acts}}},
              {sight_m}, {fov_deg}, {hearing_e3}, {vis_e3},
-             {width_mm}, {height_mm}, {proj_prop}, {dark_pct} }},"""
+             {width_mm}, {height_mm}, {proj_prop}, {dark_pct}, {climb_pct} }},"""
             .format(
                 idx=i, rid=r["id"],
                 flags=" | ".join(flags) if flags else "0u",
@@ -240,7 +240,8 @@ def main():
                 width_mm=fixed(r.get("width_mm") or "", 1, "width_mm", i, 1, 65535),
                 height_mm=fixed(r.get("height_mm") or "", 1, "height_mm", i, 1, 65535),
                 proj_prop=mob_proj(r, i, prop_index),
-                dark_pct=fixed(r.get("dark_pct") or "", 1, "dark_pct", i, 0, 100)))
+                dark_pct=fixed(r.get("dark_pct") or "", 1, "dark_pct", i, 0, 100),
+                climb_pct=fixed(r.get("climb_pct") or "", 1, "climb_pct", i, 0, 255)))
         names.append("    %s," % cpp_string(r["name_ru"]))
         # Latin console token: the CSV id lowercased. ASCII by construction (the
         # id column doubles as the enumerator map key), so a console can match it

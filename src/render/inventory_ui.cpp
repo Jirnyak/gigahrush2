@@ -1255,7 +1255,7 @@ const char* quantity_label_ru(game::Quantity q) {
         case game::Quantity::Melee:         return "Ближний урон";
         case game::Quantity::Cooldown:      return "Откат атак";
         case game::Quantity::Heavycooldown: return "Откат тяж. удара";
-        case game::Quantity::Force:         return "Сила хвата";
+        case game::Quantity::Climb:         return "Лазанье";
         case game::Quantity::Carry:         return "Ноша";
         case game::Quantity::Xp:            return "Опыт";
         case game::Quantity::Upkeep:        return "Расход нужд";

@@ -80,8 +80,10 @@ struct MobDef {
     // 50  строка props.csv снаряда, 255 — не стреляет
     std::uint8_t projProp;
     std::uint8_t darkPct;
+    // 52  сотые доли скорости хода, с которыми вид лезет по грани; 0 — не лазает
+    std::uint8_t climbPct;
 };
-static_assert(sizeof(MobDef) == 52, "MobDef: 52 байта");
+static_assert(sizeof(MobDef) == 56, "MobDef: 53 байта и хвост до кратного четырём");
 static_assert(offsetof(MobDef, massG) == 32 && offsetof(MobDef, lootProfile) == 36,
               "смещения в комментариях — правда");
 static_assert(alignof(MobDef) == 4);

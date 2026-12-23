@@ -25,14 +25,14 @@ spore_haze,Засов за спиной,psimax,pct,0.25,,in_hermetic_samosbor,п
 spore_cough,Руки после бури,cooldown,pct,0.22,,samosbor_aftermath,после отбоя Самосбора руки ещё гуляют: +22% к откату удара и выстрела
 spore_exhaust,Замах ГУСЛ,heavycooldown,inv,0.40,,holding_liquidator_axe,перк: -29% отката тяжёлого замаха с топором ГУСЛ
 gas_choke,Глаз бури,spread,inv,0.32,,samosbor_active,перк: -24% разброса стрельбы в активном Самосборе
-gas_blur,Метановая закалка,force,pct,0.26,,in_methane,перк: +26% силы ног и хвата в метане
+gas_blur,Метановая закалка,climb,pct,0.26,,in_methane,перк: +26% скорости лазанья в метане
 smoke_cough,Резонанс Зажима,hpmax,pct,0.30,,wearing_seam_heart_clamp,перк: +30% запаса здоровья с Сердечным Зажимом Шва
 gasmask_seal,Изоляция ИП-4,upkeep,inv,0.28,,wearing_gasmask,перк: -22% расхода еды и воды в противогазе ИП-4
 gasmask_seal_2,Изоляция ИП-4 2,upkeep,inv,0.28,,wearing_gasmask,перк: -22% расхода еды и воды в противогазе ИП-4
 gasmask_seal_3,Изоляция ИП-4 3,upkeep,inv,0.28,,wearing_gasmask,перк: -22% расхода еды и воды в противогазе ИП-4
-chem_suit_brace,Упор химкостюма,force,pct,0.24,,wearing_liquidator_armor,перк: +24% силы ног и хвата в химброне ГУСЛ
-chem_suit_brace_2,Упор химкостюма 2,force,pct,0.24,,wearing_liquidator_armor,перк: +24% силы ног и хвата в химброне ГУСЛ
-chem_suit_brace_3,Упор химкостюма 3,force,pct,0.24,,wearing_liquidator_armor,перк: +24% силы ног и хвата в химброне ГУСЛ
+chem_suit_brace,Упор химкостюма,climb,pct,0.24,,wearing_liquidator_armor,перк: +24% скорости лазанья в химброне ГУСЛ
+chem_suit_brace_2,Упор химкостюма 2,climb,pct,0.24,,wearing_liquidator_armor,перк: +24% скорости лазанья в химброне ГУСЛ
+chem_suit_brace_3,Упор химкостюма 3,climb,pct,0.24,,wearing_liquidator_armor,перк: +24% скорости лазанья в химброне ГУСЛ
 antispore_clear,Чистые лёгкие,speed,pct,0.1,10000,,противоспоровый ингалятор: +10% скорости хода на 10 с
 stim_focus,Стимулятор: фокус,spread,pct,-0.2,15000,,боевой фокус на 15 с: -20% разброса
 stim_rush,Стимулятор: рывок,speed,pct,0.15,15000,,ускорение хода на +15% на 15 с
@@ -55,8 +55,8 @@ guard_cadence_2,Строевая отсечка 2,cooldown,inv,0.24,,in_hermetic
 pack_mule,Привычная ноша,carry,pct,0.18,,,перк: +18% к переносимому весу
 pack_mule_2,Привычная ноша 2,carry,pct,0.18,,,ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
 pack_mule_3,Привычная ноша 3,carry,pct,0.18,,,ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
-siphon_grip,Хват слесаря,force,pct,0.18,,,перк: +18% к силе ног и хвата
-crowbar_brace,Упор проходчика,force,pct,0.30,,holding_crowbar,перк: +30% силы ног и хвата с тяжёлым ломом
+siphon_grip,Хват слесаря,climb,pct,0.18,,,перк: +18% к скорости лазанья
+crowbar_brace,Упор проходчика,climb,pct,0.30,,holding_crowbar,перк: +30% скорости лазанья с тяжёлым ломом
 ration_discipline,Берёженый паёк,upkeep,inv,0.16,,,перк: снижение расхода еды и воды (1/1.16)
 medbay_care,Медпунктная экономия,upkeep,inv,0.30,,in_medbay,перк: -23% расхода еды и воды на медпосту
 medbay_care_2,Медпунктная экономия 2,upkeep,inv,0.30,,in_medbay,перк: -23% расхода еды и воды на медпосту
@@ -95,12 +95,12 @@ flashlight_snap,Реакция по лучу,cooldown,inv,0.24,,holding_flashlig
 flashlight_snap_2,Реакция по лучу 2,cooldown,inv,0.24,,holding_flashlight,перк: -19% отката удара и выстрела с фонариком
 siren_reflex,Боевой отклик,cooldown,inv,0.28,,samosbor_active,перк: -22% отката удара и выстрела в активном Самосборе
 siren_reflex_2,Боевой отклик 2,cooldown,inv,0.28,,samosbor_active,перк: -22% отката удара и выстрела в активном Самосборе
-siphon_grip_2,Хват слесаря 2,force,pct,0.18,,,ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
-siphon_grip_3,Хват слесаря 3,force,pct,0.18,,,ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
-wrench_torque,Момент ключа,force,pct,0.30,,holding_wrench,перк: +30% силы ног и хвата с гаечным ключом
-wrench_torque_2,Момент ключа 2,force,pct,0.30,,holding_wrench,перк: +30% силы ног и хвата с гаечным ключом
-water_wade_brace,Опора в затопе,force,pct,0.24,,in_water,перк: +24% силы ног и хвата по пояс в воде
-water_wade_brace_2,Опора в затопе 2,force,pct,0.24,,in_water,перк: +24% силы ног и хвата по пояс в воде
+siphon_grip_2,Хват слесаря 2,climb,pct,0.18,,,ранг 2 перка: тот же множитель поверх ранга 1 — один эффект у тела считается раз
+siphon_grip_3,Хват слесаря 3,climb,pct,0.18,,,ранг 3 перка: тот же множитель поверх ранга 2 — один эффект у тела считается раз
+wrench_torque,Момент ключа,climb,pct,0.30,,holding_wrench,перк: +30% скорости лазанья с гаечным ключом
+wrench_torque_2,Момент ключа 2,climb,pct,0.30,,holding_wrench,перк: +30% скорости лазанья с гаечным ключом
+water_wade_brace,Опора в затопе,climb,pct,0.24,,in_water,перк: +24% скорости лазанья по пояс в воде
+water_wade_brace_2,Опора в затопе 2,climb,pct,0.24,,in_water,перк: +24% скорости лазанья по пояс в воде
 harness_rig,Разгрузка ГУСЛ,carry,pct,0.28,,wearing_liquidator_armor,перк: +28% переносимого веса в химброне ГУСЛ
 harness_rig_2,Разгрузка ГУСЛ 2,carry,pct,0.28,,wearing_liquidator_armor,перк: +28% переносимого веса в химброне ГУСЛ
 bench_belt,Пояс цеха,carry,pct,0.28,,in_workshop,перк: +28% переносимого веса в мастерской
@@ -131,12 +131,12 @@ hermetic_aim,Бойница гермы,spread,inv,0.26,,in_hermetic,перк: -2
 hermetic_aim_2,Бойница гермы 2,spread,inv,0.26,,in_hermetic,перк: -21% разброса стрельбы в гермозоне
 visor_focus,Фокус в стекле,spread,inv,0.26,,wearing_gasmask,перк: -21% разброса стрельбы в противогазе ИП-4
 visor_focus_2,Фокус в стекле 2,spread,inv,0.26,,wearing_gasmask,перк: -21% разброса стрельбы в противогазе ИП-4
-breach_brace,Упор в задымлении,force,pct,0.28,,in_smoke,перк: +28% силы ног и хвата в дыму
-breach_brace_2,Упор в задымлении 2,force,pct,0.28,,in_smoke,перк: +28% силы ног и хвата в дыму
+breach_brace,Упор в задымлении,climb,pct,0.28,,in_smoke,перк: +28% скорости лазанья в дыму
+breach_brace_2,Упор в задымлении 2,climb,pct,0.28,,in_smoke,перк: +28% скорости лазанья в дыму
 blast_evasion,Отход из-под взрыва,speed,pct,0.20,,in_smoke,перк: +20% скорости хода в дыму
 blast_evasion_2,Отход из-под взрыва 2,speed,pct,0.20,,in_smoke,перк: +20% скорости хода в дыму
-hermetic_breach_force,Упор у затвора,force,pct,0.28,,in_hermetic,перк: +28% силы ног и хвата в гермозоне
-hermetic_breach_force_2,Упор у затвора 2,force,pct,0.28,,in_hermetic,перк: +28% силы ног и хвата в гермозоне
+hermetic_breach_force,Упор у затвора,climb,pct,0.28,,in_hermetic,перк: +28% скорости лазанья в гермозоне
+hermetic_breach_force_2,Упор у затвора 2,climb,pct,0.28,,in_hermetic,перк: +28% скорости лазанья в гермозоне
 suit_heavy_swing,Замах в броне ГУСЛ,heavycooldown,inv,0.30,,wearing_liquidator_armor,перк: -23% отката тяжёлого замаха в химброне ГУСЛ
 medbay_calm,Спокойствие санпоста,psimax,pct,0.28,,in_medbay,перк: +28% запаса ПСИ на медпосту
 medbay_calm_2,Спокойствие санпоста 2,psimax,pct,0.28,,in_medbay,перк: +28% запаса ПСИ на медпосту
@@ -169,7 +169,7 @@ siren_mind,Ясный счёт при сирене,psimax,pct,0.22,,samosbor_war
 siren_mind_2,Ясный счёт при сирене 2,psimax,pct,0.22,,samosbor_warning,перк: +22% запаса ПСИ при вое сирены
 hermetic_pack,Стеллажный вьюк,carry,pct,0.28,,in_hermetic,перк: +28% переносимого веса в гермозоне
 pit_vigor,Опора Якоря,hpmax,pct,0.32,,wearing_copper_anchor_belt,перк: +32% запаса здоровья с Медным Якорем
-pit_vigor_2,Железный хват,force,pct,0.30,,,билд-перк: +30% силы ног и хвата ценой опыта
+pit_vigor_2,Железный хват,climb,pct,0.30,,,билд-перк: +30% скорости лазанья ценой опыта
 pit_fury,Недоучка,xp,pct,-0.10,,,цена «Железного хвата»: -10% опыта за деяния — всё время в кузне недоучился
 smoke_brawl,Удар вслепую,melee,pct,0.30,,in_smoke,перк: +30% ближнего урона в дыму
 smoke_brawl_2,Удар вслепую 2,melee,pct,0.30,,in_smoke,перк: +30% ближнего урона в дыму
@@ -206,7 +206,7 @@ aftermath_salvage_xp,Опись после волны,xp,pct,0.32,,samosbor_afte
 aftermath_salvage_carry,Сбор трофеев отбоя,carry,pct,0.30,,samosbor_aftermath,перк: +30% переносимого веса в фазе отбоя
 cult_robe_psi,Вощёный капюшон,psimax,pct,0.24,,wearing_cultist_robe,перк: +24% запаса ПСИ в рясе тихих
 cult_robe_psi_2,Вощёный капюшон 2,psimax,pct,0.24,,wearing_cultist_robe,перк: +24% запаса ПСИ в рясе тихих
-heavy_plate_brace,Стальной нагрудник,force,pct,0.32,,wearing_heavy_armor,перк: +32% силы ног и хвата в тяжёлой броне
+heavy_plate_brace,Стальной нагрудник,climb,pct,0.32,,wearing_heavy_armor,перк: +32% скорости лазанья в тяжёлой броне
 heavy_plate_carry,Подгонка тяжёлых ремней,carry,pct,0.30,,wearing_heavy_armor,перк: +30% переносимого веса в тяжёлой броне
 bolt_cutter_breach,Перекус замка,melee,pct,0.34,,holding_bolt_cutter,перк: +34% ближнего урона с болторезом
 clamp_storm_fury,Ярость Шва,melee,pct,0.45,,samosbor_active,Дар Шва (Сердечный Зажим): +45% ближнего урона в активном самосборе
@@ -215,7 +215,7 @@ clamp_hermetic_dread,Тяжесть гермы,psimax,pct,-0.30,,in_hermetic,Ц�
 veretar_focus,Сверхфокус Веретара,spread,inv,1.22,,,Дар Шва (Глазница Веретара): снижение разброса на 55% (1/2.22)
 veretar_tempo,Такт Веретара,cooldown,inv,0.35,,,Дар Шва (Глазница Веретара): ускорение отката стрельбы и удара (1/1.35)
 veretar_fragile_mind,Хрупкий рассудок,psimax,pct,-0.45,,,Цена Глазницы Веретара: -45% запаса ПСИ
-anchor_force,Медный упор,force,pct,0.75,,,Дар Шва (Медный Якорь): +75% силы ног и хвата
+anchor_force,Медный упор,climb,pct,0.75,,,Дар Шва (Медный Якорь): +75% скорости лазанья
 anchor_carry,Тяжёлый пояс,carry,pct,0.60,,,Дар Шва (Медный Якорь): +60% переносимого веса
 anchor_lead_feet,Свинцовая поступь,speed,pct,-0.22,,,Цена Медного Якоря: -22% скорости хода
 psi_stab_bar,Стабилизация ПСИ,psi,bar,30,,,ПСИ-стабилизатор: мгновенно +30 ПСИ
@@ -239,7 +239,7 @@ build_psi_channel,Обожжённый разум,psimax,pct,0.36,,,билд-п�
 build_rapid_burst,Беглая отсечка,cooldown,inv,0.32,,,билд-перк: -24% отката действий (1/1.32) ценой разброса
 build_heavy_crush,Кувалдный мах,heavycooldown,inv,0.45,,,билд-перк: -31% отката тяжёлого оружия (1/1.45) ценой расхода сил
 build_ascetic_fast,Голодный пост,upkeep,inv,0.40,,,билд-перк: -29% расхода еды и воды (1/1.40) ценой силы хвата
-build_ascetic_cost,Сухие руки,force,pct,-0.15,,,цена билд-перка: -15% силы ног и хвата
+build_ascetic_cost,Сухие руки,climb,pct,-0.15,,,цена билд-перка: -15% скорости лазанья
 build_storm_hunter,Хищник Самосбора,speed,pct,0.34,,samosbor_active,билд-перк: +34% скорости в активном Самосборе (в связке с Сердечным Зажимом)
 build_hermetic_calm,Холод гермозоны,psimax,pct,0.35,,in_hermetic,билд-перк: +35% запаса ПСИ внутри гермозоны (гасит цену Сердечного Зажима)
 makarov_aim,Выдержка ПМ,spread,inv,0.30,,armed_firearm_pistol,перк: -23% разброса стрельбы с ПМ
@@ -254,8 +254,8 @@ pk_calm_breath_2_steady_aim_2,Ровный пульс Шва: разброс,spr
 pk_iron_grip_1_steady_aim,Мёртвая кисть: разброс,spread,pct,-0.20,,,перк iron_grip_1: свой эффект (выделен из steady_aim)
 pk_iron_grip_2_steady_aim_2,Гаситель отдачи: разброс,spread,pct,-0.20,,,перк iron_grip_2: свой эффект (выделен из steady_aim_2)
 pk_iron_grip_3_steady_aim_3,Жёсткий упор: разброс,spread,pct,-0.20,,,перк iron_grip_3: свой эффект (выделен из steady_aim_3)
-pk_heavy_stride_2_siphon_grip_2,Чугунный шаг: хват,force,pct,0.18,,,перк heavy_stride_2: свой эффект (выделен из siphon_grip_2)
-pk_heavy_stride_3_siphon_grip_3,Таранный корпус: хват 1,force,pct,0.18,,,перк heavy_stride_3: свой эффект (выделен из siphon_grip_3)
+pk_heavy_stride_2_siphon_grip_2,Чугунный шаг: хват,climb,pct,0.18,,,перк heavy_stride_2: свой эффект (выделен из siphon_grip_2)
+pk_heavy_stride_3_siphon_grip_3,Таранный корпус: хват 1,climb,pct,0.18,,,перк heavy_stride_3: свой эффект (выделен из siphon_grip_3)
 pk_ballistics_1_steady_aim,Поправка на дальность: разброс,spread,pct,-0.20,,,перк ballistics_1: свой эффект (выделен из steady_aim)
 pk_ballistics_2_steady_aim_2,Расчёт очереди: разброс,spread,pct,-0.20,,,перк ballistics_2: свой эффект (выделен из steady_aim_2)
 pk_ballistics_3_steady_aim_3,Дальняя поправка: разброс,spread,pct,-0.20,,,перк ballistics_3: свой эффект (выделен из steady_aim_3)
@@ -317,25 +317,25 @@ pk_suppression_line_2_build_rapid_burst,Огневой вал: откат,cooldo
 pk_suppression_line_2_steady_aim_2,Огневой вал: разброс,spread,pct,-0.20,,,перк suppression_line_2: свой эффект (выделен из steady_aim_2)
 pk_suppression_line_2_build_mule_cost,Огневой вал: расход,upkeep,pct,0.24,,,перк suppression_line_2: свой эффект (выделен из build_mule_cost)
 pk_breach_point_1_hermetic_fortitude_2,Первый у гермы: здоровье,hpmax,pct,0.24,,in_hermetic,перк breach_point_1: свой эффект (выделен из hermetic_fortitude_2)
-pk_breach_point_1_hermetic_breach_force,Первый у гермы: хват,force,pct,0.28,,in_hermetic,перк breach_point_1: свой эффект (выделен из hermetic_breach_force)
+pk_breach_point_1_hermetic_breach_force,Первый у гермы: хват,climb,pct,0.28,,in_hermetic,перк breach_point_1: свой эффект (выделен из hermetic_breach_force)
 pk_breach_point_2_fleet_2,Штурм затвора: скорость,speed,pct,0.18,,,перк breach_point_2: свой эффект (выделен из fleet_2)
 pk_breach_point_2_steady_aim_2,Штурм затвора: разброс,spread,pct,-0.20,,,перк breach_point_2: свой эффект (выделен из steady_aim_2)
 pk_chem_walker_1_gasmask_seal,Клапан ИП-4: расход 1,upkeep,inv,0.28,,wearing_gasmask,перк chem_walker_1: свой эффект (выделен из gasmask_seal)
-pk_chem_walker_1_chem_suit_brace,Клапан ИП-4: хват,force,pct,0.24,,wearing_liquidator_armor,перк chem_walker_1: свой эффект (выделен из chem_suit_brace)
+pk_chem_walker_1_chem_suit_brace,Клапан ИП-4: хват,climb,pct,0.24,,wearing_liquidator_armor,перк chem_walker_1: свой эффект (выделен из chem_suit_brace)
 pk_chem_walker_3_fleet,Сросся с резиной: скорость,speed,pct,0.18,,,перк chem_walker_3: свой эффект (выделен из fleet)
-pk_chem_liquidator_1_chem_suit_brace,Топор аварийки: хват,force,pct,0.24,,wearing_liquidator_armor,перк chem_liquidator_1: свой эффект (выделен из chem_suit_brace)
+pk_chem_liquidator_1_chem_suit_brace,Топор аварийки: хват,climb,pct,0.24,,wearing_liquidator_armor,перк chem_liquidator_1: свой эффект (выделен из chem_suit_brace)
 pk_chem_liquidator_3_steady_aim,Штурмовое звено: разброс,spread,pct,-0.20,,,перк chem_liquidator_3: свой эффект (выделен из steady_aim)
 pk_samosbor_vet_1_gasmask_seal,Ветеран Самосбора: расход,upkeep,inv,0.28,,wearing_gasmask,перк samosbor_vet_1: свой эффект (выделен из gasmask_seal)
 pk_samosbor_vet_1_fleet,Ветеран Самосбора: скорость,speed,pct,0.18,,,перк samosbor_vet_1: свой эффект (выделен из fleet)
 pk_samosbor_vet_2_gasmask_seal_2,Подгонка ГУСЛ: расход,upkeep,inv,0.28,,wearing_gasmask,перк samosbor_vet_2: свой эффект (выделен из gasmask_seal_2)
-pk_samosbor_vet_2_chem_suit_brace,Подгонка ГУСЛ: хват,force,pct,0.24,,wearing_liquidator_armor,перк samosbor_vet_2: свой эффект (выделен из chem_suit_brace)
+pk_samosbor_vet_2_chem_suit_brace,Подгонка ГУСЛ: хват,climb,pct,0.24,,wearing_liquidator_armor,перк samosbor_vet_2: свой эффект (выделен из chem_suit_brace)
 pk_samosbor_vet_3_gasmask_seal_3,Переживший блок: расход,upkeep,inv,0.28,,wearing_gasmask,перк samosbor_vet_3: свой эффект (выделен из gasmask_seal_3)
-pk_samosbor_vet_3_chem_suit_brace_2,Переживший блок: хват,force,pct,0.24,,wearing_liquidator_armor,перк samosbor_vet_3: свой эффект (выделен из chem_suit_brace_2)
+pk_samosbor_vet_3_chem_suit_brace_2,Переживший блок: хват,climb,pct,0.24,,wearing_liquidator_armor,перк samosbor_vet_3: свой эффект (выделен из chem_suit_brace_2)
 pk_samosbor_vet_3_steady_aim,Переживший блок: разброс,spread,pct,-0.20,,,перк samosbor_vet_3: свой эффект (выделен из steady_aim)
 pk_plumber_mech_1_swim,Трубный обходчик: скорость,speed,pct,0.25,,in_water,перк plumber_mech_1: свой эффект (выделен из swim)
 pk_plumber_mech_1_gasmask_seal,Трубный обходчик: расход,upkeep,inv,0.28,,wearing_gasmask,перк plumber_mech_1: свой эффект (выделен из gasmask_seal)
 pk_plumber_mech_2_swim_2,Аварийная бригада: скорость,speed,pct,0.25,,in_water,перк plumber_mech_2: свой эффект (выделен из swim_2)
-pk_plumber_mech_2_chem_suit_brace,Аварийная бригада: хват,force,pct,0.24,,wearing_liquidator_armor,перк plumber_mech_2: свой эффект (выделен из chem_suit_brace)
+pk_plumber_mech_2_chem_suit_brace,Аварийная бригада: хват,climb,pct,0.24,,wearing_liquidator_armor,перк plumber_mech_2: свой эффект (выделен из chem_suit_brace)
 pk_smuggler_1_build_mule_cost,Вьючный вол: расход,upkeep,pct,0.24,,,перк smuggler_1: свой эффект (выделен из build_mule_cost)
 pk_smuggler_2_pack_mule_2,Газовый челнок: ноша,carry,pct,0.18,,,перк smuggler_2: свой эффект (выделен из pack_mule_2)
 pk_smuggler_2_gasmask_seal,Газовый челнок: расход,upkeep,inv,0.28,,wearing_gasmask,перк smuggler_2: свой эффект (выделен из gasmask_seal)
@@ -353,7 +353,7 @@ pk_night_walker_2_fleet_2,Ствол по лучу: скорость,speed,pct,0
 pk_night_walker_2_steady_aim,Ствол по лучу: разброс,spread,pct,-0.20,,,перк night_walker_2: свой эффект (выделен из steady_aim)
 pk_sapper_1_build_mule_cost,Подрывник швов: расход,upkeep,pct,0.24,,,перк sapper_1: свой эффект (выделен из build_mule_cost)
 pk_sapper_2_steady_aim_2,Расчёт заряда: разброс,spread,pct,-0.20,,,перк sapper_2: свой эффект (выделен из steady_aim_2)
-pk_sapper_2_chem_suit_brace,Расчёт заряда: хват,force,pct,0.24,,wearing_liquidator_armor,перк sapper_2: свой эффект (выделен из chem_suit_brace)
+pk_sapper_2_chem_suit_brace,Расчёт заряда: хват,climb,pct,0.24,,wearing_liquidator_armor,перк sapper_2: свой эффект (выделен из chem_suit_brace)
 pk_quartermaster_1_gasmask_seal,Завхоз блока: расход,upkeep,inv,0.28,,wearing_gasmask,перк quartermaster_1: свой эффект (выделен из gasmask_seal)
 pk_quartermaster_2_gasmask_seal_2,Разноска по постам: расход,upkeep,inv,0.28,,wearing_gasmask,перк quartermaster_2: свой эффект (выделен из gasmask_seal_2)
 pk_quartermaster_2_fleet,Разноска по постам: скорость,speed,pct,0.18,,,перк quartermaster_2: свой эффект (выделен из fleet)
@@ -370,10 +370,10 @@ pk_shaft_digger_2_gasmask_seal,Рейдер приямков: расход,upkee
 pk_duty_electrician_2_lantern_step,Дежурный по фазе: скорость,speed,pct,0.18,,holding_flashlight,перк duty_electrician_2: свой эффект (выделен из lantern_step)
 pk_duty_electrician_3_cold_mind,Старший электромонтёр: пси,psimax,pct,0.18,,,перк duty_electrician_3: свой эффект (выделен из cold_mind)
 pk_pipefitter_1_build_berserk_cost,Ключ наизготовку: разброс,spread,pct,0.28,,,перк pipefitter_1: свой эффект (выделен из build_berserk_cost)
-pk_pipefitter_2_siphon_grip,Крепкая задвижка: хват,force,pct,0.18,,,перк pipefitter_2: свой эффект (выделен из siphon_grip)
+pk_pipefitter_2_siphon_grip,Крепкая задвижка: хват,climb,pct,0.18,,,перк pipefitter_2: свой эффект (выделен из siphon_grip)
 pk_pipefitter_2_ration_discipline,Крепкая задвижка: расход,upkeep,inv,0.16,,,перк pipefitter_2: свой эффект (выделен из ration_discipline)
 pk_samosbor_responder_2_gas_endurance,Дыхание в буре: расход,upkeep,inv,0.32,,in_toxic_gas,перк samosbor_responder_2: свой эффект (выделен из gas_endurance)
-pk_samosbor_responder_3_chem_suit_brace,Командир ликвидации: хват,force,pct,0.24,,wearing_liquidator_armor,перк samosbor_responder_3: свой эффект (выделен из chem_suit_brace)
+pk_samosbor_responder_3_chem_suit_brace,Командир ликвидации: хват,climb,pct,0.24,,wearing_liquidator_armor,перк samosbor_responder_3: свой эффект (выделен из chem_suit_brace)
 pk_hoarder_keeper_1_build_mule_haul,Вьючный склад: ноша 1,carry,pct,0.40,,,перк hoarder_keeper_1: свой эффект (выделен из build_mule_haul)
 pk_hoarder_keeper_1_build_mule_cost,Вьючный склад: расход,upkeep,pct,0.24,,,перк hoarder_keeper_1: свой эффект (выделен из build_mule_cost)
 pk_hoarder_keeper_2_pack_mule_2,Учёт пайка: ноша,carry,pct,0.18,,,перк hoarder_keeper_2: свой эффект (выделен из pack_mule_2)
@@ -393,10 +393,10 @@ pk_guard_marksman_3_guard_cadence_2,Инструктор караула: отк�
 pk_field_paramedic_2_field_study,Клинический холод: опыт,xp,pct,0.15,,,перк field_paramedic_2: свой эффект (выделен из field_study)
 pk_field_paramedic_2_cold_mind,Клинический холод: пси 1,psimax,pct,0.18,,,перк field_paramedic_2: свой эффект (выделен из cold_mind)
 pk_field_paramedic_3_iron_constitution_2,Дежурный фельдшер: здоровье,hpmax,pct,0.15,,,перк field_paramedic_3: свой эффект (выделен из iron_constitution_2)
-pk_mine_digger_1_crowbar_brace,Лом проходчика: хват,force,pct,0.30,,holding_crowbar,перк mine_digger_1: свой эффект (выделен из crowbar_brace)
+pk_mine_digger_1_crowbar_brace,Лом проходчика: хват,climb,pct,0.30,,holding_crowbar,перк mine_digger_1: свой эффект (выделен из crowbar_brace)
 pk_mine_digger_1_build_mule_cost,Лом проходчика: расход,upkeep,pct,0.24,,,перк mine_digger_1: свой эффект (выделен из build_mule_cost)
 pk_mine_digger_2_gas_endurance,Упор на завале: расход,upkeep,inv,0.32,,in_toxic_gas,перк mine_digger_2: свой эффект (выделен из gas_endurance)
-pk_mine_digger_2_siphon_grip,Упор на завале: хват,force,pct,0.18,,,перк mine_digger_2: свой эффект (выделен из siphon_grip)
+pk_mine_digger_2_siphon_grip,Упор на завале: хват,climb,pct,0.18,,,перк mine_digger_2: свой эффект (выделен из siphon_grip)
 pk_mine_digger_3_heavy_blow_rhythm,Хозяин нижних шахт: тяжёлый удар,heavycooldown,inv,0.20,,,перк mine_digger_3: свой эффект (выделен из heavy_blow_rhythm)
 pk_mine_digger_3_pack_mule,Хозяин нижних шахт: ноша,carry,pct,0.18,,,перк mine_digger_3: свой эффект (выделен из pack_mule)
 pk_resilient_tenant_1_iron_constitution,Стойкий жилец: здоровье,hpmax,pct,0.15,,,перк resilient_tenant_1: свой эффект (выделен из iron_constitution)
@@ -423,18 +423,18 @@ pk_block_bruiser_1_build_berserk_edge,Слепая ярость: ближний 
 pk_block_bruiser_1_build_berserk_cost,Слепая ярость: разброс,spread,pct,0.28,,,перк block_bruiser_1: свой эффект (выделен из build_berserk_cost)
 pk_block_bruiser_2_build_heavy_crush,Молот пролёта: тяжёлый удар,heavycooldown,inv,0.45,,,перк block_bruiser_2: свой эффект (выделен из build_heavy_crush)
 pk_block_bruiser_2_build_mule_cost,Молот пролёта: расход,upkeep,pct,0.24,,,перк block_bruiser_2: свой эффект (выделен из build_mule_cost)
-pk_block_bruiser_3_siphon_grip,Кулак вышибалы: хват,force,pct,0.18,,,перк block_bruiser_3: свой эффект (выделен из siphon_grip)
+pk_block_bruiser_3_siphon_grip,Кулак вышибалы: хват,climb,pct,0.18,,,перк block_bruiser_3: свой эффект (выделен из siphon_grip)
 pk_block_bruiser_3_iron_constitution_2,Кулак вышибалы: здоровье,hpmax,pct,0.15,,,перк block_bruiser_3: свой эффект (выделен из iron_constitution_2)
 pk_crowbar_master_1_build_heavy_crush,Рычаг лома: тяжёлый удар,heavycooldown,inv,0.45,,,перк crowbar_master_1: свой эффект (выделен из build_heavy_crush)
 pk_crowbar_master_1_crowbar_leverage,Рычаг лома: ближний бой,melee,pct,0.32,,holding_crowbar,перк crowbar_master_1: свой эффект (выделен из crowbar_leverage)
 pk_crowbar_master_1_build_mule_cost,Рычаг лома: расход,upkeep,pct,0.24,,,перк crowbar_master_1: свой эффект (выделен из build_mule_cost)
 pk_crowbar_master_2_crowbar_leverage_2,Продолжение рук: ближний бой,melee,pct,0.32,,holding_crowbar,перк crowbar_master_2: свой эффект (выделен из crowbar_leverage_2)
 pk_crowbar_master_2_heavy_blow_rhythm,Продолжение рук: тяжёлый удар,heavycooldown,inv,0.20,,,перк crowbar_master_2: свой эффект (выделен из heavy_blow_rhythm)
-pk_crowbar_master_2_siphon_grip,Продолжение рук: хват,force,pct,0.18,,,перк crowbar_master_2: свой эффект (выделен из siphon_grip)
-pk_crowbar_master_3_crowbar_brace,Взлом заваренных: хват,force,pct,0.30,,holding_crowbar,перк crowbar_master_3: свой эффект (выделен из crowbar_brace)
+pk_crowbar_master_2_siphon_grip,Продолжение рук: хват,climb,pct,0.18,,,перк crowbar_master_2: свой эффект (выделен из siphon_grip)
+pk_crowbar_master_3_crowbar_brace,Взлом заваренных: хват,climb,pct,0.30,,holding_crowbar,перк crowbar_master_3: свой эффект (выделен из crowbar_brace)
 pk_crowbar_master_3_heavy_blow_rhythm_2,Взлом заваренных: тяжёлый удар 2,heavycooldown,inv,0.20,,,перк crowbar_master_3: свой эффект (выделен из heavy_blow_rhythm_2)
 pk_wrench_rigger_2_wrench_tempo,Перехват задвижки: откат 1,cooldown,inv,0.30,,holding_wrench,перк wrench_rigger_2: свой эффект (выделен из wrench_tempo)
-pk_wrench_rigger_2_siphon_grip,Перехват задвижки: хват,force,pct,0.18,,,перк wrench_rigger_2: свой эффект (выделен из siphon_grip)
+pk_wrench_rigger_2_siphon_grip,Перехват задвижки: хват,climb,pct,0.18,,,перк wrench_rigger_2: свой эффект (выделен из siphon_grip)
 pk_wrench_rigger_2_brawler_tempo,Перехват задвижки: откат 2,cooldown,inv,0.16,,,перк wrench_rigger_2: свой эффект (выделен из brawler_tempo)
 pk_wrench_rigger_3_wrench_swing_2,Бригадир котельной: ближний бой,melee,pct,0.32,,holding_wrench,перк wrench_rigger_3: свой эффект (выделен из wrench_swing_2)
 pk_wrench_rigger_3_heavy_blow_rhythm,Бригадир котельной: тяжёлый удар,heavycooldown,inv,0.20,,,перк wrench_rigger_3: свой эффект (выделен из heavy_blow_rhythm)
@@ -455,7 +455,7 @@ pk_supply_porter_2_smuggler_pack,Обвязка цеха: ноша 2,carry,pct,0
 pk_supply_porter_3_pack_mule_2,Обозник ярусов: ноша,carry,pct,0.18,,,перк supply_porter_3: свой эффект (выделен из pack_mule_2)
 pk_supply_porter_3_ration_discipline_3,Обозник ярусов: расход,upkeep,inv,0.16,,,перк supply_porter_3: свой эффект (выделен из ration_discipline_3)
 pk_supply_porter_3_smuggler_stride,Обозник ярусов: скорость,speed,pct,0.16,,,перк supply_porter_3: свой эффект (выделен из smuggler_stride)
-pk_gusl_trooper_3_chem_suit_brace,Штурмовик ГУСЛ: хват,force,pct,0.24,,wearing_liquidator_armor,перк gusl_trooper_3: свой эффект (выделен из chem_suit_brace)
+pk_gusl_trooper_3_chem_suit_brace,Штурмовик ГУСЛ: хват,climb,pct,0.24,,wearing_liquidator_armor,перк gusl_trooper_3: свой эффект (выделен из chem_suit_brace)
 pk_visor_stalker_1_gasmask_seal,Мутное стекло: расход,upkeep,inv,0.28,,wearing_gasmask,перк visor_stalker_1: свой эффект (выделен из gasmask_seal)
 pk_visor_stalker_2_gasmask_seal_2,Вдох через клапан: расход,upkeep,inv,0.28,,wearing_gasmask,перк visor_stalker_2: свой эффект (выделен из gasmask_seal_2)
 pk_visor_stalker_3_gasmask_seal_3,Невозмутимый в ИП-4: расход,upkeep,inv,0.28,,wearing_gasmask,перк visor_stalker_3: свой эффект (выделен из gasmask_seal_3)
@@ -481,7 +481,7 @@ pk_airlock_sentry_2_hermetic_aim,Оборона убежища: разброс,s
 pk_airlock_sentry_2_hermetic_fortitude,Оборона убежища: здоровье,hpmax,pct,0.24,,in_hermetic,перк airlock_sentry_2: свой эффект (выделен из hermetic_fortitude)
 pk_airlock_sentry_3_hermetic_aim_2,Комендант шлюза: разброс,spread,inv,0.26,,in_hermetic,перк airlock_sentry_3: свой эффект (выделен из hermetic_aim_2)
 pk_airlock_sentry_3_guard_cadence_2,Комендант шлюза: откат,cooldown,inv,0.24,,in_hermetic,перк airlock_sentry_3: свой эффект (выделен из guard_cadence_2)
-pk_airlock_sentry_3_hermetic_breach_force,Комендант шлюза: хват,force,pct,0.28,,in_hermetic,перк airlock_sentry_3: свой эффект (выделен из hermetic_breach_force)
+pk_airlock_sentry_3_hermetic_breach_force,Комендант шлюза: хват,climb,pct,0.28,,in_hermetic,перк airlock_sentry_3: свой эффект (выделен из hermetic_breach_force)
 pk_siren_evader_2_siren_sprint,Прорыв сквозь туман: скорость 1,speed,pct,0.22,,samosbor_warning,перк siren_evader_2: свой эффект (выделен из siren_sprint)
 pk_siren_evader_3_fog_dash_2,Непойманный беглец: скорость,speed,pct,0.22,,samosbor_active,перк siren_evader_3: свой эффект (выделен из fog_dash_2)
 pk_fog_observer_1_siren_composure,Взгляд в фиолет: пси 1,psimax,pct,0.24,,samosbor_active,перк fog_observer_1: свой эффект (выделен из siren_composure)
@@ -491,10 +491,10 @@ pk_fog_observer_3_siren_composure_2,Летописец аномалии: пси,
 pk_fog_breacher_1_fog_dash,Глаз бури: скорость,speed,pct,0.22,,samosbor_active,перк fog_breacher_1: свой эффект (выделен из fog_dash)
 pk_fog_breacher_2_siren_reflex,Бросок сквозь газ: откат,cooldown,inv,0.28,,samosbor_active,перк fog_breacher_2: свой эффект (выделен из siren_reflex)
 pk_fog_breacher_3_fog_dash_2,Штурмовик очага: скорость,speed,pct,0.22,,samosbor_active,перк fog_breacher_3: свой эффект (выделен из fog_dash_2)
-pk_sump_wader_1_water_wade_brace,Опора в затопе: хват,force,pct,0.24,,in_water,перк sump_wader_1: свой эффект (выделен из water_wade_brace)
+pk_sump_wader_1_water_wade_brace,Опора в затопе: хват,climb,pct,0.24,,in_water,перк sump_wader_1: свой эффект (выделен из water_wade_brace)
 pk_sump_wader_2_cold_water_tolerance,Ледяной приямок: расход,upkeep,inv,0.30,,in_water,перк sump_wader_2: свой эффект (выделен из cold_water_tolerance)
 pk_sump_wader_2_swim,Ледяной приямок: скорость,speed,pct,0.25,,in_water,перк sump_wader_2: свой эффект (выделен из swim)
-pk_sump_wader_3_water_wade_brace_2,Обходчик коллектора: хват,force,pct,0.24,,in_water,перк sump_wader_3: свой эффект (выделен из water_wade_brace_2)
+pk_sump_wader_3_water_wade_brace_2,Обходчик коллектора: хват,climb,pct,0.24,,in_water,перк sump_wader_3: свой эффект (выделен из water_wade_brace_2)
 pk_sump_wader_3_swim_2,Обходчик коллектора: скорость,speed,pct,0.25,,in_water,перк sump_wader_3: свой эффект (выделен из swim_2)
 pk_gas_scavenger_2_gas_breakout,Выход из хлора: скорость,speed,pct,0.28,,in_toxic_gas,перк gas_scavenger_2: свой эффект (выделен из gas_breakout)
 pk_gas_scavenger_2_gas_endurance,Выход из хлора: расход,upkeep,inv,0.32,,in_toxic_gas,перк gas_scavenger_2: свой эффект (выделен из gas_endurance)
@@ -523,10 +523,10 @@ pk_damp_survivor_1_cold_water_tolerance,Сырость в костях: расх
 pk_damp_survivor_1_swim,Сырость в костях: скорость,speed,pct,0.25,,in_water,перк damp_survivor_1: свой эффект (выделен из swim)
 pk_damp_survivor_1_iron_constitution,Сырость в костях: здоровье,hpmax,pct,0.15,,,перк damp_survivor_1: свой эффект (выделен из iron_constitution)
 pk_damp_survivor_2_iron_constitution_2,Мокрый переход: здоровье,hpmax,pct,0.15,,,перк damp_survivor_2: свой эффект (выделен из iron_constitution_2)
-pk_damp_survivor_2_water_wade_brace,Мокрый переход: хват,force,pct,0.24,,in_water,перк damp_survivor_2: свой эффект (выделен из water_wade_brace)
+pk_damp_survivor_2_water_wade_brace,Мокрый переход: хват,climb,pct,0.24,,in_water,перк damp_survivor_2: свой эффект (выделен из water_wade_brace)
 pk_damp_survivor_2_swim_2,Мокрый переход: скорость,speed,pct,0.25,,in_water,перк damp_survivor_2: свой эффект (выделен из swim_2)
 pk_damp_survivor_3_iron_constitution_3,Кремень подвалов: здоровье,hpmax,pct,0.15,,,перк damp_survivor_3: свой эффект (выделен из iron_constitution_3)
-pk_damp_survivor_3_siphon_grip,Кремень подвалов: хват,force,pct,0.18,,,перк damp_survivor_3: свой эффект (выделен из siphon_grip)
+pk_damp_survivor_3_siphon_grip,Кремень подвалов: хват,climb,pct,0.18,,,перк damp_survivor_3: свой эффект (выделен из siphon_grip)
 pk_damp_survivor_3_water_carry,Кремень подвалов: ноша,carry,pct,0.30,,in_water,перк damp_survivor_3: свой эффект (выделен из water_carry)
 pk_tunnel_warden_1_flashlight_snap,Выписка Веретара: откат,cooldown,inv,0.24,,holding_flashlight,перк tunnel_warden_1: свой эффект (выделен из flashlight_snap)
 pk_tunnel_warden_2_lantern_step,Обходчик шлюза: скорость,speed,pct,0.18,,holding_flashlight,перк tunnel_warden_2: свой эффект (выделен из lantern_step)
@@ -538,13 +538,13 @@ pk_demolition_rigger_2_smoke_snap,Отход сквозь дым: откат,coo
 pk_demolition_rigger_2_siren_sprint,Отход сквозь дым: скорость,speed,pct,0.22,,samosbor_warning,перк demolition_rigger_2: свой эффект (выделен из siren_sprint)
 pk_demolition_rigger_2_smoke_breath_2,Отход сквозь дым: расход,upkeep,inv,0.30,,in_smoke,перк demolition_rigger_2: свой эффект (выделен из smoke_breath_2)
 pk_demolition_rigger_3_smoke_aim,Старший подрывник: разброс,spread,inv,0.30,,in_smoke,перк demolition_rigger_3: свой эффект (выделен из smoke_aim)
-pk_hermetic_sapper_1_hermetic_breach_force,Створка сдаёт: хват,force,pct,0.28,,in_hermetic,перк hermetic_sapper_1: свой эффект (выделен из hermetic_breach_force)
+pk_hermetic_sapper_1_hermetic_breach_force,Створка сдаёт: хват,climb,pct,0.28,,in_hermetic,перк hermetic_sapper_1: свой эффект (выделен из hermetic_breach_force)
 pk_hermetic_sapper_1_hermetic_fortitude,Створка сдаёт: здоровье,hpmax,pct,0.24,,in_hermetic,перк hermetic_sapper_1: свой эффект (выделен из hermetic_fortitude)
-pk_hermetic_sapper_2_crowbar_brace,Рычаг в ГУСЛ: хват,force,pct,0.30,,holding_crowbar,перк hermetic_sapper_2: свой эффект (выделен из crowbar_brace)
+pk_hermetic_sapper_2_crowbar_brace,Рычаг в ГУСЛ: хват,climb,pct,0.30,,holding_crowbar,перк hermetic_sapper_2: свой эффект (выделен из crowbar_brace)
 pk_hermetic_sapper_2_suit_gauntlet,Рычаг в ГУСЛ: ближний бой,melee,pct,0.30,,wearing_liquidator_armor,перк hermetic_sapper_2: свой эффект (выделен из suit_gauntlet)
 pk_hermetic_sapper_2_harness_rig,Рычаг в ГУСЛ: ноша,carry,pct,0.28,,wearing_liquidator_armor,перк hermetic_sapper_2: свой эффект (выделен из harness_rig)
-pk_hermetic_sapper_3_hermetic_breach_force_2,Мастер подрыва шлюзов: хват 1,force,pct,0.28,,in_hermetic,перк hermetic_sapper_3: свой эффект (выделен из hermetic_breach_force_2)
-pk_hermetic_sapper_3_chem_suit_brace,Мастер подрыва шлюзов: хват 2,force,pct,0.24,,wearing_liquidator_armor,перк hermetic_sapper_3: свой эффект (выделен из chem_suit_brace)
+pk_hermetic_sapper_3_hermetic_breach_force_2,Мастер подрыва шлюзов: хват 1,climb,pct,0.28,,in_hermetic,перк hermetic_sapper_3: свой эффект (выделен из hermetic_breach_force_2)
+pk_hermetic_sapper_3_chem_suit_brace,Мастер подрыва шлюзов: хват 2,climb,pct,0.24,,wearing_liquidator_armor,перк hermetic_sapper_3: свой эффект (выделен из chem_suit_brace)
 pk_hermetic_sapper_3_suit_plating,Мастер подрыва шлюзов: здоровье,hpmax,pct,0.26,,wearing_liquidator_armor,перк hermetic_sapper_3: свой эффект (выделен из suit_plating)
 pk_triage_orderly_1_medbay_calm,Стол сортировки: пси 1,psimax,pct,0.28,,in_medbay,перк triage_orderly_1: свой эффект (выделен из medbay_calm)
 pk_triage_orderly_1_cold_mind,Стол сортировки: пси 2,psimax,pct,0.18,,,перк triage_orderly_1: свой эффект (выделен из cold_mind)
@@ -575,7 +575,7 @@ pk_grid_lineman_2_lantern_step,Линейный обход: скорость 1,s
 pk_grid_lineman_3_pack_mule_2,Старший линейщик: ноша,carry,pct,0.18,,,перк grid_lineman_3: свой эффект (выделен из pack_mule_2)
 pk_grid_lineman_3_workshop_knack_2,Старший линейщик: опыт,xp,pct,0.28,,in_workshop,перк grid_lineman_3: свой эффект (выделен из workshop_knack_2)
 pk_shaft_smuggler_1_build_glass_sprint,Бегун чёрных лестниц: скорость,speed,pct,0.30,,,перк shaft_smuggler_1: свой эффект (выделен из build_glass_sprint)
-pk_shaft_smuggler_1_build_ascetic_cost,Бегун чёрных лестниц: хват,force,pct,-0.15,,,перк shaft_smuggler_1: свой эффект (выделен из build_ascetic_cost)
+pk_shaft_smuggler_1_build_ascetic_cost,Бегун чёрных лестниц: хват,climb,pct,-0.15,,,перк shaft_smuggler_1: свой эффект (выделен из build_ascetic_cost)
 pk_shaft_smuggler_2_build_mule_haul,Чёрный спуск: ноша,carry,pct,0.40,,,перк shaft_smuggler_2: свой эффект (выделен из build_mule_haul)
 pk_shaft_smuggler_2_build_ascetic_fast,Чёрный спуск: расход,upkeep,inv,0.40,,,перк shaft_smuggler_2: свой эффект (выделен из build_ascetic_fast)
 pk_shaft_smuggler_2_build_glass_cost,Чёрный спуск: здоровье,hpmax,pct,-0.16,,,перк shaft_smuggler_2: свой эффект (выделен из build_glass_cost)
@@ -630,18 +630,18 @@ pk_flood_stalker_1_water_snap,Тир по пояс в воде: откат,coold
 pk_flood_stalker_1_build_sniper_cost,Тир по пояс в воде: скорость,speed,pct,-0.14,,,перк flood_stalker_1: свой эффект (выделен из build_sniper_cost)
 pk_flood_stalker_2_water_carry,Вынос из затопа: ноша,carry,pct,0.30,,in_water,перк flood_stalker_2: свой эффект (выделен из water_carry)
 pk_flood_stalker_2_swim,Вынос из затопа: скорость,speed,pct,0.25,,in_water,перк flood_stalker_2: свой эффект (выделен из swim)
-pk_flood_stalker_3_water_wade_brace,Хозяин мокрых ярусов: хват,force,pct,0.24,,in_water,перк flood_stalker_3: свой эффект (выделен из water_wade_brace)
+pk_flood_stalker_3_water_wade_brace,Хозяин мокрых ярусов: хват,climb,pct,0.24,,in_water,перк flood_stalker_3: свой эффект (выделен из water_wade_brace)
 pk_collector_diver_1_water_snap,Глубинный водолаз: откат,cooldown,inv,0.26,,in_water,перк collector_diver_1: свой эффект (выделен из water_snap)
 pk_collector_diver_1_cold_water_tolerance,Глубинный водолаз: расход,upkeep,inv,0.30,,in_water,перк collector_diver_1: свой эффект (выделен из cold_water_tolerance)
 pk_collector_diver_2_mask_stride,Рейд в ИП-4: скорость 1,speed,pct,0.20,,wearing_gasmask,перк collector_diver_2: свой эффект (выделен из mask_stride)
 pk_collector_diver_2_swim_2,Рейд в ИП-4: скорость 2,speed,pct,0.25,,in_water,перк collector_diver_2: свой эффект (выделен из swim_2)
-pk_collector_diver_2_water_wade_brace,Рейд в ИП-4: хват,force,pct,0.24,,in_water,перк collector_diver_2: свой эффект (выделен из water_wade_brace)
+pk_collector_diver_2_water_wade_brace,Рейд в ИП-4: хват,climb,pct,0.24,,in_water,перк collector_diver_2: свой эффект (выделен из water_wade_brace)
 pk_collector_diver_3_gasmask_seal_2,Старшина водолазов: расход,upkeep,inv,0.28,,wearing_gasmask,перк collector_diver_3: свой эффект (выделен из gasmask_seal_2)
 pk_collector_diver_3_water_aim,Старшина водолазов: разброс,spread,inv,0.30,,in_water,перк collector_diver_3: свой эффект (выделен из water_aim)
 pk_boiler_stoker_2_heavy_blow_rhythm,Закалка котлов: тяжёлый удар,heavycooldown,inv,0.20,,,перк boiler_stoker_2: свой эффект (выделен из heavy_blow_rhythm)
 pk_acid_diver_2_fos_lantern_stride,Стойкость электролита: скорость,speed,pct,0.20,,holding_bunker_lantern,перк acid_diver_2: свой эффект (выделен из fos_lantern_stride)
 pk_acid_diver_2_gas_vitality,Стойкость электролита: здоровье,hpmax,pct,0.28,,in_toxic_gas,перк acid_diver_2: свой эффект (выделен из gas_vitality)
-pk_acid_diver_2_chem_suit_brace,Стойкость электролита: хват,force,pct,0.24,,wearing_liquidator_armor,перк acid_diver_2: свой эффект (выделен из chem_suit_brace)
+pk_acid_diver_2_chem_suit_brace,Стойкость электролита: хват,climb,pct,0.24,,wearing_liquidator_armor,перк acid_diver_2: свой эффект (выделен из chem_suit_brace)
 pk_archive_sysop_1_workshop_thrift,Оператор ЭВМ: расход,upkeep,inv,0.28,,in_workshop,перк archive_sysop_1: свой эффект (выделен из workshop_thrift)
 pk_archive_sysop_2_solder_precision,Шум магнитных лент: откат,cooldown,inv,0.28,,holding_soldering_iron,перк archive_sysop_2: свой эффект (выделен из solder_precision)
 pk_archive_sysop_2_workshop_focus,Шум магнитных лент: пси 1,psimax,pct,0.28,,in_workshop,перк archive_sysop_2: свой эффект (выделен из workshop_focus)
@@ -651,10 +651,10 @@ pk_aftermath_looter_2_smuggler_pack,Тёплый след: ноша,carry,pct,0.
 pk_aftermath_looter_2_field_study_2,Тёплый след: опыт,xp,pct,0.15,,,перк aftermath_looter_2: свой эффект (выделен из field_study_2)
 pk_aftermath_looter_2_lantern_step,Тёплый след: скорость,speed,pct,0.18,,holding_flashlight,перк aftermath_looter_2: свой эффект (выделен из lantern_step)
 pk_aftermath_looter_3_pack_mule_2,Вскрыватель складов: ноша,carry,pct,0.18,,,перк aftermath_looter_3: свой эффект (выделен из pack_mule_2)
-pk_sector_warden_1_heavy_plate_brace,Боец перешейка: хват,force,pct,0.32,,wearing_heavy_armor,перк sector_warden_1: свой эффект (выделен из heavy_plate_brace)
+pk_sector_warden_1_heavy_plate_brace,Боец перешейка: хват,climb,pct,0.32,,wearing_heavy_armor,перк sector_warden_1: свой эффект (выделен из heavy_plate_brace)
 pk_sector_warden_2_fos_lantern_aim,Разгрузка пластин: разброс,spread,inv,0.30,,holding_bunker_lantern,перк sector_warden_2: свой эффект (выделен из fos_lantern_aim)
 pk_sector_warden_3_bolt_cutter_breach,Страж глубинных швов: ближний бой,melee,pct,0.34,,holding_bolt_cutter,перк sector_warden_3: свой эффект (выделен из bolt_cutter_breach)
-pk_pistol_sidearm_1_siphon_grip,Табельный ПМ: хват,force,pct,0.18,,,перк pistol_sidearm_1: свой эффект (выделен из siphon_grip)
+pk_pistol_sidearm_1_siphon_grip,Табельный ПМ: хват,climb,pct,0.18,,,перк pistol_sidearm_1: свой эффект (выделен из siphon_grip)
 pk_pistol_sidearm_2_brawler_tempo,Быстрый добор: откат 2,cooldown,inv,0.16,,,перк pistol_sidearm_2: свой эффект (выделен из brawler_tempo)
 pk_assault_ak_2_guard_cadence,Прорыв в броне: откат,cooldown,inv,0.24,,in_hermetic,перк assault_ak_2: свой эффект (выделен из guard_cadence)
 pk_assault_ak_2_iron_constitution,Прорыв в броне: здоровье,hpmax,pct,0.15,,,перк assault_ak_2: свой эффект (выделен из iron_constitution)
@@ -679,7 +679,7 @@ t10_cha_upkeep,Вес подписи: снабжение,upkeep,inv,0.30,,,пе�
 t10_wil_psi,Непробиваемый рассудок: пси,psimax,pct,0.40,,,перк порога 10 (воля): +40% запаса ПСИ
 t10_wil_hearing,Непробиваемый рассудок: слух,hearing,pct,0.28,,,перк порога 10 (воля): +28% остроты слуха
 t10_end_upkeep,Бесконечная смена: расход,upkeep,inv,0.42,,,перк порога 10 (выносливость): -30% расхода еды и воды
-t10_end_force,Бесконечная смена: упор,force,pct,0.28,,,перк порога 10 (выносливость): +28% силы ног и хвата
+t10_end_force,Бесконечная смена: упор,climb,pct,0.28,,,перк порога 10 (выносливость): +28% скорости лазанья
 t10_vit_hp,Сплошной бетон: здоровье,hpmax,pct,0.38,,,перк порога 10 (живучесть): +38% запаса здоровья
 t10_vit_heavy,Сплошной бетон: размах,heavycooldown,inv,0.28,,,перк порога 10 (живучесть): -22% отката тяжёлого удара
 t10_spd_speed,Сквозняк шахты: шаг,speed,pct,0.28,,,перк порога 10 (скорость): +28% скорости хода

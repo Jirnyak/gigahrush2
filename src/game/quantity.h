@@ -18,7 +18,7 @@ enum class Quantity : std::uint8_t {
     Melee,
     Cooldown,
     Heavycooldown,
-    Force,
+    Climb,
     Carry,
     Xp,
     Upkeep,
@@ -51,7 +51,7 @@ constexpr bool quantity_is_bar(Quantity q) {
         case Quantity::Melee:
         case Quantity::Cooldown:
         case Quantity::Heavycooldown:
-        case Quantity::Force:
+        case Quantity::Climb:
         case Quantity::Carry:
         case Quantity::Xp:
         case Quantity::Upkeep:

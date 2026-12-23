@@ -131,7 +131,7 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         if (const float base = body_climb_base(reg, e); base > 0.0f) {
             const Exertion* x = reg.try_get<const Exertion>(e);
             motor.climb = speed * (x != nullptr ? x->climb
-                                                : base * body_quantity(reg, e, Quantity::Force, tick));
+                                                : base * body_quantity(reg, e, Quantity::Climb, tick));
         }
         if (SteerProgress* p = reg.try_get<SteerProgress>(e);
             p != nullptr && p->quitRanks != 0 &&

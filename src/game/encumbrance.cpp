@@ -186,7 +186,7 @@ void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         ex.overload = eff.overload;
         ex.pace = pace;
         ex.runShare = body_run_share(pool.needs(id));
-        ex.climb = kHumanClimbOfSpeed * body_quantity(reg, e, Quantity::Force, tick);
+        ex.climb = kHumanClimbOfSpeed * body_quantity(reg, e, Quantity::Climb, tick);
         ex.run = grounded != nullptr && grounded->grounded ? run_load(std::sqrt(vt2), paceAll)
                                                            : 0.0f;
     }

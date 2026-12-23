@@ -7,6 +7,8 @@
 #include "ecs/components.h"
 #include "ecs/registry.h"
 #include "game/body_const.h"
+#include "game/mob_ref.h"
+#include "game/mob_table.h"
 #include "game/npc_ref.h"
 #include "game/room.h"
 #include "game/steer_rank.h"
@@ -48,7 +50,11 @@ struct SteerStep {
 };
 
 inline float body_climb_base(const Registry& reg, Entity e) {
-    return reg.all_of<NpcRef>(e) ? kHumanClimbOfSpeed : 0.0f;
+    if (reg.all_of<NpcRef>(e)) return kHumanClimbOfSpeed;
+    const MobRef* mob = reg.try_get<const MobRef>(e);
+    return mob != nullptr && static_cast<std::size_t>(mob->kind) < kMobKindCount
+               ? static_cast<float>(kMobTable[mob->kind].climbPct) * 0.01f
+               : 0.0f;
 }
 
 inline bool steer_climbs(const Registry& reg, Entity e) {

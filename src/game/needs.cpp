@@ -204,7 +204,7 @@ bool effect_land_needs(Registry& reg, NpcPool& pool, Entity e, NpcId id,
         case Quantity::Melee:
         case Quantity::Cooldown:
         case Quantity::Heavycooldown:
-        case Quantity::Force:
+        case Quantity::Climb:
         case Quantity::Carry:
         case Quantity::Xp:
         case Quantity::Upkeep:

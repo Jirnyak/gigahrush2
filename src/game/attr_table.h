@@ -39,7 +39,7 @@ inline constexpr std::array<AttrLaw, kQuantityCount> kAttrLaws = {{
     AttrLaw{EffectOp::Pct, {0.01f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // melee
     AttrLaw{EffectOp::Inv, {0.0f, 0.02f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // cooldown
     AttrLaw{EffectOp::Inv, {0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // heavycooldown
-    AttrLaw{EffectOp::Pct, {0.0625f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // force
+    AttrLaw{EffectOp::Pct, {0.0625f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // climb
     AttrLaw{EffectOp::Pct, {0.0625f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // carry
     AttrLaw{EffectOp::Pct, {0.0f, 0.0f, 0.08f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}},  // xp
     AttrLaw{EffectOp::Inv, {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.01f, 0.0f, 0.0f}},  // upkeep
@@ -72,7 +72,7 @@ inline constexpr std::array<const char*, kQuantityCount> kAttrLawRu = {{
     "Урон в ближнем бою",
     "Откат удара и выстрела",
     "Откат тяжёлого замаха",
-    "Сила ног и хвата",
+    "Лазанье",
     "Ноша",
     "Прирост опыта",
     "Трата еды и воды",
