@@ -995,9 +995,11 @@ std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
                 const float dz = static_cast<float>(m[2] * kSubDim + (bit >> 6)) + 0.5f - c[2];
                 const float d2 = dx * dx + dy * dy + dz * dz;
                 if (d2 > reach2) continue;
-                if (cellShielded && w.masks().shielded(ci, bit)) continue;
+                const CellType mat = pg ? pg[bit] : base;
+                if (cellShielded && material_bears_load(mat) && w.masks().shielded(ci, bit))
+                    continue;
                 if (static_cast<std::uint32_t>(strike_power(op.energy, d2)) * kCarveEnduranceInv <
-                    material_hardness(pg ? pg[bit] : base))
+                    material_hardness(mat))
                     continue;
                 scratch.strikeAtoms.push_back(StrikeAtom{
                     d2, carve_hash(~op.seed, ci, static_cast<std::uint32_t>(bit)), ci,
@@ -1042,8 +1044,8 @@ std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
         if (static_cast<float>(hardness) > budget) continue;
         if (!carve_roll(carve_hash(op.seed, at.cell, at.bit), power, hardness)) continue;
         if (!remove_key_raw(w, mats, at.cell, static_cast<int>(at.bit),
-                            w.masks().shielded_cell(at.cell), out.dirtyCells,
-                            &out.shielded))
+                            material_bears_load(mat) && w.masks().shielded_cell(at.cell),
+                            out.dirtyCells, &out.shielded))
             continue;
         budget -= static_cast<float>(hardness);
         out.destroyed.push_back(
