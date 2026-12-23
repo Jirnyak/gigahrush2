@@ -25,9 +25,9 @@ std::uint32_t door_crowd_step(World& w, Doors& doors, Registry& reg,
         if (((seen++) + simTick) % kDoorCrowdStagger != 0) continue;
         const std::uint32_t id = door_query_near_closed(w, doors, t.pos);
         if (id == kNoPortal) continue;
-        door_open(w, doors.list[id], dirty, layer, noise,
-                  noise_actor_token(
-                      static_cast<std::uint32_t>(entt::to_integral(e))));
+        group_switch(w, doors.list[id], true, reg, layer, dirty, noise,
+                     noise_actor_token(
+                         static_cast<std::uint32_t>(entt::to_integral(e))));
         ++opened;
     }
     return opened;

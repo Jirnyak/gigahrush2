@@ -361,38 +361,13 @@ std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
     return best;
 }
 
-bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
-                    const Registry& reg, LayerId layer,
-                    std::vector<std::uint32_t>& dirty,
-                    NoiseField* noise, std::uint32_t actor) {
-    if (id >= doors.list.size()) return false;
-    const MaskGroup& g = doors.list[id];
-    if (g.mechanism) return false;
-    if (door_closed(w, g)) {
-        if (clear_group(w, g, dirty))
-            door_publish_sound(w, g, false, layer, noise, actor);
-        return true;
-    }
-    if (body_in_portal(g, reg, layer)) return false;
-    if (stamp_group(w, g, dirty))
-        door_publish_sound(w, g, true, layer, noise, actor);
+bool group_switch(World& w, const MaskGroup& g, bool open, const Registry& reg,
+                  LayerId layer, std::vector<std::uint32_t>& dirty,
+                  NoiseField* noise, std::uint32_t actor) {
+    if (!open && body_in_portal(g, reg, layer)) return false;
+    if (open ? clear_group(w, g, dirty) : stamp_group(w, g, dirty))
+        door_publish_sound(w, g, !open, layer, noise, actor);
     return true;
-}
-
-bool door_close(World& w, const MaskGroup& g, const Registry& reg,
-                LayerId layer, std::vector<std::uint32_t>& dirty,
-                NoiseField* noise, std::uint32_t actor) {
-    if (body_in_portal(g, reg, layer)) return false;
-    if (stamp_group(w, g, dirty))
-        door_publish_sound(w, g, true, layer, noise, actor);
-    return true;
-}
-
-void door_open(World& w, const MaskGroup& g,
-               std::vector<std::uint32_t>& dirty,
-               LayerId layer, NoiseField* noise, std::uint32_t actor) {
-    if (clear_group(w, g, dirty))
-        door_publish_sound(w, g, false, layer, noise, actor);
 }
 
 static Entity lift_put_on_wall(Registry& reg, const World& world, LayerId layer,
@@ -509,7 +484,7 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                          "[lift] hub %d: у потолка кабины нет открытой "
                          "грани — лампа не рождена\n",
                          hub);
-        if (corridor) door_close(w, p, reg, layer, dirty);
+        if (corridor) group_switch(w, p, false, reg, layer, dirty);
     }
 }
 

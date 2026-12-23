@@ -116,7 +116,7 @@ void lift_swap(Core& c) {
                                  &f.noise)) {
         c.streamer.keep_only(f.stack, t.registry, f.reg, t.pool, fromFloor);
         if (const MaskGroup* leaf = lift_leaf(f, hub))
-            door_open(world_of(c), *leaf, f.doorDirty);
+            group_switch(world_of(c), *leaf, true, f.reg, f.layer, f.doorDirty);
         std::fprintf(stderr,
                      "[lift] отказ поездки %d -> %d: ездок не уехал, этаж назначения "
                      "выгружен\n",
@@ -166,7 +166,7 @@ void step_lift(Core& c) {
                          f.number, dst);
         } else {
             if (const MaskGroup* leaf = lift_leaf(f, hub))
-                door_close(world_of(c), *leaf, f.reg, f.layer, f.doorDirty);
+                group_switch(world_of(c), *leaf, false, f.reg, f.layer, f.doorDirty);
             f.nav.start_prebuild(std::move(job));
             l.phase = LiftPhase::Prebuilding;
             l.fromFloor = f.number;
@@ -196,7 +196,7 @@ void step_lift(Core& c) {
             floor_up_doors_nav(c, f.layer, f.number, *row, l.restored, true);
         if (const MaskGroup* leaf = lift_leaf(f, l.hub)) {
             l.arrivalDirt.clear();
-            door_close(w, *leaf, f.reg, f.layer, l.arrivalDirt);
+            group_switch(w, *leaf, false, f.reg, f.layer, l.arrivalDirt);
             core_geometry_changed(c, GeomWriter::Door, f.layer, l.arrivalDirt, 0xD00Du);
         }
         (void)place_body_safely(f.reg, w, f.player);
@@ -210,7 +210,7 @@ void step_lift(Core& c) {
                now - l.t0 >= elevator_ride_ticks(l.fromFloor, l.dstFloor)) {
         l.phase = LiftPhase::Idle;
         if (const MaskGroup* leaf = lift_leaf(f, l.hub))
-            door_open(world_of(c), *leaf, f.doorDirty);
+            group_switch(world_of(c), *leaf, true, f.reg, f.layer, f.doorDirty);
         std::fprintf(stderr, "[lift] ride to %d: %llu ticks cabin-to-doors (baked+woken)\n",
                      f.number, static_cast<unsigned long long>(now - l.t0));
     }

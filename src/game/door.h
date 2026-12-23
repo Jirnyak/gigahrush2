@@ -54,21 +54,10 @@ bool door_closed(const World& w, const MaskGroup& g);
 std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
                                      const vec3& pos);
 
-bool door_toggle_at(World& w, Doors& doors, std::uint32_t id,
-                    const Registry& reg, LayerId layer,
-                    std::vector<std::uint32_t>& dirty,
-                    NoiseField* noise = nullptr,
-                    std::uint32_t actor = 0u);
-
-// Механизм-API (лифт): прямое закрытие/открытие группы.
-// door_close отказывает (false), если в проёме тело.
-bool door_close(World& w, const MaskGroup& g, const Registry& reg,
-                LayerId layer, std::vector<std::uint32_t>& dirty,
-                NoiseField* noise = nullptr, std::uint32_t actor = 0u);
-void door_open(World& w, const MaskGroup& g,
-               std::vector<std::uint32_t>& dirty,
-               LayerId layer = 0u, NoiseField* noise = nullptr,
-               std::uint32_t actor = 0u);
+// false — только отказ «в проёме тело»; его судят до записи, даже если полотно уже стоит.
+bool group_switch(World& w, const MaskGroup& g, bool open, const Registry& reg,
+                  LayerId layer, std::vector<std::uint32_t>& dirty,
+                  NoiseField* noise = nullptr, std::uint32_t actor = 0u);
 
 void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                         const LiftEntrances& lifts, LayerId layer,

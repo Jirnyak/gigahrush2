@@ -514,11 +514,14 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
         if (ctx.reg.valid(ctx.player) &&
             ctx.focus.what == game::Focus::What::Portal &&
             ctx.focus.portal < ctx.doors.list.size()) {
-            game::door_toggle_at(
-                ctx.stack.layer(ctx.activeLayer), ctx.doors, ctx.focus.portal,
-                ctx.reg, ctx.activeLayer, ctx.doorDirty, &ctx.noiseField,
-                game::noise_actor_token(static_cast<std::uint32_t>(
-                    entt::to_integral(ctx.player))));
+            World& w = ctx.stack.layer(ctx.activeLayer);
+            const MaskGroup& g = ctx.doors.list[ctx.focus.portal];
+            if (!g.mechanism)
+                game::group_switch(
+                    w, g, game::door_closed(w, g), ctx.reg, ctx.activeLayer,
+                    ctx.doorDirty, &ctx.noiseField,
+                    game::noise_actor_token(static_cast<std::uint32_t>(
+                        entt::to_integral(ctx.player))));
         }
     }
 
@@ -608,10 +611,10 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                     ctx.focus.kind == game::InteractKind::LiftCall) {
                     const auto* dr = ctx.reg.try_get<game::DoorRef>(aimed);
                     if (dr && dr->group < ctx.doors.list.size()) {
-                        game::door_open(
+                        game::group_switch(
                             ctx.stack.layer(ctx.activeLayer),
-                            ctx.doors.list[dr->group], ctx.doorDirty,
-                            ctx.activeLayer, &ctx.noiseField,
+                            ctx.doors.list[dr->group], true, ctx.reg,
+                            ctx.activeLayer, ctx.doorDirty, &ctx.noiseField,
                             game::noise_actor_token(static_cast<std::uint32_t>(
                                 entt::to_integral(ctx.player))));
                         handled = true;
