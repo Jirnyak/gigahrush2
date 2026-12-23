@@ -8,11 +8,9 @@
 #include "game/action.h"
 #include "game/action_table.h"
 #include "game/deed.h"
-#include "game/event_bus.h"
-#include "game/guide.h"
+#include "game/item_charge.h"
 #include "game/item_table.h"
 #include "game/needs.h"
-#include "game/needs_step.h"
 #include "game/prop_system.h"
 #include "game/prop_verb.h"
 #include "game/room_supply.h"
@@ -37,7 +35,6 @@ struct ServePlan {
     ItemSlot* from = nullptr;
     ItemId item = kInvalidItem;
     InteractId place = kNoInteract;
-    NpcHandle whom = kInvalidHandle;
     ActionId action = static_cast<ActionId>(kActionCount);
     std::uint32_t lenMs = 0;
     bool swap = false;
@@ -62,8 +59,6 @@ DeedRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos
     if (a >= kActionCount || kActionVerb[a] != verb) return DeedRefusal::NoRow;
     const Acting* act = ctx.reg.try_get<const Acting>(e);
     // новое занятие сменяет прежнее, если глагол другой; то же самое — «занят»
-    // занятие не начинают на ходу: следующий же тик хода сорвал бы его, а вещь уже оплачена
-    if (steer_moves(ctx.reg, e, ctx.tick)) return DeedRefusal::Moving;
     bool swap = false;
     if (act != nullptr && act_open(act_slot(*act, ActSlot::Body), ctx.tick)) {
         const VerbId doing = window_verb(act_slot(*act, ActSlot::Body));
@@ -79,47 +74,42 @@ DeedRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos
     ItemSlot* from = nullptr;
     if (what.kind == ObjectKind::Bag) {
         if (what.id >= kInvSlots) return DeedRefusal::NoItem;
-        from = &bag.slots[what.id];
-        if (from->item == kInvalidItem || from->count == 0) return DeedRefusal::NoItem;
-        item = from->item;
+        const ItemSlot& named = bag.slots[what.id];
+        if (named.item == kInvalidItem || named.count == 0) return DeedRefusal::NoItem;
+        item = named.item;
         if (!item_valid(item) || item_verbs(item)[verb] <= 0) return DeedRefusal::NoRow;
+        from = stack_open(bag, item);
+        if (from == nullptr || charge_of(*from) == 0) return DeedRefusal::NoItem;
     }
-
-    NpcHandle whom = kInvalidHandle;
-    float left = 0.0f;
-    if (verb == kVerbHeal) {
-        if (item == kInvalidItem) return DeedRefusal::NoPlace;
-        left = static_cast<float>(body_ceiling(ctx.reg, e, Quantity::Hpmax, ctx.tick) -
-                                  ctx.pool.hp(id));
-        whom = ctx.pool.handle(id);
-    } else {
-        left = span_left(row, verb);
-    }
-    // таблицы дают утоление целыми очками: остаток меньше очка — не нужда
-    if (left < 1.0f) return DeedRefusal::Full;
+    if (verb == kVerbHeal && item == kInvalidItem) return DeedRefusal::NoPlace;
     const ServeFlow flow = serve_flow(ctx.fr, room, a, item, place);
     if (flow.rowTicks == 0) return DeedRefusal::NoRow;
     if (flow.points <= 0.0f) return DeedRefusal::NoPlace;
 
-    // шкала тратится и во время занятия: длину окна даёт чистая скорость, а не скорость источника
-    float grow = 0.0f;
-    if (verb != kVerbHeal) {
+    std::uint32_t len = 0;
+    if (from != nullptr) {
+        // вещь отдаёт весь свой заряд, хочется телу или нет: длина окна — заряд по скорости строки
+        const std::uint32_t pts = static_cast<std::uint32_t>(flow.points);
+        len = (charge_of(*from) * flow.rowTicks + pts - 1u) / pts;
+    } else {
+        const float left = span_left(row, verb);
+        // шкала тратится и во время занятия: длину окна даёт чистая скорость, а не скорость источника
         Needs later = row;
         const float upkeep = body_quantity(ctx.reg, e, Quantity::Upkeep, ctx.tick);
         needs_advance(later, 1.0f, NeedsFlow{upkeep, 0.0f, 0.0f});
         // не меньше нуля: проба через невольный слив обнуляет давление и дала бы «убыль» остатка
-        grow = std::max(0.0f, span_left(later, verb) - left) * kSimDt;
+        const float grow = std::max(0.0f, span_left(later, verb) - left) * kSimDt;
+        const float net = flow.points / static_cast<float>(flow.rowTicks) - grow;
+        const float need = net > 0.0f ? std::ceil(left / net) : 65536.0f;
+        len = need > 65535.0f ? 0xFFFFu : static_cast<std::uint32_t>(need);
     }
-    const float net = flow.points / static_cast<float>(flow.rowTicks) - grow;
     // ноль в lenMs окно читает как «длина строки»; потолок — ширина durTicks
-    const float need = net > 0.0f ? std::ceil(left / net) : 65536.0f;
-    std::uint32_t len = need < 1.0f ? 1u : need > 65535.0f ? 0xFFFFu : static_cast<std::uint32_t>(need);
-    if (item != kInvalidItem && len > flow.rowTicks) len = flow.rowTicks;
+    len = len < 1u ? 1u : len > 0xFFFFu ? 0xFFFFu : len;
     const ActCarrier carrier{
         .lenMs = len * static_cast<std::uint32_t>(kSimStepMs), .item = item};
     if (!act_can_pay(a, carrier, ActPurse{.carrier = from, .bag = &bag}))
         return DeedRefusal::Busy;
-    plan = ServePlan{from, item, place, whom, a, carrier.lenMs, swap};
+    plan = ServePlan{from, item, place, a, carrier.lenMs, swap};
     return DeedRefusal::None;
 }
 
@@ -167,13 +157,7 @@ DeedRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos
                    ActPurse{.carrier = plan.from, .bag = &ctx.pool.inventory(id)}))
         return DeedRefusal::Busy;
 
-    if (item != kInvalidItem) {
-        ++out.bag;
-        for (const EffectId fx : item_effects(item))
-            (void)effect_land(ctx.reg, ctx.pool, e, id, fx, ctx.tick);
-    }
-    if (ctx.bus != nullptr)
-        deed_publish(*ctx.bus, Deed{record_ref(plan.whom), 0, deed.verb}, e, pos, ctx.tick);
+    if (item != kInvalidItem) ++out.bag;
     ++out.began;
     ++out.byVerb[deed.verb];
     return DeedRefusal::None;

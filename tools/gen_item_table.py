@@ -82,7 +82,7 @@ def use_action(row, i, index):
     if not name:
         return None, None
     n, err = action_rows.check(index, name, slot="body", deliveries=["self"],
-                               cost="carrier")
+                               cost="charge")
     if err:
         die("row %d (%s): %s" % (i, row["id"], err))
     verb = index[name][1]["verb"].strip()
@@ -112,6 +112,9 @@ def use_effects(row, i, has_action, equip_slot, fx_index):
         op = (r["op"] or "").strip()
         dur = (r["dur_ms"] or "").strip()
         if has_action:
+            if op == "root":
+                die("row %d (%s): effect %r — root долей не ложится, а употребляемое "
+                    "отдаёт эффекты долями по мере заряда" % (i, row["id"], t))
             if op != "bar" and not dur:
                 die("row %d (%s): effect %r держится, пока держит источник, а "
                     "употреблённое не держит ничто" % (i, row["id"], t))
@@ -282,6 +285,9 @@ def main():
         if act is None and use_a != 0:
             die("row %d (%s): use_a %d без action — величине некуда лечь"
                 % (i, r["id"], use_a))
+        if act is not None and num(r, "durability", i, 0, 65534) > 0:
+            die("row %d (%s): durability при action — предел заряда употребляемого уже "
+                "задан use_a, второго предела у вещи нет" % (i, r["id"]))
         item_fx.append(use_effects(r, i, act is not None, eq, fx_index))
         used_cat.add(cat)
 

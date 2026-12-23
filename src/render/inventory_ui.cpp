@@ -945,7 +945,7 @@ void draw_item_ttx(const ItemSlot& s, const game::Inventory& ownInv,
         if (is_empty_item(s))
             ImGui::TextColored(crt::kAmber, "Пусто (0/%u)", static_cast<unsigned>(mx));
         else
-            ImGui::TextColored(crt::kPhosphor, "Заряд: %u/%u",
+            ImGui::TextColored(crt::kPhosphor, "Остаток: %u/%u",
                                static_cast<unsigned>(game::charge_of(s)),
                                static_cast<unsigned>(mx));
     }

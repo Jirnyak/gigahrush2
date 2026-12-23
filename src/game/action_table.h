@@ -196,12 +196,12 @@ inline constexpr std::uint32_t kActionDurMs[kActionCount] = {
     3000,  // heal
 };
 
-// ЦЕНА СТРОКИ — платит дверь act_start (charge, carrier) и контакт
-// acting_take_apply (fill) ([game/action.h]); носитель и кошелёк даёт вызывающий.
+// ЦЕНА СТРОКИ — платит дверь act_start (charge, carrier), контакт
+// acting_take_apply (fill) и поток занятия (charge у строки с глаголом).
 enum class ActCost : std::uint8_t {
     Free,  // —: бесплатно
-    Charge,  // charge: −1 от числа носителя в начале окна: патрон магазина, износ инструмента; на нуле — отказ, вещь без предела — даром
-    Carrier,  // carrier: носитель уходит в начале окна — одна штука из ячейки, где лежит (сумка или ящик): бросок, еда
+    Charge,  // charge: −1 от числа носителя в начале окна: патрон магазина, износ инструмента; на нуле — отказ, вещь без предела — даром; у строки с глаголом платит поток — очко заряда за очко пользы
+    Carrier,  // carrier: носитель уходит в начале окна — одна штука из ячейки, где лежит: бросок
     Fill,  // fill: число носителя восполняется в контактный кадр единицами из сумки (патроны строки ствола); нечем или полон — отказ в начале
 };
 
@@ -212,10 +212,10 @@ inline constexpr ActCost kActionCost[kActionCount] = {
     ActCost::Charge,  // swing
     ActCost::Free,  // maul
     ActCost::Free,  // shot
-    ActCost::Carrier,  // rest
-    ActCost::Carrier,  // meal
-    ActCost::Carrier,  // sip
-    ActCost::Carrier,  // relief
+    ActCost::Charge,  // rest
+    ActCost::Charge,  // meal
+    ActCost::Charge,  // sip
+    ActCost::Charge,  // relief
     ActCost::Free,  // spit_web
     ActCost::Free,  // spit_slime
     ActCost::Free,  // shot_clause
@@ -223,7 +223,7 @@ inline constexpr ActCost kActionCost[kActionCount] = {
     ActCost::Free,  // maul_slime
     ActCost::Free,  // maul_clause
     ActCost::Free,  // maul_idol
-    ActCost::Carrier,  // heal
+    ActCost::Charge,  // heal
 };
 
 // ПОЗА ОКНА — строка poses.csv; у строки с глаголом — поза глагола.

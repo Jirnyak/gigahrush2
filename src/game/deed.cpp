@@ -12,14 +12,12 @@ const char* deed_refusal_text(DeedRefusal r) {
         case DeedRefusal::Busy: return "ЗАНЯТ";
         case DeedRefusal::NoRow: return "ЭТИМ НЕ УТОЛИТЬ";
         case DeedRefusal::NoItem: return "ПРЕДМЕТА НЕТ";
-        case DeedRefusal::Full: return "НЕ ХОЧЕТСЯ";
         case DeedRefusal::NoPlace: return "ЗДЕСЬ НЕЧЕМ";
         case DeedRefusal::Far: return "НЕ ДОСТАТЬ";
         case DeedRefusal::Dead: return "НЕ РАБОТАЕТ";
         case DeedRefusal::Body: return "МЕШАЕТ ТЕЛО";
         case DeedRefusal::Locked: return "ЗАПЕРТО";
         case DeedRefusal::NoRoom: return "НЕТ МЕСТА";
-        case DeedRefusal::Moving: return "НА ХОДУ";
     }
     return "";
 }

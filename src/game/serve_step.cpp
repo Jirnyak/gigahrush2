@@ -6,9 +6,12 @@
 #include "game/action_table.h"
 #include "game/brain.h"
 #include "game/combat.h"
+#include "game/deed.h"
 #include "game/guide.h"
+#include "game/item_charge.h"
 #include "game/item_table.h"
 #include "game/needs.h"
+#include "game/needs_step.h"
 #include "game/npc_ref.h"
 #include "game/room_supply.h"
 
@@ -22,26 +25,60 @@ VerbId window_verb(const ActWindow& w) {
     return kActionVerb[w.action];
 }
 
-float flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
-                  const ActWindow& w, const ServeFlow& f, VerbId verb, std::uint32_t ticks,
-                  bool& full, ServeTick& out) {
-    if (ticks == 0 || f.rowTicks == 0) return 0.0f;
+struct FlowTick {
+    float relief = 0.0f;
+    bool full = false;
+    // в этот квант телу досталась первая доля окна: с неё деяние и есть факт
+    bool first = false;
+};
+
+FlowTick flow_item(const ServeCtx& ctx, Entity e, NpcId id, const ActWindow& w,
+                   const ServeFlow& f, VerbId verb, std::uint32_t ticks) {
+    FlowTick out;
+    ItemSlot* const s = stack_open(ctx.pool.inventory(id), w.item);
+    if (s == nullptr) return out;
+    const std::int64_t a = static_cast<std::int64_t>(f.points);
+    const std::int64_t done = w.applyTicks;
+    const std::int64_t row = f.rowTicks;
+    const std::int64_t before = a * (done - ticks) / row;
+    const std::int64_t due = a * done / row - before;
+    const std::uint16_t whole = item_charge_max(w.item);
+    const std::uint16_t had = charge_of(*s);
+    const std::uint16_t got = static_cast<std::uint16_t>(due < had ? due : had);
+    if (got == 0) return out;
+    const std::uint64_t last = w.startTick + w.applyTicks;
     if (verb == kVerbHeal) {
-        if (w.item == kInvalidItem) return 0.0f;
-        const std::int64_t a = static_cast<std::int64_t>(f.points);
-        const std::int64_t done = w.applyTicks;
-        const std::int64_t row = f.rowTicks;
-        const std::int64_t got = a * done / row - a * (done - ticks) / row;
         (void)apply_heal(ctx.reg, ctx.pool, e, static_cast<std::int16_t>(got), ctx.tick);
-        full = ctx.pool.hp(id) >= body_ceiling(ctx.reg, e, Quantity::Hpmax, ctx.tick);
-        return 0.0f;
+    } else {
+        const SatisfyResult sat = needs_satisfy(ctx.pool.needs(id), verb,
+                                                static_cast<float>(got),
+                                                static_cast<std::uint32_t>(last));
+        out.relief = sat.served ? sat.gained : 0.0f;
     }
+    (void)stack_spend(*s, got);
+    const EffectPart part{static_cast<std::uint16_t>(whole - had),
+                          static_cast<std::uint16_t>(whole - had + got), whole};
+    for (const EffectId fx : item_effects(w.item)) {
+        if (ctx.reg.all_of<Dead>(e)) break;
+        (void)effect_land(ctx.reg, ctx.pool, e, id, fx, ctx.tick, part);
+    }
+    out.first = before == 0;
+    return out;
+}
+
+FlowTick flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
+                     const ActWindow& w, const ServeFlow& f, VerbId verb, std::uint32_t ticks,
+                     ServeTick& out) {
+    if (ticks == 0 || f.rowTicks == 0) return {};
+    if (w.item != kInvalidItem) return flow_item(ctx, e, id, w, f, verb, ticks);
+    FlowTick flow;
     const std::uint64_t last = w.startTick + w.applyTicks;
     const float amount =
         f.points * static_cast<float>(ticks) / static_cast<float>(f.rowTicks);
     const SatisfyResult sat = needs_satisfy(ctx.pool.needs(id), verb, amount,
                                             static_cast<std::uint32_t>(last));
-    full = !(sat.span > 0.0f);
+    flow.full = !(sat.span > 0.0f);
+    flow.first = w.applyTicks == ticks && sat.served && sat.span > 0.0f;
     if (sat.relievedPee > 0.0f && ctx.world != nullptr && ctx.excreted != nullptr) {
         const float p = sat.relievedPee / kNeedMax *
                         static_cast<float>(kReliefUrineAtoms) / static_cast<float>(ticks);
@@ -54,7 +91,8 @@ float flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
                 relief_urine(*ctx.world, pos, 1, *ctx.excreted));
         }
     }
-    return sat.served ? sat.gained : 0.0f;
+    flow.relief = sat.served ? sat.gained : 0.0f;
+    return flow;
 }
 
 bool body_left(const Registry& reg, Entity e, std::uint64_t tick) {
@@ -69,16 +107,23 @@ bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos, ServeT
     if (mine >= kVerbCount) return false;
     const bool wasDone = w.applied != 0;
     const ServeFlow f = serve_flow(ctx.fr, room_at_pos(ctx.fr, pos), w.action, w.item, w.place);
-    // комната тела перестала давать (тело вытолкнули): занятие сорвано, а не идёт вхолостую
-    if (!wasDone && f.points <= 0.0f) {
+    // источник пропал — вещь ушла из сумки, комната перестала давать: занятие сорвано
+    // судить до взятия кванта: последний квант закрыл бы окно свершившимся
+    const bool gone = w.item != kInvalidItem &&
+                      stack_open(ctx.pool.inventory(id), w.item) == nullptr;
+    if (!wasDone && (gone || f.points <= 0.0f)) {
         if (break_action(*act, ActSlot::Body, kBreakLeave, ctx.tick).broken) ++out.broke;
         return false;
     }
     const std::uint32_t ticks = acting_take_flow(*act, ActSlot::Body, ctx.tick);
     if (ticks > 0) {
-        bool full = false;
-        out.reliefSum += flow_effect(ctx, e, id, pos, w, f, mine, ticks, full, out);
-        if (full) acting_finish_flow(*act, ActSlot::Body);
+        const FlowTick flow = flow_effect(ctx, e, id, pos, w, f, mine, ticks, out);
+        out.reliefSum += flow.relief;
+        if (flow.first && ctx.bus != nullptr) {
+            const NpcHandle whom = mine == kVerbHeal ? ctx.pool.handle(id) : kInvalidHandle;
+            deed_publish(*ctx.bus, Deed{record_ref(whom), 0, mine}, e, pos, ctx.tick);
+        }
+        if (flow.full) acting_finish_flow(*act, ActSlot::Body);
     }
     if (!wasDone && w.applied != 0) ++out.applied;
     if (!act_busy(w, ctx.tick)) return false;

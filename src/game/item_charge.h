@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "game/action_table.h"
 #include "game/inventory.h"
 #include "game/item_table.h"
 #include "game/ranged_table.h"
@@ -17,6 +18,8 @@ inline bool item_charge_capacity(ItemId id) {
 inline std::uint16_t item_charge_max(ItemId id) {
     if (!item_valid(id)) return 0;
     if (item_charge_capacity(id)) return ranged_for_item(id)->magazine;
+    if (const ActionId a = item_action(id); a < kActionCount)
+        return static_cast<std::uint16_t>(item_verbs(id)[kActionVerb[a]]);
     return item_durability(id);
 }
 
@@ -24,9 +27,11 @@ inline ItemId item_charge_fill(ItemId id) {
     return item_valid(id) ? kItemFill[static_cast<std::size_t>(item_row(id)) - 1] : kInvalidItem;
 }
 
+// Зажим пределом: строке могли убавить предел, а остаток «предел − заряд» считают без знака
 inline std::uint16_t charge_of(ItemId id, std::uint16_t raw) {
-    if (raw != kChargeNew) return raw;
-    return item_charge_capacity(id) ? 0 : item_charge_max(id);
+    const std::uint16_t full = item_charge_max(id);
+    if (raw == kChargeNew) return item_charge_capacity(id) ? std::uint16_t{0} : full;
+    return raw < full ? raw : full;
 }
 
 inline std::uint16_t charge_of(const ItemSlot& s) { return charge_of(s.item, s.charge); }
@@ -103,6 +108,16 @@ inline std::uint16_t stack_spend(ItemSlot& s, std::uint16_t x) {
         if (s.count != 0) s.charge = item_charge_max(s.item);
     }
     return spent;
+}
+
+// Початая уходит первой: какую бы клетку ни назвали, тратится та, где заряда меньше
+inline ItemSlot* stack_open(Inventory& bag, ItemId item) {
+    ItemSlot* best = nullptr;
+    for (ItemSlot& s : bag.slots)
+        if (s.item == item && s.count != 0 &&
+            (best == nullptr || charge_of(s) < charge_of(*best)))
+            best = &s;
+    return best;
 }
 
 inline std::int64_t stack_value(const ItemSlot& s) {

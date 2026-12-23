@@ -18,8 +18,6 @@ enum class DeedRefusal : std::uint8_t {
     NoRow,
     // предмета нет в своей сумке
     NoItem,
-    // этому бару некуда расти; у облегчения — нечем облегчаться
-    Full,
     // место этот глагол не даёт (коридор, пустая комната)
     NoPlace,
     // объект дальше досягаемости тела или за стеной
@@ -32,8 +30,6 @@ enum class DeedRefusal : std::uint8_t {
     Locked,
     // в принимающий инвентарь не легло ничего
     NoRoom,
-    // тело идёт: занятие сорвал бы следующий же тик хода
-    Moving,
 };
 
 const char* deed_refusal_text(DeedRefusal r);

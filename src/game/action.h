@@ -169,6 +169,8 @@ inline void act_pay(ActionId id, const ActCarrier& c, const ActPurse& p) {
     if (c.item == kInvalidItem) return;
     switch (kActionCost[id]) {
         case ActCost::Charge:
+            // у строки с глаголом платит поток: очко заряда за очко пользы, а не окно в начале
+            if (kActionVerb[id] < kVerbCount) return;
             (void)stack_spend(*p.carrier, 1);
             return;
         case ActCost::Carrier:
