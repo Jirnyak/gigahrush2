@@ -84,8 +84,6 @@ public:
 
     void sync_sound_doors(const World& world, const Doors& doors);
 
-    void set_rebake_threads(int t) { rebakeThreads_ = t; }
-
     bool ready() const { return zones_.built(); }
 
     void forget_live_graph() {
@@ -114,9 +112,6 @@ public:
         *cells = &patchChangedCells_;
         return true;
     }
-    std::uint64_t baked_gen() const { return bakedGen_; }
-    std::uint64_t world_gen() const { return worldGen_; }
-    std::uint32_t light_full_bakes() const { return lightFullBakes_; }
 
     float last_zones_ms() const { return sectionMs_[kSecZones]; }
 
@@ -171,8 +166,6 @@ private:
     std::uint32_t lightTableTagSnap_ = 0;
     std::uint32_t lightTableBakedTag_ = 0;
     bool cycleLightFull_ = false;
-    bool lightBaked_ = false;
-    std::uint32_t lightFullBakes_ = 0;
     std::vector<std::uint32_t> patchChangedCells_;
     std::vector<std::uint32_t> carvedSinceLight_;
     std::vector<std::uint32_t> carvedSnap_;

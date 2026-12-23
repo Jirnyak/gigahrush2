@@ -37,10 +37,6 @@ inline const std::uint32_t* medium_harm_data(const World& w) {
     return f ? f->data().data() : nullptr;
 }
 
-// Порог «мокро» для поведения (спавн, слизни, звук): 8 квантов = 125 л на
-// клетку — заметная лужа, не плёнка. Вывод: меньше ведра — не мокро.
-inline constexpr std::uint32_t kWetQuanta = 8;
-
 // Нижние 16 бит — кванты жидкости клетки (0..512), верхние — кванты газа
 // (не воздуха). Один u32 — одно поле, одна запись на клетку.
 inline Field<std::uint32_t>& medium_level_field(World& w) {

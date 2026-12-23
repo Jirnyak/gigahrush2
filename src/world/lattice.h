@@ -23,34 +23,6 @@ inline constexpr int lattice_axis_of(int c) {
     return wrapi(c, kMacroDim) / kLatticeSpacing;
 }
 
-// Pack / unpack a node's (ix,iy,iz) in [0,kLatticeDim)^3 to a flat id in [0,64).
-inline constexpr int lattice_id(int ix, int iy, int iz) {
-    return (iz * kLatticeDim + iy) * kLatticeDim + ix;
-}
-
-struct LatticeNode {
-    int ix, iy, iz;
-};
-
-inline constexpr LatticeNode lattice_unpack(int id) {
-    return {id % kLatticeDim, (id / kLatticeDim) % kLatticeDim,
-            id / (kLatticeDim * kLatticeDim)};
-}
-
-inline constexpr int lattice_neighbor(int id, int dir) {
-    LatticeNode n = lattice_unpack(id);
-    switch (dir) {
-        case 0: n.ix = wrapi(n.ix - 1, kLatticeDim); break;
-        case 1: n.ix = wrapi(n.ix + 1, kLatticeDim); break;
-        case 2: n.iy = wrapi(n.iy - 1, kLatticeDim); break;
-        case 3: n.iy = wrapi(n.iy + 1, kLatticeDim); break;
-        case 4: n.iz = wrapi(n.iz - 1, kLatticeDim); break;
-        case 5: n.iz = wrapi(n.iz + 1, kLatticeDim); break;
-        default: break;
-    }
-    return lattice_id(n.ix, n.iy, n.iz);
-}
-
 }
 
 #include "core/po2.h"

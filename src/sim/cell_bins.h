@@ -69,17 +69,6 @@ struct CellBins {
         for (; it != entries.end() && it->key == key; ++it) f(it->e);
     }
 
-    // 27 клеток покрывают лишь радиус ≤ kCellSize: потребитель заявляет это static_assert-ом
-    template <class F>
-    void for_each_near(std::uint32_t layer, int cx, int cy, int cz,
-                       F&& f) const {
-        for (int dz = -1; dz <= 1; ++dz)
-            for (int dy = -1; dy <= 1; ++dy)
-                for (int dx = -1; dx <= 1; ++dx)
-                    for_each_in(cell_bin_key(layer, cx + dx, cy + dy, cz + dz),
-                                f);
-    }
-
     template <class F>
     void for_each_near_8m(std::uint32_t layer, const vec3& pos, F&& f) const {
         const int bx = cell_bin_8m_coord(pos.x);

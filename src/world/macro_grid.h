@@ -59,11 +59,6 @@ struct SubMask {
     void clear_all() {
         for (auto& w : words) w = 0;
     }
-    bool intersects(const SubMask& o) const {
-        for (std::size_t i = 0; i < kSubMaskWords; ++i)
-            if (words[i] & o.words[i]) return true;
-        return false;
-    }
 };
 
 class AtomPages {
@@ -75,7 +70,6 @@ public:
     void add(std::size_t ci, int bit);
     void remove(std::size_t ci, int bit);
     void assign(std::size_t ci, const SubMask* bits);
-    std::size_t cells() const { return pages_.size() - free_.size(); }
 
 private:
     static constexpr std::uint32_t kNone = 0xFFFFFFFFu;
@@ -124,7 +118,6 @@ public:
     void pin_add(std::size_t ci, int bit) { pins_.add(ci, bit); }
     void pin_remove(std::size_t ci, int bit) { pins_.remove(ci, bit); }
     void pin_assign(std::size_t ci, const SubMask* bits) { pins_.assign(ci, bits); }
-    std::size_t pinned_cells() const { return pins_.cells(); }
 
     // Не в pins_: атом тела попадаем, но не твердь — иначе тело застрянет в своих атомах
     const AtomPages& struck() const { return struck_; }

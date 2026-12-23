@@ -145,8 +145,6 @@ struct NpcBlockFree {
     void operator()(void* p) const { std::free(p); }
 };
 
-inline constexpr std::int16_t kRelAffinityMin = -127;
-inline constexpr std::int16_t kRelAffinityMax =  127;
 inline constexpr std::int16_t kRelHostile     =  -64;
 inline constexpr std::int16_t kRelFriendly    =   64;
 
@@ -177,9 +175,6 @@ public:
     void kill(NpcId id);
 
     void set_recycling(bool on);
-    bool recycling() const { return recycle_; }
-
-    std::uint32_t free_slots() const { return freeCount_; }
 
     std::uint32_t recycled() const { return recycled_; }
 

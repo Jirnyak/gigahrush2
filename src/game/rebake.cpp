@@ -109,7 +109,6 @@ struct RebakeSection {
         s.lightSlotsSnap_ = s.lightSlots_;
         s.lightTableGenSnap_ = s.lightTableGen_;
         s.lightTableTagSnap_ = s.lightTableTag_;
-        s.lightBaked_ = false;
     }
 
     static void bake_light(Self& s, int threads) {
@@ -152,7 +151,6 @@ struct RebakeSection {
                                   s.levelsSnap_.data(), s.lampsSnap_.size(),
                                   s.lightSlotsSnap_, s.pendingLight_, threads, &s.cancel_);
             if (!cancelled(s)) {
-                s.lightBaked_ = true;
                 if (fresh && s.lightCacheStore_)
                     s.lightCacheStore_(cacheKey, s.pendingLight_);
                 std::fprintf(stderr,
@@ -185,7 +183,6 @@ struct RebakeSection {
             s.lightSwapPending_ = true;
             s.lightTableBakedGen_ = s.lightTableGenSnap_;
             s.lightTableBakedTag_ = s.lightTableTagSnap_;
-            if (s.lightBaked_) ++s.lightFullBakes_;
         } else {
             const std::size_t changed = light_vis_apply_patch(
                 s.lightVis_, s.pendingPatch_, s.lampsSnap_.data(),
@@ -398,7 +395,6 @@ void RebakeScheduler::discard_pending() {
     exited_.store(false, std::memory_order_relaxed);
     workMask_ = 0u;
     swappedMask_ = 0u;
-    lightBaked_ = false;
     for (float& ms : pendingMs_) ms = 0.0f;
 }
 

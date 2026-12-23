@@ -69,7 +69,6 @@ void FloorStreamer::init(LevelStack& stack, FloorColumn& column, FloorDeltas& de
     prebuildNumber_ = FloorRegistry::kNoFloor;
     prebuildSlot_ = kInvalidLayer;
     prebuildWorldMs_ = 0.0f;
-    diag_ = StreamerDiagnostics{};
     freeSlots_.clear();
     for (int i = 0; i < slots; ++i) freeSlots_.push_back(stack.push_layer());
 }
@@ -85,7 +84,6 @@ void FloorStreamer::free_slot(LayerId slot) {
     if (slot == kInvalidLayer) return;
     if (std::find(freeSlots_.begin(), freeSlots_.end(), slot) !=
         freeSlots_.end()) {
-        ++diag_.duplicateSlotFrees;
         std::fprintf(stderr,
                      "[floor_stream] WARN duplicate free_slot(%u) ignored\n",
                      slot);
@@ -371,7 +369,6 @@ LoadResult FloorStreamer::ensure_loaded(LevelStack& stack, FloorRegistry& reg,
 
     LayerId slot = alloc_slot();
     if (slot == kInvalidLayer) {
-        ++diag_.slotExhaustions;
         std::fprintf(stderr,
                      "[floor_stream] WARN ensure_loaded(%d): slot pool exhausted\n",
                      number);
@@ -410,7 +407,6 @@ bool FloorStreamer::prebuild_begin(LevelStack& stack, const FloorRegistry& reg,
     if (reg.layer_of(m) != kInvalidLayer) return false;
     const LayerId slot = alloc_slot();
     if (slot == kInvalidLayer) {
-        ++diag_.slotExhaustions;
         std::fprintf(stderr,
                      "[floor_stream] WARN prebuild_begin(%d): slot pool exhausted\n",
                      number);

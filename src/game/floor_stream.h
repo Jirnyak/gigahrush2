@@ -34,11 +34,6 @@ struct LoadResult {
     Entity player = entt::null;
 };
 
-struct StreamerDiagnostics {
-    std::uint32_t slotExhaustions = 0;
-    std::uint32_t duplicateSlotFrees = 0;
-};
-
 class FloorStreamer {
 public:
     void init(LevelStack& stack, FloorColumn& column, FloorDeltas& deltas,
@@ -101,9 +96,6 @@ public:
 
     AntourageBake* antourage_at_layer(const FloorRegistry& reg, LayerId layer) const;
 
-    const StreamerDiagnostics& diagnostics() const { return diag_; }
-    std::size_t free_slot_count() const { return freeSlots_.size(); }
-
 private:
     LayerId alloc_slot();
     void free_slot(LayerId slot);
@@ -154,7 +146,6 @@ private:
     std::unique_ptr<FloorLightFields> prebuildFields_;
     float prebuildWorldMs_ = 0.0f;
     int keepRadius_ = 0;
-    StreamerDiagnostics diag_{};
 };
 
 }

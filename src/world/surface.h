@@ -120,18 +120,6 @@ inline SubVoxelAnchor anchor_from_surface(const SurfaceFace& sf) {
     return a;
 }
 
-template <typename F>
-inline void for_each_surface(const MacroGrid& g, int axis, int dir, F&& fn) {
-    const std::uint8_t face = anchor_face_pack(axis, dir);
-    for (int z = 0; z < kMacroDim; ++z)
-        for (int y = 0; y < kMacroDim; ++y)
-            for (int x = 0; x < kMacroDim; ++x) {
-                if (g.mask(x, y, z).empty()) continue;
-                const SurfaceFace f = surface_face_at(g, x, y, z, face);
-                if (f.columns > 0) fn(f);
-            }
-}
-
 SurfaceFace surface_face_at(const World& w, int cx, int cy, int cz,
                             std::uint8_t face);
 

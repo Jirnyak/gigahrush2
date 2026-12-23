@@ -51,7 +51,7 @@ void NpcPool::set_recycling(bool on) {
         rebuild_free_list();
         return;
     }
-    // Выключение забывает очередь: free_slots() > 0 ⇔ переработка включена, резерв не врёт
+    // Выключение забывает очередь: freeCount_ > 0 ⇔ переработка включена, резерв не врёт
     freeHead_ = kInvalidNpc;
     freeTail_ = kInvalidNpc;
     freeCount_ = 0;
