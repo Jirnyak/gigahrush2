@@ -97,7 +97,9 @@ float body_quantity(const Registry& reg, Entity e, Quantity q, std::uint64_t tic
             if (view == nullptr || !cond_holds_body(*view, d.when, CondWho{e}))
                 held.bits[w] &= ~(std::uint64_t{1} << bit);
         }
-    return held_quantity(reg.try_get<const RpgStats>(e), held, q);
+    const RpgStats* sheet =
+        view != nullptr && view->pool != nullptr ? body_sheet(reg, *view->pool, e).rpg : nullptr;
+    return held_quantity(sheet, held, q);
 }
 
 std::uint16_t body_e3(const Registry& reg, Entity e, Quantity q, std::uint64_t tick) {

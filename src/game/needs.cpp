@@ -178,8 +178,7 @@ bool effect_land_needs(Registry& reg, NpcPool& pool, Entity e, NpcId id,
             return true;
         }
         case Quantity::Psi: {
-            RpgStats* rs = reg.try_get<RpgStats>(e);
-            RpgStats& sheet = rs != nullptr ? *rs : pool.rpg(id);
+            RpgStats& sheet = pool.rpg(id);
             const int cap = body_ceiling(reg, e, Quantity::Psimax, tick);
             sheet.psi = static_cast<std::uint16_t>(resource_add(sheet.psi, points, cap));
             return true;

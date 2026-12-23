@@ -18,6 +18,7 @@ namespace giga {
 namespace game {
 struct DetachedPiece;
 class FloorRegistry;
+class NpcPool;
 class FloorStreamer;
 class RebakeScheduler;
 }
@@ -83,6 +84,7 @@ struct RenderFrameState {
 
 struct RenderFrameCtx {
     Registry& reg;
+    const game::NpcPool& pool;
     LevelStack& stack;
     game::FloorRegistry& registry;
     game::FloorStreamer& streamer;

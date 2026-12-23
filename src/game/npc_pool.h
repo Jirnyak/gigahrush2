@@ -270,7 +270,6 @@ public:
     std::uint16_t  height_mm(NpcId id) const { return heightMm_[id]; }
     RpgStats&       rpg(NpcId id)       { return rpg_[id]; }
     const RpgStats& rpg(NpcId id) const { return rpg_[id]; }
-    std::uint8_t&  level(NpcId id)   { return rpg_[id].level; }
     std::int32_t&  account(NpcId id)       { return account_[id]; }
     std::int32_t   account(NpcId id) const { return account_[id]; }
 

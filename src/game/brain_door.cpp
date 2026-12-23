@@ -68,20 +68,19 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
         const MobDef& def = kMobTable[mr->kind];
         b.speed = static_cast<float>(def.speedMmps) * 0.001f;
         b.rooted = has_flag(def.aiFlags, AiFlag::Immobile);
-        b.tier = def.tier;
         b.run = b.speed;
     } else {
         b.speed = kWalkSpeedMps;
         b.rooted = false;
         b.run = kRunSpeedMps;
-        if (s.id != kInvalidNpc) b.tier = c.pool.rpg(s.id).level;
     }
-    const std::int16_t* const hp = body_sheet(c.reg, c.pool, e).hp;
+    const BodySheet sheet = body_sheet(c.reg, c.pool, e);
+    if (sheet.rpg != nullptr) b.tier = sheet.rpg->level;
     std::uint16_t hpCap = body_ceiling(reg, e, Quantity::Hpmax, c.tick);
     // надбавка по условию не рана: целый, войдя в гермозону с перком, лечиться не бежит
-    if (s.id != kInvalidNpc) hpCap = std::min(hpCap, max_hp(c.pool.rpg(s.id)));
-    b.health = hp != nullptr && hpCap != 0
-                   ? clamp01(static_cast<float>(*hp) / static_cast<float>(hpCap))
+    if (sheet.rpg != nullptr) hpCap = std::min(hpCap, max_hp(*sheet.rpg, sheet.base));
+    b.health = sheet.hp != nullptr && hpCap != 0
+                   ? clamp01(static_cast<float>(*sheet.hp) / static_cast<float>(hpCap))
                    : 1.0f;
 
     BrainSensed& n = s.sensed;

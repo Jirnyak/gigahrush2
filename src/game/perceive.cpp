@@ -7,6 +7,7 @@
 #include "core/rng.h"
 #include "core/wrap.h"
 #include "game/body_frame.h"
+#include "game/body_sheet.h"
 #include "game/damage.h"
 #include "game/effect.h"
 #include "game/event_bus.h"
@@ -396,14 +397,13 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
             ++out.sawFoe;
             sen.foeBearing = bestBearing;
             std::int64_t value = 0;
+            if (const RpgStats* sheet = body_sheet(reg, pool, sen.foe).rpg)
+                sen.foeTier = sheet->level;
             if (bestBody->mr != nullptr) {
                 sen.foeSide = kPlaceSideBeast;
-                if (static_cast<std::size_t>(bestBody->mr->kind) < kMobKindCount)
-                    sen.foeTier = kMobTable[bestBody->mr->kind].tier;
                 if (const Bag* bag = reg.try_get<const Bag>(sen.foe)) value = inventory_value(bag->inv);
             } else if (bestBody->nr != nullptr && pool.valid(bestBody->nr->id)) {
                 sen.foeSide = body_row(pool, bestBody->nr->id);
-                sen.foeTier = pool.rpg(bestBody->nr->id).level;
                 value = inventory_value(pool.inventory(bestBody->nr->id));
             }
             sen.foeValue = static_cast<std::uint32_t>(

@@ -14,17 +14,17 @@ template <class Sheet, class Reg, class Pool>
 Sheet sheet_at(Reg& reg, Pool& pool, Entity e) {
     constexpr bool kView = std::is_const_v<Reg>;
     using Mob = std::conditional_t<kView, const MobRef, MobRef>;
-    using Rpg = std::conditional_t<kView, const RpgStats, RpgStats>;
     Sheet s;
     if (!reg.valid(e)) return s;
-    s.rpg = reg.template try_get<Rpg>(e);
     if (Mob* m = reg.template try_get<Mob>(e)) {
         const MobDef& row = mob_def(static_cast<MobKind>(m->kind));
+        s.rpg = &m->rpg;
         s.hp = &m->hp;
         s.base.hp = row.hp;
         s.base.level = row.tier;
     } else if (const NpcRef* n = reg.template try_get<const NpcRef>(e);
                n != nullptr && npc_ref_current(pool, *n) && pool.alive(n->id)) {
+        s.rpg = &pool.rpg(n->id);
         s.hp = &pool.hp(n->id);
     }
     return s;

@@ -293,12 +293,17 @@ constexpr RequestRow kRequestRows[] = {
     {"inventory", "toggle the inventory grid", ConsoleRequest::Inventory},
 };
 
+BodySheet seat_sheet(ConsoleContext& ctx) {
+    return ctx.ecs != nullptr && ctx.pool != nullptr
+               ? body_sheet(*ctx.ecs, *ctx.pool, ctx.player)
+               : BodySheet{};
+}
+
 bool cmd_attr(ConsoleContext& ctx, int argc, const char* const* argv,
               char* out, std::size_t cap) {
     if (!out || cap == 0) return false;
-    RpgStats* rs = ctx.ecs != nullptr && ctx.ecs->valid(ctx.player)
-                       ? ctx.ecs->try_get<RpgStats>(ctx.player)
-                       : nullptr;
+    const BodySheet sheet = seat_sheet(ctx);
+    RpgStats* const rs = sheet.rpg;
     if (rs == nullptr) {
         std::snprintf(out, cap, "attr: у носителя камеры нет листа");
         return false;
@@ -314,9 +319,7 @@ bool cmd_attr(ConsoleContext& ctx, int argc, const char* const* argv,
                                 kAttrTag[i], rs->attr[i]);
         return argc < 2;
     }
-    std::int16_t* const hp =
-        ctx.pool != nullptr ? body_sheet(*ctx.ecs, *ctx.pool, ctx.player).hp : nullptr;
-    const bool ok = spend_attr_point(*rs, static_cast<Attr>(a), hp);
+    const bool ok = spend_attr_point(*rs, static_cast<Attr>(a), sheet.hp);
     std::snprintf(out, cap, "attr %s: %s, теперь %u, очков %u, HP %u, пси %u/%u", kAttrTag[a],
                   ok ? "+1" : "отказ: очков нет или потолок", rs->attr[a], rs->attrPoints,
                   body_ceiling(*ctx.ecs, ctx.player, Quantity::Hpmax, ctx.tick), rs->psi,
@@ -340,9 +343,7 @@ std::uint32_t complete_attr(const ConsoleContext&,
 bool cmd_perk(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
               std::size_t cap) {
     if (!out || cap == 0) return false;
-    RpgStats* rs = ctx.ecs != nullptr && ctx.ecs->valid(ctx.player)
-                       ? ctx.ecs->try_get<RpgStats>(ctx.player)
-                       : nullptr;
+    const RpgStats* const rs = seat_sheet(ctx).rpg;
     if (rs == nullptr) {
         std::snprintf(out, cap, "perk: у носителя камеры нет листа");
         return false;

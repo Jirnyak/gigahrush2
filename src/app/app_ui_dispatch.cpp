@@ -375,7 +375,7 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
     const game::Equipped& peq = ctx.reg.get<const game::Equipped>(ctx.player);
     InvUiPolicy policy{};
     policy.allowUse = true;
-    policy.rpg = ctx.reg.try_get<const game::RpgStats>(ctx.player);
+    policy.rpg = &ctx.pool.rpg(nrInv->id);
     const game::PerkMask allowedPerks =
         game::perks_allowed({.view = &ctx.condView, .self = {ctx.player}});
     policy.perksAllowed = &allowedPerks;

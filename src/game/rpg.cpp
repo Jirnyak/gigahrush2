@@ -153,14 +153,12 @@ std::uint16_t level_ceiling(std::uint16_t base, int levelsUp, float q) {
     return std::min(round_u16(raised * q), std::uint16_t{32767});
 }
 
-std::uint16_t max_hp(const RpgStats& r) {
-    constexpr BodyBase kBase;
-    return level_ceiling(kBase.hp, r.level - kBase.level, sheet_quantity(r, Quantity::Hpmax));
+std::uint16_t max_hp(const RpgStats& r, const BodyBase& base) {
+    return level_ceiling(base.hp, r.level - base.level, sheet_quantity(r, Quantity::Hpmax));
 }
 
-std::uint16_t max_psi(const RpgStats& r) {
-    constexpr BodyBase kBase;
-    return level_ceiling(kBase.psi, r.level - kBase.level, sheet_quantity(r, Quantity::Psimax));
+std::uint16_t max_psi(const RpgStats& r, const BodyBase& base) {
+    return level_ceiling(base.psi, r.level - base.level, sheet_quantity(r, Quantity::Psimax));
 }
 
 RpgStats random_rpg(std::uint8_t level, std::uint32_t seed) {

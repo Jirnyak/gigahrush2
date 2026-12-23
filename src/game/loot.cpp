@@ -14,6 +14,7 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/body_pose.h"
+#include "game/body_sheet.h"
 #include "game/damage.h"
 #include "game/equip.h"
 #include "game/floor_column.h"
@@ -406,18 +407,17 @@ std::uint32_t loot_direct(Registry& reg, NpcPool& pool, LayerId layer,
         } else if (const MobRef* m = reg.try_get<const MobRef>(e);
                    m != nullptr && !reg.all_of<Dead>(e) && !reg.all_of<Bag>(e)) {
             profile = of_mob(*m);
-            if (m->kind < kMobKindCount) holderTier = kMobTable[m->kind].tier;
             into = &reg.emplace_or_replace<Bag>(e).inv;
         } else if (const NpcRef* n = reg.try_get<const NpcRef>(e);
                    n != nullptr && npc_ref_current(pool, *n) && pool.alive(n->id) &&
                    !pool.bag_filled(n->id)) {
             record = n->id;
             pool.set_bag_filled(record);
-            holderTier = pool.level(record);
             profile = of_record(record);
             into = &pool.inventory(record);
         }
         if (profile == nullptr || into == nullptr || shares == 0) continue;
+        if (const RpgStats* sheet = body_sheet(reg, pool, e).rpg) holderTier = sheet->level;
         const std::uint64_t mean = static_cast<std::uint64_t>(row.value) * profile->share / shares;
         const std::uint64_t cap =
             static_cast<std::uint64_t>(std::numeric_limits<std::int32_t>::max());

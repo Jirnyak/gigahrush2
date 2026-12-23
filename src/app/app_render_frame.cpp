@@ -24,6 +24,7 @@
 #include "game/body_const.h"
 #include "game/action.h"
 #include "game/action_table.h"
+#include "game/body_sheet.h"
 #include "game/combat.h"
 #include "game/door.h"
 #include "game/effect.h"
@@ -658,14 +659,10 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     push.viewProj = mat4_mul(ctx.camMat.proj, ctx.camMat.view);
     push.camPos = vec4{ctx.camMat.eye.x, ctx.camMat.eye.y, ctx.camMat.eye.z, 0.0f};
     float psi01 = 1.0f;
-    if (ctx.player != entt::null && ctx.reg.valid(ctx.player)) {
-        if (const auto* rs = ctx.reg.try_get<const game::RpgStats>(ctx.player)) {
-            const float cap = static_cast<float>(
-                std::max<std::uint16_t>(game::body_ceiling(ctx.reg, ctx.player,
-                                                           game::Quantity::Psimax, ctx.simTick),
-                                        1u));
-            psi01 = std::clamp(static_cast<float>(rs->psi) / cap, 0.0f, 1.0f);
-        }
+    if (const game::RpgStats* rs = game::body_sheet(ctx.reg, ctx.pool, ctx.player).rpg) {
+        const float cap = static_cast<float>(std::max<std::uint16_t>(
+            game::body_ceiling(ctx.reg, ctx.player, game::Quantity::Psimax, ctx.simTick), 1u));
+        psi01 = std::clamp(static_cast<float>(rs->psi) / cap, 0.0f, 1.0f);
     }
     const bool isShot = (ctx.shotPath != nullptr && *ctx.shotPath != '\0');
     const giga::UiConfig& uic = giga::ui_runtime_config();

@@ -394,8 +394,6 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
         RpgStats victimSheet{};
         if (const MobRef* m = reg.try_get<MobRef>(e)) {
             kind = m->kind;
-        } else if (const RpgStats* vs = reg.try_get<const RpgStats>(e)) {
-            victimSheet = *vs;
         } else if (victim != kInvalidNpc && pool.valid(victim)) {
             victimSheet = pool.rpg(victim);
         }
@@ -1640,7 +1638,6 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
             (void)break_action(act, ActSlot::Body, kBreakLeave, tick);
         if (acting_busy(act, ActSlot::Body, tick)) continue;
 
-        const RpgStats* rs = reg.try_get<RpgStats>(self);
         const AABB* box = reg.try_get<const AABB>(self);
         const vec3 eye = box != nullptr ? body_eye(me.pos, box->half, gf) : me.pos;
         const vec3 fwd = view.get<const Look>(self).dir;
@@ -1658,15 +1655,13 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                 const int wi = equipped_index(*inv, *selfEq, hand_slot(right));
                 if (wi >= 0) weaponCond = wear255(heldWeapon, inv->slots[wi].charge);
             }
-            std::uint16_t swingCd = wp->cooldownMs;
-            if (rs != nullptr) {
-                const std::uint32_t allE3 = body_e3(reg, self, Quantity::Cooldown, tick);
-                const std::uint32_t heavyE3 = heavy_cooldown_e3(
-                    body_e3(reg, self, Quantity::Heavycooldown, tick), wp->cooldownMs);
-                const std::uint32_t cd =
-                    (static_cast<std::uint32_t>(wp->cooldownMs) * allE3 * heavyE3) / 1000000u;
-                swingCd = static_cast<std::uint16_t>(cd > 65535u ? 65535u : (cd < 1u ? 1u : cd));
-            }
+            const std::uint32_t allE3 = body_e3(reg, self, Quantity::Cooldown, tick);
+            const std::uint32_t heavyE3 = heavy_cooldown_e3(
+                body_e3(reg, self, Quantity::Heavycooldown, tick), wp->cooldownMs);
+            const std::uint32_t cd =
+                (static_cast<std::uint32_t>(wp->cooldownMs) * allE3 * heavyE3) / 1000000u;
+            const std::uint16_t swingCd =
+                static_cast<std::uint16_t>(cd > 65535u ? 65535u : (cd < 1u ? 1u : cd));
             if (grid == nullptr) continue;
             const ItemId held = (inv && selfEq) ? equipped_hand(*inv, *selfEq, right)
                                                 : kInvalidItem;

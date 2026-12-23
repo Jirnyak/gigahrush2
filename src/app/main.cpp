@@ -1591,6 +1591,7 @@ int main(int argc, char** argv) {
 
         giga::app::RenderFrameCtx rfCtx{
             .reg = reg,
+            .pool = pool,
             .stack = stack,
             .registry = registry,
             .streamer = streamer,

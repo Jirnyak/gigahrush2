@@ -119,8 +119,8 @@ struct BodyBase {
 
 // каждый уровень сверх уровня рождения прибавляет сотую долю основы
 std::uint16_t level_ceiling(std::uint16_t base, int levelsUp, float q);
-std::uint16_t max_hp(const RpgStats& r);
-std::uint16_t max_psi(const RpgStats& r);
+std::uint16_t max_hp(const RpgStats& r, const BodyBase& base = {});
+std::uint16_t max_psi(const RpgStats& r, const BodyBase& base = {});
 // прирост — до потолка, убыль — до нуля; то, что уже выше потолка, не режется
 inline constexpr int resource_add(int now, int delta, int cap) {
     const int v = now + delta;

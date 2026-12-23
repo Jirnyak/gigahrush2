@@ -6,6 +6,7 @@
 
 #include "ecs/components.h"
 #include "game/body_frame.h"
+#include "game/body_sheet.h"
 #include "game/effect_slots.h"
 #include "game/equip.h"
 #include "game/item_table.h"
@@ -65,7 +66,7 @@ bool body_answer(const BodyView& v, const CondAtom& a, const CondWho& subject, I
     if (who == entt::null && !cond_atom_of_record(a.kind)) return false;
     const Inventory* bag = rec != kInvalidNpc ? &v.pool->inventory(rec) : nullptr;
     const RpgStats* sheet =
-        who != entt::null ? v.reg->try_get<const RpgStats>(who) : &v.pool->rpg(rec);
+        who != entt::null ? body_sheet(*v.reg, *v.pool, who).rpg : &v.pool->rpg(rec);
     switch (a.kind) {
         case CondAtomKind::Bag: {
             ItemId item = kInvalidItem;
@@ -204,7 +205,8 @@ const BodyView* body_view_of(const Registry& reg) {
 
 void body_held(const Registry& reg, const BodyView* view, Entity e, std::uint64_t tick,
                EffectMask& held) {
-    if (const RpgStats* rs = reg.try_get<const RpgStats>(e)) perk_effects(*rs, held);
+    if (view != nullptr && view->pool != nullptr)
+        if (const RpgStats* rs = body_sheet(reg, *view->pool, e).rpg) perk_effects(*rs, held);
     if (const EffectSlots* s = reg.try_get<const EffectSlots>(e))
         for (std::size_t i = 0; i < kTimedEffectCount; ++i)
             if (tick < s->until[i]) effect_mask_add(held, kTimedEffects[i]);

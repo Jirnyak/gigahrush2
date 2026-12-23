@@ -792,11 +792,10 @@ void step_deaths(Core& c) {
         for (auto e : dying) {
             const NpcRef& nr = dying.get<const NpcRef>(e);
             if (!npc_ref_current(pool, nr) || !pool.alive(nr.id)) continue;
-            const RpgStats* sheet = f.reg.try_get<const RpgStats>(e);
             (void)c.tower.chron.file(
                 tick_of(c), Deed{record_ref(npc_handle(nr.id, nr.gen)), 0, kVerbKill},
                 kInvalidHandle, static_cast<std::int16_t>(f.number),
-                xp_for_npc_kill(sheet != nullptr ? *sheet : pool.rpg(nr.id)));
+                xp_for_npc_kill(pool.rpg(nr.id)));
         }
     }
     {

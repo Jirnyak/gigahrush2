@@ -103,6 +103,14 @@ vec3 place_foot(const World& world, Place at) {
     return vec3{m[0], m[1], m[2]};
 }
 
+// ноль атрибута даёт множитель 1 каждому закону матрицы: сила твари — числа её строки
+RpgStats born_sheet(const MobDef& def) {
+    RpgStats r;
+    r.level = def.tier;
+    for (std::uint8_t& a : r.attr) a = 0;
+    return r;
+}
+
 // headHash — на голову: общий хеш стаи дал бы всей комнате один цвет и один такт удара
 Entity emplace_mob(Registry& reg, LayerId layer, MobKind kind,
                    const MobDef& def, const vec3& pos, std::uint32_t headHash,
@@ -131,7 +139,7 @@ Entity emplace_mob(Registry& reg, LayerId layer, MobKind kind,
 
     reg.emplace<Mass>(e, Mass{static_cast<float>(def.massG) * 0.001f});
     reg.emplace<MobRef>(e, MobRef{static_cast<std::uint8_t>(kind),
-                                  static_cast<std::int16_t>(def.hp)});
+                                  static_cast<std::int16_t>(def.hp), born_sheet(def)});
     loot_request(reg, e, headHash);
     Acting act{};
     const std::uint32_t staggerMs = headHash % (def.attackCdMs + 1u);

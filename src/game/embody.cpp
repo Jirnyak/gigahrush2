@@ -79,7 +79,6 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     reg.emplace<Mass>(e, Mass{body_mass_kg(pool.height_mm(id))});
     reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
 
-    reg.emplace<RpgStats>(e, pool.rpg(id));
     reg.emplace<Equipped>(e, pool.equipped(id));
     const EffectSlots& terms = pool.effects(id);
     for (const std::uint64_t until : terms.until)
@@ -110,7 +109,6 @@ static void body_to_row(const Registry& reg, NpcPool& pool, NpcId id, Entity e) 
         pool.cy(id) = cell_of_body(tr->pos.y);
         pool.cz(id) = cell_of_body(tr->pos.z);
     }
-    if (const RpgStats* rs = reg.try_get<const RpgStats>(e)) pool.rpg(id) = *rs;
     const Equipped* worn = reg.try_get<const Equipped>(e);
     pool.equipped(id) = worn != nullptr ? *worn : Equipped{};
     const EffectSlots* terms = reg.try_get<const EffectSlots>(e);
