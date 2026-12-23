@@ -322,7 +322,7 @@ Touch strike_touch(Registry& reg, NpcPool& pool, const HitSinks& s, const MacroG
             const Landing l = act_land(reg, pool, action, hit.owner, raw, self,
                                        LandCtx{&grid, s.particles, s.gravity, tick,
                                                s.bus, at, s.noise, hit.part});
-            impulse_at(reg, hit.owner, c.push, at);
+            impulse_at(reg, hit.owner, c.push, at, hit.part);
             out.owner = hit.owner;
             out.dmg = l.dmg;
             out.landed = l.dmg.hit || l.effects;
@@ -912,7 +912,7 @@ static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
     const MacroGrid& grid = stack.layer(layer).grid();
     bool landed = false;
 
-    struct Caught { Entity e; std::int16_t hp; vec3 push; vec3 pos; std::uint8_t part; };
+    struct Caught { Entity e; std::int16_t hp; vec3 pos; std::uint8_t part; };
     const float blastMomentum = chargeKg * blastMps;
     constexpr float kAtomArea = kVoxelSize * kVoxelSize;
     static thread_local std::vector<Caught> caught;
@@ -961,7 +961,6 @@ static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
         touched.clear();
         float share = 0.0f;
         float best = 0.0f;
-        vec3 push{0.0f, 0.0f, 0.0f};
         vec3 woundAt = cp;
         std::uint8_t woundPart = 0;
         for (std::uint8_t i = 0; i < stamp->count; ++i) {
@@ -997,7 +996,7 @@ static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
                                                  0.5f * kVoxelSize);
                         const float s1 = kAtomArea / (4.0f * std::numbers::pi_v<float> * d * d);
                         share += s1;
-                        push += u * (blastMomentum * s1);
+                        impulse_at(reg, hit.body, u * (blastMomentum * s1), hitAt, hit.part);
                         if (s1 > best) {
                             best = s1;
                             woundAt = wrap_pos(hitAt, kWorldExtent);
@@ -1007,7 +1006,7 @@ static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
         }
         const std::int16_t hp = hp_of_energy(energy * std::min(share, 1.0f));
         if (hp < 1) return;
-        caught.push_back(Caught{cand, hp, push, woundAt, woundPart});
+        caught.push_back(Caught{cand, hp, woundAt, woundPart});
     };
 
     for (auto m : reg.view<const MobRef, const Transform>()) {
@@ -1069,7 +1068,6 @@ static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
 
     for (const Caught& c : caught) {
         if (!reg.valid(c.e)) continue;
-        impulse_at(reg, c.e, c.push, c.pos);
         DamageResult r =
             apply_damage(reg, pool, c.e, c.hp, channel, source, &grid,
                          particles, &stack.layer(layer).gravity(), 0u, tick, nullptr, &c.pos,
@@ -1271,7 +1269,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
             const Landing l = act_land(reg, pool, h.action, h.other, hp_of_energy(c.energy),
                                        h.source, land);
             landed = l.effects || l.dmg.hit;
-            impulse_at(reg, h.other, c.push, h.impactPos);
+            impulse_at(reg, h.other, c.push, h.impactPos, h.part);
         } else if (h.onWall && static_cast<ProjType>(h.projType) != ProjType::Web &&
                    h.kg > 0.0f) {
             landed = land_matter(sinks,

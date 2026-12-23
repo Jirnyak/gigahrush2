@@ -71,14 +71,35 @@ void for_each_struck(const MacroGrid& grid, const SubRayHit& h, F&& f) {
                                  0u, f);
 }
 
+float box_gap2(const vec3& pos, const quat& q, const vec3& half, const vec3& at) {
+    const vec3 r = quat_rotate(quat_conj(q), wrap_delta3(pos, at, kWorldExtent));
+    const vec3 out{std::fmax(std::fabs(r.x) - half.x, 0.0f), std::fmax(std::fabs(r.y) - half.y, 0.0f),
+                   std::fmax(std::fabs(r.z) - half.z, 0.0f)};
+    return dot(out, out);
+}
+
+float part_gap2(const Registry& reg, Entity e, std::uint8_t part, const vec3& at) {
+    if (const BodyParts* bp = reg.try_get<const BodyParts>(e); bp != nullptr && part < bp->count)
+        return box_gap2(bp->part[part].pos, bp->part[part].q, bp->part[part].half, at);
+    const Transform* tr = reg.try_get<const Transform>(e);
+    const AABB* box = reg.try_get<const AABB>(e);
+    return tr != nullptr && box != nullptr ? box_gap2(tr->pos, tr->q, box->half, at) : kWorldExtent;
+}
+
+// Атом 0,25 м делят соседние части; по номеру части голова доставалась бы торсу — берётся ближняя к лучу
 StrikeHit strike_owner(const Registry& reg, const MacroGrid& grid, LayerId layer,
-                       const SubRayHit& h) {
+                       const SubRayHit& h, const vec3& at) {
     StrikeHit out;
+    float best = 0.0f;
     for_each_struck(grid, h, [&](const AtomOwner& o) {
         const Entity e{o.id};
-        if (out.body < e || (out.body == e && out.part <= o.part)) return;
         const HitStamp* s = stamp_of(reg, e);
         if (s == nullptr || s->layer != layer) return;
+        const float gap = part_gap2(reg, e, o.part, at);
+        if (out.body != entt::null &&
+            (gap > best || (gap == best && (out.body < e || (out.body == e && out.part <= o.part)))))
+            return;
+        best = gap;
         out.body = e;
         out.part = o.part;
     });
@@ -164,7 +185,7 @@ bool strike_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
             return false;
         out.t = t0 + out.t * (1.0f - t0);
         if (!out.struck) return true;
-        hit = strike_owner(reg, grid, layer, out);
+        hit = strike_owner(reg, grid, layer, out, a + d * out.t);
         if (hit.owner != entt::null) return true;
         if (!(len > kNudgeM)) return false;
         t0 = atom_exit(out, a, d).t + kNudgeM / len;

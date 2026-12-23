@@ -20,12 +20,16 @@ void rigid_wake_body(Registry& reg, Entity e);
 
 void link_detach(Registry& reg, Entity link);
 
-void impulse_at(Registry& reg, Entity e, const vec3& p, const vec3& at);
+void impulse_at(Registry& reg, Entity e, const vec3& p, const vec3& at, std::uint8_t part = 0);
 
 void rigid_attach_sphere(Registry& reg, Entity e, float radius, float massKg,
                          float restitution, float friction);
 void rigid_attach_box(Registry& reg, Entity e, vec3 half, float massKg,
                       float restitution, float friction);
+
+// м² — момент инерции на килограмм; у коробки среднее по трём осям, m·(dx² + dy² + dz²)/18
+inline float box_spin(const vec3& half) { return dot(half, half) * (4.0f / 18.0f); }
+inline float sphere_spin(float r) { return 0.4f * r * r; }
 
 inline float restitution_from_hardness(float h) {
     if (!std::isfinite(h) || h < 0.0f) return 0.0f;

@@ -228,7 +228,8 @@ RideResult cabin_arrive(Registry& reg, NpcPool& pool, FloorColumn& floors,
         if (!sameFrame) {
             tr.q = quat_normalize(quat_mul(qDelta, tr.q));
             if (fromFrame.axis != dstFrame.axis) {
-                if (AABB* ab = reg.try_get<AABB>(e)) {
+                // У твёрдого тела коробка стоит в его осях и едет с поворотом, у живого — в осях мира
+                if (AABB* ab = reg.try_get<AABB>(e); ab != nullptr && !reg.all_of<RigidBody>(e)) {
                     const vec3 rh = quat_rotate(qDelta, ab->half);
                     ab->half = vec3{std::fabs(rh.x), std::fabs(rh.y),
                                     std::fabs(rh.z)};

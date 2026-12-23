@@ -22,6 +22,7 @@
 rest_pitch/rest_roll — СЕРЕДИНА РАЗМАХА сустава против прямой позы формы, градусы: наклон
 вокруг оси «лево» (плюс — верх части вперёд) и крен вокруг оси «перёд» (плюс — низ части
 влево). bend — край: дальше этого угла от середины сустав не гнётся ни в какую сторону.
+tone — остаток мотора у тела без сил: доля момента веса части, которую держит трение сустава.
 
 Row order is ABI within a form: segment index is the link parent reference.
 
@@ -132,13 +133,15 @@ def main():
             elif not all(joint):
                 die("form %s: segment %s needs a joint point jx/jy/jz"
                     % (name, seg))
-            turn = [r[k].strip() for k in ("rest_pitch", "rest_roll", "bend")]
+            turn = [r[k].strip() for k in ("rest_pitch", "rest_roll", "bend", "tone")]
             if i == 0:
                 if any(turn):
                     die("form %s: root segment has no joint turn" % name)
             elif not all(turn):
-                die("form %s: segment %s needs rest_pitch/rest_roll/bend"
+                die("form %s: segment %s needs rest_pitch/rest_roll/bend/tone"
                     % (name, seg))
+            elif float(turn[3]) < 0.0:
+                die("form %s: segment %s tone %s is negative" % (name, seg, turn[3]))
             elif not 0.0 < float(turn[2]) < 180.0:
                 die("form %s: segment %s bend %s is not within (0, 180) degrees"
                     % (name, seg, turn[2]))
@@ -214,6 +217,8 @@ struct FormSegDef {
     float jx, jy, jz;       // точка сустава с родителем, те же доли; корень — 0
     quat rest;              // середина размаха сустава в кадре родителя
     float bend;             // край размаха от середины, рад; корень — 0
+    float edge;             // cos(bend / 2)
+    float tone;             // доля момента веса части, которую сустав держит без сил
     float sx, sy, sz;       // полугабарит в долях (W, W, H); сфера — sx от H
     float massFrac;         // доля полной массы тела
     std::uint8_t matId;     // вещество сегмента — строка materials.csv по имени
@@ -258,7 +263,7 @@ struct FormDef {
                 role = r["role"].strip()
                 sock = r["socket"].strip()
                 fh.write('    {"%s", %s, FormPrim::%s, FormRole::%s, %s, '
-                         '%s, %s, %s, %s, %s, %s, {%s}, %s, '
+                         '%s, %s, %s, %s, %s, %s, {%s}, %s, %s, %s, '
                          '%s, %s, %s, %s, %du},  // %s\n'
                          % (r["seg"].strip(), pidx,
                             "Sphere" if r["prim"].strip() == "sphere" else "Box",
@@ -271,6 +276,8 @@ struct FormDef {
                                 float(r["rest_pitch"] or "0"),
                                 float(r["rest_roll"] or "0"))),
                             "%.6ff" % math.radians(float(r["bend"] or "0")),
+                            "%.6ff" % math.cos(math.radians(float(r["bend"] or "0")) * 0.5),
+                            flt(r["tone"] or "0"),
                             flt(r["sx"]), flt(r["sy"]), flt(r["sz"]),
                             flt(r["mass_frac"]),
                             mat_id[r["mat"].strip()],

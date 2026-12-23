@@ -161,6 +161,8 @@ struct JointLink {
     quat rest{};
     // край размаха от середины, рад
     float bend = 0.0f;
+    // Н·м — мотор гасит вращение звеньев друг против друга моментом не больше этого
+    float hold = 0.0f;
 };
 
 // Ёмкость ≥ сегменты самой длинной формы + её гнёзда; сверка — static_assert в game/body_pose.cpp
@@ -179,6 +181,22 @@ struct BodyPart {
 struct BodyParts {
     std::uint8_t count = 0;
     BodyPart part[kMaxBodyParts]{};
+};
+
+// Ёмкость ≥ сегменты самой длинной формы; сверка — static_assert в game/body_pose.cpp
+inline constexpr std::uint8_t kMaxPoseParts = 8;
+struct PoseDrive {
+    // поворот части в осях тела, кадре части 0
+    quat q[kMaxPoseParts]{};
+    // рад/с в осях тела — отклонение от ведения: мах ноги и взгляд сюда не входят
+    vec3 w[kMaxPoseParts]{};
+    // сустав в осях части
+    vec3 pivot[kMaxPoseParts]{};
+    // 1/(кг·м²) вокруг сустава
+    float invInertia[kMaxPoseParts]{};
+    // рад — наклон, которым часть ведут взгляд и шаг
+    float lead[kMaxPoseParts]{};
+    std::uint8_t count = 0;
 };
 
 inline constexpr std::uint8_t kNoSilhouette = 0xFFu;
@@ -249,6 +267,7 @@ GIGA_ROW(giga::AnchorLoad);
 GIGA_ROW(giga::JointLink);
 GIGA_ROW(giga::BodyPart);
 GIGA_ROW(giga::BodyParts);
+GIGA_ROW(giga::PoseDrive);
 GIGA_ROW(giga::Appearance);
 GIGA_ROW(giga::MoveLock);
 GIGA_ROW(giga::ActLock);

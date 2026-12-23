@@ -14,8 +14,10 @@ inline constexpr float kMotorSpeedMps = 6.0f;
 
 inline float motor_speed(float gap, float left, float accel, float vMax) {
     if (!(gap > 0.0f) || !(left > 0.0f)) return 0.0f;
-    // Без третьего предела мотор с конечной силой проскакивает цель и качается вокруг неё
-    return std::fmin(std::fmin(gap / left, vMax), std::sqrt(2.0f * accel * gap));
+    // Третий предел — путь торможения шагами left: v·left/2 + v²/2a = gap; без него мотор проскакивает цель
+    const float step = accel * left;
+    const float brake = step > 0.0f ? 0.5f * step * (std::sqrt(1.0f + 8.0f * gap / (step * left)) - 1.0f) : 0.0f;
+    return std::fmin(std::fmin(gap / left, vMax), brake);
 }
 
 inline vec3 motor_want(const vec3& gap, float left, float accel, float vMax) {
@@ -30,24 +32,16 @@ inline void motor_push(vec3& v, const vec3& want, float accel, float h) {
     v += d2 > cap * cap ? dv * (cap / std::sqrt(d2)) : dv;
 }
 
-inline vec3 turn_gap(const quat& from, const quat& to) {
-    quat dq = quat_mul(to, quat_conj(from));
-    if (dq.w < 0.0f) dq = quat{-dq.x, -dq.y, -dq.z, -dq.w};
+inline vec3 turn_arc(const quat& dq) {
     const vec3 axis{dq.x, dq.y, dq.z};
     const float sinHalf = length(axis);
     return sinHalf > 1e-6f ? axis * (2.0f * std::atan2(sinHalf, dq.w) / sinHalf)
                            : vec3{0.0f, 0.0f, 0.0f};
 }
 
-inline void motor_reach(quat& at, vec3& w, const quat& target, float accel, float vMax, float h) {
-    const vec3 gap = turn_gap(at, target);
-    motor_push(w, motor_want(gap, h, accel, vMax), accel, h);
-    if (dot(w, gap) * h >= dot(gap, gap)) {
-        at = target;
-        w = vec3{0.0f, 0.0f, 0.0f};
-        return;
-    }
-    at = quat_integrate(at, w, h);
+inline vec3 turn_gap(const quat& from, const quat& to) {
+    const quat dq = quat_mul(to, quat_conj(from));
+    return turn_arc(dq.w < 0.0f ? quat{-dq.x, -dq.y, -dq.z, -dq.w} : dq);
 }
 
 void anchor_attach(Registry& reg, Entity e, Entity to, std::uint8_t node, const Frame& local,

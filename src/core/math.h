@@ -66,6 +66,12 @@ inline vec3 quat_rotate(quat q, vec3 v) {
     return v + t * q.w + cross(u, t);
 }
 
+// axis единичной длины; нулевая ось — без поворота
+inline quat quat_about(vec3 axis, float a) {
+    const vec3 v = axis * std::sin(0.5f * a);
+    return {v.x, v.y, v.z, std::cos(0.5f * a)};
+}
+
 inline quat quat_about_z(float a) {
     return {0.0f, 0.0f, std::sin(0.5f * a), std::cos(0.5f * a)};
 }
@@ -107,6 +113,8 @@ inline Frame frame_mul(const Frame& parent, const Frame& local) {
 }
 
 inline quat quat_conj(quat q) { return {-q.x, -q.y, -q.z, q.w}; }
+
+inline float quat_dot(quat a, quat b) { return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w; }
 
 // Column-major 4x4 matrix (same memory layout GLSL expects for a mat4 uniform).
 struct mat4 { float m[16]; };

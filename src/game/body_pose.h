@@ -50,6 +50,8 @@ struct PartJoint {
     vec3 inPart{0.0f, 0.0f, 0.0f};
     // в осях родителя (якорь b связи)
     vec3 inParent{0.0f, 0.0f, 0.0f};
+    // м² — момент инерции части вокруг сустава на килограмм части, тот же, что у звена решателя
+    float spin = 0.0f;
 };
 PartJoint form_part_joint(FormId form, BodyScale s, std::uint16_t seg);
 
@@ -85,19 +87,18 @@ const PoseDef& action_pose_def(ActionId id);
 const PoseDef& verb_pose_def(VerbId v);
 const PoseDef& carry_pose_def(PoseId p);
 
-void form_pose_targets(FormId form, BodyScale s, const GaitState& g, const ActingPoseState& act,
-                       quat* out);
-
-struct PoseDrive {
-    // Оси at и rate — joint_axes: у головы тела, у прочих родителя; толчок в осях мира лёг бы в чужую ось
-    quat at[kMaxFormSegs]{};
-    vec3 rate[kMaxFormSegs]{};
-    std::uint8_t count = 0;
+struct FormWish {
+    // поворот части в осях тела, каждый сустав внутри своего размаха
+    quat q[kMaxFormSegs];
+    // рад — наклон, которым часть ведут взгляд и шаг; он уже в q
+    float lead[kMaxFormSegs]{};
 };
 
+void form_pose_targets(FormId form, BodyScale s, const GaitState& g, const ActingPoseState& act,
+                       FormWish& out);
+
 std::uint16_t form_drive_pose(FormId form, BodyScale s, const BodyFrame& f, vec3 rootPos,
-                              const GaitState& g, const quat* at, float lookPitch,
-                              PartPose* out);
+                              const quat* q, PartPose* out);
 
 struct Gait {
     float metres = 0.0f;

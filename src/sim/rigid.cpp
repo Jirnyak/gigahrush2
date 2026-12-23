@@ -10,6 +10,7 @@
 #include "ecs/components.h"
 #include "sim/anchor.h"
 #include "sim/cell_bins.h"
+#include "sim/joint.h"
 #include "sim/physics.h"
 #include "sim/presence.h"
 #include "world/destruct.h"
@@ -163,36 +164,21 @@ constexpr float kRollCrr = 0.03f;
 // 1/с
 constexpr float kSpinDamp = 3.0f;
 
-// Трение вялого сустава держит звено не дальше 8,6° от отвеса: sin 8,6° = 0,15 момента его веса
-constexpr float kLimpTone = 0.15f;
-// Постоянная, а не поле этажа: сила мышцы от гравитации не зависит
-constexpr float kToneG = 9.81f;
-
 // Гаусс-Зейдель в худшем порядке двигает импульс на звено за проход: 8 ≥ звеньев тела
 constexpr int kJointIters = 8;
 constexpr float kJointBias = 0.2f;
+// Край мягче точки сустава: при той же доле он спорит в куче с касанием, и куча не засыпает
+constexpr float kEdgeBias = 0.1f;
 
-struct JointTurn {
-    vec3 axis;
-    // рад до края размаха; за краем меньше нуля
-    float left;
-    vec3 motor{0.0f, 0.0f, 0.0f};
-    float stop = 0.0f;
-};
-
-JointTurn joint_turn(const JointLink& jl, const quat& qa, const quat& qb) {
-    const quat d = quat_mul(quat_mul(quat_conj(qb), qa), quat_conj(jl.rest));
-    const vec3 v{d.x, d.y, d.z};
-    const float s = length(v);
-    if (!(s > 1e-6f)) return {vec3{0.0f, 0.0f, 0.0f}, jl.bend};
-    // d и −d — один поворот: без знака w край сработал бы на длинной дуге
-    return {quat_rotate(qb, v * (std::copysign(1.0f, d.w) / s)),
-            jl.bend - 2.0f * std::atan2(s, std::fabs(d.w))};
+JointTurn link_turn(const JointLink& jl, const quat& qa, const quat& qb) {
+    return joint_turn(qa, joint_mid(qb, jl.rest), jl.bend);
 }
 
 struct LiveLink {
     Entity e;
     JointTurn turn;
+    vec3 motor{0.0f, 0.0f, 0.0f};
+    float stop = 0.0f;
 };
 
 struct QueueLink {
@@ -340,7 +326,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             float k = imA + iiA * dot(rxA, rxA);
             const vec3 rxB = cross(rcB, n);
             k += imB + iiB * dot(rxB, rxB);
-            // обе стороны кинематичны
             if (k < 1e-9f) continue;
             const float j = -vRel / k;
             va.v += n * (-j * imA);
@@ -372,7 +357,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         }
     };
 
-    auto solve_turn = [&](const JointLink& jl, JointTurn& t) {
+    auto solve_turn = [&](const JointLink& jl, LiveLink& l) {
         RigidBody& ra = reg.get<RigidBody>(jl.a);
         RigidBody& rb = reg.get<RigidBody>(jl.b);
         const float iiA = (ra.asleep || held_rigid(jl.a)) ? 0.0f : ra.invInertia;
@@ -383,14 +368,12 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             ra.w += L * iiA;
             rb.w += L * (-iiB);
         };
-        const vec3 motor = t.motor;
-        const float cap = kLimpTone * kToneG * length(jl.anchorA) / ra.invMass * h;
-        t.motor = clamp_vec_mag(motor - (ra.w - rb.w) * (1.0f / ii), cap);
-        push(t.motor - motor);
-        const float stop = t.stop;
-        const float room = std::fmax(t.left, 0.0f) / h;
-        t.stop = std::fmax(0.0f, stop + (dot(ra.w - rb.w, t.axis) - room) / ii);
-        push(t.axis * (stop - t.stop));
+        const vec3 motor = l.motor;
+        l.motor = clamp_vec_mag(motor - (ra.w - rb.w) * (1.0f / ii), jl.hold * h);
+        push(l.motor - motor);
+        const float stop = l.stop;
+        l.stop = joint_stop(l.turn, ra.w - rb.w, ii, stop, h);
+        push(l.turn.axis * (stop - l.stop));
     };
 
     auto project_turn = [&](const JointLink& jl) {
@@ -401,12 +384,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         if (iiA + iiB < 1e-9f) return;
         Transform& ta = reg.get<Transform>(jl.a);
         Transform& tb = reg.get<Transform>(jl.b);
-        const JointTurn t = joint_turn(jl, ta.q, tb.q);
+        const JointTurn t = link_turn(jl, ta.q, tb.q);
         if (!(t.left < 0.0f)) return;
-        // Тело может умереть в позе за краем: назад — не быстрее, чем часть упала бы под своим весом, иначе рывок
-        const float fall = std::sqrt(2.0f * kToneG / std::fmax(length(jl.anchorA), 1e-3f)) * h;
-        const float back = std::fmin(kJointBias * -t.left, fall / static_cast<float>(kJointIters));
-        const vec3 lam = t.axis * (-back / (iiA + iiB));
+        const vec3 lam = t.axis * (kEdgeBias * t.left / (iiA + iiB));
         ta.q = quat_integrate(ta.q, lam * iiA, 1.0f);
         tb.q = quat_integrate(tb.q, lam * (-iiB), 1.0f);
     };
@@ -512,7 +492,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 const float d2 = dot(d, d);
                 if (d2 >= rSum * rSum || d2 < 1e-8f) continue;
                 const float dist = std::sqrt(d2);
-                // A → B
                 const vec3 n = d * (1.0f / dist);
                 const float depth = rSum - dist;
 
@@ -629,7 +608,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 rP = form->r[i];
             }
             for (int j = 0; j < 2; ++j) {
-                // проп → сфера агента
                 const vec3 d = dPG + ag.off[j] - offP;
                 const float rSum = rP + ag.r;
                 const float d2 = dot(d, d);
@@ -767,7 +745,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                     clamp_vec_mag(cv != nullptr ? cv->v : vec3{0.0f, 0.0f, 0.0f}, kMaxLinSpeed);
                 rb.w = vec3{0.0f, 0.0f, 0.0f};
             }
-            // кинематика жива для линков
             rb.asleep = false;
             rb.sleepTicks = 0;
         }
@@ -1254,11 +1231,11 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             const RigidBody& rb = reg.get<RigidBody>(jl.b);
             if (ra.waits || rb.waits) continue;
             if (ra.asleep && rb.asleep) continue;
-            liveLinks.push_back({le, joint_turn(jl, reg.get<const Transform>(jl.a).q,
-                                                reg.get<const Transform>(jl.b).q)});
+            liveLinks.push_back({le, link_turn(jl, reg.get<const Transform>(jl.a).q,
+                                               reg.get<const Transform>(jl.b).q)});
         }
         for (int it = 0; it < kJointIters; ++it) {
-            for (LiveLink& l : liveLinks) solve_turn(links.get<const JointLink>(l.e), l.turn);
+            for (LiveLink& l : liveLinks) solve_turn(links.get<const JointLink>(l.e), l);
             for (const LiveLink& l : liveLinks) solve_link(links.get<const JointLink>(l.e), it == 0);
             for (const ChainContact& cc : chainContacts) {
                 RigidBody& rb = view.get<RigidBody>(cc.b);
@@ -1368,7 +1345,6 @@ float form_from_box(vec3 half, ContactForm& out) {
                  : 1e-4f;
     const float r = 0.5f * std::min({half.x, half.y, half.z});
     int n = 0;
-    // 8 углов — момент и кувырок.
     for (int sz = -1; sz <= 1; sz += 2)
         for (int sy = -1; sy <= 1; sy += 2)
             for (int sx = -1; sx <= 1; sx += 2) {
@@ -1415,7 +1391,7 @@ void rigid_attach_sphere(Registry& reg, Entity e, float radius, float massKg,
     RigidBody rb;
     rb.radius = r;
     rb.invMass = 1.0f / m;
-    const float inertia = 0.4f * m * r * r;
+    const float inertia = m * sphere_spin(r);
     rb.invInertia = (std::isfinite(inertia) && inertia > 1e-12f)
                         ? (1.0f / inertia)
                         : 0.0f;
@@ -1454,16 +1430,11 @@ void rigid_attach_box(Registry& reg, Entity e, vec3 half, float massKg,
             : 1e-4f};
     ContactForm form;
     const float bound = form_from_box(safeHalf, form);
-    const float dx = safeHalf.x * 2.0f;
-    const float dy = safeHalf.y * 2.0f;
-    const float dz = safeHalf.z * 2.0f;
     RigidBody rb;
     rb.radius = std::min(bound, kMaxBodyRadius);
     rb.invMass = 1.0f / m;
-    const float boxDenom = m * (dx * dx + dy * dy + dz * dz);
-    rb.invInertia = (std::isfinite(boxDenom) && boxDenom > 1e-8f)
-                        ? (18.0f / boxDenom)
-                        : 0.0f;
+    const float inertia = m * box_spin(safeHalf);
+    rb.invInertia = (std::isfinite(inertia) && inertia > 1e-9f) ? 1.0f / inertia : 0.0f;
     rb.restitution = (std::isfinite(restitution) && restitution > 0.0f)
                          ? (restitution > 1.0f ? 1.0f : restitution)
                          : 0.0f;
@@ -1525,21 +1496,37 @@ void link_detach(Registry& reg, Entity link) {
     reg.destroy(link);
 }
 
-void impulse_at(Registry& reg, Entity e, const vec3& p, const vec3& at) {
+// Точку удара даёт атом 0,25 м: вне коробки малой части плечо перевернуло бы знак момента
+static vec3 struck_at(const vec3& pos, const quat& q, const vec3& half, const vec3& at) {
+    const vec3 r = quat_rotate(quat_conj(q), wrap_delta3(pos, at, kWorldExtent));
+    return vec3{std::clamp(r.x, -half.x, half.x), std::clamp(r.y, -half.y, half.y),
+                std::clamp(r.z, -half.z, half.z)};
+}
+
+void impulse_at(Registry& reg, Entity e, const vec3& p, const vec3& at, std::uint8_t part) {
     if (e == entt::null || !reg.valid(e) || !finite_vec3(p) || !finite_vec3(at)) return;
     Velocity* v = reg.try_get<Velocity>(e);
     if (v == nullptr) return;
     if (RigidBody* rb = reg.try_get<RigidBody>(e)) {
         const Transform* tr = reg.try_get<const Transform>(e);
         if (tr == nullptr) return;
+        const AABB* box = reg.try_get<const AABB>(e);
+        const vec3 half = box != nullptr ? box->half : vec3{rb->radius, rb->radius, rb->radius};
         rigid_wake_body(reg, e);
         v->v += p * rb->invMass;
-        rb->w += cross(wrap_delta3(tr->pos, at, kWorldExtent), p) * rb->invInertia;
+        rb->w += cross(quat_rotate(tr->q, struck_at(tr->pos, tr->q, half, at)), p) * rb->invInertia;
         return;
     }
     const Mass* m = reg.try_get<const Mass>(e);
     if (m == nullptr || !(m->kg > 0.0f)) return;
     v->v += p * (1.0f / m->kg);
+    PoseDrive* d = reg.try_get<PoseDrive>(e);
+    const BodyParts* bp = reg.try_get<const BodyParts>(e);
+    if (d == nullptr || bp == nullptr || part >= d->count || part >= bp->count) return;
+    const BodyPart& b = bp->part[part];
+    const vec3 arm = quat_rotate(b.q, struck_at(b.pos, b.q, b.half, at) - d->pivot[part]);
+    const vec3 dw = cross(arm, p) * d->invInertia[part];
+    d->w[part] = clamp_vec_mag(d->w[part] + quat_rotate(quat_conj(bp->part[0].q), dw), kMaxAngSpeed);
 }
 
 }

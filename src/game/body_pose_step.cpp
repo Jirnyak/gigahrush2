@@ -18,6 +18,7 @@
 #include "game/npc_ref.h"
 #include "game/prop_table.h"
 #include "game/verb_table.h"
+#include "sim/joint.h"
 #include "world/gravity.h"
 #include "world/types.h"
 
@@ -149,15 +150,11 @@ void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entit
     PartPose pose[kMaxFormSegs];
     const FormDef& def = form_def(form);
     const PoseDrive* drive = reg.try_get<const PoseDrive>(e);
-    quat target[kMaxFormSegs];
-    const quat* at = target;
-    if (drive != nullptr && drive->count == def.count)
-        at = drive->at;
-    else
-        form_pose_targets(form, in.scale, in.gait, in.act, target);
-    const std::uint16_t n =
-        form_drive_pose(form, in.scale, in.frame, tr.pos, in.gait, at,
-                        in.act.lookPitch, pose);
+    FormWish wish;
+    const bool driven = drive != nullptr && drive->count == def.count;
+    if (!driven) form_pose_targets(form, in.scale, in.gait, in.act, wish);
+    const std::uint16_t n = form_drive_pose(form, in.scale, in.frame, tr.pos,
+                                            driven ? drive->q : wish.q, pose);
     BodyParts& bp = reg.get_or_emplace<BodyParts>(e);
     std::uint16_t silFirst = kMeshNone;
     const Appearance* ap = reg.try_get<const Appearance>(e);
@@ -203,17 +200,69 @@ void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entit
 }
 
 
-bool joint_still(const quat& at, const vec3& rate, const quat& target) {
-    return at.x == target.x && at.y == target.y && at.z == target.z && at.w == target.w &&
-           rate.x == 0.0f && rate.y == 0.0f && rate.z == 0.0f;
+// Ближе микрорадиана — уже в цели: точного равенства ошибка округления не даёт, и тело считалось бы вечно идущим
+constexpr float kThere = 1e-6f;
+
+bool joint_there(const quat& q, const vec3& w, const quat& to) {
+    const quat d{q.x - to.x, q.y - to.y, q.z - to.z, q.w - to.w};
+    return quat_dot(d, d) < kThere * kThere && dot(w, w) == 0.0f;
+}
+
+// Взгляд и мах ведут часть мимо мотора; что ушло за край, в тот же миг добирает родитель — и так вверх по цепи
+void lead_joints(PoseDrive& d, const FormDef& def, const float* lead) {
+    float led[kMaxFormSegs];
+    for (std::uint16_t i = 0; i < def.count; ++i) {
+        const float turn = lead[i] - d.lead[i];
+        d.lead[i] = lead[i];
+        led[i] = std::fabs(turn);
+        if (turn != 0.0f) d.q[i] = quat_normalize(quat_mul(d.q[i], quat_about(vec3{0.0f, 1.0f, 0.0f}, turn)));
+    }
+    for (std::uint16_t i = def.count; i-- > 0;) {
+        const FormSegDef& sd = kFormSegs[def.first + i];
+        if (led[i] == 0.0f || sd.parent == kFormNoParent ||
+            kFormSegs[def.first + sd.parent].parent == kFormNoParent)
+            continue;
+        const JointTurn t = joint_turn(d.q[i], joint_mid(d.q[sd.parent], sd.rest), sd.bend);
+        const float over = std::fmin(-t.left, led[i]);
+        if (!(over > 0.0f)) continue;
+        d.q[sd.parent] = quat_normalize(quat_mul(quat_about(t.axis, over), d.q[sd.parent]));
+        led[sd.parent] += over;
+    }
+}
+
+void drive_joint(PoseDrive& d, std::uint16_t i, const FormSegDef& sd, const quat& wish, float moment,
+                 float vMax, float h) {
+    const quat mid = joint_mid(d.q[sd.parent], sd.rest);
+    const quat to = joint_to_edge(wish, mid, sd.bend, sd.edge);
+    quat& q = d.q[i];
+    vec3& w = d.w[i];
+    const float accel = moment * d.invInertia[i];
+    if (!(accel > 0.0f) || joint_there(q, w, to)) {
+        q = to;
+        w = vec3{0.0f, 0.0f, 0.0f};
+        return;
+    }
+    const vec3 gap = joint_gap(q, to, mid);
+    motor_push(w, motor_want(gap, h, accel, vMax), accel, h);
+    const vec3 miss = gap - w * h;
+    quat next = dot(miss, miss) < kThere * kThere ? to : quat_integrate(q, w, h);
+    if (!joint_inside(next, mid, sd.edge)) {
+        const JointTurn t = joint_turn(q, mid, sd.bend);
+        const float iiP = d.invInertia[sd.parent];
+        // Родитель свой ход этого тика уже сделал, и остаток до края его учёл
+        const float stop = joint_stop(t, w, d.invInertia[i] + iiP, 0.0f, h);
+        w += t.axis * (-stop * d.invInertia[i]);
+        d.w[sd.parent] += t.axis * (stop * iiP);
+        next = joint_to_edge(quat_integrate(q, w, h), mid, sd.bend, sd.edge);
+    }
+    q = next;
 }
 
 }
 
-PoseDriveTick pose_drive_step(Registry& reg, const NpcPool& pool, const LevelStack& stack,
-                              LayerId layer, std::uint64_t tick, float dt) {
-    PoseDriveTick out;
-    if (!stack.valid(layer) || !(dt > 0.0f)) return out;
+void pose_drive_step(Registry& reg, const NpcPool& pool, const LevelStack& stack,
+                     LayerId layer, std::uint64_t tick, float dt) {
+    if (!stack.valid(layer) || !(dt > 0.0f)) return;
     const GravityFrame gf = steer_frame_of(&stack.layer(layer).gravity());
     (void)reg.storage<PoseDrive>();
     auto view = reg.view<const BodyPlan, const Transform, const AABB>();
@@ -224,23 +273,22 @@ PoseDriveTick pose_drive_step(Registry& reg, const NpcPool& pool, const LevelSta
         const FormDef& def = form_def(form);
         PoseInput in;
         pose_input(reg, pool, gf, e, form, view.get<const AABB>(e).half, tick, in);
-        quat target[kMaxFormSegs];
-        form_pose_targets(form, in.scale, in.gait, in.act, target);
+        FormWish wish;
+        form_pose_targets(form, in.scale, in.gait, in.act, wish);
         PoseDrive& d = reg.get_or_emplace<PoseDrive>(e);
         if (d.count != def.count) {
             d = PoseDrive{};
-            std::copy_n(target, def.count, d.at);
+            std::copy_n(wish.q, def.count, d.q);
+            std::copy_n(wish.lead, def.count, d.lead);
             d.count = static_cast<std::uint8_t>(def.count);
-            continue;
         }
-        std::uint32_t moving = 0;
-        for (std::uint16_t i = 0; i < def.count; ++i)
-            if (!joint_still(d.at[i], d.rate[i], target[i])) moving |= 1u << i;
-        if (moving == 0u) continue;
-        ++out.driven;
-        const float force = body_carry_force(reg, e, tick);
+        bool still = true;
+        for (std::uint16_t i = 0; i < def.count && still; ++i)
+            still = d.lead[i] == wish.lead[i] && joint_there(d.q[i], d.w[i], wish.q[i]);
+        const float force = still ? 0.0f : body_carry_force(reg, e, tick);
+        if (!still) lead_joints(d, def, wish.lead);
         const Mass* mass = reg.try_get<const Mass>(e);
-        const float bodyKg = mass != nullptr ? mass->kg : Mass{}.kg;
+        const float bodyKg = mass != nullptr ? mass->kg - mass->load : Mass{}.kg;
         float socketKg[kMaxFormSockets]{};
         for (std::size_t r = 0; r < kPersonSlots; ++r) {
             if (in.held[r] == kInvalidItem) continue;
@@ -249,21 +297,19 @@ PoseDriveTick pose_drive_step(Registry& reg, const NpcPool& pool, const LevelSta
                 socketKg[socket] += 0.001f * static_cast<float>(item_def(in.held[r]).massG);
         }
         for (std::uint16_t i = 0; i < def.count; ++i) {
-            if ((moving & (1u << i)) == 0u) continue;
             const FormSegDef& sd = kFormSegs[def.first + i];
-            const float lever = 2.0f * length(form_part_joint(form, in.scale, i).inPart);
+            if (sd.parent == kFormNoParent) continue;
+            const PartJoint pj = form_part_joint(form, in.scale, i);
+            const float lever = 2.0f * length(pj.inPart);
             const float held = sd.socket < kMaxFormSockets ? socketKg[sd.socket] : 0.0f;
-            const float inertiaOverLever = lever * (bodyKg * sd.massFrac / 3.0f + held);
-            if (!(force > 0.0f) || !(inertiaOverLever > 0.0f)) {
-                d.at[i] = target[i];
-                d.rate[i] = vec3{0.0f, 0.0f, 0.0f};
-                continue;
-            }
-            const float accel = force / inertiaOverLever;
-            motor_reach(d.at[i], d.rate[i], target[i], accel, kMotorSpeedMps / lever, dt);
+            const float inertia = bodyKg * sd.massFrac * pj.spin + held * lever * lever;
+            d.pivot[i] = pj.inPart;
+            d.invInertia[i] = inertia > 0.0f ? 1.0f / inertia : 0.0f;
+            if (still) continue;
+            const float vMax = lever > 0.0f ? kMotorSpeedMps / lever : 0.0f;
+            drive_joint(d, i, sd, wish.q[i], force * lever, vMax, dt);
         }
     }
-    return out;
 }
 
 BodyPoseTick body_parts_step(Registry& reg, const NpcPool& pool, const LevelStack& stack,
