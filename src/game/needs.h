@@ -8,6 +8,7 @@
 #include "ecs/registry.h"
 #include "game/damage_channel.h"
 #include "game/demand.h"
+#include "game/effect.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
 #include "game/verb_table.h"
@@ -132,7 +133,7 @@ inline constexpr int kReliefUrineAtoms = 4;
 
 bool effect_land_needs(Registry& reg, NpcPool& pool, Entity e, NpcId id,
                        EffectId fx, std::uint64_t tick,
-                       std::int16_t* hpDeltaOut = nullptr);
+                       std::int16_t* hpDeltaOut = nullptr, EffectPart part = {});
 
 struct SatisfyResult {
     // очков легло на бар (или снято с давлений)

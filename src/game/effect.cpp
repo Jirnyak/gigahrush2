@@ -43,7 +43,8 @@ static_assert(effect_rows_lawful(),
 
 }
 
-bool effect_apply(Registry& reg, Entity e, EffectId id, std::uint64_t tick) {
+bool effect_apply(Registry& reg, Entity e, EffectId id, std::uint64_t tick,
+                  EffectPart part) {
     const std::uint64_t maxTick = std::numeric_limits<std::uint64_t>::max();
     if (id >= kEffectCount || !reg.valid(e) || tick == maxTick ||
         reg.any_of<Dead, Corpse>(e))
@@ -57,12 +58,17 @@ bool effect_apply(Registry& reg, Entity e, EffectId id, std::uint64_t tick) {
     }
     const EffectDef& d = kEffectTable[id];
     if (d.durTicks == 0) return false;
-    const std::uint64_t until =
+    if (d.op == EffectOp::Root && part.whole != 1) return false;
+    const std::uint64_t share =
+        static_cast<std::uint64_t>(effect_part_of(d.durTicks, part));
+    if (share == 0) return true;
+    const std::uint64_t full =
         d.durTicks > maxTick - tick ? maxTick : tick + d.durTicks;
-    if (d.op == EffectOp::Root) lock_until<MoveLock>(reg, e, until);
+    if (d.op == EffectOp::Root) lock_until<MoveLock>(reg, e, full);
     EffectSlots& s = reg.get_or_emplace<EffectSlots>(e);
     std::uint64_t& slot = s.until[kEffectTimedSlot[id]];
-    if (until > slot) slot = until;
+    const std::uint64_t from = slot > tick ? slot : tick;
+    if (from < full) slot = share > full - from ? full : from + share;
     return true;
 }
 

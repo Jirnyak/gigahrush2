@@ -60,9 +60,9 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
 }
 
 bool effect_land(Registry& reg, NpcPool& pool, Entity e, NpcId id, EffectId fx,
-                 std::uint64_t tick) {
+                 std::uint64_t tick, EffectPart part) {
     std::int16_t hpDelta = 0;
-    if (!effect_land_needs(reg, pool, e, id, fx, tick, &hpDelta)) return false;
+    if (!effect_land_needs(reg, pool, e, id, fx, tick, &hpDelta, part)) return false;
     if (hpDelta < 0)
         apply_damage(reg, pool, e, static_cast<std::int16_t>(-hpDelta),
                      kAttritionChannel, kWorldActor);

@@ -156,42 +156,45 @@ int relief_urine(World& w, const vec3& pos, int count,
 
 bool effect_land_needs(Registry& reg, NpcPool& pool, Entity e, NpcId id,
                        EffectId fx, std::uint64_t tick,
-                       std::int16_t* hpDeltaOut) {
+                       std::int16_t* hpDeltaOut, EffectPart part) {
     if (hpDeltaOut != nullptr) *hpDeltaOut = 0;
     if (fx >= kEffectCount) return false;
     const EffectDef& d = kEffectTable[fx];
-    if (d.op != EffectOp::Bar) return effect_apply(reg, e, fx, tick);
+    if (d.op != EffectOp::Bar) return effect_apply(reg, e, fx, tick, part);
     if (!pool.valid(id) || !pool.alive(id)) return false;
     Needs& n = pool.needs(id);
+    const int points = static_cast<int>(effect_part_of(static_cast<int>(d.value), part));
+    const float share = d.value * static_cast<float>(part.after - part.before) /
+                        static_cast<float>(part.whole);
     switch (d.quantity) {
         case Quantity::Hp:
             if (hpDeltaOut != nullptr)
-                *hpDeltaOut = static_cast<std::int16_t>(d.value);
+                *hpDeltaOut = static_cast<std::int16_t>(points);
             return true;
         case Quantity::Food: {
             NeedsFloat v = needs_unpack(n);
-            v.food = clamp_need(v.food + d.value);
+            v.food = clamp_need(v.food + share);
             needs_pack(n, v);
             return true;
         }
         case Quantity::Water: {
             NeedsFloat v = needs_unpack(n);
-            v.water = clamp_need(v.water + d.value);
+            v.water = clamp_need(v.water + share);
             needs_pack(n, v);
             return true;
         }
         case Quantity::Sleep: {
             NeedsFloat v = needs_unpack(n);
-            v.sleep = clamp_need(v.sleep + d.value);
+            v.sleep = clamp_need(v.sleep + share);
             needs_pack(n, v);
             return true;
         }
         case Quantity::Psi: {
             RpgStats* rs = reg.try_get<RpgStats>(e);
             if (rs != nullptr)
-                psi_add(*rs, static_cast<int>(d.value), body_max_psi(reg, e, tick));
+                psi_add(*rs, points, body_max_psi(reg, e, tick));
             else
-                psi_add(pool.rpg(id), static_cast<int>(d.value), max_psi(pool.rpg(id)));
+                psi_add(pool.rpg(id), points, max_psi(pool.rpg(id)));
             return true;
         }
         case Quantity::Speed:

@@ -21,6 +21,6 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
                      std::vector<std::uint32_t>* excreted = nullptr);
 
 bool effect_land(Registry& reg, NpcPool& pool, Entity e, NpcId id, EffectId fx,
-                 std::uint64_t tick);
+                 std::uint64_t tick, EffectPart part = {});
 
 }
