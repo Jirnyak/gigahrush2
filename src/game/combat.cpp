@@ -425,6 +425,8 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                 FormBodyRow body;
                 const AABB* box = reg.try_get<const AABB>(e);
                 body.scale = body_scale(gf, box != nullptr ? box->half : AABB{}.half);
+                if (const Motor* m = reg.try_get<const Motor>(e); m != nullptr && m->stroke > 0.0f)
+                    body.scale.H = m->stroke;
                 const Mass* own = reg.try_get<const Mass>(e);
                 // Звенья весят тело без ноши: ноша умершего легла в сумку трупа и весит как её содержимое
                 body.kg = own != nullptr ? own->kg - own->load : Mass{}.kg;

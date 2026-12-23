@@ -459,8 +459,11 @@ void claim_acted(Core& c, Entity e, NpcId id, Claim& claim) {
         const GravityFrame gf = steer_frame_of(&w.gravity());
         const AABB* box = f.reg.try_get<const AABB>(e);
         const vec3 half = box != nullptr ? box->half : vec3{};
-        // рука тела — от его роста: у записи он свой, у тела без записи — высота коробки в миллиметрах
-        const float boxMm = 2000.0f * (gf.axis == 0 ? half.x : gf.axis == 1 ? half.y : half.z);
+        // рука тела — от его роста: у записи он свой, у тела без записи — рост мотора в миллиметрах
+        const Motor* legs = f.reg.try_get<const Motor>(e);
+        const float boxMm = legs != nullptr && legs->stroke > 0.0f
+                                ? 1000.0f * legs->stroke
+                                : 2000.0f * vec_axis(half, gf.axis);
         const std::uint16_t tall = id != kInvalidNpc && pool.valid(id)
                                        ? pool.height_mm(id)
                                        : static_cast<std::uint16_t>(boxMm + 0.5f);

@@ -64,7 +64,9 @@ void pose_input(const Registry& reg, const NpcPool& pool, const GravityFrame& gf
     in.scale = scale;
     GaitState& gs = in.gait;
     if (const Gait* gt = reg.try_get<const Gait>(e)) {
-        const float stride = kStepStrideOfHeight * scale.H;
+        const Motor* m = reg.try_get<const Motor>(e);
+        const float stride =
+            kStepStrideOfHeight * (m != nullptr && m->stroke > 0.0f ? m->stroke : scale.H);
         if (stride > 0.0f) {
             const float cycles = gt->metres / (2.0f * stride);
             gs.phase = cycles - std::floor(cycles);

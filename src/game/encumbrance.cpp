@@ -204,8 +204,11 @@ void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         const float vt2 = std::max(0.0f, v2 - along * along);
         if (!(vt2 > 0.25f)) continue;
         if (gt.stepAtMetres > gt.metres) gt.stepAtMetres = gt.metres;
+        const Motor* m = reg.try_get<const Motor>(e);
         const float heightM =
-            2.0f * (upAbs.x * box.half.x + upAbs.y * box.half.y + upAbs.z * box.half.z);
+            m != nullptr && m->stroke > 0.0f
+                ? m->stroke
+                : 2.0f * (upAbs.x * box.half.x + upAbs.y * box.half.y + upAbs.z * box.half.z);
         const float stride = step_stride_m(heightM);
         if (!(stride > 0.0f) || gt.metres - gt.stepAtMetres < stride) continue;
         gt.stepAtMetres += std::floor((gt.metres - gt.stepAtMetres) / stride) * stride;

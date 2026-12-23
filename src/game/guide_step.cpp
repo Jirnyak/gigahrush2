@@ -18,6 +18,9 @@ namespace {
 
 float live_height(const Registry& reg, Entity e, int upAxis) {
     if (!reg.any_of<NpcRef, MobRef>(e) || reg.any_of<Dead, Corpse>(e)) return 0.0f;
+    // Рост снят с коробки один раз: у присевшего она ниже роста
+    if (const Motor* m = reg.try_get<const Motor>(e); m != nullptr && m->stroke > 0.0f)
+        return m->stroke;
     const AABB* box = reg.try_get<const AABB>(e);
     return box != nullptr ? 2.0f * vec_axis(box->half, upAxis) : 0.0f;
 }
