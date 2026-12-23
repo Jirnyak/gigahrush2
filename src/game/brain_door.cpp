@@ -102,6 +102,16 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
         n.heardAt = sen->heardAt;
         n.heardSource = sen->heardSource;
         n.heardPathM = sen->heardPathM;
+        if (sen->speaker != entt::null && reg.valid(sen->speaker)) {
+            const NpcRef* who = reg.try_get<const NpcRef>(sen->speaker);
+            n.said = sen->phrase;
+            n.saidBy = who != nullptr
+                           ? record_ref(npc_handle(who->id, who->gen))
+                           : ObjectRef{ObjectKind::Body, {}, 0,
+                                       static_cast<std::uint32_t>(entt::to_integral(sen->speaker))};
+            n.saidFoe = foe_pair(c.pool, c.foes, mr != nullptr, s.id, who == nullptr,
+                                 who != nullptr ? who->id : kInvalidNpc);
+        }
     }
     if (const Offence* off = reg.try_get<const Offence>(e); off != nullptr && c.tick >= off->tick) {
         const std::uint64_t ago = c.tick - off->tick;

@@ -66,6 +66,8 @@ struct BrainSensed {
     vec3 heardAt{0.0f, 0.0f, 0.0f};
     vec3 heardSource{0.0f, 0.0f, 0.0f};
     vec3 hitFrom{0.0f, 0.0f, 0.0f};
+    Deed said{};
+    ObjectRef saidBy{};
     float foeDist = -1.0f;
     float heardPathM = 0.0f;
     std::uint32_t age = kBrainNever;
@@ -77,6 +79,7 @@ struct BrainSensed {
     bool foe = false;
     bool foeBeast = false;
     bool blind = false;
+    bool saidFoe = false;
 };
 
 struct BrainSelf {
