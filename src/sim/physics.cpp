@@ -530,12 +530,16 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                         struckSign = now > 0.0f ? 1.0f : -1.0f;
                     }
                 }
-                const float killed = std::sqrt(killed2);
-                if (killed > kBounceMinV) {
+                const float landed =
+                    hitAxis[upComp] ? std::min(0.0f, vec_axis(vel.v, upComp) * upSign) : 0.0f;
+                const float gAlong = landed < 0.0f ? gMag * landed * landed / killed2 : 0.0f;
+                const float hit =
+                    std::sqrt(killed2) - motor_absorb(reg.try_get<const Motor>(e), gAlong);
+                if (hit > 0.0f) {
                     vec3 at = tr.pos;
                     const CellType mat =
                         struck_atom(w, tr.pos, half, struckAxis, struckSign, at);
-                    impact_note_matter(reg, e, killed, kg, mat, at);
+                    impact_note_matter(reg, e, hit, kg, mat, at);
                 }
             }
             for (int c = 0; c < 3; ++c)

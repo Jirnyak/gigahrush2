@@ -1,5 +1,8 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
+
 #include "ecs/components.h"
 #include "ecs/registry.h"
 #include "core/tick.h"
@@ -35,6 +38,13 @@ inline constexpr float kContactSkin = 0.01f;
 
 // На порядок выше прироста падения за тик (9.8·0.008 ≈ 0.08 м/с): гасит дребезг, не удары
 inline constexpr float kBounceMinV = 0.8f;
+
+// Мотор гасит касание до скорости, которую развивает сам, а вдоль тяжести — ещё и вес на высоте роста:
+// v² = top² + 2·g·stroke; что сверх — удар
+inline float motor_absorb(const Motor* m, float gAlong) {
+    if (m == nullptr) return 0.0f;
+    return std::sqrt(m->top * m->top + 2.0f * std::max(0.0f, gAlong) * m->stroke);
+}
 
 // kg — масса, которая ударила: приведённая масса пары в точке касания, у мира — самого тела
 inline void impact_note(Registry& reg, Entity e, float speed, float kg) {

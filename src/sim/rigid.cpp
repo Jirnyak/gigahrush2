@@ -606,6 +606,9 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         const float agMass =
             (std::isfinite(agMassRaw) && agMassRaw > 1.0f) ? agMassRaw : 1.0f;
         const float invMassG = 1.0f / agMass;
+        const Motor* motorG = reg.try_get<const Motor>(eg);
+        const vec3 gG = wG != nullptr ? wG->gravity().at(trG.pos) : vec3{0.0f, 0.0f, 0.0f};
+        const float gLen = length(gG);
         const ContactForm* form = reg.try_get<ContactForm>(ep);
         const int nSph = (form && form->count)
                              ? std::min<int>(form->count, kMaxContactSpheres)
@@ -664,9 +667,11 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
                 const float kP = rb.invMass + rb.invInertia * dot(rxP, rxP);
                 const float denom = kP + invMassG;
                 if (denom < 1e-9f) continue;
-                if (-vn > kBounceMinV) {
-                    impact_note(reg, ep, -vn, 1.0f / denom);
-                    impact_note(reg, eg, -vn, 1.0f / denom);
+                const float gn = dot(gG, n);
+                const float hit = -vn - motor_absorb(motorG, gLen > 0.0f ? gn * gn / gLen : 0.0f);
+                if (hit > 0.0f) {
+                    impact_note(reg, ep, hit, 1.0f / denom);
+                    impact_note(reg, eg, hit, 1.0f / denom);
                 }
                 const float jn = -(1.0f + e_) * vn / denom;
                 vP.v += n * (-jn * rb.invMass);

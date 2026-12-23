@@ -168,7 +168,7 @@ struct ZoneDist {
     }
 };
 
-// Пролёт > 1 клетки (2 м <= 2.15 м = h дарового падения при 1g) — обрыв, штраф перекрывает обход
+// Пролёт в клетку карта считает ходом: обычное тело гасит его скоростью и ростом; глубже — обрыв, штраф перекрывает обход
 inline constexpr int kZoneCliffFreeCells = 1;
 inline constexpr std::uint16_t kZoneCliffBaseCost = 64u;
 

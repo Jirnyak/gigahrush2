@@ -259,7 +259,7 @@ SteerFail brain_zone_reach(const BrainCtx& c, const BrainSelf& s, RoomId target)
     const vec3& pos = s.body.pos;
     return steer_to_zone(c.zones, c.gf, c.ground, pos, s.body.half, cell_of_metres(pos.x),
                          cell_of_metres(pos.y), cell_of_metres(pos.z), s.body.zone, target,
-                         steer_climbs(c.reg, s.e))
+                         steer_climbs(c.reg, s.e), c.reg.try_get<const Motor>(s.e))
         .fail;
 }
 

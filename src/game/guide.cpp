@@ -65,16 +65,21 @@ SteerGround steer_ground_of(const MacroGrid* grid,
     if (grid == nullptr || g <= 0.0f ||
         (out.down.x == 0 && out.down.y == 0 && out.down.z == 0))
         return out;
-    const float freeDropM = kImpactFreeSpeed * kImpactFreeSpeed / (2.0f * g);
-    out.dropLayers = static_cast<int>(freeDropM / kVoxelSize);
+    out.g = g;
     out.grid = grid;
     return out;
 }
 
-bool steer_off_edge(const SteerGround& ground, const vec3& pos,
-                    const vec3& half, const vec3& dir, std::uint8_t drop) {
+bool steer_off_edge(const SteerGround& ground, const vec3& pos, const vec3& half,
+                    const vec3& dir, const Motor* motor, std::uint8_t drop) {
     if (ground.grid == nullptr || drop == kDropAny) return false;
-    const int layers = drop == kDropSafe ? ground.dropLayers : static_cast<int>(drop);
+    int layers = drop;
+    if (drop == kDropSafe) {
+        if (motor == nullptr) return false;
+        const float v = motor_absorb(motor, ground.g);
+        // До ближайшего слоя: высота ровно в клетку не должна зависеть от последнего знака float
+        layers = static_cast<int>(v * v / (2.0f * ground.g * kVoxelSize) + 0.5f);
+    }
     const float wa = ground.down.x != 0 ? half.y : half.x;
     const float wb = ground.down.z != 0 ? half.y : half.z;
     const float width = 2.0f * (wa > wb ? wa : wb);
@@ -86,7 +91,7 @@ bool steer_off_edge(const SteerGround& ground, const vec3& pos,
 SteerStep steer_to_zone(const ZoneNav& zones, const GravityFrame& gf,
                         const SteerGround& ground, const vec3& pos,
                         const vec3& half, int cx, int cy, int cz, RoomId from,
-                        RoomId target, bool climbs, std::uint8_t drop) {
+                        RoomId target, bool climbs, const Motor* motor, std::uint8_t drop) {
     SteerStep out;
     CellStep at{};
     const std::uint8_t d =
@@ -113,7 +118,7 @@ SteerStep steer_to_zone(const ZoneNav& zones, const GravityFrame& gf,
         return out;
     }
     out.dir = dir * (1.0f / std::sqrt(d2));
-    if (steer_off_edge(ground, pos, half, out.dir, drop)) {
+    if (steer_off_edge(ground, pos, half, out.dir, motor, drop)) {
         out.dir = vec3{0.0f, 0.0f, 0.0f};
         out.fail = SteerFail::Edge;
     }
@@ -135,7 +140,8 @@ bool steer_pursue(const Registry& reg, Entity e, const ZoneNav* zones,
         if (theirs != kNoRoom && theirs != mine) {
             const SteerStep st =
                 steer_to_zone(*zones, gf, ground, pos, steer_body_half(reg, e),
-                              cx, cy, cz, mine, theirs, steer_climbs(reg, e));
+                              cx, cy, cz, mine, theirs, steer_climbs(reg, e),
+                              reg.try_get<const Motor>(e));
             if (st.fail != SteerFail::None) return false;
             out = target_zone(theirs, speed);
             return true;
@@ -162,6 +168,7 @@ RoomId steer_exit_toward(Registry& reg, Entity e, const ZoneNav& zones,
     const int cz = cell_of_metres(pos.z);
     const vec3 half = steer_body_half(reg, e);
     const bool climbs = steer_climbs(reg, e);
+    const Motor* motor = reg.try_get<const Motor>(e);
     SteerProgress* prog = reg.try_get<SteerProgress>(e);
     const RoomId held = prog != nullptr && prog->quitZone == from ? prog->exit : kNoRoom;
     RoomId best = kNoRoom;
@@ -169,7 +176,7 @@ RoomId steer_exit_toward(Registry& reg, Entity e, const ZoneNav& zones,
     for (const RoomId* n = zones.graph.begin(idx); n != zones.graph.end(idx); ++n) {
         if (steer_stalled(reg, e, *n)) continue;
         const SteerStep st = steer_to_zone(zones, gf, ground, pos, half, cx, cy,
-                                           cz, from, *n, climbs);
+                                           cz, from, *n, climbs, motor);
         if (st.fail != SteerFail::None) continue;
         if (*n == held) return held;
         const float d = dot(st.dir, want);

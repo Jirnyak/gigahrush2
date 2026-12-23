@@ -41,6 +41,10 @@ struct Impact {
 struct Motor {
     vec3 want{0.0f, 0.0f, 0.0f};
     float accel = 0.0f;
+    // м/с — предел мотора: до этой скорости он разгоняет тело и гасит касание; пишет ведение
+    float top = 0.0f;
+    // м — рост тела: с этой высоты оно гасит падение своим весом; пишет ведение
+    float stroke = 0.0f;
 };
 
 struct GravityAffected {

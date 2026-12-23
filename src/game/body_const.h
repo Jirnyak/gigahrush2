@@ -54,9 +54,6 @@ inline float step_stride_m(float heightM) {
     return kStepStrideOfHeight * heightM;
 }
 
-// Прыжок (5 м/с) и шаг с клетки 2 м (~6.3 м/с) приземляются даром — с запасом
-inline constexpr float kImpactFreeSpeed = 6.5f;
-// 70 кг с 10 м: ½·70·(14 − 6.5)²·0.05 ≈ 98 HP из базовых 100 — смертельно
 inline constexpr float kImpactHpPerJoule = 0.05f;
 
 inline std::int16_t hp_of_energy(float joules) {

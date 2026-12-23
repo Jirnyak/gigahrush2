@@ -1,6 +1,5 @@
 #include "game/impact.h"
 
-#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstddef>
@@ -61,15 +60,11 @@ SoundRow impact_sound_row(const Registry& reg, Entity e, CellType mat) {
     return mat < kMaterialStepCount ? kMaterialImpact[mat] : SoundRow::Count;
 }
 
-// Живое тело звучит той же энергией, что и ранит: без даровой скорости ведение без инерции стучало бы о каждый угол
 float impact_energy(const Registry& reg, Entity e) {
     const Impact& im = reg.get<const Impact>(e);
     if (im.mat >= kMaterialStepCount || impact_sound_row(reg, e, im.mat) == SoundRow::Count)
         return 0.0f;
-    const float v = reg.any_of<NpcRef, MobRef>(e) && !reg.all_of<Corpse>(e)
-                        ? std::max(0.0f, im.matSpeed - kImpactFreeSpeed)
-                        : im.matSpeed;
-    return 0.5f * im.matKg * v * v;
+    return 0.5f * im.matKg * im.matSpeed * im.matSpeed;
 }
 
 std::uint32_t impact_sound(Registry& reg, NoiseField& noise,
@@ -147,9 +142,7 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
             }
             continue;
         }
-        const float eff = speed - kImpactFreeSpeed;
-        if (!(eff > 0.0f)) continue;
-        const std::int16_t dmg = hp_of_energy(0.5f * kg * eff * eff);
+        const std::int16_t dmg = hp_of_energy(0.5f * kg * speed * speed);
         if (dmg <= 0) continue;
         const DamageResult r = apply_damage(
             reg, pool, e, dmg, DamageChannel::Kinetic, kWorldActor, nullptr,

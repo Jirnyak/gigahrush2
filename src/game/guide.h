@@ -23,8 +23,8 @@ struct SteerGround {
     // nullptr — мира не дали, сторожить нечего
     const MacroGrid* grid = nullptr;
     CellStep down{};
-    // безвредная высота, субвокселей
-    int dropLayers = 0;
+    // м/с²
+    float g = 0.0f;
 };
 
 SteerGround steer_ground_of(const MacroGrid* grid, const GravityField* gravity);
@@ -36,10 +36,9 @@ inline constexpr std::uint8_t kDropAny = 0xFFu;
 inline constexpr float kEdgeReachM =
     2.0f * kStepStrideOfHeight * static_cast<float>(kGaitRefHeightMm) * 0.001f;
 
-// Обрыв ли по ходу `dir` (единичный, в плоскости ходьбы) для тела габарита
-// `half` в точке `pos` — с запасом хода тика `kEdgeReachM`.
-bool steer_off_edge(const SteerGround& ground, const vec3& pos,
-                    const vec3& half, const vec3& dir, std::uint8_t drop = kDropSafe);
+// kDropSafe судит число самого тела: без мотора безвредная высота неизвестна, и обрыва не видно
+bool steer_off_edge(const SteerGround& ground, const vec3& pos, const vec3& half,
+                    const vec3& dir, const Motor* motor, std::uint8_t drop);
 
 struct SteerStep {
     vec3 dir{0.0f, 0.0f, 0.0f};
@@ -65,7 +64,8 @@ inline RoomId steer_zone_at(const ZoneNav& zones, const vec3& p) {
 SteerStep steer_to_zone(const ZoneNav& zones, const GravityFrame& gf,
                         const SteerGround& ground, const vec3& pos,
                         const vec3& half, int cx, int cy, int cz, RoomId from,
-                        RoomId target, bool climbs, std::uint8_t drop = kDropSafe);
+                        RoomId target, bool climbs, const Motor* motor,
+                        std::uint8_t drop = kDropSafe);
 
 enum class TargetKind : std::uint8_t {
     None = 0,
