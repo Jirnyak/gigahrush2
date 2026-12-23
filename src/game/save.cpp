@@ -489,6 +489,7 @@ static std::uint32_t floor_table_fingerprint() {
     }
     for (const SilhouetteDef& s : kSilhouettes) h = fnv1a_cstr(h, s.id);
     for (const EffectId id : kTimedEffects) h = fnv1a_cstr(h, kEffectIds[id]);
+    for (std::size_t i = 0; i < kPerkCount; ++i) h = fnv1a_cstr(h, kPerkIds[i]);
     return h ^ item_table_fingerprint() ^ (mob_table_fingerprint() * 0x01000193u) ^
            look_rows_fingerprint();
 }
@@ -508,7 +509,7 @@ const char* save_error_text(SaveError e) {
         case SaveError::BadChecksum:       return "save file is corrupt";
         case SaveError::ModuleChanged:     return "floor module changed since this snapshot";
         case SaveError::RowTableChanged:   return "data/{effects,perks,quests,craft_axes,actions,verbs,anomalies,programs,brains,factions}.csv or assets/models/looks.csv rows changed";
-        case SaveError::FloorTableChanged: return "data/{materials,props,interactables,lights,containers,floors,prop_forms,silhouettes,items,mobs,effects}.csv or assets/models/looks.csv rows changed";
+        case SaveError::FloorTableChanged: return "data/{materials,props,interactables,lights,containers,floors,prop_forms,silhouettes,items,mobs,effects,perks}.csv or assets/models/looks.csv rows changed";
         default:                           return "unknown save error";
     }
 }

@@ -3,7 +3,6 @@
 #include <type_traits>
 
 #include "game/mob_ref.h"
-#include "game/mob_table.h"
 #include "game/npc_ref.h"
 
 namespace giga::game {
@@ -20,9 +19,7 @@ Sheet sheet_at(Reg& reg, Pool& pool, Entity e) {
         const MobDef& row = mob_def(static_cast<MobKind>(m->kind));
         s.rpg = &m->rpg;
         s.hp = &m->hp;
-        s.base.hp = row.hp;
-        s.base.killXp = row.value;
-        s.base.level = row.tier;
+        s.base = body_base(row);
         s.side.row = row.faction;
     } else if (const NpcRef* n = reg.template try_get<const NpcRef>(e);
                n != nullptr && pool.valid(n->id)) {

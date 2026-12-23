@@ -84,8 +84,13 @@ struct MobDef {
     std::uint8_t climbPct;
     // 53  строка factions.csv
     std::uint8_t faction;
+    // 54  анкета вида при рождении, порядок attributes.csv; 0 — закон матрицы множит на 1
+    std::uint8_t attr[8];
+    // 64  маска строк perks.csv
+    std::uint32_t perks[12];
 };
-static_assert(sizeof(MobDef) == 56, "MobDef: 54 байта и хвост до кратного четырём");
+static_assert(sizeof(MobDef) == 112 && offsetof(MobDef, perks) == 64,
+              "MobDef: 62 байта, выравнивание маски и сама маска");
 static_assert(offsetof(MobDef, massG) == 32 && offsetof(MobDef, lootProfile) == 36,
               "смещения в комментариях — правда");
 static_assert(alignof(MobDef) == 4);

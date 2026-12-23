@@ -125,6 +125,24 @@ def mob_faction(r, i, fac_index):
     return fac_index[tok]
 
 
+# ширина маски перков и числа атрибутов листа — их сверяет static_assert в body_sheet.h
+MOB_ATTRS = 8
+MOB_PERK_WORDS = 12
+
+
+def mob_perks(r, i, perk_index):
+    """Перки вида — строки perks.csv по имени через `|` (решение 94); номера выводит генератор."""
+    words = [0] * MOB_PERK_WORDS
+    for tok in (r.get("perks") or "").split("|"):
+        tok = tok.strip()
+        if not tok:
+            continue
+        if tok not in perk_index:
+            die("row %d (%s): perk %r is not an id in data/perks.csv" % (i, r["id"], tok))
+        words[perk_index[tok] // 32] |= 1 << (perk_index[tok] % 32)
+    return ", ".join("0x%Xu" % w if w else "0" for w in words)
+
+
 def cpp_string(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
@@ -150,6 +168,16 @@ def main():
     fac_csv = os.path.join(os.path.dirname(CSV_PATH), "factions.csv")
     with open(fac_csv, encoding="utf-8", newline="") as fh:
         fac_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
+    attr_csv = os.path.join(os.path.dirname(CSV_PATH), "attributes.csv")
+    with open(attr_csv, encoding="utf-8", newline="") as fh:
+        attr_ids = [r["id"].strip() for r in csv.DictReader(fh)]
+    if len(attr_ids) != MOB_ATTRS or any(a not in rows[0] for a in attr_ids):
+        die("data/mobs.csv must carry one column per row of data/attributes.csv: %s" % attr_ids)
+    perk_csv = os.path.join(os.path.dirname(CSV_PATH), "perks.csv")
+    with open(perk_csv, encoding="utf-8", newline="") as fh:
+        perk_index = {r["id"].strip(): i for i, r in enumerate(csv.DictReader(fh))}
+    if len(perk_index) > 32 * MOB_PERK_WORDS:
+        die("perks.csv has %d rows, the perk mask holds %d" % (len(perk_index), 32 * MOB_PERK_WORDS))
     action_index = action_rows.load()
     if "actions" not in rows[0]:
         die("data/mobs.csv has no 'actions' column — the mob would know no action")
@@ -205,7 +233,9 @@ def main():
              {value}, {massx10}, {loot},
              {{{acts}}},
              {sight_m}, {fov_deg}, {hearing_e3}, {vis_e3},
-             {width_mm}, {height_mm}, {proj_prop}, {dark_pct}, {climb_pct}, {faction} }},"""
+             {width_mm}, {height_mm}, {proj_prop}, {dark_pct}, {climb_pct}, {faction},
+             {{{attr}}},
+             {{{perks}}} }},"""
             .format(
                 idx=i, rid=r["id"],
                 flags=" | ".join(flags) if flags else "0u",
@@ -253,7 +283,9 @@ def main():
                 proj_prop=mob_proj(r, i, prop_index),
                 dark_pct=fixed(r.get("dark_pct") or "", 1, "dark_pct", i, 0, 100),
                 climb_pct=fixed(r.get("climb_pct") or "", 1, "climb_pct", i, 0, 255),
-                faction=mob_faction(r, i, fac_index)))
+                faction=mob_faction(r, i, fac_index),
+                attr=", ".join(str(fixed(r.get(a) or "", 1, a, i, 0, 255)) for a in attr_ids),
+                perks=mob_perks(r, i, perk_index)))
         names.append("    %s," % cpp_string(r["name_ru"]))
         # Latin console token: the CSV id lowercased. ASCII by construction (the
         # id column doubles as the enumerator map key), so a console can match it

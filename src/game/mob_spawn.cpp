@@ -1,5 +1,6 @@
 #include "game/mob_spawn.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <numeric>
 #include <vector>
@@ -12,6 +13,7 @@
 #include "game/appearance.h"
 #include "game/body_mesh_table.h"
 #include "game/body_pose.h"
+#include "game/body_sheet.h"
 #include "game/brain.h"
 #include "game/combat.h"
 #include "game/condition_body.h"
@@ -103,12 +105,15 @@ vec3 place_foot(const World& world, Place at) {
     return vec3{m[0], m[1], m[2]};
 }
 
-// ноль атрибута даёт множитель 1 каждому закону матрицы: сила твари — числа её строки
-RpgStats born_sheet(const MobDef& def) {
-    RpgStats r;
-    r.level = def.tier;
-    for (std::uint8_t& a : r.attr) a = 0;
-    return r;
+MobRef born_sheet(MobKind kind, const MobDef& def) {
+    MobRef m{static_cast<std::uint8_t>(kind), 0, RpgStats{}};
+    m.rpg.level = def.tier;
+    std::copy_n(def.attr, kAttrCount, m.rpg.attr);
+    std::copy_n(def.perks, kPerkWords, m.rpg.perks);
+    const BodyBase base = body_base(def);
+    m.hp = static_cast<std::int16_t>(max_hp(m.rpg, base));
+    m.rpg.psi = max_psi(m.rpg, base);
+    return m;
 }
 
 // headHash — на голову: общий хеш стаи дал бы всей комнате один цвет и один такт удара
@@ -138,8 +143,7 @@ Entity emplace_mob(Registry& reg, LayerId layer, MobKind kind,
     }
 
     reg.emplace<Mass>(e, Mass{static_cast<float>(def.massG) * 0.001f});
-    reg.emplace<MobRef>(e, MobRef{static_cast<std::uint8_t>(kind),
-                                  static_cast<std::int16_t>(def.hp), born_sheet(def)});
+    reg.emplace<MobRef>(e, born_sheet(kind, def));
     loot_request(reg, e, headHash);
     Acting act{};
     const std::uint32_t staggerMs = headHash % (def.attackCdMs + 1u);
