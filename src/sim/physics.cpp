@@ -428,14 +428,6 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                     const float damp = frac * kWaterDrag * h;
                     vel.v = vel.v * (damp < 1.0f ? 1.0f - damp : 0.0f);
                 }
-
-                if (auto* j = reg.try_get<Jump>(e)) {
-                    if (j->wants_jump && g->grounded && std::isfinite(j->impulse)) {
-                        vel.v += up * j->impulse;
-                        g->grounded = false;
-                    }
-                    j->wants_jump = false;
-                }
             }
 
             const float kg =
@@ -483,6 +475,12 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                     const vec3 along = vel.v - tan;
                     motor_push(tan, m->want - up * dot(m->want, up), m->accel * touch, h);
                     vel.v = along + tan;
+                }
+                const float lift = dot(m->want, up);
+                const float rising = dot(vel.v, up);
+                if (g != nullptr && g->grounded && lift > 0.0f && lift > rising) {
+                    vel.v += up * (lift - rising);
+                    g->grounded = false;
                 }
             }
 

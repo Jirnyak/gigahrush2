@@ -166,9 +166,9 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
                     ++out.byRank[rank];
                     continue;
                 }
-                if (vec_axis(s.target.dir, gf.axis) * static_cast<float>(gf.upSign) > 0.0f) {
-                    if (Jump* j = reg.try_get<Jump>(e)) j->wants_jump = true;
-                }
+                const float upSign = static_cast<float>(gf.upSign);
+                if (vec_axis(s.target.dir, gf.axis) * upSign > 0.0f)
+                    vec_axis(motor.want, gf.axis) = upSign * speed;
             }
             const vec3 d = steer_tangent(gf, s.target.dir.x, s.target.dir.y,
                                          s.target.dir.z);
@@ -187,7 +187,7 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
                 continue;
             }
             watch(e, tr.pos, kNoRoom, s.rank, speed);
-            motor.want = unit * speed;
+            motor.want += unit * speed;
             ask_drive(e, speed);
             ++out.led;
             ++out.byRank[rank];

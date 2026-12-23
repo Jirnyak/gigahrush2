@@ -52,13 +52,6 @@ struct GravityAffected {
     bool grounded = false;
 };
 
-// Jump parameters + request. Set `wants_jump` from input; the physics system
-// consumes it when grounded and applies `impulse` along -gravity.
-struct Jump {
-    float impulse = 5.0f;
-    bool wants_jump = false;
-};
-
 struct Climb {
     // Н — сила ног против веса
     float legs = 0.0f;
@@ -262,7 +255,6 @@ GIGA_ROW(giga::Mass);
 GIGA_ROW(giga::Impact);
 GIGA_ROW(giga::Motor);
 GIGA_ROW(giga::GravityAffected);
-GIGA_ROW(giga::Jump);
 GIGA_ROW(giga::Climb);
 GIGA_ROW(giga::Camera);
 GIGA_ROW(giga::Look);
