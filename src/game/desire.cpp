@@ -285,6 +285,7 @@ DesireTalk desire_talk(const DesireCtx& c) {
     Inventory to = pool.inventory(c.customer);
     const std::uint64_t skip =
         hand_over_skip(from, c.reg->try_get<const Equipped>(c.executor), out.target);
+    const std::int64_t held = inventory_value(from);
     if (inventory_move(from, to, out.target, d->what.amount, skip) != d->what.amount) {
         out.outcome = DesireOutcome::NotGiven;
         return out;
@@ -294,10 +295,10 @@ DesireTalk desire_talk(const DesireCtx& c) {
     const Transform* tf = c.reg->try_get<const Transform>(c.executor);
     deed_publish(*c.bus, d->what, c.executor, tf != nullptr ? tf->pos : vec3{}, c.tick, out.xp,
                  kFactKnown);
-    const std::int64_t unitVal = item_def(out.target).value > 0 ? item_def(out.target).value : 0;
+    // долг — цена отданного, а не строки: початая вещь стоит свой остаток
+    const std::int64_t given = held - inventory_value(from);
     const std::int64_t totalDebt =
-        unitVal * static_cast<std::int64_t>(d->what.amount) +
-        static_cast<std::int64_t>(kQuestTable[d->quest].bonusValue);
+        (given > 0 ? given : 0) + static_cast<std::int64_t>(kQuestTable[d->quest].bonusValue);
     constexpr std::int64_t kMaxDebt =
         static_cast<std::int64_t>(std::numeric_limits<std::uint32_t>::max());
     d->debt = static_cast<std::uint32_t>(totalDebt > kMaxDebt ? kMaxDebt : totalDebt);

@@ -36,6 +36,12 @@ inline std::uint16_t charge_of(ItemId id, std::uint16_t raw) {
 
 inline std::uint16_t charge_of(const ItemSlot& s) { return charge_of(s.item, s.charge); }
 
+// Нетронутая вещь лежит словом «новая», а не числом: предел строки сменят — число соврало бы
+inline std::uint16_t charge_raw(ItemId id, std::uint16_t have) {
+    const std::uint16_t born = item_charge_capacity(id) ? std::uint16_t{0} : item_charge_max(id);
+    return have == born ? kChargeNew : have;
+}
+
 inline bool item_serves(const ItemSlot& s) {
     return item_valid(s.item) && s.count != 0 &&
            (item_charge_max(s.item) == 0 || charge_of(s) > 0);
@@ -49,7 +55,14 @@ inline std::uint8_t wear255(ItemId id, std::uint16_t raw) {
 }
 
 inline std::int64_t worn_value(ItemId id, std::uint16_t raw, std::int64_t face) {
-    return face * wear255(id, raw) / 255;
+    const std::int64_t full = item_charge_max(id);
+    if (full == 0) return face;
+    const std::int64_t have = charge_of(id, raw);
+    const ItemId unit = item_charge_fill(id);
+    if (!item_valid(unit)) return face * have / full;
+    const std::int64_t gives = item_charge_max(unit) > 0 ? item_charge_max(unit) : 1;
+    const std::int64_t lack = (full - have) * item_def(unit).value / gives;
+    return lack < face ? face - lack : 0;
 }
 
 // Заряд стопки — заряд верхней: целые уходят первыми, поэтому часть клетки его не уносит
@@ -72,7 +85,7 @@ inline std::uint16_t stack_pour(ItemSlot& from, ItemSlot& to) {
     if (to.count == 0) {
         const std::uint16_t k = cap < from.count ? cap : from.count;
         to = stack_part(from, k);
-        to.charge = charge_of(to);
+        to.charge = charge_raw(to.item, charge_of(to));
         stack_drop(from, k);
         return k;
     }
@@ -92,7 +105,7 @@ inline std::uint16_t stack_pour(ItemSlot& from, ItemSlot& to) {
         if (to.count >= cap) return k;
         ++to.count;
     }
-    to.charge = static_cast<std::uint16_t>(sum > full ? sum - full : sum);
+    to.charge = charge_raw(to.item, static_cast<std::uint16_t>(sum > full ? sum - full : sum));
     from = ItemSlot{};
     return ++k;
 }
@@ -105,12 +118,12 @@ inline std::uint16_t stack_spend(ItemSlot& s, std::uint16_t x) {
     s.charge = static_cast<std::uint16_t>(top - spent);
     if (s.charge == 0 && !item_valid(item_charge_fill(s.item))) {
         stack_drop(s, 1);
-        if (s.count != 0) s.charge = item_charge_max(s.item);
+        if (s.count != 0) s.charge = kChargeNew;
     }
     return spent;
 }
 
-// Початая уходит первой: какую бы клетку ни назвали, тратится та, где заряда меньше
+// Не названная клетка, а початая: иначе в сумке копились бы надкушенные вещи
 inline ItemSlot* stack_open(Inventory& bag, ItemId item) {
     ItemSlot* best = nullptr;
     for (ItemSlot& s : bag.slots)
