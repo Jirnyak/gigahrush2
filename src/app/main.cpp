@@ -572,7 +572,6 @@ int main(int argc, char** argv) {
     std::vector<std::string> consoleLog;
     std::vector<std::string> consoleHistory;
     int consoleHistPos = -1;
-    int pendingTeleport = game::ConsoleContext::kNoRequest;
     game::FastTravelState& fastTravel = core.tower.fastTravel;
 
     giga::app::SaveBridgeCtx saveCtx{
@@ -662,7 +661,6 @@ int main(int argc, char** argv) {
         .reincarnateWanted = reincarnateWanted,
         .runStartAutosaveWanted = runStartAutosaveWanted,
         .pauseMenuReturnWanted = pauseMenuReturnWanted,
-        .pendingTeleport = pendingTeleport,
         .saveLine = saveLine,
         .saveLineCap = sizeof saveLine,
         .deedNote = deedNote,
@@ -1571,7 +1569,6 @@ int main(int argc, char** argv) {
                 .deedNote = deedNote,
                 .deedNoteAt = deedNoteAt,
                 .saveLine = saveLine,
-                .pendingTeleport = pendingTeleport,
                 .useItemWanted = useItemWanted,
                 .pendingCraftReq = pendingCraftReq,
                 .pendingBarter = pendingBarter,

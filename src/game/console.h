@@ -41,8 +41,6 @@ constexpr std::uint32_t request_bit(ConsoleRequest r) {
 }
 
 struct ConsoleContext {
-    static constexpr int kNoRequest = 0x7fffffff;
-
     const CondView* cond = nullptr;
     Registry* ecs = nullptr;
     NpcPool* pool = nullptr;
@@ -55,9 +53,6 @@ struct ConsoleContext {
     EventBus* bus = nullptr;
 
     bool* godWanted = nullptr;
-
-
-    int requestFloor = kNoRequest;
 
     bool propsChanged = false;
 

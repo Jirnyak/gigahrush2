@@ -154,7 +154,6 @@ struct SaveBridgeCtx {
     bool& reincarnateWanted;
     bool& runStartAutosaveWanted;
     bool& pauseMenuReturnWanted;
-    int& pendingTeleport;
 
     char* saveLine = nullptr;
     std::size_t saveLineCap = 0;

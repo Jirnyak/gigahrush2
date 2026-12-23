@@ -132,7 +132,6 @@ struct GameUiDispatchCtx {
     std::uint64_t deedNoteAt = 0;
     const char* saveLine = nullptr;
 
-    int& pendingTeleport;
     game::ItemId& useItemWanted;
     CraftUiRequest& pendingCraftReq;
     BarterUiPending& pendingBarter;

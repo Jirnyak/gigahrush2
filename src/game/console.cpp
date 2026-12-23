@@ -19,7 +19,6 @@
 #include "game/save.h"
 #include "game/embody.h"
 #include "game/floor_crates.h"
-#include "game/floor_registry.h"
 #include "game/floor_kind.h"
 #include "game/condition.h"
 #include "game/look.h"
@@ -266,58 +265,6 @@ bool cmd_noclip(ConsoleContext& ctx, int, const char* const*, char* out,
         ctx.ecs->remove<NoClip>(ctx.player);
     put(out, cap, on ? "noclip ON (fly)" : "noclip OFF (walk)");
     return true;
-}
-
-bool cmd_teleport(ConsoleContext& ctx, int argc, const char* const* argv,
-                  char* out, std::size_t cap) {
-    if (argc < 2) {
-        put(out, cap, "usage: teleport <floor> — Tab lists registered floors");
-        return false;
-    }
-    if (!ctx.floors) {
-        put(out, cap, "teleport: no floor registry wired");
-        return false;
-    }
-    char* end = nullptr;
-    const long f = std::strtol(argv[1], &end, 10);
-    if (end == argv[1] || (end && *end)) {
-        if (out && cap)
-            std::snprintf(out, cap, "teleport: '%s' is not a floor number", argv[1]);
-        return false;
-    }
-    const int floor = static_cast<int>(f);
-    if (ctx.floors->module_at(floor) == kInvalidModule) {
-        if (out && cap)
-            std::snprintf(out, cap,
-                          "teleport: floor %d is not registered — Tab lists them",
-                          floor);
-        return false;
-    }
-    if (floor == ctx.currentFloor) {
-        put(out, cap, "teleport: already there");
-        return true;
-    }
-    // A REQUEST, not a mutation: the app rides the streamer at its safe point
-    // in the frame ([console.h] client proposes, server disposes).
-    ctx.requestFloor = floor;
-    if (out && cap) std::snprintf(out, cap, "teleporting to floor %d...", floor);
-    return true;
-}
-
-std::uint32_t complete_teleport(const ConsoleContext& ctx, int argIndex,
-                                const char* prefix, const char** out,
-                                std::uint32_t cap) {
-    if (argIndex != 1 || !ctx.floors) return 0;
-    static char scratch[kFloorSlots][8];
-    std::uint32_t n = 0;
-    for (int f = kMinFloor; f <= kMaxFloor && n < cap && n < kFloorSlots; ++f) {
-        if (ctx.floors->module_at(f) == kInvalidModule) continue;
-        std::snprintf(scratch[n], sizeof scratch[n], "%d", f);
-        if (!text_starts(scratch[n], prefix)) continue;
-        out[n] = scratch[n];
-        ++n;
-    }
-    return n;
 }
 
 struct RequestRow {
@@ -1536,11 +1483,6 @@ bool console_register_defaults(Console& con) {
                    nullptr});
     ok &= con.add({"noclip", "noclip", "toggle fly-through-walls", cmd_noclip,
                    nullptr});
-    ok &= con.add({"teleport", "teleport <floor>",
-                   "jump to any registered floor", cmd_teleport,
-                   complete_teleport});
-    ok &= con.add({"tp", "tp <floor>", "alias of teleport", cmd_teleport,
-                   complete_teleport});
 
     ok &= con.add({"carve", "carve <joules>",
                    "release a strike of this energy ahead of the camera",

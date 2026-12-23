@@ -2072,11 +2072,6 @@ void draw_game_ui_dispatch(GameUiDispatchCtx& ctx) {
 
     draw_inventory_modal(ctx);
 
-    if (ctx.consoleCtx.requestFloor != game::ConsoleContext::kNoRequest) {
-        ctx.pendingTeleport = ctx.consoleCtx.requestFloor;
-        ctx.consoleCtx.requestFloor = game::ConsoleContext::kNoRequest;
-    }
-
     draw_craft_modal(ctx);
     draw_journal_modal(ctx);
     draw_elevator_modal(ctx);

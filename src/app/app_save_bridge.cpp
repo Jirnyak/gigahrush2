@@ -24,7 +24,6 @@
 #include "game/core.h"
 #include "game/barter.h"
 #include "game/combat.h"
-#include "game/console.h"
 #include "game/conversation.h"
 #include "game/damage.h"
 #include "game/effect.h"
@@ -198,7 +197,6 @@ void clear_transient_ui_and_world(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.throwWanted = false;
     ctx.saveWanted = false;
     lift.rideAutosaveArmed = false;
-    ctx.pendingTeleport = game::ConsoleContext::kNoRequest;
     if (ctx.deedNote && ctx.deedNoteCap > 0) ctx.deedNote[0] = '\0';
     ctx.deedNoteAt = 0;
     ctx.deedBody = entt::null;
@@ -869,16 +867,6 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
         !ctx.reg.any_of<game::Dead, game::Corpse>(ctx.player)) {
         ctx.runStartAutosaveWanted = false;
         (void)save_run_now(ctx, lift, AutosaveReason::RunStart);
-    }
-    if (ctx.pendingTeleport != game::ConsoleContext::kNoRequest) {
-        const int dst = ctx.pendingTeleport;
-        ctx.pendingTeleport = game::ConsoleContext::kNoRequest;
-        (void)start_lift_ride(ctx, dst, -1);
-        if (ctx.shotPath && ctx.reg.valid(ctx.player)) {
-            if (ctx.hasCustomPos)
-                ctx.reg.get<Transform>(ctx.player).pos = ctx.customPos;
-            if (ctx.hasCustomAng) apply_custom_look(ctx);
-        }
     }
 }
 
