@@ -20,6 +20,8 @@ struct RecordBirth {
     std::uint8_t sex = SexUnset;
     std::uint16_t heightMm = 0;
     std::uint32_t look = 0;
+    // строка пары «голова × причёска», 0 — бросает дверь рождения
+    std::uint8_t hair = 0;
     std::uint16_t faction = 0;
     BrainId brain = kBrainDraw;
     // общий бросок мозга и причёски; номер записи к нему подмешивает дверь рождения

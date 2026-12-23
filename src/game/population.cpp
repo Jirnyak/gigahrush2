@@ -168,7 +168,9 @@ void birth_record(NpcPool& pool, NpcId id, const RecordBirth& b) {
     pool.set_faction(id, b.faction);
     pool.brain(id) =
         b.brain != kBrainDraw ? b.brain : draw_brain(b.faction, b.floor, b.roll);
-    pool.hair(id) = draw_hair(b.sex, b.faction, b.age, 0, hash3(id, b.roll, kSaltHair));
+    pool.hair(id) = b.hair != 0 ? b.hair
+                                : draw_hair(b.sex, b.faction, b.age, 0,
+                                            hash3(id, b.roll, kSaltHair));
     RpgStats& sheet = pool.rpg(id);
     sheet = b.sheet;
     for (PerkId p = 0; p < kPerkCount; ++p)

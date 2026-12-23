@@ -1097,6 +1097,7 @@ std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
         b.heightMm = height_for_age(p.personaAge, hash_u32(id));
         b.look = id;
         b.faction = p.personaFaction;
+        b.hair = p.personaHair;
         b.brain = p.personaBrain;
         b.name = p.personaName;
         b.surname = p.personaSurname;

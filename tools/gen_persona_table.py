@@ -8,7 +8,8 @@
 
 Столбцы — то, что берёт дверь рождения записи (`RecordBirth`): `id`; `name_ru`,
 `surname_ru` — имя и фамилия, как их видит игрок; `sex` — male | female; `age` — лет,
-1..255; `floor` — номер этажа из floors.csv; `faction` — id строки factions.csv;
+1..255; `hair` — «голова/причёска», пара looks.csv силуэта этого пола, пусто — жребий
+двери рождения; `floor` — номер этажа из floors.csv; `faction` — id строки factions.csv;
 `brain` — id строки brains.csv; лист — `level` (1..kRpgLevelCap) и восемь атрибутов
 столбцами с именами `Attr` из rpg.h в нижнем регистре (kAttrBase..kRpgAttributeCap);
 `perks` — имена строк perks.csv через `|`; `bag` — сумка `предмет:число|…`, имена строк
@@ -26,7 +27,8 @@ items.csv; `account` — счёт в рублях, 0..2^31-1; `note`. Пуста
 сумке не больше kInvCols × kInvRows; предмет дважды, число вне 1..65535 — отказ.
 
 Прочие отказы: дубль или не-идентификатор `id`; пустое имя; форма имени длиннее столбца
-имени пула; неизвестный пол, этаж, фракция или мозг; возраст вне 1..255.
+имени пула; неизвестный пол, этаж, фракция или мозг; возраст вне 1..255;
+пара `hair`, которой у силуэта этого пола нет.
 
     python tools/gen_persona_table.py
 """
@@ -38,10 +40,12 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cond_rows  # noqa: E402
+import look_rows  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(REPO, "data", "personas.csv")
 FLOORS_CSV = os.path.join(REPO, "data", "floors.csv")
+SILS_CSV = os.path.join(REPO, "data", "silhouettes.csv")
 FACTIONS_CSV = os.path.join(REPO, "data", "factions.csv")
 BRAINS_CSV = os.path.join(REPO, "data", "brains.csv")
 PERKS_CSV = os.path.join(REPO, "data", "perks.csv")
@@ -51,7 +55,8 @@ RPG_H = os.path.join(REPO, "src", "game", "rpg.h")
 INVENTORY_H = os.path.join(REPO, "src", "game", "inventory.h")
 OUT_H = os.path.join(REPO, "src", "game", "persona_table.h")
 
-HEAD = ["id", "name_ru", "surname_ru", "sex", "age", "floor", "faction", "brain", "level"]
+HEAD = ["id", "name_ru", "surname_ru", "sex", "age", "hair", "floor", "faction", "brain",
+        "level"]
 TAIL = ["perks", "bag", "account", "note"]
 ACCOUNT_MAX = 2**31 - 1
 
@@ -121,6 +126,11 @@ def main():
         items = {(r["id"] or "").strip(): (i + 1, int(r["stack_max"]))
                  for i, r in enumerate(csv.DictReader(fh))}
 
+    with open(SILS_CSV, encoding="utf-8", newline="") as fh:
+        sils = {r["sex"].strip(): r["silhouette"].strip() for r in csv.DictReader(fh)
+                if r["form"].strip() == "humanoid"}
+    layers = look_rows.layer_numbers()
+
     cols = HEAD + attrs + TAIL
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
@@ -153,6 +163,16 @@ def main():
         age = (r["age"] or "").strip()
         if not age.isdigit() or not (1 <= int(age) <= 255):
             die("%s: age %r is not an integer in [1..255]" % (rid, age))
+        look = (r["hair"] or "").strip()
+        hair = 0
+        if look:
+            sil = sils.get(sex[0], "")
+            head, _, style = look.partition("/")
+            hair = layers.get(("hair", sil, head, style), 0)
+            if not hair:
+                known = sorted("%s/%s" % k[2:] for k in layers if k[:2] == ("hair", sil))
+                die("%s: hair %r is not a head/hairstyle pair of %s in looks.csv — known: %s"
+                    % (rid, look, sil, ", ".join(known)))
         fl = (r["floor"] or "").strip()
         try:
             floor = int(fl)
@@ -223,7 +243,7 @@ def main():
 
         account = int_cell(rid, "account", (r["account"] or "").strip(), 0, ACCOUNT_MAX, 0)
         note = (r["note"] or "").strip()
-        out.append((rid, names[0], names[1], sexes[sex], int(age), floor, factions[fac],
+        out.append((rid, names[0], names[1], sexes[sex], int(age), hair, floor, factions[fac],
                     brains[brain], level, sheet, mask, bag, account, note))
 
     L = []
@@ -255,6 +275,7 @@ def main():
     L.append("    std::uint16_t personaBrain;")
     L.append("    std::uint8_t personaSex;")
     L.append("    std::uint8_t personaAge;")
+    L.append("    std::uint8_t personaHair;")
     L.append("    std::uint8_t personaLevel;")
     L.append("    std::uint8_t personaAttr[%d];" % len(attrs))
     L.append("    std::uint8_t personaBagCount;")
@@ -263,13 +284,13 @@ def main():
     L.append("inline constexpr std::size_t kPersonaCount = %d;" % len(out))
     L.append("inline constexpr std::uint32_t kPersonaPrint = 0x%08Xu;" % print_hash)
     L.append("inline constexpr std::array<PersonaRow, kPersonaCount> kPersonaTable = {{")
-    for (rid, name, surname, sex, age, floor, fac, brain, level, sheet, mask, bag, account,
+    for (rid, name, surname, sex, age, hair, floor, fac, brain, level, sheet, mask, bag, account,
          note) in out:
         perk_cpp = ", ".join("0x%08Xu" % w for w in mask)
         bag_cpp = ", ".join("{%d, %d}" % b for b in bag) if bag else "{0, 0}"
-        L.append("    {%s, %s, {%s}, {%s}, %d, %d, %d, %d, %d, %d, %d, {%s}, %d},  // %s%s"
+        L.append("    {%s, %s, {%s}, {%s}, %d, %d, %d, %d, %d, %d, %d, %d, {%s}, %d},  // %s%s"
                  % (cpp_string(name), cpp_string(surname), perk_cpp, bag_cpp, account, floor,
-                    fac, brain, sex, age, level, ", ".join(str(v) for v in sheet), len(bag),
+                    fac, brain, sex, age, hair, level, ", ".join(str(v) for v in sheet), len(bag),
                     rid, (": " + note) if note else ""))
     L.append("}};")
     L.append("inline constexpr std::array<const char*, kPersonaCount> kPersonaIds = {{")
