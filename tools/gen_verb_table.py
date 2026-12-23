@@ -53,8 +53,9 @@ STEERS = ["none", "to_zone", "away", "pursue"]
 # deal — стол сделки («отдать», «торговать»), session — сеанс программы («сыграть»),
 # perk — выдача перка («дать перк»). Двери деяния тика исполняет строка тика brains по заявке
 # тела: wear — надеть вещь сумки в гнездо тела; serve — начать утоление нужды у места или вещью
-# сумки. Словарь закрыт: новое значение — словом владельца.
-DOORS = ["none", "anomaly", "deal", "session", "perk", "wear", "serve"]
+# сумки; reload — дозарядить ствол в руке до полного. Словарь закрыт: новое значение — словом
+# владельца.
+DOORS = ["none", "anomaly", "deal", "session", "perk", "wear", "serve", "reload"]
 WORLD_DOORS = ["none", "anomaly"]
 BODY_DOORS = ["deal", "session", "perk"]
 

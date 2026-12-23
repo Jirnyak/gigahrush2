@@ -55,7 +55,7 @@ kPainDb                      # мозг: resident
 BrainBag                     # мозг: resident
 BrainGo                      # мозг: resident
 BrainGoing                   # мозг: beast,resident
-BrainHand                    # мозг: resident
+BrainHand                    # мозг: input,resident
 BrainLane                    # мозг: resident
 Lane                         # мозг: resident
 WordLeg                      # мозг: beast,resident
@@ -64,7 +64,7 @@ brain_aimed                  # мозг: beast,resident
 brain_bag                    # мозг: resident
 brain_go                     # мозг: beast,input,resident
 brain_going                  # мозг: beast,resident
-brain_hand                   # мозг: resident
+brain_hand                   # мозг: input,resident
 brain_hands                  # мозг: input,resident
 brain_lane                   # мозг: resident
 brain_looking                # мозг: resident
@@ -76,6 +76,7 @@ brain_zone_reach             # мозг: beast,resident
 brain_zone_serve             # мозг: resident
 brain_zone_stroll            # мозг: beast,resident
 deed_serve                   # мозг: resident
+deed_reload                  # мозг: input,resident
 deed_wear                    # мозг: resident
 go_along                     # мозг: resident
 go_away                      # мозг: resident
@@ -97,7 +98,7 @@ container_row                # padic
 EquipSlot                    # мозг: resident
 
 # --- game/equip.h
-HandVerb                     # мозг: resident
+HandVerb                     # мозг: input,resident
 hand_slot                    # мозг: resident
 kTorsoSlot                   # мозг: resident
 

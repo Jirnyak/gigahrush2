@@ -132,7 +132,8 @@ BrainBag brain_bag(const BrainCtx& c, const BrainSelf& s, int slot) {
     const ItemSlot& sl = inv.slots[slot];
     bag.item = sl.item;
     bag.count = sl.count;
-    bag.loaded = gun_loaded(inv, sl.item);
+    if (ranged_for_item(sl.item) != nullptr && !ranged_is_thrown(sl.item))
+        bag.loaded = charge_of(sl) > 0 || inventory_count(inv, item_charge_fill(sl.item)) > 0;
     bag.hurts = item_hurts(sl.item);
     if (const Equipped* eq = c.reg.try_get<const Equipped>(s.e))
         for (std::size_t r = 0; r < kEquipSlotCount; ++r)
@@ -152,11 +153,14 @@ BrainHand brain_hand(const BrainCtx& c, const BrainSelf& s, bool right) {
     }
     h.verb = hand_verb(h.item);
     if (h.verb == HandVerb::Shoot) {
-        h.loaded = gun_loaded(inv, h.item);
+        h.charge = charge_of(inv.slots[h.cell]);
+        h.magazine = item_charge_max(h.item);
+        h.spare = inventory_count(inv, item_charge_fill(h.item)) > 0;
         const Acting* act = reg.try_get<const Acting>(s.e);
-        h.reloading = act != nullptr &&
-                      acting_what(*act, right ? ActSlot::HandR : ActSlot::HandL, c.tick) ==
-                          kActReload;
+        const ActSlot hs = right ? ActSlot::HandR : ActSlot::HandL;
+        // открыто, а не занято: в тик контакта рука уже свободна, а патроны ещё не легли
+        h.busy = act != nullptr && act_open(act_slot(*act, hs), c.tick);
+        h.reloading = act != nullptr && acting_what(*act, hs, c.tick) == kActReload;
     } else if (h.verb == HandVerb::Swing) {
         h.reach = melee_reach(hand_melee(&inv, eq, right));
     }

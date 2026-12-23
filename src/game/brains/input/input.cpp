@@ -26,7 +26,17 @@ void input_think(BrainCtx& c, BrainSelf& s) {
         (has_button(cmd.buttons, Button::HandR) ? 2u : 0u) |
         (has_button(cmd.buttons, Button::ThrowBag) ? 4u : 0u));
     if (hands != 0) brain_hands(c, s, hands);
-    if (cmd.act.verb < kVerbCount) claim_act(s.claim, cmd.act);
+    if (cmd.act.verb < kVerbCount) {
+        claim_act(s.claim, cmd.act);
+    } else if (!brain_serving(c, s)) {
+        for (int h = 0; h < 2; ++h) {
+            const BrainHand hand = brain_hand(c, s, h == 1);
+            if (hand.verb != HandVerb::Shoot || hand.busy || hand.charge != 0 || !hand.spare)
+                continue;
+            claim_act(s.claim, deed_reload(h == 1));
+            break;
+        }
+    }
 
     if (!(dot(cmd.wish, cmd.wish) > kWishMin2)) {
         brain_go(c, s, SteerRank::Walk, go_hold());

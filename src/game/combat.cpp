@@ -1346,27 +1346,22 @@ std::uint32_t equip_forget_step(Registry& reg, const NpcPool& pool) {
     return bodies;
 }
 
-static bool ammo_for(const Inventory& inv, const RangedDef& def) {
-    return item_valid(def.ammo) && inventory_count(inv, def.ammo) > 0;
-}
-
-static int gun_slot_of(const Inventory& inv, ItemId gun) {
-    if (gun == kInvalidItem) return -1;
-    int any = -1;
-    for (int i = 0; i < kInvSlots; ++i) {
-        const ItemSlot& s = inv.slots[i];
-        if (s.item != gun || s.count == 0) continue;
-        if (charge_of(s) > 0) return i;
-        if (any < 0) any = i;
-    }
-    return any;
-}
-
-bool gun_loaded(const Inventory& inv, ItemId gun) {
-    const RangedDef* def = ranged_for_item(gun);
-    if (def == nullptr || ranged_is_thrown(gun)) return false;
-    const int at = gun_slot_of(inv, gun);
-    return (at >= 0 && charge_of(inv.slots[at]) > 0) || ammo_for(inv, *def);
+bool reload(Registry& reg, NpcPool& pool, Entity e, NpcId id, const Deed& deed,
+            std::uint64_t tick) {
+    const EquipSlot slot = static_cast<EquipSlot>(deed.slot);
+    if (!pool.valid(id) || !equip_slot_valid(slot) || !hand_accepts(slot)) return false;
+    const Equipped* eq = reg.try_get<const Equipped>(e);
+    if (eq == nullptr) return false;
+    Inventory& inv = pool.inventory(id);
+    const int cell = equipped_index(inv, *eq, slot);
+    if (cell < 0) return false;
+    ItemSlot& gs = inv.slots[cell];
+    const RangedDef* def = ranged_for_item(gs.item);
+    if (def == nullptr || ranged_is_thrown(gs.item)) return false;
+    return act_start(reg.get_or_emplace<Acting>(e), kActReload,
+                     ActCarrier{.windupMs = def->reloadMs, .item = gs.item,
+                                .right = slot == hand_slot(true)},
+                     tick, ActPurse{.carrier = &gs, .bag = &inv});
 }
 
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, LayerId layer,
@@ -1436,11 +1431,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, L
             if (acting_busy(act, hs, tick)) continue;
 
             if (charge_of(gs) == 0) {
-                if (!act_start(act, kActReload,
-                               ActCarrier{.windupMs = def->reloadMs, .item = gun,
-                                          .right = hIdx == 1},
-                               tick, purse) &&
-                    noise != nullptr) {
+                if (noise != nullptr) {
                     const HandTrigger* ht = reg.try_get<const HandTrigger>(shooter);
                     const std::uint8_t bit = static_cast<std::uint8_t>(1u << hIdx);
                     if (ht != nullptr &&

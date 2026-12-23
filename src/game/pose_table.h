@@ -131,7 +131,7 @@ inline constexpr PoseDef kPoseTable[kPoseCount] = {
 };
 
 // Поза глагола — строка с его именем; порядок — data/verbs.csv.
-inline constexpr PoseId kVerbPose[29] = {
+inline constexpr PoseId kVerbPose[30] = {
     PoseId::Sleep,
     PoseId::Eat,
     PoseId::Drink,
@@ -161,6 +161,7 @@ inline constexpr PoseId kVerbPose[29] = {
     PoseId::GrantPerk,
     PoseId::Say,
     PoseId::Wear,
+    PoseId::Reload,
 };
 
 } // namespace giga::game

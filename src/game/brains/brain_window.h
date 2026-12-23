@@ -128,7 +128,10 @@ struct BrainHand {
     float reach = 0.0f;
     HandVerb verb = HandVerb::Swing;
     std::uint8_t cell = kBagNone;
-    bool loaded = false;
+    std::uint16_t charge = 0;
+    std::uint16_t magazine = 0;
+    bool spare = false;
+    bool busy = false;
     bool reloading = false;
 };
 
@@ -138,6 +141,14 @@ inline Deed deed_wear(std::uint8_t cell, EquipSlot slot) {
     if (cell != kBagNone) d.object = bag_ref(cell);
     d.verb = kVerbWear;
     d.slot = static_cast<std::uint8_t>(slot);
+    return d;
+}
+
+// Дозарядить ствол в руке до полного; пустой ствол — частный случай
+inline Deed deed_reload(bool right) {
+    Deed d;
+    d.verb = kVerbReload;
+    d.slot = static_cast<std::uint8_t>(hand_slot(right));
     return d;
 }
 

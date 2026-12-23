@@ -319,7 +319,8 @@ ConvStep conv_choose(ConvContext& ctx, ConvState& st, std::size_t option) {
         case VerbDoor::None:
         case VerbDoor::Anomaly:
         case VerbDoor::Wear:
-        case VerbDoor::Serve: break;
+        case VerbDoor::Serve:
+        case VerbDoor::Reload: break;
     }
     st.node = settle(ctx, picked->next, step.said);
     say_node(ctx, st);

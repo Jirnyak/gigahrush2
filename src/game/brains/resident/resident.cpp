@@ -252,7 +252,9 @@ void score_verbs(const Perception& p, float out[kVerbCount]) {
     }
 }
 
-bool gun_ready(const BrainHand& h) { return h.verb == HandVerb::Shoot && h.loaded; }
+bool gun_ready(const BrainHand& h) {
+    return h.verb == HandVerb::Shoot && (h.charge > 0 || h.spare);
+}
 
 bool bag_gun_ready(const BrainCtx& c, const BrainSelf& s) {
     bool loaded = false;
@@ -659,6 +661,22 @@ void fight_tactic(BrainCtx& c, BrainSelf& s, const FightSense& f) {
     fight_claim(c, s, go_hold(), f.meleeSockets);
 }
 
+// Окно руки рвёт окно тела: вне боя ствол дозаряжают, только когда тело не занято делом
+void reload(BrainCtx& c, BrainSelf& s) {
+    if (s.claim.act.verb < kVerbCount) return;
+    const VerbId verb = s.claim.what.verb;
+    const bool armed = verb < kVerbCount && (kVerbSteer[verb] == VerbSteer::Pursue ||
+                                             kVerbSteer[verb] == VerbSteer::Away);
+    if (!armed && brain_serving(c, s)) return;
+    for (int h = 0; h < 2; ++h) {
+        const BrainHand hand = brain_hand(c, s, h == 1);
+        if (hand.verb != HandVerb::Shoot || hand.busy || !hand.spare) continue;
+        if (armed ? hand.charge != 0 : hand.charge >= hand.magazine) continue;
+        claim_act(s.claim, deed_reload(h == 1));
+        return;
+    }
+}
+
 void fight(BrainCtx& c, BrainSelf& s) {
     const BrainSensed& sen = s.sensed;
     const VerbId verb = s.claim.what.verb;
@@ -677,7 +695,7 @@ void fight(BrainCtx& c, BrainSelf& s) {
     for (int h = 0; h < 2; ++h) {
         if (gun_ready(hand[h])) {
             f.gunSockets = static_cast<std::uint8_t>(f.gunSockets | (1u << h));
-            if (hand[h].reloading) {
+            if (hand[h].reloading || hand[h].charge == 0) {
                 f.reloading = true;
             } else {
                 f.readyGunSockets = static_cast<std::uint8_t>(f.readyGunSockets | (1u << h));
@@ -972,7 +990,10 @@ void resident_think(BrainCtx& c, BrainSelf& s) {
     sense(c, s);
     rethink(c, s);
     // Тик, в котором руки меняют вещь, бой пропускает: спуск решён по прежней руке
-    if (!equip(c, s)) fight(c, s);
+    if (!equip(c, s)) {
+        reload(c, s);
+        fight(c, s);
+    }
     patrol(c, s);
     errand(c, s);
     wander(c, s);

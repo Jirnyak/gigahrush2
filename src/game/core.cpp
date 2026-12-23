@@ -446,6 +446,8 @@ void claim_acted(Core& c, Entity e, NpcId id, Claim& claim) {
             f.seat.acted = act.verb;
             f.seat.refused = no;
         }
+    } else if (kVerbDoor[act.verb] == VerbDoor::Reload) {
+        (void)reload(f.reg, pool, e, id, act, tick_of(c));
     }
 }
 
