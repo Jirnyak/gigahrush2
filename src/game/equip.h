@@ -59,14 +59,10 @@ inline bool equip_holds(const Equipped& eq, std::size_t invSlot) {
 
 bool equip_to(const Inventory& inv, Equipped& eq, std::uint8_t slotIdx, EquipSlot slot);
 
-// Валидированное чтение руки: ItemId или kInvalidItem (решения нет /
-// индекс протух / предмет уже не hand-категории).
 ItemId equipped_hand(const Inventory& inv, const Equipped& eq, bool right);
 
 bool unequip_slot(Equipped& eq, EquipSlot slot);
 
-// Прочитать решение: индекс слота инвентаря или -1 (нет решения / индекс
-// протух — слот пуст либо предмет уже не того equip_slot).
 int equipped_index(const Inventory& inv, const Equipped& eq, EquipSlot slot);
 
 ItemId equipped_item(const Inventory& inv, const Equipped& eq, EquipSlot slot);

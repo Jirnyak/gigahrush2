@@ -295,7 +295,6 @@ DesireTalk desire_talk(const DesireCtx& c) {
     const Transform* tf = c.reg->try_get<const Transform>(c.executor);
     deed_publish(*c.bus, d->what, c.executor, tf != nullptr ? tf->pos : vec3{}, c.tick, out.xp,
                  kFactKnown);
-    // долг — цена отданного, а не строки: початая вещь стоит свой остаток
     const std::int64_t given = held - inventory_value(from);
     const std::int64_t totalDebt =
         (given > 0 ? given : 0) + static_cast<std::int64_t>(kQuestTable[d->quest].bonusValue);
