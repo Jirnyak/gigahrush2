@@ -148,7 +148,7 @@ void TriggerSystem::fire(const TriggerCtx& ctx, const TriggerRow& r, std::uint32
     f.duration = r.durationTicks;
     f.cell = cell;
     f.floor = ctx.floor;
-    (void)ctx.chron->plan(f);
+    ctx.chron->plan(f);
 }
 
 void TriggerSystem::save_journal(TriggerJournalEntry* out, std::size_t cap,

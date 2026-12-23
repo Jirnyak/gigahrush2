@@ -62,10 +62,10 @@ public:
                               const SpawnPoint* points, std::uint32_t count,
                               std::uint64_t tick);
 
-    std::uint32_t embody_arrivals(LevelStack& stack, const FloorRegistry& reg,
-                                  Registry& ecs, NpcPool& pool,
-                                  const FloorRooms& zones, int number,
-                                  std::uint64_t tick);
+    void embody_arrivals(LevelStack& stack, const FloorRegistry& reg,
+                         Registry& ecs, NpcPool& pool,
+                         const FloorRooms& zones, int number,
+                         std::uint64_t tick);
 
     void keep_only(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
                    NpcPool& pool, int activeNumber);

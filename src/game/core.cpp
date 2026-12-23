@@ -223,15 +223,11 @@ void step_deed_xp(Core& c) {
 }
 
 void step_witness(Core& c) {
-    FloorTally& t = c.floor.tally;
-    t.relations = {};
     if (c.floor.witnessHold) return;
-    const WitnessTick wt = witness_step(
+    witness_step(
         c.floor.reg, c.tower.pool, c.tower.factionRel, c.floor.bus, c.floor.rooms,
         c.tower.chron, c.floor.witnessed.data(), c.floor.witnessCursor, c.floor.layer,
         static_cast<std::int16_t>(c.floor.number), tick_of(c));
-    t.relations.kills = wt.witnessed;
-    t.relations.changes = wt.changes;
 }
 
 void step_supply(Core& c) {
@@ -303,8 +299,6 @@ void anomaly_pay_debt(Core& c, std::uint32_t seed) {
 
 void step_anomalies(Core& c) {
     ActiveFloor& f = c.floor;
-    AnomalyTally& t = f.tally.anomaly;
-    t = AnomalyTally{};
     World& w = world_of(c);
     anomaly_field_wipe(f, w);
     const Chronicle& ch = c.tower.chron;
@@ -320,10 +314,11 @@ void step_anomalies(Core& c) {
     f.anomalyGeometry.clear();
     f.anomalyMatter.clear();
     std::uint32_t seed = 0;
+    std::uint32_t running = 0;
     for (std::uint32_t i = 0; i < ch.plan_live(); ++i) {
         const Fact& r = *ch.plan_nth(i);
         if (!anomaly_runs_here(r, f.number, now)) continue;
-        if (t.running == 0) {
+        if (running == 0) {
             cl.field = w.get_or_create_anomaly().data().data();
             cl.cells = f.anomalyCells.data();
         }
@@ -345,11 +340,8 @@ void step_anomalies(Core& c) {
         a.locks = &lk;
         anomaly_module(r.what.object.id)(a);
         seed = a.seed ^ static_cast<std::uint32_t>(now);
-        t.rows |= std::uint32_t{1} << r.what.object.id;
-        ++t.running;
+        ++running;
     }
-    t.refused = cl.refused;
-    t.atoms = wr.written;
     if (sp.count != 0)
         (void)c.streamer.embody_live(c.tower.registry, f.reg, w, f.number,
                                      sp.at, sp.count, now);
@@ -671,17 +663,6 @@ void step_combat_carve(Core& c) {
             CarveEcho e;
             e.proposal = pr;
             e.applied = ap;
-            if (ap.removed > 0) {
-                const CarveResult& r = f.carveResult;
-                e.destroyedFirst = static_cast<std::uint32_t>(f.carveEchoVoxels.size());
-                e.destroyedCount = static_cast<std::uint32_t>(r.destroyed.size());
-                f.carveEchoVoxels.insert(f.carveEchoVoxels.end(), r.destroyed.begin(),
-                                         r.destroyed.end());
-                e.detachedFirst = static_cast<std::uint32_t>(f.carveEchoVoxels.size());
-                e.detachedCount = static_cast<std::uint32_t>(r.detached.size());
-                f.carveEchoVoxels.insert(f.carveEchoVoxels.end(), r.detached.begin(),
-                                         r.detached.end());
-            }
             f.carveEchoes.push_back(e);
         }
         if (ap.removed <= 0) continue;
@@ -694,8 +675,8 @@ void step_combat_carve(Core& c) {
 }
 
 void step_encumbrance(Core& c) {
-    (void)encumbrance_step(c.floor.reg, c.tower.pool, c.floor.layer, kSimDt, tick_of(c),
-                           &c.floor.noise, &world_of(c));
+    encumbrance_step(c.floor.reg, c.tower.pool, c.floor.layer, kSimDt, tick_of(c),
+                     &c.floor.noise, &world_of(c));
 }
 
 void step_needs(Core& c) {
@@ -712,7 +693,7 @@ void step_loot_direct(Core& c) {
 }
 
 void step_drop_dead_hands(Core& c) {
-    (void)drop_dead_hands(c.floor.reg, c.tower.pool, c.floor.stack, c.floor.layer);
+    drop_dead_hands(c.floor.reg, c.tower.pool, c.floor.stack, c.floor.layer);
 }
 
 InputDeath input_death(Core& c) {
@@ -742,8 +723,7 @@ InputDeath input_death(Core& c) {
 
 void step_deaths(Core& c) {
     ActiveFloor& f = c.floor;
-    FloorTally& t = f.tally;
-    t.inputDeath = input_death(c);
+    f.tally.inputDeath = input_death(c);
     {
         const NpcPool& pool = c.tower.pool;
         auto dying = f.reg.view<const Dead, const NpcRef>();
@@ -768,7 +748,7 @@ void step_deaths(Core& c) {
             if (row.mobs != 0) --row.mobs;
         }
     }
-    t.deaths += finalize_deaths(f.reg, f.stack, c.tower.pool, f.bus, tick_of(c));
+    (void)finalize_deaths(f.reg, f.stack, c.tower.pool, f.bus, tick_of(c));
 }
 
 void step_body_parts(Core& c) {
@@ -814,7 +794,7 @@ void design_plan_cast(Tower& t, const CondView& view, std::uint64_t shift) {
             r.what = row.planWhat;
             r.what.object.floor = r.floor;
             r.cell = hash2(h, 0x43454C4Cu) % static_cast<std::uint32_t>(kMacroCells);
-            (void)t.chron.plan(r);
+            t.chron.plan(r);
         }
     }
 }
@@ -829,11 +809,11 @@ void step_world_clock(Core& c) {
     } else if (calendar_shift_border(prev, now)) {
         design_plan_cast(t, c.condView, calendar_shift(now) + 1);
     }
-    (void)t.chron.plan_step(now);
+    t.chron.plan_step(now);
     if (!calendar_macro_border(prev, t.passport.tick)) return;
-    t.stats = t.sim.step_world(t.pool, t.passport.tick, t.params);
-    (void)c.streamer.embody_arrivals(c.floor.stack, t.registry, c.floor.reg, t.pool,
-                                     c.floor.rooms, c.floor.number, now);
+    t.sim.step_world(t.pool, t.passport.tick, t.params);
+    c.streamer.embody_arrivals(c.floor.stack, t.registry, c.floor.reg, t.pool,
+                               c.floor.rooms, c.floor.number, now);
 }
 
 void step_antourage_fall(Core& c) {
@@ -1087,7 +1067,6 @@ std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
     t.pool.set_recycling(true);
     t.sim.init();
     t.params.seed = world_macro_seed(worldSeed);
-    t.stats = MacroStats{};
     t.registry = FloorRegistry{};
     t.floors = FloorColumn{};
     std::fprintf(stderr, "[world] сид мира %u\n", worldSeed);

@@ -42,25 +42,22 @@ bool Chronicle::put(const Fact& in) {
     return true;
 }
 
-bool Chronicle::plan(const Fact& in) {
-    if (in.what.verb >= kVerbCount) return false;
+void Chronicle::plan(const Fact& in) {
+    if (in.what.verb >= kVerbCount) return;
     if (ring_.empty()) init();
-    if (planCount_ >= kPlanCapacity) return false;
+    if (planCount_ >= kPlanCapacity) return;
     Fact& r = plan_[planCount_++];
     r = in;
     r.seq = 0;
     r.flags = static_cast<std::uint8_t>((in.flags & kFactAnnounced) | kFactPlanned);
-    return true;
 }
 
-std::uint32_t Chronicle::plan_step(std::uint64_t now) {
-    std::uint32_t begun = 0;
+void Chronicle::plan_step(std::uint64_t now) {
     for (std::uint32_t i = 0; i < planCount_;) {
         Fact& r = plan_[i];
         if ((r.flags & kFactBegun) == 0 && r.tick <= now) {
             (void)put(r);
             r.flags |= kFactBegun;
-            ++begun;
         }
         if ((r.flags & kFactBegun) != 0 && !fact_running(r, now)) {
             r = plan_[--planCount_];
@@ -68,7 +65,6 @@ std::uint32_t Chronicle::plan_step(std::uint64_t now) {
         }
         ++i;
     }
-    return begun;
 }
 
 void Chronicle::save_facts(std::vector<Fact>& out) const {

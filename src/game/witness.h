@@ -26,20 +26,9 @@ struct SoundField;
 struct LightVisBake;
 struct LampTable;
 
-struct WitnessTick {
-    std::uint32_t deeds = 0;
-    // из них воспринято хотя бы кем-то
-    std::uint32_t witnessed = 0;
-    // занулено уместностью (комната предлагает)
-    std::uint32_t free = 0;
-    // сдвигов матрицы
-    std::uint32_t changes = 0;
-    std::uint32_t filed = 0;
-};
-
-WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
-                         EventBus& bus, FloorRooms& rooms, Chronicle& chron,
-                         std::uint16_t* witnessed, std::uint32_t& cursor, LayerId layer,
-                         std::int16_t floor, std::uint64_t tick);
+void witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
+                  EventBus& bus, FloorRooms& rooms, Chronicle& chron,
+                  std::uint16_t* witnessed, std::uint32_t& cursor, LayerId layer,
+                  std::int16_t floor, std::uint64_t tick);
 
 }

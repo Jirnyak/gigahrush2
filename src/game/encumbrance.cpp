@@ -58,7 +58,6 @@ namespace {
 struct EncumbranceEffect {
     float speedScale = 1.0f;
     float overload = 0.0f;
-    bool overloaded = false;
 };
 
 }
@@ -71,7 +70,6 @@ static EncumbranceEffect encumbrance_of(std::uint32_t carriedG, std::uint32_t ca
     const float ratio = static_cast<float>(carriedG) / static_cast<float>(capacityG);
 
     if (ratio <= 1.0f) return out;
-    out.overloaded = true;
 
     float scale = 1.0f / ratio;
     if (scale < kEncumbranceMinScale) scale = kEncumbranceMinScale;
@@ -104,13 +102,12 @@ float body_carry_force(const Registry& reg, Entity e, std::uint64_t tick) {
            0.001f * kStdGravityMps2;
 }
 
-EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
-                                 float dt, std::uint64_t tick,
-                                 NoiseField* noiseField,
-                                 const World* world) {
+void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
+                      float dt, std::uint64_t tick,
+                      NoiseField* noiseField,
+                      const World* world) {
     const GravityField* gravity = world != nullptr ? &world->gravity() : nullptr;
-    EncumbranceTick out;
-    if (dt <= 0.0f) return out;
+    if (dt <= 0.0f) return;
 
     struct Held {
         Entity carrier;
@@ -196,9 +193,6 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
             }
         }
 
-        ++out.visited;
-        if (eff.overloaded) ++out.overloaded;
-
         Exertion& ex = reg.get_or_emplace<Exertion>(e);
         ex.overload = eff.overload;
         ex.run = climb != nullptr && grounded != nullptr && grounded->grounded
@@ -206,7 +200,7 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
                      : 0.0f;
     }
 
-    if (noiseField == nullptr || world == nullptr) return out;
+    if (noiseField == nullptr || world == nullptr) return;
     const vec3 up = world->gravity().up_vector();
     const vec3 upAbs{std::fabs(up.x), std::fabs(up.y), std::fabs(up.z)};
     for (auto [e, gt, tr, mass, ga, box] :
@@ -224,7 +218,6 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         const float stride = step_stride_m(heightM);
         if (!(stride > 0.0f) || gt.metres - gt.stepAtMetres < stride) continue;
         gt.stepAtMetres += std::floor((gt.metres - gt.stepAtMetres) / stride) * stride;
-        ++out.footsteps;
         const SoundRow step = sole_step(*world, tr.pos, box.half);
         if (step == SoundRow::Count) continue;
         const float noiseQ = body_quantity(reg, e, Quantity::Noise, tick);
@@ -244,7 +237,6 @@ EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         cloth.levelDb = std::min(cloth.levelDb + deltaDb, np.levelDb - 3.0f);
         if (cloth.levelDb > 0.0f) noise_publish(*noiseField, layer, tr.pos, cloth, actorTok);
     }
-    return out;
 }
 
 }

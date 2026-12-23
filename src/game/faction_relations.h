@@ -33,9 +33,4 @@ FoeMasks foe_masks(const FactionRelations& rel);
 // «Свои» к жильцам +50: десятое убийство кладёт пару ровно на −50 — враждебно, граница включительна
 inline constexpr int kKillRelationDelta = -10;
 
-struct RelationTick {
-    std::uint32_t kills = 0;
-    std::uint32_t changes = 0;
-};
-
 }

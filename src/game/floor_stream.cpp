@@ -653,24 +653,24 @@ std::uint32_t FloorStreamer::embody_live(const FloorRegistry& reg, Registry& ecs
     return c.mobs;
 }
 
-std::uint32_t FloorStreamer::embody_arrivals(LevelStack& stack,
-                                             const FloorRegistry& reg,
-                                             Registry& ecs, NpcPool& pool,
-                                             const FloorRooms& zones, int number,
-                                             std::uint64_t tick) {
+void FloorStreamer::embody_arrivals(LevelStack& stack,
+                                    const FloorRegistry& reg,
+                                    Registry& ecs, NpcPool& pool,
+                                    const FloorRooms& zones, int number,
+                                    std::uint64_t tick) {
     const ModuleId m = reg.module_at(number);
     const FloorRow* row = column_ != nullptr ? column_->at(number) : nullptr;
     const LayerId layer = reg.layer_at(number);
     if (m == kInvalidModule || row == nullptr || layer == kInvalidLayer ||
         !stack.valid(layer) || !points_[m])
-        return 0;
+        return;
     std::vector<NpcId> take;
     std::uint32_t have = 0;
     for (NpcId id : pool.floor_bucket(static_cast<std::int16_t>(number))) {
         if (pool.embodied(id)) ++have;
         else take.push_back(id);
     }
-    if (take.empty()) return 0;
+    if (take.empty()) return;
     std::sort(take.begin(), take.end());
     cap_bodies(take, have, number);
     EmbodyOrder eo;
@@ -687,7 +687,6 @@ std::uint32_t FloorStreamer::embody_arrivals(LevelStack& stack,
                      number, static_cast<unsigned long long>(tick),
                      eo.residentCount, c.residents, c.noPoint, c.ownLand,
                      c.neutralLand, c.otherLand);
-    return c.residents;
 }
 
 AntourageBake* FloorStreamer::antourage_at_layer(const FloorRegistry& reg,

@@ -30,8 +30,8 @@ public:
         f.value = value;
         return put(f);
     }
-    bool plan(const Fact& f);
-    std::uint32_t plan_step(std::uint64_t now);
+    void plan(const Fact& f);
+    void plan_step(std::uint64_t now);
     std::uint32_t plan_live() const { return planCount_; }
     const Fact* plan_nth(std::uint32_t i) const {
         return i < planCount_ ? &plan_[i] : nullptr;

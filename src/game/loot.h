@@ -46,7 +46,7 @@ PickupTakeResult pickup_take(Registry& reg, NpcPool& pool, EventBus& bus,
 Entity spawn_pickup(Registry& reg, LayerId layer, const BodyState& at, ItemId id,
                     std::uint16_t count = 1, std::uint16_t charge = kChargeNew);
 
-std::uint32_t drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& stack,
-                              LayerId layer);
+void drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& stack,
+                     LayerId layer);
 
 }

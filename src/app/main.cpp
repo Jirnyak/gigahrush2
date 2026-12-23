@@ -1353,7 +1353,6 @@ int main(int argc, char** argv) {
                                      pr.x, pr.y, pr.z);
                     }
                     fl.carveEchoes.clear();
-                    fl.carveEchoVoxels.clear();
                     g_carveT.sphereMs += ct.sphereMs;
                     if (ct.sites > 0) {
                         g_carveT.carved = true;

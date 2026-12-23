@@ -20,17 +20,11 @@ inline constexpr float kEncumbranceMinScale = 0.35f;
 
 float body_carry_force(const Registry& reg, Entity e, std::uint64_t tick);
 
-struct EncumbranceTick {
-    std::uint32_t visited = 0;
-    std::uint32_t overloaded = 0;
-    std::uint32_t footsteps = 0;
-};
-
 struct NoiseField;
 
-EncumbranceTick encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
-                                 float dt, std::uint64_t tick,
-                                 NoiseField* noiseField = nullptr,
-                                 const World* world = nullptr);
+void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
+                      float dt, std::uint64_t tick,
+                      NoiseField* noiseField = nullptr,
+                      const World* world = nullptr);
 
 }

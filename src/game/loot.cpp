@@ -210,9 +210,9 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const BodyState& at, ItemId id
     return e;
 }
 
-std::uint32_t drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& stack,
-                              LayerId layer) {
-    if (!stack.valid(layer)) return 0;
+void drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& stack,
+                     LayerId layer) {
+    if (!stack.valid(layer)) return;
     const GravityFrame gf = steer_frame_of(&stack.layer(layer).gravity());
     struct Fallen {
         BodyState body;
@@ -258,7 +258,6 @@ std::uint32_t drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& st
     }
     for (const Fallen& f : fallen)
         spawn_pickup(reg, layer, f.body, f.thing.item, f.thing.count, f.thing.charge);
-    return static_cast<std::uint32_t>(fallen.size());
 }
 
 // проб клетки под ключ: куб вокруг ящика наполовину твёрд, восемь проб находят воздух 255 раз из 256

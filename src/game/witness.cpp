@@ -21,11 +21,10 @@ static_assert(kVerbRelDelta[kVerbKill] == kKillRelationDelta,
               "цена глагола «убить» (verbs.csv) обязана равняться прежней "
               "kKillRelationDelta — поведение матрицы сохранено по выводу");
 
-WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
-                         EventBus& bus, FloorRooms& rooms, Chronicle& chron,
-                         std::uint16_t* witnessed, std::uint32_t& cursor, LayerId layer,
-                         std::int16_t floor, std::uint64_t tick) {
-    WitnessTick out;
+void witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
+                  EventBus& bus, FloorRooms& rooms, Chronicle& chron,
+                  std::uint16_t* witnessed, std::uint32_t& cursor, LayerId layer,
+                  std::int16_t floor, std::uint64_t tick) {
     constexpr std::uint32_t kCap = EventBus::kDeedWindowCap;
     const std::uint32_t end = bus.deeds_end();
     if (cursor > end || end - cursor > kCap) {
@@ -57,7 +56,6 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         }
         if (duplicate) continue;
         if (seenDeedCount < kDedupCap) seenDeeds[seenDeedCount++] = i;
-        ++out.deeds;
 
         const VerbId verb = ev.what.verb;
         if (verb >= kVerbCount) continue;
@@ -96,10 +94,7 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         const RoomId rid = room_at(rooms, dx, dy, dz);
         const bool validRoom = (rid != kNoRoom && rid <= rooms.records.size());
         RoomRecord* rec = validRoom ? &rooms.records[rid - 1] : nullptr;
-        if (validRoom && room_offers(rooms, rid, verb)) {
-            ++out.free;
-            continue;
-        }
+        if (validRoom && room_offers(rooms, rid, verb)) continue;
 
         const bool anyWitness = marks != 0u;
         for (std::uint8_t rowW = 0; anyWitness && !overSelf && rowW < kRelFactionCount; ++rowW) {
@@ -119,15 +114,12 @@ WitnessTick witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             if (delta == 0) continue;
 
             (void)rel.add_mutual(rowA, rowW, delta);
-            ++out.changes;
         }
 
-        if (anyWitness) ++out.witnessed;
-        if ((anyWitness || (ev.flags & kFactKnown) != 0) && ev.value > 0 &&
-            chron.file(ev.tick != 0 ? ev.tick : tick, ev.what, actorHandle, floor, ev.value))
-            ++out.filed;
+        if ((anyWitness || (ev.flags & kFactKnown) != 0) && ev.value > 0)
+            (void)chron.file(ev.tick != 0 ? ev.tick : tick, ev.what, actorHandle, floor,
+                             ev.value);
     }
-    return out;
 }
 
 }

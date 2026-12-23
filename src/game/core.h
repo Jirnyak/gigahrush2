@@ -53,7 +53,6 @@ struct Tower {
     NpcPool pool;
     MacroSim sim;
     MacroParams params = MacroParams::world_calendar();
-    MacroStats stats{};
     FloorRegistry registry;
     FloorColumn floors;
     FloorDeltas deltas;
@@ -86,28 +85,18 @@ struct InputDeath {
     char name[2 * kNameLen + 2] = {};
 };
 
-struct AnomalyTally {
-    std::uint32_t rows = 0;
-    std::uint32_t running = 0;
-    std::uint32_t refused = 0;
-    std::uint32_t atoms = 0;
-};
-
 struct FloorTally {
     PerceiveTick perceive{};
     LookTick look{};
     ServeTick serve{};
     GuideTick guide{};
     NeedsTick needs{};
-    RelationTick relations{};
     SwingLog swings{};
     PinTally pins{};
     std::uint32_t doorsOpened = 0;
     std::uint32_t physicsBad = 0;
-    std::uint32_t deaths = 0;
     std::uint32_t crowdDead = 0;
     CarveTally carve{};
-    AnomalyTally anomaly{};
     InputDeath inputDeath{};
 };
 
@@ -122,10 +111,6 @@ struct GeomEcho {
 struct CarveEcho {
     CarveProposal proposal{};
     CarveApplied applied{};
-    std::uint32_t destroyedFirst = 0;
-    std::uint32_t destroyedCount = 0;
-    std::uint32_t detachedFirst = 0;
-    std::uint32_t detachedCount = 0;
 };
 
 struct InputSeat {
@@ -202,7 +187,6 @@ struct ActiveFloor {
     std::vector<GeomEcho> geomEchoes;
     std::vector<std::uint32_t> geomEchoCells;
     std::vector<CarveEcho> carveEchoes;
-    std::vector<CarvedVoxel> carveEchoVoxels;
     std::uint32_t anchorsLost = 0;
 
     FloorTally tally{};
