@@ -154,42 +154,16 @@ struct ShotEmitStamp {
 
 struct CombatPulseState {
     std::uint64_t lastShootStart[2] = {UINT64_MAX, UINT64_MAX};
-    std::uint64_t lastReloadDoneStart[2] = {UINT64_MAX, UINT64_MAX};
-    std::uint64_t lastHurlStart[2] = {UINT64_MAX, UINT64_MAX};
-    std::uint32_t lastDryFireTick[2] = {UINT32_MAX, UINT32_MAX};
-    std::uint64_t lastSwingStart[2] = {UINT64_MAX, UINT64_MAX};
-    std::uint64_t lastOffenceTick = UINT64_MAX;
     float muzzleFlashSec = 0.0f;
     float muzzleFlashDur = 0.060f;
     float muzzleRadiusM = 8.0f;
     float muzzlePower = 2.8f;
     vec3 muzzleColor{1.0f, 0.72f, 0.30f};
-    float recoilKick = 0.0f;
-    float recoilKickVel = 0.0f;
-    float recoilRoll = 0.0f;
-    float recoilRollVel = 0.0f;
-    std::uint32_t recoilSignFlip = 0u;
     ShotEmitStamp muzzleRing[16]{};
     std::uint32_t muzzleCursor = 0u;
 };
 
 CombatPulseState g_combatPulse{};
-
-void step_critically_damped(float& pos, float& vel, float omega, float dt) noexcept {
-    if (!std::isfinite(pos) || !std::isfinite(vel) || !(dt > 0.0f)) {
-        pos = 0.0f;
-        vel = 0.0f;
-        return;
-    }
-    const float e = std::exp(-omega * dt);
-    const float c = vel + omega * pos;
-    pos = (pos + c * dt) * e;
-    vel = (vel - omega * c * dt) * e;
-    if (std::fabs(pos) < 1e-5f && std::fabs(vel) < 1e-4f) {
-        pos = 0.0f;
-        vel = 0.0f;
-    }
-}
 
 float camera_recoil_impulse(game::ItemId item) noexcept {
     const game::RangedDef* def = game::ranged_for_item(item);
@@ -373,10 +347,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             const float safeScale = safeMode ? 0.55f : 1.0f;
             g_combatPulse.muzzleFlashSec =
                 std::max(0.0f, g_combatPulse.muzzleFlashSec - dt);
-            step_critically_damped(g_combatPulse.recoilKick, g_combatPulse.recoilKickVel,
-                                   26.0f, dt);
-            step_critically_damped(g_combatPulse.recoilRoll, g_combatPulse.recoilRollVel,
-                                   22.0f, dt);
             if (const auto* act = ctx.reg.try_get<const game::Acting>(ctx.player)) {
                 for (int h = 0; h < 2; ++h) {
                     const game::ActSlot hs =
@@ -388,15 +358,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                         game::act_elapsed(w, ctx.simTick) <= 6u) {
                         g_combatPulse.lastShootStart[h] = w.startTick;
                         const float rawImp = camera_recoil_impulse(w.item);
-                        const float imp = rawImp * safeScale;
-                        g_combatPulse.recoilKickVel =
-                            std::min(g_combatPulse.recoilKickVel + 0.95f * imp, 1.65f);
-                        const float side = h == 0 ? -1.0f : 1.0f;
-                        const float jitter =
-                            ((++g_combatPulse.recoilSignFlip & 1u) != 0u) ? 1.0f : 0.72f;
-                        g_combatPulse.recoilRollVel =
-                            std::clamp(g_combatPulse.recoilRollVel + side * 0.28f * imp * jitter,
-                                       -0.55f, 0.55f);
                         const float flashDur = safeMode ? 0.045f : 0.060f;
                         if (g_combatPulse.muzzleFlashSec < flashDur) {
                             g_combatPulse.muzzleFlashSec = flashDur;
@@ -406,89 +367,9 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                                 std::clamp(1.35f + 0.95f * rawImp, 1.2f, 2.8f) * safeScale;
                             g_combatPulse.muzzleColor = vec3{1.0f, 0.72f, 0.30f};
                         }
-                    } else if (game::act_busy(w, ctx.simTick) &&
-                               w.action == game::kActSwing &&
-                               w.startTick != g_combatPulse.lastSwingStart[h] &&
-                               game::act_elapsed(w, ctx.simTick) >= w.applyTicks) {
-                        g_combatPulse.lastSwingStart[h] = w.startTick;
-                        const float side = h == 0 ? -1.0f : 1.0f;
-                        const game::MeleeDef* md = game::melee_for_item(w.item);
-                        const float kg = md != nullptr
-                                             ? static_cast<float>(game::item_def(w.item).massG) * 0.001f
-                                             : 0.0f;
-                        const float sv = game::proj_speed_mps(
-                            (md != nullptr ? *md : game::unarmed_melee()).speedDmps);
-                        const float dmg = 0.5f * kg * sv * sv * game::kImpactHpPerJoule;
-                        const float heft =
-                            std::clamp(std::sqrt(std::max(dmg, 1.0f)) * 0.24f, 0.45f, 1.45f) *
-                            safeScale;
-                        g_combatPulse.recoilKickVel =
-                            std::min(g_combatPulse.recoilKickVel + 0.36f * heft, 1.15f);
-                        g_combatPulse.recoilRollVel =
-                            std::clamp(g_combatPulse.recoilRollVel + side * 0.26f * heft,
-                                       -0.48f, 0.48f);
-                    } else if (game::act_busy(w, ctx.simTick) &&
-                               w.action == game::kActHurl &&
-                               w.startTick != g_combatPulse.lastHurlStart[h] &&
-                               game::act_elapsed(w, ctx.simTick) <= 6u) {
-                        g_combatPulse.lastHurlStart[h] = w.startTick;
-                        const float side = h == 0 ? -1.0f : 1.0f;
-                        g_combatPulse.recoilKickVel =
-                            std::clamp(g_combatPulse.recoilKickVel + 0.65f * safeScale,
-                                       -0.5f, 1.4f);
-                        g_combatPulse.recoilRollVel =
-                            std::clamp(g_combatPulse.recoilRollVel + side * 0.40f * safeScale,
-                                       -0.55f, 0.55f);
-                    } else if (w.action == game::kActReload && w.applied != 0u &&
-                               w.startTick != g_combatPulse.lastReloadDoneStart[h]) {
-                        g_combatPulse.lastReloadDoneStart[h] = w.startTick;
-                        const float side = h == 0 ? -1.0f : 1.0f;
-                        g_combatPulse.recoilKickVel =
-                            std::clamp(g_combatPulse.recoilKickVel + 0.16f * safeScale,
-                                       -0.5f, 1.2f);
-                        g_combatPulse.recoilRollVel =
-                            std::clamp(g_combatPulse.recoilRollVel - side * 0.14f * safeScale,
-                                       -0.45f, 0.45f);
-                    }
-                }
-                if (const auto* ht = ctx.reg.try_get<const game::HandTrigger>(ctx.player)) {
-                    const auto* pr = ctx.reg.try_get<const game::PlayerRanged>(ctx.player);
-                    const std::uint8_t edge = static_cast<std::uint8_t>(ht->sockets & ~ht->held);
-                    if (pr != nullptr && edge != 0u) {
-                        for (int h = 0; h < 2; ++h) {
-                            if ((edge & (1u << h)) == 0u) continue;
-                            if (pr->hand[h].weapon == game::kInvalidItem) continue;
-                            if (ht->tick == g_combatPulse.lastDryFireTick[h]) continue;
-                            const game::ActSlot hs =
-                                h == 0 ? game::ActSlot::HandL : game::ActSlot::HandR;
-                            if (game::act_busy(game::act_slot(*act, hs), ctx.simTick)) continue;
-                            g_combatPulse.lastDryFireTick[h] = ht->tick;
-                            const float side = h == 0 ? -1.0f : 1.0f;
-                            g_combatPulse.recoilKickVel =
-                                std::clamp(g_combatPulse.recoilKickVel - 0.14f * safeScale,
-                                           -0.45f, 1.2f);
-                            g_combatPulse.recoilRollVel =
-                                std::clamp(g_combatPulse.recoilRollVel + side * 0.08f * safeScale,
-                                           -0.45f, 0.45f);
-                        }
                     }
                 }
             }
-            if (const auto* off = ctx.reg.try_get<const game::Offence>(ctx.player);
-                off != nullptr && off->tick != g_combatPulse.lastOffenceTick &&
-                ctx.simTick >= off->tick && ctx.simTick - off->tick <= 12u) {
-                g_combatPulse.lastOffenceTick = off->tick;
-                const vec3 right = normalize(cross(ctx.camMat.forward, ctx.worldUp));
-                const vec3 toSrc = wrap_delta3(ctx.camMat.eye, off->from, kWorldExtent);
-                const float side = dot(toSrc, right) >= 0.0f ? -1.0f : 1.0f;
-                g_combatPulse.recoilKickVel =
-                    std::clamp(g_combatPulse.recoilKickVel + 0.42f * safeScale, -0.8f, 1.2f);
-                g_combatPulse.recoilRollVel =
-                    std::clamp(g_combatPulse.recoilRollVel + side * 0.48f * safeScale,
-                               -0.65f, 0.65f);
-            }
-            g_combatPulse.recoilKick = std::clamp(g_combatPulse.recoilKick, -0.04f, 0.075f);
-            g_combatPulse.recoilRoll = std::clamp(g_combatPulse.recoilRoll, -0.045f, 0.045f);
             static vec3 sLastPlayerMuzzlePos{0.0f, 0.0f, 0.0f};
             static bool sHasPlayerMuzzlePos = false;
             if (ctx.verletPass.ready() && ctx.activeLayer != kInvalidLayer) {
@@ -608,11 +489,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
             } else {
                 sHasPlayerMuzzlePos = false;
             }
-        } else {
-            g_combatPulse.recoilKick = 0.0f;
-            g_combatPulse.recoilKickVel = 0.0f;
-            g_combatPulse.recoilRoll = 0.0f;
-            g_combatPulse.recoilRollVel = 0.0f;
         }
         ctx.lightGrid.update_and_dispatch(cmd);
         if (ctx.prof.carveT.carved) ctx.prof.carveT.lgridMs = carve_ms_since(ctLg);
@@ -790,20 +666,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::SimPhysics);
 
     gpu::CubePush push{};
-    mat4 frameView = ctx.camMat.view;
-    if (!ctx.stereoFrame &&
-        (g_combatPulse.recoilKick > 0.0f ||
-         std::fabs(g_combatPulse.recoilRoll) > 0.0f)) {
-        const vec3 right = normalize(cross(ctx.camMat.forward, ctx.worldUp));
-        const vec3 upBase = cross(right, ctx.camMat.forward);
-        const vec3 kickedFwd =
-            normalize(ctx.camMat.forward + upBase * g_combatPulse.recoilKick);
-        const vec3 kickedUp =
-            normalize(upBase + right * g_combatPulse.recoilRoll);
-        frameView =
-            mat4_lookAt(ctx.camMat.eye, ctx.camMat.eye + kickedFwd, kickedUp);
-    }
-    push.viewProj = mat4_mul(ctx.camMat.proj, frameView);
+    push.viewProj = mat4_mul(ctx.camMat.proj, ctx.camMat.view);
     push.camPos = vec4{ctx.camMat.eye.x, ctx.camMat.eye.y, ctx.camMat.eye.z, 0.0f};
     float psi01 = 1.0f;
     if (ctx.player != entt::null && ctx.reg.valid(ctx.player)) {
