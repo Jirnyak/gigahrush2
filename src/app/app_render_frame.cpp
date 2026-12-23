@@ -26,7 +26,6 @@
 #include "game/action_table.h"
 #include "game/combat.h"
 #include "game/door.h"
-#include "game/fast_travel.h"
 #include "game/floor_registry.h"
 #include "game/floor_stream.h"
 #include "game/rebake.h"
@@ -220,12 +219,6 @@ void pace_frame_to_cap() noexcept {
 }
 
 void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx) {
-    if (ctx.prof.regrowWatch >= 2 && ctx.activeLayer != kInvalidLayer) {
-        regrow_check(ctx.prof.regrowRing, ctx.prof.regrowVerifies,
-                     ctx.stack.layer(ctx.activeLayer), ctx.voxelMirror, "двери",
-                     ctx.simTick);
-    }
-
     st.wireAliveFrame.clear();
     st.wirePinsFrame.clear();
     st.clothAliveFrame.clear();
@@ -274,11 +267,6 @@ void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx) {
         }
     }
 
-    if (ctx.prof.regrowWatch >= 2 && ctx.activeLayer != kInvalidLayer) {
-        regrow_check(ctx.prof.regrowRing, ctx.prof.regrowVerifies,
-                     ctx.stack.layer(ctx.activeLayer), ctx.voxelMirror,
-                     "перед-рендером", ctx.simTick);
-    }
     ctx.prof.frameMark.simMs =
         std::chrono::duration<float, std::milli>(
             std::chrono::steady_clock::now() - ctx.prof.frameT0)
@@ -859,39 +847,6 @@ bool render_frame_present_and_shot(RenderFrameState& st, ShotCaptureState& shot,
     }
 
     ++shot.framesSeen;
-    if (ctx.shotLiftWanted && shot.liftLeg < 2 && ctx.liftIdle &&
-        ctx.nav.ready() && shot.framesSeen % 420 == 0 &&
-        ctx.reg.valid(ctx.player)) {
-        if (shot.liftLeg == 0) shot.liftHome = ctx.currentFloor;
-        const int src = ctx.currentFloor;
-        const int dst = (shot.liftLeg == 0) ? ctx.shotLift : shot.liftHome;
-        if (dst == src) {
-            ++shot.liftLeg;
-        } else {
-            const Transform& htr = ctx.reg.get<const Transform>(ctx.player);
-            const int hcx = wrap_macro(static_cast<int>(htr.pos.x / kCellSize));
-            const int hcy = wrap_macro(static_cast<int>(htr.pos.y / kCellSize));
-            int hub = game::fast_hub_near(hcx, hcy);
-            if (hub < 0) hub = 0;
-            const bool prebuilt =
-                ctx.startLiftRide ? ctx.startLiftRide(ctx.cbUser, dst, hub)
-                                  : false;
-            if (prebuilt) {
-                std::fprintf(stderr,
-                             "[lift-harness] нога %d: машина "
-                             "%d -> %d (hub %d, кадр %d)\n",
-                             shot.liftLeg, src, dst, hub, shot.framesSeen);
-            } else {
-                std::fprintf(stderr,
-                             "[lift-harness] нога %d: %d -> %d "
-                             "МАШИНА НЕ ПОЕХАЛА (prebuild отказал, "
-                             "синхронный фолбэк) — прогон браком\n",
-                             shot.liftLeg, src, dst);
-            }
-            ++shot.liftLeg;
-        }
-    }
-
     if (shot.framesSeen < ctx.shotFrames || shot.saved) return false;
 
     if (!shot.requested) {

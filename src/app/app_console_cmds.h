@@ -37,33 +37,25 @@ class EventBus;
 struct FastTravelState;
 struct FloorColumn;
 class FloorRegistry;
-struct FloorRooms;
 class FloorStreamer;
 struct Focus;
-struct ItemInstances;
 class KeybindTable;
 struct NoiseField;
-class RebakeScheduler;
 struct Deed;
 enum class ServeRefusal : std::uint8_t;
 }
 namespace gpu {
 class ImGuiLayer;
-class VerletPass;
-class VoxelMirror;
 }
 }
 
 namespace giga::app {
 
-struct AppProfState;
 struct CarveTiming;
 class LightBridgeState;
-class ParticleBridgeState;
 
 struct ConsoleShellState {
     CarveResult paintDetach{};
-    bool regrowWatchInit = false;
 };
 
 struct ConsoleShellCtx {
@@ -72,27 +64,20 @@ struct ConsoleShellCtx {
     LevelStack& stack;
     game::FloorRegistry& registry;
     game::FloorStreamer& streamer;
-    game::RebakeScheduler& nav;
     game::EventBus& bus;
     game::NoiseField& noiseField;
     game::Doors& doors;
-    game::FloorRooms& floorRooms;
     game::FastTravelState& fastTravel;
     game::CraftingState& crafting;
-    game::ItemInstances& itemInstances;
     game::Desires& desires;
     const game::FloorColumn& floors;
     game::CondView& condView;
     game::Focus& focus;
     std::vector<game::Deed>& deeds;
 
-    AppProfState& prof;
     LightBridgeState& lightBridge;
-    ParticleBridgeState& particleBridge;
 
     gpu::ImGuiLayer& hud;
-    gpu::VoxelMirror& voxelMirror;
-    gpu::VerletPass& verletPass;
 
     UiShell& shell;
     InputState& input;
@@ -105,7 +90,6 @@ struct ConsoleShellCtx {
     int& rebindCapture;
 
     CarveScratch& carveScratch;
-    CarveResult& carveResult;
     game::CarveProposalQueue& carves;
 
     Entity& player;
@@ -153,21 +137,15 @@ struct ConsoleShellCtx {
     game::InteractId& pendingRepairStation;
     TellerUiRequest& pendingTeller;
 
-    std::uint32_t& crafted;
-    std::uint32_t& scrapped;
-    std::uint32_t& recipesLearned;
-
     char* deedNote = nullptr;
     std::size_t deedNoteCap = 0;
     std::uint64_t& deedNoteAt;
     Entity& deedBody;
 
     std::vector<std::uint32_t>& doorDirty;
-    std::vector<std::uint32_t>& excretedCells;
 
     void* cbUser = nullptr;
     void (*saveBinds)(void*) = nullptr;
-    void (*syncSeam)(void*, LayerId, bool) = nullptr;
     std::uint32_t (*onGeomChanged)(void*, game::GeomWriter, LayerId,
                                    const std::vector<std::uint32_t>&,
                                    std::uint32_t, CarveTiming*) = nullptr;
@@ -184,9 +162,6 @@ void step_focus_pick(ConsoleShellState& st, ConsoleShellCtx& ctx);
 void poll_sdl_events(ConsoleShellCtx& ctx);
 
 void step_exec_and_console_requests(ConsoleShellCtx& ctx);
-
-void carve_show(ConsoleShellCtx& ctx, const CarvedVoxel* destroyed, std::size_t nd,
-                const CarvedVoxel* detached, std::size_t nt, std::uint32_t seed);
 
 void step_console_paint_and_carve(ConsoleShellState& st, ConsoleShellCtx& ctx);
 

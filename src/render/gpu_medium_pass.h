@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <unordered_set>
 #include <vector>
 #include <vulkan/vulkan.h>
 
@@ -155,8 +154,6 @@ public:
     static_assert(kRbSumCap == kBudgetDefault && kRbSumCap >= kRbSlotCap);
     std::uint32_t list_total() const noexcept { return listTotal_; }
     std::uint32_t fade_total() const noexcept { return fadeTotal_; }
-    bool seam_seen(std::uint32_t ci) const { return seamSeen_.count(ci) != 0; }
-    bool seam_lazy(std::uint32_t ci) const { return seamLazy_.count(ci) != 0; }
 
 private:
     bool create_buffers() noexcept;
@@ -247,7 +244,6 @@ private:
     std::uint64_t rbGen_ = 0;
     bool actNeedsClear_ = true;
 
-    std::unordered_set<std::uint32_t> seamSeen_, seamLazy_;
     std::uint32_t listTotal_ = 0;
     std::uint32_t fadeTotal_ = 0;
     std::uint32_t activeTotal_ = 0;
@@ -296,7 +292,6 @@ private:
     std::uint32_t seamSnapMax_ = 0;
     bool seamWaitWarned_ = false;
     std::uint32_t wakeCarryEvents_ = 0;
-    bool probeDiag_ = false;
     std::uint32_t seamDbgCell_ = 0xFFFFFFFFu;
 };
 

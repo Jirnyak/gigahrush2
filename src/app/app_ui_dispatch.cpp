@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <system_error>
 
 #include "app/app_floor_io.h"
@@ -43,11 +44,9 @@
 #include "game/floor_gen.h"
 #include "game/floor_column.h"
 #include "game/floor_registry.h"
-#include "game/floor_stream.h"
 #include "game/focus.h"
 #include "game/condition.h"
 #include "game/interactor.h"
-#include "game/item_instance.h"
 #include "game/item_need.h"
 #include "game/keybind.h"
 #include "game/loot.h"
@@ -58,7 +57,6 @@
 #include "game/programs/tape_decrypt.h"
 #include "game/programs/valve_balance.h"
 #include "game/prop_system.h"
-#include "game/rebake.h"
 #include "game/room.h"
 #include "game/rpg.h"
 #include "game/session.h"

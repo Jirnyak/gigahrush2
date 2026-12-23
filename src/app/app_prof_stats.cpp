@@ -11,8 +11,6 @@
 #include <system_error>
 
 #include "app/app_paths.h"
-#include "render/voxel_mirror.h"
-#include "world/material_props.h"
 
 namespace giga::app {
 
@@ -223,52 +221,6 @@ float carve_ms_since(std::chrono::steady_clock::time_point t0) {
     return std::chrono::duration<float, std::milli>(
                std::chrono::steady_clock::now() - t0)
         .count();
-}
-
-void regrow_check(std::vector<RegrowAtom>& ring, std::uint32_t& verifies,
-                  World& w, gpu::VoxelMirror& mirror, const char* where,
-                  std::uint64_t tick) {
-    if (ring.empty()) return;
-    const SubField<CellType>* rf =
-        w.subfields().find<CellType>(kSubMaterialName);
-    for (auto& ca : ring) {
-        if (ca.key == 0 && ca.was == 0) continue;
-        const std::size_t ci = place_cell(Place{ca.key});
-        const int bit = place_atom(Place{ca.key});
-        if (ci >= kMacroCells) {
-            ca.key = 0;
-            ca.was = 0;
-            continue;
-        }
-        const CellType* pg = rf ? rf->page(ci) : nullptr;
-        CellType m = kCellAir;
-        if (pg) {
-            m = pg[bit];
-        } else {
-            const CellType base = w.grid().types()[ci];
-            const SubMask& mk = w.grid().masks()[ci];
-            if (mk.test(bit)) m = base;
-            else if (mk.empty() && material_is_medium(base)) m = base;
-        }
-        if (m == kCellAir || material_is_medium(m)) continue;
-        const char* wasName =
-            ca.was < kMatCount ? kMatNames[static_cast<int>(ca.was)] : "?";
-        const char* nowName =
-            m < kMatCount ? kMatNames[static_cast<int>(m)] : "?";
-        std::fprintf(stderr,
-                     "[regrow] tick %llu ТОЧКА <%s> cell %zu bit %d: был %s, "
-                     "стал %s — ВОСКРЕС В CPU-КАНОНЕ\n",
-                     static_cast<unsigned long long>(tick),
-                     where ? where : "?", ci, bit, wasName, nowName);
-        if (verifies < 3u) {
-            ++verifies;
-            const bool ok = mirror.verify(w);
-            std::fprintf(stderr, "[regrow] mirror verify: %s\n",
-                         ok ? "CPU==GPU" : "DIVERGED");
-        }
-        ca.key = 0;
-        ca.was = 0;
-    }
 }
 
 }

@@ -53,8 +53,6 @@ struct RenderStyleParams {
 struct ShotCaptureState {
     gpu::Capture cap{};
     int framesSeen = 0;
-    int liftLeg = 0;
-    int liftHome = 0;
     int retries = 0;
     bool requested = false;
     bool saved = false;
@@ -138,14 +136,10 @@ struct RenderFrameCtx {
 
     const char* shotPath = nullptr;
     int& shotFrames;
-    int shotLift = 0;
-    bool shotLiftWanted = false;
     bool mirrorVerify = false;
-    bool liftIdle = true;
 
     void* cbUser = nullptr;
     void (*syncSeam)(void*, LayerId, bool) = nullptr;
-    bool (*startLiftRide)(void*, int dst, int hub) = nullptr;
     RenderStyleParams style{};
 };
 

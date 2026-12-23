@@ -15,8 +15,6 @@ struct CliOptions {
     int shotStep = 0;
     int shotFloor = 0;
     bool shotFloorWanted = false;
-    int shotLift = 0;
-    bool shotLiftWanted = false;
     bool hasCustomPos = false;
     vec3 customPos{89.0f, 71.0f, 2.9f};
     bool hasCustomAng = false;

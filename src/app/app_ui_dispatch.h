@@ -8,7 +8,6 @@
 
 #include "app/craft_ui.h"
 #include "app/hud_ui.h"
-#include "core/math.h"
 #include "ecs/registry.h"
 #include "game/barter.h"
 #include "game/interact_table.h"
@@ -39,23 +38,13 @@ struct FastTravelState;
 struct FloorColumn;
 class FloorRegistry;
 struct FloorRooms;
-class FloorStreamer;
 struct Focus;
-struct ItemInstances;
 class KeybindTable;
-class MacroSim;
-struct MacroStats;
 struct NoiseField;
-class RebakeScheduler;
-struct RelationTick;
 struct RunLedger;
 }
 namespace gpu {
-class GpuCullPass;
 class ImGuiLayer;
-class PropPass;
-class VerletPass;
-class VoxelMirror;
 struct VulkanRenderer;
 }
 }
@@ -82,8 +71,6 @@ struct GameUiDispatchCtx {
     float frameDt = 0.0f;
     int fbw = 0;
     int fbh = 0;
-    float cubeMs = 0.0f;
-    float bodyMs = 0.0f;
     const char* buildKind = "";
     bool stereoFrame = false;
     bool showHud = false;
@@ -94,38 +81,20 @@ struct GameUiDispatchCtx {
     SDL_Window* window = nullptr;
     bool& running;
 
-    const gpu::VulkanRenderer& renderer;
-    const gpu::VoxelMirror& voxelMirror;
-    const gpu::PropPass& propPass;
-    const gpu::GpuCullPass& cullPass;
-    const gpu::VerletPass& verletPass;
-    const std::vector<vec3>& dripEmitters;
-
-    const game::FloorStreamer& streamer;
     const game::FloorRegistry& registry;
     const game::FloorColumn& floors;
-    game::RebakeScheduler& nav;
     game::Doors& doors;
     const game::FloorRooms& floorRooms;
     const game::Focus& focus;
-    std::uint32_t deaths = 0;
-    std::uint32_t kills = 0;
     const game::RunLedger& ledger;
     std::int32_t& containerTake;
     const game::CraftingState& crafting;
-    std::uint32_t crafted = 0;
-    std::uint32_t scrapped = 0;
-    std::uint32_t recipesLearned = 0;
-    const game::MacroSim& macroSim;
-    const game::MacroStats& macroStats;
-    const game::RelationTick& relTick;
     game::Chronicle& chron;
     game::NoiseField& noiseField;
     const game::KeybindTable& binds;
     int& rebindCapture;
     const game::CondView& condView;
     game::EventBus& bus;
-    game::ItemInstances& itemInstances;
     game::Desires& desires;
     game::FastTravelState& fastTravel;
 
@@ -162,9 +131,6 @@ struct GameUiDispatchCtx {
     const char* deedNote = nullptr;
     std::uint64_t deedNoteAt = 0;
     const char* saveLine = nullptr;
-    std::uint64_t saveLineAt = 0;
-    const char* elevDiagLine = nullptr;
-    std::uint64_t elevDiagAt = 0;
 
     int& pendingTeleport;
     int& pendingLandHub;

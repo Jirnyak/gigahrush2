@@ -17,7 +17,6 @@ class NpcPool;
 class EventBus;
 class FloorStreamer;
 struct FastTravelState;
-struct ItemInstances;
 struct CondView;
 
 enum class ConsoleRequest : std::uint32_t {
@@ -62,7 +61,6 @@ struct ConsoleContext {
 
     bool* godWanted = nullptr;
 
-    ItemInstances* instances = nullptr;
 
     int requestFloor = kNoRequest;
 

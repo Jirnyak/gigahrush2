@@ -23,31 +23,23 @@
 #include "ecs/components.h"
 #include "game/core.h"
 #include "game/barter.h"
-#include "game/chronicle.h"
 #include "game/combat.h"
 #include "game/console.h"
 #include "game/conversation.h"
-#include "game/craft.h"
 #include "game/damage.h"
-#include "game/desire.h"
-#include "game/door.h"
 #include "game/effect.h"
 #include "game/elevator.h"
 #include "game/embody.h"
 #include "game/embody_player.h"
 #include "game/equip.h"
 #include "game/event_bus.h"
-#include "game/faction_relations.h"
 #include "game/fast_travel.h"
 #include "game/floor_gen.h"
 #include "game/floor_registry.h"
-#include "game/item_instance.h"
 #include "game/look_step.h"
-#include "game/macro_sim.h"
 #include "game/noise.h"
 #include "game/prop_system.h"
 #include "game/rebake.h"
-#include "game/room.h"
 #include "game/room_supply.h"
 #include "game/session.h"
 #include "game/trigger.h"
@@ -211,8 +203,6 @@ void clear_transient_ui_and_world(SaveBridgeCtx& ctx, LiftRideState& lift) {
     if (ctx.deedNote && ctx.deedNoteCap > 0) ctx.deedNote[0] = '\0';
     ctx.deedNoteAt = 0;
     ctx.deedBody = entt::null;
-    if (ctx.elevDiagLine && ctx.elevDiagLineCap > 0) ctx.elevDiagLine[0] = '\0';
-    ctx.elevDiagAt = 0;
     ctx.doorDirty.clear();
     ctx.doorDirtyBuilt.clear();
     ctx.doorDirtyBuiltLayer = kInvalidLayer;
@@ -436,7 +426,6 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     ctx.streamer.unload(ctx.stack, ctx.registry, ctx.reg, ctx.pool,
                         ctx.currentFloor);
     ctx.reg.clear();
-    ctx.relTick = game::RelationTick{};
     ctx.bus.init();
     game::noise_clear(ctx.noiseField);
     stop_spatial_audio(ctx);
@@ -453,8 +442,6 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     ctx.triggers.init();
     ctx.fastTravel.unlock(ctx.startFloor);
     ctx.kills = 0;
-    ctx.deaths = 0;
-    ctx.playerDeaths = 0;
     ctx.lastPlayerDeathCause = DeathScreenCause::Unknown;
     ctx.reincarnateWanted = false;
     ctx.runStartAutosaveWanted = false;
@@ -462,11 +449,7 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     ctx.activeLayer = kInvalidLayer;
     ctx.containerTake = 0;
     ctx.crowdDead = 0;
-    ctx.crafted = 0;
-    ctx.scrapped = 0;
-    ctx.recipesLearned = 0;
     if (ctx.saveLine && ctx.saveLineCap > 0) ctx.saveLine[0] = '\0';
-    ctx.saveLineAt = 0;
     clear_transient_ui_and_world(ctx, lift);
     ctx.loadWanted = false;
 
@@ -505,7 +488,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
         if (ctx.deedNote && ctx.deedNoteCap > 0)
             std::snprintf(ctx.deedNote, ctx.deedNoteCap,
                           "Откат запрещён в режиме «Одна жизнь»");
-        ctx.saveLineAt = ctx.simTick;
         ctx.deedNoteAt = ctx.simTick;
         std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
         return;
@@ -514,7 +496,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
         if (ctx.saveLine && ctx.saveLineCap > 0)
             std::snprintf(ctx.saveLine, ctx.saveLineCap,
                           "загрузка отклонена: снимок слота не дописан (диск)");
-        ctx.saveLineAt = ctx.simTick;
         std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
         return;
     }
@@ -526,7 +507,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
             if (ctx.saveLine && ctx.saveLineCap > 0)
                 std::snprintf(ctx.saveLine, ctx.saveLineCap,
                               "загрузка отклонена: забег закрыт (режим «Одна жизнь»)");
-            ctx.saveLineAt = ctx.simTick;
             std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
             return;
         }
@@ -576,7 +556,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
                               "загрузка отклонена: %s",
                               game::save_error_text(err));
         }
-        ctx.saveLineAt = ctx.simTick;
         std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
         return;
     }
@@ -584,7 +563,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
         if (ctx.saveLine && ctx.saveLineCap > 0)
             std::snprintf(ctx.saveLine, ctx.saveLineCap,
                           "загрузка отклонена: забег закрыт (режим «Одна жизнь»)");
-        ctx.saveLineAt = ctx.simTick;
         std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
         return;
     }
@@ -593,7 +571,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
             std::snprintf(ctx.saveLine, ctx.saveLineCap,
                           "загрузка отклонена: этаж %d не зарегистрирован",
                           in.passport.floor);
-        ctx.saveLineAt = ctx.simTick;
         std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
         return;
     }
@@ -620,14 +597,9 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     const LayerId nl = ctx.activeLayer;
     floor_entered(ctx, nl);
     ctx.kills = in.kills;
-    ctx.deaths = 0;
-    ctx.playerDeaths = ctx.ledger.deathCount;
     ctx.lastPlayerDeathCause = DeathScreenCause::Unknown;
     ctx.containerTake = 0;
     ctx.crowdDead = 0;
-    ctx.crafted = 0;
-    ctx.scrapped = 0;
-    ctx.recipesLearned = 0;
     crash_log_set_floor_seed(
         ctx.tower.floors.seed_of(ctx.currentFloor));
     game::noise_clear(ctx.noiseField);
@@ -658,7 +630,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     }
     if (ctx.saveLine && ctx.saveLineCap > 0)
         std::snprintf(ctx.saveLine, ctx.saveLineCap, "Загружено");
-    ctx.saveLineAt = ctx.simTick;
     std::fprintf(stderr, "[load] %s\n", ctx.saveLine ? ctx.saveLine : "");
     crash_log_breadcrumb("save", "load_run");
     if (ctx.shell.screen != AppScreen::Playing) menu_start_playing(ctx);
@@ -667,7 +638,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
 void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
                          const game::InputDeath& info) {
     game::record_host_death(ctx.ledger);
-    ctx.playerDeaths = ctx.ledger.deathCount;
     ctx.reincarnateWanted = false;
 
     ctx.nav.cancel();
@@ -771,7 +741,6 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
         if (ctx.saveLine && ctx.saveLineCap > 0)
             std::snprintf(ctx.saveLine, ctx.saveLineCap,
                           "В Доме больше некому проснуться.");
-        ctx.saveLineAt = ctx.simTick;
         return false;
     }
 
@@ -823,7 +792,6 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
                       static_cast<unsigned>(ctx.ledger.deathCount),
                       hostName[0] != '\0' ? hostName : "Жилец Дома",
                       ctx.currentFloor);
-        ctx.saveLineAt = ctx.simTick;
     }
     std::fprintf(stderr,
                  "[jg1] reincarnated into npc=%u (%s, faction=%u, floor=%d, "
@@ -865,7 +833,6 @@ void process_save_and_run_requests(SaveBridgeCtx& ctx, LiftRideState& lift) {
                               "ОШИБКА СОХРАНЕНИЯ: не удалось записать %s",
                               runPath);
         }
-        ctx.saveLineAt = ctx.simTick;
         std::fprintf(stderr, "[save] %s\n", ctx.saveLine ? ctx.saveLine : "");
         if (ctx.reg.valid(ctx.player) && ctx.reg.all_of<Look>(ctx.player)) {
             const vec3& sp = ctx.reg.get<const Transform>(ctx.player).pos;

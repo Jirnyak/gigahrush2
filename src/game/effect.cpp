@@ -103,10 +103,4 @@ std::uint16_t body_max_psi(const Registry& reg, Entity e, std::uint64_t tick) {
                        body_quantity(reg, e, Quantity::Psimax, tick));
 }
 
-bool effects_any(const EffectSlots& s, std::uint64_t tick) {
-    for (std::size_t i = 0; i < kTimedEffectCount; ++i)
-        if (tick < s.until[i]) return true;
-    return false;
-}
-
 }

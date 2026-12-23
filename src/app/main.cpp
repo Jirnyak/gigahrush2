@@ -35,7 +35,6 @@
 #include "app/app_prof_stats.h"
 #include "app/app_render_frame.h"
 #include "app/app_save_bridge.h"
-#include "app/app_telemetry.h"
 #include "app/app_ui_dispatch.h"
 #include "app/console_ui.h"
 #include "app/cpuid_guard.h"
@@ -79,7 +78,6 @@
 #include "game/floor_gen.h"
 #include "game/floor_registry.h"
 #include "game/floor_stream.h"
-#include "game/macro_sim.h"
 #include "game/mob_spawn.h"
 #include "game/needs.h"
 #include "game/needs_step.h"
@@ -92,10 +90,8 @@
 #include "game/condition.h"
 #include "game/container.h"
 #include "game/combat.h"
-#include "game/effect.h"
 #include "game/rpg.h"
 #include "game/save.h"
-#include "game/faction_relations.h"
 #include "game/prey.h"
 #include "game/witness.h"
 #include "game/loot.h"
@@ -186,13 +182,6 @@ static giga::app::AppProfState g_prof;
 static CarveTiming& g_carveT = g_prof.carveT;
 static std::uint64_t& g_edgeHeld = g_prof.edgeHeld;
 static std::uint64_t& g_edgePrinted = g_prof.edgePrinted;
-static int& g_regrowWatch = g_prof.regrowWatch;
-
-inline void regrow_check(World& w, gpu::VoxelMirror& mirror, const char* where,
-                         std::uint64_t tick) {
-    giga::app::regrow_check(g_prof.regrowRing, g_prof.regrowVerifies, w, mirror,
-                            where, tick);
-}
 
 using giga::app::read_bytes_file;
 using giga::app::slot_occupied;
@@ -223,8 +212,6 @@ int main(int argc, char** argv) {
     const char* shotPath = cli.shotPath;
     int shotFrames = cli.shotFrames;
     const int shotStep = cli.shotStep;
-    const int shotLift = cli.shotLift;
-    const bool shotLiftWanted = cli.shotLiftWanted;
     giga::app::ShotCaptureState shotState{};
     giga::app::RenderFrameState renderState{};
     giga::app::LiftRideState liftRide{};
@@ -465,11 +452,6 @@ int main(int argc, char** argv) {
     LevelStack& stack = core.floor.stack;
     Registry& reg = core.floor.reg;
     game::NpcPool& pool = core.tower.pool;
-    game::MacroSim& macroSim = core.tower.sim;
-    game::MacroParams& macroParams = core.tower.params;
-    game::MacroStats& macroStats = core.tower.stats;
-    game::FactionRelations& factionRel = core.tower.factionRel;
-    game::RelationTick& relTick = core.floor.tally.relations;
     game::EventBus& bus = core.floor.bus;
     std::uint64_t soundStatsAt = 0;
     game::Chronicle& chron = core.tower.chron;
@@ -478,7 +460,6 @@ int main(int argc, char** argv) {
     game::FloorRegistry& registry = core.tower.registry;
     game::FloorStreamer& streamer = core.streamer;
     game::RebakeScheduler& nav = core.floor.nav;
-    game::ItemInstances& g_itemInstances = core.tower.itemInstances;
     game::Desires& g_desires = core.tower.desires;
     std::vector<game::DetachedPiece>& antourageFalling = core.floor.antourageFalling;
     core.floor.geomEcho = true;
@@ -508,8 +489,6 @@ int main(int argc, char** argv) {
     bool doorWanted = false;
     bool interactWanted = false;
     bool throwWanted = false;
-    char elevDiagLine[160] = {};
-    std::uint64_t elevDiagAt = 0;
 
     Entity& player = core.floor.player;
     LayerId& activeLayer = core.floor.layer;
@@ -525,7 +504,6 @@ int main(int argc, char** argv) {
     float simAccum = 0.0f;
     unsigned long long stuckDroppedTicks = 0;
     const double freq = static_cast<double>(SDL_GetPerformanceFrequency());
-    bool fxCensusLive = false;
     float cubeMs = 0.0f;
     float bodyMs = 0.0f;
     game::WorldPassport& passport = core.tower.passport;
@@ -543,20 +521,15 @@ int main(int argc, char** argv) {
     bool reincarnateWanted = false;
     bool wireClockReset = false;
     bool clothClockReset = false;
-    std::uint32_t playerDeaths = 0;
     DeathScreenCause lastPlayerDeathCause = DeathScreenCause::Unknown;
     bool runStartAutosaveWanted = false;
     bool pauseMenuReturnWanted = false;
     char saveLine[96] = {};
-    std::uint64_t saveLineAt = 0;
     std::int32_t containerTake = 0;
-    std::uint32_t& deaths = core.floor.tally.deaths;
     std::uint32_t kills = 0;
     bool attackHeld = false;
     bool rmbHeld = false;
     CarveScratch& carveScratch = core.floor.carveScratch;
-    CarveResult& carveResult = core.floor.carveResult;
-    std::vector<std::uint32_t>& excretedCells = core.floor.excretedCells;
     game::ParticleBurstQueue& particleBursts = core.floor.particleBursts;
     bool reliefWanted = false;
     game::ItemId useItemWanted = game::kInvalidItem;
@@ -578,7 +551,6 @@ int main(int argc, char** argv) {
     std::uint64_t lastAimemLogTick = ~0ull;
     std::uint32_t& crowdDead = core.floor.tally.crowdDead;
     game::CraftingState& crafting = core.tower.crafting;
-    std::uint32_t crafted = 0, scrapped = 0, recipesLearned = 0;
     bool showConsole = false;
     bool consoleFocus = false;
     InvUiState invUi;
@@ -614,21 +586,10 @@ int main(int argc, char** argv) {
         .streamer = streamer,
         .nav = nav,
         .bus = bus,
-        .chron = chron,
         .triggers = triggers,
-        .macroSim = macroSim,
-        .macroParams = macroParams,
         .passport = passport,
-        .macroStats = macroStats,
-        .factionRel = factionRel,
-        .relTick = relTick,
         .noiseField = noiseField,
-        .doors = doors,
-        .floorRooms = floorRooms,
         .fastTravel = fastTravel,
-        .crafting = crafting,
-        .itemInstances = g_itemInstances,
-        .desires = g_desires,
         .runState = runState,
         .ledger = ledger,
         .floorIo = floorIo,
@@ -670,14 +631,9 @@ int main(int argc, char** argv) {
         .mediumLayer = mediumLayer,
         .lastCamMat = lastCamMat,
         .kills = kills,
-        .deaths = deaths,
-        .playerDeaths = playerDeaths,
         .lastPlayerDeathCause = lastPlayerDeathCause,
         .containerTake = containerTake,
         .crowdDead = crowdDead,
-        .crafted = crafted,
-        .scrapped = scrapped,
-        .recipesLearned = recipesLearned,
         .wireClockReset = wireClockReset,
         .clothClockReset = clothClockReset,
         .showConsole = showConsole,
@@ -711,14 +667,10 @@ int main(int argc, char** argv) {
         .pendingLandHub = pendingLandHub,
         .saveLine = saveLine,
         .saveLineCap = sizeof saveLine,
-        .saveLineAt = saveLineAt,
         .deedNote = deedNote,
         .deedNoteCap = sizeof deedNote,
         .deedNoteAt = deedNoteAt,
-        .deedBody = deedBody,
-        .elevDiagLine = elevDiagLine,
-        .elevDiagLineCap = sizeof elevDiagLine,
-        .elevDiagAt = elevDiagAt};
+        .deedBody = deedBody};
 
     draw_loading_frame();
     if (giga::app::slot_recover(floorIo.saveSlot))
@@ -920,25 +872,18 @@ int main(int argc, char** argv) {
         .stack = stack,
         .registry = registry,
         .streamer = streamer,
-        .nav = nav,
         .bus = bus,
         .noiseField = noiseField,
         .doors = doors,
-        .floorRooms = floorRooms,
         .fastTravel = fastTravel,
         .crafting = crafting,
-        .itemInstances = g_itemInstances,
         .desires = g_desires,
         .floors = core.tower.floors,
         .condView = condView,
         .focus = g_focus,
         .deeds = seatDeeds,
-        .prof = g_prof,
         .lightBridge = g_lightBridge,
-        .particleBridge = particleBridge,
         .hud = hud,
-        .voxelMirror = voxelMirror,
-        .verletPass = verletPass,
         .shell = shell,
         .input = input,
         .window = window,
@@ -948,7 +893,6 @@ int main(int argc, char** argv) {
         .binds = binds,
         .rebindCapture = rebindCapture,
         .carveScratch = carveScratch,
-        .carveResult = carveResult,
         .carves = core.floor.combatCarves,
         .player = player,
         .activeLayer = activeLayer,
@@ -989,15 +933,11 @@ int main(int argc, char** argv) {
         .pendingRepairSlot = pendingRepairSlot,
         .pendingRepairStation = pendingRepairStation,
         .pendingTeller = pendingTeller,
-        .crafted = crafted,
-        .scrapped = scrapped,
-        .recipesLearned = recipesLearned,
         .deedNote = deedNote,
         .deedNoteCap = sizeof deedNote,
         .deedNoteAt = deedNoteAt,
         .deedBody = deedBody,
-        .doorDirty = doorDirty,
-        .excretedCells = excretedCells};
+        .doorDirty = doorDirty};
 
     std::uint32_t bodiesCollected = 0;
     std::uint64_t prevTicks = SDL_GetPerformanceCounter();
@@ -1067,12 +1007,6 @@ int main(int argc, char** argv) {
         saveCtx.stopSpatialAudio = [](void* u) {
             static_cast<FrameBridgeCb*>(u)->audio.stop_spatial();
         };
-        saveCtx.onGeomChanged =
-            [](void* u, game::GeomWriter w, LayerId l,
-               const std::vector<std::uint32_t>& cells,
-               std::uint32_t seed) -> std::uint32_t {
-            return static_cast<FrameBridgeCb*>(u)->geom(w, l, cells, seed);
-        };
 
         std::uint64_t now = SDL_GetPerformanceCounter();
         float frameDt = static_cast<float>((now - prevTicks) / freq);
@@ -1118,10 +1052,6 @@ int main(int argc, char** argv) {
         consoleShellCtx.cbUser = &frameCb;
         consoleShellCtx.saveBinds = [](void* u) {
             static_cast<FrameBridgeCb*>(u)->saveBinds();
-        };
-        consoleShellCtx.syncSeam = [](void* u, LayerId l, bool keep) {
-            auto* cb = static_cast<FrameBridgeCb*>(u);
-            giga::app::sync_seam(cb->save, l, keep);
         };
         consoleShellCtx.onGeomChanged =
             [](void* u, game::GeomWriter w, LayerId l,
@@ -1226,9 +1156,6 @@ int main(int argc, char** argv) {
                 (void)geometry_changed(game::GeomWriter::MediumMatter,
                                        activeLayer, mediumPageChanged,
                                        0x3ED1B000u);
-            if (g_regrowWatch >= 2 && activeLayer != kInvalidLayer)
-                regrow_check(stack.layer(activeLayer), voxelMirror, "шов",
-                             simTick);
             if (!mediumMaskChanged.empty()) {
                 (void)geometry_changed(
                     game::GeomWriter::Medium, activeLayer, mediumMaskChanged,
@@ -1258,9 +1185,6 @@ int main(int argc, char** argv) {
                 consoleShellCtx.activeLayer = activeLayer;
                 consoleShellCtx.currentFloor = currentFloor;
                 consoleShellCtx.simTick = simTick;
-                giga::app::telemetry_pour_probe(
-                    reg, stack, mediumPass, consoleCtx, player, activeLayer,
-                    simTick);
                 giga::app::step_console_paint_and_carve(consoleState,
                                                         consoleShellCtx);
                 giga::app::step_player_interact_and_ui_requests(
@@ -1317,45 +1241,6 @@ int main(int argc, char** argv) {
                                  serveTick.byVerb[game::kVerbEat],
                                  serveTick.byVerb[game::kVerbDrink],
                                  serveTick.byVerb[game::kVerbToilet]);
-                }
-                if ((doneTick % 60u) == 0u) {
-                    std::uint32_t fxRes = 0, fxMob = 0, fxCam = 0, fxRoot = 0;
-                    float fxMin = 1.0f;
-                    for (auto fe : reg.view<game::EffectSlots, Transform>()) {
-                        if (reg.get<Transform>(fe).layer != activeLayer) continue;
-                        const bool rooted = locked_now<MoveLock>(reg, fe, doneTick);
-                        if (!rooted &&
-                            !game::effects_any(reg.get<game::EffectSlots>(fe), doneTick))
-                            continue;
-                        if (fe == player) ++fxCam;
-                        else if (reg.all_of<game::MobRef>(fe)) ++fxMob;
-                        else if (reg.all_of<game::NpcRef>(fe)) ++fxRes;
-                        else continue;
-                        if (rooted) ++fxRoot;
-                        const float q = game::body_quantity(reg, fe, game::Quantity::Speed,
-                                                            doneTick);
-                        if (q < fxMin) fxMin = q;
-                    }
-                    const bool fxAny = fxRes + fxMob + fxCam != 0;
-                    if (fxAny || fxCensusLive) {
-                        double vSum = 0.0;
-                        std::uint32_t vN = 0;
-                        for (auto re : reg.view<game::NpcRef, Transform, Velocity>()) {
-                            if (reg.get<Transform>(re).layer != activeLayer) continue;
-                            if (re == player) continue;
-                            const vec3& v = reg.get<Velocity>(re).v;
-                            vSum += std::sqrt(static_cast<double>(v.x * v.x + v.y * v.y));
-                            ++vN;
-                        }
-                        std::fprintf(stderr,
-                                     "[эффект] тик %llu: под эффектом жителей %u, мобов %u, "
-                                     "носитель %u, в корне %u | множитель скорости мин %.2f | "
-                                     "жители слоя: %u, ср. горизонтальная скорость %.2f м/с\n",
-                                     static_cast<unsigned long long>(doneTick), fxRes, fxMob,
-                                     fxCam, fxRoot, static_cast<double>(fxMin), vN,
-                                     vN ? vSum / vN : 0.0);
-                    }
-                    fxCensusLive = fxAny;
                 }
                 if (deedBody != entt::null &&
                     (!reg.valid(deedBody) || deedBody != player))
@@ -1460,11 +1345,6 @@ int main(int argc, char** argv) {
                                          ce.applied.poured,
                                          static_cast<unsigned>(pr.pourAtoms));
                         if (ce.applied.removed <= 0) continue;
-                        const CarvedVoxel* vox = fl.carveEchoVoxels.data();
-                        giga::app::carve_show(
-                            consoleShellCtx, vox + ce.destroyedFirst,
-                            ce.destroyedCount, vox + ce.detachedFirst,
-                            ce.detachedCount, pr.seed);
                         std::fprintf(stderr,
                                      "[carve] COMBAT removed=%d energy=%.0f J "
                                      "at (%.1f,%.1f,%.1f)\n",
@@ -1566,7 +1446,6 @@ int main(int argc, char** argv) {
                 }
                 if (!reg.valid(player) || reg.any_of<game::Dead, game::Corpse>(player)) {
                     if (shotPath) {
-                        ++playerDeaths;
                         giga::app::shot_handle_early_player_death(
                             shotState, shotPath, shotFrames, doneTick,
                             currentFloor, reg, stack, activeLayer, window,
@@ -1641,8 +1520,6 @@ int main(int argc, char** argv) {
                 .frameDt = frameDt,
                 .fbw = fbw,
                 .fbh = fbh,
-                .cubeMs = cubeMs,
-                .bodyMs = bodyMs,
                 .buildKind = kBuildKind,
                 .stereoFrame = stereoFrame,
                 .showHud = showHud,
@@ -1651,37 +1528,20 @@ int main(int argc, char** argv) {
                 .input = input,
                 .window = window,
                 .running = running,
-                .renderer = renderer,
-                .voxelMirror = voxelMirror,
-                .propPass = propPass,
-                .cullPass = cullPass,
-                .verletPass = verletPass,
-                .dripEmitters = dripEmitters,
-                .streamer = streamer,
                 .registry = registry,
                 .floors = core.tower.floors,
-                .nav = nav,
                 .doors = doors,
                 .floorRooms = floorRooms,
                 .focus = g_focus,
-                .deaths = deaths,
-                .kills = kills,
                 .ledger = ledger,
                 .containerTake = containerTake,
                 .crafting = crafting,
-                .crafted = crafted,
-                .scrapped = scrapped,
-                .recipesLearned = recipesLearned,
-                .macroSim = macroSim,
-                .macroStats = macroStats,
-                .relTick = relTick,
                 .chron = chron,
                 .noiseField = noiseField,
                 .binds = binds,
                 .rebindCapture = rebindCapture,
                 .condView = condView,
                 .bus = bus,
-                .itemInstances = g_itemInstances,
                 .desires = g_desires,
                 .fastTravel = fastTravel,
                 .console = console,
@@ -1715,9 +1575,6 @@ int main(int argc, char** argv) {
                 .deedNote = deedNote,
                 .deedNoteAt = deedNoteAt,
                 .saveLine = saveLine,
-                .saveLineAt = saveLineAt,
-                .elevDiagLine = elevDiagLine,
-                .elevDiagAt = elevDiagAt,
                 .pendingTeleport = pendingTeleport,
                 .pendingLandHub = pendingLandHub,
                 .useItemWanted = useItemWanted,
@@ -1797,20 +1654,12 @@ int main(int argc, char** argv) {
             .antourageFalling = antourageFalling,
             .shotPath = shotPath,
             .shotFrames = shotFrames,
-            .shotLift = shotLift,
-            .shotLiftWanted = shotLiftWanted,
             .mirrorVerify = mirrorVerify,
-            .liftIdle = giga::app::lift_idle(saveCtx),
             .cbUser = &frameCb,
             .syncSeam =
                 [](void* u, LayerId l, bool keep) {
                     auto* cb = static_cast<FrameBridgeCb*>(u);
                     giga::app::sync_seam(cb->save, l, keep);
-                },
-            .startLiftRide =
-                [](void* u, int dst, int hub) -> bool {
-                    auto* cb = static_cast<FrameBridgeCb*>(u);
-                    return giga::app::start_lift_ride(cb->save, dst, hub);
                 }};
         giga::app::render_frame_prep_physics(renderState, rfCtx);
         if (giga::app::render_frame_record(renderState, rfCtx)) {
@@ -1854,7 +1703,6 @@ int main(int argc, char** argv) {
 
     saveCtx.cbUser = &audioSys;
     saveCtx.stopSpatialAudio = stop_audio_only;
-    saveCtx.onGeomChanged = nullptr;
 
     giga::app::shot_verify_on_exit(shotState, shotPath, shotFrames, device,
                                    renderer, exitCode);

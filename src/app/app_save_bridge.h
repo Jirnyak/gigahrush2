@@ -11,7 +11,6 @@
 #include "core/math.h"
 #include "ecs/registry.h"
 #include "game/floor_stream.h"
-#include "game/geom_writer.h"
 #include "game/interact_table.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
@@ -26,25 +25,15 @@ namespace giga {
 class InputState;
 namespace game {
 struct BarterOffer;
-class Chronicle;
 struct ConvState;
 struct Core;
-struct CraftingState;
-struct Desires;
 struct DetachedPiece;
-struct Doors;
 class EventBus;
-struct FactionRelations;
 struct InputDeath;
 struct FastTravelState;
 class FloorRegistry;
-struct FloorRooms;
-struct ItemInstances;
-class MacroSim;
-struct MacroStats;
 struct NoiseField;
 class RebakeScheduler;
-struct RelationTick;
 struct RunLedger;
 struct Tower;
 }
@@ -81,21 +70,10 @@ struct SaveBridgeCtx {
     game::FloorStreamer& streamer;
     game::RebakeScheduler& nav;
     game::EventBus& bus;
-    game::Chronicle& chron;
     game::TriggerSystem& triggers;
-    game::MacroSim& macroSim;
-    game::MacroParams& macroParams;
     game::WorldPassport& passport;
-    game::MacroStats& macroStats;
-    game::FactionRelations& factionRel;
-    game::RelationTick& relTick;
     game::NoiseField& noiseField;
-    game::Doors& doors;
-    game::FloorRooms& floorRooms;
     game::FastTravelState& fastTravel;
-    game::CraftingState& crafting;
-    game::ItemInstances& itemInstances;
-    game::Desires& desires;
     game::SaveState& runState;
     game::RunLedger& ledger;
 
@@ -143,14 +121,9 @@ struct SaveBridgeCtx {
     CameraMatrices& lastCamMat;
 
     std::uint32_t& kills;
-    std::uint32_t& deaths;
-    std::uint32_t& playerDeaths;
     DeathScreenCause& lastPlayerDeathCause;
     std::int32_t& containerTake;
     std::uint32_t& crowdDead;
-    std::uint32_t& crafted;
-    std::uint32_t& scrapped;
-    std::uint32_t& recipesLearned;
 
     bool& wireClockReset;
     bool& clothClockReset;
@@ -186,20 +159,13 @@ struct SaveBridgeCtx {
 
     char* saveLine = nullptr;
     std::size_t saveLineCap = 0;
-    std::uint64_t& saveLineAt;
     char* deedNote = nullptr;
     std::size_t deedNoteCap = 0;
     std::uint64_t& deedNoteAt;
     Entity& deedBody;
-    char* elevDiagLine = nullptr;
-    std::size_t elevDiagLineCap = 0;
-    std::uint64_t& elevDiagAt;
 
     void* cbUser = nullptr;
     void (*stopSpatialAudio)(void*) = nullptr;
-    std::uint32_t (*onGeomChanged)(void*, game::GeomWriter, LayerId,
-                                   const std::vector<std::uint32_t>&,
-                                   std::uint32_t) = nullptr;
 };
 
 void birth_world(SaveBridgeCtx& ctx, std::uint32_t worldSeed);

@@ -286,7 +286,6 @@ bool GpuMediumPass::init(VulkanDevice* dev, const char* shaderDir,
     mirrorMasks_ = mirror.masks_buffer();
     if (const char* e = std::getenv("GIGA_MEDIUM_BUDGET"))
         budget_ = static_cast<std::uint32_t>(std::atol(e));
-    probeDiag_ = std::getenv("GIGA_POUR") != nullptr;
     if (const char* dbgEnv = std::getenv("GIGA_SEAM_DBG"))
         seamDbgCell_ = static_cast<std::uint32_t>(std::atoi(dbgEnv));
     else
@@ -796,7 +795,6 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
     applyLiveCis_.clear();
     applyLiveCis_.reserve(count);
     auto& liveCis = applyLiveCis_;
-    const bool probeDiag = probeDiag_;
     const std::uint32_t dbgCell = seamDbgCell_;
     const std::uint32_t carried = std::min(list[10], kRbSumCap);
     const std::uint32_t pagesCarried = std::min(list[kHdrPagesCarried], kRbSlotCap);
@@ -817,10 +815,6 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
         const std::uint32_t ci = word & 0x7FFFFFFFu;
         if (ci >= kMacroCells) continue;
         liveCis.push_back(ci);
-        if (probeDiag) {
-            seamSeen_.insert(ci);
-            if (word & 0x80000000u) seamLazy_.insert(ci);
-        }
         if ((word & 0x80000000u) == 0u) continue;
         if (mirror.write_pending(ci) ||
             rec.flushCount <= mirror.upload_gen(ci)) {

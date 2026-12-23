@@ -3,14 +3,9 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <vector>
 
 #include "game/geom_writer.h"
 #include "game/guide.h"
-
-namespace giga::gpu {
-class VoxelMirror;
-}
 
 namespace giga::app {
 
@@ -26,11 +21,6 @@ struct CarveTiming {
     float propSkinMs = 0.0f;
     float lgridMs = 0.0f;
     float flushMs = 0.0f;
-};
-
-struct RegrowAtom {
-    std::uint32_t key = 0;
-    CellType was = kCellAir;
 };
 
 struct FrameMark {
@@ -49,20 +39,11 @@ float march_measure_mode();
 float march_fog_mul();
 float carve_ms_since(std::chrono::steady_clock::time_point t0);
 
-void regrow_check(std::vector<RegrowAtom>& ring, std::uint32_t& verifies,
-                  World& w, gpu::VoxelMirror& mirror, const char* where,
-                  std::uint64_t tick);
-
 struct AppProfState {
     CarveTiming carveT{};
 
     std::uint64_t edgeHeld = 0;
     std::uint64_t edgePrinted = 0;
-
-    int regrowWatch = 0;
-    std::vector<RegrowAtom> regrowRing;
-    std::size_t regrowHead = 0;
-    std::uint32_t regrowVerifies = 0;
 
     FrameMark frameMark{};
     std::chrono::steady_clock::time_point frameT0{};

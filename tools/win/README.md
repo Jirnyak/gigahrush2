@@ -11,7 +11,7 @@ tools\win\build.bat Release notest  :: skip ctest
 tools\win\build.bat Release fresh   :: wipe build-win\ first
 ```
 
-Output: `build-win\gigahrush2.exe`. Run from the repo root (or a staged `cmake --install` directory with `shaders/` and `data/textures/` beside the exe). CLI flags match macOS: `--floor N` (default `kKhrushiFloorNumber` = 6), `--shot FILE`, `--frames N`, `--prof FILE`, `--lift K`, `--sound` / `--no-sound`.
+Output: `build-win\gigahrush2.exe`. Run from the repo root (or a staged `cmake --install` directory with `shaders/` and `data/textures/` beside the exe). CLI flags match macOS: `--floor N` (default `kKhrushiFloorNumber` = 6), `--shot FILE`, `--frames N`, `--prof FILE`, `--sound` / `--no-sound`.
 
 ## Prerequisites
 

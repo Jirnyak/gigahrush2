@@ -7,13 +7,11 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 
 #include "app/app_floor_setup.h"
 #include "app/app_fmt.h"
 #include "app/app_light_bridge.h"
-#include "app/app_particle_bridge.h"
 #include "app/app_prof_stats.h"
 #include "app/settings_ui.h"
 #include "app/ui_shell.h"
@@ -44,14 +42,11 @@
 #include "game/perk_table.h"
 #include "game/prop_light.h"
 #include "game/prop_verb.h"
-#include "game/rebake.h"
 #include "game/serve.h"
 #include "game/serve_step.h"
 #include "input/input.h"
 #include "render/conversation_ui.h"
 #include "render/imgui_layer.h"
-#include "render/verlet_pass.h"
-#include "render/voxel_mirror.h"
 #include "world/material_props.h"
 #include "world/world.h"
 
@@ -183,7 +178,6 @@ void refresh_console_ctx(ConsoleShellCtx& ctx) {
     ctx.consoleCtx.tick = ctx.simTick;
     ctx.consoleCtx.fastTravel = &ctx.fastTravel;
     ctx.consoleCtx.godWanted = &ctx.godWanted;
-    ctx.consoleCtx.instances = &ctx.itemInstances;
     ctx.consoleCtx.streamer = &ctx.streamer;
 }
 
@@ -452,21 +446,6 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
     }
 }
 
-void carve_show(ConsoleShellCtx& ctx, const CarvedVoxel* destroyed, std::size_t nd,
-                const CarvedVoxel* detached, std::size_t nt, std::uint32_t seed) {
-    if (ctx.prof.regrowWatch > 0) {
-        constexpr std::size_t kRegrowCap = 8192;
-        if (ctx.prof.regrowRing.size() < kRegrowCap)
-            ctx.prof.regrowRing.resize(kRegrowCap, RegrowAtom{0, 0});
-        for (std::size_t i = 0; i < nd; ++i) {
-            const CarvedVoxel& v = destroyed[i];
-            ctx.prof.regrowRing[ctx.prof.regrowHead] =
-                RegrowAtom{place_of_index(v.cell, v.bit).key, v.mat};
-            ctx.prof.regrowHead = (ctx.prof.regrowHead + 1) % kRegrowCap;
-        }
-    }
-}
-
 void step_console_paint_and_carve(ConsoleShellState& st, ConsoleShellCtx& ctx) {
     if (ctx.consoleCtx.paintRadius > 0.0f && ctx.reg.valid(ctx.player) &&
         ctx.reg.all_of<Look>(ctx.player)) {
@@ -516,20 +495,6 @@ void step_console_paint_and_carve(ConsoleShellState& st, ConsoleShellCtx& ctx) {
                       static_cast<double>(c.z),
                       ctx.lightBridge.lights.table.lamps.size());
         }
-    }
-
-    if (!st.regrowWatchInit) {
-        st.regrowWatchInit = true;
-        const char* e = std::getenv("GIGA_REGROW_WATCH");
-        ctx.prof.regrowWatch = e ? std::atoi(e) : 0;
-        if (ctx.prof.regrowWatch < 0) ctx.prof.regrowWatch = 0;
-    }
-    if (ctx.prof.regrowWatch >= 1 &&
-        (ctx.prof.regrowWatch >= 2 || (ctx.simTick % 25u) == 0u) &&
-        ctx.activeLayer != kInvalidLayer) {
-        regrow_check(ctx.prof.regrowRing, ctx.prof.regrowVerifies,
-                     ctx.stack.layer(ctx.activeLayer), ctx.voxelMirror, "сим",
-                     ctx.simTick);
     }
 
     if (ctx.consoleCtx.carveEnergy > 0.0f && ctx.reg.valid(ctx.player) &&
@@ -819,7 +784,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                            game::kCraftSourceCount) {
                     const game::LearnResult lr = game::craft_learn_from_item(
                         ctx.crafting, ctx.pool.inventory(nrU->id), useItem);
-                    ctx.recipesLearned += lr.learned;
                     std::fprintf(
                         stderr,
                         "[крафт] чертёж %s: источник %s, выучено %u, "
@@ -880,7 +844,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                             res.spent);
                         if (res.fail == game::CraftFail::None) {
                             sounded = true;
-                            ++ctx.crafted;
                             game::sync_armour(ctx.reg, ctx.pool, ctx.player);
                         } else {
                             break;
@@ -916,7 +879,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                         game::item_def(scrapItem).value, stName,
                         game::craft_fail_text(dres.fail), dres.total, axes);
                     if (dres.fail == game::CraftFail::None) {
-                        ++ctx.scrapped;
                         game::sync_armour(ctx.reg, ctx.pool, ctx.player);
                     }
                 }
