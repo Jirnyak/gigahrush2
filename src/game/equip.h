@@ -72,6 +72,17 @@ ItemId equipped_item(const Inventory& inv, const Equipped& eq, EquipSlot slot);
 
 bool equip_forget_stale(const Inventory& inv, Equipped& eq);
 
+inline void equip_follow(Equipped& eq, std::uint8_t from, std::uint8_t to, bool swapped) {
+    // Одна ячейка — в одном слоте тела: влитая в уже надетую стопку второй слот не держит
+    const bool held = !swapped && equip_holds(eq, to);
+    for (std::uint8_t& c : eq.at) {
+        if (c == from)
+            c = held ? kEquipNone : to;
+        else if (swapped && c == to)
+            c = from;
+    }
+}
+
 inline bool item_lights(ItemId id) {
     if (!item_valid(id)) return false;
     return light_valid(static_cast<LightId>(item_def(id).light));

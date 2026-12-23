@@ -33,6 +33,7 @@
 #include "game/conversation.h"
 #include "game/craft.h"
 #include "game/damage.h"
+#include "game/deal.h"
 #include "game/deed.h"
 #include "game/desire.h"
 #include "game/effect.h"
@@ -102,99 +103,80 @@ game::InteractId craft_station_under_aim(const Registry& reg,
 
 namespace {
 
-void remap_slot_index(std::uint8_t& ref, const int (&oldToNew)[game::kInvSlots]) noexcept {
-    if (ref < game::kInvSlots) {
-        const int mapped = oldToNew[ref];
-        ref = (mapped >= 0 && mapped < game::kInvSlots)
-                  ? static_cast<std::uint8_t>(mapped)
-                  : game::kEquipNone;
+bool cell_before(const game::Inventory& bag, const game::Equipped& worn, int ia, int ib,
+                 std::uint8_t sortMode) {
+    const game::ItemSlot& sa = bag.slots[ia];
+    const game::ItemSlot& sb = bag.slots[ib];
+    const bool fa = game::item_valid(sa.item) && sa.count > 0u;
+    const bool fb = game::item_valid(sb.item) && sb.count > 0u;
+    if (!fa || !fb) return fa && !fb;
+
+    const bool wornA = game::equip_holds(worn, static_cast<std::size_t>(ia));
+    const bool wornB = game::equip_holds(worn, static_cast<std::size_t>(ib));
+    if (wornA != wornB) return wornA;
+
+    const game::ItemDef& da = game::item_def(sa.item);
+    const game::ItemDef& db = game::item_def(sb.item);
+    if (sortMode == 1u) {
+        const std::uint64_t wa = static_cast<std::uint64_t>(da.massG) * sa.count;
+        const std::uint64_t wb = static_cast<std::uint64_t>(db.massG) * sb.count;
+        if (wa != wb) return wa > wb;
+    } else if (sortMode == 2u) {
+        const std::int64_t va = static_cast<std::int64_t>(da.value) * sa.count;
+        const std::int64_t vb = static_cast<std::int64_t>(db.value) * sb.count;
+        if (va != vb) return va > vb;
+    } else {
+        if (da.category != db.category) return da.category < db.category;
+        if (da.value != db.value) return da.value > db.value;
     }
+    const int name = std::strcmp(game::item_name(sa.item), game::item_name(sb.item));
+    return name != 0 ? name < 0 : sa.count > sb.count;
 }
 
-void move_or_merge_inv_slot(game::Inventory& inv, game::Equipped& eq, int src, int dst) {
-    if (src < 0 || src >= game::kInvSlots || dst < 0 || dst >= game::kInvSlots || src == dst)
-        return;
-    game::ItemSlot& a = inv.slots[src];
-    game::ItemSlot& b = inv.slots[dst];
-    if (!game::item_valid(a.item) || a.count == 0u) return;
+bool own_bag_move(const game::Deed& d) {
+    return d.verb == game::kVerbGive && d.object.kind == game::ObjectKind::Bag;
+}
 
-    int oldToNew[game::kInvSlots];
-    for (int i = 0; i < game::kInvSlots; ++i) oldToNew[i] = i;
+void move_in_bag(std::vector<game::Deed>& queue, int from, int to) {
+    game::Deed d;
+    d.object = game::bag_ref(static_cast<std::uint32_t>(to));
+    d.verb = game::kVerbGive;
+    d.slot = static_cast<std::uint8_t>(from + 1);
+    queue.push_back(d);
+}
 
-    if (b.count > 0u && game::stack_pour(a, b) > 0u) {
-        if (a.count == 0u) {
-            oldToNew[src] = dst;
-            for (std::uint8_t& c : eq.at) remap_slot_index(c, oldToNew);
+void sort_bag(std::vector<game::Deed>& queue, game::Inventory bag, game::Equipped worn, int& sel,
+              std::uint8_t sortMode) {
+    int left = game::kInvSlots;
+    const auto shift = [&](int from, int to) {
+        if (left == 0) return;
+        --left;
+        move_in_bag(queue, from, to);
+        const bool swapped = game::cell_shift(bag, &worn, static_cast<std::uint8_t>(from),
+                                              static_cast<std::uint8_t>(to));
+        if (sel == from && (swapped || bag.slots[from].count == 0u))
+            sel = to;
+        else if (sel == to && swapped)
+            sel = from;
+    };
+    const auto held = [&](int i) { return game::equip_holds(worn, static_cast<std::size_t>(i)); };
+    // Надетая стопка только принимает, и первой: влитая в чужую ячейку, она освободила бы руку
+    for (const bool intoWorn : {true, false}) {
+        for (int i = 0; i < game::kInvSlots; ++i) {
+            if (held(i) != intoWorn) continue;
+            for (int j = intoWorn ? 0 : i + 1; j < game::kInvSlots; ++j) {
+                game::ItemSlot from = bag.slots[j];
+                game::ItemSlot to = bag.slots[i];
+                if (j != i && !held(j) && to.count > 0u && game::stack_pour(from, to) > 0u)
+                    shift(j, i);
+            }
         }
-        return;
     }
-
-    std::swap(a, b);
-    oldToNew[src] = dst;
-    oldToNew[dst] = src;
-    for (std::uint8_t& c : eq.at) remap_slot_index(c, oldToNew);
-}
-
-void sort_and_merge_inventory(game::Inventory& inv, game::Equipped& eq,
-                              int& selSlot, std::uint8_t sortMode) {
-    int oldToNew[game::kInvSlots];
-    for (int i = 0; i < game::kInvSlots; ++i) oldToNew[i] = i;
-
-    // Слияние неполных одинаковых стеков (не трогая экипированные, чтобы не потерять индекс)
     for (int i = 0; i < game::kInvSlots; ++i) {
-        game::ItemSlot& dst = inv.slots[i];
-        if (!game::item_valid(dst.item) || dst.count == 0u) continue;
-        for (int j = i + 1; j < game::kInvSlots; ++j) {
-            game::ItemSlot& src = inv.slots[j];
-            if (!game::item_valid(src.item) || src.count == 0u) continue;
-            if (game::stack_pour(src, dst) > 0u && src.count == 0u) oldToNew[j] = i;
-        }
-    }
-    for (std::uint8_t& c : eq.at) remap_slot_index(c, oldToNew);
-
-    int order[game::kInvSlots];
-    for (int i = 0; i < game::kInvSlots; ++i) order[i] = i;
-    std::stable_sort(order, order + game::kInvSlots, [&](int ia, int ib) {
-        const game::ItemSlot& sa = inv.slots[ia];
-        const game::ItemSlot& sb = inv.slots[ib];
-        const bool fa = game::item_valid(sa.item) && sa.count > 0u;
-        const bool fb = game::item_valid(sb.item) && sb.count > 0u;
-        if (fa != fb) return fa;
-        if (!fa) return ia < ib;
-
-        const bool eqa = game::equip_holds(eq, static_cast<std::size_t>(ia));
-        const bool eqb = game::equip_holds(eq, static_cast<std::size_t>(ib));
-        if (eqa != eqb) return eqa;
-
-        const game::ItemDef& da = game::item_def(sa.item);
-        const game::ItemDef& db = game::item_def(sb.item);
-        if (sortMode == 1u) {
-            const std::uint64_t wa = static_cast<std::uint64_t>(da.massG) * sa.count;
-            const std::uint64_t wb = static_cast<std::uint64_t>(db.massG) * sb.count;
-            if (wa != wb) return wa > wb;
-        } else if (sortMode == 2u) {
-            const std::int64_t va = static_cast<std::int64_t>(da.value) * sa.count;
-            const std::int64_t vb = static_cast<std::int64_t>(db.value) * sb.count;
-            if (va != vb) return va > vb;
-        } else {
-            if (da.category != db.category) return da.category < db.category;
-            if (da.value != db.value) return da.value > db.value;
-        }
-        return std::strcmp(game::item_name(sa.item), game::item_name(sb.item)) < 0;
-    });
-
-    game::Inventory sorted{};
-    int finalMap[game::kInvSlots];
-    for (int i = 0; i < game::kInvSlots; ++i) finalMap[i] = -1;
-    for (int newIdx = 0; newIdx < game::kInvSlots; ++newIdx) {
-        const int oldIdx = order[newIdx];
-        sorted.slots[newIdx] = inv.slots[oldIdx];
-        finalMap[oldIdx] = newIdx;
-    }
-    inv = sorted;
-    for (std::uint8_t& c : eq.at) remap_slot_index(c, finalMap);
-    if (selSlot >= 0 && selSlot < game::kInvSlots && finalMap[selSlot] >= 0) {
-        selSlot = finalMap[selSlot];
+        int best = i;
+        for (int j = i + 1; j < game::kInvSlots; ++j)
+            if (cell_before(bag, worn, j, best, sortMode)) best = j;
+        if (best != i) shift(best, i);
     }
 }
 
@@ -389,8 +371,8 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
     const auto* nrInv = ctx.reg.try_get<const game::NpcRef>(ctx.player);
     if (!nrInv || !ctx.pool.valid(nrInv->id)) return;
 
-    game::Inventory& pinv = ctx.pool.inventory(nrInv->id);
-    game::Equipped& peq = ctx.reg.get<game::Equipped>(ctx.player);
+    const game::Inventory& pinv = ctx.pool.inventory(nrInv->id);
+    const game::Equipped& peq = ctx.reg.get<const game::Equipped>(ctx.player);
     InvUiPolicy policy{};
     policy.allowUse = true;
     policy.rpg = ctx.reg.try_get<const game::RpgStats>(ctx.player);
@@ -404,7 +386,7 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
     policy.keyMenu = bind_key_name(ctx.binds, "menu");
 
     const game::Container* boxC = nullptr;
-    game::Inventory* npcInv = nullptr;
+    const game::Inventory* npcInv = nullptr;
     InvUiSide side{};
     game::BarterPreview bpv{};
     std::uint16_t ownQty[game::kInvSlots]{};
@@ -524,6 +506,9 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
     const std::uint32_t lot =
         r.n < kWholeStack ? static_cast<std::uint32_t>(std::max(r.n, 1)) : 0u;
 
+    // Номер ячейки взят с экрана: хвост прежней сортировки увёл бы из неё вещь до деяния
+    if (r.kind != InvUiRequest::Kind::None) std::erase_if(ctx.deeds, own_bag_move);
+
     switch (r.kind) {
     case InvUiRequest::Kind::Offer: {
         if (!ctx.lootIsBarter || !npcInv || r.slot >= game::kInvSlots) break;
@@ -594,16 +579,13 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
                     r.kind == InvUiRequest::Kind::Drop ? 1u : 0u,
                     static_cast<std::uint8_t>(r.slot + 1));
         break;
-    case InvUiRequest::Kind::MoveSlot: {
-        move_or_merge_inv_slot(pinv, peq, r.slot, r.dstSlot);
-        game::sync_armour(ctx.reg, ctx.pool, ctx.player);
+    case InvUiRequest::Kind::MoveSlot:
+        if (r.slot < game::kInvSlots && r.dstSlot < game::kInvSlots)
+            move_in_bag(ctx.deeds, r.slot, r.dstSlot);
         break;
-    }
-    case InvUiRequest::Kind::Sort: {
-        sort_and_merge_inventory(pinv, peq, ctx.invUi.sel, r.sortMode);
-        game::sync_armour(ctx.reg, ctx.pool, ctx.player);
+    case InvUiRequest::Kind::Sort:
+        sort_bag(ctx.deeds, pinv, peq, ctx.invUi.sel, r.sortMode);
         break;
-    }
     case InvUiRequest::Kind::Repair:
         ctx.pendingRepairSlot = r.slot;
         ctx.pendingRepairStation = craft_station_under_aim(ctx.reg, ctx.focus);

@@ -147,6 +147,15 @@ DeedRefusal give(const DealCtx& c, Entity e, const Holder& own, const Deed& deed
     ItemSlot& cell = own.bag->slots[deed.slot - 1];
     const ItemId item = cell.item;
     if (!item_valid(item) || cell.count == 0) return DeedRefusal::NoItem;
+    if (deed.object.kind == ObjectKind::Bag) {
+        if (deed.object.id >= kInvSlots) return DeedRefusal::NoItem;
+        const std::uint8_t from = static_cast<std::uint8_t>(deed.slot - 1);
+        const std::uint8_t to = static_cast<std::uint8_t>(deed.object.id);
+        if (from == to) return DeedRefusal::None;
+        (void)cell_shift(*own.bag, c.reg.try_get<Equipped>(e), from, to);
+        bag_changed(c, e, own);
+        return DeedRefusal::None;
+    }
     const std::uint16_t want =
         deed.amount == 0 || deed.amount > cell.count ? cell.count
                                                      : static_cast<std::uint16_t>(deed.amount);
