@@ -206,7 +206,7 @@ void step_lift(Core& c) {
             group_switch(w, *leaf, false, f.reg, f.layer, l.arrivalDirt);
             core_geometry_changed(c, GeomWriter::Door, f.layer, l.arrivalDirt, 0xD00Du);
         }
-        (void)place_body_safely(f.reg, w, f.player);
+        (void)place_bodies_safely(f.reg, w, f.layer);
         std::fprintf(stderr, "[lift] swap: doors+nav %.0f ms\n",
                      static_cast<double>(ms_since(t0)));
         l.phase = LiftPhase::Upload;

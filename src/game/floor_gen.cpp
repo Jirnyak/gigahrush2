@@ -1,4 +1,3 @@
-#include "core/rng.h"
 #include "game/floor_gen.h"
 
 #include "core/table_guard.h"
@@ -108,7 +107,6 @@ static void stamp_lift_pillars(World& world, int number, FloorKind kind,
 void generate_floor(World& world, int number, FloorKind kind,
                     unsigned seed) {
     kFloorModules[kind_row(kind)].generate(world, number, seed);
-    // Лифтовые столбы — поверх любого модуля (вывод у stamp_lift_pillars).
     stamp_lift_pillars(world, number, kind, seed);
 }
 
@@ -131,15 +129,11 @@ void rooms_build(FloorRooms& rooms, SpawnPoints& points, const World& world,
                     number, rooms.overlapCells, rooms.refused);
 }
 
-LiftEntrance lift_entrance(FloorKind kind, int number, int node, unsigned seed) {
-    (void)kind;
+// шахт и сторон поровну — у каждой своя; номер или сид этажа в стороне повернул бы кабину вокруг тела на шве
+LiftEntrance lift_entrance(FloorKind, int, int node, unsigned) {
     LiftEntrance e;
     e.h = floor_ground_z();
-    e.side = static_cast<int>(
-        hash_u32(static_cast<std::uint32_t>(seed) * 0x9E3779B9u ^
-                 static_cast<std::uint32_t>(number) * 0x85EBCA6Bu ^
-                 static_cast<std::uint32_t>(node) * 0x27220A95u) &
-        3u);
+    e.side = node;
     return e;
 }
 
