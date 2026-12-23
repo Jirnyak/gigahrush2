@@ -468,7 +468,7 @@ set(GIGA_CSV_COLUMNS
     "silhouettes.csv:form:LIVE:.planForm"
     "silhouettes.csv:sex:LIVE:.wearerSex"
     "silhouettes.csv:note:GEN:провенанс строки — комментарий у силуэта в заголовке"
-    # --- data/prop_forms.csv: 18 столбцов (CANON S28, И1б 2026-11-25) -----
+    # --- data/prop_forms.csv: 21 столбец (CANON S28, И1б 2026-11-25) -----
     # Разобран тем же коммитом, что получил роли и суставы (план тел: «под
     # гейт csv_columns»). Читатели — `form_rest_pose`/`form_part_joint`
     # ([game/body_pose.cpp]) и `spawn_form_segments` ([game/prop_system.cpp]),
@@ -486,6 +486,9 @@ set(GIGA_CSV_COLUMNS
     "prop_forms.csv:jx:LIVE:.jx"
     "prop_forms.csv:jy:LIVE:.jy"
     "prop_forms.csv:jz:LIVE:.jz"
+    "prop_forms.csv:rest_pitch:LIVE:sd.rest"
+    "prop_forms.csv:rest_roll:LIVE:sd.rest"
+    "prop_forms.csv:bend:LIVE:sd.bend"
     "prop_forms.csv:sx:LIVE:.sx"
     "prop_forms.csv:sy:LIVE:.sy"
     "prop_forms.csv:sz:LIVE:.sz"

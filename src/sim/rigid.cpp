@@ -163,9 +163,37 @@ constexpr float kRollCrr = 0.03f;
 // 1/с
 constexpr float kSpinDamp = 3.0f;
 
+// Трение вялого сустава держит звено не дальше 8,6° от отвеса: sin 8,6° = 0,15 момента его веса
+constexpr float kLimpTone = 0.15f;
+// Постоянная, а не поле этажа: сила мышцы от гравитации не зависит
+constexpr float kToneG = 9.81f;
+
 // Гаусс-Зейдель в худшем порядке двигает импульс на звено за проход: 8 ≥ звеньев тела
 constexpr int kJointIters = 8;
 constexpr float kJointBias = 0.2f;
+
+struct JointTurn {
+    vec3 axis;
+    // рад до края размаха; за краем меньше нуля
+    float left;
+    vec3 motor{0.0f, 0.0f, 0.0f};
+    float stop = 0.0f;
+};
+
+JointTurn joint_turn(const JointLink& jl, const quat& qa, const quat& qb) {
+    const quat d = quat_mul(quat_mul(quat_conj(qb), qa), quat_conj(jl.rest));
+    const vec3 v{d.x, d.y, d.z};
+    const float s = length(v);
+    if (!(s > 1e-6f)) return {vec3{0.0f, 0.0f, 0.0f}, jl.bend};
+    // d и −d — один поворот: без знака w край сработал бы на длинной дуге
+    return {quat_rotate(qb, v * (std::copysign(1.0f, d.w) / s)),
+            jl.bend - 2.0f * std::atan2(s, std::fabs(d.w))};
+}
+
+struct LiveLink {
+    Entity e;
+    JointTurn turn;
+};
 
 struct QueueLink {
     Entity root;
@@ -349,24 +377,43 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         }
     };
 
-    auto damp_point_joint = [&](const JointLink& jl) {
-        if (!reg.valid(jl.a) || !reg.valid(jl.b) ||
-            !reg.all_of<RigidBody>(jl.a) || !reg.all_of<RigidBody>(jl.b))
-            return;
-        if (reg.all_of<Transform>(jl.a) && reg.all_of<Transform>(jl.b) &&
-            reg.get<const Transform>(jl.a).layer != reg.get<const Transform>(jl.b).layer)
-            return;
-        auto& ra = reg.get<RigidBody>(jl.a);
-        auto& rb = reg.get<RigidBody>(jl.b);
-        const float iiA =
-            (ra.asleep || held_rigid(jl.a)) ? 0.0f : ra.invInertia;
-        const float iiB =
-            (rb.asleep || held_rigid(jl.b)) ? 0.0f : rb.invInertia;
+    auto solve_turn = [&](const JointLink& jl, JointTurn& t) {
+        RigidBody& ra = reg.get<RigidBody>(jl.a);
+        RigidBody& rb = reg.get<RigidBody>(jl.b);
+        const float iiA = (ra.asleep || held_rigid(jl.a)) ? 0.0f : ra.invInertia;
+        const float iiB = (rb.asleep || held_rigid(jl.b)) ? 0.0f : rb.invInertia;
+        const float ii = iiA + iiB;
+        if (ii < 1e-9f) return;
+        auto push = [&](const vec3& L) {
+            ra.w += L * iiA;
+            rb.w += L * (-iiB);
+        };
+        const vec3 motor = t.motor;
+        const float cap = kLimpTone * kToneG * length(jl.anchorA) / ra.invMass * h;
+        t.motor = clamp_vec_mag(motor - (ra.w - rb.w) * (1.0f / ii), cap);
+        push(t.motor - motor);
+        const float stop = t.stop;
+        const float room = std::fmax(t.left, 0.0f) / h;
+        t.stop = std::fmax(0.0f, stop + (dot(ra.w - rb.w, t.axis) - room) / ii);
+        push(t.axis * (stop - t.stop));
+    };
+
+    auto project_turn = [&](const JointLink& jl) {
+        const RigidBody& ra = reg.get<const RigidBody>(jl.a);
+        const RigidBody& rb = reg.get<const RigidBody>(jl.b);
+        const float iiA = (ra.asleep || held_rigid(jl.a)) ? 0.0f : ra.invInertia;
+        const float iiB = (rb.asleep || held_rigid(jl.b)) ? 0.0f : rb.invInertia;
         if (iiA + iiB < 1e-9f) return;
-        const vec3 L = (ra.w - rb.w) *
-                       ((1.0f - std::exp(-kSpinDamp * h)) / (iiA + iiB));
-        ra.w += L * (-iiA);
-        rb.w += L * iiB;
+        Transform& ta = reg.get<Transform>(jl.a);
+        Transform& tb = reg.get<Transform>(jl.b);
+        const JointTurn t = joint_turn(jl, ta.q, tb.q);
+        if (!(t.left < 0.0f)) return;
+        // Тело может умереть в позе за краем: назад — не быстрее, чем часть упала бы под своим весом, иначе рывок
+        const float fall = std::sqrt(2.0f * kToneG / std::fmax(length(jl.anchorA), 1e-3f)) * h;
+        const float back = std::fmin(kJointBias * -t.left, fall / static_cast<float>(kJointIters));
+        const vec3 lam = t.axis * (-back / (iiA + iiB));
+        ta.q = quat_integrate(ta.q, lam * iiA, 1.0f);
+        tb.q = quat_integrate(tb.q, lam * (-iiB), 1.0f);
     };
 
     auto contact_impulse = [](vec3* vA, RigidBody* ra, const vec3& rcA,
@@ -874,7 +921,7 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
 
     static thread_local std::vector<std::pair<std::uint32_t, std::uint32_t>>
         runPairs;
-    static thread_local std::vector<Entity> liveLinks;
+    static thread_local std::vector<LiveLink> liveLinks;
     runPairs.clear();
     constexpr int kFwd[13][3] = {
         {1, 0, 0},  {-1, 1, 0}, {0, 1, 0},  {1, 1, 0},
@@ -1203,20 +1250,21 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
         liveLinks.clear();
         for (auto le : links) {
             const JointLink& jl = links.get<const JointLink>(le);
-            if (!reg.valid(jl.a) || !reg.valid(jl.b) || !reg.all_of<RigidBody>(jl.a) ||
-                !reg.all_of<RigidBody>(jl.b))
+            if (!reg.valid(jl.a) || !reg.valid(jl.b) ||
+                !reg.all_of<RigidBody, Transform>(jl.a) ||
+                !reg.all_of<RigidBody, Transform>(jl.b) ||
+                reg.get<const Transform>(jl.a).layer != reg.get<const Transform>(jl.b).layer)
                 continue;
             const RigidBody& ra = reg.get<RigidBody>(jl.a);
             const RigidBody& rb = reg.get<RigidBody>(jl.b);
             if (ra.waits || rb.waits) continue;
-            if (!ra.asleep || !rb.asleep) liveLinks.push_back(le);
+            if (ra.asleep && rb.asleep) continue;
+            liveLinks.push_back({le, joint_turn(jl, reg.get<const Transform>(jl.a).q,
+                                                reg.get<const Transform>(jl.b).q)});
         }
-        for (Entity le : liveLinks)
-            damp_point_joint(links.get<const JointLink>(le));
         for (int it = 0; it < kJointIters; ++it) {
-            for (Entity le : liveLinks) {
-                solve_link(links.get<const JointLink>(le), it == 0);
-            }
+            for (LiveLink& l : liveLinks) solve_turn(links.get<const JointLink>(l.e), l.turn);
+            for (const LiveLink& l : liveLinks) solve_link(links.get<const JointLink>(l.e), it == 0);
             for (const ChainContact& cc : chainContacts) {
                 RigidBody& rb = view.get<RigidBody>(cc.b);
                 const bool bDyn = !rb.asleep;
@@ -1244,14 +1292,16 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
             }
         }
         for (int it = 0; it < kJointIters; ++it)
-            for (Entity le : liveLinks)
-                project_point_joint(links.get<const JointLink>(le));
+            for (const LiveLink& l : liveLinks) {
+                project_turn(links.get<const JointLink>(l.e));
+                project_point_joint(links.get<const JointLink>(l.e));
+            }
     }
 
     for (int pass = 0; pass < kJointIters; ++pass) {
         bool spread = false;
-        for (Entity le : liveLinks) {
-            const JointLink& jl = links.get<const JointLink>(le);
+        for (const LiveLink& l : liveLinks) {
+            const JointLink& jl = links.get<const JointLink>(l.e);
             if (!reg.valid(jl.a) || !reg.valid(jl.b) ||
                 !reg.all_of<RigidBody>(jl.a) || !reg.all_of<RigidBody>(jl.b))
                 continue;

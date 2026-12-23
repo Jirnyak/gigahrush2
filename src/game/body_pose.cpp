@@ -426,6 +426,8 @@ Entity spawn_form_segments(Registry& reg, LayerId layer, const FormBodyRow& body
         jl.b = made[sd.parent];
         jl.anchorA = pj.inPart;
         jl.anchorB = pj.inParent;
+        jl.rest = sd.rest;
+        jl.bend = sd.bend;
         reg.emplace<JointLink>(link, jl);
     }
     const Entity top = made[body.top];

@@ -19,12 +19,16 @@
 («собака», «паук») движок не знает. jx/jy/jz —
 ТОЧКА СУСТАВА (в долях, от центра корня): там часть висит на родителе, туда и
 крепится связь рычагом с обеих сторон. У корня сустава нет — ячейки пустые.
+rest_pitch/rest_roll — СЕРЕДИНА РАЗМАХА сустава против прямой позы формы, градусы: наклон
+вокруг оси «лево» (плюс — верх части вперёд) и крен вокруг оси «перёд» (плюс — низ части
+влево). bend — край: дальше этого угла от середины сустав не гнётся ни в какую сторону.
 
 Row order is ABI within a form: segment index is the link parent reference.
 
     python tools/gen_prop_form_table.py
 """
 import csv
+import math
 import os
 import sys
 
@@ -41,6 +45,12 @@ def flt(v):
     """CSV cell -> a valid C++ float literal. `0` must become `0.0f`, not the
     ill-formed `0f`; formatting through float() also rejects a typo'd cell."""
     return "%.6ff" % float(v.strip())
+
+
+def rest_quat(pitch_deg, roll_deg):
+    p, r = math.radians(pitch_deg) * 0.5, math.radians(roll_deg) * 0.5
+    return (math.sin(r) * math.cos(p), math.cos(r) * math.sin(p),
+            math.sin(r) * math.sin(p), math.cos(r) * math.cos(p))
 
 
 def die(msg):
@@ -122,6 +132,20 @@ def main():
             elif not all(joint):
                 die("form %s: segment %s needs a joint point jx/jy/jz"
                     % (name, seg))
+            turn = [r[k].strip() for k in ("rest_pitch", "rest_roll", "bend")]
+            if i == 0:
+                if any(turn):
+                    die("form %s: root segment has no joint turn" % name)
+            elif not all(turn):
+                die("form %s: segment %s needs rest_pitch/rest_roll/bend"
+                    % (name, seg))
+            elif not 0.0 < float(turn[2]) < 180.0:
+                die("form %s: segment %s bend %s is not within (0, 180) degrees"
+                    % (name, seg, turn[2]))
+            elif 2.0 * math.degrees(math.acos(min(1.0, rest_quat(
+                    float(turn[0]), float(turn[1]))[3]))) >= float(turn[2]):
+                die("form %s: segment %s stands beyond its own bend: the straight "
+                    "pose must lie within the range" % (name, seg))
             # ЧАСТЬ ВНУТРИ СИЛУЭТА (ревью плана тел 2026-11-25): силуэт — AABB
             # живого тела, его полугабарит в долях есть 0.5 по каждой оси, и
             # часть, вышедшая за него, родилась бы в стене, которую капсула
@@ -164,6 +188,8 @@ def main():
 
 #include <cstdint>
 
+#include "core/math.h"
+
 namespace giga::game {
 
 enum class FormPrim : std::uint8_t { Sphere = 0, Box = 1 };
@@ -186,6 +212,8 @@ struct FormSegDef {
     std::uint8_t socket;    // гнездо части (S28.7), kFormNoSocket — нет; по нему якорится слот
     float ox, oy, oz;       // офсет от КОРНЯ в долях (W, W, H), кадр тела
     float jx, jy, jz;       // точка сустава с родителем, те же доли; корень — 0
+    quat rest;              // середина размаха сустава в кадре родителя
+    float bend;             // край размаха от середины, рад; корень — 0
     float sx, sy, sz;       // полугабарит в долях (W, W, H); сфера — sx от H
     float massFrac;         // доля полной массы тела
     std::uint8_t matId;     // вещество сегмента — строка materials.csv по имени
@@ -230,7 +258,7 @@ struct FormDef {
                 role = r["role"].strip()
                 sock = r["socket"].strip()
                 fh.write('    {"%s", %s, FormPrim::%s, FormRole::%s, %s, '
-                         '%s, %s, %s, %s, %s, %s, '
+                         '%s, %s, %s, %s, %s, %s, {%s}, %s, '
                          '%s, %s, %s, %s, %du},  // %s\n'
                          % (r["seg"].strip(), pidx,
                             "Sphere" if r["prim"].strip() == "sphere" else "Box",
@@ -239,6 +267,10 @@ struct FormDef {
                             flt(r["ox"]), flt(r["oy"]), flt(r["oz"]),
                             flt(r["jx"] or "0"), flt(r["jy"] or "0"),
                             flt(r["jz"] or "0"),
+                            ", ".join("%.6ff" % v for v in rest_quat(
+                                float(r["rest_pitch"] or "0"),
+                                float(r["rest_roll"] or "0"))),
+                            "%.6ff" % math.radians(float(r["bend"] or "0")),
                             flt(r["sx"]), flt(r["sy"]), flt(r["sz"]),
                             flt(r["mass_frac"]),
                             mat_id[r["mat"].strip()],
