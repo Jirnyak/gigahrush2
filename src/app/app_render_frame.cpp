@@ -26,6 +26,7 @@
 #include "game/action_table.h"
 #include "game/combat.h"
 #include "game/door.h"
+#include "game/effect.h"
 #include "game/floor_registry.h"
 #include "game/floor_stream.h"
 #include "game/rebake.h"
@@ -660,7 +661,9 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     if (ctx.player != entt::null && ctx.reg.valid(ctx.player)) {
         if (const auto* rs = ctx.reg.try_get<const game::RpgStats>(ctx.player)) {
             const float cap = static_cast<float>(
-                std::max<std::uint16_t>(game::max_psi(*rs), 1u));
+                std::max<std::uint16_t>(game::body_ceiling(ctx.reg, ctx.player,
+                                                           game::Quantity::Psimax, ctx.simTick),
+                                        1u));
             psi01 = std::clamp(static_cast<float>(rs->psi) / cap, 0.0f, 1.0f);
         }
     }

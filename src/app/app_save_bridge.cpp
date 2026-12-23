@@ -305,7 +305,7 @@ bool save_run_now(SaveBridgeCtx& ctx, LiftRideState& lift,
             hasMeta && std::strcmp(prevMeta.reason, "manual") == 0;
         const game::NpcId seatId = game::npc_handle_id(ctx.runState.passport.seat);
         const int seatHp = ctx.pool.hp(seatId);
-        const int seatMaxHp = ctx.pool.max_hp(seatId);
+        const int seatMaxHp = game::max_hp(ctx.pool.rpg(seatId));
         const bool criticallyHurt = seatMaxHp > 0 && seatHp * 100 <= seatMaxHp * 35;
         if (hasRun && (manualProtected || criticallyHurt)) {
             std::fprintf(

@@ -10,6 +10,7 @@
 
 #include "ecs/components.h"
 #include "game/combat.h"
+#include "game/effect.h"
 #include "game/encumbrance.h"
 #include "game/needs_step.h"
 #include "game/faction.h"
@@ -27,6 +28,7 @@
 #include "game/npc_pool.h"
 #include "game/body_frame.h"
 #include "game/body_pose.h"
+#include "game/body_sheet.h"
 #include "game/prop_system.h"
 #include "game/prop_table.h"
 #include "game/rpg.h"
@@ -312,18 +314,13 @@ bool cmd_attr(ConsoleContext& ctx, int argc, const char* const* argv,
                                 kAttrTag[i], rs->attr[i]);
         return argc < 2;
     }
-    std::int16_t* hp = nullptr;
-    std::int16_t maxHp = 0;
-    if (const auto* nr = ctx.ecs->try_get<NpcRef>(ctx.player);
-        nr != nullptr && ctx.pool != nullptr && ctx.pool->valid(nr->id)) {
-        hp = &ctx.pool->hp(nr->id);
-        maxHp = ctx.pool->max_hp(nr->id);
-    }
+    std::int16_t* const hp =
+        ctx.pool != nullptr ? body_sheet(*ctx.ecs, *ctx.pool, ctx.player).hp : nullptr;
     const bool ok = spend_attr_point(*rs, static_cast<Attr>(a), hp);
     std::snprintf(out, cap, "attr %s: %s, теперь %u, очков %u, HP %u, пси %u/%u", kAttrTag[a],
                   ok ? "+1" : "отказ: очков нет или потолок", rs->attr[a], rs->attrPoints,
-                  maxHp > 0 ? static_cast<std::uint32_t>(maxHp) : 0u,
-                  rs->psi, body_max_psi(*ctx.ecs, ctx.player, ctx.tick));
+                  body_ceiling(*ctx.ecs, ctx.player, Quantity::Hpmax, ctx.tick), rs->psi,
+                  body_ceiling(*ctx.ecs, ctx.player, Quantity::Psimax, ctx.tick));
     return ok;
 }
 

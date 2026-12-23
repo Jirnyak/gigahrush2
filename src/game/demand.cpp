@@ -18,10 +18,10 @@ void demand_from_needs(const Needs& n, DemandE3 out[kVerbCount]) {
     }
 }
 
-void demand_add_health(float hp, float maxHp, DemandE3 out[kVerbCount]) {
+void demand_add_health(float health01, DemandE3 out[kVerbCount]) {
     const float wScale =
         static_cast<float>(kVerbDemandWeightE3[kVerbHeal]) * 0.001f;
-    const float p = needs_health_pressure(hp, maxHp) * wScale;
+    const float p = needs_health_pressure(health01) * wScale;
     const std::int32_t add = static_cast<std::int32_t>(
         std::lround(giga::clamp01(p) * static_cast<float>(kDemandFull)));
     const std::int32_t sum = static_cast<std::int32_t>(out[kVerbHeal]) + add;
@@ -30,9 +30,9 @@ void demand_add_health(float hp, float maxHp, DemandE3 out[kVerbCount]) {
 
 }
 
-void body_demand(const Needs& n, float hp, float maxHp, DemandE3 out[kVerbCount]) {
+void body_demand(const Needs& n, float health01, DemandE3 out[kVerbCount]) {
     demand_from_needs(n, out);
-    demand_add_health(hp, maxHp, out);
+    demand_add_health(health01, out);
 }
 
 }

@@ -56,16 +56,6 @@ std::uint8_t clamp_rpg_level(int level) {
     return static_cast<std::uint8_t>(level > kRpgLevelCap ? kRpgLevelCap : level);
 }
 
-std::uint16_t level_hp(std::uint8_t level) {
-    const std::uint8_t lv = clamp_rpg_level(level);
-    return static_cast<std::uint16_t>(kBaseHp + kHpPerLevel * (lv - 1));
-}
-
-std::uint16_t level_psi(std::uint8_t level) {
-    const std::uint8_t lv = clamp_rpg_level(level);
-    return static_cast<std::uint16_t>(kBasePsi + kPsiPerLevel * (lv - 1));
-}
-
 }
 
 std::uint32_t xp_for_level(std::uint8_t level) {
@@ -131,14 +121,6 @@ float held_quantity(const RpgStats* r, const EffectMask& held, Quantity q) {
     return std::isfinite(k) && k >= 0.0f ? k : 1.0f;
 }
 
-float sheet_laws(const RpgStats& r, Quantity q) {
-    EffectMask held;
-    perk_effects(r, held);
-    float attrs[kAttrCount];
-    held_attrs(&r, held, attrs);
-    return laws_at(attrs, q);
-}
-
 float sheet_quantity(const RpgStats& r, Quantity q) {
     EffectMask held;
     perk_effects(r, held);
@@ -165,24 +147,20 @@ std::uint32_t carry_capacity_g(float carryQ) {
     return g > 0.0f ? static_cast<std::uint32_t>(g + 0.5f) : 0u;
 }
 
-std::uint32_t carry_capacity_g(const RpgStats& r) {
-    return carry_capacity_g(sheet_quantity(r, Quantity::Carry));
-}
-
-static std::uint16_t hp_ceiling(std::uint8_t level, float hpmaxQ) {
-    return round_u16(static_cast<float>(level_hp(level)) * hpmaxQ);
-}
-
-std::uint16_t psi_ceiling(std::uint8_t level, float psimaxQ) {
-    return round_u16(static_cast<float>(level_psi(level)) * psimaxQ);
+std::uint16_t level_ceiling(std::uint16_t base, int levelsUp, float q) {
+    const float raised = static_cast<float>(base * (100 + std::max(levelsUp, 0))) / 100.0f;
+    // здоровье лежит в int16: потолок выше его края читался бы отрицательным
+    return std::min(round_u16(raised * q), std::uint16_t{32767});
 }
 
 std::uint16_t max_hp(const RpgStats& r) {
-    return hp_ceiling(r.level, sheet_quantity(r, Quantity::Hpmax));
+    constexpr BodyBase kBase;
+    return level_ceiling(kBase.hp, r.level - kBase.level, sheet_quantity(r, Quantity::Hpmax));
 }
 
 std::uint16_t max_psi(const RpgStats& r) {
-    return psi_ceiling(r.level, sheet_quantity(r, Quantity::Psimax));
+    constexpr BodyBase kBase;
+    return level_ceiling(kBase.psi, r.level - kBase.level, sheet_quantity(r, Quantity::Psimax));
 }
 
 RpgStats random_rpg(std::uint8_t level, std::uint32_t seed) {

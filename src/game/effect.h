@@ -10,6 +10,8 @@
 
 namespace giga::game {
 
+class NpcPool;
+
 // из whole очков вещи до шага съедено before, после — after; whole = 0 нельзя: на него делят
 struct EffectPart {
     std::uint16_t before = 0;
@@ -30,7 +32,11 @@ void effect_restore(Registry& reg, Entity e, const EffectSlots& slots,
 
 float body_quantity(const Registry& reg, Entity e, Quantity q, std::uint64_t tick);
 std::uint16_t body_e3(const Registry& reg, Entity e, Quantity q, std::uint64_t tick);
-std::uint16_t body_max_psi(const Registry& reg, Entity e, std::uint64_t tick);
+// потолок запаса тела: Hpmax — здоровье, Psimax — пси; условия видит, как всякая величина тела
+std::uint16_t body_ceiling(const Registry& reg, Entity e, Quantity q, std::uint64_t tick);
+
+std::int16_t apply_heal(Registry& reg, NpcPool& pool, Entity e, std::int16_t amount,
+                        std::uint64_t tick);
 
 }
 

@@ -379,9 +379,13 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
     const game::PerkMask allowedPerks =
         game::perks_allowed({.view = &ctx.condView, .self = {ctx.player}});
     policy.perksAllowed = &allowedPerks;
-    policy.maxHp = static_cast<std::uint16_t>(
-        std::max<int>(0, ctx.pool.max_hp(nrInv->id)));
-    policy.maxPsi = game::body_max_psi(ctx.reg, ctx.player, ctx.simTick);
+    policy.maxHp = game::body_ceiling(ctx.reg, ctx.player, game::Quantity::Hpmax, ctx.simTick);
+    policy.maxPsi = game::body_ceiling(ctx.reg, ctx.player, game::Quantity::Psimax, ctx.simTick);
+    float quantity[game::kQuantityCount];
+    for (std::size_t q = 0; q < game::kQuantityCount; ++q)
+        quantity[q] = game::body_quantity(ctx.reg, ctx.player,
+                                          static_cast<game::Quantity>(q), ctx.simTick);
+    policy.quantity = quantity;
     policy.keyInventory = bind_key_name(ctx.binds, "inventory");
     policy.keyMenu = bind_key_name(ctx.binds, "menu");
 
@@ -500,8 +504,7 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
 
     InvUiRequest r = inventory_ui_draw(
         ctx.invUi, policy, pinv, &peq, game::inventory_mass_g(pinv),
-        game::carry_capacity_g(game::body_quantity(
-            ctx.reg, ctx.player, game::Quantity::Carry, ctx.simTick)),
+        game::carry_capacity_g(quantity[static_cast<std::size_t>(game::Quantity::Carry)]),
         twoSided ? &side : nullptr);
     const std::uint32_t lot =
         r.n < kWholeStack ? static_cast<std::uint32_t>(std::max(r.n, 1)) : 0u;

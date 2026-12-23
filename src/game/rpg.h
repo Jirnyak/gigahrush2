@@ -104,20 +104,21 @@ inline void effect_mask_add(EffectMask& m, EffectId id) {
 void perk_effects(const RpgStats& r, EffectMask& m);
 float held_quantity(const RpgStats* r, const EffectMask& held, Quantity q);
 
-float sheet_laws(const RpgStats& r, Quantity q);
 float sheet_quantity(const RpgStats& r, Quantity q);
 std::uint16_t quantity_e3(float k);
 
 inline constexpr std::uint32_t kCarryBaseG = 64000;
 std::uint32_t carry_capacity_g(float carryQ);
-std::uint32_t carry_capacity_g(const RpgStats& r);
 
-inline constexpr std::uint16_t kBaseHp = 100;
-inline constexpr std::uint16_t kHpPerLevel = 1;
-inline constexpr std::uint16_t kBasePsi = 100;
-inline constexpr std::uint16_t kPsiPerLevel = 1;
+// основа вида: сколько здоровья и пси у тела на уровне, с которым вид рождается
+struct BodyBase {
+    std::uint16_t hp = 100;
+    std::uint16_t psi = 100;
+    std::uint8_t level = 1;
+};
 
-std::uint16_t psi_ceiling(std::uint8_t level, float psimaxQ);
+// каждый уровень сверх уровня рождения прибавляет сотую долю основы
+std::uint16_t level_ceiling(std::uint16_t base, int levelsUp, float q);
 std::uint16_t max_hp(const RpgStats& r);
 std::uint16_t max_psi(const RpgStats& r);
 // прирост — до потолка, убыль — до нуля; то, что уже выше потолка, не режется

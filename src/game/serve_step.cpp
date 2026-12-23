@@ -32,8 +32,8 @@ float flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
         const std::int64_t done = w.applyTicks;
         const std::int64_t row = f.rowTicks;
         const std::int64_t got = a * done / row - a * (done - ticks) / row;
-        (void)apply_heal(ctx.reg, ctx.pool, e, static_cast<std::int16_t>(got));
-        full = ctx.pool.hp(id) >= ctx.pool.max_hp(id);
+        (void)apply_heal(ctx.reg, ctx.pool, e, static_cast<std::int16_t>(got), ctx.tick);
+        full = ctx.pool.hp(id) >= body_ceiling(ctx.reg, e, Quantity::Hpmax, ctx.tick);
         return 0.0f;
     }
     const std::uint64_t last = w.startTick + w.applyTicks;

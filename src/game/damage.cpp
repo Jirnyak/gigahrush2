@@ -208,15 +208,6 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
     return out;
 }
 
-std::int16_t apply_heal(Registry& reg, NpcPool& pool, Entity target, std::int16_t amount) {
-    if (amount <= 0 || !reg.valid(target) || reg.any_of<Dead, Corpse>(target)) return 0;
-    const BodySheet s = body_sheet(reg, pool, target);
-    if (s.hp == nullptr) return 0;
-    const std::int16_t before = *s.hp;
-    *s.hp = static_cast<std::int16_t>(resource_add(before, amount, s.hpCap));
-    return static_cast<std::int16_t>(*s.hp - before);
-}
-
 void sync_armour(Registry& reg, const NpcPool& pool, Entity e) {
     if (!reg.valid(e)) return;
     const NpcRef* n = reg.try_get<const NpcRef>(e);

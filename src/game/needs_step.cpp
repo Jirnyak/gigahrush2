@@ -67,7 +67,7 @@ bool effect_land(Registry& reg, NpcPool& pool, Entity e, NpcId id, EffectId fx,
         apply_damage(reg, pool, e, static_cast<std::int16_t>(-hpDelta),
                      kAttritionChannel, kWorldActor);
     else if (hpDelta > 0)
-        apply_heal(reg, pool, e, hpDelta);
+        apply_heal(reg, pool, e, hpDelta, tick);
     return true;
 }
 

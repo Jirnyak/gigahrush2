@@ -1,5 +1,6 @@
 #include "game/brains/brain_window.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -75,9 +76,12 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
         b.run = kRunSpeedMps;
         if (s.id != kInvalidNpc) b.tier = c.pool.rpg(s.id).level;
     }
-    const BodySheet sheet = body_sheet(c.reg, c.pool, e);
-    b.health = sheet.hp != nullptr && sheet.hpCap > 0
-                   ? clamp01(static_cast<float>(*sheet.hp) / static_cast<float>(sheet.hpCap))
+    const std::int16_t* const hp = body_sheet(c.reg, c.pool, e).hp;
+    std::uint16_t hpCap = body_ceiling(reg, e, Quantity::Hpmax, c.tick);
+    // надбавка по условию не рана: целый, войдя в гермозону с перком, лечиться не бежит
+    if (s.id != kInvalidNpc) hpCap = std::min(hpCap, max_hp(c.pool.rpg(s.id)));
+    b.health = hp != nullptr && hpCap != 0
+                   ? clamp01(static_cast<float>(*hp) / static_cast<float>(hpCap))
                    : 1.0f;
 
     BrainSensed& n = s.sensed;
@@ -125,8 +129,7 @@ static bool item_hurts(ItemId item) {
 
 float brain_need(const BrainCtx& c, const BrainSelf& s, VerbId verb) {
     if (s.id == kInvalidNpc) return 0.0f;
-    return body_need_pressure(needs_row_for(c.pool, s.id), static_cast<float>(c.pool.hp(s.id)),
-                              static_cast<float>(c.pool.max_hp(s.id)), verb);
+    return body_need_pressure(needs_row_for(c.pool, s.id), s.body.health, verb);
 }
 
 BrainBag brain_bag(const BrainCtx& c, const BrainSelf& s, int slot) {

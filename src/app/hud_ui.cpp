@@ -53,7 +53,7 @@ void draw_health(const HudContext& c) {
     const game::NpcRef* nr = live_ref(c);
     if (!nr) return;
     const std::int16_t hp = c.pool->hp(nr->id);
-    const std::int16_t mx = c.pool->max_hp(nr->id);
+    const std::uint16_t mx = game::body_ceiling(*c.reg, c.player, game::Quantity::Hpmax, c.tick);
     const float frac = mx > 0
                            ? std::clamp(static_cast<float>(hp > 0 ? hp : 0) /
                                             static_cast<float>(mx),

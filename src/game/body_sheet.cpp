@@ -1,23 +1,43 @@
 #include "game/body_sheet.h"
 
+#include <type_traits>
+
 #include "game/mob_ref.h"
 #include "game/mob_table.h"
 #include "game/npc_ref.h"
 
 namespace giga::game {
 
-BodySheet body_sheet(Registry& reg, NpcPool& pool, Entity e) {
-    BodySheet s;
+namespace {
+
+template <class Sheet, class Reg, class Pool>
+Sheet sheet_at(Reg& reg, Pool& pool, Entity e) {
+    constexpr bool kView = std::is_const_v<Reg>;
+    using Mob = std::conditional_t<kView, const MobRef, MobRef>;
+    using Rpg = std::conditional_t<kView, const RpgStats, RpgStats>;
+    Sheet s;
     if (!reg.valid(e)) return s;
-    if (MobRef* m = reg.try_get<MobRef>(e)) {
+    s.rpg = reg.template try_get<Rpg>(e);
+    if (Mob* m = reg.template try_get<Mob>(e)) {
+        const MobDef& row = mob_def(static_cast<MobKind>(m->kind));
         s.hp = &m->hp;
-        s.hpCap = static_cast<std::int16_t>(mob_def(static_cast<MobKind>(m->kind)).hp);
-    } else if (const NpcRef* n = reg.try_get<const NpcRef>(e);
+        s.base.hp = row.hp;
+        s.base.level = row.tier;
+    } else if (const NpcRef* n = reg.template try_get<const NpcRef>(e);
                n != nullptr && npc_ref_current(pool, *n) && pool.alive(n->id)) {
         s.hp = &pool.hp(n->id);
-        s.hpCap = pool.max_hp(n->id);
     }
     return s;
+}
+
+}
+
+BodySheet body_sheet(Registry& reg, NpcPool& pool, Entity e) {
+    return sheet_at<BodySheet>(reg, pool, e);
+}
+
+BodySheetView body_sheet(const Registry& reg, const NpcPool& pool, Entity e) {
+    return sheet_at<BodySheetView>(reg, pool, e);
 }
 
 }

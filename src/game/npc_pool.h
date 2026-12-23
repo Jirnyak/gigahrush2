@@ -246,11 +246,7 @@ public:
     BrainId&       brain(NpcId id)  { return brain_[id]; }
     BrainId        brain(NpcId id) const { return brain_[id]; }
     std::int16_t&  hp(NpcId id)      { return hp_[id]; }
-    std::int16_t   hp(NpcId id) const { return hp_[id]; }
-    std::int16_t   max_hp(NpcId id) const {
-        const std::uint16_t cap = giga::game::max_hp(rpg_[id]);
-        return static_cast<std::int16_t>(cap > 32767u ? 32767u : cap);
-    }
+    const std::int16_t& hp(NpcId id) const { return hp_[id]; }
 
     std::uint8_t&  cx(NpcId id)      { return cx_[id]; }
     std::uint8_t&  cy(NpcId id)      { return cy_[id]; }

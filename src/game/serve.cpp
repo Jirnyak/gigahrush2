@@ -89,7 +89,8 @@ DeedRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos
     float left = 0.0f;
     if (verb == kVerbHeal) {
         if (item == kInvalidItem) return DeedRefusal::NoPlace;
-        left = static_cast<float>(ctx.pool.max_hp(id)) - static_cast<float>(ctx.pool.hp(id));
+        left = static_cast<float>(body_ceiling(ctx.reg, e, Quantity::Hpmax, ctx.tick) -
+                                  ctx.pool.hp(id));
         whom = ctx.pool.handle(id);
     } else {
         left = span_left(row, verb);

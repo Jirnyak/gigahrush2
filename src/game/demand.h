@@ -34,9 +34,8 @@ inline float needs_high_pressure(VerbId verb, float v) {
     return verb_pressure(verb, clamp01(v / kNeedMax));
 }
 
-inline float needs_health_pressure(float hp, float maxHp) {
-    const float lost = maxHp > 0.0f ? clamp01(1.0f - hp / maxHp) : 0.0f;
-    return verb_pressure(kVerbHeal, lost);
+inline float needs_health_pressure(float health01) {
+    return verb_pressure(kVerbHeal, 1.0f - health01);
 }
 
 inline float verb_need_pressure(const Needs& n, VerbId verb) {
@@ -65,9 +64,9 @@ inline float verb_need_pressure(const Needs& n, VerbId verb) {
     return p;
 }
 
-inline float body_need_pressure(const Needs& n, float hp, float maxHp, VerbId verb) {
+inline float body_need_pressure(const Needs& n, float health01, VerbId verb) {
     const float need = verb_need_pressure(n, verb);
-    const float heal = verb == kVerbHeal ? needs_health_pressure(hp, maxHp) : 0.0f;
+    const float heal = verb == kVerbHeal ? needs_health_pressure(health01) : 0.0f;
     return heal > need ? heal : need;
 }
 
@@ -75,6 +74,6 @@ using DemandE3 = std::int16_t;
 
 inline constexpr DemandE3 kDemandFull = 1000;
 
-void body_demand(const Needs& n, float hp, float maxHp, DemandE3 out[kVerbCount]);
+void body_demand(const Needs& n, float health01, DemandE3 out[kVerbCount]);
 
 }

@@ -267,8 +267,7 @@ RoomId brain_zone_serve(const BrainCtx& c, const BrainSelf& s, VerbId verb) {
     if (s.id == kInvalidNpc || verb >= kVerbCount) return kNoRoom;
     NpcPool& pool = c.pool;
     DemandE3 all[kVerbCount];
-    body_demand(needs_row_for(pool, s.id), static_cast<float>(pool.hp(s.id)),
-                static_cast<float>(pool.max_hp(s.id)), all);
+    body_demand(needs_row_for(pool, s.id), s.body.health, all);
     DemandE3 demand[kVerbCount] = {};
     demand[verb] = all[verb];
     const vec3& pos = s.body.pos;

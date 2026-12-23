@@ -159,7 +159,7 @@ static NeedAsk desire_need(const NpcPool& pool, const FloorColumn* floors, NpcId
             dryGun = s.item;
     }
     const std::int16_t hp = pool.hp(id);
-    const std::int16_t maxHp = pool.max_hp(id);
+    const int maxHp = max_hp(pool.rpg(id));
     const NeedsFloat nf = needs_unpack(pool.needs(id));
     const std::uint8_t tier = floor_tier(floors, pool.floor(id));
     const auto ask = [](Urgent need, ItemId target, std::uint16_t amount) {

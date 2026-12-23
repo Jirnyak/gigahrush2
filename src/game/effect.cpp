@@ -5,6 +5,7 @@
 #include <limits>
 
 #include "ecs/components.h"
+#include "game/body_sheet.h"
 #include "game/condition_body.h"
 #include "game/damage.h"
 #include "game/equip.h"
@@ -103,10 +104,24 @@ std::uint16_t body_e3(const Registry& reg, Entity e, Quantity q, std::uint64_t t
     return quantity_e3(body_quantity(reg, e, q, tick));
 }
 
-std::uint16_t body_max_psi(const Registry& reg, Entity e, std::uint64_t tick) {
-    const RpgStats* rs = reg.valid(e) ? reg.try_get<const RpgStats>(e) : nullptr;
-    return psi_ceiling(rs != nullptr ? rs->level : std::uint8_t{1},
-                       body_quantity(reg, e, Quantity::Psimax, tick));
+std::uint16_t body_ceiling(const Registry& reg, Entity e, Quantity q, std::uint64_t tick) {
+    const BodyView* view = body_view_of(reg);
+    if (view == nullptr || view->pool == nullptr) return 0;
+    const BodySheetView s = body_sheet(reg, *view->pool, e);
+    const int up = s.rpg != nullptr ? s.rpg->level - s.base.level : 0;
+    return level_ceiling(q == Quantity::Hpmax ? s.base.hp : s.base.psi, up,
+                         body_quantity(reg, e, q, tick));
+}
+
+std::int16_t apply_heal(Registry& reg, NpcPool& pool, Entity e, std::int16_t amount,
+                        std::uint64_t tick) {
+    if (amount <= 0 || !reg.valid(e) || reg.any_of<Dead, Corpse>(e)) return 0;
+    std::int16_t* const hp = body_sheet(reg, pool, e).hp;
+    if (hp == nullptr) return 0;
+    const std::int16_t before = *hp;
+    *hp = static_cast<std::int16_t>(
+        resource_add(before, amount, body_ceiling(reg, e, Quantity::Hpmax, tick)));
+    return static_cast<std::int16_t>(*hp - before);
 }
 
 }

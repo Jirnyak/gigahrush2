@@ -1229,7 +1229,7 @@ const char* attr_name_ru(game::Attr a) {
     return i < game::kAttrRu.size() ? game::kAttrRu[i] : "?";
 }
 
-void format_attr_law_ru(const game::RpgStats& r, game::Attr a, char* out, std::size_t cap) {
+void format_attr_law_ru(const float* quantity, game::Attr a, char* out, std::size_t cap) {
     if (!out || cap == 0) return;
     out[0] = '\0';
     const std::size_t col = static_cast<std::size_t>(a);
@@ -1239,7 +1239,7 @@ void format_attr_law_ru(const game::RpgStats& r, game::Attr a, char* out, std::s
         if (!(game::kAttrLaws[q].k[col] > 0.0f)) continue;
         const int n = std::snprintf(
             out + pos, cap - pos, "%s%s ×%.2f", pos == 0 ? "" : " | ", game::kAttrLawRu[q],
-            static_cast<double>(game::sheet_laws(r, static_cast<game::Quantity>(q))));
+            static_cast<double>(quantity[q]));
         if (n <= 0 || static_cast<std::size_t>(n) >= cap - pos) break;
         pos += static_cast<std::size_t>(n);
     }
@@ -1362,16 +1362,13 @@ void format_perk_effects_ru(const game::PerkDef& pd, char* out, std::size_t cap)
 }
 
 void draw_character_sheet(InvUiState& st, const InvUiPolicy& policy, InvUiRequest& req,
-                          float availH) {
+                          std::uint32_t capacityG, float availH) {
     const game::RpgStats& rs = *policy.rpg;
     const std::uint32_t perkPts = game::perk_points(rs);
     const std::uint32_t needXp =
         rs.level < game::kRpgLevelCap
             ? game::xp_for_level(static_cast<std::uint8_t>(rs.level + 1u))
             : 0u;
-    const std::uint32_t capG = game::carry_capacity_g(rs);
-    const std::uint16_t maxPsi = policy.maxPsi > 0u ? policy.maxPsi : game::max_psi(rs);
-    const std::uint16_t maxHp = policy.maxHp > 0u ? policy.maxHp : game::max_hp(rs);
 
     ImGui::PushTextWrapPos(0.0f);
     ImGui::TextColored(crt::kPhosphor, "УРОВЕНЬ %u", static_cast<unsigned>(rs.level));
@@ -1389,10 +1386,10 @@ void draw_character_sheet(InvUiState& st, const InvUiPolicy& policy, InvUiReques
     }
     ImGui::TextColored(crt::kText,
                        "Макс. ОЗ: %u  |  ПСИ: %u/%u  |  Груз: %.1f кг",
-                       static_cast<unsigned>(maxHp),
+                       static_cast<unsigned>(policy.maxHp),
                        static_cast<unsigned>(rs.psi),
-                       static_cast<unsigned>(maxPsi),
-                       static_cast<double>(capG) / 1000.0);
+                       static_cast<unsigned>(policy.maxPsi),
+                       static_cast<double>(capacityG) / 1000.0);
     if (rs.attrPoints > 0 || perkPts > 0u) {
         ImGui::TextColored(crt::kAmber,
                            "Свободные очки: атрибуты +%u  |  перки +%u",
@@ -1429,7 +1426,7 @@ void draw_character_sheet(InvUiState& st, const InvUiPolicy& policy, InvUiReques
                 }
             }
             char lawBuf[160] = {};
-            format_attr_law_ru(rs, attr, lawBuf, sizeof lawBuf);
+            format_attr_law_ru(policy.quantity, attr, lawBuf, sizeof lawBuf);
             if (lawBuf[0]) {
                 ImGui::PushTextWrapPos(0.0f);
                 ImGui::TextColored(crt::kPhosphorDim, "  %s", lawBuf);
@@ -1694,7 +1691,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     if (st.activeTab == 1 && hasSheet) {
         const float footerH = ImGui::GetTextLineHeightWithSpacing() + 12.0f;
         const float bodyAvailH = std::max(180.0f, ImGui::GetContentRegionAvail().y - footerH - 54.0f);
-        draw_character_sheet(st, policy, req, bodyAvailH);
+        draw_character_sheet(st, policy, req, capacityG, bodyAvailH);
         ImGui::Separator();
         ImGui::TextColored(crt::kPhosphorDim, "[%s / %s] Закрыть",
                            policy.keyInventory ? policy.keyInventory : "I",
