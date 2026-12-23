@@ -139,8 +139,11 @@ void deed_say(ConsoleShellCtx& ctx, game::ServeRefusal r, game::VerbId v) {
     if (r == game::ServeRefusal::None) {
         if (ctx.deedNote && ctx.deedNoteCap > 0) ctx.deedNote[0] = '\0';
         ctx.deedBody = ctx.player;
+        const auto* act = ctx.reg.try_get<const game::Acting>(ctx.player);
+        const std::uint32_t len =
+            act != nullptr ? game::act_slot(*act, game::ActSlot::Body).durTicks : 0u;
         std::fprintf(stderr, "[deed] начато: %s (%.1f с)\n", what,
-                     static_cast<double>(game::kActionDurMs[a]) * 0.001);
+                     static_cast<double>(len) * static_cast<double>(kSimDt));
         return;
     }
     if (ctx.deedNote && ctx.deedNoteCap > 0) {

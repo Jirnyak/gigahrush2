@@ -247,7 +247,8 @@ bool effect_land_needs(Registry& reg, NpcPool& pool, Entity e, NpcId id,
     return false;
 }
 
-static ReliefResult relieve_needs(Needs& n, float peeAmount, float pooAmount) {
+static ReliefResult relieve_needs(Needs& n, float peeAmount, float pooAmount,
+                                  std::uint32_t salt) {
     ReliefResult out;
     NeedsFloat v = needs_unpack(n);
     if (peeAmount > 0.0f) {
@@ -260,7 +261,7 @@ static ReliefResult relieve_needs(Needs& n, float peeAmount, float pooAmount) {
         v.poo = clamp_need(v.poo - pooAmount);
         out.poo = before - v.poo;
     }
-    needs_pack(n, v);
+    needs_pack(n, v, salt);
     return out;
 }
 
@@ -270,12 +271,13 @@ float needs_body_total(VerbId verb) {
     return verb == kVerbToilet ? kNeedMax : 0.0f;
 }
 
-SatisfyResult needs_satisfy(Needs& n, VerbId verb, float amount) {
+SatisfyResult needs_satisfy(Needs& n, VerbId verb, float amount, std::uint32_t salt) {
     SatisfyResult out;
     NeedsFloat v = needs_unpack(n);
     const auto fill = [&](float& bar) {
         if (amount <= 0.0f) return false;
         out.gained = top_up(bar, amount);
+        out.span = out.gained;
         out.served = true;
         return true;
     };
@@ -291,9 +293,10 @@ SatisfyResult needs_satisfy(Needs& n, VerbId verb, float amount) {
             break;
         case kVerbToilet: {
             if (amount <= 0.0f) return out;
-            const ReliefResult r = relieve_needs(n, amount, amount);
+            const ReliefResult r = relieve_needs(n, amount, amount, salt);
             out.gained = r.pee + r.poo;
             out.relievedPee = r.pee;
+            out.span = r.pee > r.poo ? r.pee : r.poo;
             // «Нечего снимать» — тоже отказ значением: пустое тело не
             // облегчается, и вызывающий не начнёт деяния, которое ничего не даст.
             out.served = out.gained > 0.0f;
@@ -302,7 +305,7 @@ SatisfyResult needs_satisfy(Needs& n, VerbId verb, float amount) {
         default:
             break;
     }
-    needs_pack(n, v);
+    needs_pack(n, v, salt);
     return out;
 }
 

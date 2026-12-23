@@ -72,7 +72,13 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& po
 
 VerbId serve_item_verb(ItemId item);
 
-float serve_flow_total(const FloorRooms& fr, RoomId room, VerbId verb);
+struct ServeFlow {
+    float points = 0.0f;
+    std::uint32_t rowTicks = 0;
+};
+
+// Очки источника за время строки: вещь, тело (облегчение) или объявленное комнатой
+ServeFlow serve_flow(const FloorRooms& fr, RoomId room, ActionId a, ItemId item);
 
 bool serve_holding(const Registry& reg, Entity e, std::uint64_t tick);
 

@@ -1,5 +1,8 @@
 #include "game/serve.h"
 
+#include <cmath>
+
+#include "core/tick.h"
 #include "ecs/components.h"
 #include "game/action.h"
 #include "game/action_table.h"
@@ -21,10 +24,10 @@ VerbId window_verb(const ActWindow& w) {
     return kActionVerb[w.action];
 }
 
-float would_gain(const Needs& row, VerbId verb, float amount) {
+float span_left(const Needs& row, VerbId verb) {
     Needs probe = row;
-    const SatisfyResult s = needs_satisfy(probe, verb, amount);
-    return s.served ? s.gained : 0.0f;
+    const SatisfyResult s = needs_satisfy(probe, verb, kNeedMax);
+    return s.served ? s.span : 0.0f;
 }
 
 struct ServePlan {
@@ -32,6 +35,7 @@ struct ServePlan {
     ItemId item = kInvalidItem;
     NpcHandle whom = kInvalidHandle;
     ActionId action = static_cast<ActionId>(kActionCount);
+    std::uint32_t lenMs = 0;
 };
 
 // Суд без записи: объект деяния называет источник — ячейку своей сумки или место
@@ -63,37 +67,53 @@ ServeRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& po
     }
 
     NpcHandle whom = kInvalidHandle;
+    float left = 0.0f;
     if (verb == kVerbHeal) {
         if (item == kInvalidItem) return ServeRefusal::NoPlace;
-        if (ctx.pool.hp(id) >= ctx.pool.max_hp(id)) return ServeRefusal::Full;
+        left = static_cast<float>(ctx.pool.max_hp(id)) - static_cast<float>(ctx.pool.hp(id));
         whom = ctx.pool.handle(id);
-    } else if (item != kInvalidItem) {
-        if (would_gain(row, verb, static_cast<float>(item_verbs(item)[verb])) <= 0.0f)
-            return ServeRefusal::Full;
     } else {
-        if (would_gain(row, verb, kNeedMax) <= 0.0f) return ServeRefusal::Full;
-        if (would_gain(row, verb, serve_flow_total(ctx.fr, room, verb)) <= 0.0f)
-            return ServeRefusal::NoPlace;
+        left = span_left(row, verb);
     }
+    if (left <= 0.0f) return ServeRefusal::Full;
+    const ServeFlow flow = serve_flow(ctx.fr, room, a, item);
+    if (flow.rowTicks == 0) return ServeRefusal::NoRow;
+    if (flow.points <= 0.0f) return ServeRefusal::NoPlace;
 
+    // не короче тика: ноль в lenMs окно читает как «длина строки»; потолок — ширина durTicks
+    const float need = std::ceil(left / flow.points * static_cast<float>(flow.rowTicks));
+    std::uint32_t len = need < 1.0f ? 1u : need > 65535.0f ? 0xFFFFu : static_cast<std::uint32_t>(need);
+    if (item != kInvalidItem && len > flow.rowTicks) len = flow.rowTicks;
     const ActCarrier carrier{
-        .lenMs = item != kInvalidItem ? item_use_ms(item) : 0u, .item = item};
+        .lenMs = len * static_cast<std::uint32_t>(kSimStepMs), .item = item};
     if (act != nullptr && act_open(act_slot(*act, act_slot_of(a, carrier.right)), ctx.tick))
         return ServeRefusal::Busy;
     if (!act_can_pay(a, carrier, ActPurse{.carrier = from, .bag = &bag}))
         return ServeRefusal::Busy;
-    plan = ServePlan{from, item, whom, a};
+    plan = ServePlan{from, item, whom, a, carrier.lenMs};
     return ServeRefusal::None;
 }
 
 }
 
-float serve_flow_total(const FloorRooms& fr, RoomId room, VerbId verb) {
-    const float body = needs_body_total(verb);
-    if (body > 0.0f) return body;
-    if (room == kNoRoom || room > fr.features.size() || verb >= kVerbCount) return 0.0f;
-    const std::int16_t pts = fr.room_declared(room)[verb];
-    return pts > 0 ? static_cast<float>(pts) : 0.0f;
+ServeFlow serve_flow(const FloorRooms& fr, RoomId room, ActionId a, ItemId item) {
+    ServeFlow f;
+    if (a >= kActionCount) return f;
+    const VerbId verb = kActionVerb[a];
+    if (verb >= kVerbCount) return f;
+    const std::uint32_t own = item != kInvalidItem ? item_use_ms(item) : 0u;
+    f.rowTicks = ms_to_ticks(own > 0 ? own : kActionDurMs[a]);
+    std::int32_t pts = 0;
+    if (item != kInvalidItem) {
+        pts = item_verbs(item)[verb];
+    } else if (const float body = needs_body_total(verb); body > 0.0f) {
+        f.points = body;
+        return f;
+    } else if (room != kNoRoom && room <= fr.features.size()) {
+        pts = fr.room_declared(room)[verb];
+    }
+    f.points = pts > 0 ? static_cast<float>(pts) : 0.0f;
+    return f;
 }
 
 const char* serve_refusal_text(ServeRefusal r) {
@@ -120,8 +140,7 @@ ServeRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& po
         no != ServeRefusal::None)
         return no;
     const ItemId item = plan.item;
-    const ActCarrier carrier{
-        .lenMs = item != kInvalidItem ? item_use_ms(item) : 0u, .item = item};
+    const ActCarrier carrier{.lenMs = plan.lenMs, .item = item};
     if (!act_start(ctx.reg.get_or_emplace<Acting>(e), plan.action, carrier, ctx.tick,
                    ActPurse{.carrier = plan.from, .bag = &ctx.pool.inventory(id)}))
         return ServeRefusal::Busy;

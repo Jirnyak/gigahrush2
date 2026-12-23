@@ -23,35 +23,30 @@ VerbId window_verb(const ActWindow& w) {
 }
 
 float flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
-                  VerbId verb, ItemId item, std::uint32_t ticks,
-                  std::uint32_t dur, std::uint32_t done, std::uint64_t lastTick,
-                  ServeTick& out) {
-    if (ticks == 0 || dur == 0) return 0.0f;
+                  const ActWindow& w, VerbId verb, std::uint32_t ticks, ServeTick& out) {
+    const ServeFlow f = serve_flow(ctx.fr, room_at_pos(ctx.fr, pos), w.action, w.item);
+    if (ticks == 0 || f.rowTicks == 0) return 0.0f;
     if (verb == kVerbHeal) {
-        if (item == kInvalidItem) return 0.0f;
-        const std::int64_t a = item_verbs(item)[kVerbHeal];
-        const std::int64_t got = a * done / dur - a * (done - ticks) / dur;
+        if (w.item == kInvalidItem) return 0.0f;
+        const std::int64_t a = static_cast<std::int64_t>(f.points);
+        const std::int64_t done = w.applyTicks;
+        const std::int64_t row = f.rowTicks;
+        const std::int64_t got = a * done / row - a * (done - ticks) / row;
         (void)apply_heal(ctx.reg, ctx.pool, e, static_cast<std::int16_t>(got));
         return 0.0f;
     }
-    Needs& n = ctx.pool.needs(id);
-    const float share = static_cast<float>(ticks) / static_cast<float>(dur);
-    if (item != kInvalidItem) {
-        const SatisfyResult sat =
-            needs_satisfy(n, verb, static_cast<float>(item_verbs(item)[verb]) * share);
-        return sat.served ? sat.gained : 0.0f;
-    }
-    const RoomId room = room_at_pos(ctx.fr, pos);
-    const float total = serve_flow_total(ctx.fr, room, verb);
-    const SatisfyResult sat = needs_satisfy(n, verb, total * share);
-    if (needs_body_total(verb) > 0.0f && ctx.world != nullptr &&
-        ctx.excreted != nullptr) {
-        const float p = static_cast<float>(kReliefUrineAtoms) /
-                        static_cast<float>(dur);
+    const std::uint64_t last = w.startTick + w.applyTicks;
+    const float amount =
+        f.points * static_cast<float>(ticks) / static_cast<float>(f.rowTicks);
+    const SatisfyResult sat = needs_satisfy(ctx.pool.needs(id), verb, amount,
+                                            static_cast<std::uint32_t>(last));
+    if (sat.relievedPee > 0.0f && ctx.world != nullptr && ctx.excreted != nullptr) {
+        const float p = sat.relievedPee / kNeedMax *
+                        static_cast<float>(kReliefUrineAtoms) / static_cast<float>(ticks);
         for (std::uint32_t i = 0; i < ticks; ++i) {
             const std::uint32_t h = giga::hash2(
                 static_cast<std::uint32_t>(entt::to_integral(e)),
-                static_cast<std::uint32_t>(lastTick - i));
+                static_cast<std::uint32_t>(last - i));
             if (giga::rand01(h) >= p) continue;
             out.puddles += static_cast<std::uint32_t>(
                 relief_urine(*ctx.world, pos, 1, *ctx.excreted));
@@ -74,9 +69,7 @@ bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos, ServeT
     const bool wasDone = w.applied != 0;
     const std::uint32_t ticks = acting_take_flow(*act, ActSlot::Body, ctx.tick);
     if (ticks > 0)
-        out.reliefSum += flow_effect(ctx, e, id, pos, mine, w.item, ticks,
-                                     w.durTicks, w.applyTicks, w.startTick + w.applyTicks,
-                                     out);
+        out.reliefSum += flow_effect(ctx, e, id, pos, w, mine, ticks, out);
     if (!wasDone && w.applied != 0) ++out.applied;
     if (!act_busy(w, ctx.tick)) return false;
     ++out.holding;

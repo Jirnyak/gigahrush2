@@ -142,10 +142,13 @@ struct SatisfyResult {
     // очков легло на бар (или снято с давлений)
     float gained = 0.0f;
     float relievedPee = 0.0f;
+    // очков источника ушло: давления облегчения идут разом, поэтому большее из двух, а не сумма
+    float span = 0.0f;
     // этот глагол клок нужд обслуживает
     bool served = false;
 };
-SatisfyResult needs_satisfy(Needs& n, VerbId verb, float amount);
+// salt — тик: без него квант потока мельче шага шкалы округляется каждый тик в одну сторону
+SatisfyResult needs_satisfy(Needs& n, VerbId verb, float amount, std::uint32_t salt = 0);
 
 float needs_body_total(VerbId verb);
 
