@@ -11,6 +11,7 @@
 #include "game/effect.h"
 #include "game/object_ref.h"
 #include "game/rpg.h"
+#include "game/sound_field.h"
 #include "game/verb_table.h"
 #include "world/level_stack.h"
 #include "world/los.h"
@@ -30,7 +31,6 @@ struct NoiseField;
 struct FoeMasks;
 struct MobRef;
 struct NpcRef;
-struct SoundField;
 struct LightVisBake;
 struct LampTable;
 struct FloorPlace;
@@ -85,10 +85,8 @@ struct Senses {
 
 struct PerceiveTick {
     std::uint32_t bodies = 0;
-    // из них слепых по строке таблицы
     std::uint32_t blind = 0;
     std::uint32_t scanned = 0;
-    // пар прошло слой+дистанцию
     std::uint32_t pairsNear = 0;
     std::uint32_t pairsCone = 0;
     std::uint32_t rays = 0;
@@ -112,7 +110,6 @@ struct PerceiveSaid {
     Entity who;
     std::uint32_t seq;
     vec3 at;
-    float db;
     Deed phrase;
 };
 
@@ -127,6 +124,9 @@ struct PerceiveDeed {
 struct PerceiveScratch {
     std::vector<PerceiveBody> bodies;
     std::vector<PerceiveSaid> said;
+    std::vector<PerceiveSaid> saidWas;
+    std::vector<SoundSource> voices;
+    std::vector<SoundSource> noises;
     std::vector<PerceiveDeed> deeds;
 };
 

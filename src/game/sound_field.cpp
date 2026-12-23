@@ -1,12 +1,14 @@
 #include "game/sound_field.h"
 
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <limits>
 #include <vector>
 
+#include "core/rng.h"
 #include "core/wrap.h"
 #include "world/clearance.h"
 #include "world/grid_ray.h"
@@ -37,37 +39,38 @@ struct SoundSpreadEntry {
     std::uint8_t hasDir = 0;
 };
 
-struct WallMemo {
-    std::uint32_t cellLo = 0xFFFFFFFFu;
-    std::uint32_t cellHi = 0xFFFFFFFFu;
-    std::uint64_t graphEpoch = 0;
-    SoundWall wall{};
-    float headroomDb = 0.0f;
-    std::uint8_t reached = 0;
-};
+inline constexpr std::uint16_t kNoSpread = 0xFFFFu;
 
-// bodies hear a journal that steps refresh every ~60 ms: one wall ray per pair of cells, not per record
-inline constexpr std::size_t kWallMemoCap = 4096u;
-
-struct SoundSpreadSlot {
-    std::uint32_t noiseId = 0;
+struct SoundSpread {
+    vec3 srcPos{};
+    float budgetM = 0.0f;
     std::uint64_t graphEpoch = 0;
+    std::uint64_t used = 0;
     std::uint16_t srcNode = kNoSoundNode;
     std::uint16_t count = 0;
-    float maxBudgetM = 0.0f;
-    vec3 srcPos{};
-    std::array<SoundSpreadEntry, kSoundSpreadTableCap> table{};
+    std::uint16_t next = kNoSpread;
 };
 
-struct SoundPointSlot {
-    std::uint32_t cellIdx = 0;
-    std::uint32_t budgetCm = 0;
-    std::uint64_t graphEpoch = 0;
-    std::uint16_t srcNode = kNoSoundNode;
-    std::uint16_t count = 0;
-    float maxBudgetM = 0.0f;
-    vec3 srcPos{};
-    std::array<SoundSpreadEntry, kSoundSpreadTableCap> table{};
+using SpreadTable = std::array<SoundSpreadEntry, kSoundSpreadTableCap>;
+
+struct AirPath {
+    vec3 apparent{0.0f, 0.0f, 0.0f};
+    float distM = 0.0f;
+    float bends = 0.0f;
+    bool valid = false;
+};
+
+struct AiredSource {
+    const SoundSource* src;
+    AirPath air;
+    float directM;
+    float airDb;
+    float topDb;
+};
+
+struct MuteSource {
+    const SoundSource* src;
+    float directM2;
 };
 
 struct HeapItem {
@@ -88,10 +91,13 @@ struct SoundMassRay {
 }
 
 struct SoundSpreadCache {
-    std::array<SoundSpreadSlot, kNoiseCap> noiseSlots{};
-    std::array<WallMemo, kWallMemoCap> wall{};
-    std::array<SoundPointSlot, kSoundPointSlots> pointSlots{};
-    std::uint32_t pointCursor = 0;
+    std::array<SoundSpread, kSoundSpreads> spread{};
+    std::array<SpreadTable, kSoundSpreads> table{};
+    std::array<std::uint16_t, kSoundSpreads> head{};
+    std::uint64_t clock = 0;
+    float sharpestEarDb = 0.0f;
+    std::vector<AiredSource> aired;
+    std::vector<MuteSource> mute;
 
     std::vector<float> bestEff;
     std::vector<float> distM;
@@ -120,16 +126,11 @@ struct SoundSpreadCache {
         const std::size_t hCap = std::max<std::size_t>(
             nodeCount * 2u, std::max<std::size_t>(edgeCap + 1u, 2048u));
         heap.resize(hCap);
-        for (SoundSpreadSlot& s : noiseSlots) {
-            s.noiseId = 0;
-            s.graphEpoch = 0;
-        }
-        for (SoundPointSlot& s : pointSlots) {
-            s.graphEpoch = 0;
-            s.cellIdx = 0;
-        }
-        pointCursor = 0;
-        for (WallMemo& e : wall) e.graphEpoch = 0;
+        spread.fill(SoundSpread{});
+        head.fill(kNoSpread);
+        clock = 0;
+        aired.reserve(kSoundSpreads);
+        mute.reserve(kSoundSpreads);
     }
 
     std::size_t bytes() const noexcept {
@@ -143,6 +144,8 @@ struct SoundSpreadCache {
                entryPortal.capacity() * sizeof(std::uint16_t) +
                hasDir.capacity() +
                closed.capacity() +
+               aired.capacity() * sizeof(AiredSource) +
+               mute.capacity() * sizeof(MuteSource) +
                touched.capacity() * sizeof(std::uint16_t) +
                heap.capacity() * sizeof(HeapItem);
     }
@@ -407,9 +410,12 @@ float body_bend_db() noexcept {
     return db;
 }
 
+float air_db(float sourceDb, float distM, float bends, float f) noexcept {
+    return sourceDb - spreading_db(distM) - bends * corner_loss_db(f) - air_absorption_db_per_m(f) * distM;
+}
+
 float air_path_db(const SoundEval& ev, float f) noexcept {
-    return ev.sourceDb - spreading_db(ev.airDistM) - ev.bends * corner_loss_db(f) -
-           air_absorption_db_per_m(f) * ev.airDistM;
+    return air_db(ev.sourceDb, ev.airDistM, ev.bends, f);
 }
 
 float wall_path_db(const SoundEval& ev, float f, float lossDb) noexcept {
@@ -435,55 +441,101 @@ void judge_body(SoundEval& out, const vec3& airApparent, const vec3& srcPos) noe
     out.audible = out.heardDb > kHearingFloorDb;
 }
 
-std::uint32_t cell_at(const vec3& pos) noexcept {
-    const vec3 p = wrap_vec3(pos);
-    return static_cast<std::uint32_t>(
-        macro_index(cell_of_metres(p.x), cell_of_metres(p.y), cell_of_metres(p.z)));
+struct MatterReader {
+    const MacroGrid& grid;
+    const SubField<CellType>* subMat;
+    std::size_t ci = ~std::size_t{0};
+    const SubMask* mask = nullptr;
+    const CellType* page = nullptr;
+    CellType cellMat = kCellAir;
+    bool hollow = false;
+
+    CellType at(const int v[3]) noexcept {
+        constexpr int kShift = po2_log2(kSubDim);
+        const std::size_t now = macro_index(wrap_macro(v[0] >> kShift), wrap_macro(v[1] >> kShift),
+                                            wrap_macro(v[2] >> kShift));
+        if (now != ci) {
+            ci = now;
+            mask = &grid.masks()[ci];
+            cellMat = grid.types()[ci];
+            page = subMat != nullptr ? subMat->page(ci) : nullptr;
+            hollow = page == nullptr && mask->empty();
+        }
+        const int bit = sub_bit(v[0] & (kSubDim - 1), v[1] & (kSubDim - 1), v[2] & (kSubDim - 1));
+        constexpr CellType kUntypedConcrete{1};
+        const bool solid = mask->test(bit);
+        if (page != nullptr) return page[bit] == kCellAir && solid ? kUntypedConcrete : page[bit];
+        if (solid) return cellMat != kCellAir ? cellMat : kUntypedConcrete;
+        return cellMat != kCellAir && material_phase(cellMat) != MatPhase::Solid ? cellMat : kCellAir;
+    }
+};
+
+// a wall of any make falls at most this under its mass law: its damping, or the octave below coincidence (6 dB)
+float wall_slack_db() noexcept {
+    static const float db = [] {
+        float worst = 0.0f;
+        for (std::size_t m = 0; m < kMatCount; ++m) {
+            if (m == kCellAir || material_phase(static_cast<CellType>(m)) != MatPhase::Solid) continue;
+            const float fc = kCoincidenceHzM / (kMatSoundMps[m] * kVoxelSize);
+            const float damp = 10.0f * std::log10(2.0f * kMatLossFactor[m] / kPi * std::max(1.0f, kBodyBandHz / fc));
+            const float shelf = fc > kBodyBandHz ? 6.03f + kFieldIncidenceDb : kFieldIncidenceDb;
+            worst = std::max({worst, -damp, shelf});
+        }
+        return worst + 0.1f;
+    }();
+    return db;
 }
 
-WallMemo* wall_memo(SoundSpreadCache* sc, std::uint64_t epoch, const vec3& srcPos,
-                    const vec3& listenerPos) noexcept {
-    if (sc == nullptr) return nullptr;
-    const std::uint32_t a = cell_at(srcPos);
-    const std::uint32_t b = cell_at(listenerPos);
-    const std::uint32_t lo = a < b ? a : b;
-    const std::uint32_t hi = a < b ? b : a;
-    const std::size_t at = ((lo * 2654435761u) ^ (hi * 2246822519u)) >> 20;
-    for (std::size_t k = 0; k < 8u; ++k) {
-        WallMemo& e = sc->wall[(at + k) & (kWallMemoCap - 1u)];
-        const bool live = e.graphEpoch == epoch;
-        if (!live || (e.cellLo == lo && e.cellHi == hi)) {
-            if (!live) e = WallMemo{lo, hi, epoch};
-            return &e;
+// two rooms of 4 m: a cry from an open yard meets the wall of the ear last, so that wall is looked at first
+constexpr float kEarReachM = 8.0f;
+
+bool ear_walled(const MacroGrid& grid, const SubField<CellType>* subMat, const vec3& ear,
+                const vec3& src, float headroomDb, SoundFieldStats* stats) noexcept {
+    const vec3 d = wrap_delta3(ear, src, kWorldExtent);
+    const float dist = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+    const float stopKgM2 = std::pow(10.0f, (headroomDb + wall_slack_db()) / 20.0f) * kAirImpedance / (kPi * kBodyBandHz);
+    AtomRay ray(ear, d);
+    MatterReader matter{grid, subMat};
+    float t = 0.0f;
+    float kgM2 = 0.0f;
+    float thickM = 0.0f;
+    std::uint32_t steps = 0;
+    bool walled = false;
+    while (true) {
+        ++steps;
+        const CellType mat = matter.at(ray.cell);
+        const GridFace f = matter.hollow ? ray.leap(kSubDim) : ray.exit();
+        const float ds = (std::min(f.t, 1.0f) - t) * dist;
+        if (mat != kCellAir && material_phase(mat) == MatPhase::Solid) {
+            kgM2 += ds * kMatDensity[mat];
+            thickM += ds;
+            walled = thickM > 0.99f * kVoxelSize && kgM2 >= stopKgM2;
+        } else if (ds > 0.0f) {
+            kgM2 = 0.0f;
+            thickM = 0.0f;
         }
+        if (walled || !(f.t < 1.0f) || f.t * dist > kEarReachM) break;
+        t = f.t;
+        if (!matter.hollow) ray.cross(f.axis);
     }
-    WallMemo& e = sc->wall[at & (kWallMemoCap - 1u)];
-    e = WallMemo{lo, hi, epoch};
-    return &e;
+    if (stats != nullptr) {
+        ++stats->wallRays;
+        stats->wallVoxels += steps;
+    }
+    return walled;
 }
 
 void trace_wall(SoundEval& out, const MacroGrid& grid, const SubField<CellType>* subMat,
-                const vec3& srcPos, const vec3& listenerPos, float headroomDb,
-                float lowHz, WallMemo* memo, SoundFieldStats* stats) noexcept {
-    if (!(headroomDb > 0.0f)) return;
-    if (memo != nullptr && memo->headroomDb > 0.0f &&
-        (memo->reached != 0u || memo->headroomDb >= headroomDb)) {
-        if (stats != nullptr) ++stats->wallMemoHits;
-        if (memo->reached == 0u) return;
-        out.wallPath = true;
-        out.wall = memo->wall;
-        return;
-    }
+                const vec3& srcPos, const vec3& listenerPos, float headroomDb, float beatRoomDb,
+                float lowHz, SoundFieldStats* stats) noexcept {
+    if (!(beatRoomDb > 0.0f)) return;
+    // the full ray gives up early on a layered wall, so the tighter room of the race is not for it
+    if (lowHz == kBodyBandHz && ear_walled(grid, subMat, listenerPos, srcPos, beatRoomDb, stats)) return;
     const SoundMassRay ray =
         sound_trace_mass(grid, subMat, srcPos, listenerPos, headroomDb, lowHz);
     if (stats != nullptr) {
         ++stats->wallRays;
         stats->wallVoxels += ray.voxels;
-    }
-    if (memo != nullptr) {
-        memo->wall = ray.wall;
-        memo->headroomDb = headroomDb;
-        memo->reached = ray.reached;
     }
     if (ray.reached == 0u) return;
     out.wallPath = true;
@@ -547,9 +599,6 @@ void run_dijkstra(const SoundField& sf, std::uint16_t srcNode,
         return;
 
     SoundSpreadCache& sc = *sf.cache;
-    if (sc.bestEff.size() < sf.nodes.size())
-        sc.init(sf.nodes.size(), sf.edges.size() + kSoundDynamicPortalCap * 2u);
-
     sc.touched.clear();
     std::size_t heapLen = 0;
     const auto heapCmp = [](const HeapItem& a, const HeapItem& b) noexcept {
@@ -670,134 +719,118 @@ void run_dijkstra(const SoundField& sf, std::uint16_t srcNode,
     }
 }
 
-// keyed by the journal slot, not by id: live ids are not contiguous,
-// so id & 63 let two live noises evict each other on every eval
-const SoundSpreadSlot& ensure_noise_spread(const SoundField& sf,
-                                           const Noise& n, std::size_t journalSlot,
-                                           float sourceDb) {
-    SoundSpreadCache& sc = *sf.cache;
-    SoundSpreadSlot& slot = sc.noiseSlots[journalSlot];
-    const float budget = spread_budget_m(sourceDb);
-    if (slot.noiseId == n.id && slot.graphEpoch == sf.epoch &&
-        slot.maxBudgetM >= budget) {
-        ++sf.stats.noiseHits;
-        return slot;
-    }
-    ++sf.stats.noiseRuns;
-    const vec3 srcPos{n.x, n.y, n.z};
-    slot.noiseId = n.id;
-    slot.graphEpoch = sf.epoch;
-    slot.srcPos = wrap_vec3(srcPos);
-    slot.srcNode = sound_field_node_at(sf, slot.srcPos);
-    slot.maxBudgetM = budget;
-    run_dijkstra(sf, slot.srcNode, slot.srcPos, budget, slot.table, slot.count);
-    return slot;
+std::size_t place_hash(const vec3& p) noexcept {
+    return hash3(std::bit_cast<std::uint32_t>(p.x), std::bit_cast<std::uint32_t>(p.y),
+                 std::bit_cast<std::uint32_t>(p.z)) &
+           (kSoundSpreads - 1u);
 }
 
-const SoundPointSlot& ensure_point_spread(const SoundField& sf,
-                                          const vec3& srcPos, float sourceDb) {
+std::uint16_t oldest_spread_unlinked(SoundSpreadCache& sc) noexcept {
+    std::uint16_t at = 0;
+    for (std::uint16_t i = 1; i < kSoundSpreads; ++i)
+        if (sc.spread[i].used < sc.spread[at].used) at = i;
+    if (sc.spread[at].used == 0u) return at;
+    std::uint16_t* link = &sc.head[place_hash(sc.spread[at].srcPos)];
+    while (*link != at) link = &sc.spread[*link].next;
+    *link = sc.spread[at].next;
+    return at;
+}
+
+std::uint16_t ensure_spread(const SoundField& sf, const vec3& srcPos, float levelDb, float earDb) {
     SoundSpreadCache& sc = *sf.cache;
     const vec3 srcW = wrap_vec3(srcPos);
-    const std::uint32_t ci = static_cast<std::uint32_t>(macro_index(
-        cell_of_metres(srcW.x), cell_of_metres(srcW.y), cell_of_metres(srcW.z)));
-    const float budget = spread_budget_m(sourceDb);
-    const std::uint32_t budgetCm =
-        static_cast<std::uint32_t>(std::clamp(budget * 100.0f, 0.0f, 1e9f));
-
-    for (const SoundPointSlot& s : sc.pointSlots) {
-        if (s.graphEpoch == sf.epoch && s.cellIdx == ci &&
-            s.budgetCm >= budgetCm &&
-            wrap_dist2(s.srcPos, srcW, kWorldExtent) <= 0.0625f) {
-            ++sf.stats.pointHits;
-            return s;
-        }
+    const std::size_t h = place_hash(srcW);
+    const auto same = [&srcW](const vec3& p) { return p.x == srcW.x && p.y == srcW.y && p.z == srcW.z; };
+    std::uint16_t at = sc.head[h];
+    while (at != kNoSpread && !same(sc.spread[at].srcPos)) at = sc.spread[at].next;
+    ++sc.clock;
+    // a spread stopped by the node cap is the same for any ear: a sharper one would not extend it
+    if (at != kNoSpread && sc.spread[at].graphEpoch == sf.epoch &&
+        (sc.spread[at].count >= kSoundSpreadNodesCap ||
+         sc.spread[at].budgetM >= spread_budget_m(levelDb + earDb))) {
+        sc.spread[at].used = sc.clock;
+        ++sf.stats.spreadHits;
+        return at;
     }
-    ++sf.stats.pointRuns;
-
-    SoundPointSlot& slot = sc.pointSlots[sc.pointCursor];
-    sc.pointCursor = (sc.pointCursor + 1u) % kSoundPointSlots;
-    slot.cellIdx = ci;
-    slot.budgetCm = budgetCm;
-    slot.graphEpoch = sf.epoch;
-    slot.srcPos = srcW;
-    slot.srcNode = sound_field_node_at(sf, srcW);
-    slot.maxBudgetM = budget;
-    run_dijkstra(sf, slot.srcNode, srcW, budget, slot.table, slot.count);
-    return slot;
+    ++sf.stats.spreadRuns;
+    if (at == kNoSpread) {
+        at = oldest_spread_unlinked(sc);
+        sc.spread[at] = SoundSpread{};
+        sc.spread[at].srcPos = srcW;
+        sc.spread[at].next = sc.head[h];
+        sc.head[h] = at;
+    }
+    sc.sharpestEarDb = std::max(sc.sharpestEarDb, earDb);
+    SoundSpread& s = sc.spread[at];
+    // a hair over the sharpest ear: every ear cuts the edge for itself in air_path, not by who asked first
+    s.budgetM = spread_budget_m(levelDb + sc.sharpestEarDb) * 1.003f + 0.01f;
+    s.graphEpoch = sf.epoch;
+    s.used = sc.clock;
+    s.srcNode = sound_field_node_at(sf, srcW);
+    run_dijkstra(sf, s.srcNode, srcW, s.budgetM, sc.table[at], s.count);
+    return at;
 }
 
-SoundEval eval_with_spread(
-    const SoundField& sf, const MacroGrid& grid,
-    const SubField<CellType>* subMat, const vec3& srcPos,
-    const vec3& listenerPos, float sourceDb, float lowHz, float needDb,
-    std::uint16_t srcNode,
-    const std::array<SoundSpreadEntry, kSoundSpreadTableCap>& table,
-    bool memo) noexcept {
+AirPath air_path(const SoundField& sf, std::uint16_t spread, const vec3& srcPos,
+                 const vec3& listenerPos, std::uint16_t dstNode, float directM,
+                 float sourceDb) noexcept {
+    AirPath out{};
+    const std::uint16_t srcNode = sf.cache->spread[spread].srcNode;
+    if (srcNode == kNoSoundNode || dstNode == kNoSoundNode) return out;
+    if (dstNode == srcNode) return AirPath{srcPos, directM, 0.0f, true};
+    const SoundSpreadEntry* e = table_find(sf.cache->table[spread], dstNode);
+    if (e == nullptr || e->entryPortal == kNoSoundPortal) return out;
+    const SoundPortal* p = portal_at(sf, e->entryPortal);
+    if (p == nullptr) return out;
+    const float entryM = static_cast<float>(e->distCm) * 0.01f;
+    const float entryBends = static_cast<float>(e->bendsQ8) * (1.0f / 256.0f);
+    if (sourceDb - 20.0f * std::log10(std::max(entryM, 0.01f)) - entryBends * body_bend_db() <
+        kHearingFloorDb)
+        return out;
+    out.apparent = clamp_portal_point(*p, listenerPos);
+    const vec3 leg = wrap_delta3(out.apparent, listenerPos, kWorldExtent);
+    const float legLen = std::sqrt(leg.x * leg.x + leg.y * leg.y + leg.z * leg.z);
+    out.distM = std::max(entryM + legLen, directM);
+    out.bends = entryBends;
+    if (e->hasDir && legLen >= kMinBendStepM) {
+        const vec3 inD{static_cast<float>(e->inDir[0]), static_cast<float>(e->inDir[1]),
+                       static_cast<float>(e->inDir[2])};
+        out.bends += angle_bends(inD, leg);
+    }
+    out.valid = true;
+    return out;
+}
+
+// what the wall has to bring for air and wall together to outdo beatDb; 0.01 dB covers the rounding
+float wall_need_db(float airDb, float beatDb) noexcept {
+    const float need = std::max(kHearingFloorDb, airDb - kShadowDb);
+    if (!(beatDb > airDb)) return need;
+    const float rest = 1.0f - std::pow(10.0f, (airDb - beatDb) / 10.0f);
+    return std::max(need, beatDb + 10.0f * std::log10(std::max(rest, 1.0e-6f)) - 0.01f);
+}
+
+SoundEval eval_pair(const SoundField* sf, const MacroGrid& grid,
+                    const SubField<CellType>* subMat, const vec3& srcPos,
+                    const vec3& listenerPos, float directM, float sourceDb, float lowHz,
+                    float beatDb, const AirPath& air) noexcept {
     SoundEval out{};
     out.sourceDb = sourceDb;
-    const vec3 delta = wrap_delta3(srcPos, listenerPos, kWorldExtent);
-    const float dDirect =
-        std::sqrt(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
-    out.directDistM = dDirect;
-    out.pathM = dDirect;
+    out.directDistM = directM;
+    out.pathM = directM;
     out.apparentPos = srcPos;
-    if (!(sourceDb > 0.0f) || !std::isfinite(dDirect)) return out;
-    const float directDb = sourceDb - spreading_db(dDirect);
-    if (!(directDb > needDb)) return out;
-
-    float airDist = kUnreachableDistM;
-    float airBends = 0.0f;
-    vec3 airApparent = srcPos;
-    bool airValid = false;
-
-    const std::uint16_t dstNode = sound_field_node_at(sf, listenerPos);
-    if (srcNode != kNoSoundNode && dstNode != kNoSoundNode) {
-        if (dstNode == srcNode) {
-            airDist = dDirect;
-            airBends = 0.0f;
-            airApparent = srcPos;
-            airValid = true;
-        } else {
-            const SoundSpreadEntry* e = table_find(table, dstNode);
-            if (e != nullptr && e->entryPortal != kNoSoundPortal) {
-                const SoundPortal* p = portal_at(sf, e->entryPortal);
-                if (p != nullptr) {
-                    const vec3 pPt = clamp_portal_point(*p, listenerPos);
-                    const vec3 leg = wrap_delta3(pPt, listenerPos, kWorldExtent);
-                    const float legLen =
-                        std::sqrt(leg.x * leg.x + leg.y * leg.y + leg.z * leg.z);
-                    airDist = static_cast<float>(e->distCm) * 0.01f + legLen;
-                    airBends = static_cast<float>(e->bendsQ8) * (1.0f / 256.0f);
-                    if (e->hasDir && legLen >= kMinBendStepM) {
-                        const vec3 inD{static_cast<float>(e->inDir[0]),
-                                       static_cast<float>(e->inDir[1]),
-                                       static_cast<float>(e->inDir[2])};
-                        airBends += angle_bends(inD, leg);
-                    }
-                    airDist = std::max(airDist, dDirect);
-                    airApparent = pPt;
-                    airValid = true;
-                }
-            }
-        }
-    }
-
+    out.airPath = air.valid;
+    out.airDistM = air.distM;
+    out.bends = air.bends;
     const bool nearDirect =
-        airValid &&
-        airDist * std::pow(10.0f, airBends * body_bend_db() * 0.05f) <= dDirect * 1.05f;
-    if (airValid) {
-        out.airPath = true;
-        out.airDistM = airDist;
-        out.bends = airBends;
-    }
+        air.valid &&
+        air.distM * std::pow(10.0f, air.bends * body_bend_db() * 0.05f) <= directM * 1.05f;
     if (!nearDirect) {
-        const float wallNeedDb =
-            airValid ? std::max(needDb, air_path_db(out, lowHz) - kShadowDb) : needDb;
-        trace_wall(out, grid, subMat, srcPos, listenerPos, directDb - wallNeedDb, lowHz,
-                   memo ? wall_memo(sf.cache.get(), sf.epoch, srcPos, listenerPos) : nullptr,
-                   &sf.stats);
+        const float airDb = air.valid ? air_path_db(out, lowHz) : kNoPathDb;
+        const float directDb = sourceDb - spreading_db(directM);
+        trace_wall(out, grid, subMat, srcPos, listenerPos, directDb - wall_need_db(airDb, kNoPathDb),
+                   directDb - wall_need_db(airDb, beatDb), lowHz, sf != nullptr ? &sf->stats : nullptr);
     }
-    judge_body(out, airApparent, srcPos);
+    judge_body(out, air.apparent, srcPos);
     return out;
 }
 
@@ -814,7 +847,6 @@ bool add_dynamic_portal(SoundField& sf, const SoundPortal& p) noexcept {
     if (totalPortals >= kNoSoundPortal) return false;
     const std::uint16_t pIdx = static_cast<std::uint16_t>(totalPortals);
 
-    // If a dynamic portal already connects this pair, refresh it instead of doubling edges
     if (p.nodeA < sf.dynamicHead.size()) {
         for (std::uint16_t he = sf.dynamicHead[p.nodeA]; he != kNoSoundPortal;
              he = sf.dynamicNext[he]) {
@@ -824,9 +856,10 @@ bool add_dynamic_portal(SoundField& sf, const SoundPortal& p) noexcept {
                 ei - sf.portals.size() < sf.dynamicCount) {
                 SoundPortal& prev = sf.dynamicPortals[ei - sf.portals.size()];
                 if (prev.doorIdx == p.doorIdx) {
+                    const bool wider = p.openRatio > prev.openRatio || p.areaM2 > prev.areaM2;
                     prev.openRatio = std::max(prev.openRatio, p.openRatio);
                     prev.areaM2 = std::max(prev.areaM2, p.areaM2);
-                    return true;
+                    return wider;
                 }
             }
         }
@@ -931,44 +964,9 @@ static SoundMassRay sound_trace_mass(const MacroGrid& grid,
     if (!(dist >= 1.0e-4f) || !std::isfinite(dist)) return res;
     res.wall.flightS = 0.0f;
 
-    const auto& masks = grid.masks();
-    const auto& types = grid.types();
-    auto sample_mat = [&](const int sv[3], std::size_t& cachedCi,
-                          const CellType*& cachedPage, CellType& cachedCellMat,
-                          const SubMask*& cachedMask) noexcept -> CellType {
-        const SubSpot spot = sub_spot(sv);
-        const std::size_t ci = spot.cell();
-        if (ci != cachedCi) {
-            cachedCi = ci;
-            cachedMask = &masks[ci];
-            cachedCellMat = types[ci];
-            cachedPage = subMat != nullptr ? subMat->page(ci) : nullptr;
-        }
-        const int bit = spot.bit();
-        if (cachedPage != nullptr) {
-            const CellType m = cachedPage[bit];
-            if (m == kCellAir && cachedMask->test(bit))
-                // concrete fallback for untyped solid test bits
-                return CellType{1};
-            return m;
-        }
-        if (cachedMask->test(bit))
-            return cachedCellMat != kCellAir ? cachedCellMat : CellType{1};
-        if (cachedCellMat != kCellAir &&
-            material_phase(cachedCellMat) != MatPhase::Solid)
-            return cachedCellMat;
-        return kCellAir;
-    };
-
     AtomRay ray(from, d);
-
-    std::size_t cachedCi = ~std::size_t{0};
-    const CellType* cachedPage = nullptr;
-    CellType cachedCellMat = kCellAir;
-    const SubMask* cachedMask = nullptr;
-
-    const CellType startMat =
-        sample_mat(ray.cell, cachedCi, cachedPage, cachedCellMat, cachedMask);
+    MatterReader matter{grid, subMat};
+    const CellType startMat = matter.at(ray.cell);
     const bool startLiquid =
         startMat != kCellAir && material_phase(startMat) == MatPhase::Liquid;
 
@@ -1007,7 +1005,7 @@ static SoundMassRay sound_trace_mass(const MacroGrid& grid,
     };
 
     for (int step = 0; step < guard; ++step) {
-        const GridFace f = ray.exit();
+        const GridFace f = matter.hollow ? ray.leap(kSubDim) : ray.exit();
         const float tSegEnd = f.t < 1.0f ? f.t : 1.0f;
         const float ds = (tSegEnd - tPrev) * dist;
 
@@ -1093,9 +1091,9 @@ static SoundMassRay sound_trace_mass(const MacroGrid& grid,
         ++res.voxels;
         if (f.t >= 1.0f) break;
         tPrev = f.t;
-        ray.cross(f.axis);
+        if (!matter.hollow) ray.cross(f.axis);
 
-        curMat = sample_mat(ray.cell, cachedCi, cachedPage, cachedCellMat, cachedMask);
+        curMat = matter.at(ray.cell);
     }
     if (stopped || close_run()) {
         res.reached = 0;
@@ -1736,75 +1734,12 @@ void add_eval_ns(const SoundField& sf,
             .count());
 }
 
-SoundEval eval_point_impl(const SoundField* sf, const MacroGrid& grid,
-                          const SubField<CellType>* subMat,
-                          const vec3& srcPos, const vec3& listenerPos,
-                          float sourceDb, float lowHz, float needDb) {
-    if (!(sourceDb > 0.0f)) return SoundEval{};
-    if (sf != nullptr && sf->built() && sf->cache) {
-        const SoundPointSlot& slot = ensure_point_spread(*sf, srcPos, sourceDb);
-        return eval_with_spread(*sf, grid, subMat, srcPos, listenerPos, sourceDb, lowHz,
-                                needDb, slot.srcNode, slot.table, false);
-    }
+float ear_db(float hearingMult) noexcept { return 20.0f * std::log10(hearingMult); }
 
-    SoundEval out{};
-    out.sourceDb = sourceDb;
-    out.apparentPos = srcPos;
-    const vec3 d = wrap_delta3(srcPos, listenerPos, kWorldExtent);
-    const float direct = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-    out.directDistM = direct;
-    out.pathM = direct;
-    if (!std::isfinite(direct)) return out;
-    trace_wall(out, grid, subMat, srcPos, listenerPos,
-               sourceDb - spreading_db(direct) - needDb, lowHz, nullptr,
-               sf != nullptr ? &sf->stats : nullptr);
-    judge_body(out, srcPos, srcPos);
-    return out;
+bool spreads(const SoundField* sf) noexcept {
+    return sf != nullptr && sf->built() && sf->cache != nullptr;
 }
 
-SoundEval eval_noise_impl(const SoundField& sf, const MacroGrid& grid,
-                          const SubField<CellType>* subMat, const NoiseField& field,
-                          std::size_t slot, const vec3& listenerPos, float sourceDb,
-                          float lowHz, float needDb, bool memo) {
-    const Noise& n = field.slot[slot];
-    const vec3 srcPos{n.x, n.y, n.z};
-    SoundEval out{};
-    if (!sf.built() || !sf.cache) {
-        out = eval_point_impl(&sf, grid, subMat, srcPos, listenerPos, sourceDb, lowHz,
-                              needDb);
-    } else {
-        const SoundSpreadSlot& spread = ensure_noise_spread(sf, n, slot, sourceDb);
-        out = eval_with_spread(sf, grid, subMat, srcPos, listenerPos, sourceDb, lowHz,
-                               needDb, spread.srcNode, spread.table, memo);
-    }
-    ++sf.stats.evals;
-    return out;
-}
-
-float noise_age_s(const Noise& n) noexcept {
-    return static_cast<float>(n.lifeMs - n.ttlMs) * 0.001f;
-}
-
-float listener_db(float levelDb, float hearingMult) noexcept {
-    return levelDb + 20.0f * std::log10(hearingMult);
-}
-
-}
-
-SoundEval sound_eval_noise(const SoundField& sf, const MacroGrid& grid,
-                           const SubField<CellType>* subMat,
-                           const NoiseField& field, std::size_t slot,
-                           const vec3& listenerPos, float hearingMult) {
-    if (slot >= kNoiseCap) return SoundEval{};
-    const Noise& n = field.slot[slot];
-    if (n.id == 0u || !(hearingMult > 0.0f) || !(n.levelDb > 0.0f))
-        return SoundEval{};
-    const auto t0 = std::chrono::steady_clock::now();
-    const SoundEval out = eval_noise_impl(sf, grid, subMat, field, slot, listenerPos,
-                                          listener_db(n.levelDb, hearingMult), kSoundLowHz,
-                                          kHearingFloorDb, false);
-    add_eval_ns(sf, t0);
-    return out;
 }
 
 SoundEval sound_eval_point(const SoundField* sf, const MacroGrid& grid,
@@ -1813,14 +1748,37 @@ SoundEval sound_eval_point(const SoundField* sf, const MacroGrid& grid,
                            float levelDb, float hearingMult, float lowHz) {
     if (!(hearingMult > 0.0f)) return SoundEval{};
     const auto t0 = std::chrono::steady_clock::now();
-    const SoundEval out = eval_point_impl(sf, grid, subMat, srcPos, listenerPos,
-                                          listener_db(levelDb, hearingMult), lowHz,
-                                          kHearingFloorDb);
+    const float earDb = ear_db(hearingMult);
+    const float sourceDb = levelDb + earDb;
+    const float directM = wrap_dist(srcPos, listenerPos, kWorldExtent);
+    SoundEval out{};
+    out.sourceDb = sourceDb;
+    out.directDistM = directM;
+    out.pathM = directM;
+    out.apparentPos = srcPos;
+    if (sourceDb > 0.0f && sourceDb - spreading_db(directM) > kHearingFloorDb) {
+        AirPath air{};
+        if (spreads(sf))
+            air = air_path(*sf, ensure_spread(*sf, srcPos, levelDb, earDb), srcPos, listenerPos,
+                           sound_field_node_at(*sf, listenerPos), directM, sourceDb);
+        out = eval_pair(sf, grid, subMat, srcPos, listenerPos, directM, sourceDb, lowHz, kNoPathDb, air);
+    }
     if (sf != nullptr) {
         ++sf->stats.evals;
         add_eval_ns(*sf, t0);
     }
     return out;
+}
+
+SoundEval sound_eval_noise(const SoundField& sf, const MacroGrid& grid,
+                           const SubField<CellType>* subMat,
+                           const NoiseField& field, std::size_t slot,
+                           const vec3& listenerPos, float hearingMult) {
+    if (slot >= kNoiseCap) return SoundEval{};
+    const Noise& n = field.slot[slot];
+    if (n.id == 0u || !(n.levelDb > 0.0f)) return SoundEval{};
+    return sound_eval_point(&sf, grid, subMat, vec3{n.x, n.y, n.z}, listenerPos, n.levelDb,
+                            hearingMult, kSoundLowHz);
 }
 
 SoundFieldStats sound_field_stats_take(const SoundField& sf) {
@@ -1829,60 +1787,78 @@ SoundFieldStats sound_field_stats_take(const SoundField& sf) {
     return out;
 }
 
-const Noise* sound_loudest_heard(const SoundField* sf, const MacroGrid& grid,
-                                 const SubField<CellType>* subMat,
-                                 const NoiseField& field, LayerId layer,
-                                 const vec3& pos, float hearingMult,
-                                 std::uint32_t ignoreActor,
-                                 SoundEval* outEval) {
+const SoundSource* sound_loudest_heard(const SoundField* sf, const MacroGrid& grid,
+                                       const SubField<CellType>* subMat,
+                                       const SoundSource* src, std::size_t n,
+                                       const vec3& pos, float hearingMult,
+                                       std::uint32_t ignoreActor,
+                                       SoundEval* outEval) {
     if (outEval) *outEval = SoundEval{};
-    if (field.quiet() || !(hearingMult > 0.0f)) return nullptr;
-    if (layer > kNoiseLayerMax) return nullptr;
-    const std::uint8_t wantLayer = static_cast<std::uint8_t>(layer);
-    const float multDb = listener_db(0.0f, hearingMult);
-
-    struct Bound {
-        float db;
-        std::uint8_t slot;
-    };
-    Bound bound[kNoiseCap];
-    std::size_t nb = 0;
-    for (std::size_t i = 0; i < kNoiseCap; ++i) {
-        const Noise& s = field.slot[i];
-        if (s.id == 0u) continue;
-        if (s.layer != wantLayer) continue;
-        if (ignoreActor != 0u && s.actor == ignoreActor) continue;
-        const float d2 = wrap_dist2(vec3{s.x, s.y, s.z}, pos, kWorldExtent);
-        const float reachM = noise_age_s(s) * kMatSoundMpsMax;
-        if (d2 > reachM * reachM) continue;
-        const float ub = s.levelDb + multDb - 10.0f * std::log10(std::max(d2, 1.0f));
-        if (!(ub > kHearingFloorDb)) continue;
-        std::size_t k = nb++;
-        for (; k > 0 && bound[k - 1].db < ub; --k) bound[k] = bound[k - 1];
-        bound[k] = Bound{ub, static_cast<std::uint8_t>(i)};
-    }
-
-    const Noise* best = nullptr;
-    SoundEval bestEval{};
+    if (n == 0u || !(hearingMult > 0.0f)) return nullptr;
     const auto t0 = std::chrono::steady_clock::now();
-    for (std::size_t k = 0; k < nb; ++k) {
-        const float needDb = best ? bestEval.heardDb : kHearingFloorDb;
-        if (!(bound[k].db > needDb)) break;
-        const std::size_t i = bound[k].slot;
-        const Noise& s = field.slot[i];
-        const float sourceDb = s.levelDb + multDb;
-        const SoundEval ev =
-            sf != nullptr
-                ? eval_noise_impl(*sf, grid, subMat, field, i, pos, sourceDb, kBodyBandHz,
-                                  needDb, true)
-                : eval_point_impl(nullptr, grid, subMat, vec3{s.x, s.y, s.z}, pos, sourceDb,
-                                  kBodyBandHz, needDb);
-        if (!ev.audible || !(ev.heardDb > needDb)) continue;
-        if (ev.flightS > noise_age_s(s)) continue;
+    const float earDb = ear_db(hearingMult);
+    const float earPower = hearingMult * hearingMult;
+
+    const SoundSource* best = nullptr;
+    SoundEval bestEval{};
+    float beatDb = kNoPathDb;
+    float beatPower = 0.0f;
+    std::uint32_t evals = 0;
+    const auto judge = [&](const SoundSource& s, const AirPath& air, float directM) {
+        ++evals;
+        const SoundEval ev = eval_pair(sf, grid, subMat, s.at, pos, directM, s.levelDb + earDb,
+                                       kBodyBandHz, beatDb, air);
+        if (!ev.audible || !(ev.heardDb > beatDb) || ev.flightS > s.ageS) return;
         best = &s;
         bestEval = ev;
+        beatDb = ev.heardDb;
+        beatPower = std::pow(10.0f, (beatDb - kHearingFloorDb) / 10.0f) * 0.999f;
+    };
+    const auto in_reach = [&](const SoundSource& s, float d2) {
+        const float frontM = s.ageS * kMatSoundMpsMax;
+        return s.power * earPower > std::max(d2, 1.0f) && d2 <= frontM * frontM &&
+               (ignoreActor == 0u || s.actor != ignoreActor);
+    };
+    if (!spreads(sf)) {
+        for (std::size_t i = 0; i < n; ++i) {
+            const float d2 = wrap_dist2(src[i].at, pos, kWorldExtent);
+            if (in_reach(src[i], d2)) judge(src[i], AirPath{}, std::sqrt(d2));
+        }
+        if (best && outEval) *outEval = bestEval;
+        return best;
     }
-    if (sf != nullptr && nb > 0) add_eval_ns(*sf, t0);
+
+    SoundSpreadCache& sc = *sf->cache;
+    sc.aired.clear();
+    sc.mute.clear();
+    const std::uint16_t dstNode = sound_field_node_at(*sf, pos);
+    for (std::size_t i = 0; i < n; ++i) {
+        const SoundSource& s = src[i];
+        const float d2 = wrap_dist2(s.at, pos, kWorldExtent);
+        if (!in_reach(s, d2)) continue;
+        const float directM = std::sqrt(d2);
+        const float sourceDb = s.levelDb + earDb;
+        const AirPath air = air_path(*sf, ensure_spread(*sf, s.at, s.levelDb, earDb), s.at, pos,
+                                     dstNode, directM, sourceDb);
+        if (!air.valid) {
+            sc.mute.push_back(MuteSource{&s, d2});
+            continue;
+        }
+        const float airDb = air_db(sourceDb, air.distM, air.bends, kBodyBandHz);
+        sc.aired.push_back(
+            AiredSource{&s, air, directM, airDb, sum_db(sourceDb - spreading_db(directM), airDb)});
+    }
+    std::sort(sc.aired.begin(), sc.aired.end(),
+              [](const AiredSource& a, const AiredSource& b) {
+                  return a.airDb != b.airDb ? a.airDb > b.airDb : a.src < b.src;
+              });
+    for (const AiredSource& a : sc.aired)
+        if (a.topDb > beatDb) judge(*a.src, a.air, a.directM);
+    for (const MuteSource& m : sc.mute)
+        if (m.src->power * earPower > beatPower * std::max(m.directM2, 1.0f))
+            judge(*m.src, AirPath{}, std::sqrt(m.directM2));
+    sf->stats.evals += evals;
+    add_eval_ns(*sf, t0);
     if (best && outEval) *outEval = bestEval;
     return best;
 }

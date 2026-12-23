@@ -23,7 +23,6 @@
 #include "game/noise.h"
 #include "game/npc_pool.h"
 #include "game/npc_ref.h"
-#include "game/sound_field.h"
 #include "world/macro_grid.h"
 #include "world/types.h"
 
@@ -163,9 +162,28 @@ void collect_witness_deeds(const Registry& reg, const EventBus& bus, LayerId lay
     }
 }
 
-void collect_said(const Registry& reg, const EventBus& bus, LayerId layer,
-                  const GravityFrame& gf, std::uint64_t tick, std::vector<Said>& out) {
+// фраза слышна раз, в фазе слушателя: волна, не дошедшая к этому тику, пропала бы для него навсегда
+constexpr float kArrivedS = 1.0e6f;
+
+std::uint32_t voice_token(Entity e) {
+    return noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e)));
+}
+
+void collect_noises(const NoiseField& field, LayerId layer, std::vector<SoundSource>& out) {
     out.clear();
+    if (layer > kNoiseLayerMax) return;
+    for (const Noise& n : field.slot)
+        if (n.id != 0u && n.layer == layer)
+            out.push_back(sound_source(vec3{n.x, n.y, n.z}, n.levelDb,
+                                       static_cast<float>(n.lifeMs - n.ttlMs) * 0.001f, n.actor));
+}
+
+void collect_said(const Registry& reg, const EventBus& bus, LayerId layer,
+                  const GravityFrame& gf, std::uint64_t tick, PerceiveScratch& scratch) {
+    std::swap(scratch.said, scratch.saidWas);
+    scratch.said.clear();
+    scratch.voices.clear();
+    auto was = scratch.saidWas.begin();
     const std::uint32_t end = bus.deeds_end();
     for (std::uint32_t k = 1; k <= end && k <= EventBus::kDeedWindowCap; ++k) {
         const std::uint32_t seq = end - k;
@@ -180,7 +198,12 @@ void collect_said(const Registry& reg, const EventBus& bus, LayerId layer,
         if (tr == nullptr || tr->layer != layer || !finite3(tr->pos)) continue;
         const float db = deed_level_db(reg, who, kVerbSay, tick);
         if (!(db > 0.0f)) continue;
-        out.push_back(Said{who, seq, eye_of(reg, who, tr->pos, gf), db, said_phrase(f.what)});
+        // точка фразы берётся раз: идущий за говорящим звук требовал бы нового обхода каждый тик
+        while (was != scratch.saidWas.end() && was->seq > seq) ++was;
+        const bool known = was != scratch.saidWas.end() && was->seq == seq && was->who == who;
+        const vec3 at = known ? was->at : eye_of(reg, who, tr->pos, gf);
+        scratch.said.push_back(Said{who, seq, at, said_phrase(f.what)});
+        scratch.voices.push_back(sound_source(at, db, kArrivedS, voice_token(who)));
     }
 }
 
@@ -272,8 +295,8 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
     std::vector<Body>& bodies = scratch.bodies;
     float sideVis[kFactionCount];
     census_bodies(reg, pool, layer, gf, tick, bodies, place, sideVis);
-    std::vector<Said>& said = scratch.said;
-    collect_said(reg, bus, layer, gf, tick, said);
+    collect_said(reg, bus, layer, gf, tick, scratch);
+    collect_noises(noise, layer, scratch.noises);
     std::vector<WitnessDeed>& deeds = scratch.deeds;
     collect_witness_deeds(reg, bus, layer, tick, deeds);
 
@@ -389,29 +412,24 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                 std::clamp<std::int64_t>(value, 0, 0xFFFFFFFFll));
         }
 
-        const float hearMult = w.hearing;
-        if (hearMult <= 0.0f) continue;
-        float saidDb = 0.0f;
-        for (const Said& sd : said) {
-            if (sd.who == e) continue;
-            const SoundEval ev =
-                sound_heard_point(sound, grid, subMat, sd.at, pos, sd.db, hearMult);
-            if (!ev.audible || ev.heardDb <= saidDb) continue;
-            saidDb = ev.heardDb;
+        const std::uint32_t selfToken = voice_token(e);
+        if (const SoundSource* voice = sound_loudest_heard(
+                sound, grid, subMat, scratch.voices.data(), scratch.voices.size(), pos, w.hearing,
+                selfToken)) {
+            const Said& sd = scratch.said[static_cast<std::size_t>(voice - scratch.voices.data())];
             sen.speaker = sd.who;
             sen.phraseSeq = sd.seq;
             sen.phrase = sd.phrase;
         }
-        const std::uint32_t listenerActor =
-            noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(e)));
         SoundEval se;
-        const Noise* n = sound_loudest_heard(sound, grid, subMat, noise, layer, pos,
-                                             hearMult, listenerActor, &se);
+        const SoundSource* n =
+            sound_loudest_heard(sound, grid, subMat, scratch.noises.data(), scratch.noises.size(), pos,
+                                w.hearing, selfToken, &se);
         if (n == nullptr) continue;
         ++out.heard;
         sen.heardDb = static_cast<std::uint8_t>(std::clamp(std::lround(se.heardDb), 1L, 255L));
         sen.heardAt = se.apparentPos;
-        sen.heardSource = vec3{n->x, n->y, n->z};
+        sen.heardSource = n->at;
         sen.heardPathM = se.pathM;
     }
     return out;

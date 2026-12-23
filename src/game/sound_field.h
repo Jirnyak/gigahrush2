@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "core/math.h"
+#include "core/po2.h"
 #include "core/wrap.h"
 #include "game/noise.h"
 #include "game/room.h"
@@ -35,7 +36,6 @@ inline constexpr std::uint8_t kAcousticClearanceSub = 1u;
 
 // SN 2.2.4/2.1.8.562-96: LAeq of a living room at night; quieter sound drowns in the background
 inline constexpr float kHearingFloorDb = 30.0f;
-// bodies hear one band until the judge hands them the sum of bands
 inline constexpr float kBodyBandHz = 500.0f;
 inline constexpr float kSoundLowHz = 40.0f;
 inline constexpr float kAcousticLiquidIfaceKgM2 = 650.0f;
@@ -43,7 +43,9 @@ inline constexpr float kSoundSpeedMS = kMatSoundMps[kCellAir];
 
 inline constexpr std::size_t kSoundSpreadNodesCap = 512u;
 inline constexpr std::size_t kSoundSpreadTableCap = 1024u;
-inline constexpr std::size_t kSoundPointSlots = 8u;
+// twice the sounds a crowd of 4000 at war keeps in one perception period: 64 noises, 233 phrases, 156 deeds
+inline constexpr std::size_t kSoundSpreads = 1024u;
+GIGA_PO2(kSoundSpreads);
 inline constexpr std::size_t kSoundDynamicPortalCap = 256u;
 inline constexpr std::size_t kSoundWallRunsCap = 4u;
 
@@ -106,12 +108,9 @@ struct SoundSpreadCache;
 
 struct SoundFieldStats {
     std::uint32_t evals = 0;
-    std::uint32_t noiseRuns = 0;
-    std::uint32_t noiseHits = 0;
-    std::uint32_t pointRuns = 0;
-    std::uint32_t pointHits = 0;
+    std::uint32_t spreadRuns = 0;
+    std::uint32_t spreadHits = 0;
     std::uint32_t wallRays = 0;
-    std::uint32_t wallMemoHits = 0;
     std::uint64_t wallVoxels = 0;
     std::uint64_t evalNs = 0;
 };
@@ -199,11 +198,24 @@ inline SoundEval sound_heard_point(const SoundField* sf, const MacroGrid& grid,
     return sound_eval_point(sf, grid, subMat, src, ear, levelDb, hearingMult, kBodyBandHz);
 }
 
-const Noise* sound_loudest_heard(const SoundField* sf, const MacroGrid& grid,
-                                 const SubField<CellType>* subMat,
-                                 const NoiseField& field, LayerId layer,
-                                 const vec3& pos, float hearingMult,
-                                 std::uint32_t ignoreActor,
-                                 SoundEval* outEval = nullptr);
+struct SoundSource {
+    vec3 at{0.0f, 0.0f, 0.0f};
+    float levelDb = 0.0f;
+    // energy at 1 m over the hearing floor: a listener out of range is dropped without a logarithm
+    float power = 0.0f;
+    float ageS = 0.0f;
+    std::uint32_t actor = 0;
+};
+
+inline SoundSource sound_source(const vec3& at, float levelDb, float ageS, std::uint32_t actor) {
+    return SoundSource{at, levelDb, std::pow(10.0f, (levelDb - kHearingFloorDb) / 10.0f), ageS, actor};
+}
+
+const SoundSource* sound_loudest_heard(const SoundField* sf, const MacroGrid& grid,
+                                       const SubField<CellType>* subMat,
+                                       const SoundSource* src, std::size_t n,
+                                       const vec3& pos, float hearingMult,
+                                       std::uint32_t ignoreActor,
+                                       SoundEval* outEval = nullptr);
 
 }

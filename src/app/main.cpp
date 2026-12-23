@@ -1024,13 +1024,11 @@ int main(int argc, char** argv) {
                 game::sound_field_stats_take(nav.sound_field());
             std::fprintf(stderr,
                          "[звук] t=%llu за 10 с: оценок слуха %u, %.2f мс; "
-                         "Дейкстра шумов %u (из кеша %u), точек %u (из кеша %u); "
-                         "лучей стен %u (%.0f вокселей на луч), из памяти %u\n",
+                         "обходов %u (готовых %u); лучей стен %u (%.0f шагов на луч)\n",
                          static_cast<unsigned long long>(simTick), ss.evals,
-                         static_cast<double>(ss.evalNs) * 1.0e-6, ss.noiseRuns,
-                         ss.noiseHits, ss.pointRuns, ss.pointHits, ss.wallRays,
-                         ss.wallRays ? static_cast<double>(ss.wallVoxels) / ss.wallRays : 0.0,
-                         ss.wallMemoHits);
+                         static_cast<double>(ss.evalNs) * 1.0e-6, ss.spreadRuns,
+                         ss.spreadHits, ss.wallRays,
+                         ss.wallRays ? static_cast<double>(ss.wallVoxels) / ss.wallRays : 0.0);
         }
 
         giga::app::step_lift_ride_machine(saveCtx, liftRide);
