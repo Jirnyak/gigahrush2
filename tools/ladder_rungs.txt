@@ -85,6 +85,7 @@ appearance          L7   # вид тела — функция записи (S28.
 barter              L7
 body_const          L7   # листовые постоянные походки, удара и проекции гравитации
 body_pose           L7
+body_sheet          L7   # вход к анкете тела: у жителя она в записи, у твари на теле
 body_pose_step      L7   # проходы gait_step и body_parts_step (S33 п.4)
 combat              L7
 hit_layer           L7   # слой попадания S31: части тел и твёрдые тела атомами в сетке мира

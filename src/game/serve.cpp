@@ -104,7 +104,8 @@ DeedRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos
     float grow = 0.0f;
     if (verb != kVerbHeal) {
         Needs later = row;
-        needs_advance(later, 1.0f, NeedsFlow{body_upkeep(ctx.reg, e, ctx.tick), 0.0f, 0.0f});
+        const float upkeep = body_quantity(ctx.reg, e, Quantity::Upkeep, ctx.tick);
+        needs_advance(later, 1.0f, NeedsFlow{upkeep, 0.0f, 0.0f});
         // не меньше нуля: проба через невольный слив обнуляет давление и дала бы «убыль» остатка
         grow = std::max(0.0f, span_left(later, verb) - left) * kSimDt;
     }

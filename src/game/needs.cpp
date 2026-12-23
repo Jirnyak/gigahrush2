@@ -108,10 +108,6 @@ Needs needs_roll_resident(std::uint32_t seed) {
     return n;
 }
 
-float body_upkeep(const Registry& reg, Entity e, std::uint64_t tick) {
-    return body_quantity(reg, e, Quantity::Upkeep, tick);
-}
-
 void body_ceilings(Registry& reg, NpcPool& pool, Entity e, NpcId id, std::uint64_t tick) {
     RpgStats* rs = reg.try_get<RpgStats>(e);
     if (rs == nullptr || !pool.valid(id)) return;

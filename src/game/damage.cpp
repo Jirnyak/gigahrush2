@@ -9,9 +9,9 @@
 #include "ecs/components.h"
 #include "game/action.h"
 #include "game/action_table.h"
+#include "game/body_sheet.h"
 #include "game/item_charge.h"
 #include "game/mob_ref.h"
-#include "game/mob_table.h"
 #include "game/noise.h"
 #include "game/npc_ref.h"
 #include "game/verb_table.h"
@@ -92,17 +92,12 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
     if (!reg.valid(target) || raw <= 0) return out;
     if (reg.any_of<Dead, Corpse, GodMode>(target)) return out;
 
-    std::int16_t* hp = nullptr;
+    std::int16_t* const hp = body_sheet(reg, pool, target).hp;
+    if (hp == nullptr) return out;
     NpcId aliveNpc = kInvalidNpc;
-    if (MobRef* m = reg.try_get<MobRef>(target)) {
-        hp = &m->hp;
-    } else if (NpcRef* n = reg.try_get<NpcRef>(target)) {
-        if (npc_ref_current(pool, *n) && pool.alive(n->id)) {
-            hp = &pool.hp(n->id);
-            aliveNpc = n->id;
-        }
-    }
-    if (!hp) return out;
+    if (const NpcRef* n = reg.try_get<const NpcRef>(target);
+        n != nullptr && npc_ref_current(pool, *n) && pool.alive(n->id))
+        aliveNpc = n->id;
 
     // Mitigation happens exactly once, here. Nothing downstream sees `raw`.
     std::int16_t dmg = raw;
@@ -215,22 +210,11 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
 
 std::int16_t apply_heal(Registry& reg, NpcPool& pool, Entity target, std::int16_t amount) {
     if (amount <= 0 || !reg.valid(target) || reg.any_of<Dead, Corpse>(target)) return 0;
-    std::int16_t* hp = nullptr;
-    std::int16_t cap = 0;
-    if (MobRef* m = reg.try_get<MobRef>(target)) {
-        hp = &m->hp;
-        if (static_cast<std::size_t>(m->kind) < kMobKindCount)
-            cap = static_cast<std::int16_t>(kMobTable[m->kind].hp);
-    } else if (NpcRef* n = reg.try_get<NpcRef>(target)) {
-        if (npc_ref_current(pool, *n) && pool.alive(n->id)) {
-            hp = &pool.hp(n->id);
-            cap = pool.max_hp(n->id);
-        }
-    }
-    if (hp == nullptr || *hp >= cap) return 0;
-    const int room = static_cast<int>(cap) - static_cast<int>(*hp);
+    const BodySheet s = body_sheet(reg, pool, target);
+    if (s.hp == nullptr || *s.hp >= s.hpCap) return 0;
+    const int room = static_cast<int>(s.hpCap) - static_cast<int>(*s.hp);
     const int got = static_cast<int>(amount) < room ? static_cast<int>(amount) : room;
-    *hp = static_cast<std::int16_t>(static_cast<int>(*hp) + got);
+    *s.hp = static_cast<std::int16_t>(static_cast<int>(*s.hp) + got);
     return static_cast<std::int16_t>(got);
 }
 

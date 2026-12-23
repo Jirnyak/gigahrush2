@@ -29,7 +29,7 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
         if (n.seeded == 0) n = needs_roll_resident(giga::hash_u32(id + 1u));
 
         ReliefResult voided;
-        const float upkeep = body_upkeep(reg, e, tick);
+        const float upkeep = body_quantity(reg, e, Quantity::Upkeep, tick);
         const Exertion* ex = reg.try_get<const Exertion>(e);
         needs_advance(n, dt,
                       NeedsFlow{upkeep, ex != nullptr ? ex->run : 0.0f,

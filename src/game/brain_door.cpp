@@ -11,6 +11,7 @@
 #include "game/action_table.h"
 #include "game/body_const.h"
 #include "game/body_frame.h"
+#include "game/body_sheet.h"
 #include "game/brain.h"
 #include "game/combat.h"
 #include "game/damage.h"
@@ -67,25 +68,17 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
         b.speed = static_cast<float>(def.speedMmps) * 0.001f;
         b.rooted = has_flag(def.aiFlags, AiFlag::Immobile);
         b.tier = def.tier;
+        b.run = b.speed;
     } else {
         b.speed = kWalkSpeedMps;
         b.rooted = false;
-    }
-    if (mr != nullptr) {
-        b.run = b.speed;
-        const float cap = static_cast<std::size_t>(mr->kind) < kMobKindCount
-                              ? static_cast<float>(kMobTable[mr->kind].hp)
-                              : 0.0f;
-        b.health = cap > 0.0f ? clamp01(static_cast<float>(mr->hp) / cap) : 1.0f;
-    } else {
         b.run = kRunSpeedMps;
-        if (s.id != kInvalidNpc) {
-            const float maxHp = static_cast<float>(c.pool.max_hp(s.id));
-            b.health =
-                maxHp > 0.0f ? clamp01(static_cast<float>(c.pool.hp(s.id)) / maxHp) : 1.0f;
-            b.tier = c.pool.rpg(s.id).level;
-        }
+        if (s.id != kInvalidNpc) b.tier = c.pool.rpg(s.id).level;
     }
+    const BodySheet sheet = body_sheet(c.reg, c.pool, e);
+    b.health = sheet.hp != nullptr && sheet.hpCap > 0
+                   ? clamp01(static_cast<float>(*sheet.hp) / static_cast<float>(sheet.hpCap))
+                   : 1.0f;
 
     BrainSensed& n = s.sensed;
     n = BrainSensed{};
