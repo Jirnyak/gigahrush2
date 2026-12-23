@@ -11,6 +11,7 @@
 #include "game/action_table.h"
 #include "game/item_charge.h"
 #include "game/mob_ref.h"
+#include "game/mob_table.h"
 #include "game/noise.h"
 #include "game/npc_ref.h"
 #include "game/verb_table.h"
@@ -218,7 +219,8 @@ std::int16_t apply_heal(Registry& reg, NpcPool& pool, Entity target, std::int16_
     std::int16_t cap = 0;
     if (MobRef* m = reg.try_get<MobRef>(target)) {
         hp = &m->hp;
-        cap = m->maxHp;
+        if (static_cast<std::size_t>(m->kind) < kMobKindCount)
+            cap = static_cast<std::int16_t>(kMobTable[m->kind].hp);
     } else if (NpcRef* n = reg.try_get<NpcRef>(target)) {
         if (npc_ref_current(pool, *n) && pool.alive(n->id)) {
             hp = &pool.hp(n->id);

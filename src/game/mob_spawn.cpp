@@ -106,9 +106,8 @@ vec3 place_foot(const World& world, Place at) {
 // headHash — на голову: общий хеш стаи дал бы всей комнате один цвет и один такт удара
 Entity emplace_mob(Registry& reg, LayerId layer, MobKind kind,
                    const MobDef& def, const vec3& pos, std::uint32_t headHash,
-                   std::uint8_t packId, std::uint64_t tick) {
+                   std::uint64_t tick) {
     const vec3 half = mob_half_extents(def);
-    const std::uint16_t hp = def.hp;
 
     Entity e = reg.create();
     Transform tr;
@@ -131,9 +130,8 @@ Entity emplace_mob(Registry& reg, LayerId layer, MobKind kind,
     }
 
     reg.emplace<Mass>(e, Mass{static_cast<float>(def.massG) * 0.001f});
-    reg.emplace<MobRef>(e, MobRef{static_cast<std::uint8_t>(kind), packId,
-                                  static_cast<std::int16_t>(hp),
-                                  static_cast<std::int16_t>(hp)});
+    reg.emplace<MobRef>(e, MobRef{static_cast<std::uint8_t>(kind),
+                                  static_cast<std::int16_t>(def.hp)});
     loot_request(reg, e, headHash);
     Acting act{};
     const std::uint32_t staggerMs = headHash % (def.attackCdMs + 1u);
@@ -267,7 +265,7 @@ EmbodyCensus embody_points(Registry& reg, NpcPool* pool, const FloorRooms* rooms
         const vec3 pos = wrap_pos(
             stand_centre(world, place_foot(world, pt.at), mob_half_extents(def)),
             kWorldExtent);
-        bodies.push_back(emplace_mob(reg, layer, kind, def, pos, head, 0, tick));
+        bodies.push_back(emplace_mob(reg, layer, kind, def, pos, head, tick));
         ++census.mobs;
     }
     return census;

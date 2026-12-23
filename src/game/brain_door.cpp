@@ -73,9 +73,10 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
     }
     if (mr != nullptr) {
         b.run = b.speed;
-        b.health = mr->maxHp > 0 ? clamp01(static_cast<float>(mr->hp) /
-                                           static_cast<float>(mr->maxHp))
-                                 : 1.0f;
+        const float cap = static_cast<std::size_t>(mr->kind) < kMobKindCount
+                              ? static_cast<float>(kMobTable[mr->kind].hp)
+                              : 0.0f;
+        b.health = cap > 0.0f ? clamp01(static_cast<float>(mr->hp) / cap) : 1.0f;
     } else {
         b.run = kRunSpeedMps;
         if (s.id != kInvalidNpc) {
