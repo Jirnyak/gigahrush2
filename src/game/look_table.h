@@ -3,136 +3,137 @@
 // hand-edit. Re-run the generator; the `tables_fresh` ctest fails
 // on drift.
 //
-// «КТО ЧТО НОСИТ» (CANON S28.8, И5в+г): правила выбора наряда, причёски и
-// головы силуэта. Вес предмета = вес ПЕРВОЙ строки его имени, чьи условия
-// (фракция, возраст, причёска `with`) совпали с записью; нет такой строки —
-// предмет не выбирается. Выбор — накопленные веса и хеш записи
-// (`appearance_of@game/appearance.h`, эталон — look_of генератора моделей).
+// «КТО ЧТО НОСИТ» (CANON S28.8): строки наряда и пары «голова × причёска»
+// силуэта. Жребий — `row_lot@core/lot.h` по весам строк, чьи условия (фракция,
+// возраст) совпали с записью. Строка с ruleFrom — преемница: в год ruleAgeMin
+// она спорит с парой ruleFrom, которую запись носит.
 #pragma once
 
 #include <cstdint>
 
 namespace giga::game {
 
-enum class LookKind : std::uint8_t { Outfit = 0, Hair = 1, Head = 2 };
+enum class LookKind : std::uint8_t { Outfit = 0, Hair = 1 };
 inline constexpr std::uint8_t kLookAnyFaction = 0xFFu;
 
 struct LookRuleDef {
     LookKind ruleKind;
     std::uint8_t ruleSilhouette; // индекс в kSilhouettes (body_mesh_table.h)
-    const char* ruleName;        // стиль looks.csv или раскладка головы
+    std::uint8_t ruleLayer;      // строка kLookRows, 1.. (наряд или пара)
     std::uint8_t ruleFaction;    // номер строки factions.csv, kLookAnyFaction — любая
     std::uint8_t ruleAgeMin;     // включительно, лет
     std::uint8_t ruleAgeMax;
-    const char* ruleWithHair;    // голова: только при этой причёске ("" — любая)
-    float ruleWeight;
+    std::uint8_t ruleFrom;       // пара-предшественница, 0 — строка рождения
+    std::uint16_t ruleWeight;
 };
 
-inline constexpr std::uint16_t kLookRuleCount = 103u;
+inline constexpr std::uint16_t kLookRuleCount = 105u;
 inline constexpr LookRuleDef kLookRules[kLookRuleCount] = {
-    {LookKind::Outfit, 0, "m_tank", 1, 0, 255, "", 0.5f},  // майка — у ликвидатора редкость
-    {LookKind::Outfit, 0, "m_tank", kLookAnyFaction, 0, 255, "", 4.0f},  // майка
-    {LookKind::Outfit, 0, "m_work", 1, 0, 255, "", 8.0f},  // рабочая форма — мундир ликвидатора
-    {LookKind::Outfit, 0, "m_work", kLookAnyFaction, 16, 255, "", 2.0f},  // рабочая — взрослым
-    {LookKind::Outfit, 0, "m_shirt", 1, 0, 255, "", 1.0f},
-    {LookKind::Outfit, 0, "m_shirt", kLookAnyFaction, 0, 255, "", 4.0f},  // рубашка в клетку
-    {LookKind::Hair, 0, "m_combover", kLookAnyFaction, 36, 255, "", 3.0f},  // зачёс — после 35
-    {LookKind::Hair, 0, "m_short", kLookAnyFaction, 0, 255, "", 4.0f},  // коротко
-    {LookKind::Hair, 0, "m_bald", kLookAnyFaction, 41, 255, "", 3.0f},  // лысина — после 40
-    {LookKind::Hair, 0, "m_long", kLookAnyFaction, 0, 44, "", 2.0f},  // длинные — до 45
-    {LookKind::Head, 0, "head", kLookAnyFaction, 0, 255, "m_ushanka", 0.0f},  // ушанка требует 3D-голову head_ushanka
-    {LookKind::Head, 0, "head", kLookAnyFaction, 0, 255, "m_gasmask", 0.0f},  // противогаз требует 3D-голову head_gasmask
-    {LookKind::Head, 0, "head", kLookAnyFaction, 0, 255, "m_cap", 0.0f},  // кепка требует 3D-голову head_cap
-    {LookKind::Head, 0, "head", kLookAnyFaction, 0, 255, "m_helmet", 0.0f},  // каска СШ-68 требует 3D-голову head_helmet
-    {LookKind::Head, 0, "head", kLookAnyFaction, 0, 255, "", 1.0f},
-    {LookKind::Head, 0, "head_round", kLookAnyFaction, 0, 255, "m_ushanka", 0.0f},  // ушанка требует 3D-голову head_ushanka
-    {LookKind::Head, 0, "head_round", kLookAnyFaction, 0, 255, "m_gasmask", 0.0f},  // противогаз требует 3D-голову head_gasmask
-    {LookKind::Head, 0, "head_round", kLookAnyFaction, 0, 255, "m_cap", 0.0f},  // кепка требует 3D-голову head_cap
-    {LookKind::Head, 0, "head_round", kLookAnyFaction, 0, 255, "m_helmet", 0.0f},  // каска СШ-68 требует 3D-голову head_helmet
-    {LookKind::Head, 0, "head_round", kLookAnyFaction, 0, 255, "", 1.0f},
-    {LookKind::Outfit, 1, "f_robe", 1, 0, 255, "", 0.5f},
-    {LookKind::Outfit, 1, "f_robe", kLookAnyFaction, 0, 255, "", 4.0f},  // халат
-    {LookKind::Outfit, 1, "f_cardigan", 1, 0, 255, "", 1.0f},
-    {LookKind::Outfit, 1, "f_cardigan", kLookAnyFaction, 0, 255, "", 4.0f},  // кофта с юбкой
-    {LookKind::Outfit, 1, "f_work", 1, 0, 255, "", 8.0f},  // рабочий халат с повязкой — форма ликвидатора
-    {LookKind::Outfit, 1, "f_work", kLookAnyFaction, 16, 255, "", 2.0f},  // рабочий — взрослым
-    {LookKind::Hair, 1, "f_curls", kLookAnyFaction, 0, 255, "", 3.0f},  // кудри
-    {LookKind::Hair, 1, "f_bob", kLookAnyFaction, 0, 255, "", 3.0f},  // каре
-    {LookKind::Hair, 1, "f_perm", kLookAnyFaction, 36, 255, "", 3.0f},  // химия — после 35
-    {LookKind::Hair, 1, "f_platok", kLookAnyFaction, 46, 255, "", 4.0f},  // косынка — после 45 чаще
-    {LookKind::Hair, 1, "f_platok", kLookAnyFaction, 16, 45, "", 0.7f},  // косынка — взрослым реже
-    {LookKind::Head, 1, "head", kLookAnyFaction, 0, 255, "f_curls", 0.0f},  // кудри не ложатся на голову без пучка
-    {LookKind::Head, 1, "head", kLookAnyFaction, 0, 255, "f_kerchief", 0.0f},  // косынка требует 3D-голову head_kerchief
-    {LookKind::Head, 1, "head", kLookAnyFaction, 0, 255, "", 3.0f},
-    {LookKind::Head, 1, "head_bun", kLookAnyFaction, 0, 255, "f_kerchief", 0.0f},  // косынка требует 3D-голову head_kerchief
-    {LookKind::Head, 1, "head_bun", kLookAnyFaction, 0, 255, "", 1.0f},  // голова с пучком
-    {LookKind::Outfit, 0, "m_work", 3, 16, 255, "", 6.0f},  // лабораторная спецовка учёных
-    {LookKind::Outfit, 0, "m_shirt", 3, 0, 255, "", 3.0f},  // рубашка научного сотрудника
-    {LookKind::Outfit, 1, "f_work", 3, 16, 255, "", 3.0f},  // лабораторный халат
-    {LookKind::Outfit, 0, "m_hazmat", 3, 16, 255, "", 5.0f},  // химзащита Л-1 — полевые учёные и санитары
-    {LookKind::Outfit, 1, "f_med", 3, 16, 255, "", 9.0f},  // белый халат санчасти и НИИ (#10 infirmary)
-    {LookKind::Outfit, 0, "m_shinel", 2, 16, 255, "", 8.0f},  // суконная шинель — балахон культиста
-    {LookKind::Outfit, 0, "m_vatnik", 2, 16, 255, "", 3.0f},  // тёмный ватник послушника
-    {LookKind::Outfit, 1, "f_coat", 2, 16, 255, "", 8.0f},  // длинное драповое пальто культистки
-    {LookKind::Outfit, 0, "m_wild", 4, 0, 255, "", 6.0f},  // обноски дикого
-    {LookKind::Outfit, 0, "m_vatnik", 4, 16, 255, "", 5.0f},  // драный ватник дикого
-    {LookKind::Outfit, 1, "f_wild", 4, 0, 255, "", 6.0f},  // обноски дикой
-    {LookKind::Outfit, 1, "f_coat", 4, 16, 255, "", 4.0f},  // старое пальто дикой
-    {LookKind::Outfit, 0, "m_vatnik", 7, 16, 255, "", 4.0f},  // ватник — свои
-    {LookKind::Outfit, 0, "m_shinel", 7, 16, 255, "", 3.0f},  // шинель — свои
-    {LookKind::Outfit, 0, "m_hazmat", 7, 16, 255, "", 2.0f},  // Л-1 химзащита — свои
-    {LookKind::Outfit, 1, "f_coat", 7, 16, 255, "", 4.0f},  // драповое пальто — свои
-    {LookKind::Outfit, 1, "f_med", 7, 16, 255, "", 3.0f},  // медхалат — свои
-    {LookKind::Outfit, 0, "m_labcoat", 3, 16, 255, "", 8.0f},  // заляпанный лабораторный халат НИИ ОВС
-    {LookKind::Outfit, 0, "m_shroud", 2, 16, 255, "", 9.0f},  // лоскутная вощёная ряса Шва
-    {LookKind::Outfit, 1, "f_shroud", 2, 16, 255, "", 9.0f},  // длинная вощёная ряса культистки Шва
-    {LookKind::Outfit, 0, "m_telnyashka", 4, 16, 255, "", 7.0f},  // драная тельняшка и заплатанная роба дикого
-    {LookKind::Outfit, 0, "m_electrician", 3, 16, 255, "", 2.0f},  // электрик — диэлектрическая роба с сигнальной полосой
-    {LookKind::Outfit, 0, "m_electrician", 7, 16, 255, "", 2.0f},  // электрик — диэлектрическая роба с сигнальной полосой
-    {LookKind::Outfit, 0, "m_butcher", 4, 16, 255, "", 3.0f},  // мясник — прорезиненный фартук убойного цеха с пятнами
-    {LookKind::Outfit, 0, "m_butcher", 2, 16, 255, "", 3.0f},  // мясник — прорезиненный фартук убойного цеха с пятнами
-    {LookKind::Outfit, 0, "m_orderly", 3, 16, 255, "", 3.0f},  // санитар — мужской медхалат с красным крестом
-    {LookKind::Outfit, 0, "m_orderly", 7, 16, 255, "", 2.0f},  // санитар — мужской медхалат с красным крестом
-    {LookKind::Outfit, 0, "m_stalker", 7, 16, 255, "", 3.0f},  // сталкер — потёртая куртка из кожзама с подсумками
-    {LookKind::Outfit, 0, "m_stalker", 4, 16, 255, "", 3.0f},  // сталкер — потёртая куртка из кожзама с подсумками
-    {LookKind::Outfit, 0, "m_weaver", 2, 16, 255, "", 4.0f},  // культ-ткач — вощёный балахон Шва с медными пластинками
-    {LookKind::Outfit, 0, "m_stoker", 7, 16, 255, "", 3.0f},  // кочегар — огнеупорная брезентовая куртка с копотью
-    {LookKind::Outfit, 0, "m_stoker", 4, 16, 255, "", 3.0f},  // кочегар — огнеупорная брезентовая куртка с копотью
-    {LookKind::Outfit, 1, "f_archivist", 3, 16, 255, "", 3.0f},  // архивистка — тёмно-синий сатиновый халат с нарукавниками
-    {LookKind::Outfit, 1, "f_archivist", 7, 16, 255, "", 3.0f},  // архивистка — тёмно-синий сатиновый халат с нарукавниками
-    {LookKind::Outfit, 1, "f_surgeon", 3, 16, 255, "", 4.0f},  // хирург санчасти — бирюзовый хирургический костюм
-    {LookKind::Outfit, 1, "f_bazaar", 7, 16, 255, "", 3.0f},  // торговка базара — стёганая жилетка и фартук
-    {LookKind::Outfit, 1, "f_bazaar", 4, 16, 255, "", 3.0f},  // торговка базара — стёганая жилетка и фартук
-    {LookKind::Outfit, 1, "f_lift", 7, 16, 255, "", 2.0f},  // дежурная лифта — служебный пиджак с красной повязкой
-    {LookKind::Outfit, 1, "f_lift", 3, 16, 255, "", 2.0f},  // дежурная лифта — служебный пиджак с красной повязкой
-    {LookKind::Outfit, 1, "f_rags", 4, 16, 255, "", 4.0f},  // дикая — лоскутная куртка и обмотки
-    {LookKind::Outfit, 0, "m_ozk", 3, 16, 255, "", 2.0f},  // ОЗК — прорезиненный плащ со шпеньками
-    {LookKind::Outfit, 0, "m_ozk", 7, 16, 255, "", 2.0f},  // ОЗК — прорезиненный плащ со шпеньками
-    {LookKind::Outfit, 0, "m_depot", 7, 16, 255, "", 3.0f},  // дебаркадер — промасленная стёганая фуфайка с сигнальным кантом
-    {LookKind::Outfit, 0, "m_depot", 4, 16, 255, "", 3.0f},  // дебаркадер — промасленная стёганая фуфайка с сигнальным кантом
-    {LookKind::Outfit, 0, "m_metro", 7, 16, 255, "", 2.0f},  // метро — синий китель со светлыми пуговицами
-    {LookKind::Outfit, 0, "m_metro", 3, 16, 255, "", 2.0f},  // метро — синий китель со светлыми пуговицами
-    {LookKind::Outfit, 0, "m_rags", 4, 16, 255, "", 4.0f},  // дикий — грубовязаный свитер с заплатками мешковины
-    {LookKind::Hair, 0, "m_ushanka", 7, 16, 255, "", 2.5f},  // 3D-ушанка — свои
-    {LookKind::Hair, 0, "m_ushanka", 4, 16, 255, "", 2.0f},  // 3D-ушанка — дикие
-    {LookKind::Hair, 0, "m_gasmask", 3, 16, 255, "", 2.5f},  // 3D-противогаз ГП-5 — учёные
-    {LookKind::Hair, 0, "m_gasmask", 7, 16, 255, "", 1.5f},  // 3D-противогаз ГП-5 — свои
-    {LookKind::Hair, 0, "m_cap", 7, 16, 255, "", 2.5f},  // 3D-кепка — свои
-    {LookKind::Hair, 0, "m_cap", 4, 16, 255, "", 2.0f},  // 3D-кепка — дикие
-    {LookKind::Hair, 0, "m_cap", 2, 16, 255, "", 2.0f},  // 3D-кепка — культисты
-    {LookKind::Hair, 0, "m_helmet", 7, 16, 255, "", 2.0f},  // 3D-каска СШ-68 — свои
-    {LookKind::Hair, 0, "m_helmet", 3, 16, 255, "", 1.5f},  // 3D-каска СШ-68 — учёные
-    {LookKind::Head, 0, "head_ushanka", kLookAnyFaction, 0, 255, "m_ushanka", 1.0f},  // 3D-ушанка
-    {LookKind::Head, 0, "head_gasmask", kLookAnyFaction, 0, 255, "m_gasmask", 1.0f},  // 3D-противогаз ГП-5
-    {LookKind::Head, 0, "head_cap", kLookAnyFaction, 0, 255, "m_cap", 1.0f},  // 3D-кепка
-    {LookKind::Head, 0, "head_helmet", kLookAnyFaction, 0, 255, "m_helmet", 1.0f},  // 3D-каска СШ-68
-    {LookKind::Hair, 1, "f_kerchief", 7, 16, 255, "", 2.5f},  // 3D-косынка — свои
-    {LookKind::Hair, 1, "f_kerchief", 4, 16, 255, "", 2.0f},  // 3D-косынка — дикие
-    {LookKind::Hair, 1, "f_kerchief", 3, 16, 255, "", 2.0f},  // 3D-косынка — санчасть и учёные
-    {LookKind::Head, 1, "head_kerchief", kLookAnyFaction, 0, 255, "f_kerchief", 1.0f},  // 3D-косынка
-    {LookKind::Head, 1, "head_platok", 7, 16, 255, "f_platok", 6.0f},  // 3D-платок — свои
-    {LookKind::Head, 1, "head_platok", 4, 16, 255, "f_platok", 6.0f},  // 3D-платок — дикие
-    {LookKind::Head, 1, "head_platok", 2, 16, 255, "f_platok", 6.0f},  // 3D-платок — культистки
+    {LookKind::Outfit, 0, 1, kLookAnyFaction, 0, 255, 0, 4},  // m_tank — майка
+    {LookKind::Outfit, 0, 2, 1, 0, 255, 0, 40},  // m_work — рабочая форма — мундир ликвидатора
+    {LookKind::Outfit, 0, 2, kLookAnyFaction, 16, 255, 0, 2},  // m_work — рабочая — взрослым
+    {LookKind::Outfit, 0, 3, kLookAnyFaction, 0, 255, 0, 4},  // m_shirt — рубашка в клетку
+    {LookKind::Outfit, 1, 25, kLookAnyFaction, 0, 255, 0, 4},  // f_robe — халат
+    {LookKind::Outfit, 1, 26, kLookAnyFaction, 0, 255, 0, 4},  // f_cardigan — кофта с юбкой
+    {LookKind::Outfit, 1, 27, 1, 0, 255, 0, 40},  // f_work — рабочий халат с повязкой — форма ликвидатора
+    {LookKind::Outfit, 1, 27, kLookAnyFaction, 16, 255, 0, 2},  // f_work — рабочий — взрослым
+    {LookKind::Outfit, 0, 8, 3, 16, 255, 0, 5},  // m_hazmat — химзащита Л-1 — полевые учёные и санитары
+    {LookKind::Outfit, 1, 31, 3, 16, 255, 0, 9},  // f_med — белый халат санчасти и НИИ (#10 infirmary)
+    {LookKind::Outfit, 0, 7, 2, 16, 255, 0, 8},  // m_shinel — суконная шинель — балахон культиста
+    {LookKind::Outfit, 0, 6, 2, 16, 255, 0, 3},  // m_vatnik — тёмный ватник послушника
+    {LookKind::Outfit, 1, 30, 2, 16, 255, 0, 8},  // f_coat — длинное драповое пальто культистки
+    {LookKind::Outfit, 0, 5, 4, 0, 255, 0, 6},  // m_wild — обноски дикого
+    {LookKind::Outfit, 0, 6, 4, 16, 255, 0, 5},  // m_vatnik — драный ватник дикого
+    {LookKind::Outfit, 1, 29, 4, 0, 255, 0, 6},  // f_wild — обноски дикой
+    {LookKind::Outfit, 1, 30, 4, 16, 255, 0, 4},  // f_coat — старое пальто дикой
+    {LookKind::Outfit, 0, 6, 7, 16, 255, 0, 4},  // m_vatnik — ватник — свои
+    {LookKind::Outfit, 0, 7, 7, 16, 255, 0, 3},  // m_shinel — шинель — свои
+    {LookKind::Outfit, 0, 8, 7, 16, 255, 0, 2},  // m_hazmat — Л-1 химзащита — свои
+    {LookKind::Outfit, 1, 30, 7, 16, 255, 0, 4},  // f_coat — драповое пальто — свои
+    {LookKind::Outfit, 1, 31, 7, 16, 255, 0, 3},  // f_med — медхалат — свои
+    {LookKind::Outfit, 0, 9, 3, 16, 255, 0, 8},  // m_labcoat — заляпанный лабораторный халат НИИ ОВС
+    {LookKind::Outfit, 0, 10, 2, 16, 255, 0, 9},  // m_shroud — лоскутная вощёная ряса Шва
+    {LookKind::Outfit, 1, 32, 2, 16, 255, 0, 9},  // f_shroud — длинная вощёная ряса культистки Шва
+    {LookKind::Outfit, 0, 11, 4, 16, 255, 0, 7},  // m_telnyashka — драная тельняшка и заплатанная роба дикого
+    {LookKind::Outfit, 0, 45, 3, 16, 255, 0, 2},  // m_electrician — электрик — диэлектрическая роба с сигнальной полосой
+    {LookKind::Outfit, 0, 45, 7, 16, 255, 0, 2},  // m_electrician — электрик — диэлектрическая роба с сигнальной полосой
+    {LookKind::Outfit, 0, 46, 4, 16, 255, 0, 3},  // m_butcher — мясник — прорезиненный фартук убойного цеха с пятнами
+    {LookKind::Outfit, 0, 46, 2, 16, 255, 0, 3},  // m_butcher — мясник — прорезиненный фартук убойного цеха с пятнами
+    {LookKind::Outfit, 0, 47, 3, 16, 255, 0, 3},  // m_orderly — санитар — мужской медхалат с красным крестом
+    {LookKind::Outfit, 0, 47, 7, 16, 255, 0, 2},  // m_orderly — санитар — мужской медхалат с красным крестом
+    {LookKind::Outfit, 0, 50, 7, 16, 255, 0, 3},  // m_stalker — сталкер — потёртая куртка из кожзама с подсумками
+    {LookKind::Outfit, 0, 50, 4, 16, 255, 0, 3},  // m_stalker — сталкер — потёртая куртка из кожзама с подсумками
+    {LookKind::Outfit, 0, 52, 2, 16, 255, 0, 4},  // m_weaver — культ-ткач — вощёный балахон Шва с медными пластинками
+    {LookKind::Outfit, 0, 54, 7, 16, 255, 0, 3},  // m_stoker — кочегар — огнеупорная брезентовая куртка с копотью
+    {LookKind::Outfit, 0, 54, 4, 16, 255, 0, 3},  // m_stoker — кочегар — огнеупорная брезентовая куртка с копотью
+    {LookKind::Outfit, 1, 55, 3, 16, 255, 0, 3},  // f_archivist — архивистка — тёмно-синий сатиновый халат с нарукавниками
+    {LookKind::Outfit, 1, 55, 7, 16, 255, 0, 3},  // f_archivist — архивистка — тёмно-синий сатиновый халат с нарукавниками
+    {LookKind::Outfit, 1, 56, 3, 16, 255, 0, 4},  // f_surgeon — хирург санчасти — бирюзовый хирургический костюм
+    {LookKind::Outfit, 1, 57, 7, 16, 255, 0, 3},  // f_bazaar — торговка базара — стёганая жилетка и фартук
+    {LookKind::Outfit, 1, 57, 4, 16, 255, 0, 3},  // f_bazaar — торговка базара — стёганая жилетка и фартук
+    {LookKind::Outfit, 1, 58, 7, 16, 255, 0, 2},  // f_lift — дежурная лифта — служебный пиджак с красной повязкой
+    {LookKind::Outfit, 1, 58, 3, 16, 255, 0, 2},  // f_lift — дежурная лифта — служебный пиджак с красной повязкой
+    {LookKind::Outfit, 1, 59, 4, 16, 255, 0, 4},  // f_rags — дикая — лоскутная куртка и обмотки
+    {LookKind::Outfit, 0, 48, 3, 16, 255, 0, 2},  // m_ozk — ОЗК — прорезиненный плащ со шпеньками
+    {LookKind::Outfit, 0, 48, 7, 16, 255, 0, 2},  // m_ozk — ОЗК — прорезиненный плащ со шпеньками
+    {LookKind::Outfit, 0, 49, 7, 16, 255, 0, 3},  // m_depot — дебаркадер — промасленная стёганая фуфайка с сигнальным кантом
+    {LookKind::Outfit, 0, 49, 4, 16, 255, 0, 3},  // m_depot — дебаркадер — промасленная стёганая фуфайка с сигнальным кантом
+    {LookKind::Outfit, 0, 51, 7, 16, 255, 0, 2},  // m_metro — метро — синий китель со светлыми пуговицами
+    {LookKind::Outfit, 0, 51, 3, 16, 255, 0, 2},  // m_metro — метро — синий китель со светлыми пуговицами
+    {LookKind::Outfit, 0, 53, 4, 16, 255, 0, 4},  // m_rags — дикий — грубовязаный свитер с заплатками мешковины
+    {LookKind::Hair, 0, 13, kLookAnyFaction, 0, 255, 0, 80},  // head/m_short — коротко
+    {LookKind::Hair, 0, 15, kLookAnyFaction, 0, 44, 0, 40},  // head/m_long — длинные — до 45
+    {LookKind::Hair, 0, 12, kLookAnyFaction, 36, 255, 13, 40},  // head/m_combover — зачёс — после 35
+    {LookKind::Hair, 0, 12, kLookAnyFaction, 36, 255, 15, 20},  // head/m_combover — зачёс — после 35
+    {LookKind::Hair, 0, 14, kLookAnyFaction, 41, 255, 13, 27},  // head/m_bald — лысина — после 40
+    {LookKind::Hair, 0, 14, kLookAnyFaction, 41, 255, 15, 13},  // head/m_bald — лысина — после 40
+    {LookKind::Hair, 0, 14, kLookAnyFaction, 41, 255, 12, 20},  // head/m_bald — лысина — после 40
+    {LookKind::Hair, 0, 13, kLookAnyFaction, 45, 255, 15, 1},  // head/m_short — длинные к 45 стригут: своя строка кончилась и веса не держит
+    {LookKind::Hair, 0, 18, kLookAnyFaction, 0, 255, 0, 80},  // head_round/m_short — коротко
+    {LookKind::Hair, 0, 20, kLookAnyFaction, 0, 44, 0, 40},  // head_round/m_long — длинные — до 45
+    {LookKind::Hair, 0, 17, kLookAnyFaction, 36, 255, 18, 40},  // head_round/m_combover — зачёс — после 35
+    {LookKind::Hair, 0, 17, kLookAnyFaction, 36, 255, 20, 20},  // head_round/m_combover — зачёс — после 35
+    {LookKind::Hair, 0, 19, kLookAnyFaction, 41, 255, 18, 27},  // head_round/m_bald — лысина — после 40
+    {LookKind::Hair, 0, 19, kLookAnyFaction, 41, 255, 20, 13},  // head_round/m_bald — лысина — после 40
+    {LookKind::Hair, 0, 19, kLookAnyFaction, 41, 255, 17, 20},  // head_round/m_bald — лысина — после 40
+    {LookKind::Hair, 0, 18, kLookAnyFaction, 45, 255, 20, 1},  // head_round/m_short — длинные к 45 стригут: своя строка кончилась и веса не держит
+    {LookKind::Hair, 0, 22, 4, 16, 255, 13, 40},  // head_ushanka/m_ushanka — 3D-ушанка — дикие
+    {LookKind::Hair, 0, 22, 4, 16, 255, 18, 40},  // head_ushanka/m_ushanka — 3D-ушанка — дикие
+    {LookKind::Hair, 0, 24, 4, 16, 255, 13, 40},  // head_cap/m_cap — 3D-кепка — дикие
+    {LookKind::Hair, 0, 24, 4, 16, 255, 18, 40},  // head_cap/m_cap — 3D-кепка — дикие
+    {LookKind::Hair, 0, 24, 2, 16, 255, 13, 40},  // head_cap/m_cap — 3D-кепка — культисты
+    {LookKind::Hair, 0, 24, 2, 16, 255, 18, 40},  // head_cap/m_cap — 3D-кепка — культисты
+    {LookKind::Hair, 0, 23, 3, 16, 255, 13, 50},  // head_gasmask/m_gasmask — 3D-противогаз ГП-5 — учёные
+    {LookKind::Hair, 0, 23, 3, 16, 255, 18, 50},  // head_gasmask/m_gasmask — 3D-противогаз ГП-5 — учёные
+    {LookKind::Hair, 0, 60, 3, 16, 255, 13, 30},  // head_helmet/m_helmet — 3D-каска СШ-68 — учёные
+    {LookKind::Hair, 0, 60, 3, 16, 255, 18, 30},  // head_helmet/m_helmet — 3D-каска СШ-68 — учёные
+    {LookKind::Hair, 1, 33, kLookAnyFaction, 0, 255, 0, 120},  // head_bun/f_curls — кудри — только на голове с пучком
+    {LookKind::Hair, 1, 39, kLookAnyFaction, 0, 255, 0, 90},  // head/f_bob — каре
+    {LookKind::Hair, 1, 34, kLookAnyFaction, 0, 255, 0, 30},  // head_bun/f_bob — каре с пучком
+    {LookKind::Hair, 1, 41, kLookAnyFaction, 16, 45, 39, 21},  // head/f_platok — косынка — взрослым реже
+    {LookKind::Hair, 1, 36, kLookAnyFaction, 16, 45, 33, 7},  // head_bun/f_platok — косынка — взрослым реже
+    {LookKind::Hair, 1, 40, kLookAnyFaction, 36, 255, 39, 90},  // head/f_perm — химия — после 35
+    {LookKind::Hair, 1, 35, kLookAnyFaction, 36, 255, 33, 24},  // head_bun/f_perm — химия — после 35
+    {LookKind::Hair, 1, 35, kLookAnyFaction, 36, 255, 34, 6},  // head_bun/f_perm — химия — после 35
+    {LookKind::Hair, 1, 41, kLookAnyFaction, 46, 255, 39, 60},  // head/f_platok — косынка — после 45 чаще
+    {LookKind::Hair, 1, 41, kLookAnyFaction, 46, 255, 40, 60},  // head/f_platok — косынка — после 45 чаще
+    {LookKind::Hair, 1, 36, kLookAnyFaction, 46, 255, 33, 24},  // head_bun/f_platok — косынка — после 45 чаще
+    {LookKind::Hair, 1, 36, kLookAnyFaction, 46, 255, 34, 6},  // head_bun/f_platok — косынка — после 45 чаще
+    {LookKind::Hair, 1, 36, kLookAnyFaction, 46, 255, 35, 10},  // head_bun/f_platok — косынка — после 45 чаще
+    {LookKind::Hair, 1, 43, 4, 16, 45, 39, 21},  // head_platok/f_platok — 3D-платок — дикие
+    {LookKind::Hair, 1, 43, 4, 16, 45, 33, 21},  // head_platok/f_platok — 3D-платок — дикие
+    {LookKind::Hair, 1, 43, 4, 46, 255, 39, 80},  // head_platok/f_platok — 3D-платок — дикие
+    {LookKind::Hair, 1, 43, 4, 46, 255, 40, 80},  // head_platok/f_platok — 3D-платок — дикие
+    {LookKind::Hair, 1, 43, 4, 46, 255, 33, 80},  // head_platok/f_platok — 3D-платок — дикие
+    {LookKind::Hair, 1, 43, 2, 16, 45, 39, 21},  // head_platok/f_platok — 3D-платок — культистки
+    {LookKind::Hair, 1, 43, 2, 16, 45, 33, 21},  // head_platok/f_platok — 3D-платок — культистки
+    {LookKind::Hair, 1, 43, 2, 46, 255, 39, 80},  // head_platok/f_platok — 3D-платок — культистки
+    {LookKind::Hair, 1, 43, 2, 46, 255, 40, 80},  // head_platok/f_platok — 3D-платок — культистки
+    {LookKind::Hair, 1, 43, 2, 46, 255, 33, 80},  // head_platok/f_platok — 3D-платок — культистки
+    {LookKind::Hair, 1, 44, 4, 16, 255, 39, 40},  // head_kerchief/f_kerchief — 3D-косынка — дикие
+    {LookKind::Hair, 1, 44, 4, 16, 255, 33, 40},  // head_kerchief/f_kerchief — 3D-косынка — дикие
+    {LookKind::Hair, 1, 44, 3, 16, 255, 39, 40},  // head_kerchief/f_kerchief — 3D-косынка — санчасть и учёные
+    {LookKind::Hair, 1, 44, 3, 16, 255, 33, 40},  // head_kerchief/f_kerchief — 3D-косынка — санчасть и учёные
 };
 
 } // namespace giga::game

@@ -143,7 +143,8 @@ set(GIGA_CSV_COVERED
     # позы `body_parts_step` (план) и `silhouette_for_sex` (пол).
     "silhouettes.csv"
     # `look_rules.csv` (И5в+г, 2026-12-01) — «кто что носит», разобран тем же
-    # коммитом: каждый столбец читает выбор вида `appearance_of` (pick).
+    # коммитом: столбцы наряда читает `appearance_of`, пары «голова × причёска» —
+    # рождение и старение записи (population.cpp).
     "look_rules.csv"
     # `effects.csv` (CANON S29, S34 З4, 2026-12-03) разобран тем же коммитом, что
     # родился: каждый столбец читает дверь эффекта ([game/effect.cpp]) или HUD.
@@ -453,14 +454,15 @@ set(GIGA_CSV_COLUMNS
     "actions.csv:channel:LIVE:kActionChannel"
     "actions.csv:effects:LIVE:kActionEffects"
     "actions.csv:note:GEN:провенанс строки — комментарий у константы в заголовке"
-    # --- data/look_rules.csv: 9 столбцов (И5в+г, 2026-12-01) ---------------
+    # --- data/look_rules.csv: 10 столбцов (И5в+г, 2026-12-01) ---------------
     "look_rules.csv:kind:LIVE:.ruleKind"
     "look_rules.csv:silhouette:LIVE:.ruleSilhouette"
-    "look_rules.csv:name:LIVE:.ruleName"
+    "look_rules.csv:name:LIVE:.ruleLayer"
     "look_rules.csv:faction:LIVE:.ruleFaction"
     "look_rules.csv:age_min:LIVE:.ruleAgeMin"
     "look_rules.csv:age_max:LIVE:.ruleAgeMax"
-    "look_rules.csv:with:LIVE:.ruleWithHair"
+    "look_rules.csv:head:LIVE:.ruleLayer"
+    "look_rules.csv:from:LIVE:.ruleFrom"
     "look_rules.csv:weight:LIVE:.ruleWeight"
     "look_rules.csv:note:GEN:провенанс строки — комментарий у правила в заголовке"
     # --- data/silhouettes.csv: 4 столбца (И5б-2, 2026-12-01) ---------------

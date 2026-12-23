@@ -129,7 +129,8 @@ struct FormBodyRow {
     std::uint32_t lookSeed = 0;
     FormId form = FormId::Humanoid;
     std::uint8_t top = 0;
-    std::uint8_t zero = 0;
+    // строка kLookRows; без неё умерший сменил бы лицо
+    std::uint8_t hair = 0;
     std::uint8_t silhouette = kNoSilhouette;
     std::uint8_t sex = 0;
     std::uint8_t age = 0;

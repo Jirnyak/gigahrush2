@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "core/rng.h"
+#include "game/body_mesh_table.h"
 #include "game/npc_pool.h"
 #include "game/persona_table.h"
 #include "game/population.h"
@@ -25,6 +26,7 @@ constexpr std::uint32_t kSaltBirth    = 0x00b19b7u;
 constexpr std::uint32_t kSaltParent   = 0x09a2e70u;
 constexpr std::uint32_t kSaltBaby     = 0x0ba8100u;
 constexpr std::uint32_t kSaltBrain    = 0x0b7a140u;
+constexpr std::uint32_t kSaltHair     = 0x04a17c3u;
 constexpr std::uint32_t kSaltFamily   = 0x0fa3117u;
 constexpr std::uint32_t kSaltXp       = 0x0e89031u;
 constexpr std::uint32_t kSaltGrowth   = 0x090077bu;
@@ -283,7 +285,8 @@ bool MacroStep::demography(MacroStep& s, Visit& v) {
         u = kMacroAgeUnitsPerYear - 1u;
     }
     m.ageUnits_[id] = static_cast<std::uint16_t>(u);
-    pool.age(id) = static_cast<std::uint8_t>(age);
+    age_record(pool, id, static_cast<std::uint8_t>(age),
+               hash2(pool.handle(id), kSaltHair ^ p.seed));
     v.age = age;
 
     if (age > oldAge && oldAge < static_cast<int>(kAdultAge)) {
@@ -453,7 +456,7 @@ void MacroStep::give_birth(MacroStep& s) {
         b.cz = pool.cz(parent);
         b.look = baby;
         b.faction = pool.faction(parent);
-        b.brainRoll = hash3(baby, s.t32, kSaltBrain ^ p.seed);
+        b.roll = hash3(baby, s.t32, kSaltBrain ^ p.seed);
         b.sheet = random_rpg(1, baby);
         const std::array<char, kNameLen> parentSur = pool.surname(parent);
         const NameRoll nm = roll_name(b.sex, babyRoll, parentSur.data());
@@ -666,7 +669,7 @@ bool MacroSim::raise(NpcPool& pool, FloorColumn& floors, const std::uint8_t* byt
     };
     NpcPool::for_each_record_column(pool, take);
     for (NpcId i = 0; i < h.rows; ++i)
-        if (pool.brain(i) >= kBrainCount) return false;
+        if (pool.brain(i) >= kBrainCount || pool.hair(i) > kBodyAtlasLayers) return false;
     for_each_column(*this, take);
     std::memcpy(&floors, at, sizeof(FloorColumn));
 

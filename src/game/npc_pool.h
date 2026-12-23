@@ -268,6 +268,8 @@ public:
     std::uint8_t   sex(NpcId id) const { return sex_[id]; }
     std::uint32_t& look(NpcId id)       { return look_[id]; }
     std::uint32_t  look(NpcId id) const { return look_[id]; }
+    std::uint8_t&  hair(NpcId id)       { return hair_[id]; }
+    std::uint8_t   hair(NpcId id) const { return hair_[id]; }
     std::uint16_t& height_mm(NpcId id) { return heightMm_[id]; }
     std::uint16_t  height_mm(NpcId id) const { return heightMm_[id]; }
     RpgStats&       rpg(NpcId id)       { return rpg_[id]; }
@@ -310,6 +312,7 @@ private:
         f(p.age_);
         f(p.sex_);
         f(p.look_);
+        f(p.hair_);
         f(p.rpg_);
         f(p.account_);
         f(p.name_);
@@ -371,6 +374,8 @@ private:
     NpcColumn<std::uint8_t>  age_;
     NpcColumn<std::uint8_t>  sex_;
     NpcColumn<std::uint32_t> look_;
+    // строка kLookRows — пара «голова × причёска», 0 — нет
+    NpcColumn<std::uint8_t>  hair_;
     NpcColumn<std::uint16_t> heightMm_;
     NpcColumn<RpgStats>      rpg_;
     NpcColumn<std::int32_t>  account_;

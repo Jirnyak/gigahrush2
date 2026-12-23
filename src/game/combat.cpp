@@ -438,6 +438,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                     body.sex = ap->sex;
                     body.age = ap->age;
                     body.faction = ap->faction;
+                    body.hair = static_cast<std::uint8_t>(ap->hairLayer);
                 }
                 const Look* lk = reg.try_get<const Look>(e);
                 spawn_form_segments(reg, layer, body, {}, e,

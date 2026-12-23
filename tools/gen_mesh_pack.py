@@ -55,6 +55,8 @@ import struct
 import sys
 import zlib
 
+import look_rows
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FORMS_CSV = os.path.join(REPO, "data", "prop_forms.csv")
 SILS_CSV = os.path.join(REPO, "data", "silhouettes.csv")
@@ -74,7 +76,6 @@ OUT_GLSL = os.path.join(REPO, "shaders", "body_look.glsl")
 # build_models.py) и колонок def_* looks.csv; слот 0 «как нарисовано».
 SLOT_COLS = ["def_skin", "def_hair", "def_top", "def_bottom", "def_shoes",
              "def_accent", "def_eyes", "def_headwear"]
-LOOK_KINDS = ("outfit", "hair")  # строки, которые становятся слоями атласа
 
 REF_HEIGHT_M = 1.8  # рост эталонного тела авторов (bodies.md)
 REF_WIDTH_M = 0.8   # ширина коллайдера = 2 * kBodyHalfWidth (embody.h)
@@ -382,11 +383,6 @@ def judge_hands(hands, socketed):
                                           for s, g in gaps)))
 
 
-def read_look_rows():
-    with open(LOOKS_CSV, encoding="utf-8", newline="") as fh:
-        return list(csv.DictReader(fh))
-
-
 def read_png(path):
     """PNG 8 бит (серый, RGB, серый+альфа, RGBA), без интерлейса -> (w, h,
     байты RGB построчно). Чистый Python: zlib + обратные фильтры строк."""
@@ -592,8 +588,7 @@ def main():
 
     # АТЛАСЫ ВИДА: строки наряда и причёски looks.csv — слои одного массива
     # (порядок строк CSV; слой k+1, 0 — «нет атласа»). RGB — атлас, A — маска.
-    look_layers = [r for r in read_look_rows()
-                   if r["kind"].strip() in LOOK_KINDS and r["silhouette"].strip()]
+    look_layers = look_rows.look_layers()
     atlas_w = atlas_h = None
     layer_bytes = []
     for r in look_layers:

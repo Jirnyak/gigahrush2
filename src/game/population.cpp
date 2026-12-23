@@ -6,7 +6,9 @@
 #include "core/rng.h"
 #include "game/population.h"
 
+#include "game/body_mesh_table.h"
 #include "game/item_table.h"
+#include "game/look_table.h"
 #include "game/name_table.h"
 
 namespace giga::game {
@@ -33,6 +35,26 @@ BrainId draw_brain(std::uint16_t faction, std::int16_t floor, std::uint32_t r) {
         });
     if (row == std::size(kBrainShares)) std::abort();
     return kBrainShares[row].shareBrain;
+}
+
+constexpr std::uint32_t kSaltHair = 0x48414952u;
+
+// now — нынешняя пара, 0 — рождение; пара с истёкшей строкой веса не держит и уступает преемнице
+std::uint8_t draw_hair(std::uint8_t sex, std::uint16_t faction, std::uint8_t age,
+                       std::uint8_t now, std::uint32_t r) {
+    const char who = sex == SexMale ? 'm' : sex == SexFemale ? 'f' : '\0';
+    const std::size_t row =
+        row_lot(kLookRuleCount, r, [&](std::size_t i) -> std::uint32_t {
+            const LookRuleDef& s = kLookRules[i];
+            const bool open = now == 0 || s.ruleLayer == now ||
+                              (s.ruleFrom == now && s.ruleAgeMin == age);
+            const bool fits =
+                s.ruleKind == LookKind::Hair && kSilhouettes[s.ruleSilhouette].wearerSex == who &&
+                (s.ruleFaction == kLookAnyFaction || s.ruleFaction == faction) &&
+                age >= s.ruleAgeMin && age <= s.ruleAgeMax;
+            return open && fits ? s.ruleWeight : 0u;
+        });
+    return row < kLookRuleCount ? kLookRules[row].ruleLayer : now;
 }
 
 constexpr bool names_fit() {
@@ -124,7 +146,7 @@ NpcId seed_floor(NpcPool& pool, const FloorClaimRow& row, std::uint32_t seed) {
         b.look = id;
         b.sheet = random_rpg(static_cast<std::uint8_t>(1 + (r % 10u)), id);
         b.faction = sample_faction(row.mix, hash_u32(r ^ 0x51ed270bu));
-        b.brainRoll = hash_u32(r ^ 0x4d4f5a47u);
+        b.roll = hash_u32(r ^ 0x4d4f5a47u);
         birth_record(pool, id, b);
         ++placed;
     }
@@ -145,7 +167,8 @@ void birth_record(NpcPool& pool, NpcId id, const RecordBirth& b) {
     pool.look(id) = b.look;
     pool.set_faction(id, b.faction);
     pool.brain(id) =
-        b.brain != kBrainDraw ? b.brain : draw_brain(b.faction, b.floor, b.brainRoll);
+        b.brain != kBrainDraw ? b.brain : draw_brain(b.faction, b.floor, b.roll);
+    pool.hair(id) = draw_hair(b.sex, b.faction, b.age, 0, hash3(id, b.roll, kSaltHair));
     RpgStats& sheet = pool.rpg(id);
     sheet = b.sheet;
     for (PerkId p = 0; p < kPerkCount; ++p)
@@ -157,6 +180,16 @@ void birth_record(NpcPool& pool, NpcId id, const RecordBirth& b) {
     pool.account(id) = b.account;
     if (b.name != nullptr || b.surname != nullptr)
         pool.set_name(id, b.name, b.surname);
+}
+
+void age_record(NpcPool& pool, NpcId id, std::uint8_t age, std::uint32_t roll) {
+    if (!pool.valid(id)) return;
+    // Шаг макропопа бывает длиннее года: порог преемницы внутри шага пропускать нельзя
+    for (std::uint8_t& at = pool.age(id); at < age;) {
+        ++at;
+        pool.hair(id) =
+            draw_hair(pool.sex(id), pool.faction(id), at, pool.hair(id), hash2(roll, at));
+    }
 }
 
 }

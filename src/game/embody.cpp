@@ -103,7 +103,8 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     reg.emplace<Renderable>(e, Renderable{faction_color(pool.faction(id), id)});
     reg.emplace<BodyPlan>(e, BodyPlan{FormId::Humanoid});
     reg.emplace<Appearance>(e, appearance_of(pool.sex(id), pool.age(id),
-                                             pool.faction(id), pool.look(id)));
+                                             pool.faction(id), pool.look(id),
+                                             kNoSilhouette, pool.hair(id)));
 
     reg.emplace<Interactable>(
         e, Interactable{Interactable::Kind::Npc, true});

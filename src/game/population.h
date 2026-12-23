@@ -22,7 +22,8 @@ struct RecordBirth {
     std::uint32_t look = 0;
     std::uint16_t faction = 0;
     BrainId brain = kBrainDraw;
-    std::uint32_t brainRoll = 0;
+    // общий бросок мозга и причёски; номер записи к нему подмешивает дверь рождения
+    std::uint32_t roll = 0;
     RpgStats sheet{};
     PerkMask gifts{};
     Inventory bag{};
@@ -32,6 +33,8 @@ struct RecordBirth {
 };
 
 void birth_record(NpcPool& pool, NpcId id, const RecordBirth& b);
+
+void age_record(NpcPool& pool, NpcId id, std::uint8_t age, std::uint32_t roll);
 
 struct NameRoll {
     const char* name;

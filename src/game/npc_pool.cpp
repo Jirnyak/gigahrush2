@@ -106,6 +106,7 @@ void NpcPool::reset_row(NpcId id) {
     age_[id] = 0;
     sex_[id] = SexUnset;
     look_[id] = 0;
+    hair_[id] = 0;
     rpg_[id] = RpgStats{};
     account_[id] = 0;
     name_[id].fill('\0');

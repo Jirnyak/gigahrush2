@@ -352,7 +352,8 @@ Entity spawn_form_segments(Registry& reg, LayerId layer, const FormBodyRow& body
     if (dying) reg.remove<BodyParts>(root);
 
     const Appearance look =
-        appearance_of(body.sex, body.age, body.faction, body.lookSeed, body.silhouette);
+        appearance_of(body.sex, body.age, body.faction, body.lookSeed, body.silhouette,
+                      body.hair);
     const bool drawn = look.silhouette < kSilhouetteCount &&
                        kSilhouettes[look.silhouette].planForm == body.form &&
                        kSilhouettes[look.silhouette].segCount == def.count;

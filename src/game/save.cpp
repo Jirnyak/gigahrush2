@@ -363,7 +363,8 @@ bool form_body_valid(const FormBodyRow& b) {
     for (const float v : {b.colour.x, b.colour.y, b.colour.z})
         if (!std::isfinite(v)) return false;
     return b.form < FormId::Count && b.top < form_def(b.form).count &&
-           (b.silhouette < kSilhouetteCount || b.silhouette == kNoSilhouette);
+           (b.silhouette < kSilhouetteCount || b.silhouette == kNoSilhouette) &&
+           b.hair <= kBodyAtlasLayers;
 }
 
 bool solids_valid(const FloorEntityState& ents) {
@@ -453,6 +454,12 @@ static std::uint32_t mob_table_fingerprint() {
     return h;
 }
 
+static std::uint32_t look_rows_fingerprint() {
+    std::uint32_t h = 0x811C9DC5u;
+    for (const LookRowDef& r : kLookRows) h = fnv1a_cstr(fnv1a_cstr(h, r.layout), r.name);
+    return h;
+}
+
 static std::uint32_t row_table_fingerprint() {
     std::uint32_t h = 0x811C9DC5u;
     for (std::size_t i = 0; i < kEffectCount; ++i) h = fnv1a_cstr(h, kEffectIds[i]);
@@ -465,7 +472,7 @@ static std::uint32_t row_table_fingerprint() {
     for (std::size_t i = 0; i < kAnomalyCount; ++i) h = fnv1a_cstr(h, kAnomalies[i].id);
     for (std::size_t i = 0; i < kProgramCount; ++i) h = fnv1a_cstr(h, kProgramIds[i]);
     for (std::size_t i = 0; i < kBrainCount; ++i) h = fnv1a_cstr(h, kBrainIds[i]);
-    return h;
+    return h ^ look_rows_fingerprint();
 }
 
 static std::uint32_t floor_table_fingerprint() {
@@ -481,7 +488,8 @@ static std::uint32_t floor_table_fingerprint() {
         for (std::uint16_t s = 0; s < f.count; ++s) h = fnv1a_cstr(h, kFormSegs[f.first + s].seg);
     }
     for (const SilhouetteDef& s : kSilhouettes) h = fnv1a_cstr(h, s.id);
-    return h ^ item_table_fingerprint() ^ (mob_table_fingerprint() * 0x01000193u);
+    return h ^ item_table_fingerprint() ^ (mob_table_fingerprint() * 0x01000193u) ^
+           look_rows_fingerprint();
 }
 
 const char* save_error_text(SaveError e) {
@@ -498,8 +506,8 @@ const char* save_error_text(SaveError e) {
         case SaveError::SizeMismatch:      return "save header contradicts its payload";
         case SaveError::BadChecksum:       return "save file is corrupt";
         case SaveError::ModuleChanged:     return "floor module changed since this snapshot";
-        case SaveError::RowTableChanged:   return "data/{effects,perks,quests,craft_axes,actions,verbs,anomalies,programs}.csv rows changed";
-        case SaveError::FloorTableChanged: return "data/{materials,props,interactables,lights,containers,floors,prop_forms,silhouettes,items,mobs}.csv rows changed";
+        case SaveError::RowTableChanged:   return "data/{effects,perks,quests,craft_axes,actions,verbs,anomalies,programs}.csv or assets/models/looks.csv rows changed";
+        case SaveError::FloorTableChanged: return "data/{materials,props,interactables,lights,containers,floors,prop_forms,silhouettes,items,mobs}.csv or assets/models/looks.csv rows changed";
         default:                           return "unknown save error";
     }
 }
@@ -507,6 +515,7 @@ const char* save_error_text(SaveError e) {
 static_assert(sizeof(SaveHeader) == kSaveHeaderWire,
               "SaveHeader happens to have no padding; if that changes, the wire size "
               "stays kSaveHeaderWire and only this assert needs relaxing");
+static_assert(kBodyAtlasLayers <= 0xFFu, "номер строки вида едет в записи жителя и трупа одним байтом");
 static_assert(kLedgerWire == 4);
 static_assert(kInventoryWire == 64 * 8);
 static_assert(kFastTravelWire == 32);
@@ -844,6 +853,7 @@ static void gather_form_bodies(const Registry& reg, LayerId layer, FloorEntitySt
             row.sex = ap->sex;
             row.age = ap->age;
             row.faction = ap->faction;
+            row.hair = static_cast<std::uint8_t>(ap->hairLayer);
         }
         out.formBodies.push_back(row);
         const Corpse* dead = reg.try_get<const Corpse>(top);

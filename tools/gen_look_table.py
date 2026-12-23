@@ -4,13 +4,13 @@
 [markoaudit/plans/bodies.md] «Разнообразие вида»: вид — чистая функция
 alife-записи; выбор — строками данных («кто что носит»), палитра — свободный
 оттенок в гамме фракции, перекраска — в шейдере (цена ∝ пикселям). Эталон
-формул — look_of / palette_of генератора моделей (assets/models/src/
-build_models.py); веса и цвета переехали оттуда сюда строками.
+палитры — palette_of генератора моделей (assets/models/src/build_models.py).
 
 Что читает:
-  * data/look_rules.csv   — «кто что носит»: наряд, причёска, голова силуэта
-    по фракции, возрасту и причёске (колонка `with`); вес предмета — ПЕРВАЯ
-    подходящая строка его имени, нет строки — 0;
+  * data/look_rules.csv   — «кто что носит»: наряд и пара «голова × причёска»
+    силуэта по фракции и возрасту; жребий общий, по сумме весов подходящих строк
+    (`row_lot`). `from` («голова/причёска») — пара-предшественница: в год age_min
+    строка сменяет её у записи; пусто — строка рождения;
   * data/palette_sets.csv — наборы цветов: кожа (шкала), волосы, глаза, седина;
   * data/faction_gamut.csv — гамма одежды по фракциям: слот, оттенок (пусто —
     любой), насыщенность, яркость;
@@ -19,7 +19,7 @@ build_models.py); веса и цвета переехали оттуда сюд�
   * data/factions.csv    — порядок фракций (номер строки).
 
 Что пишет:
-  * src/game/look_table.h     — правила выбора (игра, `appearance_of`);
+  * src/game/look_table.h     — правила выбора (`appearance_of`, `birth_record`);
   * shaders/look_palette.glsl — наборы и гаммы (шейдер, перекраска).
 
     python tools/gen_look_table.py
@@ -29,18 +29,20 @@ import os
 import re
 import sys
 
+import look_rows
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(REPO, "data")
 RULES_CSV = os.path.join(DATA, "look_rules.csv")
 SETS_CSV = os.path.join(DATA, "palette_sets.csv")
 GAMUT_CSV = os.path.join(DATA, "faction_gamut.csv")
 SILS_CSV = os.path.join(DATA, "silhouettes.csv")
-LOOKS_CSV = os.path.join(REPO, "assets", "models", "looks.csv")
 FACTIONS_CSV = os.path.join(DATA, "factions.csv")
 OUT_H = os.path.join(REPO, "src", "game", "look_table.h")
 OUT_GLSL = os.path.join(REPO, "shaders", "look_palette.glsl")
 
-KINDS = ["outfit", "hair", "head"]
+KINDS = ["outfit", "hair"]
+BODY_LAYOUT = "body"
 SETS = ["skin", "hair", "eyes", "grey"]
 GAMUT_SLOTS = ["top", "bottom", "shoes", "accent", "headwear"]
 
@@ -74,21 +76,11 @@ def glsl_vec3(rgb):
 def main():
     facs = factions()
     sils = [r["silhouette"].strip() for r in rows_of(SILS_CSV)]
-    looks = rows_of(LOOKS_CSV)
-    # Имена, на которые вправе ссылаться правила: стили наряда и причёски
-    # силуэта и раскладки голов (вариант меша) — из looks.csv.
-    known = {k: set() for k in KINDS}
-    for r in looks:
-        s = r["silhouette"].strip()
-        if not s:
-            continue
-        kind = r["kind"].strip()
-        if kind in ("outfit", "hair"):
-            known[kind].add((s, r["name"].strip()))
-        if kind == "hair":
-            known["head"].add((s, r["layout"].strip()))
+    layers = look_rows.layer_numbers()
+    if len(layers) > 255:
+        die("looks.csv: слоёв вида %d — номер строки едет в u8" % len(layers))
 
-    rules = []
+    rules, preds, born = [], [], set()
     for i, r in enumerate(rows_of(RULES_CSV)):
         where = "look_rules.csv строка %d" % (i + 2)
         kind, sil, name = (r["kind"].strip(), r["silhouette"].strip(),
@@ -97,22 +89,40 @@ def main():
             die("%s: вид «%s» не из %s" % (where, kind, KINDS))
         if sil not in sils:
             die("%s: силуэт «%s» не объявлен в silhouettes.csv" % (where, sil))
-        if (sil, name) not in known[kind]:
-            die("%s: %s «%s» силуэта %s нет в looks.csv" % (where, kind, name, sil))
+        head, from_ = r["head"].strip(), r["from"].strip()
+        if (kind == "hair") != bool(head):
+            die("%s: head — голова причёски и только её" % where)
+        layer = layers.get((kind, sil, head or BODY_LAYOUT, name))
+        if layer is None:
+            die("%s: %s «%s» (раскладка %s) силуэта %s нет в looks.csv"
+                % (where, kind, name, head or BODY_LAYOUT, sil))
         fac = r["faction"].strip()
         if fac and fac not in facs:
             die("%s: фракции «%s» нет в factions.csv (%s)" % (where, fac, facs))
-        with_ = r["with"].strip()
-        if with_ and (sil, with_) not in known["hair"]:
-            die("%s: причёски «%s» (with) нет у силуэта %s" % (where, with_, sil))
-        if with_ and kind != "head":
-            die("%s: with — условие только голове" % where)
+        pred = 0
+        if from_:
+            pred = layers.get(("hair", sil) + tuple(from_.partition("/")[::2]))
+            if kind != "hair" or pred is None or pred == layer:
+                die("%s: from «%s» — не другая пара «голова/причёска» силуэта %s"
+                    % (where, from_, sil))
+            preds.append((where, from_, pred))
         a0, a1 = int(r["age_min"]), int(r["age_max"])
         if not (0 <= a0 <= a1 <= 255):
             die("%s: возраст %d..%d вне 0..255" % (where, a0, a1))
-        rules.append((KINDS.index(kind), sils.index(sil), name,
-                      facs.index(fac) if fac else 0xFF, a0, a1, with_,
-                      flt(r["weight"], where), r["note"].strip()))
+        if kind == "hair":
+            born.add(layer)
+            if bool(from_) != (a0 > 0):
+                die("%s: строка рождения доступна с 0 лет, преемница — с порога" % where)
+        w = r["weight"].strip()
+        if not w.isdigit() or not 0 < int(w) <= 0xFFFF:
+            die("%s: вес «%s» — целое 1..65535" % (where, w))
+        rules.append((KINDS.index(kind), sils.index(sil), layer,
+                      facs.index(fac) if fac else 0xFF, a0, a1, pred, int(w),
+                      "%s%s%s" % (head + "/" if head else "", name,
+                                  " — " + r["note"].strip() if r["note"].strip() else "")))
+    for where, from_, pred in preds:
+        if pred not in born:
+            die("%s: пары «%s» (from) нет среди строк причёсок" % (where, from_))
 
     sets = {k: [] for k in SETS}
     for r in rows_of(SETS_CSV):
@@ -154,39 +164,38 @@ def main():
     with open(OUT_H, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(hdr)
         fh.write('''//
-// «КТО ЧТО НОСИТ» (CANON S28.8, И5в+г): правила выбора наряда, причёски и
-// головы силуэта. Вес предмета = вес ПЕРВОЙ строки его имени, чьи условия
-// (фракция, возраст, причёска `with`) совпали с записью; нет такой строки —
-// предмет не выбирается. Выбор — накопленные веса и хеш записи
-// (`appearance_of@game/appearance.h`, эталон — look_of генератора моделей).
+// «КТО ЧТО НОСИТ» (CANON S28.8): строки наряда и пары «голова × причёска»
+// силуэта. Жребий — `row_lot@core/lot.h` по весам строк, чьи условия (фракция,
+// возраст) совпали с записью. Строка с ruleFrom — преемница: в год ruleAgeMin
+// она спорит с парой ruleFrom, которую запись носит.
 #pragma once
 
 #include <cstdint>
 
 namespace giga::game {
 
-enum class LookKind : std::uint8_t { Outfit = 0, Hair = 1, Head = 2 };
+enum class LookKind : std::uint8_t { Outfit = 0, Hair = 1 };
 inline constexpr std::uint8_t kLookAnyFaction = 0xFFu;
 
 struct LookRuleDef {
     LookKind ruleKind;
     std::uint8_t ruleSilhouette; // индекс в kSilhouettes (body_mesh_table.h)
-    const char* ruleName;        // стиль looks.csv или раскладка головы
+    std::uint8_t ruleLayer;      // строка kLookRows, 1.. (наряд или пара)
     std::uint8_t ruleFaction;    // номер строки factions.csv, kLookAnyFaction — любая
     std::uint8_t ruleAgeMin;     // включительно, лет
     std::uint8_t ruleAgeMax;
-    const char* ruleWithHair;    // голова: только при этой причёске ("" — любая)
-    float ruleWeight;
+    std::uint8_t ruleFrom;       // пара-предшественница, 0 — строка рождения
+    std::uint16_t ruleWeight;
 };
 
 ''')
         fh.write("inline constexpr std::uint16_t kLookRuleCount = %du;\n" % len(rules))
         fh.write("inline constexpr LookRuleDef kLookRules[kLookRuleCount] = {\n")
-        for kind, sil, name, fac, a0, a1, with_, w, note in rules:
-            fh.write('    {LookKind::%s, %d, "%s", %s, %d, %d, "%s", %sf},%s\n'
-                     % (KINDS[kind].capitalize(), sil, name,
+        for kind, sil, layer, fac, a0, a1, pred, w, note in rules:
+            fh.write('    {LookKind::%s, %d, %d, %s, %d, %d, %d, %d},  // %s\n'
+                     % (KINDS[kind].capitalize(), sil, layer,
                         str(fac) if fac != 0xFF else "kLookAnyFaction", a0, a1,
-                        with_, repr(float(w)), ("  // " + note) if note else ""))
+                        pred, w, note))
         fh.write("};\n\n} // namespace giga::game\n")
 
     with open(OUT_GLSL, "w", encoding="utf-8", newline="\n") as fh:
