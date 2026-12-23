@@ -1030,7 +1030,6 @@ std::uint32_t core_geometry_changed(Core& c, GeomWriter who, LayerId layer,
     std::uint32_t woken = 0;
     if (live && (debt & kDebtAnchors) != 0 &&
         anchor_validate_step(f.reg, w, layer, f.bus, cells, &f.particleBursts, seed,
-                             &f.excretedCells,
                              c.streamer.antourage_at_layer(c.tower.registry, layer),
                              &f.antourageFalling) > 0)
         ++f.anchorsLost;

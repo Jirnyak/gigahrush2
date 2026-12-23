@@ -71,8 +71,7 @@ Entity spawn_prop_body(Registry& reg, LayerId layer, const BodyState& at,
 Entity attach_prop_interact(Registry& reg, Entity prop, InteractId id,
                             std::uint32_t group = kNoPortal);
 
-void prop_detach(Registry& reg, Entity prop, EventBus& bus,
-                 ParticleBurstQueue* bursts = nullptr, std::uint32_t seed = 0);
+void prop_detach(Registry& reg, const World& world, Entity prop, EventBus& bus);
 
 bool interact_fits_room(InteractId id,
                         std::span<const std::int16_t, kVerbCount> declared);
@@ -120,7 +119,6 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
                                    const std::vector<std::uint32_t>& dirtyCells,
                                    ParticleBurstQueue* bursts = nullptr,
                                    std::uint32_t seed = 0,
-                                   std::vector<std::uint32_t>* matterDirty = nullptr,
                                    AntourageBake* antourage = nullptr,
                                    std::vector<DetachedPiece>* fell = nullptr);
 

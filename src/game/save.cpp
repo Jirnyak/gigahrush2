@@ -998,7 +998,7 @@ static std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId
             reg.emplace_or_replace<Container>(e, rec.box);
         if (rec.flags & kPropRecLootPending) loot_request(reg, e, rec.lootSeed);
         ++made;
-        if (body == nullptr && !anchor_alive(world, rec.anchor)) prop_detach(reg, e, bus);
+        if (body == nullptr && !anchor_alive(world, rec.anchor)) prop_detach(reg, world, e, bus);
     }
     return made;
 }

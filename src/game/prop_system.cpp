@@ -137,9 +137,7 @@ static void attach_prop_form(Registry& reg, Entity e, const vec3& half,
 
 static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
                                const vec3& impulse, const vec3& pos,
-                               EventBus& bus, ParticleBurstQueue* bursts,
-                               std::uint32_t seed, World* world,
-                               std::vector<std::uint32_t>* matterDirty)
+                               EventBus& bus, const World* world)
 {
     constexpr float kSimpleFallPush = 0.5f;
 
@@ -194,8 +192,7 @@ static void detach_single_prop(Registry& reg, Entity prop, PropFallMode mode,
     reg.emplace_or_replace<AABB>(prop, AABB{half});
 }
 
-void prop_detach(Registry& reg, Entity prop, EventBus& bus,
-                 ParticleBurstQueue* bursts, std::uint32_t seed) {
+void prop_detach(Registry& reg, const World& world, Entity prop, EventBus& bus) {
     if (!reg.valid(prop)) return;
     const PropFallMode mode = reg.all_of<PropFallMode>(prop)
                                   ? reg.get<PropFallMode>(prop)
@@ -203,8 +200,7 @@ void prop_detach(Registry& reg, Entity prop, EventBus& bus,
     const vec3 pos = reg.all_of<Transform>(prop)
                          ? reg.get<Transform>(prop).pos
                          : vec3{};
-    detach_single_prop(reg, prop, mode, vec3{}, pos, bus, bursts,
-                       seed, nullptr, nullptr);
+    detach_single_prop(reg, prop, mode, vec3{}, pos, bus, &world);
 }
 
 namespace {
@@ -263,8 +259,7 @@ bool prop_shot(Registry& reg, Entity prop, const vec3& p, const vec3& at, EventB
             return true;
         }
     }
-    detach_single_prop(reg, prop, hitMode, vec3{}, hitPos, bus, bursts, seed, world,
-                       dirtyCells);
+    detach_single_prop(reg, prop, hitMode, vec3{}, hitPos, bus, world);
     impulse_at(reg, prop, p, at);
     return true;
 }
@@ -272,16 +267,13 @@ bool prop_shot(Registry& reg, Entity prop, const vec3& p, const vec3& at, EventB
 void prop_make_dynamic(Registry& reg, Entity prop, EventBus& bus) {
     if (!reg.valid(prop) || !reg.all_of<Transform, PropFallMode>(prop)) return;
     const vec3 pos = reg.get<Transform>(prop).pos;
-    detach_single_prop(reg, prop, reg.get<PropFallMode>(prop),
-                       vec3{}, pos, bus, nullptr, 1u,
-                       nullptr, nullptr);
+    detach_single_prop(reg, prop, reg.get<PropFallMode>(prop), vec3{}, pos, bus, nullptr);
 }
 
 std::uint32_t anchor_validate_step(Registry& reg, World& world,
                                    LayerId layer, EventBus& bus,
                                    const std::vector<std::uint32_t>& dirtyCells,
                                    ParticleBurstQueue* bursts, std::uint32_t seed,
-                                   std::vector<std::uint32_t>* matterDirty,
                                    AntourageBake* antourage,
                                    std::vector<DetachedPiece>* fell)
 {
@@ -326,13 +318,8 @@ std::uint32_t anchor_validate_step(Registry& reg, World& world,
             letGo += antourage_anchor_step(world, *antourage, key, bursts, seed, fell);
     }
 
-    for (std::size_t i = 0; i < detached.size(); ++i) {
-        const auto& item = detached[i];
-        detach_single_prop(reg, item.entity, item.mode, item.impulse, item.pos,
-                           bus, bursts,
-                           seed ^ static_cast<std::uint32_t>(i) * 0x9E3779B9u,
-                           &world, matterDirty);
-    }
+    for (const auto& item : detached)
+        detach_single_prop(reg, item.entity, item.mode, item.impulse, item.pos, bus, &world);
 
     return static_cast<std::uint32_t>(detached.size()) + letGo;
 }
