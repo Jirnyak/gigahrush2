@@ -1,5 +1,6 @@
 #include "game/serve.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "core/tick.h"
@@ -8,6 +9,7 @@
 #include "game/action_table.h"
 #include "game/deed.h"
 #include "game/event_bus.h"
+#include "game/guide.h"
 #include "game/item_table.h"
 #include "game/needs.h"
 #include "game/needs_step.h"
@@ -51,6 +53,8 @@ ServeRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& po
     if (a >= kActionCount || kActionVerb[a] != verb) return ServeRefusal::NoRow;
     const Acting* act = ctx.reg.try_get<const Acting>(e);
     // новое занятие сменяет прежнее, если глагол другой; то же самое — «занят»
+    // занятие не начинают на ходу: следующий же тик хода сорвал бы его, а вещь уже оплачена
+    if (steer_moves(ctx.reg, e, ctx.tick)) return ServeRefusal::Busy;
     bool swap = false;
     if (act != nullptr && act_open(act_slot(*act, ActSlot::Body), ctx.tick)) {
         const VerbId doing = window_verb(act_slot(*act, ActSlot::Body));
@@ -92,7 +96,8 @@ ServeRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& po
     if (verb != kVerbHeal) {
         Needs later = row;
         needs_advance(later, 1.0f, NeedsFlow{body_upkeep(ctx.reg, e, ctx.tick), 0.0f, 0.0f});
-        grow = (span_left(later, verb) - left) * kSimDt;
+        // не меньше нуля: проба через невольный слив обнуляет давление и дала бы «убыль» остатка
+        grow = std::max(0.0f, span_left(later, verb) - left) * kSimDt;
     }
     const float net = flow.points / static_cast<float>(flow.rowTicks) - grow;
     // ноль в lenMs окно читает как «длина строки»; потолок — ширина durTicks

@@ -142,8 +142,9 @@ void strike(BrainCtx& c, BrainSelf& s) {
     for (int i = 0; i < kBrainSockets; ++i) {
         const BrainHand h = brain_hand(c, s, i);
         if (!(h.reach > 0.0f) || d2 > h.reach * h.reach) continue;
+        // касание — только по свежей точке: по устаревшей оно бьёт мимо идущего и зря платит темп
         if (h.verb == HandVerb::Swing) {
-            brain_hands(c, s, static_cast<std::uint8_t>(1u << i));
+            if (s.sensed.age == 0u) brain_hands(c, s, static_cast<std::uint8_t>(1u << i));
             return;
         }
         if (h.verb == HandVerb::Shoot && shot == 0 && d2 >= h.nearest * h.nearest)

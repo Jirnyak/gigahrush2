@@ -864,8 +864,8 @@ void errand(BrainCtx& c, BrainSelf& s) {
 
     if (room == kNoRoom) {
         // занятие бросают только ради нужды острее: долгий сон у бедного места не должен пережить жажду
-        if (const VerbId busy = brain_serving(c, s);
-            busy < kVerbCount && (busy == claim.what.verb ||
+        const VerbId busy = brain_serving(c, s);
+        if (busy < kVerbCount && (busy == claim.what.verb ||
                                   !(brain_need(c, s, claim.what.verb) > brain_need(c, s, busy)))) {
             hold_still();
             return;
@@ -887,6 +887,8 @@ void errand(BrainCtx& c, BrainSelf& s) {
             if (r.worth > 0.0f && (mine || (!meant && r.worth > here.worth))) here = r;
             meant = meant || mine;
         }
+        // занятое тело меняет занятие только на заявленную нужду: иначе две нужды сменяют друг друга по кругу
+        if (busy < kVerbCount && here.verb != claim.what.verb) here = Relief{};
         if (here.worth > 0.0f) {
             // Деяние тика одно: пока его место занято сменой вещи, нужда ждёт следующего тика
             if (s.claim.act.verb < kVerbCount) return;
@@ -903,7 +905,11 @@ void errand(BrainCtx& c, BrainSelf& s) {
                 goalValid = (room <= s.body.rooms);
             }
         }
-        if (room == kNoRoom) return;
+        if (room == kNoRoom) {
+            // идти некуда — занятие остаётся: без «стоять» его сорвала бы прогулка этого же тика
+            if (busy < kVerbCount) hold_still();
+            return;
+        }
     }
     if (!goalValid) return;
 
