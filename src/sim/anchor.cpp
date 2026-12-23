@@ -30,15 +30,14 @@ Frame anchor_node_frame(const Registry& reg, Entity to, std::uint8_t node) {
 }
 
 void anchor_attach(Registry& reg, Entity e, Entity to, std::uint8_t node, const Frame& local,
-                   float force) {
+                   float force, float reach) {
     Anchor a;
     a.to = to;
     a.node = node;
     a.local = local;
     a.at = frame_mul(anchor_node_frame(reg, to, node), local);
     a.force = force;
-    if (const Transform* tr = reg.try_get<const Transform>(e))
-        a.miss = length(wrap_delta3(tr->pos, a.at.pos, kWorldExtent));
+    a.reach = reach;
     reg.emplace_or_replace<Anchor>(e, a);
     reg.get_or_emplace<AnchorLoad>(to).nodes |= 1u << node;
 }

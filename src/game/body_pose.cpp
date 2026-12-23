@@ -548,7 +548,7 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
         local = frame_mul(socket, Frame{vec3{body_reach(reg, best, toHand), 0.0f, 0.0f},
                                         quat_normalize(quat_mul(quat_conj(grip.q), bestQ))});
     }
-    anchor_attach(reg, best, carrier, node, local, forceN);
+    anchor_attach(reg, best, carrier, node, local, forceN, reachM);
     return best;
 }
 

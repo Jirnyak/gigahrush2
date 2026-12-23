@@ -576,6 +576,10 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
 
     auto resolve_agent = [&](Entity ep, Entity eg) {
         auto& rb = view.get<RigidBody>(ep);
+        // Ноша и её цепь со своим носителем не сталкиваются — как звенья одной цепи между собой
+        const Entity top = chain_top(ep, rb);
+        for (const Entity held : {ep, top})
+            if (const Anchor* a = reg.try_get<const Anchor>(held); a != nullptr && a->to == eg) return;
         auto& trP = view.get<Transform>(ep);
         auto& vP = view.get<Velocity>(ep);
         auto& trG = reg.get<Transform>(eg);
@@ -1322,18 +1326,17 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     }
 
     {
-        // Мотор отпускает, когда упёрся: промах больше радиуса тела и за тик не сократился
+        // Рука держит, пока достаёт: дальность меряется между центрами, как при взятии, а не до цели —
+        // у вещи, взятой с пола, промах мимо цели с первого тика больше длины руки
         static thread_local std::vector<Entity> slipped;
         slipped.clear();
-        auto motorView = reg.view<const RigidBody, const Transform, Anchor>();
+        auto motorView = reg.view<const RigidBody, const Transform, const Anchor>();
         for (auto e : motorView) {
-            Anchor& a = motorView.get<Anchor>(e);
+            const Anchor& a = motorView.get<const Anchor>(e);
             if (!(a.force > 0.0f)) continue;
-            const RigidBody& rb = motorView.get<const RigidBody>(e);
-            const float miss = length(wrap_delta3(motorView.get<const Transform>(e).pos,
-                                                  a.at.pos, kWorldExtent));
-            if (rb.touchedTick && miss > rb.radius && miss >= a.miss) slipped.push_back(e);
-            a.miss = miss;
+            const vec3 d = wrap_delta3(reg.get<const Transform>(a.to).pos,
+                                       motorView.get<const Transform>(e).pos, kWorldExtent);
+            if (dot(d, d) > a.reach * a.reach) slipped.push_back(e);
         }
         for (Entity e : slipped) anchor_release(reg, e);
     }
