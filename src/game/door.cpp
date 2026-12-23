@@ -199,6 +199,10 @@ void door_declare(Doors& doors, const std::vector<Doorway>& ways,
     for (const Doorway& w : ways) {
         if (w.leaf.empty() || w.h == 0) {
             ++shapeless;
+            // mechanism=1: иначе прицел предложит открыть проём, в котором нет ни одной клетки
+            doors.list.push_back(column_group(w.cx, w.cy, w.cz, w.h, leafMat,
+                                              /*mechanism=*/1, w.leaf));
+            doors.list.back().cells.clear();
             continue;
         }
         doors.list.push_back(column_group(w.cx, w.cy, w.cz, w.h, leafMat,
@@ -452,8 +456,8 @@ void dress_lift_portals(Registry& reg, World& w, const Doors& doors,
                 reg, w, layer, wrap_macro(pcx + jx), wrap_macro(pcy + jy), pcz,
                 outFace, PropId::LiftButton);
             if (btn != entt::null) {
-                attach_prop_interact(reg, btn, interact_row("lift_call"));
-                reg.emplace_or_replace<DoorRef>(btn, DoorRef{doors.lift[hub]});
+                attach_prop_interact(reg, btn, interact_row("lift_call"),
+                                     doors.lift[hub]);
             } else {
                 std::fprintf(stderr,
                              "[lift] hub %d: у косяка нет открытой грани — "

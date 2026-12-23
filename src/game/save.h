@@ -170,7 +170,7 @@ struct PropRecord {
     SubVoxelAnchor anchor{};
     // PropMesh.flags как есть (мерцание и пр.)
     std::uint8_t meshFlags = 0;
-    // DoorRef (kNoPortal = нет)
+    // Interactable.group (kNoPortal = нет)
     std::uint32_t doorGroup = 0xFFFFFFFFu;
     // строка lights.csv (v10, kNoLightId = нет)
     std::uint16_t lightId = kNoLightId;

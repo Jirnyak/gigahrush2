@@ -31,6 +31,7 @@ struct Interactable {
     Kind kind = Kind::Terminal;
     bool active = true;
     InteractId row = kNoInteract;
+    std::uint32_t group = kNoPortal;
 };
 
 inline Renderable prop_renderable(const PropDef& d) {
@@ -67,7 +68,8 @@ Entity put_prop(Registry& reg, LayerId layer, PropId id,
 Entity spawn_prop_body(Registry& reg, LayerId layer, const BodyState& at,
                        PropId id, float massKg);
 
-Entity attach_prop_interact(Registry& reg, Entity prop, InteractId id);
+Entity attach_prop_interact(Registry& reg, Entity prop, InteractId id,
+                            std::uint32_t group = kNoPortal);
 
 void prop_detach(Registry& reg, Entity prop, EventBus& bus,
                  ParticleBurstQueue* bursts = nullptr, std::uint32_t seed = 0);

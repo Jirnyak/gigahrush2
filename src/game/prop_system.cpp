@@ -577,7 +577,8 @@ static void publish_interact_supply(EventBus* bus, const Transform* tr,
     bus->publish(ev);
 }
 
-Entity attach_prop_interact(Registry& reg, Entity prop, InteractId id)
+Entity attach_prop_interact(Registry& reg, Entity prop, InteractId id,
+                            std::uint32_t group)
 {
     if (prop == entt::null || !reg.valid(prop)) return entt::null;
     const Transform* tr = reg.try_get<Transform>(prop);
@@ -592,7 +593,7 @@ Entity attach_prop_interact(Registry& reg, Entity prop, InteractId id)
         return prop;
     }
     const InteractDef& d = interact_def(id);
-    reg.emplace_or_replace<Interactable>(prop, Interactable{d.kind, true, id});
+    reg.emplace_or_replace<Interactable>(prop, Interactable{d.kind, true, id, group});
     publish_interact_supply(bus, tr, id, +1);
     return prop;
 }

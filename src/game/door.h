@@ -19,7 +19,6 @@ namespace giga::game {
 
 struct NoiseField;
 
-inline constexpr std::uint32_t kNoPortal = 0xFFFFFFFFu;
 // 4 клетки = 8 м (> дальности открытия)
 inline constexpr int kDoorBinShift = 2;
 inline constexpr int kDoorBinDim = kMacroDim >> kDoorBinShift;
@@ -35,11 +34,6 @@ struct Doors {
     std::vector<std::uint32_t> binIds;
     // list.size() на момент build; при дрейфе — откат на скан
     std::size_t indexedCount = 0;
-};
-
-struct DoorRef {
-    // индекс в Doors.list этого этажа
-    std::uint32_t group = kNoPortal;
 };
 
 struct CabinFixture {};

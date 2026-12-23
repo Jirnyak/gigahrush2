@@ -915,6 +915,7 @@ static void gather_floor_entities(Registry& reg, LayerId layer, FloorEntityState
         if (const PropMesh* pm = reg.try_get<const PropMesh>(e)) rec.meshFlags = pm->flags;
         if (const Interactable* ia = reg.try_get<const Interactable>(e)) {
             if (!ia->active) rec.flags |= kPropRecInactive;
+            rec.doorGroup = ia->group;
             const InteractId iid = interact_valid(ia->row)
                                        ? ia->row
                                        : interact_id_by_kind(ia->kind);
@@ -930,8 +931,6 @@ static void gather_floor_entities(Registry& reg, LayerId layer, FloorEntityState
             rec.lootSeed = want->seed;
         }
         rec.needItem = need_item_of(reg, e);
-        if (const DoorRef* dr = reg.try_get<const DoorRef>(e))
-            rec.doorGroup = dr->group;
         if (const PropLight* pl = reg.try_get<const PropLight>(e))
             rec.lightId = pl->lightId;
         out.props.push_back(rec);
@@ -984,7 +983,8 @@ static std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId
         term_raise(reg, e, tick, body != nullptr ? body->term : rec.term,
                    body != nullptr ? body->channel : rec.channel);
         if (rec.interactId != kNoInteractId)
-            attach_prop_interact(reg, e, static_cast<InteractId>(rec.interactId));
+            attach_prop_interact(reg, e, static_cast<InteractId>(rec.interactId),
+                                 rec.doorGroup);
         if (rec.needItem != kInvalidItem)
             reg.emplace_or_replace<NeedItem>(e, NeedItem{rec.needItem});
         if (rec.lightId != kNoLightId)
@@ -997,8 +997,6 @@ static std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId
         if (rec.flags & kPropRecHasContainer)
             reg.emplace_or_replace<Container>(e, rec.box);
         if (rec.flags & kPropRecLootPending) loot_request(reg, e, rec.lootSeed);
-        if (rec.doorGroup != 0xFFFFFFFFu)
-            reg.emplace_or_replace<DoorRef>(e, DoorRef{rec.doorGroup});
         ++made;
         if (body == nullptr && !anchor_alive(world, rec.anchor)) prop_detach(reg, e, bus);
     }

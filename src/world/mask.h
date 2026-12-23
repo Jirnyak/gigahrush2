@@ -29,6 +29,8 @@ struct MaskGroup {
     std::vector<MaskCell> cells;
 };
 
+inline constexpr std::uint32_t kNoPortal = 0xFFFFFFFFu;
+
 // Все маски этажа + кэши горячего пути. Слот перерабатывается вместе с
 // этажом: clear_all при перештамповке.
 struct FloorMasks {

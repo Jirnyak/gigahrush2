@@ -608,21 +608,21 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
             if (!handled && ctx.activeLayer != kInvalidLayer) {
                 if (aimedEnt &&
                     ctx.focus.kind == game::InteractKind::LiftCall) {
-                    const auto* dr = ctx.reg.try_get<game::DoorRef>(aimed);
-                    if (dr && dr->group < ctx.doors.list.size()) {
+                    const auto* sw = ctx.reg.try_get<game::Interactable>(aimed);
+                    if (sw && sw->group < ctx.doors.list.size()) {
                         game::group_switch(
                             ctx.stack.layer(ctx.activeLayer),
-                            ctx.doors.list[dr->group], true, ctx.reg,
+                            ctx.doors.list[sw->group], true, ctx.reg,
                             ctx.activeLayer, ctx.doorDirty, &ctx.noiseField,
                             game::noise_actor_token(static_cast<std::uint32_t>(
                                 entt::to_integral(ctx.player))));
                         handled = true;
                         std::fprintf(stderr,
                                      "[lift] called — door group %u opens\n",
-                                     dr->group);
+                                     sw->group);
                     } else {
                         std::fprintf(stderr,
-                                     "[lift] LiftCall БЕЗ DoorRef — "
+                                     "[lift] LiftCall БЕЗ номера группы — "
                                      "дефект обвеса\n");
                     }
                 }
