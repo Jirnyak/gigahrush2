@@ -20,21 +20,10 @@ namespace giga::game {
 
 struct NoiseField;
 
-// 4 клетки = 8 м (> дальности открытия)
-inline constexpr int kDoorBinShift = 2;
-inline constexpr int kDoorBinDim = kMacroDim >> kDoorBinShift;
-inline constexpr std::size_t kDoorBinCount =
-    static_cast<std::size_t>(kDoorBinDim) * kDoorBinDim * kDoorBinDim;
-
 struct Doors {
     std::vector<MaskGroup> list;
     // Лифтовые створки по хабам [0, kFastHubsPerFloor) — индексы в list.
     std::uint32_t lift[4] = {kNoPortal, kNoPortal, kNoPortal, kNoPortal};
-    // kDoorBinCount + 1, пуст до door_declare
-    std::vector<std::uint32_t> binOffsets;
-    std::vector<std::uint32_t> binIds;
-    // list.size() на момент build; при дрейфе — откат на скан
-    std::size_t indexedCount = 0;
 };
 
 struct CabinFixture {};
@@ -45,9 +34,6 @@ void door_declare(Doors& doors, const std::vector<Doorway>& ways,
 // «Закрыта» — вопрос к миру (закон 2): в allow-битах группы есть
 // субвоксели её материала.
 bool door_closed(const World& w, const MaskGroup& g);
-
-std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
-                                     const vec3& pos);
 
 // false — только отказ «в проёме тело»; его судят до записи, даже если полотно уже стоит.
 bool group_switch(World& w, const MaskGroup& g, bool open, const Registry& reg,

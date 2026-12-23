@@ -93,7 +93,6 @@ struct FloorTally {
     NeedsTick needs{};
     SwingLog swings{};
     PinTally pins{};
-    std::uint32_t doorsOpened = 0;
     std::uint32_t physicsBad = 0;
     std::uint32_t crowdDead = 0;
     CarveTally carve{};

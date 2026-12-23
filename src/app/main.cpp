@@ -54,7 +54,6 @@
 #include "ecs/registry.h"
 #include "game/encumbrance.h"
 #include "game/door.h"
-#include "game/door_crowd.h"
 #include "game/room.h"
 #include "game/settle.h"
 #include "game/room_supply.h"
@@ -1262,14 +1261,6 @@ int main(int argc, char** argv) {
                                  static_cast<unsigned long long>(doneTick),
                                  currentFloor,
                                  static_cast<unsigned long long>(g_edgeHeld));
-                }
-                const std::uint32_t openedDoors = core.floor.tally.doorsOpened;
-                if (openedDoors) {
-                    std::fprintf(stderr,
-                                 "[door] толпа открыла %u | tick=%llu floor=%d\n",
-                                 static_cast<unsigned>(openedDoors),
-                                 static_cast<unsigned long long>(doneTick),
-                                 currentFloor);
                 }
                 const game::PinTally& pins = core.floor.tally.pins;
                 if (pins.added != 0 || pins.removed != 0)

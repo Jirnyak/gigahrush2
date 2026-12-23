@@ -24,75 +24,8 @@ namespace {
 static_assert(kFastHubsPerFloor == 4,
               "Doors::lift[4] must match kFastHubsPerFloor");
 
-constexpr float kDoorReachM = 2.6f;
-constexpr float kDoorBinMetres =
-    static_cast<float>(1 << kDoorBinShift) * kCellSize;
-static_assert((kDoorBinDim & (kDoorBinDim - 1)) == 0,
-              "число дверных корзин на ось обязано быть степенью двойки");
-static_assert(kDoorReachM <= kDoorBinMetres,
-              "ребро корзины меньше радиуса досягаемости — 27 корзин не покроют поиск");
-
-std::size_t door_bin_index(int bx, int by, int bz) {
-    constexpr int m = kDoorBinDim - 1;
-    return (static_cast<std::size_t>(bz & m) * kDoorBinDim +
-            static_cast<std::size_t>(by & m)) *
-               kDoorBinDim +
-           static_cast<std::size_t>(bx & m);
-}
-
 bool finite_vec3(const vec3& v) {
     return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
-}
-
-void rebuild_door_bins(Doors& doors) {
-    doors.binOffsets.assign(kDoorBinCount + 1u, 0u);
-    for (const MaskGroup& g : doors.list) {
-        if (!finite_vec3(g.centre)) continue;
-        const vec3 c = wrap_pos(g.centre, kWorldExtent);
-        const int bx = static_cast<int>(std::floor(c.x / kDoorBinMetres));
-        const int by = static_cast<int>(std::floor(c.y / kDoorBinMetres));
-        const int bz = static_cast<int>(std::floor(c.z / kDoorBinMetres));
-        ++doors.binOffsets[door_bin_index(bx, by, bz) + 1u];
-    }
-    for (std::size_t i = 1; i <= kDoorBinCount; ++i)
-        doors.binOffsets[i] += doors.binOffsets[i - 1u];
-    doors.binIds.resize(doors.binOffsets[kDoorBinCount]);
-    std::vector<std::uint32_t> writePos = doors.binOffsets;
-    for (std::uint32_t i = 0; i < doors.list.size(); ++i) {
-        const MaskGroup& g = doors.list[i];
-        if (!finite_vec3(g.centre)) continue;
-        const vec3 c = wrap_pos(g.centre, kWorldExtent);
-        const int bx = static_cast<int>(std::floor(c.x / kDoorBinMetres));
-        const int by = static_cast<int>(std::floor(c.y / kDoorBinMetres));
-        const int bz = static_cast<int>(std::floor(c.z / kDoorBinMetres));
-        const std::size_t b = door_bin_index(bx, by, bz);
-        doors.binIds[writePos[b]++] = i;
-    }
-    doors.indexedCount = doors.list.size();
-}
-
-template <class Fn>
-void for_each_door_candidate(const Doors& doors, const vec3& pos, Fn&& fn) {
-    if (!finite_vec3(pos)) return;
-    if (doors.indexedCount == doors.list.size() &&
-        doors.binOffsets.size() == kDoorBinCount + 1u) {
-        const vec3 p = wrap_pos(pos, kWorldExtent);
-        const int bx0 = static_cast<int>(std::floor(p.x / kDoorBinMetres));
-        const int by0 = static_cast<int>(std::floor(p.y / kDoorBinMetres));
-        const int bz0 = static_cast<int>(std::floor(p.z / kDoorBinMetres));
-        for (int dz = -1; dz <= 1; ++dz)
-            for (int dy = -1; dy <= 1; ++dy)
-                for (int dx = -1; dx <= 1; ++dx) {
-                    const std::size_t b =
-                        door_bin_index(bx0 + dx, by0 + dy, bz0 + dz);
-                    const std::uint32_t begin = doors.binOffsets[b];
-                    const std::uint32_t end = doors.binOffsets[b + 1u];
-                    for (std::uint32_t k = begin; k < end; ++k)
-                        fn(doors.binIds[k]);
-                }
-        return;
-    }
-    for (std::uint32_t i = 0; i < doors.list.size(); ++i) fn(i);
 }
 
 void cell_coords(std::uint32_t ci, int& x, int& y, int& z) {
@@ -102,11 +35,9 @@ void cell_coords(std::uint32_t ci, int& x, int& y, int& z) {
 }
 
 MaskGroup column_group(std::uint8_t cx, std::uint8_t cy, std::uint8_t cz,
-                       std::uint8_t h, CellType mat, std::uint8_t mechanism,
-                       const SubMask& leaf) {
+                       std::uint8_t h, CellType mat, const SubMask& leaf) {
     MaskGroup g;
     g.mat = mat;
-    g.mechanism = mechanism;
     const int wx = wrap_macro(cx);
     const int wy = wrap_macro(cy);
     const int clampedH =
@@ -166,13 +97,6 @@ bool body_in_portal(const MaskGroup& g, const Registry& reg, LayerId layer) {
     return false;
 }
 
-float group_dist2(const MaskGroup& g, const vec3& pos) {
-    const float dx = wrap_delta_f(pos.x, g.centre.x, kWorldExtent);
-    const float dy = wrap_delta_f(pos.y, g.centre.y, kWorldExtent);
-    const float dz = wrap_delta_f(pos.z, g.centre.z, kWorldExtent);
-    return dx * dx + dy * dy + dz * dz;
-}
-
 bool door_in_hermetic_zone(const World& w, const MaskGroup& g) {
     const FloorMasks& fm = w.masks();
     for (const MaskCell& mc : g.cells)
@@ -191,7 +115,6 @@ void door_declare(Doors& doors, const std::vector<Doorway>& ways,
         std::fprintf(stderr,
                      "[door] ДЕФЕКТ МОДУЛЯ: материал дверей этажа не найден в "
                      "materials.csv — двери не стоят\n");
-        rebuild_door_bins(doors);
         return;
     }
 
@@ -200,13 +123,11 @@ void door_declare(Doors& doors, const std::vector<Doorway>& ways,
         if (w.leaf.empty() || w.h == 0) {
             ++shapeless;
             // пустая группа держит номер: он равен порядку проёма в списке модуля
-            doors.list.push_back(column_group(w.cx, w.cy, w.cz, w.h, leafMat,
-                                              /*mechanism=*/0, w.leaf));
+            doors.list.push_back(column_group(w.cx, w.cy, w.cz, w.h, leafMat, w.leaf));
             doors.list.back().cells.clear();
             continue;
         }
-        doors.list.push_back(column_group(w.cx, w.cy, w.cz, w.h, leafMat,
-                                          /*mechanism=*/0, w.leaf));
+        doors.list.push_back(column_group(w.cx, w.cy, w.cz, w.h, leafMat, w.leaf));
     }
     if (shapeless != 0)
         std::fprintf(stderr,
@@ -240,10 +161,8 @@ void door_declare(Doors& doors, const std::vector<Doorway>& ways,
         doors.list.push_back(column_group(
             static_cast<std::uint8_t>(wrap_macro(hcx + dx)),
             static_cast<std::uint8_t>(wrap_macro(hcy + dy)),
-            static_cast<std::uint8_t>(wrap_macro(e.h)), /*h=*/1, leafMat,
-            /*mechanism=*/1, shaftWall));
+            static_cast<std::uint8_t>(wrap_macro(e.h)), /*h=*/1, leafMat, shaftWall));
     }
-    rebuild_door_bins(doors);
 }
 
 bool door_closed(const World& w, const MaskGroup& g) {
@@ -347,22 +266,6 @@ void door_publish_sound(const World& w, const MaskGroup& g, bool closing,
     noise_publish(*noise, layer, g.centre, sound_noise(row), actor);
 }
 
-}
-
-std::uint32_t door_query_near_closed(const World& w, const Doors& doors,
-                                     const vec3& pos) {
-    std::uint32_t best = kNoPortal;
-    float bestD2 = kDoorReachM * kDoorReachM;
-    for_each_door_candidate(doors, pos, [&](std::uint32_t i) {
-        const MaskGroup& g = doors.list[i];
-        if (g.mechanism) return;
-        const float d2 = group_dist2(g, pos);
-        if (d2 < bestD2 && door_closed(w, g)) {
-            bestD2 = d2;
-            best = i;
-        }
-    });
-    return best;
 }
 
 bool group_switch(World& w, const MaskGroup& g, bool open, const Registry& reg,

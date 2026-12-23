@@ -27,7 +27,6 @@
 #include "game/container.h"
 #include "game/deal.h"
 #include "game/deed.h"
-#include "game/door_crowd.h"
 #include "game/effect.h"
 #include "game/elevator.h"
 #include "game/embody.h"
@@ -581,10 +580,8 @@ void step_look(Core& c) {
                                    tick_of(c));
 }
 
-void step_door_crowd(Core& c) {
+void step_door_debt(Core& c) {
     ActiveFloor& f = c.floor;
-    f.tally.doorsOpened = door_crowd_step(world_of(c), f.doors, f.reg, f.layer, f.player,
-                                          tick_of(c), f.doorDirty, &f.noise);
     if (!f.doorDirty.empty()) {
         (void)core_geometry_changed(c, GeomWriter::Door, f.layer, f.doorDirty, 0xD00Du);
         f.nav.sync_sound_doors(world_of(c), f.doors);
@@ -922,7 +919,7 @@ constexpr FloorStepRow kFloorSteps[] = {
     {"serve", step_serve},
     {"guide", step_guide},
     {"look", step_look},
-    {"door_crowd", step_door_crowd},
+    {"door_debt", step_door_debt},
     {"prop_pins", step_prop_pins},
     {"physics", step_physics},
     {"gait", step_gait},
