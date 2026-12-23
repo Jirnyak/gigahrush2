@@ -8,7 +8,7 @@
 #include "game/body_const.h"
 #include "game/body_look.h"
 #include "game/body_mesh_table.h"
-#include "game/combat.h"
+#include "game/damage.h"
 #include "game/encumbrance.h"
 #include "game/equip.h"
 #include "game/item_table.h"
@@ -53,45 +53,6 @@ struct PoseInput {
     ActingPoseState act;
     ItemId held[kPersonSlots];
 };
-
-float weapon_recoil_impulse(ItemId item) {
-    const RangedDef* def = ranged_for_item(item);
-    if (def == nullptr) return 0.0f;
-    const float pellets = static_cast<float>(def->pellets > 0u ? def->pellets : 1u);
-    const float v = proj_speed_mps(def->projSpeedDmps);
-    const float bulletKg =
-        static_cast<float>(prop_def(static_cast<PropId>(def->projProp)).massG) * 0.001f;
-    const float energy = 0.5f * bulletKg * v * v * kImpactHpPerJoule * pellets;
-    const float velScale = 0.35f + 0.65f * std::fmin(v, 1000.0f) * 0.002f;
-    const float massKg = std::fmax(0.5f, static_cast<float>(item_def(item).massG) * 0.001f);
-    const float raw = std::sqrt(std::fmax(energy, 0.0f)) * velScale / std::pow(massKg, 0.45f);
-    return std::isfinite(raw) ? std::fmin(raw * 0.16f, 1.8f) : 0.0f;
-}
-
-float recoil_envelope(float elapsedSec) {
-    if (!(elapsedSec > 0.0f) || elapsedSec >= 0.22f) return 0.0f;
-    const float u = elapsedSec / 0.024f;
-    return u * std::exp(1.0f - u);
-}
-
-float flinch_envelope(float elapsedSec) {
-    if (!(elapsedSec > 0.0f) || elapsedSec >= 0.20f) return 0.0f;
-    const float u = elapsedSec / 0.032f;
-    return u * std::exp(1.0f - u);
-}
-
-float hand_recoil_kick(const Registry& reg, Entity e, std::uint8_t socket, ItemId item,
-                       std::uint64_t tick) {
-    if (item == kInvalidItem || socket >= kMaxFormSockets) return 0.0f;
-    const Acting* act = reg.try_get<const Acting>(e);
-    if (act == nullptr) return 0.0f;
-    const ActWindow& w = act_slot(*act, socket == 1u ? ActSlot::HandR : ActSlot::HandL);
-    if (!act_busy(w, tick) || w.action != kActShoot) return 0.0f;
-    const float elapsedSec = static_cast<float>(act_elapsed(w, tick)) * kSimDt;
-    const float env = recoil_envelope(elapsedSec);
-    if (!(env > 0.0f)) return 0.0f;
-    return weapon_recoil_impulse(item) * env;
-}
 
 void pose_input(const Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entity e,
                 FormId form, const vec3& half, std::uint64_t tick, PoseInput& in) {
@@ -188,33 +149,6 @@ void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entit
     } else {
         form_pose_targets(form, in.scale, in.gait, in.act, angles);
     }
-    float handKick[kMaxFormSockets]{};
-    for (std::size_t r = 0; r < kPersonSlots; ++r) {
-        if (held[r] == kInvalidItem) continue;
-        const std::uint8_t socket = slot_seg(slot_of_row(r)).socket;
-        if (socket < kMaxFormSockets)
-            handKick[socket] = hand_recoil_kick(reg, e, socket, held[r], tick);
-    }
-    float flinchPitch = 0.0f;
-    if (const Offence* off = reg.try_get<const Offence>(e);
-        off != nullptr && tick >= off->tick && tick - off->tick < 25u) {
-        const float env = flinch_envelope(static_cast<float>(tick - off->tick) * kSimDt);
-        if (env > 0.0f) {
-            const vec3 away = wrap_delta3(off->from, tr.pos, kWorldExtent);
-            const float sign = dot(away, in.frame.fwd) >= 0.0f ? -1.0f : 1.0f;
-            flinchPitch = sign * 0.20f * env;
-        }
-    }
-    for (std::uint16_t i = 0; i < def.count; ++i) {
-        const FormSegDef& sd = kFormSegs[def.first + i];
-        if (sd.partRole == FormRole::Grasp && sd.socket < kMaxFormSockets &&
-            handKick[sd.socket] > 0.0f) {
-            angles.pitch[i] -= std::fmin(0.18f, 0.11f * handKick[sd.socket]);
-        } else if (flinchPitch != 0.0f &&
-                   (sd.partRole == FormRole::Rigid || sd.partRole == FormRole::Sense)) {
-            angles.pitch[i] += sd.partRole == FormRole::Rigid ? flinchPitch : flinchPitch * 0.6f;
-        }
-    }
     const std::uint16_t n =
         form_drive_pose(form, in.scale, in.frame, tr.pos, in.gait, angles,
                         in.act.lookPitch, pose);
@@ -248,15 +182,6 @@ void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entit
         const EquipSlot slot = slot_of_row(r);
         Frame at;
         if (!body_slot_frame(reg, e, gf, slot, at)) continue;
-        const std::uint8_t socket = slot_seg(slot).socket;
-        const float kick = socket < kMaxFormSockets ? handKick[socket] : 0.0f;
-        if (kick > 0.0f) {
-            const float backM = std::fmin(0.055f, 0.038f * kick);
-            const float halfPitch = -0.5f * std::fmin(0.22f, 0.14f * kick);
-            at.pos = wrap_pos(at.pos + quat_rotate(at.q, vec3{-backM, 0.0f, 0.0f}), kWorldExtent);
-            at.q = quat_normalize(
-                quat_mul(at.q, quat{0.0f, std::sin(halfPitch), 0.0f, std::cos(halfPitch)}));
-        }
         const PropDef& d = prop_def(item_def(held[r]).prop);
         BodyPart& p = bp.part[bp.count++];
         p.pos = tr.pos + wrap_delta3(tr.pos, at.pos, kWorldExtent) +
