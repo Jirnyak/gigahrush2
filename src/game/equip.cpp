@@ -74,10 +74,7 @@ bool wear_equipped(Inventory& inv, const Equipped& eq, EquipSlot slot) {
     ItemSlot& s = inv.slots[idx];
     if (item_durability(s.item) == 0) return false;
     if (item_charge_capacity(s.item)) return false;
-    const std::uint16_t c = charge_of(s);
-    if (c == 0) return false;
-    s.charge = static_cast<std::uint16_t>(c - 1);
-    return true;
+    return stack_spend(s, 1) != 0;
 }
 
 static bool slot_is_ruined(const ItemSlot& s) {

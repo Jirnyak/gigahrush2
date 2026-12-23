@@ -307,8 +307,8 @@ def main():
                 "предмета форма названа явно" % (i, r["id"], prop_tok))
 
         if num(r, "durability", i, 0, 65534) > 0 and num(r, "stack_max", i, 1, 65535) > 1:
-            die("row %d (%s): durability — заряд экземпляра, а stack_max > 1: закона дробной "
-                "стопки ещё нет (core-closure, «состояние экземпляра — одно число»)"
+            die("row %d (%s): durability — заряд экземпляра, а stack_max > 1: инструмент "
+                "на нуле остаётся сломанным, а в стопке он лежал бы под целыми"
                 % (i, r["id"]))
 
         out.append(

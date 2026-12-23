@@ -84,8 +84,8 @@ def main():
                     "orphaned its stats" % name)
             iid = item_index[name]
             if fixed(r, "durability", 1, 0, 65534) > 0 and item_stack[name] > 1:
-                die("melee %r: durability — заряд экземпляра, а stack_max > 1: закона "
-                    "дробной стопки ещё нет" % name)
+                die("melee %r: durability — заряд экземпляра, а stack_max > 1: инструмент "
+                    "на нуле остаётся сломанным, а в стопке он лежал бы под целыми" % name)
             if by_item[iid]:
                 die("item %r already mapped to melee index %d" % (name, by_item[iid]))
             by_item[iid] = i

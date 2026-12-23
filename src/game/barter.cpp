@@ -29,8 +29,7 @@ std::int64_t lot_value(const ItemSlot& s, std::uint16_t n, std::uint16_t multE3)
     if (!item_valid(s.item) || n == 0) return 0;
     const ItemDef& d = item_def(s.item);
     if (d.value <= 0) return 0;
-    const std::int64_t face = worn_value(
-        s.item, s.charge, static_cast<std::int64_t>(d.value) * static_cast<std::int64_t>(n));
+    const std::int64_t face = stack_value(stack_part(s, n));
     const std::int64_t par = d.parPct > 100u ? 100 : static_cast<std::int64_t>(d.parPct);
     const std::int64_t w = par * 1000 + (100 - par) * static_cast<std::int64_t>(multE3);
     return (face / 100000) * w + ((face % 100000) * w) / 100000;
@@ -48,9 +47,8 @@ int take_offered(Inventory& from, const Equipped* eq, const BarterOffer& o, Bart
         const std::uint16_t n = barter_offered(o, side, from, eq, i);
         if (n == 0) continue;
         ItemSlot& s = from.slots[i];
-        out[k++] = ItemSlot{s.item, n, s.charge};
-        s.count = static_cast<std::uint16_t>(s.count - n);
-        if (s.count == 0) s = ItemSlot{};
+        out[k++] = stack_part(s, n);
+        stack_drop(s, n);
     }
     return k;
 }

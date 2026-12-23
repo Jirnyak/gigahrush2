@@ -171,7 +171,7 @@ inline void act_pay(ActionId id, const ActCarrier& c, const ActPurse& p) {
                 p.carrier->charge = static_cast<std::uint16_t>(n - 1);
             return;
         case ActCost::Carrier:
-            if (--p.carrier->count == 0) *p.carrier = ItemSlot{};
+            stack_drop(*p.carrier, 1);
             return;
         case ActCost::Free:
         case ActCost::Fill:

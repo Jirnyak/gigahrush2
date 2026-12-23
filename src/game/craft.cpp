@@ -175,16 +175,13 @@ DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
     if (!item_valid(s.item) || s.count == 0) { out.fail = CraftFail::EmptySlot; return out; }
 
     const ItemId id = s.item;
-    const std::uint16_t rawCharge = s.charge;
     const CraftRecipe& r = craft_recipe(id);
     const std::uint32_t sum = comp_sum(r);
     if (sum == 0) { out.fail = CraftFail::NoComposition; return out; }
 
-    ItemSlot& live = inv.slots[slot];
-    live.count = static_cast<std::uint16_t>(live.count - 1);
-    if (live.count == 0) live = ItemSlot{};
+    const std::int64_t effValue = stack_value(stack_part(s, 1));
+    stack_drop(inv.slots[slot], 1);
 
-    const std::int64_t effValue = worn_value(id, rawCharge, item_def(id).value);
     for (std::size_t i = 0; i < kCraftMaterials; ++i) {
         if (r.comp[i] == 0) continue;
         const AxisShare a = axis_share(effValue, r, sum, i);
@@ -242,8 +239,7 @@ LearnResult craft_learn_from_item(CraftingState& st, Inventory& inv, ItemId item
         out.source = src;
         out.learned = craft_learn_from_source(st, src);
         if (out.learned == 0 || kCraftSources[src].consume == 0) return out;
-        s.count = static_cast<std::uint16_t>(s.count - 1);
-        if (s.count == 0) s = ItemSlot{};
+        stack_drop(s, 1);
         out.consumed = true;
         return out;
     }
@@ -343,7 +339,7 @@ RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
     craft_cost(s.item, need);
     for (std::size_t i = 0; i < kCraftMaterials; ++i) {
         const std::uint64_t q =
-            (static_cast<std::uint64_t>(need[i]) * damage * s.count + out.chargeMax - 1u) /
+            (static_cast<std::uint64_t>(need[i]) * damage + out.chargeMax - 1u) /
             out.chargeMax;
         if (q > st.mat[i]) {
             out.fail = CraftFail::InsufficientMaterials;

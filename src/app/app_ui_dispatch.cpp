@@ -47,6 +47,7 @@
 #include "game/focus.h"
 #include "game/condition.h"
 #include "game/interactor.h"
+#include "game/item_charge.h"
 #include "game/item_need.h"
 #include "game/keybind.h"
 #include "game/loot.h"
@@ -110,21 +111,12 @@ void move_or_merge_inv_slot(game::Inventory& inv, game::Equipped& eq, int src, i
     int oldToNew[game::kInvSlots];
     for (int i = 0; i < game::kInvSlots; ++i) oldToNew[i] = i;
 
-    if (game::item_valid(b.item) && b.count > 0u &&
-        a.item == b.item && a.charge == b.charge) {
-        const std::uint16_t maxStack = game::item_def(b.item).stackMax;
-        if (maxStack > 1u && b.count < maxStack) {
-            const std::uint16_t room = static_cast<std::uint16_t>(maxStack - b.count);
-            const std::uint16_t take = std::min(a.count, room);
-            b.count = static_cast<std::uint16_t>(b.count + take);
-            a.count = static_cast<std::uint16_t>(a.count - take);
-            if (a.count == 0u) {
-                a = game::ItemSlot{};
-                oldToNew[src] = dst;
-                for (std::uint8_t& c : eq.at) remap_slot_index(c, oldToNew);
-            }
-            return;
+    if (b.count > 0u && game::stack_pour(a, b) > 0u) {
+        if (a.count == 0u) {
+            oldToNew[src] = dst;
+            for (std::uint8_t& c : eq.at) remap_slot_index(c, oldToNew);
         }
+        return;
     }
 
     std::swap(a, b);
@@ -142,20 +134,10 @@ void sort_and_merge_inventory(game::Inventory& inv, game::Equipped& eq,
     for (int i = 0; i < game::kInvSlots; ++i) {
         game::ItemSlot& dst = inv.slots[i];
         if (!game::item_valid(dst.item) || dst.count == 0u) continue;
-        const std::uint16_t maxStack = game::item_def(dst.item).stackMax;
-        if (maxStack <= 1u || dst.count >= maxStack) continue;
-        for (int j = i + 1; j < game::kInvSlots && dst.count < maxStack; ++j) {
+        for (int j = i + 1; j < game::kInvSlots; ++j) {
             game::ItemSlot& src = inv.slots[j];
             if (!game::item_valid(src.item) || src.count == 0u) continue;
-            if (src.item != dst.item || src.charge != dst.charge) continue;
-            const std::uint16_t room = static_cast<std::uint16_t>(maxStack - dst.count);
-            const std::uint16_t take = std::min(src.count, room);
-            dst.count = static_cast<std::uint16_t>(dst.count + take);
-            src.count = static_cast<std::uint16_t>(src.count - take);
-            if (src.count == 0u) {
-                src = game::ItemSlot{};
-                oldToNew[j] = i;
-            }
+            if (game::stack_pour(src, dst) > 0u && src.count == 0u) oldToNew[j] = i;
         }
     }
     for (std::uint8_t& c : eq.at) remap_slot_index(c, oldToNew);
@@ -695,9 +677,10 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
         game::ItemSlot& s = pinv.slots[r.slot];
         if (s.item != game::kInvalidItem && s.count > 0u) {
             const vec3 at = ctx.reg.get<const Transform>(ctx.player).pos;
-            game::spawn_pickup(ctx.reg, ctx.activeLayer, BodyState{.pos = at}, s.item, 1,
-                               s.charge);
-            if (--s.count == 0u) s = game::ItemSlot{};
+            const game::ItemSlot one = game::stack_part(s, 1);
+            game::spawn_pickup(ctx.reg, ctx.activeLayer, BodyState{.pos = at}, one.item,
+                               one.count, one.charge);
+            game::stack_drop(s, 1);
             game::equip_forget_stale(pinv, peq);
             game::sync_armour(ctx.reg, ctx.pool, ctx.player);
         }

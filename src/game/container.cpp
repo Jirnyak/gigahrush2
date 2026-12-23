@@ -3,6 +3,7 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/event_bus.h"
+#include "game/item_charge.h"
 #include "game/noise.h"
 #include "game/prop_system.h"
 #include "game/room.h"
@@ -41,19 +42,22 @@ std::uint16_t transfer_slot(Registry& reg, Entity box, ItemSlot& src,
     for (const ItemSlot& s : dst.slots)
         if (&src == &s) return 0;
     const std::uint16_t n = want < src.count ? want : src.count;
+    const std::int64_t had = inventory_count(dst, src.item);
     const std::uint16_t moved = static_cast<std::uint16_t>(
-        n - inventory_give(dst, src.item, n, src.charge));
+        n - inventory_give(dst, src.item, n, stack_part(src, n).charge));
     if (moved == 0) return 0;
+    // Две початые сливаются в одну: в ящике прибавилось меньше вещей, чем ушло из клетки
+    const std::int32_t delta =
+        sign < 0 ? -static_cast<std::int32_t>(moved)
+                 : static_cast<std::int32_t>(inventory_count(dst, src.item) - had);
     if (container_lock(reg, box) == kNoCond)
-        publish_item_supply(reg, box, src.item,
-                            sign * static_cast<std::int32_t>(moved), bus);
+        publish_item_supply(reg, box, src.item, delta, bus);
     if (noise != nullptr) {
         if (const Transform* tr = reg.try_get<const Transform>(box))
             noise_publish(*noise, tr->layer, tr->pos,
                           sound_noise(SoundRow::CrateOpen), kNoiseAnonActor);
     }
-    src.count = static_cast<std::uint16_t>(src.count - moved);
-    if (src.count == 0) src = ItemSlot{};
+    stack_drop(src, moved);
     return moved;
 }
 
