@@ -216,68 +216,28 @@ CellType struck_atom(const World& w, const vec3& pos, const vec3& half, int comp
     return kCellAir;
 }
 
-constexpr float kStepRise = kVoxelSize + kContactSkin;
-constexpr float kStepGainEps = 1e-4f;
+constexpr float kFaceProbe = 2.0f * kContactSkin;
 
-bool sweep_axis_walk(const World& w, vec3& pos, vec3 half, int comp,
-                     float delta, bool canStep, int upComp, float upSign) {
-    vec3 flush = pos;
-    const bool hit = sweep_axis(w, flush, half, comp, delta);
-    if (!hit || !canStep || comp == upComp) {
-        pos = flush;
-        return hit;
-    }
+// Край не выше атома над ступнёй тело берёт ходом; запас — шум float у ступни, стоящей на плоскости
+constexpr float kStepGap = kVoxelSize + kFaceProbe;
 
-    vec3 lifted = pos;
-    if (sweep_axis(w, lifted, half, upComp, kStepRise * upSign)) {
-        pos = flush;
-        return true;
+// Метры подъёма до края, на который тело встанет, сдвинувшись на move вдоль оси comp: встаёт оно
+// на скин выше плоскости атомов, смотрим planes плоскостей над ступнёй; 0 — края нет или потолок
+float edge_gap(const World& w, const vec3& pos, const vec3& half, int upComp, float upSign,
+               int comp, float move, int planes) {
+    const float sole = vec_axis(pos, upComp) * upSign - vec_axis(half, upComp);
+    // Первая — плоскость, до стойки над которой ещё есть куда подняться: без окна у самого края
+    const float first = (std::floor((sole - kContactSkin) / kVoxelSize) + 1.0f) * kVoxelSize +
+                        kContactSkin - sole;
+    for (int k = 0; k < planes; ++k) {
+        const float gap = first + static_cast<float>(k) * kVoxelSize;
+        vec3 lifted = pos;
+        vec_axis(lifted, upComp) += upSign * gap;
+        if (aabb_overlaps_solid(w, lifted, half)) return 0.0f;
+        vec_axis(lifted, comp) += move;
+        if (!aabb_overlaps_solid(w, lifted, half)) return gap;
     }
-    const bool hitLifted = sweep_axis(w, lifted, half, comp, delta);
-    const float dir = delta > 0.0f ? 1.0f : -1.0f;
-    const float gain =
-        (vec_axis(lifted, comp) - vec_axis(flush, comp)) * dir;
-    if (gain <= kStepGainEps) {
-        pos = flush;
-        return true;
-    }
-    sweep_axis(w, lifted, half, upComp, -kStepRise * upSign);
-    pos = lifted;
-    return hitLifted;
-}
-
-bool touching_tangential(const World& w, const vec3& pos, const vec3& half,
-                         int upComp) {
-    constexpr float kProbe = 2.0f * kContactSkin;
-    for (int comp = 0; comp < 3; ++comp) {
-        if (comp == upComp) continue;
-        for (int side = -1; side <= 1; side += 2) {
-            vec3 p = pos;
-            float& c = vec_axis(p, comp);
-            c += static_cast<float>(side) * kProbe;
-            if (aabb_overlaps_solid(w, p, half)) return true;
-        }
-    }
-    return false;
-}
-
-constexpr int kStepAtoms = 1;
-
-std::uint8_t ledge_atoms(const World& w, const vec3& pos, const vec3& half,
-                         const vec3& up, int upComp, const vec3& move) {
-    if (dot(move, move) <= 1e-12f) return 0;
-    const float upHalf = vec_axis(half, upComp);
-    const int reach = std::min(
-        255, static_cast<int>(std::ceil(4.0f * upHalf / kVoxelSize)));
-    for (int k = 1; k <= reach; ++k) {
-        const vec3 lifted = pos + up * (static_cast<float>(k) * kVoxelSize +
-                                        kContactSkin);
-        // потолок
-        if (aabb_overlaps_solid(w, lifted, half)) return 0;
-        if (!aabb_overlaps_solid(w, lifted + move, half))
-            return static_cast<std::uint8_t>(k);
-    }
-    return 0;
+    return 0.0f;
 }
 
 // выход не дальше 2 м — габарит тела в рост
@@ -438,38 +398,74 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
             int upComp = (az >= ax && az >= ay) ? 2 : (ay >= ax) ? 1 : 0;
             float upSign = vec_axis(up, upComp) >= 0.0f ? 1.0f : -1.0f;
 
-            Climb* climb = reg.try_get<Climb>(e);
-            bool climbNow = false;
-            if (climb != nullptr) {
-                if (s == 0) climb->rate = 0.0f;
-                float force = 0.0f;
-                if (hasGravity && climb->drive > 0.0f) {
-                    if (climb->hit && climb->ledge > 0) {
-                        if (climb->ledge <= kStepAtoms)
-                            force = climb->legs;
-                        if (force <= 0.0f && climb->pressed) force = climb->grip;
+            auto* g = reg.try_get<GravityAffected>(e);
+            const bool grounded = g != nullptr && g->grounded;
+            const Motor* m = reg.try_get<const Motor>(e);
+            if (m != nullptr && !(m->accel > 0.0f)) m = nullptr;
+            vec3 keepTan{0.0f, 0.0f, 0.0f};
+            bool onFace = false;
+            bool stepping = false;
+            if (m != nullptr && hasGravity) {
+                const float lift = dot(m->want, up);
+                const vec3 wantTan = m->want - up * lift;
+                const float tan2 = dot(wantTan, wantTan);
+                // Замысел вдоль «вверх» у любой грани — лазанье и спуск; на опоре «вниз» грань не берёт
+                const bool vertical =
+                    m->climb > 0.0f && (lift > 0.0f || (lift < 0.0f && !grounded));
+                const float along = std::clamp(lift, -m->climb, m->climb);
+                // край не выше двух ростов тела и плоскость, на которой оно стоит
+                const int reach = 1 + std::min(255, static_cast<int>(std::ceil(
+                                          4.0f * vec_axis(half, upComp) / kVoxelSize)));
+                float target = 0.0f;
+                for (int c = 0; c < 3; ++c) {
+                    if (c == upComp) continue;
+                    const float wc = vec_axis(wantTan, c);
+                    for (int side = -1; side <= 1; side += 2) {
+                        const float dir = static_cast<float>(side);
+                        const bool pressed = wc * dir > 0.0f;
+                        if (!pressed && !vertical) continue;
+                        // Грань — та, которой тело коснётся в этом подшаге: иначе тик касания гасит ход
+                        const float near = std::max(kFaceProbe, dir * vec_axis(vel.v, c) * h);
+                        const float move = dir * near;
+                        // Само тело в тверди не стоит — хватит слоя перед ним, а не всей коробки
+                        vec3 slab = half;
+                        vec_axis(slab, c) = 0.5f * near;
+                        vec3 probe = tr.pos;
+                        vec_axis(probe, c) += dir * (vec_axis(half, c) + 0.5f * near);
+                        if (!aabb_overlaps_solid(w, probe, slab)) continue;
+                        float pace = along;
+                        bool step = false;
+                        if (!vertical) {
+                            // Лезет упёртый прямо: мимо грани идёт меньше половины хода, в неё — больше 1 − 0.5²
+                            const bool climbs =
+                                m->climb > 0.0f && !(lift < 0.0f) && wc * wc > 0.75f * tan2;
+                            const float gap = edge_gap(w, tr.pos, half, upComp, upSign, c, move,
+                                                       climbs ? reach : 2);
+                            step = gap <= kStepGap;
+                            pace = motor_speed(gap, h, gMag,
+                                               step ? std::fabs(wc) : climbs ? m->climb : 0.0f);
+                            if (!(pace > 0.0f)) continue;
+                        } else if (along > 0.0f) {
+                            // Без хода в грань тело край не переваливает: висит под ним, пока касается грани
+                            const float gap =
+                                edge_gap(w, tr.pos, half, upComp, upSign, c, move, reach);
+                            if (gap > 0.0f)
+                                pace = motor_speed(gap - (pressed ? 0.0f : kFaceProbe), h, gMag, along);
+                        }
+                        if (pressed) vec_axis(keepTan, c) = wc;
+                        target = onFace ? std::max(target, pace) : pace;
+                        stepping = stepping || step;
+                        onFace = true;
                     }
-                    if (force <= 0.0f && climb->up &&
-                        touching_tangential(w, tr.pos, half, upComp))
-                        force = climb->grip;
                 }
-                const float weight = kg * gMag;
-                if (force > 0.0f && weight > 0.0f) {
-                    const float rate =
-                        climb->drive * std::min(1.0f, force / weight);
-                    climbNow = true;
-                    vel.v = vel.v - up * dot(vel.v, up) + up * rate;
-                    climb->rate = rate;
-                } else if (climb->rising) {
-                    const float vu = dot(vel.v, up);
-                    if (vu > 0.0f) vel.v = vel.v - up * vu;
-                }
-                climb->rising = climbNow;
+                const float rising = dot(vel.v, up);
+                // Грань держит вес, пока мотор толкает вверх; быстрее цели тело летит само, тормозит его тяжесть
+                if (onFace && rising < target)
+                    vel.v += up * (std::min(target, rising + (gMag + m->accel) * h) - rising);
             }
 
-            auto* g = reg.try_get<GravityAffected>(e);
-            if (const Motor* m = reg.try_get<const Motor>(e); m != nullptr && m->accel > 0.0f) {
-                const float touch = (g != nullptr && g->grounded) || climbNow ? 1.0f : wet;
+            if (m != nullptr) {
+                const float touch = grounded || onFace ? 1.0f : wet;
                 if (touch > 0.0f) {
                     vec3 tan = vel.v - up * dot(vel.v, up);
                     const vec3 along = vel.v - tan;
@@ -484,11 +480,7 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                 }
             }
 
-            bool movingDown = dot(vel.v, up) <= 0.0f;
-            const bool canStep = g && g->grounded && climb == nullptr;
-
-            const vec3 posBefore = tr.pos;
-            const vec3 wishTan = (vel.v - up * dot(vel.v, up)) * h;
+            const bool movingDown = dot(vel.v, up) <= 0.0f;
 
             const int tanA = (upComp == 0) ? 1 : 0;
             const int tanB = (upComp == 2) ? 1 : 2;
@@ -496,31 +488,25 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
             bool hitAxis[3] = {false, false, false};
             for (int k = 0; k < 3; ++k) {
                 const int comp = order[k];
-                hitAxis[comp] = sweep_axis_walk(w, tr.pos, half, comp,
-                                                vec_axis(vel.v, comp) * h,
-                                                canStep, upComp, upSign);
+                hitAxis[comp] =
+                    sweep_axis(w, tr.pos, half, comp, vec_axis(vel.v, comp) * h);
             }
-            const bool hitX = hitAxis[0];
-            const bool hitY = hitAxis[1];
-            const bool hitZ = hitAxis[2];
-            const bool tanHit = (upComp != 0 && hitX) || (upComp != 1 && hitY) ||
-                                (upComp != 2 && hitZ);
-            std::uint8_t ledge = 0;
-            if (climb != nullptr && tanHit)
-                ledge = climb->hit ? climb->ledge
-                                   : ledge_atoms(w, tr.pos, half, up, upComp, wishTan);
-            // грань уступа, который ноги берут, скорость не гасит: тело несёт её на уступ
-            const bool stepping =
-                climb != nullptr && climb->drive > 0.0f && ledge > 0 && ledge <= kStepAtoms;
             {
                 float killed2 = 0.0f;
                 float strongest = 0.0f;
                 int struckAxis = -1;
                 float struckSign = 0.0f;
+                vec3 left = vel.v;
                 for (int c = 0; c < 3; ++c) {
-                    if (!hitAxis[c] || (stepping && c != upComp)) continue;
+                    if (!hitAxis[c]) continue;
                     const float now = vec_axis(vel.v, c);
-                    const float k = std::fabs(now);
+                    // О грань, которую тело берёт, свой ход не гаснет: тело несёт его на край. Свой — быстрее
+                    // замысла не больше, чем мотор снимает за подшаг; иначе это удар, как о стену
+                    const float keep = c == upComp ? 0.0f : vec_axis(keepTan, c);
+                    vec_axis(left, c) =
+                        keep > 0.0f ? std::clamp(now, 0.0f, keep) : std::clamp(now, keep, 0.0f);
+                    const bool own = keep != 0.0f && std::fabs(now - vec_axis(left, c)) <= m->accel * h;
+                    const float k = own ? 0.0f : std::fabs(now);
                     killed2 += k * k;
                     if (k > strongest) {
                         strongest = k;
@@ -539,29 +525,11 @@ std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
                         struck_atom(w, tr.pos, half, struckAxis, struckSign, at);
                     impact_note_matter(reg, e, hit, kg, mat, at);
                 }
-            }
-            for (int c = 0; c < 3; ++c)
-                if (hitAxis[c] && !(stepping && c != upComp)) vec_axis(vel.v, c) = 0.0f;
-
-            if (climb != nullptr) {
-                const vec3 moved{wrap_delta_f(posBefore.x, tr.pos.x, kWorldExtent),
-                                 wrap_delta_f(posBefore.y, tr.pos.y, kWorldExtent),
-                                 wrap_delta_f(posBefore.z, tr.pos.z, kWorldExtent)};
-                const vec3 movedTan = moved - up * dot(moved, up);
-                climb->hit = tanHit;
-                climb->pressed = tanHit && dot(movedTan, movedTan) <
-                                               0.25f * dot(wishTan, wishTan);
-                climb->ledge = ledge;
-                if (s == steps - 1) {
-                    climb->drive = 0.0f;
-                    climb->up = false;
-                }
+                vel.v = left;
             }
 
-            if (g) {
-                bool upAxisHit = upComp == 2 ? hitZ : upComp == 1 ? hitY : hitX;
-                g->grounded = hasGravity && upAxisHit && movingDown;
-            }
+            // Ступенька — обычный ход: пока тело поднимается по ней, оно на опоре; падая мимо края — нет
+            if (g) g->grounded = hasGravity && (movingDown ? hitAxis[upComp] : stepping);
 
             tr.pos.x = wrapf(tr.pos.x, kWorldExtent);
             tr.pos.y = wrapf(tr.pos.y, kWorldExtent);

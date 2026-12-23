@@ -97,7 +97,7 @@ static float run_load(float speed, float pace) {
 }
 
 float body_carry_force(const Registry& reg, Entity e, std::uint64_t tick) {
-    if (!reg.valid(e) || !reg.all_of<Climb>(e)) return 0.0f;
+    if (!reg.valid(e) || !reg.all_of<NpcRef>(e)) return 0.0f;
     return static_cast<float>(carry_capacity_g(body_quantity(reg, e, Quantity::Carry, tick))) *
            0.001f * kStdGravityMps2;
 }
@@ -160,22 +160,11 @@ void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         mass.load = static_cast<float>(carriedG) * 0.001f;
         mass.kg = bodyKg + mass.load;
 
-        Climb* climb = reg.try_get<Climb>(e);
-        float paceAll = 1.0f;
-        if (climb != nullptr) {
-            // Живая тяжесть у тела; без поля (стенды) — стандартная, мерило
-            // мира, как у сил хода (`body_forces`).
-            const vec3 gHere =
-                gravity != nullptr
-                    ? gravity->at(view.get<const Transform>(e).pos)
-                    : GravityField{}.global;
-            climb->pace = body_pace(
-                pool.needs(id), eff,
-                body_walk_scale(pool.height_mm(id), length(gHere)));
-            climb->run = body_run_share(pool.needs(id));
-            body_forces(*climb, bodyKg, body_quantity(reg, e, Quantity::Force, tick));
-            paceAll = climb->pace * body_quantity(reg, e, Quantity::Speed, tick);
-        }
+        const vec3 gHere = gravity != nullptr ? gravity->at(view.get<const Transform>(e).pos)
+                                              : GravityField{}.global;
+        const float pace = body_pace(pool.needs(id), eff,
+                                     body_walk_scale(pool.height_mm(id), length(gHere)));
+        const float paceAll = pace * body_quantity(reg, e, Quantity::Speed, tick);
         body_ceilings(reg, pool, e, id, tick);
         const auto* grounded = reg.try_get<const GravityAffected>(e);
         const auto* vel = reg.try_get<const Velocity>(e);
@@ -195,9 +184,11 @@ void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
 
         Exertion& ex = reg.get_or_emplace<Exertion>(e);
         ex.overload = eff.overload;
-        ex.run = climb != nullptr && grounded != nullptr && grounded->grounded
-                     ? run_load(std::sqrt(vt2), paceAll)
-                     : 0.0f;
+        ex.pace = pace;
+        ex.runShare = body_run_share(pool.needs(id));
+        ex.climb = kHumanClimbOfSpeed * body_quantity(reg, e, Quantity::Force, tick);
+        ex.run = grounded != nullptr && grounded->grounded ? run_load(std::sqrt(vt2), paceAll)
+                                                           : 0.0f;
     }
 
     if (noiseField == nullptr || world == nullptr) return;

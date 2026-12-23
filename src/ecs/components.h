@@ -45,34 +45,13 @@ struct Motor {
     float top = 0.0f;
     // м — рост тела: с этой высоты оно гасит падение своим весом; пишет ведение
     float stroke = 0.0f;
+    // м/с — предел хода вверх по грани выше ступеньки; 0 — тело не лазает; пишет ведение
+    float climb = 0.0f;
 };
 
 struct GravityAffected {
     float scale = 1.0f;
     bool grounded = false;
-};
-
-struct Climb {
-    // Н — сила ног против веса
-    float legs = 0.0f;
-    // Н — сила хвата против веса
-    float grip = 0.0f;
-    // м/с — своя скорость замысла на тик; 0 — замысла нет
-    float drive = 0.0f;
-    // ФИЗИКА: м/с подъёма в этом тике; 0 — не поднималось
-    float rate = 0.0f;
-    // замысел — шаг нава вдоль «вверх»
-    bool up = false;
-    // ФИЗИКА: прошлый подшаг ударился в мир по касательной
-    bool hit = false;
-    // ФИЗИКА: удар — упор (мир съел больше половины хода)
-    bool pressed = false;
-    // ФИЗИКА: прошлый подшаг поднимался
-    bool rising = false;
-    // ФИЗИКА: атомов подъёма до края у этого удара; 0 — края нет
-    std::uint8_t ledge = 0;
-    float pace = 1.0f;
-    float run = 1.0f;
 };
 
 struct Camera {
@@ -255,7 +234,6 @@ GIGA_ROW(giga::Mass);
 GIGA_ROW(giga::Impact);
 GIGA_ROW(giga::Motor);
 GIGA_ROW(giga::GravityAffected);
-GIGA_ROW(giga::Climb);
 GIGA_ROW(giga::Camera);
 GIGA_ROW(giga::Look);
 GIGA_ROW_BYTES(giga::Look, 12);

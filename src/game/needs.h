@@ -41,6 +41,10 @@ inline constexpr float kOverloadSleepGain = 2.0f;
 struct Exertion {
     float run = 0.0f;
     float overload = 0.0f;
+    float pace = 1.0f;
+    float runShare = 1.0f;
+    // доля скорости хода, с которой тело лезет по грани
+    float climb = 0.0f;
 };
 
 struct NeedsFlow {

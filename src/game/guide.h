@@ -7,6 +7,7 @@
 #include "ecs/components.h"
 #include "ecs/registry.h"
 #include "game/body_const.h"
+#include "game/npc_ref.h"
 #include "game/room.h"
 #include "game/steer_rank.h"
 #include "game/zone_nav.h"
@@ -46,9 +47,12 @@ struct SteerStep {
     bool up = false;
 };
 
+inline float body_climb_base(const Registry& reg, Entity e) {
+    return reg.all_of<NpcRef>(e) ? kHumanClimbOfSpeed : 0.0f;
+}
+
 inline bool steer_climbs(const Registry& reg, Entity e) {
-    const Climb* c = reg.try_get<Climb>(e);
-    return c != nullptr && c->grip > 0.0f;
+    return body_climb_base(reg, e) > 0.0f;
 }
 
 inline vec3 steer_body_half(const Registry& reg, Entity e) {
