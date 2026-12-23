@@ -25,6 +25,7 @@ anomaly_spawn                # samosbor (аномалия)
 # --- game/antourage/antourage.h
 AntourageBake                # khrushi
 WireChain                    # khrushi
+kBrainSockets                # мозг: beast
 kWirePoints                  # khrushi
 
 # --- game/brain.h
@@ -55,7 +56,7 @@ kPainDb                      # мозг: resident
 BrainBag                     # мозг: resident
 BrainGo                      # мозг: resident
 BrainGoing                   # мозг: beast,resident
-BrainHand                    # мозг: input,resident
+BrainHand                    # мозг: beast,input,resident
 BrainLane                    # мозг: resident
 Lane                         # мозг: resident
 WordLeg                      # мозг: beast,resident
@@ -64,8 +65,8 @@ brain_aimed                  # мозг: beast,resident
 brain_bag                    # мозг: resident
 brain_go                     # мозг: beast,input,resident
 brain_going                  # мозг: beast,resident
-brain_hand                   # мозг: input,resident
-brain_hands                  # мозг: input,resident
+brain_hand                   # мозг: beast,input,resident
+brain_hands                  # мозг: beast,input,resident
 brain_lane                   # мозг: resident
 brain_looking                # мозг: resident
 brain_need                   # мозг: resident
@@ -98,7 +99,7 @@ container_row                # padic
 EquipSlot                    # мозг: resident
 
 # --- game/equip.h
-HandVerb                     # мозг: input,resident
+HandVerb                     # мозг: beast,input,resident
 hand_slot                    # мозг: resident
 kTorsoSlot                   # мозг: resident
 

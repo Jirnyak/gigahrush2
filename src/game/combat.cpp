@@ -583,7 +583,6 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         float kg;
         float speed;
         float reach;
-        std::uint16_t cd;
         ActionId act;
         bool ranged;
         // launch origin, captured while the view was alive
@@ -608,17 +607,14 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         if (static_cast<std::size_t>(mr.kind) >= kMobKindCount) continue;
         const MobDef& def = kMobTable[mr.kind];
 
-        const ActionId meleeAct = mob_act(def, ActDelivery::Contact);
-        const ActionId shotAct = mob_act(def, ActDelivery::Projectile);
-        const ActionId doing = acting_what(act, ActSlot::Body, tick);
-        const bool aiming = doing < kActionCount &&
-                            kActionDelivery[doing] == ActDelivery::Projectile &&
-                            !acting_applied(act, ActSlot::Body);
         if (locked_now<ActLock>(reg, e, tick)) {
             (void)break_action(act, ActSlot::Body, kBreakLock, tick);
             continue;
         }
-        if (!aiming && acting_busy(act, ActSlot::Body, tick)) continue;
+        const ActionId doing = acting_what(act, ActSlot::Body, tick);
+        bool aiming = doing < kActionCount &&
+                      kActionDelivery[doing] == ActDelivery::Projectile &&
+                      !acting_applied(act, ActSlot::Body);
 
         // стрелок контроля бьёт эффектом снаряда (паутина при уроне 0): отсев по dmg == 0 его не трогает
         const bool control =
@@ -626,52 +622,51 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
             def.shotRangeMm != 0;
         if (def.strikeDmps == 0 && !control) continue;
 
-        const Claim* claim = reg.try_get<const Claim>(e);
         const Aim* aim = reg.try_get<const Aim>(e);
-        if (claim == nullptr || claim->what.verb != kVerbCombat || aim == nullptr ||
-            static_cast<std::uint32_t>(tick) - aim->tick > kAimFreshTicks)
-            continue;
-        const vec3 victimPos = aim->point;
-        if (!vec3_finite(tr.pos) || !vec3_finite(victimPos)) continue;
-        const AABB* selfBox = reg.try_get<const AABB>(e);
-        const vec3 selfEye = selfBox != nullptr ? body_eye(tr.pos, selfBox->half, gf) : tr.pos;
-        const float d2 = wrap_dist2(selfEye, victimPos, kWorldExtent);
-        if (!std::isfinite(d2)) continue;
-
-        const float strike = proj_speed_mps(def.strikeDmps);
-
-        // скорость > 0 стережёт ветку: удар в 0 apply_damage отвергнет, темп не встанет — очередь каждый тик
-        const float reach = static_cast<float>(def.meleeReachMm) * 0.001f;
-        if (meleeAct != kNoMobAct && strike > 0.0f && d2 <= reach * reach) {
-            if (aiming) break_action(act, ActSlot::Body, kBreakTarget, tick);
-            queued.push_back(Swing{e, grasp_kg(reg, e), strike, reach, def.attackCdMs,
-                                   meleeAct, false, tr.pos, victimPos, 0, def.projType});
-            continue;
+        const bool fresh = aim != nullptr &&
+                           static_cast<std::uint32_t>(tick) - aim->tick <= kAimFreshTicks &&
+                           vec3_finite(tr.pos) && vec3_finite(aim->point);
+        // гнездо i — i-е действие строки; молчание о начатом замахе — срыв
+        ActionId want = kNoMobAct;
+        bool held = false;
+        if (fresh)
+            for (std::size_t i = 0; i < kMobActsMax; ++i) {
+                const ActionId a = def.acts[i];
+                if (a == kNoMobAct || !hand_triggered(reg, e, tick, static_cast<int>(i))) continue;
+                if (a == doing) held = true;
+                if (want == kNoMobAct) want = a;
+            }
+        if (aiming && !held) {
+            (void)break_action(act, ActSlot::Body, kBreakTarget, tick);
+            aiming = false;
         }
-
-        if (shotAct == kNoMobAct || def.shotRangeMm == 0) continue;
-        const float maxR = static_cast<float>(def.shotRangeMm) * 0.001f;
-        const float minR = static_cast<float>(def.minRangeMm) * 0.001f;
-        if (d2 > maxR * maxR || d2 < minR * minR) {
-            if (aiming) break_action(act, ActSlot::Body, kBreakTarget, tick);
-            continue;
-        }
-
         if (aiming) {
-            if (!acting_take_apply(act, ActSlot::Body, tick)) continue;
-            queued.push_back(Swing{e, proj_kg(def.projProp), 0.0f, 0.0f, 0, doing, true,
-                                   tr.pos, victimPos, proj_speed_mps(def.projSpeedDmps),
-                                   def.projType});
+            if (acting_take_apply(act, ActSlot::Body, tick))
+                queued.push_back(Swing{e, proj_kg(def.projProp), 0.0f, 0.0f, doing, true, tr.pos,
+                                       aim->point, proj_speed_mps(def.projSpeedDmps),
+                                       def.projType});
             continue;
         }
-        if (act_start(act, shotAct,
-                      ActCarrier{.windupMs = def.windupMs,
-                                 .lenMs = def.attackCdMs},
-                      tick) &&
-            acting_take_apply(act, ActSlot::Body, tick))
-            queued.push_back(Swing{e, proj_kg(def.projProp), 0.0f, 0.0f, 0, shotAct,
-                                   true, tr.pos, victimPos, proj_speed_mps(def.projSpeedDmps),
-                                   def.projType});
+        if (want == kNoMobAct || acting_busy(act, ActSlot::Body, tick)) continue;
+
+        if (kActionDelivery[want] == ActDelivery::Contact) {
+            const float strike = proj_speed_mps(def.strikeDmps);
+            // темп берётся до касания: попал удар или нет, окно одно
+            if (!(strike > 0.0f) ||
+                !act_start(act, want, ActCarrier{.lenMs = def.attackCdMs}, tick))
+                continue;
+            queued.push_back(Swing{e, grasp_kg(reg, e), strike,
+                                   static_cast<float>(def.meleeReachMm) * 0.001f, want, false,
+                                   tr.pos, aim->point, 0, def.projType});
+        } else if (kActionDelivery[want] == ActDelivery::Projectile && def.shotRangeMm != 0) {
+            if (act_start(act, want,
+                          ActCarrier{.windupMs = def.windupMs, .lenMs = def.attackCdMs},
+                          tick) &&
+                acting_take_apply(act, ActSlot::Body, tick))
+                queued.push_back(Swing{e, proj_kg(def.projProp), 0.0f, 0.0f, want, true, tr.pos,
+                                       aim->point, proj_speed_mps(def.projSpeedDmps),
+                                       def.projType});
+        }
     }
 
     std::uint32_t swings = 0;
@@ -685,10 +680,6 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              s.to, s.kg,
                              s.projSpeedMps, s.mob, s.act, s.proj, gravity);
             ++swings;
-            // Темпа здесь больше НЕ НАЗНАЧАЮТ: окно выстрела открылось на
-            // замахе и держит виндап + кулдаун целиком (`s.cd` у выстрела 0).
-
-            // a shot in flight is not a hit yet
             continue;
         }
         const AABB* box = reg.try_get<const AABB>(s.mob);
@@ -702,8 +693,6 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                                      s.reach, s.kg,
                                      dir * s.speed + (mv != nullptr ? mv->v : vec3{}), s.act,
                                      255);
-        // удар в воздух темпа не стоит: моб дотянется на следующем тике
-        if (!t.touched) continue;
         if (t.landed) ++swings;
         if (t.dmg.hit) {
             if (const MobRef* smr = reg.try_get<const MobRef>(s.mob)) {
@@ -719,8 +708,6 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              std::sqrt(wrap_dist2(s.from, s.to, kWorldExtent)));
             }
         }
-        if (Acting* ma = reg.try_get<Acting>(s.mob))
-            act_start(*ma, s.act, ActCarrier{.lenMs = s.cd}, tick);
     }
 
     return swings;
@@ -1622,7 +1609,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
     (void)reg.storage<Dead>();
     const HitSinks sinks{bus, world, dirtyCells, carves, particles, noise, gravity, layer};
     std::uint32_t landed = 0;
-    auto view = reg.view<const HandTrigger, const Transform, const Look>();
+    auto view = reg.view<const HandTrigger, const Transform, const Look>(entt::exclude<MobRef>);
     for (auto self : view) {
         if (view.get<const HandTrigger>(self).tick != static_cast<std::uint32_t>(tick))
             continue;

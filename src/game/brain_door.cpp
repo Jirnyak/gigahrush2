@@ -141,11 +141,32 @@ BrainBag brain_bag(const BrainCtx& c, const BrainSelf& s, int slot) {
     return bag;
 }
 
-BrainHand brain_hand(const BrainCtx& c, const BrainSelf& s, bool right) {
+static_assert(kBrainSockets == static_cast<int>(kMobActsMax) && kBagSocket < kBrainSockets,
+              "гнёзда окна мозга — действия строки твари и руки с сумкой");
+
+BrainHand brain_hand(const BrainCtx& c, const BrainSelf& s, int socket) {
     BrainHand h;
     const Registry& reg = c.reg;
+    if (socket < 0 || socket >= kBrainSockets) return h;
+    if (const MobRef* mr = reg.try_get<const MobRef>(s.e)) {
+        if (static_cast<std::size_t>(mr->kind) >= kMobKindCount) return h;
+        const MobDef& def = kMobTable[mr->kind];
+        const ActionId a = def.acts[socket];
+        if (a == kNoMobAct) return h;
+        const Acting* act = reg.try_get<const Acting>(s.e);
+        h.busy = act != nullptr && act_open(act_slot(*act, ActSlot::Body), c.tick);
+        if (kActionDelivery[a] == ActDelivery::Projectile) {
+            h.verb = HandVerb::Shoot;
+            h.reach = static_cast<float>(def.shotRangeMm) * 0.001f;
+            h.nearest = static_cast<float>(def.minRangeMm) * 0.001f;
+        } else if (def.strikeDmps != 0) {
+            h.reach = static_cast<float>(def.meleeReachMm) * 0.001f;
+        }
+        return h;
+    }
+    const bool right = socket == 1;
     const Equipped* eq = reg.try_get<const Equipped>(s.e);
-    if (eq == nullptr || s.id == kInvalidNpc) return h;
+    if (eq == nullptr || s.id == kInvalidNpc || socket > 1) return h;
     const Inventory& inv = c.pool.inventory(s.id);
     if (const int cell = equipped_index(inv, *eq, hand_slot(right)); cell >= 0) {
         h.cell = static_cast<std::uint8_t>(cell);

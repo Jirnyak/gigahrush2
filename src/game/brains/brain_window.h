@@ -123,9 +123,13 @@ struct BrainBag {
     bool hurts = false;
 };
 
+// у строки твари гнёзд действий столько же, сколько гнёзд рук у тела с сумкой
+inline constexpr int kBrainSockets = 3;
+
 struct BrainHand {
     ItemId item = kInvalidItem;
     float reach = 0.0f;
+    float nearest = 0.0f;
     HandVerb verb = HandVerb::Swing;
     std::uint8_t cell = kBagNone;
     std::uint16_t charge = 0;
@@ -175,7 +179,7 @@ float brain_need(const BrainCtx& c, const BrainSelf& s, VerbId verb);
 
 BrainBag brain_bag(const BrainCtx& c, const BrainSelf& s, int slot);
 
-BrainHand brain_hand(const BrainCtx& c, const BrainSelf& s, bool right);
+BrainHand brain_hand(const BrainCtx& c, const BrainSelf& s, int socket);
 
 bool brain_serving(const BrainCtx& c, const BrainSelf& s);
 

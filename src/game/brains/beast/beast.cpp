@@ -136,10 +136,32 @@ void walk(BrainCtx& c, BrainSelf& s, WordLeg& wt) {
     brain_go(c, s, SteerRank::Walk, go_zone(wt.zone, speed));
 }
 
+// Дальность меряет мозг: замах мимо стоит того же темпа, что попавший. Вблизи — касание, иначе выстрел
+void strike(BrainCtx& c, BrainSelf& s) {
+    if (s.claim.what.verb != kVerbCombat) return;
+    vec3 at{0.0f, 0.0f, 0.0f};
+    if (!brain_aimed(c, s, static_cast<std::uint32_t>(kPerceivePeriod), at)) return;
+    const vec3 to = wrap_delta3(s.body.eye, at, kWorldExtent);
+    const float d2 = dot(to, to);
+    std::uint8_t shot = 0;
+    for (int i = 0; i < kBrainSockets; ++i) {
+        const BrainHand h = brain_hand(c, s, i);
+        if (!(h.reach > 0.0f) || d2 > h.reach * h.reach) continue;
+        if (h.verb == HandVerb::Swing) {
+            brain_hands(c, s, static_cast<std::uint8_t>(1u << i));
+            return;
+        }
+        if (h.verb == HandVerb::Shoot && shot == 0 && d2 >= h.nearest * h.nearest)
+            shot = static_cast<std::uint8_t>(1u << i);
+    }
+    if (shot != 0) brain_hands(c, s, shot);
+}
+
 }
 
 void beast_think(BrainCtx& c, BrainSelf& s) {
     sense(c, s);
+    strike(c, s);
     if (s.body.rooted || !s.body.map) return;
     if (going_stronger(brain_going(c, s), SteerRank::Walk)) return;
     if (hash_u32(s.lot) % kWanderPeriod != s.tick % kWanderPeriod) return;
