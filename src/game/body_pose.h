@@ -105,6 +105,8 @@ std::uint16_t form_drive_pose(FormId form, BodyScale s, const BodyFrame& f, vec3
 
 struct Gait {
     float metres = 0.0f;
+    // м/с шага в этот тик; толчок смертельного удара сюда не входит
+    float mps = 0.0f;
     float stepAtMetres = 0.0f;
 };
 
@@ -137,10 +139,9 @@ struct FormBodyRow {
     std::uint8_t faction = 0;
 };
 
-// Без root части встают по at[сегмент], nullptr — части нет; с root at не читается: вся форма в позе покоя rest
+// Части встают по at[сегмент], nullptr — части нет; с root at не читается: форму берёт живое тело root
 Entity spawn_form_segments(Registry& reg, LayerId layer, const FormBodyRow& body,
-                           std::span<const BodyState* const> at, Entity root = entt::null,
-                           const BodyFrame& rest = {});
+                           std::span<const BodyState* const> at, Entity root = entt::null);
 
 bool root_take_segment(Registry& reg, Entity root);
 

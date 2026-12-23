@@ -32,13 +32,16 @@ std::uint32_t gait_step(Registry& reg, const LevelStack& stack, LayerId layer,
                          const GravityAffected>();
     for (auto e : view) {
         if (view.get<const Transform>(e).layer != layer) continue;
-        if (!view.get<const GravityAffected>(e).grounded) continue;
         if (reg.all_of<Corpse>(e)) continue;
+        if (Gait* g = reg.try_get<Gait>(e)) g->mps = 0.0f;
+        if (!view.get<const GravityAffected>(e).grounded) continue;
         const vec3& v = view.get<const Velocity>(e).v;
         const vec3 t = steer_tangent(gf, v.x, v.y, v.z);
         const float speed = length(t);
         if (speed <= 0.0f) continue;
-        reg.get_or_emplace<Gait>(e).metres += speed * dt;
+        Gait& g = reg.get_or_emplace<Gait>(e);
+        g.metres += speed * dt;
+        g.mps = speed;
         ++walked;
     }
     return walked;

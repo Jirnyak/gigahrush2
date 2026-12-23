@@ -56,7 +56,7 @@ inline LookTick look_step(Registry& reg, LayerId layer, const GravityFrame& gf,
         ++out.moved;
     };
     auto visit = [&](Entity e, const Transform& tr) {
-        if (tr.layer != layer) return;
+        if (tr.layer != layer || reg.all_of<Corpse>(e)) return;
         ++out.bodies;
         if (!reg.all_of<Look>(e)) ++out.born;
         Look* look = &look_born(reg, e, gf);

@@ -440,9 +440,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                     body.faction = ap->faction;
                     body.hair = static_cast<std::uint8_t>(ap->hairLayer);
                 }
-                const Look* lk = reg.try_get<const Look>(e);
-                spawn_form_segments(reg, layer, body, {}, e,
-                                    body_frame(gf, lk != nullptr ? lk->dir : vec3{}));
+                spawn_form_segments(reg, layer, body, {}, e);
             }
             // Масса тела разошлась по звеньям: оставшись на корне, она спорила бы с массой его звена
             reg.remove<Mass>(e);

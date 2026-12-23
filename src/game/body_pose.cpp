@@ -77,6 +77,13 @@ float gait_swing(FormId form, const GaitState& g) {
            std::sin(kPoseTwoPi * finite_or_zero(g.phase));
 }
 
+float gait_swing_rate(FormId form, BodyScale s, const Gait& g) {
+    const float cycle = 2.0f * kStepStrideOfHeight * s.H;
+    if (!(cycle > 0.0f)) return 0.0f;
+    const float amp = std::fmin(1.0f, g.mps / kWalkSpeedMps);
+    return amp * gait_swing_max(form) * std::cos(kPoseTwoPi * (g.metres / cycle)) * kPoseTwoPi * g.mps / cycle;
+}
+
 float seg_side(const FormSegDef& sd) {
     return sd.jy > 0.0f ? 1.0f : (sd.jy < 0.0f ? -1.0f : 0.0f);
 }
@@ -136,6 +143,11 @@ std::uint32_t lay_pose(const FormDef& fd, std::uint8_t sockets, const PoseDef& d
     return laid;
 }
 
+vec3 part_half(const FormSegDef& sd, BodyScale s) {
+    if (sd.prim == FormPrim::Sphere) return vec3{sd.sx * s.H, sd.sx * s.H, sd.sx * s.H};
+    return vec3{sd.sx * s.W, sd.sy * s.W, sd.sz * s.H};
+}
+
 std::uint16_t assemble_form_pose(FormId form, BodyScale s, const BodyFrame& f, vec3 rootPos,
                                  const GaitState& g, const JointAngles& ja, float lookPitch,
                                  PartPose* out) {
@@ -145,12 +157,7 @@ std::uint16_t assemble_form_pose(FormId form, BodyScale s, const BodyFrame& f, v
     for (std::uint16_t i = 0; i < def.count; ++i) {
         const FormSegDef& sd = kFormSegs[def.first + i];
         PartPose& p = out[i];
-        if (sd.prim == FormPrim::Sphere) {
-            const float r = sd.sx * s.H;
-            p.half = vec3{r, r, r};
-        } else {
-            p.half = vec3{sd.sx * s.W, sd.sy * s.W, sd.sz * s.H};
-        }
+        p.half = part_half(sd, s);
         if (sd.parent == kFormNoParent) {
             p.q = qBody;
             p.pos = rootPos + f.fwd * (sd.ox * s.W) + f.left * (sd.oy * s.W) +
@@ -229,26 +236,6 @@ BodyScale body_scale(const GravityFrame& g, vec3 bodyHalf) {
     s.W = 2.0f * std::fmax(vec_axis(bodyHalf, g.tanA),
                            vec_axis(bodyHalf, g.tanB));
     return s;
-}
-
-static std::uint16_t form_rest_pose(FormId form, BodyScale s, const BodyFrame& f,
-                                    vec3 rootPos, PartPose* out) {
-    const FormDef& def = form_def(form);
-    const quat q = body_frame_quat(f);
-    for (std::uint16_t i = 0; i < def.count; ++i) {
-        const FormSegDef& sd = kFormSegs[def.first + i];
-        PartPose& p = out[i];
-        p.pos = rootPos + f.fwd * (sd.ox * s.W) + f.left * (sd.oy * s.W) +
-                f.up * (sd.oz * s.H);
-        p.q = q;
-        if (sd.prim == FormPrim::Sphere) {
-            const float r = sd.sx * s.H;
-            p.half = vec3{r, r, r};
-        } else {
-            p.half = vec3{sd.sx * s.W, sd.sy * s.W, sd.sz * s.H};
-        }
-    }
-    return def.count;
 }
 
 static_assert(kMaxFormSegs + kMaxFormSockets <= kMaxBodyParts,
@@ -340,16 +327,55 @@ static std::uint16_t form_action_pose(FormId form, BodyScale s, const BodyFrame&
     return assemble_form_pose(form, s, f, rootPos, g, target, act.lookPitch, out);
 }
 
+static void live_states(const Registry& reg, Entity e, const FormBodyRow& body, BodyState* out) {
+    const FormDef& def = form_def(body.form);
+    const Transform& tr = reg.get<const Transform>(e);
+    const Velocity* vel = reg.try_get<const Velocity>(e);
+    const PoseDrive* drive = reg.try_get<const PoseDrive>(e);
+    const Gait* gait = reg.try_get<const Gait>(e);
+    const BodyParts* shown = reg.try_get<const BodyParts>(e);
+    const bool posed = shown != nullptr && shown->count >= def.count;
+    const bool driven = drive != nullptr && drive->count == def.count;
+    const float swing = gait != nullptr ? gait_swing_rate(body.form, body.scale, *gait) : 0.0f;
+    for (std::uint16_t i = 0; i < def.count; ++i) {
+        const FormSegDef& sd = kFormSegs[def.first + i];
+        BodyState& st = out[i];
+        st.q = posed ? shown->part[i].q : tr.q;
+        if (sd.parent == kFormNoParent) {
+            st.v = vel != nullptr ? vel->v : vec3{};
+            st.w = vec3{};
+            st.pos = wrap_pos(tr.pos + quat_rotate(st.q, vec3{sd.ox * body.scale.W, sd.oy * body.scale.W,
+                                                              sd.oz * body.scale.H}),
+                              kWorldExtent);
+            continue;
+        }
+        const BodyState& par = out[sd.parent];
+        const PartJoint pj = form_part_joint(body.form, body.scale, i);
+        const vec3 toJoint = quat_rotate(par.q, pj.inParent);
+        const vec3 toPart = quat_rotate(st.q, pj.inPart) * -1.0f;
+        const float pitch = (driven ? drive->rate.pitch[i] : 0.0f) +
+                            (sd.partRole == FormRole::Support ? seg_side(sd) * swing : 0.0f);
+        const float yaw = driven ? drive->rate.yaw[i] : 0.0f;
+        // Место — по суставам, а не из показа: показ отстаёт на тик и мог быть собран в другом росте
+        st.pos = wrap_pos(par.pos + toJoint + toPart, kWorldExtent);
+        st.w = par.w + quat_rotate(par.q, vec3{0.0f, 0.0f, yaw}) + quat_rotate(st.q, vec3{0.0f, pitch, 0.0f});
+        st.v = par.v + cross(par.w, toJoint) + cross(st.w, toPart);
+    }
+}
+
 Entity spawn_form_segments(Registry& reg, LayerId layer, const FormBodyRow& body,
-                           std::span<const BodyState* const> at, Entity root,
-                           const BodyFrame& rest) {
+                           std::span<const BodyState* const> at, Entity root) {
     const FormDef& def = form_def(body.form);
     const bool dying = root != entt::null;
-    if (dying && (!reg.valid(root) || !reg.all_of<Transform>(root))) return entt::null;
-    const vec3 rootPos = dying ? reg.get<const Transform>(root).pos : vec3{};
-    const Velocity* rootVel = dying ? reg.try_get<const Velocity>(root) : nullptr;
-    const vec3 vel0 = rootVel != nullptr ? rootVel->v : vec3{};
-    if (dying) reg.remove<BodyParts>(root);
+    BodyState live[kMaxFormSegs];
+    const BodyState* of[kMaxFormSegs];
+    if (dying) {
+        if (!reg.valid(root) || !reg.all_of<Transform>(root)) return entt::null;
+        live_states(reg, root, body, live);
+        for (std::uint16_t i = 0; i < def.count; ++i) of[i] = &live[i];
+        at = std::span<const BodyState* const>(of, def.count);
+        reg.remove<BodyParts>(root);
+    }
 
     const Appearance look =
         appearance_of(body.sex, body.age, body.faction, body.lookSeed, body.silhouette,
@@ -358,19 +384,15 @@ Entity spawn_form_segments(Registry& reg, LayerId layer, const FormBodyRow& body
                        kSilhouettes[look.silhouette].planForm == body.form &&
                        kSilhouettes[look.silhouette].segCount == def.count;
 
-    PartPose pose[kMaxFormSegs];
-    form_rest_pose(body.form, body.scale, rest, rootPos, pose);
-
     Entity made[kMaxFormSegs];
     for (Entity& m : made) m = entt::null;
     std::uint32_t n = 0;
     for (std::uint16_t i = 0; i < def.count; ++i) {
-        if (!dying && (i >= at.size() || at[i] == nullptr)) continue;
+        if (i >= at.size() || at[i] == nullptr) continue;
         const FormSegDef& sd = kFormSegs[def.first + i];
         const bool top = i == body.top;
-        // Верх встаёт на место живого тела, а не на смещение своего сегмента: на нём сумка и обыск
-        const BodyState st =
-            dying ? BodyState{top ? rootPos : pose[i].pos, pose[i].q, vel0, vec3{}} : *at[i];
+        const BodyState& st = *at[i];
+        const vec3 half = part_half(sd, body.scale);
         const Entity e = dying && top ? root : reg.create();
         made[i] = e;
         ++n;
@@ -385,15 +407,15 @@ Entity spawn_form_segments(Registry& reg, LayerId layer, const FormBodyRow& body
         reg.emplace_or_replace<DynamicBodyTag>(e);
         reg.emplace_or_replace<BodySegment>(
             e, BodySegment{body.scale, body.kg, body.form, static_cast<std::uint8_t>(i), 0u});
-        reg.emplace_or_replace<AABB>(e, AABB{pose[i].half});
+        reg.emplace_or_replace<AABB>(e, AABB{half});
         const float hardness = static_cast<float>(material_hardness(sd.matId));
         const float restitution = restitution_from_hardness(hardness);
         const float friction = friction_from_hardness(hardness);
         const float kg = body.kg * sd.massFrac;
         if (sd.prim == FormPrim::Sphere)
-            rigid_attach_sphere(reg, e, pose[i].half.x, kg, restitution, friction);
+            rigid_attach_sphere(reg, e, half.x, kg, restitution, friction);
         else
-            rigid_attach_box(reg, e, pose[i].half, kg, restitution, friction);
+            rigid_attach_box(reg, e, half, kg, restitution, friction);
         reg.get<RigidBody>(e).w = st.w;
 
         if (sd.parent == kFormNoParent || made[sd.parent] == entt::null) continue;
