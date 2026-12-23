@@ -185,7 +185,6 @@ void refresh_console_ctx(ConsoleShellCtx& ctx) {
     ctx.consoleCtx.godWanted = &ctx.godWanted;
     ctx.consoleCtx.instances = &ctx.itemInstances;
     ctx.consoleCtx.streamer = &ctx.streamer;
-    ctx.consoleCtx.macro = &ctx.macroSim;
 }
 
 void exec_shell_command(ConsoleShellCtx& ctx, const char* line) {

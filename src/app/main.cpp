@@ -922,7 +922,6 @@ int main(int argc, char** argv) {
         .streamer = streamer,
         .nav = nav,
         .bus = bus,
-        .macroSim = macroSim,
         .noiseField = noiseField,
         .doors = doors,
         .floorRooms = floorRooms,

@@ -830,7 +830,6 @@ void step_world_clock(Core& c) {
     (void)t.chron.plan_step(now);
     if (!calendar_macro_border(prev, t.passport.tick)) return;
     t.stats = t.sim.step_world(t.pool, t.passport.tick, t.params);
-    macro_probe_print(t.pool, t.sim);
     (void)c.streamer.embody_arrivals(c.floor.stack, t.registry, c.floor.reg, t.pool,
                                      c.floor.rooms, c.floor.number, now);
 }

@@ -1,9 +1,7 @@
 #include "game/macro_sim.h"
 
 #include <algorithm>
-#include <cinttypes>
 #include <cmath>
-#include <cstdio>
 #include <cstring>
 #include <limits>
 #include <type_traits>
@@ -700,115 +698,6 @@ bool MacroSim::raise(NpcPool& pool, FloorColumn& floors, const std::uint8_t* byt
     stats_.year = static_cast<std::uint32_t>(calendar_year(worldTick_));
     stats_.target = latchedTarget_;
     return true;
-}
-
-MacroDemographics macro_collect_demographics(const NpcPool& pool,
-                                             const MacroSim& sim) {
-    MacroDemographics d{};
-    d.calendar = sim.calendar();
-    d.totalSlots = pool.count();
-    d.reserveRemaining = pool.reserve_remaining();
-    d.target = sim.latched_target();
-    d.cumBirths = sim.cum_births();
-    d.cumDeaths = sim.cum_deaths();
-    d.cumOldAgeDeaths = sim.cum_old_age_deaths();
-    d.cumAccidentDeaths = sim.cum_accident_deaths();
-    d.cumMarriages = sim.cum_marriages();
-    d.cumLevelUps = sim.cum_level_ups();
-
-    std::uint64_t ageSum = 0;
-    std::uint64_t levelSum = 0;
-    std::int64_t accountSum = 0;
-
-    const std::uint32_t n = pool.count();
-    for (NpcId id = 0; id < n; ++id) {
-        if (!pool.alive(id)) continue;
-        ++d.living;
-        if (pool.embodied(id)) ++d.embodied;
-
-        const std::uint32_t age = static_cast<std::uint32_t>(pool.age(id));
-        ageSum += age;
-        if (age > d.maxAgeSeen) d.maxAgeSeen = age;
-        if (age < kAdultAge) ++d.children;
-        else if (age < 55u) ++d.adults;
-        else ++d.elders;
-
-        const RpgStats& rs = pool.rpg(id);
-        levelSum += rs.level;
-        if (rs.level > d.maxLevel) d.maxLevel = rs.level;
-        d.totalPerks += perks_taken(rs);
-        accountSum += pool.account(id);
-
-        if (const auto* row = pool.relations_if_present(id)) {
-            bool hasLiveSpouse = false;
-            for (const Relationship& r : *row) {
-                if (r.target == kInvalidNpc) continue;
-                if (r.kind == RelKind::Spouse && pool.alive(r.target))
-                    hasLiveSpouse = true;
-                else if (r.kind == RelKind::Parent)
-                    ++d.parentLinks;
-                else if (r.kind == RelKind::Child)
-                    ++d.childLinks;
-            }
-            if (hasLiveSpouse) ++d.married;
-        }
-    }
-
-    d.families = d.married / 2u;
-    if (d.living > 0u) {
-        const float inv = 1.0f / static_cast<float>(d.living);
-        d.avgAge = static_cast<float>(ageSum) * inv;
-        d.avgLevel = static_cast<float>(levelSum) * inv;
-        d.avgAccountRub = static_cast<float>(accountSum) * inv;
-    }
-
-    d.elapsedYears = static_cast<float>(sim.elapsed_year_units()) /
-                     static_cast<float>(kMacroAgeUnitsPerYear);
-    if (d.elapsedYears > 0.0f && d.living > 0u) {
-        const float norm = 1000.0f / (static_cast<float>(d.living) * d.elapsedYears);
-        d.birthRatePer1kYear = static_cast<float>(d.cumBirths) * norm;
-        d.deathRatePer1kYear = static_cast<float>(d.cumDeaths) * norm;
-    }
-    return d;
-}
-
-std::size_t macro_format_summary(const MacroDemographics& d, char* out,
-                                 std::size_t cap) {
-    if (out == nullptr || cap == 0u) return 0u;
-    const int w = std::snprintf(
-        out, cap,
-        "[macro] cal=Y%" PRIu32 " S%02" PRIu32 "/%" PRIu32 " C%" PRIu32 "/%" PRIu32
-        " step=%" PRIu32 "/%" PRIu64 " | "
-        "pop=%" PRIu32 "/%" PRIu32 " (ch=%" PRIu32 " ad=%" PRIu32 " el=%" PRIu32
-        " avg_age=%.1f emb=%" PRIu32 ") | "
-        "fam=%" PRIu32 " married=%" PRIu32 " links=%" PRIu32 "/%" PRIu32 " | "
-        "rpg=lv%.2f(max%" PRIu32 ") perks=%" PRIu32 " acc=%.0f | "
-        "yr=%.2f rate/1k/yr=+%.1f/-%.1f (b=%" PRIu64 " d=%" PRIu64
-        " old=%" PRIu64 " acc=%" PRIu64 " m=%" PRIu64 " lvup=%" PRIu64 ")",
-        d.calendar.year,
-        static_cast<std::uint32_t>(d.calendar.shiftInYear), kShiftsPerYear,
-        static_cast<std::uint32_t>(d.calendar.cycleInYear), kCyclesPerYear,
-        static_cast<std::uint32_t>(d.calendar.stepInYear), kMacroStepsPerYear,
-        d.living, d.target, d.children, d.adults, d.elders, d.avgAge,
-        d.embodied,
-        d.families, d.married, d.parentLinks, d.childLinks,
-        d.avgLevel, d.maxLevel, d.totalPerks, d.avgAccountRub,
-        d.elapsedYears, d.birthRatePer1kYear, d.deathRatePer1kYear,
-        d.cumBirths, d.cumDeaths, d.cumOldAgeDeaths, d.cumAccidentDeaths,
-        d.cumMarriages, d.cumLevelUps);
-    if (w < 0) {
-        out[0] = '\0';
-        return 0u;
-    }
-    return static_cast<std::size_t>(w) < cap ? static_cast<std::size_t>(w)
-                                             : cap - 1u;
-}
-
-void macro_probe_print(const NpcPool& pool, const MacroSim& sim) {
-    const MacroDemographics d = macro_collect_demographics(pool, sim);
-    char buf[512] = {};
-    (void)macro_format_summary(d, buf, sizeof(buf));
-    std::printf("%s\n", buf);
 }
 
 }

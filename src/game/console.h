@@ -19,7 +19,6 @@ class FloorStreamer;
 struct FastTravelState;
 struct ItemInstances;
 struct CondView;
-class MacroSim;
 
 enum class ConsoleRequest : std::uint32_t {
     Menu,
@@ -64,8 +63,6 @@ struct ConsoleContext {
     bool* godWanted = nullptr;
 
     ItemInstances* instances = nullptr;
-
-    const MacroSim* macro = nullptr;
 
     int requestFloor = kNoRequest;
 

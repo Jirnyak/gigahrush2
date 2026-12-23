@@ -77,7 +77,6 @@ KNOWN_CONSOLE_VERBS = frozenset({
     "look",
     "effect",
     "npc",
-    "macro",
     "lift_time",
     "materials",
     "spawn",

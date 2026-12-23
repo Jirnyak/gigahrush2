@@ -42,7 +42,6 @@ class FloorStreamer;
 struct Focus;
 struct ItemInstances;
 class KeybindTable;
-class MacroSim;
 struct NoiseField;
 class RebakeScheduler;
 struct Deed;
@@ -75,7 +74,6 @@ struct ConsoleShellCtx {
     game::FloorStreamer& streamer;
     game::RebakeScheduler& nav;
     game::EventBus& bus;
-    game::MacroSim& macroSim;
     game::NoiseField& noiseField;
     game::Doors& doors;
     game::FloorRooms& floorRooms;

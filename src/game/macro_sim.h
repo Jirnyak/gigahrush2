@@ -63,37 +63,6 @@ struct MacroStats {
     std::uint32_t accidentDeaths = 0;
 };
 
-struct MacroDemographics {
-    WorldCalendar calendar{};
-    std::uint32_t living = 0;
-    std::uint32_t totalSlots = 0;
-    std::uint32_t embodied = 0;
-    std::uint32_t reserveRemaining = 0;
-    std::uint32_t target = 0;
-    std::uint32_t children = 0;
-    std::uint32_t adults = 0;
-    std::uint32_t elders = 0;
-    std::uint32_t maxAgeSeen = 0;
-    float avgAge = 0.0f;
-    float avgLevel = 0.0f;
-    float avgAccountRub = 0.0f;
-    std::uint32_t maxLevel = 0;
-    std::uint32_t totalPerks = 0;
-    std::uint32_t married = 0;
-    std::uint32_t families = 0;
-    std::uint32_t parentLinks = 0;
-    std::uint32_t childLinks = 0;
-    std::uint64_t cumBirths = 0;
-    std::uint64_t cumDeaths = 0;
-    std::uint64_t cumOldAgeDeaths = 0;
-    std::uint64_t cumAccidentDeaths = 0;
-    std::uint64_t cumMarriages = 0;
-    std::uint64_t cumLevelUps = 0;
-    float elapsedYears = 0.0f;
-    float birthRatePer1kYear = 0.0f;
-    float deathRatePer1kYear = 0.0f;
-};
-
 class MacroSim {
 public:
     void init();
@@ -102,22 +71,6 @@ public:
 
     void dump(const NpcPool& pool, const FloorColumn& floors, std::vector<std::uint8_t>& out) const;
     bool raise(NpcPool& pool, FloorColumn& floors, const std::uint8_t* bytes, std::size_t n);
-
-    const MacroStats& stats() const { return stats_; }
-    std::uint64_t tick() const { return tick_; }
-    std::uint64_t world_clock() const { return worldTick_; }
-    WorldCalendar calendar() const { return calendar_at(worldTick_); }
-    std::uint64_t day_tenths() const { return dayTenths_; }
-    double day() const { return static_cast<double>(dayTenths_) * 0.1; }
-
-    std::uint64_t cum_births() const { return cumBirths_; }
-    std::uint64_t cum_deaths() const { return cumDeaths_; }
-    std::uint64_t cum_old_age_deaths() const { return cumOldAgeDeaths_; }
-    std::uint64_t cum_accident_deaths() const { return cumAccidentDeaths_; }
-    std::uint64_t cum_marriages() const { return cumMarriages_; }
-    std::uint64_t cum_level_ups() const { return cumLevelUps_; }
-    std::uint64_t elapsed_year_units() const { return elapsedYearUnits_; }
-    std::uint32_t latched_target() const { return latchedTarget_; }
 
 private:
     friend struct MacroStep;
@@ -156,14 +109,6 @@ private:
 
     MacroStats stats_;
 };
-
-MacroDemographics macro_collect_demographics(const NpcPool& pool,
-                                             const MacroSim& sim);
-
-std::size_t macro_format_summary(const MacroDemographics& d, char* out,
-                                 std::size_t cap);
-
-void macro_probe_print(const NpcPool& pool, const MacroSim& sim);
 
 }
 

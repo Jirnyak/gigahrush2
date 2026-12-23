@@ -13,7 +13,6 @@
 #include "game/encumbrance.h"
 #include "game/effect.h"
 #include "game/elevator.h"
-#include "game/macro_sim.h"
 #include "game/needs.h"
 #include "game/needs_step.h"
 #include "game/faction.h"
@@ -1735,47 +1734,6 @@ std::uint32_t complete_npc(const ConsoleContext&, int argIndex, const char* pref
     return n;
 }
 
-bool cmd_macro(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
-               std::size_t cap) {
-    if (argc >= 2) {
-        std::uint64_t t = 0;
-        if (!parse_u64(argv[1], t)) {
-            put(out, cap, "usage: macro [sim_tick]");
-            return false;
-        }
-        const WorldCalendar cal = calendar_at(t);
-        if (out && cap)
-            std::snprintf(out, cap,
-                          "macro: t=%" PRIu64 " yr=%" PRIu32 " shift=%" PRIu64 "(%" PRIu32
-                          "/%" PRIu32 ") cyc=%" PRIu64 "(%" PRIu32 "/%" PRIu32
-                          ") step=%" PRIu64 " day=%.1f",
-                          cal.simTick, cal.year, cal.shift,
-                          static_cast<std::uint32_t>(cal.shiftInYear), kShiftsPerYear,
-                          cal.cycle, static_cast<std::uint32_t>(cal.cycleInYear), kCyclesPerYear,
-                          cal.macroStep,
-                          static_cast<double>(calendar_day_tenths(t)) * 0.1);
-        return true;
-    }
-    if (ctx.macro != nullptr && ctx.pool != nullptr) {
-        const MacroDemographics d = macro_collect_demographics(*ctx.pool, *ctx.macro);
-        (void)macro_format_summary(d, out, cap);
-        return true;
-    }
-    const std::uint64_t t = ctx.macro != nullptr ? ctx.macro->world_clock() : ctx.tick;
-    const WorldCalendar cal = calendar_at(t);
-    if (out && cap)
-        std::snprintf(out, cap,
-                      "macro: t=%" PRIu64 " yr=%" PRIu32 " shift=%" PRIu64 "(%" PRIu32
-                      "/%" PRIu32 ") cyc=%" PRIu64 "(%" PRIu32 "/%" PRIu32
-                      ") step=%" PRIu64 " day=%.1f (sim %s)",
-                      cal.simTick, cal.year, cal.shift,
-                      static_cast<std::uint32_t>(cal.shiftInYear), kShiftsPerYear,
-                      cal.cycle, static_cast<std::uint32_t>(cal.cycleInYear), kCyclesPerYear,
-                      cal.macroStep, static_cast<double>(calendar_day_tenths(t)) * 0.1,
-                      ctx.macro != nullptr ? "wired" : "unwired");
-    return true;
-}
-
 bool cmd_lift_time(ConsoleContext&, int argc, const char* const* argv, char* out,
                    std::size_t cap) {
     int from = 0;
@@ -2040,9 +1998,6 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"npc", "npc <faction>",
                    "seed one resident of a faction on this floor, a cell ahead",
                    cmd_npc, complete_npc});
-    ok &= con.add({"macro", "macro [sim_tick]",
-                   "print WorldCalendar and MacroSim demographics summary",
-                   cmd_macro, nullptr});
     ok &= con.add({"lift_time", "lift_time <from> <to>",
                    "print elevator ride duration in ms and sim ticks between floors",
                    cmd_lift_time, complete_lift_time});
