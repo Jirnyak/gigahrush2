@@ -62,7 +62,7 @@ void set_cell_axis(CabinCell& c, int axis, std::uint8_t val) {
 
 }
 
-std::uint32_t elevator_ride_ms(int fromFloor, int toFloor) {
+std::uint32_t elevator_ride_ticks(int fromFloor, int toFloor) {
     if (fromFloor == toFloor) return 0u;
     const int lo = fromFloor < toFloor ? fromFloor : toFloor;
     const int hi = fromFloor < toFloor ? toFloor : fromFloor;
@@ -72,11 +72,7 @@ std::uint32_t elevator_ride_ms(int fromFloor, int toFloor) {
         if (num == fromFloor) continue;
         if (num >= lo && num <= hi) total += kFloorRideMs[i];
     }
-    return total;
-}
-
-std::uint32_t elevator_ride_ticks(int fromFloor, int toFloor) {
-    return ms_to_ticks(elevator_ride_ms(fromFloor, toFloor));
+    return ms_to_ticks(total);
 }
 
 static bool in_cabin(const vec3& pos, const CabinCell& cabin) {

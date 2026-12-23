@@ -105,10 +105,6 @@ NeedsFloat needs_unpack(const Needs& n);
 // иначе слив за тик меньше кванта застревает в неподвижной точке (см. NeedsBar::assign)
 void needs_pack(Needs& n, const NeedsFloat& v, std::uint32_t salt = 0);
 
-// Полосы по номеру (0..4 = food/water/sleep/pee/poo) — для консоли и оверлеев
-float needs_band(const Needs& n, int band);
-void needs_set_band(Needs& n, int band, float v);
-
 Needs needs_row_for(NpcPool& pool, NpcId id);
 
 void needs_new_trip(NpcPool& pool, NpcId id);

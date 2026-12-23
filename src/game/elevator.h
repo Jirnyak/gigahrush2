@@ -28,7 +28,6 @@ struct RideResult {
     bool moved = false;
 };
 
-std::uint32_t elevator_ride_ms(int fromFloor, int toFloor);
 std::uint32_t elevator_ride_ticks(int fromFloor, int toFloor);
 
 struct CabinCargo {

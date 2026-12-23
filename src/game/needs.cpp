@@ -70,28 +70,6 @@ void needs_pack(Needs& n, const NeedsFloat& v, std::uint32_t salt) {
     n.seeded = v.seeded;
 }
 
-float needs_band(const Needs& n, int band) {
-    switch (band) {
-        case 0: return n.food;
-        case 1: return n.water;
-        case 2: return n.sleep;
-        case 3: return n.pee;
-        case 4: return n.poo;
-        default: return 0.0f;
-    }
-}
-
-void needs_set_band(Needs& n, int band, float v) {
-    switch (band) {
-        case 0: n.food = clamp_need(v); break;
-        case 1: n.water = clamp_need(v); break;
-        case 2: n.sleep = clamp_need(v); break;
-        case 3: n.pee = clamp_need(v); break;
-        case 4: n.poo = clamp_need(v); break;
-        default: break;
-    }
-}
-
 static Needs needs_roll(std::uint32_t seed) {
     NeedsFloat v;
     v.seeded = 1;
