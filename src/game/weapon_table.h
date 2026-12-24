@@ -19,13 +19,11 @@ struct MeleeDef {
     std::uint16_t lengthMm;
     // 4  seconds * 1000
     std::uint16_t cooldownMs;
-    // 6  0 = never wears (fists, and a few others)
+    // 6  0 = never wears
     std::uint16_t durability;
-    // 8  0 = use reach alone
-    std::uint16_t hitRadiusMm;
     ActionId action;
 };
-static_assert(sizeof(MeleeDef) == 12);
+static_assert(sizeof(MeleeDef) == 10);
 static_assert(std::is_trivially_copyable_v<MeleeDef>);
 
 extern const std::array<MeleeDef, kMeleeCount> kMeleeTable;
