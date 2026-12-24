@@ -1389,14 +1389,14 @@ Blow body_blow(const MobDef& row, int socket, const Inventory* inv, const Equipp
     if (cell >= 0)
         if (const MeleeDef* m = melee_for_item(inv->slots[cell].item))
             return Blow{m->action, proj_speed_mps(m->speedDmps),
-                        static_cast<float>(m->reachMm) * 0.001f + kMeleeReachSlack, m->cooldownMs,
+                        static_cast<float>(row.reachMm + m->lengthMm) * 0.001f, m->cooldownMs,
                         cell};
     // гнездо без своего действия бьёт тем же касанием вида: у человека обе руки — один замах
     const ActionId own = row.acts[socket] != kNoMobAct ? row.acts[socket]
                                                        : mob_act(row, ActDelivery::Contact);
     if (own == kNoMobAct || kActionDelivery[own] != ActDelivery::Contact || row.strikeDmps == 0)
         return Blow{};
-    return Blow{own, proj_speed_mps(row.strikeDmps), static_cast<float>(row.meleeReachMm) * 0.001f,
+    return Blow{own, proj_speed_mps(row.strikeDmps), static_cast<float>(row.reachMm) * 0.001f,
                 row.attackCdMs, -1};
 }
 

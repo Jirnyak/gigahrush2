@@ -174,12 +174,9 @@ void exec_shell_command(ConsoleShellCtx& ctx, const char* line) {
 void step_focus_pick(ConsoleShellCtx& ctx) {
     if (ctx.reg.valid(ctx.player) && ctx.activeLayer != kInvalidLayer) {
         const Frame sight = game::body_sight(ctx.reg, ctx.player);
-        const auto* nrF = ctx.reg.try_get<game::NpcRef>(ctx.player);
-        const float reachF = game::body_reach(
-            nrF != nullptr && ctx.pool.valid(nrF->id) ? ctx.pool.height_mm(nrF->id) : std::uint16_t{0});
         ctx.focus = game::focus_pick(ctx.reg, ctx.stack.layer(ctx.activeLayer),
-                                     ctx.activeLayer, sight.pos, frame_fwd(sight), reachF,
-                                     ctx.player);
+                                     ctx.activeLayer, sight.pos, frame_fwd(sight),
+                                     game::body_reach(ctx.reg, ctx.player), ctx.player);
     } else {
         ctx.focus = game::Focus{};
     }

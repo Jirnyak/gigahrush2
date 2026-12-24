@@ -778,16 +778,16 @@ void draw_item_ttx(const ItemSlot& s, const game::Inventory& ownInv,
                                spd, fuse);
         }
     } else if (const game::MeleeDef* m = game::melee_for_item(id)) {
-        const double reach = static_cast<double>(m->reachMm) * 0.001;
+        const double len = static_cast<double>(m->lengthMm) * 0.001;
         const double cdSec = static_cast<double>(m->cooldownMs) * 0.001;
         const float sv = game::proj_speed_mps(m->speedDmps);
         const unsigned hp = static_cast<unsigned>(
             game::hp_of_energy(0.5f * static_cast<float>(d.massG) * 0.001f * sv * sv));
         if (compact)
-            ImGui::TextColored(crt::kText, "Урон: %u | Дальн.: %.1f м", hp, reach);
+            ImGui::TextColored(crt::kText, "Урон: %u | Длина: %.2f м", hp, len);
         else
-            ImGui::TextColored(crt::kText, "Урон: %u | Дальн.: %.1f м | Замах: %.2f с", hp,
-                               reach, cdSec);
+            ImGui::TextColored(crt::kText, "Урон: %u | Длина: %.2f м | Замах: %.2f с", hp,
+                               len, cdSec);
     }
 
     const game::VerbId verb = game::serve_item_verb(id);

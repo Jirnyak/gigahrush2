@@ -321,8 +321,8 @@ std::uint32_t lay_things(const PutCall& c, PropId id, std::uint32_t want, Born&&
                 }
     };
     if (c.where == Where::Ahead) {
-        // ближнее к «2 м прямо» первым: вещь должна встать в досягаемости взаимодействия и в кадре
-        constexpr float kAheadM[] = {2.0f, 2.5f, 1.5f, 3.0f, 3.5f};
+        // от ближнего к дальнему: вещь должна встать в досягаемости руки, а рука меряется от глаза
+        constexpr float kAheadM[] = {1.0f, 1.5f, 2.0f, 2.5f, 3.0f, 3.5f};
         constexpr int kSideSteps = 11;
         constexpr float kSideStepM = 2.0f * kVoxelSize;
         for (const float d : kAheadM)

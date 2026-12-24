@@ -6,55 +6,55 @@ namespace giga::game {
 
 const std::array<MeleeDef, kMeleeCount> kMeleeTable = {{
     // [0] axe
-    MeleeDef{ 383, 1650, 680, 95, 420, 3 },
+    MeleeDef{ 383, 650, 680, 95, 420, 3 },
     // [1] bayonet
-    MeleeDef{ 503, 1350, 300, 85, 300, 3 },
+    MeleeDef{ 503, 350, 300, 85, 300, 3 },
     // [2] brass_knuckles
-    MeleeDef{ 400, 1050, 250, 110, 300, 3 },
+    MeleeDef{ 400, 50, 250, 110, 300, 3 },
     // [3] chain
-    MeleeDef{ 236, 2100, 540, 95, 600, 3 },
+    MeleeDef{ 236, 1100, 540, 95, 600, 3 },
     // [4] chainsaw
-    MeleeDef{ 126, 1550, 220, 42, 380, 3 },
+    MeleeDef{ 126, 550, 220, 42, 380, 3 },
     // [5] crowbar
-    MeleeDef{ 253, 1750, 660, 150, 380, 3 },
+    MeleeDef{ 253, 750, 660, 150, 380, 3 },
     // [6] entrenching_spade
-    MeleeDef{ 268, 1600, 460, 125, 460, 3 },
+    MeleeDef{ 268, 600, 460, 125, 460, 3 },
     // [7] fire_hook
-    MeleeDef{ 216, 2450, 620, 105, 560, 3 },
+    MeleeDef{ 216, 1450, 620, 105, 560, 3 },
     // [8] hammer
-    MeleeDef{ 298, 1350, 380, 95, 320, 3 },
+    MeleeDef{ 298, 350, 380, 95, 320, 3 },
     // [9] knife
-    MeleeDef{ 438, 1100, 220, 60, 280, 3 },
+    MeleeDef{ 438, 100, 220, 60, 280, 3 },
     // [10] liquidator_axe
-    MeleeDef{ 341, 1850, 820, 145, 460, 3 },
+    MeleeDef{ 341, 850, 820, 145, 460, 3 },
     // [11] liquidator_rake
-    MeleeDef{ 227, 2350, 560, 100, 720, 3 },
+    MeleeDef{ 227, 1350, 560, 100, 720, 3 },
     // [12] metal_chair
-    MeleeDef{ 174, 1700, 720, 28, 540, 3 },
+    MeleeDef{ 174, 700, 720, 28, 540, 3 },
     // [13] rake_bayonet
-    MeleeDef{ 346, 2250, 480, 85, 640, 3 },
+    MeleeDef{ 346, 1250, 480, 85, 640, 3 },
     // [14] rebar
-    MeleeDef{ 253, 1850, 560, 115, 420, 3 },
+    MeleeDef{ 253, 850, 560, 115, 420, 3 },
     // [15] rubber_club
-    MeleeDef{ 293, 1450, 360, 135, 380, 3 },
+    MeleeDef{ 293, 450, 360, 135, 380, 3 },
     // [16] rusty_rake
-    MeleeDef{ 195, 2150, 580, 50, 680, 3 },
+    MeleeDef{ 195, 1150, 580, 50, 680, 3 },
     // [17] shock_baton
-    MeleeDef{ 267, 1500, 380, 100, 380, 3 },
+    MeleeDef{ 267, 500, 380, 100, 380, 3 },
     // [18] sledgehammer
-    MeleeDef{ 247, 1950, 1100, 120, 520, 3 },
+    MeleeDef{ 247, 950, 1100, 120, 520, 3 },
     // [19] tracked_zhernov
-    MeleeDef{ 206, 1900, 1550, 55, 620, 3 },
+    MeleeDef{ 206, 900, 1550, 55, 620, 3 },
     // [20] wrench
-    MeleeDef{ 270, 1400, 400, 140, 320, 3 },
+    MeleeDef{ 270, 400, 400, 140, 320, 3 },
     // [21] pipe_wrench
-    MeleeDef{ 220, 1700, 580, 155, 380, 3 },
+    MeleeDef{ 220, 700, 580, 155, 380, 3 },
     // [22] sharpened_file
-    MeleeDef{ 418, 1150, 240, 65, 280, 3 },
+    MeleeDef{ 418, 150, 240, 65, 280, 3 },
     // [23] heavy_bolt_cutter
-    MeleeDef{ 222, 1750, 740, 125, 340, 3 },
+    MeleeDef{ 222, 750, 740, 125, 340, 3 },
     // [24] welding_slag_hammer
-    MeleeDef{ 289, 1400, 400, 120, 320, 3 },
+    MeleeDef{ 289, 400, 400, 120, 320, 3 },
 }};
 
 // Index by ItemId; 255 means the item is not a melee weapon.

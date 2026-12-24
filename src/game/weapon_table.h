@@ -15,8 +15,8 @@ namespace giga::game {
 struct MeleeDef {
     // 0  скорость удара, дм/с: масса — у вещи или руки
     std::uint16_t speedDmps;
-    // 2  м * 1000 (мм)
-    std::uint16_t reachMm;
+    // 2  длина вещи, м * 1000 (мм): удар достаёт на руку вида плюс её
+    std::uint16_t lengthMm;
     // 4  seconds * 1000
     std::uint16_t cooldownMs;
     // 6  0 = never wears (fists, and a few others)

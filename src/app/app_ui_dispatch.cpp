@@ -1036,7 +1036,7 @@ void draw_teller_modal(GameUiDispatchCtx& ctx) {
         const float dx = wrap_delta_f(pp.x, tp.x, kWorldExtent);
         const float dy = wrap_delta_f(pp.y, tp.y, kWorldExtent);
         const float dz = wrap_delta_f(pp.z, tp.z, kWorldExtent);
-        const float reach = game::body_reach(ctx.pool.height_mm(nrb->id)) + 1.0f;
+        const float reach = game::body_reach(ctx.reg, ctx.player) + 1.0f;
         tellerValid = dx * dx + dy * dy + dz * dz <= reach * reach;
     }
     if (!tellerValid) {
@@ -1232,9 +1232,7 @@ void draw_conversation_modal(GameUiDispatchCtx& ctx) {
         const float dx = wrap_delta_f(pp.x, np.x, kWorldExtent);
         const float dy = wrap_delta_f(pp.y, np.y, kWorldExtent);
         const float dz = wrap_delta_f(pp.z, np.z, kWorldExtent);
-        const auto* convNr = ctx.reg.try_get<const game::NpcRef>(ctx.player);
-        const float reach =
-            game::body_reach(convNr ? ctx.pool.height_mm(convNr->id) : 0) + 1.0f;
+        const float reach = game::body_reach(ctx.reg, ctx.player) + 1.0f;
         convValid = dx * dx + dy * dy + dz * dz <= reach * reach;
     }
     if (!convValid) {

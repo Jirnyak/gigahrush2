@@ -443,19 +443,8 @@ void claim_acted(Core& c, Entity e, NpcId id, Claim& claim) {
                           ? static_cast<Entity>(act.object.id)
                           : Entity{entt::null};
     if (act.object.kind == ObjectKind::Interactor) {
-        const GravityFrame gf = steer_frame_of(&w.gravity());
-        const AABB* box = f.reg.try_get<const AABB>(e);
-        const vec3 half = box != nullptr ? box->half : vec3{};
-        // рука тела — от его роста: у записи он свой, у тела без записи — рост мотора в миллиметрах
-        const Motor* legs = f.reg.try_get<const Motor>(e);
-        const float boxMm = legs != nullptr && legs->stroke > 0.0f
-                                ? 1000.0f * legs->stroke
-                                : 2000.0f * vec_axis(half, gf.axis);
-        const std::uint16_t tall = id != kInvalidNpc && pool.valid(id)
-                                       ? pool.height_mm(id)
-                                       : static_cast<std::uint16_t>(boxMm + 0.5f);
         if (!interactor_in_reach(f.reg, w, f.layer, at, body_sight(f.reg, e).pos,
-                                 body_reach(tall)))
+                                 body_reach(f.reg, e)))
             no = DeedRefusal::Far;
         else if (!cond_eval({.view = &c.condView,
                              .self = {e},

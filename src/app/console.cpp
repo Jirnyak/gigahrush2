@@ -366,7 +366,6 @@ bool cmd_carry(ConsoleContext& ctx, int argc, const char* const* argv,
         if (out && cap) put(out, cap, "carry: обе руки заняты");
         return false;
     }
-    // Дотянуться на 2.5 м — та же дистанция, что у обычной интеракции.
     const Entity taken =
         carry_nearest_body(*ctx.ecs, ctx.player, gf, 2.5f, freeHands,
                            body_carry_force(*ctx.ecs, ctx.player, ctx.tick));

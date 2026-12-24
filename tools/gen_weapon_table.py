@@ -85,7 +85,7 @@ def main():
             "    MeleeDef{ %d, %d, %d, %d, %d, %d }," % (
                 i, name,
                 fixed(r, "speed_mps", 10, 10, 65535),  # дм/с, единица proj_speed.h
-                fixed(r, "range_m", 1000, 100, 8000),
+                fixed(r, "length_m", 1000, 0, 8000),
                 fixed(r, "cooldown_s", 1000, 50, 10000),
                 fixed(r, "durability", 1, 0, 65534),
                 fixed(r, "hit_radius", 1000, 0, 65535),

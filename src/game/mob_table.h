@@ -43,8 +43,8 @@ struct MobDef {
     std::uint16_t speedMmps;
     // 10  seconds * 1000, 240..3800
     std::uint16_t attackCdMs;
-    // 12  м * 1000 (мм), 2100..3100
-    std::uint16_t meleeReachMm;
+    // 12  рука вида, м * 1000 (мм): на это число тело бьёт и берёт
+    std::uint16_t reachMm;
     // 14  дм/с, proj_speed_mps; 0 = melee only
     std::uint16_t projSpeedDmps;
     // 16  м * 1000 (мм), 0 = melee only

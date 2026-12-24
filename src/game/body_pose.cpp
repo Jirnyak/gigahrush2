@@ -580,7 +580,7 @@ Frame body_sight(const Registry& reg, Entity e) {
 }
 
 // Вылет тела от центра в сторону dir: ноша касается гнезда поверхностью, а не центром
-static float body_reach(const Registry& reg, Entity e, vec3 dir) {
+static float body_extent(const Registry& reg, Entity e, vec3 dir) {
     const RigidBody& rb = reg.get<const RigidBody>(e);
     const ContactForm* cf = reg.try_get<const ContactForm>(e);
     if (cf == nullptr || cf->count == 0) return rb.radius;
@@ -639,7 +639,7 @@ Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
         const Frame socket = form_socket_frame(form, scale, node);
         const Frame grip = frame_mul(Frame{pose[node].pos, pose[node].q}, socket);
         const vec3 toHand = quat_rotate(grip.q, vec3{-1.0f, 0.0f, 0.0f});
-        local = frame_mul(socket, Frame{vec3{body_reach(reg, best, toHand), 0.0f, 0.0f},
+        local = frame_mul(socket, Frame{vec3{body_extent(reg, best, toHand), 0.0f, 0.0f},
                                         quat_normalize(quat_mul(quat_conj(grip.q), bestQ))});
     }
     anchor_attach(reg, best, carrier, node, local, forceN, reachM);

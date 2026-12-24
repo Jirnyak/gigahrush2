@@ -50,9 +50,9 @@ float body_mass_kg(const MobDef& row, std::uint16_t height_mm) {
     return static_cast<float>(row.massG) * 0.001f * k * k;
 }
 
-float body_reach(std::uint16_t height_mm) {
-    // Середина полосы 2.2-2.6 м у медианного роста: 2.4 / 1.75 = 1.37 (до центра цели вдоль луча)
-    return resolved_height_mm(height_mm) * 0.001f * 1.37f;
+float body_reach(const Registry& reg, Entity e) {
+    const MobDef* row = kind_row(reg, e);
+    return row != nullptr ? static_cast<float>(row->reachMm) * 0.001f : 0.0f;
 }
 
 float body_walk_scale(const MobDef& row, std::uint16_t height_mm, float gravityMps2) {

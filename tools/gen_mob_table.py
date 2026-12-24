@@ -170,7 +170,7 @@ def main():
             die("row %d (%s): empty name_ru — the kind has no name for the player"
                 % (i, r["id"]))
 
-        reach = fixed(r["melee_reach_m"], 1000, "melee_reach_m", i)
+        reach = fixed(r["reach_m"], 1000, "reach_m", i)
         pspd = fixed(r["proj_speed_mps"], 10, "proj_speed_mps", i)
         shot = fixed(r["shot_range_m"], 1000, "shot_range_m", i)
         minr = fixed(r["min_range_m"], 1000, "min_range_m", i)
@@ -183,7 +183,7 @@ def main():
                 die("row %d (%s): min_range_m %d >= shot_range_m %d — the shot band is empty"
                     % (i, r["id"], minr, shot))
             if not shot > reach:
-                die("row %d (%s): shot_range_m %d <= melee_reach_m %d — the kind never "
+                die("row %d (%s): shot_range_m %d <= reach_m %d — the kind never "
                     "chooses to shoot" % (i, r["id"], shot, reach))
         elif shot or minr or wind:
             die("row %d (%s): is_ranged=0 but shot_range_m/min_range_m/windup_s = %d/%d/%d "

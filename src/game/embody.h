@@ -40,7 +40,7 @@ float body_mass_kg(const MobDef& row, std::uint16_t height_mm);
 float body_walk_scale(const MobDef& row, std::uint16_t height_mm, float gravityMps2);
 
 
-float body_reach(std::uint16_t height_mm);
+float body_reach(const Registry& reg, Entity e);
 
 Entity body_put(Registry& reg, LayerId layer, const vec3& pos, MobKind kind,
                 std::uint16_t height_mm, const vec3& color);

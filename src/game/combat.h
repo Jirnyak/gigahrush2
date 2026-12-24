@@ -90,11 +90,6 @@ struct PlayerMelee {
     std::uint32_t kills = 0;
 };
 
-// луч удара идёт от глаза, а дальность строки — от края тела: без надбавки метровый кулак не вышел бы за своё тело
-// metres
-inline constexpr float kMeleeReachSlack = 0.9f;
-
-
 inline constexpr std::uint16_t kProjTtlMs = 4000;
 
 struct LandCtx {
