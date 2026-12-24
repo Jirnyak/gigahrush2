@@ -15,13 +15,11 @@ namespace giga::game {
 
 class EventBus;
 class NpcPool;
-struct FloorRooms;
 struct NoiseField;
 
 struct DealCtx {
     Registry& reg;
     NpcPool& pool;
-    const FloorRooms& rooms;
     EventBus& bus;
     NoiseField* noise = nullptr;
     LayerId layer = kInvalidLayer;

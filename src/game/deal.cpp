@@ -14,7 +14,6 @@
 #include "game/noise.h"
 #include "game/npc_pool.h"
 #include "game/npc_ref.h"
-#include "game/room.h"
 #include "game/room_supply.h"
 
 namespace giga::game {
@@ -82,13 +81,9 @@ ObjectRef owner_of(const DealCtx& c, Entity at, const Holder& from) {
 }
 
 inline bool foreign(const DealCtx& c, const Holder& own, const Holder& from,
-                    const ObjectRef& owner, const vec3& pos) {
+                    const ObjectRef& owner) {
     if (from.body) return true;
-    if (owner.kind != ObjectKind::None) return owner != holder_record(c, own);
-    // тело без записи не состоит ни в одной фракции: любая комната с хозяином ему чужая
-    const std::uint16_t faction =
-        own.rec != kInvalidNpc ? c.pool.faction(own.rec) : std::uint16_t{0xFFFF};
-    return room_foreign(c.rooms, room_at_pos(c.rooms, pos), faction);
+    return owner.kind != ObjectKind::None && owner != holder_record(c, own);
 }
 
 DeedRefusal take(const DealCtx& c, Entity e, const Holder& own, const Deed& deed) {
@@ -119,7 +114,7 @@ DeedRefusal take(const DealCtx& c, Entity e, const Holder& own, const Deed& deed
         lying != nullptr || (!from.body && container_lock(c.reg, at) == kNoCond);
     const vec3 pos = c.reg.get<const Transform>(at).pos;
     const ObjectRef owner = owner_of(c, at, from);
-    const bool rob = foreign(c, own, from, owner, pos);
+    const bool rob = foreign(c, own, from, owner);
 
     std::uint32_t left = deed.amount == 0 ? ~std::uint32_t{0} : deed.amount;
     std::uint32_t moved = 0;

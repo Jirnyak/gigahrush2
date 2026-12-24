@@ -469,7 +469,7 @@ void claim_acted(Core& c, Entity e, NpcId id, Claim& claim) {
              : fills
                  ? fill(f.reg, pool, e, id, act, tick_of(c))
              : deals
-                 ? deal(DealCtx{f.reg, pool, f.rooms, f.bus, &f.noise, f.layer, tick_of(c)}, e,
+                 ? deal(DealCtx{f.reg, pool, f.bus, &f.noise, f.layer, tick_of(c)}, e,
                         act)
                  : switch_use(w, f.reg, f.doors, f.layer, at, act.amount != 0, f.doorDirty,
                               &f.noise,
