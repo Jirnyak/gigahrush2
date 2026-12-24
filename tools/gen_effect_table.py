@@ -5,7 +5,7 @@
 (`Quantity@src/game/quantity.h`), операция (`EffectOp`), значение со знаком
 (баф и дебаф — одна строка) и срок. Тот же договор, что у остальных генераторов:
 CSV — правда, сгенерированный заголовок коммитится, неизвестное имя — отказ,
-`source_rules` сверяет число строк с kEffectCount.
+дрейф ловит `tables_fresh`.
 
 Величины и операции не копируются сюда списком: генератор читает перечисления
 `Quantity` и `EffectOp` из quantity.h — имя в CSV есть перечислитель в нижнем
@@ -93,7 +93,7 @@ def main():
     if len(rows) > 0xFFFE:
         die("%d rows: EffectId is u16 and 0xFFFF is kNoEffect" % len(rows))
 
-    defs, ids, names, seen = [], [], [], set()
+    defs, ids, seen = [], [], set()
     timed = []
     for i, r in enumerate(rows):
         eid = (r["id"] or "").strip()
@@ -102,8 +102,7 @@ def main():
         if eid in seen:
             die("row %d: duplicate id %r" % (i, eid))
         seen.add(eid)
-        name = (r["name"] or "").strip()
-        if not name:
+        if not (r["name"] or "").strip():
             die("%s: empty name" % eid)
         op_name = (r["op"] or "").strip()
         if op_name not in ops:
@@ -176,7 +175,6 @@ def main():
                     % (q_cpp, ops[op_name], value, dur_ticks, when_cpp, eid,
                        (": " + note) if note else ""))
         ids.append("    %s," % cpp_string(eid))
-        names.append("    %s," % cpp_string(name))
         if dur_ticks > 0:
             timed.append(len(ids) - 1)
 
@@ -220,9 +218,6 @@ def main():
         fh.write("\n}};\n\n")
         fh.write("inline constexpr std::array<const char*, kEffectCount> kEffectIds = {{\n")
         fh.write("\n".join(ids))
-        fh.write("\n}};\n\n")
-        fh.write("inline constexpr std::array<const char*, kEffectCount> kEffectNames = {{\n")
-        fh.write("\n".join(names))
         fh.write("\n}};\n\n")
         fh.write("inline constexpr std::size_t kTimedEffectCount = %d;\n" % len(timed))
         fh.write("inline constexpr std::uint8_t kNoTimedSlot = 0xFF;\n\n")

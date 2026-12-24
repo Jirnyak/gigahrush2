@@ -569,6 +569,7 @@ add_custom_command(
         ${CMAKE_SOURCE_DIR}/shaders/verlet_sim.comp
         -o ${_giga_spv_dir}/verlet_sim.comp.spv
     DEPENDS ${CMAKE_SOURCE_DIR}/shaders/verlet_sim.comp
+        ${CMAKE_SOURCE_DIR}/shaders/material_surface.glsl
     COMMENT "glslc verlet_sim.comp -> verlet_sim.comp.spv")
 list(APPEND _giga_spv_files ${_giga_spv_dir}/verlet_sim.comp.spv)
 

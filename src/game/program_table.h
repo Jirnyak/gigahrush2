@@ -61,13 +61,6 @@ inline constexpr std::array<std::uint8_t, kProgramCount> kProgramRow = {{
     1,  // valve_balance_tight
 }};
 
-inline constexpr std::array<const char*, kProgramModuleCount> kProgramModuleIds = {{
-    "dice",
-    "tape_decrypt",
-    "signal_tuner",
-    "valve_balance",
-}};
-
 inline constexpr std::array<std::uint8_t, kProgramModuleCount> kProgramLeave = {{
     3,  // dice
     5,  // tape_decrypt

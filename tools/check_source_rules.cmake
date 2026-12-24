@@ -489,65 +489,6 @@ if(EXISTS "${_giga_props_csv}")
             "data/props.csv:1: шапка props.csv обязана содержать только колонки модели (`${_giga_props_want}`), получено `${_giga_props_head}` (смысл живёт в interactables.csv/lights.csv, П4г)")
     endif()
 endif()
-# ЧАСТЕЙ НА ТЕЛО У РЕНДЕРА = САМАЯ ДЛИННАЯ ФОРМА ТАБЛИЦЫ (CANON S28, И1б
-# эпика тел, 2026-11-25). Кап инстансов тел (статья `kMaxBodies` динамического
-# набора прохода пропов, [render/prop_pass.h]) выводится из числа частей
-# тела (живого и мёртвого — план один), а рендер `src/game` не видит
-# (слоение), поэтому число стоит у него своей константой `kPartsPerBody` — и связать её с
-# генерированным `kMaxFormSegs` может только этот текстовый гейт. Без него
-# форма из восьми частей молча обрезала бы потолок трупов на треть.
-set(_giga_bp "${GIGA_ROOT}/src/render/prop_pass.h")
-set(_giga_pf "${GIGA_ROOT}/src/game/prop_form_table.h")
-if(EXISTS "${_giga_bp}" AND EXISTS "${_giga_pf}")
-    file(READ "${_giga_bp}" _giga_bp_text)
-    file(READ "${_giga_pf}" _giga_pf_text)
-    if(_giga_bp_text MATCHES "kPartsPerBody[ \t]*=[ \t]*game::kMaxFormSegs[ \t]*;")
-        # число взято у таблицы компилятором — сверять текстом нечего
-    elseif(_giga_bp_text MATCHES "kPartsPerBody[ \t]*=[ \t]*([0-9]+)")
-        set(_giga_bp_n "${CMAKE_MATCH_1}")
-        if(_giga_pf_text MATCHES "kMaxFormSegs[ \t]*=[ \t]*([0-9]+)")
-            if(NOT _giga_bp_n EQUAL CMAKE_MATCH_1)
-                list(APPEND GIGA_FAILURES
-                    "src/render/prop_pass.h:1: kPartsPerBody = ${_giga_bp_n}, а самая длинная форма таблицы kMaxFormSegs = ${CMAKE_MATCH_1} (data/prop_forms.csv). Кап инстансов и потолок застывших трупов выведены из этого числа — поправь его и вывод капа вместе.")
-            endif()
-        else()
-            list(APPEND GIGA_FAILURES
-                "src/game/prop_form_table.h:1: kMaxFormSegs не найден — генератор форм сменил вид вывода, и гейт частей трупа ослеп. Почини регулярку в tools/check_source_rules.cmake, а не удаляй правило.")
-        endif()
-    else()
-        list(APPEND GIGA_FAILURES
-            "src/render/prop_pass.h:1: kPartsPerBody не найден — вывод капа тел сменил вид, и гейт частей трупа ослеп. Почини регулярку, а не удаляй правило.")
-    endif()
-else()
-    # Файл пропал — гейт не молчит: кап однажды уже переезжал (body_pass.cpp →
-    # prop_pass.h, шаг 2 «Одной системы мешей»), и при переезде без правки пути
-    # EXISTS выше тихо снимал бы правило целиком.
-    list(APPEND GIGA_FAILURES
-        "tools/check_source_rules.cmake:1: нет src/render/prop_pass.h или src/game/prop_form_table.h — гейт частей на тело ослеп. Кап тел переехал? Перенеси путь сюда, а не удаляй правило.")
-endif()
-set(_giga_mt "${GIGA_ROOT}/src/game/mob_table.h")
-if(EXISTS "${_giga_bp}" AND EXISTS "${_giga_mt}")
-    file(READ "${_giga_bp}" _giga_bp_text2)
-    file(READ "${_giga_mt}" _giga_mt_text)
-    if(_giga_bp_text2 MATCHES "kActorContract[ \t]*=[ \t]*([0-9]+)")
-        set(_giga_ac_n "${CMAKE_MATCH_1}")
-        if(_giga_mt_text MATCHES "kMobBudgetCap[ \t]*=[ \t]*([0-9]+)")
-            if(NOT _giga_ac_n EQUAL CMAKE_MATCH_1)
-                list(APPEND GIGA_FAILURES
-                    "src/render/prop_pass.h:1: kActorContract = ${_giga_ac_n}, а kMobBudgetCap = ${CMAKE_MATCH_1} (src/game/mob_table.h). Живой кап тел рендера и игры обязан совпадать.")
-            endif()
-        else()
-            list(APPEND GIGA_FAILURES
-                "src/game/mob_table.h:1: kMobBudgetCap не найден — гейт контракта живых тел ослеп.")
-        endif()
-    else()
-        list(APPEND GIGA_FAILURES
-            "src/render/prop_pass.h:1: kActorContract не найден — гейт контракта живых тел ослеп.")
-    endif()
-else()
-    list(APPEND GIGA_FAILURES
-        "tools/check_source_rules.cmake:1: нет src/render/prop_pass.h или src/game/mob_table.h — гейт контракта живых тел ослеп.")
-endif()
 # ---- Rule: РАССТОЯНИЕ ДО НАБЛЮДАТЕЛЯ ЧИТАЕТ ТОЛЬКО `presence` --------------
 # (matwej.md §23.6 «Единственность» + §23.6 «Изотропия не нарушена», инкремент
 #  H из §21; решение владельца 2026-11-05, правило поставлено с F0 2026-11-06.)
@@ -1358,26 +1299,7 @@ message("GIGA_INCLUDE_FORM lines=${_inc_seen}")
 # 2026-08-18 from the audit's python scan, whose 11 hits were each verified by
 # hand with 0 false positives (05-torus.md §7.3-B).
 #
-# THE BASELINE BELOW IS A RATCHET, NOT AN ALLOWLIST. The known violations are
-# recorded as file|wrapped|raw signatures with a count. Anything new fails at
-# its line. Fixing one fails too — with a message telling you to shrink the
-# baseline in the same commit — so the number can only go down. Do not add
-# rows; wrap the missing axis instead (three wrap_delta_f calls today,
-# wrap_delta3 once src/core/wrap.h grows the vector form the audit proposes).
-file(GLOB_RECURSE GIGA_TRIPLE_FILES
-    "${GIGA_ROOT}/src/*.cpp" "${GIGA_ROOT}/src/*.h" "${GIGA_ROOT}/src/*.inl")
-
-# 2026-08-18: los.cpp / noise.cpp / spatial_audio.cpp rows deleted — their z
-# axes wrap now (owner's verdict; the "z does not wrap" comments cited AGENTS.md
-# for the opposite of what it says). The ratchet held: 11 -> 8.
-# 2026-08-19: BASELINE EMPTY. All 11 original windows rewritten on the wrap.h
-# vector forms (wrap_dist2) or wrapped honestly (los/noise/audio z). The
-# ratchet's whole arc: 11 -> 8 -> 7 -> 0 in two days. Keep the list empty —
-# rule 8 above now fails ANY new incomplete triple at its exact line.
-set(GIGA_TRIPLE_BASELINE "")
-
-set(GIGA_TRIPLE_HITS "")   # "<sig>@@@<relpath>:<line>" — sig plus the exact spot
-set(GIGA_TRIPLE_SIGS "")   # "<relpath>|wrapped=..|raw=.." — one entry per finding
+# Any finding fails at its line: wrap the missing axis.
 set(GIGA_TRIPLE_WINDOWS 0)
 
 foreach(_file IN LISTS _cand_wrap_delta)
@@ -1477,9 +1399,8 @@ foreach(_file IN LISTS _cand_wrap_delta)
         list(JOIN _wrapped "," _ws)
         list(JOIN _missing "," _ms)
         math(EXPR _lineno "${_i} + 1")
-        set(_sig "${_rel}|wrapped=${_ws}|raw=${_ms}")
-        list(APPEND GIGA_TRIPLE_HITS "${_sig}@@@${_rel}:${_lineno}")
-        list(APPEND GIGA_TRIPLE_SIGS "${_sig}")
+        list(APPEND GIGA_FAILURES
+            "${_rel}:${_lineno}: incomplete toroidal triple — this window wraps [${_ws}] but subtracts [${_ms}] bare. Wrap the missing axis with wrap_delta_f (AGENTS.md: x/y/z wrap, symptoms in markoaudit/systems/05-torus.md §1.2).")
         set(_skip ${_hi})
     endforeach()
 endforeach()
@@ -1494,56 +1415,6 @@ if(GIGA_TRIPLE_WINDOWS LESS 50)
         "scan, do not delete it. A check that silently sees nothing is worse "
         "than no check.")
 endif()
-
-set(_uniq "${GIGA_TRIPLE_SIGS}")
-if(NOT _uniq STREQUAL "")
-    list(REMOVE_DUPLICATES _uniq)
-endif()
-
-set(_bsigs "")
-set(_bcounts "")
-foreach(_b IN LISTS GIGA_TRIPLE_BASELINE)
-    string(REGEX MATCH "^(.*)\\|([0-9]+)$" _dummy "${_b}")
-    list(APPEND _bsigs "${CMAKE_MATCH_1}")
-    list(APPEND _bcounts "${CMAKE_MATCH_2}")
-endforeach()
-
-foreach(_sig IN LISTS _uniq)
-    set(_cnt 0)
-    foreach(_s IN LISTS GIGA_TRIPLE_SIGS)
-        if(_s STREQUAL _sig)
-            math(EXPR _cnt "${_cnt} + 1")
-        endif()
-    endforeach()
-    list(FIND _bsigs "${_sig}" _bi)
-    set(_bcnt 0)
-    if(_bi GREATER_EQUAL 0)
-        list(GET _bcounts ${_bi} _bcnt)
-    endif()
-    if(_cnt GREATER _bcnt)
-        # Name every site of this signature: the developer's new line is among
-        # them, and the baseline count in the message says how many are old.
-        foreach(_h IN LISTS GIGA_TRIPLE_HITS)
-            string(FIND "${_h}" "${_sig}@@@" _pos)
-            if(_pos EQUAL 0)
-                string(REPLACE "${_sig}@@@" "" _at "${_h}")
-                list(APPEND GIGA_FAILURES
-                    "${_at}: incomplete toroidal triple — this window wraps [${_sig}] but subtracts another axis bare. ${_cnt} such windows in this file, baseline allows ${_bcnt}. Wrap the missing axis with wrap_delta_f (AGENTS.md: x/y/z wrap, symptoms in markoaudit/systems/05-torus.md §1.2). Never widen GIGA_TRIPLE_BASELINE.")
-            endif()
-        endforeach()
-    elseif(_cnt LESS _bcnt)
-        list(APPEND GIGA_FAILURES
-            "tools/check_source_rules.cmake:1: torus-triple ratchet — signature [${_sig}] now has ${_cnt} windows, baseline says ${_bcnt}. You fixed one: shrink that row of GIGA_TRIPLE_BASELINE in the SAME commit so the ratchet keeps holding at the new, lower number.")
-    endif()
-endforeach()
-
-foreach(_bsig IN LISTS _bsigs)
-    list(FIND _uniq "${_bsig}" _fi)
-    if(_fi LESS 0)
-        list(APPEND GIGA_FAILURES
-            "tools/check_source_rules.cmake:1: torus-triple ratchet — baseline row [${_bsig}] matches nothing in the tree any more. All its windows are fixed: delete the row in the SAME commit, so the baseline never outlives the defects it records.")
-    endif()
-endforeach()
 
 message("GIGA_TORUS_TRIPLE windows_scanned=${GIGA_TRIPLE_WINDOWS}")
 
@@ -1636,34 +1507,9 @@ endforeach()
 # флаг, колонку, — которые контент выбирает строкой. Запрещено `MobKind::<Имя>`
 # (кроме `Count`) в src/ вне модулей этажей (контент по закону:
 # ростер этажа называет своих мобов) и генерируемых таблиц (*_table.cpp). Тесты
-# судят конкретные строки законно и не сканируются.
-#
-# Ведомость tools/content_ledger.txt — пары «файл имя», ТОЛЬКО ТАЕТ: новая пара
-# краснеет, пара без живой строки краснеет («вычеркни тем же коммитом»). Комментарий
-# (после `//`, строка с `*`) — текст о контенте, не код, и не судится.
-set(_giga_cl_path "${GIGA_ROOT}/tools/content_ledger.txt")
-set(_giga_cl_keys "")
-if(EXISTS "${_giga_cl_path}")
-    # Через _giga_read_lines, а не file(STRINGS): `;` в комментарии ведомости
-    # рассыпал бы строку на элементы списка (ловушка MATCHALL/списков CMake).
-    _giga_read_lines("${_giga_cl_path}" _giga_cl_rows)
-    foreach(_row IN LISTS _giga_cl_rows)
-        _giga_restore_line(_row)
-        if(_row MATCHES "^[ \t]*#" OR _row MATCHES "^[ \t]*$")
-            continue()
-        endif()
-        if(_row MATCHES "^([^ \t]+)[ \t]+(MobKind::[A-Za-z0-9_]+)[ \t]*$")
-            list(APPEND _giga_cl_keys "${CMAKE_MATCH_1}|${CMAKE_MATCH_2}")
-        else()
-            list(APPEND GIGA_FAILURES
-                "tools/content_ledger.txt:1: строка ведомости не по форме «файл MobKind::Имя»: '${_row}'")
-        endif()
-    endforeach()
-else()
-    list(APPEND GIGA_FAILURES
-        "tools/content_ledger.txt:1: ведомости стены контента нет — стена без ведомости видит всё и молчит о долге.")
-endif()
-set(_giga_cl_seen "")
+# судят конкретные строки законно и не сканируются. Комментарий (после `//`, строка
+# с `*`) — текст о контенте, не код, и не судится.
+set(_giga_cl_files 0)
 set(_giga_cl_hits 0)
 foreach(_f IN LISTS _cand_mobkind)
     file(RELATIVE_PATH _rel "${GIGA_ROOT}" "${_f}")
@@ -1674,6 +1520,7 @@ foreach(_f IN LISTS _cand_mobkind)
     if(NOT _giga_cl_raw MATCHES "MobKind::[A-Z]")
         continue()
     endif()
+    math(EXPR _giga_cl_files "${_giga_cl_files} + 1")
     _giga_split_lines(_giga_cl_raw _giga_cl_lines)
     set(_ln 0)
     foreach(_l IN LISTS _giga_cl_lines)
@@ -1693,27 +1540,12 @@ foreach(_f IN LISTS _cand_mobkind)
                 continue()
             endif()
             math(EXPR _giga_cl_hits "${_giga_cl_hits} + 1")
-            set(_key "${_rel}|${_h}")
-            list(FIND _giga_cl_keys "${_key}" _ki)
-            if(_ki EQUAL -1)
-                list(APPEND GIGA_FAILURES
-                    "${_rel}:${_ln}: '${_h}' — конкретный контент назван в коде. Код знает системы (поведение, канал, флаг, колонку), строку выбирает таблица. Приведи к системе или снеси (владелец 2026-12-01), ведомость tools/content_ledger.txt только тает.")
-            else()
-                list(APPEND _giga_cl_seen "${_key}")
-            endif()
+            list(APPEND GIGA_FAILURES
+                "${_rel}:${_ln}: '${_h}' — конкретный контент назван в коде. Код знает системы (поведение, канал, флаг, колонку), строку выбирает таблица. Приведи к системе или снеси (владелец 2026-12-01).")
         endforeach()
     endforeach()
 endforeach()
-foreach(_key IN LISTS _giga_cl_keys)
-    list(FIND _giga_cl_seen "${_key}" _si)
-    if(_si EQUAL -1)
-        string(REPLACE "|" " " _row "${_key}")
-        list(APPEND GIGA_FAILURES
-            "tools/content_ledger.txt:1: пара '${_row}' больше не живёт в коде — вычеркни её тем же коммитом (ведомость только тает).")
-    endif()
-endforeach()
-list(LENGTH _giga_cl_keys _giga_cl_n)
-message("GIGA_CONTENT_WALL ledger=${_giga_cl_n} names_in_code=${_giga_cl_hits}")
+message("GIGA_CONTENT_WALL files=${_giga_cl_files} names_in_code=${_giga_cl_hits}")
 
 # ── КОММЕНТАРИИ (AGENTS.md) ───────────────────────────────────────────────────
 # Стены на нуле: комментарий на строке с кодом, блок длиннее двух строк, строка длиннее

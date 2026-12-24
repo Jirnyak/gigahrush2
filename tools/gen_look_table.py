@@ -26,7 +26,6 @@ alife-записи; выбор — строками данных («кто чт�
 """
 import csv
 import os
-import re
 import sys
 
 import look_rows

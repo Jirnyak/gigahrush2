@@ -19,7 +19,6 @@ namespace giga::game {
 using DialogueId = std::uint16_t;
 inline constexpr DialogueId kNoDialogue = 0xFFFFu;
 inline constexpr std::size_t kDialogueCount = 293;
-inline constexpr std::size_t kDialogueNodeRows = 1588;
 inline constexpr std::size_t kDialogueAnswerCount = 359;
 inline constexpr std::size_t kDialogueEntryCount = 1;
 inline constexpr std::size_t kDialogueAnyOf = 2;

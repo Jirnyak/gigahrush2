@@ -249,29 +249,15 @@ def main():
         flags_raw = ((r.get("flags") or "").strip() or
                      ((sc.get("flags") or "").strip() if sc is not None else ""))
 
-        if when_name:
-            if when_name not in cond_ids:
-                die("line %d: unknown condition %r (not in data/conditions.csv)"
-                    % (line_no, when_name))
-            when_id = cond_ids[when_name]
-        else:
-            when_id = 0xFFFF
-
-        if verb_name:
-            if verb_name not in verb_ids:
-                die("line %d: unknown on_verb %r (not in data/verbs.csv)"
-                    % (line_no, verb_name))
-            verb_id = verb_ids[verb_name]
-        else:
-            verb_id = 0xFF
-
-        if after_name:
-            if after_name not in verb_ids:
-                die("line %d: unknown after_verb %r (not in data/verbs.csv)"
-                    % (line_no, after_name))
-            after_id = verb_ids[after_name]
-        else:
-            after_id = 0xFF
+        if when_name and when_name not in cond_ids:
+            die("line %d: unknown condition %r (not in data/conditions.csv)"
+                % (line_no, when_name))
+        if verb_name and verb_name not in verb_ids:
+            die("line %d: unknown on_verb %r (not in data/verbs.csv)"
+                % (line_no, verb_name))
+        if after_name and after_name not in verb_ids:
+            die("line %d: unknown after_verb %r (not in data/verbs.csv)"
+                % (line_no, after_name))
 
         if prio_raw:
             if not prio_raw.isdigit() or int(prio_raw) > 3:
@@ -285,22 +271,18 @@ def main():
         if sit == "HIDE" and (flags & FLAG_BITS["Loud"]) != 0:
             die("line %d: HIDE line must not carry Loud flag" % line_no)
 
-        is_cond = 0 if (when_id != 0xFFFF or verb_id != 0xFF) else 1
+        is_cond = 0 if (when_name or verb_name) else 1
         slot = ANY_SLOT if fac == "ANY" else FACTIONS.index(fac)
-        parsed.append((SITUATIONS.index(sit), slot, is_cond, -prio, text, sit,
-                       fac, when_id, verb_id, after_id, prio, flags))
+        parsed.append((SITUATIONS.index(sit), slot, is_cond, -prio, text, sit, fac))
 
     parsed.sort(key=lambda t: (t[0], t[1], t[2], t[3]))
 
     buckets = {}
-    cond_counts = {}
-    for idx, (si, slot, is_cond, _negp, _text, _sit, _fac, _wi, _vi, _ai, _pr, _fl) in enumerate(parsed):
+    for idx, (si, slot, _is_cond, _negp, _text, _sit, _fac) in enumerate(parsed):
         b = buckets.setdefault((si, slot), [idx, 0])
         b[1] += 1
         if idx < b[0]:
             b[0] = idx
-        if is_cond == 0:
-            cond_counts[(si, slot)] = cond_counts.get((si, slot), 0) + 1
 
     # The gate that makes "no speaker is ever mute" a property of the data.
     for si, sit in enumerate(SITUATIONS):
@@ -310,7 +292,7 @@ def main():
                 % sit)
 
     text_rows = []
-    for si, slot, _is_cond, _negp, text, sit, fac, wi, vi, ai, pr, fl in parsed:
+    for _si, _slot, _is_cond, _negp, text, sit, fac in parsed:
         text_rows.append("    /* %-7s %-11s */ %s," % (sit, fac, cpp_string(text)))
 
     bucket_rows = []

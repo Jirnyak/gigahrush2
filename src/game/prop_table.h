@@ -7,7 +7,6 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
-#include <cstring>
 #include <type_traits>
 
 #include "core/math.h"
@@ -206,10 +205,9 @@ struct PropDef {
     std::uint16_t sizeXMm;          // 12 authored mesh size, millimetres
     std::uint16_t sizeYMm;          // 14
     std::uint16_t sizeZMm;          // 16
-    std::uint8_t  model;            // 18 строка kPropModels, kNoPropModel — примитив shape
+    std::uint8_t  model;            // 18 строка kPropModels, 0xFF — примитив shape
     std::uint8_t  pad19_;           // 19 explicit padding
 };
-inline constexpr std::uint8_t kNoPropModel = 0xFF;
 static_assert(sizeof(PropDef) == 20, "PropDef must stay a tight 20-byte row");
 static_assert(alignof(PropDef) == 4);
 static_assert(std::is_trivially_copyable_v<PropDef>);
@@ -250,17 +248,6 @@ inline const PropDef& prop_def(PropId id) {
 
 inline const char* prop_id_str(PropId id) {
     return prop_valid(id) ? kPropIds[static_cast<std::size_t>(id)] : "";
-}
-
-// O(n) string lookup for tools/console — never call in the hot tick.
-// Returns kPropCount-sized invalid sentinel when missing (check prop_valid).
-inline PropId prop_id_by_string(const char* id) {
-    if (!id || !*id) return static_cast<PropId>(kPropCount);
-    for (std::size_t i = 0; i < kPropCount; ++i) {
-        if (std::strcmp(kPropIds[i], id) == 0)
-            return static_cast<PropId>(i);
-    }
-    return static_cast<PropId>(kPropCount);
 }
 
 inline std::uint16_t prop_mesh(const PropDef& d) {

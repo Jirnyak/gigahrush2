@@ -55,50 +55,6 @@ def fixed(value, scale, field, row_idx, lo=0, hi=65535):
     return n
 
 
-def fixed_nonzero(value, scale, field, row_idx, lo=0, hi=65535):
-    """`fixed`, but a non-zero authored value may never quantize to zero.
-
-    This exists because the quantization silently DELETED a monster. `spawn_weight`
-    is stored in tenths (MobDef::spawnWeightX10), so the smallest weight the table
-    can express is 0.1. SCULPTURE was authored at 0.05 — deliberately the rarest row
-    in the catalog, below BETONOED's 0.12 — and 0.05 * 10 = 0.5, which Python 3
-    rounds half-to-EVEN, i.e. to 0. mob_spawn.cpp:162 skips any row with
-    `spawnWeightX10 == 0`, so the row cost a table slot and a name, and no floor
-    could ever roll it.
-
-    Zero stays legal: `spawn_weight == 0` is an authored opt-out of random spawning
-    (CREATOR, PSEUDOLIFT), and the generator must not second-guess it. What is
-    rejected is the ONE case that cannot be distinguished from that opt-out by
-    reading the table: the author asked for "very rare" and got "never".
-    """
-    n = fixed(value, scale, field, row_idx, lo, hi)
-    if n == 0 and (value or "").strip() not in ("", "0"):
-        die("row %d: %s = %r quantizes to 0 at scale %d, which mob_spawn.cpp reads "
-            "as 'never spawns' — indistinguishable from an authored 0. The smallest "
-            "expressible non-zero value is %s; either use it or set the cell to 0 "
-            "to mean never."
-            % (row_idx, field, value, scale, repr(1.0 / scale)))
-    return n
-
-
-def mask(value, table, cpp_enum, field, row_idx):
-    """OR together a '|'-separated token list into a C++ bitmask expression."""
-    text = (value or "").strip()
-    if not text:
-        return "0"
-    bits = []
-    for tok in text.split("|"):
-        tok = tok.strip()
-        if not tok:
-            continue
-        if tok not in table:
-            die("row %d: %s has unknown token %r" % (row_idx, field, tok))
-        bits.append("u16(%s::%s)" % (cpp_enum, table[tok])
-                    if cpp_enum == "RoomBit" else
-                    "u8(%s::%s)" % (cpp_enum, table[tok]))
-    return " | ".join(bits) if bits else "0"
-
-
 def loot_profile(r, i, profile_index):
     tok = (r.get("loot") or "").strip()
     if not tok and not (r.get("brain") or "").strip():

@@ -44,8 +44,6 @@ struct SegVariantDef {
 };
 
 inline constexpr std::uint8_t kSilhouetteCount = 15;
-// Силуэта нет — тело рисуется примитивами плана.
-inline constexpr std::uint8_t kSilhouetteNone = 0xFFu;
 
 inline constexpr SilhouetteDef kSilhouettes[kSilhouetteCount] = {
     {"resident_m", FormId::Humanoid, 'm', 5, 7, 2},  // житель-мужчина: assets/models/resident_m — 7 частей и голова head_round

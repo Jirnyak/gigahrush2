@@ -158,8 +158,7 @@ def spawn_weight(row, i):
     fractional cell, so this is a tripwire on a live hazard, not a fix.
 
     The sibling generator hit exactly this class of bug for real: mobs.csv authored
-    SCULPTURE at spawn_weight 0.05 into a tenths field and lost the row. See
-    gen_mob_table.fixed_nonzero.
+    SCULPTURE at spawn_weight 0.05 into a tenths field and lost the row.
     """
     text = (row.get("spawn_w_milli") or "").strip()
     v = num(row, "spawn_w_milli", i, 0, 65535)
@@ -204,9 +203,9 @@ def item_mass_g(row, i):
 
     Empty or zero is legal and means "not a physical object": a psi technique is a
     thing you know, not a thing in your pack, and 20 rows are exactly that. It is
-    NOT a licence for an unfilled column — the CSV carries a value on every row and
-    `source_rules` counts them — which is why the prop and mob tables, where 0 would
-    be indistinguishable from unfilled, refuse it outright.
+    NOT a licence for an unfilled column — the CSV carries a value on every row —
+    which is why the prop and mob tables, where 0 would be indistinguishable from
+    unfilled, refuse it outright.
     """
     raw = (row.get("mass_g") or "").strip()
     if not raw.isdigit():

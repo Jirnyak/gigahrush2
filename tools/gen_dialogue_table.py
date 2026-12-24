@@ -485,11 +485,10 @@ def main():
           "using DialogueId = std::uint16_t;\n"
           "inline constexpr DialogueId kNoDialogue = 0x%Xu;\n"
           "inline constexpr std::size_t kDialogueCount = %d;\n"
-          "inline constexpr std::size_t kDialogueNodeRows = %d;\n"
           "inline constexpr std::size_t kDialogueAnswerCount = %d;\n"
           "inline constexpr std::size_t kDialogueEntryCount = %d;\n"
           "inline constexpr std::size_t kDialogueAnyOf = %d;\n\n"
-          % (NO_DIALOGUE, len(order), len(node_rows), len(flat), len(entries), ANY_OF))
+          % (NO_DIALOGUE, len(order), len(flat), len(entries), ANY_OF))
         w("enum class DialogueShow : std::uint8_t { Text, Fork };\n"
           "enum class DialogueCover : std::uint8_t { %s };\n\n"
           % ", ".join(COVERS.values()))

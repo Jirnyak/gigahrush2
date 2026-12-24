@@ -740,10 +740,8 @@ struct SegVariantDef {
 };
 
 ''')
-        fh.write("inline constexpr std::uint8_t kSilhouetteCount = %d;\n"
+        fh.write("inline constexpr std::uint8_t kSilhouetteCount = %d;\n\n"
                  % len(sil_rows))
-        fh.write("// Силуэта нет — тело рисуется примитивами плана.\n"
-                 "inline constexpr std::uint8_t kSilhouetteNone = 0xFFu;\n\n")
         fh.write("inline constexpr SilhouetteDef kSilhouettes[kSilhouetteCount]"
                  " = {\n")
         for sil, form, sex, first, cnt, hseg in sil_rows:
