@@ -36,6 +36,7 @@ inline constexpr NpcId npc_handle_id(NpcHandle h) { return h & kNpcIdMask; }
 inline constexpr std::uint16_t npc_handle_gen(NpcHandle h) {
     return static_cast<std::uint16_t>((h >> kNpcPoolBits) & kNpcGenMask);
 }
+static_assert(static_cast<std::uint8_t>(kPersonKind) == 0u, "обнулённая запись — человек");
 static_assert(npc_handle(kNpcPoolSize - 1u, kInvalidGen) == kInvalidHandle,
               "kInvalidHandle must be the one packing the live counter never mints, "
               "which is what makes 0xFFF a reserved generation and not a usable one");
@@ -248,6 +249,16 @@ public:
     std::int16_t&  hp(NpcId id)      { return hp_[id]; }
     const std::int16_t& hp(NpcId id) const { return hp_[id]; }
 
+    MobKind&       body_kind(NpcId id)       { return kind_[id]; }
+    MobKind        body_kind(NpcId id) const { return kind_[id]; }
+    const MobDef& body(NpcId id) const { return mob_def(body_kind(id)); }
+    BodySheet sheet(NpcId id) {
+        return {&rpg_[id], &hp_[id], &body(id), {id, static_cast<std::uint8_t>(faction_[id])}};
+    }
+    BodySheetView sheet(NpcId id) const {
+        return {&rpg_[id], &hp_[id], &body(id), {id, static_cast<std::uint8_t>(faction_[id])}};
+    }
+
     std::uint8_t&  cx(NpcId id)      { return cx_[id]; }
     std::uint8_t&  cy(NpcId id)      { return cy_[id]; }
     std::uint8_t&  cz(NpcId id)      { return cz_[id]; }
@@ -298,6 +309,7 @@ private:
         f(p.flags_);
         f(p.faction_);
         f(p.brain_);
+        f(p.kind_);
         f(p.hp_);
         f(p.floor_);
         f(p.cx_);
@@ -362,6 +374,8 @@ private:
     NpcColumn<std::uint8_t>  flags_;
     NpcColumn<std::uint16_t> faction_;
     NpcColumn<BrainId>       brain_;
+    // строка mobs.csv: ноль — человек
+    NpcColumn<MobKind>       kind_;
     NpcColumn<std::int16_t>  hp_;
     // signed logical floor label ([floors.md])
     NpcColumn<std::int16_t>  floor_;

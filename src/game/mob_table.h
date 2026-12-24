@@ -15,6 +15,8 @@ enum class AiFlag : std::uint32_t {
     None     = 0u,
     Ranged   = 1u << 0,
     Immobile = 1u << 1,
+    // мозг даёт запись мира: без неё тело этого вида не рождается
+    Recorded = 1u << 2,
 };
 
 constexpr AiFlag operator|(AiFlag a, AiFlag b) noexcept {
@@ -90,9 +92,11 @@ struct MobDef {
     std::uint32_t perks[12];
     // груз без штрафа, граммы: он же сила мотора поз
     std::uint32_t carryG;
+    std::uint16_t runMmps;
+    std::uint16_t psi;
 };
-static_assert(sizeof(MobDef) == 116 && offsetof(MobDef, perks) == 64,
-              "MobDef: 62 байта, выравнивание маски, маска и груз");
+static_assert(sizeof(MobDef) == 120 && offsetof(MobDef, perks) == 64,
+              "MobDef: 62 байта, выравнивание маски, маска, груз, бег и пси");
 static_assert(offsetof(MobDef, massG) == 32 && offsetof(MobDef, lootProfile) == 36,
               "смещения в комментариях — правда");
 static_assert(alignof(MobDef) == 4);

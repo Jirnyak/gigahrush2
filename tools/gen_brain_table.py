@@ -217,6 +217,10 @@ def main():
     mob_brain = []
     for r in mob_rows:
         name = (r["brain"] or "").strip()
+        if not name:
+            # человек: мозг ему даёт запись мира, эту ячейку никто не спросит
+            mob_brain.append(0)
+            continue
         if name not in brain_ids:
             die("mobs.csv %r: brain %r is not an id in data/brains.csv" % (r["id"].strip(), name))
         mob_brain.append(brain_ids.index(name))

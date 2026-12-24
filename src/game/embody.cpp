@@ -4,6 +4,8 @@
 
 #include "game/appearance.h"
 #include "game/body_const.h"
+#include "game/body_kind.h"
+#include "game/body_mesh_table.h"
 #include "game/body_pose.h"
 #include "game/brain.h"
 #include "game/damage.h"
@@ -31,19 +33,21 @@ std::uint16_t resolved_height_mm(std::uint16_t stored) {
 }
 
 float body_half_height(std::uint16_t height_mm) {
-    return resolved_height_mm(height_mm) * 0.001f * 0.5f;
+    return static_cast<float>(resolved_height_mm(height_mm)) / 2000.0f;
 }
 
-vec3 body_half_of(std::uint16_t height_mm) {
-    const float scale = static_cast<float>(resolved_height_mm(height_mm)) /
-                        static_cast<float>(kDefaultHeightMm);
-    const float hw = kBodyHalfWidth * scale;
-    return vec3{hw, hw, body_half_height(height_mm)};
+static float stature(const MobDef& row, std::uint16_t height_mm) {
+    return height_mm != 0 ? static_cast<float>(height_mm) / static_cast<float>(row.heightMm) : 1.0f;
 }
 
-float body_mass_kg(std::uint16_t height_mm) {
-    const float hm = resolved_height_mm(height_mm) * 0.001f;
-    return 22.0f * hm * hm;
+vec3 body_half_of(const MobDef& row, std::uint16_t height_mm) {
+    const float hw = static_cast<float>(row.widthMm) / 2000.0f * stature(row, height_mm);
+    return vec3{hw, hw, body_half_height(height_mm != 0 ? height_mm : row.heightMm)};
+}
+
+float body_mass_kg(const MobDef& row, std::uint16_t height_mm) {
+    const float k = stature(row, height_mm);
+    return static_cast<float>(row.massG) * 0.001f * k * k;
 }
 
 float body_eye_height(std::uint16_t height_mm) {
@@ -56,41 +60,51 @@ float body_reach(std::uint16_t height_mm) {
     return resolved_height_mm(height_mm) * 0.001f * 1.37f;
 }
 
-float body_walk_scale(std::uint16_t height_mm, float gravityMps2) {
+float body_walk_scale(const MobDef& row, std::uint16_t height_mm, float gravityMps2) {
     const float g0 = length(GravityField{}.global);
     if (gravityMps2 <= 0.0f || g0 <= 0.0f) return 0.0f;
-    return std::sqrt(static_cast<float>(resolved_height_mm(height_mm)) /
-                     static_cast<float>(kDefaultHeightMm) * (gravityMps2 / g0));
+    return std::sqrt(stature(row, height_mm) * (gravityMps2 / g0));
+}
+
+Entity body_put(Registry& reg, LayerId layer, const vec3& pos, MobKind kind,
+                std::uint16_t height_mm, const vec3& color) {
+    const MobDef& row = mob_def(kind);
+    const Entity e = reg.create();
+    Transform tr;
+    tr.pos = pos;
+    tr.layer = layer;
+    reg.emplace<Transform>(e, tr);
+    reg.emplace<Velocity>(e);
+    reg.emplace<AABB>(e, AABB{body_half_of(row, height_mm)});
+    reg.emplace<Mass>(e, Mass{body_mass_kg(row, height_mm)});
+    if (!has_flag(row.aiFlags, AiFlag::Immobile))
+        reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
+    reg.emplace<Renderable>(e, Renderable{color});
+    reg.emplace<BodyPlan>(e, BodyPlan{row.silhouette < kSilhouetteCount
+                                          ? kSilhouettes[row.silhouette].planForm
+                                          : FormId::Humanoid});
+    claim_put(reg, e);
+    kind_put(reg, e, kind);
+    return e;
 }
 
 Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     if (!pool.valid(id)) return entt::null;
 
-    Entity e = reg.create();
+    const Entity e = body_put(reg, layer, embody_cell_centre(pool, id), pool.body_kind(id),
+                              pool.height_mm(id), faction_color(pool.faction(id), id));
     reg.emplace<NpcRef>(e, NpcRef{id, pool.generation(id)});
-
-    Transform tr;
-    tr.pos = embody_cell_centre(pool, id);
-    tr.layer = layer;
-    reg.emplace<Transform>(e, tr);
-    reg.emplace<Velocity>(e);
-
-    reg.emplace<AABB>(e, AABB{body_half_of(pool.height_mm(id))});
-    reg.emplace<Mass>(e, Mass{body_mass_kg(pool.height_mm(id))});
-    reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
-
     reg.emplace<Equipped>(e, pool.equipped(id));
     effect_restore(reg, e, pool.effects(id));
 
-    reg.emplace<Renderable>(e, Renderable{faction_color(pool.faction(id), id)});
-    reg.emplace<BodyPlan>(e, BodyPlan{FormId::Humanoid});
-    reg.emplace<Appearance>(e, appearance_of(pool.sex(id), pool.age(id),
-                                             pool.faction(id), pool.look(id),
-                                             kNoSilhouette, pool.hair(id)));
+    // вид со своим силуэтом пола и причёски не носит
+    const std::uint8_t silhouette = pool.body(id).silhouette;
+    reg.emplace<Appearance>(
+        e, appearance_of(silhouette < kSilhouetteCount ? SexUnset : pool.sex(id), pool.age(id),
+                         pool.faction(id), pool.look(id), silhouette, pool.hair(id)));
 
     reg.emplace<Interactable>(
         e, Interactable{Interactable::Kind::Npc, true});
-    claim_put(reg, e);
 
     pool.set_embodied(id, true);
     sync_armour(reg, pool, e);

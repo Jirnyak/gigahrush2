@@ -112,9 +112,9 @@ std::uint16_t body_ceiling(const Registry& reg, Entity e, Quantity q, std::uint6
     const BodyView* view = body_view_of(reg);
     if (view == nullptr || view->pool == nullptr) return 0;
     const BodySheetView s = body_sheet(reg, *view->pool, e);
-    const int up = s.rpg != nullptr ? levels_grown(*s.rpg, s.base) : 0;
-    return level_ceiling(q == Quantity::Hpmax ? s.base.hp : s.base.psi, up,
-                         body_quantity(reg, e, q, tick));
+    if (s.rpg == nullptr) return 0;
+    return level_ceiling(q == Quantity::Hpmax ? s.row->hp : s.row->psi,
+                         levels_grown(*s.rpg, *s.row), body_quantity(reg, e, q, tick));
 }
 
 std::uint32_t body_carry_g(const Registry& reg, Entity e, std::uint64_t tick) {
@@ -122,7 +122,7 @@ std::uint32_t body_carry_g(const Registry& reg, Entity e, std::uint64_t tick) {
     if (view == nullptr || view->pool == nullptr) return 0;
     const BodySheetView s = body_sheet(reg, *view->pool, e);
     if (s.rpg == nullptr) return 0;
-    const float g = static_cast<float>(s.base.carryG) * body_quantity(reg, e, Quantity::Carry, tick);
+    const float g = static_cast<float>(s.row->carryG) * body_quantity(reg, e, Quantity::Carry, tick);
     return g > 0.0f ? static_cast<std::uint32_t>(g + 0.5f) : 0u;
 }
 

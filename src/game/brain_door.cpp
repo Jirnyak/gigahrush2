@@ -1,3 +1,4 @@
+#include "game/body_kind.h"
 #include "game/brains/brain_window.h"
 
 #include <algorithm>
@@ -23,7 +24,6 @@
 #include "game/guide.h"
 #include "game/look.h"
 #include "game/mob_kind.h"
-#include "game/mob_ref.h"
 #include "game/mob_table.h"
 #include "game/needs.h"
 #include "game/npc_pool.h"
@@ -63,22 +63,16 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
     b.zone = zone_of_body(c.zones, cx, cy, cz);
     b.rooms = c.rooms.roomAt.empty() ? 0u : static_cast<std::uint32_t>(c.rooms.features.size());
     b.room = b.rooms != 0u ? room_at(c.rooms, cx, cy, cz) : kNoRoom;
-    const MobRef* mr = reg.try_get<const MobRef>(e);
-    if (mr != nullptr && static_cast<std::size_t>(mr->kind) < kMobKindCount) {
-        const MobDef& def = kMobTable[mr->kind];
-        b.speed = static_cast<float>(def.speedMmps) * 0.001f;
-        b.rooted = has_flag(def.aiFlags, AiFlag::Immobile);
-        b.run = b.speed;
-    } else {
-        b.speed = kWalkSpeedMps;
-        b.rooted = false;
-        b.run = kRunSpeedMps;
-    }
     const BodySheet sheet = body_sheet(c.reg, c.pool, e);
+    if (sheet.row != nullptr) {
+        b.speed = static_cast<float>(sheet.row->speedMmps) * 0.001f;
+        b.run = static_cast<float>(sheet.row->runMmps) * 0.001f;
+        b.rooted = has_flag(sheet.row->aiFlags, AiFlag::Immobile);
+    }
     if (sheet.rpg != nullptr) b.tier = sheet.rpg->level;
     std::uint16_t hpCap = body_ceiling(reg, e, Quantity::Hpmax, c.tick);
     // надбавка по условию не рана: целый, войдя в гермозону с перком, лечиться не бежит
-    if (sheet.rpg != nullptr) hpCap = std::min(hpCap, max_hp(*sheet.rpg, sheet.base));
+    if (sheet.rpg != nullptr) hpCap = std::min(hpCap, max_hp(*sheet.rpg, *sheet.row));
     b.health = sheet.hp != nullptr && hpCap != 0
                    ? clamp01(static_cast<float>(*sheet.hp) / static_cast<float>(hpCap))
                    : 1.0f;
@@ -153,9 +147,8 @@ BrainHand brain_hand(const BrainCtx& c, const BrainSelf& s, int socket) {
     BrainHand h;
     const Registry& reg = c.reg;
     if (socket < 0 || socket >= kBrainSockets) return h;
-    if (const MobRef* mr = reg.try_get<const MobRef>(s.e)) {
-        if (static_cast<std::size_t>(mr->kind) >= kMobKindCount) return h;
-        const MobDef& def = kMobTable[mr->kind];
+    if (s.id == kInvalidNpc) {
+        const MobDef& def = *kind_row(reg, s.e);
         const ActionId a = def.acts[socket];
         if (a == kNoMobAct) return h;
         const Acting* act = reg.try_get<const Acting>(s.e);
@@ -171,7 +164,7 @@ BrainHand brain_hand(const BrainCtx& c, const BrainSelf& s, int socket) {
     }
     const bool right = socket == 1;
     const Equipped* eq = reg.try_get<const Equipped>(s.e);
-    if (eq == nullptr || s.id == kInvalidNpc || socket > 1) return h;
+    if (eq == nullptr || socket > 1) return h;
     const Inventory& inv = c.pool.inventory(s.id);
     if (const int cell = equipped_index(inv, *eq, hand_slot(right)); cell >= 0) {
         h.cell = static_cast<std::uint8_t>(cell);

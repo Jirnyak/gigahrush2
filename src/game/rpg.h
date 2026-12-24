@@ -2,13 +2,14 @@
 
 #include <array>
 #include <cstdint>
+#include <iterator>
 #include <type_traits>
 #include "core/po2.h"
 #include "core/table_guard.h"
 #include "game/item_table.h"
+#include "game/mob_table.h"
 #include "game/object_ref.h"
 #include "game/perk_table.h"
-#include "game/verb_table.h"
 
 namespace giga::game {
 
@@ -81,17 +82,8 @@ PerkMask perk_free_mask();
 
 static_assert(std::is_trivially_copyable_v<RpgStats>);
 
-// числа строки вида; умолчание — человек, пока его строки нет в таблице тел
-struct BodyBase {
-    std::uint16_t hp = 100;
-    std::uint16_t psi = 100;
-    std::uint16_t killXp = kVerbXp[kVerbKill];
-    std::uint32_t carryG = 64000;
-    // маска перков строки вида: очков они не тратят
-    const std::uint32_t* perks = nullptr;
-    // уровень рождения: порог опыта, очки, потолок и цена убийства считают набранное сверх него
-    std::uint8_t level = 1;
-};
+static_assert(std::size(MobDef{}.attr) == kAttrCount && std::size(MobDef{}.perks) == kPerkWords,
+              "анкета вида и лист тела — одни и те же слова");
 
 // чья сторона: строка фракции и запись мира, если тело в ней есть
 struct BodySide {
@@ -104,19 +96,21 @@ template <class Rpg, class Hp>
 struct BodySheetOf {
     Rpg* rpg = nullptr;
     Hp* hp = nullptr;
-    BodyBase base;
+    // строка вида: основа чисел тела и уровень, с которым вид рождается
+    const MobDef* row = nullptr;
     BodySide side;
 };
 using BodySheet = BodySheetOf<RpgStats, std::int16_t>;
 using BodySheetView = BodySheetOf<const RpgStats, const std::int16_t>;
 
-inline int levels_grown(const RpgStats& r, const BodyBase& base) {
-    return r.level > base.level ? r.level - base.level : 0;
+// порог опыта, очки, потолок и цена убийства считают набранное сверх уровня рождения
+inline int levels_grown(const RpgStats& r, const MobDef& row) {
+    return r.level > row.tier ? r.level - row.tier : 0;
 }
 
-std::uint32_t perks_taken(const RpgStats& r, const BodyBase& base = {});
-std::uint32_t perk_points(const RpgStats& r, const BodyBase& base = {});
-bool take_perk(RpgStats& r, PerkId p, const PerkMask& allowed, const BodyBase& base = {});
+std::uint32_t perks_taken(const RpgStats& r, const MobDef& row);
+std::uint32_t perk_points(const RpgStats& r, const MobDef& row);
+bool take_perk(RpgStats& r, PerkId p, const PerkMask& allowed, const MobDef& row);
 
 static_assert(static_cast<std::size_t>(Quantity::Count) - static_cast<std::size_t>(Quantity::Str) ==
               kAttrCount);
@@ -141,11 +135,9 @@ float held_quantity(const RpgStats* r, const EffectMask& held, Quantity q);
 float sheet_quantity(const RpgStats& r, Quantity q);
 std::uint16_t quantity_e3(float k);
 
-std::uint32_t carry_capacity_g(float carryQ);
-
 std::uint16_t level_ceiling(std::uint16_t base, int levelsUp, float q);
-std::uint16_t max_hp(const RpgStats& r, const BodyBase& base = {});
-std::uint16_t max_psi(const RpgStats& r, const BodyBase& base = {});
+std::uint16_t max_hp(const RpgStats& r, const MobDef& row);
+std::uint16_t max_psi(const RpgStats& r, const MobDef& row);
 inline constexpr int resource_add(int now, int delta, int cap) {
     const int v = now + delta;
     if (delta < 0) return v > 0 ? v : 0;
@@ -155,7 +147,7 @@ inline constexpr int resource_add(int now, int delta, int cap) {
 static_assert(resource_add(124, 9, 100) == 124 && resource_add(124, -9, 100) == 115 &&
               resource_add(95, 9, 100) == 100 && resource_add(5, -9, 100) == 0);
 
-RpgStats random_rpg(std::uint8_t level, std::uint32_t seed);
+RpgStats random_rpg(std::uint8_t level, std::uint32_t seed, const MobDef& row);
 
 inline constexpr std::uint16_t kHeavyWeaponCooldownMs = 650;
 std::uint16_t heavy_cooldown_e3(std::uint16_t heavyE3, std::uint16_t baseCooldownMs);

@@ -59,7 +59,7 @@ inline constexpr VerbId kVerbHunt = 13;  // голод хищника
 inline constexpr VerbId kVerbHaul = 14;  // донести важнее прогулки но уступает угрозе
 inline constexpr VerbId kVerbProfit = 15;  // ценность — глагол (S12.3); шкала как у торговли
 inline constexpr VerbId kVerbStrike = 16;  // деяние S19; rel = kill/5 (пять ударов = цена убийства); patience не читается — деяние не хотят
-inline constexpr VerbId kVerbKill = 17;  // деяние S19; rel = прежний kKillRelationDelta — матрица гнётся как раньше но ТОЛЬКО при свидетеле; xp = прежний литерал xp_for_npc_kill — цена убийства человека (у монстра цена — его строка mobs.csv)
+inline constexpr VerbId kVerbKill = 17;  // деяние S19; rel = прежний kKillRelationDelta — матрица гнётся как раньше но ТОЛЬКО при свидетеле; xp = 0: цену убийства несёт строка вида жертвы — mobs.csv value
 inline constexpr VerbId kVerbRob = 18;  // деяние S19; rel = kill/2; продюсер — сделка без согласия (S14.2 при посадке)
 inline constexpr VerbId kVerbCraft = 19;  // интеракция-навес (2026-11-07): предоставляют станки/терминал; станция — сам навес с этим глаголом, рецепт называет его id; плановое дело — терпение как у work
 inline constexpr VerbId kVerbGive = 20;  // деяние: отдать вещь — объект ящик или житель, без объекта вещь ложится под ноги, адрес сумки — своя ячейка; место — ячейка своей сумки, сколько — штук, 0 — вся стопка; ответом разговора — сдача желания, цена опыта — строка quests.csv; patience не читается — деяние не хотят
@@ -394,7 +394,7 @@ inline constexpr std::uint16_t kVerbXp[kVerbCount] = {
     0,  // haul
     0,  // profit
     0,  // strike
-    10,  // kill
+    0,  // kill
     0,  // rob
     0,  // craft
     0,  // give

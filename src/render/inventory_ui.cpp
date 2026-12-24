@@ -1326,7 +1326,7 @@ void format_perk_effects_ru(const game::PerkDef& pd, char* out, std::size_t cap)
 void draw_character_sheet(InvUiState& st, const InvUiPolicy& policy, InvUiRequest& req,
                           std::uint32_t capacityG, float availH) {
     const game::RpgStats& rs = *policy.rpg;
-    const std::uint32_t perkPts = game::perk_points(rs);
+    const std::uint32_t perkPts = game::perk_points(rs, *policy.body);
     const std::uint32_t needXp =
         rs.level < game::kRpgLevelCap
             ? game::xp_for_level(static_cast<std::uint8_t>(rs.level + 1u))
@@ -1403,7 +1403,7 @@ void draw_character_sheet(InvUiState& st, const InvUiPolicy& policy, InvUiReques
 
     if (ImGui::BeginChild("##sheet_perks", ImVec2(0.0f, rightH), true)) {
         ImGui::TextColored(crt::kAmber, "ПЕРКИ (%u ВЗЯТО | ДОСТУПНО ОЧКОВ: %u)",
-                           static_cast<unsigned>(game::perks_taken(rs)),
+                           static_cast<unsigned>(game::perks_taken(rs, *policy.body)),
                            static_cast<unsigned>(perkPts));
         ImGui::Checkbox("Доступные сейчас", &st.perksOnlyAvailable);
         ImGui::SetNextItemWidth(-FLT_MIN);
@@ -1614,7 +1614,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     if (hasSheet) {
         const std::uint32_t pts =
             static_cast<std::uint32_t>(policy.rpg->attrPoints) +
-            game::perk_points(*policy.rpg);
+            game::perk_points(*policy.rpg, *policy.body);
         ImGui::Spacing();
         if (ImGui::Button(st.activeTab == 0 ? "[ РЮКЗАК ]" : "  РЮКЗАК  "))
             st.activeTab = 0;

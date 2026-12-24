@@ -10,7 +10,8 @@
 namespace giga::game {
 
 enum class MobKind : std::uint8_t {
-    Sborka = 0,
+    Human = 0,
+    Sborka,
     Tvar,
     Polzun,
     Betonnik,
@@ -80,7 +81,12 @@ enum class MobKind : std::uint8_t {
     Gnome,
     Count
 };
-inline constexpr std::size_t kMobKindCount = 68;
+inline constexpr std::size_t kMobKindCount = 69;
 static_assert(kMobKindCount == static_cast<std::size_t>(MobKind::Count));
+
+// первая строка — человек: вид тела записи, пока она не назвала другой; его рост и ширина нужны при сборке
+inline constexpr MobKind kPersonKind = static_cast<MobKind>(0);
+inline constexpr std::uint16_t kPersonHeightMm = 1800;
+inline constexpr std::uint16_t kPersonWidthMm = 800;
 
 } // namespace giga::game

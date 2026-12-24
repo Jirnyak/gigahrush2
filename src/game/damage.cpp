@@ -9,9 +9,9 @@
 #include "ecs/components.h"
 #include "game/action.h"
 #include "game/action_table.h"
+#include "game/body_kind.h"
 #include "game/body_sheet.h"
 #include "game/item_charge.h"
-#include "game/mob_ref.h"
 #include "game/noise.h"
 #include "game/npc_ref.h"
 #include "game/verb_table.h"
@@ -144,7 +144,7 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
     }
 
     if (tick != kNoTick && out.applied > 0 && source != target && reg.valid(source) &&
-        reg.any_of<NpcRef, MobRef>(source))
+        reg.all_of<BodyKind>(source))
         if (const Transform* st = reg.try_get<const Transform>(source);
             st != nullptr && vec3_finite(st->pos)) {
             NpcHandle srcHandle = kInvalidHandle;

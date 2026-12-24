@@ -29,17 +29,11 @@ class NpcPool;
 class EventBus;
 struct NoiseField;
 struct FoeMasks;
-struct MobRef;
 struct NpcRef;
 struct LightVisBake;
 struct LampTable;
 struct FloorPlace;
 
-inline constexpr float kBodySightM = 25.0f;
-inline constexpr std::uint8_t kBodyFovDeg = 45;
-inline constexpr float kBodyHearing = 1.0f;
-inline constexpr float kBodyVis = 1.0f;
-inline constexpr float kBodyDarkSight = 0.12f;
 inline constexpr float kLightHalfSat = 0.30f;
 inline constexpr float kSightCloseFloorM = 1.75f;
 
@@ -99,7 +93,7 @@ struct PerceiveTick {
 struct PerceiveBody {
     Entity e;
     vec3 pos;
-    const MobRef* mr;
+    const MobDef* row;
     BodySide side;
     vec3 eye;
     float vis;

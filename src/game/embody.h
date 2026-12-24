@@ -23,11 +23,9 @@ inline vec3 embody_cell_centre(NpcPool& pool, NpcId id) {
                 (static_cast<float>(pool.cz(id)) + 0.5f) * kEmbodyCellSize};
 }
 
-// A record shorter than this (mm) is treated as unset and embodied at a default
-// adult stature, so a zeroed reserve slot still produces a sane body.
-inline constexpr std::uint16_t kDefaultHeightMm = 1800;
+inline constexpr std::uint16_t kDefaultHeightMm = kPersonHeightMm;
 
-inline constexpr float kBodyHalfWidth = 0.4f;
+inline constexpr float kBodyHalfWidth = static_cast<float>(kPersonWidthMm) / 2000.0f;
 
 inline constexpr float kBodyWidthSub = 2.0f * kBodyHalfWidth / kVoxelSize;
 inline constexpr int kBodyClearanceSub =
@@ -38,11 +36,12 @@ static_assert(kBodyClearanceSub == 4, "derivation: ceil(0.8 m / 0.25 m) = 4");
 
 float body_half_height(std::uint16_t height_mm);
 
-vec3 body_half_of(std::uint16_t height_mm);
+// рост записи против роста строки вида: ширина и масса тела идут за ним
+vec3 body_half_of(const MobDef& row, std::uint16_t height_mm);
 
-float body_mass_kg(std::uint16_t height_mm);
+float body_mass_kg(const MobDef& row, std::uint16_t height_mm);
 
-float body_walk_scale(std::uint16_t height_mm, float gravityMps2);
+float body_walk_scale(const MobDef& row, std::uint16_t height_mm, float gravityMps2);
 
 
 // The eye height for a body of this stature (world units above Transform::pos).
@@ -50,6 +49,9 @@ float body_walk_scale(std::uint16_t height_mm, float gravityMps2);
 float body_eye_height(std::uint16_t height_mm);
 
 float body_reach(std::uint16_t height_mm);
+
+Entity body_put(Registry& reg, LayerId layer, const vec3& pos, MobKind kind,
+                std::uint16_t height_mm, const vec3& color);
 
 Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer);
 

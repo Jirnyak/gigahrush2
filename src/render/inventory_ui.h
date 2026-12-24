@@ -71,6 +71,7 @@ struct InvUiPolicy {
     // сделка подписуема (красит строку/T)
     bool dealOk = false;
     const game::RpgStats* rpg = nullptr;
+    const game::MobDef* body = nullptr;
     const float* quantity = nullptr;
     const game::PerkMask* perksAllowed = nullptr;
     std::uint16_t maxHp = 0;

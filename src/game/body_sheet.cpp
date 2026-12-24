@@ -2,7 +2,7 @@
 
 #include <type_traits>
 
-#include "game/mob_ref.h"
+#include "game/body_kind.h"
 #include "game/npc_ref.h"
 
 namespace giga::game {
@@ -12,21 +12,20 @@ namespace {
 template <class Sheet, class Reg, class Pool>
 Sheet sheet_at(Reg& reg, Pool& pool, Entity e) {
     constexpr bool kView = std::is_const_v<Reg>;
-    using Mob = std::conditional_t<kView, const MobRef, MobRef>;
+    using Mob = std::conditional_t<kView, const OwnSheet, OwnSheet>;
     Sheet s;
     if (!reg.valid(e)) return s;
     if (Mob* m = reg.template try_get<Mob>(e)) {
-        const MobDef& row = mob_def(static_cast<MobKind>(m->kind));
         s.rpg = &m->rpg;
         s.hp = &m->hp;
-        s.base = body_base(row);
-        s.side.row = row.faction;
+        s.row = kind_row(reg, e);
+        s.side.row = s.row->faction;
     } else if (const NpcRef* n = reg.template try_get<const NpcRef>(e);
                n != nullptr && pool.valid(n->id)) {
-        s.side = BodySide{n->id, static_cast<std::uint8_t>(pool.faction(n->id))};
-        if (!npc_ref_current(pool, *n) || !pool.alive(n->id)) return s;
-        s.rpg = &pool.rpg(n->id);
-        s.hp = &pool.hp(n->id);
+        s = pool.sheet(n->id);
+        if (npc_ref_current(pool, *n) && pool.alive(n->id)) return s;
+        s.rpg = nullptr;
+        s.hp = nullptr;
     }
     return s;
 }

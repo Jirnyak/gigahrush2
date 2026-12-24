@@ -1,4 +1,5 @@
 #include "game/combat.h"
+#include "game/body_kind.h"
 #include "game/hit_layer.h"
 #include <cstdio>
 
@@ -162,7 +163,7 @@ CellType thing_material(const Registry& reg, Entity e, Entity owner) {
 }
 
 bool living(const Registry& reg, Entity e) {
-    return reg.any_of<MobRef, NpcRef>(e) && !reg.all_of<Corpse>(e);
+    return reg.all_of<BodyKind>(e);
 }
 
 void forget_holdings(Registry& reg, Entity e) {
@@ -258,11 +259,7 @@ static Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity ta
     if (action >= kActionCount) return out;
     if (target != entt::null && reg.valid(target) &&
         !reg.any_of<Dead, Corpse, GodMode>(target)) {
-        const bool liveMob = reg.all_of<MobRef>(target);
-        const NpcRef* tn = reg.try_get<const NpcRef>(target);
-        const bool liveNpc =
-            tn != nullptr && npc_ref_current(pool, *tn) && pool.alive(tn->id);
-        if (liveMob || liveNpc)
+        if (body_sheet(std::as_const(reg), pool, target).hp != nullptr)
             for (const EffectId id : act_effects(action))
                 if (effect_apply(reg, target, id, c.tick)) out.effects = true;
     }
@@ -360,9 +357,9 @@ DeathCause death_cause(const Registry& reg, Entity victim, const Dead& d) {
                    ? DeathCause::Attrition
                    : DeathCause::World;
     if (!reg.valid(d.killer)) return DeathCause::Unknown;
-    if (reg.all_of<MobRef>(d.killer)) return DeathCause::Monster;
     if (d.killer == victim) return DeathCause::Human;
     if (reg.all_of<NpcRef>(d.killer)) return DeathCause::Resident;
+    if (reg.all_of<BodyKind>(d.killer)) return DeathCause::Monster;
     return DeathCause::Unknown;
 }
 
@@ -400,7 +397,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
         reg.remove<NoClip>(e);
 
         if (reg.valid(e)) {
-            if (reg.all_of<MobRef>(e)) reg.remove<MobRef>(e);
+            kind_drop(reg, e);
             if (reg.all_of<Acting>(e)) reg.remove<Acting>(e);
             reg.remove<Dead>(e);
             brain_drop(reg, e);
@@ -585,16 +582,14 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
     static thread_local std::vector<Swing> queued;
     queued.clear();
 
-    for (auto e : reg.view<const MobRef, const Transform, Acting>()) {
+    for (auto e : reg.view<const OwnSheet, const Transform, Acting>()) {
         if (reg.any_of<Dead, Corpse>(e)) continue;
         Acting& act = reg.get<Acting>(e);
 
         const Transform& tr = reg.get<const Transform>(e);
         if (tr.layer != layer) continue;
 
-        const MobRef& mr = reg.get<const MobRef>(e);
-        if (static_cast<std::size_t>(mr.kind) >= kMobKindCount) continue;
-        const MobDef& def = kMobTable[mr.kind];
+        const MobDef& def = *kind_row(reg, e);
 
         if (locked_now<ActLock>(reg, e, tick)) {
             (void)break_action(act, ActSlot::Body, kBreakLock, tick);
@@ -684,11 +679,11 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                                      255);
         if (t.landed) ++swings;
         if (t.dmg.hit) {
-            if (const MobRef* smr = reg.try_get<const MobRef>(s.mob)) {
+            if (const BodyKind* kind = reg.try_get<const BodyKind>(s.mob)) {
                 const NpcRef* tnr = reg.try_get<const NpcRef>(t.owner);
                 std::fprintf(stderr, "[mob] t=%llu %s #%u → %s #%u, урон %d, %.1f м\n",
                              static_cast<unsigned long long>(tick),
-                             mob_name(static_cast<MobKind>(smr->kind)),
+                             mob_name(static_cast<MobKind>(kind->row)),
                              static_cast<unsigned>(entt::to_integral(s.mob)),
                              tnr != nullptr ? "житель" : "тело",
                              tnr != nullptr ? static_cast<unsigned>(tnr->id)
@@ -1009,24 +1004,20 @@ static bool detonate(Registry& reg, NpcPool& pool, LevelStack& stack, LayerId la
         caught.push_back(Caught{cand, hp, woundAt, woundPart});
     };
 
-    for (auto m : reg.view<const MobRef, const Transform>()) {
-        const Transform& mt = reg.get<const Transform>(m);
-        if (mt.layer != layer) continue;
-        sweep(m, mt.pos);
-    }
-    for (auto b : reg.view<const NpcRef, const Transform>()) {
-        if (reg.all_of<MobRef>(b)) continue;
-        const Transform& bt = reg.get<const Transform>(b);
-        if (bt.layer != layer) continue;
-        sweep(b, bt.pos);
-    }
+    const auto sweep_all = [&](auto bodies) {
+        for (auto b : bodies)
+            if (const Transform& bt = reg.get<const Transform>(b); bt.layer == layer)
+                sweep(b, bt.pos);
+    };
+    sweep_all(reg.view<const BodyKind, const Transform>());
+    sweep_all(reg.view<const Corpse, const Transform>());
 
     static thread_local std::vector<Entity> caughtProps;
     caughtProps.clear();
     const std::uint32_t propSeed =
         static_cast<std::uint32_t>(tick) * 0x9e3779b9u ^ seedSalt;
     for (auto p : reg.view<const PropOf, const Transform>()) {
-        if (reg.any_of<MobRef, NpcRef, ChargeArmed>(p)) continue;
+        if (reg.all_of<ChargeArmed>(p)) continue;
         const Transform& pt = reg.get<const Transform>(p);
         if (pt.layer != layer) continue;
         const PropOf& po = reg.get<const PropOf>(p);
@@ -1344,8 +1335,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, L
     for (auto shooter : view) {
         const Transform& tr = view.get<const Transform>(shooter);
         if (tr.layer != layer) continue;
-        const Decider dec = decider_of(reg, shooter);
-        if (dec == Decider::None || reg.all_of<Dead>(shooter)) continue;
+        if (!reg.all_of<BodyKind>(shooter) || reg.all_of<Dead>(shooter)) continue;
         const NpcRef& nr = view.get<const NpcRef>(shooter);
         if (!pool.valid(nr.id)) continue;
         Inventory& inv = pool.inventory(nr.id);
@@ -1577,7 +1567,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
     (void)reg.storage<Dead>();
     const HitSinks sinks{bus, world, dirtyCells, carves, particles, noise, gravity, layer};
     std::uint32_t landed = 0;
-    auto view = reg.view<const HandTrigger, const Transform, const Look>(entt::exclude<MobRef>);
+    auto view = reg.view<const HandTrigger, const Transform, const Look>(entt::exclude<OwnSheet>);
     for (auto self : view) {
         if (view.get<const HandTrigger>(self).tick != static_cast<std::uint32_t>(tick))
             continue;
@@ -1710,10 +1700,8 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
     hits.clear();
     clearList.clear();
 
-    // Только живые тела: view по двум видам, а не по всем Transform (пропов
-    // на этаже ~10 тыс.).
     auto consider = [&](Entity e) {
-        if (reg.any_of<Dead, GodMode, Corpse>(e)) return;
+        if (reg.any_of<Dead, GodMode>(e)) return;
         const Transform& tr = reg.get<const Transform>(e);
         if (tr.layer != layer) return;
         const AABB* box = reg.try_get<const AABB>(e);
@@ -1727,9 +1715,7 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
         else if (reg.all_of<MatterExposure>(e))
             clearList.push_back(e);
     };
-    for (auto e : reg.view<const NpcRef, const Transform>()) consider(e);
-    for (auto e : reg.view<const MobRef, const Transform>(entt::exclude<NpcRef>))
-        consider(e);
+    for (auto e : reg.view<const BodyKind, const Transform>()) consider(e);
 
     for (Entity e : clearList) reg.remove<MatterExposure>(e);
 

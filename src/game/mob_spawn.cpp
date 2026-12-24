@@ -13,7 +13,6 @@
 #include "game/appearance.h"
 #include "game/body_mesh_table.h"
 #include "game/body_pose.h"
-#include "game/body_sheet.h"
 #include "game/brain.h"
 #include "game/combat.h"
 #include "game/condition_body.h"
@@ -56,17 +55,11 @@ vec3 tier_color(std::uint8_t tier, std::uint32_t jitterKey) {
     return vec3{clamp01(c.x + j), clamp01(c.y + j), clamp01(c.z + j)};
 }
 
-// деление, а не умножение на 0.0005: 600 / 2000 даёт тот же float, что литерал 0.30f
-vec3 mob_half_extents(const MobDef& def) {
-    const float halfXy = static_cast<float>(def.widthMm) / 2000.0f;
-    return vec3{halfXy, halfXy, static_cast<float>(def.heightMm) / 2000.0f};
-}
-
 MobKind mob_row_by_tier(std::uint8_t floorTier, std::uint32_t roll,
                         std::uint32_t fitWidthMm, std::uint32_t fitHeightMm) {
     return static_cast<MobKind>(row_lot(kMobKindCount, roll, [&](std::size_t i) {
         const MobDef& def = kMobTable[i];
-        return def.widthMm <= fitWidthMm &&
+        return !has_flag(def.aiFlags, AiFlag::Recorded) && def.widthMm <= fitWidthMm &&
                def.heightMm + static_cast<std::uint32_t>(kContactSkin * 1000.0f) <=
                    fitHeightMm
                    ? tier_weight(def.tier, floorTier)
@@ -105,14 +98,13 @@ vec3 place_foot(const World& world, Place at) {
     return vec3{m[0], m[1], m[2]};
 }
 
-MobRef born_sheet(MobKind kind, const MobDef& def) {
-    MobRef m{static_cast<std::uint8_t>(kind), 0, RpgStats{}};
+OwnSheet born_sheet(const MobDef& def) {
+    OwnSheet m;
     m.rpg.level = def.tier;
     std::copy_n(def.attr, kAttrCount, m.rpg.attr);
     std::copy_n(def.perks, kPerkWords, m.rpg.perks);
-    const BodyBase base = body_base(def);
-    m.hp = static_cast<std::int16_t>(max_hp(m.rpg, base));
-    m.rpg.psi = max_psi(m.rpg, base);
+    m.hp = static_cast<std::int16_t>(max_hp(m.rpg, def));
+    m.rpg.psi = max_psi(m.rpg, def);
     return m;
 }
 
@@ -120,30 +112,12 @@ MobRef born_sheet(MobKind kind, const MobDef& def) {
 Entity emplace_mob(Registry& reg, LayerId layer, MobKind kind,
                    const MobDef& def, const vec3& pos, std::uint32_t headHash,
                    std::uint64_t tick) {
-    const vec3 half = mob_half_extents(def);
-
-    Entity e = reg.create();
-    Transform tr;
-    tr.pos = pos;
-    tr.layer = layer;
-    reg.emplace<Transform>(e, tr);
-    reg.emplace<Velocity>(e);
-    reg.emplace<AABB>(e, AABB{half});
-    if (!has_flag(def.aiFlags, AiFlag::Immobile))
-        reg.emplace<GravityAffected>(e, GravityAffected{1.0f, false});
-    claim_put(reg, e);
+    const Entity e = body_put(reg, layer, pos, kind, 0, tier_color(def.tier, headHash));
     words_put(reg, e);
-    reg.emplace<Renderable>(e, Renderable{tier_color(def.tier, headHash)});
-    if (def.silhouette < kSilhouetteCount) {
-        reg.emplace<BodyPlan>(e, BodyPlan{kSilhouettes[def.silhouette].planForm});
+    if (def.silhouette < kSilhouetteCount)
         reg.emplace<Appearance>(
             e, appearance_of(SexUnset, 0u, 0u, headHash, def.silhouette));
-    } else {
-        reg.emplace<BodyPlan>(e, BodyPlan{FormId::Humanoid});
-    }
-
-    reg.emplace<Mass>(e, Mass{static_cast<float>(def.massG) * 0.001f});
-    reg.emplace<MobRef>(e, born_sheet(kind, def));
+    reg.emplace<OwnSheet>(e, born_sheet(def));
     loot_request(reg, e, headHash);
     Acting act{};
     const std::uint32_t staggerMs = headHash % (def.attackCdMs + 1u);
@@ -169,7 +143,7 @@ EmbodyCensus embody_points(Registry& reg, NpcPool* pool, const FloorRooms* rooms
             if (!pool->bag_filled(id)) loot_request(reg, e, id);
             reg.get<Transform>(e).pos = wrap_pos(
                 stand_centre(world, place_foot(world, pt.at),
-                             body_half_of(pool->height_mm(id))),
+                             body_half_of(pool->body(id), pool->height_mm(id))),
                 kWorldExtent);
             bodies.push_back(e);
             ++census.residents;
@@ -269,13 +243,14 @@ EmbodyCensus embody_points(Registry& reg, NpcPool* pool, const FloorRooms* rooms
                       : mob_row_by_tier(order.tier, hash_u32(head ^ 0x74696572u),
                                         (pt.row & 0xFFu) * atomMm,
                                         (pt.row >> 8) * atomMm);
-        if (static_cast<std::size_t>(kind) >= kMobKindCount) {
+        if (static_cast<std::size_t>(kind) >= kMobKindCount ||
+            has_flag(mob_def(kind).aiFlags, AiFlag::Recorded)) {
             ++census.unfit;
             continue;
         }
         const MobDef& def = mob_def(kind);
         const vec3 pos = wrap_pos(
-            stand_centre(world, place_foot(world, pt.at), mob_half_extents(def)),
+            stand_centre(world, place_foot(world, pt.at), body_half_of(def, 0)),
             kWorldExtent);
         bodies.push_back(emplace_mob(reg, layer, kind, def, pos, head, tick));
         ++census.mobs;

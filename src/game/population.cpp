@@ -97,7 +97,7 @@ NameRoll roll_name(std::uint8_t sex, std::uint32_t r,
     return NameRoll{firstName, lastName};
 }
 
-std::uint16_t height_for_age(std::uint8_t age, std::uint32_t jitter) {
+std::uint16_t height_for_age(const MobDef& row, std::uint8_t age, std::uint32_t jitter) {
     constexpr int kAdultAge = 18;
     constexpr int kAdultMm = 1750;
     constexpr int kNewbornMm = 500;
@@ -114,7 +114,8 @@ std::uint16_t height_for_age(std::uint8_t age, std::uint32_t jitter) {
     int mm = base + delta;
     if (mm < 300) mm = 300;
     if (mm > 2200) mm = 2200;
-    return static_cast<std::uint16_t>(mm);
+    // население меряно людьми; рост другого вида — в той же доле к росту его строки
+    return static_cast<std::uint16_t>(mm * row.heightMm / kPersonHeightMm);
 }
 
 NpcId seed_floor(NpcPool& pool, const FloorClaimRow& row, std::uint32_t seed) {
@@ -142,9 +143,10 @@ NpcId seed_floor(NpcPool& pool, const FloorClaimRow& row, std::uint32_t seed) {
         const NameRoll nm = roll_name(b.sex, r);
         b.name = nm.name;
         b.surname = nm.surname;
-        b.heightMm = height_for_age(b.age, hash_u32(r));
+        b.heightMm = height_for_age(mob_def(b.body), b.age, hash_u32(r));
         b.look = id;
-        b.sheet = random_rpg(static_cast<std::uint8_t>(1 + (r % 10u)), id);
+        b.sheet = random_rpg(static_cast<std::uint8_t>(1 + (r % 10u)), id,
+                             mob_def(b.body));
         b.faction = sample_faction(row.mix, hash_u32(r ^ 0x51ed270bu));
         b.roll = hash_u32(r ^ 0x4d4f5a47u);
         birth_record(pool, id, b);
@@ -163,6 +165,7 @@ void birth_record(NpcPool& pool, NpcId id, const RecordBirth& b) {
     pool.cz(id) = b.cz;
     pool.age(id) = b.age;
     pool.sex(id) = b.sex;
+    pool.body_kind(id) = b.body;
     pool.height_mm(id) = b.heightMm;
     pool.look(id) = b.look;
     pool.set_faction(id, b.faction);
@@ -174,8 +177,8 @@ void birth_record(NpcPool& pool, NpcId id, const RecordBirth& b) {
     RpgStats& sheet = pool.rpg(id);
     sheet = b.sheet;
     for (PerkId p = 0; p < kPerkCount; ++p)
-        if (!perk_buyable(p) && perk_in(b.gifts, p)) take_perk(sheet, p, b.gifts);
-    pool.hp(id) = static_cast<std::int16_t>(max_hp(sheet));
+        if (!perk_buyable(p) && perk_in(b.gifts, p)) take_perk(sheet, p, b.gifts, pool.body(id));
+    pool.hp(id) = static_cast<std::int16_t>(max_hp(sheet, pool.body(id)));
     pool.inventory(id) = b.bag;
     for (const ItemSlot& s : b.bag.slots)
         if (s.item != kInvalidItem && s.count > 0) pool.set_bag_filled(id);

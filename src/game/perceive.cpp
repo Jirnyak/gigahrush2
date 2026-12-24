@@ -7,6 +7,7 @@
 #include "core/rng.h"
 #include "core/wrap.h"
 #include "game/body_frame.h"
+#include "game/body_kind.h"
 #include "game/body_sheet.h"
 #include "game/damage.h"
 #include "game/effect.h"
@@ -18,7 +19,6 @@
 #include "game/look.h"
 #include "game/loot.h"
 #include "game/mob_kind.h"
-#include "game/mob_ref.h"
 #include "game/mob_table.h"
 #include "game/noise.h"
 #include "game/npc_pool.h"
@@ -54,16 +54,11 @@ struct SenseBase {
     float dark;
 };
 
-SenseBase sense_base_of(const MobRef* mr) {
-    if (mr != nullptr) {
-        const MobDef& d = mob_def(static_cast<MobKind>(mr->kind));
-        return SenseBase{static_cast<float>(d.sightM), fov_cos_of_deg(d.fovDeg),
-                         static_cast<float>(d.hearingE3) * 0.001f,
-                         static_cast<float>(d.visE3) * 0.001f,
-                         static_cast<float>(d.darkPct) * 0.01f};
-    }
-    return SenseBase{kBodySightM, fov_cos_of_deg(kBodyFovDeg), kBodyHearing, kBodyVis,
-                     kBodyDarkSight};
+SenseBase sense_base_of(const MobDef& d) {
+    return SenseBase{static_cast<float>(d.sightM), fov_cos_of_deg(d.fovDeg),
+                     static_cast<float>(d.hearingE3) * 0.001f,
+                     static_cast<float>(d.visE3) * 0.001f,
+                     static_cast<float>(d.darkPct) * 0.01f};
 }
 
 bool finite3(const vec3& v) {
@@ -94,31 +89,17 @@ void census_bodies(Registry& reg, const NpcPool& pool, LayerId layer, const Grav
     out.clear();
     place_clear(place);
     for (float& v : sideVis) v = 0.0f;
-    auto mobs = reg.view<const Transform, const MobRef>();
-    for (auto e : mobs) {
-        const Transform& tr = mobs.get<const Transform>(e);
+    auto live = reg.view<const BodyKind, const Transform>(entt::exclude<Dead>);
+    for (auto e : live) {
+        const Transform& tr = live.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        if (reg.any_of<Dead, Corpse>(e)) continue;
-        const MobRef* mr = &mobs.get<const MobRef>(e);
-        const float vis = std::max(
-            0.0f, sense_base_of(mr).vis * body_quantity(reg, e, Quantity::Visibility, tick));
-        const BodySide side = body_sheet(std::as_const(reg), pool, e).side;
-        sideVis[side.row] = std::max(sideVis[side.row], vis);
-        out.push_back(Body{e, tr.pos, mr, side, eye_of(reg, e, tr.pos, gf), vis, -1.0f});
-        place_put(place, e, tr.pos, side);
-    }
-    auto npcs = reg.view<const Transform, const NpcRef>();
-    for (auto e : npcs) {
-        if (reg.all_of<MobRef>(e)) continue;
-        const Transform& tr = npcs.get<const Transform>(e);
-        if (tr.layer != layer) continue;
-        if (reg.any_of<Dead, Corpse>(e)) continue;
-        const float vis = std::max(
-            0.0f, sense_base_of(nullptr).vis * body_quantity(reg, e, Quantity::Visibility, tick));
-        const BodySide side = body_sheet(std::as_const(reg), pool, e).side;
-        sideVis[side.row] = std::max(sideVis[side.row], vis);
-        out.push_back(Body{e, tr.pos, nullptr, side, eye_of(reg, e, tr.pos, gf), vis, -1.0f});
-        place_put(place, e, tr.pos, side);
+        const BodySheetView sheet = body_sheet(std::as_const(reg), pool, e);
+        const float vis = std::max(0.0f, sense_base_of(*sheet.row).vis *
+                                             body_quantity(reg, e, Quantity::Visibility, tick));
+        sideVis[sheet.side.row] = std::max(sideVis[sheet.side.row], vis);
+        out.push_back(Body{e, tr.pos, sheet.row, sheet.side, eye_of(reg, e, tr.pos, gf), vis,
+                           -1.0f});
+        place_put(place, e, tr.pos, sheet.side);
     }
 }
 
@@ -135,7 +116,7 @@ std::uint16_t foe_sides(const Registry& reg, const NpcPool& pool, const FoeMasks
     return sides;
 }
 
-void collect_witness_deeds(const Registry& reg, const EventBus& bus, LayerId layer,
+void collect_witness_deeds(const Registry& reg, const NpcPool& pool, const EventBus& bus, LayerId layer,
                            std::uint64_t tick, std::vector<WitnessDeed>& out) {
     out.clear();
     const std::uint32_t end = bus.deeds_end();
@@ -156,7 +137,7 @@ void collect_witness_deeds(const Registry& reg, const EventBus& bus, LayerId lay
         const vec3 at{(static_cast<float>(f.cell % kDim) + 0.5f) * kCellSize,
                       (static_cast<float>((f.cell / kDim) % kDim) + 0.5f) * kCellSize,
                       (static_cast<float>(f.cell / (kDim * kDim)) + 0.5f) * kCellSize};
-        const float vis = std::max(0.0f, sense_base_of(reg.try_get<const MobRef>(who)).vis *
+        const float vis = std::max(0.0f, sense_base_of(*body_sheet(reg, pool, who).row).vis *
                                              body_quantity(reg, who, Quantity::Visibility, tick));
         out.push_back(WitnessDeed{seq, who, at, deed_level_db(reg, who, verb, tick), vis});
     }
@@ -217,9 +198,9 @@ struct Watcher {
     float hearing;
 };
 
-bool watcher_of(const Registry& reg, Entity e, const MobRef* mr, const vec3& pos,
+bool watcher_of(const Registry& reg, Entity e, const MobDef& row, const vec3& pos,
                 const vec3& eye, std::uint64_t tick, Watcher& out) {
-    const SenseBase base = sense_base_of(mr);
+    const SenseBase base = sense_base_of(row);
     const float sightM =
         base.sightM * std::max(0.0f, body_quantity(reg, e, Quantity::SightRange, tick));
     const float dark = base.dark * body_quantity(reg, e, Quantity::DarkSight, tick);
@@ -298,13 +279,12 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
     collect_said(reg, bus, layer, gf, tick, scratch);
     collect_noises(noise, layer, scratch.noises);
     std::vector<WitnessDeed>& deeds = scratch.deeds;
-    collect_witness_deeds(reg, bus, layer, tick, deeds);
+    collect_witness_deeds(reg, pool, bus, layer, tick, deeds);
 
     for (std::size_t si = 0; si < bodies.size(); ++si) {
         const Body& self = bodies[si];
         const Entity e = self.e;
         const vec3& pos = self.pos;
-        const MobRef* mr = self.mr;
         if (hash_u32(static_cast<std::uint32_t>(entt::to_integral(e))) %
                 kPerceivePeriod !=
             phase)
@@ -312,7 +292,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         ++out.bodies;
 
         Watcher w;
-        const bool blind = !watcher_of(reg, e, mr, pos, self.eye, tick, w);
+        const bool blind = !watcher_of(reg, e, *self.row, pos, self.eye, tick, w);
         if (blind) ++out.blind;
 
         Senses& sen = reg.get_or_emplace<Senses>(e);

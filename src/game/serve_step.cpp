@@ -4,6 +4,7 @@
 #include "ecs/components.h"
 #include "game/action.h"
 #include "game/action_table.h"
+#include "game/body_kind.h"
 #include "game/brain.h"
 #include "game/combat.h"
 #include "game/deed.h"
@@ -96,7 +97,7 @@ FlowTick flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
 }
 
 bool body_left(const Registry& reg, Entity e, std::uint64_t tick) {
-    return decider_of(reg, e) == Decider::Resident && steer_moves(reg, e, tick);
+    return reg.all_of<BodyKind>(e) && steer_moves(reg, e, tick);
 }
 
 bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos, ServeTick& out) {

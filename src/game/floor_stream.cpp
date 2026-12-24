@@ -1,5 +1,6 @@
 #include "game/floor_stream.h"
 
+#include "game/body_kind.h"
 #include "game/faction.h"
 #include "game/needs.h"
 
@@ -214,8 +215,7 @@ void FloorStreamer::embody_mobs(Registry& ecs, const World& world, int number,
                  points.refused);
     std::uint32_t byKind[kMobKindCount] = {};
     for (std::size_t i = before; i < bodies.size(); ++i)
-        if (const MobRef* m = ecs.try_get<const MobRef>(bodies[i]))
-            if (m->kind < kMobKindCount) ++byKind[m->kind];
+        if (const BodyKind* k = ecs.try_get<const BodyKind>(bodies[i])) ++byKind[k->row];
     for (std::size_t k = 0; k < kMobKindCount; ++k)
         if (byKind[k] != 0)
             std::fprintf(stderr, "[voploshenie] этаж %d: %s тир %u — %u\n", number,
@@ -282,7 +282,7 @@ bool FloorStreamer::embody_saved(Registry& ecs, NpcPool& pool, const World& worl
         if (c.mobs != 1) continue;
         const Entity e = bodies.back();
         (void)place_body_at(ecs, world, e, rec.pos);
-        MobRef& m = ecs.get<MobRef>(e);
+        OwnSheet& m = ecs.get<OwnSheet>(e);
         m.hp = rec.hp;
         m.rpg = rec.rpg;
         effect_restore(ecs, e, rec.terms);

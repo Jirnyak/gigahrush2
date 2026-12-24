@@ -8,10 +8,10 @@
 #include "ecs/registry.h"
 #include "game/body_const.h"
 #include "game/body_frame.h"
+#include "game/body_kind.h"
 #include "game/body_pose.h"
 #include "game/look.h"
 #include "game/mob_spawn.h"
-#include "game/npc_ref.h"
 #include "world/gravity.h"
 #include "world/level_stack.h"
 #include "world/types.h"
@@ -56,20 +56,15 @@ inline LookTick look_step(Registry& reg, LayerId layer, const GravityFrame& gf,
         ++out.moved;
     };
     auto visit = [&](Entity e, const Transform& tr) {
-        if (tr.layer != layer || reg.all_of<Corpse>(e)) return;
+        if (tr.layer != layer) return;
         ++out.bodies;
         if (!reg.all_of<Look>(e)) ++out.born;
         Look* look = &look_born(reg, e, gf);
         aim(e, tr, look);
         reg.get<Transform>(e).q = body_frame_quat(body_frame(gf, look->dir));
     };
-    auto mobs = reg.view<const Transform, const MobRef>();
-    for (auto e : mobs) visit(e, mobs.get<const Transform>(e));
-    auto npcs = reg.view<const Transform, const NpcRef>();
-    for (auto e : npcs) {
-        if (reg.all_of<MobRef>(e)) continue;
-        visit(e, npcs.get<const Transform>(e));
-    }
+    auto bodies = reg.view<const BodyKind, const Transform>();
+    for (auto e : bodies) visit(e, bodies.get<const Transform>(e));
     return out;
 }
 

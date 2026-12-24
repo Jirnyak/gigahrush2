@@ -10,7 +10,6 @@
 #include "game/equip.h"
 #include "game/faction.h"
 #include "game/look.h"
-#include "game/mob_ref.h"
 #include "world/material_props.h"
 #include "world/medium.h"
 
@@ -30,7 +29,7 @@ bool embodied_entity_blocked(const Registry* reg, const NpcPool& pool, NpcId id)
     for (auto e : view) {
         const NpcRef& nr = view.get<const NpcRef>(e);
         if (nr.id != id || !npc_ref_current(pool, nr)) continue;
-        if (reg->any_of<Dead, Corpse, MobRef>(e)) return true;
+        if (reg->any_of<Dead, Corpse>(e)) return true;
         return false;
     }
     return false;
@@ -111,7 +110,7 @@ Entity find_live_host_entity(const Registry& reg, const NpcPool& pool,
         const NpcRef& nr = view.get<const NpcRef>(e);
         if (nr.id != hostId || !npc_ref_current(pool, nr)) continue;
         if (view.get<const Transform>(e).layer != layer) continue;
-        if (reg.any_of<Dead, Corpse, MobRef>(e)) continue;
+        if (reg.any_of<Dead, Corpse>(e)) continue;
         return e;
     }
     return entt::null;

@@ -219,7 +219,7 @@ struct RebakeSection {
     static void bake_stand(Self& s, int threads) {
         if (s.shadowGrid_ == nullptr || cancelled(s)) return;
         const MacroGrid& g = *s.shadowGrid_;
-        const vec3 half = body_half_of(kDefaultHeightMm);
+        const vec3 half = body_half_of(mob_def(kPersonKind), kDefaultHeightMm);
         const auto t0 = Clock::now();
         if (!s.zonesPending_.stand.build(g, stand_box(half), s.snapGravity_, threads)) {
             std::fprintf(stderr, "[stoyanie] этаж %d: коробка тела больше клетки — поля нет\n",

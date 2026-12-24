@@ -31,10 +31,10 @@ inline constexpr std::uint8_t kBrainRowModule[kBrainCount] = {
 };
 
 inline constexpr BrainId kMobBrain[kMobKindCount] = {
+    0, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
     6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
     6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
-    6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
-    6, 6, 6, 6, 6, 6, 6, 6,
+    6, 6, 6, 6, 6, 6, 6, 6, 6,
 };
 
 inline BrainThink brain_think(BrainId row) { return kBrainModules[kBrainRowModule[row]]; }

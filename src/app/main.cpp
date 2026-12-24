@@ -1276,14 +1276,14 @@ int main(int argc, char** argv) {
                     if (sr.self != player) continue;
                     char who[64] = "не тело";
                     if (sr.target != entt::null && reg.valid(sr.target)) {
-                        if (const auto* tm = reg.try_get<game::MobRef>(sr.target))
-                            std::snprintf(who, sizeof who, "%s",
-                                          game::mob_token(static_cast<game::MobKind>(tm->kind)));
-                        else if (const auto* tn = reg.try_get<game::NpcRef>(sr.target);
-                                 tn != nullptr && pool.valid(tn->id))
+                        if (const auto* tn = reg.try_get<const game::NpcRef>(sr.target);
+                            tn != nullptr && pool.valid(tn->id))
                             std::snprintf(who, sizeof who, "житель #%u (%s)",
                                           static_cast<unsigned>(tn->id),
                                           game::faction_name(pool.faction(tn->id)));
+                        else if (const auto* k = reg.try_get<const game::BodyKind>(sr.target))
+                            std::snprintf(who, sizeof who, "%s",
+                                          game::mob_token(static_cast<game::MobKind>(k->row)));
                     }
                     std::fprintf(stderr,
                                  "[zamah] t=%llu рука %s %s → %s, урон %d%s\n",

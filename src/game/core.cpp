@@ -15,6 +15,7 @@
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/anomaly_modules.h"
+#include "game/body_kind.h"
 #include "game/design_plan_table.h"
 #include "game/body_frame.h"
 #include "game/body_pose.h"
@@ -541,23 +542,18 @@ void step_brains(Core& c) {
         if (view.get<const Transform>(e).layer != f.layer) continue;
         if (reg.all_of<Dead>(e)) continue;
         const PlayerCommand* seat = e == f.player ? &f.seat.cmd : nullptr;
-        if (const NpcRef* nr = reg.try_get<const NpcRef>(e)) {
-            if (!pool.valid(nr->id)) continue;
-            BrainSelf self{e, nr->id, pool.brain(nr->id), claim_of(reg, e), pool.words(nr->id),
-                           seat};
-            brain_face(ctx, self);
-            (seat != nullptr ? kBrainModules[kInputModule] : brain_think(self.brain))(ctx, self);
-            // Деяние раньше фразы: факт сделки ложится в окно шины первым
-            claim_acted(c, e, nr->id, self.claim);
-            claim_said(f, ctx.gf, e, self.claim, ctx.tick);
-        } else if (const MobRef* mr = reg.try_get<const MobRef>(e)) {
-            BrainSelf self{e, kInvalidNpc, mob_brain(mr->kind), claim_of(reg, e),
-                           body_words(reg, e), seat};
-            brain_face(ctx, self);
-            (seat != nullptr ? kBrainModules[kInputModule] : brain_think(self.brain))(ctx, self);
-            claim_acted(c, e, kInvalidNpc, self.claim);
-            claim_said(f, ctx.gf, e, self.claim, ctx.tick);
-        }
+        const BodyKind* kind = reg.try_get<const BodyKind>(e);
+        if (kind == nullptr) continue;
+        const NpcRef* nr = reg.try_get<const NpcRef>(e);
+        if (nr != nullptr && !pool.valid(nr->id)) continue;
+        const NpcId id = nr != nullptr ? nr->id : kInvalidNpc;
+        BrainSelf self{e, id, nr != nullptr ? pool.brain(id) : mob_brain(kind->row),
+                       claim_of(reg, e), nr != nullptr ? pool.words(id) : body_words(reg, e), seat};
+        brain_face(ctx, self);
+        (seat != nullptr ? kBrainModules[kInputModule] : brain_think(self.brain))(ctx, self);
+        // Деяние раньше фразы: факт сделки ложится в окно шины первым
+        claim_acted(c, e, id, self.claim);
+        claim_said(f, ctx.gf, e, self.claim, ctx.tick);
     }
 }
 
@@ -798,7 +794,7 @@ void step_deaths(Core& c) {
     }
     {
         FloorColumn& col = c.tower.floors;
-        auto dead = f.reg.view<const Dead, const MobRef, const Transform>();
+        auto dead = f.reg.view<const Dead, const OwnSheet, const Transform>();
         for (auto e : dead) {
             const ModuleId m =
                 c.tower.registry.module_on_layer(dead.get<const Transform>(e).layer);
@@ -1152,7 +1148,8 @@ std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
         b.floor = p.personaFloor;
         b.age = p.personaAge;
         b.sex = p.personaSex;
-        b.heightMm = height_for_age(p.personaAge, hash_u32(id));
+        b.body = static_cast<MobKind>(p.personaBody);
+        b.heightMm = height_for_age(mob_def(b.body), p.personaAge, hash_u32(id));
         b.look = id;
         b.faction = p.personaFaction;
         b.hair = p.personaHair;
@@ -1163,8 +1160,8 @@ std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
         for (std::size_t a = 0; a < kAttrCount; ++a) b.sheet.attr[a] = p.personaAttr[a];
         for (std::size_t w = 0; w < kPerkWords; ++w) b.gifts.bits[w] = p.personaPerks[w];
         for (PerkId q = 0; q < kPerkCount; ++q)
-            if (perk_buyable(q) && perk_in(b.gifts, q)) take_perk(b.sheet, q, b.gifts);
-        b.sheet.psi = max_psi(b.sheet);
+            if (perk_buyable(q) && perk_in(b.gifts, q)) take_perk(b.sheet, q, b.gifts, mob_def(b.body));
+        b.sheet.psi = max_psi(b.sheet, mob_def(b.body));
         for (std::size_t s = 0; s < p.personaBagCount; ++s)
             inventory_give(b.bag, item_of_row(p.personaBag[s].row), p.personaBag[s].count);
         b.account = p.personaAccount;

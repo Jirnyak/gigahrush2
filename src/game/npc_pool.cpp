@@ -93,6 +93,7 @@ void NpcPool::reset_row(NpcId id) {
     flags_[id] = 0;
     faction_[id] = 0;
     brain_[id] = 0;
+    kind_[id] = kPersonKind;
     hp_[id] = 0;
     cx_[id] = 0;
     cy_[id] = 0;

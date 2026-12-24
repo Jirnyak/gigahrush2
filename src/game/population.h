@@ -18,6 +18,7 @@ struct RecordBirth {
     std::uint8_t cx = 0, cy = 0, cz = 0;
     std::uint8_t age = 0;
     std::uint8_t sex = SexUnset;
+    MobKind body = kPersonKind;
     std::uint16_t heightMm = 0;
     std::uint32_t look = 0;
     // строка пары «голова × причёска», 0 — бросает дверь рождения
@@ -46,6 +47,6 @@ struct NameRoll {
 NameRoll roll_name(std::uint8_t sex, std::uint32_t r,
                    const char* inheritSurname = nullptr);
 
-std::uint16_t height_for_age(std::uint8_t age, std::uint32_t jitter);
+std::uint16_t height_for_age(const MobDef& row, std::uint8_t age, std::uint32_t jitter);
 
 }

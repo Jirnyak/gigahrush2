@@ -34,15 +34,13 @@ inline constexpr float kWalkSpeedMps =
 static_assert(kWalkSpeedMps > 3.05f && kWalkSpeedMps < 3.07f,
               "вывод: √(1 · 9.81 · 0.53 · 1.8) ≈ 3.059 м/с");
 
-inline constexpr float kHumanClimbOfSpeed = 0.15f;
-
 inline constexpr float kRunOfWalk = 2.0f;
 inline constexpr float kRunSpeedMps = kWalkSpeedMps * kRunOfWalk;
 
-inline float gait_speed(float wanted, float run) {
-    if (wanted <= kWalkSpeedMps) return wanted;
+inline float gait_speed(float wanted, float walk, float run) {
+    if (wanted <= walk) return wanted;
     const float share = run < 0.0f ? 0.0f : (run > 1.0f ? 1.0f : run);
-    return kWalkSpeedMps + (wanted - kWalkSpeedMps) * share;
+    return walk + (wanted - walk) * share;
 }
 
 // шаг = 0.26 · рост: 1.75 м на 2 м/с — 28 тиков, ~224 мс между шагами

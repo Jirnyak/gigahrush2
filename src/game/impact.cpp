@@ -7,12 +7,12 @@
 #include <vector>
 
 #include "ecs/components.h"
+#include "game/body_kind.h"
 #include "game/body_pose.h"
 #include "game/charge.h"
 #include "game/combat.h"
 #include "game/mob_spawn.h"
 #include "game/noise.h"
-#include "game/npc_ref.h"
 #include "game/prop_system.h"
 #include "game/prop_table.h"
 #include "game/sound_field.h"
@@ -46,16 +46,12 @@ constexpr float kDecoyMinSoundMps = 4000.0f;
 constexpr float kDecoyMaxLoss = 0.02f;
 
 SoundRow impact_sound_row(const Registry& reg, Entity e, CellType mat) {
-    if (!reg.any_of<NpcRef, MobRef>(e)) {
-        if (const PropOf* po = reg.try_get<const PropOf>(e);
-            po != nullptr && prop_valid(po->id)) {
-            const PropDef& pd = prop_def(po->id);
-            if (pd.massG <= kDecoyMaxMassG && !prop_has_filling(pd) &&
-                pd.matId < kMatCount &&
-                kMatSoundMps[pd.matId] >= kDecoyMinSoundMps &&
-                kMatLossFactor[pd.matId] <= kDecoyMaxLoss)
-                return SoundRow::CanClatter;
-        }
+    if (const PropOf* po = reg.try_get<const PropOf>(e); po != nullptr && prop_valid(po->id)) {
+        const PropDef& pd = prop_def(po->id);
+        if (pd.massG <= kDecoyMaxMassG && !prop_has_filling(pd) && pd.matId < kMatCount &&
+            kMatSoundMps[pd.matId] >= kDecoyMinSoundMps &&
+            kMatLossFactor[pd.matId] <= kDecoyMaxLoss)
+            return SoundRow::CanClatter;
     }
     return mat < kMaterialStepCount ? kMaterialImpact[mat] : SoundRow::Count;
 }
@@ -125,7 +121,7 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
         reg.remove<Impact>(e);
 
         if (!std::isfinite(speed) || !(speed > 0.0f)) continue;
-        if (!reg.any_of<NpcRef, MobRef>(e)) {
+        if (!reg.all_of<BodyKind>(e)) {
             if (const PropOf* po = reg.try_get<const PropOf>(e);
                 po && prop_valid(po->id) && !reg.all_of<ChargeArmed>(e)) {
                 const PropDef& pd = prop_def(po->id);

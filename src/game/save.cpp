@@ -13,6 +13,7 @@
 #include "ecs/components.h"
 #include "game/action_table.h"
 #include "game/anomaly_table.h"
+#include "game/body_kind.h"
 #include "game/body_mesh_table.h"
 #include "game/body_pose.h"
 #include "game/brain_table.h"
@@ -24,7 +25,6 @@
 #include "game/item_instance.h"
 #include "game/item_need.h"
 #include "game/item_table.h"
-#include "game/mob_ref.h"
 #include "game/mob_table.h"
 #include "game/npc_ref.h"
 #include "game/room.h"
@@ -869,12 +869,12 @@ static void gather_floor_entities(Registry& reg, LayerId layer, FloorEntityState
     out = FloorEntityState{};
     out.bodies = bodies;
     if (bodies) {
-        for (auto e : reg.view<const MobRef, const Transform>()) {
+        for (auto e : reg.view<const OwnSheet, const BodyKind, const Transform>()) {
             const Transform& t = reg.get<const Transform>(e);
             if (t.layer != layer || reg.any_of<Dead, Corpse>(e)) continue;
-            const MobRef& m = reg.get<const MobRef>(e);
+            const OwnSheet& m = reg.get<const OwnSheet>(e);
             const EffectSlots* terms = reg.try_get<const EffectSlots>(e);
-            out.mobs.push_back(MobBodyRecord{m.kind, m.hp, t.pos, m.rpg,
+            out.mobs.push_back(MobBodyRecord{reg.get<const BodyKind>(e).row, m.hp, t.pos, m.rpg,
                                              terms != nullptr ? *terms : EffectSlots{}});
         }
         for (auto e : reg.view<const NpcRef, const Transform>()) {

@@ -90,9 +90,10 @@ static float body_run_share(const Needs& needs) {
     return w < 0.0f ? 0.0f : (w > 1.0f ? 1.0f : w);
 }
 
-static float run_load(float speed, float pace) {
-    if (pace <= 0.0f || speed <= 0.0f) return 0.0f;
-    const float x = (speed / pace - kWalkSpeedMps) / (kRunSpeedMps - kWalkSpeedMps);
+static float run_load(const MobDef& row, float speed, float pace) {
+    if (pace <= 0.0f || speed <= 0.0f || row.runMmps <= row.speedMmps) return 0.0f;
+    const float walk = static_cast<float>(row.speedMmps) * 0.001f;
+    const float x = (speed / pace - walk) / (static_cast<float>(row.runMmps) * 0.001f - walk);
     return x < 0.0f ? 0.0f : (x > 1.0f ? 1.0f : x);
 }
 
@@ -152,7 +153,7 @@ void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         }
         const EncumbranceEffect eff = encumbrance_of(carriedG, capacityG);
 
-        const float bodyKg = body_mass_kg(pool.height_mm(id));
+        const float bodyKg = body_mass_kg(pool.body(id), pool.height_mm(id));
         Mass& mass = view.get<Mass>(e);
         mass.load = static_cast<float>(carriedG) * 0.001f;
         mass.kg = bodyKg + mass.load;
@@ -160,7 +161,8 @@ void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         const vec3 gHere = gravity != nullptr ? gravity->at(view.get<const Transform>(e).pos)
                                               : GravityField{}.global;
         const float pace = body_pace(pool.needs(id), eff,
-                                     body_walk_scale(pool.height_mm(id), length(gHere)));
+                                     body_walk_scale(pool.body(id), pool.height_mm(id),
+                                                     length(gHere)));
         const float paceAll = pace * body_quantity(reg, e, Quantity::Speed, tick);
         const auto* grounded = reg.try_get<const GravityAffected>(e);
         const auto* vel = reg.try_get<const Velocity>(e);
@@ -182,8 +184,9 @@ void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         ex.overload = eff.overload;
         ex.pace = pace;
         ex.runShare = body_run_share(pool.needs(id));
-        ex.climb = kHumanClimbOfSpeed * body_quantity(reg, e, Quantity::Climb, tick);
-        ex.run = grounded != nullptr && grounded->grounded ? run_load(std::sqrt(vt2), paceAll)
+        ex.climb = static_cast<float>(pool.body(id).climbPct) / 100.0f *
+                   body_quantity(reg, e, Quantity::Climb, tick);
+        ex.run = grounded != nullptr && grounded->grounded ? run_load(pool.body(id), std::sqrt(vt2), paceAll)
                                                            : 0.0f;
     }
 

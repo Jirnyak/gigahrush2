@@ -77,7 +77,7 @@ std::uint32_t grant_cold_xp(NpcPool& pool, NpcId id, std::uint32_t xpAmount,
                             std::uint32_t seed, const PerkMask& freePerks) {
     if (xpAmount == 0u) return 0u;
     const GrowthLot lot{seed, freePerks};
-    return sheet_grow(BodySheet{&pool.rpg(id), &pool.hp(id), {}, {}}, xpAmount,
+    return sheet_grow(pool.sheet(id), xpAmount,
                       quantity_e3(sheet_quantity(pool.rpg(id), Quantity::Xp)), &lot);
 }
 
@@ -286,7 +286,8 @@ bool MacroStep::demography(MacroStep& s, Visit& v) {
     v.age = age;
 
     if (age > oldAge && oldAge < static_cast<int>(kAdultAge)) {
-        pool.height_mm(id) = height_for_age(static_cast<std::uint8_t>(age), hash2(id, p.seed));
+        pool.height_mm(id) =
+            height_for_age(pool.body(id), static_cast<std::uint8_t>(age), hash2(id, p.seed));
     }
 
     if (age >= maxAge) {
@@ -445,7 +446,8 @@ void MacroStep::give_birth(MacroStep& s) {
         const std::uint32_t babyRoll = hash3(baby, s.t32, sBaby);
         RecordBirth b;
         b.sex = (hash3(s.t32, k, sBaby) & 1u) ? SexFemale : SexMale;
-        b.heightMm = height_for_age(static_cast<std::uint8_t>(0), babyRoll);
+        b.body = pool.body_kind(parent);
+        b.heightMm = height_for_age(mob_def(b.body), static_cast<std::uint8_t>(0), babyRoll);
         b.floor = pool.floor(parent);
         b.cx = pool.cx(parent);
         b.cy = pool.cy(parent);
@@ -453,7 +455,7 @@ void MacroStep::give_birth(MacroStep& s) {
         b.look = baby;
         b.faction = pool.faction(parent);
         b.roll = hash3(baby, s.t32, kSaltBrain ^ p.seed);
-        b.sheet = random_rpg(1, baby);
+        b.sheet = random_rpg(1, baby, mob_def(b.body));
         const std::array<char, kNameLen> parentSur = pool.surname(parent);
         const NameRoll nm = roll_name(b.sex, babyRoll, parentSur.data());
         b.name = nm.name;

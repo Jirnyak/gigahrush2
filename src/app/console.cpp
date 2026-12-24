@@ -188,6 +188,11 @@ bool cmd_spawn(ConsoleContext& ctx, int argc, const char* const* argv,
                           argv[1]);
         return false;
     }
+    if (has_flag(mob_def(kind).aiFlags, AiFlag::Recorded)) {
+        if (out && cap)
+            std::snprintf(out, cap, "spawn: %s рождается только из записи — npc <фракция>", argv[1]);
+        return false;
+    }
     long count = argc >= 3 ? std::strtol(argv[2], nullptr, 10) : 1;
     if (count < 1) count = 1;
     // one command must not detonate the frame
@@ -229,7 +234,8 @@ std::uint32_t complete_spawn(const ConsoleContext&, int argIndex,
     if (argIndex != 1) return 0;
     std::uint32_t n = 0;
     for (std::size_t i = 0; i < kMobKindCount && n < cap; ++i)
-        if (text_starts(kMobTokens[i], prefix)) out[n++] = kMobTokens[i];
+        if (!has_flag(kMobTable[i].aiFlags, AiFlag::Recorded) && text_starts(kMobTokens[i], prefix))
+            out[n++] = kMobTokens[i];
     return n;
 }
 
@@ -343,14 +349,15 @@ std::uint32_t complete_attr(const ConsoleContext&,
 bool cmd_perk(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
               std::size_t cap) {
     if (!out || cap == 0) return false;
-    const RpgStats* const rs = seat_sheet(ctx).rpg;
+    const BodySheet sheet = seat_sheet(ctx);
+    const RpgStats* const rs = sheet.rpg;
     if (rs == nullptr) {
         std::snprintf(out, cap, "perk: у носителя камеры нет листа");
         return false;
     }
     const PerkMask allowed = perks_allowed({.view = ctx.cond, .self = {ctx.player}});
     if (argc < 2 || !argv[1] || !argv[1][0]) {
-        int at = std::snprintf(out, cap, "очков %u:", perk_points(*rs));
+        int at = std::snprintf(out, cap, "очков %u:", perk_points(*rs, *sheet.row));
         for (PerkId p = 0; p < kPerkCount && at > 0 && static_cast<std::size_t>(at) < cap; ++p) {
             const bool gate =
                 !has_perk(*rs, p) && !perk_in(allowed, p) && kPerkTable[p].need != kNoCond;
@@ -372,7 +379,7 @@ bool cmd_perk(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
                                  : "отказ: очков нет, уже взят или нет ранга";
         std::snprintf(out, cap, "perk %s: %s%s%s, очков %u", kPerkIds[p], why,
                       gate ? " — " : "", gate ? kCondIds[kPerkTable[p].need] : "",
-                      perk_points(*rs));
+                      perk_points(*rs, *sheet.row));
         return ok;
     }
     std::snprintf(out, cap, "perk: в perks.csv нет строки %s", argv[1]);
@@ -1045,24 +1052,23 @@ Entity nearest_body(const ConsoleContext& ctx, const char* sel, float& dist) {
             bestD2 = d2;
         }
     };
-    if (anyNpc) {
-        for (auto [e, nr, tr] : reg.view<const NpcRef, const Transform>().each()) consider(e, tr);
-    } else {
-        for (auto [e, mr, tr] : reg.view<const MobRef, const Transform>().each())
-            if (anyMob || mr.kind == static_cast<std::uint8_t>(kind)) consider(e, tr);
-    }
+    for (auto [e, k, tr] : reg.view<const BodyKind, const Transform>().each())
+        if (anyNpc   ? reg.all_of<NpcRef>(e)
+            : anyMob ? reg.all_of<OwnSheet>(e)
+                     : k.row == static_cast<std::uint8_t>(kind))
+            consider(e, tr);
     dist = std::sqrt(bestD2);
     return best;
 }
 
 void describe_body(const ConsoleContext& ctx, Entity e, char* buf, std::size_t cap) {
     const Registry& reg = *ctx.ecs;
-    if (const MobRef* mr = reg.try_get<MobRef>(e)) {
-        std::snprintf(buf, cap, "%s", mob_token(static_cast<MobKind>(mr->kind)));
-    } else if (const NpcRef* nr = reg.try_get<NpcRef>(e);
-               nr != nullptr && ctx.pool != nullptr && ctx.pool->valid(nr->id)) {
+    if (const NpcRef* nr = reg.try_get<const NpcRef>(e);
+        nr != nullptr && ctx.pool != nullptr && ctx.pool->valid(nr->id)) {
         std::snprintf(buf, cap, "житель #%u (%s)", static_cast<std::uint32_t>(nr->id),
                       faction_name(ctx.pool->faction(nr->id)));
+    } else if (const BodyKind* k = reg.try_get<const BodyKind>(e)) {
+        std::snprintf(buf, cap, "%s", mob_token(static_cast<MobKind>(k->row)));
     } else {
         std::snprintf(buf, cap, "тело");
     }

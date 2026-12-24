@@ -1,4 +1,5 @@
 #include "game/loot.h"
+#include "game/body_kind.h"
 #include "game/container.h"
 
 #include <cinttypes>
@@ -22,7 +23,6 @@
 #include "game/item_instance.h"
 #include "game/item_need.h"
 #include "game/loot_profile_table.h"
-#include "game/mob_ref.h"
 #include "game/mob_table.h"
 #include "game/npc_ref.h"
 #include "game/prop_system.h"
@@ -367,8 +367,11 @@ std::uint32_t loot_direct(Registry& reg, NpcPool& pool, LayerId layer,
         return loot_profile_pick(kLootProfiles, kLootProfileCount, pool.faction(id),
                                  module, hash2(row.seed, id));
     };
-    const auto of_mob = [&](const MobRef& m) {
-        return m.kind < kMobKindCount ? of_row(kMobTable[m.kind].lootProfile) : nullptr;
+    // сумку записи наполняет профиль её фракции и этажа, сумку остальных — строка вида
+    const auto of_body = [&](Entity e) {
+        const NpcRef* n = reg.try_get<const NpcRef>(e);
+        if (n != nullptr) return npc_ref_current(pool, *n) ? of_record(n->id) : nullptr;
+        return of_row(kind_row(reg, e)->lootProfile);
     };
 
     std::uint64_t shares = 0;
@@ -382,12 +385,9 @@ std::uint32_t loot_direct(Registry& reg, NpcPool& pool, LayerId layer,
          reg.view<const Container, const Transform>(entt::exclude<Corpse>).each())
         if (t.layer == layer)
             count(of_row(container_def(static_cast<ContainerKind>(c.kind)).profile));
-    for (auto [e, m, t] :
-         reg.view<const MobRef, const Transform>(entt::exclude<Dead>).each())
-        if (t.layer == layer) count(of_mob(m));
-    for (auto [e, n, t] :
-         reg.view<const NpcRef, const Transform>(entt::exclude<Dead>).each())
-        if (t.layer == layer && npc_ref_current(pool, n)) count(of_record(n.id));
+    for (auto [e, k, t] :
+         reg.view<const BodyKind, const Transform>(entt::exclude<Dead>).each())
+        if (t.layer == layer) count(of_body(e));
 
     std::uint32_t filled = 0;
     std::int64_t spent = 0;
@@ -404,16 +404,15 @@ std::uint32_t loot_direct(Registry& reg, NpcPool& pool, LayerId layer,
             profile = of_row(def.profile);
             holderTier = def.tier;
             into = &box->inv;
-        } else if (const MobRef* m = reg.try_get<const MobRef>(e);
-                   m != nullptr && !reg.all_of<Dead>(e) && !reg.all_of<Bag>(e)) {
-            profile = of_mob(*m);
+        } else if (reg.all_of<OwnSheet>(e) && !reg.any_of<Dead, Bag>(e)) {
+            profile = of_body(e);
             into = &reg.emplace_or_replace<Bag>(e).inv;
         } else if (const NpcRef* n = reg.try_get<const NpcRef>(e);
                    n != nullptr && npc_ref_current(pool, *n) && pool.alive(n->id) &&
                    !pool.bag_filled(n->id)) {
             record = n->id;
             pool.set_bag_filled(record);
-            profile = of_record(record);
+            profile = of_body(e);
             into = &pool.inventory(record);
         }
         if (profile == nullptr || into == nullptr || shares == 0) continue;

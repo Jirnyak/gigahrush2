@@ -32,7 +32,7 @@ bool grant_perk(Registry& reg, NpcPool& pool, Entity body, PerkId perk,
                 const PerkMask& allowed) {
     if (perk >= kPerkCount || body == entt::null || !reg.valid(body)) return false;
     const BodySheet sheet = body_sheet(reg, pool, body);
-    return sheet.rpg != nullptr && take_perk(*sheet.rpg, perk, allowed, sheet.base);
+    return sheet.rpg != nullptr && take_perk(*sheet.rpg, perk, allowed, *sheet.row);
 }
 
 }

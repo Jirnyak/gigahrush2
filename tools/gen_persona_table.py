@@ -48,6 +48,7 @@ FLOORS_CSV = os.path.join(REPO, "data", "floors.csv")
 SILS_CSV = os.path.join(REPO, "data", "silhouettes.csv")
 FACTIONS_CSV = os.path.join(REPO, "data", "factions.csv")
 BRAINS_CSV = os.path.join(REPO, "data", "brains.csv")
+MOBS_CSV = os.path.join(REPO, "data", "mobs.csv")
 PERKS_CSV = os.path.join(REPO, "data", "perks.csv")
 ITEMS_CSV = os.path.join(REPO, "data", "items.csv")
 POOL_H = os.path.join(REPO, "src", "game", "npc_pool.h")
@@ -55,7 +56,7 @@ RPG_H = os.path.join(REPO, "src", "game", "rpg.h")
 INVENTORY_H = os.path.join(REPO, "src", "game", "inventory.h")
 OUT_H = os.path.join(REPO, "src", "game", "persona_table.h")
 
-HEAD = ["id", "name_ru", "surname_ru", "sex", "age", "hair", "floor", "faction", "brain",
+HEAD = ["id", "name_ru", "surname_ru", "sex", "body", "age", "hair", "floor", "faction", "brain",
         "level"]
 TAIL = ["perks", "bag", "account", "note"]
 ACCOUNT_MAX = 2**31 - 1
@@ -118,6 +119,7 @@ def main():
     floors = {int(n) for n in ids_of(FLOORS_CSV, "number")}
     factions = {n: i for i, n in enumerate(ids_of(FACTIONS_CSV))}
     brains = {n: i for i, n in enumerate(ids_of(BRAINS_CSV))}
+    bodies = {n.lower(): i for i, n in enumerate(ids_of(MOBS_CSV))}
     with open(PERKS_CSV, encoding="utf-8", newline="") as fh:
         perks = {(r["id"] or "").strip(): (i, r) for i, r in enumerate(csv.DictReader(fh))}
     if len(perks) > perk_words * 32:
@@ -160,6 +162,11 @@ def main():
         sex = (r["sex"] or "").strip()
         if sex not in sexes:
             die("%s: sex %r — known: %s" % (rid, sex, ", ".join(sorted(sexes))))
+        # вид тела — строка mobs.csv; пусто — человек, первая её строка (решение 95)
+        body = (r["body"] or "").strip()
+        if body and body not in bodies:
+            die("%s: body %r is not an id in data/mobs.csv" % (rid, body))
+        body = bodies[body] if body else 0
         age = (r["age"] or "").strip()
         if not age.isdigit() or not (1 <= int(age) <= 255):
             die("%s: age %r is not an integer in [1..255]" % (rid, age))
@@ -243,7 +250,7 @@ def main():
 
         account = int_cell(rid, "account", (r["account"] or "").strip(), 0, ACCOUNT_MAX, 0)
         note = (r["note"] or "").strip()
-        out.append((rid, names[0], names[1], sexes[sex], int(age), hair, floor, factions[fac],
+        out.append((rid, names[0], names[1], sexes[sex], body, int(age), hair, floor, factions[fac],
                     brains[brain], level, sheet, mask, bag, account, note))
 
     L = []
@@ -274,6 +281,7 @@ def main():
     L.append("    std::uint16_t personaFaction;")
     L.append("    std::uint16_t personaBrain;")
     L.append("    std::uint8_t personaSex;")
+    L.append("    std::uint8_t personaBody;")
     L.append("    std::uint8_t personaAge;")
     L.append("    std::uint8_t personaHair;")
     L.append("    std::uint8_t personaLevel;")
@@ -284,13 +292,13 @@ def main():
     L.append("inline constexpr std::size_t kPersonaCount = %d;" % len(out))
     L.append("inline constexpr std::uint32_t kPersonaPrint = 0x%08Xu;" % print_hash)
     L.append("inline constexpr std::array<PersonaRow, kPersonaCount> kPersonaTable = {{")
-    for (rid, name, surname, sex, age, hair, floor, fac, brain, level, sheet, mask, bag, account,
+    for (rid, name, surname, sex, body, age, hair, floor, fac, brain, level, sheet, mask, bag, account,
          note) in out:
         perk_cpp = ", ".join("0x%08Xu" % w for w in mask)
         bag_cpp = ", ".join("{%d, %d}" % b for b in bag) if bag else "{0, 0}"
-        L.append("    {%s, %s, {%s}, {%s}, %d, %d, %d, %d, %d, %d, %d, %d, {%s}, %d},  // %s%s"
+        L.append("    {%s, %s, {%s}, {%s}, %d, %d, %d, %d, %d, %d, %d, %d, %d, {%s}, %d},  // %s%s"
                  % (cpp_string(name), cpp_string(surname), perk_cpp, bag_cpp, account, floor,
-                    fac, brain, sex, age, hair, level, ", ".join(str(v) for v in sheet), len(bag),
+                    fac, brain, sex, body, age, hair, level, ", ".join(str(v) for v in sheet), len(bag),
                     rid, (": " + note) if note else ""))
     L.append("}};")
     L.append("inline constexpr std::array<const char*, kPersonaCount> kPersonaIds = {{")

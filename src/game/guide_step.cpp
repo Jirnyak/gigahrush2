@@ -4,6 +4,7 @@
 
 #include "core/tick.h"
 #include "core/wrap.h"
+#include "game/body_kind.h"
 #include "game/brain.h"
 #include "game/damage.h"
 #include "game/effect.h"
@@ -17,7 +18,7 @@ namespace giga::game {
 namespace {
 
 float live_height(const Registry& reg, Entity e, int upAxis) {
-    if (!reg.any_of<NpcRef, MobRef>(e) || reg.any_of<Dead, Corpse>(e)) return 0.0f;
+    if (!reg.all_of<BodyKind>(e) || reg.all_of<Dead>(e)) return 0.0f;
     // Рост снят с коробки один раз: у присевшего она ниже роста
     if (const Motor* m = reg.try_get<const Motor>(e); m != nullptr && m->stroke > 0.0f)
         return m->stroke;
@@ -25,9 +26,10 @@ float live_height(const Registry& reg, Entity e, int upAxis) {
     return box != nullptr ? 2.0f * vec_axis(box->half, upAxis) : 0.0f;
 }
 
-float body_pace(const Registry& reg, Entity e, float wanted, float quantity) {
+float body_pace(const Registry& reg, Entity e, const MobDef& row, float wanted, float quantity) {
     const Exertion* x = reg.try_get<const Exertion>(e);
-    return gait_speed(wanted, x != nullptr ? x->runShare : 1.0f) *
+    return gait_speed(wanted, static_cast<float>(row.speedMmps) * 0.001f,
+                      x != nullptr ? x->runShare : 1.0f) *
            (x != nullptr ? x->pace : 1.0f) * quantity;
 }
 
@@ -37,15 +39,10 @@ Motor body_motor(const Registry& reg, Entity e, int upAxis, std::uint64_t tick) 
     const float stride = step_stride_m(height);
     if (!(stride > 0.0f)) return out;
     const float quantity = body_quantity(reg, e, Quantity::Speed, tick);
-    const MobRef* mob = reg.try_get<const MobRef>(e);
-    float own = 0.0f;
-    if (mob != nullptr && static_cast<std::size_t>(mob->kind) < kMobKindCount) {
-        own = static_cast<float>(kMobTable[mob->kind].speedMmps) * 0.001f;
-        out.top = own * quantity;
-    } else {
-        own = kWalkSpeedMps * std::sqrt(height * 1000.0f / static_cast<float>(kGaitRefHeightMm));
-        out.top = body_pace(reg, e, kRunSpeedMps, quantity);
-    }
+    const MobDef& row = *kind_row(reg, e);
+    const float own = static_cast<float>(row.speedMmps) * 0.001f *
+                      std::sqrt(height * 1000.0f / static_cast<float>(row.heightMm));
+    out.top = body_pace(reg, e, row, static_cast<float>(row.runMmps) * 0.001f, quantity);
     out.stroke = height;
     const Mass* m = reg.try_get<const Mass>(e);
     if (m == nullptr || !(m->kg > 0.0f)) return out;
@@ -117,7 +114,8 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
     for (auto e : view) {
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
-        if (locked_now<MoveLock>(reg, e, tick) && decider_of(reg, e) != Decider::None) {
+        const MobDef* row = kind_row(reg, e);
+        if (row != nullptr && locked_now<MoveLock>(reg, e, tick)) {
             watch_off(e);
             continue;
         }
@@ -127,9 +125,9 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             s.target.kind >= TargetKind::Count)
             continue;
         if (static_cast<std::uint32_t>(tick) - s.tick >= kPerceivePeriod) continue;
-        if (decider_of(reg, e) == Decider::None) continue;
+        if (row == nullptr) continue;
         Motor& motor = view.get<Motor>(e);
-        const float speed = body_pace(reg, e, s.target.speed,
+        const float speed = body_pace(reg, e, *row, s.target.speed,
                                       body_quantity(reg, e, Quantity::Speed, tick));
         if (const float base = body_climb_base(reg, e); base > 0.0f) {
             const Exertion* x = reg.try_get<const Exertion>(e);

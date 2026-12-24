@@ -5,12 +5,12 @@
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/body_kind.h"
 #include "game/body_pose.h"
 #include "game/embody.h"
 #include "game/fast_travel.h"
 #include "game/damage.h"
 #include "game/floor_kind.h"
-#include "game/mob_ref.h"
 #include "game/noise.h"
 #include "game/prop_system.h"
 
@@ -259,7 +259,7 @@ RideResult cabin_arrive(Registry& reg, NpcPool& pool, FloorColumn& floors,
             if (outMovedBodies && written < outMovedCap)
                 outMovedBodies[written++] = e;
         } else {
-            if (reg.all_of<MobRef>(e) && !reg.all_of<Dead>(e)) {
+            if (reg.all_of<OwnSheet>(e) && !reg.all_of<Dead>(e)) {
                 if (FloorRow* left = floors.at(cargo.fromFloor);
                     left != nullptr && left->mobs != 0)
                     --left->mobs;

@@ -5,12 +5,12 @@
 #include "core/row_law.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
+#include "game/body_kind.h"
 #include "game/brain_face.h"
 #include "game/brain_table.h"
 #include "game/brain_words.h"
 #include "game/damage.h"
 #include "game/guide.h"
-#include "game/mob_ref.h"
 #include "game/npc_pool.h"
 #include "game/npc_ref.h"
 #include "game/object_ref.h"
@@ -30,19 +30,6 @@ class EventBus;
 struct FloorPlace;
 struct PlayerCommand;
 struct ServeTick;
-
-enum class Decider : std::uint8_t {
-    Resident,
-    Monster,
-    None,
-};
-
-inline Decider decider_of(const Registry& reg, Entity e) {
-    if (reg.all_of<Corpse>(e)) return Decider::None;
-    if (reg.all_of<MobRef>(e)) return Decider::Monster;
-    if (reg.all_of<NpcRef>(e)) return Decider::Resident;
-    return Decider::None;
-}
 
 inline void claim_put(Registry& reg, Entity e) { reg.emplace_or_replace<Claim>(e); }
 

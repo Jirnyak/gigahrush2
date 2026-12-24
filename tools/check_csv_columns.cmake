@@ -360,6 +360,7 @@ set(GIGA_CSV_COLUMNS
     "personas.csv:name_ru:LIVE:.personaName"
     "personas.csv:surname_ru:LIVE:.personaSurname"
     "personas.csv:sex:LIVE:.personaSex"
+    "personas.csv:body:LIVE:.personaBody"
     "personas.csv:age:LIVE:.personaAge"
     "personas.csv:hair:LIVE:.personaHair"
     "personas.csv:floor:LIVE:.personaFloor"
