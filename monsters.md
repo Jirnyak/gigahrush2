@@ -140,7 +140,7 @@ architecture, not bodies in it.
   (via `Equipped`) feed `apply_damage` (`DamageChannel`).
 - **Pack resolution.** `mob_spawn.cpp` branches on `MobPackMode`; only the
   samosbor fog spawner (`samosbor_fog_tick`) deliberately ignores it.
-- **Instantiation.** `mob_spawn.cpp` creates the entity with `MobRef`/`Acting`
+- **Instantiation.** `mob_spawn.cpp` creates the entity with `BodyKind`/`OwnSheet`/`Acting`
   (`MobCombat` was removed in S22) plus the universal components ([ecs.md](ecs.md));
   movement goes through `guide_step` and [physics.md](physics.md) — no special-case
   mover.
