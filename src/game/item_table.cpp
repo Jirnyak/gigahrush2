@@ -1953,6 +1953,38 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
     ItemDef{ 2400, 6500, 40, 1, 0, 65535,
              u8(ItemCategory::Misc), FormRole::Core,
              kActionCount, {0, 0, 85, 0, 0, 40}, 0, 225, PropId(91) },
+    // [484] id 485  bit_mechanics  (1 g)
+    ItemDef{ 8, 1, 1000, 65535, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, 10, PropId(79) },
+    // [485] id 486  bit_electronics  (1 g)
+    ItemDef{ 20, 1, 1000, 65535, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, 20, PropId(79) },
+    // [486] id 487  bit_consumables  (1 g)
+    ItemDef{ 2, 1, 1000, 65535, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, 3, PropId(75) },
+    // [487] id 488  bit_bio  (1 g)
+    ItemDef{ 5, 1, 1000, 65535, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, 15, PropId(88) },
+    // [488] id 489  bit_chemical  (1 g)
+    ItemDef{ 7, 1, 1000, 65535, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, 20, PropId(76) },
+    // [489] id 490  bit_metal  (1 g)
+    ItemDef{ 10, 1, 1000, 65535, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, 15, PropId(79) },
+    // [490] id 491  bit_psimatter  (1 g)
+    ItemDef{ 11, 1, 1000, 65535, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, 140, PropId(32) },
+    // [491] id 492  bit_metamatter  (1 g)
+    ItemDef{ 18, 1, 1000, 65535, 0, 65535,
+             u8(ItemCategory::Misc), FormRole::Count,
+             kActionCount, {0, 0, 0, 0, 0, 0}, 0, 215, PropId(32) },
 }};
 
 const std::array<const char*, kItemCount> kItemNames = {{
@@ -2440,6 +2472,14 @@ const std::array<const char*, kItemCount> kItemNames = {{
     "Сердечный Зажим Шва",
     "Глазница Веретара",
     "Медный Якорь Ликвидатора",
+    "Мехчасти",
+    "Радиолом",
+    "Расходка",
+    "Биомасса",
+    "Реактивы",
+    "Металлолом",
+    "Пси-осадок",
+    "Метаматерия",
 }};
 
 const std::array<const char*, kItemCount> kItemDescs = {{
@@ -2927,6 +2967,14 @@ const std::array<const char*, kItemCount> kItemDescs = {{
     "ДАР ШВА (Пояс): стальная хирургическая скоба из убойного нефа #15, сросшаяся с живой жилой Самосбора. Бьётся в такт сирене.\n+ В активном Самосборе: +45% ближнего урона и +35% скорости хода (идеально в паре с перком «Хищник бури»).\n- Цена Шва: за сталью гермозоны давит на виски (-30% запаса ПСИ — гасится перком «Холод гермозоны» или ПСИ-стабилизатором).",
     "ДАР ШВА (Голова): латунная оправа из спецархива #8 с линзой, сплавленной из белого песка Веретара. Мир в ней режется как чертёж.\n+ Всегда: -55% разброса стрельбы (1/2.22) и -26% отката выстрела и удара (1/1.35) — синергия со «Вкопанным стрелком» и «Огненным навалом».\n- Цена Шва: сдирает корку с нервов (-45% запаса ПСИ и -30 к ПСИ-защите — держи под рукой ПСИ-стабилизатор).",
     "ДАР ШВА (Пояс): плетёный медный заземляющий пояс с релейных шкафов #13 Подстанции и шлюзов #3 Коллектора. Гасит дугу и держит на ногах в кислотной волне.\n+ Всегда: +75% к скорости лазанья, +60% к переносимому весу, +85 к энергозащите и +40 к химзащите (синергия с «Вьючным волом» и «Кувалдным махом»).\n- Цена Шва: 6.5 кг литой меди впечатывают в бетон (-22% скорости хода — компенсируй «Стеклянным бегуном»).",
+    "Винты, втулки, пружины и защёлки из разобранных вещей, пересыпанные машинным маслом. Токарь берёт горстью, а считает поштучно: на каждую сборку своя ведомость.",
+    "Выпаянные реле, сопротивления и куски плат. Каждую деталь прозванивают отдельно: живая идёт в сборку, мёртвая — в переплавку.",
+    "Обрезки ткани, бумаги, шнура и ветоши, сложенные в общий мешок. Уходят на прокладки, обмотку и упаковку; без них не держится ни одна сборка.",
+    "Сухой спрессованный остаток мяса, грибницы и растительного волокна. Хранят в плотной бумаге: отсыревшая масса начинает тянуться к теплу.",
+    "Соли и порошки, выпаренные из вскрытых склянок. Фасуют щепотью и подписывают сразу: на вид одно от другого не отличить, а ошибка жжёт руки.",
+    "Рубленая сталь, латунь и жесть мелкими кусками. Завод принимает его на вес, верстак — по счёту.",
+    "Тёмная крупа со дна тигля, в котором разбирали вещи с голосом. НИИ требует сдавать её по описи и не держать у изголовья.",
+    "Вещество, у которого каждое взвешивание даёт своё число; в журнал пишут последнее. Остаётся от изделий, не значащихся ни в одном выпуске.",
 }};
 
 // CSV id strings, parallel to kItemTable — the console's `give`
@@ -3416,6 +3464,14 @@ const std::array<const char*, kItemCount> kItemIdStrs = {{
     "seam_heart_clamp",
     "veretar_lens",
     "copper_anchor_belt",
+    "bit_mechanics",
+    "bit_electronics",
+    "bit_consumables",
+    "bit_bio",
+    "bit_chemical",
+    "bit_metal",
+    "bit_psimatter",
+    "bit_metamatter",
 }};
 
 // Глаголы предмета (S12.3: что УТОЛЯЕТ; ресурс, тратится).
@@ -3908,6 +3964,14 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // seam_heart_clamp
     0,  // veretar_lens
     0,  // copper_anchor_belt
+    0,  // bit_mechanics
+    0,  // bit_electronics
+    0,  // bit_consumables
+    0,  // bit_bio
+    0,  // bit_chemical
+    0,  // bit_metal
+    0,  // bit_psimatter
+    0,  // bit_metamatter
 }};
 
 // Чем пополнять вещь (колонка fill); ItemId{0} — не пополняется.
@@ -4396,6 +4460,14 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // seam_heart_clamp
     ItemId{0u},  // veretar_lens
     ItemId{0u},  // copper_anchor_belt
+    ItemId{0u},  // bit_mechanics
+    ItemId{0u},  // bit_electronics
+    ItemId{0u},  // bit_consumables
+    ItemId{0u},  // bit_bio
+    ItemId{0u},  // bit_chemical
+    ItemId{0u},  // bit_metal
+    ItemId{0u},  // bit_psimatter
+    ItemId{0u},  // bit_metamatter
 }};
 
 // Свет летящего снаряда этого патрона (колонка flight_light; 0xFFFF — не светится).
@@ -4884,6 +4956,14 @@ const std::array<std::uint16_t, kItemCount> kItemFlightLight = {{
     65535,  // seam_heart_clamp
     65535,  // veretar_lens
     65535,  // copper_anchor_belt
+    65535,  // bit_mechanics
+    65535,  // bit_electronics
+    65535,  // bit_consumables
+    65535,  // bit_bio
+    65535,  // bit_chemical
+    65535,  // bit_metal
+    65535,  // bit_psimatter
+    65535,  // bit_metamatter
 }};
 
 // Поза ношения вещи в гнезде (колонка carry; Count — рука висит).
@@ -5372,6 +5452,14 @@ const std::array<PoseId, kItemCount> kItemCarry = {{
     PoseId::Count,  // seam_heart_clamp
     PoseId::Count,  // veretar_lens
     PoseId::Count,  // copper_anchor_belt
+    PoseId::Count,  // bit_mechanics
+    PoseId::Count,  // bit_electronics
+    PoseId::Count,  // bit_consumables
+    PoseId::Count,  // bit_bio
+    PoseId::Count,  // bit_chemical
+    PoseId::Count,  // bit_metal
+    PoseId::Count,  // bit_psimatter
+    PoseId::Count,  // bit_metamatter
 }};
 
 // Документ (тег `document` в tags_all) — архивная рамка карточки.
@@ -5860,6 +5948,14 @@ const std::array<std::uint8_t, kItemCount> kItemIsDocument = {{
     0,  // seam_heart_clamp
     0,  // veretar_lens
     0,  // copper_anchor_belt
+    0,  // bit_mechanics
+    0,  // bit_electronics
+    0,  // bit_consumables
+    0,  // bit_bio
+    0,  // bit_chemical
+    0,  // bit_metal
+    0,  // bit_psimatter
+    0,  // bit_metamatter
 }};
 
 static_assert(kItemEffectsMax == 3, "gen_item_table.py EFFECTS_MAX");
@@ -6348,6 +6444,14 @@ const std::array<std::array<EffectId, kItemEffectsMax>, kItemCount> kItemEffects
     {{210, 211, 212}},  // seam_heart_clamp: clamp_storm_fury, clamp_storm_rush, clamp_hermetic_dread
     {{213, 214, 215}},  // veretar_lens: veretar_focus, veretar_tempo, veretar_fragile_mind
     {{216, 217, 218}},  // copper_anchor_belt: anchor_force, anchor_carry, anchor_lead_feet
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bit_mechanics
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bit_electronics
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bit_consumables
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bit_bio
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bit_chemical
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bit_metal
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bit_psimatter
+    {{kNoEffect, kNoEffect, kNoEffect}},  // bit_metamatter
 }};
 
 const std::array<std::array<std::int16_t, kVerbCount>, kItemCount> kItemVerbs = {{
@@ -6835,6 +6939,14 @@ const std::array<std::array<std::int16_t, kVerbCount>, kItemCount> kItemVerbs = 
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1800, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // seam_heart_clamp
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2200, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // veretar_lens
     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2400, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // copper_anchor_belt
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bit_mechanics
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bit_electronics
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bit_consumables
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bit_bio
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bit_chemical
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bit_metal
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bit_psimatter
+    {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 18, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // bit_metamatter
 }};
 
 } // namespace giga::game

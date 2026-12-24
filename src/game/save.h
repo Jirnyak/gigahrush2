@@ -46,7 +46,7 @@ class EventBus;
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 90u;
+inline constexpr std::uint32_t kSaveVersion = 91u;
 
 enum class SaveError : std::uint8_t {
     None = 0,
@@ -101,7 +101,7 @@ struct SaveHeader {
     std::uint32_t payloadCrc = 0;
     // Счётчик в шапке, а не в секции: длина payload обязана сойтись до чтения тела
     std::uint32_t factCount = 0;
-    // 52  effects/perks/quests/craft_axes/actions/verbs ids
+    // 52  effects/perks/quests/actions/verbs ids
     std::uint32_t rowFingerprint = 0;
     std::uint32_t macroBytes = 0;
     std::uint32_t instanceCount = 0;

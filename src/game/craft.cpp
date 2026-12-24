@@ -27,7 +27,39 @@ struct AxisShare {
 // стоимость · comp_i доходит до 500 000 · 255 — шире u32
 AxisShare axis_share(std::int64_t value, const CraftRecipe& r, std::uint32_t sum, std::size_t i) {
     return {static_cast<std::uint64_t>(value > 0 ? value : 0) * r.comp[i],
-            static_cast<std::uint64_t>(sum) * kCraftAxisPrice[i]};
+            sum * static_cast<std::uint64_t>(item_def(kCraftAxisItem[i]).value)};
+}
+
+bool take_materials(Inventory& bag, const std::uint32_t* cost) {
+    Inventory spent{};
+    for (std::size_t i = 0; i < kCraftMaterials; ++i)
+        if (inventory_move(bag, spent, kCraftAxisItem[i], cost[i]) != cost[i]) return false;
+    return true;
+}
+
+// u32, а не счёт ячейки: разбор вещи в 500 000 даёт до 125 000 единиц оси ценой 2
+bool put_material(Inventory& bag, std::size_t axis, std::uint32_t n) {
+    while (n > 0) {
+        const std::uint16_t chunk = static_cast<std::uint16_t>(n < 0xFFFFu ? n : 0xFFFFu);
+        if (inventory_give(bag, kCraftAxisItem[axis], chunk) != 0) return false;
+        n -= chunk;
+    }
+    return true;
+}
+
+// При отказе сумка остаётся начатой: сюда дают только копию
+CraftFail craft_into(const CraftingState& st, Inventory& copy, ItemId id, InteractId at) {
+    if (!item_valid(id)) return CraftFail::UnknownItem;
+    const CraftRecipe& r = craft_recipe(id);
+    if (!craft_known(st, id))
+        return (r.flags & kCraftDiscoverable) ? CraftFail::NotLearned
+                                              : CraftFail::NotDiscoverable;
+    if (!craft_station_ok(r.station, at)) return CraftFail::StationMismatch;
+    std::uint32_t cost[kCraftMaterials];
+    craft_cost(id, cost);
+    if (!take_materials(copy, cost)) return CraftFail::InsufficientMaterials;
+    if (inventory_give(copy, id, 1) != 0) return CraftFail::InventoryFull;
+    return CraftFail::None;
 }
 
 void craft_publish_sound(InteractId at, NoiseField* noise, LayerId layer,
@@ -115,53 +147,38 @@ bool craft_station_ok(InteractId want, InteractId at) {
     return want == kNoInteract || (interact_valid(want) && want == at);
 }
 
-void craft_missing(const CraftingState& st, ItemId id, std::uint32_t* out) {
+void craft_missing(const Inventory& inv, ItemId id, std::uint32_t* out) {
     if (!out) return;
     for (std::size_t i = 0; i < kCraftMaterials; ++i) out[i] = 0;
     std::uint32_t cost[kCraftMaterials];
     craft_cost(id, cost);
-    for (std::size_t i = 0; i < kCraftMaterials; ++i)
-        if (st.mat[i] < cost[i]) out[i] = cost[i] - st.mat[i];
+    for (std::size_t i = 0; i < kCraftMaterials; ++i) {
+        const std::int64_t have = inventory_count(inv, kCraftAxisItem[i]);
+        if (have < cost[i]) out[i] = static_cast<std::uint32_t>(cost[i] - have);
+    }
 }
 
 CraftFail craft_check(const CraftingState& st, const Inventory& inv, ItemId id,
                       InteractId at) {
-    if (!item_valid(id)) return CraftFail::UnknownItem;
-    const CraftRecipe& r = craft_recipe(id);
-    if (!craft_known(st, id))
-        return (r.flags & kCraftDiscoverable) ? CraftFail::NotLearned
-                                              : CraftFail::NotDiscoverable;
-    if (!craft_station_ok(r.station, at)) return CraftFail::StationMismatch;
-    std::uint32_t cost[kCraftMaterials];
-    craft_cost(id, cost);
-    for (std::size_t i = 0; i < kCraftMaterials; ++i)
-        if (st.mat[i] < cost[i]) return CraftFail::InsufficientMaterials;
-    Inventory probe = inv;
-    if (inventory_give(probe, id, 1) != 0) return CraftFail::InventoryFull;
-    return CraftFail::None;
+    Inventory copy = inv;
+    return craft_into(st, copy, id, at);
 }
 
-CraftResult craft_item(CraftingState& st, Inventory& inv, ItemId id,
+CraftResult craft_item(const CraftingState& st, Inventory& inv, ItemId id,
                        InteractId at, NoiseField* noise, LayerId layer,
                        vec3 pos, std::uint32_t actor) {
     CraftResult out{};
-    out.fail = craft_check(st, inv, id, at);
+    Inventory copy = inv;
+    out.fail = craft_into(st, copy, id, at);
     if (out.fail != CraftFail::None) return out;
-
-    (void)inventory_give(inv, id, 1);
-
-    std::uint32_t cost[kCraftMaterials];
-    craft_cost(id, cost);
-    for (std::size_t i = 0; i < kCraftMaterials; ++i) {
-        st.mat[i] -= cost[i];
-        out.spent += cost[i];
-    }
+    inv = copy;
+    out.spent = craft_cost_total(id);
     out.item = id;
     craft_publish_sound(at, noise, layer, pos, actor);
     return out;
 }
 
-DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
+DisassembleResult craft_disassemble(const CraftingState&, Inventory& inv, int slot,
                                     InteractId at, std::uint32_t rollKey,
                                     NoiseField* noise, LayerId layer,
                                     vec3 pos, std::uint32_t actor) {
@@ -180,7 +197,8 @@ DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
     if (sum == 0) { out.fail = CraftFail::NoComposition; return out; }
 
     const std::int64_t effValue = stack_value(stack_part(s, 1));
-    stack_drop(inv.slots[slot], 1);
+    Inventory copy = inv;
+    stack_drop(copy.slots[slot], 1);
 
     for (std::size_t i = 0; i < kCraftMaterials; ++i) {
         if (r.comp[i] == 0) continue;
@@ -193,13 +211,12 @@ DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
             hash3(rollKey, kMaterialSalt ^ item_bits(id), static_cast<std::uint32_t>(i));
         // h · den < rem · 2^32 — жребий rem/den без смещения модуля: den доходит до 4·10^9
         if (static_cast<std::uint64_t>(h) * den < (rem << 32)) ++y;
-        const std::uint64_t banked = static_cast<std::uint64_t>(st.mat[i]) + y;
-        st.mat[i] = banked > kCraftMaterialMax ? kCraftMaterialMax
-                                               : static_cast<std::uint32_t>(banked);
+        if (!put_material(copy, i, static_cast<std::uint32_t>(y)))
+            return DisassembleResult{.fail = CraftFail::InventoryFull};
         out.yield[i] = static_cast<std::uint32_t>(y);
         out.total += static_cast<std::uint32_t>(y);
     }
-    out.fail = CraftFail::None;
+    inv = copy;
     out.item = id;
     craft_publish_sound(at, noise, layer, pos, actor);
     return out;
@@ -273,7 +290,6 @@ void craft_write(const CraftingState& st, std::uint8_t* out) {
         put_u32(p, static_cast<std::uint32_t>(st.known[w] & 0xffffffffull));
         put_u32(p, static_cast<std::uint32_t>(st.known[w] >> 32));
     }
-    for (std::size_t i = 0; i < kCraftMaterials; ++i) put_u32(p, st.mat[i]);
 }
 
 bool craft_read(const std::uint8_t* in, std::size_t n, CraftingState& st) {
@@ -287,10 +303,6 @@ bool craft_read(const std::uint8_t* in, std::size_t n, CraftingState& st) {
         tmp.known[w] = static_cast<std::uint64_t>(lo) |
                        (static_cast<std::uint64_t>(hi) << 32);
     }
-    for (std::size_t i = 0; i < kCraftMaterials; ++i) {
-        const std::uint32_t v = get_u32(p);
-        tmp.mat[i] = v > kCraftMaterialMax ? kCraftMaterialMax : v;
-    }
 
     // if constexpr: обычный if над константой — C4127 под MSVC /W4, а предупреждений ноль
     constexpr std::size_t kSpareBits = kCraftKnownWords * 64 - kCraftRecipeCount;
@@ -301,7 +313,7 @@ bool craft_read(const std::uint8_t* in, std::size_t n, CraftingState& st) {
     return true;
 }
 
-RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
+RepairResult craft_repair_item(const CraftingState&, Inventory& inv, int slot,
                                InteractId at, NoiseField* noise,
                                LayerId layer, vec3 pos,
                                std::uint32_t actor) {
@@ -310,7 +322,7 @@ RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
         out.fail = CraftFail::EmptySlot;
         return out;
     }
-    ItemSlot& s = inv.slots[slot];
+    const ItemSlot& s = inv.slots[slot];
     if (!item_valid(s.item) || s.count == 0) {
         out.fail = CraftFail::EmptySlot;
         return out;
@@ -341,17 +353,16 @@ RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
         const std::uint64_t q =
             (static_cast<std::uint64_t>(need[i]) * damage + out.chargeMax - 1u) /
             out.chargeMax;
-        if (q > st.mat[i]) {
-            out.fail = CraftFail::InsufficientMaterials;
-            return out;
-        }
         need[i] = static_cast<std::uint32_t>(q);
     }
-    for (std::size_t i = 0; i < kCraftMaterials; ++i) {
-        st.mat[i] -= need[i];
-        out.costTotal += need[i];
+    Inventory copy = inv;
+    if (!take_materials(copy, need)) {
+        out.fail = CraftFail::InsufficientMaterials;
+        return out;
     }
-    s.charge = out.chargeMax;
+    copy.slots[slot].charge = out.chargeMax;
+    inv = copy;
+    for (const std::uint32_t n : need) out.costTotal += n;
     out.ok = true;
     craft_publish_sound(at, noise, layer, pos, actor);
     return out;

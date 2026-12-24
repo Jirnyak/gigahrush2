@@ -2,7 +2,7 @@
 // data/items.csv + data/craft_recipes.csv — do not hand-edit. Edit the CSVs and
 // re-run the generator; see [craft.h].
 //
-// 484 recipes, one per item id, carrying 5838 authored composition units in total.
+// 492 recipes, one per item id, carrying 5838 authored composition units in total.
 //
 // 185 knowledge sources teaching 1358 recipes between them.
 //
@@ -24,26 +24,15 @@ const std::array<const char*, kCraftMaterials> kCraftAxisIds = {{
     "metamatter",
 }};
 
-const std::array<const char*, kCraftMaterials> kCraftAxisNames = {{
-    "Мех",
-    "Элект",
-    "Расх",
-    "Био",
-    "Хим",
-    "Металл",
-    "Пси",
-    "Мета",
-}};
-
-const std::array<std::uint32_t, kCraftMaterials> kCraftAxisPrice = {{
-    8u,  // mechanics
-    20u,  // electronics
-    2u,  // consumables
-    5u,  // bio
-    7u,  // chemical
-    10u,  // metal
-    11u,  // psimatter
-    18u,  // metamatter
+const std::array<ItemId, kCraftMaterials> kCraftAxisItem = {{
+    ItemId{485u},  // bit_mechanics
+    ItemId{486u},  // bit_electronics
+    ItemId{487u},  // bit_consumables
+    ItemId{488u},  // bit_bio
+    ItemId{489u},  // bit_chemical
+    ItemId{490u},  // bit_metal
+    ItemId{491u},  // bit_psimatter
+    ItemId{492u},  // bit_metamatter
 }};
 
 const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
@@ -1499,6 +1488,30 @@ const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{
     // [483] id 484  copper_anchor_belt  total 28
     CraftRecipe{ {8, 2, 0, 0, 4, 12, 0, 2}, interact_row("lathe"),
                  static_cast<std::uint8_t>(kCraftDiscoverable) },
+    // [484] id 485  bit_mechanics  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [485] id 486  bit_electronics  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [486] id 487  bit_consumables  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [487] id 488  bit_bio  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [488] id 489  bit_chemical  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [489] id 490  bit_metal  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [490] id 491  bit_psimatter  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
+    // [491] id 492  bit_metamatter  total 0
+    CraftRecipe{ {0, 0, 0, 0, 0, 0, 0, 0}, kNoInteract,
+                 static_cast<std::uint8_t>(0) },
 }};
 
 const std::array<CraftSource, kCraftSourceCount> kCraftSources = {{

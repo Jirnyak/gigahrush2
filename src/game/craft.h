@@ -22,8 +22,8 @@ struct NoiseField;
 inline constexpr std::size_t kCraftMaterials = 8;
 
 extern const std::array<const char*, kCraftMaterials> kCraftAxisIds;
-extern const std::array<const char*, kCraftMaterials> kCraftAxisNames;
-extern const std::array<std::uint32_t, kCraftMaterials> kCraftAxisPrice;
+// Цена и имя оси — строка этой вещи: второе число рядом разошлось бы с её стоимостью
+extern const std::array<ItemId, kCraftMaterials> kCraftAxisItem;
 
 inline InteractId interact_craft_station(InteractId id) {
     return interact_valid(id) &&
@@ -79,15 +79,12 @@ extern const std::array<const char*, kCraftSourceCount> kCraftSourceIds;
 extern const std::array<const char*, kCraftSourceCount> kCraftSourceText;
 
 inline constexpr std::size_t kCraftKnownWords = (kCraftRecipeCount + 63) / 64;
-inline constexpr std::uint32_t kCraftMaterialMax = 999999u;
 
 struct CraftingState {
     // one bit per item id
     std::uint64_t known[kCraftKnownWords]{};
-    // the bank, 0..kCraftMaterialMax
-    std::uint32_t mat[kCraftMaterials]{};
 };
-static_assert(sizeof(CraftingState) == kCraftKnownWords * 8 + kCraftMaterials * 4,
+static_assert(sizeof(CraftingState) == kCraftKnownWords * 8,
               "без внутренней набивки: memcmp двух равных состояний не врёт");
 static_assert(std::is_trivially_copyable_v<CraftingState>);
 
@@ -102,7 +99,6 @@ enum class CraftFail : std::uint8_t {
     InventoryFull,
     EmptySlot,
     DisassemblyStation,
-    // an all-zero vector; see craft_disassemble
     NoComposition,
     // repair: the item does not wear (durability 0)
     NotRepairable,
@@ -118,7 +114,7 @@ struct RepairResult {
     // units debited across all axes
     std::uint32_t costTotal = 0;
 };
-RepairResult craft_repair_item(CraftingState& st, Inventory& inv, int slot,
+RepairResult craft_repair_item(const CraftingState& st, Inventory& inv, int slot,
                                InteractId at, NoiseField* noise = nullptr,
                                LayerId layer = 0u, vec3 pos = {},
                                std::uint32_t actor = 0u);
@@ -133,9 +129,7 @@ bool craft_station_ok(InteractId want, InteractId at);
 CraftFail craft_check(const CraftingState& st, const Inventory& inv, ItemId id,
                       InteractId at);
 
-// Per-axis shortfall for a recipe, into `out[kCraftMaterials]`. Zero where the
-// bank covers the cost. What a craft menu draws in red.
-void craft_missing(const CraftingState& st, ItemId id, std::uint32_t* out);
+void craft_missing(const Inventory& inv, ItemId id, std::uint32_t* out);
 
 struct CraftResult {
     CraftFail fail = CraftFail::None;
@@ -143,7 +137,7 @@ struct CraftResult {
     // total material units debited
     std::uint32_t spent = 0;
 };
-CraftResult craft_item(CraftingState& st, Inventory& inv, ItemId id, InteractId at,
+CraftResult craft_item(const CraftingState& st, Inventory& inv, ItemId id, InteractId at,
                        NoiseField* noise = nullptr, LayerId layer = 0u,
                        vec3 pos = {}, std::uint32_t actor = 0u);
 
@@ -154,7 +148,7 @@ struct DisassembleResult {
     std::uint32_t yield[kCraftMaterials]{};
     std::uint32_t total = 0;
 };
-DisassembleResult craft_disassemble(CraftingState& st, Inventory& inv, int slot,
+DisassembleResult craft_disassemble(const CraftingState& st, Inventory& inv, int slot,
                                     InteractId at, std::uint32_t rollKey,
                                     NoiseField* noise = nullptr,
                                     LayerId layer = 0u, vec3 pos = {},
@@ -170,7 +164,7 @@ struct LearnResult {
 };
 LearnResult craft_learn_from_item(CraftingState& st, Inventory& inv, ItemId item);
 
-inline constexpr std::size_t kCraftingWire = kCraftKnownWords * 8 + kCraftMaterials * 4;
+inline constexpr std::size_t kCraftingWire = kCraftKnownWords * 8;
 
 void craft_write(const CraftingState& st, std::uint8_t* out);
 

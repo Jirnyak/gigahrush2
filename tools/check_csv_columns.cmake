@@ -275,8 +275,7 @@ set(GIGA_CSV_COLUMNS
     "sound_cues.csv:at_ms:LIVE:cue.atMs"
     "sound_cues.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
     "craft_axes.csv:id:LIVE:kCraftAxisIds"
-    "craft_axes.csv:name_ru:LIVE:kCraftAxisNames"
-    "craft_axes.csv:price_rub:LIVE:kCraftAxisPrice"
+    "craft_axes.csv:item:LIVE:kCraftAxisItem"
     "craft_axes.csv:note:GEN:вывод цены оси — комментарий строки, в код не идёт"
     # --- data/actions.csv: 12 столбцов (CANON S22 + S24, дверь Д1, М3: цена, поза, доставка, канал, эффекты)
     "effects.csv:id:LIVE:kEffectIds"

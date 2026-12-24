@@ -12,8 +12,9 @@ how a content table rots.
 
 THREE INPUTS:
 
-  * data/craft_axes.csv — the eight axes of the bank: id (items.csv column
-    craft_<id>), label and the price of one unit in roubles.
+  * data/craft_axes.csv — the eight axes: id (items.csv column craft_<id>) and
+    `item`, the items.csv row that IS the material. Its value is the axis price,
+    its name the axis label, and the bank is the count of its stacks in a bag.
 
   * data/items.csv craft_* columns are the RECIPES. One recipe per item id, its
     composition being the item's own eight authored craft_* counts — a PROPORTION;
@@ -53,10 +54,8 @@ OUT_COUNT_H = os.path.join(REPO, "src", "game", "craft_count.h")
 # Must equal kCraftSourceMaxRecipes in craft.h.
 MAX_SOURCE_RECIPES = 9
 
-# Must equal kCraftMaterials in craft.h: eight axes, a power of two (the bank and
-# the save carry one u32 per axis). The axis index is the row of craft_axes.csv;
-# save.cpp folds the axis ids into row_table_fingerprint, so a reordered table
-# refuses an old save instead of silently swapping its bank.
+# Must equal kCraftMaterials in craft.h: eight axes, a power of two. The axis index
+# is the row of craft_axes.csv; it never reaches a save — the bag holds item rows.
 AXIS_COUNT = 8
 MAX_AXIS_PRICE = 1000000
 
@@ -80,37 +79,49 @@ def pick(table, row, col, i, what, who):
     return table[tok]
 
 
-def read_axes():
+def read_axes(items):
+    by_id = {(r.get("id") or "").strip(): r for r in items}
     with open(AXES_PATH, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
     if len(rows) != AXIS_COUNT:
         die("craft_axes.csv has %d rows, the bank holds exactly %d axes"
             % (len(rows), AXIS_COUNT))
-    axes, seen = [], set()
+    axes, seen, taken = [], set(), set()
     for i, r in enumerate(rows):
         aid = (r.get("id") or "").strip()
-        name = (r.get("name_ru") or "").strip()
-        if not aid or not name:
-            die("craft_axes.csv row %d has no id or name_ru" % i)
+        item = (r.get("item") or "").strip()
+        if not aid or not item:
+            die("craft_axes.csv row %d has no id or item" % i)
         if aid in seen:
             die("craft_axes.csv: duplicate axis %r" % aid)
         seen.add(aid)
-        try:
-            price = int((r.get("price_rub") or "").strip())
-        except ValueError:
-            die("craft_axes.csv %r: price_rub is not an integer" % aid)
+        if item not in by_id:
+            die("craft_axes.csv %r: item %r is not in items.csv" % (aid, item))
+        if item in taken:
+            die("craft_axes.csv %r: item %r already is another axis" % (aid, item))
+        taken.add(item)
+        row = by_id[item]
+        # Початая штука сделала бы счёт стопок неравным банку: у материала нет заряда
+        charged = [c for c in ("durability", "fill", "action")
+                   if (row.get(c) or "").strip() not in ("", "0")]
+        if charged:
+            die("item %r is the material of axis %r and carries %s — a material has "
+                "no charge" % (item, aid, ", ".join(charged)))
+        price = int((row.get("value") or "0").strip())
         # 2 · Σcomp (≤ 2040) · цена — граница жребия разбора в u32
         if not (1 <= price <= MAX_AXIS_PRICE):
-            die("craft_axes.csv %r: price_rub %d outside 1..%d"
-                % (aid, price, MAX_AXIS_PRICE))
-        axes.append((aid, name, price))
+            die("item %r is the material of axis %r: value %d outside 1..%d"
+                % (item, aid, price, MAX_AXIS_PRICE))
+        axes.append((aid, item))
     return axes
 
 
-def read_items(material_cols):
+def read_items():
     with open(ITEMS_PATH, encoding="utf-8", newline="") as fh:
         reader = csv.DictReader(fh)
         rows = list(reader)
+        axes = read_axes(rows)
+        material_cols = ["craft_" + a[0] for a in axes]
         # A craft_* column this generator does not know is either a typo or a
         # dead axis coming back from the grave. DictReader would silently ignore
         # it and every one of its authored numbers would reach nothing — the
@@ -125,7 +136,7 @@ def read_items(material_cols):
         if lost:
             die("craft_axes.csv names axis column(s) items.csv lacks: %s"
                 % ", ".join(lost))
-    return rows
+    return rows, axes, material_cols
 
 
 def read_stations():
@@ -147,9 +158,8 @@ def read_sources():
 
 
 def main():
-    axes = read_axes()
-    material_cols = ["craft_" + a[0] for a in axes]
-    items = read_items(material_cols)
+    items, axes, material_cols = read_items()
+    materials = {a[1] for a in axes}
     sources = read_sources()
     stations = read_stations()
 
@@ -181,7 +191,6 @@ def main():
 
     # --- recipes: one per item, copied from items.csv ------------------------
     recipes, used_station = [], set()
-    zero_rows = 0
     total_units = 0
     for i, r in enumerate(items):
         who = (r.get("id") or "").strip()
@@ -203,14 +212,14 @@ def main():
                     "material byte can hold" % (i, who, col, text))
             comp.append(v)
         total = sum(comp)
-        if total == 0:
-            # craft_disassemble would have to divide by this to pick a weighted
-            # axis. Refused here so the runtime's NoComposition branch stays
-            # unreachable rather than becoming a live modulo-by-zero.
-            zero_rows += 1
+        # Материал не собирают и не разбирают: он и есть единица состава
+        if who in materials and total != 0:
+            die("row %d (%s): a material of craft_axes.csv has a composition — its "
+                "craft_* columns must be 0" % (i, who))
+        if who not in materials and total == 0:
             die("row %d (%s): all eight craft_* columns are 0. A zero composition "
                 "cannot be disassembled (weighted pick over a zero total) and "
-                "cannot be crafted meaningfully. Author the vector."
+                "would be crafted for free. Author the vector."
                 % (i, who))
         total_units += total
 
@@ -222,10 +231,9 @@ def main():
         station = stations[tok]
         used_station.add(station)
 
-        # Every recipe is discoverable: the reference sets `discoverable: true`
-        # unconditionally and ships an empty CRAFT_RECIPE_EXCEPTIONS. The flag
-        # exists so a future authored exception is a data change, not a code one.
-        flags = ["kCraftDiscoverable"]
+        # Everything but a material is discoverable: a material's cost is zero, so a
+        # learned one would be crafted for free.
+        flags = ["0"] if who in materials else ["kCraftDiscoverable"]
         if who in default_known:
             flags.append("kCraftKnownByDefault")
 
@@ -266,6 +274,9 @@ def main():
             if tok not in item_id:
                 die("source %r names item %r, which is not in items.csv. A recipe "
                     "for an item that does not exist is a mockup." % (sid, tok))
+            if tok in materials:
+                die("source %r teaches %r, a material of craft_axes.csv — a material "
+                    "is not crafted" % (sid, tok))
             if tok in seen_here:
                 die("source %r names item %r twice" % (sid, tok))
             seen_here.add(tok)
@@ -323,11 +334,8 @@ def main():
         fh.write("const std::array<const char*, kCraftMaterials> kCraftAxisIds = {{\n")
         fh.write("\n".join("    %s," % cpp_string(a[0]) for a in axes))
         fh.write("\n}};\n\n")
-        fh.write("const std::array<const char*, kCraftMaterials> kCraftAxisNames = {{\n")
-        fh.write("\n".join("    %s," % cpp_string(a[1]) for a in axes))
-        fh.write("\n}};\n\n")
-        fh.write("const std::array<std::uint32_t, kCraftMaterials> kCraftAxisPrice = {{\n")
-        fh.write("\n".join("    %du,  // %s" % (a[2], a[0]) for a in axes))
+        fh.write("const std::array<ItemId, kCraftMaterials> kCraftAxisItem = {{\n")
+        fh.write("\n".join("    ItemId{%du},  // %s" % (item_id[a[1]], a[1]) for a in axes))
         fh.write("\n}};\n\n")
         fh.write("const std::array<CraftRecipe, kCraftRecipeCount> kCraftTable = {{\n")
         fh.write("\n".join(recipes))
@@ -347,9 +355,9 @@ def main():
                        "kCraftSourceCount", len(sources), "Число источников рецептов")
     sys.stderr.write(
         "gen_craft_table: wrote %d recipes (%d material units) and %d "
-        "sources (%d taught recipes, %d zero-composition rows) to %s\n"
+        "sources (%d taught recipes) to %s\n"
         % (len(recipes), total_units,
-           len(src_rows), learn_total, zero_rows, OUT_PATH))
+           len(src_rows), learn_total, OUT_PATH))
 
 
 HEADER = """// GENERATED by tools/gen_craft_table.py from data/craft_axes.csv +

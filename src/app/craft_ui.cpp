@@ -64,6 +64,22 @@ bool recipe_in_category(game::ItemId id, int filter) {
              cat == static_cast<std::uint8_t>(game::ItemCategory::Tool));
 }
 
+const char* material_name(std::size_t axis) {
+    return game::item_name(game::kCraftAxisItem[axis]);
+}
+
+struct MaterialBank {
+    std::uint32_t have[game::kCraftMaterials] = {};
+};
+
+MaterialBank material_bank(const game::Inventory& inv) {
+    MaterialBank bank;
+    for (std::size_t i = 0; i < game::kCraftMaterials; ++i)
+        bank.have[i] = static_cast<std::uint32_t>(
+            game::inventory_count(inv, game::kCraftAxisItem[i]));
+    return bank;
+}
+
 struct BatchLimits {
     int byMats = 0;
     int byBag = 0;
@@ -73,7 +89,9 @@ struct BatchLimits {
 
 BatchLimits batch_limits(const game::CraftingState& crafting,
                          const game::Inventory& inv,
+                         const MaterialBank& bank,
                          game::ItemId id,
+                         game::InteractId station,
                          game::CraftFail checkResult) {
     BatchLimits lim;
     if (checkResult != game::CraftFail::None) return lim;
@@ -82,7 +100,7 @@ BatchLimits batch_limits(const game::CraftingState& crafting,
     int fit = 25;
     for (std::size_t i = 0; i < game::kCraftMaterials; ++i) {
         if (cost[i] == 0u) continue;
-        const int axisFit = static_cast<int>(crafting.mat[i] / cost[i]);
+        const int axisFit = static_cast<int>(bank.have[i] / cost[i]);
         if (axisFit < fit) {
             fit = axisFit;
             lim.limitAxis = i;
@@ -91,7 +109,7 @@ BatchLimits batch_limits(const game::CraftingState& crafting,
     lim.byMats = fit;
     game::Inventory probe = inv;
     for (int q = 0; q < fit; ++q) {
-        if (game::inventory_give(probe, id, 1) != 0) break;
+        if (game::craft_item(crafting, probe, id, station).fail != game::CraftFail::None) break;
         ++lim.byBag;
     }
     lim.maxBatch = lim.byBag;
@@ -127,7 +145,6 @@ std::uint64_t hash_craft_view_key(const game::CraftingState& crafting,
     mix(static_cast<std::uint64_t>(scope));
     mix(static_cast<std::uint64_t>(categoryFilter));
     mix(showUnknown ? 1ull : 0ull);
-    for (std::uint32_t m : crafting.mat) mix(m);
     for (std::uint64_t w : crafting.known) mix(w);
     for (int i = 0; i < game::kInvSlots; ++i) {
         const game::ItemSlot& s = inv.slots[i];
@@ -215,6 +232,7 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
     std::uint32_t selCost[game::kCraftMaterials] = {};
     if (game::item_valid(selItem)) game::craft_cost(selItem, selCost);
     const int bankQty = std::clamp(uiState.craftQty, 1, 25);
+    const MaterialBank bank = material_bank(inv);
 
     ImGui::TextColored(crt::kAmber, "Станция: %s", station_name(currentStation));
     if (ImGui::CollapsingHeader("Запас узлов")) {
@@ -225,16 +243,16 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                 ImGui::TableSetColumnIndex(static_cast<int>(i) % bankCols);
                 const std::uint64_t need =
                     static_cast<std::uint64_t>(selCost[i]) * static_cast<std::uint64_t>(bankQty);
-                const std::uint64_t have = static_cast<std::uint64_t>(crafting.mat[i]);
+                const std::uint64_t have = static_cast<std::uint64_t>(bank.have[i]);
                 if (need > have) {
                     ImGui::TextColored(crt::kDanger, "%s: %u (-%" PRIu64 ")",
-                                       game::kCraftAxisNames[i], crafting.mat[i], need - have);
+                                       material_name(i), bank.have[i], need - have);
                 } else if (game::item_valid(selItem) && need > 0u) {
-                    ImGui::TextColored(crt::kPhosphor, "%s: %u", game::kCraftAxisNames[i],
-                                       crafting.mat[i]);
+                    ImGui::TextColored(crt::kPhosphor, "%s: %u", material_name(i),
+                                       bank.have[i]);
                 } else {
-                    ImGui::TextColored(crt::kText, "%s: %u", game::kCraftAxisNames[i],
-                                       crafting.mat[i]);
+                    ImGui::TextColored(crt::kText, "%s: %u", material_name(i),
+                                       bank.have[i]);
                 }
             }
             ImGui::EndTable();
@@ -269,6 +287,9 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                 for (const game::ItemId id : game::item_rows()) {
                     const bool isKnown = game::craft_known(crafting, id);
                     if (!uiState.showUnknown && !isKnown) continue;
+                    if (!isKnown &&
+                        (game::craft_recipe(id).flags & game::kCraftDiscoverable) == 0)
+                        continue;
                     if (uiState.recipeFilter[0] != '\0' &&
                         !text_contains(game::item_name(id), uiState.recipeFilter))
                         continue;
@@ -293,7 +314,7 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                     std::uint32_t missArr[game::kCraftMaterials] = {};
                     std::uint32_t missSum = 0u;
                     if (isKnown && fail == game::CraftFail::InsufficientMaterials) {
-                        game::craft_missing(crafting, id, missArr);
+                        game::craft_missing(inv, id, missArr);
                         for (std::size_t m = 0; m < game::kCraftMaterials; ++m)
                             missSum += missArr[m];
                     }
@@ -493,13 +514,13 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                                            entry.stationOk ? " (подходит)" : " (нужен другой станок)");
                         if (isKnown && fail == game::CraftFail::InsufficientMaterials) {
                             std::uint32_t miss[game::kCraftMaterials] = {};
-                            game::craft_missing(crafting, id, miss);
+                            game::craft_missing(inv, id, miss);
                             ImGui::Separator();
                             ImGui::TextColored(crt::kDanger, "Не хватает:");
                             for (std::size_t m = 0; m < game::kCraftMaterials; ++m) {
                                 if (miss[m] > 0u)
                                     ImGui::TextColored(crt::kDanger, "  %s: -%u",
-                                                       game::kCraftAxisNames[m], miss[m]);
+                                                       material_name(m), miss[m]);
                             }
                         } else if (fail == game::CraftFail::None) {
                             ImGui::TextColored(crt::kPhosphor, "Можно собрать прямо сейчас");
@@ -594,7 +615,7 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                     uiState.batchCacheValid = true;
                     uiState.batchCacheKey = viewKey;
                     uiState.batchCacheRecipeId = uiState.selectedRecipeId;
-                    uiState.cachedBatch = batch_limits(crafting, inv, id, checkResult);
+                    uiState.cachedBatch = batch_limits(crafting, inv, bank, id, currentStation, checkResult);
                 }
                 const BatchLimits& lim = uiState.cachedBatch;
                 const int maxBatch = lim.maxBatch;
@@ -608,12 +629,12 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                     ++matRows;
                     const std::uint64_t need =
                         static_cast<std::uint64_t>(cost[i]) * static_cast<std::uint64_t>(qty);
-                    const std::uint64_t have = static_cast<std::uint64_t>(crafting.mat[i]);
+                    const std::uint64_t have = static_cast<std::uint64_t>(bank.have[i]);
                     if (need > have && missPos + 4u < sizeof missSummary) {
                         const int w = std::snprintf(
                             missSummary + missPos, sizeof missSummary - missPos,
                             "%s%s -%" PRIu64, missPos > 0u ? ", " : "",
-                            game::kCraftAxisNames[i], need - have);
+                            material_name(i), need - have);
                         if (w > 0) {
                             const std::size_t step = static_cast<std::size_t>(w);
                             if (step >= sizeof missSummary - missPos) {
@@ -646,13 +667,13 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                         if (cost[i] == 0) continue;
                         const std::uint64_t need =
                             static_cast<std::uint64_t>(cost[i]) * static_cast<std::uint64_t>(qty);
-                        const std::uint64_t have = static_cast<std::uint64_t>(crafting.mat[i]);
+                        const std::uint64_t have = static_cast<std::uint64_t>(bank.have[i]);
                         const std::uint64_t miss = need > have ? need - have : 0u;
                         const ImVec4 rowCol = miss > 0u ? crt::kDanger : crt::kText;
                         ImGui::TableNextRow();
-                        ImGui::TableSetColumnIndex(0); ImGui::TextColored(rowCol, "%s", game::kCraftAxisNames[i]);
+                        ImGui::TableSetColumnIndex(0); ImGui::TextColored(rowCol, "%s", material_name(i));
                         ImGui::TableSetColumnIndex(1); ImGui::TextColored(rowCol, "%" PRIu64, need);
-                        ImGui::TableSetColumnIndex(2); ImGui::Text("%u", crafting.mat[i]);
+                        ImGui::TableSetColumnIndex(2); ImGui::Text("%u", bank.have[i]);
                         ImGui::TableSetColumnIndex(3);
                         if (miss > 0u) {
                             ImGui::TextColored(crt::kDanger, "-%" PRIu64, miss);
@@ -688,7 +709,7 @@ CraftUiRequest draw_crafting_panel_ui(const game::CraftingState& crafting,
                         ImGui::SetItemTooltip("Больше не влезет в сумку");
                     else if (lim.limitAxis < game::kCraftMaterials)
                         ImGui::SetItemTooltip("Не хватает узла: %s",
-                                              game::kCraftAxisNames[lim.limitAxis]);
+                                              material_name(lim.limitAxis));
                 }
                 ImGui::PushItemWidth(std::min(180.0f, std::max(80.0f, detailW - 104.0f)));
                 ImGui::SliderInt("Количество", &uiState.craftQty, 1, 25);
