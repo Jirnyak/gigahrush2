@@ -53,7 +53,7 @@ kInvestigateDb               # мозг: beast,resident
 kPainDb                      # мозг: resident
 
 # --- game/brains/brain_window.h
-BrainBag                     # мозг: resident
+BrainBag                     # мозг: input,resident
 BrainGo                      # мозг: resident
 BrainGoing                   # мозг: beast,resident
 BrainHand                    # мозг: beast,input,resident
@@ -62,7 +62,7 @@ Lane                         # мозг: resident
 WordLeg                      # мозг: beast,resident
 brain_aim                    # мозг: beast,input,resident
 brain_aimed                  # мозг: beast,resident
-brain_bag                    # мозг: resident
+brain_bag                    # мозг: input,resident
 brain_go                     # мозг: beast,input,resident
 brain_going                  # мозг: beast,resident
 brain_hand                   # мозг: beast,input,resident
@@ -87,7 +87,7 @@ go_toward                    # мозг: beast,resident
 go_zone                      # мозг: beast,resident
 going_quit                   # мозг: resident
 going_stalled                # мозг: beast,resident
-kBagNone                     # мозг: resident
+kBagNone                     # мозг: input,resident
 leg_of                       # мозг: beast,resident
 leg_word                     # мозг: beast,resident
 
@@ -95,7 +95,7 @@ leg_word                     # мозг: beast,resident
 container_row                # padic
 
 # --- game/equip_slot.h
-EquipSlot                    # мозг: resident
+EquipSlot                    # мозг: input,resident
 
 # --- game/equip.h
 HandVerb                     # мозг: beast,input,resident
@@ -126,7 +126,7 @@ InteractId                   # все модули: носитель значе�
 kNoInteract                  # blame,khrushi,padic
 
 # --- game/inventory.h
-kInvSlots                    # мозг: resident
+kInvSlots                    # мозг: input,resident
 kInvalidItem                 # мозг: resident
 
 # --- game/item_table.h
@@ -188,7 +188,7 @@ spawn_fit                    # hub_zero,khrushi
 spawn_point                  # hub_zero,khrushi
 
 # --- game/verb_table.h
-kVerbCount                   # blame,khrushi,padic · мозг: resident
+kVerbCount                   # blame,khrushi,padic · мозг: input,resident
 kVerbDrink                   # khrushi,padic · мозг: resident
 kVerbEat                     # khrushi,padic · мозг: resident
 kVerbShelter                 # blame

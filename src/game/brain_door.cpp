@@ -132,7 +132,11 @@ BrainBag brain_bag(const BrainCtx& c, const BrainSelf& s, int slot) {
     const ItemSlot& sl = inv.slots[slot];
     bag.item = sl.item;
     bag.count = sl.count;
-    bag.loaded = item_serves(sl) || inventory_count(inv, item_charge_fill(sl.item)) > 0;
+    if (const ItemId unit = item_charge_fill(sl.item); item_valid(unit)) {
+        bag.charge = charge_of(sl);
+        bag.limit = item_charge_max(sl.item);
+        bag.spare = inventory_count(inv, unit) > 0;
+    }
     bag.hurts = item_hurts(sl.item);
     if (const Equipped* eq = c.reg.try_get<const Equipped>(s.e))
         for (std::size_t r = 0; r < kEquipSlotCount; ++r)

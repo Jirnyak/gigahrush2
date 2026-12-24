@@ -23,6 +23,7 @@ constexpr std::uint16_t kTapDown = 1u << 5;
 constexpr std::uint16_t kTapRun = 1u << 6;
 constexpr std::uint16_t kTapPadAscend = 1u << 7;
 constexpr std::uint16_t kTapPadDescend = 1u << 8;
+constexpr std::uint16_t kTapFill = 1u << 9;
 
 // 512 px @ 0.0025 rad/px = 1.28 rad per packet; higher values are OS warp spikes
 constexpr float kMaxMouseEventDelta = 512.0f;
@@ -218,6 +219,7 @@ void InputState::handle_event(const SDL_Event& e) {
             if (sc == binds_.up) keyTapMask_ |= kTapUp;
             if (sc == binds_.down) keyTapMask_ |= kTapDown;
             if (sc == binds_.run) keyTapMask_ |= kTapRun;
+            if (sc == binds_.fill) keyTapMask_ |= kTapFill;
         }
         break;
     default:
@@ -314,6 +316,7 @@ game::PlayerCommand InputState::build_command(const Registry& reg, Entity avatar
         const bool stickMoving = (moveStick.x * moveStick.x + moveStick.y * moveStick.y) > 0.04f;
         if (held(binds_.run) || tapped(kTapRun) || (padRunHeld_ && stickMoving))
             cmd.buttons |= game::bit(game::Button::Run);
+        if (tapped(kTapFill)) cmd.buttons |= game::bit(game::Button::Fill);
     }
 
     return cmd;

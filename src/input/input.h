@@ -77,6 +77,7 @@ public:
         binds_.up = sanitize(b.up);
         binds_.down = sanitize(b.down);
         binds_.run = sanitize(b.run);
+        binds_.fill = sanitize(b.fill);
     }
 
     void handle_event(const SDL_Event& e);

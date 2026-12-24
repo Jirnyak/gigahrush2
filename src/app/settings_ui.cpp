@@ -66,6 +66,7 @@ constexpr BindLabelRow kBindLabels[] = {
     {"move_up",         "Вверх"},
     {"move_down",       "Вниз"},
     {"run",             "Бег"},
+    {"fill",            "Пополнить"},
 };
 
 const char* bind_action_label(const char* action) {

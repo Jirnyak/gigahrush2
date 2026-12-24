@@ -117,7 +117,9 @@ struct BrainBag {
     ItemId item = kInvalidItem;
     std::uint16_t count = 0;
     EquipSlot worn = EquipSlot::None;
-    bool loaded = false;
+    std::uint16_t charge = 0;
+    std::uint16_t limit = 0;
+    bool spare = false;
     bool hurts = false;
 };
 

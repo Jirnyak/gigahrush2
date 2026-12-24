@@ -136,6 +136,7 @@ bool keybind_register_defaults(KeybindTable& t) {
     ok &= t.add({"move_up", "", scan::kSpace, 0});
     ok &= t.add({"move_down", "", scan::kLCtrl, 0});
     ok &= t.add({"run", "", scan::kLShift, 0});
+    ok &= t.add({"fill", "", scan::kR, 0});
     return ok;
 }
 
@@ -149,7 +150,7 @@ MoveBinds keybind_move_binds(const KeybindTable& t) {
         {"move_fwd", &MoveBinds::fwd},       {"move_back", &MoveBinds::back},
         {"move_left", &MoveBinds::left},     {"move_right", &MoveBinds::right},
         {"move_up", &MoveBinds::up},         {"move_down", &MoveBinds::down},
-        {"run", &MoveBinds::run},
+        {"run", &MoveBinds::run},            {"fill", &MoveBinds::fill},
     };
     for (const Row& r : kRows)
         if (const KeyBind* b = t.find(r.action)) m.*(r.slot) = b->scancode;

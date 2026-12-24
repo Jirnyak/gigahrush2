@@ -64,6 +64,7 @@ struct MoveBinds {
     std::uint16_t up = scan::kSpace;
     std::uint16_t down = scan::kLCtrl;
     std::uint16_t run = scan::kLShift;
+    std::uint16_t fill = scan::kR;
 };
 
 bool keybind_register_defaults(KeybindTable& t);

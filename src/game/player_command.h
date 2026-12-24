@@ -12,6 +12,7 @@ enum class Button : std::uint32_t {
     HandL     = 1u << 2,
     HandR     = 1u << 3,
     ThrowBag  = 1u << 4,
+    Fill      = 1u << 5,
     Run       = 1u << 15,
 };
 

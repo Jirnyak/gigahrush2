@@ -256,6 +256,8 @@ bool gun_ready(const BrainHand& h) {
     return h.verb == HandVerb::Shoot && (h.charge > 0 || h.spare);
 }
 
+bool bag_ready(const BrainBag& b) { return b.limit == 0 || b.charge > 0 || b.spare; }
+
 bool bag_gun_ready(const BrainCtx& c, const BrainSelf& s) {
     bool loaded = false;
     float bestDps = 0.0f;
@@ -265,9 +267,9 @@ bool bag_gun_ready(const BrainCtx& c, const BrainSelf& s) {
         const RangedDef* d = ranged_for_item(b.item);
         if (d == nullptr || ranged_is_thrown(b.item)) continue;
         const float dps = ranged_dps(*d);
-        if (dps > bestDps || (dps == bestDps && b.loaded)) {
+        if (dps > bestDps || (dps == bestDps && bag_ready(b))) {
             bestDps = dps;
-            loaded = b.loaded;
+            loaded = bag_ready(b);
         }
     }
     return loaded;
@@ -276,7 +278,7 @@ bool bag_gun_ready(const BrainCtx& c, const BrainSelf& s) {
 bool bag_melee_ready(const BrainCtx& c, const BrainSelf& s) {
     for (int i = 0; i < kInvSlots; ++i) {
         const BrainBag b = brain_bag(c, s, i);
-        if (b.item == kInvalidItem || b.count == 0 || !b.loaded) continue;
+        if (b.item == kInvalidItem || b.count == 0 || !bag_ready(b)) continue;
         const MeleeDef* md = melee_for_item(b.item);
         if (md == nullptr) continue;
         const float v = static_cast<float>(md->speedDmps);
@@ -494,7 +496,7 @@ bool equip(BrainCtx& c, BrainSelf& s) {
     for (int i = 0; i < kInvSlots; ++i) {
         const BrainBag sl = brain_bag(c, s, i);
         if (sl.item == kInvalidItem || sl.count == 0 || !item_valid(sl.item)) continue;
-        if (!sl.loaded) continue;
+        if (!bag_ready(sl)) continue;
         if (const RangedDef* rd = ranged_for_item(sl.item)) {
             if (ranged_is_thrown(sl.item)) continue;
             const float score = ranged_dps(*rd);
