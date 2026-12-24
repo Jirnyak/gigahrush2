@@ -819,7 +819,8 @@ void step_anchors(Core& c) { (void)anchor_step(c.floor.reg); }
 
 void step_equip_lamps(Core& c) {
     equip_lamps_step(c.floor.reg, c.tower.pool, c.floor.layer,
-                     steer_frame_of(&world_of(c).gravity()), c.floor.lights.table.hands);
+                     steer_frame_of(&world_of(c).gravity()), tick_of(c),
+                     c.floor.lights.table.hands);
 }
 
 // строки плана мира: раз в период мир бросает жребий строки на каждый её этаж

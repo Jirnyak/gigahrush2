@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "core/math.h"
+#include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/body_pose.h"
@@ -16,8 +17,8 @@
 
 namespace giga::game {
 
-void equip_lamps_step(const Registry& reg, const NpcPool& pool, LayerId layer,
-                      const GravityFrame& gf, std::vector<HandLamp>& out) {
+void equip_lamps_step(const Registry& reg, NpcPool& pool, LayerId layer, const GravityFrame& gf,
+                      std::uint64_t tick, std::vector<HandLamp>& out) {
     out.clear();
     const int upAxis = (gf.axis >= 0 && gf.axis <= 2) ? gf.axis : 2;
     const int tanA = (gf.tanA >= 0 && gf.tanA <= 2 && gf.tanA != upAxis)
@@ -52,12 +53,16 @@ void equip_lamps_step(const Registry& reg, const NpcPool& pool, LayerId layer,
         const Equipped& eq = view.get<const Equipped>(e);
         const Look* lk = reg.try_get<const Look>(e);
         const vec3 fwd = lk ? safe_unit(lk->dir, tanAxis) : tanAxis;
-        const Inventory& inv = pool.inventory(nr.id);
+        Inventory& inv = pool.inventory(nr.id);
+        // заряд света — секунды горения: очко раз в kSimHz тиков, фаза по телу разносит списания
+        const bool second = (tick + entt::to_integral(e)) % static_cast<std::uint64_t>(kSimHz) == 0;
         for (std::size_t r = 0; r < kEquipSlotCount; ++r) {
             const EquipSlot slot = slot_of_row(r);
             const ItemId lit = slot_lit(inv, eq, slot);
             if (lit == kInvalidItem) continue;
-            if (equipped_intact_index(inv, eq, slot) < 0) continue;
+            const int cell = equipped_intact_index(inv, eq, slot);
+            if (cell < 0) continue;
+            if (second) (void)stack_spend(inv.slots[cell], 1);
             const LightId lid = static_cast<LightId>(item_def(lit).light);
             if (!light_valid(lid)) continue;
             const LightDef& ld = light_def(lid);
