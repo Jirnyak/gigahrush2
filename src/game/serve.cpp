@@ -44,8 +44,7 @@ DeedRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos
     if (what.kind == ObjectKind::Interactor) {
         const Entity at = static_cast<Entity>(what.id);
         const Interactable* ia = ctx.reg.valid(at) ? ctx.reg.try_get<const Interactable>(at) : nullptr;
-        if (ia == nullptr || !interact_valid(ia->row) || !ctx.reg.all_of<StaticPropTag>(at))
-            return DeedRefusal::Dead;
+        if (ia == nullptr || !interact_valid(ia->row)) return DeedRefusal::Dead;
         place = ia->row;
         a = serve_interact_act(place, verb);
     }

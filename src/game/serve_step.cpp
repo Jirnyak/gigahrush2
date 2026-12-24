@@ -23,9 +23,7 @@ namespace {
 
 InteractId act_place(const Registry& reg, const ActWindow& w) {
     const Entity at = static_cast<Entity>(w.what.object.id);
-    if (w.what.object.kind != ObjectKind::Interactor || !reg.valid(at) ||
-        !reg.all_of<StaticPropTag>(at))
-        return kNoInteract;
+    if (w.what.object.kind != ObjectKind::Interactor || !reg.valid(at)) return kNoInteract;
     const Interactable* ia = reg.try_get<const Interactable>(at);
     return ia != nullptr ? ia->row : kNoInteract;
 }
