@@ -57,12 +57,10 @@ std::uint32_t stochastic_round(float expected, std::uint32_t h) {
     return whole + add;
 }
 
-void grant_cold_xp(NpcPool& pool, NpcId id, std::uint32_t xpAmount,
-                   std::uint32_t seed, const PerkMask& freePerks) {
+void grant_cold_xp(NpcPool& pool, NpcId id, std::uint32_t xpAmount, const GrowthLot* lot) {
     if (xpAmount == 0u) return;
-    const GrowthLot lot{seed, freePerks};
     sheet_grow(pool.sheet(id), xpAmount,
-               quantity_e3(sheet_quantity(pool.rpg(id), Quantity::Xp)), &lot);
+               quantity_e3(sheet_quantity(pool.rpg(id), Quantity::Xp)), lot);
 }
 
 void link_newborn_family(NpcPool& pool, NpcId baby, NpcId parent, NpcId spouse) {
@@ -132,6 +130,7 @@ struct MacroStep {
     std::uint32_t t32;
     std::uint32_t target;
     const PerkMask& freePerks;
+    NpcId seat;
 
     std::uint32_t deaths = 0;
 
@@ -197,9 +196,6 @@ void MacroStep::records(MacroStep& s) {
             m.lastVisitUnits_[id] = nextClockUnits;
         }
 
-        // Воплощённых ведёт живая симуляция: макро-проход иначе старил бы до смерти тело на экране
-        if (pool.embodied(id)) continue;
-
         Visit v{id, deltaUnits,
                 static_cast<float>(deltaUnits) / static_cast<float>(kMacroAgeUnitsPerYear),
                 static_cast<int>(pool.age(id))};
@@ -249,6 +245,8 @@ bool MacroStep::demography(MacroStep& s, Visit& v) {
             height_for_age(pool.body(id), static_cast<std::uint8_t>(age), hash2(id, p.seed));
     }
 
+    // Запись с телом на этаже убивает только этаж: pool.kill оставил бы тело без здоровья, урон по нему не идёт
+    if (pool.embodied(id)) return true;
     if (age >= maxAge) {
         die(s, id);
         return false;
@@ -273,7 +271,8 @@ bool MacroStep::experience(MacroStep& s, Visit& v) {
         const std::uint32_t t32 = s.t32;
         const std::uint32_t xpGrant =
             stochastic_round(p.liveXpPerYear * v.yearFrac, hash3(v.id, t32, kSaltXp ^ p.seed));
-        grant_cold_xp(pool, v.id, xpGrant, hash3(v.id, t32, kSaltGrowth ^ p.seed), s.freePerks);
+        const GrowthLot lot{hash3(v.id, t32, kSaltGrowth ^ p.seed), s.freePerks};
+        grant_cold_xp(pool, v.id, xpGrant, v.id != s.seat ? &lot : nullptr);
     }
     return true;
 }
@@ -316,7 +315,7 @@ void MacroStep::marry(MacroStep& s) {
     for (int i = 0; i < nSingles; ++i) {
         if (paired[i]) continue;
         const NpcId a = s.singles[i];
-        if (!pool.alive(a) || pool.embodied(a)) continue;
+        if (!pool.alive(a)) continue;
         if (rand01(hash3(a, s.t32, sFamily)) >= pairProb) continue;
         const std::int16_t flA = pool.floor(a);
         const std::uint8_t sexA = pool.sex(a);
@@ -324,7 +323,7 @@ void MacroStep::marry(MacroStep& s) {
         for (int j = i + 1; j < nSingles; ++j) {
             if (paired[j]) continue;
             const NpcId b = s.singles[j];
-            if (!pool.alive(b) || pool.embodied(b)) continue;
+            if (!pool.alive(b)) continue;
             if (pool.floor(b) != flA) continue;
             if (sexA != SexUnset && pool.sex(b) == sexA) continue;
             partnerIdx = j;
@@ -435,7 +434,8 @@ void MacroStep::age_relations(MacroStep& s) {
     }
 }
 
-void MacroSim::step_world(NpcPool& pool, std::uint64_t simTick, const MacroParams& params) {
+void MacroSim::step_world(NpcPool& pool, std::uint64_t simTick, const MacroParams& params,
+                          NpcId seat) {
     const std::uint32_t clockUnits = static_cast<std::uint32_t>(calendar_macro_index(simTick));
     const std::uint32_t n = pool.count();
     if (rows_ < n) rows_ = n;
@@ -454,6 +454,7 @@ void MacroSim::step_world(NpcPool& pool, std::uint64_t simTick, const MacroParam
            .t32 = clockUnits - 1u,
            .target = latchedTarget_,
            .freePerks = freePerks,
+           .seat = seat,
            .parents = parents,
            .singles = singles};
     MacroStep::records(s);

@@ -41,7 +41,8 @@ class MacroSim {
 public:
     void init();
 
-    void step_world(NpcPool& pool, std::uint64_t simTick, const MacroParams& params);
+    void step_world(NpcPool& pool, std::uint64_t simTick, const MacroParams& params,
+                    NpcId seat);
 
     void dump(const NpcPool& pool, const FloorColumn& floors, std::vector<std::uint8_t>& out) const;
     bool raise(NpcPool& pool, FloorColumn& floors, const std::uint8_t* bytes, std::size_t n);
