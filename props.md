@@ -48,8 +48,8 @@ ECS с координатами (`Transform`, `SubVoxelAnchor`), которая 
 **Масса — колонка `mass_g`, ЦЕЛЫЕ ГРАММЫ** (`uint32`), и это та же колонка с
 тем же именем и той же единицей, что в `data/mobs.csv` и `data/items.csv`
 ([items.md]). Ноль запрещён — безмассовый проп молча выпадает из `E = m·v²/2`.
-Колонка `reach_mm` снесена 2026-11-07: досягаемость выводится из роста
-смотрящего (`body_reach@src/game/embody.h`).
+Колонка `reach_mm` снесена 2026-11-07: досягаемость — число руки строки вида
+смотрящего, `mobs.csv:reach_m` (`body_reach@src/game/embody.h`).
 
 Вид интерактива — строка данных: `data/interactables.csv` → `InteractKind`
 (`interact_table.h`). Новый интерактив = строка CSV, а не правка enum в C++.
