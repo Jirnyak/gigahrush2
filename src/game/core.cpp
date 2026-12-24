@@ -440,15 +440,12 @@ void claim_acted(Core& c, Entity e, NpcId id, Claim& claim) {
         (void)wear(f.reg, pool, e, id, act);
         return;
     }
-    if (door == VerbDoor::Reload) {
-        (void)reload(f.reg, pool, e, id, act, tick_of(c));
-        return;
-    }
     // суд нужды читает запись жителя: телу без записи её глаголы не даны
     const bool serves = door == VerbDoor::Serve && id != kInvalidNpc;
+    const bool fills = door == VerbDoor::Fill && id != kInvalidNpc;
     // торг — тоже дверь сделки, но его подписывает ответ разговора
     const bool deals = door == VerbDoor::Deal && act.verb != kVerbTrade;
-    if (door != VerbDoor::Switch && !serves && !deals) return;
+    if (door != VerbDoor::Switch && !serves && !fills && !deals) return;
     World& w = world_of(c);
     // копия, а не ссылка: сделка рождает и сносит вещи, пул Transform под ссылкой переезжает
     const vec3 pos = f.reg.get<const Transform>(e).pos;
@@ -481,6 +478,8 @@ void claim_acted(Core& c, Entity e, NpcId id, Claim& claim) {
         no = serves
                  ? serve_start(ServeCtx{f.reg, pool, f.rooms, &f.bus, tick_of(c)}, e, id, pos,
                                act, f.tally.serve)
+             : fills
+                 ? fill(f.reg, pool, e, id, act, tick_of(c))
              : deals
                  ? deal(DealCtx{f.reg, pool, f.rooms, f.bus, &f.noise, f.layer, tick_of(c)}, e,
                         act)
@@ -548,7 +547,7 @@ void step_brains(Core& c) {
                            seat};
             brain_face(ctx, self);
             (seat != nullptr ? kBrainModules[kInputModule] : brain_think(self.brain))(ctx, self);
-            // Деяние раньше фразы: его факт ложится в окно первым, а умершее от него тело молчит
+            // Деяние раньше фразы: факт сделки ложится в окно шины первым
             claim_acted(c, e, nr->id, self.claim);
             claim_said(f, ctx.gf, e, self.claim, ctx.tick);
         } else if (const MobRef* mr = reg.try_get<const MobRef>(e)) {

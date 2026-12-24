@@ -85,3 +85,11 @@ shoot,machinegun,mech_ak,start,48,механика ленты/затвора П�
 reload,conscripts_doublebarrel,pouch,start,200,доставание патронов 12 кал для двустволки
 reload,conscripts_doublebarrel,mag_in_pm,start,560,вкладка патронов в патронник двустволки
 reload,conscripts_doublebarrel,pump_rack,end,0,закрытие стволов двустволки
+reload,krona_battery,pouch,start,200,прибор на кроне: батарейка вынута из сумки
+reload,krona_battery,terminal_key,end,0,прибор на кроне: щелчок контактной колодки
+reload,field_radio_battery,pouch,start,200,рация: батарея вынута из сумки
+reload,field_radio_battery,breaker_switch,end,0,рация: батарея защёлкнута в отсек
+reload,gasmask_filter,pouch,start,200,маска: свежий фильтр вынут из сумки
+reload,gasmask_filter,gasmask_breath,end,0,маска: пробный вдох через новый фильтр
+reload,filter_canister,can_clatter,start,300,пылесос: старая канистра вынута из гнезда
+reload,filter_canister,breaker_switch,end,0,пылесос: канистра защёлкнута в гнездо

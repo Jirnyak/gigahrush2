@@ -1,6 +1,6 @@
 id,name,slot,verb,dur_ms,break_mask,cost,pose,delivery,channel,effects,note
 shoot,выстрел,hand,,0,hand|lock,charge,shoot,projectile,kinetic,,темп СВОЕЙ руки из weapons_ranged.csv × анкета (AGI); контакт в начале окна — пуля уходит сразу
-reload,перезарядка,hand,,0,hand|lock,fill,reload,self,,,"длина из use_ms строки вещи; магазин в заряде ствола набивается контактом в конце окна, обрыв — патроны в сумке"
+reload,пополнение,hand,,0,hand|lock,fill,fill,self,,,"длина из use_ms строки вещи; заряд вещи пополняется контактом в конце окна, обрыв — расходник цел"
 hurl,бросок,hand,,0,hand|lock,carrier,hurl,throw,kinetic,,"темп руки из cooldown_s строки метательного; заряд уходит сразу. Id НЕ `throw`: строковый литерал id попадает в сгенерированный заголовок, а текстовый гейт source_rules справедливо видит там запрещённое ключевое слово"
 swing,замах,hand,,0,hand|lock,charge,swing,contact,kinetic,,рукопашная любого тела — длина из cooldown_s weapons_melee.csv × анкета (AGI/STR)
 maul,удар,body,,0,lock,,maul,contact,kinetic,,мобий контакт — длина из attack_cd_s строки моба

@@ -138,8 +138,7 @@ BrainBag brain_bag(const BrainCtx& c, const BrainSelf& s, int slot) {
     const ItemSlot& sl = inv.slots[slot];
     bag.item = sl.item;
     bag.count = sl.count;
-    if (ranged_for_item(sl.item) != nullptr && !ranged_is_thrown(sl.item))
-        bag.loaded = charge_of(sl) > 0 || inventory_count(inv, item_charge_fill(sl.item)) > 0;
+    bag.loaded = item_serves(sl) || inventory_count(inv, item_charge_fill(sl.item)) > 0;
     bag.hurts = item_hurts(sl.item);
     if (const Equipped* eq = c.reg.try_get<const Equipped>(s.e))
         for (std::size_t r = 0; r < kEquipSlotCount; ++r)
@@ -179,18 +178,17 @@ BrainHand brain_hand(const BrainCtx& c, const BrainSelf& s, int socket) {
         h.item = inv.slots[cell].item;
     }
     h.verb = hand_verb(h.item);
-    if (h.verb == HandVerb::Shoot) {
+    if (const ItemId unit = item_charge_fill(h.item); item_valid(unit)) {
         h.charge = charge_of(inv.slots[h.cell]);
-        h.magazine = item_charge_max(h.item);
-        h.spare = inventory_count(inv, item_charge_fill(h.item)) > 0;
+        h.limit = item_charge_max(h.item);
+        h.spare = inventory_count(inv, unit) > 0;
         const Acting* act = reg.try_get<const Acting>(s.e);
-        const ActSlot hs = right ? ActSlot::HandR : ActSlot::HandL;
+        const ActSlot hs = hand_act(right);
         // открыто, а не занято: в тик контакта рука уже свободна, а патроны ещё не легли
         h.busy = act != nullptr && act_open(act_slot(*act, hs), c.tick);
         h.reloading = act != nullptr && acting_what(*act, hs, c.tick) == kActReload;
-    } else if (h.verb == HandVerb::Swing) {
-        h.reach = melee_reach(hand_melee(&inv, eq, right));
     }
+    if (h.verb == HandVerb::Swing) h.reach = melee_reach(hand_melee(&inv, eq, right));
     return h;
 }
 

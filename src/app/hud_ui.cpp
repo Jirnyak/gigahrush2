@@ -242,7 +242,7 @@ const game::ActWindow* deed_window(const HudContext& c) {
     if (!act) return nullptr;
     const game::ActWindow& body = game::act_slot(*act, game::ActSlot::Body);
     if (game::act_busy(body, c.tick) && body.action < game::kActionCount &&
-        game::kActionVerb[body.action] < game::kVerbCount)
+        (game::kActionVerb[body.action] < game::kVerbCount || body.action == game::kActReload))
         return &body;
     constexpr game::ActSlot kHands[] = {game::ActSlot::HandR, game::ActSlot::HandL};
     for (game::ActSlot slot : kHands) {

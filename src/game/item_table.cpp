@@ -554,11 +554,11 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, 135, PropId(88) },
     // [134] id 135  field_radio_battery  (500 g)
-    ItemDef{ 38, 500, 750, 6, 0, 65535,
+    ItemDef{ 38, 500, 750, 6, 120, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, 50, PropId(77) },
     // [135] id 136  filter_canister  (200 g)
-    ItemDef{ 55, 200, 600, 4, 0, 65535,
+    ItemDef{ 55, 200, 600, 4, 50, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, 50, PropId(73) },
     // [136] id 137  filter_layer  (200 g)
@@ -650,7 +650,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, 125, PropId(76) },
     // [158] id 159  gasmask_filter  (280 g)
-    ItemDef{ 185, 280, 260, 6, 0, 65535,
+    ItemDef{ 185, 280, 260, 6, 90, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, 95, PropId(73) },
     // [159] id 160  gauss  (15800 g)
@@ -842,7 +842,7 @@ const std::array<ItemDef, kItemCount> kItemTable = {{
              u8(ItemCategory::Drink), FormRole::Count,
              8, {0, 0, 0, 0, 0, 0}, 0, 8, PropId(72) },
     // [206] id 207  krona_battery  (500 g)
-    ItemDef{ 18, 500, 800, 8, 0, 65535,
+    ItemDef{ 18, 500, 800, 8, 300, 65535,
              u8(ItemCategory::Misc), FormRole::Count,
              kActionCount, {0, 0, 0, 0, 0, 0}, 0, 20, PropId(77) },
     // [207] id 208  kulich  (400 g)
@@ -3499,7 +3499,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // cardboard_stack
     0,  // ceramic_shards_pack
     0,  // chain
-    0,  // chainsaw
+    3000,  // chainsaw
     0,  // chalk
     0,  // checkers_board
     0,  // chernobog_cell_map
@@ -3565,10 +3565,10 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     10000,  // filtered_water
     0,  // fire_hook
     1950,  // flamethrower
-    0,  // flashlight
+    2000,  // flashlight
     0,  // foam_grenade_6p10
     0,  // foam_grenade_act
-    0,  // fog_detector
+    2000,  // fog_detector
     0,  // forged_bank_debt_paper
     0,  // forged_permit_slip
     0,  // forged_quarantine_clearance
@@ -3619,7 +3619,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // inspection_mirror
     5400,  // instant_coffee
     0,  // iodine
-    0,  // ip4_gasmask
+    3000,  // ip4_gasmask
     3000,  // istotit_candle
     0,  // jackhammer
     0,  // junior_tech_case
@@ -3640,7 +3640,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // lime_bucket
     0,  // liquidator_axe
     0,  // liquidator_field_roster
-    0,  // liquidator_flashlamp
+    2500,  // liquidator_flashlamp
     0,  // liquidator_issue_card
     0,  // liquidator_rake
     30000,  // liquidator_ration
@@ -3735,8 +3735,8 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     1300,  // pushkin_shotgun
     0,  // quarantine_breach_notice
     0,  // quarantine_medcard
-    0,  // radio
-    0,  // radio_headset_liquidator
+    2000,  // radio
+    2000,  // radio_headset_liquidator
     0,  // radio_jammer
     0,  // rail_depot_pass
     0,  // rail_signal_lamp
@@ -3837,11 +3837,11 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // tracked_zhernov
     1050,  // tt_pistol
     0,  // tut_cafe_key
-    0,  // unpeople_detector
+    2000,  // unpeople_detector
     0,  // unsigned_order
     0,  // used_gasmask_filter
-    0,  // uv_spotlight
-    0,  // vacuum
+    2500,  // uv_spotlight
+    2500,  // vacuum
     0,  // valve_tag
     0,  // veretar_sand
     0,  // void_archive_warrant
@@ -3876,7 +3876,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // voltage_tester
     0,  // soldering_iron
     0,  // pipe_cutter_manual
-    0,  // bunker_hand_lantern
+    2000,  // bunker_hand_lantern
     0,  // insulated_gloves
     0,  // copper_wire_coil
     0,  // ceramic_fuse_pack
@@ -4053,10 +4053,10 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // filtered_water
     ItemId{0u},  // fire_hook
     ItemId{17u},  // flamethrower: ammo_fuel
-    ItemId{0u},  // flashlight
+    ItemId{207u},  // flashlight: krona_battery
     ItemId{0u},  // foam_grenade_6p10
     ItemId{0u},  // foam_grenade_act
-    ItemId{0u},  // fog_detector
+    ItemId{207u},  // fog_detector: krona_battery
     ItemId{0u},  // forged_bank_debt_paper
     ItemId{0u},  // forged_permit_slip
     ItemId{0u},  // forged_quarantine_clearance
@@ -4107,7 +4107,7 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // inspection_mirror
     ItemId{0u},  // instant_coffee
     ItemId{0u},  // iodine
-    ItemId{0u},  // ip4_gasmask
+    ItemId{159u},  // ip4_gasmask: gasmask_filter
     ItemId{0u},  // istotit_candle
     ItemId{0u},  // jackhammer
     ItemId{0u},  // junior_tech_case
@@ -4128,7 +4128,7 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // lime_bucket
     ItemId{0u},  // liquidator_axe
     ItemId{0u},  // liquidator_field_roster
-    ItemId{0u},  // liquidator_flashlamp
+    ItemId{207u},  // liquidator_flashlamp: krona_battery
     ItemId{0u},  // liquidator_issue_card
     ItemId{0u},  // liquidator_rake
     ItemId{0u},  // liquidator_ration
@@ -4223,8 +4223,8 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{23u},  // pushkin_shotgun: ammo_shells
     ItemId{0u},  // quarantine_breach_notice
     ItemId{0u},  // quarantine_medcard
-    ItemId{0u},  // radio
-    ItemId{0u},  // radio_headset_liquidator
+    ItemId{135u},  // radio: field_radio_battery
+    ItemId{135u},  // radio_headset_liquidator: field_radio_battery
     ItemId{0u},  // radio_jammer
     ItemId{0u},  // rail_depot_pass
     ItemId{0u},  // rail_signal_lamp
@@ -4325,11 +4325,11 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // tracked_zhernov
     ItemId{11u},  // tt_pistol: ammo_762tt
     ItemId{0u},  // tut_cafe_key
-    ItemId{0u},  // unpeople_detector
+    ItemId{207u},  // unpeople_detector: krona_battery
     ItemId{0u},  // unsigned_order
     ItemId{0u},  // used_gasmask_filter
-    ItemId{0u},  // uv_spotlight
-    ItemId{0u},  // vacuum
+    ItemId{207u},  // uv_spotlight: krona_battery
+    ItemId{136u},  // vacuum: filter_canister
     ItemId{0u},  // valve_tag
     ItemId{0u},  // veretar_sand
     ItemId{0u},  // void_archive_warrant
@@ -4364,7 +4364,7 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // voltage_tester
     ItemId{0u},  // soldering_iron
     ItemId{0u},  // pipe_cutter_manual
-    ItemId{0u},  // bunker_hand_lantern
+    ItemId{207u},  // bunker_hand_lantern: krona_battery
     ItemId{0u},  // insulated_gloves
     ItemId{0u},  // copper_wire_coil
     ItemId{0u},  // ceramic_fuse_pack

@@ -6898,7 +6898,7 @@ const std::array<SpeechBucket, kSpeechVerbRows * kSpeechFactionSlots>
     {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
     // wear         AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
     {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
-    // reload       AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
+    // fill         AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
     {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},
     // switch       AMBIENT CITIZENS   LIQUIDATORS  CULTISTS   SCIENTISTS  WILD       PARTY      BANDITS    ANY      
     {  0,122}, {122,120}, {242,117}, {359,117}, {476,117}, {593, 10}, {603, 10}, {613,129},

@@ -32,7 +32,7 @@ namespace giga::game {
 using ActionId = std::uint8_t;
 
 inline constexpr ActionId kActShoot = 0;  // темп СВОЕЙ руки из weapons_ranged.csv × анкета (AGI); контакт в начале окна — пуля уходит сразу
-inline constexpr ActionId kActReload = 1;  // длина из use_ms строки вещи; магазин в заряде ствола набивается контактом в конце окна, обрыв — патроны в сумке
+inline constexpr ActionId kActReload = 1;  // длина из use_ms строки вещи; заряд вещи пополняется контактом в конце окна, обрыв — расходник цел
 inline constexpr ActionId kActHurl = 2;  // темп руки из cooldown_s строки метательного; заряд уходит сразу. Id НЕ `throw`: строковый литерал id попадает в сгенерированный заголовок, а текстовый гейт source_rules справедливо видит там запрещённое ключевое слово
 inline constexpr ActionId kActSwing = 3;  // рукопашная любого тела — длина из cooldown_s weapons_melee.csv × анкета (AGI/STR)
 inline constexpr ActionId kActMaul = 4;  // мобий контакт — длина из attack_cd_s строки моба
@@ -145,7 +145,7 @@ inline constexpr ActionId kVerbAction[kVerbCount] = {
     18,  // grant_perk: —
     18,  // say: —
     18,  // wear: —
-    18,  // reload: —
+    18,  // fill: —
     18,  // switch: —
     18,  // take: —
 };
@@ -229,7 +229,7 @@ inline constexpr ActCost kActionCost[kActionCount] = {
 // ПОЗА ОКНА — строка poses.csv; у строки с глаголом — поза глагола.
 inline constexpr PoseId kActionPose[kActionCount] = {
     PoseId::Shoot,  // shoot
-    PoseId::Reload,  // reload
+    PoseId::Fill,  // reload
     PoseId::Hurl,  // hurl
     PoseId::Swing,  // swing
     PoseId::Maul,  // maul
@@ -340,7 +340,7 @@ inline constexpr const char* kActionIds[kActionCount] = {
 // Display names — текст для человека, никогда не ключ поиска (S13.9).
 inline constexpr const char* kActionNames[kActionCount] = {
     "выстрел",
-    "перезарядка",
+    "пополнение",
     "бросок",
     "замах",
     "удар",

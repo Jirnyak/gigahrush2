@@ -1320,24 +1320,6 @@ std::uint32_t equip_forget_step(Registry& reg, const NpcPool& pool) {
     return bodies;
 }
 
-bool reload(Registry& reg, NpcPool& pool, Entity e, NpcId id, const Deed& deed,
-            std::uint64_t tick) {
-    const EquipSlot slot = static_cast<EquipSlot>(deed.slot);
-    if (!pool.valid(id) || !equip_slot_valid(slot) || !hand_accepts(slot)) return false;
-    const Equipped* eq = reg.try_get<const Equipped>(e);
-    if (eq == nullptr) return false;
-    Inventory& inv = pool.inventory(id);
-    const int cell = equipped_index(inv, *eq, slot);
-    if (cell < 0) return false;
-    ItemSlot& gs = inv.slots[cell];
-    const RangedDef* def = ranged_for_item(gs.item);
-    if (def == nullptr || ranged_is_thrown(gs.item)) return false;
-    return act_start(reg.get_or_emplace<Acting>(e), kActReload,
-                     ActCarrier{.windupMs = item_use_ms(gs.item), .item = gs.item,
-                                .right = slot == hand_slot(true)},
-                     tick, ActPurse{.carrier = &gs, .bag = &inv});
-}
-
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, LayerId layer,
                           float dt, std::uint64_t tick,
                           const GravityField* gravity,
@@ -1390,7 +1372,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, L
 
         for (int hIdx = 0; hIdx < 2; ++hIdx) {
             GunHand& gh = pr.hand[hIdx];
-            const ActSlot hs = hIdx == 1 ? ActSlot::HandR : ActSlot::HandL;
+            const ActSlot hs = hand_act(hIdx == 1);
             const ItemId gun = guns[hIdx];
             if (gh.weapon != gun) {
                 gh.weapon = gun;
@@ -1400,8 +1382,6 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, L
             if (!def || gun == kInvalidItem || gunAt[hIdx] < 0) continue;
             ItemSlot& gs = inv.slots[gunAt[hIdx]];
             const ActPurse purse{.carrier = &gs, .bag = &inv};
-            if (act_slot(act, hs).action == kActReload)
-                (void)acting_take_apply(act, hs, tick, purse);
             if (acting_busy(act, hs, tick)) continue;
 
             if (charge_of(gs) == 0) {
@@ -1446,7 +1426,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, L
             const std::uint16_t rcd =
                 static_cast<std::uint16_t>(cd > 65535u ? 65535u : (cd < 1u ? 1u : cd));
             if (!act_start(act, def->action,
-                           ActCarrier{.lenMs = rcd, .item = gun, .right = hIdx == 1},
+                           ActCarrier{.lenMs = rcd, .item = gun, .slot = hs},
                            tick, purse))
                 continue;
 
@@ -1516,7 +1496,7 @@ static std::uint32_t throw_one(Registry& reg, NpcPool& pool, LayerId layer, Enti
             isR ? (wantR || (wantBag && thrown == 0 && eqThrownR != kInvalidItem))
                 : (wantL || wantBag);
         if (!want) continue;
-        const ActSlot hs = isR ? ActSlot::HandR : ActSlot::HandL;
+        const ActSlot hs = hand_act(isR);
         if (acting_busy(act, hs, tick)) continue;
         ItemId item = isR ? eqThrownR : eqThrownL;
         if (item == kInvalidItem && !isR && wantBag && eqThrownR == kInvalidItem)
@@ -1533,7 +1513,7 @@ static std::uint32_t throw_one(Registry& reg, NpcPool& pool, LayerId layer, Enti
                 break;
             }
         if (!act_start(act, def->action,
-                       ActCarrier{.lenMs = def->cooldownMs, .item = item, .right = isR},
+                       ActCarrier{.lenMs = def->cooldownMs, .item = item, .slot = hs},
                        tick, ActPurse{.carrier = from, .bag = &inv}))
             continue;
 
@@ -1617,7 +1597,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
             const ItemId hi = (inv && selfEq) ? equipped_hand(*inv, *selfEq, h == 1)
                                               : kInvalidItem;
             if (hand_verb(hi) != HandVerb::Swing) continue;
-            if (acting_busy(act, h == 1 ? ActSlot::HandR : ActSlot::HandL, tick)) continue;
+            if (acting_busy(act, hand_act(h == 1), tick)) continue;
             if (hand_carries(reg, self, h)) continue;
             hands = static_cast<std::uint8_t>(hands | (1u << h));
         }
@@ -1655,7 +1635,8 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
             const float struck =
                 grasp_kg(reg, self) + (held != kInvalidItem ? item_kg(held) : 0.0f);
             if (!act_start(act, wp->action,
-                           ActCarrier{.lenMs = swingCd, .item = heldWeapon, .right = right},
+                           ActCarrier{.lenMs = swingCd, .item = heldWeapon,
+                                      .slot = hand_act(right)},
                            tick, ActPurse{.carrier = tool, .bag = inv}))
                 continue;
             const Velocity* selfVel = reg.try_get<const Velocity>(self);

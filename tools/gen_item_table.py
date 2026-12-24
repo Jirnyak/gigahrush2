@@ -218,8 +218,19 @@ def item_mass_g(row, i):
     return g
 
 
+def weapon_limits():
+    """Предел заряда из таблиц оружия: у ближнего боя прочность, у ствола магазин."""
+    out = {}
+    for name, col in (("weapons_melee.csv", "durability"), ("weapons_ranged.csv", "magazine")):
+        with open(os.path.join(REPO, "data", name), encoding="utf-8", newline="") as fh:
+            for r in csv.DictReader(fh):
+                out[r["item_id"].strip()] = (r.get(col) or "").strip()
+    return out
+
+
 def item_fills(rows):
     """Номер строки расходника (с единицы) на каждый предмет, 0 — не пополняется."""
+    limits = weapon_limits()
     index = {r["id"]: n for n, r in enumerate(rows, 1)}
     name = {r["id"]: (r.get("fill") or "").strip() for r in rows}
     out = []
@@ -237,6 +248,12 @@ def item_fills(rows):
         if num(r, "stack_max", i, 1, 65535) != 1:
             die("row %d (%s): fill при stack_max > 1 — пустая вещь лежала бы под целыми"
                 % (i, r["id"]))
+        if (r.get("use_ms") or "").strip() in ("", "0"):
+            die("row %d (%s): fill без use_ms — окно нулевой длины контакта не даёт, вещь не "
+                "пополнится никогда" % (i, r["id"]))
+        if limits.get(r["id"], (r.get("durability") or "").strip()) in ("", "0"):
+            die("row %d (%s): fill без предела заряда (durability, у оружия — его таблица) — "
+                "пополнять нечего" % (i, r["id"]))
         out.append(index[f])
     return out
 

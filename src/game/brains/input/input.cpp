@@ -33,7 +33,7 @@ void input_think(BrainCtx& c, BrainSelf& s) {
             const BrainHand hand = brain_hand(c, s, h == 1);
             if (hand.verb != HandVerb::Shoot || hand.busy || hand.charge != 0 || !hand.spare)
                 continue;
-            claim_act(s.claim, deed_reload(h == 1));
+            claim_act(s.claim, deed_fill(hand.cell));
             break;
         }
     }

@@ -62,7 +62,7 @@ enum class PoseId : std::uint8_t {
     Combat = 22,
     Flee = 23,
     Shoot = 24,
-    Reload = 25,
+    Fill = 25,
     Hurl = 26,
     Swing = 27,
     Maul = 28,
@@ -112,7 +112,7 @@ inline constexpr PoseDef kPoseTable[kPoseCount] = {
     {{{FormRole::Rigid, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // combat: Б28: модуляция без собственной позы — бой ведёт мозг тела (aim/swing своим действием); нейтраль как у wander
     {{{FormRole::Rigid, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Hold},  // flee: Б28: модуляция без собственной позы — бегство ведёт градиент поля опасности; нейтраль как у wander
     {{{FormRole::Rigid, kPoseEverySocket, 0.04f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, 0u, -1.55f, 0.12f, 0.0f, 1.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, 1u, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Grasp, 0u}}, 3, 0.0f, PoseMotion::Hold},  // shoot: выстрел: держащая рука идёт за наклоном взгляда, голова по линии огня; вторая рука наведена на кисть держащей — если вещь двуручная и рука свободна
-    {{{FormRole::Rigid, kPoseEverySocket, 0.075f, 0.0f, 0.022f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.11f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, 0u, -1.2f, 0.35f, 0.22f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, 1u, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Grasp, 0u}}, 4, 2.0f, PoseMotion::Cycle},  // reload: перезарядка: держащая рука сведена к оси, взгляд на оружие; вторая наведена на неё — у двуручной вещи
+    {{{FormRole::Rigid, kPoseEverySocket, 0.075f, 0.0f, 0.022f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.11f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, 0u, -1.2f, 0.35f, 0.22f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, 1u, 0.0f, 0.0f, 0.0f, 0.0f, FormRole::Grasp, 0u}}, 4, 2.0f, PoseMotion::Cycle},  // fill: пополнение: держащая рука сведена к оси, взгляд на оружие; вторая наведена на неё — у двуручной вещи
     {{{FormRole::Rigid, kPoseEverySocket, 0.09f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.025f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, 0u, -1.45f, 0.1f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Strike},  // hurl
     {{{FormRole::Rigid, kPoseEverySocket, 0.11f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.04f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, 0u, -1.45f, 0.12f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Strike},  // swing
     {{{FormRole::Rigid, kPoseEverySocket, 0.24f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Sense, kPoseEverySocket, 0.08f, 0.0f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}, {FormRole::Grasp, kPoseEverySocket, -1.45f, 0.16f, 0.0f, 0.0f, FormRole::Count, kPoseEverySocket}}, 3, 0.0f, PoseMotion::Strike},  // maul
@@ -165,7 +165,7 @@ inline constexpr PoseId kVerbPose[32] = {
     PoseId::GrantPerk,
     PoseId::Say,
     PoseId::Wear,
-    PoseId::Reload,
+    PoseId::Fill,
     PoseId::Switch,
     PoseId::Take,
 };

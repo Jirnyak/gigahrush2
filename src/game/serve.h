@@ -55,6 +55,10 @@ struct ServeCtx {
 DeedRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
                         const Deed& deed, ServeTick& out);
 
+// Довести вещь ячейки своей сумки до полного тем, что называет её строка; полная — успех без окна
+DeedRefusal fill(Registry& reg, NpcPool& pool, Entity e, NpcId id, const Deed& deed,
+                 std::uint64_t tick);
+
 VerbId serve_item_verb(ItemId item);
 
 struct ServeFlow {

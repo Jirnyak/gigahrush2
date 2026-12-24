@@ -131,7 +131,7 @@ struct BrainHand {
     HandVerb verb = HandVerb::Swing;
     std::uint8_t cell = kBagNone;
     std::uint16_t charge = 0;
-    std::uint16_t magazine = 0;
+    std::uint16_t limit = 0;
     bool spare = false;
     bool busy = false;
     bool reloading = false;
@@ -146,11 +146,11 @@ inline Deed deed_wear(std::uint8_t cell, EquipSlot slot) {
     return d;
 }
 
-// Дозарядить ствол в руке до полного; пустой ствол — частный случай
-inline Deed deed_reload(bool right) {
+// Довести вещь ячейки сумки до полного тем, что называет её строка: патроны, батарейка, фильтр
+inline Deed deed_fill(std::uint8_t cell) {
     Deed d;
-    d.verb = kVerbReload;
-    d.slot = static_cast<std::uint8_t>(hand_slot(right));
+    d.object = bag_ref(cell);
+    d.verb = kVerbFill;
     return d;
 }
 

@@ -38,7 +38,7 @@ enum class VerbDoor : std::uint8_t {
     Perk,
     Wear,
     Serve,
-    Reload,
+    Fill,
     Switch,
 };
 
@@ -71,7 +71,7 @@ inline constexpr VerbId kVerbPlay = 25;  // деяние: сыграть сеа�
 inline constexpr VerbId kVerbGrantPerk = 26;  // деяние: дать перк — объект строка perks.csv; та же take_perk, что при росте уровня; дарёный перк очка не просит
 inline constexpr VerbId kVerbSay = 27;  // деяние: сказать фразу — второй глагол деяния и его объект со «сколько» несут сказанную фразу целиком; цены и опыта нет, в летопись не идёт; слышит его восприятие; patience не читается — деяние не хотят
 inline constexpr VerbId kVerbWear = 28;  // деяние: надеть — объект вещь сумки, место — гнездо тела; без объекта гнездо освобождается (слова «снять» нет); цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
-inline constexpr VerbId kVerbReload = 29;  // деяние: дозарядить ствол в руке до полного — место — рука, пустой ствол — частный случай; цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
+inline constexpr VerbId kVerbFill = 29;  // деяние: пополнить — объект вещь сумки, до полного тем, что называет её строка: патроны, батарейка, фильтр; цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
 inline constexpr VerbId kVerbSwitch = 30;  // деяние: включить или выключить — объект выключатель-интерактор, сколько 1 или 0; что значит "включено" для вещества, говорит объявление группы; цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
 inline constexpr VerbId kVerbTake = 31;  // деяние: взять вещь — объект интерактор: ящик, труп, житель или сама вещь на полу; место — ячейка источника, 0 — всё, что влезет; сколько — штук, 0 — вся стопка; чужое ложится фактом «обобрать»; цены и опыта нет, в летопись не идёт; patience не читается — деяние не хотят
 
@@ -108,7 +108,7 @@ inline constexpr std::uint16_t kVerbPatienceE3[kVerbCount] = {
     1000,  // grant_perk
     1000,  // say
     1000,  // wear
-    1000,  // reload
+    1000,  // fill
     1000,  // switch
     1000,  // take
 };
@@ -151,7 +151,7 @@ inline constexpr std::uint8_t kVerbNeedMask[kVerbCount] = {
     0x00u,  // grant_perk (none)
     0x00u,  // say (none)
     0x00u,  // wear (none)
-    0x00u,  // reload (none)
+    0x00u,  // fill (none)
     0x00u,  // switch (none)
     0x00u,  // take (none)
 };
@@ -186,7 +186,7 @@ inline constexpr std::uint16_t kVerbDemandWeightE3[kVerbCount] = {
     0,  // grant_perk
     0,  // say
     0,  // wear
-    0,  // reload
+    0,  // fill
     0,  // switch
     0,  // take
 };
@@ -221,7 +221,7 @@ inline constexpr std::int16_t kVerbDemandFloorE3[kVerbCount] = {
     0,  // grant_perk
     0,  // say
     0,  // wear
-    0,  // reload
+    0,  // fill
     0,  // switch
     0,  // take
 };
@@ -262,7 +262,7 @@ inline constexpr std::int8_t kVerbRelDelta[kVerbCount] = {
     0,  // grant_perk
     0,  // say
     0,  // wear
-    0,  // reload
+    0,  // fill
     0,  // switch
     0,  // take
 };
@@ -297,7 +297,7 @@ inline constexpr std::uint16_t kVerbTurfMultE3[kVerbCount] = {
     1000,  // grant_perk
     1000,  // say
     1000,  // wear
-    1000,  // reload
+    1000,  // fill
     1000,  // switch
     1000,  // take
 };
@@ -332,7 +332,7 @@ inline constexpr std::uint16_t kVerbVictimMultE3[kVerbCount] = {
     1000,  // grant_perk
     1000,  // say
     1000,  // wear
-    1000,  // reload
+    1000,  // fill
     1000,  // switch
     1000,  // take
 };
@@ -368,7 +368,7 @@ inline constexpr SoundRow kVerbSound[kVerbCount] = {
     SoundRow::Count,  // grant_perk
     SoundRow::Voice,  // say
     SoundRow::Count,  // wear
-    SoundRow::Count,  // reload
+    SoundRow::Count,  // fill
     SoundRow::Count,  // switch
     SoundRow::Count,  // take
 };
@@ -406,7 +406,7 @@ inline constexpr std::uint16_t kVerbXp[kVerbCount] = {
     0,  // grant_perk
     0,  // say
     0,  // wear
-    0,  // reload
+    0,  // fill
     0,  // switch
     0,  // take
 };
@@ -447,7 +447,7 @@ inline constexpr VerbSteer kVerbSteer[kVerbCount] = {
     VerbSteer::None,  // grant_perk
     VerbSteer::None,  // say
     VerbSteer::None,  // wear
-    VerbSteer::None,  // reload
+    VerbSteer::None,  // fill
     VerbSteer::None,  // switch
     VerbSteer::None,  // take
 };
@@ -482,7 +482,7 @@ inline constexpr std::int16_t kVerbBaseW[kVerbCount] = {
     0,  // grant_perk
     0,  // say
     0,  // wear
-    0,  // reload
+    0,  // fill
     0,  // switch
     0,  // take
 };
@@ -517,7 +517,7 @@ inline constexpr std::int16_t kVerbUrgentW[kVerbCount] = {
     0,  // grant_perk
     0,  // say
     0,  // wear
-    0,  // reload
+    0,  // fill
     0,  // switch
     0,  // take
 };
@@ -552,7 +552,7 @@ inline constexpr std::int16_t kVerbThreatW[kVerbCount] = {
     0,  // grant_perk
     0,  // say
     0,  // wear
-    0,  // reload
+    0,  // fill
     0,  // switch
     0,  // take
 };
@@ -588,7 +588,7 @@ inline constexpr std::uint16_t kVerbMemTtlS[kVerbCount] = {
     0,  // grant_perk
     0,  // say
     0,  // wear
-    0,  // reload
+    0,  // fill
     0,  // switch
     0,  // take
 };
@@ -623,7 +623,7 @@ inline constexpr VerbDoor kVerbDoor[kVerbCount] = {
     VerbDoor::Perk,  // grant_perk
     VerbDoor::None,  // say
     VerbDoor::Wear,  // wear
-    VerbDoor::Reload,  // reload
+    VerbDoor::Fill,  // fill
     VerbDoor::Switch,  // switch
     VerbDoor::Deal,  // take
 };
@@ -663,7 +663,7 @@ inline constexpr const char* kVerbIds[kVerbCount] = {
     "grant_perk",
     "say",
     "wear",
-    "reload",
+    "fill",
     "switch",
     "take",
 };
@@ -699,7 +699,7 @@ inline constexpr const char* kVerbNames[kVerbCount] = {
     "дать перк",
     "сказать",
     "надеть",
-    "перезарядить",
+    "пополнить",
     "включить",
     "взять",
 };
@@ -737,7 +737,7 @@ inline constexpr const char* kVerbScoreChannel[kVerbCount] = {
     "score:grant_perk",
     "score:say",
     "score:wear",
-    "score:reload",
+    "score:fill",
     "score:switch",
     "score:take",
 };

@@ -131,6 +131,24 @@ bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos, ServeT
     return true;
 }
 
+ItemSlot* fill_carrier(Inventory& bag, const ActWindow& w) {
+    if (w.cell < kInvSlots && bag.slots[w.cell].item == w.item && bag.slots[w.cell].count != 0)
+        return &bag.slots[w.cell];
+    return stack_open(bag, w.item);
+}
+
+void fill_contact(const ServeCtx& ctx, Entity e, NpcId id, Acting& act) {
+    Inventory& bag = ctx.pool.inventory(id);
+    for (std::size_t i = 0; i < kActSlotCount; ++i) {
+        const ActWindow& w = act.slot[i];
+        if (w.durTicks == 0 || w.applied != 0 || kActionCost[w.action] != ActCost::Fill) continue;
+        // вещь могла уйти из сумки: контакт снимается и без неё, иначе слот открыт навсегда
+        const ActPurse purse{.carrier = fill_carrier(bag, w), .bag = &bag};
+        if (acting_take_apply(act, static_cast<ActSlot>(i), ctx.tick, purse))
+            sync_armour(ctx.reg, ctx.pool, e);
+    }
+}
+
 }
 
 void serve_step(const ServeCtx& ctx, LayerId layer, ServeTick& out) {
@@ -140,11 +158,12 @@ void serve_step(const ServeCtx& ctx, LayerId layer, ServeTick& out) {
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
         Acting& act = view.get<Acting>(e);
+        const NpcId id = view.get<const NpcRef>(e).id;
+        if (!ctx.pool.valid(id)) continue;
+        if (!ctx.reg.all_of<Dead>(e)) fill_contact(ctx, e, id, act);
         ActWindow& w = act_slot(act, ActSlot::Body);
         if (window_verb(w) >= kVerbCount) continue;
         if (!act_open(w, ctx.tick)) continue;
-        const NpcId id = view.get<const NpcRef>(e).id;
-        if (!ctx.pool.valid(id)) continue;
         if (body_left(ctx.reg, e, ctx.tick)) {
             if (break_action(act, ActSlot::Body, kBreakLeave, ctx.tick).broken)
                 ++out.broke;

@@ -12,7 +12,7 @@
 
 namespace giga::game {
 
-inline constexpr std::size_t kSoundCueCount = 86u;
+inline constexpr std::size_t kSoundCueCount = 94u;
 
 enum class CueFrom : std::uint8_t { Start, End };
 
@@ -26,7 +26,7 @@ struct SoundCue {
 inline constexpr std::size_t kSoundCueActions = 18u;
 static_assert(kSoundCueActions <= kActionCount, "sound_cue_table.h is stale against actions.csv");
 
-inline constexpr std::array<std::uint16_t, kSoundCueActions + 1> kSoundCueBegin = {0u, 49u, 83u, 83u, 83u, 83u, 83u, 83u, 84u, 85u, 85u, 85u, 85u, 85u, 85u, 85u, 85u, 85u, 86u};
+inline constexpr std::array<std::uint16_t, kSoundCueActions + 1> kSoundCueBegin = {0u, 49u, 91u, 91u, 91u, 91u, 91u, 91u, 92u, 93u, 93u, 93u, 93u, 93u, 93u, 93u, 93u, 93u, 94u};
 
 inline constexpr std::array<SoundCue, kSoundCueCount> kSoundCues = {{
     // shoot *: выстрел в первый тик спуска: ствол без своих строк звучит как ПМ
@@ -195,6 +195,22 @@ inline constexpr std::array<SoundCue, kSoundCueCount> kSoundCues = {{
     {100u, 560u, SoundRow::MagInPm, CueFrom::Start},
     // reload conscripts_doublebarrel: закрытие стволов двустволки
     {100u, 0u, SoundRow::PumpRack, CueFrom::End},
+    // reload krona_battery: прибор на кроне: батарейка вынута из сумки
+    {207u, 200u, SoundRow::Pouch, CueFrom::Start},
+    // reload krona_battery: прибор на кроне: щелчок контактной колодки
+    {207u, 0u, SoundRow::TerminalKey, CueFrom::End},
+    // reload field_radio_battery: рация: батарея вынута из сумки
+    {135u, 200u, SoundRow::Pouch, CueFrom::Start},
+    // reload field_radio_battery: рация: батарея защёлкнута в отсек
+    {135u, 0u, SoundRow::BreakerSwitch, CueFrom::End},
+    // reload gasmask_filter: маска: свежий фильтр вынут из сумки
+    {159u, 200u, SoundRow::Pouch, CueFrom::Start},
+    // reload gasmask_filter: маска: пробный вдох через новый фильтр
+    {159u, 0u, SoundRow::GasmaskBreath, CueFrom::End},
+    // reload filter_canister: пылесос: старая канистра вынута из гнезда
+    {136u, 300u, SoundRow::CanClatter, CueFrom::Start},
+    // reload filter_canister: пылесос: канистра защёлкнута в гнездо
+    {136u, 0u, SoundRow::BreakerSwitch, CueFrom::End},
     // meal *: жевание еды при начале трапезы (любой паёк или место)
     {0u, 0u, SoundRow::Eat, CueFrom::Start},
     // sip *: глотки воды при начале питья (фляга или раковина)

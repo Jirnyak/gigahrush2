@@ -276,7 +276,7 @@ bool bag_gun_ready(const BrainCtx& c, const BrainSelf& s) {
 bool bag_melee_ready(const BrainCtx& c, const BrainSelf& s) {
     for (int i = 0; i < kInvSlots; ++i) {
         const BrainBag b = brain_bag(c, s, i);
-        if (b.item == kInvalidItem || b.count == 0) continue;
+        if (b.item == kInvalidItem || b.count == 0 || !b.loaded) continue;
         const MeleeDef* md = melee_for_item(b.item);
         if (md == nullptr) continue;
         const float v = static_cast<float>(md->speedDmps);
@@ -369,10 +369,7 @@ void rethink(BrainCtx& c, BrainSelf& s) {
         const BrainHand hand[2] = {brain_hand(c, s, false), brain_hand(c, s, true)};
         const bool selfRanged =
             gun_ready(hand[0]) || gun_ready(hand[1]) || bag_gun_ready(c, s);
-        const bool selfMelee = melee_for_item(hand[0].item) != nullptr ||
-                               melee_for_item(hand[1].item) != nullptr ||
-                               bag_melee_ready(c, s);
-        p.armed = selfRanged || selfMelee;
+        p.armed = selfRanged || bag_melee_ready(c, s);
         p.visibleHostiles = static_cast<float>(sen.foes);
         p.threatDistance = sen.foeDist;
         if (sen.heardDb > 0u)
@@ -497,9 +494,9 @@ bool equip(BrainCtx& c, BrainSelf& s) {
     for (int i = 0; i < kInvSlots; ++i) {
         const BrainBag sl = brain_bag(c, s, i);
         if (sl.item == kInvalidItem || sl.count == 0 || !item_valid(sl.item)) continue;
+        if (!sl.loaded) continue;
         if (const RangedDef* rd = ranged_for_item(sl.item)) {
             if (ranged_is_thrown(sl.item)) continue;
-            if (!sl.loaded) continue;
             const float score = ranged_dps(*rd);
             if (!bestIsGun || score > bestScore) {
                 bestIdx = i; bestScore = score; bestIsGun = true;
@@ -661,8 +658,8 @@ void fight_tactic(BrainCtx& c, BrainSelf& s, const FightSense& f) {
     fight_claim(c, s, go_hold(), f.meleeSockets);
 }
 
-// Окно руки рвёт окно тела: вне боя ствол дозаряжают, только когда тело не занято делом
-void reload(BrainCtx& c, BrainSelf& s) {
+// Окно руки рвёт окно тела: вне боя вещь в руке пополняют, только когда тело не занято делом
+void fill_hands(BrainCtx& c, BrainSelf& s) {
     if (s.claim.act.verb < kVerbCount) return;
     const VerbId verb = s.claim.what.verb;
     const bool armed = verb < kVerbCount && (kVerbSteer[verb] == VerbSteer::Pursue ||
@@ -670,9 +667,9 @@ void reload(BrainCtx& c, BrainSelf& s) {
     if (!armed && brain_serving(c, s) < kVerbCount) return;
     for (int h = 0; h < 2; ++h) {
         const BrainHand hand = brain_hand(c, s, h == 1);
-        if (hand.verb != HandVerb::Shoot || hand.busy || !hand.spare) continue;
-        if (armed ? hand.charge != 0 : hand.charge >= hand.magazine) continue;
-        claim_act(s.claim, deed_reload(h == 1));
+        if (hand.busy || !hand.spare) continue;
+        if (armed ? hand.charge != 0 : hand.charge >= hand.limit) continue;
+        claim_act(s.claim, deed_fill(hand.cell));
         return;
     }
 }
@@ -998,7 +995,7 @@ void resident_think(BrainCtx& c, BrainSelf& s) {
     rethink(c, s);
     // Тик, в котором руки меняют вещь, бой пропускает: спуск решён по прежней руке
     if (!equip(c, s)) {
-        reload(c, s);
+        fill_hands(c, s);
         fight(c, s);
     }
     patrol(c, s);

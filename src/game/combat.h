@@ -60,10 +60,6 @@ struct PlayerRanged {
     std::uint32_t hits = 0;
 };
 
-// Дозарядить ствол руки деяния до полного; полон, нечем или рука занята — отказ платы окна
-bool reload(Registry& reg, NpcPool& pool, Entity e, NpcId id, const Deed& deed,
-            std::uint64_t tick);
-
 // тик полем: команда чужого тика не исполняется — вселённое тело не наследует зажатый спуск
 struct HandTrigger {
     std::uint32_t tick = 0;

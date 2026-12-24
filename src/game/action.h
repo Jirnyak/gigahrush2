@@ -14,10 +14,8 @@
 namespace giga::game {
 
 enum class ActSlot : std::uint8_t {
-    // левая рука (ЛКМ) — её ствол, её перезарядка, её бросок
     HandL = 0,
     HandR,
-    // тело: замах игрока, удар и выстрел моба
     Body,
     Count
 };
@@ -32,15 +30,17 @@ struct ActWindow {
     std::uint16_t applyTicks = 0;
     // строка actions.csv; осмыслен при durTicks > 0
     ActionId action = 0;
-    // контактный кадр уже снят (одноразовость)
     std::uint8_t applied = 0;
     InteractId place = kNoInteract;
+    std::uint8_t cell = 0xFFu;
     ItemId item = kInvalidItem;
 };
 
 struct Acting {
     ActWindow slot[kActSlotCount];
 };
+
+inline ActSlot hand_act(bool right) { return right ? ActSlot::HandR : ActSlot::HandL; }
 
 inline ActWindow& act_slot(Acting& a, ActSlot s) {
     return a.slot[static_cast<std::size_t>(s)];
@@ -121,7 +121,8 @@ struct ActCarrier {
     std::uint32_t lenMs = 0;
     ItemId item = kInvalidItem;
     InteractId place = kNoInteract;
-    bool right = false;
+    ActSlot slot = ActSlot::Body;
+    std::uint8_t cell = 0xFFu;
 };
 
 inline std::span<const EffectId> act_effects(ActionId id) {
@@ -135,11 +136,6 @@ struct ActPurse {
     ItemSlot* carrier = nullptr;
     Inventory* bag = nullptr;
 };
-
-inline ActSlot act_slot_of(ActionId id, bool right) {
-    if (!kActionInHand[id]) return ActSlot::Body;
-    return right ? ActSlot::HandR : ActSlot::HandL;
-}
 
 inline bool act_carried(ItemId item, const ActPurse& p) {
     return p.carrier != nullptr && p.carrier->item == item && p.carrier->count > 0;
@@ -186,32 +182,35 @@ inline void act_fill(ItemId item, const ActPurse& p) {
     if (p.bag == nullptr || !act_carried(item, p)) return;
     const ItemId unit = item_charge_fill(item);
     if (!item_valid(unit)) return;
-    ItemSlot& s = *p.carrier;
-    const std::uint16_t have = charge_of(s);
+    const bool portioned = item_charge_max(unit) > 0;
     const std::uint16_t max = item_charge_max(item);
-    if (have >= max) return;
-    std::uint16_t got = 0;
-    for (ItemSlot& sl : p.bag->slots) {
-        if (have + got >= max) break;
-        if (sl.item != unit || sl.count == 0) continue;
-        const std::uint16_t want = static_cast<std::uint16_t>(max - have - got);
-        const std::uint16_t take = sl.count < want ? sl.count : want;
-        sl.count = static_cast<std::uint16_t>(sl.count - take);
-        if (sl.count == 0) sl = ItemSlot{};
-        got = static_cast<std::uint16_t>(got + take);
+    std::uint16_t have = charge_of(*p.carrier);
+    while (have < max) {
+        ItemSlot* const from = stack_open(*p.bag, unit);
+        if (from == nullptr) break;
+        std::uint16_t got = static_cast<std::uint16_t>(max - have);
+        if (portioned) {
+            got = stack_spend(*from, got);
+        } else {
+            if (from->count < got) got = from->count;
+            stack_drop(*from, got);
+        }
+        // пустая верхняя штука отдаёт ноль: без выхода цикл вечный
+        if (got == 0) break;
+        have = static_cast<std::uint16_t>(have + got);
     }
-    s.charge = static_cast<std::uint16_t>(have + got);
+    p.carrier->charge = charge_raw(item, have);
 }
 
 // отказ по act_open, не act_busy: перезапись окна с неснятым эффектом теряет эффект молча
 inline bool act_start(Acting& a, ActionId id, const ActCarrier& c,
                       std::uint64_t tick, const ActPurse& p = {}) {
     if (id >= kActionCount) return false;
-    const ActSlot s = act_slot_of(id, c.right);
-    ActWindow& w = act_slot(a, s);
+    if (c.slot != ActSlot::Body && !kActionInHand[id]) return false;
+    ActWindow& w = act_slot(a, c.slot);
     if (act_open(w, tick)) return false;
     if (!act_can_pay(id, c, p)) return false;
-    if (s != ActSlot::Body) (void)break_action(a, ActSlot::Body, kBreakLeave, tick);
+    if (c.slot != ActSlot::Body) (void)break_action(a, ActSlot::Body, kBreakLeave, tick);
     // замах и длина в тики порознь: окно мобьего выстрела мерено как ceil(замах) + ceil(кулдаун)
     const std::uint32_t windup = ms_to_ticks(c.windupMs);
     const std::uint32_t len = ms_to_ticks(c.lenMs > 0 ? c.lenMs : kActionDurMs[id]);
@@ -224,6 +223,7 @@ inline bool act_start(Acting& a, ActionId id, const ActCarrier& c,
     w.applied = 0;
     w.item = c.item;
     w.place = c.place;
+    w.cell = c.cell;
     act_pay(id, c, p);
     return true;
 }
@@ -265,8 +265,8 @@ inline bool acting_applied(const Acting& a, ActSlot s) {
 }
 
 static_assert(std::is_trivially_copyable_v<ActWindow>,
-              "окно действия обязано оставаться POD: оно ездит в сейв "
-              "поле-за-полем и переживает memcpy");
+              "окно действия обязано оставаться POD: оно лежит в Acting, а пул EnTT "
+              "переносит компонент memcpy");
 static_assert(std::is_trivially_copyable_v<Acting>,
               "компонент занятости обязан оставаться POD — EnTT держит его "
               "пулом и умножает на число тел");

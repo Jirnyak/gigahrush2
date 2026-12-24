@@ -76,8 +76,8 @@ brain_zone_open              # мозг: resident
 brain_zone_reach             # мозг: beast,resident
 brain_zone_serve             # мозг: resident
 brain_zone_stroll            # мозг: beast,resident
+deed_fill                    # мозг: input,resident
 deed_serve                   # мозг: resident
-deed_reload                  # мозг: input,resident
 deed_wear                    # мозг: resident
 go_along                     # мозг: resident
 go_away                      # мозг: resident

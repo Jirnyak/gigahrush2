@@ -8,6 +8,7 @@
 #include "game/action.h"
 #include "game/action_table.h"
 #include "game/deed.h"
+#include "game/equip.h"
 #include "game/item_charge.h"
 #include "game/item_table.h"
 #include "game/needs.h"
@@ -161,6 +162,30 @@ DeedRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos
     ++out.began;
     ++out.byVerb[deed.verb];
     return DeedRefusal::None;
+}
+
+DeedRefusal fill(Registry& reg, NpcPool& pool, Entity e, NpcId id, const Deed& deed,
+                 std::uint64_t tick) {
+    if (!pool.valid(id) || deed.object.kind != ObjectKind::Bag || deed.object.id >= kInvSlots)
+        return DeedRefusal::NoItem;
+    Inventory& bag = pool.inventory(id);
+    const std::uint8_t cell = static_cast<std::uint8_t>(deed.object.id);
+    ItemSlot& s = bag.slots[cell];
+    if (s.count == 0 || !item_valid(s.item)) return DeedRefusal::NoItem;
+    const ItemId unit = item_charge_fill(s.item);
+    if (!item_valid(unit)) return DeedRefusal::NoRow;
+    if (charge_of(s) >= item_charge_max(s.item)) return DeedRefusal::None;
+    if (inventory_count(bag, unit) == 0) return DeedRefusal::NoItem;
+    ActSlot at = ActSlot::Body;
+    if (const Equipped* eq = reg.try_get<const Equipped>(e))
+        for (const bool right : {false, true})
+            if (equip_cell(*eq, hand_slot(right)) == cell) at = hand_act(right);
+    const ActCarrier carrier{
+        .windupMs = item_use_ms(s.item), .item = s.item, .slot = at, .cell = cell};
+    return act_start(reg.get_or_emplace<Acting>(e), kActReload, carrier, tick,
+                     ActPurse{.carrier = &s, .bag = &bag})
+               ? DeedRefusal::None
+               : DeedRefusal::Busy;
 }
 
 VerbId serve_holding(const Registry& reg, Entity e, std::uint64_t tick) {

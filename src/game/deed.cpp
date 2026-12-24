@@ -10,7 +10,7 @@ const char* deed_refusal_text(DeedRefusal r) {
     switch (r) {
         case DeedRefusal::None: return "";
         case DeedRefusal::Busy: return "ЗАНЯТ";
-        case DeedRefusal::NoRow: return "ЭТИМ НЕ УТОЛИТЬ";
+        case DeedRefusal::NoRow: return "ЭТИМ НЕЛЬЗЯ";
         case DeedRefusal::NoItem: return "ПРЕДМЕТА НЕТ";
         case DeedRefusal::NoPlace: return "ЗДЕСЬ НЕЧЕМ";
         case DeedRefusal::Far: return "НЕ ДОСТАТЬ";
