@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "ecs/registry.h"
+#include "game/inventory.h"
 #include "game/mob_table.h"
 #include "game/rpg.h"
 
@@ -17,6 +18,11 @@ struct BodyKind {
 struct OwnSheet {
     std::int16_t hp = 0;
     RpgStats rpg;
+};
+
+// сумка того же тела: у записи она в пуле
+struct Bag {
+    Inventory inv{};
 };
 
 inline void kind_put(Registry& reg, Entity e, MobKind kind) {

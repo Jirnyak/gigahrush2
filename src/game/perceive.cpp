@@ -381,13 +381,10 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
             ++out.sawFoe;
             sen.foeBearing = bestBearing;
             std::int64_t value = 0;
-            if (const RpgStats* sheet = body_sheet(reg, pool, sen.foe).rpg)
-                sen.foeTier = sheet->level;
+            const BodySheetView sheet = body_sheet(std::as_const(reg), pool, sen.foe);
+            if (sheet.rpg != nullptr) sen.foeTier = sheet.rpg->level;
             sen.foeSide = bestBody->side.row;
-            if (bestBody->side.id != kInvalidNpc)
-                value = inventory_value(pool.inventory(bestBody->side.id));
-            else if (const Bag* bag = reg.try_get<const Bag>(sen.foe))
-                value = inventory_value(bag->inv);
+            if (sheet.bag != nullptr) value = inventory_value(*sheet.bag);
             sen.foeValue = static_cast<std::uint32_t>(
                 std::clamp<std::int64_t>(value, 0, 0xFFFFFFFFll));
         }

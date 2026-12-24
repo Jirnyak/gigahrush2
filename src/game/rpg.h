@@ -6,6 +6,7 @@
 #include <type_traits>
 #include "core/po2.h"
 #include "core/table_guard.h"
+#include "game/inventory.h"
 #include "game/item_table.h"
 #include "game/mob_table.h"
 #include "game/object_ref.h"
@@ -99,6 +100,7 @@ struct BodySheetOf {
     // строка вида: основа чисел тела и уровень, с которым вид рождается
     const MobDef* row = nullptr;
     BodySide side;
+    const Inventory* bag = nullptr;
 };
 using BodySheet = BodySheetOf<RpgStats, std::int16_t>;
 using BodySheetView = BodySheetOf<const RpgStats, const std::int16_t>;

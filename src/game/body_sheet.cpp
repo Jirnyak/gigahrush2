@@ -20,12 +20,14 @@ Sheet sheet_at(Reg& reg, Pool& pool, Entity e) {
         s.hp = &m->hp;
         s.row = kind_row(reg, e);
         s.side.row = s.row->faction;
+        if (const Bag* bag = reg.template try_get<const Bag>(e)) s.bag = &bag->inv;
     } else if (const NpcRef* n = reg.template try_get<const NpcRef>(e);
                n != nullptr && pool.valid(n->id)) {
         s = pool.sheet(n->id);
         if (npc_ref_current(pool, *n) && pool.alive(n->id)) return s;
         s.rpg = nullptr;
         s.hp = nullptr;
+        s.bag = nullptr;
     }
     return s;
 }

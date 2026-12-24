@@ -137,7 +137,7 @@ float grasp_kg(const Registry& reg, Entity e) {
     const FormDef& def = form_def(plan != nullptr ? plan->form : FormId::Humanoid);
     for (std::uint16_t i = 0; i < def.count; ++i)
         if (kFormSegs[def.first + i].partRole == FormRole::Grasp)
-            return (m != nullptr ? m->kg : Mass{}.kg) * kFormSegs[def.first + i].massFrac;
+            return (m != nullptr ? m->kg - m->load : Mass{}.kg) * kFormSegs[def.first + i].massFrac;
     return 0.0f;
 }
 
@@ -632,19 +632,21 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
             continue;
         }
         if (want == kNoMobAct || acting_busy(act, ActSlot::Body, tick)) continue;
+        const std::uint32_t paceMs =
+            def.attackCdMs * body_e3(reg, e, Quantity::Cooldown, tick) / 1000u;
 
         if (kActionDelivery[want] == ActDelivery::Contact) {
             const float strike = proj_speed_mps(def.strikeDmps);
             // темп берётся до касания: попал удар или нет, окно одно
             if (!(strike > 0.0f) ||
-                !act_start(act, want, ActCarrier{.lenMs = def.attackCdMs}, tick))
+                !act_start(act, want, ActCarrier{.lenMs = paceMs}, tick))
                 continue;
             queued.push_back(Swing{e, grasp_kg(reg, e), strike,
                                    static_cast<float>(def.meleeReachMm) * 0.001f, want, false,
                                    tr.pos, aim->point, 0, def.projType});
         } else if (kActionDelivery[want] == ActDelivery::Projectile && def.shotRangeMm != 0) {
             if (act_start(act, want,
-                          ActCarrier{.windupMs = def.windupMs, .lenMs = def.attackCdMs},
+                          ActCarrier{.windupMs = def.windupMs, .lenMs = paceMs},
                           tick) &&
                 acting_take_apply(act, ActSlot::Body, tick))
                 queued.push_back(Swing{e, proj_kg(def.projProp), 0.0f, 0.0f, want, true, tr.pos,

@@ -23,7 +23,7 @@ struct AABB {
     vec3 half{0.4f, 0.4f, 0.9f};
 };
 
-// У жителя kg = тело + ноша: encumbrance_step переписывает его, ставить руками бесполезно
+// kg = тело + ноша: encumbrance_step переписывает его, ставить руками бесполезно
 struct Mass {
     float kg = 70.0f;
     float load = 0.0f;

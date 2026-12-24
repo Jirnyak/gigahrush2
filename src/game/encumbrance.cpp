@@ -2,12 +2,15 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 #include "core/rng.h"
 #include "ecs/components.h"
 #include "game/body_const.h"
+#include "game/body_kind.h"
 #include "game/body_pose.h"
+#include "game/body_sheet.h"
 #include "game/container.h"
 #include "game/embody.h"
 #include "world/gravity.h"
@@ -137,13 +140,20 @@ void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
     const std::uint32_t phase =
         static_cast<std::uint32_t>(tick % kEncumbrancePeriod);
     (void)reg.storage<Gait>();
-    auto view = reg.view<const NpcRef, const Transform, Mass>();
+    auto view = reg.view<const BodyKind, const Transform, Mass>();
     for (auto e : view) {
         if (view.get<const Transform>(e).layer != layer) continue;
-        const NpcId id = view.get<const NpcRef>(e).id;
-        if (!pool.valid(id) || !pool.alive(id)) continue;
-        if (hash_u32(id) % kEncumbrancePeriod != phase) continue;
-        std::uint32_t carriedG = inventory_mass_g(pool.inventory(id));
+        if (hash_u32(static_cast<std::uint32_t>(entt::to_integral(e))) % kEncumbrancePeriod != phase)
+            continue;
+        const BodySheetView sheet = body_sheet(std::as_const(reg), pool, e);
+        if (sheet.rpg == nullptr) continue;
+        const NpcId id = sheet.side.id;
+        const bool recorded = id != kInvalidNpc;
+        const MobDef& row = *sheet.row;
+        const std::uint16_t height = recorded ? pool.height_mm(id) : row.heightMm;
+        // нужды есть у записи; тело без неё не голодает и не устаёт
+        const Needs needs = recorded ? pool.needs(id) : Needs{};
+        std::uint32_t carriedG = sheet.bag != nullptr ? inventory_mass_g(*sheet.bag) : 0u;
         const std::uint32_t capacityG = body_carry_g(reg, e, tick);
         for (const Held& h : held) {
             if (h.carrier != e) continue;
@@ -153,16 +163,14 @@ void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         }
         const EncumbranceEffect eff = encumbrance_of(carriedG, capacityG);
 
-        const float bodyKg = body_mass_kg(pool.body(id), pool.height_mm(id));
+        const float bodyKg = body_mass_kg(row, height);
         Mass& mass = view.get<Mass>(e);
         mass.load = static_cast<float>(carriedG) * 0.001f;
         mass.kg = bodyKg + mass.load;
 
         const vec3 gHere = gravity != nullptr ? gravity->at(view.get<const Transform>(e).pos)
                                               : GravityField{}.global;
-        const float pace = body_pace(pool.needs(id), eff,
-                                     body_walk_scale(pool.body(id), pool.height_mm(id),
-                                                     length(gHere)));
+        const float pace = body_pace(needs, eff, body_walk_scale(row, height, length(gHere)));
         const float paceAll = pace * body_quantity(reg, e, Quantity::Speed, tick);
         const auto* grounded = reg.try_get<const GravityAffected>(e);
         const auto* vel = reg.try_get<const Velocity>(e);
@@ -183,10 +191,10 @@ void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         Exertion& ex = reg.get_or_emplace<Exertion>(e);
         ex.overload = eff.overload;
         ex.pace = pace;
-        ex.runShare = body_run_share(pool.needs(id));
-        ex.climb = static_cast<float>(pool.body(id).climbPct) / 100.0f *
+        ex.runShare = body_run_share(needs);
+        ex.climb = static_cast<float>(row.climbPct) / 100.0f *
                    body_quantity(reg, e, Quantity::Climb, tick);
-        ex.run = grounded != nullptr && grounded->grounded ? run_load(pool.body(id), std::sqrt(vt2), paceAll)
+        ex.run = grounded != nullptr && grounded->grounded ? run_load(row, std::sqrt(vt2), paceAll)
                                                            : 0.0f;
     }
 

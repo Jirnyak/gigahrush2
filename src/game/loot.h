@@ -5,6 +5,7 @@
 #include "core/math.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
+#include "game/body_kind.h"
 #include "game/event_bus.h"
 #include "game/item_table.h"
 #include "game/interact_table.h"
@@ -16,10 +17,6 @@ namespace giga::game {
 
 struct FloorRow;
 struct ItemInstances;
-
-struct Bag {
-    Inventory inv{};
-};
 
 struct LootPending {
     std::uint32_t seed = 0;

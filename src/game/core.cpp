@@ -399,9 +399,8 @@ void step_occupancy(Core& c) {
     FloorRooms& fr = f.rooms;
     rooms_occupants_clear(fr);
     if (fr.empty()) return;
-    auto view = f.reg.view<const NpcRef, const Transform>();
+    auto view = f.reg.view<const BodyKind, const Transform>(entt::exclude<Dead>);
     for (auto e : view) {
-        if (f.reg.any_of<Dead, Corpse>(e)) continue;
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != f.layer) continue;
         const RoomId at = room_at(fr, cell_of_metres(tr.pos.x), cell_of_metres(tr.pos.y),

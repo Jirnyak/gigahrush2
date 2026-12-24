@@ -253,10 +253,12 @@ public:
     MobKind        body_kind(NpcId id) const { return kind_[id]; }
     const MobDef& body(NpcId id) const { return mob_def(body_kind(id)); }
     BodySheet sheet(NpcId id) {
-        return {&rpg_[id], &hp_[id], &body(id), {id, static_cast<std::uint8_t>(faction_[id])}};
+        return {&rpg_[id], &hp_[id], &body(id), {id, static_cast<std::uint8_t>(faction_[id])},
+                &inv_[id]};
     }
     BodySheetView sheet(NpcId id) const {
-        return {&rpg_[id], &hp_[id], &body(id), {id, static_cast<std::uint8_t>(faction_[id])}};
+        return {&rpg_[id], &hp_[id], &body(id), {id, static_cast<std::uint8_t>(faction_[id])},
+                &inv_[id]};
     }
 
     std::uint8_t&  cx(NpcId id)      { return cx_[id]; }
