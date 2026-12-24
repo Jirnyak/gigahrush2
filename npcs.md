@@ -109,7 +109,7 @@ Each NPC row carries (`src/game/npc_pool.h`):
 - **Identity** — `name` / `surname` as fixed-width `char[24]` arrays (inline in
   the SoA row, no heap strings); the stable id is the slot index itself.
 - **Relationships** — a fixed **16-slot** inline array (`kRelSlots`) per NPC
-  (target id + signed `affinity` + generation check in `pad`). A hard cap keeps
+  (target id, signed personal `affinity`, `debt` and `fallen` — BASIS.md, раздел 1, «Долг»). A hard cap keeps
   the row fixed-size and the table a flat rectangle — no per-NPC allocation, O(1)
   to scan an NPC's relations.
 - **State** — flags, hp, faction, floor label + macro cell (cx/cy/cz),
@@ -133,7 +133,7 @@ Because the tables are flat and dense they **serialize verbatim** with the save:
 ### Запись выделена целиком; кап воплощённых (решения владельца 16.12.2026 и В7 19.12.2026)
 
 Все столбцы записи выделяются **один раз**, при первом `init()`, на весь
-`kNpcPoolSize`: один `calloc` на всю запись — 801 Б × 2^20 ≈ 0,84 ГБ адресного
+`kNpcPoolSize`: один `calloc` на всю запись — 1028 Б × 2^20 ≈ 1,0 ГБ адресного
 пространства. Страницы приходят нулевыми лениво, физическая память занимается по
 мере заполнения записей (В7: «2^20 — хардкап для памяти», заполнение задают
 начальные условия). Повторный `init()` блок не освобождает, а обнуляет занятые
