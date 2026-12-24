@@ -161,8 +161,8 @@ BrainHand brain_hand(const BrainCtx& c, const BrainSelf& s, int socket) {
             h.verb = HandVerb::Shoot;
             h.reach = static_cast<float>(def.shotRangeMm) * 0.001f;
             h.nearest = static_cast<float>(def.minRangeMm) * 0.001f;
-        } else if (def.strikeDmps != 0) {
-            h.reach = static_cast<float>(def.meleeReachMm) * 0.001f;
+        } else {
+            h.reach = body_blow(def, socket, nullptr, nullptr).reach;
         }
         return h;
     }
@@ -185,7 +185,7 @@ BrainHand brain_hand(const BrainCtx& c, const BrainSelf& s, int socket) {
         h.busy = act != nullptr && act_open(act_slot(*act, hs), c.tick);
         h.reloading = act != nullptr && acting_what(*act, hs, c.tick) == kActReload;
     }
-    if (h.verb == HandVerb::Swing) h.reach = melee_reach(hand_melee(&inv, eq, right));
+    if (h.verb == HandVerb::Swing) h.reach = body_blow(*kind_row(reg, s.e), socket, &inv, eq).reach;
     return h;
 }
 

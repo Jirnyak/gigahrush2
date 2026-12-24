@@ -15,14 +15,14 @@ constexpr std::uint32_t f(AiFlag v) { return static_cast<std::uint32_t>(v); }
 const std::array<MobDef, kMobKindCount> kMobTable = {{
     // [0] HUMAN
     MobDef{ f(AiFlag::Recorded),
-             100, 0, 3059, 0, 0,
+             100, 53, 3059, 340, 1900,
              0,
              0, 0, 0,
              u8(MobKind::Human), 1,
              u8(ProjType::Bullet),
              u8(MobPackMode::Loner), 1, 1, 0, kMobNoSilhouette,
              10, 71280, 255,
-             {kNoMobAct, kNoMobAct, kNoMobAct},
+             {3, kNoMobAct, kNoMobAct},
              25, 45, 1000, 1000,
              800, 1800, 255, 12, 15, 0,
              {0, 0, 0, 0, 0, 0, 0, 0},

@@ -30,15 +30,14 @@ static_assert(std::is_trivially_copyable_v<MeleeDef>);
 
 extern const std::array<MeleeDef, kMeleeCount> kMeleeTable;
 
-// 0 — «не холодное», поэтому безоружная строка 0 достижима только явным unarmed_melee()
+inline constexpr std::uint8_t kNoMelee = 0xFFu;
+static_assert(kMeleeCount < kNoMelee);
 extern const std::array<std::uint8_t, kItemCount + 1> kMeleeByItem;
-
-inline const MeleeDef& unarmed_melee() { return kMeleeTable[0]; }
 
 inline const MeleeDef* melee_for_item(ItemId id) {
     if (!item_valid(id)) return nullptr;
     const std::uint8_t i = kMeleeByItem[item_row(id)];
-    return i == 0 ? nullptr : &kMeleeTable[i];
+    return i == kNoMelee ? nullptr : &kMeleeTable[i];
 }
 
 inline std::uint16_t item_durability(ItemId id) {

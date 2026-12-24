@@ -60,36 +60,30 @@ def main():
     # item id -> 1-based ItemId, matching item_table.h's convention.
     item_index = {name: i + 1 for i, name in enumerate(items)}
 
-    fists = [r for r in rows if not r["item_id"].strip()]
-    if len(fists) != 1:
-        die("expected exactly one unarmed row (empty item_id), found %d" % len(fists))
-    if rows[0] is not fists[0]:
-        die("the unarmed row must be first so index 0 is the fists fallback")
-
-    # Sparse index: 0 means "this item is not a melee weapon", which is why the
-    # unarmed row has to sit at index 0 and be reachable only as a fallback.
     action_index = action_rows.load()
-    by_item = [0] * (len(items) + 1)
+    none = 255
+    if len(rows) >= none:
+        die("melee rows %d do not fit a uint8 index" % len(rows))
+    by_item = [none] * (len(items) + 1)
     out = []
     for i, r in enumerate(rows):
         name = r["item_id"].strip()
         action, err = action_rows.check(action_index, (r.get("action") or "").strip(),
                                         slot="hand", deliveries=("contact",))
         if err:
-            die("%r: %s" % (name or "(unarmed)", err))
-        if name:
-            if name not in item_index:
-                die("melee weapon %r has no matching id in items.csv — a rename "
-                    "orphaned its stats" % name)
-            iid = item_index[name]
-            if by_item[iid]:
-                die("item %r already mapped to melee index %d" % (name, by_item[iid]))
-            by_item[iid] = i
+            die("%r: %s" % (name, err))
+        if name not in item_index:
+            die("melee weapon %r has no matching id in items.csv — a rename "
+                "orphaned its stats" % name)
+        iid = item_index[name]
+        if by_item[iid] != none:
+            die("item %r already mapped to melee index %d" % (name, by_item[iid]))
+        by_item[iid] = i
 
         out.append(
             "    // [%d] %s\n"
             "    MeleeDef{ %d, %d, %d, %d, %d, %d }," % (
-                i, name if name else "(unarmed)",
+                i, name,
                 fixed(r, "speed_mps", 10, 10, 65535),  # дм/с, единица proj_speed.h
                 fixed(r, "range_m", 1000, 100, 8000),
                 fixed(r, "cooldown_s", 1000, 50, 10000),
@@ -97,9 +91,9 @@ def main():
                 fixed(r, "hit_radius", 1000, 0, 65535),
                 action))
 
-    mapped = sum(1 for v in by_item if v)
-    if mapped != len(rows) - 1:
-        die("mapped %d items but expected %d" % (mapped, len(rows) - 1))
+    mapped = sum(1 for v in by_item if v != none)
+    if mapped != len(rows):
+        die("mapped %d items but expected %d" % (mapped, len(rows)))
 
     idx = []
     for i in range(0, len(by_item), 24):
@@ -110,14 +104,14 @@ def main():
         fh.write("const std::array<MeleeDef, kMeleeCount> kMeleeTable = {{\n")
         fh.write("\n".join(out))
         fh.write("\n}};\n\n")
-        fh.write("// Index by ItemId; 0 means the item is not a melee weapon.\n")
+        fh.write("// Index by ItemId; 255 means the item is not a melee weapon.\n")
         fh.write("const std::array<std::uint8_t, kItemCount + 1> kMeleeByItem = {{\n")
         fh.write("\n".join(idx))
         fh.write("\n}};\n\n")
         fh.write(FOOTER)
 
     write_count_header(OUT_COUNT_H, "gen_weapon_table.py", "weapons_melee.csv",
-                       "kMeleeCount", len(rows), "Число строк рукопашной (с кулаком)")
+                       "kMeleeCount", len(rows), "Число строк холодного оружия")
     sys.stderr.write("gen_weapon_table: wrote %d melee rows, %d item links, to %s\n"
                      % (len(rows), mapped, OUT_PATH))
 

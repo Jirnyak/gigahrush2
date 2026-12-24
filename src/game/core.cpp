@@ -670,10 +670,7 @@ void step_drop_carried(Core& c) {
 
 void step_mob_attack(Core& c) {
     World& w = world_of(c);
-    (void)mob_attack_step(c.floor.reg, w.grid(), c.tower.pool, c.floor.bus,
-                        c.floor.layer, tick_of(c), &c.floor.particleBursts,
-                        &w.gravity(), &w, &c.floor.noise,
-                        &c.floor.combatCarves, &c.floor.excretedCells);
+    (void)mob_attack_step(c.floor.reg, w.grid(), c.floor.layer, tick_of(c), &w.gravity());
 }
 
 void step_projectile(Core& c) {

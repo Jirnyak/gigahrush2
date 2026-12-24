@@ -351,9 +351,6 @@ MOB_DELIVERIES = ("contact", "projectile")
 def mob_actions(r, i, action_index):
     text = (r.get("actions") or "").strip()
     names = [t.strip() for t in text.split("|")] if text else []
-    if not names and not (r.get("brain") or "").strip():
-        # запись бьёт вещью в руке: действия вида ей не нужны
-        return ", ".join(["kNoMobAct"] * MOB_ACTS_MAX)
     if not names:
         die("row %d (%s): actions пусто — моб без строки действия не бьёт и не стреляет"
             % (i, r["id"]))
@@ -361,8 +358,7 @@ def mob_actions(r, i, action_index):
         die("row %d (%s): строк действий %d > %d" % (i, r["id"], len(names), MOB_ACTS_MAX))
     seen = {}
     for t in names:
-        _, err = action_rows.check(action_index, t, slot="body",
-                                   deliveries=MOB_DELIVERIES, cost="")
+        _, err = action_rows.check(action_index, t, deliveries=MOB_DELIVERIES)
         if err:
             die("row %d (%s): %s" % (i, r["id"], err))
         d = action_index[t][1]["delivery"].strip()

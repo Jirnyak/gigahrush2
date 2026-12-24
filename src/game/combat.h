@@ -7,6 +7,7 @@
 
 #include "ecs/components.h"
 #include "ecs/registry.h"
+#include "game/mob_table.h"
 #include "game/action.h"
 #include "game/charge.h"
 #include "game/damage.h"
@@ -98,8 +99,6 @@ struct PlayerMelee {
 // metres
 inline constexpr float kMeleeReachSlack = 0.9f;
 
-struct MeleeDef;
-float melee_reach(const MeleeDef& w);
 
 inline constexpr std::uint16_t kProjTtlMs = 4000;
 
@@ -129,15 +128,8 @@ enum class DeathCause : std::uint8_t {
 
 DeathCause death_cause(const Registry& reg, Entity victim, const Dead& d);
 
-std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
-                             NpcPool& pool, EventBus& bus,
-                             LayerId layer, std::uint64_t tick,
-                             ParticleBurstQueue* particles = nullptr,
-                             const GravityField* gravity = nullptr,
-                             World* world = nullptr,
-                             NoiseField* noise = nullptr,
-                             CarveProposalQueue* carves = nullptr,
-                             std::vector<std::uint32_t>* dirtyCells = nullptr);
+std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid, LayerId layer,
+                              std::uint64_t tick, const GravityField* gravity);
 
 inline constexpr int kBagSocket = 2;
 
@@ -218,7 +210,15 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, LayerId layer,
                           float dt, std::uint64_t tick, NoiseField* noise = nullptr);
 
-const MeleeDef& hand_melee(const Inventory* inv, const Equipped* eq, bool right);
+// чем бьёт гнездо тела: служащее оружие в руке, без него — сам бьющий сегмент числами строки вида
+struct Blow {
+    ActionId act = kNoMobAct;
+    float speedMps = 0.0f;
+    float reach = 0.0f;
+    std::uint32_t paceMs = 0;
+    int cell = -1;
+};
+Blow body_blow(const MobDef& row, int socket, const Inventory* inv, const Equipped* eq);
 
 struct SwingRecord {
     Entity self = entt::null;

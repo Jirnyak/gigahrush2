@@ -43,7 +43,7 @@ PRIMS = {"sphere": 0, "box": 1}
 # Закрытый словарь водителей (CANON S28.7). Порядок = ординал FormRole.
 ROLES = ["core", "rigid", "sense", "grasp", "support", "chain"]
 # Закрытый словарь органов: порядок = номер бита FormOrgan.
-ORGANS = ["eye", "ear"]
+ORGANS = ["eye", "ear", "strike"]
 
 
 def flt(v):

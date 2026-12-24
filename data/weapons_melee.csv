@@ -1,5 +1,4 @@
 item_id,speed_mps,range_m,cooldown_s,durability,hit_radius,action
-,5.3,1,0.34,0,0.5,swing
 axe,38.3,1.65,0.68,95,0.42,swing
 bayonet,50.3,1.35,0.30,85,0.30,swing
 brass_knuckles,40.0,1.05,0.25,110,0.30,swing
