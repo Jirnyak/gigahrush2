@@ -55,12 +55,13 @@ struct PartJoint {
 };
 PartJoint form_part_joint(FormId form, BodyScale s, std::uint16_t seg);
 
-inline constexpr std::uint8_t form_role_seg(FormId form, FormRole role) {
-    const FormDef& def = kFormTable[static_cast<std::size_t>(form) < kFormCount
-                                        ? static_cast<std::size_t>(form) : 0u];
+inline constexpr std::uint8_t kNoSeg = 0xFFu;
+inline std::uint8_t form_organ_seg(FormId form, FormOrgan organ, std::uint8_t nth) {
+    const FormDef& def = form_def(form);
     for (std::uint16_t i = 0; i < def.count; ++i)
-        if (kFormSegs[def.first + i].partRole == role) return static_cast<std::uint8_t>(i);
-    return 0;
+        if ((kFormSegs[def.first + i].organ & static_cast<std::uint8_t>(organ)) != 0u && nth-- == 0u)
+            return static_cast<std::uint8_t>(i);
+    return kNoSeg;
 }
 
 struct GaitState {
@@ -149,7 +150,9 @@ bool body_slot_frame(const Registry& reg, Entity e, const GravityFrame& gf, Equi
                      Frame& out);
 
 std::uint8_t body_hand_node(const Registry& reg, Entity e, int hand);
-std::uint8_t body_sense_node(const Registry& reg, Entity e);
+// Кадр nth-го органа в мире: перёд — ось x сегмента, куда бы его ни повернуло; нет органа — false
+bool body_organ(const Registry& reg, Entity e, FormOrgan organ, std::uint8_t nth, Frame& out);
+Frame body_sight(const Registry& reg, Entity e);
 
 Entity carry_nearest_body(Registry& reg, Entity carrier, const GravityFrame& gf,
                           float reachM, std::uint8_t freeHands = 0x3, float forceN = 0.0f);

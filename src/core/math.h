@@ -107,6 +107,8 @@ struct Frame {
     quat q{};
 };
 
+inline vec3 frame_fwd(const Frame& f) { return quat_rotate(f.q, vec3{1.0f, 0.0f, 0.0f}); }
+
 inline Frame frame_mul(const Frame& parent, const Frame& local) {
     return {parent.pos + quat_rotate(parent.q, local.pos),
             quat_normalize(quat_mul(parent.q, local.q))};

@@ -21,6 +21,7 @@
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/body_pose.h"
 #include "game/body_const.h"
 #include "game/action.h"
 #include "game/action_table.h"
@@ -381,10 +382,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                             continue;
                         if (game::act_elapsed(w, ctx.simTick) > 2u) continue;
                         if (!muzzle_stamp_claim(g_combatPulse, se, w.startTick)) continue;
-                        const Look* lk = ctx.reg.try_get<const Look>(se);
-                        const vec3 fwd = (lk != nullptr && dot(lk->dir, lk->dir) > 1e-6f)
-                                             ? normalize(lk->dir)
-                                             : vec3{1.0f, 0.0f, 0.0f};
+                        const vec3 fwd = frame_fwd(game::body_sight(ctx.reg, se));
                         const vec3 upRef = std::fabs(dot(fwd, ctx.worldUp)) > 0.96f
                                                ? vec3{1.0f, 0.0f, 0.0f}
                                                : ctx.worldUp;

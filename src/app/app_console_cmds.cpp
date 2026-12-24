@@ -17,7 +17,7 @@
 #include "ecs/components.h"
 #include "game/action_table.h"
 #include "game/barter.h"
-#include "game/body_frame.h"
+#include "game/body_pose.h"
 #include "game/combat.h"
 #include "game/condition.h"
 #include "game/container.h"
@@ -175,31 +175,13 @@ void exec_shell_command(ConsoleShellCtx& ctx, const char* line) {
 }
 
 void step_focus_pick(ConsoleShellCtx& ctx) {
-    if (ctx.reg.valid(ctx.player) && ctx.reg.all_of<Look>(ctx.player) &&
-        ctx.activeLayer != kInvalidLayer) {
-        const vec3 aimF = ctx.reg.get<const Look>(ctx.player).dir;
-        const auto& trF = ctx.reg.get<Transform>(ctx.player);
-        const GravityFrame gf = steer_frame_of(
-            &ctx.stack.layer(trF.layer).gravity());
-        vec3 eyeF = trF.pos;
-        float reachF = game::body_reach(0);
+    if (ctx.reg.valid(ctx.player) && ctx.activeLayer != kInvalidLayer) {
+        const Frame sight = game::body_sight(ctx.reg, ctx.player);
         const auto* nrF = ctx.reg.try_get<game::NpcRef>(ctx.player);
-        const auto* aabbF = ctx.reg.try_get<const AABB>(ctx.player);
-        if (aabbF != nullptr) {
-            eyeF = game::body_eye(trF.pos, aabbF->half, gf);
-        }
-        if (nrF != nullptr && ctx.pool.valid(nrF->id)) {
-            if (aabbF == nullptr) {
-                const float lift = static_cast<float>(gf.upSign) *
-                                   game::body_eye_height(ctx.pool.height_mm(nrF->id));
-                if (gf.axis == 0) eyeF.x += lift;
-                else if (gf.axis == 1) eyeF.y += lift;
-                else eyeF.z += lift;
-            }
-            reachF = game::body_reach(ctx.pool.height_mm(nrF->id));
-        }
+        const float reachF = game::body_reach(
+            nrF != nullptr && ctx.pool.valid(nrF->id) ? ctx.pool.height_mm(nrF->id) : std::uint16_t{0});
         ctx.focus = game::focus_pick(ctx.reg, ctx.stack.layer(ctx.activeLayer),
-                                     ctx.activeLayer, eyeF, aimF, reachF,
+                                     ctx.activeLayer, sight.pos, frame_fwd(sight), reachF,
                                      ctx.player);
     } else {
         ctx.focus = game::Focus{};

@@ -216,9 +216,7 @@ std::uint32_t projectile_step(Registry& reg, NpcPool& pool, EventBus& bus,
                               std::vector<std::uint32_t>* dirtyCells = nullptr);
 
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, LayerId layer,
-                          float dt, std::uint64_t tick,
-                          const GravityField* gravity = nullptr,
-                          NoiseField* noise = nullptr);
+                          float dt, std::uint64_t tick, NoiseField* noise = nullptr);
 
 const MeleeDef& hand_melee(const Inventory* inv, const Equipped* eq, bool right);
 

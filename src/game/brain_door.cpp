@@ -12,7 +12,7 @@
 #include "game/action.h"
 #include "game/action_table.h"
 #include "game/body_const.h"
-#include "game/body_frame.h"
+#include "game/body_pose.h"
 #include "game/body_sheet.h"
 #include "game/brain.h"
 #include "game/combat.h"
@@ -57,7 +57,7 @@ void brain_face(const BrainCtx& c, BrainSelf& s) {
     const int cz = cell_of_metres(b.pos.z);
     const AABB* box = reg.try_get<const AABB>(e);
     b.half = box != nullptr ? box->half : vec3{0.4f, 0.4f, 0.4f};
-    b.eye = box != nullptr ? body_eye(b.pos, box->half, c.gf) : b.pos;
+    b.eye = body_sight(reg, e).pos;
     b.map = c.zones.built();
     b.zones = c.zones.dist.zones;
     b.zone = zone_of_body(c.zones, cx, cy, cz);
@@ -219,9 +219,7 @@ bool brain_aimed(const BrainCtx& c, const BrainSelf& s, std::uint32_t fresh, vec
 }
 
 bool brain_looking(const BrainCtx& c, const BrainSelf& s, const vec3& toPoint, float cosHalf) {
-    const Registry& reg = c.reg;
-    const Look* look = reg.try_get<const Look>(s.e);
-    return look == nullptr || looking_at(look->dir, toPoint.x, toPoint.y, toPoint.z, cosHalf);
+    return looking_at(frame_fwd(body_sight(c.reg, s.e)), toPoint.x, toPoint.y, toPoint.z, cosHalf);
 }
 
 BrainLane brain_lane(const BrainCtx& c, const BrainSelf& s, const vec3& toPoint) {
@@ -243,9 +241,7 @@ BrainLane brain_lane(const BrainCtx& c, const BrainSelf& s, const vec3& toPoint)
                [&](std::uint32_t i) {
         const PlaceBody& other = c.place.bodies[i];
         if (lane.what == Lane::Friend || other.e == s.e || other.e == foe) return;
-        const AABB* box = reg.try_get<const AABB>(other.e);
-        const vec3 points[2] = {
-            other.pos, box != nullptr ? body_eye(other.pos, box->half, c.gf) : other.pos};
+        const vec3 points[2] = {other.pos, body_sight(reg, other.e).pos};
         vec3 off{0.0f, 0.0f, 0.0f};
         bool blocked = false;
         for (const vec3& point : points) {

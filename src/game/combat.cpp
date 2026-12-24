@@ -569,7 +569,6 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              World* world,
                              NoiseField* noise, CarveProposalQueue* carves,
                              std::vector<std::uint32_t>* dirtyCells) {
-    const GravityFrame gf = steer_frame_of(gravity);
     const HitSinks sinks{&bus, world, dirtyCells, carves, particles, noise, gravity, layer};
     struct Swing {
         Entity mob;
@@ -578,9 +577,6 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         float reach;
         ActionId act;
         bool ranged;
-        // launch origin, captured while the view was alive
-        vec3 from;
-        // aim point, captured with it
         vec3 to;
         float projSpeedMps;
         // ProjType, copied off the row so the launch can read it
@@ -615,7 +611,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
 
         const Aim* aim = reg.try_get<const Aim>(e);
         const bool fresh = aim != nullptr &&
-                           static_cast<std::uint32_t>(tick) - aim->tick <= kAimFreshTicks &&
+                           static_cast<std::uint32_t>(tick) - aim->tick < kAimFreshTicks &&
                            vec3_finite(tr.pos) && vec3_finite(aim->point);
         // гнездо i — i-е действие строки; молчание о начатом замахе — срыв
         ActionId want = kNoMobAct;
@@ -633,8 +629,8 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
         }
         if (aiming) {
             if (acting_take_apply(act, ActSlot::Body, tick))
-                queued.push_back(Swing{e, proj_kg(def.projProp), 0.0f, 0.0f, doing, true, tr.pos,
-                                       aim->point, proj_speed_mps(def.projSpeedDmps),
+                queued.push_back(Swing{e, proj_kg(def.projProp), 0.0f, 0.0f, doing, true, aim->point,
+                                       proj_speed_mps(def.projSpeedDmps),
                                        def.projType});
             continue;
         }
@@ -650,39 +646,31 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                 continue;
             queued.push_back(Swing{e, grasp_kg(reg, e), strike,
                                    static_cast<float>(def.meleeReachMm) * 0.001f, want, false,
-                                   tr.pos, aim->point, 0, def.projType});
+                                   aim->point, 0, def.projType});
         } else if (kActionDelivery[want] == ActDelivery::Projectile && def.shotRangeMm != 0) {
             if (act_start(act, want,
                           ActCarrier{.windupMs = def.windupMs, .lenMs = paceMs},
                           tick) &&
                 acting_take_apply(act, ActSlot::Body, tick))
-                queued.push_back(Swing{e, proj_kg(def.projProp), 0.0f, 0.0f, want, true, tr.pos,
-                                       aim->point, proj_speed_mps(def.projSpeedDmps),
-                                       def.projType});
+                queued.push_back(Swing{e, proj_kg(def.projProp), 0.0f, 0.0f, want, true, aim->point,
+                                       proj_speed_mps(def.projSpeedDmps), def.projType});
         }
     }
 
     std::uint32_t swings = 0;
     for (const Swing& s : queued) {
         if (!reg.valid(s.mob) || reg.any_of<Dead, Corpse>(s.mob)) continue;
+        const Frame sight = body_sight(reg, s.mob);
+        const vec3 dir = frame_fwd(sight);
+        const float apart = length(wrap_delta3(sight.pos, s.to, kWorldExtent));
         if (s.ranged) {
-            const AABB* shooterBox = reg.try_get<const AABB>(s.mob);
-            spawn_projectile(reg, grid, layer,
-                             shooterBox != nullptr ? body_eye(s.from, shooterBox->half, gf)
-                                                   : s.from,
-                             s.to, s.kg,
+            spawn_projectile(reg, grid, layer, sight.pos, sight.pos + dir * apart, s.kg,
                              s.projSpeedMps, s.mob, s.act, s.proj, gravity);
             ++swings;
             continue;
         }
-        const AABB* box = reg.try_get<const AABB>(s.mob);
-        const vec3 eye = box != nullptr ? body_eye(s.from, box->half, gf) : s.from;
-        const vec3 toward = wrap_delta3(eye, s.to, kWorldExtent);
-        const float apart = length(toward);
-        if (!(apart > 1e-3f)) continue;
-        const vec3 dir = toward * (1.0f / apart);
         const Velocity* mv = reg.try_get<const Velocity>(s.mob);
-        const Touch t = strike_touch(reg, pool, sinks, grid, tick, s.mob, eye, dir,
+        const Touch t = strike_touch(reg, pool, sinks, grid, tick, s.mob, sight.pos, dir,
                                      s.reach, s.kg,
                                      dir * s.speed + (mv != nullptr ? mv->v : vec3{}), s.act,
                                      255);
@@ -698,7 +686,7 @@ std::uint32_t mob_attack_step(Registry& reg, const MacroGrid& grid,
                              tnr != nullptr ? static_cast<unsigned>(tnr->id)
                                             : static_cast<unsigned>(entt::to_integral(t.owner)),
                              static_cast<int>(t.dmg.applied),
-                             std::sqrt(wrap_dist2(s.from, s.to, kWorldExtent)));
+                             apart);
             }
         }
     }
@@ -1322,9 +1310,7 @@ std::uint32_t equip_forget_step(Registry& reg, const NpcPool& pool) {
 
 std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, LayerId layer,
                           float dt, std::uint64_t tick,
-                          const GravityField* gravity,
                           NoiseField* noise) {
-    const GravityFrame gf = steer_frame_of(gravity);
     struct Shot {
         Entity shooter;
         vec3 eye;
@@ -1401,11 +1387,9 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, L
 
             if (!hand_triggered(reg, shooter, tick, hIdx)) continue;
 
-            const Look* look = reg.try_get<Look>(shooter);
-            if (look == nullptr) continue;
-            const AABB* box = reg.try_get<const AABB>(shooter);
-            const vec3 eye = box != nullptr ? body_eye(tr.pos, box->half, gf) : tr.pos;
-            const vec3 fwd = look->dir;
+            const Frame sight = body_sight(reg, shooter);
+            const vec3 eye = sight.pos;
+            const vec3 fwd = frame_fwd(sight);
 
             float spread = static_cast<float>(def->spreadE4) * 1e-4f;
             spread *= body_quantity(reg, shooter, Quantity::Spread, tick);
@@ -1474,8 +1458,7 @@ static std::uint32_t throw_one(Registry& reg, NpcPool& pool, LayerId layer, Enti
     const bool wantR = hand_triggered(reg, thrower, tick, 1) && hand_throws(true);
     const bool wantBag = hand_triggered(reg, thrower, tick, kBagSocket);
     if (!wantL && !wantR && !wantBag) return 0;
-    const Look* look = reg.try_get<const Look>(thrower);
-    if (look == nullptr) return 0;
+    const vec3 fwd = frame_fwd(body_sight(reg, thrower));
 
     PlayerRanged& pr = reg.get_or_emplace<PlayerRanged>(thrower);
     Acting& act = reg.get_or_emplace<Acting>(thrower);
@@ -1524,7 +1507,7 @@ static std::uint32_t throw_one(Registry& reg, NpcPool& pool, LayerId layer, Enti
             static_cast<std::uint8_t>(kActionChannel[def->action]));
         if (g != entt::null) {
             anchor_attach(reg, g, thrower, body_hand_node(reg, thrower, hIdx), Frame{}, 0.0f);
-            drop_carried(reg, thrower, look->dir, proj_speed_mps(def->projSpeedDmps), hIdx);
+            drop_carried(reg, thrower, fwd, proj_speed_mps(def->projSpeedDmps), hIdx);
         }
         ++pr.shots;
         ++thrown;
@@ -1571,12 +1554,11 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
                          World* world, SwingLog* log,
                          NoiseField* noise,
                          std::vector<std::uint32_t>* dirtyCells) {
-    const GravityFrame gf = steer_frame_of(gravity);
     (void)reg.storage<Acting>();
     (void)reg.storage<Dead>();
     const HitSinks sinks{bus, world, dirtyCells, carves, particles, noise, gravity, layer};
     std::uint32_t landed = 0;
-    auto view = reg.view<const HandTrigger, const Transform, const Look>(entt::exclude<OwnSheet>);
+    auto view = reg.view<const HandTrigger, const Transform>(entt::exclude<OwnSheet>);
     for (auto self : view) {
         if (view.get<const HandTrigger>(self).tick != static_cast<std::uint32_t>(tick))
             continue;
@@ -1606,9 +1588,9 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
             (void)break_action(act, ActSlot::Body, kBreakLeave, tick);
         if (acting_busy(act, ActSlot::Body, tick)) continue;
 
-        const AABB* box = reg.try_get<const AABB>(self);
-        const vec3 eye = box != nullptr ? body_eye(me.pos, box->half, gf) : me.pos;
-        const vec3 fwd = view.get<const Look>(self).dir;
+        const Frame sight = body_sight(reg, self);
+        const vec3 eye = sight.pos;
+        const vec3 fwd = frame_fwd(sight);
         for (int h = 0; h < 2; ++h) {
             if ((hands & (1u << h)) == 0) continue;
             const bool right = h == 1;

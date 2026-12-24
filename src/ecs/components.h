@@ -191,6 +191,9 @@ struct PoseDrive {
     float invInertia[kMaxPoseParts]{};
     // рад — наклон, которым часть ведут взгляд и шаг
     float lead[kMaxPoseParts]{};
+    // м — поперечник и рост, на которые растянута форма
+    float wide = 0.0f;
+    float tall = 0.0f;
     std::uint8_t count = 0;
 };
 

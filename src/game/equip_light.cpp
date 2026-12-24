@@ -51,8 +51,6 @@ void equip_lamps_step(const Registry& reg, NpcPool& pool, LayerId layer, const G
         const NpcRef& nr = view.get<const NpcRef>(e);
         if (!npc_ref_current(pool, nr) || !pool.alive(nr.id)) continue;
         const Equipped& eq = view.get<const Equipped>(e);
-        const Look* lk = reg.try_get<const Look>(e);
-        const vec3 fwd = lk ? safe_unit(lk->dir, tanAxis) : tanAxis;
         Inventory& inv = pool.inventory(nr.id);
         // заряд света — секунды горения: очко раз в kSimHz тиков, фаза по телу разносит списания
         const bool second = (tick + entt::to_integral(e)) % static_cast<std::uint64_t>(kSimHz) == 0;
@@ -70,7 +68,7 @@ void equip_lamps_step(const Registry& reg, NpcPool& pool, LayerId layer, const G
             if (!body_slot_frame(reg, e, gf, slot, at) || !finite_v3(at.pos)) continue;
             HandLamp h;
             h.pos = at.pos;
-            h.dir = fwd;
+            h.dir = safe_unit(frame_fwd(body_sight(reg, e)), tanAxis);
             h.color = light_color(ld);
             h.radiusM = static_cast<float>(ld.radiusMm) * 0.001f;
             h.level = static_cast<float>(ld.intensityE3) * 0.001f;

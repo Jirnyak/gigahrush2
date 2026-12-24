@@ -17,7 +17,6 @@
 #include "game/anomaly_modules.h"
 #include "game/body_kind.h"
 #include "game/design_plan_table.h"
-#include "game/body_frame.h"
 #include "game/body_pose.h"
 #include "game/body_pose_step.h"
 #include "game/body_sheet.h"
@@ -388,7 +387,7 @@ void step_perceive(Core& c) {
         c.floor.reg, w.grid(), c.floor.noise, c.floor.bus, c.tower.pool,
         foe_masks(c.tower.factionRel), c.floor.place, c.floor.perceiveScratch,
         c.floor.witnessed.data(), c.floor.layer,
-        tick_of(c), &w.gravity(),
+        tick_of(c),
         &c.floor.nav.sound_field(),
         w.subfields().find<CellType>(kSubMaterialName), &c.floor.nav.light_vis(),
         &c.floor.lights.table);
@@ -412,15 +411,12 @@ void step_occupancy(Core& c) {
     }
 }
 
-void claim_said(ActiveFloor& f, const GravityFrame& gf, Entity e, Claim& claim,
-                std::uint64_t tick) {
+void claim_said(ActiveFloor& f, Entity e, Claim& claim, std::uint64_t tick) {
     if (claim.say.verb >= kVerbCount) return;
     const Deed said = say_deed(claim.say);
     claim.say = Deed{};
     if (f.reg.any_of<Dead, Corpse>(e)) return;
-    const Transform& tr = f.reg.get<const Transform>(e);
-    const AABB* box = f.reg.try_get<const AABB>(e);
-    const vec3 at = box != nullptr ? body_eye(tr.pos, box->half, gf) : tr.pos;
+    const vec3 at = body_sight(f.reg, e).pos;
     deed_publish(f.bus, said, e, at, tick);
     NoiseProfile voice = sound_noise(kVerbSound[kVerbSay]);
     voice.levelDb = deed_level_db(f.reg, e, kVerbSay, tick);
@@ -465,7 +461,7 @@ void claim_acted(Core& c, Entity e, NpcId id, Claim& claim) {
         const std::uint16_t tall = id != kInvalidNpc && pool.valid(id)
                                        ? pool.height_mm(id)
                                        : static_cast<std::uint16_t>(boxMm + 0.5f);
-        if (!interactor_in_reach(f.reg, w, f.layer, at, body_eye(pos, half, gf),
+        if (!interactor_in_reach(f.reg, w, f.layer, at, body_sight(f.reg, e).pos,
                                  body_reach(tall)))
             no = DeedRefusal::Far;
         else if (!cond_eval({.view = &c.condView,
@@ -552,7 +548,7 @@ void step_brains(Core& c) {
         (seat != nullptr ? kBrainModules[kInputModule] : brain_think(self.brain))(ctx, self);
         // Деяние раньше фразы: факт сделки ложится в окно шины первым
         claim_acted(c, e, id, self.claim);
-        claim_said(f, ctx.gf, e, self.claim, ctx.tick);
+        claim_said(f, e, self.claim, ctx.tick);
     }
 }
 
@@ -631,7 +627,7 @@ void step_material_damage(Core& c) {
 
 void step_ranged(Core& c) {
     ranged_step(c.floor.reg, c.tower.pool, world_of(c).grid(), c.floor.layer, kSimDt, tick_of(c),
-                &world_of(c).gravity(), &c.floor.noise);
+                &c.floor.noise);
 }
 
 void step_hand_switch(Core& c) {
@@ -661,12 +657,12 @@ void step_drop_carried(Core& c) {
     };
     static thread_local std::vector<Drop> drops;
     drops.clear();
-    for (auto [e, ht, look, tr] : reg.view<const HandTrigger, const Look, const Transform>().each()) {
+    for (auto [e, ht, tr] : reg.view<const HandTrigger, const Transform>().each()) {
         if (ht.tick != now || tr.layer != c.floor.layer || reg.any_of<Dead, Corpse>(e)) continue;
         const std::uint8_t pressed = static_cast<std::uint8_t>(ht.sockets & ~ht.held);
         for (int h = 0; h < 2; ++h)
             if ((pressed & (1u << h)) != 0u && anchor_loaded(reg, e, body_hand_node(reg, e, h)))
-                drops.push_back(Drop{e, look.dir, h});
+                drops.push_back(Drop{e, frame_fwd(body_sight(reg, e)), h});
     }
     for (const Drop& d : drops) drop_carried(reg, d.body, d.dir, kMotorSpeedMps, d.hand);
 }

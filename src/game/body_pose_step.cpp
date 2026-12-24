@@ -287,6 +287,8 @@ void pose_drive_step(Registry& reg, const NpcPool& pool, const LevelStack& stack
             still = d.lead[i] == wish.lead[i] && joint_there(d.q[i], d.w[i], wish.q[i]);
         const float force = still ? 0.0f : body_carry_force(reg, e, tick);
         if (!still) lead_joints(d, def, wish.lead);
+        d.wide = in.scale.W;
+        d.tall = in.scale.H;
         const Mass* mass = reg.try_get<const Mass>(e);
         const float bodyKg = mass != nullptr ? mass->kg - mass->load : Mass{}.kg;
         float socketKg[kMaxFormSockets]{};

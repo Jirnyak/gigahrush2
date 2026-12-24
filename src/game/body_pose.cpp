@@ -549,9 +549,34 @@ std::uint8_t body_hand_node(const Registry& reg, Entity e, int hand) {
     return 0;
 }
 
-std::uint8_t body_sense_node(const Registry& reg, Entity e) {
+static Frame part_frame(FormId form, BodyScale s, const Transform& tr, const quat* q, std::uint8_t seg) {
+    const FormSegDef& sd = kFormSegs[form_def(form).first + seg];
+    if (sd.parent == kFormNoParent)
+        return Frame{tr.pos + quat_rotate(tr.q, vec3{sd.ox * s.W, sd.oy * s.W, sd.oz * s.H}), tr.q};
+    const Frame par = part_frame(form, s, tr, q, sd.parent);
+    const PartJoint pj = form_part_joint(form, s, seg);
+    const quat own = quat_normalize(quat_mul(tr.q, q[seg]));
+    return Frame{par.pos + quat_rotate(par.q, pj.inParent) - quat_rotate(own, pj.inPart), own};
+}
+
+// По мотору позы, а не по BodyParts: показ отстаёт на тик, и повернувшийся на цель бил бы туда, где стоял
+bool body_organ(const Registry& reg, Entity e, FormOrgan organ, std::uint8_t nth, Frame& out) {
     const BodyPlan* plan = reg.try_get<const BodyPlan>(e);
-    return plan != nullptr ? form_role_seg(plan->form, FormRole::Sense) : std::uint8_t{0};
+    const Transform* tr = reg.try_get<const Transform>(e);
+    const PoseDrive* drive = reg.try_get<const PoseDrive>(e);
+    if (plan == nullptr || tr == nullptr || drive == nullptr) return false;
+    const std::uint8_t seg = form_organ_seg(plan->form, organ, nth);
+    if (seg == kNoSeg || seg >= drive->count) return false;
+    out = part_frame(plan->form, BodyScale{drive->wide, drive->tall}, *tr, drive->q, seg);
+    out.pos = wrap_pos(out.pos, kWorldExtent);
+    return true;
+}
+
+Frame body_sight(const Registry& reg, Entity e) {
+    Frame at;
+    if (body_organ(reg, e, FormOrgan::Eye, 0, at)) return at;
+    const Transform& tr = reg.get<const Transform>(e);
+    return Frame{tr.pos, tr.q};
 }
 
 // Вылет тела от центра в сторону dir: ноша касается гнезда поверхностью, а не центром

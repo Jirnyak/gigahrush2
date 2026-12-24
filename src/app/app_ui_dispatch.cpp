@@ -1,3 +1,4 @@
+#include "app/app_camera.h"
 #include "app/app_ui_dispatch.h"
 
 #include <SDL3/SDL.h>
@@ -320,7 +321,8 @@ void draw_playing_hud(const GameUiDispatchCtx& ctx) {
     hctx.stereo3d = ctx.stereoFrame;
     hctx.hideCrosshair = ctx.showConsole ||
                          ctx.shell.window != UiWindow::None ||
-                         !ctx.shell.playing();
+                         !ctx.shell.playing() ||
+                         !camera_on_sight(ctx.camera, ctx.reg, ctx.player);
     hctx.tick = ctx.simTick;
     if (ctx.shell.playing() && ctx.reg.valid(ctx.player) &&
         ctx.activeLayer != kInvalidLayer) {

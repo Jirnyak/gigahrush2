@@ -7,7 +7,6 @@
 #include "ecs/components.h"
 #include "ecs/registry.h"
 #include "game/body_const.h"
-#include "game/body_frame.h"
 #include "game/body_kind.h"
 #include "game/body_pose.h"
 #include "game/look.h"
@@ -17,6 +16,9 @@
 #include "world/types.h"
 
 namespace giga::game {
+
+// Цель ближе вылета глаза: взгляд уходит под ноги, а не за спину
+inline constexpr float kLookNearM = 0.05f;
 
 struct LookTick {
     std::uint32_t bodies = 0;
@@ -35,13 +37,16 @@ inline LookTick look_step(Registry& reg, LayerId layer, const GravityFrame& gf,
     auto aim = [&](Entity e, const Transform& tr, Look* look) {
         if (const Aim* aim = reg.try_get<const Aim>(e);
             aim != nullptr && stamp - aim->tick < kAimFreshTicks) {
-            const AABB* box = reg.try_get<const AABB>(e);
-            const vec3 eye = box != nullptr ? body_eye(tr.pos, box->half, gf)
-                                            : tr.pos;
-            const vec3 d = wrap_delta3(eye, aim->point, kWorldExtent);
-            const float dl = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-            if (dl > 1e-4f) {
-                look->dir = vec3{d.x / dl, d.y / dl, d.z / dl};
+            const vec3 up = body_frame(gf, look->dir).up;
+            const vec3 eye = wrap_delta3(tr.pos, body_sight(reg, e).pos, kWorldExtent);
+            const vec3 d = wrap_delta3(tr.pos, aim->point, kWorldExtent);
+            const vec3 flat = steer_tangent(gf, d.x, d.y, d.z);
+            const float run = length(flat);
+            // Рыскание — от оси тела: глаз едет вместе с поворотом, и вблизи цель перескакивала бы за спину
+            if (run > 1e-4f) {
+                const float ahead = length(steer_tangent(gf, eye.x, eye.y, eye.z));
+                look->dir = normalize(flat * (std::fmax(run - ahead, kLookNearM) / run) +
+                                      up * dot(d - eye, up));
                 ++out.aimed;
                 return;
             }

@@ -17,7 +17,6 @@
 #include "game/condition.h"
 #include "game/look.h"
 #include "game/npc_pool.h"
-#include "game/body_frame.h"
 #include "game/body_pose.h"
 #include "game/body_sheet.h"
 #include "game/rpg.h"
@@ -342,9 +341,8 @@ bool cmd_carry(ConsoleContext& ctx, int argc, const char* const* argv,
                                 ? steer_frame_of(&ctx.stack->layer(pl).gravity())
                                 : GravityFrame{};
     const BodyFrame bf = carrier_frame(*ctx.ecs, ctx.player, gf);
-    const Look* lk = ctx.ecs->try_get<const Look>(ctx.player);
-    // бросок по взгляду с наклоном, а не по кадру тела: вверх кинуть тоже надо
-    const vec3 fwd = lk != nullptr ? normalize(lk->dir) : bf.fwd;
+    // бросок из глаза с наклоном, а не по кадру тела: вверх кинуть тоже надо
+    const vec3 fwd = frame_fwd(body_sight(*ctx.ecs, ctx.player));
     const std::uint32_t thrown =
         drop_carried(*ctx.ecs, ctx.player, fwd, throwSpeed);
     if (thrown > 0) {
@@ -809,9 +807,8 @@ bool cmd_look(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
         return false;
     }
     const Transform& it = reg.get<Transform>(target);
-    const AABB* box = reg.try_get<const AABB>(ctx.player);
-    const vec3 eye = box != nullptr ? body_eye(me.pos, box->half, gf) : me.pos;
-    const LookAngles a = camera_angles(wrap_delta3(eye, it.pos, kWorldExtent), gf);
+    const LookAngles a =
+        camera_angles(wrap_delta3(body_sight(reg, ctx.player).pos, it.pos, kWorldExtent), gf);
     look_to(a.yaw, a.pitch);
     char who[48];
     describe_body(ctx, target, who, sizeof who);

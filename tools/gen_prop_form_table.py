@@ -22,6 +22,8 @@
 rest_pitch/rest_roll — СЕРЕДИНА РАЗМАХА сустава против прямой позы формы, градусы: наклон
 вокруг оси «лево» (плюс — верх части вперёд) и крен вокруг оси «перёд» (плюс — низ части
 влево). bend — край: дальше этого угла от середины сустав не гнётся ни в какую сторону.
+organ — что тело получает от сегмента: eye — глаз, ear — ухо, через «+»; роль двигает сегмент, орган
+служит телу, и глазу не обязательно сидеть на голове. Органов одного рода может быть сколько угодно.
 tone — остаток мотора у тела без сил: доля момента веса части, которую держит трение сустава.
 
 Row order is ABI within a form: segment index is the link parent reference.
@@ -40,6 +42,8 @@ OUT_PATH = os.path.join(REPO, "src", "game", "prop_form_table.h")
 PRIMS = {"sphere": 0, "box": 1}
 # Закрытый словарь водителей (CANON S28.7). Порядок = ординал FormRole.
 ROLES = ["core", "rigid", "sense", "grasp", "support", "chain"]
+# Закрытый словарь органов: порядок = номер бита FormOrgan.
+ORGANS = ["eye", "ear"]
 
 
 def flt(v):
@@ -52,6 +56,10 @@ def rest_quat(pitch_deg, roll_deg):
     p, r = math.radians(pitch_deg) * 0.5, math.radians(roll_deg) * 0.5
     return (math.sin(r) * math.cos(p), math.cos(r) * math.sin(p),
             math.sin(r) * math.sin(p), math.cos(r) * math.cos(p))
+
+
+def organs_of(row):
+    return [o.strip() for o in row["organ"].split("+") if o.strip()]
 
 
 def die(msg):
@@ -112,6 +120,13 @@ def main():
             if role not in ROLES:
                 die("form %s: segment %s has unknown role %s"
                     % (name, seg, role))
+            if len(set(organs_of(r))) != len(organs_of(r)):
+                die("form %s: segment %s names one organ twice — второй такой же орган это другой сегмент"
+                    % (name, seg))
+            for o in organs_of(r):
+                if o not in ORGANS:
+                    die("form %s: segment %s has unknown organ %s — one of %s"
+                        % (name, seg, o, "|".join(ORGANS)))
             sock = r["socket"].strip()
             if sock:
                 if not sock.isdigit() or int(sock) > 254:
@@ -203,6 +218,9 @@ enum class FormRole : std::uint8_t {
 %s
 };
 
+// Что тело получает от сегмента — биты: на одном сегменте органов несколько, один орган на нескольких.
+enum class FormOrgan : std::uint8_t { %s };
+
 // Индекс родителя внутри формы; 0xFF — корень (носитель сам).
 inline constexpr std::uint8_t kFormNoParent = 0xFFu;
 inline constexpr std::uint8_t kFormNoSocket = 0xFFu;
@@ -222,6 +240,7 @@ struct FormSegDef {
     float sx, sy, sz;       // полугабарит в долях (W, W, H); сфера — sx от H
     float massFrac;         // доля полной массы тела
     std::uint8_t matId;     // вещество сегмента — строка materials.csv по имени
+    std::uint8_t organ;     // биты FormOrgan
 };
 
 struct FormDef {
@@ -230,7 +249,7 @@ struct FormDef {
     std::uint16_t count;
 };
 
-''' % enum_body)
+''' % (enum_body, ", ".join("%s = %du" % (o[0].upper() + o[1:], 1 << k) for k, o in enumerate(ORGANS))))
         fh.write("inline constexpr std::uint16_t kFormCount = %du;\n"
                  % len(forms))
         total = sum(len(s) for _, s in forms)
@@ -242,9 +261,12 @@ struct FormDef {
                  "(выведен из таблицы).\n"
                  "inline constexpr std::uint16_t kMaxFormSegs = %du;\n"
                  % max(len(s2) for _, s2 in forms))
-        fh.write("inline constexpr std::uint16_t kMaxFormSockets = %du;\n\n"
+        fh.write("inline constexpr std::uint16_t kMaxFormSockets = %du;\n"
                  % max(sum(1 for r in s2 if r["socket"].strip())
                        for _, s2 in forms))
+        for o, cap, end in (("eye", "Eyes", ""), ("ear", "Ears", "\n")):
+            fh.write("inline constexpr std::uint16_t kMaxForm%s = %du;\n%s"
+                     % (cap, max(1, max(sum(1 for r in s2 if o in organs_of(r)) for _, s2 in forms)), end))
 
         fh.write("// Ordinals — GENERATED, CSV order.\nenum class FormId : "
                  "std::uint16_t {\n")
@@ -264,7 +286,7 @@ struct FormDef {
                 sock = r["socket"].strip()
                 fh.write('    {"%s", %s, FormPrim::%s, FormRole::%s, %s, '
                          '%s, %s, %s, %s, %s, %s, {%s}, %s, %s, %s, '
-                         '%s, %s, %s, %s, %du},  // %s\n'
+                         '%s, %s, %s, %s, %du, %du},  // %s\n'
                          % (r["seg"].strip(), pidx,
                             "Sphere" if r["prim"].strip() == "sphere" else "Box",
                             role[0].upper() + role[1:],
@@ -281,6 +303,7 @@ struct FormDef {
                             flt(r["sx"]), flt(r["sy"]), flt(r["sz"]),
                             flt(r["mass_frac"]),
                             mat_id[r["mat"].strip()],
+                            sum(1 << ORGANS.index(o) for o in organs_of(r)),
                             # Провенанс строки — комментарием у сегмента:
                             # автор видит в таблице, откуда число.
                             r["note"].strip()))

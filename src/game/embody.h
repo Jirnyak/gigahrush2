@@ -4,7 +4,6 @@
 
 #include "ecs/components.h"
 #include "ecs/registry.h"
-#include "game/body_frame.h"
 #include "game/npc_pool.h"
 #include "game/npc_ref.h"
 #include "world/gravity.h"
@@ -42,10 +41,6 @@ float body_mass_kg(const MobDef& row, std::uint16_t height_mm);
 
 float body_walk_scale(const MobDef& row, std::uint16_t height_mm, float gravityMps2);
 
-
-// The eye height for a body of this stature (world units above Transform::pos).
-// Eyes sit a little below the crown; whoever holds the camera sees from here.
-float body_eye_height(std::uint16_t height_mm);
 
 float body_reach(std::uint16_t height_mm);
 

@@ -72,7 +72,6 @@ constexpr float kBurstKiteExit = 4.0f;
 constexpr float kLowHpKiteEnter = 6.0f;
 constexpr float kLowHpFrac = 0.25f;
 constexpr float kAimTelegraphSec = 0.28f;
-constexpr float kAimCosThreshold = 0.90f;
 constexpr std::uint32_t kManeuverCommitTicks = 25u;
 
 constexpr std::uint32_t kModeNone = 0u;
@@ -620,7 +619,9 @@ void fight_tactic(BrainCtx& c, BrainSelf& s, const FightSense& f) {
                 fight_claim(c, s, go_hold(), 0u);
                 return;
             }
-            if (!brain_looking(c, s, toFoeEye, kAimCosThreshold)) {
+            // Пуля летит по центру конуса: ждать, пока он не ляжет в цель шириной с тело
+            const float half = s.body.half.x;
+            if (!brain_looking(c, s, toFoeEye, eyeDist / std::sqrt(eyeDist * eyeDist + half * half))) {
                 fight_claim(c, s, go_hold(), 0u);
                 return;
             }

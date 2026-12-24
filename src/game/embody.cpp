@@ -50,9 +50,6 @@ float body_mass_kg(const MobDef& row, std::uint16_t height_mm) {
     return static_cast<float>(row.massG) * 0.001f * k * k;
 }
 
-float body_eye_height(std::uint16_t height_mm) {
-    return eye_lift_of_height(resolved_height_mm(height_mm) * 0.001f);
-}
 
 float body_reach(std::uint16_t height_mm) {
     // Вывод коэффициента — в заголовке: середина табличной полосы 2.2-2.6 м

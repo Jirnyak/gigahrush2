@@ -8,6 +8,7 @@
 #include "app/settings_ui.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/body_pose.h"
 #include "game/body_const.h"
 #include "game/combat.h"
 #include "game/flicker.h"
@@ -184,10 +185,7 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
                         static_cast<float>(rd->pellets > 0u ? rd->pellets : 1u);
                     energyScale = std::clamp(std::sqrt(std::max(eTot, 1.0f)) * 0.16f, 0.70f, 1.65f);
                 }
-                const Look* lk = reg.try_get<const Look>(e);
-                const vec3 fwd = (lk != nullptr && dot(lk->dir, lk->dir) > 1e-6f)
-                                     ? normalize(lk->dir)
-                                     : vec3{1.0f, 0.0f, 0.0f};
+                const vec3 fwd = frame_fwd(game::body_sight(reg, e));
                 vec3 muzzlePos = wrap_pos(tr.pos + fwd * 0.70f, kWorldExtent);
                 if (const BodyParts* bp = reg.try_get<const BodyParts>(e);
                     bp != nullptr && bp->count > 0u) {
