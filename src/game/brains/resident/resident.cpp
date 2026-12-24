@@ -62,6 +62,9 @@ constexpr float kWanderLegSeconds = 15.0f;
 // 16 посещений по kWanderPeriod = 8 при 125 Гц ≈ 1 с
 constexpr std::uint8_t kRepathCooldown = 16;
 
+// 16 × 8 = 128 тиков ≈ 1 с: длиннее шага вреда среды (32), короче шага голода на пустых шкалах (525)
+constexpr std::uint32_t kHarmQuietTicks = 16u * static_cast<std::uint32_t>(kPerceivePeriod);
+
 // 250 тиков = 2 с при kSimHz 125; сдвиг по id — толпа не решает в один тик
 constexpr std::uint64_t kEquipDecideTicks = 250;
 
@@ -819,7 +822,20 @@ Relief relief_here(BrainCtx& c, BrainSelf& s, VerbId verb) {
     return out;
 }
 
-void errand(BrainCtx& c, BrainSelf& s) {
+// Голод точит здоровье, не срывая занятия: сорвал вред, только если с убылью пропало и занятие
+bool harmed(const BrainCtx& c, BrainSelf& s) {
+    BrainWords& words = s.words;
+    const float was = word_f32(words, kResidentWordServeHealth);
+    if (!(was > 0.0f)) return false;
+    const bool serving = brain_serving(c, s) < kVerbCount;
+    if (!serving && s.body.health < was)
+        words.w[kResidentWordQuietUntil] = s.tick + kHarmQuietTicks;
+    const bool waits = !serving && s.tick < words.w[kResidentWordQuietUntil];
+    word_f32_set(words, kResidentWordServeHealth, serving || waits ? s.body.health : 0.0f);
+    return waits;
+}
+
+void errand(BrainCtx& c, BrainSelf& s, bool hurt) {
     if (!s.body.map) return;
     if (s.body.rooms == 0u) return;
     const BrainGoing going = brain_going(c, s);
@@ -870,6 +886,8 @@ void errand(BrainCtx& c, BrainSelf& s) {
             hold_still();
             return;
         }
+        // без «стоять»: тело уводит прогулка этого же тика, иначе оно ждало бы тишины под вредом
+        if (hurt) return;
         Relief here;
         VerbId sharp = kVerbCount;
         float sharpNeed = 0.0f;
@@ -893,6 +911,7 @@ void errand(BrainCtx& c, BrainSelf& s) {
             // Деяние тика одно: пока его место занято сменой вещи, нужда ждёт следующего тика
             if (s.claim.act.verb < kVerbCount) return;
             claim_act(claim, deed_serve(here.verb, here.cell));
+            word_f32_set(words, kResidentWordServeHealth, s.body.health);
             hold_still();
             return;
         }
@@ -992,6 +1011,7 @@ void resident_think(BrainCtx& c, BrainSelf& s) {
         s.words.w[kResidentWordWanderLeg] = leg_word(WordLeg{});
         s.words.w[kResidentWordKit] = 0u;
         word_f32_set(s.words, kResidentWordNextDecision, 0.0f);
+        word_f32_set(s.words, kResidentWordServeHealth, 0.0f);
     }
     const Claim was = s.claim;
     sense(c, s);
@@ -1002,7 +1022,7 @@ void resident_think(BrainCtx& c, BrainSelf& s) {
         fight(c, s);
     }
     patrol(c, s);
-    errand(c, s);
+    errand(c, s, harmed(c, s));
     wander(c, s);
     say(s, was);
 }
