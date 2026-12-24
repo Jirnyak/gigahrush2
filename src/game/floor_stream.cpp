@@ -647,11 +647,12 @@ std::uint32_t FloorStreamer::embody_live(const FloorRegistry& reg, Registry& ecs
                     row->tier},
         tick, bodies_[m]);
     pts.count = first;
+    row->mobs += c.mobs;
     std::fprintf(stderr,
                  "[voploshenie] этаж %d, тик %llu: добавлено мобов %u из %u точек, не "
-                 "влезло %u\n",
+                 "влезло %u; мобов в столбе %u\n",
                  number, static_cast<unsigned long long>(tick), c.mobs, declared,
-                 c.unfit);
+                 c.unfit, row->mobs);
     return c.mobs;
 }
 
@@ -743,7 +744,7 @@ RideResult FloorStreamer::cabin_arrive(LevelStack& stack,
     Entity movedBodies[kMovedBufCap];
     std::uint32_t movedWritten = 0u;
     RideResult ride = game::cabin_arrive(
-        ecs, pool, cargo, toFloor, dstLayer,
+        ecs, pool, *column_, cargo, toFloor, dstLayer,
         ride_to_cell(cargo.from, hub, cabinCoord, dstFrame), dstFrame,
         movedBodies, kMovedBufCap, &movedWritten, noise);
     bool riderListed = false;

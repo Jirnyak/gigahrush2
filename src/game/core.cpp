@@ -795,6 +795,17 @@ void step_deaths(Core& c) {
                 kill_price(body_sheet(std::as_const(f.reg), pool, e)));
         }
     }
+    {
+        FloorColumn& col = c.tower.floors;
+        auto dead = f.reg.view<const Dead, const OwnSheet, const Transform>();
+        for (auto e : dead) {
+            const ModuleId m =
+                c.tower.registry.module_on_layer(dead.get<const Transform>(e).layer);
+            if (m == kInvalidModule || m >= col.count) continue;
+            FloorRow& row = col.rows[col.numbers[m] - kMinFloor];
+            if (row.mobs != 0) --row.mobs;
+        }
+    }
     (void)finalize_deaths(f.reg, f.stack, c.tower.pool, f.bus, tick_of(c));
 }
 
