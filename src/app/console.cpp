@@ -10,6 +10,7 @@
 #include "app/console_put.h"
 #include "ecs/components.h"
 #include "game/effect.h"
+#include "game/embody.h"
 #include "game/encumbrance.h"
 #include "game/save.h"
 #include "game/condition.h"
@@ -367,7 +368,7 @@ bool cmd_carry(ConsoleContext& ctx, int argc, const char* const* argv,
         return false;
     }
     const Entity taken =
-        carry_nearest_body(*ctx.ecs, ctx.player, gf, 2.5f, freeHands,
+        carry_nearest_body(*ctx.ecs, ctx.player, gf, body_reach(*ctx.ecs, ctx.player), freeHands,
                            body_carry_force(*ctx.ecs, ctx.player, ctx.tick));
     if (taken == entt::null) {
         if (out && cap) put(out, cap, "carry: nothing within reach");

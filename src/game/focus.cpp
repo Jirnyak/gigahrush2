@@ -92,7 +92,7 @@ Focus focus_pick(const Registry& reg, const World& w, LayerId layer,
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer) continue;
         const Cand c = project(eye, dir, tr.pos);
-        if (c.along <= 0.0f || c.along > reachM || c.along >= bestAlong) continue;
+        if (c.along <= 0.0f || c.along >= bestAlong) continue;
         const float cone = c.along * kAimConeTan;
         if (c.off > interact_half(reg, e) + (cone > kAimFloorM ? cone : kAimFloorM)) continue;
         if (!interactor_in_reach(reg, w, layer, e, eye, reachM)) continue;
