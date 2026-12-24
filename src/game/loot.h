@@ -32,7 +32,8 @@ std::uint32_t loot_direct(Registry& reg, NpcPool& pool, LayerId layer,
                           const FloorRow& row);
 
 Entity spawn_pickup(Registry& reg, LayerId layer, const BodyState& at, ItemId id,
-                    std::uint16_t count = 1, std::uint16_t charge = kChargeNew);
+                    std::uint16_t count = 1, std::uint16_t charge = kChargeNew,
+                    const ObjectRef& owner = {});
 
 // Остаток вещи на полу после взятия: ноль штук — вещь снята с этажа
 void pickup_leave(Registry& reg, Entity e, const ItemSlot& rest);

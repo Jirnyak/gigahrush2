@@ -70,6 +70,27 @@ SoundRow holder_sound(const DealCtx& c, Entity at, const Holder& h) {
     return h.body || c.reg.all_of<Corpse>(at) ? SoundRow::CorpseSearch : SoundRow::CrateOpen;
 }
 
+ObjectRef holder_record(const DealCtx& c, const Holder& h) {
+    return h.rec != kInvalidNpc ? record_ref(c.pool.handle(h.rec)) : ObjectRef{};
+}
+
+ObjectRef owner_of(const DealCtx& c, Entity at, const Holder& from) {
+    if (from.body) return holder_record(c, from);
+    const Owner* named = c.reg.try_get<const Owner>(at);
+    return named != nullptr && c.pool.handle_valid(record_of(named->who)) ? named->who
+                                                                          : ObjectRef{};
+}
+
+inline bool foreign(const DealCtx& c, const Holder& own, const Holder& from,
+                    const ObjectRef& owner, const vec3& pos) {
+    if (from.body) return true;
+    if (owner.kind != ObjectKind::None) return owner != holder_record(c, own);
+    // тело без записи не состоит ни в одной фракции: любая комната с хозяином ему чужая
+    const std::uint16_t faction =
+        own.rec != kInvalidNpc ? c.pool.faction(own.rec) : std::uint16_t{0xFFFF};
+    return room_foreign(c.rooms, room_at_pos(c.rooms, pos), faction);
+}
+
 DeedRefusal take(const DealCtx& c, Entity e, const Holder& own, const Deed& deed) {
     const Entity at = static_cast<Entity>(deed.object.id);
     if (deed.object.kind != ObjectKind::Interactor || at == e || !c.reg.valid(at) ||
@@ -97,6 +118,8 @@ DeedRefusal take(const DealCtx& c, Entity e, const Holder& own, const Deed& deed
     const bool supply =
         lying != nullptr || (!from.body && container_lock(c.reg, at) == kNoCond);
     const vec3 pos = c.reg.get<const Transform>(at).pos;
+    const ObjectRef owner = owner_of(c, at, from);
+    const bool rob = foreign(c, own, from, owner, pos);
 
     std::uint32_t left = deed.amount == 0 ? ~std::uint32_t{0} : deed.amount;
     std::uint32_t moved = 0;
@@ -130,15 +153,11 @@ DeedRefusal take(const DealCtx& c, Entity e, const Holder& own, const Deed& deed
     }
     bag_changed(c, e, own);
 
-    // тело без записи не состоит ни в одной фракции: любая комната с хозяином ему чужая
-    const std::uint16_t faction =
-        own.rec != kInvalidNpc ? c.pool.faction(own.rec) : std::uint16_t{0xFFFF};
-    const bool foreign = from.body || room_foreign(c.rooms, room_at_pos(c.rooms, pos), faction);
-    // у кражи с живого объект факта — жертва: по ней свидетель судит «врага» и цену своей жертвы
-    const ObjectRef whose = from.rec != kInvalidNpc ? record_ref(c.pool.handle(from.rec))
-                            : all                   ? ObjectRef{}
-                                                    : item_ref(what);
-    deed_publish(c.bus, Deed{whose, moved, foreign ? kVerbRob : kVerbTake}, e, pos, c.tick);
+    // объект факта кражи — владелец: по нему свидетель судит «врага» и цену своей жертвы
+    const ObjectRef object = rob && owner.kind != ObjectKind::None ? owner
+                             : all                                 ? ObjectRef{}
+                                                                   : item_ref(what);
+    deed_publish(c.bus, Deed{object, moved, rob ? kVerbRob : kVerbTake}, e, pos, c.tick);
     return DeedRefusal::None;
 }
 
@@ -164,7 +183,7 @@ DeedRefusal give(const DealCtx& c, Entity e, const Holder& own, const Deed& deed
     if (deed.object.kind == ObjectKind::None) {
         const ItemSlot part = stack_part(cell, want);
         if (spawn_pickup(c.reg, c.layer, BodyState{.pos = pos}, part.item, part.count,
-                         part.charge) == entt::null)
+                         part.charge, holder_record(c, own)) == entt::null)
             return DeedRefusal::NoRoom;
         stack_drop(cell, want);
         moved = want;

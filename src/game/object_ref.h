@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "core/row_law.h"
 #include "game/verb_table.h"
 
 namespace giga::game {
@@ -46,6 +47,11 @@ constexpr bool is_row(const ObjectRef& o, RowTable t) {
     return o.kind == ObjectKind::Row && o.table == t;
 }
 constexpr ObjectRef bag_ref(std::uint32_t cell) { return ObjectRef{ObjectKind::Bag, {}, 0, cell}; }
+
+struct Owner {
+    ObjectRef who{};
+};
+GIGA_ROW_BYTES(Owner, 8);
 
 struct Deed {
     ObjectRef object{};

@@ -190,7 +190,7 @@ LootQuery loot_query_of(const LootProfile& def, std::int32_t budget,
 }
 
 Entity spawn_pickup(Registry& reg, LayerId layer, const BodyState& at, ItemId id,
-                    std::uint16_t count, std::uint16_t charge) {
+                    std::uint16_t count, std::uint16_t charge, const ObjectRef& owner) {
     if (count == 0u) return entt::null;
     if (!item_valid(id)) {
         std::fprintf(stderr,
@@ -211,6 +211,7 @@ Entity spawn_pickup(Registry& reg, LayerId layer, const BodyState& at, ItemId id
     reg.emplace_or_replace<Mass>(e, Mass{massKg});
     reg.emplace<Interactable>(
         e, Interactable{Interactable::Kind::Loot, true});
+    if (owner.kind != ObjectKind::None) reg.emplace<Owner>(e, Owner{owner});
     return e;
 }
 

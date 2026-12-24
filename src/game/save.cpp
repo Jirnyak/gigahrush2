@@ -387,7 +387,9 @@ bool solids_valid(const FloorEntityState& ents) {
                            : r.kind == SolidKind::Item ? item_valid(static_cast<ItemId>(r.who))
                            : r.kind == SolidKind::Link ? link_known(r)
                                                        : false;
-        if (!known || r.channel >= kDamageChannels || !body_state_finite(r.at)) return false;
+        if (!known || r.channel >= kDamageChannels || !body_state_finite(r.at) ||
+            !ref_valid(r.owner))
+            return false;
         if (r.kind == SolidKind::Prop) ++propRows;
     }
     for (std::size_t i = 0; i < segs.size(); ++i)
@@ -943,6 +945,7 @@ static void gather_floor_entities(Registry& reg, LayerId layer, FloorEntityState
         SolidRow row = solid_row(reg, e, t, SolidKind::Item, item_bits(p.item), tick);
         row.count = p.count;
         row.charge = p.charge;
+        if (const Owner* named = reg.try_get<const Owner>(e)) row.owner = named->who;
         out.solids.push_back(row);
     }
     if (rooms != nullptr) {
@@ -1009,7 +1012,7 @@ static std::size_t spawn_item_rows(Registry& reg, LayerId layer,
     for (const SolidRow& row : rows) {
         if (row.kind != SolidKind::Item) continue;
         const Entity e = spawn_pickup(reg, layer, row.at, static_cast<ItemId>(row.who),
-                                      row.count, row.charge);
+                                      row.count, row.charge, row.owner);
         if (e == entt::null) continue;
         term_raise(reg, e, tick, row.term, row.channel);
         ++made;

@@ -198,9 +198,10 @@ struct SolidRow {
     std::uint8_t channel = 0;
     // 0 — срока нет, k — слом через k−1 тиков: взведённое на этот же тик не должно читаться как «без срока»
     std::uint16_t term = 0;
+    ObjectRef owner{};
 };
-// 52 состояние + 4 кто + 2 стопка + 2 заряд + 1 род + 1 канал + 2 срок
-GIGA_ROW_BYTES(giga::game::SolidRow, 52 + 4 + 2 + 2 + 1 + 1 + 2);
+// 52 состояние + 4 кто + 2 стопка + 2 заряд + 1 род + 1 канал + 2 срок + 8 владелец
+GIGA_ROW_BYTES(giga::game::SolidRow, 52 + 4 + 2 + 2 + 1 + 1 + 2 + 8);
 
 struct CorpseRow {
     // номер строки formBodies
@@ -264,7 +265,7 @@ struct FloorModuleKey {
 
 // 'G','H','2','F'
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u;
-inline constexpr std::uint32_t kFloorFileVersion = 47u;
+inline constexpr std::uint32_t kFloorFileVersion = 48u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 

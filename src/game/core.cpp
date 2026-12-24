@@ -513,6 +513,7 @@ void step_brains(Core& c) {
     (void)reg.storage<PropMesh>();
     (void)reg.storage<PropOf>();
     (void)reg.storage<Pickup>();
+    (void)reg.storage<Owner>();
     (void)reg.storage<SupplyCell>();
     (void)reg.storage<Mass>();
     (void)reg.storage<Interactable>();
