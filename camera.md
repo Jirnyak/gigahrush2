@@ -1,43 +1,25 @@
-# Camera — its own entity on an anchor
+# Камера — место, откуда рисуется кадр
 
-The camera is **not a component of a body**: it is a separate entity with
-`Camera{fovY}` + `Transform` and, usually, an `Anchor` (Б25 Я2, 2026-12-15;
-`CameraTag` is gone). Bodies do not know whether a camera hangs on them.
+Камера — рендер-система, а не сущность и не часть тела (решения 34 и 159). Она сидит на любом якоре:
+теле, его сегменте, пропе, точке. Мир о ней не знает.
 
-- **Code:** [src/sim/camera.h](src/sim/camera.h) /
-  [camera.cpp](src/sim/camera.cpp); the anchor pass — [src/sim/anchor.h](src/sim/anchor.h)
-- **Test:** `tests/world_test.cpp` (`test_camera_component_is_movable`)
-- **Plan:** `history/core-closure.md` Р17 (camera = view, not body) and Б25 (frame,
-  anchor, driver, pose)
+- **Код:** [src/sim/camera.h](src/sim/camera.h), [camera.cpp](src/sim/camera.cpp) — место и матрицы;
+  [src/app/app_camera.cpp](src/app/app_camera.cpp) — где она сидит.
 
-## Model
+## Модель
 
-- `camera_entity(reg)` — the first `view<Transform, Camera>` entity (one camera today;
-  choosing among several is the shell's job, Р17 п.6а — not built).
-- `camera_seat(reg, to, node)` — anchor the camera to node `node` of entity `to` (node 0 —
-  the carrier itself, otherwise a part of its `BodyParts`); creates the camera if there is
-  none. `camera_release(reg)` — drop the anchor, the camera stays where it was (no caller
-  yet: free flight is Р17 п.5).
-- `anchor_step` writes the camera `Transform` from the anchored node's frame, **rotation
-  included**: the view nods where a pose tilts the head.
-- `compute_camera(reg, aspect)` — `eye = Transform.pos`, `forward = q·(1,0,0)`,
-  `up = q·(0,0,1)`; `view = lookAt(eye, eye + forward, up)`; `proj = perspective(fovY,
-  aspect, 0.05f, kWorldExtent)` with **Y flipped** for Vulkan's +Y-down clip space.
-  `valid = false` when no camera entity exists.
-- The shell (`src/app/main.cpp`) seats the camera every frame on the head node
-  (`body_sense_node`) of the body with the input pult `Controller`; after death the
-  anchor moves to the corpse's head segment (`spawn_form_segments`: «узел стал телом»).
-- The render does not draw the node the camera sits on (`collect_body_instances` reads the
-  camera's `Anchor`): own body, hands and held things are drawn like anyone else's.
-- The camera holds no orientation of its own input: the pult `Controller{yaw, pitch}` is
-  turned into the body's `Look` by `look_step` with the shared `camera_forward`; the head
-  follows `Look`, the camera follows the head.
-- `compute_stereo_camera(reg, eyeAspect, ipd)` — parallel-axis left/right eyes from the same
-  camera frame (`kDefaultIpd = 0.064f`, range `[kMinIpd, kMaxIpd]`); wired via `--vr`
-  or the settings toggle. The owner declared VR/stereo LEGACY on 2026-12-01: do not fix or
-  extend it; if it gets in the way, delete it.
-- Angle helpers `camera_forward` / `camera_angles` / `camera_right` / `camera_basis` work in
-  a `GravityFrame` and are shared with the pult, `look_step` and placement code.
+- `CameraSeat` — состояние оболочки: якорь `to`, сегмент `node` (0 — сам якорь), кадр `local` в нём, `fovY`.
+  Любой код оболочки вправе пересадить её, записав другое место; обратно её никто не возвращает.
+- `camera_place` — место по умолчанию: ввод сменил тело — камера один раз села на его первый глаз. Тело
+  умерло — она остаётся на той же части трупа.
+- `compute_camera(reg, cam, aspect)` — глаз кадра в месте, вперёд `q·(1,0,0)`, вверх `q·(0,0,1)`; якорь
+  исчез — `valid = false`, кадр держится прежний. Проекция `[0.05, kWorldExtent]`, ось Y перевёрнута для
+  Vulkan. Наклон головы наклоняет и вид: камера читает кадр сегмента вместе с поворотом.
+- Сегмент, на котором сидит камера, не рисуется; остальное тело видно, как у любого другого.
+- Перекрестие рисуется, только пока камера сидит на глазу тела с вводом: прицел — центр конуса глаза
+  (решение 200), и лишь оттуда он совпадает с серединой кадра.
+- `camera_forward`, `camera_angles`, `camera_right`, `camera_basis` — углы в кадре гравитации, общие с вводом.
+- `compute_stereo_camera` — стерео, объявлено владельцем легаси 2026-12-01: не чинить и не развивать.
 
 ## Clip-space note
 
@@ -52,7 +34,6 @@ This paragraph used to say the projection "currently emits GL-style `[-1, 1]`
 depth" and asked the next reader to convert it. That was stale, and the ask was
 the dangerous half: converting an already-correct matrix inverts the depth test.
 
-## Connections
+## Связи
 
-Reads `Camera`/`Anchor`/`Transform` ([ecs.md](ecs.md)); shares the angle basis with
-[controller.md](controller.md); output feeds the [renderer](render.md) each frame.
+Читает `Transform` и `BodyParts` ([ecs.md](ecs.md)); кадр идёт в [рендер](render.md) и в пузырь присутствия.
