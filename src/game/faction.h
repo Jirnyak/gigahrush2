@@ -64,7 +64,7 @@ inline const char* faction_name(std::uint16_t f) {
     return f < kFactionCount ? kText[f] : "?";
 }
 
-// граница включительна: строка диких — ровно −50, строгое < оставило бы ноль враждебных пар
+// граница включительна: ровно порог — уже враг
 inline constexpr std::int8_t kHostileRelation = -50;
 
 inline constexpr std::uint16_t kFactionDreadE3[kFactionCount] = {

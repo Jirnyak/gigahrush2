@@ -30,7 +30,4 @@ extern const FactionRelations kBaseFactionMatrix;
 
 FoeMasks foe_masks(const FactionRelations& rel);
 
-// «Свои» к жильцам +50: десятое убийство кладёт пару ровно на −50 — враждебно, граница включительна
-inline constexpr int kKillRelationDelta = -10;
-
 }

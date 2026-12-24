@@ -150,8 +150,8 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
             if (const NpcRef* sr = reg.try_get<const NpcRef>(source);
                 sr != nullptr && npc_ref_current(pool, *sr) && aliveNpc != kInvalidNpc &&
                 sr->id != aliveNpc && !out.lethal) {
-                (void)pool.set_relation(aliveNpc, sr->id, kRelHostile, RelKind::None, kGrudgeDays);
-                (void)pool.set_relation(sr->id, aliveNpc, kRelHostile, RelKind::None, kGrudgeDays);
+                (void)pool.set_relation(aliveNpc, sr->id, kHostileRelation, RelKind::None, kGrudgeDays);
+                (void)pool.set_relation(sr->id, aliveNpc, kHostileRelation, RelKind::None, kGrudgeDays);
             }
             const Offence* srcOff = reg.try_get<const Offence>(source);
             const bool retaliatory = srcOff != nullptr && srcOff->who == target &&

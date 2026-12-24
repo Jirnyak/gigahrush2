@@ -158,7 +158,7 @@ def main():
                  "    return f < kFactionCount ? kText[f] : \"?\";\n"
                  "}\n"
                  "\n")
-    w.append("// граница включительна: строка диких — ровно −50, строгое < оставило бы ноль враждебных пар\n"
+    w.append("// граница включительна: ровно порог — уже враг\n"
              "inline constexpr std::int8_t kHostileRelation = -50;\n"
              "\n"
              "inline constexpr std::uint16_t kFactionDreadE3[kFactionCount] = {\n")

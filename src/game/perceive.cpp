@@ -122,14 +122,16 @@ void collect_witness_deeds(const Registry& reg, const NpcPool& pool, const Event
         if (verb >= kVerbCount || (kVerbRelDelta[verb] == 0 && f.value == 0))
             continue;
         const Entity who = bus.deed_actor(seq);
-        if (who == entt::null || !reg.valid(who) || !reg.all_of<NpcRef>(who)) continue;
+        if (who == entt::null || !reg.valid(who)) continue;
+        const MobDef* const row = body_sheet(reg, pool, who).row;
+        if (row == nullptr) continue;
         const Transform* tr = reg.try_get<const Transform>(who);
         if (tr == nullptr || tr->layer != layer) continue;
         constexpr std::uint32_t kDim = static_cast<std::uint32_t>(kMacroDim);
         const vec3 at{(static_cast<float>(f.cell % kDim) + 0.5f) * kCellSize,
                       (static_cast<float>((f.cell / kDim) % kDim) + 0.5f) * kCellSize,
                       (static_cast<float>(f.cell / (kDim * kDim)) + 0.5f) * kCellSize};
-        const float vis = std::max(0.0f, sense_base_of(*body_sheet(reg, pool, who).row).vis *
+        const float vis = std::max(0.0f, sense_base_of(*row).vis *
                                              body_quantity(reg, who, Quantity::Visibility, tick));
         out.push_back(WitnessDeed{seq, who, at, deed_level_db(reg, who, verb, tick), vis});
     }

@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
+#include "game/body_sheet.h"
 #include "game/brain_table.h"
 #include "game/combat.h"
 #include "game/effect.h"
@@ -16,10 +18,6 @@
 #include "world/world.h"
 
 namespace giga::game {
-
-static_assert(kVerbRelDelta[kVerbKill] == kKillRelationDelta,
-              "цена глагола «убить» (verbs.csv) обязана равняться прежней "
-              "kKillRelationDelta — поведение матрицы сохранено по выводу");
 
 void witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
                   EventBus& bus, FloorRooms& rooms, Chronicle& chron,
@@ -68,15 +66,15 @@ void witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         const int dz = static_cast<int>(ev.cell / (kDim * kDim));
 
         if (actor == entt::null || !reg.valid(actor)) continue;
-        if (!reg.all_of<NpcRef>(actor)) continue;
         if (const auto* actorTr = reg.try_get<const Transform>(actor);
             actorTr != nullptr && actorTr->layer != layer)
             continue;
-        const NpcRef& actorRef = reg.get<const NpcRef>(actor);
-        const NpcId actorId = actorRef.id;
-        const NpcHandle actorHandle = npc_handle(actorId, actorRef.gen);
-        if (!pool.handle_owns_row(actorHandle)) continue;
-        const std::uint8_t rowA = static_cast<std::uint8_t>(pool.faction(actorId));
+        const NpcRef* const ref = reg.try_get<const NpcRef>(actor);
+        const NpcHandle actorHandle = ref != nullptr ? npc_handle(ref->id, ref->gen) : kInvalidHandle;
+        if (ref != nullptr && !pool.handle_owns_row(actorHandle)) continue;
+        const BodySheetView sheet = body_sheet(std::as_const(reg), pool, actor);
+        if (sheet.row == nullptr) continue;
+        const std::uint8_t rowA = sheet.side.row;
 
         const NpcHandle victimHandle = record_of(ev.what.object);
         const bool recorded = victimHandle != kInvalidHandle && pool.handle_owns_row(victimHandle);

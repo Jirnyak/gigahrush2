@@ -146,7 +146,6 @@ struct NpcBlockFree {
     void operator()(void* p) const { std::free(p); }
 };
 
-inline constexpr std::int16_t kRelHostile     =  -64;
 inline constexpr std::int16_t kRelFriendly    =   64;
 
 enum NpcFlag : std::uint8_t {
