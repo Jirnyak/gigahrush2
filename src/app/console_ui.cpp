@@ -64,7 +64,7 @@ int ConsoleInputCallback(ImGuiInputTextCallbackData* data) {
         data->DeleteChars(ws, data->BufTextLen - ws);
         data->InsertChars(ws, lcp);
         data->CursorPos = data->BufTextLen;
-        if (count == 1 && lcp[0] != '\0') {
+        if (count == 1 && lcpLen > 0 && lcp[lcpLen - 1] != ':') {
             data->InsertChars(data->BufTextLen, " ");
             data->CursorPos = data->BufTextLen;
         }

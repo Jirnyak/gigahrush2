@@ -264,12 +264,6 @@ bool prop_shot(Registry& reg, Entity prop, const vec3& p, const vec3& at, EventB
     return true;
 }
 
-void prop_make_dynamic(Registry& reg, Entity prop, EventBus& bus) {
-    if (!reg.valid(prop) || !reg.all_of<Transform, PropFallMode>(prop)) return;
-    const vec3 pos = reg.get<Transform>(prop).pos;
-    detach_single_prop(reg, prop, reg.get<PropFallMode>(prop), vec3{}, pos, bus, nullptr);
-}
-
 std::uint32_t anchor_validate_step(Registry& reg, World& world,
                                    LayerId layer, EventBus& bus,
                                    const std::vector<std::uint32_t>& dirtyCells,

@@ -10,11 +10,9 @@
 #include "app/craft_ui.h"
 #include "core/math.h"
 #include "ecs/registry.h"
-#include "game/geom_writer.h"
 #include "game/interact_table.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
-#include "world/destruct.h"
 #include "world/level_stack.h"
 
 struct SDL_Window;
@@ -50,13 +48,6 @@ class ImGuiLayer;
 
 namespace giga::app {
 
-struct CarveTiming;
-class LightBridgeState;
-
-struct ConsoleShellState {
-    CarveResult paintDetach{};
-};
-
 struct ConsoleShellCtx {
     Registry& reg;
     game::NpcPool& pool;
@@ -73,8 +64,6 @@ struct ConsoleShellCtx {
     game::Focus& focus;
     std::vector<game::Deed>& deeds;
 
-    LightBridgeState& lightBridge;
-
     gpu::ImGuiLayer& hud;
 
     UiShell& shell;
@@ -87,7 +76,6 @@ struct ConsoleShellCtx {
     game::KeybindTable& binds;
     int& rebindCapture;
 
-    CarveScratch& carveScratch;
     game::CarveProposalQueue& carves;
 
     Entity& player;
@@ -141,9 +129,6 @@ struct ConsoleShellCtx {
 
     void* cbUser = nullptr;
     void (*saveBinds)(void*) = nullptr;
-    std::uint32_t (*onGeomChanged)(void*, game::GeomWriter, LayerId,
-                                   const std::vector<std::uint32_t>&,
-                                   std::uint32_t, CarveTiming*) = nullptr;
 };
 
 void register_shell_commands(game::Console& console);
@@ -152,13 +137,13 @@ void refresh_console_ctx(ConsoleShellCtx& ctx);
 
 void exec_shell_command(ConsoleShellCtx& ctx, const char* line);
 
-void step_focus_pick(ConsoleShellState& st, ConsoleShellCtx& ctx);
+void step_focus_pick(ConsoleShellCtx& ctx);
 
 void poll_sdl_events(ConsoleShellCtx& ctx);
 
 void step_exec_and_console_requests(ConsoleShellCtx& ctx);
 
-void step_console_paint_and_carve(ConsoleShellState& st, ConsoleShellCtx& ctx);
+void step_console_carve(ConsoleShellCtx& ctx);
 
 void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx);
 

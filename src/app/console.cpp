@@ -2,48 +2,32 @@
 
 #include <algorithm>
 #include <cinttypes>
-#include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
+#include "app/console_put.h"
 #include "ecs/components.h"
 #include "game/combat.h"
 #include "game/effect.h"
 #include "game/encumbrance.h"
 #include "game/needs_step.h"
-#include "game/faction.h"
-#include "game/floor_stream.h"
-#include "game/population.h"
 #include "game/save.h"
-#include "game/embody.h"
-#include "game/floor_crates.h"
-#include "game/floor_kind.h"
 #include "game/condition.h"
 #include "game/look.h"
-#include "game/loot.h"
-#include "game/mob_spawn.h"
-#include "game/mob_table.h"
 #include "game/npc_pool.h"
 #include "game/body_frame.h"
 #include "game/body_pose.h"
 #include "game/body_sheet.h"
-#include "game/prop_system.h"
-#include "game/prop_table.h"
 #include "game/rpg.h"
 #include "game/wear.h"
 #include "game/xp.h"
 #include "sim/camera.h"
 #include "sim/physics.h"
 #include "sim/rigid.h"
-#include "core/rng.h"
 #include "core/text.h"
 #include "core/wrap.h"
-#include "world/anchor.h"
-#include "world/los.h"
-#include "world/surface.h"
-#include "world/materials.h"
 #include "world/types.h"
 
 namespace giga::game {
@@ -53,22 +37,6 @@ namespace {
 void put(char* out, std::size_t cap, const char* msg) {
     if (!out || cap == 0) return;
     std::snprintf(out, cap, "%s", msg);
-}
-
-bool parse_i32(const char* s, int& out) {
-    if (!s || !*s) return false;
-    char* end = nullptr;
-    const long long v = std::strtoll(s, &end, 10);
-    if (end == s || (end && *end) || v < INT_MIN || v > INT_MAX) return false;
-    out = static_cast<int>(v);
-    return true;
-}
-
-MobKind mob_kind_from_token(const char* token) {
-    if (!token || !*token) return MobKind::Count;
-    for (std::size_t i = 0; i < kMobKindCount; ++i)
-        if (text_eq(token, kMobTokens[i])) return static_cast<MobKind>(i);
-    return MobKind::Count;
 }
 
 }
@@ -169,74 +137,6 @@ bool cmd_help(ConsoleContext&, int, const char* const*, char* out,
               std::size_t cap) {
     put(out, cap, "commands are listed below — <> required, [] optional");
     return true;
-}
-
-bool cmd_spawn(ConsoleContext& ctx, int argc, const char* const* argv,
-               char* out, std::size_t cap) {
-    if (argc < 2) {
-        put(out, cap, "usage: spawn <mob> [count] — Tab lists mob tokens");
-        return false;
-    }
-    if (!ctx.ecs || ctx.player == entt::null || !ctx.ecs->valid(ctx.player)) {
-        put(out, cap, "spawn: no live player to spawn beside");
-        return false;
-    }
-    const MobKind kind = mob_kind_from_token(argv[1]);
-    if (kind == MobKind::Count) {
-        if (out && cap)
-            std::snprintf(out, cap, "spawn: unknown mob '%s' — Tab lists tokens",
-                          argv[1]);
-        return false;
-    }
-    if (has_flag(mob_def(kind).aiFlags, AiFlag::Recorded)) {
-        if (out && cap)
-            std::snprintf(out, cap, "spawn: %s рождается только из записи — npc <фракция>", argv[1]);
-        return false;
-    }
-    long count = argc >= 3 ? std::strtol(argv[2], nullptr, 10) : 1;
-    if (count < 1) count = 1;
-    // one command must not detonate the frame
-    if (count > 64) count = 64;
-    const auto& tr = ctx.ecs->get<Transform>(ctx.player);
-    const GravityFrame gf = ctx.stack != nullptr && ctx.stack->valid(tr.layer)
-                                ? steer_frame_of(&ctx.stack->layer(tr.layer).gravity())
-                                : GravityFrame{};
-    const int at[3] = {static_cast<int>(tr.pos.x / kCellSize),
-                       static_cast<int>(tr.pos.y / kCellSize),
-                       static_cast<int>(tr.pos.z / kCellSize)};
-    if (ctx.streamer == nullptr || ctx.floors == nullptr || ctx.stack == nullptr ||
-        !ctx.stack->valid(tr.layer)) {
-        put(out, cap, "spawn: no live floor");
-        return false;
-    }
-    SpawnPoint ring[64];
-    for (long i = 0; i < count; ++i) {
-        int c[3] = {at[0], at[1], at[2]};
-        c[gf.tanA] += 2 + static_cast<int>(i % 2);
-        c[gf.tanB] += static_cast<int>(i % 5) - 2;
-        int a[3] = {kSubDim / 2, kSubDim / 2, kSubDim / 2};
-        a[gf.axis] = gf.upSign > 0 ? 0 : kSubDim - 1;
-        ring[i] = SpawnPoint{place_of(c[0], c[1], c[2], a[0], a[1], a[2]),
-                             static_cast<std::uint16_t>(kind), SpawnWho::MobRow};
-    }
-    const std::uint32_t spawned = ctx.streamer->embody_live(
-        *ctx.floors, *ctx.ecs, ctx.stack->layer(tr.layer), ctx.currentFloor, ring,
-        static_cast<std::uint32_t>(count), ctx.tick);
-    if (out && cap)
-        std::snprintf(out, cap, "spawned %u x %s (%s)", spawned, mob_token(kind),
-                      mob_name(kind));
-    return spawned > 0;
-}
-
-std::uint32_t complete_spawn(const ConsoleContext&, int argIndex,
-                             const char* prefix, const char** out,
-                             std::uint32_t cap) {
-    if (argIndex != 1) return 0;
-    std::uint32_t n = 0;
-    for (std::size_t i = 0; i < kMobKindCount && n < cap; ++i)
-        if (!has_flag(kMobTable[i].aiFlags, AiFlag::Recorded) && text_starts(kMobTokens[i], prefix))
-            out[n++] = kMobTokens[i];
-    return n;
 }
 
 bool cmd_god(ConsoleContext& ctx, int, const char* const*, char* out,
@@ -424,44 +324,6 @@ bool cmd_carve(ConsoleContext& ctx, int argc, const char* const* argv,
     ctx.carveEnergy = energy;
     if (out && cap)
         std::snprintf(out, cap, "carve: %.0f J — next tick", static_cast<double>(energy));
-    return true;
-}
-
-bool cmd_sphere(ConsoleContext& ctx, int argc, const char* const* argv,
-                char* out, std::size_t cap) {
-    if (argc < 2) {
-        if (out && cap)
-            std::snprintf(out, cap,
-                          "sphere <material> [radius_m] — names are "
-                          "data/materials.csv rows (water, air, neon_tube, "
-                          "...); air = шар воздуха тем же законом");
-        return false;
-    }
-    const CellType mat = material_id_by_name(argv[1]);
-    if (mat >= kMatCount) {
-        if (out && cap)
-            std::snprintf(out, cap, "sphere: unknown material '%s' "
-                          "(names are data/materials.csv rows)", argv[1]);
-        return false;
-    }
-    float radius = 0.6f;
-    if (argc >= 3) {
-        char* end = nullptr;
-        radius = std::strtof(argv[2], &end);
-        if (end == argv[2] || (end && *end) || !(radius > 0.0f)) {
-            if (out && cap)
-                std::snprintf(out, cap, "sphere: '%s' is not a radius (metres)",
-                              argv[2]);
-            return false;
-        }
-    }
-    // кисть, а не заливка этажа
-    if (radius > 2.0f) radius = 2.0f;
-    ctx.paintRadius = radius;
-    ctx.paintMat = mat;
-    if (out && cap)
-        std::snprintf(out, cap, "sphere: %s r=%.2f m — next tick", argv[1],
-                      radius);
     return true;
 }
 
@@ -673,281 +535,6 @@ std::uint32_t complete_item(const ConsoleContext&, int argIndex, const char* pre
     return n;
 }
 
-bool cmd_give(ConsoleContext& ctx, int argc, const char* const* argv,
-              char* out, std::size_t cap) {
-    NpcId id{};
-    if (!equip_ctx(ctx, "give", out, cap, &id)) return false;
-    ItemId item = kInvalidItem;
-    long count = 1;
-    if (!item_args("give", argc, argv, out, cap, &item, &count)) return false;
-    Inventory& inv = ctx.pool->inventory(id);
-    const std::uint16_t rest =
-        inventory_give(inv, item, static_cast<std::uint16_t>(count));
-    if (out && cap)
-        std::snprintf(out, cap, "given: %s x%ld%s", item_name(item),
-                      count - rest, rest ? " (pack full, remainder dropped)" : "");
-    return rest < count;
-}
-
-vec3 mesh_half(const PropMesh& m, const quat& q) {
-    const vec3 ex = quat_rotate(q, vec3{1.0f, 0.0f, 0.0f});
-    const vec3 ey = quat_rotate(q, vec3{0.0f, 1.0f, 0.0f});
-    const vec3 ez = quat_rotate(q, vec3{0.0f, 0.0f, 1.0f});
-    const vec3 h{0.5f * m.scale.x, 0.5f * m.scale.y, 0.5f * m.scale.z};
-    return vec3{std::fabs(ex.x) * h.x + std::fabs(ey.x) * h.y + std::fabs(ez.x) * h.z,
-                std::fabs(ex.y) * h.x + std::fabs(ey.y) * h.y + std::fabs(ez.y) * h.z,
-                std::fabs(ex.z) * h.x + std::fabs(ey.z) * h.y + std::fabs(ez.z) * h.z};
-}
-
-bool mesh_overlaps_other(const Registry& reg, Entity e) {
-    const Transform& tr = reg.get<const Transform>(e);
-    const vec3 half = mesh_half(reg.get<const PropMesh>(e), tr.q);
-    for (const auto [other, om, otr] : reg.view<const PropMesh, const Transform>().each()) {
-        if (other == e || otr.layer != tr.layer) continue;
-        const vec3 oh = mesh_half(om, otr.q);
-        if (std::fabs(wrap_delta_f(tr.pos.x, otr.pos.x, kWorldExtent)) < half.x + oh.x &&
-            std::fabs(wrap_delta_f(tr.pos.y, otr.pos.y, kWorldExtent)) < half.y + oh.y &&
-            std::fabs(wrap_delta_f(tr.pos.z, otr.pos.z, kWorldExtent)) < half.z + oh.z)
-            return true;
-    }
-    return false;
-}
-
-Entity console_put_at(Registry& reg, const World& world, LayerId layer, int cx, int cy,
-                      int cz, std::uint8_t face, std::uint8_t su, std::uint8_t sv,
-                      const quat& at, PropId id) {
-    if (!prop_valid(id) || face >= 6 || !std::isfinite(at.x) || !std::isfinite(at.y) ||
-        !std::isfinite(at.z) || !std::isfinite(at.w))
-        return entt::null;
-    const SurfaceFace sf = surface_column_at(world.grid(), cx, cy, cz, face, su, sv);
-    if (sf.columns == 0) return entt::null;
-    const int axis = anchor_face_axis(face);
-    const int dir = anchor_face_dir(face);
-    const PropDef& d = prop_def(id);
-    const float hx0 = 0.5f * static_cast<float>(d.sizeXMm) * 0.001f;
-    const float hy0 = 0.5f * static_cast<float>(d.sizeYMm) * 0.001f;
-    const float hz0 = 0.5f * static_cast<float>(d.sizeZMm) * 0.001f;
-    const quat q = quat_normalize(at);
-    const vec3 ex = quat_rotate(q, vec3{1.0f, 0.0f, 0.0f});
-    const vec3 ey = quat_rotate(q, vec3{0.0f, 1.0f, 0.0f});
-    const vec3 ez = quat_rotate(q, vec3{0.0f, 0.0f, 1.0f});
-    const vec3 half{std::fabs(ex.x) * hx0 + std::fabs(ey.x) * hy0 + std::fabs(ez.x) * hz0,
-                    std::fabs(ex.y) * hx0 + std::fabs(ey.y) * hy0 + std::fabs(ez.y) * hz0,
-                    std::fabs(ex.z) * hx0 + std::fabs(ey.z) * hy0 + std::fabs(ez.z) * hz0};
-    const float alongN = vec_axis(half, axis);
-    const int sup[3] = {cx, cy, cz};
-    const GravityFrame t = axis_frame(axis, 1, false);
-    vec3 pos{(static_cast<float>(cx) + 0.5f) * kCellSize,
-             (static_cast<float>(cy) + 0.5f) * kCellSize,
-             (static_cast<float>(cz) + 0.5f) * kCellSize};
-    vec_axis(pos, t.tanA) = static_cast<float>(sup[t.tanA]) * kCellSize +
-                            (static_cast<float>(su) + 0.5f) * kVoxelSize;
-    vec_axis(pos, t.tanB) = static_cast<float>(sup[t.tanB]) * kCellSize +
-                            (static_cast<float>(sv) + 0.5f) * kVoxelSize;
-    constexpr float kPlaceGapM = 0.01f;
-    const int edge = dir > 0 ? sf.layer + 1 : sf.layer;
-    vec_axis(pos, axis) = static_cast<float>(sup[axis]) * kCellSize +
-                          static_cast<float>(edge) * kVoxelSize +
-                          static_cast<float>(dir) * (alongN + kPlaceGapM);
-    // кожа в два зазора: вещь заподлицо со стеной законна, вещь в стене — отказ
-    constexpr float kFootSkinM = 2.0f * kPlaceGapM;
-    const vec3 probe{half.x > kFootSkinM ? half.x - kFootSkinM : half.x,
-                     half.y > kFootSkinM ? half.y - kFootSkinM : half.y,
-                     half.z > kFootSkinM ? half.z - kFootSkinM : half.z};
-    if (aabb_overlaps_solid(world, pos, probe)) return entt::null;
-    const SubVoxelAnchor anchor = anchor_from_surface(sf);
-    if (!anchor_alive(world, anchor)) return entt::null;
-    return put_prop(reg, layer, id, anchor, pos, q);
-}
-
-quat orient_on_face(std::uint8_t face, float spin) {
-    if (face >= 6 || !std::isfinite(spin)) return quat{};
-    const int axis = anchor_face_axis(face);
-    const float dir = static_cast<float>(anchor_face_dir(face));
-    quat tilt{};
-    constexpr float kHalfPi = 1.5707963267948966f;
-    if (axis == 2) {
-        if (dir < 0.0f) tilt = quat{1.0f, 0.0f, 0.0f, 0.0f};
-    } else {
-        const float a = (axis == 0 ? dir : -dir) * kHalfPi * 0.5f;
-        tilt = axis == 0 ? quat{0.0f, std::sin(a), 0.0f, std::cos(a)}
-                         : quat{std::sin(a), 0.0f, 0.0f, std::cos(a)};
-    }
-    return quat_mul(tilt, quat_about_z(spin));
-}
-
-Entity place_ahead(ConsoleContext& ctx, PropId id, const char* who, char* out,
-                   std::size_t cap, vec3* placed) {
-    if (!ctx.ecs || !ctx.stack || ctx.player == entt::null ||
-        !ctx.ecs->valid(ctx.player) || !ctx.ecs->all_of<Transform>(ctx.player)) {
-        if (out && cap) std::snprintf(out, cap, "%s: no embodied player", who);
-        return entt::null;
-    }
-    const Transform& tr = ctx.ecs->get<Transform>(ctx.player);
-    if (!ctx.stack->valid(tr.layer)) {
-        if (out && cap) std::snprintf(out, cap, "%s: player layer not loaded", who);
-        return entt::null;
-    }
-    const World& w = ctx.stack->layer(tr.layer);
-    const GravityFrame gf = steer_frame_of(&w.gravity());
-    const std::uint8_t face = anchor_face_pack(gf.axis, gf.upSign);
-    const vec3 fwd = carrier_frame(*ctx.ecs, ctx.player, gf).fwd;
-    const float look[3] = {fwd.x, fwd.y, fwd.z};
-    const float from[3] = {tr.pos.x, tr.pos.y, tr.pos.z};
-    float side[3] = {0.0f, 0.0f, 0.0f};
-    side[gf.tanA] = look[gf.tanB];
-    side[gf.tanB] = -look[gf.tanA];
-    // ближнее к «2 м прямо» первым: вещь должна встать в досягаемости взаимодействия и в кадре
-    constexpr float kAheadM[] = {2.0f, 2.5f, 1.5f, 3.0f, 3.5f};
-    constexpr int kSideSteps[] = {0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5};
-    constexpr float kSideStepM = 2.0f * kVoxelSize;
-    constexpr float kQuarterTurn = 1.5707963267948966f;
-    constexpr int kDownCells = 8;
-    for (const float d : kAheadM)
-    for (const int k : kSideSteps)
-    for (const float spin : {0.0f, kQuarterTurn}) {
-        float spot[3];
-        for (int a = 0; a < 3; ++a)
-            spot[a] = from[a] + look[a] * d + side[a] * kSideStepM * static_cast<float>(k);
-        SubRayHit wall;
-        if (sub_march(w.grid(), tr.pos, vec3{spot[0], spot[1], spot[2]}, wall)) continue;
-        int vox[3];
-        for (int a = 0; a < 3; ++a)
-            vox[a] = static_cast<int>(std::floor(spot[a] / kVoxelSize));
-        const auto su = static_cast<std::uint8_t>(wrapi(vox[gf.tanA], kSubDim));
-        const auto sv = static_cast<std::uint8_t>(wrapi(vox[gf.tanB], kSubDim));
-        const quat q = orient_on_face(face, spin);
-        int sup[3];
-        for (int a = 0; a < 3; ++a)
-            sup[a] = static_cast<int>(std::floor(static_cast<float>(vox[a]) /
-                                                 static_cast<float>(kSubDim)));
-        for (int down = 0; down < kDownCells; ++down) {
-            const Entity e = console_put_at(*ctx.ecs, w, tr.layer, sup[0], sup[1], sup[2],
-                                            face, su, sv, q, id);
-            if (e != entt::null) {
-                if (mesh_overlaps_other(*ctx.ecs, e)) {
-                    ctx.ecs->destroy(e);
-                    break;
-                }
-                ctx.propsChanged = true;
-                *placed = ctx.ecs->get<Transform>(e).pos;
-                return e;
-            }
-            sup[gf.axis] -= gf.upSign;
-        }
-    }
-    if (out && cap)
-        std::snprintf(out, cap,
-                      "%s: нет места перед камерой (1.5–3.5 м: нет открытого пола, "
-                      "габарит в стене или место занято) — повернись или отойди",
-                      who);
-    return entt::null;
-}
-
-std::uint32_t complete_prop(const ConsoleContext&, int argIndex, const char* prefix,
-                            const char** out, std::uint32_t cap) {
-    if (argIndex != 1) return 0;
-    std::uint32_t n = 0;
-    for (std::size_t i = 0; i < kPropCount && n < cap; ++i)
-        if (text_starts(kPropIds[i], prefix)) out[n++] = kPropIds[i];
-    return n;
-}
-
-bool cmd_prop(ConsoleContext& ctx, int argc, const char* const* argv,
-              char* out, std::size_t cap) {
-    if (argc < 2) {
-        put(out, cap, "usage: prop <prop id|row#> (data/props.csv) — Tab lists ids");
-        return false;
-    }
-    PropId id = prop_id_by_string(argv[1]);
-    if (!prop_valid(id)) {
-        char* end = nullptr;
-        const long v = std::strtol(argv[1], &end, 10);
-        if (end != argv[1] && end && !*end && v >= 0 &&
-            v < static_cast<long>(kPropCount))
-            id = static_cast<PropId>(v);
-    }
-    if (!prop_valid(id)) {
-        if (out && cap)
-            std::snprintf(out, cap, "prop: unknown prop '%s' — Tab lists ids", argv[1]);
-        return false;
-    }
-    vec3 at{};
-    const Entity e = place_ahead(ctx, id, "prop", out, cap, &at);
-    if (e == entt::null) return false;
-    const PropDef& d = prop_def(id);
-    const InteractId iid = interact_id_by_string(prop_id_str(id));
-    if (interact_valid(iid)) attach_prop_interact(*ctx.ecs, e, iid);
-    if (static_cast<PropFallMode>(d.fallMode) == PropFallMode::RagdollRoll &&
-        ctx.bus != nullptr)
-        prop_make_dynamic(*ctx.ecs, e, *ctx.bus);
-    if (out && cap)
-        std::snprintf(out, cap, "prop: %s at (%.1f, %.1f, %.1f)%s%s",
-                      prop_id_str(id), static_cast<double>(at.x),
-                      static_cast<double>(at.y), static_cast<double>(at.z),
-                      interact_valid(iid) ? " [навес]" : "",
-                      prop_blast_mps(d) > 0.0f
-                          ? " [CHARGE]"
-                          : (prop_has_filling(d) ? " [VESSEL]" : ""));
-    return true;
-}
-
-std::uint32_t complete_crate(const ConsoleContext&, int argIndex, const char* prefix,
-                             const char** out, std::uint32_t cap) {
-    if (argIndex != 1) return 0;
-    std::uint32_t n = 0;
-    for (std::size_t i = 0; i < kContainerKindCount && n < cap; ++i)
-        if (text_starts(kContainerDefs[i].id, prefix)) out[n++] = kContainerDefs[i].id;
-    return n;
-}
-
-bool cmd_crate(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
-               std::size_t cap) {
-    std::size_t kind = kContainerKindCount;
-    for (std::size_t i = 0; argc >= 2 && i < kContainerKindCount; ++i)
-        if (text_eq(argv[1], kContainerDefs[i].id)) kind = i;
-    if (kind == kContainerKindCount) {
-        put(out, cap, "usage: crate <kind> (data/containers.csv) — Tab lists kinds");
-        return false;
-    }
-    vec3 at{};
-    const Entity e = place_ahead(ctx, PropId::SupplyCrate, "crate", out, cap, &at);
-    if (e == entt::null) return false;
-    (void)attach_crate(*ctx.ecs, e, static_cast<ContainerKind>(kind));
-    if (out && cap)
-        std::snprintf(out, cap, "crate: %s at (%.1f, %.1f, %.1f)",
-                      kContainerDefs[kind].title, static_cast<double>(at.x),
-                      static_cast<double>(at.y), static_cast<double>(at.z));
-    return true;
-}
-
-bool cmd_drop(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
-              std::size_t cap) {
-    if (!ctx.ecs || ctx.player == entt::null || !ctx.ecs->valid(ctx.player) ||
-        !ctx.ecs->all_of<Transform>(ctx.player)) {
-        put(out, cap, "drop: no embodied player");
-        return false;
-    }
-    ItemId item = kInvalidItem;
-    long count = 1;
-    if (!item_args("drop", argc, argv, out, cap, &item, &count)) return false;
-    const Transform& tr = ctx.ecs->get<Transform>(ctx.player);
-    const GravityFrame gf = ctx.stack != nullptr && ctx.stack->valid(tr.layer)
-                                ? steer_frame_of(&ctx.stack->layer(tr.layer).gravity())
-                                : GravityFrame{};
-    const vec3 fwd = carrier_frame(*ctx.ecs, ctx.player, gf).fwd;
-    const vec3 at{wrapf(tr.pos.x + fwd.x * 1.5f, kWorldExtent),
-                  wrapf(tr.pos.y + fwd.y * 1.5f, kWorldExtent),
-                  wrapf(tr.pos.z + fwd.z * 1.5f, kWorldExtent)};
-    const Entity e = spawn_pickup(*ctx.ecs, tr.layer, BodyState{.pos = at}, item,
-                                  static_cast<std::uint16_t>(count));
-    if (out && cap)
-        std::snprintf(out, cap, "drop: %s x%ld at (%.1f, %.1f, %.1f)", item_name(item),
-                      count, static_cast<double>(at.x), static_cast<double>(at.y),
-                      static_cast<double>(at.z));
-    return e != entt::null;
-}
-
 bool cmd_use(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
              std::size_t cap) {
     NpcId id{};
@@ -1021,68 +608,6 @@ bool cmd_gear(ConsoleContext& ctx, int, const char* const*, char* out,
                            "[%d]=%s ", i, item_name(s.item));
     }
     return true;
-}
-
-}
-
-namespace {
-
-bool has_player(const ConsoleContext& ctx) {
-    return ctx.ecs != nullptr && ctx.player != entt::null && ctx.ecs->valid(ctx.player) &&
-           ctx.ecs->all_of<Transform>(ctx.player);
-}
-
-Entity nearest_body(const ConsoleContext& ctx, const char* sel, float& dist) {
-    const Registry& reg = *ctx.ecs;
-    const Transform& me = reg.get<Transform>(ctx.player);
-    const bool anyNpc = text_eq(sel, "npc");
-    const bool anyMob = text_eq(sel, "mob");
-    const MobKind kind = anyNpc || anyMob ? MobKind::Count : mob_kind_from_token(sel);
-    if (!anyNpc && !anyMob && kind == MobKind::Count) return entt::null;
-    Entity best = entt::null;
-    float bestD2 = 0.0f;
-    auto consider = [&](Entity e, const Transform& tr) {
-        if (e == ctx.player || tr.layer != me.layer || reg.any_of<Dead, Corpse>(e)) return;
-        const vec3 d{wrap_delta_f(me.pos.x, tr.pos.x, kWorldExtent),
-                     wrap_delta_f(me.pos.y, tr.pos.y, kWorldExtent),
-                     wrap_delta_f(me.pos.z, tr.pos.z, kWorldExtent)};
-        const float d2 = dot(d, d);
-        if (best == entt::null || d2 < bestD2) {
-            best = e;
-            bestD2 = d2;
-        }
-    };
-    for (auto [e, k, tr] : reg.view<const BodyKind, const Transform>().each())
-        if (anyNpc   ? reg.all_of<NpcRef>(e)
-            : anyMob ? reg.all_of<OwnSheet>(e)
-                     : k.row == static_cast<std::uint8_t>(kind))
-            consider(e, tr);
-    dist = std::sqrt(bestD2);
-    return best;
-}
-
-void describe_body(const ConsoleContext& ctx, Entity e, char* buf, std::size_t cap) {
-    const Registry& reg = *ctx.ecs;
-    if (const NpcRef* nr = reg.try_get<const NpcRef>(e);
-        nr != nullptr && ctx.pool != nullptr && ctx.pool->valid(nr->id)) {
-        std::snprintf(buf, cap, "житель #%u (%s)", static_cast<std::uint32_t>(nr->id),
-                      faction_name(ctx.pool->faction(nr->id)));
-    } else if (const BodyKind* k = reg.try_get<const BodyKind>(e)) {
-        std::snprintf(buf, cap, "%s", mob_token(static_cast<MobKind>(k->row)));
-    } else {
-        std::snprintf(buf, cap, "тело");
-    }
-}
-
-std::uint32_t complete_body(const char* prefix, const char** out,
-                            std::uint32_t cap) {
-    static const char* const kSel[] = {"self", "npc", "mob"};
-    std::uint32_t n = 0;
-    for (const char* s : kSel)
-        if (n < cap && text_starts(s, prefix)) out[n++] = s;
-    for (std::size_t i = 0; i < kMobKindCount && n < cap; ++i)
-        if (text_starts(kMobTokens[i], prefix)) out[n++] = kMobTokens[i];
-    return n;
 }
 
 bool cmd_pos(ConsoleContext& ctx, int, const char* const*, char* out, std::size_t cap) {
@@ -1200,34 +725,10 @@ bool cmd_goto(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     }
     PlacedCell placed{};
     if (target != entt::null) {
-        const vec3 at = reg.get<Transform>(target).pos;
-        const GravityFrame gf = steer_frame_of(&w.gravity());
-        struct Side {
-            int c[3];
-            float d2;
-        };
-        Side sides[4];
-        for (int k = 0; k < 4; ++k) {
-            Side& s = sides[k];
-            for (int a = 0; a < 3; ++a) s.c[a] = cell[a];
-            const int axis = k < 2 ? gf.tanA : gf.tanB;
-            s.c[axis] = wrap_macro(s.c[axis] + ((k & 1) ? -1 : 1));
-            const vec3 c = macro_cell_centre(static_cast<std::uint8_t>(s.c[0]),
-                                             static_cast<std::uint8_t>(s.c[1]),
-                                             static_cast<std::uint8_t>(s.c[2]));
-            s.d2 = wrap_dist2(c, at, kWorldExtent);
-        }
-        std::stable_sort(sides, sides + 4,
-                         [](const Side& a, const Side& b) { return a.d2 < b.d2; });
-        for (const Side& s : sides) {
-            const vec3 c = macro_cell_centre(static_cast<std::uint8_t>(s.c[0]),
-                                             static_cast<std::uint8_t>(s.c[1]),
-                                             static_cast<std::uint8_t>(s.c[2]));
-            SubRayHit wall;
-            if (sub_march(w.grid(), c, at, wall)) continue;
-            placed = place_body_at_cell(reg, w, ctx.player, static_cast<std::uint8_t>(s.c[0]),
-                                        static_cast<std::uint8_t>(s.c[1]),
-                                        static_cast<std::uint8_t>(s.c[2]), 0);
+        const BodySides sides = open_sides(w, reg.get<Transform>(target).pos);
+        for (std::uint32_t i = 0; i < sides.count; ++i) {
+            const std::uint8_t (&c)[3] = sides.cell[i];
+            placed = place_body_at_cell(reg, w, ctx.player, c[0], c[1], c[2], 0);
             if (placed.ok && placed.supported) break;
             placed.ok = false;
         }
@@ -1321,109 +822,14 @@ bool cmd_look(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
     return true;
 }
 
-bool cmd_npc(ConsoleContext& ctx, int argc, const char* const* argv, char* out,
-             std::size_t cap) {
-    if (argc < 2) {
-        put(out, cap, "usage: npc <faction> — Tab lists factions");
-        return false;
-    }
-    if (!has_player(ctx) || ctx.pool == nullptr || ctx.stack == nullptr ||
-        ctx.floors == nullptr || ctx.streamer == nullptr) {
-        put(out, cap, "npc: no live player or floor wiring");
-        return false;
-    }
-    if (!ctx.stack->valid(ctx.ecs->get<Transform>(ctx.player).layer)) {
-        put(out, cap, "npc: player layer not loaded");
-        return false;
-    }
-    std::size_t f = kFactionCount;
-    for (std::size_t i = 0; i < kFactionCount; ++i)
-        if (text_eq(argv[1], faction_token(static_cast<std::uint16_t>(i)))) f = i;
-    if (f == kFactionCount) {
-        if (out && cap) std::snprintf(out, cap, "npc: нет фракции '%s'", argv[1]);
-        return false;
-    }
-    const FloorClaimRow* claim = floor_claim(ctx.currentFloor);
-    if (claim == nullptr) {
-        put(out, cap, "npc: у этажа нет модуля");
-        return false;
-    }
-    FloorClaimRow one = *claim;
-    one.population = 1;
-    for (std::uint8_t& m : one.mix) m = 0;
-    one.mix[f < kSocietyCount ? f : 0] = 1;
-    NpcPool& pool = *ctx.pool;
-    const NpcId id = seed_floor(
-        pool, one, static_cast<std::uint32_t>(ctx.tick) * 0x9e3779b9u ^ 0x6e7063u);
-    if (id == kInvalidNpc) {
-        put(out, cap, "npc: пул записей полон");
-        return false;
-    }
-    if (f >= kSocietyCount) pool.set_faction(id, static_cast<std::uint16_t>(f));
-
-    Registry& reg = *ctx.ecs;
-    const Transform& me = reg.get<Transform>(ctx.player);
-    const LayerId layer = me.layer;
-    const GravityFrame gf = steer_frame_of(&ctx.stack->layer(layer).gravity());
-    const vec3 fwd = carrier_frame(reg, ctx.player, gf).fwd;
-    std::uint8_t cx = 0, cy = 0, cz = 0;
-    macro_cell_of(me.pos + fwd * kCellSize, cx, cy, cz);
-    pool.cx(id) = cx;
-    pool.cy(id) = cy;
-    pool.cz(id) = cz;
-    const Entity e = embody(reg, pool, id, layer);
-    const PlacedCell placed =
-        e != entt::null ? place_body_at_cell(reg, ctx.stack->layer(layer), e, cx, cy, cz, 3)
-                        : PlacedCell{};
-    if (!placed.ok) {
-        if (e != entt::null) reg.destroy(e);
-        pool.set_embodied(id, false);
-        put(out, cap, "npc: перед камерой негде стоять — запись осталась без тела");
-        return false;
-    }
-    pool.cx(id) = placed.cx;
-    pool.cy(id) = placed.cy;
-    pool.cz(id) = placed.cz;
-    ctx.streamer->add_body(*ctx.floors, ctx.currentFloor, e);
-    char who[48];
-    describe_body(ctx, e, who, sizeof who);
-    if (out && cap)
-        std::snprintf(out, cap, "npc: %s → клетка %u %u %u", who,
-                      static_cast<std::uint32_t>(placed.cx),
-                      static_cast<std::uint32_t>(placed.cy),
-                      static_cast<std::uint32_t>(placed.cz));
-    return true;
-}
-
-std::uint32_t complete_npc(const ConsoleContext&, int argIndex, const char* prefix,
-                           const char** out, std::uint32_t cap) {
-    if (argIndex != 1) return 0;
-    std::uint32_t n = 0;
-    for (std::size_t i = 0; i < kFactionCount && n < cap; ++i) {
-        const char* t = faction_token(static_cast<std::uint16_t>(i));
-        if (text_starts(t, prefix)) out[n++] = t;
-    }
-    return n;
-}
-
-std::uint32_t complete_mat_name(const ConsoleContext&, int argIndex,
-                                const char* prefix, const char** out,
-                                std::uint32_t cap) {
-    if (argIndex != 1 || !out || cap == 0) return 0;
-    std::uint32_t n = 0;
-    for (CellType i = 0; i < kMatCount && n < cap; ++i)
-        if (text_starts(kMatNames[i], prefix)) out[n++] = kMatNames[i];
-    return n;
-}
-
 }
 
 bool console_register_defaults(Console& con) {
     bool ok = true;
     ok &= con.add({"help", "help", "list every command", cmd_help, nullptr});
-    ok &= con.add({"spawn", "spawn <mob> [count]",
-                   "spawn monsters from the mob table beside the player",
-                   cmd_spawn, complete_spawn});
+    ok &= con.add({"put", kPutUsage,
+                   "place a row of props|containers|mobs|factions|materials|items",
+                   cmd_put, complete_put});
     ok &= con.add({"god", "god", "toggle player invulnerability", cmd_god,
                    nullptr});
     ok &= con.add({"noclip", "noclip", "toggle fly-through-walls", cmd_noclip,
@@ -1432,24 +838,9 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"carve", "carve <joules>",
                    "release a strike of this energy ahead of the camera",
                    cmd_carve, nullptr});
-    ok &= con.add({"sphere", "sphere <material> [radius_m]",
-                   "spawn a sphere of any materials.csv row ahead of the camera",
-                   cmd_sphere, complete_mat_name});
     ok &= con.add({"carry", "carry [toss_speed]",
                    "pick up the nearest body; carry again to toss it",
                    cmd_carry, nullptr});
-    ok &= con.add({"prop", "prop <id|row#>",
-                   "spawn a props.csv prop on the floor ahead (charge rows too)",
-                   cmd_prop, complete_prop});
-    ok &= con.add({"crate", "crate <kind>",
-                   "place a filled data/containers.csv container on the floor ahead",
-                   cmd_crate, complete_crate});
-    ok &= con.add({"give", "give <item> [count]",
-                   "spawn an item from data/items.csv into the pack",
-                   cmd_give, complete_item});
-    ok &= con.add({"drop", "drop <item> [count]",
-                   "lay an item from data/items.csv on the floor ahead",
-                   cmd_drop, complete_item});
     ok &= con.add({"use", "use <item>",
                    "use an item from the pack (same door as the inventory key)",
                    cmd_use, complete_item});
@@ -1484,9 +875,6 @@ bool console_register_defaults(Console& con) {
     ok &= con.add({"look", "look <yaw> <pitch> | look npc|mob|<mob>",
                    "turn the camera body, or aim it at the nearest live body",
                    cmd_look, complete_goto});
-    ok &= con.add({"npc", "npc <faction>",
-                   "seed one resident of a faction on this floor, a cell ahead",
-                   cmd_npc, complete_npc});
     return ok;
 }
 

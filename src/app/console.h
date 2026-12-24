@@ -3,80 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "ecs/registry.h"
-#include "game/inventory.h"
-
-namespace giga {
-class LevelStack;
-}
+#include "app/console_ctx.h"
 
 namespace giga::game {
-
-class FloorRegistry;
-class NpcPool;
-class EventBus;
-class FloorStreamer;
-struct CondView;
-
-enum class ConsoleRequest : std::uint32_t {
-    Menu,
-    Quit,
-    Hud,
-    Console,
-    Mouselook,
-    Save,
-    Load,
-    Relief,
-    Interact,
-    Throw,
-    Elevator,
-    Craft,
-    Journal,
-    Inventory,
-    Count
-};
-
-constexpr std::uint32_t request_bit(ConsoleRequest r) {
-    return 1u << static_cast<std::uint32_t>(r);
-}
-
-struct ConsoleContext {
-    const CondView* cond = nullptr;
-    Registry* ecs = nullptr;
-    NpcPool* pool = nullptr;
-    LevelStack* stack = nullptr;
-    FloorRegistry* floors = nullptr;
-    Entity player = entt::null;
-    int currentFloor = 0;
-    std::uint64_t tick = 0;
-
-    EventBus* bus = nullptr;
-
-    bool* godWanted = nullptr;
-
-    bool propsChanged = false;
-
-    float carveEnergy = 0.0f;
-
-    float paintRadius = 0.0f;
-    std::uint16_t paintMat = 0;
-
-    ItemId useItem = kInvalidItem;
-
-    int convAnswer = -1;
-
-    std::uint32_t waitTicks = 0;
-
-    std::uint32_t requestBits = 0;
-
-    FloorStreamer* streamer = nullptr;
-
-    std::uint32_t take_requests() {
-        const std::uint32_t bits = requestBits;
-        requestBits = 0;
-        return bits;
-    }
-};
 
 inline constexpr std::size_t kConsoleMaxArgs = 8;
 

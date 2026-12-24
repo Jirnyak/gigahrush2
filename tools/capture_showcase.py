@@ -57,10 +57,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # Verified console command verbs registered in src/app/console.cpp
 KNOWN_CONSOLE_VERBS = frozenset({
-    "prop",
-    "crate",
-    "give",
-    "drop",
+    "put",
     "use",
     "answer",
     "wait",
@@ -72,9 +69,6 @@ KNOWN_CONSOLE_VERBS = frozenset({
     "pos",
     "goto",
     "look",
-    "npc",
-    "spawn",
-    "sphere",
     "carve",
     "carry",
 })
@@ -133,12 +127,12 @@ SHOWCASE_MATRIX: Tuple[ShowcaseShot, ...] = (
         frames=240,
         mip_skip=0,
         exec_script=(
-            "goto 37 25 21; look -2.15 0.0; prop terminal; "
-            "look -0.95 0.0; crate weapon_crate; "
-            "goto 37 24 21; look 0.00 0.0; drop ak47 1; drop axe 1; "
-            "goto 38 24 21; look 0.00 0.0; drop crowbar 1; "
-            "goto 36 24 21; look 0.00 0.0; drop hammer 1; "
-            "give flashlight 1; equip flashlight rmb; "
+            "goto 37 25 21; look -2.15 0.0; put props:terminal ahead; "
+            "look -0.95 0.0; put containers:weapon_crate ahead; "
+            "goto 37 24 21; look 0.00 0.0; put items:ak47 ahead; put items:axe ahead; "
+            "goto 38 24 21; look 0.00 0.0; put items:crowbar ahead; "
+            "goto 36 24 21; look 0.00 0.0; put items:hammer ahead; "
+            "put items:flashlight self; equip flashlight rmb; "
             "goto 37 26 21; look -1.57 -0.22; wait 30; pos"
         ),
         inspect_focus=(
@@ -156,7 +150,7 @@ SHOWCASE_MATRIX: Tuple[ShowcaseShot, ...] = (
         frames=240,
         mip_skip=0,
         exec_script=(
-            "goto 38 48 23; give flashlight 1; equip flashlight rmb; "
+            "goto 38 48 23; put items:flashlight self; equip flashlight rmb; "
             "look -0.20 0.10; wait 40; pos"
         ),
         inspect_focus=(
@@ -203,12 +197,12 @@ SHOWCASE_MATRIX: Tuple[ShowcaseShot, ...] = (
         frames=240,
         mip_skip=0,
         exec_script=(
-            "goto 18 34 3; look -2.15 0.0; prop terminal; "
-            "look -0.95 0.0; crate weapon_crate; "
-            "goto 18 33 3; look 0.00 0.0; drop ak47 1; drop makarov 1; "
-            "goto 19 33 3; look 0.00 0.0; drop crowbar 1; drop axe 1; "
-            "goto 18 33 3; look 0.00 0.0; drop hammer 1; "
-            "give ak47 1; give ammo_762 30; give flashlight 1; "
+            "goto 18 34 3; look -2.15 0.0; put props:terminal ahead; "
+            "look -0.95 0.0; put containers:weapon_crate ahead; "
+            "goto 18 33 3; look 0.00 0.0; put items:ak47 ahead; put items:makarov ahead; "
+            "goto 19 33 3; look 0.00 0.0; put items:crowbar ahead; put items:axe ahead; "
+            "goto 18 33 3; look 0.00 0.0; put items:hammer ahead; "
+            "put items:ak47 self; put items:ammo_762 self 30; put items:flashlight self; "
             "equip ak47; equip flashlight rmb; "
             "goto 18 35 3; look -1.57 -0.24; wait 50; pos"
         ),
@@ -343,7 +337,7 @@ ALL20_HERO_MATRIX: Tuple[ShowcaseShot, ...] = (
         category="hero_all20",
         frames=240,
         mip_skip=0,
-        exec_script="goto 38 48 23; give flashlight 1; equip flashlight rmb; look -0.20 0.10; wait 40; pos",
+        exec_script="goto 38 48 23; put items:flashlight self; equip flashlight rmb; look -0.20 0.10; wait 40; pos",
         inspect_focus=(
             "Elevated town deck (z=23) overlooking cyclopean concrete/brick megastructure shaft, "
             "cantilevered galleries, red/cyan beacons, and abyss depth >40m."
@@ -655,6 +649,9 @@ def validate_shot_spec(shot: ShowcaseShot) -> List[str]:
         elif verb == "look":
             if len(parts) not in (2, 3):
                 errors.append(f"{shot.shot_id}: invalid look syntax '{cmd}'")
+        elif verb == "put":
+            if len(parts) not in (3, 4, 5, 6) or ":" not in parts[1]:
+                errors.append(f"{shot.shot_id}: invalid put syntax '{cmd}'")
         elif verb == "wait":
             if len(parts) != 2 or not parts[1].isdigit():
                 errors.append(f"{shot.shot_id}: invalid wait syntax '{cmd}'")

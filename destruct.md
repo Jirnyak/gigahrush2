@@ -109,8 +109,8 @@ E/(4π·max(d², ¼)) — `strike_power`; атомы обходятся от т�
 опоры `support_gen()`, а отвязанное конвертируется в `material_rubble_of`
 порциями кадра (`g_bigConvertBudget`).
 
-Судья ОДИН на всех писателей статики: карв (`detach_sweep`), запись
-(`detach_scan`), вход этажа и дренаж (`detach_judge_cells` / `big_judge_step`).
+Судья ОДИН на всех писателей статики: карв (`detach_sweep`), запись, вход этажа
+и дренаж (`detach_judge_cells` / `big_judge_step`).
 Опёртый регион судится в развёртке один раз — остальные сиды мержатся в
 вердикт мгновенно (`VisitedSet` c run-id).
 

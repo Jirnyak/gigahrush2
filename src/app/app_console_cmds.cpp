@@ -3,22 +3,17 @@
 #include <SDL3/SDL.h>
 #include <imgui.h>
 
-#include <algorithm>
 #include <chrono>
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 
 #include "app/app_floor_setup.h"
 #include "app/app_fmt.h"
-#include "app/app_light_bridge.h"
-#include "app/app_prof_stats.h"
 #include "app/console.h"
 #include "app/settings_ui.h"
 #include "app/ui_shell.h"
 #include "core/rng.h"
 #include "core/tick.h"
-#include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/action_table.h"
 #include "game/barter.h"
@@ -46,7 +41,6 @@
 #include "input/keybind.h"
 #include "render/conversation_ui.h"
 #include "render/imgui_layer.h"
-#include "world/material_props.h"
 #include "world/world.h"
 
 namespace giga::app {
@@ -156,17 +150,6 @@ void deed_say(ConsoleShellCtx& ctx, game::DeedRefusal r, game::VerbId v) {
                  ctx.deedNote ? ctx.deedNote : "");
 }
 
-namespace {
-
-void emit_geom_changed(ConsoleShellCtx& ctx, game::GeomWriter who, LayerId layer,
-                       const std::vector<std::uint32_t>& cells,
-                       std::uint32_t seed, CarveTiming* t = nullptr) {
-    if (ctx.onGeomChanged)
-        ctx.onGeomChanged(ctx.cbUser, who, layer, cells, seed, t);
-}
-
-}
-
 void register_shell_commands(game::Console& console) {
     if (!game::console_register_defaults(console))
         std::fprintf(stderr, "[console] duplicate default command REFUSED\n");
@@ -176,7 +159,6 @@ void refresh_console_ctx(ConsoleShellCtx& ctx) {
     ctx.consoleCtx.cond = &ctx.condView;
     ctx.consoleCtx.ecs = &ctx.reg;
     ctx.consoleCtx.pool = &ctx.pool;
-    ctx.consoleCtx.bus = &ctx.bus;
     ctx.consoleCtx.stack = &ctx.stack;
     ctx.consoleCtx.floors = &ctx.registry;
     ctx.consoleCtx.player = ctx.player;
@@ -192,7 +174,7 @@ void exec_shell_command(ConsoleShellCtx& ctx, const char* line) {
     if (ctx.showConsole && msg[0]) ctx.consoleLog.push_back(msg);
 }
 
-void step_focus_pick(ConsoleShellState& st, ConsoleShellCtx& ctx) {
+void step_focus_pick(ConsoleShellCtx& ctx) {
     if (ctx.reg.valid(ctx.player) && ctx.reg.all_of<Look>(ctx.player) &&
         ctx.activeLayer != kInvalidLayer) {
         const vec3 aimF = ctx.reg.get<const Look>(ctx.player).dir;
@@ -450,57 +432,7 @@ void step_exec_and_console_requests(ConsoleShellCtx& ctx) {
     }
 }
 
-void step_console_paint_and_carve(ConsoleShellState& st, ConsoleShellCtx& ctx) {
-    if (ctx.consoleCtx.paintRadius > 0.0f && ctx.reg.valid(ctx.player) &&
-        ctx.reg.all_of<Look>(ctx.player)) {
-        const float r = ctx.consoleCtx.paintRadius;
-        const CellType paintMat = ctx.consoleCtx.paintMat;
-        ctx.consoleCtx.paintRadius = 0.0f;
-        const vec3 ppos = ctx.reg.get<Transform>(ctx.player).pos;
-        const vec3 fwd = ctx.reg.get<const Look>(ctx.player).dir;
-        const float reach = 1.0f + r;
-        const vec3 c{ppos.x + fwd.x * reach, ppos.y + fwd.y * reach,
-                     ppos.z + fwd.z * reach};
-        World& w = ctx.stack.layer(ctx.activeLayer);
-        const float sv = kCellSize / kSubDim;
-        std::vector<std::uint32_t> painted;
-        const int bx = static_cast<int>(std::floor(c.x / sv));
-        const int by = static_cast<int>(std::floor(c.y / sv));
-        const int bz = static_cast<int>(std::floor(c.z / sv));
-        (void)write_matter_sphere(w, c, r, paintMat, kMatterBudgetUnlimited,
-                                  MatterWriteMode::Replace, painted);
-        if (material_phase(paintMat) == MatPhase::Solid && !painted.empty()) {
-            const int dcx = wrap_macro(
-                static_cast<int>(std::floor(static_cast<float>(bx) / kSubDim)));
-            const int dcy = wrap_macro(
-                static_cast<int>(std::floor(static_cast<float>(by) / kSubDim)));
-            const int dcz = wrap_macro(
-                static_cast<int>(std::floor(static_cast<float>(bz) / kSubDim)));
-            if (detach_scan(w, dcx, dcy, dcz,
-                            ((bx % kSubDim) + kSubDim) % kSubDim,
-                            ((by % kSubDim) + kSubDim) % kSubDim,
-                            ((bz % kSubDim) + kSubDim) % kSubDim,
-                            ctx.carveScratch, st.paintDetach) > 0) {
-                painted.insert(painted.end(),
-                               st.paintDetach.dirtyCells.begin(),
-                               st.paintDetach.dirtyCells.end());
-            }
-        }
-        std::sort(painted.begin(), painted.end());
-        painted.erase(std::unique(painted.begin(), painted.end()),
-                      painted.end());
-        if (!painted.empty()) {
-            emit_geom_changed(ctx, game::GeomWriter::Brush, ctx.activeLayer,
-                              painted, 0xB7054000u);
-            light_log("[paint] mat %u: %zu cells at "
-                      "(%.1f %.1f %.1f), table now %zu lamps\n",
-                      static_cast<unsigned>(paintMat), painted.size(),
-                      static_cast<double>(c.x), static_cast<double>(c.y),
-                      static_cast<double>(c.z),
-                      ctx.lightBridge.lights.table.lamps.size());
-        }
-    }
-
+void step_console_carve(ConsoleShellCtx& ctx) {
     if (ctx.consoleCtx.carveEnergy > 0.0f && ctx.reg.valid(ctx.player) &&
         ctx.reg.all_of<Look>(ctx.player)) {
         const vec3 ppos = ctx.reg.get<Transform>(ctx.player).pos;

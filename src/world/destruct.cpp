@@ -736,6 +736,22 @@ void write_matter_cell(World& w, const MaskCell& cell, CellType mat,
     dirtyCells.push_back(static_cast<std::uint32_t>(ci));
 }
 
+namespace {
+
+constexpr std::uint32_t kMatterBudgetUnlimited = 0xFFFFFFFFu;
+
+struct MatterWriteResult {
+    std::uint32_t written = 0;
+    std::uint32_t skippedShield = 0;
+    std::uint32_t skippedOccupied = 0;
+    std::uint32_t skippedBudget = 0;
+    std::uint32_t skippedInvalid = 0;
+    bool maskChanged = false;
+    bool solidChanged = false;
+};
+
+}
+
 static MatterWriteResult write_matter_point(World& w, const vec3& pos, CellType mat,
                                             int count, std::uint32_t maxAtoms,
                                             MatterWriteMode mode,
@@ -793,64 +809,6 @@ static MatterWriteResult write_matter_point(World& w, const vec3& pos, CellType 
     if (res.written > 0u && res.written < limit) {
         const int extSpan = baseSpan < 5 ? baseSpan + 1 : 5;
         sweep_shell(extSpan, (baseSpan + 1) * (baseSpan + 1), baseSpan);
-    }
-    dedup_dirty_tail(dirtyCells, dirtyStart);
-    settle_and_recount_dirty_cells(w, dirtyCells, dirtyStart);
-    return res;
-}
-
-MatterWriteResult write_matter_sphere(World& w, const vec3& centre,
-                                      float radius, CellType mat,
-                                      std::uint32_t maxAtoms,
-                                      MatterWriteMode mode,
-                                      std::vector<std::uint32_t>& dirtyCells) {
-    MatterWriteResult res;
-    if (!(radius > 0.0f) || !std::isfinite(radius) || !std::isfinite(centre.x) ||
-        !std::isfinite(centre.y) || !std::isfinite(centre.z) ||
-        mat >= kMatCount ||
-        (mode == MatterWriteMode::AirOnly && mat == kCellAir)) {
-        res.skippedInvalid = 1u;
-        return res;
-    }
-    const float inv = 1.0f / kVoxelSize;
-    const float cx = wrapf(centre.x, kWorldExtent) * inv;
-    const float cy = wrapf(centre.y, kWorldExtent) * inv;
-    const float cz = wrapf(centre.z, kWorldExtent) * inv;
-    const float r =
-        std::min(radius * inv, static_cast<float>(kSubGridDim) * 0.25f);
-    const float r2 = r * r;
-    const int lo[3] = {static_cast<int>(std::floor(cx - r)),
-                       static_cast<int>(std::floor(cy - r)),
-                       static_cast<int>(std::floor(cz - r))};
-    const int hi[3] = {static_cast<int>(std::ceil(cx + r)),
-                       static_cast<int>(std::ceil(cy + r)),
-                       static_cast<int>(std::ceil(cz + r))};
-    const std::size_t dirtyStart = dirtyCells.size();
-    for (int az = lo[2]; az <= hi[2]; ++az) {
-        const float dz = (static_cast<float>(az) + 0.5f) - cz;
-        for (int ay = lo[1]; ay <= hi[1]; ++ay) {
-            const float dy = (static_cast<float>(ay) + 0.5f) - cy;
-            for (int ax = lo[0]; ax <= hi[0]; ++ax) {
-                const float dx = (static_cast<float>(ax) + 0.5f) - cx;
-                if (dx * dx + dy * dy + dz * dz >= r2) continue;
-                if (res.written >= maxAtoms) {
-                    ++res.skippedBudget;
-                    continue;
-                }
-                const int wx = ax & kSubGridMask;
-                const int wy = ay & kSubGridMask;
-                const int wz = az & kSubGridMask;
-                const MatterAtomStatus st = write_matter_atom_impl<false>(
-                    w, wx >> 3, wy >> 3, wz >> 3, wx & 7, wy & 7, wz & 7, mat,
-                    mode, &dirtyCells, &res.maskChanged, &res.solidChanged);
-                if (st == MatterAtomStatus::Written)
-                    ++res.written;
-                else if (st == MatterAtomStatus::Shielded)
-                    ++res.skippedShield;
-                else if (st == MatterAtomStatus::Occupied)
-                    ++res.skippedOccupied;
-            }
-        }
     }
     dedup_dirty_tail(dirtyCells, dirtyStart);
     settle_and_recount_dirty_cells(w, dirtyCells, dirtyStart);
@@ -1058,26 +1016,6 @@ std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
     recount_dirty_medium(w, out.dirtyCells);
     return static_cast<std::int32_t>(out.destroyed.size() +
                                      out.detached.size());
-}
-
-std::int32_t detach_scan(World& w, int cx, int cy, int cz, int sx, int sy,
-                         int sz, CarveScratch& scratch, CarveResult& out) {
-    out.clear();
-    SubField<CellType>* mats = w.cached_sub_material();
-    const std::uint32_t key =
-        key_at(wrap_macro(cx) * kSubDim + sx, wrap_macro(cy) * kSubDim + sy,
-               wrap_macro(cz) * kSubDim + sz);
-    if (!solid_key(w.grid(), key)) return 0;
-    part_cache_reset(scratch);
-    VisitedSet vis(scratch, static_cast<std::size_t>(kDetachNodeBudget) * 2);
-    const std::uint32_t node = node_of_atom(w, mats, scratch, key);
-    if (node == 0xFFFFFFFFu) return 0;
-    if (!flood_nodes(w, mats, vis, scratch, node, /*run=*/1, nullptr))
-        return 0;
-    convert_nodes(w, mats, scratch, out);
-    finalize_dirty(out);
-    recount_dirty_medium(w, out.dirtyCells);
-    return static_cast<std::int32_t>(out.detached.size());
 }
 
 std::int32_t detach_judge_cells(World& w, const std::uint32_t* cells,

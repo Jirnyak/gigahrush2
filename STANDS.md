@@ -36,7 +36,7 @@
 
 **Запуск** (в меню — «Новая игра»: «Продолжить» поднимет старый мир и съест сценарий)
 ```bash
-./build/gigahrush2 --floor 6 --seed 1337 --prof ~/gh2-stand/q-vzyat.log --exec "wait 60; give bread 3; give makarov; give ammo_9mm 300; equip makarov lmb; npc citizens; look 3.14 0; wait 3; crate room_stash" > ~/gh2-stand/q-vzyat-out.log 2>&1
+./build/gigahrush2 --floor 6 --seed 1337 --prof ~/gh2-stand/q-vzyat.log --exec "wait 60; put items:bread self 3; put items:makarov self; put items:ammo_9mm self 300; equip makarov lmb; put factions:citizens 98 120 3; look 3.14 0; wait 3; put containers:room_stash ahead" > ~/gh2-stand/q-vzyat-out.log 2>&1
 ```
 Ящик «ТАЙНИК» встаёт прямо перед вами, житель — за спиной.
 
@@ -47,7 +47,7 @@
 3. Сумка (I): выбросить один хлеб («Выбросить 1 [G]») и стопку («Стек [Shift+G]»); поднять с пола (F).
    Выбросить надетый ствол.
 4. Убить жителя (ЛКМ), обыскать труп, взять всё. Консоль: `save`, `load` — обыскать тот же труп снова.
-5. Зайти в квартиру, где есть жители; консоль: `crate residential_closet`; взять из ящика вещь;
+5. Зайти в квартиру, где есть жители; консоль: `put containers:residential_closet ahead`; взять из ящика вещь;
    выбросить там свой хлеб и поднять его.
 6. Сумка (I): перетащить вещь в пустую ячейку и на другую вещь; патронов две стопки — перетащить
    одну на другую; перетащить надетый ствол; нажать сортировку (X) и сразу «Выбросить 1 [G]».
@@ -66,9 +66,10 @@
   после перетаскивания остаётся надетым — принять?
 
 **Лог**
-`grep -a "\[deed\]\|konsol" ~/gh2-stand/q-vzyat.log` — ждём `crate: ТАЙНИК`, `начато: взять`,
-`начато: отдать`, `отказ: взять — НЕ ДОСТАТЬ`. Цепочка запуска, `goto` и оба `crate` прогнаны без
-присмотра 2026-12-23 на сборке 22:20, все ответы `ok`; `save` и `load` сверены по разбору команды.
+`grep -a "\[deed\]\|konsol" ~/gh2-stand/q-vzyat.log` — ждём `put: containers:room_stash 1 of 1`,
+`начато: взять`, `начато: отдать`, `отказ: взять — НЕ ДОСТАТЬ`. Цепочка запуска, `goto` и оба ящика
+прогнаны без присмотра 2026-12-24 на сборке среза `put`, все ответы `ok`; `save` и `load` сверены по
+разбору команды.
 
 ---
 
@@ -82,7 +83,7 @@
 
 **Запуск** (в меню — «Новая игра»: «Продолжить» поднимет старый мир и съест сценарий)
 ```bash
-./build/gigahrush2 --floor 6 --seed 1337 --prof ~/gh2-stand/q-udar.log --exec "wait 60; give crowbar; give makarov; give ammo_9mm 60; equip crowbar lmb; npc citizens; spawn TVAR 1" > ~/gh2-stand/q-udar-out.log 2>&1
+./build/gigahrush2 --floor 6 --seed 1337 --prof ~/gh2-stand/q-udar.log --exec "wait 60; put items:crowbar self; put items:makarov self; put items:ammo_9mm self 60; equip crowbar lmb; put factions:citizens 98 120 3; put mobs:tvar 99 120 3" > ~/gh2-stand/q-udar-out.log 2>&1
 ```
 
 **Сделать**
@@ -107,7 +108,7 @@
 - Пуля живого не мотает: её толчок меньше, чем мотор гасит за один тик. Граната части почти не раскидывает.
 
 **Лог**
-`grep -a "\[konsol\]" ~/gh2-stand/q-udar.log` — ждём `equipped: Лом`, `npc: житель #1939`, `spawned 1 x tvar`.
+`grep -a "\[konsol\]" ~/gh2-stand/q-udar.log` — ждём `equipped: Лом`, `put: factions:citizens 1 of 1`, `put: mobs:tvar 1 of 1`.
 Команды прогнаны без присмотра 2026-12-23: семь из семи, отказов нет.
 
 ---
@@ -124,7 +125,7 @@
 
 **Запуск** (в меню — «Новая игра»: «Продолжить» поднимет старый мир и съест сценарий)
 ```bash
-./build/gigahrush2 --floor 6 --seed 1337 --prof ~/gh2-stand/q-zaryad.log --exec "wait 60; give bread 3; give zhelemish_raw 1; give antidep 1; give makarov 1; give ammo_9mm 30; give metal_chair 1; equip metal_chair lmb; look 3.14 0; wait 3; crate room_stash" > ~/gh2-stand/q-zaryad-out.log 2>&1
+./build/gigahrush2 --floor 6 --seed 1337 --prof ~/gh2-stand/q-zaryad.log --exec "wait 60; put items:bread self 3; put items:zhelemish_raw self 1; put items:antidep self 1; put items:makarov self 1; put items:ammo_9mm self 30; put items:metal_chair self 1; equip metal_chair lmb; look 3.14 0; wait 3; put containers:room_stash ahead" > ~/gh2-stand/q-zaryad-out.log 2>&1
 ```
 Ящик «ТАЙНИК» встаёт прямо перед вами, в левой руке — металлический стул.
 
@@ -142,9 +143,9 @@
    ящик и обратно.
 10. Надкусить хлеб; консоль: `save`, затем `load`; посмотреть на хлеб в сумке.
 11. Консоль: `equip makarov lmb`. Пустой ствол заряжается сам; расстрелять магазин и подождать.
-12. Консоль: `give uv_spotlight 1`, затем `equip uv_spotlight lmb`. Секунд через пятнадцать
+12. Консоль: `put items:uv_spotlight self 1`, затем `equip uv_spotlight lmb`. Секунд через пятнадцать
     погасить его (ЛКМ), подождать, посмотреть остаток в карточке (I), зажечь и светить до конца.
-13. Консоль: `give krona_battery 2`, затем `equip makarov rmb`. Сделать три выстрела. Нажать R,
+13. Консоль: `put items:krona_battery self 2`, затем `equip makarov rmb`. Сделать три выстрела. Нажать R,
     сразу ещё раз R, и третий раз — пока идут полоски. Когда всё полно, подержать R две секунды.
 
 **Вопрос**
@@ -170,8 +171,8 @@
 `grep -a "\[deed\]\|\[konsol\]" ~/gh2-stand/q-zaryad.log` — ждём `начато: трапеза` около 11 с у целого
 хлеба и меньше у надкушенного, `начато: лечение (2.5 с)`, `начато: пополнить`; строк `НА ХОДУ` и
 `НЕ ХОЧЕТСЯ` быть не должно.
-Команды сверены с разбором консоли (`give`, `equip`, `look`, `wait`, `crate`, `save`, `load`) и со
-строками таблиц; в игре с окном не прогонялись.
+Цепочка запуска, `put items:uv_spotlight self 1` и `equip` прогнаны без присмотра 2026-12-24 на сборке
+среза `put`, все ответы `ok`; `save` и `load` сверены с разбором консоли.
 
 ---
 
@@ -221,7 +222,7 @@
 
 **Запуск** (в меню — «Новая игра»: «Продолжить» поднимет старый мир и съест сценарий)
 ```bash
-./build/gigahrush2 --floor 6 --seed 1337 --prof ~/gh2-stand/q-rol.log --exec "wait 60; god; give seam_heart_clamp; give antibiotic 3; give makarov; give ammo_9mm 60; equip makarov lmb; spawn TVAR 3" > ~/gh2-stand/q-rol-out.log 2>&1
+./build/gigahrush2 --floor 6 --seed 1337 --prof ~/gh2-stand/q-rol.log --exec "wait 60; god; put items:seam_heart_clamp self; put items:antibiotic self 3; put items:makarov self; put items:ammo_9mm self 60; equip makarov lmb; put mobs:tvar 100 120 3 3" > ~/gh2-stand/q-rol-out.log 2>&1
 ```
 
 **Сделать**
@@ -230,8 +231,8 @@
 2. Консоль: `perk siren_evader_1`, затем `equip seam_heart_clamp` и `god` (снова уязвимы).
 3. Сумка (I): съесть антибиотик, подождать, пока здоровье дойдёт до потолка.
 4. Консоль: `unequip pelvis`. Подождать секунд десять.
-5. Консоль: `spawn SBORKA 1`, дать ударить себя пару раз; съесть второй антибиотик.
-6. Консоль: `god`, `npc cultists`, `spawn SBORKA 8`. Стоя рядом с культистом, перебить Сборок. Бессмертие
+5. Консоль: `put mobs:sborka ahead 1`, дать ударить себя пару раз; съесть второй антибиотик.
+6. Консоль: `god`, `put factions:cultists ahead`, `put mobs:sborka ahead 8`. Стоя рядом с культистом, перебить Сборок. Бессмертие
    здесь нужно: по бессмертному удар не засчитан, поэтому убийство не считается самообороной.
 
 **Вопрос**
@@ -243,7 +244,7 @@
   Не слишком ли быстро?
 
 **Лог**
-`grep -a "\[konsol\]" ~/gh2-stand/q-rol.log` — ждём `equipped: Макаров`, `spawned 3 x tvar`,
+`grep -a "\[konsol\]" ~/gh2-stand/q-rol.log` — ждём `equipped: Макаров`, `put: mobs:tvar 3 of 3`,
 `perk siren_evader_1: взят`.
 
 **Ответ:**
@@ -259,7 +260,7 @@
 
 **Запуск** (в меню — «Новая игра»)
 ```bash
-./build/gigahrush2 --floor 6 --seed 1337 --prof ~/gh2-stand/q-sluh.log --exec "wait 60; god; give makarov; give ammo_9mm 60; equip makarov lmb; npc citizens; npc citizens; spawn GREEN_DOG 2" > ~/gh2-stand/q-sluh-out.log 2>&1
+./build/gigahrush2 --floor 6 --seed 1337 --prof ~/gh2-stand/q-sluh.log --exec "wait 60; god; put items:makarov self; put items:ammo_9mm self 60; equip makarov lmb; put factions:citizens 98 119 3 2; put mobs:green_dog 102 120 3 2" > ~/gh2-stand/q-sluh-out.log 2>&1
 ```
 
 **Сделать**
@@ -287,7 +288,7 @@
 
 **Запуск** (в меню — «Новая игра»)
 ```bash
-./build/gigahrush2 --floor 6 --seed 1337 --prof ~/gh2-stand/q-material.log --exec "wait 60; give crowbar 2; give metal_sheet 4; give bit_consumables 40; look 3.14 0; wait 3; prop workbench" > ~/gh2-stand/q-material-out.log 2>&1
+./build/gigahrush2 --floor 6 --seed 1337 --prof ~/gh2-stand/q-material.log --exec "wait 60; put items:crowbar self 2; put items:metal_sheet self 4; put items:bit_consumables self 40; look 3.14 0; wait 3; put props:workbench ahead" > ~/gh2-stand/q-material-out.log 2>&1
 ```
 Верстак встаёт прямо перед вами.
 
@@ -296,7 +297,7 @@
 2. «Сборка», мелок. Выбросить расходку из сумки и собрать мелок ещё раз.
 3. Консоль: `save`, затем `load`; посмотреть на материалы в сумке.
 4. Обыскать пару ящиков и труп жителя.
-5. Выбросить из сумки мехчасти и металлолом; консоль: `give gear 64`; разобрать второй лом.
+5. Выбросить из сумки мехчасти и металлолом; консоль: `put items:gear self 64`; разобрать второй лом.
 
 **Вопрос**
 - После разбора в сумке лежат «Мехчасти» и «Металлолом», в окне верстака те же числа; мелок
@@ -314,13 +315,20 @@
 
 ---
 
-## Чего стендом пока не поставить
+## Консоль: одна команда постановки
 
-Нет слова консоли, которым сцена ставится; ждёт шагов Я.5–Я.6 (консоль — фраза языка ядра):
+Вещь, проп, ящик, тварь, житель и вещество ставятся одной командой (решения 99, 124):
+`put <таблица>:<строка> <куда> [сколько] [заряд]`. Таблицы — `items`, `props`, `containers`, `mobs`,
+`factions`, `materials`; «куда» — `ahead`, клетка `cx cy cz`, `self`, `npc`, `mob` или имя вида тела; у
+вещества «сколько» — число кубиков, у вещи четвёртое слово — заряд верхней в стопке. Отказ начинается
+с `ERR`; у старта этажа 6 тесно — тела ставить в названные клетки (`98 120 3`, `99 120 3`,
+`100 120 3`, `102 120 3`). Прежних `give`, `drop`, `prop`, `crate`, `spawn`, `npc`, `sphere` нет.
 
-- очередь твёрдых тел на 512 звеньев (`55babee34`) — нечем родить сотни тел разом;
-- жители сами берут ствол и броню (`a9c0af869`) — нечем дать вещь жителю;
-- свидетель и «свой на линии огня» (`e71aadc18`) — нечем поставить тела в названные места.
+Теперь ставится, записей ещё нет:
+
+- очередь твёрдых тел на 512 звеньев (`55babee34`) — `put props:<строка> ahead 512`;
+- жители сами берут ствол и броню (`a9c0af869`) — `put items:<вещь> npc`;
+- свидетель и «свой на линии огня» (`e71aadc18`) — `put factions:<фракция> cx cy cz`.
 
 ---
 

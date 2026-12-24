@@ -109,8 +109,6 @@ inline bool uniform_mask(const SubMask& m) { return m.empty() || m.full(); }
 
 bool settle_sub_page(World& w, std::size_t ci);
 
-inline constexpr std::uint32_t kMatterBudgetUnlimited = 0xFFFFFFFFu;
-
 enum class MatterWriteMode : std::uint8_t {
     AirOnly = 0,
     Replace = 1,
@@ -124,16 +122,6 @@ enum class MatterAtomStatus : std::uint8_t {
     Invalid,
 };
 
-struct MatterWriteResult {
-    std::uint32_t written = 0;
-    std::uint32_t skippedShield = 0;
-    std::uint32_t skippedOccupied = 0;
-    std::uint32_t skippedBudget = 0;
-    std::uint32_t skippedInvalid = 0;
-    bool maskChanged = false;
-    bool solidChanged = false;
-};
-
 MatterAtomStatus write_matter_atom(World& w, int cx, int cy, int cz, int sx,
                                    int sy, int sz, CellType mat,
                                    MatterWriteMode mode,
@@ -144,20 +132,11 @@ MatterAtomStatus write_matter_atom(World& w, int cx, int cy, int cz, int sx,
 void write_matter_cell(World& w, const MaskCell& cell, CellType mat,
                        std::vector<std::uint32_t>& dirtyCells);
 
-MatterWriteResult write_matter_sphere(World& w, const vec3& centre,
-                                      float radius, CellType mat,
-                                      std::uint32_t maxAtoms,
-                                      MatterWriteMode mode,
-                                      std::vector<std::uint32_t>& dirtyCells);
-
 int pour_matter(World& w, const vec3& pos, CellType mat, int count,
                 std::vector<std::uint32_t>& dirtyCells);
 
 std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
                           CarveResult& out);
-
-std::int32_t detach_scan(World& w, int cx, int cy, int cz, int sx, int sy,
-                         int sz, CarveScratch& scratch, CarveResult& out);
 
 std::int32_t detach_judge_cells(World& w, const std::uint32_t* cells,
                                 std::size_t n, CarveScratch& scratch,

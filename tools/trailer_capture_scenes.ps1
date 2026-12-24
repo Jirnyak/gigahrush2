@@ -85,7 +85,7 @@ $SceneTable = @(
         Pitch  = "-0.22"
         Frames = 100
         Step   = 4
-        Exec   = "god; npc citizens; npc citizens; npc liquidators; wait 160"
+        Exec   = "god; put factions:citizens ahead 2; put factions:liquidators ahead; wait 160"
     },
     [PSCustomObject]@{
         Id     = 5
@@ -99,7 +99,7 @@ $SceneTable = @(
         Pitch  = "-0.05"
         Frames = 100
         Step   = 4
-        Exec   = "god; npc citizens; npc citizens; wait 160"
+        Exec   = "god; put factions:citizens ahead 2; wait 160"
     },
     [PSCustomObject]@{
         Id     = 6
@@ -127,7 +127,7 @@ $SceneTable = @(
         Pitch  = "-0.14"
         Frames = 120
         Step   = 4
-        Exec   = "god; prop gas_cylinder; prop fuel_barrel; give grenade 3; wait 20; grenade; wait 390; sphere fire 1.1; sphere smoke 1.5; wait 25"
+        Exec   = "god; put props:gas_cylinder ahead; put props:fuel_barrel ahead; put items:grenade self 3; wait 20; grenade; wait 390; put materials:fire ahead 356; put materials:smoke ahead 904; wait 25"
     },
     [PSCustomObject]@{
         Id     = 8
@@ -141,7 +141,7 @@ $SceneTable = @(
         Pitch  = "0.00"
         Frames = 90
         Step   = 4
-        Exec   = "god; give ak47 1; give ammo_762 60; equip ak47 lmb; prop glass_bottle; wait 40; carve 7000; wait 80"
+        Exec   = "god; put items:ak47 self; put items:ammo_762 self 60; equip ak47 lmb; put props:glass_bottle ahead; wait 40; carve 7000; wait 80"
     },
     [PSCustomObject]@{
         Id     = 9
@@ -155,7 +155,7 @@ $SceneTable = @(
         Pitch  = "0.00"
         Frames = 95
         Step   = 4
-        Exec   = "god; give ak47 1; give ammo_762 90; equip ak47 lmb; spawn zombie 2; spawn green_dog 2; spawn eye 1; npc liquidators; wait 110"
+        Exec   = "god; put items:ak47 self; put items:ammo_762 self 90; equip ak47 lmb; put mobs:zombie ahead 2; put mobs:green_dog ahead 2; put mobs:eye ahead; put factions:liquidators ahead; wait 110"
     },
     [PSCustomObject]@{
         Id     = 10
@@ -169,7 +169,7 @@ $SceneTable = @(
         Pitch  = "-0.10"
         Frames = 100
         Step   = 4
-        Exec   = "god; sphere acid 1.1; wait 140"
+        Exec   = "god; put materials:acid ahead 356; wait 140"
     },
     [PSCustomObject]@{
         Id     = 11
@@ -183,7 +183,7 @@ $SceneTable = @(
         Pitch  = "0.00"
         Frames = 160
         Step   = 4
-        Exec   = "god; npc citizens; npc citizens; wait 40; sphere samosbor_fog 1.8; wait 120"
+        Exec   = "god; put factions:citizens ahead 2; wait 40; put materials:samosbor_fog ahead 1563; wait 120"
     },
     [PSCustomObject]@{
         Id     = 12
@@ -197,7 +197,7 @@ $SceneTable = @(
         Pitch  = "0.05"
         Frames = 95
         Step   = 4
-        Exec   = "god; give flashlight 1; equip flashlight rmb; spawn betonnik 1; spawn tvar 1; sphere samosbor_fog 1.5; wait 80"
+        Exec   = "god; put items:flashlight self; equip flashlight rmb; put mobs:betonnik ahead; put mobs:tvar ahead; put materials:samosbor_fog ahead 904; wait 80"
     },
     [PSCustomObject]@{
         Id     = 13

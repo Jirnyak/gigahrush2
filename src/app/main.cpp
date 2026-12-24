@@ -213,7 +213,6 @@ int main(int argc, char** argv) {
     giga::app::ShotCaptureState shotState{};
     giga::app::RenderFrameState renderState{};
     giga::app::LiftRideState liftRide{};
-    giga::app::ConsoleShellState consoleState{};
     int exitCode = 0;
     const bool hasCustomPos = cli.hasCustomPos;
     const vec3 customPos = cli.customPos;
@@ -525,7 +524,6 @@ int main(int argc, char** argv) {
     std::uint32_t kills = 0;
     bool attackHeld = false;
     bool rmbHeld = false;
-    CarveScratch& carveScratch = core.floor.carveScratch;
     game::ParticleBurstQueue& particleBursts = core.floor.particleBursts;
     bool reliefWanted = false;
     game::ItemId useItemWanted = game::kInvalidItem;
@@ -744,6 +742,7 @@ int main(int argc, char** argv) {
                      cliSoundSet ? "--no-sound" : "--shot; вернуть: --sound");
 
     game::ConsoleContext consoleCtx;
+    consoleCtx.carveScratch = &core.floor.carveScratch;
 
     game::KeybindTable binds;
     if (!game::keybind_register_defaults(binds))
@@ -874,7 +873,6 @@ int main(int argc, char** argv) {
         .condView = condView,
         .focus = g_focus,
         .deeds = seatDeeds,
-        .lightBridge = g_lightBridge,
         .hud = hud,
         .shell = shell,
         .input = input,
@@ -884,7 +882,6 @@ int main(int argc, char** argv) {
         .consoleLog = consoleLog,
         .binds = binds,
         .rebindCapture = rebindCapture,
-        .carveScratch = carveScratch,
         .carves = core.floor.combatCarves,
         .player = player,
         .activeLayer = activeLayer,
@@ -1041,13 +1038,13 @@ int main(int argc, char** argv) {
         consoleShellCtx.saveBinds = [](void* u) {
             static_cast<FrameBridgeCb*>(u)->saveBinds();
         };
-        consoleShellCtx.onGeomChanged =
-            [](void* u, game::GeomWriter w, LayerId l,
-               const std::vector<std::uint32_t>& cells, std::uint32_t seed,
-               CarveTiming* t) -> std::uint32_t {
-            return static_cast<FrameBridgeCb*>(u)->geom(w, l, cells, seed, t);
+        consoleCtx.geomUser = &frameCb;
+        consoleCtx.geomChanged = [](void* u, game::GeomWriter w, LayerId l,
+                                    const std::vector<std::uint32_t>& cells,
+                                    std::uint32_t seed) {
+            (void)static_cast<FrameBridgeCb*>(u)->geom(w, l, cells, seed, nullptr);
         };
-        giga::app::step_focus_pick(consoleState, consoleShellCtx);
+        giga::app::step_focus_pick(consoleShellCtx);
         if (frameDt > 0.1f) frameDt = 0.1f;
         if (shotStep > 0) frameDt = static_cast<float>(shotStep) * kSimDt;
         giga::app::refresh_console_ctx(consoleShellCtx);
@@ -1168,8 +1165,7 @@ int main(int argc, char** argv) {
                 consoleShellCtx.activeLayer = activeLayer;
                 consoleShellCtx.currentFloor = currentFloor;
                 consoleShellCtx.simTick = simTick;
-                giga::app::step_console_paint_and_carve(consoleState,
-                                                        consoleShellCtx);
+                giga::app::step_console_carve(consoleShellCtx);
                 giga::app::step_player_interact_and_ui_requests(
                     consoleShellCtx);
                 const bool uiHolds = showConsole || shell.window != UiWindow::None;

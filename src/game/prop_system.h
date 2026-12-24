@@ -20,7 +20,6 @@ namespace giga::game {
 enum class PropFallMode : std::uint8_t {
     SimpleFall,
     RagdollRoll,
-    // 3. Уничтожить сущность, осколки — всплеск в GPU-пул частиц
     GpuHandoff
 };
 
@@ -42,7 +41,6 @@ using StaticPropTag  = giga::StaticPropTag;
 using DynamicBodyTag = giga::DynamicBodyTag;
 
 struct PropMesh {
-    // authored size (props.csv size_*_m)
     vec3         scale{1.0f, 1.0f, 1.0f};
     std::uint8_t matId     = 0;
     std::uint8_t flags     = 0;
@@ -75,8 +73,6 @@ void prop_detach(Registry& reg, const World& world, Entity prop, EventBus& bus);
 
 bool interact_fits_room(InteractId id,
                         std::span<const std::int16_t, kVerbCount> declared);
-
-void prop_make_dynamic(Registry& reg, Entity prop, EventBus& bus);
 
 bool prop_shot(Registry& reg, Entity prop, const vec3& p, const vec3& at, EventBus& bus,
                ParticleBurstQueue* bursts = nullptr, std::uint32_t seed = 0,
