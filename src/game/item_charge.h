@@ -54,14 +54,26 @@ inline std::uint8_t wear255(ItemId id, std::uint16_t raw) {
     return static_cast<std::uint8_t>((c < m ? c : m) * 255u / m);
 }
 
+// Штука чинит ту долю предела, какую долю цены вещи стоит сама: починка с нуля стоит цену вещи
+inline std::uint16_t fill_gives(ItemId id, ItemId unit) {
+    if (const std::uint16_t own = item_charge_max(unit); own > 0) return own;
+    if (item_charge_capacity(id)) return 1;
+    const std::int64_t full = item_charge_max(id);
+    const std::int64_t price = item_def(id).value;
+    const std::int64_t part = price > 0 ? (full * item_def(unit).value + price / 2) / price : full;
+    return static_cast<std::uint16_t>(part < 1 ? 1 : part < full ? part : full);
+}
+
 inline std::int64_t worn_value(ItemId id, std::uint16_t raw, std::int64_t face) {
     const std::int64_t full = item_charge_max(id);
     if (full == 0) return face;
     const std::int64_t have = charge_of(id, raw);
     const ItemId unit = item_charge_fill(id);
-    if (!item_valid(unit)) return face * have / full;
-    const std::int64_t gives = item_charge_max(unit) > 0 ? item_charge_max(unit) : 1;
-    const std::int64_t lack = (full - have) * item_def(unit).value / gives;
+    // счёт штуками — только у магазина и у расходника со своим зарядом; материал чинит долю цены
+    const bool counted =
+        item_valid(unit) && (item_charge_max(unit) > 0 || item_charge_capacity(id));
+    if (!counted) return face * have / full;
+    const std::int64_t lack = (full - have) * item_def(unit).value / fill_gives(id, unit);
     return lack < face ? face - lack : 0;
 }
 

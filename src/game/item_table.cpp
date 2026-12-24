@@ -3517,12 +3517,12 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // armor_medium
     0,  // asbestos_cord
     2200,  // ato41_atomic_flamer
-    0,  // axe
+    4000,  // axe
     0,  // ballot
     0,  // bandage
     0,  // bank_debt_paper
     0,  // barrel_part
-    0,  // bayonet
+    4000,  // bayonet
     2250,  // bau69
     0,  // black_market_shells
     0,  // blank_form
@@ -3541,7 +3541,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // bottle_empty
     0,  // bottled_voice
     0,  // braga_bucket
-    0,  // brass_knuckles
+    4000,  // brass_knuckles
     0,  // breach_charge
     11250,  // bread
     0,  // brown_slime_cleanup_act
@@ -3554,7 +3554,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // card_deck
     0,  // cardboard_stack
     0,  // ceramic_shards_pack
-    0,  // chain
+    4000,  // chain
     3000,  // chainsaw
     0,  // chalk
     0,  // checkers_board
@@ -3589,7 +3589,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // corpse_number_tag
     0,  // cotton_wool
     0,  // cracked_sample_jar
-    0,  // crowbar
+    4000,  // crowbar
     0,  // cult_supply_list
     0,  // deactivated_residue
     0,  // debt_settlement_receipt
@@ -3608,7 +3608,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // emergency_roster
     0,  // empty_roks_tank
     0,  // empty_sample_jar
-    0,  // entrenching_spade
+    4000,  // entrenching_spade
     1050,  // eralashnikov_auto
     24000,  // experimental_concentrate
     0,  // fake_pass
@@ -3619,7 +3619,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // filter_layer
     0,  // filter_receipt
     10000,  // filtered_water
-    0,  // fire_hook
+    4000,  // fire_hook
     1950,  // flamethrower
     2000,  // flashlight
     0,  // foam_grenade_6p10
@@ -3657,7 +3657,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // gunstock
     0,  // gusl_index_fragment
     0,  // gusl_index_page
-    0,  // hammer
+    4000,  // hammer
     1150,  // harpoon_gun
     0,  // hazard_shift_extension
     0,  // heating_element
@@ -3684,7 +3684,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // key
     0,  // key_tutorial_apartment
     0,  // keyboard_unit
-    0,  // knife
+    4000,  // knife
     6000,  // kompot
     0,  // krona_battery
     26250,  // kulich
@@ -3694,11 +3694,11 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // lift_scheme
     0,  // lighter
     0,  // lime_bucket
-    0,  // liquidator_axe
+    4000,  // liquidator_axe
     0,  // liquidator_field_roster
     2500,  // liquidator_flashlamp
     0,  // liquidator_issue_card
-    0,  // liquidator_rake
+    4000,  // liquidator_rake
     30000,  // liquidator_ration
     0,  // liquidator_token
     1200,  // losyash_rifle
@@ -3710,7 +3710,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // market_weight_scale
     0,  // maronary_shaving
     0,  // meat_rune
-    0,  // metal_chair
+    4000,  // metal_chair
     0,  // metal_sheet
     6000,  // metal_water
     0,  // metro_ticket
@@ -3800,12 +3800,12 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // rail_switch_handle
     0,  // rail_switch_order
     0,  // raionsovet_floor_pass
-    0,  // rake_bayonet
+    4000,  // rake_bayonet
     0,  // ration_registry_extract
     0,  // ration_stamp_pad
     7500,  // rawmeat
     1750,  // rb91_auto_shotgun
-    0,  // rebar
+    4000,  // rebar
     0,  // record_exposure_notice
     19500,  // red_concentrate
     0,  // red_mold_sample
@@ -3817,12 +3817,12 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     2200,  // roks47_flamethrower
     0,  // roller_brush
     2050,  // rpl23_lmg
-    0,  // rubber_club
+    4000,  // rubber_club
     0,  // rubber_door_wedge
     0,  // rubber_strip
     0,  // rubber_tube
     0,  // ruble
-    0,  // rusty_rake
+    4000,  // rusty_rake
     0,  // samosbor_alarm_schedule
     0,  // samosbor_tally
     0,  // sample_chain_form
@@ -3840,12 +3840,12 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // shelter_seat_forgery
     0,  // shelter_tally
     1700,  // shmk_disposable
-    0,  // shock_baton
+    4000,  // shock_baton
     950,  // shotgun
     5400,  // siren_energy
     0,  // siren_instruction
     0,  // siren_shard
-    0,  // sledgehammer
+    4000,  // sledgehammer
     3000,  // sleeping_pills
     0,  // slime_age_label_brown
     0,  // slime_age_label_orange
@@ -3890,7 +3890,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // tourniquet
     1350,  // toz_shotgun
     0,  // track_diagram_scrap
-    0,  // tracked_zhernov
+    4000,  // tracked_zhernov
     1050,  // tt_pistol
     0,  // tut_cafe_key
     2000,  // unpeople_detector
@@ -3913,7 +3913,7 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // weapon_permit_forged
     0,  // weapon_permit_signed
     0,  // wet_rag_bundle
-    0,  // wrench
+    4000,  // wrench
     18750,  // yeast_bread
     950,  // zatychkin_pistol
     0,  // zhek_seal
@@ -3925,10 +3925,10 @@ const std::array<std::uint32_t, kItemCount> kItemUseMs = {{
     0,  // zinc_slime_bucket
     0,  // ammo_vog_25
     0,  // ammo_foam_6p10
-    0,  // pipe_wrench
-    0,  // sharpened_file
-    0,  // heavy_bolt_cutter
-    0,  // welding_slag_hammer
+    4000,  // pipe_wrench
+    4000,  // sharpened_file
+    4000,  // heavy_bolt_cutter
+    4000,  // welding_slag_hammer
     0,  // voltage_tester
     0,  // soldering_iron
     0,  // pipe_cutter_manual
@@ -4013,12 +4013,12 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // armor_medium
     ItemId{0u},  // asbestos_cord
     ItemId{16u},  // ato41_atomic_flamer: ammo_energy
-    ItemId{0u},  // axe
+    ItemId{490u},  // axe: bit_metal
     ItemId{0u},  // ballot
     ItemId{0u},  // bandage
     ItemId{0u},  // bank_debt_paper
     ItemId{0u},  // barrel_part
-    ItemId{0u},  // bayonet
+    ItemId{490u},  // bayonet: bit_metal
     ItemId{16u},  // bau69: ammo_energy
     ItemId{0u},  // black_market_shells
     ItemId{0u},  // blank_form
@@ -4037,7 +4037,7 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // bottle_empty
     ItemId{0u},  // bottled_voice
     ItemId{0u},  // braga_bucket
-    ItemId{0u},  // brass_knuckles
+    ItemId{490u},  // brass_knuckles: bit_metal
     ItemId{0u},  // breach_charge
     ItemId{0u},  // bread
     ItemId{0u},  // brown_slime_cleanup_act
@@ -4050,7 +4050,7 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // card_deck
     ItemId{0u},  // cardboard_stack
     ItemId{0u},  // ceramic_shards_pack
-    ItemId{0u},  // chain
+    ItemId{490u},  // chain: bit_metal
     ItemId{17u},  // chainsaw: ammo_fuel
     ItemId{0u},  // chalk
     ItemId{0u},  // checkers_board
@@ -4085,7 +4085,7 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // corpse_number_tag
     ItemId{0u},  // cotton_wool
     ItemId{0u},  // cracked_sample_jar
-    ItemId{0u},  // crowbar
+    ItemId{490u},  // crowbar: bit_metal
     ItemId{0u},  // cult_supply_list
     ItemId{0u},  // deactivated_residue
     ItemId{0u},  // debt_settlement_receipt
@@ -4104,7 +4104,7 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // emergency_roster
     ItemId{0u},  // empty_roks_tank
     ItemId{0u},  // empty_sample_jar
-    ItemId{0u},  // entrenching_spade
+    ItemId{490u},  // entrenching_spade: bit_metal
     ItemId{10u},  // eralashnikov_auto: ammo_762
     ItemId{0u},  // experimental_concentrate
     ItemId{0u},  // fake_pass
@@ -4115,7 +4115,7 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // filter_layer
     ItemId{0u},  // filter_receipt
     ItemId{0u},  // filtered_water
-    ItemId{0u},  // fire_hook
+    ItemId{490u},  // fire_hook: bit_metal
     ItemId{17u},  // flamethrower: ammo_fuel
     ItemId{207u},  // flashlight: krona_battery
     ItemId{0u},  // foam_grenade_6p10
@@ -4153,7 +4153,7 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // gunstock
     ItemId{0u},  // gusl_index_fragment
     ItemId{0u},  // gusl_index_page
-    ItemId{0u},  // hammer
+    ItemId{490u},  // hammer: bit_metal
     ItemId{18u},  // harpoon_gun: ammo_harpoon
     ItemId{0u},  // hazard_shift_extension
     ItemId{0u},  // heating_element
@@ -4180,7 +4180,7 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // key
     ItemId{0u},  // key_tutorial_apartment
     ItemId{0u},  // keyboard_unit
-    ItemId{0u},  // knife
+    ItemId{490u},  // knife: bit_metal
     ItemId{0u},  // kompot
     ItemId{0u},  // krona_battery
     ItemId{0u},  // kulich
@@ -4190,11 +4190,11 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // lift_scheme
     ItemId{0u},  // lighter
     ItemId{0u},  // lime_bucket
-    ItemId{0u},  // liquidator_axe
+    ItemId{490u},  // liquidator_axe: bit_metal
     ItemId{0u},  // liquidator_field_roster
     ItemId{207u},  // liquidator_flashlamp: krona_battery
     ItemId{0u},  // liquidator_issue_card
-    ItemId{0u},  // liquidator_rake
+    ItemId{490u},  // liquidator_rake: bit_metal
     ItemId{0u},  // liquidator_ration
     ItemId{0u},  // liquidator_token
     ItemId{333u},  // losyash_rifle: rifle_bolt_pack
@@ -4206,7 +4206,7 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // market_weight_scale
     ItemId{0u},  // maronary_shaving
     ItemId{0u},  // meat_rune
-    ItemId{0u},  // metal_chair
+    ItemId{490u},  // metal_chair: bit_metal
     ItemId{0u},  // metal_sheet
     ItemId{0u},  // metal_water
     ItemId{0u},  // metro_ticket
@@ -4296,12 +4296,12 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // rail_switch_handle
     ItemId{0u},  // rail_switch_order
     ItemId{0u},  // raionsovet_floor_pass
-    ItemId{0u},  // rake_bayonet
+    ItemId{490u},  // rake_bayonet: bit_metal
     ItemId{0u},  // ration_registry_extract
     ItemId{0u},  // ration_stamp_pad
     ItemId{0u},  // rawmeat
     ItemId{23u},  // rb91_auto_shotgun: ammo_shells
-    ItemId{0u},  // rebar
+    ItemId{490u},  // rebar: bit_metal
     ItemId{0u},  // record_exposure_notice
     ItemId{0u},  // red_concentrate
     ItemId{0u},  // red_mold_sample
@@ -4313,12 +4313,12 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{245u},  // roks47_flamethrower: napalm_mix
     ItemId{0u},  // roller_brush
     ItemId{13u},  // rpl23_lmg: ammo_belt
-    ItemId{0u},  // rubber_club
+    ItemId{490u},  // rubber_club: bit_metal
     ItemId{0u},  // rubber_door_wedge
     ItemId{0u},  // rubber_strip
     ItemId{0u},  // rubber_tube
     ItemId{0u},  // ruble
-    ItemId{0u},  // rusty_rake
+    ItemId{490u},  // rusty_rake: bit_metal
     ItemId{0u},  // samosbor_alarm_schedule
     ItemId{0u},  // samosbor_tally
     ItemId{0u},  // sample_chain_form
@@ -4336,12 +4336,12 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // shelter_seat_forgery
     ItemId{0u},  // shelter_tally
     ItemId{17u},  // shmk_disposable: ammo_fuel
-    ItemId{0u},  // shock_baton
+    ItemId{490u},  // shock_baton: bit_metal
     ItemId{23u},  // shotgun: ammo_shells
     ItemId{0u},  // siren_energy
     ItemId{0u},  // siren_instruction
     ItemId{0u},  // siren_shard
-    ItemId{0u},  // sledgehammer
+    ItemId{490u},  // sledgehammer: bit_metal
     ItemId{0u},  // sleeping_pills
     ItemId{0u},  // slime_age_label_brown
     ItemId{0u},  // slime_age_label_orange
@@ -4386,7 +4386,7 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // tourniquet
     ItemId{23u},  // toz_shotgun: ammo_shells
     ItemId{0u},  // track_diagram_scrap
-    ItemId{0u},  // tracked_zhernov
+    ItemId{490u},  // tracked_zhernov: bit_metal
     ItemId{11u},  // tt_pistol: ammo_762tt
     ItemId{0u},  // tut_cafe_key
     ItemId{207u},  // unpeople_detector: krona_battery
@@ -4409,7 +4409,7 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // weapon_permit_forged
     ItemId{0u},  // weapon_permit_signed
     ItemId{0u},  // wet_rag_bundle
-    ItemId{0u},  // wrench
+    ItemId{490u},  // wrench: bit_metal
     ItemId{0u},  // yeast_bread
     ItemId{12u},  // zatychkin_pistol: ammo_9mm
     ItemId{0u},  // zhek_seal
@@ -4421,10 +4421,10 @@ const std::array<ItemId, kItemCount> kItemFill = {{
     ItemId{0u},  // zinc_slime_bucket
     ItemId{0u},  // ammo_vog_25
     ItemId{0u},  // ammo_foam_6p10
-    ItemId{0u},  // pipe_wrench
-    ItemId{0u},  // sharpened_file
-    ItemId{0u},  // heavy_bolt_cutter
-    ItemId{0u},  // welding_slag_hammer
+    ItemId{490u},  // pipe_wrench: bit_metal
+    ItemId{490u},  // sharpened_file: bit_metal
+    ItemId{490u},  // heavy_bolt_cutter: bit_metal
+    ItemId{490u},  // welding_slag_hammer: bit_metal
     ItemId{0u},  // voltage_tester
     ItemId{0u},  // soldering_iron
     ItemId{0u},  // pipe_cutter_manual

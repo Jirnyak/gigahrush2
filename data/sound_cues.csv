@@ -93,3 +93,4 @@ reload,gasmask_filter,pouch,start,200,маска: свежий фильтр вы
 reload,gasmask_filter,gasmask_breath,end,0,маска: пробный вдох через новый фильтр
 reload,filter_canister,can_clatter,start,300,пылесос: старая канистра вынута из гнезда
 reload,filter_canister,breaker_switch,end,0,пылесос: канистра защёлкнута в гнездо
+reload,bit_metal,workbench_craft,start,300,починка металлоломом: правка и подгонка железа

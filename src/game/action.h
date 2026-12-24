@@ -182,17 +182,21 @@ inline void act_fill(ItemId item, const ActPurse& p) {
     const ItemId unit = item_charge_fill(item);
     if (!item_valid(unit)) return;
     const bool portioned = item_charge_max(unit) > 0;
+    const std::uint32_t gives = fill_gives(item, unit);
     const std::uint16_t max = item_charge_max(item);
     std::uint16_t have = charge_of(*p.carrier);
     while (have < max) {
         ItemSlot* const from = stack_open(*p.bag, unit);
         if (from == nullptr) break;
-        std::uint16_t got = static_cast<std::uint16_t>(max - have);
+        const std::uint16_t lack = static_cast<std::uint16_t>(max - have);
+        std::uint32_t got = 0;
         if (portioned) {
-            got = stack_spend(*from, got);
+            got = stack_spend(*from, lack);
         } else {
-            if (from->count < got) got = from->count;
-            stack_drop(*from, got);
+            const std::uint32_t want = (lack + gives - 1u) / gives;
+            const std::uint32_t n = want < from->count ? want : from->count;
+            stack_drop(*from, static_cast<std::uint16_t>(n));
+            got = n * gives < lack ? n * gives : lack;
         }
         // пустая верхняя штука отдаёт ноль: без выхода цикл вечный
         if (got == 0) break;
