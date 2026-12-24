@@ -86,12 +86,11 @@ bool host_candidate_ok(const NpcPool& pool, NpcId id, NpcId prevNpc,
     return true;
 }
 
-std::uint8_t host_tier(const NpcPool& pool, NpcId id, int currentFloor,
-                       const Registry* reg, const World* activeWorld) {
+std::uint8_t host_tier(const NpcPool& pool, const FoeMasks& foes, NpcId id,
+                       int currentFloor, const Registry* reg,
+                       const World* activeWorld) {
     const bool sameFloor = static_cast<int>(pool.floor(id)) == currentFloor;
-    const bool civil =
-        kBaseFactionRel[pool.faction(id) * kRelFactionCount + kFactionOwn] >
-        kHostileRelation;
+    const bool civil = ((foes.of[pool.faction(id)] >> kFactionOwn) & 1u) == 0;
     if (sameFloor) {
         const bool inHazard = host_in_hazard(reg, activeWorld, pool, id);
         if (!inHazard) {
@@ -131,9 +130,9 @@ Entity embody_as_player(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     return e;
 }
 
-ReincarnatePick reincarnate_pick_host(const NpcPool& pool, int currentFloor,
-                                      NpcId prevNpc, std::uint32_t runSeed,
-                                      std::uint32_t deathCount,
+ReincarnatePick reincarnate_pick_host(const NpcPool& pool, const FoeMasks& foes,
+                                      int currentFloor, NpcId prevNpc,
+                                      std::uint32_t runSeed, std::uint32_t deathCount,
                                       const FloorRegistry* floorReg,
                                       const Registry* reg,
                                       const World* activeWorld) {
@@ -145,7 +144,7 @@ ReincarnatePick reincarnate_pick_host(const NpcPool& pool, int currentFloor,
     auto consider = [&](NpcId id) {
         if (!host_candidate_ok(pool, id, prevNpc, floorReg, reg)) return;
         const std::uint8_t tier =
-            host_tier(pool, id, currentFloor, reg, activeWorld);
+            host_tier(pool, foes, id, currentFloor, reg, activeWorld);
         if (tier > bestTier) return;
         const std::uint32_t score =
             reincarnate_mix(id, runSeed, deathCount, prevNpc);
@@ -181,8 +180,8 @@ ReincarnatePick reincarnate_pick_host(const NpcPool& pool, int currentFloor,
 }
 
 ReincarnateResult reincarnate_transfer(Registry& reg, NpcPool& pool,
-                                       const World& world, LayerId layer,
-                                       int currentFloor, NpcId prevNpc,
+                                       const FoeMasks& foes, const World& world,
+                                       LayerId layer, int currentFloor, NpcId prevNpc,
                                        std::uint32_t runSeed,
                                        std::uint32_t deathCount,
                                        const FloorRegistry* floorReg,
@@ -196,7 +195,7 @@ ReincarnateResult reincarnate_transfer(Registry& reg, NpcPool& pool,
         pick.needFloorSwitch =
             static_cast<int>(pick.targetFloor) != currentFloor;
     } else {
-        pick = reincarnate_pick_host(pool, currentFloor, prevNpc, runSeed,
+        pick = reincarnate_pick_host(pool, foes, currentFloor, prevNpc, runSeed,
                                      deathCount, floorReg, &reg, &world);
     }
 

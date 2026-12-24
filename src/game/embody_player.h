@@ -6,6 +6,7 @@
 #include "game/embody.h"
 #include "game/floor_registry.h"
 #include "game/npc_pool.h"
+#include "game/prey.h"
 #include "world/level_stack.h"
 #include "world/world.h"
 
@@ -32,16 +33,16 @@ struct ReincarnateResult {
 
 Entity embody_as_player(Registry& reg, NpcPool& pool, NpcId id, LayerId layer);
 
-ReincarnatePick reincarnate_pick_host(const NpcPool& pool, int currentFloor,
-                                      NpcId prevNpc, std::uint32_t runSeed,
-                                      std::uint32_t deathCount,
+ReincarnatePick reincarnate_pick_host(const NpcPool& pool, const FoeMasks& foes,
+                                      int currentFloor, NpcId prevNpc,
+                                      std::uint32_t runSeed, std::uint32_t deathCount,
                                       const FloorRegistry* floorReg = nullptr,
                                       const Registry* reg = nullptr,
                                       const World* activeWorld = nullptr);
 
 ReincarnateResult reincarnate_transfer(Registry& reg, NpcPool& pool,
-                                       const World& world, LayerId layer,
-                                       int currentFloor, NpcId prevNpc,
+                                       const FoeMasks& foes, const World& world,
+                                       LayerId layer, int currentFloor, NpcId prevNpc,
                                        std::uint32_t runSeed,
                                        std::uint32_t deathCount,
                                        const FloorRegistry* floorReg = nullptr,

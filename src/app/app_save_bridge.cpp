@@ -641,8 +641,8 @@ void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
                 ? &ctx.stack.layer(ctx.activeLayer)
                 : nullptr;
         const game::ReincarnatePick pick = game::reincarnate_pick_host(
-            ctx.pool, ctx.currentFloor, info.id, runSeed,
-            ctx.ledger.deathCount, &ctx.registry, &ctx.reg, activeW);
+            ctx.pool, game::foe_masks(ctx.tower.factionRel), ctx.currentFloor,
+            info.id, runSeed, ctx.ledger.deathCount, &ctx.registry, &ctx.reg, activeW);
         if (!pick.houseExtinct && pick.hostId != game::kInvalidNpc) {
             ds.canReincarnate = true;
             ds.nextHostId = pick.hostId;
@@ -699,9 +699,9 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
     clear_transient_ui_and_world(ctx, lift);
 
     const game::ReincarnateResult res = game::reincarnate_transfer(
-        ctx.reg, ctx.pool, ctx.stack.layer(ctx.activeLayer), ctx.activeLayer,
-        ctx.currentFloor, prevNpc, runSeed, ctx.ledger.deathCount,
-        &ctx.registry, forcedHost);
+        ctx.reg, ctx.pool, game::foe_masks(ctx.tower.factionRel),
+        ctx.stack.layer(ctx.activeLayer), ctx.activeLayer, ctx.currentFloor,
+        prevNpc, runSeed, ctx.ledger.deathCount, &ctx.registry, forcedHost);
 
     if (res.houseExtinct || !res.ok || res.hostId == game::kInvalidNpc) {
         ctx.shell.death.houseExtinct = true;
