@@ -253,6 +253,12 @@ bool land_matter(const HitSinks& s, const MatterHit& h, std::uint32_t carveSeed,
 
 }
 
+// судится в миг удара: к суду свидетеля память об обидчике уже снята вместе с убитым
+static std::uint8_t defence_flag(const Registry& reg, Entity victim, Entity actor) {
+    const Offence* o = reg.try_get<const Offence>(victim);
+    return o != nullptr && o->who == actor && o->retaliatory ? kFactDefence : std::uint8_t{0};
+}
+
 static Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity target,
                  std::int16_t raw, Entity source, const LandCtx& c) {
     Landing out;
@@ -278,7 +284,7 @@ static Landing act_land(Registry& reg, NpcPool& pool, ActionId action, Entity ta
         if (const NpcRef* v = reg.try_get<const NpcRef>(target);
             v != nullptr && npc_ref_current(pool, *v) && pool.alive(v->id))
             deed_publish(*c.bus, Deed{record_ref(npc_handle(v->id, v->gen)), 0, kVerbStrike}, source,
-                         c.at, c.tick);
+                         c.at, c.tick, kVerbXp[kVerbStrike], defence_flag(reg, target, source));
     }
     return out;
 }
@@ -374,15 +380,14 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
     for (Entity e : doomed) {
         const Dead& d = reg.get<const Dead>(e);
 
-        ObjectRef victimRef{ObjectKind::Body, {}, 0,
-                            static_cast<std::uint32_t>(entt::to_integral(e))};
         // до гибели записи: после неё лист тела уже не спросить
-        const std::uint32_t price =
-            d.killer != e ? kill_price(body_sheet(std::as_const(reg), pool, e)) : 0u;
+        const BodySheetView dying = body_sheet(std::as_const(reg), pool, e);
+        const ObjectRef victimRef =
+            body_ref(pool, dying.rpg != nullptr ? dying.side : BodySide{}, e);
+        const std::uint32_t price = d.killer != e ? kill_price(dying) : 0u;
         Inventory spilledInv{};
         if (const NpcRef* n = reg.try_get<NpcRef>(e)) {
             if (npc_ref_current(pool, *n) && pool.alive(n->id)) {
-                victimRef = record_ref(npc_handle(n->id, n->gen));
                 Inventory& live = pool.inventory(n->id);
                 spilledInv = live;
                 for (ItemSlot& s : live.slots) s = ItemSlot{};
@@ -391,7 +396,9 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
         }
 
         if (const Transform* vt = reg.try_get<Transform>(e))
-            deed_publish(bus, Deed{victimRef, 0, kVerbKill}, d.killer, vt->pos, tick, price);
+            deed_publish(bus, Deed{victimRef, 0, kVerbKill}, d.killer, vt->pos, tick, price,
+                         defence_flag(reg, e, d.killer),
+                         dying.rpg != nullptr ? dying.side.row : kFactNoSide);
 
         reg.remove<GodMode>(e);
         reg.remove<NoClip>(e);

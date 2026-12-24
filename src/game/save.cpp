@@ -273,6 +273,7 @@ void visit_fact(Ar& ar, F& f) {
     ar.u8(f.what.verb);
     ar.u8(f.what.said);
     ar.u8(f.flags);
+    ar.u8(f.side);
 }
 
 template <class Ar>

@@ -86,7 +86,6 @@ static_assert(std::is_trivially_copyable_v<RpgStats>);
 static_assert(std::size(MobDef{}.attr) == kAttrCount && std::size(MobDef{}.perks) == kPerkWords,
               "анкета вида и лист тела — одни и те же слова");
 
-// чья сторона: строка фракции и запись мира, если тело в ней есть
 struct BodySide {
     NpcId id = kInvalidNpc;
     std::uint8_t row = 0;
@@ -97,7 +96,6 @@ template <class Rpg, class Hp>
 struct BodySheetOf {
     Rpg* rpg = nullptr;
     Hp* hp = nullptr;
-    // строка вида: основа чисел тела и уровень, с которым вид рождается
     const MobDef* row = nullptr;
     BodySide side;
     const Inventory* bag = nullptr;

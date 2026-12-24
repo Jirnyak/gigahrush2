@@ -61,7 +61,6 @@ void witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         if (verb >= kVerbCount) continue;
         const bool priced = kVerbRelDelta[verb] != 0;
         if (!priced && ev.value == 0) continue;
-        if (ev.what.object.kind == ObjectKind::Body) continue;
 
         constexpr std::uint32_t kDim = static_cast<std::uint32_t>(kMacroDim);
         const int dx = static_cast<int>(ev.cell % kDim);
@@ -80,16 +79,11 @@ void witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         const std::uint8_t rowA = static_cast<std::uint8_t>(pool.faction(actorId));
 
         const NpcHandle victimHandle = record_of(ev.what.object);
-        const NpcId victim = npc_handle_id(victimHandle);
-        const bool hasVictim = victimHandle != kInvalidHandle && pool.handle_owns_row(victimHandle);
-        const bool overSelf = hasVictim && victimHandle == actorHandle;
+        const bool recorded = victimHandle != kInvalidHandle && pool.handle_owns_row(victimHandle);
         const std::uint8_t rowV =
-            hasVictim ? static_cast<std::uint8_t>(pool.faction(victim)) : std::uint8_t{0};
-        const bool combatVerb = (verb == kVerbStrike || verb == kVerbKill);
-        const Offence* actorOff = combatVerb ? reg.try_get<const Offence>(actor) : nullptr;
-        const bool selfDefense = hasVictim && actorOff != nullptr &&
-                                 actorOff->whoHandle == victimHandle &&
-                                 !actorOff->retaliatory;
+            recorded ? static_cast<std::uint8_t>(pool.faction(npc_handle_id(victimHandle))) : ev.side;
+        const bool hasVictim = rowV < kRelFactionCount;
+        const bool overSelf = recorded && victimHandle == actorHandle;
 
         const RoomId rid = room_at(rooms, dx, dy, dz);
         const bool validRoom = (rid != kNoRoom && rid <= rooms.records.size());
@@ -102,7 +96,7 @@ void witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             // Жертва, ВРАЖДЕБНАЯ свидетелю, зануляет цену для него:
             // лечишь врага — не заслуга, бьёшь врага — не преступление.
             if (hasVictim && rel.hostile(rowW, rowV)) continue;
-            if (selfDefense) continue;
+            if ((ev.flags & kFactDefence) != 0) continue;
 
             int delta = kVerbRelDelta[verb];
             if (rec != nullptr && rec->owner >= 1 &&
@@ -116,7 +110,9 @@ void witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
             (void)rel.add_mutual(rowA, rowW, delta);
         }
 
-        if ((anyWitness || (ev.flags & kFactKnown) != 0) && ev.value > 0)
+        // летопись переживает этаж, а номер тела — нет: деяние над телом без записи в неё не идёт
+        if ((anyWitness || (ev.flags & kFactKnown) != 0) && ev.value > 0 &&
+            ev.what.object.kind != ObjectKind::Body)
             (void)chron.file(ev.tick != 0 ? ev.tick : tick, ev.what, actorHandle, floor,
                              ev.value);
     }

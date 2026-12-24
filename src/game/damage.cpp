@@ -147,22 +147,17 @@ DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
         reg.all_of<BodyKind>(source))
         if (const Transform* st = reg.try_get<const Transform>(source);
             st != nullptr && vec3_finite(st->pos)) {
-            NpcHandle srcHandle = kInvalidHandle;
             if (const NpcRef* sr = reg.try_get<const NpcRef>(source);
-                sr != nullptr && npc_ref_current(pool, *sr)) {
-                srcHandle = npc_handle(sr->id, sr->gen);
-                if (aliveNpc != kInvalidNpc && sr->id != aliveNpc && !out.lethal) {
-                    (void)pool.set_relation(aliveNpc, sr->id, kRelHostile, RelKind::None,
-                                            kGrudgeDays);
-                    (void)pool.set_relation(sr->id, aliveNpc, kRelHostile, RelKind::None,
-                                            kGrudgeDays);
-                }
+                sr != nullptr && npc_ref_current(pool, *sr) && aliveNpc != kInvalidNpc &&
+                sr->id != aliveNpc && !out.lethal) {
+                (void)pool.set_relation(aliveNpc, sr->id, kRelHostile, RelKind::None, kGrudgeDays);
+                (void)pool.set_relation(sr->id, aliveNpc, kRelHostile, RelKind::None, kGrudgeDays);
             }
             const Offence* srcOff = reg.try_get<const Offence>(source);
             const bool retaliatory = srcOff != nullptr && srcOff->who == target &&
                                      !srcOff->retaliatory;
             reg.emplace_or_replace<Offence>(
-                target, Offence{source, st->pos, tick, srcHandle, retaliatory});
+                target, Offence{source, st->pos, tick, retaliatory});
         }
 
     const BodyParts* bp = reg.try_get<const BodyParts>(target);

@@ -16,6 +16,9 @@ inline constexpr std::uint8_t kFactAnnounced = 1u << 0;
 inline constexpr std::uint8_t kFactPlanned = 1u << 1;
 inline constexpr std::uint8_t kFactBegun = 1u << 2;
 inline constexpr std::uint8_t kFactKnown = 1u << 3;
+// деятель отвечал напавшему первым: цену отношений такое деяние не несёт
+inline constexpr std::uint8_t kFactDefence = 1u << 4;
+inline constexpr std::uint8_t kFactNoSide = 0xFFu;
 
 struct Fact {
     std::uint64_t tick = 0;
@@ -28,11 +31,12 @@ struct Fact {
     std::uint32_t cell = kFactNoCell;
     std::int16_t floor = 0;
     std::uint8_t flags = 0;
-    std::uint8_t pad_ = 0;
+    // фракция тела-объекта без записи: у записи её называет пул
+    std::uint8_t side = kFactNoSide;
 };
 
-// LE wire width without padding: 8+4+4+(1+1+2+4)+4+4+4+4+2+1+1+1.
-inline constexpr std::size_t kFactWire = 45;
+// LE wire width without padding: 8+4+4+(1+1+2+4)+4+4+4+4+2+1+1+1+1.
+inline constexpr std::size_t kFactWire = 46;
 
 constexpr bool fact_running(const Fact& f, std::uint64_t now) {
     return f.tick <= now && (f.duration == kFactForever || now - f.tick < f.duration);

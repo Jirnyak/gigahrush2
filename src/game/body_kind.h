@@ -20,7 +20,6 @@ struct OwnSheet {
     RpgStats rpg;
 };
 
-// сумка того же тела: у записи она в пуле
 struct Bag {
     Inventory inv{};
 };

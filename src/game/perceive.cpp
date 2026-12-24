@@ -126,8 +126,7 @@ void collect_witness_deeds(const Registry& reg, const NpcPool& pool, const Event
         if (f.tick + 2u * kPerceivePeriod < tick) break;
         if (f.tick >= tick || f.tick + kPerceivePeriod < tick) continue;
         const VerbId verb = f.what.verb;
-        if (verb >= kVerbCount || (kVerbRelDelta[verb] == 0 && f.value == 0) ||
-            f.what.object.kind == ObjectKind::Body)
+        if (verb >= kVerbCount || (kVerbRelDelta[verb] == 0 && f.value == 0))
             continue;
         const Entity who = bus.deed_actor(seq);
         if (who == entt::null || !reg.valid(who) || !reg.all_of<NpcRef>(who)) continue;

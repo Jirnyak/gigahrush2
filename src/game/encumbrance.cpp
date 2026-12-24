@@ -151,7 +151,6 @@ void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         const bool recorded = id != kInvalidNpc;
         const MobDef& row = *sheet.row;
         const std::uint16_t height = recorded ? pool.height_mm(id) : row.heightMm;
-        // нужды есть у записи; тело без неё не голодает и не устаёт
         const Needs needs = recorded ? pool.needs(id) : Needs{};
         std::uint32_t carriedG = sheet.bag != nullptr ? inventory_mass_g(*sheet.bag) : 0u;
         const std::uint32_t capacityG = body_carry_g(reg, e, tick);
