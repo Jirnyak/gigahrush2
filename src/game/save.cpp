@@ -849,7 +849,8 @@ static void gather_form_bodies(const Registry& reg, LayerId layer, FloorEntitySt
 }
 
 static void gather_floor_entities(Registry& reg, LayerId layer, FloorEntityState& out,
-                                  const FloorRooms* rooms, bool bodies, std::uint64_t tick) {
+                                  const FloorRooms* rooms, bool bodies, std::uint64_t tick,
+                                  const Doors* doors = nullptr) {
     out = FloorEntityState{};
     out.bodies = bodies;
     if (bodies) {
@@ -944,6 +945,18 @@ static void gather_floor_entities(Registry& reg, LayerId layer, FloorEntityState
             }
         }
     }
+    if (doors != nullptr) {
+        for (std::size_t i = 0; i < doors->list.size(); ++i) {
+            const MaskGroup& g = doors->list[i];
+            std::uint32_t standing = 0;
+            for (const MaskCell& mc : g.cells)
+                standing += static_cast<std::uint32_t>(mc.allow.count());
+            if (standing >= g.atoms) continue;
+            for (const MaskCell& mc : g.cells)
+                out.groupRests.push_back(
+                    GroupRest{static_cast<std::uint32_t>(i), mc.ci, mc.allow});
+        }
+    }
 }
 
 static std::size_t spawn_prop_records(Registry& reg, const World& world, LayerId layer,
@@ -1015,21 +1028,44 @@ static void restore_room_deltas(FloorRooms& rooms, std::span<const RoomDelta> de
     }
 }
 
+static std::size_t restore_group_rests(Doors& doors, std::span<const GroupRest> rests) {
+    std::size_t made = 0;
+    for (const GroupRest& r : rests) {
+        MaskCell* at = nullptr;
+        if (r.group < doors.list.size())
+            for (MaskCell& mc : doors.list[r.group].cells)
+                if (mc.ci == r.ci) at = &mc;
+        if (at == nullptr) {
+            std::fprintf(stderr,
+                         "[save] restore_group_rests: group %u has no cell %u (groups %zu) — skipped\n",
+                         r.group, r.ci, doors.list.size());
+            continue;
+        }
+        for (std::size_t wd = 0; wd < kSubMaskWords; ++wd)
+            at->allow.words[wd] &= r.left.words[wd];
+        ++made;
+    }
+    return made;
+}
+
 void floor_things_raise(Registry& reg, const World& world, LayerId layer,
                         int floorNumber, const FloorEntityState& ents,
-                        FloorRooms& rooms, EventBus& bus, std::uint64_t tick) {
+                        FloorRooms& rooms, EventBus& bus, std::uint64_t tick,
+                        Doors* doors) {
     const std::size_t np = spawn_prop_records(reg, world, layer, ents, bus, tick);
     spawn_body_rows(reg, layer, ents);
     const std::size_t ni = spawn_item_rows(reg, layer, ents.solids, tick);
     restore_room_deltas(rooms, ents.roomDeltas);
+    const std::size_t ng =
+        doors != nullptr ? restore_group_rests(*doors, ents.groupRests) : 0u;
     std::size_t moving = 0;
     for (const SolidRow& r : ents.solids)
         if (dot(r.at.v, r.at.v) > 0.0f || dot(r.at.w, r.at.w) > 0.0f) ++moving;
     std::fprintf(stderr,
                  "[persist] этаж %d, вещи встали из записи: %zu props, %zu bodies, %zu corpses, "
-                 "%zu pickups, %zu room deltas; твёрдых тел %zu, в движении %zu\n",
+                 "%zu pickups, %zu room deltas, %zu group rests; твёрдых тел %zu, в движении %zu\n",
                  floorNumber, np, ents.formBodies.size(), ents.corpses.size(), ni,
-                 ents.roomDeltas.size(), ents.solids.size(), moving);
+                 ents.roomDeltas.size(), ng, ents.solids.size(), moving);
     if (!ents.bodies) return;
     bus.deeds_load(ents.deeds.data(), static_cast<std::uint32_t>(ents.deeds.size()),
                    ents.deedsUnread);
@@ -1596,12 +1632,13 @@ static bool apply_floor_snapshot(World& w, const std::uint8_t* bytes, std::size_
 static void floor_file_write(const World& w, int floorNumber, std::vector<std::uint8_t>& out,
                              const FloorEntityState& e, const FloorModuleKey& key) {
     std::vector<std::uint8_t> blob;
-    const std::pair<std::size_t, std::uint32_t> counts[5] = {
+    const std::pair<std::size_t, std::uint32_t> counts[6] = {
         {e.props.size(), kMaxFloorRecords},
         {e.formBodies.size(), kMaxSolidRows},
         {e.corpses.size(), kMaxSolidRows},
         {e.solids.size(), kMaxSolidRows},
-        {e.roomDeltas.size(), kMaxFloorRecords}};
+        {e.roomDeltas.size(), kMaxFloorRecords},
+        {e.groupRests.size(), kMaxFloorRecords}};
     for (const auto& [rows, cap] : counts)
         if (rows > cap) {
             std::fprintf(stderr,
@@ -1647,6 +1684,7 @@ static void floor_file_write(const World& w, int floorNumber, std::vector<std::u
         put_table(bw, corpses);
         put_table(bw, solids);
         put_table(bw, e.roomDeltas);
+        put_table(bw, e.groupRests);
         bw.b8(e.bodies);
         if (e.bodies) {
             put_table(bw, e.mobs);
@@ -1689,9 +1727,10 @@ static void floor_file_write(const World& w, int floorNumber, std::vector<std::u
 std::shared_future<void> floor_fold(Registry& reg, World& w, LayerId layer,
                                     int floorNumber, const FloorRooms& rooms,
                                     const EventBus& bus, const FloorModuleKey& key,
-                                    FloorDeltas& deltas, bool leaving, std::uint64_t tick) {
+                                    FloorDeltas& deltas, bool leaving, std::uint64_t tick,
+                                    const Doors* doors) {
     auto ents = std::make_shared<FloorEntityState>();
-    gather_floor_entities(reg, layer, *ents, &rooms, !leaving, tick);
+    gather_floor_entities(reg, layer, *ents, &rooms, !leaving, tick, doors);
     if (!leaving) {
         const std::uint32_t next = bus.deeds_end();
         const std::uint32_t kept =
@@ -1803,6 +1842,7 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
         !get_table(br, left, ents.solids, kMaxSolidRows) || !solids_valid(ents))
         return fail(SaveError::SizeMismatch);
     if (!get_table(br, left, ents.roomDeltas)) return fail(SaveError::SizeMismatch);
+    if (!get_table(br, left, ents.groupRests)) return fail(SaveError::SizeMismatch);
     if (!take(1)) return fail(SaveError::SizeMismatch);
     br.b8(ents.bodies);
     if (ents.bodies) {

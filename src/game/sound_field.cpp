@@ -210,7 +210,7 @@ int face_open_lanes(const SubMask& a, const SubMask& b, int axis) noexcept {
 
 float door_open_ratio(const MacroGrid& grid, const SubField<CellType>* subMat,
                       const MaskGroup& g) noexcept {
-    int total = 0;
+    const int total = static_cast<int>(g.atoms);
     int blocked = 0;
     const auto& masks = grid.masks();
     const auto& types = grid.types();
@@ -219,8 +219,6 @@ float door_open_ratio(const MacroGrid& grid, const SubField<CellType>* subMat,
         const SubMask& m = masks[mc.ci];
         const CellType* pg = subMat != nullptr ? subMat->page(mc.ci) : nullptr;
         const CellType cellMat = types[mc.ci];
-        for (int wd = 0; wd < static_cast<int>(kSubMaskWords); ++wd)
-            total += std::popcount(mc.allow.words[wd]);
         if (m.empty()) continue;
         for (int b = 0; b < kSubVoxels; ++b) {
             if (!mc.allow.test(b) || !m.test(b)) continue;

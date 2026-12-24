@@ -14,22 +14,31 @@
 
 namespace giga {
 class World;
+struct CarveResult;
 }
 
 namespace giga::game {
 
 struct NoiseField;
 
+struct DoorCell {
+    std::uint32_t ci = 0;
+    std::uint32_t group = 0;
+};
+
 struct Doors {
     std::vector<MaskGroup> list;
     // Лифтовые створки по хабам [0, kFastHubsPerFloor) — индексы в list.
     std::uint32_t lift[4] = {kNoPortal, kNoPortal, kNoPortal, kNoPortal};
+    std::vector<DoorCell> cells;
 };
 
 struct CabinFixture {};
 
 void door_declare(Doors& doors, const std::vector<Doorway>& ways,
                   const LiftEntrances& lifts, CellType leafMat);
+
+void group_strike(Doors& doors, const CarveResult& carved);
 
 // «Закрыта» — вопрос к миру (закон 2): в allow-битах группы есть
 // субвоксели её материала.

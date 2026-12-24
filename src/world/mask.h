@@ -26,6 +26,7 @@ struct MaskGroup {
     // объявлении (wrap-осознанное среднее центров клеток), не назначен.
     vec3 centre{0.0f, 0.0f, 0.0f};
     std::vector<MaskCell> cells;
+    std::uint32_t atoms = 0;
 };
 
 inline constexpr std::uint32_t kNoPortal = 0xFFFFFFFFu;

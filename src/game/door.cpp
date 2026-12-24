@@ -1,5 +1,6 @@
 #include "game/door.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -47,6 +48,8 @@ MaskGroup column_group(std::uint8_t cx, std::uint8_t cy, std::uint8_t cz,
             static_cast<std::uint32_t>(
                 macro_index(wx, wy, wrap_macro(z))),
             leaf});
+    g.atoms = static_cast<std::uint32_t>(leaf.count()) *
+              static_cast<std::uint32_t>(g.cells.size());
     g.centre = wrap_pos(
         vec3{(static_cast<float>(wx) + 0.5f) * kCellSize,
              (static_cast<float>(wy) + 0.5f) * kCellSize,
@@ -110,6 +113,7 @@ bool door_in_hermetic_zone(const World& w, const MaskGroup& g) {
 void door_declare(Doors& doors, const std::vector<Doorway>& ways,
                   const LiftEntrances& lifts, CellType leafMat) {
     doors.list.clear();
+    doors.cells.clear();
     for (auto& l : doors.lift) l = kNoPortal;
     if (leafMat >= kMatCount) {
         std::fprintf(stderr,
@@ -149,6 +153,32 @@ void door_declare(Doors& doors, const std::vector<Doorway>& ways,
             static_cast<std::uint8_t>(wrap_macro(hcx + dx)),
             static_cast<std::uint8_t>(wrap_macro(hcy + dy)),
             static_cast<std::uint8_t>(wrap_macro(e.h)), /*h=*/1, leafMat, shaftWall));
+    }
+
+    for (std::size_t gi = 0; gi < doors.list.size(); ++gi)
+        for (const MaskCell& mc : doors.list[gi].cells)
+            doors.cells.push_back(DoorCell{mc.ci, static_cast<std::uint32_t>(gi)});
+    std::sort(doors.cells.begin(), doors.cells.end(),
+              [](const DoorCell& a, const DoorCell& b) {
+                  return a.ci != b.ci ? a.ci < b.ci : a.group < b.group;
+              });
+}
+
+void group_strike(Doors& doors, const CarveResult& carved) {
+    if (doors.cells.empty()) return;
+    for (const auto* atoms : {&carved.destroyed, &carved.detached}) {
+        for (const CarvedVoxel& v : *atoms) {
+            auto it = std::lower_bound(
+                doors.cells.begin(), doors.cells.end(), v.cell,
+                [](const DoorCell& a, std::uint32_t ci) { return a.ci < ci; });
+            for (; it != doors.cells.end() && it->ci == v.cell; ++it) {
+                MaskGroup& g = doors.list[it->group];
+                // без сверки вещества выстрел по куче или косяку в открытом проёме дырявил бы убранное полотно
+                if (v.mat != g.mat) continue;
+                for (MaskCell& mc : g.cells)
+                    if (mc.ci == v.cell) mc.allow.clear(v.bit);
+            }
+        }
     }
 }
 
@@ -268,9 +298,7 @@ DeedRefusal switch_use(World& w, const Registry& reg, const Doors& doors, LayerI
                        Entity sw, bool on, std::vector<std::uint32_t>& dirty,
                        NoiseField* noise, std::uint32_t actor) {
     const Interactable* ia = reg.valid(sw) ? reg.try_get<const Interactable>(sw) : nullptr;
-    // сорванная с якоря кнопка навес не теряет, но проводки у неё больше нет
-    if (ia == nullptr || !reg.all_of<StaticPropTag>(sw) || ia->group >= doors.list.size())
-        return DeedRefusal::Dead;
+    if (ia == nullptr || ia->group >= doors.list.size()) return DeedRefusal::Dead;
     return group_switch(w, doors.list[ia->group], on, reg, layer, dirty, noise, actor)
                ? DeedRefusal::None
                : DeedRefusal::Body;

@@ -35,6 +35,7 @@
 #include "world/anchor.h"
 #include "world/destruct.h"
 #include "world/level_stack.h"
+#include "world/macro_grid.h"
 
 namespace giga::game {
 
@@ -213,6 +214,13 @@ struct RoomDelta {
 };
 GIGA_ROW_BYTES(giga::game::RoomDelta, 2 + 2);
 
+struct GroupRest {
+    std::uint32_t group = 0;
+    std::uint32_t ci = 0;
+    SubMask left{};
+};
+GIGA_ROW_BYTES(giga::game::GroupRest, 4 + 4 + 8 * kSubMaskWords);
+
 struct MobBodyRecord {
     std::uint16_t kind = 0;
     std::int16_t hp = 0;
@@ -235,6 +243,7 @@ struct FloorEntityState {
     std::vector<CorpseRow> corpses;
     std::vector<SolidRow> solids;
     std::vector<RoomDelta> roomDeltas;
+    std::vector<GroupRest> groupRests;
     bool bodies = false;
     std::vector<MobBodyRecord> mobs;
     std::vector<ResidentBodyRecord> residents;
@@ -261,18 +270,20 @@ struct FloorModuleKey {
 
 // 'G','H','2','F'
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u;
-inline constexpr std::uint32_t kFloorFileVersion = 49u;
+inline constexpr std::uint32_t kFloorFileVersion = 50u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 
 struct FloorRooms;
+struct Doors;
 
 // leaving: страницы вещества уводятся из w, кодировка идёт в фоне — w после этого только под выгрузку;
 // живые тела и окно деяний пишет только свёртка без ухода
 std::shared_future<void> floor_fold(Registry& reg, World& w, LayerId layer,
                                     int floorNumber, const FloorRooms& rooms,
                                     const EventBus& bus, const FloorModuleKey& key,
-                                    FloorDeltas& deltas, bool leaving, std::uint64_t tick);
+                                    FloorDeltas& deltas, bool leaving, std::uint64_t tick,
+                                    const Doors* doors = nullptr);
 
 bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
                      SaveError* err, const FloorModuleKey* expect, FloorEntityState* entsOut);
@@ -297,7 +308,8 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st,
 
 void floor_things_raise(Registry& reg, const World& world, LayerId layer,
                         int floorNumber, const FloorEntityState& ents,
-                        FloorRooms& rooms, EventBus& bus, std::uint64_t tick);
+                        FloorRooms& rooms, EventBus& bus, std::uint64_t tick,
+                        Doors* doors = nullptr);
 
 void floor_things_by_seed(const World& world, const FloorRooms& rooms, FloorKind kind,
                           LayerId layer, int floorNumber, unsigned seed,

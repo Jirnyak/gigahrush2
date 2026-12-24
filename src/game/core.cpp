@@ -686,6 +686,7 @@ void step_combat_carve(Core& c) {
             f.carveEchoes.push_back(e);
         }
         if (ap.removed <= 0) continue;
+        group_strike(f.doors, f.carveResult);
         ++t.sites;
         t.cells += f.carveResult.dirtyCells.size();
         (void)core_geometry_changed(c, GeomWriter::Carve, f.layer,
@@ -964,9 +965,12 @@ bool floor_up_entities(Core& c, LayerId layer, int floor) {
     const bool took = c.streamer.take_raised(c.tower.registry, floor, raised);
     if (took) f.rooms = std::move(raised.zones);
     const bool restored = raised.restored;
+    const FloorRow* row = c.tower.floors.at(floor);
+    // Двери объявляют до подъёма вещей: запись несёт остаток пробитых групп, а объявление группы стирает
+    if (row != nullptr) floor_declare_doors(f.doors, floor, row->kind, row->seed);
     if (raised.things != nullptr)
         floor_things_raise(f.reg, w, layer, floor, *raised.things, f.rooms, f.bus,
-                           tick_of(c));
+                           tick_of(c), row != nullptr ? &f.doors : nullptr);
     const PinTally pins = prop_pins_sync(f.reg, f.stack);
     const BodiesPlaced bodies = place_bodies_safely(f.reg, w, layer);
     std::fprintf(
@@ -1005,7 +1009,6 @@ void floor_up_doors_nav(Core& c, LayerId layer, int floor, const FloorRow& row,
     World& w = f.stack.layer(layer);
     rooms_supply_rebuild(f.rooms, f.reg, layer);
     floor_places_print(f.reg, f.rooms, layer, floor);
-    floor_declare_doors(f.doors, floor, row.kind, row.seed);
     if (!restored) f.doorDirtyBuiltLayer = layer;
     floor_dress_lift_portals(f.reg, w, f.doors, layer, f.doorDirtyBuilt, !restored);
     f.nav.set_light_table(f.lights.table.lamps.data(), lamp_levels_of(f.lights.table),
@@ -1192,7 +1195,7 @@ FloorUp core_floor_up(Core& c, int floor, NpcId seat) {
 void core_floor_fold(Core& c, bool leaving) {
     ActiveFloor& f = c.floor;
     c.streamer.fold(f.stack, c.tower.registry, f.reg, f.rooms, f.bus, f.number, leaving,
-                    tick_of(c));
+                    tick_of(c), &f.doors);
     if (leaving) f.bus.deeds_forget();
 }
 
