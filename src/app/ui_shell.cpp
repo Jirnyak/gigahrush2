@@ -57,6 +57,7 @@ DeathScreenAction draw_death_screen_ui(UiShell& shell, const char* statusLine) {
                 row("Погибший носитель", d.prevName, crt::kAmber);
             row("Режим забега", death_mode_label_ru(d.mode), crt::kPhosphor);
             row("Причина гибели", death_cause_label_ru(d.cause), crt::kAmber);
+            if (d.killer[0] != '\0') row("Кем убит", d.killer, crt::kAmber);
             std::snprintf(val, sizeof val, "этаж %d", d.floor);
             row("Этаж гибели", val, crt::kPhosphor);
             std::snprintf(val, sizeof val, "этаж %d", d.deepestFloor);

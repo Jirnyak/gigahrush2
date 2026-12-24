@@ -517,7 +517,6 @@ int main(int argc, char** argv) {
     bool reincarnateWanted = false;
     bool wireClockReset = false;
     bool clothClockReset = false;
-    DeathScreenCause lastPlayerDeathCause = DeathScreenCause::Unknown;
     bool runStartAutosaveWanted = false;
     bool pauseMenuReturnWanted = false;
     char saveLine[96] = {};
@@ -624,7 +623,6 @@ int main(int argc, char** argv) {
         .camera = camera,
         .lastCamMat = lastCamMat,
         .kills = kills,
-        .lastPlayerDeathCause = lastPlayerDeathCause,
         .crowdDead = crowdDead,
         .wireClockReset = wireClockReset,
         .clothClockReset = clothClockReset,
@@ -1391,29 +1389,6 @@ int main(int argc, char** argv) {
                         kills = pm0->kills;
                 }
                 const game::InputDeath& inputDeath = core.floor.tally.inputDeath;
-                if (inputDeath.died) {
-                    switch (inputDeath.cause) {
-                    case game::DeathCause::Attrition:
-                        lastPlayerDeathCause = DeathScreenCause::Attrition;
-                        break;
-                    case game::DeathCause::World:
-                        lastPlayerDeathCause = DeathScreenCause::World;
-                        break;
-                    case game::DeathCause::Monster:
-                        lastPlayerDeathCause = DeathScreenCause::Monster;
-                        break;
-                    case game::DeathCause::Human:
-                        lastPlayerDeathCause = DeathScreenCause::Human;
-                        break;
-                    case game::DeathCause::Resident:
-                        lastPlayerDeathCause = DeathScreenCause::Resident;
-                        break;
-                    case game::DeathCause::Unknown:
-                    case game::DeathCause::Count:
-                        lastPlayerDeathCause = DeathScreenCause::Unknown;
-                        break;
-                    }
-                }
                 if (!reg.valid(player) || reg.any_of<game::Dead, game::Corpse>(player)) {
                     if (shotPath) {
                         giga::app::shot_handle_early_player_death(

@@ -362,11 +362,8 @@ DeathCause death_cause(const Registry& reg, Entity victim, const Dead& d) {
         return d.channel == static_cast<std::uint8_t>(kDamageChannels)
                    ? DeathCause::Attrition
                    : DeathCause::World;
-    if (!reg.valid(d.killer)) return DeathCause::Unknown;
-    if (d.killer == victim) return DeathCause::Human;
-    if (reg.all_of<NpcRef>(d.killer)) return DeathCause::Resident;
-    if (reg.all_of<BodyKind>(d.killer)) return DeathCause::Monster;
-    return DeathCause::Unknown;
+    if (d.killer == victim) return DeathCause::Self;
+    return reg.valid(d.killer) ? DeathCause::Body : DeathCause::Unknown;
 }
 
 std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
@@ -1681,7 +1678,6 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
 
     struct BodyHit {
         Entity e;
-        vec3 pos;
         float dose;
         std::uint8_t ch;
         bool gas;
@@ -1702,7 +1698,7 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
         bool gas = false;
         if (harm != nullptr) body_cells_harm(harm, level, tr.pos, half, dose, ch, gas);
         if (dose > 0.0f && ch < kDamageChannels)
-            hits.push_back(BodyHit{e, tr.pos, dose, ch, gas});
+            hits.push_back(BodyHit{e, dose, ch, gas});
         else if (reg.all_of<MatterExposure>(e))
             clearList.push_back(e);
     };
@@ -1712,17 +1708,13 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
 
     // броня — в дробном долге до округления: целый mitigate на импульсе 2 HP резист < 50% не режет вовсе
     constexpr float kPulseDt = 0.25f;
-    constexpr float kGasCoughCdS = 2.5f;
-    constexpr std::uint32_t kMaxCoughsPerTick = 2u;
     std::uint32_t hurt = 0;
-    std::uint32_t coughsThisTick = 0;
     for (const BodyHit& h : hits) {
         if (!reg.valid(h.e) || reg.all_of<Dead>(h.e)) continue;
         MatterExposure& exp = reg.get_or_emplace<MatterExposure>(h.e);
         exp.channel = h.ch;
         exp.gas = h.gas;
         const DamageChannel ch = static_cast<DamageChannel>(h.ch);
-        if (exp.coughCd > 0.0f) exp.coughCd = std::max(0.0f, exp.coughCd - dt);
         exp.debt += h.dose * dt *
                     armour_keep(reg, h.e, ch, &pool,
                                 h.gas ? FormRole::Sense : FormRole::Count);
@@ -1740,25 +1732,7 @@ std::uint32_t material_damage_step(Registry& reg, NpcPool& pool,
         const DamageResult r = apply_damage(
             reg, pool, h.e, dmg, ch, kWorldActor, &w.grid(), particles,
             &w.gravity(), kDmgPremitigated, kNoTick, noise);
-        if (r.applied > 0) {
-            ++hurt;
-            if (!r.lethal && noise != nullptr &&
-                ch == DamageChannel::Chemistry && h.gas &&
-                exp.coughCd <= 0.0f && reg.all_of<NpcRef>(h.e)) {
-                const std::uint32_t tok = static_cast<std::uint32_t>(
-                    entt::to_integral(h.e));
-                if (coughsThisTick < kMaxCoughsPerTick) {
-                    noise_publish(*noise, layer, h.pos,
-                                  sound_noise(SoundRow::GasCough),
-                                  noise_actor_token(tok));
-                    exp.coughCd = kGasCoughCdS;
-                    ++coughsThisTick;
-                } else {
-                    exp.coughCd = 0.35f + 0.15f * static_cast<float>(
-                                                      hash_u32(tok) % 7u);
-                }
-            }
-        }
+        if (r.applied > 0) ++hurt;
     }
     return hurt;
 }

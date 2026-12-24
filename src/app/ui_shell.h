@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "game/combat.h"
 #include "game/economy.h"
 #include "game/npc_pool.h"
 
@@ -36,23 +37,13 @@ enum class UiWindow : std::uint8_t {
     Teller,
 };
 
-enum class DeathScreenCause : std::uint8_t {
-    Unknown = 0,
-    Attrition,
-    World,
-    Monster,
-    Human,
-    Resident,
-};
-
-inline const char* death_cause_label_ru(DeathScreenCause cause) {
+inline const char* death_cause_label_ru(game::DeathCause cause) {
     switch (cause) {
-    case DeathScreenCause::Attrition: return "Истощение организма";
-    case DeathScreenCause::World:     return "Гибель от среды сектора";
-    case DeathScreenCause::Monster:   return "Растерзан тварью";
-    case DeathScreenCause::Human:     return "Погиб в схватке";
-    case DeathScreenCause::Resident:  return "Убит жильцом сектора";
-    case DeathScreenCause::Unknown:   break;
+    case game::DeathCause::Attrition: return "Истощение организма";
+    case game::DeathCause::World:     return "Гибель от среды сектора";
+    case game::DeathCause::Self:      return "Погиб от своей руки";
+    case game::DeathCause::Body:      return "Убит в схватке";
+    case game::DeathCause::Unknown:   break;
     }
     return "Причина не установлена";
 }
@@ -68,7 +59,7 @@ inline const char* death_mode_label_ru(game::DeathMode mode) {
 
 struct DeathSummary {
     game::DeathMode mode = game::DeathMode::Reload;
-    DeathScreenCause cause = DeathScreenCause::Unknown;
+    game::DeathCause cause = game::DeathCause::Unknown;
     std::int32_t floor = 0;
     std::int32_t deepestFloor = 0;
     std::int32_t accountRub = 0;
@@ -84,6 +75,7 @@ struct DeathSummary {
     game::NpcId nextHostId = game::kInvalidNpc;
     std::uint16_t nextHostFaction = 0;
     char prevName[64] = {};
+    char killer[64] = {};
     char nextHostName[64] = {};
 };
 

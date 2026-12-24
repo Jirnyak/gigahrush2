@@ -24,7 +24,6 @@ struct RideResult {
     std::uint32_t movedTotal = 0;
     std::uint32_t movedBodies = 0;
     std::uint32_t movedOther = 0;
-    std::uint32_t movedMobs = 0;
     bool moved = false;
 };
 
@@ -49,8 +48,7 @@ bool cabin_depart(Registry& reg, const NpcPool& pool, int fromFloor,
                   LayerId fromLayer, CabinCell from, const GravityFrame& fromFrame,
                   bool sweep, Entity rider, CabinCargo& out,
                   NoiseField* noise = nullptr);
-RideResult cabin_arrive(Registry& reg, NpcPool& pool, FloorColumn& floors,
-                        const CabinCargo& cargo, int dstFloor, LayerId dstLayer,
+RideResult cabin_arrive(Registry& reg, NpcPool& pool, const CabinCargo& cargo, int dstFloor, LayerId dstLayer,
                         CabinCell dst,
                         const GravityFrame& dstFrame,
                         Entity* outMovedBodies = nullptr,

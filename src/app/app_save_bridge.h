@@ -123,7 +123,6 @@ struct SaveBridgeCtx {
     CameraMatrices& lastCamMat;
 
     std::uint32_t& kills;
-    DeathScreenCause& lastPlayerDeathCause;
     std::uint32_t& crowdDead;
 
     bool& wireClockReset;

@@ -440,7 +440,6 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     ctx.triggers.init();
     ctx.fastTravel.unlock(ctx.startFloor);
     ctx.kills = 0;
-    ctx.lastPlayerDeathCause = DeathScreenCause::Unknown;
     ctx.reincarnateWanted = false;
     ctx.runStartAutosaveWanted = false;
     ctx.pauseMenuReturnWanted = false;
@@ -595,7 +594,6 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
     const LayerId nl = ctx.activeLayer;
     floor_entered(ctx, nl);
     ctx.kills = in.kills;
-    ctx.lastPlayerDeathCause = DeathScreenCause::Unknown;
     ctx.crowdDead = 0;
     crash_log_set_floor_seed(
         ctx.tower.floors.seed_of(ctx.currentFloor));
@@ -648,7 +646,8 @@ void handle_player_death(SaveBridgeCtx& ctx, LiftRideState& lift,
     const game::DeathMode mode = game::death_mode(ctx.ledger);
     DeathSummary ds{};
     ds.mode = mode;
-    ds.cause = ctx.lastPlayerDeathCause;
+    ds.cause = info.cause;
+    std::snprintf(ds.killer, sizeof ds.killer, "%s", info.killer);
     ds.floor = ctx.currentFloor;
     ds.deepestFloor = ctx.ledger.deepestFloor;
     ds.accountRub = info.account;
@@ -793,7 +792,6 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
                  static_cast<unsigned>(fac), ctx.currentFloor,
                  static_cast<unsigned>(ctx.ledger.deathCount));
 
-    ctx.lastPlayerDeathCause = DeathScreenCause::Unknown;
     menu_start_playing(ctx);
     if (!ctx.autoStand && !ctx.shotPath)
         (void)save_run_now(ctx, lift, AutosaveReason::RunStart);

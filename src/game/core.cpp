@@ -139,10 +139,10 @@ void lift_swap(Core& c) {
                                 lift_cabin_coord(t.floors, dst, hub), &f.noise);
     c.streamer.keep_only(f.stack, t.registry, f.reg, t.pool, dst);
     std::fprintf(stderr,
-                 "[lift] кабина %d -> %d (хаб %d): груз %zu (тел %u, прочего %u, из них "
-                 "мобов %u); этаж %d записан со своего слоя %u\n",
+                 "[lift] кабина %d -> %d (хаб %d): груз %zu (тел %u, прочего %u); "
+                 "этаж %d записан со своего слоя %u\n",
                  fromFloor, dst, hub, l.cargo.e.size(), ride.movedBodies, ride.movedOther,
-                 ride.movedMobs, fromFloor, static_cast<unsigned>(fromLayer));
+                 fromFloor, static_cast<unsigned>(fromLayer));
     f.doorDirty.clear();
     f.player = ride.player;
     f.number = ride.floor;
@@ -747,6 +747,21 @@ void step_drop_dead_hands(Core& c) {
     drop_dead_hands(c.floor.reg, c.tower.pool, c.floor.stack, c.floor.layer);
 }
 
+static void body_name(const Registry& reg, const NpcPool& pool, Entity e, char* out,
+                      std::size_t cap) {
+    const NpcId id = body_sheet(reg, pool, e).side.id;
+    if (id == kInvalidNpc) {
+        if (const BodyKind* k = reg.try_get<const BodyKind>(e))
+            std::snprintf(out, cap, "%s", mob_name(static_cast<MobKind>(k->row)));
+        return;
+    }
+    char first[kNameLen + 1] = {};
+    char last[kNameLen + 1] = {};
+    std::memcpy(first, pool.name(id).data(), kNameLen);
+    std::memcpy(last, pool.surname(id).data(), kNameLen);
+    std::snprintf(out, cap, "%s%s%s", first, first[0] != '\0' && last[0] != '\0' ? " " : "", last);
+}
+
 InputDeath input_death(Core& c) {
     ActiveFloor& f = c.floor;
     InputDeath out;
@@ -760,15 +775,10 @@ InputDeath input_death(Core& c) {
         nr != nullptr && pool.valid(nr->id)) {
         out.id = nr->id;
         out.account = pool.account(nr->id);
-        char first[kNameLen + 1] = {};
-        char last[kNameLen + 1] = {};
-        std::memcpy(first, pool.name(nr->id).data(), kNameLen);
-        std::memcpy(last, pool.surname(nr->id).data(), kNameLen);
-        if (first[0] != '\0' && last[0] != '\0')
-            std::snprintf(out.name, sizeof out.name, "%s %s", first, last);
-        else if (first[0] != '\0')
-            std::snprintf(out.name, sizeof out.name, "%s", first);
     }
+    body_name(f.reg, pool, f.player, out.name, sizeof out.name);
+    if (out.cause == DeathCause::Body)
+        body_name(f.reg, pool, dead->killer, out.killer, sizeof out.killer);
     return out;
 }
 
@@ -785,17 +795,6 @@ void step_deaths(Core& c) {
                 tick_of(c), Deed{record_ref(npc_handle(nr.id, nr.gen)), 0, kVerbKill},
                 kInvalidHandle, static_cast<std::int16_t>(f.number),
                 kill_price(body_sheet(std::as_const(f.reg), pool, e)));
-        }
-    }
-    {
-        FloorColumn& col = c.tower.floors;
-        auto dead = f.reg.view<const Dead, const OwnSheet, const Transform>();
-        for (auto e : dead) {
-            const ModuleId m =
-                c.tower.registry.module_on_layer(dead.get<const Transform>(e).layer);
-            if (m == kInvalidModule || m >= col.count) continue;
-            FloorRow& row = col.rows[col.numbers[m] - kMinFloor];
-            if (row.mobs != 0) --row.mobs;
         }
     }
     (void)finalize_deaths(f.reg, f.stack, c.tower.pool, f.bus, tick_of(c));

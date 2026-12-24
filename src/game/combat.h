@@ -124,7 +124,7 @@ std::uint32_t finalize_deaths(Registry& reg, const LevelStack& stack,
                               std::uint64_t tick);
 
 enum class DeathCause : std::uint8_t {
-    Attrition = 0, World, Monster, Human, Resident, Unknown, Count
+    Attrition = 0, World, Self, Body, Unknown
 };
 
 DeathCause death_cause(const Registry& reg, Entity victim, const Dead& d);
@@ -250,7 +250,6 @@ struct MatterExposure {
     // HP после брони, ещё не нанесённые
     float debt = 0.0f;
     float elapsed = 0.25f;
-    float coughCd = 0.0f;
     std::uint8_t channel = 0xFFu;
     bool gas = false;
 };
