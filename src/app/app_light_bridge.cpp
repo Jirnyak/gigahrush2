@@ -176,7 +176,7 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
                 const float f = 1.0f - static_cast<float>(el) / 7.0f;
                 const float fade = safeNoFlicker ? (0.55f * f) : (f * f);
                 float energyScale = 1.0f;
-                if (const game::RangedDef* rd = game::ranged_for_item(w.item)) {
+                if (const game::RangedDef* rd = game::ranged_for_item(game::act_item(w))) {
                     const float rv = game::proj_speed_mps(rd->projSpeedDmps);
                     const float eTot =
                         0.5f * static_cast<float>(

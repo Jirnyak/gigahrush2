@@ -7,9 +7,9 @@
 
 #include "core/tick.h"
 #include "game/action_table.h"
-#include "game/interact_table.h"
 #include "game/inventory.h"
 #include "game/item_charge.h"
+#include "game/object_ref.h"
 
 namespace giga::game {
 
@@ -31,9 +31,7 @@ struct ActWindow {
     // строка actions.csv; осмыслен при durTicks > 0
     ActionId action = 0;
     std::uint8_t applied = 0;
-    InteractId place = kNoInteract;
-    std::uint8_t cell = 0xFFu;
-    ItemId item = kInvalidItem;
+    Deed what{};
 };
 
 struct Acting {
@@ -48,6 +46,8 @@ inline ActWindow& act_slot(Acting& a, ActSlot s) {
 inline const ActWindow& act_slot(const Acting& a, ActSlot s) {
     return a.slot[static_cast<std::size_t>(s)];
 }
+
+inline ItemId act_item(const ActWindow& w) { return item_of(w.what.object); }
 
 // тик раньше начала окна даёт ноль, а не огромное беззнаковое число
 inline std::uint64_t act_elapsed(const ActWindow& w, std::uint64_t tick) {
@@ -119,10 +119,8 @@ inline BreakResult break_flow(Acting& a, ActSlot s, std::uint8_t reason) {
 struct ActCarrier {
     std::uint32_t windupMs = 0;
     std::uint32_t lenMs = 0;
-    ItemId item = kInvalidItem;
-    InteractId place = kNoInteract;
+    Deed what{};
     ActSlot slot = ActSlot::Body;
-    std::uint8_t cell = 0xFFu;
 };
 
 inline std::span<const EffectId> act_effects(ActionId id) {
@@ -143,15 +141,16 @@ inline bool act_carried(ItemId item, const ActPurse& p) {
 
 inline bool act_can_pay(ActionId id, const ActCarrier& c, const ActPurse& p) {
     const ActCost cost = kActionCost[id];
-    if (cost == ActCost::Free || c.item == kInvalidItem) return true;
-    if (!act_carried(c.item, p)) return false;
+    const ItemId item = item_of(c.what.object);
+    if (cost == ActCost::Free || item == kInvalidItem) return true;
+    if (!act_carried(item, p)) return false;
     switch (cost) {
         case ActCost::Charge:
             return item_serves(*p.carrier);
         case ActCost::Fill: {
-            const ItemId unit = item_charge_fill(c.item);
+            const ItemId unit = item_charge_fill(item);
             return p.bag != nullptr && item_valid(unit) &&
-                   charge_of(*p.carrier) < item_charge_max(c.item) &&
+                   charge_of(*p.carrier) < item_charge_max(item) &&
                    inventory_count(*p.bag, unit) > 0;
         }
         case ActCost::Free:
@@ -162,7 +161,7 @@ inline bool act_can_pay(ActionId id, const ActCarrier& c, const ActPurse& p) {
 }
 
 inline void act_pay(ActionId id, const ActCarrier& c, const ActPurse& p) {
-    if (c.item == kInvalidItem) return;
+    if (item_of(c.what.object) == kInvalidItem) return;
     switch (kActionCost[id]) {
         case ActCost::Charge:
             // у строки с глаголом платит поток: очко заряда за очко пользы, а не окно в начале
@@ -221,9 +220,7 @@ inline bool act_start(Acting& a, ActionId id, const ActCarrier& c,
     w.applyTicks = static_cast<std::uint16_t>(windup > dur ? dur : windup);
     w.action = id;
     w.applied = 0;
-    w.item = c.item;
-    w.place = c.place;
-    w.cell = c.cell;
+    w.what = c.what;
     act_pay(id, c, p);
     return true;
 }
@@ -236,7 +233,7 @@ inline bool acting_take_apply(Acting& a, ActSlot s, std::uint64_t tick,
     if (act_elapsed(w, tick) < w.applyTicks) return false;
     w.applied = 1;
     if (w.action < kActionCount && kActionCost[w.action] == ActCost::Fill)
-        act_fill(w.item, p);
+        act_fill(act_item(w), p);
     return true;
 }
 
@@ -275,8 +272,8 @@ static_assert(std::is_trivially_copyable_v<Acting>,
 
 #include "core/row_law.h"
 
-GIGA_ROW_BYTES(giga::game::ActWindow, 24);
-GIGA_ROW_BYTES(giga::game::Acting, 72);
+GIGA_ROW_BYTES(giga::game::ActWindow, 32);
+GIGA_ROW_BYTES(giga::game::Acting, 96);
 
 GIGA_ROW(giga::game::BreakResult);
 GIGA_ROW(giga::game::ActCarrier);

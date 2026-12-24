@@ -14,16 +14,20 @@
 #include "game/needs.h"
 #include "game/needs_step.h"
 #include "game/npc_ref.h"
+#include "game/prop_system.h"
 #include "game/room_supply.h"
 
 namespace giga::game {
 
 namespace {
 
-VerbId window_verb(const ActWindow& w) {
-    if (w.durTicks == 0 || w.action >= kActionCount)
-        return static_cast<VerbId>(kVerbCount);
-    return kActionVerb[w.action];
+InteractId act_place(const Registry& reg, const ActWindow& w) {
+    const Entity at = static_cast<Entity>(w.what.object.id);
+    if (w.what.object.kind != ObjectKind::Interactor || !reg.valid(at) ||
+        !reg.all_of<StaticPropTag>(at))
+        return kNoInteract;
+    const Interactable* ia = reg.try_get<const Interactable>(at);
+    return ia != nullptr ? ia->row : kNoInteract;
 }
 
 struct FlowTick {
@@ -36,14 +40,15 @@ struct FlowTick {
 FlowTick flow_item(const ServeCtx& ctx, Entity e, NpcId id, const ActWindow& w,
                    const ServeFlow& f, VerbId verb, std::uint32_t ticks) {
     FlowTick out;
-    ItemSlot* const s = stack_open(ctx.pool.inventory(id), w.item);
+    const ItemId item = act_item(w);
+    ItemSlot* const s = stack_open(ctx.pool.inventory(id), item);
     if (s == nullptr) return out;
     const std::int64_t a = static_cast<std::int64_t>(f.points);
     const std::int64_t done = w.applyTicks;
     const std::int64_t row = f.rowTicks;
     const std::int64_t before = a * (done - ticks) / row;
     const std::int64_t due = a * done / row - before;
-    const std::uint16_t whole = item_charge_max(w.item);
+    const std::uint16_t whole = item_charge_max(item);
     const std::uint16_t had = charge_of(*s);
     const std::uint16_t got = static_cast<std::uint16_t>(due < had ? due : had);
     if (got == 0) return out;
@@ -59,7 +64,7 @@ FlowTick flow_item(const ServeCtx& ctx, Entity e, NpcId id, const ActWindow& w,
     (void)stack_spend(*s, got);
     const EffectPart part{static_cast<std::uint16_t>(whole - had),
                           static_cast<std::uint16_t>(whole - had + got), whole};
-    for (const EffectId fx : item_effects(w.item)) {
+    for (const EffectId fx : item_effects(item)) {
         if (ctx.reg.all_of<Dead>(e)) break;
         (void)effect_land(ctx.reg, ctx.pool, e, id, fx, ctx.tick, part);
     }
@@ -71,7 +76,7 @@ FlowTick flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
                      const ActWindow& w, const ServeFlow& f, VerbId verb, std::uint32_t ticks,
                      ServeTick& out) {
     if (ticks == 0 || f.rowTicks == 0) return {};
-    if (w.item != kInvalidItem) return flow_item(ctx, e, id, w, f, verb, ticks);
+    if (act_item(w) != kInvalidItem) return flow_item(ctx, e, id, w, f, verb, ticks);
     FlowTick flow;
     const std::uint64_t last = w.startTick + w.applyTicks;
     const float amount =
@@ -104,14 +109,16 @@ bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos, ServeT
     Acting* act = ctx.reg.try_get<Acting>(e);
     if (act == nullptr) return false;
     ActWindow& w = act_slot(*act, ActSlot::Body);
-    const VerbId mine = window_verb(w);
-    if (mine >= kVerbCount) return false;
+    const VerbId mine = w.what.verb;
     const bool wasDone = w.applied != 0;
-    const ServeFlow f = serve_flow(ctx.fr, room_at_pos(ctx.fr, pos), w.action, w.item, w.place);
-    // источник пропал — вещь ушла из сумки, комната перестала давать: занятие сорвано
+    const ItemId item = act_item(w);
+    const InteractId place = act_place(ctx.reg, w);
+    const ServeFlow f = serve_flow(ctx.fr, room_at_pos(ctx.fr, pos), w.action, item, place);
     // судить до взятия кванта: последний квант закрыл бы окно свершившимся
-    const bool gone = w.item != kInvalidItem &&
-                      stack_open(ctx.pool.inventory(id), w.item) == nullptr;
+    const bool gone =
+        w.what.object.kind == ObjectKind::Interactor
+            ? !interact_valid(place)
+            : item != kInvalidItem && stack_open(ctx.pool.inventory(id), item) == nullptr;
     if (!wasDone && (gone || f.points <= 0.0f)) {
         if (break_action(*act, ActSlot::Body, kBreakLeave, ctx.tick).broken) ++out.broke;
         return false;
@@ -133,9 +140,10 @@ bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos, ServeT
 }
 
 ItemSlot* fill_carrier(Inventory& bag, const ActWindow& w) {
-    if (w.cell < kInvSlots && bag.slots[w.cell].item == w.item && bag.slots[w.cell].count != 0)
-        return &bag.slots[w.cell];
-    return stack_open(bag, w.item);
+    const ItemId item = act_item(w);
+    if (w.what.slot != 0 && w.what.slot <= kInvSlots)
+        if (ItemSlot& s = bag.slots[w.what.slot - 1]; s.item == item && s.count != 0) return &s;
+    return stack_open(bag, item);
 }
 
 void fill_contact(const ServeCtx& ctx, Entity e, NpcId id, Acting& act) {
@@ -163,8 +171,7 @@ void serve_step(const ServeCtx& ctx, LayerId layer, ServeTick& out) {
         if (!ctx.pool.valid(id)) continue;
         if (!ctx.reg.all_of<Dead>(e)) fill_contact(ctx, e, id, act);
         ActWindow& w = act_slot(act, ActSlot::Body);
-        if (window_verb(w) >= kVerbCount) continue;
-        if (!act_open(w, ctx.tick)) continue;
+        if (!act_is_flow(w) || !act_open(w, ctx.tick)) continue;
         if (body_left(ctx.reg, e, ctx.tick)) {
             if (break_action(act, ActSlot::Body, kBreakLeave, ctx.tick).broken)
                 ++out.broke;

@@ -240,15 +240,11 @@ const game::ActWindow* deed_window(const HudContext& c) {
         return nullptr;
     const auto* act = c.reg->try_get<const game::Acting>(c.player);
     if (!act) return nullptr;
-    const game::ActWindow& body = game::act_slot(*act, game::ActSlot::Body);
-    if (game::act_busy(body, c.tick) && body.action < game::kActionCount &&
-        (game::kActionVerb[body.action] < game::kVerbCount || body.action == game::kActReload))
-        return &body;
-    constexpr game::ActSlot kHands[] = {game::ActSlot::HandR, game::ActSlot::HandL};
-    for (game::ActSlot slot : kHands) {
-        const game::ActWindow& hw = game::act_slot(*act, slot);
-        if (game::act_busy(hw, c.tick) && hw.action == game::kActReload)
-            return &hw;
+    constexpr game::ActSlot kSlots[] = {game::ActSlot::Body, game::ActSlot::HandR,
+                                        game::ActSlot::HandL};
+    for (game::ActSlot slot : kSlots) {
+        const game::ActWindow& w = game::act_slot(*act, slot);
+        if (game::act_busy(w, c.tick) && w.what.verb < game::kVerbCount) return &w;
     }
     return nullptr;
 }

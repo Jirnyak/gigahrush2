@@ -20,12 +20,6 @@ namespace giga::game {
 
 namespace {
 
-VerbId window_verb(const ActWindow& w) {
-    if (w.durTicks == 0 || w.action >= kActionCount)
-        return static_cast<VerbId>(kVerbCount);
-    return kActionVerb[w.action];
-}
-
 float span_left(const Needs& row, VerbId verb) {
     Needs probe = row;
     const SatisfyResult s = needs_satisfy(probe, verb, kNeedMax);
@@ -34,10 +28,8 @@ float span_left(const Needs& row, VerbId verb) {
 
 struct ServePlan {
     ItemSlot* from = nullptr;
-    ItemId item = kInvalidItem;
-    InteractId place = kNoInteract;
+    ActCarrier carrier{};
     ActionId action = static_cast<ActionId>(kActionCount);
-    std::uint32_t lenMs = 0;
     bool swap = false;
 };
 
@@ -62,8 +54,8 @@ DeedRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos
     // новое занятие сменяет прежнее, если глагол другой; то же самое — «занят»
     bool swap = false;
     if (act != nullptr && act_open(act_slot(*act, ActSlot::Body), ctx.tick)) {
-        const VerbId doing = window_verb(act_slot(*act, ActSlot::Body));
-        if (doing >= kVerbCount || doing == verb) return DeedRefusal::Busy;
+        const ActWindow& w = act_slot(*act, ActSlot::Body);
+        if (!act_is_flow(w) || w.what.verb == verb) return DeedRefusal::Busy;
         swap = true;
     }
 
@@ -106,11 +98,14 @@ DeedRefusal serve_judge(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos
     }
     // ноль в lenMs окно читает как «длина строки»; потолок — ширина durTicks
     len = len < 1u ? 1u : len > 0xFFFFu ? 0xFFFFu : len;
-    const ActCarrier carrier{
-        .lenMs = len * static_cast<std::uint32_t>(kSimStepMs), .item = item};
+    const ObjectRef source = from != nullptr                       ? item_ref(item)
+                             : what.kind == ObjectKind::Interactor ? what
+                                                                   : ObjectRef{};
+    const ActCarrier carrier{.lenMs = len * static_cast<std::uint32_t>(kSimStepMs),
+                             .what = Deed{.object = source, .verb = verb}};
     if (!act_can_pay(a, carrier, ActPurse{.carrier = from, .bag = &bag}))
         return DeedRefusal::Busy;
-    plan = ServePlan{from, item, place, a, carrier.lenMs, swap};
+    plan = ServePlan{from, carrier, a, swap};
     return DeedRefusal::None;
 }
 
@@ -149,16 +144,14 @@ DeedRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos
     if (const DeedRefusal no = serve_judge(ctx, e, id, pos, deed, plan);
         no != DeedRefusal::None)
         return no;
-    const ItemId item = plan.item;
-    const ActCarrier carrier{.lenMs = plan.lenMs, .item = item, .place = plan.place};
     Acting& acting = ctx.reg.get_or_emplace<Acting>(e);
     if (plan.swap && break_action(acting, ActSlot::Body, kBreakLeave, ctx.tick).broken)
         ++out.broke;
-    if (!act_start(acting, plan.action, carrier, ctx.tick,
+    if (!act_start(acting, plan.action, plan.carrier, ctx.tick,
                    ActPurse{.carrier = plan.from, .bag = &ctx.pool.inventory(id)}))
         return DeedRefusal::Busy;
 
-    if (item != kInvalidItem) ++out.bag;
+    if (plan.from != nullptr) ++out.bag;
     ++out.began;
     ++out.byVerb[deed.verb];
     return DeedRefusal::None;
@@ -180,8 +173,11 @@ DeedRefusal fill(Registry& reg, NpcPool& pool, Entity e, NpcId id, const Deed& d
     if (const Equipped* eq = reg.try_get<const Equipped>(e))
         for (const bool right : {false, true})
             if (equip_cell(*eq, hand_slot(right)) == cell) at = hand_act(right);
-    const ActCarrier carrier{
-        .windupMs = item_use_ms(s.item), .item = s.item, .slot = at, .cell = cell};
+    const ActCarrier carrier{.windupMs = item_use_ms(s.item),
+                             .what = Deed{.object = item_ref(s.item),
+                                          .verb = deed.verb,
+                                          .slot = static_cast<std::uint8_t>(cell + 1)},
+                             .slot = at};
     return act_start(reg.get_or_emplace<Acting>(e), kActReload, carrier, tick,
                      ActPurse{.carrier = &s, .bag = &bag})
                ? DeedRefusal::None
@@ -193,7 +189,7 @@ VerbId serve_holding(const Registry& reg, Entity e, std::uint64_t tick) {
     const Acting* act = reg.try_get<const Acting>(e);
     if (act == nullptr) return none;
     const ActWindow& w = act_slot(*act, ActSlot::Body);
-    return act_open(w, tick) ? window_verb(w) : none;
+    return act_is_flow(w) && act_open(w, tick) ? w.what.verb : none;
 }
 
 }

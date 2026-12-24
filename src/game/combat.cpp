@@ -1406,7 +1406,7 @@ std::uint32_t ranged_step(Registry& reg, NpcPool& pool, const MacroGrid& grid, L
             const std::uint16_t rcd =
                 static_cast<std::uint16_t>(cd > 65535u ? 65535u : (cd < 1u ? 1u : cd));
             if (!act_start(act, def->action,
-                           ActCarrier{.lenMs = rcd, .item = gun, .slot = hs},
+                           ActCarrier{.lenMs = rcd, .what = Deed{item_ref(gun)}, .slot = hs},
                            tick, purse))
                 continue;
 
@@ -1492,7 +1492,7 @@ static std::uint32_t throw_one(Registry& reg, NpcPool& pool, LayerId layer, Enti
                 break;
             }
         if (!act_start(act, def->action,
-                       ActCarrier{.lenMs = def->cooldownMs, .item = item, .slot = hs},
+                       ActCarrier{.lenMs = def->cooldownMs, .what = Deed{item_ref(item)}, .slot = hs},
                        tick, ActPurse{.carrier = from, .bag = &inv}))
             continue;
 
@@ -1613,7 +1613,7 @@ std::uint32_t swing_step(Registry& reg, NpcPool& pool, EventBus* bus,
             const float struck =
                 grasp_kg(reg, self) + (held != kInvalidItem ? item_kg(held) : 0.0f);
             if (!act_start(act, wp->action,
-                           ActCarrier{.lenMs = swingCd, .item = heldWeapon,
+                           ActCarrier{.lenMs = swingCd, .what = Deed{item_ref(heldWeapon)},
                                       .slot = hand_act(right)},
                            tick, ActPurse{.carrier = tool, .bag = inv}))
                 continue;

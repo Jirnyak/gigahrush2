@@ -40,8 +40,9 @@ std::uint32_t sound_cue_step(Registry& reg, LayerId layer, std::uint64_t tick,
             const std::uint16_t begin = kSoundCueBegin[w.action];
             const std::uint16_t end = kSoundCueBegin[w.action + 1u];
             if (begin == end) continue;
-            std::uint16_t want = cue_item(begin, end, item_row(w.item));
-            if (want == 0u) want = cue_item(begin, end, item_row(item_charge_fill(w.item)));
+            const ItemId item = act_item(w);
+            std::uint16_t want = cue_item(begin, end, item_row(item));
+            if (want == 0u) want = cue_item(begin, end, item_row(item_charge_fill(item)));
             for (std::uint16_t i = begin; i < end; ++i) {
                 const SoundCue& cue = kSoundCues[i];
                 if (cue.itemRow != want || cue_elapsed(cue, w.durTicks) != el) continue;

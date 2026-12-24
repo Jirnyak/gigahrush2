@@ -348,7 +348,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                         w.startTick != g_combatPulse.lastShootStart[h] &&
                         game::act_elapsed(w, ctx.simTick) <= 6u) {
                         g_combatPulse.lastShootStart[h] = w.startTick;
-                        const float rawImp = camera_recoil_impulse(w.item);
+                        const float rawImp = camera_recoil_impulse(game::act_item(w));
                         const float flashDur = safeMode ? 0.045f : 0.060f;
                         if (g_combatPulse.muzzleFlashSec < flashDur) {
                             g_combatPulse.muzzleFlashSec = flashDur;
