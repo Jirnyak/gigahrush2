@@ -47,7 +47,7 @@ class EventBus;
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 93u;
+inline constexpr std::uint32_t kSaveVersion = 94u;
 
 enum class SaveError : std::uint8_t {
     None = 0,
@@ -124,8 +124,8 @@ static_assert(kSaveFixedWire == 60 + kCraftingWire,
 inline constexpr std::uint32_t kMaxFloorRecords = 65536u;
 // объектов на этаж — до 2^20, номер строки 32-битный
 inline constexpr std::uint32_t kMaxSolidRows = 1u << 20;
-// 2^20 строк × (964 Б записи + 8 Б макропопа) = 972 МиБ; 1024 — с запасом
-inline constexpr std::uint32_t kMaxMacroBytes = 1024u * 1024u * 1024u;
+// 2^20 строк × (1028 Б записи + 8 Б макропопа) = 1036 МиБ; 2048 — степень двойки выше
+inline constexpr std::uint32_t kMaxMacroBytes = 2048u * 1024u * 1024u;
 inline constexpr std::size_t kFactionWire =
     kRelFactionCount * kRelFactionCount;
 
@@ -134,8 +134,8 @@ inline constexpr std::uint32_t kMaxSnapBytes = 1024u * 1024u * 1024u;
 
 // строка; привязка: род, таблица, этаж, номер
 inline constexpr std::size_t kItemInstanceWire = 2 + (1 + 1 + 2 + 4);
-// тик, заказчик, исполнитель, «что»: объект, сколько, глагол; квест, долг
-inline constexpr std::size_t kDesireWire = 8 + (1 + 1 + 2 + 4) + 4 + (1 + 1 + 2 + 4) + 4 + 1 + 1 + 4;
+// тик, заказчик, исполнитель, «что»: объект, сколько, глагол; квест
+inline constexpr std::size_t kDesireWire = 8 + (1 + 1 + 2 + 4) + 4 + (1 + 1 + 2 + 4) + 4 + 1 + 1;
 
 inline std::size_t save_bytes_for(std::size_t macroBytes = 0,
                                   std::size_t factCount = 0,

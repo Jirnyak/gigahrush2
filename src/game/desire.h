@@ -21,11 +21,10 @@ struct Desire {
     ObjectRef customer{};
     Deed what{};
     NpcHandle executor = kInvalidHandle;
-    std::uint32_t debt = 0;
     QuestId quest = kNoQuest;
-    std::uint8_t pad_[7]{};
+    std::uint8_t pad_[3]{};
 };
-static_assert(sizeof(Desire) == 48);
+static_assert(sizeof(Desire) == 40);
 
 // у заказчика одно желание за раз — строк не больше, чем записей пула
 inline constexpr std::uint32_t kDesireCap = kNpcPoolSize;
@@ -83,9 +82,5 @@ DesireTalk desire_talk(const DesireCtx& c);
 bool desire_marked(const DesireCtx& c);
 
 void desire_sweep(Desires& t, const NpcPool& pool, std::uint64_t tick);
-
-std::int64_t desire_debt(const Desires& t, NpcHandle customer, NpcHandle executor);
-
-void desire_settle(Desires& t, NpcHandle customer, NpcHandle executor, std::int64_t paid);
 
 }

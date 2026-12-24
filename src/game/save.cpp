@@ -557,7 +557,6 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
         bw.u32(d.what.amount);
         bw.u8(d.what.verb);
         bw.u8(d.quest);
-        bw.u32(d.debt);
     }
     // Журнал повторов триггеров — последняя секция payload: читается с конца,
     // ничто в середине layout не съезжает (В1: вторая правда в сейве).
@@ -731,7 +730,6 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         r.u32(d.what.amount);
         r.u8(d.what.verb);
         r.u8(d.quest);
-        r.u32(d.debt);
         if (d.customer.kind != ObjectKind::Record || !ref_valid(d.customer) ||
             d.what.verb >= kVerbCount || !ref_valid(d.what.object) ||
             !item_valid(item_of(d.what.object)) || d.quest >= kQuestCount) {

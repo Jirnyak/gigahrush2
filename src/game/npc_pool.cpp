@@ -3,13 +3,43 @@
 #include "game/floor_registry.h"
 #include "game/persona_table.h"
 
+#include <algorithm>
 #include <cstring>
+#include <limits>
 
 namespace giga::game {
 
 namespace {
 
 constexpr NpcId kFixedRecords = static_cast<NpcId>(kPersonaCount);
+
+template <class Row>
+auto place_of(Row& row, NpcId target) -> decltype(row.data()) {
+    for (auto& r : row)
+        if (r.target == target) return &r;
+    return nullptr;
+}
+
+Relationship* claim_place(const NpcPool& pool, std::array<Relationship, kRelSlots>& row,
+                          NpcId target, bool kin, std::uint32_t debt) {
+    if (Relationship* const own = place_of(row, target)) return own;
+    Relationship* at = place_of(row, kInvalidNpc);
+    if (at == nullptr)
+        for (Relationship& r : row) {
+            const bool yields = r.kind == RelKind::None ||
+                                (kin && r.kind != RelKind::Parent && r.kind != RelKind::Child);
+            if (!yields || pool.alive(r.target)) continue;
+            at = &r;
+            break;
+        }
+    if (at == nullptr) {
+        for (Relationship& r : row)
+            if (r.kind == RelKind::None && (at == nullptr || r.debt < at->debt)) at = &r;
+        if (at != nullptr && !kin && at->debt >= debt) at = nullptr;
+    }
+    if (at != nullptr) *at = Relationship{.target = target};
+    return at;
+}
 
 }
 
@@ -168,38 +198,42 @@ const std::array<Relationship, kRelSlots>* NpcPool::relations_if_present(
     return valid(id) ? &rel_[id] : nullptr;
 }
 
-bool NpcPool::set_relation(NpcId a, NpcId b, std::int16_t affinity,
-                           RelKind kind, std::uint8_t days) {
+bool NpcPool::set_relation(NpcId a, NpcId b, std::int16_t affinity, RelKind kind) {
     if (!valid(a) || !valid(b) || a == b) return false;
-    auto& row = rel_[a];
-    int freeSlot = -1;
-    int reclaimSlot = -1;
-    for (int i = 0; i < kRelSlots; ++i) {
-        const std::size_t si = static_cast<std::size_t>(i);
-        if (row[si].target == b) {
-            row[si].affinity = affinity;
-            if (kind != RelKind::None) row[si].kind = kind;
-            row[si].days = days;
-            return true;
-        }
-        if (row[si].target == kInvalidNpc) {
-            if (freeSlot < 0) freeSlot = i;
-            continue;
-        }
-        if (reclaimSlot < 0 && !alive(row[si].target) &&
-            row[si].kind != RelKind::Parent &&
-            row[si].kind != RelKind::Child) {
-            reclaimSlot = i;
-        }
-    }
-    const int dst = freeSlot >= 0 ? freeSlot : reclaimSlot;
-    if (dst < 0) return false;
-    const std::size_t d = static_cast<std::size_t>(dst);
-    row[d].target = b;
-    row[d].affinity = affinity;
-    row[d].kind = kind;
-    row[d].days = days;
+    Relationship* const r = claim_place(*this, rel_[a], b, kind != RelKind::None, 0u);
+    if (r == nullptr) return false;
+    r->affinity = affinity;
+    if (kind != RelKind::None) r->kind = kind;
     return true;
+}
+
+std::uint32_t NpcPool::owed(NpcId creditor, NpcId debtor) const {
+    if (!valid(creditor) || !valid(debtor)) return 0u;
+    const Relationship* const r = place_of(rel_[creditor], debtor);
+    return r != nullptr ? r->debt : 0u;
+}
+
+void NpcPool::owe(NpcId creditor, NpcId debtor, std::uint32_t value, std::uint8_t drop) {
+    if (!alive(creditor) || !alive(debtor) || creditor == debtor) return;
+    if (value == 0u && drop == 0u) return;
+    Relationship* const r = claim_place(*this, rel_[creditor], debtor, false, value);
+    if (r == nullptr) return;
+    r->debt += std::min(value, std::numeric_limits<std::uint32_t>::max() - r->debt);
+    r->fallen = static_cast<std::uint8_t>(std::min(r->fallen + drop, 255));
+}
+
+std::uint32_t NpcPool::repay(NpcId creditor, NpcId debtor, std::uint32_t value) {
+    if (!valid(creditor) || !valid(debtor)) return 0u;
+    Relationship* const r = place_of(rel_[creditor], debtor);
+    if (r == nullptr) return 0u;
+    const std::uint32_t paid = std::min(value, r->debt);
+    if (paid == 0u) return 0u;
+    const int back = static_cast<int>(std::uint64_t{r->fallen} * paid / r->debt);
+    r->debt -= paid;
+    r->fallen = static_cast<std::uint8_t>(r->fallen - back);
+    if (r->debt == 0u && r->fallen == 0u && r->affinity == 0 && r->kind == RelKind::None)
+        *r = Relationship{};
+    return paid;
 }
 
 NpcId NpcPool::find_relation(NpcId id, RelKind kind, bool requireAlive) const {

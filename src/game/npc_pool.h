@@ -65,12 +65,20 @@ enum class RelKind : std::uint8_t {
 
 struct Relationship {
     NpcId target = kInvalidNpc;
+    // сколько target должен хозяину ряда, в единицах стоимости: цена тела и вещи — u32
+    std::uint32_t debt = 0;
     std::int16_t affinity = 0;
+    // падение за неоплаченный вред, u8: глубже размаха шкалы −127…127 упасть нельзя
+    std::uint8_t fallen = 0;
     RelKind kind = RelKind::None;
-    std::uint8_t days = 0;
 };
-static_assert(sizeof(Relationship) == 8, "Relationship must stay a tight 8-byte edge");
+static_assert(sizeof(Relationship) == 12, "Relationship must stay a tight 12-byte edge");
 static_assert(alignof(Relationship) == 4);
+
+// личное число перебивает фракционное; снимок фракционного в месте не хранят — он застыл бы
+inline int rel_number(const Relationship& r, int faction) {
+    return (r.affinity != 0 ? r.affinity : faction) - r.fallen;
+}
 // Масштаб фикспоинта: 65535 = 100% = kNeedMax (demand.h static_assert ниже)
 inline constexpr std::uint32_t kNeedsFixedMax = 65535;
 inline constexpr float kNeedsBarFull = 100.0f;
@@ -146,6 +154,8 @@ struct NpcBlockFree {
 };
 
 inline constexpr std::int16_t kRelFriendly    =   64;
+// шкала матрицы фракций, int8, без −128: границы отношения симметричны
+inline constexpr std::int16_t kRelMax = 127;
 
 enum NpcFlag : std::uint8_t {
     NpcAlive    = 1u << 0,
@@ -289,8 +299,10 @@ public:
     BrainWords&    words(NpcId id)     { return words_[id]; }
     const BrainWords& words(NpcId id) const { return words_[id]; }
     const std::array<Relationship, kRelSlots>* relations_if_present(NpcId id) const;
-    bool set_relation(NpcId a, NpcId b, std::int16_t affinity,
-                      RelKind kind = RelKind::None, std::uint8_t days = 0);
+    bool set_relation(NpcId a, NpcId b, std::int16_t affinity, RelKind kind = RelKind::None);
+    std::uint32_t owed(NpcId creditor, NpcId debtor) const;
+    void owe(NpcId creditor, NpcId debtor, std::uint32_t value, std::uint8_t drop);
+    std::uint32_t repay(NpcId creditor, NpcId debtor, std::uint32_t value);
     NpcId find_relation(NpcId id, RelKind kind, bool requireAlive = true) const;
     const std::array<char, kNameLen>& name(NpcId id) const;
     const std::array<char, kNameLen>& surname(NpcId id) const;

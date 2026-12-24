@@ -55,7 +55,7 @@ void draw_row(const JournalRow& r) {
                       static_cast<std::uint32_t>(r.debt));
         draw_badge_inline(debtTag, crt::kAmber, maxRowX);
         ImGui::TextColored(crt::kPhosphorDim,
-                           "  Дело сделано. Заберите расчёт при обмене у заказчика.");
+                           "  За ним долг. Заберите расчёт при обмене.");
     } else {
         const bool ready = r.have >= r.amount;
         ImGui::TextColored(crt::kPhosphor, "%s", r.who);

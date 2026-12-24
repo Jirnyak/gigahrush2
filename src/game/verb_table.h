@@ -64,7 +64,7 @@ inline constexpr VerbId kVerbRob = 18;  // деяние S19; rel = kill/2; пр�
 inline constexpr VerbId kVerbCraft = 19;  // интеракция-навес (2026-11-07): предоставляют станки/терминал; станция — сам навес с этим глаголом, рецепт называет его id; плановое дело — терпение как у work
 inline constexpr VerbId kVerbGive = 20;  // деяние: отдать вещь — объект ящик или житель, без объекта вещь ложится под ноги, адрес сумки — своя ячейка; место — ячейка своей сумки, сколько — штук, 0 — вся стопка; ответом разговора — сдача желания, цена опыта — строка quests.csv; patience не читается — деяние не хотят
 inline constexpr VerbId kVerbSafety = 21;  // модуляция Б28: глагол со строки CSV, весовая формула — код (план §2); пеленг не ищет
-inline constexpr VerbId kVerbCombat = 22;  // модуляция Б28; факты памяти о враге (бывш. MemFoe) — 900 с
+inline constexpr VerbId kVerbCombat = 22;  // модуляция Б28
 inline constexpr VerbId kVerbFlee = 23;  // модуляция Б28: градиент поля опасности; речь — fear (бывш. IntentFlee/IntentSafety)
 inline constexpr VerbId kVerbAnomaly = 24;  // мир начинает аномалию на этаже: запись плана, объект — строка anomalies.csv
 inline constexpr VerbId kVerbPlay = 25;  // деяние: сыграть сеанс программы — объект строка programs.csv, сколько — выигрыш; исход сеанса с победителем ложится этим деянием; patience не читается — деяние не хотят
@@ -411,7 +411,7 @@ inline constexpr bool kVerbXp[kVerbCount] = {
 };
 
 // Б28 ЭТАП 1 (§1): словарь исполнения глагола — класс исполнения (как
-// ведёт себя тело), веса режима, TTL факта памяти,
+// ведёт себя тело), веса режима,
 // группа речи. Веса — ЦЕЛЫЕ литералы весовой функции score_intents как в
 // коде (план §1 «- urgent*30, - threat*42 ... по строкам»); суффикс _e3 —
 // из плана, деления на 1000 при чтении НЕТ. Отрицательный threat_w_e3
@@ -545,42 +545,6 @@ inline constexpr std::int16_t kVerbThreatW[kVerbCount] = {
     0,  // give
     0,  // safety
     0,  // combat
-    0,  // flee
-    0,  // anomaly
-    0,  // play
-    0,  // grant_perk
-    0,  // say
-    0,  // wear
-    0,  // fill
-    0,  // switch
-    0,  // take
-};
-
-// TTL факта памяти этого глагола, секунд (0 = глагол памяти не заводит).
-inline constexpr std::uint16_t kVerbMemTtlS[kVerbCount] = {
-    720,  // sleep
-    720,  // eat
-    720,  // drink
-    720,  // toilet
-    0,  // work
-    0,  // heal
-    0,  // trade
-    0,  // store
-    720,  // social
-    0,  // shelter
-    0,  // patrol
-    0,  // wander
-    0,  // nest
-    0,  // hunt
-    0,  // haul
-    0,  // profit
-    0,  // strike
-    0,  // kill
-    0,  // rob
-    0,  // craft
-    0,  // give
-    0,  // safety
-    900,  // combat
     0,  // flee
     0,  // anomaly
     0,  // play

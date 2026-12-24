@@ -11,6 +11,7 @@ class NpcPool;
 
 struct FoeMasks {
     std::uint16_t of[kFactionCount] = {};
+    std::int8_t rel[kFactionCount][kFactionCount] = {};
 };
 static_assert(kFactionCount <= 16, "строка маски — u16: бит на фракцию");
 

@@ -1,7 +1,6 @@
 #include "game/desire.h"
 
 #include <cstdio>
-#include <limits>
 
 #include "core/lot.h"
 #include "core/rng.h"
@@ -185,33 +184,12 @@ void desire_sweep(Desires& t, const NpcPool& pool, std::uint64_t tick) {
         if (!pool.handle_valid(record_of(d.customer))) continue;
         if (d.quest >= kQuestCount || !is_row(d.what.object, RowTable::Items)) continue;
         if (d.what.amount > 0 && !item_valid(item_of(d.what.object))) continue;
-        if (!pool.handle_valid(d.executor)) {
-            d.executor = kInvalidHandle;
-            d.debt = 0;
-        }
-        if (d.what.amount == 0 && d.debt == 0 && tick >= d.since &&
-            (tick - d.since) >= kDesireRestTicks)
+        if (!pool.handle_valid(d.executor)) d.executor = kInvalidHandle;
+        if (d.what.amount == 0 && tick >= d.since && (tick - d.since) >= kDesireRestTicks)
             continue;
         t.rows[w++] = d;
     }
     t.rows.resize(w);
-}
-
-std::int64_t desire_debt(const Desires& t, NpcHandle customer, NpcHandle executor) {
-    if (customer == kInvalidHandle || executor == kInvalidHandle) return 0;
-    for (const Desire& d : t.rows)
-        if (record_of(d.customer) == customer && d.executor == executor && d.what.amount == 0)
-            return d.debt;
-    return 0;
-}
-
-void desire_settle(Desires& t, NpcHandle customer, NpcHandle executor, std::int64_t paid) {
-    if (customer == kInvalidHandle || executor == kInvalidHandle || paid <= 0) return;
-    for (Desire& d : t.rows)
-        if (record_of(d.customer) == customer && d.executor == executor && d.what.amount == 0)
-            d.debt = paid >= static_cast<std::int64_t>(d.debt)
-                         ? 0u
-                         : d.debt - static_cast<std::uint32_t>(paid);
 }
 
 DesireTalk desire_talk(const DesireCtx& c) {
@@ -222,6 +200,8 @@ DesireTalk desire_talk(const DesireCtx& c) {
     const NpcHandle customer = pool.handle(c.customer);
     if (me == kInvalidHandle || me == customer) return out;
     desire_sweep(*c.desires, pool, c.tick);
+    const NpcId mine = npc_handle_id(me);
+    out.debt = pool.owed(mine, c.customer);
 
     Desire* d = desire_row(*c.desires, record_ref(customer));
     if (d == nullptr) {
@@ -242,7 +222,7 @@ DesireTalk desire_talk(const DesireCtx& c) {
             target = st.target;
             amount = st.amount;
         }
-        out.outcome = DesireOutcome::NoNeed;
+        out.outcome = out.debt > 0 ? DesireOutcome::Owed : DesireOutcome::NoNeed;
         if (qid == kNoQuest || !item_valid(target) || amount == 0) return out;
         if (c.desires->rows.size() >= kDesireCap) {
             std::fprintf(stderr, "[желание] ОТКАЗ: таблица полна (%zu)\n",
@@ -270,7 +250,6 @@ DesireTalk desire_talk(const DesireCtx& c) {
     out.amount = static_cast<std::uint16_t>(d->what.amount);
     out.xp = kQuestTable[d->quest].fulfilXp;
     if (d->what.amount == 0) {
-        out.debt = d->executor == me ? d->debt : 0u;
         out.outcome = out.debt > 0 ? DesireOutcome::Owed : DesireOutcome::Resting;
         return out;
     }
@@ -280,7 +259,6 @@ DesireTalk desire_talk(const DesireCtx& c) {
         out.outcome = DesireOutcome::Waiting;
         return out;
     }
-    const NpcId mine = npc_handle_id(me);
     Inventory from = pool.inventory(mine);
     Inventory to = pool.inventory(c.customer);
     const std::uint64_t skip =
@@ -296,14 +274,11 @@ DesireTalk desire_talk(const DesireCtx& c) {
     deed_publish(*c.bus, d->what, c.executor, tf != nullptr ? tf->pos : vec3{}, c.tick, out.xp,
                  kFactKnown);
     const std::int64_t given = held - inventory_value(from);
-    const std::int64_t totalDebt =
-        (given > 0 ? given : 0) + static_cast<std::int64_t>(kQuestTable[d->quest].bonusValue);
-    constexpr std::int64_t kMaxDebt =
-        static_cast<std::int64_t>(std::numeric_limits<std::uint32_t>::max());
-    d->debt = static_cast<std::uint32_t>(totalDebt > kMaxDebt ? kMaxDebt : totalDebt);
+    const std::int64_t reward = (given > 0 ? given : 0) + kQuestTable[d->quest].bonusValue;
+    pool.owe(mine, c.customer, static_cast<std::uint32_t>(reward), 0);
     d->what.amount = 0;
     d->since = c.tick;
-    out.debt = d->debt;
+    out.debt = pool.owed(mine, c.customer);
     out.outcome = DesireOutcome::Done;
     return out;
 }
@@ -317,16 +292,16 @@ bool desire_marked(const DesireCtx& c) {
         return desire_need(*c.pool, c.floors, c.customer, 0).need != Urgent::None ||
                desire_stock(*c.pool, c.customer, 0).quest != kNoQuest;
     };
+    const bool owed = c.pool->owed(npc_handle_id(me), c.customer) > 0;
     for (const Desire& d : c.desires->rows) {
         if (d.customer != record_ref(customer)) continue;
         if (d.quest >= kQuestCount || !is_row(d.what.object, RowTable::Items)) continue;
         if (d.what.amount == 0)
-            return (d.executor == me && d.debt > 0) ||
-                   (d.debt == 0 && c.tick >= d.since && (c.tick - d.since) >= kDesireRestTicks &&
-                    has_offer());
-        return can_hand_over(c, d, me);
+            return owed || (c.tick >= d.since && (c.tick - d.since) >= kDesireRestTicks &&
+                            has_offer());
+        return owed || can_hand_over(c, d, me);
     }
-    return has_offer();
+    return owed || has_offer();
 }
 
 }

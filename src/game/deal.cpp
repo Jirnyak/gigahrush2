@@ -118,6 +118,7 @@ DeedRefusal take(const DealCtx& c, Entity e, const Holder& own, const Deed& deed
 
     std::uint32_t left = deed.amount == 0 ? ~std::uint32_t{0} : deed.amount;
     std::uint32_t moved = 0;
+    std::int64_t taken = 0;
     ItemId what = kInvalidItem;
     bool found = false;
     bool worn = false;
@@ -129,8 +130,11 @@ DeedRefusal take(const DealCtx& c, Entity e, const Holder& own, const Deed& deed
             continue;
         }
         found = true;
+        // не цена × штуки: початая верхняя стоит меньше целой
+        const std::int64_t held = stack_value(cells[i]);
         const std::uint16_t n = cell_move(cells[i], *own.bag, left);
         if (n == 0) continue;
+        taken += held - stack_value(cells[i]);
         what = item;
         moved += n;
         left -= n;
@@ -152,7 +156,8 @@ DeedRefusal take(const DealCtx& c, Entity e, const Holder& own, const Deed& deed
     const ObjectRef object = rob && owner.kind != ObjectKind::None ? owner
                              : all                                 ? ObjectRef{}
                                                                    : item_ref(what);
-    deed_publish(c.bus, Deed{object, moved, rob ? kVerbRob : kVerbTake}, e, pos, c.tick);
+    deed_publish(c.bus, Deed{object, moved, rob ? kVerbRob : kVerbTake}, e, pos, c.tick,
+                 rob ? static_cast<std::uint32_t>(taken) : 0u);
     return DeedRefusal::None;
 }
 
@@ -190,8 +195,10 @@ DeedRefusal give(const DealCtx& c, Entity e, const Holder& own, const Deed& deed
         const Holder to = holder_of(c, at);
         if (to.bag == nullptr) return DeedRefusal::Dead;
         const std::int64_t had = inventory_count(*to.bag, item);
+        const std::int64_t held = stack_value(cell);
         moved = cell_move(cell, *to.bag, want);
         if (moved == 0) return DeedRefusal::NoRoom;
+        (void)c.pool.repay(to.rec, own.rec, static_cast<std::uint32_t>(held - stack_value(cell)));
         pos = c.reg.get<const Transform>(at).pos;
         if (!to.body) {
             // Две початые сливаются в одну: в ящике прибавилось меньше вещей, чем ушло из клетки

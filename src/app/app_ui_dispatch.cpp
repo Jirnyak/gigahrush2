@@ -389,7 +389,6 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
     std::uint16_t otherCap[game::kInvSlots]{};
     game::BarterTerms bterms{};
     std::int64_t barterCredit = 0;
-    game::NpcHandle barterMe = game::kInvalidHandle;
     const game::Equipped* npcEq = nullptr;
 
     char barterTitleBuf[64] = {};
@@ -407,10 +406,7 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
                       "Курс скупщика: приём %u%%  |  продажа %u%%",
                       static_cast<unsigned>(bterms.payMultE3 / 10u),
                       static_cast<unsigned>(bterms.chargeMultE3 / 10u));
-        if (game::npc_ref_current(ctx.pool, *nrInv))
-            barterMe = game::npc_handle(nrInv->id, nrInv->gen);
-        barterCredit = game::desire_debt(
-            ctx.desires, ctx.pool.handle(ctx.convNpc), barterMe);
+        barterCredit = ctx.pool.owed(nrInv->id, ctx.convNpc);
         bpv = game::barter_preview(pinv, &peq, *npcInv, npcEq, ctx.barterOffer,
                                    bterms, barterCredit);
         for (int i = 0; i < game::kInvSlots; ++i) {
@@ -688,26 +684,34 @@ void draw_journal_modal(GameUiDispatchCtx& ctx) {
     const auto* nrj = ctx.reg.try_get<const game::NpcRef>(ctx.player);
     if (nrj != nullptr && game::npc_ref_current(ctx.pool, *nrj)) {
         const game::NpcHandle me = game::npc_handle(nrj->id, nrj->gen);
+        const auto row_of = [&](game::NpcId who) {
+            JournalRow r{};
+            npc_title(ctx.pool, who, r.who, sizeof r.who);
+            r.floor = ctx.pool.floor(who);
+            r.floorTitle = floor_title_for_no(r.floor);
+            return r;
+        };
         for (const game::Desire& d : ctx.desires.rows) {
             const game::NpcHandle customer = game::record_of(d.customer);
-            if (d.executor != me || (d.what.amount == 0 && d.debt == 0) ||
-                !ctx.pool.handle_valid(customer))
+            if (d.executor != me || d.what.amount == 0 || !ctx.pool.handle_valid(customer))
                 continue;
-            const game::NpcId cid = game::npc_handle_id(customer);
             const game::ItemId want = game::item_of(d.what.object);
-            JournalRow r{};
-            npc_title(ctx.pool, cid, r.who, sizeof r.who);
+            JournalRow r = row_of(game::npc_handle_id(customer));
             r.want = game::item_name(want);
-            r.floor = ctx.pool.floor(cid);
-            r.floorTitle = floor_title_for_no(r.floor);
             r.ageMin = static_cast<std::uint32_t>(
                 (ctx.simTick - d.since) /
                 (static_cast<std::uint64_t>(kSimHz) * 60u));
             r.have = game::inventory_count(ctx.pool.inventory(nrj->id), want);
             r.amount = static_cast<std::uint16_t>(d.what.amount);
-            r.debt = d.debt;
             ctx.journalRows.push_back(r);
         }
+        if (const auto* places = ctx.pool.relations_if_present(nrj->id))
+            for (const game::Relationship& p : *places) {
+                if (p.debt == 0 || !ctx.pool.alive(p.target)) continue;
+                JournalRow r = row_of(p.target);
+                r.debt = p.debt;
+                ctx.journalRows.push_back(r);
+            }
     }
 
     constexpr std::size_t kMaxChron = 12;

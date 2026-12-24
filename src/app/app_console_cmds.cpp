@@ -22,7 +22,6 @@
 #include "game/container.h"
 #include "game/conversation.h"
 #include "game/craft.h"
-#include "game/desire.h"
 #include "game/door.h"
 #include "game/economy.h"
 #include "game/embody.h"
@@ -805,12 +804,12 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                 : bpv.ok          ? "отказ: нет места в сумке"
                                   : "отказ: не хватает");
             if (done.ok) {
-                const game::NpcHandle me =
-                    game::npc_ref_current(ctx.pool, *nrB)
-                        ? game::npc_handle(nrB->id, nrB->gen)
-                        : game::kInvalidHandle;
-                game::desire_settle(ctx.desires, ctx.pool.handle(bq.theirId), me,
-                                    done.creditUsed);
+                (void)ctx.pool.repay(nrB->id, bq.theirId,
+                                     static_cast<std::uint32_t>(done.creditUsed));
+                // переплата сверх цены сделки, а не убыль сумки: в убыли сидит наценка торговца
+                if (done.cash < 0)
+                    (void)ctx.pool.repay(bq.theirId, nrB->id,
+                                         static_cast<std::uint32_t>(-done.cash));
                 ctx.barterOffer = game::BarterOffer{};
                 game::sync_armour(ctx.reg, ctx.pool, ctx.player);
                 if (ctx.reg.valid(bq.partner))

@@ -32,8 +32,10 @@ std::int8_t FactionRelations::add_mutual(std::uint8_t a, std::uint8_t b, int del
 FoeMasks foe_masks(const FactionRelations& rel) {
     FoeMasks m;
     for (std::uint8_t a = 0; a < kRelFactionCount; ++a)
-        for (std::uint8_t b = 0; b < kRelFactionCount; ++b)
+        for (std::uint8_t b = 0; b < kRelFactionCount; ++b) {
+            m.rel[a][b] = rel.at(a, b);
             if (rel.hostile(a, b)) m.of[a] = static_cast<std::uint16_t>(m.of[a] | (1u << b));
+        }
     return m;
 }
 

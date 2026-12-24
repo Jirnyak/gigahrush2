@@ -124,8 +124,6 @@ struct MacroStep {
     NpcPool& pool;
     const MacroParams& params;
     float stepYearFrac;
-    std::uint64_t prevWorldTick;
-    std::uint64_t nextWorldTick;
     std::uint32_t nextClockUnits;
     std::uint32_t t32;
     std::uint32_t target;
@@ -164,7 +162,6 @@ private:
     static void marry(MacroStep& s);
     static bool seek_parent(MacroStep& s, Visit& v);
     static void give_birth(MacroStep& s);
-    static void age_relations(MacroStep& s);
 
     static constexpr Row kRows[] = {
         {"demography", demography, nullptr},
@@ -172,7 +169,6 @@ private:
         {"income", income, nullptr},
         {"marriage", seek_spouse, marry},
         {"birth", seek_parent, give_birth},
-        {"relations", nullptr, age_relations},
     };
 };
 
@@ -412,28 +408,6 @@ void MacroStep::give_birth(MacroStep& s) {
     }
 }
 
-void MacroStep::age_relations(MacroStep& s) {
-    const std::uint64_t days =
-        calendar_day(s.nextWorldTick) - calendar_day(s.prevWorldTick);
-    if (days == 0u) return;
-    NpcPool& pool = s.pool;
-    const std::uint32_t n = pool.count();
-    for (NpcId id = 0; id < n; ++id) {
-        if (!pool.alive(id)) continue;
-        for (Relationship& r : pool.rel_[id]) {
-            if (r.days == 0u) continue;
-            if (r.days > days) {
-                r.days = static_cast<std::uint8_t>(r.days - days);
-            } else if (r.kind == RelKind::None) {
-                r = Relationship{};
-            } else {
-                r.affinity = 0;
-                r.days = 0;
-            }
-        }
-    }
-}
-
 void MacroSim::step_world(NpcPool& pool, std::uint64_t simTick, const MacroParams& params,
                           NpcId seat) {
     const std::uint32_t clockUnits = static_cast<std::uint32_t>(calendar_macro_index(simTick));
@@ -448,8 +422,6 @@ void MacroSim::step_world(NpcPool& pool, std::uint64_t simTick, const MacroParam
            .pool = pool,
            .params = params,
            .stepYearFrac = calendar_year_frac(kMacroStepTicks),
-           .prevWorldTick = simTick - kMacroStepTicks,
-           .nextWorldTick = simTick,
            .nextClockUnits = clockUnits,
            .t32 = clockUnits - 1u,
            .target = latchedTarget_,

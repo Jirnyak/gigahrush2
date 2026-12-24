@@ -239,6 +239,19 @@ static std::uint8_t defence_flag(const Registry& reg, Entity victim, Entity acto
     return o != nullptr && o->who == actor && o->retaliatory ? kFactDefence : std::uint8_t{0};
 }
 
+// разность долей, а не доля снятого: округления сходятся, и сумма ударов до нуля равна цене тела
+static std::uint32_t wound_price(const Registry& reg, const NpcPool& pool, Entity target,
+                                 std::int16_t applied, std::uint64_t tick) {
+    const int full = body_ceiling(reg, target, Quantity::Hpmax, tick);
+    const BodySheetView s = body_sheet(reg, pool, target);
+    if (full <= 0 || s.hp == nullptr) return 0u;
+    const auto part = [&](int hp) {
+        return std::uint64_t{kill_price(s)} * static_cast<std::uint64_t>(std::clamp(hp, 0, full)) /
+               static_cast<std::uint64_t>(full);
+    };
+    return static_cast<std::uint32_t>(part(*s.hp + applied) - part(*s.hp));
+}
+
 static DamageResult act_land(Registry& reg, NpcPool& pool, ActionId action, Entity target,
                              std::int16_t raw, Entity source, const LandCtx& c) {
     DamageResult out;
@@ -255,13 +268,13 @@ static DamageResult act_land(Registry& reg, NpcPool& pool, ActionId action, Enti
                        c.tick, c.noise, &c.at, c.part);
     if (!out.hit) return out;
     if (source == entt::null || !reg.valid(source)) return out;
-    if (out.lethal) {
+    if (out.lethal)
         if (PlayerMelee* pm = reg.try_get<PlayerMelee>(source)) ++pm->kills;
-    } else if (const NpcRef* v = reg.try_get<const NpcRef>(target);
-               v != nullptr && npc_ref_current(pool, *v) && pool.alive(v->id)) {
+    if (const NpcRef* v = reg.try_get<const NpcRef>(target);
+        v != nullptr && npc_ref_current(pool, *v) && pool.alive(v->id))
         deed_publish(*c.bus, Deed{record_ref(npc_handle(v->id, v->gen)), 0, kVerbStrike}, source,
-                     c.at, c.tick, kVerbXp[kVerbStrike], defence_flag(reg, target, source));
-    }
+                     c.at, c.tick, wound_price(reg, pool, target, out.applied, c.tick),
+                     defence_flag(reg, target, source));
     return out;
 }
 

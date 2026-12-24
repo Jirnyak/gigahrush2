@@ -100,6 +100,10 @@ struct PerceiveDeed {
     vec3 at;
     float db;
     float vis;
+    BodySide doer;
+    NpcId victim;
+    std::uint32_t loss;
+    bool touched;
 };
 
 struct PerceiveScratch {
