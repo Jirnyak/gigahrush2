@@ -47,7 +47,6 @@ public:
         governorOverHits_ = 0;
         governorPendingSkip_ = 0;
     }
-    bool auto_governor_enabled() const { return autoGovernorEnabled_; }
     std::uint64_t texture_vram_bytes() const {
         return static_cast<std::uint64_t>(albedo_.deviceBytes +
                                           normal_.deviceBytes +

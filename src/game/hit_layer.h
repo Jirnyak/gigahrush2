@@ -34,8 +34,8 @@ struct StrikeHit {
     std::uint8_t part = 0;
 };
 
-std::uint32_t hit_layer_step(Registry& reg, LevelStack& stack, LayerId layer,
-                             std::uint64_t tick);
+void hit_layer_step(Registry& reg, LevelStack& stack, LayerId layer,
+                    std::uint64_t tick);
 
 bool strike_march(const Registry& reg, const MacroGrid& grid, LayerId layer,
                   const vec3& a, const vec3& b, SubRayHit& out, Entity& pin,

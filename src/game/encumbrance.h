@@ -24,7 +24,6 @@ struct NoiseField;
 
 void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
                       float dt, std::uint64_t tick,
-                      NoiseField* noiseField = nullptr,
-                      const World* world = nullptr);
+                      NoiseField* noiseField, const World* world);
 
 }

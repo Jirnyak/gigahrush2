@@ -227,7 +227,6 @@ uint skip_mask() {
     return uint(ub.timeParams.z + 0.5);
 }
 
-const float kMarchPlay = 0.0;
 const float kMarchOpaque = 1.0;
 
 vec3 dda_face_normal(int axis, ivec3 stp, vec3 rd) {

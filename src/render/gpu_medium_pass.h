@@ -91,14 +91,12 @@ public:
         wakeHead_ = 0;
         std::fill(wakeBits_.begin(), wakeBits_.end(), 0ull);
         rbWindowWarned_ = false;
-        wakeCapWarned_ = false;
         actNeedsClear_ = true;
         frontierMs_ = 0.0;
         frontierPages_ = 0;
         frontierProbes_ = 0;
         std::fill(frontierDone_.begin(), frontierDone_.end(), 0ull);
         lastCount_ = 0;
-        lastQuanta_ = 0;
         if (pageReqBack_.mapped)
             *static_cast<std::uint32_t*>(pageReqBack_.mapped) = 0u;
         if (pageReclaimBack_.mapped)
@@ -148,7 +146,6 @@ public:
     std::uint64_t frozen_substeps_total() const noexcept { return frozenTotal_; }
 
     std::uint32_t live_count() const noexcept { return lastCount_; }
-    std::uint32_t live_quanta() const noexcept { return lastQuanta_; }
 
     static constexpr std::uint32_t kBudgetDefault = 131072u;
     static_assert(kRbSumCap == kBudgetDefault && kRbSumCap >= kRbSlotCap);
@@ -170,8 +167,6 @@ private:
 
     VulkanDevice* dev_ = nullptr;
     const VoxelMirror* mirror_ = nullptr;
-
-    VkBuffer mirrorMasks_ = VK_NULL_HANDLE;
 
     VkDescriptorSetLayout setLayout_ = VK_NULL_HANDLE;
     VkDescriptorPool pool_ = VK_NULL_HANDLE;
@@ -199,16 +194,6 @@ private:
         std::vector<std::uint64_t>(kMacroCells / 64, 0ull);
     CellStep lastDown_{0, 0, -1};
 
-    std::vector<std::uint8_t> colEdge_ =
-        std::vector<std::uint8_t>(kMacroDim * kMacroDim, 0);
-    std::vector<std::uint8_t> colStill_ =
-        std::vector<std::uint8_t>(kMacroDim * kMacroDim, 0);
-    std::vector<std::uint8_t> colScanEdge_ =
-        std::vector<std::uint8_t>(kMacroDim * kMacroDim, 0);
-    std::vector<std::uint8_t> colScanSeen_ =
-        std::vector<std::uint8_t>(kMacroDim * kMacroDim, 0);
-    std::uint32_t stuckScans_ = 0;
-
     std::vector<std::uint64_t> frontierDone_ =
         std::vector<std::uint64_t>(kMacroCells / 64, 0ull);
     std::vector<std::uint32_t> lazyDirty_;
@@ -219,7 +204,6 @@ private:
     std::size_t collapseCursor_ = 0;
     std::uint64_t substepsPending_ = 0;
     std::vector<std::uint32_t> collapseDirty_;
-    std::uint32_t budget_ = kBudgetDefault;
 
     VulkanBuffer pageDev_;
     VulkanBuffer maskDev_;
@@ -246,37 +230,13 @@ private:
 
     std::uint32_t listTotal_ = 0;
     std::uint32_t fadeTotal_ = 0;
-    std::uint32_t activeTotal_ = 0;
     std::uint64_t pageReqAsked_ = 0;
     std::uint64_t pageReqTaken_ = 0;
     std::uint64_t pageReqPages_ = 0;
     std::uint32_t pageReqFrames_ = 0;
 
-public:
-    float apply_loop_ms() const noexcept { return applyLoopMs_; }
-    float apply_frontier_ms() const noexcept { return applyFrontierMs_; }
-    std::uint32_t apply_window() const noexcept { return applyWindow_; }
-    std::uint32_t apply_carried() const noexcept { return applyCarried_; }
-    std::uint32_t apply_seq() const noexcept { return applySeq_; }
-    std::uint32_t apply_cmp_only() const noexcept { return applyCmpOnly_; }
-    std::uint32_t apply_copied() const noexcept { return applyCopied_; }
-    std::uint32_t apply_lazy() const noexcept { return applyLazy_; }
-    std::uint32_t apply_skip_fresh() const noexcept { return applySkipFresh_; }
-
-private:
-    float applyLoopMs_ = 0.0f;
-    float applyFrontierMs_ = 0.0f;
-    std::uint32_t applyWindow_ = 0;
-    std::uint32_t applyCarried_ = 0;
-    std::uint32_t applySeq_ = 0;
-    std::uint32_t applyCmpOnly_ = 0;
-    std::uint32_t applyCopied_ = 0;
-    std::uint32_t applyLazy_ = 0;
-    std::uint32_t applySkipFresh_ = 0;
-    bool wakeCapHit_ = false;
-    bool rbWindowWarned_ = false, wakeCapWarned_ = false;
+    bool rbWindowWarned_ = false;
     std::uint32_t lastCount_ = 0;
-    std::uint32_t lastQuanta_ = 0;
     std::vector<std::uint32_t> snapCis_;
     std::vector<std::uint32_t> snapDigest_;
     std::vector<std::uint32_t> snapHarm_;
@@ -292,7 +252,6 @@ private:
     std::uint32_t seamSnapMax_ = 0;
     bool seamWaitWarned_ = false;
     std::uint32_t wakeCarryEvents_ = 0;
-    std::uint32_t seamDbgCell_ = 0xFFFFFFFFu;
 };
 
 }

@@ -103,8 +103,6 @@ void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
                            std::uint32_t slots, LightVisBake& out, int threads = 0,
                            const std::atomic<bool>* cancel = nullptr);
 
-std::uint64_t light_vis_fnv(const LightVisBake& b);
-
 std::uint64_t light_vis_cache_key(const MacroGrid& grid,
                                   const LightVisLamp* lamps, const float* levels,
                                   std::size_t lampCount, std::uint32_t slots);

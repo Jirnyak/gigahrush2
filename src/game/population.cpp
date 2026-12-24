@@ -144,7 +144,6 @@ NpcId seed_floor(NpcPool& pool, const FloorClaimRow& row, std::uint32_t seed) {
         b.name = nm.name;
         b.surname = nm.surname;
         b.heightMm = height_for_age(mob_def(b.body), b.age, hash_u32(r));
-        b.look = id;
         b.sheet = random_rpg(static_cast<std::uint8_t>(1 + (r % 10u)), id,
                              mob_def(b.body));
         b.faction = sample_faction(row.mix, hash_u32(r ^ 0x51ed270bu));
@@ -167,7 +166,6 @@ void birth_record(NpcPool& pool, NpcId id, const RecordBirth& b) {
     pool.sex(id) = b.sex;
     pool.body_kind(id) = b.body;
     pool.height_mm(id) = b.heightMm;
-    pool.look(id) = b.look;
     pool.set_faction(id, b.faction);
     pool.brain(id) =
         b.brain != kBrainDraw ? b.brain : draw_brain(b.faction, b.floor, b.roll);

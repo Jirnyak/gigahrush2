@@ -5,7 +5,6 @@
 #include <vector>
 
 #include "core/math.h"
-#include "game/faction.h"
 #include "game/room.h"
 
 namespace giga {

@@ -375,18 +375,4 @@ void StandField::patch(const MacroGrid& grid, int x, int y, int z) {
     write_summaries(bk, fr, cells.data());
 }
 
-bool stand_cell_masks(const MacroGrid& grid, StandBox b, GravityRegime r, int x, int y,
-                      int z, SubMask& fit, SubMask& stand) {
-    if (!box_ok(b)) return false;
-    const StandFrame fr = make_frame(b, r);
-    Block bk;
-    const int lo[3] = {x, y, z};
-    const int dim[3] = {1, 1, 1};
-    stand_block(grid, fr, lo, dim, bk);
-    const std::size_t at = 2 + 2 * bk.stride[1] + 2 * bk.stride[2];
-    fit = bk.fit[at];
-    stand = bk.f[at];
-    return true;
-}
-
 }

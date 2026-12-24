@@ -7,50 +7,34 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-#include <functional>
 #include <system_error>
 
 #include "app/app_floor_io.h"
-#include "app/app_floor_setup.h"
 #include "app/app_light_bridge.h"
 #include "app/app_particle_bridge.h"
 #include "app/app_paths.h"
-#include "app/app_prof_stats.h"
 #include "app/crash_log.h"
 #include "app/settings_ui.h"
 #include "core/rng.h"
-#include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/core.h"
 #include "game/barter.h"
-#include "game/combat.h"
 #include "game/conversation.h"
 #include "game/damage.h"
-#include "game/effect.h"
-#include "game/elevator.h"
-#include "game/embody.h"
 #include "game/embody_player.h"
-#include "game/equip.h"
 #include "game/event_bus.h"
 #include "game/fast_travel.h"
-#include "game/floor_gen.h"
 #include "game/floor_registry.h"
-#include "game/look_step.h"
 #include "game/noise.h"
-#include "game/prop_system.h"
 #include "game/rebake.h"
-#include "game/room_supply.h"
 #include "game/session.h"
 #include "game/trigger.h"
 #include "input/input.h"
 #include "render/gpu_medium_pass.h"
 #include "render/prop_pass.h"
-#include "render/verlet_pass.h"
 #include "render/voxel_mirror.h"
-#include "sim/anchor.h"
 #include "sim/camera.h"
 #include "world/destruct.h"
-#include "world/material_props.h"
 
 namespace giga::app {
 
@@ -192,7 +176,6 @@ void clear_transient_ui_and_world(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.useItemWanted = game::kInvalidItem;
     ctx.pendingCraftReq = CraftUiRequest{};
     ctx.pendingBarter = BarterUiPending{};
-    ctx.pendingRepairSlot = -1;
     ctx.pendingTeller = TellerUiRequest{};
     ctx.throwWanted = false;
     ctx.deeds.clear();
@@ -213,11 +196,6 @@ void clear_transient_ui_and_world(SaveBridgeCtx& ctx, LiftRideState& lift) {
     ctx.clothClockReset = true;
 }
 
-void floor_entered(SaveBridgeCtx& ctx, LayerId layer) {
-    ctx.lightBridge.floor_entered();
-    ctx.prof.frameMark.floorEntry = true;
-}
-
 GravityFrame player_frame(const SaveBridgeCtx& ctx) {
     return steer_frame_of(
         &ctx.stack.layer(ctx.reg.get<const Transform>(ctx.player).layer).gravity());
@@ -235,13 +213,12 @@ void birth_world(SaveBridgeCtx& ctx, std::uint32_t worldSeed) {
     game::world_birth(ctx.core, worldSeed);
 }
 
-void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
-                        bool applyCliPose) {
+void load_floor_initial(SaveBridgeCtx& ctx, int floorNo, bool applyCliPose) {
     crash_log_set_floor_seed(ctx.tower.floors.seed_of(floorNo));
     (void)game::core_floor_up(ctx.core, floorNo, game::kInvalidNpc);
     if (ctx.player == entt::null) return;
     const LayerId l0 = ctx.reg.get<const Transform>(ctx.player).layer;
-    floor_entered(ctx, l0);
+    ctx.lightBridge.floor_entered();
     if (applyCliPose && ctx.hasCustomPos)
         (void)game::place_body_at(ctx.reg, ctx.stack.layer(l0), ctx.player,
                                   ctx.customPos);
@@ -444,12 +421,11 @@ void reset_to_new_run(SaveBridgeCtx& ctx, LiftRideState& lift, bool wipeSlot,
     ctx.runStartAutosaveWanted = false;
     ctx.pauseMenuReturnWanted = false;
     ctx.activeLayer = kInvalidLayer;
-    ctx.crowdDead = 0;
     if (ctx.saveLine && ctx.saveLineCap > 0) ctx.saveLine[0] = '\0';
     clear_transient_ui_and_world(ctx, lift);
     ctx.loadWanted = false;
 
-    load_floor_initial(ctx, lift, ctx.startFloor, false);
+    load_floor_initial(ctx, ctx.startFloor, false);
     if (ctx.reg.valid(ctx.player)) {
         ctx.activeLayer = ctx.reg.get<const Transform>(ctx.player).layer;
         draw_loading_frame(ctx.renderer, ctx.hud, ctx.window, ctx.autoStand);
@@ -592,9 +568,8 @@ void perform_load_run(SaveBridgeCtx& ctx, LiftRideState& lift) {
         return;
     }
     const LayerId nl = ctx.activeLayer;
-    floor_entered(ctx, nl);
+    ctx.lightBridge.floor_entered();
     ctx.kills = in.kills;
-    ctx.crowdDead = 0;
     crash_log_set_floor_seed(
         ctx.tower.floors.seed_of(ctx.currentFloor));
     game::noise_clear(ctx.noiseField);
@@ -756,7 +731,7 @@ bool perform_reincarnate(SaveBridgeCtx& ctx, LiftRideState& lift) {
         game::record_floor(ctx.ledger, dstFloor);
         game::noise_clear(ctx.noiseField);
         stop_spatial_audio(ctx);
-        floor_entered(ctx, nl);
+        ctx.lightBridge.floor_entered();
         arrive_upload(ctx, lift, nl, false);
     } else {
         ctx.player = res.newPlayer;
@@ -876,7 +851,6 @@ void step_lift_ride_machine(SaveBridgeCtx& ctx, LiftRideState& lift) {
         game::record_floor(ctx.ledger, ctx.currentFloor);
         stop_spatial_audio(ctx);
         crash_log_set_floor_seed(ctx.tower.floors.seed_of(ctx.currentFloor));
-        ctx.prof.frameMark.floorEntry = true;
         arrive_upload(ctx, lift, ctx.activeLayer, true);
         std::fprintf(stderr, "[lift] swap: upload %.0f ms\n",
                      elapsed_ms(tS, std::chrono::steady_clock::now()));

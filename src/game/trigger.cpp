@@ -128,7 +128,7 @@ void TriggerSystem::dispatch_cold(const TriggerCtx& ctx) {
 bool TriggerSystem::repeat_opens(const TriggerRow& r, std::uint64_t now) const {
     switch (static_cast<TriggerRepeat>(r.repeat)) {
         case TriggerRepeat::Every: return true;
-        case TriggerRepeat::Once: return !fired(r.id);
+        case TriggerRepeat::Once: return journal_last(journal_, journalCount_, r.id) == nullptr;
         case TriggerRepeat::Cooldown: {
             const std::uint64_t* last = journal_last(journal_, journalCount_, r.id);
             return last == nullptr || now >= *last + r.cooldownTicks;

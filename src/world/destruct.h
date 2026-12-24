@@ -16,8 +16,6 @@ namespace giga {
 inline constexpr int kSubGridDim = kMacroDim * kSubDim;
 inline constexpr int kSubGridMask = kSubGridDim - 1;
 
-// One removed sub-voxel: packed cell index + sub bit, and the material it was.
-// 8 bytes; `cell` is the flat macro_index, `bit` the sub_bit.
 struct CarvedVoxel {
     std::uint32_t cell;
     std::uint16_t bit;
@@ -28,19 +26,16 @@ struct CarveOp {
     float x = 0, y = 0, z = 0;
     float energy = 0;
     std::uint32_t seed = 0;
-    std::int32_t detachLimit = kSubVoxels;
 };
 
 struct CarveResult {
     std::vector<CarvedVoxel> destroyed;
     std::vector<CarvedVoxel> detached;
     std::vector<std::uint32_t> dirtyCells;
-    std::uint32_t shielded = 0;
     void clear() {
         destroyed.clear();
         detached.clear();
         dirtyCells.clear();
-        shielded = 0;
     }
 };
 
@@ -56,7 +51,6 @@ struct CarveScratch {
     std::vector<std::uint32_t> slots;
     // run id per slot (valid where slots!=0)
     std::vector<std::uint32_t> runs;
-    // occupied slot indices, for cheap wipe
     std::vector<std::uint32_t> used;
 
     // --- кэш иерархического судьи (живёт одну развёртку: маски не меняются,
@@ -64,12 +58,9 @@ struct CarveScratch {
 
     // open addressing: cell+1
     std::vector<std::uint32_t> cellSlotKey;
-    // -> entry-индекс разбиения
     std::vector<std::uint32_t> cellSlotVal;
     std::vector<std::uint32_t> cellSlotUsed;
-    // entry -> первый компонент
     std::vector<std::uint32_t> partFirst;
-    // entry -> число компонентов
     std::vector<std::uint16_t> partCount;
     // 8 слов маски на компонент
     std::vector<std::uint64_t> compWords;

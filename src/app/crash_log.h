@@ -13,7 +13,6 @@ struct CrashBuildInfo {
 
 void crash_log_install(const char* crashLogPathUtf8,
                        const CrashBuildInfo& build = {});
-void crash_log_set_path(const char* crashLogPathUtf8);
 void crash_log_set_context(int floorNumber,
                            std::uint64_t simTick,
                            int saveSlot,
@@ -25,6 +24,5 @@ void crash_log_set_gpu(const char* deviceName,
 void crash_log_breadcrumb(const char* tag, const char* msg);
 void crash_log_write_fatal(const char* reason);
 const char* crash_log_path();
-void crash_log_uninstall();
 
 }

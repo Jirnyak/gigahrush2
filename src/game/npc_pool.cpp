@@ -35,38 +35,10 @@ void NpcPool::init() {
     freeHead_ = kInvalidNpc;
     freeTail_ = kInvalidNpc;
     freeCount_ = 0;
-    recycled_ = 0;
 
     floorBuckets_.assign(static_cast<std::size_t>(kFloorSlots),
                          std::vector<NpcId>{});
     floorFaction_ = {};
-}
-
-void NpcPool::set_recycling(bool on) {
-    // Очередь без повторов держит не этот выход, а сброс списка в rebuild_free_list
-    if (on == recycle_) return;
-    recycle_ = on;
-    if (on) {
-        // Включение выводит очередь из битов жизни: иначе смерти до включения навсегда теряют слоты
-        rebuild_free_list();
-        return;
-    }
-    // Выключение забывает очередь: freeCount_ > 0 ⇔ переработка включена, резерв не врёт
-    freeHead_ = kInvalidNpc;
-    freeTail_ = kInvalidNpc;
-    freeCount_ = 0;
-}
-
-void NpcPool::rebuild_free_list() {
-    freeHead_ = kInvalidNpc;
-    freeTail_ = kInvalidNpc;
-    freeCount_ = 0;
-    // Не ускорение: до init() flags_ пуст, а set_recycling(true) до init() законен
-    if (count_ == 0u) return;
-    for (NpcId id = kFixedRecords; id < count_; ++id) {
-        if (flags_[id] & NpcAlive) continue;
-        push_free(id);
-    }
 }
 
 void NpcPool::push_free(NpcId id) {
@@ -106,7 +78,6 @@ void NpcPool::reset_row(NpcId id) {
     words_[id] = BrainWords{};
     age_[id] = 0;
     sex_[id] = SexUnset;
-    look_[id] = 0;
     hair_[id] = 0;
     rpg_[id] = RpgStats{};
     account_[id] = 0;
@@ -118,14 +89,12 @@ void NpcPool::reset_row(NpcId id) {
 NpcId NpcPool::spawn() {
     if (!block_) init();
     if (count_ >= kNpcPoolSize) {
-        if (!recycle_ || freeCount_ == 0u) return kInvalidNpc;
+        if (freeCount_ == 0u) return kInvalidNpc;
         const NpcId id = pop_free();
-        ++recycled_;
         reset_row(id);
         flags_[id] = NpcAlive;
         ++alive_;
         floor_[id] = kNoFloorLabel;
-        look_[id] = id;
         return id;
     }
 
@@ -138,7 +107,6 @@ NpcId NpcPool::spawn() {
     ++alive_;
     // Нулевой хвост читался бы этажом 0 — настоящим; до set_floor() запись ни на каком этаже
     floor_[id] = kNoFloorLabel;
-    look_[id] = id;
     return id;
 }
 
@@ -156,7 +124,7 @@ void NpcPool::kill(NpcId id) {
     const std::uint16_t next = static_cast<std::uint16_t>(gen_[id] + 1u);
     gen_[id] = next >= kInvalidGen ? static_cast<std::uint16_t>(0) : next;
 
-    if (recycle_ && id >= kFixedRecords) push_free(id);
+    if (id >= kFixedRecords) push_free(id);
 }
 
 void NpcPool::set_floor(NpcId id, std::int16_t label) {

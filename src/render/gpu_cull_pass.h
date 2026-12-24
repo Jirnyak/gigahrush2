@@ -69,7 +69,6 @@ public:
     bool init(VulkanDevice* dev, const char* shaderDir) noexcept;
     void destroy() noexcept;
 
-    void begin_batch() noexcept;
     void flush_batch(VkCommandBuffer cmd) noexcept;
 
     // srcOffsetBytes/dstOffsetBytes обязаны быть кратны minStorageBufferOffsetAlignment
@@ -92,7 +91,6 @@ public:
                      VkBuffer outIndirectBuf) noexcept;
 
     bool ready() const noexcept { return pipeline_ != VK_NULL_HANDLE; }
-    VkPipelineLayout pipeline_layout() const noexcept { return pipelineLayout_; }
 
 private:
     static constexpr uint32_t kDescHintSize = 1024u;
@@ -158,7 +156,6 @@ private:
     uint32_t                 batchFrame_     = 0;
     int                      batchLastRange_ = -1;
     bool                     batchActive_    = false;
-    bool                     batchAuto_      = false;
 };
 
 }

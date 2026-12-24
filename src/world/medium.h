@@ -60,13 +60,9 @@ inline const std::uint8_t* medium_mobile_data(const World& w) {
 }
 
 struct MediumDigest {
-    // квантов жидкости (фаза — геймплейный предикат)
     std::uint32_t liq = 0;
-    // квантов газа
     std::uint32_t gas = 0;
-    // есть ли атом, который АВТОМАТ может двинуть
     bool mobile = false;
-    // урон клетки, упаковка medium_harm_pack
     std::uint32_t harm = 0;
 };
 
@@ -154,13 +150,8 @@ inline std::uint32_t medium_level_at(const World& w, std::size_t ci) {
     return f ? f->data()[ci] : 0u;
 }
 
-// Доля объёма клетки под жидкостью / газом, 0..1.
 inline float liquid_frac_at(const World& w, std::size_t ci) {
     return static_cast<float>(medium_level_at(w, ci) & 0xFFFFu) /
-           static_cast<float>(kSubVoxels);
-}
-inline float gas_frac_at(const World& w, std::size_t ci) {
-    return static_cast<float>(medium_level_at(w, ci) >> 16) /
            static_cast<float>(kSubVoxels);
 }
 
@@ -182,14 +173,6 @@ inline void medium_store(const MediumFields& f, std::size_t ci,
     if (f.level) f.level[ci] = d.liq | (d.gas << 16);
     if (f.mobile) f.mobile[ci] = d.mobile ? 1u : 0u;
     if (f.harm) f.harm[ci] = d.harm;
-}
-
-inline void medium_recount(World& w, std::size_t ci, const CellType* page) {
-    if (ci >= kMacroCells) return;
-    const MediumDigest d =
-        page ? medium_digest_page(page)
-             : medium_digest_uniform(w.grid().types()[ci], w.grid().masks()[ci]);
-    medium_store(medium_fields(w), ci, d);
 }
 
 inline void medium_recount_if_present(World& w, std::size_t ci) {

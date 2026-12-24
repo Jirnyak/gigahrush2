@@ -189,7 +189,6 @@ RideResult cabin_arrive(Registry& reg, NpcPool& pool, FloorColumn& floors,
     RideResult r;
     r.player = cargo.rider;
     r.floor = dstFloor;
-    r.layer = dstLayer;
     if (outMovedWritten) *outMovedWritten = 0u;
     if (dstLayer == kInvalidLayer) return r;
 
@@ -274,7 +273,6 @@ RideResult cabin_arrive(Registry& reg, NpcPool& pool, FloorColumn& floors,
     if (noise != nullptr)
         noise_publish(*noise, dstLayer, dstCentre,
                       sound_noise(SoundRow::LiftBell), kNoiseAnonActor);
-    r.moved = true;
     return r;
 }
 

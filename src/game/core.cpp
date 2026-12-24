@@ -40,7 +40,9 @@
 #include "game/interact_table.h"
 #include "game/interactor.h"
 #include "game/item_need.h"
+#include "game/look_step.h"
 #include "game/loot.h"
+#include "game/mob_spawn.h"
 #include "game/needs_step.h"
 #include "game/noise.h"
 #include "game/perceive.h"
@@ -93,12 +95,6 @@ bool floor_up_entities(Core& c, LayerId layer, int floor);
 void floor_up_doors_nav(Core& c, LayerId layer, int floor, const FloorRow& row,
                         bool restored, bool lightAsync);
 
-std::uint8_t lift_cabin_coord(const FloorColumn& floors, int floor, int hub) {
-    const FloorRow* row = floors.at(floor);
-    if (hub < 0 || row == nullptr) return kArrivalCoord;
-    return static_cast<std::uint8_t>(lift_entrance(row->kind, floor, hub, row->seed).h);
-}
-
 const MaskGroup* lift_leaf(const ActiveFloor& f, int hub) {
     if (hub < 0 || hub >= kFastHubsPerFloor || f.doors.lift[hub] == kNoPortal)
         return nullptr;
@@ -119,8 +115,7 @@ void lift_swap(Core& c) {
     const LayerId dstLayer = l.swapLayer;
     if (dstLayer == fromLayer ||
         !c.streamer.cabin_depart(f.stack, t.registry, f.reg, t.pool, f.player, fromFloor,
-                                 hub, lift_cabin_coord(t.floors, fromFloor, hub), l.cargo,
-                                 &f.noise)) {
+                                 hub, kArrivalCoord, l.cargo, &f.noise)) {
         c.streamer.keep_only(f.stack, t.registry, f.reg, t.pool, fromFloor);
         if (const MaskGroup* leaf = lift_leaf(f, hub))
             group_switch(world_of(c), *leaf, true, f.reg, f.layer, f.doorDirty);
@@ -136,7 +131,7 @@ void lift_swap(Core& c) {
     l.restored = floor_up_entities(c, dstLayer, dst);
     const RideResult ride =
         c.streamer.cabin_arrive(f.stack, t.registry, f.reg, t.pool, l.cargo, dst, hub,
-                                lift_cabin_coord(t.floors, dst, hub), &f.noise);
+                                kArrivalCoord, &f.noise);
     c.streamer.keep_only(f.stack, t.registry, f.reg, t.pool, dst);
     std::fprintf(stderr,
                  "[lift] кабина %d -> %d (хаб %d): груз %zu (тел %u, прочего %u); "
@@ -278,7 +273,6 @@ void anomaly_field_wipe(ActiveFloor& f, World& w) {
         for (std::uint32_t i = 0; i < cl.count; ++i) cells[cl.cells[i]] = 0;
     }
     cl.count = 0;
-    cl.refused = 0;
 }
 
 void sort_unique(std::vector<std::uint32_t>& cells) {
@@ -353,9 +347,9 @@ void step_anomalies(Core& c) {
         (void)c.streamer.embody_live(c.tower.registry, f.reg, w, f.number,
                                      sp.at, sp.count, now);
     for (std::uint32_t i = 0; i < lk.count; ++i)
-        (void)loot_lock(f.reg, c.tower.itemInstances, w, f.layer, f.number,
-                        static_cast<InteractId>(kAnomalies[lk.row[i]].interact), lk.row[i],
-                        lk.near[i], lk.reach[i], lk.seed[i]);
+        loot_lock(f.reg, c.tower.itemInstances, w, f.layer, f.number,
+                  static_cast<InteractId>(kAnomalies[lk.row[i]].interact), lk.row[i],
+                  lk.near[i], lk.reach[i], lk.seed[i]);
     anomaly_pay_debt(c, seed);
 }
 
@@ -382,8 +376,7 @@ void step_big_judge_debt(Core& c) {
 
 void step_perceive(Core& c) {
     World& w = world_of(c);
-    FloorTally& t = c.floor.tally;
-    t.perceive = perceive_step(
+    perceive_step(
         c.floor.reg, w.grid(), c.floor.noise, c.floor.bus, c.tower.pool,
         foe_masks(c.tower.factionRel), c.floor.place, c.floor.perceiveScratch,
         c.floor.witnessed.data(), c.floor.layer,
@@ -472,8 +465,7 @@ void claim_acted(Core& c, Entity e, NpcId id, Claim& claim) {
     }
     if (no == DeedRefusal::None)
         no = serves
-                 ? serve_start(ServeCtx{f.reg, pool, f.rooms, &f.bus, tick_of(c)}, e, id, pos,
-                               act, f.tally.serve)
+                 ? serve_start(ServeCtx{f.reg, pool, f.rooms, &f.bus, tick_of(c)}, e, id, pos, act)
              : fills
                  ? fill(f.reg, pool, e, id, act, tick_of(c))
              : deals
@@ -493,7 +485,6 @@ void step_brains(Core& c) {
     Registry& reg = f.reg;
     NpcPool& pool = c.tower.pool;
     World& w = world_of(c);
-    f.tally.serve = ServeTick{};
     f.seat.acted = kVerbNone;
     // рождение пула внутри обхода вида дангл'ит живой вид: пулы, что пишут модули, греются до него
     (void)reg.storage<Acting>();
@@ -521,7 +512,6 @@ void step_brains(Core& c) {
     BrainCtx ctx{reg,
                  pool,
                  f.rooms,
-                 f.bus,
                  f.nav.zones(),
                  f.place,
                  foe_masks(c.tower.factionRel),
@@ -529,10 +519,8 @@ void step_brains(Core& c) {
                  &w.gravity(),
                  steer_frame_of(&w.gravity()),
                  steer_ground_of(&w.grid(), &w.gravity()),
-                 f.layer,
                  tick_of(c),
-                 seconds_of(c),
-                 kSimDt};
+                 seconds_of(c)};
     auto view = reg.view<const Claim, const Transform>();
     for (auto e : view) {
         if (view.get<const Transform>(e).layer != f.layer) continue;
@@ -556,19 +544,17 @@ void step_brains(Core& c) {
 void step_serve(Core& c) {
     serve_step(ServeCtx{c.floor.reg, c.tower.pool, c.floor.rooms, &c.floor.bus,
                         tick_of(c), &world_of(c), &c.floor.excretedCells},
-               c.floor.layer, c.floor.tally.serve);
+               c.floor.layer);
 }
 
 void step_guide(Core& c) {
     World& w = world_of(c);
-    c.floor.tally.guide = guide_step(c.floor.reg, c.floor.nav.zones(), c.floor.layer,
-                                     tick_of(c), &w.gravity(), &w.grid());
+    guide_step(c.floor.reg, c.floor.nav.zones(), c.floor.layer, tick_of(c), &w.gravity(),
+               &w.grid());
 }
 
 void step_look(Core& c) {
-    c.floor.tally.look = look_step(c.floor.reg, c.floor.layer,
-                                   steer_frame_of(&world_of(c).gravity()),
-                                   tick_of(c));
+    look_step(c.floor.reg, c.floor.layer, steer_frame_of(&world_of(c).gravity()), tick_of(c));
 }
 
 void step_door_debt(Core& c) {
@@ -617,8 +603,7 @@ void step_rigid(Core& c) { rigid_body_step(c.floor.reg, c.floor.stack, kSimDt); 
 
 
 void step_impact_damage(Core& c) {
-    impact_damage_step(c.floor.reg, c.tower.pool, &c.floor.particleBursts, nullptr,
-                       &c.floor.noise);
+    impact_damage_step(c.floor.reg, c.tower.pool, &c.floor.particleBursts, &c.floor.noise);
 }
 
 void step_material_damage(Core& c) {
@@ -627,7 +612,7 @@ void step_material_damage(Core& c) {
 }
 
 void step_ranged(Core& c) {
-    ranged_step(c.floor.reg, c.tower.pool, world_of(c).grid(), c.floor.layer, kSimDt, tick_of(c),
+    ranged_step(c.floor.reg, c.tower.pool, world_of(c).grid(), c.floor.layer, tick_of(c),
                 &c.floor.noise);
 }
 
@@ -670,17 +655,17 @@ void step_drop_carried(Core& c) {
 
 void step_mob_attack(Core& c) {
     World& w = world_of(c);
-    (void)mob_attack_step(c.floor.reg, w.grid(), c.floor.layer, tick_of(c), &w.gravity());
+    mob_attack_step(c.floor.reg, w.grid(), c.floor.layer, tick_of(c), &w.gravity());
 }
 
 void step_projectile(Core& c) {
-    (void)projectile_step(
+    projectile_step(
         c.floor.reg, c.tower.pool, c.floor.bus, c.floor.stack, c.floor.layer, kSimDt,
         tick_of(c), &c.floor.combatCarves, &c.floor.particleBursts, &c.floor.noise, &c.floor.excretedCells);
 }
 
 void step_charge(Core& c) {
-    (void)charge_step(
+    charge_step(
         c.floor.reg, c.tower.pool, c.floor.stack, c.floor.layer, tick_of(c),
         &c.floor.combatCarves, &c.floor.particleBursts, &c.floor.noise, &c.floor.bus,
         &c.floor.excretedCells);
@@ -697,9 +682,6 @@ void step_combat_carve(Core& c) {
     CarveProposalQueue& q = f.combatCarves;
     CarveTally& t = f.tally.carve;
     t = CarveTally{};
-    t.proposals = q.count;
-    t.droppedFull = q.droppedFull;
-    t.droppedDegenerate = q.droppedDegenerate;
     World& w = world_of(c);
     for (std::uint8_t i = 0; i < q.count; ++i) {
         const CarveProposal& pr = q.items[i];
@@ -729,11 +711,8 @@ void step_encumbrance(Core& c) {
 }
 
 void step_needs(Core& c) {
-    FloorTally& t = c.floor.tally;
-    t.needs = needs_step(c.floor.reg, c.tower.pool, c.floor.layer, kSimDt,
-                         &c.floor.bus, tick_of(c), &world_of(c),
-                         &c.floor.excretedCells);
-    t.crowdDead += t.needs.crowdKilled;
+    needs_step(c.floor.reg, c.tower.pool, c.floor.layer, kSimDt, &c.floor.bus, tick_of(c),
+               &world_of(c), &c.floor.excretedCells);
 }
 
 void step_loot_direct(Core& c) {
@@ -766,7 +745,6 @@ InputDeath input_death(Core& c) {
     if (!f.reg.valid(f.player)) return out;
     const Dead* dead = f.reg.try_get<const Dead>(f.player);
     if (dead == nullptr) return out;
-    out.died = true;
     out.cause = death_cause(f.reg, f.player, *dead);
     const NpcPool& pool = c.tower.pool;
     if (const NpcRef* nr = f.reg.try_get<const NpcRef>(f.player);
@@ -806,19 +784,18 @@ void step_deaths(Core& c) {
             if (row.mobs != 0) --row.mobs;
         }
     }
-    (void)finalize_deaths(f.reg, f.stack, c.tower.pool, f.bus, tick_of(c));
+    finalize_deaths(f.reg, f.stack, c.tower.pool, f.bus, tick_of(c));
 }
 
 void step_body_parts(Core& c) {
-    (void)body_parts_step(c.floor.reg, c.tower.pool, c.floor.stack, c.floor.layer,
-                          tick_of(c));
+    body_parts_step(c.floor.reg, c.tower.pool, c.floor.stack, c.floor.layer, tick_of(c));
 }
 
 void step_hit_layer(Core& c) {
-    (void)hit_layer_step(c.floor.reg, c.floor.stack, c.floor.layer, tick_of(c));
+    hit_layer_step(c.floor.reg, c.floor.stack, c.floor.layer, tick_of(c));
 }
 
-void step_anchors(Core& c) { (void)anchor_step(c.floor.reg); }
+void step_anchors(Core& c) { anchor_step(c.floor.reg); }
 
 void step_equip_lamps(Core& c) {
     equip_lamps_step(c.floor.reg, c.tower.pool, c.floor.layer,
@@ -826,7 +803,6 @@ void step_equip_lamps(Core& c) {
                      c.floor.lights.table.hands);
 }
 
-// строки плана мира: раз в период мир бросает жребий строки на каждый её этаж
 // соль потока населения: другое значение перебрасывает номера записей, облик и лист всех жителей
 constexpr std::uint32_t kPopSeedSalt = 0x51ed270bu;
 
@@ -1042,8 +1018,7 @@ void floor_up_doors_nav(Core& c, LayerId layer, int floor, const FloorRow& row,
     floor_places_print(f.reg, f.rooms, layer, floor);
     floor_declare_doors(f.doors, floor, row.kind, row.seed);
     if (!restored) f.doorDirtyBuiltLayer = layer;
-    floor_dress_lift_portals(f.reg, w, f.doors, floor, row.kind, row.seed, layer,
-                             f.doorDirtyBuilt, !restored);
+    floor_dress_lift_portals(f.reg, w, f.doors, layer, f.doorDirtyBuilt, !restored);
     f.nav.set_light_table(f.lights.table.lamps.data(), lamp_levels_of(f.lights.table),
                           f.lights.table.lamps.size(), kLightVisCellSlots, f.lights.tableGen);
     f.nav.start_fresh(w.grid(), row.kind, floor, &f.rooms, w.gravity().regime, lightAsync,
@@ -1112,7 +1087,7 @@ std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
     c.floor.stack = LevelStack{};
     c.streamer = FloorStreamer{};
     t.deltas.clear();
-    c.streamer.init(c.floor.stack, t.floors, t.deltas, 0);
+    c.streamer.init(c.floor.stack, t.floors, t.deltas);
     t.passport = WorldPassport{};
     t.passport.seed = worldSeed;
     t.chron.init();
@@ -1122,7 +1097,6 @@ std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
     craft_init(t.crafting);
     t.fastTravel = FastTravelState{};
     t.pool.init();
-    t.pool.set_recycling(true);
     t.sim.init();
     t.params.seed = world_macro_seed(worldSeed);
     t.registry = FloorRegistry{};
@@ -1154,7 +1128,6 @@ std::uint32_t world_birth(Core& c, std::uint32_t worldSeed) {
         b.sex = p.personaSex;
         b.body = static_cast<MobKind>(p.personaBody);
         b.heightMm = height_for_age(mob_def(b.body), p.personaAge, hash_u32(id));
-        b.look = id;
         b.faction = p.personaFaction;
         b.hair = p.personaHair;
         b.brain = p.personaBrain;

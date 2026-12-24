@@ -3,14 +3,11 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
-#include <cstdlib>
 #include <utility>
 #include <vector>
 
-#include "core/rng.h"
 #include "core/table_guard.h"
 #include "game/embody.h"
-#include "sim/physics.h"
 #include "world/destruct.h"
 #include "world/macro_grid.h"
 #include "world/world.h"
@@ -26,72 +23,6 @@ inline float ms_between(Clock::time_point a, Clock::time_point b) {
 
 constexpr std::uint8_t bit(std::uint8_t s) {
     return static_cast<std::uint8_t>(1u << s);
-}
-
-vec3 stand_centre_of(vec3 half, const int (&p)[3]) {
-    return vec3{static_cast<float>(p[0]) * kVoxelSize + kContactSkin + half.x,
-                static_cast<float>(p[1]) * kVoxelSize + kContactSkin + half.y,
-                static_cast<float>(p[2]) * kVoxelSize + kContactSkin + half.z};
-}
-
-struct StandAudit {
-    std::uint32_t cells = 0;
-    std::uint64_t atoms = 0;
-    std::uint64_t atomMiss = 0;
-    std::uint32_t faces = 0;
-    std::uint32_t faceMiss = 0;
-};
-
-void audit_stand_cell(const MacroGrid& g, const StandField& f, vec3 half, int x, int y,
-                      int z, StandAudit& out) {
-    SubMask fit, st;
-    if (!stand_cell_masks(g, f.box, f.regime, x, y, z, fit, st)) return;
-    const CellStep down = regime_down(f.regime);
-    const GravityFrame gf = regime_frame(f.regime);
-    const int A[3] = {x, y, z};
-    ++out.cells;
-    for (int b = 0; b < kSubVoxels; ++b) {
-        const int p[3] = {kSubDim * x + (b & 7), kSubDim * y + ((b >> 3) & 7),
-                          kSubDim * z + (b >> 6)};
-        const StandProbe sp = stand_probe(g, down, stand_centre_of(half, p), half);
-        ++out.atoms;
-        if (fit.test(b) != sp.fits || st.test(b) != (sp.fits && sp.supported)) ++out.atomMiss;
-    }
-    for (int a = 0; a < 3; ++a) {
-        const int t[2] = {a == 0 ? 1 : 0, a == 2 ? 1 : 2};
-        const bool needStand = gf.pull && a != gf.axis;
-        int off[3], lo[3], hi[3];
-        for (int e = 0; e < 3; ++e) {
-            const int n = f.box.n[e];
-            off[e] = (gf.pull && e == gf.axis) ? (gf.upSign > 0 ? 0 : n - 1) : n / 2;
-            lo[e] = kSubDim * A[e] - off[e];
-            hi[e] = kSubDim * A[e] + kSubDim - off[e];
-        }
-        const int plane = kSubDim * (A[a] + 1);
-        lo[a] = plane - (f.box.n[a] + 1) / 2;
-        hi[a] = plane - f.box.n[a] / 2 + 1;
-        const auto q = [&](const int (&p)[3]) {
-            const StandProbe sp = stand_probe(g, down, stand_centre_of(half, p), half);
-            return sp.fits && (!needStand || sp.supported);
-        };
-        bool physOpen = false;
-        int p[3];
-        for (p[2] = lo[2]; p[2] < hi[2] && !physOpen; ++p[2])
-            for (p[1] = lo[1]; p[1] < hi[1] && !physOpen; ++p[1])
-                for (p[0] = lo[0]; p[0] < hi[0] && !physOpen; ++p[0])
-                    physOpen = q(p);
-        const StandWindow w = f.window(x, y, z, 2 * a + 1);
-        ++out.faces;
-        bool ok = physOpen == w.open;
-        if (ok && w.open) {
-            p[t[0]] = kSubDim * A[t[0]] + w.u - off[t[0]];
-            p[t[1]] = kSubDim * A[t[1]] + w.v - off[t[1]];
-            bool any = false;
-            for (p[a] = lo[a]; p[a] < hi[a] && !any; ++p[a]) any = q(p);
-            ok = any;
-        }
-        if (!ok) ++out.faceMiss;
-    }
 }
 
 }
@@ -168,15 +99,9 @@ struct RebakeSection {
                              s.pendingLight_.bakeMs, threads);
             }
         }
-        static const bool kPin = std::getenv("GIGA_LIGHT_VIS_PIN") != nullptr;
-        if (fresh && kPin && !cancelled(s))
-            std::fprintf(stderr, "[lightvis-pin] floor %d fnv=%016llx\n",
-                         s.floorNumber_,
-                         static_cast<unsigned long long>(
-                             light_vis_fnv(s.pendingLight_)));
     }
 
-    static void swap_light(Self& s, std::uint64_t) {
+    static void swap_light(Self& s) {
         if (s.cycleLightFull_) {
             s.lightVis_ = std::move(s.pendingLight_);
             s.pendingLight_ = LightVisBake{};
@@ -199,8 +124,6 @@ struct RebakeSection {
         s.lightGen_ = s.snapGen_;
         s.carvedSnap_.clear();
     }
-
-    static void snap_zones(Self&) {}
 
     static void bake_zones(Self& s, int threads) {
         if (!s.haveZones_ || cancelled(s)) return;
@@ -231,55 +154,19 @@ struct RebakeSection {
         const StandField& f = s.zonesPending_.stand;
         std::uint32_t restCells = 0;
         for (const std::uint32_t c : f.cells) restCells += (c >> StandField::kRestBit) & 1u;
-        StandAudit au;
-        float auditMs = 0.0f;
-        if (s.mode_ == Self::Mode::Fresh) {
-            const auto ta = Clock::now();
-            constexpr std::uint32_t kRoomCells = 512;
-            constexpr std::uint32_t kPinCells = 512;
-            std::uint32_t rooms = 0, pins = 0;
-            const std::vector<RoomId>& roomAt = s.snapRooms_.roomAt;
-            for (int z = 0; z < kMacroDim && !cancelled(s); ++z)
-                for (int y = 0; y < kMacroDim; ++y)
-                    for (int x = 0; x < kMacroDim; ++x) {
-                        const std::size_t ci = macro_index(x, y, z);
-                        const std::uint32_t h = hash3(static_cast<std::uint32_t>(x),
-                                                      static_cast<std::uint32_t>(y),
-                                                      static_cast<std::uint32_t>(z));
-                        const bool room = roomAt.size() == kMacroCells && roomAt[ci] != kNoRoom;
-                        const bool pin = g.pinned(ci) != nullptr;
-                        if (room && rooms < kRoomCells && (h & 63u) == 0u) {
-                            ++rooms;
-                            audit_stand_cell(g, f, half, x, y, z, au);
-                        } else if (pin && pins < kPinCells && (h & 15u) == 0u) {
-                            ++pins;
-                            audit_stand_cell(g, f, half, x, y, z, au);
-                        }
-                    }
-            auditMs = ms_between(ta, Clock::now());
-        }
-        char audit[192] = "сверка с физикой — на входе этажа";
-        if (s.mode_ == Self::Mode::Fresh)
-            std::snprintf(audit, sizeof(audit),
-                          "сверка с физикой: клеток %u, позиций %llu, расхождений %llu; "
-                          "граней %u, расхождений %u (%.0f мс)",
-                          au.cells, static_cast<unsigned long long>(au.atoms),
-                          static_cast<unsigned long long>(au.atomMiss), au.faces, au.faceMiss,
-                          static_cast<double>(auditMs));
         std::fprintf(stderr,
                      "[stoyanie] этаж %d: коробка %u×%u×%u атомов, сборка %.0f мс, %.1f МиБ | "
-                     "клеток с местом покоя %u | %s\n",
+                     "клеток с местом покоя %u\n",
                      s.floorNumber_, f.box.n[0], f.box.n[1], f.box.n[2],
                      static_cast<double>(buildMs),
-                     static_cast<double>(f.bytes()) / (1024.0 * 1024.0), restCells, audit);
+                     static_cast<double>(f.bytes()) / (1024.0 * 1024.0), restCells);
     }
 
-    static void swap_zones(Self& s, std::uint64_t) {
+    static void swap_zones(Self& s) {
         if (s.haveZones_) s.zones_ = std::move(s.zonesPending_);
     }
 
-    static void patch_zones(Self& s, const std::uint32_t* cells, std::size_t n,
-                            std::uint64_t, bool) {
+    static void patch_zones(Self& s, const std::uint32_t* cells, std::size_t n, bool) {
         if (!s.zones_.stand.built() || s.liveGrid_ == nullptr) return;
         for (std::size_t i = 0; i < n; ++i) {
             const std::uint32_t idx = cells[i];
@@ -303,12 +190,12 @@ struct RebakeSection {
                          &s.cancel_);
     }
 
-    static void swap_sound(Self& s, std::uint64_t) {
+    static void swap_sound(Self& s) {
         s.soundField_ = std::move(s.soundFieldPending_);
     }
 
     static void patch_sound(Self& s, const std::uint32_t* cells, std::size_t n,
-                            std::uint64_t, bool replay) {
+                            bool replay) {
         if (!s.soundField_.built() || s.liveGrid_ == nullptr) return;
         const MaskGroup* doors =
             s.liveDoors_ != nullptr ? s.liveDoors_->list.data() : nullptr;
@@ -326,14 +213,13 @@ struct RebakeSection {
         Self::Section id;
         void (*snap)(Self&);
         void (*bake)(Self&, int threads);
-        void (*swap)(Self&, std::uint64_t simTick);
-        void (*patch)(Self&, const std::uint32_t* cells, std::size_t n,
-                      std::uint64_t simTick, bool replay);
+        void (*swap)(Self&);
+        void (*patch)(Self&, const std::uint32_t* cells, std::size_t n, bool replay);
     };
 
     static constexpr Row kRows[] = {
         {Self::kSecLight, &snap_light, &bake_light, &swap_light, nullptr},
-        {Self::kSecZones, &snap_zones, &bake_zones, &swap_zones, &patch_zones},
+        {Self::kSecZones, nullptr, &bake_zones, &swap_zones, &patch_zones},
         {Self::kSecSound, &snap_sound, &bake_sound, &swap_sound, &patch_sound},
     };
     GIGA_TABLE_BY_ENUM(kRows, &Row::id, Self::kSecCount);
@@ -415,14 +301,13 @@ void RebakeScheduler::start_worker(int threads) {
     });
 }
 
-void RebakeScheduler::swap_sections(std::uint8_t sections, std::uint64_t simTick) {
+void RebakeScheduler::swap_sections(std::uint8_t sections) {
     for (const RebakeSection::Row& row : RebakeSection::kRows) {
         const std::uint8_t b = bit(row.id);
         if ((sections & b) == 0u || (swappedMask_ & b) != 0u) continue;
-        row.swap(*this, simTick);
+        row.swap(*this);
         if (row.patch != nullptr)
-            row.patch(*this, carvedSinceLight_.data(), carvedSinceLight_.size(),
-                      simTick, true);
+            row.patch(*this, carvedSinceLight_.data(), carvedSinceLight_.size(), true);
         sectionMs_[row.id] = pendingMs_[row.id];
         swappedMask_ = static_cast<std::uint8_t>(swappedMask_ | b);
     }
@@ -493,12 +378,12 @@ void RebakeScheduler::start_fresh(const MacroGrid& grid, FloorKind kind,
         const auto tLight = Clock::now();
         RebakeSection::snap_light(*this);
         RebakeSection::bake_light(*this, 0);
-        RebakeSection::swap_light(*this, 0);
+        RebakeSection::swap_light(*this);
         sectionMs_[kSecLight] = ms_between(tLight, Clock::now());
         sections = static_cast<std::uint8_t>(sections & ~bit(kSecLight));
     }
     for (const RebakeSection::Row& row : RebakeSection::kRows)
-        if ((sections & bit(row.id)) != 0u) row.snap(*this);
+        if ((sections & bit(row.id)) != 0u && row.snap != nullptr) row.snap(*this);
     workMask_ = sections;
     swappedMask_ = 0u;
     start_worker(0);
@@ -548,7 +433,7 @@ void RebakeScheduler::start_cycle(std::uint8_t sections, bool lightFull,
 
     mode_ = Mode::Cycle;
     for (const RebakeSection::Row& row : RebakeSection::kRows)
-        if ((sections & bit(row.id)) != 0u) row.snap(*this);
+        if ((sections & bit(row.id)) != 0u && row.snap != nullptr) row.snap(*this);
     workMask_ = sections;
     swappedMask_ = 0u;
     start_worker(rebakeThreads_);
@@ -584,10 +469,10 @@ bool RebakeScheduler::step(std::uint64_t simTick) {
             return false;
         }
         if (mode_ == Mode::Cycle)
-            swap_sections(doneMask_.load(std::memory_order_acquire), simTick);
+            swap_sections(doneMask_.load(std::memory_order_acquire));
         if (!exited_.load(std::memory_order_acquire)) return false;
         join_worker();
-        swap_sections(doneMask_.load(std::memory_order_acquire), simTick);
+        swap_sections(doneMask_.load(std::memory_order_acquire));
         const bool fresh = mode_ == Mode::Fresh;
         const std::uint8_t derived = static_cast<std::uint8_t>(
             bit(kSecZones) | bit(kSecSound));
@@ -670,7 +555,7 @@ void RebakeScheduler::patch_carved_cells(const MacroGrid& grid,
         }
     }
     for (const RebakeSection::Row& row : RebakeSection::kRows)
-        if (row.patch != nullptr) row.patch(*this, cells, n, simTick, false);
+        if (row.patch != nullptr) row.patch(*this, cells, n, false);
     // долг — только клетки, разошедшиеся с тенью: иначе каждый вход на этаж давал бы холостой цикл
     for (std::size_t i = 0; i < n; ++i) {
         const std::uint32_t idx = cells[i];

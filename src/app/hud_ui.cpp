@@ -20,7 +20,6 @@
 #include "game/needs.h"
 #include "game/npc_pool.h"
 #include "render/crt_style.h"
-#include "render/imgui_layer.h"
 #include "sim/camera.h"
 #include "world/types.h"
 

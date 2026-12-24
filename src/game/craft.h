@@ -100,24 +100,9 @@ enum class CraftFail : std::uint8_t {
     EmptySlot,
     DisassemblyStation,
     NoComposition,
-    // repair: the item does not wear (durability 0)
-    NotRepairable,
     Count
 };
 const char* craft_fail_text(CraftFail e);
-
-struct RepairResult {
-    bool ok = false;
-    CraftFail fail = CraftFail::None;
-    std::uint16_t chargeBefore = 0;
-    std::uint16_t chargeMax = 0;
-    // units debited across all axes
-    std::uint32_t costTotal = 0;
-};
-RepairResult craft_repair_item(const CraftingState& st, Inventory& inv, int slot,
-                               InteractId at, NoiseField* noise = nullptr,
-                               LayerId layer = 0u, vec3 pos = {},
-                               std::uint32_t actor = 0u);
 
 void craft_init(CraftingState& st);
 
@@ -148,7 +133,7 @@ struct DisassembleResult {
     std::uint32_t yield[kCraftMaterials]{};
     std::uint32_t total = 0;
 };
-DisassembleResult craft_disassemble(const CraftingState& st, Inventory& inv, int slot,
+DisassembleResult craft_disassemble(Inventory& inv, int slot,
                                     InteractId at, std::uint32_t rollKey,
                                     NoiseField* noise = nullptr,
                                     LayerId layer = 0u, vec3 pos = {},

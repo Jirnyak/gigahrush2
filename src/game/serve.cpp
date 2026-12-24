@@ -139,21 +139,16 @@ VerbId serve_item_verb(ItemId item) {
 }
 
 DeedRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
-                        const Deed& deed, ServeTick& out) {
+                        const Deed& deed) {
     ServePlan plan;
     if (const DeedRefusal no = serve_judge(ctx, e, id, pos, deed, plan);
         no != DeedRefusal::None)
         return no;
     Acting& acting = ctx.reg.get_or_emplace<Acting>(e);
-    if (plan.swap && break_action(acting, ActSlot::Body, kBreakLeave, ctx.tick).broken)
-        ++out.broke;
+    if (plan.swap) break_action(acting, ActSlot::Body, kBreakLeave, ctx.tick);
     if (!act_start(acting, plan.action, plan.carrier, ctx.tick,
                    ActPurse{.carrier = plan.from, .bag = &ctx.pool.inventory(id)}))
         return DeedRefusal::Busy;
-
-    if (plan.from != nullptr) ++out.bag;
-    ++out.began;
-    ++out.byVerb[deed.verb];
     return DeedRefusal::None;
 }
 

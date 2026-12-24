@@ -38,7 +38,7 @@ bool Chronicle::put(const Fact& in) {
     Fact& f = ring_[seq % kCapacity];
     f = in;
     f.seq = seq;
-    f.flags = static_cast<std::uint8_t>(in.flags & kFactAnnounced);
+    f.flags = 0;
     return true;
 }
 
@@ -49,7 +49,7 @@ void Chronicle::plan(const Fact& in) {
     Fact& r = plan_[planCount_++];
     r = in;
     r.seq = 0;
-    r.flags = static_cast<std::uint8_t>((in.flags & kFactAnnounced) | kFactPlanned);
+    r.flags = kFactPlanned;
 }
 
 void Chronicle::plan_step(std::uint64_t now) {

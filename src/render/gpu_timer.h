@@ -2,7 +2,6 @@
 
 #include <vulkan/vulkan.h>
 
-#include <array>
 #include <cstdint>
 
 #include "core/table_guard.h"
@@ -63,19 +62,6 @@ inline constexpr GpuPassRow kGpuPassRows[] = {
 };
 GIGA_TABLE_BY_ENUM(kGpuPassRows, &GpuPassRow::pass, GpuPass::kCount);
 
-inline constexpr std::array<bool, kGpuPassCount> kPassInsideRenderPass = [] {
-    std::array<bool, kGpuPassCount> out{};
-    for (std::uint32_t i = 0; i < kGpuPassCount; ++i)
-        out[i] = kGpuPassRows[i].insideRenderPass;
-    return out;
-}();
-inline constexpr std::array<const char*, kGpuPassCount> kPassSkipName = [] {
-    std::array<const char*, kGpuPassCount> out{};
-    for (std::uint32_t i = 0; i < kGpuPassCount; ++i)
-        out[i] = kGpuPassRows[i].skipName;
-    return out;
-}();
-
 static_assert([] {
     for (std::uint32_t p = 0; p < kGpuPassCount; ++p)
         if (kGpuPassRows[p].insideRenderPass && kGpuPassRows[p].skipName == nullptr)
@@ -122,8 +108,6 @@ public:
 
     std::uint32_t dropped() const { return dropped_; }
 
-    float period_ns() const { return periodNs_; }
-    std::uint32_t valid_bits() const { return validBits_; }
     float ticks_to_ms(std::uint64_t ticks) const {
         return static_cast<float>(static_cast<double>(ticks) * periodNs_ * 1e-6);
     }

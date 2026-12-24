@@ -20,8 +20,6 @@
 
 namespace giga::game {
 
-static int floor_ground_z() { return kFloorArrivalCoord; }
-
 static_assert(kFloorArrivalCoord == 3,
               "keep save.h kArrivalCoord in step with the lift contract");
 constexpr bool lift_axis_ok(GravityRegime r) {
@@ -66,10 +64,15 @@ void floor_declare_rules(World& world, int number, FloorKind kind,
     kFloorModules[kind_row(kind)].declareRules(world, number, seed);
 }
 
-static LiftEntrances floor_lift_entrances(FloorKind kind, int number, unsigned seed) {
+// шахт и сторон поровну — у каждой своя; номер или сид этажа в стороне повернул бы кабину вокруг тела на шве
+static LiftEntrance lift_entrance(int node) {
+    return LiftEntrance{kFloorArrivalCoord, node};
+}
+
+static LiftEntrances floor_lift_entrances() {
     LiftEntrances out{};
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub)
-        out[static_cast<std::size_t>(hub)] = lift_entrance(kind, number, hub, seed);
+        out[static_cast<std::size_t>(hub)] = lift_entrance(hub);
     return out;
 }
 
@@ -80,16 +83,14 @@ void floor_declare_doors(Doors& doors, int number, FloorKind kind,
                          unsigned seed) {
     std::vector<Doorway> ways;
     floor_doorways(number, kind, seed, ways);
-    door_declare(doors, ways, floor_lift_entrances(kind, number, seed),
+    door_declare(doors, ways, floor_lift_entrances(),
                  kFloorModules[kind_row(kind)].doorMaterial);
 }
 
 void floor_dress_lift_portals(Registry& reg, World& w, const Doors& doors,
-                              int number, FloorKind kind, unsigned seed,
                               LayerId layer, std::vector<std::uint32_t>& dirty,
                               bool corridor) {
-    dress_lift_portals(reg, w, doors, floor_lift_entrances(kind, number, seed),
-                       layer, dirty, corridor);
+    dress_lift_portals(reg, w, doors, floor_lift_entrances(), layer, dirty, corridor);
 }
 
 static std::uint32_t floor_doorways(int number, FloorKind kind, unsigned seed,
@@ -101,13 +102,12 @@ std::uint32_t module_gen_version(FloorKind kind) {
     return kFloorModules[kind_row(kind)].genVersion;
 }
 
-static void stamp_lift_pillars(World& world, int number, FloorKind kind,
-                               unsigned seed);
+static void stamp_lift_pillars(World& world, FloorKind kind);
 
 void generate_floor(World& world, int number, FloorKind kind,
                     unsigned seed) {
     kFloorModules[kind_row(kind)].generate(world, number, seed);
-    stamp_lift_pillars(world, number, kind, seed);
+    stamp_lift_pillars(world, kind);
 }
 
 void rooms_build(FloorRooms& rooms, SpawnPoints& points, const World& world,
@@ -127,14 +127,6 @@ void rooms_build(FloorRooms& rooms, SpawnPoints& points, const World& world,
                     "declarations — модуль объявил пересекающиеся или пустые "
                     "зоны\n",
                     number, rooms.overlapCells, rooms.refused);
-}
-
-// шахт и сторон поровну — у каждой своя; номер или сид этажа в стороне повернул бы кабину вокруг тела на шве
-LiftEntrance lift_entrance(FloorKind, int, int node, unsigned) {
-    LiftEntrance e;
-    e.h = floor_ground_z();
-    e.side = node;
-    return e;
 }
 
 static constexpr int kLiftSideStep[4][2] = {
@@ -159,11 +151,6 @@ void shield_lift_shafts(World& world) {
         fast_hub_cell(node, ca8, cb8);
         MaskGroup g;
         g.cells.reserve(static_cast<std::size_t>(kMacroDim) * 9u);
-        float ctr[3]{0.0f, 0.0f, 0.0f};
-        ctr[frame.tanA] = (static_cast<float>(ca8) + 0.5f) * kCellSize;
-        ctr[frame.tanB] = (static_cast<float>(cb8) + 0.5f) * kCellSize;
-        ctr[frame.axis] = 0.5f * kWorldExtent;
-        g.centre = vec3{ctr[0], ctr[1], ctr[2]};
         int wa[3], wb[3];
         for (int d = -1; d <= 1; ++d) {
             wa[d + 1] = wrap_macro(static_cast<int>(ca8) + d);
@@ -220,33 +207,11 @@ void shield_hermetic_zones(World& world, const FloorRooms& rooms,
         };
 
         MaskGroup g;
-        const RoomBox& b0 = rboxes[0];
-        float sumX = 0.0f, sumY = 0.0f, sumZ = 0.0f, vol = 0.0f;
         std::size_t shellEst = 0u;
         for (const RoomBox& b : rboxes) {
-            const float w = static_cast<float>(b.sx) * b.sy * b.sz;
-            sumX += (static_cast<float>(b0.x) +
-                     static_cast<float>(wrap_delta(b0.x, b.x, kMacroDim)) +
-                     0.5f * static_cast<float>(b.sx)) *
-                    w;
-            sumY += (static_cast<float>(b0.y) +
-                     static_cast<float>(wrap_delta(b0.y, b.y, kMacroDim)) +
-                     0.5f * static_cast<float>(b.sy)) *
-                    w;
-            sumZ += (static_cast<float>(b0.z) +
-                     static_cast<float>(wrap_delta(b0.z, b.z, kMacroDim)) +
-                     0.5f * static_cast<float>(b.sz)) *
-                    w;
-            vol += w;
             const std::size_t sx = b.sx, sy = b.sy, sz = b.sz;
             shellEst += 2u * ((sx + 2u) * (sy + 2u) +
                               (sx + 2u) * sz + sy * sz);
-        }
-        if (vol > 0.0f) {
-            g.centre = wrap_pos(vec3{(sumX / vol) * kCellSize,
-                                     (sumY / vol) * kCellSize,
-                                     (sumZ / vol) * kCellSize},
-                                kWorldExtent);
         }
         g.cells.reserve(shellEst);
 
@@ -296,17 +261,7 @@ void shield_hermetic_zones(World& world, const FloorRooms& rooms,
         if (!herm) continue;
         MaskGroup g;
         g.cells.reserve(static_cast<std::size_t>(w.h));
-        const int rawBase[3] = {w.cx, w.cy, w.cz};
         const int base[3] = {wrap_macro(w.cx), wrap_macro(w.cy), wrap_macro(w.cz)};
-        float ctr[3] = {(static_cast<float>(w.cx) + 0.5f) * kCellSize,
-                        (static_cast<float>(w.cy) + 0.5f) * kCellSize,
-                        (static_cast<float>(w.cz) + 0.5f) * kCellSize};
-        ctr[frame.axis] =
-            (static_cast<float>(rawBase[frame.axis]) + 0.5f +
-             0.5f * static_cast<float>(static_cast<int>(w.h) - 1) *
-                 static_cast<float>(frame.upSign)) *
-            kCellSize;
-        g.centre = wrap_pos(vec3{ctr[0], ctr[1], ctr[2]}, kWorldExtent);
         for (int dh = 0; dh < static_cast<int>(w.h); ++dh) {
             int c[3] = {base[0], base[1], base[2]};
             c[frame.axis] = wrap_macro(base[frame.axis] + dh * frame.upSign);
@@ -340,8 +295,7 @@ void stamp_protection(World& world, const FloorRooms& rooms, int number,
     stamp_protection(world, rooms, ways);
 }
 
-static void stamp_lift_pillars(World& world, int number, FloorKind kind,
-                        unsigned seed) {
+static void stamp_lift_pillars(World& world, FloorKind kind) {
     const GravityFrame frame = steer_frame_of(&world.gravity());
     MacroGrid& g = world.grid();
     SubField<CellType>& sm = world.get_or_create_sub_material();
@@ -365,7 +319,7 @@ static void stamp_lift_pillars(World& world, int number, FloorKind kind,
                     put_cell(g, sm, c[0], c[1], c[2],
                              ia == 1 && ib == 1 ? kCellAir : shaft);
                 }
-        const LiftEntrance e = lift_entrance(kind, number, node, seed);
+        const LiftEntrance e = lift_entrance(node);
         int ent[3];
         frame_cell(frame, ca + kLiftSideStep[e.side][0],
                    cb + kLiftSideStep[e.side][1], e.h, ent);

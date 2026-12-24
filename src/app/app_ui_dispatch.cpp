@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <array>
 #include <cfloat>
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -28,35 +27,28 @@
 #include "core/tick.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
-#include "game/body_pose.h"
 #include "game/chronicle.h"
 #include "game/container.h"
+#include "game/container_kind.h"
 #include "game/conversation.h"
 #include "game/craft.h"
 #include "game/damage.h"
 #include "game/deal.h"
-#include "game/deed.h"
 #include "game/desire.h"
 #include "game/effect.h"
-#include "game/elevator.h"
 #include "game/embody.h"
 #include "game/equip.h"
 #include "game/faction.h"
 #include "game/fast_travel.h"
-#include "game/floor_gen.h"
 #include "game/floor_column.h"
 #include "game/floor_registry.h"
 #include "game/focus.h"
 #include "game/condition.h"
-#include "game/interactor.h"
 #include "game/item_charge.h"
 #include "game/item_need.h"
 #include "game/npc_ref.h"
 #include "game/perceive.h"
 #include "game/programs/dice.h"
-#include "game/programs/signal_tuner.h"
-#include "game/programs/tape_decrypt.h"
-#include "game/programs/valve_balance.h"
 #include "game/prop_system.h"
 #include "game/rpg.h"
 #include "game/session.h"
@@ -70,8 +62,6 @@
 #include "render/inventory_ui.h"
 #include "render/journal_ui.h"
 #include "render/vk_renderer.h"
-#include "sim/camera.h"
-#include "world/medium.h"
 #include "world/world.h"
 
 namespace giga::app {
@@ -374,7 +364,6 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
     const game::Inventory& pinv = ctx.pool.inventory(nrInv->id);
     const game::Equipped& peq = ctx.reg.get<const game::Equipped>(ctx.player);
     InvUiPolicy policy{};
-    policy.allowUse = true;
     policy.rpg = &ctx.pool.rpg(nrInv->id);
     policy.body = &ctx.pool.body(nrInv->id);
     const game::PerkMask allowedPerks =
@@ -589,10 +578,6 @@ void draw_inventory_modal(GameUiDispatchCtx& ctx) {
         break;
     case InvUiRequest::Kind::Sort:
         sort_bag(ctx.deeds, pinv, peq, ctx.invUi.sel, r.sortMode);
-        break;
-    case InvUiRequest::Kind::Repair:
-        ctx.pendingRepairSlot = r.slot;
-        ctx.pendingRepairStation = craft_station_under_aim(ctx.reg, ctx.focus);
         break;
     case InvUiRequest::Kind::Use:
         if (r.slot < game::kInvSlots &&
@@ -880,7 +865,7 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                     if (cabin >= 0 && targetF != ctx.currentFloor) {
                         if (targetF == dstDown || targetF == dstUp) {
                             if (ctx.startLiftRide &&
-                                ctx.startLiftRide(ctx.cbUser, targetF, cabin, true)) {
+                                ctx.startLiftRide(ctx.cbUser, targetF, cabin)) {
                                 ctx.shell.close_window();
                                 if (ctx.shell.playing() && !ctx.showConsole)
                                     sync_mouse_capture(ctx, true);
@@ -893,7 +878,7 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                                 game::FastTravelGate::Ok) {
                                 ctx.fastTravel.unlock(ctx.currentFloor);
                                 if (ctx.startLiftRide &&
-                                    ctx.startLiftRide(ctx.cbUser, targetF, hub, true)) {
+                                    ctx.startLiftRide(ctx.cbUser, targetF, hub)) {
                                     ctx.shell.close_window();
                                     if (ctx.shell.playing() && !ctx.showConsole)
                                         sync_mouse_capture(ctx, true);
@@ -937,7 +922,7 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                 if (ImGui::Button(downLabel, ImVec2(-FLT_MIN, 0))) {
                     if (cabin >= 0 && dstDown != ctx.currentFloor &&
                         ctx.startLiftRide &&
-                        ctx.startLiftRide(ctx.cbUser, dstDown, cabin, true)) {
+                        ctx.startLiftRide(ctx.cbUser, dstDown, cabin)) {
                         ctx.shell.close_window();
                         if (ctx.shell.playing() && !ctx.showConsole)
                             sync_mouse_capture(ctx, true);
@@ -951,7 +936,7 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                 if (ImGui::Button(upLabel, ImVec2(-FLT_MIN, 0))) {
                     if (cabin >= 0 && dstUp != ctx.currentFloor &&
                         ctx.startLiftRide &&
-                        ctx.startLiftRide(ctx.cbUser, dstUp, cabin, true)) {
+                        ctx.startLiftRide(ctx.cbUser, dstUp, cabin)) {
                         ctx.shell.close_window();
                         if (ctx.shell.playing() && !ctx.showConsole)
                             sync_mouse_capture(ctx, true);
@@ -996,7 +981,7 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                     if (ImGui::Button(row, ImVec2(-FLT_MIN, 0))) {
                         if (isAdj && !unlocked) {
                             if (ctx.startLiftRide &&
-                                ctx.startLiftRide(ctx.cbUser, f, cabin, true)) {
+                                ctx.startLiftRide(ctx.cbUser, f, cabin)) {
                                 ctx.shell.close_window();
                                 if (ctx.shell.playing() && !ctx.showConsole)
                                     sync_mouse_capture(ctx, true);
@@ -1009,7 +994,7 @@ void draw_elevator_modal(GameUiDispatchCtx& ctx) {
                                 game::FastTravelGate::Ok) {
                                 ctx.fastTravel.unlock(ctx.currentFloor);
                                 if (ctx.startLiftRide &&
-                                    ctx.startLiftRide(ctx.cbUser, f, hub, true)) {
+                                    ctx.startLiftRide(ctx.cbUser, f, hub)) {
                                     ctx.shell.close_window();
                                     if (ctx.shell.playing() && !ctx.showConsole)
                                         sync_mouse_capture(ctx, true);
@@ -1106,40 +1091,6 @@ bool begin_program_window(const char* title, float w, float h) {
     return ImGui::Begin(title, nullptr,
                         ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |
                             ImGuiWindowFlags_NoScrollWithMouse);
-}
-
-void draw_tape_bits(const char* label, std::int32_t mask, std::int32_t ref,
-                    std::int32_t bits, float cell, bool isRef) {
-    const ImU32 on = ImGui::GetColorU32(crt::kPhosphor);
-    const ImU32 dim = crt::kPhosphorDimU32;
-    const ImU32 off = ImGui::GetColorU32(crt::kMuted);
-    const ImU32 bad = ImGui::GetColorU32(crt::kDanger);
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    ImGui::PushID(label);
-    ImGui::TextUnformatted(label);
-    const float gap = 2.0f;
-    const float totalW = static_cast<float>(bits) * cell +
-                         static_cast<float>(std::max(0, bits - 1)) * gap;
-    const ImVec2 origin = ImGui::GetCursorScreenPos();
-    for (std::int32_t b = bits - 1; b >= 0; --b) {
-        const float x = origin.x + static_cast<float>(bits - 1 - b) * (cell + gap);
-        const ImVec2 p0(x, origin.y);
-        const ImVec2 p1(x + cell, origin.y + cell);
-        const bool bit = ((mask >> b) & 1) != 0;
-        const bool same = (((mask ^ ref) >> b) & 1) == 0;
-        const ImU32 borderCol = isRef ? (bit ? dim : crt::kCellEdgeU32)
-                                      : (same ? on : bad);
-        const ImU32 glyphCol = isRef ? (bit ? on : off)
-                                     : (same ? (bit ? on : dim) : bad);
-        dl->AddRectFilled(p0, p1, crt::kCellBgU32);
-        dl->AddRect(p0, p1, borderCol, 0.0f, 0, isRef ? 1.0f : (same ? 1.5f : 2.0f));
-        const char* txt = bit ? "1" : "0";
-        const ImVec2 ts = ImGui::CalcTextSize(txt);
-        dl->AddText(ImVec2(p0.x + (cell - ts.x) * 0.5f, p0.y + (cell - ts.y) * 0.5f),
-                    glyphCol, txt);
-    }
-    ImGui::Dummy(ImVec2(totalW, cell));
-    ImGui::PopID();
 }
 
 void draw_program_verdict(GameUiDispatchCtx& ctx, Entity session,
@@ -1270,357 +1221,6 @@ void draw_dice_board(GameUiDispatchCtx& ctx) {
     ImGui::End();
 }
 
-void draw_tape_board(GameUiDispatchCtx& ctx) {
-    const Entity session = program_board_session(ctx, 1u);
-    if (session == entt::null) return;
-    const std::uint8_t seat = program_board_seat(ctx, session);
-    if (seat == game::kNoSeat) return;
-    const auto slotv = [&](game::TapeDecryptSlot s) {
-        return game::tape_decrypt_slot(ctx.reg, session, seat,
-                                       static_cast<std::uint8_t>(s));
-    };
-    const std::int32_t bits = slotv(game::TapeDecryptSlot::TapeBits);
-    const std::int32_t target = slotv(game::TapeDecryptSlot::TapeTarget);
-    const std::int32_t cur = slotv(game::TapeDecryptSlot::TapeCurrent);
-    const std::int32_t moves = slotv(game::TapeDecryptSlot::TapeMoves);
-    const std::int32_t matched = slotv(game::TapeDecryptSlot::TapeMatched);
-    const std::int32_t stake = slotv(game::TapeDecryptSlot::TapeWager);
-    const std::int32_t paid = slotv(game::TapeDecryptSlot::TapePayout);
-    const bool myTurn = program_board_turn(ctx, session, seat);
-    if (begin_program_window("ЕС-1045 · ДЕШИФРАТОР ЛЕНТ###tape_board", 440.0f,
-                             360.0f)) {
-        const int nBits = bits > 0 ? bits : 1;
-        const float availW = std::max(120.0f, ImGui::GetContentRegionAvail().x);
-        const float cell = std::clamp(
-            (availW - static_cast<float>(nBits - 1) * 2.0f) / static_cast<float>(nBits),
-            20.0f, 40.0f);
-        draw_tape_bits("ЭТАЛОН", target, target, bits, cell, true);
-        draw_tape_bits("ЛЕНТА", cur, target, bits, cell, false);
-        ImGui::Text("СОВПАЛО: %d/%d   ХОДЫ: %d   СТАВКА: %d ₽",
-                    matched, nBits, moves, stake);
-        draw_program_status_row(ctx, session, seat, paid);
-        ImGui::Spacing();
-        const bool matchedAll = (cur == target);
-        const bool canShift = myTurn && moves > 0 && !matchedAll;
-        const bool canCommit = myTurn && matchedAll;
-        ImGui::BeginDisabled(!canShift);
-        if (ImGui::Button("<<", ImVec2(72.0f, 46.0f)) ||
-            (canShift && !ImGui::IsAnyItemActive() &&
-             (ImGui::IsKeyPressed(ImGuiKey_LeftArrow, true) ||
-              ImGui::IsKeyPressed(ImGuiKey_A, true))))
-            game::session_move(ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
-                               static_cast<std::uint8_t>(game::TapeDecryptMove::ShiftL));
-        ImGui::SameLine();
-        if (ImGui::Button(">>", ImVec2(72.0f, 46.0f)) ||
-            (canShift && !ImGui::IsAnyItemActive() &&
-             (ImGui::IsKeyPressed(ImGuiKey_RightArrow, true) ||
-              ImGui::IsKeyPressed(ImGuiKey_D, true))))
-            game::session_move(ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
-                               static_cast<std::uint8_t>(game::TapeDecryptMove::ShiftR));
-        ImGui::SameLine();
-        if (ImGui::Button("ИНВ", ImVec2(72.0f, 46.0f)) ||
-            (canShift && !ImGui::IsAnyItemActive() &&
-             (ImGui::IsKeyPressed(ImGuiKey_W, false) ||
-              ImGui::IsKeyPressed(ImGuiKey_I, false))))
-            game::session_move(ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
-                               static_cast<std::uint8_t>(game::TapeDecryptMove::Invert));
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        ImGui::BeginDisabled(!canCommit);
-        if (canCommit) {
-            ImGui::PushStyleColor(ImGuiCol_Button,
-                                  ImGui::ColorConvertU32ToFloat4(crt::kPhosphorU32));
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.02f, 0.04f, 0.02f, 1.0f));
-        }
-        if (ImGui::Button(canCommit ? "ВВОД · ОК" : "ВВОД", ImVec2(110.0f, 46.0f)) ||
-            (canCommit && !ImGui::IsAnyItemActive() &&
-             (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
-              ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) ||
-              ImGui::IsKeyPressed(ImGuiKey_Space, false))))
-            game::session_move(ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
-                               static_cast<std::uint8_t>(game::TapeDecryptMove::Commit));
-        if (canCommit) ImGui::PopStyleColor(2);
-        ImGui::EndDisabled();
-        ImGui::TextDisabled("A/D — сдвиг  W — инверсия  ВВОД откроется при %d/%d",
-                            nBits, nBits);
-    }
-    ImGui::End();
-}
-
-void draw_tuner_board(GameUiDispatchCtx& ctx) {
-    const Entity session = program_board_session(ctx, 2u);
-    if (session == entt::null) return;
-    const std::uint8_t seat = program_board_seat(ctx, session);
-    if (seat == game::kNoSeat) return;
-    const game::Session* s = ctx.reg.try_get<const game::Session>(session);
-    if (s == nullptr || s->program >= game::kProgramCount) return;
-    const game::ProgramSignalTunerRow& row =
-        game::kProgramSignalTunerRows[game::kProgramRow[s->program]];
-    const auto slotv = [&](game::SignalTunerSlot sl) {
-        return game::signal_tuner_slot(ctx.reg, session, seat,
-                                       static_cast<std::uint8_t>(sl));
-    };
-    const std::int32_t freq[3] = {slotv(game::SignalTunerSlot::TunerFreq0),
-                                  slotv(game::SignalTunerSlot::TunerFreq1),
-                                  slotv(game::SignalTunerSlot::TunerFreq2)};
-    const std::int32_t snr = slotv(game::SignalTunerSlot::TunerSnr);
-    const std::int32_t moves = slotv(game::SignalTunerSlot::TunerMoves);
-    const std::int32_t range = slotv(game::SignalTunerSlot::TunerRange);
-    const std::int32_t stake = slotv(game::SignalTunerSlot::TunerWager);
-    const std::int32_t paid = slotv(game::SignalTunerSlot::TunerPayout);
-    const std::int32_t lockPct = row.lock_pct;
-    const std::int32_t coarseStep = std::max(1, range / 4);
-    const std::int32_t maxFreq = range > 0 ? range - 1 : 0;
-    const bool myTurn = program_board_turn(ctx, session, seat);
-    const bool locked = snr >= lockPct;
-    if (begin_program_window("КВ-ПЕЛЕНГАТОР · ОСЦИЛЛОГРАФ###tuner_board",
-                             470.0f, 455.0f)) {
-        ImGui::Text("ХОДЫ: %d   СТАВКА: %d ₽", moves, stake);
-        draw_program_status_row(ctx, session, seat, paid);
-        if (ImGui::BeginChild("##tuner_scope", ImVec2(0.0f, 140.0f), true)) {
-            ImDrawList* dl = ImGui::GetWindowDrawList();
-            const ImVec2 p0 = ImGui::GetWindowPos();
-            const ImVec2 sz = ImGui::GetWindowSize();
-            dl->AddRectFilled(p0, ImVec2(p0.x + sz.x, p0.y + sz.y),
-                              crt::kCellBgU32);
-            const float db = snr > 0 ? 20.0f * std::log10f(
-                                            std::clamp(static_cast<float>(snr) / 100.0f,
-                                                       0.001f, 1.0f))
-                                     : -60.0f;
-            const float dbLevel = std::clamp((db + 40.0f) / 40.0f, 0.0f, 1.0f);
-            const float lockDb = 20.0f * std::log10f(
-                                             std::clamp(static_cast<float>(lockPct) / 100.0f,
-                                                        0.001f, 1.0f));
-            const float lockLevel = std::clamp((lockDb + 40.0f) / 40.0f, 0.0f, 1.0f);
-            const char* dbMarks[5] = {"0 дБ", "-10 дБ", "-20 дБ", "-30 дБ", "-40 дБ"};
-            for (int i = 0; i < 5; ++i) {
-                const float ly = p0.y + sz.y * static_cast<float>(i) / 4.0f;
-                dl->AddLine(ImVec2(p0.x + 44.0f, ly), ImVec2(p0.x + sz.x, ly),
-                            crt::kCellEdgeU32, 1.0f);
-                dl->AddText(ImVec2(p0.x + 4.0f, ly - 8.0f), crt::kPhosphorDimU32,
-                            dbMarks[i]);
-            }
-            const float lockY = p0.y + sz.y * (1.0f - lockLevel);
-            dl->AddLine(ImVec2(p0.x + 44.0f, lockY), ImVec2(p0.x + sz.x, lockY),
-                        crt::kPhosphorDimU32, 1.0f);
-            const float levelY = p0.y + sz.y * (1.0f - dbLevel);
-            dl->AddLine(ImVec2(p0.x + 44.0f, levelY), ImVec2(p0.x + sz.x, levelY),
-                        locked ? crt::kPhosphorU32 : crt::kAmberU32, 2.0f);
-            constexpr int kScopePts = 128;
-            ImVec2 pts[kScopePts];
-            const float amp = sz.y * 0.32f * (static_cast<float>(snr) / 100.0f);
-            const float fsum = static_cast<float>(freq[0] + freq[1] + freq[2] + 1);
-            for (int i = 0; i < kScopePts; ++i) {
-                const float t = static_cast<float>(i) / static_cast<float>(kScopePts - 1);
-                const float phase =
-                    static_cast<float>(ctx.simTick) * 0.35f + t * fsum * 3.0f;
-                pts[i] = ImVec2(p0.x + 44.0f + (sz.x - 48.0f) * t,
-                                p0.y + sz.y * 0.5f - amp * std::sinf(phase));
-            }
-            dl->AddPolyline(pts, kScopePts, crt::kPhosphorU32, 0, 2.0f);
-        }
-        ImGui::EndChild();
-        ImGui::TextColored(locked ? crt::kPhosphor : crt::kAmber,
-                           "УРОВЕНЬ: %d %% (порог %d %%)   ШКАЛА: 0..%d",
-                           snr, lockPct, maxFreq);
-        const bool canTune = myTurn && moves > 0 && !locked;
-        if (ImGui::BeginTable("##tuner_ch", 3, ImGuiTableFlags_SizingStretchSame)) {
-            ImGui::TableNextRow();
-            const float sp = ImGui::GetStyle().ItemSpacing.x;
-            char coarseLbl[16];
-            std::snprintf(coarseLbl, sizeof coarseLbl, "+%d", coarseStep);
-            for (int ch = 0; ch < 3; ++ch) {
-                ImGui::TableSetColumnIndex(ch);
-                ImGui::PushID(ch);
-                ImGui::Text("КАН-%d: %d/%d", ch + 1, freq[ch], maxFreq);
-                const float colW = std::max(84.0f, ImGui::GetContentRegionAvail().x);
-                const float bw = std::max(26.0f, std::floor((colW - sp * 2.0f) / 3.0f));
-                ImGui::BeginDisabled(!canTune || freq[ch] <= 0);
-                if (ImGui::Button("-", ImVec2(bw, 38.0f)))
-                    game::session_move(
-                        ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
-                        static_cast<std::uint8_t>(game::tuner_down_base + ch * 2u));
-                ImGui::EndDisabled();
-                ImGui::SameLine();
-                ImGui::BeginDisabled(!canTune || freq[ch] >= maxFreq);
-                if (ImGui::Button("+", ImVec2(bw, 38.0f)))
-                    game::session_move(
-                        ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
-                        static_cast<std::uint8_t>(game::tuner_up_base + ch * 2u));
-                ImGui::SameLine();
-                if (ImGui::Button(coarseLbl, ImVec2(bw, 38.0f)))
-                    game::session_move(
-                        ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
-                        static_cast<std::uint8_t>(game::tuner_coarse_base + ch));
-                ImGui::EndDisabled();
-                ImGui::PopID();
-            }
-            ImGui::EndTable();
-        }
-        ImGui::Spacing();
-        const bool canCommit = myTurn && locked;
-        ImGui::BeginDisabled(!canCommit);
-        if (canCommit) {
-            ImGui::PushStyleColor(ImGuiCol_Button,
-                                  ImGui::ColorConvertU32ToFloat4(crt::kPhosphorU32));
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.02f, 0.04f, 0.02f, 1.0f));
-        }
-        const char* capTxt = canCommit ? "ЗАХВАТ · ГОТОВО" : "ЗАХВАТ";
-        const float capW = std::max(
-            130.0f, ImGui::CalcTextSize(capTxt).x + ImGui::GetStyle().FramePadding.x * 2.0f + 24.0f);
-        if (ImGui::Button(capTxt, ImVec2(capW, 40.0f)) ||
-            (canCommit && !ImGui::IsAnyItemActive() &&
-             (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
-              ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false))))
-            game::session_move(ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
-                               static_cast<std::uint8_t>(game::SignalTunerMove::Commit));
-        if (canCommit) ImGui::PopStyleColor(2);
-        ImGui::EndDisabled();
-        ImGui::TextDisabled("Подними уровень до %d %% и жми ЗАХВАТ (Enter)  Грубо: +%d",
-                            lockPct, coarseStep);
-    }
-    ImGui::End();
-}
-
-void draw_valve_gauge(const char* label, std::int32_t value, std::int32_t lo,
-                      std::int32_t hi, float w, float h) {
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    const ImVec2 p0 = ImGui::GetCursorScreenPos();
-    const float lblW = ImGui::CalcTextSize(label).x;
-    const float valW = ImGui::CalcTextSize("100").x + 6.0f;
-    const float barX = p0.x + lblW + 6.0f;
-    const float barW = std::max(18.0f, w - (barX - p0.x) - valW - 6.0f);
-    const float barH = h;
-    dl->AddText(ImVec2(p0.x, p0.y + (barH - ImGui::GetTextLineHeight()) * 0.5f),
-                crt::kPhosphorDimU32, label);
-    dl->AddRectFilled(ImVec2(barX, p0.y), ImVec2(barX + barW, p0.y + barH),
-                      crt::kCellBgU32);
-    const float loF = std::clamp(static_cast<float>(lo), 0.0f, 100.0f);
-    const float hiF = std::clamp(static_cast<float>(hi), 0.0f, 100.0f);
-    const float zy0 = p0.y + barH * (1.0f - hiF / 100.0f);
-    const float zy1 = p0.y + barH * (1.0f - loF / 100.0f);
-    for (float zx = barX; zx < barX + barW; zx += 6.0f) {
-        dl->AddLine(ImVec2(zx, zy1), ImVec2(std::min(zx + 3.0f, barX + barW), zy0),
-                    crt::kPhosphorDimU32, 2.0f);
-    }
-    for (int m = 0; m <= 100; m += 25) {
-        const float my = p0.y + barH * (1.0f - static_cast<float>(m) / 100.0f);
-        dl->AddLine(ImVec2(barX + barW, my), ImVec2(barX + barW + 4.0f, my),
-                    crt::kCellEdgeU32, 1.0f);
-    }
-    const float vy = p0.y + barH * (1.0f - std::clamp(static_cast<float>(value), 0.0f,
-                                                      100.0f) / 100.0f);
-    const bool inNorm = value >= lo && value <= hi;
-    dl->AddLine(ImVec2(barX, vy), ImVec2(barX + barW, vy),
-                inNorm ? crt::kPhosphorU32 : crt::kDangerU32, 3.0f);
-    char txt[16] = {};
-    std::snprintf(txt, sizeof txt, "%d", value);
-    dl->AddText(ImVec2(barX + barW + 6.0f, p0.y + (barH - ImGui::GetTextLineHeight()) * 0.5f),
-                inNorm ? crt::kPhosphorU32 : crt::kDangerU32, txt);
-    ImGui::Dummy(ImVec2(w, h));
-}
-
-void draw_valve_board(GameUiDispatchCtx& ctx) {
-    const Entity session = program_board_session(ctx, 3u);
-    if (session == entt::null) return;
-    const std::uint8_t seat = program_board_seat(ctx, session);
-    if (seat == game::kNoSeat) return;
-    const game::Session* s = ctx.reg.try_get<const game::Session>(session);
-    if (s == nullptr || s->program >= game::kProgramCount) return;
-    const game::ProgramValveBalanceRow& row =
-        game::kProgramValveBalanceRows[game::kProgramRow[s->program]];
-    const auto slotv = [&](game::ValveBalanceSlot sl) {
-        return game::valve_balance_slot(ctx.reg, session, seat,
-                                        static_cast<std::uint8_t>(sl));
-    };
-    const std::int32_t lo = slotv(game::ValveBalanceSlot::ValveNormLo);
-    const std::int32_t hi = slotv(game::ValveBalanceSlot::ValveNormHi);
-    const std::int32_t moves = slotv(game::ValveBalanceSlot::ValveMoves);
-    const std::int32_t stake = slotv(game::ValveBalanceSlot::ValveWager);
-    const std::int32_t paid = slotv(game::ValveBalanceSlot::ValvePayout);
-    const std::int32_t pumpStep = std::clamp(row.pump_step, 1, 50);
-    const std::int32_t linkShare = std::clamp(row.link_share, 2, 16);
-    std::int32_t bars[4] = {};
-    int inNormCount = 0;
-    for (std::uint8_t i = 0; i < 4; ++i) {
-        bars[i] = slotv(static_cast<game::ValveBalanceSlot>(
-            static_cast<std::uint8_t>(game::ValveBalanceSlot::ValveBar0) + i));
-        if (bars[i] >= lo && bars[i] <= hi) ++inNormCount;
-    }
-    const bool myTurn = program_board_turn(ctx, session, seat);
-    const bool canMove = myTurn && moves > 0;
-    if (begin_program_window("КОНТУР ДАВЛЕНИЯ · БАЛАНСИР###valve_board",
-                             500.0f, 455.0f)) {
-        ImGui::Text("НОРМА: %d..%d (%d/4)   ХОДЫ: %d   СТАВКА: %d ₽",
-                    lo, hi, inNormCount, moves, stake);
-        draw_program_status_row(ctx, session, seat, paid);
-        ImGui::Spacing();
-        if (ImGui::BeginTable("##valve_cols", 4, ImGuiTableFlags_SizingStretchSame)) {
-            ImGui::TableNextRow();
-            for (std::uint8_t i = 0; i < 4; ++i) {
-                ImGui::TableSetColumnIndex(static_cast<int>(i));
-                char lbl[16] = {};
-                std::snprintf(lbl, sizeof lbl, "М-%d", i + 1);
-                draw_valve_gauge(lbl, bars[i], lo, hi,
-                                 std::max(84.0f, ImGui::GetContentRegionAvail().x), 175.0f);
-            }
-            ImGui::TableNextRow();
-            const float sp = ImGui::GetStyle().ItemSpacing.x;
-            char plusLbl[16] = {};
-            char minusLbl[16] = {};
-            std::snprintf(plusLbl, sizeof plusLbl, "+%d", pumpStep);
-            std::snprintf(minusLbl, sizeof minusLbl, "-%d", pumpStep);
-            for (std::uint8_t i = 0; i < 4; ++i) {
-                ImGui::TableSetColumnIndex(static_cast<int>(i));
-                ImGui::PushID(static_cast<int>(i));
-                const float colW = std::max(78.0f, ImGui::GetContentRegionAvail().x);
-                const float bw = std::max(24.0f, std::floor((colW - sp * 2.0f) / 3.0f));
-                const std::uint8_t next = static_cast<std::uint8_t>((i + 1u) & 3u);
-                const std::int32_t diff = bars[i] - bars[next];
-                const std::int32_t flow = diff / linkShare;
-                ImGui::BeginDisabled(!canMove || bars[i] >= 100);
-                if (ImGui::Button(plusLbl, ImVec2(bw, 36.0f)))
-                    game::session_move(
-                        ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
-                        static_cast<std::uint8_t>(game::valve_pump_base + i));
-                ImGui::EndDisabled();
-                ImGui::SameLine();
-                ImGui::BeginDisabled(!canMove || bars[i] <= 0);
-                if (ImGui::Button(minusLbl, ImVec2(bw, 36.0f)))
-                    game::session_move(
-                        ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
-                        static_cast<std::uint8_t>(game::valve_drain_base + i));
-                ImGui::EndDisabled();
-                ImGui::SameLine();
-                ImGui::BeginDisabled(!canMove || flow == 0);
-                if (ImGui::Button("=", ImVec2(bw, 36.0f)))
-                    game::session_move(
-                        ctx.reg, ctx.pool, &ctx.bus, ctx.simTick, session, seat,
-                        static_cast<std::uint8_t>(game::valve_link_base + i));
-                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-                    ImGui::SetTooltip("Перепуск М-%d <-> М-%d (%+d)",
-                                      static_cast<int>(i + 1u), static_cast<int>(next + 1u),
-                                      -flow);
-                }
-                ImGui::EndDisabled();
-                ImGui::PopID();
-            }
-            ImGui::EndTable();
-        }
-        ImGui::Spacing();
-        ImGui::TextDisabled("+%d накачать  -%d сброс  = перепуск 1/%d к соседу (М4->М1)",
-                            pumpStep, pumpStep, linkShare);
-    }
-    ImGui::End();
-}
-
-void draw_program_boards(GameUiDispatchCtx& ctx) {
-    draw_dice_board(ctx);
-    draw_tape_board(ctx);
-    draw_tuner_board(ctx);
-    draw_valve_board(ctx);
-}
-
 void draw_conversation_modal(GameUiDispatchCtx& ctx) {
     if (ctx.shell.window != UiWindow::Conversation) return;
     bool convValid = ctx.reg.valid(ctx.convEntity) &&
@@ -1651,7 +1251,7 @@ void draw_conversation_modal(GameUiDispatchCtx& ctx) {
     const ConvUiRequest cr = conversation_ui_draw(
         ctx.convUi, header,
         (ctx.convLine && ctx.convLine[0]) ? ctx.convLine : nullptr, opts, nOpts);
-    draw_program_boards(ctx);
+    draw_dice_board(ctx);
     if (cr.option >= 0) ctx.convAnswerWanted = cr.option;
     if (cr.wantClose) {
         ctx.shell.close_window();

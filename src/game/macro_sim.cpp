@@ -46,22 +46,6 @@ float year_death_prob(int age, const MacroParams& p) {
     return p.mortalityPeak * t * t;
 }
 
-std::uint64_t sat_add_u64(std::uint64_t a, std::uint64_t b) {
-    const std::uint64_t lim = std::numeric_limits<std::uint64_t>::max();
-    return a > lim - b ? lim : a + b;
-}
-
-std::uint32_t ticks_to_step_units(std::uint64_t deltaTicks) {
-    const std::uint64_t whole = deltaTicks >> kMacroStepShift;
-    const std::uint64_t roundUp =
-        (deltaTicks & (kMacroStepTicks - 1ull)) >= (kMacroStepTicks >> 1) ? 1ull : 0ull;
-    const std::uint64_t units64 = sat_add_u64(whole, roundUp);
-    constexpr std::uint64_t kMaxU32 =
-        static_cast<std::uint64_t>(std::numeric_limits<std::uint32_t>::max());
-    if (units64 == 0ull) return 1u;
-    return static_cast<std::uint32_t>(units64 > kMaxU32 ? kMaxU32 : units64);
-}
-
 std::uint32_t stochastic_round(float expected, std::uint32_t h) {
     if (!std::isfinite(expected) || !(expected > 0.0f)) return 0u;
     constexpr float kMaxU32F = 4294967040.0f;
@@ -73,12 +57,12 @@ std::uint32_t stochastic_round(float expected, std::uint32_t h) {
     return whole + add;
 }
 
-std::uint32_t grant_cold_xp(NpcPool& pool, NpcId id, std::uint32_t xpAmount,
-                            std::uint32_t seed, const PerkMask& freePerks) {
-    if (xpAmount == 0u) return 0u;
+void grant_cold_xp(NpcPool& pool, NpcId id, std::uint32_t xpAmount,
+                   std::uint32_t seed, const PerkMask& freePerks) {
+    if (xpAmount == 0u) return;
     const GrowthLot lot{seed, freePerks};
-    return sheet_grow(pool.sheet(id), xpAmount,
-                      quantity_e3(sheet_quantity(pool.rpg(id), Quantity::Xp)), &lot);
+    sheet_grow(pool.sheet(id), xpAmount,
+               quantity_e3(sheet_quantity(pool.rpg(id), Quantity::Xp)), &lot);
 }
 
 void link_newborn_family(NpcPool& pool, NpcId baby, NpcId parent, NpcId spouse) {
@@ -135,41 +119,21 @@ void MacroSim::init() {
     rows_ = 0;
     demoCursor_ = 0;
     latchedTarget_ = 0;
-    clockUnits_ = 0;
-    tick_ = 0;
-    worldTick_ = 0;
-    dayTenths_ = 0;
-    elapsedYearUnits_ = 0;
-    cumBirths_ = 0;
-    cumDeaths_ = 0;
-    cumOldAgeDeaths_ = 0;
-    cumAccidentDeaths_ = 0;
-    cumMarriages_ = 0;
-    cumLevelUps_ = 0;
-    stats_ = MacroStats{};
 }
 
 struct MacroStep {
     MacroSim& sim;
     NpcPool& pool;
     const MacroParams& params;
-    std::uint32_t stepUnits;
     float stepYearFrac;
     std::uint64_t prevWorldTick;
     std::uint64_t nextWorldTick;
     std::uint32_t nextClockUnits;
-    std::uint64_t afterTenths;
     std::uint32_t t32;
     std::uint32_t target;
     const PerkMask& freePerks;
 
     std::uint32_t deaths = 0;
-    std::uint32_t oldAgeDeaths = 0;
-    std::uint32_t accidentDeaths = 0;
-    std::uint32_t marriages = 0;
-    std::uint32_t levelUps = 0;
-    std::uint32_t births = 0;
-    std::uint32_t blocked = 0;
 
     NpcId* parents;
     NpcId* singles;
@@ -217,24 +181,19 @@ void MacroStep::records(MacroStep& s) {
     MacroSim& m = s.sim;
     NpcPool& pool = s.pool;
     const std::uint32_t n = pool.count();
-    const std::uint32_t budget =
-        (s.params.demoBudgetPerTick == 0u || s.params.demoBudgetPerTick >= n)
-            ? n
-            : s.params.demoBudgetPerTick;
-    const std::uint32_t stepUnits = s.stepUnits;
+    const std::uint32_t budget = std::min(s.params.demoBudgetPerTick, n);
     const std::uint32_t nextClockUnits = s.nextClockUnits;
     NpcId id = n > 0u ? (m.demoCursor_ % n) : 0u;
     for (std::uint32_t k = 0; k < budget; ++k, id = (id + 1u) % n) {
         if (!pool.alive(id)) continue;
         const std::uint16_t curGen = pool.generation(id);
-        std::uint32_t deltaUnits = stepUnits;
+        std::uint32_t deltaUnits = 1u;
         if (m.seenGen_[id] != curGen) {
             m.seenGen_[id] = curGen;
             m.ageUnits_[id] = 0;
             m.lastVisitUnits_[id] = nextClockUnits;
         } else {
             deltaUnits = nextClockUnits - m.lastVisitUnits_[id];
-            if (deltaUnits == 0u) deltaUnits = stepUnits;
             m.lastVisitUnits_[id] = nextClockUnits;
         }
 
@@ -292,19 +251,16 @@ bool MacroStep::demography(MacroStep& s, Visit& v) {
 
     if (age >= maxAge) {
         die(s, id);
-        ++s.oldAgeDeaths;
         return false;
     }
     const float yp = year_death_prob(age, p);
     if (yp > 0.0f && rand01(hash3(id, s.t32, kSaltDeath ^ p.seed)) < yp * v.yearFrac) {
         die(s, id);
-        ++s.oldAgeDeaths;
         return false;
     }
     if (age >= static_cast<int>(kAdultAge) && p.accidentRatePerYear > 0.0f &&
         rand01(hash3(id, s.t32, kSaltAccident ^ p.seed)) < p.accidentRatePerYear * v.yearFrac) {
         die(s, id);
-        ++s.accidentDeaths;
         return false;
     }
     return true;
@@ -317,8 +273,7 @@ bool MacroStep::experience(MacroStep& s, Visit& v) {
         const std::uint32_t t32 = s.t32;
         const std::uint32_t xpGrant =
             stochastic_round(p.liveXpPerYear * v.yearFrac, hash3(v.id, t32, kSaltXp ^ p.seed));
-        s.levelUps += grant_cold_xp(pool, v.id, xpGrant, hash3(v.id, t32, kSaltGrowth ^ p.seed),
-                                    s.freePerks);
+        grant_cold_xp(pool, v.id, xpGrant, hash3(v.id, t32, kSaltGrowth ^ p.seed), s.freePerks);
     }
     return true;
 }
@@ -381,7 +336,6 @@ void MacroStep::marry(MacroStep& s) {
         paired[partnerIdx] = true;
         pool.set_relation(a, b, kRelFriendly, RelKind::Spouse);
         pool.set_relation(b, a, kRelFriendly, RelKind::Spouse);
-        ++s.marriages;
     }
 }
 
@@ -404,7 +358,6 @@ void MacroStep::give_birth(MacroStep& s) {
     const std::uint32_t target = s.target;
 
     float expected = static_cast<float>(s.deaths);
-    expected += static_cast<float>(living) * p.growthRatePerYear * s.stepYearFrac;
     if (target > living) {
         expected += static_cast<float>(target - living) *
                     p.recoverGainPerYear * s.stepYearFrac;
@@ -423,10 +376,7 @@ void MacroStep::give_birth(MacroStep& s) {
 
     std::uint32_t room = pool.reserve_remaining();
     room = room > p.reserveFloor ? room - p.reserveFloor : 0u;
-    if (whole > room) {
-        s.blocked = whole - room;
-        whole = room;
-    }
+    if (whole > room) whole = room;
 
     for (std::uint32_t k = 0; k < whole; ++k) {
         const std::uint32_t pick =
@@ -434,10 +384,7 @@ void MacroStep::give_birth(MacroStep& s) {
         const NpcId parent = s.parents[pick];
         const NpcId spouse = pool.find_relation(parent, RelKind::Spouse, true);
         const NpcId baby = pool.spawn();
-        if (baby == kInvalidNpc) {
-            s.blocked += whole - k;
-            break;
-        }
+        if (baby == kInvalidNpc) break;
         if (m.rows_ < baby + 1u) m.rows_ = baby + 1u;
 
         m.ageUnits_[baby] = 0;
@@ -452,7 +399,6 @@ void MacroStep::give_birth(MacroStep& s) {
         b.cx = pool.cx(parent);
         b.cy = pool.cy(parent);
         b.cz = pool.cz(parent);
-        b.look = baby;
         b.faction = pool.faction(parent);
         b.roll = hash3(baby, s.t32, kSaltBrain ^ p.seed);
         b.sheet = random_rpg(1, baby, mob_def(b.body));
@@ -464,7 +410,6 @@ void MacroStep::give_birth(MacroStep& s) {
         if (p.familyRatePerYear > 0.0f) {
             link_newborn_family(pool, baby, parent, spouse);
         }
-        ++s.births;
     }
 }
 
@@ -490,19 +435,8 @@ void MacroStep::age_relations(MacroStep& s) {
     }
 }
 
-MacroStats MacroSim::step_world(NpcPool& pool, std::uint64_t simTick,
-                                const MacroParams& params) {
-    if (tick_ > 0ull && simTick <= worldTick_) return stats_;
-    const std::uint64_t deltaTicks =
-        simTick > worldTick_ ? (simTick - worldTick_) : kMacroStepTicks;
-    const std::uint32_t stepUnits = ticks_to_step_units(deltaTicks);
-    const std::uint64_t beforeTenths = calendar_day_tenths(worldTick_);
-    const std::uint64_t targetTick =
-        simTick > worldTick_ ? simTick : sat_add_u64(worldTick_, deltaTicks);
-    const std::uint64_t targetTenths = calendar_day_tenths(targetTick);
-    const std::uint64_t tenthsAdvance =
-        targetTenths >= beforeTenths ? (targetTenths - beforeTenths) : 0ull;
-
+void MacroSim::step_world(NpcPool& pool, std::uint64_t simTick, const MacroParams& params) {
+    const std::uint32_t clockUnits = static_cast<std::uint32_t>(calendar_macro_index(simTick));
     const std::uint32_t n = pool.count();
     if (rows_ < n) rows_ = n;
     if (latchedTarget_ == 0u) latchedTarget_ = pool.alive();
@@ -513,49 +447,18 @@ MacroStats MacroSim::step_world(NpcPool& pool, std::uint64_t simTick,
     MacroStep s{.sim = *this,
            .pool = pool,
            .params = params,
-           .stepUnits = stepUnits,
-           .stepYearFrac = calendar_year_frac(deltaTicks),
-           .prevWorldTick = worldTick_,
-           .nextWorldTick = sat_add_u64(worldTick_, deltaTicks),
-           .nextClockUnits = clockUnits_ + stepUnits,
-           .afterTenths = sat_add_u64(dayTenths_, tenthsAdvance),
-           .t32 = static_cast<std::uint32_t>(tick_),
-           .target = params.targetPopulation != 0u ? params.targetPopulation : latchedTarget_,
+           .stepYearFrac = calendar_year_frac(kMacroStepTicks),
+           .prevWorldTick = simTick - kMacroStepTicks,
+           .nextWorldTick = simTick,
+           .nextClockUnits = clockUnits,
+           .t32 = clockUnits - 1u,
+           .target = latchedTarget_,
            .freePerks = freePerks,
            .parents = parents,
            .singles = singles};
     MacroStep::records(s);
     for (const MacroStep::Row& row : MacroStep::kRows)
         if (row.step != nullptr) row.step(s);
-
-    ++tick_;
-    worldTick_ = s.nextWorldTick;
-    clockUnits_ = s.nextClockUnits;
-    dayTenths_ = s.afterTenths;
-    elapsedYearUnits_ =
-        sat_add_u64(elapsedYearUnits_, static_cast<std::uint64_t>(stepUnits));
-
-    cumBirths_ += s.births;
-    cumDeaths_ += s.deaths;
-    cumOldAgeDeaths_ += s.oldAgeDeaths;
-    cumAccidentDeaths_ += s.accidentDeaths;
-    cumMarriages_ += s.marriages;
-    cumLevelUps_ += s.levelUps;
-
-    stats_.living = pool.alive();
-    stats_.deaths = s.deaths;
-    stats_.births = s.births;
-    stats_.birthsBlocked = s.blocked;
-    stats_.reserveRemaining = pool.reserve_remaining();
-    stats_.target = s.target;
-    stats_.tick = tick_;
-    stats_.dayTenths = dayTenths_;
-    stats_.worldTick = worldTick_;
-    stats_.year = static_cast<std::uint32_t>(calendar_year(worldTick_));
-    stats_.marriages = s.marriages;
-    stats_.levelUps = s.levelUps;
-    stats_.accidentDeaths = s.accidentDeaths;
-    return stats_;
 }
 
 namespace {
@@ -564,25 +467,11 @@ struct DumpHead {
     std::uint32_t magic;
     std::uint32_t layout;
     std::uint32_t rows;
-    std::uint32_t recycled;
     std::uint32_t freeHead;
     std::uint32_t freeTail;
     std::uint32_t freeCount;
-    std::uint32_t recycle;
-    std::uint32_t clockUnits;
     std::uint32_t demoCursor;
     std::uint32_t latchedTarget;
-    std::uint32_t pad;
-    std::uint64_t tick;
-    std::uint64_t worldTick;
-    std::uint64_t dayTenths;
-    std::uint64_t elapsedYearUnits;
-    std::uint64_t cumBirths;
-    std::uint64_t cumDeaths;
-    std::uint64_t cumOldAgeDeaths;
-    std::uint64_t cumAccidentDeaths;
-    std::uint64_t cumMarriages;
-    std::uint64_t cumLevelUps;
 };
 static_assert(std::has_unique_object_representations_v<DumpHead>);
 
@@ -612,24 +501,11 @@ void MacroSim::dump(const NpcPool& pool, const FloorColumn& floors,
     h.magic = kMacroDumpMagic;
     h.layout = layout;
     h.rows = rows;
-    h.recycled = pool.recycled_;
     h.freeHead = pool.freeHead_;
     h.freeTail = pool.freeTail_;
     h.freeCount = pool.freeCount_;
-    h.recycle = pool.recycle_ ? 1u : 0u;
-    h.clockUnits = clockUnits_;
     h.demoCursor = demoCursor_;
     h.latchedTarget = latchedTarget_;
-    h.tick = tick_;
-    h.worldTick = worldTick_;
-    h.dayTenths = dayTenths_;
-    h.elapsedYearUnits = elapsedYearUnits_;
-    h.cumBirths = cumBirths_;
-    h.cumDeaths = cumDeaths_;
-    h.cumOldAgeDeaths = cumOldAgeDeaths_;
-    h.cumAccidentDeaths = cumAccidentDeaths_;
-    h.cumMarriages = cumMarriages_;
-    h.cumLevelUps = cumLevelUps_;
 
     out.resize(sizeof(DumpHead) + rowBytes * rows + sizeof(FloorColumn));
     std::uint8_t* at = out.data();
@@ -672,32 +548,13 @@ bool MacroSim::raise(NpcPool& pool, FloorColumn& floors, const std::uint8_t* byt
     std::memcpy(&floors, at, sizeof(FloorColumn));
 
     pool.count_ = h.rows;
-    pool.recycled_ = h.recycled;
     pool.freeHead_ = h.freeHead;
     pool.freeTail_ = h.freeTail;
     pool.freeCount_ = h.freeCount;
-    pool.recycle_ = h.recycle != 0u;
     pool.rebuild_derived();
     rows_ = h.rows;
-    tick_ = h.tick;
-    worldTick_ = h.worldTick;
-    dayTenths_ = h.dayTenths;
-    clockUnits_ = h.clockUnits;
     demoCursor_ = h.demoCursor;
     latchedTarget_ = h.latchedTarget;
-    elapsedYearUnits_ = h.elapsedYearUnits;
-    cumBirths_ = h.cumBirths;
-    cumDeaths_ = h.cumDeaths;
-    cumOldAgeDeaths_ = h.cumOldAgeDeaths;
-    cumAccidentDeaths_ = h.cumAccidentDeaths;
-    cumMarriages_ = h.cumMarriages;
-    cumLevelUps_ = h.cumLevelUps;
-    stats_ = MacroStats{};
-    stats_.tick = tick_;
-    stats_.worldTick = worldTick_;
-    stats_.dayTenths = dayTenths_;
-    stats_.year = static_cast<std::uint32_t>(calendar_year(worldTick_));
-    stats_.target = latchedTarget_;
     return true;
 }
 

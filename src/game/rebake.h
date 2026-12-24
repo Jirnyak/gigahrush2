@@ -95,7 +95,6 @@ public:
     }
 
     const game::ZoneNav& zones() const { return zones_; }
-    const StandField& stand() const { return zones_.stand; }
     const game::SoundField& sound_field() const { return soundField_; }
 
     const LightVisBake& light_vis() const { return lightVis_; }
@@ -143,7 +142,7 @@ private:
     void discard_pending();
     void start_cycle(std::uint8_t sections, bool lightFull, std::uint64_t simTick);
     void start_worker(int threads);
-    void swap_sections(std::uint8_t sections, std::uint64_t simTick);
+    void swap_sections(std::uint8_t sections);
     void sync_shadow();
 
     ClearanceField navClear_;

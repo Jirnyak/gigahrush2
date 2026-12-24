@@ -36,8 +36,7 @@ struct LoadResult {
 
 class FloorStreamer {
 public:
-    void init(LevelStack& stack, FloorColumn& column, FloorDeltas& deltas,
-              int keepRadius = 0);
+    void init(LevelStack& stack, FloorColumn& column, FloorDeltas& deltas);
 
     LoadResult ensure_loaded(LevelStack& stack, FloorRegistry& reg, Registry& ecs,
                              NpcPool& pool, int number, NpcId& playerId,
@@ -90,10 +89,6 @@ public:
     // «второй поездки нет» и табло кабины читают отсюда.
     int prebuild_floor() const { return prebuildNumber_; }
 
-    bool loaded(const FloorRegistry& reg, int number) const {
-        return reg.layer_at(number) != kInvalidLayer;
-    }
-
     AntourageBake* antourage_at_layer(const FloorRegistry& reg, LayerId layer) const;
 
 private:
@@ -145,7 +140,6 @@ private:
     std::unique_ptr<SpawnPoints> prebuildPoints_;
     std::unique_ptr<FloorLightFields> prebuildFields_;
     float prebuildWorldMs_ = 0.0f;
-    int keepRadius_ = 0;
 };
 
 }

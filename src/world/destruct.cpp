@@ -21,7 +21,6 @@ inline std::uint32_t pack_key(std::uint32_t ci, std::uint32_t bit) {
 }
 
 struct SubCoord {
-    // macro cell, canonical range
     int cx, cy, cz;
     int sx, sy, sz;
 };
@@ -38,8 +37,6 @@ inline SubCoord unpack_key(std::uint32_t key) {
     return c;
 }
 
-// Key from ABSOLUTE sub-voxel coordinates; wraps on the 1024^3 sub torus with
-// a mask (power of two).
 inline std::uint32_t key_at(int ax, int ay, int az) {
     ax &= kSubGridMask;
     ay &= kSubGridMask;
@@ -66,12 +63,8 @@ void dedup_dirty_tail(std::vector<std::uint32_t>& dirty, std::size_t from) {
 
 inline bool remove_key_raw(World& w, SubField<CellType>*& mats,
                            std::uint32_t ci, int bit, bool cellShielded,
-                           std::vector<std::uint32_t>& dirty,
-                           std::uint32_t* shieldedOut = nullptr) {
-    if (cellShielded && w.masks().shielded(ci, bit)) {
-        if (shieldedOut) ++(*shieldedOut);
-        return false;
-    }
+                           std::vector<std::uint32_t>& dirty) {
+    if (cellShielded && w.masks().shielded(ci, bit)) return false;
     MacroGrid& grid = w.grid();
     SubMask& m = grid.masks_mut()[ci];
     const bool wasUniformMedium =
@@ -142,20 +135,10 @@ public:
                 s_.used.push_back(i);
                 return 1;
             }
-            if (cur == v) {
-                if (s_.runs[i] == kEscalatedRun) return -2;
-                return s_.runs[i] == run ? 0 : -1;
-            }
+            if (cur == v) return s_.runs[i] == run ? 0 : -1;
             i = (i + 1) & mask_;
         }
     }
-
-    static constexpr std::uint32_t kEscalatedRun = 0xFFFFFFFFu;
-    void mark_escalated(std::size_t usedMark) {
-        for (std::size_t k = usedMark; k < s_.used.size(); ++k)
-            s_.runs[s_.used[k]] = kEscalatedRun;
-    }
-    std::size_t used_mark() const { return s_.used.size(); }
 
 private:
     static std::uint32_t mix(std::uint32_t k) {
@@ -201,8 +184,6 @@ constexpr std::uint64_t kSx0 = ~kSxNo0;
 constexpr std::uint64_t kSy7 = 0xFF00000000000000ull;
 constexpr std::uint64_t kSy0 = 0x00000000000000FFull;
 
-// Один шаг роста компонента внутри клетки (на месте; сходится к неподвижной
-// точке — рост монотонный). Возвращает «изменилось ли».
 inline bool comp_grow(std::uint64_t* b, const std::uint64_t* mask) {
     bool changed = false;
     for (int i = 0; i < 8; ++i) {
@@ -383,15 +364,9 @@ inline std::uint64_t face_overlap(const std::uint64_t cw[8], int d,
 
 bool flood_nodes(const World& w, const SubField<CellType>* mats,
                  VisitedSet& vis, CarveScratch& s, std::uint32_t seedNode,
-                 std::uint32_t run, int* why) {
-    auto set_why = [&](int v) { if (why) *why = v; };
-    set_why(0);
+                 std::uint32_t run) {
     s.nodeQueue.clear();
-    const std::size_t usedMark = vis.used_mark();
-    {
-        const int seedR = vis.probe(seedNode, run);
-        if (seedR != 1) { set_why(seedR == -2 ? 5 : 1); return false; }
-    }
+    if (vis.probe(seedNode, run) != 1) return false;
     s.nodeQueue.push_back(seedNode);
     std::size_t head = 0;
     while (head < s.nodeQueue.size()) {
@@ -407,10 +382,8 @@ bool flood_nodes(const World& w, const SubField<CellType>* mats,
             for (int k = 0; k < 8; ++k) cw[k] = src[k];
         }
         if (w.masks().shielded_cell(ci) &&
-            w.masks().shield_overlap(ci, cw)) {
-            set_why(4);
+            w.masks().shield_overlap(ci, cw))
             return false;
-        }
         const int cx = static_cast<int>(ci & 127u);
         const int cy = static_cast<int>((ci >> 7) & 127u);
         const int cz = static_cast<int>((ci >> 14) & 127u);
@@ -437,10 +410,8 @@ bool flood_nodes(const World& w, const SubField<CellType>* mats,
                 const std::uint32_t nk =
                     (static_cast<std::uint32_t>(nci) << 8) | j;
                 const int r = vis.probe(nk, run);
-                // свой фронтир
                 if (r == 0) continue;
-                // слился с осуждённым/заведённым
-                if (r < 0) { set_why(r == -2 ? 5 : 2); return false; }
+                if (r < 0) return false;
                 s.nodeQueue.push_back(nk);
             }
         }
@@ -452,9 +423,7 @@ bool flood_nodes(const World& w, const SubField<CellType>* mats,
                              "[detach] бюджет суда: компонент > %d узлов — "
                              "считаю опёртым (отсечек всего: %u)\n",
                              kDetachNodeBudget, g_detachCapEvents);
-            set_why(3);
             big_judge_enqueue(s.nodeQueue[0] >> 8);
-            vis.mark_escalated(usedMark);
             return false;
         }
     }
@@ -505,7 +474,7 @@ void convert_nodes(World& w, SubField<CellType>*& mats, CarveScratch& s,
 void judge_atom_neighbours(World& w, SubField<CellType>*& mats, VisitedSet& vis,
                            CarveScratch& s, CarveResult& out,
                            std::uint32_t& run, std::uint32_t cell,
-                           std::uint16_t bit, bool dbg) {
+                           std::uint16_t bit) {
     const SubCoord c = unpack_key(pack_key(cell, bit));
     const int ax = c.cx * kSubDim + c.sx;
     const int ay = c.cy * kSubDim + c.sy;
@@ -520,38 +489,21 @@ void judge_atom_neighbours(World& w, SubField<CellType>*& mats, VisitedSet& vis,
         const std::uint32_t node = node_of_atom(w, mats, s, nk);
         if (node == 0xFFFFFFFFu) continue;
         ++run;
-        int why = 0;
-        const bool loose = flood_nodes(w, mats, vis, s, node, run, &why);
-        if (dbg)
-            std::fprintf(
-                stderr,
-                "[detach-dbg] seed atom (%d,%d,%d) -> node cell (%u,%u,%u) "
-                "comp %u: %s\n",
-                ax + d[0], ay + d[1], az + d[2], (node >> 8) % kMacroDim,
-                ((node >> 8) / kMacroDim) % kMacroDim,
-                (node >> 8) / (kMacroDim * kMacroDim), node & 255u,
-                loose ? "LOOSE"
-                      : (why == 1   ? "seen-seed"
-                         : why == 2 ? "merged-judged"
-                         : why == 3 ? "budget"
-                         : why == 5 ? "big-court-already"
-                                    : "shield"));
-        if (!loose) continue;
+        if (!flood_nodes(w, mats, vis, s, node, run)) continue;
         convert_nodes(w, mats, s, out);
     }
 }
 
-void detach_sweep(World& w, SubField<CellType>*& mats, std::int32_t enabled,
-                  CarveScratch& s, CarveResult& out) {
-    if (out.destroyed.empty() || enabled <= 0) return;
+void detach_sweep(World& w, SubField<CellType>*& mats, CarveScratch& s,
+                  CarveResult& out) {
+    if (out.destroyed.empty()) return;
     part_cache_reset(s);
     VisitedSet vis(s, static_cast<std::size_t>(kDetachNodeBudget) * 2);
     std::uint32_t run = 0;
-    static const bool kDbg = std::getenv("GIGA_DETACH_DBG") != nullptr;
     const std::size_t nSeeds = out.destroyed.size();
     for (std::size_t i = 0; i < nSeeds; ++i)
         judge_atom_neighbours(w, mats, vis, s, out, run, out.destroyed[i].cell,
-                              out.destroyed[i].bit, kDbg);
+                              out.destroyed[i].bit);
 }
 
 void judge_cells(World& w, SubField<CellType>*& mats,
@@ -569,8 +521,7 @@ void judge_cells(World& w, SubField<CellType>*& mats,
         const std::uint16_t cnt = s.partCount[e];
         for (std::uint16_t j = 0; j < cnt; ++j) {
             ++run;
-            if (!flood_nodes(w, mats, vis, s, (ci << 8) | j, run, nullptr))
-                continue;
+            if (!flood_nodes(w, mats, vis, s, (ci << 8) | j, run)) continue;
             convert_nodes(w, mats, s, out);
         }
     }
@@ -736,39 +687,14 @@ void write_matter_cell(World& w, const MaskCell& cell, CellType mat,
     dirtyCells.push_back(static_cast<std::uint32_t>(ci));
 }
 
-namespace {
-
-constexpr std::uint32_t kMatterBudgetUnlimited = 0xFFFFFFFFu;
-
-struct MatterWriteResult {
-    std::uint32_t written = 0;
-    std::uint32_t skippedShield = 0;
-    std::uint32_t skippedOccupied = 0;
-    std::uint32_t skippedBudget = 0;
-    std::uint32_t skippedInvalid = 0;
-    bool maskChanged = false;
-    bool solidChanged = false;
-};
-
-}
-
-static MatterWriteResult write_matter_point(World& w, const vec3& pos, CellType mat,
-                                            int count, std::uint32_t maxAtoms,
-                                            MatterWriteMode mode,
-                                            std::vector<std::uint32_t>& dirtyCells) {
-    MatterWriteResult res;
-    if (count <= 0 || mat >= kMatCount ||
-        (mode == MatterWriteMode::AirOnly && mat == kCellAir) ||
+int pour_matter(World& w, const vec3& pos, CellType mat, int count,
+                std::vector<std::uint32_t>& dirtyCells) {
+    if (count <= 0 || mat >= kMatCount || mat == kCellAir ||
         !std::isfinite(pos.x) || !std::isfinite(pos.y) ||
-        !std::isfinite(pos.z)) {
-        res.skippedInvalid =
-            count > 0 ? static_cast<std::uint32_t>(count) : 1u;
-        return res;
-    }
-    const std::uint32_t want = static_cast<std::uint32_t>(count);
-    const std::uint32_t limit = maxAtoms < want ? maxAtoms : want;
-    if (limit < want) res.skippedBudget = want - limit;
-    if (limit == 0u) return res;
+        !std::isfinite(pos.z))
+        return 0;
+    const std::uint32_t limit = static_cast<std::uint32_t>(count);
+    std::uint32_t written = 0;
     const float sv = kVoxelSize;
     const int gx = static_cast<int>(std::floor(wrapf(pos.x, kWorldExtent) / sv));
     const int gy = static_cast<int>(std::floor(wrapf(pos.y, kWorldExtent) / sv));
@@ -778,10 +704,10 @@ static MatterWriteResult write_matter_point(World& w, const vec3& pos, CellType 
     const std::size_t dirtyStart = dirtyCells.size();
     auto sweep_shell = [&](int span, int minRing, int skipInner) {
         const int maxRing = span * span * 3;
-        for (int ring = minRing; ring <= maxRing && res.written < limit; ++ring) {
-            for (int dz = -span; dz <= span && res.written < limit; ++dz) {
-                for (int dy = -span; dy <= span && res.written < limit; ++dy) {
-                    for (int dx = -span; dx <= span && res.written < limit; ++dx) {
+        for (int ring = minRing; ring <= maxRing && written < limit; ++ring) {
+            for (int dz = -span; dz <= span && written < limit; ++dz) {
+                for (int dy = -span; dy <= span && written < limit; ++dy) {
+                    for (int dx = -span; dx <= span && written < limit; ++dx) {
                         if (dx * dx + dy * dy + dz * dz != ring) continue;
                         if (skipInner >= 0 && std::abs(dx) <= skipInner &&
                             std::abs(dy) <= skipInner && std::abs(dz) <= skipInner)
@@ -792,35 +718,22 @@ static MatterWriteResult write_matter_point(World& w, const vec3& pos, CellType 
                         const MatterAtomStatus st =
                             write_matter_atom_impl<false>(
                                 w, ax >> 3, ay >> 3, az >> 3, ax & 7, ay & 7,
-                                az & 7, mat, mode, &dirtyCells,
-                                &res.maskChanged, &res.solidChanged);
-                        if (st == MatterAtomStatus::Written)
-                            ++res.written;
-                        else if (st == MatterAtomStatus::Shielded)
-                            ++res.skippedShield;
-                        else if (st == MatterAtomStatus::Occupied)
-                            ++res.skippedOccupied;
+                                az & 7, mat, MatterWriteMode::AirOnly,
+                                &dirtyCells, nullptr, nullptr);
+                        if (st == MatterAtomStatus::Written) ++written;
                     }
                 }
             }
         }
     };
     sweep_shell(baseSpan, 0, -1);
-    if (res.written > 0u && res.written < limit) {
+    if (written > 0u && written < limit) {
         const int extSpan = baseSpan < 5 ? baseSpan + 1 : 5;
         sweep_shell(extSpan, (baseSpan + 1) * (baseSpan + 1), baseSpan);
     }
     dedup_dirty_tail(dirtyCells, dirtyStart);
     settle_and_recount_dirty_cells(w, dirtyCells, dirtyStart);
-    return res;
-}
-
-int pour_matter(World& w, const vec3& pos, CellType mat, int count,
-                std::vector<std::uint32_t>& dirtyCells) {
-    return static_cast<int>(
-        write_matter_point(w, pos, mat, count, kMatterBudgetUnlimited,
-                           MatterWriteMode::AirOnly, dirtyCells)
-            .written);
+    return static_cast<int>(written);
 }
 
 namespace {
@@ -1001,7 +914,7 @@ std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
         budget -= static_cast<float>(hardness);
         if (!remove_key_raw(w, mats, at.cell, static_cast<int>(at.bit),
                             material_bears_load(mat) && w.masks().shielded_cell(at.cell),
-                            out.dirtyCells, &out.shielded))
+                            out.dirtyCells))
             continue;
         out.destroyed.push_back(
             CarvedVoxel{at.cell, static_cast<std::uint16_t>(at.bit), mat});
@@ -1011,7 +924,7 @@ std::int32_t carve_sphere(World& w, const CarveOp& op, CarveScratch& scratch,
         finalize_dirty(out);
         settle_carved_dirty(w, mats, out.dirtyCells);
     }
-    detach_sweep(w, mats, op.detachLimit, scratch, out);
+    detach_sweep(w, mats, scratch, out);
     finalize_dirty(out);
     recount_dirty_medium(w, out.dirtyCells);
     return static_cast<std::int32_t>(out.destroyed.size() +
@@ -1110,14 +1023,8 @@ void collect_mobile_support_cells(const World& w,
 
 namespace {
 
-std::uint32_t g_bigFloodBudget = [] {
-    const char* e = std::getenv("GIGA_BIGJUDGE_NODES");
-    return e ? static_cast<std::uint32_t>(std::atol(e)) : 4096u;
-}();
-std::uint32_t g_bigConvertBudget = [] {
-    const char* e = std::getenv("GIGA_BIGJUDGE_CONVERT");
-    return e ? static_cast<std::uint32_t>(std::atol(e)) : 512u;
-}();
+constexpr std::uint32_t kBigFloodBudget = 4096u;
+constexpr std::uint32_t kBigConvertBudget = 512u;
 
 struct BigCourt {
     std::vector<std::uint32_t> pending;
@@ -1133,16 +1040,12 @@ struct BigCourt {
     std::uint32_t seedCell = 0;
     std::uint64_t genAtStart = 0;
     bool retried = false;
-    // партиции клеток — свои, не карвовые
     CarveScratch s;
 
-    // Пройденные узлы: open addressing node+1 → индекс в offs (перколяция).
     std::vector<std::uint32_t> vKey;
     std::vector<std::uint32_t> vVal;
     std::vector<std::uint32_t> vUsed;
-    // Очередь дела + развёрнутое смещение КЛЕТКИ узла от сида (обмотка).
     std::vector<std::uint32_t> queue;
-    // 3 на узел
     std::vector<std::int32_t> qOff;
     std::size_t head = 0;
 
@@ -1155,7 +1058,6 @@ struct BigCourt {
 };
 BigCourt g_bigCourt;
 
-// visited-проба: 1 = новый (вставлен с off), 0 = виден (outIdx = слот qOff).
 int big_probe(BigCourt& c, std::uint32_t node, std::uint32_t offIdx,
               std::uint32_t* seenOffIdx) {
     if ((c.vUsed.size() + 1) * 2 > c.vKey.size()) {
@@ -1199,7 +1101,6 @@ int big_probe(BigCourt& c, std::uint32_t node, std::uint32_t offIdx,
 void big_close_case(bool supported) {
     BigCourt& c = g_bigCourt;
     if (supported) {
-        // Оправдание РЕГИОНОМ: все пройденные клетки — при этой эпохе.
         if (c.acqEpoch != g_supportGen) {
             std::fill(c.acqBits.begin(), c.acqBits.end(), 0ull);
             c.acqEpoch = g_supportGen;
@@ -1217,8 +1118,6 @@ void big_close_case(bool supported) {
     c.convertHead = 0;
 }
 
-// Открыть дело: партиции сида в очередь со смещением {0,0,0}.
-// false = дело пустое (клетка стала воздухом/подвижной) — закрыто молча.
 bool big_open_case(const World& w, const SubField<CellType>* mats) {
     BigCourt& c = g_bigCourt;
     part_cache_reset(c.s);
@@ -1305,7 +1204,7 @@ void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut) {
     }
 
     if (c.phase == 1) {
-        std::uint32_t budget = g_bigFloodBudget;
+        std::uint32_t budget = kBigFloodBudget;
         while (budget-- > 0 && c.head < c.queue.size()) {
             const std::uint32_t node = c.queue[c.head];
             const std::int32_t ox = c.qOff[c.head * 3 + 0];
@@ -1393,13 +1292,13 @@ void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut) {
         std::fprintf(stderr,
                      "[big-judge] вердикт: БЕЗ ОПОРЫ, %zu узлов — конверсия "
                      "порциями по %u\n",
-                     c.convert.size(), g_bigConvertBudget);
+                     c.convert.size(), kBigConvertBudget);
         c.convertHead = 0;
         c.phase = 2;
         return;
     }
 
-    std::uint32_t budget = g_bigConvertBudget;
+    std::uint32_t budget = kBigConvertBudget;
     bool wroteAny = false;
     while (budget-- > 0 && c.convertHead < c.convert.size()) {
         const BigCourt::StoredNode& sn = c.convert[c.convertHead++];
@@ -1420,7 +1319,6 @@ void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut) {
                     continue;
                 const CellType src = pg ? pg[bit] : w.grid().types()[ci];
                 const CellType dst = material_detach_product(src);
-                // уже рыхлое/не конвертируемо
                 if (dst == src) continue;
                 if (!pg) {
                     SubField<CellType>& sm =
@@ -1438,7 +1336,6 @@ void big_judge_step(World& w, std::vector<std::uint32_t>& dirtyOut) {
             wroteAny = true;
         }
     }
-    // конверсия — писатель опоры
     if (wroteAny) ++g_supportGen;
     if (c.convertHead >= c.convert.size()) {
         std::fprintf(stderr, "[big-judge] конверсия завершена (%zu узлов)\n",

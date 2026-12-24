@@ -5,7 +5,6 @@
 namespace giga::app {
 
 struct CpuidAvx2Report {
-    bool isX86 = false;
     bool hasLeaf7 = false;
     bool hasXsave = false;
     bool hasOsXsave = false;

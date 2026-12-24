@@ -35,8 +35,6 @@ public:
 
     LayerId layer_at(int number) const;
 
-    bool loaded(int number) const { return layer_at(number) != kInvalidLayer; }
-
     static bool valid_number(int number) {
         return number >= kMinFloor && number <= kMaxFloor;
     }

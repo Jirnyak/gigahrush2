@@ -14,7 +14,7 @@ namespace giga::game {
 
 inline constexpr std::uint64_t kPerceivePeriod = 8;
 
-// stub until noise is a term of place_pick: louder than normal speech at 1 m (about 60 dBA) draws a look
+// louder than normal speech at 1 m (about 60 dBA) draws a look
 inline constexpr float kInvestigateDb = 60.0f;
 
 // threshold of pain: the loudest sound a body still reads as a measure of threat

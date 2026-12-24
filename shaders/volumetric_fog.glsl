@@ -31,9 +31,6 @@ layout(set = 1, binding = 0, std430) readonly buffer PointLightBuffer {
     uint uPointLightCount;
     // атомарный счёт переливших клеток пишет light_grid.comp
     uint uCellOverflow;
-    uint uReserved1;
-    // 0 = все лампы клетки; иначе бюджет лучей surface_light
-    uint uShadowRayOverride;
     PointLight uPointLights[];
 };
 
@@ -54,14 +51,6 @@ bool fog_safe_no_flicker(float fogFlags) {
 vec3 wrap_nearest(vec3 d, float period) {
     if (period <= 0.0) return d;
     return d - period * floor(d * (1.0 / period) + 0.5);
-}
-
-// Затухание по радиусу: квадратичный спад, тот же для дымки и поверхностей —
-// один источник обязан выглядеть одинаково в воздухе и на стене.
-float light_attenuation(float dist, float radius) {
-    if (radius <= 0.0) return 0.0;
-    float a = clamp(1.0 - dist / radius, 0.0, 1.0);
-    return a * a;
 }
 
 const float kAoFloor = 0.24;
@@ -103,8 +92,6 @@ void surface_light(vec3 P, vec3 N, vec3 nGeom, vec3 viewDir, float specPow,
     outSpecular = vec3(0.0);
     outBounce = vec3(0.0);
 
-    uint budget = uShadowRayOverride != 0u ? uShadowRayOverride : 0xFFFFu;
-
     bool faced = dot(nGeom, nGeom) > 0.25;
     vec3 pAir = faced ? (P + nGeom * 0.05) : P;
     uint cellIdx = light_cell_index(pAir);
@@ -112,7 +99,7 @@ void surface_light(vec3 P, vec3 N, vec3 nGeom, vec3 viewDir, float specPow,
 #if defined(GIGA_LIGHT_HALF)
     uint kBegin = min(uint(GIGA_LIGHT_FULLRES_K), cellCount);
     uint kEnd = cellCount;
-    for (uint k = kBegin; k < kEnd && budget > 0u; ++k) {
+    for (uint k = kBegin; k < kEnd; ++k) {
         uint lightIdx = uGridCells[cellIdx].lightIndices[k];
         if (lightIdx >= uPointLightCount) continue;
         PointLight lt = uPointLights[lightIdx];
@@ -137,7 +124,6 @@ void surface_light(vec3 P, vec3 N, vec3 nGeom, vec3 viewDir, float specPow,
         float power = lt.colorIntensity.w * a * a * cone * nearRoll;
         if (power <= 0.0) continue;
 
-        budget--;
         float vis = giga_shadow(pAir, L, d - 0.26);
         if (vis <= 0.0) continue;
 
@@ -164,7 +150,7 @@ void surface_light(vec3 P, vec3 N, vec3 nGeom, vec3 viewDir, float specPow,
     uint kBounceEnd = min(cellCount, min(kLightCellSlots, 16u));
     uint bounceOccBudget = 3u;
     for (uint k = 0u; k < kEnd; ++k) {
-        bool wantDirect = (k < kDirectEnd) && (budget > 0u);
+        bool wantDirect = (k < kDirectEnd);
         bool wantBounce = (k < kBounceEnd);
         if (!wantDirect && !wantBounce) break;
 
@@ -216,7 +202,6 @@ void surface_light(vec3 P, vec3 N, vec3 nGeom, vec3 viewDir, float specPow,
         if (!canDirect && !canBounce) continue;
 
         if (canDirect) {
-            budget--;
             float vis = giga_shadow(pAir, L, d - 0.26);
             if (vis <= 0.0) continue;
 
@@ -242,29 +227,6 @@ void surface_light(vec3 P, vec3 N, vec3 nGeom, vec3 viewDir, float specPow,
         }
     }
 #endif
-}
-
-vec3 dressing_light(vec3 P, vec3 N, float nWeight, float wrapPeriod) {
-    uint cellIdx = light_cell_index(P);
-    uint n = min(uGridCells[cellIdx].count, kLightCellSlots);
-    vec3 sum = vec3(0.0);
-    for (uint k = 0u; k < n; ++k) {
-        uint lightIdx = uGridCells[cellIdx].lightIndices[k];
-        if (lightIdx >= uPointLightCount) continue;
-        PointLight lt = uPointLights[lightIdx];
-        vec3 toL = wrap_nearest(lt.posRadius.xyz - P, wrapPeriod);
-        float dSq = dot(toL, toL);
-        float radius = lt.posRadius.w;
-        if (radius <= 0.0 || dSq >= radius * radius) continue;
-        float invD = inversesqrt(max(dSq, 1e-6));
-        float d = dSq * invD;
-        vec3 L = toL * invD;
-        float a = max(1.0 - d / radius, 0.0);
-        float att = a * a * spot_factor(lt.dirCone, -L, d);
-        float shape = mix(1.0, abs(dot(N, L)), nWeight);
-        sum += lt.colorIntensity.rgb * (lt.colorIntensity.w * att * shape);
-    }
-    return sum;
 }
 
 void dressing_light_with_bounce(vec3 P, vec3 N, float nWeight, vec3 albedo,

@@ -10,7 +10,6 @@
 #include <filesystem>
 #include <system_error>
 
-#include "app/app_floor_setup.h"
 #include "app/app_light_bridge.h"
 #include "app/app_particle_bridge.h"
 #include "app/app_paths.h"
@@ -27,9 +26,7 @@
 #include "game/action_table.h"
 #include "game/body_sheet.h"
 #include "game/combat.h"
-#include "game/door.h"
 #include "game/effect.h"
-#include "game/floor_registry.h"
 #include "game/floor_stream.h"
 #include "game/rebake.h"
 #include "game/rpg.h"
@@ -47,7 +44,6 @@
 #include "render/vk_device.h"
 #include "render/vk_renderer.h"
 #include "render/voxel_mirror.h"
-#include "world/destruct.h"
 #include "world/world.h"
 
 namespace giga::app {
@@ -270,10 +266,6 @@ void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx) {
         }
     }
 
-    ctx.prof.frameMark.simMs =
-        std::chrono::duration<float, std::milli>(
-            std::chrono::steady_clock::now() - ctx.prof.frameT0)
-            .count();
     if (ctx.renderer.deviceLost) {
         crash_log_write_fatal("VK_ERROR_DEVICE_LOST — устройство Vulkan потеряно");
         ctx.running = false;
@@ -301,13 +293,9 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                 ctx.nav.light_vis().cells.data(),
                 ctx.nav.light_vis().cells.size(),
                 static_cast<std::uint32_t>(ctx.nav.light_gen()));
-            light_log("[slots] full light bake landed at gen %u — dead "
-                      "slots below it are now recyclable\n",
-                      ctx.nav.light_table_baked_tag());
-            ctx.prof.frameMark.lightSwapMs = carve_ms_since(ctSw);
             std::fprintf(stderr,
                          "[carve] light_swap upload %.2f ms (gen %llu)\n",
-                         static_cast<double>(ctx.prof.frameMark.lightSwapMs),
+                         static_cast<double>(carve_ms_since(ctSw)),
                          static_cast<unsigned long long>(ctx.nav.light_gen()));
         }
         {
@@ -334,7 +322,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
         if (!ctx.shotPath && !ctx.simFrozen && ctx.player != entt::null &&
             ctx.reg.valid(ctx.player)) {
             const float dt = std::clamp(ctx.frameDt, 0.0f, 0.05f);
-            const bool safeMode = ctx.style.safeNoFlicker || ui_runtime_config().safeNoFlicker;
+            const bool safeMode = ui_runtime_config().safeNoFlicker;
             const float safeScale = safeMode ? 0.55f : 1.0f;
             g_combatPulse.muzzleFlashSec =
                 std::max(0.0f, g_combatPulse.muzzleFlashSec - dt);
@@ -491,9 +479,7 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
                 ctx.reg, ctx.activeLayer, ctx.propPass,
                 ctx.streamer.antourage_at_layer(ctx.registry, ctx.activeLayer),
                 &ctx.dripEmitters, &ctx.antourageFalling);
-            const float psMs = carve_ms_since(ctPs);
-            ctx.prof.carveT.propSkinMs += psMs;
-            ctx.prof.frameMark.propSkinMs += psMs;
+            ctx.prof.carveT.propSkinMs += carve_ms_since(ctPs);
         } else if (fallingActive || st.fallingWasActive) {
             ctx.particleBridge.emit_prop_instances(ctx.propPass,
                                                    &ctx.antourageFalling);
@@ -502,9 +488,8 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     }
 
     const float cullFogEnd = kWorldExtent * kFogEndFrac;
-    ctx.bodiesCollected = 0;
     if (!skip_pass("bodies"))
-        ctx.bodiesCollected = gpu::collect_body_instances(
+        gpu::collect_body_instances(
             ctx.reg, ctx.activeLayer, ctx.camera, ctx.camMat.eye, cullFogEnd, ctx.propPass);
     else
         ctx.propPass.clear_dynamic();
@@ -626,8 +611,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
         const CarveTiming& ct = ctx.prof.carveT;
         const float compSum = ct.sphereMs + ct.lightMatMs + ct.mirrorMarkMs +
                               ct.patchMs + ct.anchorMs;
-        ctx.prof.frameMark.carveMs =
-            ct.siteMs + ct.propSkinMs + ct.lgridMs + ct.flushMs;
         std::fprintf(
             stderr,
             "[carve] total %.2f ms (%zu cells): light_mat %.2f, "
@@ -670,13 +653,13 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
         0.0f, 4.0f);
     const float uiVignette = uic.crtVignetteEnabled ? 1.0f : 0.0f;
     const float uiGamma = std::clamp(1.0f + uic.gammaLift, 0.70f, 1.45f);
-    const bool noFlicker = ctx.style.safeNoFlicker || uic.safeNoFlicker;
+    const bool noFlicker = uic.safeNoFlicker;
     ctx.renderer.shotCleanMode = isShot;
     ctx.renderer.psi01 = psi01;
-    ctx.renderer.scanlineAmp = isShot ? 0.0f : (ctx.style.scanlineAmp * uiScanline);
-    ctx.renderer.aberrationAmp = ctx.style.aberrationAmp * uiAberration;
-    ctx.renderer.vignetteAmp = ctx.style.vignetteAmp * uiVignette;
-    ctx.renderer.gammaLift = std::clamp(ctx.style.gammaLift * uiGamma, 0.70f, 1.45f);
+    ctx.renderer.scanlineAmp = isShot ? 0.0f : uiScanline;
+    ctx.renderer.aberrationAmp = uiAberration;
+    ctx.renderer.vignetteAmp = uiVignette;
+    ctx.renderer.gammaLift = uiGamma;
     ctx.renderer.safeNoFlicker = noFlicker;
     const std::uint32_t fogFlags = noFlicker ? 1u : 0u;
     push.fog = vec4{kWorldExtent * kFogStartFrac * march_fog_mul(),
@@ -731,7 +714,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
 
     ctx.renderer.timer.pass_begin(cmd, gpu::GpuPass::Raster);
     ctx.renderer.begin_pass(0.0f, 0.0f, 0.0f);
-    const std::uint64_t t0 = SDL_GetPerformanceCounter();
     ctx.renderer.timer.pass_begin(cmd, gpu::GpuPass::World);
     if (!skip_pass("world")) {
         for (std::uint32_t e = 0; e < eyeCount; ++e) {
@@ -741,7 +723,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
         }
     }
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::World);
-    const std::uint64_t t1 = SDL_GetPerformanceCounter();
 
     const VkDescriptorSet matTexSet =
         ctx.materialTex.textured() ? ctx.materialTex.texture_descriptor_set()
@@ -788,10 +769,6 @@ bool render_frame_record(RenderFrameState& st, RenderFrameCtx& ctx) {
     }
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::DrawPhysics);
 
-    const std::uint64_t t2 = SDL_GetPerformanceCounter();
-    ctx.cubeMs = static_cast<float>(static_cast<double>(t1 - t0) / ctx.perfFreq * 1000.0);
-    ctx.bodyMs = static_cast<float>(static_cast<double>(t2 - t1) / ctx.perfFreq * 1000.0);
-
     ctx.renderer.begin_post_pass();
     ctx.renderer.timer.pass_end(cmd, gpu::GpuPass::Raster);
     ctx.renderer.timer.pass_begin(cmd, gpu::GpuPass::Hud);
@@ -809,11 +786,6 @@ bool render_frame_present_and_shot(RenderFrameState& st, ShotCaptureState& shot,
         live_frame_line(shot, ctx.renderer, ctx.simTick);
     }
     const bool presented = ctx.renderer.end_frame(ctx.window);
-    ctx.prof.frameMark.renderMs =
-        std::chrono::duration<float, std::milli>(
-            std::chrono::steady_clock::now() - ctx.prof.frameT0)
-            .count() -
-        ctx.prof.frameMark.simMs;
 
     if (ctx.mirrorVerify && (++st.mirrorFrame % 300u) == 0u &&
         ctx.activeLayer != kInvalidLayer &&
@@ -902,9 +874,7 @@ bool render_frame_present_and_shot(RenderFrameState& st, ShotCaptureState& shot,
 void shot_handle_early_player_death(ShotCaptureState& shot,
                                     const char* shotPath, int& shotFrames,
                                     std::uint64_t simTick, int currentFloor,
-                                    Registry& reg,
-                                    const LevelStack&,
-                                    LayerId, SDL_Window* window,
+                                    Registry& reg, SDL_Window* window,
                                     const CameraSeat& camera, CameraMatrices& lastCamMat) {
     if (!shotPath) return;
     if (!lastCamMat.valid && window != nullptr) {

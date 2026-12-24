@@ -8,7 +8,6 @@
 #include <cstdlib>
 #include <string_view>
 
-#include "app/app_floor_setup.h"
 #include "app/app_paths.h"
 #include "game/floor_kind.h"
 
@@ -75,8 +74,6 @@ CliOptions parse_cli_args(int argc, char** argv) {
             } else {
                 std::fprintf(stderr, "[cli] invalid --seed value ignored\n");
             }
-        } else if (a == "--no-hud") {
-            o.showHud = false;
         } else if (a == "--no-crt") {
             o.noCrt = true;
         } else if (a == "--window-front") {

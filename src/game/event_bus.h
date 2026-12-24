@@ -29,8 +29,6 @@ struct Event {
     std::uint32_t a = 0;
     std::uint32_t b = 0;
     std::uint32_t c = 0;
-    // producer-stamped time; 0 if the caller omits it
-    std::uint64_t tick = 0;
 };
 
 class EventBus {
@@ -46,7 +44,7 @@ public:
     bool publish(const Event& e);
 
     bool publish(EventType type, std::uint32_t a = 0, std::uint32_t b = 0,
-                 std::uint32_t c = 0, std::uint64_t tick = 0);
+                 std::uint32_t c = 0);
 
     const Event* events() const { return ring_.data(); }
     std::size_t size() const { return size_; }
@@ -127,7 +125,7 @@ inline void unpack_event_cell(std::uint32_t packed, int& cx, int& cy, int& cz) {
 
 #include "core/row_law.h"
 
-GIGA_ROW_BYTES(giga::game::Event, 24);
+GIGA_ROW_BYTES(giga::game::Event, 16);
 
 #include "core/po2.h"
 

@@ -324,8 +324,6 @@ bool BodyAtlas::init(VulkanDevice& dev, const std::string& path) {
             pixels = ktxTexture_GetData(ktxTexture(tex)) + off0;
         }
     }
-    width_ = w;
-    height_ = h;
     layers_ = layers;
     const bool ok = create_image(w, h, layers) &&
                     upload(pixels, w, h, layers, stride) &&
@@ -335,8 +333,7 @@ bool BodyAtlas::init(VulkanDevice& dev, const std::string& path) {
         destroy();
         return false;
     }
-    loaded_ = good;
-    if (loaded_)
+    if (good)
         std::fprintf(stderr, "[body-atlas] %s: %u слоёв %ux%u RGBA8 (маска в A)\n",
                      path.c_str(), layers, w, h);
     return true;
@@ -357,10 +354,7 @@ void BodyAtlas::destroy() {
         vkFreeMemory(dev_->device, memory_, nullptr);
         memory_ = VK_NULL_HANDLE;
     }
-    width_ = 0;
-    height_ = 0;
     layers_ = 0;
-    loaded_ = false;
     dev_ = nullptr;
 }
 

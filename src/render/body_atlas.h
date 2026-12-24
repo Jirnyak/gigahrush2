@@ -21,10 +21,6 @@ public:
 
     VkDescriptorSetLayout set_layout() const { return setLayout_; }
     VkDescriptorSet descriptor_set() const { return set_; }
-    std::uint32_t width() const { return width_; }
-    std::uint32_t height() const { return height_; }
-    std::uint32_t layers() const { return layers_; }
-    bool loaded() const { return loaded_; }
 
 private:
     bool create_image(std::uint32_t w, std::uint32_t h, std::uint32_t layers);
@@ -41,10 +37,7 @@ private:
     VkDescriptorPool pool_ = VK_NULL_HANDLE;
     VkDescriptorSet set_ = VK_NULL_HANDLE;
     VkDeviceSize talliedBytes_ = 0;
-    std::uint32_t width_ = 0;
-    std::uint32_t height_ = 0;
     std::uint32_t layers_ = 0;
-    bool loaded_ = false;
 };
 
 }

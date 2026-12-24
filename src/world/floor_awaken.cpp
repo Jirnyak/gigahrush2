@@ -372,7 +372,6 @@ MaskAuditStats audit_mask_law(const World& w) {
                                   ? regime_from_vector(w.gravity().global)
                                   : w.gravity().regime;
     const CellStep down = regime_down(reg);
-    // Серийно: путь прибора и гейта, не кадра.
     for (std::size_t ci = 0; ci < kMacroCells; ++ci) {
         const SubMask& mk = masks[ci];
         const CellType* pg = hasMats ? mats->page(ci) : nullptr;
@@ -598,15 +597,14 @@ void stamp_hold_block_27(std::uint8_t holdGrid[kHoldGridCells],
     }
 }
 
-PageCollapseStats collapse_uniform_cursor_step(
+void collapse_uniform_cursor_step(
     World& w, std::size_t& cursor, std::size_t cellsToScan,
     const std::uint8_t* holdGrid, std::vector<std::uint64_t>* frontierDoneBits,
     std::vector<std::uint32_t>& collapsedOut) {
     static_assert((kSubDim & (kSubDim - 1)) == 0 &&
                       (kMacroCells & (kSubDim - 1)) == 0,
                   "cursor hold-block cache assumes power-of-two kSubDim dividing kMacroCells");
-    PageCollapseStats st;
-    if (cellsToScan == 0u) return st;
+    if (cellsToScan == 0u) return;
     if (cellsToScan > kMacroCells) cellsToScan = kMacroCells;
     if (cursor >= kMacroCells) cursor %= kMacroCells;
 
@@ -617,9 +615,8 @@ PageCollapseStats collapse_uniform_cursor_step(
 
     const bool hasMats = mats && mats->pages_in_use() > 0u;
     if (!hasMats && !holdGrid && !hasFrontier) {
-        st.scanned = cellsToScan;
         cursor = (cursor + cellsToScan) % kMacroCells;
-        return st;
+        return;
     }
 
     MacroGrid& grid = w.grid();
@@ -628,26 +625,20 @@ PageCollapseStats collapse_uniform_cursor_step(
     std::size_t ci = cursor;
     bool held = holdGrid && holdGrid[hold_block_of_cell(ci)] != 0u;
     for (std::size_t k = 0; k < cellsToScan; ++k) {
-        ++st.scanned;
         bool dirty = false;
         if (holdGrid && k != 0u &&
             (ci & static_cast<std::size_t>(kSubDim - 1)) == 0u)
             held = holdGrid[hold_block_of_cell(ci)] != 0u;
-        if (held) {
-            ++st.heldSkipped;
-        } else {
+        if (!held) {
             if (fd) fd[ci >> 6] &= ~(std::uint64_t{1} << (ci & 63u));
             if (hasMats && mats->paged(ci) && uniform_mask(maskData[ci]) &&
-                collapse_mat_page(*mats, grid, ci)) {
-                ++st.matCollapsed;
+                collapse_mat_page(*mats, grid, ci))
                 dirty = true;
-            }
         }
         if (dirty) collapsedOut.push_back(static_cast<std::uint32_t>(ci));
         if (++ci == kMacroCells) ci = 0u;
     }
     cursor = ci;
-    return st;
 }
 
 }

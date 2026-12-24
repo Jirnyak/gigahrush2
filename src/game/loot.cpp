@@ -276,10 +276,10 @@ void drop_dead_hands(Registry& reg, NpcPool& pool, const LevelStack& stack,
 // проб клетки под ключ: куб вокруг ящика наполовину твёрд, восемь проб находят воздух 255 раз из 256
 constexpr std::uint32_t kKeyTries = 8;
 
-bool loot_lock(Registry& reg, ItemInstances& inst, const World& world, LayerId layer,
+void loot_lock(Registry& reg, ItemInstances& inst, const World& world, LayerId layer,
                int floor, InteractId lock, std::uint32_t anomaly, Place near,
                std::uint32_t reach, std::uint32_t seed) {
-    if (!interact_valid(lock) || interact_def(lock).needItem == 0) return false;
+    if (!interact_valid(lock) || interact_def(lock).needItem == 0) return;
     const auto metres = [](int c, int a) {
         return (static_cast<float>(c) + (static_cast<float>(a) + 0.5f) / kSubDim) * kCellSize;
     };
@@ -299,11 +299,11 @@ bool loot_lock(Registry& reg, ItemInstances& inst, const World& world, LayerId l
             best = d2;
         }
     }
-    if (box == entt::null) return false;
+    if (box == entt::null) return;
     const ItemId item =
         item_born(inst, item_of_row(interact_def(lock).needItem),
                   row_ref(RowTable::Anomalies, anomaly, static_cast<std::int16_t>(floor)));
-    if (item == kInvalidItem) return false;
+    if (item == kInvalidItem) return;
     const vec3 home = reg.get<const Transform>(box).pos;
     vec3 at = home;
     const int span = 2 * static_cast<int>(reach) + 1;
@@ -334,15 +334,13 @@ bool loot_lock(Registry& reg, ItemInstances& inst, const World& world, LayerId l
                  wrap_macro(cell_coord(at.x)), wrap_macro(cell_coord(at.y)),
                  wrap_macro(cell_coord(at.z)),
                  static_cast<double>(std::sqrt(wrap_dist2(at, home, kWorldExtent))));
-    return true;
 }
 
 void loot_request(Registry& reg, Entity holder, std::uint32_t seed) {
     reg.emplace_or_replace<LootPending>(holder, LootPending{seed});
 }
 
-std::uint32_t loot_direct(Registry& reg, NpcPool& pool, LayerId layer,
-                          const FloorRow& row) {
+void loot_direct(Registry& reg, NpcPool& pool, LayerId layer, const FloorRow& row) {
     static thread_local std::vector<Entity> pending;
     pending.clear();
     for (const Entity e : reg.view<const Dead, const Bag>()) pending.push_back(e);
@@ -358,7 +356,7 @@ std::uint32_t loot_direct(Registry& reg, NpcPool& pool, LayerId layer,
     pending.clear();
     for (auto [e, p, t] : reg.view<const LootPending, const Transform>().each())
         if (t.layer == layer) pending.push_back(e);
-    if (pending.empty()) return 0;
+    if (pending.empty()) return;
 
     const char* module = kFloorKindNames[static_cast<std::size_t>(row.kind)];
     const auto of_row = [](std::uint8_t r) {
@@ -444,7 +442,6 @@ std::uint32_t loot_direct(Registry& reg, NpcPool& pool, LayerId layer,
                  row.value, static_cast<unsigned>(row.tier), holders,
                  static_cast<unsigned long long>(shares), filled,
                  static_cast<long long>(spent));
-    return filled;
 }
 
 }

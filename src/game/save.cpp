@@ -9,7 +9,6 @@
 #include <numeric>
 #include <utility>
 
-#include "core/tick.h"
 #include "ecs/components.h"
 #include "game/action_table.h"
 #include "game/anomaly_table.h"
@@ -19,7 +18,6 @@
 #include "game/brain_table.h"
 #include "game/container.h"
 #include "game/container_kind.h"
-#include "game/embody.h"
 #include "game/event_bus.h"
 #include "game/floor_gen.h"
 #include "game/item_instance.h"
@@ -78,10 +76,6 @@ public:
     void i32(const std::int32_t& v) {
         const std::uint32_t u = static_cast<std::uint32_t>(v);
         u32(u);
-    }
-    void i64(const std::int64_t& v) {
-        const std::uint64_t u = static_cast<std::uint64_t>(v);
-        u64(u);
     }
     // memcpy rather than a cast or a union: the only aliasing-safe way to see a float's
     // bits, and the only one that stays legal without RTTI or any language extension.
@@ -155,11 +149,6 @@ public:
         u32(u);
         v = static_cast<std::int32_t>(u);
     }
-    void i64(std::int64_t& v) {
-        std::uint64_t u = 0;
-        u64(u);
-        v = static_cast<std::int64_t>(u);
-    }
     void f32(float& v) {
         std::uint32_t bits = 0;
         u32(bits);
@@ -201,12 +190,10 @@ template <class Ar, class H>
 void visit_header(Ar& ar, H& h) {
     ar.u32(h.magic);
     ar.u32(h.version);
-    ar.u32(h.tickHz);
     ar.u32(h.itemCount);
     ar.u32(h.mobKindCount);
     ar.u32(h.itemFingerprint);
     ar.u32(h.mobFingerprint);
-    ar.u32(h.containerCount);
     ar.u16(h.ledgerBytes);
     ar.u16(h.runMeta);
     ar.u16(h.needsBytes);
@@ -530,8 +517,8 @@ static_assert(kFastTravelWire == 32);
 static_assert(FastTravelState::wire_bytes() == kFastTravelWire);
 static_assert(kFactionWire == 81);
 static_assert(kSaveHeaderWire + kSaveFixedWire + kFactionWire ==
-              // 72 + 60 + 81
-              213 + kCraftingWire);
+              // 64 + 60 + 81
+              205 + kCraftingWire);
 
 static_assert(sizeof(Inventory) == 512, "the 8x8 grid is 64 x 8 B ([inventory.h])");
 
@@ -582,13 +569,11 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     SaveHeader h{};
     h.magic = kSaveMagic;
     h.version = kSaveVersion;
-    h.tickHz = static_cast<std::uint32_t>(kSimHz);
     h.itemCount = static_cast<std::uint32_t>(kItemCount);
     h.mobKindCount = static_cast<std::uint32_t>(kMobKindCount);
     h.itemFingerprint = item_table_fingerprint();
     h.mobFingerprint = mob_table_fingerprint();
     h.rowFingerprint = row_table_fingerprint();
-    h.containerCount = 0;
     h.factCount = static_cast<std::uint32_t>(st.facts.size());
     h.macroBytes = static_cast<std::uint32_t>(st.macroBlob.size());
     h.instanceCount = static_cast<std::uint32_t>(st.instances.size());
@@ -608,8 +593,7 @@ void save_write(const SaveState& st, std::vector<std::uint8_t>& out) {
     out.insert(out.end(), body.begin(), body.end());
 }
 
-bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveError* err,
-               SaveHeader* hdrOut) {
+bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveError* err) {
     if (err) *err = SaveError::None;
     auto fail = [err](SaveError e) {
         if (err) *err = e;
@@ -622,7 +606,6 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
     Reader hr(bytes, kSaveHeaderWire);
     visit_header(hr, h);
     if (!hr.ok()) return fail(SaveError::TooShort);
-    if (hdrOut) *hdrOut = h;
 
     if (h.magic != kSaveMagic) return fail(SaveError::BadMagic);
     if (h.version != kSaveVersion) return fail(SaveError::BadVersion);
@@ -642,7 +625,6 @@ bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st, SaveErro
         static_cast<std::size_t>(h.invBytes) != sizeof(Inventory))
         return fail(SaveError::LayoutMismatch);
 
-    if (h.containerCount != 0) return fail(SaveError::SizeMismatch);
     if (h.macroBytes > kMaxMacroBytes) return fail(SaveError::SizeMismatch);
     if (h.factCount > Chronicle::kCapacity + Chronicle::kPlanCapacity)
         return fail(SaveError::SizeMismatch);
@@ -1064,11 +1046,6 @@ void floor_things_by_seed(const World& world, const FloorRooms& rooms, FloorKind
     gather_floor_entities(own, layer, out, nullptr, false, 0u);
 }
 
-static_assert(kMaxLoadHops >= kFloorSlots,
-              "kMaxLoadHops is FloorRegistry::kFloorSlots; keep them together");
-static_assert(kEmbodyCellSize == kCellSize,
-              "embody and placement must agree on the size of a macro cell");
-
 void macro_cell_of(const vec3& pos, std::uint8_t& cx, std::uint8_t& cy,
                    std::uint8_t& cz) {
     cx = safe_macro_coord(pos.x);
@@ -1118,7 +1095,6 @@ static PlacedCell find_standable_cell(const World& world, const vec3& half, std:
         return out;
     }
     if (radius < 1) return out;
-    if (radius > kPlaceRadiusMax) radius = kPlaceRadiusMax;
 
     // Опорная корзина выигрывает, но клетка без пола — не отказ: тело над шахтой упадёт и встанет
     struct Best {
@@ -1263,9 +1239,6 @@ BodiesPlaced place_bodies_safely(Registry& reg, const World& world, LayerId laye
 
 namespace {
 
-constexpr std::uint8_t kSnapModeFull = 0u;
-constexpr std::uint8_t kSnapModeDelta = 1u;
-
 constexpr std::uint8_t kDeltaTypeBit = 1u << 0;
 constexpr std::uint8_t kDeltaMaskShift = 1u;
 constexpr std::uint8_t kDeltaPageShift = 3u;
@@ -1287,11 +1260,6 @@ bool mask_eq(const SubMask& a, const SubMask& b) {
     for (std::size_t k = 0; k < kSubMaskWords; ++k)
         if (a.words[k] != b.words[k]) return false;
     return true;
-}
-
-std::uint8_t mask_state_of(const SubMask& m) {
-    if (m.empty()) return 0u;
-    return m.full() ? 1u : 2u;
 }
 
 void patch_u32_le(std::vector<std::uint8_t>& buf, std::size_t off,
@@ -1390,128 +1358,52 @@ bool read_sub_page_rle(Reader& r, CellType* pg, const SubMask& pm) {
     return true;
 }
 
-bool validate_snapshot_blob(const std::uint8_t* bytes, std::size_t n,
-                            std::int32_t* floorOut, std::uint8_t* modeOut) {
-    if (!bytes || n < 5u) return false;
+bool validate_snapshot_blob(const std::uint8_t* bytes, std::size_t n, std::int32_t& floor) {
     Reader r(bytes, n);
-    std::int32_t floor = 0;
-    std::uint8_t mode = 0;
     r.i32(floor);
-    r.u8(mode);
-    if (!r.ok()) return false;
-    if (floorOut) *floorOut = floor;
-    if (modeOut) *modeOut = mode;
+    std::uint32_t deltaCount = 0;
+    r.u32(deltaCount);
+    if (!r.ok() || deltaCount > kMacroCells) return false;
+    std::uint32_t prevCi = 0;
+    for (std::uint32_t d = 0; d < deltaCount && r.ok(); ++d) {
+        std::uint32_t cell = 0;
+        std::uint8_t flags = 0;
+        r.u32(cell);
+        r.u8(flags);
+        if (!r.ok() || cell >= kMacroCells || (d > 0u && cell <= prevCi))
+            return false;
+        prevCi = cell;
+        if ((flags & ~kDeltaValidBits) != 0u || flags == 0u) return false;
+        const std::uint8_t maskMode =
+            static_cast<std::uint8_t>((flags & kDeltaMaskField) >>
+                                      kDeltaMaskShift);
+        const std::uint8_t pageMode =
+            static_cast<std::uint8_t>((flags & kDeltaPageField) >>
+                                      kDeltaPageShift);
+        if (pageMode > kDeltaPageSet) return false;
 
-    if (mode == kSnapModeFull) {
-        std::uint32_t typeRuns = 0;
-        r.u32(typeRuns);
-        if (!r.ok() || typeRuns == 0u || typeRuns > kMacroCells) return false;
-        std::size_t at = 0;
-        for (std::uint32_t k = 0; k < typeRuns && r.ok(); ++k) {
-            std::uint16_t v = 0;
-            std::uint32_t len = 0;
-            r.u16(v);
-            r.u32(len);
-            if (v >= kMatCount) {
+        if (flags & kDeltaTypeBit) {
+            std::uint16_t t = 0;
+            r.u16(t);
+            if (t >= kMatCount) {
                 std::fprintf(stderr,
-                             "[save] floor full snapshot: unknown cell material %u (max %u)\n",
-                             static_cast<unsigned>(v),
+                             "[save] floor delta snapshot: unknown cell material %u (max %u)\n",
+                             static_cast<unsigned>(t),
                              static_cast<unsigned>(kMatCount));
                 return false;
             }
-            if (len == 0u || len > kMacroCells - at) return false;
-            at += len;
         }
-        if (!r.ok() || at != kMacroCells) return false;
-
-        std::uint32_t stateRuns = 0;
-        r.u32(stateRuns);
-        if (!r.ok() || stateRuns == 0u || stateRuns > kMacroCells) return false;
-        std::size_t mixedCountExpected = 0;
-        at = 0;
-        for (std::uint32_t k = 0; k < stateRuns && r.ok(); ++k) {
-            std::uint8_t s = 0;
-            std::uint32_t len = 0;
-            r.u8(s);
-            r.u32(len);
-            if (s > 2u || len == 0u || len > kMacroCells - at) return false;
-            if (s == 2u) mixedCountExpected += len;
-            at += len;
-        }
-        if (!r.ok() || at != kMacroCells) return false;
-
-        std::uint32_t mixedCount = 0;
-        r.u32(mixedCount);
-        if (!r.ok() || mixedCount != mixedCountExpected) return false;
-        for (std::uint32_t m = 0; m < mixedCount && r.ok(); ++m) {
+        if (maskMode == kDeltaMaskMixed) {
             SubMask mk{};
-            for (std::size_t w = 0; w < kSubMaskWords; ++w) r.u64(mk.words[w]);
+            for (std::size_t w = 0; w < kSubMaskWords; ++w)
+                r.u64(mk.words[w]);
             if (mk.empty() || mk.full()) return false;
         }
-        if (!r.ok()) return false;
-
-        std::uint32_t pageCount = 0;
-        r.u32(pageCount);
-        if (!r.ok() || pageCount > kMacroCells) return false;
-        std::uint32_t prevPageCi = 0;
-        for (std::uint32_t p = 0; p < pageCount && r.ok(); ++p) {
-            std::uint32_t cell = 0;
-            r.u32(cell);
-            if (cell >= kMacroCells || (p > 0u && cell <= prevPageCi))
-                return false;
-            prevPageCi = cell;
+        if (pageMode == kDeltaPageSet) {
             if (!validate_sub_page_rle(r)) return false;
         }
-        return r.ok() && r.at() == n;
     }
-
-    if (mode == kSnapModeDelta) {
-        std::uint32_t deltaCount = 0;
-        r.u32(deltaCount);
-        if (!r.ok() || deltaCount > kMacroCells) return false;
-        std::uint32_t prevCi = 0;
-        for (std::uint32_t d = 0; d < deltaCount && r.ok(); ++d) {
-            std::uint32_t cell = 0;
-            std::uint8_t flags = 0;
-            r.u32(cell);
-            r.u8(flags);
-            if (!r.ok() || cell >= kMacroCells || (d > 0u && cell <= prevCi))
-                return false;
-            prevCi = cell;
-            if ((flags & ~kDeltaValidBits) != 0u || flags == 0u) return false;
-            const std::uint8_t maskMode =
-                static_cast<std::uint8_t>((flags & kDeltaMaskField) >>
-                                          kDeltaMaskShift);
-            const std::uint8_t pageMode =
-                static_cast<std::uint8_t>((flags & kDeltaPageField) >>
-                                          kDeltaPageShift);
-            if (pageMode > kDeltaPageSet) return false;
-
-            if (flags & kDeltaTypeBit) {
-                std::uint16_t t = 0;
-                r.u16(t);
-                if (t >= kMatCount) {
-                    std::fprintf(stderr,
-                                 "[save] floor delta snapshot: unknown cell material %u (max %u)\n",
-                                 static_cast<unsigned>(t),
-                                 static_cast<unsigned>(kMatCount));
-                    return false;
-                }
-            }
-            if (maskMode == kDeltaMaskMixed) {
-                SubMask mk{};
-                for (std::size_t w = 0; w < kSubMaskWords; ++w)
-                    r.u64(mk.words[w]);
-                if (mk.empty() || mk.full()) return false;
-            }
-            if (pageMode == kDeltaPageSet) {
-                if (!validate_sub_page_rle(r)) return false;
-            }
-        }
-        return r.ok() && r.at() == n;
-    }
-
-    return false;
+    return r.ok() && r.at() == n;
 }
 
 // порядок обхода реестра зависит от истории сущностей; запись этажа от неё зависеть не должна
@@ -1558,19 +1450,10 @@ std::vector<std::uint32_t> sort_rows(std::vector<Row>& rows, Tie tie) {
     return place;
 }
 
-bool valid_module_key_for_delta(const FloorModuleKey* key) {
-    if (!key) return false;
-    if (key->kind >= static_cast<std::uint8_t>(FloorKind::Count)) return false;
-    if (key->genVersion == 0u) return false;
-    return key->genVersion ==
-           module_gen_version(static_cast<FloorKind>(key->kind));
 }
 
-}
-
-static std::size_t snapshot_floor(const World& w, int floorNumber,
-                           std::vector<std::uint8_t>& out,
-                           const World* baseline) {
+static void snapshot_floor(const World& w, int floorNumber, std::vector<std::uint8_t>& out,
+                           const World& baseline) {
     out.clear();
     Writer wr(out);
     wr.i32(static_cast<std::int32_t>(floorNumber));
@@ -1580,83 +1463,13 @@ static std::size_t snapshot_floor(const World& w, int floorNumber,
     const SubField<CellType>* mats =
         w.subfields().find<CellType>(kSubMaterialName);
 
-    if (baseline == nullptr) {
-        wr.u8(kSnapModeFull);
-
-        auto emit_type_runs = [&](bool countOnly, std::uint32_t& runs) {
-            runs = 0;
-            std::size_t i = 0;
-            while (i < kMacroCells) {
-                const CellType v = types[i];
-                std::size_t j = i + 1;
-                while (j < kMacroCells && types[j] == v) ++j;
-                if (!countOnly) {
-                    wr.u16(v);
-                    wr.u32(static_cast<std::uint32_t>(j - i));
-                }
-                ++runs;
-                i = j;
-            }
-        };
-        std::uint32_t typeRuns = 0;
-        emit_type_runs(true, typeRuns);
-        wr.u32(typeRuns);
-        emit_type_runs(false, typeRuns);
-
-        auto emit_state_runs = [&](bool countOnly, std::uint32_t& runs,
-                                   std::uint32_t& mixed) {
-            runs = 0;
-            mixed = 0;
-            std::size_t i = 0;
-            while (i < kMacroCells) {
-                const std::uint8_t s = mask_state_of(masks[i]);
-                std::size_t j = i + 1;
-                while (j < kMacroCells && mask_state_of(masks[j]) == s) ++j;
-                if (s == 2u) mixed += static_cast<std::uint32_t>(j - i);
-                if (!countOnly) {
-                    wr.u8(s);
-                    wr.u32(static_cast<std::uint32_t>(j - i));
-                }
-                ++runs;
-                i = j;
-            }
-        };
-        std::uint32_t stateRuns = 0, mixedCount = 0;
-        emit_state_runs(true, stateRuns, mixedCount);
-        wr.u32(stateRuns);
-        emit_state_runs(false, stateRuns, mixedCount);
-
-        wr.u32(mixedCount);
-        for (std::size_t i = 0; i < kMacroCells; ++i) {
-            if (mask_state_of(masks[i]) != 2u) continue;
-            for (std::size_t k2 = 0; k2 < kSubMaskWords; ++k2)
-                wr.u64(masks[i].words[k2]);
-        }
-
-        std::uint32_t pageCount = 0;
-        if (mats)
-            for (std::size_t i = 0; i < kMacroCells; ++i)
-                if (mats->paged(i)) ++pageCount;
-        wr.u32(pageCount);
-        if (mats) {
-            for (std::size_t i = 0; i < kMacroCells; ++i) {
-                const CellType* pg = mats->page(i);
-                if (!pg) continue;
-                wr.u32(static_cast<std::uint32_t>(i));
-                write_sub_page_rle(wr, pg);
-            }
-        }
-        return out.size();
-    }
-
-    wr.u8(kSnapModeDelta);
     const std::size_t deltaCountOff = out.size();
     wr.u32(0u);
 
-    const std::vector<CellType>& bTypes = baseline->grid().types();
-    const std::vector<SubMask>& bMasks = baseline->grid().masks();
+    const std::vector<CellType>& bTypes = baseline.grid().types();
+    const std::vector<SubMask>& bMasks = baseline.grid().masks();
     const SubField<CellType>* bMats =
-        baseline->subfields().find<CellType>(kSubMaterialName);
+        baseline.subfields().find<CellType>(kSubMaterialName);
 
     std::uint32_t deltaCount = 0u;
     for (std::size_t ci = 0; ci < kMacroCells; ++ci) {
@@ -1727,183 +1540,82 @@ static std::size_t snapshot_floor(const World& w, int floorNumber,
         ++deltaCount;
     }
     patch_u32_le(out, deltaCountOff, deltaCount);
-    return out.size();
 }
 
-static bool apply_floor_snapshot(World& w, const std::uint8_t* bytes, std::size_t n,
-                          std::int32_t* floorOut, const World* baseline) {
-    std::uint8_t mode = 0;
-    if (!validate_snapshot_blob(bytes, n, floorOut, &mode)) return false;
-    if (mode == kSnapModeDelta && baseline == nullptr) return false;
-
+static bool apply_floor_snapshot(World& w, const std::uint8_t* bytes, std::size_t n) {
     Reader r(bytes, n);
     std::int32_t floor = 0;
-    std::uint8_t parsedMode = 0;
     r.i32(floor);
-    r.u8(parsedMode);
-    (void)floor;
-    (void)parsedMode;
-
-    if (mode == kSnapModeDelta) {
-        if (baseline != &w) {
-            w.grid() = baseline->grid();
-            SubField<CellType>& dstMats =
-                w.subfields().get_or_create<CellType>(kSubMaterialName);
-            if (const SubField<CellType>* srcMats =
-                    baseline->subfields().find<CellType>(kSubMaterialName)) {
-                dstMats = *srcMats;
-            } else {
-                dstMats.clear();
-            }
-        }
-        MacroGrid& grid = w.grid();
-        SubField<CellType>& mats =
-            w.subfields().get_or_create<CellType>(kSubMaterialName);
-
-        std::uint32_t deltaCount = 0;
-        r.u32(deltaCount);
-        if (!r.ok() || deltaCount > kMacroCells) return false;
-        for (std::uint32_t d = 0; d < deltaCount && r.ok(); ++d) {
-            std::uint32_t cell = 0;
-            std::uint8_t flags = 0;
-            r.u32(cell);
-            r.u8(flags);
-            if (!r.ok() || cell >= kMacroCells) return false;
-            const std::uint8_t maskMode =
-                static_cast<std::uint8_t>((flags & kDeltaMaskField) >>
-                                          kDeltaMaskShift);
-            const std::uint8_t pageMode =
-                static_cast<std::uint8_t>((flags & kDeltaPageField) >>
-                                          kDeltaPageShift);
-
-            if (flags & kDeltaTypeBit) {
-                std::uint16_t v = 0;
-                r.u16(v);
-                if (v >= kMatCount || !grid_write_cell(grid, cell, v))
-                    return false;
-            }
-            SubMask* m = grid_mask_checked(grid, cell);
-            if (!m) return false;
-            if (maskMode == kDeltaMaskEmpty) {
-                m->clear_all();
-            } else if (maskMode == kDeltaMaskFull) {
-                m->set_all();
-            } else if (maskMode == kDeltaMaskMixed) {
-                for (std::size_t k2 = 0; k2 < kSubMaskWords; ++k2)
-                    r.u64(m->words[k2]);
-            }
-            if (pageMode == kDeltaPageDrop) {
-                mats.drop_page(cell);
-            } else if (pageMode == kDeltaPageSet) {
-                CellType* pg = mats.ensure_page(cell, grid.types()[cell]);
-                if (!read_sub_page_rle(r, pg, *m)) return false;
-            }
-        }
-        return r.ok() && r.at() == n;
-    }
 
     MacroGrid& grid = w.grid();
-
-    std::uint32_t typeRuns = 0;
-    r.u32(typeRuns);
-    if (!r.ok() || typeRuns == 0u || typeRuns > kMacroCells) return false;
-    std::size_t at = 0;
-    for (std::uint32_t k2 = 0; k2 < typeRuns && r.ok(); ++k2) {
-        std::uint16_t v = 0;
-        std::uint32_t len = 0;
-        r.u16(v);
-        r.u32(len);
-        if (v >= kMatCount || len == 0u || len > kMacroCells - at) return false;
-        for (std::uint32_t j = 0; j < len; ++j)
-            if (!grid_write_cell(grid, at + j, v)) return false;
-        at += len;
-    }
-    if (!r.ok() || at != kMacroCells) return false;
-
-    std::uint32_t stateRuns = 0;
-    r.u32(stateRuns);
-    if (!r.ok() || stateRuns == 0u || stateRuns > kMacroCells) return false;
-    std::vector<std::uint32_t> mixedCells;
-    at = 0;
-    for (std::uint32_t k2 = 0; k2 < stateRuns && r.ok(); ++k2) {
-        std::uint8_t s = 0;
-        std::uint32_t len = 0;
-        r.u8(s);
-        r.u32(len);
-        if (s > 2u || len == 0u || len > kMacroCells - at) return false;
-        for (std::uint32_t j = 0; j < len; ++j) {
-            SubMask* m = grid_mask_checked(grid, at + j);
-            if (!m) return false;
-            if (s == 0u) m->clear_all();
-            else if (s == 1u) m->set_all();
-            else mixedCells.push_back(static_cast<std::uint32_t>(at + j));
-        }
-        at += len;
-    }
-    if (!r.ok() || at != kMacroCells) return false;
-
-    std::uint32_t mixedCount = 0;
-    r.u32(mixedCount);
-    if (!r.ok() || mixedCount != mixedCells.size()) return false;
-    for (std::uint32_t mc : mixedCells) {
-        SubMask* m = grid_mask_checked(grid, mc);
-        if (!m) return false;
-        for (std::size_t k2 = 0; k2 < kSubMaskWords; ++k2)
-            r.u64(m->words[k2]);
-        if (m->empty() || m->full()) return false;
-    }
-    if (!r.ok()) return false;
-
-    std::uint32_t pageCount = 0;
-    r.u32(pageCount);
-    if (!r.ok() || pageCount > kMacroCells) return false;
     SubField<CellType>& mats =
         w.subfields().get_or_create<CellType>(kSubMaterialName);
-    mats.clear();
-    mats.reserve_pages(pageCount);
-    const std::vector<CellType>& types = grid.types();
-    const std::vector<SubMask>& masks = grid.masks();
-    for (std::uint32_t p = 0; p < pageCount && r.ok(); ++p) {
+
+    std::uint32_t deltaCount = 0;
+    r.u32(deltaCount);
+    if (!r.ok() || deltaCount > kMacroCells) return false;
+    for (std::uint32_t d = 0; d < deltaCount && r.ok(); ++d) {
         std::uint32_t cell = 0;
+        std::uint8_t flags = 0;
         r.u32(cell);
-        if (cell >= kMacroCells) return false;
-        CellType* pg = mats.ensure_page(cell, types[cell]);
-        if (!read_sub_page_rle(r, pg, masks[cell])) return false;
+        r.u8(flags);
+        if (!r.ok() || cell >= kMacroCells) return false;
+        const std::uint8_t maskMode =
+            static_cast<std::uint8_t>((flags & kDeltaMaskField) >>
+                                      kDeltaMaskShift);
+        const std::uint8_t pageMode =
+            static_cast<std::uint8_t>((flags & kDeltaPageField) >>
+                                      kDeltaPageShift);
+
+        if (flags & kDeltaTypeBit) {
+            std::uint16_t v = 0;
+            r.u16(v);
+            if (v >= kMatCount || !grid_write_cell(grid, cell, v))
+                return false;
+        }
+        SubMask* m = grid_mask_checked(grid, cell);
+        if (!m) return false;
+        if (maskMode == kDeltaMaskEmpty) {
+            m->clear_all();
+        } else if (maskMode == kDeltaMaskFull) {
+            m->set_all();
+        } else if (maskMode == kDeltaMaskMixed) {
+            for (std::size_t k2 = 0; k2 < kSubMaskWords; ++k2)
+                r.u64(m->words[k2]);
+        }
+        if (pageMode == kDeltaPageDrop) {
+            mats.drop_page(cell);
+        } else if (pageMode == kDeltaPageSet) {
+            CellType* pg = mats.ensure_page(cell, grid.types()[cell]);
+            if (!read_sub_page_rle(r, pg, *m)) return false;
+        }
     }
     return r.ok() && r.at() == n;
 }
 
-static void floor_file_write(const World& w, int floorNumber,
-                             std::vector<std::uint8_t>& out,
-                             const FloorEntityState* ents,
-                             const FloorModuleKey* key,
-                             const World* baseline = nullptr) {
+static void floor_file_write(const World& w, int floorNumber, std::vector<std::uint8_t>& out,
+                             const FloorEntityState& e, const FloorModuleKey& key) {
     std::vector<std::uint8_t> blob;
-    if (ents) {
-        const std::pair<std::size_t, std::uint32_t> counts[5] = {
-            {ents->props.size(), kMaxFloorRecords},
-            {ents->formBodies.size(), kMaxSolidRows},
-            {ents->corpses.size(), kMaxSolidRows},
-            {ents->solids.size(), kMaxSolidRows},
-            {ents->roomDeltas.size(), kMaxFloorRecords}};
-        for (const auto& [rows, cap] : counts)
-            if (rows > cap) {
-                std::fprintf(stderr,
-                             "[save] floor %d entity section holds %zu rows, "
-                             "past the %u read cap — this file will be "
-                             "REFUSED on load\n",
-                             floorNumber, rows, cap);
-                break;
-            }
-    }
+    const std::pair<std::size_t, std::uint32_t> counts[5] = {
+        {e.props.size(), kMaxFloorRecords},
+        {e.formBodies.size(), kMaxSolidRows},
+        {e.corpses.size(), kMaxSolidRows},
+        {e.solids.size(), kMaxSolidRows},
+        {e.roomDeltas.size(), kMaxFloorRecords}};
+    for (const auto& [rows, cap] : counts)
+        if (rows > cap) {
+            std::fprintf(stderr,
+                         "[save] floor %d entity section holds %zu rows, "
+                         "past the %u read cap — this file will be "
+                         "REFUSED on load\n",
+                         floorNumber, rows, cap);
+            break;
+        }
     {
         Writer bw(blob);
-        const FloorModuleKey k = key ? *key : FloorModuleKey{};
-        bw.u8(k.kind);
-        bw.u32(k.seed);
-        bw.u32(k.genVersion);
-        static const FloorEntityState kEmpty{};
-        const FloorEntityState& e = ents ? *ents : kEmpty;
+        bw.u8(key.kind);
+        bw.u32(key.seed);
+        bw.u32(key.genVersion);
         // У двух тварей одной строки тела равны до байта: порядок между ними решает наименьшее звено
         std::vector<BodyState> low(e.formBodies.size());
         std::vector<bool> seen(e.formBodies.size(), false);
@@ -1946,19 +1658,13 @@ static void floor_file_write(const World& w, int floorNumber,
     }
     {
         std::vector<std::uint8_t> geo;
-        if (baseline != nullptr) {
-            snapshot_floor(w, floorNumber, geo, baseline);
-        } else if (valid_module_key_for_delta(key)) {
-            World base;
-            const FloorKind fk = static_cast<FloorKind>(key->kind);
-            floor_declare_rules(base, floorNumber, fk, key->seed);
-            generate_floor(base, floorNumber, fk, key->seed);
-            floor_apply_rules(base, floorNumber, fk, key->seed);
-            settle_uniform_pages(base);
-            snapshot_floor(w, floorNumber, geo, &base);
-        } else {
-            snapshot_floor(w, floorNumber, geo, nullptr);
-        }
+        World base;
+        const FloorKind fk = static_cast<FloorKind>(key.kind);
+        floor_declare_rules(base, floorNumber, fk, key.seed);
+        generate_floor(base, floorNumber, fk, key.seed);
+        floor_apply_rules(base, floorNumber, fk, key.seed);
+        settle_uniform_pages(base);
+        snapshot_floor(w, floorNumber, geo, base);
         blob.insert(blob.end(), geo.begin(), geo.end());
     }
 
@@ -1994,7 +1700,7 @@ std::shared_future<void> floor_fold(Registry& reg, World& w, LayerId layer,
         for (std::uint32_t s = next - kept; s != next; ++s) ents->deeds.push_back(bus.deed(s));
         ents->deedsUnread = next - bus.deeds_begin();
         std::vector<std::uint8_t> bytes;
-        floor_file_write(w, floorNumber, bytes, ents.get(), &key);
+        floor_file_write(w, floorNumber, bytes, *ents, key);
         deltas.put(floorNumber, std::move(bytes));
         return {};
     }
@@ -2014,15 +1720,14 @@ std::shared_future<void> floor_fold(Registry& reg, World& w, LayerId layer,
                                   std::move(*mats);
                           (void)settle_uniform_pages(tmp);
                           std::vector<std::uint8_t> bytes;
-                          floor_file_write(tmp, floorNumber, bytes, ents.get(), &key);
+                          floor_file_write(tmp, floorNumber, bytes, *ents, key);
                           out->put(floorNumber, std::move(bytes));
                       })
         .share();
 }
 
 bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
-                     std::int32_t* floorOut, SaveError* err,
-                     const FloorModuleKey* expect, FloorEntityState* entsOut) {
+                     SaveError* err, const FloorModuleKey* expect, FloorEntityState* entsOut) {
     if (err) *err = SaveError::None;
     auto fail = [err](SaveError e) {
         if (err) *err = e;
@@ -2123,25 +1828,17 @@ bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
     const std::size_t geoOff = blobBytes - left;
     if (!br.ok() || br.at() != geoOff) return fail(SaveError::SizeMismatch);
     std::int32_t snapFloor = 0;
-    std::uint8_t mode = 0;
-    if (!validate_snapshot_blob(p + geoOff, left, &snapFloor, &mode))
+    if (!validate_snapshot_blob(p + geoOff, left, snapFloor))
         return fail(SaveError::SizeMismatch);
 
-    if (mode == kSnapModeDelta) {
-        const FloorModuleKey fileKey{kind, seed, genVersion};
-        if (!valid_module_key_for_delta(&fileKey))
-            return fail(SaveError::ModuleChanged);
-        const FloorKind fk = static_cast<FloorKind>(kind);
-        floor_declare_rules(w, snapFloor, fk, seed);
-        generate_floor(w, snapFloor, fk, seed);
-        floor_apply_rules(w, snapFloor, fk, seed);
-        settle_uniform_pages(w);
-        if (!apply_floor_snapshot(w, p + geoOff, left, floorOut, &w))
-            return fail(SaveError::SizeMismatch);
-    } else {
-        if (!apply_floor_snapshot(w, p + geoOff, left, floorOut, nullptr))
-            return fail(SaveError::SizeMismatch);
-    }
+    if (genVersion != module_gen_version(static_cast<FloorKind>(kind)))
+        return fail(SaveError::ModuleChanged);
+    const FloorKind fk = static_cast<FloorKind>(kind);
+    floor_declare_rules(w, snapFloor, fk, seed);
+    generate_floor(w, snapFloor, fk, seed);
+    floor_apply_rules(w, snapFloor, fk, seed);
+    settle_uniform_pages(w);
+    if (!apply_floor_snapshot(w, p + geoOff, left)) return fail(SaveError::SizeMismatch);
 
     if (entsOut) *entsOut = std::move(ents);
     return true;

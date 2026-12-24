@@ -42,11 +42,6 @@ public:
     bool load_journal(const TriggerJournalEntry* entries, std::size_t count);
 
 private:
-    bool fired(std::uint32_t rowId) const {
-        for (std::size_t i = 0; i < journalCount_; ++i)
-            if (journal_[i].rowId == rowId) return true;
-        return false;
-    }
     void mark_fired(std::uint32_t rowId, std::uint64_t tick);
     bool repeat_opens(const TriggerRow& r, std::uint64_t now) const;
     void dispatch_bus(const TriggerCtx& ctx, const Event& e);

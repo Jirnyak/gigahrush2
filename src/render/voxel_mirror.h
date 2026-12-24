@@ -43,9 +43,6 @@ public:
 
     // Брик 8³ = 512 клеток = 16 u32 = 64 Б — одна кеш-линия; сводка бриков — хвостом того же SSBO
     static constexpr std::size_t kBrickDim = 8u;
-    static constexpr std::size_t kBrickCells =
-        kBrickDim * kBrickDim * kBrickDim;
-    static constexpr std::size_t kBrickWords = kBrickCells / 32u;
     static constexpr std::size_t kBrickGridDim = kMacroDim / kBrickDim;
     static constexpr std::size_t kBrickCount =
         kBrickGridDim * kBrickGridDim * kBrickGridDim;
@@ -108,7 +105,6 @@ public:
 
     bool init(VulkanDevice& dev);
     void destroy();
-    bool ready() const { return ready_; }
 
     bool upload_all(World& world);
 
@@ -142,8 +138,6 @@ public:
     }
     bool sync_submit() { return one_shot_submit(); }
 
-    std::uint32_t last_flush_cells() const { return lastFlushCells_; }
-
     std::uint32_t flush_gen() const { return flushGen_; }
     bool write_pending(std::uint32_t ci) const {
         return ci < markGen_.size() && ci < uploadGen_.size() &&
@@ -152,14 +146,11 @@ public:
     std::uint32_t upload_gen(std::uint32_t ci) const {
         return ci < uploadGen_.size() ? uploadGen_[ci] : 0u;
     }
-    std::uint32_t last_flush_bytes() const { return lastFlushBytes_; }
     std::uint32_t dirty_backlog() const { return static_cast<std::uint32_t>(dirty_.size()); }
     std::uint32_t idx_dirty_backlog() const { return static_cast<std::uint32_t>(idxDirty_.size()); }
-    std::uint32_t pages_in_pool() const { return poolPages_; }
     std::size_t pool_bytes() const {
         return static_cast<std::size_t>(poolCap_) * kPageBytes;
     }
-    bool page_overflowed() const { return pageOverflow_; }
     const std::vector<std::uint32_t>& last_fill_cells() const { return lastFillCells_; }
     const std::vector<std::uint32_t>& last_occ_patches() const { return lastOccPatches_; }
 
@@ -248,16 +239,13 @@ private:
     std::vector<MaskCell> shieldMergeScratch_;
     bool shieldOverflowLogged_ = false;
 
-    std::uint32_t lastFlushCells_ = 0;
     // >=1 чтобы первый флеш отличался от 0 в uploadGen_
     std::uint32_t flushGen_ = 1u;
     std::vector<std::uint32_t> markGen_;
     std::vector<std::uint32_t> uploadGen_;
-    std::uint32_t lastFlushBytes_ = 0;
     std::uint32_t poolPages_ = 0;
     std::uint32_t poolCap_ = 0;
     std::uint32_t overflowEvents_ = 0;
-    bool pageOverflow_ = false;
 
     bool entryPending_ = false;
     const World* held_ = nullptr;

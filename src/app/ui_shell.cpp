@@ -3,7 +3,6 @@
 #include "core/tick.h"
 #include "game/faction.h"
 #include "render/crt_style.h"
-#include "render/imgui_layer.h"
 
 #include <algorithm>
 #include <cstdio>

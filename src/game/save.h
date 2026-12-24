@@ -46,7 +46,7 @@ class EventBus;
 // leading bytes of a save file are readable in a hex dump on any host.
 inline constexpr std::uint32_t kSaveMagic = 0x53324847u;
 
-inline constexpr std::uint32_t kSaveVersion = 92u;
+inline constexpr std::uint32_t kSaveVersion = 93u;
 
 enum class SaveError : std::uint8_t {
     None = 0,
@@ -76,42 +76,38 @@ const char* save_error_text(SaveError e);
 struct SaveHeader {
     std::uint32_t magic = 0;
     std::uint32_t version = 0;
-    //  8  giga::kSimHz at write time; advisory
-    std::uint32_t tickHz = 0;
-    // 12  kItemCount        (weak)
+    //  8  kItemCount        (weak)
     std::uint32_t itemCount = 0;
-    // 16  kMobKindCount     (weak)
+    // 12  kMobKindCount     (weak)
     std::uint32_t mobKindCount = 0;
-    // 20  item id hash      (strong)
+    // 16  item id hash      (strong)
     std::uint32_t itemFingerprint = 0;
-    // 24  mob id hash       (strong)
+    // 20  mob id hash       (strong)
     std::uint32_t mobFingerprint = 0;
-    // 28  reserved 0 (legacy slot)
-    std::uint32_t containerCount = 0;
-    // 32  sizeof(RunLedger) in the writing build
+    // 24  sizeof(RunLedger) in the writing build
     std::uint16_t ledgerBytes = 0;
-    // 34  pack_run_meta_u16(RunLedger); 0 в старых v53 сейвах
+    // 26  pack_run_meta_u16(RunLedger)
     std::uint16_t runMeta = 0;
-    // 36  sizeof(Needs)
+    // 28  sizeof(Needs)
     std::uint16_t needsBytes = 0;
-    // 38  sizeof(Inventory)
+    // 30  sizeof(Inventory)
     std::uint16_t invBytes = 0;
     std::uint32_t payloadBytes = 0;
-    // 44  CRC-32 of every byte after the header
+    // 36  CRC-32 of every byte after the header
     std::uint32_t payloadCrc = 0;
     // Счётчик в шапке, а не в секции: длина payload обязана сойтись до чтения тела
     std::uint32_t factCount = 0;
-    // 52  effects/perks/quests/actions/verbs ids
+    // 44  effects/perks/quests/actions/verbs ids
     std::uint32_t rowFingerprint = 0;
     std::uint32_t macroBytes = 0;
     std::uint32_t instanceCount = 0;
     std::uint32_t desireCount = 0;
-    // 68 — строк журнала повторов триггеров
+    // 60 — строк журнала повторов триггеров
     std::uint32_t journalCount = 0;
 };
 
 // Проводные ширины, а не sizeof: поля пишутся поштучно LE, паддинг хоста в файл не едет
-inline constexpr std::size_t kSaveHeaderWire = 72;
+inline constexpr std::size_t kSaveHeaderWire = 64;
 inline constexpr std::size_t kLedgerWire = 4;
 inline constexpr std::size_t kInventoryWire = static_cast<std::size_t>(kInvSlots) * (4 + 2 + 2);
 inline constexpr std::size_t kFastTravelWire = 32;
@@ -127,7 +123,7 @@ static_assert(kSaveFixedWire == 60 + kCraftingWire,
 inline constexpr std::uint32_t kMaxFloorRecords = 65536u;
 // объектов на этаж — до 2^20, номер строки 32-битный
 inline constexpr std::uint32_t kMaxSolidRows = 1u << 20;
-// 2^20 строк × (967 Б записи + 8 Б макропопа) ≈ 975 МиБ; 1024 — с запасом
+// 2^20 строк × (964 Б записи + 8 Б макропопа) = 972 МиБ; 1024 — с запасом
 inline constexpr std::uint32_t kMaxMacroBytes = 1024u * 1024u * 1024u;
 inline constexpr std::size_t kFactionWire =
     kRelFactionCount * kRelFactionCount;
@@ -265,7 +261,7 @@ struct FloorModuleKey {
 
 // 'G','H','2','F'
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u;
-inline constexpr std::uint32_t kFloorFileVersion = 48u;
+inline constexpr std::uint32_t kFloorFileVersion = 49u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 
@@ -279,9 +275,7 @@ std::shared_future<void> floor_fold(Registry& reg, World& w, LayerId layer,
                                     FloorDeltas& deltas, bool leaving, std::uint64_t tick);
 
 bool floor_file_read(const std::uint8_t* bytes, std::size_t n, World& w,
-                     std::int32_t* floorOut = nullptr, SaveError* err = nullptr,
-                     const FloorModuleKey* expect = nullptr,
-                     FloorEntityState* entsOut = nullptr);
+                     SaveError* err, const FloorModuleKey* expect, FloorEntityState* entsOut);
 
 struct SaveState {
     WorldPassport passport{};
@@ -299,7 +293,7 @@ struct SaveState {
 void save_write(const SaveState& st, std::vector<std::uint8_t>& out);
 
 bool save_read(const std::uint8_t* bytes, std::size_t n, SaveState& st,
-               SaveError* err = nullptr, SaveHeader* hdrOut = nullptr);
+               SaveError* err = nullptr);
 
 void floor_things_raise(Registry& reg, const World& world, LayerId layer,
                         int floorNumber, const FloorEntityState& ents,
@@ -311,13 +305,7 @@ void floor_things_by_seed(const World& world, const FloorRooms& rooms, FloorKind
 
 inline constexpr std::uint8_t kArrivalCoord = 3;
 
-// Не меньше kFloorSlots: ход монотонен, каждую метку проходит не больше раза
-inline constexpr int kMaxLoadHops = 255;
-
 inline constexpr int kPlaceRadius = 8;
-
-// (2·24+1)³ = 117 649 клеток — уже в 24 раза больше 17³ по умолчанию
-inline constexpr int kPlaceRadiusMax = 24;
 
 struct PlacedCell {
     std::uint8_t cx = 0;

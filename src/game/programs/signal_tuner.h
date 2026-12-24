@@ -66,7 +66,6 @@ struct SignalTunerState {
 static_assert(std::is_trivially_copyable_v<SignalTunerState>);
 
 inline constexpr std::uint8_t tuner_up_base = static_cast<std::uint8_t>(SignalTunerMove::Up0);
-inline constexpr std::uint8_t tuner_down_base = static_cast<std::uint8_t>(SignalTunerMove::Down0);
 inline constexpr std::uint8_t tuner_coarse_base = static_cast<std::uint8_t>(SignalTunerMove::Coarse0);
 
 std::uint8_t signal_tuner_start(Registry& reg, NpcPool& pool, Entity session, Session& s,

@@ -11,15 +11,13 @@
 
 namespace giga::game {
 
-inline constexpr float kEmbodyCellSize = kCellSize;
-
 inline std::uint8_t cell_of_body(float metres) {
     return static_cast<std::uint8_t>(cell_of_metres(metres));
 }
 inline vec3 embody_cell_centre(NpcPool& pool, NpcId id) {
-    return vec3{(static_cast<float>(pool.cx(id)) + 0.5f) * kEmbodyCellSize,
-                (static_cast<float>(pool.cy(id)) + 0.5f) * kEmbodyCellSize,
-                (static_cast<float>(pool.cz(id)) + 0.5f) * kEmbodyCellSize};
+    return vec3{(static_cast<float>(pool.cx(id)) + 0.5f) * kCellSize,
+                (static_cast<float>(pool.cy(id)) + 0.5f) * kCellSize,
+                (static_cast<float>(pool.cz(id)) + 0.5f) * kCellSize};
 }
 
 inline constexpr std::uint16_t kDefaultHeightMm = kPersonHeightMm;

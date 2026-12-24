@@ -5,7 +5,6 @@
 #include "core/rng.h"
 #include "game/item_charge.h"
 #include "game/noise.h"
-#include "game/weapon_table.h"
 
 namespace giga::game {
 
@@ -90,7 +89,6 @@ const char* craft_fail_text(CraftFail e) {
         case CraftFail::EmptySlot:             return "nothing in that slot";
         case CraftFail::DisassemblyStation:    return "station does not disassemble";
         case CraftFail::NoComposition:         return "item has no composition";
-        case CraftFail::NotRepairable:         return "item does not wear";
         case CraftFail::Count:                 break;
     }
     return "unknown";
@@ -178,7 +176,7 @@ CraftResult craft_item(const CraftingState& st, Inventory& inv, ItemId id,
     return out;
 }
 
-DisassembleResult craft_disassemble(const CraftingState&, Inventory& inv, int slot,
+DisassembleResult craft_disassemble(Inventory& inv, int slot,
                                     InteractId at, std::uint32_t rollKey,
                                     NoiseField* noise, LayerId layer,
                                     vec3 pos, std::uint32_t actor) {
@@ -311,61 +309,6 @@ bool craft_read(const std::uint8_t* in, std::size_t n, CraftingState& st) {
 
     st = tmp;
     return true;
-}
-
-RepairResult craft_repair_item(const CraftingState&, Inventory& inv, int slot,
-                               InteractId at, NoiseField* noise,
-                               LayerId layer, vec3 pos,
-                               std::uint32_t actor) {
-    RepairResult out{};
-    if (slot < 0 || slot >= kInvSlots) {
-        out.fail = CraftFail::EmptySlot;
-        return out;
-    }
-    const ItemSlot& s = inv.slots[slot];
-    if (!item_valid(s.item) || s.count == 0) {
-        out.fail = CraftFail::EmptySlot;
-        return out;
-    }
-    out.chargeBefore = charge_of(s);
-    out.chargeMax = item_charge_max(s.item);
-    if (item_durability(s.item) == 0 || item_charge_capacity(s.item)) {
-        out.fail = CraftFail::NotRepairable;
-        return out;
-    }
-    // минт: успех даром, не отказ — кнопка «починить
-    if (out.chargeBefore >= out.chargeMax) {
-        // всё» не должна спотыкаться о целые предметы
-        out.ok = true;
-        return out;
-    }
-
-    const CraftRecipe& r = craft_recipe(s.item);
-    if (!craft_station_ok(r.station, at)) {
-        out.fail = CraftFail::StationMismatch;
-        return out;
-    }
-
-    const std::uint32_t damage = out.chargeMax - out.chargeBefore;
-    std::uint32_t need[kCraftMaterials];
-    craft_cost(s.item, need);
-    for (std::size_t i = 0; i < kCraftMaterials; ++i) {
-        const std::uint64_t q =
-            (static_cast<std::uint64_t>(need[i]) * damage + out.chargeMax - 1u) /
-            out.chargeMax;
-        need[i] = static_cast<std::uint32_t>(q);
-    }
-    Inventory copy = inv;
-    if (!take_materials(copy, need)) {
-        out.fail = CraftFail::InsufficientMaterials;
-        return out;
-    }
-    copy.slots[slot].charge = out.chargeMax;
-    inv = copy;
-    for (const std::uint32_t n : need) out.costTotal += n;
-    out.ok = true;
-    craft_publish_sound(at, noise, layer, pos, actor);
-    return out;
 }
 
 }

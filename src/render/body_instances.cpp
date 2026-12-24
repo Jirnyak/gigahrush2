@@ -49,12 +49,11 @@ auto pool_get(const Pool* pool, Entity e) -> decltype(&pool->get(e)) {
 
 }
 
-std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
-                                     const CameraSeat& cam, const vec3& camPos, float fogEnd,
-                                     PropPass& out) {
+void collect_body_instances(const Registry& reg, LayerId layer,
+                            const CameraSeat& cam, const vec3& camPos, float fogEnd,
+                            PropPass& out) {
     out.clear_dynamic();
     const float period = kWorldExtent;
-    std::uint32_t bodies = 0;
 
     const auto* bodyPartsPool   = reg.storage<BodyParts>();
     const auto* appearancePool  = reg.storage<Appearance>();
@@ -87,7 +86,6 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
             out.note_dynamic_overflow(needed);
             continue;
         }
-        ++bodies;
 
         PropInstance inst{};
         inst.color = rr.color;
@@ -135,7 +133,6 @@ std::uint32_t collect_body_instances(const Registry& reg, LayerId layer,
             rr.mesh != kMeshNone ? rr.mesh : (isSphere ? kMeshSphere : kMeshBox);
         out.add_dynamic(mesh, inst);
     }
-    return bodies;
 }
 
 }

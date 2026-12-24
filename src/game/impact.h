@@ -15,9 +15,8 @@ namespace giga::game {
 
 struct NoiseField;
 
-std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
-                                 ParticleBurstQueue* particles = nullptr,
-                                 const GravityField* gravity = nullptr,
-                                 NoiseField* noise = nullptr);
+void impact_damage_step(Registry& reg, NpcPool& pool,
+                        ParticleBurstQueue* particles = nullptr,
+                        NoiseField* noise = nullptr);
 
 }

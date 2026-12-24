@@ -55,8 +55,7 @@ void anchor_release(Registry& reg, Entity e) {
         if (oa.to == to) load->nodes |= 1u << oa.node;
 }
 
-AnchorTick anchor_step(Registry& reg) {
-    AnchorTick out;
+void anchor_step(Registry& reg) {
     for (auto [to, load] : reg.view<AnchorLoad>().each()) load.nodes = 0u;
     static thread_local std::vector<Entity> orphaned;
     orphaned.clear();
@@ -78,11 +77,8 @@ AnchorTick anchor_step(Registry& reg) {
             tr->layer = reg.get<const Transform>(a.to).layer;
         }
         reg.get_or_emplace<AnchorLoad>(a.to).nodes |= 1u << a.node;
-        ++out.held;
     }
     for (Entity e : orphaned) reg.remove<Anchor>(e);
-    out.released = static_cast<std::uint32_t>(orphaned.size());
-    return out;
 }
 
 }

@@ -59,7 +59,4 @@ struct StandField {
     static constexpr int kRestBit = 3 * kFaceBits;
 };
 
-bool stand_cell_masks(const MacroGrid& grid, StandBox b, GravityRegime r, int x, int y,
-                      int z, SubMask& fit, SubMask& stand);
-
 }

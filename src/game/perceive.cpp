@@ -17,12 +17,9 @@
 #include "game/prey.h"
 #include "game/light_vis_bake.h"
 #include "game/look.h"
-#include "game/loot.h"
-#include "game/mob_kind.h"
 #include "game/mob_table.h"
 #include "game/noise.h"
 #include "game/npc_pool.h"
-#include "game/npc_ref.h"
 #include "world/macro_grid.h"
 #include "world/types.h"
 
@@ -253,7 +250,7 @@ SightCut sight_law(const MacroGrid& grid, const SubField<std::uint16_t>* subMat,
 
 float body_light(const LightVisBake* vis, const LampTable* lamps, const MacroGrid& grid,
                  const vec3& pos, const vec3& eye) {
-    if (vis == nullptr || lamps == nullptr || !vis->valid()) return -1.0f;
+    if (!vis->valid()) return -1.0f;
     return std::max(light_at(*vis, *lamps, grid, pos), light_at(*vis, *lamps, grid, eye));
 }
 
@@ -263,17 +260,16 @@ static_assert(kAimFreshTicks == kPerceivePeriod,
 
 }
 
-PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
-                           const NoiseField& noise, const EventBus& bus, NpcPool& pool,
-                           const FoeMasks& foes, FloorPlace& place, PerceiveScratch& scratch,
-                           std::uint16_t* witnessed,
-                           LayerId layer,
-                           std::uint64_t tick,
-                           const SoundField* sound,
-                           const SubField<std::uint16_t>* subMat,
-                           const LightVisBake* lightVis,
-                           const LampTable* lamps) {
-    PerceiveTick out{};
+void perceive_step(Registry& reg, const MacroGrid& grid,
+                   const NoiseField& noise, const EventBus& bus, NpcPool& pool,
+                   const FoeMasks& foes, FloorPlace& place, PerceiveScratch& scratch,
+                   std::uint16_t* witnessed,
+                   LayerId layer,
+                   std::uint64_t tick,
+                   const SoundField* sound,
+                   const SubField<std::uint16_t>* subMat,
+                   const LightVisBake* lightVis,
+                   const LampTable* lamps) {
     const std::uint64_t phase = tick % kPerceivePeriod;
     const std::uint32_t stamp = static_cast<std::uint32_t>(tick);
 
@@ -295,11 +291,9 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                 kPerceivePeriod !=
             phase)
             continue;
-        ++out.bodies;
 
         Watcher w;
         const bool blind = !watcher_of(reg, e, *self.row, pos, tick, w);
-        if (blind) ++out.blind;
 
         Senses& sen = reg.get_or_emplace<Senses>(e);
         sen = Senses{};
@@ -315,7 +309,6 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                 off = nullptr;
             } else {
                 offender = off->who;
-                ++out.offended;
             }
         }
 
@@ -327,7 +320,6 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
             auto check_candidate = [&](Body& other) {
                 const Entity t = other.e;
                 if (t == e) return;
-                ++out.scanned;
                 if (t != offender && !foe_pair(pool, foes, self.side, other.side)) return;
                 const SightCut cut =
                     sight_law(grid, subMat, w, other.pos, other.eye, other.vis, [&] {
@@ -335,15 +327,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
                             other.light = body_light(lightVis, lamps, grid, other.pos, other.eye);
                         return other.light;
                     });
-                if (cut == SightCut::Far) return;
-                ++out.pairsNear;
-                if (cut == SightCut::Cone || cut == SightCut::Dark) return;
-                ++out.pairsCone;
-                ++out.rays;
-                if (cut == SightCut::Occluded) {
-                    ++out.occluded;
-                    return;
-                }
+                if (cut != SightCut::Seen) return;
                 const float d2 = wrap_dist2(pos, other.pos, kWorldExtent);
                 const vec3 bearing = wrap_delta3(self.eye, other.eye, kWorldExtent);
                 if (sen.visible < 255) ++sen.visible;
@@ -366,7 +350,7 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         }
 
         // метит только запись: иначе культист, убивший своего на глазах у твари, нажил бы её вражду
-        if (self.side.id != kInvalidNpc && witnessed != nullptr) {
+        if (self.side.id != kInvalidNpc) {
             const std::uint16_t row = static_cast<std::uint16_t>(1u << self.side.row);
             for (WitnessDeed& d : deeds) {
                 if (d.actor == e) continue;
@@ -385,7 +369,6 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         }
 
         if (sen.foe != entt::null) {
-            ++out.sawFoe;
             sen.foeBearing = bestBearing;
             std::int64_t value = 0;
             const BodySheetView sheet = body_sheet(std::as_const(reg), pool, sen.foe);
@@ -419,13 +402,11 @@ PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
         SoundEval se;
         const SoundSource* n = loudest(scratch.noises, se);
         if (n == nullptr) continue;
-        ++out.heard;
         sen.heardDb = static_cast<std::uint8_t>(std::clamp(std::lround(se.heardDb), 1L, 255L));
         sen.heardAt = se.apparentPos;
         sen.heardSource = n->at;
         sen.heardPathM = se.pathM;
     }
-    return out;
 }
 
 }

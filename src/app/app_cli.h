@@ -21,7 +21,6 @@ struct CliOptions {
     float customYaw = 0.8f;
     float customPitch = -0.5f;
     const char* execScript = nullptr;
-    bool showHud = false;
     bool noCrt = false;
     bool vrMode = false;
     float vrIpd = kDefaultIpd;

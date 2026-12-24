@@ -23,15 +23,6 @@ public:
     World& layer(LayerId w) { return *layers_[w]; }
     const World& layer(LayerId w) const { return *layers_[w]; }
 
-    // `w < size()` не лишнее: above(kInvalidLayer) = 0xFFFFFFFF+1 = 0 завернул бы W в слой 0
-    LayerId above(LayerId w) const {
-        return (w < layers_.size() && w + 1 < layers_.size()) ? w + 1
-                                                             : kInvalidLayer;
-    }
-    LayerId below(LayerId w) const {
-        return (w > 0 && w < layers_.size()) ? w - 1 : kInvalidLayer;
-    }
-
 private:
     std::vector<std::unique_ptr<World>> layers_;
 };

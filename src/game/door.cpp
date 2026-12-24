@@ -135,19 +135,6 @@ void door_declare(Doors& doors, const std::vector<Doorway>& ways,
                      "полотна (Doorway::leaf пуст) — двери в них не стоят\n",
                      shapeless);
 
-    {
-        int byCz[8] = {0};
-        for (const MaskGroup& q : doors.list) {
-            const int cz = static_cast<int>(q.centre.z / kCellSize);
-            if (cz >= 0 && cz < kMacroDim) ++byCz[cz % 8];
-        }
-        std::fprintf(stderr,
-                     "[door] declared %zu portals; cz%%8 histogram: "
-                     "%d %d %d %d %d %d %d %d\n",
-                     doors.list.size(), byCz[0], byCz[1], byCz[2], byCz[3],
-                     byCz[4], byCz[5], byCz[6], byCz[7]);
-    }
-
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hcx = 0, hcy = 0;
         fast_hub_cell(hub, hcx, hcy);

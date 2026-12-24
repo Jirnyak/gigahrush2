@@ -150,7 +150,6 @@ void format_missing(const CpuidAvx2Report& r, char* dst, std::size_t cap) noexce
 CpuidAvx2Report cpuid_probe_avx2() noexcept {
     CpuidAvx2Report r{};
 #if GIGA_CPUID_X86
-    r.isX86 = true;
     r.supported = false;
 
     std::uint32_t regs[4] = {0, 0, 0, 0};

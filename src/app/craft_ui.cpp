@@ -30,7 +30,6 @@ const char* craft_fail_ru(game::CraftFail f) {
         case game::CraftFail::EmptySlot:             return "Ячейка пуста";
         case game::CraftFail::DisassemblyStation:    return "Здесь нельзя разобрать";
         case game::CraftFail::NoComposition:         return "Нельзя разобрать";
-        case game::CraftFail::NotRepairable:         return "Чинить не нужно";
         case game::CraftFail::Count:                 break;
     }
     return "Недоступно";

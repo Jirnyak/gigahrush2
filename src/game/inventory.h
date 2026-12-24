@@ -47,23 +47,6 @@ static_assert(sizeof(ItemSlot) == 8, "the 8-byte cell is the 512 B grid's law");
 
 struct Inventory {
     ItemSlot slots[kInvSlots]{};
-
-    ItemSlot& at(int col, int row) {
-        return slots[static_cast<std::size_t>(row) * kInvCols + col];
-    }
-    const ItemSlot& at(int col, int row) const {
-        return slots[static_cast<std::size_t>(row) * kInvCols + col];
-    }
-
-    bool empty() const {
-        for (const auto& s : slots)
-            if (s.item != kInvalidItem) return false;
-        return true;
-    }
-
-    void clear() {
-        for (auto& s : slots) s = ItemSlot{};
-    }
 };
 
 inline std::int64_t inventory_count(const Inventory& inv, ItemId item,

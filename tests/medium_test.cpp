@@ -296,7 +296,7 @@ int seam_mass_run(gpu::VulkanDevice& dev, gpu::VoxelMirror& mirror,
                 ++poured;
             }
             // агрегаты рождения — как у этажа
-            medium_recount(w, ci, pg);
+            medium_store(medium_fields(w), ci, medium_digest_page(pg));
             seeds.push_back(ci);
         }
     medium.clear_live();

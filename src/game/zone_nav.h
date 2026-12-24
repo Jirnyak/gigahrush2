@@ -31,9 +31,7 @@ struct ZonePartition {
 
 // Индекс зоны с нуля (RoomId − 1): ноль RoomId занят kNoRoom
 struct ZoneGraph {
-    // Z
     std::uint32_t zones = 0;
-    // Z + 1, offset[0] == 0
     std::vector<std::uint32_t> offset;
     // offset[Z] элементов, RoomId как есть
     std::vector<RoomId> nbr;
@@ -46,7 +44,6 @@ struct ZoneGraph {
                offset[zones] <= nbr.size();
     }
 
-    // Соседки зоны `z` (нулевой индекс) — непрерывный диапазон.
     const RoomId* begin(std::uint32_t z) const {
         return nbr.data() + offset[z];
     }
@@ -64,7 +61,6 @@ struct ZoneGraph {
 };
 
 struct ZoneDist {
-    // Z
     std::uint32_t zones = 0;
     // S (число связных секторов)
     std::uint32_t sectors = 0;
@@ -75,8 +71,6 @@ struct ZoneDist {
     std::vector<std::uint16_t> sectorOf;
     // Z: локальный индекс [0..Z_s-1]
     std::vector<std::uint16_t> localIdx;
-    // Z: вес пути внутри сектора до границы
-    std::vector<std::uint16_t> borderDist;
 
     // S: Z_s (число зон в секторе s)
     std::vector<std::uint16_t> sectorSize;
@@ -102,7 +96,6 @@ struct ZoneDist {
         return zones != 0 && sectors != 0 &&
                sectorOf.size() == zones &&
                localIdx.size() == zones &&
-               borderDist.size() == zones &&
                sectorSize.size() == sectors &&
                sectorDistId.size() == sectors &&
                intraOffset.size() == static_cast<std::size_t>(sectors) + 1u &&
@@ -125,37 +118,9 @@ struct ZoneDist {
         const std::size_t idx = static_cast<std::size_t>(dA) * distSectors + dB;
         return idx < sectorDist.size() ? sectorDist[idx] : kZoneUnreachable;
     }
-    std::uint16_t at(std::uint32_t from, std::uint32_t to) const {
-        if (from >= zones || to >= zones || sectorOf.size() != zones)
-            return kZoneUnreachable;
-        if (from == to) return 0u;
-        const std::uint16_t sA = sectorOf[from];
-        const std::uint16_t sB = sectorOf[to];
-        if (sA >= sectors || sB >= sectors) return kZoneUnreachable;
-        if (sA == sB) {
-            if (sA >= sectorSize.size() || sA >= intraOffset.size() ||
-                localIdx.size() != zones)
-                return kZoneUnreachable;
-            const std::uint32_t sz = sectorSize[sA];
-            const std::size_t idx =
-                static_cast<std::size_t>(intraOffset[sA]) +
-                static_cast<std::size_t>(localIdx[from]) * sz + localIdx[to];
-            return idx < intraDist.size() ? intraDist[idx] : kZoneUnreachable;
-        }
-        if (borderDist.size() != zones) return kZoneUnreachable;
-        const std::uint16_t sd = sector_dist(sA, sB);
-        if (sd == kZoneUnreachable) return kZoneUnreachable;
-        const std::uint32_t est = static_cast<std::uint32_t>(borderDist[from]) +
-                                  static_cast<std::uint32_t>(sd) +
-                                  static_cast<std::uint32_t>(borderDist[to]);
-        return est >= kZoneUnreachable
-                   ? static_cast<std::uint16_t>(kZoneUnreachable - 1u)
-                   : static_cast<std::uint16_t>(est);
-    }
     std::size_t bytes() const {
         return sectorOf.size() * sizeof(std::uint16_t) +
                localIdx.size() * sizeof(std::uint16_t) +
-               borderDist.size() * sizeof(std::uint16_t) +
                sectorSize.size() * sizeof(std::uint16_t) +
                sectorDistId.size() * sizeof(std::uint16_t) +
                intraOffset.size() * sizeof(std::uint32_t) +

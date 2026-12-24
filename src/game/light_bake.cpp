@@ -419,9 +419,6 @@ std::vector<BakedLight> bake_material_lights(const World& world,
     std::vector<std::uint32_t> compMinId(comps.size(), 0u);
     std::vector<std::uint8_t> compInherited(comps.size(), 0u);
 
-    const bool oldSorted = std::is_sorted(
-        c.atomOwner.begin(), c.atomOwner.end(),
-        [](const auto& a, const auto& b) { return a.first < b.first; });
     std::size_t ni = 0u;
     for (const auto& [atom, oldId] : c.atomOwner) {
         if (oldId < claimCap) {
@@ -430,24 +427,9 @@ std::vector<BakedLight> bake_material_lights(const World& world,
                              oldId) != overflowClaimed.end()) {
             continue;
         }
-        std::uint32_t compIdx = 0u;
-        bool matched = false;
-        if (oldSorted) {
-            while (ni < newAtoms.size() && newAtoms[ni].first < atom) ++ni;
-            if (ni < newAtoms.size() && newAtoms[ni].first == atom) {
-                compIdx = newAtoms[ni].second;
-                matched = true;
-            }
-        } else {
-            const auto it = std::lower_bound(
-                newAtoms.begin(), newAtoms.end(),
-                std::pair<std::uint32_t, std::uint32_t>{atom, 0u});
-            if (it != newAtoms.end() && it->first == atom) {
-                compIdx = it->second;
-                matched = true;
-            }
-        }
-        if (!matched) continue;
+        while (ni < newAtoms.size() && newAtoms[ni].first < atom) ++ni;
+        if (ni >= newAtoms.size() || newAtoms[ni].first != atom) continue;
+        const std::uint32_t compIdx = newAtoms[ni].second;
         if (oldId < claimCap) oldClaimed[oldId] = 1u;
         else overflowClaimed.push_back(oldId);
         if (compInherited[compIdx] == 0u || oldId < compMinId[compIdx]) {

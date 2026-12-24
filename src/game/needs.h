@@ -78,21 +78,6 @@ inline constexpr float kResidentPhaseMaxSec =
 static_assert(kStartWaterLo - kWaterDrainPerSec * kResidentPhaseMaxSec > 0.0f,
               "a resident must never be born already dehydrating");
 
-enum NeedBit : std::uint8_t {
-    NeedFood  = 1u << 0,
-    NeedWater = 1u << 1,
-    NeedSleep = 1u << 2,
-    NeedPee   = 1u << 3,
-    NeedPoo   = 1u << 4,
-};
-
-struct NeedsTick {
-    // субвокселей мочи невольного слива этим шагом — у ЛЮБОГО тела
-    std::uint32_t puddles = 0;
-    std::uint32_t bodies = 0;
-    std::uint32_t crowdKilled = 0;
-};
-
 // Плавный взгляд на целые бары ([npcs.md]): Needs хранит u16-фикспоинт 0..65535 (65535 = 100% = kNeedMax);
 // арифметика тиков живёт в этих шести float, обратно — через pack с клампом и квантованием.
 struct NeedsFloat {
@@ -126,8 +111,8 @@ void needs_advance(Needs& n, float dt, const NeedsFlow& flow,
 
 float needs_speed_scale(const Needs& n);
 
-int relief_urine(World& w, const vec3& pos, int count,
-                 std::vector<std::uint32_t>& cells);
+void relief_urine(World& w, const vec3& pos, int count,
+                  std::vector<std::uint32_t>& cells);
 
 inline constexpr int kReliefUrineAtoms = 4;
 
@@ -136,8 +121,6 @@ bool effect_land_needs(Registry& reg, NpcPool& pool, Entity e, NpcId id,
                        std::int16_t* hpDeltaOut = nullptr, EffectPart part = {});
 
 struct SatisfyResult {
-    // очков легло на бар (или снято с давлений)
-    float gained = 0.0f;
     float relievedPee = 0.0f;
     // очков источника ушло: давления облегчения идут разом, поэтому большее из двух, а не сумма
     float span = 0.0f;

@@ -13,14 +13,11 @@ namespace giga {
 
 class InputState {
 public:
-    // Владеет SDL_Gamepad* — отсюда правило пяти: копия закрыта (две копии
-    // закрыли бы одно устройство дважды), перенос отдаёт владение.
+    // Владеет SDL_Gamepad*: копия закрыта — две копии закрыли бы одно устройство дважды
     InputState();
     ~InputState();
     InputState(const InputState&) = delete;
     InputState& operator=(const InputState&) = delete;
-    InputState(InputState&&) noexcept;
-    InputState& operator=(InputState&&) noexcept;
 
     void set_mouselook(bool on) {
         if (on && !mouselook_) warpGuard_ = true;
@@ -32,28 +29,21 @@ public:
     void set_sensitivity(float s) noexcept {
         if (s >= 0.0002f && s <= 0.02f) sensitivity_ = s;
     }
-    float sensitivity() const noexcept { return sensitivity_; }
 
     void set_invert_y(bool inv) noexcept { invertY_ = inv; }
-    bool invert_y() const noexcept { return invertY_; }
 
     void set_gamepad_look_speed(float s) noexcept {
         if (s >= 0.3f && s <= 8.0f) lookSpeed_ = s;
     }
-    float gamepad_look_speed() const noexcept { return lookSpeed_; }
 
     void set_gamepad_deadzone(float dz) noexcept {
         if (dz >= 0.02f && dz <= 0.45f) deadzone_ = dz;
     }
-    float gamepad_deadzone() const noexcept { return deadzone_; }
 
     void set_pinned(bool on) {
         pinned_ = on;
         if (on) clear_transient_();
     }
-    bool pinned() const { return pinned_; }
-
-    bool gamepad_connected() const { return gamepad_ != nullptr; }
 
     bool hand_left_held() const {
         return mouselook_ && !pinned_ &&
@@ -92,7 +82,6 @@ private:
     void clear_transient_() {
         mouseDx_ = 0.0;
         mouseDy_ = 0.0;
-        jumpEdge_ = false;
         jumpBufferSec_ = 0.0f;
         keyTapMask_ = 0u;
         handLeftPending_ = false;
@@ -111,7 +100,6 @@ private:
     double mouseDy_ = 0.0;
     float sensitivity_ = 0.0025f;
     bool invertY_ = false;
-    bool jumpEdge_ = false;
     float jumpBufferSec_ = 0.0f;
     std::uint16_t keyTapMask_ = 0u;
     bool handLeftPending_ = false;

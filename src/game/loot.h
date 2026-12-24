@@ -24,12 +24,11 @@ struct LootPending {
 
 void loot_request(Registry& reg, Entity holder, std::uint32_t seed);
 
-bool loot_lock(Registry& reg, ItemInstances& inst, const World& world, LayerId layer,
+void loot_lock(Registry& reg, ItemInstances& inst, const World& world, LayerId layer,
                int floor, InteractId lock, std::uint32_t anomaly, Place near,
                std::uint32_t reach, std::uint32_t seed);
 
-std::uint32_t loot_direct(Registry& reg, NpcPool& pool, LayerId layer,
-                          const FloorRow& row);
+void loot_direct(Registry& reg, NpcPool& pool, LayerId layer, const FloorRow& row);
 
 Entity spawn_pickup(Registry& reg, LayerId layer, const BodyState& at, ItemId id,
                     std::uint16_t count = 1, std::uint16_t charge = kChargeNew,

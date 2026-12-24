@@ -13,8 +13,6 @@ namespace giga {
 namespace audio { struct AudioConfig; }
 
 inline constexpr int kTexQualityAuto = 0;
-inline constexpr int kTexQualityHigh = 1;
-inline constexpr int kTexQualityMedium = 2;
 inline constexpr int kTexQualityLow = 3;
 
 inline constexpr int clamp_tex_quality(int v) noexcept {
@@ -43,7 +41,6 @@ struct UiConfig {
     float crtVignette = crt::CrtConfigLimits::kVignetteDef;
     float volMaster = 0.8f;
     float volSfx = 1.0f;
-    float volAmbient = 0.6f;
     bool hasCrt = false;
     bool hasVr = false;
     bool hasIpd = false;
@@ -52,7 +49,6 @@ struct UiConfig {
     bool hasTexQuality = false;
     bool hasVolMaster = false;
     bool hasVolSfx = false;
-    bool hasVolAmbient = false;
 
     // Расширенные ПК/Deck/Доступность/Шейдер настройки (дефолты обратно совместимы с main.cpp)
     float mouseSensitivity = 0.0025f;
@@ -98,9 +94,8 @@ struct SettingsRequest {
     bool texQualityChanged = false;
 };
 
-bool ui_cfg_load(const char* uiCfgPath, UiConfig& out, bool applyHud = true);
+bool ui_cfg_load(const char* uiCfgPath, UiConfig& out);
 bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg);
-int settings_read_tex_mip_skip(const char* uiCfgPath);
 
 SettingsRequest settings_ui_draw(SettingsCtx& ctx);
 

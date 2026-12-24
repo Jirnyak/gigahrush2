@@ -57,15 +57,10 @@ ItemId equipped_item(const Inventory& inv, const Equipped& eq, EquipSlot slot) {
     return idx >= 0 ? inv.slots[idx].item : kInvalidItem;
 }
 
-bool equip_forget_stale(const Inventory& inv, Equipped& eq) {
-    bool forgot = false;
-    for (std::size_t r = 0; r < kEquipSlotCount; ++r) {
-        if (eq.at[r] != kEquipNone && equipped_index(inv, eq, slot_of_row(r)) < 0) {
+void equip_forget_stale(const Inventory& inv, Equipped& eq) {
+    for (std::size_t r = 0; r < kEquipSlotCount; ++r)
+        if (eq.at[r] != kEquipNone && equipped_index(inv, eq, slot_of_row(r)) < 0)
             eq.at[r] = kEquipNone;
-            forgot = true;
-        }
-    }
-    return forgot;
 }
 
 }

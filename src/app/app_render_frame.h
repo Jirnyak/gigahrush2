@@ -43,14 +43,6 @@ struct AppProfState;
 class LightBridgeState;
 class ParticleBridgeState;
 
-struct RenderStyleParams {
-    float scanlineAmp = 1.0f;
-    float aberrationAmp = 1.0f;
-    float vignetteAmp = 1.0f;
-    float gammaLift = 1.0f;
-    bool safeNoFlicker = false;
-};
-
 struct ShotCaptureState {
     gpu::Capture cap{};
     int framesSeen = 0;
@@ -112,7 +104,6 @@ struct RenderFrameCtx {
     int currentFloor = 0;
     std::uint64_t simTick = 0;
     float frameDt = 0.0f;
-    double perfFreq = 1.0;
 
     const CameraSeat& camera;
     const CameraMatrices& camMat;
@@ -130,9 +121,6 @@ struct RenderFrameCtx {
     bool& clothClockReset;
     int& texMipSkipState;
     std::uint64_t& mediumSubstepsDone;
-    std::uint32_t& bodiesCollected;
-    float& cubeMs;
-    float& bodyMs;
 
     std::vector<vec3>& dripEmitters;
     std::vector<game::DetachedPiece>& antourageFalling;
@@ -143,7 +131,6 @@ struct RenderFrameCtx {
 
     void* cbUser = nullptr;
     void (*syncSeam)(void*, LayerId, bool) = nullptr;
-    RenderStyleParams style{};
 };
 
 void render_frame_prep_physics(RenderFrameState& st, RenderFrameCtx& ctx);
@@ -156,9 +143,7 @@ bool render_frame_present_and_shot(RenderFrameState& st, ShotCaptureState& shot,
 void shot_handle_early_player_death(ShotCaptureState& shot,
                                     const char* shotPath, int& shotFrames,
                                     std::uint64_t simTick, int currentFloor,
-                                    Registry& reg,
-                                    const LevelStack& stack,
-                                    LayerId activeLayer, SDL_Window* window,
+                                    Registry& reg, SDL_Window* window,
                                     const CameraSeat& camera, CameraMatrices& lastCamMat);
 
 void shot_verify_on_exit(ShotCaptureState& shot, const char* shotPath,

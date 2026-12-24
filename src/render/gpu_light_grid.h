@@ -38,16 +38,12 @@ static constexpr float kTombstoneIntensity = 0.001f;
 struct alignas(16) GpuPointLightHeader {
     uint32_t pointLightCount = 0;
     uint32_t cellOverflow = 0;
-    uint32_t reserved1 = 0;
-    uint32_t shadowRayOverride = 0;
 };
 static_assert(sizeof(GpuPointLightHeader) == 16 && alignof(GpuPointLightHeader) == 16 &&
               std::is_trivially_copyable_v<GpuPointLightHeader>,
               "GpuPointLightHeader std430 layout must be 16 bytes");
 static_assert(offsetof(GpuPointLightHeader, pointLightCount) == 0 &&
-              offsetof(GpuPointLightHeader, cellOverflow) == 4 &&
-              offsetof(GpuPointLightHeader, reserved1) == 8 &&
-              offsetof(GpuPointLightHeader, shadowRayOverride) == 12,
+              offsetof(GpuPointLightHeader, cellOverflow) == 4,
               "GpuPointLightHeader offsets must match PointLightBuffer");
 
 // Matches PointLight in shaders/light_grid.comp and shaders/volumetric_fog.glsl (std430)
@@ -90,7 +86,6 @@ static constexpr uint32_t kDynBucketCount =
     kDynBucketDim * kDynBucketDim * kDynBucketDim;
 // 16 слов: счётчик + 15 id
 static constexpr uint32_t kDynBucketSlots = 15;
-static constexpr uint32_t kDynBucketFallback = 0xFFFFFFFFu;
 
 struct alignas(16) GridPush {
     // xyz = min-угол сетки в мире, w = размер клетки x/z (4.0 м)
@@ -133,8 +128,6 @@ public:
 
     void set_static_table(const GpuPointLight* base, uint32_t n) noexcept;
     void set_static_intensity(uint32_t slot, float intensity) noexcept;
-    float staged_intensity(uint32_t slot) const noexcept;
-    uint32_t static_count() const noexcept { return staticCount_; }
 
     void upload_baked_grid(const uint32_t* cells, std::size_t words,
                            uint32_t bakedGen) noexcept;
@@ -152,22 +145,6 @@ public:
     VkDescriptorSetLayout descriptor_set_layout() const noexcept { return descriptorSetLayout_; }
     VkDescriptorSet descriptor_set() const noexcept { return descriptorSet_; }
     bool ready() const noexcept { return computePipeline_ != VK_NULL_HANDLE; }
-
-    uint32_t active_light_count() const noexcept {
-        return staticCount_ + dynamicCount_;
-    }
-    uint32_t overflow_dropped() const noexcept { return overflowDropped_; }
-    // Клетки, перелившиеся В ПРОШЛОМ снятом кадре (атомарный счёт в
-    // light_grid.comp, читается из заголовка светобуфера кадром позже).
-    uint32_t cell_overflow() const noexcept { return cellOverflow_; }
-    uint32_t cell_overflow_peak() const noexcept { return cellOverflowPeak_; }
-    uint32_t overflow_frames() const noexcept { return overflowFrames_; }
-    // Пик числа динамических ламп в одном бакете (метрика "перелива кластера",
-    // растёт с kDynBucketSlots = 15 при густых скоплениях эмиттеров)
-    uint32_t dyn_bucket_peak_occupancy() const noexcept { return dynBucketPeak_; }
-    // Кадры, когда dispatch light_grid.comp пропущен по битовой маске живости:
-    // счётчик полезен для [gpu-shot] — лишний dispatch виден как отставание skips
-    uint32_t dispatches_skipped() const noexcept { return dispatchesSkipped_; }
 
 private:
     bool create_buffers() noexcept;
@@ -214,13 +191,9 @@ private:
     uint32_t dynamicCount_ = 0;
     uint32_t lastUploadedStatic_ = 0;
     uint32_t lastUploadedDynamic_ = 0;
-    uint32_t lastRayOverride_ = UINT32_MAX;
-    uint32_t overflowDropped_ = 0;
     uint32_t cellOverflow_ = 0;
     uint32_t cellOverflowPeak_ = 0;
     uint32_t overflowFrames_ = 0;
-    uint32_t dispatchesSkipped_ = 0;
-    uint32_t dynBucketPeak_ = 0;
     uint32_t bakedGen_ = 0;
     bool bakedUploadPending_ = false;
     bool staticTableDirty_ = true;

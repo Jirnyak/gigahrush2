@@ -24,10 +24,9 @@
 
 namespace giga::game {
 
-std::uint32_t gait_step(Registry& reg, const LevelStack& stack, LayerId layer,
-                        float dt) {
-    std::uint32_t walked = 0;
-    if (!stack.valid(layer) || dt <= 0.0f) return walked;
+void gait_step(Registry& reg, const LevelStack& stack, LayerId layer,
+               float dt) {
+    if (!stack.valid(layer) || dt <= 0.0f) return;
     const GravityFrame gf = steer_frame_of(&stack.layer(layer).gravity());
     (void)reg.storage<Gait>();
     auto view = reg.view<const BodyPlan, const Transform, const Velocity,
@@ -44,9 +43,7 @@ std::uint32_t gait_step(Registry& reg, const LevelStack& stack, LayerId layer,
         Gait& g = reg.get_or_emplace<Gait>(e);
         g.metres += speed * dt;
         g.mps = speed;
-        ++walked;
     }
-    return walked;
 }
 
 namespace {
@@ -142,8 +139,7 @@ void pose_input(const Registry& reg, const NpcPool& pool, const GravityFrame& gf
 
 
 void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entity e,
-               const Transform& tr, FormId form, const vec3& half, std::uint64_t tick,
-               BodyPoseTick& out) {
+               const Transform& tr, FormId form, const vec3& half, std::uint64_t tick) {
     PoseInput in;
     pose_input(reg, pool, gf, e, form, half, tick, in);
     const ItemId* held = in.held;
@@ -177,8 +173,6 @@ void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entit
         p.matId = kFormSegs[def.first + i].matId;
         p.held = 0;
     }
-    ++out.posed;
-    out.parts += n;
     for (std::size_t r = 0; r < kPersonSlots; ++r) {
         if (held[r] == kInvalidItem || !prop_valid(item_def(held[r]).prop)) continue;
         if (bp.count >= kMaxBodyParts) break;
@@ -195,7 +189,6 @@ void pose_body(Registry& reg, const NpcPool& pool, const GravityFrame& gf, Entit
         p.layer = prop_layer(d);
         p.matId = d.matId;
         p.held = 1;
-        ++out.things;
     }
 }
 
@@ -314,10 +307,9 @@ void pose_drive_step(Registry& reg, const NpcPool& pool, const LevelStack& stack
     }
 }
 
-BodyPoseTick body_parts_step(Registry& reg, const NpcPool& pool, const LevelStack& stack,
-                             LayerId layer, std::uint64_t tick) {
-    BodyPoseTick out;
-    if (!stack.valid(layer)) return out;
+void body_parts_step(Registry& reg, const NpcPool& pool, const LevelStack& stack,
+                     LayerId layer, std::uint64_t tick) {
+    if (!stack.valid(layer)) return;
     const GravityFrame gf = steer_frame_of(&stack.layer(layer).gravity());
     // Хранилище существует до обхода: первое тело рождает BodyParts внутри цикла.
     (void)reg.storage<BodyParts>();
@@ -326,15 +318,13 @@ BodyPoseTick body_parts_step(Registry& reg, const NpcPool& pool, const LevelStac
         const Transform& tr = view.get<const Transform>(e);
         if (tr.layer != layer || reg.all_of<Corpse>(e)) continue;
         pose_body(reg, pool, gf, e, tr, view.get<const BodyPlan>(e).form,
-                  view.get<const AABB>(e).half, tick, out);
+                  view.get<const AABB>(e).half, tick);
     }
-    return out;
 }
 
-BodyPoseTick body_carriers_step(Registry& reg, const NpcPool& pool, const LevelStack& stack,
-                                LayerId layer, std::uint64_t tick) {
-    BodyPoseTick out;
-    if (!stack.valid(layer)) return out;
+void body_carriers_step(Registry& reg, const NpcPool& pool, const LevelStack& stack,
+                        LayerId layer, std::uint64_t tick) {
+    if (!stack.valid(layer)) return;
     const GravityFrame gf = steer_frame_of(&stack.layer(layer).gravity());
     (void)reg.storage<BodyParts>();
     auto view = reg.view<const AnchorLoad, const BodyPlan, const Transform, const AABB>();
@@ -344,9 +334,8 @@ BodyPoseTick body_carriers_step(Registry& reg, const NpcPool& pool, const LevelS
             reg.all_of<Corpse>(e))
             continue;
         pose_body(reg, pool, gf, e, tr, view.get<const BodyPlan>(e).form,
-                  view.get<const AABB>(e).half, tick, out);
+                  view.get<const AABB>(e).half, tick);
     }
-    return out;
 }
 
 }

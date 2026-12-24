@@ -2,11 +2,8 @@
 
 #include "core/rng.h"
 #include "game/body_sheet.h"
-#include "game/combat.h"
 #include "game/effect.h"
-#include "game/embody.h"
 #include "game/event_bus.h"
-#include "game/loot.h"
 #include "game/npc_pool.h"
 #include "game/rpg.h"
 

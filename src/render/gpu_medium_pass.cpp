@@ -4,7 +4,6 @@
 #include <chrono>
 #include <cinttypes>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -112,11 +111,8 @@ constexpr std::uint32_t kModePackHeader = 5;
 constexpr std::uint32_t kModeGate = 6;
 // счёт гейта -> 2D indirect
 constexpr std::uint32_t kModeFinalize = 7;
-// Ход I: 4 Б фронтир заполняет uPagePool
 constexpr std::uint32_t kModeFill = 8;
-// Ход D: атомарный патч uOcc от CPU dirty
 constexpr std::uint32_t kModeOccPatch = 9;
-// Ход D: точная OR-сводка 16³ бриков
 constexpr std::uint32_t kModeOccSummary = 10;
 constexpr std::uint32_t kModePackScan = 11;
 constexpr std::uint32_t kModePackArgs = 12;
@@ -283,13 +279,6 @@ bool GpuMediumPass::init(VulkanDevice* dev, const char* shaderDir,
     if (!dev || dev->device == VK_NULL_HANDLE) return false;
     dev_ = dev;
     mirror_ = &mirror;
-    mirrorMasks_ = mirror.masks_buffer();
-    if (const char* e = std::getenv("GIGA_MEDIUM_BUDGET"))
-        budget_ = static_cast<std::uint32_t>(std::atol(e));
-    if (const char* dbgEnv = std::getenv("GIGA_SEAM_DBG"))
-        seamDbgCell_ = static_cast<std::uint32_t>(std::atoi(dbgEnv));
-    else
-        seamDbgCell_ = 0xFFFFFFFFu;
     if (!create_buffers() || !create_descriptors(mirror) ||
         !create_pipeline(shaderDir)) {
         destroy();
@@ -343,7 +332,6 @@ void GpuMediumPass::destroy() noexcept {
     pool_ = VK_NULL_HANDLE;
     setLayout_ = VK_NULL_HANDLE;
     for (auto& s : sets_) s = VK_NULL_HANDLE;
-    mirrorMasks_ = VK_NULL_HANDLE;
     mirror_ = nullptr;
     dev_ = nullptr;
 }
@@ -760,11 +748,7 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
         return;
     }
     listTotal_ = list[4];
-    // активные биты (зомби-класс мёртв инкр. 2)
-    activeTotal_ = list[9];
     lastCount_ = list[4];
-    lastQuanta_ = list[1];
-    wakeCapHit_ = list[5] != 0;
     const std::uint32_t owe = list[kHdrSeamOwe];
     lastOwe_ = owe;
     const std::uint32_t frozenNow = list[kHdrFrozen];
@@ -776,10 +760,6 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
         std::fprintf(stderr,
                      "[medium] rb window: %u live > %u slots\n", list[4],
                      kRbSlotCap);
-    }
-    if (wakeCapHit_ && !wakeCapWarned_) {
-        wakeCapWarned_ = true;
-        std::fprintf(stderr, "[medium] WAKE CAP HIT: список полон\n");
     }
 
     SubField<CellType>* f =
@@ -795,21 +775,13 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
     applyLiveCis_.clear();
     applyLiveCis_.reserve(count);
     auto& liveCis = applyLiveCis_;
-    const std::uint32_t dbgCell = seamDbgCell_;
     const std::uint32_t carried = std::min(list[10], kRbSumCap);
     const std::uint32_t pagesCarried = std::min(list[kHdrPagesCarried], kRbSlotCap);
     const std::uint32_t* dir = list + kListDirOff;
     const std::uint32_t* dig = list + kListDigOff;
     const std::uint32_t* harmw = list + kListHarmOff;
     const std::uint32_t* pageAt = list + kListPageAtOff;
-    // Агрегаты клетки кладутся через поля, разрешённые ОДИН раз на применение
-    // (прежде — три поиска по имени на страницу, 5% цены шва).
     const MediumFields mf = medium_fields(world);
-    applyWindow_ = count;
-    applyCarried_ = carried;
-    ++applySeq_;
-    applyCmpOnly_ = applyCopied_ = applyLazy_ = applySkipFresh_ = 0;
-    const auto applyLoopT0 = std::chrono::steady_clock::now();
     for (std::uint32_t i = 0; i < count; ++i) {
         const std::uint32_t word = list[kListHeader + i];
         const std::uint32_t ci = word & 0x7FFFFFFFu;
@@ -817,43 +789,18 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
         liveCis.push_back(ci);
         if ((word & 0x80000000u) == 0u) continue;
         if (mirror.write_pending(ci) ||
-            rec.flushCount <= mirror.upload_gen(ci)) {
-            ++applySkipFresh_;
+            rec.flushCount <= mirror.upload_gen(ci))
             continue;
-        }
         if (!f->paged(ci)) {
             matter_page(world.grid(), world.get_or_create_sub_material(), ci);
             lazyDirty_.push_back(ci);
-            ++applyLazy_;
         }
     }
     auto apply_payload = [&](std::uint32_t ci, const std::uint8_t* np,
                              const std::uint8_t* nm, std::uint32_t digest,
                              std::uint32_t harm, std::uint32_t flushCount) {
         if (ci >= kMacroCells) return;
-        if (ci == dbgCell) {
-            const auto* rpg = reinterpret_cast<const std::uint16_t*>(np);
-            int packSolid = -1;
-            if (rpg) {
-                packSolid = 0;
-                for (int b2 = 0; b2 < static_cast<int>(kSubVoxels); ++b2)
-                    if (rpg[b2] != 0) ++packSolid;
-            }
-            int cpuSolid = 0;
-            if (const CellType* cpg = f->page(ci))
-                for (int b2 = 0; b2 < static_cast<int>(kSubVoxels); ++b2)
-                    if (cpg[b2] != 0) ++cpuSolid;
-            std::fprintf(stderr,
-                         "[seam-dbg] payload recFlush %u upload %u "
-                         "mark-pend %d packAtoms %d cpuAtoms %d\n",
-                         flushCount, mirror.upload_gen(ci),
-                         mirror.write_pending(ci) ? 1 : 0, packSolid,
-                         cpuSolid);
-        }
-        if (mirror.write_pending(ci) || flushCount <= mirror.upload_gen(ci)) {
-            ++applySkipFresh_;
-            return;
-        }
+        if (mirror.write_pending(ci) || flushCount <= mirror.upload_gen(ci)) return;
         CellType* pg = f->page(ci);
         if (!pg) return;
         MediumDigest d;
@@ -896,12 +843,8 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
         }
         const bool pageSame = firstDiff == kPageWords64;
         if (f->remote(ci)) mirror.remote_end(*f, ci);
-        if (pageSame && maskSame) {
-            ++applyCmpOnly_;
-            return;
-        }
+        if (pageSame && maskSame) return;
         if (!pageSame) {
-            ++applyCopied_;
             const std::size_t offBytes = firstDiff * 8u;
             std::memcpy(pgBytes + offBytes, np + offBytes,
                         kPageBytesBack - offBytes);
@@ -926,8 +869,6 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
         for (std::uint32_t j = 0; j < carried; ++j)
             snapPageAt_.push_back(pageAt[j] < pagesCarried ? pagesBefore + pageAt[j]
                                                            : pageAt[j]);
-        // Копия без обнуления: resize заполнял нулями то, что тут же
-        // перезаписывала копия (профиль этажа 4: 2% цены шва).
         snapPages_.insert(snapPages_.end(), src,
                           src + static_cast<std::size_t>(pagesCarried) * kPageBytesBack);
         snapMasks_.insert(snapMasks_.end(), msrc,
@@ -970,15 +911,8 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
                           dig[j], harmw[j], rec.flushCount);
         }
     }
-    applyLoopMs_ = std::chrono::duration<float, std::milli>(
-                       std::chrono::steady_clock::now() - applyLoopT0)
-                       .count();
-    const auto applyFrontT0 = std::chrono::steady_clock::now();
     if (!liveCis.empty())
         open_frontier(world, mirror, liveCis.data(), liveCis.size());
-    applyFrontierMs_ = std::chrono::duration<float, std::milli>(
-                           std::chrono::steady_clock::now() - applyFrontT0)
-                           .count();
     for (std::uint8_t& h : holdGrid_)
         if (h > 0u) --h;
     if (!liveCis.empty()) {
@@ -989,54 +923,6 @@ void GpuMediumPass::apply_region(std::uint32_t region, World& world,
         std::uint64_t stamped[kHoldGridCells / 64]{};
         for (std::uint32_t ci : liveCis)
             stamp_hold_block_27(holdGrid_.data(), stamped, ci, ttl);
-    }
-    if (!liveCis.empty() && (++stuckScans_ % 32u) == 0u) {
-        const int depthAxis = lastDown_.x != 0   ? 0
-                              : lastDown_.y != 0 ? 1
-                                                 : 2;
-        const int crossA = (depthAxis + 1) % 3;
-        const int crossB = (depthAxis + 2) % 3;
-        const bool deeperIsLess =
-            (depthAxis == 0 ? lastDown_.x : depthAxis == 1 ? lastDown_.y
-                                                           : lastDown_.z) < 0;
-        auto coord_of = [](std::uint32_t ci, int axis) -> std::uint32_t {
-            const std::uint32_t d = kMacroDim;
-            return axis == 0 ? ci % d : axis == 1 ? (ci / d) % d : ci / (d * d);
-        };
-        auto& edge = colScanEdge_;
-        auto& seen = colScanSeen_;
-        std::fill(edge.begin(), edge.end(), std::uint8_t{0});
-        std::fill(seen.begin(), seen.end(), std::uint8_t{0});
-        for (std::uint32_t ci : liveCis) {
-            const std::uint32_t key =
-                coord_of(ci, crossA) + coord_of(ci, crossB) * kMacroDim;
-            const auto d = static_cast<std::uint8_t>(coord_of(ci, depthAxis));
-            if (!seen[key]) { seen[key] = 1; edge[key] = d; continue; }
-            if (deeperIsLess ? (d < edge[key]) : (d > edge[key])) edge[key] = d;
-        }
-        constexpr std::uint8_t kStuckScans = 8;
-        for (std::uint32_t key = 0; key < kMacroDim * kMacroDim; ++key) {
-            if (!seen[key]) { colStill_[key] = 0; continue; }
-            if (edge[key] == colEdge_[key]) {
-                if (colStill_[key] < 255) ++colStill_[key];
-            } else {
-                colEdge_[key] = edge[key];
-                colStill_[key] = 0;
-                continue;
-            }
-            if (colStill_[key] == kStuckScans) {
-                static const char kAxisName[3] = {'x', 'y', 'z'};
-                std::fprintf(
-                    stderr,
-                    "[medium-stuck] колонна %c=%u %c=%u ЖИВА и НЕ ДВИЖЕТСЯ "
-                    "%u замеров: край %c=%u | живых в окне %zu, активных %u, "
-                    "бюджет %u\n",
-                    kAxisName[crossA], key % kMacroDim, kAxisName[crossB],
-                    key / kMacroDim, static_cast<std::uint32_t>(kStuckScans),
-                    kAxisName[depthAxis], static_cast<std::uint32_t>(edge[key]),
-                    liveCis.size(), activeTotal_, budget_);
-            }
-        }
     }
     if (!lazyDirty_.empty()) {
         mirror.mark_dirty(lazyDirty_.data(), lazyDirty_.size());
@@ -1152,7 +1038,7 @@ void GpuMediumPass::record_substeps(VkCommandBuffer cmd, std::uint32_t n,
     lastDown_ = downStep;
     substepsPending_ += n;
     push.downStep = ivec4{downStep.x, downStep.y, downStep.z,
-                          static_cast<std::int32_t>(budget_)};
+                          static_cast<std::int32_t>(kBudgetDefault)};
     auto dispatch_mode = [&](std::uint32_t mode, std::uint32_t sel,
                              std::uint32_t region, std::uint32_t groups) {
         push.params[0] = static_cast<std::uint32_t>(substepBase);

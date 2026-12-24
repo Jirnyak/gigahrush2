@@ -991,8 +991,7 @@ void PropPass::rebuild_dynamic_bounds() {
 
 void PropPass::cut_set(MeshSet set,
                        const std::array<std::vector<PropInstance>, kMeshCount>& lists,
-                       uint32_t regionBase,
-                       uint32_t& truncOut) {
+                       uint32_t regionBase) {
     const uint32_t cap = mesh_set_cap(set);
     const int setIdx = static_cast<int>(set);
     uint32_t activeN = 0u;
@@ -1006,8 +1005,6 @@ void PropPass::cut_set(MeshSet set,
         if (base > cap) base = cap;
         const uint32_t avail = cap - base;
         if (n > avail) {
-            const uint32_t dropped = n - avail;
-            truncOut += dropped;
             if (!rangeTruncWarned_) {
                 rangeTruncWarned_ = true;
                 std::fprintf(stderr,
@@ -1044,13 +1041,10 @@ void PropPass::compute_ranges() {
                      kMaxBodies);
     }
     if (staticRangesGen_ != staticGen_) {
-        staticRangeTruncated_ = 0u;
-        cut_set(MeshSet::Static, cpuInst_, 0u, staticRangeTruncated_);
+        cut_set(MeshSet::Static, cpuInst_, 0u);
         staticRangesGen_ = staticGen_;
     }
-    dynRangeTruncated_ = 0u;
-    cut_set(MeshSet::Dynamic, dynInst_, kRootPropInstances, dynRangeTruncated_);
-    rangeTruncated_ = staticRangeTruncated_ + dynRangeTruncated_;
+    cut_set(MeshSet::Dynamic, dynInst_, kRootPropInstances);
 }
 
 void PropPass::upload_instances(uint32_t frameIndex) {
@@ -1099,7 +1093,6 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
     if (!pipeline_ || !catalog_.valid() || frameIndex >= kMaxFramesInFlight) return;
     const std::uint32_t skip = raster_skip_mask();
     if ((skip & kSkipCull) != 0u) {
-        if (set == MeshSet::Static) lastDrawCount_ = 0u;
         return;
     }
 
@@ -1115,7 +1108,6 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
 
     const uint32_t activeN = activeRangeCount_[setIdx];
     if (activeN == 0u) {
-        if (set == MeshSet::Static) lastDrawCount_ = 0u;
         return;
     }
 
@@ -1143,13 +1135,10 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
         }
         CubePush p = push;
         p.camPos.w = static_cast<float>(skip);
-        p.fog.z = (set == MeshSet::Dynamic) ? 1.0f : 0.0f;
         vkCmdPushConstants(cmd, layout_,
                            VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                            0, sizeof(CubePush), &p);
     };
-
-    uint32_t drawn = 0;
 
     if (useGpuCulling_) {
         const CullQuery query = make_cull_query(push.viewProj, camPos, fogEnd, period, passThrough);
@@ -1178,7 +1167,6 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
             drawMeshes[drawMeshN++] = static_cast<uint16_t>(s);
         }
         if (drawMeshN == 0u) {
-            if (set == MeshSet::Static) lastDrawCount_ = 0u;
             return;
         }
         bind_pass_state();
@@ -1192,9 +1180,7 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
             const VkDeviceSize instOff = range_offset_bytes(r);
             vkCmdBindVertexBuffers(cmd, 1, 1, &instBuf, &instOff);
             vkCmdDrawIndexedIndirect(cmd, indirectCmdBufs_[r][frameIndex], 0, 1, sizeof(VkDrawIndexedIndirectCommand));
-            drawn += rangeCount_[r];
         }
-        if (set == MeshSet::Static) lastDrawCount_ = drawn;
         return;
     }
 
@@ -1279,9 +1265,7 @@ void PropPass::record(VkCommandBuffer cmd, uint32_t frameIndex,
         vkCmdDrawIndexed(cmd, catalog_.meshes[s].indexCount, count,
                          catalog_.meshes[s].firstIndex,
                          catalog_.meshes[s].vertexOffset, rangeBase_[r]);
-        drawn += count;
     }
-    if (set == MeshSet::Static) lastDrawCount_ = drawn;
 }
 
 }

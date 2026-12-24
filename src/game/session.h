@@ -11,7 +11,6 @@
 namespace giga::game {
 
 class EventBus;
-struct NoiseField;
 
 struct SessionStart {
     Entity session = entt::null;
@@ -29,17 +28,13 @@ enum class SessionActStatus : std::uint8_t {
 struct SessionActResult {
     SessionActStatus status = SessionActStatus::Rejected;
     std::uint8_t said = kProgramNoSaid;
-    std::uint8_t nextSeat = kNoSeat;
-    std::uint8_t winner = kNoSeat;
-    std::int32_t paid = 0;
 };
 
 SessionStart session_start(Registry& reg, NpcPool& pool, ProgramId program,
                            const Entity* bodies, std::uint8_t n, std::uint32_t seed);
 
 std::uint8_t session_move(Registry& reg, NpcPool& pool, EventBus* bus, std::uint64_t tick,
-                          Entity session, std::uint8_t seat, std::uint8_t move,
-                          NoiseField* noise = nullptr);
+                          Entity session, std::uint8_t seat, std::uint8_t move);
 
 std::uint8_t session_active_seat(const Registry& reg, Entity session);
 

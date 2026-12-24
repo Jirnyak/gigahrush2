@@ -102,16 +102,6 @@ public:
     void destroy();
     bool ready() const { return pipeline_ != VK_NULL_HANDLE; }
 
-    uint32_t last_draw_count() const { return lastDrawCount_; }
-    uint32_t instance_count(int s) const {
-        return (s >= 0 && s < kMeshCount) ? static_cast<uint32_t>(cpuInst_[s].size()) : 0u;
-    }
-    uint32_t total_instance_count() const { return totalInst_; }
-    uint32_t dynamic_count() const { return dynTotal_; }
-    uint32_t static_overflow_dropped() const { return overflowDropped_; }
-    uint32_t dynamic_overflow_dropped() const { return dynOverflowDropped_; }
-    uint32_t dynamic_overflow_peak() const { return dynOverflowPeak_; }
-    uint32_t range_truncated_count() const { return rangeTruncated_; }
     const PropMesh& mesh(int s) const { return catalog_.meshes[s]; }
 
     uint32_t     range_count(int r) const {
@@ -135,7 +125,6 @@ public:
                    : VK_NULL_HANDLE;
     }
     void set_use_gpu_culling(bool enable) { useGpuCulling_ = enable; }
-    bool use_gpu_culling() const { return useGpuCulling_; }
 
     static CullQuery make_cull_query(const mat4& viewProj, const vec3& camPos,
                                      float fogEnd, float torusPeriod,
@@ -156,18 +145,6 @@ public:
     void mark_range_culled_empty(uint32_t frameIndex, int range) noexcept {
         if (frameIndex < kMaxFramesInFlight && range >= 0 && range < kMeshRangeCount)
             rangeCulledEmpty_[frameIndex][static_cast<std::size_t>(range)] = 1u;
-    }
-
-    std::vector<vec3> get_prop_positions(PropShape shape) const {
-        std::vector<vec3> positions;
-        const int s = static_cast<int>(shape);
-        if (s < 0 || s >= kMeshCount) return positions;
-        const auto& insts = cpuInst_[static_cast<std::size_t>(s)];
-        positions.reserve(insts.size());
-        for (const auto& inst : insts) {
-            positions.push_back(inst.origin);
-        }
-        return positions;
     }
 
 private:
@@ -200,8 +177,7 @@ private:
     void compute_ranges();
     void cut_set(MeshSet set,
                  const std::array<std::vector<PropInstance>, kMeshCount>& lists,
-                 uint32_t regionBase,
-                 uint32_t& truncOut);
+                 uint32_t regionBase);
 
     VulkanDevice*    dev_ = nullptr;
     VkPipelineLayout layout_ = VK_NULL_HANDLE;
@@ -228,9 +204,6 @@ private:
     uint32_t dynOverflowDropped_ = 0;
     uint32_t dynOverflowPeak_ = 0;
     bool dynOverflowWarned_ = false;
-    uint32_t staticRangeTruncated_ = 0;
-    uint32_t dynRangeTruncated_ = 0;
-    uint32_t rangeTruncated_ = 0;
     bool rangeTruncWarned_ = false;
 
     std::array<uint32_t, kMeshRangeCount> rangeBase_{};
@@ -249,7 +222,6 @@ private:
     VkDeviceSize indirectCmdAllocBytes_ = 0;
     void* indirectCmdBase_ = nullptr;
 
-    uint32_t lastDrawCount_ = 0;
     bool useGpuCulling_ = false;
 };
 

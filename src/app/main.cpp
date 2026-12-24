@@ -3,33 +3,19 @@
 #ifdef __APPLE__
 #include <pthread/qos.h>
 #endif
-#include <bit>
-#include <SDL3/SDL_vulkan.h>
 
 #include <chrono>
-#include <future>
-#include <cmath>
-#include <climits>
 #include <cstdint>
-#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
 #include <memory>
 #include <string>
-#include <mutex>
-#include <unordered_map>
 #include <vector>
-
-#include <imgui.h>
-#include <imgui_impl_sdl3.h>
 
 #include "app/app_camera.h"
 #include "app/app_cli.h"
 #include "app/app_console_cmds.h"
 #include "app/app_floor_io.h"
-#include "app/app_floor_setup.h"
-#include "app/app_fmt.h"
 #include "app/app_light_bridge.h"
 #include "app/app_particle_bridge.h"
 #include "app/app_paths.h"
@@ -38,7 +24,6 @@
 #include "app/app_save_bridge.h"
 #include "app/app_ui_dispatch.h"
 #include "app/console.h"
-#include "app/console_ui.h"
 #include "app/cpuid_guard.h"
 #include "app/craft_ui.h"
 #include "app/crash_log.h"
@@ -47,38 +32,16 @@
 #include "app/settings_ui.h"
 #include "core/math.h"
 #include "game/mob_table.h"
-#include "game/item_instance.h"
-#include "game/item_need.h"
 #include "core/tick.h"
-#include "core/wrap.h"
 #include "ecs/components.h"
 #include "ecs/registry.h"
-#include "game/encumbrance.h"
 #include "game/door.h"
-#include "game/room.h"
-#include "game/settle.h"
-#include "game/room_supply.h"
 #include "game/serve.h"
-#include "game/serve_step.h"
-#include "game/sound_cue.h"
-#include "game/prop_verb.h"
-#include "game/prop_light.h"
-#include "game/guide.h"
-#include "game/guide_step.h"
 #include "game/focus.h"
-#include "game/embody.h"
-#include "game/embody_player.h"
-#include "game/impact.h"
-#include "game/xp.h"
-#include "game/elevator.h"
 #include "game/core.h"
 #include "game/fast_travel.h"
-#include "game/floor_gen.h"
 #include "game/floor_registry.h"
 #include "game/floor_stream.h"
-#include "game/mob_spawn.h"
-#include "game/needs.h"
-#include "game/needs_step.h"
 #include "game/trigger.h"
 #include "game/barter.h"
 #include "game/conversation.h"
@@ -86,52 +49,30 @@
 #include "game/economy.h"
 #include "game/craft.h"
 #include "game/condition.h"
-#include "game/container.h"
 #include "game/combat.h"
-#include "game/rpg.h"
 #include "game/save.h"
-#include "game/witness.h"
-#include "game/loot.h"
-#include "game/floor_crates.h"
-#include "game/ranged_pick.h"
-#include "game/weapon_table.h"
 #include "game/event_bus.h"
-#include "game/flicker.h"
-#include "game/equip_light.h"
 #include "game/light_bake.h"
-#include "game/interactor.h"
 #include "game/prop_system.h"
 #include "game/geom_writer.h"
-#include "game/body_pose.h"
-#include "game/body_pose_step.h"
-#include "game/look.h"
-#include "game/look_step.h"
 #include "game/perceive.h"
-#include "game/item_charge.h"
 #include "game/item_table.h"
-#include "game/session.h"
 #include "game/noise.h"
 #include "game/npc_pool.h"
 #include "input/input.h"
 #include "input/keybind.h"
-#include "render/body_instances.h"
 #include "render/material_textures.h"
-#include "render/material_table.h"
 #include "render/gpu_medium_pass.h"
-#include "world/material_props.h"
 #include "world/medium.h"
-#include "world/surface.h"
 #include "render/verlet_pass.h"
 #include "render/prop_pass.h"
 
 #include "render/gpu_timer.h"
 #include "render/gpu_light_grid.h"
-#include "core/table_guard.h"
 
 #include "render/gpu_cull_pass.h"
 #include "app/ui_shell.h"
 #include "audio/audio_system.h"
-#include "render/crt_style.h"
 #include "render/imgui_layer.h"
 #include "render/intro_ui.h"
 #include "render/conversation_ui.h"
@@ -142,13 +83,9 @@
 #include "render/vk_swapchain.h"
 #include "render/voxel_mirror.h"
 #include "render/raymarch_pass.h"
-#include "render/screenshot.h"
 #include "sim/camera.h"
-#include "sim/physics.h"
 #include "sim/presence.h"
-#include "sim/rigid.h"
 #include "world/destruct.h"
-#include "world/floor_awaken.h"
 #include "world/level_stack.h"
 #include "game/rebake.h"
 
@@ -171,15 +108,10 @@ constexpr int kWinH = 720;
 constexpr float kAoDirect = 0.65f;
 
 using giga::app::CarveTiming;
-using giga::app::FrameMark;
 using giga::app::carve_ms_since;
-using giga::app::soak_log;
-
 
 static giga::app::AppProfState g_prof;
 static CarveTiming& g_carveT = g_prof.carveT;
-static std::uint64_t& g_edgeHeld = g_prof.edgeHeld;
-static std::uint64_t& g_edgePrinted = g_prof.edgePrinted;
 
 using giga::app::read_bytes_file;
 using giga::app::slot_occupied;
@@ -221,7 +153,7 @@ int main(int argc, char** argv) {
     const float customPitch = cli.customPitch;
     const char* execScript = cli.execScript;
     std::uint64_t execResumeTick = 0;
-    bool showHud = cli.showHud;
+    bool showHud = false;
     const bool noCrt = cli.noCrt;
     bool vrMode = cli.vrMode;
     float vrIpd = cli.vrIpd;
@@ -343,7 +275,7 @@ int main(int argc, char** argv) {
 
     const std::string uiCfgPathEarly = giga::app::app_paths().ui_config_file();
     UiConfig uiCfg{};
-    const bool uiCfgLoaded = ui_cfg_load(uiCfgPathEarly.c_str(), uiCfg, true);
+    const bool uiCfgLoaded = ui_cfg_load(uiCfgPathEarly.c_str(), uiCfg);
     if (uiCfg.hasTexMipSkip) {
         char skipBuf[8];
         std::snprintf(skipBuf, sizeof skipBuf, "%d", uiCfg.texMipSkip);
@@ -500,14 +432,11 @@ int main(int argc, char** argv) {
     float simAccum = 0.0f;
     unsigned long long stuckDroppedTicks = 0;
     const double freq = static_cast<double>(SDL_GetPerformanceFrequency());
-    float cubeMs = 0.0f;
-    float bodyMs = 0.0f;
     game::WorldPassport& passport = core.tower.passport;
     if (cli.hasWorldSeed) passport.seed = cli.worldSeed;
     std::uint64_t& simTick = passport.tick;
     game::SaveState runState;
     HudNotes hudNotes;
-    game::NeedsTick& needs = core.floor.tally.needs;
     game::RunLedger& ledger = passport.ledger;
     bool saveWanted = false;
     bool loadWanted = false;
@@ -529,20 +458,10 @@ int main(int argc, char** argv) {
     CraftUiRequest pendingCraftReq{};
     using giga::app::BarterUiPending;
     BarterUiPending pendingBarter{};
-    int pendingRepairSlot = -1;
-    game::InteractId pendingRepairStation = game::kNoInteract;
     TellerUiRequest pendingTeller{};
     char deedNote[128] = {};
     std::uint64_t deedNoteAt = 0;
     Entity deedBody = entt::null;
-    game::ServeTick& serveTick = core.floor.tally.serve;
-    std::uint64_t voidPuddlesTotal = 0, reliefPuddlesTotal = 0;
-    std::uint64_t serveBeganTotal = 0, serveAppliedTotal = 0;
-    double serveReliefTotal = 0.0;
-    std::uint64_t serveByVerbTotal[game::kVerbCount] = {};
-    game::GuideTick& guideTick = core.floor.tally.guide;
-    std::uint64_t lastAimemLogTick = ~0ull;
-    std::uint32_t& crowdDead = core.floor.tally.crowdDead;
     game::CraftingState& crafting = core.tower.crafting;
     bool showConsole = false;
     bool consoleFocus = false;
@@ -586,7 +505,6 @@ int main(int argc, char** argv) {
         .floorIo = floorIo,
         .lightBridge = g_lightBridge,
         .particleBridge = particleBridge,
-        .prof = g_prof,
         .renderer = renderer,
         .hud = hud,
         .voxelMirror = voxelMirror,
@@ -623,7 +541,6 @@ int main(int argc, char** argv) {
         .camera = camera,
         .lastCamMat = lastCamMat,
         .kills = kills,
-        .crowdDead = crowdDead,
         .wireClockReset = wireClockReset,
         .clothClockReset = clothClockReset,
         .showConsole = showConsole,
@@ -642,7 +559,6 @@ int main(int argc, char** argv) {
         .useItemWanted = useItemWanted,
         .pendingCraftReq = pendingCraftReq,
         .pendingBarter = pendingBarter,
-        .pendingRepairSlot = pendingRepairSlot,
         .pendingTeller = pendingTeller,
         .throwWanted = throwWanted,
         .deeds = seatDeeds,
@@ -666,7 +582,7 @@ int main(int argc, char** argv) {
         (void)giga::app::slot_new_run(floorIo.saveSlot);
     giga::app::birth_world(saveCtx, passport.seed);
     fastTravel.unlock(startFloor);
-    giga::app::load_floor_initial(saveCtx, liftRide, startFloor, true);
+    giga::app::load_floor_initial(saveCtx, startFloor, true);
 
     if (player == entt::null) {
         report_fatal(window, "population seeding failed to embody a player");
@@ -795,7 +711,6 @@ int main(int argc, char** argv) {
         const audio::AudioConfig& ac = audioSys.mixer().config();
         out.volMaster = ac.masterGain;
         out.volSfx = ac.sfxGain;
-        out.volAmbient = ac.ambientGain;
         (void)ui_cfg_save(uiCfgPath.c_str(), out);
     };
     if (uiCfgLoaded) {
@@ -808,7 +723,6 @@ int main(int argc, char** argv) {
         renderer.vignettePower = uiCfg.crtVignette;
         if (uiCfg.hasVolMaster) audioSys.mixer().config().masterGain = uiCfg.volMaster;
         if (uiCfg.hasVolSfx) audioSys.mixer().config().sfxGain = uiCfg.volSfx;
-        if (uiCfg.hasVolAmbient) audioSys.mixer().config().ambientGain = uiCfg.volAmbient;
         if (fullscreenState && shotPath) {
             std::fprintf(stderr,
                          "[shot] fullscreen из gigahrush2.ui ОТКЛОНЁН — "
@@ -916,15 +830,12 @@ int main(int argc, char** argv) {
         .barterOffer = barterOffer,
         .pendingCraftReq = pendingCraftReq,
         .pendingBarter = pendingBarter,
-        .pendingRepairSlot = pendingRepairSlot,
-        .pendingRepairStation = pendingRepairStation,
         .pendingTeller = pendingTeller,
         .deedNote = deedNote,
         .deedNoteCap = sizeof deedNote,
         .deedNoteAt = deedNoteAt,
         .deedBody = deedBody};
 
-    std::uint32_t bodiesCollected = 0;
     std::uint64_t prevTicks = SDL_GetPerformanceCounter();
     while (running) {
         giga::app::crash_log_set_context(
@@ -1202,23 +1113,6 @@ int main(int argc, char** argv) {
                 simAccum -= kSimDt;
 
                 const std::uint64_t doneTick = simTick - 1;
-                if (lastAimemLogTick == ~0ull || doneTick - lastAimemLogTick >= 60ull) {
-                    lastAimemLogTick = doneTick;
-                    std::fprintf(stderr,
-                                 "[serve] STEP tick=%llu hold=%u began=%u "
-                                 "applied=%u bag=%u broke=%u "
-                                 "relief=%.1f | сон=%u еда=%u "
-                                 "питьё=%u сортир=%u\n",
-                                 static_cast<unsigned long long>(doneTick),
-                                 serveTick.holding, serveTick.began,
-                                 serveTick.applied,
-                                 serveTick.bag, serveTick.broke,
-                                 static_cast<double>(serveTick.reliefSum),
-                                 serveTick.byVerb[game::kVerbSleep],
-                                 serveTick.byVerb[game::kVerbEat],
-                                 serveTick.byVerb[game::kVerbDrink],
-                                 serveTick.byVerb[game::kVerbToilet]);
-                }
                 if (deedBody != entt::null &&
                     (!reg.valid(deedBody) || deedBody != player))
                     deedBody = entt::null;
@@ -1241,16 +1135,6 @@ int main(int argc, char** argv) {
                 if (deedBody == entt::null && reg.valid(player) &&
                     game::serve_holding(reg, player, doneTick) < game::kVerbCount)
                     deedBody = player;
-                g_edgeHeld += guideTick.edge;
-                if (doneTick % 250u == 0u && g_edgeHeld != g_edgePrinted) {
-                    g_edgePrinted = g_edgeHeld;
-                    std::fprintf(stderr,
-                                 "[kray] tick=%llu этаж=%d | остановлено у края "
-                                 "%llu тело-тиков\n",
-                                 static_cast<unsigned long long>(doneTick),
-                                 currentFloor,
-                                 static_cast<unsigned long long>(g_edgeHeld));
-                }
                 const game::PinTally& pins = core.floor.tally.pins;
                 if (pins.added != 0 || pins.removed != 0)
                     std::fprintf(stderr,
@@ -1292,17 +1176,6 @@ int main(int argc, char** argv) {
                 {
                     game::ActiveFloor& fl = core.floor;
                     const game::CarveTally& ct = fl.tally.carve;
-                    static const bool carveDbg =
-                        std::getenv("GIGA_CARVE_DBG") != nullptr;
-                    if (carveDbg &&
-                        (ct.proposals > 0 || ct.droppedFull > 0 ||
-                         ct.droppedDegenerate > 0)) {
-                        std::fprintf(stderr,
-                                     "[carve] proposals=%u dropped_full=%u "
-                                     "dropped_degen=%u\n",
-                                     ct.proposals, ct.droppedFull,
-                                     ct.droppedDegenerate);
-                    }
                     const auto ctShow = std::chrono::steady_clock::now();
                     for (const game::CarveEcho& ce : fl.carveEchoes) {
                         const game::CarveProposal& pr = ce.proposal;
@@ -1354,35 +1227,6 @@ int main(int argc, char** argv) {
                                            dripTmp.size()));
                 }
                 particleBridge.drain_particle_bursts(verletPass, particleBursts);
-                voidPuddlesTotal += needs.puddles;
-                reliefPuddlesTotal += serveTick.puddles;
-                serveBeganTotal += serveTick.began;
-                serveAppliedTotal += serveTick.applied;
-                serveReliefTotal += serveTick.reliefSum;
-                for (std::size_t v = 0; v < game::kVerbCount; ++v)
-                    serveByVerbTotal[v] += serveTick.byVerb[v];
-                if (lastAimemLogTick == doneTick)
-                    std::fprintf(stderr,
-                                 "[needs] tick=%llu bodies=%u "
-                                 "crowd_dead_total=%u лужи_слива=%llu лужи_окна=%llu | деяний=%llu "
-                                 "эффектов=%llu "
-                                 "Σутолено=%.0f | сон=%llu еда=%llu питьё=%llu "
-                                 "сортир=%llu\n",
-                                 static_cast<unsigned long long>(doneTick),
-                                 needs.bodies, crowdDead,
-                                 static_cast<unsigned long long>(voidPuddlesTotal),
-                                 static_cast<unsigned long long>(reliefPuddlesTotal),
-                                 static_cast<unsigned long long>(serveBeganTotal),
-                                 static_cast<unsigned long long>(serveAppliedTotal),
-                                 serveReliefTotal,
-                                 static_cast<unsigned long long>(
-                                     serveByVerbTotal[game::kVerbSleep]),
-                                 static_cast<unsigned long long>(
-                                     serveByVerbTotal[game::kVerbEat]),
-                                 static_cast<unsigned long long>(
-                                     serveByVerbTotal[game::kVerbDrink]),
-                                 static_cast<unsigned long long>(
-                                     serveByVerbTotal[game::kVerbToilet]));
                 if (reg.valid(player)) {
                     if (const auto* pm0 =
                             reg.try_get<const game::PlayerMelee>(player))
@@ -1393,15 +1237,10 @@ int main(int argc, char** argv) {
                     if (shotPath) {
                         giga::app::shot_handle_early_player_death(
                             shotState, shotPath, shotFrames, doneTick,
-                            currentFloor, reg, stack, activeLayer, window,
-                            camera, lastCamMat);
+                            currentFloor, reg, window, camera, lastCamMat);
                     }
                     player = entt::null;
                     giga::app::crash_log_breadcrumb("run", "player_death");
-                    soak_log("[soak] EVENT run-over: тело камеры погибло на слое %u, "
-                             "%s (это НЕ краш)\n",
-                             static_cast<unsigned>(activeLayer),
-                             shotPath ? "съёмка финального кадра" : "экран RunOver");
                     if (!shotPath) {
                         giga::app::handle_player_death(saveCtx, liftRide,
                                                        inputDeath);
@@ -1521,8 +1360,6 @@ int main(int argc, char** argv) {
                 .useItemWanted = useItemWanted,
                 .pendingCraftReq = pendingCraftReq,
                 .pendingBarter = pendingBarter,
-                .pendingRepairSlot = pendingRepairSlot,
-                .pendingRepairStation = pendingRepairStation,
                 .pendingTeller = pendingTeller,
                 .saveSlot = floorIo.saveSlot,
                 .loadWanted = loadWanted,
@@ -1538,7 +1375,7 @@ int main(int argc, char** argv) {
                             static_cast<UiDispatchCb*>(u)->con);
                     },
                 .startLiftRide =
-                    [](void* u, int dst, int hub, bool) -> bool {
+                    [](void* u, int dst, int hub) -> bool {
                         auto* cb = static_cast<UiDispatchCb*>(u);
                         return giga::app::start_lift_ride(cb->save, dst, hub);
                     },
@@ -1574,7 +1411,6 @@ int main(int argc, char** argv) {
             .currentFloor = currentFloor,
             .simTick = simTick,
             .frameDt = frameDt,
-            .perfFreq = freq,
             .camera = camera,
             .camMat = camMat,
             .stereoCam = stereoCam,
@@ -1590,9 +1426,6 @@ int main(int argc, char** argv) {
             .clothClockReset = clothClockReset,
             .texMipSkipState = texMipSkipState,
             .mediumSubstepsDone = mediumSubstepsDone,
-            .bodiesCollected = bodiesCollected,
-            .cubeMs = cubeMs,
-            .bodyMs = bodyMs,
             .dripEmitters = dripEmitters,
             .antourageFalling = antourageFalling,
             .shotPath = shotPath,

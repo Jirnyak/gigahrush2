@@ -20,7 +20,7 @@ enum class AppScreen : std::uint8_t {
     RunOver,
 };
 
-enum MenuPage : int { kMenuRoot = 0, kMenuLoad, kMenuNewRun, kMenuSettings };
+enum : int { kMenuRoot = 0, kMenuLoad, kMenuNewRun, kMenuSettings };
 
 enum class UiWindow : std::uint8_t {
     None = 0,

@@ -60,16 +60,14 @@ struct NoiseField {
     std::array<Noise, kNoiseCap> slot{};
     // 0 is reserved for "no noise"
     std::uint32_t nextId = 1;
-    std::uint32_t dropped = 0;
     // maintained by publish/sweep, so quiet() is O(1)
     std::uint16_t liveCount = 0;
     std::uint16_t pad_ = 0;
 
     bool quiet() const { return liveCount == 0; }
-    std::size_t live() const { return liveCount; }
 };
 static_assert(std::is_trivially_copyable_v<NoiseField>);
-static_assert(sizeof(NoiseField) == kNoiseCap * sizeof(Noise) + 12,
+static_assert(sizeof(NoiseField) == kNoiseCap * sizeof(Noise) + 8,
               "NoiseField is a flat POD; a hidden member would break memcpy/serialise");
 
 struct NoiseProfile {
@@ -88,7 +86,7 @@ inline constexpr std::uint32_t noise_actor_token(std::uint32_t rawEntityId) noex
 std::uint32_t noise_publish(NoiseField& field, LayerId layer, const vec3& pos,
                             const NoiseProfile& p, std::uint32_t actor);
 
-std::uint32_t noise_step(NoiseField& field, std::uint32_t dtMs);
+void noise_step(NoiseField& field, std::uint32_t dtMs);
 
 // Drop everything. For a floor change: a gunshot on floor -14 must not be audible
 // to the crowd on floor 0, and layer ids are recycled by the streamer.

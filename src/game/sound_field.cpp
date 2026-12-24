@@ -4,7 +4,6 @@
 #include <bit>
 #include <chrono>
 #include <cmath>
-#include <cstdio>
 #include <limits>
 #include <vector>
 
@@ -80,11 +79,8 @@ struct HeapItem {
 
 struct SoundMassRay {
     SoundWall wall{};
-    float surfaceMassKgM2 = 0.0f;
     float directDistM = 0.0f;
-    float solidMetres = 0.0f;
     std::uint32_t voxels = 0;
-    std::uint8_t hitLiquidBoundary = 0;
     std::uint8_t reached = 0;
 };
 
@@ -206,19 +202,10 @@ std::uint64_t half_proj_solid(const SubMask& m, int axis, bool high) noexcept {
     return proj;
 }
 
-int popcount64(std::uint64_t v) noexcept {
-    int c = 0;
-    while (v != 0) {
-        v &= (v - 1);
-        ++c;
-    }
-    return c;
-}
-
 int face_open_lanes(const SubMask& a, const SubMask& b, int axis) noexcept {
     const std::uint64_t solid =
         half_proj_solid(a, axis, true) | half_proj_solid(b, axis, false);
-    return kSubDim * kSubDim - popcount64(solid);
+    return kSubDim * kSubDim - std::popcount(solid);
 }
 
 float door_open_ratio(const MacroGrid& grid, const SubField<CellType>* subMat,
@@ -233,7 +220,7 @@ float door_open_ratio(const MacroGrid& grid, const SubField<CellType>* subMat,
         const CellType* pg = subMat != nullptr ? subMat->page(mc.ci) : nullptr;
         const CellType cellMat = types[mc.ci];
         for (int wd = 0; wd < static_cast<int>(kSubMaskWords); ++wd)
-            total += popcount64(mc.allow.words[wd]);
+            total += std::popcount(mc.allow.words[wd]);
         if (m.empty()) continue;
         for (int b = 0; b < kSubVoxels; ++b) {
             if (!mc.allow.test(b) || !m.test(b)) continue;
@@ -839,10 +826,7 @@ bool add_dynamic_portal(SoundField& sf, const SoundPortal& p) noexcept {
         p.nodeA == p.nodeB || p.nodeA >= sf.dynamicHead.size() ||
         p.nodeB >= sf.dynamicHead.size())
         return false;
-    if (sf.dynamicCount >= kSoundDynamicPortalCap) {
-        ++sf.dynamicOverflow;
-        return false;
-    }
+    if (sf.dynamicCount >= kSoundDynamicPortalCap) return false;
     const std::size_t totalPortals = sf.portals.size() + sf.dynamicCount;
     if (totalPortals >= kNoSoundPortal) return false;
     const std::uint16_t pIdx = static_cast<std::uint16_t>(totalPortals);
@@ -879,34 +863,6 @@ bool add_dynamic_portal(SoundField& sf, const SoundPortal& p) noexcept {
     sf.dynamicNext[he1] = sf.dynamicHead[p.nodeB];
     sf.dynamicHead[p.nodeB] = he1;
     return true;
-}
-
-float quantile(std::vector<float>& v, float q) {
-    if (v.empty()) return 0.0f;
-    const std::size_t k = static_cast<std::size_t>(q * static_cast<float>(v.size() - 1u));
-    std::nth_element(v.begin(), v.begin() + static_cast<std::ptrdiff_t>(k), v.end());
-    return v[k];
-}
-
-void report_node_tails(const SoundField& sf, std::uint32_t orphans, float bakeMs) {
-    const NodeAcoustics& a = sf.acoustics;
-    std::vector<float> v[2], alpha[2], open[2];
-    for (std::size_t i = 0; i < sf.nodes.size() && i < a.airM3.size(); ++i) {
-        const int k = sf.nodes[i].roomId != kNoRoom ? 0 : 1;
-        const float bound = a.wallM2[i] + a.openM2[i];
-        v[k].push_back(a.airM3[i]);
-        alpha[k].push_back(a.wallM2[i] > 0.0f ? a.wallAbsorbM2[i] / a.wallM2[i] : 0.0f);
-        open[k].push_back(bound > 0.0f ? a.openM2[i] / bound : 0.0f);
-    }
-    const std::size_t rooms = v[0].size(), others = v[1].size();
-    std::fprintf(stderr,
-                 "[хвост] узлов %zu; комнат %zu: V %.0f м³, α стен %.3f, доля проёмов "
-                 "%.2f / %.2f (50/90 %%); прочих %zu: V %.0f м³, α стен %.3f, доля проёмов "
-                 "%.2f; воздух без узла %u клеток; %.1f мс\n",
-                 sf.nodes.size(), rooms, quantile(v[0], 0.5f), quantile(alpha[0], 0.5f),
-                 quantile(open[0], 0.5f), quantile(open[0], 0.9f), others,
-                 quantile(v[1], 0.5f), quantile(alpha[1], 0.5f), quantile(open[1], 0.5f),
-                 orphans, bakeMs);
 }
 
 }
@@ -1016,14 +972,10 @@ static SoundMassRay sound_trace_mass(const MacroGrid& grid,
             const bool curLiquid = phase == MatPhase::Liquid;
             if (curLiquid != prevLiquid) {
                 wall.limpKgM2 += kAcousticLiquidIfaceKgM2;
-                res.surfaceMassKgM2 += kAcousticLiquidIfaceKgM2;
-                res.hitLiquidBoundary = 1;
             }
             prevLiquid = curLiquid;
             if (phase == MatPhase::Solid) {
                 const float kg = ds * kMatDensity[curMat];
-                res.surfaceMassKgM2 += kg;
-                res.solidMetres += ds;
                 bool restop = false;
                 if (!(run.thicknessM > 0.0f)) {
                     run.mat = curMat;
@@ -1063,8 +1015,6 @@ static SoundMassRay sound_trace_mass(const MacroGrid& grid,
                 if (curLiquid) {
                     const float kg = ds * kMatDensity[curMat] * (startLiquid ? 0.05f : 1.0f);
                     wall.limpKgM2 += kg;
-                    res.surfaceMassKgM2 += kg;
-                    res.solidMetres += ds;
                     if (below_floor()) {
                         stopped = true;
                         break;
@@ -1078,8 +1028,6 @@ static SoundMassRay sound_trace_mass(const MacroGrid& grid,
             }
             if (prevLiquid) {
                 wall.limpKgM2 += kAcousticLiquidIfaceKgM2;
-                res.surfaceMassKgM2 += kAcousticLiquidIfaceKgM2;
-                res.hitLiquidBoundary = 1;
                 prevLiquid = false;
                 if (below_floor()) {
                     stopped = true;
@@ -1124,7 +1072,6 @@ void bake_sound_field(const FloorRooms& fr, const ClearanceField& clear,
     out.binPortalOffset.clear();
     out.binPortalIndices.clear();
     out.dynamicCount = 0;
-    out.dynamicOverflow = 0;
     out.acoustics = NodeAcoustics{};
     ++out.epoch;
 
@@ -1176,7 +1123,6 @@ void bake_sound_field(const FloorRooms& fr, const ClearanceField& clear,
             if (out.nodes.size() >= kMaxSoundNodes) break;
             const std::uint16_t nid = static_cast<std::uint16_t>(out.nodes.size());
             SoundNode sn{};
-            sn.centroid = wrap_vec3(doors[di].centre);
             sn.roomId = kNoRoom;
             out.nodes.push_back(sn);
             doorNodeOf[di] = nid;
@@ -1251,46 +1197,6 @@ void bake_sound_field(const FloorRooms& fr, const ClearanceField& clear,
     }
 
     const std::size_t N = out.nodes.size();
-    {
-        std::vector<vec3> refPos(N);
-        std::vector<vec3> sumDelta(N);
-        std::vector<std::uint32_t> counts(N, 0u);
-        for (int z = 0; z < kMacroDim; ++z) {
-            for (int y = 0; y < kMacroDim; ++y) {
-                for (int x = 0; x < kMacroDim; ++x) {
-                    const std::uint16_t nid = out.cellNode[macro_index(x, y, z)];
-                    if (nid == kNoSoundNode) continue;
-                    const vec3 c = cell_center(x, y, z);
-                    if (counts[nid] == 0u) {
-                        refPos[nid] = c;
-                        counts[nid] = 1u;
-                    } else {
-                        const vec3 d = wrap_delta3(refPos[nid], c, kWorldExtent);
-                        sumDelta[nid].x += d.x;
-                        sumDelta[nid].y += d.y;
-                        sumDelta[nid].z += d.z;
-                        ++counts[nid];
-                    }
-                }
-            }
-        }
-        for (std::size_t i = 0; i < N; ++i) {
-            if (counts[i] == 0u) continue;
-            const float inv = 1.0f / static_cast<float>(counts[i]);
-            out.nodes[i].centroid = wrap_vec3(vec3{
-                refPos[i].x + sumDelta[i].x * inv,
-                refPos[i].y + sumDelta[i].y * inv,
-                refPos[i].z + sumDelta[i].z * inv});
-        }
-        if (doors != nullptr) {
-            for (std::size_t di = 0; di < doorNodeOf.size(); ++di) {
-                if (doorNodeOf[di] != kNoSoundNode)
-                    out.nodes[doorNodeOf[di]].centroid =
-                        wrap_vec3(doors[di].centre);
-            }
-        }
-    }
-
     struct RawPortal {
         std::uint16_t nA;
         std::uint16_t nB;
@@ -1525,18 +1431,11 @@ void bake_sound_field(const FloorRooms& fr, const ClearanceField& clear,
     out.cache->init(N, out.edges.size() + kSoundDynamicPortalCap * 2u);
 
     if (stop()) return;
-    const auto tTail = std::chrono::steady_clock::now();
     bake_node_acoustics(grid, subMat, out.cellNode.data(), N, out.acoustics);
     for (const SoundPortal& p : out.portals) {
         out.acoustics.openM2[p.nodeA] += p.areaM2 * p.openRatio;
         out.acoustics.openM2[p.nodeB] += p.areaM2 * p.openRatio;
     }
-    std::uint32_t orphans = 0;
-    for (std::size_t ci = 0; ci < kMacroCells; ++ci)
-        if (out.cellNode[ci] == kNoSoundNode && !masks[ci].full()) ++orphans;
-    report_node_tails(out, orphans, std::chrono::duration<float, std::milli>(
-                               std::chrono::steady_clock::now() - tTail)
-                               .count());
 }
 
 std::size_t sound_field_sync_doors(SoundField& sf, const MacroGrid& grid,

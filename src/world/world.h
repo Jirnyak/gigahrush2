@@ -37,9 +37,6 @@ public:
     MacroGrid& grid() { return grid_; }
     const MacroGrid& grid() const { return grid_; }
 
-    FieldRegistry& fields() { return fields_; }
-    const FieldRegistry& fields() const { return fields_; }
-
     SubFieldRegistry& subfields() { return subfields_; }
     const SubFieldRegistry& subfields() const { return subfields_; }
 

@@ -165,10 +165,6 @@ public:
         return masks_[macro_index(wrap_macro(x), wrap_macro(y), wrap_macro(z))];
     }
 
-    bool solid(int cx, int cy, int cz, int sx, int sy, int sz) const {
-        return mask(cx, cy, cz).test(sub_bit(sx, sy, sz));
-    }
-
     void clear_cell(int x, int y, int z);
 
     const std::vector<CellType>& types() const { return types_; }

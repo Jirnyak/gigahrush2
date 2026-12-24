@@ -36,7 +36,6 @@ namespace {
 constexpr std::size_t kPathCap = 2048;
 constexpr const char* kDefaultCrashPath = "logs/crash.log";
 
-// Double-buffered so crash_log_set_path stays lock-free for a faulting thread.
 struct CrashPathSlot {
     char utf8[kPathCap]{};
     char logsDirUtf8[kPathCap]{};
@@ -54,9 +53,7 @@ struct CrashPathSlot {
 #endif
 };
 
-CrashPathSlot g_pathSlots[2]{};
-std::atomic<int> g_activePathSlot{0};
-std::atomic_flag g_pathWriteLock = ATOMIC_FLAG_INIT;
+CrashPathSlot g_pathSlot{};
 
 // Static BSS buffer avoids a 16 KB stack frame inside stack-overflow handlers.
 char g_reportBuf[16384]{};
@@ -92,7 +89,6 @@ std::atomic<int> g_inCrash{0};
 std::atomic<std::uint64_t> g_crashTid{0};
 std::atomic<bool> g_crashDone{false};
 std::atomic<bool> g_installed{false};
-std::terminate_handler g_prevTerminate = nullptr;
 
 #ifdef _WIN32
 // pshpack4 layout matches Windows SDK dbghelp.h MINIDUMP_EXCEPTION_INFORMATION without importing C4091.
@@ -123,26 +119,12 @@ HMODULE g_psapi = nullptr;
 MiniDumpWriteDumpFn g_miniDumpWriteDump = nullptr;
 GetProcMemInfoFn g_getProcMemInfo = nullptr;
 LPTOP_LEVEL_EXCEPTION_FILTER g_prevFilter = nullptr;
-using WinSigHandler = void (*)(int);
-WinSigHandler g_prevAbrt = nullptr;
 #else
 constexpr std::size_t kAltStackBytes = 65536;
 alignas(16) std::uint8_t g_altStack[kAltStackBytes]{};
-stack_t g_prevAltStack{};
 bool g_altStackInstalled = false;
 
-struct SavedSig {
-    int sig;
-    struct sigaction prev;
-    bool active;
-};
-SavedSig g_savedSigs[] = {
-    {SIGSEGV, {}, false},
-    {SIGABRT, {}, false},
-    {SIGFPE,  {}, false},
-    {SIGILL,  {}, false},
-    {SIGBUS,  {}, false},
-};
+constexpr int g_savedSigs[] = {SIGSEGV, SIGABRT, SIGFPE, SIGILL, SIGBUS};
 #endif
 
 struct SafeBuf {
@@ -350,11 +332,7 @@ void store_crash_path(const char* pathUtf8) {
     const std::string parent = parent_dir_utf8(src);
     if (!parent.empty()) (void)ensure_directory(parent);
 
-    while (g_pathWriteLock.test_and_set(std::memory_order_acquire)) {
-    }
-    const int cur = g_activePathSlot.load(std::memory_order_relaxed);
-    const int next = 1 - cur;
-    CrashPathSlot& dst = g_pathSlots[next];
+    CrashPathSlot& dst = g_pathSlot;
     copy_cstr_bounded(dst.utf8, kPathCap, src);
     copy_cstr_bounded(dst.logsDirUtf8, kPathCap,
                       parent.empty() ? "." : parent.c_str());
@@ -398,13 +376,10 @@ void store_crash_path(const char* pathUtf8) {
     copy_cstr_bounded(dst.fallbackUtf8 + curLen, kPathCap - curLen,
                       "gigahrush2_crash.log");
 #endif
-    g_activePathSlot.store(next, std::memory_order_release);
-    g_pathWriteLock.clear(std::memory_order_release);
 }
 
 void write_common_header(SafeBuf& b) {
-    const CrashPathSlot& pathSlot =
-        g_pathSlots[g_activePathSlot.load(std::memory_order_acquire)];
+    const CrashPathSlot& pathSlot = g_pathSlot;
     b.str("=== GIGAHRUSH 2 CRASH REPORT ===\n");
     b.str("steam_bugreport: attach this log (and .dmp next to it if present) to your bug report\n");
     b.str("report_path: ");
@@ -664,8 +639,7 @@ void write_all_win(HANDLE h, const char* buf, std::size_t len) {
 }
 
 void write_win_report(const char* buf, std::size_t len) {
-    const CrashPathSlot& slot =
-        g_pathSlots[g_activePathSlot.load(std::memory_order_acquire)];
+    const CrashPathSlot& slot = g_pathSlot;
     HANDLE hFile = INVALID_HANDLE_VALUE;
     if (slot.hasWide) {
         hFile = CreateFileW(slot.wide, GENERIC_WRITE, FILE_SHARE_READ, nullptr,
@@ -689,8 +663,7 @@ void write_win_report(const char* buf, std::size_t len) {
 
 void write_win_minidump(EXCEPTION_POINTERS* ep) {
     if (!g_miniDumpWriteDump) return;
-    const CrashPathSlot& slot =
-        g_pathSlots[g_activePathSlot.load(std::memory_order_acquire)];
+    const CrashPathSlot& slot = g_pathSlot;
     const wchar_t* target = nullptr;
     HANDLE hDump = INVALID_HANDLE_VALUE;
     if (slot.hasDumpWide) {
@@ -863,8 +836,7 @@ void append_posix_time(SafeBuf& b) {
 
 void write_posix_report(const char* buf, std::size_t len,
                         void* const* frames, int nFrames, int skipFrames) {
-    const CrashPathSlot& slot =
-        g_pathSlots[g_activePathSlot.load(std::memory_order_acquire)];
+    const CrashPathSlot& slot = g_pathSlot;
     const char* path = (slot.utf8[0] != '\0') ? slot.utf8 : kDefaultCrashPath;
     int fd = ::open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd < 0) {
@@ -1025,7 +997,7 @@ void crash_log_install(const char* crashLogPathUtf8,
     g_inCrash.store(0, std::memory_order_release);
     g_crashTid.store(0, std::memory_order_release);
     g_crashDone.store(false, std::memory_order_release);
-    g_prevTerminate = std::set_terminate(&crash_terminate_handler);
+    std::set_terminate(&crash_terminate_handler);
 
 #ifdef _WIN32
     if (!g_dbgHelp) {
@@ -1055,7 +1027,7 @@ void crash_log_install(const char* crashLogPathUtf8,
     ULONG guarantee = 32768;
     SetThreadStackGuarantee(&guarantee);
     g_prevFilter = SetUnhandledExceptionFilter(&win_exception_filter);
-    g_prevAbrt = std::signal(SIGABRT, &win_abort_handler);
+    std::signal(SIGABRT, &win_abort_handler);
 #else
 #if defined(_SC_PHYS_PAGES) && defined(_SC_PAGESIZE)
     {
@@ -1080,25 +1052,19 @@ void crash_log_install(const char* crashLogPathUtf8,
     ss.ss_sp = g_altStack;
     ss.ss_size = kAltStackBytes;
     ss.ss_flags = 0;
-    if (sigaltstack(&ss, &g_prevAltStack) == 0) {
+    if (sigaltstack(&ss, nullptr) == 0) {
         g_altStackInstalled = true;
     }
 
     struct sigaction sa{};
     sa.sa_sigaction = &posix_signal_handler;
     sigemptyset(&sa.sa_mask);
-    for (const SavedSig& s : g_savedSigs) sigaddset(&sa.sa_mask, s.sig);
+    for (const int sig : g_savedSigs) sigaddset(&sa.sa_mask, sig);
     sa.sa_flags = SA_SIGINFO | SA_RESETHAND;
     if (g_altStackInstalled) sa.sa_flags |= SA_ONSTACK;
 
-    for (SavedSig& s : g_savedSigs) {
-        if (sigaction(s.sig, &sa, &s.prev) == 0) s.active = true;
-    }
+    for (const int sig : g_savedSigs) sigaction(sig, &sa, nullptr);
 #endif
-}
-
-void crash_log_set_path(const char* crashLogPathUtf8) {
-    store_crash_path(crashLogPathUtf8);
 }
 
 void crash_log_set_context(int floorNumber,
@@ -1146,47 +1112,8 @@ void crash_log_write_fatal(const char* reason) {
 }
 
 const char* crash_log_path() {
-    const CrashPathSlot& slot =
-        g_pathSlots[g_activePathSlot.load(std::memory_order_acquire)];
+    const CrashPathSlot& slot = g_pathSlot;
     return (slot.utf8[0] != '\0') ? slot.utf8 : kDefaultCrashPath;
-}
-
-void crash_log_uninstall() {
-    if (!g_installed.exchange(false, std::memory_order_acq_rel)) return;
-    std::set_terminate(g_prevTerminate);
-    g_prevTerminate = nullptr;
-#ifdef _WIN32
-    SetUnhandledExceptionFilter(g_prevFilter);
-    g_prevFilter = nullptr;
-    if (g_prevAbrt != SIG_ERR) {
-        std::signal(SIGABRT, g_prevAbrt);
-        g_prevAbrt = nullptr;
-    }
-    g_miniDumpWriteDump = nullptr;
-    if (g_dbgHelp) {
-        FreeLibrary(g_dbgHelp);
-        g_dbgHelp = nullptr;
-    }
-    g_getProcMemInfo = nullptr;
-    if (g_psapi) {
-        FreeLibrary(g_psapi);
-        g_psapi = nullptr;
-    }
-#else
-    for (SavedSig& s : g_savedSigs) {
-        if (s.active) {
-            sigaction(s.sig, &s.prev, nullptr);
-            s.active = false;
-        }
-    }
-    if (g_altStackInstalled) {
-        sigaltstack(&g_prevAltStack, nullptr);
-        g_altStackInstalled = false;
-    }
-#endif
-    g_crashTid.store(0, std::memory_order_release);
-    g_crashDone.store(false, std::memory_order_release);
-    g_inCrash.store(0, std::memory_order_release);
 }
 
 }

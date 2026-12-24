@@ -11,14 +11,7 @@
 
 namespace giga {
 
-struct PhysicsParams {
-    // Substeps keep fast movers from tunneling through thin sub-voxel walls.
-    int maxSubsteps = 4;
-    float maxStep = kSimDt;
-};
-
-std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
-                           const PhysicsParams& params = {});
+std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt);
 
 bool aabb_overlaps_solid(const class World& world, vec3 pos, vec3 half);
 
@@ -27,8 +20,6 @@ struct StandProbe {
     bool supported = false;
 };
 StandProbe stand_probe(const class World& world, vec3 centre, vec3 half);
-StandProbe stand_probe(const class MacroGrid& grid, CellStep down, vec3 centre,
-                       vec3 half);
 
 bool solid_exit(const class World& world, const vec3& pos, const vec3& half,
                 const vec3& up, vec3& exitPos);

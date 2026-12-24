@@ -196,28 +196,12 @@ void imgui_set_user_scale(float scale) noexcept {
     g_userScale = std::isfinite(scale) ? std::clamp(scale, 0.75f, 1.75f) : 1.0f;
 }
 
-float imgui_user_scale() noexcept {
-    return g_userScale;
-}
-
 void imgui_set_colorblind_mode(int mode) noexcept {
     g_colorblindMode = std::clamp(mode, 0, 3);
 }
 
-int imgui_colorblind_mode() noexcept {
-    return g_colorblindMode;
-}
-
-bool imgui_is_deck_resolution() noexcept {
-    return g_isDeckRes;
-}
-
 ImFont* imgui_font_heading() noexcept {
     return g_fontHeading ? g_fontHeading : g_fontBody;
-}
-
-ImFont* imgui_font_body() noexcept {
-    return g_fontBody;
 }
 
 ImFont* imgui_font_small() noexcept {

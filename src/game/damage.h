@@ -12,7 +12,6 @@
 #include "game/npc_pool.h"
 #include "game/particles.h"
 #include "world/gravity.h"
-#include "world/macro_grid.h"
 
 namespace giga {
 class World;
@@ -62,7 +61,6 @@ inline constexpr std::uint64_t kNoTick = ~std::uint64_t{0};
 
 DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                           std::int16_t raw, DamageChannel ch, Entity source,
-                          const MacroGrid* grid = nullptr,
                           ParticleBurstQueue* particles = nullptr,
                           const GravityField* gravity = nullptr,
                           std::uint8_t flags = 0u,

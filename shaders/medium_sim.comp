@@ -29,9 +29,9 @@ layout(std430, binding = 10) writeonly buffer RbMasks { uint uRbMasks[]; };
 layout(std430, binding = 11) buffer RbList            { uint uRbList[];  };
 layout(std430, binding = 12) buffer ActiveBits { uint uActiveBits[]; };
 layout(std430, binding = 13) writeonly buffer PageReq { uint uPageReq[]; };
-// [0]=счёт, дальше ci (Ход I)
+// [0]=счёт, дальше ci
 layout(std430, binding = 14) readonly buffer FillBuf     { uint uFill[]; };
-// 256 KiB брик-биты + 512 Б summary (Ход D)
+// 256 KiB брик-биты + 512 Б summary
 layout(std430, binding = 15) buffer OccBuf               { uint uOcc[]; };
 layout(std430, binding = 16) readonly buffer OccPatchBuf { uint uOccPatch[]; };
 layout(std430, binding = 17) readonly buffer AtomPatchBuf { uint uAtomPatch[]; };
@@ -86,7 +86,6 @@ const uint kActPageStale = 1u << 27u;
 const uint kPageAtDeferred = 0xFFFFFFFEu;
 const uint kPageAtNone = 0xFFFFFFFDu;
 const uint kDigFlagEmits = 4u;
-const bool kPackPagesAlways = false;
 const uint kActQuietShift = 1u;
 const uint kActQuietMax = 0x7Fu;
 const uint kActQuietMask = kActQuietMax << kActQuietShift;
@@ -97,10 +96,7 @@ const uint kPageDecaySubsteps = kMatureSubsteps;
 void wake_next(uint ci) {
     uint m = 1u << (ci & 31u);
     uint old = atomicOr(uActiveBits[ci >> 5u], m);
-    if ((old & m) == 0u) {
-        atomicAdd(uCnt[10], 1u);
-        atomicAdd(uCnt[4], 1u);
-    }
+    if ((old & m) == 0u) atomicAdd(uCnt[4], 1u);
 }
 
 void mark_dirty(uint ci, uint bits) {
@@ -112,7 +108,6 @@ void sleep_cell(uint ci) {
     uint m = 1u << (ci & 31u);
     uint old = atomicAnd(uActiveBits[ci >> 5u], ~m);
     if ((old & m) != 0u) {
-        atomicAdd(uCnt[11], 1u);
         // −1: переход 1->0
         atomicAdd(uCnt[4], 0xFFFFFFFFu);
         if ((uCellAct[ci] & kActPageStale) != 0u) mark_dirty(ci, 0u);
@@ -124,7 +119,6 @@ uint gSub = 0u;
 // Жребий по хешу (клетка, подтик), не по слоту: слот раздаёт atomicAdd гонкой — недетерминизм
 bool cell_budgeted(uint ci) {
     uint budget = uint(pc.downStep.w);
-    if (budget == 0u) return true;
     uint total = uCnt[5];
     if (total <= budget) return true;
     // Финализатор (murmur3-класс) над (клетка, подтик): равномерность по
@@ -299,7 +293,7 @@ void run_move(uint slot, uint threadId) {
     bool hasGrav = pc.downStep.x != 0 || pc.downStep.y != 0 ||
                    pc.downStep.z != 0;
 
-    // Канал запроса страницы (ход E): один запрос на блок за подтик.
+    // Канал запроса страницы: один запрос на блок за подтик.
     bool asked = false;
 
     if (hasGrav)
@@ -532,9 +526,6 @@ void run_settle(uint slot, uint threadId) {
     if ((cls & 3u) != 0u) occ_set(ci);
     else occ_clear(ci);
 
-    atomicAdd(uCnt[8], min(sQuanta, 512u));
-    if (sQuanta == 0u) atomicAdd(uCnt[15], 1u);
-
     uint act = uCellAct[ci];
     // Непокойная материя (огонь) держит клетку бодрой, иначе пламя в тихой клетке застыло бы
     uint quiet = ((act & kActChanged) != 0u || sRestless != 0u)
@@ -568,7 +559,6 @@ void run_prepare() {
     uCnt[3] = 0u;
     // снапшот активных — знаменатель бюджета подтика
     uCnt[5] = uCnt[4];
-    uCnt[8] = 0u;
 }
 
 void run_gate32(uint w) {
@@ -699,7 +689,7 @@ void run_pack_copy(uint slot, uint threadId) {
         uint act = uCellAct[ci];
         bool emits = (sDigFlags & kDigFlagEmits) != 0u;
         bool asleep = (uActiveBits[ci >> 5u] & (1u << (ci & 31u))) == 0u;
-        bool need = kPackPagesAlways || emits ||
+        bool need = emits ||
                     (act & (kActMaskChg | kActLitShipped)) != 0u ||
                     ((act & kActPageStale) != 0u && asleep);
         uint at = pg == kNoPage ? kPageAtNone : kNoPage;
@@ -750,34 +740,21 @@ void run_pack_header() {
     uint count = min(total - start, kRbSlotCap);
     // ОТСКАНИРОВАНО (длина списка клеток)
     uRbList[listBase + 0u] = count;
-    uRbList[listBase + 1u] = uCnt[8];
-    uRbList[listBase + 2u] = uCnt[10];
-    uRbList[listBase + 3u] = uCnt[11];
     // ЧЕСТНЫЙ размер списка (до окна)
     uRbList[listBase + 4u] = total;
-    // флаг капа wake_next
-    uRbList[listBase + 5u] = uCnt[9];
-    uRbList[listBase + 6u] = start;
     // истаявшие одиночки, всего
     uRbList[listBase + 7u] = uCnt[12];
     uRbList[listBase + 8u] = pc.params.x;
-    // Слот 9 — СЧЁТ АКТИВНЫХ битов: CPU печатает active рядом с exec
-    // (live), их отношение = цена гало и честный знаменатель p.
-    uRbList[listBase + 9u] = uCnt[4];
     uint found = uCnt[kCntPackSlots];
     uint carried = min(found, kRbSumCap);
     uint pagesFound = uCnt[kCntPageSlots];
     uint pagesCarried = min(pagesFound, kRbSlotCap);
     uRbList[listBase + 10u] = carried;
-    // живые с нулём квантов, голосов
-    uRbList[listBase + 11u] = uCnt[15];
     uint owe = (found - carried) + (pagesFound - pagesCarried);
     uCnt[kCntSeamOwe] = owe;
     uRbList[listBase + 12u] = owe;
     uRbList[listBase + 13u] = uCnt[kCntFrozen];
     uRbList[listBase + 14u] = pagesCarried;
-    // резерв
-    uRbList[listBase + 15u] = 0u;
 }
 
 shared uint sMaskNonZero;
@@ -808,7 +785,7 @@ void run_fill(uint slot, uint threadId) {
     }
 }
 
-// OCC PATCH (Ход D): атомарное обновление битов uOcc для dirty-клеток CPU без
+// OCC PATCH: атомарное обновление битов uOcc для dirty-клеток CPU без
 // перезаписи соседних GPU-клеток целым uint32-словом.
 void run_occ_patch(uint i) {
     if (i >= uOccPatch[0]) return;
@@ -819,7 +796,7 @@ void run_occ_patch(uint i) {
     else occ_clear(ci);
 }
 
-// OCC SUMMARY (Ход D): точная OR-сводка 16³ бриков по 256 KiB uOcc (128 групп,
+// OCC SUMMARY: точная OR-сводка 16³ бриков по 256 KiB uOcc (128 групп,
 // по 32 брика = 512 u32-слов на группу). Снимает все гонки сброса 1->0.
 shared uint sBrickSum;
 
@@ -919,8 +896,6 @@ void main() {
     } else if (mode == 4u) {
         if (gl_LocalInvocationID.x == 0u) run_pack(folded_slot());
     } else if (mode == 5u) {
-        // Мода 5 освободилась смертью ping-pong протокола (kModeRelease) —
-        // её занял заголовок пака (ход A).
         if (gl_GlobalInvocationID.x == 0u) run_pack_header();
     } else if (mode == 6u) {
         if (seamOwes) return;

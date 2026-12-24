@@ -50,10 +50,8 @@ float body_mass_kg(const MobDef& row, std::uint16_t height_mm) {
     return static_cast<float>(row.massG) * 0.001f * k * k;
 }
 
-
 float body_reach(std::uint16_t height_mm) {
-    // Вывод коэффициента — в заголовке: середина табличной полосы 2.2-2.6 м
-    // у медианного роста, 2.4 / 1.75 = 1.37 (до центра цели вдоль луча).
+    // Середина полосы 2.2-2.6 м у медианного роста: 2.4 / 1.75 = 1.37 (до центра цели вдоль луча)
     return resolved_height_mm(height_mm) * 0.001f * 1.37f;
 }
 
@@ -98,7 +96,7 @@ Entity embody(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     const std::uint8_t silhouette = pool.body(id).silhouette;
     reg.emplace<Appearance>(
         e, appearance_of(silhouette < kSilhouetteCount ? SexUnset : pool.sex(id), pool.age(id),
-                         pool.faction(id), pool.look(id), silhouette, pool.hair(id)));
+                         pool.faction(id), id, silhouette, pool.hair(id)));
 
     reg.emplace<Interactable>(
         e, Interactable{Interactable::Kind::Npc, true});

@@ -1,6 +1,5 @@
 #version 450
 
-layout(location = 0) in vec2 vNdc;
 layout(location = 1) in vec2 vUv;
 
 layout(location = 0) out vec4 outColor;
@@ -10,7 +9,6 @@ layout(binding = 0) uniform sampler2D sSceneColor;
 layout(push_constant) uniform PostPush {
     vec4 params0;
     vec4 params1;
-    vec4 resolution;
     vec4 style0;
     vec4 style1;
 } pc;

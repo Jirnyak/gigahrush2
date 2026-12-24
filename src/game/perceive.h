@@ -77,19 +77,6 @@ struct Senses {
     Deed phrase{};
 };
 
-struct PerceiveTick {
-    std::uint32_t bodies = 0;
-    std::uint32_t blind = 0;
-    std::uint32_t scanned = 0;
-    std::uint32_t pairsNear = 0;
-    std::uint32_t pairsCone = 0;
-    std::uint32_t rays = 0;
-    std::uint32_t occluded = 0;
-    std::uint32_t sawFoe = 0;
-    std::uint32_t heard = 0;
-    std::uint32_t offended = 0;
-};
-
 struct PerceiveBody {
     Entity e;
     vec3 pos;
@@ -124,16 +111,16 @@ struct PerceiveScratch {
     std::vector<PerceiveDeed> deeds;
 };
 
-PerceiveTick perceive_step(Registry& reg, const MacroGrid& grid,
-                           const NoiseField& noise, const EventBus& bus, NpcPool& pool,
-                           const FoeMasks& foes, FloorPlace& place, PerceiveScratch& scratch,
-                           std::uint16_t* witnessed,
-                           LayerId layer,
-                           std::uint64_t tick,
-                           const SoundField* sound = nullptr,
-                           const SubField<std::uint16_t>* subMat = nullptr,
-                           const LightVisBake* lightVis = nullptr,
-                           const LampTable* lamps = nullptr);
+void perceive_step(Registry& reg, const MacroGrid& grid,
+                   const NoiseField& noise, const EventBus& bus, NpcPool& pool,
+                   const FoeMasks& foes, FloorPlace& place, PerceiveScratch& scratch,
+                   std::uint16_t* witnessed,
+                   LayerId layer,
+                   std::uint64_t tick,
+                   const SoundField* sound,
+                   const SubField<std::uint16_t>* subMat,
+                   const LightVisBake* lightVis,
+                   const LampTable* lamps);
 
 }
 }

@@ -6,12 +6,10 @@
 namespace giga::game {
 
 namespace scan {
-inline constexpr std::uint16_t kA = 4, kB = 5, kC = 6, kD = 7, kE = 8, kF = 9,
-    kG = 10, kH = 11, kI = 12, kJ = 13, kL = 15, kP = 19, kQ = 20, kR = 21, kS = 22,
-    kT = 23, kV = 25,
-    kW = 26, kX = 27, kZ = 29, kEscape = 41, kTab = 43, kSpace = 44, kLeftBracket = 47,
-    kRightBracket = 48, kGrave = 53, kF1 = 58, kF5 = 62, kF9 = 66,
-    k1 = 30, k2 = 31, k3 = 32,
+inline constexpr std::uint16_t kA = 4, kD = 7, kF = 9,
+    kI = 12, kJ = 13, kP = 19, kR = 21, kS = 22,
+    kW = 26, kEscape = 41, kTab = 43, kSpace = 44,
+    kGrave = 53, kF1 = 58, kF5 = 62, kF9 = 66,
     kLCtrl = 224, kLShift = 225;
 }
 
@@ -42,7 +40,6 @@ public:
 
     std::size_t count() const { return count_; }
     const KeyBind& at(std::size_t i) const { return binds_[i]; }
-    void clear() { count_ = 0; }
 
     std::size_t serialize(char* out, std::size_t cap) const;
 

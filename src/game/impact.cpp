@@ -63,9 +63,8 @@ float impact_energy(const Registry& reg, Entity e) {
     return 0.5f * im.matKg * im.matSpeed * im.matSpeed;
 }
 
-std::uint32_t impact_sound(Registry& reg, NoiseField& noise,
-                           const std::vector<Entity>& reports) {
-    std::uint32_t sounded = 0;
+void impact_sound(Registry& reg, NoiseField& noise,
+                  const std::vector<Entity>& reports) {
     for (std::size_t i = 0; i < reports.size(); ++i) {
         const Entity root = impact_root(reg, reports[i]);
         bool first = true;
@@ -94,24 +93,20 @@ std::uint32_t impact_sound(Registry& reg, NoiseField& noise,
         if (tr == nullptr) continue;
         noise_publish(noise, tr->layer, im.at, np,
                       noise_actor_token(static_cast<std::uint32_t>(entt::to_integral(root))));
-        ++sounded;
     }
-    return sounded;
 }
 
 }
 
-std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
-                                 ParticleBurstQueue* particles,
-                                 const GravityField* gravity,
-                                 NoiseField* noise) {
-    std::uint32_t hurt = 0;
+void impact_damage_step(Registry& reg, NpcPool& pool,
+                        ParticleBurstQueue* particles,
+                        NoiseField* noise) {
     // Collect first: apply_damage mutates component storage (Dead tags) and the
     // reports are removed as consumed — never mutate while iterating a view.
     static thread_local std::vector<Entity> reports;
     reports.clear();
     for (auto e : reg.view<const Impact>()) reports.push_back(e);
-    if (noise != nullptr) (void)impact_sound(reg, *noise, reports);
+    if (noise != nullptr) impact_sound(reg, *noise, reports);
 
     for (Entity e : reports) {
         const float speed = reg.get<const Impact>(e).speed;
@@ -133,19 +128,14 @@ std::uint32_t impact_damage_step(Registry& reg, NpcPool& pool,
                     reg.emplace<ChargeArmed>(
                         e, ChargeArmed{0u, entt::null,
                                        static_cast<std::uint8_t>(DamageChannel::Kinetic)});
-                    ++hurt;
                 }
             }
             continue;
         }
         const std::int16_t dmg = hp_of_energy(0.5f * kg * speed * speed);
         if (dmg <= 0) continue;
-        const DamageResult r = apply_damage(
-            reg, pool, e, dmg, DamageChannel::Kinetic, kWorldActor, nullptr,
-            particles, gravity);
-        if (r.hit) ++hurt;
+        (void)apply_damage(reg, pool, e, dmg, DamageChannel::Kinetic, kWorldActor, particles);
     }
-    return hurt;
 }
 
 }

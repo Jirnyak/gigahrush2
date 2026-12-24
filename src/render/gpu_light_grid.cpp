@@ -97,13 +97,10 @@ bool GpuLightGrid::init(VulkanDevice* dev, const char* shaderDir) {
     bakedRegions_.reserve(kPatchMaxCells);
     lastUploadedStatic_ = 0;
     lastUploadedDynamic_ = 0;
-    lastRayOverride_ = UINT32_MAX;
     staticTableDirty_ = true;
     cellOverflow_ = 0;
     cellOverflowPeak_ = 0;
     overflowFrames_ = 0;
-    dispatchesSkipped_ = 0;
-    dynBucketPeak_ = 0;
     bakedDirtyForDispatch_ = false;
     gridEverDispatched_ = false;
     gridDispatchedLastFrame_ = false;
@@ -327,12 +324,6 @@ void GpuLightGrid::set_static_intensity(uint32_t slot, float intensity) noexcept
     stagingLights_[slot].colorIntensity.w = intensity;
 }
 
-float GpuLightGrid::staged_intensity(uint32_t slot) const noexcept {
-    return (slot < staticCount_ && slot < stagingLights_.size())
-               ? stagingLights_[slot].colorIntensity.w
-               : 0.0f;
-}
-
 void GpuLightGrid::clear_lights() noexcept {
     const uint32_t n = static_cast<uint32_t>(
         std::min<std::size_t>(staticCount_, stagingLights_.size()));
@@ -340,7 +331,6 @@ void GpuLightGrid::clear_lights() noexcept {
         stagingLights_[i].colorIntensity.w = 0.0f;
     }
     dynamicCount_ = 0;
-    overflowDropped_ = 0;
 }
 
 void GpuLightGrid::add_light(const vec3& pos, float radius, const vec3& color, float intensity) noexcept {
@@ -351,7 +341,6 @@ void GpuLightGrid::add_light(const vec3& pos, float radius, const vec3& color, f
     const std::size_t idx =
         static_cast<std::size_t>(staticCount_) + dynamicCount_;
     if (idx >= stagingLights_.size()) {
-        if (!stagingLights_.empty()) ++overflowDropped_;
         return;
     }
 
@@ -373,7 +362,6 @@ void GpuLightGrid::add_light(const vec3& pos, float radius, const vec3& color, f
     const std::size_t idx =
         static_cast<std::size_t>(staticCount_) + dynamicCount_;
     if (idx >= stagingLights_.size()) {
-        if (!stagingLights_.empty()) ++overflowDropped_;
         return;
     }
 
@@ -551,14 +539,6 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
         }
     }
 
-    static const uint32_t kSurfaceRayOverride = [] {
-        const char* e = std::getenv("GIGA_SHADOW_RAYS");
-        if (!e) return 0u;
-        const long v = std::atol(e);
-        return static_cast<uint32_t>(
-            std::clamp<long>(v, 0L, static_cast<long>(kGridCellSlots)));
-    }();
-
     char* const lightDst =
         static_cast<char*>(lightMapped_) + sizeof(GpuPointLightHeader);
     const bool staticCountChanged = (staticCount_ != lastUploadedStatic_);
@@ -644,16 +624,12 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
 
     const bool needDispatch = !gridEverDispatched_ || bakedDirtyForDispatch_ ||
                               staticGridDirty || dynGeomChanged;
-    if (needDispatch || kSurfaceRayOverride != lastRayOverride_) {
-        GpuPointLightHeader header{uploadCount, 0u, 0u, kSurfaceRayOverride};
-        std::memcpy(lightMapped_, &header, sizeof(header));
-        lastRayOverride_ = kSurfaceRayOverride;
-    }
     if (!needDispatch) {
         gridDispatchedLastFrame_ = false;
-        ++dispatchesSkipped_;
         return;
     }
+    GpuPointLightHeader header{uploadCount, 0u};
+    std::memcpy(lightMapped_, &header, sizeof(header));
 
     if (dynGeomChanged && dynBucketsMapped_ != nullptr) {
         constexpr uint32_t stride = 1u + kDynBucketSlots;
@@ -737,8 +713,6 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
                                 allDynBucketsDirty_ = true;
                         }
                         if (cnt >= kDynBucketSlots) {
-                            if (kDynBucketSlots > dynBucketPeak_)
-                                dynBucketPeak_ = kDynBucketSlots;
                             const float newScore = score_of(sSq, r2, stagingLights_[i]);
                             uint32_t worstSlot = 0;
                             float worstScore = -1.0f;
@@ -757,7 +731,6 @@ void GpuLightGrid::update_and_dispatch(VkCommandBuffer cmd) noexcept {
                         }
                         dynBucketsMapped_[base + 1 + cnt] = i;
                         dynBucketsMapped_[base] = cnt + 1u;
-                        if (cnt + 1u > dynBucketPeak_) dynBucketPeak_ = cnt + 1u;
                     }
         }
         if (overflowed != 0 && (dynBucketOverflowFrames_++ % 300u) == 0u) {
@@ -893,13 +866,9 @@ void GpuLightGrid::destroy() noexcept {
     dynamicCount_ = 0;
     lastUploadedStatic_ = 0;
     lastUploadedDynamic_ = 0;
-    lastRayOverride_ = UINT32_MAX;
-    overflowDropped_ = 0;
     cellOverflow_ = 0;
     cellOverflowPeak_ = 0;
     overflowFrames_ = 0;
-    dispatchesSkipped_ = 0;
-    dynBucketPeak_ = 0;
     bakedGen_ = 0;
     dynBucketOverflowFrames_ = 0;
     staticTableDirty_ = true;

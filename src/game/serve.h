@@ -24,27 +24,11 @@ namespace giga::game {
 
 class EventBus;
 
-struct ServeTick {
-    // тел держит открытое окно деяния
-    std::uint32_t holding = 0;
-    std::uint32_t began = 0;
-    // окон отдало ВСЁ (последний квант потока)
-    std::uint32_t applied = 0;
-    // деяний сорвано: тело ушло от дела (закон 5)
-    std::uint32_t broke = 0;
-    // начато над ПРЕДМЕТОМ СВОЕЙ СУМКИ (взят)
-    std::uint32_t bag = 0;
-    std::uint32_t puddles = 0;
-    std::uint32_t byVerb[kVerbCount] = {};
-    float reliefSum = 0.0f;
-};
-
 struct ServeCtx {
     Registry& reg;
     NpcPool& pool;
     // не const: расходуемая часть предложения падает
     FloorRooms& fr;
-    // nullptr законен: деяние свершится, факт не поедет
     EventBus* bus = nullptr;
     std::uint64_t tick = 0;
     World* world = nullptr;
@@ -53,7 +37,7 @@ struct ServeCtx {
 
 // Объект деяния — источник: ячейка своей сумки или названное место; без объекта — место тела
 DeedRefusal serve_start(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
-                        const Deed& deed, ServeTick& out);
+                        const Deed& deed);
 
 // Довести вещь ячейки своей сумки до полного тем, что называет её строка; полная — успех без окна
 DeedRefusal fill(Registry& reg, NpcPool& pool, Entity e, NpcId id, const Deed& deed,

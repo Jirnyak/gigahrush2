@@ -1,11 +1,6 @@
 #include "app/app_particle_bridge.h"
 
-#include "ecs/components.h"
-#include "game/body_mesh_table.h"
-#include "game/prop_table.h"
 #include "render/material_table.h"
-#include "world/material_props.h"
-#include "world/world.h"
 
 namespace giga::app {
 

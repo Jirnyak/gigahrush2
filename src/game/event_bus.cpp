@@ -30,13 +30,12 @@ bool EventBus::publish(const Event& e) {
 }
 
 bool EventBus::publish(EventType type, std::uint32_t a, std::uint32_t b,
-                       std::uint32_t c, std::uint64_t tick) {
+                       std::uint32_t c) {
     Event e;
     e.type = type;
     e.a = a;
     e.b = b;
     e.c = c;
-    e.tick = tick;
     return publish(e);
 }
 

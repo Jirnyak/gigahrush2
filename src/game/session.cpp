@@ -6,7 +6,6 @@
 #include "ecs/components.h"
 #include "game/deed.h"
 #include "game/embody.h"
-#include "game/noise.h"
 #include "game/program_modules.h"
 #include "game/session_types.h"
 
@@ -51,17 +50,6 @@ bool abort_if_seat_dead(Registry& reg, const NpcPool& pool, Entity session) {
     return true;
 }
 
-SessionActResult reject_result(const Registry& reg, Entity session) {
-    SessionActResult r;
-    if (!reg.valid(session)) return r;
-    if (const SessionBoard* b = reg.try_get<const SessionBoard>(session)) {
-        r.nextSeat = session_live(reg, session) ? b->activeSeat : kNoSeat;
-        r.winner = b->winner;
-        r.paid = b->paid;
-    }
-    return r;
-}
-
 void session_publish_play(const Registry& reg, const Session& s, const SessionBoard& b,
                           EventBus* bus, std::uint64_t tick) {
     if (bus == nullptr || b.winner >= s.seats || !reg.valid(s.body[b.winner])) return;
@@ -71,37 +59,19 @@ void session_publish_play(const Registry& reg, const Session& s, const SessionBo
                  s.body[b.winner], tr != nullptr ? tr->pos : vec3{}, tick);
 }
 
-void session_publish_key(const Registry& reg, const Session& s,
-                         std::uint8_t seat, NoiseField* noise) {
-    if (noise == nullptr || seat >= s.seats || !reg.valid(s.body[seat])) return;
-    const Transform* tr = reg.try_get<const Transform>(s.body[seat]);
-    if (tr == nullptr) return;
-    noise_publish(
-        *noise, tr->layer, tr->pos, sound_noise(SoundRow::TerminalKey),
-        noise_actor_token(static_cast<std::uint32_t>(
-            entt::to_integral(s.body[seat]))));
-}
-
 }
 
 static SessionStart session_open(Registry& reg, NpcPool& pool, ProgramId program,
-                          const SessionSeat* seats, std::uint8_t n, std::uint32_t seed,
-                          std::uint8_t firstSeat) {
+                          const SessionSeat* seats, std::uint8_t n, std::uint32_t seed) {
     SessionStart out;
     if (program >= kProgramCount || seats == nullptr || n != kProgramSeatCount[program] ||
-        n == 0 || n > kProgramSeats || firstSeat >= n)
+        n == 0 || n > kProgramSeats)
         return out;
     Session s;
     s.program = program;
     s.seats = n;
     s.rng = hash_u32(seed);
     SessionBoard board;
-    board.activeSeat = firstSeat;
-    board.firstSeat = firstSeat;
-    board.winner = kNoSeat;
-    board.endReason = SessionEndReason::None;
-    board.paid = 0;
-    board.autoFinishAi = 0;
     for (std::uint8_t i = 0; i < kProgramSeats; ++i) {
         s.body[i] = i < n ? seats[i].body : entt::null;
         s.npc[i] = kInvalidNpc;
@@ -119,68 +89,52 @@ static SessionStart session_open(Registry& reg, NpcPool& pool, ProgramId program
 
 SessionStart session_start(Registry& reg, NpcPool& pool, ProgramId program,
                            const Entity* bodies, std::uint8_t n, std::uint32_t seed) {
-    SessionStart out;
-    if (bodies == nullptr || n == 0 || n > kProgramSeats) return out;
+    if (bodies == nullptr || n == 0 || n > kProgramSeats) return SessionStart{};
     SessionSeat seats[kProgramSeats]{};
     for (std::uint8_t i = 0; i < n; ++i) {
         seats[i].body = bodies[i];
         seats[i].control = i == 0 ? SeatControl::External : SeatControl::Ai;
     }
-    out = session_open(reg, pool, program, seats, n, seed, 0);
-    if (reg.valid(out.session)) reg.get<SessionBoard>(out.session).autoFinishAi = 1;
-    return out;
+    return session_open(reg, pool, program, seats, n, seed);
 }
 
 static SessionActResult session_poll(Registry& reg, NpcPool& pool, Entity session) {
-    if (!session_live(reg, session) || !reg.all_of<SessionBoard>(session))
-        return reject_result(reg, session);
-    if (abort_if_seat_dead(reg, pool, session)) {
-        return SessionActResult{SessionActStatus::Aborted, kProgramNoSaid, kNoSeat, kNoSeat, 0};
-    }
-    const SessionBoard& b = reg.get<const SessionBoard>(session);
-    return SessionActResult{SessionActStatus::TurnContinues, kProgramNoSaid, b.activeSeat, kNoSeat,
-                            0};
+    if (!session_live(reg, session) || !reg.all_of<SessionBoard>(session)) return {};
+    if (abort_if_seat_dead(reg, pool, session))
+        return SessionActResult{SessionActStatus::Aborted, kProgramNoSaid};
+    return SessionActResult{SessionActStatus::TurnContinues, kProgramNoSaid};
 }
 
 static SessionActResult session_act(Registry& reg, NpcPool& pool, EventBus* bus,
                                     std::uint64_t tick, Entity session, std::uint8_t seat,
-                                    std::uint8_t move, NoiseField* noise = nullptr) {
-    if (!session_live(reg, session) || !reg.all_of<SessionBoard>(session))
-        return reject_result(reg, session);
+                                    std::uint8_t move) {
+    if (!session_live(reg, session) || !reg.all_of<SessionBoard>(session)) return {};
     const SessionActResult polled = session_poll(reg, pool, session);
     if (polled.status == SessionActStatus::Aborted) return polled;
     Session& s = reg.get<Session>(session);
     SessionBoard& b = reg.get<SessionBoard>(session);
-    if (seat >= s.seats) return reject_result(reg, session);
+    if (seat >= s.seats) return {};
     const std::uint8_t leaveMove = kProgramLeave[kProgramModule[s.program]];
     if (move == leaveMove) {
         const std::uint8_t said = module_of(s).move(reg, pool, session, s, b, seat, move);
         s.phase = SessionPhase::Over;
         b.activeSeat = kNoSeat;
         b.endReason = SessionEndReason::Leave;
-        session_publish_key(reg, s, seat, noise);
         session_publish_play(reg, s, b, bus, tick);
-        return SessionActResult{SessionActStatus::Finished, said, kNoSeat, b.winner, b.paid};
+        return SessionActResult{SessionActStatus::Finished, said};
     }
-    if (seat != b.activeSeat) return reject_result(reg, session);
+    if (seat != b.activeSeat) return {};
     const std::uint8_t prevSeat = b.activeSeat;
     const std::uint8_t said = module_of(s).move(reg, pool, session, s, b, seat, move);
     if (s.phase != SessionPhase::Live) {
         b.activeSeat = kNoSeat;
         if (b.endReason == SessionEndReason::None) b.endReason = SessionEndReason::Normal;
-        session_publish_key(reg, s, seat, noise);
         session_publish_play(reg, s, b, bus, tick);
-        return SessionActResult{SessionActStatus::Finished, said, kNoSeat, b.winner, b.paid};
+        return SessionActResult{SessionActStatus::Finished, said};
     }
-    if (b.activeSeat != prevSeat) {
-        session_publish_key(reg, s, seat, noise);
-        return SessionActResult{SessionActStatus::TurnPassed, said, b.activeSeat, kNoSeat, 0};
-    }
-    if (said != kProgramNoSaid) {
-        session_publish_key(reg, s, seat, noise);
-        return SessionActResult{SessionActStatus::TurnContinues, said, b.activeSeat, kNoSeat, 0};
-    }
-    return reject_result(reg, session);
+    if (b.activeSeat != prevSeat) return SessionActResult{SessionActStatus::TurnPassed, said};
+    if (said != kProgramNoSaid) return SessionActResult{SessionActStatus::TurnContinues, said};
+    return {};
 }
 
 static std::uint8_t session_ai_pick(const Registry& reg, const NpcPool& pool, Entity session,
@@ -200,20 +154,17 @@ static SessionActResult session_ai_turn(Registry& reg, NpcPool& pool, EventBus* 
     const Session& s = reg.get<const Session>(session);
     const SessionBoard& b = reg.get<const SessionBoard>(session);
     const std::uint8_t seat = b.activeSeat;
-    if (seat >= s.seats || b.control[seat] != SeatControl::Ai)
-        return reject_result(reg, session);
+    if (seat >= s.seats || b.control[seat] != SeatControl::Ai) return {};
     const std::uint8_t mv = session_ai_pick(reg, pool, session, seat);
-    if (mv == kNoMove) return reject_result(reg, session);
+    if (mv == kNoMove) return {};
     return session_act(reg, pool, bus, tick, session, seat, mv);
 }
 
 std::uint8_t session_move(Registry& reg, NpcPool& pool, EventBus* bus, std::uint64_t tick,
-                          Entity session, std::uint8_t seat, std::uint8_t move,
-                          NoiseField* noise) {
-    const SessionActResult r = session_act(reg, pool, bus, tick, session, seat, move, noise);
+                          Entity session, std::uint8_t seat, std::uint8_t move) {
+    const SessionActResult r = session_act(reg, pool, bus, tick, session, seat, move);
     if (r.status == SessionActStatus::TurnPassed && reg.valid(session)) {
-        const SessionBoard* b = reg.try_get<const SessionBoard>(session);
-        if (b != nullptr && b->autoFinishAi != 0) {
+        if (reg.all_of<SessionBoard>(session)) {
             for (std::uint32_t step = 0; step < kAutoAiTurnGuard && session_live(reg, session);
                  ++step) {
                 const Session& s = reg.get<const Session>(session);

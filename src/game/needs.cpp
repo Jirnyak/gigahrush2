@@ -9,11 +9,6 @@
 
 namespace giga::game {
 
-static_assert(kVerbNeedFood == NeedFood && kVerbNeedWater == NeedWater &&
-                  kVerbNeedSleep == NeedSleep && kVerbNeedPee == NeedPee &&
-                  kVerbNeedPoo == NeedPoo,
-              "kVerbNeed* bit masks must match NeedBit in needs.h");
-
 namespace {
 
 inline constexpr std::uint32_t kSaltNeedsSubstitute = 0x0a1eed5u;
@@ -137,9 +132,9 @@ void needs_advance(Needs& n, float dt, const NeedsFlow& flow, ReliefResult* void
 float needs_speed_scale(const Needs& n) {
     return needs_unpack(n).sleep <= 0.0f ? kSleepExhaustedSpeedScale : 1.0f;
 }
-int relief_urine(World& w, const vec3& pos, int count,
-                 std::vector<std::uint32_t>& cells) {
-    return pour_matter(w, pos, material_row("urine"), count, cells);
+void relief_urine(World& w, const vec3& pos, int count,
+                  std::vector<std::uint32_t>& cells) {
+    (void)pour_matter(w, pos, material_row("urine"), count, cells);
 }
 
 bool effect_land_needs(Registry& reg, NpcPool& pool, Entity e, NpcId id,
@@ -242,11 +237,9 @@ SatisfyResult needs_satisfy(Needs& n, VerbId verb, float amount, std::uint32_t s
     SatisfyResult out;
     NeedsFloat v = needs_unpack(n);
     const auto fill = [&](float& bar) {
-        if (amount <= 0.0f) return false;
-        out.gained = top_up(bar, amount);
-        out.span = out.gained;
+        if (amount <= 0.0f) return;
+        out.span = top_up(bar, amount);
         out.served = true;
-        return true;
     };
     switch (verb) {
         case kVerbSleep:
@@ -261,12 +254,11 @@ SatisfyResult needs_satisfy(Needs& n, VerbId verb, float amount, std::uint32_t s
         case kVerbToilet: {
             if (amount <= 0.0f) return out;
             const ReliefResult r = relieve_needs(n, amount, amount, salt);
-            out.gained = r.pee + r.poo;
             out.relievedPee = r.pee;
             out.span = r.pee > r.poo ? r.pee : r.poo;
             // «Нечего снимать» — тоже отказ значением: пустое тело не
             // облегчается, и вызывающий не начнёт деяния, которое ничего не даст.
-            out.served = out.gained > 0.0f;
+            out.served = r.pee + r.poo > 0.0f;
             return out;
         }
         default:

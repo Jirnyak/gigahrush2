@@ -8,6 +8,6 @@
 
 namespace giga::game {
 
-void serve_step(const ServeCtx& ctx, LayerId layer, ServeTick& out);
+void serve_step(const ServeCtx& ctx, LayerId layer);
 
 }

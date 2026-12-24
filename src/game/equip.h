@@ -67,7 +67,7 @@ int equipped_index(const Inventory& inv, const Equipped& eq, EquipSlot slot);
 
 ItemId equipped_item(const Inventory& inv, const Equipped& eq, EquipSlot slot);
 
-bool equip_forget_stale(const Inventory& inv, Equipped& eq);
+void equip_forget_stale(const Inventory& inv, Equipped& eq);
 
 inline void equip_follow(Equipped& eq, std::uint8_t from, std::uint8_t to, bool swapped) {
     // Одна ячейка — в одном слоте тела: влитая в уже надетую стопку второй слот не держит

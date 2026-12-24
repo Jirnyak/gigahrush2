@@ -4,7 +4,6 @@
 #include <cmath>
 #include <cstdio>
 
-#include "app/app_prof_stats.h"
 #include "app/settings_ui.h"
 #include "core/wrap.h"
 #include "ecs/components.h"
@@ -13,12 +12,10 @@
 #include "game/combat.h"
 #include "game/flicker.h"
 #include "game/geom_writer.h"
-#include "game/interactor.h"
 #include "game/light_table.h"
 #include "game/prop_light.h"
 #include "game/prop_system.h"
 #include "sim/presence.h"
-#include "world/world.h"
 
 namespace giga::app {
 
@@ -72,20 +69,7 @@ void LightBridgeState::collect_scene_lights(gpu::GpuLightGrid& grid,
     }
     grid.clear_lights();
 
-    static const giga::PresenceId kLightPresence = giga::presence_register({
-        "light:dynamic-emitters",
-        giga::PresenceLevel::kVisible,
-        giga::PresenceClass::kCoarsen,
-        0.54f,
-        0.234f,
-        "problems.md §78 (:4804-4806): rebuild_emitter_field, обход 2 097 152 "
-        "клеток, 324-491 мс на входе этажа => 0.155-0.234 мкс/клетка; берём "
-        "худшее 0.234. ТА ЖЕ работа после распараллеливания §78.1 (:4848) "
-        "стоит 31.0 мс => 0.0148 мкс, то есть 0.234 консервативна в 15.8 раза. "
-        "ШТУКА ЗДЕСЬ ДРУГАЯ (клетка, не лампа) — опровергается скобкой prof "
-        "вокруг самого предиката, и тогда N пересчитывается",
-    });
-    const float kFogRadius = giga::presence_radius(kLightPresence);
+    const float kFogRadius = giga::kPresenceVisibleRadius;
     auto light_reaches_view = [&](const vec3& pos, float radius,
                                   float& outDistSq) {
         const float dx = wrap_delta_f(camPos.x, pos.x, kWorldExtent);

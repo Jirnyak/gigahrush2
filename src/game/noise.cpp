@@ -6,15 +6,9 @@ namespace giga::game {
 
 std::uint32_t noise_publish(NoiseField& field, LayerId layer, const vec3& pos,
                             const NoiseProfile& p, std::uint32_t actor) {
-    if (!(p.levelDb > 0.0f) || p.ttlMs == 0 || p.sound >= SoundRow::Count) {
-        ++field.dropped;
-        return 0;
-    }
+    if (!(p.levelDb > 0.0f) || p.ttlMs == 0 || p.sound >= SoundRow::Count) return 0;
     // Отказ, не id % 256: иначе выстрел на одном этаже был бы слышен на другом
-    if (layer > kNoiseLayerMax) {
-        ++field.dropped;
-        return 0;
-    }
+    if (layer > kNoiseLayerMax) return 0;
 
     std::size_t free = kNoiseCap;
     std::size_t weakest = kNoiseCap;
@@ -36,15 +30,10 @@ std::uint32_t noise_publish(NoiseField& field, LayerId layer, const vec3& pos,
 
     std::size_t at = free;
     if (at == kNoiseCap) {
-        if (weakest == kNoiseCap) {
-            ++field.dropped;
-            return 0;
-        }
+        if (weakest == kNoiseCap) return 0;
         if (p.levelDb < weakestDb ||
-            (p.levelDb == weakestDb && p.ttlMs <= weakestTtl)) {
-            ++field.dropped;
+            (p.levelDb == weakestDb && p.ttlMs <= weakestTtl))
             return 0;
-        }
         at = weakest;
         --field.liveCount;
     }
@@ -67,11 +56,10 @@ std::uint32_t noise_publish(NoiseField& field, LayerId layer, const vec3& pos,
     return n.id;
 }
 
-std::uint32_t noise_step(NoiseField& field, std::uint32_t dtMs) {
-    if (field.liveCount == 0) return 0;
+void noise_step(NoiseField& field, std::uint32_t dtMs) {
+    if (field.liveCount == 0) return;
     const std::uint16_t d = dtMs > 0xFFFFu ? 0xFFFFu
                                            : static_cast<std::uint16_t>(dtMs);
-    std::uint32_t expired = 0;
     for (Noise& s : field.slot) {
         if (s.id == 0) continue;
         if (s.ttlMs > d) {
@@ -81,10 +69,8 @@ std::uint32_t noise_step(NoiseField& field, std::uint32_t dtMs) {
         // Expired. The slot is zeroed rather than merely id-cleared so a stale
         // position can never be read back through a bug elsewhere.
         s = Noise{};
-        ++expired;
         --field.liveCount;
     }
-    return expired;
 }
 
 // nextId не сбрасывается: помнящий последний id иначе пропустил бы шумы нового этажа

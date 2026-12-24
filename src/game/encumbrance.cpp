@@ -106,10 +106,9 @@ float body_carry_force(const Registry& reg, Entity e, std::uint64_t tick) {
 
 void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
                       float dt, std::uint64_t tick,
-                      NoiseField* noiseField,
-                      const World* world) {
-    const GravityField* gravity = world != nullptr ? &world->gravity() : nullptr;
+                      NoiseField* noiseField, const World* world) {
     if (dt <= 0.0f) return;
+    const GravityField& gravity = world->gravity();
 
     struct Held {
         Entity carrier;
@@ -167,8 +166,7 @@ void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         mass.load = static_cast<float>(carriedG) * 0.001f;
         mass.kg = bodyKg + mass.load;
 
-        const vec3 gHere = gravity != nullptr ? gravity->at(view.get<const Transform>(e).pos)
-                                              : GravityField{}.global;
+        const vec3 gHere = gravity.at(view.get<const Transform>(e).pos);
         const float pace = body_pace(needs, eff, body_walk_scale(row, height, length(gHere)));
         const float paceAll = pace * body_quantity(reg, e, Quantity::Speed, tick);
         const auto* grounded = reg.try_get<const GravityAffected>(e);
@@ -177,11 +175,10 @@ void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
         // Касательная к тяге часть скорости — то, чем тело БЕЖИТ; подъём по
         // ступеньке и посадка идут вдоль тяги и бегом не считаются.
         float vt2 = v2;
-        if (vel != nullptr && gravity != nullptr) {
-            const vec3 g = gravity->at(view.get<const Transform>(e).pos);
-            const float gl2 = dot(g, g);
+        if (vel != nullptr) {
+            const float gl2 = dot(gHere, gHere);
             if (gl2 > 0.0f) {
-                const float along = dot(vel->v, g);
+                const float along = dot(vel->v, gHere);
                 vt2 = v2 - along * along / gl2;
                 if (vt2 < 0.0f) vt2 = 0.0f;
             }
@@ -197,8 +194,7 @@ void encumbrance_step(Registry& reg, NpcPool& pool, LayerId layer,
                                                            : 0.0f;
     }
 
-    if (noiseField == nullptr || world == nullptr) return;
-    const vec3 up = world->gravity().up_vector();
+    const vec3 up = gravity.up_vector();
     const vec3 upAbs{std::fabs(up.x), std::fabs(up.y), std::fabs(up.z)};
     for (auto [e, gt, tr, mass, ga, box] :
          reg.view<Gait, const Transform, const Mass, const GravityAffected, const AABB>().each()) {

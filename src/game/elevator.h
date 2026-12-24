@@ -19,12 +19,10 @@ struct NoiseField;
 
 struct RideResult {
     Entity player = entt::null;
-    LayerId layer = kInvalidLayer;
     int floor = 0;
     std::uint32_t movedTotal = 0;
     std::uint32_t movedBodies = 0;
     std::uint32_t movedOther = 0;
-    bool moved = false;
 };
 
 std::uint32_t elevator_ride_ticks(int fromFloor, int toFloor);

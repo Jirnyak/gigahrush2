@@ -22,7 +22,7 @@ public:
 
     SubField() : pageOf_(kMacroCells, kNoPage) {}
 
-    // Источник жив: at()/paged() индексируют pageOf_ без проверки — таблица остаётся kMacroCells
+    // Источник жив: paged() индексирует pageOf_ без проверки — таблица остаётся kMacroCells
     SubField(SubField&& o) noexcept
         : pageOf_(std::move(o.pageOf_)),
           pages_(std::move(o.pages_)),
@@ -64,19 +64,6 @@ public:
         remote_.shrink_to_fit();
     }
 
-    // Value of one sub-voxel. `base` is the cell's uniform value, supplied by
-    // the caller (see header note); it is returned verbatim for unpaged cells.
-    T at(std::size_t ci, int bit, T base) const {
-        const std::uint32_t p = pageOf_[ci];
-        return p == kNoPage ? base : pages_[p].v[bit];
-    }
-
-    T at(int cx, int cy, int cz, int sx, int sy, int sz, T base) const {
-        return at(macro_index(wrap_macro(cx), wrap_macro(cy), wrap_macro(cz)),
-                  sub_bit(sx, sy, sz), base);
-    }
-
-    // Direct page access for bulk work; nullptr when the cell is uniform.
     T* page(std::size_t ci) {
         const std::uint32_t p = pageOf_[ci];
         return p == kNoPage ? nullptr : pages_[p].v;
@@ -133,20 +120,6 @@ public:
                 std::uint64_t w = 0;
                 std::memcpy(&w, v + i, sizeof(w));
                 if (w != pat) return false;
-            }
-            return true;
-        } else if constexpr (sizeof(T) == 3 &&
-                             std::has_unique_object_representations_v<T> &&
-                             (kSubVoxels % 8) == 0) {
-            std::uint8_t buf[24];
-            for (int k = 0; k < 8; ++k) std::memcpy(buf + k * 3, &first, 3);
-            std::uint64_t pat[3];
-            std::memcpy(pat, buf, 24);
-            for (int i = 0; i < kSubVoxels; i += 8) {
-                std::uint64_t w[3];
-                std::memcpy(w, v + i, 24);
-                if (w[0] != pat[0] || w[1] != pat[1] || w[2] != pat[2])
-                    return false;
             }
             return true;
         } else {
@@ -258,9 +231,6 @@ public:
         return static_cast<const SubField<T>*>(it->second->ptr);
     }
 
-    bool exists(const std::string& name) const {
-        return fields_.count(name) != 0;
-    }
     std::size_t count() const { return fields_.size(); }
 
 private:

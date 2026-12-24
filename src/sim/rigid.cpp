@@ -237,23 +237,10 @@ void motor_drive(const Anchor& a, const Transform& tr, vec3 carrierV, float left
 }
 
 void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
-    if (dt == 0.0f) return;
-    if (!std::isfinite(dt) || dt < 0.0f) {
-        std::fprintf(stderr, "[rigid] rigid_body_step: invalid dt %.6f — skipped\n",
-                     static_cast<double>(dt));
-        return;
-    }
-
     // На терминальных 55.5 м/с не пролететь атом 0.25 м: 0.25/55.5 = 4.5 мс → 4 мс, два подшага
-    constexpr float kMaxDt = 0.1f;
-    const float clampedDt = dt > kMaxDt ? kMaxDt : dt;
-    constexpr float kMaxStep = 0.004f;
-    constexpr int kMaxSteps = 8;
-    const float rawSteps = std::ceil(clampedDt / kMaxStep);
-    const int steps = (rawSteps >= static_cast<float>(kMaxSteps))
-                          ? kMaxSteps
-                          : std::max(1, static_cast<int>(rawSteps));
-    const float h = clampedDt / static_cast<float>(steps);
+    constexpr int steps = 2;
+    static_assert(kSimDt <= 0.004f * steps);
+    const float h = dt / static_cast<float>(steps);
 
     auto view = reg.view<RigidBody, Transform, Velocity>();
     auto links = reg.view<const JointLink>();
@@ -800,7 +787,6 @@ void rigid_body_step(Registry& reg, LevelStack& stack, float dt) {
     static const PresenceId kLinkQueue = presence_register({
         "rigid:links",
         PresenceLevel::kFloor,
-        PresenceClass::kFreeze,
         3.84f,
         7.5f,
         "проба очереди вне дерева: 256 цепей по 7 коробок падают кучей на решётке 0.7 м, считаются "

@@ -22,8 +22,6 @@ struct SubVoxelAnchor {
     std::uint8_t subX = 0, subY = 0, subZ = 0;
     // anchor_face_pack(axis, dir) = axis*2 + (dir<0): 0=X+ 1=X- 2=Y+ 3=Y- 4=Z+ 5=Z-
     std::uint8_t face = 0;
-                           // 0=X+ 1=X- 2=Y+ 3=Y- 4=Z+ 5=Z-; dir — шаг ОТ
-                           // опоры К вещи (нормаль крепления).
 };
 
 struct AnchorUV {

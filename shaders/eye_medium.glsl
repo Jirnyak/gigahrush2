@@ -71,13 +71,6 @@ void eye_medium_matter(inout EyeMedium m, uint mm, float len) {
     m.glow += linAlb * (kMatEmissive[mmi] * emitScale);
 }
 
-vec3 eye_medium_colour(EyeMedium m, vec3 envLight) {
-    float invD = 1.0 / max(m.depth, 1e-4);
-    vec3 avgAlb = m.tint * invD;
-    vec3 emitOut = m.glow / (vec3(1.0) + m.glow * 0.55);
-    return avgAlb * (envLight * 0.62) + emitOut;
-}
-
 vec3 eye_medium_apply(vec3 lit, EyeMedium m, vec3 envLight) {
     if (m.depth <= 0.0) return lit;
     float invD = 1.0 / max(m.depth, 1e-4);

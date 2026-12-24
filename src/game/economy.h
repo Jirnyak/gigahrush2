@@ -4,9 +4,6 @@
 #include <cstdint>
 #include <type_traits>
 
-#include "game/barter.h"
-#include "game/craft.h"
-#include "game/deed.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
 #include "game/world_passport.h"

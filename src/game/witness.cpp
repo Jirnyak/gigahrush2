@@ -4,18 +4,10 @@
 #include <cmath>
 #include <utility>
 
-#include "core/tick.h"
-#include "core/wrap.h"
 #include "ecs/components.h"
 #include "game/body_sheet.h"
-#include "game/brain_table.h"
-#include "game/combat.h"
-#include "game/effect.h"
-#include "game/noise.h"
 #include "game/npc_ref.h"
-#include "game/sound_field.h"
 #include "world/types.h"
-#include "world/world.h"
 
 namespace giga::game {
 

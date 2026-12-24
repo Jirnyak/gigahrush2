@@ -11,7 +11,6 @@
 
 #include "render/mem_tally.h"
 #include "render/vk_device.h"
-#include "world/destruct.h"
 #include "world/macro_grid.h"
 #include "world/material_props.h"
 #include "world/subfield.h"
@@ -367,8 +366,6 @@ bool VoxelMirror::init(VulkanDevice& dev) {
     uploadGen_.assign(kMacroCells, 0u);
     baseOf_.assign(kMacroCells, kNoPage);
     flushGen_ = 1u;
-    lastFlushCells_ = 0;
-    lastFlushBytes_ = 0;
     overflowEvents_ = 0;
     ready_ = true;
     return true;
@@ -389,8 +386,6 @@ void VoxelMirror::clear_dirty_() {
     idxCopies_.clear();
     poolCopies_.clear();
     classCopies_.clear();
-    lastFlushCells_ = 0;
-    lastFlushBytes_ = 0;
 }
 
 void VoxelMirror::base_release_(std::uint32_t ci) {
@@ -484,7 +479,6 @@ void VoxelMirror::destroy() {
     poolCap_ = 0;
     overflowEvents_ = 0;
     shieldOverflowLogged_ = false;
-    pageOverflow_ = false;
     entryPending_ = false;
     entryPoolOff_ = 0;
     entryFrames_ = 0;
@@ -736,7 +730,6 @@ bool VoxelMirror::upload_wholesale_(World& world, bool darkIdx) {
         sub ? static_cast<std::uint32_t>(sub->page_count()) : 0u;
     if (pagePool_.buffer == VK_NULL_HANDLE || poolCap_ == 0u) {
         poolPages_ = 0u;
-        pageOverflow_ = pageCount > 0u;
         return false;
     }
     if (pageCount > poolCap_)
@@ -745,7 +738,6 @@ bool VoxelMirror::upload_wholesale_(World& world, bool darkIdx) {
                      "клетки за ёмкостью рисуются однородным типом\n",
                      pageCount, poolCap_);
     poolPages_ = pageCount < poolCap_ ? pageCount : poolCap_;
-    pageOverflow_ = pageCount > poolCap_;
     idxScratch_.assign(kMacroCells, kNoPage);
     if (sub && !darkIdx) {
         const std::uint32_t* tab = sub->page_table();
@@ -859,7 +851,6 @@ bool VoxelMirror::upload_entry_step(const World& world) {
         const std::uint32_t uploadedPages =
             static_cast<std::uint32_t>(total / kPageBytes);
         poolPages_ = uploadedPages;
-        pageOverflow_ = sub->page_count() > poolCap_;
         idxScratch_.assign(kMacroCells, kNoPage);
         const std::uint32_t* tab = sub->page_table();
         for (std::size_t i = 0; i < kMacroCells; ++i)
@@ -922,8 +913,6 @@ void VoxelMirror::mark_page_idx_dirty(const std::uint32_t* cells,
 
 void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
                         const World& world) {
-    lastFlushCells_ = 0;
-    lastFlushBytes_ = 0;
     lastFillCells_.clear();
     lastOccPatches_.clear();
     lastAtomPatches_.clear();
@@ -961,7 +950,6 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
                    ? static_cast<std::uint32_t>(sub->page_count())
                    : poolCap_)
             : 0u;
-    pageOverflow_ = sub && sub->page_count() > poolCap_;
     poolPages_ = poolCount;
 
     // +3 Б на клетку — потолок выравнивания рана до 4 Б (ранов не больше клеток), иначе выход за staging
@@ -1176,9 +1164,6 @@ void VoxelMirror::flush(VkCommandBuffer cmd, std::uint32_t frameIndex,
                      "[mirror] staging window full: %zu + %zu cells carried to the "
                      "next frame (uploaded %zu + %zu, %zu KiB)\n",
                      dirty_.size(), idxDirty_.size(), take, takeIdx, off / 1024u);
-
-    lastFlushCells_ = static_cast<std::uint32_t>(take + takeIdx);
-    lastFlushBytes_ = static_cast<std::uint32_t>(off);
 }
 
 bool VoxelMirror::readback_compare(VulkanBuffer& src, const void* expected,

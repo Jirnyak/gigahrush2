@@ -134,13 +134,6 @@ void GpuCullPass::reset_batch_state() noexcept {
     batchFrame_     = 0u;
     batchLastRange_ = -1;
     batchActive_    = false;
-    batchAuto_      = false;
-}
-
-void GpuCullPass::begin_batch() noexcept {
-    reset_batch_state();
-    batchActive_ = true;
-    batchAuto_   = false;
 }
 
 void GpuCullPass::flush_batch(VkCommandBuffer cmd) noexcept {
@@ -536,7 +529,7 @@ void GpuCullPass::record_cull(VkCommandBuffer cmd,
         srcInstanceBuf == VK_NULL_HANDLE ||
         outCulledInstanceBuf == VK_NULL_HANDLE ||
         outIndirectBuf == VK_NULL_HANDLE) {
-        if (batchActive_ && batchAuto_ && batchCmd_ == cmd) flush_batch(cmd);
+        if (batchActive_ && batchCmd_ == cmd) flush_batch(cmd);
         return;
     }
 
@@ -572,27 +565,17 @@ void GpuCullPass::record_cull(VkCommandBuffer cmd,
     item.frameIndex           = ownerFrame;
     item.range                = range;
 
-    if (batchActive_ && !batchAuto_) {
-        if (batchCmd_ == VK_NULL_HANDLE) batchCmd_ = cmd;
-        if (batchCmd_ == cmd) {
-            pending_.push_back(item);
-            return;
-        }
-        reset_batch_state();
-    }
-
     if (owner != nullptr && range >= 0) {
         const int firstR = owner->first_active_range(ownerFrame);
         const int lastR  = owner->last_active_range(ownerFrame);
         if (!batchActive_ && range == firstR && firstR >= 0 && lastR >= firstR) {
             batchActive_    = true;
-            batchAuto_      = true;
             batchCmd_       = cmd;
             batchOwner_     = owner;
             batchFrame_     = ownerFrame;
             batchLastRange_ = -1;
         }
-        if (batchActive_ && batchAuto_ && batchCmd_ == cmd &&
+        if (batchActive_ && batchCmd_ == cmd &&
             batchOwner_ == owner && batchFrame_ == ownerFrame &&
             range > batchLastRange_) {
             pending_.push_back(item);

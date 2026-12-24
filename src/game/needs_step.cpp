@@ -11,11 +11,10 @@
 
 namespace giga::game {
 
-NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
-                     EventBus* bus, std::uint64_t tick, World* world,
-                     std::vector<std::uint32_t>* excreted) {
-    NeedsTick out;
-    if (dt <= 0.0f) return out;
+void needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
+                EventBus* bus, std::uint64_t tick, World* world,
+                std::vector<std::uint32_t>* excreted) {
+    if (dt <= 0.0f) return;
 
     (void)reg.storage<Dead>();
     auto view = reg.view<const NpcRef, const Transform>();
@@ -35,12 +34,10 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
                       NeedsFlow{upkeep, ex != nullptr ? ex->run : 0.0f,
                                 ex != nullptr ? ex->overload : 0.0f},
                       &voided, tick);
-        if (bus != nullptr && (voided.pee > 0.0f || voided.poo > 0.0f))
+        if (voided.pee > 0.0f || voided.poo > 0.0f)
             deed_publish(*bus, Deed{{}, 0, kVerbToilet}, e, tr.pos, tick);
-        if (voided.pee > 0.0f && world != nullptr && excreted != nullptr)
-            out.puddles += static_cast<std::uint32_t>(
-                relief_urine(*world, tr.pos, kReliefUrineAtoms, *excreted));
-        ++out.bodies;
+        if (voided.pee > 0.0f)
+            relief_urine(*world, tr.pos, kReliefUrineAtoms, *excreted);
 
         // hpDebt — доля 0..100% ([npcs.md]): целочисленный бар, целое очко
         // урона снимается ровно при переполнении 100%
@@ -51,12 +48,9 @@ NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
         v.hpDebt -= whole;
         needs_pack(n, v);
 
-        const DamageResult r = apply_damage(reg, pool, e,
-                                            static_cast<std::int16_t>(whole),
-                                            kAttritionChannel, kWorldActor);
-        if (r.lethal) ++out.crowdKilled;
+        apply_damage(reg, pool, e, static_cast<std::int16_t>(whole), kAttritionChannel,
+                     kWorldActor);
     }
-    return out;
 }
 
 bool effect_land(Registry& reg, NpcPool& pool, Entity e, NpcId id, EffectId fx,

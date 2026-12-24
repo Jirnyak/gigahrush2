@@ -9,16 +9,12 @@
 namespace giga {
 
 struct FloorAwakenStats {
-    // страниц было на входе
     std::size_t paged = 0;
     std::size_t settled = 0;
-    // клеток с материей, которую автомат может двинуть
     std::size_t mobile = 0;
     double ms = 0.0;
 };
 
-// Зовётся ОДИН раз на рождение этажа, обеими ветками, после того как геометрия
-// и жидкости легли ([game/floor_stream.cpp] build_world_half).
 FloorAwakenStats floor_awaken(World& w);
 
 struct MaskAuditStats {
@@ -48,7 +44,6 @@ std::size_t open_frontier_cube(World& w, std::uint32_t ci,
                                std::vector<std::uint32_t>* opened);
 
 struct FloorFrontierStats {
-    // клеток с подвижной материей (не полная статика)
     std::size_t sources = 0;
     std::size_t pages = 0;
     double ms = 0.0;
@@ -70,13 +65,6 @@ static_assert(kHoldGridCells == 4096u, "держ-решётка 16^3 = 4096 ба
 // Степень двойки над бюджетом 0.1 мс/кадр (~1875 стр./подтик); оборот 2^21 клеток ≈ 33 с
 inline constexpr std::size_t kCollapseCellsPerSubstep = 2048u;
 
-struct PageCollapseStats {
-    std::size_t scanned = 0;
-    // пропущено по держ-решётке 16³
-    std::size_t heldSkipped = 0;
-    std::size_t matCollapsed = 0;
-};
-
 inline std::size_t hold_block_of_cell(std::size_t ci) {
     const std::size_t d = static_cast<std::size_t>(kMacroDim);
     const std::size_t sd = static_cast<std::size_t>(kSubDim);
@@ -91,7 +79,7 @@ void stamp_hold_block_27(std::uint8_t holdGrid[kHoldGridCells],
                          std::uint64_t stampedCenterBits[kHoldGridCells / 64],
                          std::uint32_t ci, std::uint8_t ttl);
 
-PageCollapseStats collapse_uniform_cursor_step(
+void collapse_uniform_cursor_step(
     World& w, std::size_t& cursor, std::size_t cellsToScan,
     const std::uint8_t* holdGrid, std::vector<std::uint64_t>* frontierDoneBits,
     std::vector<std::uint32_t>& collapsedOut);

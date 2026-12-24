@@ -568,12 +568,6 @@ void bake_light_visibility(const MacroGrid& grid, const LightVisLamp* lamps,
                      .count();
 }
 
-std::uint64_t light_vis_fnv(const LightVisBake& b) {
-    std::uint64_t h = kFnv64Basis;
-    for (std::uint32_t w : b.cells) h = fnv64_step(h, w);
-    return h;
-}
-
 namespace {
 
 std::uint64_t mix_lanes(std::uint64_t seed, const void* data,

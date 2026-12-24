@@ -43,8 +43,6 @@ inline TypeTag type_tag() {
 
 class FieldRegistry {
 public:
-    // Fetch an existing field or create it (initialized to `init`). Returns a
-    // reference; the field lives as long as the registry.
     template <class T>
     Field<T>& get_or_create(const std::string& name, const T& init = T{}) {
         auto it = fields_.find(name);
@@ -69,8 +67,6 @@ public:
         return ref;
     }
 
-    // Non-creating lookup. Returns nullptr if absent or if T mismatches the
-    // registered element type (safe: never reinterprets memory).
     template <class T>
     Field<T>* find(const std::string& name) {
         auto it = fields_.find(name);
@@ -86,9 +82,6 @@ public:
         return static_cast<const Field<T>*>(it->second->ptr);
     }
 
-    bool exists(const std::string& name) const {
-        return fields_.count(name) != 0;
-    }
     std::size_t count() const { return fields_.size(); }
 
 private:

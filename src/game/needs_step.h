@@ -15,10 +15,9 @@ class World;
 
 namespace giga::game {
 
-NeedsTick needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
-                     EventBus* bus = nullptr, std::uint64_t tick = 0,
-                     World* world = nullptr,
-                     std::vector<std::uint32_t>* excreted = nullptr);
+void needs_step(Registry& reg, NpcPool& pool, LayerId layer, float dt,
+                EventBus* bus, std::uint64_t tick, World* world,
+                std::vector<std::uint32_t>* excreted);
 
 bool effect_land(Registry& reg, NpcPool& pool, Entity e, NpcId id, EffectId fx,
                  std::uint64_t tick, EffectPart part = {});

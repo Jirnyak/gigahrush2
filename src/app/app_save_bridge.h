@@ -12,7 +12,6 @@
 #include "ecs/registry.h"
 #include "game/object_ref.h"
 #include "game/floor_stream.h"
-#include "game/interact_table.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
 #include "game/save.h"
@@ -50,7 +49,6 @@ struct VulkanRenderer;
 
 namespace giga::app {
 
-struct AppProfState;
 class FloorIoState;
 class LightBridgeState;
 class ParticleBridgeState;
@@ -81,7 +79,6 @@ struct SaveBridgeCtx {
     FloorIoState& floorIo;
     LightBridgeState& lightBridge;
     ParticleBridgeState& particleBridge;
-    AppProfState& prof;
 
     gpu::VulkanRenderer& renderer;
     gpu::ImGuiLayer& hud;
@@ -123,7 +120,6 @@ struct SaveBridgeCtx {
     CameraMatrices& lastCamMat;
 
     std::uint32_t& kills;
-    std::uint32_t& crowdDead;
 
     bool& wireClockReset;
     bool& clothClockReset;
@@ -143,7 +139,6 @@ struct SaveBridgeCtx {
     game::ItemId& useItemWanted;
     CraftUiRequest& pendingCraftReq;
     BarterUiPending& pendingBarter;
-    int& pendingRepairSlot;
     TellerUiRequest& pendingTeller;
     bool& throwWanted;
     std::vector<game::Deed>& deeds;
@@ -169,8 +164,7 @@ struct SaveBridgeCtx {
 
 void birth_world(SaveBridgeCtx& ctx, std::uint32_t worldSeed);
 
-void load_floor_initial(SaveBridgeCtx& ctx, LiftRideState& lift, int floorNo,
-                        bool applyCliPose);
+void load_floor_initial(SaveBridgeCtx& ctx, int floorNo, bool applyCliPose);
 
 void sync_seam(SaveBridgeCtx& ctx, LayerId layer, bool keep);
 

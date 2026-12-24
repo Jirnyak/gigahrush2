@@ -130,8 +130,6 @@ struct GameUiDispatchCtx {
     game::ItemId& useItemWanted;
     CraftUiRequest& pendingCraftReq;
     BarterUiPending& pendingBarter;
-    int& pendingRepairSlot;
-    game::InteractId& pendingRepairStation;
     TellerUiRequest& pendingTeller;
 
     int& saveSlot;
@@ -144,7 +142,7 @@ struct GameUiDispatchCtx {
 
     void* cbUser = nullptr;
     void (*refreshConsoleCtx)(void*) = nullptr;
-    bool (*startLiftRide)(void*, int dst, int hub, bool deferFallback) = nullptr;
+    bool (*startLiftRide)(void*, int dst, int hub) = nullptr;
     void (*drawSettingsPage)(void*) = nullptr;
 };
 

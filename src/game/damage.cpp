@@ -83,11 +83,9 @@ float armour_keep(const Registry& reg, Entity target, DamageChannel ch,
 
 DamageResult apply_damage(Registry& reg, NpcPool& pool, Entity target,
                           std::int16_t raw, DamageChannel ch, Entity source,
-                          const MacroGrid* grid, ParticleBurstQueue* particles,
-                          const GravityField* gravity, std::uint8_t flags,
-                          std::uint64_t tick,
-                          NoiseField* noise, const vec3* woundAt,
-                          std::uint8_t woundPart) {
+                          ParticleBurstQueue* particles, const GravityField* gravity,
+                          std::uint8_t flags, std::uint64_t tick, NoiseField* noise,
+                          const vec3* woundAt, std::uint8_t woundPart) {
     DamageResult out;
     if (!reg.valid(target) || raw <= 0) return out;
     if (reg.any_of<Dead, Corpse, GodMode>(target)) return out;

@@ -12,7 +12,6 @@ inline constexpr std::uint32_t kFactNone = 0xFFFFFFFFu;
 
 inline constexpr std::uint32_t kFactForever = 0xFFFFFFFFu;
 inline constexpr std::uint32_t kFactNoCell = 0xFFFFFFFFu;
-inline constexpr std::uint8_t kFactAnnounced = 1u << 0;
 inline constexpr std::uint8_t kFactPlanned = 1u << 1;
 inline constexpr std::uint8_t kFactBegun = 1u << 2;
 inline constexpr std::uint8_t kFactKnown = 1u << 3;

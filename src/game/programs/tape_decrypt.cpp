@@ -71,7 +71,7 @@ std::uint8_t tape_decrypt_start(Registry& reg, NpcPool& pool, Entity session, Se
                                 SessionBoard& b) {
     const ProgramTapeDecryptRow& r = row_of(s);
     TapeDecryptState& d = reg.emplace_or_replace<TapeDecryptState>(session);
-    const std::uint8_t first = b.firstSeat < s.seats ? b.firstSeat : 0;
+    const std::uint8_t first = 0;
     const std::uint8_t second = other_seat(first);
     b.activeSeat = kNoSeat;
     const std::int64_t cashFirst = inventory_money(pool.inventory(s.npc[first]));

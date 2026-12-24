@@ -1,12 +1,8 @@
 #pragma once
 
 #include <cstddef>
-#include <cstdint>
 
-#include "ecs/registry.h"
-#include "game/floor_kind.h"
 #include "game/npc_pool.h"
-#include "world/level_stack.h"
 
 namespace giga {
 class World;

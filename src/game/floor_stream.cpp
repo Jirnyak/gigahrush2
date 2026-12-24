@@ -54,13 +54,9 @@ std::unique_ptr<FloorLightFields> bake_light_fields(const World& world) {
 
 }
 
-void FloorStreamer::init(LevelStack& stack, FloorColumn& column, FloorDeltas& deltas,
-                         int keepRadius) {
+void FloorStreamer::init(LevelStack& stack, FloorColumn& column, FloorDeltas& deltas) {
     column_ = &column;
     deltas_ = &deltas;
-    constexpr int kMaxKeepRadius = (kMaxModules - 2) / 2;
-    keepRadius_ = std::clamp(keepRadius, 0, kMaxKeepRadius);
-    const int slots = 2 * keepRadius_ + 2;
     prebuildBake_.reset();
     prebuildZones_.reset();
     prebuildPoints_.reset();
@@ -71,7 +67,8 @@ void FloorStreamer::init(LevelStack& stack, FloorColumn& column, FloorDeltas& de
     prebuildSlot_ = kInvalidLayer;
     prebuildWorldMs_ = 0.0f;
     freeSlots_.clear();
-    for (int i = 0; i < slots; ++i) freeSlots_.push_back(stack.push_layer());
+    constexpr int kSlots = 2;
+    for (int i = 0; i < kSlots; ++i) freeSlots_.push_back(stack.push_layer());
 }
 
 LayerId FloorStreamer::alloc_slot() {
@@ -312,8 +309,7 @@ std::unique_ptr<AntourageBake> FloorStreamer::build_world_half(
                                  module_gen_version(kind)};
         SaveError err = SaveError::None;
         auto ents = std::make_shared<FloorEntityState>();
-        restored = floor_file_read(delta->data(), delta->size(), w, nullptr, &err, &key,
-                                   ents.get());
+        restored = floor_file_read(delta->data(), delta->size(), w, &err, &key, ents.get());
         if (restored)
             things = std::move(ents);
         else
@@ -507,8 +503,6 @@ LoadResult FloorStreamer::prebuild_finish(LevelStack& stack, FloorRegistry& reg,
     const float ecsMs = std::chrono::duration<float, std::milli>(
                             std::chrono::steady_clock::now() - t0)
                             .count();
-    // Замер, который нельзя потерять (план): restore-ветка стоит секунды и
-    // обязана оставаться видимой каждый прогон.
     std::fprintf(stderr, "[lift] prebuild %d: world %.1f ms | ecs %.1f ms\n",
                  number, prebuildWorldMs_, ecsMs);
 
@@ -704,12 +698,8 @@ void FloorStreamer::keep_only(LevelStack& stack, FloorRegistry& reg, Registry& e
     if (column_ == nullptr) return;
     for (std::uint32_t i = 0; i < column_->count; ++i) {
         const int number = column_->numbers[i];
-        if (reg.layer_at(number) == kInvalidLayer) continue;
-        std::int64_t d = static_cast<std::int64_t>(number) -
-                         static_cast<std::int64_t>(activeNumber);
-        if (d < 0) d = -d;
-        if (d > static_cast<std::int64_t>(keepRadius_))
-            unload(stack, reg, ecs, pool, number);
+        if (number == activeNumber || reg.layer_at(number) == kInvalidLayer) continue;
+        unload(stack, reg, ecs, pool, number);
     }
 }
 

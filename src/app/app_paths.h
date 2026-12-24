@@ -33,8 +33,6 @@ struct AppPaths {
     std::string logs_dir() const;
     std::string keybinds_file() const;
     std::string ui_config_file() const;
-    std::string soak_log_file() const;
-    std::string light_debug_log_file() const;
     std::string prof_log_file() const;
     std::string crash_log_file() const;
 };

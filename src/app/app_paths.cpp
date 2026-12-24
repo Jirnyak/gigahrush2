@@ -325,14 +325,6 @@ std::string AppPaths::ui_config_file() const {
     return join_path(prefDir, "gigahrush2.ui");
 }
 
-std::string AppPaths::soak_log_file() const {
-    return join_path(prefDir, "soak_log.txt");
-}
-
-std::string AppPaths::light_debug_log_file() const {
-    return join_path(prefDir, "light_debug.log");
-}
-
 std::string AppPaths::prof_log_file() const {
     return join_path(prefDir, "gigahrush2_prof.txt");
 }

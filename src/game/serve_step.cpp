@@ -31,7 +31,6 @@ InteractId act_place(const Registry& reg, const ActWindow& w) {
 }
 
 struct FlowTick {
-    float relief = 0.0f;
     bool full = false;
     // в этот квант телу досталась первая доля окна: с неё деяние и есть факт
     bool first = false;
@@ -56,10 +55,8 @@ FlowTick flow_item(const ServeCtx& ctx, Entity e, NpcId id, const ActWindow& w,
     if (verb == kVerbHeal) {
         (void)apply_heal(ctx.reg, ctx.pool, e, static_cast<std::int16_t>(got), ctx.tick);
     } else {
-        const SatisfyResult sat = needs_satisfy(ctx.pool.needs(id), verb,
-                                                static_cast<float>(got),
-                                                static_cast<std::uint32_t>(last));
-        out.relief = sat.served ? sat.gained : 0.0f;
+        needs_satisfy(ctx.pool.needs(id), verb, static_cast<float>(got),
+                      static_cast<std::uint32_t>(last));
     }
     (void)stack_spend(*s, got);
     const EffectPart part{static_cast<std::uint16_t>(whole - had),
@@ -73,8 +70,7 @@ FlowTick flow_item(const ServeCtx& ctx, Entity e, NpcId id, const ActWindow& w,
 }
 
 FlowTick flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
-                     const ActWindow& w, const ServeFlow& f, VerbId verb, std::uint32_t ticks,
-                     ServeTick& out) {
+                     const ActWindow& w, const ServeFlow& f, VerbId verb, std::uint32_t ticks) {
     if (ticks == 0 || f.rowTicks == 0) return {};
     if (act_item(w) != kInvalidItem) return flow_item(ctx, e, id, w, f, verb, ticks);
     FlowTick flow;
@@ -85,7 +81,7 @@ FlowTick flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
                                             static_cast<std::uint32_t>(last));
     flow.full = !(sat.span > 0.0f);
     flow.first = w.applyTicks == ticks && sat.served && sat.span > 0.0f;
-    if (sat.relievedPee > 0.0f && ctx.world != nullptr && ctx.excreted != nullptr) {
+    if (sat.relievedPee > 0.0f) {
         const float p = sat.relievedPee / kNeedMax *
                         static_cast<float>(kReliefUrineAtoms) / static_cast<float>(ticks);
         for (std::uint32_t i = 0; i < ticks; ++i) {
@@ -93,11 +89,9 @@ FlowTick flow_effect(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos,
                 static_cast<std::uint32_t>(entt::to_integral(e)),
                 static_cast<std::uint32_t>(last - i));
             if (giga::rand01(h) >= p) continue;
-            out.puddles += static_cast<std::uint32_t>(
-                relief_urine(*ctx.world, pos, 1, *ctx.excreted));
+            relief_urine(*ctx.world, pos, 1, *ctx.excreted);
         }
     }
-    flow.relief = sat.served ? sat.gained : 0.0f;
     return flow;
 }
 
@@ -105,9 +99,9 @@ bool body_left(const Registry& reg, Entity e, std::uint64_t tick) {
     return reg.all_of<BodyKind>(e) && steer_moves(reg, e, tick);
 }
 
-bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos, ServeTick& out) {
+void serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos) {
     Acting* act = ctx.reg.try_get<Acting>(e);
-    if (act == nullptr) return false;
+    if (act == nullptr) return;
     ActWindow& w = act_slot(*act, ActSlot::Body);
     const VerbId mine = w.what.verb;
     const bool wasDone = w.applied != 0;
@@ -120,23 +114,18 @@ bool serve_busy(const ServeCtx& ctx, Entity e, NpcId id, const vec3& pos, ServeT
             ? !interact_valid(place)
             : item != kInvalidItem && stack_open(ctx.pool.inventory(id), item) == nullptr;
     if (!wasDone && (gone || f.points <= 0.0f)) {
-        if (break_action(*act, ActSlot::Body, kBreakLeave, ctx.tick).broken) ++out.broke;
-        return false;
+        break_action(*act, ActSlot::Body, kBreakLeave, ctx.tick);
+        return;
     }
     const std::uint32_t ticks = acting_take_flow(*act, ActSlot::Body, ctx.tick);
     if (ticks > 0) {
-        const FlowTick flow = flow_effect(ctx, e, id, pos, w, f, mine, ticks, out);
-        out.reliefSum += flow.relief;
-        if (flow.first && ctx.bus != nullptr) {
+        const FlowTick flow = flow_effect(ctx, e, id, pos, w, f, mine, ticks);
+        if (flow.first) {
             const NpcHandle whom = mine == kVerbHeal ? ctx.pool.handle(id) : kInvalidHandle;
             deed_publish(*ctx.bus, Deed{record_ref(whom), 0, mine}, e, pos, ctx.tick);
         }
         if (flow.full) acting_finish_flow(*act, ActSlot::Body);
     }
-    if (!wasDone && w.applied != 0) ++out.applied;
-    if (!act_busy(w, ctx.tick)) return false;
-    ++out.holding;
-    return true;
 }
 
 ItemSlot* fill_carrier(Inventory& bag, const ActWindow& w) {
@@ -160,7 +149,7 @@ void fill_contact(const ServeCtx& ctx, Entity e, NpcId id, Acting& act) {
 
 }
 
-void serve_step(const ServeCtx& ctx, LayerId layer, ServeTick& out) {
+void serve_step(const ServeCtx& ctx, LayerId layer) {
     (void)ctx.reg.storage<Dead>();
     auto view = ctx.reg.view<Acting, const NpcRef, const Transform>();
     for (auto e : view) {
@@ -173,11 +162,10 @@ void serve_step(const ServeCtx& ctx, LayerId layer, ServeTick& out) {
         ActWindow& w = act_slot(act, ActSlot::Body);
         if (!act_is_flow(w) || !act_open(w, ctx.tick)) continue;
         if (body_left(ctx.reg, e, ctx.tick)) {
-            if (break_action(act, ActSlot::Body, kBreakLeave, ctx.tick).broken)
-                ++out.broke;
+            break_action(act, ActSlot::Body, kBreakLeave, ctx.tick);
             continue;
         }
-        serve_busy(ctx, e, id, tr.pos, out);
+        serve_busy(ctx, e, id, tr.pos);
     }
 }
 

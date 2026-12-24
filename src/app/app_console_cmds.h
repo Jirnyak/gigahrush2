@@ -10,7 +10,6 @@
 #include "app/craft_ui.h"
 #include "core/math.h"
 #include "ecs/registry.h"
-#include "game/interact_table.h"
 #include "game/item_table.h"
 #include "game/npc_pool.h"
 #include "world/level_stack.h"
@@ -118,8 +117,6 @@ struct ConsoleShellCtx {
 
     CraftUiRequest& pendingCraftReq;
     BarterUiPending& pendingBarter;
-    int& pendingRepairSlot;
-    game::InteractId& pendingRepairStation;
     TellerUiRequest& pendingTeller;
 
     char* deedNote = nullptr;

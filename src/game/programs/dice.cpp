@@ -93,7 +93,7 @@ std::int32_t dice_risk_profile(const Session& s, const DiceState& d, const NpcPo
 std::uint8_t dice_start(Registry& reg, NpcPool& pool, Entity session, Session& s, SessionBoard& b) {
     const ProgramDiceRow& r = row_of(s);
     DiceState& d = reg.emplace_or_replace<DiceState>(session);
-    const std::uint8_t first = b.firstSeat < s.seats ? b.firstSeat : 0;
+    const std::uint8_t first = 0;
     const std::uint8_t second = other_seat(first);
     b.activeSeat = kNoSeat;
     const std::int64_t cashFirst = inventory_money(pool.inventory(s.npc[first]));

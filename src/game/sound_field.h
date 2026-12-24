@@ -99,9 +99,7 @@ struct SoundEdge {
 };
 
 struct SoundNode {
-    vec3 centroid{0.0f, 0.0f, 0.0f};
     std::uint16_t roomId = kNoRoom;
-    std::uint16_t pad_ = 0;
 };
 
 struct SoundSpreadCache;
@@ -132,7 +130,6 @@ struct SoundField {
     std::vector<std::uint16_t> dynamicPortalIdx;
     std::vector<std::uint16_t> dynamicNext;
     std::uint32_t dynamicCount = 0;
-    std::uint32_t dynamicOverflow = 0;
 
     NodeAcoustics acoustics;
 

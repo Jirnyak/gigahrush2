@@ -26,9 +26,8 @@ std::uint16_t cue_item(std::uint16_t begin, std::uint16_t end, std::uint16_t ite
 
 }
 
-std::uint32_t sound_cue_step(Registry& reg, LayerId layer, std::uint64_t tick,
-                             NoiseField& noise) {
-    std::uint32_t published = 0;
+void sound_cue_step(Registry& reg, LayerId layer, std::uint64_t tick,
+                    NoiseField& noise) {
     auto view = reg.view<const Acting, const Transform>(entt::exclude<Dead, Corpse>);
     for (auto e : view) {
         const Transform& tr = view.get<const Transform>(e);
@@ -46,14 +45,12 @@ std::uint32_t sound_cue_step(Registry& reg, LayerId layer, std::uint64_t tick,
             for (std::uint16_t i = begin; i < end; ++i) {
                 const SoundCue& cue = kSoundCues[i];
                 if (cue.itemRow != want || cue_elapsed(cue, w.durTicks) != el) continue;
-                if (noise_publish(noise, layer, tr.pos, sound_noise(cue.sound),
-                                  noise_actor_token(static_cast<std::uint32_t>(
-                                      entt::to_integral(e)))) != 0u)
-                    ++published;
+                noise_publish(noise, layer, tr.pos, sound_noise(cue.sound),
+                              noise_actor_token(static_cast<std::uint32_t>(
+                                  entt::to_integral(e))));
             }
         }
     }
-    return published;
 }
 
 }

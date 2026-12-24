@@ -16,18 +16,6 @@ uint hash_u32(uint x) {
     return x;
 }
 
-float hash21_p(ivec2 id, uint mask) {
-    uvec2 u = uvec2(id) & mask;
-    uint h = hash_u32(u.x ^ hash_u32(u.y + 0x9e3779b9u));
-    return float(h >> 8u) * (1.0 / 16777216.0);
-}
-
-vec2 hash22_p(ivec2 id, uint mask) {
-    uvec2 u = uvec2(id) & mask;
-    uint h = hash_u32(u.x ^ hash_u32(u.y + 0x9e3779b9u));
-    return vec2(float(h & 0xFFFFu), float(h >> 16u)) * (1.0 / 65536.0);
-}
-
 float vnoise_p(vec2 p, uint mask) {
     ivec2 i0 = ivec2(floor(p));
     vec2 f = fract(p);
@@ -70,12 +58,6 @@ float hash21(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
     q += dot(q, q.yzx + 33.33);
     return fract((q.x + q.y) * q.z);
-}
-
-vec2 hash22(vec2 p) {
-    vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
-    q += dot(q, q.yzx + 33.33);
-    return fract((q.xx + q.yz) * q.zy);
 }
 
 float vnoise(vec2 p) {

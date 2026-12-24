@@ -40,12 +40,6 @@ const float kSmInvVoxel = 1.0 / kSmVoxel;
 const int   kSmSubDdaMax = 3 * GIGA_SUB_DIM;
 const uint  kSmClassLightPass = 4u;
 
-uint sm_cell_index(ivec3 c) {
-    // тор: врап на битовом И
-    c &= (kSmMacroDim - 1);
-    return uint(c.x) | (uint(c.y) << 7) | (uint(c.z) << 14);
-}
-
 uint sm_brick_index_wrapped(ivec3 wc) {
     return uint(wc.x >> 3) + uint(wc.y >> 3) * kSmBrickGridDim +
            uint(wc.z >> 3) * (kSmBrickGridDim * kSmBrickGridDim);
@@ -77,10 +71,6 @@ uint sm_sub_mat_pg(uint ci, uint pg, ivec3 s) {
     uint bit = uint(s.x) | (uint(s.y) << 3) | (uint(s.z) << 6);
     uint w = sPagePool[pg * 256u + (bit >> 1)];
     return (bit & 1u) != 0u ? (w >> 16) & 0xFFFFu : w & 0xFFFFu;
-}
-
-uint sm_sub_mat(uint ci, ivec3 s) {
-    return sm_sub_mat_pg(ci, sPageIdx[ci], s);
 }
 
 void sm_cell_medium(inout EyeMedium m, uint ci, vec3 ro, vec3 rd, vec3 rinv,

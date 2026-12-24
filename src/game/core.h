@@ -22,7 +22,6 @@
 #include "game/geom_writer.h"
 #include "game/guide_step.h"
 #include "game/item_instance.h"
-#include "game/look_step.h"
 #include "game/macro_sim.h"
 #include "game/needs.h"
 #include "game/noise.h"
@@ -52,7 +51,7 @@ struct Tower {
     FastTravelState fastTravel;
     NpcPool pool;
     MacroSim sim;
-    MacroParams params = MacroParams::world_calendar();
+    MacroParams params{};
     FloorRegistry registry;
     FloorColumn floors;
     FloorDeltas deltas;
@@ -61,15 +60,11 @@ struct Tower {
         chron.init();
         craft_init(crafting);
         pool.init();
-        pool.set_recycling(true);
         sim.init();
     }
 };
 
 struct CarveTally {
-    std::uint32_t proposals = 0;
-    std::uint32_t droppedFull = 0;
-    std::uint32_t droppedDegenerate = 0;
     std::uint32_t sites = 0;
     std::uint64_t cells = 0;
     float sphereMs = 0.0f;
@@ -78,7 +73,6 @@ struct CarveTally {
 
 // тело с вводом умерло в этом тике: снято до жнеца, пока Dead и запись пула целы
 struct InputDeath {
-    bool died = false;
     NpcId id = kInvalidNpc;
     DeathCause cause = DeathCause::Unknown;
     std::int32_t account = 0;
@@ -87,15 +81,9 @@ struct InputDeath {
 };
 
 struct FloorTally {
-    PerceiveTick perceive{};
-    LookTick look{};
-    ServeTick serve{};
-    GuideTick guide{};
-    NeedsTick needs{};
     SwingLog swings{};
     PinTally pins{};
     std::uint32_t physicsBad = 0;
-    std::uint32_t crowdDead = 0;
     CarveTally carve{};
     InputDeath inputDeath{};
 };

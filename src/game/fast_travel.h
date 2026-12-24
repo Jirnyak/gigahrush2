@@ -84,10 +84,6 @@ inline CabinCell lift_cabin_cell(const GravityFrame& f, int hub, int coord) {
 }
 
 struct FastTravelState {
-    void reset() {
-        for (std::uint8_t& b : bits_) b = 0;
-    }
-
     void unlock(int floor) {
         const int s = slot_of(floor);
         if (s < 0) return;

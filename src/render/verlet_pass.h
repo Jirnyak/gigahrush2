@@ -150,19 +150,9 @@ public:
     std::uint32_t sheet_count() const { return clothCount_; }
 
 private:
-    // Pin bookkeeping per bank (sims since upload, upload ordinal, dump latch).
-    struct BankPin {
-        std::uint32_t simsSinceUpload = 0;
-        std::uint32_t uploadEpoch = 0;
-        bool pinDumped = false;
-    };
-
     bool create_pipelines(VkRenderPass renderPass, const char* shaderDir);
     // stage vectors -> pool + element table
     void repack();
-    void maybe_pin_dump(BankPin& s, const char* tag, std::uint32_t elemBase,
-                        std::uint32_t pointBase, std::uint32_t count,
-                        std::uint32_t pointsPer);
     std::uint32_t cloth_point_base() const {
         return wireCount_ * static_cast<std::uint32_t>(kWireChainPoints);
     }
@@ -183,8 +173,6 @@ private:
     std::uint32_t shardCursor_ = 0;
     float particleMaxLife_ = 0.0f;
     float shardMaxLife_ = 0.0f;
-    BankPin wirePin_;
-    BankPin clothPin_;
 
     // Upload staging: kept so either bank can be replaced independently while
     // the pool stays packed back to back (repack cost is a small memcpy).

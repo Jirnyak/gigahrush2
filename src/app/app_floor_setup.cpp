@@ -1,31 +1,11 @@
 #include "app/app_floor_setup.h"
 
-#include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <vector>
 
-#include "app/app_light_bridge.h"
-#include "app/app_prof_stats.h"
 #include "core/text.h"
-#include "ecs/components.h"
-#include "game/container.h"
-#include "game/door.h"
 #include "game/faction.h"
-#include "game/floor_gen.h"
-#include "game/interactor.h"
-#include "game/item_instance.h"
 #include "game/mob_spawn.h"
-#include "game/prop_system.h"
-#include "game/ranged_pick.h"
-#include "game/ranged_table.h"
-#include "game/rebake.h"
-#include "game/room.h"
-#include "game/room_supply.h"
-#include "render/gpu_light_grid.h"
-#include "sim/physics.h"
-#include "world/world.h"
 
 namespace giga::app {
 

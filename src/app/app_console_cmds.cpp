@@ -3,7 +3,6 @@
 #include <SDL3/SDL.h>
 #include <imgui.h>
 
-#include <chrono>
 #include <cstdio>
 #include <cstring>
 
@@ -36,12 +35,10 @@
 #include "game/prop_light.h"
 #include "game/prop_verb.h"
 #include "game/serve.h"
-#include "game/serve_step.h"
 #include "input/input.h"
 #include "input/keybind.h"
 #include "render/conversation_ui.h"
 #include "render/imgui_layer.h"
-#include "world/world.h"
 
 namespace giga::app {
 
@@ -731,7 +728,7 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                 const game::ItemId scrapItem = cinv.slots[creq.slot].item;
                 if (!isEquipped && game::item_valid(scrapItem)) {
                     const game::DisassembleResult dres = game::craft_disassemble(
-                        ctx.crafting, cinv, static_cast<int>(creq.slot), bench,
+                        cinv, static_cast<int>(creq.slot), bench,
                         static_cast<std::uint32_t>(ctx.simTick), craftNoise,
                         ctx.activeLayer, craftPos, craftActor);
                     char axes[160] = "";
@@ -828,51 +825,6 @@ void step_player_interact_and_ui_requests(ConsoleShellCtx& ctx) {
                 }
                 ctx.deedNoteAt = ctx.simTick;
             }
-        }
-    }
-
-    if (ctx.pendingRepairSlot >= 0) {
-        const int rslot = ctx.pendingRepairSlot;
-        const game::InteractId rstation = ctx.pendingRepairStation;
-        ctx.pendingRepairSlot = -1;
-        const auto* nrR = ctx.reg.valid(ctx.player)
-                              ? ctx.reg.try_get<game::NpcRef>(ctx.player)
-                              : nullptr;
-        if (nrR != nullptr && ctx.pool.valid(nrR->id) &&
-            rslot < game::kInvSlots) {
-            game::Inventory& pinv = ctx.pool.inventory(nrR->id);
-            const vec3 repPos = ctx.reg.get<Transform>(ctx.player).pos;
-            const game::RepairResult rr = game::craft_repair_item(
-                ctx.crafting, pinv, rslot, rstation,
-                ctx.activeLayer != kInvalidLayer ? &ctx.noiseField : nullptr,
-                ctx.activeLayer, repPos,
-                game::noise_actor_token(static_cast<std::uint32_t>(
-                    entt::to_integral(ctx.player))));
-            char line[128];
-            if (rr.ok) {
-                std::snprintf(line, sizeof line,
-                              "repair: %s %u -> %u (cost %u)",
-                              game::item_name(pinv.slots[rslot].item),
-                              rr.chargeBefore, rr.chargeMax, rr.costTotal);
-                if (ctx.deedNote && ctx.deedNoteCap > 0) {
-                    std::snprintf(ctx.deedNote, ctx.deedNoteCap,
-                                  "Починено: %s (%u -> %u)",
-                                  game::item_name(pinv.slots[rslot].item),
-                                  rr.chargeBefore, rr.chargeMax);
-                }
-            } else {
-                std::snprintf(line, sizeof line, "repair: %s",
-                              game::craft_fail_text(rr.fail));
-                if (ctx.deedNote && ctx.deedNoteCap > 0) {
-                    std::snprintf(ctx.deedNote, ctx.deedNoteCap,
-                                  "Ремонт отклонён: %s",
-                                  game::craft_fail_text(rr.fail));
-                }
-            }
-            ctx.deedNoteAt = ctx.simTick;
-            ctx.consoleLog.push_back(line);
-            std::fprintf(stderr, "[крафт] %s\n", line);
-            if (rr.ok) game::sync_armour(ctx.reg, ctx.pool, ctx.player);
         }
     }
 

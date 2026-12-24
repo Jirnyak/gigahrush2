@@ -10,7 +10,6 @@
 #include "game/effect.h"
 #include "game/mob_table.h"
 #include "game/needs.h"
-#include "game/perceive.h"
 #include "world/types.h"
 
 namespace giga::game {
@@ -53,10 +52,9 @@ Motor body_motor(const Registry& reg, Entity e, int upAxis, std::uint64_t tick) 
 
 }
 
-GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
-                     std::uint64_t tick, const GravityField* gravity,
-                     const MacroGrid* grid) {
-    GuideTick out;
+void guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
+                std::uint64_t tick, const GravityField* gravity,
+                const MacroGrid* grid) {
     const GravityFrame gf = steer_frame_of(gravity);
     const SteerGround ground = steer_ground_of(grid, gravity);
     const auto half_of = [&reg](Entity e) { return steer_body_half(reg, e); };
@@ -166,7 +164,6 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
             const vec3 unit = d * (1.0f / std::sqrt(d2));
             if (steer_off_edge(ground, tr.pos, half_of(e), unit, &motor, s.target.drop)) {
                 watch_off(e);
-                ++out.edge;
                 continue;
             }
             watch(e, tr.pos, kNoRoom, s.rank, speed);
@@ -184,10 +181,6 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
                 : steer_to_zone(zones, gf, ground, tr.pos, half_of(e), cx, cy,
                                 cz, from, s.target.zone, steer_climbs(reg, e),
                                 &motor, s.target.drop);
-        if (st.fail == SteerFail::Edge) {
-            ++out.edge;
-            continue;
-        }
         if (st.fail != SteerFail::None) continue;
         if (st.up) {
             vec_axis(motor.want, gf.axis) = static_cast<float>(gf.upSign) * motor.climb;
@@ -195,7 +188,6 @@ GuideTick guide_step(Registry& reg, const ZoneNav& zones, LayerId layer,
         }
         motor.want = st.dir * speed;
     }
-    return out;
 }
 
 }

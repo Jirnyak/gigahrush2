@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <vector>
 
 #include "core/jobs.h"
@@ -89,7 +88,6 @@ bool sector_connected_without(const ZoneGraph& g,
                               std::vector<std::uint32_t>& stamp,
                               std::uint32_t& curStamp,
                               std::vector<std::uint32_t>& bfsQ) {
-    // 1 оставшаяся вершина всегда связна
     if (verts.size() <= 2u) return verts.size() == 2u;
     std::uint32_t start = UINT32_MAX;
     for (std::uint32_t u : verts) {
@@ -707,7 +705,6 @@ static void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
         secVerts[secVertOff[s] + out.localIdx[z]] = z;
     }
 
-    std::vector<std::uint8_t> isBorder(Z, 0u);
     std::vector<SectorEdge> edges;
     edges.reserve(g.nbr.size() / 4u + 16u);
     for (std::uint32_t u = 0; u < Z; ++u) {
@@ -719,7 +716,6 @@ static void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
             const std::uint32_t v = static_cast<std::uint32_t>(nb) - 1u;
             const std::uint16_t sV = out.sectorOf[v];
             if (sU == sV) continue;
-            isBorder[u] = 1u;
             const std::uint16_t ec = std::max<std::uint16_t>(1u, g.edge_cost(u, slot));
             edges.push_back(SectorEdge{sU, sV, ec, static_cast<RoomId>(u + 1u)});
         }
@@ -752,10 +748,9 @@ static void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
     }
 
     out.intraDist.assign(out.intraOffset[S], kZoneUnreachable);
-    out.borderDist.assign(Z, 0u);
     parallel_for(
         static_cast<int>(S),
-        [&g, &out, &secVertOff, &secVerts, &isBorder, cancel, Z](int si) {
+        [&g, &out, &secVertOff, &secVerts, cancel, Z](int si) {
             if (cancel != nullptr && cancel->load(std::memory_order_relaxed))
                 return;
             const std::uint32_t s = static_cast<std::uint32_t>(si);
@@ -794,48 +789,6 @@ static void bake_zone_dist(const ZoneGraph& g, ZoneDist& out, int threads,
                             pq.push_back(HeapNode{nd, v});
                             std::push_heap(pq.begin(), pq.end(), heap_greater);
                         }
-                    }
-                }
-            }
-
-            pq.clear();
-            bool hasBorder = false;
-            for (std::uint32_t loc = 0; loc < sz; ++loc) {
-                const std::uint32_t z = secVerts[vBeg + loc];
-                if (isBorder[z]) {
-                    hasBorder = true;
-                    out.borderDist[z] = 0u;
-                    pq.push_back(HeapNode{0u, z});
-                } else {
-                    out.borderDist[z] = kZoneUnreachable;
-                }
-            }
-            if (!hasBorder) {
-                for (std::uint32_t loc = 0; loc < sz; ++loc)
-                    out.borderDist[secVerts[vBeg + loc]] = 0u;
-                return;
-            }
-            while (!pq.empty()) {
-                std::pop_heap(pq.begin(), pq.end(), heap_greater);
-                const HeapNode cur = pq.back();
-                pq.pop_back();
-                if (cur.dist > out.borderDist[cur.node]) continue;
-                const std::uint32_t deg = g.degree(cur.node);
-                for (std::uint32_t slot = 0; slot < deg; ++slot) {
-                    const RoomId nb = g.begin(cur.node)[slot];
-                    if (nb == kNoRoom || nb > Z) continue;
-                    const std::uint32_t v = static_cast<std::uint32_t>(nb) - 1u;
-                    if (out.sectorOf[v] != s) continue;
-                    const std::uint32_t raw =
-                        cur.dist + std::max<std::uint16_t>(1u, g.edge_cost(cur.node, slot));
-                    const std::uint16_t nd =
-                        raw >= kZoneUnreachable
-                            ? static_cast<std::uint16_t>(kZoneUnreachable - 1u)
-                            : static_cast<std::uint16_t>(raw);
-                    if (nd < out.borderDist[v]) {
-                        out.borderDist[v] = nd;
-                        pq.push_back(HeapNode{nd, v});
-                        std::push_heap(pq.begin(), pq.end(), heap_greater);
                     }
                 }
             }
@@ -1189,87 +1142,7 @@ void bake_zone_nav(const FloorRooms& fr, ZoneNav& out, int threads,
     bake_zone_flow(out.part, out.graph, stand, out.flow, cancel);
     if (stop()) return;
     bake_zone_home(fr, out.part, stand, out.flow);
-    if (stop()) return;
-
-    if (out.part.built()) {
-        const std::size_t owned = out.part.cells;
-        const double perZone =
-            out.part.zones ? static_cast<double>(owned) /
-                                 static_cast<double>(out.part.zones)
-                           : 0.0;
-        const double edges =
-            out.graph.built() ? static_cast<double>(out.graph.nbr.size()) / 2.0 : 0.0;
-        const std::uint32_t sTarget = target_sector_count(out.part.zones);
-        std::size_t sumSq = 0;
-        std::uint16_t maxSec = 0;
-        std::uint32_t isoSec = 0;
-        for (std::uint32_t s = 0; s < out.dist.sectors; ++s) {
-            const std::uint16_t zs = out.dist.sectorSize[s];
-            sumSq += static_cast<std::size_t>(zs) * zs;
-            if (zs > maxSec) maxSec = zs;
-            if (out.dist.sectorOffset[s + 1u] == out.dist.sectorOffset[s])
-                ++isoSec;
-        }
-        const std::size_t actualCost =
-            static_cast<std::size_t>(out.dist.distSectors) *
-                out.dist.distSectors +
-            sumSq;
-        const std::size_t idealCost =
-            static_cast<std::size_t>(sTarget) * sTarget +
-            (sTarget ? (static_cast<std::size_t>(out.part.zones) * out.part.zones) /
-                           sTarget
-                     : 0u);
-        std::size_t homeLed = 0;
-        std::vector<std::uint8_t> legless(out.part.zones, 0u);
-        for (std::size_t i = 0; i < out.flow.home.size(); ++i) {
-            if (out.part.at[i] == kNoRoom) continue;
-            if (out.flow.home[i] != kZoneFlowNone) ++homeLed;
-            else legless[out.part.at[i] - 1u] = 1u;
-        }
-        std::uint32_t leglessZones = 0;
-        for (const std::uint8_t b : legless) leglessZones += b;
-        std::vector<std::uint8_t> seen(out.part.zones, 0u);
-        for (std::size_t i = 0; i < kMacroCells; ++i)
-            if (out.part.at[i] != kNoRoom) seen[out.part.at[i] - 1u] = 1u;
-        std::uint32_t filled = 0, comps = 0, main = 0;
-        std::vector<std::uint32_t> q;
-        for (std::uint32_t z0 = 0; z0 < out.part.zones; ++z0) {
-            if (seen[z0] != 1u) continue;
-            ++filled;
-            ++comps;
-            q.assign(1, z0);
-            seen[z0] = 2u;
-            for (std::size_t h = 0; h < q.size(); ++h)
-                for (const RoomId* it = out.graph.begin(q[h]); it != out.graph.end(q[h]); ++it) {
-                    const std::uint32_t v = static_cast<std::uint32_t>(*it) - 1u;
-                    if (seen[v] == 2u) continue;
-                    if (seen[v] == 1u) ++filled;
-                    seen[v] = 2u;
-                    q.push_back(v);
-                }
-            if (q.size() > main) main = static_cast<std::uint32_t>(q.size());
-        }
-        std::fprintf(stderr,
-                     "[zones] клеток зон %zu, с ногой к комнате %zu, без ноги %zu (зон %u) | "
-                     "зон без места покоя %u, компонент %u, главная %u зон\n",
-                     owned, homeLed, owned - homeLed, leglessZones, out.part.zones - filled, comps,
-                     main);
-        std::fprintf(stderr,
-                     "[zones] зон %u | секторов %u (связн %u, изол %u, цель %u, макс %u) | "
-                     "D²+ΣZ_s² %zu vs идеал %zu | dist %.2f МиБ | "
-                     "клеток %zu (%.1f/зону ~%.1f м) | рёбер %.0f (ст %.1f) | "
-                     "плоск %u | ОЗУ %.1f МиБ\n",
-                     out.part.zones, out.dist.sectors, out.dist.distSectors,
-                     isoSec, sTarget, maxSec,
-                     actualCost, idealCost,
-                     static_cast<double>(out.dist.bytes()) / (1024.0 * 1024.0),
-                     owned, perZone, static_cast<double>(zone_span_m(out.part)),
-                     edges,
-                     out.part.zones ? 2.0 * edges / static_cast<double>(out.part.zones)
-                                    : 0.0,
-                     out.flow.planes,
-                     static_cast<double>(out.bytes()) / (1024.0 * 1024.0));
-    }
+    stop();
 }
 
 static bool zone_body_cell(const ZoneNav& zn, int& x, int& y, int& z) {
@@ -1317,11 +1190,9 @@ RoomId zone_pick_near(const ZoneNav& zn, RoomId from, std::uint32_t salt,
     const std::uint32_t fromIdx = static_cast<std::uint32_t>(from) - 1u;
     if (fromIdx >= zn.graph.zones) return kNoRoom;
 
-    // "zone"
     constexpr std::uint32_t kZoneWalkSalt = 0x7A6F6E65u;
 
     RoomId at = from;
-    // последняя зона, ОТЛИЧНАЯ от стартовой
     RoomId last = kNoRoom;
     for (std::uint16_t step = 0; step < legZones; ++step) {
         const std::uint32_t idx = static_cast<std::uint32_t>(at) - 1u;

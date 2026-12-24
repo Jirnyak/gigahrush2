@@ -37,16 +37,7 @@ public:
         return i < planCount_ ? &plan_[i] : nullptr;
     }
 
-
-    std::uint32_t filed() const { return next_; }
     std::uint32_t live() const { return next_ - first_; }
-
-    bool alive(std::uint32_t seq) const {
-        return seq >= first_ && seq < next_;
-    }
-    const Fact* at(std::uint32_t seq) const {
-        return alive(seq) ? &ring_[seq % kCapacity] : nullptr;
-    }
 
     const Fact* nth(std::uint32_t i) const {
         if (i >= live()) return nullptr;

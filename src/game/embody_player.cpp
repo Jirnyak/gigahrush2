@@ -118,19 +118,17 @@ Entity find_live_host_entity(const Registry& reg, const NpcPool& pool,
 
 }
 
-static void take_pult(Registry& reg, NpcPool& pool, Entity e, NpcId id);
+static void take_pult(Registry& reg, Entity e) {
+    (void)reg.get_or_emplace<PlayerMelee>(e);
+    claim_put(reg, e);
+}
 
 Entity embody_as_player(Registry& reg, NpcPool& pool, NpcId id, LayerId layer) {
     Entity e = embody(reg, pool, id, layer);
     if (e == entt::null) return e;
 
-    take_pult(reg, pool, e, id);
+    take_pult(reg, e);
     return e;
-}
-
-static void take_pult(Registry& reg, NpcPool& pool, Entity e, NpcId id) {
-    (void)reg.get_or_emplace<PlayerMelee>(e);
-    claim_put(reg, e);
 }
 
 ReincarnatePick reincarnate_pick_host(const NpcPool& pool, int currentFloor,
@@ -217,7 +215,7 @@ ReincarnateResult reincarnate_transfer(Registry& reg, NpcPool& pool,
 
     Entity hostEnt = find_live_host_entity(reg, pool, pick.hostId, layer);
     if (hostEnt != entt::null) {
-        take_pult(reg, pool, hostEnt, pick.hostId);
+        take_pult(reg, hostEnt);
         out.freshlyEmbodied = false;
     } else {
         hostEnt = embody_as_player(reg, pool, pick.hostId, layer);

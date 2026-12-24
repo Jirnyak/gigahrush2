@@ -57,7 +57,6 @@ inline constexpr int kRelSlots = 16;
 
 enum class RelKind : std::uint8_t {
     None = 0,
-    Acquaintance = 1,
     Spouse = 2,
     Parent = 3,
     Child = 4,
@@ -174,10 +173,6 @@ public:
 
     void kill(NpcId id);
 
-    void set_recycling(bool on);
-
-    std::uint32_t recycled() const { return recycled_; }
-
     bool valid(NpcId id) const { return id < count_; }
     bool alive(NpcId id) const { return valid(id) && (flags_[id] & NpcAlive) != 0; }
     bool embodied(NpcId id) const { return valid(id) && (flags_[id] & NpcEmbodied) != 0; }
@@ -224,13 +219,11 @@ public:
     std::uint32_t count() const { return count_; }
 
     std::uint32_t alive() const { return alive_; }
-    std::uint32_t capacity() const { return kNpcPoolSize; }
 
     std::uint32_t reserve_remaining() const {
         return (kNpcPoolSize - count_) + freeCount_;
     }
 
-    std::uint8_t   flags(NpcId id) const { return flags_[id]; }
     std::uint16_t  faction(NpcId id) const { return faction_[id]; }
     void set_faction(NpcId id, std::uint16_t f) {
         if (!valid(id) || f >= kFactionCount) return;
@@ -274,8 +267,6 @@ public:
     std::uint8_t   age(NpcId id) const { return age_[id]; }
     std::uint8_t&  sex(NpcId id)     { return sex_[id]; }
     std::uint8_t   sex(NpcId id) const { return sex_[id]; }
-    std::uint32_t& look(NpcId id)       { return look_[id]; }
-    std::uint32_t  look(NpcId id) const { return look_[id]; }
     std::uint8_t&  hair(NpcId id)       { return hair_[id]; }
     std::uint8_t   hair(NpcId id) const { return hair_[id]; }
     std::uint16_t& height_mm(NpcId id) { return heightMm_[id]; }
@@ -319,7 +310,6 @@ private:
         f(p.heightMm_);
         f(p.age_);
         f(p.sex_);
-        f(p.look_);
         f(p.hair_);
         f(p.rpg_);
         f(p.account_);
@@ -366,8 +356,6 @@ private:
     void push_free(NpcId id);
     NpcId pop_free();
 
-    void rebuild_free_list();
-
     // bump pointer / high-water mark
     std::uint32_t count_ = 0;
 
@@ -383,7 +371,6 @@ private:
     NpcColumn<std::uint8_t>  cx_, cy_, cz_;
     NpcColumn<std::uint8_t>  age_;
     NpcColumn<std::uint8_t>  sex_;
-    NpcColumn<std::uint32_t> look_;
     // строка kLookRows — пара «голова × причёска», 0 — нет
     NpcColumn<std::uint8_t>  hair_;
     NpcColumn<std::uint16_t> heightMm_;
@@ -406,8 +393,6 @@ private:
     NpcId freeHead_ = kInvalidNpc;
     NpcId freeTail_ = kInvalidNpc;
     std::uint32_t freeCount_ = 0;
-    std::uint32_t recycled_ = 0;
-    bool recycle_ = false;
 
     std::vector<std::vector<NpcId>> floorBuckets_;
     std::array<std::array<std::uint16_t, kFactionCount>, kFloorSlots> floorFaction_{};

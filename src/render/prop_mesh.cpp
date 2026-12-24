@@ -3,11 +3,9 @@
 #include "render/mem_tally.h"
 #include "render/mesh_pack.h"
 #include "render/vk_buffer.h"
-#include "render/vk_common.h"
 #include "render/vk_device.h"
 
 #include <cassert>
-#include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstring>

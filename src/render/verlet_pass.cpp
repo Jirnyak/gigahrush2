@@ -3,13 +3,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <numbers>
 #include <string>
 #include <vector>
 
-#include "core/rng.h"
 #include "render/mem_tally.h"
 #include "render/render_io.h"
 #include "render/vk_device.h"
@@ -95,14 +93,6 @@ float mat_density(float mat) {
     if (!std::isfinite(mat) || mat < 0.0f) return std::max(kMatDensity[0], 1e-3f);
     const auto i = static_cast<std::size_t>(mat);
     return std::max(kMatDensity[i < kMatCount ? i : 0], 1e-3f);
-}
-
-int verlet_pin_sims() {
-    static const int n = [] {
-        const char* e = std::getenv("GIGA_VERLET_PIN");
-        return e != nullptr ? std::atoi(e) : 0;
-    }();
-    return n;
 }
 
 }
@@ -472,11 +462,6 @@ void VerletPass::repack() {
 
 void VerletPass::upload_wires(const GpuWireChain* chains, std::uint32_t count) {
     if (!points_.mapped) return;
-    // Fresh verlet state = a fresh pin epoch: the sim counter restarts so a
-    // GIGA_VERLET_PIN snapshot always means "N sims after THIS upload".
-    wirePin_.simsSinceUpload = 0;
-    wirePin_.pinDumped = false;
-    ++wirePin_.uploadEpoch;
     if (chains != nullptr && count > 0)
         wireStage_.assign(chains, chains + count);
     else
@@ -487,9 +472,6 @@ void VerletPass::upload_wires(const GpuWireChain* chains, std::uint32_t count) {
 void VerletPass::upload_cloths(const GpuClothSheet* sheets,
                                std::uint32_t count) {
     if (!points_.mapped) return;
-    clothPin_.simsSinceUpload = 0;
-    clothPin_.pinDumped = false;
-    ++clothPin_.uploadEpoch;
     if (sheets != nullptr && count > 0)
         clothStage_.assign(sheets, sheets + count);
     else
@@ -541,66 +523,10 @@ void VerletPass::write_cloth_alive(const std::uint8_t* flags,
 
 void VerletPass::upload_bodies(const vec4* bodies, std::uint32_t count) {
     if (!bodies_.mapped) return;
-    if (verlet_pin_sims() > 0) {
-        bodyCount_ = 0;
-        return;
-    }
     if (bodies == nullptr) count = 0;
-    if (count > kMaxPushBodies) {
-        static bool warned = false;
-        if (!warned) {
-            warned = true;
-            std::fprintf(stderr,
-                         "[verlet] PUSH-BODY CAP: %u > %u, хвост толпы не "
-                         "толкает антураж\n",
-                         count, kMaxPushBodies);
-        }
-    }
     bodyCount_ = count < kMaxPushBodies ? count : kMaxPushBodies;
     if (bodyCount_ > 0)
         std::memcpy(bodies_.mapped, bodies, sizeof(vec4) * bodyCount_);
-}
-
-void VerletPass::maybe_pin_dump(BankPin& s, const char* tag,
-                                std::uint32_t elemBase,
-                                std::uint32_t pointBase, std::uint32_t count,
-                                std::uint32_t pointsPer) {
-    (void)elemBase;
-    if (verlet_pin_sims() <= 0 || s.pinDumped || count == 0) return;
-    if (s.simsSinceUpload < static_cast<std::uint32_t>(verlet_pin_sims()))
-        return;
-    s.pinDumped = true;
-    vkDeviceWaitIdle(dev_->device);
-    const auto* pts = static_cast<const VerletPoint*>(points_.mapped);
-    std::uint64_t h = kFnv64Basis;
-    for (std::uint32_t i = 0; i < count; ++i)
-        for (std::uint32_t k = 0; k < pointsPer; ++k)
-            h = fnv64_bytes(h, &pts[pointBase + i * pointsPer + k].cur, sizeof(float) * 3);
-    const vec4 f0 = pts[pointBase + 0].cur;
-    const vec4 f1 = pts[pointBase + 1].cur;
-    const std::uint32_t lastBase = pointBase + (count - 1u) * pointsPer;
-    const vec4 l1 = pts[lastBase + pointsPer - 2u].cur;
-    const vec4 l0 = pts[lastBase + pointsPer - 1u].cur;
-    std::fprintf(stderr,
-                 "[verlet-pin] %s epoch=%u sims=%u elems=%u points=%u "
-                 "fnv=%016llx first=(%.6f %.6f %.6f)(%.6f %.6f %.6f) "
-                 "last=(%.6f %.6f %.6f)(%.6f %.6f %.6f)\n",
-                 tag, s.uploadEpoch, s.simsSinceUpload, count,
-                 count * pointsPer, static_cast<unsigned long long>(h), f0.x,
-                 f0.y, f0.z, f1.x, f1.y, f1.z, l1.x, l1.y, l1.z, l0.x, l0.y,
-                 l0.z);
-    if (const char* pfx = std::getenv("GIGA_VERLET_PIN_DUMP")) {
-        char path[512];
-        std::snprintf(path, sizeof path, "%s_%s_e%u.bin", pfx, tag,
-                      s.uploadEpoch);
-        if (std::FILE* fp = fopen_utf8(path, "wb")) {
-            for (std::uint32_t i = 0; i < count; ++i)
-                for (std::uint32_t k = 0; k < pointsPer; ++k)
-                    std::fwrite(&pts[pointBase + i * pointsPer + k].cur,
-                                sizeof(float), 3, fp);
-            std::fclose(fp);
-        }
-    }
 }
 
 void VerletPass::record_sim(VkCommandBuffer cmd, float dt, vec3 gravity) {
@@ -609,12 +535,6 @@ void VerletPass::record_sim(VkCommandBuffer cmd, float dt, vec3 gravity) {
     const bool runParticles = particleMaxLife_ > 0.0f;
     const bool runShards = shardMaxLife_ > 0.0f;
     if (!doAntourage && !runParticles && !runShards) return;
-
-    if (verlet_pin_sims() > 0) dt = 1.0f / 60.0f;
-
-    maybe_pin_dump(wirePin_, "wire", 0, 0, wireCount_, kWireChainPoints);
-    maybe_pin_dump(clothPin_, "cloth", wireCount_, cloth_point_base(),
-                   clothCount_, kClothGridPoints);
 
     const std::uint32_t antouragePoints =
         cloth_point_base() + clothCount_ * kClothGridPoints;
@@ -708,9 +628,6 @@ void VerletPass::record_sim(VkCommandBuffer cmd, float dt, vec3 gravity) {
         if (runShards && shardMaxLife_ > 0.0f)
             shardMaxLife_ = std::max(0.0f, shardMaxLife_ - dt);
     }
-
-    if (wireCount_ > 0) ++wirePin_.simsSinceUpload;
-    if (clothCount_ > 0) ++clothPin_.simsSinceUpload;
 
     VkBufferMemoryBarrier postBar{};
     postBar.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
@@ -947,8 +864,6 @@ void VerletPass::destroy() {
     shardCursor_ = 0;
     particleMaxLife_ = 0.0f;
     shardMaxLife_ = 0.0f;
-    wirePin_ = {};
-    clothPin_ = {};
     wireStage_.clear();
     clothStage_.clear();
     dev_ = nullptr;

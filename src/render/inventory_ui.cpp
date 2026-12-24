@@ -3,14 +3,12 @@
 #include "render/imgui_layer.h"
 
 #include <algorithm>
-#include <cinttypes>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 
 #include <imgui.h>
 
-#include "core/rng.h"
 #include "core/text.h"
 #include "core/tick.h"
 #include "game/attr_table.h"
@@ -55,8 +53,7 @@ bool is_empty_item(const ItemSlot& s) {
     return game::item_valid(s.item) && s.count != 0 && !game::item_serves(s);
 }
 
-const char* equip_slot_label(const game::Equipped* eq, int invSlot,
-                             bool /*shortBadge*/) {
+const char* equip_slot_label(const game::Equipped* eq, int invSlot) {
     if (!eq || invSlot < 0 || invSlot >= kInvSlots) return nullptr;
     if (game::equip_cell(*eq, game::hand_slot(false)) == invSlot) return "ЛКМ";
     if (game::equip_cell(*eq, game::hand_slot(true)) == invSlot) return "ПКМ";
@@ -1161,7 +1158,7 @@ void draw_cells(ImDrawList* dl, ImVec2 g0, float cell, const ItemSlot* slots,
                         crt::kPhosphorU32, 2.0f);
             dl->AddLine(ImVec2(a.x + 1, a.y + 1), ImVec2(a.x + 7, a.y + 1),
                         crt::kPhosphorU32, 2.0f);
-            if (const char* badge = equip_slot_label(eq, i, false)) {
+            if (const char* badge = equip_slot_label(eq, i)) {
                 dl->AddRectFilled(ImVec2(a.x + 2.0f, a.y + 1.0f),
                                   ImVec2(a.x + 4.0f + ImGui::CalcTextSize(badge).x,
                                          a.y + 2.0f + ImGui::GetTextLineHeight()),
@@ -1663,7 +1660,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
     }
 
     // Полоса экипировки (ЛКМ, ПКМ, ТЕЛО, ГОЛОВА, ПОЯС — клик, [E] и Drag-and-Drop)
-    if (policy.allowEquip && eq != nullptr) {
+    if (eq != nullptr) {
         const ItemSlot* selOwn =
             (!st.focusOther && st.sel >= 0 && st.sel < kInvSlots &&
              game::item_valid(inv.slots[st.sel].item) && inv.slots[st.sel].count > 0u)
@@ -1866,9 +1863,9 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
                     game::serve_item_verb(ss.item) < game::kVerbCount ||
                     game::craft_source_for_item(ss.item) != game::kCraftSourceCount;
                 const game::FormRole rl = game::item_def(ss.item).equipRole;
-                if (policy.allowUse && canUseItem) {
+                if (canUseItem) {
                     req = {InvUiRequest::Kind::Use, static_cast<std::uint8_t>(sc), EquipSlot::None};
-                } else if (policy.allowEquip && rl != game::kNoEquipRole) {
+                } else if (rl != game::kNoEquipRole) {
                     const EquipSlot es = rl == game::FormRole::Grasp ? game::hand_slot(false) : game::role_slot(rl);
                     const bool equippedHere = eq && game::equip_cell(*eq, es) == sc;
                     req = {equippedHere ? InvUiRequest::Kind::Unequip : InvUiRequest::Kind::Equip,
@@ -1878,7 +1875,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
         }
     }
 
-    if (req.kind == InvUiRequest::Kind::None && policy.allowEquip && ownActs.rmbCell >= 0) {
+    if (req.kind == InvUiRequest::Kind::None && ownActs.rmbCell >= 0) {
         const ItemSlot& rs = inv.slots[ownActs.rmbCell];
         if (rs.item != kInvalidItem && rs.count > 0 &&
             game::item_valid(rs.item) &&
@@ -2055,7 +2052,7 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
             const std::uint8_t slot8 = static_cast<std::uint8_t>(st.sel);
             const bool wearable = d.equipRole != game::kNoEquipRole;
             const EquipSlot es = game::role_slot(d.equipRole);
-            if (policy.allowEquip && wearable) {
+            if (wearable) {
                 if (d.equipRole == game::FormRole::Grasp) {
                     const bool inL =
                         eq &&
@@ -2111,27 +2108,19 @@ InvUiRequest inventory_ui_draw(InvUiState& st, const InvUiPolicy& policy,
             const bool canUseItem =
                 game::serve_item_verb(sel.item) < game::kVerbCount ||
                 game::craft_source_for_item(sel.item) != game::kCraftSourceCount;
-            if (policy.allowUse && canUseItem) {
+            if (canUseItem) {
                 if (place_btn(use_button_label(sel.item)) ||
                     ImGui::IsKeyPressed(ImGuiKey_U, false))
                     req = {InvUiRequest::Kind::Use, slot8, EquipSlot::None};
             }
-            if (policy.allowDrop) {
-                const bool gKey = ImGui::IsKeyPressed(ImGuiKey_G, false);
-                if (place_btn("Выбросить 1 [G]") || (gKey && !ImGui::GetIO().KeyShift))
-                    req = {InvUiRequest::Kind::Drop, slot8, EquipSlot::None};
-                if (stack) {
-                    if (place_btn("Стек [Shift+G]") || (gKey && ImGui::GetIO().KeyShift))
-                        req = {InvUiRequest::Kind::DropStack, slot8, EquipSlot::None};
-                } else if (gKey && ImGui::GetIO().KeyShift) {
+            const bool gKey = ImGui::IsKeyPressed(ImGuiKey_G, false);
+            if (place_btn("Выбросить 1 [G]") || (gKey && !ImGui::GetIO().KeyShift))
+                req = {InvUiRequest::Kind::Drop, slot8, EquipSlot::None};
+            if (stack) {
+                if (place_btn("Стек [Shift+G]") || (gKey && ImGui::GetIO().KeyShift))
                     req = {InvUiRequest::Kind::DropStack, slot8, EquipSlot::None};
-                }
-            }
-            if (policy.allowRepair && game::item_durability(sel.item) > 0 &&
-                game::charge_of(sel) < game::item_charge_max(sel.item)) {
-                if (place_btn("Починить [R]") ||
-                    ImGui::IsKeyPressed(ImGuiKey_R, false))
-                    req = {InvUiRequest::Kind::Repair, slot8, EquipSlot::None};
+            } else if (gKey && ImGui::GetIO().KeyShift) {
+                req = {InvUiRequest::Kind::DropStack, slot8, EquipSlot::None};
             }
             if (twoSided) {
                 if (place_btn(stack ? "Положить 1 [Enter]" : "Положить [Enter]"))

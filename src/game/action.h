@@ -89,30 +89,21 @@ inline std::uint16_t acting_phase_e3(const Acting& a, ActSlot s,
                                       w.durTicks);
 }
 
-struct BreakResult {
-    bool broken = false;
-    bool effectLanded = false;
-};
-
-inline BreakResult break_action(Acting& a, ActSlot s, std::uint8_t reason,
-                                std::uint64_t tick) {
-    BreakResult out;
+inline bool break_action(Acting& a, ActSlot s, std::uint8_t reason, std::uint64_t tick) {
     ActWindow& w = act_slot(a, s);
-    if (!act_open(w, tick)) return out;
-    if (w.action >= kActionCount) return out;
-    if ((kActionBreakMask[w.action] & reason) == 0) return out;
-    out.broken = true;
-    out.effectLanded = w.applied != 0;
+    if (!act_open(w, tick)) return false;
+    if (w.action >= kActionCount) return false;
+    if ((kActionBreakMask[w.action] & reason) == 0) return false;
     // слот свободен; обнулять startTick незачем
     w.durTicks = 0;
     w.applyTicks = 0;
     w.applied = 0;
-    return out;
+    return true;
 }
 
-inline BreakResult break_flow(Acting& a, ActSlot s, std::uint8_t reason) {
+inline bool break_flow(Acting& a, ActSlot s, std::uint8_t reason) {
     ActWindow& w = act_slot(a, s);
-    if (!act_is_flow(w) || !act_owes(w)) return BreakResult{};
+    if (!act_is_flow(w) || !act_owes(w)) return false;
     return break_action(a, s, reason, w.startTick);
 }
 
@@ -279,6 +270,5 @@ static_assert(std::is_trivially_copyable_v<Acting>,
 GIGA_ROW_BYTES(giga::game::ActWindow, 32);
 GIGA_ROW_BYTES(giga::game::Acting, 96);
 
-GIGA_ROW(giga::game::BreakResult);
 GIGA_ROW(giga::game::ActCarrier);
 GIGA_ROW(giga::game::ActPurse);

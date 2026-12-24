@@ -14,8 +14,7 @@ namespace {
 struct Consumer {
     const char* name = nullptr;
     const char* costSource = nullptr;
-    PresenceLevel level = PresenceLevel::kFull;
-    PresenceClass cls = PresenceClass::kFreeze;
+    PresenceLevel level = PresenceLevel::kFloor;
     float budgetMs = 0.0f;
     float costUs = 0.0f;
     std::uint32_t n = 0;
@@ -28,16 +27,11 @@ vec3 g_centers[kMaxPresenceCenters];
 std::uint32_t g_centerCount = 0;
 
 const char* level_name(PresenceLevel l) {
-    return l == PresenceLevel::kFull ? "full" : l == PresenceLevel::kVisible ? "visible" : "floor";
-}
-const char* class_name(PresenceClass c) {
-    return c == PresenceClass::kFreeze ? "freeze/класс1" : "coarsen/класс2";
+    return l == PresenceLevel::kVisible ? "visible" : "floor";
 }
 
 float presence_level_radius(PresenceLevel level) {
-    return level == PresenceLevel::kFull      ? kPresenceFullRadius
-           : level == PresenceLevel::kVisible ? kPresenceVisibleRadius
-                                              : kWorldExtent;
+    return level == PresenceLevel::kVisible ? kPresenceVisibleRadius : kWorldExtent;
 }
 
 }
@@ -102,7 +96,6 @@ PresenceId presence_register(const PresenceRegistration& reg) {
     c.name = reg.name;
     c.costSource = reg.cost_source;
     c.level = reg.level;
-    c.cls = reg.cls;
     c.budgetMs = reg.budget_ms;
     c.costUs = reg.cost_per_item_us;
     const double rawN =
@@ -114,11 +107,11 @@ PresenceId presence_register(const PresenceRegistration& reg) {
                        : static_cast<std::uint32_t>(std::llround(rawN));
 
     std::fprintf(stderr,
-                 "[presence] register '%s': level=%s (R=%.1f м) class=%s | "
+                 "[presence] register '%s': level=%s (R=%.1f м) | "
                  "N = %.3f мс × 1000 / %.3f мкс = %u | цена: %s\n",
                  c.name, level_name(c.level),
                  static_cast<double>(presence_level_radius(c.level)),
-                 class_name(c.cls), static_cast<double>(c.budgetMs),
+                 static_cast<double>(c.budgetMs),
                  static_cast<double>(c.costUs), c.n, c.costSource);
     return id;
 }
@@ -126,11 +119,6 @@ PresenceId presence_register(const PresenceRegistration& reg) {
 std::uint32_t presence_budget_n(PresenceId id) {
     if (id >= g_consumerCount) return 0;
     return g_consumers[id].n;
-}
-
-float presence_radius(PresenceId id) {
-    if (id >= g_consumerCount) return 0.0f;
-    return presence_level_radius(g_consumers[id].level);
 }
 
 std::uint32_t presence_query(PresenceId id, const Entity* items, std::uint32_t n,

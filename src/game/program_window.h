@@ -27,11 +27,9 @@ struct SessionSeat {
 struct SessionBoard {
     SeatControl control[kProgramSeats]{};
     std::uint8_t activeSeat = 0;
-    std::uint8_t firstSeat = 0;
     std::uint8_t winner = kNoSeat;
     SessionEndReason endReason = SessionEndReason::None;
     std::int32_t paid = 0;
-    std::uint8_t autoFinishAi = 0;
 };
 
 inline std::int32_t session_settle(Session& s, SessionBoard& b, NpcPool& pool,

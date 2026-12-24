@@ -48,15 +48,6 @@ struct CrtConfigLimits {
     }
 };
 
-struct CrtParams {
-    bool enabled = true;
-    float chromaticAberration = CrtConfigLimits::kChromaticAberrationDef;
-    float curvature = CrtConfigLimits::kCurvatureDef;
-    float scanlineIntensity = CrtConfigLimits::kScanlineDef;
-    float vignettePower = CrtConfigLimits::kVignetteDef;
-    float phosphorWash = CrtConfigLimits::kPhosphorWashDef;
-};
-
 }
 
 #if __has_include(<imgui.h>)
@@ -85,7 +76,6 @@ inline constexpr ImVec4 kTransparent{0.0f, 0.0f, 0.0f, 0.0f};
 inline constexpr ImU32 kPhosphorU32 = IM_COL32(89, 242, 102, 255);
 inline constexpr ImU32 kPhosphorDimU32 = IM_COL32(66, 152, 72, 255);
 inline constexpr ImU32 kAmberU32 = IM_COL32(242, 199, 64, 255);
-inline constexpr ImU32 kDangerU32 = IM_COL32(230, 79, 92, 255);
 inline constexpr ImU32 kCellBgU32 = IM_COL32(8, 20, 10, 200);
 inline constexpr ImU32 kCellEdgeU32 = IM_COL32(26, 72, 30, 255);
 inline constexpr ImU32 kScanlineU32 = IM_COL32(0, 0, 0, 38);

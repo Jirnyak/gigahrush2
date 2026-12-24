@@ -64,63 +64,6 @@ InputState::~InputState() {
     if (gamepad_) SDL_CloseGamepad(gamepad_);
 }
 
-InputState::InputState(InputState&& o) noexcept
-    : mouselook_(o.mouselook_),
-      pinned_(o.pinned_),
-      warpGuard_(o.warpGuard_),
-      mouseDx_(o.mouseDx_),
-      mouseDy_(o.mouseDy_),
-      sensitivity_(o.sensitivity_),
-      invertY_(o.invertY_),
-      jumpEdge_(o.jumpEdge_),
-      jumpBufferSec_(o.jumpBufferSec_),
-      keyTapMask_(o.keyTapMask_),
-      handLeftPending_(o.handLeftPending_),
-      handRightPending_(o.handRightPending_),
-      handLeftActive_(o.handLeftActive_),
-      handRightActive_(o.handRightActive_),
-      mouseLeftHeld_(o.mouseLeftHeld_),
-      mouseRightHeld_(o.mouseRightHeld_),
-      binds_(o.binds_),
-      gamepad_(o.gamepad_),
-      gamepadAxes_(o.gamepadAxes_),
-      lookSpeed_(o.lookSpeed_),
-      deadzone_(o.deadzone_),
-      padRunHeld_(o.padRunHeld_) {
-    // владение ушло: чужой деструктор устройство не закроет
-    o.gamepad_ = nullptr;
-}
-
-InputState& InputState::operator=(InputState&& o) noexcept {
-    if (this != &o) {
-        if (gamepad_) SDL_CloseGamepad(gamepad_);
-        mouselook_ = o.mouselook_;
-        pinned_ = o.pinned_;
-        warpGuard_ = o.warpGuard_;
-        mouseDx_ = o.mouseDx_;
-        mouseDy_ = o.mouseDy_;
-        sensitivity_ = o.sensitivity_;
-        invertY_ = o.invertY_;
-        jumpEdge_ = o.jumpEdge_;
-        jumpBufferSec_ = o.jumpBufferSec_;
-        keyTapMask_ = o.keyTapMask_;
-        handLeftPending_ = o.handLeftPending_;
-        handRightPending_ = o.handRightPending_;
-        handLeftActive_ = o.handLeftActive_;
-        handRightActive_ = o.handRightActive_;
-        mouseLeftHeld_ = o.mouseLeftHeld_;
-        mouseRightHeld_ = o.mouseRightHeld_;
-        binds_ = o.binds_;
-        gamepad_ = o.gamepad_;
-        gamepadAxes_ = o.gamepadAxes_;
-        lookSpeed_ = o.lookSpeed_;
-        deadzone_ = o.deadzone_;
-        padRunHeld_ = o.padRunHeld_;
-        o.gamepad_ = nullptr;
-    }
-    return *this;
-}
-
 void InputState::handle_event(const SDL_Event& e) {
     switch (e.type) {
     case SDL_EVENT_WINDOW_FOCUS_LOST:
@@ -145,7 +88,6 @@ void InputState::handle_event(const SDL_Event& e) {
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         if (mouselook_ && !pinned_) {
             if (e.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH) {
-                jumpEdge_ = true;
                 jumpBufferSec_ = kJumpBufferWindowSec;
             } else if (e.gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_STICK) {
                 padRunHeld_ = !padRunHeld_;
@@ -209,7 +151,6 @@ void InputState::handle_event(const SDL_Event& e) {
             const auto sc = static_cast<std::uint16_t>(e.key.scancode);
             if (sc == 0u) break;
             if (sc == binds_.up) {
-                jumpEdge_ = true;
                 jumpBufferSec_ = kJumpBufferWindowSec;
             }
             if (sc == binds_.fwd) keyTapMask_ |= kTapFwd;
@@ -300,7 +241,7 @@ game::PlayerCommand InputState::build_command(const Registry& reg, Entity avatar
         if (held(binds_.left) || tapped(kTapLeft)) right -= 1.0f;
         const bool flying = reg.all_of<NoClip>(avatar);
         if (held(binds_.up) || tapped(kTapUp) || gamepadAxes_.ascend || tapped(kTapPadAscend) ||
-            (!flying && (jumpEdge_ || jumpBufferSec_ > 0.0f)))
+            (!flying && jumpBufferSec_ > 0.0f))
             up += 1.0f;
         if (held(binds_.down) || tapped(kTapDown) || gamepadAxes_.descend ||
             tapped(kTapPadDescend))
@@ -347,7 +288,6 @@ game::PlayerCommand InputState::take_command(const Registry& reg, Entity avatar,
 
     mouseDx_ = 0.0;
     mouseDy_ = 0.0;
-    jumpEdge_ = false;
     keyTapMask_ = 0u;
     warpGuard_ = false;
     return cmd;

@@ -28,9 +28,6 @@ struct LightGridCell {
 layout(set = 0, binding = 0, std430) buffer PointLightBuffer {
     uint uPointLightCount;
     uint uCellOverflow;
-    uint uReserved1;
-    // компьют не читает; потребитель — surface_light
-    uint uShadowRayOverride;
     PointLight uPointLights[];
 };
 

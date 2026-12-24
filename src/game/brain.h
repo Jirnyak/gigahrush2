@@ -17,7 +17,6 @@
 #include "game/prey.h"
 #include "game/verb_table.h"
 #include "world/gravity.h"
-#include "world/level_stack.h"
 #include "world/types.h"
 
 namespace giga {
@@ -26,10 +25,8 @@ class MacroGrid;
 
 namespace giga::game {
 
-class EventBus;
 struct FloorPlace;
 struct PlayerCommand;
-struct ServeTick;
 
 inline void claim_put(Registry& reg, Entity e) { reg.emplace_or_replace<Claim>(e); }
 
@@ -48,7 +45,6 @@ struct BrainCtx {
     Registry& reg;
     NpcPool& pool;
     FloorRooms& rooms;
-    EventBus& bus;
     const ZoneNav& zones;
     const FloorPlace& place;
     FoeMasks foes;
@@ -56,10 +52,8 @@ struct BrainCtx {
     const GravityField* gravity;
     GravityFrame gf;
     SteerGround ground;
-    LayerId layer;
     std::uint64_t tick;
     double now;
-    float dt;
 };
 
 void brain_face(const BrainCtx& c, BrainSelf& s);

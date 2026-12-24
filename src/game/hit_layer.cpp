@@ -112,9 +112,9 @@ StrikeHit strike_owner(const Registry& reg, const MacroGrid& grid, LayerId layer
 
 }
 
-std::uint32_t hit_layer_step(Registry& reg, LevelStack& stack, LayerId layer,
-                             std::uint64_t tick) {
-    if (!stack.valid(layer)) return 0;
+void hit_layer_step(Registry& reg, LevelStack& stack, LayerId layer,
+                    std::uint64_t tick) {
+    if (!stack.valid(layer)) return;
     StrikeQueue* q = reg.ctx().find<StrikeQueue>();
     if (q == nullptr) {
         q = &reg.ctx().emplace<StrikeQueue>();
@@ -130,7 +130,6 @@ std::uint32_t hit_layer_step(Registry& reg, LevelStack& stack, LayerId layer,
 
     AtomOwners& owners = stack.layer(layer).grid().owners();
     const std::uint32_t seen = static_cast<std::uint32_t>(tick) + 1u;
-    std::uint32_t restamped = 0;
     AtomRange now[kMaxBodyParts];
     auto visit = [&](Entity e, std::uint8_t n) {
         HitStamp* s = reg.try_get<HitStamp>(e);
@@ -150,7 +149,6 @@ std::uint32_t hit_layer_step(Registry& reg, LevelStack& stack, LayerId layer,
                                     s->head = owners.put(ci, bits, id, i, 0u, s->head);
                                 });
         }
-        ++restamped;
     };
 
     for (auto [e, bp, tr] : reg.view<const BodyParts, const Transform>().each()) {
@@ -170,7 +168,6 @@ std::uint32_t hit_layer_step(Registry& reg, LevelStack& stack, LayerId layer,
     for (auto [e, s] : reg.view<const HitStamp>().each())
         if (s.layer == layer && s.seen != seen) reg.remove<HitStamp>(e);
     drain();
-    return restamped;
 }
 
 bool strike_march(const Registry& reg, const MacroGrid& grid, LayerId layer,

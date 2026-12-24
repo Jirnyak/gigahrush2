@@ -55,11 +55,6 @@ inline bool anchor_loaded(const Registry& reg, Entity to, std::uint8_t node) {
     return l != nullptr && (l->nodes & (1u << node)) != 0u;
 }
 
-struct AnchorTick {
-    std::uint32_t held = 0;
-    std::uint32_t released = 0;
-};
-
-AnchorTick anchor_step(Registry& reg);
+void anchor_step(Registry& reg);
 
 }

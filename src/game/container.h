@@ -7,7 +7,6 @@
 #include "game/item_table.h"
 #include "game/inventory.h"
 #include "game/container_kind.h"
-#include "game/interact_table.h"
 #include "world/level_stack.h"
 
 namespace giga::game {

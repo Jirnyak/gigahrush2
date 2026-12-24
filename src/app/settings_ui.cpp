@@ -218,7 +218,6 @@ void tab_audio(SettingsCtx& c, SettingsRequest& req) {
     ImGui::PushItemWidth(kCtrlW);
     if (slider_pct("Общая", &c.audio->masterGain, 1.0f, def.masterGain)) req.uiChanged = true;
     if (slider_pct("Эффекты", &c.audio->sfxGain, 1.0f, def.sfxGain)) req.uiChanged = true;
-    if (slider_pct("Окружение", &c.audio->ambientGain, 1.0f, def.ambientGain)) req.uiChanged = true;
     ImGui::PopItemWidth();
 }
 
@@ -371,7 +370,7 @@ bool parse_float_finite(const char* p, float& out) {
 
 }
 
-bool ui_cfg_load(const char* uiCfgPath, UiConfig& out, bool applyHud) {
+bool ui_cfg_load(const char* uiCfgPath, UiConfig& out) {
     if (!uiCfgPath || !*uiCfgPath) return false;
     std::FILE* f = app::fopen_utf8(uiCfgPath, "rb");
     if (!f) return false;
@@ -397,7 +396,7 @@ bool ui_cfg_load(const char* uiCfgPath, UiConfig& out, bool applyHud) {
             }
             id[n] = '\0';
             if (n > 0 && (rest[n] == ' ' || rest[n] == '\t') &&
-                parse_bool_flag(skip_ws(rest + n), bv) && applyHud) {
+                parse_bool_flag(skip_ws(rest + n), bv)) {
                 std::size_t hn = 0;
                 HudElement* els = hud_elements(hn);
                 for (std::size_t i = 0; i < hn; ++i)
@@ -446,9 +445,6 @@ bool ui_cfg_load(const char* uiCfgPath, UiConfig& out, bool applyHud) {
         } else if (match_key(p, "vol_sfx", rest) && parse_float_finite(rest, fv)) {
             out.volSfx = std::clamp(fv, 0.0f, 1.0f);
             out.hasVolSfx = true;
-        } else if (match_key(p, "vol_ambient", rest) && parse_float_finite(rest, fv)) {
-            out.volAmbient = std::clamp(fv, 0.0f, 1.0f);
-            out.hasVolAmbient = true;
         } else if (match_key(p, "mouse_sens", rest) && parse_float_finite(rest, fv)) {
             out.mouseSensitivity = std::clamp(fv, kSensMin, kSensMax);
             out.hasExtended = true;
@@ -503,10 +499,8 @@ bool ui_cfg_load(const char* uiCfgPath, UiConfig& out, bool applyHud) {
                      uiCfgPath);
         return false;
     }
-    if (applyHud) {
-        g_runtimeCfg = out;
-        sync_imgui_from_cfg(g_runtimeCfg);
-    }
+    g_runtimeCfg = out;
+    sync_imgui_from_cfg(g_runtimeCfg);
     return true;
 }
 
@@ -583,10 +577,9 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
         return std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f) : def;
     };
     writeOk = writeOk &&
-              (std::fprintf(f, "vol_master %.3f\nvol_sfx %.3f\nvol_ambient %.3f\n",
+              (std::fprintf(f, "vol_master %.3f\nvol_sfx %.3f\n",
                             static_cast<double>(clamp01(merged.volMaster, defAudio.masterGain)),
-                            static_cast<double>(clamp01(merged.volSfx, defAudio.sfxGain)),
-                            static_cast<double>(clamp01(merged.volAmbient, defAudio.ambientGain))) >= 0);
+                            static_cast<double>(clamp01(merged.volSfx, defAudio.sfxGain))) >= 0);
     writeOk = writeOk &&
               (std::fprintf(
                    f,
@@ -618,12 +611,6 @@ bool ui_cfg_save(const char* uiCfgPath, const UiConfig& cfg) {
         std::fprintf(stderr, "[settings] ERROR: failed to write %s\n", uiCfgPath);
     }
     return writeOk;
-}
-
-int settings_read_tex_mip_skip(const char* uiCfgPath) {
-    UiConfig cfg{};
-    if (!ui_cfg_load(uiCfgPath, cfg, false) || !cfg.hasTexMipSkip) return -1;
-    return cfg.texMipSkip;
 }
 
 SettingsRequest settings_ui_draw(SettingsCtx& ctx) {

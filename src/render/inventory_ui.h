@@ -15,7 +15,7 @@ inline constexpr std::int32_t kWholeStack = std::numeric_limits<std::uint16_t>::
 
 struct InvUiRequest {
     enum class Kind : std::uint8_t {
-        None, Equip, Unequip, Use, Drop, DropStack, Repair, Take, Give, TakeAll,
+        None, Equip, Unequip, Use, Drop, DropStack, Take, Give, TakeAll,
         Offer, Commit, AddAttr, TakePerk, BalanceRubles, MoveSlot, Sort
     };
     Kind kind = Kind::None;
@@ -52,15 +52,10 @@ struct InvUiSide {
     int count = 0;
 };
 
-// Режим = политика, не второе окно ([inventory.md]). Self-режим: всё можно.
+// Режим = политика, не второе окно ([inventory.md]).
 // Контейнер/торговля добавят вторую сетку и цену — сюда же, не копией виджета.
 struct InvUiPolicy {
     const char* title = "ИНВЕНТАРЬ";
-    bool allowEquip = true;
-    bool allowUse = true;
-    bool allowDrop = true;
-    // починка у станции рецепта ([craft.h])
-    bool allowRepair = true;
     bool deal = false;
     const std::uint16_t* ownQty = nullptr;
     const std::uint16_t* otherQty = nullptr;

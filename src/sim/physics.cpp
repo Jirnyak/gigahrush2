@@ -119,16 +119,14 @@ CellStep world_down(const World& world, vec3 pos) {
 
 }
 
-StandProbe stand_probe(const MacroGrid& grid, CellStep down, vec3 centre, vec3 half) {
+StandProbe stand_probe(const World& world, vec3 centre, vec3 half) {
+    const MacroGrid& grid = world.grid();
+    const CellStep down = world_down(world, centre);
     StandProbe out;
     out.fits = !aabb_overlaps_solid(grid, centre, half);
     if (!out.fits) return out;
     out.supported = !frame_has_down(down) || foot_slab_solid(grid, centre, half, down, 0);
     return out;
-}
-
-StandProbe stand_probe(const World& world, vec3 centre, vec3 half) {
-    return stand_probe(world.grid(), world_down(world, centre), centre, half);
 }
 
 vec3 stand_centre(const World& world, vec3 foot, vec3 half) {
@@ -295,250 +293,240 @@ bool solid_exit(const World& w, const vec3& pos, const vec3& half, const vec3& u
     return true;
 }
 
-std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt,
-                           const PhysicsParams& params) {
+std::uint32_t physics_step(Registry& reg, LevelStack& stack, float dt) {
     std::uint32_t nonFinite = 0;
     if (!(dt > 0.0f) || !std::isfinite(dt)) return nonFinite;
-    const int maxSub = std::max(1, params.maxSubsteps);
-    const float maxStep =
-        (params.maxStep > 0.0f && std::isfinite(params.maxStep)) ? params.maxStep : kSimDt;
-    const float rawSteps = std::ceil(dt / maxStep);
-    const int steps = (rawSteps >= static_cast<float>(maxSub))
-        ? maxSub
-        : std::max(1, static_cast<int>(rawSteps));
-    float h = dt / static_cast<float>(steps);
+    const float h = dt;
 
     auto view = reg.view<Transform, Velocity>(entt::exclude<SelfIntegrating>);
-    for (int s = 0; s < steps; ++s) {
-        for (auto e : view) {
-            auto& tr = view.get<Transform>(e);
-            auto& vel = view.get<Velocity>(e);
-            if (!stack.valid(tr.layer)) continue;
-            // NaN, пропущенный сюда, кастуется во float→int вокселя (UB) и тихо застревает в свипе
-            if (!(std::isfinite(tr.pos.x) && std::isfinite(tr.pos.y) &&
-                  std::isfinite(tr.pos.z) && std::isfinite(vel.v.x) &&
-                  std::isfinite(vel.v.y) && std::isfinite(vel.v.z))) {
-                ++nonFinite;
-                tr.pos = wrap_pos(tr.pos, kWorldExtent);
-                vel.v = vec3{0.0f, 0.0f, 0.0f};
-            }
-            World& w = stack.layer(tr.layer);
+    for (auto e : view) {
+        auto& tr = view.get<Transform>(e);
+        auto& vel = view.get<Velocity>(e);
+        if (!stack.valid(tr.layer)) continue;
+        // NaN, пропущенный сюда, кастуется во float→int вокселя (UB) и тихо застревает в свипе
+        if (!(std::isfinite(tr.pos.x) && std::isfinite(tr.pos.y) &&
+              std::isfinite(tr.pos.z) && std::isfinite(vel.v.x) &&
+              std::isfinite(vel.v.y) && std::isfinite(vel.v.z))) {
+            ++nonFinite;
+            tr.pos = wrap_pos(tr.pos, kWorldExtent);
+            vel.v = vec3{0.0f, 0.0f, 0.0f};
+        }
+        World& w = stack.layer(tr.layer);
 
-            if (reg.all_of<NoClip>(e)) {
-                if (auto* g = reg.try_get<GravityAffected>(e))
-                    g->grounded = false;
-                if (const Motor* m = reg.try_get<const Motor>(e)) vel.v = m->want;
-                tr.pos += vel.v * h;
-                tr.pos.x = wrapf(tr.pos.x, kWorldExtent);
-                tr.pos.y = wrapf(tr.pos.y, kWorldExtent);
-                tr.pos.z = wrapf(tr.pos.z, kWorldExtent);
-                continue;
-            }
-
-            vec3 half = reg.all_of<AABB>(e) ? reg.get<const AABB>(e).half
-                                            : vec3{0.4f, 0.4f, 0.4f};
-            if (!std::isfinite(half.x) || !std::isfinite(half.y) || !std::isfinite(half.z))
-                half = vec3{0.4f, 0.4f, 0.4f};
-
-            if (s == 0 && aabb_overlaps_solid(w, tr.pos, half)) {
-                const vec3 gHere = w.gravity().at(tr.pos);
-                const float g2 = dot(gHere, gHere);
-                const vec3 upHere = (std::isfinite(g2) && g2 > 1e-8f)
-                                        ? gHere * (-1.0f / std::sqrt(g2))
-                                        : vec3{0.0f, 0.0f, 1.0f};
-                vec3 exit;
-                if (solid_exit(w, tr.pos, half, upHere, exit)) {
-                    const vec3 d = exit - tr.pos;
-                    const float t = std::fabs(d.x) + std::fabs(d.y) + std::fabs(d.z);
-                    if (t > 0.0f) tr.pos += d * (std::min(t, kVoxelSize) / t);
-                }
-                tr.pos = wrap_pos(tr.pos, kWorldExtent);
-                vel.v = vec3{0.0f, 0.0f, 0.0f};
-                continue;
-            }
-
-            vec3 up{0, 0, 1};
-            float wet = 0.0f;
-            bool hasGravity = false;
-            float gMag = 0.0f;
-            if (auto* g = reg.try_get<GravityAffected>(e)) {
-                const float gScale = std::isfinite(g->scale) ? g->scale : 1.0f;
-                vec3 accel = w.gravity().at(tr.pos) * gScale;
-                const float a2 = dot(accel, accel);
-                hasGravity = std::isfinite(a2) && a2 > 1e-8f;
-                if (hasGravity) {
-                    gMag = std::sqrt(a2);
-                    up = accel * (-1.0f / gMag);
-                    vel.v += accel * h;
-                }
-
-                const float frac = liquid_frac_at(
-                    w, macro_index(
-                           wrap_macro(static_cast<int>(
-                               std::floor(tr.pos.x / kCellSize))),
-                           wrap_macro(static_cast<int>(
-                               std::floor(tr.pos.y / kCellSize))),
-                           wrap_macro(static_cast<int>(
-                               std::floor(tr.pos.z / kCellSize)))));
-                wet = frac;
-                if (frac > 0.0f) {
-                    constexpr float kBuoyancy = 1000.0f / 985.0f;
-                    constexpr float kWaterDrag = 4.9f;
-                    if (hasGravity) vel.v = vel.v - accel * (frac * kBuoyancy * h);
-                    const float damp = frac * kWaterDrag * h;
-                    vel.v = vel.v * (damp < 1.0f ? 1.0f - damp : 0.0f);
-                }
-            }
-
-            const float kg =
-                reg.all_of<Mass>(e) ? reg.get<const Mass>(e).kg : Mass{}.kg;
-
-            float ax = std::fabs(up.x), ay = std::fabs(up.y),
-                  az = std::fabs(up.z);
-            int upComp = (az >= ax && az >= ay) ? 2 : (ay >= ax) ? 1 : 0;
-            float upSign = vec_axis(up, upComp) >= 0.0f ? 1.0f : -1.0f;
-
-            auto* g = reg.try_get<GravityAffected>(e);
-            const bool grounded = g != nullptr && g->grounded;
-            const Motor* m = reg.try_get<const Motor>(e);
-            if (m != nullptr && !(m->accel > 0.0f)) m = nullptr;
-            vec3 keepTan{0.0f, 0.0f, 0.0f};
-            bool onFace = false;
-            bool stepping = false;
-            if (m != nullptr && hasGravity) {
-                const float lift = dot(m->want, up);
-                const vec3 wantTan = m->want - up * lift;
-                const float tan2 = dot(wantTan, wantTan);
-                // Замысел вдоль «вверх» берёт грань только без опоры: на опоре «вверх» — прыжок, «вниз» — присед
-                const bool vertical = m->climb > 0.0f && lift != 0.0f && !grounded;
-                const float along = std::clamp(lift, -m->climb, m->climb);
-                // край не выше роста тела и плоскость, на которой оно стоит
-                const float tall = m->stroke > 0.0f ? m->stroke : 2.0f * vec_axis(half, upComp);
-                const int reach = 1 + std::min(255, static_cast<int>(tall / kVoxelSize));
-                float target = 0.0f;
-                for (int c = 0; c < 3; ++c) {
-                    if (c == upComp) continue;
-                    const float wc = vec_axis(wantTan, c);
-                    for (int side = -1; side <= 1; side += 2) {
-                        const float dir = static_cast<float>(side);
-                        const bool pressed = wc * dir > 0.0f;
-                        if (!pressed && !vertical) continue;
-                        // Грань — та, которой тело коснётся в этом подшаге: иначе тик касания гасит ход
-                        const float near = std::max(kFaceProbe, dir * vec_axis(vel.v, c) * h);
-                        const float move = dir * near;
-                        // Само тело в тверди не стоит — хватит слоя перед ним, а не всей коробки
-                        vec3 slab = half;
-                        vec_axis(slab, c) = 0.5f * near;
-                        vec3 probe = tr.pos;
-                        vec_axis(probe, c) += dir * (vec_axis(half, c) + 0.5f * near);
-                        if (!aabb_overlaps_solid(w, probe, slab)) continue;
-                        float pace = along;
-                        bool step = false;
-                        if (!vertical) {
-                            // Лезет на грань, в которую идёт не меньшая часть хода: вскользь тело идёт мимо
-                            const bool climbs =
-                                m->climb > 0.0f && !(lift < 0.0f) && 2.0f * wc * wc >= tan2;
-                            const float gap = edge_gap(w, tr.pos, half, upComp, upSign, c, move,
-                                                       climbs ? reach : 2);
-                            step = gap <= kStepGap;
-                            // Выше ступеньки — в ту долю лазанья, в какую ход идёт в эту грань
-                            const float into = std::fabs(wc);
-                            pace = motor_speed(gap, h, gMag,
-                                               step ? into
-                                               : climbs && gap <= tall + kContactSkin
-                                                   ? m->climb * into / std::sqrt(tan2)
-                                                   : 0.0f);
-                            if (!(pace > 0.0f)) continue;
-                        } else if (along > 0.0f) {
-                            // Без хода в грань тело край не переваливает: висит под ним, пока касается грани
-                            const float gap =
-                                edge_gap(w, tr.pos, half, upComp, upSign, c, move, reach);
-                            if (gap > 0.0f)
-                                pace = motor_speed(gap - (pressed ? 0.0f : kFaceProbe), h, gMag, along);
-                        }
-                        if (pressed) vec_axis(keepTan, c) = wc;
-                        target = onFace ? std::max(target, pace) : pace;
-                        stepping = stepping || step;
-                        onFace = true;
-                    }
-                }
-                const float rising = dot(vel.v, up);
-                // Грань держит вес, пока мотор толкает вверх; быстрее цели тело летит само, тормозит его тяжесть
-                if (onFace && rising < target)
-                    vel.v += up * (std::min(target, rising + (gMag + m->accel) * h) - rising);
-            }
-
-            if (m != nullptr) {
-                const float touch = grounded || onFace ? 1.0f : wet;
-                if (touch > 0.0f) {
-                    vec3 tan = vel.v - up * dot(vel.v, up);
-                    const vec3 along = vel.v - tan;
-                    motor_push(tan, m->want - up * dot(m->want, up), m->accel * touch, h);
-                    vel.v = along + tan;
-                }
-                const float lift = dot(m->want, up);
-                const float rising = dot(vel.v, up);
-                if (g != nullptr && g->grounded && lift > 0.0f && lift > rising) {
-                    vel.v += up * (lift - rising);
-                    g->grounded = false;
-                }
-            }
-
-            const bool movingDown = dot(vel.v, up) <= 0.0f;
-
-            const int tanA = (upComp == 0) ? 1 : 0;
-            const int tanB = (upComp == 2) ? 1 : 2;
-            const int order[3] = {tanA, tanB, upComp};
-            bool hitAxis[3] = {false, false, false};
-            for (int k = 0; k < 3; ++k) {
-                const int comp = order[k];
-                hitAxis[comp] =
-                    sweep_axis(w, tr.pos, half, comp, vec_axis(vel.v, comp) * h);
-            }
-            {
-                float killed2 = 0.0f;
-                float strongest = 0.0f;
-                int struckAxis = -1;
-                float struckSign = 0.0f;
-                vec3 left = vel.v;
-                for (int c = 0; c < 3; ++c) {
-                    if (!hitAxis[c]) continue;
-                    const float now = vec_axis(vel.v, c);
-                    // О грань, которую тело берёт, свой ход не гаснет: тело несёт его на край. Свой — быстрее
-                    // замысла не больше, чем мотор снимает за подшаг; иначе это удар, как о стену
-                    const float keep = c == upComp ? 0.0f : vec_axis(keepTan, c);
-                    vec_axis(left, c) =
-                        keep > 0.0f ? std::clamp(now, 0.0f, keep) : std::clamp(now, keep, 0.0f);
-                    const bool own = keep != 0.0f && std::fabs(now - vec_axis(left, c)) <= m->accel * h;
-                    const float k = own ? 0.0f : std::fabs(now);
-                    killed2 += k * k;
-                    if (k > strongest) {
-                        strongest = k;
-                        struckAxis = c;
-                        struckSign = now > 0.0f ? 1.0f : -1.0f;
-                    }
-                }
-                const float landed =
-                    hitAxis[upComp] ? std::min(0.0f, vec_axis(vel.v, upComp) * upSign) : 0.0f;
-                const float gAlong = landed < 0.0f ? gMag * landed * landed / killed2 : 0.0f;
-                const float hit =
-                    std::sqrt(killed2) - motor_absorb(reg.try_get<const Motor>(e), gAlong);
-                if (hit > 0.0f) {
-                    vec3 at = tr.pos;
-                    const CellType mat =
-                        struck_atom(w, tr.pos, half, struckAxis, struckSign, at);
-                    impact_note_matter(reg, e, hit, kg, mat, at);
-                }
-                vel.v = left;
-            }
-
-            // Ступенька — обычный ход: пока тело поднимается по ней, оно на опоре; падая мимо края — нет
-            if (g) g->grounded = hasGravity && (movingDown ? hitAxis[upComp] : stepping);
-
+        if (reg.all_of<NoClip>(e)) {
+            if (auto* g = reg.try_get<GravityAffected>(e))
+                g->grounded = false;
+            if (const Motor* m = reg.try_get<const Motor>(e)) vel.v = m->want;
+            tr.pos += vel.v * h;
             tr.pos.x = wrapf(tr.pos.x, kWorldExtent);
             tr.pos.y = wrapf(tr.pos.y, kWorldExtent);
             tr.pos.z = wrapf(tr.pos.z, kWorldExtent);
+            continue;
         }
+
+        vec3 half = reg.all_of<AABB>(e) ? reg.get<const AABB>(e).half
+                                        : vec3{0.4f, 0.4f, 0.4f};
+        if (!std::isfinite(half.x) || !std::isfinite(half.y) || !std::isfinite(half.z))
+            half = vec3{0.4f, 0.4f, 0.4f};
+
+        if (aabb_overlaps_solid(w, tr.pos, half)) {
+            const vec3 gHere = w.gravity().at(tr.pos);
+            const float g2 = dot(gHere, gHere);
+            const vec3 upHere = (std::isfinite(g2) && g2 > 1e-8f)
+                                    ? gHere * (-1.0f / std::sqrt(g2))
+                                    : vec3{0.0f, 0.0f, 1.0f};
+            vec3 exit;
+            if (solid_exit(w, tr.pos, half, upHere, exit)) {
+                const vec3 d = exit - tr.pos;
+                const float t = std::fabs(d.x) + std::fabs(d.y) + std::fabs(d.z);
+                if (t > 0.0f) tr.pos += d * (std::min(t, kVoxelSize) / t);
+            }
+            tr.pos = wrap_pos(tr.pos, kWorldExtent);
+            vel.v = vec3{0.0f, 0.0f, 0.0f};
+            continue;
+        }
+
+        vec3 up{0, 0, 1};
+        float wet = 0.0f;
+        bool hasGravity = false;
+        float gMag = 0.0f;
+        if (auto* g = reg.try_get<GravityAffected>(e)) {
+            const float gScale = std::isfinite(g->scale) ? g->scale : 1.0f;
+            vec3 accel = w.gravity().at(tr.pos) * gScale;
+            const float a2 = dot(accel, accel);
+            hasGravity = std::isfinite(a2) && a2 > 1e-8f;
+            if (hasGravity) {
+                gMag = std::sqrt(a2);
+                up = accel * (-1.0f / gMag);
+                vel.v += accel * h;
+            }
+
+            const float frac = liquid_frac_at(
+                w, macro_index(
+                       wrap_macro(static_cast<int>(
+                           std::floor(tr.pos.x / kCellSize))),
+                       wrap_macro(static_cast<int>(
+                           std::floor(tr.pos.y / kCellSize))),
+                       wrap_macro(static_cast<int>(
+                           std::floor(tr.pos.z / kCellSize)))));
+            wet = frac;
+            if (frac > 0.0f) {
+                constexpr float kBuoyancy = 1000.0f / 985.0f;
+                constexpr float kWaterDrag = 4.9f;
+                if (hasGravity) vel.v = vel.v - accel * (frac * kBuoyancy * h);
+                const float damp = frac * kWaterDrag * h;
+                vel.v = vel.v * (damp < 1.0f ? 1.0f - damp : 0.0f);
+            }
+        }
+
+        const float kg =
+            reg.all_of<Mass>(e) ? reg.get<const Mass>(e).kg : Mass{}.kg;
+
+        float ax = std::fabs(up.x), ay = std::fabs(up.y),
+              az = std::fabs(up.z);
+        int upComp = (az >= ax && az >= ay) ? 2 : (ay >= ax) ? 1 : 0;
+        float upSign = vec_axis(up, upComp) >= 0.0f ? 1.0f : -1.0f;
+
+        auto* g = reg.try_get<GravityAffected>(e);
+        const bool grounded = g != nullptr && g->grounded;
+        const Motor* m = reg.try_get<const Motor>(e);
+        if (m != nullptr && !(m->accel > 0.0f)) m = nullptr;
+        vec3 keepTan{0.0f, 0.0f, 0.0f};
+        bool onFace = false;
+        bool stepping = false;
+        if (m != nullptr && hasGravity) {
+            const float lift = dot(m->want, up);
+            const vec3 wantTan = m->want - up * lift;
+            const float tan2 = dot(wantTan, wantTan);
+            // Замысел вдоль «вверх» берёт грань только без опоры: на опоре «вверх» — прыжок, «вниз» — присед
+            const bool vertical = m->climb > 0.0f && lift != 0.0f && !grounded;
+            const float along = std::clamp(lift, -m->climb, m->climb);
+            // край не выше роста тела и плоскость, на которой оно стоит
+            const float tall = m->stroke > 0.0f ? m->stroke : 2.0f * vec_axis(half, upComp);
+            const int reach = 1 + std::min(255, static_cast<int>(tall / kVoxelSize));
+            float target = 0.0f;
+            for (int c = 0; c < 3; ++c) {
+                if (c == upComp) continue;
+                const float wc = vec_axis(wantTan, c);
+                for (int side = -1; side <= 1; side += 2) {
+                    const float dir = static_cast<float>(side);
+                    const bool pressed = wc * dir > 0.0f;
+                    if (!pressed && !vertical) continue;
+                    // Грань — та, которой тело коснётся в этом подшаге: иначе тик касания гасит ход
+                    const float near = std::max(kFaceProbe, dir * vec_axis(vel.v, c) * h);
+                    const float move = dir * near;
+                    // Само тело в тверди не стоит — хватит слоя перед ним, а не всей коробки
+                    vec3 slab = half;
+                    vec_axis(slab, c) = 0.5f * near;
+                    vec3 probe = tr.pos;
+                    vec_axis(probe, c) += dir * (vec_axis(half, c) + 0.5f * near);
+                    if (!aabb_overlaps_solid(w, probe, slab)) continue;
+                    float pace = along;
+                    bool step = false;
+                    if (!vertical) {
+                        // Лезет на грань, в которую идёт не меньшая часть хода: вскользь тело идёт мимо
+                        const bool climbs =
+                            m->climb > 0.0f && !(lift < 0.0f) && 2.0f * wc * wc >= tan2;
+                        const float gap = edge_gap(w, tr.pos, half, upComp, upSign, c, move,
+                                                   climbs ? reach : 2);
+                        step = gap <= kStepGap;
+                        // Выше ступеньки — в ту долю лазанья, в какую ход идёт в эту грань
+                        const float into = std::fabs(wc);
+                        pace = motor_speed(gap, h, gMag,
+                                           step ? into
+                                           : climbs && gap <= tall + kContactSkin
+                                               ? m->climb * into / std::sqrt(tan2)
+                                               : 0.0f);
+                        if (!(pace > 0.0f)) continue;
+                    } else if (along > 0.0f) {
+                        // Без хода в грань тело край не переваливает: висит под ним, пока касается грани
+                        const float gap =
+                            edge_gap(w, tr.pos, half, upComp, upSign, c, move, reach);
+                        if (gap > 0.0f)
+                            pace = motor_speed(gap - (pressed ? 0.0f : kFaceProbe), h, gMag, along);
+                    }
+                    if (pressed) vec_axis(keepTan, c) = wc;
+                    target = onFace ? std::max(target, pace) : pace;
+                    stepping = stepping || step;
+                    onFace = true;
+                }
+            }
+            const float rising = dot(vel.v, up);
+            // Грань держит вес, пока мотор толкает вверх; быстрее цели тело летит само, тормозит его тяжесть
+            if (onFace && rising < target)
+                vel.v += up * (std::min(target, rising + (gMag + m->accel) * h) - rising);
+        }
+
+        if (m != nullptr) {
+            const float touch = grounded || onFace ? 1.0f : wet;
+            if (touch > 0.0f) {
+                vec3 tan = vel.v - up * dot(vel.v, up);
+                const vec3 along = vel.v - tan;
+                motor_push(tan, m->want - up * dot(m->want, up), m->accel * touch, h);
+                vel.v = along + tan;
+            }
+            const float lift = dot(m->want, up);
+            const float rising = dot(vel.v, up);
+            if (g != nullptr && g->grounded && lift > 0.0f && lift > rising) {
+                vel.v += up * (lift - rising);
+                g->grounded = false;
+            }
+        }
+
+        const bool movingDown = dot(vel.v, up) <= 0.0f;
+
+        const int tanA = (upComp == 0) ? 1 : 0;
+        const int tanB = (upComp == 2) ? 1 : 2;
+        const int order[3] = {tanA, tanB, upComp};
+        bool hitAxis[3] = {false, false, false};
+        for (int k = 0; k < 3; ++k) {
+            const int comp = order[k];
+            hitAxis[comp] =
+                sweep_axis(w, tr.pos, half, comp, vec_axis(vel.v, comp) * h);
+        }
+        {
+            float killed2 = 0.0f;
+            float strongest = 0.0f;
+            int struckAxis = -1;
+            float struckSign = 0.0f;
+            vec3 left = vel.v;
+            for (int c = 0; c < 3; ++c) {
+                if (!hitAxis[c]) continue;
+                const float now = vec_axis(vel.v, c);
+                // О грань, которую тело берёт, свой ход не гаснет: тело несёт его на край. Свой — быстрее
+                // замысла не больше, чем мотор снимает за подшаг; иначе это удар, как о стену
+                const float keep = c == upComp ? 0.0f : vec_axis(keepTan, c);
+                vec_axis(left, c) =
+                    keep > 0.0f ? std::clamp(now, 0.0f, keep) : std::clamp(now, keep, 0.0f);
+                const bool own = keep != 0.0f && std::fabs(now - vec_axis(left, c)) <= m->accel * h;
+                const float k = own ? 0.0f : std::fabs(now);
+                killed2 += k * k;
+                if (k > strongest) {
+                    strongest = k;
+                    struckAxis = c;
+                    struckSign = now > 0.0f ? 1.0f : -1.0f;
+                }
+            }
+            const float landed =
+                hitAxis[upComp] ? std::min(0.0f, vec_axis(vel.v, upComp) * upSign) : 0.0f;
+            const float gAlong = landed < 0.0f ? gMag * landed * landed / killed2 : 0.0f;
+            const float hit =
+                std::sqrt(killed2) - motor_absorb(reg.try_get<const Motor>(e), gAlong);
+            if (hit > 0.0f) {
+                vec3 at = tr.pos;
+                const CellType mat =
+                    struck_atom(w, tr.pos, half, struckAxis, struckSign, at);
+                impact_note_matter(reg, e, hit, kg, mat, at);
+            }
+            vel.v = left;
+        }
+
+        // Ступенька — обычный ход: пока тело поднимается по ней, оно на опоре; падая мимо края — нет
+        if (g) g->grounded = hasGravity && (movingDown ? hitAxis[upComp] : stepping);
+
+        tr.pos.x = wrapf(tr.pos.x, kWorldExtent);
+        tr.pos.y = wrapf(tr.pos.y, kWorldExtent);
+        tr.pos.z = wrapf(tr.pos.z, kWorldExtent);
     }
     return nonFinite;
 }

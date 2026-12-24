@@ -14,17 +14,7 @@
 #include "game/verb_table.h"
 #include "world/level_stack.h"
 
-namespace giga {
-class World;
-template <class T>
-class SubField;
-}
-
 namespace giga::game {
-
-struct SoundField;
-struct LightVisBake;
-struct LampTable;
 
 void witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
                   EventBus& bus, FloorRooms& rooms, Chronicle& chron,
