@@ -36,7 +36,7 @@ SOUNDS_CSV = os.path.join(REPO, "data", "sounds.csv")
 OUT_PATH = os.path.join(REPO, "src", "game", "verb_table.h")
 
 EXPECTED_COLS = ["id", "name", "patience_e3", "need", "demand_weight_e3",
-                 "demand_floor_e3", "rel_delta", "rep_delta", "turf_mult_e3",
+                 "demand_floor_e3", "rel_delta", "turf_mult_e3",
                  "victim_mult_e3", "sound", "xp", "note",
                  # Б28 ЭТАП 1 (§1): «намерение = строка + что ищет» + класс
                  # исполнения + веса режима + TTL памяти.
@@ -139,16 +139,15 @@ def main():
         row["_sound"] = "SoundRow::%s" % camel(snd) if snd else "SoundRow::Count"
         # ЦЕНЫ ДЕЯНИЙ (S19.2): новая механика с ценой = правка данных,
         # ноль веток. Диапазоны — узкие рамки от здравого смысла матрицы
-        # (int8 в faction_relations) и репутации комнаты (int16).
+        # (int8 в faction_relations).
         for col, lo, hi in (("demand_weight_e3", 0, 4000),
                             ("demand_floor_e3", 0, 1000),
                             ("rel_delta", -100, 100),
-                            ("rep_delta", -1000, 1000),
                             ("turf_mult_e3", 0, 4000),
                             ("victim_mult_e3", 0, 4000),
-                            # ЦЕНА ОПЫТА деяния (verbs-xp.md О1): u16, 0 = за
-                            # глагол опыта не дают.
-                            ("xp", 0, 65535)):
+                            # Признак: стоимость факта этого глагола идёт в опыт
+                            # деятеля и в летопись мира. Сама стоимость — в факте.
+                            ("xp", 0, 1)):
             try:
                 val = int(row[col])
             except ValueError:
@@ -278,12 +277,11 @@ def main():
         w("    %s,  // %s" % (row["_sound"], row["id"].strip()))
     w("};")
     w("")
-    w("// ЦЕНА ОПЫТА деяния (markoaudit/plans/verbs-xp.md О1) — колонка xp. База до")
-    w("// кривой уровня объекта (`scale_kill_xp`); 0 = глагол опыта не приносит.")
-    w("// Цена убийства МОНСТРА — колонка xp его строки mobs.csv, не эта.")
-    w("inline constexpr std::uint16_t kVerbXp[kVerbCount] = {")
+    w("// Колонка xp: идёт ли стоимость факта этого глагола (Fact.value) в опыт деятеля и в")
+    w("// летопись мира. Саму стоимость кладёт тот, кто публикует факт; читает deed_merit (deed.h).")
+    w("inline constexpr bool kVerbXp[kVerbCount] = {")
     for row in rows:
-        w("    %s,  // %s" % (row["xp"].strip(), row["id"].strip()))
+        w("    %s,  // %s" % ("true" if int(row["xp"]) else "false", row["id"].strip()))
     w("};")
     w("")
     w("// Б28 ЭТАП 1 (§1): словарь исполнения глагола — класс исполнения (как")

@@ -35,12 +35,12 @@ enum class DeedRefusal : std::uint8_t {
 const char* deed_refusal_text(DeedRefusal r);
 
 void deed_publish(EventBus& bus, const Deed& what, Entity actor, const vec3& pos,
-                  std::uint64_t tick, std::uint32_t value, std::uint8_t flags = 0,
+                  std::uint64_t tick, std::uint32_t value = 0, std::uint8_t flags = 0,
                   std::uint8_t side = kFactNoSide);
-inline void deed_publish(EventBus& bus, const Deed& what, Entity actor, const vec3& pos,
-                         std::uint64_t tick) {
-    if (what.verb >= kVerbCount) return;
-    deed_publish(bus, what, actor, pos, tick, kVerbXp[what.verb]);
+
+// опыт и летопись берут стоимость отсюда, а не из Fact::value: иначе вред кормил бы опытом вредителя
+inline std::uint32_t deed_merit(const Fact& f) {
+    return f.what.verb < kVerbCount && kVerbXp[f.what.verb] ? f.value : 0u;
 }
 
 }

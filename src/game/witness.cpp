@@ -50,7 +50,8 @@ void witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         const VerbId verb = ev.what.verb;
         if (verb >= kVerbCount) continue;
         const bool priced = kVerbRelDelta[verb] != 0;
-        if (!priced && ev.value == 0) continue;
+        const std::uint32_t merit = deed_merit(ev);
+        if (!priced && merit == 0) continue;
 
         constexpr std::uint32_t kDim = static_cast<std::uint32_t>(kMacroDim);
         const int dx = static_cast<int>(ev.cell % kDim);
@@ -101,10 +102,10 @@ void witness_step(Registry& reg, NpcPool& pool, FactionRelations& rel,
         }
 
         // летопись переживает этаж, а номер тела — нет: деяние над телом без записи в неё не идёт
-        if ((anyWitness || (ev.flags & kFactKnown) != 0) && ev.value > 0 &&
+        if ((anyWitness || (ev.flags & kFactKnown) != 0) && merit > 0 &&
             ev.what.object.kind != ObjectKind::Body)
             (void)chron.file(ev.tick != 0 ? ev.tick : tick, ev.what, actorHandle, floor,
-                             ev.value);
+                             merit);
     }
 }
 
