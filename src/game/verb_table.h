@@ -570,6 +570,20 @@ inline constexpr const char* kVerbNames[kVerbCount] = {
     "прибыть",
 };
 
+// Слова исхода деяния для экрана — data/refusals.csv, порядок перечисления DeedRefusal (fact.h).
+inline constexpr const char* kRefusalNames[] = {
+    "",  // none
+    "ЗАНЯТ",  // busy
+    "ЭТИМ НЕЛЬЗЯ",  // no_row
+    "ПРЕДМЕТА НЕТ",  // no_item
+    "ЗДЕСЬ НЕЧЕМ",  // no_place
+    "НЕ ДОСТАТЬ",  // far
+    "НЕ РАБОТАЕТ",  // dead
+    "МЕШАЕТ ТЕЛО",  // body
+    "ЗАПЕРТО",  // locked
+    "НЕТ МЕСТА",  // no_room
+};
+
 // Каналы дрожжа скоринга (бывш. kIntentScoreChannel): "score:" + id.
 // Решение владельца §5.5: имена НЕ фиксируются — внутренние, переименование
 // глагола не ломает сейвы.

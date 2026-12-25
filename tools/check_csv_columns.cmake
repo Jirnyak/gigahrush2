@@ -171,6 +171,7 @@ set(GIGA_CSV_COVERED
     "poses.csv"
     "names.csv"
     "factions.csv"
+    "refusals.csv"
     "faction_relations.csv"
     "brain_shares.csv"
 )
@@ -578,6 +579,9 @@ set(GIGA_CSV_COLUMNS
     "names.csv:ru_m:LIVE:.ruM"
     "names.csv:ru_f:LIVE:.ruF"
     "names.csv:note:GEN:довод строки — комментарий у строки таблицы в заголовке"
+    "refusals.csv:id:GEN:значение перечисления DeedRefusal — генератор сверяет имена и порядок с fact.h"
+    "refusals.csv:ru:LIVE:kRefusalNames"
+    "refusals.csv:note:GEN:довод строки — в код не идёт"
     "factions.csv:id:GEN:ascii-имя строки — ключ пар faction_relations.csv и ссылок других таблиц"
     "factions.csv:ru:LIVE:faction_name"
     "factions.csv:color_r_e3:LIVE:faction_color"

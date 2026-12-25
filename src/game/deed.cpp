@@ -1,26 +1,16 @@
 #include "game/deed.h"
 
 #include <cmath>
+#include <iterator>
 
 #include "world/types.h"
 
 namespace giga::game {
 
+static_assert(std::size(kRefusalNames) == static_cast<std::size_t>(DeedRefusal::Count));
+
 const char* deed_refusal_text(DeedRefusal r) {
-    switch (r) {
-        case DeedRefusal::None: return "";
-        case DeedRefusal::Busy: return "ЗАНЯТ";
-        case DeedRefusal::NoRow: return "ЭТИМ НЕЛЬЗЯ";
-        case DeedRefusal::NoItem: return "ПРЕДМЕТА НЕТ";
-        case DeedRefusal::NoPlace: return "ЗДЕСЬ НЕЧЕМ";
-        case DeedRefusal::Far: return "НЕ ДОСТАТЬ";
-        case DeedRefusal::Dead: return "НЕ РАБОТАЕТ";
-        case DeedRefusal::Body: return "МЕШАЕТ ТЕЛО";
-        case DeedRefusal::Locked: return "ЗАПЕРТО";
-        case DeedRefusal::NoRoom: return "НЕТ МЕСТА";
-        case DeedRefusal::Count: break;
-    }
-    return "";
+    return r < DeedRefusal::Count ? kRefusalNames[static_cast<std::size_t>(r)] : "";
 }
 
 void deed_publish(EventBus& bus, const Deed& what, Entity actor, const vec3& pos,

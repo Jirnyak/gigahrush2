@@ -33,6 +33,8 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VERBS_CSV = os.path.join(REPO, "data", "verbs.csv")
 SOUNDS_CSV = os.path.join(REPO, "data", "sounds.csv")
+REFUSALS_CSV = os.path.join(REPO, "data", "refusals.csv")
+FACT_H = os.path.join(REPO, "src", "game", "fact.h")
 OUT_PATH = os.path.join(REPO, "src", "game", "verb_table.h")
 
 EXPECTED_COLS = ["id", "name", "patience_e3", "need", "demand_weight_e3",
@@ -99,6 +101,26 @@ def camel(ident):
 def sound_rows():
     with open(SOUNDS_CSV, newline="", encoding="utf-8") as f:
         return [(r["id"] or "").strip() for r in csv.DictReader(f)]
+
+
+def refusal_rows():
+    """Слова исхода деяния. Словарь причин закрыт перечислением DeedRefusal (fact.h): строка таблицы —
+    его значение тем же порядком, лишняя, пропущенная или переставленная строка — отказ."""
+    text = re.sub(r"//[^\n]*", "", open(FACT_H, encoding="utf-8").read())
+    m = re.search(r"enum\s+class\s+(?:\[\[nodiscard\]\]\s*)?DeedRefusal\s*:[^{]*\{([^}]*)\}", text)
+    if not m:
+        die("enum class DeedRefusal not found in %s" % FACT_H)
+    want = [t.split("=")[0].strip() for t in m.group(1).split(",") if t.strip()]
+    want = [t for t in want if t != "Count"]
+    with open(REFUSALS_CSV, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    have = [camel((r["id"] or "").strip()) for r in rows]
+    if have != want:
+        die("refusals.csv rows %r != DeedRefusal %r" % (have, want))
+    for r in rows:
+        if not (r["ru"] or "").strip() and r["id"].strip() != "none":
+            die("refusals.csv %r: empty ru" % r["id"])
+    return rows
 
 
 def main():
@@ -294,6 +316,12 @@ def main():
     w("inline constexpr const char* kVerbNames[kVerbCount] = {")
     for row in rows:
         w("    \"%s\"," % row["name"].strip())
+    w("};")
+    w("")
+    w("// Слова исхода деяния для экрана — data/refusals.csv, порядок перечисления DeedRefusal (fact.h).")
+    w("inline constexpr const char* kRefusalNames[] = {")
+    for row in refusal_rows():
+        w("    \"%s\",  // %s" % ((row["ru"] or "").strip(), row["id"].strip()))
     w("};")
     w("")
     w("// Каналы дрожжа скоринга (бывш. kIntentScoreChannel): \"score:\" + id.")
