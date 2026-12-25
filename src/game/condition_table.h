@@ -12,7 +12,7 @@ namespace giga::game {
 
 using CondId = std::uint16_t;
 inline constexpr CondId kNoCond = 0xFFFFu;
-inline constexpr std::size_t kCondCount = 206;
+inline constexpr std::size_t kCondCount = 207;
 
 inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Bag, CondRole::Self, false, 0, 1, ObjectRef{ObjectKind::CtxItem, {}, 0, 0u}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // own_item: предмет этого навеса (ключ своего замка) в сумке у открывающего
@@ -103,9 +103,9 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Relation, CondRole::Partner, true, 0, -10, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_hostile: собеседник враждебен (отношение ниже -10)
     CondDef{{CondAtom{CondAtomKind::Deed, CondRole::Self, false, 5, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // deed_healer: летопись помнит помощь лечением другому телу
     CondDef{{CondAtom{CondAtomKind::Deed, CondRole::Self, false, 17, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // deed_killer: летопись помнит убийство другого тела
-    CondDef{{CondAtom{CondAtomKind::Deed, CondRole::Self, false, 18, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // deed_robber: летопись помнит грабёж или кражу
-    CondDef{{CondAtom{CondAtomKind::Deed, CondRole::Self, false, 16, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // deed_brawler: летопись помнит драку или нападение
-    CondDef{{CondAtom{CondAtomKind::Deed, CondRole::Self, true, 17, 1, ObjectRef{}}, CondAtom{CondAtomKind::Deed, CondRole::Self, true, 18, 1, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // deed_clean_hands: чистая летопись без убийств и грабежа
+    CondDef{{CondAtom{CondAtomKind::Debt, CondRole::Partner, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // deed_robber: собеседник помнит за говорящим долг; кражу от драки его память не отличает
+    CondDef{{CondAtom{CondAtomKind::Debt, CondRole::Partner, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // deed_brawler: собеседник помнит за говорящим долг; драку от кражи его память не отличает
+    CondDef{{CondAtom{CondAtomKind::Deed, CondRole::Self, true, 17, 1, ObjectRef{}}, CondAtom{CondAtomKind::Debt, CondRole::Partner, true, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}}},  // deed_clean_hands: в летописи нет убийства и собеседник не помнит за говорящим долга
     CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 5, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // veteran_lv5: уровень говорящего не ниже 5
     CondDef{{CondAtom{CondAtomKind::Level, CondRole::Self, false, 0, 10, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // veteran_lv10: уровень говорящего не ниже 10
     CondDef{{CondAtom{CondAtomKind::Perk, CondRole::Self, false, 66, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // perk_samosbor_vet: у тела взят перк Ветеран Самосбора 1
@@ -221,6 +221,7 @@ inline constexpr std::array<CondDef, kCondCount> kCondTable = {{
     CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Self, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // is_olga: запись — анкета olga_medic (врач Ольга Дмитриевна): точка медпункта этажа 0 ставит под неё тело
     CondDef{{CondAtom{CondAtomKind::Persona, CondRole::Partner, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_is_olga: собеседник — анкета olga_medic (врач Ольга Дмитриевна)
     CondDef{{CondAtom{CondAtomKind::Debt, CondRole::Self, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // partner_owes: собеседник должен говорящему
+    CondDef{{CondAtom{CondAtomKind::Debt, CondRole::Partner, false, 0, 1, ObjectRef{}}, CondAtom{}, CondAtom{}, CondAtom{}}},  // owes_partner: говорящий должен собеседнику: отнял у него или у дорогого ему и не вернул
 }};
 
 inline constexpr std::array<const char*, kCondCount> kCondIds = {{
@@ -430,6 +431,7 @@ inline constexpr std::array<const char*, kCondCount> kCondIds = {{
     "is_olga",
     "partner_is_olga",
     "partner_owes",
+    "owes_partner",
 }};
 
 } // namespace giga::game

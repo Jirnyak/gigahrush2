@@ -87,9 +87,9 @@ partner_trusted,relation:partner::50,собеседник доверяет го�
 partner_hostile,!relation:partner::-10,собеседник враждебен (отношение ниже -10)
 deed_healer,deed:self:heal:1,летопись помнит помощь лечением другому телу
 deed_killer,deed:self:kill:1,летопись помнит убийство другого тела
-deed_robber,deed:self:rob:1,летопись помнит грабёж или кражу
-deed_brawler,deed:self:strike:1,летопись помнит драку или нападение
-deed_clean_hands,!deed:self:kill:1|!deed:self:rob:1,чистая летопись без убийств и грабежа
+deed_robber,debt:partner::1,собеседник помнит за говорящим долг; кражу от драки его память не отличает
+deed_brawler,debt:partner::1,собеседник помнит за говорящим долг; драку от кражи его память не отличает
+deed_clean_hands,!deed:self:kill:1|!debt:partner::1,в летописи нет убийства и собеседник не помнит за говорящим долга
 veteran_lv5,level:self::5,уровень говорящего не ниже 5
 veteran_lv10,level:self::10,уровень говорящего не ниже 10
 perk_samosbor_vet,perk:self:samosbor_vet_1:1,у тела взят перк Ветеран Самосбора 1
@@ -205,3 +205,4 @@ lv3_smart_6,level:self::3|attr:self:int:6,уровень 3 и выше; инте
 is_olga,persona:self:olga_medic:1,запись — анкета olga_medic (врач Ольга Дмитриевна): точка медпункта этажа 0 ставит под неё тело
 partner_is_olga,persona:partner:olga_medic:1,собеседник — анкета olga_medic (врач Ольга Дмитриевна)
 partner_owes,debt:self::1,собеседник должен говорящему
+owes_partner,debt:partner::1,говорящий должен собеседнику: отнял у него или у дорогого ему и не вернул

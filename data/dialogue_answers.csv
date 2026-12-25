@@ -313,7 +313,7 @@ conduit_vet_fork,,,,,,,lore_conduit_rookie,нет профильных перк�
 ask_standing,Что обо мне сам думаешь?,,,,,,relation_fork,проверка отношения собеседника
 ask_standing,Что народ про меня шепчется?,,,,,,deed_fork,проверка поступков в летописи
 ask_standing,Кем я тут вообще числюсь?,,,,,,rank_fork,проверка уровня говорящего
-ask_standing,Я ж никого зазря не трогал,deed_clean_hands,,,,,lore_deed_clean,чистая летопись без убийств и грабежа
+ask_standing,Я ж никого зазря не трогал,deed_clean_hands,,,,,lore_deed_clean,в летописи нет убийства и собеседник не помнит долга
 ask_standing,Вы вообще кто такие и за что стоите?,,,,,,partner_faction_fork,рассказ о фракции собеседника
 ask_standing,Своим дашь честную наводку?,high_reputation_ally,,,,,lore_rel_trusted,свои по высшему разряду (отношение не ниже 70)
 ask_standing,Обратно,,,,,,ask_block,вернуться к расспросам о делах
@@ -329,9 +329,10 @@ relation_fork,,partner_hostile,,,,,lore_rel_hostile,отношение ниже 
 relation_fork,,,,,,,lore_rel_neutral,нейтральное отношение
 deed_fork,,deed_healer,,,,,lore_deed_healer,летопись помнит помощь лечением
 deed_fork,,deed_killer,,,,,lore_deed_killer,летопись помнит убийство
-deed_fork,,deed_robber,,,,,lore_deed_robber,летопись помнит грабёж
-deed_fork,,deed_brawler,,,,,lore_deed_brawler,летопись помнит драку
-deed_fork,,,,,,,lore_deed_clean,летопись чиста
+deed_fork,,owes_partner,,,,,lore_deed_debtor,собеседник помнит долг за любой вред: рода вреда место отношения не хранит
+deed_fork,,deed_robber,,,,,lore_deed_robber,"до слова владельца не звучит: выше стоит то же условие, кражу от драки память не отличает"
+deed_fork,,deed_brawler,,,,,lore_deed_brawler,"до слова владельца не звучит: выше стоит то же условие, кражу от драки память не отличает"
+deed_fork,,,,,,,lore_deed_clean,летопись чиста и долга за говорящим собеседник не помнит
 rank_fork,,veteran_lv10,,,,,lore_rank_elder,уровень не ниже 10
 rank_fork,,veteran_lv5,,,,,lore_rank_seasoned,уровень не ниже 5
 rank_fork,,,,,,,lore_rank_green,уровень ниже 5
