@@ -64,7 +64,7 @@ PHASE = {"solid": 0, "liquid": 1, "gas": 2}
 # DamageChannel ordinals from src/game/damage_channel.h (kept as raw u8 so
 # world/material_props.h stays independent of game/; a static_assert there pins them).
 CHANNEL = {
-    "KINETIC": 0, "BUCKSHOT": 1, "ENERGY": 2, "FIRE": 3, "PSI": 4, "CHEMISTRY": 5,
+    "KINETIC": 0, "ENERGY": 1, "FIRE": 2, "PSI": 3, "CHEMISTRY": 4,
 }
 NO_CHANNEL = 0xFF
 

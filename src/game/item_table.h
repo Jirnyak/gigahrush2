@@ -31,7 +31,7 @@ enum class ItemCategory : std::uint8_t {
     Count
 };
 
-inline constexpr std::size_t kItemResistChannels = 6;
+inline constexpr std::size_t kItemResistChannels = 5;
 
 struct ItemDef {
     std::int32_t value;
@@ -49,7 +49,7 @@ struct ItemDef {
     std::uint8_t tier;
     PropId prop;
 };
-static_assert(sizeof(ItemDef) == 32);
+static_assert(sizeof(ItemDef) == 28);
 static_assert(alignof(ItemDef) == 4);
 static_assert(std::is_trivially_copyable_v<ItemDef>);
 

@@ -263,7 +263,7 @@ struct FloorModuleKey {
 
 // 'G','H','2','F'
 inline constexpr std::uint32_t kFloorMagic = 0x46324847u;
-inline constexpr std::uint32_t kFloorFileVersion = 53u;
+inline constexpr std::uint32_t kFloorFileVersion = 54u;
 // magic, version, blob, crc, отпечаток таблиц, чьи номера лежат в файле
 inline constexpr std::size_t kFloorHeaderWire = 20;
 

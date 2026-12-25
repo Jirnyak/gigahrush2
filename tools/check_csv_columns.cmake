@@ -507,7 +507,6 @@ set(GIGA_CSV_COLUMNS
     "items.csv:equip_slot:LIVE:.equipRole"
     "items.csv:durability:LIVE:item_durability"
     "items.csv:resist_kinetic:LIVE:.resist"
-    "items.csv:resist_buckshot:LIVE:.resist"
     "items.csv:resist_energy:LIVE:.resist"
     "items.csv:resist_fire:LIVE:.resist"
     "items.csv:resist_psi:LIVE:.resist"

@@ -2637,15 +2637,15 @@ const uint kMatHarm[90] = uint[90](
     0u      ,  // 15 pipe_metal
     0u      ,  // 16 neon_tube
     0u      ,  // 17 glass
-    2048006u,  // 18 toxic_gas
+    2048005u,  // 18 toxic_gas
     0u      ,  // 19 asphalt
     0u      ,  // 20 door_steel
     0u      ,  // 21 door_hermetic
     0u      ,  // 22 urine
-    5120006u,  // 23 acid
+    5120005u,  // 23 acid
     0u      ,  // 24 smoke
     0u      ,  // 25 blood
-    6144004u,  // 26 fire
+    6144003u,  // 26 fire
     0u      ,  // 27 fuel
     0u      ,  // 28 tnt
     0u      ,  // 29 wood
@@ -2708,7 +2708,7 @@ const uint kMatHarm[90] = uint[90](
     0u      ,  // 86 rubble_asbestos_slate
     0u      ,  // 87 rubble_white_ceramic_tile
     0u      ,  // 88 rubble_wallpaper
-    1536006u   // 89 samosbor_fog
+    1536005u   // 89 samosbor_fog
 );
 
 // Плотность кг/м³ — третий параметр движения материи

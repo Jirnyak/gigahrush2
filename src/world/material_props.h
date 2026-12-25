@@ -1238,15 +1238,15 @@ inline constexpr std::uint8_t kMatDamageChannel[kMatCount] = {
     255,  // 15 pipe_metal
     255,  // 16 neon_tube
     255,  // 17 glass
-    5  ,  // 18 toxic_gas
+    4  ,  // 18 toxic_gas
     255,  // 19 asphalt
     255,  // 20 door_steel
     255,  // 21 door_hermetic
     255,  // 22 urine
-    5  ,  // 23 acid
+    4  ,  // 23 acid
     255,  // 24 smoke
     255,  // 25 blood
-    3  ,  // 26 fire
+    2  ,  // 26 fire
     255,  // 27 fuel
     255,  // 28 tnt
     255,  // 29 wood
@@ -1309,7 +1309,7 @@ inline constexpr std::uint8_t kMatDamageChannel[kMatCount] = {
     255,  // 86 rubble_asbestos_slate
     255,  // 87 rubble_white_ceramic_tile
     255,  // 88 rubble_wallpaper
-    5     // 89 samosbor_fog
+    4     // 89 samosbor_fog
 };
 
 inline std::uint8_t material_damage_channel(CellType t) {
