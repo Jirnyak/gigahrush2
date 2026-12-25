@@ -21,7 +21,7 @@ inline constexpr GravityRegime kConduitGravity = GravityRegime::NegZ;
 inline constexpr int kConduitGroundCoord = 3;
 
 
-inline constexpr std::uint32_t kConduitGenVersion = 14;
+inline constexpr std::uint32_t kConduitGenVersion = 15;
 
 void conduit_declare_rules(World& world, int number, std::uint32_t seed);
 

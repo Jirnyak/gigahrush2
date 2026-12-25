@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <utility>
 #include <vector>
 
@@ -40,21 +41,21 @@ inline bool met_cell_empty(const MacroGrid& grid, std::uint32_t ci) {
 }
 
 bool met_cell_near_doorway(const MacroGrid& grid, int cx, int cy, int cz) {
-    if (!grid.mask(cx + 1, cy, cz).empty() &&
-        !grid.mask(cx - 1, cy, cz).empty())
+    if (!grid.mask(wrap_macro(cx + 1), cy, cz).empty() &&
+        !grid.mask(wrap_macro(cx - 1), cy, cz).empty())
         return true;
-    if (!grid.mask(cx, cy + 1, cz).empty() &&
-        !grid.mask(cx, cy - 1, cz).empty())
+    if (!grid.mask(cx, wrap_macro(cy + 1), cz).empty() &&
+        !grid.mask(cx, wrap_macro(cy - 1), cz).empty())
         return true;
     static constexpr int kDir[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     for (int d = 0; d < 4; ++d) {
-        const int nx = cx + kDir[d][0];
-        const int ny = cy + kDir[d][1];
+        const int nx = wrap_macro(cx + kDir[d][0]);
+        const int ny = wrap_macro(cy + kDir[d][1]);
         if (!grid.mask(nx, ny, cz).empty()) continue;
         const int px = kDir[d][1];
         const int py = kDir[d][0];
-        if (!grid.mask(nx + px, ny + py, cz).empty() &&
-            !grid.mask(nx - px, ny - py, cz).empty())
+        if (!grid.mask(wrap_macro(nx + px), wrap_macro(ny + py), cz).empty() &&
+            !grid.mask(wrap_macro(nx - px), wrap_macro(ny - py), cz).empty())
             return true;
     }
     return false;
@@ -179,7 +180,8 @@ constexpr float met_prop_half_h(PropId id) {
 Entity met_put(Registry& reg, const World& world, LayerId layer, const vec3& pos,
                const SubVoxelAnchor& anchor, PropId id, float yaw) {
     return anchor_alive(world, anchor)
-               ? put_prop(reg, layer, id, anchor, pos, quat_about_z(yaw))
+               ? put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                          quat_about_z(yaw))
                : entt::null;
 }
 
@@ -223,7 +225,8 @@ Entity met_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
     vec_axis(up, upAxis) = static_cast<float>(upSign);
     vec3 back{};
     vec_axis(back, backAxis) = static_cast<float>(-backDir);
-    return put_prop(reg, layer, id, anchor, pos, quat_from_basis(cross(back, up), back, up));
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                    quat_from_basis(cross(back, up), back, up));
 }
 
 quat met_orient_on_face(std::uint8_t face, float spin) {
@@ -259,7 +262,7 @@ Entity met_hang(Registry& reg, const World& world, LayerId layer, int supCx, int
     vec_axis(pos, axis) = faceM + static_cast<float>(dir) * dropM;
     const SubVoxelAnchor anchor = anchor_from_surface(sf);
     if (!anchor_alive(world, anchor)) return entt::null;
-    return put_prop(reg, layer, id, anchor, pos,
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
                     met_orient_on_face(anchor_face_pack(axis, -dir), yaw));
 }
 
@@ -300,6 +303,117 @@ Entity met_place_wall_fixture(Registry& reg, const World& world, LayerId layer,
         met_attach_preset_crate(reg, e, cratePreset, floorNumber, crateSalt);
     }
     return e;
+}
+
+bool met_cell_clear_at_hand(const MacroGrid& grid, int rx, int ry, int rz) {
+    const SubMask& m = grid.mask(rx, ry, rz);
+    for (int wz = 2; wz < kSubDim; ++wz)
+        if (m.words[wz] != 0ull) return false;
+    return true;
+}
+
+Entity met_place_switch_fixture(Registry& reg, const World& world,
+                                LayerId layer, int wx, int wy, int wz,
+                                std::uint8_t wallFace, PropId pid,
+                                float depthM, float heightShiftM) {
+    const MacroGrid& grid = world.grid();
+    const int swx = wrap_macro(wx);
+    const int swy = wrap_macro(wy);
+    const int swz = wrap_macro(wz);
+    if (met_cell_empty(grid, met_ci(swx, swy, swz))) return entt::null;
+    const SurfaceFace sf = surface_face_at(grid, swx, swy, swz, wallFace);
+    if (sf.columns < 24u) return entt::null;
+    const int ax = anchor_face_axis(wallFace);
+    const int dir = anchor_face_dir(wallFace);
+    const int rx = wrap_macro(swx + (ax == 0 ? dir : 0));
+    const int ry = wrap_macro(swy + (ax == 1 ? dir : 0));
+    const int rz = wrap_macro(swz);
+    if (!met_cell_clear_at_hand(grid, rx, ry, rz)) return entt::null;
+    const float recess =
+        static_cast<float>(dir > 0 ? kSubDim - 1 - sf.layer : sf.layer) *
+        kVoxelSize;
+    const float slide = 0.5f * kCellSize - (0.5f * depthM + 0.02f);
+    vec3 pos{
+        (static_cast<float>(rx) + 0.5f) * kCellSize,
+        (static_cast<float>(ry) + 0.5f) * kCellSize,
+        (static_cast<float>(rz) + 0.5f) * kCellSize + heightShiftM,
+    };
+    if (ax == 0) pos.x += static_cast<float>(-dir) * (slide + recess);
+    else pos.y += static_cast<float>(-dir) * (slide + recess);
+    constexpr float kHalfPi = 1.5707963267948966f;
+    constexpr float kPi = 3.1415926535897932f;
+    const float yaw =
+        ax == 0 ? (dir > 0 ? kHalfPi : -kHalfPi)
+                : (dir > 0 ? kPi : 0.0f);
+    return met_put(reg, world, layer, pos, anchor_from_surface(sf), pid, yaw);
+}
+
+bool met_put_door_switch(Registry& reg, const World& world, LayerId layer,
+                         std::vector<std::uint64_t>& occupied,
+                         const std::vector<std::uint64_t>& doorGuard,
+                         const Doorway& dw, int upAxis, int side,
+                         std::uint32_t group) {
+    if (dw.axis >= 2u || dw.axis == upAxis) return false;
+    const int tanAxis = 3 - static_cast<int>(dw.axis) - upAxis;
+    constexpr PropId kSwitch = PropId::LiftButton;
+    constexpr float kHandM = 1.2f;
+    const float depthM = static_cast<float>(prop_def(kSwitch).sizeYMm) * 0.001f;
+    for (int along : {+1, -1}) {
+        int wall[3] = {dw.cx, dw.cy, dw.cz};
+        wall[tanAxis] = wrap_macro(wall[tanAxis] + along);
+        int air[3] = {wall[0], wall[1], wall[2]};
+        air[dw.axis] = wrap_macro(air[dw.axis] + side);
+        const std::uint32_t airCi = met_ci(air[0], air[1], air[2]);
+        if (met_bit_get(doorGuard, airCi)) continue;
+        const Entity e = met_place_switch_fixture(
+            reg, world, layer, wall[0], wall[1], wall[2],
+            anchor_face_pack(dw.axis, side), kSwitch, depthM,
+            kHandM - 0.5f * kCellSize);
+        if (e == entt::null) continue;
+        attach_prop_interact(reg, e, interact_row("door_switch"), group);
+        met_bit_set(occupied, airCi);
+        return true;
+    }
+    return false;
+}
+
+std::uint32_t met_place_door_switches(const FloorPlaceCtx& ctx, int upAxis,
+                                      std::vector<std::uint64_t>& occupied,
+                                      std::vector<std::uint64_t>& doorGuard) {
+    std::vector<Doorway> doorways;
+    metro_doorways(ctx.number, ctx.seed, doorways);
+    for (const Doorway& dw : doorways) {
+        if (dw.leaf.empty() || dw.h == 0u) continue;
+        for (int dh = 0; dh < static_cast<int>(dw.h); ++dh)
+            met_bit_set(doorGuard, met_ci(dw.cx, dw.cy, dw.cz + dh));
+        if (dw.axis < 2u) {
+            for (int side : {+1, -1}) {
+                int c[3] = {dw.cx, dw.cy, dw.cz};
+                c[dw.axis] = wrap_macro(c[dw.axis] + side);
+                met_bit_set(doorGuard, met_ci(c[0], c[1], c[2]));
+            }
+        }
+    }
+    std::vector<std::size_t> missed;
+    std::uint32_t put = 0u;
+    for (std::size_t i = 0u; i < doorways.size(); ++i) {
+        if (doorways[i].leaf.empty()) continue;
+        for (int side : {+1, -1}) {
+            if (met_put_door_switch(ctx.reg, ctx.world, ctx.layer, occupied,
+                                    doorGuard, doorways[i], upAxis, side,
+                                    static_cast<std::uint32_t>(i)))
+                ++put;
+            else
+                missed.push_back(i);
+        }
+    }
+    for (std::size_t w = 0u; w < occupied.size(); ++w)
+        occupied[w] |= doorGuard[w];
+    std::fprintf(stderr, "[metro] door switches: %u placed, %zu missed", put,
+                 missed.size());
+    for (const std::size_t i : missed) std::fprintf(stderr, " #%zu", i);
+    std::fprintf(stderr, "\n");
+    return put;
 }
 
 bool met_try_hang_light(Registry& reg, const World& world, LayerId layer,
@@ -516,8 +630,10 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
     const std::uint8_t downFace = anchor_face_pack(gf.axis, -gf.upSign);
 
     std::vector<std::uint64_t> occupied(kMacroCells / 64u, 0ull);
+    std::vector<std::uint64_t> doorGuard(kMacroCells / 64u, 0ull);
     constexpr float kHalfPi = 1.5707963267948966f;
-    std::uint32_t placed = 0u;
+    std::uint32_t placed =
+        met_place_door_switches(ctx, gf.axis, occupied, doorGuard);
 
     const LightId hubPrimary[4] = {
         light_row("lift_beacon_cyan"),
@@ -539,7 +655,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
         const std::uint32_t lh =
             spatial_hash(cx, cy, ctx.number, salt ^ 0x4E1Fu);
 
-        if (met_try_hang_light(reg, world, layer, occupied, cx, cy + 3, 9,
+        if (met_try_hang_light(reg, world, layer, occupied, cx + 3, cy - 3, 9,
                                downFace, PropId::BareBulb,
                                hubPrimary[hub & 3], 0.14f, 0.0f))
             ++placed;
@@ -631,11 +747,11 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
             const LightId oppLid =
                 warm ? light_row("drl_fluorescent")
                      : light_row("duty_lantern");
-            if (met_try_hang_light(reg, world, layer, occupied, x, yPlatSCol, 6,
+            if (met_try_hang_light(reg, world, layer, occupied, x, yPlatSCol, 5,
                                    anchor_face_pack(1, +1), PropId::FloodLamp,
                                    platLid, 0.14f, 0.0f))
                 ++placed;
-            if (met_try_hang_light(reg, world, layer, occupied, x, yPlatNCol, 6,
+            if (met_try_hang_light(reg, world, layer, occupied, x, yPlatNCol, 5,
                                    anchor_face_pack(1, -1), PropId::FloodLamp,
                                    oppLid, 0.14f, 0.0f))
                 ++placed;
@@ -828,7 +944,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
 
         const int galX = stX0 + 36;
         if (met_try_hang_light(reg, world, layer, occupied, galX,
-                               yBase + 4, 15, downFace, PropId::FloodLamp,
+                               yBase + 4, 18, downFace, PropId::FloodLamp,
                                light_row("welding_floodlight"), 0.16f, 0.0f))
             ++placed;
         if (Entity e = met_stand_prop_entity(
@@ -992,7 +1108,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                            kMetCrateNone))
         ++placed;
 
-    for (int y = 46; y <= 70; y += 12) {
+    for (int y = 49; y <= 73; y += 12) {
         if (met_try_hang_light(reg, world, layer, occupied, 16, y, 8, downFace,
                                PropId::BareBulb, light_row("bunker_cage_lamp"),
                                0.16f, 0.0f))
@@ -1328,7 +1444,7 @@ std::uint32_t metro_place(const FloorPlaceCtx& ctx) {
                            downFace, PropId::BareBulb,
                            light_row("duty_lantern"), 0.14f, 0.0f))
         ++placed;
-    if (met_try_hang_light(reg, world, layer, occupied, 80, 86, 9,
+    if (met_try_hang_light(reg, world, layer, occupied, 80, 82, 9,
                            downFace, PropId::BareBulb,
                            light_row("duty_lantern"), 0.14f, 0.0f))
         ++placed;

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <vector>
 
 #include "core/math.h"
@@ -24,6 +25,7 @@ inline constexpr std::uint8_t kFaceNegZ = 5u;
 
 struct CnPlaceState {
     std::vector<std::uint64_t> occupied;
+    std::vector<std::uint64_t> doorGuard;
 };
 
 inline std::uint32_t cn_ci(int x, int y, int z) {
@@ -86,7 +88,8 @@ constexpr float cn_prop_half_h(PropId id) {
 Entity cn_put(Registry& reg, const World& world, LayerId layer, const vec3& pos,
               const SubVoxelAnchor& anchor, PropId id, float yaw) {
     return anchor_alive(world, anchor)
-               ? put_prop(reg, layer, id, anchor, pos, quat_about_z(yaw))
+               ? put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                          quat_about_z(yaw))
                : entt::null;
 }
 
@@ -130,7 +133,8 @@ Entity cn_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
     vec_axis(up, upAxis) = static_cast<float>(upSign);
     vec3 back{};
     vec_axis(back, backAxis) = static_cast<float>(-backDir);
-    return put_prop(reg, layer, id, anchor, pos, quat_from_basis(cross(back, up), back, up));
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                    quat_from_basis(cross(back, up), back, up));
 }
 
 quat cn_orient_on_face(std::uint8_t face, float spin) {
@@ -166,7 +170,7 @@ Entity cn_hang(Registry& reg, const World& world, LayerId layer, int supCx, int 
     vec_axis(pos, axis) = faceM + static_cast<float>(dir) * dropM;
     const SubVoxelAnchor anchor = anchor_from_surface(sf);
     if (!anchor_alive(world, anchor)) return entt::null;
-    return put_prop(reg, layer, id, anchor, pos,
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
                     cn_orient_on_face(anchor_face_pack(axis, -dir), yaw));
 }
 
@@ -201,7 +205,8 @@ Entity cn_place_stand(const FloorPlaceCtx& ctx, CnPlaceState& st, int cx,
     const int fz = wrap_macro(floorZ);
     const int az = wrap_macro(fz + 1);
     const std::uint32_t ci = cn_ci(fx, fy, az);
-    if (cn_bit_get(st.occupied, ci)) return entt::null;
+    if (cn_bit_get(st.occupied, ci) || cn_bit_get(st.doorGuard, ci))
+        return entt::null;
     const MacroGrid& grid = ctx.world.grid();
     if (!cn_cell_empty(grid, ci)) return entt::null;
     if (cn_cell_empty(grid, cn_ci(fx, fy, fz))) return entt::null;
@@ -248,8 +253,16 @@ Entity cn_place_crate(const FloorPlaceCtx& ctx, CnPlaceState& st, int cx,
     return e;
 }
 
-Entity cn_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
-                          int wallCz, std::uint8_t face, PropId id) {
+bool cn_cell_clear_at_hand(const MacroGrid& grid, int rx, int ry, int rz) {
+    const SubMask& m = grid.mask(rx, ry, rz);
+    for (int wz = 2; wz < kSubDim; ++wz)
+        if (m.words[wz] != 0ull) return false;
+    return true;
+}
+
+Entity cn_place_wall_fixture(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
+                             int wallCz, std::uint8_t face, PropId id,
+                             float heightShiftM, bool allowPlinth) {
     const MacroGrid& grid = ctx.world.grid();
     const int wx = wrap_macro(wallCx);
     const int wy = wrap_macro(wallCy);
@@ -261,7 +274,9 @@ Entity cn_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
     const int rx = wrap_macro(wx + (axis == 0 ? dir : 0));
     const int ry = wrap_macro(wy + (axis == 1 ? dir : 0));
     const int rz = wrap_macro(wz);
-    if (!grid.mask(rx, ry, rz).empty()) return entt::null;
+    const bool clear = allowPlinth ? cn_cell_clear_at_hand(grid, rx, ry, rz)
+                                   : grid.mask(rx, ry, rz).empty();
+    if (!clear) return entt::null;
     const float halfDepth = static_cast<float>(prop_def(id).sizeYMm) * 0.0005f;
     const float recess =
         static_cast<float>(dir > 0 ? kSubDim - 1 - sf.layer : sf.layer) *
@@ -269,7 +284,7 @@ Entity cn_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
     const float slide = 0.5f * kCellSize - (halfDepth + 0.02f);
     vec3 pos{(static_cast<float>(rx) + 0.5f) * kCellSize,
              (static_cast<float>(ry) + 0.5f) * kCellSize,
-             (static_cast<float>(rz) + 0.5f) * kCellSize};
+             (static_cast<float>(rz) + 0.5f) * kCellSize + heightShiftM};
     if (axis == 0) pos.x += static_cast<float>(-dir) * (slide + recess);
     else pos.y += static_cast<float>(-dir) * (slide + recess);
     constexpr float kHalfPi = 1.5707963267948966f;
@@ -279,6 +294,70 @@ Entity cn_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
                   : (dir > 0 ? kPi : 0.0f);
     return cn_put(ctx.reg, ctx.world, ctx.layer, pos, anchor_from_surface(sf), id,
                   yaw);
+}
+
+Entity cn_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
+                          int wallCz, std::uint8_t face, PropId id) {
+    return cn_place_wall_fixture(ctx, wallCx, wallCy, wallCz, face, id, 0.0f,
+                                 false);
+}
+
+bool cn_put_door_switch(const FloorPlaceCtx& ctx, CnPlaceState& st,
+                        const Doorway& dw, int side, std::uint32_t group) {
+    if (dw.axis >= 2u) return false;
+    const int tanAxis = 1 - static_cast<int>(dw.axis);
+    constexpr float kHandM = 1.2f;
+    for (int along : {+1, -1}) {
+        int wall[3] = {dw.cx, dw.cy, dw.cz};
+        wall[tanAxis] = wrap_macro(wall[tanAxis] + along);
+        int air[3] = {wall[0], wall[1], wall[2]};
+        air[dw.axis] = wrap_macro(air[dw.axis] + side);
+        const std::uint32_t airCi = cn_ci(air[0], air[1], air[2]);
+        if (cn_bit_get(st.occupied, airCi)) continue;
+        const Entity e = cn_place_wall_fixture(
+            ctx, wall[0], wall[1], wall[2], anchor_face_pack(dw.axis, side),
+            PropId::LiftButton, kHandM - 0.5f * kCellSize, true);
+        if (e == entt::null) continue;
+        attach_prop_interact(ctx.reg, e, interact_row("door_switch"), group);
+        cn_bit_set(st.occupied, airCi);
+        return true;
+    }
+    return false;
+}
+
+std::uint32_t cn_place_door_switches(const FloorPlaceCtx& ctx,
+                                     CnPlaceState& st) {
+    std::vector<Doorway> doorways;
+    conduit_doorways(ctx.number, ctx.seed, doorways);
+    for (const Doorway& dw : doorways) {
+        if (dw.leaf.empty() || dw.h == 0u) continue;
+        for (int dh = 0; dh < static_cast<int>(dw.h); ++dh)
+            cn_bit_set(st.doorGuard, cn_ci(dw.cx, dw.cy, dw.cz + dh));
+        if (dw.axis < 2u) {
+            for (int side : {+1, -1}) {
+                int c[3] = {dw.cx, dw.cy, dw.cz};
+                c[dw.axis] = wrap_macro(c[dw.axis] + side);
+                cn_bit_set(st.doorGuard, cn_ci(c[0], c[1], c[2]));
+            }
+        }
+    }
+    std::vector<std::size_t> missed;
+    std::uint32_t put = 0u;
+    for (std::size_t i = 0; i < doorways.size(); ++i) {
+        if (doorways[i].leaf.empty()) continue;
+        for (int side : {+1, -1}) {
+            if (cn_put_door_switch(ctx, st, doorways[i], side,
+                                   static_cast<std::uint32_t>(i)))
+                ++put;
+            else
+                missed.push_back(i);
+        }
+    }
+    std::fprintf(stderr, "[conduit] door switches: %u placed, %zu missed", put,
+                 missed.size());
+    for (const std::size_t i : missed) std::fprintf(stderr, " #%zu", i);
+    std::fprintf(stderr, "\n");
+    return put;
 }
 
 void cn_place_hubs_and_aquariums(const FloorPlaceCtx& ctx, CnPlaceState& budget,
@@ -300,11 +379,11 @@ void cn_place_hubs_and_aquariums(const FloorPlaceCtx& ctx, CnPlaceState& budget,
         const int hx = static_cast<int>(hx8);
         const int hy = static_cast<int>(hy8);
 
-        if (cn_place_light(ctx, budget, hx + 4, hy, 7, kFaceNegZ,
+        if (cn_place_light(ctx, budget, hx + 4, hy + 1, 7, kFaceNegZ,
                            PropId::FloodLamp, (hub & 1) == 0 ? lRed : lCyan,
                            0.35f) != entt::null)
             ++placed;
-        if (cn_place_light(ctx, budget, hx + 9, hy, 7, kFaceNegZ,
+        if (cn_place_light(ctx, budget, hx + 9, hy, 6, kFaceNegZ,
                            PropId::BareBulb, lCage, 0.30f) != entt::null)
             ++placed;
         if (cn_place_light(ctx, budget, hx - 1, hy, 5, 1u, PropId::BareBulb,
@@ -363,7 +442,7 @@ void cn_place_hubs_and_aquariums(const FloorPlaceCtx& ctx, CnPlaceState& budget,
                            container_row("conduit_caisson_stash"),
                            110u + static_cast<std::uint32_t>(hub)) != entt::null)
             ++placed;
-        if (cn_place_light(ctx, budget, shX, shY, 7, kFaceNegZ,
+        if (cn_place_light(ctx, budget, shX, shY + 1, 7, kFaceNegZ,
                            PropId::BareBulb, lEmerg, 0.25f) != entt::null)
             ++placed;
 
@@ -461,7 +540,7 @@ void cn_place_hubs_and_aquariums(const FloorPlaceCtx& ctx, CnPlaceState& budget,
                            (i & 1) == 0 ? PropId::FuelCanister
                                         : PropId::GasCylinder) != entt::null)
             ++placed;
-        if (cn_place_light(ctx, budget, ox + 7, oy - 2, 20, kFaceNegZ,
+        if (cn_place_light(ctx, budget, ox + 7, oy - 2, 12, kFaceNegZ,
                            PropId::BareBulb, lUv, 0.30f) != entt::null)
             ++placed;
     }
@@ -486,17 +565,18 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
     const InteractId iFountain = interact_row("drinking_fountain");
 
     for (int x = 10; x < kMacroDim; x += 20) {
-        if (cn_place_light(ctx, budget, x, 25, 12, kFaceNegZ, PropId::BareBulb,
-                           lCage, 0.30f) != entt::null)
+        const int walkX = (x == 50) ? 46 : x;
+        if (cn_place_light(ctx, budget, walkX, 25, 12, kFaceNegZ,
+                           PropId::BareBulb, lCage, 0.30f) != entt::null)
             ++placed;
-        if (cn_place_light(ctx, budget, x, 89, 12, kFaceNegZ, PropId::BareBulb,
-                           lCage, 0.30f) != entt::null)
+        if (cn_place_light(ctx, budget, walkX, 89, 12, kFaceNegZ,
+                           PropId::BareBulb, lCage, 0.30f) != entt::null)
             ++placed;
-        if (cn_place_light(ctx, budget, x, 25, 20, kFaceNegZ, PropId::BareBulb,
-                           lSodium, 0.35f) != entt::null)
+        if (cn_place_light(ctx, budget, walkX, 25, 20, kFaceNegZ,
+                           PropId::BareBulb, lSodium, 0.35f) != entt::null)
             ++placed;
-        if (cn_place_light(ctx, budget, x, 89, 20, kFaceNegZ, PropId::BareBulb,
-                           lSodium, 0.35f) != entt::null)
+        if (cn_place_light(ctx, budget, walkX, 89, 20, kFaceNegZ,
+                           PropId::BareBulb, lSodium, 0.35f) != entt::null)
             ++placed;
         if (cn_place_light(ctx, budget, x, 50, 29, kFaceNegZ, PropId::FloodLamp,
                            lSodium, 1.2f) != entt::null)
@@ -507,8 +587,8 @@ void cn_place_labyrinth_and_secret_s2(const FloorPlaceCtx& ctx,
     }
 
     static constexpr int kPumpPosts[8][2] = {
-        {26, 23}, {40, 23}, {90, 23}, {104, 23},
-        {26, 87}, {40, 87}, {90, 87}, {104, 87},
+        {26, 23}, {39, 23}, {90, 23}, {103, 23},
+        {26, 87}, {39, 87}, {90, 87}, {103, 87},
     };
     for (int i = 0; i < 8; ++i) {
         const int px = kPumpPosts[i][0];
@@ -860,7 +940,8 @@ void cn_place_drain(const FloorPlaceCtx& ctx, CnPlaceState& budget,
     const InteractId iWb = interact_row("workbench");
 
     for (int x = 28; x <= 108; x += 16) {
-        if (cn_place_light(ctx, budget, x, 64, 2, kFaceNegZ, PropId::BareBulb,
+        const int lx = (x == 108) ? 106 : x;
+        if (cn_place_light(ctx, budget, lx, 64, 2, kFaceNegZ, PropId::BareBulb,
                            lEmerg, 0.25f) != entt::null)
             ++placed;
     }
@@ -894,8 +975,9 @@ std::uint32_t conduit_place(const FloorPlaceCtx& ctx) {
     if (ctx.rooms.size() < 8u) return 0u;
     CnPlaceState budget{
         std::vector<std::uint64_t>(kMacroCells / 64u, 0ull),
+        std::vector<std::uint64_t>(kMacroCells / 64u, 0ull),
     };
-    std::uint32_t placed = 0u;
+    std::uint32_t placed = cn_place_door_switches(ctx, budget);
     cn_place_hubs_and_aquariums(ctx, budget, placed);
     cn_place_labyrinth_and_secret_s2(ctx, budget, placed);
     cn_place_drain(ctx, budget, placed);

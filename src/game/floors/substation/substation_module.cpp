@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <vector>
 
 #include "core/math.h"
@@ -24,6 +25,7 @@ inline constexpr std::uint8_t kFaceNegZ = 5u;
 
 struct SubPlaceState {
     std::vector<std::uint64_t> occupied;
+    std::vector<std::uint64_t> doorGuard;
 };
 
 inline std::uint32_t sub_ci(int x, int y, int z) {
@@ -83,7 +85,8 @@ constexpr float sub_prop_half_h(PropId id) {
 Entity sub_put(Registry& reg, const World& world, LayerId layer, const vec3& pos,
                const SubVoxelAnchor& anchor, PropId id, float yaw) {
     return anchor_alive(world, anchor)
-               ? put_prop(reg, layer, id, anchor, pos, quat_about_z(yaw))
+               ? put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                          quat_about_z(yaw))
                : entt::null;
 }
 
@@ -127,7 +130,8 @@ Entity sub_stand(Registry& reg, const World& world, LayerId layer, int floorCx,
     vec_axis(up, upAxis) = static_cast<float>(upSign);
     vec3 back{};
     vec_axis(back, backAxis) = static_cast<float>(-backDir);
-    return put_prop(reg, layer, id, anchor, pos, quat_from_basis(cross(back, up), back, up));
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
+                    quat_from_basis(cross(back, up), back, up));
 }
 
 quat sub_orient_on_face(std::uint8_t face, float spin) {
@@ -163,7 +167,7 @@ Entity sub_hang(Registry& reg, const World& world, LayerId layer, int supCx, int
     vec_axis(pos, axis) = faceM + static_cast<float>(dir) * dropM;
     const SubVoxelAnchor anchor = anchor_from_surface(sf);
     if (!anchor_alive(world, anchor)) return entt::null;
-    return put_prop(reg, layer, id, anchor, pos,
+    return put_prop(reg, layer, id, anchor, wrap_pos(pos, kWorldExtent),
                     sub_orient_on_face(anchor_face_pack(axis, -dir), yaw));
 }
 
@@ -198,7 +202,8 @@ Entity sub_place_stand(const FloorPlaceCtx& ctx, SubPlaceState& st, int cx,
     const int fz = wrap_macro(floorZ);
     const int az = wrap_macro(fz + 1);
     const std::uint32_t ci = sub_ci(fx, fy, az);
-    if (sub_bit_get(st.occupied, ci)) return entt::null;
+    if (sub_bit_get(st.occupied, ci) || sub_bit_get(st.doorGuard, ci))
+        return entt::null;
     const MacroGrid& grid = ctx.world.grid();
     if (!sub_cell_empty(grid, ci)) return entt::null;
     if (sub_cell_empty(grid, sub_ci(fx, fy, fz))) return entt::null;
@@ -245,8 +250,16 @@ Entity sub_place_crate(const FloorPlaceCtx& ctx, SubPlaceState& st, int cx,
     return e;
 }
 
-Entity sub_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
-                           int wallCz, std::uint8_t face, PropId id) {
+bool sub_cell_clear_at_hand(const MacroGrid& grid, int rx, int ry, int rz) {
+    const SubMask& m = grid.mask(rx, ry, rz);
+    for (int wz = 2; wz < kSubDim; ++wz)
+        if (m.words[wz] != 0ull) return false;
+    return true;
+}
+
+Entity sub_place_wall_fixture(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
+                              int wallCz, std::uint8_t face, PropId id,
+                              float heightShiftM, bool allowPlinth) {
     const MacroGrid& grid = ctx.world.grid();
     const int wx = wrap_macro(wallCx);
     const int wy = wrap_macro(wallCy);
@@ -258,7 +271,9 @@ Entity sub_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
     const int rx = wrap_macro(wx + (axis == 0 ? dir : 0));
     const int ry = wrap_macro(wy + (axis == 1 ? dir : 0));
     const int rz = wrap_macro(wz);
-    if (!grid.mask(rx, ry, rz).empty()) return entt::null;
+    const bool clear = allowPlinth ? sub_cell_clear_at_hand(grid, rx, ry, rz)
+                                   : grid.mask(rx, ry, rz).empty();
+    if (!clear) return entt::null;
     const float halfDepth = static_cast<float>(prop_def(id).sizeYMm) * 0.0005f;
     const float recess =
         static_cast<float>(dir > 0 ? kSubDim - 1 - sf.layer : sf.layer) *
@@ -266,7 +281,7 @@ Entity sub_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
     const float slide = 0.5f * kCellSize - (halfDepth + 0.02f);
     vec3 pos{(static_cast<float>(rx) + 0.5f) * kCellSize,
              (static_cast<float>(ry) + 0.5f) * kCellSize,
-             (static_cast<float>(rz) + 0.5f) * kCellSize};
+             (static_cast<float>(rz) + 0.5f) * kCellSize + heightShiftM};
     if (axis == 0) pos.x += static_cast<float>(-dir) * (slide + recess);
     else pos.y += static_cast<float>(-dir) * (slide + recess);
     constexpr float kHalfPi = 1.5707963267948966f;
@@ -276,6 +291,70 @@ Entity sub_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
                   : (dir > 0 ? kPi : 0.0f);
     return sub_put(ctx.reg, ctx.world, ctx.layer, pos, anchor_from_surface(sf),
                    id, yaw);
+}
+
+Entity sub_place_wall_prop(const FloorPlaceCtx& ctx, int wallCx, int wallCy,
+                           int wallCz, std::uint8_t face, PropId id) {
+    return sub_place_wall_fixture(ctx, wallCx, wallCy, wallCz, face, id, 0.0f,
+                                  false);
+}
+
+bool sub_put_door_switch(const FloorPlaceCtx& ctx, SubPlaceState& st,
+                         const Doorway& dw, int side, std::uint32_t group) {
+    if (dw.axis >= 2u) return false;
+    const int tanAxis = 1 - static_cast<int>(dw.axis);
+    constexpr float kHandM = 1.2f;
+    for (int along : {+1, -1}) {
+        int wall[3] = {dw.cx, dw.cy, dw.cz};
+        wall[tanAxis] = wrap_macro(wall[tanAxis] + along);
+        int air[3] = {wall[0], wall[1], wall[2]};
+        air[dw.axis] = wrap_macro(air[dw.axis] + side);
+        const std::uint32_t airCi = sub_ci(air[0], air[1], air[2]);
+        if (sub_bit_get(st.occupied, airCi)) continue;
+        const Entity e = sub_place_wall_fixture(
+            ctx, wall[0], wall[1], wall[2], anchor_face_pack(dw.axis, side),
+            PropId::LiftButton, kHandM - 0.5f * kCellSize, true);
+        if (e == entt::null) continue;
+        attach_prop_interact(ctx.reg, e, interact_row("door_switch"), group);
+        sub_bit_set(st.occupied, airCi);
+        return true;
+    }
+    return false;
+}
+
+std::uint32_t sub_place_door_switches(const FloorPlaceCtx& ctx,
+                                      SubPlaceState& st) {
+    std::vector<Doorway> doorways;
+    substation_doorways(ctx.number, ctx.seed, doorways);
+    for (const Doorway& dw : doorways) {
+        if (dw.leaf.empty() || dw.h == 0u) continue;
+        for (int dh = 0; dh < static_cast<int>(dw.h); ++dh)
+            sub_bit_set(st.doorGuard, sub_ci(dw.cx, dw.cy, dw.cz + dh));
+        if (dw.axis < 2u) {
+            for (int side : {+1, -1}) {
+                int c[3] = {dw.cx, dw.cy, dw.cz};
+                c[dw.axis] = wrap_macro(c[dw.axis] + side);
+                sub_bit_set(st.doorGuard, sub_ci(c[0], c[1], c[2]));
+            }
+        }
+    }
+    std::vector<std::size_t> missed;
+    std::uint32_t put = 0u;
+    for (std::size_t i = 0; i < doorways.size(); ++i) {
+        if (doorways[i].leaf.empty()) continue;
+        for (int side : {+1, -1}) {
+            if (sub_put_door_switch(ctx, st, doorways[i], side,
+                                    static_cast<std::uint32_t>(i)))
+                ++put;
+            else
+                missed.push_back(i);
+        }
+    }
+    std::fprintf(stderr, "[substation] door switches: %u placed, %zu missed",
+                 put, missed.size());
+    for (const std::size_t i : missed) std::fprintf(stderr, " #%zu", i);
+    std::fprintf(stderr, "\n");
+    return put;
 }
 
 void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubPlaceState& st,
@@ -297,21 +376,21 @@ void sub_place_hubs_and_shelters(const FloorPlaceCtx& ctx, SubPlaceState& st,
         const int hx = static_cast<int>(hx8);
         const int hy = static_cast<int>(hy8);
 
-        if (sub_place_light(ctx, st, hx + 4, hy, 26, kFaceNegZ,
+        if (sub_place_light(ctx, st, hx + 5, hy, 26, kFaceNegZ,
                             PropId::FloodLamp,
                             (hub & 1) == 0 ? lRed : lDuty, 1.2f,
                             static_cast<std::uint8_t>(hub & 3)) !=
             entt::null)
             ++placed;
 
-        if (sub_place_light(ctx, st, hx - 4, hy, 26, kFaceNegZ,
+        if (sub_place_light(ctx, st, hx - 3, hy, 26, kFaceNegZ,
                             PropId::FloodLamp,
                             (hub & 1) == 0 ? lWeld : lDrl, 1.2f,
                             static_cast<std::uint8_t>((hub + 2) & 3)) !=
             entt::null)
             ++placed;
 
-        if (sub_place_light(ctx, st, hx - 4, hy + 4, 26, kFaceNegZ,
+        if (sub_place_light(ctx, st, hx - 3, hy + 3, 26, kFaceNegZ,
                             PropId::FloodLamp,
                             (hub & 1) == 0 ? lCage : lDuty, 1.4f,
                             static_cast<std::uint8_t>((hub + 1) & 3)) !=
@@ -471,13 +550,15 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubPlaceState& st,
             entt::null)
             ++placed;
 
-        if (sub_place_wall_prop(ctx, bx + 2, by, 5, 1u,
+        if (sub_place_wall_prop(ctx, bx + 2, by, 5, 0u,
                                 (i & 1) == 0 ? PropId::SignDanger6000v
                                              : PropId::SignHighVoltage) !=
             entt::null)
             ++placed;
 
-        if (sub_place_light(ctx, st, bx, by, 44, kFaceNegZ, PropId::FloodLamp,
+        const int vaultX = ((bx % 12) == 0) ? (bx + 2) : bx;
+        if (sub_place_light(ctx, st, vaultX, by, 44, kFaceNegZ,
+                            PropId::FloodLamp,
                             (i & 1) == 0 ? lCherenkov : lWeld, 1.8f, ph) !=
             entt::null)
             ++placed;
@@ -566,14 +647,17 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubPlaceState& st,
         if (sub_place_light(ctx, st, x, 66, 26, kFaceNegZ, PropId::BareBulb,
                             sideLid, 0.6f, ph) != entt::null)
             ++placed;
-        if (sub_place_light(ctx, st, x, 48, 44, kFaceNegZ, PropId::FloodLamp,
-                            lWeld, 1.5f, ph) != entt::null)
+        const int ribFreeX = ((x % 12) == 0) ? (x + 2) : x;
+        if (sub_place_light(ctx, st, ribFreeX, 50, 44, kFaceNegZ,
+                            PropId::FloodLamp, lWeld, 1.5f, ph) != entt::null)
             ++placed;
     }
     for (int y = 8; y < kMacroDim; y += 20) {
         if (y >= 28 && y <= 68) continue;
         const std::uint8_t ph = static_cast<std::uint8_t>((y / 20) & 3);
-        if (sub_place_light(ctx, st, 48, y, 44, kFaceNegZ, PropId::FloodLamp,
+        const int ribFreeY = ((y % 12) == 0) ? (y + 2) : y;
+        if (sub_place_light(ctx, st, 50, ribFreeY, 44, kFaceNegZ,
+                            PropId::FloodLamp,
                             (ph & 1u) == 0u ? lDuty : lDrl, 1.4f, ph) !=
             entt::null)
             ++placed;
@@ -620,7 +704,7 @@ void sub_place_cathedral_machinery(const FloorPlaceCtx& ctx, SubPlaceState& st,
     for (int vi = 0; vi < 4; ++vi) {
         const int vx = kAcidVatPts[vi][0];
         const int vy = kAcidVatPts[vi][1];
-        const int sideY = (vy < 48) ? (vy + 4) : (vy - 3);
+        const int sideY = (vy < 48) ? 47 : 49;
         if (sub_place_light(ctx, st, vx, vy, 44, kFaceNegZ, PropId::FloodLamp,
                             lCherenkov, 1.6f,
                             static_cast<std::uint8_t>(vi & 3)) != entt::null)
@@ -779,11 +863,11 @@ void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
         if (sub_place_stand(ctx, st, cx + 2, cy, 2, 0u,
                             PropId::ElectricalShield) != entt::null)
             ++placed;
-        if (sub_place_wall_prop(ctx, cx - 2, cy, 5, 1u,
-                                PropId::SignHighVoltage) != entt::null)
+        if (sub_place_stand(ctx, st, cx - 2, cy, 2, 1u,
+                            PropId::SignHighVoltage) != entt::null)
             ++placed;
-        if (sub_place_wall_prop(ctx, cx - 2, cy + 1, 5, 1u,
-                                PropId::SignDanger6000v) != entt::null)
+        if (sub_place_stand(ctx, st, cx - 2, cy + 1, 2, 1u,
+                            PropId::SignDanger6000v) != entt::null)
             ++placed;
         if (sub_place_stand(ctx, st, cx - 2, cy - 2, 2, 1u,
                             PropId::FuelBarrel) != entt::null)
@@ -795,7 +879,9 @@ void sub_place_relay_wings_and_secrets(const FloorPlaceCtx& ctx,
             ++placed;
         const bool inHighHall =
             (cy + 2 >= 28 && cy + 2 <= 68) || (cx >= 28 && cx <= 68);
-        if (sub_place_light(ctx, st, cx, cy + 2, inHighHall ? 44 : 26,
+        const int cellLx = ((cx % 12) == 0) ? (cx + 2) : cx;
+        const int cellLy = (((cy + 2) % 12) == 0) ? (cy + 3) : (cy + 2);
+        if (sub_place_light(ctx, st, cellLx, cellLy, inHighHall ? 44 : 26,
                             kFaceNegZ, PropId::FloodLamp, lDrl, 1.4f,
                             static_cast<std::uint8_t>(ci + 3u)) != entt::null)
             ++placed;
@@ -1142,8 +1228,9 @@ std::uint32_t substation_place(const FloorPlaceCtx& ctx) {
     if (ctx.rooms.size() < 8u) return 0u;
     SubPlaceState st{
         std::vector<std::uint64_t>(kMacroCells / 64u, 0ull),
+        std::vector<std::uint64_t>(kMacroCells / 64u, 0ull),
     };
-    std::uint32_t placed = 0u;
+    std::uint32_t placed = sub_place_door_switches(ctx, st);
     sub_place_hubs_and_shelters(ctx, st, placed);
     sub_place_cathedral_machinery(ctx, st, placed);
     sub_place_relay_wings_and_secrets(ctx, st, placed);

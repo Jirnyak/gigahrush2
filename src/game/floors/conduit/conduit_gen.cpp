@@ -1044,6 +1044,10 @@ void cn_room_plan(int number, std::uint32_t seed, Emit&& decl) {
     decl(kCnPlasterStash.x0 + 1, kCnPlasterStash.y0 + 1, 3,
          kCnPlasterStash.x1 - kCnPlasterStash.x0 - 1,
          kCnPlasterStash.y1 - kCnPlasterStash.y0 - 1, 3, 0u, vCaisson);
+    decl(kCnPlasterStashNorth.x0 + 1, kCnPlasterStashNorth.y0 + 1, 3,
+         kCnPlasterStashNorth.x1 - kCnPlasterStashNorth.x0 - 1,
+         kCnPlasterStashNorth.y1 - kCnPlasterStashNorth.y0 - 1, 3, 0u,
+         vCaisson);
 
     const CnRect s2 = cn_pick_s2(number, seed);
     decl(s2.x0 + 1, s2.y0 + 1, 3, s2.x1 - s2.x0 - 1, s2.y1 - s2.y0 - 1, 4, 0u,

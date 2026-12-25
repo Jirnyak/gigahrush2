@@ -604,10 +604,11 @@ void met_stamp_subway_cars(MacroGrid& g, SubField<CellType>& sm,
                     } else {
                         met_stamp_thin_wall(g, sm, x, y, 3, 0, bodyMat);
                         met_stamp_window_wall(g, sm, x, y, 4, 0, tin);
+                        met_stamp_thin_wall(g, sm, x, y, 5, 0, bodyMat);
                     }
                 } else if (endX) {
-                    met_stamp_thin_wall(g, sm, x, y, 3, 0, bodyMat);
-                    met_stamp_thin_wall(g, sm, x, y, 4, 0, bodyMat);
+                    put_cell(g, sm, x, y, 3, bodyMat);
+                    put_cell(g, sm, x, y, 4, bodyMat);
                 } else if (sideS) {
                     const bool sealFar =
                         (dx == 6) && ((lay.carSeal >> ci) & 1u) != 0u;
@@ -629,6 +630,7 @@ void met_stamp_subway_cars(MacroGrid& g, SubField<CellType>& sm,
                 if (sideS || sideN) {
                     put_bits(g, sm, x, y, 5, 0, kMetAllBits, tin);
                     put_bits(g, sm, x, y, 5, 1, kMetAllBits, tin);
+                    put_bits(g, sm, x, y, 5, 2, kMetAllBits, tin);
                 } else {
                     put_bits(g, sm, x, y, 5, 2, kMetAllBits, tin);
                     put_bits(g, sm, x, y, 5, 3, kMetAllBits, tin);
@@ -680,6 +682,12 @@ void met_stamp_kiosks_and_workshop(MacroGrid& g, SubField<CellType>& sm) {
                 const bool edgeY = (dy == 0 || dy == 6);
                 put_cell(g, sm, x, y, 6, conc);
                 if (!edgeX && !edgeY) continue;
+                if (edgeX && edgeY) {
+                    put_cell(g, sm, x, y, 3, pconc);
+                    put_cell(g, sm, x, y, 4, pconc);
+                    put_cell(g, sm, x, y, 5, pconc);
+                    continue;
+                }
                 const int axis = edgeX ? 0 : 1;
                 const bool isDoor = (x == k.doorX && dy == 3);
                 if (isDoor) {
@@ -695,7 +703,7 @@ void met_stamp_kiosks_and_workshop(MacroGrid& g, SubField<CellType>& sm) {
 
     for (int x = 43; x <= 63; ++x) {
         const bool doorN = (x == 53);
-        for (int z = 3; z <= 6; ++z) {
+        for (int z = 3; z <= 8; ++z) {
             if (doorN && (z == 3 || z == 4)) continue;
             met_stamp_thin_wall(g, sm, x, 62, z, 1,
                                 (doorN && z == 5) ? herm : pconc);
@@ -715,6 +723,15 @@ void met_stamp_kiosks_and_workshop(MacroGrid& g, SubField<CellType>& sm) {
                                         (y == 55 && z == 5) ? herm : tin);
                 }
             }
+        }
+    }
+
+    for (int x = 51; x <= 55; ++x) {
+        const bool doorAirlock = (x == 53);
+        for (int z = 3; z <= 7; ++z) {
+            if (doorAirlock && (z == 3 || z == 4)) continue;
+            met_stamp_thin_wall(g, sm, x, 70, z, 1,
+                                (doorAirlock && z == 5) ? herm : pconc);
         }
     }
 }
@@ -795,7 +812,7 @@ void met_stamp_secrets(World& world, MacroGrid& g, SubField<CellType>& sm,
         met_mats().ceramic_tile,
         met_mats().lino,
         met_mats().door_steel,
-        met_mats().brick,
+        met_mats().painted_concrete,
     };
     for (int hub = 0; hub < kFastHubsPerFloor; ++hub) {
         std::uint8_t hx = 0u, hy = 0u;
@@ -979,8 +996,9 @@ std::uint32_t metro_doorways(int number, std::uint32_t seed,
     out.push_back(Doorway{met_w8(70), met_w8(85), 3u, 2u, 0u, leafX});
     out.push_back(Doorway{met_w8(113), met_w8(85), 3u, 2u, 0u, leafX});
     out.push_back(Doorway{met_w8(53), met_w8(62), 3u, 2u, 1u, leafY});
+    out.push_back(Doorway{met_w8(53), met_w8(70), 3u, 2u, 1u, leafY});
     out.push_back(Doorway{met_w8(55), met_w8(55), 3u, 2u, 0u, leafX});
-    n += 6u;
+    n += 7u;
     return n;
 }
 
